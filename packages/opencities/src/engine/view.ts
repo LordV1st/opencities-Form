@@ -39,6 +39,8 @@ export type CameraPose = {
   distance: number;
   /** Elevation to look at in meters. If omitted the view follows the ground. */
   height?: number;
+  /** Or how far above the ground around it to look, as in `gaze().lift`. The view keeps it until people move farther out. */
+  lift?: number;
 };
 export type Options = {
   /** Such as "us/chicago". */
@@ -53,6 +55,10 @@ export type Options = {
   camera?: CameraPose;
   /** What screen readers call the map. */
   label?: string;
+  /** A line at the bottom of the card of a stop or a bus, in the page's own words, such as that the times aren't live. */
+  busNote?: string;
+  /** The page names the sources of the map itself, where people see them, so the map leaves out its own line. The licenses require one of the two. */
+  ownCredit?: boolean;
   /** `tapped` is true when someone clicked it on the map, and false when a search, a link or the page chose it. */
   onPick?: (picked: Picked | null, how: { tapped: boolean }) => void;
   /** Someone clicked a stop of the tour, on the map or while roaming. Giving true keeps its page closed. */
@@ -150,7 +156,7 @@ export function landingChecks(resolve: () => void) {
   };
 }
 
-async function start(el: HTMLElement, { place: id, base = "https://opencities.dev/places", label, onPick, onStop, onTileError, streamBuildings, requireSquares, camera: initialPose, onEdge }: Options, life: AbortController) {
+async function start(el: HTMLElement, { place: id, base = "https://opencities.dev/places", label, onPick, onStop, onTileError, streamBuildings, requireSquares, camera: initialPose, onEdge, busNote, ownCredit }: Options, life: AbortController) {
   const gone = () => life.signal.aborted;
   const folder = `${base}/${id}`;
   const get = async <T>(name: string, fallback?: T, request?: RequestInit): Promise<T> => {
@@ -242,7 +248,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   const credits = (sources: Place["sources"]) => { for (const s of sources) if (!/public domain/i.test(s.license)) cite(`© ${s.name}`, s.url); };
   cite("OpenCities", "https://opencities.dev");
   credits(place.sources);
-  box.append(view, credit);
+  box.append(view, ...(ownCredit ? [] : [credit]));
   el.append(box);
 
   let renderer: THREE.WebGLRenderer;
@@ -317,6 +323,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   glow.visible = false;
   city.scene.add(glow);
   type Tag = { node: HTMLElement; at: THREE.Vector3; /** A stop on the tour, by its number. */ pin?: string; /** The moving ring around the stop someone is on the way to. */ ring?: Animation; /** A peak or a waterfall, named from this many meters away unless a hill is in front. */ from?: number; fame?: number; /** The page behind it. */ sight?: string; /** Down in a valley or on a slope, not up on a summit. */ low?: boolean };
+  let pointed: Tag | null = null;
   const tags: Tag[] = [], tagAt = (text: string, at: THREE.Vector3, color: string, tap?: () => void) => {
     const node = document.createElement(tap ? "button" : "span");
     node.textContent = text;
@@ -595,9 +602,9 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   /** The ground's height around a spot, averaged so the view glides over hills instead of bouncing. */
   const level = (x: number, z: number, wide = 1) => [[0, 0], [250, 0], [-250, 0], [0, 250], [0, -250], [180, 180], [-180, 180], [180, -180], [-180, -180]].reduce((sum, [a, b]) => sum + groundAt(x + a * wide, z + b * wide), 0) / 9;
   /** How far above the ground the view looks. It changes gently after someone comes in from another city. */
-  let aloft = up;
+  let aloft = initialPose?.lift ?? up;
   /** Someone was shown a landmark, so the view looks at that instead, until they move farther out. */
-  let framed: { aloft: number; distance: number } | null = null;
+  let framed: { aloft: number; distance: number } | null = initialPose?.lift === undefined ? null : { aloft, distance: startAt.distance };
   const aim = () => {
     // Between mountains, someone who comes close looks at the spot itself, not at the peaks above it or the slope behind.
     const near = park ? Math.min(1, cam.distance / home.distance) : 1;
@@ -1151,7 +1158,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     if (!file || gone()) return;
     buses = busesOf({ file, ground: city.ground, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, scale: city.scale, dense: () => renderer.getPixelRatio(), decks: data.decks ?? [], cars: () => city.cars });
     city.share(buses.bodies);
-    busInfo = busCard(box, buses, wake, () => { riding = false; });
+    busInfo = busCard(box, buses, wake, () => { riding = false; }, busNote);
     wake();
   }, () => {});
   if (next) setTimeout(() => void next.start(), initialPose ? 0 : 600);
@@ -1193,6 +1200,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       if (person || vehicle?.frame || gone()) return;
       const next = viewOf(place, pose);
       focusHeight = pose.height;
+      if (pose.lift !== undefined) framed = { aloft: aloft = pose.lift, distance: next.distance };
       Object.assign(goal, next);
       Object.assign(cam, next);
       aim();
@@ -1231,6 +1239,13 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       for (const [id, tag] of pins) if (!stops.some((m) => m.id === id)) { tag.node.remove(); tags.splice(tags.indexOf(tag), 1); pins.delete(id); }
       marks = stops; seenMarks = new Set(seen); aimed = aim;
       pinTour();
+      wake();
+    },
+    /** Writes a name over a spot, such as a street that someone searched for. Without a spot, the last one goes away. */
+    point(at: [lat: number, lon: number] | null, text = "") {
+      if (gone()) return;
+      if (pointed) { pointed.node.remove(); tags.splice(tags.indexOf(pointed), 1); pointed = null; }
+      if (at) { const [x, y] = flat(at); pointed = tagAt(text, new THREE.Vector3(x / 2, groundAt(x / 2, -y / 2) + 8, -y / 2), "#f5c044"); }
       wake();
     },
     /** Moves the view to a stop of the tour and leaves it for people to click. */

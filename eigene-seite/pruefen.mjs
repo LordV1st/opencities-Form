@@ -1,0 +1,88 @@
+// Opens the finished page in a browser, uses it like a visitor and takes pictures. It fails when the page asks another
+// site for something, keeps anything on the device, breaks its own rules or shows an error.
+//   node eigene-seite/pruefen.mjs handy     a phone
+//   node eigene-seite/pruefen.mjs quer      a phone held sideways
+//   node eigene-seite/pruefen.mjs computer
+//   node eigene-seite/pruefen.mjs vorschau  only takes the picture that waits behind the map and stands on shared links
+// Pictures land in .cache/eigene-seite/bilder. Without a graphics card, each run takes some minutes.
+import { mkdirSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { serve } from "./zeigen.mjs";
+
+const { chromium } = (() => { const need = createRequire(import.meta.url); try { return need("playwright"); } catch { return need("playwright-core"); } })();
+const root = join(dirname(fileURLToPath(import.meta.url)), ".."), pictures = join(root, ".cache/eigene-seite/bilder"), what = process.argv[2] ?? "handy";
+const PORTS = { handy: 4111, quer: 4112, computer: 4113, vorschau: 4114 }, port = PORTS[what], home = `http://localhost:${port}`;
+const SCREENS = { handy: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } } };
+mkdirSync(pictures, { recursive: true });
+const server = await serve(join(root, ".cache/eigene-seite/oelde"), port), wrong = [];
+const browser = await chromium.launch({ ...(process.env.CHANNEL && { channel: process.env.CHANNEL }), args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
+const context = await browser.newContext({ ...SCREENS[what], deviceScaleFactor: 1, locale: "de-DE", timezoneId: "Europe/Berlin" }), page = await context.newPage();
+let loaded = 0;
+page.on("request", (r) => { if (!/^(blob|data):/.test(r.url()) && !r.url().startsWith(home)) wrong.push(`asks another site: ${r.url()}`); });
+page.on("response", (r) => { loaded += Number(r.headers()["content-length"] ?? 0); if (r.status() >= 400 && !r.url().endsWith("/gibt-es-nicht")) wrong.push(`${r.status()}: ${r.url()}`); });
+page.on("console", (m) => { if (m.type() === "error" && !/gibt-es-nicht|404/.test(m.text() + m.location().url)) wrong.push(`error: ${m.text()}`); });
+page.on("pageerror", (e) => wrong.push(`error: ${e.message}`));
+const shot = async (name) => { await page.screenshot({ path: join(pictures, `${what}-${name}.png`), timeout: 120_000 }); console.log(`${((performance.now() - start) / 1000).toFixed(0)} s: ${name}, ${(loaded / 1048576).toFixed(1)} MB so far`); };
+const start = performance.now(), wait = (ms) => page.waitForTimeout(ms), expect = (ok, text) => { if (!ok) wrong.push(text); };
+const press = (id) => page.evaluate((s) => document.querySelector(s).click(), id);
+
+if (what === "vorschau") {
+  await page.goto(home);
+  await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
+  await page.evaluate(() => { for (const id of ["bar", "find", "tools", "low"]) document.getElementById(id).hidden = true; });
+  await wait(15_000);
+  mkdirSync(join(root, "eigene-seite/bilder"), { recursive: true });
+  await page.screenshot({ path: join(root, "eigene-seite/bilder/vorschau.jpg"), type: "jpeg", quality: 88, timeout: 120_000 });
+  process.exit(0);
+}
+
+// The other pages, and nothing wider than the screen.
+for (const path of ["impressum", "datenschutz", "quellen", "gibt-es-nicht"]) {
+  await page.goto(`${home}/${path}`);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `/${path} is wider than the screen`);
+  await page.screenshot({ path: join(pictures, `${what}-${path}.png`), fullPage: path !== "quellen" });
+}
+loaded = 0;
+await page.goto(home);
+await wait(400);
+await shot("laden");
+await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
+await wait(6000);
+await shot("start");
+const small = await page.evaluate(() => [...document.querySelectorAll("button, nav a")].filter((b) => b.offsetParent && (b.offsetHeight < 44 || b.offsetWidth < 44)).map((b) => b.id || b.textContent));
+expect(!small.length, `too small for a finger: ${small.join(", ")}`);
+await press("#ask");
+await shot("hilfe");
+await press("#shut");
+await page.fill("#q", "Lange Str");
+await page.waitForSelector("#hits li");
+await shot("suche");
+await page.press("#q", "Enter");
+await wait(9000);
+await shot("strasse");
+await page.evaluate(() => { location.hash = "burg-stromberg"; });
+await wait(12000);
+await shot("stromberg");
+expect(await page.textContent("#info h2") === "Burg Stromberg", "The link to Burg Stromberg does not open its card");
+if (what !== "quer") {
+  await page.waitForFunction(() => window.oelde.buses(), null, { timeout: 120_000 });
+  await page.fill("#q", "Bahnhof");
+  await page.waitForSelector("#hits li");
+  await page.evaluate(() => [...document.querySelectorAll("#hits li")].find((li) => /Haltestelle/.test(li.textContent)).click());
+  await wait(12000);
+  await shot("haltestelle");
+}
+await page.evaluate(() => { location.hash = "innenstadt"; });
+await wait(8000);
+await press("#go");
+await page.waitForFunction(() => document.body.classList.contains("roams"), null, { timeout: 240_000 });
+await wait(3000);
+await shot("zu-fuss");
+const kept = await page.evaluate(async () => ({ cookies: document.cookie, local: localStorage.length, session: sessionStorage.length, databases: (await indexedDB.databases()).length }));
+expect(!kept.cookies && !kept.local && !kept.session && !kept.databases && !(await context.cookies()).length, `keeps something on the device: ${JSON.stringify(kept)}`);
+await browser.close();
+server.close();
+console.log(wrong.length ? `\n${[...new Set(wrong)].join("\n")}` : "\nNothing wrong.");
+process.exit(wrong.length ? 1 : 0);

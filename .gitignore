@@ -12,3 +12,5 @@ next-env.d.ts
 .cache/
 /pictures/
 .wrangler/
+
+/eigene-seite/betreiber.json

@@ -1,0 +1,139 @@
+// Builds Oelde's own page as a folder of plain files, and as a zip for Cloudflare Pages. See README.md.
+//   node eigene-seite/bauen.mjs            a draft, with gaps marked where the operator's details are missing
+//   node eigene-seite/bauen.mjs --fertig   for the public page. It stops when a detail is missing
+// Run `npm run prepare-data -w site` first, whenever something in places/de/oelde changed.
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { dirname, join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+import { build } from "esbuild";
+import sharp from "sharp";
+
+const here = dirname(fileURLToPath(import.meta.url)), root = join(here, ".."), made = join(root, ".cache/eigene-seite"), out = join(made, "oelde"), final = process.argv.includes("--fertig");
+const PLACE = "places/de/oelde", from = join(root, "site/public", PLACE), to = join(out, PLACE), source = join(root, PLACE);
+const read = (f) => readFileSync(f, "utf8"), json = (f) => JSON.parse(read(f)), page = (name) => read(join(here, "seite", name));
+const safe = (text) => String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const fail = (text) => { console.error(text); process.exit(1); };
+if (!existsSync(join(from, "place.json"))) fail("Oelde is not prepared yet. Run: npm run prepare-data -w site");
+const place = json(join(from, "place.json"));
+if (!place.ground) fail("The sharp ground is missing. Unpack its tiles into .cache/ground, then run: npm run prepare-data -w site");
+
+rmSync(out, { recursive: true, force: true });
+mkdirSync(to, { recursive: true });
+
+// The map. The page names nobody who worked on it, because the operator's name belongs in the imprint alone.
+for (const name of readdirSync(from)) if (!/^(about|preview.*|place\.json|edits.*\.json)$/.test(name)) cpSync(join(from, name), join(to, name), { recursive: true });
+const { maintainers: _, ...own } = place;
+writeFileSync(join(to, "place.json"), JSON.stringify(own));
+const edits = json(join(from, "edits.json"));
+for (const name of ["edits.json", "edits-light.json"]) { const e = json(join(from, name)); for (const b of [...Object.values(e.buildings), ...e.businesses]) delete b.by; writeFileSync(join(to, name), JSON.stringify(e)); }
+cpSync(join(here, "figur"), join(out, "figur"), { recursive: true });
+mkdirSync(join(out, "drive"));
+cpSync(join(root, "site/public/drive/car.bin"), join(out, "drive/car.bin"));
+
+// Addresses and websites of buildings that have a name on the map. "2 Wibbeltstraße" is written the other way round here.
+const facts = json(join(source, "facts.json")), about = json(join(source, "about.json")).buildings;
+const names = Object.fromEntries([...new Set([...Object.keys(edits.buildings), ...Object.keys(facts).filter((id) => facts[id].name)])].flatMap((id) => {
+  const address = about[id]?.address?.replace(/^(\d+\s?[a-z]?(?:[-–]\d+\s?[a-z]?)?) (.+)$/i, "$2 $1"), website = about[id]?.website ?? facts[id]?.website;
+  return address || website ? [[id, website ? [address ?? null, website] : [address]]] : [];
+}));
+
+// The viewer and the page, in files that are named after what is in them.
+const { metafile } = await build({
+  entryPoints: { karte: join(here, "seite/karte.js") }, bundle: true, splitting: true, minify: true, format: "esm", target: "es2022", metafile: true, logLevel: "warning",
+  outdir: out, entryNames: "app/[name]-[hash]", chunkNames: "app/[name]-[hash]", absWorkingDir: root,
+  plugins: [{ name: "oelde", setup(b) { b.onResolve({ filter: /^oelde:namen$/ }, (a) => ({ path: a.path, namespace: "oelde" })); b.onLoad({ filter: /.*/, namespace: "oelde" }, () => ({ contents: JSON.stringify(names), loader: "json" })); } }],
+});
+const outputs = Object.entries(metafile.outputs), short = (f) => relative(out, join(root, f)), [entry, { imports }] = outputs.find(([, o]) => o.entryPoint?.endsWith("karte.js"));
+const styled = (name) => { const text = page(`${name}.css`), file = `app/${name}-${createHash("sha256").update(text).digest("hex").slice(0, 8)}.css`; writeFileSync(join(out, file), text); return file; };
+
+// The licenses of everything that is in those files.
+const packages = [...new Set(outputs.flatMap(([, o]) => Object.keys(o.inputs)).flatMap((f) => f.match(/^node_modules\/((?:@[^/]+\/)?[^/]+)/)?.[1] ?? []))].filter((n) => n !== "opencities").sort();
+const licenseOf = (name) => { const folder = join(root, "node_modules", name), file = readdirSync(folder).find((f) => /^licen[cs]e/i.test(f)); if (!file) fail(`${name} has no license file.`); return read(join(folder, file)).trim(); };
+writeFileSync(join(out, "lizenzen.txt"), [["OpenCities, https://opencities.dev", read(join(root, "LICENSE")).trim()], ...packages.map((n) => [n, licenseOf(n)])].map(([n, text]) => `${n}\n${"=".repeat(n.length)}\n\n${text}\n`).join("\n\n"));
+
+// The operator's details. They are kept out of git, and come from whoever runs the page, never from a guess.
+const file = join(here, "betreiber.json"), who = { ...json(join(here, "betreiber.beispiel.json")), ...(existsSync(file) && json(file)) }, missing = [];
+const need = (key, label) => { if (who[key]) return safe(who[key]); if (!missing.includes(label)) missing.push(label); return `<mark>[${label}]</mark>`; };
+const mail = () => (who.email ? `<a href="mailto:${safe(who.email)}">${safe(who.email)}</a>` : need("email", "E-Mail-Adresse"));
+const KINDS = { privat: "Diese Seite ist ein privates Projekt und kein Angebot der Stadt Oelde.", verein: "Diese Seite ist ein Angebot des genannten Vereins und kein Angebot der Stadt Oelde.", stadt: "Diese Seite ist ein Angebot der Stadt Oelde." };
+if (who.betreiberart && !KINDS[who.betreiberart]) fail(`"betreiberart" can be ${Object.keys(KINDS).join(", ")}.`);
+const day = new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${json(join(from, "buses.json")).day}T12:00:00Z`));
+const link = (url, text) => `<a href="${safe(url)}" rel="noopener">${safe(text)}</a>`;
+
+// What each source is called and used for, in German. A new source without an entry stops the build, so none goes missing.
+const USED = {
+  "OpenStreetMap contributors": ["OpenStreetMap-Mitwirkende", "Gebäude, Straßen, Gewässer, Parks, Namen und Haltestellen"],
+  "Terrain Tiles": ["Terrain Tiles (Mapzen, bereitgestellt über AWS)", "Hügel außerhalb der Karte"],
+  "DGM1": ["Geobasis NRW, Digitales Geländemodell (DGM1), über Mapterhorn", "Geländehöhen"],
+  "LoD2": ["Geobasis NRW, 3D-Gebäudemodelle (LoD2)", "Gebäudehöhen und Dachformen, vereinfacht und nach dem Luftbild gefärbt"],
+  "nDOM50": ["Geobasis NRW, 3D-Messdaten und Oberflächenmodell (nDOM50)", "Standorte und Höhen der Bäume"],
+  "Orthophotos": ["Geobasis NRW, Digitale Orthophotos, Flug im März 2026", "Luftbild am Boden, zugeschnitten und nachbearbeitet"],
+  "ALKIS": ["Geobasis NRW, Liegenschaftskataster (ALKIS)", "Wege im Luftbild"],
+  "DELFI": ["DELFI e. V., Fahrpläne über gtfs.de", "Buslinien, Haltestellen und Zeiten, auf Oelde zugeschnitten"],
+};
+const LICENSES = { "ODbL-1.0": link("https://opendatacommons.org/licenses/odbl/1-0/", "ODbL 1.0"), "Datenlizenz Deutschland Zero 2.0": link("https://www.govdata.de/dl-de/zero-2-0", "Datenlizenz Deutschland Zero 2.0"), "CC-BY-4.0": link("https://creativecommons.org/licenses/by/4.0/deed.de", "CC BY 4.0"), "Various open licenses": "verschiedene offene Lizenzen" };
+const sources = place.sources.map((s) => {
+  const [, text] = Object.entries(USED).find(([key]) => s.name.includes(key)) ?? fail(`Describe this source in USED: ${s.name}`);
+  return `<li>${link(s.url, text[0])}: ${text[1]}. Lizenz: ${LICENSES[s.license] ?? fail(`Describe this license in LICENSES: ${s.license}`)}</li>`;
+});
+const siteOf = (url) => { const u = new URL(url), host = u.hostname.replace(/^www\./, ""); return host === "commons.wikimedia.org" ? decodeURIComponent(u.pathname.split("File:")[1] ?? u.pathname).replaceAll("_", " ").replace(/\.\w+$/, "") + " (Wikimedia Commons)" : host.endsWith("nrw.de") && /wms|wcs|opengeodata/.test(host) ? "Geobasis NRW" : host; };
+const buildings = Object.values(edits.buildings).filter((b) => b.shapeSources?.length).sort((a, b) => a.name.localeCompare(b.name, "de")).map((b) => {
+  const seen = new Set(), links = b.shapeSources.filter((u) => !/openstreetmap\.org/.test(u)).flatMap((u) => { const text = siteOf(u); return seen.has(text) ? [] : (seen.add(text), [link(u, text)]); });
+  return `<li>${safe(b.name)}<span>${links.join(" · ") || "OpenStreetMap"}</span></li>`;
+});
+
+const fill = {
+  NAME: need("name", "Name des Betreibers"), STRASSE: need("strasse", "Straße und Hausnummer"), ORT: need("ort", "Postleitzahl und Ort"), EMAIL: mail(),
+  TELEFON: who.telefon ? `<br>Telefon: ${safe(who.telefon)}` : "",
+  VERTRETEN: [who.vertreten && `Vertreten durch: ${safe(who.vertreten)}`, who.register && `Register: ${safe(who.register)}`].filter(Boolean).map((t) => `<p>${t}</p>`).join("\n"),
+  VERANTWORTLICH: who.verantwortlich ? `<h2>Verantwortlich nach § 18 Abs. 2 MStV</h2>\n<p>${safe(who.verantwortlich)}</p>` : "",
+  DSB: who.datenschutzbeauftragte ? `<p>Datenschutzbeauftragte Stelle: ${safe(who.datenschutzbeauftragte)}</p>` : "",
+  HINWEIS: KINDS[who.betreiberart] ?? need("betreiberart", "Wer die Seite betreibt: privat, Verein oder Stadt Oelde"),
+  FAHRPLANTAG: day, STAND: new Intl.DateTimeFormat("de-DE", { dateStyle: "long", timeZone: "Europe/Berlin" }).format(new Date()),
+  DATEN: sources.join("\n"), GEBAEUDE: buildings.join("\n"),
+  MELDEN: who.email ? `<h3>Etwas stimmt nicht?</h3><p>Hinweise sind willkommen: ${mail()}</p>` : "",
+  KARTE_JS: short(entry), KARTE_CSS: styled("karte"), TEXT_CSS: styled("text"),
+};
+const url = who.adresse?.replace(/\/+$/, ""), picture = existsSync(join(here, "bilder/vorschau.jpg")) ? join(here, "bilder/vorschau.jpg") : join(source, "preview.jpg");
+fill.TEILEN = [
+  `<meta property="og:title" content="Oelde erkunden">`, `<meta property="og:description" content="Unsere Stadt als 3D-Karte, von oben und zu Fuß.">`, `<meta property="og:type" content="website">`, `<meta property="og:locale" content="de_DE">`,
+  ...(url ? [`<meta property="og:url" content="${safe(url)}/">`, `<meta property="og:image" content="${safe(url)}/teilen.jpg">`, `<meta name="twitter:card" content="summary_large_image">`, `<link rel="canonical" href="${safe(url)}/">`] : []),
+  ...imports.filter((i) => i.kind === "import-statement").map((i) => `<link rel="modulepreload" href="./${short(i.path)}">`),
+].join("\n");
+const draft = missing.length > 0;
+fill.ENTWURF = draft ? `<p class="draft">Entwurf. Die gelb markierten Angaben fehlen noch, deshalb ist diese Seite noch nicht für die Öffentlichkeit bestimmt.</p>` : "";
+const filled = (text) => { for (let i = 0; i < 3; i++) text = text.replace(/\{\{(\w+)\}\}/g, (_, k) => fill[k] ?? fail(`Nothing fills {{${k}}}.`)); return text; };
+writeFileSync(join(out, "index.html"), filled(page("index.html")));
+for (const [name, title] of [["impressum", "Impressum"], ["datenschutz", "Datenschutz"], ["quellen", "Quellen"], ["404", "Nicht gefunden"]]) {
+  writeFileSync(join(out, `${name}.html`), filled(page("rahmen.html").replace("{{TITEL}}", title).replace("{{INHALT}}", () => page(`${name}.html`)).replace(name === "impressum" || name === "datenschutz" ? "" : "{{ENTWURF}}\n", "")));
+}
+cpSync(join(here, "seite/favicon.svg"), join(out, "favicon.svg"));
+await sharp(join(here, "seite/favicon.svg"), { density: 300 }).resize(180).flatten({ background: "#8f2f23" }).png().toFile(join(out, "symbol.png"));
+await sharp(picture).resize(1200, 630, { fit: "cover" }).jpeg({ quality: 82 }).toFile(join(out, "teilen.jpg"));
+await sharp(picture).resize(960, 504, { fit: "cover" }).jpeg({ quality: 60 }).toFile(join(out, "vorschau.jpg"));
+writeFileSync(join(out, "robots.txt"), draft ? "User-agent: *\nDisallow: /\n" : "User-agent: *\nAllow: /\n");
+
+// Only files of the page itself may load, which the browser checks. Files named after their content can be kept for good.
+const policy = ["default-src 'self'", "script-src 'self' 'wasm-unsafe-eval'", "style-src 'self'", "img-src 'self' blob: data:", "connect-src 'self' blob: data:", "worker-src 'self' blob:", "object-src 'none'", "base-uri 'self'", "form-action 'self'"].join("; ");
+writeFileSync(join(out, "_headers"), `/*
+  Content-Security-Policy: ${policy}
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Content-Type-Options: nosniff
+${draft ? "  X-Robots-Tag: noindex\n" : ""}
+${["/app/*", `/${PLACE}/squares/*`, `/${PLACE}/ground/*`].map((p) => `${p}\n  Cache-Control: public, max-age=31536000, immutable\n`).join("\n")}`);
+
+// Cloudflare Pages takes 25 MiB a file, and 1,000 files when someone drops a zip on its page.
+const all = [], walk = (folder) => { for (const e of readdirSync(folder, { withFileTypes: true })) { const f = join(folder, e.name); if (e.isDirectory()) walk(f); else all.push([relative(out, f), statSync(f).size]); } };
+walk(out);
+const [largest, size] = all.reduce((a, b) => (a[1] > b[1] ? a : b)), mb = (n) => (n / 1048576).toFixed(1);
+if (all.length > 1000) fail(`${all.length} files are too many for a zip on Cloudflare Pages, which takes 1,000.`);
+if (size > 25 * 1048576) fail(`${largest} has ${mb(size)} MiB. Cloudflare Pages takes 25.`);
+console.log(`${all.length} files, ${mb(all.reduce((n, [, s]) => n + s, 0))} MiB. The largest is ${largest} with ${mb(size)} MiB.`);
+if (draft) { console.log(`Still missing in betreiber.json: ${missing.join("; ")}`); if (final) fail("The public page needs these details."); }
+const zip = join(made, draft ? "oelde-seite-entwurf.zip" : "oelde-seite.zip");
+rmSync(zip, { force: true });
+execFileSync("zip", ["-q", "-r", "-X", zip, "."], { cwd: out });
+console.log(`${out}\n${zip} (${mb(statSync(zip).size)} MiB)`);

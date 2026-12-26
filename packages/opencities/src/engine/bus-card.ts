@@ -7,9 +7,10 @@ const chipCss = (line: number, on = true) => `display:inline-block;min-width:38p
 
 /**
  * The small card over a stop or a bus: what leaves next, or where it goes. It holds only names, numbers and times, so it
- * needs no translation. Tapping a line's number shows only the way of that line.
+ * needs no translation. Tapping a line's number shows only the way of that line. `note` is a line of the page's own words at the
+ * bottom, such as that these times aren't live.
  */
-export function busCard(box: HTMLElement, buses: Buses, wake: () => void, gone: () => void) {
+export function busCard(box: HTMLElement, buses: Buses, wake: () => void, gone: () => void, note = "") {
   const { file } = buses, card = node("div", "position:absolute;left:0;top:0;width:264px;max-width:calc(100% - 16px);box-sizing:border-box;padding:10px 12px 8px;border-radius:12px;background:rgba(255,255,255,.96);color:#17211c;font:500 13px/1.4 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.32);visibility:hidden;z-index:3;user-select:none;-webkit-user-select:none");
   card.setAttribute("role", "dialog");
   box.append(card);
@@ -43,7 +44,7 @@ export function busCard(box: HTMLElement, buses: Buses, wake: () => void, gone: 
     r.append(node("span", "flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap", text), node("span", "flex:none;font-variant-numeric:tabular-nums;font-weight:700", time));
     return r;
   };
-  const foot = (text: string) => node("div", "margin-top:6px;padding-top:5px;border-top:1px solid #e2e6e4;color:#66716c;font-size:11px", text);
+  const foot = (text: string) => { const f = node("div", "margin-top:6px;padding-top:5px;border-top:1px solid #e2e6e4;color:#66716c;font-size:11px", text); if (note) f.append(node("div", "margin-top:2px;color:#17211c;font-size:12px", note)); return f; };
   const fill = () => {
     if (!what) return;
     const now = buses.clock(), minute = clockOf(now), trip = "bus" in what ? buses.trip(what.bus) : null, same = `${JSON.stringify(what)} ${minute} ${only} ${trip?.route}`;

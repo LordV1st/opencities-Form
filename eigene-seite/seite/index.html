@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Oelde erkunden: die Stadt als 3D-Karte</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Oelde als 3D-Karte: Straßen suchen, Sehenswürdigkeiten anfliegen, durch die Stadt laufen und Busse nach Fahrplan fahren sehen. Kostenlos, ohne Anmeldung und ohne Cookies.">
+<meta name="theme-color" content="#8f2f23">
+{{TEILEN}}
+<link rel="icon" href="./favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./symbol.png">
+<link rel="stylesheet" href="./{{KARTE_CSS}}">
+</head>
+<body>
+<svg width="0" height="0" aria-hidden="true" class="vh"><defs>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-turn" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.6-5.7M17.6 2.6v4h-4"/></symbol>
+  <symbol id="i-tilt" viewBox="0 0 24 24"><path d="M3 16l9 4 9-4-9-4zM12 9V3M9 5.6L12 3l3 2.6"/></symbol>
+  <symbol id="i-light" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4"/></symbol>
+  <symbol id="i-bus" viewBox="0 0 24 24"><path d="M5 17V6.5C5 5 6.5 4 12 4s7 1 7 2.5V17zM5 11.5h14M7 17v2.5M17 17v2.5"/><path d="M8.2 14.3h.01M15.8 14.3h.01" stroke-width="2.6"/></symbol>
+  <symbol id="i-find" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5.5 5.5"/></symbol>
+</defs></svg>
+
+<main id="stage">
+ <div id="view">
+  <img id="poster" src="./vorschau.jpg" alt="">
+  <div id="city"></div>
+  <div id="walk" hidden role="application" aria-label="Oelde zu Fuß. Pfeiltasten zum Gehen, Leertaste zum Springen, Escape zurück zur Karte."></div>
+
+  <form id="find" role="search">
+    <svg><use href="#i-find"/></svg>
+    <label class="vh" for="q">Straße, Ort oder Haltestelle suchen</label>
+    <input id="q" type="search" placeholder="Straße, Ort, Haltestelle" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" role="combobox" aria-expanded="false" aria-controls="hits" aria-autocomplete="list" disabled>
+    <ul id="hits" role="listbox" aria-label="Treffer" hidden></ul>
+  </form>
+  <button id="away" class="float" hidden>Zurück zur Karte</button>
+
+  <div id="tools" role="group" aria-label="Karte bedienen">
+    <button id="in" aria-label="Näher heran"><svg><use href="#i-plus"/></svg></button>
+    <button id="out" aria-label="Weiter weg"><svg><use href="#i-minus"/></svg></button>
+    <button id="turn"><svg><use href="#i-turn"/></svg>Drehen</button>
+    <button id="tilt"><svg><use href="#i-tilt"/></svg>Neigen</button>
+    <button id="light"><svg><use href="#i-light"/></svg><span>Tag</span></button>
+    <button id="lines" aria-pressed="false" hidden><svg><use href="#i-bus"/></svg>Linien</button>
+  </div>
+
+  <div id="low">
+    <p id="hint" hidden></p>
+    <section id="info" hidden aria-live="polite"><h2></h2><p id="what"></p><p id="more"></p><button aria-label="Schließen">×</button></section>
+  </div>
+
+  <div id="pad" hidden aria-hidden="true"><i></i></div>
+  <div id="moves" hidden><button id="down" class="float" hidden>Runter</button><button id="hover" class="float" aria-pressed="false">Schweben</button><button id="jump" class="float">Springen</button></div>
+  <div id="msg" role="status"><span class="wheel" aria-hidden="true"></span><p>Oelde wird geladen …</p></div>
+  <noscript><div class="stop">Die 3D-Karte braucht JavaScript. Bitte im Browser einschalten und die Seite neu laden.</div></noscript>
+ </div>
+  <p id="credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap-Mitwirkende</a> · Geobasis NRW · DELFI e. V. · <a href="https://opencities.dev" target="_blank" rel="noopener">OpenCities</a> · <a href="./quellen">Alle Quellen</a></p>
+</main>
+
+<aside id="bar">
+  <header>
+    <h1>Oelde erkunden</h1>
+    <p class="lead">Die Stadt als 3D-Karte, von oben und zu Fuß.</p>
+    <button id="go" class="main" disabled>Hier loslaufen</button>
+  </header>
+  <div id="sights" role="group" aria-label="Sehenswürdigkeiten"></div>
+  <div id="ways" role="group" aria-label="Fortbewegung" hidden></div>
+  <nav aria-label="Über diese Seite"><button id="ask">Hilfe</button><button id="share" disabled>Teilen</button><a href="./quellen">Quellen</a><a href="./impressum">Impressum</a><a href="./datenschutz">Datenschutz</a></nav>
+</aside>
+
+<dialog id="help" aria-labelledby="help-h">
+  <div class="sheet">
+    <button id="shut" aria-label="Hilfe schließen">×</button>
+    <h2 id="help-h">So geht’s</h2>
+    <div class="cols">
+      <section class="touch"><h3>Mit dem Finger</h3>
+        <dl><dt>Ein Finger</dt><dd>Karte verschieben</dd><dt>Zwei Finger auf und zu</dt><dd>Näher heran, weiter weg</dd><dt>Zwei Finger drehen</dt><dd>Karte drehen</dd><dt>Zwei Finger hoch oder runter</dt><dd>Flacher oder steiler schauen</dd><dt>Antippen</dt><dd>Gebäude, Haltestellen und Busse öffnen</dd></dl></section>
+      <section class="mouse"><h3>Mit Maus und Tastatur</h3>
+        <dl><dt>Ziehen</dt><dd>Karte verschieben</dd><dt>Mausrad</dt><dd>Näher heran, weiter weg</dd><dt>Rechte Taste und ziehen</dt><dd>Drehen und neigen</dd><dt>Pfeiltasten, + und −</dt><dd>Verschieben und zoomen, mit Umschalt drehen und neigen</dd></dl></section>
+    </div>
+    <h3>Loslaufen</h3>
+    <p>„Hier loslaufen“ führt mitten in die Karte. Auf dem Handy steuert der Kreis links, am Computer gehen die Pfeiltasten. Zum Umsehen ziehen. Danach lässt sich auch Auto fahren oder mit Besen und Ballons fliegen.</p>
+    <h3>Busse</h3>
+    <p>Die Busse fahren nach dem Fahrplan von {{FAHRPLANTAG}}, und zwar jeden Tag gleich. Echtzeit, Verspätungen, Ferien und Wochenenden sind nicht enthalten. Nachts zeigt die Karte Fahrten vom Tag. Für echte Fahrten bitte die <a href="https://www.rvm-online.de/" target="_blank" rel="noopener">Auskunft der RVM</a> nutzen.</p>
+    <h3>Wie genau ist die Karte?</h3>
+    <p>Umrisse, Höhen, Dächer, Bäume und Luftbild stammen aus offenen Daten. Einige bekannte Gebäude sind nach Fotos nachgebaut. Farben und Fenster der übrigen Häuser sind Annahmen. Die Karte reicht etwa sechs Kilometer um die Innenstadt, Lette und Sünninghausen liegen knapp außerhalb.</p>
+    {{MELDEN}}
+  </div>
+</dialog>
+<div id="toast" role="status"></div>
+<script type="module" src="./{{KARTE_JS}}"></script>
+</body>
+</html>
