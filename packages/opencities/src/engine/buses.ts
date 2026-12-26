@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { alongAt, departuresAt, rideOf, secondsIn, serviceOf, shownAt, spotAt, tripsAt, wayOf, type BusFile, type Ride, type Way } from "./bus-times.ts";
 import { beamFragment, busFragment, busVertex, lineFragment, lineVertex, markFragment, markVertex, paneFragment, poolVertex, shadowFragment } from "./bus-shaders.ts";
-import { benchShape, binShape, BODIES, platformShape, poleShape, shelterShape, type Body as Shape } from "./bus-shapes.ts";
+import { benchShape, binShape, BODIES, onlyBusesShape, platformShape, poleShape, shelterShape, type Body as Shape } from "./bus-shapes.ts";
+import { yardOf } from "./bus-yard.ts";
 import { clearAhead, lightAt, type Body } from "./traffic.ts";
 import type { Ground } from "./hills.ts";
 
@@ -120,6 +121,15 @@ export function busesOf({ file, ground, scene, uniforms, scale, dense, decks, ca
     const { w, d } = sizes[s.kind], cos = Math.cos(s.turn), sin = Math.sin(s.turn), put = (px: number, pz: number, r: number) => solid.push({ x: s.x + px * cos + pz * sin, z: s.z - px * sin + pz * cos, r, tall: 2.4 });
     for (let px = -w / 2 + 0.06; px <= w / 2; px += 0.3) put(px, -d / 2 + 0.08, 0.17);
     for (let pz = -d / 2 + 0.3; pz <= d / 2; pz += 0.3) { put(-w / 2 + 0.06, pz, 0.15); put(w / 2 - 0.06, pz, 0.15); }
+  }
+  let yard: ReturnType<typeof yardOf> | null = null, roams = false;
+  if (file.yard) {
+    // Over the sidewalks that roaming draws, and under its streets.
+    yard = keep(yardOf(file.yard, ground, uniforms, 5.15));
+    const only = copies(onlyBusesShape(), onStreet, yard.signs.length || 1);
+    group.add(yard.mesh);
+    for (const g of yard.signs) { place(g.x, ground(g.x, g.z), g.z, g.turn); only.put(-1, 0, 0, 1); solid.push({ x: g.x, z: g.z, r: 0.06, tall: 2.7 }); }
+    only.done();
   }
   const pole = copies(poleShape(), onStreet, poles.length || 1), bench = copies(benchShape(), onStreet, benches.length || 1), bin = copies(binShape(), onStreet, bins.length || 1);
   const roofs = sizes.map(({ w, d }, kind) => { const { solid, glass } = shelterShape(w, d, w > 5 ? 2.7 : 2.45), most = shelters.filter((s) => s.kind === kind).length || 1; return { solid: copies(solid, onStreet, most), glass: copies(glass, pane, most, 13) }; });
@@ -254,6 +264,8 @@ export function busesOf({ file, ground, scene, uniforms, scale, dense, decks, ca
     beam.mesh.visible = uniforms.uNight.value > 0.05;
     const close = Boolean(street) || distance < 220, focus = street ? street.at : look;
     const small = street || distance < 1500;
+    if (yard && roams !== Boolean(street)) yard.roam((roams = Boolean(street)));
+    if (yard) yard.mesh.visible = distance < 9000;
     for (const c of [pole, bench, bin, ...roofs.flatMap((r) => [r.solid, r.glass])]) c.mesh.visible = Boolean(small);
     if (small) stand(focus.x, focus.z, close);
     uDense.value = dense(); show.value = street ? 0 : Math.min(1, Math.max(0, (distance - 110) / 60));

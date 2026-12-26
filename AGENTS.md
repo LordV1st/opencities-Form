@@ -59,6 +59,7 @@ OpenCities takes no side on which country a place belongs to. The same rule hold
 | `npm run languages -- places/us/boston` | Add names in languages the site has learned since the place was built, and name its five landmarks in every language |
 | `npm run areas -- places/jp/tokyo` | Find the neighborhood of each named building again, in countries where streets have no names. `npm run new` already does this |
 | `npm run speed -- fr/paris` | Measure how fast a place opens and how much memory it takes, with the site running. Says when it is over a limit |
+| `npm run buses -- places/de/oelde --gtfs folder --extract map.osm.pbf --day 2027-01-12` | Read a place's bus stops, lines and timetable from open data. Optional. See "Buses that follow the timetable" in `BUILDING.md` |
 | `npm run border -- places/us/camden` | Read a city's border again. `npm run new` already does this |
 | `npm run elevation -- places/us/chicago` | Work out how high above the sea a map's zero is, when its ground heights don't say. `npm run new` already does this |
 | `npm run neighbors -- us/camden` | Check that a place lines up with the maps it overlaps |
@@ -83,10 +84,12 @@ OpenCities takes no side on which country a place belongs to. The same rule hold
 | `places/<country>/<place>/models/<name>.json` | **Contributed 3D models** |
 | `places/<country>/<place>/street.json` | Shops and raised buildings for street level. Made by a command, so never edit it by hand |
 | `places/<country>/<place>/about.json` | What the building panel says besides `facts.json`: addresses, opening hours, websites and official records from OpenStreetMap and Wikidata. Made by a command. See "What a building's page says" |
+| `places/<country>/<place>/buses.json` | Bus stops, a bus station, the way every line drives and its times on one weekday. Made by `npm run buses` and optional, so never edit it by hand. It loads after the city |
 | `places/<country>/<place>/sights.json` | The pages of a park's named peaks and waterfalls, by OpenStreetMap node such as `n6256710614`. Made by a command. To correct one, fix it on OpenStreetMap or Wikidata and run the command again |
 | `packages/opencities/src/engine` | The 3D viewer (three.js) |
 | `packages/opencities/src/engine/explore` | Walking, driving and hovering around a city: the avatar, the car, collisions, streets up close, shop signs and the small map. Loaded only when someone walks |
 | `packages/opencities/src/engine/explore/rides`, `explore/gear` | What people can ride and fly with while roaming, besides the car and the jetpack. `explore/kit.ts` lists the choices |
+| `packages/opencities/src/engine/buses.ts`, `bus-*.ts` | Buses that follow the timetable, stops, shelters and the bus station. `bus-times.ts` works out where every bus is and draws nothing. Loaded only in places with a `buses.json` |
 | `packages/opencities/src/builder` | Turns open map data into a place |
 | `packages/opencities/src/check.mjs` | The checks |
 | `site/` | opencities.dev (Next.js) |

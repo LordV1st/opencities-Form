@@ -232,6 +232,25 @@ What we have learned so far about building cities, towns and national parks, and
 - **Ratings aren't saved.** Google's terms don't allow its ratings on another map.
 - **Buildings above a street:** a `layer` tag isn't enough to raise one, because people also give it to ordinary buildings over a tunnel. The United States Capitol has one. The map must give the underside's height, call it a bridge, or show a station with a street beneath it. The height is a typical 5 m when the map doesn't say.
 
+## Buses that follow the timetable
+
+A place can have its real buses. `npm run buses` writes `buses.json` from two open sources, and `places/de/oelde` is the example: 22 lines, 324 trips and 219 stops.
+
+1. **The timetable** is a GTFS feed with shapes, unzipped into a folder. Its license must allow reuse. Germany's is at [gtfs.de](https://gtfs.de/en/feeds/de_nv/) (CC BY 4.0), and most cities publish their own. A feed for a whole country takes minutes to read, so first keep only the trips that call near the place. Credit it in `sources` in `place.json`, or `npm run check` stops you.
+2. **The map** is an OpenStreetMap extract, for the poles, shelters, benches, platforms and who drives each line.
+3. **`--day`** is one ordinary weekday in term time. That timetable runs every day on the site.
+
+What we learned:
+
+- **A feed's own line cuts corners.** It crosses the bus station and jumps between lanes. The command follows the one-way bus lanes beside each platform on the map instead, and gives each bus a bay of its own.
+- **Whole minutes make buses jump.** Three stops in one minute meant 180 km/h. The command spreads the times out: a bus leaves up to 100 seconds after its printed minute and never before it. The boards still show the printed minute.
+- **One spot for both sides of a road.** Feeds do this often. The command picks the pole on the right of the way a bus drives. It has only been tried where people drive on the right.
+- **At night no bus runs in a small town.** Then the site shows the moment twelve hours away, where a clock looks the same.
+- **A bus station needs its ground.** The photo from the air is too blurry for someone who stands there. The command also reads the lanes, crossings, squares and cycle paths around the platforms, and the site draws them. The map rarely knows the color of a cycle path, so list the red ones in `busStation.red` in `place.json`, with a photo as the source.
+- **What is estimated:** the look of buses, poles and shelters, where a shelter stands beside a pole, the bays and the waiting times. The map's line colors aren't official. Buses don't show live delays.
+
+`city.buses(clock, speed)` sets the time for pictures, in seconds after midnight, and `city.busLines(true)` shows every line.
+
 ## Time of day
 
 - **All light comes from one set of values.** `engine/light.ts` holds the colors and sun position for each time, and every shader reads them. Don't write a sun direction or light color into a shader.

@@ -30,7 +30,8 @@ export const busFragment = /* glsl */ `
       float near = 1.0 - smoothstep(14.0, 45.0, vDist);
       c *= 1.0 - 0.16 * near * step(0.44, max(g.x, g.y * 0.94)) + 0.07 * near * (fract(sin(dot(id, vec2(41.3, 289.1))) * 921.7) - 0.5);
     }
-    c *= light;
+    // The lamps of the street after dark.
+    c *= light + uNight * vec3(0.22, 0.17, 0.10);
     if (${is(PART.glass)}) {
       float glance = pow(1.0 - abs(dot(n, toEye)), 3.0);
       c = c * 0.75 + mix(uHorizon, uShade, 0.35) * (0.10 + 0.55 * glance) * (1.0 - 0.6 * uNight);

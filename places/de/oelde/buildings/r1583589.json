@@ -1,0 +1,283 @@
+{
+ "id": "r1583589",
+ "name": "Bahnhof Oelde",
+ "by": "LordV1st",
+ "shapeSources": [
+  "https://www.opengeodata.nrw.de/produkte/geobasis/3dg/lod2_gml/lod2_gml/",
+  "https://www.openstreetmap.org/relation/1583589",
+  "https://commons.wikimedia.org/wiki/File:Bushaltestelle_Bahnhof,_1,_Oelde,_Landkreis_Warendorf.jpg",
+  "https://commons.wikimedia.org/wiki/File:Bahnhof,_1,_Oelde,_Landkreis_Warendorf.jpg"
+ ],
+ "notes": "No published height was found, so none is given as a fact. Ridges (14.0, 13.4 and 11.5 m) and eaves follow the state's 3D model (LoD2), counted from its ground. The hipped ends of the east wing are drawn as gables. The apricot walls and the dark tiles were chosen by eye from the photos, and the windows are typical ones.",
+ "sections": [
+  {
+   "outline": [
+    [
+     51.8288197,
+     8.1430096
+    ],
+    [
+     51.8288718,
+     8.1433221
+    ],
+    [
+     51.8288206,
+     8.1433439
+    ],
+    [
+     51.8287694,
+     8.1430314
+    ]
+   ],
+   "top": 14.0,
+   "wall": "#efc391",
+   "roof": "slope",
+   "roofHeight": 6.3,
+   "slopeToward": 165,
+   "roofColor": "#4d4541",
+   "windows": "separate"
+  },
+  {
+   "outline": [
+    [
+     51.8289024,
+     8.1429747
+    ],
+    [
+     51.8289536,
+     8.1432872
+    ],
+    [
+     51.8288718,
+     8.1433221
+    ],
+    [
+     51.8288197,
+     8.1430096
+    ]
+   ],
+   "top": 14.0,
+   "wall": "#efc391",
+   "roof": "slope",
+   "roofHeight": 10.3,
+   "slopeToward": 345,
+   "roofColor": "#4d4541",
+   "windows": "separate"
+  },
+  {
+   "outline": [
+    [
+     51.8288036,
+     8.1428846
+    ],
+    [
+     51.8288242,
+     8.1430081
+    ],
+    [
+     51.8287461,
+     8.1430416
+    ],
+    [
+     51.8287254,
+     8.142918
+    ]
+   ],
+   "top": 13.4,
+   "wall": "#efc391",
+   "roof": "slope",
+   "roofHeight": 9.8,
+   "slopeToward": 165,
+   "roofColor": "#4d4541",
+   "windows": "separate"
+  },
+  {
+   "outline": [
+    [
+     51.8288494,
+     8.1428657
+    ],
+    [
+     51.8288701,
+     8.1429892
+    ],
+    [
+     51.8288242,
+     8.1430081
+    ],
+    [
+     51.8288036,
+     8.1428846
+    ]
+   ],
+   "top": 13.4,
+   "wall": "#efc391",
+   "roof": "slope",
+   "roofHeight": 5.7,
+   "slopeToward": 345,
+   "roofColor": "#4d4541",
+   "windows": "separate"
+  },
+  {
+   "outline": [
+    [
+     51.8287389,
+     8.1430256
+    ],
+    [
+     51.8287551,
+     8.1431273
+    ],
+    [
+     51.8287829,
+     8.1431157
+    ],
+    [
+     51.8287694,
+     8.1430314
+    ]
+   ],
+   "top": 10.8,
+   "wall": "#efc391",
+   "roof": "slope",
+   "roofHeight": 3.2,
+   "slopeToward": 165,
+   "roofColor": "#4d4541",
+   "windows": "separate"
+  },
+  {
+   "outline": [
+    [
+     51.8290066,
+     8.1432639
+    ],
+    [
+     51.8290228,
+     8.1433657
+    ],
+    [
+     51.8288099,
+     8.1434573
+    ],
+    [
+     51.8287928,
+     8.143357
+    ]
+   ],
+   "top": 11.5,
+   "wall": "#efc391",
+   "roof": "gable",
+   "roofHeight": 3.3,
+   "roofColor": "#4d4541",
+   "windows": "separate"
+  },
+  {
+   "outline": [
+    [
+     51.8290228,
+     8.1433657
+    ],
+    [
+     51.8290506,
+     8.1435387
+    ],
+    [
+     51.8289796,
+     8.1435706
+    ],
+    [
+     51.8289401,
+     8.1434006
+    ]
+   ],
+   "top": 11.5,
+   "wall": "#efc391",
+   "roof": "gable",
+   "roofHeight": 4.0,
+   "roofColor": "#4d4541",
+   "windows": "separate"
+  },
+  {
+   "outline": [
+    [
+     51.8287946,
+     8.1431869
+    ],
+    [
+     51.828809,
+     8.1432727
+    ],
+    [
+     51.8287901,
+     8.1432814
+    ],
+    [
+     51.8287757,
+     8.1431942
+    ]
+   ],
+   "top": 4.4,
+   "wall": "#efc391",
+   "roof": "gable",
+   "roofHeight": 0.8,
+   "roofColor": "#4d4541",
+   "windows": "separate"
+  },
+  {
+   "outline": [
+    [
+     51.8289545,
+     8.1429529
+    ],
+    [
+     51.8289859,
+     8.1431448
+    ],
+    [
+     51.8289338,
+     8.1431666
+    ],
+    [
+     51.8289024,
+     8.1429747
+    ]
+   ],
+   "top": 4.6,
+   "wall": "#efc391",
+   "roof": "slope",
+   "roofHeight": 0.6,
+   "slopeToward": 255,
+   "roofColor": "#77736d",
+   "windows": "separate"
+  },
+  {
+   "outline": [
+    [
+     51.8287991,
+     8.1428555
+    ],
+    [
+     51.8288045,
+     8.1428846
+    ],
+    [
+     51.8287254,
+     8.142918
+    ],
+    [
+     51.8287137,
+     8.1428439
+    ],
+    [
+     51.8287667,
+     8.1428221
+    ]
+   ],
+   "top": 4.4,
+   "wall": "#efc391",
+   "roof": "flat",
+   "roofColor": "#4d4541",
+   "windows": "separate"
+  }
+ ]
+}

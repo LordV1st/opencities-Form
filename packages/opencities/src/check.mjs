@@ -292,6 +292,28 @@ export function checkNear(ids, files, read) {
   return bad;
 }
 
+/** `buses.json` holds the stops, the ways and the times of the buses, all from open data. */
+export function checkBuses(b, { reach, sources = [] }) {
+  const bad = [], again = 'Run "npm run buses" again', whole = (n) => Number.isInteger(n), on = (p) => p?.length === 2 && p.every(whole) && Math.abs(p[0]) <= reach * 10 + 200 && Math.abs(p[1]) <= reach * 10 + 200;
+  for (const k of ["lines", "stops", "shelters", "paths", "routes"]) if (!Array.isArray(b[k])) return [`needs a list of "${k}". ${again}`];
+  if (!/^\d{4}-\d\d-\d\d$/.test(b.day ?? "") || !/^\d{4}-\d\d-\d\d$/.test(b.read ?? "")) bad.push(`needs the "day" of the timetable and the day it was "read". ${again}`);
+  try { new Intl.DateTimeFormat("en", { timeZone: b.timeZone ?? "" }); } catch { bad.push("needs a real \"timeZone\", such as Europe/Berlin"); }
+  // Timetables are free to use, but nearly always ask for credit.
+  for (const s of b.source ?? []) { const name = s.split(",")[0]; if (!sources.some((x) => x.name?.includes(name))) bad.push(`uses data from ${name}, so credit it in "sources" in place.json`); }
+  b.lines.forEach((l, i) => { if (!l?.ref || !["bus", "small", "van"].includes(l.kind)) bad.push(`line ${i + 1} needs a "ref" and a "kind": bus, small or van`); });
+  b.stops.forEach((s, i) => { if (!s?.name || !on(s.at) || !(s.turn >= 0 && s.turn < 361) || !s.lines?.every((l) => b.lines[l])) bad.push(`stop ${s?.name ?? i + 1} needs a name, a spot on the map, the way buses drive past and its lines. ${again}`); });
+  const long = b.paths.map((p) => { let n = 0; for (let i = 2; i < p.length; i += 2) n += Math.hypot(p[i], p[i + 1]) / 10; return n; });
+  b.paths.forEach((p, i) => { if (p.length < 4 || p.length % 2 || !p.every(whole)) bad.push(`path ${i + 1} must be pairs of whole decimeters. ${again}`); });
+  b.routes.forEach((r, i) => {
+    const calls = r?.calls ?? [], name = `route ${i + 1} (${b.lines[r?.line]?.ref ?? "?"} to ${r?.to})`;
+    if (!b.lines[r?.line] || !b.paths[r?.path] || !calls.length || !r.starts?.length || !calls.every((c) => c.length === 5 && b.stops[c[0]])) return bad.push(`${name} names a line, path or stop that isn't there. ${again}`);
+    if (calls.some(([, at, come, go], k) => at < 0 || at > long[r.path] + 1 || go < come || (k && (at < calls[k - 1][1] || come < calls[k - 1][3])))) bad.push(`${name} goes back in time or leaves its path. ${again}`);
+    else if (calls.some(([, at, come], k) => k && (at - calls[k - 1][1]) / Math.max(1, come - calls[k - 1][3]) > 36)) bad.push(`${name} drives faster than 130 km/h between two stops. ${again}`);
+    if (r.starts.some((s, k) => !whole(s) || s < 0 || s > 2 * 86400 || (k && s < r.starts[k - 1]))) bad.push(`${name} needs its "starts" in order, in seconds after midnight. ${again}`);
+  });
+  return bad;
+}
+
 /** `border.json` holds the city's real border, where roaming changes to the next city. */
 export function checkBorder({ source, checked, rings }, { center, reach }) {
   const bad = [];
@@ -365,10 +387,10 @@ export function checkPlace(folder) {
   for (const m of checkJoins(place, scene)) say("place.json", m);
   if (place.pits) { if (!scene.hills) say("place.json", "has \"pits\", which need a map with hills"); else for (const m of checkPits(place.pits, { center: place.center, reach: scene.reach })) say("place.json", m); }
   for (const m of checkWild(scene)) say("scene.json", m);
-  const about = { center: place.center, reach: scene.reach, outlines: outlinesOf(scene), low: lowestOf(scene.hills) }, drawn = new Set(about.outlines.keys()), shapes = (Array.isArray(place.landmarks) ? place.landmarks : []).filter((l) => l?.shape && !checkBlocks(l.shape));
+  const about = { center: place.center, reach: scene.reach, sources: place.sources, outlines: outlinesOf(scene), low: lowestOf(scene.hills) }, drawn = new Set(about.outlines.keys()), shapes = (Array.isArray(place.landmarks) ? place.landmarks : []).filter((l) => l?.shape && !checkBlocks(l.shape));
   // A bridge isn't a building, but its facts are kept like one's.
   for (const l of shapes) { if (drawn.has(l.id)) say("place.json", `landmark ${l.name} is already a building on this map, so it needs no "shape"`); else about.outlines.set(l.id, []); if (!read("facts.json")[l.id]?.name) say("facts.json", `needs an entry with the "name" of ${l.name}, ${l.id}, because it has a "shape"`); }
-  for (const [f, test] of [["street.json", checkStreet], ["about.json", checkAbout], ["sights.json", checkSights], ["border.json", checkBorder]]) if (existsSync(join(folder, f))) try { for (const m of test(read(f), about).slice(0, 20)) say(f, m); } catch (e) { say(f, `can't be read: ${e.message}`); }
+  for (const [f, test] of [["street.json", checkStreet], ["about.json", checkAbout], ["sights.json", checkSights], ["border.json", checkBorder], ["buses.json", checkBuses]]) if (existsSync(join(folder, f))) try { for (const m of test(read(f), about).slice(0, 20)) say(f, m); } catch (e) { say(f, `can't be read: ${e.message}`); }
   const shaped = existsSync(join(folder, "buildings")) ? readdirSync(join(folder, "buildings")).filter((f) => f.endsWith(".json")).flatMap((f) => { try { const b = read(`buildings/${f}`); return b.sections?.length ? [b.id] : []; } catch { return []; } }) : [];
   let sights = [];
   try { sights = Object.keys(read("sights.json").sights); } catch { /* a city has none */ }

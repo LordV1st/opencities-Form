@@ -9,7 +9,7 @@ export type BusStop = { id: string; name: string; at: [number, number]; turn: nu
  */
 export type BusCall = [stop: number, along: number, come: number, go: number, due: number];
 export type BusRoute = { line: number; to: string; path: number; long: number; /** Whether the trip really starts and ends here, or goes on past the edge of the map. */ ends: [number, number]; calls: BusCall[]; /** Seconds after midnight. */ starts: number[] };
-export type BusFile = { source: string[]; license: string; read: string; day: string; timeZone: string; lines: BusLine[]; stops: BusStop[]; shelters: [number, number][][]; paths: number[][]; routes: BusRoute[] };
+export type BusFile = { source: string[]; license: string; read: string; day: string; timeZone: string; lines: BusLine[]; stops: BusStop[]; shelters: [number, number][][]; /** The ground of the bus station. `signs` are the posts that say that only buses may drive in, with the way they drive. */ yard?: { lanes: [number, number][][]; fills: [number, number][][]; crossings: { line: [number, number][]; dashed?: true; red?: true }[]; signs: [number, number, number][]; /** Streets, squares and more around it. `wide` is in meters. */ beside: { kind: "street" | "path" | "square" | "parking" | "green"; line: [number, number][]; wide?: number; red?: true }[] }; paths: number[][]; routes: BusRoute[] };
 
 export type Way = { /** East, in meters. */ x: Float32Array; /** North, in meters. */ y: Float32Array; at: Float32Array; long: number };
 export function wayOf(path: number[]): Way {

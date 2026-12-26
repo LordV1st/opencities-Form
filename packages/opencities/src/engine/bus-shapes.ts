@@ -157,6 +157,16 @@ export function poleShape() {
   return join(list);
 }
 
+/** The sign "only buses may drive in": a red ring, and a small plate with a bus below it. It looks toward +z. */
+export function onlyBusesShape() {
+  const disc = (r: number, z: number) => new THREE.CylinderGeometry(r, r, 0.012, 28).rotateX(Math.PI / 2).translate(0, 2.42, z), plate = (w: number, h: number, x: number, y: number, z: number, color: string): Piece => [box(w, h, 0.012, x, y, z), color];
+  return join([
+    [new THREE.CylinderGeometry(0.03, 0.034, 2.75, 8).translate(0, 1.375, 0), "#8d9497"], [disc(0.3, 0.04), "#c1121f"], [disc(0.215, 0.048), "#f5f5f1"],
+    plate(0.5, 0.28, 0, 1.92, 0.04, "#1d1f20"), plate(0.48, 0.26, 0, 1.92, 0.044, "#f5f5f1"), plate(0.34, 0.12, 0, 1.935, 0.048, "#1d1f20"), ...[-0.1, 0, 0.1].map((x) => plate(0.07, 0.045, x, 1.955, 0.052, "#f5f5f1")),
+    ...[-0.1, 0.1].map((x): Piece => [new THREE.CylinderGeometry(0.028, 0.028, 0.012, 12).rotateX(Math.PI / 2).translate(x, 1.87, 0.048), "#1d1f20"]),
+  ]);
+}
+
 /** A shelter with a flat roof, open toward +z, `w` meters long and `d` deep. The glass is a shape of its own, because it is see-through. */
 export function shelterShape(w: number, d: number, tall: number) {
   const METAL = "#878e92", x = w / 2 - 0.06, z = d / 2 - 0.08, bays = Math.max(2, Math.round(w / 1.6)), list: Piece[] = [], panes: Piece[] = [], pane = (a: Point, b: Point, c: Point, e: Point) => panes.push([quad(a, b, c, e), "#cfe2e6"]);
@@ -183,17 +193,29 @@ export const binShape = () => join([[new THREE.CylinderGeometry(0.2, 0.17, 0.62,
 
 /** The raised pavement of a platform, with a light curb toward the lane and the ribbed strip that blind people feel. `ring` and `edge` are in the scene's meters. */
 export function platformShape(ring: [number, number][], edge: [number, number][], ground: (x: number, z: number) => number, height: number) {
-  const flat = ring.map(([x, z]) => new THREE.Vector2(x, -z));
-  if (THREE.ShapeUtils.isClockWise(flat)) { flat.reverse(); }
-  const top = (x: number, z: number, up = height) => ground(x, z) + up, list: Piece[] = [], at = (v: THREE.Vector2, up?: number): Point => [v.x, top(v.x, -v.y, up), -v.y];
-  for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(flat, [])) { const g = new THREE.BufferGeometry(), p = [flat[a], flat[b], flat[c]]; g.setAttribute("position", new THREE.Float32BufferAttribute(p.flatMap((v) => at(v)), 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(p.flatMap((v) => [v.x, v.y]), 2)); g.computeVertexNormals(); list.push([g, "#b9b3a8", PART.paving]); }
+  // A corner every two meters, so the pavement follows the ground as closely as the lane beside it.
+  const flat = ring.flatMap(([x, z], i) => { const [u, v] = ring[(i + 1) % ring.length], n = Math.max(1, Math.round(Math.hypot(u - x, v - z) / 2)); return Array.from({ length: n }, (_, k) => new THREE.Vector2(x + ((u - x) * k) / n, -(z + ((v - z) * k) / n))); });
+  if (THREE.ShapeUtils.isClockWise(flat)) flat.reverse();
+  const top = (x: number, z: number, up = height) => ground(x, z) + up, list: Piece[] = [], at = (v: THREE.Vector2, up?: number): Point => [v.x, top(v.x, -v.y, up), -v.y], around = new THREE.Box2().setFromPoints(flat);
+  /** The part of a shape on one side of a line of the grid. */
+  const cut = (shape: THREE.Vector2[], axis: "x" | "y", value: number, side: 1 | -1) => shape.flatMap((a, i) => {
+    const b = shape[(i + 1) % shape.length], from = (a[axis] - value) * side, to = (b[axis] - value) * side, out = from >= 0 ? [a] : [];
+    return from >= 0 !== to >= 0 ? [...out, a.clone().lerp(b, from / (from - to))] : out;
+  });
+  for (let x = around.min.x; x < around.max.x; x += 2) for (let y = around.min.y; y < around.max.y; y += 2) {
+    const cell = cut(cut(cut(cut(flat, "x", x, 1), "x", x + 2, -1), "y", y, 1), "y", y + 2, -1);
+    if (cell.length < 3) continue;
+    const g = new THREE.BufferGeometry(), p = cell.slice(2).flatMap((c, k) => [cell[0], cell[k + 1], c]);
+    g.setAttribute("position", new THREE.Float32BufferAttribute(p.flatMap((v) => at(v)), 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(p.flatMap((v) => [v.x, v.y]), 2)); g.computeVertexNormals();
+    list.push([g, "#b9b3a8", PART.paving]);
+  }
   flat.forEach((a, i) => { const b = flat[(i + 1) % flat.length]; list.push([quad(at(a, -0.3), at(b, -0.3), at(b), at(a)), "#a8a59d"]); });
   // Along the lane, from the curb inward.
   for (let i = 1; i < edge.length; i++) {
     const [ax, az] = edge[i - 1], [bx, bz] = edge[i], l = Math.hypot(bx - ax, bz - az);
     if (l < 0.3) continue;
-    const nx = (bz - az) / l, nz = -(bx - ax) / l, n = Math.max(1, Math.round(l / 4));
-    for (let k = 0; k < n; k++) for (const [from, to, up, color] of [[0, 0.2, 0.012, "#d8d6cf"], [0.62, 0.92, 0.014, "#f0efe9"]] as const) {
+    const nx = (bz - az) / l, nz = -(bx - ax) / l, n = Math.max(1, Math.round(l / 2));
+    for (let k = 0; k < n; k++) for (const [from, to, up, color] of [[0, 0.2, 0.018, "#d8d6cf"], [0.62, 0.92, 0.02, "#f0efe9"]] as const) {
       const p = (t: number, off: number): Point => { const x = ax + ((bx - ax) * t) / 1 + nx * off, z = az + ((bz - az) * t) / 1 + nz * off; return [x, top(x, z, height + up), z]; };
       const q = quad(p(k / n, from), p((k + 1) / n, from), p((k + 1) / n, to), p(k / n, to));
       if (q.attributes.normal.getY(0) < 0) { q.dispose(); list.push([quad(p((k + 1) / n, from), p(k / n, from), p(k / n, to), p((k + 1) / n, to)), color]); } else list.push([q, color]);

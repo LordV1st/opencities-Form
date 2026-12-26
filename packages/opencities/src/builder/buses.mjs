@@ -185,6 +185,47 @@ export function laneBeside(ring, ways, lineOf) {
   return chain.flatMap((w, i) => (i ? w.line.slice(1) : w.line));
 }
 
+/** The tightest shape without a dent around some points. */
+const hull = (points) => {
+  const sorted = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]), half = (list) => list.reduce((h, p) => { while (h.length > 1 && (h.at(-1)[0] - h.at(-2)[0]) * (p[1] - h.at(-2)[1]) - (h.at(-1)[1] - h.at(-2)[1]) * (p[0] - h.at(-2)[0]) <= 0) h.pop(); return [...h, p]; }, []);
+  return [...half(sorted).slice(0, -1), ...half(sorted.reverse()).slice(0, -1)];
+};
+/** Whether only buses may drive here. */
+const busesOnly = (t) => t.highway === "busway" || (t.highway === "service" && [t.bus, t.psv].some((v) => v === "yes" || v === "designated") && [t.motor_vehicle, t.vehicle, t.access].includes("no"));
+
+/**
+ * The asphalt of a bus station: its bus lanes, the ground between lanes that part and meet again, and the cycle paths
+ * across them. `signs` are the posts on both sides where a lane leaves the street, with the way it drives.
+ */
+export function yardAt(lanes, crossings, lineOf, street) {
+  const next = new Map(), roads = lanes.map((w) => ({ nodes: w.nodes, line: lineOf(w) })), fills = [], signs = [];
+  for (const r of roads) next.set(r.nodes[0], [...(next.get(r.nodes[0]) ?? []), r]);
+  const follow = (r) => { const chain = [r]; for (let k = 0; k < 12; k++) { const more = next.get(chain.at(-1).nodes.at(-1))?.find((n) => !chain.includes(n)); if (!more) break; chain.push(more); } return chain; };
+  for (const parting of next.values()) for (let i = 1; i < parting.length; i++) {
+    const one = follow(parting[0]), two = follow(parting[i]), meet = one.findIndex((r) => two.some((q) => q.nodes.at(-1) === r.nodes.at(-1)));
+    if (meet < 0) continue;
+    const end = one[meet].nodes.at(-1), other = two.slice(0, two.findIndex((q) => q.nodes.at(-1) === end) + 1), join = (l) => l.flatMap((r, k) => (k ? r.line.slice(1) : r.line));
+    fills.push([...join(one.slice(0, meet + 1)), ...join(other).reverse().slice(1, -1)]);
+  }
+  const lines = roads.map(({ nodes, line }) => {
+    // Where a lane meets the street, it ends at the edge of the street.
+    const at = along(line), long = at.at(-1), a = street(nodes[0]), b = street(nodes.at(-1)), from = a ? Math.min(a / 2, long / 2) : 0, to = b ? long - Math.min(b / 2, long / 2) : long, cut = (s) => { const p = spotOn(line, at, s); return [p.x, p.y]; };
+    if (a) { const p = spotOn(line, at, Math.min(long, a / 2 + 3)); signs.push({ node: nodes.at(-1), x: p.x, y: p.y, dx: p.dx, dy: p.dy, left: 3.7, right: 3.7 }); }
+    return [cut(from), ...line.filter((_, i) => at[i] > from + 0.1 && at[i] < to - 0.1), cut(to)];
+  });
+  const on = new Set(roads.flatMap((r) => r.nodes)), across = crossings.filter((w) => w.nodes.some((n) => on.has(n)));
+  // A lane widens where it leaves the street. The crossing there says how wide it is.
+  for (const node of new Set(across.flatMap((w) => w.nodes.filter((n) => on.has(n))))) {
+    const ends = across.filter((w) => w.nodes.includes(node)).flatMap(lineOf), wide = Math.max(...ends.flatMap((p) => ends.map((q) => Math.hypot(p[0] - q[0], p[1] - q[1])))), mid = lineOf(lanes.find((w) => w.nodes.includes(node)))[lanes.find((w) => w.nodes.includes(node)).nodes.indexOf(node)];
+    const beside = lines.flatMap((l) => { const at = along(l); return Array.from({ length: Math.ceil(at.at(-1)) }, (_, s) => spotOn(l, at, s)).filter((p) => Math.hypot(p.x - mid[0], p.y - mid[1]) < wide * 0.9).flatMap((p) => [-3, 3].map((o) => [p.x + p.dy * o, p.y - p.dx * o])); });
+    fills.push(hull([...ends, ...beside]));
+    // The signs stand at both ends of the crossing, a step farther in.
+    for (const g of signs) if (g.node === node) { const off = ends.map((p) => (p[0] - mid[0]) * g.dy - (p[1] - mid[1]) * g.dx); Object.assign(g, { x: mid[0] + g.dx * 1.8, y: mid[1] + g.dy * 1.8, left: 0.6 - Math.min(...off), right: 0.6 + Math.max(...off) }); }
+  }
+  const turn = (g) => (((Math.atan2(g.dx, g.dy) * 180) / Math.PI) + 360) % 360;
+  return { lines, fills, signs: signs.flatMap((g) => [-g.left, g.right].map((o) => ({ at: [g.x + g.dy * o, g.y - g.dx * o], turn: turn(g) }))), crossings: across.map((w) => ({ id: `w${w.id}`, dashed: w.tags["crossing:markings"] === "dashes", line: lineOf(w) })) };
+}
+
 const plain = (name) => name.toLowerCase().replace(/^[^,]*, */, "").replace(/str(\.|aße)/g, "str").replace(/[^a-z0-9äöüß]/g, "");
 const memo = (f) => { const known = new Map(); return (x) => { if (!known.has(x)) known.set(x, f(x)); return known.get(x); }; };
 const kindOf = (ref) => (/^T/.test(ref) ? "van" : /^B/.test(ref) ? "small" : "bus");
@@ -211,8 +252,8 @@ export async function addBuses(folder, say, { feed, day, extract }) {
 
   // The poles, shelters, platforms and one-way roads on the map.
   const dLat = (reach + 200) / 111320, dLon = (reach + 200) / kx, box = [lat0 - dLat, lon0 - dLon, lat0 + dLat, lon0 + dLon];
-  const [marks, areas, roofs, ways, relations] = readExtract(extract, [
-    ['node["highway"="bus_stop"]', 'node["public_transport"="platform"]["bus"="yes"]'], ['way["highway"="platform"]', 'way["public_transport"="platform"]["bus"="yes"]'], ['way["amenity"="shelter"]'], ['way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|busway|pedestrian|track|primary_link|secondary_link|trunk_link|motorway_link|tertiary_link)$"]'],
+  const [marks, areas, roofs, cycles, plots, ways, relations] = readExtract(extract, [
+    ['node["highway"="bus_stop"]', 'node["public_transport"="platform"]["bus"="yes"]'], ['way["highway"="platform"]', 'way["public_transport"="platform"]["bus"="yes"]'], ['way["amenity"="shelter"]'], ['way["highway"="cycleway"]'], ['way["landuse"~"^(village_green|grass|flowerbed)$"]', 'way["amenity"="parking"]["parking"="street_side"]'], ['way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|busway|pedestrian|track|primary_link|secondary_link|trunk_link|motorway_link|tertiary_link)$"]'],
     ['relation["route"="bus"]', 'relation["route"="share_taxi"]'],
   ], box);
   // The feed names the association that sells the tickets. Who drives a line is on the map.
@@ -351,6 +392,20 @@ export async function addBuses(folder, say, { feed, day, extract }) {
     for (const w of ways) { const line = lineOf(w); if (line.length < 2 || !WIDE[w.tags.highway]) continue; const p = passing(line, along(line), s.at); if (p && (!best || p.far < best.far)) { const q = spotOn(line, along(line), p.s), k = p.right > 0 ? 1 : -1; best = { far: p.far, turn: (Math.atan2(q.dx * k, q.dy * k) * 180) / Math.PI }; } }
     return best ? Math.round((best.turn + 360) % 360) : 0;
   };
+  // Around a platform with lanes of its own, the ground is drawn too. A photo from the air is too blurry for someone who stands there.
+  const width = new Map(ways.filter((w) => !busesOnly(w.tags) && w.tags.highway !== "service").flatMap((w) => { const l = lineOf(w); return w.nodes.map((n) => [n, l.length > 1 ? (roadAt(...l[0], l[1][0] - l[0][0], l[1][1] - l[0][1])?.width ?? 6) : 6]); }));
+  const lanesNear = ways.filter((w) => busesOnly(w.tags) && lineOf(w).some((p) => stops.some((o) => o.lane && Math.hypot(o.at[0] - p[0], o.at[1] - p[1]) < 60))), red = new Set((place.busStation?.red ?? []).map((r) => r.id));
+  const yard = lanesNear.length ? yardAt(lanesNear, cycles.filter((w) => w.tags.cycleway === "crossing"), lineOf, (n) => width.get(n)) : null;
+  // What lies around it, up to 40 meters from the lanes: streets, squares, cycle paths, parking and planted ground.
+  const beside = [], spots = yard?.lines.flat() ?? [], [west, east, south, north] = [Math.min(...spots.map((p) => p[0])) - 40, Math.max(...spots.map((p) => p[0])) + 40, Math.min(...spots.map((p) => p[1])) - 40, Math.max(...spots.map((p) => p[1])) + 40], close = (l) => l.some(([x, y]) => x > west && x < east && y > south && y < north);
+  /** The pieces of a line inside that box, with a corner every two meters where it is cut. */
+  const inBox = (l) => { const at = along(l), out = [[]]; for (let s = 0; s <= at.at(-1); s += 2) { const p = spotOn(l, at, s); if (close([[p.x, p.y]])) out.at(-1).push([p.x, p.y]); else if (out.at(-1).length) out.push([]); } if (close([l.at(-1)])) out.at(-1).push(l.at(-1)); return out.filter((o) => o.length > 1).map((o) => simple(o, 0.05)); };
+  if (yard) for (const w of [...plots, ...ways, ...cycles]) {
+    const l = lineOf(w), t = w.tags, closed = ring(w);
+    if (l.length < 2 || busesOnly(t) || t.cycleway === "crossing" || t.tunnel || t.bridge) continue;
+    if (closed && (t.landuse || t.amenity || (t.highway === "pedestrian" && t.area === "yes"))) { if (close(closed)) beside.push({ kind: t.landuse ? "green" : t.amenity ? "parking" : "square", line: closed }); }
+    else if (t.highway === "cycleway" || (!closed && t.highway !== "track" && t.highway !== "pedestrian")) for (const line of inBox(l)) beside.push({ kind: t.highway === "cycleway" ? "path" : "street", line, wide: t.highway === "cycleway" ? 2 : roadAt(...l[0], l[1][0] - l[0][0], l[1][1] - l[0][1])?.width ?? 5, ...(red.has(`w${w.id}`) && { red: true }) });
+  }
   const out = {
     source: ["OpenStreetMap contributors", "DELFI e.V., gtfs.de"], license: "ODbL-1.0 and CC-BY-4.0", read: new Date().toISOString().slice(0, 10), day, timeZone: timeZoneAt(lat0, lon0),
     lines: [...turned].sort((a, b) => a[1] - b[1]).map(([i]) => lines[i]),
@@ -359,6 +414,6 @@ export async function addBuses(folder, say, { feed, day, extract }) {
   const near = shelters.filter((r) => kept.some((s) => Math.hypot(r.ring[0][0] - s.at[0], r.ring[0][1] - s.at[1]) < 45));
   const patterns = [...timed.values()].sort((a, b) => turned.get(a.line) - turned.get(b.line) || a.starts[0] - b.starts[0]).map((r) => ({ line: turned.get(r.line), to: r.to, path: r.path, long: r.long, ends: r.ends.map(Number), calls: r.calls.filter(([p]) => index.has(p)).map(([p, ...rest]) => [index.get(p), ...rest]), starts: r.starts.sort((a, b) => a - b) }));
   const listOf = (l) => `[\n${l.map((x) => JSON.stringify(x)).join(",\n")}\n]`;
-  writeFileSync(join(folder, "buses.json"), `${JSON.stringify(out).slice(0, -1)},"stops":${listOf(kept.map(stopRow))},"shelters":${listOf(near.map((r) => r.ring.map(dm)))},"paths":${listOf(paths)},"routes":${listOf(patterns)}}\n`);
+  writeFileSync(join(folder, "buses.json"), `${JSON.stringify(out).slice(0, -1)},"stops":${listOf(kept.map(stopRow))},"shelters":${listOf(near.map((r) => r.ring.map(dm)))},${yard ? `"yard":${JSON.stringify({ lanes: yard.lines.map((l) => l.map(dm)), fills: yard.fills.map((l) => l.map(dm)), crossings: yard.crossings.map((c) => ({ line: c.line.map(dm), ...(c.dashed && { dashed: true }), ...(red.has(c.id) && { red: true }) })), signs: yard.signs.map((g) => [...dm(g.at), Math.round(g.turn)]), beside: beside.map((b) => ({ ...b, line: b.line.map(dm) })) })},` : ""}"paths":${listOf(paths)},"routes":${listOf(patterns)}}\n`);
   say(`Buses: ${lines.length} lines with ${made} trips on ${day}, and ${kept.length} stops, ${kept.filter((s) => s.guessed).length} of them without a pole on the map.${cut ? ` ${cut} trips never really enter the map.` : ""}${full ? ` ${full} times a platform had no free bay.` : ""}`);
 }
