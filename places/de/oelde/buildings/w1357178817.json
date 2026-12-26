@@ -20,9 +20,8 @@
   "notes": "The height is the parapet's in the city's tender, and four photos measured against the map's outline give 11.47 m. One duct on the roof stands about 1 m higher. The front, the lettering and the west side were measured in the same photos. The roof follows the state's aerial photo of March 2026. The finished north and east sides were on no photo, so their brick walls are left plain. All colors are estimated from photos.",
   "sections": [
     {"outline": [[51.8276214, 8.155896], [51.8277169, 8.1563284], [51.8277145, 8.1563314], [51.8277066, 8.1564483], [51.8277199, 8.1565327], [51.8283343, 8.1561852], [51.828111, 8.1556151]], "top": 7.36, "wall": "#d2c6b3", "windows": "none", "roofColor": "#6a543f"},
-    {"outline": [[51.8276179, 8.1558939], [51.8276612, 8.15609], [51.8276697, 8.1560852], [51.8276264, 8.155889]], "top": 7.36, "wall": "#d2c6b3", "windows": "none", "roofColor": "#6a543f"},
+    {"outline": [[51.8276179, 8.1558939], [51.8276612, 8.15609], [51.8276697, 8.1560852], [51.8276273, 8.1558934], [51.8276849, 8.1558603], [51.827684, 8.155856]], "top": 7.36, "wall": "#d2c6b3", "windows": "none", "roofColor": "#6a543f"},
     {"outline": [[51.8277137, 8.1563279], [51.8277145, 8.1563314], [51.8277229, 8.1563264], [51.8277222, 8.156323]], "top": 7.36, "wall": "#d2c6b3", "windows": "none", "roofColor": "#6a543f"},
-    {"outline": [[51.8276273, 8.1558934], [51.8276849, 8.1558603], [51.827684, 8.155856], [51.8276264, 8.155889]], "top": 7.36, "wall": "#d2c6b3", "windows": "none", "roofColor": "#6a543f"},
     {"outline": [[51.8277032, 8.1558499], [51.8277722, 8.1558103], [51.8277712, 8.1558059], [51.8277022, 8.1558455]], "top": 7.36, "wall": "#d2c6b3", "windows": "none", "roofColor": "#6a543f"},
     {"outline": [[51.8277908, 8.1557996], [51.8278307, 8.1557767], [51.8278297, 8.1557724], [51.8277899, 8.1557952]], "top": 7.36, "wall": "#d2c6b3", "windows": "none", "roofColor": "#6a543f"},
     {"outline": [[51.8278493, 8.155766], [51.8278942, 8.1557403], [51.8278932, 8.1557359], [51.8278483, 8.1557617]], "top": 7.36, "wall": "#d2c6b3", "windows": "none", "roofColor": "#6a543f"},
