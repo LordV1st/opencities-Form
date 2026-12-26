@@ -4,6 +4,7 @@ import { createReadStream, existsSync, readFileSync, writeFileSync } from "node:
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import timeZoneAt from "@photostructure/tz-lookup";
+import { needed, wayOf } from "../engine/bus-times.ts";
 import { readExtract } from "./extract.mjs";
 
 /** How far a bus drives from the middle of its road, in meters, by the road's width on the map. Cars on wide roads keep 3.4. */
@@ -43,18 +44,27 @@ export function runsOn(day, weeks, exceptions) {
   return runs;
 }
 
-/**
- * Timetables name whole minutes. A bus that is due at 7:35 leaves at some second of that minute, so each time moves
- * within its minute until the bus drives as evenly as it can. It never has to be in two places, or race between two stops.
- */
+/** Timetables name whole minutes, so stops close together often share one. This spreads them out by distance, to know roughly where a bus is. */
 export function spread(times, at) {
-  const out = times.map((t, i) => t + (i ? 25 : 0));
-  for (let turn = 0; turn < 200; turn++) for (let i = 1; i < out.length; i++) {
-    const last = i === out.length - 1, even = last ? out[i - 1] + (at[i] - at[i - 1]) / 11 : out[i - 1] + (out[i + 1] - out[i - 1]) * ((at[i] - at[i - 1]) / (at[i + 1] - at[i - 1] || 1));
-    out[i] = clamp(even, times[i], times[i] + 59);
-  }
-  for (let i = 1; i < out.length; i++) out[i] = Math.max(Math.round(out[i]), Math.round(out[i - 1]) + 1);
+  const out = [...times];
+  for (let turn = 0; turn < 60; turn++) for (let i = 1; i < out.length - 1; i++) out[i] = clamp(out[i - 1] + (out[i + 1] - out[i - 1]) * ((at[i] - at[i - 1]) / (at[i + 1] - at[i - 1] || 1)), times[i], times[i] + 59);
+  for (let i = 1; i < out.length; i++) out[i] = Math.max(out[i], out[i - 1] + 1);
   return out;
+}
+/**
+ * When a bus really leaves each stop: never before the minute in the timetable, and up to a minute and a half after it,
+ * so that it drives as evenly as it can. `due` and `most` are the earliest and latest second for each stop, `need` the
+ * seconds it takes to get there at least, and `lay` how long it is meant to stand there.
+ */
+export function evenly(due, most, need, lay) {
+  const x = due.map((d, i) => (i ? Math.min(most[i], d + 20) : d));
+  for (let turn = 0; turn < 300; turn++) for (let i = 0; i < x.length; i++) {
+    const before = i ? x[i - 1] : null, after = i < x.length - 1 ? x[i + 1] - lay[i + 1] : null;
+    const goal = before === null ? after - need[1] * 1.1 : after === null ? before + lay[i] + need[i] * 1.1 : before + lay[i] + (after - before - lay[i]) * (need[i] / (need[i] + need[i + 1] || 1));
+    x[i] = clamp(goal, due[i], most[i]);
+  }
+  for (let i = 1; i < x.length; i++) x[i] = Math.max(x[i], x[i - 1] + lay[i] + 3);
+  return x.map(Math.round);
 }
 
 const along = (line) => { const at = [0]; for (let i = 1; i < line.length; i++) at.push(at[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1])); return at; };
@@ -190,8 +200,7 @@ export async function addBuses(folder, say, { feed, day, extract }) {
 
   // The timetable of the day, for every trip that calls inside the map.
   const runs = runsOn(day, await rows("calendar", ["service_id", "start_date", "end_date", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]), await rows("calendar_dates", ["service_id", "date", "exception_type"]));
-  const agencies = new Map((await rows("agency", ["agency_id", "agency_name"])).map((a) => [a.agency_id, a.agency_name]));
-  const routes = new Map((await rows("routes", ["route_id", "route_short_name", "route_type", "agency_id"], (r) => LINE(r.route_short_name, r.route_type))).map((r) => [r.route_id, r]));
+  const routes = new Map((await rows("routes", ["route_id", "route_short_name", "route_type"], (r) => LINE(r.route_short_name, r.route_type))).map((r) => [r.route_id, r]));
   const poles = new Map((await rows("stops", ["stop_id", "stop_name", "stop_lat", "stop_lon"])).map((s) => [s.stop_id, { name: s.stop_name.trim(), at: xy(Number(s.stop_lat), Number(s.stop_lon)) }]));
   const trips = new Map((await rows("trips", ["trip_id", "route_id", "service_id", "shape_id"], (t) => runs.has(t.service_id) && routes.has(t.route_id))).map((t) => [t.trip_id, { ...t, calls: [] }])), here = new Set();
   await table(file("stop_times"), (get) => { const id = get("trip_id"); if (trips.has(id) && inside(poles.get(get("stop_id"))?.at ?? [Infinity, 0])) here.add(id); });
@@ -202,9 +211,12 @@ export async function addBuses(folder, say, { feed, day, extract }) {
 
   // The poles, shelters, platforms and one-way roads on the map.
   const dLat = (reach + 200) / 111320, dLon = (reach + 200) / kx, box = [lat0 - dLat, lon0 - dLon, lat0 + dLat, lon0 + dLon];
-  const [marks, areas, roofs, ways] = readExtract(extract, [
+  const [marks, areas, roofs, ways, relations] = readExtract(extract, [
     ['node["highway"="bus_stop"]', 'node["public_transport"="platform"]["bus"="yes"]'], ['way["highway"="platform"]', 'way["public_transport"="platform"]["bus"="yes"]'], ['way["amenity"="shelter"]'], ['way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|busway|pedestrian|track|primary_link|secondary_link|trunk_link|motorway_link|tertiary_link)$"]'],
+    ['relation["route"="bus"]', 'relation["route"="share_taxi"]'],
   ], box);
+  // The feed names the association that sells the tickets. Who drives a line is on the map.
+  const drivenBy = new Map(relations.filter((r) => r.tags.ref && r.tags.operator).map((r) => [r.tags.ref.replace(/ /g, ""), r.tags.operator]));
   const lineOf = (w) => w.geometry.filter(Boolean).map((p) => xy(p.lat, p.lon));
   // How wide each road is drawn comes from the map itself.
   const drawn = new Map(scene.roads.map(([width, x, y, x2, y2]) => [`${x},${y},${x2},${y2}`, width]));
@@ -260,7 +272,7 @@ export async function addBuses(folder, say, { feed, day, extract }) {
     const last = calls[calls.length - 1].s || 1, scale = Math.abs(total - last) / last < 0.05 ? total / last : 1;
     for (const c of calls) c.s = clamp(c.s * scale, 0, total);
     const even = spread(calls.map((c) => c.come), calls.map((c) => c.s));
-    calls.forEach((c, i) => { c.go = Math.max(even[i], c.go > c.come ? c.go : 0); c.come = even[i]; c.first = i === 0; c.last = i === calls.length - 1; });
+    calls.forEach((c, i) => { Object.assign(c, { due: c.go, lay: c.go - c.come, first: i === 0, last: i === calls.length - 1 }); c.go = Math.max(even[i], c.lay ? c.go : 0); c.come = even[i]; });
     for (const c of calls) c.ring = platformFor(poles.get(c.stop));
     // The feed's own line cuts across the bus station, so there the bus takes the lane beside its platform.
     all.push({ route: routes.get(trip.route_id), line, calls, to: poles.get(calls[calls.length - 1].stop).name });
@@ -312,16 +324,20 @@ export async function addBuses(folder, say, { feed, day, extract }) {
     if (path === undefined) { path = paths.push(flat) - 1; pathAt.set(key, path); }
     const ref = t.route.route_short_name;
     let l = lineAt.get(ref);
-    if (l === undefined) { l = lines.push({ ref, kind: kindOf(ref), by: agencies.get(t.route.agency_id) }) - 1; lineAt.set(ref, l); }
+    if (l === undefined) { l = lines.push({ ref, kind: kindOf(ref), by: drivenBy.get(ref.replace(/ /g, "")) }) - 1; lineAt.set(ref, l); }
     // An empty bus drives into the station before its trip, and out again after it.
-    const slow = (m) => Math.round(m / 5) + 6, starts = first === 0 && shown[0] === calls[0], stopsHere = end === line.length - 1 && shown.at(-1) === calls.at(-1);
-    const start = Math.round(starts ? calls[0].come - (calls[0].stand ? slow(calls[0].s) : 0) : timeAt(from)), finish = Math.round(stopsHere ? calls.at(-1).go + (calls.at(-1).stand ? slow(at.at(-1) - calls.at(-1).s) : 0) : timeAt(to));
-    const list = met.map((c) => {
-      const w = spotOn(way, now, c.s * longer), p = passing(real, measured, [w.x, w.y], c.s * longer - 60, c.s * longer + 60);
-      c.pole.lines.add(l);
-      if (!c.across) c.pole.ways.push([w.dx, w.dy]);
-      return [c.pole, Math.round(p.s * 10) / 10, Math.round(c.come) - start, Math.round(c.go) - start, c.in && !c.last];
-    });
+    const slow = (m) => Math.round(m / 5) + 6, starts = first === 0 && shown[0] === calls[0], stopsHere = end === line.length - 1 && shown.at(-1) === calls.at(-1), track = wayOf(flat);
+    const spots = met.map((c) => { const w = spotOn(way, now, c.s * longer); c.pole.lines.add(l); if (!c.across) c.pole.ways.push([w.dx, w.dy]); return Math.min(Math.floor(track.long * 10) / 10, Math.round(passing(real, measured, [w.x, w.y], c.s * longer - 60, c.s * longer + 60).s * 10) / 10); });
+    // The stops inside the map, and the edge of the map where the trip goes on past it.
+    const legs = met.map((c, i) => ({ at: spots[i], due: c.due, most: c.first || c.lay ? c.due : c.due + 100, lay: c.lay }));
+    if (!starts) { const t = timeAt(from); legs.unshift({ at: 0, due: t - 90, most: t + 90, lay: 0 }); }
+    if (!stopsHere) { const t = timeAt(to); legs.push({ at: track.long, due: t - 90, most: t + 120, lay: 0 }); }
+    const edge = (i) => (i === 0 && !starts) || (i === legs.length - 1 && !stopsHere), need = legs.map((g, i) => (i ? needed(track, legs[i - 1].at, g.at, !edge(i - 1), !edge(i)) + (edge(i) ? 0 : 8) : 0));
+    const leaves = legs.length > 1 ? evenly(legs.map((g) => g.due), legs.map((g) => g.most), need, legs.map((g) => g.lay)) : legs.map((g) => g.due), own = leaves.slice(starts ? 0 : 1);
+    const wait = met.map((c, i) => { const gap = Math.min(i || !starts ? leaves[i + (starts ? 0 : 1)] - (leaves[i + (starts ? 0 : 1) - 1]) : 99, leaves[i + (starts ? 1 : 2)] === undefined ? 99 : leaves[i + (starts ? 1 : 2)] - own[i]); return c.lay || Math.round(clamp(gap * 0.2, 3, 14)); });
+    const times = met.map((c, i) => [c.first ? c.come : c.last ? own[i] : own[i] - wait[i], c.last ? own[i] + (c.go - c.come) : own[i]]);
+    const start = Math.round(starts ? times[0][0] - (met[0].stand ? slow(spots[0]) : 0) : leaves[0]), finish = Math.round(stopsHere ? times.at(-1)[1] + (met.at(-1).stand ? slow(track.long - spots.at(-1)) : 0) : leaves.at(-1));
+    const list = met.map((c, i) => [c.pole, spots[i], Math.round(times[i][0]) - start, Math.round(times[i][1]) - start, c.in && !c.last ? c.due - start : -1]);
     const pattern = JSON.stringify([l, t.to, path, finish - start, list.map(([p, ...r]) => [p.id, ...r])]), old = timed.get(pattern);
     if (old) old.starts.push(start); else timed.set(pattern, { line: l, to: t.to, path, long: finish - start, ends: [starts, stopsHere], calls: list, starts: [start] });
     made++;
@@ -341,7 +357,7 @@ export async function addBuses(folder, say, { feed, day, extract }) {
   };
   const stopRow = (s) => ({ id: s.id, name: s.name, at: dm(s.at), turn: facing(s), ...(yes(s.tags.shelter) && !shelters.some((r) => Math.hypot(r.ring[0][0] - s.at[0], r.ring[0][1] - s.at[1]) < 30) && { shelter: true }), ...(yes(s.tags.bench) && { bench: true }), ...(yes(s.tags.bin) && { bin: true }), ...(yes(s.tags.tactile_paving) && { tactile: true }), ...(s.guessed && { guessed: true }), ...(s.letter && { letter: s.letter }), ...(s.ring && { platform: s.ring.map(dm) }), ...(s.lane && { lane: simple(s.lane, 0.1).map(dm) }), lines: [...s.lines].map((l) => turned.get(l)).sort((a, b) => a - b) });
   const near = shelters.filter((r) => kept.some((s) => Math.hypot(r.ring[0][0] - s.at[0], r.ring[0][1] - s.at[1]) < 45));
-  const patterns = [...timed.values()].sort((a, b) => turned.get(a.line) - turned.get(b.line) || a.starts[0] - b.starts[0]).map((r) => ({ line: turned.get(r.line), to: r.to, path: r.path, long: r.long, ends: r.ends.map(Number), calls: r.calls.filter(([p]) => index.has(p)).map(([p, s, come, go, board]) => [index.get(p), s, come, go, board ? 1 : 0]), starts: r.starts.sort((a, b) => a - b) }));
+  const patterns = [...timed.values()].sort((a, b) => turned.get(a.line) - turned.get(b.line) || a.starts[0] - b.starts[0]).map((r) => ({ line: turned.get(r.line), to: r.to, path: r.path, long: r.long, ends: r.ends.map(Number), calls: r.calls.filter(([p]) => index.has(p)).map(([p, ...rest]) => [index.get(p), ...rest]), starts: r.starts.sort((a, b) => a - b) }));
   const listOf = (l) => `[\n${l.map((x) => JSON.stringify(x)).join(",\n")}\n]`;
   writeFileSync(join(folder, "buses.json"), `${JSON.stringify(out).slice(0, -1)},"stops":${listOf(kept.map(stopRow))},"shelters":${listOf(near.map((r) => r.ring.map(dm)))},"paths":${listOf(paths)},"routes":${listOf(patterns)}}\n`);
   say(`Buses: ${lines.length} lines with ${made} trips on ${day}, and ${kept.length} stops, ${kept.filter((s) => s.guessed).length} of them without a pole on the map.${cut ? ` ${cut} trips never really enter the map.` : ""}${full ? ` ${full} times a platform had no free bay.` : ""}`);
