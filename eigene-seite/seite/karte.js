@@ -71,7 +71,12 @@ const glide = (pose, done) => {
   };
   requestAnimationFrame(step);
 };
-const mark = (i) => [...$("sights").children].forEach((b, k) => { b.setAttribute("aria-pressed", k === i); if (k === i) $("sights").scrollTo({ left: b.offsetLeft - 60, behavior: calm ? "auto" : "smooth" }); });
+/** Scrolls the list to a place in it, sideways on a phone and down on a computer. */
+const reveal = (b) => {
+  const to = b.getBoundingClientRect(), box = $("sights").getBoundingClientRect();
+  $("sights").scrollBy({ left: to.left - box.left - 60, top: Math.min(0, to.top - box.top) + Math.max(0, to.bottom - box.bottom), behavior: calm ? "auto" : "smooth" });
+};
+const mark = (i) => [...$("sights").children].forEach((b, k) => { b.setAttribute("aria-pressed", k === i); if (k === i) reveal(b); });
 const visit = (i) => {
   const s = SIGHTS[i];
   clear();

@@ -53,6 +53,7 @@ await wait(6000);
 await shot("start");
 const small = await page.evaluate(() => [...document.querySelectorAll("button, nav a")].filter((b) => b.offsetParent && (b.offsetHeight < 44 || b.offsetWidth < 44)).map((b) => b.id || b.textContent));
 expect(!small.length, `too small for a finger: ${small.join(", ")}`);
+expect(await page.evaluate(() => [...document.querySelectorAll("nav a, #credit a")].every((a) => { const r = a.getBoundingClientRect(); return r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth; })), "The imprint, the privacy page or the sources are out of sight");
 await press("#ask");
 await shot("hilfe");
 await press("#shut");
