@@ -12,6 +12,7 @@
     "sights": "node packages/opencities/bin/opencities.mjs sights",
     "languages": "node packages/opencities/bin/opencities.mjs languages",
     "street": "node packages/opencities/bin/opencities.mjs street",
+    "buses": "node packages/opencities/bin/opencities.mjs buses",
     "landmark": "node packages/opencities/bin/opencities.mjs landmark",
     "border": "node packages/opencities/bin/opencities.mjs border",
     "elevation": "node packages/opencities/bin/opencities.mjs elevation",
