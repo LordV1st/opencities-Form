@@ -1,9 +1,9 @@
-// Haus Vornholz, a castle in a moat at Ostenfelde near Oelde, and the long farm building beside it.
+// Haus Vornholz, a castle in a moat at Ostenfelde near Oelde, and the two long buildings around its yard.
 // 0 m is the courtyard. The water outside lies about a meter lower, so the state's surface model shows the outer eaves a meter higher than the inner ones.
 import { building } from "./oelde-tools.mjs";
 
 const { abs, cos, max, min, PI, sin } = Math;
-const PLASTER = "#efe3c2", WHITE = "#efece2", TILE = "#b45a42", RIDGE = "#8f4634", STONE = "#b9ae99", GRAY = "#908b80", SHUTTER = "#2a3b41", SLATS = "#3a4e55", SASH = "#f3f2ec", PANE = "#48535c", IRON = "#23272a", RED = "#a8323a", BRICK = "#925343", BOARD = "#5b4334", OCHRE = "#c0985c";
+const PLASTER = "#f6dfa0", WHITE = "#efece2", TILE = "#b45a42", RIDGE = "#8f4634", STONE = "#b9ae99", GRAY = "#908b80", SHUTTER = "#2a3b41", SLATS = "#3a4e55", SASH = "#f3f2ec", PANE = "#48535c", IRON = "#23272a", RED = "#a8323a", BRICK = "#925343", BOARD = "#5b4334", OCHRE = "#c0985c";
 const commons = (name) => `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(name.replaceAll(" ", "_"))}`;
 const MODEL = "https://www.wcs.nrw.de/geobasis/wcs_nw_ndom?SERVICE=WCS&REQUEST=GetCapabilities";
 
@@ -25,7 +25,7 @@ function parts(b) {
   const zigzag = (f, u0, u1, z0, z1, d) => { const rise = (u1 - u0) * 0.55, step = 0.155; f.box(u0, u1, z0, z1, d, RED); let i = 0; for (let z = z1 - 0.02; z > z0 + rise + 0.05; z -= step, i++) f.triangle(u0, u1, max(z0, z - rise), z, d + 0.01 + i * 0.006, i % 2 ? RED : "#f1ede6"); };
   const urn = (x, y, z) => { add(ring(x, y, 0.2), z, z + 0.14, GRAY); add(ring(x, y, 0.13), z + 0.12, z + 0.26, GRAY); add(ring(x, y, 0.27), z + 0.24, z + 0.72, "#a19a8b"); add(ring(x, y, 0.33), z + 0.7, z + 0.82, GRAY); add(ring(x, y, 0.17), z + 0.8, z + 1.15, GRAY, { roof: "pointed", rise: 0.3 }); };
   const lantern = (x, y, z, k = 1) => { const part = (r, z0, z1, color, more) => add(ring(x, y, r * k, 6), z + z0 * k, z + z1 * k, color, more); part(0.17, 0, 0.1, IRON); part(0.06, 0.08, 0.4, IRON); [0.15, 0.19, 0.23].forEach((r, i) => { part(r, 0.36 + i * 0.2, 0.56 + i * 0.2, "#a9b4b2", { windows: "glass" }); part(r + 0.035, 0.35 + i * 0.2, 0.38 + i * 0.2, IRON); }); part(0.34, 0.95, 1.2, IRON, { roof: "pointed", rise: 0.24 }); part(0.1, 1.1, 1.3, IRON); part(0.05, 1.28, 1.5, IRON, { roof: "pointed", rise: 0.15 }); };
-  const vane = (x, y, z) => { add(ring(x, y, 0.12), z - 0.3, z + 0.12, IRON, { roof: "pointed", rise: 0.2 }); const f = b.wall([x, y + 1], [x, y - 1]); f.box(0.96, 1.04, z, z + 1.75, 0.13, IRON, { back: -0.13 }); f.box(0.72, 1.28, z + 0.55, z + 0.62, 0.05, IRON, { back: -0.05 }); f.box(1.05, 1.5, z + 1.1, z + 1.42, 0.03, IRON, { back: -0.03 }); };
+  const vane = (x, y, z) => { add(ring(x, y, 0.12), z - 0.3, z + 0.12, IRON, { roof: "pointed", rise: 0.2 }); const f = b.wall([x, y + 1], [x, y - 1]); f.box(0.93, 1.07, z, z + 1.75, 0.073, IRON, { back: -0.073 }); f.box(0.75, 1.25, z + 0.55, z + 0.6, 0.03, IRON, { back: -0.03 }); f.box(1.05, 1.5, z + 1.15, z + 1.42, 0.03, IRON, { back: -0.03 }); };
   return { window, panes, hourglass, zigzag, urn, lantern, vane };
 }
 
@@ -260,7 +260,7 @@ function farm() {
     const [m, h, y0, y1, z0, top] = [66.8, 5.65, -0.65, 19.9, 5.0, 11.15], k = (top - z0) / h, cut = 7.4, q = (top - cut) / k, y = 16.7;
     add(rect(m - h, m + h, y0, y1), z0, top, TILE, { roof: "pointed", rise: top - z0, roofColor: TILE }); roof(m - h, m + h, 5.1, y + 0.02, z0, top); block(m - 0.13, m + 0.13, 5, y, top - 0.1, top + 0.06, RIDGE);
     plane([[m - h, y], [m, y], [m - q, y1], [m - h, y1]], z0, ([x]) => top - (m - x) * k, TILE, TILE); plane([[m, y], [m + h, y], [m + h, y1], [m + q, y1]], z0, ([x]) => top - (x - m) * k, TILE, TILE); plane([[m, y], [m + q, y1], [m - q, y1]], z0, ([, t]) => cut + ((y1 - t) / (y1 - y)) * (top - cut), TILE, TILE);
-    const n = wall([71.65, 19.45], [61.2, 19.45]), g = n.long / 2; n.lean(0, g - q, 4.9, 5, cut - 0.05, 0.02, WHITE, { back: -0.3 }); n.box(g - q, g + q, 4.9, cut + 0.3, 0.02, WHITE, { back: -0.3 }); n.lean(g + q, n.long, 4.9, cut - 0.05, 5, 0.02, WHITE, { back: -0.3 });
+    const n = wall([71.65, 19.45], [61.2, 19.45]), g = 71.65 - m; n.lean(0, g - q, 4.9, 5, cut - 0.05, 0.02, WHITE, { back: -0.3 }); n.box(g - q, g + q, 4.9, cut + 0.3, 0.02, WHITE, { back: -0.3 }); n.lean(g + q, n.long, 4.9, cut - 0.05, 5, 0.02, WHITE, { back: -0.3 });
     for (const [u, z] of [[2.6, 1.2], [5.2, 1.2], [7.8, 1.2], [3.7, 5.2], [6.7, 5.2]]) small(n, u, z, z + 1.2, 0.8);
     const w = wall([61.2, 19.45], [61.2, 9.1]); for (const u of [1.8, 4.6, 8.6]) small(w, u, 2.6, 3.9, 0.9); w.box(5.9, 7.5, 0, 2.7, 0.05, "#d8d3c8"); w.box(6.05, 7.35, 0, 2.55, 0.08, SHUTTER);
     const e = wall([71.65, 3.7], [71.65, 19.45]); for (let i = 0; i < 5; i++) small(e, 1.9 + i * 3, 2.6, 3.9, 0.9);
@@ -289,4 +289,46 @@ function farm() {
   };
 }
 
-export const vornholz = () => [castle(), farm()].flat();
+/** The low range on the north side of the yard, in two parts, with a square tower at its far corner. */
+function range() {
+  // x runs away from the castle, y to the water in the north.
+  const b = building(437057.58, 5746841.03, 14.75), { block, plane, add, wall } = b, { panes, vane, lantern } = parts(b);
+  const rect = (x0, x1, y0, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], small = (f, u, z0, z1, w, rows = 3) => { f.box(u - w / 2 - 0.12, u + w / 2 + 0.12, z0 - 0.14, z1 + 0.1, 0.04, "#d8d3c8"); panes(f, u, z0, z1, w, 0, rows); };
+  /** A long roof whose ends slope too, as far as `left` and `right` say. */
+  const hipped = (x0, x1, y0, y1, eaves, top, left, right) => {
+    const m = (y0 + y1) / 2, k = (top - eaves) / (m - y0), [a, c] = [x0 + left, x1 - right];
+    add(rect(a, c, y0, y1), eaves, top, WHITE, { roof: "gable", rise: top - eaves, roofColor: TILE }); block(a, c, m - 0.13, m + 0.13, top - 0.1, top + 0.05, RIDGE);
+    for (const [e, i, run] of [[x0, a, left], [x1, c, right]]) if (run) {
+      const flip = e < i ? (q) => q : (q) => [...q].reverse();
+      plane(flip([[e, y0], [i, m], [e, y1]].reverse()), eaves, ([x]) => top - (abs(x - i) * (top - eaves)) / run, TILE, TILE); plane(flip([[e, y0], [i, y0], [i, m]]), eaves, ([, y]) => eaves + (y - y0) * k, TILE, TILE); plane(flip([[i, m], [i, y1], [e, y1]]), eaves, ([, y]) => eaves + (y1 - y) * k, TILE, TILE);
+    }
+  };
+  /** A dormer under the roof's own tiles, laid flatter. */
+  const dormer = (x, y, w, z0, z1, k) => { const f = wall([x - w / 2, y], [x + w / 2, y]), run = 1.9; plane(rect(x - w / 2 - 0.12, x + w / 2 + 0.12, y - 0.18, y + run), z0 - 0.4, ([, q]) => z1 + (q - y) * k, "#ddd8cd", TILE); panes(f, w / 2, z0 + 0.1, z1 - 0.18, w - 0.35, 0.2, 2); };
+
+  block(0, 30.5, 0.55, 12.2, 0, 4.5, WHITE); hipped(-0.4, 30.75, 0.1, 12.6, 4.3, 12.1, 3.8, 0);
+  block(30.3, 65.9, 2.55, 12.15, 0, 4.9, WHITE); hipped(30.5, 66.3, 2.1, 12.6, 4.7, 11, 0, 6.1);
+  dormer(7.2, 0.75, 1.5, 5.2, 6.65, 0.45); dormer(11.3, 0.75, 1.5, 5.2, 6.65, 0.45); dormer(22, 0.75, 1.7, 5.2, 6.65, 0.45); dormer(44.3, 2.75, 1.5, 5.5, 6.95, 0.45); for (const x of [34.7, 38.8, 50.2, 53.7]) dormer(x, 4.4, 0.8, 7.35, 8.05, 0.5);
+  block(11, 12.2, 5.85, 6.85, 11, 13.6, "#94765f", { roofColor: "#6d6459" }); block(10.95, 12.25, 5.8, 6.9, 13.75, 13.82, "#4a4f52"); for (const [x, y] of [[11.1, 5.95], [12.1, 6.75]]) block(x - 0.08, x + 0.08, y - 0.08, y + 0.08, 13.55, 13.78, "#4a4f52");
+  // The side to the yard
+  const f = wall([0, 0.55], [30.5, 0.55]), g = wall([30.5, 2.55], [65.9, 2.55]), w = wall([0, 12.2], [0, 0.55]);
+  for (const [q, z] of [[f, 4.08], [g, 4.48]]) { q.box(0, q.long, 0, 0.35, 0.05, "#a39d92"); q.box(0, q.long, z, z + 0.2, 0.4, BOARD); }
+  for (const u of [2.4, 5.6, 8.8, 15.2, 18.4, 24.6, 27.8]) small(f, u, 1.35, 3.1, 1.15); for (const u of [12, 21.6]) { f.box(u - 0.75, u + 0.75, 0, 2.75, 0.05, "#d8d3c8"); f.box(u - 0.6, u + 0.6, 0.1, 2.6, 0.08, SHUTTER); f.box(u - 0.42, u + 0.42, 1.6, 2.4, 0.1, PANE, { windows: "glass" }); }
+  for (const u of [2.6, 5.8, 16.4, 19.6, 27.6, 31, 33.8]) small(g, u, 1.4, 3, 1.05); for (const u of [10.2, 23.8]) { g.box(u - 1.7, u + 1.7, 0, 3.2, 0.05, "#d8d3c8"); g.box(u - 1.5, u + 1.5, 0, 3, 0.08, SHUTTER); g.box(u - 0.03, u + 0.03, 0, 3, 0.1, "#1d2a2f"); }
+  for (const u of [3, 6, 9]) small(w, u, 1.35, 3.1, 1.15); w.box(0, w.long, 4.08, 4.28, 0.4, BOARD);
+  const [x, y] = f.at(9.9, 0.75); f.box(9.87, 9.93, 3.3, 3.36, 0.8, IRON); lantern(x, y, 2.3, 0.7);
+  // The side to the water
+  const n = wall([56, 12.15], [0, 12.2]); n.box(0, n.long, 0, 0.8, 0.07, "#8f8a80"); n.box(0, n.long, 4.1, 4.3, 0.4, BOARD); for (let i = 0; i < 13; i++) small(n, 3 + i * 4.1, 2.2, 3.4, 0.85);
+  // Corner tower
+  const [cx, cy, h] = [63.2, 10.75, 3.45]; block(cx - h, cx + h, cy - h, cy + h, 0, 6, WHITE); add(rect(cx - 3.85, cx + 3.85, cy - 3.85, cy + 3.85), 5.9, 12.4, TILE, { roof: "pointed", rise: 6.5, roofColor: TILE }); vane(cx, cy, 12.4);
+  for (const q of [wall([cx + h, cy - h], [cx + h, cy + h]), wall([cx + h, cy + h], [cx - h, cy + h]), wall([cx - h, cy + h], [cx - h, cy - h])]) { q.box(0, q.long, 5.68, 5.88, 0.36, BOARD); for (const u of [1.9, 5]) { small(q, u, 3.6, 5, 0.95); small(q, u, 1.1, 2.6, 0.95); } }
+
+  return {
+    id: "w46677593", name: "Haus Vornholz, Nebengebäude",
+    shapeSources: [commons("Ostenfelde - Schloss Vornholz - Wirtschaftsgebäude.jpg"), "https://www.openstreetmap.org/way/46677593", MODEL],
+    notes: "No published height was found, so none is given as a fact. The roofs, dormers and the corner tower are measured in the state's 0.5 m surface model and photo from the air (Geobasis NRW). One photo shows a short piece of the side to the yard, with white walls, a dormer and the chimney. The other doors and windows are estimated.",
+    sections: b.out,
+  };
+}
+
+export const vornholz = () => [castle(), farm(), range()].flat();
