@@ -184,7 +184,7 @@ export function busesOf({ file, ground, scene, uniforms, scale, dense, decks, ca
   const points = keep(new THREE.BufferGeometry()), show = { value: 1 }, uDense = { value: 1 };
   points.setAttribute("position", new THREE.Float32BufferAttribute(marks.flatMap(({ at: [x, z] }) => [x, ground(x, z) + 5, z]), 3));
   points.setAttribute("aBig", new THREE.Float32BufferAttribute(marks.map((m) => m.big), 1));
-  const dots = new THREE.Points(points, keep(new THREE.ShaderMaterial({ vertexShader: markVertex, fragmentShader: markFragment, uniforms: { uDense, uShow: show }, transparent: true, depthWrite: false })));
+  const dots = new THREE.Points(points, keep(new THREE.ShaderMaterial({ vertexShader: markVertex, fragmentShader: markFragment, uniforms: { uDense, uShow: show }, transparent: true, depthWrite: false, depthTest: false })));
   dots.frustumCulled = false; dots.renderOrder = 26;
   group.add(dots);
 
