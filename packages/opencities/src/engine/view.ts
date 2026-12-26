@@ -158,6 +158,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     if (!r.ok) { if (fallback !== undefined) return fallback; throw new Error(`${id} could not be loaded (${r.status}).`); }
     return r.json() as Promise<T>;
   };
+  let buses: import("./buses.ts").Buses | null = null, busInfo: ReturnType<typeof import("./bus-card.ts").busCard> | null = null, /** A bus that the view stays with, until someone moves the map. */ riding = false;
   /** What contributors wrote, with every shape. Only cutting the whole map needs the shapes, and the squares already hold them. */
   const allEdits = () => get<Edits>("edits.json", { buildings: {}, businesses: [] });
   const editsHere = get<Edits | null>("edits-light.json", null).then((e) => e ?? allEdits());
@@ -354,6 +355,12 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   const nameUnder = (e: { clientX: number; clientY: number }, room: number) => tags.find((t) => { if (!(t.sight ?? t.pin) || t.node.style.visibility === "hidden") return false; const r = t.node.getBoundingClientRect(); return e.clientX > r.left - room && e.clientX < r.right + room && e.clientY > r.top - room && e.clientY < r.bottom + room; });
   const idUnder = (e: { clientX: number; clientY: number }, room: number) => { const t = nameUnder(e, room); return t?.sight ?? t?.pin; };
   /** The map id of the building at a spot on the screen, from -1 to 1 each way. */
+  /** Opens the card of the bus or stop at a spot on the screen, in pixels, or closes it. */
+  const chooseBus = (px: number, py: number, slack: number) => {
+    const what = buses?.under(px, py, camera, width, height, slack, Boolean(person)) ?? null;
+    if (what) { if (!person) select(null); riding = "bus" in what; busInfo?.open(what); } else busInfo?.close();
+    return Boolean(what);
+  };
   const under = (x: number, y: number) => {
     const caster = new THREE.Raycaster();
     caster.setFromCamera(new THREE.Vector2(x, y), camera);
@@ -727,6 +734,20 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     // A parked view may have missed a change in daylight or weather.
     const settle = still || (person && dt === 0) ? 1 : Math.min(1, dt * 2.6);
     city.settle(settle);
+    if (buses) {
+      const walking = Boolean(person || vehicle?.frame), at = person?.at ?? vehicle?.frame;
+      buses.step(still ? 0 : dt, camera.position, look, cam.distance, walking && at ? { at, ...(person?.lights() ?? { signals: [], round: 0 }) } : null);
+      const what = busInfo?.what;
+      if (what) {
+        const spot = buses.anchor(what, walking);
+        if (!spot) busInfo!.close();
+        else {
+          if ("bus" in what && riding && !walking) Object.assign(goal, { x: spot.x, z: spot.z });
+          const v = spot.project(camera);
+          busInfo!.follow((v.x * 0.5 + 0.5) * width, (0.5 - v.y * 0.5) * height, v.z < 1, width, height);
+        }
+      }
+    }
     city.update(still ? 0 : dt);
     if (vehicle?.frame) clearVehicle(vehicle.frame);
     // The highlight fades to an outline, so the building's own colors show.
@@ -956,6 +977,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   const two = () => { const [a, b] = [...fingers.values()]; return { gap: Math.hypot(a[0] - b[0], a[1] - b[1]), lean: Math.atan2(b[1] - a[1], b[0] - a[0]) }; };
   /** Slides the map with the pointer, so the ground stays under it. */
   const slide = (dx: number, dy: number) => {
+    riding = false;
     const per = (2 * goal.distance * Math.tan((camera.fov * Math.PI) / 360)) / height, across = -dx * per, along = (-dy * per) / Math.max(0.35, Math.sin(goal.rise));
     goal.x += Math.cos(goal.angle) * across + Math.sin(goal.angle) * along;
     goal.z += -Math.sin(goal.angle) * across + Math.cos(goal.angle) * along;
@@ -1003,8 +1025,10 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       // A drag never counts as a tap.
       if (walked > 8 || fingers.size || e.button) return;
       const name = idUnder(e, e.pointerType === "mouse" ? 2 : 9);
-      if (name) return choose(name);
-      const r = view.getBoundingClientRect(), ray = new THREE.Raycaster();
+      if (name) { busInfo?.close(); return choose(name); }
+      const r = view.getBoundingClientRect();
+      if (chooseBus(e.clientX - r.left, e.clientY - r.top, e.pointerType === "mouse" ? 3 : 10)) return;
+      const ray = new THREE.Raycaster();
       ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), camera);
       const hit = pick(ray.ray, solids())?.id ?? null;
       if (!hit && next) {
@@ -1062,6 +1086,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     edge.material.dispose();
     close?.dispose();
     next?.dispose();
+    busInfo?.dispose();
+    buses?.dispose();
     city.dispose();
     disposeRenderer();
   };
@@ -1120,6 +1146,14 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   void factsLoaded();
   wake();
   view.style.opacity = "1";
+  // The buses come after the first view, only where a place has them.
+  if (place.buses) void Promise.all([get<import("./bus-times.ts").BusFile | null>("buses.json", null), import("./buses.ts"), import("./bus-card.ts")]).then(([file, { busesOf }, { busCard }]) => {
+    if (!file || gone()) return;
+    buses = busesOf({ file, ground: city.ground, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, scale: city.scale, dense: () => renderer.getPixelRatio(), decks: data.decks ?? [], cars: () => city.cars });
+    city.share(buses.bodies);
+    busInfo = busCard(box, buses, wake, () => { riding = false; });
+    wake();
+  }, () => {});
   if (next) setTimeout(() => void next.start(), initialPose ? 0 : 600);
   if (streaming) window.addEventListener("online", () => {
     // A failed key can be outside current demand but still blocked on the next visit.
@@ -1184,6 +1218,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       const px = ((x + 1) / 2) * width, py = ((1 - y) / 2) * height, r = box.getBoundingClientRect();
       const name = idUnder({ clientX: r.left + px, clientY: r.top + py }, 6);
       if (name) return choose(name);
+      if (chooseBus(px, py, 6)) return;
       choose(under(x, y));
     },
     /** Whether a building with a page is at a spot on the screen, from -1 to 1 each way. It chooses nothing. */
@@ -1258,6 +1293,16 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     needsHelp(show: boolean) { city.setHelp(show); next?.setHelp(show); wake(); },
     /** Moves the sun, or brings out the moon and the city's lights. Places open in the afternoon. */
     time(t: Time) { city.setTime(t); next?.setTime(t); wake(); },
+    /** Shows the ways of these bus lines on the map, by their number, of all lines with true, or none with false. It gives false where there are no buses. */
+    busLines(show: boolean | string[]) {
+      if (!buses) return false;
+      busInfo?.close();
+      buses.showLines(show === false ? [] : buses.file.lines.flatMap((l, i) => (show === true || show.includes(l.ref) ? [i] : [])));
+      wake();
+      return true;
+    },
+    /** Every bus that is out right now. With a number, the timetable's clock is set to it first, in seconds after midnight, for pictures and tests. */
+    buses(clock?: number, pace?: number) { if (!buses) return null; const at = buses.clock(clock, pace); wake(); return { clock: at, buses: buses.buses(), open: (what: { stop: number } | { bus: string }) => { busInfo?.open(what); }, stops: buses.file.stops.map((s, i) => ({ stop: i, name: s.name, letter: s.letter })) }; },
     weather(w: "rain" | "snow" | null) { city.setWeather(w); next?.setWeather(w); wake(); },
     /** Draw an externally simulated vehicle. The caller supplies every position and decides when to move. */
     async attachVehicle(url: string, mountRoad: (scene: THREE.Scene, center: [number, number]) => () => void) {
@@ -1346,7 +1391,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
         const own = !at && place.walk && Math.hypot(goal.x - home.x, goal.z - home.z) < 1 ? place.walk : null, start = at ?? own?.at, spot = start && flat(start), way = own?.facing ?? facing;
         select(null);
         const high = stop && approach(stop);
-        const next = await explorer({ tunnels: data.hills?.tunnels, pits: data.hills?.pits, city, renderer, solids: streaming ? [] : walls(), street: streaming ? streetLoading : undefined, cancelled, decks: data.decks ?? [], green: data.green, roads: data.roads, reach: place.reach, highest: highestOf(data.hills), left: drivesLeft(place.id), shops: (shops ??= get<ShopFile | null>("street.json", null).catch(() => null)), spot: (a) => { const [x, y] = flat(a); return [x / 2, -y / 2]; } }, folder, avatar, high ? { ...high, exact: true } : spot ? { x: spot[0] / 2, z: -spot[1] / 2, facing: (-way * Math.PI) / 180, exact: Boolean(own), rise: own?.rise } : { x: goal.x, z: goal.z, facing: goal.angle });
+        const next = await explorer({ buses: () => buses, tunnels: data.hills?.tunnels, pits: data.hills?.pits, city, renderer, solids: streaming ? [] : walls(), street: streaming ? streetLoading : undefined, cancelled, decks: data.decks ?? [], green: data.green, roads: data.roads, reach: place.reach, highest: highestOf(data.hills), left: drivesLeft(place.id), shops: (shops ??= get<ShopFile | null>("street.json", null).catch(() => null)), spot: (a) => { const [x, y] = flat(a); return [x / 2, -y / 2]; } }, folder, avatar, high ? { ...high, exact: true } : spot ? { x: spot[0] / 2, z: -spot[1] / 2, facing: (-way * Math.PI) / 180, exact: Boolean(own), rise: own?.rise } : { x: goal.x, z: goal.z, facing: goal.angle });
         if (cancelled()) { next?.leave(); return null; }
         if (!next) return null;
         person = next;

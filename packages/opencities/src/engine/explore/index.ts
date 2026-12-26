@@ -32,7 +32,7 @@ export type StreetLoading = {
   solids(x: number, z: number): Solid[];
   placed(): void;
 };
-type Setting = { tunnels?: Tunnel[]; pits?: Pit[]; street?: StreetLoading; cancelled?: () => boolean; city: Awaited<ReturnType<typeof buildCity>>; solids: Solid[]; decks: Deck[]; renderer: THREE.WebGLRenderer; green: number[][]; roads: [width: number, ...line: number[]][]; reach: number; /** The highest ground on the map, in meters. */ highest: number; /** People drive on the left here. */ left: boolean; /** The place's shops, and where a latitude and longitude are in the scene. */ shops: Promise<ShopFile | null>; spot: (at: [number, number]) => readonly [x: number, z: number] };
+type Setting = { /** The buses and their stops, once they have loaded. */ buses?: () => import("../buses.ts").Buses | null; tunnels?: Tunnel[]; pits?: Pit[]; street?: StreetLoading; cancelled?: () => boolean; city: Awaited<ReturnType<typeof buildCity>>; solids: Solid[]; decks: Deck[]; renderer: THREE.WebGLRenderer; green: number[][]; roads: [width: number, ...line: number[]][]; reach: number; /** The highest ground on the map, in meters. */ highest: number; /** People drive on the left here. */ left: boolean; /** The place's shops, and where a latitude and longitude are in the scene. */ shops: Promise<ShopFile | null>; spot: (at: [number, number]) => readonly [x: number, z: number] };
 /** Where someone starts, in the scene's meters. */
 export type Start = { x: number; z: number; facing: number; /** Stands right there, instead of beside the nearest street. */ exact?: boolean; /** How far they look down at first. */ rise?: number; /** Starts hovering in the air at this height, instead of on the ground. */ high?: number };
 /** Where a flight to a landmark goes: first to a spot with a clear view of it, then toward its middle, `cx` and `cz`, until `left` meters are gone. `cy` is the height of its middle. `over` is the height that clears the buildings on the way, and `peak` the hills. */
@@ -47,12 +47,12 @@ export type Doing = { driving: boolean; hovering: boolean; /** Well above the gr
 export type Passing = { x: number; y: number; z: number; held: string[]; way: Way; coat: PaintName; /** Which raised road they are on, counted from the lowest, and how many are there. */ deck: { level: number; of: number } | null } & Record<"yaw" | "pitch" | "turn" | "away" | "rising" | "above" | "close" | "jumps" | "from" | "speed" | "sideways" | "forward" | "pace" | "onward" | "ahead", number> & Record<"air" | "soaring" | "high" | "diving" | "pack", boolean>;
 
 /** Someone in the city, on foot or on something to ride, seen from behind. */
-export async function explorer({ tunnels = [], pits, city, renderer, solids, decks, green, roads, reach, highest, shops: file, spot, left, street, cancelled = () => false }: Setting, folder: string, name: string, start: Start) {
+export async function explorer({ tunnels = [], pits, city, renderer, solids, decks, green, roads, reach, highest, shops: file, spot, left, street, buses = () => null, cancelled = () => false }: Setting, folder: string, name: string, start: Start) {
   const avatar = await loadAvatar(folder, name, renderer, city.light);
   if (cancelled()) { avatar.dispose(); return null; }
   const walls = worldOf(solids, city.ground, decks, roofsNear(street ? [] : city.pieces()), tunnels, pits), streetsNow = city.streets(), net = roadsOf(streetsNow), things = thingsOf(city.ground, net);
-  /** Buildings, and also trees, posts and cars. */
-  const world = { ...walls, push(p: { x: number; y: number; z: number }, radius: number, tall: number) { const a = things.push(p, radius, tall), b = walls.push(p, radius, tall); return a || b; } };
+  /** Buildings, and also trees, posts and cars, and the platforms of a bus station. */
+  const world = { ...walls, floor(x: number, y: number, z: number) { const up = walls.floor(x, y, z), high = buses()?.lift(x, z); return high && up - walls.ground(x, z) < high ? walls.ground(x, z) + high : up; }, push(p: { x: number; y: number; z: number }, radius: number, tall: number) { const a = things.push(p, radius, tall), b = walls.push(p, radius, tall); return a || b; } };
   const at = new THREE.Vector3(start.x, 0, start.z), held = new Set<string>(), eye = new THREE.Vector3(), aim = new THREE.Vector3(), ray = new THREE.Ray();
   let yaw = start.facing, pitch = 0.12, turn = 0, away = 4.6, rising = 0, air = false, soaring = false, above = 0, close = 0, jumps = 0, from = 0, speed = 1, sideways = 0, forward = 0;
   /** `pack` is on from the first jump, or from when someone asks to hover, until they land or turn it off. `carry` is on while they have flying gear with them, on the ground too. */
@@ -205,6 +205,7 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
   addTraveler(city.scene, avatar.group, avatar.jets, lamp.group, bubble.sprite, label.sprite);
   const streets = streetsOf(city.scene, roads, green, city.ground, city.skin, city.country), surface = { ...city.skin.uniforms, ...city.light }, posts = postsOf(city.scene, net, walls, surface, city.spots, city.dim, left, things.stand, city.country);
   const who: Body[] = [];
+  let stopsStand = false;
   // Traffic follows the same lights that people see.
   const met = net.crossings(net.pieces), long = new Map(net.pieces.map((p) => [p.road, p.from + p.long]));
   city.obey({ stops: streetsNow.map((_, i) => (met.has(i) && !city.country ? stopsOf(met.get(i)!, long.get(i)!) : [])), round: posts.round, who });
@@ -265,6 +266,8 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
     async soar(to: { x: number; z: number; high: number; facing: number }) { if (roam || !await go(to.x, to.z, true)) return false; aloft(to.high, to.facing); return true; },
     /** Where the person looks: 0 is north, and it grows toward the west. */
     facing: () => yaw,
+    /** The traffic lights nearby, and how many seconds into their round they are. */
+    lights: () => ({ signals: posts.signals(), round: posts.round.value }),
     /** How fast they really move over the ground, in meters per second. */
     speed: () => swift,
     /** A thumb stick, from -1 to 1 each way. */
@@ -383,7 +386,9 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
       const safe = ready(), before = at.y, { x: wasX, z: wasZ } = at;
       if (safe) refresh(at.x, at.z);
       // Only traffic that could be reached in this step.
-      things.drive(city.cars.filter((c) => Math.abs(c.x - at.x) < 14 && Math.abs(c.z - at.z) < 14));
+      const transit = buses();
+      if (transit && !stopsStand) { stopsStand = true; things.fix(transit.solid); }
+      things.drive([...city.cars, ...(transit?.blocks ?? [])].filter((c) => Math.abs(c.x - at.x) < 18 && Math.abs(c.z - at.z) < 18));
       const ahead = Number(held.has("up")) - Number(held.has("down")) + forward, side = Number(held.has("right")) - Number(held.has("left")) + sideways, hovering = air && pack && rising < 3 && (soaring || at.y - world.floor(at.x, at.y, at.z) > 4), going = !hovering && !driving && Math.hypot(ahead, side) > 0.15, fast = (held.has("fast") && !diving) || Math.hypot(sideways, forward) > 0.92 ? RUN : WALK;
       let floor = at.y;
       if (trip && Math.hypot(ahead, side) > 0.15) finish(false);

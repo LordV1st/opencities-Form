@@ -63,7 +63,7 @@ export function evenly(due, most, need, lay) {
     const goal = before === null ? after - need[1] * 1.1 : after === null ? before + lay[i] + need[i] * 1.1 : before + lay[i] + (after - before - lay[i]) * (need[i] / (need[i] + need[i + 1] || 1));
     x[i] = clamp(goal, due[i], most[i]);
   }
-  for (let i = 1; i < x.length; i++) x[i] = Math.max(x[i], x[i - 1] + lay[i] + 3);
+  for (let i = 1; i < x.length; i++) x[i] = Math.max(x[i], x[i - 1] + lay[i] + 3, x[i - 1] + lay[i] + need[i] * 0.7);
   return x.map(Math.round);
 }
 
