@@ -2,7 +2,7 @@
 import { archUp, building } from "./oelde-tools.mjs";
 
 const { abs, cos, max, min, PI, sin, sqrt } = Math;
-const BRICK = "#8b4b3e", LIGHT = "#a45f4c", DARK = "#6b3a31", STONE = "#b9ae99", GRAY = "#8d8778", SLATE = "#4f5864", LEAD = "#3b3f44", GLASS = "#39424d", DOOR = "#4f2f20", IRON = "#2c2e31";
+const BRICK = "#80473b", LIGHT = "#985947", DARK = "#63372f", STONE = "#b9ae99", GRAY = "#8d8778", SLATE = "#4f5864", LEAD = "#3b3f44", GLASS = "#39424d", DOOR = "#4f2f20", IRON = "#2c2e31";
 
 export function stadtkirche() {
   // x runs from the tower to the choir, and 0, 0 is the middle of the tower.
