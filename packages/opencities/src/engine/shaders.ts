@@ -177,6 +177,27 @@ export const buildingFragment = /* glsl */ `
       // Weathering, which fades before it could shimmer.
       float close = 1.0 - smoothstep(500.0, 1800.0, vDist);
       paint *= 1.0 + close * (facade > 2.5 && facade < 3.5 ? 0.0 : 0.045) * sin(vPos.x * 0.31 + 2.0 * sin(vPos.z * 0.17 + seed)) * sin(vPos.z * 0.27 + seed);
+      #ifndef MODEL
+      // A pitched roof is laid in rows of tiles up its slope, or in long sheets when it is pale metal, with a ridge along the top and a gutter at its foot. Each fades before it could shimmer.
+      float below = vWall.x, above = -1.0 - vWall.y;
+      if (below + above > 0.7 && n.y > 0.5 && n.y < 0.975 && tall < 30.0) {
+        float lean = sqrt(1.0 - n.y * n.y), across = dot(vPos.xz, normalize(vec2(-n.z, n.x)));
+        vec2 at = vec2(across, above / lean), px = fwidth(at);
+        float size = max(px.x, px.y);
+        if (min(paint.r, min(paint.g, paint.b)) > 0.5) paint *= 1.03 - 0.2 * band(at.x / 0.9, 0.0, 0.12, px.x / 0.9);
+        else {
+          float row = at.y / 0.36, line = at.x / 0.3 + 0.5 * mod(floor(row), 2.0), one = hash(vec3(floor(line), floor(row), seed)), some = hash(vec3(floor(at.x / 1.5), floor(at.y / 1.08), seed));
+          paint *= 1.07 - 0.26 * band(row, 0.0, 0.27, px.y / 0.36);
+          paint *= 1.0 - 0.16 * band(line, 0.0, 0.16, px.x / 0.3) * (1.0 - smoothstep(0.08, 0.2, size));
+          paint *= 1.0 + 0.17 * (one - 0.5) * (1.0 - smoothstep(0.1, 0.3, size)) + 0.09 * (some - 0.5) * (1.0 - smoothstep(0.4, 1.1, size));
+        }
+        float edge = max(px.y, 0.03), shown = 1.0 - smoothstep(0.5, 1.6, size);
+        paint *= 1.0 + 0.22 * shown * (1.0 - smoothstep(0.24, 0.24 + edge, below / lean)) - 0.16 * shown * smoothstep(0.24, 0.24 + edge, below / lean) * (1.0 - smoothstep(0.34, 0.34 + edge * 1.5, below / lean));
+        paint = mix(paint, vec3(0.42, 0.43, 0.44), 0.75 * shown * (1.0 - smoothstep(0.13, 0.13 + edge, at.y)));
+      }
+      #endif
+      // The underside of the eaves.
+      if (dot(n, eye) < 0.0) paint *= 0.55;
       paint = mix(paint, vec3(1.14, 1.13, 1.12), uSnow * 0.92);
     } else if (inner) paint *= 0.9;
     else if (facade > 3.5) {

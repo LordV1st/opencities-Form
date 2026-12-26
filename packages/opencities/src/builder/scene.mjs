@@ -11,6 +11,7 @@ import { heightOf, isRuin, number, ROOFS, rowOf, solemn, STONE, underside } from
 import { cut, slits, piecesOf, roofRow, sharedWalls } from "./mansard.mjs";
 import { cornersOf, coverOf, heightsAlong, heldBy, isOpen, placeModel, replacedBy, roadsOver } from "./models.mjs";
 import { clip, clipLine, join, landFrom } from "./shapes.mjs";
+import { onRoads, standing, within } from "./standing.mjs";
 
 /** Most green areas a map can hold before it opens too slowly. London has 9,800, and Warsaw's mappers drew every lawn, 32,000 in all. */
 const LAWNS = 12000;
@@ -152,8 +153,8 @@ export function includeCompleted(map, ids) {
   }
 }
 
-/** `canopy` says whether a spot is under a treetop in the aerial photo. Without one, trees fill the mapped woods evenly. */
-export function buildScene({ center, reach, kind, map, hills = null, bridges = [], models = [], planted = [], canopy = null, leafy = false, most = mostFor(reach), beyond = null, fame = {}, home, towers = false, more = [], looked = [], treeline = Infinity }) {
+/** `canopy` says whether a spot is under a treetop in the aerial photo. Without one, trees fill the mapped woods evenly. `measured` is a survey of every tree there is, and then none are made up. */
+export function buildScene({ center, reach, kind, map, hills = null, bridges = [], models = [], planted = [], measured = [], canopy = null, leafy = false, most = mostFor(reach), beyond = null, fame = {}, home, towers = false, more = [], looked = [], treeline = Infinity, numbers = new Map() }) {
   const p = project(center), half = halfOf(reach), h = half * 2, far = reach * 2, known = knownBridges([...bridges, ...roadsOver(models)], p);
   const line = (g) => (g ?? []).filter(Boolean).map(p.to);
   // On a wide map people look from a few spots, given as [lat, lon], and not from the middle.
@@ -264,7 +265,11 @@ export function buildScene({ center, reach, kind, map, hills = null, bridges = [
     const t = e.tags ?? {}, whole = tidy(outers(e)[0] ?? []), yards = whole ? holes(e) : [], ring = whole && cut(whole, yards);
     if (!ring || area(ring) < 1.5 || t["building:part"] === "no" || isSupport(e)) return [];
     const [top, how] = heightOf(t, 0, home), base = number(t.min_height) ?? (number(t["building:min_level"]) ?? 0) * 3.4;
-    return how && top - base >= 0.4 ? [{ ring, box: boxOf(ring), size: area(ring), top, base, row: ring.length > whole.length ? yardRow(t, ring, top, base) : rowOf(t, ring, top, base), closed: closed(t), typical: e.typical, used: false }] : [];
+    if (!how || top - base < 0.4) return [];
+    const row = ring.length > whole.length ? yardRow(t, ring, top, base) : rowOf(t, ring, top, base);
+    // One slope of a house is as small as a chimney, but its walls still have windows.
+    if (e.windows && row[5] === 3) row[5] = 0;
+    return [{ ring, box: boxOf(ring), size: area(ring), top, base, row, closed: closed(t), typical: e.typical, used: false }];
   });
   // A section around a courtyard slopes on every side, which a plain hip roof can't show.
   const CELL = 400, grid = new Map();
@@ -273,7 +278,10 @@ export function buildScene({ center, reach, kind, map, hills = null, bridges = [
 
   const replaced = replacedBy(models), wings = new Map(models.filter((m) => m.partly).map((m) => [m.building, coverOf(m, center)]));
   const buildings = [], parts = [], facts = {}, stadiums = [];
-  let group = 0;
+  // A building keeps its number when a place is built again, because the viewer picks its walls and windows by it. So new roofs or a new house never repaint the whole town.
+  const given = new Set(numbers.values());
+  let next = 0;
+  const numberFor = (id) => { if (numbers.has(id)) return numbers.get(id); do next++; while (given.has(next)); return next; };
   let recorded = 0, floors = 0;
   for (const b of found) {
     const { id, t, ring, box } = b;
@@ -294,7 +302,7 @@ export function buildScene({ center, reach, kind, map, hills = null, bridges = [
     // Sections where a contributed model of one wing stands are left out.
     const wing = wings.get(id);
     if (wing) mine = mine.filter((q) => { const c = middle(q.ring); return [c, ...q.ring.map(([x, y]) => [(x + c[0]) / 2, (y + c[1]) / 2])].filter(wing).length < q.ring.length / 2; });
-    group++;
+    const group = numberFor(id);
     if (mine.length) {
       // The plain block goes only if its sections cover most of the ground it stood on.
       let all = 0, covered = 0;
@@ -312,8 +320,8 @@ export function buildScene({ center, reach, kind, map, hills = null, bridges = [
     if (whole || wing) continue;
     if (b.pieces.length) { for (const q of b.pieces) parts.push([...(roofRow(q, joined, roll(b.n, 6)) ?? [Math.round(q.official.eaves * 2), 0, 0, 0, 0, 4, STONE, ""]), group, id, ...q.ring.flat()]); continue; }
     const under = b.how ? underside(t, b.height) : 0, row = under ? rowOf(t, ring, b.height, under) : b.row ?? rowOf(t, ring, b.height);
-    // A recorded roof or color is worth drawing even without sections.
-    if (under || row[2] || row[6] || row[7]) parts.push([...row, group, id, ...ring.flat()]);
+    // A recorded roof or color is worth drawing even without sections. So is a flat roof, or the viewer would give a small house a typical pitched one.
+    if (under || row[2] || row[6] || row[7] || t["roof:shape"] === "flat" || numbers.has(id)) parts.push([...row, group, id, ...ring.flat()]);
     else buildings.push([id, Math.round(b.height * 2), ...ring.flat()]);
   }
 
@@ -322,7 +330,7 @@ export function buildScene({ center, reach, kind, map, hills = null, bridges = [
   for (const b of blocks) buildings.push([0, Math.round(b.height * 2), ...b.ring.flat()]);
 
   // Ground.
-  const roads = [], green = [], slopes = [], woods = [], water = [], islands = [], piers = [], drivable = [], mappedTrees = [], peaks = [], streams = [], flows = [];
+  const meadows = new Set(), roads = [], green = [], slopes = [], woods = [], water = [], islands = [], piers = [], drivable = [], mappedTrees = [], peaks = [], streams = [], flows = [];
   const put = (list, e, least) => { for (const r of outers(e)) { const c = clip(simplify(tidy(r) ?? [], 1.5), h); if (c && area(c) > least) list.push(c); } };
   for (const e of map.ground) {
     const t = e.tags ?? {};
@@ -336,7 +344,7 @@ export function buildScene({ center, reach, kind, map, hills = null, bridges = [
     else if (t.leisure === "swimming_pool") { if (t.location !== "indoor" && t.location !== "roof" && t.covered !== "yes") put(water, e, 150); }
     else if (t.natural === "wood" || t.landuse === "forest") put(woods, e, 200);
     else if (t.leisure === "stadium") continue;
-    else if (t.leisure || t.landuse) put(green, e, 80);
+    else if (t.leisure || t.landuse) { const n = green.length; put(green, e, 80); if (t.landuse === "meadow") for (const r of green.slice(n)) meadows.add(r); }
     else if (leafy && t.natural === "scrub") put(woods, e, 1600);
     else if (HILLSIDE.test(t.natural ?? "")) put(slopes, e, 80);
     else if (t.man_made === "pier") put(piers, e, 20);
@@ -384,8 +392,10 @@ export function buildScene({ center, reach, kind, map, hills = null, bridges = [
   const told = houses.filter((b) => b.how === 2).length;
   const counts = single ? { drawn: found.length + houses.length, recorded: recorded + told, guessed: found.length - recorded - floors + houses.length - told } : houses.length ? { joined: houses.length, blocks: blocks.length } : {};
   const taken = new Set(), spot = (x, y) => `${Math.round(x / 12)},${Math.round(y / 12)}`;
+  // On a wide map of a town, forest stands further from the roads, or its treetops would hide them from above.
+  const verge = eyes.length && kind !== "park" ? 16 : 4;
   const mark = (x, y, r) => { for (let i = -r; i <= r; i += 10) for (let j = -r; j <= r; j += 10) taken.add(spot(x + i, y + j)); };
-  for (const [w, ...l] of roads) if (w > 3) for (let i = 0; i + 3 < l.length; i += 2) { const d = Math.hypot(l[i + 2] - l[i], l[i + 3] - l[i + 1]); for (let s = 0; s <= d; s += 10) mark(l[i] + ((l[i + 2] - l[i]) * s) / (d || 1), l[i + 1] + ((l[i + 3] - l[i + 1]) * s) / (d || 1), w + 4); }
+  for (const [w, ...l] of roads) if (w > 3) for (let i = 0; i + 3 < l.length; i += 2) { const d = Math.hypot(l[i + 2] - l[i], l[i + 3] - l[i + 1]); for (let s = 0; s <= d; s += 10) mark(l[i] + ((l[i + 2] - l[i]) * s) / (d || 1), l[i + 1] + ((l[i + 3] - l[i + 1]) * s) / (d || 1), w + verge); }
   for (const [w, ...l] of decks) if (w > 3) for (let i = 0; i + 5 < l.length; i += 3) { const d = Math.hypot(l[i + 3] - l[i], l[i + 4] - l[i + 1]); for (let s = 0; s <= d; s += 10) mark(l[i] + ((l[i + 3] - l[i]) * s) / (d || 1), l[i + 1] + ((l[i + 4] - l[i + 1]) * s) / (d || 1), w + 4); }
   // Real trees near the center first, and never more than a phone can draw.
   const fromMap = mappedTrees.length;
@@ -393,7 +403,15 @@ export function buildScene({ center, reach, kind, map, hills = null, bridges = [
   // The city's list and the map often hold the same tree.
   if (planted.length) { const seen = new Set(); for (let i = mappedTrees.length - 1; i >= 0; i--) { const k = spot(mappedTrees[i][0], mappedTrees[i][1]); if (i < fromMap && seen.has(k)) mappedTrees.splice(i, 1); else seen.add(k); } }
   if (planted.length) mappedTrees.sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1]));
-  const trees = (craggy && hills ? mappedTrees.filter((q) => !tooSteep(q, up)) : mappedTrees).slice(0, 40000);
+  const surveyed = () => {
+    const all = measured.map((t) => [...p.to(t), t.tall]).filter((q) => Math.max(Math.abs(q[0]), Math.abs(q[1])) <= h), seen = new Set(all.flatMap(([x, y]) => [-1, 0, 1].flatMap((i) => [-1, 0, 1].map((j) => (Math.floor(x / 8) + i) * 100003 + Math.floor(y / 8) + j))));
+    // A tree that only the map knows is still too small for the survey, or was planted since.
+    all.push(...mappedTrees.filter(([x, y]) => !seen.has(Math.floor(x / 8) * 100003 + Math.floor(y / 8))));
+    const house = within(found.map((b) => b.ring)), street = onRoads([[roads, 2], [decks, 3]].flatMap(([list, step]) => list.filter(([w]) => w > 3).map(([w, ...l]) => [w, Array.from({ length: l.length / step }, (_, i) => l.slice(i * step, i * step + 2))])));
+    const closed = ([x, y]) => [[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].some(([a, b]) => house([x + a, y + b])) || street([x, y]) || wetAt([x, y]);
+    return standing(all, { room: FOREST, closed, away: (q) => (eyes.length ? fromEyes(q) : Math.hypot(q[0], q[1]) / 2) });
+  };
+  const trees = measured.length ? surveyed() : (craggy && hills ? mappedTrees.filter((q) => !tooSteep(q, up)) : mappedTrees).slice(0, 40000);
   for (const [x, y] of trees) taken.add(spot(x, y));
   const spread = (rings, apart, tall, room) => {
     const total = rings.reduce((s, r) => s + area(r), 0), step = Math.max(apart, Math.sqrt(total / Math.max(1, room))) * 2;
@@ -409,7 +427,8 @@ export function buildScene({ center, reach, kind, map, hills = null, bridges = [
   };
   // Trees never grow through a building.
   for (const b of [...found, ...blocks.map((b) => ({ box: boxOf(b.ring) }))]) for (let x = b.box[0]; x <= b.box[2]; x += 10) for (let y = b.box[1]; y <= b.box[3]; y += 10) taken.add(spot(x, y));
-  if (canopy) {
+  if (measured.length) counts.surveyed = measured.length;
+  else if (canopy) {
     // Under every treetop in the photo, so lawns, ballfields and paths stay open.
     const APART = 15, spots = new Map();
     for (const r of [...woods, ...green]) {
@@ -432,18 +451,19 @@ export function buildScene({ center, reach, kind, map, hills = null, bridges = [
     for (const [, q] of all.slice(0, CANOPY)) trees.push(q);
     counts.canopy ??= spots.size;
   } else if (eyes.length) {
-    // Forest covers more of a wide map than can be drawn, so it is full where people look from and thins out from there.
-    const APART = 24, spots = new Map();
+    // Forest covers more of a wide map than can be drawn, so it is full where people look from and thins out from there. A town's own parks and graveyards come first. Its meadows stay open, as the photo shows them.
+    const APART = 24, spots = new Map(), before = trees.length;
+    if (kind !== "park") spread(green.filter((r) => !meadows.has(r)), 22, 9, 9000);
     for (const r of woods) {
       const [x0, y0, x1, y1] = boxOf(r).map((v) => Math.floor(v / APART)), holds = insideOf(r);
       for (let i = x0; i <= x1; i++) for (let j = y0; j <= y1; j++) {
         const n = i * 7919 + j;
         if (spots.has(n)) continue;
         const q = [Math.round((i + 0.15 + 0.7 * roll(n, 3)) * APART), Math.round((j + 0.15 + 0.7 * roll(n, 4)) * APART)], key = -Math.log(1 - roll(n, 7)) * (1 + (fromEyes(q) / 1200) ** 2);
-        if (key < 12 && holds(q) && !taken.has(spot(...q)) && !wetAt(q) && !tooSteep(q, up) && up(q) + (hills?.low ?? 0) < treeline) spots.set(n, [key, ...q, 19 * (0.65 + 0.6 * roll(n, 5))]);
+        if (key < 12 && holds(q) && !taken.has(spot(...q)) && !wetAt(q) && !tooSteep(q, up) && up(q) + (hills?.low ?? 0) < treeline) spots.set(n, [key, ...q, (kind === "park" ? 19 : 17) * (0.65 + 0.6 * roll(n, 5))]);
       }
     }
-    for (const [, ...q] of [...spots.values()].sort((a, b) => a[0] - b[0]).slice(0, FOREST)) trees.push(q);
+    for (const [, ...q] of [...spots.values()].sort((a, b) => a[0] - b[0]).slice(0, FOREST - (trees.length - before))) trees.push(q);
   } else {
     spread(woods, 7, kind === "park" ? 19 : 12, 45000);
     if (kind !== "park") spread(green, 22, 9, 9000);

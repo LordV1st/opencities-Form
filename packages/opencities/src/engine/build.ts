@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { type Car, clearAhead, copyTraffic, joined, lanesOf, moveCars, type Road, type Rules } from "./traffic.ts";
+import { type Body, type Car, clearAhead, copyTraffic, joined, lanesOf, moveCars, type Road, type Rules } from "./traffic.ts";
 import { buildLight, type Time } from "./light.ts";
 import { BAY, facadeOf, pairs, rollOf } from "./facades.ts";
 import { compact, cornersOf, letGo } from "./corners.ts";
@@ -514,9 +514,12 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
   let weather: "rain" | "snow" | null = null;
 
   let rules: Rules | null = null, lanes: Car[][] = [];
+  /** Buses that drive among the cars, which brake for them. */
+  let buses: Body[] = [];
   /** Where each car is, for people who bump into it. */
   const solid = cars.map(() => ({ x: 0, y: -999, z: 0, sin: 0, cos: 1 }));
   const drive = (dt: number) => {
+    const ahead = buses.length ? [...buses, ...(rules?.who ?? [])] : rules?.who;
     moveCars(cars, dt, rules, lanes);
     cars.forEach((c, i) => {
       let rest = c.at, s = 0;
@@ -533,10 +536,10 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
       seat.scale.setScalar(real ? 0.5 : 1);
       seat.updateMatrix();
       traffic.setMatrixAt(i, seat.matrix);
-      if (!rules?.who) return;
+      if (!ahead) { c.clear = undefined; return; }
       const block = solid[i], sin = dx * way, cos = -dy * way;
       block.x = x; block.y = seat.position.y; block.z = z; block.sin = sin; block.cos = cos;
-      c.clear = clearAhead(rules.who, x, block.y, z, sin, cos);
+      c.clear = clearAhead(ahead, x, block.y, z, sin, cos);
     });
     traffic.instanceMatrix.needsUpdate = true;
   };
@@ -619,6 +622,8 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     retryScenery: detail.retryScenery,
     /** Makes traffic stop at red lights, behind other cars and for people, or not. */
     obey(next: Rules | null) { rules = next; if (!next) for (const c of cars) c.clear = undefined; lanes = next ? lanesOf(cars) : []; },
+    /** Lets cars see the buses. The list is read again before every step. */
+    share(list: Body[]) { buses = list; if (!list.length && !rules) for (const c of cars) c.clear = undefined; },
     /** Hides the lights of the lamps in this list far below the ground, and shows all others. */
     dim(which: Set<number>) { const at = lamps.geometry.attributes.position as THREE.BufferAttribute; spots.forEach(([, y], i) => at.setY(i, which.has(i) ? -900 : y)); at.needsUpdate = true; },
     /** Everything built, in pieces that give their triangle corners when asked. */

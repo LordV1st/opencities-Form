@@ -86,7 +86,8 @@ export function lanesOf(cars: Car[]) {
 }
 /** Moves every car. With rules, they stop at red lights and behind each other. */
 export function moveCars(cars: Car[], dt: number, rules: Rules | null, lanes: Car[][]) {
-  if (!rules) for (const c of cars) c.now = Math.min(Math.abs(c.speed), c.now + FASTER * dt);
+  // Without rules, as seen from above, cars brake only for a bus in front of them.
+  if (!rules) for (const c of cars) c.now = Math.max(0, c.now - HARD * 1.5 * dt, Math.min(Math.abs(c.speed), c.now + FASTER * dt, c.clear === undefined || c.clear >= 45 ? Infinity : c.clear < 0.2 ? 0 : Math.sqrt(2 * BRAKE * c.clear)));
   else for (const lane of lanes) {
     const { total, route } = lane[0], way = Math.sign(lane[0].speed), stops = rules.stops[route];
     // Too full to keep apart, on a very short street.
