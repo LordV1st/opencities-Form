@@ -33,7 +33,7 @@ export function packTiles(tiles) {
 /** @param {ArrayBuffer} buffer @returns {Blob[]} */
 export function unpackTiles(buffer) {
   const view = new DataView(buffer), count = buffer.byteLength < 4 ? 0 : view.getUint32(0, true);
-  if (!count || count > 64 || buffer.byteLength < 4 + count * 4) throw new Error("Incomplete ground file");
+  if (!count || count > 1024 || buffer.byteLength < 4 + count * 4) throw new Error("Incomplete ground file");
   const out = [];
   let from = 4 + count * 4;
   for (let i = 0; i < count; i++) {

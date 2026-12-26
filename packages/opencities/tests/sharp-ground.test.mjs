@@ -19,6 +19,11 @@ test("a file gives back the tiles that went in, also where one is missing", asyn
   assert.deepEqual(await Promise.all(tiles.map((t) => t.text())), ["north", "", "south", "!"]);
 });
 
+test("a file can hold a hundred tiles, for a host that allows only a few files", () => {
+  const file = packTiles(Array.from({ length: 100 }, (_, i) => Buffer.from(String(i))));
+  assert.equal(unpackTiles(file.buffer.slice(file.byteOffset, file.byteOffset + file.length)).length, 100);
+});
+
 test("a file that was cut short is refused", () => {
   const file = packTiles([Buffer.from("north"), Buffer.from("south")]), part = (n) => file.buffer.slice(file.byteOffset, file.byteOffset + n);
   assert.throws(() => unpackTiles(part(file.length - 1)), /Incomplete/);
