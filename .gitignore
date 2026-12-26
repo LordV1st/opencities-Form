@@ -12,4 +12,3 @@ next-env.d.ts
 .cache/
 /pictures/
 .wrangler/
-/places/*/*/ground/

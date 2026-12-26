@@ -130,9 +130,10 @@ for (const [id, folder] of source) {
   const scenery = preview ? await prepareScenery(target, existsSync(join(folder, "trees.bin")) ? readFileSync(join(folder, "trees.bin")) : null,
     place.photos ? PHOTO_BANDS.map((n) => join(folder, `${n}.webp`)) : null) : undefined;
   const squares = { made, spots, ...(!stream && { packed: true }), ...(stream && { stream, baseIntegrity: integrity(baseText), sceneIntegrity: integrity(scene), scenery }) };
-  // The sharp ground is too large for the repository, so most copies of it don't have the folder. `npm run ground` makes it.
-  const cutUp = existsSync(join(folder, "ground")) ? readdirSync(join(folder, "ground")).find((n) => existsSync(join(folder, "ground", n, "index.json"))) : undefined;
-  const ground = cutUp && { made: cutUp, levels: json(join(folder, "ground", cutUp, "index.json")).levels };
+  // The sharp ground is too large for the repository. `npm run ground` makes it, and without it the place keeps its ordinary photos.
+  const sharpest = join(root, ".cache/ground", id), cutUp = existsSync(sharpest) ? readdirSync(sharpest).find((n) => existsSync(join(sharpest, n, "index.json"))) : undefined;
+  const ground = cutUp && { made: cutUp, levels: json(join(sharpest, cutUp, "index.json")).levels };
+  if (ground) cpSync(join(sharpest, cutUp), join(target, "ground", cutUp), { recursive: true });
   writeFileSync(join(target, "place.json"), JSON.stringify({ ...place, landmarks: placeLandmarks(place, drawn, existsSync(join(folder, "sights.json")) ? json(join(folder, "sights.json")).sights : {}), squares, ...(existsSync(join(folder, "buses.json")) && { buses: true }), ...(ground && { ground }) }));
   // The building panel downloads one small piece of what is known, and never the whole file.
   mkdirSync(join(target, "about"), { recursive: true });

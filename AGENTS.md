@@ -86,7 +86,7 @@ OpenCities takes no side on which country a place belongs to. The same rule hold
 | `places/<country>/<place>/street.json` | Shops and raised buildings for street level. Made by a command, so never edit it by hand |
 | `places/<country>/<place>/about.json` | What the building panel says besides `facts.json`: addresses, opening hours, websites and official records from OpenStreetMap and Wikidata. Made by a command. See "What a building's page says" |
 | `places/<country>/<place>/buses.json` | Bus stops, a bus station, the way every line drives and its times on one weekday. Made by `npm run buses` and optional, so never edit it by hand. It loads after the city |
-| `places/<country>/<place>/ground/` | Sharp photos of the ground, in hundreds of files. Made by `npm run ground` and too large for the repository, so git leaves it out |
+| `.cache/ground/<country>/<place>/` | Sharp photos of the ground, in hundreds of files. Made by `npm run ground`, and too large for the repository. `npm run dev` puts them on your own copy of the site |
 | `places/<country>/<place>/sights.json` | The pages of a park's named peaks and waterfalls, by OpenStreetMap node such as `n6256710614`. Made by a command. To correct one, fix it on OpenStreetMap or Wikidata and run the command again |
 | `packages/opencities/src/engine` | The 3D viewer (three.js) |
 | `packages/opencities/src/engine/explore` | Walking, driving and hovering around a city: the avatar, the car, collisions, streets up close, shop signs and the small map. Loaded only when someone walks |

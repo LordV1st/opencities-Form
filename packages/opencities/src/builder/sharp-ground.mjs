@@ -6,7 +6,7 @@ import sharp from "sharp";
 import { packTiles, SHARP_LEVELS, SHARP_TILE } from "../engine/sharp-format.mjs";
 import { METERS } from "./geo.mjs";
 import { paintRoads, photoKey, PHOTOS } from "./ground.mjs";
-import { getBytes } from "./net.mjs";
+import { cacheDir, getBytes } from "./net.mjs";
 
 const [FINE, MIDDLE] = SHARP_LEVELS, PIECE = FINE.across * SHARP_TILE;
 /** How wide one piece of the fine and of the middle level is, in meters. */
@@ -54,7 +54,7 @@ async function inTurn(list, many, work) {
   await Promise.all(Array.from({ length: many }, async () => { for (let q; (q = left.shift()) !== undefined; ) await work(q); }));
 }
 
-/** Makes the `ground` folder of a place. `from` is a folder with photos that were downloaded before, `a_<x>_<y>.jpg` for the fine level and `b_<x>_<y>.jpg` for the middle one. Without it, they come from the state's server. */
+/** Makes the sharp ground of a place, in `.cache/ground/`, because it is too large for the repository. `from` is a folder with photos that were downloaded before, `a_<x>_<y>.jpg` for the fine level and `b_<x>_<y>.jpg` for the middle one. Without it, they come from the state's server. */
 export async function addSharpGround(folder, say, { from } = {}) {
   const place = JSON.parse(readFileSync(join(folder, "place.json"), "utf8")), scene = JSON.parse(readFileSync(join(folder, "scene.json"), "utf8")), [lat0, lon0] = place.center, kx = METERS * Math.cos((lat0 * Math.PI) / 180);
   const codes = folder.split("/").slice(-2), source = PHOTOS[photoKey(codes[0], place.center)];
@@ -103,7 +103,7 @@ export async function addSharpGround(folder, say, { from } = {}) {
   }
   const names = [...files.keys()].sort(), hash = createHash("sha256");
   for (const n of names) hash.update(n).update(files.get(n));
-  const made = hash.digest("hex").slice(0, 8), fresh = join(folder, "ground-new"), into = join(folder, "ground");
+  const made = hash.digest("hex").slice(0, 8), into = join(cacheDir, "ground", ...codes), fresh = `${into}-new`;
   rmSync(fresh, { recursive: true, force: true });
   mkdirSync(join(fresh, made), { recursive: true });
   for (const n of names) writeFileSync(join(fresh, made, `${n}.bin`), files.get(n));
