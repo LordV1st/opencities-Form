@@ -13,9 +13,13 @@ export function busCard(box: HTMLElement, buses: Buses, wake: () => void, gone: 
   const { file } = buses, card = node("div", "position:absolute;left:0;top:0;width:264px;max-width:calc(100% - 16px);box-sizing:border-box;padding:10px 12px 8px;border-radius:12px;background:rgba(255,255,255,.96);color:#17211c;font:500 13px/1.4 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.32);visibility:hidden;z-index:3;user-select:none;-webkit-user-select:none");
   card.setAttribute("role", "dialog");
   box.append(card);
-  let what: What | null = null, only: number | null = null, written = "";
+  let what: What | null = null, only: number | null = null, written = "", pressed = false;
+  // On a phone the tap that opens the card also ends as a click, on whatever part of the card is under the finger by then.
+  card.addEventListener("pointerdown", () => { pressed = true; });
+  card.addEventListener("click", (e) => { if (e.detail && !pressed) { e.stopPropagation(); e.preventDefault(); } pressed = false; }, true);
   const language = document.documentElement.lang || undefined, day = new Intl.DateTimeFormat(language, { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${file.day}T12:00:00Z`));
-  const linesOf = (w: What) => { if ("bus" in w) { const t = buses.trip(w.bus); return t ? [file.routes[t.route].line] : []; } return [...new Set(buses.together(w.stop).flatMap((s) => file.stops[s].lines))].sort((a, b) => a - b); };
+  // The lines that people can board there. Where all of them end, it is those that arrive.
+  const linesOf = (w: What) => { if ("bus" in w) { const t = buses.trip(w.bus); return t ? [file.routes[t.route].line] : []; } const here = new Set(buses.together(w.stop)), all = [...here].flatMap((s) => file.stops[s].lines), board = file.routes.filter((r) => r.calls.some(([s, , , , due]) => here.has(s) && due >= 0)).map((r) => r.line); return [...new Set(board.length ? board : all)].sort((a, b) => a - b); };
   const light = () => {
     if (!what) return buses.showLines([]);
     const trip = "bus" in what ? buses.trip(what.bus) : null;
@@ -25,7 +29,7 @@ export function busCard(box: HTMLElement, buses: Buses, wake: () => void, gone: 
   };
   const close = () => { if (!what) return; what = null; only = null; written = ""; card.style.visibility = "hidden"; card.replaceChildren(); light(); gone(); wake(); };
   const head = (title: string, first?: HTMLElement) => {
-    const top = node("div", "display:flex;align-items:center;gap:8px;margin-bottom:6px"), name = node("div", "flex:1;min-width:0;font:700 15px/1.25 system-ui,sans-serif;overflow-wrap:anywhere", title), x = node("button", "flex:none;width:28px;height:28px;margin:-4px -6px -4px 0;border:0;border-radius:14px;background:transparent;color:#55605b;font:400 20px/1 system-ui,sans-serif;cursor:pointer", "×");
+    const top = node("div", "display:flex;align-items:center;gap:8px;margin-bottom:6px"), name = node("div", "flex:1;min-width:0;font:700 15px/1.25 system-ui,sans-serif;overflow-wrap:anywhere", title), x = node("button", "flex:none;width:36px;height:36px;min-width:0;min-height:0;padding:0;margin:-8px -10px -8px 0;border:0;border-radius:18px;background:transparent;color:#55605b;font:400 20px/1 system-ui,sans-serif;cursor:pointer", "×");
     x.setAttribute("aria-label", "×");
     x.addEventListener("click", close);
     if (first) top.append(first);
@@ -49,7 +53,7 @@ export function busCard(box: HTMLElement, buses: Buses, wake: () => void, gone: 
       const r = file.routes[trip.route], left = r.calls.filter(([, , , go]) => trip.start + go + trip.late > now), line = file.lines[r.line];
       card.replaceChildren(head(r.to, node("span", chipCss(r.line), line.ref)), ...left.slice(0, 5).map(([s, , , go, due]) => row(null, file.stops[s].name, clockOf(trip.start + (due >= 0 ? due : go)))), foot([line.by?.split(";")[0], day].filter(Boolean).join(" · ")));
     } else {
-      const here = buses.together(what.stop), s = file.stops[what.stop], next = here.flatMap((i) => departuresAt(file, i, now, 40).map((d) => ({ ...d, letter: file.stops[i].letter }))).filter((d) => only === null || d.line === only), wait = (t: number) => (((t - Math.floor(now / 60) * 60) % 86400) + 86400) % 86400;
+      const here = buses.together(what.stop), s = file.stops[what.stop], next = here.flatMap((i) => departuresAt(file, i, now, 5000).map((d) => ({ ...d, letter: file.stops[i].letter }))).filter((d) => only === null || d.line === only), wait = (t: number) => (((t - Math.floor(now / 60) * 60) % 86400) + 86400) % 86400;
       const chips = node("div", "display:flex;flex-wrap:wrap;gap:4px;margin:2px 0 6px");
       for (const l of linesOf(what)) { const b = node("button", `${chipCss(l, only === null || only === l)};cursor:pointer`, file.lines[l].ref); b.setAttribute("aria-pressed", String(only === l)); b.addEventListener("click", () => { only = only === l ? null : l; written = ""; light(); fill(); wake(); }); chips.append(b); }
       card.replaceChildren(head(s.name, badge()), chips, ...next.sort((a, b) => wait(a.at) - wait(b.at)).slice(0, 6).map((d) => row(d.line, d.letter ? `${d.letter} · ${d.to}` : d.to, clockOf(d.at))), foot(`${minute} · ${day}`));
@@ -58,7 +62,7 @@ export function busCard(box: HTMLElement, buses: Buses, wake: () => void, gone: 
   };
   return {
     get what() { return what; },
-    open(next: What) { what = next; only = null; written = ""; light(); fill(); wake(); },
+    open(next: What) { pressed = false; what = next; only = null; written = ""; light(); fill(); wake(); },
     close,
     /** Keeps the card over its bus or stop, inside the picture. */
     follow(x: number, y: number, visible: boolean, width: number, height: number) {
