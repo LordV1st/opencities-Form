@@ -1,0 +1,116 @@
+// Cuts the sharpest open photos of a place into small tiles, which the viewer loads around the spot people look at.
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import sharp from "sharp";
+import { packTiles, SHARP_LEVELS, SHARP_TILE } from "../engine/sharp-format.mjs";
+import { METERS } from "./geo.mjs";
+import { paintRoads, photoKey, PHOTOS } from "./ground.mjs";
+import { getBytes } from "./net.mjs";
+
+const [FINE, MIDDLE] = SHARP_LEVELS, PIECE = FINE.across * SHARP_TILE;
+/** How wide one piece of the fine and of the middle level is, in meters. */
+export const FINE_PIECE = PIECE * FINE.size, MIDDLE_PIECE = PIECE * MIDDLE.size;
+/** So many buildings in one fine piece make a village. Fewer are a farm, which the middle level shows well enough. */
+const VILLAGE = 10;
+
+/** Which pieces get the finest photos, as "x_y" counted east and north from the center: villages and towns, the parks inside them, and the landmarks with the ground around them. `spots` are in meters east and north. */
+export function finePieces(scene, spots = []) {
+  const homes = new Map(), put = (id, x, y) => { const k = `${Math.floor(x / 2 / FINE_PIECE)}_${Math.floor(y / 2 / FINE_PIECE)}`; (homes.get(k) ?? homes.set(k, new Set()).get(k)).add(id); };
+  for (const b of scene.buildings) put(b[0], b[2], b[3]);
+  for (const p of scene.parts ?? []) put(p[9], p[10], p[11]);
+  let on = new Set([...homes].filter(([, ids]) => ids.size >= VILLAGE).map(([k]) => k));
+  const beside = (k) => { const [x, y] = k.split("_").map(Number); let n = 0; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if ((a || b) && on.has(`${x + a}_${y + b}`)) n++; return n; };
+  on = new Set([...on].filter((k) => beside(k) >= 1));
+  // A park or a square between houses belongs to the town.
+  for (let round = 0; round < 3; round++) {
+    const gaps = new Set([...on].flatMap((k) => { const [x, y] = k.split("_").map(Number); return [-1, 0, 1].flatMap((a) => [-1, 0, 1].map((b) => `${x + a}_${y + b}`)); }).filter((k) => !on.has(k) && beside(k) >= 5));
+    if (!gaps.size) break;
+    for (const k of gaps) on.add(k);
+  }
+  for (const [x, y] of spots) for (const a of [-110, 0, 110]) for (const b of [-110, 0, 110]) on.add(`${Math.floor((x + a) / FINE_PIECE)}_${Math.floor((y + b) / FINE_PIECE)}`);
+  return on;
+}
+
+/** How much brighter a shadow in the photo gets, for red, green and blue. Measured on streets that lie half in the sun: shade is blue, because only the sky lights it, so red needs the most. This goes about half of the way to the sunlit side, and leaves it a little cool. */
+const SHADE = [0.74, 0.42, 0.16];
+const ease = (t) => { const k = Math.min(1, Math.max(0, t)); return k * k * (3 - 2 * k); };
+/** Gives a photo the scene's afternoon light, and brightens the shadows of the hour it was taken. The scene casts its own shadows, from its own sun. */
+export async function relight(photo, lift) {
+  const { data, info } = await sharp(photo).removeAlpha().raw().toBuffer({ resolveWithObject: true }), { width, height } = info;
+  // Shade is judged by a small area, so cobbles in the shade keep their pattern. It is dark and blue. Grass and soil in the sun can be as dark, but never blue.
+  const around = await sharp(data, { raw: info }).resize(Math.ceil(width / 2), Math.ceil(height / 2), { fit: "fill", kernel: "linear" }).blur(1.2).resize(width, height, { fit: "fill", kernel: "linear" }).raw().toBuffer();
+  const gain = [lift * 1.03, lift, lift * 0.95], plus = [4, 3, 0], dark = Array.from({ length: 256 }, (_, l) => ease((122 - l) / 46)), blue = Array.from({ length: 256 }, (_, k) => ease((k / 100 - 1.0) / 0.22));
+  for (let k = 0; k < data.length; k += 3) {
+    const r = around[k], g = around[k + 1], b = around[k + 2], shade = dark[Math.round(r * 0.3 + g * 0.59 + b * 0.11)] * blue[Math.min(255, Math.round((b * 100) / Math.max(1, r)))];
+    for (let c = 0; c < 3; c++) { const v = data[k + c] * gain[c] * (1 + SHADE[c] * shade) + plus[c]; data[k + c] = v > 200 ? Math.min(255, 200 + (v - 200) * 0.62) : v; }
+  }
+  return sharp(data, { raw: info });
+}
+
+/** Works through a list, a few at a time. */
+async function inTurn(list, many, work) {
+  const left = [...list];
+  await Promise.all(Array.from({ length: many }, async () => { for (let q; (q = left.shift()) !== undefined; ) await work(q); }));
+}
+
+/** Makes the `ground` folder of a place. `from` is a folder with photos that were downloaded before, `a_<x>_<y>.jpg` for the fine level and `b_<x>_<y>.jpg` for the middle one. Without it, they come from the state's server. */
+export async function addSharpGround(folder, say, { from } = {}) {
+  const place = JSON.parse(readFileSync(join(folder, "place.json"), "utf8")), scene = JSON.parse(readFileSync(join(folder, "scene.json"), "utf8")), [lat0, lon0] = place.center, kx = METERS * Math.cos((lat0 * Math.PI) / 180);
+  const codes = folder.split("/").slice(-2), source = PHOTOS[photoKey(codes[0], place.center)];
+  if (!from && !source?.fine) throw new Error("Only North Rhine-Westphalia's photos are known to be this sharp. Others need `--from` with your own.");
+  const spotOf = (id) => { const p = scene.parts?.find((q) => q[9] === id), b = scene.buildings.find((q) => q[0] === id); return p ? [p[10] / 2, p[11] / 2] : b ? [b[2] / 2, b[3] / 2] : null; };
+  const own = (place.landmarks ?? []).map((l) => spotOf(l.id)).filter(Boolean), more = [place.view?.at, place.walk?.at, ...(place.sharp ?? [])].filter(Boolean).map(([lat, lon]) => [(lon - lon0) * kx, (lat - lat0) * METERS]);
+  // Whoever downloaded photos has already chosen where.
+  const given = from && readdirSync(from).flatMap((f) => /^a_(-?\d+_-?\d+)\.jpg$/.exec(f)?.[1] ?? []);
+  const fine = given ? new Set(given) : finePieces(scene, [...own, ...more]), side = Math.ceil(place.reach / MIDDLE_PIECE), middle = [];
+  for (let x = -side; x < side; x++) for (let y = -side; y < side; y++) middle.push([x, y]);
+  const read = async (letter, x, y, wide) => {
+    const file = from && join(from, `${letter}_${x}_${y}.jpg`);
+    if (file) { if (existsSync(file)) return readFileSync(file); if (letter === "b") throw new Error(`${file} is missing`); return null; }
+    return getBytes(source.at([lon0 + (x * wide) / kx, lat0 + (y * wide) / METERS, lon0 + ((x + 1) * wide) / kx, lat0 + ((y + 1) * wide) / METERS], PIECE), { timeout: 180_000 });
+  };
+  // One brightness for all of it, or every piece would end in a visible edge.
+  const means = [];
+  await inTurn(middle, 4, async ([x, y]) => { const { channels } = await sharp(await read("b", x, y, MIDDLE_PIECE)).resize(64).stats(); means.push((channels[0].mean + channels[1].mean + channels[2].mean) / 3); });
+  const lift = Math.min(1.25, 118 / (means.reduce((a, b) => a + b, 0) / means.length));
+  say(`${place.name}: ${fine.size} pieces with ${FINE.size * 100} cm to a pixel and ${middle.length} with ${MIDDLE.size * 100} cm. Brightness ${lift.toFixed(2)}.`);
+  const files = new Map(), wide = new Map();
+  const tilesOf = async (image, quality) => { const { data, info } = await image.raw().toBuffer({ resolveWithObject: true }); return Promise.all(Array.from({ length: FINE.across ** 2 }, (_, i) => sharp(data, { raw: info }).extract({ left: (i % FINE.across) * SHARP_TILE, top: Math.floor(i / FINE.across) * SHARP_TILE, width: SHARP_TILE, height: SHARP_TILE }).webp({ quality, effort: 5, smartSubsample: true }).toBuffer())); };
+  const roads = (image, x, y, piece, strength) => paintRoads(image, scene.roads, { half: piece / 2, middle: [(x + 0.5) * piece, (y + 0.5) * piece], strength });
+  let done = 0;
+  await inTurn(middle, 4, async ([x, y]) => {
+    const inside = [];
+    for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) {
+      const key = `${x * 4 + a}_${y * 4 + b}`, photo = fine.has(key) && (await read("a", x * 4 + a, y * 4 + b, FINE_PIECE));
+      if (!photo) continue;
+      const lit = await (await relight(photo, lift)).png({ compressionLevel: 0 }).toBuffer();
+      files.set(`0_${x * 4 + a}_${-(y * 4 + b) - 1}`, packTiles(await tilesOf(sharp(lit), 48)));
+      // Made smaller from the finest photo, the middle level is cleaner than the server's own.
+      inside.push({ input: await sharp(lit).resize(PIECE / 4, PIECE / 4).png({ compressionLevel: 0 }).toBuffer(), left: (a * PIECE) / 4, top: ((3 - b) * PIECE) / 4 });
+    }
+    const base = await (await relight(await read("b", x, y, MIDDLE_PIECE), lift)).png({ compressionLevel: 0 }).toBuffer(), all = await sharp(base).composite(inside).removeAlpha().png({ compressionLevel: 0 }).toBuffer();
+    files.set(`1_${x}_${-y - 1}`, packTiles(await tilesOf(sharp(await roads(all, x, y, MIDDLE_PIECE, 0.2)), 42)));
+    // From high up a lane is a pixel or two, so the map's own roads help more.
+    const far = await roads(await sharp(all).resize(SHARP_TILE, SHARP_TILE).png({ compressionLevel: 0 }).toBuffer(), x, y, MIDDLE_PIECE, 0.5);
+    wide.set(`${x}_${-y - 1}`, await sharp(far).webp({ quality: 60, effort: 5, smartSubsample: true }).toBuffer());
+    if (++done % 32 === 0) say(`${done} of ${middle.length}`);
+  });
+  const across = SHARP_LEVELS[2].across;
+  for (const k of new Set([...wide.keys()].map((k) => k.split("_").map((n) => Math.floor(Number(n) / across)).join("_")))) {
+    const [x, z] = k.split("_").map(Number);
+    files.set(`2_${k}`, packTiles(Array.from({ length: across ** 2 }, (_, i) => wide.get(`${x * across + (i % across)}_${z * across + Math.floor(i / across)}`) ?? null)));
+  }
+  const names = [...files.keys()].sort(), hash = createHash("sha256");
+  for (const n of names) hash.update(n).update(files.get(n));
+  const made = hash.digest("hex").slice(0, 8), fresh = join(folder, "ground-new"), into = join(folder, "ground");
+  rmSync(fresh, { recursive: true, force: true });
+  mkdirSync(join(fresh, made), { recursive: true });
+  for (const n of names) writeFileSync(join(fresh, made, `${n}.bin`), files.get(n));
+  writeFileSync(join(fresh, made, "index.json"), JSON.stringify({ levels: SHARP_LEVELS, files: names }));
+  // All of it changes at once, so a place never has half of its ground.
+  rmSync(into, { recursive: true, force: true });
+  renameSync(fresh, into);
+  const mb = (k) => (names.filter((n) => n[0] === k).reduce((s, n) => s + files.get(n).length, 0) / 1024 ** 2).toFixed(1);
+  say(`${names.length} files: ${mb("0")} MB fine, ${mb("1")} MB middle, ${mb("2")} MB wide.`);
+}

@@ -2,18 +2,20 @@ import * as THREE from "three";
 import { aside } from "./aside.ts";
 import type { Ground } from "./hills.ts";
 import { sceneryStream, type Scenery } from "./scenery.ts";
+import { sharpGround, type SharpGround } from "./sharp-ground.ts";
 import { treeVariation } from "./scenery-format.mjs";
 import { treeFragment, treeShadowVertex, treeVertex } from "./shaders.ts";
 export type { Scenery } from "./scenery.ts";
 
 /** Where a place's photos and trees are, and half the width of each photo in meters. Null means the place has no photos. */
-export type Extras = { /** Pines and firs instead of trees with round crowns. */ conifers?: boolean; /** Traffic drives on the left. */ left?: boolean; /** Tiny photos to show first, which opencities.dev makes for each place. */ first?: boolean; base: string; photos: [near: number, mid: number, far: number] | null; /** The middle of the near and the mid photo, in meters east and north of the center. */ spots?: { near?: [east: number, north: number]; mid?: [east: number, north: number] }; /** Where people look from on a map too wide for a phone to plant all of, as east and south. Without any, that is the center. */ focus?: [east: number, south: number][]; scenery?: Scenery };
+export type Extras = { /** Pines and firs instead of trees with round crowns. */ conifers?: boolean; /** Traffic drives on the left. */ left?: boolean; /** Tiny photos to show first, which opencities.dev makes for each place. */ first?: boolean; base: string; photos: [near: number, mid: number, far: number] | null; /** The middle of the near and the mid photo, in meters east and north of the center. */ spots?: { near?: [east: number, north: number]; mid?: [east: number, north: number] }; /** Where people look from on a map too wide for a phone to plant all of, as east and south. Without any, that is the center. */ focus?: [east: number, south: number][]; scenery?: Scenery; /** Much sharper photos of the ground, which load around the spot people look at. */ sharp?: SharpGround };
 /** How far around the center shadows also fall on other buildings, in meters. */
 const SHADED = 1750;
 /** The same for the wider map that hilly cities use. */
 const WIDE = 6300;
 const CELL = 800;
 
+type Band = "near" | "mid" | "far";
 type Uniforms = Record<string, THREE.IUniform>;
 type Cell = { middle: THREE.Vector3; near: THREE.Mesh; far: THREE.Mesh; shadow: THREE.Mesh; /** How much of a simple tree is leaves. */ crown: number };
 
@@ -81,7 +83,7 @@ const UNPACKS = () => {
   return typeof createImageBitmap === "function" && safari >= 17 && firefox >= 98;
 };
 
-export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, first, scenery, town = 1 }: Extras & { town?: number }, scene: THREE.Scene, blocks: () => THREE.BufferGeometry[], light: Uniforms, ground: Ground, hilly: boolean, shadowOf: (vertexShader: string, geometry: THREE.BufferGeometry) => THREE.Mesh) {
+export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, first, scenery, sharp: finer, town = 1 }: Extras & { town?: number }, scene: THREE.Scene, blocks: () => THREE.BufferGeometry[], light: Uniforms, ground: Ground, hilly: boolean, shadowOf: (vertexShader: string, geometry: THREE.BufferGeometry) => THREE.Mesh) {
   const blank = new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1);
   blank.needsUpdate = true;
   const small = matchMedia("(pointer: coarse)").matches || innerWidth < 700;
@@ -117,7 +119,7 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, f
 
   /** Which photos are the sharp ones by now, so a small one that comes late never takes their place. */
   const sharp = new Set<string>();
-  const photosFrom = (renderer: THREE.WebGLRenderer, tiny = false) => (photos ? (["far", "mid", "near"] as const) : []).map(async (name) => {
+  const photosFrom = (renderer: THREE.WebGLRenderer, tiny = false, names: readonly Band[] = ["far", "mid", "near"]) => (photos ? names : []).map(async (name) => {
     const t = await picture(`${base}/${name}${tiny ? "-first" : small ? "-small" : ""}.webp`), own = `uPhoto${name[0].toUpperCase()}${name.slice(1)}`, before = uniforms[own].value;
     t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     if (gone || (tiny && sharp.has(name))) return t.dispose();
@@ -200,11 +202,16 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, f
     Object.assign(uniforms, streaming.uniforms);
   }
 
+  const closer = finer && photos && !scenery ? sharpGround(base, finer, small) : null;
+  if (closer) { Object.assign(defines, closer.defines); Object.assign(uniforms, closer.uniforms); }
+
   return {
     uniforms,
     defines,
     small,
     trees: () => streaming ? streaming.trees() : planted,
+    /** How much of the sharp ground is there. */
+    groundStatus: () => closer?.status() ?? null,
     sceneryStatus: () => streaming?.status() ?? { active: [], pending: [], failed: [], bytes: 0 },
     retryScenery: () => streaming?.retry(),
     treesReady: (x: number, z: number) => streaming?.treesReady(x, z) ?? true,
@@ -223,12 +230,14 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, f
       // Small photos show within moments, and turn sharp when the full ones arrive.
       const seen = () => { if (gone) return; loaded = true; done(); };
       if (first) Promise.all(photosFrom(renderer, true)).then(seen, () => {});
-      Promise.all(photosFrom(renderer)).then(seen, () => {});
+      // The sharp ground takes the place of the near and the mid photo. Without its files those load as everywhere.
+      const wide = (names?: Band[]) => Promise.all(photosFrom(renderer, false, names)).then(seen, () => {});
+      if (closer) void closer.start(renderer, done).then(() => wide(["far"]), () => wide()); else void wide();
     },
     /** Gets the photos again after the graphics chip lost them. */
     again(renderer: THREE.WebGLRenderer, done: () => void) {
       if (streaming) { streaming.restore(); done(); }
-      else if (loaded) void Promise.all(photosFrom(renderer)).then(done, () => {});
+      else if (loaded) { closer?.restore(); void Promise.all(photosFrom(renderer, false, closer ? ["far"] : undefined)).then(done, () => {}); }
     },
     settle(step: number) {
       if (photos && loaded) ready.value += (1 - ready.value) * step;
@@ -238,6 +247,7 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, f
     follow(eye: THREE.Vector3, target = eye, distance = 0, worn = 0) {
       const [full, most, shade] = worn ? [180, worn * 0.6, 450] : small ? [700, 3000, 1500] : [1300, 5200, 3000];
       streaming?.follow(eye, target, distance);
+      closer?.follow(eye, target, Math.max(distance, eye.distanceTo(target)));
       for (const c of cells) {
         const away = eye.distanceTo(c.middle), close = away < full;
         c.far.geometry.setDrawRange(0, worn ? Infinity : c.crown);
@@ -249,6 +259,7 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, f
     dispose() {
       gone = true;
       streaming?.dispose();
+      closer?.dispose();
       for (const o of owned) o.dispose();
     },
   };

@@ -619,6 +619,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     treesFailed: detail.treesFailed,
     cancelTreesPrep: detail.cancelTreesPrep,
     sceneryStatus: detail.sceneryStatus,
+    groundStatus: detail.groundStatus,
     retryScenery: detail.retryScenery,
     /** Makes traffic stop at red lights, behind other cars and for people, or not. */
     obey(next: Rules | null) { rules = next; if (!next) for (const c of cars) c.clear = undefined; lanes = next ? lanesOf(cars) : []; },

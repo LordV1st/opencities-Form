@@ -1,4 +1,5 @@
 import { PHOTO_ATLAS_GRID, PHOTO_PAD, PHOTO_SIZE } from "./scenery-format.mjs";
+import { sharpShader } from "./sharp-shader.ts";
 
 /** Late afternoon light, shared by every city. */
 export const LIGHT = { sky: "#4a80b4", mid: "#9dbfd6", horizon: "#ecdcc6", storm: "#a3abb4", water: "#3d6278" };
@@ -47,6 +48,7 @@ const photo = /* glsl */ `
   vec2 onTile(vec2 at) { return vec2((at.x - uTile.x) / uTile.z, 1.0 - (at.y - uTile.y) / uTile.w); }
   vec3 fromAbove(vec2 at) { return texture2D(uPhotoTile, onTile(at)).rgb; }
   #else
+  ${sharpShader("sharpest")}
   vec3 fromAbove(vec2 at) {
     vec2 to = vec2(at.x, -at.y);
     vec2 mid = to - uMidAt, near = to - uNearAt;
@@ -57,6 +59,9 @@ const photo = /* glsl */ `
     return mix(c, photoAt(uPhotoNear, near / (2.0 * uWidth.x) + 0.5, uPhotoGrid.x, 0.0), 1.0 - smoothstep(0.833 * uWidth.x, 0.992 * uWidth.x, outNear));
     #else
     vec3 c = texture2D(uPhotoFar, to / (2.0 * uWidth.z) + 0.5).rgb;
+    #ifdef SHARP_GROUND
+    if (uSharpOn > 0.5) return sharpest(at, c);
+    #endif
     c = mix(c, texture2D(uPhotoMid, mid / (2.0 * uWidth.y) + 0.5).rgb, 1.0 - smoothstep(0.86 * uWidth.y, 0.993 * uWidth.y, outMid));
     return mix(c, texture2D(uPhotoNear, near / (2.0 * uWidth.x) + 0.5).rgb, 1.0 - smoothstep(0.833 * uWidth.x, 0.992 * uWidth.x, outNear));
     #endif
@@ -415,6 +420,10 @@ export const terrainFragment = /* glsl */ `
     vec3 n = normalize(vNormal2), c = plain.rgb;
     vec3 real = fromAbove(vPos.xz);
     float grain = fract(sin(dot(floor(vPos.xz * 2.5), vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+    #ifdef SHARP_GROUND
+    // The sharp photo has its own detail.
+    grain *= 1.0 - uSharpOn;
+    #endif
     #ifndef CLIFFS
     real *= 1.0 + 0.07 * grain * (1.0 - smoothstep(150.0, 420.0, vDist));
     #else
