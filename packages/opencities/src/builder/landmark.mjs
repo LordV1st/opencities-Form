@@ -16,7 +16,7 @@ export function addToScene(scene, model, center) {
   for (const [id] of scene.buildings) { do at++; while (old.has(at)); if (ids.has(id)) gone.push(at); }
   // An open stadium is drawn as a plain bowl without a map id, so it is found by where the model stands.
   const [east, north] = [(model.at[1] - center[1]) * 222640 * Math.cos((center[0] * Math.PI) / 180), (model.at[0] - center[0]) * 222640], under = ([, ...r]) => inside([east, north], Array.from({ length: r.length / 2 }, (_, i) => [r[i * 2], r[i * 2 + 1]]));
-  const models = [...(scene.models ?? [])], same = models.findIndex((m) => m.name === model.id || (m.id === model.building && !model.partly));
+  const models = [...(scene.models ?? [])], same = models.findIndex((m) => m.name === model.id || (model.building && m.id === model.building && !model.partly));
   if (same < 0) models.push(placed); else models[same] = placed;
   return { ...scene, buildings: scene.buildings.filter(([id]) => !ids.has(id)), ...(scene.parts && { parts: scene.parts.filter((p) => !ids.has(p[9])) }), ...(scene.stadiums && !model.partly && !model.road && { stadiums: scene.stadiums.filter((b) => !under(b)) }), ...(gone.length && { gone: gone.sort((a, b) => a - b) }), models };
 }

@@ -147,7 +147,8 @@ export function checkModel(m, file, { center, reach, outlines, low = 0 }) {
   if (!NAME.test(m.id ?? "") || file !== `${m.id}.json`) say("\"id\" must be simple, such as tower-bridge, and match the file name");
   for (const k of Object.keys(m)) if (![...MODEL, "gates"].includes(k)) say(`"${k}" isn't a field we use`);
   for (const [k, n] of [["name", 120], ["by", 60]]) if (!text(m[k], n)) say(`needs "${k}"`);
-  if (!ID.test(m.building ?? "") || !outlines.has(m.building)) say("\"building\" must be a map id on this map");
+  // A building that OpenStreetMap doesn't have yet leaves it out. Then nothing opens when someone clicks the model.
+  if (m.building !== undefined && (!ID.test(m.building) || !outlines.has(m.building))) say("\"building\" must be a map id on this map, or left out if the map doesn't have the building");
   if (m.replaces !== undefined && !(Array.isArray(m.replaces) && m.replaces.every((id) => ID.test(id)))) say("\"replaces\" must be a list of map ids");
   for (const k of ["partly", "hollow", "near"]) if (m[k] !== undefined && typeof m[k] !== "boolean") say(`"${k}" must be true or false`);
   if (!spot(m.at)) say("needs \"at\", as [latitude, longitude]");
@@ -628,7 +629,7 @@ export function checkChanges(folder, base, files, author) {
   const cited = wiki.length ? [`Wikipedia or Wikidata is a source for ${wiki.slice(0, 5).join(", ")}${wiki.length > 5 ? ` and ${wiki.length - 5} more` : ""}. That is fine, but if you know a better page, such as the building's own site, link that instead`] : [];
   if (!mine.some((f) => /\/(place|scene|facts)\.json$/.test(f))) return { bad, look: cited, ideas: [] };
   const scene = json(join(folder, "scene.json")), list = (kind) => (existsSync(join(folder, kind)) ? readdirSync(join(folder, kind)).filter((f) => f.endsWith(".json")).map((f) => json(join(folder, kind, f))).filter(Boolean) : []);
-  const shaped = new Set([...list("buildings").map((b) => b.id), ...list("models").flatMap((m) => [m.building, ...(m.replaces ?? [])])]);
+  const shaped = new Set([...list("buildings").map((b) => b.id), ...list("models").flatMap((m) => [...(m.building ? [m.building] : []), ...(m.replaces ?? [])])]);
   try { const { look, ideas } = adviseOn(place, scene, { facts: json(join(folder, "facts.json")) ?? {}, sights: json(join(folder, "sights.json"))?.sights ?? {}, outlines: outlinesOf(scene), shaped }); return { bad, look: [...cited, ...look], ideas }; } catch (e) { return { bad: [...bad, `can't be compared: ${e.message}`], look: cited, ideas: [] }; }
 }
 

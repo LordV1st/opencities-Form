@@ -4,7 +4,8 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { applyEdits, flatten } from "../engine/data.ts";
-import { groundOf } from "../engine/hills.ts";
+import { pairs } from "../engine/facades.ts";
+import { footing, groundOf } from "../engine/hills.ts";
 import { pitched } from "../engine/parts.ts";
 import { roofsOf } from "../engine/roof-planes.ts";
 import { STYLES } from "../engine/styles.ts";
@@ -35,6 +36,14 @@ export function hallOf({ at, turn = 0, rect, outline, height, rise = 0, roof = "
   // A slope faces down along v, which is south before the turn.
   const down = roof === "slope" ? Math.round(((toward === "v" ? 0 : 180) - turn + 720) % 360) : roof === "gable" && toward === "short" ? 1 : 0;
   return [height * 2, 0, { flat: 0, gable: 3, slope: 4 }[roof], rise * 2, down, windows === "none" ? 3 : 4, wall, roofColor, 900_000 + i, 0, ...ring.flat().map((q) => Math.round(q * 10) / 10)];
+}
+
+/** The roof of a contributed model, as a hall that only carries modules. Its height counts from the model's own foot, so it is moved to where the map would stand such a hall. */
+export function underModel(hall, about, models, ground) {
+  const m = models.find((q) => q.name === about.model);
+  if (!m) throw new Error(`"model" ${about.model} isn't on this map. Draw it first, then run this command again.`);
+  const { foot, rise } = footing(ground, pairs(hall.slice(10)));
+  return hall.with(0, (m.foot / 10 + about.height - foot - rise) * 2);
 }
 
 /** Lays one area on what is under it. Each piece is a rectangle in decimeters from `at`, then the height of its first corner in centimeters, and how much higher its other end and its other side are. */
@@ -105,10 +114,10 @@ export function clearing(trees, halls) {
   return Int16Array.from(kept);
 }
 
-/** Everything `solar.json` holds besides its sources. */
+/** Everything `solar.json` holds besides its sources. `roofed` also has the halls that a contributed model draws, and stays out of the file. */
 export function solarOf({ units, read: { moved = {}, halls = [], areas }, scene, center, tiles, tell = () => {} }) {
   // Houses with a guessed roof get numbers of their own here, because the map's own sections may have the same ones.
-  const to = flatten(center), ground = groundOf(scene.hills), extra = halls.map((h, i) => hallOf(h, i, to)), { flat, tiled } = tiles ? pitched(scene.buildings, tiles) : { flat: scene.buildings, tiled: [] }, roof = roofsOf({ buildings: flat, parts: [...(scene.parts ?? []), ...tiled.map((p, i) => p.with(8, 800_000 + i)), ...extra] }, ground), plants = plantsOf(units, areas, moved), place = new Map(plants.map((p, i) => [p.id, i]));
+  const to = flatten(center), ground = groundOf(scene.hills), extra = halls.map((h, i) => { const hall = hallOf(h, i, to); return h.model ? underModel(hall, h, scene.models ?? [], ground) : hall; }), { flat, tiled } = tiles ? pitched(scene.buildings, tiles) : { flat: scene.buildings, tiled: [] }, roof = roofsOf({ buildings: flat, parts: [...(scene.parts ?? []), ...tiled.map((p, i) => p.with(8, 800_000 + i)), ...extra] }, ground), plants = plantsOf(units, areas, moved), place = new Map(plants.map((p, i) => [p.id, i]));
   const laid = areas.flatMap((a) => {
     const own = a.plants.flatMap((id) => (place.has(id) ? [place.get(id)] : []));
     if (!own.length) { tell(`${a.plants.join(", ")} isn't in the register any more, so its area is left out.`); return []; }
@@ -116,7 +125,7 @@ export function solarOf({ units, read: { moved = {}, halls = [], areas }, scene,
     if (lost > 25) tell(`${a.plants.join(", ")}: ${Math.round(lost)} m² have no roof under them on the map.`);
     return pieces.length ? [{ plants: own, at: a.at, turn: a.turn, mount: a.mount, ...(a.ridge && { ridge: a.ridge }), ...(a.tilt && { tilt: a.tilt }), module: a.module, pieces }] : [];
   });
-  return { plants: plants.map((p, i) => ({ ...p, at: middleOf(i, laid, center) ?? p.at })), halls: extra, areas: laid };
+  return { plants: plants.map((p, i) => ({ ...p, at: middleOf(i, laid, center) ?? p.at })), halls: extra.filter((_, i) => !halls[i].model), roofed: extra, areas: laid };
 }
 
 /** Where the modules of a plant are, over one of its pieces near the middle. The register often names the house instead, up to 130 meters away. Plants that share an area stand side by side. */
@@ -144,7 +153,7 @@ export async function addSolar(folder, say) {
   const list = (rows) => `[\n${rows.map((r) => `    ${JSON.stringify(r)}`).join(",\n")}\n  ]`;
   writeFileSync(join(folder, "solar.json"), `{\n  "source": ${JSON.stringify(SOLAR_SOURCE.name)},\n  "license": ${JSON.stringify(SOLAR_SOURCE.license)},\n  "read": "${new Date().toISOString().slice(0, 10)}",\n  "photo": ${JSON.stringify(areas.photo)},\n  "plants": ${list(out.plants)},\n  "halls": ${list(out.halls)},\n  "areas": ${list(out.areas)}\n}\n`);
   // The laser scan of the trees is older than some halls.
-  const forest = join(folder, "trees.bin"), raw = existsSync(forest) ? readFileSync(forest) : Buffer.alloc(0), trees = new Int16Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length)), kept = clearing(trees, out.halls);
+  const forest = join(folder, "trees.bin"), raw = existsSync(forest) ? readFileSync(forest) : Buffer.alloc(0), trees = new Int16Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length)), kept = clearing(trees, out.roofed);
   if (kept.length < trees.length) { writeFileSync(forest, Buffer.from(kept.buffer)); say(`${(trees.length - kept.length) / 3} trees stood where a hall is now, so they are gone.`); }
   const named = place.sources.find((s) => s.name === SOLAR_SOURCE.name);
   if (!named) place.sources.push(SOLAR_SOURCE);

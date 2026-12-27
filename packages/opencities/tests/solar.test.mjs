@@ -66,6 +66,18 @@ test("a hall that the map lacks carries modules too", () => {
   assert.deepEqual([...clearing(Int16Array.from([0, 200, 90, 60, 200, 80]), [hall])], [60, 200, 80], "a tree that stood there is gone");
 });
 
+test("modules lie on a contributed model, which draws the hall by itself", () => {
+  // The model stands 3 m above the map's zero, on level ground, and its ridge is 7 m above its own foot.
+  const hall = { at: at(0, 100), rect: [-10, -20, 10, 20], height: 7, rise: 3, roof: "gable", model: "old-barn" }, plain = { at: at(0, 200), rect: [-5, -5, 5, 5], height: 6, wall: "#cccccc", roofColor: "#999999" };
+  const over = [{ plants: ["SEE1"], at: at(0, 100), turn: 0, mount: "flush", module: [1, 1.65], strips: [[-9, -18, -1, 18]] }], lay = (models) => dataOf({ units, read: { areas: over, halls: [hall, plain] }, scene: { buildings: [], parts: [], models }, center });
+  const made = lay([{ name: "old-barn", foot: 30, corners: [], faces: [] }]), [u0, , , , up, du] = made.areas[0].pieces[0];
+  assert.equal(up / 100, Number((3 + 7 + (u0 / 10) * 0.3).toFixed(2)));
+  assert.equal(du / 100, 2.4);
+  assert.equal(made.halls.length, 1, "the model draws its own walls");
+  assert.equal(made.roofed.length, 2, "trees leave both halls");
+  assert.throws(() => lay([]), /old-barn isn't on this map/);
+});
+
 test("tents have two halves, rows a back, and modules keep their size", () => {
   const f = file(), place = framed(f.areas[0], (a) => { const [x, y] = to(a); return [x / 2, -y / 2]; }), tent = sheetsOf(f.areas[0], f.areas[0].pieces[0], place), row = sheetsOf(f.areas[1], f.areas[1].pieces[0], place);
   assert.equal(tent.length, 8, "four tents fit"); const n = ({ corners: [p, q, , s] }) => new THREE.Vector3().subVectors(q, p).cross(new THREE.Vector3().subVectors(s, p)).normalize();

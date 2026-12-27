@@ -25,6 +25,17 @@
 - **Some photos can only be fetched from home.** North Rhine-Westphalia's servers (`*.nrw.de`) refuse many data centers, so run `npm run new` there on a computer at home. The state flies in March, when the trees are bare. Fields and streets look right, but woods are brown from above, and the infrared photo can't show where trees stand.
 - **A country town needs sharper photos far from its middle.** Oelde's castle stands 4 km from the market square. `fine: true` in `PHOTOS` doubles the photos of a place, and `--mid` puts one of them on the castle.
 
+## A barn that the map doesn't have
+
+`site/scripts/art/oelde-stall.mjs` draws a new barn beside Bergelerweg, with its silos, chimneys, store and fence.
+
+- **Measure from above, and read the walls from a photo.** The state's 3D mesh gave the roof, chimneys and silos. Eleven corners of them were then enough to work out where one phone photo was taken, to within 4 pixels. After that, any spot in the photo on a known wall has a place and a height, so doors, windows and posts needed no guessing.
+- **Compare the drawing with the photo before it goes on the map.** Drawn from the same spot, it showed at once that a gate was missing, that the window frames were too thick, and that the fence posts stood half a gap too far along.
+- **The map's ground can lack a rise that the photo shows.** The meadow hides the lowest meter of this barn in the photo, and on the map it doesn't. So the walls, doors and posts go on down to the map's ground, and that part is estimated.
+- **Leave names off.** The maker's name on the silos is a blank band, and nothing says who runs the barn.
+- **Draw the path under wide eaves.** The aerial photo shows the roof there, so without it a red strip lay on the ground beside the wall.
+- **Keep a light model whole on phones.** Thinned out, its narrow grooves tore open and the wires were gone, and all of it has only 28,000 triangles.
+
 ## The railway
 
 - **Run four scripts in this order,** and again after `npm run new`: `oelde-line-ground.mjs`, `npm run road-facts -- places/de/oelde --extract .cache/oelde/oelde.osm.pbf`, `oelde.mjs bahnhof`, `oelde-rails.mjs`, all in `site/scripts/art/` and with `NODE_USE_ENV_PROXY=1` behind a proxy. They can run again and again, because each starts from the survey.
