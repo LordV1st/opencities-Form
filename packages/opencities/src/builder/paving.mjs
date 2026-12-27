@@ -3,6 +3,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
+import { ringsOf } from "./areas.mjs";
 import { readExtract } from "./extract.mjs";
 import { area, METERS, simplify } from "./geo.mjs";
 import { edgeLines, paintAlong, photoOf, ZEBRA } from "./markings.mjs";
@@ -22,6 +23,12 @@ const MAYBE = 0.3;
 const HIDDEN = 60;
 /** Meters from the middle of a road within which the register's edges are looked for. */
 const FAR = 14, CELL = 25;
+
+/** What the ground is made of, by number. The viewer draws a surface for each, and 0 is left to the photo. `CURB` is added for a street with a curb on both sides. */
+export const MADE = { asphalt: 1, stones: 2, gravel: 3, pavers: 4, setts: 5 }, CURB = 10;
+const SURFACE = { asphalt: 1, chipseal: 1, concrete: 1, "concrete:plates": 1, "concrete:lanes": 1, paving_stones: 2, bricks: 2, compacted: 3, gravel: 3, fine_gravel: 3, pebblestone: 3, unpaved: 3, grass_paver: 4, sett: 5, cobblestone: 5, unhewn_cobblestone: 5, grass: 0, dirt: 0, ground: 0, earth: 0, mud: 0, sand: 0, wood: 0, woodchips: 0 };
+/** How many ways of a kind have to say what they are made of before the others are taken to be the same. */
+const SURE = 8;
 
 /** A width in meters. Some are given in feet, as 20' or 20 ft. */
 const number = (t) => { const text = String(t ?? ""), n = Number.parseFloat(text.replace(",", ".")) * (/'|ft|feet/.test(text) ? 0.3048 : 1); return n > 0 && n < 40 ? n : null; };
@@ -78,6 +85,20 @@ export function part(line, from, to, off = 0) {
   out.push(at(from), ...all.filter(([, d]) => d > from + 0.01 && d < to - 0.01).map(([p]) => p), at(to));
   if (!off) return out;
   return out.map((p, i) => { const a = out[Math.max(0, i - 1)], b = out[Math.min(out.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [p[0] + ((b[1] - a[1]) / l) * off, p[1] - ((b[0] - a[0]) / l) * off]; });
+}
+
+/** What the map says a way is made of, or null. "Paved" alone is asphalt on a street and stones on a path. */
+export function madeOf(t) {
+  if (t.surface === "paved") return KIND[t.highway] > 2 ? MADE.asphalt : MADE.stones;
+  if (t.surface !== undefined) return SURFACE[t.surface] ?? null;
+  return { grade1: MADE.asphalt, grade2: MADE.gravel, grade3: 0, grade4: 0, grade5: 0 }[t.tracktype] ?? null;
+}
+/** Answers what a way is made of. Where the map doesn't say, it is what most ways of its kind in this place are made of, and streets are asphalt. */
+export function madeIn(ways) {
+  const kindOf = (t) => (t.highway === "service" && t.service ? `service ${t.service}` : t.highway), counts = new Map();
+  for (const { tags } of ways) { const made = madeOf(tags); if (made === null) continue; const own = counts.get(kindOf(tags)) ?? counts.set(kindOf(tags), new Map()).get(kindOf(tags)); own.set(made, (own.get(made) ?? 0) + 1); }
+  const usual = (kind) => { const own = [...(counts.get(kind) ?? [])], all = own.reduce((n, [, k]) => n + k, 0); return all >= SURE ? own.sort((a, b) => b[1] - a[1])[0][0] : null; };
+  return (t) => madeOf(t) ?? (KIND[t.highway] > 2 && t.highway !== "living_street" ? MADE.asphalt : usual(kindOf(t)) ?? usual(t.highway) ?? (KIND[t.highway] === 1 ? 0 : MADE.stones));
 }
 
 /** The ways that are painted, each with its `kind` and how `wide` it is. */
@@ -140,7 +161,7 @@ function beside(line, fast) {
 
 /** Everything painted on the ground, from the map's `ways` and `nodes`, its traffic `islands` and the register's `plots`, all in meters east and north. `paint` answers what a photo shows on a road: the `lines` along it, which share of it was `seen`, and how far out its `edges` are. */
 export function pave({ ways, nodes = [], islands = [], plots = [], paint = () => null }) {
-  const lines = [], marks = [], arrows = [], arms = new Map(), on = new Map(), roads = measureRoads({ ways, plots });
+  const lines = [], marks = [], arrows = [], arms = new Map(), on = new Map(), roads = measureRoads({ ways, plots }), made = madeIn(ways);
   for (const w of roads) {
     if (w.kind > 2) w.nodes.forEach((n, i) => { const a = arms.get(n) ?? arms.set(n, { n: 0, main: 0, half: 0 }).get(n), k = i && i < w.nodes.length - 1 ? 2 : 1; a.n += k; if (w.kind > 3) a.main += k; a.half = Math.max(a.half, w.wide / 2); });
     w.nodes.forEach((n, i) => { if (w.kind > 2) on.set(n, [...(on.get(n) ?? []), [w, i]]); });
@@ -156,7 +177,7 @@ export function pave({ ways, nodes = [], islands = [], plots = [], paint = () =>
     const { tags: t, line, kind, wide } = w;
     // The viewer draws bridges itself, as roads in the air.
     if (isBridge(t) && kind > 2) continue;
-    lines.push([kind, wide, line]);
+    lines.push([kind, wide, line, made(t) + ((kind === 3 || kind === 4) && inTown(t) && t.highway !== "living_street" ? CURB : 0)]);
     const at = measured(line), long = at[at.length - 1][1], stops = (least, room) => [0, ...w.nodes.flatMap((n, i) => (least(arms.get(n)) ? [at[i][1] - arms.get(n).half - room, at[i][1] + arms.get(n).half + room] : [])), long];
     // Lines stop where main roads meet, and carry on past a side street.
     const cuts = kind > 2 ? stops((a) => a?.main > 2, 1.5) : [], lanes = lanesOf(t), town = inTown(t);
@@ -234,8 +255,18 @@ export function pave({ ways, nodes = [], islands = [], plots = [], paint = () =>
       mark(50, t.highway === "give_way" ? 50 : 0, 25, over(at, toward, w.tags.oneway === "yes" ? 0.2 - half : 0.15, half - 0.2));
     }
   }
-  return { plots, lines, marks, arrows, islands };
+  return { plots, town: inTowns(plots, roads), lines, marks, arrows, islands };
 }
+
+/** For each plot, 1 where most of its streets are in a town, so there are sidewalks beside them, and 0 where there are verges. */
+function inTowns(plots, roads) {
+  const middles = roads.filter((w) => w.kind > 2).flatMap((w) => w.line.slice(1).map((b, i) => { const a = w.line[i]; return { at: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], much: Math.hypot(b[0] - a[0], b[1] - a[1]) * (inTown(w.tags) ? 1 : -1) }; }));
+  return plots.map(([outer]) => {
+    const xs = outer.map(([x]) => x), ys = outer.map(([, y]) => y), [west, east, south, north] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    return Number(middles.reduce((n, { at, much }) => n + (at[0] > west && at[0] < east && at[1] > south && at[1] < north && within(at, outer) ? much : 0), 0) > 0);
+  });
+}
+const within = ([x, y], ring) => { let is = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [ax, ay] = ring[i], [bx, by] = ring[j]; if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) is = !is; } return is; };
 
 /** Whether a line along a road is usual at `off` meters to the right of its middle: between two lanes, on the edges of a country road and around a roundabout. */
 export function usualLine({ tags: t, wide }, off) {
@@ -296,25 +327,34 @@ export async function addPaving(folder, say, { extract, land, tiles }) {
   if (tiles && !existsSync(join(tiles, "index.json"))) throw new Error(`There are no tiles in ${tiles}. Give the folder that "ground" made, with its index.json, such as .cache/ground/de/oelde/884bad3f`);
   const place = JSON.parse(readFileSync(join(folder, "place.json"), "utf8")), { center: [lat0, lon0], reach } = place, kx = METERS * Math.cos((lat0 * Math.PI) / 180), far = reach * 1.05;
   const xy = (lat, lon) => [(lon - lon0) * kx, (lat - lat0) * METERS], near = (line) => line.some(([x, y]) => Math.abs(x) < far && Math.abs(y) < far);
-  const box = [lat0 - far / METERS, lon0 - far / kx, lat0 + far / METERS, lon0 + far / kx], wanted = [[`way["highway"~"^(${Object.keys(KIND).join("|")})$"]`], ['node["highway"~"^(crossing|give_way|stop|traffic_signals)$"]'], ['way["area:highway"="traffic_island"]']];
-  const maps = extract.split(",").map((file) => readExtract(file, wanted, box)), [ways, nodes, areas] = wanted.map((_, i) => together(maps.map((m) => m[i])));
+  const box = [lat0 - far / METERS, lon0 - far / kx, lat0 + far / METERS, lon0 + far / kx], wanted = [[`way["highway"~"^(${Object.keys(KIND).join("|")})$"]`], ['node["highway"~"^(crossing|give_way|stop|traffic_signals)$"]'], ['way["area:highway"="traffic_island"]'], ['way["highway"~"^(pedestrian|footway|service|path)$"]["area"="yes"]', 'relation["highway"~"^(pedestrian|footway)$"]["type"="multipolygon"]']];
+  const maps = extract.split(",").map((file) => readExtract(file, wanted, box)), [ways, nodes, areas, open] = wanted.map((_, i) => together(maps.map((m) => m[i])));
   const lineOf = (w) => { const kept = w.geometry.map((p, i) => [p, w.nodes?.[i]]).filter(([p]) => p); return { tags: w.tags, line: kept.map(([p]) => xy(p.lat, p.lon)), nodes: kept.map(([, n]) => n) }; };
+  // Squares: what they are made of, and their rings, the outer one first.
+  const squares = open.flatMap((e) => {
+    const rings = e.type === "way" ? [lineOf(e).line] : [false, true].flatMap((inner) => ringsOf(e.members.filter((m) => (m.role === "inner") === inner).map((m) => ({ ...m, role: "outer" })))).map((r) => r.map(([lon, lat]) => xy(lat, lon)));
+    return rings.length && near(rings[0]) ? [[madeOf(e.tags) ?? MADE.stones, rings]] : [];
+  });
   let plots = [];
   if (land) {
     const file = readFileSync(land), list = JSON.parse(land.endsWith(".gz") ? gunzipSync(file) : file).features;
     // Verges, squares and pedestrian zones have a note of their own, and the photo shows them best.
-    plots = list.filter((f) => f.properties.nutzart === "Straßenverkehr" && !f.properties.bez).flatMap((f) => (f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates)).map((rings) => rings.map((r) => r.slice(0, -1).map(([lon, lat]) => xy(lat, lon)))).filter(([outer]) => near(outer));
+    const those = (test) => list.filter((f) => test(f.properties)).flatMap((f) => (f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates)).map((rings) => rings.map((r) => r.slice(0, -1).map(([lon, lat]) => xy(lat, lon)))).filter(([outer]) => near(outer));
+    plots = those((p) => p.nutzart === "Straßenverkehr" && !p.bez);
+    // The map knows best what a square is made of, so its own ones lie on top.
+    squares.unshift(...those((p) => p.bez === "Fußgängerzone" || (p.nutzart === "Platz" && !p.bez)).map((rings) => [MADE.stones, rings]));
     if (!plots.length) throw new Error(`There are no streets of this place in ${land}. They need "nutzart": "Straßenverkehr", as in North Rhine-Westphalia`);
   }
   const own = ways.map(lineOf), found = tiles ? await readPaint(measureRoads({ ways: own, plots }), tiles, new Set(nodes.filter((n) => isUnclear(n.tags)).map((n) => n.id))) : new Map();
   const got = pave({ paint: (w) => found.get(w), ways: own, nodes: nodes.map((n) => ({ id: n.id, tags: n.tags, at: xy(n.lat, n.lon) })), islands: areas.map((w) => lineOf(w).line).filter((l) => l.length > 3 && Math.abs(area(l)) * 4 < PLANTED), plots });
-  const thin = (l) => simplify(l, 0.12), out = {
-    plots: got.plots.map((rings) => rings.map((r) => deltas(simplify([...r, r[0]], 0.12).slice(0, -1)))),
-    lines: got.lines.filter(([, , l]) => near(l)).sort((a, b) => a[0] - b[0]).map(([k, w, l]) => [k, Math.round(w * 10), ...deltas(thin(l))]),
+  const thin = (l) => simplify(l, 0.12), rounded = (rings) => rings.map((r) => deltas(simplify([...r, r[0]], 0.12).slice(0, -1))), lines = got.lines.filter(([, , l]) => near(l)).sort((a, b) => a[0] - b[0]), out = {
+    plots: got.plots.map(rounded),
+    lines: lines.map(([k, w, l]) => [k, Math.round(w * 10), ...deltas(thin(l))]),
+    made: lines.map(([, , , m]) => m), town: got.town, squares: squares.map(([m, rings]) => [m, ...rounded(rings)]),
     islands: got.islands.filter(near).map((l) => deltas(thin(l).slice(0, -1))),
     marks: got.marks.filter(([, , , l]) => near(l)).map(([w, a, b, l]) => [w, a, b, ...deltas(thin(l))]),
     arrows: got.arrows.filter(([x, y]) => near([[x, y]])).map(([x, y, a, t]) => [Math.round(x * 10), Math.round(y * 10), Math.round((a + 360) % 360), t]),
   };
   writeFileSync(join(folder, "paving.json"), JSON.stringify(out));
-  say(`${place.name}: ${out.lines.length} streets and paths, ${out.plots.length} areas from the land register, ${out.marks.length} markings, ${out.arrows.length} arrows and ${out.islands.length} traffic islands.`);
+  say(`${place.name}: ${out.lines.length} streets and paths, ${out.plots.length} areas from the land register, ${out.marks.length} markings, ${out.arrows.length} arrows, ${out.squares.length} squares and ${out.islands.length} traffic islands.`);
 }

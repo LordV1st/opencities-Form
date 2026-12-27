@@ -633,6 +633,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     cancelTreesPrep: detail.cancelTreesPrep,
     sceneryStatus: detail.sceneryStatus,
     groundStatus: detail.groundStatus,
+    paved: detail.paved,
     retryScenery: detail.retryScenery,
     /** Makes traffic stop at red lights, behind other cars and for people, or not. */
     obey: traffic.obey,

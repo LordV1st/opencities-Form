@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { edgeLines, paintAlong, ZEBRA } from "../src/builder/markings.mjs";
-import { edgesOf, part, pave, together, widthOf } from "../src/builder/paving.mjs";
-import { pavingOf } from "../src/engine/paving.ts";
+import { edgesOf, madeIn, madeOf, part, pave, together, widthOf } from "../src/builder/paving.mjs";
+import { LAID, PATTERN, pavingOf } from "../src/engine/paving.ts";
 
 const way = (tags, line, nodes) => ({ tags, line, nodes });
 const deltas = (line) => { let [x, y] = [0, 0]; return line.flatMap(([a, b]) => { const d = [a * 10 - x, b * 10 - y]; [x, y] = [a * 10, b * 10]; return d; }); };
@@ -193,4 +193,42 @@ test("a width in feet isn't read as meters", () => {
 test("a zebra crossing is found right before the photo ends", () => {
   const { zebras } = paintAlong([[0, 0], [0, 60]], 3.8, (x, y) => (y > 57 ? Number.NaN : photo((a, b) => b > 50 && b < 54 && (((a % 1) + 1) % 1) < 0.5)(x, y)), 3);
   assert.ok(zebras.length === 1 && Math.abs(zebras[0][0] - 52) < 0.5);
+});
+
+test("what a street is made of comes from the map, and otherwise from what is usual in the place", () => {
+  assert.deepEqual([{ surface: "asphalt" }, { surface: "paving_stones" }, { surface: "sett" }, { surface: "fine_gravel" }, { surface: "grass" }].map(madeOf), [1, 2, 5, 3, 0]);
+  assert.deepEqual([madeOf({ highway: "residential", surface: "paved" }), madeOf({ highway: "footway", surface: "paved" }), madeOf({ highway: "track", tracktype: "grade2" }), madeOf({ highway: "footway" })], [1, 2, 3, null]);
+  const tags = (highway, surface, n) => Array.from({ length: n }, () => ({ tags: { highway, surface } })), made = madeIn([...tags("path", "gravel", 9), ...tags("path", "asphalt", 3), ...tags("cycleway", "gravel", 2), ...tags("residential", "paving_stones", 20)]);
+  // Two cycleways are too few to tell, and a street that says nothing is asphalt, whatever its neighbors are.
+  assert.deepEqual(["path", "cycleway", "residential"].map((highway) => made({ highway })), [3, 2, 1]);
+});
+
+test("streets in a town have curbs and sidewalks, and country roads have verges", () => {
+  const { lines, town } = pave({ ways: [way({ highway: "residential" }, [[0, 0], [100, 0]], [1, 2]), way({ highway: "secondary", maxspeed: "100", lanes: "2" }, [[0, 500], [100, 500]], [3, 4]), way({ highway: "footway", surface: "fine_gravel" }, [[0, 50], [100, 50]], [5, 6])], plots: [[[-5, -8], [105, -8], [105, 8], [-5, 8]], [[-5, 490], [105, 490], [105, 510], [-5, 510]]].map((r) => [r]) });
+  assert.deepEqual(town, [1, 0]);
+  assert.deepEqual(lines.map(([kind, , , made]) => [kind, made]).sort((a, b) => a[1] - b[1]), [[4, 1], [0, 3], [3, 11]].sort((a, b) => a[1] - b[1]));
+});
+
+test("someone who stands on the ground sees curbs under the streets, and lines on top of them", () => {
+  const file = { plots: [[deltas([[0, 0], [60, 0], [60, 20], [0, 20]])]], town: [1], squares: [[5, deltas([[0, 30], [10, 30], [10, 50], [0, 50]])]], lines: [[3, 60, ...deltas([[0, 10], [60, 10]])], [0, 20, ...deltas([[30, 20], [30, 50]])], [0, 20, ...deltas([[50, 20], [50, 50]])]], made: [11, 3, 0], islands: [], marks: [[12, 300, 600, ...deltas([[0, 10], [60, 10]])]], arrows: [] };
+  const { floor } = pavingOf(file), spot = { west: 0, north: -51.2, size: 0.1 }, g = pen(), way = pen();
+  assert.equal(floor({ west: 500, north: 500, size: 0.1 }, 512), null);
+  const { made, laid } = floor(spot, 512);
+  made(g);
+  const at = (color) => g.calls.findIndex((c) => c.color === color), [curb, street, paint] = [at("#00ffa0"), at("#f00"), at("#00f")];
+  assert.ok(curb > at("#0f0") && street > curb && paint > street);
+  assert.ok(Math.abs(g.calls[curb].wide - g.calls[street].wide - 2.8) < 1e-6);
+  // The path that only the photo knows isn't drawn.
+  assert.equal(g.calls.filter((c) => c.color === "#ff0").length, 1);
+  laid(way);
+  const numbers = way.calls.map((c) => c.color.match(/\d+/g).map(Number));
+  assert.ok(numbers.every(([n]) => n < LAID || (n >= PATTERN && n < PATTERN + LAID)));
+  // The street runs east, its sidewalks are only likely, and the setts lie along the longer side of their square.
+  assert.deepEqual([numbers[0], numbers.at(-1)], [[0, 0, 0], [0, 255, 0]]);
+  assert.ok(numbers.some(([n, sure]) => n === PATTERN + LAID / 2 && sure === 255));
+});
+
+test("a file that doesn't say what streets are made of leaves the ground as it was", () => {
+  assert.equal(pavingOf(file).solid, false);
+  assert.equal(pavingOf({ ...file, made: [3, 11] }).solid, true);
 });

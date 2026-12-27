@@ -45,3 +45,17 @@ test("two parts of a street meet at one height on finer ground", () => {
   for (const [a, b] of high.values()) assert.equal(a, b);
   assert.ok(Math.max(...[...high.values()].flat()) > 0.04);
 });
+
+test("ground that shows its own streets needs none on top, and gets them until then", () => {
+  const scene = new THREE.Scene(), corners = () => scene.children.filter((m) => m.visible).reduce((n, m) => n + (m.geometry.getAttribute("position")?.count ?? 0), 0);
+  let painted = false;
+  const streets = streetsOf(scene, [[6, -100, 0, 100, 0]], [], () => 0, { defines: {}, uniforms: {} }, false, [], false, () => painted);
+  streets.follow(0, 0);
+  assert.ok(corners() > 0);
+  painted = true;
+  streets.follow(1, 0);
+  assert.equal(corners(), 0);
+  painted = false;
+  streets.follow(2, 0);
+  assert.ok(corners() > 0);
+});

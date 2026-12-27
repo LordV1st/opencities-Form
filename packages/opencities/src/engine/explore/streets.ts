@@ -10,8 +10,8 @@ export type Skin = { defines: Record<string, number>; uniforms: Record<string, T
 /** How far streets are drawn in detail, how far someone walks before they are drawn again, and how long each piece is. */
 const REACH = 280, AGAIN = 70, STEP = 3;
 
-/** Real streets around a person: asphalt, sidewalks, lines and crossings. The map alone has only a picture of the ground. The widths come from the map, and the markings are typical. */
-export function streetsOf(scene: THREE.Scene, roads: Road[], green: number[][], ground: Ground, skin: Skin, country = false, pits: Pit[] = [], rough = false) {
+/** Real streets around a person: asphalt, sidewalks, lines and crossings. The map alone has only a picture of the ground. The widths come from the map, and the markings are typical. Where the ground is `painted` with its own streets, it draws nothing. */
+export function streetsOf(scene: THREE.Scene, roads: Road[], green: number[][], ground: Ground, skin: Skin, country = false, pits: Pit[] = [], rough = false, painted?: () => boolean) {
   const cut = inPit(pits);
   // Where three or more arms meet is a crossing. A street that only changes its name isn't.
   const arms = new Map<string, { n: number; half: number }>(), key = (x: number, y: number) => `${x},${y}`;
@@ -143,7 +143,13 @@ export function streetsOf(scene: THREE.Scene, roads: Road[], green: number[][], 
       paths = data;
       cx = Infinity;
     },
-    follow(x: number, z: number) { if (Math.hypot(x - cx, z - cz) < AGAIN) return; cx = x; cz = z; build(); },
+    follow(x: number, z: number) {
+      const drawn = !painted?.();
+      if (drawn !== layers[0].visible) { for (const m of layers) m.visible = drawn; cx = Infinity; }
+      if (!drawn || Math.hypot(x - cx, z - cz) < AGAIN) return;
+      cx = x; cz = z;
+      build();
+    },
     dispose() { for (const m of layers) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); } },
   };
 }
