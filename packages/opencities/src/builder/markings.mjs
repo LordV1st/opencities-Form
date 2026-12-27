@@ -105,7 +105,17 @@ function looks(calm, cols, path, rows) {
 
 /** How far along the road there may be zebra crossings, each with how much of the light and dark across the road its stripes explain, from 0 to 1. Across one, light and dark take turns every half meter, for about 4 m along the road. `calm` holds the road in `rows` along it and `cols` across. */
 function zebrasIn(calm, rows, cols, edge) {
-  const out = [], first = Math.max(0, edge), last = cols - 1 - first, wide = last - first + 1;
+  const first = Math.max(0, edge), last = cols - 1 - first, found = stripesIn(calm, rows, cols, first, last, [0.036, 0.12, 2]);
+  // An island in the middle breaks the row of stripes, and the map's line may lie beside it. So 3 m of the road are enough, where they are clearer.
+  for (let c = 0; c + 30 < cols; c += 5) found.push(...stripesIn(calm, rows, cols, c, c + 30, [0.045, 0.72, 2.4]));
+  const out = [];
+  for (const a of found.sort((a, b) => b[1] - a[1])) if (!out.some((b) => Math.abs(b[0] - a[0]) < 4)) out.push(a);
+  return out;
+}
+
+/** The stripes between two columns. `least` says how strong they have to be, which share of all light and dark, and how much stronger than the road around them. */
+function stripesIn(calm, rows, cols, first, last, least) {
+  const out = [], wide = last - first + 1;
   const waves = [9, 10, 11, 12].map((p) => Array.from({ length: cols }, (_, c) => [Math.cos((2 * Math.PI * c) / p), Math.sin((2 * Math.PI * c) / p)]));
   const beat = [], pure = [];
   for (let r = 0; r < rows; r += 2) {
@@ -117,16 +127,18 @@ function zebrasIn(calm, rows, cols, edge) {
     // Where the photo ends, there is no number.
     beat.push(best || 0);
     // Which share of all light and dark is this one wave. In the shade of a tree it is small.
-    pure.push((2 * (best * (mean + 15)) ** 2 * wide) / (all || 1));
+    pure.push((2 * (best * (mean + 15)) ** 2 * wide) / (all || 1) || 0);
   }
   const middle = (l) => l.reduce((n, v) => n + v, 0) / (l.length || 1);
+  /** How bright a share of the road is on average, from row `a` to row `b`. */
+  const light = (a, b, share) => { const l = []; for (let r = Math.max(0, a); r <= Math.min(rows - 1, b); r += 2) { const row = [...calm.subarray(r * cols + first, r * cols + last + 1)].filter((v) => v === v).sort((x, y) => x - y); if (row.length) l.push(row[Math.floor(row.length * share)]); } return middle(l); };
   for (let i = 0; i < beat.length; i++) {
     if (!(beat[i] > 0.03)) continue;
     let to = i;
     while (beat[to + 1] > 0.03 || beat[to + 2] > 0.03) to++;
-    const long = (to - i) * 2 * STEP, around = [...beat.slice(Math.max(0, i - 25), Math.max(0, i - 3)), ...beat.slice(to + 4, to + 26)];
-    // The pattern is there for the length of a crossing, and the road around it is plain.
-    if (long > 2.5 && long < 7 && middle(beat.slice(i, to + 1)) > Math.max(0.036, 2 * middle(around)) && middle(pure.slice(i, to + 1)) > 0.12) out.push([(i + to) * STEP, middle(pure.slice(i, to + 1))]);
+    const long = (to - i) * 2 * STEP, around = [...beat.slice(Math.max(0, i - 25), Math.max(0, i - 3)), ...beat.slice(to + 4, to + 26)], strong = middle(beat.slice(i, to + 1)), sure = middle(pure.slice(i, to + 1));
+    // The pattern is there for the length of a crossing, and the road around it is plain. Paint is at least as bright as that road, and the gaps between the twigs of a shade aren't where a part of the road lies in the sun.
+    if (long > 2.5 && long < 7 && strong > Math.max(least[0], least[2] * middle(around)) && sure > least[1] && light(2 * i, 2 * to, 0.85) > 0.95 * Math.max(light(2 * i - 60, 2 * i - 25, 0.5), light(2 * to + 25, 2 * to + 60, 0.5))) out.push([(i + to) * STEP, Math.min(1, sure)]);
     i = to + 1;
   }
   return out;

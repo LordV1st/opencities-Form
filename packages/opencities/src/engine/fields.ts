@@ -38,7 +38,7 @@ export function fieldsOf({ file, ground, hills, scene, small, defines, uniforms,
   let season: Season | null = first, aim = looks(season ?? "summer"), gone = false, settled = true;
   const now = looks(season ?? "summer"), focus = new THREE.Vector3(0, 0, 1), among = new THREE.Vector3(0, 0, 0), time = { value: 0 }, seen = { value: 0 };
   const own = { ...uniforms, uMain: { value: now.map((l) => l.main) }, uOther: { value: now.map((l) => l.other) }, uLeaf: { value: now.map((l) => l.leaf) }, uTop: { value: now.map((l) => l.top) }, uGrow: { value: now.map((l) => l.grow) }, uRows: { value: KINDS.map((n) => new THREE.Vector3(...ROWS[n])) }, uEdges: { value: edges.texture }, uEdgeMap: { value: new THREE.Vector2(2 * edges.half, reach) }, uFocus: { value: focus }, uStanding: { value: among }, uTime: time };
-  const paint = (close: boolean) => new THREE.ShaderMaterial({ defines: { ...defines, ...(close && { CLOSE: 1 }) }, vertexShader: fieldVertex, fragmentShader: fieldFragment, uniforms: own, side: THREE.DoubleSide, depthWrite: close });
+  const paint = (close: boolean) => new THREE.ShaderMaterial({ defines: { ...defines, ...(close && { CLOSE: 1 }) }, vertexShader: fieldVertex, fragmentShader: fieldFragment, uniforms: own, side: THREE.DoubleSide, depthWrite: close, /* No tree is mirrored in crops that stand before the water. */ ...(close && { stencilWrite: true, stencilRef: 0, stencilZPass: THREE.ReplaceStencilOp }) });
   const far = paint(false), near = paint(true), light = new THREE.ShaderMaterial({ vertexShader: chosenVertex, fragmentShader: chosenFragment, uniforms: { uSeen: seen }, transparent: true, depthWrite: false, side: THREE.DoubleSide });
   const circles = small ? [6, 14, 30] : [9, 22, 46], round = circles[2], leaves = new THREE.ShaderMaterial({ vertexShader: plantVertex, fragmentShader: plantFragment, uniforms: own, side: THREE.DoubleSide }), plants = plantsOf(ground, edges, leaves, circles, small ? [1300, 2800, 5400] : [2800, 6200, 12_000]);
   const bodies = new THREE.ShaderMaterial({ vertexShader: thingVertex, fragmentShader: thingFragment, uniforms: own }), things = thingsOf(fields, ground, edges, bodies, small ? [55, 230] : [90, 420], small ? 2600 : 7000);
@@ -62,7 +62,8 @@ export function fieldsOf({ file, ground, hills, scene, small, defines, uniforms,
         cloth.lay(f, wide, false);
         if (performance.now() - since > 6) { await rest(); if (gone) return; since = performance.now(); }
       }
-      sheets.push(add(cloth, far, 5.4));
+      // After the ground and before water.ts opens it, so a field that reaches over a bank never covers the water.
+      sheets.push(add(cloth, far, 5.05));
       wake();
     }
     await edges.ready(() => gone);
@@ -82,7 +83,7 @@ export function fieldsOf({ file, ground, hills, scene, small, defines, uniforms,
       const cloth = new Cloth(ground);
       cloth.lay(f, fine, true);
       if (!WOODY.includes(f.kind)) cloth.wall(f, fine.cell);
-      standing.set(i, add(cloth, near, 5.6));
+      standing.set(i, add(cloth, near, 5.65));
       if (performance.now() - since > (small ? 3 : 5)) return missing.at(-1)!.i !== i;
     }
     return false;

@@ -193,7 +193,9 @@ What we have learned so far about building cities, towns and national parks, and
   - **The photo already shows the lines.** Add `--photos` with the folder that `npm run ground` made, and `builder/markings.mjs` reads them. It unrolls each main road into a straight strip and looks for what is brighter than the asphalt on both sides and runs along the road. Oelde went from 850 markings to 3,900. Short pieces only count in a row with others, or twigs, cars and curbs would be painted too. Outside the 10 cm photo a single line can't be seen, but the edge lines of a country road still add up to a brighter strip along the whole road.
   - **Bright isn't enough.** Tires darken the asphalt, so a pale strip stays in the middle of each lane, and a road got four rows of dashes instead of one. Paint is narrow: 20 cm beside its middle, most of its light is gone, and beside the strip's it isn't. Light between the branches of a tree is narrow too, but the asphalt around it changes just as much. Lines count more easily where they are usual, such as between two lanes. After a change, look at the photo beside the lines in 20 random places, not only where you expect trouble.
   - **What the photo can't say is typical.** Under trees, a line that the photo shows before and after goes on with the usual dashes: 3 m long in town, 4 m outside. A gap of more than 60 m stays empty, because many roads have no line there. Arrows come from `turn:lanes`. A road with `lane_markings=no` gets no lines, and quiet streets only where the map says so. Arrows, waiting lines and the hard shoulder are where they belong when people drive on the right, so a place where they drive on the left needs those turned around first.
-  - **`crossing=uncontrolled` is often no zebra crossing.** A dozen of them in Oelde weren't, and others were missing from the map. Where the 10 cm photo shows a road, it decides, by looking for light and dark that take turns every half meter. Look at a sheet of all of them after a change: a loose limit turned the shade of trees into 30 zebra crossings.
+  - **`crossing=uncontrolled` and `crossing=marked` are often no zebra crossing.** In Oelde, 16 of them, all outside the 10 cm photo, turned out to be plain spots to cross. So stripes are painted only where the map says zebra, or where the photo shows light and dark that take turns every half meter. An island in the middle breaks that row, so 3 m of the road are looked at by themselves too, which found five crossings at roundabouts that the map doesn't have. In the shade of a tree the stripes are no brighter than the sunny road beside it. Look at a sheet of all of them after a change: a loose limit turned the shade of trees into 30 zebra crossings.
+  - **A motorway's line in the map is the middle of the lanes that go on,** not of the asphalt with its hard shoulder. Lanes that only lead in or out lie to the right of it, and a ramp's lines start where it leaves the asphalt. Compare one stretch of each kind with the 40 cm photo.
+  - **A map file ends at its border.** Oelde lies at the edge of its district, and 24 km of streets and paths in its north-east corner were missing until both districts were read: `--extract munster.osm.pbf,detmold.osm.pbf`. Count streets for each square kilometer to find such a hole.
   - **Keep the asphalt see-through and close to the photo's own gray.** Dark, solid streets look laid on top, and they hide the paint.
   - **Lay each layer over the photo as a whole.** Painted one by one, see-through streets turn darker wherever they cross.
 - **Tall buildings lean in aerial photos,** and their shadows look like stains. Where you can, combine several summers to cancel both out. The viewer shows the photo only on low roofs for the same reason.
@@ -268,6 +270,25 @@ What we learned:
 - **What is estimated:** the look of buses, poles and shelters, where a shelter stands beside a pole, the bays and the waiting times. The map's line colors aren't official. Buses don't show live delays.
 
 `city.buses(clock, speed)` sets the time for pictures, in seconds after midnight, and `city.busLines(true)` shows every line.
+
+## Streams and lakes with real beds
+
+Water used to be a flat blue shape, and a stream was only a dark line in the photo. `npm run water` writes `water.json`, and `places/de/oelde` is the example: 192 km of streams and ditches, 364 ponds and lakes, and 113 small bridges and dams. The command takes half a minute once the heights are downloaded.
+
+1. **Where the water is** comes from an OpenStreetMap extract, which `--extract` always needs.
+2. **The bed** is read from [Mapterhorn](https://mapterhorn.com) at zoom 16. This works only where a country shares a scan with about 1 meter detail. The command reads a cross section every 4 m, moves the map's line into the lowest path nearby, and finds the banks on both sides.
+3. **The color of a lake** comes from the sharp photos in `.cache/ground`, if `npm run ground` made them. Without them every lake has the same color.
+
+What we learned:
+
+- **Cut the picture open, not the ground.** The map's ground has a height every 16 m, so it can't hold a ditch 2 m wide. The viewer marks the opening in the stencil, and draws the banks and the water only there. `scene.json` stays as it is. The marks have to follow the same triangles as the ground, or green corners of it show in a lake.
+- **A corner of the coarse ground can lie in a bed,** and then it pulls the banks down for 16 m around. `fill` in `water.json` lifts those corners to the banks. It names them by number, so the file fits only the heights it was made for, and `npm run check` says when they changed.
+- **Water never flows uphill,** and a scan sees plants and bridges too. Heights along a stream are smoothed first, and then each may only be as high as the one before it.
+- **A stream the scan can't see is left out.** On the map, many ditches run through pipes or have dried up. Where the ground isn't at least 28 cm deep, nothing is drawn.
+- **The map often lacks culverts.** A road without `bridge=yes` on it closes the bed, and a pipe opens on both sides. Paths around a pond are drawn loosely, so only one that crosses for 8 m or more counts as a dam.
+- **Seen-through layers must keep the picture's own alpha at 1.** At first the page shone through the water, and every mirrored tree was white.
+- **Banks have two sides, and light has one.** Turn every normal up, or both banks look like they lie in shade.
+- **What is typical and not measured:** how fast water runs, waves, reeds, lily pads, stones, railings and how deep a lake is. A laser doesn't reach the bottom of a pond.
 
 ## Fields and what grows on them
 
