@@ -3,11 +3,11 @@
 // Run with: node site/scripts/art/oelde-park-ground.mjs, then node site/scripts/art/oelde-park.mjs. It can run again. Run it after oelde-line-ground.mjs, which keeps only its own fine squares.
 import { readFileSync, writeFileSync } from "node:fs";
 import { OVAL, shapeIn, tallOf, USUAL, withShape } from "../../../packages/opencities/src/engine/tree-shapes.mjs";
-import { AREAS, BIRCHES, DATA, FLOORS, FOLDER, heights, mapOf, parkOf, SCENE, within, YOUNG } from "./oelde-park-data.mjs";
+import { AREAS, BIRCHES, DATA, FLOORS, FOLDER, heights, mapOf, parkOf, PUMP, SCENE, within, YOUNG } from "./oelde-park-data.mjs";
 
 const { abs, floor, max, round } = Math, scene = JSON.parse(readFileSync(SCENE, "utf8")), H = scene.hills, A = H.across, cell = (2 * H.half) / (A - 1), N = H.fine?.across ?? 8;
-/** Squares are cut finer where the city's own ground is this far off, in meters. Under the drawn surfaces the ground lies this much lower, and a little less under the flat ones, so that it never comes up through them. */
-const OFF = 0.1, UNDER = 0.05, FLAT = 0.02;
+/** Squares are cut finer where the city's own ground is this far off, in meters. Under the drawn surfaces the ground lies this much lower, a little less under the flat ones and more under the waves of the pump track, so that it never comes up through them. */
+const OFF = 0.1, UNDER = 0.05, WAVES = 0.11, FLAT = 0.02;
 
 // 1. The finer squares that are there already.
 const coarse = [], fine = new Map();
@@ -32,17 +32,17 @@ for (const k of want) for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) 
   const e = (k % A) * N + i, s = floor(k / A) * N + j, corner = e % N === 0 && s % N === 0, q = (s / N) * A + e / N;
   at.set(s * wide + e, corner && !free(q) ? coarse[q] : heights(...spot(k, i, j)) * 10);
 }
-// The drawn surfaces are measured twice a meter. Wherever the ground would come through one, its nearest corners go down a little.
+// The drawn surfaces are measured twice a meter, and the waves four times. Wherever the ground would come through one, its nearest corners go down a little.
 const step = cell / N, [ox, oy] = spot(0, 0, 0);
 for (let turn = 0; turn < 40; turn++) {
   let moved = 0;
   for (const [n, area] of drawn.entries()) {
-    const xs = area[0].map((p) => p[0]), ys = area[0].map((p) => p[1]);
-    for (let x = Math.min(...xs); x < max(...xs); x += 0.5) for (let y = Math.min(...ys); y < max(...ys); y += 0.5) {
+    const xs = area[0].map((p) => p[0]), ys = area[0].map((p) => p[1]), waves = area[0] === PUMP.around, every = waves ? 0.25 : 0.5, under = waves ? WAVES : n < AREAS.length ? UNDER : FLAT;
+    for (let x = Math.min(...xs); x < max(...xs); x += every) for (let y = Math.min(...ys); y < max(...ys); y += every) {
       if (!within(area, [x, y])) continue;
       const c = (x - ox) / step, r = (y - oy) / step, i = floor(c), j = floor(r), u = c - i, v = r - j, keys = [j * wide + i, j * wide + i + 1, (j + 1) * wide + i, (j + 1) * wide + i + 1], [a, b, d, e] = keys.map((q) => at.get(q));
       if (a === undefined || e === undefined) continue;
-      const now = u + v <= 1 ? a + (b - a) * u + (d - a) * v : e + (d - e) * (1 - u) + (b - e) * (1 - v), over = now - (heights(x, y) - (n < AREAS.length ? UNDER : FLAT)) * 10;
+      const now = u + v <= 1 ? a + (b - a) * u + (d - a) * v : e + (d - e) * (1 - u) + (b - e) * (1 - v), over = now - (heights(x, y) - under) * 10;
       if (over > 0.3) { const w = u + v <= 1 ? [1 - u - v, u, v, 0] : [0, 1 - v, 1 - u, u + v - 1], all = w.reduce((s, q) => s + q * q, 0); keys.forEach((q, n) => at.set(q, at.get(q) - (over * w[n]) / all)); moved++; }
     }
   }

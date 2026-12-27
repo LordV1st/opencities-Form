@@ -43,6 +43,17 @@ function pieces(ring, size, x0, y0) {
   }
   return out;
 }
+/** Joins the pieces that fill one triangle of the grid, so that a wide floor has two triangles in each square and no thin splinters. */
+function whole(parts, size, x0, y0) {
+  const at = new Map();
+  for (const p of parts) {
+    const [u, v] = [[0, x0], [1, y0]].map(([j, o]) => p.reduce((t, q) => t + q[j], 0) / p.length / size - o / size), [i, j] = [floor(u), floor(v)], low = u - i + v - j < 1, key = `${i},${j},${low}`;
+    if (!at.has(key)) at.set(key, { i, j, low, area: 0, list: [] });
+    const e = at.get(key);
+    e.list.push(p); e.area += abs(p.reduce((t, [x, y], k) => { const [a, b] = p[(k + 1) % p.length]; return t + (x - p[0][0]) * (b - p[0][1]) - (a - p[0][0]) * (y - p[0][1]); }, 0)) / 2;
+  }
+  return [...at.values()].flatMap(({ i, j, low, area, list }) => (area < (size * size) / 2 - 1e-6 ? list : [(low ? [[i, j], [i + 1, j], [i, j + 1]] : [[i + 1, j + 1], [i, j + 1], [i + 1, j]]).map(([a, b]) => [x0 + a * size, y0 + b * size])]));
+}
 
 /** An empty model on its own spot. */
 export function model([sx, sy]) {
@@ -51,24 +62,25 @@ export function model([sx, sy]) {
   const m = {
     at, foot, s,
     /** One triangle. `look` is [surface, color] or, for a picture, [PICTURE, color, number of the picture, its usual color, its usual surface]. */
-    tri(look, three, { uv, out, normals } = {}) {
-      let p = three.map(([x, y, h]) => [x - x0, h - foot, y - y0]), q = uv, w = normals?.map(([a, b, c]) => [a, c, b]), nn = cross(sub(p[1], p[0]), sub(p[2], p[0]));
+    tri(look, three, { uv, out, normals, tints } = {}) {
+      let p = three.map(([x, y, h]) => [x - x0, h - foot, y - y0]), q = uv, own = tints, w = normals?.map(([a, b, c]) => [a, c, b]), nn = cross(sub(p[1], p[0]), sub(p[2], p[0]));
       if (hypot(...nn) < 1e-7) return;
       // `out` is a point inside a solid, which its sides face away from. Without it, a flat piece faces up.
       const away = out ? sub(p[0], [out[0] - x0, out[2] - foot, out[1] - y0]) : [0, 1, 0];
-      if (nn[0] * away[0] + nn[1] * away[1] + nn[2] * away[2] < 0) { p = [p[0], p[2], p[1]]; q = q && [q[0], q[2], q[1]]; w = w && [w[0], w[2], w[1]]; nn = nn.map((v) => -v); }
+      if (nn[0] * away[0] + nn[1] * away[1] + nn[2] * away[2] < 0) { p = [p[0], p[2], p[1]]; q = q && [q[0], q[2], q[1]]; w = w && [w[0], w[2], w[1]]; own = own && [own[0], own[2], own[1]]; nn = nn.map((v) => -v); }
       const flat = unit(nn), [kind, color, picture = 0, usual = color, under = DULL] = look, hex = (c) => parseInt(c.slice(1), 16);
       const low = q && [0, 1].map((j) => floor(min(...q.map((c) => c[j])) + 1e-6));
-      p.forEach((c, i) => { s.position.push(...c); s.normal.push(...(w ? unit(w[i]) : flat)); s.uv.push(...(q ? q[i].map((v, j) => max(0, v - low[j])) : [0, 0])); s.color.push(hex(color)); });
+      p.forEach((c, i) => { s.position.push(...c); s.normal.push(...(w ? unit(w[i]) : flat)); s.uv.push(...(q ? q[i].map((v, j) => max(0, v - low[j])) : [0, 0])); s.color.push(hex(own?.[i] ?? color)); });
       s.kind.push(kind); s.picture.push(picture); s.flat.push(hex(usual)); s.under.push(kind < 10 ? kind : under);
     },
     quad(look, [a, b, c, d], { uv, ...o } = {}) { m.tri(look, [a, b, c], { ...o, uv: uv && [uv[0], uv[1], uv[2]] }); m.tri(look, [a, c, d], { ...o, uv: uv && [uv[0], uv[2], uv[3]] }); },
-    /** A flat outline laid over the ground. `size` is how many meters one copy of a picture covers, and `turn` how far it is turned, in degrees. `up` gives another height than the ground's, and `smooth` hides the edges between the pieces. */
-    lay(look, ring, lift, { holes = [], size, turn = 0, up = ground, fine = cell, from = [OX, OY], smooth } = {}) {
-      const all = [ring, ...holes], points = all.flat(), a = (turn * PI) / 180, lean = ([x, y]) => [(up(x - 0.4, y) - up(x + 0.4, y)) / 0.8, (up(x, y - 0.4) - up(x, y + 0.4)) / 0.8, 1], uv = size && (([x, y]) => [(x * cos(a) + y * sin(a)) / size, (y * cos(a) - x * sin(a)) / size]);
-      for (const t of ShapeUtils.triangulateShape(ring.map((p) => new Vector2(...p)), holes.map((h) => h.map((p) => new Vector2(...p))))) for (const piece of pieces(t.map((i) => points[i]), fine, ...from)) for (let i = 1; i + 1 < piece.length; i++) {
+    /** A flat outline laid over the ground. `size` is how many meters one copy of a picture covers, and `turn` how far it is turned, in degrees. `up` gives another height than the ground's, `smooth` hides the edges between the pieces, with the slope read this many meters to each side (0.4 if true), and `tint` gives every spot a color of its own. */
+    lay(look, ring, lift, { holes = [], size, turn = 0, up = ground, fine = cell, from = [OX, OY], smooth, tint } = {}) {
+      const all = [ring, ...holes], points = all.flat(), a = (turn * PI) / 180, e = smooth === true ? 0.4 : smooth, lean = ([x, y]) => [(up(x - e, y) - up(x + e, y)) / (2 * e), (up(x, y - e) - up(x, y + e)) / (2 * e), 1], uv = size && (([x, y]) => [(x * cos(a) + y * sin(a)) / size, (y * cos(a) - x * sin(a)) / size]);
+      const parts = ShapeUtils.triangulateShape(ring.map((p) => new Vector2(...p)), holes.map((h) => h.map((p) => new Vector2(...p)))).flatMap((t) => pieces(t.map((i) => points[i]), fine, ...from));
+      for (const piece of whole(parts, fine, ...from)) for (let i = 1; i + 1 < piece.length; i++) {
         const three = [piece[0], piece[i], piece[i + 1]];
-        if (abs((three[1][0] - three[0][0]) * (three[2][1] - three[0][1]) - (three[1][1] - three[0][1]) * (three[2][0] - three[0][0])) > 2e-4) m.tri(look, three.map(([x, y]) => [x, y, up(x, y) + lift]), { uv: uv && three.map(uv), normals: smooth && three.map(lean) });
+        if (abs((three[1][0] - three[0][0]) * (three[2][1] - three[0][1]) - (three[1][1] - three[0][1]) * (three[2][0] - three[0][0])) > 2e-5) m.tri(look, three.map(([x, y]) => [x, y, up(x, y) + lift]), { uv: uv && three.map(uv), normals: smooth && three.map(lean), tints: tint && three.map(([x, y]) => tint(x, y)) });
       }
     },
     /** A painted line on the ground. */
@@ -137,7 +149,7 @@ async function sheetOfRepeats(list, pad = 16) {
   return { sheet, spots: wider.map((p, i) => (list[i].repeats ? [(p.x + pad) / width, (p.y + pad) / height, list[i].w / width, list[i].h / height] : spots[i])) };
 }
 
-/** Puts a model on the map. `draw(m, light)` draws it; with `light` it leaves out everything that only shows up close. */
+/** Puts a model on the map. `draw(m, light, phone)` draws it; with `light` it leaves out everything that only shows up close. A model with `phone` is drawn once more for phones, with fewer triangles, instead of taking corners away from the full one. */
 export async function putOnMap(id, o, pictures) {
   const [full, plain] = [model(o.spot), model(o.spot)], scene = read(SCENE), place = read(`${FOLDER}place.json`), outlines = outlinesOf(scene);
   o.draw(full, false); o.draw(plain, true);
@@ -149,8 +161,14 @@ export async function putOnMap(id, o, pictures) {
   const used = [...new Set(full.s.picture.filter((_, t) => full.s.kind[t] >= 10))], sheet = await sheetOfRepeats(await Promise.all(used.map((n) => pictures[n]())));
   // On a phone, a picture on more triangles than this turns into a plain color, and then a tuft of grass would be a solid board.
   for (const n of used) if (pictures[n].cutout && full.s.picture.filter((q, t) => q === n && full.s.kind[t] >= 10).length > 2400) throw new Error(`Picture ${n} of ${id} is on too many triangles for a phone.`);
-  full.s.picture = full.s.picture.map((n) => max(0, used.indexOf(n)));
-  const near = await packNear(full.s, sheet);
+  const own = (s) => ({ ...s, picture: s.picture.map((n) => max(0, used.indexOf(n))) }), near = await packNear(own(full.s), sheet);
+  if (o.phone) {
+    const phone = model(o.spot), light = await sharp(sheet.sheet).resize(1024).png().toBuffer();
+    o.draw(phone, false, true);
+    const { full: small, faces: smallFaces } = await packNear(own(phone.s), { ...sheet, sheet: light });
+    if (small.length > 580 * 1024 || smallFaces > 45000) throw new Error(`${id} is too large for a phone: ${smallFaces} triangles, ${round(small.length / 1024)} KB.`);
+    Object.assign(near, { small, smallFaces });
+  }
   for (const f of ["models", "near"]) mkdirSync(`${FOLDER}${f}`, { recursive: true });
   writeFileSync(`${FOLDER}near/${id}.bin`, near.full); writeFileSync(`${FOLDER}near/${id}-small.bin`, near.small);
   saveModel(FOLDER, made);
