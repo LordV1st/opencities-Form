@@ -29,6 +29,13 @@ test("the register becomes a list without names of people", () => {
   assert.doesNotMatch(JSON.stringify(turbines), /Muster/);
 });
 
+test("a turbine without a type or a maker still stands on the map", () => {
+  const [t] = listOf([unit("SEE7", { HerstellerWindenergieanlageBezeichnung: null, Typenbezeichnung: null })], {}, center, 6000), f = { ...file(), moved: {}, turbines: [t] };
+  assert.ok(!("model" in t)); assert.deepEqual(checkTurbines(f, about), []); assert.equal(sizesOf(t).drop, false);
+  assert.equal(modelOf("ENERCON GmbH", null), "Enercon"); assert.equal(modelOf(null, "E-82 E2"), "E-82 E2");
+  assert.match(checkTurbines({ ...f, turbines: [{ ...t, model: "" }] }, about)[0], /"model"/);
+});
+
 test("every part has its measured size", () => {
   const box = (g) => { g.computeBoundingBox(); return g.boundingBox; }, blade = box(bladeShape());
   assert.ok(Math.abs(blade.max.y - 1) < 1e-6 && blade.min.y >= 0, "a blade is 1 long");

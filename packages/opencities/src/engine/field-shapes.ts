@@ -1,14 +1,14 @@
 import * as THREE from "three";
 import type { Ground } from "./hills.ts";
 
-/** `fields.json`: a crop is its name and the number of its kind. A field is its crop, its hundredths of a hectare and its rings, the outer one first. A ring is steps east and north of the center, each as the change from the corner before it. */
-export type FieldFile = { year: number; /** Meters for each step. */ step: number; crops: [name: string, kind: number][]; fields: [crop: number, area: number, rings: number[][]][] };
+/** `fields.json`: a crop is its name, the number of its kind, and 1 when it is usually harvested before the middle of July. A field is its crop, its hundredths of a hectare, its rings with the outer one first, and the way it is worked where the photo of the ground shows it. A ring is steps east and north of the center, each as the change from the corner before it. The way is in degrees: 0 is east to west, and it goes on clockwise as seen from above. */
+export type FieldFile = { year: number; /** Meters for each step. */ step: number; crops: [name: string, kind: number, early?: number][]; fields: [crop: number, area: number, rings: number[][], way?: number][] };
 export type Point = [x: number, z: number];
-export type Field = { index: number; crop: number; kind: number; /** Hectares. */ area: number; rings: Point[][]; box: [west: number, north: number, east: number, south: number]; /** The way its rows run: along its long sides. */ rows: number; seed: number };
+export type Field = { index: number; crop: number; kind: number; /** What it is drawn as: its kind, or a harvested field. */ look: number; /** Whether its straw lies in bales already. */ bales: boolean; /** Hectares. */ area: number; rings: Point[][]; box: [west: number, north: number, east: number, south: number]; /** The way its rows run: as measured on the photo of the ground, or along its long sides. */ rows: number; seed: number };
 
 /** The fields in meters east and south of the center, which is how the scene counts. */
 export function readFields(file: FieldFile): Field[] {
-  return file.fields.map(([crop, area, list], index) => {
+  return file.fields.map(([crop, area, list, way], index) => {
     const rings = list.map((r) => { let x = 0, y = 0; return Array.from({ length: r.length / 2 }, (_, i): Point => [(x += r[i * 2]) * file.step, -(y += r[i * 2 + 1]) * file.step]); });
     const box: Field["box"] = [Infinity, Infinity, -Infinity, -Infinity];
     let sin = 0, cos = 0;
@@ -18,7 +18,8 @@ export function readFields(file: FieldFile): Field[] {
       // Twice the angle, so that both ways along a side count as one. Long sides count far more than short ones.
       sin += long * long * Math.sin(turn); cos += long * long * Math.cos(turn);
     });
-    return { index, crop, kind: file.crops[crop][1], area: area / 100, rings, box, rows: Math.atan2(sin, cos) / 2, seed: (index * 0.61803) % 1 };
+    const [, kind, early] = file.crops[crop], seed = (index * 0.61803) % 1, look = early && seed > UNCUT ? CUT : kind;
+    return { index, crop, kind, look, bales: look === CUT && (seed * 7) % 1 > 0.4, area: area / 100, rings, box, rows: way === undefined ? Math.atan2(sin, cos) / 2 : (way * Math.PI) / 180, seed };
   });
 }
 
@@ -26,8 +27,32 @@ const within = ([x, z]: Point, r: Point[]) => { let c = false; for (let i = 0, j
 /** Whether a spot is in a field and not in a hole of it. */
 export const holds = (f: Field, x: number, z: number) => x > f.box[0] && x < f.box[2] && z > f.box[1] && z < f.box[3] && within([x, z], f.rings[0]) && !f.rings.slice(1).some((r) => within([x, z], r));
 
+/** The parts of a line along the rows that lie in a field, as pairs of meters along it. The line is this many meters across the rows from the center. */
+export function spansOf({ rings, rows }: Field, across: number) {
+  const c = Math.cos(rows), s = Math.sin(rows), at: number[] = [], out: [from: number, to: number][] = [];
+  for (const r of rings) for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+    const a = r[j][1] * c - r[j][0] * s - across, b = r[i][1] * c - r[i][0] * s - across;
+    if (a > 0 !== b > 0) { const k = a / (a - b); at.push((r[j][0] + (r[i][0] - r[j][0]) * k) * c + (r[j][1] + (r[i][1] - r[j][1]) * k) * s); }
+  }
+  at.sort((a, b) => a - b);
+  for (let i = 0; i + 1 < at.length; i += 2) out.push([at[i], at[i + 1]]);
+  return out;
+}
+/** Every side of a field: where it starts, which way it runs, which way is into the field, and how long it is. */
+export const inwards = ({ rings }: Field) => rings.flatMap((r, n) => {
+  const turns = r.reduce((sum, [x, z], i) => { const [a, b] = r[(i + 1) % r.length]; return sum + x * b - a * z; }, 0) > 0 === (n === 0) ? 1 : -1;
+  return r.map(([x, z], i) => { const [a, b] = r[(i + 1) % r.length], long = Math.hypot(a - x, b - z) || 1, ux = (a - x) / long, uz = (b - z) / long; return [x, z, ux, uz, -uz * turns, ux * turns, long]; });
+});
+
 /** The kinds of crop, as numbered in `fields.json`. */
-export const KIND = { other: 0, wheat: 1, barley: 2, rye: 3, oats: 4, maize: 5, rape: 6, beet: 7, potato: 8, bean: 9, ley: 10, meadow: 11, flowers: 12, vegetable: 13, orchard: 14 } as const;
+export const KIND = { other: 0, wheat: 1, barley: 2, rye: 3, oats: 4, maize: 5, rape: 6, beet: 7, potato: 8, bean: 9, ley: 10, meadow: 11, flowers: 12, vegetable: 13, orchard: 14, berries: 15, nursery: 16, firs: 17, coppice: 18, fallow: 19, asparagus: 20 } as const;
+/** What fields can look like: every kind of crop, and at the end a field whose grain is harvested in summer. */
+export const KINDS = [...(Object.keys(KIND) as (keyof typeof KIND)[]), "cut"] as const;
+export const CUT = KINDS.length - 1;
+/** Crops with trunks and branches. They stand one by one, on grass, and are drawn from much farther away than other plants. */
+export const WOODY = [KIND.orchard, KIND.berries, KIND.nursery, KIND.firs, KIND.coppice] as number[];
+/** The share of early grain that still stands in the middle of July. */
+const UNCUT = 0.3;
 
 /** The part of a flat convex shape on one side of a line, where `side` is 0 or more. */
 function cut(shape: number[], side: (x: number, z: number) => number) {
@@ -111,5 +136,5 @@ export class Cloth {
     return g;
   }
 }
-/** What the shader reads for a corner: the kind of crop with whether it rises and whether it belongs to a wall, the field's own number for its tint, and the way of its rows. */
-const lookOf = (f: Field, up: number, wall: number) => [f.kind + 16 * up + 32 * wall, Math.floor(f.seed * 255), Math.round((((f.rows / Math.PI) % 1) + 1) % 1 * 255), 0];
+/** What the shader reads for a corner: what the field looks like with whether it rises and whether it belongs to a wall, the field's own number for its tint, and the way of its rows in 65,536ths of half a turn. */
+const lookOf = (f: Field, up: number, wall: number) => { const way = Math.round(((((f.rows / Math.PI) % 1) + 1) % 1) * 65535); return [f.look + 64 * up + 128 * wall, Math.floor(f.seed * 127) + (f.bales ? 128 : 0), way >> 8, way & 255]; };

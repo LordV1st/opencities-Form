@@ -11,10 +11,10 @@ export const TURBINE_SOURCE = { name: "Marktstammdatenregister, Bundesnetzagentu
 
 /** Makers as people know them. The register has their full company names, some of a later owner. */
 const MAKERS = [[/enercon/i, "Enercon"], [/vestas/i, "Vestas"], [/tacke/i, "Tacke"], [/^ge |general electric/i, "GE"], [/neg micon/i, "NEG Micon"], [/siemens gamesa/i, "Siemens Gamesa"], [/siemens/i, "Siemens"], [/senvion|repower/i, "Senvion"], [/^an wind/i, "AN"], [/hsw|husumer/i, "HSW"], [/nordex/i, "Nordex"]];
-/** The everyday name of a type, such as "Enercon E-115" or "Nordex N163", without the maker twice, the power or the height of the tower. */
-export function modelOf(maker = "", type = "") {
-  const own = type.replace(/\s*\/?\s*(TCS\s?\d+|NH\s?\d+|[\d.,]+\s?kW)\b/gi, "").replace(/ (6\.X|EP\d( E\d)?( R\d)?)$/i, "").replace(/^enercon-/i, "E-").replace(/^n[- ]?(\d)/i, "N$1").replace(/^nordex\s+/i, "").replace(/^n (\d)/i, "N$1").replace(/(\d)\/(\d\.X|\d(\.\d)?(-\d\.\d)?)$/i, "$1").trim();
-  const by = MAKERS.find(([look]) => look.test(maker))?.[1] ?? maker.split(" ")[0];
+/** The everyday name of a type, such as "Enercon E-115" or "Nordex N163", without the maker twice, the power or the height of the tower. An entry without either has null there. */
+export function modelOf(maker, type) {
+  const own = (type ?? "").replace(/\s*\/?\s*(TCS\s?\d+|NH\s?\d+|[\d.,]+\s?kW)\b/gi, "").replace(/ (6\.X|EP\d( E\d)?( R\d)?)$/i, "").replace(/^enercon-/i, "E-").replace(/^n[- ]?(\d)/i, "N$1").replace(/^nordex\s+/i, "").replace(/^n (\d)/i, "N$1").replace(/(\d)\/(\d\.X|\d(\.\d)?(-\d\.\d)?)$/i, "$1").trim();
+  const by = MAKERS.find(([look]) => look.test(maker))?.[1] ?? (maker ?? "").split(" ")[0];
   // Two makers were bought by the one that the register names today.
   if (/^südwind/i.test(own)) return own;
   if (/^TW /.test(own)) return `Tacke ${own}`;
@@ -29,7 +29,8 @@ export function turbinesOf(units, moved, [lat0, lon0], reach) {
     // A toy on a roof, or an entry without its size, can't be drawn.
     if ((!built && u.BetriebsStatusName !== "In Planung") || !(at[0] && at[1]) || !(hub >= 20) || !(rotor >= 10)) continue;
     if (Math.max(Math.abs(at[0] - lat0) * METERS, Math.abs(at[1] - lon0) * wide) > reach) continue;
-    out.push({ id: u.MaStRNummer, at: at.map((v) => Number(v.toFixed(6))), hub, rotor, model: modelOf(u.HerstellerWindenergieanlageBezeichnung, u.Typenbezeichnung), kw: u.Nettonennleistung, ...(built ? { since: dayOf(u.InbetriebnahmeDatum) } : { planned: dayOf(u.GeplantesInbetriebsnahmeDatum) ?? true }) });
+    const model = modelOf(u.HerstellerWindenergieanlageBezeichnung, u.Typenbezeichnung);
+    out.push({ id: u.MaStRNummer, at: at.map((v) => Number(v.toFixed(6))), hub, rotor, ...(model && { model }), kw: u.Nettonennleistung, ...(built ? { since: dayOf(u.InbetriebnahmeDatum) } : { planned: dayOf(u.GeplantesInbetriebsnahmeDatum) ?? true }) });
   }
   return out.sort((a, b) => (a.since ?? "9").localeCompare(b.since ?? "9") || String(a.planned).localeCompare(String(b.planned)) || a.id.localeCompare(b.id));
 }

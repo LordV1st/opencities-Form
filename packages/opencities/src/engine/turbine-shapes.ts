@@ -1,7 +1,7 @@
 import * as THREE from "three";
 
 /** One turbine in `turbines.json`: its spot, how high its hub is and how wide its rotor in meters, its type, its power, and the day it started or should start. */
-export type Turbine = { id: string; at: [lat: number, lon: number]; hub: number; rotor: number; model: string; kw: number; since?: string; planned?: string | true };
+export type Turbine = { id: string; at: [lat: number, lon: number]; hub: number; rotor: number; /** Missing when the register has no type. */ model?: string; kw: number; since?: string; planned?: string | true };
 export type TurbineFile = { source: string; license: string; read: string; turbines: Turbine[] };
 
 /** A slice of a shape: where its middle is, half its width and height, how far it is turned, and how much it is shaped like a wing, from 0 to 1. */
@@ -56,7 +56,7 @@ export function towerShape(around = 20) {
 }
 
 /** The sizes that the register doesn't have, as they are typical for a turbine of that height and width, in meters. */
-export function sizesOf({ hub, rotor, model }: Turbine) {
+export function sizesOf({ hub, rotor, model = "" }: Turbine) {
   const blade = rotor / 2, drop = /^enercon/i.test(model), head = drop ? 1 + 0.045 * blade : 0, cap = 0.4 + 0.021 * blade, long = 2.5 + 0.066 * rotor, high = 1.2 + 0.019 * rotor;
   return {
     blade, drop, head, cap, long, high, tip: hub + blade, wide: (blade / BLADE) ** 0.72,

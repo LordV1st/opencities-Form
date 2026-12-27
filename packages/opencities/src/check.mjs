@@ -15,7 +15,7 @@ import { adviseOn, baseOf, before, changedSince, checkContribution, citesWiki, O
 const MB = 1024 * 1024, HEX = /^#[0-9a-f]{6}$/i, DAY = /^\d{4}-\d{2}-\d{2}$/, ID = /^[nwr]\d+$/, NAME = /^[a-z0-9-]+$/;
 const FACTS = ["height", "floors", "year", "architect", "style", "use", "address", "material", "renovated"];
 const BUSINESS = ["id", "name", "category", "at", "building", "address", "website", "hours", "source", "checked", "by"];
-const FILES = /^(place\.json|scene\.json|facts\.json|street\.json|about\.json|border\.json|sights\.json|buses\.json|fields\.json|turbines\.json|solar(-areas)?\.json|trees\.bin|(near|mid|far|beyond)(-small)?\.webp|preview\.jpg|preview-small\.webp)$/;
+const FILES = /^(place\.json|scene\.json|facts\.json|street\.json|about\.json|border\.json|sights\.json|buses\.json|fields\.json|turbines\.json|paving\.json|solar(-areas)?\.json|trees\.bin|(near|mid|far|beyond)(-small)?\.webp|preview\.jpg|preview-small\.webp)$/;
 
 // A place's page is the last part of its id, so /boston for us/boston. These belong to the site's own pages. `site/src/lib/language.ts` has the same names, and the tests compare them.
 export const TAKEN = ["about", "api", "avatars", "badges", "brand", "certificates", "contribute", "contributors", "drive", "explore", "music", "passport", "places", "privacy", "share", "shared-map", "tours", "use", "viewer"];
@@ -322,10 +322,10 @@ export function checkFields(b, { reach, sources = [] }) {
   const again = 'Run "npm run fields" again', whole = (n) => Number.isInteger(n), most = (reach + 400) / b.step, bad = credited(b, sources);
   if (!(b.step > 0) || !Array.isArray(b.crops) || !Array.isArray(b.fields)) return [...bad, `needs its "step", "crops" and "fields". ${again}`];
   if (!whole(b.year) || b.year < 2000 || b.year > new Date().getUTCFullYear() + 1) bad.push(`needs the "year" of the report. ${again}`);
-  b.crops.forEach((c, i) => { if (!text(c?.[0], 80) || !(whole(c[1]) && c[1] >= 0 && c[1] < CROP_KINDS.length)) bad.push(`crop ${i + 1} needs a name and the number of its kind. ${again}`); });
-  b.fields.forEach(([crop, area, rings] = [], i) => {
-    const ok = b.crops[crop] && area > 0 && rings?.length && rings.every((r) => r.length >= 6 && r.length % 2 === 0 && r.every(whole));
-    if (!ok) return bad.push(`field ${i + 1} needs a crop from the list, its area and rings of whole steps. ${again}`);
+  b.crops.forEach((c, i) => { if (!text(c?.[0], 80) || !(whole(c[1]) && c[1] >= 0 && c[1] < CROP_KINDS.length) || ![undefined, 1].includes(c[2])) bad.push(`crop ${i + 1} needs a name and the number of its kind. ${again}`); });
+  b.fields.forEach(([crop, area, rings, way = 0] = [], i) => {
+    const ok = b.crops[crop] && area > 0 && rings?.length && rings.every((r) => r.length >= 6 && r.length % 2 === 0 && r.every(whole)) && whole(way) && way >= 0 && way < 180;
+    if (!ok) return bad.push(`field ${i + 1} needs a crop from the list, its area, rings of whole steps, and a way from 0 to 179 if it has one. ${again}`);
     // A field may start on the map and end beyond it.
     let x = 0, y = 0, on = false;
     for (let k = 0; k < rings[0].length; k += 2) { x += rings[0][k]; y += rings[0][k + 1]; on ||= Math.abs(x) <= most && Math.abs(y) <= most; }
@@ -350,7 +350,7 @@ export function checkTurbines(b, { center, reach, sources = [] }) {
     if (!spot(t?.at) || to({ lat: t.at[0], lon: t.at[1] }).some((v) => Math.abs(v) / 2 > reach * 1.06)) bad.push(`${name} is off the map. ${again}`);
     // The tallest in the world reaches less than 400 meters. A rotor never touches the ground.
     if (!(t?.hub >= 20 && t.rotor >= 10 && t.hub + t.rotor / 2 < 400 && t.rotor / 2 < t.hub)) bad.push(`${name} can't have a hub at ${t?.hub} m and a rotor of ${t?.rotor} m. ${again}`);
-    if (!text(t?.model, 60) || !(t.kw > 0)) bad.push(`${name} needs its "model" and its power, "kw". ${again}`);
+    if (!(t?.kw > 0) || (t.model !== undefined && !text(t.model, 60))) bad.push(`${name} needs its power, "kw", and a "model" that is a short text if it has one. ${again}`);
     if (t?.since ? !real(t.since) || t.planned : t?.planned !== true && !real(t?.planned)) bad.push(`${name} needs either the day it started, "since", or "planned". ${again}`);
   }
   return bad;
@@ -435,7 +435,7 @@ export function checkPlace(folder) {
     if (f === "buildings" || f === "businesses" || f === "bridges" || f === "models" || f === "near" || f === ".DS_Store") continue;
     if (!FILES.test(f)) say(f, "isn't a file we use. Places hold data only, never code");
     // These load later: the shops when someone walks the streets, and the rest in small pieces, one building at a time.
-    else if (f === "street.json" || f === "about.json" || f === "sights.json" || ["border.json", "buses.json", "fields.json", "turbines.json", "solar.json", "solar-areas.json"].includes(f)) { const { size: big } = statSync(join(folder, f)); if (big > 6 * MB) say("size", `${f} is ${(big / MB).toFixed(1)} MB, over its 6 MB limit`); }
+    else if (f === "street.json" || f === "about.json" || f === "sights.json" || ["border.json", "buses.json", "fields.json", "turbines.json", "paving.json", "solar.json", "solar-areas.json"].includes(f)) { const { size: big } = statSync(join(folder, f)); if (big > 6 * MB) say("size", `${f} is ${(big / MB).toFixed(1)} MB, over its 6 MB limit`); }
     else size += downloadOf(f, readFileSync(join(folder, f)));
   }
   try { place = read("place.json"); scene = read("scene.json"); if (existsSync(join(folder, "facts.json"))) read("facts.json"); } catch (e) { return { bad: [`${folder}: ${e.message}`], edits: 0 }; }

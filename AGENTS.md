@@ -64,6 +64,7 @@ OpenCities takes no side on which country a place belongs to. The same rule hold
 | `npm run turbines -- places/de/oelde` | Read a place's wind turbines, built and planned. Optional, and only for Germany so far. See "Wind turbines" in `BUILDING.md` |
 | `npm run solar -- places/de/oelde` | Lay a place's solar panels on its roofs and fields, from `solar-areas.json`. Optional, and only for Germany so far. See "Solar panels" in `BUILDING.md` |
 | `npm run ground -- places/de/oelde` | Add sharp photos of the ground, which load around the spot people look at. Optional, and only for North Rhine-Westphalia so far. See "Sharp ground" in `BUILDING.md` |
+| `npm run paving -- places/de/oelde --extract map.osm.pbf` | Read a place's streets, paths and road markings, which are painted over the sharp ground. Optional, and only seen with sharp ground. Add `--land` with the streets of a land register for their real edges, and `--photos` with the tiles of `npm run ground` to read the painted lines from them. See "Streets on the sharp ground" in `BUILDING.md` |
 | `npm run border -- places/us/camden` | Read a city's border again. `npm run new` already does this |
 | `npm run elevation -- places/us/chicago` | Work out how high above the sea a map's zero is, when its ground heights don't say. `npm run new` already does this |
 | `npm run neighbors -- us/camden` | Check that a place lines up with the maps it overlaps |
@@ -93,12 +94,13 @@ OpenCities takes no side on which country a place belongs to. The same rule hold
 | `places/<country>/<place>/solar-areas.json` | Where the modules of solar plants lie, read from an aerial photo **by hand**. The site never loads it |
 | `places/<country>/<place>/solar.json` | Solar plants with their modules on the roofs of the map. Made by `npm run solar` from `solar-areas.json` and optional, so never edit it by hand. It loads after the city |
 | `.cache/ground/<country>/<place>/` | Sharp photos of the ground, in hundreds of files. Made by `npm run ground`, and too large for the repository. `npm run dev` puts them on your own copy of the site |
+| `places/<country>/<place>/paving.json` | Streets, paths and road markings to paint over the sharp ground. Made by `npm run paving` and optional, so never edit it by hand |
 | `places/<country>/<place>/sights.json` | The pages of a park's named peaks and waterfalls, by OpenStreetMap node such as `n6256710614`. Made by a command. To correct one, fix it on OpenStreetMap or Wikidata and run the command again |
 | `packages/opencities/src/engine` | The 3D viewer (three.js) |
 | `packages/opencities/src/engine/explore` | Walking, driving and hovering around a city: the avatar, the car, collisions, streets up close, shop signs and the small map. Loaded only when someone walks |
 | `packages/opencities/src/engine/explore/rides`, `explore/gear` | What people can ride and fly with while roaming, besides the car and the jetpack. `explore/kit.ts` lists the choices |
 | `packages/opencities/src/engine/buses.ts`, `bus-*.ts` | Buses that follow the timetable, stops, shelters and the bus station. `bus-times.ts` works out where every bus is and draws nothing. Loaded only in places with a `buses.json` |
-| `packages/opencities/src/engine/fields.ts`, `field-*.ts` | Fields with standing crops. `field-shapes.ts` lays them on the hills, and `field-shaders.ts` holds the colors of each crop and season. Loaded only in places with a `fields.json` |
+| `packages/opencities/src/engine/fields.ts`, `field-*.ts` | Fields with standing crops. `field-shapes.ts` lays them on the hills, `field-shaders.ts` holds the colors of each crop and season, `field-edges.ts` knows how far a spot is from the end of its field, `field-plants.ts` shapes the plants close by, and `field-things.ts` the trees, bushes and bales. Loaded only in places with a `fields.json` |
 | `packages/opencities/src/engine/turbines.ts`, `turbine-*.ts` | Wind turbines that turn. `turbine-shapes.ts` holds their parts and typical sizes. Loaded only in places with a `turbines.json` |
 | `packages/opencities/src/engine/solar.ts`, `solar-*.ts` | Solar panels on roofs and in fields. `solar-shapes.ts` holds how they are mounted. Loaded only in places with a `solar.json` |
 | `packages/opencities/src/engine/roof-planes.ts` | How high a roof is over any spot, as `parts.ts` draws it. The builder uses it to lay things on roofs. If you change a roof in one file, change it in the other. `solar.test.mjs` compares them |
