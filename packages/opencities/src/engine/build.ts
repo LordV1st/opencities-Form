@@ -508,10 +508,10 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     scene.add(garlands.group);
   };
 
-  // Traffic on the main roads, and on the motorways up to the edge of the map.
-  const busy = (r: Road) => r[0] >= 9 && Math.hypot(r[1], r[2]) < 5000, single = new Set(data.oneWay?.roads), singleDecks = new Set(data.oneWay?.decks), main = (which: (r: Road) => boolean, one: boolean) => joined(data.roads.filter((r, i) => which(r) && single.has(i) === one), one), far = (r: Road) => r[0] >= 15 && !busy(r);
+  // Traffic on the main roads, and on the motorways up to the edge of the map. Where vehicles were counted, all main roads have as many as they really do.
+  const busy = (r: Road) => r[0] >= 9 && Math.hypot(r[1], r[2]) < 5000, single = new Set(data.oneWay?.roads), singleDecks = new Set(data.oneWay?.decks), main = (which: (r: Road) => boolean, one: boolean) => joined(data.roads.filter((r, i) => which(r) && single.has(i) === one), one), far = (r: Road) => r[0] >= (extras.flows ? 9 : 15) && !busy(r);
   const both = main(busy, false), oneWay = main(busy, true), streets = [...both, ...oneWay], beyond = main(far, true);
-  const traffic = trafficOf({ streets, further: [...main(far, false), ...beyond], decks: decks.filter((_, i) => (data.deckPaths?.[i] ?? "lanes") === "lanes"), oneWay: data.oneWay && new Set<readonly number[]>([...oneWay, ...beyond, ...decks.filter((_, i) => singleDecks.has(i))]), ground: land, left: Boolean(extras.left), scene, scale, uniforms: { ...light.uniforms, ...extra.uniforms, ...sun }, defines: extra.defines, small: detail.small });
+  const traffic = trafficOf({ streets, further: [...main(far, false), ...beyond], decks: decks.filter((_, i) => (data.deckPaths?.[i] ?? "lanes") === "lanes"), oneWay: data.oneWay && new Set<readonly number[]>([...oneWay, ...beyond, ...decks.filter((_, i) => singleDecks.has(i))]), ground: land, left: Boolean(extras.left), scene, scale, uniforms: { ...light.uniforms, ...extra.uniforms, ...sun }, defines: extra.defines, small: detail.small, flows: extras.flows });
   let real = false, random = 7;
   const rand = () => (random = (random * 16807) % 2147483647) / 2147483647;
 
@@ -622,6 +622,8 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     /** Where each car is while someone roams, and which way it goes. */
     cars: traffic.solid,
     trafficState: traffic.cars,
+    /** The time of day of the traffic, where it follows public counts. */
+    trafficClock: traffic.clock,
     /** Match the last picture of this map, including which cars can be bumped into. */
     resumeTraffic: traffic.resume,
     /** The trees, once they have loaded. */

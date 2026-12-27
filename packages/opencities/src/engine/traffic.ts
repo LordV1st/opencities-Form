@@ -4,7 +4,7 @@ export type Road = [width: number, ...line: number[]];
 /** A place a car stops when the light is red: how far along its route, for cars going forward (1) or back (-1). */
 export type Stop = { at: number; way: 1 | -1; first: boolean };
 export type Rules = { stops: Stop[][]; /** Seconds into the round of the lights. */ round: { value: number }; /** Who is in the street right now. */ who?: Body[] };
-export type Car = { points: Vector2[]; /** Set on a bridge, whose road leaves the ground. */ heights?: number[]; total: number; at: number; /** The usual speed. Below zero goes back along the line. */ speed: number; /** The speed right now, never below zero. */ now: number; route: number; /** Free meters in front of it, up to someone in its lane. */ clear?: number; /** Which lane it stays in, counted from the outside. */ lane?: number; /** How far it reaches in front of its middle and behind it. */ front?: number; back?: number; /** Whether it is slowing down, from 0 to 1. */ brakes?: number };
+export type Car = { points: Vector2[]; /** Set on a bridge, whose road leaves the ground. */ heights?: number[]; total: number; at: number; /** The usual speed. Below zero goes back along the line. */ speed: number; /** The speed right now, never below zero. */ now: number; route: number; /** Free meters in front of it, up to someone in its lane. */ clear?: number; /** Which lane it stays in, counted from the outside. */ lane?: number; /** How far it reaches in front of its middle and behind it. */ front?: number; back?: number; /** Whether it is slowing down, from 0 to 1. */ brakes?: number; /** Whether it is on the street right now, where the traffic follows public counts, and how much of it has faded in. */ seen?: boolean; show?: number };
 /** Someone cars brake for: the middle of a round body, in the scene's meters. */
 export type Body = { x: number; y: number; z: number; r: number };
 
@@ -76,7 +76,7 @@ export function copyTraffic(cars: Car[], previous: Car[]) {
     if (old.route !== car.route || old.speed !== car.speed || old.lane !== car.lane || old.total !== car.total || old.points.length !== car.points.length) return false;
     if (car.points.some((p, j) => p.x !== old.points[j].x || p.y !== old.points[j].y || (car.heights?.[j] !== old.heights?.[j] && !(Number.isNaN(car.heights?.[j]) && Number.isNaN(old.heights?.[j]))))) return false;
   }
-  cars.forEach((car, i) => { car.at = previous[i].at; car.now = previous[i].now; });
+  cars.forEach((car, i) => { const { at, now, seen, show } = previous[i]; Object.assign(car, { at, now }, seen !== undefined && { seen, show }); });
   return true;
 }
 

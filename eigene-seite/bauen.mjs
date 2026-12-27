@@ -79,6 +79,8 @@ const MAILBOX = /@(outlook|hotmail|live|msn)\.\w+$/i.test(who.email) ? `Unser Po
 const day = new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${json(join(from, "buses.json")).day}T12:00:00Z`));
 const asked = new Intl.DateTimeFormat("de-DE", { dateStyle: "long", timeZone: "UTC" }).format(new Date(`${json(join(from, "turbines.json")).read}T12:00:00Z`));
 const solar = json(join(from, "solar.json")), dated = (d) => new Intl.DateTimeFormat("de-DE", { dateStyle: "long", timeZone: "UTC" }).format(new Date(`${d}T12:00:00Z`));
+// The year of the state's count, and the years of the reports for the town.
+const roads = json(join(from, "traffic.json")).counts.filter((c) => !c.guess), years = roads.filter((c) => c.url).map((c) => c.year), counted = { year: Math.max(...roads.filter((c) => !c.url).map((c) => c.year)), town: `${Math.min(...years)} bis ${Math.max(...years)}` };
 const link = (url, text) => `<a href="${safe(url)}" rel="noopener">${safe(text)}</a>`;
 
 // What each source is called and used for, in German. A new source without an entry stops the build, so none goes missing.
@@ -94,6 +96,7 @@ const USED = {
   "ALKIS": ["Geobasis NRW, Liegenschaftskataster (ALKIS)", "Wege im Luftbild und Ränder der Straßen"],
   "Teilschläge": [`Landwirtschaftskammer Nordrhein-Westfalen, Teilschläge ${json(join(from, "fields.json")).year}`, "Felder und ihre gemeldeten Früchte, Umrisse vereinfacht. Richtung der Reihen teils aus dem Luftbild abgelesen. Farben, Wuchshöhen und einzelne Pflanzen sind typische Annahmen"],
   "Marktstammdatenregister": [`Bundesnetzagentur, Marktstammdatenregister, Stand ${asked}`, "Windräder mit Standort, Höhe, Rotor und Leistung. Fünf falsche Standorte sind nach OpenStreetMap berichtigt, Farben und Drehzahl sind Annahmen. Solaranlagen mit Leistung, Zahl der Module und Beginn, ihre Lage ist nach dem Luftbild berichtigt"],
+  "Straßenverkehrszählung": [`Landesbetrieb Straßenbau Nordrhein-Westfalen (Straßen.NRW), Straßenverkehrszählung ${counted.year}`, "Wie viele Fahrzeuge auf den Hauptstraßen und der Autobahn fahren, auf die Straßen der Karte übertragen. Die Zahlen einzelner Stadtstraßen stehen in Verkehrs- und Lärmgutachten zu Bebauungsplänen der Stadt Oelde. Der Link steht jeweils auf der Karte der Straße"],
   "DELFI": ["DELFI e. V., Fahrpläne über gtfs.de", "Buslinien, Haltestellen und Zeiten sowie die Zeiten der Züge, auf Oelde zugeschnitten"],
 };
 const LICENSES = { "ODbL-1.0": link("https://opendatacommons.org/licenses/odbl/1-0/", "ODbL 1.0"), "Datenlizenz Deutschland Namensnennung 2.0": link("https://www.govdata.de/dl-de/by-2-0", "Datenlizenz Deutschland Namensnennung 2.0"), "Datenlizenz Deutschland Zero 2.0": link("https://www.govdata.de/dl-de/zero-2-0", "Datenlizenz Deutschland Zero 2.0"), "CC-BY-4.0": link("https://creativecommons.org/licenses/by/4.0/deed.de", "CC BY 4.0"), "Various open licenses": "verschiedene offene Lizenzen" };
@@ -116,7 +119,7 @@ const fill = {
   DSB: who.datenschutzbeauftragte ? `<p>Datenschutzbeauftragte Stelle: ${safe(who.datenschutzbeauftragte)}</p>` : "",
   GRUNDLAGE: LAW[who.betreiberart] ?? "Anbieter", POSTFACH: `<p>${MAILBOX}</p>`,
   HINWEIS: KINDS[who.betreiberart] ?? need("betreiberart", "Wer die Seite betreibt: privat, Verein oder Stadt Oelde"),
-  FAHRPLANTAG: day, FELDERJAHR: String(json(join(from, "fields.json")).year), WINDSTAND: asked, SOLARSTAND: dated(solar.read), LUFTBILDTAG: dated(solar.photo.flown), STAND: new Intl.DateTimeFormat("de-DE", { dateStyle: "long", timeZone: "Europe/Berlin" }).format(new Date()),
+  FAHRPLANTAG: day, FELDERJAHR: String(json(join(from, "fields.json")).year), WINDSTAND: asked, SOLARSTAND: dated(solar.read), ZAEHLJAHR: String(counted.year), GUTACHTEN: counted.town, LUFTBILDTAG: dated(solar.photo.flown), STAND: new Intl.DateTimeFormat("de-DE", { dateStyle: "long", timeZone: "Europe/Berlin" }).format(new Date()),
   DATEN: sources.join("\n"), GEBAEUDE: buildings.join("\n"),
   MELDEN: who.email ? `<h3>Etwas stimmt nicht?</h3><p>Hinweise sind willkommen: ${mail()}</p>` : "",
   KARTE_JS: short(entry), KARTE_CSS: styled("karte"), TEXT_CSS: styled("text"),
