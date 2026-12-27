@@ -9,6 +9,13 @@ These parts of the map are under other terms than the rest of the city data. See
 - **Beds, banks and water levels of streams and lakes:** Geobasis NRW, DGM1, through [Mapterhorn](https://mapterhorn.com/attribution/), Datenlizenz Deutschland Zero 2.0. Their places and names come from OpenStreetMap.
 - **The barn beside Bergelerweg:** drawn by `site/scripts/art/oelde-stall.mjs`. The place, roof, chimneys, silos and store are measured in the 3D mesh and the aerial photo of Geobasis NRW, and the walls and the fence in a photo that LordV1st took from the road, which isn't in this repository.
 
+## Beside the streets
+
+- **Lamps, benches, bins, letter boxes, bollards, signposts, boards, signs and the outlines of parking lots:** [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0, read on December 27, 2026. Signs at roundabouts and zebra crossings follow the rule that every one has them.
+- **Heights of 470 lamps, and the lines between parked cars:** measured in the aerial photo of Geobasis NRW, March 2026, Datenlizenz Deutschland Zero 2.0.
+
+Estimates are the lamps in the list `usual`, the heights of the other lamps, and how everything looks.
+
 ## The railway
 
 `rails.json` is drawn by `site/scripts/art/oelde-rails.mjs`:

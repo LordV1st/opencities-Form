@@ -1,0 +1,92 @@
+import { PART } from "./street-thing-shapes.ts";
+
+const is = (part: number) => `abs(vPart - ${part.toFixed(1)}) < 0.5`;
+/** `aOwn` holds how tall a post is, and whether a bollard is red and white. For a sign it holds the cells of its front and back, and its size in meters. Thin posts never get thinner than most of a pixel, so they don't flicker from far away. */
+const spot = /* glsl */ `
+  attribute vec3 aColor; attribute float aPart, aLift; attribute vec4 aOwn; uniform float uPixel;
+  vec3 placed(out vec3 foot) {
+    vec3 p = position;
+    #ifdef SIGN
+      p.xy *= aOwn.zw;
+    #else
+      p.y += aLift * max(0.0, aOwn.x - 1.0);
+    #endif
+    foot = instanceMatrix[3].xyz;
+    vec3 world = (instanceMatrix * vec4(p, 1.0)).xyz;
+    #ifdef POST
+      world += mat3(instanceMatrix) * vec3(normal.x, 0.0, normal.z) * clamp(length(world - cameraPosition) * uPixel * 0.42 - 0.03, 0.0, 0.16);
+    #endif
+    return world;
+  }`;
+export const thingVertex = /* glsl */ `
+  ${spot}
+  varying vec3 vColor, vOut, vAt, vWorld; varying vec2 vUv; varying float vPart, vDist; varying vec4 vOwn;
+  void main() {
+    vec3 foot; vWorld = placed(foot); vColor = aColor; vPart = aPart; vOwn = aOwn; vUv = uv; vAt = vWorld - foot; vOut = mat3(instanceMatrix) * normal;
+    vec4 mv = viewMatrix * vec4(vWorld, 1.0);
+    vDist = -mv.z; gl_Position = projectionMatrix * mv;
+  }`;
+/** Which part of the sheet a sign shows, and nothing outside its shape. */
+const sheet = /* glsl */ `
+  uniform sampler2D uFaces; uniform vec2 uGrid;
+  vec4 faceAt(float own, vec2 at) { float cell = floor(own + 0.5); return texture2D(uFaces, (vec2(mod(cell, uGrid.x), uGrid.y - 1.0 - floor(cell / uGrid.x)) + clamp(at, 0.006, 0.994)) / uGrid); }`;
+export const thingFragment = /* glsl */ `
+  uniform vec3 uSun, uBeam, uShade, uHorizon; uniform float uNight, uStorm, uSnow, uFar, uEnd;
+  varying vec3 vColor, vOut, vAt, vWorld; varying vec2 vUv; varying float vPart, vDist; varying vec4 vOwn;
+  ${sheet}
+  void main() {
+    // Things at the edge of what is drawn come and go grain by grain.
+    float left = 1.0 - smoothstep(uEnd * 0.86, uEnd, length(vWorld - cameraPosition));
+    if (left < 0.99 && fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453) > left) discard;
+    vec3 n = normalize(vOut), toEye = normalize(cameraPosition - vWorld), c = vColor;
+    bool front = dot(n, toEye) > 0.0;
+    if (!front) n = -n;
+    vec3 light = uShade * 0.8 + uBeam * 0.4 * max(dot(n, uSun), 0.0) * (1.0 - uStorm * 0.75);
+    #ifdef SIGN
+      vec4 t = faceAt(vOwn.x, vUv);
+      if (!front && vOwn.y > -0.5) t = faceAt(vOwn.y, vec2(1.0 - vUv.x, vUv.y));
+      if (t.a < 0.5) discard;
+      c = t.rgb / t.a;
+      if (!front && vOwn.y < -0.5) c = vec3(0.50, 0.53, 0.54);
+      // It throws back the light of cars and lamps, so it stays easy to read at night.
+      else light = max(light, vec3(0.42) * uNight);
+    #else
+      if (${is(PART.stripes)}) c = vOwn.y > 0.5 ? (fract(vAt.y * 2.6) < 0.5 ? vec3(0.76, 0.10, 0.09) : vec3(0.93)) : vec3(0.54, 0.57, 0.58);
+      // Less sky reaches the foot of a thing, and what looks down.
+      light *= mix(0.72, 1.0, smoothstep(0.0, 0.35, vAt.y)) * (0.86 + 0.14 * n.y);
+    #endif
+    c *= light + uNight * vec3(0.10, 0.075, 0.045);
+    if (${is(PART.lamp)}) c = mix(c, vec3(1.0, 0.90, 0.68), uNight);
+    c = mix(c, vec3(0.90, 0.92, 0.95) * light, uSnow * 0.8 * smoothstep(0.6, 0.9, n.y) * step(0.05, vAt.y));
+    gl_FragColor = vec4(mix(c, uHorizon, smoothstep(uFar * 0.32, uFar * 1.25, vDist)), 1.0);
+  }`;
+
+/** The shadow of a thing on the ground, which is level around such a small one. */
+export const thingShadowVertex = /* glsl */ `
+  ${spot}
+  uniform vec3 uSun; varying vec2 vUv; varying float vDist; varying vec4 vOwn;
+  #ifdef SIGN
+    attribute float aFoot;
+  #endif
+  void main() {
+    vec3 foot, p = placed(foot); vUv = uv; vOwn = aOwn;
+    #ifdef SIGN
+      foot.y = aFoot;
+    #endif
+    p -= uSun * (max(0.0, p.y - foot.y) / max(0.12, uSun.y));
+    p.y = foot.y + 0.04;
+    vec4 mv = viewMatrix * vec4(p, 1.0);
+    vDist = length(mv.xyz); gl_Position = projectionMatrix * mv;
+    // Drawn as if a little nearer, so that bumps in the ground don't cover it.
+    vec4 nearer = projectionMatrix * vec4(mv.xyz * (1.0 - min(0.12, 0.7 / max(1.0, vDist))), 1.0);
+    if (nearer.w > 0.0) gl_Position.z = nearer.z / nearer.w * gl_Position.w;
+  }`;
+export const thingShadowFragment = /* glsl */ `
+  uniform float uStorm, uDark, uEnd; uniform vec3 uGround; varying vec2 vUv; varying float vDist; varying vec4 vOwn;
+  ${sheet}
+  void main() {
+    #ifdef SIGN
+      if (faceAt(vOwn.x, vUv).a < 0.5) discard;
+    #endif
+    gl_FragColor = vec4(vec3(0.13, 0.16, 0.24) * uGround, uDark * (1.0 - uStorm * 0.8) * (1.0 - smoothstep(uEnd * 0.4, uEnd * 0.8, vDist)));
+  }`;

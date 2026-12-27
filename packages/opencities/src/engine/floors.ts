@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type { Parking } from "./parking.ts";
 import type { Paving } from "./paving.ts";
 import { FLOORS } from "./floors/kinds.mjs";
 import { GREEN, SHARP_TILE, tilesAround } from "./sharp-format.mjs";
@@ -72,7 +73,7 @@ export function floorsOf(small: boolean) {
     return plants.get(key);
   };
   const slots: (string | null)[] = Array(wide * wide).fill(null), empty = new Uint8Array(FLOOR_TILE * FLOOR_TILE * 4), pens: CanvasRenderingContext2D[] = [];
-  let renderer: THREE.WebGLRenderer | null = null, notify: () => void = () => {}, paving: Paving | null = null, here: Point | null = null, focus: Point | null = null, due: ReturnType<typeof setTimeout> | undefined, asked = false, gone = false;
+  let renderer: THREE.WebGLRenderer | null = null, notify: () => void = () => {}, paving: Paving | null = null, parking: Parking | null = null, here: Point | null = null, focus: Point | null = null, due: ReturnType<typeof setTimeout> | undefined, asked = false, gone = false;
 
   const put = (slot: number, data: Uint8Array, last: boolean) => {
     const from = new THREE.DataTexture(data, FLOOR_TILE, FLOOR_TILE);
@@ -82,16 +83,16 @@ export function floorsOf(small: boolean) {
   };
   /** Draws one piece: what it is made of in red, green and blue, and how stones are laid in the fourth number. */
   const draw = (x: number, z: number, leaves: Uint8Array | null) => {
-    const floor = paving!.floor({ west: x * STEP, north: z * STEP, size: FLOOR_PIXEL }, FLOOR_TILE);
+    const spot = { west: x * STEP, north: z * STEP, size: FLOOR_PIXEL }, layers = [paving!.floor(spot, FLOOR_TILE), parking?.floor(spot, FLOOR_TILE)].flatMap((l) => l ?? []);
     let made = empty, laid = empty;
-    if (floor) {
+    if (layers.length) {
       while (pens.length < 2) { const g = Object.assign(document.createElement("canvas"), { width: FLOOR_TILE, height: FLOOR_TILE }).getContext("2d", { willReadFrequently: true }); if (!g) return empty; pens.push(g); }
-      [made, laid] = [floor.made, floor.laid].map((paint, i) => {
+      [made, laid] = (["made", "laid"] as const).map((part, i) => {
         const g = pens[i];
         g.globalCompositeOperation = "source-over";
         g.fillStyle = "#000";
         g.fillRect(0, 0, FLOOR_TILE, FLOOR_TILE);
-        paint(g);
+        for (const l of layers) l[part](g);
         return new Uint8Array(g.getImageData(0, 0, FLOOR_TILE, FLOOR_TILE).data.buffer);
       });
     } else if (!tile) return empty;
@@ -156,8 +157,8 @@ export function floorsOf(small: boolean) {
     ready: () => paving !== null && renderer !== null,
     /** `leaves` brings a tile that tells where plants grow, or null when the place has none. */
     start(on: THREE.WebGLRenderer, done: () => void, leaves: typeof tile) { renderer = on; notify = done; tile = leaves; uniforms.uFloorGreen.value = leaves ? 1 : 0; map.anisotropy = Math.min(8, on.capabilities.getMaxAnisotropy()); },
-    /** The streets have come. */
-    lay(next: Paving) { paving = next; clear(); work(); },
+    /** The streets have come, and the lines between parked cars, if the place has them. */
+    lay(next: Paving, lines: Parking | null = null) { paving = next; parking = lines; clear(); work(); },
     /** `at` is the spot people look at from `away` meters. */
     follow(at: Point, away: number) {
       if (away > CLOSE || !renderer || !paving || gone) return;

@@ -63,8 +63,8 @@ export function streetOf(roads: Roads, [x, , z, wide]: LampSpot) {
   return best;
 }
 
-/** Street lamps with an arm over the road, and traffic lights that change. The shapes are by zhou-boxuan. Lights that would hang over a crossing go out through `dim`. */
-export function postsOf(scene: THREE.Scene, roads: Roads, world: World, uniforms: Record<string, THREE.IUniform>, spots: LampSpot[], dim: (which: Set<number>) => void, left: boolean, stand: (list: Post[]) => void, country = false) {
+/** Street lamps with an arm over the road, and traffic lights that change. The shapes are by zhou-boxuan. Lights that would hang over a crossing go out through `dim`. Where a place knows its own lamps and lights, `own` has them: then only the traffic lights that are really there are drawn. */
+export function postsOf(scene: THREE.Scene, roads: Roads, world: World, uniforms: Record<string, THREE.IUniform>, spots: LampSpot[], dim: (which: Set<number>) => void, left: boolean, stand: (list: Post[]) => void, country = false, own: () => { signals: (readonly [x: number, z: number])[] } | null = () => null) {
   const box = (w: number, h: number, d: number, x: number, y: number, z: number) => new THREE.BoxGeometry(w, h, d).translate(x, y, z), pole = (h: number, r: number) => new THREE.CylinderGeometry(r * 0.7, r, h + 0.5, 7).translate(0, h / 2 - 0.25, 0);
   const lens = (y: number, c: string, n: number): [THREE.BufferGeometry, string, number] => [new THREE.CylinderGeometry(0.11, 0.11, 0.05, 12).rotateX(Math.PI / 2).translate(0, y, 0.19), c, n];
   const lamp = join([[pole(8.1, 0.09), "#3d4346"], [new THREE.CylinderGeometry(0.17, 0.2, 1.2, 8).translate(0, 0.1, 0), "#33383b"], [box(0.08, 0.08, 1.5, 0, 8.08, 0.7), "#3d4346"], [box(0.28, 0.12, 0.7, 0, 8.06, 1.5), "#4b5256"], [box(0.2, 0.03, 0.55, 0, 7.98, 1.5), "#d9d4c4", 3]]);
@@ -78,7 +78,7 @@ export function postsOf(scene: THREE.Scene, roads: Roads, world: World, uniforms
   });
   const seat = new THREE.Object3D(), indoors = (x: number, z: number) => world.floor(x, world.ground(x, z) + 0.5, z) > world.ground(x, z) + 0.45 || world.push({ x, y: world.ground(x, z), z }, 0.1, 2);
   let paths: Roads | undefined;
-  let cx = Infinity, cz = Infinity, signals: { x: number; z: number; turn: number; first: boolean }[] = [];
+  let known: ReturnType<typeof own> = null, cx = Infinity, cz = Infinity, signals: { x: number; z: number; turn: number; first: boolean }[] = [];
   const put = ({ m, first }: (typeof kinds)[number], x: number, z: number, turn: number, one: boolean) => {
     if (m.count >= MOST) return;
     seat.position.set(x, world.ground(x, z), z); seat.rotation.y = turn; seat.updateMatrix();
@@ -91,11 +91,12 @@ export function postsOf(scene: THREE.Scene, roads: Roads, world: World, uniforms
     keepClear(net: Roads) { paths = net; cx = Infinity; },
     follow(x: number, z: number, dt: number) {
       round.value = (round.value + dt) % ROUND;
-      if (Math.hypot(x - cx, z - cz) < AGAIN) return;
+      if (Math.hypot(x - cx, z - cz) < AGAIN && known === own()) return;
+      known = own();
       cx = x; cz = z;
       const out = new Set<number>(), solid: Post[] = [];
       for (const k of kinds) k.m.count = 0;
-      spots.forEach((s, i) => {
+      if (!known) spots.forEach((s, i) => {
         if (Math.hypot(s[0] - x, s[2] - z) > REACH) return;
         const p = streetOf(roads, s);
         // From the lamp toward the middle of its street.
@@ -103,7 +104,7 @@ export function postsOf(scene: THREE.Scene, roads: Roads, world: World, uniforms
         if (!p || (paths && paths.edge(px, pz) < 0.3) || roads.edge(px, pz, p.road) < 0.3 || indoors(px, pz)) out.add(i);
         else { put(kinds[0], px, pz, Math.atan2(ix, iz), false); solid.push({ x: px, z: pz, r: 0.18, tall: 8 }); }
       });
-      signals = country ? [] : signalsNear(roads, x, z, REACH, left).filter((s) => (!paths || paths.edge(s.x, s.z) >= 0.3) && !indoors(s.x, s.z));
+      signals = country ? [] : signalsNear(roads, x, z, REACH, left).filter((s) => (!paths || paths.edge(s.x, s.z) >= 0.3) && !indoors(s.x, s.z) && (!known || known.signals.some(([sx, sz]) => Math.hypot(sx - s.x, sz - s.z) < 32)));
       for (const s of signals) { put(kinds[1], s.x, s.z, s.turn, s.first); solid.push({ x: s.x, z: s.z, r: 0.1, tall: 4.4 }); }
       for (const { m, first } of kinds) { m.instanceMatrix.needsUpdate = true; first.needsUpdate = true; }
       dim(out);

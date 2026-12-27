@@ -33,8 +33,10 @@ const COLORS = ["#c6bca8", "#b7a688", "#a3a3a2", "#8f9092", "#84868a", "#85878a"
 const PAINT = "#f7f6f1";
 /** How many ways stones can be laid in half a turn. From `PATTERN` on, they are setts of natural stone. */
 export const LAID = 60, PATTERN = 64;
+/** The color of white paint in the picture that floor-shader.ts reads. */
+export const WHITE = "#00f";
 /** What floor-shader.ts reads: asphalt is red, stones are green, and gravel is both. Blue is what is painted white, and less of it a curb. */
-const FLOOR = ["", "#f00", "#0f0", "#ff0", "#0f0", "#0f0"], STONES = 2, SETTS = 5, WHITE = "#00f", KERB = "#00ffa0";
+const FLOOR = ["", "#f00", "#0f0", "#ff0", "#0f0", "#0f0"], STONES = 2, SETTS = 5, KERB = "#00ffa0";
 /** How wide a curb is, and how far to both sides of a street its sidewalks follow it, in meters. */
 const CURB = 0.14, BESIDE = 9;
 /** Beside a curb there is at least this much of a sidewalk, also where it lies on someone's own land. */
