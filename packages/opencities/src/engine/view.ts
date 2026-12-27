@@ -198,7 +198,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   // Streams and lakes change the ground that everything stands on, so they are read along with it. Without them, the plain blue shapes stay.
   const waterHere = place.water ? Promise.all([get<import("./water.ts").WaterFile>("water.json"), import("./water.ts")]).then(([file, code]) => ({ file, code })).catch(() => null) : null;
   // So do its finer heights. Without them, the ground keeps its own squares.
-  const reliefHere = place.relief ? get<import("./relief.ts").ReliefFile>("relief.json").catch(() => null) : null;
+  const reliefHere = place.finer ? get<import("./relief.ts").ReliefFile>("relief.json").catch(() => null) : null;
   const available = streamBuildings === false ? undefined : place.squares;
   const plan = available?.stream && !validPlan(available) ? undefined : available, within = `squares/${plan?.made}`;
   if (requireSquares && !plan?.stream) throw new Error(`${id} does not have a streamed map.`);
