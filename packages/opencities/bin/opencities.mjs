@@ -53,7 +53,7 @@ const HELP = `OpenCities: build our cities in 3D, together.
       --from folder                       Photos you downloaded before, as a_<x>_<y>.jpg and b_<x>_<y>.jpg
   opencities walls places/de/oelde       Put the wall colors in its walls.json on the map ("new" already does this)
   opencities paving places/de/oelde      Read its streets, paths and road markings, which are painted over the sharp photos of the ground
-      --extract city.osm.pbf              A downloaded map file
+      --extract city.osm.pbf              A downloaded map file, or several with commas between them for a place on the border of two
       --land streets.geojson.gz           The streets of the land register, for their real edges (optional)
       --photos folder                     The tiles that "ground" made, to read the painted lines from them (optional)
   opencities landmark places/us/portland model.glb
