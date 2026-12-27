@@ -28,7 +28,7 @@
   ],
   "neu": [
     {
-      "model": "kita-langstruempfe", "name": "Kindertagesstätte Die Langstrümpfe", "address": "Am Stadtgarten 4", "kind": "Kita", "at": [51.8177, 8.14822], "made": "Front nach dem veröffentlichten Entwurf nachgebaut, der Rest geschätzt",
+      "model": "kita-langstruempfe", "name": "Kindertagesstätte Die Langstrümpfe", "address": "Am Stadtgarten 4", "kind": "Kita", "at": [51.8177, 8.14822], "made": "Front nachgebaut, der Rest geschätzt",
       "why": "OpenStreetMap doesn't have the new house yet.", "source": "https://www.oelde.app/news/aktuelles-der-stadt-oelde-/kita-die-langstruempfe-eroeffnet-am-neuen-standort-in-oelde", "checked": "2026-12-27",
       "shapeSources": ["https://www.die-glocke.de/kreis-warendorf/oelde/artikel/investor-ralf-haske-stellt-plaene-fuer-kita-neubau-vor-1758550810", "https://www.oelde.app/news/aktuelles-der-stadt-oelde-/kita-die-langstruempfe-eroeffnet-am-neuen-standort-in-oelde", "https://www.wms.nrw.de/geobasis/wms_nw_dop"]
     },

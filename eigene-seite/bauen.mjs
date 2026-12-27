@@ -15,7 +15,7 @@ import { drawnIn } from "../packages/opencities/src/builder/drawn.mjs";
 import { discreet, isHome, streetsOf } from "./haeuser.mjs";
 import { added, correct, moved, renamed } from "./korrigieren.mjs";
 import { SOURCES } from "./live/quellen.js";
-import { madeFrom, PHOTOS, tappable } from "./nachgebaut.mjs";
+import { madeFrom, photographersOf, REBUILT, tappable } from "./nachgebaut.mjs";
 import { inWords } from "./seite/bau.js";
 
 const here = dirname(fileURLToPath(import.meta.url)), root = join(here, ".."), made = join(root, ".cache/eigene-seite"), out = join(made, "oelde"), final = process.argv.includes("--fertig");
@@ -62,15 +62,15 @@ cpSync(join(here, "figur"), join(out, "figur"), { recursive: true });
 mkdirSync(join(out, "drive"));
 cpSync(join(root, "site/public/drive/car.bin"), join(out, "drive/car.bin"));
 
-// Addresses and websites of buildings that have a name on the map, and how someone rebuilt them. "2 Wibbeltstraße" is written the other way round here.
+// Addresses and websites of buildings that have a name on the map, and which of them are 3D models. edits.json says the same for the other rebuilt ones. "2 Wibbeltstraße" is written the other way round here.
 const about = json(join(source, "about.json")).buildings;
 const drawn = new Set((json(join(source, "scene.json")).models ?? []).map((m) => m.id));
 const names = Object.fromEntries([...new Set([...Object.keys(edits.buildings).filter((id) => !home(id)), ...Object.keys(facts).filter((id) => facts[id].name)])].flatMap((id) => {
   const address = about[id]?.address?.replace(/^(\d+\s?[a-z]?(?:[-–]\d+\s?[a-z]?)?) (.+)$/i, "$2 $1"), website = about[id]?.website ?? facts[id]?.website;
-  const made = drawn.has(id) ? PHOTOS : madeFrom(edits.buildings[id] ?? {});
+  const made = drawn.has(id) ? REBUILT : null;
   return address || website || made ? [[id, made ? [address ?? null, website ?? null, made] : website ? [address ?? null, website] : [address]]] : [];
 }));
-for (const a of added) names[a.model] = [a.address, a.source, a.made];
+for (const a of added) names[a.model] = [a.address, null, a.made];
 
 // The viewer and the page, in files that are named after what is in them.
 const { metafile } = await build({
@@ -132,22 +132,22 @@ const USED = {
   "MobiData BW": ["MobiData BW, OCPDB, mit Daten von Eco-Movement und EnBW", "Live-Status der Ladesäulen, auf Oelde zugeschnitten"],
   "DELFI": ["DELFI e. V., Fahrpläne über gtfs.de", "Buslinien, Haltestellen und Zeiten sowie die Zeiten der Züge, auf Oelde zugeschnitten"],
 };
-const LICENSES = { "Copernicus Sentinel data terms (free, full and open)": link("https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice", "Nutzungsbedingungen für Copernicus-Sentinel-Daten"), "ODbL-1.0": link("https://opendatacommons.org/licenses/odbl/1-0/", "ODbL 1.0"), "Datenlizenz Deutschland Namensnennung 2.0": link("https://www.govdata.de/dl-de/by-2-0", "Datenlizenz Deutschland Namensnennung 2.0"), "Datenlizenz Deutschland Zero 2.0": link("https://www.govdata.de/dl-de/zero-2-0", "Datenlizenz Deutschland Zero 2.0"), "CC-BY-4.0": link("https://creativecommons.org/licenses/by/4.0/deed.de", "CC BY 4.0"), "GeoNutzV": link("https://www.gesetze-im-internet.de/geonutzv/", "GeoNutzV, laut Eintrag in der Mobilithek"), "Various open licenses": "verschiedene offene Lizenzen" };
-const credit = ({ name, url, used, license }) => `<li>${link(url, name)}: ${used}. Lizenz: ${LICENSES[license] ?? fail(`Describe this license in LICENSES: ${license}`)}</li>`;
+const LICENSES = { "Copernicus Sentinel data terms (free, full and open)": link("https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice", "Nutzungsbedingungen für Copernicus-Sentinel-Daten"), "ODbL-1.0": link("https://opendatacommons.org/licenses/odbl/1-0/", "ODbL 1.0"), "Datenlizenz Deutschland Namensnennung 2.0": link("https://www.govdata.de/dl-de/by-2-0", "Datenlizenz Deutschland Namensnennung 2.0"), "Datenlizenz Deutschland Zero 2.0": link("https://www.govdata.de/dl-de/zero-2-0", "Datenlizenz Deutschland Zero 2.0"), "CC-BY-4.0": link("https://creativecommons.org/licenses/by/4.0/deed.de", "CC BY 4.0"), "CC-BY-SA-4.0": link("https://creativecommons.org/licenses/by-sa/4.0/deed.de", "CC BY-SA 4.0"), "CC-BY-SA-3.0": link("https://creativecommons.org/licenses/by-sa/3.0/deed.de", "CC BY-SA 3.0"), "CC-BY-3.0": link("https://creativecommons.org/licenses/by/3.0/deed.de", "CC BY 3.0"), "CC0-1.0": link("https://creativecommons.org/publicdomain/zero/1.0/deed.de", "CC0 1.0"), "LAL-1.3": link("https://artlibre.org/licence/lal/de/", "Lizenz Freie Kunst"), "GeoNutzV": link("https://www.gesetze-im-internet.de/geonutzv/", "GeoNutzV, laut Eintrag in der Mobilithek"), "Various open licenses": "verschiedene offene Lizenzen" };
+const licensed = (license) => `Lizenz: ${LICENSES[license] ?? fail(`Describe this license in LICENSES: ${license}`)}`;
+const credit = ({ name, url, used, license }) => `<li>${link(url, name)}: ${used}. ${licensed(license)}</li>`;
 const sources = place.sources.map((s) => {
   const [, [name, used]] = Object.entries(USED).find(([key]) => s.name.includes(key)) ?? fail(`Describe this source in USED: ${s.name}`);
   return credit({ ...s, name, used });
 });
 // What is only live says itself who it comes from.
 for (const source of live) if (source.credit) sources.push(credit(source.credit));
-if (Object.values(about).some((b) => b.website)) sources.push(`<li>${link("https://www.wikidata.org/wiki/Wikidata:Licensing", "Wikidata")}: Internetseiten einzelner Gebäude. Lizenz: ${link("https://creativecommons.org/publicdomain/zero/1.0/deed.de", "CC0 1.0")}</li>`);
+if (Object.values(about).some((b) => b.website)) sources.push(`<li>${link("https://www.wikidata.org/wiki/Wikidata:Licensing", "Wikidata")}: Internetseiten einzelner Gebäude. ${licensed("CC0-1.0")}</li>`);
 const census = json(join(here, "baualter.json"));
 sources.push(`<li>${link("https://www.destatis.de/DE/Themen/Gesellschaft-Umwelt/Bevoelkerung/Zensus2022/_inhalt.html", `© ${census.source}, 2025`)}: Alter der Wohnhäuser in Feldern von 100 mal 100 Metern, Stand ${inWords(census.counted)}. Daten verändert: auf Oelde zugeschnitten, die Jahre ab 2010 zusammengefasst und je Feld die häufigste Zeit als Farbe gezeigt. Lizenz: ${LICENSES["Datenlizenz Deutschland Namensnennung 2.0"]}</li>`);
-const siteOf = (url) => { const u = new URL(url), host = u.hostname.replace(/^www\./, ""); return host === "commons.wikimedia.org" ? decodeURIComponent(u.pathname.split("File:")[1] ?? u.pathname).replaceAll("_", " ").replace(/\.\w+$/, "") + " (Wikimedia Commons)" : host.endsWith("nrw.de") && /wms|wcs|opengeodata/.test(host) ? "Geobasis NRW" : host; };
-const seenIn = (list) => { const seen = new Set(); return list.flatMap((b) => b.shapeSources).filter((u) => !/openstreetmap\.org/.test(u)).flatMap((u) => { const text = siteOf(u); return seen.has(text) ? [] : (seen.add(text), [link(u, text)]); }).join(" · ") || "OpenStreetMap"; };
-const rebuilt = [...Object.values(edits.buildings), ...added].filter((b) => b.shapeSources?.length).sort((a, b) => a.name.localeCompare(b.name, "de", { numeric: true })), homes = rebuilt.filter((b) => home(b.id));
-const buildings = rebuilt.filter((b) => !home(b.id)).map((b) => `<li>${safe(b.name)}<span>${seenIn([b])}</span></li>`);
-if (homes.length) buildings.push(`<li>${homes.length} weitere Häuser in Oelde<span>${seenIn(homes)}</span></li>`);
+// The photos' licenses ask for the names of those who took them. They stand here once, and not at each building.
+const { credits, unknown } = photographersOf([...Object.values(edits.buildings), ...added].flatMap((b) => b.shapeSources ?? []));
+if (unknown.length) fail(`Look up at Wikimedia Commons who took these photos, and add them to PHOTOGRAPHERS in nachgebaut.mjs: ${unknown.join("; ")}`);
+const buildings = Object.entries(credits).map(([license, people]) => `<li>${[...people].map(safe).join(", ")}. ${licensed(license)}</li>`);
 
 // Who the live data comes from, and how often it is asked for. The words stand with each source in live/.
 const asks = live.map(({ about, every }) => `<li>${about}. Abruf etwa ${every === 60 ? "jede Minute" : `alle ${every / 60} Minuten`}.</li>`).join("\n");
@@ -201,6 +201,9 @@ ${["/app/*", `/${PLACE}/squares/*`, `/${PLACE}/ground/*`].map((p) => `${p}\n  Ca
 // Cloudflare Pages takes 25 MiB a file, and 20,000 files with Wrangler. A zip dropped on its page may only hold 1,000.
 const all = [], walk = (folder) => { for (const e of readdirSync(folder, { withFileTypes: true })) { const f = join(folder, e.name); if (e.isDirectory()) walk(f); else all.push([relative(out, f), statSync(f).size]); } };
 walk(out);
+// The operator wants no references to these two on the page. They stay as sources in the project's own files.
+const named = all.map(([f]) => f).filter((f) => /\.(html|js|json|txt)$/.test(f) && /oelder[- ]?anzeiger|oelde[-. ]app\b/i.test(read(join(out, f))));
+if (named.length) fail(`The page must not refer to the Oelder Anzeiger or the Oelde App. Look at: ${named.join(", ")}`);
 const [largest, size] = all.reduce((a, b) => (a[1] > b[1] ? a : b)), mb = (n) => (n / 1048576).toFixed(1);
 if (all.length > 20000) fail(`${all.length} files are too many for Cloudflare Pages, which takes 20,000.`);
 if (all.length > 1000) console.log(`${all.length} files are too many to drop as a zip on Cloudflare's page, which takes 1,000. Upload the folder with Wrangler.`);

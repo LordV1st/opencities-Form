@@ -84,7 +84,7 @@ Was sich laufend ändert, holt nicht der Browser beim Anbieter, sondern ein klei
 | `baualter.json`, `baualter.mjs` | Alter der Wohnhäuser je 100-m-Feld aus dem Zensus 2022. Der Befehl schreibt die Datei neu, wie steht oben im Skript. Er nimmt auch die Felder in Oelde und bis 500 m um die Stadtgrenze mit, die erst eine Karte mit größerem `reach` zeigt. Die Daten gehören nur zu dieser Seite, OpenCities selbst zeigt keine solchen Angaben |
 | `seite/alter.js` | Welche Zeit einem Feld die Farbe gibt, und die Farben selbst |
 | `haeuser.mjs` | Nimmt nachgebauten Häusern, die nur nach ihrer Adresse heißen, den Namen. Auf der Seite heißen sie „Haus“, wie es der Datenschutzhinweis verspricht |
-| `nachgebaut.mjs` | Sagt nach den Quellen eines Gebäudes, ob es nach Fotos oder nur nach amtlichen Daten und Luftbildern nachgebaut ist. So passen Infokarte und Quellenseite zusammen |
+| `nachgebaut.mjs` | Sagt der Infokarte, ob ein Gebäude nachgebaut ist, und der Seite „Quellen“, wer die offenen Fotos dafür aufgenommen hat. Bei einem einzelnen Gebäude steht nie, woher die Bilder kamen. Kommt ein Foto von Wikimedia Commons dazu, dessen Fotograf in `PHOTOGRAPHERS` fehlt, bricht der Bau ab und nennt es. Er erkennt Fotografen am Titel des Fotos, deshalb bei neuen Fotos auf Commons nachsehen, ob Name und Lizenz stimmen |
 | `seite/suche.js` | Wie die Suche Namen vergleicht, und wie sie Arten findet, auch zusammen mit einem Ort |
 | `seite/laden.js` | Macht aus den Meldungen der Ladesäulen Sätze |
 | `seite/live.js` | Fragt die Live-Daten ab, solange jemand sie ansieht |
