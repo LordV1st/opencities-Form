@@ -484,8 +484,7 @@ if (what !== "quer") {
     expect(/^Stau, 14 Minuten/.test(await page.textContent("#info h2")), "The view of a jam does not open its card");
   } else await shot("a2");
   await press("#a2");
-  await wait(500);
-  expect(await page.evaluate(async () => document.querySelector("#info").hidden && document.querySelector("#road").hidden && !(await window.oelde.road()).length), "The messages of the A2 stay after its button is off");
+  await page.waitForFunction(async () => document.querySelector("#info").hidden && document.querySelector("#road").hidden && !(await window.oelde.road()).length, null, { timeout: 15_000 }).catch(() => wrong.push("The messages of the A2 stay after its button is off"));
 }
 await page.evaluate(() => { location.hash = "innenstadt"; });
 await wait(8000);
