@@ -22,7 +22,7 @@ export function join(list: Piece[]) {
   return g;
 }
 
-const box = (w: number, h: number, d: number, x: number, y: number, z: number) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
+export const box = (w: number, h: number, d: number, x: number, y: number, z: number) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
 /** A flat piece with four corners: bottom left, bottom right, top right and top left, seen from its front. */
 export function quad(a: Point, b: Point, c: Point, d: Point, [u0, v0, u1, v1]: number[] = [0, 0, 1, 1]) {
   const g = new THREE.BufferGeometry();

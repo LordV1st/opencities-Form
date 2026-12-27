@@ -5,7 +5,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { groundFrom } from "./bridges.mjs";
 import { area, boxOf, project, simplify, tidy } from "./geo.mjs";
-import { placeModel } from "./models.mjs";
+import { placedAgain } from "./models.mjs";
 import { cityRoofs } from "./roofs.mjs";
 import { EMPTY, fillScan, readScan, scansFor } from "./scan.mjs";
 
@@ -165,7 +165,7 @@ export async function measure(folder, say = console.log) {
   const low = countFromSea(scene), { hills, at, under } = groundOf(scan, scene.hills);
   scene.hills = hills;
   // A contributed model stands on the ground, or gives its road's height above the measured map's zero, so it is placed again.
-  if (low && scene.models) scene.models = readdirSync(join(folder, "models")).filter((f) => f.endsWith(".json")).sort().map((f) => placeModel(JSON.parse(readFileSync(join(folder, "models", f), "utf8")), center, groundFrom(hills)));
+  if (low && scene.models) scene.models = placedAgain(folder, scene.models, center, groundFrom(hills));
 
   // The map sometimes draws a bridge's towers as buildings too. A contributed bridge already has them.
   const { to } = project(center), spot = ([lat, lon]) => to({ lat, lon }), kept = join(folder, "bridges");

@@ -134,8 +134,8 @@ export function dug(land: Ground, { streams, lakes, bridges }: Water): Ground {
 export const ISLE = 1.3;
 export const onBridge = (b: Bridge, x: number, z: number, room = 0) => { const dx = x - b.x, dz = z - b.z, along = dx * b.ux + dz * b.uz; return along > -b.back - room && along < b.ahead + room && Math.abs(dz * b.ux - dx * b.uz) < b.half + room; };
 
-/** Cuts an outline into squares of a grid that starts at `from`, each with its own corners, so the inside of a lake has points too. `halves` cuts each square once more, along the line the ground is folded on. */
-export function squared(ring: Spot[], size: number, from = 0, halves = false): Spot[][] {
+/** Cuts an outline into squares of a grid that starts at `from`, each with its own corners, so the inside of a lake has points too. `halves` cuts each square once more, along the line the ground is folded on, and `cuts` says how often one is cut in half on each side before that, by its place from the west and the north. */
+export function squared(ring: Spot[], size: number, from = 0, halves = false, cuts?: (i: number, j: number) => number): Spot[][] {
   const [a, b, c, d] = boxOf(ring), out: Spot[][] = [];
   /** Keeps what lies where `side` isn't negative. */
   const clip = (poly: Spot[], side: (p: Spot) => number) => {
@@ -147,14 +147,21 @@ export function squared(ring: Spot[], size: number, from = 0, halves = false): S
     }
     return kept;
   };
+  const lay = (piece: Spot[], x: number, z: number, wide: number, deep: number) => {
+    if (piece.length < 3) return;
+    if (deep) {
+      const half = wide / 2, east = x + half, south = z + half;
+      for (const [row, top] of [[clip(piece, ([, v]) => south - v), z], [clip(piece, ([, v]) => v - south), south]] as const) { lay(clip(row, ([u]) => east - u), x, top, half, deep - 1); lay(clip(row, ([u]) => u - east), east, top, half, deep - 1); }
+      return;
+    }
+    const fold = ([u, v]: Spot) => u - x + v - z - wide;
+    for (const part of halves ? [clip(piece, fold), clip(piece, (p) => -fold(p))] : [piece]) if (part.length > 2) out.push(part);
+  };
   const first = (v: number) => from + Math.floor((v - from) / size) * size;
   for (let x = first(a); x < c; x += size) {
     const strip = clip(clip(ring, ([u]) => u - x), ([u]) => x + size - u);
     if (strip.length < 3) continue;
-    for (let z = first(b); z < d; z += size) {
-      const cell = clip(clip(strip, ([, v]) => v - z), ([, v]) => z + size - v), fold = ([u, v]: Spot) => u - x + v - z - size;
-      for (const part of halves ? [clip(cell, fold), clip(cell, (p) => -fold(p))] : [cell]) if (part.length > 2) out.push(part);
-    }
+    for (let z = first(b); z < d; z += size) lay(clip(clip(strip, ([, v]) => v - z), ([, v]) => z + size - v), x, z, size, cuts?.(Math.round((x - from) / size), Math.round((z - from) / size)) ?? 0);
   }
   return out;
 }

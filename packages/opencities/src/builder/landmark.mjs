@@ -50,11 +50,7 @@ export async function addLandmark(folder, file, o, say = () => {}) {
   const bad = checkModel(model, `${id}.json`, { center: place.center, reach: scene.reach, outlines, low: lowestOf(scene.hills) });
   if (bad.length) throw new Error(bad.join("\n"));
   const { full, small, faces: count } = await packNear(s, pictures);
-  for (const f of ["models", "near"]) mkdirSync(join(folder, f), { recursive: true });
-  writeFileSync(join(folder, "near", `${id}.bin`), full);
-  writeFileSync(join(folder, "near", `${id}-small.bin`), small);
-  saveModel(folder, model);
-  writeFileSync(join(folder, "scene.json"), JSON.stringify(addToScene(scene, model, place.center, hillsIn(folder, scene))));
+  putModel(folder, scene, model, { full, small }, place.center, hillsIn(folder, scene));
   // The map often names only one part of a landmark, or gives the height of its lowest roof.
   const known = (facts[o.building] = { ...facts[o.building], name: o.name }), height = known.height;
   if (height && Math.abs(height - box.high[1]) > box.high[1] * 0.1) delete known.height;
@@ -64,5 +60,15 @@ export async function addLandmark(folder, file, o, say = () => {}) {
   if (height && Math.abs(height - box.high[1]) > height * 0.1) say(`The map says it is ${height} meters tall. Check which is right, and use --scale if the model isn't in meters.`);
   say(`The detailed version has ${count.toLocaleString("en")} triangles and downloads ${Math.round(full.length / 1024)} KB up close, or ${Math.round(small.length / 1024)} KB on a phone.`);
   return model;
+}
+/** Writes a finished model: its light shape, what loads up close, and its place in the scene. Returns the new scene. `hills` is the ground it stands on, from `hillsIn`. */
+export function putModel(folder, scene, model, { full, small }, center, hills) {
+  for (const f of ["models", "near"]) mkdirSync(join(folder, f), { recursive: true });
+  writeFileSync(join(folder, "near", `${model.id}.bin`), full);
+  writeFileSync(join(folder, "near", `${model.id}-small.bin`), small);
+  saveModel(folder, model);
+  const out = addToScene(scene, model, center, hills);
+  writeFileSync(join(folder, "scene.json"), JSON.stringify(out));
+  return out;
 }
 export function saveModel(folder, { corners, faces, ...rest }) { writeFileSync(join(folder, "models", `${rest.id}.json`), `${JSON.stringify(rest, null, 2).slice(0, -2)},\n  "corners": ${JSON.stringify(corners)},\n  "faces": ${JSON.stringify(faces)}\n}\n`); }

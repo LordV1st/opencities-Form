@@ -5,7 +5,7 @@ import { CLEARANCE, openings, WALL_HALF, type Tunnel } from "./tunnel.ts";
 import { cornersOf } from "./corners.ts";
 import { picture } from "./detail.ts";
 import { type Fine, finerOf } from "./fine.ts";
-import type { Relief } from "./relief.ts";
+import { flat, heightsIn, type Relief } from "./relief.ts";
 import { reliefPatches } from "./relief-patches.ts";
 import { beyondFragment, LIGHT, terrainFragment, terrainVertex } from "./shaders.ts";
 import { PATCH_CELLS, terrainChunks, terrainGrid, terrainPatches } from "./terrain.ts";
@@ -25,11 +25,6 @@ export function groundOf(hills?: Hills): Ground {
   if (!hills) return FLAT;
   if (hills.relief) return hills.pits?.length ? sunk(hills.relief.ground, hills.pits) : hills.relief.ground;
   const { half, across } = hills, up = heightsOf(hills), cell = (2 * half) / (across - 1), finer = hills.fine ? finerFor(hills) : null, n = hills.fine?.across ?? 1;
-  /** Two flat triangles in a square, the same ones the ground is drawn with, so nothing floats or sinks. */
-  const flat = (list: Float32Array, at: number, row: number, u: number, v: number) => {
-    const a = list[at], b = list[at + 1], d = list[at + row], e = list[at + row + 1];
-    return u + v <= 1 ? a + (b - a) * u + (d - a) * v : e + (d - e) * (1 - u) + (b - e) * (1 - v);
-  };
   const plain: Ground = (x, z) => {
     const c = Math.min(across - 1.001, Math.max(0, (x + half) / cell)), r = Math.min(across - 1.001, Math.max(0, (z + half) / cell));
     const i = Math.floor(c), j = Math.floor(r), u = c - i, v = r - j, at = j * across + i;
@@ -48,12 +43,7 @@ const kept = new WeakMap<Hills, Float32Array>();
 function heightsOf(hills: Hills) {
   if (hills.relief) return hills.relief.up;
   let up = kept.get(hills);
-  if (!up) {
-    const { steps } = hills;
-    up = new Float32Array(steps.length);
-    for (let i = 0, sum = 0; i < up.length; i++) up[i] = (sum += steps[i]) / 10;
-    kept.set(hills, up);
-  }
+  if (!up) kept.set(hills, (up = heightsIn(hills)));
   return up;
 }
 

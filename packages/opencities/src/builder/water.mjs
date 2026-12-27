@@ -330,10 +330,9 @@ export function filled({ streams, lakes }, { half, across, fine }) {
 
 /** How the scan is cut into tiles, and one of them as red, green and blue, or null where there is none. */
 export const SCAN = { zoom: ZOOM, size: SIZE };
-export async function scanTile(x, y) {
-  const b = await getBytes(`${TILES}/${ZOOM}/${x}/${y}.webp`, { timeout: 40_000 }).catch((e) => { if (/answered 404/.test(e.message)) return null; throw e; });
-  return b && sharp(b).removeAlpha().raw().toBuffer();
-}
+export const scanTile = async (x, y) => pixelsOf(await tileFile(`${x}/${y}`));
+const tileFile = (key) => getBytes(`${TILES}/${ZOOM}/${key}.webp`, { timeout: 40_000 }).catch((e) => { if (/answered 404/.test(e.message)) return null; throw e; });
+const pixelsOf = (b) => b && sharp(b).removeAlpha().raw().toBuffer();
 
 /** Reads the scan around a spot, and forgets what was read longest ago. */
 export function scanOf([lat0, lon0], zero, say = () => {}) {
@@ -346,9 +345,10 @@ export function scanOf([lat0, lon0], zero, say = () => {}) {
     const queue = [...want].filter((k) => !tiles.has(k));
     await Promise.all(Array.from({ length: 6 }, async () => {
       for (let k; (k = queue.pop()); ) {
-        const b = kept.get(k) ?? (await getBytes(`${TILES}/${ZOOM}/${k}.webp`, { timeout: 40_000 }).catch((e) => { if (/answered 404/.test(e.message)) { missing++; return null; } throw e; }));
+        const b = kept.get(k) ?? (await tileFile(k));
+        if (!b) missing++;
         kept.set(k, b);
-        tiles.set(k, b && (await sharp(b).removeAlpha().raw().toBuffer()));
+        tiles.set(k, await pixelsOf(b));
       }
     }));
     for (const k of tiles.keys()) if (tiles.size > Math.max(200, want.size)) { if (!want.has(k)) tiles.delete(k); } else break;

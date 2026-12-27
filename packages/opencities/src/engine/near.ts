@@ -4,7 +4,7 @@ import type { Part } from "./parts.ts";
 import { nearFragment, nearShade, nearVertex } from "./near-shaders.ts";
 
 /** What the city offers a detailed landmark: its light, and a way to put the plain shape away while the detailed one shows. */
-export type Host = { scene: THREE.Scene; small: boolean; skin: { defines: Record<string, number>; uniforms: Record<string, THREE.IUniform> }; swap: (index: number, detailed: boolean) => void; /** Shows a building's sections in place of its simple version, and returns how to put that back. */ sections: (index: number, parts: Part[], known: number) => () => void };
+export type Host = { scene: THREE.Scene; small: boolean; skin: { defines: Record<string, number>; uniforms: Record<string, THREE.IUniform> }; swap: (index: number, detailed: boolean) => void; /** Shows a building's sections in place of its simple version, and returns how to put that back. */ sections: (index: number, parts: Part[], known: number) => () => void; /** Draws the shadows of the whole city again. */ shade: () => void };
 export type Spot = { index: number; name: string; /** Its own spot in the scene. */ at: THREE.Vector3; box: THREE.Box3; /** A building made of sections, which are drawn like the rest of the city. */ sections?: { get: (signal: AbortSignal) => Promise<Part[]>; triangles: number; known: number } };
 /** What detail takes on the graphics chip. */
 export type Cost = { triangles: number; bytes: number };
@@ -14,6 +14,8 @@ type Own = { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; shado
 
 /** Meters from a landmark where its detail starts to load, and where it is let go. */
 const NEAR = 560, GONE = 1000;
+/** Buildings open one after the other, and new shadows take a picture of the whole city from the sun. So they wait until the last one stands, but no longer than this, in milliseconds. */
+const SETTLED = 4000;
 
 /** How much detail may be open at once, on a phone and on a computer. The nearest buildings get it first. */
 export const ROOM = { small: { triangles: 140_000, bytes: 45e6 }, large: { triangles: 650_000, bytes: 250e6 } };
@@ -60,7 +62,7 @@ export function readNear(file: ArrayBuffer) {
 /** Swaps a landmark's plain shape for its detailed one while the view is close, one download at a time. `spots` may grow as more of the map arrives. */
 export function nearby(spots: Spot[], folder: string, host: Host, wake: () => void) {
   const shown = new Map<number, Shown>(), failed = new Set<number>(), eye = new THREE.Vector3(), device = host.small ? "small" : "large", costs = new Map<number, Cost>(), view = new THREE.Frustum();
-  let loading: { spot: Spot; stop: AbortController } | null = null, gone = false;
+  let loading: { spot: Spot; stop: AbortController } | null = null, gone = false, stale = 0;
   const away = (s: Spot) => s.box.distanceToPoint(eye);
   // A long building fills more of the screen, so its detail shows from farther away.
   const reach = (s: Spot) => NEAR + Math.max(...s.box.getSize(new THREE.Vector3()).toArray()) * 0.25;
@@ -70,6 +72,7 @@ export function nearby(spots: Spot[], folder: string, host: Host, wake: () => vo
   const drop = (s: Shown) => {
     s.away();
     shown.delete(s.spot.index);
+    if (!s.own) stale ||= performance.now();
   };
 
   const costOf = (s: Spot): Cost => costs.get(s.index) ?? (s.sections ? { triangles: s.sections.triangles, bytes: s.sections.triangles * 130 } : GUESS[device]);
@@ -88,7 +91,7 @@ export function nearby(spots: Spot[], folder: string, host: Host, wake: () => vo
         const parts = await spot.sections.get(stop.signal);
         if (gone || stop.signal.aborted || !fits(spot)) return;
         shown.set(spot.index, { spot, cost: costOf(spot), away: host.sections(spot.index, parts, spot.sections.known) });
-        wake();
+        stale ||= performance.now();
         return;
       }
       const r = await fetch(`${folder}/${spot.name}${host.small ? "-small" : ""}.bin`, { signal: stop.signal });
@@ -122,11 +125,13 @@ export function nearby(spots: Spot[], folder: string, host: Host, wake: () => vo
       host.scene.add(mesh);
       shown.set(spot.index, { spot, cost: costOf(spot), own: { mesh, shadow, sun: new THREE.Vector3() }, away() { host.swap(spot.index, false); host.scene.remove(mesh); for (const o of [g, material, sheet, blank, shadow]) o.dispose(); } });
       host.swap(spot.index, true);
-      wake();
     } catch {
       // The plain shape stays.
       if (!stop.signal.aborted) failed.add(spot.index);
-    } finally { if (loading?.stop === stop) loading = null; }
+    } finally {
+      if (loading?.stop === stop) loading = null;
+      if (!gone) wake();
+    }
   };
 
   const shade = new THREE.ShaderMaterial({ vertexShader: nearVertex, fragmentShader: nearShade, side: THREE.DoubleSide, uniforms: { uSheet: { value: null }, uSpots: { value: [] } } });
@@ -162,6 +167,7 @@ export function nearby(spots: Spot[], folder: string, host: Host, wake: () => vo
         // The first one that fits. A light one may fit where a heavy one has to wait.
         for (const next of spots.filter((s) => !shown.has(s.index) && !failed.has(s.index) && away(s) < reach(s)).sort((a, b) => order(a) - order(b))) if (fits(next)) { void load(next); break; }
       }
+      if (stale && (!loading || performance.now() - stale > SETTLED)) { stale = 0; host.shade(); }
       const sun = host.skin.uniforms.uSun.value as THREE.Vector3;
       for (const { spot, own } of shown.values()) if (own && !own.sun.equals(sun)) cast(renderer, spot, own, sun);
     },

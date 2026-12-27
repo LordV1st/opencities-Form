@@ -11,6 +11,7 @@ import { LANGUAGES } from "./builder/languages.mjs";
 import { NORTHMOST } from "./engine/grid.ts";
 import { PARKED } from "./engine/parked-cars.ts";
 import { EDGES } from "./engine/pit.ts";
+import { LOOKS as POST_LOOKS, MAKES } from "./engine/charging-models.ts";
 import { numbersOf } from "./engine/heights.ts";
 import { DEEPEST, middlesIn, stampOf } from "./engine/relief.ts";
 import { fingerprint } from "./engine/road-facts.ts";
@@ -438,9 +439,9 @@ export function checkRelief(r, hills) {
 
 /** `parked-cars.json` holds the cars that an aerial photo shows on parking lots, one after the other. */
 export function checkParkedCars(b, { reach, sources = [] }) {
-  const bad = credited(b, sources), far = reach * 10, whole = (v, low, high) => Number.isInteger(v) && v >= low && v <= high, color = (c) => /^#[0-9a-f]{6}$/.test(c);
+  const bad = credited(b, sources), far = reach * 10;
   if (day(b.read)) bad.push('needs the day the photo was "read"');
-  if (![b.paints, b.grounds].every((l) => Array.isArray(l) && l.length && l.every(color)) || !Array.isArray(b.cars)) return [...bad, 'needs its "paints" and "grounds" as colors such as "#e9eae8", and its "cars"'];
+  if (![b.paints, b.grounds].every((l) => Array.isArray(l) && l.length && l.every((c) => HEX.test(c))) || !Array.isArray(b.cars)) return [...bad, 'needs its "paints" and "grounds" as colors such as "#e9eae8", and its "cars"'];
   let x = 0, y = 0;
   b.cars.forEach((c, i) => {
     const [kind, east, north, turn, size, paint, ground, shade, coarse = 1] = c;
@@ -542,8 +543,6 @@ export function checkTrails(b, { center, reach, sources = [] }) {
   return bad;
 }
 
-/** The makes of charging posts and the looks that the viewer can draw, as in `engine/charging-models.ts`. The tests compare them. */
-export const CHARGERS = ["hyc150", "hyc300", "hyc50", "ionity", "terra53", "duo", "cito", "estation", "wirelane", "emh3", "cp4300", "chargepost"], CHARGER_LOOKS = ["erenja", "mer", "enbw", "westfalen", "wall"];
 /** `charging.json` holds the public charging stations of a place. The register it comes from can name private people, so every operator was looked at by hand in `charging-spots.json`. */
 export function checkCharging(b, { center, reach, sources = [] }) {
   const again = 'Run "npm run charging" again', { to } = project(center), bad = credited(b, sources), seen = new Set(), numbers = new Set(), real = (v) => DAY.test(v ?? "") && !Number.isNaN(Date.parse(v));
@@ -559,7 +558,7 @@ export function checkCharging(b, { center, reach, sources = [] }) {
     if (s?.since !== undefined && !real(s.since)) bad.push(`${name} needs a day in "since", or none. ${again}`);
     if (!s?.posts?.length) { bad.push(`${name} needs at least one of "posts"`); continue; }
     for (const p of s.posts) if (!spot(p.at) || to({ lat: p.at[0], lon: p.at[1] }).some((v) => Math.abs(v) / 2 > reach) || !(p.facing >= 0 && p.facing < 360) || !p.points?.length) bad.push(`${name} needs posts on the map, each with a compass direction in "facing" and its "points"`);
-    for (const p of s.posts) if ((p.model !== undefined && !CHARGERS.includes(p.model)) || (p.look !== undefined && !CHARGER_LOOKS.includes(p.look)) || (p.device !== undefined && !text(p.device?.name, 60)) || (p.model && !p.device)) bad.push(`${name} needs a "model" and a "look" that the viewer can draw, and the name of the "device", or none of them. Correct charging-spots.json. ${again}`);
+    for (const p of s.posts) if ((p.model !== undefined && !Object.hasOwn(MAKES, p.model)) || (p.look !== undefined && !POST_LOOKS.includes(p.look)) || (p.device !== undefined && !text(p.device?.name, 60)) || (p.model && !p.device)) bad.push(`${name} needs a "model" and a "look" that the viewer can draw, and the name of the "device", or none of them. Correct charging-spots.json. ${again}`);
     for (const p of [...s.posts.flatMap((q) => q.points ?? []), ...(s.loose ?? [])]) {
       if (!(p.kw > 0 && p.kw <= 1500) || !p.plugs?.length || !p.plugs.every((g) => ["Typ 2", "CCS", "CHAdeMO", "Schuko"].includes(g))) bad.push(`${name} needs the power, "kw", and the "plugs" of each point. ${again}`);
       if (p.live !== undefined && (!/^[A-Z0-9-]{5,40}$/.test(p.live) || numbers.has(p.live))) bad.push(`${name} has the number ${p.live} twice, or in another form. ${again}`);

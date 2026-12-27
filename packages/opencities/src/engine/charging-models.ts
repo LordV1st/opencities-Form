@@ -65,7 +65,7 @@ function hypercharger(W: number): Make {
         list.push([box(0.26, 0.1, 0.5, 0, 2.3, 0.05), "#2f3337"], [box(0.3, 0.02, 0.54, 0, 2.355, 0.05), "#25282b"]);
         for (const s of cables.length > 1 ? [-1, 1] : [1]) list.push([box(W / 2 + 0.16, 0.07, 0.05, s * (W / 4 + 0.13), 2.3, 0.36 - 0.05 * s), "#2f3337"], [box(0.07, 0.05, 0.12, s * (W / 2 + 0.22), 2.265, 0.34 - 0.05 * s), RUBBER]);
         if (W > 0.5) list.push([box(0.32, 0.14, 0.34, 0, 2.35, -0.1), "#2a2d31"]);
-      } else list.push(box2(0.18, 0.05, 0.3, 0, 2.33, "#2a2d31"), box2(0.1, 0.08, 0.1, 0, 2.27, "#2a2d31"));
+      } else list.push([box(0.18, 0.05, 0.3, 0, 2.33, 0), "#2a2d31"], [box(0.1, 0.08, 0.1, 0, 2.27, 0), "#2a2d31"]);
       if (look === "mer") list.push(...red(-W / 2 - 0.2, 0.62), ...red(W / 2 + 0.2, 0.62));
       if (look === "westfalen") list.push(...red(-W / 2 - 0.14, 0.72, 0.95));
       if (look === "enbw") for (const z of [-0.55, 0.62]) list.push(...yellow(-W / 2 - 0.4, z));
@@ -73,7 +73,6 @@ function hypercharger(W: number): Make {
     },
   };
 }
-const box2 = (w: number, h: number, d: number, x: number, y: number, color: string): Piece => [box(w, h, d, x, y, 0), color];
 
 /** alpitronic hypercharger HYC50 on its stand: a slab of black glass with a narrow screen and a cable on each side that a spring holds up. */
 const hyc50: Make = {
@@ -100,14 +99,14 @@ const ionity: Make = {
   size: [0.72, 0.5, 2.6],
   build(points) {
     const many = points.length, violet = ["#4b2a8c", "#6b2a90", "#8d2790", "#b0238b", "#cf1f86", "#e0218a"], taper = (y: number) => 0.88 + 0.12 * ((y - 0.2) / 1.95), z = 0.25;
-    const bird = (y: number): Piece[] => [[flat([[0, -0.1], [0.03, -0.02], [0.09, 0.02], [0.17, 0.015], [0.27, 0.035], [0.17, 0.05], [0.07, 0.065], [0.015, 0.05], [-0.01, 0.085], [-0.035, 0.045], [-0.09, 0.06], [-0.18, 0.075], [-0.28, 0.06], [-0.18, 0.045], [-0.1, 0.015], [-0.045, -0.02]].map(([x, h]) => [x, y + h]), z + 0.005), "#e0218a"]];
+    const bird = (): Piece[] => [[flat([[0, -0.1], [0.03, -0.02], [0.09, 0.02], [0.17, 0.015], [0.27, 0.035], [0.17, 0.05], [0.07, 0.065], [0.015, 0.05], [-0.01, 0.085], [-0.035, 0.045], [-0.09, 0.06], [-0.18, 0.075], [-0.28, 0.06], [-0.18, 0.045], [-0.1, 0.015], [-0.045, -0.02]].map(([x, h]) => [x, 1.88 + h]), z + 0.005), "#e0218a"]];
     const body: Piece[] = [
-      [block(0.72, 0.5, 0.2, 2.15, 0.03), "#f0f2f2"], front(0.004, 0.2, 2.15, z + 0.002, "#b9bfc2", undefined, 0.03), ...bird(1.88),
+      [block(0.72, 0.5, 0.2, 2.15, 0.03), "#f0f2f2"], front(0.004, 0.2, 2.15, z + 0.002, "#b9bfc2", undefined, 0.03), ...bird(),
       [plate(0.135, 0.64, 0.02, 0.06, 0, 1.31, z + 0.012), GLASS, PART.glass], [plate(0.1, 0.17, 0.006, 0.02, 0, 1.2, z + 0.016), "#2b3034"], front(0.07, 1.4, 1.54, z + 0.016, "#ffffff", PART.screen), lamp(plate(0.05, 0.008, 0.004, 0.002, 0, 1.36, z + 0.016), many, 0), ...plug(0, 1.06, z + 0.004, kindOf(points[0]), null),
       ...word("IONITY", 0.115, -0.21, 0.58, z + 0.005, violet, true), front(0.09, 0.98, 1.05, z + 0.005, "#2c4fa3", undefined, -0.18), front(0.07, 0.84, 0.96, z + 0.005, "#d5d9db", undefined, -0.18),
     ];
     for (const s of [-1, 1]) body.push(...flank(s, 0.365, word("IONITY", 0.1, 0.12, 1.82, 0, violet, true)));
-    body.push(...put([...bird(1.88), ...louvres(0.32, 0.72, 1.68, z + 0.016, "#e4e7e8", 0.05, 0.012), ...word("IONITY", 0.1, 0.27, 1.45, z + 0.005, violet, true)], 0, 0, 0, Math.PI));
+    body.push(...put([...bird(), ...louvres(0.32, 0.72, 1.68, z + 0.016, "#e4e7e8", 0.05, 0.012), ...word("IONITY", 0.1, 0.27, 1.45, z + 0.005, violet, true)], 0, 0, 0, Math.PI));
     const list: Piece[] = [[block(0.6, 0.42, -0.25, 0.21, 0.02), "#4a4f52"], [block(0.86, 0.66, -0.25, 0.02, 0.02), CONCRETE], ...bend(body, (p) => { p.x *= taper(p.y); p.z *= taper(p.y); })];
     // The ring lies flat over the post and lifts its front edge. Two dark struts carry it from behind.
     const ring = [[frame(0.82, 0.52, 0.035, 0.06, 0.075, 0, 0, 0), "#42474a"] as Piece, lamp(frame(0.824, 0.524, 0.022, 0.06, 0.06, 0, 0, 0.022), many)];
@@ -129,7 +128,7 @@ const terra53: Make = {
     list.push([prism(plan(1.06), -0.25, 0.14), "#8d9396"], [prism(plan(1), 0.14, 1.84), "#e9ecec"], [prism(plan(1.03), 1.84, 1.9), "#9ba1a4"], [box(0.54, 1.7, 0.06, 0, 0.99, -0.36), "#9ba1a4"]);
     for (const s of [-1, 1]) {
       const dots: Piece[] = [[plate(0.44, 1.38, 0.006, 0.006, 0, 0.92, 0.004), blue], [plate(0.31, 1.02, 0.006, 0.004, 0, 0.84, 0.008), "#a9afb2"], ...louvres(0.29, 0.36, 1.32, 0.018, "#b9bfc1", 0.04, 0.006), [plate(0.13, 0.19, 0.012, 0.01, s < 0 ? 0.15 : -0.15, 1.52, 0.01), "#dfe3e4"]];
-      if (look === "enbw") dots.push(...word("EnBW", 0.055, -s * -0.02, 1.72, 0.004, "#26337f"));
+      if (look === "enbw") dots.push(...word("EnBW", 0.055, s * 0.02, 1.72, 0.004, "#26337f"));
       list.push(...put(flank(s, w, dots), 0, 0, -0.06));
     }
     list.push([plate(0.27, 1.45, 0.006, 0.006, 0, 0.92, d + 0.004), blue], [plate(0.18, 0.2, 0.012, 0.01, 0.01, 1.4, d + 0.01), "#e1e5e6"], front(0.14, 1.33, 1.46, d + 0.014, "#ffffff", PART.screen, 0.01), [disc(0.022, 0.05, -0.085, 1.22, d + 0.02), "#c3211b"], [plate(0.1, 0.09, 0.012, 0.006, 0.05, 1.21, d + 0.012), "#3d454a"], [plate(0.26, 0.26, 0.05, 0.01, 0, 0.98, d + 0.014), "#23272a"], [box(0.27, 0.03, 0.09, 0, 1.115, d + 0.03), "#c9ced0"]);
@@ -166,9 +165,8 @@ const cito: Make = {
     const green = "#4db56a";
     points.forEach((p, i) => {
       if (kindOf(p) === "socket") { list.push(...flank(-1, w, [...socket(-0.03, 0.98, 0.004, lamp(frame(0.12, 0.12, 0.012, 0.02, 0.014, -0.03, 0.98, 0.006), many, i), 0.04)])); return; }
-      const x = 0;
-      list.push([frame(0.12, 0.16, 0.014, 0.02, 0.012, x, 0.84, d + 0.018), green], lamp(plate(0.05, 0.012, 0.004, 0.003, x, 0.95, d + 0.01), many, i), ...plug(x, 0.84, d + 0.008, kindOf(p), null));
-      list.push([new THREE.CylinderGeometry(0.02, 0.024, 0.06, 8).rotateZ(Math.PI / 2).translate(w + 0.02, 1.38, 0), RUBBER], hose([[w + 0.03, 1.38, 0], [w + 0.08, 1.28, 0.02], [w + 0.13, 0.8, 0.06], [w + 0.16, 0.3, 0.12], [w + 0.02, 0.12, 0.24], [0.16, 0.2, 0.34], [0.03, 0.5, 0.33], grip(x, 0.84, d + 0.008)], 0.016));
+      list.push([frame(0.12, 0.16, 0.014, 0.02, 0.012, 0, 0.84, d + 0.018), green], lamp(plate(0.05, 0.012, 0.004, 0.003, 0, 0.95, d + 0.01), many, i), ...plug(0, 0.84, d + 0.008, kindOf(p), null));
+      list.push([new THREE.CylinderGeometry(0.02, 0.024, 0.06, 8).rotateZ(Math.PI / 2).translate(w + 0.02, 1.38, 0), RUBBER], hose([[w + 0.03, 1.38, 0], [w + 0.08, 1.28, 0.02], [w + 0.13, 0.8, 0.06], [w + 0.16, 0.3, 0.12], [w + 0.02, 0.12, 0.24], [0.16, 0.2, 0.34], [0.03, 0.5, 0.33], grip(0, 0.84, d + 0.008)], 0.016));
     });
     return list;
   },

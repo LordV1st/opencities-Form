@@ -1,4 +1,6 @@
 // Landmarks contributed as small 3D models, which take the place of their plain blocks.
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { boxOf, inside } from "./geo.mjs";
 
 /** Corners as [east, up, north] in decimeters from the model's own spot on the street. */
@@ -51,6 +53,8 @@ export function placeModel(m, center, ground) {
   const gates = m.gates?.map(({ width, height, ends }) => [width * 10, height * 10, ...ends.flatMap((at) => spotOf({ at }, center))].map(Math.round));
   return { ...standing(m, center, ground), ...(gates && { gates }) };
 }
+/** All contributed models of a scene, placed again after its ground has changed. */
+export const placedAgain = (folder, models, center, ground) => models.map((m) => { const file = join(folder, "models", `${m.name}.json`); return existsSync(file) ? placeModel(JSON.parse(readFileSync(file, "utf8")), center, ground) : m; });
 function standing(m, center, ground) {
   const [east, north] = spotOf(m, center), spot = [east / 5, north / 5];
   // A bridge's own road lies just under the map's, so the two never flicker.

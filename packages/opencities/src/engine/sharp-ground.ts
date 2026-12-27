@@ -133,6 +133,9 @@ export function sharpGround(base: string, { made, levels: plan }: SharpGround, s
     return again.some(Boolean);
   };
 
+  /** Whether everything that is painted over the photos is still what it was then. */
+  const same = (then: unknown[]) => [paving, lines, clear].every((part, i) => part === then[i]);
+
   type Want = ReturnType<typeof wanted>[number];
   const canvas = () => Object.assign(document.createElement("canvas"), { width: SHARP_TILE, height: SHARP_TILE });
   /** Paints the streets over the photo of one tile. */
@@ -168,7 +171,7 @@ export function sharpGround(base: string, { made, levels: plan }: SharpGround, s
       for (let next = wanted(); next.length && !gone; next = wanted()) {
         // The files after these start on their way too.
         for (const name of [...new Set(next.map((n) => n.name))].slice(0, AT_ONCE)) void file(name).catch(() => {});
-        const now = next.slice(0, TOGETHER), painted = paving, pictures = await Promise.all(now.map(picture));
+        const now = next.slice(0, TOGETHER), painted = [paving, lines, clear], pictures = await Promise.all(now.map(picture));
         if (gone) { pictures.forEach(free); return; }
         const failed = new Set<string>(), filled = new Map<Level, [number, Picture][]>();
         now.forEach((t, i) => {
@@ -178,7 +181,7 @@ export function sharpGround(base: string, { made, levels: plan }: SharpGround, s
           if (t.l.slots[slot] !== t.key) return;
           if (p && p.width === SHARP_TILE && p.height === SHARP_TILE) filled.set(t.l, [...(filled.get(t.l) ?? []), [slot, p]]);
           t.l.ready.add(t.key);
-          if (painted === paving) t.l.bare.delete(t.key); else t.l.bare.add(t.key);
+          if (same(painted)) t.l.bare.delete(t.key); else t.l.bare.add(t.key);
         });
         // The smaller versions of a level are made once for all of its new tiles.
         for (const [l, tiles] of filled) tiles.forEach(([slot, p], i) => {
@@ -208,7 +211,7 @@ export function sharpGround(base: string, { made, levels: plan }: SharpGround, s
       const before = [paving, lines, clear];
       missing = await streets();
       if (missing) askAgain(times + 1);
-      if (gone || [paving, lines, clear].every((part, i) => part === before[i])) return;
+      if (gone || same(before)) return;
       if (paving?.solid) floors.lay(paving, parking);
       for (const l of levels) l.bare = new Set(l.ready);
       void work();

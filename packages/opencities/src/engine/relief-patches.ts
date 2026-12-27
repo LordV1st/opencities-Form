@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { Ground } from "./hills.ts";
 import { DEEPEST, PARTS, type Relief } from "./relief.ts";
-import type { terrainGrid } from "./terrain.ts";
+import { distanceTo, type Point, type terrainGrid } from "./terrain.ts";
 
 /** How many of the ground's own squares a patch is wide. */
 const CELLS = 32, SIDE = CELLS * PARTS;
@@ -13,7 +13,6 @@ const FIRST = 40, PAUSE = 5;
 const REACH = [1100, 780], MOST = [25, 9];
 /** The widest piece of ground that has no more to show. */
 const LARGEST = 4 * CELLS;
-type Point = { x: number; z: number };
 type Box = [x0: number, z0: number, x1: number, z1: number];
 
 /**
@@ -122,7 +121,6 @@ export function reliefPatches(relief: Relief, material: THREE.ShaderMaterial, sm
     waiting.push(patch);
   };
   for (let z = 0; z < last; z += LARGEST) for (let x = 0; x < last; x += LARGEST) lay(x, z, LARGEST);
-  const away = ({ min, max }: THREE.Box3, { x, z }: Point) => Math.hypot(Math.max(min.x - x, 0, x - max.x), Math.max(min.z - z, 0, z - max.z));
   const drop = (p: (typeof patches)[number]) => { p.full?.dispose(); p.full = null; p.mesh.geometry = p.plain; };
   return {
     mesh,
@@ -131,7 +129,7 @@ export function reliefPatches(relief: Relief, material: THREE.ShaderMaterial, sm
       close = distance <= (close ? 2300 : 2000);
       const reach = Math.min(REACH[phone], 360 + distance / 2);
       // The ground that is looked at comes first, then what lies around the eye. A patch that is there stays a little longer.
-      const near = !close ? [] : patches.map((p) => ({ p, d: Math.min(away(p.box, target), away(p.box, eye) + 160) - (p.full ? 60 : 0) })).filter(({ d }) => d <= reach).sort((a, b) => a.d - b.d).slice(0, MOST[phone]);
+      const near = !close ? [] : patches.map((p) => ({ p, d: Math.min(distanceTo(p.box, target), distanceTo(p.box, eye) + 160) - (p.full ? 60 : 0) })).filter(({ d }) => d <= reach).sort((a, b) => a.d - b.d).slice(0, MOST[phone]);
       const wanted = new Set(near.map(({ p }) => p));
       for (const p of patches) if (p.full && !wanted.has(p)) drop(p);
       const since = performance.now();
@@ -143,7 +141,7 @@ export function reliefPatches(relief: Relief, material: THREE.ShaderMaterial, sm
         p.mesh.geometry = p.full;
       }
       if (!waiting.length) return;
-      const far = (p: (typeof patches)[number]) => Math.min(away(p.box, target), away(p.box, eye));
+      const far = (p: (typeof patches)[number]) => Math.min(distanceTo(p.box, target), distanceTo(p.box, eye));
       waiting.sort((a, b) => far(b) - far(a));
       while (waiting.length && performance.now() - since < pause) {
         const p = waiting.pop()!, plain = measured(shape(p.at, false));

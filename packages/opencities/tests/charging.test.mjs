@@ -3,7 +3,7 @@ import { test } from "node:test";
 import * as THREE from "three";
 import { numberOf } from "../src/builder/charging-feeds.mjs";
 import { pointsOf, registerOf, rowsOf, stationsOf } from "../src/builder/charging.mjs";
-import { CHARGER_LOOKS, CHARGERS, checkCharging } from "../src/check.mjs";
+import { checkCharging } from "../src/check.mjs";
 import { chargingOf } from "../src/engine/charging.ts";
 import { PART } from "../src/engine/charging-kit.ts";
 import { LOOKS, MAKES } from "../src/engine/charging-models.ts";
@@ -80,7 +80,6 @@ test("posts have their size, and the kind that fits their power", () => {
 });
 
 test("every make has its size, a light for each point, and lettering that lies on it", () => {
-  assert.deepEqual(Object.keys(MAKES), CHARGERS); assert.deepEqual([...LOOKS], CHARGER_LOOKS);
   const socket = { kw: 22, plugs: ["Typ 2"], socket: true }, ccs = { kw: 150, plugs: ["CCS"] }, old = { kw: 50, plugs: ["CHAdeMO"] };
   const sets = { hyc150: [[ccs], [ccs, ccs]], hyc300: [[ccs, ccs, old], [ccs, old, ccs, socket]], hyc50: [[ccs, ccs]], ionity: [[ccs]], terra53: [[{ kw: 43, plugs: ["Typ 2"] }, old, ccs]], cito: [[ccs, socket]], chargepost: [[ccs, ccs]] };
   for (const [model, make] of Object.entries(MAKES)) for (const points of sets[model] ?? [[socket], [socket, socket]]) for (const look of [undefined, ...LOOKS]) {

@@ -34,9 +34,8 @@ export const PARTS = 8;
 /** Most cuts: 2 ** 3 is `PARTS`. */
 export const DEEPEST = 3;
 
-type Own = Pick<Hills, "across" | "fine">;
 /** Squares whose finer ground was made for this map by hand, such as an embankment, keep it. Each has its own heights without the last row and column, in meters. */
-function handmade({ fine }: Own) {
+export function handmade({ fine }: Pick<Hills, "fine">) {
   const out = new Map<number, Float32Array>();
   if (fine?.across !== PARTS) return out;
   let square = 0, sum = 0, s = 0;
@@ -48,7 +47,7 @@ function handmade({ fine }: Own) {
  * Works out the heights of all squares, a row at a time. `codes` says for each cut how many times `unit` the middles are off their guess. Reading a file and writing one go through here, so both guess the same: whoever writes one passes empty lists and `wanted`, which gives those numbers for a guess, the square and the place in it, counted in the finest squares.
  */
 export function* grow({ half, across, fine }: Hills, up: Float32Array, asked: Uint8Array, unit: number, codes: (Int16Array | number[])[], wanted?: (guess: number, square: number, a: number, b: number) => number): Generator<void, Relief> {
-  const own = handmade({ across, fine }), cuts = asked.slice(), first = new Int32Array(across * across), W = PARTS + 1, last = across - 1;
+  const own = handmade({ fine }), cuts = asked.slice(), first = new Int32Array(across * across), W = PARTS + 1, last = across - 1;
   for (const k of own.keys()) cuts[k] = DEEPEST;
   let size = 0, highest = 1;
   for (let k = 0; k < cuts.length; k++) { first[k] = size; if (cuts[k]) size += (2 ** cuts[k] + 1) ** 2; highest = Math.max(highest, Math.abs(up[k])); }
@@ -97,15 +96,15 @@ export function* grow({ half, across, fine }: Hills, up: Float32Array, asked: Ui
   return { half, across, up, cuts, first, fine: list, per, ...lookup(half, across, up, cuts, first, list, per) };
 }
 
+/** Two flat triangles in a square, the same ones the ground is drawn with, so nothing floats or sinks. */
+export function flat(from: ArrayLike<number>, at: number, row: number, u: number, v: number) {
+  const b = from[at + 1], d = from[at + row];
+  if (u + v <= 1) { const a = from[at]; return a + (b - a) * u + (d - a) * v; }
+  const e = from[at + row + 1];
+  return e + (d - e) * (1 - u) + (b - e) * (1 - v);
+}
 function lookup(half: number, across: number, up: Float32Array, cuts: Uint8Array, first: Int32Array, list: Int16Array, per: number): Pick<Relief, "ground" | "at"> {
   const cell = (2 * half) / (across - 1), most = across - 1.001, last = across - 2;
-  /** Two flat triangles in a square, the same ones the ground is drawn with, so nothing floats or sinks. */
-  const flat = (from: ArrayLike<number>, at: number, row: number, u: number, v: number) => {
-    const b = from[at + 1], d = from[at + row];
-    if (u + v <= 1) { const a = from[at]; return a + (b - a) * u + (d - a) * v; }
-    const e = from[at + row + 1];
-    return e + (d - e) * (1 - u) + (b - e) * (1 - v);
-  };
   const inside = (i: number, j: number, u: number, v: number) => {
     const k = j * across + i, deep = cuts[k];
     if (!deep) return flat(up, k, across, u, v);
@@ -122,7 +121,7 @@ function lookup(half: number, across: number, up: Float32Array, cuts: Uint8Array
 }
 
 /** The corners of the ground's own squares, in meters. */
-export function cornersOf({ steps }: Pick<Hills, "steps">) {
+export function heightsIn({ steps }: Pick<Hills, "steps">) {
   const up = new Float32Array(steps.length);
   let sum = 0;
   for (let i = 0; i < steps.length; i++) up[i] = (sum += steps[i]) / 10;
@@ -135,6 +134,8 @@ export function stampOf({ across, steps, fine }: Pick<Hills, "across" | "steps" 
   for (const list of [steps, fine?.squares ?? [], fine?.steps ?? []]) for (const v of list) stamp = (Math.imul(stamp, 31) + v) | 0;
   return stamp >>> 0;
 }
+/** How often a square of the ground is cut, by its place from the west and the north. */
+export const cutsOf = (relief?: Pick<Relief, "across" | "cuts">) => relief && ((i: number, j: number) => relief.cuts[j * relief.across + i] ?? 0);
 /** How many numbers a file has to hold for each cut. */
 export function middlesIn(across: number, cuts: ArrayLike<number>) {
   const out = Array<number>(DEEPEST).fill(0);
@@ -147,7 +148,7 @@ export function middlesIn(across: number, cuts: ArrayLike<number>) {
 
 /** Reads the file a row at a time. */
 function* rowsOf(hills: Hills, file: ReliefFile): Generator<void, Relief> {
-  const up = cornersOf(hills), cuts = Uint8Array.from(numbersOf(file.cuts)), unit = file.unit / 100, corners = numbersOf(file.corners);
+  const up = heightsIn(hills), cuts = Uint8Array.from(numbersOf(file.cuts)), unit = file.unit / 100, corners = numbersOf(file.corners);
   for (let k = 0; k < cuts.length; k++) up[k] += corners[k] * unit;
   return yield* grow(hills, up, cuts, unit, file.middles.map(numbersOf));
 }

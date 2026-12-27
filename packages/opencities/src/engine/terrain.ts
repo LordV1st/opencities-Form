@@ -6,7 +6,7 @@ const COARSE_STEP = 4;
 const MAX_FINE = 9;
 
 type Bounds = { x0: number; z0: number; x1: number; z1: number };
-type Point = { x: number; z: number };
+export type Point = { x: number; z: number };
 
 const geometryOf = (positions: Float32Array, normals: Float32Array, indices: Uint16Array | Uint32Array) =>
   new THREE.BufferGeometry()
@@ -150,7 +150,7 @@ export function terrainGrid({ half, across, fine }: Hills, heights: Float32Array
   return { exact, coarse, plain };
 }
 
-function distanceTo({ min, max }: THREE.Box3, { x, z }: Point) {
+export function distanceTo({ min, max }: THREE.Box3, { x, z }: Point) {
   return Math.hypot(Math.max(min.x - x, 0, x - max.x), Math.max(min.z - z, 0, z - max.z));
 }
 

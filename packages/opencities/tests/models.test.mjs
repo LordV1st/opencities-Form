@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import { groundFrom, knownBridges } from "../src/builder/bridges.mjs";
 import { project, simplify } from "../src/builder/geo.mjs";
-import { cornersOf, coverOf, heightsAlong, heldBy, isOpen, placeModel, replacedBy, roadsOver } from "../src/builder/models.mjs";
+import { cornersOf, coverOf, heightsAlong, heldBy, isOpen, placedAgain, placeModel, replacedBy, roadsOver } from "../src/builder/models.mjs";
 import { layOut, levels } from "../src/builder/roads.mjs";
 import { buildScene } from "../src/builder/scene.mjs";
 import { clipLine } from "../src/builder/shapes.mjs";
@@ -108,6 +111,12 @@ test("a model stands on the ground", () => {
   assert.equal(Math.max(...up), 420);
   assert.ok(Math.min(...up) <= 120);
   assert.equal(groundFrom(null)([0, 0]), 0);
+});
+
+test("models are placed again on new ground in the same order, and one without a file stays", () => {
+  const folder = mkdtempSync(join(tmpdir(), "models-")), low = placeModel(model, center, () => 12), built = { name: "a-bridge", corners: [1, 2, 3] };
+  mkdirSync(join(folder, "models")); writeFileSync(join(folder, "models", `${low.name}.json`), JSON.stringify(model));
+  assert.deepEqual(placedAgain(folder, [built, low], center, () => 14), [built, placeModel(model, center, () => 14)]);
 });
 
 test("a road runs level through the towers of a contributed bridge", () => {

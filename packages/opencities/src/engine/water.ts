@@ -93,10 +93,12 @@ function fillStream(out: Shape, land: Ground, { kind, cuts }: Stream, from: numb
 
 /** Squares that touch share their corners. */
 const shared = (add: (x: number, z: number) => number) => { const known = new Map<string, number>(); return ([x, z]: Spot) => { const k = `${Math.round(x * 100)},${Math.round(z * 100)}`; let at = known.get(k); if (at === undefined) known.set(k, (at = add(x, z))); return at; }; };
-/** `grid` is where the ground's own squares start and how wide they are, so the opening lies exactly on its triangles. */
-function openLake(out: Shape, land: Ground, { top }: Lake, grid: [start: number, size: number]) {
+/** Where the ground's own squares start, how wide they are in meters, and how often each is cut into finer ones. */
+type Grid = { from: number; size: number; cuts?: (i: number, j: number) => number };
+/** The opening lies exactly on the ground's triangles. */
+function openLake(out: Shape, land: Ground, { top }: Lake, { from, size, cuts }: Grid) {
   const corner = shared((x, z) => out.add({ position: [x, land(x, z), z] }));
-  for (const cell of squared(top, grid[1], grid[0], true)) { const at = cell.map(corner); for (const t of fan(cell)) out.index.push(...t.map((i) => at[i])); }
+  for (const cell of squared(top, size, from, true, cuts)) { const at = cell.map(corner); for (const t of fan(cell)) out.index.push(...t.map((i) => at[i])); }
 }
 /** The islands of a lake keep their ground. */
 function closeIslands(out: Shape, land: Ground, lake: Lake) {
@@ -247,7 +249,7 @@ function sow(ground: Ground, lakes: { lake: Lake; from: number; to: number }[], 
 }
 
 /** Streams, ponds and lakes with real beds. They need ground that isn't flat. `paint` is the material of the ground, which the banks wear too. */
-export function buildWater({ file, land, grid: own, decks, uniforms, defines, paint, small, time }: { file: WaterFile; land: Ground; /** Where the ground's squares start, and how wide they are, in meters. */ grid: [number, number]; decks: Deck[]; uniforms: Uniforms; defines: Record<string, number>; /** The material of the hills, once there is one. */ paint: () => THREE.ShaderMaterial; small: boolean; time: { value: number } }) {
+export function buildWater({ file, land, grid: own, decks, uniforms, defines, paint, small, time }: { file: WaterFile; land: Ground; grid: Grid; decks: Deck[]; uniforms: Uniforms; defines: Record<string, number>; /** The material of the hills, once there is one. */ paint: () => THREE.ShaderMaterial; small: boolean; time: { value: number } }) {
   const water = readWater(file, land), ground = dug(land, water), group = new THREE.Group(), phone = small ? 1 : 0;
   // Where the map already has a raised road, that is the bridge.
   const raised = decks.filter(([w]) => w >= 2).flatMap(([, ...l]) => { const p: number[][] = []; for (let i = 0; i + 5 < l.length; i += 3) p.push([l[i] / 2, -l[i + 1] / 2, l[i + 3] / 2, -l[i + 4] / 2]); return p; });

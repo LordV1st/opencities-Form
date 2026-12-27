@@ -1,13 +1,16 @@
 // Where the houses of Oelde stand on the map's own ground.
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { hillsIn } from "../../../packages/opencities/src/builder/relief.mjs";
 import { groundOf } from "../../../packages/opencities/src/engine/hills.ts";
 
-const PLACE = new URL("../../../places/de/oelde/", import.meta.url), FINER = new URL("../../../packages/opencities/src/builder/relief.mjs", import.meta.url), read = (f) => JSON.parse(readFileSync(new URL(f, PLACE), "utf8"));
-// Where the map has the finer ground of the laser scan, the houses stand on that.
-const hills = existsSync(FINER) ? (await import(FINER)).hillsIn(fileURLToPath(PLACE)) : read("scene.json").hills;
+const PLACE = new URL("../../../places/de/oelde/", import.meta.url), read = (f) => JSON.parse(readFileSync(new URL(f, PLACE), "utf8"));
+// The houses stand on the finer ground of the laser scan.
+const hills = hillsIn(fileURLToPath(PLACE));
 const [LAT, LON] = read("place.json").center, METERS = 111320, ground = groundOf(hills);
-const seaLevel = ([lat, lon]) => (hills.low ?? 0) + ground((lon - LON) * METERS * Math.cos((LAT * Math.PI) / 180), -(lat - LAT) * METERS), cm = (v) => Math.round(v * 100) / 100;
+/** The ground as the viewer draws it, in meters above the sea, at a latitude and longitude. */
+export const seaLevel = ([lat, lon]) => (hills.low ?? 0) + ground((lon - LON) * METERS * Math.cos((LAT * Math.PI) / 180), -(lat - LAT) * METERS);
+const cm = (v) => Math.round(v * 100) / 100;
 
 /** Moves sections, whose heights count from `zero` meters above the sea, to where the viewer draws them: above the average ground under everything that stands on the ground, steps and garden walls too. Those without a base reach down to the lowest ground, and those that end up below the ground are left out. */
 export const settle = (sections, zero) => {

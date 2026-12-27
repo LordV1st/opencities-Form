@@ -85,7 +85,7 @@ export function fleetOf(models: Shaped[], { group, uniforms, defines, counts, sm
       for (const s of shapes) for (const c of s) if (c) c.mesh.count = 0;
       under.mesh.count = beam.mesh.count = glow.mesh.count = 0;
     },
-    put(kind: number, p: Pose, /** A trailer has no lamps in front, and a parked car has none that are on. */ lamps: boolean | null = true, /** The most detailed shape it may have: 0 for all of it. */ from = 0) {
+    put(kind: number, p: Pose, /** A trailer has no lamps in front. */ lamps = true, /** The most detailed shape it may have: 0 for all of it. */ from = 0) {
       if (p.show <= 0.01) return;
       const m = models[kind], dx = p.x - eye.x, dy = p.y - eye.y, dz = p.z - eye.z, far = Math.max(2, Math.hypot(dx, dy, dz) - (m.long / 2) * p.size), wide = (4.5 * p.size * scale) / far;
       if (wide < GONE || (far > 40 && dx * ahead.x + dy * ahead.y + dz * ahead.z < 0)) return;
@@ -97,7 +97,8 @@ export function fleetOf(models: Shaped[], { group, uniforms, defines, counts, sm
       const i = c.mesh.count++;
       seat.position.set(p.x, p.y + 0.02, p.z); seat.rotation.set(p.pitch, p.turn, 0, "YXZ"); seat.scale.setScalar(p.size); seat.updateMatrix();
       c.mesh.setMatrixAt(i, seat.matrix); c.tint.setXYZ(i, ...p.tint); c.drive.setXYZW(i, p.roll, p.steer, p.brake, p.door); c.self.setXYZ(i, p.seed, p.show, p.blink);
-      const night = lamps !== null && uniforms.uNight.value > 0.05;
+      // Nobody is in a parked car, so its lamps are off.
+      const night = p.brake >= 0 && uniforms.uNight.value > 0.05;
       if (night) glow.put(seat.matrix, m.wide, m.long / 2, lamps ? m.tall : -m.tall, p.show + (p.brake > 0.5 ? 2 : 0));
       if (level > 2 && !shades) return;
       seat.position.y = p.y + 0.06; seat.scale.setScalar(1); seat.updateMatrix();

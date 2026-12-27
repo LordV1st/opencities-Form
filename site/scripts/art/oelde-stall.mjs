@@ -1,12 +1,12 @@
 // Draws a barn with feed silos in the south of Oelde, beside Bergelerweg, written to places/de/oelde/models and near. OpenStreetMap doesn't have it, so its models have no map id.
 // Its outline comes from the state's 3D buildings. The roof, chimneys, silos and store are measured in the state's 3D mesh of 2024 and its 10 cm photo of March 2026, and everything on the walls in a photo from the road, with a camera worked out from the corners of the roof.
 // Run with: node site/scripts/art/oelde-stall.mjs, then npm run solar -- places/de/oelde, because the solar panels lie on this roof.
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import sharp from "sharp";
 import { groundFrom } from "../../../packages/opencities/src/builder/bridges.mjs";
 import { packNear, sheetOf, soup } from "../../../packages/opencities/src/builder/detail.mjs";
 import { surfaceOf } from "../../../packages/opencities/src/builder/glb.mjs";
-import { addToScene, saveModel } from "../../../packages/opencities/src/builder/landmark.mjs";
+import { putModel } from "../../../packages/opencities/src/builder/landmark.mjs";
 import { fromGrid } from "../../../packages/opencities/src/builder/nrw.mjs";
 import { hillsIn } from "../../../packages/opencities/src/builder/relief.mjs";
 import { checkModel, lowestOf, outlinesOf } from "../../../packages/opencities/src/check.mjs";
@@ -345,7 +345,6 @@ const PIECES = [
 ];
 export { barn, silos, store, yard };
 if (import.meta.url === `file://${process.argv[1]}`) {
-  for (const f of ["models", "near"]) mkdirSync(`${folder}${f}`, { recursive: true });
   const sheet = await sheetOf([await wire()]);
   let scene = json("scene.json");
   for (const { draw, at, ...about } of PIECES) {
@@ -358,10 +357,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const near = await packNear(full, full.kind.includes(11) ? sheet : { sheet: null, spots: [] });
     // A phone can take 45,000 triangles. A model below that stays whole, because thinning it out tore the narrow grooves open and dropped the wires.
     const whole = near.faces <= 45_000;
-    writeFileSync(`${folder}near/${model.id}.bin`, near.full); writeFileSync(`${folder}near/${model.id}-small.bin`, whole ? near.full : near.small);
-    saveModel(folder, model);
-    scene = addToScene(scene, model, center, hills);
+    scene = putModel(folder, scene, model, whole ? { full: near.full, small: near.full } : near, center, hills);
     console.log(`${model.name}: ${full.kind.length} triangles drawn, ${near.faces} kept in ${round(near.full.length / 1024)} KB, on a phone ${whole ? "the same" : `${near.smallFaces} in ${round(near.small.length / 1024)} KB`}, from far away ${faces.reduce((n, f) => n + (f.length - 2) / 3, 0)}`);
   }
-  writeFileSync(`${folder}scene.json`, JSON.stringify(scene));
 }

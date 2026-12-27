@@ -5,11 +5,13 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { written } from "../engine/heights.ts";
-import { cornersOf, DEEPEST, grow, PARTS, reliefNow, stampOf } from "../engine/relief.ts";
+import { DEEPEST, grow, handmade, heightsIn, PARTS, reliefNow, stampOf } from "../engine/relief.ts";
 import { groundOf } from "../engine/hills.ts";
 import { holds, mended, readWater } from "../engine/water-shapes.ts";
+import { groundFrom } from "./bridges.mjs";
 import { drawnIn } from "./drawn.mjs";
 import { METERS } from "./geo.mjs";
+import { placedAgain } from "./models.mjs";
 import { SCAN, scanTile } from "./water.mjs";
 
 /** How much the scan is smoothed, in meters, so that furrows and single stones don't make the ground restless. */
@@ -148,13 +150,11 @@ export function cutsOf(scan, across, room) {
 
 /** Turns the scan into the file. `hills` is the ground without the holes of streams, and `room` how far each square may be off. Where that is as far as it likes, nothing changes. */
 export function reliefFrom(scan, hills, room) {
-  const { across, fine } = hills, wide = (across - 1) * PARTS + 1, up = cornersOf(hills), cuts = cutsOf(scan, across, room), corners = new Int16Array(up.length), middles = Array.from({ length: DEEPEST }, () => []), unit = UNIT / 100;
+  const { across } = hills, wide = (across - 1) * PARTS + 1, up = heightsIn(hills), cuts = cutsOf(scan, across, room), corners = new Int16Array(up.length), middles = Array.from({ length: DEEPEST }, () => []), unit = UNIT / 100;
   const offBy = (gap) => (Math.abs(gap) < WORTH * unit || Number.isNaN(gap) ? 0 : Math.round(gap / unit));
   // Ground that was made by hand keeps its corners, and inside of it nothing has to be known.
-  const own = new Set(), kept = new Set();
-  let square = 0;
-  if (fine?.across === PARTS) for (const s of fine.squares) own.add((square += s));
-  for (const k of own) { for (const c of [k, k + 1, k + across, k + across + 1]) kept.add(c); if ([k - 1, k + 1, k - across, k + across].every((n) => own.has(n))) cuts[k] = 0; }
+  const own = handmade(hills), kept = new Set();
+  for (const k of own.keys()) { for (const c of [k, k + 1, k + across, k + across + 1]) kept.add(c); if ([k - 1, k + 1, k - across, k + across].every((n) => own.has(n))) cuts[k] = 0; }
   for (let j = 0; j < across; j++) for (let i = 0; i < across; i++) if ([[0, 0], [1, 0], [0, 1], [1, 1]].every(([a, b]) => i < a || j < b || room[(j - b) * across + i - a] === Infinity)) kept.add(j * across + i);
   for (let k = 0; k < up.length; k++) if (!kept.has(k)) up[k] += (corners[k] = offBy(scan[Math.floor(k / across) * PARTS * wide + (k % across) * PARTS] - up[k])) * unit;
   const rows = grow(hills, up, cuts, unit, middles, (guess, k, a, b) => offBy(scan[(Math.floor(k / across) * PARTS + b) * wide + (k % across) * PARTS + a] - guess));
@@ -167,6 +167,7 @@ export function reliefFrom(scan, hills, room) {
 export async function addRelief(folder, say) {
   const place = read(folder, "place.json"), { center } = place, scene = read(folder, "scene.json");
   if (!scene.hills) throw new Error("This place has no ground heights yet, and finer ones need them.");
+  if (scene.hills.fine && scene.hills.fine.across !== PARTS) throw new Error(`The ground that was made by hand has ${scene.hills.fine.across} parts along a square, and the finer ground needs ${PARTS}.`);
   const file = existsSync(join(folder, "water.json")) ? read(folder, "water.json") : null, hills = file ? mended(scene.hills, file) : scene.hills, { across } = hills, wide = (across - 1) * PARTS + 1;
   say("Reading the laser scan...");
   const scan = await scanned(center, hills, say);
@@ -177,14 +178,14 @@ export async function addRelief(folder, say) {
   const bare = (k) => drawn && !(drawn[k] || drawn[k + 1] || drawn[k + across] || drawn[k + across + 1]);
   const outer = (k) => drawn && Math.max(Math.abs((k % across) * cell - hills.half), Math.abs(Math.floor(k / across) * cell - hills.half)) > place.draws.core;
   const { file: made, relief } = reliefFrom(scan, hills, lived(scene, hills).map((d, k) => (bare(k) ? Infinity : ROOM.find(([, most]) => d <= most)[0] * (outer(k) ? OUTER : 1))));
-  const text = JSON.stringify(made), counts = [0, 0, 0, 0], off = { old: [], now: [] }, old = groundOf(hills), step = (2 * hills.half) / (wide - 1), own = new Set();
-  let square = 0;
-  // Ground that was made by hand is meant to differ from the scan, as in an underpass.
-  if (hills.fine?.across === PARTS) for (const s of hills.fine.squares) own.add((square += s));
+  const text = JSON.stringify(made), counts = [0, 0, 0, 0], off = { old: [], now: [] }, old = groundOf(hills), step = (2 * hills.half) / (wide - 1), own = handmade(hills);
   for (let j = 0; j < across - 1; j++) for (let i = 0; i < across - 1; i++) counts[relief.cuts[j * across + i]]++;
-  for (let q = 1; q < wide; q += 7) for (let p = 1; p < wide; p += 7) { const v = scan[q * wide + p]; if (!Number.isNaN(v) && !own.has(Math.floor(q / PARTS) * across + Math.floor(p / PARTS)) && !bare(Math.floor(q / PARTS) * across + Math.floor(p / PARTS))) { off.old.push(Math.abs(old(p * step - hills.half, q * step - hills.half) - v)); off.now.push(Math.abs(relief.at(p, q) - v)); } }
+  // Ground that was made by hand is meant to differ from the scan, as in an underpass.
+  for (let q = 1; q < wide; q += 7) for (let p = 1; p < wide; p += 7) { const v = scan[q * wide + p], k = Math.floor(q / PARTS) * across + Math.floor(p / PARTS); if (!Number.isNaN(v) && !own.has(k) && !bare(k)) { off.old.push(Math.abs(old(p * step - hills.half, q * step - hills.half) - v)); off.now.push(Math.abs(relief.at(p, q) - v)); } }
   const say2 = (l) => { l.sort((a, b) => a - b); return `${(100 * l[l.length >> 1]).toFixed(0)} cm in the middle, ${(100 * l[Math.floor(l.length * 0.99)]).toFixed(0)} cm at 99 percent, ${l.at(-1).toFixed(1)} m at most`; };
   writeFileSync(join(folder, "relief.json"), `${text}\n`);
+  // Models stand on this ground too.
+  if (scene.models) { const models = placedAgain(folder, scene.models, center, groundFrom(hillsIn(folder, scene))); if (JSON.stringify(models) !== JSON.stringify(scene.models)) writeFileSync(join(folder, "scene.json"), JSON.stringify({ ...scene, models })); }
   say(`The ground was off by ${say2(off.old)}. Now it is off by ${say2(off.now)}.`);
   say(`Wrote ${join(folder, "relief.json")}: ${(gzipSync(text).length / 1e6).toFixed(2)} MB compressed. Squares by how often they are cut: ${counts.join(", ")}`);
 }

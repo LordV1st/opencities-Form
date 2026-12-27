@@ -2,12 +2,12 @@
 // Words, sizes and heights are measured in a photo that LordV1st took from the exit in December 2026. The boards are 60 cm wide by the rules, which gives the scale.
 // Its spot follows from the lines on the road and the marker post, which are in that photo and in the state's 10 cm aerial photo of March 2026.
 // Run with: node site/scripts/art/oelde-wegweiser.mjs
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import sharp from "sharp";
 import { groundFrom } from "../../../packages/opencities/src/builder/bridges.mjs";
 import { lightShape, packNear, sheetOf, soup } from "../../../packages/opencities/src/builder/detail.mjs";
 import { surfaceOf } from "../../../packages/opencities/src/builder/glb.mjs";
-import { addToScene, saveModel } from "../../../packages/opencities/src/builder/landmark.mjs";
+import { putModel } from "../../../packages/opencities/src/builder/landmark.mjs";
 import { hillsIn } from "../../../packages/opencities/src/builder/relief.mjs";
 import { checkModel, outlinesOf } from "../../../packages/opencities/src/check.mjs";
 import { groundOf } from "../../../packages/opencities/src/engine/hills.ts";
@@ -119,8 +119,5 @@ const model = {
 const bad = checkModel(model, `${ID}.json`, { center: CENTER, reach: scene.reach, outlines: outlinesOf(scene) });
 if (bad.length) throw new Error(bad.join("\n"));
 const { sheet, spots } = await sheetOf(await Promise.all(Object.values(BOARDS).map(pictureOf))), packed = await packNear(full, { sheet, spots, thin: true });
-for (const f of ["models", "near"]) mkdirSync(`${folder}${f}`, { recursive: true });
-writeFileSync(`${folder}near/${ID}.bin`, packed.full); writeFileSync(`${folder}near/${ID}-small.bin`, packed.small);
-saveModel(folder, model);
-writeFileSync(`${folder}scene.json`, JSON.stringify(addToScene(scene, model, CENTER, hills)));
+putModel(folder, scene, model, packed, CENTER, hills);
 console.log(`${full.kind.length} triangles drawn, ${packed.faces} kept, ${round(packed.full.length / 1024)} KB, on a phone ${packed.smallFaces} and ${round(packed.small.length / 1024)} KB`);

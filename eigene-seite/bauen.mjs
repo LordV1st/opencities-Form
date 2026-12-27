@@ -6,7 +6,7 @@
 // Run `npm run prepare-data -w site` first, whenever something in places/de/oelde changed.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
@@ -35,11 +35,10 @@ mkdirSync(to, { recursive: true });
 // The map. The page names nobody who worked on it, because the operator's name belongs in the imprint alone.
 for (const name of readdirSync(from)) if (!/^(about|preview.*|place\.json|edits.*\.json)$/.test(name)) cpSync(join(from, name), join(to, name), { recursive: true });
 const { maintainers: _, ...own } = place;
-writeFileSync(join(to, "place.json"), JSON.stringify(own));
 const edits = json(join(from, "edits.json"));
 // A home that has no name but its address is only "Haus" on the page, as the privacy notice says.
 const streets = streetsOf(json(join(from, "road-facts.json"))), home = (id) => isHome(edits.buildings[id]?.name ?? "", streets);
-for (const name of ["edits.json", "edits-light.json"]) { const { businesses, ...e } = discreet(json(join(from, name)), streets); writeFileSync(join(to, name), JSON.stringify({ ...e, businesses: businesses.map(({ by: _, ...b }) => b) })); }
+for (const name of ["edits.json", "edits-light.json"]) { const { businesses, ...e } = discreet(json(join(from, name)), streets, (id) => madeFrom(edits.buildings[id] ?? {})); writeFileSync(join(to, name), JSON.stringify({ ...e, businesses: businesses.map(({ by: _, ...b }) => b) })); }
 // The register's numbers lead to the names of owners, who are often private people. The page only has to tell the plants apart, so it gets plain numbers instead.
 for (const [name, list] of [["turbines.json", "turbines"], ["solar.json", "plants"]]) { const { moved, ...file } = json(join(from, name)); writeFileSync(join(to, name), JSON.stringify({ ...file, [list]: file[list].map((p, i) => ({ ...p, id: String(i + 1) })) })); }
 // Shops that closed lose their sign, others get their new name, and a house that people moved out of loses its name, until the map says so too.
@@ -51,6 +50,13 @@ writeFileSync(join(to, "street.json"), JSON.stringify({ ...street, shops: correc
 for (const a of added) facts[a.model] = { name: a.name };
 for (const f of ["scene.json", ...readdirSync(join(to, "squares"), { recursive: true }).filter((f) => f.endsWith(".json")).map((f) => join("squares", f))]) { const text = read(join(to, f)), given = tappable(text, added); if (given !== text) writeFileSync(join(to, f), given); }
 writeFileSync(join(to, "facts.json"), JSON.stringify(facts));
+// Browsers keep the files of the squares for a year, so their folder gets a new name along with what was written into them.
+if (added.length) {
+  const made = createHash("sha256").update(place.squares.made).update(JSON.stringify(added.map(({ model }) => model))).digest("hex").slice(0, 12);
+  renameSync(join(to, "squares", place.squares.made), join(to, "squares", made));
+  place.squares = own.squares = { ...place.squares, made };
+}
+writeFileSync(join(to, "place.json"), JSON.stringify(own));
 cpSync(join(here, "figur"), join(out, "figur"), { recursive: true });
 mkdirSync(join(out, "drive"));
 cpSync(join(root, "site/public/drive/car.bin"), join(out, "drive/car.bin"));
@@ -162,6 +168,8 @@ fill.TEILEN = [
   `<meta property="og:title" content="Oelde erkunden">`, `<meta property="og:description" content="Oelde als 3D-Karte, von oben und zu Fuß.">`, `<meta property="og:type" content="website">`, `<meta property="og:locale" content="de_DE">`,
   ...(url ? [`<meta property="og:url" content="${safe(url)}/">`, `<meta property="og:image" content="${safe(url)}/teilen.jpg">`, `<meta name="twitter:card" content="summary_large_image">`, `<link rel="canonical" href="${safe(url)}/">`] : []),
   ...imports.filter((i) => i.kind === "import-statement").map((i) => `<link rel="modulepreload" href="./${short(i.path)}">`),
+  // The map waits for these. Without this line it asks for them only after its own code and place.json are here.
+  ...[place.finer && "relief.json", place.squares?.packed && `squares/${place.squares.made}/base-packed.json`, place.water && "water.json", place.traffic && "traffic.json"].filter(Boolean).map((f) => `<link rel="preload" as="fetch" crossorigin href="./${PLACE}/${f}">`),
 ].join("\n");
 const draft = missing.length > 0;
 fill.ENTWURF = draft ? `<p class="draft">Entwurf. Die gelb markierten Angaben fehlen noch, deshalb ist diese Seite noch nicht für die Öffentlichkeit bestimmt.</p>` : "";

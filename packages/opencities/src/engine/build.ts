@@ -17,7 +17,7 @@ import { buildFalls, type Fall } from "./falls.ts";
 import type { buildRails, Rails } from "./rails.ts";
 import { type Beyond, buildBeyond, buildHills, type Deck, type DeckPaths, decksOf, footing, type Ground, groundOf, type Hills, liningOf } from "./hills.ts";
 import { sandOnIslands } from "./islets.ts";
-import { type ReliefFile, reliefOf, settle } from "./relief.ts";
+import { cutsOf, type ReliefFile, reliefOf, settle } from "./relief.ts";
 import type { WaterFile } from "./water.ts";
 import { buildingFragment, buildingVertex, FACADE, fallFragment, fallVertex, flatFragment, flatVertex, LIGHT, lightFragment, lightVertex, type Look, shadowFragment, shadowVertex, skyFragment, skyVertex } from "./shaders.ts";
 
@@ -230,6 +230,8 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
   if (extras.water && data.hills) data = { ...data, hills: extras.water.code.mended(data.hills, extras.water.file) };
   // It counts from the ground without those holes, so it comes after them.
   if (extras.relief && data.hills) data = { ...data, hills: { ...data.hills, relief: (await reliefOf(data.hills, extras.relief, rest)) ?? undefined } };
+  // Its text is large, and nothing reads it again.
+  extras.relief = null;
   if (data.hills?.relief) settle(data.decks ?? [], data.hills.relief.ground);
   const scene = new THREE.Scene();
   const time = { value: 0 }, scale = { value: 1 }, ballpark = { value: 0.04 };
@@ -313,7 +315,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     scene.add(hills.mesh);
     if (wet) {
       const { material } = hills;
-      water = wet.code.buildWater({ file: wet.file, land, grid: [-data.hills.half, (2 * data.hills.half) / (data.hills.across - 1)], decks, uniforms: { ...sun, ...extra.uniforms }, defines: extra.defines, paint: () => material, small: detail.small, time });
+      water = wet.code.buildWater({ file: wet.file, land, grid: { from: -data.hills.half, size: (2 * data.hills.half) / (data.hills.across - 1), cuts: cutsOf(data.hills.relief) }, decks, uniforms: { ...sun, ...extra.uniforms }, defines: extra.defines, paint: () => material, small: detail.small, time });
       ground = water.ground;
       scene.add(water.group);
     }
@@ -610,20 +612,22 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     closeUp: {
       scene, small: detail.small, skin: { defines: extra.defines, uniforms: { ...lit, ...extra.uniforms } },
       swap(index: number, detailed: boolean) { if (closed) return; if (detailed) hidden.add(index); else hidden.delete(index); const m = landmarks.get(index); if (m) m.visible = !detailed; },
-      /** Puts up all sections of a building in place of its simple version. */
+      /** Puts up all sections of a building in place of its simple version. The shadows follow with `shade`. */
       sections(index: number, parts: Part[], known: number) {
         const own = stand(() => partGeometry(parts, () => known, ground, look.glass), { PAINT: 1 }), plain = [...standing].filter((s) => s.model === index);
         if (castTo.y) spread(own);
         this.swap(index, true);
         for (const s of plain) if (s.shadow) s.shadow.visible = false;
-        detail.shade();
-        return () => { if (closed) return; takeDown(own); this.swap(index, false); for (const s of plain) if (s.shadow) s.shadow.visible = true; detail.shade(); };
+        return () => { if (closed) return; takeDown(own); this.swap(index, false); for (const s of plain) if (s.shadow) s.shadow.visible = true; };
       },
+      shade: () => { if (!closed) detail.shade(); },
     },
     spots,
     country: Boolean(look.country),
     /** Whether some of its ground is cut into finer squares. */
     rough: Boolean(data.hills?.fine || data.hills?.relief),
+    /** The ground as it is drawn, with its finer heights. */
+    hills: data.hills,
     /** How far the air is clear, where the style says so. */
     clear: look.clear,
     /** The main streets in one piece each, as traffic follows them, and then all other streets. */

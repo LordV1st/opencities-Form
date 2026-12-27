@@ -61,7 +61,7 @@ export function house(east, north, turn) {
   /** A dormer with one flat roof that leans to the street. Returns its face as a wall. */
   const shed = ({ at, x0, x1, y, foot, eaves, top, wall: color, side = color, tile, out = 0.2, over = 0.12 }) => {
     const deep = at(top); block(x0, x1, y, at(eaves) + 0.1, foot ?? eaves - 1.6, eaves, side);
-    plane([[x0 - over, y - out], [x1 + over, y - out], [x1 + over, deep], [x0 - over, deep]], eaves - 0.12, ([, v]) => eaves + ((v - y + out) * (top - eaves)) / (deep - y + out), side, tile); return Object.assign(wall([x0, y], [x1, y]), {});
+    plane([[x0 - over, y - out], [x1 + over, y - out], [x1 + over, deep], [x0 - over, deep]], eaves - 0.12, ([, v]) => eaves + ((v - y + out) * (top - eaves)) / (deep - y + out), side, tile); return wall([x0, y], [x1, y]);
   };
   /** The gutter along the eaves, seen as a thin ledge. */
   const gutter = (x0, x1, y, z, color = ZINC) => block(x0, x1, y - 0.1, y + 0.04, z - 0.1, z + 0.02, color);

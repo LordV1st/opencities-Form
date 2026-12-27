@@ -165,8 +165,15 @@ function beside(line, fast) {
   return out;
 }
 
-/** Everything painted on the ground, from the map's `ways` and `nodes`, its traffic `islands` and the register's `plots`, all in meters east and north. `paint` answers what a photo shows on a road: the `lines` along it, which share of it was `seen`, and how far out its `edges` are. */
-export function pave({ ways, nodes = [], islands = [], plots = [], paint = () => null }) {
+/** Whether one of a city's `decks`, as scene.json has them in half meters, carries a line from end to end. */
+export function carried(decks, line) {
+  const all = decks.map(([, ...d]) => Array.from({ length: d.length / 3 }, (_, i) => [d[i * 3] / 2, d[i * 3 + 1] / 2]));
+  const off = ([x, y], [ax, ay], [bx, by]) => { const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(ax + dx * t - x, ay + dy * t - y); };
+  return all.some((deck) => line.every((p) => deck.some((b, i) => i && off(p, deck[i - 1], b) < 3)));
+}
+
+/** Everything painted on the ground, from the map's `ways` and `nodes`, its traffic `islands` and the register's `plots`, all in meters east and north. `paint` answers what a photo shows on a road: the `lines` along it, which share of it was `seen`, and how far out its `edges` are, and `raised` whether the city has a bridge in the air along a line. */
+export function pave({ ways, nodes = [], islands = [], plots = [], paint = () => null, raised = () => true }) {
   const lines = [], marks = [], arrows = [], arms = new Map(), on = new Map(), roads = measureRoads({ ways, plots }), made = madeIn(ways);
   for (const w of roads) {
     if (w.kind > 2) w.nodes.forEach((n, i) => { const a = arms.get(n) ?? arms.set(n, { n: 0, main: 0, half: 0 }).get(n), k = i && i < w.nodes.length - 1 ? 2 : 1; a.n += k; if (w.kind > 3) a.main += k; a.half = Math.max(a.half, w.wide / 2); });
@@ -181,8 +188,8 @@ export function pave({ ways, nodes = [], islands = [], plots = [], paint = () =>
   const waits = new Set(nodes.filter((n) => /^(give_way|stop|traffic_signals)$/.test(n.tags.highway)).map((n) => n.id));
   for (const w of roads) {
     const { tags: t, line, kind, wide } = w;
-    // The viewer draws bridges itself, as roads in the air.
-    if (isBridge(t) && kind > 2) continue;
+    // The viewer draws raised bridges itself, as roads in the air. A road over a pipe or a ditch lies on the ground, though the map calls it a bridge.
+    if (isBridge(t) && kind > 2 && raised(line)) continue;
     lines.push([kind, wide, line, made(w) + ((kind === 3 || kind === 4) && inTown(t) && t.highway !== "living_street" ? CURB : 0)]);
     const at = measured(line), long = at[at.length - 1][1], stops = (least, room) => [0, ...w.nodes.flatMap((n, i) => (least(arms.get(n)) ? [at[i][1] - arms.get(n).half - room, at[i][1] + arms.get(n).half + room] : [])), long];
     // Lines stop where main roads meet, and carry on past a side street.
@@ -351,7 +358,7 @@ export async function addPaving(folder, say, { extract, land, tiles }) {
     if (!plots.length) throw new Error(`There are no streets of this place in ${land}. They need "nutzart": "Straßenverkehr", as in North Rhine-Westphalia`);
   }
   const own = ways.map(lineOf), found = tiles ? await readPaint(measureRoads({ ways: own, plots }), tiles, new Set(nodes.filter((n) => isUnclear(n.tags)).map((n) => n.id))) : new Map();
-  const got = pave({ paint: (w) => found.get(w), ways: own, nodes: nodes.map((n) => ({ id: n.id, tags: n.tags, at: xy(n.lat, n.lon) })), islands: areas.map((w) => lineOf(w).line).filter((l) => l.length > 3 && Math.abs(area(l)) * 4 < PLANTED), plots });
+  const { decks = [] } = JSON.parse(readFileSync(join(folder, "scene.json"), "utf8")), got = pave({ paint: (w) => found.get(w), raised: (line) => carried(decks, line), ways: own, nodes: nodes.map((n) => ({ id: n.id, tags: n.tags, at: xy(n.lat, n.lon) })), islands: areas.map((w) => lineOf(w).line).filter((l) => l.length > 3 && Math.abs(area(l)) * 4 < PLANTED), plots });
   const thin = (l) => simplify(l, 0.12), rounded = (rings) => rings.map((r) => deltas(simplify([...r, r[0]], 0.12).slice(0, -1))), lines = got.lines.filter(([, , l]) => near(l)).sort((a, b) => a[0] - b[0]), out = {
     plots: got.plots.map(rounded),
     lines: lines.map(([k, w, l]) => [k, Math.round(w * 10), ...deltas(thin(l))]),
