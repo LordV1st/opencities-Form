@@ -71,6 +71,13 @@ export function footing(ground: Ground, ring: THREE.Vector2[]) {
   return { foot, rise: under.reduce((a, b) => a + b, 0) / under.length - foot };
 }
 
+/** How the ground leans around a spot, to the east and to the south, from eight heights on a circle. A ditch or a wall beside the spot hardly tips it over. */
+export function leanOf(ground: Ground, x: number, z: number, reach: number): [number, number] {
+  let east = 0, south = 0;
+  for (let i = 0; i < 8; i++) { const c = Math.cos((i * Math.PI) / 4), s = Math.sin((i * Math.PI) / 4), h = ground(x + c * reach, z + s * reach) / (4 * reach); east += h * c; south += h * s; }
+  return [east, south];
+}
+
 /** Flat layers in the order they are painted. One that is `over` keeps to the land. */
 export type Paint = { geometry: THREE.BufferGeometry; color: string; over?: boolean }[];
 /** Whether any of it is a beach. Only such a map asks the ground to look for sand, so every other one is drawn as before. */

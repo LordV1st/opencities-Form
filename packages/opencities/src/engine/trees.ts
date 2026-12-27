@@ -95,14 +95,14 @@ export async function treeKit({ scene, light, uniforms, defines, grown, conifers
     return tall < 5.5 ? 3 : pick < 0.42 ? 0 : pick < 0.74 ? 1 : 2;
   };
 
-  const plant = ({ numbers, cx, cz }: Planted, cell: number, radius: number, middle: number, feet: (x: number, z: number) => [number, number, number]) => {
+  const plant = ({ numbers, cx, cz }: Planted, cell: number, radius: number, middle: number, feet: (x: number, z: number, tall: number) => [number, number, number]) => {
     const count = numbers.length / 4, west = cx - cell / 2, north = cz - cell / 2, step = cell / FINE, inOf = (v: number, from: number) => Math.min(FINE - 1, Math.max(0, Math.floor((v - from) / step)));
     const where = Uint16Array.from({ length: count }, (_, i) => inOf(numbers[i * 4 + 1], north) * FINE + inOf(numbers[i * 4], west)), order = Uint32Array.from({ length: count }, (_, i) => i).sort((a, b) => where[a] - where[b]);
     const spots = new Float32Array(count * 4), under = new Float32Array(count * 4), starts = new Uint32Array(FINE * FINE + 1);
     order.forEach((i, k) => {
       const [x, z, tall, variation] = numbers.slice(i * 4, i * 4 + 4);
       spots.set([x, z, tall, variation], k * 4);
-      under.set([...feet(x, z), shapeOf(tall, variation)], k * 4);
+      under.set([...feet(x, z, tall), shapeOf(tall, variation)], k * 4);
       starts[where[i] + 1] = k + 1;
     });
     for (let i = 1; i < starts.length; i++) starts[i] = Math.max(starts[i], starts[i - 1]);
