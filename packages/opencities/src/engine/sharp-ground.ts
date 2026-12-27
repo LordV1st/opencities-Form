@@ -13,9 +13,15 @@ type Level = SharpLevel & {
 
 /** Levels are drawn only while someone is close enough to see them, in meters from the camera for each meter of a pixel. */
 const USEFUL = 4200;
+/** And only while the view would need at least this many seconds to cross one, so a flight doesn't load what it only passes over. */
+const STAY = 1.5;
 /** Downloads at once, tiles put on the ground together, and how many files are kept so that turning back costs nothing. */
 const AT_ONCE = 4, TOGETHER = 4, KEPT = 28;
+/** How long to wait before asking again for a file that didn't come, in milliseconds. After the last one it waits until the connection is back. */
+const AGAIN = [1200, 5000, 20_000, 60_000, 60_000];
 const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+/** The remainder, never below zero. */
+const wrap = (n: number, m: number) => ((n % m) + m) % m;
 
 /**
  * The ground around the spot people look at, from photos far sharper than one picture of the whole map could be.
@@ -36,9 +42,10 @@ export function sharpGround(base: string, { made, levels: plan }: SharpGround, s
     uSharpOn: on, uSharpWide: { value: levels.map((l) => l.wide * SHARP_TILE * l.size) }, uSharpBox: { value: levels.map((l) => l.box) },
     ...Object.fromEntries(levels.map((l, k) => [`uSharp${k}`, { value: l.texture }])),
   };
-  let renderer: THREE.WebGLRenderer | null = null, notify: () => void = () => {}, gone = false, busy = false, last: { focus: Point; away: number } | null = null, blank: THREE.DataTexture | null = null;
+  let renderer: THREE.WebGLRenderer | null = null, notify: () => void = () => {}, gone = false, busy = false, last: { focus: Point; away: number; at: number; /** Meters per second. */ pace: number } | null = null, landing: ReturnType<typeof setTimeout> | undefined, blank: THREE.DataTexture | null = null;
   let area = "";
-  const files = new Map<string, Promise<Blob[]>>(), missing = new Set<string>();
+  const files = new Map<string, Promise<Blob[]>>(), /** Files that didn't come, how often, and when to ask again. */ late = new Map<string, { times: number; at: number }>();
+  let asking: ReturnType<typeof setTimeout> | undefined;
 
   const file = (name: string) => {
     let got = files.get(name);
@@ -56,7 +63,7 @@ export function sharpGround(base: string, { made, levels: plan }: SharpGround, s
     l.texture.mipmapsAutoUpdate = sharpen;
     renderer!.copyTextureToTexture(from, l.texture, new THREE.Box2(new THREE.Vector2(0, 0), new THREE.Vector2(SHARP_TILE, SHARP_TILE)), new THREE.Vector2((slot % l.wide) * SHARP_TILE, Math.floor(slot / l.wide) * SHARP_TILE));
   };
-  const slotOf = (l: Level, x: number, z: number) => { const w = (n: number) => ((n % l.wide) + l.wide) % l.wide; return w(z) * l.wide + w(x); };
+  const slotOf = (l: Level, x: number, z: number) => wrap(z, l.wide) * l.wide + wrap(x, l.wide);
 
   /** Moves a level's window over the spot, and empties the places of the tiles that left. */
   const move = (l: Level, focus: Point) => {
@@ -72,24 +79,25 @@ export function sharpGround(base: string, { made, levels: plan }: SharpGround, s
       if (l.slots[slot] && l.ready.delete(l.slots[slot]!)) stale.push(slot);
       l.slots[slot] = key;
     }
-    blank ??= new THREE.DataTexture(new Uint8Array(SHARP_TILE * SHARP_TILE * 4), SHARP_TILE, SHARP_TILE);
+    // Kept on the graphics chip, so emptying a place sends it nothing.
+    if (!blank) { blank = new THREE.DataTexture(new Uint8Array(SHARP_TILE * SHARP_TILE * 4), SHARP_TILE, SHARP_TILE); blank.needsUpdate = true; renderer!.initTexture(blank); }
     stale.forEach((slot, i) => put(l, slot, blank!, i === stale.length - 1));
   };
 
   /** The coarsest level always helps. */
-  const useful = (l: Level, away: number) => l === levels[levels.length - 1] || away <= l.size * USEFUL;
+  const useful = (l: Level, { away, pace }: { away: number; pace: number }) => pace * STAY < l.size * SHARP_TILE * l.wide && (l === levels[levels.length - 1] || away <= l.size * USEFUL);
   /** The tiles still to load, the ones that help most first. */
   const wanted = () => {
     if (!last) return [];
-    const list: { l: Level; k: number; x: number; z: number; key: string; name: string; rank: number }[] = [];
+    const now = performance.now(), list: { l: Level; x: number; z: number; key: string; name: string; rank: number }[] = [];
     levels.forEach((l, k) => {
-      if (!l.here || !useful(l, last!.away)) return;
+      if (!l.here || !useful(l, last!)) return;
       for (let z = l.here.z; z < l.here.z + l.wide; z++) for (let x = l.here.x; x < l.here.x + l.wide; x++) {
         const key = `${x}_${z}`, name = `${k}_${Math.floor(x / l.across)}_${Math.floor(z / l.across)}`;
-        if (l.ready.has(key) || !l.files.has(name) || missing.has(name)) continue;
+        if (l.ready.has(key) || !l.files.has(name) || (late.get(name)?.at ?? 0) > now) continue;
         const step = l.size * SHARP_TILE, off = Math.hypot((x + 0.5) * step - last!.focus.x, (z + 0.5) * step - last!.focus.z) / step;
         // The middle of every level comes before the edges of any.
-        list.push({ l, k, x, z, key, name, rank: off + (levels.length - 1 - k) * 0.8 });
+        list.push({ l, x, z, key, name, rank: off + (levels.length - 1 - k) * 0.8 });
       }
     });
     return list.sort((a, b) => a.rank - b.rank);
@@ -97,9 +105,9 @@ export function sharpGround(base: string, { made, levels: plan }: SharpGround, s
 
   type Want = ReturnType<typeof wanted>[number];
   /** The picture of one tile, `null` where the photos have a hole, or `undefined` when it has to be asked for again. */
-  const picture = async (t: Want): Promise<ImageBitmap | HTMLImageElement | null | undefined> => {
+  const picture = async (t: Want): Promise<ImageBitmap | null | undefined> => {
     try {
-      const blob = (await file(t.name))[(((t.z % t.l.across) + t.l.across) % t.l.across) * t.l.across + (((t.x % t.l.across) + t.l.across) % t.l.across)];
+      const blob = (await file(t.name))[wrap(t.z, t.l.across) * t.l.across + wrap(t.x, t.l.across)];
       return blob?.size ? await unpacked(blob) : null;
     } catch { return undefined; }
   };
@@ -112,8 +120,8 @@ export function sharpGround(base: string, { made, levels: plan }: SharpGround, s
         // The files after these start on their way too.
         for (const name of [...new Set(next.map((n) => n.name))].slice(0, AT_ONCE)) void file(name).catch(() => {});
         const now = next.slice(0, TOGETHER), pictures = await Promise.all(now.map(picture));
-        if (gone) { for (const p of pictures) if (p && "close" in p) p.close(); return; }
-        const failed = new Set<string>(), filled = new Map<Level, [number, ImageBitmap | HTMLImageElement][]>();
+        if (gone) { for (const p of pictures) p?.close(); return; }
+        const failed = new Set<string>(), filled = new Map<Level, [number, ImageBitmap][]>();
         now.forEach((t, i) => {
           const p = pictures[i], slot = slotOf(t.l, t.x, t.z);
           if (p === undefined) { failed.add(t.name); return; }
@@ -124,19 +132,22 @@ export function sharpGround(base: string, { made, levels: plan }: SharpGround, s
         });
         // The smaller versions of a level are made once for all of its new tiles.
         for (const [l, tiles] of filled) tiles.forEach(([slot, p], i) => {
-          const from = new THREE.Texture(p as HTMLImageElement);
+          const from = new THREE.Texture(p);
           put(l, slot, from, i === tiles.length - 1);
           from.dispose();
         });
-        for (const p of pictures) if (p && "close" in p) p.close();
+        for (const p of pictures) p?.close();
         if (levels[levels.length - 1].ready.size) on.value = 1;
         notify();
-        // One more try, and then the wider photo stays there.
-        for (const name of failed) if (missing.has(`${name}?`)) missing.add(name); else missing.add(`${name}?`);
+        // Until it comes, the wider photo stays there.
+        for (const name of new Set(now.map((t) => t.name))) if (failed.has(name)) { const times = late.get(name)?.times ?? 0; late.set(name, { times: times + 1, at: performance.now() + (AGAIN[times] ?? Infinity) }); } else late.delete(name);
         // A short rest, so that a flight stays smooth.
-        await pause(failed.size ? 1200 : 8);
+        await pause(8);
       }
     } finally { busy = false; }
+    const soon = Math.min(...[...late.values()].map(({ at }) => at).filter((at) => at > performance.now()));
+    clearTimeout(asking);
+    if (soon < Infinity && !gone) asking = setTimeout(() => void work(), soon - performance.now() + 1);
   };
 
   return {
@@ -158,24 +169,25 @@ export function sharpGround(base: string, { made, levels: plan }: SharpGround, s
       // People see the ground in front of the spot in the middle of the picture from closer by than the spot itself.
       const reach = Math.min(1, 260 / Math.max(1, Math.hypot(eye.x - target.x, eye.z - target.z)));
       const focus = { x: target.x + (eye.x - target.x) * 0.35 * reach, z: target.z + (eye.z - target.z) * 0.35 * reach };
-      last = { focus, away };
+      const at = performance.now(), pace = last ? Math.hypot(focus.x - last.focus.x, focus.z - last.focus.z) / Math.max(0.008, (at - last.at) / 1000) : 0, view = last = { focus, away, at, pace };
       if (!renderer || gone) return;
-      for (const l of levels) if (useful(l, away)) move(l, focus);
-      const now = levels.map((l) => `${l.here?.x},${l.here?.z},${useful(l, away)}`).join();
+      // A map that draws only when something changes may not ask again once a jump is over.
+      clearTimeout(landing);
+      if (pace) landing = setTimeout(() => this.follow(focus, focus, away), 200);
+      for (const l of levels) if (useful(l, view)) move(l, focus);
+      const now = levels.map((l) => `${l.here?.x},${l.here?.z},${useful(l, view)}`).join();
       if (now === area) return;
       area = now;
       void work();
     },
     /** The graphics chip lost everything, so all tiles come again. */
     restore() { area = ""; for (const l of levels) { l.slots.fill(null); l.ready.clear(); l.here = null; l.box.set(1e9, 1e9, -1e9, -1e9); l.texture.needsUpdate = true; } on.value = 0; if (last) this.follow(last.focus, last.focus, last.away); },
+    /** The connection is back, so everything that didn't come is asked for again. */
+    retry() { late.clear(); void work(); },
     status: () => ({ ready: levels.map((l) => l.ready.size), waiting: wanted().length }),
-    dispose() { gone = true; stop.abort(); for (const l of levels) l.texture.dispose(); blank?.dispose(); },
+    dispose() { gone = true; stop.abort(); clearTimeout(landing); clearTimeout(asking); for (const l of levels) l.texture.dispose(); blank?.dispose(); },
   };
 }
 
 /** Unpacked away from the page's own work where the browser can. The first row is the northern edge. */
-async function unpacked(blob: Blob): Promise<ImageBitmap | HTMLImageElement> {
-  if (typeof createImageBitmap === "function") return createImageBitmap(blob, { premultiplyAlpha: "none", colorSpaceConversion: "none" }).catch(() => createImageBitmap(blob));
-  const url = URL.createObjectURL(blob), image = new Image();
-  try { image.src = url; await image.decode(); return image; } finally { URL.revokeObjectURL(url); }
-}
+const unpacked = (blob: Blob) => createImageBitmap(blob, { premultiplyAlpha: "none", colorSpaceConversion: "none" }).catch(() => createImageBitmap(blob));

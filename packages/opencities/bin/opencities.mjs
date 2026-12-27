@@ -35,6 +35,9 @@ const HELP = `OpenCities: build our cities in 3D, together.
       --gtfs folder                       The unzipped timetable (GTFS) with shapes, which you download yourself
       --extract city.osm.pbf              A downloaded map file, for the poles and shelters
       --day 2027-01-12                    An ordinary weekday in that timetable
+      --credit "DELFI e.V., gtfs.de"      Who made the timetable
+      --license CC-BY-4.0                 Its license
+      --small "^B"  --van "^T"            Which lines small buses and vans drive, by how their numbers begin
   opencities fields places/de/oelde      Read its fields and what grows on them this year. Only in North Rhine-Westphalia so far
   opencities turbines places/de/oelde    Read its wind turbines, built and planned. Only in Germany so far
   opencities about places/us/portland    Read what the building panel says: address, hours, record, website ("new" already does this)
@@ -57,7 +60,7 @@ const HELP = `OpenCities: build our cities in 3D, together.
       --credit "Project name"  --notes "What was estimated"
   opencities check [places/us/portland]   Check one place, or all of them
 `;
-const { values, positionals: [command, target, file] } = parseArgs({ allowPositionals: true, options: { at: { type: "string" }, reach: { type: "string" }, extract: { type: "string" }, from: { type: "string" }, approved: { type: "string" }, near: { type: "string" }, mid: { type: "string" }, most: { type: "string" }, "photo-year": { type: "string" }, name: { type: "string" }, ...Object.fromEntries(["building", "by", "source", "license", "turn", "scale", "replaces", "credit", "notes", "gtfs", "day"].map((k) => [k, { type: "string" }])), partly: { type: "boolean" }, help: { type: "boolean", short: "h" } } });
+const { values, positionals: [command, target, file] } = parseArgs({ allowPositionals: true, options: { at: { type: "string" }, reach: { type: "string" }, extract: { type: "string" }, from: { type: "string" }, approved: { type: "string" }, near: { type: "string" }, mid: { type: "string" }, most: { type: "string" }, "photo-year": { type: "string" }, name: { type: "string" }, ...Object.fromEntries(["building", "by", "source", "license", "turn", "scale", "replaces", "credit", "notes", "gtfs", "day", "small", "van"].map((k) => [k, { type: "string" }])), partly: { type: "boolean" }, help: { type: "boolean", short: "h" } } });
 const say = (...m) => console.log(...m);
 
 async function create(query) {
@@ -203,7 +206,7 @@ try {
   else if (command === "elevation" && target) await (await import("../src/builder/elevation.mjs")).addElevation(target.replace(/\/$/, ""), say);
   else if (command === "ground" && target) await (await import("../src/builder/sharp-ground.mjs")).addSharpGround(target.replace(/\/$/, ""), say, { from: values.from });
   else if (command === "street" && target) await (await import("../src/builder/street.mjs")).addStreet(target.replace(/\/$/, ""), say, { extract: values.extract });
-  else if (command === "buses" && target) await (await import("../src/builder/buses.mjs")).addBuses(target.replace(/\/$/, ""), say, { feed: values.gtfs, day: values.day, extract: values.extract });
+  else if (command === "buses" && target) await (await import("../src/builder/buses.mjs")).addBuses(target.replace(/\/$/, ""), say, { feed: values.gtfs, ...values });
   else if (command === "fields" && target) await (await import("../src/builder/fields.mjs")).addFields(target.replace(/\/$/, ""), say);
   else if (command === "turbines" && target) await (await import("../src/builder/turbines.mjs")).addTurbines(target.replace(/\/$/, ""), say);
   else if (command === "about" && target) await (await import("../src/builder/about.mjs")).addAbout(target.replace(/\/$/, ""), say, { extract: values.extract });

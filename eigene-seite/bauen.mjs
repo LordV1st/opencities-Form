@@ -42,6 +42,7 @@ const names = Object.fromEntries([...new Set([...Object.keys(edits.buildings), .
 // The viewer and the page, in files that are named after what is in them.
 const { metafile } = await build({
   entryPoints: { karte: join(here, "seite/karte.js") }, bundle: true, splitting: true, minify: true, format: "esm", target: "es2022", metafile: true, logLevel: "warning",
+  define: { KARTE: JSON.stringify({ id: place.id, center: place.center, reach: place.reach }) },
   outdir: out, entryNames: "app/[name]-[hash]", chunkNames: "app/[name]-[hash]", absWorkingDir: root,
   plugins: [{ name: "oelde", setup(b) { b.onResolve({ filter: /^oelde:namen$/ }, (a) => ({ path: a.path, namespace: "oelde" })); b.onLoad({ filter: /.*/, namespace: "oelde" }, () => ({ contents: JSON.stringify(names), loader: "json" })); } }],
 });
@@ -85,6 +86,7 @@ const sources = place.sources.map((s) => {
   const [, text] = Object.entries(USED).find(([key]) => s.name.includes(key)) ?? fail(`Describe this source in USED: ${s.name}`);
   return `<li>${link(s.url, text[0])}: ${text[1]}. Lizenz: ${LICENSES[s.license] ?? fail(`Describe this license in LICENSES: ${s.license}`)}</li>`;
 });
+if (Object.values(about).some((b) => b.website)) sources.push(`<li>${link("https://www.wikidata.org/wiki/Wikidata:Licensing", "Wikidata")}: Internetseiten einzelner Gebäude. Lizenz: ${link("https://creativecommons.org/publicdomain/zero/1.0/deed.de", "CC0 1.0")}</li>`);
 const siteOf = (url) => { const u = new URL(url), host = u.hostname.replace(/^www\./, ""); return host === "commons.wikimedia.org" ? decodeURIComponent(u.pathname.split("File:")[1] ?? u.pathname).replaceAll("_", " ").replace(/\.\w+$/, "") + " (Wikimedia Commons)" : host.endsWith("nrw.de") && /wms|wcs|opengeodata/.test(host) ? "Geobasis NRW" : host; };
 const buildings = Object.values(edits.buildings).filter((b) => b.shapeSources?.length).sort((a, b) => a.name.localeCompare(b.name, "de")).map((b) => {
   const seen = new Set(), links = b.shapeSources.filter((u) => !/openstreetmap\.org/.test(u)).flatMap((u) => { const text = siteOf(u); return seen.has(text) ? [] : (seen.add(text), [link(u, text)]); });
@@ -104,7 +106,7 @@ const fill = {
   MELDEN: who.email ? `<h3>Etwas stimmt nicht?</h3><p>Hinweise sind willkommen: ${mail()}</p>` : "",
   KARTE_JS: short(entry), KARTE_CSS: styled("karte"), TEXT_CSS: styled("text"),
 };
-const url = who.adresse?.replace(/\/+$/, ""), picture = existsSync(join(here, "bilder/vorschau.jpg")) ? join(here, "bilder/vorschau.jpg") : join(source, "preview.jpg");
+const url = who.adresse?.replace(/\/+$/, ""), picture = join(here, "bilder/vorschau.jpg");
 fill.TEILEN = [
   `<meta property="og:title" content="Oelde erkunden">`, `<meta property="og:description" content="Unsere Stadt als 3D-Karte, von oben und zu Fuß.">`, `<meta property="og:type" content="website">`, `<meta property="og:locale" content="de_DE">`,
   ...(url ? [`<meta property="og:url" content="${safe(url)}/">`, `<meta property="og:image" content="${safe(url)}/teilen.jpg">`, `<meta name="twitter:card" content="summary_large_image">`, `<link rel="canonical" href="${safe(url)}/">`] : []),
@@ -112,7 +114,7 @@ fill.TEILEN = [
 ].join("\n");
 const draft = missing.length > 0;
 fill.ENTWURF = draft ? `<p class="draft">Entwurf. Die gelb markierten Angaben fehlen noch, deshalb ist diese Seite noch nicht für die Öffentlichkeit bestimmt.</p>` : "";
-const filled = (text) => { for (let i = 0; i < 3; i++) text = text.replace(/\{\{(\w+)\}\}/g, (_, k) => fill[k] ?? fail(`Nothing fills {{${k}}}.`)); return text; };
+const filled = (text) => text.replace(/\{\{(\w+)\}\}/g, (_, k) => fill[k] ?? fail(`Nothing fills {{${k}}}.`));
 writeFileSync(join(out, "index.html"), filled(page("index.html")));
 for (const [name, title] of [["impressum", "Impressum"], ["datenschutz", "Datenschutz"], ["quellen", "Quellen"], ["404", "Nicht gefunden"]]) {
   writeFileSync(join(out, `${name}.html`), filled(page("rahmen.html").replace("{{TITEL}}", title).replace("{{INHALT}}", () => page(`${name}.html`)).replace(name === "impressum" || name === "datenschutz" ? "" : "{{ENTWURF}}\n", "")));

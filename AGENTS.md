@@ -59,7 +59,7 @@ OpenCities takes no side on which country a place belongs to. The same rule hold
 | `npm run languages -- places/us/boston` | Add names in languages the site has learned since the place was built, and name its five landmarks in every language |
 | `npm run areas -- places/jp/tokyo` | Find the neighborhood of each named building again, in countries where streets have no names. `npm run new` already does this |
 | `npm run speed -- fr/paris` | Measure how fast a place opens and how much memory it takes, with the site running. Says when it is over a limit |
-| `npm run buses -- places/de/oelde --gtfs folder --extract map.osm.pbf --day 2027-01-12` | Read a place's bus stops, lines and timetable from open data. Optional. See "Buses that follow the timetable" in `BUILDING.md` |
+| `npm run buses -- places/de/oelde --gtfs folder --extract map.osm.pbf --day 2027-01-12 --credit "DELFI e.V., gtfs.de" --license CC-BY-4.0` | Read a place's bus stops, lines and timetable from open data. Optional. See "Buses that follow the timetable" in `BUILDING.md` |
 | `npm run fields -- places/de/oelde` | Read a place's fields and what grows on them. Optional, and only for North Rhine-Westphalia so far. See "Fields and what grows on them" in `BUILDING.md` |
 | `npm run turbines -- places/de/oelde` | Read a place's wind turbines, built and planned. Optional, and only for Germany so far. See "Wind turbines" in `BUILDING.md` |
 | `npm run ground -- places/de/oelde` | Add sharp photos of the ground, which load around the spot people look at. Optional, and only for North Rhine-Westphalia so far. See "Sharp ground" in `BUILDING.md` |

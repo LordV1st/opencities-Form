@@ -7,7 +7,8 @@ export type Pit = { edge: [x: number, z: number][]; floor: [x: number, z: number
 export const EDGES = 96;
 
 type Corner = readonly [number, number, ...number[]];
-const holds = (ring: Corner[], x: number, z: number) => {
+/** Whether a spot lies inside an outline. */
+export const holds = (ring: Corner[], x: number, z: number) => {
   let is = false;
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [ax, az] = ring[i], [bx, bz] = ring[j]; if (az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax) is = !is; }
   return is;

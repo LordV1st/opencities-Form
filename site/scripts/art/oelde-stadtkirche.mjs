@@ -1,15 +1,13 @@
 // The Protestant Stadtkirche in Oelde: a brick church with a tower over the door, a nave of three bays and a choir with five sides.
-import { archUp, building } from "./oelde-tools.mjs";
+import { archUp, building, commons, MODEL, rect } from "./oelde-tools.mjs";
 
-const { abs, cos, max, min, PI, sin, sqrt } = Math;
+const { abs, cos, max, min, PI, sin } = Math;
 const BRICK = "#80473b", LIGHT = "#985947", DARK = "#63372f", STONE = "#b9ae99", GRAY = "#8d8778", SLATE = "#4f5864", LEAD = "#3b3f44", GLASS = "#39424d", DOOR = "#4f2f20", IRON = "#2c2e31";
 
 export function stadtkirche() {
   // x runs from the tower to the choir, and 0, 0 is the middle of the tower.
   const b = building(441028.4, 5741885.67, 8), { block, plane, add, ring, wall } = b;
 
-  /** A round disc: slopes over its middle and small steps under it. */
-  const disc = (f, u, z, r, d, color, n = 8) => { f.under(u - r, u + r, z, (x) => z + sqrt(max(0, r * r - (x - u) ** 2)), n, d, color); for (let i = 0; i < n; i++) { const x = -r + ((i + 0.5) * 2 * r) / n; f.box(u - r + (i * 2 * r) / n, u - r + ((i + 1) * 2 * r) / n, z - sqrt(r * r - x * x), z, d, color); } };
   /** A pointed window: a brick edge, a stone frame, two panes with pointed tops and a round or four-leaved eye over them. */
   const tracery = (f, u, w, z0, spring, apex, { eye = "round", frame = 0.12, d = 0.05, sill = true, bars = 3 } = {}) => {
     f.arch(u, w + frame * 2 + 0.3, z0, spring, apex + frame + 0.2, d - 0.02, LIGHT, { n: 5 });
@@ -17,8 +15,8 @@ export function stadtkirche() {
     const each = w / 2, foot = eye ? spring - w * 0.12 : spring, high = eye ? foot + each * 0.95 : foot + archUp(each / 2, each, apex - spring) - 0.03;
     for (const s of [-1, 1]) f.arch(u + (s * each) / 2, each - 0.08, z0 + 0.04, foot, high, d + 0.03, GLASS, { n: 4 });
     const r = w * 0.19, z = spring + (apex - spring) * 0.5;
-    if (eye === "round") disc(f, u, z, r, d + 0.03, GLASS, 6);
-    if (eye === "leaves") for (const [x, y] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) disc(f, u + x * r * 0.62, z + y * r * 0.62, r * 0.52, d + 0.03, GLASS, 4);
+    if (eye === "round") f.disc(u, z, r, d + 0.03, GLASS, 6);
+    if (eye === "leaves") for (const [x, y] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) f.disc(u + x * r * 0.62, z + y * r * 0.62, r * 0.52, d + 0.03, GLASS, 4);
     for (let i = 1; i <= bars; i++) { const y = z0 + ((foot - z0) * i) / (bars + 0.6); f.box(u - w / 2, u + w / 2, y - 0.015, y + 0.015, d + 0.045, "#22272d"); }
     if (sill) f.cap(u - w / 2 - 0.3, u + w / 2 + 0.3, z0 - 0.28, z0 - 0.02, d + 0.14, GRAY);
   };
@@ -30,8 +28,8 @@ export function stadtkirche() {
   block(-W, W, -S, S, 0, FEET, BRICK);
   block(-W - 0.08, W + 0.05, -S - 0.08, S + 0.08, 0, 0.7, DARK);
   const faces = [wall([-W, S], [-W, -S]), wall([-W, -S], [W, -S]), wall([W, -S], [W, S]), wall([W, S], [-W, S])];
-  add([[-W, -S], [W, -S], [W, S], [-W, S]], FEET - 0.1, APEX, BRICK, { roof: "gable", rise: APEX - FEET, roofColor: SLATE });
-  add([[-W, -S], [W, -S], [W, S], [-W, S]], FEET - 0.1, APEX, BRICK, { roof: "gable", rise: APEX - FEET, ridge: "short", roofColor: SLATE });
+  block(-W, W, -S, S, FEET - 0.1, APEX, BRICK, { roof: "gable", rise: APEX - FEET, roofColor: SLATE });
+  block(-W, W, -S, S, FEET - 0.1, APEX, BRICK, { roof: "gable", rise: APEX - FEET, ridge: "short", roofColor: SLATE });
   faces.forEach((f, i) => {
     const m = f.long / 2;
     // The ledge above the door stands out over the lower part of the tower.
@@ -54,7 +52,7 @@ export function stadtkirche() {
     f.cap(m - w / 2 - 0.25, m + w / 2 + 0.25, z0 - 0.24, z0, 0.3, GRAY);
     // Cross in the gable
     f.box(m - 0.06, m + 0.06, 18.95, 19.95, 0.17, "#4a2a24"); f.box(m - 0.32, m + 0.32, 19.5, 19.64, 0.17, "#4a2a24");
-    disc(f, m, 14.3, 0.62, 0.05, LIGHT); disc(f, m, 14.3, 0.4, 0.08, GLASS);
+    f.disc(m, 14.3, 0.62, 0.05, LIGHT); f.disc(m, 14.3, 0.4, 0.08, GLASS);
     tracery(f, m, 1.42, 9.75, 12.3, 13.35, { bars: 4, eye: "leaves" });
     if (i !== 0) { f.arch(m, 1.1, 5.9, 7.2, 8.05, 0.03, LIGHT); f.arch(m, 0.72, 5.95, 7.2, 7.85, 0.06, GLASS); f.cap(m - 0.6, m + 0.6, 5.68, 5.92, 0.16, GRAY); }
   });
@@ -78,7 +76,7 @@ export function stadtkirche() {
       // Pinnacle
       f.box(m + s * 1.95 - 0.16, m + s * 1.95 + 0.16, 5.28, 6.5, 0.5, GRAY, { back: 0.14 });
       f.triangle(m + s * 1.95 - 0.2, m + s * 1.95 + 0.2, 6.4, 6.85, 0.52, STONE, { back: 0.12 });
-      add([[-0.13, 0.19], [0.13, 0.19], [0.13, 0.45], [-0.13, 0.45]].map(([u, d]) => f.at(m + s * 1.95 + u, d)), 6.6, 8.05, GRAY, { roof: "pointed", rise: 1.3 }); knob(...f.at(m + s * 1.95, 0.32), 0.17, 7.72, 8.12); for (const z of [6.95, 7.3]) add(ring(...f.at(m + s * 1.95, 0.32), 0.15, 4), z, z + 0.1, GRAY);
+      add(rect(-0.13, 0.13, 0.19, 0.45).map(([u, d]) => f.at(m + s * 1.95 + u, d)), 6.6, 8.05, GRAY, { roof: "pointed", rise: 1.3 }); knob(...f.at(m + s * 1.95, 0.32), 0.17, 7.72, 8.12); for (const z of [6.95, 7.3]) add(ring(...f.at(m + s * 1.95, 0.32), 0.15, 4), z, z + 0.1, GRAY);
       for (let k = 1; k < 5; k++) { const u = m + s * (2.08 - k * 0.43), z = 5.1 + k * 0.5; knob(...f.at(u, 0.42), 0.13, z + 0.1, z + 0.42); }
       // Stepped sides of the door
       f.box(m + s * 1.2 - 0.12, m + s * 1.2 + 0.12, 0, 4.55, 0.47, "#cbc1ae");
@@ -90,7 +88,7 @@ export function stadtkirche() {
     f.box(m - 1.24, m + 1.24, 3.45, 3.86, 0.52, "#cbc1ae"); f.box(m - 1.3, m + 1.3, 3.84, 3.94, 0.56, GRAY);
     f.box(m - 0.5, m + 0.5, 3.58, 3.7, 0.535, "#a99f8c");
     for (let k = 0; k < 5; k++) { const x = -0.97 + ((k + 0.5) * 1.94) / 5, z = 4.0 + archUp(abs(x) + 0.1, 0.97, 1.23) * 0.88; f.arch(m + x, 0.31, 3.98, z - 0.02, z + 0.25, 0.52, GLASS, { n: 4 }); }
-    disc(f, m, 6.42, 0.36, 0.45, GRAY); disc(f, m, 6.42, 0.28, 0.47, "#cbc1ae"); for (const [x, z] of [[0, 0.1], [-0.1, -0.07], [0.1, -0.07]]) disc(f, m + x, 6.42 + z, 0.075, 0.49, "#6f6a5e", 6);
+    f.disc(m, 6.42, 0.36, 0.45, GRAY); f.disc(m, 6.42, 0.28, 0.47, "#cbc1ae"); for (const [x, z] of [[0, 0.1], [-0.1, -0.07], [0.1, -0.07]]) f.disc(m + x, 6.42 + z, 0.075, 0.49, "#6f6a5e", 6);
     // Two doors with carved panels
     f.box(m - 0.9, m + 0.9, 0.05, 3.42, 0.46, "#3a2419"); f.box(m - 0.86, m + 0.86, 0.1, 3.36, 0.48, DOOR); f.box(m - 0.05, m + 0.05, 0.1, 3.4, 0.54, "#3a2419");
     for (const s of [-1, 1]) {
@@ -105,7 +103,7 @@ export function stadtkirche() {
   const MID = -0.15, HALF = 4.3, X0 = 1.04, X1 = 15.2, EAVES = 10.15, RIDGE = 14.4, slope = (RIDGE - EAVES) / HALF, up = ([, y]) => RIDGE - abs(y - MID) * slope;
   block(X0, X1, MID - HALF, MID + HALF, 0, EAVES, BRICK);
   const EDGE = HALF + 0.38, FOOT = up([0, MID + EDGE]);
-  add([[X0, MID - EDGE], [X1, MID - EDGE], [X1, MID + EDGE], [X0, MID + EDGE]], FOOT - 0.02, RIDGE, BRICK, { roof: "gable", rise: RIDGE - FOOT, roofColor: SLATE });
+  block(X0, X1, MID - EDGE, MID + EDGE, FOOT - 0.02, RIDGE, BRICK, { roof: "gable", rise: RIDGE - FOOT, roofColor: SLATE });
   const long = { south: wall([X0, MID - HALF], [X1, MID - HALF]), north: wall([X1, MID + HALF], [X0, MID + HALF]) };
   for (const [side, f] of Object.entries(long)) {
     const flip = (u) => (side === "south" ? u : f.long - u);
@@ -118,7 +116,7 @@ export function stadtkirche() {
     for (const x of [2.73, 7.32, 11.66]) tracery(f, flip(x), 1.25, 4.3, 7.1, 8.05, { bars: 5 });
   }
   // The west end beside the tower, with a stepped row of small arches under the roof
-  for (const [a, z] of [[[X0, MID + HALF], [X0, S]], [[X0, -S], [X0, MID - HALF]]].map((w, i) => [w, i])) {
+  for (const [z, a] of [[[X0, MID + HALF], [X0, S]], [[X0, -S], [X0, MID - HALF]]].entries()) {
     const f = wall(...a), at = (u) => up([0, z ? -S - u : MID + HALF - u]);
     f.box(0, f.long, 0, 0.6, 0.08, GRAY); f.box(0, f.long, 4.12, 4.32, 0.12, GRAY); f.cap(0, f.long, 4.32, 4.5, 0.12, GRAY);
     f.bar(-(z ? 0 : 0.38), at(-(z ? 0 : 0.38)) - 0.05, f.long + (z ? 0.38 : 0), at(f.long + (z ? 0.38 : 0)) - 0.05, 0.2, 0.3, LEAD);
@@ -184,10 +182,9 @@ export function stadtkirche() {
   // Rain pipes beside the choir
   for (const s of [-1, 1]) add(ring(D - 0.35, MID + s * (C + 0.12), 0.09, 6), 0, TOP - 0.2, LEAD);
 
-  const commons = (n) => `https://commons.wikimedia.org/wiki/File:Oelde_-_Evangelische_Kirche_-_${n}.jpg`;
   return {
     id: "w85446206", name: "Evangelische Stadtkirche",
-    shapeSources: [commons(1), commons(2), commons(3), "https://www.openstreetmap.org/way/85446206", "https://www.wcs.nrw.de/geobasis/wcs_nw_ndom?SERVICE=WCS&REQUEST=GetCapabilities"],
+    shapeSources: [...[1, 2, 3].map((n) => commons(`Oelde - Evangelische Kirche - ${n}.jpg`)), "https://www.openstreetmap.org/way/85446206", MODEL],
     notes: "No published height was found, so none is given as a fact. Eaves and ridges are measured in the state's 0.5 m surface model (Geobasis NRW). The tip of the spire and the cross (30 m) are estimated from the photos, because the model misses thin points. Doors, windows, buttresses and colors follow the photos of the west and east ends. The windows on the north and south sides are partly estimated.",
     sections: b.out,
   };

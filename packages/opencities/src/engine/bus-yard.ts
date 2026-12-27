@@ -25,14 +25,25 @@ const fragment = /* glsl */ `
     gl_FragColor = vec4(mix(c, uHorizon, smoothstep(uFar * 0.32, uFar * 1.25, vDist)), own.a);
   }`;
 
+/** The cloth itself. A cell is left out where nothing is painted. It stands outside `yardOf`, so that the 11 MB of pixels it reads are let go again. */
+function clothOf(g: CanvasRenderingContext2D, ground: Ground, x0: number, y0: number, x1: number, y1: number, dense: number) {
+  const { width, height } = g.canvas, alpha = g.getImageData(0, 0, width, height).data, nx = Math.ceil((x1 - x0) / STEP), ny = Math.ceil((y1 - y0) / STEP), at: number[] = [], uv: number[] = [], index: number[] = [], corner = new Map<number, number>();
+  const used = (i: number, j: number) => { for (let a = 0; a <= 4; a++) for (let b = 0; b <= 4; b++) { const px = Math.min(width - 1, Math.floor((i + a / 4) * STEP * dense)), py = Math.min(height - 1, Math.floor((j + b / 4) * STEP * dense)); if (alpha[(py * width + px) * 4 + 3]) return true; } return false; };
+  const point = (i: number, j: number) => { const k = j * (nx + 1) + i, old = corner.get(k); if (old !== undefined) return old; const x = x0 + i * STEP, z = -(y1 - j * STEP), n = at.length / 3; at.push(x, ground(x, z) + 0.03, z); uv.push((i * STEP * dense) / width, 1 - (j * STEP * dense) / height); corner.set(k, n); return n; };
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) if (used(i, j)) { const [a, b, c, d] = [point(i, j), point(i + 1, j), point(i + 1, j + 1), point(i, j + 1)]; index.push(a, d, b, b, d, c); }
+  return new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(at, 3)).setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)).setIndex(index);
+}
+
 /** The ground of a bus station: asphalt with a curb around it, the cycle paths across, and the streets and squares around it. It lies on the ground like a cloth. */
 export function yardOf(yard: NonNullable<BusFile["yard"]>, ground: Ground, uniforms: Record<string, THREE.IUniform>, order: number) {
   const all = [...yard.lanes, ...yard.fills, ...yard.crossings.map((c) => c.line), ...yard.beside.filter((b) => b.kind !== "green").map((b) => b.line)], xs = all.flatMap((l) => l.map((p) => p[0] / 10)), ys = all.flatMap((l) => l.map((p) => p[1] / 10));
   const x0 = Math.min(...xs) - LANE, x1 = Math.max(...xs) + LANE, y0 = Math.min(...ys) - LANE, y1 = Math.max(...ys) + LANE, dense = Math.min(DENSE, 2048 / Math.max(x1 - x0, y1 - y0));
+  const sheet = document.createElement("canvas"), g = sheet.getContext("2d", { willReadFrequently: true })!;
   /** Someone who roams sees the streets that are drawn around them, so then only their sidewalks are painted here. */
   const paint = (roaming: boolean) => {
-    const sheet = document.createElement("canvas"); sheet.width = Math.ceil((x1 - x0) * dense); sheet.height = Math.ceil((y1 - y0) * dense);
-    const g = sheet.getContext("2d", { willReadFrequently: true })!, to = ([x, y]: readonly [number, number]) => [(x / 10 - x0) * dense, (y1 - y / 10) * dense] as const;
+    // Setting the size also wipes the sheet.
+    sheet.width = Math.ceil((x1 - x0) * dense); sheet.height = Math.ceil((y1 - y0) * dense);
+    const to = ([x, y]: readonly [number, number]) => [(x / 10 - x0) * dense, (y1 - y / 10) * dense] as const;
     const trace = (line: [number, number][]) => { g.beginPath(); line.forEach((p, i) => (i ? g.lineTo(...to(p)) : g.moveTo(...to(p)))); };
     // Lanes that meet need a round joint, and one that ends at the street a straight edge.
     const met = new Map<string, number>(); for (const l of yard.lanes) for (const p of [l[0], l[l.length - 1]]) met.set(String(p), (met.get(String(p)) ?? 0) + 1);
@@ -72,25 +83,18 @@ export function yardOf(yard: NonNullable<BusFile["yard"]>, ground: Ground, unifo
       const fade = g.createLinearGradient(ax, ay, ax + bx * FADE * dense, ay + by * FADE * dense);
       fade.addColorStop(0, "#000"); fade.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = fade; g.fillRect(0, 0, sheet.width, sheet.height);
     }
-    return sheet;
   };
-  const sheet = paint(false), g = sheet.getContext("2d")!;
-  const textureOf = (c: HTMLCanvasElement) => { const t = new THREE.CanvasTexture(c); t.anisotropy = 8; return t; }, texture = textureOf(sheet);
-  let walked: THREE.Texture | null = null;
-
-  // A cell of the cloth is left out where nothing is painted.
-  const alpha = g.getImageData(0, 0, sheet.width, sheet.height).data, nx = Math.ceil((x1 - x0) / STEP), ny = Math.ceil((y1 - y0) / STEP), at: number[] = [], uv: number[] = [], index: number[] = [], corner = new Map<number, number>();
-  const used = (i: number, j: number) => { for (let a = 0; a <= 4; a++) for (let b = 0; b <= 4; b++) { const px = Math.min(sheet.width - 1, Math.floor((i + a / 4) * STEP * dense)), py = Math.min(sheet.height - 1, Math.floor((j + b / 4) * STEP * dense)); if (alpha[(py * sheet.width + px) * 4 + 3]) return true; } return false; };
-  const point = (i: number, j: number) => { const k = j * (nx + 1) + i, old = corner.get(k); if (old !== undefined) return old; const x = x0 + i * STEP, z = -(y1 - j * STEP), n = at.length / 3; at.push(x, ground(x, z) + 0.03, z); uv.push((i * STEP * dense) / sheet.width, 1 - (j * STEP * dense) / sheet.height); corner.set(k, n); return n; };
-  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) if (used(i, j)) { const [a, b, c, d] = [point(i, j), point(i + 1, j), point(i + 1, j + 1), point(i, j + 1)]; index.push(a, d, b, b, d, c); }
-  const geometry = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(at, 3)).setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)).setIndex(index);
+  paint(false);
+  const texture = new THREE.CanvasTexture(sheet), geometry = clothOf(g, ground, x0, y0, x1, y1, dense);
+  texture.anisotropy = 8;
+  let walked = false;
   const material = new THREE.ShaderMaterial({ vertexShader: vertex, fragmentShader: fragment, uniforms: { ...uniforms, uYard: { value: texture } }, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }), mesh = new THREE.Mesh(geometry, material);
   mesh.renderOrder = order; mesh.frustumCulled = false;
   /** The posts look at whoever comes in from the street. */
   const signs = yard.signs.map(([x, y, turn]) => { const h = (turn * Math.PI) / 180; return { x: x / 10, z: -y / 10, turn: Math.atan2(-Math.sin(h), Math.cos(h)) }; });
   return {
     mesh, signs,
-    roam(on: boolean) { if (on) walked ??= textureOf(paint(true)); material.uniforms.uYard.value = on ? walked : texture; },
-    dispose() { geometry.dispose(); material.dispose(); texture.dispose(); walked?.dispose(); },
+    roam(on: boolean) { if (on === walked) return; walked = on; paint(on); texture.needsUpdate = true; },
+    dispose() { geometry.dispose(); material.dispose(); texture.dispose(); },
   };
 }

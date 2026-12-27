@@ -297,7 +297,7 @@ export function checkNear(ids, files, read) {
 export function checkBuses(b, { reach, sources = [] }) {
   const bad = [], again = 'Run "npm run buses" again', whole = (n) => Number.isInteger(n), on = (p) => p?.length === 2 && p.every(whole) && Math.abs(p[0]) <= reach * 10 + 200 && Math.abs(p[1]) <= reach * 10 + 200;
   for (const k of ["lines", "stops", "shelters", "paths", "routes"]) if (!Array.isArray(b[k])) return [`needs a list of "${k}". ${again}`];
-  if (!/^\d{4}-\d\d-\d\d$/.test(b.day ?? "") || !/^\d{4}-\d\d-\d\d$/.test(b.read ?? "")) bad.push(`needs the "day" of the timetable and the day it was "read". ${again}`);
+  if (!DAY.test(b.day ?? "") || !DAY.test(b.read ?? "")) bad.push(`needs the "day" of the timetable and the day it was "read". ${again}`);
   try { new Intl.DateTimeFormat("en", { timeZone: b.timeZone ?? "" }); } catch { bad.push("needs a real \"timeZone\", such as Europe/Berlin"); }
   // Timetables are free to use, but nearly always ask for credit.
   for (const s of b.source ?? []) { const name = s.split(",")[0]; if (!sources.some((x) => x.name?.includes(name))) bad.push(`uses data from ${name}, so credit it in "sources" in place.json`); }

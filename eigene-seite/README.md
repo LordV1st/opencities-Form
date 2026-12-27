@@ -37,6 +37,7 @@ Mit der Kommandozeile geht es auch: `npx wrangler pages project create` und dana
 
 - Es kommen Werbung, Spenden, Verkauf, ein Formular, ein Zähler oder eingebundene Inhalte dazu.
 - Die Seite zieht zu einem anderen Hoster, oder das Postfach zu einem anderen Anbieter.
+- Die Karte zeigt neue Angaben zu Betrieben oder Personen, etwa Telefonnummern.
 - Sie bekommt eine eigene Adresse statt `pages.dev`. Dann lässt sich „Network Error Logging“ bei Cloudflare ausschalten, und der Abschnitt dazu im Datenschutzhinweis entfällt.
 - Cloudflare ändert seinen Vertrag oder seine Datenschutzerklärung, oder der Europäische Gerichtshof hebt das EU-US Data Privacy Framework auf (Rechtssache C-703/25 P).
 

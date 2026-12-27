@@ -12,9 +12,10 @@ const SEASONS = [["spring", "Mai"], ["summer", "Juli"], [null, "Luftbild"]];
 const CROPS = { wheat: "Weizen", barley: "Gerste", rye: "Roggen und Triticale", oats: "Hafer", maize: "Mais", rape: "Raps", beet: "Rüben", potato: "Kartoffeln", bean: "Bohnen und Erbsen", ley: "Ackergras und Klee", meadow: "Wiesen und Weiden", flowers: "Brache und Blühflächen", vegetable: "Gemüse und Erdbeeren", orchard: "Obst und Baumschulen" };
 /** Villages of Oelde that this map doesn't reach. */
 const OUTSIDE = ["Lette", "Sünninghausen"];
-const CENTER = [51.8256, 8.1443], WIDE = 111320 * Math.cos((CENTER[0] * Math.PI) / 180);
+// `bauen.mjs` puts the map's id, center and reach here.
+const { id: PLACE, center: CENTER, reach: REACH } = KARTE, WIDE = 111320 * Math.cos((CENTER[0] * Math.PI) / 180);
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches, mouse = matchMedia("(hover: hover) and (pointer: fine)").matches;
-let city = null, me = null, flight = 0, light = 0, bound = null, names = {}, lines = false;
+let city = null, me = null, flight = 0, light = 0, bound = null, names = {}, lines = false, buses = false, fields = false, mills = false;
 
 // Messages.
 let slow = 0;
@@ -80,13 +81,9 @@ const reveal = (b) => {
   $("sights").scrollBy({ left: to.left - box.left - 60, top: Math.min(0, to.top - box.top) + Math.max(0, to.bottom - box.bottom), behavior: calm ? "auto" : "smooth" });
 };
 const mark = (i) => [...$("sights").children].forEach((b, k) => { b.setAttribute("aria-pressed", k === i); if (k === i) reveal(b); });
-const visit = (i) => {
-  const s = SIGHTS[i];
-  clear();
-  glide(poseOf(s.camera));
-  mark(i);
-  inform({ name: s.name, what: s.line, link: s.link });
-};
+/** Marks a sight in the list and says what it is. */
+const introduce = (i) => { const { name, line, link } = SIGHTS[i]; mark(i); inform({ name, what: line, link }); };
+const visit = (i) => { clear(); glide(poseOf(SIGHTS[i].camera)); introduce(i); };
 SIGHTS.forEach(({ name, line }, i) => { const b = make("button", name, { disabled: true, onclick: () => visit(i) }); b.append(make("small", line)); b.setAttribute("aria-pressed", "false"); $("sights").append(b); });
 const taken = () => { flight++; hint(); };
 $("city").addEventListener("pointerdown", taken);
@@ -101,11 +98,12 @@ const shine = () => { const [, now] = LIGHTS[light], [, next] = LIGHTS[(light + 
 $("light").onclick = () => { if (!city) return; light = (light + 1) % LIGHTS.length; city.time(LIGHTS[light][0]); shine(); };
 shine();
 
-// The bus lines. The buses load a moment after the city.
+// The bus lines.
 $("lines").onclick = () => { lines = !lines; city?.busLines(lines); $("lines").setAttribute("aria-pressed", lines); };
-const busesReady = () => { if (city?.buses?.()) $("lines").hidden = Boolean(me); else setTimeout(busesReady, 700); };
+/** The buttons for what loads a moment after the city. Nobody needs them while roaming. */
+const showLayers = () => { for (const [id, there] of [["fields", fields], ["wind", mills], ["lines", buses]]) $(id).hidden = !there || Boolean(me); };
 
-// The fields and what grows on them. They load a moment after the city too.
+// The fields and what grows on them.
 const number = (n, digits = 0) => n.toLocaleString("de-DE", { maximumFractionDigits: digits });
 const leaveCrops = () => { $("crops").hidden = true; $("fields").setAttribute("aria-expanded", "false"); };
 const showCrops = () => {
@@ -122,7 +120,6 @@ const showCrops = () => {
 };
 $("fields").onclick = () => { if ($("crops").hidden) showCrops(); else leaveCrops(); };
 $("crops").querySelector("#crops > button").onclick = leaveCrops;
-const fieldsReady = () => { if (city?.fields()) $("fields").hidden = Boolean(me); else setTimeout(fieldsReady, 500); };
 /** One football pitch has 0.714 hectares. */
 const onField = (f) => {
   if (!f) return quiet();
@@ -130,7 +127,7 @@ const onField = (f) => {
   inform({ name: f.crop, what: `${number(f.area, 1)} Hektar${pitches >= 1.5 ? `, etwa ${number(pitches)} Fußballfelder` : ""} · für ${f.year} gemeldet` });
 };
 
-// The wind turbines, at work and planned. They load a moment after the city too.
+// The wind turbines, at work and planned.
 const leaveMills = () => { $("mills").hidden = true; $("wind").setAttribute("aria-expanded", "false"); };
 const showMills = () => {
   const { all, planned } = city.turbines(), built = all.filter((t) => t.since), power = built.reduce((sum, t) => sum + t.kw, 0) / 1000;
@@ -147,7 +144,6 @@ const showMills = () => {
 $("wind").onclick = () => { if ($("mills").hidden) showMills(); else leaveMills(); };
 $("plan").onclick = () => { city.turbines(!city.turbines().planned); showMills(); };
 $("mills").querySelector("#mills > button").onclick = leaveMills;
-const millsReady = () => { if (city?.turbines()) $("wind").hidden = Boolean(me); else setTimeout(millsReady, 500); };
 // From one turbine to the nearest that hasn't been shown yet. The view looks at the front of its rotor.
 let shown = [];
 $("mill").onclick = () => {
@@ -167,14 +163,14 @@ const onTurbine = (t) => {
 };
 
 // Search.
-let list = null, hits = [], at = -1;
-const wanted = () => (list ??= import("../orte.json").then(({ default: { orte } }) => orte.map(([name, kind, lat, lon, far, stop]) => ({ name, kind, lat, lon, far, stop })), (error) => { list = null; throw error; }));
+let list = null, hits = [], at = -1, /** What the open list answers. */ answered = null;
+const wanted = () => (list ??= import("../orte.json").then(({ default: { orte } }) => orte.map(([name, kind, lat, lon, far]) => ({ name, kind, lat, lon, far })), (error) => { list = null; throw error; }));
 const point = (i) => {
   at = i;
   [...$("hits").children].forEach((li, k) => { if (li.id) li.setAttribute("aria-selected", k === i); if (k === i) li.scrollIntoView({ block: "nearest" }); });
   if (i < 0) $("q").removeAttribute("aria-activedescendant"); else $("q").setAttribute("aria-activedescendant", `hit-${i}`);
 };
-const shut = () => { $("hits").hidden = true; $("q").setAttribute("aria-expanded", "false"); point(-1); };
+const shut = () => { answered = null; $("hits").hidden = true; $("q").setAttribute("aria-expanded", "false"); point(-1); };
 const look = async () => {
   const text = $("q").value;
   if (!text.trim()) { hits = []; city?.point(null); return shut(); }
@@ -190,12 +186,14 @@ const look = async () => {
   $("hits").hidden = false;
   $("q").setAttribute("aria-expanded", "true");
   point(hits.length ? 0 : -1);
+  answered = text;
 };
 const choose = (h) => {
   clear(); shut(); hint(); mark(-1);
   $("q").value = h.name; $("q").blur();
-  city.point(h.stop === undefined ? [h.lat, h.lon] : null, h.name);
-  glide({ at: [h.lat, h.lon], facing: 0, distance: h.far, rise: 0.75, lift: 5 }, () => { if (h.stop !== undefined) city.buses()?.open({ stop: h.stop }); });
+  const halt = h.kind === "Haltestelle";
+  city.point(halt ? null : [h.lat, h.lon], h.name);
+  glide({ at: [h.lat, h.lon], facing: 0, distance: h.far, rise: 0.75, lift: 5 }, () => { if (!halt) return; const all = city.buses(), found = all?.stops.find((s) => s.name === h.name); if (found) all.open({ stop: found.stop }); });
 };
 $("q").addEventListener("focus", () => { hint(); wanted().catch(() => {}); if ($("q").value) { $("q").select(); look(); } });
 $("q").addEventListener("input", look);
@@ -203,17 +201,20 @@ $("q").addEventListener("keydown", (e) => {
   if (e.key === "ArrowDown" || e.key === "ArrowUp") { if (!hits.length) return; e.preventDefault(); point((at + (e.key === "ArrowDown" ? 1 : hits.length - 1) + hits.length) % hits.length); }
   else if (e.key === "Escape") { shut(); $("q").blur(); }
 });
-$("find").onsubmit = async (e) => { e.preventDefault(); await look(); if (hits.length) choose(hits[Math.max(0, at)]); };
+$("find").onsubmit = async (e) => { e.preventDefault(); if (answered !== $("q").value) await look(); if (hits.length) choose(hits[Math.max(0, at)]); };
 document.addEventListener("pointerdown", (e) => { if (!$("find").contains(e.target)) shut(); });
 
 // Links to a place or to a view, such as #burg-stromberg and #blick=51.82550,8.14350,62,270,0.20,40.
 const linked = () => {
-  const hash = decodeURIComponent(location.hash.slice(1)), i = SIGHTS.findIndex((s) => s.slug === hash);
+  let hash = location.hash.slice(1);
+  // A link that was cut off in the middle of a sign, such as "%2", still opens the page.
+  try { hash = decodeURIComponent(hash); } catch { return null; }
+  const i = SIGHTS.findIndex((s) => s.slug === hash);
   if (i >= 0) return { i, pose: poseOf(SIGHTS[i].camera) };
   const v = hash.match(/^blick=(.+)$/)?.[1].split(",").map(Number);
   if (v?.length !== 6 || !v.every(Number.isFinite)) return null;
   const [lat, lon, facing, distance, rise, lift] = v;
-  if (Math.abs(lat - CENTER[0]) * 111320 > 6500 || Math.abs(lon - CENTER[1]) * WIDE > 6500) return null;
+  if (Math.abs(lat - CENTER[0]) * 111320 > REACH + 500 || Math.abs(lon - CENTER[1]) * WIDE > REACH + 500) return null;
   return { i: -1, pose: { at: [lat, lon], facing, distance: Math.min(9000, Math.max(40, distance)), rise: Math.min(1.45, Math.max(0.07, rise)), lift: Math.min(80, Math.max(0, lift)) } };
 };
 addEventListener("hashchange", () => { const to = linked(); if (!city || !to) return; if (me) leave(); if (to.i >= 0) visit(to.i); else { clear(); mark(-1); glide(to.pose); } });
@@ -234,9 +235,7 @@ const roaming = (on) => {
   for (const id of ["sights", "go", "in", "out", "turn", "tilt", "find", "share"]) $(id).hidden = on;
   document.body.classList.toggle("roams", on);
   quiet();
-  if (city?.buses?.()) $("lines").hidden = on;
-  if (city?.fields()) $("fields").hidden = on;
-  if (city?.turbines()) $("wind").hidden = on;
+  showLayers();
   leaveCrops(); leaveMills();
 };
 $("go").onclick = async () => {
@@ -314,18 +313,16 @@ else {
   loading();
   const first = linked();
   mountCity("#city", {
-    place: "de/oelde", base: "places", label: "3D-Karte von Oelde. Pfeiltasten verschieben, mit Umschalt drehen und neigen, Plus und Minus zoomen.",
-    ownCredit: true, busNote: "Beispielfahrplan, keine Echtzeit", camera: first?.pose, onPick: picked, onField, onTurbine, onError: failed,
+    place: PLACE, base: "places", label: "3D-Karte von Oelde. Pfeiltasten verschieben, mit Umschalt drehen und neigen, Plus und Minus zoomen.",
+    ownCredit: true, busNote: "Beispielfahrplan, keine Echtzeit", camera: first?.pose, onPick: picked, onField, onTurbine, onError: failed, onBuses: () => { buses = true; showLayers(); },
+    onLayer: (layer) => { if (layer === "fields") fields = true; else mills = true; showLayers(); },
     onReady: (view) => {
       city = window.oelde = view;
       say();
       $("poster").classList.add("gone");
       for (const b of [$("go"), $("q"), $("share"), ...$("sights").children]) b.disabled = false;
-      if (first?.i >= 0) { mark(first.i); const s = SIGHTS[first.i]; bound = { turn: flight, pose: first.pose }; inform({ name: s.name, what: s.line, link: s.link }); }
+      if (first?.i >= 0) { bound = { turn: flight, pose: first.pose }; introduce(first.i); }
       else { if (!first) mark(0); hint(mouse ? "Ziehen verschiebt die Karte, das Mausrad zoomt" : "Mit einem Finger verschieben, mit zwei Fingern drehen und zoomen"); }
-      busesReady();
-      fieldsReady();
-      millsReady();
       import("oelde:namen").then(({ default: all }) => { names = all; }, () => {});
     },
   });

@@ -81,7 +81,6 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 #pad i{width:56px;height:56px;border-radius:50%;background:var(--cream);pointer-events:none}
 #moves{right:calc(14px + env(safe-area-inset-right));display:grid;gap:8px}
 #moves button{min-height:56px}
-#moves button[aria-pressed=true]{background:var(--gold)}
 .roams #hint{margin-bottom:146px}
 
 #bar{background:var(--brick);padding:10px 0 max(4px,env(safe-area-inset-bottom));z-index:3}
