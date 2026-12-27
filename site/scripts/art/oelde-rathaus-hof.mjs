@@ -2,7 +2,7 @@
 // Where things stand was measured in the state's 3D mesh and seen in photos. The grids A, B and C are those of the buildings, in oelde-rathaus-neu.mjs.
 import { chances, pen } from "./oelde-rathaus-kit.mjs";
 import { cut } from "./oelde-park-kit.mjs";
-import { box, noise, outline, rod } from "./sculpt.mjs";
+import { noise, outline } from "./sculpt.mjs";
 import { A, B, C } from "./oelde-rathaus-neu.mjs";
 import { around, bicycle, boulder, discLamp, evergreen, hoop, lantern, shrub, signpost, stone } from "./oelde-rathaus-things.mjs";
 
@@ -13,7 +13,7 @@ const L = {
   arcs: { kind: 12, color: "#ffffff", picture: 0, size: [2.7, 2.7], flat: "#8d8172", under: 1 }, red: { kind: 12, color: "#ffffff", picture: 1, size: [0.84, 0.84], flat: "#94604f", under: 1 }, gray: { kind: 12, color: "#ffffff", picture: 2, size: [0.84, 0.84], flat: "#85868a", under: 1 },
   guide: { kind: 12, color: "#ffffff", picture: 3, size: [0.3, 0.3], flat: "#d8d6cf", under: 1 }, rock: { kind: 12, color: "#ffffff", picture: 4, size: [1.5, 1.5], flat: "#8d8270", under: 1 }, granite: { kind: 12, color: "#d5d2cc", picture: 4, size: [1.5, 1.5], flat: "#a39c90", under: 1 },
   leaves: { kind: 11, color: "#ffffff", picture: 5, flat: "#5d7a34", under: 7 }, needles: { kind: 11, color: "#ffffff", picture: 6, flat: "#33462a", under: 7 }, signs: { kind: 11, color: "#ffffff", picture: 7, flat: "#1d3f70", under: 4 }, brick: { kind: 12, color: "#ffffff", picture: 8, size: [3.12, 2.16], flat: "#b46850", under: 2 }, flag: { kind: 11, color: "#ffffff", picture: 9, flat: "#e8ebea", under: 7 },
-  soil: plain(7, "#5a4a3a"), rust: plain(7, "#8f4a2a"), rusty: plain(7, "#a65c36"), water: plain(8, "#46575a"), foam: plain(4, "#eef3f4"), iron: plain(5, "#5b5148"), pale: plain(1, "#dedad0"), curb: plain(1, "#a8a59d"), palisade: plain(7, "#9a6f58"), steel: plain(5, "#b6babc"), dark: plain(4, "#33363a"), blue: plain(4, "#1f4f9c"), rail: plain(4, "#7d3b2c"),
+  soil: plain(7, "#5a4a3a"), rust: plain(7, "#7a4a34"), rusty: plain(7, "#94634a"), water: plain(8, "#46575a"), foam: plain(4, "#eef3f4"), iron: plain(5, "#5b5148"), pale: plain(1, "#dedad0"), curb: plain(1, "#a8a59d"), palisade: plain(7, "#9a6f58"), steel: plain(5, "#b6babc"), dark: plain(4, "#33363a"), blue: plain(4, "#1f4f9c"), rail: plain(4, "#7d3b2c"),
 };
 
 /** Lays a surface over the map's own ground, or over the heights that `up` gives above the sea. */
@@ -36,24 +36,43 @@ function bed(P, F, ring, list, { many = 0, tall = [0.8, 1.4], look = L.leaves, k
   spots.forEach(([x, y, r, h], i) => shrub(P, F, [x, y], r, h, look, { k: k * 10 + i, ...(core && { core: plain(7, core) }) }));
 }
 
-/** The slabs of the fountain, which lean outward and overlap one another around the spring: where each lies from the middle, in degrees and meters, half its depth and width, how high its middle is, and how steeply it falls outward. */
-const SLABS = [[262, 1.0, 0.6, 1.02, 0.36, 15], [318, 1.05, 0.56, 0.72, 0.34, 9], [8, 1.12, 0.5, 0.78, 0.4, 13], [62, 0.98, 0.42, 0.8, 0.5, 7], [122, 1.0, 0.5, 0.74, 0.38, 14], [172, 1.06, 0.48, 0.52, 0.37, 11], [207, 1.12, 0.46, 0.5, 0.33, 12]];
+/**
+ * The slabs of the fountain, which lie around the spring like the leaves of a bud. Each rises to a crest on its inner side and falls outward.
+ * [where it lies in degrees, how far it is turned from there, the distances of its crest and its rim from the spring, half its width, and the heights of crest and rim]
+ */
+const SLABS = [
+  [252, 14, 0.86, 1.52, 1.0, 0.63, 0.36], [322, 18, 0.9, 1.64, 0.62, 0.55, 0.42], [18, 16, 0.84, 1.62, 0.7, 0.66, 0.34], [92, 17, 0.88, 1.44, 0.8, 0.57, 0.4], [163, 20, 0.92, 1.68, 0.7, 0.62, 0.36],
+  [296, 24, 0.34, 0.7, 0.44, 0.76, 0.6], [34, 22, 0.32, 0.72, 0.5, 0.83, 0.58], [130, 26, 0.36, 0.7, 0.46, 0.72, 0.6], [214, 20, 0.34, 0.7, 0.44, 0.8, 0.56],
+];
 const SPRING = [13.1, -11.45], TRAY = [[-2.05, -1.1], [-1.05, -1.95], [0.85, -1.85], [2.15, -0.75], [2.3, 0.7], [0.95, 1.85], [-0.95, 1.8], [-2.1, 0.75]];
 function fountain(P, F, spot) {
-  const z = F.ground(spot), G = around(F, spot), soft = (a, b, k) => { const h = max(k - abs(a - b), 0) / k; return min(a, b) - h * h * k * 0.25; }, off = (a, b, k) => -soft(-a, b, k);
-  const slabs = SLABS.map(([turn, r, deep, wide, high, fall], i) => { const a = (turn * PI) / 180, [c, s] = [cos(a), sin(a)], y = a + 0.16 - (i % 3) * 0.05, [cy, sy] = [cos(y), sin(y)], f = (fall * PI) / 180, [cf, sf] = [cos(f), sin(f)]; return (x, yy, h) => { const [dx, dy, dz] = [x - c * r, yy - s * r, h - high], u = dx * cy + dy * sy, v = dy * cy - dx * sy, p = u * cf - dz * sf, q = u * sf + dz * cf; return box(p, q, v + 0.12 * p, deep, 0.17, wide - 0.22 * max(0, -p), 0.075); }; });
-  const way = (x, y, h) => rod(x, y, h, [-0.3, -0.1, 0.52], [-1.75, -0.5, 0.36], 0.13, 0.17);
-  const body = (x, y, h) => { let d = max(hypot(x / 1.2, y / 1.08) - 1, h - 0.3); for (const f of slabs) d = soft(d, f(x, y, h), 0.035); d = off(off(d, hypot(x, y, (h - 0.92) * 1.15) - 0.66, 0.08), way(x, y, h), 0.07); return d + noise(x * 2.1, y * 2.1, h * 2.1) * 0.022 + noise(x * 8, y * 8, h * 8) * 0.007; };
-  const wet = (x, y, h) => (h < 0.12 ? 0.5 : 1) * (way(x, y, h) < 0.05 ? 0.55 : hypot(x, y) < 0.72 && h < 0.52 ? 0.62 : 1);
-  stone(P, F, spot, L.rock, body, [-1.95, -1.85, -0.1, 1.95, 1.75, 0.95], P.light ? 0.3 : P.phone ? 0.15 : 0.05, { paint: wet });
-  for (const [x, y, r, h, k] of [[-0.36, 0.14, 0.25, 0.74, 1], [0.32, 0.3, 0.29, 0.7, 2], [0.14, -0.4, 0.23, 0.66, 3]]) stone(P, F, [spot[0] + x, spot[1] + y], L.rock, (a, b, c) => (hypot(a / r, b / (r * 0.8), (c - h + 0.16) / 0.2) - 1) * 0.18 + noise(a * 5 + k, b * 5, c * 5) * 0.03, [-0.4, -0.4, 0.2, 0.4, 0.4, 1.0], P.light ? 0.25 : P.phone ? 0.14 : 0.05, {});
+  // The highest ground below it, so none of the ground shows in the tray.
+  const z = max(...TRAY.map(([x, y]) => F.ground([spot[0] + x, spot[1] + y]))), rise = z - F.ground(spot), G = around(F, spot);
+  // Two shapes joined, or cut to what both share, with an edge worn over `k` meters.
+  const join = (a, b, k) => { const h = max(k - abs(a - b), 0) / k; return min(a, b) - h * h * k * 0.25; }, both = (a, b, k) => -join(-a, -b, k);
+  const slabs = SLABS.map(([at, turn, r0, r1, wide, crest, rim]) => {
+    const [c, s] = [cos(((at + turn) * PI) / 180), sin(((at + turn) * PI) / 180)], side = r0 * sin((turn * PI) / 180), fall = (crest - rim) / (r1 - r0), flat = 1 / hypot(1, fall);
+    return (x, y, h) => {
+      const p = x * c + y * s, q = y * c - x * s + side, top = (h - crest + fall * (p - r0)) * flat, out = (p - r1 + (rim - h) * 0.42) * 0.92, inside = (r0 - p - (crest - h) * 0.3) * 0.96;
+      return both(both(both(top, out, 0.1), inside, 0.05), abs(q) - wide + 0.16 * (p - r0) + (rim - h) * 0.12, 0.06);
+    };
+  });
+  const body = (x, y, h) => {
+    let d = both(hypot(x, y) - 1.16 + (0.3 - h) * 0.5, h - 0.3, 0.05);
+    for (const f of slabs) d = join(d, f(x, y, h), 0.018);
+    d = both(both(d, 0.31 - hypot(x, y, (h - 0.84) * 0.95), 0.05), 0.08 - h, 0.03);
+    return d + noise(x * 2.3, y * 2.3, h * 2.3) * 0.014 + noise(x * 9, y * 9, h * 9) * 0.006;
+  };
+  const wet = (x, y, h) => (h < 0.16 ? 0.5 : h < 0.24 ? 0.78 : 1) * (hypot(x, y) < 0.42 && h < 0.62 ? 0.6 : 1) * (slabs.slice(5).some((f) => f(x, y, h) < 0.12) || h > 0.33 ? 1 : 0.7);
+  stone(P, F, spot, L.rock, (x, y, h) => body(x, y, h - rise), [-1.95, -1.9, 0, 1.95, 1.85, 0.95], P.light ? 0.4 : P.phone ? 0.2 : 0.045, { paint: (x, y, h) => wet(x, y, h - rise) });
+  for (const [x, y, r, h, k] of [[-0.17, 0.1, 0.14, 0.73, 1], [0.17, 0.15, 0.12, 0.7, 2]]) stone(P, F, [spot[0] + x, spot[1] + y], L.rock, (a, b, c) => (hypot(a / r, b / (r * 0.8), (c - h + 0.12) / 0.16) - 1) * 0.12 + noise(a * 6 + k, b * 6, c * 6) * 0.02, [-0.3, -0.3, 0.3, 0.3, 0.3, 0.9], P.light ? 0.25 : P.phone ? 0.12 : 0.045, {});
   if (P.light) return;
   const flat = (look, ring, h) => ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length]; P.tri(look, [G([0, 0, z + h]), G([...p, z + h]), G([...q, z + h])]); }), at = (list, k) => list.map(([x, y]) => [x * k, y * k]), n = P.phone ? 12 : 28, round = (r) => Array.from({ length: n }, (_, i) => [r * cos((i / n) * 2 * PI), r * sin((i / n) * 2 * PI)]);
   // The tray of steel below, red with rust, with a little water in it.
   TRAY.forEach((p, i) => { const q = TRAY[(i + 1) % TRAY.length], v = ([x, y], k, h) => G([x * k, y * k, z + h]); P.quad(L.rusty, [v(p, 1.02, 0.07), v(q, 1.02, 0.07), v(q, 0.94, 0.075), v(p, 0.94, 0.075)]); P.quad(L.rust, [v(p, 0.94, 0.075), v(q, 0.94, 0.075), v(q, 0.9, 0.02), v(p, 0.9, 0.02)]); P.quad(L.rusty, [v(p, 1.03, -0.05), v(q, 1.03, -0.05), v(q, 1.02, 0.07), v(p, 1.02, 0.07)]); });
-  flat(L.rust, at(TRAY, 0.9), 0.02); flat({ ...L.water, color: "#54463a" }, [[-1.95, -0.2], [-1.75, -0.95], [-0.9, -1.6], [0.7, -1.5], [0.2, 0.4], [-1.7, 0.6]], 0.03);
-  flat(L.water, round(0.7), 0.47);
-  P.turned(F, L.foam, [spot[0] + 0.02, spot[1] - 0.02], [[0.12, z + 0.47], [0.07, z + 0.53], [0.045, z + 0.65], [0.03, z + 0.76], [0, z + 0.8]], { sides: P.phone ? 6 : 10 }); if (!P.phone) for (let i = 0; i < 16; i++) { const a = i * 2.4, r = 0.07 + (i % 5) * 0.022; P.turned(F, L.foam, [spot[0] + r * cos(a), spot[1] + r * sin(a)], [[0, z + 0.48 + (i % 4) * 0.03], [0.012, z + 0.495 + (i % 4) * 0.03], [0, z + 0.51 + (i % 4) * 0.03]], { sides: 5 }); }
+  flat(L.rust, at(TRAY, 0.9), 0.02); flat({ ...L.rust, color: "#4f3a2d" }, [[-1.95, -0.2], [-1.75, -0.95], [-0.9, -1.6], [0.7, -1.5], [0.2, 0.4], [-1.7, 0.6]], 0.03);
+  flat(L.water, round(0.33), 0.57);
+  P.turned(F, L.foam, [spot[0] + 0.02, spot[1] - 0.02], [[0.13, z + 0.56], [0.075, z + 0.62], [0.05, z + 0.74], [0.034, z + 0.86], [0, z + 0.91]], { sides: P.phone ? 6 : 10 }); if (!P.phone) for (let i = 0; i < 16; i++) { const a = i * 2.4, r = 0.07 + (i % 5) * 0.022; P.turned(F, L.foam, [spot[0] + r * cos(a), spot[1] + r * sin(a)], [[0, z + 0.57 + (i % 4) * 0.03], [0.012, z + 0.585 + (i % 4) * 0.03], [0, z + 0.6 + (i % 4) * 0.03]], { sides: 5 }); }
 }
 /** A cover of cast iron with slots, for the rain. */
 const gully = (P, F, [x, y]) => { const z = F.ground([x, y]) + 0.045; P.block(F, L.iron, x - 0.22, x + 0.22, y - 0.22, y + 0.22, z - 0.1, z); if (!P.plain) for (let i = 0; i < 6; i++) P.block(F, L.dark, x - 0.17, x + 0.17, y - 0.165 + i * 0.06, y - 0.135 + i * 0.06, z - 0.01, z + 0.003, { sides: false }); };
@@ -90,9 +109,11 @@ export function courtyard(m, light, phone) {
   bed(P, B, [[9.0, -20.9], [12.1, -22.9], [16.4, -23.1], [16.2, -25.6], [11, -26], [7.5, -23.6], [5.2, -25.2], [4.6, -24.2]], [[10.2, -22.6, 0.95, 1.5], [12.6, -24, 1.1, 1.7], [14.9, -24.2, 1.1, 1.6], [8, -22.7, 0.9, 1.3]], { many: 18, tall: [0.9, 1.7], k: 3 });
   bed(P, B, rect(23.6, -17.62, 28.3, -17.15), [], { many: 9, tall: [0.25, 0.45], k: 4 });
   boulder(P, B, [11.6, -21.6], [0.48, 0.3], 1.15, L.rock, { k: 4, turn: 30 });
-  // The gateway's corners: yews at the old building, and a signpost before a planter of palisades.
-  evergreen(P, B, [40.1, 3.15], 1.35, 7.6, L.needles, { k: 1 }); evergreen(P, B, [42.2, 3.2], 1.15, 5.9, L.needles, { k: 2 }); bed(P, B, undefined, [[38.4, 3.4, 0.75, 1.5], [43.0, 2.1, 0.55, 0.9], [43.1, 4.2, 0.5, 0.7], [41.2, 4.1, 0.6, 1.1]], { k: 5, look: L.needles, core: "#1f2b1c" });
+  // The gateway's corners: a broad yew at the old building, and a lamp and a signpost before a planter of palisades.
+[[40.0, 2.8, 1.5, 7.0], [41.5, 2.4, 1.4, 5.4], [40.7, 1.3, 1.25, 6.2], [38.7, 2.8, 1.2, 4.8], [42.5, 3.1, 0.95, 3.1]].forEach(([x, y, r, h], i) => evergreen(P, B, [x, y], r, h, L.needles, { k: i + 1, full: true }));
+  bed(P, B, undefined, [[38.0, 3.7, 0.75, 1.2], [43.4, 2.0, 0.6, 0.7], [43.2, 3.9, 0.6, 0.55], [42.2, 4.0, 0.6, 0.65], [43.5, 3.0, 0.55, 0.5], [41.2, 4.0, 0.55, 0.7]], { k: 5 });
   P.rod(B, L.dark, [[43.35, 5.3, B.ground([43.35, 5.3])], [43.35, 5.3, B.ground([43.35, 5.3]) + 0.92]], 0.2, { sides: phone || light ? 7 : 14 });
+  discLamp(P, B, [45.2, 18.3]);
   signpost(P, B, [43.35, 14.5], 90, L.signs, [[0, -1, 2.74], [1, -1, 2.565], [2, -1, 2.39], [3, -1, 2.215], [4, -1, 2.04], [5, 1, 2.6]]);
   const wall = [[42.4, 15.6], [43.3, 16.2], [43.5, 17.2], [43.5, 21.6]], zp = B.ground([43.5, 18]); if (light) edge(P, B, L.palisade, wall, 0.16, 0.6); else wall.slice(1).forEach((b, i) => { const a = wall[i], l = hypot(b[0] - a[0], b[1] - a[1]), n = max(1, Math.round(l / 0.17)); for (let k = 0; k < n; k++) { const t = (k + 0.5) / n; P.rod(B, L.palisade, [[a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, zp - 0.3], [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, zp + 0.6 + 0.012 * sin(k * 7 + i)]], 0.086, { sides: phone ? 5 : 9 }); } });
   bed(P, B, [[37, 14.2], [42.2, 14.2], [43.2, 16.6], [43.3, 21.4], [37, 21.4]], [[42.6, 14.6, 0.75, 1.0], [41.4, 14.7, 0.9, 1.3], [42.3, 17.4, 0.85, 1.4], [42.4, 19.4, 0.9, 1.5]], { many: 16, tall: [0.8, 1.6], k: 6, soil: false });

@@ -29,6 +29,7 @@ export function discLamp(P, F, spot, { tall = 3.9 } = {}) {
 }
 /** A steel arch to lean a bicycle on. It stands along `turn`. */
 export function hoop(P, F, spot, turn = 0, { wide = 0.8, tall = 0.82 } = {}) {
+  if (P.light) return;
   const z = F.ground(spot), G = around(F, spot, turn), e = wide / 2, r = 0.13, bend = (s) => [15, 45, 75].map((a) => [s * (e - r + r * cos(rad(a))), 0, z + tall - r + r * sin(rad(a))]);
   P.rod(G, { ...ZINC, color: "#b4b8ba" }, [[-e, 0, z - 0.1], [-e, 0, z + tall - r], ...(P.plain ? [[-e + 0.08, 0, z + tall - 0.02]] : bend(-1)), ...(P.plain ? [[e - 0.08, 0, z + tall - 0.02]] : bend(1).reverse()), [e, 0, z + tall - r], [e, 0, z - 0.1]], 0.024, { sides: P.phone ? 4 : 8, ends: false });
 }
@@ -84,7 +85,7 @@ export const twigs = ({ tones, dark, count = 190, long = 34, thin = 0.42, k = 3,
 };
 /** Cards of leaves over a soft shape around `at`. `out` gives a point on it, and which way it faces, for a turn and a height from 0 to 1. */
 function leafy(P, F, look, core, out, { cards, size, k, tint = 0.24 }) {
-  const c = chances(k), n = [7, P.plain ? 3 : 5];
+  const c = chances(k), n = P.light ? [5, 2] : [7, P.plain ? 3 : 5];
   for (let i = 0; i < n[0]; i++) for (let j = 0; j < n[1]; j++) { const q = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]].map(([a, b]) => out(a / n[0], b / n[1], 0.8)); P.quad(core, q.map((e) => F(e.at)), { normals: q.map((e) => e.n) }); }
   if (P.light) return;
   for (let i = 0; i < cards; i++) {
@@ -98,10 +99,10 @@ export function shrub(P, F, [x, y], r, tall, look, { k = 1, core = { kind: 7, co
   const z = F.ground([x, y]) - 0.05, bump = (a) => 1 + 0.13 * sin(a * 2 * PI * 2 + k) + 0.09 * sin(a * 2 * PI * 3 + k * 2.3);
   leafy(P, F, look, core, (a, h, s) => { const t = h * PI * 0.5, w = r * s * bump(a) * (0.72 + 0.28 * sin(min(1, h * 2.2) * PI * 0.5)) * cos(t) ** 0.55, g = a * 2 * PI, up = sin(t) ** 0.8; return { at: [x + w * cos(g), y + w * sin(g), z + tall * s * up], n: [cos(g) * cos(t), sin(g) * cos(t), sin(t) + 0.1] }; }, { cards: round((P.phone ? 10 : 44) * dense * max(0.6, min(1.6, r * tall * 1.3))), size: (P.phone ? 1.5 : 0.95) * max(0.45, min(0.85, r * 0.75)), k: 977 * k + 13 });
 }
-/** A slim evergreen that narrows toward its tip. */
-export function evergreen(P, F, [x, y], r, tall, look, { k = 1, core = { kind: 7, color: "#1f2b1c" } } = {}) {
+/** An evergreen that narrows toward its tip: evenly, or with `full` only near the top, like an old yew. */
+export function evergreen(P, F, [x, y], r, tall, look, { k = 1, core = { kind: 7, color: "#1f2b1c" }, full = false } = {}) {
   const z = F.ground([x, y]) - 0.05;
-  leafy(P, F, look, core, (a, h, s) => { const g = a * 2 * PI, w = r * s * (1 - h) ** 0.75 * (1 + 0.12 * sin(g * 3 + h * 9 + k)) * (0.75 + 0.25 * min(1, h * 6)); return { at: [x + w * cos(g), y + w * sin(g), z + tall * h * (s < 0.9 ? 0.96 : 1)], n: [cos(g) * 0.95, sin(g) * 0.95, 0.32] }; }, { cards: P.phone ? 60 : 300, size: P.phone ? 1.05 : 0.72, k: 311 * k + 7, tint: 0.34 });
+  leafy(P, F, look, core, (a, h, s) => { const g = a * 2 * PI, w = r * s * (full ? 1 - h ** 2.4 : 1 - h) ** 0.75 * (1 + (full ? 0.2 : 0.12) * sin(g * 3 + h * 9 + k)) * (0.75 + 0.25 * min(1, h * 6)); return { at: [x + w * cos(g), y + w * sin(g), z + tall * h * (s < 0.9 ? 0.96 : 1)], n: [cos(g) * 0.95, sin(g) * 0.95, 0.32] }; }, { cards: P.phone ? 60 : 300, size: P.phone ? 1.05 : 0.72, k: 311 * k + 7, tint: 0.34 });
 }
 
 // ---- Stones ----

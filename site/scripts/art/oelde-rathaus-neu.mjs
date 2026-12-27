@@ -12,7 +12,7 @@ const W = (p) => p, inA = A.from(W), inB = B.from(W), inC = C.from(W);
 
 /** Every surface: pictures by name, as listed in oelde-rathaus.mjs. */
 export const LOOKS = {
-  brick: { kind: 12, color: "#ffffff", picture: 0, size: [3.12, 2.16], flat: "#b46850", under: 2 },
+  brick: { kind: 12, color: "#ffffff", picture: 0, size: [3.12, 2.16], flat: "#b0694c", under: 2 },
   copper: { kind: 13, color: "#ffffff", picture: 1, size: [2.4, 4.8], flat: "#6d7a6d", under: 3 },
   roof: { kind: 13, color: "#ffffff", picture: 2, size: [2.4, 4.8], flat: "#a3bbae", under: 3 },
   wood: { kind: 12, color: "#ffffff", picture: 3, size: [1.04, 2.6], flat: "#7a5638", under: 7 },
@@ -96,7 +96,7 @@ function copperBand(P, f, u0, u1, z0, z1, d, { seed = 5, ends = "" } = {}) {
 const verge = (f, list, { d0 = -0.3, d1 = 0.05, high = 0.13 } = {}) => list.slice(1).forEach(([u1, z1], i) => { const [u0, z0] = list[i]; f.solid(L.copper, [[u0, z0 - high], [u1, z1 - high], [u1, z1 + 0.03], [u0, z0 + 0.03]], d0, d1, { tint: "#b9c0ba" }); });
 /** A brick gable under a sloping edge. */
 function gable(P, f, ring, { holes = [] } = {}) {
-  if (P.plain) f.sheet(L.brick, ring, 0, { holes });
+  if (P.plain) f.sheet(L.brick, ring, 0, { holes: holes.map(([a, b, c, d]) => [[a, c], [b, c], [b, d], [a, d]]) });
   else { const [a, b] = [min(...ring.map((p) => p[0])), max(...ring.map((p) => p[0]))], [lo, hi] = [min(...ring.map((p) => p[1])), max(...ring.map((p) => p[1]))]; for (let z = lo; z < hi - 0.01; z += 1.6) for (let u = a; u < b - 0.01; u += 1.6) { let r = ring; for (const g of [(p) => p[0] - u, (p) => u + 1.6 - p[0], (p) => p[1] - z, (p) => z + 1.6 - p[1]]) r = cut(r, g); for (const [x0, x1, y0, y1] of holes) { if (!(x1 > u && x0 < u + 1.6 && y1 > z && y0 < z + 1.6)) continue; } if (r.length > 2) pieces(r, holes).forEach((q) => f.sheet(L.brick, q)); } }
 }
 /** What is left of a convex outline after some rectangles are cut out of it. */
@@ -295,7 +295,7 @@ function gate(P, { side, along, up, chance }) {
 
   // The front toward the street, with five windows.
   const f = side(B, E, S, N), l = f.long, p = [[0.0, 0.66], [l - 0.82, l]], wins = [[0.8, 1.83, 0, 4], [2.15, 3.26, 0, 7], [3.6, 4.81, 0.42, 4], [5.13, 6.36, 0.24, 2], [6.65, 7.73, 0.24, 2]];
-  f.field(L.brick, 0, l, 96.66, 99.95, { holes: [[0.66, l - 0.82, 97.95, 99.9]] });
+  f.field(L.brick, 0, l, Z, 99.95, { holes: [[0.66, l - 0.82, 97.95, 99.9]] });
   strip(P, f, 0.66, l - 0.82, 97.95, 99.9, wins); if (!P.light) f.apron(L.copper, 0.66, l - 0.82, 96.36, 96.68, 0.36, 0.015, { seed: 35 });
   copperBand(P, f, -0.02, l + 0.15, 99.87, 100.8, 0.16, { seed: 36 });
   pipe(P, f, 0.42, 92.8, 99.9, 0.12);
@@ -305,7 +305,7 @@ function gate(P, { side, along, up, chance }) {
 
   // The north side.
   const n = along(B, N, 22.3, E, false), rows = [[0.72, 4.95], [5.45, 10.35], [10.85, 15.45], [15.95, n.long]], posts = [[0, 0.72], [4.95, 5.45], [10.35, 10.85], [15.45, 15.95]];
-  n.field(L.brick, 0, n.long, 96.66, 99.95, { holes: rows.map(([a, b]) => [a, b, 97.95, 99.9]) });
+  n.field(L.brick, 0, n.long, Z, 99.95, { holes: rows.map(([a, b]) => [a, b, 97.95, 99.9]) });
   rows.forEach(([a, b], i) => { strip(P, n, a, b, 97.95, 99.9, spread(P, a, b, chance)); if (!P.light) n.apron(L.copper, a, b, 96.36, 96.68, 0.36, 0.015, { seed: 41 + i }); });
   for (const [a, b] of posts) P.block(B, L.brick, E - b, E - a, N - 0.5, N + 0.12, up(B, E - b, N), 99.95, { cap: null });
   copperBand(P, n, -0.15, n.long, 99.87, 100.66, 0.16, { seed: 45 });

@@ -10,7 +10,7 @@ import { courtyard, forecourt } from "./oelde-rathaus-hof.mjs";
 import { rough, signs as boardsOf, twigs } from "./oelde-rathaus-things.mjs";
 import { A, B, brickBuilding, copperBuilding } from "./oelde-rathaus-neu.mjs";
 
-const SOURCE = "https://www.architektur-bildarchiv.de/image/Rathaus-Oelde-131959.html";
+const SOURCE = "https://www.gis.nrw.de/geobasis/3D_mesh/SceneServer";
 const grit = (light, dark, k) => painted(256, 256, (u, v, i, j) => { const n = Math.sin(i * 12.9 + j * 78.2 + k) * 43758.5, r = n - Math.floor(n), m = Math.sin(((i >> 2) * 41.3 + (j >> 2) * 17.7 + k) * 3.1) * 9137.1, q = m - Math.floor(m), t = r * 0.5 + q * 0.5; return [...rgb(dark).map((c, e) => c + (rgb(light)[e] - c) * t), 110 + 140 * t]; });
 
 /** Posters, signs and stickers. None copies a real one, and none shows a person. */
@@ -31,11 +31,11 @@ const signs = () => {
   <g transform="translate(700 190)"><rect width="90" height="120" fill="#ece9df"/><path d="M10 14h70v36H10z" fill="#2a4f74"/><path d="M12 64h64M12 78h54M12 92h60" stroke="#777d80" stroke-width="5"/></g>`);
 };
 
-const CLAY = ["#c2694c", "#cc795b", "#b65d45", "#d48a6a", "#a8503d", "#8a4a42"];
+const CLAY = ["#c5784f", "#cb8159", "#bf704a", "#d08b63", "#b86a47", "#c17553"];
 export const PICTURES = [
-  bricks({ w: 1024, h: 768, across: 12, rows: 24, tones: CLAY, joint: "#c6baa8" }),
-  copper({ base: "#748274", light: "#9fae9f", dark: "#5e6a5f" }),
-  copper({ base: "#a9c2b4", light: "#cddfd3", dark: "#8fa99c", drips: 0.7, k: 23 }),
+  bricks({ w: 1024, h: 768, across: 12, rows: 24, tones: CLAY, joint: "#cdc5b5" }),
+  copper({ base: "#6c776e", light: "#97a499", dark: "#565f57" }),
+  copper({ base: "#a6b8ad", light: "#c9d6cd", dark: "#8c9f94", drips: 0.7, k: 23 }),
   boards({ colors: ["#86603f", "#9c7049", "#54381f"] }),
   rooms(),
   slats({ color: "#837d75" }),
@@ -48,7 +48,7 @@ export const PICTURES = [
 /** Those of the old building, which has its own bricks. */
 const OLD = [
   bricks({ w: 960, h: 768, across: 10, rows: 24, tones: ["#c0745a", "#c67c62", "#b86b53", "#cb8569", "#b06450", "#a55f4c"], joint: "#c2a58f", gap: 0.09, pits: 0.35, k: 19 }),
-  pantiles({ tones: ["#8c5f4c", "#845847", "#926552", "#7d5344"] }),
+  pantiles({ tones: ["#7d5c4d", "#745547", "#846254", "#6d4f43"] }),
   PICTURES[4],
   bricks({ w: 768, h: 384, across: 6, rows: 4, tones: ["#d8c09a", "#d0b78f", "#dfc9a6", "#c9ae86"], joint: "#b39c78", gap: 0.03, pits: 0.6, k: 27 }),
   sandstone({ base: "#e8d5bd" }),
@@ -62,20 +62,25 @@ const { sin, PI } = Math, OUTSIDE = [
   pavers({ colors: ["#9c6654", "#8e5a4b", "#a56f5b", "#85564a", "#95604c"], joint: "#5f4a3f", across: 4, rows: 8 }),
   pavers({ colors: ["#8c8b88", "#807f7d", "#969592", "#7a7977"], joint: "#565451", across: 4, rows: 8, k: 9 }),
   relief(256, 256, (u, v) => { const rib = sin(v * 8 * PI) > -0.2 ? 1 : 0, dirt = ((u * 97 + v * 57) % 1) * 6; return [...rgb(rib ? "#e2e0d9" : "#c3c0b7").map((c) => c - dirt), rib ? 0.9 : 0.3]; }),
-  rough({ base: "#a39781", light: "#d2ccbd", dark: "#7d7463" }),
+  rough({ base: "#a39885", light: "#d5cfc1", dark: "#7a7060" }),
   twigs({ tones: ["#7d9c3f", "#6a8a35", "#8fae52", "#58752d"], dark: "#4a6327" }),
-  twigs({ tones: ["#3f5a2f", "#4d6a38", "#334a29", "#5b7a42"], dark: "#2c3f22", count: 420, long: 26, thin: 0.16, k: 8 }),
+  twigs({ tones: ["#4a6733", "#587a3c", "#3c552d", "#6d8f49"], dark: "#30451f", count: 420, long: 26, thin: 0.16, k: 8 }),
   boardsOf(["Volkshochschule", "Marktplatz", "Stadtbücherei", "Marienhospital", "Vier-Jahreszeiten-Park", "Bahnhof"]),
   PICTURES[0],
   FLAG,
 ];
 
 export const MODELS = {
-  klinker: { id: "rathaus-klinkerbau", name: "Rathaus Oelde", building: "w323958644", replaces: ["w685816276", "w685644484"], spot: B.park([10, 10]), open: true, phone: true, draw: brickBuilding },
-  kupfer: { id: "rathaus-ratssaal", name: "Ratssaal des Rathauses", building: "w323958644", partly: true, spot: A.park([12, 8]), open: true, phone: true, draw: copperBuilding },
-  altbau: { id: "rathaus-altbau", name: "Rathaus Oelde, Altbau", building: "w346630533", replaces: ["w350177283"], spot: B.park([36, -12]), open: false, phone: true, pictures: OLD, draw: oldBuilding },
-  hof: { id: "rathaus-hof", name: "Rathaushof Oelde", spot: B.park([14, -8]), open: true, phone: true, pictures: OUTSIDE, draw: courtyard },
-  vorplatz: { id: "rathaus-vorplatz", name: "Vorplatz am Rathaus Oelde", spot: A.park([10, -5]), open: true, phone: true, pictures: OUTSIDE, draw: forecourt },
+  klinker: { id: "rathaus-klinkerbau", name: "Rathaus Oelde", building: "w323958644", replaces: ["w685816276", "w685644484"], spot: B.park([10, 10]), open: true, phone: true, draw: brickBuilding,
+    notes: "Drawn by code after photos that were only looked at and measured. Heights and roofs follow the laser scan and the 3D mesh of Geobasis NRW, and the walls the outline on OpenStreetMap. No picture of a real wall is used. Estimated: rooms, blinds and plants behind the windows, posters and small signs, the parts of the northern wing that no photo shows, and the color of the copper, which turns greener every year." },
+  kupfer: { id: "rathaus-ratssaal", name: "Ratssaal des Rathauses", building: "w323958644", partly: true, spot: A.park([12, 8]), open: true, phone: true, draw: copperBuilding,
+    notes: "Drawn by code after photos that were only looked at and measured. Heights and the outline of the hall follow the laser scan and the 3D mesh of Geobasis NRW. No picture of a real wall is used. Estimated: the seams of the copper one by one, the lamps in the ceiling, the plaque beside the entrance, which only has a plain pattern, and the side toward the northwest, which the photos show from far away." },
+  altbau: { id: "rathaus-altbau", name: "Rathaus Oelde, Altbau", building: "w346630533", replaces: ["w350177283"], spot: B.park([36, -12]), open: false, phone: true, pictures: OLD, draw: oldBuilding,
+    notes: "Drawn by code after photos that were only looked at and measured. Heights and roofs follow the laser scan and the 3D mesh of Geobasis NRW. No picture of a real wall is used. Estimated: the back and the sides that trees or the newer wings hide, the windows of the glass building that no photo shows, and the finest carving of the balcony and the middle gable, which is simplified." },
+  hof: { id: "rathaus-hof", name: "Rathaushof Oelde", spot: B.park([14, -8]), open: true, phone: true, pictures: OUTSIDE, draw: courtyard,
+    notes: "Drawn by code after photos that were only looked at and measured, on the ground of Geobasis NRW. Nothing is copied from a photo. Estimated: the shape of each stone of the fountain, each shrub, the bicycles, the exact spots of the racks and drains, and the wording of the signpost apart from the places it can point to." },
+  vorplatz: { id: "rathaus-vorplatz", name: "Vorplatz am Rathaus Oelde", spot: A.park([10, -5]), open: true, phone: true, pictures: OUTSIDE, draw: forecourt,
+    notes: "Drawn by code after photos that were only looked at and measured, on the ground of Geobasis NRW. Nothing is copied from a photo. Estimated: each shrub and stone, the plain pattern on the board with the town plan, and the colors on the flags, which stand for the town's sign and don't copy it." },
 };
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

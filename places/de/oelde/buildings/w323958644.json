@@ -1,0 +1,42 @@
+{
+  "id": "w323958644",
+  "name": "Rathaus Oelde",
+  "by": "LordV1st",
+  "facts": {
+    "height": {
+      "value": 15,
+      "source": "https://www.opengeodata.nrw.de/produkte/geobasis/3dg/lod2_gml/",
+      "checked": "2026-12-27"
+    }
+  },
+  "shapeSources": [
+    "https://www.architektur-bildarchiv.de/image/Rathaus-Oelde-131948.html",
+    "https://www.architektur-bildarchiv.de/image/Rathaus-Oelde-131949.html",
+    "https://www.architektur-bildarchiv.de/image/Rathaus-Oelde-131950.html",
+    "https://www.architektur-bildarchiv.de/image/Rathaus-Oelde-131951.html",
+    "https://www.architektur-bildarchiv.de/image/Rathaus-Oelde-131952.html",
+    "https://www.architektur-bildarchiv.de/image/Rathaus-Oelde-131953.html",
+    "https://www.architektur-bildarchiv.de/image/Rathaus-Oelde-131954.html",
+    "https://www.architektur-bildarchiv.de/image/Rathaus-Oelde-131955.html",
+    "https://www.architektur-bildarchiv.de/image/Rathaus-Oelde-131956.html",
+    "https://www.architektur-bildarchiv.de/image/Rathaus-Oelde-131957.html",
+    "https://www.architektur-bildarchiv.de/image/Rathaus-Oelde-131958.html",
+    "https://www.architektur-bildarchiv.de/image/Rathaus-Oelde-131959.html",
+    "https://www.architektur-bildarchiv.de/image/Rathaus-Oelde-131960.html",
+    "https://www.architektur-bildarchiv.de/image/Rathaus-Oelde-131961.html",
+    "https://www.architektur-bildarchiv.de/image/Rathaus-Oelde-131962.html",
+    "https://www.architektur-bildarchiv.de/image/Rathaus-Oelde-131963.html",
+    "https://www.architektur-bildarchiv.de/image/Rathaus-Oelde-131964.html",
+    "https://www.architektur-bildarchiv.de/image/Rathaus-Oelde-131965.html",
+    "https://www.architektur-bildarchiv.de/image/Rathaus-Oelde-131966.html",
+    "https://www.architektur-bildarchiv.de/image/Rathaus-Oelde-131967.html",
+    "https://www.architektur-bildarchiv.de/image/Rathaus-Oelde-131968.html",
+    "https://www.architektur-bildarchiv.de/image/Rathaus-Oelde-131969.html",
+    "https://www.architektur-bildarchiv.de/image/Rathaus-Oelde-131970.html",
+    "https://www.openstreetmap.org/way/323958644",
+    "https://www.openstreetmap.org/way/685644484",
+    "https://www.openstreetmap.org/way/685816276",
+    "https://www.opengeodata.nrw.de/produkte/geobasis/3dg/lod2_gml/"
+  ],
+  "notes": "The height is the top of the roof in the state's 3D model LoD2 (Geobasis NRW), over the ground at the building. The shape is in models/rathaus-klinkerbau.json and models/rathaus-ratssaal.json."
+}

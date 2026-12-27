@@ -170,7 +170,8 @@ export async function putOnMap(id, o, pictures) {
     if (small.length > 580 * 1024 || smallFaces > 45000) throw new Error(`${id} is too large for a phone: ${smallFaces} triangles, ${round(small.length / 1024)} KB.`);
     Object.assign(near, { small, smallFaces });
   }
-  putModel(FOLDER, scene, made, near, place.center, hills);
+  // Read again, because another script may have put its own model on the map since.
+  putModel(FOLDER, read(SCENE), made, near, place.center, hills);
   console.log(`${o.name}: ${full.s.kind.length} triangles drawn, ${near.faces} kept, ${round(near.full.length / 1024)} KB, on a phone ${near.smallFaces} and ${round(near.small.length / 1024)} KB, from far away ${faces.reduce((n, f) => n + (f.length - 2) / 3, 0)}`);
 }
 
