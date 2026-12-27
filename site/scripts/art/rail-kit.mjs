@@ -16,6 +16,8 @@ export function kit() {
       tube: (p, a, b, r0, r1 = r0, sides = 8) => { put(p, 3, ...a, ...b, r0, r1); parts.at(-1).push(sides); return s; },
       strip: (p, from, to, up, line) => put(p, 4, from, to, up, ...line.flat()),
       wall: (p, off, low, high, line) => put(p, 5, off, low, high, ...line.flat()),
+      /** A bent skin over rows of corners. Every row has as many. */
+      skin: (p, rows) => { put(p, 7, ...rows.flat(2)); parts.at(-1).splice(2, 0, rows[0].length); return s; },
       sign: (w, size, ...corners) => { const i = words.findIndex((q) => JSON.stringify(q) === JSON.stringify({ ...w, size })); parts.push([paint("#ffffff"), 6, i < 0 ? words.push({ ...w, size }) - 1 : i, ...corners.flat().map(cm)]); return s; },
       /** A sign that hangs across the way people walk: its middle, how wide and high it is, and which way it faces, in degrees from x. It has a back too. */
       board: (w, [x, y, z], wide, high, turn, thick = 0.06) => {

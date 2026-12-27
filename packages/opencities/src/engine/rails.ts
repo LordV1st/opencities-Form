@@ -1,12 +1,16 @@
 import * as THREE from "three";
 import type { Ground } from "./hills.ts";
 import { railFragment, railVertex, trainFragment, trainVertex, wireFragment, wireVertex } from "./rail-shaders.ts";
-import { buildThings, type Things } from "./rail-parts.ts";
+import { buildThings, soften, type Things } from "./rail-parts.ts";
 import { secondsIn, shownAt } from "./bus-times.ts";
 import { timeline, type Way } from "./timetable.ts";
 
 /** One car of a train. `long` is its length in meters. `paint` is the color of its sides, of the band over its windows, of its lowest part and of its roof. Its `doors` can have a color of their own, and a line of the color `low` can run along its bottom. The front of a car with a `nose` narrows over that many meters, and can have a color of its own, `front`. */
-export type Coach = { long: number; paint: [string, string, string, string]; low?: string; doors?: string; front?: string; nose?: number; look?: "loco" | "wagon"; /** 2 for a car with seats on two floors. */ decks?: 2; /** Whether it carries a bow that reaches the wire. */ bow?: boolean };
+export type Coach = { long: number; paint: [string, string, string, string]; low?: string; doors?: string; front?: string; nose?: number; look?: "loco" | "wagon"; /** 2 for a car with seats on two floors. */ decks?: 2; /** Whether it carries a bow that reaches the wire. */ bow?: boolean;
+  /** The `shapes` that are drawn instead when someone is close, with every window and seat. Their x is where the car drives, 0 is its middle, and their height counts from the top of the rails. */
+  near?: string[];
+  /** The leaves of its doors, by their shape: how many meters each slides toward the car's front, and how many out to its left, while the train stands at a platform on that side. */
+  leaves?: Record<string, [along: number, out: number]> };
 /** The railways of a place, in `rails.json`. Lines are [east, north, up] for each point, in decimeters from the place's center and its zero height, each written as the change from the point before. */
 export type Rails = Things & {
   /** Seconds after which the timetable repeats. */
@@ -38,6 +42,8 @@ type Skin = { defines: Record<string, number>; uniforms: Record<string, THREE.IU
 type Point = { x: number; y: number; z: number };
 
 const GAP = 0.6, HALF = 1.9, SQUARE = 2400;
+/** From how many meters away the detailed cars are drawn. */
+const CLOSE = 420;
 /** How high the wire hangs over the rails, in meters. */
 const CONTACT = 5.5;
 /** The points of a packed line, as [x, up, z] in the scene. */
@@ -70,19 +76,6 @@ const BED = 0, SLOPE = 1, STEEL = 2, STONE = 3, EDGE = 4, LINE = 5, ROOF = 6, RU
 
 /** The outline of a car from below one side, over the roof, to below the other: half its width, and meters above the rails. */
 const SHELL: [number, number][] = [[1.28, 0.35], [1.38, 0.7], [1.43, 1.3], [1.43, 2.7], [1.36, 3.15], [1.17, 3.53], [0.85, 3.78], [0.4, 3.9]];
-/** Rounds the light over faces that meet at less than 35 degrees, and keeps the sharper edges. */
-function soften(g: THREE.BufferGeometry) {
-  g.computeVertexNormals();
-  const p = g.attributes.position, n = g.attributes.normal, near = new Map<string, number[]>(), out = new Float32Array(p.count * 3), key = (i: number) => [p.getX(i), p.getY(i), p.getZ(i)].map((v) => Math.round(v * 1000)).join();
-  for (let i = 0; i < p.count; i++) { const k = key(i), list = near.get(k); if (list) list.push(i); else near.set(k, [i]); }
-  for (let i = 0; i < p.count; i++) {
-    let x = 0, y = 0, z = 0;
-    for (const j of near.get(key(i))!) if (n.getX(i) * n.getX(j) + n.getY(i) * n.getY(j) + n.getZ(i) * n.getZ(j) > 0.82) { x += n.getX(j); y += n.getY(j); z += n.getZ(j); }
-    const l = Math.hypot(x, y, z) || 1;
-    out.set([x / l, y / l, z / l], i * 3);
-  }
-  g.setAttribute("normal", new THREE.BufferAttribute(out, 3));
-}
 /** A car that faces +z, with its middle at 0 and the top of the rails at height 0. */
 export function carShape({ long, nose = 0, look, decks, bow }: Coach) {
   const half = long / 2, position: number[] = [];
@@ -102,7 +95,8 @@ export function carShape({ long, nose = 0, look, decks, bow }: Coach) {
   if (look === "loco") for (const z of [-1, 1]) { box(0.55, 3.9, 4.15, z * half * 0.5, 0.9); box(0.8, 4.75, 4.82, z * half * 0.5, 0.12); box(0.04, 4.1, 4.8, z * half * 0.5, 0.35); }
   if (bow) { const z = half * 0.1 - 5; box(0.6, 3.88, 4.05, z, 1.3); box(0.05, 4.05, 4.75, z - 0.5, 0.06); box(0.05, 4.72, 4.8, z, 0.5); box(0.05, 4.75, 5.38, z + 0.45, 0.06); box(0.8, 5.38, 5.44, z + 0.45, 0.14); for (const e of [-2.4, 2.4, 4.6]) box(0.5, 3.88, 4.12, z + e, 0.7); }
   const g = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(position, 3));
-  soften(g);
+  g.computeVertexNormals();
+  soften(position, g.attributes.normal.array, [[0, position.length / 3]]);
   return g;
 }
 
@@ -240,6 +234,14 @@ export async function buildRails(data: Rails, ground: Ground, skin: Skin, rest: 
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.frustumCulled = false; mesh.renderOrder = 11;
     meshes[kind] = mesh; group.add(mesh); disposable.push(shape, paint, mesh);
   }
+  // The same shape can belong to several kinds of cars, such as one with another sign.
+  const close: Record<string, ReturnType<NonNullable<typeof beside>["movers"]>> = {}, uses: Record<string, number> = {};
+  if (beside) {
+    for (const [kind, n] of Object.entries(many)) for (const name of [...(data.cars[kind].near ?? []), ...Object.keys(data.cars[kind].leaves ?? {})]) uses[name] = (uses[name] ?? 0) + n;
+    for (const [name, n] of Object.entries(uses)) { close[name] = beside.movers(name, n); await rest(); }
+  }
+  /** Where the camera was when the trains were last placed. */
+  let from: THREE.Vector3 | null = null;
   /** A spot along a way. The trains before and after its ends are out of sight. */
   const spot = (way: Running["way"], s: number, out: THREE.Vector3) => {
     const { at, line } = way, q = s * way.scale;
@@ -248,7 +250,7 @@ export async function buildRails(data: Rails, ground: Ground, skin: Skin, rest: 
     const t = (q - at[lo]) / (at[hi] - at[lo] || 1), a = line[lo], b = line[hi];
     return out.set(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t);
   };
-  const fore = new THREE.Vector3(), aft = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), z = new THREE.Vector3(), x = new THREE.Vector3(), y = new THREE.Vector3(), matrix = new THREE.Matrix4();
+  const fore = new THREE.Vector3(), aft = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), z = new THREE.Vector3(), x = new THREE.Vector3(), y = new THREE.Vector3(), matrix = new THREE.Matrix4(), slid = new THREE.Matrix4();
   const real = () => { const t = secondsIn(data.timeZone!); return data.service ? shownAt(t, data.service) : t; };
   let clock = data.timeZone ? real() : 0, looked = clock, set = false;
   /** Where the trains are, by their names, with their middle cars' spots. */
@@ -256,9 +258,10 @@ export async function buildRails(data: Rails, ground: Ground, skin: Skin, rest: 
   const place = () => {
     const next: Record<string, number> = {};
     seen.length = 0;
+    for (const m of Object.values(close)) m.clear();
     // Only the cars that are out right now are handed to the graphics card. Most of a day's trains aren't.
     for (const r of running) {
-      const t = (((clock - r.start) % r.round) + r.round) % r.round, away = t > r.time.total, front = away ? 0 : r.time.at(t);
+      const t = (((clock - r.start) % r.round) + r.round) % r.round, away = t > r.time.total, front = away ? 0 : r.time.at(t), doors = away ? 0 : r.time.doors(t);
       r.cars.forEach((car, i) => {
         const s = front - car.behind, reach = car.long * 0.34;
         if (away || s - car.long / 2 < -0.7 || s + car.long / 2 > r.way.long + 0.7 || r.way.hidden.some(([a, b]) => s - car.long / 2 > a + 4 && s + car.long / 2 < b - 4)) return;
@@ -268,13 +271,22 @@ export async function buildRails(data: Rails, ground: Ground, skin: Skin, rest: 
         x.crossVectors(up, z).normalize(); y.crossVectors(z, x);
         fore.add(aft).multiplyScalar(0.5);
         fore.y += 0.12;
-        const n = next[car.kind] ?? 0;
-        next[car.kind] = n + 1;
-        meshes[car.kind].setMatrixAt(n, matrix.makeBasis(x, y, z).setPosition(fore));
+        matrix.makeBasis(x, y, z).setPosition(fore);
+        const { near, leaves = {} } = data.cars[car.kind];
+        if (near && beside && from && from.distanceTo(fore) < CLOSE) {
+          for (const name of near) close[name].add(matrix);
+          // A leaf first comes out of the wall, and then slides along it.
+          for (const [name, [along, out]] of Object.entries(leaves)) { const open = Math.max(0, Math.sign(out) * doors * (car.back ? -1 : 1)); close[name].add(open ? slid.makeTranslation(out * Math.min(1, open * 5), 0, along * open).premultiply(matrix) : matrix); }
+        } else {
+          const n = next[car.kind] ?? 0;
+          next[car.kind] = n + 1;
+          meshes[car.kind].setMatrixAt(n, matrix);
+        }
         if (i === r.cars.length >> 1) seen.push({ name: r.way.name, x: fore.x, y: fore.y, z: fore.z, heading: Math.atan2(z.x, -z.z) });
       });
     }
-    for (const [kind, mesh] of Object.entries(meshes)) { mesh.count = next[kind] ?? 0; mesh.instanceMatrix.needsUpdate = true; }
+    for (const [kind, mesh] of Object.entries(meshes)) { mesh.count = next[kind] ?? 0; mesh.visible = mesh.count > 0; mesh.instanceMatrix.needsUpdate = true; }
+    for (const m of Object.values(close)) m.done();
   };
   place();
   return {
@@ -291,7 +303,7 @@ export async function buildRails(data: Rails, ground: Ground, skin: Skin, rest: 
     /** Seconds since the timetable began. Films set it, so each take shows the same trains. */
     clock: (to?: number) => { if (to !== undefined) { clock = to; set = true; place(); } return clock; },
     /** Leaves out what is too small to see from far away. */
-    follow(distance: number, eye?: THREE.Vector3) { posts.visible = wire.visible = distance < 1600; if (eye) beside?.follow(eye); },
+    follow(distance: number, eye?: THREE.Vector3) { posts.visible = wire.visible = distance < 1600; if (eye) { beside?.follow(eye); if (!from || from.distanceTo(eye) > 10) { (from ??= new THREE.Vector3()).copy(eye); place(); } } },
     /** What casts a shadow besides the buildings. */
     casts: beside?.casts ?? [],
     /** The highest platform, bridge or bed of a track at a spot that someone at the height `y` can stand on. */

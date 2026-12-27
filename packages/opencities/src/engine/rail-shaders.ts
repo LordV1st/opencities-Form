@@ -161,7 +161,10 @@ export const partFragment = /* glsl */ `
     #ifndef PANE
     if (look > 99.5) {
       float i = floor(look - 99.5); vec2 cell = vec2(mod(i, uGrid.x), uGrid.y - 1.0 - floor(i / uGrid.x));
-      c = texture2D(uWords, (cell + clamp(p, 0.01, 0.99)) / uGrid).rgb; glow = 0.35;
+      vec4 word = texture2D(uWords, (cell + clamp(p, 0.01, 0.99)) / uGrid);
+      // Letters that are painted on leave out what is between them.
+      if (word.a < 0.45) discard;
+      c = word.rgb / max(word.a, 0.01); glow = 0.35;
     }
     else if (look < 0.5) c *= 1.0 + (noise(vPos.xz * 3.0 + vPos.y * 5.0) - 0.5) * 0.04 * near;
     else if (look < 1.5) glow = 1.0;
@@ -180,9 +183,9 @@ export const partFragment = /* glsl */ `
     else if (look < 10.5) { float tuft = soft(vPos.xz * 1.1) * 0.5 + soft(vPos.xz * 4.7) * 0.3; c = mix(c * 0.72, vec3(0.36, 0.40, 0.20), tuft) * (0.92 + 0.30 * tuft + (soft(vPos.xz * 19.0) - 0.5) * 0.55 * near); }
     else if (look < 11.5) { float net = max(stripe(p.x / 0.35, 0.16), stripe(p.y / 0.35, 0.16)); if (net < noise(gl_FragCoord.xy)) discard; }
     else if (look < 12.5) { vec2 g = vec2(p.x / 1.0, p.y / 0.5); g.x += 0.5 * mod(floor(g.y), 2.0); c *= (1.0 + (noise(g) - 0.5) * 0.12) * (1.0 - 0.25 * near * (1.0 - stripe(g.x + 0.01, 0.975) * stripe(g.y + 0.02, 0.95))); c *= 0.93 + 0.07 * smoothstep(0.0, 1.5, p.y); }
-    else glow = 1.0;
+    else if (look < 13.5) glow = 1.0;
     #endif
-    c = mix(c, vec3(0.90, 0.92, 0.95), uSnow * 0.75 * max(n.y, 0.0));
+    if (look < 13.5 || look > 14.5) c = mix(c, vec3(0.90, 0.92, 0.95), uSnow * 0.75 * max(n.y, 0.0));
     float sun = 1.0;
     #ifdef PHOTO
     sun = reached(vPos + n * 0.2, n);
@@ -194,9 +197,23 @@ export const partFragment = /* glsl */ `
     float glance = pow(1.0 - abs(dot(n, eye)), 3.0);
     lit = mix(lit, uSky * (0.45 + 0.55 * uShade), 0.45 + 0.4 * glance) + uNight * vec3(0.24, 0.20, 0.13);
     alpha = 0.26 + 0.5 * glance;
+    if (vAbout.z > 20.5) {
+      // The panes of a train are darker, and mirror what is around it more than the blue above.
+      vec3 above = mix(uGround * 0.35, mix(uSky, vec3(0.72, 0.78, 0.82), 0.45), smoothstep(-0.2, 0.4, reflect(-eye, n).y)) * (0.25 + 0.75 * uShade);
+      lit = mix(c * uShade * 0.6, above, 0.16 + 0.55 * glance); alpha = mix(0.62, 0.34, uNight) + 0.32 * glance;
+    }
     #else
     lit += uNight * c * vec3(0.30, 0.24, 0.15) * (1.0 - uStorm * 0.3);
-    if (look > 12.5 && look < 13.5) lit = c * 1.15; else lit = mix(lit, look > 99.5 ? c : vec3(1.0, 0.94, 0.80), glow * uNight);
+    if (look > 12.5 && look < 13.5) lit = c * 1.15;
+    // Inside a train, daylight comes in through the windows, and its own lamps are on after dark.
+    else if (look > 13.5 && look < 14.5) lit = c * mix(uShade * (0.42 + 0.16 * up), vec3(0.98, 0.90, 0.76) * (0.80 + 0.2 * up), uNight);
+    else if (look > 14.5 && look < 16.5) {
+      // Lacquer and dark glass mirror the sky, most of all at a flat angle, and the sun.
+      bool pane = look > 15.5; vec3 back = reflect(-eye, n); float slant = pow(1.0 - max(dot(n, eye), 0.0), pane ? 3.0 : 4.0);
+      vec3 above = mix(uGround * 0.35, uSky, smoothstep(-0.25, 0.35, back.y)) * (0.35 + 0.65 * uShade);
+      lit = mix(lit, above, (pane ? 0.20 : 0.05) + (pane ? 0.55 : 0.28) * slant) + uGlare * pow(max(dot(back, normalize(uDisc)), 0.0), pane ? 90.0 : 36.0) * (pane ? 0.6 : 0.28) * sun * (1.0 - uStorm);
+    }
+    else lit = mix(lit, look > 99.5 ? c : vec3(1.0, 0.94, 0.80), glow * uNight);
     #endif
     gl_FragColor = vec4(haze(lit, vDist), alpha);
   }

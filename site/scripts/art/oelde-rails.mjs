@@ -214,7 +214,7 @@ for (const [s, o] of [[334, -11], [384, -11], [434, -12], [483, -12], [533, -12]
 // 5. The station and the trains.
 floors.push(...station(k).floors);
 const route = (spot, east) => { const l = nearest(...spot, (q) => q.main).link, ok = (q) => q.main, line = [...grow(l.b, l.a, ok).slice(2).reverse(), ...grow(l.a, l.b, ok)].map((n) => nodes[n]); if (line[0].x < line.at(-1).x !== east) line.reverse(); return line; };
-const run = trains({ route, packed: (line) => packed(thin(line, 0.06)) });
+const run = trains({ k, route, packed: (line) => packed(thin(line, 0.06)) });
 const data = { timeZone: "Europe/Berlin", ...run, tracks, platforms: [], wires, floors: floors.map((rings) => rings.map((r) => packed(r.map(([x, y, up]) => ({ x, y, up }))))), ...k.out() };
 writeFileSync(`${FOLDER}rails.json`, JSON.stringify(data));
 console.log(`${tracks.length} tracks, ${masts.length} rows of masts, ${wires.length} wires, ${floors.length} floors, ${run.trips.length} trips; ${JSON.stringify(count)}; ${round(JSON.stringify(data).length / 1e3)} KB`);

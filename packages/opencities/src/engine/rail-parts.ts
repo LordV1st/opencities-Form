@@ -10,7 +10,8 @@ import { partFragment, partVertex } from "./rail-shaders.ts";
  * - 3, a round bar: both ends, its radius at each, and how many sides it has
  * - 4, a strip that lies along a line: how far left its two edges are and how high it lies above the line, then the line
  * - 5, a wall that stands along a line: how far left, its lower and upper edge above the line, then the line
- * - 6, a sign: which of `words` it shows, then its lower left, lower right, upper right and upper left corner */
+ * - 6, a sign: which of `words` it shows, then its lower left, lower right, upper right and upper left corner
+ * - 7, a bent skin, such as the nose of a train: how many corners each row has, then the rows of corners. Light goes softly over it, and over the edges where two skins of a shape meet */
 export type Part = number[];
 export type Shape = {
   parts: Part[];
@@ -19,8 +20,8 @@ export type Shape = {
   /** Whether it casts a shadow. */
   shade?: boolean;
 };
-/** What a sign says. `size` is how wide and high it is, in any unit. An empty `text` leaves it plain. */
-export type Word = { text: string; size: [number, number]; paint: string; back: string; round?: boolean; line?: string };
+/** What a sign says. `size` is how wide and high it is, in any unit. An empty `text` leaves it plain. One that is `painted` shows only its letters, on whatever is behind them. */
+export type Word = { text: string; size: [number, number]; paint: string; back: string; round?: boolean; line?: string; painted?: boolean };
 export type Things = {
   /** Colors, each with how the surface looks: "#cdc3b1 slabs". See LOOKS. */
   paints?: string[];
@@ -29,8 +30,8 @@ export type Things = {
   things?: Record<string, number[]>;
   words?: Word[];
 };
-/** How a surface looks. Panes are drawn apart, because the light goes through them. */
-export const LOOKS = { plain: 0, lamp: 1, slabs: 2, ribs: 3, hatch: 4, grooves: 5, stones: 6, railing: 7, word: 8, brick: 9, plants: 10, mesh: 11, blocks: 12, red: 13, pane: 20 } as const;
+/** How a surface looks. Panes are drawn apart, because the light goes through them. `indoor` is lit from inside after dark, `gloss` is lacquer, `dark` is glass that nobody can look through, and `tinted` is the darker pane of a train. */
+export const LOOKS = { plain: 0, lamp: 1, slabs: 2, ribs: 3, hatch: 4, grooves: 5, stones: 6, railing: 7, word: 8, brick: 9, plants: 10, mesh: 11, blocks: 12, red: 13, indoor: 14, gloss: 15, dark: 16, pane: 20, tinted: 21 } as const;
 export type Look = keyof typeof LOOKS;
 const PER_ROW = 8, CLOSE = 700;
 
@@ -38,10 +39,24 @@ type V = [number, number, number];
 const sub = (a: V, b: V): V => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a: V, b: V): V => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const unit = (a: V): V => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 
+/** Turns the light softly round corners that several triangles share, but not over a sharp edge. `from` and `to` pick which corners. */
+export function soften(position: ArrayLike<number>, normal: { [i: number]: number }, picks: [from: number, to: number][]) {
+  const near = new Map<string, number[]>(), key = (i: number) => [0, 1, 2].map((k) => Math.round(position[i * 3 + k] * 1000)).join(), out: [number, V][] = [];
+  for (const [from, to] of picks) for (let i = from; i < to; i++) { const k = key(i), list = near.get(k); if (list) list.push(i); else near.set(k, [i]); }
+  for (const list of near.values()) for (const i of list) {
+    const sum: V = [0, 0, 0], own: V = [normal[i * 3], normal[i * 3 + 1], normal[i * 3 + 2]];
+    // Two sides of one surface may be written the other way round, so the sign doesn't count.
+    for (const j of list) { const d = own[0] * normal[j * 3] + own[1] * normal[j * 3 + 1] + own[2] * normal[j * 3 + 2]; if (Math.abs(d) > 0.82) for (let k = 0; k < 3; k++) sum[k] += Math.sign(d) * normal[j * 3 + k]; }
+    out.push([i, unit(sum)]);
+  }
+  for (const [i, n] of out) for (let k = 0; k < 3; k++) normal[i * 3 + k] = n[k];
+}
+
 /** The triangles of a shape. The scene has up as y and north as -z, so a corner's y becomes -z here. */
 export function shapeOf(parts: Part[], paints: string[], panes = false) {
   const position: number[] = [], normal: number[] = [], color: number[] = [], about: number[] = [], tint = new THREE.Color();
   const looks = paints.map((p) => { const [hex, look = "plain"] = p.split(" "); return { rgb: tint.setStyle(hex, THREE.LinearSRGBColorSpace).toArray(), look: LOOKS[look as Look] ?? 0 }; });
+  const skins: [number, number][] = [];
   let paint = looks[0], word = -1;
   const corner = (p: V, n: V, u: number, v: number) => { position.push(p[0], p[2], -p[1]); normal.push(n[0], n[2], -n[1]); color.push(...paint.rgb); about.push(u, v, word >= 0 ? 100 + word : paint.look); };
   const quad = (a: V, b: V, c: V, d: V, uv: number[], out = unit(cross(sub(b, a), sub(c, a)))) => { const q = [a, b, c, d]; for (const i of [0, 1, 2, 0, 2, 3]) corner(q[i], out, uv[i * 2], uv[i * 2 + 1]); };
@@ -50,7 +65,7 @@ export function shapeOf(parts: Part[], paints: string[], panes = false) {
   for (const part of parts) {
     const [which, kind, ...cm] = part, m = cm.map((v) => v / 100);
     paint = looks[which] ?? looks[0]; word = -1;
-    if ((paint.look === LOOKS.pane) !== panes) continue;
+    if ((paint.look >= LOOKS.pane) !== panes) continue;
     if (kind === 0 || kind === 3) {
       const a: V = [m[0], m[1], m[2]], b: V = [m[3], m[4], m[5]], way = unit(sub(b, a)), across = unit(Math.abs(way[2]) > 0.99 ? [0, 1, 0] : [-way[1], way[0], 0]), over = cross(way, across);
       const ring = (p: V, end: number): V[] => {
@@ -85,8 +100,17 @@ export function shapeOf(parts: Part[], paints: string[], panes = false) {
       word = cm[0];
       const p = [0, 1, 2, 3].map((i): V => [m[1 + i * 3], m[2 + i * 3], m[3 + i * 3]]);
       quad(p[0], p[1], p[2], p[3], [0, 0, 1, 0, 1, 1, 0, 1]);
+    } else if (kind === 7) {
+      const n = cm[0], first = position.length / 3, spot = (row: number, k: number): V => { const at = 1 + (row * n + k) * 3; return [m[at], m[at + 1], m[at + 2]]; }, tri = (...p: V[]) => {
+        const out = cross(sub(p[1], p[0]), sub(p[2], p[0]));
+        // Where a skin runs together in a point, one of the two triangles has no size.
+        if (Math.hypot(...out) > 1e-7) { const l = unit(out); for (const q of p) corner(q, l, q[0], q[2]); }
+      };
+      for (let row = 0; (row + 2) * n * 3 < m.length; row++) for (let k = 0; k + 1 < n; k++) { const [a, b, c, d] = [spot(row, k), spot(row, k + 1), spot(row + 1, k + 1), spot(row + 1, k)]; tri(a, b, c); tri(a, c, d); }
+      skins.push([first, position.length / 3]);
     }
   }
+  if (skins.length) soften(position, normal, skins);
   const g = new THREE.BufferGeometry();
   for (const [name, list] of [["position", position], ["normal", normal], ["aColor", color], ["aAbout", about]] as const) g.setAttribute(name, new THREE.Float32BufferAttribute(list, 3));
   return g;
@@ -98,11 +122,11 @@ function wordsOf(words: Word[]) {
   const canvas = typeof document === "undefined" ? null : document.createElement("canvas"), g = canvas?.getContext("2d");
   if (canvas && g) {
     canvas.width = PER_ROW * W; canvas.height = rows * H;
-    words.forEach(({ text, size: [w, h], paint, back, line }, i) => {
+    words.forEach(({ text, size: [w, h], paint, back, line, painted }, i) => {
       // Letters are drawn at the sign's own proportions, and then stretched to fill their square.
       const x = (i % PER_ROW) * W, y = Math.floor(i / PER_ROW) * H, tall = 100, wide = (tall * w) / h;
       g.save(); g.beginPath(); g.rect(x, y, W, H); g.clip();
-      g.fillStyle = back; g.fillRect(x, y, W, H);
+      if (!painted) { g.fillStyle = back; g.fillRect(x, y, W, H); }
       g.translate(x, y); g.scale(W / wide, H / tall);
       if (line) { g.strokeStyle = line; g.lineWidth = 5; g.strokeRect(5, 5, wide - 10, tall - 10); }
       g.fillStyle = paint; g.textAlign = "center"; g.textBaseline = "middle";
@@ -162,6 +186,20 @@ export function buildThings({ paints = [], shapes = {}, things = {}, words = [] 
   }
   return {
     group, casts,
+    /** Draws up to `most` of a shape that moves, such as a car of a train. Its x is where it drives, so it is turned to face +z. */
+    movers(name: string, most: number) {
+      const meshes = [false, true].flatMap((panes) => {
+        const g = shapeOf(shapes[name].parts, paints, panes).rotateY(-Math.PI / 2);
+        owned.push(g);
+        if (!g.attributes.position.count) return [];
+        const mesh = new THREE.InstancedMesh(g, panes ? pane : solid, most);
+        mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.frustumCulled = false; mesh.renderOrder = panes ? 13 : 11; mesh.count = 0; mesh.visible = false;
+        group.add(mesh); owned.push(mesh);
+        return [mesh];
+      });
+      let n = 0;
+      return { clear() { n = 0; }, add(at: THREE.Matrix4) { for (const m of meshes) m.setMatrixAt(n, at); n++; }, done() { for (const m of meshes) { m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; } } };
+    },
     /** Shows only what is close enough to the camera to be seen. */
     follow(eye: THREE.Vector3) { for (const s of stands) { const away = Math.max(0, Math.hypot(eye.x - s.x, eye.z - s.z, eye.y * 0.8) - s.wide); s.mesh.visible = away >= s.from && away < s.to; } },
     dispose() { for (const o of owned) o.dispose(); },
