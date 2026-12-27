@@ -81,6 +81,7 @@ const USED = {
   "LoD2": ["Geobasis NRW, 3D-Gebäudemodelle (LoD2)", "Gebäudehöhen und Dachformen, vereinfacht und nach dem Luftbild gefärbt"],
   "nDOM50": ["Geobasis NRW, 3D-Messdaten und Oberflächenmodell (nDOM50)", "Standorte und Höhen der Bäume"],
   "3D-Mesh": ["Geobasis NRW, 3D-Mesh, Flüge im Mai und Juni 2024", "Farben der Hauswände und Boden der Innenstadt, nachbearbeitet"],
+  "bDOM50": ["Geobasis NRW, bildbasiertes Oberflächenmodell (bDOM50), Flug im März 2026", "Formen und Höhen im Bewegungspark, ergänzt nach dem Luftbild und eigenen Fotos"],
   "Orthophotos": ["Geobasis NRW, Digitale Orthophotos, Flug im März 2026", "Luftbild am Boden, zugeschnitten und nachbearbeitet, und Linien auf den Straßen. Daraus ist auch abgelesen, wo Solarmodule liegen"],
   "ALKIS": ["Geobasis NRW, Liegenschaftskataster (ALKIS)", "Wege im Luftbild und Ränder der Straßen"],
   "Teilschläge": [`Landwirtschaftskammer Nordrhein-Westfalen, Teilschläge ${json(join(from, "fields.json")).year}`, "Felder und ihre gemeldeten Früchte, Umrisse vereinfacht. Richtung der Reihen teils aus dem Luftbild abgelesen. Farben, Wuchshöhen und einzelne Pflanzen sind typische Annahmen"],

@@ -266,6 +266,12 @@
       "license": "Datenlizenz Deutschland Zero 2.0",
       "url": "https://www.gis.nrw.de/geobasis/3D_mesh/SceneServer",
       "used": "Colors of walls, and the paving of the town center"
+    },
+    {
+      "name": "Geobasis NRW, bildbasiertes Digitales Oberflächenmodell (bDOM50)",
+      "license": "Datenlizenz Deutschland Zero 2.0",
+      "url": "https://www.opengeodata.nrw.de/produkte/geobasis/hm/bdom50_las/bdom50_las/",
+      "used": "Shapes and heights of the Bewegungspark"
     }
   ],
   "pits": [
