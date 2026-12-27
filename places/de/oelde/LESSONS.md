@@ -97,6 +97,9 @@
 - **Read both districts:** `npm run things -- places/de/oelde --extract .cache/munster.osm.pbf,.cache/detmold.osm.pbf`. The map crosses their border.
 - **Not every number of a sign can be drawn.** `252`, no motorcycles, was left out. Add it to `engine/street-signs.ts` first.
 - **Many signs are missing.** Volunteers mapped about 250, with "give way" and "stop", and the rules for roundabouts and zebra crossings add about 100. So the map can't tell anyone which speed or right of way holds on a street.
+- **Finding the spot of a sign from one photo:** the signpost at the exit of the A2 isn't in the aerial photo of March 2026. The lines on the road and the marker post beside it are in both photos, and lead to its spot. The blue boards are 60 cm wide by the rules, which gives the scale. Two exits have boards with the same words, so compare the lines on the road first: only the northern one ends at a T junction.
+- **Letters of road signs** are in `site/scripts/art/road-letters.mjs`, drawn for this project. It has only the letters that the signpost needs, so add others there.
+- **Run `node site/scripts/art/oelde-wegweiser.mjs` again** after the ground or `scene.json` was made new. It can run as often as you like.
 - **After a new aerial photo,** look at the rows in `parking.json` again. Lots are often repainted. The cars in `parked-cars.json` belong to the photo of March 2026 too: with new tiles, find them again, or old cars stand on the picture of new ones.
 
 ## The schools and their yards
