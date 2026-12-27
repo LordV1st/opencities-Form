@@ -453,6 +453,7 @@ await page.evaluate(() => { location.hash = "burg-stromberg"; });
 await wait(12000);
 await shot("stromberg");
 expect(await page.textContent("#title") === "Burg Stromberg", "The link to Burg Stromberg does not open its card");
+expect(/Höhe30 mFormnachgebaut/.test(await page.textContent("#page")), "The card of Burg Stromberg doesn't say its height and that it was rebuilt");
 await page.evaluate(() => { location.hash = "alte-post"; });
 await wait(8000);
 const [near, still] = await page.evaluate(() => { const far = () => Math.round(window.oelde.gaze().goal.distance), before = far(); document.querySelector("#turn").click(); return [before, far()]; });
