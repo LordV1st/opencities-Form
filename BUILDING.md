@@ -347,6 +347,8 @@ What we learned:
 - **A compass points to magnetic north.** Add the declination of the place, 3.7° in Oelde.
 - **Work the direction out from "up the screen" and "into the screen" together.** Then it stays the same from a phone that lies flat to one that stands upright.
 - `Permissions-Policy: geolocation=()` blocks the question without a word. It takes `geolocation=(self)`.
+- **The first readings are rough, and an iPhone may report an error before them.** Give up only when no spot has come for a while. Say that someone is outside the map only when the reading is sure enough for that, and come closer once a better one arrives.
+- **The view's height is an average over the hills around.** While it follows someone, it takes the ground at their spot, or the dot slides out of the middle on a slope.
 
 ## Time of day
 
