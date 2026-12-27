@@ -4,7 +4,7 @@ export type Road = [width: number, ...line: number[]];
 /** A place a car stops when the light is red: how far along its route, for cars going forward (1) or back (-1). */
 export type Stop = { at: number; way: 1 | -1; first: boolean };
 export type Rules = { stops: Stop[][]; /** Seconds into the round of the lights. */ round: { value: number }; /** Who is in the street right now. */ who?: Body[] };
-export type Car = { points: Vector2[]; /** Set on a bridge, whose road leaves the ground. */ heights?: number[]; lengths: number[]; total: number; at: number; /** The usual speed. Below zero goes back along the line. */ speed: number; /** The speed right now, never below zero. */ now: number; route: number; /** Which side of a one-way street it keeps to. Everywhere else the way it goes decides that. */ lane?: 1 | -1; /** Free meters in front of it, up to someone in its lane. */ clear?: number };
+export type Car = { points: Vector2[]; /** Set on a bridge, whose road leaves the ground. */ heights?: number[]; total: number; at: number; /** The usual speed. Below zero goes back along the line. */ speed: number; /** The speed right now, never below zero. */ now: number; route: number; /** Free meters in front of it, up to someone in its lane. */ clear?: number; /** Which lane it stays in, counted from the outside. */ lane?: number; /** How far it reaches in front of its middle and behind it. */ front?: number; back?: number; /** Whether it is slowing down, from 0 to 1. */ brakes?: number };
 /** Someone cars brake for: the middle of a round body, in the scene's meters. */
 export type Body = { x: number; y: number; z: number; r: number };
 
@@ -57,12 +57,12 @@ export function stopsOf(crossings: { at: number; half: number; first: boolean }[
 }
 
 /** How far a car can go before it reaches someone in its lane. The car is at x, y, z and goes toward sin, cos. */
-export function clearAhead(who: Body[], x: number, y: number, z: number, sin: number, cos: number) {
+export function clearAhead(who: Body[], x: number, y: number, z: number, sin: number, cos: number, front = 2.2) {
   let free = Infinity;
   for (const b of who) {
     const dx = b.x - x, dz = b.z - z, along = dx * sin + dz * cos, side = Math.abs(dx * cos - dz * sin);
     // Someone right beside the car, or far above it, isn't in its way.
-    if (along > 0.5 && along < 45 && side < 1.2 + b.r && Math.abs(b.y - y) < 2.5) free = Math.min(free, Math.max(0, along - 2.2 - b.r - 1.2));
+    if (along > 0.5 && along < 45 && side < 1.2 + b.r && Math.abs(b.y - y) < 2.5) free = Math.min(free, Math.max(0, along - front - b.r - 1.2));
   }
   return free;
 }
@@ -74,13 +74,13 @@ export function copyTraffic(cars: Car[], previous: Car[]) {
   for (const [i, car] of cars.entries()) {
     const old = previous[i];
     if (old.route !== car.route || old.speed !== car.speed || old.lane !== car.lane || old.total !== car.total || old.points.length !== car.points.length) return false;
-    if (car.points.some((p, j) => p.x !== old.points[j].x || p.y !== old.points[j].y || car.heights?.[j] !== old.heights?.[j])) return false;
+    if (car.points.some((p, j) => p.x !== old.points[j].x || p.y !== old.points[j].y || (car.heights?.[j] !== old.heights?.[j] && !(Number.isNaN(car.heights?.[j]) && Number.isNaN(old.heights?.[j]))))) return false;
   }
   cars.forEach((car, i) => { car.at = previous[i].at; car.now = previous[i].now; });
   return true;
 }
 
-const FASTER = 3.5, BRAKE = 5, HARD = 9, SPACE = 6.5;
+const FASTER = 2.6, BRAKE = 3.2, HARD = 9, ROOM = 2, HALF = 2.25;
 /** Cars that go the same way in the same lane of a route, in order. */
 export function lanesOf(cars: Car[]) {
   const lanes = new Map<string, Car[]>();
@@ -90,27 +90,37 @@ export function lanesOf(cars: Car[]) {
 }
 /** How fast a car can still go when so many meters are free ahead of it. */
 const safe = (free = Infinity) => (free < 0.2 ? 0 : Math.sqrt(2 * BRAKE * free));
-/** Moves every car. With rules, they stop at red lights and behind each other. */
-export function moveCars(cars: Car[], dt: number, rules: Rules | null, lanes: Car[][]) {
-  // Without rules, as seen from above, cars brake only for a bus in front of them.
-  if (!rules) for (const c of cars) c.now = Math.max(0, c.now - HARD * 1.5 * dt, Math.min(Math.abs(c.speed), c.now + FASTER * dt, safe(c.clear)));
+/** The speed of a car after `dt` seconds, when it would like to go `most`. Its brake lights follow. */
+function pace(c: Car, most: number, dt: number) {
+  const next = Math.max(most, c.now - HARD * 1.5 * dt, 0), slows = dt > 0 && (c.now - next > 0.9 * dt || next < 0.3);
+  c.now = next;
+  if (dt > 0) c.brakes = Math.max(0, Math.min(1, (c.brakes ?? 0) + (slows ? 9 : -5) * dt));
+}
+/** Moves every car. In lanes they keep apart, and with rules they also stop at red lights. `limit` is how fast a bend allows, and `size` how much larger than life the cars are drawn. */
+export function moveCars(cars: Car[], dt: number, rules: Rules | null, lanes: Car[][], limit: (c: Car) => number = () => Infinity, size = 1) {
+  const wish = (c: Car) => Math.min(Math.abs(c.speed), c.now + FASTER * dt, safe(c.clear), limit(c));
+  // Without lanes, cars brake only for a bus in front of them.
+  if (!lanes.length) for (const c of cars) pace(c, wish(c), dt);
   else for (const lane of lanes) {
-    const { total, route } = lane[0], way = Math.sign(lane[0].speed), stops = rules.stops[route];
+    const { total, route } = lane[0], way = Math.sign(lane[0].speed), stops = rules?.stops[route];
     // Too full to keep apart, on a very short street.
-    const follow = lane.length > 1 && lane.length * 9 < total;
+    const follow = lane.length > 1 && lane.reduce((s, c) => s + ((c.front ?? HALF) + (c.back ?? HALF)) * size + ROOM + 2.5, 0) < total;
     lane.forEach((c, i) => {
-      let most = Math.min(Math.abs(c.speed), c.now + FASTER * dt);
+      let most = wish(c);
       if (stops) for (const s of stops) {
-        // Cars start their route again at its end, so they also look past it.
-        const d = ((((s.at - c.at) * way) % total) + total) % total;
-        if (s.way !== way || d > 60 || lightAt(rules.round.value, s.first) === "green") continue;
+        // Cars start their route again at its end, so they also look past it. A long one stops with its front at the same line.
+        const d = ((((s.at - c.at) * way) % total) + total) % total - ((c.front ?? HALF) - HALF);
+        if (s.way !== way || d > 60 || d < 0 || lightAt(rules!.round.value, s.first) === "green") continue;
         // Too late to stop, so it drives on.
         if ((c.now * c.now) / (2 * HARD) > d) continue;
         most = Math.min(most, d < 0.3 ? 0 : Math.sqrt(2 * BRAKE * d));
       }
-      most = Math.min(most, safe(c.clear));
-      if (follow) { const next = lane[(i + 1) % lane.length], gap = ((((next.at - c.at) * way) % total) + total) % total; most = Math.min(most, Math.sqrt(next.now * next.now + 2 * BRAKE * Math.max(0, gap - SPACE))); if (gap < SPACE * 0.9) most = Math.min(most, next.now * 0.6); }
-      c.now = Math.max(most, c.now - HARD * 1.5 * dt, 0);
+      if (follow) {
+        const next = lane[(i + 1) % lane.length], gap = ((((next.at - c.at) * way) % total) + total) % total, near = ((next.back ?? HALF) + (c.front ?? HALF)) * size + ROOM, space = near + 0.7 * c.now;
+        // A second behind the next one, a little slower than it when closer.
+        most = Math.min(most, gap > space ? Math.sqrt(next.now * next.now + 2 * BRAKE * (gap - space)) : next.now * Math.max(0, Math.min(1, (gap - near * 0.9) / (space - near * 0.9))) ** 0.5);
+      }
+      pace(c, most, dt);
     });
   }
   for (const c of cars) c.at = (((c.at + Math.sign(c.speed) * c.now * dt) % c.total) + c.total) % c.total;

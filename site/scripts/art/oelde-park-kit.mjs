@@ -75,6 +75,16 @@ export function model([sx, sy]) {
     line(look, list, wide, lift, o) { list.slice(1).forEach((b, i) => { const a = list[i], l = hypot(b[0] - a[0], b[1] - a[1]), t = [((b[0] - a[0]) / l) * wide / 2, ((b[1] - a[1]) / l) * wide / 2]; m.lay(look, [[a[0] - t[0] - t[1], a[1] - t[1] + t[0]], [b[0] + t[0] - t[1], b[1] + t[1] + t[0]], [b[0] + t[0] + t[1], b[1] + t[1] - t[0]], [a[0] - t[0] + t[1], a[1] - t[1] - t[0]]], lift, o); }); },
     /** An upright edge along an outline, such as the side of a floor that stands higher than the ground beside it. */
     skirt(look, ring, up, deep) { ring.forEach((a, i) => { const b = ring[(i + 1) % ring.length], n = Math.ceil(hypot(b[0] - a[0], b[1] - a[1]) / 0.7); for (let k = 0; k < n; k++) { const [p, q] = [k / n, (k + 1) / n].map((t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]), h = [up(...p), up(...q)]; m.quad(look, [[...p, h[0]], [...q, h[1]], [...q, h[1] - deep], [...p, h[0] - deep]]); } }); },
+    /** The lawn that rises to the edge of a floor, `wide` meters across. Beside another floor, where `taken` says so, the edge stays upright. */
+    bank(look, ring, up, { wide = 0.7, deep = 0.3, taken = () => false } = {}) {
+      const turn = ring.reduce((t, p, i) => { const q = ring[(i + 1) % ring.length]; return t + p[0] * q[1] - q[0] * p[1]; }, 0) > 0 ? 1 : -1, points = [];
+      ring.forEach((a, i) => { const b = ring[(i + 1) % ring.length], l = hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(l / 0.7); for (let k = 0; k < n; k++) points.push({ at: [0, 1].map((j) => a[j] + ((b[j] - a[j]) * k) / n), out: [((b[1] - a[1]) / l) * turn, ((a[0] - b[0]) / l) * turn] }); });
+      const edge = points.map(({ at, out }, i) => {
+        const was = points.at(i - 1).out, sum = [out[0] + was[0], out[1] + was[1]], l = max(0.6, hypot(...sum) ** 2 / 2), foot = [0, 1].map((j) => at[j] + (sum[j] / l) * wide), h = up(...at), low = ground(...foot) - 0.03;
+        return { top: [...at, h], foot: taken(foot) || low > h - 0.03 ? [...at, h - deep] : [...foot, low] };
+      });
+      edge.forEach((a, i) => { const b = edge[(i + 1) % edge.length]; m.quad(look, [a.top, a.foot, b.foot, b.top], { out: [(a.top[0] + b.top[0]) / 2, (a.top[1] + b.top[1]) / 2, min(a.foot[2], b.foot[2]) - 5] }); });
+    },
     /** A rough block: an outline from `low` to `high`. `top` moves its upper corners toward the middle, `rough` bends its sides, and `tops` gives every upper corner its own height. */
     rock(look, ring, low, high, { top = 0.06, rough = 0.05, tops, cap = look, faces = [], size = 1.6, lean = [0, 0], step = 0.35 } = {}) {
       const mid = [0, 1].map((j) => ring.reduce((t, p) => t + p[j], 0) / ring.length), up = ring.map((p, i) => [p[0] + (mid[0] - p[0]) * top + lean[0], p[1] + (mid[1] - p[1]) * top + lean[1], tops?.[i] ?? high]), down = ring.map((p) => [...p, low]), inner = [...mid, (low + high) / 2];

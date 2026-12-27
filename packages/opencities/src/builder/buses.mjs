@@ -9,8 +9,8 @@ import { readExtract } from "./extract.mjs";
 import { METERS } from "./geo.mjs";
 import { ROADS } from "./roads.mjs";
 
-/** How far a bus drives from the middle of its road, in meters, by the road's width on the map. Cars on wide roads keep 3.4. */
-export const laneOf = (width, oneway) => (oneway ? 0 : width >= 9 ? 3.2 : width / 4);
+/** How far a bus drives from the middle of its road, in meters, by the road's width on the map. Cars keep the same lane: see `lanes` in routes.ts. */
+export const laneOf = (width, oneway) => (oneway ? 0 : width >= 9 ? Math.max(1.8, width * 0.235) : width / 4);
 /** How wide each kind of road with traffic is drawn. */
 const { pedestrian: _, ...STREETS } = ROADS, WIDE = { ...STREETS, service: 5, busway: 5 };
 const BUS = 2.55, clamp = (n, a, b) => Math.min(b, Math.max(a, n)), ease = (t) => t * t * (3 - 2 * t);

@@ -2,7 +2,7 @@
 // Outlines and spots are read from the state's aerial photo of March 2026 (Geobasis NRW, 10 cm). Heights come from the state's surface model of the same month, from the shadows in that photo, and from four photos of 27 December 2026 whose viewpoints were worked out from the outlines.
 // The people, stickers and logos in the photos are left out on purpose, and the photos themselves are not in the repository.
 // Run with: node site/scripts/art/oelde-park.mjs [names]. Surfaces follow the map's ground, so run it again after oelde-park-ground.mjs.
-import { BEDS, BLUE, CHIPS, DATA, EASTERN, FITNESS, GRAY, heights, KHAKI, LIGHT, PING, PUMP, REST, VERGE, WESTERN, YOUNG } from "./oelde-park-data.mjs";
+import { BEDS, BLUE, CHIPS, DATA, EASTERN, FITNESS, GRAY, heights, KHAKI, LIGHT, PING, PUMP, REST, VERGE, WESTERN, within, YOUNG } from "./oelde-park-data.mjs";
 import { chances, cloud, DULL, floorAt, fromSvg, ground, LAMP, leaves, METAL, PAINT, painted, paving, PICTURE, putOnMap, sandstone, stand, STONE, tuft, wires, wood } from "./oelde-park-kit.mjs";
 import { ASPHALT, COMB, GRAVEL, track, TURF } from "./oelde-pump.mjs";
 import { both, egg, noise } from "./sculpt.mjs";
@@ -11,7 +11,7 @@ const { PI, atan2, ceil, cos, hypot, max, min, sin } = Math;
 const SOURCE = "https://www.opengeodata.nrw.de/produkte/geobasis/hm/bdom50_las/bdom50_las/";
 
 // Colors in typical daylight, from the photos.
-const TUBE = "#434b52", WHITE = "#e6e3da", ZINC = "#a9afb1", GREEN = "#2f5e4a", SOIL = "#75614e", DARK = "#33383b";
+const TUBE = "#434b52", WHITE = "#e6e3da", ZINC = "#a9afb1", GREEN = "#2f5e4a", SOIL = "#75614e", LAWN = "#686850", DARK = "#33383b";
 const PLAN = [["yellow", "#e2b45c"], ["asphalt", "#8b8d90"]];
 
 // The pictures, by number.
@@ -79,10 +79,11 @@ function parkour(m, light) {
   for (const r of GRAY) m.lay(dark, r, 0.03, { size: 1.6, turn: 18, ...level });
   for (const r of VERGE) m.lay(pic(P.grid, "#a5a78f", "#ffffff", STONE), r, 0.034, { size: 1.5, turn: 41, ...level });
   m.lay([DULL, "#eab56c"], DATA.areas.yellow, 0.02, { up: heights, smooth: true, fine: 0.5, from: [DATA.ground.x, DATA.ground.y] });
-  m.skirt([DULL, "#4a4641"], DATA.areas.yellow, (x, y) => heights(x, y) + 0.02, 0.35);
+  const paved = [LIGHT, EASTERN, WESTERN, FITNESS, BLUE, KHAKI, DATA.areas.yellow, ...GRAY, ...VERGE, ...BEDS.map((b) => b.ring)], bank = (ring, up) => m.bank([DULL, LAWN], ring, up, { taken: (p) => paved.some((r) => r !== ring && within([r], p)) });
+  bank(DATA.areas.yellow, (x, y) => heights(x, y) + 0.02);
   m.lay([DULL, "#c96c48"], FITNESS, 0.034, level);
   for (const { ring } of BEDS) m.lay([DULL, SOIL], ring, 0.03, level);
-  for (const r of [LIGHT, EASTERN, WESTERN, ...GRAY, ...BEDS.map((b) => b.ring)]) m.skirt([DULL, "#6c6e4d"], r, (x, y) => floorAt(x, y) + 0.028, 0.16);
+  for (const r of [LIGHT, EASTERN, WESTERN, ...GRAY, ...VERGE, ...BEDS.map((b) => b.ring)]) bank(r, (x, y) => floorAt(x, y) + 0.028);
   for (const [a, b] of [[[85.3, 79], [94, 82]], [[94, 82], [94.6, 83.3]], [[94.6, 83.3], [92, 96.1]], [[92, 96.1], [91, 100]]]) m.line([STONE, "#5a5d5f"], [a, b], 0.12, 0.045, level);
 
   // Bars of steel tube. A bar runs through its points, with heights above the floor.
@@ -342,7 +343,7 @@ const MODELS = {
   courts: ["bewegungspark-oelde-streetball", { name: "Streetball im Bewegungspark Oelde", building: "w35325324", spot: [48.5, 75], draw: courts, source: SOURCE, notes: `${NOTE} The baskets are of a usual size.` }],
   pitch: ["bewegungspark-oelde-bolzplatz", { name: "Bolzplatz im Bewegungspark Oelde", building: "w35325325", spot: [81.5, 40], draw: pitch, source: SOURCE, notes: `${NOTE} How thick the plants on the fence are is estimated.` }],
   boulders: ["bewegungspark-oelde-kletterfelsen", { name: "Kletterfelsen im Bewegungspark Oelde", building: "n12061201278", spot: [116, 74], draw: boulders, source: SOURCE, notes: `${NOTE} The hollows and holds of the climbing boulders are estimated.` }],
-  pump: ["pumptrack-oelde", { name: "Pumptrack Oelde", building: "w1302267631", spot: [134, 20], draw: pump, source: SOURCE, notes: "Outline of the asphalt from the state's aerial photo, and its waves from the state's surface model, both of March 2026. The shelter's size comes from its maker, Thieme." }],
+  pump: ["pumptrack-oelde", { name: "Pumptrack Oelde", building: "w1302267631", spot: [134, 20], draw: pump, source: SOURCE, notes: "Outlines and lines from the state's aerial photo of March 2026. Their heights, and the waves and banks, from a photo of 27 December 2026 and the state's surface model of March 2026. In the eastern half, which only a softer aerial photo shows, spots can be off by about 20 cm. The shelter's size comes from its maker, Thieme. How high the second lamp is, and how wide the painted lines are, is estimated." }],
 };
 const wanted = process.argv.slice(2);
 for (const [name, [id, o]] of Object.entries(MODELS)) if (!wanted.length || wanted.includes(name)) await putOnMap(id, o, pictures);

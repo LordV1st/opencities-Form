@@ -22,11 +22,12 @@ Estimates are the masts outside that stretch (one row every 62 m), the thickness
 
 ## The Bewegungspark
 
-The five models named `bewegungspark-oelde*` and `pumptrack-oelde` are drawn by `site/scripts/art/oelde-park.mjs`, and the finer ground there by `oelde-park-ground.mjs`. All pages were checked on December 27, 2026:
+The five models named `bewegungspark-oelde*` and `pumptrack-oelde` are drawn by `site/scripts/art/oelde-park.mjs`, with the track itself in `oelde-pump.mjs`, and the finer ground there by `oelde-park-ground.mjs`. All pages were checked on December 27, 2026:
 
 - **Outlines and spots of paving, floors, stones, walls and fences:** measured in the aerial photo of Geobasis NRW, March 2026, Datenlizenz Deutschland Zero 2.0. Where the park is, and which parts belong to it, comes from [OpenStreetMap](https://www.openstreetmap.org/copyright), ODbL 1.0.
 - **Heights of the ground, the mounds and the pump track:** the [image-based surface model bDOM50](https://www.opengeodata.nrw.de/produkte/geobasis/hm/bdom50_las/bdom50_las/) of Geobasis NRW from the same flight, without its trees and stones, Datenlizenz Deutschland Zero 2.0.
 - **Heights of stones, bars, logs and signs, and all colors:** four photos taken on site on December 27, 2026, which are not in this repository. Their viewpoints were worked out from the outlines.
+- **Lines and waves of the pump track:** the lines are measured in the same aerial photo. Their heights come from a fifth photo of the same day, which is not in this repository either, and they sharpen the waves of the surface model. `oelde-pump.json` holds the result.
 - **The shelter at the pump track:** 6.30 by 2.80 m and 2.50 m high, from [its maker, Thieme](https://www.thieme-stadtmobiliar.com/en/street-furniture/shelters/cycle-shelters/cycle-shelter-freiburg/oelde-pumptrack-bewegungspark-am-bergelerweg).
 
-Estimates are the baskets and goals, which have usual sizes, the bars and logs that the stones hide in the photos, the hollows and holds of the climbing boulders, the small drawings on the boards, and how thick the plants on the fence of the ball court grow.
+Estimates are the baskets and goals, which have usual sizes, how high the second lamp at the pump track is and how wide its lines are, the bars and logs that the stones hide in the photos, the hollows and holds of the climbing boulders, the small drawings on the boards, and how thick the plants on the fence of the ball court grow.
