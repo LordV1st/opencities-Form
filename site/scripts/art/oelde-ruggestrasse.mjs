@@ -320,7 +320,7 @@ export function ruggestrasse_23() {
   n.box(0, n.long, 5.9, 6.02, 0.1, BAND); n.dentils(0, n.long, 5.78, 5.9, BAND, { step: 0.36, d: 0.07 }); n.box(0, n.long, 3.5, 3.6, 0.05, BAND); barred(n, 0.66, 0.88, 4.2, 5.55); barred(n, 4.54, 0.88, 4.2, 5.6); for (const u of [0.72, 2.6, 4.6]) barred(n, u, 0.44, 2.1, 3.05); n.disc(1.18, 8.72, 0.17, 0.045, "#3a2a26", 6);
   for (const u of [2.4, 6, 9.6, 13.2, 16.8]) barred(t, u, 0.9, 4.2, 5.5); for (const u of [4.2, 11.4]) barred(t, u, 0.9, 1.4, 2.7); t.box(-0.1, t.long, 6.12, 6.26, 0.3, "#8f9294");
   const o2 = c.wall([8.05, 31.6], [10, 14.05]); for (const u of [3, 7, 11, 15]) barred(o2, u, 0.9, 4.2, 5.5);
-  return [house23, { id: "w346630617", name: "Building behind Ruggestraße 23", shapeSources: sources(346630617, PHOTO(23)), notes: `${MESH} The gable toward the garden follows the photo. The long sides and the back are estimated.`, sections: settle(c.out, 91.05) }];
+  return [house23, { id: "w346630617", name: "Hinterhaus", shapeSources: sources(346630617, PHOTO(23)), notes: `${MESH} The gable toward the garden follows the photo. The long sides and the back are estimated.`, sections: settle(c.out, 91.05) }];
 }
 
 // The row with the odd numbers, seen in one view of the street. All of them share the grid of number 5, whose zero lies 90.1 m above the sea

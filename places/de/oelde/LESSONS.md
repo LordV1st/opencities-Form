@@ -112,3 +112,12 @@
 - **Trees on a roof are often its edge.** The laser scan took a white parapet for three trees. `clearTrees` in `oelde-schulhof-kit.mjs` takes them out, and has to run again after the trees are read again.
 - **A new house can be on the map before OpenStreetMap has it.** Die Langstrümpfe is a model without a `building`, so a click opens no page yet. When the map has the house, add its id.
 - **`oelde-schulhof-kit.mjs` has parts for other yards:** painted games, sand, climbing towers, nets, slides, swings, seesaws, sails, goals, baskets, tables, bicycle stands, steps and hedges.
+
+## Whole streets after photos
+
+`site/scripts/art/oelde.mjs` draws about 100 houses along the old streets of Oelde and Stromberg, one file for each street. Run it again after anything that changes the ground, and then `npm run solar -- places/de/oelde`.
+
+- **Say how high above the sea a house's own zero lies.** The viewer counts a building's heights from the average ground under everything that stands on it, so steps and garden walls lift the whole house. Two houses stood 1.3 m too high. `zero` and `settle` in `oelde-ground.mjs` put that right.
+- **The state's 3D model gives the floor of a house as its lowest ground, which can be a cellar stair.** At Poststraße 6 that was 0.7 m too low. The photo showed it.
+- **Stand where the photographer stood.** Once the spot, direction and lens of a photo are worked out from a few corners of the house, a picture of the finished map from there fits beside the photo, and every wrong height or window shows. It also shows if the spot is right: the eye came out 1.5 to 2 m above the street almost every time.
+- **Check in a new aerial photo that a house still stands.** Three houses from photos of 2021 were gone in 2024.

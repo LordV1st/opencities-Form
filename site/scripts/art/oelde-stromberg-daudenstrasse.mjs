@@ -194,7 +194,7 @@ export function daudenstrasse_12() {
   const about = `${HEIGHTS} The front follows a photo, with its ivy, which hides the windows of the ground floor in the middle. The other sides are estimated, and the roof windows at the back are left out.`;
   return [
     { id: "w443632118", zero: 146.73, name: "Daudenstraße 12", shapeSources: sources(443632118, photo("s12")), notes: about, sections: b.out },
-    { id: "w1110051407", zero: 147.0, name: "Garage, Daudenstraße 12", shapeSources: sources(1110051407, photo("s12")), notes: `${HEIGHTS} The front follows a photo, and the terrace over it is simplified.`, sections: g.out },
+    { id: "w1110051407", zero: 147.0, name: "Garage", shapeSources: sources(1110051407, photo("s12")), notes: `${HEIGHTS} The front follows a photo, and the terrace over it is simplified.`, sections: g.out },
   ];
 }
 
@@ -305,7 +305,7 @@ export function daudenstrasse_17() {
   const from = (id) => sources(id, photo("17"), "Stromberg - Daudenstraße 17.jpg"), low = `${HEIGHTS} The side to the drive follows two photos, and the rest is simplified.`;
   return [
     { id: "w723688467", zero: 147.62, name: "Daudenstraße 17", shapeSources: from(723688467), notes: `${HEIGHTS} The gable and the side along the drive follow two photos. The other two sides are estimated, the dormer on the right slope is known only from above, and the lean-to behind the house is simplified.`, sections: [...b.out, ...c.out] },
-    { id: "w779535462", zero: 147.61, name: "Shed, Daudenstraße 17", shapeSources: from(779535462), notes: low, sections: s.out },
+    { id: "w779535462", zero: 147.61, name: "Schuppen", shapeSources: from(779535462), notes: low, sections: s.out },
   ];
 }
 
@@ -415,7 +415,7 @@ export function daudenstrasse_22() {
   const photos = ["Daudenstrasse 22, 1, Stromberg, Oelde, Landkreis Warendorf.jpg"];
   return [
     { id: "w193561879", zero: 147.5, name: "Daudenstraße 22", shapeSources: sources(193561879, ...photos), notes: `${HEIGHTS} The gable and the low side on the left follow one photo. A tree hides part of the gable, so two of its windows, the timber around them and the half hip are estimated. The other sides are estimated.`, sections: b.out },
-    { id: "w563617343", zero: 147.77, name: "Barn beside Daudenstraße 22", shapeSources: sources(563617343, ...photos), notes: `${HEIGHTS} The gable and most of the front follow one photo. The back and the far end are estimated.`, sections: c.out },
+    { id: "w563617343", zero: 147.77, name: "Scheune", shapeSources: sources(563617343, ...photos), notes: `${HEIGHTS} The gable and most of the front follow one photo. The back and the far end are estimated.`, sections: c.out },
   ];
 }
 
