@@ -3,9 +3,9 @@ import { gunzipSync, gzipSync } from "node:zlib";
 import { MeshoptEncoder, MeshoptSimplifier as M } from "meshoptimizer";
 import sharp from "sharp";
 
-/** The kinds of surface, by number, as the viewer draws them. A lit picture glows after dark, as a clock face does. A picture with relief says with its alpha how far each spot stands out, up to 5 cm, and `metal relief` shines a little. A picture behind glass is a window with what can be seen in it. */
-export const SURFACES = ["stone blocks", "smooth stone", "brick", "slate or lead", "paint", "metal", "gold", "dull", "glass", "lamp", "lit picture", "picture", "relief", "metal relief", "picture behind glass"];
-const PICTURE = 10, RELIEF = 12, LAMP = 9, GLASS = 8;
+/** The kinds of surface, by number, as the viewer draws them. A lit picture glows after dark, as a clock face does. A picture with relief says with its alpha how far each spot stands out, up to 5 cm, and `metal relief` shines a little. A picture behind glass is a window with what can be seen in it. A room behind glass needs no picture: its `picture` is the number of the room, as in near-shaders.ts, and its `uv` says where in the room the glass is, in meters from the left wall and the ceiling. */
+export const SURFACES = ["stone blocks", "smooth stone", "brick", "slate or lead", "paint", "metal", "gold", "dull", "glass", "lamp", "lit picture", "picture", "relief", "metal relief", "picture behind glass", "room behind glass"];
+const PICTURE = 10, RELIEF = 12, ROOM = 15, LAMP = 9, GLASS = 8;
 /** At most this many triangles in the detailed shape, the one for phones and the light one. */
 const MOST = 250_000, PHONE = 45_000, LIGHT = 5000;
 const hex = (c) => c.toString(16).padStart(6, "0"), length = (v) => Math.hypot(...v);
@@ -206,8 +206,8 @@ async function airyOf(sheet, spots) {
   return airy;
 }
 
-/** Both close-up files. `sheet` and `spots` come from sheetOf. A model marked `thin`, such as a railing, keeps its thin bars on phones too, as long as a phone can take them all. */
-export async function packNear(s, { sheet, spots, thin = false }) {
+/** Both close-up files. `sheet` and `spots` come from sheetOf. A model marked `thin`, such as a railing, keeps its thin bars on phones too, as long as a phone can take them all. `fine` is the smallest step a corner can take, in meters, and moldings of a few millimeters need less than usual. */
+export async function packNear(s, { sheet, spots, thin = false, fine = 0.008 }) {
   await Promise.all([M.ready, MeshoptEncoder.ready]);
   M.useExperimentalFeatures = true;
   const drawn = async (most, wide) => {
@@ -215,13 +215,13 @@ export async function packNear(s, { sheet, spots, thin = false }) {
     const { width } = await sharp(sheet).metadata();
     for (let w = Math.min(width, wide); ; w = Math.round(w * 0.85)) { const made = await sharp(sheet).resize(w).webp({ quality: 80 }).toBuffer(); if (made.length <= most || w < 200) return made; }
   };
-  const whole = weld(s, 0.008), airy = await airyOf(sheet, spots);
+  const whole = weld(s, fine), airy = await airyOf(sheet, spots);
   let full, m, error = 0.012;
   for (; ; error *= 1.7) { m = split(tidy(whole, error)); if (m.triangles.length / 3 <= MOST || error > 0.3) { full = write(m, await drawn(320 * 1024, 2048), spots, airy); if (full.length <= 1160 * 1024 || error > 0.3) break; } }
   // Clock faces and signs stay on phones. A texture over a whole building would keep every triangle, so there it becomes a color.
   const often = new Map();
-  s.kind.forEach((k, t) => k >= PICTURE && often.set(s.picture[t], (often.get(s.picture[t]) ?? 0) + 1));
-  const plain = unpictured(s, (t) => often.get(s.picture[t]) > 2500), picture = await drawn(90 * 1024, 1024);
+  s.kind.forEach((k, t) => k >= PICTURE && k !== ROOM && often.set(s.picture[t], (often.get(s.picture[t]) ?? 0) + 1));
+  const plain = unpictured(s, (t) => s.kind[t] !== ROOM && often.get(s.picture[t]) > 2500), picture = await drawn(90 * 1024, 1024);
   // A very ornate one gives up more detail until a phone can take it.
   let small = thin && m.triangles.length / 3 <= PHONE ? write(m, picture, spots, airy) : undefined;
   if (!small || small.length > 580 * 1024) for (let most = PHONE, error = 0.3; ; most *= 0.75, error *= 1.4) { small = write(split(weld(fewer(plain, most, error, { colors: 60 }), 0.03), 7), picture, spots, airy); if (small.length <= 580 * 1024 || error > 3) break; }

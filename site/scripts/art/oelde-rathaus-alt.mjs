@@ -94,7 +94,7 @@ function street(P, view, n) {
   for (const [a, b] of sides) {
     const mine = AXES.filter((c) => c > a && c < b);
     brickWall(P, f, L.brick, a, b, 94.1, 102.2, mine.flatMap((c) => [open(c, GROUND), open(c, FIRST)]));
-    f.field(L.plinth, a, b, FOOT, 94.0, { d: 0.06, holes: cellar.filter(([[u]]) => u > a && u < b).map((r) => [r[0][0], r[1][0], r[0][1], r[2][1]]) });
+    f.field(L.plinth, a - 0.06, b + 0.06, FOOT, 94.0, { d: 0.06, holes: cellar.filter(([[u]]) => u > a && u < b).map((r) => [r[0][0], r[1][0], r[0][1], r[2][1]]) });
     line(f, L.stone, a, b, 94.0, [[0, 0.06], [0, 0.1], [0.1, 0.1], [0.18, 0.02], [0.2, 0]], { ends: false });
     line(f, L.stone, a, b, 98.5, LEDGE, { ends: false }); line(f, L.stone, a, b, 101.58, [[0, 0], [0, 0.05], [0.08, 0.08], [0.1, 0]], { ends: false });
     line(f, L.pale, a, b, 102.1, CORNICE, { ends: false });
@@ -109,7 +109,7 @@ function street(P, view, n) {
     else if (!P.light) stoneAxis(P, f, c);
   }
   quoins(P, f, SOUTH, 1, 94.2, 102.05); quoins(P, f, NORTH, -1, 94.2, 102.05);
-  if (!P.light) for (const u of [G0 - 0.12, G1 + 0.12]) { const r = P.phone ? 5 : 8; P.rod(B, L.zinc, [[EAST + 0.3, u, 102.5], [EAST + 0.12, u, 101.9], [EAST + 0.12, u, 93.2]], 0.05, { sides: r }); }
+  if (!P.light) for (const u of [G0 - 0.12, G1 + 0.12]) { const r = P.phone ? 5 : 8; P.rod(B, L.zinc, [[EAST + 0.3, u, 102.5], [EAST + 0.12, u, 101.9], [EAST + 0.12, u, B.ground([EAST + 0.12, u]) - 0.05]], 0.05, { sides: r }); }
   middle(P, view, n);
   for (const c of [-16.35, -3.8]) stoneDormer(P, c);
 }
@@ -144,8 +144,8 @@ function middle(P, view, n) {
   const top = [[G0 + 0.24, 104.9], [G1 - 0.22, 104.9], [G1 - 0.22, 106.72], [-8.2, 106.72], [-9.33, 107.72], [-10.93, 107.72], [-12.05, 106.72], [G0 + 0.24, 106.72]];
   brickWall(P, f, L.brick, G0, G1, 94.1, 104.95, [...arches.map(([c, w, a, b, e]) => outline(c, w, a, b, e, n)), ...doors.map(([c, w, a, b]) => outline(c, w, a, b, b)), ...attic.map(([c, w]) => outline(c, w, 102.86, 103.79, 104.2, n))]);
   const eye = arc(M + 0.03, 106.15, 0.33, 0, 360, P.plain ? 8 : 20).slice(0, -1); f.sheet(L.brick, top, 0, { holes: [eye] }); f.sheet(L.glass, eye, -0.1); if (!P.light) { f.sweep(L.red, eye, [[-0.12, 0], [-0.12, 0.04], [0.02, 0.05], [0.02, -0.1]].map(([a, d]) => [a, d]), { closed: true, round: true }); f.sweep(L.white, eye, [[0.02, -0.1], [0.02, -0.06], [0.07, -0.06], [0.07, -0.1]], { closed: true, round: true }); }
-  f.field(L.plinth, G0, G1, FOOT, 94.0, { d: 0.06 }); line(f, L.stone, G0 - 0.02, G1 + 0.02, 94.0, [[0, 0.06], [0, 0.1], [0.1, 0.1], [0.18, 0.02], [0.2, 0]]);
-  for (const [u, w] of [[G0, [EAST - 1.2, EAST + 0.15]], [G1, [EAST - 1.2, EAST + 0.15]]]) { const s = u === G0 ? P.wall(B, [w[0], u], [w[1], u]) : P.wall(B, [w[1], u], [w[0], u]); s.field(L.brick, 0, s.long, FOOT, 102.7); }
+  f.field(L.plinth, G0 - 0.06, G1 + 0.06, FOOT, 94.0, { d: 0.06 }); line(f, L.stone, G0 - 0.02, G1 + 0.02, 94.0, [[0, 0.06], [0, 0.1], [0.1, 0.1], [0.18, 0.02], [0.2, 0]]);
+  for (const [u, w] of [[G0, [EAST - 1.2, EAST + 0.15]], [G1, [EAST - 1.2, EAST + 0.15]]]) { const s = u === G0 ? P.wall(B, [w[0], u], [w[1], u]) : P.wall(B, [w[1], u], [w[0], u]); s.field(L.brick, 0, s.long, 94, 102.7); s.field(L.plinth, u === G0 ? 0 : -0.06, s.long + (u === G0 ? 0.06 : 0), FOOT, 94.0, { d: 0.06 }); s.box(L.stone, 0, s.long, 94, 94.1, 0, 0.1); }
   arches.forEach(([c, w, a, b, e], i) => { sash(P, f, c, w, a, b, e, { cross: 96.3, lights: i ? 1 : 2, view: view(), fan: !i && !P.phone, frame: 0.06 }); if (!P.light) { const r = w / 2; f.solid({ ...L.brick, color: "#eedfd8" }, [...arc(c, b, r + 0.27, 0, 180, half), ...arc(c, b, r + 0.01, 180, 0, half)], 0, 0.03, { edge: L.red, uv: around(L.brick, c, b) }); f.sweep(L.red, arc(c, b, r + 0.27, 180, 0, half), [[0, 0], [0, 0.07], [0.07, 0.07], [0.08, 0]], { round: true, tint: "#a55843" }); keystone(f, c, e - 0.02, e + 0.38, i ? 0.22 : 0.3, 0.12); line(f, L.stone, c - r - 0.12, c + r + 0.12, 94.92, SILL); } });
   if (!P.light) {
     for (const [a, b] of [[G0, -12.32], [-11.24, -11.08], [-9.2, -9.02], [-7.92, G1]]) { f.box(L.pale, a, b, 96.2, 96.34, 0, 0.05); f.box(L.pale, a, b, 95.0, 95.12, 0, 0.05); }
@@ -234,7 +234,7 @@ function others(P, view, n) {
   walls.forEach(([f, a, b, axes, blind], i) => {
     const w = 1.0, look = i ? L.brick : L.back, open = axes.filter((c) => !blind.includes(c));
     brickWall(P, f, look, a, b, 94.1, 102.2, open.flatMap((c) => [outline(c, w, 95.1, 97.02, 97.17, n), outline(c, w, 98.76, 100.68, 100.83, n)]));
-    f.field(L.plinth, a, b, FOOT, 94.0, { d: 0.06 }); line(f, L.stone, a, b, 94.0, [[0, 0.06], [0, 0.1], [0.1, 0.1], [0.18, 0.02], [0.2, 0]], { ends: false });
+    f.field(L.plinth, a - 0.06, b + 0.06, FOOT, 94.0, { d: 0.06 }); line(f, L.stone, a, b, 94.0, [[0, 0.06], [0, 0.1], [0.1, 0.1], [0.18, 0.02], [0.2, 0]], { ends: false });
     line(f, L.stone, a, b, 98.5, LEDGE, { ends: false }); line(f, L.pale, a, b, 102.1, CORNICE, { ends: false });
     for (const c of axes) for (const [z0, zs, zt, cross] of [GROUND, FIRST]) {
       if (blind.includes(c)) { if (!P.light) f.solid({ ...look, color: "#d2bcb8" }, outline(c, w, z0, zs, zt, n), 0, 0.012); } else sash(P, f, c, w, z0, zs, zt, { cross, view: view() });

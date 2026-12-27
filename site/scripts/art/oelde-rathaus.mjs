@@ -3,12 +3,14 @@
 //   node site/scripts/art/oelde-rathaus.mjs klinker   only one model, as named in MODELS below
 // The heights come from the state's laser scan and 3D mesh. The walls follow photos that were only looked at and measured: every picture on them is drawn by code.
 import { fileURLToPath } from "node:url";
-import { boards, bricks, copper, folds, pantiles, rooms, sandstone, slats } from "./oelde-rathaus-kit.mjs";
+import { arcs, boards, bricks, copper, folds, pantiles, pavers, relief, rgb, rooms, sandstone, slats } from "./oelde-rathaus-kit.mjs";
 import { fromSvg, painted, putOnMap } from "./oelde-park-kit.mjs";
 import { oldBuilding } from "./oelde-rathaus-alt.mjs";
+import { courtyard, forecourt } from "./oelde-rathaus-hof.mjs";
+import { rough, signs as boardsOf, twigs } from "./oelde-rathaus-things.mjs";
 import { A, B, brickBuilding, copperBuilding } from "./oelde-rathaus-neu.mjs";
 
-const SOURCE = "https://www.architektur-bildarchiv.de/image/Rathaus-Oelde-131959.html", rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+const SOURCE = "https://www.architektur-bildarchiv.de/image/Rathaus-Oelde-131959.html";
 const grit = (light, dark, k) => painted(256, 256, (u, v, i, j) => { const n = Math.sin(i * 12.9 + j * 78.2 + k) * 43758.5, r = n - Math.floor(n), m = Math.sin(((i >> 2) * 41.3 + (j >> 2) * 17.7 + k) * 3.1) * 9137.1, q = m - Math.floor(m), t = r * 0.5 + q * 0.5; return [...rgb(dark).map((c, e) => c + (rgb(light)[e] - c) * t), 110 + 140 * t]; });
 
 /** Posters, signs and stickers. None copies a real one, and none shows a person. */
@@ -40,7 +42,7 @@ export const PICTURES = [
   folds("#f3f5f8", "#b9c3d0"),
   signs(),
   grit("#aaa294", "#6d675c", 3),
-  boards({ colors: ["#c3bbaa", "#b2aa99", "#a59c8a"], n: 6, groove: 0.012, k: 31 }),
+  boards({ colors: ["#d6d0c3", "#cdc6b8", "#c4bdae"], n: 6, groove: 0.008, strong: 0.22, k: 31 }),
 ];
 
 /** Those of the old building, which has its own bricks. */
@@ -52,10 +54,28 @@ const OLD = [
   sandstone({ base: "#e8d5bd" }),
 ];
 
+/** A flag in white with bows in the colors of the town. */
+const FLAG = fromSvg(256, 768, `<rect width="256" height="768" fill="#f1f3f2"/><g fill="none" stroke-width="62"><path d="M40 470A120 120 0 0 1 205 350" stroke="#2f7fb8"/><path d="M212 372A120 120 0 0 1 172 560" stroke="#7fb23c"/><path d="M150 575A120 120 0 0 1 38 492" stroke="#e8b52c"/></g><rect x="52" y="636" width="152" height="16" fill="#5d666b"/><rect x="52" y="664" width="98" height="12" fill="#9aa2a6"/>`);
+/** Those of the ground, the plants and the stones outside. */
+const { sin, PI } = Math, OUTSIDE = [
+  arcs({ colors: ["#a59682", "#92877a", "#b0a08a", "#837d73", "#9b897b", "#b8a994"], joint: "#7d705a", moss: "#767544" }),
+  pavers({ colors: ["#9c6654", "#8e5a4b", "#a56f5b", "#85564a", "#95604c"], joint: "#5f4a3f", across: 4, rows: 8 }),
+  pavers({ colors: ["#8c8b88", "#807f7d", "#969592", "#7a7977"], joint: "#565451", across: 4, rows: 8, k: 9 }),
+  relief(256, 256, (u, v) => { const rib = sin(v * 8 * PI) > -0.2 ? 1 : 0, dirt = ((u * 97 + v * 57) % 1) * 6; return [...rgb(rib ? "#e2e0d9" : "#c3c0b7").map((c) => c - dirt), rib ? 0.9 : 0.3]; }),
+  rough({ base: "#a39781", light: "#d2ccbd", dark: "#7d7463" }),
+  twigs({ tones: ["#7d9c3f", "#6a8a35", "#8fae52", "#58752d"], dark: "#4a6327" }),
+  twigs({ tones: ["#3f5a2f", "#4d6a38", "#334a29", "#5b7a42"], dark: "#2c3f22", count: 420, long: 26, thin: 0.16, k: 8 }),
+  boardsOf(["Volkshochschule", "Marktplatz", "Stadtbücherei", "Marienhospital", "Vier-Jahreszeiten-Park", "Bahnhof"]),
+  PICTURES[0],
+  FLAG,
+];
+
 export const MODELS = {
   klinker: { id: "rathaus-klinkerbau", name: "Rathaus Oelde", building: "w323958644", replaces: ["w685816276", "w685644484"], spot: B.park([10, 10]), open: true, phone: true, draw: brickBuilding },
   kupfer: { id: "rathaus-ratssaal", name: "Ratssaal des Rathauses", building: "w323958644", partly: true, spot: A.park([12, 8]), open: true, phone: true, draw: copperBuilding },
   altbau: { id: "rathaus-altbau", name: "Rathaus Oelde, Altbau", building: "w346630533", replaces: ["w350177283"], spot: B.park([36, -12]), open: false, phone: true, pictures: OLD, draw: oldBuilding },
+  hof: { id: "rathaus-hof", name: "Rathaushof Oelde", spot: B.park([14, -8]), open: true, phone: true, pictures: OUTSIDE, draw: courtyard },
+  vorplatz: { id: "rathaus-vorplatz", name: "Vorplatz am Rathaus Oelde", spot: A.park([10, -5]), open: true, phone: true, pictures: OUTSIDE, draw: forecourt },
 };
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

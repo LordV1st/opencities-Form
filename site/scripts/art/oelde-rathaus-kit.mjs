@@ -10,7 +10,8 @@ import { seaLevel } from "./oelde-ground.mjs";
 
 const { PI, abs, asin, atan2, ceil, cos, floor, hypot, max, min, round, sin, sqrt } = Math;
 export const rad = (a) => (a * PI) / 180;
-const rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)), hex = (c) => `#${c.map((v) => round(max(0, min(255, v))).toString(16).padStart(2, "0")).join("")}`, mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * max(0, min(1, t)));
+export const rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+const hex = (c) => `#${c.map((v) => round(max(0, min(255, v))).toString(16).padStart(2, "0")).join("")}`, mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * max(0, min(1, t)));
 /** A color made lighter or darker. */
 export const tone = (c, k) => hex(rgb(c).map((v) => v * k));
 const sub = (a, b) => a.map((v, i) => v - b[i]), cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a) => { const l = hypot(...a) || 1; return a.map((v) => v / l); };
@@ -206,10 +207,10 @@ const LETTERS = JSON.parse(readFileSync(new URL("oelde-rathaus-letters.json", im
 // ---- Pictures ----
 // Those with relief keep in their alpha how far each spot stands out, from 0 to 1.
 
-const relief = (w, h, f) => painted(w, h, (u, v, i, j) => { const [r, g, b, up] = f(u, v, i, j); return [r, g, b, 102 + 153 * max(0, min(1, up))]; });
+export const relief = (w, h, f) => painted(w, h, (u, v, i, j) => { const [r, g, b, up] = f(u, v, i, j); return [r, g, b, 102 + 153 * max(0, min(1, up))]; });
 const hash = (i, j, k = 0) => { const v = sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453; return v - floor(v); };
-const smooth = (a, b, x) => { const t = max(0, min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const grid = (n, f) => { const made = new Float32Array(n * n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) made[j * n + i] = f(i / n, j / n); return (u, v) => { const x = u * n - 0.5 + n, y = v * n - 0.5 + n, i = floor(x), j = floor(y), at = (a, b) => made[(b % n) * n + (a % n)]; return mix([at(i, j) * (1 - x + i) + at(i + 1, j) * (x - i)], [at(i, j + 1) * (1 - x + i) + at(i + 1, j + 1) * (x - i)], y - j)[0]; }; };
+export const smooth = (a, b, x) => { const t = max(0, min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+export const grid = (n, f) => { const made = new Float32Array(n * n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) made[j * n + i] = f(i / n, j / n); return (u, v) => { const x = u * n - 0.5 + n, y = v * n - 0.5 + n, i = floor(x), j = floor(y), at = (a, b) => made[(b % n) * n + (a % n)]; return mix([at(i, j) * (1 - x + i) + at(i + 1, j) * (x - i)], [at(i, j + 1) * (1 - x + i) + at(i + 1, j + 1) * (x - i)], y - j)[0]; }; };
 /** Bricks laid without a strict pattern, `across` whole bricks wide and `rows` high, with joints `gap` of a row high. `tones` are the bricks' colors, the commonest first. */
 export const bricks = ({ w, h, across, rows, tones, joint, gap = 0.13, pits = 1, k = 3 }) => {
   const lines = Array.from({ length: rows }, (_, r) => { const c = chances(floor(1e6 * hash(r, k)) + 77), list = []; let at = (r % 2) * 0.5 + (c() < 0.3 ? 0.25 : 0), left = across; while (left > 0) { const long = left === 0.5 || (left >= 1.5 && c() < 0.13) ? 0.5 : 1; list.push([at, at + long, tones[min(tones.length - 1, floor(c() ** 1.7 * tones.length))], c()]); at += long; left -= long; } return list; });
@@ -226,10 +227,10 @@ export const copper = ({ base, light, dark, drips = 1, k = 5 }) => painted(512, 
   const wide = cloud(u, v * 0.5, 5, k, 4), run = cloud(u, v * 0.06, 40, k + 3, 3), thin = cloud(u, v * 0.05, 110, k + 9, 2), spot = cloud(u, v, 46, k + 17, 3), c = mix(mix(rgb(base), rgb(dark), (0.52 - wide) * 2.6), rgb(light), (run - 0.6) * 2.4 * drips + (wide - 0.62) * 1.2);
   return [...mix(c, [196, 208, 198], drips * (smooth(0.74, 0.86, thin) * 0.4 * smooth(0.35, 0.6, wide) + smooth(0.8, 0.88, spot) * 0.5)).map((q) => q + (spot - 0.5) * 16), 102 + 153 * (0.45 + (wide - 0.5) * 0.24 + (spot - 0.5) * 0.07)];
 });
-/** Boards beside each other with a groove between them. They run down the picture. */
-export const boards = ({ colors, n = 8, k = 9, groove = 0.06 }) => relief(512, 512, (u, v) => {
+/** Boards beside each other with a groove between them. They run down the picture. `strong` is how clearly their grain shows, which is little where boards only left their mark in concrete. */
+export const boards = ({ colors, n = 8, k = 9, groove = 0.06, strong = 1 }) => relief(512, 512, (u, v) => {
   const x = u * n, i = floor(x), f = x - i, own = hash(i, 3, k), y = v + own, end = min(abs(y - floor(y) - 0.5), 1), wave = u + cloud(u, v, 3, k + i, 2) * 0.02, grain = cloud(wave, (y % 1) * 0.1, 64, k, 3), wide = cloud(wave, (y % 1) * 0.2, 12, k + 4, 3), knot = smooth(0.8, 0.9, cloud(u, v * 0.6, 16, k + 21, 2)), edge = min(f, 1 - f), face = smooth(groove * 0.5, groove, edge) * (own < 0.4 && end < 0.002 ? 0.45 : 1);
-  return [...mix([22, 15, 11], mix(mix(rgb(colors[0]), rgb(colors[1]), own * 0.7 + wide * 0.6 - 0.15), rgb(colors[2]), (grain - 0.6) * 4 + knot).map((c) => c * (0.88 + own * 0.2) + (grain - 0.5) * 38), face), face * (0.8 + (grain - 0.5) * 0.2)];
+  return [...mix([22, 15, 11], mix(mix(rgb(colors[0]), rgb(colors[1]), own * 0.7 + wide * 0.6 - 0.15), rgb(colors[2]), ((grain - 0.6) * 4 + knot) * strong).map((c) => c * (0.88 + own * 0.2 * strong) + (grain - 0.5) * 38 * strong), face), face * (0.8 + (grain - 0.5) * 0.2 * strong)];
 });
 /**
  * Small stones laid in arcs side by side, as on many squares here. `wide` is the span of one arc in meters, `radius` its radius, and `stone` how long one stone is.
