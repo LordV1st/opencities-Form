@@ -16,6 +16,7 @@
     - **Beside a railway, believe the railway.** The scan had 159 more trees within 6.8 m of a track, about 12 m tall: masts and wires. The railway [keeps that strip free](https://www.bundestag.de/resource/blob/838950/WD-5-020-21-pdf.pdf), so `site/scripts/art/oelde-line-ground.mjs` leaves them out.
     - **Leave out what nobody can see.** `builder/standing.mjs` skips a small tree inside the crown drawn for a taller one, and then moves all of them apart by their height until 90,000 are left. A wood thins evenly, and gardens, avenues and hedges keep their trees. Leaving trees out by chance made holes in the woods.
     - **Read it at home.** Both surveys together are 17 GB for Oelde, and the state's server refuses many data centers. It took under 10 minutes there, and only the small `.cache/nrw-trees-1-*.bin` files are needed afterwards. Another town in the state gets its trees with the same `trees` line in its file in `builder/cities/`.
+    - **The state knows what grows in the woods.** See "Kinds of trees in the woods" in `BUILDING.md`. The scripts that change `trees.bin` keep the kinds, but `npm run new` doesn't, so run `npm run woods -- places/de/oelde` after it.
   - **Mapterhorn has the state's laser scan of the ground,** and `mapterhornGround` in `builder/portugal.mjs` reads it for any region.
   - **Download the map from [OpenStreetMap France](https://download.openstreetmap.fr/extracts/)** when Geofabrik can't be reached. A town near the edge of two files needs both, cut to its box and merged with `osmium`, with only the newest version of each object kept.
 
@@ -61,7 +62,7 @@
 - **Compare before the whole city is drawn.** A page with only the new model, seen from the photo's viewpoint and put above the photo, takes 20 seconds without a graphics card. The whole map takes some minutes.
 - **Paint broken stone softly.** Veins and cracks that look right on a flat picture look like marble on a block. Soft patches, a little grain and a third color for rust look like the real sandstone.
 - **Let the lawn rise to the paving.** With the ground lowered, paving ends in an upright edge of up to 25 cm, which looks dark from the street. `bank` in `oelde-park-kit.mjs` lays a strip of lawn up to it.
-- **Birches have the usual crowns here.** The `slender` shape has no leaves up close yet, so it looks like plain lumps beside the leafy trees.
+- **Birches have the usual crowns here.** The `slender` shape has no leaves up close yet, so it looks like plain lumps beside the leafy trees. The woods have a birch with leaves since then, as one of the two trees of `softwood`.
 - **`oelde-park-kit.mjs` has parts for other places too:** fences, benches, bins, signs, logs, steel tubes, tall grass, paving and rough blocks.
 
 ## The bridge at Weitkampweg

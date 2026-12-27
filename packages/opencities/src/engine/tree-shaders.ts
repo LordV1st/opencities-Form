@@ -5,10 +5,15 @@ export const VIEWS = 8;
 /** Half of what one picture shows, for a tree that is 1 tall. Its middle is halfway up. */
 export const HALF = 0.56;
 
-/** Where a tree stands: east, height above the ground's zero, south. Then how tall it is, a number that varies it, the slope of its ground and its shape. */
+/** How many kinds of trees one sheet of pictures can stand for. Two kinds may share the same pictures in another color. */
+export const KINDS = 8;
+
+/** Where a tree stands: east, height above the ground's zero, south. Then how tall it is, a number that varies it, the slope of its ground and its kind. */
 const place = /* glsl */ `
   attribute vec4 aTree; attribute vec4 aGround;
   uniform float uGrown;
+  uniform float uPicture[${KINDS}]; // which pictures show each kind of tree
+  float pictureOf() { return uPicture[int(aGround.w)]; }
   const vec3 MIDDLE = vec3(0.0, 0.5, 0.0);
   mat2 turnOf() { float a = aTree.w * 43.0; return mat2(cos(a), sin(a), -sin(a), cos(a)); }
   vec3 sizeOf() { float wide = 0.85 + 0.4 * fract(aTree.w * 17.3); return vec3(wide, 1.0, wide) * aTree.z * uGrown; }
@@ -42,7 +47,7 @@ const toPicture = /* glsl */ `
     vWeight = vec3(1.0 - max(f.x, f.y), abs(f.x - f.y), min(f.x, f.y)); vWeight *= vWeight * vWeight; vWeight /= vWeight.x + vWeight.y + vWeight.z;
     if (tall < 0.12 * uSide) { first = floor(g + 0.5); vWeight = vec3(1.0, 0.0, 0.0); }
     vAt = vec4(through(cam, ray, sideOf(first)), through(cam, ray, sideOf(low + other))); vAt3 = through(cam, ray, sideOf(low + 1.0));
-    vMiddle = vec4(onSheet(first, aGround.w), onSheet(low + other, aGround.w)); vMiddle3 = onSheet(low + 1.0, aGround.w);
+    float shown = pictureOf(); vMiddle = vec4(onSheet(first, shown), onSheet(low + other, shown)); vMiddle3 = onSheet(low + 1.0, shown);
     // The level of the smaller copies, and how full a leaf's edge must be there. Small copies thin out otherwise.
     vLevel.x = clamp(log2(uSide / tall), 0.0, 4.0); vLevel.y = mix(0.5, 0.3, vLevel.x * 0.25);
     vCrisp = 0.9 * smoothstep(0.35, 0.9, tall / uSide);
@@ -119,15 +124,15 @@ export const closeTreeVertex = /* glsl */ `
   ${closeness}
   ${pictures}
   ${toPicture}
-  uniform vec3 uBark[4];
+  uniform vec3 uBark[${KINDS}]; uniform vec3 uTint[${KINDS}];
   attribute vec3 aLeaf; // where on the sheet of boughs, and 0 for wood or 1 to 2 for leaves, in the order they grow
   attribute vec3 aFoot; // where a bough grows from
-  varying vec4 vIn; varying vec3 vPos; varying vec3 vNormal2; varying float vDist; varying vec3 vLeaf; varying float vSunny; flat varying vec4 vBark; flat varying vec4 vTurn; flat varying float vOwn;
+  varying vec4 vIn; varying vec3 vPos; varying vec3 vNormal2; varying float vDist; varying vec3 vLeaf; varying float vSunny; flat varying vec4 vBark; flat varying vec4 vTurn; flat varying float vOwn; flat varying vec3 vTint;
   void main() {
     mat2 turn = turnOf(); vec3 size = sizeOf(), middle = stand(MIDDLE, turn, size), cam = inside(cameraPosition - middle, turn, size), d = normalize(cam);
     float away = distance(cameraPosition, middle), at = nearness(away), here = 1.0 - smoothstep(0.76, 1.0, at), first = max(aLeaf.z - 1.0, 0.0) * 0.65;
     vec3 p = mix(aFoot, position, smoothstep(first, first + 0.35, here));
-    vPos = stand(p, turn, size); vIn = vec4(position, aGround.w);
+    vPos = stand(p, turn, size); vIn = vec4(position, pictureOf()); vTint = uTint[int(aGround.w)];
     picture(cam, p - MIDDLE - cam, normalize(vec3(d.x, max(d.y, 0.02), d.z)), uScale * ${(2 * HALF).toFixed(2)} * aTree.z / away);
     float own = smoothstep(0.42, 0.8, 1.22 - at); vOwn = smoothstep(first, first + 0.35, own);
     vNormal2 = normal; vNormal2.xz = turn * normal.xz;
@@ -148,7 +153,7 @@ export const closeTreeFragment = /* glsl */ `
   ${pictures}
   ${fromPicture}
   uniform sampler2D uBoughs; uniform sampler2D uBarkPicture; uniform sampler3D uInside; uniform float uKinds;
-  varying vec4 vIn; varying vec3 vPos; varying vec3 vNormal2; varying float vDist; varying vec3 vLeaf; varying float vSunny; flat varying vec4 vBark; flat varying vec4 vTurn; flat varying float vOwn;
+  varying vec4 vIn; varying vec3 vPos; varying vec3 vNormal2; varying float vDist; varying vec3 vLeaf; varying float vSunny; flat varying vec4 vBark; flat varying vec4 vTurn; flat varying float vOwn; flat varying vec3 vTint;
   void main() {
     if (vTurn.w < 1.0 && grain() >= vTurn.w) discard;
     vec3 eye = normalize(cameraPosition - vPos), face = normalize(cross(dFdx(vPos), dFdy(vPos))), paint; float cover = 1.0;
@@ -163,7 +168,7 @@ export const closeTreeFragment = /* glsl */ `
     // People see the side of a leaf that looks at them, so light from behind the tree hardly reaches it.
     n = normalize(n + eye * 0.5);
     if (vLeaf.z > 0.5) {
-      paint = bough.rgb; cover = covered(bough.a, mix(0.5, 0.3, smoothstep(1.0, 12.0, max(texel.x, texel.y))));
+      paint = bough.rgb * vTint; cover = covered(bough.a, mix(0.5, 0.3, smoothstep(1.0, 12.0, max(texel.x, texel.y))));
       // A card seen from its edge would give itself away as a line.
       cover *= smoothstep(0.1, 0.4, abs(dot(face, eye)));
     } else { paint = vBark.rgb * bark * 1.7; n = normalize(n * 0.5 + normalize(vNormal2)); }
@@ -172,7 +177,7 @@ export const closeTreeFragment = /* glsl */ `
     // A bough that has just grown shows what the picture showed there. One after the other, they change to their own leaves.
     if (vOwn < 1.0 && vLeaf.z > 0.5) {
       vec3 l; vec4 was = seen(l);
-      color = mix(lit(was.rgb, fromLit(l, vTurn.xy), l.g, vTurn.z, vSunny, eye), color, vOwn);
+      color = mix(lit(was.rgb * vTint, fromLit(l, vTurn.xy), l.g, vTurn.z, vSunny, eye), color, vOwn);
     }
     gl_FragColor = vec4(haze(color, vDist), cover);
   }
@@ -186,8 +191,8 @@ export const cardVertex = /* glsl */ `
   ${closeness}
   ${pictures}
   ${toPicture}
-  uniform float uWide[4];
-  varying vec3 vPos; varying float vDist; varying float vSunny; flat varying vec4 vTurn;
+  uniform float uWide[${KINDS}]; uniform vec3 uTint[${KINDS}];
+  varying vec3 vPos; varying float vDist; varying float vSunny; flat varying vec4 vTurn; flat varying vec3 vTint;
   void main() {
     mat2 turn = turnOf(); vec3 size = sizeOf(), middle = stand(MIDDLE, turn, size), right, up;
     float away = distance(cameraPosition, middle), shown = smoothstep(0.5, 0.76, nearness(away));
@@ -196,7 +201,7 @@ export const cardVertex = /* glsl */ `
     vec3 p = right * position.x * uWide[int(aGround.w)] + up * position.y * ${(HALF * 0.97).toFixed(3)}, ray = p - cam;
     vPos = stand(p + MIDDLE, turn, size);
     picture(cam, ray, seen, uScale * ${(2 * HALF).toFixed(2)} * aTree.z / away);
-    vTurn = vec4(turn[0], fract(aTree.w * 91.7), shown);
+    vTurn = vec4(turn[0], fract(aTree.w * 91.7), shown); vTint = uTint[int(aGround.w)];
     vSunny = reached(mix(vPos, middle, 0.4), vec3(0.0));
     vec4 mv = modelViewMatrix * vec4(vPos, 1.0);
     vDist = -mv.z;
@@ -211,12 +216,12 @@ export const cardFragment = /* glsl */ `
   ${grain}
   ${pictures}
   ${fromPicture}
-  varying vec3 vPos; varying float vDist; varying float vSunny; flat varying vec4 vTurn;
+  varying vec3 vPos; varying float vDist; varying float vSunny; flat varying vec4 vTurn; flat varying vec3 vTint;
   void main() {
     if (vTurn.w < 1.0 && grain() >= vTurn.w) discard;
     vec3 l; vec4 s = seen(l); float cover = covered(s.a, vLevel.y);
     if (cover < 0.1) discard;
-    gl_FragColor = vec4(haze(lit(s.rgb, fromLit(l, vTurn.xy), l.g, vTurn.z, vSunny, normalize(cameraPosition - vPos)), vDist), cover);
+    gl_FragColor = vec4(haze(lit(s.rgb * vTint, fromLit(l, vTurn.xy), l.g, vTurn.z, vSunny, normalize(cameraPosition - vPos)), vDist), cover);
   }
 `;
 
@@ -224,7 +229,7 @@ export const cardFragment = /* glsl */ `
 export const cardShadowVertex = /* glsl */ `
   ${place}
   ${pictures}
-  uniform float uWide[4]; uniform vec3 uSun;
+  uniform float uWide[${KINDS}]; uniform vec3 uSun;
   varying float vDist; varying vec2 vAt;
   vec3 laid(vec3 p) {
     vec2 ray = uSun.xz / uSun.y, off = p.xz - aTree.xy;
@@ -236,7 +241,7 @@ export const cardShadowVertex = /* glsl */ `
     vec2 cell = floor(cellOf(vec3(d.x, max(d.y, 0.02), d.z)) + 0.5);
     axes(sideOf(cell), right, up);
     vec2 at = position.xy * vec2(uWide[int(aGround.w)], ${(HALF * 0.97).toFixed(3)});
-    vAt = onSheet(cell, aGround.w) + fromMiddle(at);
+    vAt = onSheet(cell, pictureOf()) + fromMiddle(at);
     vec3 p = laid(stand(MIDDLE + right * at.x + up * at.y, turn, size));
     // The picture is from almost the sun's side. This keeps the foot of the shadow at the foot of the tree.
     p.xz += aTree.xy - laid(stand(MIDDLE - right * dot(right, MIDDLE) - up * dot(up, MIDDLE), turn, size)).xz;

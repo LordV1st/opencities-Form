@@ -4,7 +4,7 @@ import type { Ground } from "./hills.ts";
 import { sceneryStream, type Scenery } from "./scenery.ts";
 import { sharpGround, type SharpGround } from "./sharp-ground.ts";
 import { treeVariation } from "./scenery-format.mjs";
-import { LAYERED, SLENDER, COLUMN, CONE, OPEN, OVAL, PALM, SPREADING, RED, ROUND, shapeIn, tallOf, USUAL } from "./tree-shapes.mjs";
+import { LAYERED, SLENDER, COLUMN, CONE, OAK, OPEN, OVAL, PALM, plain, SPREADING, RED, ROUND, shapeIn, tallOf, USUAL } from "./tree-shapes.mjs";
 import { treeFragment, treeShadowVertex, treeVertex } from "./shaders.ts";
 import type { treeKit } from "./trees.ts";
 export type { Scenery } from "./scenery.ts";
@@ -230,16 +230,14 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
 
   /** The shapes and pictures of real trees. They come after the city, because nobody waits for a tree. */
   let kit: Awaited<ReturnType<typeof treeKit>> | null = null;
-  const grove = async (renderer: THREE.WebGLRenderer) => {
+  const grove = async (renderer: THREE.WebGLRenderer, woods: Promise<boolean>) => {
     // The lights of Christmas hang only on the drawn shapes.
     if (christmas) return;
-    const made = await (await import("./trees.ts")).treeKit({ scene, light, uniforms, defines, grown: trees, conifers, small, scale, shadowOf });
+    const made = await (await import("./trees.ts")).treeKit({ scene, light, uniforms, defines, grown: trees, conifers, woods, small, scale, shadowOf });
     if (gone) return made.dispose();
     made.ready(renderer);
     kit = made;
   };
-  /** The shapes that have pictures. The others, such as palms, and every tree while the pictures are missing, are drawn as before. */
-  const pictured = conifers ? [USUAL, CONE] : [USUAL, ROUND, SPREADING, OVAL];
 
   let brush: { shapes: ReturnType<typeof treeShapes>; materials: THREE.ShaderMaterial[] } | undefined;
   /** Plants a list of trees in short steps, and says how to take them away again. */
@@ -248,10 +246,12 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
     const sort = (from: number) => { for (let i = from; i < Math.min(list.length, from + SORTED * 3); i += 3) {
       const x = list[i] / 2, z = -list[i + 1] / 2;
       if (!scenery && small && focus.every(([a, b]) => Math.hypot(x - a, z - b) > 4500)) continue;
-      const key = `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`, photo = kit && pictured.includes(shapeIn(list[i + 2])), into = photo ? real : groups;
+      const key = `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`, shape = shapeIn(list[i + 2]), like = kit?.shapes.has(shape) ? shape : plain(shape), photo = kit?.shapes.has(like), into = photo ? real : groups;
       if (!into.has(key)) into.set(key, []);
       const variation = scenery ? treeVariation(list[i], list[i + 1]) : (i * 0.137) % 1;
-      into.get(key)!.push(x, z, (photo ? tallOf(list[i + 2]) : list[i + 2]) / 10, variation);
+      // Shapes without pictures, such as palms, and every tree while the pictures are missing, are drawn. Their height says which shape.
+      if (photo) into.get(key)!.push(x, z, tallOf(list[i + 2]) / 10, variation, like);
+      else into.get(key)!.push(x, z, tallOf(list[i + 2]) / 10 + 100 * like, variation);
     } };
     /** Where a tree stands, and how steep the ground is there. */
     const foot = (x: number, z: number): [number, number, number] => hilly ? [ground(x, z), (ground(x + 8, z) - ground(x - 8, z)) / 16, (ground(x, z + 8) - ground(x, z - 8)) / 16] : [0, 0, 0];
@@ -336,22 +336,21 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
     load(renderer: THREE.WebGLRenderer, done: () => void, rest: () => Promise<void>) {
       drawer = renderer;
       shade();
-      // Without the pictures, the drawn shapes stand in.
-      const ready = grove(renderer).catch(() => {});
+      const forest = streaming ? null : fetch(`${base}/trees.bin`).then((r) => { if (!r.ok) throw new Error(`Trees: ${r.status}`); return r.arrayBuffer(); }).then((b) => new Int16Array(b));
+      // Without the pictures, the drawn shapes stand in. Only a place that knows the trees in its woods loads the pictures of those.
+      const ready = grove(renderer, Promise.resolve(forest).then((all) => all?.some((n, i) => i % 3 === 2 && shapeIn(n) >= OAK) ?? false, () => false)).catch(() => {});
       if (streaming) { void ready.then(() => { if (!gone) streaming.start(done); }); return; }
-      const forest = fetch(`${base}/trees.bin`).then((r) => { if (!r.ok) throw new Error(`Trees: ${r.status}`); return r.arrayBuffer(); });
-      const grow = async (list: ArrayBuffer) => {
+      const grow = async (all: Int16Array) => {
         await ready;
         if (gone) return;
         // Warsaw has 178,000 trees, and planting them all at once froze a slow phone for 0.3 s.
-        const all = new Int16Array(list);
         let since = performance.now();
         for (const _ of planting(all).steps()) if (performance.now() - since > 12) { await rest(); if (gone) return; since = performance.now(); }
         planted = all; grown = true;
         done();
       };
       // Without these the plain city stays.
-      forest.then(grow).catch(() => {});
+      forest!.then(grow).catch(() => {});
       if (!photos) return;
       // Small photos show within moments, and turn sharp when the full ones arrive.
       const seen = () => { if (gone) return; loaded = true; done(); };

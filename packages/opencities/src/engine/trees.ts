@@ -1,15 +1,46 @@
 import * as THREE from "three";
-import { cardFragment, cardShadowFragment, cardShadowVertex, cardVertex, closeTreeFragment, closeTreeVertex, HALF } from "./tree-shaders.ts";
+import { cardFragment, cardShadowFragment, cardShadowVertex, cardVertex, closeTreeFragment, closeTreeVertex, HALF, KINDS } from "./tree-shaders.ts";
+import { BEECH, CONE, HARDWOOD, LARCH, OAK, OVAL, PINE, POPLAR, ROUND, SOFTWOOD, SPREADING, SPRUCE, USUAL } from "./tree-shapes.mjs";
 
 type Uniforms = Record<string, THREE.IUniform>;
 /** Trees of one square, sorted into smaller squares so the ones near a person are found quickly. */
-type Stand = { spots: Float32Array; under: Float32Array; /** Where each smaller square starts in the list. */ starts: Uint32Array; west: number; north: number; middle: THREE.Vector3; cards: THREE.Mesh; shadow: THREE.Mesh };
+type Stand = { family: number; spots: Float32Array; under: Float32Array; /** Where each smaller square starts in the list. */ starts: Uint32Array; west: number; north: number; middle: THREE.Vector3; cards: THREE.Mesh; shadow: THREE.Mesh };
+/** `numbers` holds five for each tree: east, south, how tall it is, a number that varies it, and its shape in tree-shapes.mjs. */
 export type Planted = { numbers: number[]; cx: number; cz: number };
 
 /** What scripts/art/trees made: the shapes for up close, and pictures of the same trees for everything farther away. A phone gets smaller pictures. */
-const made = (conifers: boolean, small: boolean) => Promise.all(conifers
-  ? [import("./trees/conifers.ts"), small ? import("./trees/conifers-small.ts") : import("./trees/conifers-large.ts")] as const
-  : [import("./trees/broadleaf.ts"), small ? import("./trees/broadleaf-small.ts") : import("./trees/broadleaf-large.ts")] as const);
+const SHEETS = {
+  broadleaf: (small: boolean) => Promise.all([import("./trees/broadleaf.ts"), small ? import("./trees/broadleaf-small.ts") : import("./trees/broadleaf-large.ts")]),
+  conifers: (small: boolean) => Promise.all([import("./trees/conifers.ts"), small ? import("./trees/conifers-small.ts") : import("./trees/conifers-large.ts")]),
+  woods: (small: boolean) => Promise.all([import("./trees/woods.ts"), small ? import("./trees/woods-small.ts") : import("./trees/woods-large.ts")]),
+};
+type Kind = { /** Its number on the sheet of pictures. */ picture: number; /** What the colors of its leaves are multiplied with. */ tint?: readonly [number, number, number] };
+/** The kinds of trees on each sheet. A larch has the build of a spruce, with much paler needles. */
+const FAMILIES: Record<keyof typeof SHEETS, readonly Kind[]> = {
+  broadleaf: [0, 1, 2, 3].map((picture) => ({ picture })),
+  conifers: [0, 1].map((picture) => ({ picture })),
+  woods: [...[0, 1, 2, 3, 4, 5].map((picture) => ({ picture })), { picture: 5, tint: [1.75, 1.75, 1.15] }],
+};
+const [ACORN, LIME, MAPLE, YOUNG] = [0, 1, 2, 3], [FAGUS, BIRCH, ALDER, ASPEN, SCOTS, FIR, LARIX] = [0, 1, 2, 3, 4, 5, 6];
+/** The shapes that every place has pictures for, and the ones that need the pictures of a wood. */
+export const PICTURED = { broadleaf: [USUAL, ROUND, SPREADING, OVAL], conifers: [USUAL, CONE], woods: [OAK, BEECH, HARDWOOD, SOFTWOOD, POPLAR, PINE, LARCH, SPRUCE] } as const;
+
+/** Which family a tree belongs to, 0 for the place's own and 1 for the woods, and which kind of it. Small ones are young trees with leaves almost to the ground. */
+export function kindOf(shape: number, tall: number, variation: number, conifers = false): [family: number, kind: number] {
+  const pick = (variation * 7.77) % 1;
+  if (conifers) return [0, pick < 0.7 ? 0 : 1];
+  if (shape === PINE) return [1, SCOTS];
+  if (shape === SPRUCE) return [1, FIR];
+  if (shape === LARCH) return [1, LARIX];
+  if (tall < 5.5) return [0, YOUNG];
+  if (shape === OAK) return [0, ACORN];
+  if (shape === BEECH) return [1, FAGUS];
+  if (shape === POPLAR) return [1, ASPEN];
+  // The state's map names these two only as groups, so their most common trees take turns.
+  if (shape === HARDWOOD) return [0, pick < 0.65 ? MAPLE : LIME];
+  if (shape === SOFTWOOD) return [1, pick < 0.45 ? BIRCH : ALDER];
+  return [0, pick < 0.42 ? ACORN : pick < 0.74 ? LIME : MAPLE];
+}
 type Shape = { cards: number; corners: number; index: number; bark: readonly number[]; wide: number };
 
 const painting = async (url: string, wrap: THREE.Wrapping = THREE.ClampToEdgeWrapping) => {
@@ -57,67 +88,72 @@ function unpack(shapes: readonly Shape[], text: string) {
   return { trees, inside: Object.assign(new THREE.Data3DTexture(inside, LIT, LIT, LIT * shapes.length), { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, needsUpdate: true }) };
 }
 
-/** Trees that show their branches and leaves up close, and a picture of the same tree from farther away. Each picture is two triangles, so a whole forest costs less than one detailed landmark. */
-export async function treeKit({ scene, light, uniforms, defines, grown, conifers = false, small, scale, shadowOf }: { scene: THREE.Scene; light: Uniforms; uniforms: Uniforms; defines: Record<string, number>; grown: THREE.IUniform<number>; conifers?: boolean; small: boolean; /** How many pixels something 1 m wide takes from 1 m away. */ scale: THREE.IUniform<number>; shadowOf: (vertexShader: string, geometry: THREE.BufferGeometry, fragmentShader?: string, uniforms?: Uniforms) => THREE.Mesh }) {
-  const [{ SHAPES, BYTES, BOUGHS, BARK }, { SIDE: side, COLOR, LIGHT }] = await made(conifers, small);
-  const { trees: shapes, inside } = unpack(SHAPES, BYTES), [boughs, bark, trees, lit] = await Promise.all([painting(BOUGHS), painting(BARK, THREE.RepeatWrapping), painting(COLOR), painting(LIGHT)]), pictures = [boughs, bark, trees, lit, inside];
-  boughs.anisotropy = 4;
-  const fill = <T,>(list: T[], count: number, rest: T) => Array.from({ length: count }, (_, i) => list[i] ?? rest);
-  const close = { value: 0 }, own: Uniforms = {
-    ...light, ...uniforms, uGrown: grown, uClose: close, uScale: scale, uSide: { value: side }, uTrees: { value: trees }, uLit: { value: lit }, uBoughs: { value: boughs }, uBarkPicture: { value: bark }, uInside: { value: inside }, uKinds: { value: SHAPES.length },
-    uSheet: { value: new THREE.Vector2(2, Math.ceil(shapes.length / 2)) }, uWide: { value: fill(SHAPES.map((s) => s.wide), 4, 0) }, uBark: { value: fill(SHAPES.map((s) => new THREE.Vector3(...s.bark)), 4, new THREE.Vector3()) },
-  };
+/** Trees that show their branches and leaves up close, and a picture of the same tree from farther away. Each picture is two triangles, so a whole forest costs less than one detailed landmark. `woods` says whether the place knows the kinds of trees in its woods, which need pictures of their own. */
+export async function treeKit({ scene, light, uniforms, defines, grown, conifers = false, woods = false, small, scale, shadowOf }: { scene: THREE.Scene; light: Uniforms; uniforms: Uniforms; defines: Record<string, number>; grown: THREE.IUniform<number>; conifers?: boolean; woods?: boolean | Promise<boolean>; small: boolean; /** How many pixels something 1 m wide takes from 1 m away. */ scale: THREE.IUniform<number>; shadowOf: (vertexShader: string, geometry: THREE.BufferGeometry, fragmentShader?: string, uniforms?: Uniforms) => THREE.Mesh }) {
+  const fill = <T,>(list: T[], rest: T) => Array.from({ length: KINDS }, (_, i) => list[i] ?? rest), close = { value: 0 };
   // Edges of leaves are shared out over a pixel's samples. The picture itself stays opaque.
   const solid = { alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor } as const;
-  const cardPaint = new THREE.ShaderMaterial({ defines, vertexShader: cardVertex, fragmentShader: cardFragment, uniforms: own, ...solid });
-  const closePaint = new THREE.ShaderMaterial({ defines, vertexShader: closeTreeVertex, fragmentShader: closeTreeFragment, uniforms: own, side: THREE.DoubleSide, ...solid });
   const card = new THREE.PlaneGeometry(2, 2);
-
-  /** Up close: at most this many trees with real leaves, shared by all shapes. */
+  /** Up close: at most this many trees with real leaves, shared by all kinds. */
   const most = small ? 220 : 420, stands = new Set<Stand>();
-  const near = shapes.map((shape) => {
-    const g = new THREE.InstancedBufferGeometry(), tree = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4), ground = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4);
-    for (const name of ["position", "normal", "aLeaf", "aFoot"] as const) g.setAttribute(name, shape[name]);
-    g.setIndex(shape.index);
-    for (const a of [tree, ground]) a.setUsage(THREE.DynamicDrawUsage);
-    g.setAttribute("aTree", tree); g.setAttribute("aGround", ground);
-    g.instanceCount = 0;
-    const m = new THREE.Mesh(g, closePaint);
-    m.frustumCulled = false; m.visible = false; m.renderOrder = 11;
-    scene.add(m);
-    return { g, m, tree, ground };
-  });
 
-  /** A tree's shape. Small ones are young trees with leaves almost to the ground. */
-  const shapeOf = (tall: number, variation: number) => {
-    const pick = (variation * 7.77) % 1;
-    if (conifers) return pick < 0.7 ? 0 : 1;
-    return tall < 5.5 ? 3 : pick < 0.42 ? 0 : pick < 0.74 ? 1 : 2;
+  /** Everything that trees on one sheet of pictures share. */
+  const family = async (name: keyof typeof SHEETS) => {
+    const [{ SHAPES, BYTES, BOUGHS, BARK }, { SIDE: side, COLOR, LIGHT }] = await SHEETS[name](small), kinds = FAMILIES[name], of = <T,>(what: (shape: Shape) => T) => kinds.map(({ picture }) => what(SHAPES[picture]));
+    const { trees: shapes, inside } = unpack(SHAPES, BYTES), [boughs, bark, trees, lit] = await Promise.all([painting(BOUGHS), painting(BARK, THREE.RepeatWrapping), painting(COLOR), painting(LIGHT)]), pictures = [boughs, bark, trees, lit, inside];
+    boughs.anisotropy = 4;
+    const own: Uniforms = {
+      ...light, ...uniforms, uGrown: grown, uClose: close, uScale: scale, uSide: { value: side }, uTrees: { value: trees }, uLit: { value: lit }, uBoughs: { value: boughs }, uBarkPicture: { value: bark }, uInside: { value: inside }, uKinds: { value: SHAPES.length },
+      uSheet: { value: new THREE.Vector2(2, Math.ceil(shapes.length / 2)) }, uPicture: { value: fill(kinds.map((k) => k.picture), 0) }, uTint: { value: fill(kinds.map((k) => new THREE.Vector3(...(k.tint ?? [1, 1, 1]))), new THREE.Vector3(1, 1, 1)) },
+      uWide: { value: fill(of((s) => s.wide), 0) }, uBark: { value: fill(of((s) => new THREE.Vector3(...s.bark)), new THREE.Vector3()) },
+    };
+    const cardPaint = new THREE.ShaderMaterial({ defines, vertexShader: cardVertex, fragmentShader: cardFragment, uniforms: own, ...solid });
+    const closePaint = new THREE.ShaderMaterial({ defines, vertexShader: closeTreeVertex, fragmentShader: closeTreeFragment, uniforms: own, side: THREE.DoubleSide, ...solid });
+    const near = kinds.map(({ picture }) => {
+      const shape = shapes[picture], g = new THREE.InstancedBufferGeometry(), tree = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4), ground = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4);
+      for (const name of ["position", "normal", "aLeaf", "aFoot"] as const) g.setAttribute(name, shape[name]);
+      g.setIndex(shape.index);
+      for (const a of [tree, ground]) a.setUsage(THREE.DynamicDrawUsage);
+      g.setAttribute("aTree", tree); g.setAttribute("aGround", ground);
+      g.instanceCount = 0;
+      const m = new THREE.Mesh(g, closePaint);
+      m.frustumCulled = false; m.visible = false; m.renderOrder = 11;
+      return { g, m, tree, ground };
+    });
+    return { side, own, pictures, cardPaint, closePaint, near };
   };
+  const [first, second] = await Promise.all([family(conifers ? "conifers" : "broadleaf"), Promise.resolve(woods).then((w) => (w && !conifers ? family("woods") : null))]), families = second ? [first, second] : [first];
+  for (const { near } of families) scene.add(...near.map(({ m }) => m));
+  const side = Math.min(...families.map((f) => f.side));
 
   const plant = ({ numbers, cx, cz }: Planted, cell: number, radius: number, middle: number, feet: (x: number, z: number) => [number, number, number]) => {
-    const count = numbers.length / 4, west = cx - cell / 2, north = cz - cell / 2, step = cell / FINE, inOf = (v: number, from: number) => Math.min(FINE - 1, Math.max(0, Math.floor((v - from) / step)));
-    const where = Uint16Array.from({ length: count }, (_, i) => inOf(numbers[i * 4 + 1], north) * FINE + inOf(numbers[i * 4], west)), order = Uint32Array.from({ length: count }, (_, i) => i).sort((a, b) => where[a] - where[b]);
-    const spots = new Float32Array(count * 4), under = new Float32Array(count * 4), starts = new Uint32Array(FINE * FINE + 1);
-    order.forEach((i, k) => {
-      const [x, z, tall, variation] = numbers.slice(i * 4, i * 4 + 4);
-      spots.set([x, z, tall, variation], k * 4);
-      under.set([...feet(x, z), shapeOf(tall, variation)], k * 4);
-      starts[where[i] + 1] = k + 1;
+    const count = numbers.length / 5, west = cx - cell / 2, north = cz - cell / 2, step = cell / FINE, inOf = (v: number, from: number) => Math.min(FINE - 1, Math.max(0, Math.floor((v - from) / step)));
+    const where = Uint16Array.from({ length: count }, (_, i) => inOf(numbers[i * 5 + 1], north) * FINE + inOf(numbers[i * 5], west)), kinds = Array.from({ length: count }, (_, i) => kindOf(numbers[i * 5 + 4], numbers[i * 5 + 2], numbers[i * 5 + 3], conifers));
+    const clear = families.map(({ own, cardPaint }, family) => {
+      const order = Uint32Array.from(kinds.flatMap(([f], i) => (f === family ? [i] : []))).sort((a, b) => where[a] - where[b]);
+      if (!order.length) return () => {};
+      const spots = new Float32Array(order.length * 4), under = new Float32Array(order.length * 4), starts = new Uint32Array(FINE * FINE + 1);
+      order.forEach((i, k) => {
+        const [x, z, tall, variation] = numbers.slice(i * 5, i * 5 + 4);
+        spots.set([x, z, tall, variation], k * 4);
+        under.set([...feet(x, z), kinds[i][1]], k * 4);
+        starts[where[i] + 1] = k + 1;
+      });
+      for (let i = 1; i < starts.length; i++) starts[i] = Math.max(starts[i], starts[i - 1]);
+      const g = new THREE.InstancedBufferGeometry();
+      g.setAttribute("position", card.attributes.position); g.setIndex(card.index);
+      g.setAttribute("aTree", new THREE.InstancedBufferAttribute(spots, 4)); g.setAttribute("aGround", new THREE.InstancedBufferAttribute(under, 4));
+      g.instanceCount = order.length;
+      g.boundingSphere = new THREE.Sphere(new THREE.Vector3(cx, middle, cz), radius);
+      const cards = new THREE.Mesh(g, cardPaint), shadow = shadowOf(cardShadowVertex, g, cardShadowFragment, { uTrees: own.uTrees, uSheet: own.uSheet, uWide: own.uWide, uPicture: own.uPicture });
+      cards.renderOrder = 11;
+      scene.add(cards);
+      const stand: Stand = { family, spots, under, starts, west, north, middle: new THREE.Vector3(cx, middle, cz), cards, shadow };
+      stands.add(stand);
+      return () => { stands.delete(stand); scene.remove(cards, shadow); g.dispose(); for (const m of [shadow.material].flat()) m.dispose(); };
     });
-    for (let i = 1; i < starts.length; i++) starts[i] = Math.max(starts[i], starts[i - 1]);
-    const g = new THREE.InstancedBufferGeometry();
-    g.setAttribute("position", card.attributes.position); g.setIndex(card.index);
-    g.setAttribute("aTree", new THREE.InstancedBufferAttribute(spots, 4)); g.setAttribute("aGround", new THREE.InstancedBufferAttribute(under, 4));
-    g.instanceCount = count;
-    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(cx, middle, cz), radius);
-    const cards = new THREE.Mesh(g, cardPaint), shadow = shadowOf(cardShadowVertex, g, cardShadowFragment, { uTrees: own.uTrees, uSheet: own.uSheet, uWide: own.uWide });
-    cards.renderOrder = 11;
-    scene.add(cards);
-    const stand: Stand = { spots, under, starts, west, north, middle: new THREE.Vector3(cx, middle, cz), cards, shadow };
-    stands.add(stand);
     last.set(NaN, NaN, NaN);
-    return () => { stands.delete(stand); scene.remove(cards, shadow); g.dispose(); for (const m of [shadow.material].flat()) m.dispose(); last.set(NaN, NaN, NaN); };
+    return () => { for (const c of clear) c(); last.set(NaN, NaN, NaN); };
   };
 
   const last = new THREE.Vector3(NaN, NaN, NaN);
@@ -141,24 +177,26 @@ export async function treeKit({ scene, light, uniforms, defines, grown, conifers
     found.sort((a, b) => a[0] - b[0]);
     // In a wood, more or fewer trees fit in from step to step. The border between leaves and pictures follows slowly, and never beyond the last tree that has leaves.
     end = found.length > limit ? found[limit][0] : want; goal = found.length > limit * 0.85 ? Math.min(end, found[Math.floor(limit * 0.85)][0]) : want;
-    const counts = near.map(() => 0);
+    const counts = families.map(({ near }) => near.map(() => 0));
     for (const [, s, k] of found.slice(0, limit)) {
-      const kind = s.under[k * 4 + 3], to = counts[kind]++ * 4;
-      near[kind].tree.array.set(s.spots.subarray(k * 4, k * 4 + 4), to);
-      near[kind].ground.array.set(s.under.subarray(k * 4, k * 4 + 4), to);
+      const kind = s.under[k * 4 + 3], { tree, ground } = families[s.family].near[kind], to = counts[s.family][kind]++ * 4;
+      tree.array.set(s.spots.subarray(k * 4, k * 4 + 4), to);
+      ground.array.set(s.under.subarray(k * 4, k * 4 + 4), to);
     }
-    near.forEach(({ g, m, tree, ground }, i) => {
-      g.instanceCount = counts[i]; m.visible = counts[i] > 0;
-      for (const a of [tree, ground]) { a.clearUpdateRanges(); a.addUpdateRange(0, counts[i] * 4); a.needsUpdate = true; }
-    });
+    families.forEach(({ near }, f) => near.forEach(({ g, m, tree, ground }, i) => {
+      g.instanceCount = counts[f][i]; m.visible = counts[f][i] > 0;
+      for (const a of [tree, ground]) { a.clearUpdateRanges(); a.addUpdateRange(0, counts[f][i] * 4); a.needsUpdate = true; }
+    }));
   };
 
   return {
     /** Hands the pictures to the graphics chip before the first tree is drawn. */
-    ready: (renderer: THREE.WebGLRenderer) => pictures.forEach((p) => renderer.initTexture(p)),
+    ready: (renderer: THREE.WebGLRenderer) => families.forEach(({ pictures }) => pictures.forEach((p) => renderer.initTexture(p))),
+    /** The shapes that have pictures. */
+    shapes: new Set<number>([...PICTURED[conifers ? "conifers" : "broadleaf"], ...(second ? PICTURED.woods : [])]),
     plant,
     /** How many trees have real leaves now. */
-    status: () => ({ close: near.reduce((n, { g }) => n + g.instanceCount, 0), squares: stands.size }),
+    status: () => ({ close: families.reduce((n, { near }) => near.reduce((m, { g }) => m + g.instanceCount, n), 0), squares: stands.size }),
     follow(eye: THREE.Vector3, far: number, shade: number, worn: boolean) {
       gather(eye, worn ? 60 : most);
       const now = performance.now(), passed = Math.min(now - then, 100); then = now;
@@ -166,7 +204,8 @@ export async function treeKit({ scene, light, uniforms, defines, grown, conifers
       for (const s of stands) { const away = eye.distanceTo(s.middle); s.cards.visible = away < far; s.shadow.visible = away < shade; }
     },
     dispose() {
-      for (const o of [...pictures, cardPaint, closePaint, card, ...near.map(({ g }) => g)]) o.dispose();
+      for (const { pictures, cardPaint, closePaint, near } of families) for (const o of [...pictures, cardPaint, closePaint, ...near.map(({ g }) => g)]) o.dispose();
+      card.dispose();
     },
   };
 }

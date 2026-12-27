@@ -68,7 +68,7 @@ if (what === "tempo") {
 
 if (what === "baeume") {
   // Latitude, longitude, compass direction, meters away, how far the view looks down, and meters above the ground.
-  const VIEWS = { park: [51.8188, 8.1424, 125, 60, 0.25, 8], siedlung: [51.8225, 8.1535, 40, 160, 0.45, 6], innenstadt: [51.8255, 8.1435, 62, 270, 0.2, 40], burg: [51.8011, 8.2028, 150, 110, 0.28, 20], wald: [51.7985, 8.209, 200, 420, 0.5, 20], weit: [51.822, 8.15, 20, 2200, 0.6, 20], oben: [51.8188, 8.1424, 0, 260, 1.4, 5], nah: [51.8184, 8.1418, 200, 45, 0.12, 6], abend: [51.8188, 8.1424, 125, 60, 0.25, 8], nacht: [51.8188, 8.1424, 125, 60, 0.25, 8], strasse: [51.8192, 8.1432, 200, 60, 0.25, 2] };
+  const VIEWS = { park: [51.8188, 8.1424, 125, 60, 0.25, 8], siedlung: [51.8225, 8.1535, 40, 160, 0.45, 6], innenstadt: [51.8255, 8.1435, 62, 270, 0.2, 40], burg: [51.8011, 8.2028, 150, 110, 0.28, 20], wald: [51.7985, 8.209, 200, 420, 0.5, 20], weit: [51.822, 8.15, 20, 2200, 0.6, 20], oben: [51.8188, 8.1424, 0, 260, 1.4, 5], nah: [51.8184, 8.1418, 200, 45, 0.12, 6], abend: [51.8188, 8.1424, 125, 60, 0.25, 8], nacht: [51.8188, 8.1424, 125, 60, 0.25, 8], buchen: [51.81051, 8.16407, 60, 300, 0.45, 10], fichten: [51.78751, 8.19197, 30, 260, 0.45, 10], mischwald: [51.82344, 8.2036, 0, 420, 0.5, 10], pappeln: [51.85184, 8.19569, 0, 90, 0.2, 9], kiefern: [51.87143, 8.22009, 0, 30, 0.12, 8], strasse: [51.8192, 8.1432, 200, 60, 0.25, 2] };
   const only = process.argv[4]?.split(","), name = process.argv[3] ?? "oelde";
   await page.addInitScript(() => {
     const m = (window.drawn = { triangles: 0, calls: 0 }), GL = WebGL2RenderingContext.prototype;

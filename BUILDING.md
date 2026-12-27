@@ -445,6 +445,21 @@ What we learned:
 - **Winter barley is harvested by the middle of July,** so about 70 of 100 such fields show stubble in summer, with straw in rows or in bales. The [German farmers' association](https://www.bauernverband.de/sites/default/files/dbv_news/5630/PM_-_091_PM_Erster_Erntebericht.pdf) reported on 20 July 2023 that this harvest was nearly over. Which field is harvested is made up.
 - **What is estimated:** the colors, how tall crops are, the tractor lanes and how wide the headlands are, each single plant, tree and bale, which fields are harvested, and the way of the rows on fields without a clear photo. The report says what a farmer planned, not what stands there today. Never show who farms a field.
 
+## Kinds of trees in the woods
+
+`npm run woods` gives the trees in `trees.bin` their kind, where a state has mapped its woods. `places/de/oelde` is the example: of its 88,306 trees, 38,101 have one. Only North Rhine-Westphalia so far.
+
+1. **The source** is the state's [Baumartenklassifikation](https://www.opengeodata.nrw.de/produkte/umwelt_klima/wald_forst/fernerkundung/), made from two years of satellite pictures: nine groups in squares of 10 m. The state tested it in more than 15,000 woods of its own and gives an accuracy of 95%. It covers woods, and most hedges and rows of trees. Its license asks for credit.
+2. **The command** looks up the square of each tree and writes its kind as the tree's shape, so the file keeps its size. A tree that already has a shape keeps it, and one without a square stays as it was: oaks, limes and maples taking turns.
+3. **The viewer** loads the pictures of beech, birch, alder, poplar, pine and spruce only where a map names such trees. `kindOf` in `engine/trees.ts` says which tree stands for each group.
+
+What we learned:
+
+- **Woods change faster than their maps.** The pictures are from 2022 and 2023, and in Oelde's photo of March 2026 most squares of spruces are bare. So a pine or spruce is drawn only where the photo is still green in winter. Add `--from` with the photos that `npm run ground` reads, just as the state gives them. The finished tiles don't work, because their shade is lightened, and needles are as dark as shade. Of about 5,700 trees in such squares, 576 are drawn with needles.
+- **Don't believe a single square of needles.** At the edge of a field, 10 m of trees and winter grass look like spruces to a satellite. `NEEDLES` in `builder/woods.mjs` asks for a share of the squares around it too, and for less green where they all agree. Look at 100 trees picked by chance on the photo before you change those numbers.
+- **It says what grows in most of a square,** not what each tree is. Two groups hold several kinds: ash, maple, hornbeam and other hardwoods are drawn as maples and limes, and birch, alder, willow and other softwoods as birches and alders. Say so where people read about the map.
+- **The state's servers refuse many data centers.** The map is a ZIP file for the whole state. What a place needs of it, and of the photos, is kept in `.cache/woods`, about 4 MB, and can be copied to another computer.
+
 ## Wind turbines
 
 `npm run turbines` writes `turbines.json` from Germany's register of power plants, the [Marktstammdatenregister](https://www.marktstammdatenregister.de). `places/de/oelde` is the example: 33 turbines at work and 12 planned. Each stands at its real spot with its real height and rotor, turns, and throws its shadow. `city.turbines({ on: true })` puts a dot over each one, and `planned: true` shows the planned ones, see-through and blue.

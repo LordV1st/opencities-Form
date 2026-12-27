@@ -8,6 +8,7 @@
 // opencities buses [folder]               read its bus stops, lines and timetable
 // opencities fields [folder]             read what grows on its fields
 // opencities turbines [folder]           read its wind turbines, built and planned
+// opencities woods [folder]              read which kinds of trees grow in its woods
 // opencities solar [folder]              lay its solar panels on roofs and fields
 // opencities landmark [folder] model.glb   put your own 3D model on the map, with full detail up close
 // opencities water [folder]              read its streams, ponds and lakes, with their real beds
@@ -53,6 +54,8 @@ const HELP = `OpenCities: build our cities in 3D, together.
       --extract city.osm.pbf              A downloaded map file, which it always needs
   opencities fields places/de/oelde      Read its fields and what grows on them this year. Only in North Rhine-Westphalia so far
   opencities turbines places/de/oelde    Read its wind turbines, built and planned. Only in Germany so far
+  opencities woods places/de/oelde       Give the trees in its woods their kind. Only in North Rhine-Westphalia so far
+      --from folder                       The state's photos, as for "ground", which say whether pines and spruces still stand
   opencities solar places/de/oelde       Lay its solar panels on roofs and fields. Only in Germany so far
   opencities about places/us/portland    Read what the building panel says: address, hours, record, website ("new" already does this)
       --extract city.osm.pbf              Read a downloaded map file instead of asking the free service
@@ -261,6 +264,7 @@ try {
   else if (command === "buses" && target) await (await import("../src/builder/buses.mjs")).addBuses(target.replace(/\/$/, ""), say, { feed: values.gtfs, ...values });
   else if (command === "water" && target) await (await import("../src/builder/water.mjs")).addWater(target.replace(/\/$/, ""), say, { extract: values.extract });
   else if (command === "fields" && target) await (await import("../src/builder/fields.mjs")).addFields(target.replace(/\/$/, ""), say);
+  else if (command === "woods" && target) await (await import("../src/builder/woods.mjs")).addWoods(target.replace(/\/$/, ""), say, { from: values.from });
   else if (command === "turbines" && target) await (await import("../src/builder/turbines.mjs")).addTurbines(target.replace(/\/$/, ""), say);
   else if (command === "solar" && target) await (await import("../src/builder/solar.mjs")).addSolar(target.replace(/\/$/, ""), say);
   else if (command === "about" && target) await (await import("../src/builder/about.mjs")).addAbout(target.replace(/\/$/, ""), say, { extract: values.extract });
