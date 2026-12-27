@@ -65,6 +65,7 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 #hint{position:absolute;left:0;right:0;bottom:12px;margin:0 auto;width:fit-content;max-width:calc(100% - 20px);z-index:3;padding:9px 14px;border-radius:22px;background:#2a1310d9;font-size:15px;text-align:center;pointer-events:none}
 #credit{grid-area:credit;margin:0;padding:4px 10px;background:#4a1610;font-size:12px;line-height:1.45}
 #credit a{text-underline-offset:2px}
+#credit .less{display:none}
 
 #msg,.stop{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);z-index:4;background:var(--brick);padding:16px 20px;border-radius:14px;text-align:center;width:max-content;max-width:86%;box-shadow:var(--shade)}
 #msg p{margin:0}
@@ -124,7 +125,7 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .list{display:grid;gap:6px}
 .list>*{display:block;min-height:50px;padding:8px 12px;border-radius:10px;text-align:left;font-weight:600;line-height:1.25;text-decoration:none}
 /* On a phone names are enough to choose from. The card tells the rest. */
-@media (max-width:559px){.tiles .line,.two small{display:none}.list.two{grid-template-columns:1fr 1fr}.list.two>*{display:flex;align-items:center;min-height:46px;padding:4px 12px;font-size:15px}#credit .more{display:none}}
+@media (max-width:559px){.tiles .line,.two small{display:none}.list.two{grid-template-columns:1fr 1fr}.list.two>*{display:flex;align-items:center;min-height:46px;padding:4px 12px;font-size:15px}#credit .more{display:none}#credit .less{display:inline}}
 .kinds{display:flex;flex-wrap:wrap;gap:8px}
 .pair{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
 .pair button{padding:4px 8px;font-size:15px;line-height:1.2}
