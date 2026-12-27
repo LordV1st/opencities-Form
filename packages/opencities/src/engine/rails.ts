@@ -217,6 +217,9 @@ export async function buildRails(data: Rails, ground: Ground, skin: Skin, rest: 
   const beside = data.things ? buildThings(data, skin) : null;
   if (beside) { group.add(beside.group); disposable.push(beside); await rest(); }
   const floors = (data.floors ?? []).map((rings) => rings.map((r) => lineOf(r))), holds = (ring: Point[], x: number, z: number) => { let is = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const a = ring[i], b = ring[j]; if (a.z > z !== b.z > z && x < ((b.x - a.x) * (z - a.z)) / (b.z - a.z) + a.x) is = !is; } return is; };
+  // The beds of the tracks, by squares of 20 m, so people walk on the stones and not through them.
+  const CELL = 20, beds = new Map<string, [Point, Point][]>();
+  for (const track of data.tracks) if (track[0] !== 3) { const line = lineOf(track, 1); for (let i = 0; i + 1 < line.length; i++) { const [a, b] = [line[i], line[i + 1]]; for (let c = Math.floor((Math.min(a.x, b.x) - HALF) / CELL); c <= Math.floor((Math.max(a.x, b.x) + HALF) / CELL); c++) for (let r = Math.floor((Math.min(a.z, b.z) - HALF) / CELL); r <= Math.floor((Math.max(a.z, b.z) + HALF) / CELL); r++) { const key = `${c},${r}`, list = beds.get(key); if (list) list.push([a, b]); else beds.set(key, [[a, b]]); } } }
   const spans = floors.map(([ring]) => [Math.min(...ring.map((p) => p.x)), Math.min(...ring.map((p) => p.z)), Math.max(...ring.map((p) => p.x)), Math.max(...ring.map((p) => p.z))]);
 
   // Trains. All cars of one kind are drawn together.
@@ -288,7 +291,7 @@ export async function buildRails(data: Rails, ground: Ground, skin: Skin, rest: 
     follow(distance: number, eye?: THREE.Vector3) { posts.visible = wire.visible = distance < 1600; if (eye) beside?.follow(eye); },
     /** What casts a shadow besides the buildings. */
     casts: beside?.casts ?? [],
-    /** The highest platform or bridge at a spot that someone at the height `y` can stand on. */
+    /** The highest platform, bridge or bed of a track at a spot that someone at the height `y` can stand on. */
     floor(x: number, y: number, z: number) {
       let up = -Infinity;
       spans.forEach(([x0, z0, x1, z1], i) => {
@@ -298,6 +301,10 @@ export async function buildRails(data: Rails, ground: Ground, skin: Skin, rest: 
         for (const p of floors[i][0]) { const w = 1 / (0.01 + (p.x - x) ** 2 + (p.z - z) ** 2); sum += p.y * w; all += w; }
         if (sum / all <= y + 0.8 && sum / all > up) up = sum / all;
       });
+      for (const [a, b] of beds.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`) ?? []) {
+        const dx = b.x - a.x, dz = b.z - a.z, t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1))), high = a.y + (b.y - a.y) * t - 0.15;
+        if (Math.hypot(x - a.x - dx * t, z - a.z - dz * t) < HALF && high <= y + 0.8 && high > up) up = high;
+      }
       return up;
     },
     dispose() { group.removeFromParent(); for (const d of disposable) d.dispose(); },

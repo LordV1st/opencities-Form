@@ -69,6 +69,7 @@ test("the check knows every look that the viewer draws", () => { for (const look
 test("people stand on a platform, and not over its stairs or far under it", async () => {
   const rails = await build(drawn());
   near(rails.floor(11, 1.2, -2.5), 1); assert.equal(rails.floor(13, 1.2, -4), -Infinity); assert.equal(rails.floor(11, -3, -2.5), -Infinity); assert.equal(rails.floor(300, 1.2, -4), -Infinity);
+  near(rails.floor(500, 0.2, 1), -0.15); assert.equal(rails.floor(500, -4, 1), -Infinity);
   assert.ok(rails.casts.length > 0);
   rails.dispose();
 });

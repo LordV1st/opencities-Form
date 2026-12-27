@@ -247,7 +247,7 @@
       "name": "DELFI e.V., timetables through gtfs.de",
       "license": "CC-BY-4.0",
       "url": "https://gtfs.de/en/feeds/de_nv/",
-      "used": "Bus lines, stops and times"
+      "used": "Bus lines, stops and times, and the times of the trains"
     }
   ],
   "pits": [

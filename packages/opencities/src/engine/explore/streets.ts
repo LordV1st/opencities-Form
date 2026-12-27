@@ -60,13 +60,20 @@ export function streetsOf(scene: THREE.Scene, roads: Road[], green: number[][], 
           for (let k = 1; k <= n; k++) { const t = (k * STEP) / long; if (t < 0.98) points.push({ p: p.clone().lerp(next, t), side: square, s: s + k * STEP }); }
           s += long;
         });
-        const strip = (into: (typeof sets)[number], half: number) => {
+        // A sidewalk ends where a bank or a wall starts, such as beside a street under a railway.
+        const room = (half: number, way: number) => points.map(({ p, side }) => {
+          const high = (d: number) => ground(p.x + side.x * way * d, -(p.y + side.y * way * d)), edge = high(w / 2);
+          let d = w / 2 + 0.5;
+          while (d < half && Math.abs(high(Math.min(half, d + 0.5)) - edge) < 0.3 + (d + 0.5 - w / 2) * 0.3) d += 0.5;
+          return Math.min(half, d);
+        }).map((d, i, all) => Math.min(d, all[i - 1] ?? d, all[i + 1] ?? d));
+        const strip = (into: (typeof sets)[number], half: number, side0?: number[], side1?: number[]) => {
           const across = Math.max(2, Math.ceil(half / 3)) * 2;
           let before = -1;
-          for (const { p, side, s: at } of points) {
+          for (const [i, { p, side, s: at }] of points.entries()) {
             if (Math.hypot(p.x - cx, -p.y - cz) > REACH + 20) { before = -1; continue; }
             const free = meets.reduce((m, [j, h]) => Math.min(m, Math.abs(at - j) - h), 99), start = into.position.length / 3;
-            for (let k = 0; k <= across; k++) { const u = (k / across) * 2 - 1, x = p.x + side.x * half * u, z = -(p.y + side.y * half * u); into.position.push(x, ground(x, z) + 0.03, z); into.road.push(u * half, free, w / 2, at); }
+            for (let k = 0; k <= across; k++) { const u = (k / across) * 2 - 1, d = u * ((u < 0 ? side0 : side1)?.[i] ?? half), x = p.x + side.x * d, z = -(p.y + side.y * d); into.position.push(x, ground(x, z) + 0.03, z); into.road.push(d, free, w / 2, at); }
             // A street isn't draped down the walls of a pit, whose own floor is drawn.
             const open = (...corners: number[]) => !pits.length || !corners.some((c) => cut(into.position[c * 3], into.position[c * 3 + 2]));
             if (before >= 0) for (let k = 0; k < across; k++) if (open(before + k, before + k + 1, start + k, start + k + 1)) into.index.push(before + k, before + k + 1, start + k, start + k, before + k + 1, start + k + 1);
@@ -74,7 +81,7 @@ export function streetsOf(scene: THREE.Scene, roads: Road[], green: number[][], 
           }
         };
         strip(sets[layer], w / 2);
-        if (layer === 1 && !country && !inPark(line[line.length >> 1])) strip(sets[0], w / 2 + (w >= 9 ? 7 : 4));
+        if (layer === 1 && !country && !inPark(line[line.length >> 1])) { const half = w / 2 + (w >= 9 ? 7 : 4); strip(sets[0], half, room(half, -1), room(half, 1)); }
       }
     };
     draw(roads, 1);

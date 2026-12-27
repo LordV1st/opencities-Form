@@ -102,7 +102,7 @@ OpenCities takes no side on which country a place belongs to. The same rule hold
 | `places/<country>/<place>/buses.json` | Bus stops, a bus station, the way every line drives and its times on one weekday. Made by `npm run buses` and optional, so never edit it by hand. It loads after the city |
 | `.cache/ground/<country>/<place>/` | Sharp photos of the ground, in hundreds of files. Made by `npm run ground`, and too large for the repository. `npm run dev` puts them on your own copy of the site |
 | `places/<country>/<place>/sights.json` | The pages of a park's named peaks and waterfalls, by OpenStreetMap node such as `n6256710614`. Made by a command. To correct one, fix it on OpenStreetMap or Wikidata and run the command again |
-| `places/<country>/<place>/rails.json` | Tracks, platforms and trains with their timetable. Made by a script, so far only for Warsaw. See "Tracks and trains" |
+| `places/<country>/<place>/rails.json` | Tracks, platforms and trains with their timetable. Made by a script, so far for Warsaw and Oelde. See "Tracks and trains" |
 | `places/<country>/<place>/christmas.json` | Turns on Christmas lights when someone chooses Snowy and Night together. Homes, trees and streets light up by themselves, and the file can add strings and tall trees that someone hung by hand. Loads only then. The fields are explained in `engine/festive.ts`, and `site/scripts/art/christmas.mjs` puts strings from landmark scripts into it |
 | `packages/opencities/src/engine` | The 3D viewer (three.js) |
 | `packages/opencities/src/engine/explore` | Walking, driving and hovering around a city: the avatar, the car, collisions, streets up close, shop signs and the small map. Loaded only when someone walks |
@@ -255,6 +255,8 @@ A place with a `rails.json` has tracks with their beds, slopes, bridges, wires a
 - Run the script again after the map's ground changes. With `--cut` it digs the cuttings into the ground first. Do that once, on a freshly built map, then run it without `--cut`, and then run the scripts of landmarks that stand beside the cuttings.
 - Trains stop at their stations and slow down for them. The timetable repeats every `period` seconds, and the script picks starting times at which no two trains meet on one track.
 - `trains()` on the running city lists the trains and where they are. `trains(90)` sets the timetable to its 90th second, so a film can show the same trains in every take.
+- **More than tracks:** `places/de/oelde` also draws masts with their wires, signals, bridges, platforms, roofs, stairs and signs. They are `shapes` made of a few kinds of parts, and `things` says where each stands. `engine/rail-parts.ts` describes the form, and `site/scripts/art/rail-kit.mjs` writes it. `floors` says where people can walk, and a track of kind 3 is rusty and unused.
+- **Trains by the clock:** with a `timeZone` and a `period` of 86400, trips start at real times of the day, as in Oelde. `service` says from when to when trains run, so that people who come at night see some too.
 
 ## Add a business
 

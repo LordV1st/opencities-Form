@@ -101,7 +101,7 @@ export function station(k) {
   // 3. The passage, its stairs and lifts.
   const way = k.shape("passage", { to: 700 }), F = P.floor, head = F + 2.45, lidded = (v) => survey(...from([middle, v])) + 0.03;
   way.face(["#908f8b", "slabs"], [W, south, F + 0.02], [E, south, F + 0.02], [E, north + 0.4, F + 0.02], [W, north + 0.4, F + 0.02]);
-  for (const v of [middle - 0.2]) way.face(GROOVES, [v, south, F + 0.03], [v + 0.4, south, F + 0.03], [v + 0.4, north + 9, F + 0.13], [v, north + 9, F + 0.13]);
+  for (const v of [middle - 0.2]) way.face(GROOVES, [v, south, F + 0.03], [v + 0.4, south, F + 0.03], [v + 0.4, north + 0.6, F + 0.03], [v, north + 0.6, F + 0.03]);
   const gaps = Object.values(flights).map((f) => [f.v0, f.v1]).sort((a, b) => a[0] - b[0]), stops = [south, ...gaps.flat(), north];
   for (let i = 0; i < stops.length; i += 2) way.face(TILES, [WI, stops[i], F], [WI, stops[i + 1], F], [WI, stops[i + 1], head], [WI, stops[i], head]);
   way.face(TILES, [EI, south, F], [EI, north, F], [EI, north, head], [EI, south, head]);
@@ -149,7 +149,8 @@ export function station(k) {
     portal.face(["#a9a69e", "blocks"], [...a, F - 0.6], [...b, F - 0.6], [...b, high(i + 1)], [...a, high(i)]).bar("#bdbab2", [...a, high(i) + 0.05], [...b, high(i + 1) + 0.05], 0.34, 0.12);
   });
   // The path to the car park, between the walls.
-  { const wide = [[0.4, 0.1], [2.5, 0.5], [4.8, 1.4], [6.8, 3.2], [8.2, 5.8]]; wide.slice(0, -1).forEach(([d, o], i) => { const [e, q] = wide[i + 1]; portal.face(["#97958f", "slabs"], [W - o, north + d, F + 0.02 + d * 0.012], [E + o, north + d, F + 0.02 + d * 0.012], [E + q, north + e, F + 0.02 + e * 0.012], [W - q, north + e, F + 0.02 + e * 0.012]); }); }
+  { const wide = [[0.4, 0.1], [2.5, 0.5], [4.8, 1.4], [6.8, 3.2], [8.2, 5.8]]; wide.slice(0, -1).forEach(([d, o], i) => { const [e, q] = wide[i + 1]; portal.face(["#97958f", "slabs"], [W - o, north + d, F + 0.1 + d * 0.012], [E + o, north + d, F + 0.1 + d * 0.012], [E + q, north + e, F + 0.1 + e * 0.012], [W - q, north + e, F + 0.1 + e * 0.012]); }); }
+  portal.face(GROOVES, [middle - 0.2, north + 0.4, F + 0.13], [middle + 0.2, north + 0.4, F + 0.13], [middle + 0.2, north + 8.2, F + 0.22], [middle - 0.2, north + 8.2, F + 0.22]);
   portal.board({ text: "Oelde  Gleise 2 4 5", size: [3.6, 0.5], paint: "#ffffff", back: BLUE }, [middle, north + 0.5, head + 0.55], 3.6, 0.5, 90);
   put("north-exit", 0, 0, 0);
   floors.push([[[W - 0.4, -23.6], [E + 0.4, -23.6], [E + 0.4, north], [W - 0.4, north]].map((p) => [...p, lidded(-20)])]);

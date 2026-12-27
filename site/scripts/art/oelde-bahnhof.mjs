@@ -54,7 +54,6 @@ export function bahnhof() {
   const upper = (f, list, w = 1.05) => { for (const u of list) sash(f, u, w, 4.85, 6.55); }, lower = (f, list, w = 1.05) => { for (const u of list) sash(f, u, w, 1.3, 3.2); };
   const even = (long, n, edge = 1.3) => Array.from({ length: n }, (_, i) => edge + ((long - 2 * edge) * (n === 1 ? 0.5 : i / (n - 1))));
   const front = b.wall([23.7, -48.2], [31, -48.2]); bands(front, 8.2); upper(front, even(front.long, 3)); door(front, 1.45, 1.5, 3.1); door(front, 3.65, 1.5, 3.1); lower(front, [5.95]);
-  front.box(0.75, 2.15, up(3.32), up(3.7), 0.12, "#3a2f2c"); front.box(2.95, 4.35, up(3.32), up(3.7), 0.12, "#3a2f2c");
   const court = b.wall([31, -48.2], [31, -34.2]); bands(court, 8.2); upper(court, even(court.long, 5)); lower(court, [1.3, 4.15, 9.8, 12.7]); door(court, 7, 1.5, 3.1);
   const south = b.wall([33.6, -31.66], [43.15, -31.66]); bands(south, 7.5); upper(south, even(south.long, 4)); lower(south, even(south.long, 4), 1.15);
   const east = b.wall([43.15, -31.66], [43.15, -23.5]); bands(east, 7.5); upper(east, even(east.long, 3)); lower(east, [1.3, 4.1]);

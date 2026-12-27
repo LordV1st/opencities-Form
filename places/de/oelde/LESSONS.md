@@ -23,3 +23,13 @@
 - **Paint the roads into a photo of a wide map.** Oelde's widest photo has 3.5 m to a pixel, so lanes vanished between the fields, and trees and their shadows hid the streets in town. `roads: true` in `PHOTOS` lets `paintRoads` draw the map's own roads over the photo at three quarters of their strength. Footways and farm tracks aren't in `scene.json`, so for North Rhine-Westphalia they come from the state's land register, as areas with their real width. Check one crossing up close: the photo, the map and the register agreed within a pixel.
 - **Some photos can only be fetched from home.** North Rhine-Westphalia's servers (`*.nrw.de`) refuse many data centers, so run `npm run new` there on a computer at home. The state flies in March, when the trees are bare. Fields and streets look right, but woods are brown from above, and the infrared photo can't show where trees stand.
 - **A country town needs sharper photos far from its middle.** Oelde's castle stands 4 km from the market square. `fine: true` in `PHOTOS` doubles the photos of a place, and `--mid` puts one of them on the castle.
+
+## The railway
+
+- **Run four scripts in this order,** and again after `npm run new`: `oelde-line-ground.mjs`, `npm run road-facts -- places/de/oelde --extract .cache/oelde/oelde.osm.pbf`, `oelde.mjs bahnhof`, `oelde-rails.mjs`, all in `site/scripts/art/` and with `NODE_USE_ENV_PROXY=1` behind a proxy. They can run again and again, because each starts from the survey.
+- **The city's 16 m ground hides an underpass.** The state's heights, one a meter, show every street under the line, except where the plate itself is in the survey, as at Grüner Weg and Werner-Habig-Straße. `oelde-line-under.mjs` finds how far each one is open and fills those gaps from the street on both sides. The ground stays low for two meters behind each wall, or its corners would come through.
+- **Mapterhorn's level 16 has the 1 m survey,** also from where the state's own server refuses connections.
+- **OpenStreetMap has no level crossing with barriers on this line in Oelde.** Trains go through at up to 200 km/h, and all streets pass under or over.
+- **A shelter tagged `building=yes` is drawn as a house.** A file in `buildings/` with posts and glass replaces it.
+- **The site counts a building's height from the average ground under the sections without a `base`.** The station stands at the foot of the bank, so only one small strip at its lowest corner has none.
+- **The regional trains are in another file than the buses:** gtfs.de's `rv_free`, not `nv_free`.

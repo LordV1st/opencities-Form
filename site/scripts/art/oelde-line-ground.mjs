@@ -11,13 +11,32 @@ const OFF = 0.55, FAR_OFF = 1.1, WIDE = 60;
 
 // 1. What the ground should be at a spot.
 const edges = platforms.map(({ outer }) => ({ outer, box: [0, 1].flatMap((k) => [min(...outer.map((p) => p[k])), max(...outer.map((p) => p[k]))]) }));
+/** How far the walls beside a way lead away from its bridge, and how far a spot lies beyond that bridge. */
+const wings = crossings.map((c) => min(6.5, (c.rail - c.low((c.s0 + c.s1) / 2, 0)) * 1.15)), beyond = (c, s) => max(c.s0 - s, s - c.s1, 0);
+// Beside a way under the line the bank starts at the edge of its street. The survey's bank reaches over the edge here and there, because the street on the map is as wide as streets of its kind usually are.
+const NEAR = 75, streets = [];
+for (const [w, ...l] of scene.roads) for (let i = 0; i + 3 < l.length; i += 2) {
+  const p = [l[i] / 2, l[i + 1] / 2], q = [l[i + 2] / 2, l[i + 3] / 2], c = crossings.find((c) => segment(c.at((c.s0 + c.s1) / 2, 0), p, q)[0] < NEAR);
+  if (c) streets.push({ p, q, half: w / 2, c });
+}
+const streetAt = ({ p, q, c }, t) => { const spot = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t], [s, d] = c.to(spot); return beyond(c, s) < 8 && d > -c.left - 2 && d < c.right + 2 ? c.low(s, d) : survey(...spot); };
+const beside = (x, y, up) => {
+  let best = [Infinity];
+  for (const r of streets) { const [d, t] = segment([x, y], r.p, r.q), off = d - r.half; if (off < best[0]) best = [off, r, t]; }
+  if (best[0] > 14) return up;
+  const [off, r, t] = best, far = hypot(...r.c.to([x, y])), high = streetAt(r, t), room = max(0, off - 2.4) + max(0, far - NEAR + 20) * 0.4;
+  return max(high - room, min(high + room, up));
+};
 const should = (x, y) => {
   // A way under the line. It stays low a little beyond its walls, which are drawn, so that no ground comes through them.
   for (const c of crossings) { const [s, d] = c.to([x, y]); if (s > c.s0 - 1.2 && s < c.s1 + 1.2 && d > -c.left - 2 && d < c.right + 2) return c.low(s, d); }
+  // The same between the walls that lead away from the bridge.
+  for (const [i, c] of crossings.entries()) { const [s, d] = c.to([x, y]), off = beyond(c, s), more = 2 + (0.42 * off * off) / wings[i]; if (off < wings[i] + 0.5 && d > -c.left - more && d < c.right + more) return c.low(s, d); }
   // The path between the two walls at the northern exit.
   { const [t, d] = PASSAGE.to([x, y]), k = t - PASSAGE.long + 1.4; if (k > -2 && k < 9.5 && abs(d) < PASSAGE.half + 1.9 + max(0, k) * 0.45) return PASSAGE.floor + max(0, k) * 0.012; }
   let up = survey(x, y);
   const track = nearest(x, y, (l) => l.used && !l.bridge);
+  if (track.d > 5) up = beside(x, y, up);
   for (const { outer, box } of edges) if (x > box[0] && x < box[1] && y > box[2] && y < box[3] && inside(outer, [x, y])) {
     // Under a platform, which is drawn over it. Its edges stay low, so that the ground never comes up through the tracks.
     const off = min(...outer.map((p, i) => segment([x, y], p, outer[(i + 1) % outer.length])[0]));
