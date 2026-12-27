@@ -142,7 +142,7 @@ export function fieldsOf({ file, ground, hills, scene, small, defines, uniforms,
       }
       const low = away < PLANTS_FROM;
       among.set(x, z, low ? round : 0);
-      if (low) plants.grow(every.filter((f) => Math.hypot(Math.max(f.box[0] - x, 0, x - f.box[2]), Math.max(f.box[1] - z, 0, z - f.box[3])) < round), x, z); else plants.clear();
+      if (low) plants.grow(() => every.filter((f) => Math.hypot(Math.max(f.box[0] - x, 0, x - f.box[2]), Math.max(f.box[1] - z, 0, z - f.box[3])) < round), x, z); else plants.clear();
       if (away < THINGS_FROM) things.grow(x, z, season === "summer"); else things.clear();
       if (last.more || Math.hypot(x - last.x, z - last.z) > 8 || Math.abs(away - last.away) > away * 0.04) last = { x, z, away, more: stand(x, z, away) };
       return last.more || !settled || (border !== null && seen.value < 1);

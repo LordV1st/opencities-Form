@@ -84,7 +84,9 @@ export function thingsOf(fields: Field[], ground: Ground, edges: Edges, material
       }
       for (const b of beds.values()) { b.g.instanceCount = b.count; if (!b.count) continue; for (const a of [b.at, b.own]) { a.needsUpdate = true; a.clearUpdateRanges(); a.addUpdateRange(0, b.count * 4); } }
     },
-    clear() { if (last.x === Infinity) return; last = { x: Infinity, z: Infinity, bales: false }; for (const b of beds.values()) { b.count = 0; b.g.instanceCount = 0; } },
+    /** Takes all of them away. */
+    clear() { last.x = Infinity; for (const b of beds.values()) b.count = b.g.instanceCount = 0; },
+    /** Sets them up again at the next chance, because something about the fields changed. */
     stale() { last.x = Infinity; },
     count: () => [...beds.values()].reduce((n, b) => n + b.count, 0),
     triangles: () => [...beds.values()].reduce((n, b) => n + (b.count * b.g.index!.count) / 3, 0),

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import * as THREE from "three";
 import { fieldsOf, KINDS, STEP } from "../src/builder/fields.mjs";
 import { rowsIn } from "../src/builder/field-rows.mjs";
 import { toGrid } from "../src/builder/nrw.mjs";
@@ -7,6 +8,7 @@ import { checkFields } from "../src/check.mjs";
 import { edgesOf } from "../src/engine/field-edges.ts";
 import { Cloth, CUT, holds, KIND, KINDS as LOOKS, readFields, spansOf } from "../src/engine/field-shapes.ts";
 import { ROWS, SEASONS } from "../src/engine/field-shaders.ts";
+import { fieldsOf as layerOf } from "../src/engine/fields.ts";
 
 const center = [51.8256, 8.1443], [east, north] = toGrid([center[1], center[0]]);
 /** A square on the state's grid, by its middle and half its size in meters. */
@@ -81,6 +83,21 @@ test("a field lies on the hills under it", () => {
   const at = cloth.geometry().getAttribute("position");
   assert.ok(at.count > 100, "it is cut where the ground bends");
   for (let i = 0; i < at.count; i++) assert.ok(Math.abs(at.getY(i) - hill(at.getX(i), at.getZ(i))) < 0.3);
+});
+
+test("plants stand only near the spot people look at, and are gone from farther away", async () => {
+  const layer = layerOf({ file: { year: 2026, step: 1, crops: [["Mais", KIND.maize], ["Äpfel", KIND.orchard]], fields: [[0, 400, [[-100, -100, 200, 0, 0, 200, -200, 0]]], [1, 400, [[110, -100, 200, 0, 0, 200, -200, 0]]]] }, ground: () => 0, scene: new THREE.Scene(), small: true, defines: {}, uniforms: {}, wake() {} });
+  await layer.ready;
+  const look = (away) => { layer.step(0.016, 80, 0, away); const { plants, things } = layer.status(); return [plants > 0, things > 0]; };
+  assert.deepEqual(look(40), [true, true]);
+  assert.deepEqual(look(300), [false, true], "trees show from much farther away");
+  assert.deepEqual(look(5000), [false, false]);
+  // Someone hides the fields, flies up, and shows them again.
+  look(40); layer.show(null); look(5000); layer.show("summer");
+  assert.deepEqual(look(300), [false, true]);
+  look(40); layer.show("spring");
+  assert.deepEqual(look(300), [false, true], "also when the season changes on the way up");
+  layer.dispose();
 });
 
 test("the check names what is wrong with a place's fields", () => {

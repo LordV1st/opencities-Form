@@ -143,12 +143,12 @@ export function plantsOf(ground: Ground, edges: Edges, material: THREE.Material,
   let last = { x: Infinity, z: Infinity };
   return {
     group,
-    /** Plants the fields around a spot again, once it is far enough from the last one. */
-    grow(near: Field[], x: number, z: number, anew = false) {
-      if (!anew && Math.hypot(x - last.x, z - last.z) < 2) return;
+    /** Plants the fields around a spot again, once it is far enough from the last one. Only then does it ask `near` for them. */
+    grow(near: () => Field[], x: number, z: number) {
+      if (Math.hypot(x - last.x, z - last.z) < 2) return;
       last = { x, z };
       for (const b of beds.values()) b.count = 0;
-      for (const f of near) {
+      for (const f of near()) {
         const name = KINDS[f.look], plan = PLANTS[name];
         if (!plan) continue;
         const [shape, rows, apart, inRows] = plan, [, lanes, turn] = ROWS[name], ax = Math.cos(f.rows), az = Math.sin(f.rows), along = x * ax + z * az, across = z * ax - x * az;
@@ -192,9 +192,9 @@ export function plantsOf(ground: Ground, edges: Edges, material: THREE.Material,
       for (const b of beds.values()) { b.g.instanceCount = b.count; if (!b.count) continue; b.at.needsUpdate = true; b.own.needsUpdate = true; b.at.clearUpdateRanges(); b.own.clearUpdateRanges(); b.at.addUpdateRange(0, b.count * 4); b.own.addUpdateRange(0, b.count * 3); }
     },
     /** Takes all of them away. */
-    clear() { if (last.x === Infinity) return; last = { x: Infinity, z: Infinity }; for (const b of beds.values()) { b.count = 0; b.g.instanceCount = 0; } },
+    clear() { last.x = Infinity; for (const b of beds.values()) b.count = b.g.instanceCount = 0; },
     /** Plants again at the next chance, because something about the fields changed. */
-    stale() { last = { x: Infinity, z: last.z }; },
+    stale() { last.x = Infinity; },
     count: () => [...beds.values()].reduce((n, b) => n + b.count, 0),
     triangles: () => [...beds.values()].reduce((n, b) => n + b.count * b.corners, 0),
     dispose() { for (const b of beds.values()) b.g.dispose(); },

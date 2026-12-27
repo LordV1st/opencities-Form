@@ -159,7 +159,7 @@ const monthOf = (day) => new Intl.DateTimeFormat("de-DE", { month: "long", year:
 const onTurbine = (t) => {
   if (!t) return quiet();
   const start = t.since ? `In Betrieb seit ${monthOf(t.since)}` : t.planned === true ? "Erst geplant" : `Erst geplant, Start laut Register ${monthOf(t.planned)}`;
-  inform({ name: `Windrad ${t.model}`, what: `${number(t.tip)} m hoch bis zur Flügelspitze, Rotor ${number(t.rotor)} m · ${t.kw >= 1000 ? `${number(t.kw / 1000, 1)} Megawatt` : `${number(t.kw)} Kilowatt`} · ${start}` });
+  inform({ name: `Windrad ${t.model ?? ""}`.trim(), what: `${number(t.tip)} m hoch bis zur Flügelspitze, Rotor ${number(t.rotor)} m · ${t.kw >= 1000 ? `${number(t.kw / 1000, 1)} Megawatt` : `${number(t.kw)} Kilowatt`} · ${start}` });
 };
 
 // Search.

@@ -23,11 +23,9 @@ export function edgesOf(fields: Field[], reach: number, small: boolean) {
     }
   };
   return {
-    texture, cell,
+    texture,
     /** Meters from the center to the edge of the picture. */
     half: (across * cell) / 2,
-    /** The middle of the picture, which is a little off the map's when its cells don't fit exactly. */
-    shift: (across * cell) / 2 - reach,
     /** Draws all edges, a few at a time so that the page stays quick. `gone` says when to stop. */
     async ready(gone: () => boolean) {
       let since = performance.now();

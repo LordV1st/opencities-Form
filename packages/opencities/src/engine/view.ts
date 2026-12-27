@@ -61,9 +61,9 @@ export type Options = {
   ownCredit?: boolean;
   /** `tapped` is true when someone clicked it on the map, and false when a search, a link or the page chose it. */
   onPick?: (picked: Picked | null, how: { tapped: boolean }) => void;
-  /** Someone clicked a field, or something else after one. Only places with fields call it. */
+  /** Someone clicked a field, or null when it is no longer chosen. Only places with fields call it. */
   onField?: (field: import("./fields.ts").FieldFacts | null) => void;
-  /** Someone clicked a wind turbine, or something else after one. Only places with turbines call it. */
+  /** Someone clicked a wind turbine, or null when it is no longer chosen. Only places with turbines call it. */
   onTurbine?: (turbine: import("./turbines.ts").TurbineFacts | null) => void;
   /** The season the fields open in, or null to keep the photo of the ground. */
   season?: import("./fields.ts").Season | null;
@@ -1378,9 +1378,9 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     /** Moves the sun, or brings out the moon and the city's lights. Places open in the afternoon. */
     time(t: Time) { city.setTime(t); next?.setTime(t); wake(); },
     /** Shows the fields in spring or in summer, or with null only the photo of the ground. It gives what grows on the map and the season, or null where there are no fields. */
-    fields(next?: import("./fields.ts").Season | null) { if (!fields) return null; if (next !== undefined) fields.show(next); return { ...fields.crops(), season: fields.season, status: fields.status(), at: (at: [lat: number, lon: number]) => { const [x, y] = flat(at), f = fields!.at(x / 2, -y / 2); return f && fields!.facts(f); } }; },
+    fields(next?: import("./fields.ts").Season | null) { if (!fields) return null; if (next !== undefined) { const had = fields.chosen; fields.show(next); if (had && !fields.chosen) onField?.(null); } return { ...fields.crops(), season: fields.season, status: fields.status(), at: (at: [lat: number, lon: number]) => { const [x, y] = flat(at), f = fields!.at(x / 2, -y / 2); return f && fields!.facts(f); } }; },
     /** The wind turbines, the oldest first and the planned ones last. With true or false, the planned ones show or hide. With a number from the register, that one is chosen. It gives null where there are none. */
-    turbines(next?: boolean | string) { if (!turbines) return null; if (typeof next === "boolean") turbines.plan(next); else if (next) { busInfo?.close(); select(null); onTurbine?.(turbines.choose(next)); } return { planned: turbines.planned, all: turbines.all(), status: turbines.status }; },
+    turbines(next?: boolean | string) { if (!turbines) return null; if (typeof next === "boolean") { const had = turbines.chosen; turbines.plan(next); if (had && !turbines.chosen) onTurbine?.(null); } else if (next) { busInfo?.close(); select(null); onTurbine?.(turbines.choose(next)); } return { planned: turbines.planned, all: turbines.all(), status: turbines.status }; },
     /** Shows the ways of these bus lines on the map, by their number, of all lines with true, or none with false. It gives false where there are no buses. */
     busLines(show: boolean | string[]) {
       if (!buses) return false;

@@ -350,7 +350,7 @@ export function checkTurbines(b, { center, reach, sources = [] }) {
     if (!spot(t?.at) || to({ lat: t.at[0], lon: t.at[1] }).some((v) => Math.abs(v) / 2 > reach * 1.06)) bad.push(`${name} is off the map. ${again}`);
     // The tallest in the world reaches less than 400 meters. A rotor never touches the ground.
     if (!(t?.hub >= 20 && t.rotor >= 10 && t.hub + t.rotor / 2 < 400 && t.rotor / 2 < t.hub)) bad.push(`${name} can't have a hub at ${t?.hub} m and a rotor of ${t?.rotor} m. ${again}`);
-    if (!text(t?.model, 60) || !(t.kw > 0)) bad.push(`${name} needs its "model" and its power, "kw". ${again}`);
+    if (!(t?.kw > 0) || (t.model !== undefined && !text(t.model, 60))) bad.push(`${name} needs its power, "kw", and a "model" that is a short text if it has one. ${again}`);
     if (t?.since ? !real(t.since) || t.planned : t?.planned !== true && !real(t?.planned)) bad.push(`${name} needs either the day it started, "since", or "planned". ${again}`);
   }
   return bad;

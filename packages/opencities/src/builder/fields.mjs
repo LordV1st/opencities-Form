@@ -77,7 +77,7 @@ export async function addFields(folder, say) {
     const got = await download([east - half, north - half, east + half, north + half]);
     mkdirSync(dirname(kept), { recursive: true });
     writeFileSync(kept, gzipSync(JSON.stringify(got)));
-  }
+  } else say(`Reading the fields that were downloaded before. For a new year, delete ${kept} first.`);
   const out = fieldsOf(JSON.parse(gunzipSync(readFileSync(kept))), place.center, reach);
   // Where the place has sharp photos of the ground, they show which way each field is worked.
   const ways = await rowsFrom(join(cacheDir, "ground", id), out.fields.map(([, , rings]) => rings.map((r) => { let x = 0, y = 0; return Array.from({ length: r.length / 2 }, (_, i) => [(x += r[i * 2]) * STEP, -(y += r[i * 2 + 1]) * STEP]); })));

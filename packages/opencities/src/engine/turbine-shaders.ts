@@ -114,5 +114,5 @@ export const lampFragment = /* glsl */ `
   uniform float uOn; varying float vShow;
   void main() {
     float r = length(gl_PointCoord - 0.5) * 2.0;
-    gl_FragColor = vec4((vec3(1.0, 0.10, 0.05) * pow(max(0.0, 1.0 - r), 2.0) + vec3(1.0, 0.65, 0.5) * smoothstep(0.32, 0.12, r)) * vShow * uOn, 1.0);
+    gl_FragColor = vec4((vec3(1.0, 0.10, 0.05) * pow(max(0.0, 1.0 - r), 2.0) + vec3(1.0, 0.65, 0.5) * (1.0 - smoothstep(0.12, 0.32, r))) * vShow * uOn, 1.0);
   }`;
