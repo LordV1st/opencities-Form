@@ -97,5 +97,29 @@ for (const name of ["impressum", "datenschutz", "quellen"]) {
   const file = join(out, `${name}.html`), text = readFileSync(file, "utf8").replace(/href="\.?\/(quellen|impressum|datenschutz)"/g, 'href="./$1.html"').replace(/href="\/"/g, 'href="./index.html"').replace(/(href|src)="\/(?=\w)/g, '$1="./').replace(/<link rel="apple-touch-icon"[^>]*>\n/, "").replace("</title>", `</title>\n${search}`);
   writeFileSync(file, text);
 }
+// A private page on claude.ai answers 415 for files whose kind it doesn't know, such as .bin. It serves text, so these files go
+// there as base64 text, and a small script turns them back when the map asks for them.
+for (const e of readdirSync(out, { recursive: true, withFileTypes: true })) {
+  if (!e.isFile() || !/\.(bin|glb)$/.test(e.name)) continue;
+  const file = join(e.parentPath, e.name);
+  writeFileSync(`${file}.txt`, readFileSync(file).toString("base64"));
+  rmSync(file);
+}
+writeFileSync(join(out, "daten.js"), `// Nur auf dieser Testseite: Die Binärdateien liegen hier als Text (base64), weil der Speicherort keine anderen kennt.
+const holen = window.fetch.bind(window);
+window.fetch = async (what, how) => {
+  const url = typeof what === "string" ? what : what.url ?? String(what);
+  if (!/\\.(bin|glb)$/.test(url)) return holen(what, how);
+  const answer = await holen(url + ".txt", { signal: how?.signal ?? what.signal });
+  if (!answer.ok) return answer;
+  const text = await answer.text(), bytes = Uint8Array.fromBase64 ? Uint8Array.fromBase64(text) : Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+  return new Response(bytes, { headers: { "Content-Type": "application/octet-stream" } });
+};
+`);
+for (const name of ["index", "vorher"]) {
+  const file = join(out, `${name}.html`), text = readFileSync(file, "utf8"), ready = text.replace('<script type="module"', '<script src="./daten.js"></script>\n<script type="module"');
+  if (ready === text) throw new Error(`${name}.html has no place for daten.js`);
+  writeFileSync(file, ready);
+}
 const all = readdirSync(out, { recursive: true, withFileTypes: true }).filter((e) => e.isFile());
 console.log(all.length, "files", (all.reduce((sum, e) => sum + statSync(join(e.parentPath, e.name)).size, 0) / 1e6).toFixed(0), "MB");

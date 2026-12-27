@@ -48,7 +48,9 @@ const look = /* glsl */ `
     float at = dot(from, uSun), rim = sqrt(max(1.0 - open * open, 0.0));
     float sun = smoothstep(-0.42, 0.34, at - rim) * (0.45 + 0.55 * max(at, 0.0)) + 0.34 * open * pow(max(dot(-eye, uSun), 0.0), 2.0);
     vec3 sky = uShade * mix(vec3(0.11, 0.13, 0.155), vec3(0.98, 1.05, 1.12), open * sqrt(open)) * (0.84 + 0.16 * from.y);
-    return paint * 1.1 * (sky + uBeam * sun * sunny * (1.0 - uStorm * 0.75) * 1.2);
+    vec3 c = paint * 1.1 * (sky + uBeam * sun * sunny * (1.0 - uStorm * 0.75) * 1.2);
+    // With the sun behind the viewer a whole crown is lit and would look bleached, so the brightest leaves are held back.
+    return c / (1.0 + 0.5 * max(dot(c, vec3(0.21, 0.72, 0.07)) - 0.15, 0.0) * (1.0 - uSnow));
   }
 `;
 /** Leaf edges take part of a pixel, where the canvas smooths edges. Without that they are cut. */
