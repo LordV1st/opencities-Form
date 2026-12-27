@@ -460,7 +460,7 @@ What we learned:
 
 ## Solar panels
 
-`npm run solar` writes `solar.json` from two things: Germany's register of power plants, the [Marktstammdatenregister](https://www.marktstammdatenregister.de), which has every plant with its power, modules and dates, and `solar-areas.json`, where people keep what they read from the state's aerial photo. `places/de/oelde` is the example: 127 plants in 150 areas. `city.solar({ on: true })` makes them stand out, with a dot over each one.
+`npm run solar` writes `solar.json` from two things: Germany's register of power plants, the [Marktstammdatenregister](https://www.marktstammdatenregister.de), which has every plant with its power, modules and dates, and `solar-areas.json`, where people keep what they read from the state's aerial photo. `places/de/oelde` is the example: 142 plants in 171 areas. `city.solar({ on: true })` makes them stand out, with a dot over each one.
 
 What we learned:
 
