@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { edgeLines, paintAlong, ZEBRA } from "../src/builder/markings.mjs";
-import { edgesOf, part, pave, widthOf } from "../src/builder/paving.mjs";
+import { edgesOf, part, pave, together, widthOf } from "../src/builder/paving.mjs";
 import { pavingOf } from "../src/engine/paving.ts";
 
 const way = (tags, line, nodes) => ({ tags, line, nodes });
@@ -148,12 +148,41 @@ test("arrows belong to the last line where people wait, not to one on the way th
   assert.ok(arrows.length >= 4 && Math.max(...arrows.map((a) => a[1])) === 192.5);
 });
 
-test("the photo decides about a crossing only where it shows the road, and nothing is painted under a bridge", () => {
-  const street = { tags: { highway: "residential" }, line: [[0, 0], [0, 50], [0, 100]], nodes: [1, 2, 3] }, crossing = { id: 2, tags: { highway: "crossing", crossing: "uncontrolled" }, at: [0, 50] };
-  const zebras = (parts, tags = {}) => pave({ ways: [{ ...street, tags: { ...street.tags, ...tags } }], nodes: [crossing], paint: () => ({ lines: [], zebras: [], parts }) }).marks.filter(([wide]) => wide === 400).length;
-  assert.equal(zebras([[0, 30]]), 1);
-  assert.equal(zebras([[35, 65]]), 0);
-  assert.equal(zebras([[0, 30]], { bridge: "yes" }), 0);
+test("a crossing gets stripes only when the map or the photo says so, and nothing is painted under a bridge", () => {
+  const street = { tags: { highway: "residential" }, line: [[0, 0], [0, 50], [0, 100]], nodes: [1, 2, 3] };
+  const zebras = (tags, sure, way = {}) => pave({ ways: [{ ...street, tags: { ...street.tags, ...way } }], nodes: [{ id: 2, tags: { highway: "crossing", ...tags }, at: [0, 50] }], paint: () => sure === undefined ? undefined : { lines: [], zebras: [], crossings: new Map([[2, sure]]) } }).marks.filter(([wide]) => wide === 400).length;
+  assert.equal(zebras({ crossing: "zebra" }), 1);
+  assert.equal(zebras({ crossing: "uncontrolled", "crossing:markings": "zebra" }), 1);
+  // "Uncontrolled" and "marked" can be just a spot to cross.
+  for (const tags of [{ crossing: "uncontrolled" }, { crossing: "marked" }, { "crossing:markings": "yes" }]) assert.deepEqual([zebras(tags), zebras(tags, 0.1), zebras(tags, 0.5)], [0, 0, 1]);
+  assert.equal(zebras({ crossing: "zebra" }, undefined, { bridge: "yes" }), 0);
+});
+
+test("a zebra crossing with an island in its middle is found, and the bright gaps in a shade aren't one", () => {
+  const stripes = (a) => (((a % 1) + 1) % 1) < 0.5, road = [[0, 0], [0, 100]];
+  const island = paintAlong(road, 5, photo((a, b) => b > 50 && b < 54 && Math.abs(a) > 1.2 && stripes(a)), 4.2);
+  assert.ok(island.zebras.some(([s, sure]) => Math.abs(s - 52) < 0.5 && sure > ZEBRA));
+  // The road lies in the sun up to 50 m, and light falls through the branches behind.
+  const shade = paintAlong(road, 3.8, (x, y) => (y < 50 ? 190 : y < 54 && stripes(x) ? 165 : 130), 3);
+  assert.deepEqual(shade.zebras, []);
+});
+
+test("the lines of a motorway lie around the lanes that go on, and an exit lane is to their right", () => {
+  const offs = (tags) => [...new Set(pave({ ways: [way({ highway: "motorway", oneway: "yes", ...tags }, [[0, 0], [0, 500]], [1, 2])] }).marks.map(([, , , l]) => Math.round(l[0][0] * 100) / 100))].sort((a, b) => a - b);
+  assert.deepEqual(offs({ lanes: "3" }), [-5.62, -1.87, 1.88, 5.63]);
+  assert.deepEqual(offs({ lanes: "4", "turn:lanes": "none|none|none|merge_to_left" }), [-5.62, -1.87, 1.88, 5.63, 9.38]);
+});
+
+test("the lines of a ramp start where it leaves the asphalt of the motorway", () => {
+  const { marks } = pave({ ways: [way({ highway: "motorway", oneway: "yes", lanes: "3" }, [[0, 0], [0, 200], [0, 400]], [1, 2, 3]), way({ highway: "motorway_link", oneway: "yes" }, [[0, 200], [20, 300], [80, 400]], [2, 4])] });
+  const ramp = marks.filter(([, , , l]) => l.some(([x]) => x > 15));
+  assert.equal(ramp.length, 2);
+  assert.ok(ramp.every(([, , , l]) => l[0][0] > 7.5 && l[0][0] < 12));
+});
+
+test("a street on the border of two maps is taken from the one that holds more of it", () => {
+  const p = { lat: 1, lon: 1 }, west = [{ id: 1, geometry: [p, p, null] }, { id: 2, geometry: [p, p] }], east = [{ id: 1, geometry: [p, p, p] }, { id: 3, geometry: [null, p] }];
+  assert.deepEqual(together([west, east]).map((w) => [w.id, w.geometry.filter(Boolean).length]), [[1, 3], [2, 2], [3, 1]]);
 });
 
 test("a width in feet isn't read as meters", () => {
