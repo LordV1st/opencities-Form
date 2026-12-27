@@ -66,6 +66,8 @@ Impressum und Datenschutzhinweis sind sorgfältig vorbereitete Entwürfe und kei
 | `seite/listen.js` | Welche Arten von Orten eine eigene Liste haben, etwa „Apotheken“ |
 | `seite/ziele.js` | Die Ziele in der Liste, ihre Gruppe und ihr Blickwinkel |
 | `korrekturen.json` | Was auf der Karte nicht mehr stimmt: `geschlossen` nimmt ein Geschäft aus der Suche und sein Schild aus der Karte, `umbenannt` gibt ihm seinen neuen Namen, `umgezogen` nimmt einem Haus den alten Namen und zeigt in der Suche das neue, `hinweise` zeigt einen Hinweis an einem Gebäude und in der Suche. `korrigieren.mjs` wendet die Datei an. Jeder Eintrag braucht eine Quelle und das Datum. Sagt OpenStreetMap es auch, kann er wieder weg |
+| `baualter.json`, `baualter.mjs` | Alter der Wohnhäuser je 100-m-Feld aus dem Zensus 2022. Der Befehl schreibt die Datei neu, wie steht oben im Skript. Er nimmt auch die Felder in Oelde und bis 500 m um die Stadtgrenze mit, die erst eine Karte mit größerem `reach` zeigt. Die Daten gehören nur zu dieser Seite, OpenCities selbst zeigt keine solchen Angaben |
+| `seite/alter.js` | Welche Zeit einem Feld die Farbe gibt, und die Farben selbst |
 | `seite/suche.js` | Wie die Suche Namen vergleicht |
 | `seite/ortung.js` | Liest Standort und Kompass des Handys. Beides bleibt auf dem Gerät |
 | `seite/impressum.html`, `datenschutz.html`, `quellen.html` | Die Texte. Angaben in doppelten Klammern füllt `bauen.mjs` |
@@ -85,11 +87,12 @@ Neue Informationen bekommen keinen eigenen Knopf, sondern eine Kachel unter „T
 | `id`, `name`, `short`, `line` | `id` steht auch im Link `#thema=wind`. `short` hat höchstens acht Zeichen und steht auf dem Knopf unter der Suche, `line` in der Kachel am Computer |
 | `group`, `icon`, `color` | Gruppe aus `GROUPS`, Symbol und Farbe der Kachel. Ein weißes Symbol muss darauf gut zu sehen sein |
 | `words` | Andere Wörter, unter denen die Suche das Thema findet |
-| `layer` | Der Teil der Karte, der dafür geladen sein muss, wie ihn `onLayer` nennt |
-| `on(city)`, `off(city)` | Ein- und ausschalten. `off` nimmt alles wieder von der Karte |
+| `layer` | Der Teil der Karte, der dafür geladen sein muss, wie ihn `onLayer` nennt, oder `city`, wenn die Karte selbst reicht |
+| `on(city)`, `off(city)` | Ein- und ausschalten. `on` darf Daten nachladen und gibt dann ein Promise zurück. `off` nimmt alles wieder von der Karte |
 | `near(view, city)` | Wie gut das Thema zum Ausschnitt passt. Ab 0,5 erscheint es als Vorschlag unter der Suche, höchstens drei auf einmal |
-| `panel(city, { refresh, next })` | Der Inhalt des Blatts: `text`, `choices`, `buttons`, `legend` (Farbe, Name, Wert), `note` |
-| `card(thing)` | Die Infokarte zu etwas Angetipptem: `name`, `rows` aus Bezeichnung und Wert, `note` |
+| `panel(city, { refresh, next })` | Der Inhalt des Blatts: `text`, `choices`, `buttons`, `swatches` (kleine Knöpfe mit einer Farbe, fünf in einer Reihe), `legend` (Farbe, Name, Wert), `note` |
+| `card(thing)` | Die Infokarte zu etwas Angetipptem: `name`, `rows` aus Bezeichnung und Wert, `bars` (Name, Zahl, Farbe) für einen Vergleich, `note` |
+| `find(i)`, `free(city)` | Nur für Themen aus Flächen (`city.areas`): die angetippte Fläche und das Aufheben ihrer Auswahl |
 | `next(city, from)`, `more` | Freiwillig: der Weg zum nächsten Windrad und die Beschriftung dafür |
 
 `node eigene-seite/bauen.mjs --ausblick` zeigt zusätzlich die Themen, die noch in Arbeit sind (`SOON` in `themen.js`). Für die öffentliche Seite bleibt das weg.

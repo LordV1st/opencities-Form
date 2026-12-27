@@ -95,7 +95,7 @@
   <div id="page"></div>
 </section>
 
-<p id="credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap-Mitwirkende</a> · Geobasis NRW<span class="less"> u. a.</span><span class="more"> · LWK NRW · Straßen.NRW · BNetzA · DELFI e. V. · <a href="https://opencities.dev" target="_blank" rel="noopener">OpenCities</a></span> · <a href="./quellen">Alle Quellen</a> · <a href="./impressum">Impressum</a> · <a href="./datenschutz">Datenschutz</a></p>
+<p id="credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap-Mitwirkende</a> · Geobasis NRW<span class="less"> u. a.</span><span class="more"> · LWK NRW · Straßen.NRW · BNetzA · DELFI e. V. · Zensus 2022 · <a href="https://opencities.dev" target="_blank" rel="noopener">OpenCities</a></span> · <a href="./quellen">Alle Quellen</a> · <a href="./impressum">Impressum</a> · <a href="./datenschutz">Datenschutz</a></p>
 
 <dialog id="help" aria-labelledby="help-h">
   <div class="sheet">
@@ -126,6 +126,10 @@
   </div>
 </dialog>
 <!-- Where the data of each theme comes from. The sheet of the theme shows it. -->
+<template id="about-age">
+  <p>Jedes farbige Feld ist 100 mal 100 Meter groß und zeigt, aus welcher Zeit dort die meisten Häuser mit Wohnungen sind. Über das einzelne Haus sagt die Farbe nichts.</p>
+  <p>Die Zahlen stammen aus dem Zensus 2022 der Statistischen Ämter des Bundes und der Länder, Stichtag 15. Mai 2022. Was danach gebaut wurde, fehlt, ebenso Häuser ohne Wohnung. Bei Umbauten gilt das ursprüngliche Baujahr. Damit niemand auf einzelne Häuser schließen kann, haben die Ämter kleine Zahlen leicht verändert. Deshalb passt die Summe nicht immer, und in grauen Feldern ist kein Alter angegeben.</p>
+</template>
 <template id="about-bus">
     <p>Die Busse und die Züge der Linien RE 6 und RB 69 fahren nach dem Fahrplan von {{FAHRPLANTAG}}, und zwar jeden Tag gleich. Echtzeit, Verspätungen, Ferien und Wochenenden sind nicht enthalten. Nachts zeigt die Karte Fahrten vom Tag. Züge ohne Halt in Oelde fehlen. Für echte Fahrten bitte die <a href="https://www.rvm-online.de/" target="_blank" rel="noopener">Auskunft der RVM</a> oder für Züge die <a href="https://www.bahn.de/" target="_blank" rel="noopener">Auskunft der Bahn</a> nutzen.</p>
 </template>

@@ -357,6 +357,26 @@ if (what !== "quer") {
   await shot("verkehr");
   const [night, noon] = await page.evaluate(async () => { const many = []; for (const h of [3, 12]) { window.oelde.trafficAt(h * 3600); for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame); many.push(window.oelde.trafficAt().vehicles); } return many; });
   expect(noon > 700 && night > 50 && night < noon / 3, `${noon} vehicles drive at noon and ${night} at night`);
+  // How old the homes are: the squares lie over the city, a tap opens one, and a time shows only its own.
+  await page.evaluate(() => { window.oelde.select(null); window.oelde.setCamera({ at: [51.8225, 8.1535], facing: 0, distance: 420, rise: 1.2, lift: 0 }); });
+  await theme("Alter der Häuser");
+  const areas = (ok, text) => page.waitForFunction(ok, null, { timeout: 60_000 }).catch(() => wrong.push(text));
+  await areas(() => window.oelde.areaStatus()?.on === 1, "The squares with the age of the homes don't appear");
+  expect(await page.evaluate(() => window.oelde.fields().season === null), "The crops stay under the squares with the age of the homes");
+  expect(await page.evaluate(() => [...document.querySelectorAll("#page .swatches button")].every((b) => b.offsetHeight >= 44 && b.scrollWidth <= b.offsetWidth)), "The times don't fit on their buttons");
+  await wait(5000);
+  await shot("alter");
+  await page.evaluate(() => window.oelde.tap(0, 0));
+  await areas(() => document.querySelectorAll("#sheet.card .bars li").length > 0, "A tap on a square doesn't say how old its homes are");
+  expect(/^(Meist|Aus vielen)/.test(await page.textContent("#title")) && /Etwa \d+ Wohnhäuser/.test(await page.textContent("#page")), "The card of a square has the wrong words");
+  await wait(2000);
+  await shot("alter-feld");
+  await press("#back");
+  const alone = await page.evaluate(() => { document.querySelector("#page .swatches button:nth-child(5)").click(); return new Promise((done) => setTimeout(() => done(window.oelde.areaStatus().layers), 1500)); });
+  expect(alone === 1, `One time alone shows ${alone} colors`);
+  expect(/1970er Jahren/.test(await page.textContent("#page")), "The theme doesn't name the time someone chose");
+  await press("#chips .on button + button");
+  await areas(() => window.oelde.areaStatus().on === 0 && window.oelde.fields().season !== null, "The squares stay after their theme is off, or the crops don't come back");
   // One theme takes the place of the other, and a turbine opens its card.
   await theme("Felder");
   expect(await page.locator("#page .legend li").count() > 5, "The theme of the fields lists no crops");

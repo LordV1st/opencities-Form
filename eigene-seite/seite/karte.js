@@ -2,11 +2,12 @@
 // asks no other site for anything. The privacy page says so, so keep it true.
 import { mountCity } from "opencities/engine";
 import { $, badge, farOf, icon, make, number } from "./bau.js";
-import { buttons, rows, sheet, wide } from "./blatt.js";
+import { bars, buttons, rows, sheet, wide } from "./blatt.js";
 import { LISTS } from "./listen.js";
 import { SIGHTS } from "./ziele.js";
 import { search } from "./suche.js";
 import { GROUPS, MENU, THEMES, fitting } from "./themen.js";
+import { age } from "./themen/age.js";
 import { felder } from "./themen/felder.js";
 import { solar } from "./themen/solar.js";
 import { wind } from "./themen/wind.js";
@@ -43,11 +44,11 @@ const hint = (text, long = 0) => { clearTimeout(hinted); $("hint").textContent =
 const canDraw = () => { try { const gl = document.createElement("canvas").getContext("webgl2"); gl?.getExtension("WEBGL_lose_context")?.loseContext(); return Boolean(gl); } catch { return false; } };
 
 // What stands there. Every card has the same shape: a name, a notice if something changed, rows of a label and a value, a note and a link.
-/** `theme` puts its sign on the card, and `more` is a row of buttons below, such as for the next one of its kind. */
-const inform = ({ name, notice, what = "", rows: list = [], link, theme, more = [] }) => {
-  sheet.push({ id: "card", card: true, gone: () => city?.select(null), title: name, theme, tab: theme ? "themen" : "orte", body: () => [
+/** `theme` puts its sign on the card, `bars` compares numbers by their length, and `more` is a row of buttons below, such as for the next one of its kind. */
+const inform = ({ name, notice, what = "", rows: list = [], bars: many = [], link, theme, more = [] }) => {
+  sheet.push({ id: "card", card: true, gone: () => { city?.select(null); theme?.free?.(city); }, title: name, theme, tab: theme ? "themen" : "orte", body: () => [
     ...(notice || what ? [make("p", "", { className: "what" })].map((p) => { p.append(...(notice ? [make("strong", notice)] : []), what); return p; }) : []),
-    ...(list.length ? [rows(list)] : []),
+    ...(list.length ? [rows(list)] : []), ...(many.length ? [bars(many)] : []),
     ...(/^https?:/.test(link ?? "") ? [make("p", "", { className: "link" })].map((p) => { p.append(make("a", "Mehr dazu", { href: link, target: "_blank", rel: "noopener" })); return p; }) : []),
     ...(more.length ? [buttons(more)] : []),
   ] });
@@ -73,7 +74,11 @@ let active = null;
 const ORTE = { id: "orte", tab: "orte", title: "Orte" }, THEMEN = { id: "themen", tab: "themen", title: "Themen" }, MEHR = { id: "mehr", tab: "mehr", title: "Mehr" };
 const showTheme = (theme) => {
   if (!city || !ready.has(theme.id)) return toast("Dieses Thema lädt noch. Bitte gleich noch einmal versuchen.");
-  if (active !== theme) { leaveTheme(); active = theme; theme.on(city); }
+  if (active !== theme) {
+    leaveTheme(); active = theme;
+    // Some themes fetch their numbers only now.
+    Promise.resolve(theme.on(city)).catch((error) => { console.error(error); if (active === theme) leaveTheme(); toast("Dieses Thema konnte nicht geladen werden. Bitte noch einmal versuchen."); });
+  }
   sheet.open(THEMEN, panelOf(theme));
   showChips();
 };
@@ -90,7 +95,7 @@ const leaveTheme = () => {
 const nextOf = (theme) => { const { pose, choose } = theme.next(city, farFrom); glide(raised(pose)); mark(-1); choose(); };
 /** The page of a theme. It says the same things in the same order for every theme: what it is, choices, what the colors mean, and where the data comes from. */
 const panelOf = (theme) => ({ id: theme.id, tab: "themen", title: theme.name, theme, body: () => {
-  const { text, choices, legend = [], buttons: more = [], note } = theme.panel(city, { refresh: () => sheet.fresh(theme.id), next: () => nextOf(theme) }), about = $(`about-${theme.id}`);
+  const { text, choices, swatches, legend = [], buttons: more = [], note } = theme.panel(city, { refresh: () => sheet.fresh(theme.id), next: () => nextOf(theme) }), about = $(`about-${theme.id}`);
   const list = make("ul", "", { className: "legend" });
   for (const { color, mark: sign, name, value, press, pressed } of legend) {
     const li = make("li"), row = press ? make("button", "", { onclick: press }) : li, dot = sign ?? make("i");
@@ -99,15 +104,17 @@ const panelOf = (theme) => ({ id: theme.id, tab: "themen", title: theme.name, th
     if (press) { row.setAttribute("aria-pressed", pressed); li.append(row); }
     list.append(li);
   }
+  const times = make("div", "", { className: "swatches" });
+  for (const { color, name, title, press, pressed } of swatches ?? []) { const b = make(press ? "button" : "span", name, { onclick: press, title }), dot = make("i"); dot.style.background = color; b.prepend(dot); b.setAttribute("aria-label", title); if (press) b.setAttribute("aria-pressed", pressed); times.append(b); }
   const data = make("details");
   if (about) data.append(make("summary", "Daten und Genauigkeit"), about.content.cloneNode(true));
-  return [...(text ? [make("p", text)] : []), ...(choices ? [buttons(choices)] : []), ...(more.length ? [buttons(more)] : []), ...(legend.length ? [list] : []), ...(note ? [make("p", note, { className: "note" })] : []), ...(about ? [data] : [])];
+  return [...(text ? [make("p", text)] : []), ...(choices ? [buttons(choices)] : []), ...(swatches ? [times] : []), ...(more.length ? [buttons(more)] : []), ...(legend.length ? [list] : []), ...(note ? [make("p", note, { className: "note" })] : []), ...(about ? [data] : [])];
 } });
 /** Someone tapped something of a theme on the map, or let go of it. */
 const tapped = (theme) => (thing) => {
   if (!thing) return quiet();
-  const { name, rows: list, note } = theme.card(thing);
-  inform({ name, rows: list, what: note, theme, more: active === theme && theme.next ? [{ name: theme.more, press: () => nextOf(theme) }] : [] });
+  const { name, rows: list, bars: many, note } = theme.card(thing);
+  inform({ name, rows: list, bars: many, what: note, theme, more: active === theme && theme.next ? [{ name: theme.more, press: () => nextOf(theme) }] : [] });
 };
 THEMEN.body = () => [make("p", "Das nächste Thema löst das vorige ab.", { className: "note" }), ...GROUPS.flatMap(([group, title]) => {
   const own = MENU.filter((t) => t.group === group), grid = make("div", "", { className: "tiles" });
@@ -168,7 +175,7 @@ const judge = async () => {
 setInterval(judge, 700);
 
 /** Closes what belongs to the spot people were looking at: its card, its name on the map and the word in the search. */
-const clear = () => { quiet(); $("q").value = ""; city.select(null); city.point(null); if (active) active.on(city); if (active?.id !== "bus") city.busLines(false); };
+const clear = () => { quiet(); $("q").value = ""; city.select(null); city.point(null); if (active) { active.free?.(city); active.on(city); } if (active?.id !== "bus") city.busLines(false); };
 
 // Glides from the current view to another. A drag on the map takes over.
 const HIGH = 40, poseOf = ([lat, lon, facing, distance, rise, lift = HIGH]) => ({ at: [lat, lon], facing, distance, rise, lift });
@@ -483,11 +490,12 @@ else {
   const first = linked();
   mountCity("#city", {
     place: PLACE, base: "places", label: "3D-Karte von Oelde. Pfeiltasten verschieben, mit Umschalt drehen und neigen, Plus und Minus zoomen.",
-    ownCredit: true, busNote: "Beispielfahrplan, keine Echtzeit", camera: first?.pose, onPick: picked, onField: tapped(felder), onTurbine: tapped(wind), onSolar: tapped(solar), onStreet, onError: failed,
+    ownCredit: true, busNote: "Beispielfahrplan, keine Echtzeit", camera: first?.pose, onPick: picked, onField: tapped(felder), onTurbine: tapped(wind), onSolar: tapped(solar), onStreet, onArea: async (i) => tapped(age)(i === null ? null : await age.find(i)), onError: failed,
     onBuses: () => arrived("buses"), onLayer: arrived,
     onReady: (view) => {
       city = window.oelde = view;
       say();
+      arrived("city");
       $("poster").classList.add("gone");
       for (const b of [$("go"), $("q")]) b.disabled = false;
       if (first?.i >= 0) { bound = { turn: flight, pose: first.pose }; introduce(first.i); }

@@ -4,7 +4,7 @@
 // A page of the sheet is { id, tab, title, theme, card, gone, body }: `tab` is the button of the menu it belongs to, `theme`
 // gives it a colored sign, `card` marks what belongs to something on the map, `gone` lets go of that once people close the
 // card, and `body` makes its content anew each time.
-import { $, badge, make } from "./bau.js";
+import { $, badge, make, number } from "./bau.js";
 
 /** The same widths as in karte.css. */
 export const wide = matchMedia("(min-width:900px),(orientation:landscape) and (max-height:520px) and (min-width:560px)");
@@ -68,5 +68,7 @@ addEventListener("pointercancel", () => { from = null; });
 
 /** What a card says, one under the other: a label and its value. */
 export const rows = (list) => { const dl = make("dl", "", { className: "rows" }); for (const [label, value] of list) dl.append(make("dt", label), make("dd", value)); return dl; };
+/** Numbers beside each other: a name, a bar as long as the number and the number itself. */
+export const bars = (list) => { const box = make("ul", "", { className: "bars" }), most = Math.max(...list.map((b) => b.value)); for (const { name, value, color } of list) { const li = make("li"), bar = make("b"); bar.style.cssText = `width:${(value / most) * 100}%;background:${color}`; li.append(make("span", name), bar, make("small", number(value))); box.append(li); } return box; };
 /** A row of buttons of the same width. */
 export const buttons = (list) => { const box = make("div", "", { className: "pair" }); for (const { name, press, pressed } of list) { const b = make("button", name, { onclick: press }); if (pressed !== undefined) b.setAttribute("aria-pressed", pressed); box.append(b); } return box; };

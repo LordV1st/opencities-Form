@@ -1,0 +1,44 @@
+import { number } from "../bau.js";
+import { squaresOf, TIMES, titleOf, UNKNOWN } from "../alter.js";
+
+let squares = null, /** The one time that is on the map, or null for all of them. */ era = null, /** The season of the fields before. */ grew = null, on = false;
+// `bauen.mjs` puts the map's center and reach into KARTE.
+const wanted = () => (squares ??= import("../../baualter.json").then(({ default: file }) => squaresOf(file, KARTE), (error) => { squares = null; throw error; }));
+const lay = async (city) => {
+  const all = await wanted();
+  if (on) await city.areas({ list: all.map(({ ring, time }) => ({ ring, color: TIMES[time]?.color ?? UNKNOWN, much: time < 0 ? (era === null ? 0.45 : 0) : era === null || time === era ? 0.66 : 0 })), choose: null });
+};
+
+/** How old the homes are, in squares of 100 meters. A color holds for the square and never for a single house. */
+export const age = {
+  id: "age", name: "Alter der Häuser", short: "Alter", group: "stadt", icon: "i-house", color: "#9a4f24",
+  line: "Aus welcher Zeit die Häuser sind", words: ["Baujahr", "Baualter", "Altbau", "Neubau", "Wohnhäuser", "Zensus"], layer: "city",
+  async on(city) {
+    if (on) return;
+    on = true;
+    // Ripe fields are as yellow as the squares of the newest homes, so the plain photo stands there meanwhile.
+    if ((grew = city.fields()?.season ?? null)) city.fields(null);
+    await lay(city);
+  },
+  off(city) { on = false; era = null; void city.areas({ list: null }); if (grew) city.fields(grew); grew = null; },
+  near: ({ within, distance }) => (distance > 300 && distance < 5000 ? within("Straße") / 24 : 0),
+  panel: (city, { refresh }) => ({
+    text: era === null ? "Die Farbe zeigt, aus welcher Zeit die meisten Wohnhäuser in einem Feld von 100 mal 100 Metern sind, nicht jedes einzelne." : `Zu sehen sind nur Felder, in denen die meisten Wohnhäuser ${TIMES[era].from} sind. Noch einmal antippen zeigt alle Zeiten.`,
+    swatches: [
+      ...TIMES.map(({ label, name, color }, k) => ({ color, name: label, title: name, pressed: era === k, press: () => { era = era === k ? null : k; void lay(city); refresh(); } })),
+      { color: UNKNOWN, name: "k. A.", title: "Grau: keine Angabe" },
+    ],
+    note: "Eine Zeit antippen zeigt nur ihre Felder. Ein Feld auf der Karte antippen zeigt mehr.",
+  }),
+  /** The page only gets the place of a square in the list. */
+  find: async (i) => (await wanted())[i],
+  /** Takes the white frame off the square again. */
+  free: (city) => void city.areas({ choose: null }),
+  card({ homes, times, ...square }) {
+    const rest = Math.max(0, homes - times.reduce((sum, n) => sum + n, 0));
+    return {
+      name: titleOf(square), note: `Etwa ${number(homes)} Wohnhäuser in diesem Feld, Stand Mai 2022`,
+      bars: rest < homes ? [...times.map((n, k) => ({ name: TIMES[k].short, value: n, color: TIMES[k].color })), { name: "ohne Angabe", value: rest, color: UNKNOWN }].filter((b) => b.value) : [],
+    };
+  },
+};

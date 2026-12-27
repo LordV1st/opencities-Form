@@ -1,5 +1,6 @@
 // The themes that people can lay over the map, in the order of the menu. Only one is on at a time, so that colors, dots and
 // the legend always belong together. README.md says what a theme needs, under "Ein neues Thema".
+import { age } from "./themen/age.js";
 import { bus } from "./themen/bus.js";
 import { felder } from "./themen/felder.js";
 import { solar } from "./themen/solar.js";
@@ -11,10 +12,9 @@ const SOON = [
   { id: "tours", name: "Rad und Wandern", group: "unterwegs", icon: "i-bike", color: "#2e7d32" },
   { id: "charge", name: "Ladesäulen", group: "unterwegs", icon: "i-plug", color: "#00797a" },
   { id: "a2", name: "Autobahn A2", group: "unterwegs", icon: "i-road", color: "#1d4fa0" },
-  { id: "age", name: "Alter der Häuser", group: "stadt", icon: "i-house", color: "#9a4f24" },
   { id: "grenze", name: "Stadtgrenze", group: "stadt", icon: "i-border", color: "#7a3350" },
 ].map((t) => ({ ...t, soon: true }));
-export const THEMES = [bus, wind, solar, felder];
+export const THEMES = [bus, wind, solar, felder, age];
 export const MENU = AUSBLICK ? [...THEMES, ...SOON] : THEMES;
 
 /** The themes that fit what the map shows right now, in the order of the menu, so that a button doesn't jump when the view moves a little. */
