@@ -83,6 +83,7 @@ OpenCities takes no side on which country a place belongs to. The same rule hold
 | `npm run walls -- places/de/oelde` | Put the wall colors of a place's `walls.json` on the map. Optional. `npm run new` does it too. See "Real wall colors" in `BUILDING.md` |
 | `npm run water -- places/de/oelde --extract map.osm.pbf` | Read a place's streams, ditches, ponds and lakes, with beds and banks from a public laser scan. Optional, and only where the scan has 1 meter detail. Run it again after `npm run new` or `npm run measure`. See "Streams and lakes with real beds" in `BUILDING.md` |
 | `npm run relief -- places/de/oelde` | Make a place's ground finer, down to a height every 2 m, from a public laser scan. Optional, and only where the scan has 1 meter detail. Run it last, after everything that changes the ground. See "Finer ground from a laser scan" in `BUILDING.md` |
+| `npm run apart -- places/de/oelde` | Keep a place in parts: its 3D models and `extras` stay in files of their own and go on the map when the site is built. Optional. Run it again after a merge brought models back into `scene.json`. See "Add a sign, a bench or a fence" |
 | `npm run paving -- places/de/oelde --extract map.osm.pbf` | Read a place's streets, paths and road markings, which are painted over the sharp ground. Optional, and only seen with sharp ground. Add `--land` with the streets of a land register for their real edges, and `--photos` with the tiles of `npm run ground` to read the painted lines from them. See "Streets on the sharp ground" in `BUILDING.md` |
 | `npm run traffic -- places/de/oelde` | Lay public traffic counts on a place's main streets, from `traffic-counts.json`. Optional, and only in Oelde so far. Run it again after `npm run roads`. See "How many cars drive where" in `BUILDING.md` |
 | `npm run things -- places/de/oelde --extract map.osm.pbf` | Read a place's street lamps, benches, bins, letter boxes, bollards and signs, and where cars park. Optional, and only for Germany so far. See "Lamps, benches, signs and parking lots" in `BUILDING.md` |
@@ -108,6 +109,7 @@ OpenCities takes no side on which country a place belongs to. The same rule hold
 | `places/<country>/<place>/businesses/<name>.json` | **Contributed businesses** |
 | `places/<country>/<place>/bridges/<name>.json` | **Contributed bridges** |
 | `places/<country>/<place>/models/<name>.json` | **Contributed 3D models** |
+| `places/<country>/<place>/extras/<name>.json` | **Contributed small things at one spot**, such as signs, benches, fences and trees, in places kept in parts. See "Add a sign, a bench or a fence" |
 | `places/<country>/<place>/road-facts.json` | What OpenStreetMap says about each street in `scene.json`: its name, which way traffic goes, lanes, speed limit, sidewalks and bike lanes. Made by a command. To correct one, fix it on OpenStreetMap and run the command again. See "What the map says about a street" in `BUILDING.md` |
 | `places/<country>/<place>/street.json` | Shops and raised buildings for street level. Made by a command, so never edit it by hand |
 | `places/<country>/<place>/about.json` | What the building panel says besides `facts.json`: addresses, opening hours, websites and official records from OpenStreetMap and Wikidata. Made by a command. See "What a building's page says" |
@@ -148,6 +150,7 @@ OpenCities takes no side on which country a place belongs to. The same rule hold
 | `packages/opencities/src/engine/solar.ts`, `solar-*.ts` | Solar panels on roofs and in fields. `solar-shapes.ts` holds how they are mounted and `solar-shaders.ts` how a module looks. Loaded only in places with a `solar.json` |
 | `packages/opencities/src/engine/floors.ts`, `floor-shader.ts`, `floors/` | The ground around someone who walks: asphalt, paving stones, setts, gravel and grass from scans, with curbs and lines from `paving.json`. `site/scripts/art/floors.mjs` packs the scans into `floors/`. Loaded only close to the ground, in places with sharp ground and a `paving.json` |
 | `packages/opencities/src/engine/street-things.ts`, `street-thing-*.ts`, `street-signs.ts`, `parking.ts` | Lamps, benches and signs beside the streets, and the lines between parked cars. `street-signs.ts` draws every sign, so a new one goes there. Loaded only in places with a `street-things.json` or `parking.json` |
+| `packages/opencities/src/builder/apart.mjs`, `extras.mjs`, `engine/fences.ts` | Places kept in parts: `apart.mjs` puts the models on the map when the site is built, `extras.mjs` the small things, and `fences.ts` lists the kinds of fences. `sceneIn` gives the whole map of any place, so use it instead of reading `scene.json` when you need the models too |
 | `packages/opencities/src/engine/overlay.ts` | Colored areas over the whole city, for a page that shows what holds for an area and not for one building, such as numbers from a census. The page gives the areas to `city.areas()` and hears taps in `onArea`. Loaded only when a page asks for it |
 | `packages/opencities/src/engine/trails.ts`, `trail-shaders.ts` | Routes for cycling and walking on the ground, side by side where they share a street, and the signs of numbered junctions. Loaded only in places with a `trails.json` |
 | `packages/opencities/src/engine/charging.ts`, `charging-*.ts` | Charging stations with lights that say free or taken. `charging-models.ts` holds the shape of each make, `charging-kit.ts` the parts they are made of, and `charging-shapes.ts` typical posts for the others. Loaded only in places with a `charging.json` |
@@ -306,6 +309,38 @@ A place with a `rails.json` has tracks with their beds, slopes, bridges, wires a
 - **More than tracks:** `places/de/oelde` also draws masts with their wires, signals, bridges, platforms, roofs, stairs and signs. They are `shapes` made of a few kinds of parts, and `things` says where each stands. `engine/rail-parts.ts` describes the form, and `site/scripts/art/rail-kit.mjs` writes it. `floors` says where people can walk, and a track of kind 3 is rusty and unused.
 - **Trains up close:** a car can name `shapes` in `near`, which are drawn instead of its plain form within about 400 meters, with every window, seat and wheel. `leaves` are its doors, and they slide open while the train stands at a stop. The third number of a stop says on which side: 1 for the left and -1 for the right. `site/scripts/art/oelde-wagons.mjs` draws the two trains of Oelde and has ready parts for others, such as bogies, bows, windows and round fronts.
 - **Trains by the clock:** with a `timeZone` and a `period` of 86400, trips start at real times of the day, as in Oelde. `service` says from when to when trains run, so that people who come at night see some too.
+
+## Add a sign, a bench or a fence
+
+For small things at one spot, such as a playground or a school yard. It works in places that are **kept in parts**, which have `apart` in `place.json`. So far that is `places/de/oelde`. Any place can become one with `npm run apart -- places/us/boston`, if all its models have files in `models/`.
+
+Write `extras/<name>.json`, one file for each spot. Everything is in latitude and longitude, and every list is optional:
+
+```json
+{
+  "id": "example-playground",
+  "name": "Example playground",
+  "by": "your-github-username",
+  "checked": "2026-12-28",
+  "notes": "Seen in an own photo of December 2026. The height of the fence is estimated.",
+  "signs": [{ "at": [51.81973, 8.14345], "facing": 180, "plates": ["250", "1020-30"] }],
+  "benches": [{ "at": [51.81978, 8.14338], "facing": 180 }],
+  "fences": [{ "line": [[51.81975, 8.14315], [51.81975, 8.14365]], "kind": "wires", "tall": 1.2 }],
+  "trees": [{ "at": [51.81998, 8.14325], "tall": 5, "shape": "oval" }],
+  "clear": { "trees": [[[51.8196, 8.1430], [51.8196, 8.1439], [51.8201, 8.1439]]] },
+  "find": { "kind": "Spielplatz", "at": [51.8199, 8.14338] }
+}
+```
+
+- **Things:** `signs`, `benches`, `tables`, `bins`, `lamps`, `letters`, `bollards` and `boards`. `facing` is the compass direction that they look at. The `plates` of a sign go from top to bottom, and `SIGNS` in `engine/street-signs.ts` lists those that can be drawn.
+- **Fences** are `wires` (steel mats), `boards` or `rails`, along a `line` of two or more spots. People can't walk through them.
+- **Trees** can have a `shape` from `engine/tree-shapes.mjs`. A tree that stands within `near` meters already, usually 1, only gets the shape.
+- **`ground`** raises or lowers the ground `by` some meters inside an `outline`, or makes it `level`. The change ends softly `over` some meters around it, usually 2. The ground has a height every 2 meters there.
+- **`clear`** takes away `trees` or `things` inside outlines, for example where a new building stands on old data.
+- **`credit`** lists sources that `sources` in `place.json` doesn't have yet, in the same form.
+- `find` lets people search for the spot on Oelde's own page. `eigene-seite/README.md` has the short way to check and pack such a small change.
+- Name your `sources`, or say in `notes` which photo or visit shows it. Add only what is really there.
+- Something bigger, such as a climbing frame, is a 3D model. In a place kept in parts, `npm run landmark` writes only the model's own files.
 
 ## Add a business
 

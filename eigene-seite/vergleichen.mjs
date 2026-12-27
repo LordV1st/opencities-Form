@@ -171,7 +171,7 @@ export function writeParcel(after, folder, { files: [a, b], steps: { fresh, rena
   put("stand.json", `${JSON.stringify({ from: sumOf(a), to: sumOf(b), files: b.size, fresh: fresh.length, renamed: renamed.length, gone: gone.length, check: full.length ? "voll" : "kurz", why: full, areas, notes, ...more }, null, 2)}\n`);
   put("LIESMICH.txt", `Änderungspaket für die Seite „Oelde erkunden“
 
-Es enthält nur, was gegenüber der vorigen Fassung neu ist. Ein Skript ist nicht dabei.
+Es enthält nur, was gegenüber der vorigen Fassung neu ist. Ein Skript ist nicht dabei.${more.draft ? "\n\nENTWURF: Angaben in betreiber.json fehlen. Dieses Paket darf nicht öffentlich werden." : ""}
 
 1. Prüfen, dass die vorige Fassung stimmt. In ihrem Ordner muss
    find . -type f | LC_ALL=C sort | tr '\\n' '\\0' | xargs -0 shasum -a 256 | shasum -a 256

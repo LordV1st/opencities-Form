@@ -903,6 +903,7 @@ Watch the drive from behind the car as well. The scenery can change hands before
 
 - **Don't rebuild Chicago, San Francisco, Scottsdale, Vancouver or Washington with `npm run new`.** Their scan detail would be replaced by estimates, so the command refuses.
 - **Don't edit `scene.json` by hand.** Put improvements in `buildings/`, which survives a rebuild.
+- **Don't let many people change one file.** `scene.json` is a single line, so any two branches that change it collide. A place where several people work at once can be kept in parts, with `npm run apart`. Its models and small things then stay in files of their own until the site is built. See `places/de/oelde/LESSONS.md`.
 - **Don't hide a guess.** Say what you estimated in `notes`. An honest gap is better than a confident mistake.
 - **Don't trace Google, Apple or Bing,** even to check a shape. It would put the whole project's license at risk.
 
