@@ -1,0 +1,58 @@
+// The wind turbines of a place, as their owners report them to Germany's register of power plants, the Marktstammdatenregister.
+// It gives the spot, the type, the height of the hub, the rotor, the power and the day each one started, also for turbines that aren't built yet.
+// Names in the register can be those of private people, so none is read. Only Germany so far.
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { METERS } from "./geo.mjs";
+import { getJson } from "./net.mjs";
+
+const REGISTER = "https://www.marktstammdatenregister.de/MaStR/Einheit/EinheitJson/GetErweiterteOeffentlicheEinheitStromerzeugung", WIND = "Energieträger~eq~'2497'";
+export const TURBINE_SOURCE = { name: "Marktstammdatenregister, Bundesnetzagentur", license: "Datenlizenz Deutschland Namensnennung 2.0", url: "https://www.marktstammdatenregister.de/MaStR/Einheit/Einheiten/OeffentlicheEinheitenuebersicht", used: "Wind turbines, built and planned" };
+
+/** Makers as people know them. The register has their full company names, some of a later owner. */
+const MAKERS = [[/enercon/i, "Enercon"], [/vestas/i, "Vestas"], [/tacke/i, "Tacke"], [/^ge |general electric/i, "GE"], [/neg micon/i, "NEG Micon"], [/siemens gamesa/i, "Siemens Gamesa"], [/siemens/i, "Siemens"], [/senvion|repower/i, "Senvion"], [/^an wind/i, "AN"], [/hsw|husumer/i, "HSW"], [/nordex/i, "Nordex"]];
+/** The everyday name of a type, such as "Enercon E-115" or "Nordex N163", without the maker twice, the power or the height of the tower. An entry without either has null there. */
+export function modelOf(maker, type) {
+  const own = (type ?? "").replace(/\s*\/?\s*(TCS\s?\d+|NH\s?\d+|[\d.,]+\s?kW)\b/gi, "").replace(/ (6\.X|EP\d( E\d)?( R\d)?)$/i, "").replace(/^enercon-/i, "E-").replace(/^n[- ]?(\d)/i, "N$1").replace(/^nordex\s+/i, "").replace(/^n (\d)/i, "N$1").replace(/(\d)\/(\d\.X|\d(\.\d)?(-\d\.\d)?)$/i, "$1").trim();
+  const by = MAKERS.find(([look]) => look.test(maker))?.[1] ?? (maker ?? "").split(" ")[0];
+  // Two makers were bought by the one that the register names today.
+  if (/^südwind/i.test(own)) return own;
+  if (/^TW /.test(own)) return `Tacke ${own}`;
+  return own.toLowerCase().startsWith(by.toLowerCase()) ? own : `${by} ${own}`.trim();
+}
+const dayOf = (v) => (v ? new Date(Number(/\d+/.exec(v)[0]) + 12 * 36e5).toISOString().slice(0, 10) : undefined);
+
+/** The register's turbines as `turbines.json` holds them, the oldest first. `moved` gives the right spot of a turbine that the register has in the wrong place. */
+export function turbinesOf(units, moved, [lat0, lon0], reach) {
+  const wide = METERS * Math.cos((lat0 * Math.PI) / 180), out = [];
+  for (const u of units) {
+    const built = u.BetriebsStatusName === "In Betrieb", at = moved[u.MaStRNummer]?.at ?? [u.Breitengrad, u.Laengengrad], hub = u.NabenhoeheWindenergieanlage, rotor = u.RotordurchmesserWindenergieanlage;
+    // A toy on a roof, or an entry without its size, can't be drawn.
+    if ((!built && u.BetriebsStatusName !== "In Planung") || !(at[0] && at[1]) || !(hub >= 20) || !(rotor >= 10)) continue;
+    if (Math.max(Math.abs(at[0] - lat0) * METERS, Math.abs(at[1] - lon0) * wide) > reach) continue;
+    const model = modelOf(u.HerstellerWindenergieanlageBezeichnung, u.Typenbezeichnung);
+    out.push({ id: u.MaStRNummer, at: at.map((v) => Number(v.toFixed(6))), hub, rotor, ...(model && { model }), kw: u.Nettonennleistung, ...(built ? { since: dayOf(u.InbetriebnahmeDatum) } : { planned: dayOf(u.GeplantesInbetriebsnahmeDatum) ?? true }) });
+  }
+  return out.sort((a, b) => (a.since ?? "9").localeCompare(b.since ?? "9") || String(a.planned).localeCompare(String(b.planned)) || a.id.localeCompare(b.id));
+}
+
+const ask = async (filter) => {
+  const { Data, Total } = await getJson(`${REGISTER}?${new URLSearchParams({ page: "1", pageSize: "1000", filter })}`, { maxAge: 0 });
+  if (Total > Data.length) throw new Error("Too many turbines for one answer.");
+  return Data;
+};
+
+/** Writes `turbines.json` for a place in Germany. Corrections in `moved` stay when it runs again. */
+export async function addTurbines(folder, say) {
+  const file = join(folder, "place.json"), out = join(folder, "turbines.json"), place = JSON.parse(readFileSync(file, "utf8")), { center: [lat, lon], reach } = place;
+  if (place.country !== "Germany") throw new Error("This command reads the German register of power plants, so it only works for places there.");
+  const { moved = {} } = existsSync(out) ? JSON.parse(readFileSync(out, "utf8")) : {}, edge = reach * 1.05, high = edge / METERS, long = high / Math.cos((lat * Math.PI) / 180);
+  const between = (name, v, by) => `Koordinate: ${name} (WGS84)~gt~${(v - by).toFixed(4)}~and~Koordinate: ${name} (WGS84)~lt~${(v + by).toFixed(4)}`;
+  const units = await ask([WIND, between("Breitengrad", lat, high), between("Längengrad", lon, long)].join("~and~"));
+  for (const id of Object.keys(moved)) if (!units.some((u) => u.MaStRNummer === id)) units.push(...await ask(`MaStR-Nr. der Einheit~eq~'${id}'`));
+  const turbines = turbinesOf(units, moved, place.center, edge), built = turbines.filter((t) => t.since).length;
+  const row = (o) => `    ${JSON.stringify(o)}`;
+  writeFileSync(out, `{\n  "source": ${JSON.stringify(TURBINE_SOURCE.name)},\n  "license": ${JSON.stringify(TURBINE_SOURCE.license)},\n  "read": "${new Date().toISOString().slice(0, 10)}",\n  "moved": {\n${Object.entries(moved).map(([id, m]) => `    "${id}": ${JSON.stringify(m)}`).join(",\n")}\n  },\n  "turbines": [\n${turbines.map(row).join(",\n")}\n  ]\n}\n`);
+  if (!place.sources.some((s) => s.name === TURBINE_SOURCE.name)) { place.sources.push(TURBINE_SOURCE); writeFileSync(file, JSON.stringify(place, null, 2) + "\n"); }
+  say(`Wind turbines: ${built} at work and ${turbines.length - built} planned.`);
+}

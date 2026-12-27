@@ -4,6 +4,8 @@
 // opencities roads [folder]               read its roads again, with overpasses at their right heights
 // opencities street [folder]             read its shops and introductions again, for street level
 // opencities buses [folder]               read its bus stops, lines and timetable
+// opencities fields [folder]             read what grows on its fields
+// opencities turbines [folder]           read its wind turbines, built and planned
 // opencities landmark [folder] model.glb   put your own 3D model on the map, with full detail up close
 // opencities border [folder]             read the city's real border again
 // opencities elevation [folder]          work out how high above the sea its zero is
@@ -37,6 +39,8 @@ const HELP = `OpenCities: build our cities in 3D, together.
       --credit "DELFI e.V., gtfs.de"      Who made the timetable
       --license CC-BY-4.0                 Its license
       --small "^B"  --van "^T"            Which lines small buses and vans drive, by how their numbers begin
+  opencities fields places/de/oelde      Read its fields and what grows on them this year. Only in North Rhine-Westphalia so far
+  opencities turbines places/de/oelde    Read its wind turbines, built and planned. Only in Germany so far
   opencities about places/us/portland    Read what the building panel says: address, hours, record, website ("new" already does this)
       --extract city.osm.pbf              Read a downloaded map file instead of asking the free service
   opencities areas places/jp/tokyo        Find the neighborhood of each named building, where streets have no names ("new" already does this)
@@ -209,6 +213,8 @@ try {
   else if (command === "paving" && target) await (await import("../src/builder/paving.mjs")).addPaving(target.replace(/\/$/, ""), say, { extract: values.extract, land: values.land, tiles: values.photos });
   else if (command === "street" && target) await (await import("../src/builder/street.mjs")).addStreet(target.replace(/\/$/, ""), say, { extract: values.extract });
   else if (command === "buses" && target) await (await import("../src/builder/buses.mjs")).addBuses(target.replace(/\/$/, ""), say, { feed: values.gtfs, ...values });
+  else if (command === "fields" && target) await (await import("../src/builder/fields.mjs")).addFields(target.replace(/\/$/, ""), say);
+  else if (command === "turbines" && target) await (await import("../src/builder/turbines.mjs")).addTurbines(target.replace(/\/$/, ""), say);
   else if (command === "about" && target) await (await import("../src/builder/about.mjs")).addAbout(target.replace(/\/$/, ""), say, { extract: values.extract });
   else if (command === "sights" && target) await (await import("../src/builder/sights.mjs")).addSights(target.replace(/\/$/, ""), say);
   else if (command === "areas" && target) await (await import("../src/builder/about.mjs")).addAreas(target.replace(/\/$/, ""), say);

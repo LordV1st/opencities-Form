@@ -254,6 +254,18 @@
       "license": "CC-BY-4.0",
       "url": "https://gtfs.de/en/feeds/de_nv/",
       "used": "Bus lines, stops and times"
+    },
+    {
+      "name": "Landwirtschaftskammer NRW, Teilschläge",
+      "license": "Datenlizenz Deutschland Namensnennung 2.0",
+      "url": "https://www.opengeodata.nrw.de/produkte/umwelt_klima/bodennutzung/landwirtschaft/",
+      "used": "Fields and their crops"
+    },
+    {
+      "name": "Marktstammdatenregister, Bundesnetzagentur",
+      "license": "Datenlizenz Deutschland Namensnennung 2.0",
+      "url": "https://www.marktstammdatenregister.de/MaStR/Einheit/Einheiten/OeffentlicheEinheitenuebersicht",
+      "used": "Wind turbines, built and planned"
     }
   ]
 }

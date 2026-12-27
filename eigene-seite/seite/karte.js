@@ -8,12 +8,14 @@ const $ = (id) => document.getElementById(id);
 const make = (tag, text = "", set = {}) => Object.assign(document.createElement(tag), { textContent: text }, set);
 const WAYS = [["walk", "Gehen"], ["coupe", "Auto"], ["broom", "Besen"], ["balloons", "Ballons"], ["carpet", "Teppich"], ["duck", "Ente"], ["bird", "Großer Vogel"]];
 const LIGHTS = [["afternoon", "Tag"], ["sunset", "Abend"], ["night", "Nacht"]];
+const SEASONS = [["spring", "Mai"], ["summer", "Juli"], [null, "Luftbild"]];
+const CROPS = { wheat: "Weizen", barley: "Gerste", rye: "Roggen und Triticale", oats: "Hafer", maize: "Mais", rape: "Raps", beet: "Rüben", potato: "Kartoffeln", bean: "Bohnen und Erbsen", ley: "Ackergras und Klee", meadow: "Wiesen und Weiden", flowers: "Blühflächen", fallow: "Brache und Randstreifen", vegetable: "Gemüse und Erdbeeren", asparagus: "Spargel", orchard: "Obstbäume", berries: "Beeren", nursery: "Baumschulen", firs: "Weihnachtsbäume", coppice: "Schnellwachsende Hölzer" };
 /** Villages of Oelde that this map doesn't reach. */
 const OUTSIDE = ["Lette", "Sünninghausen"];
 // `bauen.mjs` puts the map's id, center and reach here.
 const { id: PLACE, center: CENTER, reach: REACH } = KARTE, WIDE = 111320 * Math.cos((CENTER[0] * Math.PI) / 180);
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches, mouse = matchMedia("(hover: hover) and (pointer: fine)").matches;
-let city = null, me = null, flight = 0, light = 0, bound = null, names = {}, lines = false, buses = false;
+let city = null, me = null, flight = 0, light = 0, bound = null, names = {}, lines = false, buses = false, fields = false, mills = false;
 
 // Messages.
 let slow = 0;
@@ -34,6 +36,7 @@ const canDraw = () => { try { const gl = document.createElement("canvas").getCon
 
 // What stands there.
 const inform = ({ name, what = "", height, source, link }) => {
+  leaveCrops(); leaveMills();
   $("info").querySelector("h2").textContent = name;
   $("what").textContent = what;
   const more = [];
@@ -97,7 +100,67 @@ shine();
 
 // The bus lines.
 $("lines").onclick = () => { lines = !lines; city?.busLines(lines); $("lines").setAttribute("aria-pressed", lines); };
-const showBuses = () => { $("lines").hidden = !buses || Boolean(me); };
+/** The buttons for what loads a moment after the city. Nobody needs them while roaming. */
+const showLayers = () => { for (const [id, there] of [["fields", fields], ["wind", mills], ["lines", buses]]) $(id).hidden = !there || Boolean(me); };
+
+// The fields and what grows on them.
+const number = (n, digits = 0) => n.toLocaleString("de-DE", { maximumFractionDigits: digits });
+const leaveCrops = () => { $("crops").hidden = true; $("fields").setAttribute("aria-expanded", "false"); };
+const showCrops = () => {
+  const { year, crops, season } = city.fields(), sums = new Map();
+  for (const { kind, area, color } of crops) if (CROPS[kind]) sums.set(kind, { area: (sums.get(kind)?.area ?? 0) + area, color });
+  $("crops").querySelector("h2").textContent = `Felder ${year}`;
+  $("season").replaceChildren(...SEASONS.map(([key, name]) => { const b = make("button", name, { onclick: () => { city.fields(key); showCrops(); } }); b.setAttribute("aria-pressed", key === season); return b; }));
+  $("crops").querySelector("ul").replaceChildren(...(season ? [...sums].sort((a, b) => b[1].area - a[1].area).map(([kind, { area, color }]) => { const li = make("li"), dot = make("i"); dot.style.background = color; li.append(dot, make("span", CROPS[kind]), make("small", `${number(area)} ha`)); return li; }) : []));
+  $("info").hidden = true;
+  leaveMills();
+  $("crops").hidden = false;
+  $("fields").setAttribute("aria-expanded", "true");
+  hint();
+};
+$("fields").onclick = () => { if ($("crops").hidden) showCrops(); else leaveCrops(); };
+$("crops").querySelector("#crops > button").onclick = leaveCrops;
+/** One football pitch has 0.714 hectares. */
+const onField = (f) => {
+  if (!f) return quiet();
+  const pitches = f.area / 0.714;
+  inform({ name: f.crop, what: `${number(f.area, 1)} Hektar${pitches >= 1.5 ? `, etwa ${number(pitches)} Fußballfelder` : ""} · für ${f.year} gemeldet` });
+};
+
+// The wind turbines, at work and planned.
+const leaveMills = () => { $("mills").hidden = true; $("wind").setAttribute("aria-expanded", "false"); };
+const showMills = () => {
+  const { all, planned } = city.turbines(), built = all.filter((t) => t.since), power = built.reduce((sum, t) => sum + t.kw, 0) / 1000;
+  $("mills").querySelector("p").textContent = `${built.length} Windräder stehen auf der Karte, zusammen ${number(power)} Megawatt. Weitere ${all.length - built.length} sind geplant.`;
+  $("plan").textContent = planned ? "Geplante ausblenden" : "Geplante zeigen";
+  $("plan").setAttribute("aria-pressed", planned);
+  $("plan").hidden = built.length === all.length;
+  $("info").hidden = true;
+  leaveCrops();
+  $("mills").hidden = false;
+  $("wind").setAttribute("aria-expanded", "true");
+  hint();
+};
+$("wind").onclick = () => { if ($("mills").hidden) showMills(); else leaveMills(); };
+$("plan").onclick = () => { city.turbines(!city.turbines().planned); showMills(); };
+$("mills").querySelector("#mills > button").onclick = leaveMills;
+// From one turbine to the nearest that hasn't been shown yet. The view looks at the front of its rotor.
+let shown = [];
+$("mill").onclick = () => {
+  const { all, planned } = city.turbines(), there = all.filter((t) => planned || t.since), { at: [lat, lon] } = city.gaze().goal, off = (t) => Math.hypot((t.at[0] - lat) * 111320, (t.at[1] - lon) * WIDE);
+  if (there.every((t) => shown.includes(t.id))) shown = [];
+  const next = there.filter((t) => !shown.includes(t.id)).sort((a, b) => off(a) - off(b))[0];
+  shown.push(next.id);
+  glide({ at: next.at, facing: 38, distance: next.tip * 2.6, rise: 0.16, lift: next.tip * 0.5 });
+  mark(-1);
+  city.turbines(next.id);
+};
+const monthOf = (day) => new Intl.DateTimeFormat("de-DE", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`));
+const onTurbine = (t) => {
+  if (!t) return quiet();
+  const start = t.since ? `In Betrieb seit ${monthOf(t.since)}` : t.planned === true ? "Erst geplant" : `Erst geplant, Start laut Register ${monthOf(t.planned)}`;
+  inform({ name: `Windrad ${t.model ?? ""}`.trim(), what: `${number(t.tip)} m hoch bis zur Flügelspitze, Rotor ${number(t.rotor)} m · ${t.kw >= 1000 ? `${number(t.kw / 1000, 1)} Megawatt` : `${number(t.kw)} Kilowatt`} · ${start}` });
+};
 
 // Search.
 let list = null, hits = [], at = -1, /** What the open list answers. */ answered = null;
@@ -172,7 +235,8 @@ const roaming = (on) => {
   for (const id of ["sights", "go", "in", "out", "turn", "tilt", "find", "share"]) $(id).hidden = on;
   document.body.classList.toggle("roams", on);
   quiet();
-  showBuses();
+  showLayers();
+  leaveCrops(); leaveMills();
 };
 $("go").onclick = async () => {
   // Whoever is still on the way to a sight starts there, not halfway.
@@ -250,7 +314,8 @@ else {
   const first = linked();
   mountCity("#city", {
     place: PLACE, base: "places", label: "3D-Karte von Oelde. Pfeiltasten verschieben, mit Umschalt drehen und neigen, Plus und Minus zoomen.",
-    ownCredit: true, busNote: "Beispielfahrplan, keine Echtzeit", camera: first?.pose, onPick: picked, onError: failed, onBuses: () => { buses = true; showBuses(); },
+    ownCredit: true, busNote: "Beispielfahrplan, keine Echtzeit", camera: first?.pose, onPick: picked, onField, onTurbine, onError: failed, onBuses: () => { buses = true; showLayers(); },
+    onLayer: (layer) => { if (layer === "fields") fields = true; else mills = true; showLayers(); },
     onReady: (view) => {
       city = window.oelde = view;
       say();
