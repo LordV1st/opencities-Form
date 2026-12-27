@@ -16,6 +16,7 @@
     - **Beside a railway, believe the railway.** The scan had 159 more trees within 6.8 m of a track, about 12 m tall: masts and wires. The railway [keeps that strip free](https://www.bundestag.de/resource/blob/838950/WD-5-020-21-pdf.pdf), so `site/scripts/art/oelde-line-ground.mjs` leaves them out.
     - **Leave out what nobody can see.** `builder/standing.mjs` skips a small tree inside the crown drawn for a taller one, and then moves all of them apart by their height until 90,000 are left. A wood thins evenly, and gardens, avenues and hedges keep their trees. Leaving trees out by chance made holes in the woods.
     - **Read it at home.** Both surveys together are 17 GB for Oelde, and the state's server refuses many data centers. It took under 10 minutes there, and only the small `.cache/nrw-trees-1-*.bin` files are needed afterwards. Another town in the state gets its trees with the same `trees` line in its file in `builder/cities/`.
+    - **The state knows what grows in the woods.** See "Kinds of trees in the woods" in `BUILDING.md`. The scripts that change `trees.bin` keep the kinds, but `npm run new` doesn't, so run `npm run woods -- places/de/oelde` after it.
   - **Mapterhorn has the state's laser scan of the ground,** and `mapterhornGround` in `builder/portugal.mjs` reads it for any region.
   - **Download the map from [OpenStreetMap France](https://download.openstreetmap.fr/extracts/)** when Geofabrik can't be reached. A town near the edge of two files needs both, cut to its box and merged with `osmium`, with only the newest version of each object kept.
 
@@ -49,6 +50,14 @@ The map began as a square of 6 km around the market square, and the villages of 
 - **Draw the path under wide eaves.** The aerial photo shows the roof there, so without it a red strip lay on the ground beside the wall.
 - **Keep a light model whole on phones.** Thinned out, its narrow grooves tore open and the wires were gone, and all of it has only 28,000 triangles.
 
+## How many cars drive where
+
+- **The state counts are open, but only by browser.** The servers of the state didn't answer our cloud computer. The streets lie on opengeodata.nrw.de, and the hours for each kind of vehicle in the tables on opendata.strassen.nrw.de, in a folder for each year.
+- **Reports for development plans are the best source for town streets.** Search the town's plans for "DTV". One of them left the trucks out of the hours, so add the hours up and compare the sum with the number for the day.
+- **A count holds between two junctions, not for a whole street.** The L 793 carries 11,400 vehicles a day in the south of the town, and 6,500 in the north of the map.
+- **The counts reach beyond the map.** Twelve of them lie on streets as far as Lette and Sünninghausen, for a wider map. Until then, `npm run traffic` says that they lie on no street, and leaves them out.
+- **Nordring, Am Bahnhof and Weitkampweg were counted too,** but they are narrower than 9 m on the map, so no cars drive there.
+
 ## The railway
 
 - **Run four scripts in this order,** and again after `npm run new`: `oelde-line-ground.mjs`, `npm run road-facts -- places/de/oelde --extract .cache/oelde/oelde.osm.pbf`, `oelde.mjs bahnhof`, `oelde-rails.mjs`, all in `site/scripts/art/` and with `NODE_USE_ENV_PROXY=1` behind a proxy. They can run again and again, because each starts from the survey.
@@ -76,7 +85,7 @@ The map began as a square of 6 km around the market square, and the villages of 
 - **Compare before the whole city is drawn.** A page with only the new model, seen from the photo's viewpoint and put above the photo, takes 20 seconds without a graphics card. The whole map takes some minutes.
 - **Paint broken stone softly.** Veins and cracks that look right on a flat picture look like marble on a block. Soft patches, a little grain and a third color for rust look like the real sandstone.
 - **Let the lawn rise to the paving.** With the ground lowered, paving ends in an upright edge of up to 25 cm, which looks dark from the street. `bank` in `oelde-park-kit.mjs` lays a strip of lawn up to it.
-- **Birches have the usual crowns here.** The `slender` shape has no leaves up close yet, so it looks like plain lumps beside the leafy trees.
+- **Birches have the usual crowns here.** The `slender` shape has no leaves up close yet, so it looks like plain lumps beside the leafy trees. The woods have a birch with leaves since then, as one of the two trees of `softwood`.
 - **`oelde-park-kit.mjs` has parts for other places too:** fences, benches, bins, signs, logs, steel tubes, tall grass, paving and rough blocks.
 
 ## The bridge at Weitkampweg
@@ -89,3 +98,10 @@ The map began as a square of 6 km around the market square, and the villages of 
 - **Two blocks were wrong without anyone noticing.** A flat building of one storey stood 9 m tall, and a house with a steep roof was a cube. The photos showed both.
 - **Look at it as a figure on the street too, and in the size of a phone.** The file for phones had lost the thin bars of the railing, so `packNear` takes `thin` now. And the street that is drawn around people had a gap at each end of the bridge, where the map cuts it in two.
 - **Left out on purpose:** a barrier that hung on the railing, people, cars with their plates, and a red sculpture at the end of the street, whose artist has the rights to it.
+
+## Lamps, signs and parking lots
+
+- **Read both districts:** `npm run things -- places/de/oelde --extract .cache/munster.osm.pbf,.cache/detmold.osm.pbf`. The map crosses their border.
+- **Not every number of a sign can be drawn.** `252`, no motorcycles, was left out. Add it to `engine/street-signs.ts` first.
+- **Many signs are missing.** Volunteers mapped about 250, with "give way" and "stop", and the rules for roundabouts and zebra crossings add about 100. So the map can't tell anyone which speed or right of way holds on a street.
+- **After a new aerial photo,** look at the rows in `parking.json` again. Lots are often repainted.

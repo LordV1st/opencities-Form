@@ -1,0 +1,121 @@
+import * as THREE from "three";
+import type { Ground } from "./hills.ts";
+import { SHAPES, type ShapeName } from "./street-thing-shapes.ts";
+import { thingFragment, thingShadowFragment, thingShadowVertex, thingVertex } from "./street-thing-shaders.ts";
+import { faceOf, sheetOf, SIGNS } from "./street-signs.ts";
+
+/** A spot in tenths of a meter east and north of the middle of the map, and the compass direction that the thing looks. */
+type At = [east: number, north: number, turn: number];
+/** The file `street-things.json`. `usual` holds lamps that nobody mapped, at usual distances along lit streets. */
+export type StreetThingsFile = {
+  source: string; license: string; read: string; skip: Record<string, string>;
+  lamps: [...At, tall: number][]; usual: [...At, tall: number][]; benches: [...At, back: number][]; tables: At[]; bins: [number, number][]; letters: At[]; bollards: [number, number, striped: number][];
+  guides: [number, number, bikes: number, ...ways: number[]][]; boards: [...At, name: string][]; signs: [...At, ...plates: string[]][]; signals: [number, number][];
+};
+type Host = { file: StreetThingsFile; ground: Ground; scene: THREE.Scene; uniforms: Record<string, THREE.IUniform>; small: boolean; dense: () => number };
+export type StreetThings = ReturnType<typeof streetThingsOf>;
+/** One copy of a shape: where it stands, which way it looks, and four numbers of its own. */
+type Copy = { shape: ShapeName; x: number; z: number; up: number; turn: number; own: [number, number, number, number]; far: number };
+
+/** How far away things are drawn, how far someone moves before they are chosen again, and how far away the map must be to leave them all out. */
+const LAMPS = 520, REST = 260, AGAIN = 36, HIGH = 900;
+const POSTS: ShapeName[] = ["postLamp", "armLamp", "post"], TALL = 5.5;
+
+/** The lamps, benches and signs beside the streets. Only those near the eye are drawn. */
+export function streetThingsOf({ file, ground, scene, uniforms, small, dense }: Host) {
+  const group = new THREE.Group(), trash: { dispose(): void }[] = [], keep = <T extends { dispose(): void }>(t: T) => { trash.push(t); return t; };
+  scene.add(group);
+  group.visible = false;
+  // From a compass direction to a turn around the upright axis, for shapes that look toward +z.
+  const at = (east: number, north: number) => [east / 10, -north / 10] as const, facing = (turn: number) => Math.PI - (turn * Math.PI) / 180;
+  const copies: Copy[] = [], solid: { x: number; z: number; r: number; tall: number }[] = [], cells = new Map<string, number>(), cellOf = (entry: string) => { if (!cells.has(entry)) cells.set(entry, cells.size); return cells.get(entry)!; };
+  const add = (shape: ShapeName, x: number, z: number, turn: number, own: Copy["own"] = [1, 0, 0, 0], up = 0, far = REST) => copies.push({ shape, x, z, up, turn, own, far });
+
+  const lights: [x: number, up: number, z: number, wide: number][] = [];
+  for (const [e, n, turn, tall] of [...file.lamps, ...file.usual]) {
+    const [x, z] = at(e, n), arm = tall >= TALL, t = facing(turn), out = arm ? 1.05 : 0;
+    add(arm ? "armLamp" : "postLamp", x, z, t, [tall - (arm ? 0.62 : 0.4), 0, 0, 0], 0, LAMPS);
+    lights.push([x + Math.sin(t) * out, tall - 0.1, z + Math.cos(t) * out, arm ? 11 : 6]);
+    solid.push({ x, z, r: 0.09, tall });
+  }
+  for (const [e, n, turn, back] of file.benches) { const [x, z] = at(e, n), t = facing(turn); add(back ? "bench" : "plainBench", x, z, t); for (const o of [-0.6, 0, 0.6]) solid.push({ x: x + Math.cos(t) * o, z: z - Math.sin(t) * o, r: 0.24, tall: 0.5 }); }
+  for (const [e, n, turn] of file.tables) { const [x, z] = at(e, n), t = facing(turn); add("picnic", x, z, t); for (const o of [-0.6, 0, 0.6]) solid.push({ x: x + Math.cos(t) * o, z: z - Math.sin(t) * o, r: 0.75, tall: 0.75 }); }
+  for (const [e, n] of file.bins) { const [x, z] = at(e, n); add("bin", x, z, 0); solid.push({ x, z, r: 0.2, tall: 0.95 }); }
+  for (const [e, n, turn] of file.letters) { const [x, z] = at(e, n); add("letters", x, z, facing(turn)); solid.push({ x, z, r: 0.27, tall: 1.3 }); }
+  for (const [e, n, striped] of file.bollards) { const [x, z] = at(e, n); add("bollard", x, z, 0, [1, striped, 0, 0]); solid.push({ x, z, r: 0.06, tall: 1 }); }
+  /** A flat sign a little in front of its post. */
+  const plate = (x: number, z: number, t: number, middle: number, entry: string, back: string | null, ahead = 0.045) => { const [wide, high] = SIGNS[faceOf(entry)[0]].size; add("face", x + Math.sin(t) * ahead, z + Math.cos(t) * ahead, t, [cellOf(entry), back === null ? -1 : cellOf(back), wide, high], middle); };
+  const upright = (x: number, z: number, tall: number) => { add("post", x, z, 0, [tall, 0, 0, 0]); solid.push({ x, z, r: 0.05, tall }); };
+  for (const [e, n, turn, ...plates] of file.signs) {
+    const [x, z] = at(e, n), t = facing(turn), first = faceOf(plates[0]), [wide, high] = SIGNS[first[0]].size;
+    if (first[0] === "310" || first[0] === "386.3") {
+      // A wide sign hangs between two posts.
+      const low = first[0] === "310" ? 1.7 : 1.5;
+      for (const s of [-1, 1]) upright(x + Math.cos(t) * s * wide * 0.36, z - Math.sin(t) * s * wide * 0.36, low + high);
+      plate(x, z, t, low + high / 2, plates[0], first[0] === "310" ? `out|${first[1][0]}` : null);
+      continue;
+    }
+    // The lowest one starts well above people's heads.
+    let y = 2.1;
+    for (const p of [...plates].reverse()) { const h = SIGNS[faceOf(p)[0]].size[1]; plate(x, z, t, y + h / 2, p, null); y += h + 0.04; }
+    upright(x, z, y);
+  }
+  for (const [e, n, bikes, ...ways] of file.guides) {
+    const [x, z] = at(e, n), kind = bikes ? "bikes" : "walks", [wide, high] = SIGNS[kind].size;
+    upright(x, z, 2.35 + ways.length * (high + 0.04));
+    // A panel points down its way, so its front looks to the side.
+    ways.forEach((way, i) => { const a = (way * Math.PI) / 180, dx = Math.sin(a), dz = -Math.cos(a), o = wide / 2 + 0.05; plate(x + dx * o, z + dz * o, Math.atan2(dx, dz) - Math.PI / 2, 2.35 + (i + 0.5) * (high + 0.04), kind, `${kind}Back`, 0); });
+  }
+  for (const [e, n, turn, name] of file.boards) { const [x, z] = at(e, n), t = facing(turn), [wide, high] = SIGNS.board.size; for (const s of [-1, 1]) upright(x + Math.cos(t) * s * wide * 0.46, z - Math.sin(t) * s * wide * 0.46, 1 + high); plate(x, z, t, 0.95 + high / 2, name ? `board|${name}` : "board", null, 0.04); }
+
+  const { canvas, across, down } = sheetOf([...cells.keys()], small ? 160 : 288), faces = keep(new THREE.CanvasTexture(canvas));
+  faces.anisotropy = 8; faces.premultiplyAlpha = true;
+  const uPixel = { value: 0.001 }, sun = uniforms.uSun, meshes = (Object.keys(SHAPES) as ShapeName[]).filter((s) => copies.some((c) => c.shape === s)).map((shape) => {
+    const mine = copies.filter((c) => c.shape === shape), far = mine[0].far, defines = { ...(shape === "face" && { SIGN: 1 }), ...(POSTS.includes(shape) && { POST: 1 }) }, paint = { ...uniforms, uFaces: { value: faces }, uGrid: { value: new THREE.Vector2(across, down) }, uPixel, uEnd: { value: far } };
+    const g = keep(SHAPES[shape]()), own = new THREE.InstancedBufferAttribute(new Float32Array(mine.length * 4), 4), foot = new THREE.InstancedBufferAttribute(new Float32Array(mine.length), 1);
+    g.setAttribute("aOwn", own); if (shape === "face") g.setAttribute("aFoot", foot);
+    const thing = keep(new THREE.InstancedMesh(g, keep(new THREE.ShaderMaterial({ defines, vertexShader: thingVertex, fragmentShader: thingFragment, uniforms: paint, side: THREE.DoubleSide })), mine.length));
+    // The stencil is the one of the other shadows, so ground that lies in two of them isn't darker.
+    const shadow = keep(new THREE.InstancedMesh(g, keep(new THREE.ShaderMaterial({ defines, vertexShader: thingShadowVertex, fragmentShader: thingShadowFragment, uniforms: paint, transparent: true, depthWrite: false, side: THREE.DoubleSide, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp })), mine.length));
+    shadow.instanceMatrix = thing.instanceMatrix;
+    thing.renderOrder = 11; shadow.renderOrder = 6.1;
+    for (const m of [thing, shadow]) { m.frustumCulled = false; m.count = 0; group.add(m); }
+    return { mine, far, own, foot, thing, shadow };
+  });
+
+  const seat = new THREE.Object3D();
+  let cx = Infinity, cz = Infinity;
+  /** Chooses what stands around a spot. The rest is too far away to see. */
+  const stand = (x: number, z: number) => {
+    if (Math.hypot(x - cx, z - cz) < AGAIN) return;
+    cx = x; cz = z;
+    for (const { mine, far, own, foot, thing, shadow } of meshes) {
+      let n = 0;
+      for (const c of mine) {
+        if (Math.hypot(c.x - x, c.z - z) > far + AGAIN) continue;
+        const low = ground(c.x, c.z);
+        seat.position.set(c.x, low + c.up, c.z); seat.rotation.y = c.turn; seat.updateMatrix();
+        own.setXYZW(n, ...c.own); foot.setX(n, low); thing.setMatrixAt(n++, seat.matrix);
+      }
+      thing.count = shadow.count = n;
+      thing.instanceMatrix.needsUpdate = own.needsUpdate = foot.needsUpdate = true;
+    }
+  };
+  return {
+    /** Where light comes from at night, with its height above the ground and how wide the street under it is taken to be. */
+    lights,
+    /** What people bump into. */
+    solid,
+    /** The crossings that have traffic lights, in meters east and south. */
+    signals: file.signals.map(([e, n]) => at(e, n)),
+    /** `x` and `z` are where people look, or where they stand, and `away` how far the eye is from there. */
+    step(x: number, z: number, away: number, camera: THREE.PerspectiveCamera, height: number) {
+      group.visible = away < HIGH;
+      if (!group.visible) return;
+      uPixel.value = (2 * Math.tan((camera.fov * Math.PI) / 360)) / Math.max(1, height * dense());
+      stand(x, z);
+      for (const { shadow } of meshes) shadow.visible = sun.value.y > 0.02 && shadow.count > 0;
+    },
+    dispose() { group.removeFromParent(); for (const t of trash) t.dispose(); },
+  };
+}

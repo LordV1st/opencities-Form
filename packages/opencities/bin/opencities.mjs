@@ -8,14 +8,19 @@
 // opencities buses [folder]               read its bus stops, lines and timetable
 // opencities fields [folder]             read what grows on its fields
 // opencities turbines [folder]           read its wind turbines, built and planned
+// opencities woods [folder]              read which kinds of trees grow in its woods
 // opencities solar [folder]              lay its solar panels on roofs and fields
+// opencities traffic [folder]            lay public traffic counts on its streets
+// opencities charging [folder]           read its charging stations
 // opencities landmark [folder] model.glb   put your own 3D model on the map, with full detail up close
 // opencities water [folder]              read its streams, ponds and lakes, with their real beds
 // opencities border [folder]             read the city's real border again
 // opencities elevation [folder]          work out how high above the sea its zero is
 // opencities ground [folder]             cut sharp photos of its ground, which load around the spot people look at
 // opencities walls [folder]              put the wall colors of its walls.json on the map
+// opencities things [folder]             read its street lamps, benches, signs and where cars park
 // opencities paving [folder]             read its streets, paths and road markings, which are painted over those photos
+// opencities trails [folder]             lay signposted routes for cycling and walking onto its streets and paths
 // opencities check [folder]               check places before you open a pull request
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -53,7 +58,11 @@ const HELP = `OpenCities: build our cities in 3D, together.
       --extract city.osm.pbf              A downloaded map file, which it always needs
   opencities fields places/de/oelde      Read its fields and what grows on them this year. Only in North Rhine-Westphalia so far
   opencities turbines places/de/oelde    Read its wind turbines, built and planned. Only in Germany so far
+  opencities woods places/de/oelde       Give the trees in its woods their kind. Only in North Rhine-Westphalia so far
+      --from folder                       The state's photos, as for "ground", which say whether pines and spruces still stand
   opencities solar places/de/oelde       Lay its solar panels on roofs and fields. Only in Germany so far
+  opencities traffic places/de/oelde     Lay the counts of its traffic-counts.json on its streets
+  opencities charging places/de/oelde    Read its charging stations. Only in Germany so far
   opencities about places/us/portland    Read what the building panel says: address, hours, record, website ("new" already does this)
       --extract city.osm.pbf              Read a downloaded map file instead of asking the free service
   opencities areas places/jp/tokyo        Find the neighborhood of each named building, where streets have no names ("new" already does this)
@@ -65,10 +74,14 @@ const HELP = `OpenCities: build our cities in 3D, together.
   opencities ground places/de/oelde      Cut the sharpest open photos of its ground into tiles, which load around the spot people look at (North Rhine-Westphalia)
       --from folder                       Photos you downloaded before, as a_<x>_<y>.jpg and b_<x>_<y>.jpg
   opencities walls places/de/oelde       Put the wall colors in its walls.json on the map ("new" already does this)
+  opencities things places/de/oelde      Read its street lamps, benches, signs and where cars park. Only in Germany so far
   opencities paving places/de/oelde      Read its streets, paths and road markings, which are painted over the sharp photos of the ground
       --extract city.osm.pbf              A downloaded map file, or several with commas between them for a place on the border of two
       --land streets.geojson.gz           The streets of the land register, for their real edges (optional)
       --photos folder                     The tiles that "ground" made, to read the painted lines from them (optional)
+  opencities trails places/de/oelde      Lay signposted routes for cycling and walking onto its streets and paths
+      --routes routes.geojson             Where they run. See "Cycling and walking routes" in BUILDING.md
+      --extract city.osm.pbf              A downloaded map file, or several with commas between them
   opencities landmark places/us/portland model.glb
                                          Put your own 3D model on the map. Its full detail loads only up close
       --building w123456                  The map id of the building it replaces
@@ -82,7 +95,7 @@ const HELP = `OpenCities: build our cities in 3D, together.
       --credit "Project name"  --notes "What was estimated"
   opencities check [places/us/portland]   Check one place, or all of them
 `;
-const { values, positionals: [command, target, file] } = parseArgs({ allowPositionals: true, options: { at: { type: "string" }, reach: { type: "string" }, extract: { type: "string" }, from: { type: "string" }, approved: { type: "string" }, near: { type: "string" }, mid: { type: "string" }, most: { type: "string" }, "photo-year": { type: "string" }, name: { type: "string" }, ...Object.fromEntries(["building", "by", "source", "license", "turn", "scale", "replaces", "credit", "notes", "gtfs", "day", "land", "photos", "small", "van"].map((k) => [k, { type: "string" }])), partly: { type: "boolean" }, hollow: { type: "boolean" }, gate: { type: "string", multiple: true }, help: { type: "boolean", short: "h" } } });
+const { values, positionals: [command, target, file] } = parseArgs({ allowPositionals: true, options: { at: { type: "string" }, reach: { type: "string" }, extract: { type: "string" }, from: { type: "string" }, plants: { type: "string" }, approved: { type: "string" }, near: { type: "string" }, mid: { type: "string" }, most: { type: "string" }, "photo-year": { type: "string" }, name: { type: "string" }, ...Object.fromEntries(["building", "by", "source", "license", "turn", "scale", "replaces", "credit", "notes", "gtfs", "day", "land", "photos", "routes", "small", "van"].map((k) => [k, { type: "string" }])), partly: { type: "boolean" }, hollow: { type: "boolean" }, gate: { type: "string", multiple: true }, help: { type: "boolean", short: "h" } } });
 const say = (...m) => console.log(...m);
 
 async function create(query) {
@@ -262,15 +275,23 @@ try {
   }
   else if (command === "border" && target) await addBorder(target.replace(/\/$/, ""));
   else if (command === "elevation" && target) await (await import("../src/builder/elevation.mjs")).addElevation(target.replace(/\/$/, ""), say);
-  else if (command === "ground" && target) await (await import("../src/builder/sharp-ground.mjs")).addSharpGround(target.replace(/\/$/, ""), say, { from: values.from });
+  else if (command === "ground" && target) {
+    const { addPlants, addSharpGround } = await import("../src/builder/sharp-ground.mjs"), folder = target.replace(/\/$/, "");
+    await (values.plants ? addPlants(folder, say, values.plants) : addSharpGround(folder, say, { from: values.from }));
+  }
   else if (command === "walls" && target) (await import("../src/builder/walls.mjs")).addWalls(target.replace(/\/$/, ""), say);
   else if (command === "paving" && target) await (await import("../src/builder/paving.mjs")).addPaving(target.replace(/\/$/, ""), say, { extract: values.extract, land: values.land, tiles: values.photos });
+  else if (command === "trails" && target) await (await import("../src/builder/trails.mjs")).addTrails(target.replace(/\/$/, ""), say, { routes: values.routes, extract: values.extract });
   else if (command === "street" && target) await (await import("../src/builder/street.mjs")).addStreet(target.replace(/\/$/, ""), say, { extract: values.extract });
   else if (command === "buses" && target) await (await import("../src/builder/buses.mjs")).addBuses(target.replace(/\/$/, ""), say, { feed: values.gtfs, ...values });
   else if (command === "water" && target) await (await import("../src/builder/water.mjs")).addWater(target.replace(/\/$/, ""), say, { extract: values.extract });
   else if (command === "fields" && target) await (await import("../src/builder/fields.mjs")).addFields(target.replace(/\/$/, ""), say);
+  else if (command === "things" && target) await (await import("../src/builder/street-things.mjs")).addStreetThings(target.replace(/\/$/, ""), say, { extract: values.extract });
+  else if (command === "woods" && target) await (await import("../src/builder/woods.mjs")).addWoods(target.replace(/\/$/, ""), say, { from: values.from });
   else if (command === "turbines" && target) await (await import("../src/builder/turbines.mjs")).addTurbines(target.replace(/\/$/, ""), say);
   else if (command === "solar" && target) await (await import("../src/builder/solar.mjs")).addSolar(target.replace(/\/$/, ""), say);
+  else if (command === "traffic" && target) (await import("../src/builder/traffic.mjs")).addTraffic(target.replace(/\/$/, ""), say);
+  else if (command === "charging" && target) await (await import("../src/builder/charging.mjs")).addCharging(target.replace(/\/$/, ""), say);
   else if (command === "about" && target) await (await import("../src/builder/about.mjs")).addAbout(target.replace(/\/$/, ""), say, { extract: values.extract });
   else if (command === "sights" && target) await (await import("../src/builder/sights.mjs")).addSights(target.replace(/\/$/, ""), say);
   else if (command === "areas" && target) await (await import("../src/builder/about.mjs")).addAreas(target.replace(/\/$/, ""), say);

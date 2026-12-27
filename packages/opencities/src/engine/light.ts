@@ -43,8 +43,8 @@ export function buildLight() {
   return {
     uniforms,
     set(time: Time) { if (HOURS[time] === hour) return; hour = HOURS[time]; turned = false; },
-    /** Moves the light a step toward the chosen time. `turn` runs once, when the light has moved to its new place. */
-    settle(step: number, storm: number, turn: () => void) {
+    /** Moves the light a step toward the chosen time. `lift` is how much light gray clouds scatter into the shade. `turn` runs once, when the light has moved to its new place. */
+    settle(step: number, storm: number, turn: () => void, lift = 0) {
       const u = uniforms;
       // The sun fades out, moves while nobody can see it, and fades back in, so shadows never jump.
       if (!turned) {
@@ -56,7 +56,7 @@ export function buildLight() {
       u.uSky.value.lerp(color(hour.sky), step); u.uMid.value.lerp(color(hour.mid), step);
       clear.lerp(color(hour.horizon), step); stormy.lerp(color(hour.storm), step);
       u.uHorizon.value.copy(clear).lerp(stormy, storm);
-      u.uShade.value.lerp(at(hour.shade), step); u.uGround.value.lerp(at(hour.ground), step);
+      u.uShade.value.lerp(at(hour.shade).multiplyScalar(1 + 0.16 * lift), step); u.uGround.value.lerp(at(hour.ground), step);
       u.uNight.value += (hour.night - u.uNight.value) * step;
     },
   };

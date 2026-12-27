@@ -1,0 +1,24 @@
+// The themes that people can lay over the map, in the order of the menu. Only one is on at a time, so that colors, dots and
+// the legend always belong together. README.md says what a theme needs, under "Ein neues Thema".
+import { a2 } from "./themen/a2.js";
+import { age } from "./themen/age.js";
+import { bus } from "./themen/bus.js";
+import { charge } from "./themen/charge.js";
+import { felder } from "./themen/felder.js";
+import { grenze } from "./themen/grenze.js";
+import { solar } from "./themen/solar.js";
+import { tours } from "./themen/tours.js";
+import { wind } from "./themen/wind.js";
+
+export const GROUPS = [["unterwegs", "Unterwegs"], ["energie", "Energie und Natur"], ["stadt", "Stadt und Geschichte"]];
+/** What is still being made. Only a draft shows it (`bauen.mjs --ausblick`), so that people see how the menu grows. */
+const SOON = [].map((t) => ({ ...t, soon: true }));
+/** A page can do without some of them, as in `bauen.mjs --ohne=a2`. */
+export const THEMES = [bus, tours, charge, a2, wind, solar, felder, age, grenze].filter((t) => typeof OHNE === "undefined" || !OHNE.includes(t.id));
+export const MENU = AUSBLICK ? [...THEMES, ...SOON] : THEMES;
+
+/** The themes that fit what the map shows right now, in the order of the menu, so that a button doesn't jump when the view moves a little. */
+export const fitting = (themes, view, city, most) => {
+  const best = themes.map((theme) => [Math.min(1, theme.near?.(view, city) ?? 0), theme]).filter(([fits]) => fits >= 0.5).sort((a, b) => b[0] - a[0]).slice(0, most).map(([, t]) => t);
+  return themes.filter((t) => best.includes(t));
+};

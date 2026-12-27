@@ -1,0 +1,40 @@
+// node --test eigene-seite/themen.test.mjs
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+globalThis.AUSBLICK = true;
+const { GROUPS, MENU, THEMES, fitting } = await import("./seite/themen.js");
+const { nearest } = await import("./seite/themen/naechste.js");
+const html = readFileSync(new URL("./seite/index.html", import.meta.url), "utf8");
+
+test("every theme has what the menu needs", () => {
+  assert.equal(new Set(MENU.map((t) => t.id)).size, MENU.length);
+  assert.equal(new Set(MENU.map((t) => t.color)).size, MENU.length);
+  for (const t of MENU) {
+    assert.ok(t.name && GROUPS.some(([id]) => id === t.group), t.id);
+    assert.ok(html.includes(`<symbol id="${t.icon}"`), `${t.id} has no icon`);
+  }
+  for (const t of THEMES) {
+    assert.ok(t.line && t.layer && t.words.length && t.short.length <= 8, t.id);
+    for (const what of ["on", "off", "near", "panel"]) assert.equal(typeof t[what], "function", `${t.id}: ${what}`);
+    assert.equal(Boolean(t.next), Boolean(t.more), t.id);
+    assert.ok(html.includes(`<template id="about-${t.id}">`), `${t.id} doesn't say where its data comes from`);
+  }
+});
+
+test("the white icon is easy to see on the color of its theme", () => {
+  const light = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
+  for (const { id, color } of MENU) assert.ok(1.05 / (light(color) + 0.05) >= 4, `${id}: ${(1.05 / (light(color) + 0.05)).toFixed(1)}`);
+});
+
+test("only themes that fit are suggested, in the order of the menu", () => {
+  const theme = (id, fits) => ({ id, near: () => fits }), all = [theme("a", 0.6), theme("b", 0.2), theme("c", 5), theme("d", 0.9), theme("e", 0.7), { id: "f" }];
+  assert.deepEqual(fitting(all, {}, null, 3).map((t) => t.id), ["c", "d", "e"]);
+  assert.deepEqual(fitting(all, {}, null, 9).map((t) => t.id), ["a", "c", "d", "e"]);
+});
+
+test("the next one is the nearest that nobody has seen yet", () => {
+  const next = nearest(), list = [{ id: 1, at: 5 }, { id: 2, at: 1, shared: [{ id: 3 }] }, { id: 3, at: 2 }], from = (at) => at;
+  assert.deepEqual([1, 2, 3].map(() => next(list, from).id), [2, 1, 2]);
+});

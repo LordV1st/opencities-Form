@@ -229,7 +229,7 @@
       "name": "OpenStreetMap contributors",
       "license": "ODbL-1.0",
       "url": "https://www.openstreetmap.org/copyright",
-      "used": "Buildings, streets, water, parks"
+      "used": "Buildings, streets, water, parks, and the lamps, benches, signs and parking lots beside the streets"
     },
     {
       "name": "Geobasis NRW, Digitales Geländemodell (DGM1), through Mapterhorn",
@@ -253,7 +253,7 @@
       "name": "Geobasis NRW, Digitale Orthophotos (DOP)",
       "license": "Datenlizenz Deutschland Zero 2.0",
       "url": "https://www.bezreg-koeln.nrw.de/geobasis-nrw/produkte-und-dienste/luftbild-und-satellitenbildinformationen/aktuelle-luftbild-und-0",
-      "used": "Aerial photos"
+      "used": "Aerial photos, and from them the lines between parked cars and the heights of 470 lamps"
     },
     {
       "name": "Geobasis NRW, land register (ALKIS)",
@@ -280,6 +280,18 @@
       "used": "Wind turbines, built and planned. Solar plants"
     },
     {
+      "name": "Radverkehrsnetz NRW",
+      "license": "Datenlizenz Deutschland Zero 2.0",
+      "url": "https://radverkehrsnetz.nrw.de/",
+      "used": "Signposted cycling routes and their numbered junctions"
+    },
+    {
+      "name": "Geobasis NRW, Touristik- und Freizeitinformationen (TFIS)",
+      "license": "Datenlizenz Deutschland Zero 2.0",
+      "url": "https://ckan.open.nrw.de/dataset/465c84cc-ad2a-4556-bc5d-750acbe03fb7",
+      "used": "Long-distance walking routes"
+    },
+    {
       "name": "Geobasis NRW, 3D-Mesh",
       "license": "Datenlizenz Deutschland Zero 2.0",
       "url": "https://www.gis.nrw.de/geobasis/3D_mesh/SceneServer",
@@ -290,6 +302,36 @@
       "license": "Datenlizenz Deutschland Zero 2.0",
       "url": "https://www.opengeodata.nrw.de/produkte/geobasis/hm/bdom50_las/bdom50_las/",
       "used": "Shapes and heights of the Bewegungspark"
+    },
+    {
+      "name": "Straßen.NRW, Straßenverkehrszählung 2021",
+      "license": "Datenlizenz Deutschland Namensnennung 2.0",
+      "url": "https://www.opengeodata.nrw.de/produkte/transport_verkehr/strassennetz/",
+      "used": "How many vehicles drive on the main streets"
+    },
+    {
+      "name": "Ladesäulenregister, Bundesnetzagentur",
+      "license": "CC-BY-4.0",
+      "url": "https://www.bundesnetzagentur.de/DE/Fachthemen/ElektrizitaetundGas/E-Mobilitaet/start.html",
+      "used": "Charging stations: power, plugs and the day they started"
+    },
+    {
+      "name": "MobiData BW, OCPDB, with data from Eco-Movement and EnBW",
+      "license": "CC-BY-4.0",
+      "url": "https://mobidata-bw.de/dataset/e-ladesaulen",
+      "used": "Charging stations: numbers of the charging points, and stations that are missing in the register"
+    },
+    {
+      "name": "Die Autobahn GmbH des Bundes, Die Autobahn App",
+      "license": "GeoNutzV",
+      "url": "https://mobilithek.info/offers/573189053963235328",
+      "used": "Roadworks, closures and jams on the A2, live, where a page asks for them"
+    },
+    {
+      "name": "Landesbetrieb Wald und Holz NRW, Baumartenklassifikation NRW",
+      "license": "Datenlizenz Deutschland Namensnennung 2.0",
+      "url": "https://www.opengeodata.nrw.de/produkte/umwelt_klima/wald_forst/fernerkundung/",
+      "used": "Kinds of trees in woods, from satellite pictures of 2022 and 2023"
     }
   ],
   "pits": [

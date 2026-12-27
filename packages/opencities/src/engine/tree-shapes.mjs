@@ -3,9 +3,14 @@
 // So a file without shapes, as every place had at first, holds only the first one, and takes the same room.
 
 /** `usual` is what the place's style says: round crowns, or `conifers`. Never move one, because the files count on the order. */
-export const SHAPES = ["usual", "round", "cone", "palm", "column", "slender", "spreading", "oval", "layered", "open", "red"];
+export const SHAPES = ["usual", "round", "cone", "palm", "column", "slender", "spreading", "oval", "layered", "open", "red", "oak", "beech", "hardwood", "softwood", "poplar", "pine", "larch", "spruce"];
 const STEP = 1000;
 export const USUAL = 0, ROUND = 1, CONE = 2, PALM = 3, COLUMN = 4, SLENDER = 5, SPREADING = 6, OVAL = 7, LAYERED = 8, OPEN = 9, RED = 10;
+/** The kinds of trees in a wood, where a map of the state's woods knows them (see `builder/woods.mjs`). They come as pictures, and `plain` says what stands in for each without those. Hardwood is ash, maple, hornbeam and lime, and softwood is birch, alder and willow. */
+export const OAK = 11, BEECH = 12, HARDWOOD = 13, SOFTWOOD = 14, POPLAR = 15, PINE = 16, LARCH = 17, SPRUCE = 18;
+const PLAIN = { [OAK]: ROUND, [BEECH]: OVAL, [HARDWOOD]: ROUND, [SOFTWOOD]: ROUND, [POPLAR]: OVAL, [PINE]: ROUND, [LARCH]: CONE, [SPRUCE]: CONE };
+/** The drawn shape that is closest to a shape. */
+export const plain = (shape) => PLAIN[shape] ?? shape;
 
 /** A tree's third number, from its height in tenths of a meter. */
 export const withShape = (tall, shape = USUAL) => Math.min(STEP - 1, tall) + STEP * shape;

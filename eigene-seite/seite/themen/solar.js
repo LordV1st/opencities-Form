@@ -1,0 +1,34 @@
+import { monthOf, number, powerOf } from "../bau.js";
+import { nearest } from "./naechste.js";
+
+const seen = nearest();
+export const solar = {
+  id: "solar", name: "Solaranlagen", short: "Solar", group: "energie", icon: "i-sun", color: "#a86a00",
+  line: "Große Anlagen auf Dächern und Feldern", words: ["Photovoltaik", "PV", "Solarpark", "Sonnenenergie", "Strom", "Energie"], layer: "solar",
+  on: (city) => city.solar({ on: true }),
+  off: (city) => city.solar({ on: false }),
+  near: ({ count, distance }, city) => count(city.solar().all.filter((p) => p.since), distance * 0.6 + 80) / 2,
+  panel(city, { refresh, next }) {
+    const { all, planned } = city.solar(), built = all.filter((p) => p.since), ground = built.filter((p) => p.ground).length;
+    return {
+      text: `${built.length} größere Anlagen sind eingezeichnet, zusammen ${powerOf(built.reduce((sum, p) => sum + p.kw, 0))}. ${ground} davon stehen auf freiem Feld, die anderen auf Dächern.`,
+      legend: [{ color: "#2f7fe0", name: "Punkt über jeder Anlage" }],
+      buttons: [{ name: "Eine ansehen", press: next }, ...(built.length < all.length ? [{ name: planned ? "Geplante ausblenden" : "Geplante zeigen", pressed: planned, press: () => { city.solar({ planned: !planned }); refresh(); } }] : [])],
+      note: "Punkt oder Module antippen zeigt Leistung und Alter. Kleinere Anlagen fehlen, weil das Register ihren Ort nicht nennt.",
+    };
+  },
+  card(p) {
+    const all = [p, ...p.shared];
+    return {
+      name: p.ground ? "Solarpark" : "Solaranlage",
+      rows: [["Leistung", powerOf(p.kw)], ...(p.modules ? [["Module", number(p.modules)]] : []), p.since ? ["In Betrieb", `seit ${monthOf(p.since)}`] : ["Geplant", p.planned === true ? "laut Register" : `laut Register für ${monthOf(p.planned)}`], ...(p.shared.length ? [["Zusammen", `${all.length} Anlagen nebeneinander, ${powerOf(all.reduce((sum, s) => sum + s.kw, 0))}`]] : [])],
+      note: p.guess ? "Lage auf dem Dach geschätzt" : "",
+    };
+  },
+  more: "Nächste Anlage",
+  /** The nearest plant that hasn't been shown yet, seen from the south, where its modules face. */
+  next(city, from) {
+    const { all, planned } = city.solar(), p = seen(all.filter((p) => planned || p.since), from);
+    return { pose: { at: p.at, facing: 12, distance: Math.min(900, 110 + Math.sqrt(p.kw) * 6), rise: 0.72, lift: 5 }, choose: () => city.solar({ choose: p.id }) };
+  },
+};

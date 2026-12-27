@@ -53,7 +53,7 @@ You can add:
 There is no key and no sign-up. If your site limits what it may load with a Content Security Policy, allow both `https://opencities.dev` and `https://maps.opencities.dev`, where the large map files are.
 
 - **Every place and its id:** `https://opencities.dev/places/index.json`
-- **Controls:** pass `onReady: (city) => {}` to get `zoom`, `turn`, `tilt`, `reset`, `goTo([lat, lon])`, `select(buildingId)`, `weather("snow")` and `time("night")`. Pass `onPick: (picked) => {}` to know what someone clicked. `mountCity` returns a function that removes the city.
+- **Controls:** pass `onReady: (city) => {}` to get `zoom`, `turn`, `tilt`, `reset`, `goTo([lat, lon])`, `select(buildingId)`, `weather("snow")` (or real numbers, such as `weather({ clouds: 0.5, rain: 0.4, wind: { from: 230, speed: 4 } })`) and `time("night")`. Pass `onPick: (picked) => {}` to know what someone clicked. `mountCity` returns a function that removes the city.
 - **Plain data:** `place.json`, `scene.json`, `facts.json` and `edits.json` in `https://opencities.dev/places/us/chicago/`. [AGENTS.md](AGENTS.md) explains the formats. Large files may answer with a redirect to `maps.opencities.dev`, so let your code follow it (`curl -L`). Keep starting from these addresses, because the folders on `maps.opencities.dev` get a new name whenever a place changes. `files` in a place's `place.json` always has the current one.
 
 To let your agent search the map, paste this:

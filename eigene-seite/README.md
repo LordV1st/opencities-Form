@@ -1,6 +1,6 @@
 # Oelde erkunden, die eigene Seite
 
-Dieser Ordner macht aus der Karte von Oelde eine eigenständige Internetseite. Sie besteht nur aus Dateien, braucht keinen Server und passt in das kostenlose Angebot von Cloudflare Pages. Sie setzt keine Cookies, zählt niemanden und lädt nichts von anderen Seiten.
+Dieser Ordner macht aus der Karte von Oelde eine eigenständige Internetseite. Sie besteht aus Dateien und einem kleinen Programm für die Live-Daten und passt in das kostenlose Angebot von Cloudflare Pages. Sie setzt keine Cookies, zählt niemanden, und der Browser lädt nichts von anderen Seiten.
 
 ## Veröffentlichen
 
@@ -53,26 +53,80 @@ Impressum und Datenschutzhinweis sind sorgfältig vorbereitete Entwürfe und kei
 2. `npm run prepare-data -w site`
 3. Bei neuen Straßen oder Haltestellen: `node eigene-seite/orte.mjs <Kartenauszug>.osm.pbf`. Das schreibt `orte.json`, die Liste für die Suche. Wer nur `korrekturen.json` ändert, ändert `orte.json` von Hand mit, die Tests vergleichen beide.
 4. `node eigene-seite/bauen.mjs`
-5. `node eigene-seite/pruefen.mjs handy`, danach dasselbe mit `quer`, `computer` und `standort`. Der Befehl benutzt die Seite wie ein Besucher, macht Bilder und meldet Fehler, fremde Server, gespeicherte Daten und zu kleine Knöpfe.
+5. `node eigene-seite/pruefen.mjs handy`, danach dasselbe mit `quer`, `computer`, `standort` und `laden`. Der Befehl benutzt die Seite wie ein Besucher, macht Bilder und meldet Fehler, fremde Server, gespeicherte Daten und zu kleine Knöpfe.
 6. Sieht die Innenstadt anders aus: `node eigene-seite/pruefen.mjs vorschau` und noch einmal bauen. Das erneuert das Bild, das beim Laden und bei geteilten Links erscheint.
+
+## Live-Daten
+
+Was sich laufend ändert, holt nicht der Browser beim Anbieter, sondern ein kleines Programm bei Cloudflare, `live/worker.js`. Es fragt jeden Anbieter für alle Besucher nur einmal, merkt sich die Antwort kurz und gibt sie unter `/live/NAME` weiter. So sieht kein Anbieter, wer die Karte benutzt. Der Datenschutzhinweis verspricht das, also darf nie etwas über einen Besucher in eine Frage an einen Anbieter.
+
+**Eine Quelle dazunehmen:**
+
+1. `live/NAME.js` anlegen und `{ every, keep, about, load }` ausgeben. Was die Felder bedeuten, steht in `live/quellen.js`, und `live/laden.js` ist ein Beispiel.
+2. Sie in `live/quellen.js` eintragen. Der Datenschutzhinweis nennt sie dann von selbst, mit den Worten aus `about`.
+3. In der Seite `follow("NAME", (stand) => …)` aus `seite/live.js` benutzen, mit `start()` beim Einschalten und `stop()` beim Ausschalten. Ist `stand.fresh` falsch, zeigt die Karte „keine aktuellen Daten“ und keine alten Werte.
+4. Die Lizenz auf der Seite „Quellen“ nennen: in `sources` in `place.json` und in `USED` in `bauen.mjs`.
+
+**Grenzen im kostenlosen Tarif** ([Cloudflare](https://developers.cloudflare.com/workers/platform/limits/), gelesen am 27. Dezember 2026): 100.000 Abfragen von Live-Daten am Tag, je Abfrage 10 Millisekunden Rechenzeit und 50 Fragen an Anbieter. Dateien zählen nicht mit, weil `_routes.json` das Programm nur für `/live/` startet. Ist die Zahl erreicht, fehlen bis Mitternacht UTC nur die Live-Daten, und es kostet nichts. Jedes Rechenzentrum von Cloudflare merkt sich seine eigene Antwort.
 
 ## Was wo steht
 
 | Datei | Inhalt |
 | --- | --- |
-| `seite/index.html`, `karte.js`, `karte.css` | Die Karte mit Suche, Knöpfen, Hilfe und Spaziergang |
-| `seite/ziele.js` | Die Ziele in der Liste und ihr Blickwinkel |
+| `seite/index.html`, `karte.js`, `karte.css` | Die Karte mit Menü, Suche, Knöpfen, Hilfe und Spaziergang |
+| `seite/blatt.js` | Das eine Blatt, in dem alles zu lesen ist: am Handy unten über der Karte, am Computer links. Es kennt den Weg zurück |
+| `seite/themen.js`, `themen/` | Die Themen, die sich über die Karte legen lassen, eine Datei je Thema. Siehe „Ein neues Thema“ |
+| `seite/listen.js` | Welche Arten von Orten eine eigene Liste haben, etwa „Apotheken“ |
+| `seite/ziele.js` | Die Ziele in der Liste, ihre Gruppe und ihr Blickwinkel |
 | `korrekturen.json` | Was auf der Karte nicht mehr stimmt: `geschlossen` nimmt ein Geschäft aus der Suche und sein Schild aus der Karte, `umbenannt` gibt ihm seinen neuen Namen, `umgezogen` nimmt einem Haus den alten Namen und zeigt in der Suche das neue, `hinweise` zeigt einen Hinweis an einem Gebäude und in der Suche. `korrigieren.mjs` wendet die Datei an. Jeder Eintrag braucht eine Quelle und das Datum. Sagt OpenStreetMap es auch, kann er wieder weg |
+| `baualter.json`, `baualter.mjs` | Alter der Wohnhäuser je 100-m-Feld aus dem Zensus 2022. Der Befehl schreibt die Datei neu, wie steht oben im Skript. Er nimmt auch die Felder in Oelde und bis 500 m um die Stadtgrenze mit, die erst eine Karte mit größerem `reach` zeigt. Die Daten gehören nur zu dieser Seite, OpenCities selbst zeigt keine solchen Angaben |
+| `seite/alter.js` | Welche Zeit einem Feld die Farbe gibt, und die Farben selbst |
+| `haeuser.mjs` | Nimmt nachgebauten Häusern, die nur nach ihrer Adresse heißen, den Namen. Auf der Seite heißen sie „Haus“, wie es der Datenschutzhinweis verspricht |
 | `seite/suche.js` | Wie die Suche Namen vergleicht |
+| `seite/laden.js` | Macht aus den Meldungen der Ladesäulen Sätze |
+| `seite/live.js` | Fragt die Live-Daten ab, solange jemand sie ansieht |
+| `live/` | Das Programm bei Cloudflare und seine Quellen, siehe „Live-Daten“ |
+| `seite/wetter.js` | Macht aus den Messwerten von `live/wetter.js` das Wetter der Karte und die Wörter der Anzeige |
+| `seite/wetterknopf.js` | Der Knopf unten links auf der Karte und sein Blatt mit den Messwerten |
 | `seite/ortung.js` | Liest Standort und Kompass des Handys. Beides bleibt auf dem Gerät |
 | `seite/impressum.html`, `datenschutz.html`, `quellen.html` | Die Texte. Angaben in doppelten Klammern füllt `bauen.mjs` |
 | `figur/` | Die Figur zum Laufen. Sie ist selbst gemacht, weil die Figuren von opencities.dev nicht weiterverwendet werden dürfen |
+
+## Ein neues Thema
+
+Neue Informationen bekommen keinen eigenen Knopf, sondern eine Kachel unter „Themen“. Es ist immer nur ein Thema an. So gehören Farben, Punkte und Legende eindeutig zusammen, und das Menü bleibt gleich, auch wenn es zwanzig Themen gibt.
+
+1. Eine Datei `seite/themen/<id>.js` anlegen, am besten nach dem Vorbild von `wind.js`, und in `themen.js` in `THEMES` eintragen. Die Reihenfolge dort ist die Reihenfolge im Menü.
+2. In `index.html` das Symbol als `<symbol>` ergänzen und den Text zu Herkunft und Genauigkeit als `<template id="about-<id>">`. Er erscheint beim Thema unter „Daten und Genauigkeit“, nicht in der Hilfe.
+3. In `karte.js` bei `mountCity` das Antippen verbinden: `onSolar: tapped(solar)`.
+4. `node --test eigene-seite/*.test.mjs` sagt, was noch fehlt.
+
+| Feld | Bedeutung |
+| --- | --- |
+| `id`, `name`, `short`, `line` | `id` steht auch im Link `#thema=wind`. `short` hat höchstens acht Zeichen und steht auf dem Knopf unter der Suche, `line` in der Kachel am Computer |
+| `group`, `icon`, `color` | Gruppe aus `GROUPS`, Symbol und Farbe der Kachel. Ein weißes Symbol muss darauf gut zu sehen sein |
+| `words` | Andere Wörter, unter denen die Suche das Thema findet |
+| `layer` | Der Teil der Karte, der dafür geladen sein muss, wie ihn `onLayer` nennt, oder `city`, wenn die Karte selbst reicht |
+| `on(city)`, `off(city)` | Ein- und ausschalten. `on` darf Daten nachladen und gibt dann ein Promise zurück. `off` nimmt alles wieder von der Karte |
+| `near(view, city)` | Wie gut das Thema zum Ausschnitt passt. Ab 0,5 erscheint es als Vorschlag unter der Suche, höchstens drei auf einmal |
+| `panel(city, { refresh, next })` | Der Inhalt des Blatts: `text`, `choices`, `buttons`, `swatches` (kleine Knöpfe mit einer Farbe, fünf in einer Reihe), `legend` (Farbe oder Zeichen, Name, Wert), `items` (Meldungen mit Farbe, Titel und Zeile, `head` für eine Überschrift), `note` (Text oder eine Liste mit Links) |
+| `card(thing)` | Die Infokarte zu etwas Angetipptem: `name`, `states` (Zeichen, Text, Wort) für das, was gerade gilt, `rows` aus Bezeichnung und Wert, `bars` (Name, Zahl, Farbe) für einen Vergleich, `note` und klein darunter `foot` |
+| `start(city, refresh)`, `closed()` | Freiwillig, für Live-Daten: `start` läuft einmal, sobald der Teil der Karte da ist, `refresh` füllt Blatt und Infokarte neu, und `closed` sagt, dass die Infokarte zu ist. Abgefragt wird nur, solange jemand das Thema oder eine Infokarte ansieht. Vorbild ist `charge.js` |
+| `entries(city)`, `visit(city, id)` | Freiwillig: was die Suche im Thema findet (`name`, `kind`, `inside`), und der Blick darauf. `visit` aus `panel` führt dorthin |
+| `free(city)`, `find(i)` | Freiwillig: die Auswahl aufheben, wenn die Infokarte zugeht. `find` nur für Flächen (`city.areas`) |
+| `over(goal)`, `stays` | Freiwillig: ein besserer Blick beim Einschalten, und ob das Thema beim Loslaufen anbleibt |
+| `next(city, from, wanted)`, `more`, `mine` | Freiwillig: der Weg zum nächsten Windrad und die Beschriftung dafür. Mit `mine` zählt der Weg vom eigenen Standort, wenn er bekannt ist |
+
+`node eigene-seite/bauen.mjs --ausblick` zeigt zusätzlich die Themen, die noch in Arbeit sind (`SOON` in `themen.js`). Für die öffentliche Seite bleibt das weg.
+
+`--ohne=a2` lässt die A2 ganz weg, und `--ohne=wetter` das Wetter: das Thema oder den Knopf, die Abfrage bei Cloudflare und die Nennung in Hilfe, Datenschutz und Quellen. Texte, die nur dazu gehören, stehen in den Dateien zwischen `<!--nur a2-->` und `<!--/nur-->`. Das geht nur mit dem, was seine Daten ausschließlich live holt. Beides zusammen heißt `--ohne=a2,wetter`.
 
 ## Grenzen
 
 - Cloudflare Pages nimmt 25 MiB pro Datei und 1.000 Dateien in einer Zip-Datei, mit Wrangler 20.000. Das Paket hat etwa 890.
 - Cloudflare empfiehlt für neue Seiten inzwischen „Workers Static Assets“. Pages läuft weiter und ist für eine Zip-Datei der einfachere Weg.
-- Die Busse fahren jeden Tag nach demselben Beispieltag. Das steht in der Hilfe, im Impressum und auf jeder Haltestellenkarte.
+- Die Busse fahren jeden Tag nach demselben Beispieltag. Das steht beim Thema „Busse und Bahn“, im Impressum und auf jeder Haltestellenkarte.
+- Das Wetter kommt von Stationen in 6 bis 33 km Entfernung und ist bis zu einer Stunde alt. Eine Station in Oelde gibt es nicht. Nach 75 Minuten ohne neue Meldung steht dort „Keine aktuellen Wetterdaten“, und die Karte zeigt wieder den üblichen Himmel. Tag, Abend und Nacht folgen dem Knopf und nicht der Uhr. `node eigene-seite/pruefen.mjs wetter` zeigt die Karte in jedem Wetter mit erfundenen Werten.
 - Der Knopf „Standort“ erscheint nur auf Geräten, die man mit dem Finger bedient, und braucht eine Adresse mit `https`. `_headers` erlaubt die Ortung nur der Seite selbst. iPhones fragen zusätzlich nach „Bewegung und Ausrichtung“, sonst dreht sich die Karte nur beim Gehen.
 - Der Kompass zeigt nach magnetisch Nord. `ortung.js` rechnet 3,7 Grad dazu (World Magnetic Model 2025 für Oelde Anfang 2027). Der Wert wächst um etwa 0,15 Grad im Jahr.
 - Die Karte zeigt sechs Kilometer um die Innenstadt und alles bis 500 Meter hinter der Stadtgrenze. Dahinter liegen nur Gelände und Luftbild. Das steht unter `draws` in `place.json`.

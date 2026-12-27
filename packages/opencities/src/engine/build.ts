@@ -11,6 +11,7 @@ import { buildDetail, type Extras } from "./detail.ts";
 import type { Piece } from "./explore/roofs.ts";
 import { numbersOf, type Rows, type Spot } from "./squares.ts";
 import { type Model, modelGeometry } from "./models.ts";
+import { effectsOf, type Weather } from "./air.ts";
 import { type Beam3, landmarkGeometry, type Taper } from "./landmarks.ts";
 import { buildFalls, type Fall } from "./falls.ts";
 import type { buildRails, Rails } from "./rails.ts";
@@ -229,7 +230,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
   const scene = new THREE.Scene();
   const time = { value: 0 }, scale = { value: 1 }, ballpark = { value: 0.04 };
   const light = buildLight();
-  const storm = { value: 0 }, snow = { value: 0 }, merry = { value: 0 };
+  const storm = { value: 0 }, snow = { value: 0 }, rainy = { value: 0 }, sway = { value: 1 }, breeze = { value: new THREE.Vector2(0.13, 0.08) }, merry = { value: 0 };
   /** What stands on each square, kept so that Christmas lights can be hung on it. */
   const homes: Rows[] = [];
   const tones = { value: ["#ff7a3d", "#ffc93c", "#5aa9ff", "#2fbf71"].map((c) => new THREE.Color(c)) }, helping = { value: 0 };
@@ -244,7 +245,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
   sky.renderOrder = -10;
   scene.add(sky);
 
-  const sun = { ...light.uniforms, uFar, uSnow: snow, uStorm: storm, ...(extras.christmas && { uFestive: merry, uTime: time, uMiddle: { value: new THREE.Vector3(0, 0, 0) } }) };
+  const sun = { ...light.uniforms, uFar, uSnow: snow, uWet: rainy, uStorm: storm, uSway: sway, uBreeze: breeze, ...(extras.christmas && { uFestive: merry, uTime: time, uMiddle: { value: new THREE.Vector3(0, 0, 0) } }) };
   // The stencil lets each patch of ground darken only once, however many shadows cross it.
   const makeShadow = (vertexShader: string, geometry: THREE.BufferGeometry, fragmentShader = shadowFragment, more: Record<string, THREE.IUniform> = {}) => {
     const shadow = new THREE.Mesh(geometry, new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: { ...light.uniforms, uStorm: storm, uFar, uGrown: { value: 1 }, ...more }, transparent: true, depthWrite: false, side: THREE.DoubleSide, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp }));
@@ -335,7 +336,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
   if (data.falls?.length) scene.add(buildFalls(data.falls, ground, sun, time, scale));
 
   const colors = (list: string[]) => ({ value: list.map((c) => new THREE.Color(c)) });
-  const lit = { ...light.uniforms, uFar, uSnow: snow, uStorm: storm, uTone: tones, uHelp: helping, uWalls: colors(look.walls), uRoofs: colors(look.roofs) };
+  const lit = { ...light.uniforms, uFar, uSnow: snow, uWet: rainy, uStorm: storm, uTone: tones, uHelp: helping, uWalls: colors(look.walls), uRoofs: colors(look.roofs) };
   type Defines = { PAINT?: number; MODEL?: number };
   const paintOf = (defines: Defines, show = { value: 1 }) => new THREE.ShaderMaterial({ defines: { ...defines, ...extra.defines }, vertexShader: buildingVertex, fragmentShader: buildingFragment, uniforms: { ...lit, ...extra.uniforms, uShow: show }, side: THREE.DoubleSide, transparent: show.value < 1 });
   const skins = new Map<string, THREE.ShaderMaterial>(), paintFor = (defines: Defines) => { const key = Object.keys(defines).join(), p = skins.get(key) ?? paintOf(defines); skins.set(key, p); return p; };
@@ -486,13 +487,16 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
   }
   // From the street, a lamp is a lamp, not a glow the size of a house.
   const bulb = { value: 1 };
-  const lamps = lights(spots.length, bulb, glow, uFar);
-  spots.forEach(([x, y, z, wide], i) => {
-    lamps.geometry.attributes.position.setXYZ(i, x, y, z);
-    lamps.geometry.attributes.aColor.setXYZ(i, 1, 0.66, 0.32);
-    lamps.geometry.attributes.aSize.setX(i, wide >= 11 ? 17 : 13);
-  });
-  scene.add(lamps);
+  let lamps = lights(spots.length, bulb, glow, uFar);
+  const hang = () => {
+    spots.forEach(([x, y, z, wide], i) => {
+      lamps.geometry.attributes.position.setXYZ(i, x, y, z);
+      lamps.geometry.attributes.aColor.setXYZ(i, 1, 0.66, 0.32);
+      lamps.geometry.attributes.aSize.setX(i, wide >= 11 ? 17 : 13);
+    });
+    scene.add(lamps);
+  };
+  hang();
 
   await rest();
 
@@ -508,10 +512,10 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     scene.add(garlands.group);
   };
 
-  // Traffic on the main roads, and on the motorways up to the edge of the map.
-  const busy = (r: Road) => r[0] >= 9 && Math.hypot(r[1], r[2]) < 5000, single = new Set(data.oneWay?.roads), singleDecks = new Set(data.oneWay?.decks), main = (which: (r: Road) => boolean, one: boolean) => joined(data.roads.filter((r, i) => which(r) && single.has(i) === one), one), far = (r: Road) => r[0] >= 15 && !busy(r);
+  // Traffic on the main roads, and on the motorways up to the edge of the map. Where vehicles were counted, all main roads have as many as they really do.
+  const busy = (r: Road) => r[0] >= 9 && Math.hypot(r[1], r[2]) < 5000, single = new Set(data.oneWay?.roads), singleDecks = new Set(data.oneWay?.decks), main = (which: (r: Road) => boolean, one: boolean) => joined(data.roads.filter((r, i) => which(r) && single.has(i) === one), one), far = (r: Road) => r[0] >= (extras.flows ? 9 : 15) && !busy(r);
   const both = main(busy, false), oneWay = main(busy, true), streets = [...both, ...oneWay], beyond = main(far, true);
-  const traffic = trafficOf({ streets, further: [...main(far, false), ...beyond], decks: decks.filter((_, i) => (data.deckPaths?.[i] ?? "lanes") === "lanes"), oneWay: data.oneWay && new Set<readonly number[]>([...oneWay, ...beyond, ...decks.filter((_, i) => singleDecks.has(i))]), ground: land, left: Boolean(extras.left), scene, scale, uniforms: { ...light.uniforms, ...extra.uniforms, ...sun }, defines: extra.defines, small: detail.small });
+  const traffic = trafficOf({ streets, further: [...main(far, false), ...beyond], decks: decks.filter((_, i) => (data.deckPaths?.[i] ?? "lanes") === "lanes"), oneWay: data.oneWay && new Set<readonly number[]>([...oneWay, ...beyond, ...decks.filter((_, i) => singleDecks.has(i))]), ground: land, left: Boolean(extras.left), scene, scale, uniforms: { ...light.uniforms, ...extra.uniforms, ...sun }, defines: extra.defines, small: detail.small, flows: extras.flows });
   let real = false, random = 7;
   const rand = () => (random = (random * 16807) % 2147483647) / 2147483647;
 
@@ -529,16 +533,17 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.BufferAttribute(xyz, 3));
     g.setAttribute("aEnd", new THREE.BufferAttribute(end, 1));
-    const level = { value: 0 };
-    const m = new THREE.ShaderMaterial({ vertexShader: fallVertex, fragmentShader: fallFragment, uniforms: { uTime: time, uSpeed: { value: streak ? 260 : 26 }, uLength: { value: streak ? 13 : 0 }, uDrift: { value: streak ? 0 : 9 }, uScale: scale, uLevel: level, uRound: { value: streak ? 0 : 1 } }, transparent: true, depthWrite: false });
+    const level = { value: 0 }, share = { value: 1 }, lean = { value: new THREE.Vector2() };
+    const m = new THREE.ShaderMaterial({ vertexShader: fallVertex, fragmentShader: fallFragment, uniforms: { uTime: time, uSpeed: { value: streak ? 260 : 26 }, uLength: { value: streak ? 13 : 0 }, uDrift: { value: streak ? 0 : 9 }, uScale: scale, uLevel: level, uShare: share, uLean: lean, uRound: { value: streak ? 0 : 1 } }, transparent: true, depthWrite: false });
     const o = streak ? new THREE.LineSegments(g, m) : new THREE.Points(g, m);
     o.frustumCulled = false;
     o.renderOrder = 30;
+    o.visible = false;
     scene.add(o);
-    return { o, level };
+    return { o, level, share, lean };
   };
   const rain = fall(5000, true), flakes = fall(6000, false);
-  let weather: "rain" | "snow" | null = null;
+  let weather = effectsOf(null), sight = 1;
 
   return {
     scene,
@@ -622,6 +627,8 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     /** Where each car is while someone roams, and which way it goes. */
     cars: traffic.solid,
     trafficState: traffic.cars,
+    /** The time of day of the traffic, where it follows public counts. */
+    trafficClock: traffic.clock,
     /** Match the last picture of this map, including which cars can be bumped into. */
     resumeTraffic: traffic.resume,
     /** The trees, once they have loaded. */
@@ -633,6 +640,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     cancelTreesPrep: detail.cancelTreesPrep,
     sceneryStatus: detail.sceneryStatus,
     groundStatus: detail.groundStatus,
+    paved: detail.paved,
     retryScenery: detail.retryScenery,
     /** Makes traffic stop at red lights, behind other cars and for people, or not. */
     obey: traffic.obey,
@@ -640,8 +648,12 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     share: traffic.share,
     /** Leaves out the traffic around someone who drives here in a car of their own. */
     avoid: traffic.avoid,
+    /** The ways that cars follow, and what they do about roadworks and jams on them. */
+    routes: traffic.routes, heed: traffic.heed,
     /** How many vehicles were drawn in each shape. */
     drawnCars: traffic.drawn,
+    /** Puts lamps where they really stand, in place of the usual ones along every street. */
+    relight(list: typeof spots) { const { visible } = lamps; lamps.removeFromParent(); lamps.geometry.dispose(); (lamps.material as THREE.Material).dispose(); spots.splice(0, Infinity, ...list); lamps = lights(spots.length, bulb, glow, uFar); lamps.visible = visible; hang(); },
     /** Hides the lights of the lamps in this list far below the ground, and shows all others. */
     dim(which: Set<number>) { const at = lamps.geometry.attributes.position as THREE.BufferAttribute; spots.forEach(([, y], i) => at.setY(i, which.has(i) ? -900 : y)); at.needsUpdate = true; },
     /** Everything built, in pieces that give their triangle corners when asked. */
@@ -712,9 +724,17 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
       light.set(t);
       pictures.set(t);
     },
-    setWeather(w: "rain" | "snow" | null) {
-      weather = w;
+    setWeather(w: Weather) {
+      weather = effectsOf(w);
+      pictures.air(weather);
+      const { wind, share, rainLean, snowLean } = weather, fast = wind ? Math.hypot(...wind) : 0;
+      // What falls and the grain in the fields can't turn while people watch, so they do at once.
+      if (fast > 0.1) breeze.value.set(wind![0], wind![1]).multiplyScalar(0.153 / fast);
+      rain.lean.value.set(...(rainLean ?? [-0.12, 0])); flakes.lean.value.set(...(snowLean ?? [0.12, 0]));
+      rain.share.value = flakes.share.value = share;
     },
+    /** How far away the haze sits in this weather, where 1 is as usual. */
+    sight: () => sight,
     /** Moves the light and weather a step toward what was chosen. */
     settle(step: number) {
       const planted = water && detail.trees();
@@ -723,13 +743,16 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
       detail.settle(step);
       past?.settle(step);
       toward(helping, help);
-      toward(storm, weather ? 1 : 0);
-      toward(snow, weather === "snow" ? 1 : 0);
-      toward(rain.level, weather === "rain" ? 0.4 : 0);
-      toward(flakes.level, weather === "snow" ? 0.95 : 0);
+      toward(storm, weather.storm);
+      toward(snow, weather.snow);
+      toward(rainy, weather.wet);
+      toward(sway, weather.sway);
+      toward(rain.level, weather.streaks);
+      toward(flakes.level, weather.flakes);
+      sight += (weather.clear - sight) * step;
       rain.o.visible = rain.level.value > 0.01;
       flakes.o.visible = flakes.level.value > 0.01;
-      light.settle(step, storm.value, detail.shade);
+      light.settle(step, storm.value, detail.shade, weather.storm * weather.glow);
       reachShadows();
       for (const own of arriving) {
         const a = own.arrival!;

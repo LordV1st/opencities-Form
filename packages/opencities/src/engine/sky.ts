@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type { Effects } from "./air.ts";
 import type { Time } from "./light.ts";
 
 export const dome = /* glsl */ `
@@ -49,13 +50,15 @@ export function skyUniforms() {
     uDome: { value: null as THREE.Texture | null }, uNextDome: { value: null as THREE.Texture | null },
     uBlend: { value: 0 }, uDrawn: { value: 0 },
     uEquator: { value: new THREE.Matrix3() },
+    /** How much bad weather empties the sky, instead of filling it with clouds. */
+    uPlain: { value: 1 },
   };
 }
 
 /** Only the main view paints the dome. Adjacent cities borrow its uniforms. */
 export function skyPictures() {
   const uniforms = skyUniforms();
-  let hour: Time = "afternoon", started = false, closed = false;
+  let hour: Time = "afternoon", started = false, closed = false, weather: Pick<Effects, "clouds" | "glow" | "wind"> = { clouds: null, glow: 0, wind: null };
   let pictures: ReturnType<typeof import("./heaven.ts").heaven> | undefined;
   function reset() {
     pictures?.dispose();
@@ -67,8 +70,10 @@ export function skyPictures() {
   return {
     uniforms,
     set(t: Time) { hour = t; },
+    /** Fills the sky with as much cloud as there really is, and lets the wind move it. */
+    air(next: Effects) { weather = next; uniforms.uPlain.value = next.plain; },
     update(renderer: THREE.WebGLRenderer, dt: number, latitude: number, still: boolean, wake: () => void) {
-      if (pictures) return pictures.update(hour, dt, latitude);
+      if (pictures) return pictures.update(hour, dt, latitude, weather);
       if (started || closed) return;
       started = true;
       if (!renderer.extensions.has("EXT_color_buffer_float") && !renderer.extensions.has("EXT_color_buffer_half_float")) return;

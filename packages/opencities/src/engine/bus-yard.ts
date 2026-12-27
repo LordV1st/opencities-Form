@@ -9,7 +9,7 @@ const vertex = /* glsl */ `
   varying vec2 vUv; varying vec3 vPos; varying float vDist;
   void main() { vUv = uv; vPos = position; vec4 mv = modelViewMatrix * vec4(position, 1.0); vDist = -mv.z; gl_Position = projectionMatrix * mv; }`;
 const fragment = /* glsl */ `
-  uniform sampler2D uYard; uniform vec3 uHorizon, uGround; uniform float uNight, uStorm, uSnow, uFar;
+  uniform sampler2D uYard; uniform vec3 uHorizon, uGround; uniform float uNight, uSnow, uWet, uFar;
   varying vec2 vUv; varying vec3 vPos; varying float vDist;
   float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
   float soft(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + 1.0), f.x), f.y); }
@@ -19,7 +19,7 @@ const fragment = /* glsl */ `
     float close = 1.0 - smoothstep(25.0, 90.0, vDist);
     vec3 c = own.rgb * (1.0 + 0.16 * (soft(vPos.xz * 9.0) - 0.5) * close + 0.14 * (soft(vPos.xz * 0.35) - 0.5));
     c = mix(c, vec3(0.90, 0.92, 0.95), uSnow * 0.55);
-    c *= 1.0 - 0.18 * uStorm * (1.0 - uSnow);
+    c *= 1.0 - 0.18 * uWet * (1.0 - uSnow);
     // The lamps of the station after dark.
     c = c * uGround + c * uNight * vec3(0.24, 0.18, 0.11);
     gl_FragColor = vec4(mix(c, uHorizon, smoothstep(uFar * 0.32, uFar * 1.25, vDist)), own.a);

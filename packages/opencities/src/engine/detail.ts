@@ -4,13 +4,13 @@ import type { Ground } from "./hills.ts";
 import { sceneryStream, type Scenery } from "./scenery.ts";
 import { sharpGround, type SharpGround } from "./sharp-ground.ts";
 import { treeVariation } from "./scenery-format.mjs";
-import { LAYERED, SLENDER, COLUMN, CONE, OPEN, OVAL, PALM, SPREADING, RED, ROUND, shapeIn, tallOf, USUAL } from "./tree-shapes.mjs";
+import { LAYERED, SLENDER, COLUMN, CONE, OAK, OPEN, OVAL, PALM, plain, SPREADING, RED, ROUND, shapeIn, tallOf, USUAL } from "./tree-shapes.mjs";
 import { treeFragment, treeShadowVertex, treeVertex } from "./shaders.ts";
 import type { treeKit } from "./trees.ts";
 export type { Scenery } from "./scenery.ts";
 
 /** Where a place's photos and trees are, and half the width of each photo in meters. Null means the place has no photos. */
-export type Extras = { /** Where people may look on a map that is cut along a border, in meters west, south, east and north. A little past it, only ground is left. */ box?: number[]; /** Pines and firs instead of trees with round crowns. */ conifers?: boolean; /** The place's center, when it has a `christmas.json`. */ christmas?: [lat: number, lon: number]; /** Traffic drives on the left. */ left?: boolean; /** Tiny photos to show first, which opencities.dev makes for each place. */ first?: boolean; base: string; photos: [near: number, mid: number, far: number] | null; /** The middle of the near and the mid photo, in meters east and north of the center. */ spots?: { near?: [east: number, north: number]; mid?: [east: number, north: number] }; /** Where people look from on a map too wide for a phone to plant all of, as east and south. Without any, that is the center. */ focus?: [east: number, south: number][]; scenery?: Scenery; /** Much sharper photos of the ground, which load around the spot people look at. */ sharp?: SharpGround; /** Streets are painted over the sharp photos, from paving.json. */ paved?: boolean };
+export type Extras = { /** Where people may look on a map that is cut along a border, in meters west, south, east and north. A little past it, only ground is left. */ box?: number[]; /** Pines and firs instead of trees with round crowns. */ conifers?: boolean; /** The place's center, when it has a `christmas.json`. */ christmas?: [lat: number, lon: number]; /** Traffic drives on the left. */ left?: boolean; /** Tiny photos to show first, which opencities.dev makes for each place. */ first?: boolean; base: string; photos: [near: number, mid: number, far: number] | null; /** The middle of the near and the mid photo, in meters east and north of the center. */ spots?: { near?: [east: number, north: number]; mid?: [east: number, north: number] }; /** Where people look from on a map too wide for a phone to plant all of, as east and south. Without any, that is the center. */ focus?: [east: number, south: number][]; scenery?: Scenery; /** Much sharper photos of the ground, which load around the spot people look at. */ sharp?: SharpGround; /** Streets are painted over the sharp photos, from paving.json. */ paved?: boolean; /** Lays public traffic counts on the routes that cars follow. */ flows?: (routes: import("./routes.ts").Route[]) => import("./flows.ts").Flows; /** So are the lines between parked cars, from parking.json. */ parked?: boolean };
 /** How far around the center shadows also fall on other buildings, in meters. */
 const SHADED = 1750;
 /** The same for the wider map that hilly cities use. */
@@ -170,15 +170,15 @@ const UNPACKS = () => {
   return typeof createImageBitmap === "function" && safari >= 17 && firefox >= 98;
 };
 
-export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, christmas, first, scenery, sharp: finer, paved, town = 1, open = 1e5 }: Extras & { town?: number; open?: number }, scene: THREE.Scene, blocks: () => THREE.BufferGeometry[], light: Uniforms, ground: Ground, hilly: boolean, shadowOf: Parameters<typeof treeKit>[0]["shadowOf"], scale: THREE.IUniform<number>) {
+export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, christmas, first, scenery, sharp: finer, paved, parked, town = 1, open = 1e5 }: Extras & { town?: number; open?: number }, scene: THREE.Scene, blocks: () => THREE.BufferGeometry[], light: Uniforms, ground: Ground, hilly: boolean, shadowOf: Parameters<typeof treeKit>[0]["shadowOf"], scale: THREE.IUniform<number>) {
   const blank = new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1);
   blank.needsUpdate = true;
   const small = matchMedia("(pointer: coarse)").matches || innerWidth < 700;
-  const ready = { value: 0 }, shaded = { value: 0 }, trees = { value: 0 };
+  const ready = { value: 0 }, shaded = { value: 0 }, trees = { value: 0 }, woods = { value: 0 };
   const uniforms: Uniforms = { uPhotoNear: { value: blank }, uPhotoMid: { value: blank }, uPhotoFar: { value: blank }, uPhoto: ready, uTown: { value: town }, uOpen: { value: open }, uWidth: { value: new THREE.Vector3(...(photos ?? [1, 2, 3])) }, uNearAt: { value: new THREE.Vector2(...(spots?.near ?? [0, 0])) }, uMidAt: { value: new THREE.Vector2(...(spots?.mid ?? [0, 0])) }, uSunMap: { value: blank }, uSunView: { value: new THREE.Matrix4() }, uShaded: shaded, ...(hilly && { uWideMap: { value: blank }, uWideView: { value: new THREE.Matrix4() } }) };
   const defines: Record<string, number> = { PHOTO: 1, ...(hilly && { HILLS: 1 }), ...(christmas && { FESTIVE: 1 }) };
   const owned: { dispose: () => void }[] = [blank], cells = new Set<Cell>();
-  let loaded = false, grown = false, gone = false, planted: Int16Array | null = null;
+  let loaded = false, grown = false, wooded = false, gone = false, planted: Int16Array | null = null;
 
   const maps = new Map<string, THREE.WebGLRenderTarget>();
   let drawer: THREE.WebGLRenderer | null = null;
@@ -238,20 +238,21 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
     made.ready(renderer);
     kit = made;
   };
-  /** The shapes that have pictures. The others, such as palms, and every tree while the pictures are missing, are drawn as before. */
-  const pictured = conifers ? [USUAL, CONE] : [USUAL, ROUND, SPREADING, OVAL];
 
   let brush: { shapes: ReturnType<typeof treeShapes>; materials: THREE.ShaderMaterial[] } | undefined;
-  /** Plants a list of trees in short steps, and says how to take them away again. */
-  const planting = (list: Int16Array) => {
+  /** Plants a list of trees in short steps, and says how to take them away again. `part` leaves out the trees that wait for the pictures of the woods, or plants only those. */
+  const planting = (list: Int16Array, part?: "town" | "woods") => {
     const groups = new Map<string, number[]>(), real = new Map<string, number[]>(), own: Cell[] = [], stands: (() => void)[] = [];
     const sort = (from: number) => { for (let i = from; i < Math.min(list.length, from + SORTED * 3); i += 3) {
       const x = list[i] / 2, z = -list[i + 1] / 2;
       if (!scenery && small && focus.every(([a, b]) => Math.hypot(x - a, z - b) > 4500)) continue;
-      const key = `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`, photo = kit && pictured.includes(shapeIn(list[i + 2])), into = photo ? real : groups;
+      const shape = shapeIn(list[i + 2]), variation = scenery ? treeVariation(list[i], list[i + 1]) : (i * 0.137) % 1;
+      if (part && kit!.inWoods(shape, tallOf(list[i + 2]) / 10, variation) !== (part === "woods")) continue;
+      const key = `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`, known = (part === "town" && shape >= OAK) || kit?.shapes.has(shape), like = known ? shape : plain(shape), photo = known || kit?.shapes.has(like), into = photo ? real : groups;
       if (!into.has(key)) into.set(key, []);
-      const variation = scenery ? treeVariation(list[i], list[i + 1]) : (i * 0.137) % 1;
-      into.get(key)!.push(x, z, (photo ? tallOf(list[i + 2]) : list[i + 2]) / 10, variation);
+      // Shapes without pictures, such as palms, and every tree while the pictures are missing, are drawn. Their height says which shape.
+      if (photo) into.get(key)!.push(x, z, tallOf(list[i + 2]) / 10, variation, like);
+      else into.get(key)!.push(x, z, tallOf(list[i + 2]) / 10 + 100 * like, variation);
     } };
     /** Where a tree stands, and how steep the ground is there. */
     const foot = (x: number, z: number): [number, number, number] => hilly ? [ground(x, z), (ground(x + 8, z) - ground(x - 8, z)) / 16, (ground(x, z + 8) - ground(x, z - 8)) / 16] : [0, 0, 0];
@@ -314,7 +315,7 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
     Object.assign(uniforms, streaming.uniforms);
   }
 
-  const closer = finer && photos && !scenery ? sharpGround(base, finer, small, paved) : null;
+  const closer = finer && photos && !scenery ? sharpGround(base, finer, small, paved, parked) : null;
   if (closer) { Object.assign(defines, closer.defines); Object.assign(uniforms, closer.uniforms); }
   /** The photos in full size. The sharp ground takes the place of the near and the mid one, unless its files are missing. */
   const every: readonly Band[] = ["far", "mid", "near"];
@@ -327,6 +328,8 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
     trees: () => streaming ? streaming.trees() : planted,
     /** How much of the sharp ground is there. */
     groundStatus: () => closer?.status() ?? null,
+    /** Whether the ground itself shows the streets to someone who walks, as sharp as they need them. Only the ground of hills does. */
+    paved: () => hilly && (closer?.paved() ?? false),
     sceneryStatus: () => streaming?.status() ?? { active: [], pending: [], failed: [], bytes: 0 },
     retryScenery: () => { closer?.retry(); return streaming?.retry(); },
     treesReady: (x: number, z: number) => streaming?.treesReady(x, z) ?? true,
@@ -336,22 +339,35 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
     load(renderer: THREE.WebGLRenderer, done: () => void, rest: () => Promise<void>) {
       drawer = renderer;
       shade();
+      const forest = streaming ? null : fetch(`${base}/trees.bin`).then((r) => { if (!r.ok) throw new Error(`Trees: ${r.status}`); return r.arrayBuffer(); }).then((b) => new Int16Array(b));
       // Without the pictures, the drawn shapes stand in.
       const ready = grove(renderer).catch(() => {});
       if (streaming) { void ready.then(() => { if (!gone) streaming.start(done); }); return; }
-      const forest = fetch(`${base}/trees.bin`).then((r) => { if (!r.ok) throw new Error(`Trees: ${r.status}`); return r.arrayBuffer(); });
-      const grow = async (list: ArrayBuffer) => {
+      const grow = async (all: Int16Array) => {
         await ready;
         if (gone) return;
         // Warsaw has 178,000 trees, and planting them all at once froze a slow phone for 0.3 s.
-        const all = new Int16Array(list);
-        let since = performance.now();
-        for (const _ of planting(all).steps()) if (performance.now() - since > 12) { await rest(); if (gone) return; since = performance.now(); }
+        const fill = async (part?: "town" | "woods") => {
+          let since = performance.now();
+          for (const _ of planting(all, part).steps()) if (performance.now() - since > 12) { await rest(); if (gone) return; since = performance.now(); }
+        };
+        // Only a place that knows the trees in its woods loads the pictures of those. They come last, so no other tree waits for them.
+        const forested = kit !== null && !conifers && all.some((n, i) => i % 3 === 2 && shapeIn(n) >= OAK);
+        await fill(forested ? "town" : undefined);
+        if (gone) return;
         planted = all; grown = true;
+        done();
+        if (!forested) return;
+        // If the pictures don't come, the usual trees stand there.
+        await kit!.addWoods(renderer, woods, rest).catch(() => {});
+        if (gone) return kit!.dispose();
+        await fill("woods");
+        if (gone) return;
+        wooded = true;
         done();
       };
       // Without these the plain city stays.
-      forest.then(grow).catch(() => {});
+      forest!.then(grow).catch(() => {});
       if (!photos) return;
       // Small photos show within moments, and turn sharp when the full ones arrive.
       const seen = () => { if (gone) return; loaded = true; done(); };
@@ -368,6 +384,7 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
     settle(step: number) {
       if (photos && loaded) ready.value += (1 - ready.value) * step;
       if (grown) trees.value += (1 - trees.value) * step;
+      if (wooded) woods.value += (1 - woods.value) * step;
     },
     /** How many trees are drawn with all their leaves. */
     treeStatus: () => kit?.status() ?? null,

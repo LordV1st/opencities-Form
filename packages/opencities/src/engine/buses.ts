@@ -6,6 +6,7 @@ import { yardOf } from "./bus-yard.ts";
 import { fleetOf } from "./fleet.ts";
 import { holds } from "./pit.ts";
 import { clearAhead, lightAt, type Body } from "./traffic.ts";
+import { roadHeight } from "./road-height.ts";
 import type { Ground } from "./hills.ts";
 
 /** A bus on the street, for whoever bumps into it. `sin` and `cos` point where it goes. */
@@ -206,13 +207,7 @@ export function busesOf({ file, ground, scene, uniforms, defines = {}, small = f
   const rides = new Map<number, Ride>(), ways = new Map<number, Way>(), moving = new Map<string, Moving>();
   const wayTo = (path: number) => ways.get(path) ?? ways.set(path, wayOf(file.paths[path])).get(path)!, rideTo = (r: number) => rides.get(r) ?? rides.set(r, rideOf(routes[r], wayTo(routes[r].path))).get(r)!;
   let clock = shownAt(secondsIn(file.timeZone), service), looked = -Infinity, set = false, speed = 1;
-  const spans = decks.flatMap(([w, ...l]) => { const out: { ax: number; az: number; ay: number; dx: number; dz: number; dy: number; l: number; w: number }[] = []; for (let i = 3; i < l.length; i += 3) { const ax = l[i - 3] / 2, az = -l[i - 2] / 2, dx = l[i] / 2 - ax, dz = -l[i + 1] / 2 - az, len = Math.hypot(dx, dz); if (len > 0.1) out.push({ ax, az, ay: l[i - 1] / 2, dx: dx / len, dz: dz / len, dy: l[i + 2] / 2 - l[i - 1] / 2, l: len, w }); } return out; });
-  /** The road's height, on a bridge when the bus drives along it, not under it. */
-  const road = (x: number, z: number, fx: number, fz: number) => {
-    let high = ground(x, z);
-    for (const s of spans) { const ox = x - s.ax, oz = z - s.az, along = ox * s.dx + oz * s.dz; if (along < -0.5 || along > s.l + 0.5 || Math.abs(ox * s.dz - oz * s.dx) > s.w / 2 + 1 || Math.abs(fx * s.dx + fz * s.dz) < 0.85) continue; high = Math.max(high, s.ay + s.dy * (along / s.l)); }
-    return high;
-  };
+  const road = roadHeight(ground, decks);
   const bodies: Body[] = [], blocks: BusBlock[] = [];
   /** Seats a bus on its way: the axles stay on the line, so the back cuts the corner a little, as it really does. */
   const steer = (m: Moving, s: number) => {
@@ -357,6 +352,8 @@ export function busesOf({ file, ground, scene, uniforms, defines = {}, small = f
     },
     /** Which trip a bus is on, and how late it runs. */
     trip(key: string) { const m = moving.get(key); return m ? { route: m.route, start: m.start, late: m.late } : null; },
+    /** Every line with its color on the map and where its buses go. */
+    lines: () => lines.map(({ ref }, i) => ({ ref, color: colorOf(i), to: [...new Set(routes.filter((r) => r.line === i).map((r) => r.to))] })),
     /** All platforms of the station that a stop belongs to, or the stop alone. */
     together: (stop: number) => (stops[stop].letter ? station.map(({ i }) => i) : [stop]),
     buses: () => [...moving.values()].map((m) => ({ key: m.key, x: m.x, y: m.y, z: m.z, turn: m.turn, line: lines[routes[m.route].line].ref, to: routes[m.route].to, late: m.late })),

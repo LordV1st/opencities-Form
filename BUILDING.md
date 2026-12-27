@@ -256,6 +256,15 @@ Open building models have no wall colors, so the viewer picks a likely one. Wher
   - **A map file ends at its border.** Oelde lies at the edge of its district, and 24 km of streets and paths in its north-east corner were missing until both districts were read: `--extract munster.osm.pbf,detmold.osm.pbf`. Count streets for each square kilometer to find such a hole.
   - **Keep the asphalt see-through and close to the photo's own gray.** Dark, solid streets look laid on top, and they hide the paint.
   - **Lay each layer over the photo as a whole.** Painted one by one, see-through streets turn darker wherever they cross.
+- **Ground from the height of your eyes:** 10 cm to a pixel is sharp from above and a smear at someone's feet. Around whoever walks, `engine/floors.ts` draws what `paving.json` knows once more, 5 cm to a pixel, as a map of what the ground is made of, and `floor-shader.ts` fills it with scans of asphalt, paving stones, setts, gravel and grass. The photo still gives the color, so the red paving of a square stays red.
+  - **Only the ground close by, and only for someone close to it.** The map is one texture that wraps around, 154 m wide on a computer and 102 m on a phone, and pieces of 13 m are drawn as someone walks on, a few milliseconds at a time. The scans, 1.3 MB or 0.3 MB on a phone, load when the camera first comes within 110 m of what it looks at.
+  - **The map says what most streets are made of.** `made` in `paving.json` holds it for each line, from `surface` and `tracktype`. Where the map is silent, a way is like the nearest one of its kind within 400 m, and after that like most of its kind in the place. In Oelde the nearest path is right for 75% of the paths that do say, and the most common surface only for 34%. Main roads are always asphalt. Private yards aren't guessed: they keep the photo's color, with a neutral grain.
+  - **Infrared finds the lawns.** In an ordinary photo, a lawn in the shade is as dark and blue as the street beside it. Plants send back far more infrared than red light, also in the shade, and streets don't. So `npm run ground -- places/de/oelde --plants folder` reads infrared photos, named `c_<x>_<y>.jpg` like the middle level's `b_<x>_<y>.jpg`, and adds to each file of that level where plants grow, 68 KB each. North Rhine-Westphalia's are the layer `nw_dop_cir` of the same photo service, from the same flight. Without them the viewer goes by how green the photo is, which fails in the shade and on brown grass.
+  - **What grows wins over what is only likely.** A sidewalk is as wide as the land register's area, minus the street, so without the infrared photo every verge would be paved. Where the map itself names a path, the path wins, or the crown of a fir would grow a lawn on it.
+  - **The photo's shadows are wrong at this height.** They are from noon in March, and the scene casts its own. Paving in the shade loses its blue and gets the lightness of paving in the sun, and lawns get one green. On a road the photo gives only a hint of its color, because parked cars and trees lie on it.
+  - **Keep edges out of the numbers.** Which way stones are laid is a number from 0 to 59 in the fourth channel, read without mixing it with its neighbor. What the ground is made of is mixed, so it stays smooth in the distance.
+  - **One scan for each spot.** Mixing them where two meet read the pictures up to ten times for a pixel and took 160 ms a frame without a graphics card. Now each pixel shows the scan there is most of, read twice, and takes 29 ms. The seams can't be seen, because colors still blend.
+  - **Try the look on a bare plane first.** The whole map takes minutes to open without a graphics card, and a page with only this ground a few seconds.
 - **Small ruins can turn into blocks of houses.** Ayutthaya has more outlines than a map draws, so the towers around Wat Chai Watthanaram, 10 m wide and without names, were joined with the houses. `--most 30000` kept them. Outlines of about 50 m² and less still went, so draw those as part of the temple they stand beside, within 15 m of its outline.
 - **A ruin's published height may be a guess.** Several sources give one of Ayutthaya's chedis 50, 60 or 62 m, and an old tower's height can be from before it fell. Look for a measured survey, and compare it with a photo and the width on the map.
 - **Tall buildings lean in aerial photos,** and their shadows look like stains. Where you can, combine several summers to cancel both out. The viewer shows the photo only on low roofs for the same reason.
@@ -398,7 +407,38 @@ Every vehicle is made in code when the site needs it, so no place downloads anyt
 - **Round a number that every pixel compares.** The seed of a car reaches each pixel a tiny bit differently, and a hash of it turned the driver's shirt into confetti.
 - **Check a line's direction after joining pieces.** Turning a joined line around once sent the whole A2 the wrong way.
 - **Some words are taken in shaders.** `cast` compiles nowhere, and the page then shows no shadows but works otherwise. The type check can't see it. Look at the page's console after every change to a shader.
-- **What is typical, not recorded:** sizes, how many cars of each kind and color, speeds, and that a bus opens its doors when it waits for 6 seconds or more. No vehicle copies a real model or carries a logo.
+- **What is typical, not recorded:** sizes, colors, how many cars of each kind and, in a place without counts, how many there are at all, speeds, and that a bus opens its doors when it waits for 6 seconds or more. No vehicle copies a real model or carries a logo.
+
+### How many cars drive where
+
+Without counts, every main road gets one car for every 38 meters, at any hour. A place with a `traffic.json` gets as many cars and trucks on each main street as were counted there, by day, in the evening and at night. `places/de/oelde` is the example. A place without the file loads none of the code for it.
+
+1. Collect the counts by hand in `traffic-counts.json`. The site never loads it. Each entry has the vehicles on an average `day`, the `year`, the source it is counted `by`, and the `lines` it holds for, as `[lat, lon, lat, lon, …]`. `week`, `sunday`, `heavy` (trucks and buses) and `road` (such as `L 793`) are optional, and so are `hours`: vehicles in an hour, both ways together, for `light`, `lorry` and `tractor`, each by day (6 to 18), in the evening (18 to 22) and at night (22 to 6). A count without `hours` gets what is usual at the others.
+2. A street that goes on from a counted one can say `"like": "its id"` with a `why`. All other streets get the `else`. Both are guesses, so they only decide how many cars are drawn, and a tap shows no number.
+3. Run `npm run traffic -- places/de/oelde`. It lays the counts on the streets of the map, cuts a street where another count begins, reads speed limits and names from `road-facts.json`, and writes `traffic.json`. Run it again after `npm run roads` or `npm run new`.
+
+- **Where to find counts:** in Germany, the state roads authorities publish the count of 2021 for every motorway and state road, and for some district roads, with trucks and hours. For town streets, look in the traffic and noise reports of development plans. Check that a number is an average day, and not a forecast or a weekday.
+- **A count is a flow, and a map needs a density.** Vehicles in an hour, divided by two directions and by the speed, are the vehicles on a stretch. So 67,000 a day on a motorway look less crowded than people expect.
+- **Cars come and go by rank.** A route has as many vehicles as its busiest stretch needs at its busiest hour. Each has a fixed rank, and is on the street only where the count there allows that many. So one line of cars can cross several counts, and nothing has to be planned. `flows.ts` holds this, and `cars.ts` only asks it.
+- **Nobody vanishes in front of you.** Vehicles turn off and join more than 150 m from the eye, and fade while they do. Those who aren't on the street hold nobody up and can't be bumped into.
+- **Give all drivers nearly the same speed.** Wide differences made long lines behind the slowest, and a tenth of the counted cars never came past. Now they differ by 6 percent at most.
+- **The clock is the real one of the place,** also at night, when the streets are nearly empty. Buses and trains have clocks of their own, because they would be gone for hours. `city.trafficAt(43200)` holds it at noon, for pictures and tests.
+- **A tap on a counted street** marks the whole stretch that the count holds for, and calls `onStreet` with its numbers. The page decides what to say. A tap on a street with a guess does nothing.
+- **Buses are in the number for the day, but not in the hours,** because they already drive by their timetable.
+- **Only main streets carry cars,** those drawn 9 m wide or more. A count on a narrower street lies on nothing, and the command says so.
+- **Anything else that slows cars down** belongs in `allowed` in `cars.ts`, as one more limit. Roadworks and jams do it there.
+
+### Roadworks and jams on a motorway
+
+`await city.road({ events })` draws what is reported on a motorway right now, and lets cars heed it. The viewer never asks anybody for news: the page gets them and hands them over, as `eigene-seite/seite/themen/a2.js` does for the A2 near Oelde. `RoadEvent` in `engine/road-events.ts` describes one message: its `kind` (`works`, `jam`, `closed` or `warning`), its `line`, which `lanes` are open from left to right, the `limit`, and the `speed` people really drive. A new list replaces the old one, and an empty one clears the road. Nothing of it is loaded before the first call.
+
+- **Lay a message on the lanes of the map, not on its own line.** Lines from a road authority are 5 to 30 m off, and both directions lie nearly on top of each other. `stretchesOf` follows the line along the routes and takes only those that go the same way, so a jam never lands on the wrong side.
+- **A message that is only planned** gets a pale band and no cones, and cars ignore it.
+- **Cones, signs and the yellow line** follow the German rules for roadworks in their order and distances, but nobody measured them. The signs are drawn by code in `road-signs.ts`. Never copy a picture of one.
+- **Cars merge like people.** They change over one after another before the lane ends, blink, and let someone in. Out of sight they change at once. `road-traffic.ts` holds this without drawing anything, and `road-events.test.mjs` tests it.
+- **A jam needs far more cars than were counted there,** because a count is a flow. About 300 cars (130 on a phone) wait out of sight for one, on a motorway of a place with counts. `fill` lines them up when a jam is first heard of. Later news about the same jam only move its ends, so nobody jumps.
+- **From far away a band shows where it is,** at least a few pixels wide and beside the middle line, so that both directions can be told apart. Close by it fades, and the cones and cars take over.
+- **Check with a made-up message.** Mostly nothing is reported on the few kilometers of a map.
 
 ## Streams and lakes with real beds
 
@@ -422,6 +462,22 @@ What we learned:
 - **Banks have two sides, and light has one.** Turn every normal up, or both banks look like they lie in shade.
 - **What is typical and not measured:** how fast water runs, waves, reeds, lily pads, stones, railings and how deep a lake is. A laser doesn't reach the bottom of a pond.
 
+## Lamps, benches, signs and parking lots
+
+`npm run things -- places/de/oelde --extract map.osm.pbf` writes `street-things.json` and `parking.json`. `places/de/oelde` is the example: 1,710 lamps, 145 benches, 340 signs and 280 lots, with 554 painted lines in 75 rows. Only Germany so far, because the command draws German road signs. The viewer loads the files after the city, and `engine/street-things.ts` draws only what is within 260 meters of the spot people look at, and lamps within 520.
+
+What we learned:
+
+- **Look for official data first, and expect none.** Neither the state of North Rhine-Westphalia nor the land register of the district has lamps, benches or signs. Volunteers have mapped them on OpenStreetMap, town by town: in Oelde nearly every lamp in some quarters, and none in others.
+- **Keep real and usual lamps apart.** Where a street is lit (`lit=yes`, or a residential street with homes) and the map has no lamp within 48 meters, usual ones stand every 36 meters. They have a list of their own, `usual`, and the help of the site says how many there are. Nothing else is filled in.
+- **A sign seldom says where it looks.** Without `direction`, it stands on the right of those it speaks to, so its side of the street gives the way. A sign that is a point of the street itself, where nothing gives its side, is left out. So is one that `engine/street-signs.ts` can't draw yet.
+- **Rules can stand in for the map,** where they have no exceptions worth naming. Every way into a German roundabout has "give way" below the blue arrows, and every zebra crossing has its sign on both sides. We compared ten roundabouts with the aerial photo.
+- **Shadows give the heights of lamps.** On a sunny aerial photo, the thin shadow of a lamp is as long as its height divided by the tangent of the sun's height. 470 were clear enough, without those that came out below 2.5 meters, and stand in `lamp-heights.json`. The others take the middle height of their kind of street.
+- **A scan for parking lines finds mostly other things.** Of 1,352 rows of even stripes in the photo, 139 were real parking lots after looking at each one: the others were shadows of trees, roof edges, crosswalks and rows of cars. Look at every row. They are kept as `rows` in `parking.json` when the command runs again.
+- **Paint only the part of a line that the photo shows.** Drawn at full length, lines ran over the parked cars and shone in the shade. So each one is kept only where it is brighter than what lies on both sides and has open asphalt beside it, for at least a meter. That left 554 pieces in 75 rows, about a quarter of the length. For someone who walks among them, short pieces look like mistakes, and the cars of the photo aren't to be seen there. So `engine/floors.ts` draws the lines of the same 75 rows in full, from `whole`.
+- **Leave out what is already drawn.** `skip` in `street-things.json` names the things that a landmark model, the station or a bus stop has, each with the reason.
+- **What is estimated:** how lamps, benches, bins and boards look, and which way a bench faces where the map doesn't say. It then looks at the nearest path.
+
 ## Fields and what grows on them
 
 `npm run fields` writes `fields.json`, with every farm field and its crop. `places/de/oelde` is the example: 4,826 fields with 59 crops. Only North Rhine-Westphalia so far.
@@ -444,6 +500,22 @@ What we learned:
 - **Close up, the ground between plants must be earth.** The color of the crop from above looks like a painted floor there.
 - **Winter barley is harvested by the middle of July,** so about 70 of 100 such fields show stubble in summer, with straw in rows or in bales. The [German farmers' association](https://www.bauernverband.de/sites/default/files/dbv_news/5630/PM_-_091_PM_Erster_Erntebericht.pdf) reported on 20 July 2023 that this harvest was nearly over. Which field is harvested is made up.
 - **What is estimated:** the colors, how tall crops are, the tractor lanes and how wide the headlands are, each single plant, tree and bale, which fields are harvested, and the way of the rows on fields without a clear photo. The report says what a farmer planned, not what stands there today. Never show who farms a field.
+
+## Kinds of trees in the woods
+
+`npm run woods` gives the trees in `trees.bin` their kind, where a state has mapped its woods. `places/de/oelde` is the example: of its 88,306 trees, 38,101 have one. Only North Rhine-Westphalia so far.
+
+1. **The source** is the state's [Baumartenklassifikation](https://www.opengeodata.nrw.de/produkte/umwelt_klima/wald_forst/fernerkundung/), made from two years of satellite pictures: nine groups in squares of 10 m. The state tested it in more than 15,000 woods of its own and gives an accuracy of 95%. It covers woods, and most hedges and rows of trees. Its license asks for credit.
+2. **The command** looks up the square of each tree and writes its kind as the tree's shape, so the file keeps its size. A tree that already has a shape keeps it, and one without a square stays as it was: oaks, limes and maples taking turns.
+3. **The viewer** loads the pictures of beech, birch, alder, poplar, pine and spruce only where a map names such trees. `kindOf` in `engine/trees.ts` says which tree stands for each group.
+
+What we learned:
+
+- **Woods change faster than their maps.** The pictures are from 2022 and 2023, and in Oelde's photo of March 2026 most squares of spruces are bare. So a pine or spruce is drawn only where the photo is still green in winter. Add `--from` with the photos that `npm run ground` reads, just as the state gives them. The finished tiles don't work, because their shade is lightened, and needles are as dark as shade. Of about 5,700 trees in such squares, 576 are drawn with needles.
+- **Don't believe a single square of needles.** At the edge of a field, 10 m of trees and winter grass look like spruces to a satellite. `NEEDLES` in `builder/woods.mjs` asks for a share of the squares around it too, and for less green where they all agree. Look at 100 trees picked by chance on the photo before you change those numbers.
+- **The trees of the woods come last.** Their pictures are about 2 MB, and at first every tree waited for them: Oelde's stood 3 seconds later than before. Now `engine/detail.ts` plants the other trees first, and those that need the new pictures grow in after them.
+- **It says what grows in most of a square,** not what each tree is. Two groups hold several kinds: ash, maple, hornbeam and other hardwoods are drawn as maples and limes, and birch, alder, willow and other softwoods as birches and alders. Say so where people read about the map.
+- **The state's servers refuse many data centers.** The map is a ZIP file for the whole state. What a place needs of it, and of the photos, is kept in `.cache/woods`, about 4 MB, and can be copied to another computer.
 
 ## Wind turbines
 
@@ -478,6 +550,44 @@ What we learned:
 - **Tables hide the photo's own tables badly.** The aerial photo under a solar park shows the real tables, blurred and in slightly other spots. Plain grass is laid over it.
 - **What is estimated:** the tilt, the posts, rails, clamps and stones, the distance of tents, the grass, and the look by age. Until about 2012 modules are blue, with cells of many crystals and silver frames. Until about 2018 they are dark, with clipped corners between the cells. Newer ones are black with half cells, and have silver frames only where they stand on tables or tents, as the photo shows.
 - **Streamed places aren't ready for this.** The panels wait for the whole map. A streamed place would need them in its squares.
+
+## Cycling and walking routes
+
+`npm run trails` writes `trails.json` from a GeoJSON file with the routes and a downloaded map. `places/de/oelde` is the example: 11 routes and 12 numbered junctions of the cycling network, from the state's own open data. Nothing shows until someone asks. `city.trails({ show: "bike" })` lays the routes to cycle on the ground, `"foot"` the ones to walk, and `choose` lifts one out by its `id`, or a junction by its number.
+
+Each region shares its routes in its own way, so you make the GeoJSON file yourself, with latitude and longitude as usual there:
+
+- **A route** is a `LineString` or `MultiLineString` with an `id` that starts with a letter, a `name`, a `kind` (`bike`, `foot`, or `net` for all signposted ways together) and a `source` that `sources` in `place.json` credits by the same name. `ref` is what its signs say, such as `X22`, and `"whole": true` marks a round walk that lies on the map as a whole.
+- **A junction** is a `Point` with `"kind": "node"`, its number as `ref`, its `source`, and in `next` the junctions people reach without passing another one, as `[number, kilometers, town]`.
+- Lines may go on past the edge. The command cuts them at the `reach` in `place.json`, so run it again after changing that.
+
+What we learned:
+
+- **Official lines lie some meters beside the streets.** On sharp ground that looks wrong at once. So `follow` finds the most likely way along the map's own streets and paths, over the whole route and not point by point, because the nearest street is often a side street. Where the map has none within 22 meters, the line stays as it is, and the command says how much that is.
+- **Compare the laid lines with the official ones.** In Oelde all lie within 15 meters, except 34 meters at one spot of the X22, and the lengths differ by less than 0.5 percent. A wrong turn shows up as a peak there.
+- **OpenStreetMap and the state don't always agree.** In Oelde two kilometers of one route differ, and one route is missing from OpenStreetMap. We follow the state, because it puts up the signs. Only a visit shows which is right.
+- **GPX files of tour planners often name no license.** Use them to find out which line is which, and never put their lines on the map.
+- **Several routes share a street.** They lie side by side, and `waysOf` points neighboring stretches the same way, so that no line changes sides. Where one joins, the others move over within 40 meters.
+- **From the side, houses hide the ground.** Routes show faintly through them, and a page should raise the view when someone switches them on.
+- **What is estimated:** the colors, which are ours and not those on the signs.
+
+## Charging stations
+
+`npm run charging` writes `charging.json` from two things: Germany's register of charging stations, the [Ladesäulenregister](https://www.bundesnetzagentur.de/DE/Fachthemen/ElektrizitaetundGas/E-Mobilitaet/start.html), and `charging-spots.json`, which is made by hand and says where each post stands and which way it looks. `places/de/oelde` is the example, with 30 stations and 76 charging points. `city.charging({ on: true })` puts a dot over each station, and `city.charging({ states })` tells the map which points are free. The viewer never asks anyone for that. The page does, as `eigene-seite/live/laden.js` shows.
+
+What we learned:
+
+- **The register often gives the spot of the address, not of the post.** Look at the state's aerial photo for every station. Green parking spots help. `guess` marks a post that nobody could see, and the site says so.
+- **Its operators can be private people.** Leave out every station whose operator isn't a company, a town or a utility. The command counts those that are missing in your file without printing a name.
+- **A charging point has one number everywhere, written in different ways.** DE\*WLN\*EP001745 and DEWLNEP001745 are the same one. `register` in `charging-spots.json` is the number of the device and the place of the point in its row, and `live` the number that the networks use.
+- **Some stations are only in one of the two sources,** so a point may have only a `register` or only a `live`.
+- **A report is only as good as it is new.** Many posts report only when something changes, so a report from yesterday can still be true. Show its age beside it. When a whole feed is silent for an hour, or a point for 30 days, treat it as unknown.
+- **Never let the color alone say it.** Free has a flash, taken a bar, and unknown nothing.
+- **The live service turns away questions for 500 entries or more** when they come more often than about once a minute. Ask for fewer, and ask one question after the other.
+- **Look at each station from the page's own angle.** A tree in front of it hides it. `view` in `charging-spots.json` is the compass direction to look from instead.
+- **`knoll` in the view helps to look at small things.** The height of the view is an average over the hills around, so `lift` alone looks above or below a post.
+- **Posts outside the map wait in `charging-spots.json`.** The command leaves them out, and takes them in when `reach` grows.
+- **What is estimated:** the look. A few typical posts stand for all of them, chosen by their power and number of points.
 
 ## Where someone is, on a phone
 

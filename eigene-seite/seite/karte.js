@@ -1,23 +1,31 @@
-// The page around the map: search, places, hints, walking and sharing. It keeps nothing on the visitor's device and
-// asks no other site for anything. The privacy page says so, so keep it true.
+// The page around the map: search, places, themes, hints, walking and sharing. It keeps nothing on the visitor's device and
+// asks no other site for anything, not even for live data. The privacy page says so, so keep it true.
 import { mountCity } from "opencities/engine";
+import { $, badge, farOf, icon, make, number } from "./bau.js";
+import { bars, buttons, items, rows, sheet, states, wide } from "./blatt.js";
+import { LISTS } from "./listen.js";
 import { SIGHTS } from "./ziele.js";
 import { search } from "./suche.js";
+import { GROUPS, MENU, THEMES, fitting } from "./themen.js";
+import { age } from "./themen/age.js";
+import { a2 } from "./themen/a2.js";
+import { charge } from "./themen/charge.js";
+import { felder } from "./themen/felder.js";
+import { solar } from "./themen/solar.js";
+import { tours } from "./themen/tours.js";
+import { wind } from "./themen/wind.js";
+import { weather } from "./wetterknopf.js";
 import { askCompass, canLocate, follow } from "./ortung.js";
 import { hinweise as NOTES } from "../korrekturen.json";
 
-const $ = (id) => document.getElementById(id);
-const make = (tag, text = "", set = {}) => Object.assign(document.createElement(tag), { textContent: text }, set);
 const WAYS = [["walk", "Gehen"], ["coupe", "Auto"], ["broom", "Besen"], ["balloons", "Ballons"], ["carpet", "Teppich"], ["duck", "Ente"], ["bird", "Großer Vogel"]];
 const LIGHTS = [["afternoon", "Tag"], ["sunset", "Abend"], ["night", "Nacht"]];
-const SEASONS = [["spring", "Mai"], ["summer", "Juli"], [null, "Luftbild"]];
-const CROPS = { wheat: "Weizen", barley: "Gerste", rye: "Roggen und Triticale", oats: "Hafer", maize: "Mais", rape: "Raps", beet: "Rüben", potato: "Kartoffeln", bean: "Bohnen und Erbsen", ley: "Ackergras und Klee", meadow: "Wiesen und Weiden", flowers: "Blühflächen", fallow: "Brache und Randstreifen", vegetable: "Gemüse und Erdbeeren", asparagus: "Spargel", orchard: "Obstbäume", berries: "Beeren", nursery: "Baumschulen", firs: "Weihnachtsbäume", coppice: "Schnellwachsende Hölzer" };
 // `bauen.mjs` puts the map's id, its center and what it draws here, in meters west, south, east and north.
 const { id: PLACE, center: CENTER, box: BOX } = KARTE, WIDE = 111320 * Math.cos((CENTER[0] * Math.PI) / 180);
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches, mouse = matchMedia("(hover: hover) and (pointer: fine)").matches;
 /** Only something that people carry around needs to show where they are. */
 const carried = matchMedia("(pointer: coarse)").matches && canLocate();
-let city = null, me = null, flight = 0, light = 0, bound = null, names = {}, lines = false, buses = false, fields = false, mills = false, plants = false;
+let city = null, me = null, flight = 0, light = 0, bound = null, names = {};
 
 // Messages.
 let slow = 0;
@@ -37,36 +45,159 @@ let hinted = 0;
 const hint = (text, long = 0) => { clearTimeout(hinted); $("hint").textContent = text ?? ""; $("hint").hidden = !text; if (long) hinted = setTimeout(hint, long); };
 const canDraw = () => { try { const gl = document.createElement("canvas").getContext("webgl2"); gl?.getExtension("WEBGL_lose_context")?.loseContext(); return Boolean(gl); } catch { return false; } };
 
-// What stands there.
-const inform = ({ name, notice, what = "", height, source, link }) => {
-  leaveCrops(); leaveMills(); leavePlants();
-  $("info").querySelector("h2").textContent = name;
-  $("what").replaceChildren(...(notice ? [make("strong", notice)] : []), what);
-  const more = [];
-  if (height) { more.push(`Höhe: ${height.toLocaleString("de-DE", { maximumFractionDigits: 1 })} m`); if (/^https?:/.test(source ?? "")) more.push(" (", make("a", "Quelle", { href: source, target: "_blank", rel: "noopener" }), ")"); }
-  if (/^https?:/.test(link ?? "")) more.push(more.length ? " · " : "", make("a", "Mehr dazu", { href: link, target: "_blank", rel: "noopener" }));
-  $("more").replaceChildren(...more);
-  $("info").hidden = false;
+// What stands there. Every card has the same shape: a name, a notice if something changed, rows of a label and a value, a note and a link.
+/** `theme` puts its sign on the card, `states` says what several things do right now, `bars` compares numbers by their length, `foot` is small print and `more` a row of buttons below, such as for the next one of its kind. A function in place of the words is asked again each time, for what changes while people read. */
+const inform = (words) => {
+  const say = typeof words === "function" ? words : () => words, { name, theme } = say();
+  sheet.push({ id: "card", card: true, gone: () => { city?.select(null); theme?.free?.(city); }, title: name, theme, tab: theme ? "themen" : "orte", body: () => { const { notice, what = "", states: now = [], rows: list = [], bars: many = [], link, foot, more = [] } = say(); return [
+    ...(notice || what ? [make("p", "", { className: "what" })].map((p) => { p.append(...(notice ? [make("strong", notice)] : []), what); return p; }) : []),
+    ...(now.length ? [states(now)] : []), ...(list.length ? [rows(list)] : []), ...(many.length ? [bars(many)] : []),
+    ...(/^https?:/.test(link ?? "") ? [make("p", "", { className: "link" })].map((p) => { p.append(make("a", "Mehr dazu", { href: link, target: "_blank", rel: "noopener" })); return p; }) : []),
+    ...(foot ? [small(foot)] : []), ...(more.length ? [buttons(more)] : []),
+  ]; } });
   hint();
 };
-const quiet = () => { $("info").hidden = true; };
+/** Small print, as text or with links in it. */
+const small = (parts) => { const p = make("p", "", { className: "note" }); p.append(...[parts].flat()); return p; };
+const quiet = () => sheet.drop();
 /** Tells what changed at a building that people may still expect to be open. */
 const warn = ({ name, notice, text, source }) => inform({ name, notice, what: text, link: source });
+/** How high something is, with a link to where that is from. */
+const heightOf = ({ value, source }) => { const p = make("span", `${number(value, 1)} m`); if (/^https?:/.test(source ?? "")) p.append(" (", make("a", "Quelle", { href: source, target: "_blank", rel: "noopener" }), ")"); return p; };
 const picked = (it) => {
   const note = it && NOTES.find((n) => n.building === it.id);
   if (note) return warn(note);
-  const name = it && (it.edit?.name ?? it.facts?.name ?? it.business?.name);
+  const name = it && (it.edit?.name ?? it.facts?.name ?? it.business?.name ?? (it.edit && "Haus"));
   if (!name) return quiet();
   const sight = SIGHTS.find((s) => s.ids.includes(it.id)), [address, link, drawn] = names[it.id] ?? [], height = it.edit?.facts?.height;
-  inform({ name, what: [address ?? sight?.line, it.edit || drawn ? "nach Fotos nachgebaut" : "vereinfachte Form"].filter(Boolean).join(" · "), height: height?.value, source: height?.source, link: sight?.link ?? link });
+  inform({ name, what: sight?.line, link: sight?.link ?? link, rows: [...(address ? [["Adresse", address]] : []), ...(height ? [["Höhe", heightOf(height)]] : []), ["Form", it.edit || drawn ? "nach Fotos nachgebaut" : "vereinfacht"]] });
 };
-$("info").querySelector("button").onclick = () => { quiet(); city?.select(null); };
+
+// The themes. One at most is on, and it stays on while people look around, until they switch it off or choose another.
+const ready = new Set();
+let active = null;
+const ORTE = { id: "orte", tab: "orte", title: "Orte" }, THEMEN = { id: "themen", tab: "themen", title: "Themen" }, MEHR = { id: "mehr", tab: "mehr", title: "Mehr" };
+/** `still` leaves the view as it is, such as the one of a link. */
+const showTheme = (theme, still = false) => {
+  if (!city || !ready.has(theme.id)) return toast("Dieses Thema lädt noch. Bitte gleich noch einmal versuchen.");
+  if (active !== theme) {
+    leaveTheme(); active = theme;
+    // Some themes fetch their numbers only now.
+    const pose = still ? null : theme.over?.(city.gaze().goal);
+    if (pose) { glide(pose); mark(-1); }
+    Promise.resolve(theme.on(city)).catch((error) => { console.error(error); if (active === theme) leaveTheme(); toast("Dieses Thema konnte nicht geladen werden. Bitte noch einmal versuchen."); });
+  }
+  sheet.open(THEMEN, panelOf(theme));
+  showChips();
+};
+const leaveTheme = () => {
+  if (!active) return;
+  const theme = active;
+  active = null;
+  city.select(null); theme.off(city);
+  sheet.remove(theme.id);
+  sheet.fresh("themen");
+  showChips();
+};
+/** Flies to the next one of a theme and opens its card. */
+const nextOf = (theme, wanted) => { const { pose, choose } = theme.next(city, theme.mine && mine?.at ? (at) => apart(mine.at, at) : farFrom, wanted); glide(raised(pose)); mark(-1); choose(); };
+/** Flies to something of a theme that people chose from a list, and opens its card. */
+const visitIn = (theme, id) => { showTheme(theme, true); if (active !== theme) return; const { pose, choose } = theme.visit(city, id); glide(raised(pose)); mark(-1); choose(); };
+/** The page of a theme. It says the same things in the same order for every theme: what it is, choices, what the colors mean, and where the data comes from. */
+const panelOf = (theme) => ({ id: theme.id, tab: "themen", title: theme.name, theme, body: () => {
+  const { text, choices, swatches, legend = [], items: told = [], buttons: more = [], note } = theme.panel(city, { refresh: () => sheet.fresh(theme.id), next: (wanted) => nextOf(theme, wanted), visit: (id) => visitIn(theme, id) }), about = $(`about-${theme.id}`);
+  const list = make("ul", "", { className: "legend" });
+  for (const { color, mark: sign, name, value, press, pressed } of legend) {
+    const li = make("li"), row = press ? make("button", "", { onclick: press }) : li, dot = sign ?? make("i");
+    dot.style.background = color;
+    row.append(dot, make("span", name), ...(value ? [make("small", value)] : []));
+    if (press) { row.setAttribute("aria-pressed", pressed); li.append(row); }
+    list.append(li);
+  }
+  const times = make("div", "", { className: "swatches" });
+  for (const { color, name, title, press, pressed } of swatches ?? []) { const b = make(press ? "button" : "span", name, { onclick: press, title }), dot = make("i"); dot.style.background = color; b.prepend(dot); b.setAttribute("aria-label", title); if (press) b.setAttribute("aria-pressed", pressed); times.append(b); }
+  const data = make("details");
+  if (about) data.append(make("summary", "Daten und Genauigkeit"), about.content.cloneNode(true));
+  return [...(text ? [make("p", text)] : []), ...(choices ? [buttons(choices)] : []), ...(swatches ? [times] : []), ...(more.length ? [buttons(more)] : []), ...(legend.length ? [list] : []), ...(told.length ? [items(told)] : []), ...(note ? [small(note)] : []), ...(about ? [data] : [])];
+} });
+/** Someone tapped something of a theme on the map, or let go of it. */
+const tapped = (theme) => (thing) => {
+  if (!thing) { quiet(); return theme.closed?.(city); }
+  inform(() => { const { note, ...card } = theme.card(thing, city); return { ...card, what: note, theme, more: active === theme && theme.next ? [{ name: theme.more, press: () => nextOf(theme) }] : [] }; });
+};
+THEMEN.body = () => [make("p", "Das nächste Thema löst das vorige ab.", { className: "note" }), ...GROUPS.flatMap(([group, title]) => {
+  const own = MENU.filter((t) => t.group === group), grid = make("div", "", { className: "tiles" });
+  for (const theme of own) {
+    const b = make("button", "", { onclick: () => (theme.soon ? toast(`„${theme.name}“ ist noch in Arbeit.`) : showTheme(theme)) }), words = make("span", theme.name), on = active === theme;
+    words.append(theme.soon || on || !ready.has(theme.id) ? make("small", theme.soon ? "in Arbeit" : on ? "eingeschaltet" : "lädt noch …") : make("small", theme.line, { className: "line" }));
+    b.append(badge(theme), words);
+    b.classList.toggle("soon", Boolean(theme.soon) || !ready.has(theme.id));
+    b.setAttribute("aria-pressed", on);
+    grid.append(b);
+  }
+  return own.length ? [make("h3", title), grid] : [];
+}), ...(active ? [buttons([{ name: `${active.name} ausschalten`, press: leaveTheme }])] : [])];
+
+// The streets whose traffic was counted. Cars drive all the time, so a tap opens the numbers without a theme.
+const ROADS = { A: "Autobahn", B: "Bundesstraße", L: "Landesstraße", K: "Kreisstraße" }, about = (n) => `etwa ${number(n >= 1000 ? Math.round(n / 100) * 100 : Math.round(n / 10) * 10)}`;
+const onStreet = (s) => {
+  if (!s) return quiet();
+  inform({ name: s.name ? `${s.name}${s.road ? ` (${s.road})` : ""}` : `${ROADS[s.road?.[0]] ?? "Straße"} ${s.road ?? ""}`.trim(), link: s.url, rows: [["Am Tag", `${about(s.day)} Fahrzeuge`], ...(s.heavy ? [["Darunter", `${about(s.heavy)} Lkw und Busse`]] : []), ...(s.week ? [["Werktags", about(s.week)]] : []), ...(s.sunday ? [["Sonntags", about(s.sunday)]] : []), ["Gezählt", String(s.year)]] });
+};
+
+// The row below the search: the theme that is on, and the ones that fit what the map shows.
+const apart = (a, b) => Math.hypot((a[0] - b[0]) * 111320, (a[1] - b[1]) * WIDE), farFrom = (spot) => apart(city.gaze().goal.at, spot);
+let fits = [], judged = "", rested = "";
+const showChips = () => {
+  const chips = [];
+  if (active) {
+    const both = make("span", "", { className: "on" }), name = make("button", "", { onclick: () => (sheet.page?.id === active.id ? sheet.close() : sheet.open(THEMEN, panelOf(active))) }), off = make("button", "", { onclick: leaveTheme });
+    name.append(icon(active.icon), active.short);
+    off.append(icon("i-close"));
+    off.setAttribute("aria-label", `${active.name} ausschalten`);
+    both.append(name, off);
+    chips.push(both);
+  }
+  for (const theme of fits) if (theme !== active) { const b = make("button", "", { onclick: () => showTheme(theme) }); b.append(icon(theme.icon), theme.short); chips.push(b); }
+  $("chips").replaceChildren(...chips.slice(0, 3));
+  // Only as many as fit in one row.
+  while ($("chips").childElementCount > 1 && $("chips").scrollWidth > $("over").clientWidth) $("chips").lastElementChild.remove();
+};
+/** Looks what fits once the map has come to rest, not while it moves. */
+const judge = async () => {
+  if (!city || me || document.hidden) return;
+  const { at, distance } = city.gaze().goal, now = [at[0].toFixed(3), at[1].toFixed(3), Math.round(Math.log2(distance) * 2), ready.size].join();
+  if (now === judged) return;
+  if (now !== rested) { rested = now; return; }
+  judged = now;
+  const places = await wanted().catch(() => []), reach = distance * 0.6 + 120, step = (distance * 0.5) / 111320;
+  const view = {
+    at, distance,
+    /** How many of these stand within so many meters of the middle of the map. */
+    count: (list, meters) => list.filter((t) => farFrom(t.at) < meters).length,
+    /** How many places of a kind are in sight. */
+    within: (kind) => places.filter((p) => p.kind === kind && farFrom([p.lat, p.lon]) < reach).length,
+    /** Which share of nine spots in sight has something. */
+    sample: (what) => [-1, 0, 1].flatMap((x) => [-1, 0, 1].map((y) => what([at[0] + y * step, at[1] + x * step * 1.6]))).filter(Boolean).length / 9,
+  };
+  fits = fitting(THEMES.filter((t) => ready.has(t.id)), view, city, 3);
+  showChips();
+};
+setInterval(judge, 700);
+addEventListener("resize", showChips);
 
 /** Closes what belongs to the spot people were looking at: its card, its name on the map and the word in the search. */
-const clear = () => { quiet(); $("q").value = ""; city.select(null); city.point(null); city.busLines(lines); };
+const clear = () => { quiet(); $("q").value = ""; city.select(null); city.point(null); if (active) { active.free?.(city); active.on(city); } if (active?.id !== "bus") city.busLines(false); };
 
 // Glides from the current view to another. A drag on the map takes over.
 const HIGH = 40, poseOf = ([lat, lon, facing, distance, rise, lift = HIGH]) => ({ at: [lat, lon], facing, distance, rise, lift });
+/** On a phone the sheet covers the lower part of the map. There the view aims a little below what it shows, so that this stands above the sheet. It never aims under the ground, so it goes back a bit for what is small. `down` is how far, as a share of the distance. */
+const raised = (pose) => {
+  if (wide.matches) return pose;
+  const { at: [lat, lon], facing, distance, rise, lift, down: share = 0.15 } = pose, down = distance * share, low = Math.max(Math.min(0, lift), lift - down * Math.cos(rise)), way = (facing * Math.PI) / 180;
+  const back = down * Math.sin(rise) + Math.min(distance * 0.6, (low - lift + down * Math.cos(rise)) / Math.tan(rise));
+  return { ...pose, at: [lat - (Math.cos(way) * back) / 111320, lon - (Math.sin(way) * back) / WIDE], lift: low };
+};
 const glide = (pose, done) => {
   letGo();
   const { at: [lat, lon], facing, distance, rise, lift } = pose, turn = ++flight, { cam, lift: high } = city.gaze();
@@ -83,16 +214,48 @@ const glide = (pose, done) => {
   };
   requestAnimationFrame(step);
 };
-/** Scrolls the list to a place in it, sideways on a phone and down on a computer. */
-const reveal = (b) => {
-  const to = b.getBoundingClientRect(), box = $("sights").getBoundingClientRect();
-  $("sights").scrollBy({ left: to.left - box.left - 60, top: Math.min(0, to.top - box.top) + Math.max(0, to.bottom - box.bottom), behavior: calm ? "auto" : "smooth" });
+
+// The places. The sights come first, and below them everything else by its kind.
+let sight = -1;
+const mark = (i) => { if (sight === i) return; sight = i; sheet.fresh("orte"); };
+/** Marks a sight in the list and says what it is. From its card people go on to the ones beside it. */
+const introduce = (i) => {
+  const { name, line, link } = SIGHTS[i], n = SIGHTS.length;
+  mark(i);
+  inform({ name, what: line, link, more: [{ name: `‹ ${SIGHTS[(i + n - 1) % n].name}`, press: () => visit((i + n - 1) % n) }, { name: `${SIGHTS[(i + 1) % n].name} ›`, press: () => visit((i + 1) % n) }] });
 };
-const mark = (i) => [...$("sights").children].forEach((b, k) => { b.setAttribute("aria-pressed", k === i); if (k === i) reveal(b); });
-/** Marks a sight in the list and says what it is. */
-const introduce = (i) => { const { name, line, link } = SIGHTS[i]; mark(i); inform({ name, what: line, link }); };
-const visit = (i) => { clear(); glide(poseOf(SIGHTS[i].camera)); introduce(i); };
-SIGHTS.forEach(({ name, line }, i) => { const b = make("button", name, { disabled: true, onclick: () => visit(i) }); b.append(make("small", line)); b.setAttribute("aria-pressed", "false"); $("sights").append(b); });
+const visit = (i) => { if (!city) return; clear(); glide(raised(poseOf(SIGHTS[i].camera))); introduce(i); };
+ORTE.body = () => {
+  const kinds = make("div", "", { className: "kinds" });
+  for (const list of LISTS) kinds.append(make("button", list.name, { onclick: () => showList(list) }));
+  return [...[...new Set(SIGHTS.map((s) => s.group))].flatMap((group) => {
+    const box = make("div", "", { className: "list two" });
+    SIGHTS.forEach((s, i) => { if (s.group !== group) return; const b = make("button", s.name, { onclick: () => visit(i) }); b.append(make("small", s.line)); b.setAttribute("aria-pressed", i === sight); box.append(b); });
+    return [make("h3", group), box];
+  }), make("h3", "Nach Art"), kinds];
+};
+/** Everything of one kind, the nearest first. */
+const showList = async (list) => {
+  let all;
+  try { all = await wanted(); } catch { return toast("Die Liste konnte nicht geladen werden. Bitte noch einmal versuchen."); }
+  const near = all.filter((p) => list.kinds.includes(p.kind)).map((p) => [city ? farFrom([p.lat, p.lon]) : 0, p]).sort((a, b) => a[0] - b[0]);
+  const box = () => { const l = make("div", "", { className: "list" }); for (const [far, p] of near.slice(0, 60)) { const b = make("button", p.name, { onclick: () => city && choose(p) }); b.append(make("small", [p.kind, city && farOf(far)].filter(Boolean).join(" · "))); l.append(b); } return l; };
+  sheet.push({ id: `liste-${list.id}`, tab: "orte", title: list.name, body: () => [make("p", near.length > 60 ? "Die 60 nächsten, von der Mitte der Karte aus." : "Das Nächste zuerst, von der Mitte der Karte aus.", { className: "note" }), box()] }, true);
+};
+MEHR.body = () => {
+  const box = make("div", "", { className: "list" });
+  const add = (name, line, press) => { const b = make("button", name, { onclick: press }); b.append(make("small", line)); box.append(b); return b; };
+  add("Hilfe", "Bedienung, Standort und Genauigkeit", () => $("help").showModal()).id = "ask";
+  add("Ansicht teilen", "Ein Link zu genau diesem Blick", share).id = "share";
+  for (const [name, line, href] of [["Quellen", "Woher die Daten kommen", "./quellen"], ["Impressum", "Wer die Seite betreibt", "./impressum"], ["Datenschutz", "Ohne Cookies, ohne Anmeldung", "./datenschutz"]]) { const a = make("a", name, { href }); a.append(make("small", line)); box.append(a); }
+  const made = make("p", "Ein privates Projekt, kein Angebot der Stadt Oelde. Die Karte ist gebaut mit ", { className: "note" });
+  made.append(make("a", "OpenCities", { href: "https://opencities.dev", target: "_blank", rel: "noopener" }), ".");
+  return [box, made];
+};
+const TABS = [["t-orte", ORTE], ["t-themen", THEMEN], ["t-mehr", MEHR]];
+sheet.start(ORTE, (root) => { for (const [id, page] of TABS) { const open = Boolean(root) && (root === page || root.tab === page.tab); $(id).setAttribute("aria-expanded", open); } document.body.classList.toggle("reads", Boolean(root) && !wide.matches); });
+for (const [id, page] of TABS) $(id).onclick = () => { hint(); if (sheet.page === page && !wide.matches) sheet.close(); else sheet.open(page); };
+
 const taken = () => { flight++; hint(); };
 
 // Where the visitor is, on a phone or a tablet. The map stays with them and turns, so that up is where they look.
@@ -161,6 +324,8 @@ const touch = { down: new Set(), most: 0, x: 0, y: 0, angle: 0 };
 $("city").addEventListener("pointerdown", (e) => { if (e.target.tagName !== "CANVAS") return; if (!touch.down.size) Object.assign(touch, { most: 0, x: e.clientX, y: e.clientY, angle: city?.gaze().goal.angle }); touch.down.add(e.pointerId); touch.most = Math.max(touch.most, touch.down.size); });
 $("city").addEventListener("pointermove", (e) => { if (touch.most === 1 && touch.down.has(e.pointerId) && Math.hypot(e.clientX - touch.x, e.clientY - touch.y) > 10) letGo(); });
 for (const name of ["pointerup", "pointercancel"]) $("city").addEventListener(name, (e) => { if (touch.down.delete(e.pointerId) && touch.most > 1 && !touch.down.size && mine?.follows && Math.abs(city.gaze().goal.angle - touch.angle) > 0.35) letGo(); });
+// A tap on the map frees it on a phone, unless it opened a card. A theme stays on, and its button below the search opens its page again.
+$("city").addEventListener("pointerup", (e) => { if (touch.most === 1 && !wide.matches && Math.hypot(e.clientX - touch.x, e.clientY - touch.y) < 10) setTimeout(() => { if (sheet.page && !sheet.page.card) sheet.close(); }, 80); });
 $("city").addEventListener("pointerdown", taken);
 $("city").addEventListener("wheel", taken, { passive: true });
 $("city").addEventListener("keydown", (e) => { if (/^Arrow|^[+=-]$/.test(e.key)) taken(); if (/^Arrow/.test(e.key)) letGo(); });
@@ -169,125 +334,14 @@ $("in").onclick = () => { hurry(); city?.zoom(0.7); };
 $("out").onclick = () => { hurry(); city?.zoom(1.4); };
 $("turn").onclick = () => { flight++; letGo(); city?.turn(); };
 $("tilt").onclick = () => { hurry(); city?.tilt(); };
+$("look").onclick = () => { const open = $("tools").classList.toggle("open"); $("look").setAttribute("aria-expanded", open); };
 const shine = () => { const [, now] = LIGHTS[light], [, next] = LIGHTS[(light + 1) % LIGHTS.length]; $("light").querySelector("span").textContent = now; $("light").setAttribute("aria-label", `Licht: ${now}. Umschalten auf ${next}`); };
 $("light").onclick = () => { if (!city) return; light = (light + 1) % LIGHTS.length; city.time(LIGHTS[light][0]); shine(); };
 shine();
 
-// The city's border. From close by nobody would see a line, so the view goes up until the whole city is in it.
-const WHOLE = poseOf([51.82, 8.167, 0, 23_000, 1.2, 5]);
-$("border").onclick = () => {
-  const on = !city.border().on;
-  city.border({ on });
-  $("border").setAttribute("aria-pressed", on);
-  if (on && city.gaze().cam.distance < 6000) { clear(); mark(-1); glide(WHOLE); }
-};
-
-// The bus lines.
-$("lines").onclick = () => { lines = !lines; city?.busLines(lines); $("lines").setAttribute("aria-pressed", lines); };
-/** The buttons for what loads a moment after the city. Nobody needs them while roaming. */
-const showLayers = () => { for (const [id, there] of [["fields", fields], ["wind", mills], ["sun", plants], ["lines", buses], ["border", city?.border?.()]]) $(id).hidden = !there || Boolean(me); };
-
-// The fields and what grows on them.
-const number = (n, digits = 0) => n.toLocaleString("de-DE", { maximumFractionDigits: digits });
-const leaveCrops = () => { $("crops").hidden = true; $("fields").setAttribute("aria-expanded", "false"); };
-const showCrops = () => {
-  const { year, crops, season } = city.fields(), sums = new Map();
-  for (const { kind, area, color } of crops) if (CROPS[kind]) sums.set(kind, { area: (sums.get(kind)?.area ?? 0) + area, color });
-  $("crops").querySelector("h2").textContent = `Felder ${year}`;
-  $("season").replaceChildren(...SEASONS.map(([key, name]) => { const b = make("button", name, { onclick: () => { city.fields(key); showCrops(); } }); b.setAttribute("aria-pressed", key === season); return b; }));
-  $("crops").querySelector("ul").replaceChildren(...(season ? [...sums].sort((a, b) => b[1].area - a[1].area).map(([kind, { area, color }]) => { const li = make("li"), dot = make("i"); dot.style.background = color; li.append(dot, make("span", CROPS[kind]), make("small", `${number(area)} ha`)); return li; }) : []));
-  $("info").hidden = true;
-  leaveMills(); leavePlants();
-  $("crops").hidden = false;
-  $("fields").setAttribute("aria-expanded", "true");
-  hint();
-};
-$("fields").onclick = () => { if ($("crops").hidden) showCrops(); else leaveCrops(); };
-$("crops").querySelector("#crops > button").onclick = leaveCrops;
-/** One football pitch has 0.714 hectares. */
-const onField = (f) => {
-  if (!f) return quiet();
-  const pitches = f.area / 0.714;
-  inform({ name: f.crop, what: `${number(f.area, 1)} Hektar${pitches >= 1.5 ? `, etwa ${number(pitches)} Fußballfelder` : ""} · für ${f.year} gemeldet` });
-};
-
-// The wind turbines, at work and planned. While their button is on, a dot stands over each one, even after the panel gave way to a card.
-const leaveMills = () => { $("mills").hidden = true; $("wind").setAttribute("aria-expanded", "false"); };
-const showMills = () => {
-  const { all, planned } = city.turbines({ on: true }), built = all.filter((t) => t.since), power = built.reduce((sum, t) => sum + t.kw, 0) / 1000;
-  $("mills").querySelector("p").textContent = `${built.length} Windräder stehen auf der Karte, zusammen ${number(power)} Megawatt. Weitere ${all.length - built.length} sind geplant.`;
-  $("plan").textContent = planned ? "Geplante ausblenden" : "Geplante zeigen";
-  $("plan").setAttribute("aria-pressed", planned);
-  $("plan").hidden = built.length === all.length;
-  $("info").hidden = true;
-  leaveCrops(); dimPlants();
-  $("mills").hidden = false;
-  $("wind").setAttribute("aria-expanded", "true");
-  $("wind").setAttribute("aria-pressed", true);
-  hint();
-};
-const dimMills = () => { leaveMills(); city?.turbines({ on: false }); $("wind").setAttribute("aria-pressed", false); };
-$("wind").onclick = () => { if ($("mills").hidden && $("info").hidden) return showMills(); if (city.turbines().on) { quiet(); city.select(null); dimMills(); } else showMills(); };
-$("plan").onclick = () => { city.turbines({ planned: !city.turbines().planned }); showMills(); };
-$("mills").querySelector("#mills > button").onclick = leaveMills;
-// From one turbine to the nearest that hasn't been shown yet. The view looks at the front of its rotor.
-let shown = [];
-$("mill").onclick = () => {
-  const { all, planned } = city.turbines(), there = all.filter((t) => planned || t.since), { at: [lat, lon] } = city.gaze().goal, off = (t) => Math.hypot((t.at[0] - lat) * 111320, (t.at[1] - lon) * WIDE);
-  if (there.every((t) => shown.includes(t.id))) shown = [];
-  const next = there.filter((t) => !shown.includes(t.id)).sort((a, b) => off(a) - off(b))[0];
-  shown.push(next.id);
-  glide({ at: next.at, facing: 38, distance: next.tip * 2.6, rise: 0.16, lift: next.tip * 0.5 });
-  mark(-1);
-  city.turbines({ choose: next.id });
-};
-const monthOf = (day) => new Intl.DateTimeFormat("de-DE", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`));
-const onTurbine = (t) => {
-  if (!t) return quiet();
-  const start = t.since ? `In Betrieb seit ${monthOf(t.since)}` : t.planned === true ? "Erst geplant" : `Erst geplant, Start laut Register ${monthOf(t.planned)}`;
-  inform({ name: `Windrad ${t.model ?? ""}`.trim(), what: `${number(t.tip)} m hoch bis zur Flügelspitze, Rotor ${number(t.rotor)} m · ${t.kw >= 1000 ? `${number(t.kw / 1000, 1)} Megawatt` : `${number(t.kw)} Kilowatt`} · ${start}` });
-};
-
-// The solar plants. While their button is on, they stand out and a tap opens them, even after the panel gave way to a card.
-const leavePlants = () => { $("plants").hidden = true; $("sun").setAttribute("aria-expanded", "false"); };
-const powerOf = (kw) => (kw >= 1000 ? `${number(kw / 1000, 1)} Megawatt` : `${number(kw)} Kilowatt`);
-const showPlants = () => {
-  const { all, planned } = city.solar({ on: true }), built = all.filter((p) => p.since), fields = built.filter((p) => p.ground).length;
-  $("plants").querySelector("p").textContent = `${built.length} größere Anlagen sind eingezeichnet, zusammen ${powerOf(built.reduce((sum, p) => sum + p.kw, 0))}. ${fields} davon stehen auf freiem Feld, die anderen auf Dächern.`;
-  $("coming").textContent = planned ? "Geplante ausblenden" : "Geplante zeigen";
-  $("coming").setAttribute("aria-pressed", planned);
-  $("coming").hidden = built.length === all.length;
-  $("info").hidden = true;
-  leaveCrops(); dimMills();
-  $("plants").hidden = false;
-  $("sun").setAttribute("aria-expanded", "true");
-  $("sun").setAttribute("aria-pressed", true);
-  hint();
-};
-const dimPlants = () => { leavePlants(); city?.solar({ on: false }); $("sun").setAttribute("aria-pressed", false); };
-$("sun").onclick = () => { if ($("plants").hidden && $("info").hidden) return showPlants(); if (city.solar().on) { quiet(); city.select(null); dimPlants(); } else showPlants(); };
-$("coming").onclick = () => { city.solar({ planned: !city.solar().planned }); showPlants(); };
-$("plants").querySelector("#plants > button").onclick = leavePlants;
-// From one plant to the nearest that hasn't been shown yet, seen from the south, where its modules face.
-let visited = [];
-$("plant").onclick = () => {
-  const { all, planned } = city.solar(), there = all.filter((p) => planned || p.since), { at: [lat, lon] } = city.gaze().goal, off = (p) => Math.hypot((p.at[0] - lat) * 111320, (p.at[1] - lon) * WIDE);
-  if (there.every((p) => visited.includes(p.id))) visited = [];
-  const next = there.filter((p) => !visited.includes(p.id)).sort((a, b) => off(a) - off(b))[0];
-  visited.push(next.id, ...next.shared.map((p) => p.id));
-  glide({ at: next.at, facing: 12, distance: Math.min(900, 110 + Math.sqrt(next.kw) * 6), rise: 0.72, lift: 5 });
-  mark(-1);
-  city.solar({ choose: next.id });
-};
-const onSolar = (p) => {
-  if (!p) return quiet();
-  const start = p.since ? `In Betrieb seit ${monthOf(p.since)}` : p.planned === true ? "Laut Register erst geplant" : `Laut Register geplant für ${monthOf(p.planned)}`, all = [p, ...p.shared];
-  const more = p.shared.length ? ` · Hier liegen ${all.length} Anlagen nebeneinander, zusammen ${powerOf(all.reduce((sum, s) => sum + s.kw, 0))}` : "";
-  inform({ name: p.ground ? "Solarpark" : "Solaranlage", what: `${powerOf(p.kw)}${p.modules ? ` aus ${number(p.modules)} Modulen` : ""} · ${start}${more}${p.guess ? " · Lage auf dem Dach geschätzt" : ""}` });
-};
-
-// Search.
-let list = null, hits = [], at = -1, /** What the open list answers. */ answered = null;
+// Search. It knows the themes, the sights and the kinds of places too, and not only names.
+const ENTRIES = [...THEMES.map((theme) => ({ name: theme.name, kind: "Thema", words: theme.words, theme })), ...SIGHTS.map((s, i) => ({ name: s.name, kind: "Ziel", line: s.line, i })), ...LISTS.map((list) => ({ name: list.name, kind: "Liste", words: list.kinds, list })), ...($("weather") ? [{ name: "Wetter", kind: "Jetzt", words: ["Wetterbericht", "Temperatur", "Regen", "Schnee"], open: weather.open }] : [])];
+let list = null, hits = [], at = -1, /** What the search finds inside a theme, such as a route, by the theme's id. */ inside = {}, /** What the open list answers. */ answered = null;
 const wanted = () => (list ??= import("../orte.json").then(({ default: { orte } }) => orte.map(([name, kind, lat, lon, far]) => ({ name, kind, lat, lon, far })), (error) => { list = null; throw error; }));
 const point = (i) => {
   at = i;
@@ -301,8 +355,9 @@ const look = async () => {
   let all;
   try { all = await wanted(); } catch { return toast("Die Suche konnte nicht geladen werden. Bitte noch einmal versuchen."); }
   if (text !== $("q").value) return;
-  hits = search(all, text);
-  const rows = hits.map((h, i) => { const li = make("li", "", { id: `hit-${i}`, onclick: () => choose(h) }); li.setAttribute("role", "option"); li.append(make("b", h.name), make("span", h.kind)); return li; });
+  // A sight stands for the entry of the same name.
+  hits = search([...ENTRIES, ...THEMES.flatMap((theme) => (theme.entries && ready.has(theme.id) ? (inside[theme.id] ??= theme.entries(city)).map((e) => Object.assign(e, { theme })) : [])), ...all.filter((p) => !SIGHTS.some((s) => s.name === p.name))], text, 8, (p) => (p.lat === undefined ? 0 : farFrom([p.lat, p.lon])));
+  const rows = hits.map((h, i) => { const li = make("li", "", { id: `hit-${i}`, onclick: () => choose(h) }); li.setAttribute("role", "option"); if (h.theme) li.append(badge(h.theme)); li.append(make("b", h.name), make("span", h.kind)); return li; });
   if (!rows.length) rows.push(make("li", "Nichts gefunden. Vielleicht hilft ein Teil des Namens.", { className: "none" }));
   $("hits").replaceChildren(...rows);
   $("hits").hidden = false;
@@ -311,12 +366,16 @@ const look = async () => {
   answered = text;
 };
 const choose = (h) => {
+  if (h.open) { shut(); $("q").value = ""; $("q").blur(); return h.open(); }
+  if (h.theme || h.list || h.i !== undefined) { shut(); if (h.inside) clear(); $("q").value = ""; $("q").blur(); return h.inside ? visitIn(h.theme, h.inside) : h.theme ? showTheme(h.theme) : h.list ? showList(h.list) : visit(h.i); }
   clear(); shut(); hint(); mark(-1);
   $("q").value = h.name; $("q").blur();
   const halt = h.kind === "Haltestelle", note = NOTES.find((n) => n.name === h.name && n.kind === h.kind);
   city.point(halt ? null : [h.lat, h.lon], h.name);
-  glide({ at: [h.lat, h.lon], facing: 0, distance: h.far, rise: 0.75, lift: 5 }, () => { if (!halt) return; const all = city.buses(), found = all?.stops.find((s) => s.name === h.name); if (found) all.open({ stop: found.stop }); });
-  if (note) warn(note);
+  const pose = { at: [h.lat, h.lon], facing: 0, distance: h.far, rise: 0.75, lift: 5 };
+  glide(halt || /^Straße/.test(h.kind) ? pose : raised(pose), () => { if (!halt) return; const all = city.buses(), found = all?.stops.find((s) => s.name === h.name); if (found) all.open({ stop: found.stop }); });
+  // The card of a stop hangs over the map, and a street has nothing to tell, so the map stays free.
+  if (note) warn(note); else if (halt || /^Straße/.test(h.kind)) { if (!wide.matches) sheet.close(); } else inform({ name: h.name, what: h.kind });
 };
 $("q").addEventListener("focus", () => { hint(); wanted().catch(() => {}); if ($("q").value) { $("q").select(); look(); } });
 $("q").addEventListener("input", look);
@@ -327,40 +386,46 @@ $("q").addEventListener("keydown", (e) => {
 $("find").onsubmit = async (e) => { e.preventDefault(); if (answered !== $("q").value) await look(); if (hits.length) choose(hits[Math.max(0, at)]); };
 document.addEventListener("pointerdown", (e) => { if (!$("find").contains(e.target)) shut(); });
 
-// Links to a place or to a view, such as #burg-stromberg and #blick=51.82550,8.14350,62,270,0.20,40.
+// Links to a place or to a view, such as #burg-stromberg #blick=51.82550,8.14350,62,270,0.20,40
+// and #thema=wind. A view and a theme go together with "&".
 const linked = () => {
   let hash = location.hash.slice(1);
   // A link that was cut off in the middle of a sign, such as "%2", still opens the page.
   try { hash = decodeURIComponent(hash); } catch { return null; }
-  const i = SIGHTS.findIndex((s) => s.slug === hash);
-  if (i >= 0) return { i, pose: poseOf(SIGHTS[i].camera) };
-  const v = hash.match(/^blick=(.+)$/)?.[1].split(",").map(Number);
-  if (v?.length !== 6 || !v.every(Number.isFinite)) return null;
+  const i = SIGHTS.findIndex((s) => s.slug === hash), theme = THEMES.find((t) => t.id === hash.match(/(?:^|&)thema=([^&]+)/)?.[1]);
+  if (i >= 0) return { i, pose: raised(poseOf(SIGHTS[i].camera)) };
+  const v = hash.match(/(?:^|&)blick=([^&]+)/)?.[1].split(",").map(Number);
+  if (v?.length !== 6 || !v.every(Number.isFinite)) return theme ? { i: -1, theme } : null;
   const [lat, lon, facing, distance, rise, lift] = v;
-  if (beyond([lat, lon]) > 500) return null;
-  return { i: -1, pose: { at: [lat, lon], facing, distance: Math.min(9000, Math.max(40, distance)), rise: Math.min(1.45, Math.max(0.07, rise)), lift: Math.min(80, Math.max(0, lift)) } };
+  if (beyond([lat, lon]) > 500) return theme ? { i: -1, theme } : null;
+  return { i: -1, theme, pose: { at: [lat, lon], facing, distance: Math.min(9000, Math.max(40, distance)), rise: Math.min(1.45, Math.max(0.07, rise)), lift: Math.min(80, Math.max(0, lift)) } };
 };
-addEventListener("hashchange", () => { const to = linked(); if (!city || !to) return; if (me) leave(); if (to.i >= 0) visit(to.i); else { clear(); mark(-1); glide(to.pose); } });
-$("share").onclick = async () => {
-  const { goal, lift } = city.gaze(), i = [...$("sights").children].findIndex((b) => b.getAttribute("aria-pressed") === "true"), still = bound?.turn === flight;
-  const hash = i >= 0 && still ? SIGHTS[i].slug : `blick=${goal.at[0].toFixed(5)},${goal.at[1].toFixed(5)},${Math.round((((-goal.angle * 180) / Math.PI) % 360 + 360) % 360)},${Math.round(goal.distance)},${goal.rise.toFixed(2)},${Math.round(lift)}`;
+/** A theme from a link may still be loading. It opens once it is there. */
+let awaited = null;
+const openTheme = (theme) => { if (ready.has(theme.id)) showTheme(theme, true); else awaited = theme; };
+addEventListener("hashchange", () => { const to = linked(); if (!city || !to) return; if (me) leave(); if (to.i >= 0) visit(to.i); else { clear(); mark(-1); if (to.pose) glide(to.pose); if (to.theme) openTheme(to.theme); } });
+const share = async () => {
+  if (!city) return;
+  const { goal, lift } = city.gaze(), still = bound?.turn === flight;
+  const hash = sight >= 0 && still && !active ? SIGHTS[sight].slug : `blick=${goal.at[0].toFixed(5)},${goal.at[1].toFixed(5)},${Math.round((((-goal.angle * 180) / Math.PI) % 360 + 360) % 360)},${Math.round(goal.distance)},${goal.rise.toFixed(2)},${Math.round(lift)}${active ? `&thema=${active.id}` : ""}`;
   const url = `${location.origin}${location.pathname}#${hash}`;
   if (!mouse && navigator.share) { try { await navigator.share({ title: "Oelde erkunden", url }); return; } catch (error) { if (error.name === "AbortError") return; } }
   try { await navigator.clipboard.writeText(url); toast("Link zu dieser Ansicht kopiert"); } catch { prompt("Link zu dieser Ansicht:", url); }
 };
-$("ask").onclick = () => $("help").showModal();
 $("shut").onclick = () => $("help").close();
 $("help").onclick = (e) => { if (e.target === $("help")) $("help").close(); };
+
+// The weather, which the whole map follows.
+if ($("weather")) { weather.start(); $("weather").onclick = () => { hint(); weather.open(); }; }
 
 // Walking.
 const roaming = (on) => {
   for (const id of ["walk", "away", "pad", "moves", "ways"]) $(id).hidden = !on;
-  for (const id of ["sights", "go", "in", "out", "turn", "tilt", "find", "share"]) $(id).hidden = on;
-  $("here").hidden = on || !carried;
+  for (const id of ["menu", "over", "tools"]) $(id).hidden = on;
   document.body.classList.toggle("roams", on);
-  quiet();
-  showLayers();
-  leaveCrops(); dimMills(); dimPlants();
+  if ($("weather")) weather.walking(on);
+  if (!active?.stays) leaveTheme();
+  sheet.close();
 };
 $("go").onclick = async () => {
   stopHere();
@@ -369,7 +434,7 @@ $("go").onclick = async () => {
   flight++;
   // Neither works while the street loads, or the map would pull away someone who is about to walk.
   $("go").disabled = $("here").disabled = true;
-  hint(); clear();
+  hint(); clear(); if (!wide.matches) sheet.close();
   say("Die Straße wird geladen …", { wait: true });
   try {
     const { goal } = city.gaze(), walker = await city.explore("./figur", "figur", goal.at, (-goal.angle * 180) / Math.PI);
@@ -433,21 +498,25 @@ const failed = (error) => {
 };
 // Phones take the memory of a page back when it runs short.
 $("city").addEventListener("webglcontextlost", () => say("Dem Gerät ist der Speicher ausgegangen. Nach dem Neuladen geht es weiter.", { retry: true }), true);
+/** Part of the map has loaded, so its theme can be chosen. */
+const arrived = (layer) => { for (const t of THEMES) if (t.layer === layer) { ready.add(t.id); t.start?.(city, () => { sheet.fresh(t.id); sheet.fresh("card"); }); } sheet.fresh("themen"); if (awaited && ready.has(awaited.id)) { const theme = awaited; awaited = null; showTheme(theme, true); } };
 if (!canDraw()) say("Dieser Browser kann die 3D-Karte nicht zeigen. Bitte einen aktuellen Browser nutzen und dort die Hardwarebeschleunigung einschalten.");
 else {
   loading();
   const first = linked();
   mountCity("#city", {
     place: PLACE, base: "places", label: "3D-Karte von Oelde. Pfeiltasten verschieben, mit Umschalt drehen und neigen, Plus und Minus zoomen.",
-    ownCredit: true, busNote: "Beispielfahrplan, keine Echtzeit", camera: first?.pose, onPick: picked, onField, onTurbine, onSolar, onError: failed, onBuses: () => { buses = true; showLayers(); },
-    onLayer: (layer) => { if (layer === "fields") fields = true; else if (layer === "solar") plants = true; else mills = true; showLayers(); },
+    ownCredit: true, busNote: "Beispielfahrplan, keine Echtzeit", camera: first?.pose, onPick: picked, onField: tapped(felder), onTurbine: tapped(wind), onSolar: tapped(solar), onStreet, onTrail: tapped(tours), onCharging: tapped(charge), onRoad: tapped(a2), onArea: async (i) => tapped(age)(i === null ? null : await age.find(i)), onError: failed,
+    onBuses: () => arrived("buses"), onLayer: arrived,
     onReady: (view) => {
       city = window.oelde = view;
       say();
+      arrived("city");
+      if ($("weather")) weather.mount(city);
       $("poster").classList.add("gone");
-      for (const b of [$("go"), $("q"), $("share"), ...$("sights").children]) b.disabled = false;
+      for (const b of [$("go"), $("q")]) b.disabled = false;
       if (first?.i >= 0) { bound = { turn: flight, pose: first.pose }; introduce(first.i); }
-      else { if (!first) mark(0); hint(mouse ? "Ziehen verschiebt die Karte, das Mausrad zoomt" : "Mit einem Finger verschieben, mit zwei Fingern drehen und zoomen"); }
+      else { if (!first) mark(0); if (first?.theme) openTheme(first.theme); hint(mouse ? "Ziehen verschiebt die Karte, das Mausrad zoomt" : "Mit einem Finger verschieben, mit zwei Fingern drehen und zoomen"); }
       import("oelde:namen").then(({ default: all }) => { names = all; }, () => {});
     },
   });

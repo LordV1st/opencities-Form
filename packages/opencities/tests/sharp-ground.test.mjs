@@ -4,8 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import sharp from "sharp";
-import { FINE_PIECE, finePieces, layOver, relight } from "../src/builder/sharp-ground.mjs";
-import { packTiles, SHARP_LEVELS, SHARP_TILE, tilesAround, unpackTiles } from "../src/engine/sharp-format.mjs";
+import { FINE_PIECE, finePieces, layOver, plantsOf, relight } from "../src/builder/sharp-ground.mjs";
+import { GREEN, packTiles, SHARP_LEVELS, SHARP_TILE, tilesAround, unpackTiles } from "../src/engine/sharp-format.mjs";
 
 const [fine, middle, wide] = SHARP_LEVELS;
 
@@ -75,4 +75,14 @@ test("a better picture of a square covers the photo, and the photo stays where i
     await sharp(Buffer.from([200, 100, 50, 255, 9, 9, 9, 0]), { raw: { width: 2, height: 1, channels: 4 } }).png().toFile(file);
     assert.deepEqual(await colors(layOver(await photo(), file)), [200, 100, 50, 32, 64, 96]);
   } finally { rmSync(folder, { recursive: true, force: true }); }
+});
+
+test("infrared tells a lawn from a street, also in the shade", async () => {
+  assert.ok(Math.abs(GREEN.size * GREEN.side * GREEN.across - middle.size * SHARP_TILE * middle.across) < 1e-9 && GREEN.across === SHARP_LEVELS[GREEN.level].across, "its tiles cover what the middle level's do");
+  // Infrared, red and green light of a lawn and of asphalt, each in the sun and in the shade, as measured in Oelde.
+  const colors = [[176, 98, 118], [128, 134, 140], [62, 30, 44], [40, 44, 60]], strips = colors.map(([r, g, b], i) => ({ input: { create: { width: 512, height: 2048, channels: 3, background: { r, g, b } } }, left: i * 512, top: 0 }));
+  const tiles = await plantsOf(await sharp({ create: { width: 2048, height: 2048, channels: 3, background: "#000" } }).composite(strips).png().toBuffer());
+  assert.equal(tiles.length, GREEN.across ** 2);
+  const middles = await Promise.all(tiles.slice(0, 4).map(async (t) => { const { data, info } = await sharp(t).extractChannel(0).raw().toBuffer({ resolveWithObject: true }); assert.equal(info.width, GREEN.side); return data[(info.height / 2) * info.width + info.width / 2]; }));
+  assert.deepEqual(middles.map((v) => v > GREEN.lawn), [true, false, true, false]);
 });
