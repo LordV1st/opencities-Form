@@ -17,7 +17,8 @@ export function follow(name, onChange, { patience = 15_000 } = {}) {
     // A page in the background waits until someone looks at it again.
     if (!state.on || asking || document.hidden) return;
     const mine = (asking = new AbortController()), giveUp = setTimeout(() => mine.abort(), patience);
-    state.loading = !(state.data !== null && Date.now() < ends);
+    // After a failure it says so until an answer comes, instead of asking and failing by turns.
+    if (!state.failed) state.loading = !(state.data !== null && Date.now() < ends);
     tell();
     let wait = 60;
     try {
@@ -39,7 +40,7 @@ export function follow(name, onChange, { patience = 15_000 } = {}) {
   document.addEventListener("visibilitychange", () => { if (!document.hidden && state.on && !asking) later(); });
   return {
     state,
-    start() { if (state.on) return; state.on = true; later(); if (Date.now() < due) tell(); },
+    start() { if (state.on) return; state.on = true; state.loading = Date.now() >= Math.max(due, ends); later(); if (Date.now() < due) tell(); },
     stop() { if (!state.on) return; state.on = state.loading = false; clearTimeout(timer); const old = asking; asking = null; old?.abort(); tell(); },
     /** Asks once more right away, after it failed. */
     again: ask,

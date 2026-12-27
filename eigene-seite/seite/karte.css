@@ -47,14 +47,15 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 #here[data-state=free]{background:var(--cream);color:var(--brick)}
 #here[data-state=seeks] svg{animation:seek 1.2s ease-in-out infinite alternate}
 @keyframes seek{to{opacity:.25}}
-#layers{position:absolute;left:10px;top:calc(66px + env(safe-area-inset-top));display:flex;gap:6px;z-index:2}
-#layers button{display:flex;align-items:center;gap:5px;min-height:44px;padding:0 11px 0 8px;font-size:14.5px;background:var(--brick);box-shadow:var(--shade)}
+/* The buttons go on in the next row where one is full, and the map can be moved between them. */
+#layers{position:absolute;left:10px;right:calc(76px + env(safe-area-inset-right));top:calc(66px + env(safe-area-inset-top));display:flex;flex-wrap:wrap;gap:6px;z-index:2;pointer-events:none}
+#layers button{pointer-events:auto;display:flex;align-items:center;gap:5px;min-height:44px;padding:0 11px 0 8px;font-size:14.5px;background:var(--brick);box-shadow:var(--shade)}
 #layers button[hidden]{display:none}
 #layers button[aria-pressed=true],#layers button[aria-expanded=true]{background:var(--gold);color:var(--ink)}
-/* Where four buttons and their words don't fit beside the tools, the words go below. */
+/* Where the buttons and their words don't fit beside the tools, the words go below, four in a row. */
 @media (max-width:480px),(orientation:landscape) and (max-height:520px){
-  #layers{right:calc(76px + env(safe-area-inset-right));max-width:330px}
-  #layers button{flex:0 1 calc(25% - 4px);min-width:0;flex-direction:column;justify-content:center;gap:1px;min-height:50px;padding:3px 0;font-size:13.5px;line-height:1.15}
+  #layers{max-width:330px}
+  #layers button{flex:0 1 calc(25% - 4.5px);min-width:0;flex-direction:column;justify-content:center;gap:1px;min-height:50px;padding:3px 0;font-size:13.5px;line-height:1.15}
 }
 
 #low{position:absolute;left:0;right:0;bottom:10px;z-index:3;display:grid;justify-items:start;gap:8px;pointer-events:none}
@@ -65,9 +66,9 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 #info p:empty{display:none}
 #info strong{display:block;color:#8f2f23}
 #info button{position:absolute;right:2px;top:2px;background:none;color:var(--ink);font-size:24px;padding:0}
-#crops,#mills,#plants{position:relative;margin:0 10px;width:min(330px,calc(100% - 88px));background:var(--cream);color:var(--ink);border-radius:12px;padding:12px 14px;box-shadow:var(--shade)}
-#crops h2,#mills h2,#plants h2{font-size:18px;line-height:1.2;margin:0 40px 8px 0}
-#crops>button,#mills>button,#plants>button{position:absolute;right:2px;top:2px;background:none;color:var(--ink);font-size:24px;padding:0}
+#crops,#mills,#plants,#plugs{position:relative;margin:0 10px;width:min(330px,calc(100% - 88px));background:var(--cream);color:var(--ink);border-radius:12px;padding:12px 14px;box-shadow:var(--shade)}
+#crops h2,#mills h2,#plants h2,#plugs h2{font-size:18px;line-height:1.2;margin:0 40px 8px 0}
+#crops>button,#mills>button,#plants>button,#plugs>button{position:absolute;right:2px;top:2px;background:none;color:var(--ink);font-size:24px;padding:0}
 #season{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 #season button{padding:0 6px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
@@ -77,7 +78,14 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 #crops li i{flex:none;width:18px;height:18px;border-radius:5px;border:1px solid #0003}
 #crops li span{flex:1}
 #crops li small{font-size:14px;color:#6b4a43;font-variant-numeric:tabular-nums}
-#crops p,#mills p,#plants p{margin:8px 0 0;font-size:14px;color:#6b4a43}
+#crops p,#mills p,#plants p,#plugs p{margin:8px 0 0;font-size:14px;color:#6b4a43}
+#plugs ul,#rows{list-style:none;margin:8px 0 0;padding:0}
+#plugs li,#rows li{display:flex;align-items:center;gap:9px;padding:3px 0;font-size:15px;line-height:1.25}
+#plugs li span,#rows li span{flex:1}
+#plugs li small{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
+#rows small{display:block;font-size:13.5px;color:#6b4a43}
+#rows:empty,#plugs ul:empty{display:none}
+#plugs .credit{font-size:12.5px}
 #road{position:relative;margin:0 10px;width:min(360px,calc(100% - 88px));background:var(--cream);color:var(--ink);border-radius:12px;padding:12px 14px;box-shadow:var(--shade)}
 #road h2{font-size:18px;line-height:1.2;margin:0 40px 4px 0}
 #road>button:last-child{position:absolute;right:2px;top:2px;background:none;color:var(--ink);font-size:24px;padding:0}
@@ -152,6 +160,8 @@ dd{margin:0}
 }
 @media (orientation:landscape) and (max-height:520px) and (min-width:560px){
   #crops ul{max-height:calc(100dvh - 300px)}
+  #plugs{width:min(400px,calc(100% - 20px))}
+  #plugs .credit{display:none}
   #bar{width:calc(226px + env(safe-area-inset-left));padding-top:12px;padding-left:env(safe-area-inset-left)}
   #bar h1{font-size:20px}
   .lead,#sights small{display:none}

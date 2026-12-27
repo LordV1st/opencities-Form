@@ -44,6 +44,8 @@ export function factsOf(m) {
     m.notes?.length && ["Meldung", m.notes.join(", ")],
   ].filter(Boolean);
 }
+/** What says itself, without its name. */
+const WORDS = ["Zeit", "Grund", "Meldung"];
 /** Messages far away in one line each. Roadworks on both sides at the same spot become one. */
 export function nearby(list) {
   const rows = [];
@@ -97,11 +99,11 @@ export function a2({ $, make, follow, map, inform, quiet, open, glide, spotOf })
     /** Takes everything off the map. */
     dim() { leave(); button.setAttribute("aria-pressed", "false"); live.stop(); },
     /** Someone chose a message on the map. */
-    onRoad(id) { const m = id && find(id); if (!m) return quiet(); inform({ name: titleOf(m), what: whole(factsOf(m).map(([name, value]) => (["Zeit", "Meldung", "Grund"].includes(name) ? value : `${name} ${value}`))) }); },
+    onRoad(id) { const m = id && find(id); if (!m) return quiet(); const facts = factsOf(m), plain = ([name]) => WORDS.includes(name); inform({ name: titleOf(m), what: whole(facts.filter(plain).map(([, value]) => value)), rows: facts.filter((f) => !plain(f)).map(([name, value]) => { const li = make("li"); li.append(make("span", name), make("b", value)); return li; }) }); },
     live,
   };
   button.onclick = () => { if (panel.hidden && $("info").hidden) return theme.show(); if (button.getAttribute("aria-pressed") === "true") { quiet(); map().select(null); theme.dim(); } else theme.show(); };
   close.onclick = leave;
-  again.onclick = () => live.again();
+  again.onclick = () => { again.hidden = true; line.textContent = "Meldungen werden geladen …"; live.again(); };
   return theme;
 }
