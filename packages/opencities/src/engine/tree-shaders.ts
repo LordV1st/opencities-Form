@@ -52,6 +52,19 @@ const look = /* glsl */ `
     return c * (uShade * mix(vec3(0.46, 0.50, 0.57), vec3(0.66, 0.70, 0.76), 0.5 + 0.5 * n.y) + uBeam * sun * 0.86);
   }
 `;
+/** The same for pictures made in Blender: their own color, from where light reaches a spot, and how much of it. */
+const painted = /* glsl */ `
+  uniform sampler2D uLit; uniform float uStorm; uniform vec4 uTint; // the last number holds how strongly colors stay
+  vec3 paintedLit(vec3 paint, vec3 from, float open, float seed, float sunny, vec3 eye) {
+    float gray = dot(paint, vec3(0.3, 0.59, 0.11));
+    paint = mix(vec3(gray), paint, uTint.w) * uTint.rgb * mix(vec3(0.90, 0.94, 0.96), vec3(1.10, 1.05, 0.98), seed);
+    // Light comes in through a cone. The sun reaches a leaf when it stands inside, and shines through a little from behind.
+    float at = dot(from, uSun), cone = sqrt(max(1.0 - open * open, 0.0));
+    float sun = smoothstep(-0.42, 0.34, at - cone) * (0.45 + 0.55 * max(at, 0.0)) + 0.16 * open * pow(max(dot(-eye, uSun), 0.0), 3.0);
+    vec3 c = mix(paint, vec3(0.93, 0.95, 0.98), uSnow * smoothstep(0.1, 0.8, from.y) * 0.85);
+    return c * (uShade * mix(vec3(0.20, 0.23, 0.26), vec3(0.80, 0.86, 0.92), open) * (0.85 + 0.15 * from.y) + uBeam * sun * sunny * (1.0 - uStorm * 0.75) * 1.25);
+  }
+`;
 /** Leaf edges take part of a pixel, where the canvas smooths edges. Without that they are cut. */
 const edge = /* glsl */ `
   float covered(float a, float cut) { return clamp((a - cut) / max(fwidth(a), 0.02) + 0.5, 0.0, 1.0); }
@@ -167,7 +180,11 @@ export const cardVertex = /* glsl */ `
 `;
 export const cardFragment = /* glsl */ `
   ${fog}
+  #ifdef PAINTED
+  ${painted}
+  #else
   ${look}
+  #endif
   ${edge}
   ${grain}
   uniform sampler2D uTrees;
@@ -182,11 +199,22 @@ export const cardFragment = /* glsl */ `
     }
     float cover = covered(s.a, vLevel.y);
     if (cover < 0.1) discard;
+    #ifdef PAINTED
+    vec4 l = textureLod(uLit, vAt.xy, vLevel.x);
+    if (vWeight.x < 1.0) l = l * vWeight.x + textureLod(uLit, vAt.zw, vLevel.x) * vWeight.y + textureLod(uLit, vAt3, vLevel.x) * vWeight.z;
+    vec2 f = l.rg * 2.0 - 1.0;
+    #else
     vec2 f = s.gb * 2.0 - 1.0;
+    #endif
     vec3 n = vec3(f.x, 1.0 - abs(f.x) - abs(f.y), f.y);
     if (n.y < 0.0) n.xz = (1.0 - abs(n.zx)) * vec2(n.x >= 0.0 ? 1.0 : -1.0, n.z >= 0.0 ? 1.0 : -1.0);
     n = normalize(n); n.xz = mat2(vTurn.x, vTurn.y, -vTurn.y, vTurn.x) * n.xz;
+    #ifdef PAINTED
+    gl_FragColor = vec4(haze(paintedLit(s.rgb, n, l.b, vTurn.z, vSunny, normalize(cameraPosition - vPos)), vDist), cover);
+    return;
+    #else
     gl_FragColor = vec4(haze(lit(s.r, n, vTurn.z, vSunny, normalize(cameraPosition - vPos)), vDist), cover);
+    #endif
   }
 `;
 

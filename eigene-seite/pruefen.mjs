@@ -57,6 +57,7 @@ if (what === "tempo") {
   process.exit(wrong.length ? 1 : 0);
 }
 
+if (what === "baeume" && process.env.BILDER) await page.addInitScript((t) => { window.treePictures = JSON.parse(t); }, process.env.BILDER);
 if (what === "baeume") {
   // Latitude, longitude, compass direction, meters away, how far the view looks down, and meters above the ground.
   const VIEWS = { park: [51.8188, 8.1424, 125, 60, 0.25, 8], siedlung: [51.8225, 8.1535, 40, 160, 0.45, 6], innenstadt: [51.8255, 8.1435, 62, 270, 0.2, 40], burg: [51.8011, 8.2028, 150, 110, 0.28, 20], wald: [51.7985, 8.209, 200, 420, 0.5, 20], weit: [51.822, 8.15, 20, 2200, 0.6, 20], oben: [51.8188, 8.1424, 0, 260, 1.4, 5], nah: [51.8184, 8.1418, 200, 45, 0.12, 6], abend: [51.8188, 8.1424, 125, 60, 0.25, 8], nacht: [51.8188, 8.1424, 125, 60, 0.25, 8] };

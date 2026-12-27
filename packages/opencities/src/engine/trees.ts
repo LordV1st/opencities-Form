@@ -56,17 +56,22 @@ export async function treeKit({ scene, light, uniforms, defines, grown, conifers
   Object.assign(leaves, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 4, premultiplyAlpha: false, colorSpace: THREE.NoColorSpace, needsUpdate: true });
 
   const kinds = conifers ? NEEDLES : ROUND, all = unpack(), shapes = kinds.map((k) => all[k]), wide = [...kinds.map((k) => Math.min(HALF, SHAPES[k].wide + 0.09)), 0, 0, 0, 0].slice(0, 6);
-  const side = small ? 128 : 192, across = Math.min(2, kinds.length), down = Math.ceil(kinds.length / 2), size = side * VIEWS;
+  // A trial: pictures made in Blender instead of the viewer's own.
+  const trial = (globalThis as { treePictures?: { folder: string; side: number; wide: number[]; tint: number[] } }).treePictures;
+  const load = async (name: string) => { const i = new Image(); i.src = `${trial!.folder}/${name}.webp`; await i.decode(); const t = new THREE.Texture(i); Object.assign(t, { flipY: true, premultiplyAlpha: false, colorSpace: THREE.NoColorSpace, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, needsUpdate: true }); return t; };
+  const painted = trial ? await Promise.all([load("farbe"), load("licht")]) : null;
+  if (trial) wide.splice(0, 4, ...trial.wide);
+  const side = trial?.side ?? (small ? 128 : 192), across = Math.min(2, kinds.length), down = Math.ceil(kinds.length / 2), size = side * VIEWS;
   const sheet = new THREE.WebGLRenderTarget(size * across, size * down, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
-  const close = { value: 0 }, own: Uniforms = { ...light, ...uniforms, uGrown: grown, uClose: close, uScale: scale, uSide: { value: side }, uTrees: { value: sheet.texture }, uLeaves: { value: leaves }, uSheet: { value: new THREE.Vector2(across, down) }, uWide: { value: wide } };
+  const close = { value: 0 }, own: Uniforms = { ...light, ...uniforms, uGrown: grown, uClose: close, uScale: scale, uSide: { value: side }, uTrees: { value: painted?.[0] ?? sheet.texture }, uLit: { value: painted?.[1] ?? null }, uTint: { value: new THREE.Vector4(...(trial?.tint ?? [1, 1, 1, 1])) }, uLeaves: { value: leaves }, uSheet: { value: new THREE.Vector2(across, down) }, uWide: { value: wide } };
   // Edges of leaves are shared out over a pixel's samples. The picture itself stays opaque.
   const solid = { alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor } as const;
-  const cardPaint = new THREE.ShaderMaterial({ defines, vertexShader: cardVertex, fragmentShader: cardFragment, uniforms: own, ...solid });
+  const cardPaint = new THREE.ShaderMaterial({ defines: trial ? { ...defines, PAINTED: 1 } : defines, vertexShader: cardVertex, fragmentShader: cardFragment, uniforms: own, ...solid });
   const closePaint = new THREE.ShaderMaterial({ defines, vertexShader: closeTreeVertex, fragmentShader: closeTreeFragment, uniforms: own, side: THREE.DoubleSide, ...solid });
   const card = new THREE.PlaneGeometry(2, 2);
 
   /** Up close: at most this many trees with real leaves, shared by all shapes. */
-  const most = small ? 150 : 420, stands = new Set<Stand>();
+  const most = trial ? 0 : small ? 150 : 420, stands = new Set<Stand>();
   const near = shapes.map((shape) => {
     const g = new THREE.InstancedBufferGeometry(), tree = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4), ground = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4);
     for (const name of ["position", "normal", "aLeaf"] as const) g.setAttribute(name, shape[name]);
@@ -83,6 +88,7 @@ export async function treeKit({ scene, light, uniforms, defines, grown, conifers
   let taken = false;
   /** Takes the pictures. This runs once, and again after the graphics chip lost them. */
   const snap = (renderer: THREE.WebGLRenderer) => {
+    if (trial) { taken = true; return; }
     const big = new THREE.WebGLRenderTarget(size * 2, size * 2, { depthBuffer: true }), eye = new THREE.Camera(), before = renderer.getRenderTarget(), color = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha(), auto = renderer.autoClear;
     const paint = new THREE.ShaderMaterial({ vertexShader: snapVertex, fragmentShader: snapFragment, uniforms: { uLeaves: own.uLeaves, uSheet: own.uSheet }, side: THREE.DoubleSide });
     const lay = new THREE.ShaderMaterial({ vertexShader: layVertex, fragmentShader: layFragment, uniforms: { uBig: { value: big.texture }, uSpot: { value: new THREE.Vector4(0, 0, across, down) } }, depthTest: false, depthWrite: false, blending: THREE.NoBlending });
@@ -160,7 +166,7 @@ export async function treeKit({ scene, light, uniforms, defines, grown, conifers
       }
     }
     found.sort((a, b) => a[0] - b[0]);
-    close.value = found.length > limit ? found[limit][0] : want;
+    close.value = trial ? 0 : found.length > limit ? found[limit][0] : want;
     const counts = near.map(() => 0);
     for (const [, s, k] of found.slice(0, limit)) {
       const kind = s.under[k * 4 + 3], to = counts[kind]++ * 4;
