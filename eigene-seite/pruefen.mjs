@@ -72,16 +72,24 @@ if (what === "standort") {
   const there = async (spot, facing, text) => { let [meters, degrees] = [1e9, 1e9]; for (let i = 0; i < 60 && (meters > 2 || degrees > 2); i++) { await wait(500); [meters, degrees] = await off(spot, facing); } expect(meters <= 2 && degrees <= 2, `${text}: the view stays ${meters.toFixed(1)} meters and ${degrees.toFixed(1)} degrees away`); };
   const is = async (should, text) => { const now = await state(); expect(now === should, `${text}: the button says ${now} instead of ${should}`); };
   const swipe = (dx) => page.evaluate((far) => { const c = document.querySelector("#city canvas"), go = (type, x) => c.dispatchEvent(new PointerEvent(type, { pointerId: 7, pointerType: "touch", isPrimary: true, bubbles: true, buttons: 1, clientX: x, clientY: 300 })); c.setPointerCapture = () => {}; go("pointerdown", 200); for (let i = 1; i <= 5; i++) go("pointermove", 200 + (far * i) / 5); go("pointerup", 200 + far); }, dx);
+  const turnsTo = (should, text) => page.waitForFunction((s) => document.querySelector("#here").dataset.state === s, should, { timeout: 60_000 }).catch(async () => wrong.push(`${text}: the button says ${await state()} instead of ${should}`));
+  const far = () => page.evaluate(() => window.oelde.gaze().goal.distance);
   await page.goto(home);
   await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
-  const asked = await page.evaluate(() => navigator.permissions.query({ name: "geolocation" }).then((p) => p.state));
   await is("off", "At first");
-  if (asked === "prompt") await context.grantPermissions(["geolocation"], { origin: home });
-  await at(SQUARE);
+  await context.grantPermissions(["geolocation"], { origin: home });
+  // A phone that has just woken up may be wrong by kilometers, even beyond the edge of the map.
+  await at({ latitude: 51.9, longitude: 8.1437, accuracy: 9000 });
   await press("#here");
-  await page.waitForFunction(() => document.querySelector("#here").dataset.state !== "seeks", null, { timeout: 30_000 });
+  await wait(2500);
+  await is("seeks", "After a rough reading from outside the map");
+  await at({ ...SQUARE, accuracy: 300 });
+  await turnsTo("follows", "After switching it on");
+  expect((await far()) > 1000, "A spot that may be 300 meters off is shown from too close");
+  await at(SQUARE);
   await point(90);
-  await page.waitForFunction(() => document.querySelector("#here").dataset.state === "follows", null, { timeout: 60_000 });
+  for (let i = 0; i < 20 && (await far()) > 270; i++) await wait(500);
+  expect((await far()) < 270, "The view stays far away although the spot is known better now");
   await there(SQUARE, 90, "After switching it on");
   await shot("osten");
   await point(200);
@@ -101,15 +109,35 @@ if (what === "standort") {
   await press("#here");
   await page.waitForFunction(() => document.querySelector("#here").dataset.state === "follows", null, { timeout: 60_000 });
   await there(next, 300, "Back at the spot");
+  // On the hill of Stromberg the spot stays in the middle too. The picture shows it.
+  const HILL = { latitude: 51.8037, longitude: 8.1994, accuracy: 8 };
+  await at(HILL);
+  await there(HILL, 300, "On the hill of Stromberg");
+  await wait(6000);
+  await shot("stromberg");
   await press("#here");
   await is("off", "After switching it off");
+  // Zooming on the way there finishes the way.
+  await at(SQUARE);
   await press("#here");
-  await wait(1500);
+  await page.waitForFunction(() => document.querySelector("#here").dataset.state !== "seeks", null, { timeout: 30_000 });
+  await press("#in");
+  await turnsTo("follows", "After zooming on the way to the spot");
+  expect((await far()) < 200, "Zooming on the way to the spot is forgotten");
+  // Someone who walks has no use for it, and nothing may pull the map away while the street loads.
+  await press("#go");
+  await is("off", "After starting to walk");
+  expect(await page.evaluate(() => document.querySelector("#here").disabled || document.querySelector("#here").hidden), "The button for the spot works while the street loads");
+  await page.waitForFunction(() => document.body.classList.contains("roams"), null, { timeout: 240_000 });
+  expect(await page.evaluate(() => document.querySelector("#here").hidden), "The button for the spot shows while walking");
+  await press("#away");
+  expect(await page.evaluate(() => { const b = document.querySelector("#here"); return !b.hidden && !b.disabled; }), "The button for the spot doesn't come back after walking");
+  await press("#here");
+  await turnsTo("follows", "After walking");
   await at({ latitude: 51.96, longitude: 7.63, accuracy: 20 });
-  await page.waitForFunction(() => document.querySelector("#here").dataset.state === "off", null, { timeout: 30_000 });
+  await turnsTo("off", "In Münster");
   expect(/außerhalb/.test(await page.textContent("#toast")), "Nobody hears that Münster isn't on the map");
   await context.clearPermissions();
-  await context.grantPermissions([]);
   await press("#here");
   await page.waitForFunction(() => /Browser darf/.test(document.querySelector("#toast").textContent), null, { timeout: 30_000 }).catch(() => wrong.push("Nobody hears that the browser said no"));
   await shot("abgelehnt");

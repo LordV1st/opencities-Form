@@ -763,7 +763,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     }
     for (const k of ["angle", "rise", "distance", "x", "z"] as const) cam[k] += (goal[k] - cam[k]) * follow;
     if (framed && goal.distance > framed.distance * 1.4) framed = null;
-    aloft += ((framed?.aloft ?? up) - aloft) * follow * 0.3;
+    // On a hill the spot of the person with the phone is higher or lower than the ground around it, and it should stay in the middle.
+    aloft += ((follows && mark ? 4 + groundAt(mark.now.x, mark.now.z) - level(mark.now.x, mark.now.z) : framed?.aloft ?? up) - aloft) * follow * 0.3;
     edgeOf();
     if (person) {
       headset?.sense(dt, elapsed);
