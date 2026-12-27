@@ -11,8 +11,9 @@ import * as bahnhofstrasse from "./oelde-bahnhofstrasse.mjs";
 import * as geiststrasse from "./oelde-geiststrasse.mjs";
 import * as langestrasse from "./oelde-langestrasse.mjs";
 import * as markt from "./oelde-markt.mjs";
+import { SCHOOLS } from "./oelde-schulen.mjs";
 
-const OUT = "places/de/oelde/buildings", ALL = { stadtkirche, alte_post, st_joseph, vornholz, bahnhof: () => [bahnhof(), wartehaus()], ...markt, ...bahnhofstrasse, ...geiststrasse, ...langestrasse }, only = process.argv.slice(2);
+const OUT = "places/de/oelde/buildings", ALL = { stadtkirche, alte_post, st_joseph, vornholz, bahnhof: () => [bahnhof(), wartehaus()], ...markt, ...bahnhofstrasse, ...geiststrasse, ...langestrasse, ...SCHOOLS }, only = process.argv.slice(2);
 for (const name of only) if (!ALL[name]) throw new Error(`"${name}" is not one of ${Object.keys(ALL).join(", ")}`);
 mkdirSync(OUT, { recursive: true });
 for (const [name, draw] of Object.entries(ALL)) {

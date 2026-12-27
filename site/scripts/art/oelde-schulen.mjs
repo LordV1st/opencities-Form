@@ -1,0 +1,8 @@
+// The city's schools and kindergartens, one file for each. oelde.mjs draws them with the other buildings.
+import * as albertSchweitzer from "./oelde-albert-schweitzer.mjs";
+import * as gesamtschule from "./oelde-gesamtschule.mjs";
+import * as bultstrasse from "./oelde-gesamtschule-bultstrasse.mjs";
+import * as overbergschule from "./oelde-overbergschule.mjs";
+
+/** Everything in those files that draws a building. What is written in capitals is a site's grid, which its yard shares. */
+export const SCHOOLS = Object.fromEntries([albertSchweitzer, gesamtschule, bultstrasse, overbergschule].flatMap((file) => Object.entries(file)).filter(([, draw]) => typeof draw === "function"));
