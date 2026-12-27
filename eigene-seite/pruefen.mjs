@@ -10,6 +10,8 @@
 //   node eigene-seite/pruefen.mjs tempo     only presses the button of the page that vergleich.mjs makes. Its times say little
 //                                           without a graphics card
 //   node eigene-seite/pruefen.mjs vorschau  only takes the picture that waits behind the map and stands on shared links
+//   node eigene-seite/pruefen.mjs blick 51.8279,8.1458,0,260,0.9,5 kreisel    one view, as in a shared link, with a name for the picture
+//   node eigene-seite/pruefen.mjs blick 51.8279,8.1458,0,260,0.9,5 kreisel ohne    the same without the painted streets. With "fuss", someone walks there
 // Pictures land in .cache/eigene-seite/bilder. Without a graphics card, each run takes some minutes.
 import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -19,8 +21,8 @@ import { serve } from "./zeigen.mjs";
 
 const { chromium } = (() => { const need = createRequire(import.meta.url); try { return need("playwright"); } catch { return need("playwright-core"); } })();
 const root = join(dirname(fileURLToPath(import.meta.url)), ".."), pictures = join(root, ".cache/eigene-seite/bilder"), what = process.argv[2] ?? "handy";
-const PORTS = { zoom: 4515 + (process.pid % 200), handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, tempo: 4314, baeume: 4115 + (process.pid % 200) }, port = PORTS[what], home = `http://localhost:${port}`;
-const SCREENS = { zoom: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, handy: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } }, tempo: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true } };
+const PORTS = { zoom: 4515 + (process.pid % 200), handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, tempo: 4314, baeume: 4115 + (process.pid % 200), blick: 4800 + (process.pid % 700) }, port = PORTS[what], home = `http://localhost:${port}`;
+const SCREENS = { zoom: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, handy: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } }, tempo: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }, blick: { viewport: { width: 1200, height: 750 } } };
 mkdirSync(pictures, { recursive: true });
 const server = await serve(join(root, ".cache/eigene-seite", what === "tempo" ? "vergleich" : ["baeume", "zoom"].includes(what) && process.argv[3] ? process.argv[3] : "oelde"), port), wrong = [];
 const browser = await chromium.launch({ ...(process.env.CHANNEL && { channel: process.env.CHANNEL }), args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
@@ -37,7 +39,7 @@ const press = (id) => page.evaluate((s) => document.querySelector(s).click(), id
 if (what === "vorschau") {
   await page.goto(home);
   await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
-  await page.evaluate(() => { for (const id of ["bar", "find", "tools", "low"]) document.getElementById(id).hidden = true; });
+  await page.evaluate(() => { for (const id of ["bar", "find", "tools", "layers", "low"]) document.getElementById(id).hidden = true; });
   await wait(15_000);
   await page.screenshot({ path: join(root, "eigene-seite/bilder/vorschau.jpg"), type: "jpeg", quality: 88, timeout: 120_000 });
   process.exit(0);
@@ -108,6 +110,27 @@ if (what === "zoom") {
   process.exit(wrong.length ? 1 : 0);
 }
 
+if (what === "blick") {
+  const [, , , at, name = "blick", ...more] = process.argv;
+  if (more.includes("ohne")) await page.route("**/paving.json", (r) => r.fulfill({ status: 404 }));
+  await page.goto(`${home}/#blick=${at}`);
+  await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
+  await page.evaluate(() => { for (const id of ["bar", "find", "tools", "layers", "low", "hint"]) document.getElementById(id).hidden = true; });
+  // The list of what is still to come is empty at first, and whenever the view has just moved.
+  await page.waitForFunction(() => { const s = window.oelde.groundStatus(); window.calm = s && !s.waiting && s.ready[2] ? (window.calm ?? 0) + 1 : 0; return window.calm > 7; }, null, { timeout: 240_000, polling: 1000 });
+  console.log(await page.evaluate(() => JSON.stringify(window.oelde.groundStatus())));
+  if (more.includes("fuss")) {
+    await press("#go");
+    await page.waitForFunction(() => document.body.classList.contains("roams"), null, { timeout: 240_000 });
+    await wait(6000);
+  }
+  await page.screenshot({ path: join(pictures, `${[name, ...more].join("-")}.png`), timeout: 120_000 });
+  // Without the streets, that one file is missing on purpose.
+  const real = wrong.filter((w) => !(more.includes("ohne") && w.includes("paving.json")));
+  if (real.length) console.error(real.join("\n"));
+  process.exit(real.length ? 1 : 0);
+}
+
 // The other pages, and nothing wider than the screen.
 for (const path of ["impressum", "datenschutz", "quellen", "gibt-es-nicht"]) {
   await page.goto(`${home}/${path}`);
@@ -174,6 +197,16 @@ if (what !== "quer") {
   const off = await page.evaluate(() => { const { at: [lat, lon] } = window.oelde.gaze().goal; return Math.hypot((lat - 51.82806) * 111320, (lon - 8.14269) * 68800); });
   expect(off < 60, `The view stays with the bus, ${Math.round(off)} meters from the building someone chose`);
   await press("#lines");
+  // The fields and the wind turbines each open their own panel, and a turbine opens its card.
+  await page.waitForFunction(() => !document.querySelector("#fields").hidden && !document.querySelector("#wind").hidden, null, { timeout: 120_000 });
+  await press("#fields");
+  expect(await page.locator("#crops li").count() > 5, "The panel of the fields lists no crops");
+  await press("#wind");
+  expect(await page.evaluate(() => document.querySelector("#crops").hidden && !document.querySelector("#mills").hidden), "The panel of the wind turbines doesn't take the place of the fields");
+  await press("#mill");
+  await wait(8000);
+  await shot("windrad");
+  expect(/^Windrad /.test(await page.textContent("#info h2")), "The view of a wind turbine does not open its card");
 }
 await page.evaluate(() => { location.hash = "innenstadt"; });
 await wait(8000);
@@ -181,6 +214,7 @@ await press("#go");
 await page.waitForFunction(() => document.body.classList.contains("roams"), null, { timeout: 240_000 });
 await wait(3000);
 await shot("zu-fuss");
+expect(await page.evaluate(() => ["fields", "wind", "lines"].every((id) => document.getElementById(id).hidden)), "The buttons of the layers stay while someone roams");
 const kept = await page.evaluate(async () => ({ cookies: document.cookie, local: localStorage.length, session: sessionStorage.length, databases: (await indexedDB.databases()).length }));
 expect(!kept.cookies && !kept.local && !kept.session && !kept.databases && !(await context.cookies()).length, `keeps something on the device: ${JSON.stringify(kept)}`);
 await browser.close();

@@ -1,0 +1,105 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { bankOf, crosses, falling, filled, paced, packed, sortOut } from "../src/builder/water.mjs";
+import { checkWater } from "../src/check.mjs";
+import { groundOf } from "../src/engine/hills.ts";
+import { dug, mended, readWater, squared } from "../src/engine/water-shapes.ts";
+import { buildWater } from "../src/engine/water.ts";
+import { ShaderMaterial, Vector3 } from "three";
+
+/** Flat ground 20 m high and 1,280 m wide, with a height every 16 m. */
+const ACROSS = 81, HALF = 640, flat = { half: HALF, across: ACROSS, steps: [200, ...Array(ACROSS ** 2 - 1).fill(0)] };
+/** A stream that runs east through the middle, 2 m wide and 1.5 m below its banks, and a square pond with an island north of it. */
+const cut = (x, level) => ({ at: [x, 3], n: [0, 1], level, wl: 1, wr: 1, tl: 4, tr: 4, hl: 20, hr: 20 });
+const square = (x, y, r) => paced([[x - r, y - r], [x + r, y - r], [x + r, y + r], [x - r, y + r]], 4, true);
+const water = () => ({
+  streams: [{ name: "Test Brook", kind: 1, ends: [1, 0], cut: Array.from({ length: 51 }, (_, i) => cut(-100 + i * 4, 18.5 - i * 0.01)) }],
+  lakes: [{ id: "w1", name: "Test Pond", level: 19, size: 6400, high: square(0, 200, 42).map(() => 20), ring: square(0, 200, 40), top: square(0, 200, 42), inner: [square(0, 200, 12)] }],
+  bridges: [{ at: [20, 3], turn: Math.PI / 2, half: 2, long: [6, 6], path: true }],
+});
+const file = () => packed(water(), flat);
+const near = (a, b, off = 0.03) => assert.ok(Math.abs(a - b) <= off, `${a} should be about ${b}`);
+
+test("water never rises along a stream, and a bank ends where the ground turns gentle", () => {
+  const down = falling([5, 5.2, 4.9, 5, 4]);
+  down.forEach((v, i) => assert.ok(!i || v <= down[i - 1]));
+  // Half meters from the middle: a steep slope of 2 m, then a field.
+  const wide = bankOf([0, 0, 0.5, 1, 1.5, 2, 2.02, 2.04, 2.05, 2.06, 2.07]);
+  assert.ok(wide >= 2 && wide <= 3, `${wide}`);
+});
+
+test("an outline that crosses itself is found", () => {
+  assert.equal(crosses([[0, 0], [10, 0], [10, 10], [0, 10]]), false);
+  assert.equal(crosses([[0, 0], [10, 10], [10, 0], [0, 10]]), true);
+});
+
+test("pipes, sewage and hollows that are mostly dry are left out", () => {
+  const at = (a, b) => [{ lat: 0, lon: 0 }, { lat: a, lon: b }], ring = [...at(0, 0.001), { lat: 0.001, lon: 0.001 }, { lat: 0, lon: 0 }], way = (id, tags, geometry = at(0.001, 0)) => ({ type: "way", id, tags, nodes: [id * 10, id * 10 + 1], geometry });
+  const found = sortOut([[way(1, { waterway: "stream", name: "Open" }), way(2, { waterway: "stream", tunnel: "culvert" })], [way(3, { natural: "water" }, ring), way(4, { natural: "water", water: "wastewater" }, ring), way(5, { natural: "water", intermittent: "yes" }, ring)], [way(6, { highway: "footway", bridge: "yes" }), way(7, { highway: "residential" })]], [0, 0]);
+  assert.deepEqual(found.streams.map((s) => s.name), ["Open"]);
+  assert.deepEqual(found.lakes.map((l) => l.id), ["w3"]);
+  assert.deepEqual([...found.pipes], [20, 21], "a stream that ends here comes out of a pipe");
+  assert.deepEqual(found.roads.map((r) => [r.bridge, r.path]), [[true, true], [false, false]]);
+});
+
+test("what is written passes the check, and mistakes don't", () => {
+  const about = { reach: 600, across: ACROSS };
+  assert.deepEqual(checkWater(file(), about), []);
+  assert.match(checkWater(file(), { ...about, across: 40 })[0], /other ground heights/);
+  assert.match(checkWater(file(), { reach: 600 })[0], /ground heights/);
+  const up = file();
+  up.streams[0].cuts[7 + 2] = 500;
+  assert.match(checkWater(up, about)[0], /uphill/);
+  const lost = file();
+  lost.lakes[0].shore[0] = 90_000;
+  assert.match(checkWater(lost, about)[0], /lake Test Pond/);
+});
+
+test("corners of the coarse ground that lie in a bed are lifted to its banks, but not on an island", () => {
+  // Every corner is low where the stream and the pond are, as in a real map.
+  const steps = [], cell = (2 * HALF) / (ACROSS - 1), low = (i, j) => { const x = i * cell - HALF, y = HALF - j * cell; return Math.abs(y - 3) < 4 && Math.abs(x) < 100 ? 185 : Math.max(Math.abs(x), Math.abs(y - 200)) < 42 ? (Math.max(Math.abs(x), Math.abs(y - 200)) < 12 ? 203 : 190) : 200; };
+  let last = 0;
+  for (let j = 0; j < ACROSS; j++) for (let i = 0; i < ACROSS; i++) { steps.push(low(i, j) - last); last = low(i, j); }
+  const hills = { ...flat, steps }, fill = filled(water(), hills), land = groundOf(mended(hills, { across: ACROSS, fill: file().fill }));
+  assert.ok(fill.length > 10 && fill.every(([, v]) => v === 200));
+  near(groundOf(hills)(0, 0), 18.5, 0.3);
+  near(land(0, 0), 20); near(land(32, -224), 20);
+  near(land(0, -208), 20.3);
+  assert.equal(mended(hills, { across: 40, fill: [1, 5] }), hills, "water made for other heights changes nothing");
+});
+
+test("people stand on banks, in beds and on bridges", () => {
+  const land = groundOf(flat), w = readWater(file(), land), ground = dug(land, w);
+  near(ground(0, 100), 20); near(ground(0, -3), w.streams[0].cuts[25].level - 0.32, 0.1);
+  assert.ok(ground(0, -5.5) > 18.4 && ground(0, -5.5) < 20, "halfway up the bank");
+  near(ground(20, -3), 20); near(ground(20, -8.5), 20);
+  assert.ok(ground(30, -200) < 19, "below the water of the pond"); near(ground(0, -200), 20);
+  for (const s of w.streams) s.cuts.forEach((c, i) => assert.ok(!i || c.level <= s.cuts[i - 1].level));
+});
+
+test("a shore is cut along the squares and folds of the ground", () => {
+  const ring = [[1, 1], [39, 3], [35, 30], [4, 36]], area = (r) => Math.abs(r.reduce((s, [x, z], i) => { const [a, b] = r[(i + 1) % r.length]; return s + x * b - a * z; }, 0) / 2), parts = squared(ring, 16, -640, true);
+  near(parts.reduce((s, p) => s + area(p), 0), area(ring), 1e-6);
+  for (const p of parts) { const [x, z] = [0, 1].map((k) => p.reduce((s, c) => s + c[k], 0) / p.length), i = Math.floor(x / 16) * 16, j = Math.floor(z / 16) * 16, side = Math.sign(x - i + z - j - 16); for (const [a, b] of p) assert.ok(a >= i - 1e-9 && a <= i + 16 + 1e-9 && b >= j - 1e-9 && b <= j + 16 + 1e-9 && (a - i + b - j - 16) * side >= -1e-9); }
+});
+
+test("the water is made a little at a time, and banks only close by", () => {
+  const w = buildWater({ file: file(), land: groundOf(flat), grid: [-HALF, 16], decks: [], uniforms: {}, defines: {}, paint: () => new ShaderMaterial(), small: false, time: { value: 0 } });
+  const finish = (y) => { for (let i = 0; i < 200 && (i === 0 || w.growing()); i++) w.follow(new Vector3(0, y, 0)); };
+  assert.equal(w.group.children.length, 0);
+  finish(5000);
+  const always = w.group.children.length, banks = () => w.group.children.filter((m) => m.geometry.attributes.aWet);
+  assert.ok(always > 0 && !banks().length, "from high up there is water, and the banks are too small to see");
+  finish(40);
+  assert.ok(banks().length && banks().every((m) => m.visible));
+  assert.equal(w.growing(), false);
+  assert.ok(w.group.children.length > always);
+  for (const m of w.group.children) { const at = m.geometry.attributes.position ?? m.geometry.attributes.aSpot; assert.ok(at.array.every(Number.isFinite)); }
+  finish(5000);
+  assert.ok(banks().every((m) => !m.visible));
+  const before = w.group.children.length;
+  w.mirror(Int16Array.from([0, 2 * 155, 120, 0, -900, 120]));
+  assert.equal(w.group.children.length, before + 1, "one of the two trees stands on the shore");
+  w.dispose();
+  assert.equal(w.group.children.length, 0);
+});

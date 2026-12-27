@@ -166,6 +166,18 @@ What we have learned so far about building cities, towns and national parks, and
 - **A button that appears under a finger gets that finger's tap.** On a phone held sideways, one tap visited a landmark and also pressed "Next". That button now waits 0.4 seconds before it listens.
 - **A front that is newer than the laser scan can be measured from one good photo.** Find the photo's camera from corners that the scan does have, such as light masts and the rim, then measure the new walls with it. In Dallas the two halves of a symmetrical front agreed to about 1 m, which is a good test. Check the date of the photo first: a stadium that was just rebuilt has far more old photos than new ones.
 
+### Real wall colors
+
+Open building models have no wall colors, so the viewer picks a likely one. Where a state publishes a textured 3D mesh, as North Rhine-Westphalia does, each house can have its own. `walls.json` in the place's folder keeps them, `npm run walls` puts them on the map, and `npm run new` does it again after every rebuild. It costs no speed, because only the color in `scene.json` changes. For Oelde it holds 14,521 measured houses and 6,088 guessed ones. What we learned:
+
+- **A coarser level of the mesh is enough.** On 311 walls its colors matched the finest one (correlation 0.98).
+- **Use sunny walls only.** A shaded wall in the mesh is five times darker and blue, and no correction brought its color back: it stayed about 20 steps (Delta E) off. A house that shows only its shaded side takes the color of the house nearby whose shade looks most alike. That is a guess, 13 steps off in the middle, and it goes into `guessed`.
+- **One mesh can be made on several days.** East of a line through Oelde the photos are brighter and warmer. Match the two sides before you compare colors.
+- **Take the most common color of a wall, not the average.** Windows, hedges and shadows pull the average toward gray.
+- **Check the result against buildings you know from the ground.** From the air everything looks grayer and paler. Two brick churches were a gray brown in the mesh, and a yellow post office was almost white. We compared 16 buildings that people had shaped after photos, and stretched the colors to fit: red the most, about 2.7 times, white walls a little brighter. The median distance fell from 11 to about 7 steps, and for the two churches from 16 and 20 to 2 and 7. Yellow plaster still comes out too pale, because in the mesh it looks the same as stone.
+- **Lay real walls and results side by side,** in several parts of town. Our first tone made the east of town too light and orange, and no number had told us.
+- `measured` and `guessed` hold a color by map id. `source` and `read` say where they come from and when. Buildings in `buildings/` keep their own colors.
+
 ## Ground, photos and trees
 
 - **Hills:** the builder keeps ground heights only when a place has at least 25 m of relief. Flat places get sharper streets and shadows without them.
@@ -184,10 +196,21 @@ What we have learned so far about building cities, towns and national parks, and
 - **Streets show where the ground is still wrong.** Some of the tallest towers remain in GEDTM30 too. `settle` lowers a street until it is no steeper than its kind usually is, and leaves hillsides above 80 m alone. Central and Causeway Bay still swell by about 10 to 15 m. To use both in another city, add its box with `ground: townGround, groundSource: GEDTM` to `CITIES` in `builder/records.mjs`.
 - **Open hillsides can come out as bare earth,** because only woods and parks were drawn green. Where they stay green all year, set `lush` in `LOCAL`.
 - **Sharp ground:** one photo for a whole city is always a blur up close. On a phone, Oelde's three photos had 1.2, 2.7 and 6 m to a pixel, while the state's own photo has 10 cm. `npm run ground` cuts that photo into tiles on three levels: 10 cm around houses and landmarks, 40 cm and 1.6 m everywhere. `engine/sharp-ground.ts` keeps the tiles around the spot people look at and swaps them as they move, so the graphics memory stays the same however large the map is.
+- **A square without the shadows of its hour:** an aerial photo of March has long shadows, and the paving in front of Oelde's church lay in the dark. The state's 3D mesh shows the same spot in June. Seen from straight above, it gives a picture with the same 10 cm to a pixel, and it knows how high everything is. So trees, umbrellas and cars can be taken out by their height (more than 28 cm over the ground around them), and the gaps filled from the paving beside them. Shade and sun are easy to tell apart on bare ground, because their brightness has two clear peaks. We measured what shade does to the colors on both sides of every shadow's edge, took it off, and joined the picture again without the edges. Save the result as `m_<x>_<y>.png` beside the photos for `npm run ground --from`, in the tones of the finished ground and clear wherever the photo should stay. Keep it to squares and pedestrian streets: in gardens and under avenues the mesh shows only leaves. Then lay `water.json` over it. In Oelde a walled stream runs open for 30 m behind the church, and its dark water had been taken for shade and paved over. Where a square ends at a stream, or at a yard that lies in the sun, the photo should stay.
   - **It is too big for the repository.** Oelde's tiles are about 200 MB in 728 files, so they stay in `.cache/`, and a copy of the project without them shows the ordinary photos. `--from` builds it from photos that are already on your disk.
   - **Give it to every material that shows the ground.** Roofs and hills are drawn by different ones. At first only the roofs turned sharp, because the hills had missed the switch `SHARP_GROUND`.
   - **Lighten the shade before you cut.** In a March photo half of each street lies in blue shade, and the viewer adds its own shadows on top. `relight` lifts only what is both dark and blue, so asphalt in the sun keeps its color.
   - **One brightness for the whole photo.** Correcting each piece by itself leaves an edge around every piece.
+- **Streets on the sharp ground:** even at 10 cm to a pixel, streets were hard to find in Oelde's photo. Asphalt, yards and roofs are the same pale gray there, and half of each street lies in shade. `npm run paving -- places/de/oelde --extract map.osm.pbf --land streets.geojson.gz` writes `paving.json`, 310 KB after compression, and `engine/paving.ts` paints it over each tile as it arrives. Streets are then as sharp as the ground, follow the hills and take the scene's shadows, with no extra graphics memory.
+  - **OpenStreetMap knows where a street is, and seldom how wide.** In Oelde, 9 in 100 main roads have a width and no residential street does. The land register (ALKIS, `nutzart` Straßenverkehr) has each street as an area: outside town that is the asphalt itself, 6.5 m on a typical main road where the map says 6.2, and in town it holds the sidewalks too. So main roads are as wide as measured, and residential streets are 5.5 m where they fit.
+  - **The photo already shows the lines.** Add `--photos` with the folder that `npm run ground` made, and `builder/markings.mjs` reads them. It unrolls each main road into a straight strip and looks for what is brighter than the asphalt on both sides and runs along the road. Oelde went from 850 markings to 3,900. Short pieces only count in a row with others, or twigs, cars and curbs would be painted too. Outside the 10 cm photo a single line can't be seen, but the edge lines of a country road still add up to a brighter strip along the whole road.
+  - **Bright isn't enough.** Tires darken the asphalt, so a pale strip stays in the middle of each lane, and a road got four rows of dashes instead of one. Paint is narrow: 20 cm beside its middle, most of its light is gone, and beside the strip's it isn't. Light between the branches of a tree is narrow too, but the asphalt around it changes just as much. Lines count more easily where they are usual, such as between two lanes. After a change, look at the photo beside the lines in 20 random places, not only where you expect trouble.
+  - **What the photo can't say is typical.** Under trees, a line that the photo shows before and after goes on with the usual dashes: 3 m long in town, 4 m outside. A gap of more than 60 m stays empty, because many roads have no line there. Arrows come from `turn:lanes`. A road with `lane_markings=no` gets no lines, and quiet streets only where the map says so. Arrows, waiting lines and the hard shoulder are where they belong when people drive on the right, so a place where they drive on the left needs those turned around first.
+  - **`crossing=uncontrolled` and `crossing=marked` are often no zebra crossing.** In Oelde, 16 of them, all outside the 10 cm photo, turned out to be plain spots to cross. So stripes are painted only where the map says zebra, or where the photo shows light and dark that take turns every half meter. An island in the middle breaks that row, so 3 m of the road are looked at by themselves too, which found five crossings at roundabouts that the map doesn't have. In the shade of a tree the stripes are no brighter than the sunny road beside it. Look at a sheet of all of them after a change: a loose limit turned the shade of trees into 30 zebra crossings.
+  - **A motorway's line in the map is the middle of the lanes that go on,** not of the asphalt with its hard shoulder. Lanes that only lead in or out lie to the right of it, and a ramp's lines start where it leaves the asphalt. Compare one stretch of each kind with the 40 cm photo.
+  - **A map file ends at its border.** Oelde lies at the edge of its district, and 24 km of streets and paths in its north-east corner were missing until both districts were read: `--extract munster.osm.pbf,detmold.osm.pbf`. Count streets for each square kilometer to find such a hole.
+  - **Keep the asphalt see-through and close to the photo's own gray.** Dark, solid streets look laid on top, and they hide the paint.
+  - **Lay each layer over the photo as a whole.** Painted one by one, see-through streets turn darker wherever they cross.
 - **Tall buildings lean in aerial photos,** and their shadows look like stains. Where you can, combine several summers to cancel both out. The viewer shows the photo only on low roofs for the same reason.
 - **Pick the photo's year.** The newest photo of Paris shows a temporary Olympic stadium below the Eiffel Tower, so `--photo-year 2021` asks for an older one.
 - **A brown city may only be a dry summer.** The newest aerial photo of Dallas is from the drought of July 2022, so its parks and river meadows looked like dirt. A clear spring day from Sentinel-2 shows where grass grows. `builder/dallas.mjs` turns only that ground green, and keeps the sharp photo's detail.
@@ -270,6 +293,60 @@ What we learned:
 - **What is estimated:** the look of buses, poles and shelters, where a shelter stands beside a pole, the bays and the waiting times. The map's line colors aren't official. Buses don't show live delays.
 
 `city.buses(clock, speed)` sets the time for pictures, in seconds after midnight, and `city.busLines(true)` shows every line.
+
+## Streams and lakes with real beds
+
+Water used to be a flat blue shape, and a stream was only a dark line in the photo. `npm run water` writes `water.json`, and `places/de/oelde` is the example: 192 km of streams and ditches, 364 ponds and lakes, and 113 small bridges and dams. The command takes half a minute once the heights are downloaded.
+
+1. **Where the water is** comes from an OpenStreetMap extract, which `--extract` always needs.
+2. **The bed** is read from [Mapterhorn](https://mapterhorn.com) at zoom 16. This works only where a country shares a scan with about 1 meter detail. The command reads a cross section every 4 m, moves the map's line into the lowest path nearby, and finds the banks on both sides.
+3. **The color of a lake** comes from the sharp photos in `.cache/ground`, if `npm run ground` made them. Without them every lake has the same color.
+
+What we learned:
+
+- **Cut the picture open, not the ground.** The map's ground has a height every 16 m, so it can't hold a ditch 2 m wide. The viewer marks the opening in the stencil, and draws the banks and the water only there. `scene.json` stays as it is. The marks have to follow the same triangles as the ground, or green corners of it show in a lake.
+- **A corner of the coarse ground can lie in a bed,** and then it pulls the banks down for 16 m around. `fill` in `water.json` lifts those corners to the banks. It names them by number, so the file fits only the heights it was made for, and `npm run check` says when they changed.
+- **Water never flows uphill,** and a scan sees plants and bridges too. Heights along a stream are smoothed first, and then each may only be as high as the one before it.
+- **A stream the scan can't see is left out.** On the map, many ditches run through pipes or have dried up. Where the ground isn't at least 28 cm deep, nothing is drawn.
+- **The map often lacks culverts.** A road without `bridge=yes` on it closes the bed, and a pipe opens on both sides. Paths around a pond are drawn loosely, so only one that crosses for 8 m or more counts as a dam.
+- **Seen-through layers must keep the picture's own alpha at 1.** At first the page shone through the water, and every mirrored tree was white.
+- **Banks have two sides, and light has one.** Turn every normal up, or both banks look like they lie in shade.
+- **What is typical and not measured:** how fast water runs, waves, reeds, lily pads, stones, railings and how deep a lake is. A laser doesn't reach the bottom of a pond.
+
+## Fields and what grows on them
+
+`npm run fields` writes `fields.json`, with every farm field and its crop. `places/de/oelde` is the example: 4,826 fields with 59 crops. Only North Rhine-Westphalia so far.
+
+1. **The source** is what farmers report each year for the European farm payments. The state publishes it as [Teilschläge](https://www.opengeodata.nrw.de/produkte/umwelt_klima/bodennutzung/landwirtschaft/), under a license that asks for credit. Other states and countries have similar maps, under names such as "GSAA" or "LPIS".
+2. **The command** reads the fields, gives crops everyday names and sorts them into 21 kinds that the viewer can draw. A crop that nobody has listed keeps its own name and is drawn like its group.
+3. **The viewer** lays them on the ground a moment after the city opens. Around the spot people look at, the crops stand up, and up close single plants do. `city.fields("spring")` shows them in May, `"summer"` in July, and `null` leaves the photo alone.
+4. **The rows** run the way each field is really worked, where the place has sharp photos of the ground. `builder/field-rows.mjs` looks for the direction whose strips differ most in brightness. In Oelde it is clear on 3,330 of 4,826 fields, and the others follow their long sides. Run `npm run ground` first.
+5. **The edges** are a small picture that says how far each spot is from the end of its field (`engine/field-edges.ts`). With it, tractors turn on the headland and drive once around the field, and plants keep to the same lanes.
+6. **Trees and bales** can be seen from much farther away than other plants (`engine/field-things.ts`). Fruit trees, berries, nurseries and Christmas trees stand in rows of their own.
+
+What we learned:
+
+- **The state's servers refuse many data centers.** Run the command at home. The download stays in `.cache/fields`, so it can be copied to another computer.
+- **One answer holds 5,000 fields,** and asking for the next page gave nothing. The command asks for four smaller boxes instead.
+- **Colors from the air are duller than you think.** Bright ones look like a board game. Compare them with the photo of the ground.
+- **Measuring a direction pixel by pixel lies.** Slopes between neighboring pixels came out at 0, 45 and 90 degrees far too often, because of the pixels and the compression. Whole strips across 48 meters don't have that problem.
+- **Three circles of plants are better than one.** The first version hit its limit of 16,000 plants before the circle was full. Now the nearest plants have all their leaves, and those farther out are wider patches with fewer.
+- **Give the shader a number for each flower of a plant.** Counting corners goes wrong as soon as another part before it has an odd number of them, and half flowers become colored sticks.
+- **Close up, the ground between plants must be earth.** The color of the crop from above looks like a painted floor there.
+- **Winter barley is harvested by the middle of July,** so about 70 of 100 such fields show stubble in summer, with straw in rows or in bales. The [German farmers' association](https://www.bauernverband.de/sites/default/files/dbv_news/5630/PM_-_091_PM_Erster_Erntebericht.pdf) reported on 20 July 2023 that this harvest was nearly over. Which field is harvested is made up.
+- **What is estimated:** the colors, how tall crops are, the tractor lanes and how wide the headlands are, each single plant, tree and bale, which fields are harvested, and the way of the rows on fields without a clear photo. The report says what a farmer planned, not what stands there today. Never show who farms a field.
+
+## Wind turbines
+
+`npm run turbines` writes `turbines.json` from Germany's register of power plants, the [Marktstammdatenregister](https://www.marktstammdatenregister.de). `places/de/oelde` is the example: 33 turbines at work and 12 planned. Each stands at its real spot with its real height and rotor, turns, and throws its shadow. `city.turbines(true)` shows the planned ones, see-through and blue.
+
+What we learned:
+
+- **The register has wrong spots.** Owners type them in, and 5 of the 33 were off, by 56 meters to 40 km. Compare the list with OpenStreetMap, where a turbine is a node with `generator:source=wind`, and look at the ground photo, which shows each one's shadow and the gravel yard at its foot. Put the right spot in `moved` in `turbines.json`, with `why`, a `source` and the day you `checked` it. The command keeps it. Leave out a turbine that stands there but has no entry with its size. Three near Beckum are missing for that reason.
+- **Its names can be those of private people.** The command never reads the owner or the name of a turbine.
+- **Planned means planned in the register.** Some of these are already being built, and others never will be.
+- **Thin things far away flicker.** The shader keeps blades and towers at least about a pixel wide.
+- **What is estimated:** the shapes of the house, blades and tower, the red marks, the wind from the west-southwest and the speed. The red lights blink all night on the map. In Germany most have had to stay dark since 2025 until an aircraft comes near.
 
 ## Time of day
 

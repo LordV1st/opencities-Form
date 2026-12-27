@@ -48,13 +48,16 @@ export async function relight(photo, lift) {
   return sharp(data, { raw: info });
 }
 
+/** Lays a better picture over a photo, clear wherever the photo should stay. Without one, the photo stays as it is. */
+export const layOver = (photo, file) => (file && existsSync(file) ? photo.composite([{ input: file }]).removeAlpha() : photo);
+
 /** Works through a list, a few at a time. */
 async function inTurn(list, many, work) {
   const left = [...list];
   await Promise.all(Array.from({ length: many }, async () => { for (let q; (q = left.shift()) !== undefined; ) await work(q); }));
 }
 
-/** Makes the sharp ground of a place, in `.cache/ground/`, because it is too large for the repository. `from` is a folder with photos that were downloaded before, `a_<x>_<y>.jpg` for the fine level and `b_<x>_<y>.jpg` for the middle one. Without it, they come from the state's server. */
+/** Makes the sharp ground of a place, in `.cache/ground/`, because it is too large for the repository. `from` is a folder with photos that were downloaded before, `a_<x>_<y>.jpg` for the fine level and `b_<x>_<y>.jpg` for the middle one. `m_<x>_<y>.png`, if there is one, is laid over the fine photo: a better picture of a square, clear wherever the photo should stay. Without a folder, the photos come from the state's server. */
 export async function addSharpGround(folder, say, { from } = {}) {
   const place = JSON.parse(readFileSync(join(folder, "place.json"), "utf8")), scene = JSON.parse(readFileSync(join(folder, "scene.json"), "utf8")), [lat0, lon0] = place.center, kx = METERS * Math.cos((lat0 * Math.PI) / 180);
   const codes = folder.split("/").slice(-2), source = PHOTOS[photoKey(codes[0], place.center)];
@@ -84,7 +87,7 @@ export async function addSharpGround(folder, say, { from } = {}) {
     for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) {
       const key = `${x * 4 + a}_${y * 4 + b}`, photo = fine.has(key) && (await read("a", x * 4 + a, y * 4 + b, FINE_PIECE));
       if (!photo) continue;
-      const lit = await (await relight(photo, lift)).png({ compressionLevel: 0 }).toBuffer();
+      const lit = await layOver(await relight(photo, lift), from && join(from, `m_${key}.png`)).png({ compressionLevel: 0 }).toBuffer();
       files.set(`0_${x * 4 + a}_${-(y * 4 + b) - 1}`, packTiles(await tilesOf(sharp(lit), 48)));
       // Made smaller from the finest photo, the middle level is cleaner than the server's own.
       inside.push({ input: await sharp(lit).resize(PIECE / 4, PIECE / 4).png({ compressionLevel: 0 }).toBuffer(), left: (a * PIECE) / 4, top: ((3 - b) * PIECE) / 4 });

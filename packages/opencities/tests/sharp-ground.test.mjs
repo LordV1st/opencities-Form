@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import sharp from "sharp";
-import { FINE_PIECE, finePieces, relight } from "../src/builder/sharp-ground.mjs";
+import { FINE_PIECE, finePieces, layOver, relight } from "../src/builder/sharp-ground.mjs";
 import { packTiles, SHARP_LEVELS, SHARP_TILE, tilesAround, unpackTiles } from "../src/engine/sharp-format.mjs";
 
 const [fine, middle, wide] = SHARP_LEVELS;
@@ -61,4 +64,15 @@ test("shade gets lighter and loses its blue, and grass in the sun keeps its colo
   const [r, , b] = await tone([55, 74, 96]), grass = await tone([77, 88, 79]);
   assert.ok(r > 85 && b / r < 1.25, `${r} ${b}`);
   assert.ok(grass.every((v, i) => Math.abs(v - [77, 88, 79][i]) < 12), grass.join());
+});
+
+test("a better picture of a square covers the photo, and the photo stays where it is clear", async () => {
+  const folder = mkdtempSync(join(tmpdir(), "ground-")), file = join(folder, "m_0_0.png"), photo = () => sharp({ create: { width: 2, height: 1, channels: 3, background: "#204060" } }).png().toBuffer().then((b) => sharp(b));
+  try {
+    const colors = async (image) => { const { data, info } = await image.raw().toBuffer({ resolveWithObject: true }); assert.equal(info.channels, 3); return [...data]; };
+    assert.deepEqual(await colors(layOver(await photo(), file)), [32, 64, 96, 32, 64, 96]);
+    assert.deepEqual(await colors(layOver(await photo(), undefined)), [32, 64, 96, 32, 64, 96]);
+    await sharp(Buffer.from([200, 100, 50, 255, 9, 9, 9, 0]), { raw: { width: 2, height: 1, channels: 4 } }).png().toFile(file);
+    assert.deepEqual(await colors(layOver(await photo(), file)), [200, 100, 50, 32, 64, 96]);
+  } finally { rmSync(folder, { recursive: true, force: true }); }
 });
