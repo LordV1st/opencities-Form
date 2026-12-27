@@ -111,6 +111,8 @@ export async function open(box, scene, { folder, onLost, onTempo } = {}) {
   const draw = (now) => {
     if (gone) return;
     frame = requestAnimationFrame(draw);
+    // While it waits under the map, now and then is enough to load, and the flight there stays smooth.
+    if (high === 1 && now - before < 150) return;
     const ms = now - before, dt = Math.min(0.05, ms / 1000);
     before = now;
     const moved = walk(dt), swung = toys.map((toy) => toy.step(dt)).some(Boolean), pager = spark.pager;
@@ -120,7 +122,7 @@ export async function open(box, scene, { folder, onLost, onTempo } = {}) {
     if (now > until) { spent = []; return; }
     place();
     renderer.render(world, camera);
-    measure(ms, now);
+    if (!high) measure(ms, now);
   };
 
   try {
@@ -178,7 +180,7 @@ export async function open(box, scene, { folder, onLost, onTempo } = {}) {
     /** 1 is high above the scene, and 0 on the ground. */
     fall(to) { if (!high) me.yaw = home + Math.atan2(Math.sin(me.yaw - home), Math.cos(me.yaw - home)); high = to; fresh = true; },
     /** Whether this view has enough points to be shown. The rest may still come in. */
-    ready: () => spark.activeSplats > ENOUGH || (spark.activeSplats > 0 && spark.pager !== undefined && !spark.pager.isPending()),
+    ready: (waited) => spark.activeSplats > (waited > 8000 ? ENOUGH / 10 : ENOUGH) || (spark.activeSplats > 0 && spark.pager !== undefined && !spark.pager.isPending()) || waited > 40_000,
     where: () => ({ x: me.x, z: me.z, yaw: me.yaw, swings: toys.flatMap((toy) => toy.seats.map((seat) => seat.angle())), points: spark.activeSplats }),
     /** Where a seat is on the screen, from -1 to 1 each way. */
     seat(i) { const v = toys[0].seats[i].at().project(camera); return [v.x, v.y]; },

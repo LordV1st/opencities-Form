@@ -252,8 +252,8 @@ async function dive(s) {
   $("about").replaceChildren(make("h2", s.name), make("p", s.about ?? s.line));
   await reach(over(s, DEEP));
   const slow = setTimeout(() => say("Die Szene wird geladen …", { wait: true }), 350), scene = await opening;
-  // The first rough points are there at once. A moment more, and the view from above is sharp.
-  for (let i = 0; scene && !scene.ready() && i < 80; i++) await new Promise((r) => setTimeout(r, 100));
+  // The first rough points come fast. A moment more, and the view from above is sharp. A slow connection gets by with less.
+  for (const start = performance.now(); scene && !scene.ready(performance.now() - start);) await new Promise((r) => setTimeout(r, 100));
   clearTimeout(slow);
   say();
   if (failed) {
