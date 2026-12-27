@@ -10,14 +10,16 @@ import { BUSY } from "./builder/roads.mjs";
 import { LANGUAGES } from "./builder/languages.mjs";
 import { NORTHMOST } from "./engine/grid.ts";
 import { EDGES } from "./engine/pit.ts";
+import { DEEPEST, middlesIn, numbersOf, stampOf } from "./engine/relief.ts";
 import { fingerprint } from "./engine/road-facts.ts";
+import { mended } from "./engine/water-shapes.ts";
 import { CLOSED } from "./sources.mjs";
 import { adviseOn, allChangedSince, baseOf, before, changedSince, checkContribution, citesWiki, OWNERS, placesTouched } from "./changed.mjs";
 
 const MB = 1024 * 1024, HEX = /^#[0-9a-f]{6}$/i, DAY = /^\d{4}-\d{2}-\d{2}$/, ID = /^[nwr]\d+$/, NAME = /^[a-z0-9-]+$/;
 const FACTS = ["height", "floors", "year", "architect", "style", "use", "address", "material", "renovated"];
 const BUSINESS = ["id", "name", "category", "at", "building", "address", "website", "hours", "source", "checked", "by"];
-const FILES = /^(place\.json|scene\.json|facts\.json|street\.json|road-facts\.json|about\.json|border\.json|sights\.json|christmas\.json|rails\.json|buses\.json|fields\.json|turbines\.json|paving\.json|water\.json|walls\.json|solar(-areas)?\.json|trees\.bin|(near|mid|far|beyond)(-small)?\.webp|preview\.jpg|preview-small\.webp)$/;
+const FILES = /^(place\.json|scene\.json|facts\.json|street\.json|road-facts\.json|about\.json|border\.json|sights\.json|christmas\.json|rails\.json|buses\.json|fields\.json|turbines\.json|paving\.json|water\.json|relief\.json|walls\.json|solar(-areas)?\.json|trees\.bin|(near|mid|far|beyond)(-small)?\.webp|preview\.jpg|preview-small\.webp)$/;
 
 // A place's page is the last part of its id, so /boston for us/boston. These belong to the site's own pages. `site/src/lib/language.ts` has the same names, and the tests compare them.
 export const TAKEN = ["about", "api", "avatars", "badges", "brand", "certificates", "contribute", "contributors", "drive", "explore", "music", "passport", "places", "privacy", "share", "shared-map", "tours", "use", "viewer"];
@@ -392,6 +394,17 @@ export function checkWater(w, { reach, across }) {
 
 const credited = (b, sources) => (sources.some((x) => x.name === b.source && x.license === b.license) ? [] : [`uses data from ${b.source ?? "a source it doesn't name"}, so credit it with the same name and license in "sources" in place.json`]);
 
+/** `relief.json` holds heights between the corners of the map's own ground, which count from the heights it was made for. */
+export function checkRelief(r, hills) {
+  const again = 'Run "npm run relief" again', count = (t) => (typeof t === "string" ? numbersOf(t).length : -1);
+  if (!hills) return ["needs a map with ground heights, because it makes them finer"];
+  if (r.across !== hills.across || r.stamp !== stampOf(hills)) return [`was made for other ground heights. ${again}`];
+  if (!(Number.isInteger(r.unit) && r.unit > 0 && r.unit <= 100)) return [`needs its "unit" in centimeters. ${again}`];
+  if (typeof r.cuts !== "string" || r.cuts.length !== r.across ** 2 || !/^[0-3]*$/.test(r.cuts)) return [`needs a number from 0 to ${DEEPEST} in "cuts" for each square. ${again}`];
+  const wanted = middlesIn(r.across, Array.from(r.cuts, Number));
+  return count(r.corners) !== r.across ** 2 || r.middles?.length !== DEEPEST || !wanted.every((n, i) => count(r.middles[i]) === n) ? [`is cut short. ${again}`] : [];
+}
+
 /** `fields.json` holds the fields around a place and what farmers say they grow on them. */
 export function checkFields(b, { reach, sources = [] }) {
   const again = 'Run "npm run fields" again', whole = (n) => Number.isInteger(n), most = (reach + 400) / b.step, bad = credited(b, sources);
@@ -588,7 +601,7 @@ export function checkPlace(folder) {
   const about = { center: place.center, reach: scene.reach, sources: place.sources, outlines: outlinesOf(scene), low: lowestOf(scene.hills) }, drawn = new Set(about.outlines.keys()), shapes = (Array.isArray(place.landmarks) ? place.landmarks : []).filter((l) => l?.shape && !checkBlocks(l.shape));
   // A bridge isn't a building, but its facts are kept like one's.
   for (const l of shapes) { if (drawn.has(l.id)) say("place.json", `landmark ${l.name} is already a building on this map, so it needs no "shape"`); else about.outlines.set(l.id, []); if (!read("facts.json")[l.id]?.name) say("facts.json", `needs an entry with the "name" of ${l.name}, ${l.id}, because it has a "shape"`); }
-  for (const [f, test] of [["street.json", checkStreet], ["road-facts.json", (file) => checkRoadFacts(file, scene)], ["about.json", checkAbout], ["sights.json", checkSights], ["border.json", checkBorder], ["christmas.json", checkChristmas], ["rails.json", checkRails], ["buses.json", checkBuses], ["fields.json", checkFields], ["turbines.json", checkTurbines], ["water.json", (w) => checkWater(w, { reach: scene.reach, across: scene.hills?.across })], ["walls.json", checkWalls], ["solar.json", checkSolar]]) if (existsSync(join(folder, f))) try { for (const m of test(read(f), about, scene).slice(0, 20)) say(f, m); } catch (e) { say(f, `can't be read: ${e.message}`); }
+  for (const [f, test] of [["street.json", checkStreet], ["road-facts.json", (file) => checkRoadFacts(file, scene)], ["about.json", checkAbout], ["sights.json", checkSights], ["border.json", checkBorder], ["christmas.json", checkChristmas], ["rails.json", checkRails], ["buses.json", checkBuses], ["fields.json", checkFields], ["turbines.json", checkTurbines], ["water.json", (w) => checkWater(w, { reach: scene.reach, across: scene.hills?.across })], ["relief.json", (r) => checkRelief(r, scene.hills && existsSync(join(folder, "water.json")) ? mended(scene.hills, read("water.json")) : scene.hills)], ["walls.json", checkWalls], ["solar.json", checkSolar]]) if (existsSync(join(folder, f))) try { for (const m of test(read(f), about, scene).slice(0, 20)) say(f, m); } catch (e) { say(f, `can't be read: ${e.message}`); }
   const shaped = existsSync(join(folder, "buildings")) ? readdirSync(join(folder, "buildings")).filter((f) => f.endsWith(".json")).flatMap((f) => { try { const b = read(`buildings/${f}`); return b.sections?.length ? [b.id] : []; } catch { return []; } }) : [];
   let sights = [];
   try { sights = Object.keys(read("sights.json").sights); } catch { /* a city has none */ }

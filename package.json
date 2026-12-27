@@ -23,6 +23,7 @@
     "landmark": "node packages/opencities/bin/opencities.mjs landmark",
     "border": "node packages/opencities/bin/opencities.mjs border",
     "ground": "node packages/opencities/bin/opencities.mjs ground",
+    "relief": "node packages/opencities/bin/opencities.mjs relief",
     "walls": "node packages/opencities/bin/opencities.mjs walls",
     "paving": "node packages/opencities/bin/opencities.mjs paving",
     "elevation": "node packages/opencities/bin/opencities.mjs elevation",
