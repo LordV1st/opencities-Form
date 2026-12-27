@@ -14,6 +14,7 @@ import { felder } from "./themen/felder.js";
 import { solar } from "./themen/solar.js";
 import { tours } from "./themen/tours.js";
 import { wind } from "./themen/wind.js";
+import { weather } from "./wetterknopf.js";
 import { askCompass, canLocate, follow } from "./ortung.js";
 import { hinweise as NOTES } from "../korrekturen.json";
 
@@ -341,7 +342,7 @@ $("light").onclick = () => { if (!city) return; light = (light + 1) % LIGHTS.len
 shine();
 
 // Search. It knows the themes, the sights and the kinds of places too, and not only names.
-const ENTRIES = [...THEMES.map((theme) => ({ name: theme.name, kind: "Thema", words: theme.words, theme })), ...SIGHTS.map((s, i) => ({ name: s.name, kind: "Ziel", line: s.line, i })), ...LISTS.map((list) => ({ name: list.name, kind: "Liste", words: list.kinds, list }))];
+const ENTRIES = [...THEMES.map((theme) => ({ name: theme.name, kind: "Thema", words: theme.words, theme })), ...SIGHTS.map((s, i) => ({ name: s.name, kind: "Ziel", line: s.line, i })), ...LISTS.map((list) => ({ name: list.name, kind: "Liste", words: list.kinds, list })), ...($("weather") ? [{ name: "Wetter", kind: "Jetzt", words: ["Wetterbericht", "Temperatur", "Regen", "Schnee"], open: weather.open }] : [])];
 let list = null, hits = [], at = -1, /** What the search finds inside a theme, such as a route, by the theme's id. */ inside = {}, /** What the open list answers. */ answered = null;
 const wanted = () => (list ??= import("../orte.json").then(({ default: { orte } }) => orte.map(([name, kind, lat, lon, far]) => ({ name, kind, lat, lon, far })), (error) => { list = null; throw error; }));
 const point = (i) => {
@@ -369,6 +370,7 @@ const look = async () => {
   answered = text;
 };
 const choose = (h) => {
+  if (h.open) { shut(); $("q").value = ""; $("q").blur(); return h.open(); }
   if (h.theme || h.list || h.i !== undefined) { shut(); if (h.inside) clear(); $("q").value = ""; $("q").blur(); return h.inside ? visitIn(h.theme, h.inside) : h.theme ? showTheme(h.theme) : h.list ? showList(h.list) : visit(h.i); }
   clear(); shut(); hint(); mark(-1);
   $("q").value = h.name; $("q").blur();
@@ -417,11 +419,15 @@ const share = async () => {
 $("shut").onclick = () => $("help").close();
 $("help").onclick = (e) => { if (e.target === $("help")) $("help").close(); };
 
+// The weather, which the whole map follows.
+if ($("weather")) { weather.start(); $("weather").onclick = () => { hint(); weather.open(); }; }
+
 // Walking.
 const roaming = (on) => {
   for (const id of ["walk", "away", "pad", "moves", "ways"]) $(id).hidden = !on;
   for (const id of ["menu", "over", "tools"]) $(id).hidden = on;
   document.body.classList.toggle("roams", on);
+  if ($("weather")) weather.walking(on);
   if (!active?.stays) leaveTheme();
   sheet.close();
 };
@@ -510,6 +516,7 @@ else {
       city = window.oelde = view;
       say();
       arrived("city");
+      if ($("weather")) weather.mount(city);
       $("poster").classList.add("gone");
       for (const b of [$("go"), $("q")]) b.disabled = false;
       if (first?.i >= 0) { bound = { turn: flight, pose: first.pose }; introduce(first.i); }

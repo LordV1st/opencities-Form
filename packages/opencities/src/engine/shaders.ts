@@ -18,7 +18,7 @@ export const fog = /* glsl */ `
   ${day}
   uniform vec3 uHorizon;
   uniform float uFar;
-  uniform float uSnow;
+  uniform float uSnow; uniform float uWet;
   vec3 haze(vec3 c, float d) { return mix(c, uHorizon, smoothstep(uFar * 0.32, uFar * 1.25, d)); }
 `;
 
@@ -596,7 +596,7 @@ export const skyVertex = /* glsl */ `
 export const skyFragment = /* glsl */ `
   ${day}
   ${dome}
-  uniform vec3 uSky; uniform vec3 uMid; uniform vec3 uHorizon; uniform float uStorm;
+  uniform vec3 uSky; uniform vec3 uMid; uniform vec3 uHorizon; uniform float uStorm; uniform float uPlain;
   varying vec3 vDir;
   void main() {
     vec3 d = normalize(vDir);
@@ -616,7 +616,7 @@ export const skyFragment = /* glsl */ `
       c += stars;
       c = mix(c, vec3(0.93, 0.94, 0.90), smoothstep(0.99972, 0.9998, sun) * dusk);
     }
-    float drawn = uDrawn * (1. - uStorm);
+    float drawn = uDrawn * (1. - uStorm * uPlain);
     if (drawn > 0.) {
       vec3 air = mix(gradient, drawnSky(d, gradient, stars, sun, dusk), smoothstep(.0, .055, up));
       c = mix(c, air, drawn);
@@ -653,12 +653,15 @@ export const lightFragment = /* glsl */ `
 /** Rain or snow in a box around the view. */
 export const fallVertex = /* glsl */ `
   attribute float aEnd;
-  uniform float uTime; uniform float uSpeed; uniform float uLength; uniform float uDrift; uniform float uScale;
+  uniform float uTime; uniform float uSpeed; uniform float uLength; uniform float uDrift; uniform float uScale; uniform float uShare; uniform vec2 uLean;
   void main() {
     vec3 p = position;
     p.y = mod(p.y - uTime * uSpeed, 320.0);
-    p.x += sin(uTime * 0.6 + position.z) * uDrift - p.y * 0.12 + aEnd * uLength * 0.12;
+    p.x += sin(uTime * 0.6 + position.z) * uDrift;
+    p.xz += uLean * (150.0 - p.y - aEnd * uLength);
     p.y += aEnd * uLength;
+    // In light rain or snow only some of it falls.
+    if (fract(position.x * 7.31 + position.z * 3.17) > uShare) p = vec3(0.0, -1e5, 0.0);
     vec4 mv = modelViewMatrix * vec4(p, 1.0);
     gl_PointSize = clamp(2.0 * uScale / -mv.z, 1.5, 6.0);
     gl_Position = projectionMatrix * mv;
@@ -889,7 +892,7 @@ export const streetFragment = /* glsl */ `
       c = mix(c, vec3(0.80, 0.80, 0.77), line * worn * 0.85);
     }
     c = mix(c, vec3(0.90, 0.92, 0.95), uSnow * (uWalk > 0.5 ? 0.85 : 0.55));
-    c *= 1.0 - 0.18 * uStorm * (1.0 - uSnow);
+    c *= 1.0 - 0.18 * uWet * (1.0 - uSnow);
     #ifdef HILLS
     c = mix(c, c * vec3(0.62, 0.64, 0.69), (1.0 - uStorm * 0.8) * (1.0 - reached(vPos, vec3(0.0, 1.0, 0.0))) * smoothstep(0.0, 0.3, uDark));
     #endif

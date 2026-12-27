@@ -6,7 +6,8 @@
 //          at most 40 questions. `get(url)` gives JSON, and `get(url, { as: "text" })` text. When it throws, the source has failed.
 import { a2 } from "./a2.js";
 import { laden } from "./laden.js";
+import { wetter } from "./wetter.js";
 
 /** `bauen.mjs --ohne=a2` leaves one out. */
 const without = typeof OHNE === "undefined" ? [] : OHNE;
-export const SOURCES = Object.fromEntries(Object.entries({ laden, a2 }).filter(([id]) => !without.includes(id)));
+export const SOURCES = Object.fromEntries(Object.entries({ laden, a2, wetter }).filter(([id]) => !without.includes(id)));

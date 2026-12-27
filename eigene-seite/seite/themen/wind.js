@@ -25,6 +25,6 @@ export const wind = {
   /** From one turbine to the nearest that hasn't been shown yet. The view looks at the front of its rotor. */
   next(city, from) {
     const { all, planned } = city.turbines(), t = seen(all.filter((t) => planned || t.since), from);
-    return { pose: { at: t.at, facing: 38, distance: t.tip * 2.6, rise: 0.16, lift: t.tip * 0.5 }, choose: () => city.turbines({ choose: t.id }) };
+    return { pose: { at: t.at, facing: (city.turbines().facing + 158) % 360, distance: t.tip * 2.6, rise: 0.16, lift: t.tip * 0.5 }, choose: () => city.turbines({ choose: t.id }) };
   },
 };

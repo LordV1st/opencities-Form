@@ -75,7 +75,7 @@ export const fieldFragment = /* glsl */ `
   ${fog}
   ${photo}
   ${sunlight}
-  uniform vec3 uMain[${KINDS.length}], uOther[${KINDS.length}], uTop[${KINDS.length}], uRows[${KINDS.length}]; uniform float uTime, uStorm; uniform sampler2D uEdges; uniform vec2 uEdgeMap;
+  uniform vec3 uMain[${KINDS.length}], uOther[${KINDS.length}], uTop[${KINDS.length}], uRows[${KINDS.length}]; uniform float uTime, uStorm, uSway; uniform vec2 uBreeze; uniform sampler2D uEdges; uniform vec2 uEdgeMap;
   ${shared}
   ${blossoms}
   // Kept small first: far from the center a graphics card has too few digits left, and the spots become stripes.
@@ -160,7 +160,7 @@ export const fieldFragment = /* glsl */ `
       // Grass and weeds along the edge.
       if (!woody && grow.x < 0.35) c = mix(c, mix(vec3(0.46, 0.55, 0.30), vec3(0.60, 0.58, 0.38), soft(at / 1.3)), 0.75 * (1.0 - smoothstep(0.7, 1.5, edge + 0.9 * (soft(at / 2.1) - 0.5))) * mid);
       // Wind runs over tall grain.
-      c *= 1.0 + 0.055 * smoothstep(0.25, 0.7, grow.x) * (1.0 - smoothstep(350.0, 1400.0, vDist)) * sin(dot(at, vec2(0.13, 0.08)) + 2.6 * soft(at / 19.0) - uTime * 1.5);
+      c *= 1.0 + 0.055 * min(uSway, 1.7) * smoothstep(0.25, 0.7, grow.x) * (1.0 - smoothstep(350.0, 1400.0, vDist)) * sin(dot(at, uBreeze) + 2.6 * soft(at / 19.0) - uTime * 1.5);
     } else {
       if (grow.y < 0.98) discard;
       vec3 face = normalize(cross(dFdx(vPos), dFdy(vPos)));
@@ -189,7 +189,7 @@ export const fieldFragment = /* glsl */ `
 
 /** Single plants close by, made in field-plants.ts. They bend in the wind, and shrink away at the edge of the circle they stand in. */
 export const plantVertex = /* glsl */ `
-  attribute float aPart; attribute vec2 aOn; attribute vec4 aAt; attribute vec3 aOwn; uniform vec4 uGrow[${KINDS.length}]; uniform vec3 uStanding; uniform float uTime;
+  attribute float aPart; attribute vec2 aOn; attribute vec4 aAt; attribute vec3 aOwn; uniform vec4 uGrow[${KINDS.length}]; uniform vec3 uStanding; uniform float uTime, uSway; uniform vec2 uBreeze;
   varying vec3 vPos; varying float vDist; varying float vUp; varying vec2 vOn; flat varying int vPart; flat varying int vKind; flat varying float vSeed;
   void main() {
     vKind = int(aOwn.x + 0.5); vPart = int(aPart + 0.5); vSeed = aOwn.z; vOn = aOn;
@@ -204,7 +204,7 @@ export const plantVertex = /* glsl */ `
     if (vPart == 4 && vKind != ${KIND.rape} && vKind != ${KIND.flowers}) shown = shown && fract(vSeed * 5.3 + which * 9.25) < (vKind == ${KIND.fallow} ? 0.22 : 0.3);
     if (vPart == 4) vSeed = fract(vSeed + which * 6.1);
     if (!shown) p = vec3(0.0);
-    p.xz += position.y * position.y * tall * 0.07 * vec2(sin(uTime * 1.7 + aAt.x * 0.31 + aAt.z * 0.19 + vSeed * 2.0), 0.6 * sin(uTime * 1.3 + aAt.z * 0.37));
+    p.xz += position.y * position.y * tall * 0.07 * (uSway * vec2(sin(uTime * 1.7 + aAt.x * 0.31 + aAt.z * 0.19 + vSeed * 2.0), 0.6 * sin(uTime * 1.3 + aAt.z * 0.37)) + uBreeze * 9.0 * max(0.0, uSway - 1.0));
     vPos = aAt.xyz + p;
     vec4 mv = modelViewMatrix * vec4(vPos, 1.0);
     vDist = -mv.z; gl_Position = projectionMatrix * mv;
