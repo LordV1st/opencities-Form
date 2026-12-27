@@ -20,6 +20,8 @@ export const street = (text) => text.replace(/\s+\d+\s*[a-zA-Z]?\s*$/, "");
 /** How well a name fits, lower is better, or null. */
 function fit(name, asked) {
   if (name === asked) return 0;
+  // "Bebauungsplan 4" means number 4 and not 42.
+  if (/\d[a-z]?$/.test(asked) && ` ${name} `.includes(` ${asked} `)) return 0.9;
   if (name.startsWith(asked)) return 1;
   // "Langestraße" and "Bahnhof Straße" are often written the other way.
   const joined = asked.replaceAll(" ", "");
@@ -35,8 +37,8 @@ const PLAIN = /^(Straße|Ort|Stadt|Flur|Thema|Liste|Ziel)/;
 
 /** `off` says how far away an entry is, in meters. It sorts what fits by its kind, such as every "Apotheke", or by the first word of its name, such as every "Ladesäule". */
 export function search(list, text, most = 8, off = () => 0) {
-  // A name may end in a number itself, such as "Knotenpunkt 73".
-  const full = plain(text), named = full && list.some((entry) => (entry.plain ??= plain(entry.name)) === full || (/ \d+$/.test(full) && entry.plain.startsWith(full))), asked = named ? full : synonym(plain(street(text.trim())) || full);
+  // A name may have a number itself, such as "Knotenpunkt 73" or "Bebauungsplan Stromberg Nr. 5".
+  const full = plain(text), named = full && list.some((entry) => (entry.plain ??= plain(entry.name)) === full || (/(^| )\d+[a-z]?$/.test(full) && (entry.plain.startsWith(full) || ` ${entry.plain} `.includes(` ${full} `)))), asked = named ? full : synonym(plain(street(text.trim())) || full);
   if (!asked) return [];
   const rough = bare(asked), found = list.flatMap((entry) => {
     const name = (entry.plain ??= plain(entry.name)), exact = fit(name, asked), loose = exact === null ? fit((entry.bare ??= bare(name)), rough) : null;

@@ -29,8 +29,8 @@ export function named(text) {
 /** What a plan is worth today: "valid", "running" while the town still works on it, "repeal" when it only takes back a part of another one, or null when the town gave it up. */
 export function stateOf({ name, vschrittaktuell: step, stand, rechtskraft_datum: since }) {
   if (/Aufhebung des Aufstellungsbeschlusses|Einstellung des Verfahrens/.test(step)) return null;
-  if (/Teilaufhebung/.test(name) && !/Änderung/.test(name)) return "repeal";
-  return since || stand === "4000" || /^(Rechtskraft|Bekanntmachung der Genehmigung|Berichtigung)/.test(step) ? "valid" : "running";
+  if (!since && stand !== "4000" && !/^(Rechtskraft|Bekanntmachung der Genehmigung|Berichtigung)/.test(step)) return "running";
+  return /Teilaufhebung/.test(name) && !/Änderung/.test(name) ? "repeal" : "valid";
 }
 
 /** The size of an outline in hectares. */

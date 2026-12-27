@@ -342,7 +342,7 @@ shine();
 const ENTRIES = [...THEMES.map((theme) => ({ name: theme.name, kind: "Thema", words: theme.words, theme })), ...SIGHTS.map((s, i) => ({ name: s.name, kind: "Ziel", i })), ...LISTS.map((list) => ({ name: list.name, kind: "Liste", words: list.kinds, list })), ...($("weather") ? [{ name: "Wetter", kind: "Jetzt", words: ["Wetterbericht", "Temperatur", "Regen", "Schnee"], open: weather.open }] : [])];
 let list = null, hits = [], at = -1, /** What the search finds inside a theme, such as a route, by the theme's id. */ inside = {}, /** What the open list answers. */ answered = null;
 /** Asks the themes for what the search finds inside them. Some fetch it only now. The search doesn't wait for them, and looks again when they are here. */
-const delve = () => { for (const theme of THEMES) if (theme.entries && ready.has(theme.id) && !inside[theme.id]) { inside[theme.id] = []; Promise.resolve(theme.entries(city)).then((all) => { inside[theme.id] = all.map((e) => Object.assign(e, { theme })); if (answered !== null) look(); }, (error) => { console.warn(error); delete inside[theme.id]; }); } };
+const delve = () => { for (const theme of THEMES) if (theme.entries && ready.has(theme.id) && !inside[theme.id]) { inside[theme.id] = []; Promise.resolve(theme.entries(city)).then((all) => { inside[theme.id] = all.map((e) => Object.assign(e, { theme })); if (answered !== null) again(); }, (error) => { console.warn(error); delete inside[theme.id]; }); } };
 const wanted = () => (list ??= import("../orte.json").then(({ default: { orte } }) => orte.map(([name, kind, lat, lon, far]) => ({ name, kind, lat, lon, far })), (error) => { list = null; throw error; }));
 const point = (i) => {
   at = i;
@@ -369,6 +369,8 @@ const look = async () => {
   point(hits.length ? 0 : -1);
   answered = text;
 };
+/** Looks once more, and keeps the line that people went to with the arrow keys. */
+const again = async () => { const kept = at > 0 ? hits[at] : null; await look(); const i = kept ? hits.indexOf(kept) : -1; if (i > 0 && answered !== null) point(i); };
 const choose = (h) => {
   if (h.open) { shut(); $("q").value = ""; $("q").blur(); return h.open(); }
   if (h.theme || h.list || h.i !== undefined) { shut(); if (h.inside) clear(); $("q").value = ""; $("q").blur(); return h.inside ? visitIn(h.theme, h.inside) : h.theme ? showTheme(h.theme) : h.list ? showList(h.list) : visit(h.i); }

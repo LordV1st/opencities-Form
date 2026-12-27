@@ -41,14 +41,14 @@ export function plansOf({ plans }, { center, reach }) {
 }
 
 /** In a few words, whether a plan counts. `gone` is the one that took it back at the spot people ask about. */
-export const stateOf = (p, gone) => (p.state === "running" ? "im Verfahren" : p.state === "repeal" ? `hier aufgehoben seit ${dayOf(p.since)}` : gone ? `hier aufgehoben seit ${dayOf(gone.since)}` : `${KINDS[p.kind].counts}${p.since ? ` seit ${dayOf(p.since)}` : ""}`);
+export const stateOf = (p, gone) => (p.state === "running" ? "im Verfahren" : p.state === "repeal" || gone ? `hier aufgehoben${(gone ?? p).since ? ` seit ${dayOf((gone ?? p).since)}` : ""}` : `${KINDS[p.kind].counts}${p.since ? ` seit ${dayOf(p.since)}` : ""}`);
 /** The last step of a plan that the town still works on. */
 export const stepOf = (p) => (p.begun ? (/beschluss$/.test(p.step) ? `${p.step} vom ${dayOf(p.begun)}` : `${p.step}, begonnen am ${dayOf(p.begun)}`) : p.step);
 const meaning = (p) => STEPS.find(([step]) => step.test(p.step))?.[1];
 
 /** What people read about the plans at one spot: the one that counts first there, and what else lies there. Older plans go below newer ones, and those that no longer count come last. */
 export function here(found) {
-  const repeals = found.filter((p) => p.state === "repeal"), goneBy = (p) => (p.state === "valid" && !p.change ? repeals.find((r) => family(r) === family(p) && r.since >= p.since) : undefined);
+  const repeals = found.filter((p) => p.state === "repeal"), goneBy = (p) => (p.state === "valid" && !p.change ? repeals.find((r) => family(r) === family(p) && (r.since ?? "9999") >= (p.since ?? "")) : undefined);
   // The plan it takes a part of back says it already.
   const all = found.filter((p) => p.state !== "repeal" || !found.some((q) => goneBy(q) === p)).map((plan) => ({ plan, gone: goneBy(plan) }));
   return [...all.filter((x) => !x.gone && x.plan.state !== "repeal"), ...all.filter((x) => x.gone || x.plan.state === "repeal")];

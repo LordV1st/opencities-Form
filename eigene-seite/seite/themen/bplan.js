@@ -9,7 +9,8 @@ const laid = {};
 const areasOf = (kind) => (laid[kind] ??= ((parts) => ({ owners: parts.map(([p]) => p), list: parts.map(([p, ring]) => ({ ring, ...LOOKS[p.state], of: p.id })) }))(plans.flatMap((p) => (p.kind === kind ? p.rings.map((ring) => [p, ring]) : []))));
 // `bauen.mjs` puts the map's center and reach into KARTE.
 const wanted = () => (file ??= import("../../plaene.json").then(({ default: all }) => { read = all.read; return (plans = plansOf(all, KARTE)); }, (error) => { file = null; throw error; }));
-const lay = (city) => city.areas({ list: areasOf(kind).list, choose: null });
+/** Before the plans are here there is nothing to lay, and `on` does it then. */
+const lay = async (city) => { if (plans.length) await city.areas({ list: areasOf(kind).list, choose: null }); };
 const by = (id) => plans.find((p) => p.id === id);
 const line = ({ plan, gone }, visit) => ({ color: LOOKS[plan.state].color, faint: Boolean(gone) || plan.state === "repeal", name: plan.title, line: plan.state === "running" ? stepOf(plan) : stateOf(plan, gone), press: () => visit(plan.id) });
 /** In the list, a change of the land-use plan says where it is by the zoning plan for the same ground. */

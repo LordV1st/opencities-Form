@@ -29,6 +29,7 @@ test("a plan counts, is in the making, takes something back or was given up", ()
   assert.equal(plan("Aufhebung des Aufstellungsbeschlusses", { stand: "5000" }), null);
   assert.equal(plan("Beschluss zur Einstellung des Verfahrens", { stand: "4000" }), null);
   assert.equal(plan("Rechtskraft gem. § 10 (3) BauGB", { name: 'Nr. 7 "Westring" - 1. Teilaufhebung -', stand: "5000" }), "repeal");
+  assert.equal(plan("Aufstellungsbeschluss gem. § 2 (1) BauGB", { name: 'Nr. 7 "Westring" - 2. Teilaufhebung', stand: "1000" }), "running", "it takes nothing back yet");
   assert.equal(plan("Rechtskraft gem. § 10 (3) BauGB", { name: 'Nr. 11a "Am Landhagen" - 9. Änderung und 1. Teilaufhebung' }), "valid");
 });
 
@@ -80,6 +81,10 @@ test("the search finds a plan by its number and its name", () => {
   const list = [{ name: "Heidekamp", kind: "Straße" }, ...found(wider)], first = (text) => search(list, text)[0]?.name;
   assert.equal(first("Bebauungsplan 42"), "Bebauungsplan Nr. 42 „Unterführung Warendorfer Straße“");
   assert.equal(first("bebauungsplan nr. 164"), "Bebauungsplan Nr. 164 „Südlich Am Ruthenfeld II“");
+  assert.equal(first("Nr. 42"), "Bebauungsplan Nr. 42 „Unterführung Warendorfer Straße“");
+  assert.equal(first("Bebauungsplan Nr. 11a"), "Bebauungsplan Nr. 11a „Am Landhagen Nord – Gewerbegebiet“");
+  assert.match(first("Stromberg Nr. 5"), /^Bebauungsplan Stromberg Nr\. 5 /);
+  assert.match(search(list, "Bebauungsplan 4", 8, (p) => (/Nr\. 4 /.test(p.name) ? 9000 : 0))[0].name, /Nr\. 4 /, "however far away it is");
   assert.equal(first("Heidekamp"), "Heidekamp", "a street comes before the plan that is named after it");
   assert.equal(first("SØR"), undefined, "a shop that closed isn't the \"Versorgungsfläche\"");
   assert.equal(first("sudlich am ruthenfeld"), "Bebauungsplan Nr. 133 „Südlich Am Ruthenfeld“");
