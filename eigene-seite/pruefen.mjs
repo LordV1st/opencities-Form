@@ -80,7 +80,8 @@ if (what === "baeume") {
     if (view === "strasse") {
       await page.waitForFunction(() => !document.getElementById("go").disabled, null, { timeout: 120_000 });
       await page.evaluate(() => document.getElementById("go").click());
-      await page.waitForFunction(() => document.body.classList.contains("roams"), null, { timeout: 120_000 });
+      // Without a graphics card, the rest of the town takes two minutes to arrive.
+      await page.waitForFunction(() => document.body.classList.contains("roams"), null, { timeout: 280_000 });
       await wait(6000);
     }
     const count = await page.evaluate(async () => { const m = window.drawn; m.triangles = m.calls = 0; let n = 0; const t = performance.now(); do { window.oelde.zoom(1); await new Promise(requestAnimationFrame); n++; } while (n < 4 && performance.now() - t < 8000); return { triangles: m.triangles / n, calls: m.calls / n, close: window.oelde.treeStatus?.()?.close }; });
