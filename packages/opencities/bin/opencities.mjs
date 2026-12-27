@@ -92,7 +92,7 @@ const HELP = `OpenCities: build our cities in 3D, together.
       --credit "Project name"  --notes "What was estimated"
   opencities check [places/us/portland]   Check one place, or all of them
 `;
-const { values, positionals: [command, target, file] } = parseArgs({ allowPositionals: true, options: { at: { type: "string" }, reach: { type: "string" }, extract: { type: "string" }, from: { type: "string" }, approved: { type: "string" }, near: { type: "string" }, mid: { type: "string" }, most: { type: "string" }, "photo-year": { type: "string" }, name: { type: "string" }, ...Object.fromEntries(["building", "by", "source", "license", "turn", "scale", "replaces", "credit", "notes", "gtfs", "day", "land", "photos", "routes", "small", "van"].map((k) => [k, { type: "string" }])), partly: { type: "boolean" }, hollow: { type: "boolean" }, gate: { type: "string", multiple: true }, help: { type: "boolean", short: "h" } } });
+const { values, positionals: [command, target, file] } = parseArgs({ allowPositionals: true, options: { at: { type: "string" }, reach: { type: "string" }, extract: { type: "string" }, from: { type: "string" }, plants: { type: "string" }, approved: { type: "string" }, near: { type: "string" }, mid: { type: "string" }, most: { type: "string" }, "photo-year": { type: "string" }, name: { type: "string" }, ...Object.fromEntries(["building", "by", "source", "license", "turn", "scale", "replaces", "credit", "notes", "gtfs", "day", "land", "photos", "routes", "small", "van"].map((k) => [k, { type: "string" }])), partly: { type: "boolean" }, hollow: { type: "boolean" }, gate: { type: "string", multiple: true }, help: { type: "boolean", short: "h" } } });
 const say = (...m) => console.log(...m);
 
 async function create(query) {
@@ -264,7 +264,10 @@ try {
   }
   else if (command === "border" && target) await addBorder(target.replace(/\/$/, ""));
   else if (command === "elevation" && target) await (await import("../src/builder/elevation.mjs")).addElevation(target.replace(/\/$/, ""), say);
-  else if (command === "ground" && target) await (await import("../src/builder/sharp-ground.mjs")).addSharpGround(target.replace(/\/$/, ""), say, { from: values.from });
+  else if (command === "ground" && target) {
+    const { addPlants, addSharpGround } = await import("../src/builder/sharp-ground.mjs"), folder = target.replace(/\/$/, "");
+    await (values.plants ? addPlants(folder, say, values.plants) : addSharpGround(folder, say, { from: values.from }));
+  }
   else if (command === "walls" && target) (await import("../src/builder/walls.mjs")).addWalls(target.replace(/\/$/, ""), say);
   else if (command === "paving" && target) await (await import("../src/builder/paving.mjs")).addPaving(target.replace(/\/$/, ""), say, { extract: values.extract, land: values.land, tiles: values.photos });
   else if (command === "trails" && target) await (await import("../src/builder/trails.mjs")).addTrails(target.replace(/\/$/, ""), say, { routes: values.routes, extract: values.extract });

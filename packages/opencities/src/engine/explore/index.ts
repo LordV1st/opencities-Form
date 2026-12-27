@@ -216,7 +216,7 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
   } else if (start.high !== undefined) aloft(start.high, start.facing);
   avatar.group.position.copy(at);
   addTraveler(city.scene, avatar.group, avatar.jets, lamp.group, bubble.sprite, label.sprite);
-  const streets = streetsOf(city.scene, roads, green, city.surface, city.skin, city.country, pits, city.rough), surface = { ...city.skin.uniforms, ...city.light }, posts = postsOf(city.scene, net, walls, surface, city.spots, city.dim, left, things.stand, city.country, stands);
+  const streets = streetsOf(city.scene, roads, green, city.surface, city.skin, city.country, pits, city.rough, city.paved), surface = { ...city.skin.uniforms, ...city.light }, posts = postsOf(city.scene, net, walls, surface, city.spots, city.dim, left, things.stand, city.country, stands);
   const who: Body[] = [];
   let standing = 0;
   // Traffic follows the same lights that people see.

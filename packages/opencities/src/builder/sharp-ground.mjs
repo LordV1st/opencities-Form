@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import sharp from "sharp";
-import { packTiles, SHARP_LEVELS, SHARP_TILE } from "../engine/sharp-format.mjs";
+import { GREEN, packTiles, SHARP_LEVELS, SHARP_TILE, unpackTiles } from "../engine/sharp-format.mjs";
 import { METERS } from "./geo.mjs";
 import { paintRoads, photoKey, PHOTOS } from "./ground.mjs";
 import { cacheDir, getBytes } from "./net.mjs";
@@ -48,6 +48,17 @@ export async function relight(photo, lift) {
   return sharp(data, { raw: info });
 }
 
+/** From how much more infrared than red light the ground counts as green, as a share of both, and how fast the picture tells the two apart. Paving and bare soil send back about as much of both, and grass far more infrared. Measured on Oelde's lawns, paths and roofs, in the sun and in the shade. */
+const LEAFY = 0.06, STEEP = 900;
+/** The tiles that tell where plants grow on one middle piece, from its infrared photo, which shows infrared as red and red as green. Unlike the colors of an ordinary photo, it tells a lawn in the shade from a street in the shade. */
+export async function plantsOf(photo) {
+  const { data, info } = await sharp(photo).removeAlpha().raw().toBuffer({ resolveWithObject: true }), { width, height } = info, plants = Buffer.alloc(width * height), side = GREEN.side * GREEN.across;
+  for (let i = 0; i < plants.length; i++) { const far = data[i * 3], red = data[i * 3 + 1]; plants[i] = Math.min(255, Math.max(0, GREEN.lawn + ((far - red) / (far + red + 12) - LEAFY) * STEEP)); }
+  // Single leaves and stones don't matter, and a smooth edge takes less room.
+  const all = { raw: { width: side, height: side, channels: 1 } }, smooth = await sharp(plants, { raw: { width, height, channels: 1 } }).resize(side, side, { fit: "fill" }).blur(0.8).extractChannel(0).raw().toBuffer();
+  return Promise.all(Array.from({ length: GREEN.across ** 2 }, (_, i) => sharp(smooth, all).extract({ left: (i % GREEN.across) * GREEN.side, top: Math.floor(i / GREEN.across) * GREEN.side, width: GREEN.side, height: GREEN.side }).webp({ quality: 40, effort: 5 }).toBuffer()));
+}
+
 /** Lays a better picture over a photo, clear wherever the photo should stay. Without one, the photo stays as it is. */
 export const layOver = (photo, file) => (file && existsSync(file) ? photo.composite([{ input: file }]).removeAlpha() : photo);
 
@@ -57,7 +68,39 @@ async function inTurn(list, many, work) {
   await Promise.all(Array.from({ length: many }, async () => { for (let q; (q = left.shift()) !== undefined; ) await work(q); }));
 }
 
-/** Makes the sharp ground of a place, in `.cache/ground/`, because it is too large for the repository. `from` is a folder with photos that were downloaded before, `a_<x>_<y>.jpg` for the fine level and `b_<x>_<y>.jpg` for the middle one. `m_<x>_<y>.png`, if there is one, is laid over the fine photo: a better picture of a square, clear wherever the photo should stay. Without a folder, the photos come from the state's server. */
+/** Puts all files of a place's sharp ground in a folder that is named after what is in them, because browsers keep them for a year. Answers their names. `plants` says that the middle level's files tell where plants grow. */
+function save(files, codes, plants) {
+  const names = [...files.keys()].sort(), hash = createHash("sha256");
+  for (const n of names) hash.update(n).update(files.get(n));
+  const made = hash.digest("hex").slice(0, 8), into = join(cacheDir, "ground", ...codes), fresh = `${into}-new`;
+  rmSync(fresh, { recursive: true, force: true });
+  mkdirSync(join(fresh, made), { recursive: true });
+  for (const n of names) writeFileSync(join(fresh, made, `${n}.bin`), files.get(n));
+  writeFileSync(join(fresh, made, "index.json"), JSON.stringify({ levels: SHARP_LEVELS, files: names, ...(plants && { plants }) }));
+  // All of it changes at once, so a place never has half of its ground.
+  rmSync(into, { recursive: true, force: true });
+  renameSync(fresh, into);
+  return names;
+}
+
+/** Adds where plants grow to sharp ground that is there already, and changes nothing else. `from` is a folder with infrared photos. A file that knows it already may go without one. */
+export async function addPlants(folder, say, from) {
+  const codes = folder.split("/").slice(-2), into = join(cacheDir, "ground", ...codes), made = existsSync(into) && readdirSync(into).find((n) => existsSync(join(into, n, "index.json")));
+  if (!made) throw new Error(`There is no sharp ground in ${into}. Make it first, with \`npm run ground\`.`);
+  const names = JSON.parse(readFileSync(join(into, made, "index.json"), "utf8")).files, files = new Map(names.map((n) => [n, readFileSync(join(into, made, `${n}.bin`))]));
+  let room = 0;
+  await inTurn(names.filter((n) => n.startsWith("1_")), 4, async (name) => {
+    const [, x, z] = name.split("_").map(Number), photo = join(from, `c_${x}_${-z - 1}.jpg`), old = files.get(name), all = unpackTiles(old.buffer.slice(old.byteOffset, old.byteOffset + old.length)), tiles = all.slice(0, MIDDLE.across ** 2);
+    if (!existsSync(photo)) { if (all.length > tiles.length) return; throw new Error(`${photo} is missing`); }
+    const plants = await plantsOf(photo);
+    files.set(name, packTiles([...(await Promise.all(tiles.map(async (t) => Buffer.from(await t.arrayBuffer())))), ...plants]));
+    room += plants.reduce((n, p) => n + p.length, 0);
+  });
+  save(files, codes, true);
+  say(`The middle level tells where plants grow: ${(room / 1024 ** 2).toFixed(1)} MB more.`);
+}
+
+/** Makes the sharp ground of a place, in `.cache/ground/`, because it is too large for the repository. `from` is a folder with photos that were downloaded before, `a_<x>_<y>.jpg` for the fine level and `b_<x>_<y>.jpg` for the middle one. `m_<x>_<y>.png`, if there is one, is laid over the fine photo: a better picture of a square, clear wherever the photo should stay. `c_<x>_<y>.jpg`, for every middle piece, is its infrared photo, which tells where plants grow. Without a folder, the photos come from the state's server. */
 export async function addSharpGround(folder, say, { from } = {}) {
   const place = JSON.parse(readFileSync(join(folder, "place.json"), "utf8")), scene = JSON.parse(readFileSync(join(folder, "scene.json"), "utf8")), [lat0, lon0] = place.center, kx = METERS * Math.cos((lat0 * Math.PI) / 180);
   const codes = folder.split("/").slice(-2), source = PHOTOS[photoKey(codes[0], place.center)];
@@ -78,7 +121,7 @@ export async function addSharpGround(folder, say, { from } = {}) {
   await inTurn(middle, 4, async ([x, y]) => { const { channels } = await sharp(await read("b", x, y, MIDDLE_PIECE)).resize(64).stats(); means.push((channels[0].mean + channels[1].mean + channels[2].mean) / 3); });
   const lift = Math.min(1.25, 118 / (means.reduce((a, b) => a + b, 0) / means.length));
   say(`${place.name}: ${fine.size} pieces with ${FINE.size * 100} cm to a pixel and ${middle.length} with ${MIDDLE.size * 100} cm. Brightness ${lift.toFixed(2)}.`);
-  const files = new Map(), wide = new Map();
+  const files = new Map(), wide = new Map(), infrared = Boolean(from) && middle.every(([x, y]) => existsSync(join(from, `c_${x}_${y}.jpg`)));
   const tilesOf = async (image, quality) => { const { data, info } = await image.raw().toBuffer({ resolveWithObject: true }); return Promise.all(Array.from({ length: FINE.across ** 2 }, (_, i) => sharp(data, { raw: info }).extract({ left: (i % FINE.across) * SHARP_TILE, top: Math.floor(i / FINE.across) * SHARP_TILE, width: SHARP_TILE, height: SHARP_TILE }).webp({ quality, effort: 5, smartSubsample: true }).toBuffer())); };
   const roads = (image, x, y, piece, strength) => paintRoads(image, scene.roads, { half: piece / 2, middle: [(x + 0.5) * piece, (y + 0.5) * piece], strength });
   let done = 0;
@@ -93,7 +136,7 @@ export async function addSharpGround(folder, say, { from } = {}) {
       inside.push({ input: await sharp(lit).resize(PIECE / 4, PIECE / 4).png({ compressionLevel: 0 }).toBuffer(), left: (a * PIECE) / 4, top: ((3 - b) * PIECE) / 4 });
     }
     const base = await (await relight(await read("b", x, y, MIDDLE_PIECE), lift)).png({ compressionLevel: 0 }).toBuffer(), all = await sharp(base).composite(inside).removeAlpha().png({ compressionLevel: 0 }).toBuffer();
-    files.set(`1_${x}_${-y - 1}`, packTiles(await tilesOf(sharp(await roads(all, x, y, MIDDLE_PIECE, 0.2)), 42)));
+    files.set(`1_${x}_${-y - 1}`, packTiles([...(await tilesOf(sharp(await roads(all, x, y, MIDDLE_PIECE, 0.2)), 42)), ...(infrared ? await plantsOf(join(from, `c_${x}_${y}.jpg`)) : [])]));
     // From high up a lane is a pixel or two, so the map's own roads help more.
     const far = await roads(await sharp(all).resize(SHARP_TILE, SHARP_TILE).png({ compressionLevel: 0 }).toBuffer(), x, y, MIDDLE_PIECE, 0.5);
     wide.set(`${x}_${-y - 1}`, await sharp(far).webp({ quality: 60, effort: 5, smartSubsample: true }).toBuffer());
@@ -104,16 +147,7 @@ export async function addSharpGround(folder, say, { from } = {}) {
     const [x, z] = k.split("_").map(Number);
     files.set(`2_${k}`, packTiles(Array.from({ length: across ** 2 }, (_, i) => wide.get(`${x * across + (i % across)}_${z * across + Math.floor(i / across)}`) ?? null)));
   }
-  const names = [...files.keys()].sort(), hash = createHash("sha256");
-  for (const n of names) hash.update(n).update(files.get(n));
-  const made = hash.digest("hex").slice(0, 8), into = join(cacheDir, "ground", ...codes), fresh = `${into}-new`;
-  rmSync(fresh, { recursive: true, force: true });
-  mkdirSync(join(fresh, made), { recursive: true });
-  for (const n of names) writeFileSync(join(fresh, made, `${n}.bin`), files.get(n));
-  writeFileSync(join(fresh, made, "index.json"), JSON.stringify({ levels: SHARP_LEVELS, files: names }));
-  // All of it changes at once, so a place never has half of its ground.
-  rmSync(into, { recursive: true, force: true });
-  renameSync(fresh, into);
+  const names = save(files, codes, infrared);
   const mb = (k) => (names.filter((n) => n[0] === k).reduce((s, n) => s + files.get(n).length, 0) / 1024 ** 2).toFixed(1);
   say(`${names.length} files: ${mb("0")} MB fine, ${mb("1")} MB middle, ${mb("2")} MB wide.`);
 }

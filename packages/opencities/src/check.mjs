@@ -417,7 +417,7 @@ export function checkParking(b, { reach, sources = [] }) {
   if (!Array.isArray(b.lots) || !Array.isArray(b.rows)) return [...bad, `needs its "lots" and "rows". ${again}`];
   const inside = (d) => { let x = 0, y = 0; for (let i = 0; i < d.length; i += 2) { x += d[i]; y += d[i + 1]; if (!(Math.abs(x) <= far && Math.abs(y) <= far)) return false; } return d.every(Number.isInteger); };
   if (b.lots.some(([paved, ...d]) => ![0, 1, 2, 3, 4].includes(paved) || d.length < 6 || d.length % 2 || !inside(d))) bad.push(`has a lot in "lots" that is off the map or has no paving from 0 to 4. ${again}`);
-  if (b.rows.some(([wide, ...d]) => !(wide >= 5 && wide <= 60) || d.length < 8 || d.length % 4 || !inside(d))) bad.push('has a row in "rows" without a width from 5 to 60 centimeters, or with fewer than two whole lines');
+  for (const k of ["rows", "whole"]) if ((b[k] ?? []).some(([wide, ...d]) => !(wide >= 5 && wide <= 60) || d.length < 8 || d.length % 4 || !inside(d))) bad.push(`has a row in "${k}" without a width from 5 to 60 centimeters, or with fewer than two lines`);
   return bad;
 }
 

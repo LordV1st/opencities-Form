@@ -327,6 +327,8 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
     trees: () => streaming ? streaming.trees() : planted,
     /** How much of the sharp ground is there. */
     groundStatus: () => closer?.status() ?? null,
+    /** Whether the ground itself shows the streets to someone who walks, as sharp as they need them. Only the ground of hills does. */
+    paved: () => hilly && (closer?.paved() ?? false),
     sceneryStatus: () => streaming?.status() ?? { active: [], pending: [], failed: [], bytes: 0 },
     retryScenery: () => { closer?.retry(); return streaming?.retry(); },
     treesReady: (x: number, z: number) => streaming?.treesReady(x, z) ?? true,

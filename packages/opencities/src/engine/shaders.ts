@@ -1,4 +1,5 @@
 import { PHOTO_ATLAS_GRID, PHOTO_PAD, PHOTO_SIZE } from "./scenery-format.mjs";
+import { floorShader } from "./floor-shader.ts";
 import { sharpShader } from "./sharp-shader.ts";
 import { dome } from "./sky.ts";
 
@@ -405,6 +406,7 @@ export const terrainFragment = /* glsl */ `
   ${water}
   ${photo}
   ${sunlight}
+  ${floorShader}
   #ifdef TUNNELS
   uniform vec4 uEntry[TUNNELS], uExit[TUNNELS];
   #endif
@@ -475,11 +477,14 @@ export const terrainFragment = /* glsl */ `
     plain.rgb /= plain.a;
     #endif
     vec3 n = normalize(vNormal2), c = plain.rgb;
-    vec3 real = fromAbove(vPos.xz);
+    vec3 real = fromAbove(vPos.xz), lit = n;
     float grain = fract(sin(dot(floor(vPos.xz * 2.5), vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
     #ifdef SHARP_GROUND
     // The sharp photo has its own detail.
     grain *= 1.0 - uSharpOn;
+    #endif
+    #ifdef SHARP_GROUND
+    real = underfoot(vPos.xz, real, vDist, lit);
     #endif
     #ifdef SAND
     // Beaches are painted in one color too. Wet sand in a photo can look as green as a lawn, so it keeps only the light and dark.
@@ -557,12 +562,17 @@ export const terrainFragment = /* glsl */ `
     c = mix(c, vec3(0.90, 0.92, 0.95), uSnow * 0.8 * dry);
     #endif
     // Slopes that face the sun are brighter, which is what makes a hill look like one.
-    float facing = dot(n, uSun) / uSun.y;
+    float facing = dot(lit, uSun) / uSun.y;
     c *= mix(1.0, clamp(facing, 0.45, 1.4), 0.55 * (1.0 - uStorm * 0.6));
     c = mix(c, vec3(0.13, 0.16, 0.24), uDark * (1.0 - uStorm * 0.8) * (1.0 - reached(vPos, n))) * uGround;
     c = mix(mirrored(c, vPos, vDist), c, dry);
     #ifndef COUNTRY
-    c += (1.0 - smoothstep(0.015, 0.05, distance(plain.rgb, uRoadColor))) * uNight * vec3(0.30, 0.17, 0.07);
+    vec3 lamps = (1.0 - smoothstep(0.015, 0.05, distance(plain.rgb, uRoadColor))) * vec3(0.30, 0.17, 0.07);
+    #ifdef SHARP_GROUND
+    // Up close, the light ends where the street does.
+    lamps = mix(lamps, floorHere.y * real * vec3(0.62, 0.42, 0.22), floorHere.x);
+    #endif
+    c += lamps * uNight;
     #endif
     gl_FragColor = vec4(haze(c, vDist), 1.0);
   }

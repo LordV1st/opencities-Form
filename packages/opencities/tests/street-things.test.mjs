@@ -91,6 +91,20 @@ test("the lines between cars are painted where they lie, and only up close", () 
   assert.deepEqual(p.on({ west: 90, north: 90, size: 1.6 }, 512), []); assert.deepEqual(p.on({ west: 900, north: 90, size: 0.1 }, 512), []);
 });
 
+test("lines between parked cars also lie under someone's feet, and nothing grows over them", () => {
+  const { floor } = parkingOf({ rows: [[12, 1000, -1000, 0, 50, 25, -50, 0, 50]] }), strokes = [], pen = { beginPath() {}, moveTo() {}, lineTo() {}, setLineDash() {}, stroke() { strokes.push([this.strokeStyle, this.lineWidth, this.globalCompositeOperation]); } };
+  assert.equal(floor({ west: 500, north: 500, size: 0.05 }, 256), null);
+  const { made, laid } = floor({ west: 96, north: 92, size: 0.05 }, 256);
+  made(pen); laid(pen);
+  // They are added to what the ground is made of, so asphalt stays asphalt.
+  assert.deepEqual(strokes.map(([color, , how]) => [color, how]), [["#fff", "lighter"], ["#fff", "lighter"], ["#0f0", "lighter"], ["#0f0", "lighter"]]);
+  assert.ok(strokes.every(([, wide]) => Math.abs(wide - 2.4) < 1e-9));
+  assert.equal(pen.globalCompositeOperation, "source-over");
+  // Where the photo hides part of a line, only the walker sees all of it.
+  const both = parkingOf({ rows: [[12, 1000, -1000, 0, 20]], whole: [[12, 1000, -1000, 0, 50, 25, -50, 0, 50]] }), count = (draw) => { let n = 0; draw({ ...pen, stroke() { n++; } }); return n; };
+  assert.deepEqual([count(both.on({ west: 90, north: 90, size: 0.1 }, 512)[0].draw), count(both.floor({ west: 90, north: 90, size: 0.05 }, 512).made)], [1, 2]);
+});
+
 test("a speed limit keeps its number and a town sign its words", () => {
   assert.deepEqual(faceOf("274-70"), ["274", ["70"]]); assert.deepEqual(faceOf("274.1"), ["274.1", []]); assert.deepEqual(faceOf("310|Oelde|Kreis Warendorf"), ["310", ["Oelde", "Kreis Warendorf"]]);
   assert.ok(Object.values(SIGNS).every(({ size: [w, h] }) => w > 0 && h > 0));
@@ -115,5 +129,5 @@ test("the checks find what is wrong", () => {
   for (const [more, says] of [[{ source: "Other" }, /credit/], [{ lamps: [[10, 20, 360, 4.5]] }, /direction/], [{ lamps: [[10, 90000, 0, 4.5]] }, /off the map/], [{ lamps: [[10, 20, 0, 40]] }, /40 m/], [{ signs: [[1, 2, 0, "999"]] }, /can't be drawn/], [{ skip: { n1: "" } }, /skip/], [{ bins: undefined }, /lists/]]) assert.match(checkStreetThings({ ...good, ...more }, about)[0], says);
   const parking = { ...head, lots: [[1, 0, 0, 10, 0, 0, 10]], rows: [[12, 0, 0, 0, 50, 25, -50, 0, 50]] };
   assert.deepEqual(checkParking(parking, about), []);
-  for (const [more, says] of [[{ lots: [[7, 0, 0, 10, 0, 0, 10]] }, /paving/], [{ rows: [[12, 0, 0, 0, 50]] }, /two whole lines/], [{ rows: [[12, 90000, 0, 0, 50, 25, -50, 0, 50]] }, /rows/]]) assert.match(checkParking({ ...parking, ...more }, about)[0], says);
+  for (const [more, says] of [[{ lots: [[7, 0, 0, 10, 0, 0, 10]] }, /paving/], [{ rows: [[12, 0, 0, 0, 50]] }, /two lines/], [{ rows: [[12, 90000, 0, 0, 50, 25, -50, 0, 50]] }, /rows/]]) assert.match(checkParking({ ...parking, ...more }, about)[0], says);
 });
