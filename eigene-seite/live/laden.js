@@ -1,7 +1,7 @@
 // What the networks report about each charging point on the map, through MobiData BW. The times are those of the reports.
 
-/** The edges of the map, as far as places/de/oelde/place.json reaches. A test compares them. */
-export const EDGES = { lat_min: 51.7717, lat_max: 51.8795, lon_min: 8.0571, lon_max: 8.2315 };
+/** The whole of Oelde with a little around it, wider than the map so far. A test compares it with the stations. */
+export const EDGES = { lat_min: 51.7536, lat_max: 51.9042, lon_min: 8.0571, lon_max: 8.2671 };
 /** The feeds that know stations in this map. */
 const FEEDS = ["ecomovement", "e_clearing_net", "wirelane", "chargecloud", "enbw"].map((s) => `datex2_${s}`);
 const HOME = "https://api.mobidata-bw.de/ocpdb/api";
@@ -27,7 +27,8 @@ export const laden = {
   every: 60, keep: 600,
   about: `Ladesäulen: <a href="https://mobidata-bw.de/pages/datenschutz" rel="noopener">MobiData BW</a>, betrieben von der NVBW – Nahverkehrsgesellschaft Baden-Württemberg mbH, Rosensteinstraße 37B, 70191 Stuttgart`,
   async load(get, now) {
-    const [locations, sources] = await Promise.all([get(`${HOME}/ocpi/3.0/locations?${new URLSearchParams({ ...EDGES, limit: "500", source_uids: FEEDS.join(",") })}`), get(`${HOME}/public/v1/sources`)]);
+    // One after the other, and fewer than 500 entries at once. The service turns away whoever asks for more every minute.
+    const locations = await get(`${HOME}/ocpi/3.0/locations?${new URLSearchParams({ ...EDGES, limit: "400", source_uids: FEEDS.join(",") })}`), sources = await get(`${HOME}/public/v1/sources`);
     return reportsOf(locations, sources, now);
   },
 };

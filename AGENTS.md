@@ -76,6 +76,7 @@ OpenCities takes no side on which country a place belongs to. The same rule hold
 | `npm run fields -- places/de/oelde` | Read a place's fields and what grows on them. Optional, and only for North Rhine-Westphalia so far. See "Fields and what grows on them" in `BUILDING.md` |
 | `npm run turbines -- places/de/oelde` | Read a place's wind turbines, built and planned. Optional, and only for Germany so far. See "Wind turbines" in `BUILDING.md` |
 | `npm run solar -- places/de/oelde` | Lay a place's solar panels on its roofs and fields, from `solar-areas.json`. Optional, and only for Germany so far. See "Solar panels" in `BUILDING.md` |
+| `npm run charging -- places/de/oelde` | Read a place's charging stations for cars, from `charging-spots.json` and the official register. Optional, and only for Germany so far. See "Charging stations" in `BUILDING.md` |
 | `npm run ground -- places/de/oelde` | Add sharp photos of the ground, which load around the spot people look at. Optional, and only for North Rhine-Westphalia so far. See "Sharp ground" in `BUILDING.md` |
 | `npm run walls -- places/de/oelde` | Put the wall colors of a place's `walls.json` on the map. Optional. `npm run new` does it too. See "Real wall colors" in `BUILDING.md` |
 | `npm run water -- places/de/oelde --extract map.osm.pbf` | Read a place's streams, ditches, ponds and lakes, with beds and banks from a public laser scan. Optional, and only where the scan has 1 meter detail. Run it again after `npm run new` or `npm run measure`. See "Streams and lakes with real beds" in `BUILDING.md` |
@@ -111,6 +112,8 @@ OpenCities takes no side on which country a place belongs to. The same rule hold
 | `places/<country>/<place>/fields.json`, `turbines.json` | Fields with their crops, and wind turbines. Made by `npm run fields` and `npm run turbines`, and optional. Never edit them by hand, except `moved` in `turbines.json`, which puts a wrong spot right. They load after the city |
 | `places/<country>/<place>/solar-areas.json` | Where the modules of solar plants lie, read from an aerial photo **by hand**. The site never loads it |
 | `places/<country>/<place>/solar.json` | Solar plants with their modules on the roofs of the map. Made by `npm run solar` from `solar-areas.json` and optional, so never edit it by hand. It loads after the city |
+| `places/<country>/<place>/charging-spots.json` | Where each charging station stands, read from an aerial photo **by hand**. The site never loads it |
+| `places/<country>/<place>/charging.json` | Charging stations with their power and plugs. Made by `npm run charging` from `charging-spots.json` and optional, so never edit it by hand. It loads after the city |
 | `.cache/ground/<country>/<place>/` | Sharp photos of the ground, in hundreds of files. Made by `npm run ground`, and too large for the repository. `npm run dev` puts them on your own copy of the site |
 | `places/<country>/<place>/paving.json` | Streets, paths and road markings to paint over the sharp ground. Made by `npm run paving` and optional, so never edit it by hand |
 | `places/<country>/<place>/sights.json` | The pages of a park's named peaks and waterfalls, by OpenStreetMap node such as `n6256710614`. Made by a command. To correct one, fix it on OpenStreetMap or Wikidata and run the command again |
@@ -127,7 +130,8 @@ OpenCities takes no side on which country a place belongs to. The same rule hold
 | `packages/opencities/src/engine/air.ts` | What the weather does to a city: how closed the sky is, how light it stays, how rain and snow fall, how plants sway and how fast rotors turn. `weather()` on the running city takes `"rain"`, `"snow"` or the numbers of a weather station |
 | `packages/opencities/src/engine/turbines.ts`, `turbine-*.ts` | Wind turbines that turn. `turbine-shapes.ts` holds their parts and typical sizes. Loaded only in places with a `turbines.json` |
 | `packages/opencities/src/engine/solar.ts`, `solar-*.ts` | Solar panels on roofs and in fields. `solar-shapes.ts` holds how they are mounted and `solar-shaders.ts` how a module looks. Loaded only in places with a `solar.json` |
-| `packages/opencities/src/engine/dots.ts` | The dots over wind turbines and solar plants while someone looks at them |
+| `packages/opencities/src/engine/charging.ts`, `charging-*.ts` | Charging stations with lights that say free or taken. `charging-shapes.ts` holds the typical posts. Loaded only in places with a `charging.json` |
+| `packages/opencities/src/engine/dots.ts` | The dots over wind turbines, solar plants and charging stations while someone looks at them |
 | `packages/opencities/src/engine/roof-planes.ts` | How high a roof is over any spot, as `parts.ts` draws it. The builder uses it to lay things on roofs. If you change a roof in one file, change it in the other. `solar.test.mjs` compares them |
 | `packages/opencities/src/engine/here.ts` | The spot of the person with the phone, how sure it is and which way they look. `here()` on the map shows it, and can keep the view there and turn it with them. The page asks the device, as `eigene-seite/seite/ortung.js` does, and the viewer never does |
 | `packages/opencities/src/builder` | Turns open map data into a place |

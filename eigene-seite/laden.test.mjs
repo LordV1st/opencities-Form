@@ -17,10 +17,10 @@ const sources = { items: [{ uid: "fresh", realtime_data_updated_at: at("27T16:58
 const reports = new Map(Object.entries(reportsOf(locations, sources, NOW))), typ2 = (live, more = {}) => ({ kw: 22, plugs: ["Typ 2"], ...(live && { live }), ...more });
 
 test("it asks only for the map, and for what the feeds say about themselves", async () => {
-  const { center: [lat, lon], reach } = JSON.parse(readFileSync(new URL("../places/de/oelde/place.json", import.meta.url), "utf8")), high = reach / 111320, long = high / Math.cos((lat * Math.PI) / 180);
-  for (const [name, should] of Object.entries({ lat_min: lat - high, lat_max: lat + high, lon_min: lon - long, lon_max: lon + long })) assert.ok(Math.abs(EDGES[name] - should) < 0.0001, `${name} is ${should.toFixed(4)}`);
+  const { stations } = JSON.parse(readFileSync(new URL("../places/de/oelde/charging.json", import.meta.url), "utf8"));
+  for (const { id, posts } of stations) for (const { at: [lat, lon] } of posts) assert.ok(lat > EDGES.lat_min && lat < EDGES.lat_max && lon > EDGES.lon_min && lon < EDGES.lon_max, `${id} lies outside the question`);
   const asked = [], data = await laden.load(async (url) => { asked.push(url); return url.endsWith("/sources") ? sources : locations; }, NOW);
-  assert.equal(asked.length, 2); assert.match(asked[0], /lat_min=51\.7717&lat_max=51\.8795&lon_min=8\.0571&lon_max=8\.2315&/);
+  assert.equal(asked.length, 2); assert.match(asked[0], /lat_min=51\.7536&lat_max=51\.9042&lon_min=8\.0571&lon_max=8\.2671&limit=400&/);
   assert.deepEqual(data.DEABE1, { said: "free", at: Date.parse(at("27T15:24")) });
 });
 
