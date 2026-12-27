@@ -82,6 +82,12 @@ export function gesamtschule_technikhaus() {
 export const PAVILIONS = site(441562.362, 5742232.936, -15.5, 87);
 const BOARD = "#b3b6b0", EDGE = "#eef0ee", ROOF = "#83898a", STONE = "#92847b";
 
+/** The covered way between the two houses, from x0 to x1. Each house draws the half beside it. */
+const way = (s, x0, x1) => {
+  s.flat([[x0, 9.9], [x1, 9.9], [x1, 13], [x0, 13]], 3.05, EDGE, { roof: "#7f796c", base: 2.6, high: 0.15, fascia: 0.42, out: 0.05, thick: 0.28 }); s.block(x0, x1, 12.75, 12.95, 0, 2.65, "#c3c5c1");
+  const f = s.wall([x0, 9.9], [x1, 9.9]); for (const u of [0.4, 3.35, 6.3]) f.post(u, -0.25, 0, 2.65, "#6d7376", 0.07);
+};
+
 export function gesamtschule_ganztag() {
   const s = PAVILIONS.draw(), { wall } = s, box = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
   const low = (ring, top, color = BOARD, roof = ROOF, o = {}) => s.flat(ring, top, color, { roof, edge: EDGE, high: 0.18, fascia: 0.32, out: 0.05, thick: 0.28, ...o });
@@ -122,9 +128,9 @@ export function gesamtschule_ganztag() {
   // A roof on posts keeps the way to the hall dry.
   low(box(-22, -5.8, -8.6, -2.9), 3.6, EDGE, "#a7acad", { base: 3.2, high: 0.12, fascia: 0.45 }); { const f = wall([-22, -5.8], [-8.6, -5.8]); for (const u of [0.3, 3, 6.3, 9.5, 12.9]) f.post(u, -0.35, 0, 3.25, "#6d7376", 0.07); }
   const back = wall([-22, -2.9], [-15, -2.9]); back.shop(2.6, 6.8, 0.1, 2.9, { n: 3, frame: "#5b6468", d: 0.05, t: 0.08 });
-  // The parts around the small court, and the covered way to the house in the west.
+  // The parts around the small court.
   low([[-22.4, 5.1], [-8.7, 5.1], [-8.7, 8.7], [-12.7, 8.7], [-12.7, 12.9], [-22.4, 12.9]], 3.15, BOARD, "#5f6567"); { const f = wall([-22.4, 10], [-22.4, 5.1]); f.shop(0.5, 4.4, 0.1, 2.7, { n: 3, frame: "#dfe3e4", d: 0.05 }); }
-  low(box(-38.2, 9.9, -22.4, 13), 3.05, EDGE, "#7f796c", { base: 2.6, high: 0.15, fascia: 0.42 }); s.block(-38.2, -22.4, 12.75, 12.95, 0, 2.65, "#c3c5c1"); { const f = wall([-38.2, 9.9], [-22.4, 9.9]); for (let i = 0; i < 6; i++) f.post(0.4 + i * 2.95, -0.25, 0, 2.65, "#6d7376", 0.07); }
+  way(s, -30.3, -22.4);
   return s.done({ id: "w35670993", name: "Gesamtschule Oelde, Ganztagszentrum", notes: `${NOTE} The doors and the west sides, which lie in the shade there, are estimated.` });
 }
 
@@ -134,5 +140,6 @@ export function gesamtschule_ganztag_west() {
   const south = wall([-50.3, -4.5], [-38.2, -4.5]), east = wall([-38.2, -4.5], [-38.2, 18.4]), north = wall([-38.2, 18.4], [-50.3, 18.4]), west = wall([-50.3, 4], [-50.3, -4.5]);
   south.shop(0.3, 11.8, 1.5, 3.05, { n: 10, frame: "#d9dcda", d: 0.05, t: 0.09 }); south.panel(0, 12.1, 1.15, 1.45, EDGE, 0.1); south.panel(0, 12.1, 3.7, 4.05, EDGE, 0.08); south.panel(0, 12.1, 3.1, 3.7, "#6c6864", 0.05);
   east.win(1.4, 1.4, 1.1, 2.7, { cols: 1, frame: EDGE, d: 0.05, t: 0.1 }); east.win(6.2, 1.2, 1.1, 2.7, { cols: 1, frame: EDGE, d: 0.05, t: 0.1 }); east.door(11, 1.9, 0, 2.2, "#5b6468", { pane: GLASS, leaves: 2, d: 0.06 }); for (const u of [3.4, 8.6]) north.win(u, 1.4, 1.1, 2.35, { cols: 2, frame: EDGE, d: 0.05, t: 0.1 }); west.shop(5.4, 8, 1.7, 3.2, { n: 2, frame: EDGE, d: 0.05 });
+  way(s, -38.15, -30.3);
   return s.done({ id: "w348385479", name: "Gesamtschule Oelde, Haus am Ganztagszentrum", notes: `${NOTE} The doors are estimated.` });
 }

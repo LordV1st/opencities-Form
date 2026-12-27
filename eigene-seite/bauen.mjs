@@ -88,7 +88,7 @@ const USED = {
   "DGM1": ["Geobasis NRW, Digitales Geländemodell (DGM1), über Mapterhorn", "Geländehöhen, dazu Betten, Ufer und Wasserstände der Bäche, Teiche und Seen"],
   "LoD2": ["Geobasis NRW, 3D-Gebäudemodelle (LoD2)", "Gebäudehöhen und Dachformen, vereinfacht und nach dem Luftbild gefärbt"],
   "nDOM50": ["Geobasis NRW, 3D-Messdaten und Oberflächenmodell (nDOM50)", "Standorte und Höhen der Bäume"],
-  "3D-Mesh": ["Geobasis NRW, 3D-Mesh, Flüge im Mai und Juni 2024", "Farben der Hauswände und Boden der Innenstadt, nachbearbeitet"],
+  "3D-Mesh": ["Geobasis NRW, 3D-Mesh, Flüge im Mai und Juni 2024", "Farben der Hauswände, Boden der Innenstadt sowie Formen und Höhen der Schulen, nachbearbeitet"],
   "bDOM50": ["Geobasis NRW, bildbasiertes Oberflächenmodell (bDOM50), Flug im März 2026", "Formen und Höhen im Bewegungspark, ergänzt nach dem Luftbild und eigenen Fotos"],
   "Orthophotos": ["Geobasis NRW, Digitale Orthophotos, Flug im März 2026", "Luftbild am Boden, zugeschnitten und nachbearbeitet, und Linien auf den Straßen. Daraus ist auch abgelesen, wo Solarmodule liegen"],
   "ALKIS": ["Geobasis NRW, Liegenschaftskataster (ALKIS)", "Wege im Luftbild und Ränder der Straßen"],

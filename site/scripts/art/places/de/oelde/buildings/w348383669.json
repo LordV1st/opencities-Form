@@ -1,0 +1,23 @@
+{
+  "id": "w348383669",
+  "name": "Gesamtschule Oelde, Unterstand",
+  "shapeSources": [
+    "https://www.openstreetmap.org/way/348383669",
+    "https://www.opengeodata.nrw.de/produkte/geobasis/3dg/"
+  ],
+  "notes": "The school's pages show no outside view, so the walls follow the state's 3D mesh and aerial photos alone. What is under the roof can't be seen from above, so its posts and boards are estimated. No published height was found, so none is given as a fact. Heights, roofs and the places of the windows are measured in the state's 3D mesh of June 2024 and its aerial photos (Geobasis NRW).",
+  "by": "LordV1st",
+  "sections": [
+    {"outline":[[51.82671628,8.15002325],[51.82671628,8.15002615],[51.82671808,8.15002615],[51.82671808,8.15002325]],"top":0.6,"wall":"#8a8a86","roofColor":"#8a8a86","windows":"none"},
+    {"outline":[[51.82688296,8.15005409],[51.82673349,8.14996015],[51.8267145,8.15003232],[51.82684808,8.15019116]],"base":3.46,"top":3.75,"wall":"#c9cdcc","roofColor":"#dfe3e4","windows":"none","roof":"slope","roofHeight":0.12,"slopeToward":295},
+    {"outline":[[51.82688195,8.15005423],[51.82688078,8.1500535],[51.82688029,8.15005553],[51.82688146,8.15005626]],"top":3.49,"wall":"#7a7f81","roofColor":"#7a7f81","windows":"none","base":0.01},
+    {"outline":[[51.82685263,8.15003581],[51.82685146,8.15003507],[51.82685097,8.1500371],[51.82685214,8.15003784]],"top":3.49,"wall":"#7a7f81","roofColor":"#7a7f81","windows":"none","base":0.01},
+    {"outline":[[51.82682331,8.15001738],[51.82682213,8.15001664],[51.82682165,8.15001867],[51.82682282,8.15001941]],"top":3.49,"wall":"#7a7f81","roofColor":"#7a7f81","windows":"none","base":0.01},
+    {"outline":[[51.82679398,8.14999895],[51.82679281,8.14999821],[51.82679232,8.15000024],[51.8267935,8.15000098]],"top":3.49,"wall":"#7a7f81","roofColor":"#7a7f81","windows":"none","base":0.01},
+    {"outline":[[51.82676466,8.14998052],[51.82676349,8.14997979],[51.826763,8.14998181],[51.82676417,8.14998255]],"top":3.49,"wall":"#7a7f81","roofColor":"#7a7f81","windows":"none","base":0.01},
+    {"outline":[[51.82673534,8.1499621],[51.82673417,8.14996136],[51.82673368,8.14996339],[51.82673485,8.14996412]],"top":3.49,"wall":"#7a7f81","roofColor":"#7a7f81","windows":"none","base":0.01},
+    {"outline":[[51.82673363,8.14996183],[51.82671534,8.15003133],[51.82671617,8.1500319],[51.82673446,8.1499624]],"top":3.34,"wall":"#9d968c","roofColor":"#9d968c","windows":"none","base":0.01},
+    {"outline":[[51.82684792,8.15018949],[51.82688211,8.1500551],[51.82688128,8.15005455],[51.82684709,8.15018893]],"top":3.34,"wall":"#9d968c","roofColor":"#9d968c","windows":"none","base":0.01},
+    {"outline":[[51.82671673,8.15003179],[51.82684643,8.15018705],[51.82684697,8.15018588],[51.82671727,8.15003063]],"top":3.44,"wall":"#9d968c","roofColor":"#9d968c","windows":"none","base":0.01}
+  ]
+}

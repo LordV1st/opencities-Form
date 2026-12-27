@@ -30,8 +30,8 @@ export function site(east, north, turn, sea) {
   return {
     spot,
     /** Latitude and longitude of a spot on the site. */
-    earth: (p) => fromGrid(...spot(p)),
-    ground: (p) => seaLevel(fromGrid(...spot(p))) - sea,
+    earth: (p) => fromGrid(...spot(p)).reverse(),
+    ground: (p) => seaLevel(fromGrid(...spot(p)).reverse()) - sea,
     draw: () => drawing(spot, turn, sea),
   };
 }
@@ -99,7 +99,7 @@ function drawing(spot, turn, sea) {
       const mid = [0, 1].map((j) => low.outline.reduce((t, p) => t + p[j], 0) / low.outline.length), away = hypot((mid[1] - low.at[1]) * KX, (mid[0] - low.at[0]) * KY), foot = low.at.map((v, j) => v + ((mid[j] - v) * min(0.5, away)) / (away || 1)), r = 0.1;
       const post = { outline: [[-r, -r], [-r, r], [r, r], [r, -r]].map(([n, e]) => [foot[0] + n / KY, foot[1] + e / KX].map((v) => round(v * 1e8) / 1e8)), top: 0.6, wall: "#8a8a86", roofColor: "#8a8a86", windows: "none" };
       const shift = sea - post.outline.reduce((t, p) => t + seaLevel(p), 0) / 4;
-      const sections = all.map((s) => ({ ...s, base: max(0.01, cm((s.base ?? -9) + shift)), top: cm(s.top + shift) })).filter((s) => s.top > s.base + 0.015).map((s) => (s.roofHeight ? { ...s, roofHeight: min(s.roofHeight, cm(s.top - s.base)) } : s));
+      const sections = all.map((s) => ({ ...s, base: max(0.01, cm((s.base ?? -9) + shift)), top: cm(s.top + shift) })).filter((s) => s.top > s.base + 0.015).map((s) => { const room = s.top - s.base; return s.roofHeight > room ? { ...s, roofHeight: Math.floor(room * 100) / 100 } : s; });
       if (process.env.SHIFTS) console.log(`SHIFT ${id} ${sea - shift}`);
       return { id, name, ...(facts && { facts }), shapeSources: [...photos, `https://www.openstreetmap.org/${id[0] === "r" ? "relation" : "way"}/${id.slice(1)}`, MESH], notes: `${notes} ${HEIGHTS}`, sections: [post, ...sections] };
     },

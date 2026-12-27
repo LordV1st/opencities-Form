@@ -76,3 +76,15 @@
 - **Two blocks were wrong without anyone noticing.** A flat building of one storey stood 9 m tall, and a house with a steep roof was a cube. The photos showed both.
 - **Look at it as a figure on the street too, and in the size of a phone.** The file for phones had lost the thin bars of the railing, so `packNear` takes `thin` now. And the street that is drawn around people had a gap at each end of the bridge, where the map cuts it in two.
 - **Left out on purpose:** a barrier that hung on the railing, people, cars with their plates, and a red sculpture at the end of the street, whose artist has the rights to it.
+
+## The schools and their yards
+
+- **Run the scripts in this order,** and again after the ground or the trees change: `oelde.mjs` for the buildings, `oelde-schulhoefe.mjs`, `oelde-kita-langstruempfe.mjs`, and then `npm run solar`, because two of the roofs carry panels. The yards stand on the map's ground, so they come after everything that changes it.
+- **Draw a building in its own grid.** `oelde-schule-kit.mjs` turns a site until its walls run along x and y, and counts heights above the sea. Walls, windows and yards then share round numbers, and a photo from above, turned the same way, can be read like a plan.
+- **Heights are counted from the average ground below a building,** which on a slope buries the lower doors. The kit hides one small post in the wall at the lowest spot, and only that post starts on the ground.
+- **Give a yard its own paving.** In the photo of March the asphalt is as pale as the painted lines, so games and pitches disappeared on it. With asphalt or slabs drawn over the whole yard they show, also from far away.
+- **Look below the shade of tall walls.** There the photo is dark blue and looks like water between two houses. Paving over it helps here too.
+- **A covered way between two houses may belong to neither.** `npm run check` refuses parts more than 15 m from the outline, so each house draws the half beside it.
+- **Trees on a roof are often its edge.** The laser scan took a white parapet for three trees. `clearTrees` in `oelde-schulhof-kit.mjs` takes them out, and has to run again after the trees are read again.
+- **A new house can be on the map before OpenStreetMap has it.** Die Langstrümpfe is a model without a `building`, so a click opens no page yet. When the map has the house, add its id.
+- **`oelde-schulhof-kit.mjs` has parts for other yards:** painted games, sand, climbing towers, nets, slides, swings, seesaws, sails, goals, baskets, tables, bicycle stands, steps and hedges.
