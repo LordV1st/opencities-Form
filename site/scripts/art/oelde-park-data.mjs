@@ -9,13 +9,22 @@ const [EAST, SOUTH] = [1100, 400];
 /** Between park meters and meters east and north of the city's center. */
 export const mapOf = ([x, y]) => [x + EAST, -y - SOUTH], parkOf = ([e, n]) => [e - EAST, -n - SOUTH];
 
-const G = DATA.ground, high = [];
-G.heights.reduce((s, v, i) => (high[i] = s + v), 0);
+/** Heights are kept as changes from one spot to the next, in centimeters above the map's zero. */
+const grid = (g) => { let sum = 0; return { ...g, high: g.heights.map((step) => (sum += step)) }; };
+const read = ({ high, x: x0, y: y0, step, across }, x, y) => {
+  const c = max(0, min(across - 1.001, (x - x0) / step)), r = max(0, min(high.length / across - 1.001, (y - y0) / step)), i = floor(c), j = floor(r), u = c - i, v = r - j, k = j * across + i;
+  return ((high[k] * (1 - u) + high[k + 1] * u) * (1 - v) + (high[k + across] * (1 - u) + high[k + across + 1] * u) * v) / 100;
+};
+/** The pump track, measured more finely than the rest of the park (oelde-pump.json). */
+export const PUMP = JSON.parse(readFileSync(new URL("oelde-pump.json", import.meta.url), "utf8"));
+const wide = grid(DATA.ground), track = grid(PUMP.ground), far = [track.x + (track.across - 1) * track.step, track.y + (track.high.length / track.across - 1) * track.step];
+/** The same, but flat in both halves of every square, as the drawn asphalt is. So a line painted on it never sinks in, not even on the sharp edge of a bank. */
+const flat = ({ high, x: x0, y: y0, step, across }, x, y) => {
+  const c = max(0, min(across - 1.001, (x - x0) / step)), r = max(0, min(high.length / across - 1.001, (y - y0) / step)), i = floor(c), j = floor(r), u = c - i, v = r - j, k = j * across + i;
+  return (u + v <= 1 ? high[k] * (1 - u - v) + high[k + 1] * u + high[k + across] * v : high[k + across + 1] * (u + v - 1) + high[k + 1] * (1 - v) + high[k + across] * (1 - u)) / 100;
+};
 /** The measured ground in meters above the map's zero. */
-export function heights(x, y) {
-  const c = max(0, min(G.across - 1.001, (x - G.x) / G.step)), r = max(0, min(high.length / G.across - 1.001, (y - G.y) / G.step)), i = floor(c), j = floor(r), u = c - i, v = r - j, k = j * G.across + i;
-  return ((high[k] * (1 - u) + high[k + 1] * u) * (1 - v) + (high[k + G.across] * (1 - u) + high[k + G.across + 1] * u) * v) / 100;
-}
+export const heights = (x, y) => (x > track.x && y > track.y && x < far[0] && y < far[1] ? flat(track, x, y) : read(wide, x, y));
 export const inside = (p, [x, y]) => { let is = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > y !== p[j][1] > y && x < ((p[j][0] - p[i][0]) * (y - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) is = !is; return is; };
 /** How far a spot is from an outline. */
 export const edgeOf = (p, [x, y]) => min(...p.map(([a, b], i) => { const [c, d] = p[(i + 1) % p.length], t = max(0, min(1, ((x - a) * (c - a) + (y - b) * (d - b)) / ((c - a) ** 2 + (d - b) ** 2 || 1))); return hypot(x - a - (c - a) * t, y - b - (d - b) * t); }));
@@ -35,8 +44,8 @@ export const BEDS = [
 ];
 /** Young trees that are held by three stakes, and the birches along Weitkampweg and in the south of the park. */
 export const YOUNG = [[63, 83.6], [61.7, 87.7], [66.1, 86.4], [71, 78.6], [101.3, 87.4], [47.5, 59], [53.3, 60.3]], BIRCHES = [[86, 110.3], [94, 103.5], [101.7, 97.1], [126, 81], [134.5, 73], [149.5, 61], [50, 103.6], [59.5, 108], [63.5, 116]];
-/** The surfaces with a shape of their own, which are drawn over the ground: the yellow parkour floor and the asphalt of the pump track. Each is an outline and its holes. */
-export const AREAS = [[DATA.areas.yellow], [DATA.areas.asphalt, ...DATA.areas.islands]];
+/** The surfaces with a shape of their own, which are drawn over the ground: the yellow parkour floor, and the pump track with the grass between and around its lanes. Each is an outline and its holes. */
+export const AREAS = [[DATA.areas.yellow], [PUMP.around]];
 /** Every other floor. The ground goes under these too, so that they meet the yellow floor without a step. */
 export const FLOORS = [LIGHT, EASTERN, WESTERN, ...GRAY, ...VERGE, FITNESS, KHAKI, BLUE, CHIPS, REST, PING, ...BEDS.map((b) => b.ring)].map((ring) => [ring]);
 export const within = ([ring, ...holes], p) => inside(ring, p) && !holes.some((h) => inside(h, p));

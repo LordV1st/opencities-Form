@@ -2,8 +2,9 @@
 // Outlines and spots are read from the state's aerial photo of March 2026 (Geobasis NRW, 10 cm). Heights come from the state's surface model of the same month, from the shadows in that photo, and from four photos of 27 December 2026 whose viewpoints were worked out from the outlines.
 // The people, stickers and logos in the photos are left out on purpose, and the photos themselves are not in the repository.
 // Run with: node site/scripts/art/oelde-park.mjs [names]. Surfaces follow the map's ground, so run it again after oelde-park-ground.mjs.
-import { BEDS, BLUE, CHIPS, DATA, EASTERN, FITNESS, GRAY, heights, KHAKI, LIGHT, PING, REST, VERGE, WESTERN, YOUNG } from "./oelde-park-data.mjs";
+import { BEDS, BLUE, CHIPS, DATA, EASTERN, FITNESS, GRAY, heights, KHAKI, LIGHT, PING, PUMP, REST, VERGE, WESTERN, YOUNG } from "./oelde-park-data.mjs";
 import { chances, cloud, DULL, floorAt, fromSvg, ground, LAMP, leaves, METAL, PAINT, painted, paving, PICTURE, putOnMap, sandstone, stand, STONE, tuft, wires, wood } from "./oelde-park-kit.mjs";
+import { ASPHALT, COMB, GRAVEL, track, TURF } from "./oelde-pump.mjs";
 import { both, egg, noise } from "./sculpt.mjs";
 
 const { PI, atan2, ceil, cos, hypot, max, min, sin } = Math;
@@ -14,11 +15,11 @@ const TUBE = "#434b52", WHITE = "#e6e3da", ZINC = "#a9afb1", GREEN = "#2f5e4a", 
 const PLAN = [["yellow", "#e2b45c"], ["asphalt", "#8b8d90"]];
 
 // The pictures, by number.
-const P = { dark: 0, light: 1, grid: 2, green: 3, gold: 4, rust: 5, cream: 6, log: 7, wire: 8, grass: 9, tall: 10, hedge: 11, info: 12, rules: 13, board: 14, face: 15 };
+const P = { dark: 0, light: 1, grid: 2, green: 3, gold: 4, rust: 5, cream: 6, log: 7, wire: 8, grass: 9, tall: 10, hedge: 11, info: 12, rules: 13, board: 14, face: 15, asphalt: 16, turf: 17, gravel: 18, comb: 19 };
 /** A small plan of the park for its boards, drawn from the same outlines. */
 const plan = (x, y, k) => {
   const at = (r) => r.map(([a, b]) => `${(x + (a - 36) * k).toFixed(1)},${(y + (b + 14) * k).toFixed(1)}`).join(" "), shape = (r, c) => `<polygon points="${at(r)}" fill="${c}"/>`;
-  return `<rect x="${x}" y="${y}" width="${132 * k}" height="${126 * k}" fill="#cfe0b4"/>${shape([[50.7, 50.4], [65.4, 12], [112, 29.8], [97.4, 67.8]], "#c9836f")}${shape(LIGHT, "#e9e5da")}${shape(DATA.areas.yellow, PLAN[0][1])}${shape(FITNESS, "#d9714a")}${shape(KHAKI, "#b9b09b")}${shape(BLUE, "#5b8fc4")}${shape(DATA.areas.asphalt, PLAN[1][1])}${DATA.areas.islands.map((r) => shape(r, "#cfe0b4")).join("")}${shape(CHIPS, "#d9b98f")}`;
+  return `<rect x="${x}" y="${y}" width="${132 * k}" height="${126 * k}" fill="#cfe0b4"/>${shape([[50.7, 50.4], [65.4, 12], [112, 29.8], [97.4, 67.8]], "#c9836f")}${shape(LIGHT, "#e9e5da")}${shape(DATA.areas.yellow, PLAN[0][1])}${shape(FITNESS, "#d9714a")}${shape(KHAKI, "#b9b09b")}${shape(BLUE, "#5b8fc4")}${shape(PUMP.asphalt, PLAN[1][1])}${PUMP.islands.map((r) => shape(r, "#cfe0b4")).join("")}${shape(CHIPS, "#d9b98f")}`;
 };
 const words = (x, y, size, color, text, more = "") => `<text x="${x}" y="${y}" font-family="DejaVu Sans, Arial, sans-serif" font-weight="700" font-size="${size}" fill="${color}" ${more}>${text}</text>`, rows = (x, y, w, n, step, c = "#9aa09c") => Array.from({ length: n }, (_, i) => `<rect x="${x}" y="${y + i * step}" width="${w * (0.72 + 0.28 * Math.abs(sin(i * 2.7 + x)))}" height="${step * 0.36}" fill="${c}"/>`).join("");
 
@@ -313,14 +314,10 @@ function pump(m, light) {
   for (let i = 0; i < 25; i++) { const u = -3.1 + i * 0.258; m.quad([PAINT, "#4c5257"], [[...q(u, -1.4), high(-1.4) + 0.035], [...q(u + 0.09, -1.4), high(-1.4) + 0.035], [...q(u + 0.09, 1.4), high(1.4) + 0.035], [...q(u, 1.4), high(1.4) + 0.035]]); }
   for (const u of [-2.9, 0, 2.9]) m.quad(gray, [[...q(u, -1.35), high(-1.35) - 0.12], [...q(u, 1.35), high(1.35) - 0.12], [...q(u, 1.35), high(1.35) - 0.2], [...q(u, -1.35), high(-1.35) - 0.2]]);
   bench(m, q(-2.6, 1.0), q(-0.2, 1.0), -1, "#a08d76"); bench(m, q(0.2, 1.0), q(2.6, 1.0), -1, "#a08d76");
-  // A floor of paving under and beside it, and the asphalt of the track, which keeps the shape of its waves and banks.
   m.lay(pic(P.light, "#c3bdb2", "#ffffff", STONE), [q(-3.6, -2.2), q(3.9, -2.2), q(3.9, 1.7), q(-3.6, 1.7)], 0.035, { size: 1.6, turn: 25 });
-  m.lay([DULL, "#7f8285"], DATA.areas.asphalt, 0.02, { holes: DATA.areas.islands, up: heights, smooth: true, fine: 1, from: [DATA.ground.x, DATA.ground.y] });
-  for (const r of [DATA.areas.asphalt, ...DATA.areas.islands]) m.skirt([DULL, "#6d6c66"], r, (x, y) => heights(x, y) + 0.02, 0.3);
-  // Bright lines along the inner edges.
-  const inset = (r, e) => r.map((p, i) => { const [a2, b2] = [r[(i + r.length - 1) % r.length], r[(i + 1) % r.length]], d = (u, v) => { const l = hypot(v[0] - u[0], v[1] - u[1]); return [(v[0] - u[0]) / l, (v[1] - u[1]) / l]; }, f = d(a2, p), g = d(p, b2), s = r.reduce((k, [x, y], j) => { const [x2, y2] = r[(j + 1) % r.length]; return k + x * y2 - x2 * y; }, 0) > 0 ? 1 : -1, k = 1 + f[0] * g[0] + f[1] * g[1]; return [p[0] + ((f[1] + g[1]) * e * s) / k, p[1] - ((f[0] + g[0]) * e * s) / k]; });
-  for (const r of DATA.areas.islands) { const l = inset(r, 0.35); m.line([PAINT, "#d9d9d3"], [...l, l[0]], 0.09, 0.034, { up: heights, fine: 1, from: [DATA.ground.x, DATA.ground.y] }); }
-  lamp(m, [136.3, 43.1], [-0.55, -0.83], 3.8); arch(m, [135.6, 45.7], [0.8, 0.55], 0.8, 0.8, [METAL, ZINC]); bin(m, q(-3.7, 0.9), q(-3.3, 0.95));
+  track(m, { pic, P, level });
+  // The second lamp stands where its shadow begins on the aerial photo.
+  lamp(m, [136.3, 43.1], [-0.55, -0.83], 3.8); lamp(m, [124.85, 35.45], [0.75, -0.66], 5.5); arch(m, [135.6, 45.7], [0.8, 0.55], 0.8, 0.8, [METAL, ZINC]); bin(m, q(-3.7, 0.9), q(-3.3, 0.95));
   const p = [q(3.35, -1.2), q(3.35, -0.2)], z2 = stand(...p[0]); for (const e of p) m.tube([METAL, ZINC], [[...e, z2 - 0.1], [...e, z2 + 1.55]], 0.026); m.board(pic(P.info, "#e8e4da", "#ffffff", PAINT), p[1], p[0], z2 + 0.55, z2 + 1.55, undefined, [METAL, ZINC]);
 }
 
@@ -332,6 +329,7 @@ pictures[P.grid] = painted(512, 512, (u, v) => { const wave = 0.5 + 0.3 * Math.a
 pictures[P.green] = sandstone("#a9ae9e", "#97a194", "#a8916f", 21, { stains: 0.3 }); pictures[P.gold] = sandstone("#d3bc8b", "#c0a877", "#9c7f55", 37, { stains: 0.4 }); pictures[P.rust] = sandstone("#ab8560", "#97816b", "#7d5d42", 53, { stains: 0.5, layers: 0.3 }); pictures[P.cream] = sandstone("#c9bca8", "#b5aa9b", "#a58569", 71, { stains: 0.36 });
 pictures[P.log] = wood("#a7998b", "#8d8073", "#4d443c"); pictures[P.wire] = wires();
 pictures[P.grass] = tuft(640, 384, 420, 46, 5, ["#d6c4a0", "#a18a68", "#c6b298"]); pictures[P.tall] = tuft(384, 768, 240, 26, 17, ["#cdb486", "#957a54", "#cfbfa9"], 0.62); pictures[P.hedge] = leaves("#7a5a3b", "#5a5038", "#33281c", 0.62, 91);
+pictures[P.asphalt] = ASPHALT; pictures[P.turf] = TURF; pictures[P.gravel] = GRAVEL; pictures[P.comb] = COMB;
 pictures[P.info] = fromSvg(512, 560, `<rect width="512" height="560" fill="#f1efe9"/><rect width="512" height="74" fill="#d9b23a"/>${words(22, 51, 37, "#ffffff", "BEWEGUNGSPARK OELDE", 'textLength="468"')}<circle cx="40" cy="116" r="17" fill="#c3352d"/>${words(34, 127, 29, "#ffffff", "i")}${rows(72, 104, 170, 2, 18, "#6f7773")}${rows(26, 150, 214, 12, 18)}${plan(262, 96, 1.72)}${rows(262, 330, 226, 3, 18)}${["#e2b45c", "#d9714a", "#5b8fc4", "#8b8d90"].map((c, i) => `<circle cx="${52 + i * 62}" cy="418" r="22" fill="${c}"/>`).join("")}<rect y="462" width="512" height="98" fill="#e2dfd6"/>${rows(26, 480, 460, 3, 24, "#b3b6b0")}`);
 pictures[P.rules] = fromSvg(256, 420, `<rect width="256" height="420" fill="#f3f1eb"/><rect width="256" height="62" fill="#d9b23a"/>${words(18, 42, 27, "#ffffff", "SPIELREGELN", 'textLength="220"')}${Array.from({ length: 6 }, (_, i) => `<circle cx="36" cy="${98 + i * 44}" r="13" fill="${i % 3 ? "#8b9296" : "#c3352d"}"/>${rows(64, 88 + i * 44, 168, 2, 14)}`).join("")}<rect y="362" width="256" height="58" fill="#dfe3e0"/>${rows(22, 376, 210, 2, 17)}`);
 pictures[P.board] = fromSvg(768, 420, `<rect width="768" height="420" fill="#f1f0ec"/>${words(28, 48, 34, "#4a5a50", "PARKOURANLAGE OELDE")}${rows(28, 66, 420, 1, 26, "#8b9296")}${plan(28, 100, 2.24)}${rows(360, 112, 372, 13, 20)}`);
