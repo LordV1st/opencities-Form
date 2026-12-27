@@ -18,6 +18,15 @@ test("well-known places come first", () => {
   assert.match(first("Bahnhof"), /Bahnhof/);
 });
 
+test("a name is found without its dots", () => {
+  assert.match(first("Wiedenbrucker"), /^Wiedenbrücker/);
+  assert.equal(first("Overbergstr"), "Overbergstraße");
+});
+
+test("the page holds nothing that older iPhones refuse to read", () => {
+  for (const name of ["suche.js", "karte.js", "ziele.js"]) assert.doesNotMatch(readFileSync(new URL(`./seite/${name}`, import.meta.url), "utf8"), /\(\?<[=!]/, name);
+});
+
 test("nonsense finds nothing", () => {
   assert.deepEqual(search(all, "xyzxyz"), []);
   assert.deepEqual(search(all, "   "), []);

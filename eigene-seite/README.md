@@ -20,6 +20,16 @@ Mit der Kommandozeile geht es auch: `npx wrangler pages project create` und dana
 
 **„Web Analytics“ bei Cloudflare ausgeschaltet lassen.** Der Datenschutzhinweis sagt, dass die Seite keine Analysedienste nutzt.
 
+## Szenen zum Eintauchen
+
+Von der Karte geht es in einzelne 3D-Szenen: anfliegen, eintauchen, umhergehen, Dinge anstoßen und zurück. Die Umgebung ist eine Aufnahme aus Fotos (Gaussian Splatting, gezeichnet mit [Spark](https://github.com/sparkjsdev/spark)), und was sich bewegt, ist ein gewöhnliches 3D-Modell.
+
+- **Liste:** `szenen.json`. `at`, `camera` und `facing` liegen auf der Karte. `start`, `room` (wo man gehen kann), `blocks` (was im Weg steht) und `swing` sind Meter in der Szene, als `[x, z]`.
+- **Dateien:** `.cache/szenen/<files>/`, zu groß für git. `szene-lod.bin` und ihre Teile sind höchstens etwa 1,4 MB groß, weil Cloudflare keine Teilabrufe beantwortet. Dazu kommen `rasen.jpg` und `himmel.jpg`.
+- **Testszenen** tragen `"sample": true`. Nur `node eigene-seite/bauen.mjs --probe` nimmt sie mit. Die öffentliche Seite bekommt sie nie, und ohne Szene lädt sie auch das Programm dafür nicht.
+- **Speicher:** Solange eine Szene offen ist, ruht die Karte und gibt ihre großen Bilder frei. Beim Zurückgehen gibt die Szene alles zurück.
+- Wer auf einem Gerät zu wenige Bilder pro Sekunde bekommt, sieht nach ein paar Sekunden weniger Bildpunkte und weniger Einzelheiten. In einer Testszene steht oben rechts, wie schnell es läuft.
+
 ## Angaben zum Betreiber
 
 | Feld | Bedeutung |
@@ -37,6 +47,7 @@ Mit der Kommandozeile geht es auch: `npx wrangler pages project create` und dana
 
 - Es kommen Werbung, Spenden, Verkauf, ein Formular, ein Zähler oder eingebundene Inhalte dazu.
 - Die Seite zieht zu einem anderen Hoster, oder das Postfach zu einem anderen Anbieter.
+- Die Karte zeigt neue Angaben zu Betrieben oder Personen, etwa Telefonnummern.
 - Sie bekommt eine eigene Adresse statt `pages.dev`. Dann lässt sich „Network Error Logging“ bei Cloudflare ausschalten, und der Abschnitt dazu im Datenschutzhinweis entfällt.
 - Cloudflare ändert seinen Vertrag oder seine Datenschutzerklärung, oder der Europäische Gerichtshof hebt das EU-US Data Privacy Framework auf (Rechtssache C-703/25 P).
 

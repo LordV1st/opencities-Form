@@ -1,11 +1,9 @@
 // Haus Vornholz, a castle in a moat at Ostenfelde near Oelde, and the two long buildings around its yard.
 // 0 m is the courtyard. The water outside lies about a meter lower, so the state's surface model shows the outer eaves a meter higher than the inner ones.
-import { building } from "./oelde-tools.mjs";
+import { building, commons, MODEL, rect } from "./oelde-tools.mjs";
 
 const { abs, cos, max, min, PI, sin } = Math;
 const PLASTER = "#f6dfa0", WHITE = "#efece2", TILE = "#b45a42", RIDGE = "#8f4634", STONE = "#b9ae99", GRAY = "#908b80", SHUTTER = "#2a3b41", SLATS = "#3a4e55", SASH = "#f3f2ec", PANE = "#48535c", IRON = "#23272a", RED = "#a8323a", BRICK = "#925343", BOARD = "#5b4334", OCHRE = "#c0985c";
-const commons = (name) => `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(name.replaceAll(" ", "_"))}`;
-const MODEL = "https://www.wcs.nrw.de/geobasis/wcs_nw_ndom?SERVICE=WCS&REQUEST=GetCapabilities";
 
 /** What both buildings are made of. */
 function parts(b) {
@@ -33,7 +31,6 @@ function castle() {
   // x runs from the garden to the courtyard and the bridge, y to the north.
   const b = building(437029.64, 5746811.84, -4.45), { block, plane, add, ring, wall } = b, { window, panes, hourglass, zigzag, urn, lantern, vane } = parts(b);
   const LOW = [2.97, 6.05], HIGH = [7.98, 10.5], EAVES = 11.3;
-  const rect = (x0, x1, y0, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
   /** Two floors of windows at these places, with the ones named in `open` folded back. */
   const rows = (f, us, open = "", w = 1.42) => us.forEach((u, i) => { window(f, u, ...HIGH, w, open.includes(`h${i} `)); window(f, u, ...LOW, w, open.includes(`l${i} `)); });
   /** The foot of a wall, and the board and gutter under the roof. */
@@ -42,7 +39,7 @@ function castle() {
   // Main house
   const [X0, X1, Y0, Y1] = [-25, -8.9, -17.6, 18], TOP = 22.9, SLOPE = (TOP - EAVES) / 8.55;
   block(X0, X1, Y0, Y1, 0, EAVES - 0.02, PLASTER);
-  add(rect(X0 - 0.5, X1 + 0.5, Y0 - 0.5, Y1 + 0.5), EAVES, TOP, TILE, { roof: "pointed", rise: TOP - EAVES, roofColor: TILE });
+  block(X0 - 0.5, X1 + 0.5, Y0 - 0.5, Y1 + 0.5, EAVES, TOP, TILE, { roof: "pointed", rise: TOP - EAVES, roofColor: TILE });
   block(-17.1, -16.8, -9.2, 9.6, TOP - 0.12, TOP + 0.06, RIDGE);
   const onRoof = (x) => EAVES + (X1 + 0.5 - x) * SLOPE;
   for (const y of [9.4, -8.9]) { block(-17.95, -16.05, y - 0.9, y + 0.9, 19, 24.3, "#e6dcc4", { roofColor: "#4a4744" }); block(-18.05, -15.95, y - 1, y + 1, 24.0, 24.2, STONE); }
@@ -96,8 +93,9 @@ function castle() {
     for (const [x, y] of [[-10.4, -7.1], [-10.4, -0.6], [-10.4, 5.9], [-10.4, 12.3], [-15.9, -6.3], [-15.9, 7.3]]) plane(rect(x - 0.28, x + 0.28, y - 0.3, y + 0.3), onRoof(x) - 0.6, ([q]) => onRoof(q) + 0.09, "#4b4f52", "#394046");
   }
   // Roof windows toward the garden and the water
-  for (const y of [12.1, 5, -3.1, -10.9]) { const f = wall([-24.1, y + 0.45], [-24.1, y - 0.45]), z = EAVES + 1.4 * SLOPE; add([f.at(0, 0), f.at(0.9, 0), f.at(0.9, -1.2), f.at(0, -1.2)], z - 0.2, z + 1.15, "#667a74", { roof: "gable", rise: 0.35, roofColor: "#77938a" }); f.box(0.14, 0.76, z + 0.12, z + 0.72, 0.04, PANE, { windows: "glass" }); }
-  for (const x of [-20.2, -13.9]) { const f = wall([x - 0.45, -16.9], [x + 0.45, -16.9]), z = EAVES + 1.2 * SLOPE; add([f.at(0, 0), f.at(0.9, 0), f.at(0.9, -1.2), f.at(0, -1.2)], z - 0.2, z + 1.15, "#667a74", { roof: "gable", rise: 0.35, roofColor: "#77938a" }); f.box(0.14, 0.76, z + 0.12, z + 0.72, 0.04, PANE, { windows: "glass" }); }
+  const skylight = (f, up) => { const z = EAVES + up * SLOPE; add([f.at(0, 0), f.at(0.9, 0), f.at(0.9, -1.2), f.at(0, -1.2)], z - 0.2, z + 1.15, "#667a74", { roof: "gable", rise: 0.35, roofColor: "#77938a" }); f.box(0.14, 0.76, z + 0.12, z + 0.72, 0.04, PANE, { windows: "glass" }); };
+  for (const y of [12.1, 5, -3.1, -10.9]) skylight(wall([-24.1, y + 0.45], [-24.1, y - 0.45]), 1.4);
+  for (const x of [-20.2, -13.9]) skylight(wall([x - 0.45, -16.9], [x + 0.45, -16.9]), 1.2);
 
   // The other sides of the main house
   {
@@ -125,7 +123,7 @@ function castle() {
   {
     const [x0, x1, y0, y1] = [-9.2, 15.4, -18.1, -11];
     block(x0, x1, y0, y1, 0, EAVES - 0.02, PLASTER);
-    add(rect(-15.5, x1 + 0.45, y0 - 0.45, y1 + 0.45), EAVES, 15.35, TILE, { roof: "pointed", rise: 4.05, roofColor: TILE }); block(-11.2, 11.9, -14.68, -14.42, 15.25, 15.4, RIDGE);
+    block(-15.5, x1 + 0.45, y0 - 0.45, y1 + 0.45, EAVES, 15.35, TILE, { roof: "pointed", rise: 4.05, roofColor: TILE }); block(-11.2, 11.9, -14.68, -14.42, 15.25, 15.4, RIDGE);
     const s = wall([-8.9, y0], [x1, y0]), n = wall([x1, y1], [-8.4, y1]), e = wall([x1, y0], [x1, y1]);
     trim(s, EAVES, 0.4); trim(n, EAVES, 0.12); trim(e, EAVES, 0.4);
     rows(s, [1.85, 4.3, 8.45, 13.5, 17.9], "l0 l1 "); for (const [a, c] of [HIGH, LOW]) window(s, 20.2, a, c, 0.7, "bare");
@@ -154,7 +152,7 @@ function castle() {
   {
     const [x0, x1, y0, y1] = [-9.2, 13.5, 10, 17.5], eaves = 6.15, top = 10.35;
     block(x0, x1, y0, y1, 0, eaves + 0.1, PLASTER);
-    add(rect(-12, x1 + 0.12, y0 - 0.45, y1 + 0.45), eaves, top, PLASTER, { roof: "gable", rise: top - eaves, roofColor: TILE }); block(-10.5, x1 + 0.12, 13.62, 13.88, top - 0.1, top + 0.05, RIDGE);
+    block(-12, x1 + 0.12, y0 - 0.45, y1 + 0.45, eaves, top, PLASTER, { roof: "gable", rise: top - eaves, roofColor: TILE }); block(-10.5, x1 + 0.12, 13.62, 13.88, top - 0.1, top + 0.05, RIDGE);
     const s = wall([-8.9, y0], [x1, y0]), n = wall([x1, y1], [-8.9, y1]), e = wall([x1 + 0.12, y0 - 0.45], [x1 + 0.12, y1 + 0.45]);
     trim(s, eaves, 0.12); trim(n, eaves, 0.4); for (const k of [-1, 1]) e.bar(4.2 + k * 4.25, eaves - 0.08, 4.2, top - 0.02, 0.13, 0.07, BOARD, { step: 0.25 });
     for (const [w, z0, z1, d, color] of [[1.6, 1.1, 4.95, 0.04, STONE], [1.2, 1.3, 4.7, 0.07, "#39424b"]]) s.arch(7.6, w, z0, 3.5, z1, d, color, { n: 6 });
@@ -189,8 +187,8 @@ function castle() {
     for (const y of [-1.75, 1.55]) { plane(rect(-38, -29.7, y - 0.2, y + 0.2), 0.02, ([x]) => 3.1 + (x + 29.7) * 0.2, BRICK, STONE); }
   }
   // The western half of the outer gate, on the way in from the south
-  gate(b, ([e, n]) => spot(e, n), -1);
-  function spot(e, n) { const a = -4.45 * (PI / 180); return [e * cos(a) + n * sin(a), -e * sin(a) + n * cos(a)]; }
+  gate(b, spot, -1);
+  function spot([e, n]) { const a = -4.45 * (PI / 180); return [e * cos(a) + n * sin(a), -e * sin(a) + n * cos(a)]; }
 
   return {
     id: "w38000528", name: "Haus Vornholz",
@@ -218,7 +216,7 @@ function gate(b, spot, side) {
 function farm() {
   // x runs from the gable along the water, y toward the yard.
   const b = building(437071.04, 5746797.04, 22.7), { block, plane, add, wall } = b, { panes, hourglass, vane } = parts(b);
-  const rect = (x0, x1, y0, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], roof = (x0, x1, y0, y1, eaves, top, side = TILE) => add(rect(x0, x1, y0, y1), eaves, top, side, { roof: "gable", rise: top - eaves, roofColor: TILE });
+  const roof = (x0, x1, y0, y1, eaves, top, side = TILE) => block(x0, x1, y0, y1, eaves, top, side, { roof: "gable", rise: top - eaves, roofColor: TILE });
   const small = (f, u, z0, z1, w) => { f.box(u - w / 2 - 0.1, u + w / 2 + 0.1, z0 - 0.12, z1 + 0.08, 0.04, "#d8d3c8"); panes(f, u, z0, z1, w); };
 
   // Hall. Its roof gets flatter toward the eaves.
@@ -258,7 +256,7 @@ function farm() {
   block(61.2, 71.65, -0.2, 19.45, 0, 5.2, WHITE);
   {
     const [m, h, y0, y1, z0, top] = [66.8, 5.65, -0.65, 19.9, 5.0, 11.15], k = (top - z0) / h, cut = 7.4, q = (top - cut) / k, y = 16.7;
-    add(rect(m - h, m + h, y0, y1), z0, top, TILE, { roof: "pointed", rise: top - z0, roofColor: TILE }); roof(m - h, m + h, 5.1, y + 0.02, z0, top); block(m - 0.13, m + 0.13, 5, y, top - 0.1, top + 0.06, RIDGE);
+    block(m - h, m + h, y0, y1, z0, top, TILE, { roof: "pointed", rise: top - z0, roofColor: TILE }); roof(m - h, m + h, 5.1, y + 0.02, z0, top); block(m - 0.13, m + 0.13, 5, y, top - 0.1, top + 0.06, RIDGE);
     plane([[m - h, y], [m, y], [m - q, y1], [m - h, y1]], z0, ([x]) => top - (m - x) * k, TILE, TILE); plane([[m, y], [m + h, y], [m + h, y1], [m + q, y1]], z0, ([x]) => top - (x - m) * k, TILE, TILE); plane([[m, y], [m + q, y1], [m - q, y1]], z0, ([, t]) => cut + ((y1 - t) / (y1 - y)) * (top - cut), TILE, TILE);
     const n = wall([71.65, 19.45], [61.2, 19.45]), g = 71.65 - m; n.lean(0, g - q, 4.9, 5, cut - 0.05, 0.02, WHITE, { back: -0.3 }); n.box(g - q, g + q, 4.9, cut + 0.3, 0.02, WHITE, { back: -0.3 }); n.lean(g + q, n.long, 4.9, cut - 0.05, 5, 0.02, WHITE, { back: -0.3 });
     for (const [u, z] of [[2.6, 1.2], [5.2, 1.2], [7.8, 1.2], [3.7, 5.2], [6.7, 5.2]]) small(n, u, z, z + 1.2, 0.8);
@@ -268,7 +266,7 @@ function farm() {
   }
   // Corner tower
   {
-    const [x, y, h] = [71.1, 0.95, 2.6]; block(x - h, x + h, y - h, y + h, 0, 6.35, WHITE); add(rect(x - 3.05, x + 3.05, y - 3.05, y + 3.05), 6.25, 12.5, TILE, { roof: "pointed", rise: 6.25, roofColor: TILE }); vane(x, y, 12.5);
+    const [x, y, h] = [71.1, 0.95, 2.6]; block(x - h, x + h, y - h, y + h, 0, 6.35, WHITE); block(x - 3.05, x + 3.05, y - 3.05, y + 3.05, 6.25, 12.5, TILE, { roof: "pointed", rise: 6.25, roofColor: TILE }); vane(x, y, 12.5);
     for (const f of [wall([x - h, y - h], [x + h, y - h]), wall([x + h, y - h], [x + h, y + h])]) { f.box(0, f.long, 0, 0.8, 0.07, "#8f8a80"); f.box(0, f.long, 6.02, 6.24, 0.36, BOARD); small(f, h, 3.9, 5.2, 0.9); small(f, h, 1.3, 2.8, 0.9); }
   }
   // The side to the yard. No photo shows it, so it stays simple.
@@ -292,12 +290,12 @@ function farm() {
 /** The low range on the north side of the yard, in two parts, with a square tower at its far corner. */
 function range() {
   // x runs away from the castle, y to the water in the north.
-  const b = building(437057.58, 5746841.03, 14.75), { block, plane, add, wall } = b, { panes, vane, lantern } = parts(b);
-  const rect = (x0, x1, y0, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], small = (f, u, z0, z1, w, rows = 3) => { f.box(u - w / 2 - 0.12, u + w / 2 + 0.12, z0 - 0.14, z1 + 0.1, 0.04, "#d8d3c8"); panes(f, u, z0, z1, w, 0, rows); };
+  const b = building(437057.58, 5746841.03, 14.75), { block, plane, wall } = b, { panes, vane, lantern } = parts(b);
+  const small = (f, u, z0, z1, w, rows = 3) => { f.box(u - w / 2 - 0.12, u + w / 2 + 0.12, z0 - 0.14, z1 + 0.1, 0.04, "#d8d3c8"); panes(f, u, z0, z1, w, 0, rows); };
   /** A long roof whose ends slope too, as far as `left` and `right` say. */
   const hipped = (x0, x1, y0, y1, eaves, top, left, right) => {
     const m = (y0 + y1) / 2, k = (top - eaves) / (m - y0), [a, c] = [x0 + left, x1 - right];
-    add(rect(a, c, y0, y1), eaves, top, WHITE, { roof: "gable", rise: top - eaves, roofColor: TILE }); block(a, c, m - 0.13, m + 0.13, top - 0.1, top + 0.05, RIDGE);
+    block(a, c, y0, y1, eaves, top, WHITE, { roof: "gable", rise: top - eaves, roofColor: TILE }); block(a, c, m - 0.13, m + 0.13, top - 0.1, top + 0.05, RIDGE);
     for (const [e, i, run] of [[x0, a, left], [x1, c, right]]) if (run) {
       const flip = e < i ? (q) => q : (q) => [...q].reverse();
       plane(flip([[e, y0], [i, m], [e, y1]].reverse()), eaves, ([x]) => top - (abs(x - i) * (top - eaves)) / run, TILE, TILE); plane(flip([[e, y0], [i, y0], [i, m]]), eaves, ([, y]) => eaves + (y - y0) * k, TILE, TILE); plane(flip([[i, m], [i, y1], [e, y1]]), eaves, ([, y]) => eaves + (y1 - y) * k, TILE, TILE);
@@ -320,7 +318,7 @@ function range() {
   // The side to the water
   const n = wall([56, 12.15], [0, 12.2]); n.box(0, n.long, 0, 0.8, 0.07, "#8f8a80"); n.box(0, n.long, 4.1, 4.3, 0.4, BOARD); for (let i = 0; i < 13; i++) small(n, 3 + i * 4.1, 2.2, 3.4, 0.85);
   // Corner tower
-  const [cx, cy, h] = [63.2, 10.75, 3.45]; block(cx - h, cx + h, cy - h, cy + h, 0, 6, WHITE); add(rect(cx - 3.85, cx + 3.85, cy - 3.85, cy + 3.85), 5.9, 12.4, TILE, { roof: "pointed", rise: 6.5, roofColor: TILE }); vane(cx, cy, 12.4);
+  const [cx, cy, h] = [63.2, 10.75, 3.45]; block(cx - h, cx + h, cy - h, cy + h, 0, 6, WHITE); block(cx - 3.85, cx + 3.85, cy - 3.85, cy + 3.85, 5.9, 12.4, TILE, { roof: "pointed", rise: 6.5, roofColor: TILE }); vane(cx, cy, 12.4);
   for (const q of [wall([cx + h, cy - h], [cx + h, cy + h]), wall([cx + h, cy + h], [cx - h, cy + h]), wall([cx - h, cy + h], [cx - h, cy - h])]) { q.box(0, q.long, 5.68, 5.88, 0.36, BOARD); for (const u of [1.9, 5]) { small(q, u, 3.6, 5, 0.95); small(q, u, 1.1, 2.6, 0.95); } }
 
   return {

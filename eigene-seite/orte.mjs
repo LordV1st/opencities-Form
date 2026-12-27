@@ -6,23 +6,30 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readExtract } from "../packages/opencities/src/builder/extract.mjs";
+import { METERS } from "../packages/opencities/src/builder/geo.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url)), oelde = join(here, "../places/de/oelde"), extract = process.argv[2];
 if (!extract) throw new Error("Say where the downloaded map is: node eigene-seite/orte.mjs .cache/oelde/oelde.osm.pbf");
 const json = (name) => JSON.parse(readFileSync(join(oelde, name), "utf8"));
-const { center: [LAT, LON], reach } = json("place.json"), wide = 111320 * Math.cos((LAT * Math.PI) / 180);
-const flat = ([lat, lon]) => [(lon - LON) * wide, (lat - LAT) * 111320], apart = (a, b) => { const [x, y] = flat(a), [u, v] = flat(b); return Math.hypot(x - u, y - v); };
+const { center: [LAT, LON], reach } = json("place.json"), wide = METERS * Math.cos((LAT * Math.PI) / 180);
+const flat = ([lat, lon]) => [(lon - LON) * wide, (lat - LAT) * METERS], apart = (a, b) => { const [x, y] = flat(a), [u, v] = flat(b); return Math.hypot(x - u, y - v); };
 const round = (at) => at.map((v) => Math.round(v * 1e5) / 1e5), inside = (at) => { const [x, y] = flat(at); return Math.max(Math.abs(x), Math.abs(y)) < reach - 60; };
-const box = [LAT - reach / 111320, LON - reach / wide, LAT + reach / 111320, LON + reach / wide];
+const box = [LAT - reach / METERS, LON - reach / wide, LAT + reach / METERS, LON + reach / wide];
 
-const PUBLIC = { townhall: "Rathaus", library: "Bücherei", school: "Schule", kindergarten: "Kita", hospital: "Krankenhaus", place_of_worship: "Kirche", community_centre: "Treffpunkt", theatre: "Bühne", cinema: "Kino", police: "Polizei", fire_station: "Feuerwehr", post_office: "Post", museum: "Museum", attraction: "Sehenswürdigkeit", viewpoint: "Aussicht", hotel: "Hotel", park: "Park", sports_centre: "Sport", swimming_pool: "Schwimmbad", water_park: "Schwimmbad", stadium: "Sport", nature_reserve: "Naturschutzgebiet", station: "Bahnhof", cemetery: "Friedhof", social_facility: "Soziales", arts_centre: "Kultur" };
+/** Which named things on the map people can look for, and what they are called here. */
+const PUBLIC = {
+  amenity: { townhall: "Rathaus", library: "Bücherei", school: "Schule", kindergarten: "Kita", hospital: "Krankenhaus", place_of_worship: "Kirche", community_centre: "Treffpunkt", theatre: "Bühne", cinema: "Kino", police: "Polizei", fire_station: "Feuerwehr", post_office: "Post", social_facility: "Soziales", arts_centre: "Kultur" },
+  leisure: { park: "Park", sports_centre: "Sport", swimming_pool: "Schwimmbad", water_park: "Schwimmbad", stadium: "Sport", nature_reserve: "Naturschutzgebiet" },
+  tourism: { museum: "Museum", attraction: "Sehenswürdigkeit", viewpoint: "Aussicht", hotel: "Hotel" },
+  railway: { station: "Bahnhof" },
+  landuse: { cemetery: "Friedhof" },
+};
 const SHOPS = { bakery: "Bäckerei", bank: "Bank", bar: "Bar", beverages: "Getränkemarkt", bicycle: "Fahrräder", butcher: "Fleischerei", cafe: "Café", car: "Autohaus", car_repair: "Werkstatt", chemist: "Drogerie", cinema: "Kino", clothes: "Mode", doityourself: "Baumarkt", electronics: "Elektronik", fast_food: "Imbiss", florist: "Blumen", furniture: "Möbel", garden_centre: "Gartenmarkt", hairdresser: "Friseur", jewelry: "Juwelier", kiosk: "Kiosk", optician: "Optiker", perfumery: "Parfümerie", pet: "Tierbedarf", pharmacy: "Apotheke", pub: "Gaststätte", restaurant: "Restaurant", shoes: "Schuhe", sports: "Sport", stationery: "Schreibwaren", supermarket: "Supermarkt", theatre: "Bühne", toys: "Spielwaren", travel_agency: "Reisebüro" };
 
-const keys = [["amenity", "townhall|library|school|kindergarten|hospital|place_of_worship|community_centre|theatre|cinema|police|fire_station|post_office|social_facility|arts_centre"], ["leisure", "park|sports_centre|swimming_pool|water_park|stadium|nature_reserve"], ["tourism", "museum|attraction|viewpoint|hotel"], ["railway", "station"], ["landuse", "cemetery"]];
 const [ways, places, sites] = readExtract(extract, [
   ['way["highway"]["name"]'],
   ['node["place"~"^(town|village|hamlet|suburb|locality)$"]["name"]'],
-  [...keys.flatMap(([k, v]) => ["node", "way", "relation"].map((t) => `${t}["${k}"~"^(${v})$"]["name"]`)), 'way["amenity"="townhall"]'],
+  [...Object.entries(PUBLIC).flatMap(([k, v]) => ["node", "way", "relation"].map((t) => `${t}["${k}"~"^(${Object.keys(v).join("|")})$"]["name"]`)), 'way["amenity"="townhall"]'],
 ], box);
 
 /** The middle of an outline or a node. */
@@ -62,14 +69,14 @@ const add = (name, kind, at, far) => { if (at && inside(at) && !found.some((f) =
 const PLACES = { town: "Stadt", village: "Ort", hamlet: "Ortsteil", suburb: "Ortsteil", locality: "Flur" };
 for (const p of places) add(p.tags.name, PLACES[p.tags.place], middle(p), p.tags.place === "town" ? 1400 : p.tags.place === "village" ? 800 : 500);
 // The map has the town hall without a name. People look for it all the same.
-for (const e of sites) { if (!e.tags.name) e.tags.name = `Rathaus ${near(middle(e))}`; const kind = PUBLIC[keys.map(([k]) => e.tags[k]).find((v) => PUBLIC[v])]; add(e.tags.name, kind, middle(e), 190); }
+for (const e of sites) { if (!e.tags.name) e.tags.name = `Rathaus ${near(middle(e))}`; const kind = Object.entries(PUBLIC).map(([k, v]) => v[e.tags[k]]).find(Boolean); add(e.tags.name, kind, middle(e), 190); }
 // Names that say nothing on their own, or that are no shop at all.
 for (const s of json("street.json").shops) if (!["outpost", "yes"].includes(s.kind)) add(s.name, SHOPS[s.kind] ?? "Geschäft", s.at, 130);
 const { stops } = json("buses.json"), seen = new Set();
-const halts = stops.flatMap((s, i) => {
+const halts = stops.flatMap((s) => {
   if (seen.has(s.name)) return [];
   seen.add(s.name);
-  return [[s.name, "Haltestelle", ...round([LAT + s.at[1] / 10 / 111320, LON + s.at[0] / 10 / wide]), 170, i]];
+  return [[s.name, "Haltestelle", ...round([LAT + s.at[1] / 10 / METERS, LON + s.at[0] / 10 / wide]), 170]];
 });
 const by = (a, b) => a[0].localeCompare(b[0], "de"), all = [...found, ...streets.sort(by), ...halts.sort(by)];
 writeFileSync(join(here, "orte.json"), `{"source":"OpenStreetMap contributors; DELFI e.V.","license":"ODbL","orte":[\n${all.map((o) => JSON.stringify(o)).join(",\n")}\n]}\n`);
