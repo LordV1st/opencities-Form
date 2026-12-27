@@ -41,6 +41,10 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 #tools button{display:grid;place-items:center;align-content:center;gap:1px;width:58px;height:52px;padding:0;font-size:12.5px;line-height:1.1;background:var(--brick);box-shadow:var(--shade)}
 #tools button[aria-pressed=true]{background:var(--gold);color:var(--ink)}
 #in,#out{height:46px!important}
+#layers{position:absolute;left:10px;top:calc(66px + env(safe-area-inset-top));display:flex;gap:6px;z-index:2}
+#layers button{display:flex;align-items:center;gap:5px;min-height:44px;padding:0 11px 0 8px;font-size:14.5px;background:var(--brick);box-shadow:var(--shade)}
+#layers button[hidden]{display:none}
+#layers button[aria-pressed=true],#layers button[aria-expanded=true]{background:var(--gold);color:var(--ink)}
 
 #low{position:absolute;left:0;right:0;bottom:10px;z-index:3;display:grid;justify-items:start;gap:8px;pointer-events:none}
 #low>*{pointer-events:auto}
@@ -49,17 +53,19 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 #info p{margin:3px 0 0;font-size:15px}
 #info p:empty{display:none}
 #info button{position:absolute;right:2px;top:2px;background:none;color:var(--ink);font-size:24px;padding:0}
-#crops{position:relative;margin:0 10px;width:min(330px,calc(100% - 88px));background:var(--cream);color:var(--ink);border-radius:12px;padding:12px 14px;box-shadow:var(--shade)}
-#crops h2{font-size:18px;line-height:1.2;margin:0 40px 8px 0}
-#crops>button{position:absolute;right:2px;top:2px;background:none;color:var(--ink);font-size:24px;padding:0}
+#crops,#mills{position:relative;margin:0 10px;width:min(330px,calc(100% - 88px));background:var(--cream);color:var(--ink);border-radius:12px;padding:12px 14px;box-shadow:var(--shade)}
+#crops h2,#mills h2{font-size:18px;line-height:1.2;margin:0 40px 8px 0}
+#crops>button,#mills>button{position:absolute;right:2px;top:2px;background:none;color:var(--ink);font-size:24px;padding:0}
 #season{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 #season button{padding:0 6px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
+.two button{padding:0 4px;font-size:14.5px}
 #crops ul{list-style:none;margin:8px 0 0;padding:0;max-height:min(26dvh,236px);overflow-y:auto}
 #crops li{display:flex;align-items:center;gap:9px;padding:3px 0;font-size:15px}
 #crops li i{flex:none;width:18px;height:18px;border-radius:5px;border:1px solid #0003}
 #crops li span{flex:1}
 #crops li small{font-size:14px;color:#6b4a43;font-variant-numeric:tabular-nums}
-#crops p{margin:8px 0 0;font-size:14px;color:#6b4a43}
+#crops p,#mills p{margin:8px 0 0;font-size:14px;color:#6b4a43}
 #hint{justify-self:center;margin:0 10px;padding:9px 14px;border-radius:22px;background:#2a1310d9;font-size:15px;text-align:center;pointer-events:none}
 #credit{margin:0;padding:4px 10px;background:#4a1610;font-size:12px;line-height:1.45}
 #credit a{text-underline-offset:2px}
@@ -121,6 +127,7 @@ dd{margin:0}
   .roams #hint{margin-bottom:0}
 }
 @media (orientation:landscape) and (max-height:520px) and (min-width:560px){
+  #crops ul{max-height:calc(100dvh - 300px)}
   #bar{width:calc(226px + env(safe-area-inset-left));padding-top:12px;padding-left:env(safe-area-inset-left)}
   #bar h1{font-size:20px}
   .lead,#sights small{display:none}
@@ -132,5 +139,5 @@ dd{margin:0}
 @media not all and (any-hover:hover){.mouse{display:none}}
 /* Whoever steers with a mouse has the arrow keys, so the round pad would only be in the way. */
 @media (hover:hover) and (pointer:fine){#pad{display:none!important}.touch{order:2}}
-@media (max-width:360px){#bar nav>*{font-size:13px;padding:0 5px}}
+@media (max-width:360px){#layers{gap:4px}#layers button{padding:0 8px 0 5px;gap:3px;font-size:14px}#bar nav>*{font-size:13px;padding:0 5px}}
 @media (prefers-reduced-motion:reduce){.wheel{animation-duration:4s}#poster,#toast{transition:none}}

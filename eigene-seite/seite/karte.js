@@ -35,7 +35,7 @@ const canDraw = () => { try { const gl = document.createElement("canvas").getCon
 
 // What stands there.
 const inform = ({ name, what = "", height, source, link }) => {
-  leaveCrops();
+  leaveCrops(); leaveMills();
   $("info").querySelector("h2").textContent = name;
   $("what").textContent = what;
   const more = [];
@@ -115,6 +115,7 @@ const showCrops = () => {
   $("season").replaceChildren(...SEASONS.map(([key, name]) => { const b = make("button", name, { onclick: () => { city.fields(key); showCrops(); } }); b.setAttribute("aria-pressed", key === season); return b; }));
   $("crops").querySelector("ul").replaceChildren(...(season ? [...sums].sort((a, b) => b[1].area - a[1].area).map(([kind, { area, color }]) => { const li = make("li"), dot = make("i"); dot.style.background = color; li.append(dot, make("span", CROPS[kind]), make("small", `${number(area)} ha`)); return li; }) : []));
   $("info").hidden = true;
+  leaveMills();
   $("crops").hidden = false;
   $("fields").setAttribute("aria-expanded", "true");
   hint();
@@ -127,6 +128,42 @@ const onField = (f) => {
   if (!f) return quiet();
   const pitches = f.area / 0.714;
   inform({ name: f.crop, what: `${number(f.area, 1)} Hektar${pitches >= 1.5 ? `, etwa ${number(pitches)} Fußballfelder` : ""} · für ${f.year} gemeldet` });
+};
+
+// The wind turbines, at work and planned. They load a moment after the city too.
+const leaveMills = () => { $("mills").hidden = true; $("wind").setAttribute("aria-expanded", "false"); };
+const showMills = () => {
+  const { all, planned } = city.turbines(), built = all.filter((t) => t.since), power = built.reduce((sum, t) => sum + t.kw, 0) / 1000;
+  $("mills").querySelector("p").textContent = `${built.length} Windräder stehen auf der Karte, zusammen ${number(power)} Megawatt. Weitere ${all.length - built.length} sind geplant.`;
+  $("plan").textContent = planned ? "Geplante ausblenden" : "Geplante zeigen";
+  $("plan").setAttribute("aria-pressed", planned);
+  $("plan").hidden = built.length === all.length;
+  $("info").hidden = true;
+  leaveCrops();
+  $("mills").hidden = false;
+  $("wind").setAttribute("aria-expanded", "true");
+  hint();
+};
+$("wind").onclick = () => { if ($("mills").hidden) showMills(); else leaveMills(); };
+$("plan").onclick = () => { city.turbines(!city.turbines().planned); showMills(); };
+$("mills").querySelector("#mills > button").onclick = leaveMills;
+const millsReady = () => { if (city?.turbines()) $("wind").hidden = Boolean(me); else setTimeout(millsReady, 500); };
+// From one turbine to the nearest that hasn't been shown yet. The view looks at the front of its rotor.
+let shown = [];
+$("mill").onclick = () => {
+  const { all, planned } = city.turbines(), there = all.filter((t) => planned || t.since), { at: [lat, lon] } = city.gaze().goal, off = (t) => Math.hypot((t.at[0] - lat) * 111320, (t.at[1] - lon) * WIDE);
+  if (there.every((t) => shown.includes(t.id))) shown = [];
+  const next = there.filter((t) => !shown.includes(t.id)).sort((a, b) => off(a) - off(b))[0];
+  shown.push(next.id);
+  glide({ at: next.at, facing: 38, distance: next.tip * 2.6, rise: 0.16, lift: next.tip * 0.5 });
+  mark(-1);
+  city.turbines(next.id);
+};
+const monthOf = (day) => new Intl.DateTimeFormat("de-DE", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`));
+const onTurbine = (t) => {
+  if (!t) return quiet();
+  const start = t.since ? `In Betrieb seit ${monthOf(t.since)}` : t.planned === true ? "Erst geplant" : `Erst geplant, Start laut Register ${monthOf(t.planned)}`;
+  inform({ name: `Windrad ${t.model}`, what: `${number(t.tip)} m hoch bis zur Flügelspitze, Rotor ${number(t.rotor)} m · ${t.kw >= 1000 ? `${number(t.kw / 1000, 1)} Megawatt` : `${number(t.kw)} Kilowatt`} · ${start}` });
 };
 
 // Search.
@@ -199,7 +236,8 @@ const roaming = (on) => {
   quiet();
   if (city?.buses?.()) $("lines").hidden = on;
   if (city?.fields()) $("fields").hidden = on;
-  leaveCrops();
+  if (city?.turbines()) $("wind").hidden = on;
+  leaveCrops(); leaveMills();
 };
 $("go").onclick = async () => {
   // Whoever is still on the way to a sight starts there, not halfway.
@@ -277,7 +315,7 @@ else {
   const first = linked();
   mountCity("#city", {
     place: "de/oelde", base: "places", label: "3D-Karte von Oelde. Pfeiltasten verschieben, mit Umschalt drehen und neigen, Plus und Minus zoomen.",
-    ownCredit: true, busNote: "Beispielfahrplan, keine Echtzeit", camera: first?.pose, onPick: picked, onField, onError: failed,
+    ownCredit: true, busNote: "Beispielfahrplan, keine Echtzeit", camera: first?.pose, onPick: picked, onField, onTurbine, onError: failed,
     onReady: (view) => {
       city = window.oelde = view;
       say();
@@ -287,6 +325,7 @@ else {
       else { if (!first) mark(0); hint(mouse ? "Ziehen verschiebt die Karte, das Mausrad zoomt" : "Mit einem Finger verschieben, mit zwei Fingern drehen und zoomen"); }
       busesReady();
       fieldsReady();
+      millsReady();
       import("oelde:namen").then(({ default: all }) => { names = all; }, () => {});
     },
   });
