@@ -94,15 +94,17 @@ function normalOf(r) {
   return long > 0.02 ? n.map((v) => v / long) : null;
 }
 
-/** A roof of several slopes, face by face: each is an outline, the height of its highest point above the ground, and how it falls. `ground` is the ground's height. Faces too small to see are left out. */
+/** A roof of several slopes, face by face: each is an outline, the height of its highest point above the ground, and how it falls. `ground` is the ground's height. Faces too small to see are left out, and so is a strip under a meter wide that stands up over all the others: a survey can take the top of a wall for a roof and lead it into the air. */
 export function facesOf(planes, ground) {
-  return joinFlat(planes).flatMap((ring) => {
+  const faces = joinFlat(planes).flatMap((ring) => {
     const n = normalOf(ring), wide = Math.abs(sizeOf(ring)) / 2, up = ring.map((c) => c[2]), top = Math.max(...up), rise = top - Math.min(...up);
     // A steep one is a wall, such as the side of a dormer.
     if (!n || wide < 1.5 || Math.abs(n[2]) < 0.2 || buried(top - rise, top, ground)) return [];
     const s = Math.sign(n[2]), roof = rise < 0.4 ? {} : { "roof:shape": "skillion", "roof:height": rise.toFixed(1), "roof:direction": String(Math.round((Math.atan2(n[0] * s, n[1] * s) * 180) / Math.PI + 360) % 360) };
     return [{ ring, m: top - ground, wide, roof }];
   });
+  const narrow = ({ ring, wide }) => wide < Math.max(...ring.flatMap((a) => ring.map((b) => Math.hypot(a[0] - b[0], a[1] - b[1])))), rest = Math.max(...faces.filter((f) => !narrow(f)).map((f) => f.m));
+  return faces.filter((f) => !narrow(f) || !(f.m > rest + 1) || rest === -Infinity);
 }
 
 /** The same outline drawn in by some meters on every side, so what stands under a roof never shares a wall with it. Corners are in meters. One too narrow for that stays as it is. */

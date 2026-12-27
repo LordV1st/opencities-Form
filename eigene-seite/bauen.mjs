@@ -6,7 +6,7 @@
 // Run `npm run prepare-data -w site` first, whenever something in places/de/oelde changed.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
@@ -34,7 +34,6 @@ mkdirSync(to, { recursive: true });
 // The map. The page names nobody who worked on it, because the operator's name belongs in the imprint alone.
 for (const name of readdirSync(from)) if (!/^(about|preview.*|place\.json|edits.*\.json)$/.test(name)) cpSync(join(from, name), join(to, name), { recursive: true });
 const { maintainers: _, ...own } = place;
-writeFileSync(join(to, "place.json"), JSON.stringify(own));
 const edits = json(join(from, "edits.json"));
 // A home that has no name but its address is only "Haus" on the page, as the privacy notice says.
 const streets = streetsOf(json(join(from, "road-facts.json"))), home = (id) => isHome(edits.buildings[id]?.name ?? "", streets);
@@ -50,6 +49,13 @@ writeFileSync(join(to, "street.json"), JSON.stringify({ ...street, shops: correc
 for (const a of added) facts[a.model] = { name: a.name };
 for (const f of ["scene.json", ...readdirSync(join(to, "squares"), { recursive: true }).filter((f) => f.endsWith(".json")).map((f) => join("squares", f))]) { const text = read(join(to, f)), given = tappable(text, added); if (given !== text) writeFileSync(join(to, f), given); }
 writeFileSync(join(to, "facts.json"), JSON.stringify(facts));
+// Browsers keep the files of the squares for a year, so their folder gets a new name along with what was written into them.
+if (added.length) {
+  const made = createHash("sha256").update(place.squares.made).update(JSON.stringify(added.map(({ model }) => model))).digest("hex").slice(0, 12);
+  renameSync(join(to, "squares", place.squares.made), join(to, "squares", made));
+  place.squares = own.squares = { ...place.squares, made };
+}
+writeFileSync(join(to, "place.json"), JSON.stringify(own));
 cpSync(join(here, "figur"), join(out, "figur"), { recursive: true });
 mkdirSync(join(out, "drive"));
 cpSync(join(root, "site/public/drive/car.bin"), join(out, "drive/car.bin"));

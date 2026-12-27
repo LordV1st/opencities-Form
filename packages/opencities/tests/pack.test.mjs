@@ -47,7 +47,7 @@ test("a square that isn't packed, or can't be, stays the same", () => {
 });
 
 test("a square is read from its smaller file only where it has one", async () => {
-  const asked = [], read = squaresFrom([{ key: "a", packed: true }, { key: "b" }], async (name) => { asked.push(name); return JSON.parse(JSON.stringify(name === "a-packed" ? packRows(square) : square)); });
-  assert.deepEqual([await read("a"), await read("b"), await read("a-small")], [square, square, square]);
-  assert.deepEqual(asked, ["a-packed", "b", "a-small"]);
+  const asked = [], read = squaresFrom([{ key: "a", tight: true }, { key: "b" }, { key: "c", packed: true }], async (name) => { asked.push(name); return JSON.parse(JSON.stringify(/-/.test(name) && name !== "a-small" ? packRows(square) : square)); });
+  assert.deepEqual([await read("a"), await read("b"), await read("a-small"), await read("c")], [square, square, square, square]);
+  assert.deepEqual(asked, ["a-tight", "b", "a-small", "c-packed"]);
 });

@@ -17,7 +17,7 @@ import { buildFalls, type Fall } from "./falls.ts";
 import type { buildRails, Rails } from "./rails.ts";
 import { type Beyond, buildBeyond, buildHills, type Deck, type DeckPaths, decksOf, footing, type Ground, groundOf, type Hills, liningOf } from "./hills.ts";
 import { sandOnIslands } from "./islets.ts";
-import { type ReliefFile, reliefOf, settle } from "./relief.ts";
+import { cutsOf, type ReliefFile, reliefOf, settle } from "./relief.ts";
 import type { WaterFile } from "./water.ts";
 import { buildingFragment, buildingVertex, FACADE, fallFragment, fallVertex, flatFragment, flatVertex, LIGHT, lightFragment, lightVertex, type Look, shadowFragment, shadowVertex, skyFragment, skyVertex } from "./shaders.ts";
 
@@ -315,7 +315,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     scene.add(hills.mesh);
     if (wet) {
       const { material } = hills;
-      water = wet.code.buildWater({ file: wet.file, land, grid: [-data.hills.half, (2 * data.hills.half) / (data.hills.across - 1)], decks, uniforms: { ...sun, ...extra.uniforms }, defines: extra.defines, paint: () => material, small: detail.small, time });
+      water = wet.code.buildWater({ file: wet.file, land, grid: { from: -data.hills.half, size: (2 * data.hills.half) / (data.hills.across - 1), cuts: cutsOf(data.hills.relief) }, decks, uniforms: { ...sun, ...extra.uniforms }, defines: extra.defines, paint: () => material, small: detail.small, time });
       ground = water.ground;
       scene.add(water.group);
     }
@@ -626,6 +626,8 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     country: Boolean(look.country),
     /** Whether some of its ground is cut into finer squares. */
     rough: Boolean(data.hills?.fine || data.hills?.relief),
+    /** The ground as it is drawn, with its finer heights. */
+    hills: data.hills,
     /** How far the air is clear, where the style says so. */
     clear: look.clear,
     /** The main streets in one piece each, as traffic follows them, and then all other streets. */
