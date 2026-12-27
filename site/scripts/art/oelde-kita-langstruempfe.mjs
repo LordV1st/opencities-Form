@@ -6,7 +6,7 @@ import { site } from "./oelde-schule-kit.mjs";
 import { clearTrees, disc, LOOK, putYard, rect, turned } from "./oelde-schulhof-kit.mjs";
 
 /** The south-western corner of the house. x runs along it toward the east, and y toward the street in the north. */
-const STRUMPF = site(441275.73, 5741096.84, 19.33, 94.6);
+const STRUMPF = site(441275.73, 5741096.84, 19.33, 94.3);
 const HOUSE = [[0, 0], [29.7, 0], [29.7, 4.8], [33, 4.8], [33, 19.2], [18.4, 19.2], [18.4, 21.5], [0, 21.5]], TOP = 7.5;
 const PLASTER = [4, "#e9e7e0"], BRICK = [2, "#665a53"], COPING = [5, "#d9dad7"], FRAME = [5, "#3c4347"], PANE = [8, "#41505a"], dull = (c) => [4, c];
 
@@ -29,11 +29,11 @@ function draw(Y, light) {
   for (const f of sides) { f.box(COPING, -0.08, f.l + 0.08, TOP - 0.06, TOP, 0.08, 0.5); f.box(f === east || f === north ? BRICK : PLASTER, 0, f.l, TOP - 0.5, TOP - 0.06, 0.02, 0.42); }
   for (const f of [east, north]) f.wall(BRICK, 0, f.l, -1.6, TOP - 0.45);
   // The front: two narrow windows, a wide one and a small one over the band of glass on the ground, then the glazed way in and the white part with its tall window.
-  north.win(1.3, 3, 5, 5.7); north.win(4.1, 5.7, 5, 5.7); north.win(7.4, 10.9, 4.1, 6.2, 3); north.win(12, 13.3, 4.2, 6.1); north.win(7.4, 10.9, 0.15, 2.7, 3, false); north.win(12, 13.3, 0.1, 2.6, 1, false);
-  porch.win(0.1, porch.l - 0.15, 0.05, 2.7, 2, false); porch.win(0.1, porch.l - 0.15, 3.9, 6.3, 2); m.box(COPING, [[18.4, 19.2], [20.6, 19.2], [20.6, 21.5], [18.4, 21.5]].map(flat), H(2.85), H(3.02), { base: true });
+  north.win(1.3, 3, 5, 5.7); north.win(4.1, 5.7, 5, 5.7); north.win(7.4, 10.9, 4.1, 6.2, 3); north.win(12, 13.3, 4.2, 6.1); north.win(7.4, 10.9, 0.15, 2.7, 3, false); north.win(12, 13.3, -0.34, 2.6, 1, false);
+  porch.win(0.1, porch.l - 0.15, -0.42, 2.7, 2, false); porch.win(0.1, porch.l - 0.15, 3.9, 6.3, 2); m.box(COPING, [[18.4, 19.2], [20.6, 19.2], [20.6, 21.5], [18.4, 21.5]].map(flat), H(2.85), H(3.02), { base: true });
   white.win(0.8, 2.9, 4.2, 6.2, 2); white.win(3.8, 5.9, 4.2, 6.2, 2); white.win(7.1, 8.4, 0.3, 6.2); white.win(12.3, 14.5, 4.2, 6.2, 2); white.win(15.1, 17.2, 4.2, 6.2, 2); white.win(4.8, 6.6, 1, 2.6, 2); white.win(13.1, 14.8, 1.6, 2.6); white.win(15.7, 17.2, 1.6, 2.6);
   // The sides that no picture shows are estimates: wide windows and doors toward the garden, and an outer staircase in the west.
-  for (const [a, b, n] of [[1.4, 6.4, 4], [8, 13, 4], [15.4, 20.4, 4], [22.6, 27.6, 4]]) { south.win(a, b, 1, 3.05, n, false); south.win(a, b, 4.1, 6.2, n); }
+  for (const [a, b, n] of [[1.4, 6.4, 4], [8, 13, 4], [15.4, 20.4, 4], [22.6, 27.6, 4]]) { south.win(a, b, 1.15, 3.05, n, false); south.win(a, b, 4.1, 6.2, n); }
   for (const [a, b] of [[2, 4.6], [7, 9.6], [11, 13.2]]) { east.win(a, b, 1, 2.8, 2); east.win(a, b, 4.1, 6.2, 2); } notchSouth.win(0.8, 2.6, 4.1, 6.2, 2); notch.win(1.4, 3.6, 4.1, 6.2, 2); west.win(3, 5.6, 4.1, 6.2, 2); west.win(9, 11.6, 4.1, 6.2, 2); west.win(3, 5.6, 1, 2.8, 2); west.win(15, 16.1, 3.7, 5.8, 1, false);
   // On the roof: grass between gravel, a lid to climb out of and eight rows of solar panels.
   const up = (p, z) => [...flat(p), H(z)], deck = (look, x0, y0, x1, y1, z) => m.box(look, rect(x0, y0, x1, y1).map(flat), H(z - 0.1), H(z)); m.box([1, "#b5b1a6"], HOUSE.map(([x, y]) => flat([x + (x > 16 ? -0.45 : 0.45), y + (y > 10 ? -0.45 : 0.45)])), H(TOP - 0.5), H(TOP - 0.42));

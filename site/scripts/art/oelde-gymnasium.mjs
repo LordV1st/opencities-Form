@@ -29,7 +29,7 @@ export function thomas_morus_gymnasium() {
   for (const [f, us] of [[E, [10.4, 17.4, 25.7]], [W, [9.2, 18.1, 26.1, 42.5]]]) for (const u of us) f.pipe(u, f === W && u > 42 ? 3.4 : -0.8, 7.1, "#8b8f92"); for (const f of [S, N]) for (const u of [11.3, 19.1]) f.pipe(u, f === S ? 3.7 : -0.8, 7.1, "#8b8f92");
   // The court has tall fields of glass between plain walls.
   const court = [[[11.1, 34], [11.1, 11], [[0.4, 5.3], [10.2, 13], [17.4, 22.4]]], [[11.1, 11], [23.8, 11], [[0.4, 4.7], [9.6, 12.3]]], [[23.8, 11], [23.8, 34], [[0.5, 5.6], [10.3, 13], [17.4, 22.5]]], [[23.8, 34], [11.1, 34], [[0.4, 4.2], [8.4, 12.3]]]];
-  for (const [p, q, spans] of court) { const f = wall(p, q); for (const [a, b] of spans) { for (const z of [0, 3.75]) f.shop(a, b, z, z + 2.2, { n: Math.round((b - a) / 1.2), over: 0.7, frame: FRAME, d: 0.04, t: 0.08 }); f.panel(a, b, 2.24, 3.71, BRIGHT, 0.05); } }
+  for (const [p, q, spans] of court) { const f = wall(q, p); for (const [b, a] of spans.map((s) => s.map((u) => f.long - u))) { for (const z of [0, 3.75]) f.shop(a, b, z, z + 2.2, { n: Math.round((b - a) / 1.2), over: 0.7, frame: FRAME, d: 0.04, t: 0.08 }); f.panel(a, b, 2.24, 3.71, BRIGHT, 0.05); } }
   // The way from the south side to the hall is covered, first by a light roof on posts and then by a low part with a roof of pebbles.
   plane(box(-4, -8.1, 13.2, -2.9), 1.72, ([, y]) => 2.05 + (y + 8.1) * 0.11, BRIGHT, GREENISH); s.flat(box(-4, -11.5, 14.6, -8.1), 2.05, BRIGHT, { base: 1.65, roof: "#5e6664", high: 0.12, fascia: 0.38 });
   for (let x = -3.6; x < 14.5; x += 3.55) { s.add(s.ring(x, -11.1, 0.08, 8), -1.2, 1.7, "#7a8082"); s.add(s.ring(x, -8.2, 0.08, 8), -1.2, 1.75, "#7a8082"); }

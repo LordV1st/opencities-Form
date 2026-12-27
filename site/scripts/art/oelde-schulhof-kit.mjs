@@ -11,12 +11,14 @@ export const PHOTOS = "https://www.bezreg-koeln.nrw.de/geobasis-nrw/produkte-und
 
 // Loose ground: many small spots of two colors, and soft patches over them.
 const loose = (a, b, k, fine, wide = 0.5) => painted(256, 256, (u, v) => mix(rgb(a), rgb(b), (cloud(u, v, fine, k, 2) - 0.5) * 2.6 + 0.5 + (cloud(u, v, 3, k + 7, 3) - 0.5) * wide));
+// Leaves without a gap between them, for clipped hedges and bushes. `leaves` of the park has gaps, and a hedge made of it showed through.
+const foliage = (a, b, dark, k) => painted(256, 256, (u, v) => { const n = cloud(u, v, 10, k, 4), fine = cloud(u, v, 64, k + 9, 2); return mix(mix(rgb(a), rgb(b), n * 2.4 - 0.7), rgb(dark), 1.5 - fine * 2.6).map((c) => c + (fine - 0.5) * 60); });
 const words = (w, h, back, lines) => fromSvg(w, h, `<rect width="${w}" height="${h}" fill="${back}"/>${lines.map(([x, y, size, color, text, more = ""]) => `<text x="${x}" y="${y}" font-family="DejaVu Sans, Arial, sans-serif" font-weight="700" font-size="${size}" fill="${color}" ${more}>${text}</text>`).join("")}`);
 /** The pictures, by number. A model's file holds only those it shows. */
 const P = { wire: 0, sand: 1, chips: 2, log: 3, hedge: 4, slabs: 5, red: 6, ketteler: 7, clay: 8, grass: 9, strumpf: 10, asphalt: 11, setts: 12, paint: 13 };
 export const pictures = {
   [P.wire]: Object.assign(wires(), { cutout: true }), [P.sand]: loose("#d9c8a2", "#c2ac82", 3, 48), [P.chips]: loose("#a9835a", "#6f5138", 11, 26, 0.3), [P.log]: wood("#b08a62", "#c7a47c", "#7a5a3e"), [P.asphalt]: loose("#969490", "#82807c", 23, 64, 0.4), [P.paint]: loose("#ffffff", "#e6e6e6", 51, 40, 0.3), [P.setts]: paving("#a9a7a0", "#8a8881", 12, 16, { spread: 30 }), [P.clay]: loose("#b9694a", "#a55b40", 41, 60, 0.4),
-  [P.hedge]: Object.assign(leaves("#4d6436", "#6d8449", "#2c3b22", 2, 5)), [P.slabs]: paving("#a7a5a0", "#7d7b76", 6, 10), [P.red]: paving("#a35f4b", "#7e4e40", 6, 12), [P.grass]: loose("#6f8a45", "#8a9c58", 19, 40, 0.5),
+  [P.hedge]: foliage("#4d6436", "#6d8449", "#2c3b22", 2), [P.slabs]: paving("#a7a5a0", "#7d7b76", 6, 10), [P.red]: paving("#a35f4b", "#7e4e40", 6, 12), [P.grass]: loose("#6f8a45", "#8a9c58", 19, 40, 0.5),
   [P.ketteler]: words(1024, 256, "#2f3a44", [[512, 118, 74, "#f2f2ee", "Von-Ketteler-", 'text-anchor="middle"'], [512, 208, 74, "#f2f2ee", "Grundschule", 'text-anchor="middle"']]), [P.strumpf]: words(1024, 160, "#574f4b", [[512, 118, 118, "#f4f2ee", "Langstrümpfe", 'text-anchor="middle"']]),
 };
 const pic = (n, usual, under = DULL, tint = "#ffffff") => [PICTURE, tint, n, usual, under];

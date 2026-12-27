@@ -25,6 +25,8 @@ export function building(east, north, turn) {
   const add = (ring, base, top, wall, { roof, rise = 0, toward, ridge, roofColor = wall, windows = "none" } = {}) => {
     const size = areaOf(ring), [mx, my] = [0, 1].map((k) => ring.reduce((n, p) => n + p[k], 0) / ring.length), grow = size < LEAST ? sqrt(LEAST / size) : 1;
     const section = { outline: ring.map(([x, y]) => spot([mx + (x - mx) * grow, my + (y - my) * grow])), ...(base > 0 && { base: cm(base) }), top: cm(top), wall, roofColor, windows };
+    // Where it starts below zero, for a site that counts its heights from somewhere above the ground. It isn't written to the file.
+    Object.defineProperty(section, "from", { value: base });
     if (roof) Object.assign(section, { roof, roofHeight: min(cm(rise), floor((section.top - (section.base ?? 0)) * 100 + 1e-6) / 100, section.top - (section.base ?? 0)), ...(toward && { slopeToward: bearing(toward) }), ...(ridge && { ridge }) });
     out.push(section);
   };
