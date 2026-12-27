@@ -4,6 +4,7 @@ import { mountCity } from "opencities/engine";
 import { SIGHTS } from "./ziele.js";
 import { search } from "./suche.js";
 import { askCompass, canLocate, follow } from "./ortung.js";
+import { found, toursOf } from "./themen/tours.js";
 import { hinweise as NOTES } from "../korrekturen.json";
 
 const $ = (id) => document.getElementById(id);
@@ -19,7 +20,7 @@ const { id: PLACE, center: CENTER, reach: REACH } = KARTE, WIDE = 111320 * Math.
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches, mouse = matchMedia("(hover: hover) and (pointer: fine)").matches;
 /** Only something that people carry around needs to show where they are. */
 const carried = matchMedia("(pointer: coarse)").matches && canLocate();
-let city = null, me = null, flight = 0, light = 0, bound = null, names = {}, lines = false, buses = false, fields = false, mills = false, plants = false;
+let city = null, me = null, flight = 0, light = 0, bound = null, names = {}, lines = false, buses = false, fields = false, mills = false, plants = false, trails = false;
 
 // Messages.
 let slow = 0;
@@ -41,7 +42,7 @@ const canDraw = () => { try { const gl = document.createElement("canvas").getCon
 
 // What stands there.
 const inform = ({ name, notice, what = "", height, source, link }) => {
-  leaveCrops(); leaveMills(); leavePlants();
+  leaveCrops(); leaveMills(); leavePlants(); tours.close();
   $("info").querySelector("h2").textContent = name;
   $("what").replaceChildren(...(notice ? [make("strong", notice)] : []), what);
   const more = [];
@@ -178,7 +179,7 @@ shine();
 // The bus lines.
 $("lines").onclick = () => { lines = !lines; city?.busLines(lines); $("lines").setAttribute("aria-pressed", lines); };
 /** The buttons for what loads a moment after the city. Nobody needs them while roaming. */
-const showLayers = () => { for (const [id, there] of [["fields", fields], ["wind", mills], ["sun", plants], ["lines", buses]]) $(id).hidden = !there || Boolean(me); };
+const showLayers = () => { for (const [id, there] of [["fields", fields], ["wind", mills], ["sun", plants], ["lines", buses], ["tours", trails]]) $(id).hidden = !there || Boolean(me); };
 
 // The fields and what grows on them.
 const number = (n, digits = 0) => n.toLocaleString("de-DE", { maximumFractionDigits: digits });
@@ -190,7 +191,7 @@ const showCrops = () => {
   $("season").replaceChildren(...SEASONS.map(([key, name]) => { const b = make("button", name, { onclick: () => { city.fields(key); showCrops(); } }); b.setAttribute("aria-pressed", key === season); return b; }));
   $("crops").querySelector("ul").replaceChildren(...(season ? [...sums].sort((a, b) => b[1].area - a[1].area).map(([kind, { area, color }]) => { const li = make("li"), dot = make("i"); dot.style.background = color; li.append(dot, make("span", CROPS[kind]), make("small", `${number(area)} ha`)); return li; }) : []));
   $("info").hidden = true;
-  leaveMills(); leavePlants();
+  leaveMills(); leavePlants(); tours.close();
   $("crops").hidden = false;
   $("fields").setAttribute("aria-expanded", "true");
   hint();
@@ -213,7 +214,7 @@ const showMills = () => {
   $("plan").setAttribute("aria-pressed", planned);
   $("plan").hidden = built.length === all.length;
   $("info").hidden = true;
-  leaveCrops(); dimPlants();
+  leaveCrops(); dimPlants(); tours.dim();
   $("mills").hidden = false;
   $("wind").setAttribute("aria-expanded", "true");
   $("wind").setAttribute("aria-pressed", true);
@@ -251,7 +252,7 @@ const showPlants = () => {
   $("coming").setAttribute("aria-pressed", planned);
   $("coming").hidden = built.length === all.length;
   $("info").hidden = true;
-  leaveCrops(); dimMills();
+  leaveCrops(); dimMills(); tours.dim();
   $("plants").hidden = false;
   $("sun").setAttribute("aria-expanded", "true");
   $("sun").setAttribute("aria-pressed", true);
@@ -279,8 +280,11 @@ const onSolar = (p) => {
   inform({ name: p.ground ? "Solarpark" : "Solaranlage", what: `${powerOf(p.kw)}${p.modules ? ` aus ${number(p.modules)} Modulen` : ""} · ${start}${more}${p.guess ? " · Lage auf dem Dach geschätzt" : ""}` });
 };
 
+// The routes for cycling and walking. They stay on the ground while someone roams, so that people can go along them.
+const tours = toursOf({ button: $("tours"), panel: $("trails"), city: () => city, inform, quiet, hint, others: () => { leaveCrops(); dimMills(); dimPlants(); }, glide: (pose) => { mark(-1); glide(pose); } });
+
 // Search.
-let list = null, hits = [], at = -1, /** What the open list answers. */ answered = null;
+let list = null, routes = null, hits = [], at = -1, /** What the open list answers. */ answered = null;
 const wanted = () => (list ??= import("../orte.json").then(({ default: { orte } }) => orte.map(([name, kind, lat, lon, far]) => ({ name, kind, lat, lon, far })), (error) => { list = null; throw error; }));
 const point = (i) => {
   at = i;
@@ -294,6 +298,7 @@ const look = async () => {
   let all;
   try { all = await wanted(); } catch { return toast("Die Suche konnte nicht geladen werden. Bitte noch einmal versuchen."); }
   if (text !== $("q").value) return;
+  if (trails) all = [...all, ...(routes ??= found(city.trails()))];
   hits = search(all, text);
   const out = OUTSIDE.find((name) => search([{ name, kind: "Ort" }], text).length && text.trim().length > 2);
   const rows = hits.map((h, i) => { const li = make("li", "", { id: `hit-${i}`, onclick: () => choose(h) }); li.setAttribute("role", "option"); li.append(make("b", h.name), make("span", h.kind)); return li; });
@@ -308,6 +313,7 @@ const look = async () => {
 const choose = (h) => {
   clear(); shut(); hint(); mark(-1);
   $("q").value = h.name; $("q").blur();
+  if (h.trail) return tours.visit(h.trail);
   const halt = h.kind === "Haltestelle", note = NOTES.find((n) => n.name === h.name && n.kind === h.kind);
   city.point(halt ? null : [h.lat, h.lon], h.name);
   glide({ at: [h.lat, h.lon], facing: 0, distance: h.far, rise: 0.75, lift: 5 }, () => { if (!halt) return; const all = city.buses(), found = all?.stops.find((s) => s.name === h.name); if (found) all.open({ stop: found.stop }); });
@@ -355,7 +361,7 @@ const roaming = (on) => {
   document.body.classList.toggle("roams", on);
   quiet();
   showLayers();
-  leaveCrops(); dimMills(); dimPlants();
+  leaveCrops(); dimMills(); dimPlants(); tours.close();
 };
 $("go").onclick = async () => {
   stopHere();
@@ -434,8 +440,8 @@ else {
   const first = linked();
   mountCity("#city", {
     place: PLACE, base: "places", label: "3D-Karte von Oelde. Pfeiltasten verschieben, mit Umschalt drehen und neigen, Plus und Minus zoomen.",
-    ownCredit: true, busNote: "Beispielfahrplan, keine Echtzeit", camera: first?.pose, onPick: picked, onField, onTurbine, onSolar, onError: failed, onBuses: () => { buses = true; showLayers(); },
-    onLayer: (layer) => { if (layer === "fields") fields = true; else if (layer === "solar") plants = true; else mills = true; showLayers(); },
+    ownCredit: true, busNote: "Beispielfahrplan, keine Echtzeit", camera: first?.pose, onPick: picked, onField, onTurbine, onSolar, onTrail: tours.onTrail, onError: failed, onBuses: () => { buses = true; showLayers(); },
+    onLayer: (layer) => { if (layer === "fields") fields = true; else if (layer === "solar") plants = true; else if (layer === "trails") trails = true; else mills = true; showLayers(); },
     onReady: (view) => {
       city = window.oelde = view;
       say();
