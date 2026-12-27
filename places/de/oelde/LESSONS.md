@@ -124,3 +124,17 @@
 - **The state's 3D model gives the floor of a house as its lowest ground, which can be a cellar stair.** At Poststraße 6 that was 0.7 m too low. The photo showed it.
 - **Stand where the photographer stood.** Once the spot, direction and lens of a photo are worked out from a few corners of the house, a picture of the finished map from there fits beside the photo, and every wrong height or window shows. It also shows if the spot is right: the eye came out 1.5 to 2 m above the street almost every time.
 - **Check in a new aerial photo that a house still stands.** Three houses from photos of 2021 were gone in 2024.
+
+## The library and its square
+
+`site/scripts/art/oelde-buecherei.mjs` draws the Stadtbücherei and `oelde-buecherei-platz.mjs` the square around it. Run both again after the ground or `scene.json` was made new, one after the other, because both write to `scene.json`. The second one also takes two lamps out of `trees.bin` that the laser scan took for trees, so run it again after the trees are read again.
+
+- **Work in the grid of the house.** x runs along the front, y into the house, and z up from the average ground, all in meters. A photo from above turned the same way reads like a plan, and every window has round numbers. `oelde-buecherei-kit.mjs` turns the grid into the map.
+- **Set up the camera of each photo, then put the drawing beside it.** Six corners of the house are enough for the spot, direction and lens. The same camera then says where a lamp, a pot or a sunshade stands, from the spot where it touches the ground.
+- **Cut the holes for windows a millimeter off each other.** When three holes lie on one line, an edge of a triangle runs through the corner of the next hole, and the sky shines through as a dotted line.
+- **Things on a square stand on a slope.** The terrace falls 2 cm on every meter, so a table drawn at the height of the middle hung 8 cm in the air. Ask for the ground at each thing's own spot, and lay a drain cover as steep as the paving.
+- **Let paving go on below a curb.** Then no gap shows between its stones, and none at its corners.
+- **Paving in arcs needs an even number of rows in its picture.** Every second row is moved by half a stone, so with an odd number a seam of half stones runs through the square.
+- **Look at the file for phones by itself.** It can use pictures that the full one doesn't. The roof was white on phones until each file got the pictures of its own drawing.
+- **A lamp behind glass doesn't glow.** Glass is drawn solid, so give the glass cylinder itself the kind `LAMP`.
+- **Two benches of OpenStreetMap are in the model** and in `skip` of `street-things.json`.

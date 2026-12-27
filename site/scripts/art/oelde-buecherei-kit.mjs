@@ -3,13 +3,15 @@
 // It lies on the map after the outline in OpenStreetMap, and its measures come from the state's 3D mesh and from photos. See oelde-buecherei.mjs.
 import { ShapeUtils, Vector2 } from "three";
 import { cut, ground, model } from "./oelde-park-kit.mjs";
-import { CENTER, KX, KY, parkOf } from "./oelde-park-data.mjs";
+import { CENTER, KX, KY, mapOf, parkOf } from "./oelde-park-data.mjs";
 
 const { PI, abs, ceil, cos, floor, hypot, max, min, sin } = Math;
 const O = [-91.072, -206.4583], EX = [0.940972, 0.334152], EY = [-0.333286, 0.943431];
 /** From the library's grid to meters east and north of the city's center. */
 export const onMap = ([x, y]) => [0, 1].map((j) => O[j] + x * EX[j] + y * EY[j]);
 export const toPark = (p) => parkOf(onMap(p));
+/** The way back, from the park's meters to the grid. */
+export const toGrid = (p) => { const [e, n] = mapOf(p).map((v, j) => v - O[j]); return [e * EX[0] + n * EX[1], e * EY[0] + n * EY[1]]; };
 /** How high the grid's zero is above the map's. */
 export const ZERO = 23.11;
 /** The ground of the map, in the grid's own height. */
@@ -35,6 +37,11 @@ export const roomLook = (kind, middle, share, seed) => [ROOM, `#${[middle * 20, 
 const rightOf = (path, closed) => { const n = path.length, side = (a, b) => { const l = hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[1] - a[1]) / l, (a[0] - b[0]) / l]; }; return path.map((p, i) => { const a = i || closed ? side(path[(i + n - 1) % n], p) : null, b = i < n - 1 || closed ? side(p, path[(i + 1) % n]) : null; if (!a || !b) return a ?? b; const k = 1 + a[0] * b[0] + a[1] * b[1]; return [(a[0] + b[0]) / k, (a[1] + b[1]) / k]; }); };
 /** The same line, moved to its right. */
 export const aside = (path, by, closed) => { const right = rightOf(path, closed); return path.map((p, i) => [p[0] + right[i][0] * by, p[1] + right[i][1] * by]); };
+
+/** Words in a picture. */
+export const text = (x, y, size, color, words, more = "") => `<text x="${x}" y="${y}" font-family="Inter, DejaVu Sans, sans-serif" font-size="${size}" fill="${color}" ${more}>${words}</text>`;
+/** The round letter of the library's sign: a yellow O with darker waves, and a blue bar under it. */
+export const mark = (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})"><defs><clipPath id="o${Math.round(x)}"><path d="M40,0H60C88,0 100,12 100,42V68C100,98 88,110 60,110H40C12,110 0,98 0,68V42C0,12 12,0 40,0Z"/></clipPath></defs><g clip-path="url(#o${Math.round(x)})"><rect width="100" height="110" fill="#ffd500"/><path d="M0,40C35,28 65,62 100,46V110H0Z" fill="#fbb900"/><path d="M0,86C40,60 60,96 100,72V110H0Z" fill="#f39200"/></g><rect x="37" y="24" width="26" height="62" rx="12" fill="#e9ebe9"/><rect x="12" y="122" width="76" height="11" fill="#0067b1"/></g>`;
 
 /** How dark the hollows of a molding are: for both ends of every edge of its profile, from 0.6 to 1. The viewer works out the shade of large things only. `way` says on which side of the profile the air is. */
 const hollows = new Map();

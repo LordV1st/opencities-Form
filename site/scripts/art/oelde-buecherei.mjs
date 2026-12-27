@@ -2,23 +2,21 @@
 // Shape and heights come from the state's 3D mesh and the outline in OpenStreetMap. Windows, moldings, portal and roof are measured in photos:
 // "Oelde - Stadtbücherei - 1", "- 2" and "- Portal" by GeorgDerReisende on Wikimedia Commons (CC0), photos that LordV1st sent in December 2026, and views in the
 // Architektur-Bildarchiv, which were only used to measure. None of them is in this repository, and every picture on the model is drawn by this script.
-// The gable carried a printed collage in 2023 and 2024. It was made to last a few months, and like the figure at the west end it is left out, as in the photos that LordV1st sent.
+// The gable carried a printed collage in 2023 and 2024. It was made to last a few months, and so was the painted figure at the west corner that belongs to it. Both are left out.
 // Run with: node site/scripts/art/oelde-buecherei.mjs, again after the map's ground changes. The square in front is in oelde-buecherei-platz.mjs.
 import { chances, cloud, fromSvg, painted, putOnMap, wood } from "./oelde-park-kit.mjs";
 import { grid, relief, smooth } from "./oelde-rathaus-kit.mjs";
-import { arc, aside, curve, GLASS, groundAt, hollowsOf, LAMP, METAL, mix, out, PAINT, pen, PICTURE, plus, RELIEF, roomLook, ROUGH, scroll, SLATE, SMOOTH, steps, toPark, trim, unit, wall } from "./oelde-buecherei-kit.mjs";
+import { arc, aside, curve, GLASS, groundAt, hollowsOf, LAMP, mark, METAL, mix, out, PAINT, pen, PICTURE, plus, RELIEF, roomLook, ROUGH, scroll, SLATE, SMOOTH, steps, text, toPark, trim, unit, wall } from "./oelde-buecherei-kit.mjs";
 
 const { PI, abs, ceil, cos, floor, hypot, max, min, round, sin, sqrt } = Math;
 
 /* Pictures, all drawn here. */
 const P = { tooled: 0, words: 1, plate: 2, board: 3, badge: 4, poster: 5, step: 6, oak: 7, tiles: 8, plaster: 9, broken: 10, lattice: 11 };
-const rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)), text = (x, y, size, color, words, more = "") => `<text x="${x}" y="${y}" font-family="Inter, DejaVu Sans, sans-serif" font-size="${size}" fill="${color}" ${more}>${words}</text>`;
+const rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
 /** The letters over the door are cut by hand, with a wide A, a tall T and a bar over the A. Each is a few straight or bent cuts on a grid of 10 by 14, and in ALTERA the T and the E share a stem. */
 const CUTS = { A: [8, "M0,14L4,0L8,14M1.6,9H6.4M2.2,0H5.8"], "&": [11, "M0,0H11M3.6,0V14M11,14H6.6V0M6.6,7H10"], U: [7, "M0,0V10A3.5,4 0 0 0 7,10V0"], D: [8, "M0,0V14C11,14 11,0 0,0"], I: [1, "M0.5,0V14"], T: [8, "M0,0H8M4,0V14"], R: [7, "M0,14V0C8,-0.5 8,7.5 0,7M2.5,7L7,14"], E: [6, "M6,0H0V14H6M0,7H4.5"], L: [6, "M0,0V14H6"], P: [7, "M0,14V0C8.5,-0.5 8.5,8 0,7.5"], S: [6, "M6,1.5C3,-1.5 -1,1 1,5C2.5,7.5 6,7.5 6,11C6,15 1,15 0,12"], 1: [3, "M0,3L2.5,0V14"], 8: [6, "M3,0C-1,0 0,6.5 3,6.8C7,7.2 7,14 3,14C-1,14 -1,7.2 3,6.8C6,6.5 7,0 3,0"], 3: [6, "M0,1C3,-1.5 7,2 4,5.5L2.5,6.5C8,6.5 7,14 2.5,14L0,12.5"], " ": [5, ""] };
 const cutIn = (words, x, y, k) => { let at = 0; return [...words].map((c) => { const [wide, d] = CUTS[c], p = `<path transform="translate(${at} 0)" d="${d}"/>`; at += wide + 3; return p; }).join("").replace(/^/, `<g transform="translate(${x} ${y}) scale(${k})" fill="none" stroke-linejoin="round" stroke-linecap="round">`) + "</g>"; };
 const inscription = () => { const both = (dx, dy, color, thick) => `<g transform="translate(${dx} ${dy})" stroke="${color}" stroke-width="${thick}">${cutIn("AUDIATUR", 176, 26, 3.7)}${cutIn("ET", 500, 28, 3.7)}${cutIn("AL&RA", 612, 27, 3.7)}${cutIn("PARS", 842, 28, 3.7)}${cutIn("1831", 503, 92, 2.4)}</g>`; return both(1.4, 1.4, "#ffffff", 0.9) + both(0, 0, "#9c907f", 1.15) + both(-0.5, -0.5, "#6b6154", 0.6); };
-/** The round letter of the library's sign: a yellow O with darker waves, and a blue bar under it. */
-const mark = (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})"><defs><clipPath id="o${round(x)}"><path d="M40,0H60C88,0 100,12 100,42V68C100,98 88,110 60,110H40C12,110 0,98 0,68V42C0,12 12,0 40,0Z"/></clipPath></defs><g clip-path="url(#o${round(x)})"><rect width="100" height="110" fill="#ffd500"/><path d="M0,40C35,28 65,62 100,46V110H0Z" fill="#fbb900"/><path d="M0,86C40,60 60,96 100,72V110H0Z" fill="#f39200"/></g><rect x="37" y="24" width="26" height="62" rx="12" fill="#e9ebe9"/><rect x="12" y="122" width="76" height="11" fill="#0067b1"/></g>`;
 const HOURS = [["Montag", ["Geschlossen"]], ["Dienstag", ["9:00–12:00 Uhr", "14:30–18:00 Uhr"]], ["Mittwoch", ["14:30–18:00 Uhr"]], ["Donnerstag", ["9:00–18:00 Uhr"]], ["Freitag", ["9:00–12:00 Uhr"]], ["Samstag", ["9:00–12:00 Uhr"]]];
 const plate = () => {
   let y = 292;
@@ -100,12 +98,13 @@ function house(w, fine) {
 /** One copy of the plaster covers 1.6 m, and the walls are cut into squares, so that the shade under the eaves ends there. */
 const PLASTER = { size: 1.6, grid: 1.15 };
 function walls(w) {
-  const hole = ({ u, z0, z1, wide = 1.5 }) => [[u - wide / 2 + 0.05, z0 - 0.05], [u + wide / 2 - 0.05, z0 - 0.05], [u + wide / 2 - 0.05, z1 - 0.05], [u - wide / 2 + 0.05, z1 - 0.05]];
+  // Holes end below their frames. Each lies a millimeter off the next, or an edge would run through the corner of another hole and leave a crack.
+  const cut = (list, low = -0.05) => list.map(({ u, z0, z1, wide = 1.5 }, i) => { const e = 0.05 + i * 0.0012, a = u - wide / 2 + e, b = u + wide / 2 - e, foot = z0 + low + 0.05 - e; return [[a, foot], [b, foot], [b, z1 - e], [a, z1 - e]]; });
   const notch = (a, b, top) => [[a, PLINTH], [a, top], [b, top], [b, PLINTH]], gable = (y0, y1, end, door = []) => [[y0, PLINTH], ...door, [y1, PLINTH], [y1, 7.75], [end.y1 - 0.1, end.z - 0.12], [end.y0 + 0.1, end.z - 0.12], [y0, 7.95]], ring = arc(6.336, 11.334, 0.36, 0, 360, 28).slice(1);
-  w.face(WHITE, SOUTH, [[0, PLINTH], [XE, PLINTH], [XE, 7.8], [0, 7.8]], 0, { holes: SOUTHERN.map(hole), ...PLASTER });
-  w.face(WHITE, EAST, gable(0, YE, ends.east, notch(DOOR.u - DOOR.wide / 2 + 0.05, DOOR.u + DOOR.wide / 2 - 0.05, DOOR.z1 - 0.05)), 0, { holes: [...EASTERN.map(hole), ring], ...PLASTER });
-  w.face(AGED, WEST, gable(0, YW, ends.west).map(([y, z]) => [-y, z]), 0, { holes: WESTERN.map(hole), ...PLASTER });
-  w.face(WHITE, NORTH, [[0, 0.3], [XE, 0.3], [XE, 7.8], [0, 7.8]], 0, { holes: [...NORTHERN.map(hole), hole({ ...SIDE, z0: 0.6 })], ...PLASTER });
+  w.face(WHITE, SOUTH, [[0, PLINTH], [XE, PLINTH], [XE, 7.8], [0, 7.8]], 0, { holes: cut(SOUTHERN), ...PLASTER });
+  w.face(WHITE, EAST, gable(0, YE, ends.east, notch(DOOR.u - DOOR.wide / 2 + 0.05, DOOR.u + DOOR.wide / 2 - 0.05, DOOR.z1 - 0.05)), 0, { holes: [...cut(EASTERN), ring], ...PLASTER });
+  w.face(AGED, WEST, gable(0, YW, ends.west).map(([y, z]) => [-y, z]), 0, { holes: cut(WESTERN, 0.075), ...PLASTER });
+  w.face(WHITE, NORTH, [[0, 0.3], [XE, 0.3], [XE, 7.8], [0, 7.8]], 0, { holes: cut([...NORTHERN, { ...SIDE, z0: 0.6 }]), ...PLASTER });
 }
 
 /** A run of painted sandstone blocks, in courses of different heights. The top edge slopes, so that rain runs off. */
