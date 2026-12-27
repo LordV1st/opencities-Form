@@ -6,7 +6,8 @@
 //   node eigene-seite/pruefen.mjs standort  a phone that says where it is and which way it points
 //   node eigene-seite/pruefen.mjs laden     a phone that asks which charging stations are free, with answers that stay the same
 //   node eigene-seite/pruefen.mjs saeulen [ionity,rathaus] [30] [6] [night]   only takes a picture of charging stations up close, one of each make if
-//                                           none are named, from so many degrees beside their front and so many meters away
+//                                           none are named, from so many degrees beside their front and so many meters away. With "seite" instead
+//                                           of the degrees, only the first post of each, from where the page looks at it
 //   node eigene-seite/pruefen.mjs baeume [folder]   only takes the same pictures of trees every time and counts what is drawn, to
 //                                           compare two versions. The folder is a finished page, if not the newest one
 //   node eigene-seite/pruefen.mjs zoom [folder]     only takes 40 pictures on the way closer to the park, to see whether trees jump.
@@ -240,13 +241,13 @@ if (what === "saeulen") {
   // One free point after a taken one, so both lights are to be seen.
   const data = Object.fromEntries(stations.flatMap((s) => s.posts.flatMap((p) => p.points)).filter((p) => p.live).map((p, i) => [p.live, { said: i % 2 ? "busy" : "free", at: now }]));
   await page.route("**/live/*", (r) => r.fulfill({ json: { at: now, now, next: 60, keep: 600, failed: false, data } }));
-  const wanted = stations.flatMap((s) => s.posts.map((post, i) => ({ id: s.id, post, i }))).filter(({ id, post }) => { if (named && named !== "alle") return named.split(",").includes(id); const look = `${post.model}-${post.look}`; return !made.has(look) && made.add(look); });
+  const wanted = stations.flatMap((s) => s.posts.map((post, i) => ({ id: s.id, post, i }))).filter(({ id, post }) => { if (named && named !== "alle") return named.split(",").includes(id); const look = `${post.model}-${post.look}`; return !made.has(look) && made.add(look); }).filter(({ i }) => beside !== "seite" || !i);
   await page.goto(`${home}/#blick=51.8262,8.1420,20,300,0.55,10`);
   await page.waitForFunction(() => window.oelde && !document.querySelector("#charge").hidden, null, { timeout: 240_000 });
   await page.evaluate(() => { document.querySelector("#charge").click(); for (const id of ["bar", "find", "tools", "layers", "low", "hint", "plugs", "info"]) document.getElementById(id).hidden = true; });
   await page.evaluate((t) => window.oelde.time(t), time);
   for (const { id, post, i } of wanted) {
-    await page.evaluate(([at, facing, distance]) => { const city = window.oelde, tall = city.charging().all.length && 1.1; city.setCamera({ at, facing, distance, rise: 0.12, lift: city.knoll(at) + tall }); }, [post.at, (post.facing - Number(beside) + 540) % 360, Number(away)]);
+    await page.evaluate(([at, facing, distance]) => { const city = window.oelde, tall = city.charging().all.length && 1.1; city.setCamera({ at, facing, distance, rise: 0.12, lift: city.knoll(at) + tall }); }, [post.at, (beside === "seite" ? (stations.find((s) => s.id === id).view ?? post.facing - 28) + 180 : post.facing - Number(beside) + 540) % 360, Number(away)]);
     await wait(3500);
     await shot(`${id}${i ? `-${i + 1}` : ""}`);
   }

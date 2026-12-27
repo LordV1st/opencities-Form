@@ -66,7 +66,7 @@ export function charging({ $, make, put, monthOf, city, from, alone, inform, qui
     const { posts: [{ at, facing }], view = facing - 28 } = all().find((s) => s.id === id);
     if (!seen.includes(id)) seen.push(id);
     // On a phone the card covers the lower half, so the post stands above the middle.
-    glide({ at, facing: (view + 180) % 360, distance: 9, rise: 0.22, lift: city().knoll(at) + (innerWidth < 640 ? -0.4 : 0.9) });
+    glide({ at, facing: (view + 180) % 360, distance: 7, rise: 0.22, lift: city().knoll(at) + (innerWidth < 640 ? -0.3 : 0.9) });
     mark(-1);
     city().charging({ choose: id });
   };

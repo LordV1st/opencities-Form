@@ -5,9 +5,9 @@ const is = (part: number) => `abs(vPart - ${part.toFixed(1)}) < 0.5`;
 /** A post. `aSays` holds the state of up to four of its points, and `aHow` how many there are, 1 when chosen, and how much of it shows. */
 export const postVertex = /* glsl */ `
   attribute vec3 aColor; attribute float aPart; attribute vec4 aSays; attribute vec3 aHow;
-  varying vec3 vColor; varying vec3 vOut; varying vec3 vWorld; varying vec2 vUv; varying float vPart; varying float vDist; flat varying vec4 vSays; flat varying vec3 vHow;
+  varying vec3 vColor; varying vec3 vOut; varying vec3 vWorld; varying vec2 vUv; varying float vPart; varying float vDist; varying vec3 vOwn; flat varying vec4 vSays; flat varying vec3 vHow;
   void main() {
-    vColor = aColor; vPart = aPart; vUv = uv; vSays = aSays; vHow = aHow;
+    vOwn = position; vColor = aColor; vPart = aPart; vUv = uv; vSays = aSays; vHow = aHow;
     vec4 world = instanceMatrix * vec4(position, 1.0);
     vWorld = world.xyz; vOut = mat3(instanceMatrix) * normal;
     vec4 mv = viewMatrix * world;
@@ -15,7 +15,7 @@ export const postVertex = /* glsl */ `
   }`;
 export const postFragment = /* glsl */ `
   uniform vec3 uSun, uBeam, uShade, uHorizon; uniform float uNight, uStorm, uSnow, uFar; uniform sampler2D uWords;
-  varying vec3 vColor; varying vec3 vOut; varying vec3 vWorld; varying vec2 vUv; varying float vPart; varying float vDist; flat varying vec4 vSays; flat varying vec3 vHow;
+  varying vec3 vColor; varying vec3 vOut; varying vec3 vWorld; varying vec2 vUv; varying float vPart; varying float vDist; varying vec3 vOwn; flat varying vec4 vSays; flat varying vec3 vHow;
   ${colors}
   void main() {
     if (vHow.z < 0.99 && fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453) > vHow.z) discard;
@@ -42,7 +42,8 @@ export const postFragment = /* glsl */ `
       if (${is(PART.print)}) { float a = texture2D(uWords, vUv).a; whole = clamp((a - 0.5) / max(fwidth(a), 0.02) + 0.5, 0.0, 1.0) * (1.0 - smoothstep(70.0, 90.0, vDist)); if (whole < 0.2) discard; }
       c *= light + uNight * vec3(0.22, 0.17, 0.10);
     }
-    c = mix(c, vec3(1.0, 0.80, 0.26) * (0.55 + 0.45 * light), vHow.y * 0.35 * step(vPart, 0.5));
+    // The chosen one stands on gold, and keeps the colors of its make.
+    c = mix(c, vec3(1.0, 0.76, 0.12) * (0.55 + 0.45 * light), vHow.y * 0.9 * step(vOwn.y, 0.052) * step(length(vOwn.xz), 1.1));
     c = mix(c, vec3(0.90, 0.92, 0.95) * light, uSnow * 0.8 * smoothstep(0.6, 0.9, n.y));
     gl_FragColor = vec4(mix(c, uHorizon, smoothstep(uFar * 0.32, uFar * 1.25, vDist)), whole);
   }`;
