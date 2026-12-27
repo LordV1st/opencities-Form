@@ -73,7 +73,7 @@ test("while people look at the turbines, a dot over each one takes the tap from 
   camera.position.set(first.x, high, first.z + 9000); camera.lookAt(first.x, high, first.z); camera.updateMatrixWorld();
   assert.equal(tap()?.dot, undefined, "no dot without the layer"); assert.equal(t.on, false);
   t.show(true); for (let i = 0; i < 20; i++) t.step(0.1); assert.equal(t.on, true); assert.equal(tap()?.id, all[0].id); assert.equal(tap().dot, true);
-  t.show(false); for (let i = 0; i < 40; i++) t.step(0.1); assert.equal(tap()?.dot, undefined); t.dispose();
+  t.choose(all[0].id); t.show(false); assert.equal(t.chosen, null, "it is let go with the layer"); for (let i = 0; i < 40; i++) t.step(0.1); assert.equal(tap()?.dot, undefined); t.dispose();
 });
 
 test("the check names what is wrong with a place's turbines", () => {
