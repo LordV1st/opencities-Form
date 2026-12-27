@@ -337,8 +337,10 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
   }
   await rest();
 
-  const past = data.beyond && data.hills ? buildBeyond(data.beyond, data.hills, ground, look.wild ?? look.green, sun, coastal, faded) : null;
-  if (past) scene.add(past.mesh);
+  // Mountains are the point of a park, so they come with it. The haze hides the fields around a city until people zoom out, so those wait.
+  let past: ReturnType<typeof buildBeyond> | null = null, later: (() => void) | null = null;
+  const surround = () => { if (data.beyond && data.hills) scene.add((past = buildBeyond(data.beyond, data.hills, ground, look.wild ?? look.green, sun, coastal, faded)).mesh); };
+  if (!data.beyond?.plain) surround();
   if (data.falls?.length) scene.add(buildFalls(data.falls, ground, sun, time, scale));
 
   const colors = (list: string[]) => ({ value: list.map((c) => new THREE.Color(c)) });
@@ -566,7 +568,8 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
       hills?.draw(renderer, detail.small);
       await rest();
       detail.load(renderer, done, rest);
-      if (!data.beyond?.bare) past?.load(`${extras.base}/beyond${detail.small ? "-small" : ""}.webp`, done);
+      const photo = () => { if (!data.beyond?.bare) past?.load(`${extras.base}/beyond${detail.small ? "-small" : ""}.webp`, done); };
+      if (data.beyond?.plain) later = () => { surround(); photo(); }; else photo();
     },
     /** Leaves out the buildings that the haze hides anyway, which a headset has no time for. Without an eye, all of them are drawn again. */
     clip(eye: THREE.Vector3 | null, far = Infinity) {
@@ -592,6 +595,11 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
       }
       traffic.follow(eye, target, distance, worn > 0);
       rails?.follow(distance, eye);
+      if (data.beyond?.plain) {
+        const near = uFar.value * 1.25 > data.hills!.half - Math.max(Math.abs(eye.x), Math.abs(eye.z));
+        if (near) { later?.(); later = null; }
+        if (past) past.mesh.visible = near;
+      }
     },
     terrainStatus: () => hills?.status() ?? null,
     /** Adds the tracks and trains of a place that has them. They come after the first view, in a file of their own. */

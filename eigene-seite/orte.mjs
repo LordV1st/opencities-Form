@@ -46,10 +46,10 @@ const towns = places.filter((p) => ["town", "village"].includes(p.tags.place)).m
 const near = (at) => towns.reduce((a, b) => (apart(a.at, at) < apart(b.at, at) ? a : b)).name;
 
 // A street is drawn in many pieces. Pieces of one name that are far apart are different streets, such as the main streets of two villages.
-const named = new Map();
-for (const w of ways) { const line = w.geometry.map((p) => [p.lat, p.lon]).filter(inside); if (line.length) named.set(w.tags.name, [...(named.get(w.tags.name) ?? []), line]); }
+const pieces = new Map();
+for (const w of ways) { const line = w.geometry.map((p) => [p.lat, p.lon]).filter(inside); if (line.length) pieces.set(w.tags.name, [...(pieces.get(w.tags.name) ?? []), line]); }
 const streets = [];
-for (const [name, lines] of named) {
+for (const [name, lines] of pieces) {
   const groups = [];
   for (const line of lines) {
     const touching = groups.filter((g) => g.some((l) => l.some((a) => line.some((b) => apart(a, b) < 350))));
@@ -71,9 +71,8 @@ const add = (name, kind, at, far) => { if (at && inside(at) && !found.some((f) =
 const PLACES = { town: "Stadt", village: "Ort", hamlet: "Ortsteil", suburb: "Ortsteil", locality: "Flur" };
 for (const p of places) add(p.tags.name, PLACES[p.tags.place], middle(p), p.tags.place === "town" ? 1400 : p.tags.place === "village" ? 800 : 500);
 // A place with a notice stays in the list, even once the map has dropped it. It comes first, so its own kind counts.
-for (const n of notes) add(n.name, n.kind, n.at, 190);
+for (const n of [...notes, ...named]) add(n.name, n.kind, n.at, 190);
 for (const m of moved) add(m.now, m.kind, m.at, 190);
-for (const n of named) add(n.name, n.kind, n.at, 190);
 // The map has the town hall without a name. People look for it all the same.
 for (const e of sites) { if (moved.some((m) => m.building === e.type[0] + e.id)) continue; if (!e.tags.name) e.tags.name = `Rathaus ${near(middle(e))}`; const kind = Object.entries(PUBLIC).map(([k, v]) => v[e.tags[k]]).find(Boolean); add(e.tags.name, kind, middle(e), 190); }
 // The map draws these without the name that stands on their signs.
