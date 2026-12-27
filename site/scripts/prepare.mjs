@@ -120,7 +120,7 @@ for (const [id, folder] of source) {
   }
   const baseText = JSON.stringify(base), hash = createHash("sha256");
   // Pages still open from before a new version read `base`. Everyone else reads the smaller copy.
-  const files = [["base", baseText], ...(stream ? [] : [["base-packed", JSON.stringify(pack(base))]]), ...spots.flatMap((spot) => {
+  const files = [["base", baseText], ...(stream ? [] : [["base-packed", JSON.stringify(pack(base, Boolean(place.draws)))]]), ...spots.flatMap((spot) => {
     const text = JSON.stringify(rows.get(spot.key));
     if (stream) { spot.integrity = integrity(text); return [[spot.key, text]]; }
     // Pages still open from before a new version read the first file. The second is kept only where it is clearly smaller.

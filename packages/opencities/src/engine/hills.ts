@@ -39,15 +39,15 @@ export function groundOf(hills?: Hills): Ground {
 }
 
 /** The highest ground on the map, in meters. */
-export const highestOf = (hills?: Hills) => hills ? heightsOf(hills).reduce((a, b) => Math.max(a, b), 0) : 0;
+export const highestOf = (hills?: Hills) => hills ? heightsOf(hills).reduce((a, b) => (b > a ? b : a), 0) : 0;
 
 const kept = new WeakMap<Hills, Float32Array>();
 function heightsOf(hills: Hills) {
   let up = kept.get(hills);
   if (!up) {
-    up = new Float32Array(hills.steps.length);
-    let sum = 0;
-    hills.steps.forEach((s, i) => (up![i] = (sum += s) / 10));
+    const { steps } = hills;
+    up = new Float32Array(steps.length);
+    for (let i = 0, sum = 0; i < up.length; i++) up[i] = (sum += steps[i]) / 10;
     kept.set(hills, up);
   }
   return up;
@@ -106,15 +106,15 @@ export function paintFlat(renderer: THREE.WebGLRenderer, paint: Paint, [west, no
 }
 
 /** The hills, wearing the map's own colors until the photos arrive. `paint` holds the flat layers in the order they are painted. */
-export function buildHills(hills: Hills, paint: Paint, uniforms: Record<string, THREE.IUniform>, cliffs = false, country = false, stream = false, rock?: string, box?: number[]) {
+export function buildHills(hills: Hills, paint: Paint, uniforms: Record<string, THREE.IUniform>, cliffs = false, country = false, stream = false, rock?: string, wide = false) {
   const { half, across } = hills, grid = terrainGrid(hills, heightsOf(hills), hills.fine && finerFor(hills));
   const map = { value: null as THREE.Texture | null };
   const material = new THREE.ShaderMaterial({ defines: { PHOTO: 1, HILLS: 1, ...(uniforms.uPhotoAtlas && { STREAMED_SCENERY: 1 }), ...(uniforms.uSharpWide && { SHARP_GROUND: (uniforms.uSharpWide.value as number[]).length }), ...(cliffs && { CLIFFS: 1 }), ...(country && { COUNTRY: 1 }), ...(rock && { ROCK: 1 }), ...(hasSand(paint) && { SAND: 1 }), ...(uniforms.uFestive && { FESTIVE: 1 }), ...(hills.level && { LEVEL: 1 }) }, vertexShader: terrainVertex, fragmentShader: terrainFragment, uniforms: { ...uniforms, uPaint: map, uWaterColor: { value: new THREE.Color(LIGHT.water) }, uSandColor: { value: new THREE.Color(LIGHT.sand) }, uHalf: { value: half }, ...(rock && { uRock: { value: new THREE.Color(rock) } }) }, side: THREE.DoubleSide });
   if (hills.tunnels) portals(material, hills.tunnels);
   const below = hills.pits?.length ? pitsOf(hills, hills.pits, material) : null;
-  const patches = stream && across > PATCH_CELLS + 1 ? terrainPatches(hills, grid, groundOf(hills), material) : null;
-  const mesh = patches?.mesh ?? (box ? terrainChunks(hills, grid, groundOf(hills), material, box) : new THREE.Mesh(grid.exact({ x0: 0, z0: 0, x1: across - 1, z1: across - 1 }), material));
-  if (!patches && !box) {
+  const patches = stream && across > PATCH_CELLS + 1 ? terrainPatches(hills, grid, groundOf(hills), material) : wide ? terrainChunks(hills, grid, groundOf(hills), material) : null;
+  const mesh = patches?.mesh ?? new THREE.Mesh(grid.exact({ x0: 0, z0: 0, x1: across - 1, z1: across - 1 }), material);
+  if (!patches) {
     mesh.renderOrder = 5;
     mesh.frustumCulled = false;
   }
@@ -128,6 +128,8 @@ export function buildHills(hills: Hills, paint: Paint, uniforms: Record<string, 
     /** What the ground is painted with. The banks of streams wear it too. */
     material,
     follow: patches?.follow,
+    /** Whether finer ground is still to come. */
+    growing: () => Boolean(patches?.status().pending),
     status: () => patches?.status() ?? null,
     /** Paints the land, parks and streets into one picture, once. Where nothing is painted, the sea shows. */
     draw(renderer: THREE.WebGLRenderer, small: boolean) {
@@ -141,7 +143,6 @@ export function buildHills(hills: Hills, paint: Paint, uniforms: Record<string, 
       if (closed) return;
       closed = true;
       patches?.dispose();
-      if (box) mesh.children.forEach((c) => (c as THREE.Mesh).geometry.dispose());
       below?.geometry.dispose();
       below?.material.dispose();
       target?.dispose();

@@ -1,6 +1,7 @@
 // Ground heights and aerial photos from free public services.
 import { writeFileSync } from "node:fs";
 import sharp from "sharp";
+import { between } from "../engine/heights.ts";
 import { bareGround, levelWater } from "./bare.mjs";
 import { BAVARIA_PHOTO } from "./bavaria.mjs";
 import { SAO_PAULO_PHOTO } from "./cbers.mjs";
@@ -62,10 +63,8 @@ export async function tiled([lat0, lon0], half, across, z = 13) {
 export const worldHeights = (center, half, across, { us = false } = {}) => (us ? surveyed : tiled)(center, half, across);
 
 /** Heights as whole decimeters above `low`, each written as the change from the one before it. */
-export function stepsOf(up, low) {
-  let before = 0;
-  return Array.from(up, (v) => { const d = Math.round((v - low) * 10), s = d - before; before = d; return s; });
-}
+export const stepsOf = (up, low) => changesOf(tenths(up, low));
+const tenths = (up, low) => Array.from(up, (v) => Math.round((v - low) * 10)), changesOf = (list) => list.map((v, k) => v - (k ? list[k - 1] : 0));
 
 /** The most heights along one side of the grid. A wide map spaces them further apart, because twice as wide would take four times the memory. */
 const ALONG = 841;
@@ -89,15 +88,10 @@ export function raisePeaks(up, across, half, [lat0, lon0], peaks) {
   return Array.from(up, (v, k) => v + rise[k]);
 }
 
-/** Keeps only every fourth height where a place draws nothing but the ground, and goes straight from one to the next. Seen from far away it looks the same, and it takes a tenth of the room. */
+/** Keeps only every fourth height where a place draws nothing but the ground, and goes straight from one to the next. Seen from far away it looks the same, and the viewer loads only the kept ones (`packHeights`). `up` are whole numbers, as they are written. */
 export function smoothOutside(up, across, half, on) {
-  const cell = (2 * half) / (across - 1), EVERY = 4, last = across - 1;
-  return up.map((v, k) => {
-    const i = k % across, j = Math.floor(k / across);
-    if (on([i * cell - half, half - j * cell])) return v;
-    const a = i - (i % EVERY), b = j - (j % EVERY), c = Math.min(last, a + EVERY), d = Math.min(last, b + EVERY), u = c > a ? (i - a) / (c - a) : 0, w = d > b ? (j - b) / (d - b) : 0;
-    return (up[b * across + a] * (1 - u) + up[b * across + c] * u) * (1 - w) + (up[d * across + a] * (1 - u) + up[d * across + c] * u) * w;
-  });
+  const cell = (2 * half) / (across - 1);
+  return up.map((v, k) => { const i = k % across, j = Math.floor(k / across); return on([i * cell - half, half - j * cell]) ? v : between(up, across, i, j); });
 }
 
 /** Real ground heights on a square grid. `known` gives the bare ground where a city publishes it: null over water, and undefined where the world's heights should stay. It is also told the world's height, to blend the two. Flat places return null, which draws sharper streets, with the heights in `flat`, so the map can still say how high it is. `keep` keeps low hills, such as Mumbai's island; `forceFlat` levels a wide coastal plain whose coarse heights would blur the streets. With `survey`, the US survey is asked first. `peaks` are summits with a recorded height, for the world's heights only, unless `raise` is on. `level` says that the lowest ground is one even level, which is then drawn as sharply as a flat map. `settle` puts a few surveyed levels into the grid. `draws` says which part of the square is drawn (`drawnIn`), and only that part keeps every height. `zero` is the elevation that counts as 0, instead of the lowest ground. */
@@ -113,10 +107,9 @@ export async function hillsFor(center, half, step = 32, { draws = null, zero, su
   if (peaks.length && !sharpest && (!known || raise)) up = raisePeaks(up, across, half, center, peaks);
   if (settle) up = settle(up, across, half, center);
   up = Array.from(up, (v) => Math.max(v, -5));
-  if (draws) up = smoothOutside(up, across, half, draws.on);
   const sorted = [...up].sort((a, b) => a - b), low = zero ?? sorted[0], relief = sorted[Math.floor(up.length * 0.98)] - sorted[Math.floor(up.length * 0.02)];
   if (forceFlat || (relief < 25 && !keep)) return { hills: null, relief, flat: { up, half, across } };
-  return { relief, survey: sharpest, hills: { half, across, low: Math.round(low * 10) / 10, ...(level && { level }), steps: stepsOf(up, low) } };
+  return { relief, survey: sharpest, hills: { half, across, low: Math.round(low * 10) / 10, ...(level && { level }), steps: draws ? changesOf(smoothOutside(tenths(up, low), across, half, draws.on)) : stepsOf(up, low) } };
 }
 
 /** Sinks the coarse country around a map wherever the coastline says there is sea, because those heights blur the shore. `onLand` takes half meters, and gives null where it can't tell. */

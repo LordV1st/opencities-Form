@@ -7,6 +7,7 @@ import { drawnIn, onlyDrawn } from "../src/builder/drawn.mjs";
 import { checkDraws } from "../src/check.mjs";
 import { METERS } from "../src/builder/geo.mjs";
 import { smoothOutside } from "../src/builder/ground.mjs";
+import { packHeights, unpackHeights } from "../src/engine/heights.ts";
 import { along } from "../src/engine/border-line.ts";
 
 const center = [50, 8], kx = METERS * Math.cos((50 * Math.PI) / 180), at = ([x, y]) => [50 + y / METERS, 8 + x / kx];
@@ -54,5 +55,12 @@ test("where only the photo is drawn, the ground is simpler, and the rest stays a
   const across = 17, up = Array.from({ length: across * across }, (_, k) => (k * 7919) % 23), kept = ([x]) => x <= 0, out = smoothOutside(up, across, 80, kept);
   for (let k = 0; k < up.length; k++) { const i = k % across, j = Math.floor(k / across); if (i <= 8 || (i % 4 === 0 && j % 4 === 0)) assert.equal(out[k], up[k]); }
   const at = (i, j) => out[j * across + i];
-  assert.ok(Math.abs(at(10, 4) - (at(8, 4) + at(12, 4)) / 2) < 1e-9, "halfway between two heights it is halfway up");
+  assert.equal(at(10, 4), Math.round((at(8, 4) + at(12, 4)) / 2), "halfway between two heights it is halfway up");
+  // The viewer gets every height back from fewer numbers, also on a grid whose last squares are narrower.
+  for (const wide of [17, 19]) {
+    const hill = Array.from({ length: wide * wide }, (_, k) => Math.round(400 * Math.sin((k % wide) / 5) * Math.cos(Math.floor(k / wide) / 7))), steps = smoothOutside(hill, wide, 80, ([x, y]) => x < -10 && y > 5).map((v, k, list) => v - (k ? list[k - 1] : 0) + 0), small = packHeights(steps, wide);
+    assert.deepEqual(unpackHeights(JSON.parse(JSON.stringify(small)), wide), steps);
+    assert.ok(small.text.length < steps.length * 0.7 && small.even.includes("1") && small.even.includes("0"));
+  }
+  assert.equal(packHeights([0, 9000, 0, 0], 2), null, "a cliff of 900 meters stays as it is");
 });

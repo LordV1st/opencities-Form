@@ -1,11 +1,12 @@
 import type { SceneData } from "./build.ts";
+import { packHeights, type SmallHeights, unpackHeights } from "./heights.ts";
 import type { Rows, Spot } from "./squares.ts";
 
 /** Lists of outlines and lines, and how many numbers each row has before its first corner. */
 const LISTS = { green: 0, fields: 1, water: 0, roads: 1 } as const;
 type Name = keyof typeof LISTS;
-/** A map whose corners in these lists are written as changes from the one before. */
-export type Packed<T> = T & { packed?: Name[] };
+/** A map whose corners in these lists are written as changes from the one before. `heights` are those of its ground, where they are written smaller too. */
+export type Packed<T> = T & { packed?: Name[]; heights?: SmallHeights };
 
 const walk = (rows: number[][], from: number, back: boolean) => {
   let x = 0, y = 0;
@@ -18,8 +19,8 @@ const walk = (rows: number[][], from: number, back: boolean) => {
   });
 };
 
-/** Writes corners as changes from the one before, across the whole list. The numbers are the same after unpacking, and compress to about half. A list with anything but whole numbers stays as it is. */
-export function pack<T extends Partial<Pick<SceneData, Name>>>(data: T): Packed<T> {
+/** Writes corners as changes from the one before, across the whole list. The numbers are the same after unpacking, and compress to about half. A list with anything but whole numbers stays as it is. `ground` writes the heights of the ground smaller as well. Pages with an older viewer can't read those, so only a place that needs it asks for it. */
+export function pack<T extends Partial<Pick<SceneData, Name | "hills">>>(data: T, ground = false): Packed<T> {
   const out: Packed<T> = { ...data }, done: Name[] = [];
   for (const name of Object.keys(LISTS) as Name[]) {
     const rows = data[name] as number[][] | undefined, from = LISTS[name];
@@ -28,13 +29,16 @@ export function pack<T extends Partial<Pick<SceneData, Name>>>(data: T): Packed<
     done.push(name);
   }
   if (done.length) out.packed = done;
+  const { hills } = data, heights = ground && done.length && hills ? packHeights(hills.steps, hills.across) : null;
+  if (hills && heights) Object.assign(out, { hills: { ...hills, steps: [] }, heights });
   return out;
 }
 
 /** The map as it was before `pack`. */
-export function unpack<T extends Partial<Pick<SceneData, Name>>>(data: Packed<T>): T {
+export function unpack<T extends Partial<Pick<SceneData, Name | "hills">>>(data: Packed<T>): T {
   if (!data?.packed) return data;
-  const { packed, ...rest } = data, out = rest as unknown as T;
+  const { packed, heights, ...rest } = data, out = rest as unknown as T;
+  if (heights && out.hills) out.hills = { ...out.hills, steps: unpackHeights(heights, out.hills.across) };
   for (const name of packed) if (name in LISTS) (out as Record<Name, unknown>)[name] = walk(data[name] as number[][], LISTS[name], true);
   return out;
 }
