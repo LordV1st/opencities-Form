@@ -7,7 +7,7 @@ import { closed, correct, listed, moved, notes, renamed } from "./korrigieren.mj
 import { dayOf, inWords } from "./seite/bau.js";
 import { LISTS } from "./seite/listen.js";
 import { placesOf } from "./seite/orte.js";
-import { search } from "./seite/suche.js";
+import { PLAIN, search } from "./seite/suche.js";
 import { charge } from "./seite/themen/charge.js";
 import { SIGHTS } from "./seite/ziele.js";
 
@@ -75,6 +75,17 @@ test("people find what they need by its kind", () => {
   assert.equal(best("Stromtankstelle")[0], charging);
   for (const text of ["Rat", "Rathaus"]) assert.equal(best(text)[0].name, "Rathaus Oelde", "a list came before the town hall");
   assert.equal(best("Park").find((p) => p.kind !== "Liste" && p.kind !== "Schwimmbad").kind, "Park", "car parks came before parks");
+});
+
+test("places of the same name can be told apart", () => {
+  const seen = new Set();
+  for (const p of all) {
+    if (PLAIN.test(p.kind)) continue;
+    const words = `${p.name} | ${p.label ?? p.kind}`;
+    assert.ok(!seen.has(words), words); seen.add(words);
+  }
+  assert.deepEqual(search(all, "Toilette Vier-Jahreszeiten-Park").map((p) => p.name).sort(), ["Toilette Vier-Jahreszeiten-Park (Nord)", "Toilette Vier-Jahreszeiten-Park (Süd)"]);
+  assert.ok(all.find((p) => p.name === "Toilette Vier-Jahreszeiten-Park (Nord)").lat > all.find((p) => p.name === "Toilette Vier-Jahreszeiten-Park (Süd)").lat);
 });
 
 test("a container for glass is found for clothes too, and car parks that are open to all come before their neighbors", () => {
