@@ -433,7 +433,7 @@ What we learned:
 
 ## Lamps, benches, signs and parking lots
 
-`npm run things -- places/de/oelde --extract map.osm.pbf` writes `street-things.json` and `parking.json`. `places/de/oelde` is the example: 1,710 lamps, 145 benches, 340 signs and 280 lots, with 139 rows of painted lines. Only Germany so far, because the command draws German road signs. The viewer loads the files after the city, and `engine/street-things.ts` draws only what is within 260 meters of the spot people look at, and lamps within 520.
+`npm run things -- places/de/oelde --extract map.osm.pbf` writes `street-things.json` and `parking.json`. `places/de/oelde` is the example: 1,710 lamps, 145 benches, 340 signs and 280 lots, with 554 painted lines in 75 rows. Only Germany so far, because the command draws German road signs. The viewer loads the files after the city, and `engine/street-things.ts` draws only what is within 260 meters of the spot people look at, and lamps within 520.
 
 What we learned:
 
@@ -442,7 +442,8 @@ What we learned:
 - **A sign seldom says where it looks.** Without `direction`, it stands on the right of those it speaks to, so its side of the street gives the way. A sign that is a point of the street itself, where nothing gives its side, is left out. So is one that `engine/street-signs.ts` can't draw yet.
 - **Rules can stand in for the map,** where they have no exceptions worth naming. Every way into a German roundabout has "give way" below the blue arrows, and every zebra crossing has its sign on both sides. We compared ten roundabouts with the aerial photo.
 - **Shadows give the heights of lamps.** On a sunny aerial photo, the thin shadow of a lamp is as long as its height divided by the tangent of the sun's height. 470 were clear enough, without those that came out below 2.5 meters, and stand in `lamp-heights.json`. The others take the middle height of their kind of street.
-- **A scan for parking lines finds mostly other things.** Of 1,352 rows of even stripes in the photo, 139 were left after looking at each one: the others were shadows of trees, roof edges, crosswalks and rows of cars. Keep only white lines, and look at every row. They are kept as `rows` in `parking.json` when the command runs again. The viewer paints them over the photo, and once more around someone who walks, in `engine/floors.ts`.
+- **A scan for parking lines finds mostly other things.** Of 1,352 rows of even stripes in the photo, 139 were real parking lots after looking at each one: the others were shadows of trees, roof edges, crosswalks and rows of cars. Look at every row. They are kept as `rows` in `parking.json` when the command runs again.
+- **Paint only the part of a line that the photo shows.** Drawn at full length, lines ran over the parked cars and shone in the shade. So each one is kept only where it is brighter than what lies on both sides and has open asphalt beside it, for at least a meter. That left 554 pieces in 75 rows, about a quarter of the length. The viewer paints them over the photo, and once more around someone who walks, in `engine/floors.ts`.
 - **Leave out what is already drawn.** `skip` in `street-things.json` names the things that a landmark model, the station or a bus stop has, each with the reason.
 - **What is estimated:** how lamps, benches, bins and boards look, and which way a bench faces where the map doesn't say. It then looks at the nearest path.
 
