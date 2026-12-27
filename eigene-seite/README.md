@@ -51,7 +51,7 @@ Impressum und Datenschutzhinweis sind sorgfältig vorbereitete Entwürfe und kei
 
 1. Die scharfen Bodenkacheln müssen unter `.cache/ground/de/oelde/` liegen. Sie sind zu groß für git. Wie sie entstehen, steht in `BUILDING.md` unter „Sharp ground“.
 2. `npm run prepare-data -w site`
-3. Bei neuen Straßen oder Haltestellen: `node eigene-seite/orte.mjs <Kartenauszug>.osm.pbf`. Das schreibt `orte.json`, die Liste für die Suche. Wer nur `korrekturen.json` ändert, ändert `orte.json` von Hand mit, die Tests vergleichen beide.
+3. Bei neuen Straßen oder Haltestellen: `node eigene-seite/orte.mjs <Kartenauszug>.osm.pbf`. Das schreibt `orte.json`, die Liste für die Suche, und wendet `korrekturen.json` an. Danach den Befehl also auch laufen lassen, wenn sich nur dort etwas ändert. Die Tests vergleichen beide.
 4. `node eigene-seite/bauen.mjs`
 5. `node eigene-seite/pruefen.mjs handy`, danach dasselbe mit `quer`, `computer`, `standort` und `laden`. Der Befehl benutzt die Seite wie ein Besucher, macht Bilder und meldet Fehler, fremde Server, gespeicherte Daten und zu kleine Knöpfe.
 6. Sieht die Innenstadt anders aus: `node eigene-seite/pruefen.mjs vorschau` und noch einmal bauen. Das erneuert das Bild, das beim Laden und bei geteilten Links erscheint.
@@ -76,14 +76,16 @@ Was sich laufend ändert, holt nicht der Browser beim Anbieter, sondern ein klei
 | `seite/index.html`, `karte.js`, `karte.css` | Die Karte mit Menü, Suche, Knöpfen, Hilfe und Spaziergang |
 | `seite/blatt.js` | Das eine Blatt, in dem alles zu lesen ist: am Handy unten über der Karte, am Computer links. Es kennt den Weg zurück |
 | `seite/themen.js`, `themen/` | Die Themen, die sich über die Karte legen lassen, eine Datei je Thema. Siehe „Ein neues Thema“ |
-| `seite/listen.js` | Welche Arten von Orten eine eigene Liste haben, etwa „Apotheken“ |
+| `orte.json`, `orte.mjs` | Was die Suche findet: `[Name, Art, Breite, Länge, Abstand der Kamera]`, dahinter freiwillig `{ "until": letzter Tag, "info": Satz auf der Karte, "also": weitere Arten, etwa Altkleider }`. Dinge ohne eigenen Namen, etwa Briefkästen und Spielplätze, heißen nach ihrer Straße. Welche Arten dazugehören, steht in `THINGS`. Parkplätze fehlen, wenn OpenStreetMap sie privat oder nur für Kunden nennt oder wenn dort nichts dazu steht und sie klein sind oder in einem Gewerbegebiet liegen. Private Leute stehen in `PRIVATE` und kommen nie hinein |
+| `seite/orte.js` | Macht daraus die Einträge der Seite, sagt, in welchem Ort etwas liegt, und lässt weg, was inzwischen geschlossen ist |
+| `seite/listen.js` | Welche Arten von Orten eine eigene Liste haben, etwa „Apotheken“. Jede Art aus `orte.json` braucht eine |
 | `seite/ziele.js` | Die Ziele in der Liste, ihre Gruppe und ihr Blickwinkel |
-| `korrekturen.json` | Was auf der Karte nicht mehr stimmt: `geschlossen` nimmt ein Geschäft aus der Suche und sein Schild aus der Karte, `umbenannt` gibt ihm seinen neuen Namen, `umgezogen` nimmt einem Haus den alten Namen und zeigt in der Suche das neue, `neu` gibt einem nachgebauten Haus, das OpenStreetMap noch nicht kennt, Namen und Anschrift, damit es sich antippen und mit `kind` und `at` in der Suche finden lässt, `hinweise` zeigt einen Hinweis an einem Gebäude und in der Suche. `korrigieren.mjs` wendet die Datei an. Jeder Eintrag braucht eine Quelle und das Datum. Sagt OpenStreetMap es auch, kann er wieder weg |
+| `korrekturen.json` | Was auf der Karte nicht mehr stimmt: `geschlossen` nimmt ein Geschäft aus der Suche und sein Schild aus der Karte. Mit `until`, dem letzten Tag, geschieht das von selbst am Tag danach, und bis dahin steht der Tag auf der Karte des Geschäfts. `umbenannt` gibt einem Geschäft, einem Gebäude oder einem anderen Ort seinen richtigen Namen (`name` ist leer, wenn die Karte keinen hat), `umgezogen` nimmt einem Haus den alten Namen und zeigt in der Suche das neue, `neu` gibt einem nachgebauten Haus, das OpenStreetMap noch nicht kennt, Namen und Anschrift, damit es sich antippen und mit `kind` und `at` in der Suche finden lässt, `hinweise` zeigt einen Hinweis an einem Gebäude und in der Suche. `korrigieren.mjs` wendet die Datei an. Jeder Eintrag braucht eine Quelle und das Datum. Sagt OpenStreetMap es auch, kann er wieder weg |
 | `baualter.json`, `baualter.mjs` | Alter der Wohnhäuser je 100-m-Feld aus dem Zensus 2022. Der Befehl schreibt die Datei neu, wie steht oben im Skript. Er nimmt auch die Felder in Oelde und bis 500 m um die Stadtgrenze mit, die erst eine Karte mit größerem `reach` zeigt. Die Daten gehören nur zu dieser Seite, OpenCities selbst zeigt keine solchen Angaben |
 | `seite/alter.js` | Welche Zeit einem Feld die Farbe gibt, und die Farben selbst |
 | `haeuser.mjs` | Nimmt nachgebauten Häusern, die nur nach ihrer Adresse heißen, den Namen. Auf der Seite heißen sie „Haus“, wie es der Datenschutzhinweis verspricht |
 | `nachgebaut.mjs` | Sagt nach den Quellen eines Gebäudes, ob es nach Fotos oder nur nach amtlichen Daten und Luftbildern nachgebaut ist. So passen Infokarte und Quellenseite zusammen |
-| `seite/suche.js` | Wie die Suche Namen vergleicht |
+| `seite/suche.js` | Wie die Suche Namen vergleicht, und wie sie Arten findet, auch zusammen mit einem Ort |
 | `seite/laden.js` | Macht aus den Meldungen der Ladesäulen Sätze |
 | `seite/live.js` | Fragt die Live-Daten ab, solange jemand sie ansieht |
 | `live/` | Das Programm bei Cloudflare und seine Quellen, siehe „Live-Daten“ |

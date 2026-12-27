@@ -434,7 +434,20 @@ await wait(1000);
 expect(await page.evaluate(() => !document.querySelector("#page strong")), "The notice of the hospital stays on the next building");
 const { shops: signs } = await page.evaluate(async () => (await fetch("./places/de/oelde/street.json")).json());
 expect(signs.length > 100 && !signs.some((s) => gone.some((g) => g.id === s.id)), "A shop that closed still has its sign");
-expect(renamed.every((r) => signs.find((s) => s.id === r.id)?.name === r.now), "A shop has its old name on its sign");
+expect(renamed.every((r) => (signs.find((s) => s.id === r.id)?.name ?? r.now) === r.now), "A shop has its old name on its sign");
+// A house with a typing mistake in its name on the map has the right one on its card.
+await page.evaluate(() => window.oelde.select("w380278166"));
+await page.waitForFunction(() => document.querySelector("#title").textContent === "Zum Burggrafen", null, { timeout: 10_000 }).catch(() => expect(false, "The hotel Zum Burggrafen still has the wrong name"));
+// What people need is found by what it is, also in one of the villages.
+for (const [text, kind, picture] of [["Tankstelle", "Tankstelle", "tankstelle"], ["Zahnarzt Stromberg", "Zahnarzt, Stromberg", "zahnarzt"], ["Parkplatz Eickhoff", "Parkplatz", "parkplatz"]]) {
+  await page.fill("#q", text);
+  await page.waitForFunction((k) => [...document.querySelectorAll("#hits li span")].some((s) => s.textContent === k), kind, { timeout: 10_000 }).catch(() => expect(false, `The search for "${text}" finds no ${kind}`));
+  await shot(`${picture}-suche`);
+  await page.evaluate((k) => [...document.querySelectorAll("#hits li")].find((li) => li.querySelector("span")?.textContent === k)?.click(), kind);
+  await wait(5000);
+  await shot(picture);
+  expect(await page.evaluate((k) => document.querySelector("#sheet.card:not([hidden]) #page .what")?.textContent.startsWith(k), kind), `The card of "${text}" doesn't say what it is`);
+}
 for (const { building, now } of moved) {
   await page.evaluate((id) => window.oelde.select(id), building);
   await wait(2000);
