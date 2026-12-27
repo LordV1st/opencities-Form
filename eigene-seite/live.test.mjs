@@ -26,6 +26,20 @@ test("the provider is asked once for everyone, until the answer is old", async (
   assert.equal((await at(1e12 + 60_000)).data.value, 2);
 });
 
+test("while the provider thinks about it, others get the last answer", async () => {
+  let done;
+  const { asked, at } = service((n) => n), slow = { every: 60, keep: 600, load: () => new Promise((r) => { done = r; }) }, keep = kept(), ask = (now, load) => answer(from("/live/a"), { sources: { a: { ...slow, ...(load && { load }) } }, keep, now }).then((r) => r.json());
+  await at(1e12); assert.equal(asked.length, 1);
+  assert.equal((await ask(1e12, async () => 1)).data, 1);
+  const first = ask(1e12 + 61_000);
+  await settle();
+  const second = await ask(1e12 + 62_000, () => assert.fail("asked twice"));
+  assert.deepEqual([second.data, second.at, second.next, second.failed], [1, 1e12, 19, false]);
+  done(2);
+  assert.equal((await first).data, 2);
+  assert.equal((await ask(1e12 + 63_000, () => assert.fail("asked again"))).data, 2);
+});
+
 test("nothing about a visitor reaches the provider", async () => {
   const { asked, at } = service(() => 1);
   await at(1e12, from("/live/a?me=1", { headers: { "CF-Connecting-IP": "203.0.113.7", "X-Real-IP": "203.0.113.7", Cookie: "a=b", Referer: "https://example.org/#blick", "User-Agent": "A phone", "Accept-Language": "de" } }));

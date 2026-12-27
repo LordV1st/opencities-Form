@@ -4,6 +4,9 @@
 //   node eigene-seite/pruefen.mjs quer      a phone held sideways
 //   node eigene-seite/pruefen.mjs computer
 //   node eigene-seite/pruefen.mjs standort  a phone that says where it is and which way it points
+//   node eigene-seite/pruefen.mjs saeulen [ionity,rathaus] [30] [6] [night]   only takes a picture of charging stations up close, one of each make if
+//                                           none are named, from so many degrees beside their front and so many meters away. With "seite" instead
+//                                           of the degrees, only the first post of each, from where the page looks at it
 //   node eigene-seite/pruefen.mjs laden     a phone that asks which charging stations are free, with answers that stay the same
 //   node eigene-seite/pruefen.mjs wetter    the map in made-up weather: gray, half cloudy, clear, rain, snow, fog and without an answer.
 //                                           Names behind it take only those, such as regen,nebel, and jetzt as the last one takes the real weather. GERAET=handy does it on a phone, and
@@ -16,7 +19,8 @@
 //                                           without a graphics card
 //   node eigene-seite/pruefen.mjs vorschau  only takes the picture that waits behind the map and stands on shared links
 //   node eigene-seite/pruefen.mjs blick 51.8279,8.1458,0,260,0.9,5 kreisel    one view, as in a shared link, with a name for the picture
-//   node eigene-seite/pruefen.mjs blick 51.8279,8.1458,0,260,0.9,5 kreisel ohne    the same without the painted streets. With "fuss", someone walks there, with "nacht" it is dark, with "grenze" the city's border shows, "tippen" taps in the middle until a card opens, and "13:10" holds the clock there, for a picture with buses
+//   node eigene-seite/pruefen.mjs blick 51.8279,8.1458,0,260,0.9,5 kreisel ohne    the same without the painted streets. With "fuss", someone walks there and looks along the street, "dreh=90" turns them to the right and "geh=20" lets them walk for 20 seconds, with "nacht" it is dark, with "grenze" the city's border shows, "tippen" taps in the middle until a card opens, and "13:10" holds the clock there, for a picture with buses
+// SEITE=vorher takes another finished page beside the newest one, to compare the two.
 // Pictures land in .cache/eigene-seite/bilder, twice as sharp with SCHARF=2. Without a graphics card, each run takes some minutes.
 import { mkdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -27,10 +31,11 @@ import { serve } from "./zeigen.mjs";
 
 const { chromium } = (() => { const need = createRequire(import.meta.url); try { return need("playwright"); } catch { return need("playwright-core"); } })();
 const root = join(dirname(fileURLToPath(import.meta.url)), ".."), pictures = join(root, ".cache/eigene-seite/bilder"), what = process.argv[2] ?? "handy";
-const PORTS = { wetter: 5510 + (process.pid % 200), standort: 4110, laden: 4109, zoom: 4515 + (process.pid % 200), handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, tempo: 4314, baeume: 4115 + (process.pid % 200), blick: 4800 + (process.pid % 700) }, port = PORTS[what], home = `http://localhost:${port}`;
-const SCREENS = { wetter: { viewport: { width: 1200, height: 750 } }, standort: { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }, laden: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, zoom: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, handy: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } }, tempo: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }, blick: { viewport: { width: 1200, height: 750 } } };
+const PORTS = { saeulen: 5600 + (process.pid % 300), wetter: 5510 + (process.pid % 200), standort: 4110, laden: 4109, zoom: 4515 + (process.pid % 200), handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, tempo: 4314, baeume: 4115 + (process.pid % 200), blick: 4800 + (process.pid % 700) }, port = PORTS[what], home = `http://localhost:${port}`;
+const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
+const SCREENS = { saeulen: { viewport: { width: 480, height: 560 } }, wetter: { viewport: { width: 1200, height: 750 } }, standort: { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }, laden: PHONE, zoom: PHONE, handy: PHONE, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } }, tempo: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }, blick: { viewport: { width: 1200, height: 750 } } };
 mkdirSync(pictures, { recursive: true });
-const server = await serve(join(root, ".cache/eigene-seite", what === "tempo" ? "vergleich" : ["baeume", "zoom"].includes(what) && process.argv[3] ? process.argv[3] : "oelde"), port), wrong = [];
+const server = await serve(join(root, ".cache/eigene-seite", what === "tempo" ? "vergleich" : ["baeume", "zoom"].includes(what) && process.argv[3] ? process.argv[3] : process.env.SEITE ?? "oelde"), port), wrong = [];
 const browser = await chromium.launch({ ...(process.env.CHANNEL && { channel: process.env.CHANNEL }), args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 const context = await browser.newContext({ ...SCREENS[process.env.GERAET ?? what], deviceScaleFactor: Number(process.env.SCHARF ?? (what === "zoom" ? 2 : 1)), locale: "de-DE", timezoneId: "Europe/Berlin",
   // Without movement, a new sky is there at once instead of after minutes.
@@ -43,6 +48,10 @@ page.on("pageerror", (e) => wrong.push(`error: ${e.message}`));
 const shot = async (name) => { await page.screenshot({ path: join(pictures, `${what}-${name}.png`), timeout: 120_000 }); console.log(`${((performance.now() - start) / 1000).toFixed(0)} s: ${name}, ${(loaded / 1048576).toFixed(1)} MB so far`); };
 const start = performance.now(), wait = (ms) => page.waitForTimeout(ms), expect = (ok, text) => { if (!ok) wrong.push(text); };
 const press = (id) => page.evaluate((s) => document.querySelector(s).click(), id);
+/** Takes everything off the map that lies over it, for a picture of the map alone. */
+const bare = () => page.evaluate(() => { for (const id of ["menu", "over", "tools", "hint", "sheet"]) document.getElementById(id).hidden = true; });
+/** Says what went wrong, of what counts, and ends. */
+const finish = async (counts = () => true) => { await browser.close(); server.close(); const list = [...new Set(wrong.filter(counts))]; console.log(`\n${list.join("\n") || "Nothing wrong."}`); process.exit(list.length ? 1 : 0); };
 /** Switches a theme on, the way people do it. */
 const theme = async (name) => {
   await press("#t-themen");
@@ -88,10 +97,28 @@ if (what === "wetter") {
     await shot("schoen");
     await page.evaluate(() => document.querySelector("#page .pair button").click());
   }
+  await finish();
+}
+
+if (what === "saeulen") {
+  const { stations } = JSON.parse(readFileSync(join(root, "places/de/oelde/charging.json"), "utf8")), [, , , named, beside = "28", away = "5", time = "afternoon"] = process.argv, made = new Set(), now = Date.now();
+  // One free point after a taken one, so both lights are to be seen.
+  const data = Object.fromEntries(stations.flatMap((s) => s.posts.flatMap((p) => p.points)).filter((p) => p.live).map((p, i) => [p.live, { said: i % 2 ? "busy" : "free", at: now }]));
+  await page.route("**/live/*", (r) => r.fulfill({ json: { at: now, now, next: 60, keep: 600, failed: false, data } }));
+  const wanted = stations.flatMap((s) => s.posts.map((post, i) => ({ id: s.id, post, i }))).filter(({ id, post }) => { if (named && named !== "alle") return named.split(",").includes(id); const look = `${post.model}-${post.look}`; return !made.has(look) && made.add(look); }).filter(({ i }) => beside !== "seite" || !i);
+  await page.goto(`${home}/#blick=51.8262,8.1420,20,300,0.55,10`);
+  await page.waitForFunction(() => window.oelde?.charging(), null, { timeout: 240_000 });
+  await theme("Ladesäulen");
+  await page.evaluate(() => { for (const el of document.querySelectorAll("body > *")) if (!el.querySelector("canvas")) el.style.display = "none"; });
+  await page.evaluate((t) => window.oelde.time(t), time);
+  for (const { id, post, i } of wanted) {
+    await page.evaluate(([at, facing, distance]) => { const city = window.oelde, tall = city.charging().all.length && 1.1; city.setCamera({ at, facing, distance, rise: 0.12, lift: city.knoll(at) + tall }); }, [post.at, (beside === "seite" ? (stations.find((s) => s.id === id).view ?? post.facing - 28) + 180 : post.facing - Number(beside) + 540) % 360, Number(away)]);
+    await wait(3500);
+    await shot(`${id}${i ? `-${i + 1}` : ""}`);
+  }
   console.log([...new Set(wrong)].join("\n") || "Nothing wrong.");
   process.exit(wrong.length ? 1 : 0);
 }
-
 if (what === "laden") {
   // Everything is free, apart from the town hall, where all is taken, and Miele, which says nothing.
   const { stations } = JSON.parse(readFileSync(join(root, "places/de/oelde/charging.json"), "utf8")), now = Date.now(), asked = [];
@@ -140,15 +167,27 @@ if (what === "laden") {
   expect(await page.evaluate(() => { const c = window.oelde.charging(); return !c.on && !c.chosen && /^Wind/.test(document.querySelector("#title").textContent); }), "The charging stations stay when the wind turbines take their place");
   await wait(7000);
   expect(asked.length === many, "The page goes on asking for live data that nobody sees");
-  await browser.close();
-  console.log(wrong.length ? `\n${[...new Set(wrong)].join("\n")}` : "\nNothing wrong.");
-  process.exit(wrong.length ? 1 : 0);
+  // Without a theme, the card of a station asks too, until people go somewhere else in the menu or put the weather away that they opened on top of it.
+  await press("#chips .on button + button");
+  for (const away of [async () => press("#t-mehr"), async () => { await press("#weather"); await wait(500); await press("#close"); }]) {
+    await page.evaluate(() => window.oelde.charging({ choose: "rathaus" }));
+    await wait(2500);
+    const before = asked.length;
+    expect(/^Ladesäule Rathaus/m.test(await card()) && before > many, `Without a theme, a charging station shows ${await card()} after ${before - many} more questions`);
+    await away();
+    await wait(1500);
+    const after = asked.length;
+    await wait(5000);
+    expect(asked.length === after && !(await page.evaluate(() => window.oelde.charging().chosen)), "A charging station stays chosen, or asks for live data, after its card is gone");
+    if (await card()) await press("#close");
+  }
+  await finish();
 }
 
 if (what === "vorschau") {
   await page.goto(home);
   await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
-  await page.evaluate(() => { for (const id of ["menu", "over", "tools", "hint", "sheet"]) document.getElementById(id).hidden = true; });
+  await bare();
   // Trees come last. In a small window they are there within seconds, even without a graphics card.
   await page.setViewportSize({ width: 400, height: 250 });
   await wait(25_000);
@@ -169,8 +208,7 @@ if (what === "tempo") {
   await press("#tempo button");
   await wait(3000);
   await shot("karte");
-  console.log([...new Set(wrong)].join("\n") || "Nothing wrong.");
-  process.exit(wrong.length ? 1 : 0);
+  await finish();
 }
 
 if (what === "baeume") {
@@ -186,7 +224,7 @@ if (what === "baeume") {
     if (page.url() === "about:blank") {
       await page.goto(`${home}/#blick=${camera.join(",")}`);
       await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
-      await page.evaluate(() => { for (const id of ["menu", "over", "tools", "hint", "sheet"]) document.getElementById(id).hidden = true; });
+      await bare();
     }
     await page.evaluate(([lat, lon, facing, distance, rise, lift]) => window.oelde.setCamera({ at: [lat, lon], facing, distance, rise, lift }), camera);
     await page.evaluate((time) => window.oelde.time(time), { abend: "sunset", nacht: "night" }[view] ?? "afternoon");
@@ -203,8 +241,7 @@ if (what === "baeume") {
     console.log(`${view}: ${(count.triangles / 1e6).toFixed(2)} million triangles in ${Math.round(count.calls)} calls${count.close === undefined ? "" : `, ${count.close} trees with leaves`}`);
     await page.screenshot({ path: join(pictures, `baeume-${view}-${name}.png`), timeout: 120_000 });
   }
-  console.log([...new Set(wrong)].join("\n") || "Nothing wrong.");
-  process.exit(wrong.length ? 1 : 0);
+  await finish();
 }
 
 if (what === "zoom") {
@@ -213,14 +250,13 @@ if (what === "zoom") {
   mkdirSync(into, { recursive: true });
   await page.goto(`${home}/#blick=51.8188,8.1424,125,230,0.35,8`);
   await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
-  await page.evaluate(() => { for (const id of ["menu", "over", "tools", "hint", "sheet"]) document.getElementById(id).hidden = true; });
+  await bare();
   await wait(9000);
   for (let i = Number(process.env.AB ?? 0); i < Number(process.env.BIS ?? 40); i++) {
     await page.evaluate(async (view) => { window.oelde.setCamera(view); for (let n = 0; n < 3; n++) await new Promise(requestAnimationFrame); }, at(i));
     await page.screenshot({ path: join(into, `${String(i).padStart(2, "0")}.png`), timeout: 120_000 });
   }
-  console.log([...new Set(wrong)].join("\n") || "Nothing wrong.");
-  process.exit(wrong.length ? 1 : 0);
+  await finish();
 }
 
 if (what === "blick") {
@@ -230,7 +266,7 @@ if (what === "blick") {
   if (clock) await page.clock.setFixedTime(new Date(`2027-01-12T${clock}:00+01:00`));
   await page.goto(`${home}/#blick=${at}`);
   await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
-  await page.evaluate(() => { for (const id of ["head", "over", "tools", "menu"]) document.getElementById(id).hidden = true; });
+  await bare();
   if (more.includes("nacht")) await page.evaluate(() => window.oelde.time("night"));
   if (more.includes("grenze")) await page.evaluate(() => window.oelde.border({ on: true }));
   // The list of what is still to come is empty at first, and whenever the view has just moved.
@@ -240,6 +276,14 @@ if (what === "blick") {
     await press("#go");
     await page.waitForFunction(() => document.body.classList.contains("roams"), null, { timeout: 240_000 });
     await wait(6000);
+    // Each step in its order. Turning is a drag of 200 pixels for each radian, in parts that fit on a phone.
+    for (const [, what, much] of more.map((m) => m.match(/^(dreh|geh)=(-?\d+)$/)).filter(Boolean)) {
+      const { width, height } = page.viewportSize(), far = (much * Math.PI * 200) / 180, parts = Math.ceil(Math.abs(far) / (width * 0.6));
+      if (what === "geh") { await page.keyboard.down("ArrowUp"); await wait(much * 1000); await page.keyboard.up("ArrowUp"); }
+      else for (let i = 0; i < parts; i++) { const x = far / parts / 2; await page.mouse.move(width / 2 - x, height * 0.35); await page.mouse.down(); await page.mouse.move(width / 2 + x, height * 0.35, { steps: 4 }); await page.mouse.up(); }
+      await wait(4000);
+    }
+    await wait(5000);
   }
   if (more.includes("tippen")) {
     await page.evaluate(() => { for (let y = 0.3; y > -0.7 && !document.querySelector("#sheet.card:not([hidden])"); y -= 0.02) window.oelde.tap(0, y); });
@@ -247,9 +291,7 @@ if (what === "blick") {
   }
   await page.screenshot({ path: join(pictures, `${[name, ...more].join("-").replace(":", "")}.png`), timeout: 120_000 });
   // Without the streets, that one file is missing on purpose.
-  const real = wrong.filter((w) => !(more.includes("ohne") && w.includes("paving.json")));
-  if (real.length) console.error(real.join("\n"));
-  process.exit(real.length ? 1 : 0);
+  await finish((w) => !(more.includes("ohne") && w.includes("paving.json")));
 }
 
 if (what === "standort") {
@@ -339,9 +381,7 @@ if (what === "standort") {
   await shot("klein");
   const stored = await page.evaluate(() => localStorage.length + sessionStorage.length + document.cookie.length);
   expect(!stored, "keeps something on the device");
-  await browser.close();
-  console.log(wrong.length ? `\n${[...new Set(wrong)].join("\n")}` : "\nNothing wrong.");
-  process.exit(wrong.length ? 1 : 0);
+  await finish();
 }
 
 // The other pages, and nothing wider than the screen.
@@ -621,7 +661,4 @@ for (const way of await page.evaluate(() => [...document.querySelectorAll("#ways
 expect(await page.evaluate(() => ["#menu", "#chips", "#sheet", "#tools"].every((id) => !document.querySelector(id).offsetParent)), "The menu of the map stays while someone roams");
 const kept = await page.evaluate(async () => ({ cookies: document.cookie, local: localStorage.length, session: sessionStorage.length, databases: (await indexedDB.databases()).length }));
 expect(!kept.cookies && !kept.local && !kept.session && !kept.databases && !(await context.cookies()).length, `keeps something on the device: ${JSON.stringify(kept)}`);
-await browser.close();
-server.close();
-console.log(wrong.length ? `\n${[...new Set(wrong)].join("\n")}` : "\nNothing wrong.");
-process.exit(wrong.length ? 1 : 0);
+await finish();

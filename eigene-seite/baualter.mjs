@@ -5,6 +5,7 @@ import { createReadStream, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
+import { europe } from "../packages/opencities/src/builder/copernicus.mjs";
 import { cornersOf } from "./seite/alter.js";
 
 const here = dirname(fileURLToPath(import.meta.url)), folder = process.argv[2];
@@ -14,14 +15,7 @@ const place = (name) => JSON.parse(readFileSync(join(here, "../places/de/oelde",
 const FULL = 6000, REACH = 9000, BESIDE = 500;
 
 // The squares lie on the map of Europe for statistics, ETRS89-LAEA (EPSG:3035), which is turned by about 1.5 degrees here.
-const RAD = Math.PI / 180, A = 6378137, F = 1 / 298.257222101, E2 = F * (2 - F), E = Math.sqrt(E2);
-const q = (lat) => { const s = Math.sin(lat); return (1 - E2) * (s / (1 - E2 * s * s) - Math.log((1 - E * s) / (1 + E * s)) / (2 * E)); };
-const LAT0 = 52 * RAD, LON0 = 10 * RAD, QP = q(Math.PI / 2), RQ = A * Math.sqrt(QP / 2), B0 = Math.asin(q(LAT0) / QP), D = (A * Math.cos(LAT0)) / Math.sqrt(1 - E2 * Math.sin(LAT0) ** 2) / (RQ * Math.cos(B0));
-/** Meters east and north on that map. */
-const toEurope = ([lat, lon]) => {
-  const b = Math.asin(q(lat * RAD) / QP), l = lon * RAD - LON0, k = RQ * Math.sqrt(2 / (1 + Math.sin(B0) * Math.sin(b) + Math.cos(B0) * Math.cos(b) * Math.cos(l)));
-  return [4321000 + k * D * Math.cos(b) * Math.sin(l), 3210000 + (k / D) * (Math.cos(B0) * Math.sin(b) - Math.sin(B0) * Math.cos(b) * Math.cos(l))];
-};
+const toEurope = ([lat, lon]) => europe(lat, lon);
 const flat = rings.map((ring) => ring.map(toEurope));
 /** Whether a spot on that map is in the city or beside its border. */
 const inCity = (x, y) => {
@@ -44,7 +38,7 @@ const fromEurope = ([x, y]) => {
 };
 
 const CLASSES = ["Vor1919", "a1919bis1949", "a1950bis1959", "a1960bis1969", "a1970bis1979", "a1980bis1989", "a1990bis1999", "a2000bis2009", "a2010bis2015", "a2016undspaeter"];
-const lines = createInterface({ input: createReadStream(join(folder, "Zensus2022_Baujahr_JZ_100m-Gitter.csv"), "utf8") }), wide = 111320 * Math.cos(center[0] * RAD), [midX, midY] = toEurope(center);
+const lines = createInterface({ input: createReadStream(join(folder, "Zensus2022_Baujahr_JZ_100m-Gitter.csv"), "utf8") }), wide = 111320 * Math.cos(center[0] * Math.PI / 180), [midX, midY] = toEurope(center);
 // Corners count from a corner of the grid near the middle of the map.
 const origin = [Math.floor(midX / 100) * 100, Math.floor(midY / 100) * 100], cells = [];
 let head = null;

@@ -6,7 +6,7 @@ import { gunzipSync } from "node:zlib";
 import { ringsOf } from "./areas.mjs";
 import { drawnIn } from "./drawn.mjs";
 import { readExtract } from "./extract.mjs";
-import { area, METERS, simplify } from "./geo.mjs";
+import { area, inside, METERS, simplify } from "./geo.mjs";
 import { edgeLines, paintAlong, photoOf, ZEBRA } from "./markings.mjs";
 
 /** The kinds of ways, from the ones painted first to the ones on top. The viewer has a color for each. */
@@ -269,10 +269,9 @@ function inTowns(plots, roads) {
   const middles = roads.filter((w) => w.kind > 2).flatMap((w) => w.line.slice(1).map((b, i) => { const a = w.line[i]; return { at: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], much: Math.hypot(b[0] - a[0], b[1] - a[1]) * (inTown(w.tags) ? 1 : -1) }; }));
   return plots.map(([outer]) => {
     const xs = outer.map(([x]) => x), ys = outer.map(([, y]) => y), [west, east, south, north] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-    return Number(middles.reduce((n, { at, much }) => n + (at[0] > west && at[0] < east && at[1] > south && at[1] < north && within(at, outer) ? much : 0), 0) > 0);
+    return Number(middles.reduce((n, { at, much }) => n + (at[0] > west && at[0] < east && at[1] > south && at[1] < north && inside(at, outer) ? much : 0), 0) > 0);
   });
 }
-const within = ([x, y], ring) => { let is = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [ax, ay] = ring[i], [bx, by] = ring[j]; if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) is = !is; } return is; };
 
 /** Whether a line along a road is usual at `off` meters to the right of its middle: between two lanes, on the edges of a country road and around a roundabout. */
 export function usualLine({ tags: t, wide }, off) {
@@ -283,7 +282,7 @@ export function usualLine({ tags: t, wide }, off) {
   return false;
 }
 
-const deltas = (line) => { let [x, y] = [0, 0]; return line.flatMap((p) => { const [a, b] = p.map((v) => Math.round(v * 10)), d = [a - x, b - y]; [x, y] = [a, b]; return d; }); };
+export const deltas = (line) => { let [x, y] = [0, 0]; return line.flatMap((p) => { const [a, b] = p.map((v) => Math.round(v * 10)), d = [a - x, b - y]; [x, y] = [a, b]; return d; }); };
 
 /** Reads what the sharp photos in `tiles` show on every road that can have lines, and at the `unclear` crossings of all of them. */
 async function readPaint(roads, tiles, unclear) {

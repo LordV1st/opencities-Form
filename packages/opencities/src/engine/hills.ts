@@ -5,11 +5,13 @@ import { CLEARANCE, openings, WALL_HALF, type Tunnel } from "./tunnel.ts";
 import { cornersOf } from "./corners.ts";
 import { picture } from "./detail.ts";
 import { type Fine, finerOf } from "./fine.ts";
+import type { Relief } from "./relief.ts";
+import { reliefPatches } from "./relief-patches.ts";
 import { beyondFragment, LIGHT, terrainFragment, terrainVertex } from "./shaders.ts";
 import { PATCH_CELLS, terrainChunks, terrainGrid, terrainPatches } from "./terrain.ts";
 
 /** Real ground heights on a square grid, in decimeters above the sea. Each number is the change from the one before it, row by row from the north, which keeps the file small. */
-export type Hills = { /** The elevation that counts as 0, where it isn't the sea. */ low?: number; /** The lowest ground is one even level, so it is drawn as sharply as a flat map, and only what rises above it is painted on the slopes. */ level?: boolean; half: number; across: number; steps: number[]; /** Finer ground in some of the squares. */ fine?: Fine; /** Roads that run through a hill. */ tunnels?: Tunnel[]; /** Squares and stairs below the street. */ pits?: Pit[] };
+export type Hills = { /** The elevation that counts as 0, where it isn't the sea. */ low?: number; /** The lowest ground is one even level, so it is drawn as sharply as a flat map, and only what rises above it is painted on the slopes. */ level?: boolean; half: number; across: number; steps: number[]; /** Finer ground in some of the squares. */ fine?: Fine; /** Finer heights for the whole map, from relief.json. They hold those of `fine` too. */ relief?: Relief; /** Roads that run through a hill. */ tunnels?: Tunnel[]; /** Squares and stairs below the street. */ pits?: Pit[] };
 /** Coarse heights around the hills, which leave a hole for them: `ring` is how many squares wide it is on each side. */
 export type Beyond = Hills & { ring: number; /** It has no photo of its own. */ bare?: boolean };
 /** A raised road, or a bridge cable when it is under 2 meters wide: width, then east, north and up for each point, in half meters. */
@@ -21,6 +23,7 @@ const FLAT: Ground = () => 0;
 
 export function groundOf(hills?: Hills): Ground {
   if (!hills) return FLAT;
+  if (hills.relief) return hills.pits?.length ? sunk(hills.relief.ground, hills.pits) : hills.relief.ground;
   const { half, across } = hills, up = heightsOf(hills), cell = (2 * half) / (across - 1), finer = hills.fine ? finerFor(hills) : null, n = hills.fine?.across ?? 1;
   /** Two flat triangles in a square, the same ones the ground is drawn with, so nothing floats or sinks. */
   const flat = (list: Float32Array, at: number, row: number, u: number, v: number) => {
@@ -43,6 +46,7 @@ export const highestOf = (hills?: Hills) => hills ? heightsOf(hills).reduce((a, 
 
 const kept = new WeakMap<Hills, Float32Array>();
 function heightsOf(hills: Hills) {
+  if (hills.relief) return hills.relief.up;
   let up = kept.get(hills);
   if (!up) {
     const { steps } = hills;
@@ -65,6 +69,13 @@ export function footing(ground: Ground, ring: THREE.Vector2[]) {
   if (ground === FLAT) return { foot: 0, rise: 0 };
   const under = ring.map((p) => ground(p.x, -p.y)), foot = Math.min(...under);
   return { foot, rise: under.reduce((a, b) => a + b, 0) / under.length - foot };
+}
+
+/** How the ground leans around a spot, to the east and to the south, from eight heights on a circle. A ditch or a wall beside the spot hardly tips it over. */
+export function leanOf(ground: Ground, x: number, z: number, reach: number): [number, number] {
+  let east = 0, south = 0;
+  for (let i = 0; i < 8; i++) { const c = Math.cos((i * Math.PI) / 4), s = Math.sin((i * Math.PI) / 4), h = ground(x + c * reach, z + s * reach) / (4 * reach); east += h * c; south += h * s; }
+  return [east, south];
 }
 
 /** Flat layers in the order they are painted. One that is `over` keeps to the land. */
@@ -106,13 +117,13 @@ export function paintFlat(renderer: THREE.WebGLRenderer, paint: Paint, [west, no
 }
 
 /** The hills, wearing the map's own colors until the photos arrive. `paint` holds the flat layers in the order they are painted. */
-export function buildHills(hills: Hills, paint: Paint, uniforms: Record<string, THREE.IUniform>, cliffs = false, country = false, stream = false, rock?: string, wide = false) {
-  const { half, across } = hills, grid = terrainGrid(hills, heightsOf(hills), hills.fine && finerFor(hills));
+export function buildHills(hills: Hills, paint: Paint, uniforms: Record<string, THREE.IUniform>, cliffs = false, country = false, stream = false, rock?: string, small = false, wide = false) {
+  const { half, across } = hills, grid = terrainGrid(hills, heightsOf(hills), hills.fine && !hills.relief ? finerFor(hills) : undefined);
   const map = { value: null as THREE.Texture | null };
   const material = new THREE.ShaderMaterial({ defines: { PHOTO: 1, HILLS: 1, ...(uniforms.uPhotoAtlas && { STREAMED_SCENERY: 1 }), ...(uniforms.uSharpWide && { SHARP_GROUND: (uniforms.uSharpWide.value as number[]).length }), ...(cliffs && { CLIFFS: 1 }), ...(country && { COUNTRY: 1 }), ...(rock && { ROCK: 1 }), ...(hasSand(paint) && { SAND: 1 }), ...(uniforms.uFestive && { FESTIVE: 1 }), ...(hills.level && { LEVEL: 1 }) }, vertexShader: terrainVertex, fragmentShader: terrainFragment, uniforms: { ...uniforms, uPaint: map, uWaterColor: { value: new THREE.Color(LIGHT.water) }, uSandColor: { value: new THREE.Color(LIGHT.sand) }, uHalf: { value: half }, ...(rock && { uRock: { value: new THREE.Color(rock) } }) }, side: THREE.DoubleSide });
   if (hills.tunnels) portals(material, hills.tunnels);
   const below = hills.pits?.length ? pitsOf(hills, hills.pits, material) : null;
-  const patches = stream && across > PATCH_CELLS + 1 ? terrainPatches(hills, grid, groundOf(hills), material) : wide ? terrainChunks(hills, grid, groundOf(hills), material) : null;
+  const patches = hills.relief ? reliefPatches(hills.relief, material, small, grid, hills.relief.ground) : stream && across > PATCH_CELLS + 1 ? terrainPatches(hills, grid, groundOf(hills), material) : wide ? terrainChunks(hills, grid, groundOf(hills), material) : null;
   const mesh = patches?.mesh ?? new THREE.Mesh(grid.exact({ x0: 0, z0: 0, x1: across - 1, z1: across - 1 }), material);
   if (!patches) {
     mesh.renderOrder = 5;

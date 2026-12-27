@@ -5,6 +5,7 @@ import { project } from "./geo.mjs";
 /** The ground's height in meters at a point in half meters. Matches how the viewer reads the same grid. */
 export function groundFrom(hills) {
   if (!hills) return () => 0;
+  if (hills.relief) return ([x, y]) => hills.relief.ground(x / 2, -y / 2);
   const { half, across, steps } = hills, up = new Float32Array(steps.length), cell = (2 * half) / (across - 1);
   steps.reduce((s, v, i) => { up[i] = (s + v) / 10; return s + v; }, 0);
   const finer = finerOf(hills, up), n = hills.fine?.across ?? 1, mix = (list, k, row, u, v) => (list[k] * (1 - u) + list[k + 1] * u) * (1 - v) + (list[k + row] * (1 - u) + list[k + row + 1] * u) * v;

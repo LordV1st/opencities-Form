@@ -12,7 +12,7 @@ const lay = async (city) => {
 /** How old the homes are, in squares of 100 meters. A color holds for the square and never for a single house. */
 export const age = {
   id: "age", name: "Alter der Häuser", short: "Alter", group: "stadt", icon: "i-house", color: "#9a4f24",
-  line: "Aus welcher Zeit die Häuser sind", words: ["Baujahr", "Baualter", "Altbau", "Neubau", "Wohnhäuser", "Zensus"], layer: "city",
+  line: "Aus welcher Zeit die Häuser sind", words: ["Baujahr", "Baualter", "Altbau", "Neubau", "Wohnhäuser", "Zensus"], layer: "city", taps: "onArea",
   async on(city) {
     if (on) return;
     on = true;
@@ -32,8 +32,6 @@ export const age = {
   }),
   /** The page only gets the place of a square in the list. */
   find: async (i) => (await wanted())[i],
-  /** Takes the white frame off the square again. */
-  free: (city) => void city.areas({ choose: null }),
   card({ homes, times, ...square }) {
     const rest = Math.max(0, homes - times.reduce((sum, n) => sum + n, 0));
     return {

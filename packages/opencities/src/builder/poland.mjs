@@ -39,7 +39,7 @@ export function readBlocks(text) {
 export function filesIn(zip) {
   let end = zip.length - 22;
   while (end >= 0 && zip.readUInt32LE(end) !== 0x06054b50) end--;
-  if (end < 0) throw new Error("The survey office's file isn't a zip file");
+  if (end < 0) throw new Error("This isn't a ZIP file.");
   const out = [];
   for (let i = zip.readUInt16LE(end + 10), at = zip.readUInt32LE(end + 16); i > 0; i--) {
     const how = zip.readUInt16LE(at + 10), size = zip.readUInt32LE(at + 20), long = zip.readUInt16LE(at + 28), head = zip.readUInt32LE(at + 42);

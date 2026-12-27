@@ -4,18 +4,19 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { drawnIn } from "./drawn.mjs";
+import { FEEDS, numberOf } from "./charging-feeds.mjs";
 import { METERS } from "./geo.mjs";
 import { getBytes, getJson, RECENT } from "./net.mjs";
 
 const PAGE = "https://www.bundesnetzagentur.de/DE/Fachthemen/ElektrizitaetundGas/E-Mobilitaet/start.html";
 const LIVE = "https://api.mobidata-bw.de/ocpdb/api/ocpi/3.0/locations";
+/** How many places to ask it for. It answers questions for 500 or more only once in a while. */
+const MOST = 400;
 export const CHARGING_SOURCES = [
   { name: "Ladesäulenregister, Bundesnetzagentur", license: "CC-BY-4.0", url: PAGE, used: "Charging stations: power, plugs and the day they started" },
   { name: "MobiData BW, OCPDB, with data from Eco-Movement and EnBW", license: "CC-BY-4.0", url: "https://mobidata-bw.de/dataset/e-ladesaulen", used: "Charging stations: numbers of the charging points, and stations that are missing in the register" },
 ];
 
-/** A charging point's number as every source can be compared by: DE*WLN*EP001745 and DEWLNEP001745 are the same one. */
-export const numberOf = (id) => id.replace(/[\s*]/g, "").toUpperCase();
 /** Plugs by their everyday names. The Netherlands and Germany call the first one Typ 2, and so do the signs on the stations. */
 const PLUGS = [[/Typ 2|^IEC_62196_T2$/, "Typ 2"], [/Combo 2|CCS|_T2_COMBO$/, "CCS"], [/CHAdeMO/i, "CHAdeMO"], [/Schuko|DOMESTIC_F/, "Schuko"]];
 const plugOf = (name) => PLUGS.find(([look]) => look.test(name))?.[1];
@@ -71,7 +72,7 @@ export function pointsOf(items) {
 /** The stations as `charging.json` holds them. The register comes first where both know a charging point, because it is the official one. */
 export function stationsOf(spots, devices, points) {
   const lost = [], out = [];
-  for (const { posts, loose = [], ...s } of spots) {
+  for (const { posts, loose = [], model: allModel, look: allLook, device: allDevice, ...s } of spots) {
     const used = new Set(), always = [];
     const point = ({ register, live }) => {
       const [id, n] = register?.split(".") ?? [], device = devices.get(id), said = points.get(live), p = device?.points[n - 1] ?? said;
@@ -80,11 +81,13 @@ export function stationsOf(spots, devices, points) {
       if (device) { used.add(id); always.push(device.always); } else if (said) always.push(said.always);
       return p ? { kw: p.kw, plugs: p.plugs, ...(p.socket && { socket: true }), ...(live && said && { live }) } : null;
     };
-    const drawn = posts.map(({ at, facing, guess, register = [], points: own }) => {
+    // All posts of a station are of one make, unless one of them says something else.
+    const drawn = posts.map(({ at, facing, guess, model = allModel, look = allLook, device = allDevice, register = [], points: own }) => {
+      if (device && !(/^https:\/\//.test(device.source ?? "") && /^\d{4}-\d\d-\d\d$/.test(device.checked ?? ""))) throw new Error(`${s.id} in charging-spots.json needs the "source" of its "device", and the day it was "checked".`);
       const list = own.map(point).filter(Boolean), ids = [...new Set([...own.flatMap((p) => p.register?.split(".")[0] ?? []), ...register])];
       for (const id of register) { if (devices.has(id)) used.add(id); else lost.push(id); }
       const kw = ids.reduce((sum, id) => sum + (devices.get(id)?.kw ?? 0), 0);
-      return { at, facing, ...(guess && { guess: true }), ...(kw > 0 && { kw }), points: list };
+      return { at, facing, ...(guess && { guess: true }), ...(model && { model }), ...(look && { look }), ...(device && { device: { name: device.name, ...(device.likely && { likely: true }) } }), ...(kw > 0 && { kw }), points: list };
     }).filter((p) => p.points.length), more = loose.map(point).filter(Boolean);
     if (!drawn.length) { lost.push(s.id); continue; }
     const since = [...used].map((id) => devices.get(id).since).filter(Boolean).sort()[0];
@@ -102,9 +105,9 @@ export async function addCharging(folder, say) {
   const near = drawn?.at ?? (([y, x]) => y > south && y < north && x > west && x < east);
   const link = /href="([^"]*Ladesaeulenregister_BNetzA_[^"]*\.csv[^"]*)"/.exec((await getBytes(PAGE, { maxAge: RECENT })).toString("utf8"))?.[1];
   if (!link) throw new Error("The page of the register has no table to download any more.");
-  // The service answers questions for 500 entries or more only once in a while.
-  const box = new URLSearchParams({ lat_min: south.toFixed(4), lat_max: north.toFixed(4), lon_min: west.toFixed(4), lon_max: east.toFixed(4), limit: "400", source_uids: ["ecomovement", "e_clearing_net", "wirelane", "chargecloud", "enbw"].map((s) => `datex2_${s}`).join(",") });
+  const box = new URLSearchParams({ lat_min: south.toFixed(4), lat_max: north.toFixed(4), lon_min: west.toFixed(4), lon_max: east.toFixed(4), limit: MOST, source_uids: FEEDS.join(",") });
   const [csv, { items }] = await Promise.all([getBytes(new URL(link.replaceAll("&amp;", "&"), PAGE).href, { maxAge: RECENT }), getJson(`${LIVE}?${box}`, { maxAge: 0 })]);
+  if (items.length >= MOST) throw new Error(`MobiData BW has more than ${MOST} places here and gives only the first ones, so some would be missing. Ask for the map in parts first.`);
   const { edition, devices } = registerOf(csv.toString("utf8").replace(/^\uFEFF/, ""), near), points = pointsOf(items), [there, beyond] = [true, false].map((on) => spots.filter((s) => s.posts.every((p) => near(p.at)) === on)), { stations, lost } = stationsOf(there, devices, points);
   if (beyond.length) say(`Outside the map, so left out until it is wider: ${beyond.map((s) => s.id).join(", ")}.`);
   if (lost.length) say(`Neither source has these any more, so check them in charging-spots.json: ${lost.join(", ")}.`);

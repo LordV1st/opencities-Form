@@ -4,16 +4,16 @@ import { nearest } from "./naechste.js";
 const seen = nearest();
 export const solar = {
   id: "solar", name: "Solaranlagen", short: "Solar", group: "energie", icon: "i-sun", color: "#a86a00",
-  line: "Große Anlagen auf Dächern und Feldern", words: ["Photovoltaik", "PV", "Solarpark", "Sonnenenergie", "Strom", "Energie"], layer: "solar",
+  line: "Große Anlagen auf Dächern und Feldern", words: ["Photovoltaik", "PV", "Solarpark", "Sonnenenergie", "Strom", "Energie"], layer: "solar", taps: "onSolar",
   on: (city) => city.solar({ on: true }),
   off: (city) => city.solar({ on: false }),
   near: ({ count, distance }, city) => count(city.solar().all.filter((p) => p.since), distance * 0.6 + 80) / 2,
   panel(city, { refresh, next }) {
-    const { all, planned } = city.solar(), built = all.filter((p) => p.since), ground = built.filter((p) => p.ground).length;
+    const { all, planned } = city.solar(), built = all.filter((p) => p.since), ground = built.filter((p) => p.ground).length, coming = all.length - built.length;
     return {
-      text: `${built.length} größere Anlagen sind eingezeichnet, zusammen ${powerOf(built.reduce((sum, p) => sum + p.kw, 0))}. ${ground} davon stehen auf freiem Feld, die anderen auf Dächern.`,
-      legend: [{ color: "#2f7fe0", name: "Punkt über jeder Anlage" }],
-      buttons: [{ name: "Eine ansehen", press: next }, ...(built.length < all.length ? [{ name: planned ? "Geplante ausblenden" : "Geplante zeigen", pressed: planned, press: () => { city.solar({ planned: !planned }); refresh(); } }] : [])],
+      text: `${built.length} größere Anlagen sind eingezeichnet, zusammen ${powerOf(built.reduce((sum, p) => sum + p.kw, 0))}. ${ground} davon stehen auf freiem Feld, die anderen auf Dächern.${coming ? ` Weitere ${coming} sind geplant.` : ""}`,
+      legend: [{ color: "#126be6", name: "Punkt über jeder Anlage" }, ...(planned ? [{ color: "#8fccff", name: "Geplant, blau und durchsichtig" }] : [])],
+      buttons: [{ name: "Eine ansehen", press: next }, ...(coming ? [{ name: planned ? "Geplante ausblenden" : "Geplante zeigen", pressed: planned, press: () => { city.solar({ planned: !planned }); refresh(); } }] : [])],
       note: "Punkt oder Module antippen zeigt Leistung und Alter. Kleinere Anlagen fehlen, weil das Register ihren Ort nicht nennt.",
     };
   },

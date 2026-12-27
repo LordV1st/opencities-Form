@@ -1,0 +1,34 @@
+{
+  "id": "w1110227436",
+  "name": "Thomas-Morus-Gymnasium, Anbau im Osten",
+  "shapeSources": [
+    "https://www.openstreetmap.org/way/1110227436",
+    "https://www.opengeodata.nrw.de/produkte/geobasis/3dg/"
+  ],
+  "notes": "The school's pages show only rooms inside, so the walls follow the state's 3D mesh and aerial photos. The north side lies in the shade, so its door is estimated. No published height was found, so none is given as a fact. Heights, roofs and the places of the windows are measured in the state's 3D mesh of June 2024 and its aerial photos (Geobasis NRW).",
+  "by": "LordV1st",
+  "sections": [
+    {"outline":[[51.82315453,8.15158409],[51.82315453,8.151587],[51.82315633,8.151587],[51.82315633,8.15158409]],"top":0.6,"wall":"#8a8a86","roofColor":"#8a8a86","windows":"none"},
+    {"outline":[[51.82314338,8.15145791],[51.82312254,8.15157808],[51.8231996,8.15161287],[51.82322043,8.15149271]],"top":4.97,"wall":"#c3c9c4","roofColor":"#c3c9c4","windows":"none","base":0.01},
+    {"outline":[[51.82312168,8.15157768],[51.82312095,8.15158188],[51.82320147,8.15161824],[51.8232022,8.15161404]],"base":4.77,"top":6.26,"wall":"#eceeec","roofColor":"#9aa9a0","windows":"none","roof":"slope","roofHeight":1.16,"slopeToward":196},
+    {"outline":[[51.8231287,8.15153716],[51.82312168,8.15157768],[51.8232022,8.15161404],[51.82320922,8.15157352]],"base":4.77,"top":6.28,"wall":"#9aa9a0","roofColor":"#9aa9a0","windows":"none","roof":"slope","roofHeight":1.16,"slopeToward":196},
+    {"outline":[[51.82313573,8.15149665],[51.8231287,8.15153716],[51.82320922,8.15157352],[51.82321625,8.15153301]],"base":4.77,"top":6.28,"wall":"#9aa9a0","roofColor":"#9aa9a0","windows":"none","roof":"slope","roofHeight":1.16,"slopeToward":196},
+    {"outline":[[51.82314275,8.15145613],[51.82313573,8.15149665],[51.82321625,8.15153301],[51.82322327,8.15149249]],"base":4.77,"top":6.28,"wall":"#9aa9a0","roofColor":"#9aa9a0","windows":"none","roof":"slope","roofHeight":1.16,"slopeToward":196},
+    {"outline":[[51.82314348,8.15145193],[51.82314275,8.15145613],[51.82322327,8.15149249],[51.823224,8.15148829]],"base":4.77,"top":6.26,"wall":"#eceeec","roofColor":"#9aa9a0","windows":"none","roof":"slope","roofHeight":1.16,"slopeToward":196},
+    {"outline":[[51.82314818,8.15159041],[51.82315554,8.15159373],[51.8231559,8.15159163],[51.82314854,8.15158831]],"base":1.67,"top":3.87,"wall":"#eeeeea","roofColor":"#eeeeea","windows":"none"},
+    {"outline":[[51.82314899,8.1515911],[51.82315462,8.15159364],[51.82315504,8.15159124],[51.82314941,8.1515887]],"base":1.77,"top":3.77,"wall":"#46515b","roofColor":"#46515b","windows":"glass"},
+    {"outline":[[51.82315857,8.1515951],[51.82316593,8.15159842],[51.82316629,8.15159632],[51.82315893,8.151593]],"base":1.67,"top":3.87,"wall":"#eeeeea","roofColor":"#eeeeea","windows":"none"},
+    {"outline":[[51.82315938,8.1515958],[51.82316501,8.15159834],[51.82316543,8.15159593],[51.8231598,8.15159339]],"base":1.77,"top":3.77,"wall":"#46515b","roofColor":"#46515b","windows":"glass"},
+    {"outline":[[51.82319,8.15160899],[51.82319433,8.15161094],[51.82319465,8.15160913],[51.82319032,8.15160717]],"top":4.67,"wall":"#eeeeea","roofColor":"#eeeeea","windows":"none","base":0.01},
+    {"outline":[[51.82320791,8.15156766],[51.82321251,8.15154111],[51.82321121,8.15154052],[51.82320661,8.15156707]],"top":2.67,"wall":"#4b5155","roofColor":"#4b5155","windows":"none","base":0.01},
+    {"outline":[[51.82320831,8.15156649],[51.82321018,8.15155573],[51.82320869,8.15155505],[51.82320683,8.15156581]],"base":1.25,"top":2.52,"wall":"#46515b","roofColor":"#46515b","windows":"glass"},
+    {"outline":[[51.82320831,8.15156649],[51.82321018,8.15155573],[51.82320869,8.15155505],[51.82320683,8.15156581]],"top":1.08,"wall":"#4b5155","roofColor":"#4b5155","windows":"none","base":0.31},
+    {"outline":[[51.82321062,8.15155321],[51.82321248,8.15154245],[51.82321099,8.15154178],[51.82320913,8.15155254]],"base":1.25,"top":2.52,"wall":"#46515b","roofColor":"#46515b","windows":"glass"},
+    {"outline":[[51.82321062,8.15155321],[51.82321248,8.15154245],[51.82321099,8.15154178],[51.82320913,8.15155254]],"top":1.08,"wall":"#4b5155","roofColor":"#4b5155","windows":"none","base":0.31},
+    {"outline":[[51.82321408,8.15153203],[51.82321941,8.15150129],[51.82321812,8.1515007],[51.82321279,8.15153144]],"base":1.47,"top":3.87,"wall":"#eeeeea","roofColor":"#eeeeea","windows":"none"},
+    {"outline":[[51.82321447,8.151531],[51.82321684,8.1515173],[51.82321535,8.15151663],[51.82321298,8.15153032]],"base":1.55,"top":3.79,"wall":"#3d464d","roofColor":"#3d464d","windows":"glass"},
+    {"outline":[[51.82321704,8.15151619],[51.82321941,8.15150249],[51.82321792,8.15150182],[51.82321555,8.15151551]],"base":1.55,"top":3.79,"wall":"#3d464d","roofColor":"#3d464d","windows":"glass"},
+    {"outline":[[51.82321406,8.15148908],[51.82320627,8.15148556],[51.82320591,8.15148766],[51.8232137,8.15149118]],"base":1.67,"top":3.87,"wall":"#eeeeea","roofColor":"#eeeeea","windows":"none"},
+    {"outline":[[51.82321355,8.15148852],[51.82320689,8.15148551],[51.82320647,8.15148791],[51.82321314,8.15149092]],"base":1.74,"top":3.81,"wall":"#46515b","roofColor":"#46515b","windows":"glass"}
+  ]
+}

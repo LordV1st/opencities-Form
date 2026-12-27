@@ -8,15 +8,15 @@ import { groundFrom } from "../../../packages/opencities/src/builder/bridges.mjs
 import { lightShape, packNear, repeated, sheetOf, soup } from "../../../packages/opencities/src/builder/detail.mjs";
 import { surfaceOf } from "../../../packages/opencities/src/builder/glb.mjs";
 import { addToScene, saveModel } from "../../../packages/opencities/src/builder/landmark.mjs";
+import { hillsIn } from "../../../packages/opencities/src/builder/relief.mjs";
 import { checkModel, outlinesOf } from "../../../packages/opencities/src/check.mjs";
 import { groundOf } from "../../../packages/opencities/src/engine/hills.ts";
-import { mended } from "../../../packages/opencities/src/engine/water-shapes.ts";
 import { shape } from "./tools.mjs";
 
 const { PI, abs, ceil, cos, floor, hypot, max, min, round, sin } = Math;
 const folder = new URL("../../../places/de/oelde/", import.meta.url).pathname, read = (f) => JSON.parse(readFileSync(`${folder}${f}`, "utf8"));
 const CENTER = read("place.json").center, KY = 111320, KX = KY * cos((CENTER[0] * PI) / 180);
-const { hills } = read("scene.json"), viewed = groundOf(mended(hills, read("water.json"))), smooth = groundFrom(hills);
+const hills = hillsIn(folder), viewed = groundOf(hills), smooth = groundFrom(hills);
 /** The ground as the viewer draws it, in meters above the map's zero. Points are [east, north] in meters from the map's center. */
 const ground = (x, y) => viewed(x, -y);
 const spotted = ([x, y]) => [CENTER[0] + y / KY, CENTER[1] + x / KX].map((v) => round(v * 1e6) / 1e6);
@@ -119,14 +119,19 @@ function model(spot) {
     card(name, a, b, h0a, h0b, tall, u0 = 0, u1 = 1) { m.picture(name, [P(a, h0a), P(b, h0b), P(b, h0b + tall), P(a, h0a + tall)], [[u0, 1], [u1, 1], [u1, 0], [u0, 0]]); },
     /** A covering on the ground, cut where the ground itself bends, so it follows every slope and no corner of it stands out. `size` is how many meters one picture covers. It lies lower than the 3 cm at which the viewer draws a street around people who walk, or it would come through there. */
     sheet(name, ring, size) {
+      // A corner this close to a line lies on it and stays on both sides, or every second piece would lose a corner.
+      const LINE = 1e-7, areaOf = (r) => abs(ShapeUtils.area(r.map((p) => new Vector2(...p))));
+      let laid = 0;
       const cell = (2 * hills.half) / (hills.across - 1) / (hills.fine?.across ?? 1), u = (p) => (p[0] + hills.half) / cell, v = (p) => (hills.half - p[1]) / cell;
-      const cut = (list, f) => list.flatMap((p, i) => { const q = list[(i + 1) % list.length], a = f(p), b = f(q), t = a / (a - b); return [...(a >= 0 ? [p] : []), ...(a > 0 !== b > 0 && a !== b && abs(a) > 1e-9 && abs(b) > 1e-9 ? [[p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]] : [])]; });
+      const cut = (list, f) => list.flatMap((p, i) => { const q = list[(i + 1) % list.length], a = f(p), b = f(q), t = a / (a - b); return [...(a > -LINE ? [p] : []), ...((a > LINE && b < -LINE) || (a < -LINE && b > LINE) ? [[p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]] : [])]; });
       for (const t of ShapeUtils.triangulateShape(ring.map((p) => new Vector2(...p)), []).map((t) => t.map((i) => ring[i]))) for (let i = floor(min(...t.map(u))); i < max(...t.map(u)); i++) for (let j = floor(min(...t.map(v))); j < max(...t.map(v)); j++) for (const side of [1, -1]) {
         let c = ShapeUtils.area(t.map((p) => new Vector2(...p))) < 0 ? [...t].reverse() : t;
         for (const f of [(p) => u(p) - i, (p) => i + 1 - u(p), (p) => v(p) - j, (p) => j + 1 - v(p), (p) => side * (1 - (u(p) - i) - (v(p) - j))]) c = c.length ? cut(c, f) : c;
-        if (c.length < 3 || abs(ShapeUtils.area(c.map((p) => new Vector2(...p)))) < 1e-4) continue;
+        if (c.length < 3 || areaOf(c) < 1e-4) continue;
+        laid += areaOf(c);
         m.picture(name, c.map((p) => P(p, ground(...p) + 0.02)), c.map(([x, y]) => [x / size, -y / size]));
       }
+      if (abs(laid - areaOf(ring)) > 0.1) throw new Error(`The ${name} has holes: ${laid.toFixed(1)} of ${areaOf(ring).toFixed(1)} square meters are covered.`);
     },
     soup() {
       const out = soup(), add = (c, uv, color, kind, more) => {
@@ -156,7 +161,7 @@ async function putOnMap(id, { spot, draw, ...about }) {
   for (const f of ["models", "near"]) mkdirSync(`${folder}${f}`, { recursive: true });
   writeFileSync(`${folder}near/${id}.bin`, packed.full); writeFileSync(`${folder}near/${id}-small.bin`, packed.small);
   saveModel(folder, made);
-  writeFileSync(`${folder}scene.json`, JSON.stringify(addToScene(scene, made, place.center)));
+  writeFileSync(`${folder}scene.json`, JSON.stringify(addToScene(scene, made, place.center, hills)));
   console.log(`${about.name}: ${full.kind.length} triangles drawn, ${packed.faces} kept, ${round(packed.full.length / 1024)} KB, on a phone ${packed.smallFaces} and ${round(packed.small.length / 1024)} KB, from far away ${faces.reduce((n, f) => n + (f.length - 2) / 3, 0)}`);
 }
 const SOURCE = "https://www.openstreetmap.org/copyright";

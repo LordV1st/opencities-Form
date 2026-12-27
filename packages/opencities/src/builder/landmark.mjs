@@ -7,10 +7,11 @@ import { lightShape, packNear } from "./detail.mjs";
 import { inside, project } from "./geo.mjs";
 import { readGlb } from "./glb.mjs";
 import { placeModel, replacedBy } from "./models.mjs";
+import { hillsIn } from "./relief.mjs";
 
-/** Puts a model into a finished scene, in place of its plain blocks. Everything else stays as it is, so this works for every place. */
-export function addToScene(scene, model, center) {
-  const ids = replacedBy([model]), gone = [...(scene.gone ?? [])], old = new Set(gone), placed = placeModel(model, center, groundFrom(scene.hills));
+/** Puts a model into a finished scene, in place of its plain blocks. Everything else stays as it is, so this works for every place. `hills` is the ground it stands on, from `hillsIn`, where the place has finer heights. */
+export function addToScene(scene, model, center, hills = scene.hills) {
+  const ids = replacedBy([model]), gone = [...(scene.gone ?? [])], old = new Set(gone), placed = placeModel(model, center, groundFrom(hills));
   // Remember where the blocks were, so every other building keeps its look.
   let at = -1;
   for (const [id] of scene.buildings) { do at++; while (old.has(at)); if (ids.has(id)) gone.push(at); }
@@ -53,7 +54,7 @@ export async function addLandmark(folder, file, o, say = () => {}) {
   writeFileSync(join(folder, "near", `${id}.bin`), full);
   writeFileSync(join(folder, "near", `${id}-small.bin`), small);
   saveModel(folder, model);
-  writeFileSync(join(folder, "scene.json"), JSON.stringify(addToScene(scene, model, place.center)));
+  writeFileSync(join(folder, "scene.json"), JSON.stringify(addToScene(scene, model, place.center, hillsIn(folder, scene))));
   // The map often names only one part of a landmark, or gives the height of its lowest roof.
   const known = (facts[o.building] = { ...facts[o.building], name: o.name }), height = known.height;
   if (height && Math.abs(height - box.high[1]) > box.high[1] * 0.1) delete known.height;

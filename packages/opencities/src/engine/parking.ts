@@ -17,7 +17,7 @@ const CELL = 100, PAINT = "#f7f6f1";
 const WHITE = "#fff";
 
 /** The painter of the lines that parked cars stand between. It works like the painter of the streets, and goes over it. */
-export function parkingOf(file: Pick<ParkingFile, "rows" | "whole">) {
+export function parkingOf(file: Pick<ParkingFile, "rows" | "whole">, /** Whether the photographed cars are gone, so that every line shows as long as it is. */ cleared = false) {
   const cellsOf = (rows: number[][]) => {
     const cells = new Map<string, number[][]>();
     for (const [wide, ...d] of rows) for (let i = 0, x = 0, y = 0; i + 3 < d.length; i += 4) {
@@ -28,7 +28,7 @@ export function parkingOf(file: Pick<ParkingFile, "rows" | "whole">) {
     }
     return cells;
   };
-  const seen = cellsOf(file.rows), whole = file.whole ? cellsOf(file.whole) : seen;
+  const whole = cellsOf(file.whole ?? file.rows), seen = cleared || !file.whole ? whole : cellsOf(file.rows);
   /** Draws the lines on a square of ground, at least `least` pixels wide, or is null where there are none. */
   const drawn = (cells: typeof seen, { west, north, size }: Spot, pixels: number, least: number) => {
     const across = pixels * size, found = new Set<number[]>(), edge = 1;

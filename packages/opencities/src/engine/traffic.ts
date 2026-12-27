@@ -68,15 +68,17 @@ export function clearAhead(who: Body[], x: number, y: number, z: number, sin: nu
 }
 
 /** Each build of the same city puts cars on the same routes in the same order.
- * Check the roads before moving any car, in case the two views loaded different surveys. */
-export function copyTraffic(cars: Car[], previous: Car[]) {
+ * Check the roads before moving any car, in case the two views loaded different surveys.
+ * The last ones, as many as `spare` says, stand wherever a jam needed them, so they take over its road too. */
+export function copyTraffic(cars: Car[], previous: Car[], spare = 0) {
   if (cars.length !== previous.length) return false;
-  for (const [i, car] of cars.entries()) {
+  const own = cars.length - spare;
+  for (const [i, car] of cars.slice(0, own).entries()) {
     const old = previous[i];
     if (old.route !== car.route || old.speed !== car.speed || (old.home ?? old.lane) !== (car.home ?? car.lane) || old.total !== car.total || old.points.length !== car.points.length) return false;
     if (car.points.some((p, j) => p.x !== old.points[j].x || p.y !== old.points[j].y || (car.heights?.[j] !== old.heights?.[j] && !(Number.isNaN(car.heights?.[j]) && Number.isNaN(old.heights?.[j]))))) return false;
   }
-  cars.forEach((car, i) => { const { at, now, seen, show, lane, home, shift } = previous[i]; Object.assign(car, { at, now }, seen !== undefined && { seen, show }, (home !== undefined || shift) && { lane, home, shift }); });
+  cars.forEach((car, i) => { const { at, now, seen, show, lane, home, shift, route, points, heights, total, speed } = previous[i]; Object.assign(car, { at, now }, i >= own && { route, points, heights, total, speed, lane }, seen !== undefined && { seen, show }, (home !== undefined || shift) && { lane, home, shift }); });
   return true;
 }
 

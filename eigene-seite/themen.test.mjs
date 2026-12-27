@@ -19,6 +19,7 @@ test("every theme has what the menu needs", () => {
     assert.ok(t.line && t.layer && t.words.length && t.short.length <= 8, t.id);
     for (const what of ["on", "off", "near", "panel"]) assert.equal(typeof t[what], "function", `${t.id}: ${what}`);
     assert.equal(Boolean(t.next), Boolean(t.more), t.id);
+    assert.equal(Boolean(t.card), Boolean(t.taps), `${t.id}: a card needs to know which tap opens it`);
     assert.ok(html.includes(`<template id="about-${t.id}">`), `${t.id} doesn't say where its data comes from`);
   }
 });
@@ -37,4 +38,14 @@ test("only themes that fit are suggested, in the order of the menu", () => {
 test("the next one is the nearest that nobody has seen yet", () => {
   const next = nearest(), list = [{ id: 1, at: 5 }, { id: 2, at: 1, shared: [{ id: 3 }] }, { id: 3, at: 2 }], from = (at) => at;
   assert.deepEqual([1, 2, 3].map(() => next(list, from).id), [2, 1, 2]);
+});
+
+test("whoever turns on what is only planned sees its color explained", () => {
+  for (const [id, layer] of [["solar", "solar"], ["wind", "turbines"]]) {
+    const theme = THEMES.find((t) => t.id === id), panel = (planned, all) => theme.panel({ [layer]: () => ({ all, planned }) }, { refresh() {}, next() {} }), built = { kw: 900, since: "2020-05-01" }, plans = [{ kw: 50, planned: true }, { kw: 60, planned: "2027-05-01" }];
+    assert.match(panel(false, [built, ...plans]).text, /Weitere 2 sind geplant/);
+    assert.deepEqual([false, true].map((planned) => panel(planned, [built, ...plans]).legend.length), [1, 2], id);
+    assert.doesNotMatch(panel(false, [built]).text, /geplant/);
+    assert.equal(panel(false, [built]).buttons.length, 1);
+  }
 });

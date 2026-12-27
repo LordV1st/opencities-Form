@@ -4,8 +4,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { inflateRawSync } from "node:zlib";
 import sharp from "sharp";
+import { filesIn } from "../../../packages/opencities/src/builder/poland.mjs";
 import { FLOORS } from "../../../packages/opencities/src/engine/floors/kinds.mjs";
 
 const scans = process.argv[2] ?? "/tmp/floor-scans", out = join(dirname(fileURLToPath(import.meta.url)), "../../../packages/opencities/src/engine/floors");
@@ -32,15 +32,9 @@ const get = async (url, file) => {
 };
 /** The file in a zip whose name ends with `ending`. */
 function unzip(zip, ending) {
-  let at = zip.lastIndexOf(Buffer.from([0x50, 0x4b, 5, 6]));
-  const count = zip.readUInt16LE(at + 10);
-  at = zip.readUInt32LE(at + 16);
-  for (let i = 0; i < count; i++) {
-    const [how, long, name, extra, note, from] = [zip.readUInt16LE(at + 10), zip.readUInt32LE(at + 20), zip.readUInt16LE(at + 28), zip.readUInt16LE(at + 30), zip.readUInt16LE(at + 32), zip.readUInt32LE(at + 42)];
-    if (zip.toString("utf8", at + 46, at + 46 + name).endsWith(ending)) { const start = from + 30 + zip.readUInt16LE(from + 26) + zip.readUInt16LE(from + 28), part = zip.subarray(start, start + long); return how ? inflateRawSync(part) : part; }
-    at += 46 + name + extra + note;
-  }
-  throw new Error(`No ${ending} in the zip`);
+  const file = filesIn(zip).find((f) => f.name.endsWith(ending));
+  if (!file) throw new Error(`No ${ending} in the zip`);
+  return file.read();
 }
 const scanned = async ({ scan, haven }) => {
   if (haven) return Promise.all([["diff"], ["nor_gl"], ["ao"]].map(([m]) => get(`https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/${scan}/${scan}_${m}_1k.jpg`, `${scan}_${m}.jpg`)));

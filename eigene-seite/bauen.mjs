@@ -12,17 +12,19 @@ import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import sharp from "sharp";
 import { drawnIn } from "../packages/opencities/src/builder/drawn.mjs";
-import { discreet, isAddress, streetsOf } from "./haeuser.mjs";
-import { closed, correct, moved, renamed } from "./korrigieren.mjs";
+import { discreet, isHome, streetsOf } from "./haeuser.mjs";
+import { added, closed, correct, moved, renamed } from "./korrigieren.mjs";
 import { SOURCES } from "./live/quellen.js";
+import { madeFrom, PHOTOS, tappable } from "./nachgebaut.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url)), root = join(here, ".."), made = join(root, ".cache/eigene-seite"), out = join(made, "oelde"), final = process.argv.includes("--fertig");
 /** What this page does without, by the names in live/quellen.js. */
-const without = process.argv.flatMap((a) => (a.startsWith("--ohne=") ? a.slice(7).split(",") : [])), live = Object.entries(SOURCES).filter(([id]) => !without.includes(id)).map(([, source]) => source);
+const without = process.argv.flatMap((a) => (/^--ohne(=|$)/.test(a) ? a.slice(7).split(",") : [])), live = Object.entries(SOURCES).filter(([id]) => !without.includes(id)).map(([, source]) => source);
 const PLACE = "places/de/oelde", from = join(root, "site/public", PLACE), to = join(out, PLACE), source = join(root, PLACE);
 const read = (f) => readFileSync(f, "utf8"), json = (f) => JSON.parse(read(f)), page = (name) => read(join(here, "seite", name));
 const safe = (text) => String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const fail = (text) => { console.error(text); process.exit(1); };
+for (const id of without) if (!SOURCES[id]?.optional) fail(`--ohne=${id} doesn't work. The page can do without ${Object.keys(SOURCES).filter((k) => SOURCES[k].optional).join(" or ")}, as in --ohne=a2`);
 if (!existsSync(join(from, "place.json"))) fail("Oelde is not prepared yet. Run: npm run prepare-data -w site");
 const place = json(join(from, "place.json"));
 if (!place.ground) fail("The sharp ground is missing. Unpack its tiles into .cache/ground, then run: npm run prepare-data -w site");
@@ -33,12 +35,10 @@ mkdirSync(to, { recursive: true });
 // The map. The page names nobody who worked on it, because the operator's name belongs in the imprint alone.
 for (const name of readdirSync(from)) if (!/^(about|preview.*|place\.json|edits.*\.json)$/.test(name)) cpSync(join(from, name), join(to, name), { recursive: true });
 const { maintainers: _, ...own } = place;
-// What is left out isn't credited either.
-if (without.includes("a2")) own.sources = own.sources.filter((s) => !s.name.includes("Autobahn GmbH"));
 writeFileSync(join(to, "place.json"), JSON.stringify(own));
 const edits = json(join(from, "edits.json"));
 // A home that has no name but its address is only "Haus" on the page, as the privacy notice says.
-const streets = streetsOf(json(join(from, "road-facts.json"))), home = (id) => isAddress(edits.buildings[id]?.name ?? "", streets);
+const streets = streetsOf(json(join(from, "road-facts.json"))), home = (id) => isHome(edits.buildings[id]?.name ?? "", streets);
 for (const name of ["edits.json", "edits-light.json"]) { const { businesses, ...e } = discreet(json(join(from, name)), streets); writeFileSync(join(to, name), JSON.stringify({ ...e, businesses: businesses.map(({ by: _, ...b }) => b) })); }
 // The register's numbers lead to the names of owners, who are often private people. The page only has to tell the plants apart, so it gets plain numbers instead.
 for (const [name, list] of [["turbines.json", "turbines"], ["solar.json", "plants"]]) { const { moved, ...file } = json(join(from, name)); writeFileSync(join(to, name), JSON.stringify({ ...file, [list]: file[list].map((p, i) => ({ ...p, id: String(i + 1) })) })); }
@@ -47,18 +47,23 @@ const street = json(join(from, "street.json")), facts = json(join(from, "facts.j
 for (const c of [...closed, ...renamed]) if (street.shops.find((s) => s.id === c.id)?.name !== c.name) console.log(`The map no longer has ${c.name} (${c.id}). Take it out of korrekturen.json.`);
 for (const m of moved) if (facts[m.building]?.name === m.name) delete facts[m.building].name; else console.log(`The map no longer has ${m.name} (${m.building}). Take it out of korrekturen.json.`);
 writeFileSync(join(to, "street.json"), JSON.stringify({ ...street, shops: correct(street.shops) }));
+// Houses that the map doesn't have yet get a name, and a tap on them opens it.
+for (const a of added) facts[a.model] = { name: a.name };
+for (const f of ["scene.json", ...readdirSync(join(to, "squares"), { recursive: true }).filter((f) => f.endsWith(".json")).map((f) => join("squares", f))]) { const text = read(join(to, f)), given = tappable(text, added); if (given !== text) writeFileSync(join(to, f), given); }
 writeFileSync(join(to, "facts.json"), JSON.stringify(facts));
 cpSync(join(here, "figur"), join(out, "figur"), { recursive: true });
 mkdirSync(join(out, "drive"));
 cpSync(join(root, "site/public/drive/car.bin"), join(out, "drive/car.bin"));
 
-// Addresses and websites of buildings that have a name on the map, and whether someone drew them as a model. "2 Wibbeltstraße" is written the other way round here.
+// Addresses and websites of buildings that have a name on the map, and how someone rebuilt them. "2 Wibbeltstraße" is written the other way round here.
 const about = json(join(source, "about.json")).buildings;
 const drawn = new Set((json(join(source, "scene.json")).models ?? []).map((m) => m.id));
 const names = Object.fromEntries([...new Set([...Object.keys(edits.buildings).filter((id) => !home(id)), ...Object.keys(facts).filter((id) => facts[id].name)])].flatMap((id) => {
   const address = about[id]?.address?.replace(/^(\d+\s?[a-z]?(?:[-–]\d+\s?[a-z]?)?) (.+)$/i, "$2 $1"), website = about[id]?.website ?? facts[id]?.website;
-  return address || website || drawn.has(id) ? [[id, drawn.has(id) ? [address ?? null, website ?? null, true] : website ? [address ?? null, website] : [address]]] : [];
+  const made = drawn.has(id) ? PHOTOS : madeFrom(edits.buildings[id] ?? {});
+  return address || website || made ? [[id, made ? [address ?? null, website ?? null, made] : website ? [address ?? null, website] : [address]]] : [];
 }));
+for (const a of added) names[a.model] = [a.address, a.source, a.made];
 
 // The viewer and the page, in files that are named after what is in them.
 const { metafile } = await build({
@@ -106,32 +111,33 @@ const USED = {
   "LoD2": ["Geobasis NRW, 3D-Gebäudemodelle (LoD2)", "Gebäudehöhen und Dachformen, vereinfacht und nach dem Luftbild gefärbt"],
   "nDOM50": ["Geobasis NRW, 3D-Messdaten und Oberflächenmodell (nDOM50)", "Standorte und Höhen der Bäume"],
   "Baumartenklassifikation": ["Landesbetrieb Wald und Holz Nordrhein-Westfalen, Baumartenklassifikation NRW", "Baumarten in Wäldern und vielen Hecken, vom Land aus Satellitenbildern von 2022 und 2023 berechnet, in neun Gruppen und Quadraten von zehn Metern. Kiefern und Fichten sind mit dem Luftbild vom März 2026 abgeglichen"],
-  "3D-Mesh": ["Geobasis NRW, 3D-Mesh, Flüge im Mai und Juni 2024", "Farben der Hauswände und Boden der Innenstadt, nachbearbeitet"],
+  "3D-Mesh": ["Geobasis NRW, 3D-Mesh, Flüge im Mai und Juni 2024", "Farben der Hauswände, Boden der Innenstadt sowie Formen und Höhen der Schulen, nachbearbeitet"],
   "bDOM50": ["Geobasis NRW, bildbasiertes Oberflächenmodell (bDOM50), Flug im März 2026", "Formen und Höhen im Bewegungspark, ergänzt nach dem Luftbild und eigenen Fotos"],
-  "Orthophotos": ["Geobasis NRW, Digitale Orthophotos, Flug im März 2026", "Luftbild am Boden, zugeschnitten und nachbearbeitet, und Linien auf Straßen und Parkplätzen. Daraus ist auch abgelesen, wo Solarmodule liegen und wie hoch viele Laternen sind"],
+  "Orthophotos": ["Geobasis NRW, Digitale Orthophotos, Flug im März 2026", "Luftbild am Boden, zugeschnitten und nachbearbeitet, und Linien auf Straßen und Parkplätzen. Daraus ist auch abgelesen, wo Solarmodule liegen, wie hoch viele Laternen sind und wo Autos parken"],
   "ALKIS": ["Geobasis NRW, Liegenschaftskataster (ALKIS)", "Wege im Luftbild und Ränder der Straßen"],
   "Teilschläge": [`Landwirtschaftskammer Nordrhein-Westfalen, Teilschläge ${json(join(from, "fields.json")).year}`, "Felder und ihre gemeldeten Früchte, Umrisse vereinfacht. Richtung der Reihen teils aus dem Luftbild abgelesen. Farben, Wuchshöhen und einzelne Pflanzen sind typische Annahmen"],
   "Marktstammdatenregister": [`Bundesnetzagentur, Marktstammdatenregister, Stand ${asked}`, "Windräder mit Standort, Höhe, Rotor und Leistung. Fünf falsche Standorte sind nach OpenStreetMap berichtigt, Farben und Drehzahl sind Annahmen. Solaranlagen mit Leistung, Zahl der Module und Beginn, ihre Lage ist nach dem Luftbild berichtigt"],
   "Straßenverkehrszählung": [`Landesbetrieb Straßenbau Nordrhein-Westfalen (Straßen.NRW), Straßenverkehrszählung ${counted.year}`, "Wie viele Fahrzeuge auf den Hauptstraßen und der Autobahn fahren, auf die Straßen der Karte übertragen. Die Zahlen einzelner Stadtstraßen stehen in Verkehrs- und Lärmgutachten zu Bebauungsplänen der Stadt Oelde. Der Link steht jeweils auf der Karte der Straße"],
   "Radverkehrsnetz NRW": [`Radverkehrsnetz NRW, abgerufen am ${dated(json(join(from, "trails.json")).read)}`, "Beschilderte Radwege, vier Themenrouten und die Knotenpunkte mit ihren Entfernungen. Auf die Straßen und Wege aus OpenStreetMap gelegt"],
   "TFIS": ["Geobasis NRW, Touristik- und Freizeitinformationen (TFIS)", "Verlauf der Fernwanderwege X2, X3, X22 und X23, auf die Straßen und Wege aus OpenStreetMap gelegt"],
-  "Ladesäulenregister": [`Bundesnetzagentur, Ladesäulenregister, Stand ${dated(charging.edition)}`, "Ladesäulen mit Standort, Leistung, Steckern und Beginn. Der Platz einzelner Säulen ist nach dem Luftbild berichtigt oder geschätzt, ihr Aussehen ist typisch"],
-  "Autobahn GmbH": ["Die Autobahn GmbH des Bundes, Daten der Autobahn App", "Baustellen, Sperrungen und Staus auf der A2, etwa alle 5 Minuten neu, auf die Umgebung von Oelde gekürzt und vereinfacht. Baken und Schilder sind typisch aufgestellt, nicht vermessen"],
+  "Ladesäulenregister": [`Bundesnetzagentur, Ladesäulenregister, Stand ${dated(charging.edition)}`, "Ladesäulen mit Standort, Leistung, Steckern und Beginn. Der Platz einzelner Säulen ist nach dem Luftbild berichtigt oder geschätzt. Die Modelle sind nach Datenblättern der Hersteller und Angaben bei GoingElectric nachgezeichnet, vermutete und unbekannte stehen auf der Karte dabei"],
   "MobiData BW": ["MobiData BW, OCPDB, mit Daten von Eco-Movement und EnBW", "Live-Status der Ladesäulen, auf Oelde zugeschnitten"],
   "DELFI": ["DELFI e. V., Fahrpläne über gtfs.de", "Buslinien, Haltestellen und Zeiten sowie die Zeiten der Züge, auf Oelde zugeschnitten"],
 };
 const LICENSES = { "ODbL-1.0": link("https://opendatacommons.org/licenses/odbl/1-0/", "ODbL 1.0"), "Datenlizenz Deutschland Namensnennung 2.0": link("https://www.govdata.de/dl-de/by-2-0", "Datenlizenz Deutschland Namensnennung 2.0"), "Datenlizenz Deutschland Zero 2.0": link("https://www.govdata.de/dl-de/zero-2-0", "Datenlizenz Deutschland Zero 2.0"), "CC-BY-4.0": link("https://creativecommons.org/licenses/by/4.0/deed.de", "CC BY 4.0"), "GeoNutzV": link("https://www.gesetze-im-internet.de/geonutzv/", "GeoNutzV, laut Eintrag in der Mobilithek"), "Various open licenses": "verschiedene offene Lizenzen" };
-const sources = own.sources.map((s) => {
-  const [, text] = Object.entries(USED).find(([key]) => s.name.includes(key)) ?? fail(`Describe this source in USED: ${s.name}`);
-  return `<li>${link(s.url, text[0])}: ${text[1]}. Lizenz: ${LICENSES[s.license] ?? fail(`Describe this license in LICENSES: ${s.license}`)}</li>`;
+const credit = ({ name, url, used, license }) => `<li>${link(url, name)}: ${used}. Lizenz: ${LICENSES[license] ?? fail(`Describe this license in LICENSES: ${license}`)}</li>`;
+const sources = place.sources.map((s) => {
+  const [, [name, used]] = Object.entries(USED).find(([key]) => s.name.includes(key)) ?? fail(`Describe this source in USED: ${s.name}`);
+  return credit({ ...s, name, used });
 });
+// What is only live says itself who it comes from.
+for (const source of live) if (source.credit) sources.push(credit(source.credit));
 if (Object.values(about).some((b) => b.website)) sources.push(`<li>${link("https://www.wikidata.org/wiki/Wikidata:Licensing", "Wikidata")}: Internetseiten einzelner Gebäude. Lizenz: ${link("https://creativecommons.org/publicdomain/zero/1.0/deed.de", "CC0 1.0")}</li>`);
 const census = json(join(here, "baualter.json"));
 sources.push(`<li>${link("https://www.destatis.de/DE/Themen/Gesellschaft-Umwelt/Bevoelkerung/Zensus2022/_inhalt.html", `© ${census.source}, 2025`)}: Alter der Wohnhäuser in Feldern von 100 mal 100 Metern, Stand ${dated(census.counted)}. Daten verändert: auf Oelde zugeschnitten, die Jahre ab 2010 zusammengefasst und je Feld die häufigste Zeit als Farbe gezeigt. Lizenz: ${LICENSES["Datenlizenz Deutschland Namensnennung 2.0"]}</li>`);
-if (!without.includes("wetter")) sources.push(`<li>${link("https://www.dwd.de/", "Deutscher Wetterdienst")}: Messwerte der Wetterstationen für Wolken, Regen, Schnee und Wind auf der Karte, bearbeitet, abgerufen über ${link("https://brightsky.dev/", "Bright Sky")}. Lizenz: ${LICENSES["CC-BY-4.0"]}</li>`);
 const siteOf = (url) => { const u = new URL(url), host = u.hostname.replace(/^www\./, ""); return host === "commons.wikimedia.org" ? decodeURIComponent(u.pathname.split("File:")[1] ?? u.pathname).replaceAll("_", " ").replace(/\.\w+$/, "") + " (Wikimedia Commons)" : host.endsWith("nrw.de") && /wms|wcs|opengeodata/.test(host) ? "Geobasis NRW" : host; };
 const seenIn = (list) => { const seen = new Set(); return list.flatMap((b) => b.shapeSources).filter((u) => !/openstreetmap\.org/.test(u)).flatMap((u) => { const text = siteOf(u); return seen.has(text) ? [] : (seen.add(text), [link(u, text)]); }).join(" · ") || "OpenStreetMap"; };
-const rebuilt = Object.values(edits.buildings).filter((b) => b.shapeSources?.length).sort((a, b) => a.name.localeCompare(b.name, "de", { numeric: true })), homes = rebuilt.filter((b) => home(b.id));
+const rebuilt = [...Object.values(edits.buildings), ...added].filter((b) => b.shapeSources?.length).sort((a, b) => a.name.localeCompare(b.name, "de", { numeric: true })), homes = rebuilt.filter((b) => home(b.id));
 const buildings = rebuilt.filter((b) => !home(b.id)).map((b) => `<li>${safe(b.name)}<span>${seenIn([b])}</span></li>`);
 if (homes.length) buildings.push(`<li>${homes.length} weitere Häuser in Oelde<span>${seenIn(homes)}</span></li>`);
 
@@ -146,7 +152,7 @@ const fill = {
   DSB: who.datenschutzbeauftragte ? `<p>Datenschutzbeauftragte Stelle: ${safe(who.datenschutzbeauftragte)}</p>` : "",
   GRUNDLAGE: LAW[who.betreiberart] ?? "Anbieter", POSTFACH: `<p>${MAILBOX}</p>`,
   HINWEIS: KINDS[who.betreiberart] ?? need("betreiberart", "Wer die Seite betreibt: privat, Verein oder Stadt Oelde"),
-  FAHRPLANTAG: day, FELDERJAHR: String(json(join(from, "fields.json")).year), WINDSTAND: asked, SOLARSTAND: dated(solar.read), ZAEHLJAHR: String(counted.year), GUTACHTEN: counted.town, LADESTAND: dated(charging.edition), GRENZSTAND: dated(json(join(source, "border.json")).checked), LUFTBILDTAG: dated(solar.photo.flown), LATERNEN: things.lamps.length.toLocaleString("de-DE"), TYPISCH: `etwa ${(Math.round(things.usual.length / 50) * 50).toLocaleString("de-DE")}`, DINGESTAND: dated(things.read), STAND: new Intl.DateTimeFormat("de-DE", { dateStyle: "long", timeZone: "Europe/Berlin" }).format(new Date()),
+  FAHRPLANTAG: day, FELDERJAHR: String(json(join(from, "fields.json")).year), WINDSTAND: asked, SOLARSTAND: dated(solar.read), ZAEHLJAHR: String(counted.year), GUTACHTEN: counted.town, LADESTAND: dated(charging.edition), GRENZSTAND: dated(json(join(source, "border.json")).checked), LUFTBILDTAG: dated(solar.photo.flown), LATERNEN: things.lamps.length.toLocaleString("de-DE"), TYPISCH: `etwa ${(Math.round(things.usual.length / 50) * 50).toLocaleString("de-DE")}`, DINGESTAND: dated(things.read), GEPARKT: json(join(from, "parked-cars.json")).cars.length.toLocaleString("de-DE"), STAND: new Intl.DateTimeFormat("de-DE", { dateStyle: "long", timeZone: "Europe/Berlin" }).format(new Date()),
   LIVE: asks, DATEN: sources.join("\n"), GEBAEUDE: buildings.join("\n"),
   MELDEN: who.email ? `<h3>Etwas stimmt nicht?</h3><p>Hinweise sind willkommen: ${mail()}</p>` : "",
   KARTE_JS: short(entry), KARTE_CSS: styled("karte"), TEXT_CSS: styled("text"),
@@ -160,7 +166,7 @@ fill.TEILEN = [
 const draft = missing.length > 0;
 fill.ENTWURF = draft ? `<p class="draft">Entwurf. Die gelb markierten Angaben fehlen noch, deshalb ist diese Seite noch nicht für die Öffentlichkeit bestimmt.</p>` : "";
 /** What stands between <!--nur a2--> and <!--/nur--> is only for a page with the A2. */
-const filled = (text) => text.replace(/<!--nur (\w+)-->(.*?)<!--\/nur-->/gs, (_, id, inside) => (without.includes(id) ? "" : inside)).replace(/\{\{(\w+)\}\}/g, (_, k) => fill[k] ?? fail(`Nothing fills {{${k}}}.`));
+const filled = (text) => text.replace(/<!--nur (\w+)-->(.*?)<!--\/nur-->/gs, (_, id, inside) => (SOURCES[id] ? (without.includes(id) ? "" : inside) : fail(`Nothing in live/quellen.js is called ${id}.`))).replace(/\{\{(\w+)\}\}/g, (_, k) => fill[k] ?? fail(`Nothing fills {{${k}}}.`));
 writeFileSync(join(out, "index.html"), filled(page("index.html")));
 for (const [name, title] of [["impressum", "Impressum"], ["datenschutz", "Datenschutz"], ["quellen", "Quellen"], ["404", "Nicht gefunden"]]) {
   writeFileSync(join(out, `${name}.html`), filled(page("rahmen.html").replace("{{TITEL}}", title).replace("{{INHALT}}", () => page(`${name}.html`)).replace(name === "impressum" || name === "datenschutz" ? "" : "{{ENTWURF}}\n", "")));
@@ -182,12 +188,12 @@ writeFileSync(join(out, "_headers"), `/*
 ${draft ? "  X-Robots-Tag: noindex\n" : ""}
 ${["/app/*", `/${PLACE}/squares/*`, `/${PLACE}/ground/*`].map((p) => `${p}\n  Cache-Control: public, max-age=31536000, immutable\n`).join("\n")}`);
 
-// Cloudflare Pages takes 25 MiB a file, and 20,000 files from Wrangler. It takes only 1,000 when someone drops a zip on its page.
+// Cloudflare Pages takes 25 MiB a file, and 20,000 files with Wrangler. A zip dropped on its page may only hold 1,000.
 const all = [], walk = (folder) => { for (const e of readdirSync(folder, { withFileTypes: true })) { const f = join(folder, e.name); if (e.isDirectory()) walk(f); else all.push([relative(out, f), statSync(f).size]); } };
 walk(out);
 const [largest, size] = all.reduce((a, b) => (a[1] > b[1] ? a : b)), mb = (n) => (n / 1048576).toFixed(1);
-if (all.length > 20_000) fail(`${all.length} files are too many for Cloudflare Pages, which takes 20,000.`);
-if (all.length > 1000) console.log(`${all.length} files are too many to drop the zip on Cloudflare's page, which takes 1,000. Upload the folder with Wrangler.`);
+if (all.length > 20000) fail(`${all.length} files are too many for Cloudflare Pages, which takes 20,000.`);
+if (all.length > 1000) console.log(`${all.length} files are too many to drop as a zip on Cloudflare's page, which takes 1,000. Upload the folder with Wrangler.`);
 if (size > 25 * 1048576) fail(`${largest} has ${mb(size)} MiB. Cloudflare Pages takes 25.`);
 console.log(`${all.length} files, ${mb(all.reduce((n, [, s]) => n + s, 0))} MiB. The largest is ${largest} with ${mb(size)} MiB.`);
 if (draft) { console.log(`Still missing in betreiber.json: ${missing.join("; ")}`); if (final) fail("The public page needs these details."); }

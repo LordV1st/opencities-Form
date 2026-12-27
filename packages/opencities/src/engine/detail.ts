@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { aside } from "./aside.ts";
-import type { Ground } from "./hills.ts";
+import { type Ground, leanOf } from "./hills.ts";
 import { sceneryStream, type Scenery } from "./scenery.ts";
 import { sharpGround, type SharpGround } from "./sharp-ground.ts";
 import { treeVariation } from "./scenery-format.mjs";
@@ -10,7 +10,7 @@ import type { treeKit } from "./trees.ts";
 export type { Scenery } from "./scenery.ts";
 
 /** Where a place's photos and trees are, and half the width of each photo in meters. Null means the place has no photos. */
-export type Extras = { /** Where people may look on a map that is cut along a border, in meters west, south, east and north. A little past it, only ground is left. */ box?: number[]; /** Pines and firs instead of trees with round crowns. */ conifers?: boolean; /** The place's center, when it has a `christmas.json`. */ christmas?: [lat: number, lon: number]; /** Traffic drives on the left. */ left?: boolean; /** Tiny photos to show first, which opencities.dev makes for each place. */ first?: boolean; base: string; photos: [near: number, mid: number, far: number] | null; /** The middle of the near and the mid photo, in meters east and north of the center. */ spots?: { near?: [east: number, north: number]; mid?: [east: number, north: number] }; /** Where people look from on a map too wide for a phone to plant all of, as east and south. Without any, that is the center. */ focus?: [east: number, south: number][]; scenery?: Scenery; /** Much sharper photos of the ground, which load around the spot people look at. */ sharp?: SharpGround; /** Streets are painted over the sharp photos, from paving.json. */ paved?: boolean; /** Lays public traffic counts on the routes that cars follow. */ flows?: (routes: import("./routes.ts").Route[]) => import("./flows.ts").Flows; /** So are the lines between parked cars, from parking.json. */ parked?: boolean };
+export type Extras = { /** Where people may look on a map that is cut along a border, in meters west, south, east and north. A little past it, only ground is left. */ box?: number[]; /** Pines and firs instead of trees with round crowns. */ conifers?: boolean; /** The place's center, when it has a `christmas.json`. */ christmas?: [lat: number, lon: number]; /** Traffic drives on the left. */ left?: boolean; /** Tiny photos to show first, which opencities.dev makes for each place. */ first?: boolean; base: string; photos: [near: number, mid: number, far: number] | null; /** The middle of the near and the mid photo, in meters east and north of the center. */ spots?: { near?: [east: number, north: number]; mid?: [east: number, north: number] }; /** Where people look from on a map too wide for a phone to plant all of, as east and south. Without any, that is the center. */ focus?: [east: number, south: number][]; scenery?: Scenery; /** Much sharper photos of the ground, which load around the spot people look at. */ sharp?: SharpGround; /** Streets are painted over the sharp photos, from paving.json. */ paved?: boolean; /** Lays public traffic counts on the routes that cars follow. */ flows?: (routes: import("./routes.ts").Route[]) => import("./flows.ts").Flows; /** So are the lines between parked cars, from parking.json. */ parked?: boolean; /** The cars of the photo are taken off the lots, because parked-cars.json has shapes for them. */ cleared?: boolean };
 /** How far around the center shadows also fall on other buildings, in meters. */
 const SHADED = 1750;
 /** The same for the wider map that hilly cities use. */
@@ -170,7 +170,7 @@ const UNPACKS = () => {
   return typeof createImageBitmap === "function" && safari >= 17 && firefox >= 98;
 };
 
-export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, christmas, first, scenery, sharp: finer, paved, parked, town = 1, open = 1e5 }: Extras & { town?: number; open?: number }, scene: THREE.Scene, blocks: () => THREE.BufferGeometry[], light: Uniforms, ground: Ground, hilly: boolean, shadowOf: Parameters<typeof treeKit>[0]["shadowOf"], scale: THREE.IUniform<number>) {
+export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, christmas, first, scenery, sharp: finer, paved, parked, cleared, town = 1, open = 1e5 }: Extras & { town?: number; open?: number }, scene: THREE.Scene, blocks: () => THREE.BufferGeometry[], light: Uniforms, ground: Ground, hilly: boolean, shadowOf: Parameters<typeof treeKit>[0]["shadowOf"], scale: THREE.IUniform<number>, /** The ground with its finest heights and closed over streams, where a place has those. */ fine?: Ground) {
   const blank = new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1);
   blank.needsUpdate = true;
   const small = matchMedia("(pointer: coarse)").matches || innerWidth < 700;
@@ -254,8 +254,8 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
       if (photo) into.get(key)!.push(x, z, tallOf(list[i + 2]) / 10, variation, like);
       else into.get(key)!.push(x, z, tallOf(list[i + 2]) / 10 + 100 * like, variation);
     } };
-    /** Where a tree stands, and how steep the ground is there. */
-    const foot = (x: number, z: number): [number, number, number] => hilly ? [ground(x, z), (ground(x + 8, z) - ground(x - 8, z)) / 16, (ground(x, z + 8) - ground(x, z - 8)) / 16] : [0, 0, 0];
+    /** Where a tree stands, and how steep the ground is there. Its shadow is one flat picture, so on finer ground the slope is that of all the land the shadow can reach, or a bank beside the tree would lift it into the air. */
+    const foot = (x: number, z: number, tall: number): [number, number, number] => fine ? [ground(x, z), ...leanOf(fine, x, z, Math.max(4, tallOf(Math.round(tall * 10)) / 10))] : hilly ? [ground(x, z), (ground(x + 8, z) - ground(x - 8, z)) / 16, (ground(x, z + 8) - ground(x, z - 8)) / 16] : [0, 0, 0];
     const middleOf = (key: string) => key.split(",").map((n) => (Number(n) + 0.5) * CELL);
     if (!brush) {
       brush = { shapes: treeShapes(conifers), materials: [0, 1].map((simple) => new THREE.ShaderMaterial({ defines, vertexShader: treeVertex, fragmentShader: treeFragment, uniforms: { ...light, ...uniforms, uGrown: trees, uSimple: { value: simple } } })) };
@@ -265,7 +265,7 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
     const grow = (key: string, numbers: number[]) => {
       const [cx, cz] = middleOf(key), spots = new Float32Array(numbers);
       const under = new Float32Array((numbers.length / 4) * 3), middle = ground(cx, cz);
-      for (let i = 0; i < numbers.length / 4; i++) under.set(foot(numbers[i * 4], numbers[i * 4 + 1]), i * 3);
+      for (let i = 0; i < numbers.length / 4; i++) under.set(foot(numbers[i * 4], numbers[i * 4 + 1], numbers[i * 4 + 2]), i * 3);
       const [near, far] = shapes.sort(spots, under).map((groups, simple) => groups.map(({ model, count, spots, feet }) => {
         const g = new THREE.InstancedBufferGeometry();
         for (const name of ["position", "normal", "aLeaf"]) g.setAttribute(name, scenery ? model.attributes[name].clone() : model.attributes[name]);
@@ -315,7 +315,7 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
     Object.assign(uniforms, streaming.uniforms);
   }
 
-  const closer = finer && photos && !scenery ? sharpGround(base, finer, small, paved, parked) : null;
+  const closer = finer && photos && !scenery ? sharpGround(base, finer, small, paved, parked, cleared) : null;
   if (closer) { Object.assign(defines, closer.defines); Object.assign(uniforms, closer.uniforms); }
   /** The photos in full size. The sharp ground takes the place of the near and the mid one, unless its files are missing. */
   const every: readonly Band[] = ["far", "mid", "near"];

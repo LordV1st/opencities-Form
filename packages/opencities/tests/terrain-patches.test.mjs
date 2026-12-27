@@ -189,7 +189,7 @@ test("a wide map starts with coarse ground, gets every height with the nearest f
   // Finer squares lie beside the seam at 128, where the light has to meet.
   const across = 385, half = 3072, up = (i, j) => Math.round(200 + 40 * Math.sin(i / 9) + 30 * Math.cos(j / 7)), all = Array.from({ length: across * across }, (_, k) => up(k % across, Math.floor(k / across)));
   const flat = all.map((v, k) => (k % across < 256 ? v : between(all, across, k % across, Math.floor(k / across))));
-  const map = { half, across, steps: flat.map((v, k) => v - (k ? flat[k - 1] : 0)) }, whole = buildHills(map, [], {}), cut = buildHills(map, [], {}, false, false, false, undefined, true);
+  const map = { half, across, steps: flat.map((v, k) => v - (k ? flat[k - 1] : 0)) }, whole = buildHills(map, [], {}), cut = buildHills(map, [], {}, false, false, false, undefined, false, true);
   t.after(whole.dispose); t.after(cut.dispose);
   assert.equal(cut.mesh.children.length, 9);
   assert.ok(cut.mesh.children.every(({ geometry: g }) => g.attributes.position.count < 129 * 129));

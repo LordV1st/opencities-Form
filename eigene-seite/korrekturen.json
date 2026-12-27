@@ -13,6 +13,13 @@
   "umgezogen": [
     { "building": "w323958647", "name": "Kardinal-von Galen Heim", "now": "Von-Galen-Haus", "kind": "Pflegeheim", "at": [51.82534, 8.14047], "why": "The care home moved to a new house at Ennigerloher Straße 5 in 2022.", "source": "https://www.oelde.de/de/familie-bildung-soziales/senioren/seniorenwohnen/", "checked": "2026-12-27" }
   ],
+  "neu": [
+    {
+      "model": "kita-langstruempfe", "name": "Kindertagesstätte Die Langstrümpfe", "address": "Am Stadtgarten 4", "made": "Front nach dem veröffentlichten Entwurf nachgebaut, der Rest geschätzt",
+      "why": "OpenStreetMap doesn't have the new house yet.", "source": "https://www.oelde.app/news/aktuelles-der-stadt-oelde-/kita-die-langstruempfe-eroeffnet-am-neuen-standort-in-oelde", "checked": "2026-12-27",
+      "shapeSources": ["https://www.die-glocke.de/kreis-warendorf/oelde/artikel/investor-ralf-haske-stellt-plaene-fuer-kita-neubau-vor-1758550810", "https://www.oelde.app/news/aktuelles-der-stadt-oelde-/kita-die-langstruempfe-eroeffnet-am-neuen-standort-in-oelde", "https://www.wms.nrw.de/geobasis/wms_nw_dop"]
+    }
+  ],
   "hinweise": [
     {
       "building": "w120235510", "name": "Marienhospital", "kind": "Krankenhaus, Betrieb eingestellt", "at": [51.82193, 8.14285],

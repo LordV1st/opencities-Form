@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import { type ChargingFile, type ChargingStation, kindOf, type PointState, pointsOf, postShape, SIZE, stateOf, type StationState } from "./charging-shapes.ts";
+import { wordSheet } from "./charging-kit.ts";
+import { type ChargingFile, type ChargingStation, lookOf, type PointState, pointsOf, stateOf, type StationState } from "./charging-shapes.ts";
 import { postFragment, postShadowFragment, postShadowVertex, postVertex } from "./charging-shaders.ts";
 import { dotsOf } from "./dots.ts";
 import type { Ground } from "./hills.ts";
@@ -29,18 +30,19 @@ export function chargingOf({ file, ground, scene, uniforms, dense, spot, still, 
   const uDense = { value: 1 }, uAsked = { value: 0 }, seat = new THREE.Object3D(), v = new THREE.Vector3(), { stations } = file;
 
   const posts = stations.flatMap((s, station) => s.posts.map((post) => {
-    const [x, z] = spot(post.at), h = (post.facing * Math.PI) / 180, kind = kindOf(post), many = Math.min(4, post.points.length), [w, d, tall] = SIZE[kind];
+    const [x, z] = spot(post.at), h = (post.facing * Math.PI) / 180, look = lookOf(post), many = Math.min(4, post.points.length), [w, d, tall] = look.size;
     // On a slope the plinth reaches down to the lowest corner.
     const y = Math.max(...[[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => ground(x + (a * w) / 2, z + (b * d) / 2)));
     seat.position.set(x, y, z); seat.rotation.set(0, Math.atan2(Math.sin(h), -Math.cos(h)), 0); seat.updateMatrix();
-    return { post, station, x, y, z, w, tall, many, shape: `${kind}-${many}`, kind, matrix: seat.matrix.clone() };
+    return { post, station, x, y, z, w, tall, many, look, matrix: seat.matrix.clone() };
   }));
   type Standing = (typeof posts)[number];
-  const solid = keep(new THREE.ShaderMaterial({ vertexShader: postVertex, fragmentShader: postFragment, uniforms, side: THREE.DoubleSide }));
+  // Lettering has soft edges. The canvas itself stays solid there, so the page never shines through.
+  const solid = keep(new THREE.ShaderMaterial({ vertexShader: postVertex, fragmentShader: postFragment, uniforms: { ...uniforms, uWords: { value: keep(wordSheet()) } }, side: THREE.DoubleSide, alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }));
   // The stencil is the one of the other shadows, so ground that lies in two of them isn't darker.
   const dark = keep(new THREE.ShaderMaterial({ vertexShader: postShadowVertex, fragmentShader: postShadowFragment, uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp }));
-  const sets = [...new Set(posts.map((p) => p.shape))].map((name) => {
-    const of = posts.filter((p) => p.shape === name), shape = keep(postShape(of[0].kind, of[0].many)), says = new THREE.InstancedBufferAttribute(new Float32Array(of.length * 4), 4), how = new THREE.InstancedBufferAttribute(new Float32Array(of.length * 3), 3);
+  const sets = [...new Set(posts.map((p) => p.look.key))].map((key) => {
+    const of = posts.filter((p) => p.look.key === key), shape = keep(of[0].look.shape()), says = new THREE.InstancedBufferAttribute(new Float32Array(of.length * 4), 4), how = new THREE.InstancedBufferAttribute(new Float32Array(of.length * 3), 3);
     shape.setAttribute("aSays", says).setAttribute("aHow", how);
     const mesh = keep(new THREE.InstancedMesh(shape, solid, of.length)), shadow = keep(new THREE.InstancedMesh(shape, dark, of.length));
     shadow.instanceMatrix = mesh.instanceMatrix; mesh.renderOrder = 11; shadow.renderOrder = 6.1;
@@ -103,7 +105,7 @@ export function chargingOf({ file, ground, scene, uniforms, dense, spot, still, 
       return best;
     },
     /** For pictures and tests: where each post stands, and how many are drawn. */
-    status: () => ({ posts: posts.map(({ station, x, y, z, kind, many }) => ({ id: stations[station].id, x, y, z, kind, many })), drawn: sets.reduce((n, s) => n + s.mesh.count, 0) }),
+    status: () => ({ posts: posts.map(({ station, x, y, z, look, many }) => ({ id: stations[station].id, x, y, z, look: look.key, many })), drawn: sets.reduce((n, s) => n + s.mesh.count, 0) }),
     dispose() { group.removeFromParent(); for (const t of trash) t.dispose(); },
   };
 }

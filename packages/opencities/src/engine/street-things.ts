@@ -98,7 +98,8 @@ export function streetThingsOf({ file, ground, scene, uniforms, small, dense }: 
         own.setXYZW(n, ...c.own); foot.setX(n, low); thing.setMatrixAt(n++, seat.matrix);
       }
       thing.count = shadow.count = n;
-      thing.instanceMatrix.needsUpdate = own.needsUpdate = foot.needsUpdate = true;
+      // Only the part of each list that is used goes to the graphics chip.
+      if (n) for (const a of [thing.instanceMatrix, own, foot]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; }
     }
   };
   return {

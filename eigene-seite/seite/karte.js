@@ -7,13 +7,6 @@ import { LISTS } from "./listen.js";
 import { SIGHTS } from "./ziele.js";
 import { search } from "./suche.js";
 import { GROUPS, MENU, THEMES, fitting } from "./themen.js";
-import { age } from "./themen/age.js";
-import { a2 } from "./themen/a2.js";
-import { charge } from "./themen/charge.js";
-import { felder } from "./themen/felder.js";
-import { solar } from "./themen/solar.js";
-import { tours } from "./themen/tours.js";
-import { wind } from "./themen/wind.js";
 import { weather } from "./wetterknopf.js";
 import { askCompass, canLocate, follow } from "./ortung.js";
 import { hinweise as NOTES } from "../korrekturen.json";
@@ -49,7 +42,7 @@ const canDraw = () => { try { const gl = document.createElement("canvas").getCon
 /** `theme` puts its sign on the card, `states` says what several things do right now, `bars` compares numbers by their length, `foot` is small print and `more` a row of buttons below, such as for the next one of its kind. A function in place of the words is asked again each time, for what changes while people read. */
 const inform = (words) => {
   const say = typeof words === "function" ? words : () => words, { name, theme } = say();
-  sheet.push({ id: "card", card: true, gone: () => { city?.select(null); theme?.free?.(city); }, title: name, theme, tab: theme ? "themen" : "orte", body: () => { const { notice, what = "", states: now = [], rows: list = [], bars: many = [], link, foot, more = [] } = say(); return [
+  sheet.push({ id: "card", card: true, gone: () => city?.select(null), title: name, theme, tab: theme ? "themen" : "orte", body: () => { const { notice, what = "", states: now = [], rows: list = [], bars: many = [], link, foot, more = [] } = say(); return [
     ...(notice || what ? [make("p", "", { className: "what" })].map((p) => { p.append(...(notice ? [make("strong", notice)] : []), what); return p; }) : []),
     ...(now.length ? [states(now)] : []), ...(list.length ? [rows(list)] : []), ...(many.length ? [bars(many)] : []),
     ...(/^https?:/.test(link ?? "") ? [make("p", "", { className: "link" })].map((p) => { p.append(make("a", "Mehr dazu", { href: link, target: "_blank", rel: "noopener" })); return p; }) : []),
@@ -69,8 +62,8 @@ const picked = (it) => {
   if (note) return warn(note);
   const name = it && (it.edit?.name ?? it.facts?.name ?? it.business?.name ?? (it.edit && "Haus"));
   if (!name) return quiet();
-  const sight = SIGHTS.find((s) => s.ids.includes(it.id)), [address, link, drawn] = names[it.id] ?? [], height = it.edit?.facts?.height;
-  inform({ name, what: sight?.line, link: sight?.link ?? link, rows: [...(address ? [["Adresse", address]] : []), ...(height ? [["Höhe", heightOf(height)]] : []), ["Form", it.edit || drawn ? "nach Fotos nachgebaut" : "vereinfacht"]] });
+  const sight = SIGHTS.find((s) => s.ids.includes(it.id)), [address, link, made] = names[it.id] ?? [], height = it.edit?.facts?.height;
+  inform({ name, what: sight?.line, link: sight?.link ?? link, rows: [...(address ? [["Adresse", address]] : []), ...(height ? [["Höhe", heightOf(height)]] : []), ["Form", made ?? (it.edit ? "nach Fotos nachgebaut" : "vereinfacht")]] });
 };
 
 // The themes. One at most is on, and it stays on while people look around, until they switch it off or choose another.
@@ -99,10 +92,11 @@ const leaveTheme = () => {
   sheet.fresh("themen");
   showChips();
 };
+const goTo = ({ pose, choose }) => { glide(raised(pose)); mark(-1); choose(); };
 /** Flies to the next one of a theme and opens its card. */
-const nextOf = (theme, wanted) => { const { pose, choose } = theme.next(city, theme.mine && mine?.at ? (at) => apart(mine.at, at) : farFrom, wanted); glide(raised(pose)); mark(-1); choose(); };
+const nextOf = (theme, wanted) => goTo(theme.next(city, theme.mine && mine?.at ? (at) => apart(mine.at, at) : farFrom, wanted));
 /** Flies to something of a theme that people chose from a list, and opens its card. */
-const visitIn = (theme, id) => { showTheme(theme, true); if (active !== theme) return; const { pose, choose } = theme.visit(city, id); glide(raised(pose)); mark(-1); choose(); };
+const visitIn = (theme, id) => { showTheme(theme, true); if (active === theme) goTo(theme.visit(city, id)); };
 /** The page of a theme. It says the same things in the same order for every theme: what it is, choices, what the colors mean, and where the data comes from. */
 const panelOf = (theme) => ({ id: theme.id, tab: "themen", title: theme.name, theme, body: () => {
   const { text, choices, swatches, legend = [], items: told = [], buttons: more = [], note } = theme.panel(city, { refresh: () => sheet.fresh(theme.id), next: (wanted) => nextOf(theme, wanted), visit: (id) => visitIn(theme, id) }), about = $(`about-${theme.id}`);
@@ -121,7 +115,8 @@ const panelOf = (theme) => ({ id: theme.id, tab: "themen", title: theme.name, th
   return [...(text ? [make("p", text)] : []), ...(choices ? [buttons(choices)] : []), ...(swatches ? [times] : []), ...(more.length ? [buttons(more)] : []), ...(legend.length ? [list] : []), ...(told.length ? [items(told)] : []), ...(note ? [small(note)] : []), ...(about ? [data] : [])];
 } });
 /** Someone tapped something of a theme on the map, or let go of it. */
-const tapped = (theme) => (thing) => {
+const tapped = (theme) => async (found) => {
+  const thing = theme.find && found !== null ? await theme.find(found) : found;
   if (!thing) { quiet(); return theme.closed?.(city); }
   inform(() => { const { note, ...card } = theme.card(thing, city); return { ...card, what: note, theme, more: active === theme && theme.next ? [{ name: theme.more, press: () => nextOf(theme) }] : [] }; });
 };
@@ -187,7 +182,7 @@ setInterval(judge, 700);
 addEventListener("resize", showChips);
 
 /** Closes what belongs to the spot people were looking at: its card, its name on the map and the word in the search. */
-const clear = () => { quiet(); $("q").value = ""; city.select(null); city.point(null); if (active) { active.free?.(city); active.on(city); } if (active?.id !== "bus") city.busLines(false); };
+const clear = () => { quiet(); $("q").value = ""; city.select(null); city.point(null); };
 
 // Glides from the current view to another. A drag on the map takes over.
 const HIGH = 40, poseOf = ([lat, lon, facing, distance, rise, lift = HIGH]) => ({ at: [lat, lon], facing, distance, rise, lift });
@@ -253,7 +248,7 @@ MEHR.body = () => {
   return [box, made];
 };
 const TABS = [["t-orte", ORTE], ["t-themen", THEMEN], ["t-mehr", MEHR]];
-sheet.start(ORTE, (root) => { for (const [id, page] of TABS) { const open = Boolean(root) && (root === page || root.tab === page.tab); $(id).setAttribute("aria-expanded", open); } document.body.classList.toggle("reads", Boolean(root) && !wide.matches); });
+sheet.start(ORTE, (root) => { for (const [id, page] of TABS) { const open = root?.tab === page.tab; $(id).setAttribute("aria-expanded", open); } document.body.classList.toggle("reads", Boolean(root) && !wide.matches); });
 for (const [id, page] of TABS) $(id).onclick = () => { hint(); if (sheet.page === page && !wide.matches) sheet.close(); else sheet.open(page); };
 
 const taken = () => { flight++; hint(); };
@@ -340,7 +335,7 @@ $("light").onclick = () => { if (!city) return; light = (light + 1) % LIGHTS.len
 shine();
 
 // Search. It knows the themes, the sights and the kinds of places too, and not only names.
-const ENTRIES = [...THEMES.map((theme) => ({ name: theme.name, kind: "Thema", words: theme.words, theme })), ...SIGHTS.map((s, i) => ({ name: s.name, kind: "Ziel", line: s.line, i })), ...LISTS.map((list) => ({ name: list.name, kind: "Liste", words: list.kinds, list })), ...($("weather") ? [{ name: "Wetter", kind: "Jetzt", words: ["Wetterbericht", "Temperatur", "Regen", "Schnee"], open: weather.open }] : [])];
+const ENTRIES = [...THEMES.map((theme) => ({ name: theme.name, kind: "Thema", words: theme.words, theme })), ...SIGHTS.map((s, i) => ({ name: s.name, kind: "Ziel", i })), ...LISTS.map((list) => ({ name: list.name, kind: "Liste", words: list.kinds, list })), ...($("weather") ? [{ name: "Wetter", kind: "Jetzt", words: ["Wetterbericht", "Temperatur", "Regen", "Schnee"], open: weather.open }] : [])];
 let list = null, hits = [], at = -1, /** What the search finds inside a theme, such as a route, by the theme's id. */ inside = {}, /** What the open list answers. */ answered = null;
 const wanted = () => (list ??= import("../orte.json").then(({ default: { orte } }) => orte.map(([name, kind, lat, lon, far]) => ({ name, kind, lat, lon, far })), (error) => { list = null; throw error; }));
 const point = (i) => {
@@ -506,7 +501,7 @@ else {
   const first = linked();
   mountCity("#city", {
     place: PLACE, base: "places", label: "3D-Karte von Oelde. Pfeiltasten verschieben, mit Umschalt drehen und neigen, Plus und Minus zoomen.",
-    ownCredit: true, busNote: "Beispielfahrplan, keine Echtzeit", camera: first?.pose, onPick: picked, onField: tapped(felder), onTurbine: tapped(wind), onSolar: tapped(solar), onStreet, onTrail: tapped(tours), onCharging: tapped(charge), onRoad: tapped(a2), onArea: async (i) => tapped(age)(i === null ? null : await age.find(i)), onError: failed,
+    ownCredit: true, busNote: "Beispielfahrplan, keine Echtzeit", camera: first?.pose, onPick: picked, onStreet, ...Object.fromEntries(THEMES.filter((t) => t.taps).map((t) => [t.taps, tapped(t)])), onError: failed,
     onBuses: () => arrived("buses"), onLayer: arrived,
     onReady: (view) => {
       city = window.oelde = view;

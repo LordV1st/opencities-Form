@@ -58,6 +58,12 @@ The map began as a square of 6 km around the market square, and the villages of 
 - **The counts reach beyond the map.** `npm run traffic` names those that lie on no street here, and leaves them out.
 - **Nordring, Am Bahnhof and Weitkampweg were counted too,** but they are narrower than 9 m on the map, so no cars drive there.
 
+## The finer ground
+
+- **The order of all scripts that touch the ground:** `oelde-line-ground.mjs`, `oelde-park-ground.mjs`, `npm run water`, `npm run relief`, and then `oelde-park.mjs`, `oelde-stall.mjs`, `npm run solar` and `oelde-weitkampweg.mjs`. After merging a branch that changed `scene.json` or `water.json`, `npm run check` says whether `relief.json` still fits.
+- **What it shows:** the ramps over the A2 and its cuttings, earth walls beside the roads, and the quarry. The fields around the town are nearly flat, so little changes there.
+- **The largest differences that are left** are underpasses, where the scan sees the bridge, and slopes steeper than the 2 m between two heights.
+
 ## The railway
 
 - **Run four scripts in this order,** and again after `npm run new`: `oelde-line-ground.mjs`, `npm run road-facts -- places/de/oelde --extract .cache/oelde/oelde.osm.pbf`, `oelde.mjs bahnhof`, `oelde-rails.mjs`, all in `site/scripts/art/` and with `NODE_USE_ENV_PROXY=1` behind a proxy. They can run again and again, because each starts from the survey.
@@ -104,4 +110,30 @@ The map began as a square of 6 km around the market square, and the villages of 
 - **Read both districts:** `npm run things -- places/de/oelde --extract .cache/munster.osm.pbf,.cache/detmold.osm.pbf`. The map crosses their border.
 - **Not every number of a sign can be drawn.** `252`, no motorcycles, was left out. Add it to `engine/street-signs.ts` first.
 - **Many signs are missing.** Volunteers mapped about 250, with "give way" and "stop", and the rules for roundabouts and zebra crossings add about 100. So the map can't tell anyone which speed or right of way holds on a street.
-- **After a new aerial photo,** look at the rows in `parking.json` again. Lots are often repainted.
+- **Finding the spot of a sign from one photo:** the signpost at the exit of the A2 isn't in the aerial photo of March 2026. The lines on the road and the marker post beside it are in both photos, and lead to its spot. The blue boards are 60 cm wide by the rules, which gives the scale. Two exits have boards with the same words, so compare the lines on the road first: only the northern one ends at a T junction.
+- **Letters of road signs** are in `site/scripts/art/road-letters.mjs`, drawn for this project. It has only the letters that the signpost needs, so add others there.
+- **Run `node site/scripts/art/oelde-wegweiser.mjs` again** after the ground or `scene.json` was made new. It can run as often as you like.
+- **After a new aerial photo,** look at the rows in `parking.json` again. Lots are often repainted. The cars in `parked-cars.json` belong to the photo of March 2026 too: with new tiles, find them again, or old cars stand on the picture of new ones.
+
+## The schools and their yards
+
+- **Run the scripts in this order,** and again after the ground or the trees change: `oelde.mjs` for the buildings, `oelde-schulhoefe.mjs`, `oelde-kita-langstruempfe.mjs`, and then `npm run solar`, because two of the roofs carry panels. The yards stand on the map's ground, so they come after everything that changes it.
+- **Draw a building in its own grid.** `oelde-schule-kit.mjs` turns a site until its walls run along x and y, and counts heights above the sea. Walls, windows and yards then share round numbers, and a photo from above, turned the same way, can be read like a plan.
+- **Heights are counted from the average ground below a building,** which on a slope buries the lower doors. The kit hides one small post in the wall at the lowest spot, and only that post starts on the ground.
+- **Give a yard its own paving.** In the photo of March the asphalt is as pale as the painted lines, so games and pitches disappeared on it. With asphalt or slabs drawn over the whole yard they show, also from far away.
+- **Look below the shade of tall walls.** There the photo is dark blue and looks like water between two houses. Paving over it helps here too.
+- **A covered way between two houses may belong to neither.** `npm run check` refuses parts more than 15 m from the outline, so each house draws the half beside it.
+- **Look into every court.** `wall(p, q)` faces to the right of its direction, so the walls of a court run the other way around than those outside. Drawn the wrong way, its windows lay inside the wall and flickered.
+- **Keep 2 cm between layers on the ground.** Soil only 5 mm above the paving sank in on the finer ground of `relief.json`, where the squares are smaller.
+- **Trees on a roof are often its edge.** The laser scan took a white parapet for three trees. `clearTrees` in `oelde-schulhof-kit.mjs` takes them out, and has to run again after the trees are read again.
+- **A new house can be on the map before OpenStreetMap has it.** Die Langstrümpfe is a model without a `building`, so a click opens no page yet. Its garden is a model of its own: people then walk through the garden but not through the walls, and a click on the lawn isn't a click on the house. When the map has the house, add its id.
+- **`oelde-schulhof-kit.mjs` has parts for other yards:** painted games, sand, climbing towers, nets, slides, swings, seesaws, sails, goals, baskets, tables, bicycle stands, steps and hedges.
+
+## Whole streets after photos
+
+`site/scripts/art/oelde.mjs` draws about 100 houses along the old streets of Oelde and Stromberg, one file for each street. Run it again after anything that changes the ground, and then `npm run solar -- places/de/oelde`.
+
+- **Say how high above the sea a house's own zero lies.** The viewer counts a building's heights from the average ground under everything that stands on it, so steps and garden walls lift the whole house. Two houses stood 1.3 m too high. `zero` and `settle` in `oelde-ground.mjs` put that right.
+- **The state's 3D model gives the floor of a house as its lowest ground, which can be a cellar stair.** At Poststraße 6 that was 0.7 m too low. The photo showed it.
+- **Stand where the photographer stood.** Once the spot, direction and lens of a photo are worked out from a few corners of the house, a picture of the finished map from there fits beside the photo, and every wrong height or window shows. It also shows if the spot is right: the eye came out 1.5 to 2 m above the street almost every time.
+- **Check in a new aerial photo that a house still stands.** Three houses from photos of 2021 were gone in 2024.

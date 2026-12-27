@@ -58,31 +58,30 @@ const LIT = 16;
 
 /** The branches and leaves of every shape, unpacked, and the light inside the crowns. A card is a flat square with a picture of a bough on it. */
 function unpack(shapes: readonly Shape[], text: string) {
-  const bytes = Uint8Array.from(atob(text), (c) => c.charCodeAt(0)), view = new DataView(bytes.buffer), inside = new Uint8Array(shapes.length * LIT ** 3 * 4);
+  const raw = atob(text), bytes = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+  const view = new DataView(bytes.buffer), inside = new Uint8Array(shapes.length * LIT ** 3 * 4);
   let from = 0;
   const short = (at: number) => view.getInt16(at, true) / 25000, tiny = (at: number) => view.getInt8(at) / 127;
+  // Plain numbers in lists of their final size, because a wood has hundreds of thousands of them and a phone would stutter.
   const trees = shapes.map(({ cards, corners, index }, kind) => {
-    const position: number[] = [], normal: number[] = [], sheet: number[] = [], feet: number[] = [], faces: number[] = [];
+    const n = (cards * 4 + corners) * 3, position = new Float32Array(n), normal = new Float32Array(n), sheet = new Float32Array(n), feet = new Float32Array(n), faces = new Uint16Array(cards * 6 + index);
+    let v = 0, f = 0;
     for (let i = 0; i < cards; i++, from += 12) {
-      const foot = [0, 2, 4].map((o) => short(from + o)), side = [6, 7, 8].map((o) => tiny(from + o) / 4), up = [9, 10, 11].map((o) => tiny(from + o) / 4), first = position.length / 3;
-      for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
-        position.push(...foot.map((p, k) => p + side[k] * (u - 0.5) + up[k] * v));
-        normal.push(0, 1, 0);
-        sheet.push((kind + 0.005 + u * 0.99) / shapes.length, ((i % 2) + 0.005 + v * 0.99) / 2, 1 + ((i * 0.618) % 1));
-        feet.push(...foot);
+      const first = v / 3;
+      for (let c = 0; c < 4; c++, v += 3) {
+        const across = c === 1 || c === 2 ? 1 : 0, up = c > 1 ? 1 : 0;
+        for (let k = 0; k < 3; k++) { const foot = short(from + k * 2); feet[v + k] = foot; position[v + k] = foot + (tiny(from + 6 + k) / 4) * (across - 0.5) + (tiny(from + 9 + k) / 4) * up; }
+        normal[v + 1] = 1;
+        sheet[v] = (kind + 0.005 + across * 0.99) / shapes.length; sheet[v + 1] = ((i % 2) + 0.005 + up * 0.99) / 2; sheet[v + 2] = 1 + ((i * 0.618) % 1);
       }
-      faces.push(first, first + 1, first + 2, first, first + 2, first + 3);
+      for (const o of [0, 1, 2, 0, 2, 3]) faces[f++] = first + o;
     }
-    const base = position.length / 3;
-    for (let i = 0; i < corners; i++, from += 9) {
-      position.push(short(from), short(from + 2), short(from + 4));
-      normal.push(tiny(from + 6), tiny(from + 7), tiny(from + 8));
-      sheet.push(0, 0, 0);
-      feet.push(...position.slice(-3));
-    }
-    for (let i = 0; i < index; i++, from += 2) faces.push(base + view.getUint16(from, true));
+    const base = v / 3;
+    for (let i = 0; i < corners; i++, from += 9, v += 3) for (let k = 0; k < 3; k++) { position[v + k] = feet[v + k] = short(from + k * 2); normal[v + k] = tiny(from + 6 + k); }
+    for (let i = 0; i < index; i++, from += 2) faces[f++] = base + view.getUint16(from, true);
     inside.set(bytes.subarray(from, (from += LIT ** 3 * 4)), kind * LIT ** 3 * 4);
-    return { position: new THREE.Float32BufferAttribute(position, 3), normal: new THREE.Float32BufferAttribute(normal, 3), aLeaf: new THREE.Float32BufferAttribute(sheet, 3), aFoot: new THREE.Float32BufferAttribute(feet, 3), index: new THREE.Uint16BufferAttribute(faces, 1) };
+    return { position: new THREE.BufferAttribute(position, 3), normal: new THREE.BufferAttribute(normal, 3), aLeaf: new THREE.BufferAttribute(sheet, 3), aFoot: new THREE.BufferAttribute(feet, 3), index: new THREE.BufferAttribute(faces, 1) };
   });
   // The grids of all shapes stand one above the other.
   return { trees, inside: Object.assign(new THREE.Data3DTexture(inside, LIT, LIT, LIT * shapes.length), { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, needsUpdate: true }) };
@@ -134,7 +133,7 @@ export async function treeKit({ scene, light, uniforms, defines, grown, conifers
   };
   const everywhere = await add(conifers ? "conifers" : "broadleaf", grown);
 
-  const plant = ({ numbers, cx, cz }: Planted, cell: number, radius: number, middle: number, feet: (x: number, z: number) => [number, number, number]) => {
+  const plant = ({ numbers, cx, cz }: Planted, cell: number, radius: number, middle: number, feet: (x: number, z: number, tall: number) => [number, number, number]) => {
     const count = numbers.length / 5, west = cx - cell / 2, north = cz - cell / 2, step = cell / FINE, inOf = (v: number, from: number) => Math.min(FINE - 1, Math.max(0, Math.floor((v - from) / step)));
     const where = Uint16Array.from({ length: count }, (_, i) => inOf(numbers[i * 5 + 1], north) * FINE + inOf(numbers[i * 5], west)), kinds = Array.from({ length: count }, (_, i) => kindOf(numbers[i * 5 + 4], numbers[i * 5 + 2], numbers[i * 5 + 3], conifers));
     const clear = families.map(({ own, cardPaint }, family) => {
@@ -144,7 +143,7 @@ export async function treeKit({ scene, light, uniforms, defines, grown, conifers
       order.forEach((i, k) => {
         const [x, z, tall, variation] = numbers.slice(i * 5, i * 5 + 4);
         spots.set([x, z, tall, variation], k * 4);
-        under.set([...feet(x, z), kinds[i][1]], k * 4);
+        under.set([...feet(x, z, tall), kinds[i][1]], k * 4);
         starts[where[i] + 1] = k + 1;
       });
       for (let i = 1; i < starts.length; i++) starts[i] = Math.max(starts[i], starts[i - 1]);

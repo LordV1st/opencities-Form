@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
-import { discreet, isAddress, streetsOf } from "./haeuser.mjs";
+import { discreet, isAddress, isHome, streetsOf } from "./haeuser.mjs";
 
 const place = new URL("../places/de/oelde/", import.meta.url), json = (f) => JSON.parse(readFileSync(new URL(f, place), "utf8")), streets = streetsOf(json("road-facts.json"));
 const buildings = readdirSync(new URL("buildings/", place)).map((f) => json(`buildings/${f}`));
@@ -12,8 +12,14 @@ test("a name that is only an address is found, and other names stay", () => {
   for (const name of ["Wartehaus Gleis 5", "Alte Vikarie", "Meyers Apotheke", "Axtbach-Arena"]) assert.ok(!isAddress(name, streets), name);
 });
 
+test("a garage or a barn counts as part of a home, and a barn with a name of its own doesn't", () => {
+  for (const name of ["Garage", "Hinterhaus", "Scheune", "Schuppen", "Geiststraße 3"]) assert.ok(isHome(name, streets), name);
+  for (const name of ["Burgmannenhof, Scheune", "Nebengebäude am Parkplatz", "Alte Vikarie"]) assert.ok(!isHome(name, streets), name);
+});
+
 test("no rebuilt house keeps an address in what the page loads", () => {
   const page = discreet({ buildings: Object.fromEntries(buildings.map((b) => [b.id, b])), businesses: [] }, streets), numbered = Object.values(page.buildings).filter((b) => /\d/.test(b.name ?? "")).map((b) => b.name);
   assert.deepEqual(numbered, ["Wartehaus Gleis 5"]);
-  assert.doesNotMatch(JSON.stringify(Object.values(page.buildings).map(({ sections: _, facts: __, ...b }) => b)), /straße|Landkreis|LordV1st/);
+  // A school may say at which street it is, because nobody lives there.
+  assert.doesNotMatch(JSON.stringify(Object.values(page.buildings).filter((b) => b.name !== "Gesamtschule Oelde, Standort Bultstraße").map(({ sections: _, facts: __, ...b }) => b)), /straße|Landkreis|LordV1st/);
 });

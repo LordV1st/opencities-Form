@@ -78,10 +78,11 @@ Was sich laufend ändert, holt nicht der Browser beim Anbieter, sondern ein klei
 | `seite/themen.js`, `themen/` | Die Themen, die sich über die Karte legen lassen, eine Datei je Thema. Siehe „Ein neues Thema“ |
 | `seite/listen.js` | Welche Arten von Orten eine eigene Liste haben, etwa „Apotheken“ |
 | `seite/ziele.js` | Die Ziele in der Liste, ihre Gruppe und ihr Blickwinkel |
-| `korrekturen.json` | Was auf der Karte nicht mehr stimmt: `geschlossen` nimmt ein Geschäft aus der Suche und sein Schild aus der Karte, `umbenannt` gibt ihm seinen neuen Namen, `umgezogen` nimmt einem Haus den alten Namen und zeigt in der Suche das neue, `hinweise` zeigt einen Hinweis an einem Gebäude und in der Suche. `korrigieren.mjs` wendet die Datei an. Jeder Eintrag braucht eine Quelle und das Datum. Sagt OpenStreetMap es auch, kann er wieder weg |
+| `korrekturen.json` | Was auf der Karte nicht mehr stimmt: `geschlossen` nimmt ein Geschäft aus der Suche und sein Schild aus der Karte, `umbenannt` gibt ihm seinen neuen Namen, `umgezogen` nimmt einem Haus den alten Namen und zeigt in der Suche das neue, `neu` gibt einem nachgebauten Haus, das OpenStreetMap noch nicht kennt, Namen und Anschrift, damit es sich antippen lässt, `hinweise` zeigt einen Hinweis an einem Gebäude und in der Suche. `korrigieren.mjs` wendet die Datei an. Jeder Eintrag braucht eine Quelle und das Datum. Sagt OpenStreetMap es auch, kann er wieder weg |
 | `baualter.json`, `baualter.mjs` | Alter der Wohnhäuser je 100-m-Feld aus dem Zensus 2022. Der Befehl schreibt die Datei neu, wie steht oben im Skript. Er nimmt auch die Felder in Oelde und bis 500 m um die Stadtgrenze mit, die erst eine Karte mit größerem `reach` zeigt. Die Daten gehören nur zu dieser Seite, OpenCities selbst zeigt keine solchen Angaben |
 | `seite/alter.js` | Welche Zeit einem Feld die Farbe gibt, und die Farben selbst |
 | `haeuser.mjs` | Nimmt nachgebauten Häusern, die nur nach ihrer Adresse heißen, den Namen. Auf der Seite heißen sie „Haus“, wie es der Datenschutzhinweis verspricht |
+| `nachgebaut.mjs` | Sagt nach den Quellen eines Gebäudes, ob es nach Fotos oder nur nach amtlichen Daten und Luftbildern nachgebaut ist. So passen Infokarte und Quellenseite zusammen |
 | `seite/suche.js` | Wie die Suche Namen vergleicht |
 | `seite/laden.js` | Macht aus den Meldungen der Ladesäulen Sätze |
 | `seite/live.js` | Fragt die Live-Daten ab, solange jemand sie ansieht |
@@ -98,8 +99,7 @@ Neue Informationen bekommen keinen eigenen Knopf, sondern eine Kachel unter „T
 
 1. Eine Datei `seite/themen/<id>.js` anlegen, am besten nach dem Vorbild von `wind.js`, und in `themen.js` in `THEMES` eintragen. Die Reihenfolge dort ist die Reihenfolge im Menü.
 2. In `index.html` das Symbol als `<symbol>` ergänzen und den Text zu Herkunft und Genauigkeit als `<template id="about-<id>">`. Er erscheint beim Thema unter „Daten und Genauigkeit“, nicht in der Hilfe.
-3. In `karte.js` bei `mountCity` das Antippen verbinden: `onSolar: tapped(solar)`.
-4. `node --test eigene-seite/*.test.mjs` sagt, was noch fehlt.
+3. `node --test eigene-seite/*.test.mjs` sagt, was noch fehlt.
 
 | Feld | Bedeutung |
 | --- | --- |
@@ -107,23 +107,25 @@ Neue Informationen bekommen keinen eigenen Knopf, sondern eine Kachel unter „T
 | `group`, `icon`, `color` | Gruppe aus `GROUPS`, Symbol und Farbe der Kachel. Ein weißes Symbol muss darauf gut zu sehen sein |
 | `words` | Andere Wörter, unter denen die Suche das Thema findet |
 | `layer` | Der Teil der Karte, der dafür geladen sein muss, wie ihn `onLayer` nennt, oder `city`, wenn die Karte selbst reicht |
+| `taps` | Womit die Karte sagt, dass jemand etwas davon angetippt hat, etwa `onSolar`. Dann kommt `card` |
+| `live` | Freiwillig: die Quelle in `live/quellen.js`, ohne die es das Thema nicht gibt |
 | `on(city)`, `off(city)` | Ein- und ausschalten. `on` darf Daten nachladen und gibt dann ein Promise zurück. `off` nimmt alles wieder von der Karte |
 | `near(view, city)` | Wie gut das Thema zum Ausschnitt passt. Ab 0,5 erscheint es als Vorschlag unter der Suche, höchstens drei auf einmal |
 | `panel(city, { refresh, next })` | Der Inhalt des Blatts: `text`, `choices`, `buttons`, `swatches` (kleine Knöpfe mit einer Farbe, fünf in einer Reihe), `legend` (Farbe oder Zeichen, Name, Wert), `items` (Meldungen mit Farbe, Titel und Zeile, `head` für eine Überschrift), `note` (Text oder eine Liste mit Links) |
 | `card(thing)` | Die Infokarte zu etwas Angetipptem: `name`, `states` (Zeichen, Text, Wort) für das, was gerade gilt, `rows` aus Bezeichnung und Wert, `bars` (Name, Zahl, Farbe) für einen Vergleich, `note` und klein darunter `foot` |
 | `start(city, refresh)`, `closed()` | Freiwillig, für Live-Daten: `start` läuft einmal, sobald der Teil der Karte da ist, `refresh` füllt Blatt und Infokarte neu, und `closed` sagt, dass die Infokarte zu ist. Abgefragt wird nur, solange jemand das Thema oder eine Infokarte ansieht. Vorbild ist `charge.js` |
 | `entries(city)`, `visit(city, id)` | Freiwillig: was die Suche im Thema findet (`name`, `kind`, `inside`), und der Blick darauf. `visit` aus `panel` führt dorthin |
-| `free(city)`, `find(i)` | Freiwillig: die Auswahl aufheben, wenn die Infokarte zugeht. `find` nur für Flächen (`city.areas`) |
+| `find(i)` | Nur für Flächen (`city.areas`): was unter der angetippten Fläche steht |
 | `over(goal)`, `stays` | Freiwillig: ein besserer Blick beim Einschalten, und ob das Thema beim Loslaufen anbleibt |
 | `next(city, from, wanted)`, `more`, `mine` | Freiwillig: der Weg zum nächsten Windrad und die Beschriftung dafür. Mit `mine` zählt der Weg vom eigenen Standort, wenn er bekannt ist |
 
 `node eigene-seite/bauen.mjs --ausblick` zeigt zusätzlich die Themen, die noch in Arbeit sind (`SOON` in `themen.js`). Für die öffentliche Seite bleibt das weg.
 
-`--ohne=a2` lässt die A2 ganz weg, und `--ohne=wetter` das Wetter: das Thema oder den Knopf, die Abfrage bei Cloudflare und die Nennung in Hilfe, Datenschutz und Quellen. Texte, die nur dazu gehören, stehen in den Dateien zwischen `<!--nur a2-->` und `<!--/nur-->`. Das geht nur mit dem, was seine Daten ausschließlich live holt. Beides zusammen heißt `--ohne=a2,wetter`.
+`--ohne=a2` lässt die A2 ganz weg, und `--ohne=wetter` das Wetter: das Thema oder den Knopf, die Abfrage bei Cloudflare und die Nennung in Hilfe, Datenschutz und Quellen. Texte, die nur dazu gehören, stehen in den Dateien zwischen `<!--nur a2-->` und `<!--/nur-->`. Das geht nur mit Quellen, bei denen `optional` steht, weil sonst nichts auf der Karte sie braucht. Ein anderer Name bricht den Bau ab. Beides zusammen heißt `--ohne=a2,wetter`.
 
 ## Grenzen
 
-- Cloudflare Pages nimmt 25 MiB pro Datei und 1.000 Dateien in einer Zip-Datei, mit Wrangler 20.000. Das Paket hat etwa 890.
+- Cloudflare Pages nimmt 25 MiB pro Datei und 1.000 Dateien in einer Zip-Datei, mit Wrangler 20.000. Das Paket hat seit den Häusern nach Fotos und den Schulen etwa 1.100 und geht deshalb nur noch mit Wrangler.
 - Cloudflare empfiehlt für neue Seiten inzwischen „Workers Static Assets“. Pages läuft weiter und ist für eine Zip-Datei der einfachere Weg.
 - Die Busse fahren jeden Tag nach demselben Beispieltag. Das steht beim Thema „Busse und Bahn“, im Impressum und auf jeder Haltestellenkarte.
 - Das Wetter kommt von Stationen in 6 bis 33 km Entfernung und ist bis zu einer Stunde alt. Eine Station in Oelde gibt es nicht. Nach 75 Minuten ohne neue Meldung steht dort „Keine aktuellen Wetterdaten“, und die Karte zeigt wieder den üblichen Himmel. Tag, Abend und Nacht folgen dem Knopf und nicht der Uhr. `node eigene-seite/pruefen.mjs wetter` zeigt die Karte in jedem Wetter mit erfundenen Werten.

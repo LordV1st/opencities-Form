@@ -7,12 +7,13 @@ import { checkModel, lowestOf, outlinesOf } from "../../../packages/opencities/s
 import { groundFrom } from "../../../packages/opencities/src/builder/bridges.mjs";
 import { lightShape, packNear, sheetOf, soup } from "../../../packages/opencities/src/builder/detail.mjs";
 import { addToScene, saveModel } from "../../../packages/opencities/src/builder/landmark.mjs";
+import { hillsIn } from "../../../packages/opencities/src/builder/relief.mjs";
 import { groundOf } from "../../../packages/opencities/src/engine/hills.ts";
 import { AREAS, CENTER, FLOORS, FOLDER, heights, KX, KY, mapOf, parkOf, SCENE, within } from "./oelde-park-data.mjs";
 import { mesh, noise } from "./sculpt.mjs";
 
 const { PI, abs, atan2, cos, floor, hypot, max, min, round, sin } = Math;
-const read = (f) => JSON.parse(readFileSync(f, "utf8")), hills = read(SCENE).hills, drawn = groundOf(hills), smooth = groundFrom(hills);
+const read = (f) => JSON.parse(readFileSync(f, "utf8")), hills = hillsIn(FOLDER), drawn = groundOf(hills), smooth = groundFrom(hills);
 /** The ground as the viewer draws it, in meters above the map's zero. */
 export const ground = (x, y) => { const [e, n] = mapOf([x, y]); return drawn(e, -n); };
 
@@ -154,7 +155,7 @@ export async function putOnMap(id, o, pictures) {
   const [full, plain] = [model(o.spot), model(o.spot)], scene = read(SCENE), place = read(`${FOLDER}place.json`), outlines = outlinesOf(scene);
   o.draw(full, false); o.draw(plain, true);
   outlines.set(o.building, []);
-  const { corners, faces } = await lightShape(plain.s), made = { id, name: o.name, building: o.building, by: "LordV1st", at: full.at, source: o.source, license: "ODbL-1.0", near: true, open: true, notes: o.notes, corners, faces };
+  const { corners, faces } = await lightShape(plain.s), made = { id, name: o.name, building: o.building, by: "LordV1st", at: full.at, source: o.source, license: "ODbL-1.0", near: true, ...((o.open ?? true) && { open: true }), notes: o.notes, corners, faces };
   const bad = checkModel(made, `${id}.json`, { center: place.center, reach: scene.reach, outlines, low: lowestOf(scene.hills) });
   if (bad.length) throw new Error(bad.join("\n"));
   // Only the pictures that this model shows go into its file.
@@ -172,7 +173,7 @@ export async function putOnMap(id, o, pictures) {
   for (const f of ["models", "near"]) mkdirSync(`${FOLDER}${f}`, { recursive: true });
   writeFileSync(`${FOLDER}near/${id}.bin`, near.full); writeFileSync(`${FOLDER}near/${id}-small.bin`, near.small);
   saveModel(FOLDER, made);
-  writeFileSync(SCENE, JSON.stringify(addToScene(scene, made, place.center)));
+  writeFileSync(SCENE, JSON.stringify(addToScene(scene, made, place.center, hills)));
   console.log(`${o.name}: ${full.s.kind.length} triangles drawn, ${near.faces} kept, ${round(near.full.length / 1024)} KB, on a phone ${near.smallFaces} and ${round(near.small.length / 1024)} KB, from far away ${faces.reduce((n, f) => n + (f.length - 2) / 3, 0)}`);
 }
 

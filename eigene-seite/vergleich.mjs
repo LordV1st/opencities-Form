@@ -57,7 +57,7 @@ const VIEWS={"Park, nah":[51.8188,8.1424,125,60,.25,8],"Siedlung":[51.8225,8.153
 const pose=()=>{const {goal,lift}=window.oelde.gaze();return [goal.at[0].toFixed(5),goal.at[1].toFixed(5),Math.round(((-goal.angle*180/Math.PI)%360+360)%360),Math.round(goal.distance),goal.rise.toFixed(2),Math.round(lift)].join()};
 for(const a of document.querySelectorAll("#wahl a"))a.onclick=()=>{try{sessionStorage.blick=pose()}catch{}};
 const read=()=>{try{return JSON.parse(localStorage.tempo||"{}")}catch{return {}}};
-const box=(html)=>{let b=el("tempo");if(!b){b=document.createElement("section");b.id="tempo";b.setAttribute("aria-live","polite");el("stage").style.position="relative";el("stage").append(b)}b.innerHTML=html;return b};
+const box=(html)=>{let b=el("tempo");if(!b){b=document.createElement("section");b.id="tempo";b.setAttribute("aria-live","polite");const main=document.querySelector("main");main.style.position="relative";main.append(b)}b.innerHTML=html;return b};
 const zahl=(v,n=1)=>v.toLocaleString("de",{minimumFractionDigits:n,maximumFractionDigits:n});
 const show=()=>{const t=read(),row=(n)=>{const a=t.vorher?.[n],b=t.nachher?.[n];return "<tr><td>"+n+"</td><td>"+(a?zahl(a.ms)+" ms":"")+"</td><td>"+(b?zahl(b.ms)+" ms":"")+"</td><td>"+(a?zahl(a.dreiecke/1e6)+" Mio.":"")+"</td><td>"+(b?zahl(b.dreiecke/1e6)+" Mio.":"")+"</td></tr>"};
 const b=box("<p><b>Zeit für ein Bild auf diesem Gerät</b></p><table><tr><th></th><th>vorher</th><th>nachher</th><th>Dreiecke vorher</th><th>nachher</th></tr>"+Object.keys(VIEWS).map(row).join("")+"</table><small>Weniger ist besser. Unter 16,7 ms läuft die Karte mit 60 Bildern pro Sekunde. "+innerWidth+" × "+innerHeight+", Schärfe "+devicePixelRatio+"</small>");
@@ -90,7 +90,7 @@ const bar = (kind) => `<div id="wahl"><a href="./vorher.html"${kind === "vorher"
 for (const [from, name, kind] of [["oelde", "index", "nachher"], ["vorher", "vorher", "vorher"]]) {
   const text = readFileSync(join(made, from, "index.html"), "utf8").replace(/<title>[^<]*<\/title>/, `<title>Oelde: Bäume vorher und nachher</title>\n${search}`)
     .replace(/href="\.?\/(quellen|impressum|datenschutz)"/g, 'href="./$1.html"').replace(/(href|src)="\/(?=\w)/g, '$1="./').replace(/<link rel="apple-touch-icon"[^>]*>\n/, "")
-    .replace("</head>", `${style}\n${early(kind)}\n</head>`).replace('<main id="stage">', `<main id="stage">\n${bar(kind)}`).replace("</body>", `${late}\n</body>`);
+    .replace("</head>", `${style}\n${early(kind)}\n</head>`).replace(/<main id="\w+">/, (main) => `${main}\n${bar(kind)}`).replace("</body>", `${late}\n</body>`);
   writeFileSync(join(out, `${name}.html`), text);
 }
 for (const name of ["impressum", "datenschutz", "quellen"]) {

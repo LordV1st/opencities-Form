@@ -65,8 +65,8 @@ function cut(shape: number[], side: (x: number, z: number) => number) {
   return out;
 }
 
-/** The squares that the ground is made of: from the western and northern edge, `cell` meters wide. */
-export type Weave = { edge: number; cell: number };
+/** The squares that the ground is made of: from the western and northern edge, `cell` meters wide. `cuts` says how often one of them is cut in half on each side, by its place from the west and the north. */
+export type Weave = { edge: number; cell: number; cuts?: (i: number, j: number) => number };
 /** Collects shapes laid over the ground. `up` is 1 for a corner that rises with the crop, and 0 for one that stays on the ground. */
 export class Cloth {
   position: number[] = []; look: number[] = []; slope: number[] = []; index: number[] = [];
@@ -90,8 +90,23 @@ export class Cloth {
     this.slope.push(Math.round((e / long) * 127), Math.round((s / long) * 127), 0, 0);
   }
   /** Lays a field over the ground's own triangles. `halves` keeps to both triangles of every square, which only matters up close. */
-  lay(f: Field, { edge, cell }: Weave, halves: boolean) {
+  lay(f: Field, { edge, cell, cuts }: Weave, halves: boolean) {
     this.seen.clear();
+    /** Lays what is in one square, or in each quarter of it where the ground is finer. */
+    const put = (piece: number[], x0: number, z0: number, wide: number, deep: number) => {
+      if (piece.length < 6) return;
+      if (deep) {
+        const half = wide / 2, x1 = x0 + half, z1 = z0 + half;
+        for (const [side, z] of [[cut(piece, (_, z) => z1 - z), z0], [cut(piece, (_, z) => z - z1), z1]] as const) { put(cut(side, (x) => x1 - x), x0, z, half, deep - 1); put(cut(side, (x) => x - x1), x1, z, half, deep - 1); }
+        return;
+      }
+      for (const s of halves ? [cut(piece, (x, z) => wide - (x - x0) - (z - z0)), cut(piece, (x, z) => x - x0 + z - z0 - wide)] : [piece]) {
+        if (s.length < 6) continue;
+        const at: number[] = [];
+        for (let k = 0; k < s.length; k += 2) { const c = this.corner(s[k], s[k + 1], look); if (at.at(-1) !== c && at[0] !== c) at.push(c); }
+        for (let k = 2; k < at.length; k++) this.index.push(at[0], at[k], at[k - 1]);
+      }
+    };
     const look = lookOf(f, 1, 0), [outer, ...holes] = f.rings.map((r) => r.map(([x, z]) => new THREE.Vector2(x, z))), all = [outer, ...holes].flat();
     for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(outer, holes)) {
       const t = [all[a].x, all[a].y, all[b].x, all[b].y, all[c].x, all[c].y], z1 = Math.max(t[1], t[3], t[5]);
@@ -101,21 +116,16 @@ export class Cloth {
         let west = Infinity, east = -Infinity;
         for (let i = 0; i < band.length; i += 2) { west = Math.min(west, band[i]); east = Math.max(east, band[i]); }
         for (let i = Math.floor((west - edge) / cell); edge + i * cell < east; i++) {
-          const x0 = edge + i * cell, piece = cut(cut(band, (x) => x - x0), (x) => x0 + cell - x);
-          for (const s of halves ? [cut(piece, (x, z) => cell - (x - x0) - (z - north)), cut(piece, (x, z) => x - x0 + z - north - cell)] : [piece]) {
-            if (s.length < 6) continue;
-            const at: number[] = [];
-            for (let k = 0; k < s.length; k += 2) { const c = this.corner(s[k], s[k + 1], look); if (at.at(-1) !== c && at[0] !== c) at.push(c); }
-            for (let k = 2; k < at.length; k++) this.index.push(at[0], at[k], at[k - 1]);
-          }
+          const x0 = edge + i * cell;
+          put(cut(cut(band, (x) => x - x0), (x) => x0 + cell - x), x0, north, cell, cuts?.(i, j) ?? 0);
         }
       }
     }
   }
-  /** Stands walls along a field's edge, from the ground to the top of the crop, for whoever looks at it from the side. */
-  wall(f: Field, cell: number) {
+  /** Stands walls along a field's edge, from the ground to the top of the crop, for whoever looks at it from the side. `step` is how far apart their corners may be. */
+  wall(f: Field, step: number) {
     for (const ring of f.rings) ring.forEach(([x, z], i) => {
-      const [a, b] = ring[(i + 1) % ring.length], long = Math.hypot(a - x, b - z), parts = Math.max(1, Math.ceil(long / (cell / 2)));
+      const [a, b] = ring[(i + 1) % ring.length], long = Math.hypot(a - x, b - z), parts = Math.max(1, Math.ceil(long / step));
       if (!long) return;
       for (let k = 0; k <= parts; k++) {
         const px = x + ((a - x) * k) / parts, pz = z + ((b - z) * k) / parts, y = this.ground(px, pz), n = this.position.length / 3;

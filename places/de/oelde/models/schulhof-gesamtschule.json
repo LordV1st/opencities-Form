@@ -1,0 +1,16 @@
+{
+  "id": "schulhof-gesamtschule",
+  "name": "Schulhof der Gesamtschule Oelde",
+  "by": "LordV1st",
+  "at": [
+    51.826862,
+    8.154995
+  ],
+  "source": "https://www.bezreg-koeln.nrw.de/geobasis-nrw/produkte-und-dienste/luftbild-und-satellitenbildinformationen/aktuelle-luftbild-und-0",
+  "license": "ODbL-1.0",
+  "near": true,
+  "open": true,
+  "notes": "Read in the state's aerial photos and 3D mesh of June 2024 (Geobasis NRW). The striped paving, the steps, the beds with hedges and the climbing net in its round of sand are seen from above. The heights of walls and hedges are measured, and the benches, bins and the shape of the net are estimates.",
+  "corners": [208,-1,263,-1,41,0,0,-41,0,1,41,0,-1,0,1,0,-41,0,1,41,1,0,-41,0,1,41,-1,0,-41,0,0,41,-1,0,-41,0],
+  "faces": [["#a7adb0","plain",0,1,2,0,3,1,2,4,5,2,1,4,5,6,7,5,4,6,7,8,9,7,6,8,9,10,11,9,8,10,11,3,0,11,10,3,9,0,2,9,2,5,9,5,7,9,11,0,6,1,3,6,4,1,6,10,8,6,3,10]]
+}

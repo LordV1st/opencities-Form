@@ -5,6 +5,7 @@ import { plantsOf } from "./field-plants.ts";
 import { chosenFragment, chosenVertex, fieldFragment, fieldVertex, plantFragment, plantVertex, ROWS, SEASONS, type Season, thingFragment, thingVertex } from "./field-shaders.ts";
 import { thingsOf } from "./field-things.ts";
 import type { Ground, Hills } from "./hills.ts";
+import { PARTS } from "./relief.ts";
 
 export type { FieldFile } from "./field-shapes.ts";
 export type { Season } from "./field-shaders.ts";
@@ -33,7 +34,7 @@ const rest = () => new Promise<void>((r) => setTimeout(r));
 export function fieldsOf({ file, ground, hills, scene, small, defines, uniforms, season: first = "summer", wake }: Options) {
   const every = readFields(file), fields = every.filter((f) => f.kind !== KIND.other), group = new THREE.Group();
   const reach = hills?.half ?? Math.max(...fields.map((f) => Math.max(-f.box[0], -f.box[1], f.box[2], f.box[3])));
-  const fine: Weave = { edge: -reach, cell: hills ? (2 * hills.half) / (hills.across - 1) : 2 * reach }, wide: Weave = { edge: -reach, cell: fine.cell * 4 };
+  const relief = hills?.relief, fine: Weave = { edge: -reach, cell: hills ? (2 * hills.half) / (hills.across - 1) : 2 * reach, cuts: relief && ((i, j) => relief.cuts[j * relief.across + i] ?? 0) }, wide: Weave = { edge: -reach, cell: fine.cell * 4 };
   const edges = edgesOf(every, small), looks = (s: Season) => KINDS.map((n) => { const [main, other, height, cover, carries, leaf, top] = SEASONS[s][n]; return { main: new THREE.Color(main), other: new THREE.Color(other), leaf: new THREE.Color(leaf), top: new THREE.Color(top), grow: new THREE.Vector4(height, cover, carries, 0) }; });
   let season: Season | null = first, aim = looks(season ?? "summer"), gone = false, settled = true;
   const now = looks(season ?? "summer"), focus = new THREE.Vector3(0, 0, 1), among = new THREE.Vector3(0, 0, 0), time = { value: 0 }, seen = { value: 0 };
@@ -82,7 +83,7 @@ export function fieldsOf({ file, ground, hills, scene, small, defines, uniforms,
     for (const { f, i } of missing) {
       const cloth = new Cloth(ground);
       cloth.lay(f, fine, true);
-      if (!WOODY.includes(f.kind)) cloth.wall(f, fine.cell);
+      if (!WOODY.includes(f.kind)) cloth.wall(f, fine.cell / (relief ? PARTS : 2));
       standing.set(i, add(cloth, near, 5.65));
       if (performance.now() - since > (small ? 3 : 5)) return missing.at(-1)!.i !== i;
     }
@@ -110,7 +111,7 @@ export function fieldsOf({ file, ground, hills, scene, small, defines, uniforms,
       if (f) {
         const position: number[] = [], top: number[] = [], index: number[] = [];
         for (const ring of f.rings) ring.forEach(([x, z], i) => {
-          const [a, b] = ring[(i + 1) % ring.length], parts = Math.max(1, Math.ceil(Math.hypot(a - x, b - z) / 12));
+          const [a, b] = ring[(i + 1) % ring.length], parts = Math.max(1, Math.ceil(Math.hypot(a - x, b - z) / (relief ? 3 : 12)));
           for (let k = 0; k <= parts; k++) { const px = x + ((a - x) * k) / parts, pz = z + ((b - z) * k) / parts, y = ground(px, pz), n = position.length / 3; position.push(px, y, pz, px, y, pz); top.push(0, 1); if (k < parts) index.push(n, n + 2, n + 1, n + 1, n + 2, n + 3); }
         });
         const g = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(position, 3)).setAttribute("aTop", new THREE.Float32BufferAttribute(top, 1)).setIndex(index);

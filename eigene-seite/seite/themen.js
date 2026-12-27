@@ -13,8 +13,8 @@ import { wind } from "./themen/wind.js";
 export const GROUPS = [["unterwegs", "Unterwegs"], ["energie", "Energie und Natur"], ["stadt", "Stadt und Geschichte"]];
 /** What is still being made. Only a draft shows it (`bauen.mjs --ausblick`), so that people see how the menu grows. */
 const SOON = [].map((t) => ({ ...t, soon: true }));
-/** A page can do without some of them, as in `bauen.mjs --ohne=a2`. */
-export const THEMES = [bus, tours, charge, a2, wind, solar, felder, age, grenze].filter((t) => typeof OHNE === "undefined" || !OHNE.includes(t.id));
+/** A page can do without live data, as in `bauen.mjs --ohne=a2`, and then without its theme. */
+export const THEMES = [bus, tours, charge, a2, wind, solar, felder, age, grenze].filter((t) => typeof OHNE === "undefined" || !OHNE.includes(t.live));
 export const MENU = AUSBLICK ? [...THEMES, ...SOON] : THEMES;
 
 /** The themes that fit what the map shows right now, in the order of the menu, so that a button doesn't jump when the view moves a little. */

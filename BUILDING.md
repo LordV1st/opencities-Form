@@ -440,6 +440,27 @@ Without counts, every main road gets one car for every 38 meters, at any hour. A
 - **From far away a band shows where it is,** at least a few pixels wide and beside the middle line, so that both directions can be told apart. Close by it fades, and the cones and cars take over.
 - **Check with a made-up message.** Mostly nothing is reported on the few kilometers of a map.
 
+## Finer ground from a laser scan
+
+A map's ground has a height every 16 m or more, so an embankment, a ramp or a castle hill comes out soft, and a small one is missing. `npm run relief` writes `relief.json`, with heights down to 2 m apart where the ground is uneven. `places/de/oelde` is the example. There, one place in a hundred was off by more than 67 cm, and now by more than 27 cm. Near streets and houses that is 17 cm.
+
+1. **The heights** come from the same scan as streams, [Mapterhorn](https://mapterhorn.com) at zoom 16. This works only where a country shares a scan with about 1 meter detail.
+2. **Each square of the map's ground is cut in half** up to three times, but only where the scan differs by more than 18 cm next to streets and houses, 35 cm up to 100 m from them, and 70 cm farther out. In Oelde that is one square in six.
+3. **The file holds only what is off.** Every new height is guessed from those around it, so most numbers are 0 and compress to almost nothing. Oelde's 4 million heights take 0.85 MB, which counts toward the 2.5 MB that a place may load before it opens.
+4. **The viewer reads it before anything is built.** Houses, trees, streets, fields and people ask `ground` for their height, so all of them follow by themselves.
+
+What we learned:
+
+- **Run it last, after everything that changes the ground:** `npm run new`, `npm run measure`, `npm run water` and scripts that dig, such as those of a railway. The file counts from those heights, and `npm run check` says when they have changed.
+- **Then run whatever has fixed heights of its own again:** `npm run solar`, and the scripts of landmarks that lie on the ground. They read the ground with `hillsIn` in `builder/relief.mjs`.
+- **Ground that was made by hand stays.** A scan sees the plate of a bridge and not the underpass below it, so squares of `fine` in `scene.json` keep their heights.
+- **Beds of streams are left out.** The viewer digs those itself, and a ditch that is dug twice is too deep.
+- **Guessed roads can end up under the ground.** The heights of ramps are guesses, and some lay up to 1.9 m inside the real embankment. `settle` in `engine/relief.ts` lifts them when the map opens.
+- **Two patches must share every corner along their border.** Close by the ground has all its heights, and farther away only those of the map's own squares. The rim of a patch always has them all, so no gap opens where the two meet. `relief.test.mjs` checks it.
+- **A tree's shadow is one flat picture.** It took its slope from the ground 8 m to each side, so a stream or a bank beside the tree tipped the whole shadow over, up into the air or under the street. On finer ground `leanOf` in `engine/hills.ts` takes it from a circle as wide as the shadow is long.
+- **Every number in the file costs opening time.** With 14 cm near streets and 24 cm elsewhere, the file was 1.35 MB and took twice as long to read, which put Oelde over the limit for what it loads before it opens.
+- **Drawing it all at once is too much.** All of Oelde's heights would be 7 million triangles. Patches of 512 m come in around the view, a few milliseconds at a time.
+
 ## Streams and lakes with real beds
 
 Water used to be a flat blue shape, and a stream was only a dark line in the photo. `npm run water` writes `water.json`, and `places/de/oelde` is the example: 195 km of streams and ditches, 371 ponds and lakes, and 113 small bridges and dams. The command takes half a minute once the heights are downloaded.
@@ -477,6 +498,20 @@ What we learned:
 - **Paint only the part of a line that the photo shows.** Drawn at full length, lines ran over the parked cars and shone in the shade. So each one is kept only where it is brighter than what lies on both sides and has open asphalt beside it, for at least a meter. That left 554 pieces in 75 rows, about a quarter of the length. For someone who walks among them, short pieces look like mistakes, and the cars of the photo aren't to be seen there. So `engine/floors.ts` draws the lines of the same 75 rows in full, from `whole`.
 - **Leave out what is already drawn.** `skip` in `street-things.json` names the things that a landmark model, the station or a bus stop has, each with the reason.
 - **What is estimated:** how lamps, benches, bins and boards look, and which way a bench faces where the map doesn't say. It then looks at the nearest path.
+
+## Cars on parking lots
+
+`parked-cars.json` holds the cars that an aerial photo shows on parking lots, and `engine/parked-cars.ts` puts the cars of our traffic there: empty, with their lamps off. `places/de/oelde` is the example, with 3,936 cars on a day in March 2026.
+
+What we learned:
+
+- **You need no labels to find cars.** We drew the project's own car shapes from straight above onto photos of empty asphalt, with shadows that fall north like those in the photo. A small network learned from 2,400 such pictures in six minutes on four processor cores, without a graphics card, and found most cars in the real photo at once. Each drawn car knows its middle, direction, length and kind, so the network learns them too.
+- **Then let it learn from its own finds.** Three more rounds on the real photo took it from 2,700 to 4,000 cars. In each round, sure finds count as cars, and unsure ones are left out of the lesson. Leave out dark spots that no car and no shadow explains too, or it learns that black cars in the shade aren't cars.
+- **Look at the finds, the unsure ones first.** A sheet of small pictures, each turned so that the nose points right, shows hundreds at a glance. We took out about 70: hedges, plain shadows, trolley shelters and an excavator.
+- **Use 10 cm to a pixel.** Where the site has only 40 cm, we read the lots alone from the state's photo service.
+- **Take the photographed cars off the ground,** or each shape stands on a flat picture of itself with a second shadow. Its spot gets the color of the asphalt beside it. Where its shadow lay, only what is darker than the asphalt changes, so lines stay. Then the full parking lines can show.
+- **A photo turns paint blue.** Black cars mirror the sky, and those in the shade are dark blue. Compare the paint with the ground beside the car before you believe a color.
+- **Only lots, never homes.** Cars on driveways and small private lots are left out, and so is everything about a car besides its spot, kind and paint. The kinds are typical shapes, not makes.
 
 ## Fields and what grows on them
 
@@ -573,7 +608,7 @@ What we learned:
 
 ## Charging stations
 
-`npm run charging` writes `charging.json` from two things: Germany's register of charging stations, the [Ladesäulenregister](https://www.bundesnetzagentur.de/DE/Fachthemen/ElektrizitaetundGas/E-Mobilitaet/start.html), and `charging-spots.json`, which is made by hand and says where each post stands and which way it looks. `places/de/oelde` is the example, with 30 stations and 76 charging points. `city.charging({ on: true })` puts a dot over each station, and `city.charging({ states })` tells the map which points are free. The viewer never asks anyone for that. The page does, as `eigene-seite/live/laden.js` shows.
+`npm run charging` writes `charging.json` from two things: Germany's register of charging stations, the [Ladesäulenregister](https://www.bundesnetzagentur.de/DE/Fachthemen/ElektrizitaetundGas/E-Mobilitaet/start.html), and `charging-spots.json`, which is made by hand and says where each post stands and which way it looks. `places/de/oelde` is the example, with 30 stations and 75 charging points. `city.charging({ on: true })` puts a dot over each station, and `city.charging({ states })` tells the map which points are free. The viewer never asks anyone for that. The page does, as `eigene-seite/live/laden.js` shows.
 
 What we learned:
 
@@ -587,7 +622,14 @@ What we learned:
 - **Look at each station from the page's own angle.** A tree in front of it hides it. `view` in `charging-spots.json` is the compass direction to look from instead.
 - **`knoll` in the view helps to look at small things.** The height of the view is an average over the hills around, so `lift` alone looks above or below a post.
 - **Posts outside the map wait in `charging-spots.json`.** The command leaves them out, and takes them in when `reach` grows.
-- **What is estimated:** the look. A few typical posts stand for all of them, chosen by their power and number of points.
+- **Each make has its own shape,** in `engine/charging-models.ts`: alpitronic HYC 50, 150 and 300, the Tritium post of IONITY, ABB Terra 53, Compleo DUO and CITO, innogy eStation smart, ABL eMH3, ChargePoint CP4300, ads-tec ChargePost and Wirelane's own column. A station or a post names it as `model` in `charging-spots.json`, with `look` for the colors of an operator. A post without a `model` gets a typical shape for its power.
+- **Every make needs a source,** in `device`, with the page and the day you looked. If no page names it, say in `likely` why you think so, and the site says "vermutlich". Good places to look: the station's page on [GoingElectric](https://www.goingelectric.de/stromtankstellen/), where people enter the make, press releases of the town or the operator, and the number of the charging point. The same operator often buys the same post again, and numbers from one series hint at it.
+- **Look at photos to know the make, then draw it from the maker's data sheet.** Never copy a photo or a logo into the project. `word` in `charging-kit.ts` writes names in an ordinary typeface.
+- **Look at the shadows in the aerial photo.** They tell a charging post from a lamp post: IONITY's six stand in pairs on three of six islands, and the others only have lamps. A shadow of the wrong length showed that one "post" at a filling station is an advertising stand.
+- **The light is where the real one is,** so on some makes people see it only from the side. The dot over the station says the same from everywhere.
+- **Sizes come from these data sheets:** [HYC 150](https://lbltrading.com/wp-content/uploads/2025/01/HYC150_PRODUCT-BRIEF_V2-1_EN.pdf), [HYC 300](https://cdn.shopify.com/s/files/1/0548/6749/2927/files/HYC300_PRODUCT-BRIEF_V2-1_EN-2.pdf), [HYC50](https://www.mobilityhouse.com/media/productattachments/files/221121_installation_instructions_EN_HYC50_MAN_Hardware_V1-2.pdf), [IONITY's height](https://www.tritiumcharging.com/?p=741), [Terra 53](https://library.e.abb.com/public/7ff8ee1092974ad98ad57143f1f1cb4a/Terra53_C-CT-CJ-CJG_4EVC204307-LFES_EU_ok.pdf), [DUO](https://res.cloudinary.com/bohmeyer-schuster-gmbh/image/upload/v1709845074/generated_datasheets/Produktdatenblatt_24530.pdf), [CITO](https://www.compleo-cs.com/ladeloesungen/dc-ladestationen/compleo-cito-240), [eStation smart](https://help.vaylens.com/file-asset/innogy_estation_smart_ia_1_0_a4), [eMH3](https://www.mobilityhouse.com/media/productattachments/files/ABL_3W2263_DE.pdf) and [CP4300](https://docs.chargepoint.com/ref-docs-sec/content/pdfs/ac/cp4300/lang/english-uk/cp4300-ds-en-uk.pdf). They were read on 2026-12-27.
+- **What is estimated:** the width and depth of IONITY's post, the ChargePost and Wirelane's column, read from photos beside things of a known size. How the cables hang, and what the screens show.
+- **See them up close** with `node eigene-seite/pruefen.mjs saeulen`, which takes a picture of one post of each make.
 
 ## Where someone is, on a phone
 
@@ -640,7 +682,8 @@ How Paris got there, and what to keep doing:
 - **Write corners as steps from the one before.** Lawns, water and roads were most of what Warsaw downloads before it opens. `pack` in `engine/pack.ts` writes each corner as the change from the last one, and `unpack` gives back exactly the same numbers. It saves 0.1 to 0.5 MB in the places we measured.
 - **Let the smallest pieces of detailed houses wait.** Two rebuilt streets put hundreds of windows and chimneys in Warsaw's opening view. `smallOnes` in `engine/heavy.ts` puts them in `<square>-small.json`, which loads right after the first view. A place with few such houses isn't changed.
 - **Make a corner once, and say where it is.** Two thirds of Warsaw's opening time went into building shapes, much of it in copying corners through short lists and searching for repeated ones. `put` in `engine/corners.ts` writes a whole corner at once, `again` reuses one without a search, and `cover` does that for a flat roof. `modelGeometry` works with plain numbers instead of vectors. Every drawn triangle stayed the same, and both Warsaw and Paris open about a fifth faster. Use these for new geometry too.
-- **Squares are written as changes too.** `packRows` does for plain buildings and landmarks what `pack` does for streets. A square has a `<square>-packed.json` where that saves something, and it took 0.4 MB off Warsaw's 2.4 MB with all of its newest areas. Detailed houses stay as they are, because their windows repeat and already compress well.
+- **Squares are written as changes too.** `packRows` does for plain buildings and landmarks what `pack` does for streets. A square has a `<square>-packed.json` where that saves something, and it took 0.4 MB off Warsaw's 2.4 MB with all of its newest areas. The sections of detailed houses are written the same way, in hundredths of half a meter, which takes off more than a third.
+- **A street of detailed houses adds up.** Oelde's center has 88 houses with more than 5,000 triangles, and each brought a simple version of up to 4,000 to the first view. That put it over the 2.5 MB limit. `roomFor` in `engine/heavy.ts` now gives a building smaller than 60 m fewer, down to a third. From 500 m away the pictures look the same.
 - **Measure on a quiet computer.** `npm run prepare-data` writes about 1 GB, and macOS then reads it all for its search, which slowed the next runs by more than a tenth. Wait until the computer is idle, take turns between the two versions, and compare the middle of five runs.
 - **A whole city of Christmas lights costs almost nothing.** Any place can have them when it snows at night: add a `christmas.json`. Without that file, nothing about a place changes, not even its shaders. `engine/festive.ts` hangs one string along every wall under a roof. Each is a single flat strip that the graphics chip widens to at least two pixels, so a street far away stays a colored line instead of flickering. Bulbs exist only in the shader. Trees need no shapes at all: `treeFragment` finds the bulbs on each crown. Three things made it look real, in this order: each tree in one color, a soft glow on the snow under every home, and light that fades with distance, or thousands of homes add up to a white band at the horizon. Hang the blocks around the view first, a few milliseconds at a time.
 - **Snow needs its streets.** All white, a city loses its grid. On hilly maps with a `christmas.json`, plowed streets stay gray.

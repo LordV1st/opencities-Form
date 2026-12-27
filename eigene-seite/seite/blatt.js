@@ -9,9 +9,9 @@ import { $, badge, make, number } from "./bau.js";
 /** The same widths as in karte.css. */
 export const wide = matchMedia("(min-width:900px),(orientation:landscape) and (max-height:520px) and (min-width:560px)");
 /** The open page is the last one, and the way back leads through the others. On a phone they may wait out of sight. */
-let stack = [], out = false, home = null, /** The page that is on the screen. */ drawn = null, tell = () => {}, /** Where the × was until a moment ago. */ was = null;
+let stack = [], out = false, home = null, /** The page that is on the screen. */ drawn = null, tell = () => {}, /** Where the buttons of its top row were until a moment ago. */ was = null;
 
-/** On a phone the sheet grows upward when its live data arrives, and the × goes along. Whoever was just about to tap it, within this many milliseconds, still means the ×. */
+/** On a phone the sheet grows upward when its live data arrives, and its top row goes along. Whoever was just about to tap the × or the way back, within this many milliseconds, still means that. */
 const LATE = 700;
 
 const put = (el, ...parts) => { const next = el.cloneNode(); next.append(...parts); if (next.innerHTML !== el.innerHTML) el.replaceChildren(...next.childNodes); };
@@ -27,27 +27,28 @@ const draw = (focus) => {
     // Beside the map the first list always stays, so there is nothing to close.
     $("close").hidden = wide.matches && stack.length === 1;
     // What stays the same is left alone, so that nobody hears it twice or loses their place in it, and what they unfolded stays open.
-    const same = drawn === page, open = same && $("page").querySelector("details")?.open, shut = drawn?.id === page.id && $("close").getBoundingClientRect();
+    const same = drawn === page, open = same && $("page").querySelector("details")?.open, row = drawn?.id === page.id ? ["back", "close"].map((id) => [$(id), $(id).getBoundingClientRect()]).filter(([, r]) => r.width) : [];
     drawn = page;
     put($("title"), ...(page.theme ? [badge(page.theme)] : []), page.title);
     const parts = page.body();
     if (open) for (const part of parts) if (part.tagName === "DETAILS") part.open = true;
     if (same) put($("page"), ...parts); else $("page").replaceChildren(...parts);
-    if (shut.width && shut.top - $("close").getBoundingClientRect().top > 8) was = { ...shut.toJSON(), until: performance.now() + LATE };
+    if (row.some(([el, r]) => r.top - el.getBoundingClientRect().top > 8)) was = { row, until: performance.now() + LATE };
     $("page").scrollTop = page.scroll ?? 0;
     if (focus && seen) $("title").focus({ preventScroll: true });
   }
   tell(seen ? stack[0] : null);
 };
+/** Puts other pages in place of the ones that are open. What belongs to a card that goes away is let go on the map. */
+const swap = (pages) => { const old = stack; stack = pages; return () => { for (const page of old) if (!pages.includes(page)) page.gone?.(); }; };
 const keep = () => { const page = stack.at(-1); if (page) page.scroll = $("page").scrollTop; };
 
 export const sheet = {
   /** Sets the page that a computer shows when nothing else is open, and who hears when the pages change. */
   start(page, onChange) { home = page; tell = onChange; if (wide.matches) stack = [home]; draw(); },
   get page() { return out || wide.matches ? stack.at(-1) ?? null : null; },
-  has: (id) => stack.some((p) => p.id === id),
   /** Opens a page of the menu, or one below it with its way back. */
-  open(...pages) { keep(); stack = pages; out = true; draw(true); },
+  open(...pages) { keep(); const free = swap(pages); out = true; draw(true); free(); },
   /** Opens a page on top of the others. A card takes the place of the card before. */
   push(page, focus = false) {
     keep();
@@ -56,21 +57,30 @@ export const sheet = {
     out = true;
     draw(focus);
   },
-  back() { const page = stack.length > 1 ? stack.pop() : null; draw(true); page?.gone?.(); },
-  close() { const page = stack.at(-1); stack = wide.matches ? [home] : []; out = false; draw(); page?.gone?.(); },
+  back() { if (stack.length < 2) return; const free = swap(stack.slice(0, -1)); draw(true); free(); },
+  close() { const free = swap(wide.matches ? [home] : []); out = false; draw(); free(); },
   /** Something on the map is no longer chosen, so its card goes. On a phone the map is free again, and the page below waits. */
-  drop() { if (!stack.at(-1)?.card) return; stack.pop(); out = false; if (wide.matches && !stack.length) stack = [home]; draw(); },
+  drop() {
+    if (!stack.some((p) => p.card)) return;
+    keep();
+    // Below another page, such as the weather, the card only leaves the way back.
+    if (stack.at(-1).card) out = false;
+    stack = stack.filter((p) => !p.card);
+    if (wide.matches && !stack.length) stack = [home];
+    draw();
+  },
   /** Takes a page out, wherever it is. */
   remove(id) { if (!stack.some((p) => p.id === id)) return; stack = stack.filter((p) => p.id !== id); if (wide.matches && !stack.length) stack = [home]; if (!stack.length) out = false; draw(); },
-  /** Fills the page anew if it is open, or whichever is open. */
-  fresh(id) { const page = stack.at(-1); if (page && (!id || page.id === id)) { keep(); draw(); } },
+  /** Fills the page anew if it is open. */
+  fresh(id) { if (stack.at(-1)?.id === id) { keep(); draw(); } },
 };
 
 $("back").onclick = () => sheet.back();
 $("close").onclick = () => sheet.close();
 $("sheet").addEventListener("click", (e) => {
-  if (!was || e.timeStamp > was.until || e.clientX < was.left || e.clientX > was.right || e.clientY < was.top || e.clientY > was.bottom) return;
-  was = null; e.stopPropagation(); e.preventDefault(); sheet.close();
+  const meant = was && e.timeStamp < was.until && was.row.find(([, r]) => e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom)?.[0];
+  if (!meant) return;
+  was = null; e.stopPropagation(); e.preventDefault(); meant.click();
 }, true);
 $("sheet").addEventListener("keydown", (e) => { if (e.key !== "Escape") return; if (stack.length > 1) sheet.back(); else sheet.close(); });
 wide.addEventListener("change", () => { if (wide.matches) { if (!stack.length) stack = [home]; } else if (stack.length === 1 && stack[0] === home) { stack = []; out = false; } else out = stack.length > 0; draw(); });

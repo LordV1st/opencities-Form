@@ -11,6 +11,7 @@ import { roofsOf } from "../engine/roof-planes.ts";
 import { STYLES } from "../engine/styles.ts";
 import { METERS } from "./geo.mjs";
 import { ask, dayOf } from "./register.mjs";
+import { hillsIn } from "./relief.mjs";
 
 export const SOLAR_SOURCE = { name: "Marktstammdatenregister, Bundesnetzagentur", license: "Datenlizenz Deutschland Namensnennung 2.0", url: "https://www.marktstammdatenregister.de/MaStR/Einheit/Einheiten/OeffentlicheEinheitenuebersicht", used: "Solar plants" };
 const SUN = "Energieträger~eq~'2495'";
@@ -115,9 +116,9 @@ export function clearing(trees, halls) {
 }
 
 /** Everything `solar.json` holds besides its sources. `roofed` also has the halls that a contributed model draws, and stays out of the file. */
-export function solarOf({ units, read: { moved = {}, halls = [], areas }, scene, center, tiles, tell = () => {} }) {
+export function solarOf({ units, read: { moved = {}, halls = [], areas }, scene, hills = scene.hills, center, tiles, tell = () => {} }) {
   // Houses with a guessed roof get numbers of their own here, because the map's own sections may have the same ones.
-  const to = flatten(center), ground = groundOf(scene.hills), extra = halls.map((h, i) => { const hall = hallOf(h, i, to); return h.model ? underModel(hall, h, scene.models ?? [], ground) : hall; }), { flat, tiled } = tiles ? pitched(scene.buildings, tiles) : { flat: scene.buildings, tiled: [] }, roof = roofsOf({ buildings: flat, parts: [...(scene.parts ?? []), ...tiled.map((p, i) => p.with(8, 800_000 + i)), ...extra] }, ground), plants = plantsOf(units, areas, moved), place = new Map(plants.map((p, i) => [p.id, i]));
+  const to = flatten(center), ground = groundOf(hills), extra = halls.map((h, i) => { const hall = hallOf(h, i, to); return h.model ? underModel(hall, h, scene.models ?? [], ground) : hall; }), { flat, tiled } = tiles ? pitched(scene.buildings, tiles) : { flat: scene.buildings, tiled: [] }, roof = roofsOf({ buildings: flat, parts: [...(scene.parts ?? []), ...tiled.map((p, i) => p.with(8, 800_000 + i)), ...extra] }, ground), plants = plantsOf(units, areas, moved), place = new Map(plants.map((p, i) => [p.id, i]));
   const laid = areas.flatMap((a) => {
     const own = a.plants.flatMap((id) => (place.has(id) ? [place.get(id)] : []));
     if (!own.length) { tell(`${a.plants.join(", ")} isn't in the register any more, so its area is left out.`); return []; }
@@ -149,7 +150,7 @@ export async function addSolar(folder, say) {
   const high = (reach * 1.05) / METERS, long = high / Math.cos((lat * Math.PI) / 180), between = (name, v, by) => `Koordinate: ${name} (WGS84)~gt~${(v - by).toFixed(4)}~and~Koordinate: ${name} (WGS84)~lt~${(v + by).toFixed(4)}`;
   const units = await ask([SUN, between("Breitengrad", lat, high), between("Längengrad", lon, long)].join("~and~"));
   for (const id of new Set(areas.areas.flatMap((a) => a.plants))) if (!units.some((u) => u.MaStRNummer === id)) units.push(...await ask(`MaStR-Nr. der Einheit~eq~'${id}'`));
-  const out = solarOf({ units, read: areas, scene: applyEdits(read(join(folder, "scene.json")), { buildings, businesses: [] }, place.center), center: place.center, tiles: STYLES[place.style]?.tiles, tell: say }), built = out.plants.filter((p) => p.since).length;
+  const scene = read(join(folder, "scene.json")), out = solarOf({ units, read: areas, hills: hillsIn(folder, scene), scene: applyEdits(scene, { buildings, businesses: [] }, place.center), center: place.center, tiles: STYLES[place.style]?.tiles, tell: say }), built = out.plants.filter((p) => p.since).length;
   const list = (rows) => `[\n${rows.map((r) => `    ${JSON.stringify(r)}`).join(",\n")}\n  ]`;
   writeFileSync(join(folder, "solar.json"), `{\n  "source": ${JSON.stringify(SOLAR_SOURCE.name)},\n  "license": ${JSON.stringify(SOLAR_SOURCE.license)},\n  "read": "${new Date().toISOString().slice(0, 10)}",\n  "photo": ${JSON.stringify(areas.photo)},\n  "plants": ${list(out.plants)},\n  "halls": ${list(out.halls)},\n  "areas": ${list(out.areas)}\n}\n`);
   // The laser scan of the trees is older than some halls.

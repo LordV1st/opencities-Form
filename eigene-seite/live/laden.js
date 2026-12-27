@@ -1,16 +1,12 @@
 // What the networks report about each charging point on the map, through MobiData BW. The times are those of the reports.
+import { FEEDS, numberOf } from "../../packages/opencities/src/builder/charging-feeds.mjs";
 
 /** The whole of Oelde with a little around it, wider than the map so far. A test compares it with the stations. */
 export const EDGES = { lat_min: 51.7536, lat_max: 51.9042, lon_min: 8.0571, lon_max: 8.2671 };
-/** The feeds that know stations in this map. */
-const FEEDS = ["ecomovement", "e_clearing_net", "wirelane", "chargecloud", "enbw"].map((s) => `datex2_${s}`);
 const HOME = "https://api.mobidata-bw.de/ocpdb/api";
 const SAYS = { AVAILABLE: "free", CHARGING: "busy", BLOCKED: "busy", RESERVED: "busy", OUTOFORDER: "off", INOPERATIVE: "off" };
 /** A feed that heard nothing for an hour is stuck. A point that said nothing for 30 days may have lost its connection. Milliseconds. */
 const STUCK = 3_600_000, SILENT = 30 * 86_400_000;
-
-/** The same number is written with and without stars. */
-const numberOf = (id) => id.replace(/[\s*]/g, "").toUpperCase();
 
 /** Each point's last report by its number: what it said, when, and why it no longer counts, if so. */
 export function reportsOf(locations, sources, now) {

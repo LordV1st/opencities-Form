@@ -48,8 +48,8 @@ export function streetFinder({ streets }: TrafficFile) {
 
 type Laid = { /** Every 20 m along the route: which count holds there. */ count: Uint16Array; /** The usual speed there, and the same with time to brake for the next stretch, going forward and going back. */ speed: Float32Array; fore: Float32Array; back: Float32Array; /** Vehicles on each meter where and when there are the most of them, one way, for each class. */ most: [number, number, number] };
 /** Lays the counts on the routes that cars follow. */
-export function flowsOf(file: TrafficFile, routes: Route[]) {
-  const find = streetFinder(file), /* The last count is for streets that nobody counted. */ rest = file.counts.length - 1, spot: Spot = { x: 0, y: 0, h: 0, dx: 0, dy: 0 };
+export function flowsOf(file: TrafficFile, routes: Route[], find = streetFinder(file)) {
+  const /* The last count is for streets that nobody counted. */ rest = file.counts.length - 1, spot: Spot = { x: 0, y: 0, h: 0, dx: 0, dy: 0 };
   /** Vehicles on a meter of road, one way, when so many pass in an hour both ways. */
   const thick = (hourly: number, speed: number, kind: number) => hourly / 2 / HOUR / (kind ? min(speed, TRUCKS) : speed);
   const laid = routes.map((r): Laid => {

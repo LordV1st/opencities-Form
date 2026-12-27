@@ -12,6 +12,8 @@ type Host = {
   routes: Route[]; ground: Ground; scene: THREE.Scene; skin: { defines: Record<string, number>; uniforms: Record<string, THREE.IUniform> }; scale: THREE.IUniform<number>; dense: () => number;
   /** From latitude and longitude to meters east and north of the middle of the map. */
   spot: (at: [lat: number, lon: number]) => [x: number, y: number];
+  /** From meters east and south of the middle to latitude and longitude. */
+  from: (x: number, z: number) => [lat: number, lon: number];
   still: boolean; wake: () => void; rest: () => Promise<void>;
 };
 /** A part of an event that is on this map: on the lanes of a motorway, or along its own line on a ramp. */
@@ -68,7 +70,7 @@ const signFragment = /* glsl */ `
 const FROM = 185;
 
 /** What happens on the motorways right now, as a page tells it: roadworks, closed lanes and traffic jams. */
-export function roadOf({ routes, ground, scene, skin, scale, dense, spot, still, wake, rest }: Host) {
+export function roadOf({ routes, ground, scene, skin, scale, dense, spot, from, still, wake, rest }: Host) {
   const group = new THREE.Group(), uDense = { value: 1 }, uOn = { value: 1 }, time = { value: 0 }, picture = signs(), v = new THREE.Vector3();
   scene.add(group);
   const band = (depthTest: boolean, see: number) => new THREE.ShaderMaterial({ vertexShader: bandVertex, fragmentShader: bandFragment, uniforms: { uScale: scale, uDense, uOn, uTime: time, uSee: { value: see }, uFrom: { value: depthTest ? 1 : 1400 } }, transparent: true, depthWrite: false, depthTest, side: THREE.DoubleSide });
@@ -130,14 +132,13 @@ export function roadOf({ routes, ground, scene, skin, scale, dense, spot, still,
     /** The parts of motorways where something is going on now. */
     parts: () => drawn.flatMap(({ event, stretch }) => (stretch && !event.planned ? [{ event, stretch }] : [])),
     choose(id: string | null) { chosen = drawn.some((d) => d.event.id === id) ? id : null; lay(); wake(); return chosen; },
-    /** The events that are on this map, each with its middle in the scene, its length here in meters, and which way people drive there, in degrees clockwise from north. */
-    all: () => pins.map(({ event }) => { const own = drawn.filter((d) => d.event === event), most = [...own].sort((a, b) => b.long - a.long)[0], p = most.line[most.line.length >> 1]; return { id: event.id, x: p.x, y: p.z, z: -p.y, long: own.reduce((s, d) => s + d.long, 0), facing: ((Math.atan2(p.dx, p.dy) * 180) / Math.PI + 360) % 360 }; }),
+    /** The events that are on this map, each with its middle, its length here in meters, and which way people drive there, in degrees clockwise from north. */
+    all: () => pins.map(({ event }) => { const own = drawn.filter((d) => d.event === event), most = [...own].sort((a, b) => b.long - a.long)[0], p = most.line[most.line.length >> 1]; return { id: event.id, at: from(p.x, -p.y), long: own.reduce((s, d) => s + d.long, 0), facing: ((Math.atan2(p.dx, p.dy) * 180) / Math.PI + 360) % 360 }; }),
     /** `street` says that someone is down there, where houses and hills hide the signs behind them. */
-    step(dt: number, from: THREE.Vector3, street: boolean) {
+    step(dt: number, at: THREE.Vector3, street: boolean) {
       post.depthTest = street;
       uDense.value = dense(); time.value += still ? 0 : dt;
-      if (eye.distanceToSquared(from) > 4) { eye.copy(from); stands?.follow(eye); }
-      return drawn.length > 0 && !still;
+      if (eye.distanceToSquared(at) > 4) { eye.copy(at); stands?.follow(eye); }
     },
     /** The event whose sign or band is at a spot on the screen, in pixels from the top left. */
     under(px: number, py: number, camera: THREE.PerspectiveCamera, width: number, height: number, slack: number): string | null {

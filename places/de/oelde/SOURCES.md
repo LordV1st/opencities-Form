@@ -23,9 +23,10 @@ Estimates are the hours of the town's counts except Am Landhagen, which follow t
 ## Beside the streets
 
 - **Lamps, benches, bins, letter boxes, bollards, signposts, boards, signs and the outlines of parking lots:** [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0, read on December 27, 2026. Signs at roundabouts and zebra crossings follow the rule that every one has them.
-- **Heights of 470 lamps, and the lines between parked cars:** measured in the aerial photo of Geobasis NRW, March 2026, Datenlizenz Deutschland Zero 2.0.
+- **Heights of 470 lamps, the lines between parked cars, and the 3,936 cars on parking lots:** measured in the aerial photo of Geobasis NRW, March 2026, Datenlizenz Deutschland Zero 2.0.
+- **The signpost at the exit of the A2, for traffic from the lanes toward Dortmund:** drawn by `site/scripts/art/oelde-wegweiser.mjs`. Its words, boards, mast, guard rail and marker post come from a photo that LordV1st took from the exit in December 2026, which isn't in this repository. Its spot is measured in the aerial photo of Geobasis NRW, March 2026. The back, the depth of the mast and the ends of the guard rail are estimates.
 
-Estimates are the lamps in the list `usual`, the heights of the other lamps, and how everything looks.
+Other estimates are the lamps in the list `usual`, the heights of the other lamps, and how everything looks.
 
 ## The railway
 
@@ -51,3 +52,15 @@ The five models named `bewegungspark-oelde*` and `pumptrack-oelde` are drawn by 
 - **The shelter at the pump track:** 6.30 by 2.80 m and 2.50 m high, from [its maker, Thieme](https://www.thieme-stadtmobiliar.com/en/street-furniture/shelters/cycle-shelters/cycle-shelter-freiburg/oelde-pumptrack-bewegungspark-am-bergelerweg).
 
 Estimates are the baskets and goals, which have usual sizes, how high the second lamp at the pump track is and how wide its lines are, the bars and logs that the stones hide in the photos, the hollows and holds of the climbing boulders, the small drawings on the boards, and how thick the plants on the fence of the ball court grow.
+
+## The schools and kindergartens
+
+The city's seven schools and two kindergartens are drawn by the scripts that `site/scripts/art/oelde-schulen.mjs` lists, their yards by `oelde-schulhoefe.mjs`, and the new kindergarten by `oelde-kita-langstruempfe.mjs`. All pages were checked on December 27, 2026:
+
+- **Outlines:** [OpenStreetMap](https://www.openstreetmap.org/copyright), ODbL 1.0, made finer where the state's 3D mesh shows more.
+- **Heights, roofs, walls and windows:** measured in the [3D mesh](https://www.gis.nrw.de/geobasis/3D_mesh/SceneServer) of Geobasis NRW, flights in May and June 2024, Datenlizenz Deutschland Zero 2.0.
+- **Yards, painted lines, sand and paths:** the aerial photos of Geobasis NRW, March 2026, 10 cm to a dot, and the same 3D mesh, both Datenlizenz Deutschland Zero 2.0.
+- **What things look like, such as climbing frames, sails and signs:** the schools' own pages, which were only looked at: [Overbergschule](https://www.overbergschule-oelde.de/unsere-schule/), [Edith-Stein-Schule](https://www.edith-stein-grundschule.de/), [Lambertus-Schule](https://www.lambertus-schule.de/unsere-schule/wir-stellen-uns-vor/), [Von-Ketteler-Schule](https://www.von-ketteler-schule-oelde.de/) and [Albert-Schweitzer-Schule](https://www.ass-oelde.de/unsere-schule/). None of their photos are in this repository, and no child is drawn.
+- **The new house of Die Langstrümpfe:** its outline is in the aerial photo of March 2026. The front, the roof and the round path follow the draft by tab Architektur, as shown by [Die Glocke](https://www.die-glocke.de/kreis-warendorf/oelde/artikel/investor-ralf-haske-stellt-plaene-fuer-kita-neubau-vor-1758550810). That it opened there in September 2026 says [the city's app](https://www.oelde.app/news/aktuelles-der-stadt-oelde-/kita-die-langstruempfe-eroeffnet-am-neuen-standort-in-oelde).
+
+Estimates are what trees or shade hide from above, the exact shape of climbing frames and nets, benches and bins, and the garden of Die Sprösslinge, for which there is no open photo. The height of Die Langstrümpfe comes from its shadow, and its sides, back and garden are estimates. The `notes` of each file say more.

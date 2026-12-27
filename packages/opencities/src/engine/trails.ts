@@ -133,7 +133,7 @@ export function trailsOf({ file, ground, decks, scene, uniforms: { uFar }, scale
     return (signs = { points, mark });
   };
 
-  let kind: TrailKind | null = null, chosen: string | null = null, onFoot = false;
+  let kind: TrailKind | null = null, chosen: string | null = null;
   const whole = new Map<number, { at: [number, number]; across: number }>(), lies = (route: number) => {
     const had = whole.get(route);
     if (had) return had;
@@ -165,7 +165,7 @@ export function trailsOf({ file, ground, decks, scene, uniforms: { uFar }, scale
     all: () => ({ read: file.read, routes: routes.map((_, i) => facts(i)), nodes }),
     /** `distance` is how far the view is from what it looks at, in meters, and `street` is true while someone roams. */
     step(dt: number, distance: number, street: boolean) {
-      uDense.value = dense(); onFoot = street;
+      uDense.value = dense();
       // Up close on the street it is a line of paint. Up high it stands over grass and curbs.
       uLift.value = street ? 0.16 : 1.2; uLeast.value = street ? 0.3 : 1.2; uNear.value = street ? 700 : 1e6;
       uWide.value = street ? 0.6 : 3.3 - 0.9 * Math.min(1, Math.max(0, (distance - 1500) / 6000));
@@ -196,7 +196,7 @@ export function trailsOf({ file, ground, decks, scene, uniforms: { uFar }, scale
       return best;
     },
     /** For tests and pictures. */
-    status: () => ({ kind, chosen, onFoot, drawn: [...layers].map(([k, l]) => ({ kind: k, strands: l.strands.length, points: l.strands.reduce((s, { line }) => s + line.length, 0) })) }),
+    status: () => ({ kind, chosen, drawn: [...layers].map(([k, l]) => ({ kind: k, strands: l.strands.length, points: l.strands.reduce((s, { line }) => s + line.length, 0) })) }),
     dispose() { group.removeFromParent(); for (const t of trash) t.dispose(); },
   };
 }
