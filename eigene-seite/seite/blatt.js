@@ -1,0 +1,72 @@
+// The one sheet of the page. On a phone it comes up over the map, on a computer it is the list beside it. Whatever there
+// is to read opens here, so there is never more than one card, and it is always in the same spot.
+//
+// A page of the sheet is { id, tab, title, theme, card, gone, body }: `tab` is the button of the menu it belongs to, `theme`
+// gives it a colored sign, `card` marks what belongs to something on the map, `gone` lets go of that once people close the
+// card, and `body` makes its content anew each time.
+import { $, badge, make } from "./bau.js";
+
+/** The same widths as in karte.css. */
+export const wide = matchMedia("(min-width:900px),(orientation:landscape) and (max-height:520px) and (min-width:560px)");
+/** The open page is the last one, and the way back leads through the others. On a phone they may wait out of sight. */
+let stack = [], out = false, home = null, tell = () => {};
+
+const draw = (focus) => {
+  const page = stack.at(-1), seen = Boolean(page) && (out || wide.matches);
+  $("sheet").hidden = !seen;
+  $("sheet").classList.toggle("card", Boolean(page?.card));
+  $("sheet").classList.toggle("theme", Boolean(page?.theme));
+  if (page) {
+    const before = stack.at(-2);
+    $("back").hidden = !before;
+    $("back").querySelector("span").textContent = before?.title ?? "";
+    // Beside the map the first list always stays, so there is nothing to close.
+    $("close").hidden = wide.matches && stack.length === 1;
+    $("title").replaceChildren(...(page.theme ? [badge(page.theme)] : []), page.title);
+    $("page").replaceChildren(...page.body());
+    $("page").scrollTop = page.scroll ?? 0;
+    if (focus && seen) $("title").focus({ preventScroll: true });
+  }
+  tell(seen ? stack[0] : null);
+};
+const keep = () => { const page = stack.at(-1); if (page) page.scroll = $("page").scrollTop; };
+
+export const sheet = {
+  /** Sets the page that a computer shows when nothing else is open, and who hears when the pages change. */
+  start(page, onChange) { home = page; tell = onChange; if (wide.matches) stack = [home]; draw(); },
+  get page() { return out || wide.matches ? stack.at(-1) ?? null : null; },
+  has: (id) => stack.some((p) => p.id === id),
+  /** Opens a page of the menu, or one below it with its way back. */
+  open(...pages) { keep(); stack = pages; out = true; draw(true); },
+  /** Opens a page on top of the others. A card takes the place of the card before. */
+  push(page, focus = false) {
+    keep();
+    if (stack.at(-1)?.id === page.id || (page.card && stack.at(-1)?.card)) stack.pop();
+    stack.push(page);
+    out = true;
+    draw(focus);
+  },
+  back() { const page = stack.length > 1 ? stack.pop() : null; draw(true); page?.gone?.(); },
+  close() { const page = stack.at(-1); stack = wide.matches ? [home] : []; out = false; draw(); page?.gone?.(); },
+  /** Something on the map is no longer chosen, so its card goes. On a phone the map is free again, and the page below waits. */
+  drop() { if (!stack.at(-1)?.card) return; stack.pop(); out = false; if (wide.matches && !stack.length) stack = [home]; draw(); },
+  /** Takes a page out, wherever it is. */
+  remove(id) { if (!stack.some((p) => p.id === id)) return; stack = stack.filter((p) => p.id !== id); if (wide.matches && !stack.length) stack = [home]; if (!stack.length) out = false; draw(); },
+  /** Fills the page anew if it is open, or whichever is open. */
+  fresh(id) { const page = stack.at(-1); if (page && (!id || page.id === id)) { keep(); draw(); } },
+};
+
+$("back").onclick = () => sheet.back();
+$("close").onclick = () => sheet.close();
+$("sheet").addEventListener("keydown", (e) => { if (e.key !== "Escape") return; if (stack.length > 1) sheet.back(); else sheet.close(); });
+wide.addEventListener("change", () => { if (wide.matches) { if (!stack.length) stack = [home]; } else if (stack.length === 1 && stack[0] === home) { stack = []; out = false; } else out = stack.length > 0; draw(); });
+// A finger that pulls the top of the sheet down puts it away.
+let from = null;
+$("top").addEventListener("pointerdown", (e) => { from = e.target.closest("button") ? null : e.clientY; });
+addEventListener("pointerup", (e) => { if (from !== null && e.clientY - from > 45 && !wide.matches) sheet.close(); from = null; });
+addEventListener("pointercancel", () => { from = null; });
+
+/** What a card says, one under the other: a label and its value. */
+export const rows = (list) => { const dl = make("dl", "", { className: "rows" }); for (const [label, value] of list) dl.append(make("dt", label), make("dd", value)); return dl; };
+/** A row of buttons of the same width. */
+export const buttons = (list) => { const box = make("div", "", { className: "pair" }); for (const { name, press, pressed } of list) { const b = make("button", name, { onclick: press }); if (pressed !== undefined) b.setAttribute("aria-pressed", pressed); box.append(b); } return box; };

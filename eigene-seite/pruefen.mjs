@@ -37,11 +37,17 @@ page.on("pageerror", (e) => wrong.push(`error: ${e.message}`));
 const shot = async (name) => { await page.screenshot({ path: join(pictures, `${what}-${name}.png`), timeout: 120_000 }); console.log(`${((performance.now() - start) / 1000).toFixed(0)} s: ${name}, ${(loaded / 1048576).toFixed(1)} MB so far`); };
 const start = performance.now(), wait = (ms) => page.waitForTimeout(ms), expect = (ok, text) => { if (!ok) wrong.push(text); };
 const press = (id) => page.evaluate((s) => document.querySelector(s).click(), id);
+/** Switches a theme on, the way people do it. */
+const theme = async (name) => {
+  await press("#t-themen");
+  await page.waitForFunction((n) => [...document.querySelectorAll(".tiles button:not(.soon) span")].some((b) => b.firstChild.textContent === n), name, { timeout: 120_000 });
+  await page.evaluate((n) => [...document.querySelectorAll(".tiles button")].find((b) => b.querySelector("span").firstChild.textContent === n).click(), name);
+};
 
 if (what === "vorschau") {
   await page.goto(home);
   await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
-  await page.evaluate(() => { for (const id of ["bar", "find", "tools", "layers", "low"]) document.getElementById(id).hidden = true; });
+  await page.evaluate(() => { for (const id of ["menu", "over", "tools", "hint", "sheet"]) document.getElementById(id).hidden = true; });
   // Trees come last. In a small window they are there within seconds, even without a graphics card.
   await page.setViewportSize({ width: 400, height: 250 });
   await wait(25_000);
@@ -79,7 +85,7 @@ if (what === "baeume") {
     if (page.url() === "about:blank") {
       await page.goto(`${home}/#blick=${camera.join(",")}`);
       await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
-      await page.evaluate(() => { for (const id of ["bar", "find", "tools", "low"]) document.getElementById(id).hidden = true; });
+      await page.evaluate(() => { for (const id of ["menu", "over", "tools", "hint", "sheet"]) document.getElementById(id).hidden = true; });
     }
     await page.evaluate(([lat, lon, facing, distance, rise, lift]) => window.oelde.setCamera({ at: [lat, lon], facing, distance, rise, lift }), camera);
     await page.evaluate((time) => window.oelde.time(time), { abend: "sunset", nacht: "night" }[view] ?? "afternoon");
@@ -106,7 +112,7 @@ if (what === "zoom") {
   mkdirSync(into, { recursive: true });
   await page.goto(`${home}/#blick=51.8188,8.1424,125,230,0.35,8`);
   await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
-  await page.evaluate(() => { for (const id of ["bar", "find", "tools", "low"]) document.getElementById(id).hidden = true; });
+  await page.evaluate(() => { for (const id of ["menu", "over", "tools", "hint", "sheet"]) document.getElementById(id).hidden = true; });
   await wait(9000);
   for (let i = Number(process.env.AB ?? 0); i < Number(process.env.BIS ?? 40); i++) {
     await page.evaluate(async (view) => { window.oelde.setCamera(view); for (let n = 0; n < 3; n++) await new Promise(requestAnimationFrame); }, at(i));
@@ -208,9 +214,9 @@ if (what === "standort") {
   await is("off", "After starting to walk");
   expect(await page.evaluate(() => document.querySelector("#here").disabled || document.querySelector("#here").hidden), "The button for the spot works while the street loads");
   await page.waitForFunction(() => document.body.classList.contains("roams"), null, { timeout: 240_000 });
-  expect(await page.evaluate(() => document.querySelector("#here").hidden), "The button for the spot shows while walking");
+  expect(await page.evaluate(() => !document.querySelector("#here").getClientRects().length), "The button for the spot shows while walking");
   await press("#away");
-  expect(await page.evaluate(() => { const b = document.querySelector("#here"); return !b.hidden && !b.disabled; }), "The button for the spot doesn't come back after walking");
+  expect(await page.evaluate(() => { const b = document.querySelector("#here"); return b.getClientRects().length > 0 && !b.disabled; }), "The button for the spot doesn't come back after walking");
   await press("#here");
   await turnsTo("follows", "After walking");
   await at({ latitude: 51.96, longitude: 7.63, accuracy: 20 });
@@ -246,9 +252,12 @@ await shot("laden");
 await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
 await wait(6000);
 await shot("start");
-const small = await page.evaluate(() => [...document.querySelectorAll("button, nav a")].filter((b) => b.offsetParent && (b.offsetHeight < 44 || b.offsetWidth < 44)).map((b) => b.id || b.textContent));
+const small = await page.evaluate(() => [...document.querySelectorAll("button, #page a")].filter((b) => b.offsetParent && (b.offsetHeight < 44 || b.offsetWidth < 44)).map((b) => b.id || b.textContent));
 expect(!small.length, `too small for a finger: ${small.join(", ")}`);
-expect(await page.evaluate(() => [...document.querySelectorAll("nav a, #credit a")].every((a) => { const r = a.getBoundingClientRect(); return r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth; })), "The imprint, the privacy page or the sources are out of sight");
+expect(await page.evaluate(() => [...document.querySelectorAll("#credit a")].filter((a) => a.offsetParent).every((a) => { const r = a.getBoundingClientRect(); return r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth; })), "The imprint, the privacy page or the sources are out of sight");
+await press("#t-mehr");
+expect(await page.evaluate(() => ["Quellen", "Impressum", "Datenschutz"].every((name) => [...document.querySelectorAll("#page a")].some((a) => a.textContent.startsWith(name)))), "The menu doesn't lead to the imprint, the privacy page and the sources");
+await shot("mehr");
 await press("#ask");
 await shot("hilfe");
 await press("#shut");
@@ -263,12 +272,12 @@ await page.fill("#q", "Marienhospital");
 await page.waitForSelector("#hits li");
 await shot("krankenhaus-suche");
 await page.press("#q", "Enter");
-const closed = () => page.evaluate(() => !document.querySelector("#info").hidden && document.querySelector("#info h2").textContent === "Marienhospital" && document.querySelector("#what strong")?.textContent === "Krankenhausbetrieb eingestellt" && document.querySelector("#more a")?.href.startsWith("https://www.marienhospital-oelde.de/"));
+const closed = () => page.evaluate(() => document.querySelector("#sheet.card:not([hidden]) #title")?.textContent === "Marienhospital" && document.querySelector("#page strong")?.textContent === "Krankenhausbetrieb eingestellt" && document.querySelector("#page a")?.href.startsWith("https://www.marienhospital-oelde.de/"));
 expect(await closed(), "The search doesn't say that the hospital closed");
 await wait(9000);
 await shot("krankenhaus");
-await press("#info button");
-expect(await page.evaluate(() => document.querySelector("#info").hidden), "The card of the hospital doesn't close");
+await press("#close");
+expect(await page.evaluate(() => !document.querySelector("#sheet.card:not([hidden])")), "The card of the hospital doesn't close");
 await page.evaluate(() => { window.oelde.setCamera({ at: [51.82193, 8.14285], facing: 0, distance: 200, rise: 1.4, lift: 0 }); });
 await wait(3000);
 await page.evaluate(() => window.oelde.tap(0, 0));
@@ -277,14 +286,14 @@ expect(await closed(), "A tap on the hospital doesn't say that it closed");
 await shot("krankenhaus-tippen");
 await page.evaluate(() => window.oelde.select("w257514880"));
 await wait(1000);
-expect(await page.evaluate(() => !document.querySelector("#what strong")), "The notice of the hospital stays on the next building");
+expect(await page.evaluate(() => !document.querySelector("#page strong")), "The notice of the hospital stays on the next building");
 const { shops: signs } = await page.evaluate(async () => (await fetch("./places/de/oelde/street.json")).json());
 expect(signs.length > 100 && !signs.some((s) => gone.some((g) => g.id === s.id)), "A shop that closed still has its sign");
 expect(renamed.every((r) => signs.find((s) => s.id === r.id)?.name === r.now), "A shop has its old name on its sign");
 for (const { building, now } of moved) {
   await page.evaluate((id) => window.oelde.select(id), building);
   await wait(2000);
-  expect(await page.evaluate(() => document.querySelector("#info").hidden), `The house that ${now} left still has its name`);
+  expect(await page.evaluate(() => !document.querySelector("#sheet.card:not([hidden])")), `The house that ${now} left still has its name`);
   await page.fill("#q", now);
   await page.waitForSelector("#hits li");
   await page.press("#q", "Enter");
@@ -298,7 +307,7 @@ await page.press("#q", "Escape");
 await page.evaluate(() => { location.hash = "burg-stromberg"; });
 await wait(12000);
 await shot("stromberg");
-expect(await page.textContent("#info h2") === "Burg Stromberg", "The link to Burg Stromberg does not open its card");
+expect(await page.textContent("#title") === "Burg Stromberg", "The link to Burg Stromberg does not open its card");
 await page.evaluate(() => { location.hash = "alte-post"; });
 await wait(8000);
 const [near, still] = await page.evaluate(() => { const far = () => Math.round(window.oelde.gaze().goal.distance), before = far(); document.querySelector("#turn").click(); return [before, far()]; });
@@ -316,7 +325,8 @@ if (what !== "quer") {
   await wait(12000);
   await shot("haltestelle");
   // The lines someone switched on are there again after the card of a stop closes.
-  await press("#lines");
+  await theme("Busse und Bahn");
+  expect(await page.locator("#page .legend button").count() > 10, "The theme of the buses lists no lines");
   await page.evaluate(() => { const all = window.oelde.buses(); all.open({ stop: all.stops[0].stop }); });
   await wait(1500);
   await press("#city [role=dialog] button[aria-label='×']");
@@ -334,58 +344,78 @@ if (what !== "quer") {
   await wait(2000);
   const off = await page.evaluate(() => { const { at: [lat, lon] } = window.oelde.gaze().goal; return Math.hypot((lat - 51.82806) * 111320, (lon - 8.14269) * 68800); });
   expect(off < 60, `The view stays with the bus, ${Math.round(off)} meters from the building someone chose`);
-  await press("#lines");
-  // The fields and the wind turbines each open their own panel, and a turbine opens its card.
-  await page.waitForFunction(() => !document.querySelector("#fields").hidden && !document.querySelector("#wind").hidden, null, { timeout: 120_000 });
-  await press("#fields");
-  expect(await page.locator("#crops li").count() > 5, "The panel of the fields lists no crops");
-  await press("#wind");
-  expect(await page.evaluate(() => document.querySelector("#crops").hidden && !document.querySelector("#mills").hidden), "The panel of the wind turbines doesn't take the place of the fields");
-  await press("#mill");
+  // One theme takes the place of the other, and a turbine opens its card.
+  await theme("Felder");
+  expect(await page.locator("#page .legend li").count() > 5, "The theme of the fields lists no crops");
+  await theme("Windräder");
+  expect(await page.evaluate(() => document.querySelector("#title").textContent === "Windräder" && document.querySelectorAll("#chips .on").length === 1 && document.querySelector("#chips .on").textContent === "Wind"), "The wind turbines don't take the place of the fields");
+  await shot("thema-wind");
+  await press("#page .pair button");
   await wait(8000);
   await shot("windrad");
-  expect(/^Windrad /.test(await page.textContent("#info h2")), "The view of a wind turbine does not open its card");
-  expect(await page.evaluate(() => window.oelde.turbines().on && document.querySelector("#wind").getAttribute("aria-pressed") === "true"), "No dots stand over the wind turbines while their button is on");
+  expect(/^Windrad /.test(await page.textContent("#title")), "The view of a wind turbine does not open its card");
+  expect(await page.evaluate(() => window.oelde.turbines().on), "No dots stand over the wind turbines while their button is on");
   // From far away the dot is what people tap.
   await page.evaluate(() => { const [t] = window.oelde.turbines().all; window.oelde.select(null); window.oelde.setCamera({ at: t.at, facing: 38, distance: 1500, rise: 0.4, lift: t.tip + 12 }); });
   await wait(3000);
-  expect(await page.evaluate(() => document.querySelector("#info").hidden), "The card of a wind turbine stays after someone let go of it");
+  expect(await page.evaluate(() => !document.querySelector("#sheet.card:not([hidden])")), "The card of a wind turbine stays after someone let go of it");
   // The view aims a little below the middle of the map.
   const spot = await page.evaluate(() => { const { left, top, width, height } = document.querySelector("canvas").getBoundingClientRect(); return [left + width / 2, top + height * 0.6]; });
   if (what === "computer") await page.mouse.click(...spot); else await page.touchscreen.tap(...spot);
   await wait(1500);
   await shot("windpunkt");
-  expect(await page.evaluate(() => !document.querySelector("#info").hidden && /^Windrad /.test(document.querySelector("#info h2").textContent)), "A tap on the dot of a wind turbine does not open its card");
-  await press("#wind");
-  expect(await page.evaluate(() => !window.oelde.turbines().on && document.querySelector("#info").hidden), "The dots of the wind turbines stay after their button is off");
+  expect(await page.evaluate(() => /^Windrad /.test(document.querySelector("#sheet.card:not([hidden]) #title")?.textContent)), "A tap on the dot of a wind turbine does not open its card");
+  await press("#chips .on button + button");
+  expect(await page.evaluate(() => !window.oelde.turbines().on && !document.querySelector("#chips .on") && !document.querySelector("#sheet.card:not([hidden])")), "The dots of the wind turbines stay after their theme is off");
 }
 // The solar plants come last, because their modules wait for every roof.
-await page.waitForFunction(() => !document.querySelector("#sun").hidden, null, { timeout: 120_000 });
-// A card at the bottom may lie over the tools, because it has a button that closes it.
+await page.waitForFunction(() => window.oelde.solar(), null, { timeout: 120_000 });
+// On a phone the map is free now. With "Ansicht" open, there are as many buttons as there can be.
+await page.evaluate(() => { const b = document.querySelector("#look"); if (b.offsetParent) b.click(); });
 const { viewport } = SCREENS[what];
 for (const [width, height] of { handy: [[390, 844], [360, 640], [320, 568]], quer: [[844, 390], [667, 375], [568, 320]] }[what] ?? [[viewport.width, viewport.height]]) {
   await page.setViewportSize({ width, height });
   await wait(300);
-  const covered = await page.evaluate(() => [...document.querySelectorAll("#find input, #tools button, #layers button")].filter((b) => b.getClientRects().length).filter((b) => { const r = b.getBoundingClientRect(); return [[0.1, 0.1], [0.9, 0.1], [0.5, 0.5], [0.1, 0.9], [0.9, 0.9]].some(([x, y]) => { const top = document.elementFromPoint(r.left + r.width * x, r.top + r.height * y); return !b.contains(top) && !top?.closest("#low"); }) || b.scrollWidth > b.clientWidth + 1; }).map((b) => b.id));
+  // The corners of a chip are round, so there the middle of each edge counts.
+  const covered = await page.evaluate(() => [...document.querySelectorAll("#find input, #tools button, #chips button, #menu button")].filter((b) => b.getClientRects().length).filter((b) => { const r = b.getBoundingClientRect(); return (b.closest("#chips") ? [[0.1, 0.5], [0.9, 0.5], [0.5, 0.1], [0.5, 0.5], [0.5, 0.9]] : [[0.1, 0.1], [0.9, 0.1], [0.5, 0.5], [0.1, 0.9], [0.9, 0.9]]).some(([x, y]) => { const top = document.elementFromPoint(r.left + r.width * x, r.top + r.height * y); return !b.contains(top); }) || b.scrollWidth > b.clientWidth + 1; }).map((b) => b.id || b.textContent));
   expect(!covered.length, `On ${width} × ${height}, something covers or cuts ${covered.join(", ")}`);
 }
 await page.setViewportSize(viewport);
+await page.evaluate(() => { const b = document.querySelector("#look"); if (b.offsetParent) b.click(); });
 if (what !== "quer") {
-  await press("#sun");
-  expect(/\d+ größere Anlagen/.test(await page.textContent("#plants p")), "The panel of the solar plants doesn't say how many there are");
-  await press("#plant");
+  await theme("Solaranlagen");
+  expect(/\d+ größere Anlagen/.test(await page.textContent("#page")), "The theme of the solar plants doesn't say how many there are");
+  await press("#page .pair button");
   await wait(8000);
   await shot("solar");
-  expect(/^Solar/.test(await page.textContent("#info h2")), "The view of a solar plant does not open its card");
-  await press("#wind");
+  expect(/^Solar/.test(await page.textContent("#title")), "The view of a solar plant does not open its card");
+  await press("#back");
+  expect(await page.textContent("#title") === "Solaranlagen", "The way back from the card of a solar plant doesn't lead to its theme");
+  await press("#page .pair button");
+  await wait(1500);
+  await theme("Windräder");
   await wait(1500);
   await shot("solar-dann-wind");
-  expect(await page.evaluate(() => !window.oelde.solar().on && document.querySelector("#info").hidden && !document.querySelector("#mills").hidden), "The card of a solar plant stays when the wind turbines take its place");
-  await press("#sun");
-  await press("#plant");
-  await wait(1500);
-  await press("#sun");
-  expect(await page.evaluate(() => !window.oelde.solar().on && document.querySelector("#info").hidden), "The solar plants still stand out after their button is off");
+  expect(await page.evaluate(() => !window.oelde.solar().on && window.oelde.turbines().on && document.querySelector("#title").textContent === "Windräder"), "The card of a solar plant stays when the wind turbines take its place");
+  await press("#chips .on button + button");
+  // A link opens a theme, and the search finds it by another word.
+  await page.evaluate(() => { location.hash = "thema=solar"; });
+  await wait(500);
+  expect(await page.evaluate(() => window.oelde.solar().on), "A link to a theme doesn't open it");
+  await page.fill("#q", "Photovoltaik");
+  await page.waitForSelector("#hits li");
+  expect(await page.textContent("#hits li b") === "Solaranlagen", "The search doesn't know another word for a theme");
+  await page.press("#q", "Escape");
+  await press("#chips .on button + button");
+  // Everything of one kind, the nearest first.
+  await press("#t-orte");
+  await page.evaluate(() => [...document.querySelectorAll("#page .kinds button")].find((b) => b.textContent === "Apotheken").click());
+  await page.waitForFunction(() => document.querySelector("#title").textContent === "Apotheken");
+  expect(await page.locator("#page .list button").count() > 3, "The list of pharmacies is empty");
+  await press("#page .list button");
+  await wait(4000);
+  await shot("apotheke");
+  expect(await page.evaluate(() => document.querySelector("#sheet").classList.contains("card") && document.querySelector("#back span").textContent === "Apotheken"), "A place from a list opens no card with the way back");
 }
 await page.evaluate(() => { location.hash = "innenstadt"; });
 await wait(8000);
@@ -399,7 +429,7 @@ for (const way of await page.evaluate(() => [...document.querySelectorAll("#ways
   await wait(1500);
   expect(await page.evaluate((w) => document.querySelector("#ways [aria-pressed=true]")?.dataset.way === w, way), `"${way}" doesn't work while someone roams`);
 }
-expect(await page.evaluate(() => ["fields", "wind", "sun", "lines"].every((id) => document.getElementById(id).hidden)), "The buttons of the layers stay while someone roams");
+expect(await page.evaluate(() => ["#menu", "#chips", "#sheet", "#tools"].every((id) => !document.querySelector(id).offsetParent)), "The menu of the map stays while someone roams");
 const kept = await page.evaluate(async () => ({ cookies: document.cookie, local: localStorage.length, session: sessionStorage.length, databases: (await indexedDB.databases()).length }));
 expect(!kept.cookies && !kept.local && !kept.session && !kept.databases && !(await context.cookies()).length, `keeps something on the device: ${JSON.stringify(kept)}`);
 await browser.close();

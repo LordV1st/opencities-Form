@@ -1,10 +1,12 @@
 // node --test eigene-seite/suche.test.mjs
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 import { isGear, isRide } from "../packages/opencities/src/engine/explore/kit.ts";
 import { closed, correct, moved, notes, renamed } from "./korrigieren.mjs";
+import { LISTS } from "./seite/listen.js";
 import { search } from "./seite/suche.js";
+import { SIGHTS } from "./seite/ziele.js";
 
 const { orte } = JSON.parse(readFileSync(new URL("./orte.json", import.meta.url), "utf8")), all = orte.map(([name, kind]) => ({ name, kind }));
 const first = (text) => search(all, text)[0]?.name;
@@ -49,7 +51,31 @@ test("a place with a notice is found, and says so in the list", () => {
 });
 
 test("the page holds nothing that older iPhones refuse to read", () => {
-  for (const name of ["suche.js", "karte.js", "ziele.js", "ortung.js"]) assert.doesNotMatch(readFileSync(new URL(`./seite/${name}`, import.meta.url), "utf8"), /\(\?<[=!]/, name);
+  for (const name of [...readdirSync(new URL("./seite/", import.meta.url)).filter((n) => n.endsWith(".js")), ...readdirSync(new URL("./seite/themen/", import.meta.url)).map((n) => `themen/${n}`)]) assert.doesNotMatch(readFileSync(new URL(`./seite/${name}`, import.meta.url), "utf8"), /\(\?<[=!]/, name);
+});
+
+test("the search knows what a place is, the nearest first", () => {
+  const found = search(all, "Bäckerei", 20), shops = [["Weit", 900], ["Nah", 20], ["Mittel", 300]].map(([name, far]) => ({ name, far, kind: "Bäckerei" }));
+  assert.ok(found.length > 8 && found.every((p) => p.kind === "Bäckerei" || /bäckerei/i.test(p.name)));
+  assert.deepEqual(search(shops, "Bäcker", 3, (p) => p.far).map((p) => p.name), ["Nah", "Mittel", "Weit"]);
+});
+
+test("another word finds a theme, before the streets that begin with it", () => {
+  const theme = { name: "Windräder", kind: "Thema", words: ["Strom", "Windkraft"] };
+  assert.equal(search([...all, theme], "Strom")[0], theme);
+  assert.equal(search([...all, theme], "Wind")[0], theme);
+  assert.equal(search([...all, theme], "Stromberg")[0].name, "Stromberg");
+});
+
+test("every list has places, and no kind is in two of them", () => {
+  const kinds = LISTS.flatMap((l) => l.kinds);
+  assert.equal(new Set(kinds).size, kinds.length);
+  for (const { name, kinds: own } of LISTS) assert.ok(all.some((p) => own.includes(p.kind)), name);
+});
+
+test("sights of one group stand together", () => {
+  const groups = SIGHTS.map((s) => s.group).filter((g, i, list) => g !== list[i - 1]);
+  assert.equal(new Set(groups).size, groups.length);
 });
 
 test("nonsense finds nothing", () => {

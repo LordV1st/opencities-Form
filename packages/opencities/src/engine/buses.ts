@@ -357,6 +357,8 @@ export function busesOf({ file, ground, scene, uniforms, defines = {}, small = f
     },
     /** Which trip a bus is on, and how late it runs. */
     trip(key: string) { const m = moving.get(key); return m ? { route: m.route, start: m.start, late: m.late } : null; },
+    /** Every line with its color on the map and where its buses go. */
+    lines: () => lines.map(({ ref }, i) => ({ ref, color: colorOf(i), to: [...new Set(routes.filter((r) => r.line === i).map((r) => r.to))] })),
     /** All platforms of the station that a stop belongs to, or the stop alone. */
     together: (stop: number) => (stops[stop].letter ? station.map(({ i }) => i) : [stop]),
     buses: () => [...moving.values()].map((m) => ({ key: m.key, x: m.x, y: m.y, z: m.z, turn: m.turn, line: lines[routes[m.route].line].ref, to: routes[m.route].to, late: m.late })),

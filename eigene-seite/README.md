@@ -60,19 +60,45 @@ Impressum und Datenschutzhinweis sind sorgfältig vorbereitete Entwürfe und kei
 
 | Datei | Inhalt |
 | --- | --- |
-| `seite/index.html`, `karte.js`, `karte.css` | Die Karte mit Suche, Knöpfen, Hilfe und Spaziergang |
-| `seite/ziele.js` | Die Ziele in der Liste und ihr Blickwinkel |
+| `seite/index.html`, `karte.js`, `karte.css` | Die Karte mit Menü, Suche, Knöpfen, Hilfe und Spaziergang |
+| `seite/blatt.js` | Das eine Blatt, in dem alles zu lesen ist: am Handy unten über der Karte, am Computer links. Es kennt den Weg zurück |
+| `seite/themen.js`, `themen/` | Die Themen, die sich über die Karte legen lassen, eine Datei je Thema. Siehe „Ein neues Thema“ |
+| `seite/listen.js` | Welche Arten von Orten eine eigene Liste haben, etwa „Apotheken“ |
+| `seite/ziele.js` | Die Ziele in der Liste, ihre Gruppe und ihr Blickwinkel |
 | `korrekturen.json` | Was auf der Karte nicht mehr stimmt: `geschlossen` nimmt ein Geschäft aus der Suche und sein Schild aus der Karte, `umbenannt` gibt ihm seinen neuen Namen, `umgezogen` nimmt einem Haus den alten Namen und zeigt in der Suche das neue, `hinweise` zeigt einen Hinweis an einem Gebäude und in der Suche. `korrigieren.mjs` wendet die Datei an. Jeder Eintrag braucht eine Quelle und das Datum. Sagt OpenStreetMap es auch, kann er wieder weg |
 | `seite/suche.js` | Wie die Suche Namen vergleicht |
 | `seite/ortung.js` | Liest Standort und Kompass des Handys. Beides bleibt auf dem Gerät |
 | `seite/impressum.html`, `datenschutz.html`, `quellen.html` | Die Texte. Angaben in doppelten Klammern füllt `bauen.mjs` |
 | `figur/` | Die Figur zum Laufen. Sie ist selbst gemacht, weil die Figuren von opencities.dev nicht weiterverwendet werden dürfen |
 
+## Ein neues Thema
+
+Neue Informationen bekommen keinen eigenen Knopf, sondern eine Kachel unter „Themen“. Es ist immer nur ein Thema an. So gehören Farben, Punkte und Legende eindeutig zusammen, und das Menü bleibt gleich, auch wenn es zwanzig Themen gibt.
+
+1. Eine Datei `seite/themen/<id>.js` anlegen, am besten nach dem Vorbild von `wind.js`, und in `themen.js` in `THEMES` eintragen. Die Reihenfolge dort ist die Reihenfolge im Menü.
+2. In `index.html` das Symbol als `<symbol>` ergänzen und den Text zu Herkunft und Genauigkeit als `<template id="about-<id>">`. Er erscheint beim Thema unter „Daten und Genauigkeit“, nicht in der Hilfe.
+3. In `karte.js` bei `mountCity` das Antippen verbinden: `onSolar: tapped(solar)`.
+4. `node --test eigene-seite/*.test.mjs` sagt, was noch fehlt.
+
+| Feld | Bedeutung |
+| --- | --- |
+| `id`, `name`, `short`, `line` | `id` steht auch im Link `#thema=wind`. `short` hat höchstens acht Zeichen und steht auf dem Knopf unter der Suche, `line` in der Kachel am Computer |
+| `group`, `icon`, `color` | Gruppe aus `GROUPS`, Symbol und Farbe der Kachel. Ein weißes Symbol muss darauf gut zu sehen sein |
+| `words` | Andere Wörter, unter denen die Suche das Thema findet |
+| `layer` | Der Teil der Karte, der dafür geladen sein muss, wie ihn `onLayer` nennt |
+| `on(city)`, `off(city)` | Ein- und ausschalten. `off` nimmt alles wieder von der Karte |
+| `near(view, city)` | Wie gut das Thema zum Ausschnitt passt. Ab 0,5 erscheint es als Vorschlag unter der Suche, höchstens drei auf einmal |
+| `panel(city, { refresh, next })` | Der Inhalt des Blatts: `text`, `choices`, `buttons`, `legend` (Farbe, Name, Wert), `note` |
+| `card(thing)` | Die Infokarte zu etwas Angetipptem: `name`, `rows` aus Bezeichnung und Wert, `note` |
+| `next(city, from)`, `more` | Freiwillig: der Weg zum nächsten Windrad und die Beschriftung dafür |
+
+`node eigene-seite/bauen.mjs --ausblick` zeigt zusätzlich die Themen, die noch in Arbeit sind (`SOON` in `themen.js`). Für die öffentliche Seite bleibt das weg.
+
 ## Grenzen
 
 - Cloudflare Pages nimmt 25 MiB pro Datei und 1.000 Dateien in einer Zip-Datei, mit Wrangler 20.000. Das Paket hat etwa 890.
 - Cloudflare empfiehlt für neue Seiten inzwischen „Workers Static Assets“. Pages läuft weiter und ist für eine Zip-Datei der einfachere Weg.
-- Die Busse fahren jeden Tag nach demselben Beispieltag. Das steht in der Hilfe, im Impressum und auf jeder Haltestellenkarte.
+- Die Busse fahren jeden Tag nach demselben Beispieltag. Das steht beim Thema „Busse und Bahn“, im Impressum und auf jeder Haltestellenkarte.
 - Der Knopf „Standort“ erscheint nur auf Geräten, die man mit dem Finger bedient, und braucht eine Adresse mit `https`. `_headers` erlaubt die Ortung nur der Seite selbst. iPhones fragen zusätzlich nach „Bewegung und Ausrichtung“, sonst dreht sich die Karte nur beim Gehen.
 - Der Kompass zeigt nach magnetisch Nord. `ortung.js` rechnet 3,7 Grad dazu (World Magnetic Model 2025 für Oelde Anfang 2027). Der Wert wächst um etwa 0,15 Grad im Jahr.
 - Lette und Sünninghausen liegen knapp außerhalb der Karte. Die Suche sagt das.

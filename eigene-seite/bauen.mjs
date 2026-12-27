@@ -1,6 +1,7 @@
 // Builds Oelde's own page as a folder of plain files, and as a zip for Cloudflare Pages. See README.md.
 //   node eigene-seite/bauen.mjs            a draft, with gaps marked where the operator's details are missing
 //   node eigene-seite/bauen.mjs --fertig   for the public page. It stops when a detail is missing
+//   node eigene-seite/bauen.mjs --ausblick a preview that also lists the themes that are still being made
 // Run `npm run prepare-data -w site` first, whenever something in places/de/oelde changed.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -52,7 +53,7 @@ const names = Object.fromEntries([...new Set([...Object.keys(edits.buildings), .
 // The viewer and the page, in files that are named after what is in them.
 const { metafile } = await build({
   entryPoints: { karte: join(here, "seite/karte.js") }, bundle: true, splitting: true, minify: true, format: "esm", target: "es2022", metafile: true, logLevel: "warning",
-  define: { KARTE: JSON.stringify({ id: place.id, center: place.center, reach: place.reach }) },
+  define: { KARTE: JSON.stringify({ id: place.id, center: place.center, reach: place.reach }), AUSBLICK: String(process.argv.includes("--ausblick")) },
   outdir: out, entryNames: "app/[name]-[hash]", chunkNames: "app/[name]-[hash]", absWorkingDir: root,
   plugins: [{ name: "oelde", setup(b) { b.onResolve({ filter: /^oelde:namen$/ }, (a) => ({ path: a.path, namespace: "oelde" })); b.onLoad({ filter: /.*/, namespace: "oelde" }, () => ({ contents: JSON.stringify(names), loader: "json" })); } }],
 });
