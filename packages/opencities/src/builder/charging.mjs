@@ -100,9 +100,11 @@ export async function addCharging(folder, say) {
   const { stations: spots } = JSON.parse(readFileSync(own, "utf8")), high = reach / METERS, long = high / Math.cos((lat * Math.PI) / 180), near = (at) => Math.abs(at[0] - lat) < high && Math.abs(at[1] - lon) < long;
   const link = /href="([^"]*Ladesaeulenregister_BNetzA_[^"]*\.csv[^"]*)"/.exec((await getBytes(PAGE, { maxAge: RECENT })).toString("utf8"))?.[1];
   if (!link) throw new Error("The page of the register has no table to download any more.");
-  const box = new URLSearchParams({ lat_min: (lat - high).toFixed(4), lat_max: (lat + high).toFixed(4), lon_min: (lon - long).toFixed(4), lon_max: (lon + long).toFixed(4), limit: "1000", source_uids: ["ecomovement", "e_clearing_net", "wirelane", "chargecloud", "enbw"].map((s) => `datex2_${s}`).join(",") });
+  // The service answers questions for 500 entries or more only once in a while.
+  const box = new URLSearchParams({ lat_min: (lat - high).toFixed(4), lat_max: (lat + high).toFixed(4), lon_min: (lon - long).toFixed(4), lon_max: (lon + long).toFixed(4), limit: "400", source_uids: ["ecomovement", "e_clearing_net", "wirelane", "chargecloud", "enbw"].map((s) => `datex2_${s}`).join(",") });
   const [csv, { items }] = await Promise.all([getBytes(new URL(link.replaceAll("&amp;", "&"), PAGE).href, { maxAge: RECENT }), getJson(`${LIVE}?${box}`, { maxAge: 0 })]);
-  const { edition, devices } = registerOf(csv.toString("utf8").replace(/^\uFEFF/, ""), near), points = pointsOf(items), { stations, lost } = stationsOf(spots, devices, points);
+  const { edition, devices } = registerOf(csv.toString("utf8").replace(/^\uFEFF/, ""), near), points = pointsOf(items), [there, beyond] = [true, false].map((on) => spots.filter((s) => s.posts.every((p) => near(p.at)) === on)), { stations, lost } = stationsOf(there, devices, points);
+  if (beyond.length) say(`Outside the map, so left out until it is wider: ${beyond.map((s) => s.id).join(", ")}.`);
   if (lost.length) say(`Neither source has these any more, so check them in charging-spots.json: ${lost.join(", ")}.`);
   const known = new Set(spots.flatMap((s) => [...s.posts, { points: s.loose ?? [] }].flatMap((p) => [...(p.register ?? []), ...p.points.flatMap((q) => [q.register?.split(".")[0], q.live])])));
   const fresh = [...devices].filter(([id, d]) => d.runs && !known.has(id)), more = [...points.keys()].filter((id) => !known.has(id));

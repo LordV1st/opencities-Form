@@ -101,6 +101,12 @@
     { "id": "aurea", "name": "Aurea an der A2", "street": "Aurea 3", "town": "Rheda-Wiedenbrück", "operator": "Mer", "posts": [
       {"at": [51.831186, 8.219184], "facing": 340, "points": [{"register": "1051696.1", "live": "DEMERE00307801"}, {"register": "1051696.4", "live": "DEMERE00307802"}, {"register": "1051696.2", "live": "DEMERE00307803"}, {"register": "1051696.3", "live": "DEMERE00307804"}]},
       {"at": [51.831159, 8.219082], "facing": 340, "points": [{"register": "1051695.1", "live": "DEMERE00141501"}, {"register": "1051695.2", "live": "DEMERE00141502"}]}
+    ] },
+    { "id": "lette", "name": "Lette, Parkplatz Dorf Mitte", "street": "Beelener Straße 11", "town": "Lette", "operator": "Regioladen+", "posts": [
+      {"at": [51.884786, 8.156984], "facing": 180, "guess": true, "points": [{"register": "1139551.1", "live": "DERLAESWO000901"}, {"register": "1139551.2", "live": "DERLAESWO000902"}]}
+    ] },
+    { "id": "suenninghausen", "name": "Sünninghausen, Dorfstraße", "street": "Dorfstraße 30", "town": "Sünninghausen", "operator": "Regioladen+", "posts": [
+      {"at": [51.768612, 8.150617], "facing": 180, "guess": true, "points": [{"register": "1048165.1", "live": "DERLAESWO001301"}, {"live": "DERLAESWO001302"}]}
     ] }
   ]
 }

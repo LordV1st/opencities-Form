@@ -442,6 +442,7 @@ export function checkCharging(b, { center, reach, sources = [] }) {
     if (!NAME.test(s?.id ?? "") || seen.has(s.id)) bad.push(`${name} needs an "id" of its own, in small letters`);
     seen.add(s?.id);
     if (!text(s?.name, 80) || !text(s.street, 80) || ["town", "operator"].some((k) => s[k] !== undefined && !text(s[k], 80))) bad.push(`${name} needs a "name" and a "street", and a "town" and an "operator" that are short texts if it has them`);
+    if (s?.view !== undefined && !(s.view >= 0 && s.view < 360)) bad.push(`${name} needs a compass direction in "view", or none`);
     if (s?.since !== undefined && !real(s.since)) bad.push(`${name} needs a day in "since", or none. ${again}`);
     if (!s?.posts?.length) { bad.push(`${name} needs at least one of "posts"`); continue; }
     for (const p of s.posts) if (!spot(p.at) || to({ lat: p.at[0], lon: p.at[1] }).some((v) => Math.abs(v) / 2 > reach) || !(p.facing >= 0 && p.facing < 360) || !p.points?.length) bad.push(`${name} needs posts on the map, each with a compass direction in "facing" and its "points"`);
