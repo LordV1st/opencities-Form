@@ -22,9 +22,11 @@ export function trafficOf({ streets, further, decks, ground, left, scene, unifor
   const all = [...streets, ...joined(further)], routes = routesOf(all, decks.filter(([w, x, y]) => w >= 9 && Math.hypot(x, y) <= 12_000), left);
   let random = 7;
   const rand = () => (random = (random * 16807) % 2147483647) / 2147483647, pick = (list: number[]) => { let k = rand() * list.reduce((a, b) => a + b, 0), i = 0; while (i < list.length - 1 && k > list[i]) k -= list[i++]; return i; }, paintOf = (list: typeof PAINTS): [number, number, number] => new THREE.Color().setStyle(list[pick(list.map((p) => p[0]))][1], THREE.LinearSRGBColorSpace).toArray() as [number, number, number];
-  const cars: Car[] = [], looks: { kind: number; tint: [number, number, number]; load: [number, number, number]; seed: number }[] = [], totals = routes.map((r) => r.total), wanted = Math.min(900, Math.round(totals.reduce((a, b) => a + b, 0) / 38));
-  while (cars.length < wanted) {
-    const route = pick(totals), r = routes[route], motorway = r.width >= 15, kind = pick(motorway ? SHARES.fast : SHARES.town), m = MODELS[kind], heavy = kind >= 7, way = r.way || (rand() > 0.5 ? 1 : -1);
+  const cars: Car[] = [], looks: { kind: number; tint: [number, number, number]; load: [number, number, number]; seed: number }[] = [], fast = (r: Route) => r.width >= 15;
+  // The town and the motorways each get their own, so a long motorway doesn't empty the streets.
+  const share = (own: boolean, most: number) => { const lengths = routes.map((r) => (fast(r) === own ? r.total : 0)); return { lengths, many: Math.min(most, Math.round(lengths.reduce((a, b) => a + b, 0) / 38)) }; }, town = share(false, 900), out = share(true, small ? 200 : 450);
+  while (cars.length < town.many + out.many) {
+    const route = pick((cars.length < town.many ? town : out).lengths), r = routes[route], motorway = fast(r), kind = pick(motorway ? SHARES.fast : SHARES.town), m = MODELS[kind], heavy = kind >= 7, way = r.way || (rand() > 0.5 ? 1 : -1);
     // The right lane of a motorway is for trucks and people with time.
     const lane = heavy ? 0 : r.lanes.length > 2 ? pick([24, 48, 28]) : Math.floor(rand() * r.lanes.length), speed = motorway ? (heavy ? 22 + rand() * 2.5 : [25, 30, 35][lane] + rand() * 5) : (heavy ? 10 : 11) + rand() * 5;
     cars.push({ points: r.points, heights: r.heights, total: r.total, at: rand() * r.total, speed: way * speed, now: speed * 0.8, route, lane, front: m.long / 2, back: kind === TRACTOR ? TRUCKS.tractor.pin + TRUCKS.trailer.pin + TRUCKS.trailer.long / 2 : m.long / 2, brakes: 0 });
