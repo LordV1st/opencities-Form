@@ -159,8 +159,12 @@ dd{margin:0}
   #layers{right:calc(144px + env(safe-area-inset-right))}
   #find{width:min(300px,calc(100% - 160px))}
 }
-/* The smallest phones held sideways have no room beside the tools. */
-@media (orientation:landscape) and (max-height:520px) and (max-width:640px){#layers{top:184px;right:10px}}
+/* The smallest phones held sideways have no room beside the tools, and just enough below them for two rows. */
+@media (orientation:landscape) and (max-height:520px) and (max-width:640px){
+  #layers{top:180px;right:10px;gap:4px 6px}
+  #layers button{min-height:44px;padding:1px 0}
+  #layers svg{width:20px;height:20px}
+}
 /* A small phone held upright: the buttons still end above the cards. */
 @media (orientation:portrait) and (max-height:620px){#tools{gap:5px}#tools button{height:44px!important}#tools svg{width:20px;height:20px}}
 /* The help shows only what this device has. */

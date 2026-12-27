@@ -13,6 +13,7 @@
 //   node eigene-seite/pruefen.mjs vorschau  only takes the picture that waits behind the map and stands on shared links
 //   node eigene-seite/pruefen.mjs blick 51.8279,8.1458,0,260,0.9,5 kreisel    one view, as in a shared link, with a name for the picture
 //   node eigene-seite/pruefen.mjs blick 51.8279,8.1458,0,260,0.9,5 kreisel ohne    the same without the painted streets. With "fuss", someone walks there, with "nacht" it is dark, and "13:10" holds the clock there, for a picture with buses
+//   GERAET=handy node eigene-seite/pruefen.mjs blick 51.8232,8.1452,0,1500,0.95,5 touren rad    the page with the routes for cycling, or with "wandern" those for walking
 // Pictures land in .cache/eigene-seite/bilder, twice as sharp with SCHARF=2. Without a graphics card, each run takes some minutes.
 import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -123,7 +124,12 @@ if (what === "blick") {
   if (clock) await page.clock.setFixedTime(new Date(`2027-01-12T${clock}:00+01:00`));
   await page.goto(`${home}/#blick=${at}`);
   await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
-  await page.evaluate(() => { for (const id of ["bar", "find", "tools", "layers", "low", "hint"]) document.getElementById(id).hidden = true; });
+  if (more.includes("rad") || more.includes("wandern")) {
+    await page.waitForFunction(() => !document.querySelector("#tours").hidden, null, { timeout: 120_000 });
+    await press("#tours");
+    if (more.includes("wandern")) await page.evaluate(() => document.querySelectorAll("#trails .two button")[1].click());
+    await wait(1500);
+  } else await page.evaluate(() => { for (const id of ["bar", "find", "tools", "layers", "low", "hint"]) document.getElementById(id).hidden = true; });
   if (more.includes("nacht")) await page.evaluate(() => window.oelde.time("night"));
   // The list of what is still to come is empty at first, and whenever the view has just moved.
   await page.waitForFunction(() => { const s = window.oelde.groundStatus(); window.calm = s && !s.waiting && s.ready[2] ? (window.calm ?? 0) + 1 : 0; return window.calm > 7; }, null, { timeout: 240_000, polling: 1000 });
