@@ -7,7 +7,7 @@
 //   node eigene-seite/pruefen.mjs vorschau  only takes the picture that waits behind the map and stands on shared links
 //   node eigene-seite/pruefen.mjs blick 51.8279,8.1458,0,260,0.9,5 kreisel    one view, as in a shared link, with a name for the picture
 //   node eigene-seite/pruefen.mjs blick 51.8279,8.1458,0,260,0.9,5 kreisel ohne    the same without the painted streets. With "fuss", someone walks there
-// Pictures land in .cache/eigene-seite/bilder. Without a graphics card, each run takes some minutes.
+// Pictures land in .cache/eigene-seite/bilder, twice as sharp with DENSE=2. Without a graphics card, each run takes some minutes.
 import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
@@ -21,7 +21,7 @@ const SCREENS = { handy: { viewport: { width: 390, height: 844 }, hasTouch: true
 mkdirSync(pictures, { recursive: true });
 const server = await serve(join(root, ".cache/eigene-seite/oelde"), port), wrong = [];
 const browser = await chromium.launch({ ...(process.env.CHANNEL && { channel: process.env.CHANNEL }), args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
-const context = await browser.newContext({ ...SCREENS[what], deviceScaleFactor: 1, locale: "de-DE", timezoneId: "Europe/Berlin" }), page = await context.newPage();
+const context = await browser.newContext({ ...SCREENS[what], deviceScaleFactor: Number(process.env.DENSE ?? 1), locale: "de-DE", timezoneId: "Europe/Berlin" }), page = await context.newPage();
 let loaded = 0;
 page.on("request", (r) => { if (!/^(blob|data):/.test(r.url()) && !r.url().startsWith(home)) wrong.push(`asks another site: ${r.url()}`); });
 page.on("response", (r) => { loaded += Number(r.headers()["content-length"] ?? 0); if (r.status() >= 400 && !r.url().endsWith("/gibt-es-nicht")) wrong.push(`${r.status()}: ${r.url()}`); });
