@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fieldsOf, KINDS, STEP } from "../src/builder/fields.mjs";
+import { rowsIn } from "../src/builder/field-rows.mjs";
 import { toGrid } from "../src/builder/nrw.mjs";
 import { checkFields } from "../src/check.mjs";
-import { Cloth, holds, KIND, readFields } from "../src/engine/field-shapes.ts";
+import { edgesOf } from "../src/engine/field-edges.ts";
+import { Cloth, CUT, holds, KIND, KINDS as LOOKS, readFields, spansOf } from "../src/engine/field-shapes.ts";
 import { ROWS, SEASONS } from "../src/engine/field-shaders.ts";
 
 const center = [51.8256, 8.1443], [east, north] = toGrid([center[1], center[0]]);
@@ -15,7 +17,11 @@ const about = { reach: 2000, sources: [{ name: "Example Farms", license: "CC0" }
 
 test("the builder and the viewer count the kinds of crops the same way", () => {
   assert.deepEqual(KINDS, Object.keys(KIND));
-  KINDS.forEach((name, i) => { assert.equal(KIND[name], i); assert.ok(ROWS[name], `${name} needs its rows`); for (const s of Object.values(SEASONS)) assert.equal(s[name].length, 4, `${name} needs its look`); });
+  KINDS.forEach((name, i) => assert.equal(KIND[name], i));
+  assert.deepEqual(LOOKS, [...KINDS, "cut"], "a harvested field is a look of its own");
+  LOOKS.forEach((name) => { assert.equal(ROWS[name]?.length, 3, `${name} needs its rows`); for (const s of Object.values(SEASONS)) assert.equal(s[name]?.length, 7, `${name} needs its look`); });
+  // The shader gets the number of a look in six bits.
+  assert.ok(LOOKS.length < 64);
 });
 
 test("a report becomes fields with everyday names", () => {
@@ -33,6 +39,42 @@ test("a field knows what lies in it", () => {
   assert.ok(holds(rape, 500, -300)); assert.ok(!holds(rape, 500, 300));
 });
 
+test("rows run the way the photo shows, or along the long sides", () => {
+  const one = (way) => readFields({ year: 2026, step: 1, crops: [["Mais", KIND.maize]], fields: [[0, 100, [[-200, -50, 400, 0, 0, 100, -400, 0]], ...(way === undefined ? [] : [way])]] })[0];
+  assert.ok(Math.abs(Math.sin(one().rows)) < 1e-9, "its long sides run from west to east");
+  assert.ok(Math.abs(one(90).rows - Math.PI / 2) < 1e-9);
+  // A row crosses the field from one end to the other, and none lies beside it.
+  assert.deepEqual(spansOf(one(), 10).map((s) => s.map(Math.round)), [[-200, 200]]);
+  assert.deepEqual(spansOf(one(90), 10).map((s) => s.map(Math.round)), [[-50, 50]]);
+  assert.deepEqual(spansOf(one(), 60), []);
+});
+
+test("the way a field is worked is read from the lines on its photo", () => {
+  const wide = 700, size = 0.4, ring = [[-120, -120], [120, -120], [120, 120], [-120, 120]], lines = (way, strong) => {
+    const c = Math.cos((way * Math.PI) / 180), s = Math.sin((way * Math.PI) / 180), light = new Uint8Array(wide * wide);
+    for (let r = 0; r < wide; r++) for (let k = 0; k < wide; k++) { const x = k * size - 140, z = r * size - 140, noise = Math.sin(k * 12.9898 + r * 78.233) * 43758.5453; light[r * wide + k] = 120 + strong * Math.sin((z * c - x * s) * 2.1) + 20 * (noise - Math.floor(noise)); }
+    return { light, width: wide, height: wide, size, west: -140, north: -140 };
+  };
+  for (const way of [0, 33, 90, 147]) { const got = rowsIn([ring], lines(way, 12)); assert.ok(got && Math.min(Math.abs(got.way - way), 180 - Math.abs(got.way - way)) <= 2, `${way} degrees, not ${got?.way}`); }
+  assert.equal(rowsIn([ring], lines(0, 0)), null, "a photo without lines says nothing");
+});
+
+test("most early grain is harvested in the middle of July", () => {
+  const many = readFields({ year: 2026, step: 1, crops: [["Wintergerste", KIND.barley, 1], ["Sommergerste", KIND.barley]], fields: Array.from({ length: 200 }, (_, i) => [i % 2, 100, [[0, 0, 100, 0, 0, 100]]]) });
+  const cut = many.filter((f) => f.look === CUT);
+  assert.ok(cut.length > 50 && cut.length < 90, `${cut.length} of 100`);
+  assert.ok(cut.every((f) => f.crop === 0 && f.kind === KIND.barley), "it still says what grew there");
+  assert.ok(cut.some((f) => f.bales) && cut.some((f) => !f.bales));
+});
+
+test("the map of edges knows how far a spot is from the end of its field", async () => {
+  const [f] = readFields({ year: 2026, step: 1, crops: [["Mais", KIND.maize]], fields: [[0, 100, [[-100, -100, 200, 0, 0, 200, -200, 0]]]] }), edges = edgesOf([f], 300, false);
+  await edges.ready(() => false);
+  assert.ok(Math.abs(edges.at(-92, 0) - 8) < 1); assert.ok(Math.abs(edges.at(0, 85) - 15) < 1);
+  assert.ok(edges.at(0, 0) > 25, "farther inside it doesn't count on");
+  edges.dispose();
+});
+
 test("a field lies on the hills under it", () => {
   const hill = (x, z) => x * 0.05 + z * 0.02, cloth = new Cloth(hill), [maize] = readFields(file());
   cloth.lay(maize, { edge: -2000, cell: 16 }, false);
@@ -47,5 +89,6 @@ test("the check names what is wrong with a place's fields", () => {
   assert.match(checkFields({ ...file(), year: 26 }, about)[0], /"year"/);
   assert.match(checkFields({ ...file(), crops: [["Silomais", 99], ["Raps", 6], ["Neues", 1]] }, about)[0], /crop 1/);
   assert.match(checkFields({ ...file(), fields: [[9, 100, [[0, 0, 5, 0, 0, 5]]]] }, about)[0], /field 1 needs/);
+  assert.match(checkFields({ ...file(), fields: [[0, 100, [[0, 0, 5, 0, 0, 5]], 180]] }, about)[0], /way from 0 to 179/);
   assert.match(checkFields({ ...file(), fields: [[0, 100, [[99_999, 0, 5, 0, 0, 5]]]] }, about)[0], /off the map/);
 });

@@ -322,10 +322,10 @@ export function checkFields(b, { reach, sources = [] }) {
   const again = 'Run "npm run fields" again', whole = (n) => Number.isInteger(n), most = (reach + 400) / b.step, bad = credited(b, sources);
   if (!(b.step > 0) || !Array.isArray(b.crops) || !Array.isArray(b.fields)) return [...bad, `needs its "step", "crops" and "fields". ${again}`];
   if (!whole(b.year) || b.year < 2000 || b.year > new Date().getUTCFullYear() + 1) bad.push(`needs the "year" of the report. ${again}`);
-  b.crops.forEach((c, i) => { if (!text(c?.[0], 80) || !(whole(c[1]) && c[1] >= 0 && c[1] < CROP_KINDS.length)) bad.push(`crop ${i + 1} needs a name and the number of its kind. ${again}`); });
-  b.fields.forEach(([crop, area, rings] = [], i) => {
-    const ok = b.crops[crop] && area > 0 && rings?.length && rings.every((r) => r.length >= 6 && r.length % 2 === 0 && r.every(whole));
-    if (!ok) return bad.push(`field ${i + 1} needs a crop from the list, its area and rings of whole steps. ${again}`);
+  b.crops.forEach((c, i) => { if (!text(c?.[0], 80) || !(whole(c[1]) && c[1] >= 0 && c[1] < CROP_KINDS.length) || ![undefined, 1].includes(c[2])) bad.push(`crop ${i + 1} needs a name and the number of its kind. ${again}`); });
+  b.fields.forEach(([crop, area, rings, way = 0] = [], i) => {
+    const ok = b.crops[crop] && area > 0 && rings?.length && rings.every((r) => r.length >= 6 && r.length % 2 === 0 && r.every(whole)) && whole(way) && way >= 0 && way < 180;
+    if (!ok) return bad.push(`field ${i + 1} needs a crop from the list, its area, rings of whole steps, and a way from 0 to 179 if it has one. ${again}`);
     // A field may start on the map and end beyond it.
     let x = 0, y = 0, on = false;
     for (let k = 0; k < rings[0].length; k += 2) { x += rings[0][k]; y += rings[0][k + 1]; on ||= Math.abs(x) <= most && Math.abs(y) <= most; }

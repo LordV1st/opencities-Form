@@ -9,7 +9,7 @@ const make = (tag, text = "", set = {}) => Object.assign(document.createElement(
 const WAYS = [["walk", "Gehen"], ["coupe", "Auto"], ["broom", "Besen"], ["balloons", "Ballons"], ["carpet", "Teppich"], ["duck", "Ente"], ["bird", "Großer Vogel"]];
 const LIGHTS = [["afternoon", "Tag"], ["sunset", "Abend"], ["night", "Nacht"]];
 const SEASONS = [["spring", "Mai"], ["summer", "Juli"], [null, "Luftbild"]];
-const CROPS = { wheat: "Weizen", barley: "Gerste", rye: "Roggen und Triticale", oats: "Hafer", maize: "Mais", rape: "Raps", beet: "Rüben", potato: "Kartoffeln", bean: "Bohnen und Erbsen", ley: "Ackergras und Klee", meadow: "Wiesen und Weiden", flowers: "Brache und Blühflächen", vegetable: "Gemüse und Erdbeeren", orchard: "Obst und Baumschulen" };
+const CROPS = { wheat: "Weizen", barley: "Gerste", rye: "Roggen und Triticale", oats: "Hafer", maize: "Mais", rape: "Raps", beet: "Rüben", potato: "Kartoffeln", bean: "Bohnen und Erbsen", ley: "Ackergras und Klee", meadow: "Wiesen und Weiden", flowers: "Blühflächen", fallow: "Brache und Randstreifen", vegetable: "Gemüse und Erdbeeren", asparagus: "Spargel", orchard: "Obstbäume", berries: "Beeren", nursery: "Baumschulen", firs: "Weihnachtsbäume", coppice: "Schnellwachsende Hölzer" };
 /** Villages of Oelde that this map doesn't reach. */
 const OUTSIDE = ["Lette", "Sünninghausen"];
 // `bauen.mjs` puts the map's id, center and reach here.

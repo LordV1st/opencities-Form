@@ -95,7 +95,7 @@ OpenCities takes no side on which country a place belongs to. The same rule hold
 | `packages/opencities/src/engine/explore` | Walking, driving and hovering around a city: the avatar, the car, collisions, streets up close, shop signs and the small map. Loaded only when someone walks |
 | `packages/opencities/src/engine/explore/rides`, `explore/gear` | What people can ride and fly with while roaming, besides the car and the jetpack. `explore/kit.ts` lists the choices |
 | `packages/opencities/src/engine/buses.ts`, `bus-*.ts` | Buses that follow the timetable, stops, shelters and the bus station. `bus-times.ts` works out where every bus is and draws nothing. Loaded only in places with a `buses.json` |
-| `packages/opencities/src/engine/fields.ts`, `field-*.ts` | Fields with standing crops. `field-shapes.ts` lays them on the hills, and `field-shaders.ts` holds the colors of each crop and season. Loaded only in places with a `fields.json` |
+| `packages/opencities/src/engine/fields.ts`, `field-*.ts` | Fields with standing crops. `field-shapes.ts` lays them on the hills, `field-shaders.ts` holds the colors of each crop and season, `field-edges.ts` knows how far a spot is from the end of its field, `field-plants.ts` shapes the plants close by, and `field-things.ts` the trees, bushes and bales. Loaded only in places with a `fields.json` |
 | `packages/opencities/src/engine/turbines.ts`, `turbine-*.ts` | Wind turbines that turn. `turbine-shapes.ts` holds their parts and typical sizes. Loaded only in places with a `turbines.json` |
 | `packages/opencities/src/builder` | Turns open map data into a place |
 | `packages/opencities/src/check.mjs` | The checks |

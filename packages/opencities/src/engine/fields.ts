@@ -1,7 +1,9 @@
 import * as THREE from "three";
-import { Cloth, type Field, type FieldFile, holds, KIND, readFields, type Weave } from "./field-shapes.ts";
+import { Cloth, type Field, type FieldFile, holds, KIND, KINDS, readFields, type Weave, WOODY } from "./field-shapes.ts";
+import { edgesOf } from "./field-edges.ts";
 import { plantsOf } from "./field-plants.ts";
-import { chosenFragment, chosenVertex, fieldFragment, fieldVertex, plantFragment, plantVertex, ROWS, SEASONS, type Season } from "./field-shaders.ts";
+import { chosenFragment, chosenVertex, fieldFragment, fieldVertex, plantFragment, plantVertex, ROWS, SEASONS, type Season, thingFragment, thingVertex } from "./field-shaders.ts";
+import { thingsOf } from "./field-things.ts";
 import type { Ground, Hills } from "./hills.ts";
 
 export type { FieldFile } from "./field-shapes.ts";
@@ -23,6 +25,8 @@ const SHEETS = 8;
 const FLAT_FROM = 1900;
 /** From closer than this, single plants stand around the spot. */
 const PLANTS_FROM = 130;
+/** From closer than this, orchards have trees, and straw lies in bales. */
+const THINGS_FROM = 2600;
 const rest = () => new Promise<void>((r) => setTimeout(r));
 
 /** The fields of a place with what grows on them. Around the spot people look at, the crops stand up from the ground. */
@@ -30,14 +34,15 @@ export function fieldsOf({ file, ground, hills, scene, small, defines, uniforms,
   const every = readFields(file), fields = every.filter((f) => f.kind !== KIND.other), group = new THREE.Group();
   const reach = hills?.half ?? Math.max(...fields.map((f) => Math.max(-f.box[0], -f.box[1], f.box[2], f.box[3])));
   const fine: Weave = { edge: -reach, cell: hills ? (2 * hills.half) / (hills.across - 1) : 2 * reach }, wide: Weave = { edge: -reach, cell: fine.cell * 4 };
-  const looks = (s: Season) => NAMES.map((n) => { const [main, other, height, cover] = SEASONS[s][n]; return { main: new THREE.Color(main), other: new THREE.Color(other), grow: new THREE.Vector4(height, cover, 0, 0) }; });
+  const edges = edgesOf(every, reach, small), looks = (s: Season) => KINDS.map((n) => { const [main, other, height, cover, carries, leaf, top] = SEASONS[s][n]; return { main: new THREE.Color(main), other: new THREE.Color(other), leaf: new THREE.Color(leaf), top: new THREE.Color(top), grow: new THREE.Vector4(height, cover, carries, 0) }; });
   let season: Season | null = first, aim = looks(season ?? "summer"), gone = false, settled = true;
   const now = looks(season ?? "summer"), focus = new THREE.Vector3(0, 0, 1), among = new THREE.Vector3(0, 0, 0), time = { value: 0 }, seen = { value: 0 };
-  const own = { ...uniforms, uMain: { value: now.map((l) => l.main) }, uOther: { value: now.map((l) => l.other) }, uGrow: { value: now.map((l) => l.grow) }, uRows: { value: NAMES.map((n) => new THREE.Vector2(...ROWS[n])) }, uFocus: { value: focus }, uStanding: { value: among }, uTime: time };
+  const own = { ...uniforms, uMain: { value: now.map((l) => l.main) }, uOther: { value: now.map((l) => l.other) }, uLeaf: { value: now.map((l) => l.leaf) }, uTop: { value: now.map((l) => l.top) }, uGrow: { value: now.map((l) => l.grow) }, uRows: { value: KINDS.map((n) => new THREE.Vector3(...ROWS[n])) }, uEdges: { value: edges.texture }, uEdgeMap: { value: new THREE.Vector2(2 * edges.half, reach) }, uFocus: { value: focus }, uStanding: { value: among }, uTime: time };
   const paint = (close: boolean) => new THREE.ShaderMaterial({ defines: { ...defines, ...(close && { CLOSE: 1 }) }, vertexShader: fieldVertex, fragmentShader: fieldFragment, uniforms: own, side: THREE.DoubleSide, depthWrite: close });
   const far = paint(false), near = paint(true), light = new THREE.ShaderMaterial({ vertexShader: chosenVertex, fragmentShader: chosenFragment, uniforms: { uSeen: seen }, transparent: true, depthWrite: false, side: THREE.DoubleSide });
-  const round = small ? 24 : 42, leaves = new THREE.ShaderMaterial({ vertexShader: plantVertex, fragmentShader: plantFragment, uniforms: own, side: THREE.DoubleSide }), plants = plantsOf(ground, leaves, round, small ? 5000 : 16_000);
-  group.add(plants.group);
+  const circles = small ? [6, 14, 30] : [9, 22, 46], round = circles[2], leaves = new THREE.ShaderMaterial({ vertexShader: plantVertex, fragmentShader: plantFragment, uniforms: own, side: THREE.DoubleSide }), plants = plantsOf(ground, edges, leaves, circles, small ? [1300, 2800, 5400] : [2800, 6200, 12_000]);
+  const bodies = new THREE.ShaderMaterial({ vertexShader: thingVertex, fragmentShader: thingFragment, uniforms: own }), things = thingsOf(fields, ground, edges, bodies, small ? [55, 230] : [90, 420], small ? 2600 : 7000);
+  group.add(plants.group, things.group);
   const sheets: THREE.Mesh[] = [], standing = new Map<number, THREE.Mesh>();
   let border: THREE.Mesh | null = null, chosen: Field | null = null;
   group.visible = season !== null;
@@ -60,6 +65,9 @@ export function fieldsOf({ file, ground, hills, scene, small, defines, uniforms,
       sheets.push(add(cloth, far, 5.4));
       wake();
     }
+    await edges.ready(() => gone);
+    plants.stale(); things.stale();
+    wake();
   })();
 
   const drop = (m: THREE.Mesh) => { group.remove(m); m.geometry.dispose(); };
@@ -69,11 +77,11 @@ export function fieldsOf({ file, ground, hills, scene, small, defines, uniforms,
     focus.set(x, z, Math.max(1, wanted));
     for (const [i, m] of standing) if (!wanted || off(fields[i]) > wanted * 1.3) { drop(m); standing.delete(i); }
     if (!wanted) return false;
-    const missing = fields.map((f, i) => ({ f, i, away: off(f) })).filter(({ i, away: d }) => d < wanted && !standing.has(i)).sort((a, b) => a.away - b.away), since = performance.now();
+    const missing = fields.map((f, i) => ({ f, i, away: off(f) })).filter(({ f, i, away: d }) => d < wanted && !standing.has(i)).sort((a, b) => a.away - b.away), since = performance.now();
     for (const { f, i } of missing) {
       const cloth = new Cloth(ground);
       cloth.lay(f, fine, true);
-      cloth.wall(f, fine.cell);
+      if (!WOODY.includes(f.kind)) cloth.wall(f, fine.cell);
       standing.set(i, add(cloth, near, 5.6));
       if (performance.now() - since > (small ? 3 : 5)) return missing.at(-1)!.i !== i;
     }
@@ -89,7 +97,7 @@ export function fieldsOf({ file, ground, hills, scene, small, defines, uniforms,
     show(next: Season | null) {
       season = next;
       group.visible = next !== null;
-      if (next) { aim = looks(next); settled = false; } else this.choose(null);
+      if (next) { aim = looks(next); settled = false; plants.stale(); } else this.choose(null);
       wake();
     },
     /** The field at a spot, in meters east and south of the center. */
@@ -129,16 +137,17 @@ export function fieldsOf({ file, ground, hills, scene, small, defines, uniforms,
       if (!settled) {
         const k = dt ? Math.min(1, dt * 2.4) : 1;
         let left = 0;
-        now.forEach((l, i) => { left = Math.max(left, Math.abs(l.main.r - aim[i].main.r), Math.abs(l.grow.x - aim[i].grow.x)); l.main.lerp(aim[i].main, k); l.other.lerp(aim[i].other, k); l.grow.lerp(aim[i].grow, k); });
+        now.forEach((l, i) => { left = Math.max(left, Math.abs(l.main.r - aim[i].main.r), Math.abs(l.grow.x - aim[i].grow.x)); l.main.lerp(aim[i].main, k); l.other.lerp(aim[i].other, k); l.leaf.lerp(aim[i].leaf, k); l.top.lerp(aim[i].top, k); l.grow.lerp(aim[i].grow, k); });
         settled = left < 0.002;
       }
       const low = away < PLANTS_FROM;
       among.set(x, z, low ? round : 0);
       if (low) plants.grow(every.filter((f) => Math.hypot(Math.max(f.box[0] - x, 0, x - f.box[2]), Math.max(f.box[1] - z, 0, z - f.box[3])) < round), x, z); else plants.clear();
+      if (away < THINGS_FROM) things.grow(x, z, season === "summer"); else things.clear();
       if (last.more || Math.hypot(x - last.x, z - last.z) > 8 || Math.abs(away - last.away) > away * 0.04) last = { x, z, away, more: stand(x, z, away) };
       return last.more || !settled || (border !== null && seen.value < 1);
     },
-    status: () => ({ sheets: sheets.length, standing: standing.size, plants: plants.count(), corners: [...sheets, ...standing.values()].reduce((n, m) => n + m.geometry.attributes.position.count, 0), triangles: [...sheets, ...standing.values()].reduce((n, m) => n + m.geometry.index!.count / 3, 0) }),
-    dispose() { gone = true; for (const m of [...sheets, ...standing.values(), ...(border ? [border] : [])]) m.geometry.dispose(); plants.dispose(); leaves.dispose(); far.dispose(); near.dispose(); light.dispose(); scene.remove(group); },
+    status: () => ({ sheets: sheets.length, standing: standing.size, plants: plants.count(), things: things.count(), drawn: plants.triangles() + things.triangles(), corners: [...sheets, ...standing.values()].reduce((n, m) => n + m.geometry.attributes.position.count, 0), triangles: [...sheets, ...standing.values()].reduce((n, m) => n + m.geometry.index!.count / 3, 0) }),
+    dispose() { gone = true; for (const m of [...sheets, ...standing.values(), ...(border ? [border] : [])]) m.geometry.dispose(); plants.dispose(); leaves.dispose(); things.dispose(); bodies.dispose(); edges.dispose(); far.dispose(); near.dispose(); light.dispose(); scene.remove(group); },
   };
 }
