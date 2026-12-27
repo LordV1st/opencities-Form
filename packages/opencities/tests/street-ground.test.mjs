@@ -36,3 +36,12 @@ test("a street that the map cuts in two at a bend has no gap there", () => {
   // Both parts end in the same five corners.
   assert.ok(cornersOf([first, bend]).size <= cornersOf([first]).size + cornersOf([bend]).size - 5);
 });
+
+test("two parts of a street meet at one height on finer ground", () => {
+  // A hump just behind the cut lifts only the second part.
+  const hump = (x, z) => Math.max(0, 0.12 - Math.hypot(x - 1.75, z - 0.75) * 0.1), high = new Map();
+  for (const [x, y, z] of drawn(hump, true, [[6, -50, 0, 0, 0], [6, 0, 0, 40, 0]])[1]) if (Math.abs(x) < 1e-6) high.set(z, [...(high.get(z) ?? []), y]);
+  assert.equal(high.size, 5);
+  for (const [a, b] of high.values()) assert.equal(a, b);
+  assert.ok(Math.max(...[...high.values()].flat()) > 0.04);
+});

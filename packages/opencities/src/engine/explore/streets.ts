@@ -41,7 +41,7 @@ export function streetsOf(scene: THREE.Scene, roads: Road[], green: number[][], 
   let cx = Infinity, cz = Infinity;
 
   const build = () => {
-    const sets = layers.map(() => ({ position: [] as number[], road: [] as number[], index: [] as number[] }));
+    const sets = layers.map(() => ({ position: [] as number[], road: [] as number[], index: [] as number[], /** The corners at the ends of its streets, by where they are. */ ends: new Map<string, number>() }));
     const draw = (lines: Road[], layer: number) => {
       for (const [w, ...flat] of lines) {
         // Reject distant paths before allocating vectors for their bends.
@@ -79,7 +79,7 @@ export function streetsOf(scene: THREE.Scene, roads: Road[], green: number[][], 
         const strip = (into: (typeof sets)[number], half: number, side0?: number[], side1?: number[]) => {
           const across = Math.max(2, Math.ceil(half / 3)) * 2;
           let before = -1;
-          const { position } = into, raise = new Map<number, number>();
+          const { position } = into, first = position.length / 3, raise = new Map<number, number>();
           for (const [i, { p, side, s: at }] of points.entries()) {
             if (Math.hypot(p.x - cx, -p.y - cz) > REACH + 20) { before = -1; continue; }
             const free = meets.reduce((m, [j, h]) => Math.min(m, Math.abs(at - j) - h), 99), start = into.position.length / 3;
@@ -103,6 +103,12 @@ export function streetsOf(scene: THREE.Scene, roads: Road[], green: number[][], 
             before = start;
           }
           for (const [v, over] of raise) position[v * 3 + 1] += over;
+          // Two streets that meet end at one height, or a line of what lies below would show between them.
+          if (position.length / 3 > first) for (const row of new Set([first, position.length / 3 - across - 1])) for (let v = Math.max(first, row); v <= row + across; v++) {
+            const at = `${Math.round(position[v * 3] * 100)},${Math.round(position[v * 3 + 2] * 100)}`, twin = into.ends.get(at);
+            if (twin === undefined) into.ends.set(at, v);
+            else position[v * 3 + 1] = position[twin * 3 + 1] = Math.max(position[v * 3 + 1], position[twin * 3 + 1]);
+          }
         };
         strip(sets[layer], w / 2);
         if (layer === 1 && !country && !inPark(line[line.length >> 1])) { const half = w / 2 + (w >= 9 ? 7 : 4); strip(sets[0], half, room(half, -1), room(half, 1)); }
