@@ -6,7 +6,7 @@ export type ChargingPoint = { kw: number; plugs: string[]; socket?: true; live?:
 /** One post on the ground. It looks toward `facing`, a compass direction in degrees, and `guess` marks a spot that is estimated. `kw` is what all of its points share. */
 export type ChargingPost = { at: [lat: number, lon: number]; facing: number; guess?: true; kw?: number; points: ChargingPoint[] };
 /** The posts of one operator that stand together. `loose` holds points whose spot nobody knows. */
-export type ChargingStation = { id: string; name: string; street: string; town?: string; operator?: string; since?: string; always?: true; posts: ChargingPost[]; loose?: ChargingPoint[] };
+export type ChargingStation = { id: string; name: string; street: string; town?: string; operator?: string; since?: string; always?: true; view?: number; posts: ChargingPost[]; loose?: ChargingPoint[] };
 export type ChargingFile = { source: string; license: string; edition: string; live: string; read: string; stations: ChargingStation[] };
 
 /** What someone last heard about a point. A point that isn't listed said nothing that is still true. */

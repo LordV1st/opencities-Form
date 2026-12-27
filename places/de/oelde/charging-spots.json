@@ -14,7 +14,7 @@
     { "id": "bernhard-rinke-strasse", "name": "Bernhard-Rinke-Straße", "street": "Bernhard-Rinke-Straße 13", "operator": "Wirelane", "posts": [
       {"at": [51.829889, 8.139477], "facing": 85, "points": [{"register": "1157083.1", "live": "DEWLNEP001749"}, {"register": "1157083.2", "live": "DEWLNEP001750"}]}
     ] },
-    { "id": "carl-haver-platz", "name": "Carl-Haver-Platz", "street": "Carl-Haver-Platz 3", "operator": "Erenja", "posts": [
+    { "id": "carl-haver-platz", "name": "Carl-Haver-Platz", "street": "Carl-Haver-Platz 3", "operator": "Erenja", "view": 225, "posts": [
       {"at": [51.825815, 8.145388], "facing": 270, "points": [{"register": "1157719.1", "live": "DEGWEEAC1289"}, {"register": "1157719.2", "live": "DEGWEEAC1290"}]}
     ] },
     { "id": "obere-bredenstiege", "name": "Obere Bredenstiege", "street": "Obere Bredenstiege 2", "operator": "Regioladen+", "posts": [
@@ -26,7 +26,7 @@
     { "id": "hotel-muehlenkamp", "name": "Hotel Mühlenkamp", "street": "Geiststraße 36", "operator": "Mühlenkamp Hotel & Gastronomie", "posts": [
       {"at": [51.82193, 8.141199], "facing": 0, "points": [{"register": "1083991.1", "live": "DEONEEN88G"}, {"register": "1083991.2", "live": "DEONEE8529"}]}
     ] },
-    { "id": "marienstrasse", "name": "Marienstraße", "street": "Marienstraße 12", "operator": "Wirelane", "posts": [
+    { "id": "marienstrasse", "name": "Marienstraße", "street": "Marienstraße 12", "operator": "Wirelane", "view": 5, "posts": [
       {"at": [51.820069, 8.135932], "facing": 0, "points": [{"register": "1159471.1", "live": "DEWLNEP001753"}, {"register": "1159471.2", "live": "DEWLNEP001754"}]}
     ] },
     { "id": "vier-jahreszeiten-park", "name": "Vier-Jahreszeiten-Park", "street": "Konrad-Adenauer-Allee 20b", "operator": "Regioladen+", "posts": [
@@ -38,7 +38,7 @@
     { "id": "shell-warendorfer-strasse", "name": "Shell-Tankstelle", "street": "Warendorfer Straße 73-75", "operator": "Fred Pfennings GmbH & Co. KG", "posts": [
       {"at": [51.83472, 8.144671], "facing": 270, "guess": true, "points": [{"register": "1157315.1", "live": "DEMV2E13685L1"}, {"register": "1157315.2", "live": "DEMV2E13685R1"}]}
     ] },
-    { "id": "willy-brandt-strasse", "name": "Willy-Brandt-Straße", "street": "Willy-Brandt-Straße 18", "operator": "Wirelane", "posts": [
+    { "id": "willy-brandt-strasse", "name": "Willy-Brandt-Straße", "street": "Willy-Brandt-Straße 18", "operator": "Wirelane", "view": 5, "posts": [
       {"at": [51.837987, 8.14145], "facing": 345, "points": [{"register": "1157084.1", "live": "DEWLNEP001751"}, {"register": "1157084.2", "live": "DEWLNEP001752"}]}
     ] },
     { "id": "joan-herman-schwarze-strasse", "name": "Joan-Herman-Schwarze-Straße", "street": "Joan-Herman-Schwarze-Straße 15", "operator": "Wirelane", "posts": [
@@ -62,7 +62,7 @@
     { "id": "stadtwerke", "name": "Stadtwerke Ostmünsterland", "street": "Albert-Einstein-Straße 14", "operator": "Regioladen+", "posts": [
       {"at": [51.814585, 8.12417], "facing": 150, "guess": true, "points": [{"register": "1040958.1", "live": "DERLAESWO000801"}, {"register": "1040958.2", "live": "DERLAESWO000802"}]}
     ] },
-    { "id": "ionity", "name": "IONITY an der A2", "street": "In der Geist 120", "operator": "IONITY", "posts": [
+    { "id": "ionity", "name": "IONITY an der A2", "street": "In der Geist 120", "operator": "IONITY", "view": 262, "posts": [
       {"at": [51.812065, 8.130702], "facing": 206, "points": [{"register": "1039796.1", "live": "DEIOYE222601"}]},
       {"at": [51.812029, 8.130821], "facing": 206, "points": [{"register": "1039797.1", "live": "DEIOYE222602"}]},
       {"at": [51.811995, 8.130929], "facing": 206, "points": [{"register": "1039798.1", "live": "DEIOYE222603"}]},

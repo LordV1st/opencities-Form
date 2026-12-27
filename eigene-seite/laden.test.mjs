@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 import { EDGES, laden, reportsOf } from "./live/laden.js";
-import { age, countOf, hintOf, rowsOf, statesOf } from "./seite/laden.js";
+import { age, hintOf, rowsOf, statesOf } from "./seite/laden.js";
 
 const NOW = Date.parse("2026-12-27T17:00:00Z"), at = (text) => `2026-12-${text}:00Z`;
 const evse = (evse_id, status, status_last_updated) => ({ evse_id, status, status_last_updated, connectors: [] });
@@ -28,7 +28,6 @@ test("only a report that is still true makes a point green or red", () => {
   assert.deepEqual(Object.fromEntries(statesOf(reports)), { DEABE1: "free", DEABE2: "busy", DEABE3: "busy", DEABE4: "off" });
   assert.equal(reports.get("DEABE5").old, "point", "82 days without a word"); assert.equal(reports.get("DEABE9").old, "feed", "its feed is stuck since noon"); assert.equal(reports.get("DEABE10").old, "feed", "nobody knows when its feed was new");
   assert.ok(!reports.has("DEABE6") && !reports.has("DEABE7") && !reports.has("DEABE8"));
-  assert.deepEqual(countOf([typ2("DEABE1"), typ2("DEABE2"), typ2("DEABE4"), typ2("DEABE5"), typ2()], reports), { free: 1, busy: 1, off: 1, silent: 2 });
 });
 
 test("every report says how old it is, in local time", () => {

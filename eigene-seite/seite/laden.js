@@ -30,18 +30,12 @@ export function rowsOf(points, reports, now = Date.now()) {
   const order = { free: 0, busy: 1, off: 2, silent: 3 };
   return [...rows.values()].sort((a, b) => (order[a.state] ?? 0) - (order[b.state] ?? 0)).map(({ what, state, why, said, live, many, times }) => {
     const first = Math.min(...times), last = Math.max(...times), alike = times.length < 2 || age(first, now) === age(last, now);
-    const when = !times.length ? "" : alike ? `Meldung ${age(last, now)}` : dayOf(first) === dayOf(last) && dayOf(last) === dayOf(now) ? `Meldungen von ${clock(first)} bis ${clock(last)} Uhr` : `Meldungen ${age(first, now)} und ${age(last, now)}`.replace(" und ", many > 2 ? " bis " : " und ");
+    const when = !times.length ? "" : alike ? `Meldung ${age(last, now)}` : dayOf(first) === dayOf(last) && dayOf(last) === dayOf(now) ? `Meldungen ${clock(first)} bis ${clock(last)} Uhr` : `Meldungen ${age(first, now)} und ${age(last, now)}`.replace(" und ", many > 2 ? " bis " : " und ");
     const note = state === null ? "" : why === "feed" ? `Der Betreiber liefert gerade nichts Neues. Zuletzt ${WORDS[said]}, ${when}` : why === "point" ? `Zuletzt ${WORDS[said]}, ${when}` : state === "silent" ? (live ? "Meldet ihren Zustand gerade nicht" : "Ohne Live-Daten") : when;
     return { state, text: `${many} × ${what}`, word: state === null ? "" : state === "silent" ? "unbekannt" : WORDS[state], note };
   });
 }
 
-/** How many points say what, over all stations. */
-export function countOf(points, reports) {
-  const n = { free: 0, busy: 0, off: 0, silent: 0 };
-  for (const p of points) { const r = reports.get(p.live); n[r && !r.old ? r.said : "silent"]++; }
-  return n;
-}
 /** What people need to know besides the plugs: their own cable, and less power when both sides are taken. */
 export function hintOf({ posts, loose = [] }) {
   const points = [...posts.flatMap((p) => p.points), ...loose], out = [];

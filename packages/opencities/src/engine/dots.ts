@@ -13,7 +13,8 @@ const dotVertex = /* glsl */ `
   void main() {
     vec4 mv = viewMatrix * vec4(position, 1.0); float d = length(mv.xyz);
     vKind = aDot.yzw; vShow = uAsked * smoothstep(uFrom.x, uFrom.y, d) * (aDot.z > 0.5 ? uShow : 1.0);
-    pull(mv, 30.0 + d * 0.02);
+    // The sign in the dot of a charging station has to stay whole, even low over the roofs, so it comes closer than the others.
+    pull(mv, aDot.w > -0.5 ? 60.0 + d * 0.12 : 30.0 + d * 0.02);
     gl_PointSize = uDense * aDot.x * (1.0 + 0.25 * aDot.y) * mix(1.0, 0.72, smoothstep(3000.0, 9000.0, d));
     if (vShow < 0.02) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   }`;
