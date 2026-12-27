@@ -5,7 +5,7 @@ import { boxOf, inside } from "./geo.mjs";
 export const cornersOf = ({ corners }) => { const at = [0, 0, 0], out = []; for (let i = 0; i < corners.length; i += 3) out.push([0, 1, 2].map((j) => (at[j] += corners[i + j]))); return out; };
 
 /** Every map id the models stand in for. A model of one wing leaves the rest of its building. */
-export const replacedBy = (models) => new Set(models.flatMap((m) => [...(m.partly ? [] : [m.building]), ...(m.replaces ?? [])]));
+export const replacedBy = (models) => new Set(models.flatMap((m) => [...(m.partly || !m.building ? [] : [m.building]), ...(m.replaces ?? [])]));
 
 /** Where a model's own spot is from the map's center, in decimeters east and north. */
 const spotOf = (m, center) => [(m.at[1] - center[1]) * 1113200 * Math.cos((center[0] * Math.PI) / 180), (m.at[0] - center[0]) * 1113200];
@@ -61,5 +61,5 @@ function standing(m, center, ground) {
     const z = up <= low ? Math.min(foot + up, Math.round(10 * ground([px / 5, py / 5])) - 3) : foot + up;
     return [px, z, py].map((v, j) => { const d = v - last[j]; last[j] = v; return d; });
   });
-  return { name: m.id, id: m.building, ...(m.near && { near: [Math.round(east), Math.round(north)] }), ...((m.road || m.open) && { open: true }), ...(m.hollow && { hollow: true }), foot, corners, faces: m.faces };
+  return { name: m.id, ...(m.building && { id: m.building }), ...(m.near && { near: [Math.round(east), Math.round(north)] }), ...((m.road || m.open) && { open: true }), ...(m.hollow && { hollow: true }), foot, corners, faces: m.faces };
 }

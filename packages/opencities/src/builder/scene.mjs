@@ -486,6 +486,7 @@ export function buildScene({ center, reach, kind, map, hills = null, bridges = [
 
   // The map often names only one part of a landmark, or gives the height of its lowest roof.
   for (const m of models) {
+    if (!m.building) continue;
     const f = (facts[m.building] = { ...facts[m.building], name: m.name }), tall = Math.max(...cornersOf(m).map((c) => c[1])) / 10;
     if (f.height && Math.abs(f.height - tall) > tall * 0.1) delete f.height;
   }

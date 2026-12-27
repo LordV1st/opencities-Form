@@ -6,6 +6,7 @@ import { cornersOf, coverOf, heightsAlong, heldBy, isOpen, placeModel, replacedB
 import { layOut, levels } from "../src/builder/roads.mjs";
 import { buildScene } from "../src/builder/scene.mjs";
 import { clipLine } from "../src/builder/shapes.mjs";
+import { addToScene } from "../src/builder/landmark.mjs";
 import { checkModel, lowestOf } from "../src/check.mjs";
 import * as THREE from "three";
 import { pick, solidsOf } from "../src/engine/pick.ts";
@@ -27,6 +28,7 @@ test("contributed models are checked", () => {
   assert.match(check({ license: "All rights reserved" }), /license/);
   assert.match(check({ source: "https://maps.google.com/x" }), /can't be maps\.google\.com/);
   assert.match(check({ building: "w9" }), /map id on this map/);
+  assert.equal(check({ building: undefined }), "", "a building that the map doesn't have yet");
   assert.equal(check({ building: "n7" }), "", "a landmark the map counts as a node, not a building");
   assert.match(check({ at: at(5000, 0) }), /outside this map/);
   assert.match(check({ notes: undefined }), /notes/);
@@ -48,6 +50,19 @@ test("a bridge's road is counted from the city's lowest ground, not from the sea
   assert.deepEqual(check(235, 214.8), []);
   // Too high over the river, under the ground, and an inland height on a map by the sea.
   for (const [h, low] of [[415, 214.8], [12, 214.8], [235, 0]]) assert.equal(check(h, low).length, 2);
+});
+
+test("buildings that the map doesn't have stand side by side as models", () => {
+  const { building, replaces, ...barn } = { ...model, id: "barn", at: at(-60, 0) }, silo = { ...barn, id: "silo", name: "Silo", at: at(-90, 0) }, { scene, facts } = build([barn, silo]);
+  assert.equal(scene.buildings.length + scene.parts.length, build([]).scene.buildings.length + build([]).scene.parts.length, "no block is taken away");
+  assert.deepEqual(scene.models.map((m) => [m.name, m.id]), [["barn", undefined], ["silo", undefined]]);
+  assert.ok(!("undefined" in facts));
+  // Putting one on a finished map again replaces only itself.
+  const again = addToScene(addToScene(addToScene(build([]).scene, barn, center), silo, center), { ...barn, at: at(-65, 0) }, center);
+  assert.deepEqual(again.models.map((m) => m.name), ["barn", "silo"]);
+  // People can't walk through them, and a click finds nothing to open.
+  assert.equal(solidsOf(scene, () => 0, true).filter((s) => !s.id).length, 2);
+  assert.ok(solidsOf(scene, () => 0).every((s) => s.id));
 });
 
 test("a model takes the place of its blocks and leaves the rest", () => {

@@ -6,6 +6,7 @@ These parts of the map are under other terms than the rest of the city data. See
 - **Fields and wind turbines:** the fields and their crops come from the [Teilschläge](https://www.opengeodata.nrw.de/produkte/umwelt_klima/bodennutzung/landwirtschaft/) of Landwirtschaftskammer NRW, simplified, and the wind turbines from the [Marktstammdatenregister](https://www.marktstammdatenregister.de/MaStR/Einheit/Einheiten/OeffentlicheEinheitenuebersicht) of Bundesnetzagentur, with five places corrected after OpenStreetMap, both under the [Datenlizenz Deutschland Namensnennung 2.0](https://www.govdata.de/dl-de/by-2-0).
 - **Colors of walls, and the paving of the town center:** the [3D mesh](https://www.gis.nrw.de/geobasis/3D_mesh/SceneServer) of Geobasis NRW from May and June 2024, corrected for light and shadow, Datenlizenz Deutschland Zero 2.0.
 - **Beds, banks and water levels of streams and lakes:** Geobasis NRW, DGM1, through [Mapterhorn](https://mapterhorn.com/attribution/), Datenlizenz Deutschland Zero 2.0. Their places and names come from OpenStreetMap.
+- **The barn beside Bergelerweg:** drawn by `site/scripts/art/oelde-stall.mjs`. The place, roof, chimneys, silos and store are measured in the 3D mesh and the aerial photo of Geobasis NRW, and the walls and the fence in a photo that LordV1st took from the road, which isn't in this repository.
 
 ## The railway
 
