@@ -59,6 +59,15 @@ test("a roof of several slopes is read face by face", () => {
   assert.deepEqual(facesOf([[[0, 0, 60], [10, 0, 60], [10, 6, 108], [0, 6, 108]]], 100), []);
 });
 
+test("a strip under a meter wide that stands up over the whole roof is left out, and a real tower stays", () => {
+  const roof = [[0, 0, 105], [20, 0, 105], [20, 6, 108], [0, 6, 108]], strip = (top) => [[0, 6, 104], [20, 6, top], [20, 6.6, top], [0, 6.6, 104]], tower = [[0, 6, 118], [4, 6, 118], [4, 10, 118], [0, 10, 118]];
+  assert.deepEqual(facesOf([roof, strip(112)], 100).map((f) => f.m), [8]);
+  // One that ends with the others belongs to them, and so does whatever stands alone.
+  assert.deepEqual(facesOf([roof, strip(108.5)], 100).map((f) => f.m), [8, 8.5]);
+  assert.deepEqual(facesOf([strip(112)], 100).map((f) => f.m), [12]);
+  assert.deepEqual(facesOf([roof, tower], 100).map((f) => f.m), [8, 18]);
+});
+
 const surface = (kind, ring) => `<bldg:boundedBy><bldg:${kind}><gml:exterior><gml:LinearRing><gml:posList>${[...ring, ring[0]].map(([x, y, z]) => `${692000 + x} ${5394000 + y} ${z}`).join(" ")}</gml:posList></gml:LinearRing></gml:exterior></bldg:${kind}></bldg:boundedBy>`;
 const part = (x, m, type, w, h) => { const floor = [[x, 0, 100], [x + w, 0, 100], [x + w, h, 100], [x, h, 100]], half = x + w / 2; return `<bldg:roofType>${type}</bldg:roofType><bldg:measuredHeight uom="urn:adv:uom:m">${m}</bldg:measuredHeight>${surface("GroundSurface", floor)}${surface("RoofSurface", [[x, 0, 96 + m], [half, 0, 100 + m], [half, h, 100 + m], [x, h, 96 + m]])}${surface("RoofSurface", [[half, 0, 100 + m], [x + w, 0, 96 + m], [x + w, h, 96 + m], [half, h, 100 + m]])}`; };
 const inParts = (use, ...parts) => `<bldg:Building gml:id="a"><bldg:function>${use}</bldg:function>${parts.map((p) => `<bldg:consistsOfBuildingPart><bldg:BuildingPart gml:id="p">${p}</bldg:BuildingPart></bldg:consistsOfBuildingPart>`).join("")}</bldg:Building>`;

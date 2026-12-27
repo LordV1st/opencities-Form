@@ -51,11 +51,18 @@ test("walls that glow after dark are allowed, and drawn as such", () => {
   assert.notEqual(looks(drawnWith("lit")), looks(drawnWith("none")));
 });
 test("a small house gets a lighter simple version than a large building of the same shape", () => {
-  const house = (wide) => Array.from({ length: 900 }, (_, k) => { const x = ((k % 30) / 30) * wide, y = (Math.floor(k / 30) / 30) * wide, s = wide / 33; return [40 + (k % 7), 0, 0, 0, 0, 0, "", "", 1_000_009, "w9", x, y, x + s, y, x + s, y + s, x, y + s]; });
+  const house = (wide) => Array.from({ length: 900 }, (_, k) => { const x = ((k % 30) / 30) * wide, y = (Math.floor(k / 30) / 30) * wide, s = wide / 30; return [40 + (k % 3), 0, 0, 0, 0, 0, "", "", 1_000_009, "w9", x, y, x + s, y, x + s, y + s, x, y + s]; });
   const [small, large] = [house(30), house(300)].map((parts) => lighten(parts).parts);
   assert.ok(sum(small) <= SIMPLE * 0.36 && sum(small) < sum(large) && sum(large) <= SIMPLE, `${sum(small)} and ${sum(large)}`);
   // The map's files hold corners in hundredths.
   assert.ok([...small, ...large].every((p) => p.slice(10).every((v) => Math.round(v * 100) / 100 === v)));
+});
+test("a small building that would lose its shape gets as much room as a large one", () => {
+  // A windmill, whose sails would be filled in, and a water tower.
+  for (const [place, id] of [["dk/copenhagen", "w27128534"], ["pl/warsaw", "w25748427"]]) {
+    const parts = partsOf(place, id), few = lighten(parts).parts;
+    assert.ok(sum(few) <= HEAVY && wrong(parts, few) < 0.1, `${id} has ${sum(few)} and is ${wrong(parts, few)} off`);
+  }
 });
 test("light buildings, and those from the open map, stay whole", () => {
   const ring = [0, 0, 40, 0, 40, 40, 0, 40], light = [[60, 0, 0, 0, 0, 0, "", "", 1_000_005, "w5", ...ring]], many = Array.from({ length: 500 }, () => [60, 0, 0, 0, 0, 0, "", "", 7, "w6", ...ring]);

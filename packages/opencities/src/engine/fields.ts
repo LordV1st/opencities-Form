@@ -5,7 +5,7 @@ import { plantsOf } from "./field-plants.ts";
 import { chosenFragment, chosenVertex, fieldFragment, fieldVertex, plantFragment, plantVertex, ROWS, SEASONS, type Season, thingFragment, thingVertex } from "./field-shaders.ts";
 import { thingsOf } from "./field-things.ts";
 import type { Ground, Hills } from "./hills.ts";
-import { PARTS } from "./relief.ts";
+import { cutsOf, PARTS } from "./relief.ts";
 
 export type { FieldFile } from "./field-shapes.ts";
 export type { Season } from "./field-shaders.ts";
@@ -34,7 +34,7 @@ const rest = () => new Promise<void>((r) => setTimeout(r));
 export function fieldsOf({ file, ground, hills, scene, small, defines, uniforms, season: first = "summer", wake }: Options) {
   const every = readFields(file), fields = every.filter((f) => f.kind !== KIND.other), group = new THREE.Group();
   const reach = hills?.half ?? Math.max(...fields.map((f) => Math.max(-f.box[0], -f.box[1], f.box[2], f.box[3])));
-  const relief = hills?.relief, fine: Weave = { edge: -reach, cell: hills ? (2 * hills.half) / (hills.across - 1) : 2 * reach, cuts: relief && ((i, j) => relief.cuts[j * relief.across + i] ?? 0) }, wide: Weave = { edge: -reach, cell: fine.cell * 4 };
+  const relief = hills?.relief, fine: Weave = { edge: -reach, cell: hills ? (2 * hills.half) / (hills.across - 1) : 2 * reach, cuts: cutsOf(relief) }, wide: Weave = { edge: -reach, cell: fine.cell * 4 };
   const edges = edgesOf(every, reach, small), looks = (s: Season) => KINDS.map((n) => { const [main, other, height, cover, carries, leaf, top] = SEASONS[s][n]; return { main: new THREE.Color(main), other: new THREE.Color(other), leaf: new THREE.Color(leaf), top: new THREE.Color(top), grow: new THREE.Vector4(height, cover, carries, 0) }; });
   let season: Season | null = first, aim = looks(season ?? "summer"), gone = false, settled = true;
   const now = looks(season ?? "summer"), focus = new THREE.Vector3(0, 0, 1), among = new THREE.Vector3(0, 0, 0), time = { value: 0 }, seen = { value: 0 };

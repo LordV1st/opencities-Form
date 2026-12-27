@@ -131,3 +131,13 @@ test("the water is made a little at a time, and banks only close by", () => {
   w.dispose();
   assert.equal(w.group.children.length, 0);
 });
+
+test("an outline follows the finer squares of the ground, and none of it is lost", () => {
+  const ring = [[-13, -9], [20, -14], [27, 18], [3, 30], [-19, 11]], area = (r) => Math.abs(r.reduce((s, [x, z], i) => { const [a, b] = r[(i + 1) % r.length]; return s + x * b - a * z; }, 0) / 2);
+  const deep = (i, j) => (i === 2 && j === 2 ? 3 : i === 1 ? 1 : 0), parts = squared(ring, 16, -32, true, deep);
+  assert.ok(Math.abs(parts.reduce((s, p) => s + area(p), 0) - area(ring)) < 1e-6);
+  for (const p of parts) {
+    const mid = [0, 1].map((k) => p.reduce((s, c) => s + c[k], 0) / p.length), [i, j] = mid.map((v) => Math.floor((v + 32) / 16)), wide = 16 / 2 ** deep(i, j), [x, z] = mid.map((v) => Math.floor((v + 32) / wide) * wide - 32), side = mid[0] - x + mid[1] - z > wide;
+    for (const [u, v] of p) assert.ok(u > x - 1e-9 && u < x + wide + 1e-9 && v > z - 1e-9 && v < z + wide + 1e-9 && (side ? u - x + v - z > wide - 1e-9 : u - x + v - z < wide + 1e-9), `${u}, ${v}`);
+  }
+});

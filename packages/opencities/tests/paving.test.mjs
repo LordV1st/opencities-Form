@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { edgeLines, paintAlong, ZEBRA } from "../src/builder/markings.mjs";
-import { edgesOf, madeIn, madeOf, part, pave, together, widthOf } from "../src/builder/paving.mjs";
+import { carried, edgesOf, madeIn, madeOf, part, pave, together, widthOf } from "../src/builder/paving.mjs";
 import { LAID, PATTERN, pavingOf } from "../src/engine/paving.ts";
 
 const way = (tags, line, nodes) => ({ tags, line, nodes });
@@ -57,6 +57,15 @@ test("whoever has to give way waits on the right, before the junction", () => {
 
 test("a bridge is left out, because it is drawn as a road in the air", () => {
   assert.equal(pave({ ways: [way({ highway: "primary", bridge: "yes" }, [[0, 0], [50, 0]], [1, 2])] }).lines.length, 0);
+});
+
+test("a bridge that the city doesn't raise, such as one over a pipe, is painted like the street it belongs to", () => {
+  const ways = [way({ highway: "primary", bridge: "yes" }, [[0, 0], [50, 0]], [1, 2])], decks = [[12, -20, 2, 9, 120, 2, 9]];
+  assert.equal(pave({ ways, raised: (line) => carried(decks, line) }).lines.length, 0);
+  assert.equal(pave({ ways, raised: (line) => carried([], line) }).lines.length, 1);
+  // One that crosses it, or carries only a part of it, is another bridge.
+  assert.equal(carried([[12, 50, -60, 9, 50, 60, 9]], ways[0].line), false);
+  assert.equal(carried([[12, -20, 2, 9, 40, 2, 9]], ways[0].line), false);
 });
 
 const file = { plots: [], islands: [], lines: [[0, 18, ...deltas([[0, 40], [90, 40]])], [4, 65, ...deltas([[-300, 0], [300, 0]])]], marks: [[12, 300, 600, ...deltas([[-300, 0], [300, 0]])]] };

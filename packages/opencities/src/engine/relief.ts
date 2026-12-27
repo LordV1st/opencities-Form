@@ -134,6 +134,8 @@ export function stampOf({ across, steps, fine }: Pick<Hills, "across" | "steps" 
   for (const list of [steps, fine?.squares ?? [], fine?.steps ?? []]) for (const v of list) stamp = (Math.imul(stamp, 31) + v) | 0;
   return stamp >>> 0;
 }
+/** How often a square of the ground is cut, by its place from the west and the north. */
+export const cutsOf = (relief?: Pick<Relief, "across" | "cuts">) => relief && ((i: number, j: number) => relief.cuts[j * relief.across + i] ?? 0);
 /** How many numbers a file has to hold for each cut. */
 export function middlesIn(across: number, cuts: ArrayLike<number>) {
   const out = Array<number>(DEEPEST).fill(0);

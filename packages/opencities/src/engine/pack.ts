@@ -98,6 +98,6 @@ export function unpackRows(rows: PackedRows): Rows {
 
 /** Reads squares by name, each from its smaller file where it has one. */
 export function squaresFrom(spots: Spot[], get: (name: string) => Promise<PackedRows>) {
-  const small = new Set(spots.flatMap((s) => (s.packed ? [s.key] : [])));
-  return (key: string): Promise<Rows> => get(small.has(key) ? `${key}-packed` : key).then(unpackRows);
+  const small = new Map(spots.flatMap((s) => (s.tight ? [[s.key, `${s.key}-tight`]] : s.packed ? [[s.key, `${s.key}-packed`]] : [])));
+  return (key: string): Promise<Rows> => get(small.get(key) ?? key).then(unpackRows);
 }
