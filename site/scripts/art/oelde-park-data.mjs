@@ -46,7 +46,7 @@ export const BEDS = [
   { ring: [[43.8, 89.8], [48.3, 89.7], [57.8, 93.9], [58.7, 99.8], [55, 99.8], [49, 98], [45, 94]], many: 100, tall: 0.1 },
 ];
 /** Young trees that are held by three stakes, and the birches along Weitkampweg and in the south of the park. */
-export const YOUNG = [[63, 83.6], [61.7, 87.7], [66.1, 86.4], [71, 78.6], [101.3, 87.4], [47.5, 59], [53.3, 60.3]], BIRCHES = [[86, 110.3], [94, 103.5], [101.7, 97.1], [126, 81], [134.5, 73], [149.5, 61], [50, 103.6], [59.5, 108], [63.5, 116]];
+export const YOUNG = [[63, 83.6], [61.7, 87.7], [66.1, 86.4], [71, 78.6], [101.3, 87.4], [47.5, 59], [53.3, 60.3]];
 /** The surfaces with a shape of their own, which are drawn over the ground: the yellow parkour floor, and the pump track with the grass between and around its lanes. Each is an outline and its holes. */
 export const AREAS = [[DATA.areas.yellow], [PUMP.around]];
 /** Every other floor. The ground goes under these too, so that they meet the yellow floor without a step. */

@@ -196,11 +196,13 @@ const FAR = 0.06;
 const light = (parts: Part[]) => { const room = roomFor(parts), few = simpler(parts, room); return room === SIMPLE || wrong(parts, few) <= FAR ? few : simpler(parts); };
 /** A section whose corners are as fine as those of all others, which the map's files count on. See pack.ts. */
 const tidy = (p: Part) => p.map((v, i) => (i < 10 ? v : Math.round((v as number) * 100) / 100)) as unknown as Part;
+/** Hands out the simple version of a building that was worked out before, or has it made. */
+export type Keep = (parts: Part[], make: () => Part[]) => Part[];
 /** Splits the contributed buildings that are too heavy to show whole from far away. */
-export function lighten(parts: Part[]): { parts: Part[]; details: Map<number, { id: string; parts: Part[]; triangles: number }> } {
+export function lighten(parts: Part[], keep: Keep = (_, make) => make()): { parts: Part[]; details: Map<number, { id: string; parts: Part[]; triangles: number }> } {
   const groups = new Map<number, Part[]>(), details = new Map<number, { id: string; parts: Part[]; triangles: number }>();
   for (const p of parts) if (p[8] >= CONTRIBUTED && p[9]) { const g = groups.get(p[8]); if (g) g.push(p); else groups.set(p[8], [p]); }
   for (const [group, own] of groups) { const triangles = count(own); if (triangles > HEAVY) details.set(group, { id: String(own[0][9]), parts: own, triangles }); }
   if (!details.size) return { parts, details };
-  return { parts: [...parts.filter((p) => !details.has(p[8])), ...[...details.values()].flatMap((d) => light(d.parts).map(tidy))], details };
+  return { parts: [...parts.filter((p) => !details.has(p[8])), ...[...details.values()].flatMap((d) => keep(d.parts, () => light(d.parts).map(tidy)))], details };
 }

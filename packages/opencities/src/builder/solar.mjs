@@ -10,8 +10,8 @@ import { pitched } from "../engine/parts.ts";
 import { roofsOf } from "../engine/roof-planes.ts";
 import { STYLES } from "../engine/styles.ts";
 import { METERS } from "./geo.mjs";
+import { groundIn, sceneIn } from "./apart.mjs";
 import { ask, dayOf } from "./register.mjs";
-import { hillsIn } from "./relief.mjs";
 
 export const SOLAR_SOURCE = { name: "Marktstammdatenregister, Bundesnetzagentur", license: "Datenlizenz Deutschland Namensnennung 2.0", url: "https://www.marktstammdatenregister.de/MaStR/Einheit/Einheiten/OeffentlicheEinheitenuebersicht", used: "Solar plants" };
 const SUN = "Energieträger~eq~'2495'";
@@ -150,7 +150,7 @@ export async function addSolar(folder, say) {
   const high = (reach * 1.05) / METERS, long = high / Math.cos((lat * Math.PI) / 180), between = (name, v, by) => `Koordinate: ${name} (WGS84)~gt~${(v - by).toFixed(4)}~and~Koordinate: ${name} (WGS84)~lt~${(v + by).toFixed(4)}`;
   const units = await ask([SUN, between("Breitengrad", lat, high), between("Längengrad", lon, long)].join("~and~"));
   for (const id of new Set(areas.areas.flatMap((a) => a.plants))) if (!units.some((u) => u.MaStRNummer === id)) units.push(...await ask(`MaStR-Nr. der Einheit~eq~'${id}'`));
-  const scene = read(join(folder, "scene.json")), out = solarOf({ units, read: areas, hills: hillsIn(folder, scene), scene: applyEdits(scene, { buildings, businesses: [] }, place.center), center: place.center, tiles: STYLES[place.style]?.tiles, tell: say }), built = out.plants.filter((p) => p.since).length;
+  const scene = sceneIn(folder), out = solarOf({ units, read: areas, hills: groundIn(folder).drawn, scene: applyEdits(scene, { buildings, businesses: [] }, place.center), center: place.center, tiles: STYLES[place.style]?.tiles, tell: say }), built = out.plants.filter((p) => p.since).length;
   const list = (rows) => `[\n${rows.map((r) => `    ${JSON.stringify(r)}`).join(",\n")}\n  ]`;
   writeFileSync(join(folder, "solar.json"), `{\n  "source": ${JSON.stringify(SOLAR_SOURCE.name)},\n  "license": ${JSON.stringify(SOLAR_SOURCE.license)},\n  "read": "${new Date().toISOString().slice(0, 10)}",\n  "photo": ${JSON.stringify(areas.photo)},\n  "plants": ${list(out.plants)},\n  "halls": ${list(out.halls)},\n  "areas": ${list(out.areas)}\n}\n`);
   // The laser scan of the trees is older than some halls.

@@ -62,7 +62,7 @@ The map began as a square of 6 km around the market square, and the villages of 
 
 ## The finer ground
 
-- **The order of all scripts that touch the ground:** `oelde-line-ground.mjs`, `oelde-park-ground.mjs`, `npm run water`, `npm run relief`, and then `oelde-park.mjs`, `oelde-stall.mjs`, `npm run solar`, `oelde-weitkampweg.mjs` and `oelde-wegweiser.mjs`. After merging a branch that changed `scene.json` or `water.json`, `npm run check` says whether `relief.json` still fits.
+- **The order of all scripts that touch the ground:** `oelde-line-ground.mjs`, `oelde-park-ground.mjs`, `npm run water`, `npm run relief`, and then `oelde-park.mjs`, `oelde-stall.mjs`, `npm run solar`, `oelde-weitkampweg.mjs` and `oelde-wegweiser.mjs`. After merging a branch that changed the ground in `scene.json` or `water.json`, `npm run check` says whether `relief.json` still fits. The models themselves go on the map when the site is built, so a merge that leaves the ground alone needs none of these.
 - **What it shows:** the ramps over the A2 and its cuttings, earth walls beside the roads, and the quarry. The fields around the town are nearly flat, so little changes there.
 - **The largest differences that are left** are underpasses, where the scan sees the bridge, and slopes steeper than the 2 m between two heights.
 
@@ -98,7 +98,7 @@ The map began as a square of 6 km around the market square, and the villages of 
 
 ## The bridge at Weitkampweg
 
-`site/scripts/art/oelde-weitkampweg.mjs` draws a small bridge, the town sign, telephone poles, a young hedge and two houses from two photos. Run it again after `npm run new`, or after mixing in a branch that changed `scene.json`, and then `npm run water`.
+`site/scripts/art/oelde-weitkampweg.mjs` draws a small bridge, the town sign, telephone poles, a young hedge and two houses from two photos. Run it again after `npm run new` or when the ground changed there, and then `npm run water`.
 
 - **A photo without a position still says where it was taken.** Once the street was known, things seen in both the photo and the state's aerial photo, such as the ends of the railings, gave the camera's spot. After that, a line through any pixel measures a height or a width.
 - **Shadows find what is too thin to see from above.** The poles and the town sign don't show in a 10 cm aerial photo, but their shadows do.
@@ -114,7 +114,7 @@ The map began as a square of 6 km around the market square, and the villages of 
 - **Many signs are missing.** Volunteers mapped about 250, with "give way" and "stop", and the rules for roundabouts and zebra crossings add about 100. So the map can't tell anyone which speed or right of way holds on a street.
 - **Finding the spot of a sign from one photo:** the signpost at the exit of the A2 isn't in the aerial photo of March 2026. The lines on the road and the marker post beside it are in both photos, and lead to its spot. The blue boards are 60 cm wide by the rules, which gives the scale. Two exits have boards with the same words, so compare the lines on the road first: only the northern one ends at a T junction.
 - **Letters of road signs** are in `site/scripts/art/road-letters.mjs`, drawn for this project. It has only the letters that the signpost needs, so add others there.
-- **Run `node site/scripts/art/oelde-wegweiser.mjs` again** after the ground or `scene.json` was made new. It can run as often as you like.
+- **Run `node site/scripts/art/oelde-wegweiser.mjs` again** after the ground was made new. It can run as often as you like.
 - **After a new aerial photo,** look at the rows in `parking.json` again. Lots are often repainted. The cars in `parked-cars.json` belong to the photo of March 2026 too: with new tiles, find them again, or old cars stand on the picture of new ones.
 
 ## The schools and their yards
@@ -139,3 +139,11 @@ The map began as a square of 6 km around the market square, and the villages of 
 - **The state's 3D model gives the floor of a house as its lowest ground, which can be a cellar stair.** At Poststraße 6 that was 0.7 m too low. The photo showed it.
 - **Stand where the photographer stood.** Once the spot, direction and lens of a photo are worked out from a few corners of the house, a picture of the finished map from there fits beside the photo, and every wrong height or window shows. It also shows if the spot is right: the eye came out 1.5 to 2 m above the street almost every time.
 - **Check in a new aerial photo that a house still stands.** Three houses from photos of 2021 were gone in 2024.
+
+## Kept in parts
+
+- **Oelde's models and small things are not in `scene.json`.** Many branches changed Oelde at the same time, and their merges kept colliding in that one line of 7 MB. Now each spot has its own files in `models/`, `near/` and `extras/`, and `builder/apart.mjs` puts them on the map when the site is built. The finished files are the same to the last byte.
+- **After a merge with a conflict in `scene.json`,** take either version whole, with `git checkout --ours` or `--theirs`: the one whose ground, streets or roofs are newer. Then run `npm run apart -- places/de/oelde`, which takes out models that came along. If both changed the ground, streets or roofs, run the commands of one of them again, as before.
+- **A plain block stays in `scene.json` under a model.** It is left out while the model is there, and comes back when someone takes the model away.
+- **A new model gets its number from its name,** and only the first 26 keep the numbers they had, in `apart` in `place.json`. The number picks the shade of walls, so a new house no longer repaints its neighbors.
+- **Things that scripts did to `trees.bin` belong in `extras/`,** such as young trees that the laser scan is too old for. `npm run new` and `npm run woods` write that file again, and then nobody has to remember the scripts.

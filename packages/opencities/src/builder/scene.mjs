@@ -372,8 +372,8 @@ export function buildScene({ center, reach, kind, map, hills = null, bridges = [
     if (b.how === 2) recorded++; else if (b.how === 1) floors++;
     const about = { name: t["name:en"] ?? t.name, height: b.how && !b.typical ? Math.round(b.height * 10) / 10 : undefined, year: t.start_date, architect: t.architect, use: t.building !== "yes" ? t.building : t.amenity ?? t.tourism ?? t.office, website: t.website, wikidata: t.wikidata };
     if (about.name || about.year || about.wikidata) facts[id] = Object.fromEntries(Object.entries(about).filter(([, v]) => v !== undefined));
-    // A contributed model stands here instead.
-    if (replaced.has(id)) continue;
+    // A contributed model stands here instead. A place that is kept in parts keeps the block too, and leaves it out whenever the model goes on the map.
+    if (replaced.has(id) && !map.keepsBlocks) continue;
     if ((t.building === "stadium" || t.leisure === "stadium") && !hasRoof(t) && !isDome(t) && !isStand(t) && !covers.includes(id) && b.size > 8000) { /* The viewer cuts the field out itself, so a stadium mapped as a ring needs only its outside. */ stadiums.push([Math.round(b.how && b.height >= 16 ? b.height : 26), ...b.outer.flat()]); continue; }
     let mine = pieces.length ? nearby(box).filter((q) => {
       if (q.used || q.box[0] > box[2] || q.box[2] < box[0] || q.box[1] > box[3] || q.box[3] < box[1]) return false;
