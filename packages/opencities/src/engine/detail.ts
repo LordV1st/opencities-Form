@@ -174,11 +174,11 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
   const blank = new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1);
   blank.needsUpdate = true;
   const small = matchMedia("(pointer: coarse)").matches || innerWidth < 700;
-  const ready = { value: 0 }, shaded = { value: 0 }, trees = { value: 0 };
+  const ready = { value: 0 }, shaded = { value: 0 }, trees = { value: 0 }, woods = { value: 0 };
   const uniforms: Uniforms = { uPhotoNear: { value: blank }, uPhotoMid: { value: blank }, uPhotoFar: { value: blank }, uPhoto: ready, uTown: { value: town }, uOpen: { value: open }, uWidth: { value: new THREE.Vector3(...(photos ?? [1, 2, 3])) }, uNearAt: { value: new THREE.Vector2(...(spots?.near ?? [0, 0])) }, uMidAt: { value: new THREE.Vector2(...(spots?.mid ?? [0, 0])) }, uSunMap: { value: blank }, uSunView: { value: new THREE.Matrix4() }, uShaded: shaded, ...(hilly && { uWideMap: { value: blank }, uWideView: { value: new THREE.Matrix4() } }) };
   const defines: Record<string, number> = { PHOTO: 1, ...(hilly && { HILLS: 1 }), ...(christmas && { FESTIVE: 1 }) };
   const owned: { dispose: () => void }[] = [blank], cells = new Set<Cell>();
-  let loaded = false, grown = false, gone = false, planted: Int16Array | null = null;
+  let loaded = false, grown = false, wooded = false, gone = false, planted: Int16Array | null = null;
 
   const maps = new Map<string, THREE.WebGLRenderTarget>();
   let drawer: THREE.WebGLRenderer | null = null;
@@ -230,25 +230,26 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
 
   /** The shapes and pictures of real trees. They come after the city, because nobody waits for a tree. */
   let kit: Awaited<ReturnType<typeof treeKit>> | null = null;
-  const grove = async (renderer: THREE.WebGLRenderer, woods: Promise<boolean>) => {
+  const grove = async (renderer: THREE.WebGLRenderer) => {
     // The lights of Christmas hang only on the drawn shapes.
     if (christmas) return;
-    const made = await (await import("./trees.ts")).treeKit({ scene, light, uniforms, defines, grown: trees, conifers, woods, small, scale, shadowOf });
+    const made = await (await import("./trees.ts")).treeKit({ scene, light, uniforms, defines, grown: trees, conifers, small, scale, shadowOf });
     if (gone) return made.dispose();
     made.ready(renderer);
     kit = made;
   };
 
   let brush: { shapes: ReturnType<typeof treeShapes>; materials: THREE.ShaderMaterial[] } | undefined;
-  /** Plants a list of trees in short steps, and says how to take them away again. */
-  const planting = (list: Int16Array) => {
+  /** Plants a list of trees in short steps, and says how to take them away again. `part` leaves out the trees that wait for the pictures of the woods, or plants only those. */
+  const planting = (list: Int16Array, part?: "town" | "woods") => {
     const groups = new Map<string, number[]>(), real = new Map<string, number[]>(), own: Cell[] = [], stands: (() => void)[] = [];
     const sort = (from: number) => { for (let i = from; i < Math.min(list.length, from + SORTED * 3); i += 3) {
       const x = list[i] / 2, z = -list[i + 1] / 2;
       if (!scenery && small && focus.every(([a, b]) => Math.hypot(x - a, z - b) > 4500)) continue;
-      const key = `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`, shape = shapeIn(list[i + 2]), like = kit?.shapes.has(shape) ? shape : plain(shape), photo = kit?.shapes.has(like), into = photo ? real : groups;
+      const shape = shapeIn(list[i + 2]), variation = scenery ? treeVariation(list[i], list[i + 1]) : (i * 0.137) % 1;
+      if (part && kit!.inWoods(shape, tallOf(list[i + 2]) / 10, variation) !== (part === "woods")) continue;
+      const key = `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`, known = (part === "town" && shape >= OAK) || kit?.shapes.has(shape), like = known ? shape : plain(shape), photo = known || kit?.shapes.has(like), into = photo ? real : groups;
       if (!into.has(key)) into.set(key, []);
-      const variation = scenery ? treeVariation(list[i], list[i + 1]) : (i * 0.137) % 1;
       // Shapes without pictures, such as palms, and every tree while the pictures are missing, are drawn. Their height says which shape.
       if (photo) into.get(key)!.push(x, z, tallOf(list[i + 2]) / 10, variation, like);
       else into.get(key)!.push(x, z, tallOf(list[i + 2]) / 10 + 100 * like, variation);
@@ -337,16 +338,30 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
       drawer = renderer;
       shade();
       const forest = streaming ? null : fetch(`${base}/trees.bin`).then((r) => { if (!r.ok) throw new Error(`Trees: ${r.status}`); return r.arrayBuffer(); }).then((b) => new Int16Array(b));
-      // Without the pictures, the drawn shapes stand in. Only a place that knows the trees in its woods loads the pictures of those.
-      const ready = grove(renderer, Promise.resolve(forest).then((all) => all?.some((n, i) => i % 3 === 2 && shapeIn(n) >= OAK) ?? false, () => false)).catch(() => {});
+      // Without the pictures, the drawn shapes stand in.
+      const ready = grove(renderer).catch(() => {});
       if (streaming) { void ready.then(() => { if (!gone) streaming.start(done); }); return; }
       const grow = async (all: Int16Array) => {
         await ready;
         if (gone) return;
         // Warsaw has 178,000 trees, and planting them all at once froze a slow phone for 0.3 s.
-        let since = performance.now();
-        for (const _ of planting(all).steps()) if (performance.now() - since > 12) { await rest(); if (gone) return; since = performance.now(); }
+        const fill = async (part?: "town" | "woods") => {
+          let since = performance.now();
+          for (const _ of planting(all, part).steps()) if (performance.now() - since > 12) { await rest(); if (gone) return; since = performance.now(); }
+        };
+        // Only a place that knows the trees in its woods loads the pictures of those. They come last, so no other tree waits for them.
+        const forested = kit !== null && !conifers && all.some((n, i) => i % 3 === 2 && shapeIn(n) >= OAK);
+        await fill(forested ? "town" : undefined);
+        if (gone) return;
         planted = all; grown = true;
+        done();
+        if (!forested) return;
+        // If the pictures don't come, the usual trees stand there.
+        await kit!.addWoods(renderer, woods, rest).catch(() => {});
+        if (gone) return kit!.dispose();
+        await fill("woods");
+        if (gone) return;
+        wooded = true;
         done();
       };
       // Without these the plain city stays.
@@ -367,6 +382,7 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
     settle(step: number) {
       if (photos && loaded) ready.value += (1 - ready.value) * step;
       if (grown) trees.value += (1 - trees.value) * step;
+      if (wooded) woods.value += (1 - woods.value) * step;
     },
     /** How many trees are drawn with all their leaves. */
     treeStatus: () => kit?.status() ?? null,

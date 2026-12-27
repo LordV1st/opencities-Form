@@ -88,8 +88,8 @@ function unpack(shapes: readonly Shape[], text: string) {
   return { trees, inside: Object.assign(new THREE.Data3DTexture(inside, LIT, LIT, LIT * shapes.length), { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, needsUpdate: true }) };
 }
 
-/** Trees that show their branches and leaves up close, and a picture of the same tree from farther away. Each picture is two triangles, so a whole forest costs less than one detailed landmark. `woods` says whether the place knows the kinds of trees in its woods, which need pictures of their own. */
-export async function treeKit({ scene, light, uniforms, defines, grown, conifers = false, woods = false, small, scale, shadowOf }: { scene: THREE.Scene; light: Uniforms; uniforms: Uniforms; defines: Record<string, number>; grown: THREE.IUniform<number>; conifers?: boolean; woods?: boolean | Promise<boolean>; small: boolean; /** How many pixels something 1 m wide takes from 1 m away. */ scale: THREE.IUniform<number>; shadowOf: (vertexShader: string, geometry: THREE.BufferGeometry, fragmentShader?: string, uniforms?: Uniforms) => THREE.Mesh }) {
+/** Trees that show their branches and leaves up close, and a picture of the same tree from farther away. Each picture is two triangles, so a whole forest costs less than one detailed landmark. `grown` is how far they have grown in, from 0 to 1. */
+export async function treeKit({ scene, light, uniforms, defines, grown, conifers = false, small, scale, shadowOf }: { scene: THREE.Scene; light: Uniforms; uniforms: Uniforms; defines: Record<string, number>; grown: THREE.IUniform<number>; conifers?: boolean; small: boolean; /** How many pixels something 1 m wide takes from 1 m away. */ scale: THREE.IUniform<number>; shadowOf: (vertexShader: string, geometry: THREE.BufferGeometry, fragmentShader?: string, uniforms?: Uniforms) => THREE.Mesh }) {
   const fill = <T,>(list: T[], rest: T) => Array.from({ length: KINDS }, (_, i) => list[i] ?? rest), close = { value: 0 };
   // Edges of leaves are shared out over a pixel's samples. The picture itself stays opaque.
   const solid = { alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor } as const;
@@ -98,7 +98,7 @@ export async function treeKit({ scene, light, uniforms, defines, grown, conifers
   const most = small ? 220 : 420, stands = new Set<Stand>();
 
   /** Everything that trees on one sheet of pictures share. */
-  const family = async (name: keyof typeof SHEETS) => {
+  const family = async (name: keyof typeof SHEETS, grown: THREE.IUniform<number>) => {
     const [{ SHAPES, BYTES, BOUGHS, BARK }, { SIDE: side, COLOR, LIGHT }] = await SHEETS[name](small), kinds = FAMILIES[name], of = <T,>(what: (shape: Shape) => T) => kinds.map(({ picture }) => what(SHAPES[picture]));
     const { trees: shapes, inside } = unpack(SHAPES, BYTES), [boughs, bark, trees, lit] = await Promise.all([painting(BOUGHS), painting(BARK, THREE.RepeatWrapping), painting(COLOR), painting(LIGHT)]), pictures = [boughs, bark, trees, lit, inside];
     boughs.anisotropy = 4;
@@ -122,9 +122,17 @@ export async function treeKit({ scene, light, uniforms, defines, grown, conifers
     });
     return { side, own, pictures, cardPaint, closePaint, near };
   };
-  const [first, second] = await Promise.all([family(conifers ? "conifers" : "broadleaf"), Promise.resolve(woods).then((w) => (w && !conifers ? family("woods") : null))]), families = second ? [first, second] : [first];
-  for (const { near } of families) scene.add(...near.map(({ m }) => m));
-  const side = Math.min(...families.map((f) => f.side));
+  const families: Awaited<ReturnType<typeof family>>[] = [], shapes = new Set<number>();
+  let side = Infinity;
+  const add = async (name: keyof typeof SHEETS, grown: THREE.IUniform<number>) => {
+    const made = await family(name, grown);
+    families.push(made);
+    scene.add(...made.near.map(({ m }) => m));
+    side = Math.min(side, made.side);
+    for (const shape of PICTURED[name]) shapes.add(shape);
+    return made.pictures;
+  };
+  const everywhere = await add(conifers ? "conifers" : "broadleaf", grown);
 
   const plant = ({ numbers, cx, cz }: Planted, cell: number, radius: number, middle: number, feet: (x: number, z: number) => [number, number, number]) => {
     const count = numbers.length / 5, west = cx - cell / 2, north = cz - cell / 2, step = cell / FINE, inOf = (v: number, from: number) => Math.min(FINE - 1, Math.max(0, Math.floor((v - from) / step)));
@@ -145,7 +153,7 @@ export async function treeKit({ scene, light, uniforms, defines, grown, conifers
       g.setAttribute("aTree", new THREE.InstancedBufferAttribute(spots, 4)); g.setAttribute("aGround", new THREE.InstancedBufferAttribute(under, 4));
       g.instanceCount = order.length;
       g.boundingSphere = new THREE.Sphere(new THREE.Vector3(cx, middle, cz), radius);
-      const cards = new THREE.Mesh(g, cardPaint), shadow = shadowOf(cardShadowVertex, g, cardShadowFragment, { uTrees: own.uTrees, uSheet: own.uSheet, uWide: own.uWide, uPicture: own.uPicture });
+      const cards = new THREE.Mesh(g, cardPaint), shadow = shadowOf(cardShadowVertex, g, cardShadowFragment, { uTrees: own.uTrees, uSheet: own.uSheet, uWide: own.uWide, uPicture: own.uPicture, uGrown: own.uGrown });
       cards.renderOrder = 11;
       scene.add(cards);
       const stand: Stand = { family, spots, under, starts, west, north, middle: new THREE.Vector3(cx, middle, cz), cards, shadow };
@@ -191,9 +199,15 @@ export async function treeKit({ scene, light, uniforms, defines, grown, conifers
 
   return {
     /** Hands the pictures to the graphics chip before the first tree is drawn. */
-    ready: (renderer: THREE.WebGLRenderer) => families.forEach(({ pictures }) => pictures.forEach((p) => renderer.initTexture(p))),
+    ready: (renderer: THREE.WebGLRenderer) => everywhere.forEach((p) => renderer.initTexture(p)),
+    /** Gets the pictures of the trees that stand only in woods, with a pause after each one, because the large ones take the page a moment. */
+    async addWoods(renderer: THREE.WebGLRenderer, grown: THREE.IUniform<number>, rest: () => Promise<void>) {
+      for (const p of await add("woods", grown)) { await rest(); renderer.initTexture(p); }
+    },
+    /** Whether a tree waits for the pictures of the woods. */
+    inWoods: (shape: number, tall: number, variation: number) => kindOf(shape, tall, variation, conifers)[0] === 1,
     /** The shapes that have pictures. */
-    shapes: new Set<number>([...PICTURED[conifers ? "conifers" : "broadleaf"], ...(second ? PICTURED.woods : [])]),
+    shapes,
     plant,
     /** How many trees have real leaves now. */
     status: () => ({ close: families.reduce((n, { near }) => near.reduce((m, { g }) => m + g.instanceCount, n), 0), squares: stands.size }),
