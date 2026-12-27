@@ -339,6 +339,13 @@ if (what !== "quer") {
   await wait(8000);
   await shot("solar");
   expect(/^Solar/.test(await page.textContent("#info h2")), "The view of a solar plant does not open its card");
+  await press("#wind");
+  await wait(1500);
+  await shot("solar-dann-wind");
+  expect(await page.evaluate(() => !window.oelde.solar().on && document.querySelector("#info").hidden && !document.querySelector("#mills").hidden), "The card of a solar plant stays when the wind turbines take its place");
+  await press("#sun");
+  await press("#plant");
+  await wait(1500);
   await press("#sun");
   expect(await page.evaluate(() => !window.oelde.solar().on && document.querySelector("#info").hidden), "The solar plants still stand out after their button is off");
 }

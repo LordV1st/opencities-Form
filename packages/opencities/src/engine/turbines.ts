@@ -107,8 +107,8 @@ export function turbinesOf({ file, ground, scene, uniforms, scale, dense, spot, 
     /** Shows or hides the turbines that aren't built yet. */
     plan(show: boolean) { wanted = show && Boolean(planned); if (still && planned) planned.uShow.value = Number(wanted); if (!wanted && chosen && !chosen.since) this.choose(null); wake(); },
     get planned() { return wanted; },
-    /** Puts a dot over each turbine, while people look at them. */
-    show(next: boolean) { asked = next; if (still) uAsked.value = Number(asked); wake(); },
+    /** Puts a dot over each turbine, while people look at them. The chosen one is let go with them. */
+    show(next: boolean) { asked = next; if (!asked && chosen) this.choose(null); if (still) uAsked.value = Number(asked); wake(); },
     get on() { return asked; },
     all: () => every.map((s) => facts(s.turbine)),
     step(dt: number) {

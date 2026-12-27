@@ -120,8 +120,8 @@ export function solarOf({ file, ground, scene, defines, uniforms, dense, spot, s
     get on() { return on; },
     get planned() { return wanted; },
     choose(id: string | null) { const i = file.plants.findIndex((p) => p.id === id); chosen = i < 0 ? null : i; light(); if (chosen !== null && !file.plants[chosen].since) this.plan(true); wake(); return chosen === null ? null : facts(chosen); },
-    /** Makes the plants stand out, with a dot over each one, while people look at them. */
-    show(next: boolean) { on = next; if (still) uOn.value = Number(on); wake(); },
+    /** Makes the plants stand out, with a dot over each one, while people look at them. The chosen one is let go with them. */
+    show(next: boolean) { on = next; if (!on && chosen !== null) this.choose(null); if (still) uOn.value = Number(on); wake(); },
     /** Shows or hides the plants that aren't built yet. */
     plan(next: boolean) { wanted = next && Boolean(planned); if (still) uShow.value = Number(wanted); if (!wanted && chosen !== null && !file.plants[chosen].since) this.choose(null); wake(); },
     all: () => file.plants.map((_, i) => facts(i)),
