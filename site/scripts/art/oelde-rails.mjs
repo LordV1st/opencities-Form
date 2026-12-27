@@ -65,7 +65,7 @@ crossings.forEach((c, i) => {
   // The street below. The aerial photo only shows the tracks over it.
   if (c.road.highway) {
     const wide = { secondary: 3.6, tertiary: 3.4 }[c.road.highway] ?? 9, sides = [...new Set([-c.left, ...Array.from({ length: 40 }, (_, j) => -20 + j).filter((d) => d > -c.left + 0.3 && d < c.right - 0.3), c.right])], rows = ceil((c.s1 - c.s0 + 2) / 2);
-    const g = (q, d) => c.low(q, d) + 0.08, q = (j) => c.s0 - 1 + ((c.s1 - c.s0 + 2) * j) / rows, soft = ["path", "track", "footway"].includes(c.road.highway);
+    const g = (q, d) => c.low(q, d) + 0.1, q = (j) => c.s0 - 1 + ((c.s1 - c.s0 + 2) * j) / rows, soft = ["path", "track", "footway"].includes(c.road.highway);
     for (let j = 0; j < rows; j++) for (let e = 0; e + 1 < sides.length; e++) { const [d0, d1] = [sides[e], sides[e + 1]], m = (d0 + d1) / 2, walk = !soft && abs(m) > wide; s.face(soft ? ["#8d8779", "plain"] : walk ? PAVING : ASPHALT, P(q(j), d1, g(q(j), d1)), P(q(j + 1), d1, g(q(j + 1), d1)), P(q(j + 1), d0, g(q(j + 1), d0)), P(q(j), d0, g(q(j), d0))); }
   }
   // How high something may be to fit through, where the map says so.

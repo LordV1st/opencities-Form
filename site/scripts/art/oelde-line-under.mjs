@@ -31,7 +31,11 @@ export const crossings = LIST.map(([name, id, plates, clear, known]) => {
   const left = known ?? max(1.2, scan(-1) - 0.35), right = known ?? max(1.2, scan(1) - 0.35);
   if (!rings.length) { const slant = median(tracks.map((r) => r.slant)); rings = [[[s0, -left - 0.8], [s1, -left - 0.8], [s1, right + 0.8], [s0, right + 0.8]].map(([s, d]) => at(s + slant * d, d))]; }
   const kept = (d) => max(-left + 0.45, min(right - 0.45, d));
-  const low = (s, d) => { if (open) return survey(...at(s, kept(d))); const k = max(0, min(1, (s - s0 + 2.5) / (s1 - s0 + 5))), [p, q] = [survey(...at(s0 - 2.5, kept(d) * 0.6)), survey(...at(s1 + 2.5, kept(d) * 0.6))]; return p + (q - p) * k; };
+  // Where the survey shows the street, its middle says how high it is, evened out along the way: at the walls the survey is bumpy. A wide way keeps its higher sidewalks, as far above the middle as they are along most of it.
+  const half = min(1.6, left - 0.45, right - 0.45), middles = new Map(), middleAt = (i) => { if (!middles.has(i)) middles.set(i, median([-1, -0.5, 0, 0.5, 1].map((f) => survey(...at(i, f * half))))); return middles.get(i); };
+  const evened = (i) => [-3, -2, -1, 0, 1, 2, 3].reduce((n, j) => n + middleAt(i + j), 0) / 7, mid = (s) => { const i = Math.floor(s); return evened(i) + (evened(i + 1) - evened(i)) * (s - i); };
+  const sides = new Map(), aside = (i) => { if (!sides.has(i)) sides.set(i, left + right < 12 ? 0 : median(Array.from({ length: 9 }, (_, j) => { const s = s0 + ((s1 - s0) * (j + 1)) / 10; return survey(...at(s, kept(i))) - mid(s); }))); return sides.get(i); }, sideAt = (i) => (aside(i - 1) + 2 * aside(i) + aside(i + 1)) / 4;
+  const low = (s, d) => { if (open) { const i = Math.floor(kept(d)); return mid(s) + sideAt(i) + (sideAt(i + 1) - sideAt(i)) * (kept(d) - i); } const k = max(0, min(1, (s - s0 + 2.5) / (s1 - s0 + 5))), [p, q] = [survey(...at(s0 - 2.5, kept(d) * 0.6)), survey(...at(s1 + 2.5, kept(d) * 0.6))]; return p + (q - p) * k; };
   const road = id ? { ...way(id).tags } : {}, street = low((s0 + s1) / 2, 0), under = min(rail - 0.62, max(street + (clear ? clear + 0.25 : 4.6), clear && clear < 3 ? 0 : rail - 1.5));
   return { name, rings, at, to, turn: (Math.atan2(u[1], u[0]) * 180) / Math.PI, s0, s1, left, right, rail, open, low, under, road, tracks };
 });
