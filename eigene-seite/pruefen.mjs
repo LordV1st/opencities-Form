@@ -54,7 +54,10 @@ if (what === "blick") {
     await wait(6000);
   }
   await page.screenshot({ path: join(pictures, `${[name, ...more].join("-")}.png`), timeout: 120_000 });
-  process.exit(0);
+  // Without the streets, that one file is missing on purpose.
+  const real = wrong.filter((w) => !(more.includes("ohne") && w.includes("paving.json")));
+  if (real.length) console.error(real.join("\n"));
+  process.exit(real.length ? 1 : 0);
 }
 
 // The other pages, and nothing wider than the screen.
