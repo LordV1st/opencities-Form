@@ -83,19 +83,20 @@ test("a shore is cut along the squares and folds of the ground", () => {
   for (const p of parts) { const [x, z] = [0, 1].map((k) => p.reduce((s, c) => s + c[k], 0) / p.length), i = Math.floor(x / 16) * 16, j = Math.floor(z / 16) * 16, side = Math.sign(x - i + z - j - 16); for (const [a, b] of p) assert.ok(a >= i - 1e-9 && a <= i + 16 + 1e-9 && b >= j - 1e-9 && b <= j + 16 + 1e-9 && (a - i + b - j - 16) * side >= -1e-9); }
 });
 
-test("the water is made nearest first, and only what is close", async () => {
+test("the water is made a little at a time, and banks only close by", () => {
   const w = buildWater({ file: file(), land: groundOf(flat), grid: [-HALF, 16], decks: [], uniforms: {}, defines: {}, paint: () => new ShaderMaterial(), small: false, time: { value: 0 } });
-  let rests = 0;
-  await w.fill(async () => { rests++; });
-  const always = w.group.children.length;
-  assert.ok(rests > 0 && always > 0);
-  w.follow(new Vector3(0, 5000, 0));
-  assert.equal(w.group.children.length, always, "from high up the banks are too small to see");
-  assert.equal(w.growing(), false);
-  for (let i = 0; i < 200 && (i === 0 || w.growing()); i++) w.follow(new Vector3(0, 40, 0));
+  const finish = (y) => { for (let i = 0; i < 200 && (i === 0 || w.growing()); i++) w.follow(new Vector3(0, y, 0)); };
+  assert.equal(w.group.children.length, 0);
+  finish(5000);
+  const always = w.group.children.length, banks = () => w.group.children.filter((m) => m.geometry.attributes.aWet);
+  assert.ok(always > 0 && !banks().length, "from high up there is water, and the banks are too small to see");
+  finish(40);
+  assert.ok(banks().length && banks().every((m) => m.visible));
   assert.equal(w.growing(), false);
   assert.ok(w.group.children.length > always);
   for (const m of w.group.children) { const at = m.geometry.attributes.position ?? m.geometry.attributes.aSpot; assert.ok(at.array.every(Number.isFinite)); }
+  finish(5000);
+  assert.ok(banks().every((m) => !m.visible));
   const before = w.group.children.length;
   w.mirror(Int16Array.from([0, 2 * 155, 120, 0, -900, 120]));
   assert.equal(w.group.children.length, before + 1, "one of the two trees stands on the shore");

@@ -288,7 +288,6 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
       const { material } = hills;
       water = wet.code.buildWater({ file: wet.file, land, grid: [-data.hills.half, (2 * data.hills.half) / (data.hills.across - 1)], decks, uniforms: { ...sun, ...extra.uniforms }, defines: extra.defines, paint: () => material, small: detail.small, time });
       ground = water.ground;
-      await water.fill(rest);
       scene.add(water.group);
     }
     if (data.hills?.tunnels) scene.add(liningOf(data.hills.tunnels));

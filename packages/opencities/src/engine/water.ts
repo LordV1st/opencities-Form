@@ -10,8 +10,8 @@ type Uniforms = Record<string, THREE.IUniform>;
 const WIDE = 2000, CLOSE = 600;
 /** How far away the banks, the ditches and the plants are still drawn, in meters: on a computer and on a phone. */
 const FAR = { bank: [1900, 1100], ditch: [1400, 800], plants: [420, 240] };
-/** How long new pieces may hold up one picture, in milliseconds. */
-const PAUSE = 4;
+/** How long new pieces may hold up one picture, in milliseconds, and the first one. */
+const PAUSE = 4, START = 70;
 /** The order in which it is drawn, right after the ground. */
 const ORDER = 5;
 const TINT = [74, 87, 74], CONCRETE = [0.60, 0.58, 0.54], WOOD = [0.52, 0.40, 0.28], STEEL = [0.36, 0.39, 0.41], DARK = [0.05, 0.05, 0.055];
@@ -90,13 +90,12 @@ function fillStream(out: Shape, land: Ground, { kind, cuts }: Stream, from: numb
   }
 }
 
+/** Squares that touch share their corners. */
+const shared = (add: (x: number, z: number) => number) => { const known = new Map<string, number>(); return ([x, z]: Spot) => { const k = `${Math.round(x * 100)},${Math.round(z * 100)}`; let at = known.get(k); if (at === undefined) known.set(k, (at = add(x, z))); return at; }; };
 /** `grid` is where the ground's own squares start and how wide they are, so the opening lies exactly on its triangles. */
 function openLake(out: Shape, land: Ground, { top }: Lake, grid: [start: number, size: number]) {
-  for (const cell of squared(top, grid[1], grid[0], true)) {
-    const at = out.count;
-    for (const [x, z] of cell) out.add({ position: [x, land(x, z), z] });
-    for (const t of fan(cell)) out.index.push(...t.map((i) => at + i));
-  }
+  const corner = shared((x, z) => out.add({ position: [x, land(x, z), z] }));
+  for (const cell of squared(top, grid[1], grid[0], true)) { const at = cell.map(corner); for (const t of fan(cell)) out.index.push(...t.map((i) => at[i])); }
 }
 /** The islands of a lake keep their ground. */
 function closeIslands(out: Shape, land: Ground, lake: Lake) {
@@ -127,15 +126,12 @@ function fillLake(out: Shape, land: Ground, lake: Lake) {
   const { shore, islands, level, size, basin } = lake, tint = lake.color ?? TINT, high = lake.top.reduce((s, [x, z]) => s + land(x, z), 0) / lake.top.length - level;
   // A clear blue or green from the photo stays, and murky water gets a little of the sky, which the photo from straight above doesn't show.
   const calm = [tint[0] * 0.86 + 6, tint[1] * 0.92 + 10, tint[2] * 0.86 + 22], tall = Math.min(255, (Math.max(0.2, high) + (basin ? 0.4 : 1.6)) * 25.5);
-  for (const cell of squared(shore, Math.max(4, Math.min(16, Math.sqrt(size) / 11)))) {
-    const at = out.count;
-    for (const [x, z] of cell) {
-      let far = beside(shore, x, z);
-      for (const r of islands) far = holds(r, x, z) ? 0 : Math.min(far, beside(r, x, z));
-      out.add({ position: [x, level, z], aFlow: [0, 0, 0, far], aWay: [1, 0], aTint: [...calm, tall] });
-    }
-    for (const t of fan(cell)) out.index.push(...t.map((i) => at + i));
-  }
+  const corner = shared((x, z) => {
+    let far = beside(shore, x, z);
+    for (const r of islands) far = holds(r, x, z) ? 0 : Math.min(far, beside(r, x, z));
+    return out.add({ position: [x, level, z], aFlow: [0, 0, 0, far], aWay: [1, 0], aTint: [...calm, tall] });
+  });
+  for (const cell of squared(shore, Math.max(4, Math.min(16, Math.sqrt(size) / 11)))) { const at = cell.map(corner); for (const t of fan(cell)) out.index.push(...t.map((i) => at[i])); }
 }
 
 const SOLID = { position: 3, normal: 3, aColor: 3 };
@@ -222,7 +218,7 @@ function sow(ground: Ground, lakes: { lake: Lake; from: number; to: number }[], 
       const a = shore[i], b = shore[(i + 1) % n], long = Math.hypot(b[0] - a[0], b[1] - a[1]), [nx, nz] = inward(shore, i), belt = luck(Math.floor((a[0] + a[1]) / 17), Math.floor((a[0] - a[1]) / 23), 5);
       for (let d = 0; d < long; d += thin ? 0.9 : 0.5) {
         const t = d / long, r = luck(a[0] + d, a[1], 7), x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t;
-        if (wild && belt > 0.52) for (let k = 0; k < 2; k++) { const f = -0.5 + (r + k) * Math.min(1.5, 0.5 + Math.sqrt(size) / 90), px = x + nx * w * f, pz = z + nz * w * f; if (!dry(px, pz)) put("reed", px, Math.min(level, ground(px, pz)) - 0.05, pz, 1.25 + 0.75 * luck(x, z, k), 1, 0.8, luck(x, z, 9) > 0.35 ? GREEN : STRAW); }
+        if (wild && belt > 0.62) for (let k = 0; k < 2; k++) { const f = -0.5 + (r + k) * Math.min(1.5, 0.5 + Math.sqrt(size) / 90), px = x + nx * w * f, pz = z + nz * w * f; if (!dry(px, pz)) put("reed", px, Math.min(level, ground(px, pz)) - 0.05, pz, 1.25 + 0.75 * luck(x, z, k), 1, 0.8, luck(x, z, 9) > 0.35 ? GREEN : STRAW); }
         else if (r > 0.55) { const f = -0.25 - 0.9 * luck(x, z, 4), px = x + nx * w * f, pz = z + nz * w * f; if (!dry(px, pz)) put("tuft", px, ground(px, pz) - 0.04, pz, 0.45 + 0.4 * r, 1, 0.5, GRASS); }
       }
       // Lily pads lie in quiet corners of ponds.
@@ -258,7 +254,7 @@ export function buildWater({ file, land, grid: own, decks, uniforms, defines, pa
 
   type Run = { stream: Stream; from: number; to: number };
   type Cell = { x: number; z: number; runs: Run[]; ditches: Run[]; lakes: Lake[]; bridges: Bridge[]; shores: { lake: Lake; from: number; to: number }[]; made: Partial<Record<Part, THREE.Object3D[]>> };
-  type Part = "bank" | "ditch" | "plants";
+  type Part = "water" | "bank" | "ditch" | "plants";
   const grid = (size: number) => { const all = new Map<string, Cell>(); return { all, at: (x: number, z: number) => { const i = Math.floor(x / size), j = Math.floor(z / size), k = `${i},${j}`; let c = all.get(k); if (!c) all.set(k, (c = { x: (i + 0.5) * size, z: (j + 0.5) * size, runs: [], ditches: [], lakes: [], bridges: [], shores: [], made: {} })); return c; } }; };
   const wide = grid(WIDE), close = grid(CLOSE);
   const cutUp = (stream: Stream, cells: ReturnType<typeof grid>, list: "runs" | "ditches") => { const { cuts } = stream; for (let i = 0; i + 1 < cuts.length; ) { const at = (k: number) => cells.at((cuts[k].x + cuts[k + 1].x) / 2, (cuts[k].z + cuts[k + 1].z) / 2), c = at(i); let to = i + 1; while (to + 1 < cuts.length && at(to) === c) to++; c[list].push({ stream, from: i, to }); i = to; } };
@@ -342,29 +338,30 @@ export function buildWater({ file, land, grid: own, decks, uniforms, defines, pa
   };
 
   /** What each square can show, how it is made, and from how far away. */
-  const parts = [...close.all.values()].flatMap((c): { c: Cell; part: Part; reach: number; make: () => THREE.Object3D[] }[] => [
-    ...(c.runs.length || c.lakes.length || c.bridges.length ? [{ c, part: "bank" as const, reach: FAR.bank[phone], make: () => line(c.runs, c.lakes, c.bridges) }] : []),
-    ...(c.ditches.length ? [{ c, part: "ditch" as const, reach: FAR.ditch[phone], make: () => [...lay(c.ditches, [], []), ...line(c.ditches, [], [])] }] : []),
-    ...(c.shores.length || c.runs.length ? [{ c, part: "plants" as const, reach: FAR.plants[phone], make: () => plant(c) }] : []),
-  ]);
-  let mirrored = false, growing = false;
+  type Piece = { c: Cell; part: Part; size: number; reach: number; make: () => THREE.Object3D[] };
+  const parts: Piece[] = [...wide.all.values()].map((c) => ({ c, part: "water" as Part, size: WIDE, reach: Infinity, make: () => lay(c.runs, c.lakes, c.bridges) })), size = CLOSE;
+  for (const c of close.all.values()) parts.push(
+    ...(c.runs.length || c.lakes.length || c.bridges.length ? [{ c, part: "bank" as const, size, reach: FAR.bank[phone], make: () => line(c.runs, c.lakes, c.bridges) }] : []),
+    ...(c.ditches.length ? [{ c, part: "ditch" as const, size, reach: FAR.ditch[phone], make: () => [...lay(c.ditches, [], []), ...line(c.ditches, [], [])] }] : []),
+    ...(c.shores.length || c.runs.length ? [{ c, part: "plants" as const, size, reach: FAR.plants[phone], make: () => plant(c) }] : []),
+  );
+  let mirrored = false, growing = false, first = true;
   return {
     group, ground, water,
-    /** Lays the water of the whole map, a square at a time. `rest` lets the page answer in between. */
-    async fill(rest: () => Promise<void>) { for (const c of wide.all.values()) { lay(c.runs, c.lakes, c.bridges); await rest(); } },
     /** Shows what is near enough. What is missing is made nearest first, a little in each picture. */
     follow(eye: THREE.Vector3) {
       const missing: { away: number; make: () => void }[] = [];
-      for (const { c, part, reach, make } of parts) {
-        const away = Math.hypot(Math.max(0, Math.abs(eye.x - c.x) - CLOSE / 2), Math.max(0, Math.abs(eye.z - c.z) - CLOSE / 2), Math.max(0, eye.y - land(c.x, c.z))), on = away < reach;
+      for (const { c, part, size, reach, make } of parts) {
+        const away = Math.hypot(Math.max(0, Math.abs(eye.x - c.x) - size / 2), Math.max(0, Math.abs(eye.z - c.z) - size / 2), Math.max(0, eye.y - land(c.x, c.z))), on = away < reach;
         if (on && !c.made[part]) missing.push({ away, make: () => (c.made[part] = make()) });
         else for (const m of c.made[part] ?? []) m.visible = on;
       }
       missing.sort((a, b) => a.away - b.away);
-      const start = performance.now();
+      const start = performance.now(), may = first ? START : PAUSE;
       let n = 0;
-      while (n < missing.length && (n === 0 || performance.now() - start < PAUSE)) missing[n++].make();
+      while (n < missing.length && (n === 0 || performance.now() - start < may)) missing[n++].make();
       growing = n < missing.length;
+      first = false;
     },
     /** Whether something close by is still to be made. */
     growing: () => growing,
