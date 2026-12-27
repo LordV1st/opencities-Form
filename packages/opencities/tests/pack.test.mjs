@@ -19,13 +19,14 @@ test("a map without packed lists and lists that can't be packed stay the same", 
 });
 
 const square = {
-  b: [[4, "w1", 30, 0, 0, 40, 0, 40, 30], [9, 0, 12, 60, -8, 70, -8, 70, 5]], p: [[30, 0, 0, 0, 0, 1, "", "", 7, "w2", 0.5, 0, 9, 0, 9, 9]], t: [[16, 0, 1, 4, 0, 0, "", "#a2553f", 100_003, "w3", 5, 5, 25, 5, 25, 20]],
+  b: [[4, "w1", 30, 0, 0, 40, 0, 40, 30], [9, 0, 12, 60, -8, 70, -8, 70, 5]], p: [[30, 0, 0, 0, 0, 1, "", "", 7, "w2", 0.5, 0, 9, 0, 9, 9], [30.5, 0, 0, 0, 0, 1, "", "", 7, "w2", -84.24, 245.21, -84.09, 231.06, 0.29, 0.57]], t: [[16, 0, 1, 4, 0, 0, "", "#a2553f", 100_003, "w3", 5, 5, 25, 5, 25, 20]],
   m: [[2, { foot: 10, corners: [0, 0, 0, 10, 0, 0, 0, 10, 0], faces: [["#cdc3b1", "stone", 0, 1, 2], ["", "windows", 2, 1, 0]] }]], k: { w1: 2 },
 };
 
 test("a packed square comes back exactly as it was", () => {
   const packed = packRows(square);
-  assert.deepEqual(packed.packed, ["b", "t", "m"]);
+  assert.deepEqual(packed.packed, ["b", "t", "m", "p"]);
+  assert.deepEqual(packed.p[1].slice(10), [-9324, 23621, 15, -1415, 8438, -23049]);
   assert.deepEqual(packed.b[1], [9, 0, 12, 20, -38, 10, 0, 0, 13]);
   assert.deepEqual(packed.m[0][1].faces, [["#cdc3b1", "stone", 0, 1, 1], ["", "windows", 0, -1, -1]]);
   assert.deepEqual(unpackRows(JSON.parse(JSON.stringify(packed))), square);
@@ -33,7 +34,7 @@ test("a packed square comes back exactly as it was", () => {
 
 test("a square that isn't packed, or can't be, stays the same", () => {
   assert.equal(unpackRows(square), square);
-  const odd = { b: [[1, "w1", 30, 0.5, 0, 4, 0, 4, 3]], p: [], t: [] };
+  const odd = { b: [[1, "w1", 30, 0.5, 0, 4, 0, 4, 3]], p: [[30, 0, 0, 0, 0, 1, "", "", 7, "w2", 0.123, 0, 9, 0, 9, 9]], t: [] };
   assert.deepEqual(packRows(odd), odd);
 });
 

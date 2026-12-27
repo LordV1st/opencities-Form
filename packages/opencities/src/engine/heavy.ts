@@ -7,6 +7,8 @@ import type { Part } from "./parts.ts";
 export const HEAVY = 5000;
 /** About how many triangles its simple version may have, which everyone sees from farther away. A 3D model's light version has up to 5,000. */
 export const SIMPLE = 4000;
+/** How large a building has to be for that many, in meters from corner to corner. A smaller one gets fewer, down to a third, because nobody sees more of it from there. A street of detailed houses would hold up the first view otherwise. */
+const WHOLE = 60;
 /** A detailed building made of sections. Its file is named after its map id. */
 export type Heavy = [group: number, id: string, triangles: number];
 
@@ -182,11 +184,19 @@ export function smallOnes(parts: Part[], heavy: Set<number>): { big: Part[]; sma
   return out.size < MANY ? { big: parts, small: [] } : { big: parts.filter((p) => !out.has(p)), small: [...out] };
 }
 
+/** How many triangles the simple version of a building may have. */
+function roomFor(parts: Part[]) {
+  const box = new THREE.Box2();
+  for (const p of parts) for (const at of pairs(p.slice(10) as number[])) box.expandByPoint(at);
+  return Math.round(SIMPLE * Math.min(1, Math.max(1 / 3, box.min.distanceTo(box.max) / WHOLE)));
+}
+/** A section whose corners are as fine as those of all others, which the map's files count on. See pack.ts. */
+const tidy = (p: Part) => p.map((v, i) => (i < 10 ? v : Math.round((v as number) * 100) / 100)) as unknown as Part;
 /** Splits the contributed buildings that are too heavy to show whole from far away. */
 export function lighten(parts: Part[]): { parts: Part[]; details: Map<number, { id: string; parts: Part[]; triangles: number }> } {
   const groups = new Map<number, Part[]>(), details = new Map<number, { id: string; parts: Part[]; triangles: number }>();
   for (const p of parts) if (p[8] >= CONTRIBUTED && p[9]) { const g = groups.get(p[8]); if (g) g.push(p); else groups.set(p[8], [p]); }
   for (const [group, own] of groups) { const triangles = count(own); if (triangles > HEAVY) details.set(group, { id: String(own[0][9]), parts: own, triangles }); }
   if (!details.size) return { parts, details };
-  return { parts: [...parts.filter((p) => !details.has(p[8])), ...[...details.values()].flatMap((d) => simpler(d.parts))], details };
+  return { parts: [...parts.filter((p) => !details.has(p[8])), ...[...details.values()].flatMap((d) => simpler(d.parts, roomFor(d.parts)).map(tidy))], details };
 }

@@ -40,12 +40,16 @@ export function unpack<T extends Partial<Pick<SceneData, Name>>>(data: Packed<T>
 }
 
 /** A square whose outlines, and the corners of its landmarks' triangles, are written as changes from the one before. `packed` says which of its lists are. */
-export type PackedRows = Rows & { packed?: ("b" | "t" | "m")[] };
+export type PackedRows = Rows & { packed?: ("b" | "t" | "m" | "p")[] };
 /** How many numbers a building and a pitched roof have before their first corner. */
 const OUTLINES = { b: 3, t: 10 } as const;
 type Outlines = Record<"b" | "t", number[][]>;
 
-/** Writes one square in less than two thirds of the space where it holds plain buildings or landmarks. The sections of detailed houses stay, because their windows repeat and already compress well. */
+/** Where the corners of a detailed house's section begin. They are written in whole hundredths of half a meter, which is as fine as the map has them. */
+const SECTION = 10, FINE = 100;
+const whole = (v: unknown) => typeof v === "number" && Math.round(v * FINE) / FINE === v;
+
+/** Writes one square in about two thirds of the space. */
 export function packRows(rows: Rows): PackedRows {
   const out: PackedRows = { ...rows }, done: NonNullable<PackedRows["packed"]> = [];
   for (const name of ["b", "t"] as const) {
@@ -61,6 +65,10 @@ export function packRows(rows: Rows): PackedRows {
     });
     done.push("m");
   }
+  if (rows.p.length && rows.p.every((r) => (r.length - SECTION) % 2 === 0 && r.slice(SECTION).every(whole))) {
+    out.p = walk((rows.p as unknown as number[][]).map((r) => r.map((v, i) => (i < SECTION ? v : Math.round(v * FINE)))), SECTION, false) as unknown as Rows["p"];
+    done.push("p");
+  }
   if (done.length) out.packed = done;
   return out;
 }
@@ -72,6 +80,9 @@ export function unpackRows(rows: PackedRows): Rows {
     if (name === "m") for (const [, m] of rows.m ?? []) {
       let last = 0;
       for (const face of m.faces as unknown as number[][]) for (let i = 2; i < face.length; i++) last = face[i] += last;
+    } else if (name === "p") {
+      let x = 0, y = 0;
+      for (const row of rows.p as unknown as number[][]) for (let i = SECTION; i + 1 < row.length; i += 2) { row[i] = (x += row[i]) / FINE; row[i + 1] = (y += row[i + 1]) / FINE; }
     } else if (name in OUTLINES) {
       let x = 0, y = 0;
       for (const row of (rows as unknown as Outlines)[name]) for (let i = OUTLINES[name]; i + 1 < row.length; i += 2) { x = row[i] += x; y = row[i + 1] += y; }
