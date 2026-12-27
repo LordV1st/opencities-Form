@@ -4,8 +4,9 @@ import type { Ground } from "./hills.ts";
 import { sceneryStream, type Scenery } from "./scenery.ts";
 import { sharpGround, type SharpGround } from "./sharp-ground.ts";
 import { treeVariation } from "./scenery-format.mjs";
-import { LAYERED, SLENDER, COLUMN, CONE, OPEN, OVAL, PALM, SPREADING, RED, ROUND, USUAL } from "./tree-shapes.mjs";
+import { LAYERED, SLENDER, COLUMN, CONE, OPEN, OVAL, PALM, SPREADING, RED, ROUND, shapeIn, tallOf, USUAL } from "./tree-shapes.mjs";
 import { treeFragment, treeShadowVertex, treeVertex } from "./shaders.ts";
+import type { treeKit } from "./trees.ts";
 export type { Scenery } from "./scenery.ts";
 
 /** Where a place's photos and trees are, and half the width of each photo in meters. Null means the place has no photos. */
@@ -169,7 +170,7 @@ const UNPACKS = () => {
   return typeof createImageBitmap === "function" && safari >= 17 && firefox >= 98;
 };
 
-export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, christmas, first, scenery, sharp: finer, paved, town = 1, open = 1e5 }: Extras & { town?: number; open?: number }, scene: THREE.Scene, blocks: () => THREE.BufferGeometry[], light: Uniforms, ground: Ground, hilly: boolean, shadowOf: (vertexShader: string, geometry: THREE.BufferGeometry) => THREE.Mesh) {
+export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, christmas, first, scenery, sharp: finer, paved, town = 1, open = 1e5 }: Extras & { town?: number; open?: number }, scene: THREE.Scene, blocks: () => THREE.BufferGeometry[], light: Uniforms, ground: Ground, hilly: boolean, shadowOf: Parameters<typeof treeKit>[0]["shadowOf"], scale: THREE.IUniform<number>) {
   const blank = new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1);
   blank.needsUpdate = true;
   const small = matchMedia("(pointer: coarse)").matches || innerWidth < 700;
@@ -227,30 +228,43 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
     if (hilly) castShadows(drawer, WIDE, "uWideMap", "uWideView");
   };
 
+  /** The shapes and pictures of real trees. They come after the city, because nobody waits for a tree. */
+  let kit: Awaited<ReturnType<typeof treeKit>> | null = null;
+  const grove = async (renderer: THREE.WebGLRenderer) => {
+    // The lights of Christmas hang only on the drawn shapes.
+    if (christmas) return;
+    const made = await (await import("./trees.ts")).treeKit({ scene, light, uniforms, defines, grown: trees, conifers, small, scale, shadowOf });
+    if (gone) return made.dispose();
+    made.ready(renderer);
+    kit = made;
+  };
+  /** The shapes that have pictures. The others, such as palms, and every tree while the pictures are missing, are drawn as before. */
+  const pictured = conifers ? [USUAL, CONE] : [USUAL, ROUND, SPREADING, OVAL];
+
   let brush: { shapes: ReturnType<typeof treeShapes>; materials: THREE.ShaderMaterial[] } | undefined;
   /** Plants a list of trees in short steps, and says how to take them away again. */
   const planting = (list: Int16Array) => {
-    const groups = new Map<string, number[]>(), own: Cell[] = [];
+    const groups = new Map<string, number[]>(), real = new Map<string, number[]>(), own: Cell[] = [], stands: (() => void)[] = [];
     const sort = (from: number) => { for (let i = from; i < Math.min(list.length, from + SORTED * 3); i += 3) {
       const x = list[i] / 2, z = -list[i + 1] / 2;
       if (!scenery && small && focus.every(([a, b]) => Math.hypot(x - a, z - b) > 4500)) continue;
-      const key = `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;
-      if (!groups.has(key)) groups.set(key, []);
+      const key = `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`, photo = kit && pictured.includes(shapeIn(list[i + 2])), into = photo ? real : groups;
+      if (!into.has(key)) into.set(key, []);
       const variation = scenery ? treeVariation(list[i], list[i + 1]) : (i * 0.137) % 1;
-      groups.get(key)!.push(x, z, list[i + 2] / 10, variation);
+      into.get(key)!.push(x, z, (photo ? tallOf(list[i + 2]) : list[i + 2]) / 10, variation);
     } };
+    /** Where a tree stands, and how steep the ground is there. */
+    const foot = (x: number, z: number): [number, number, number] => hilly ? [ground(x, z), (ground(x + 8, z) - ground(x - 8, z)) / 16, (ground(x, z + 8) - ground(x, z - 8)) / 16] : [0, 0, 0];
+    const middleOf = (key: string) => key.split(",").map((n) => (Number(n) + 0.5) * CELL);
     if (!brush) {
       brush = { shapes: treeShapes(conifers), materials: [0, 1].map((simple) => new THREE.ShaderMaterial({ defines, vertexShader: treeVertex, fragmentShader: treeFragment, uniforms: { ...light, ...uniforms, uGrown: trees, uSimple: { value: simple } } })) };
       owned.push(brush.shapes, ...brush.materials);
     }
     const { shapes, materials } = brush;
     const grow = (key: string, numbers: number[]) => {
-      const [cx, cz] = key.split(",").map((n) => (Number(n) + 0.5) * CELL), spots = new Float32Array(numbers);
+      const [cx, cz] = middleOf(key), spots = new Float32Array(numbers);
       const under = new Float32Array((numbers.length / 4) * 3), middle = ground(cx, cz);
-      for (let i = 0; i < numbers.length / 4; i++) {
-        const [x, z] = [numbers[i * 4], numbers[i * 4 + 1]];
-        if (hilly) under.set([ground(x, z), (ground(x + 8, z) - ground(x - 8, z)) / 16, (ground(x, z + 8) - ground(x, z - 8)) / 16], i * 3);
-      }
+      for (let i = 0; i < numbers.length / 4; i++) under.set(foot(numbers[i * 4], numbers[i * 4 + 1]), i * 3);
       const [near, far] = shapes.sort(spots, under).map((groups, simple) => groups.map(({ model, count, spots, feet }) => {
         const g = new THREE.InstancedBufferGeometry();
         for (const name of ["position", "normal", "aLeaf"]) g.setAttribute(name, scenery ? model.attributes[name].clone() : model.attributes[name]);
@@ -273,8 +287,13 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
     const steps = function* () {
       for (let i = 0; i < list.length; i += SORTED * 3) yield sort(i);
       for (const [key, numbers] of groups) yield grow(key, numbers);
+      for (const [key, numbers] of real) {
+        const [cx, cz] = middleOf(key);
+        yield stands.push(kit!.plant({ numbers, cx, cz }, CELL, CELL * (hilly ? 0.85 : 0.75), ground(cx, cz) + 10, foot));
+      }
     };
     return { steps, remove: () => {
+      for (const clear of stands) clear();
       for (const c of own) {
         cells.delete(c);
         scene.remove(...c.near, ...c.far, ...c.shadow);
@@ -317,9 +336,12 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
     load(renderer: THREE.WebGLRenderer, done: () => void, rest: () => Promise<void>) {
       drawer = renderer;
       shade();
-      if (streaming) { streaming.start(done); return; }
+      // Without the pictures, the drawn shapes stand in.
+      const ready = grove(renderer).catch(() => {});
+      if (streaming) { void ready.then(() => { if (!gone) streaming.start(done); }); return; }
       const forest = fetch(`${base}/trees.bin`).then((r) => { if (!r.ok) throw new Error(`Trees: ${r.status}`); return r.arrayBuffer(); });
       const grow = async (list: ArrayBuffer) => {
+        await ready;
         if (gone) return;
         // Warsaw has 178,000 trees, and planting them all at once froze a slow phone for 0.3 s.
         const all = new Int16Array(list);
@@ -347,6 +369,8 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
       if (photos && loaded) ready.value += (1 - ready.value) * step;
       if (grown) trees.value += (1 - trees.value) * step;
     },
+    /** How many trees are drawn with all their leaves. */
+    treeStatus: () => kit?.status() ?? null,
     /** `worn` is for a headset, which draws everything twice: trees turn simple closer by, because they are most of what a street draws. */
     follow(eye: THREE.Vector3, target = eye, distance = 0, worn = 0) {
       const [full, most, shade] = worn ? [180, worn * 0.6, 450] : small ? [700, 3000, 1500] : [1300, 5200, 3000];
@@ -358,9 +382,11 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
         for (const m of c.far) { m.geometry.setDrawRange(0, worn ? Infinity : m.userData.crown); m.visible = !close && away < most; }
         for (const m of c.shadow) m.visible = away < shade;
       }
+      kit?.follow(eye, most, shade, worn > 0);
     },
     dispose() {
       gone = true;
+      kit?.dispose();
       streaming?.dispose();
       closer?.dispose();
       for (const o of owned) o.dispose();
