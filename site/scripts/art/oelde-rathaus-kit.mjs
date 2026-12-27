@@ -37,6 +37,9 @@ export function frame(x, y, turn) {
 
 // ---- Drawing ----
 
+/** The top and the sides of a standing seam, which catch more and less light than the sheets between them. */
+const fold = (look) => [1.42, 0.62].map((k) => ({ kind: 4, color: tone(look.flat, k) }));
+
 /**
  * The tools for one model `m` from oelde-park-kit.mjs. A look is { kind, color, picture, size, flat, under }: the surface, its color, the number of its picture, how many meters one copy covers, and the color and surface that stand in for it from far away.
  * With `phone` or `light`, small parts are left out by whoever draws.
@@ -79,7 +82,7 @@ export function pen(m, { phone = false, light = false } = {}) {
         const side = (l, c, uv) => quad(l, c, { tint, uv: uv.map(([u, z]) => spotOn(l, u, z)) });
         if (!skip.includes("l")) side(end, [at(u0, d0, z0), at(u0, d1, z0), at(u0, d1, z1), at(u0, d0, z1)], [[d0, z0], [d1, z0], [d1, z1], [d0, z1]]);
         if (!skip.includes("r")) side(end, [at(u1, d1, z0), at(u1, d0, z0), at(u1, d0, z1), at(u1, d1, z1)], [[d1, z0], [d0, z0], [d0, z1], [d1, z1]].map(([v, z]) => [u1 - v, z]));
-        if (!skip.includes("t")) side(end, [at(u0, d1, z1), at(u1, d1, z1), at(u1, d0, z1), at(u0, d0, z1)], [[u0, d1], [u1, d1], [u1, d0], [u0, d0]]);
+        if (!skip.includes("t")) quad(end, [at(u0, d1, z1), at(u1, d1, z1), at(u1, d0, z1), at(u0, d0, z1)], { tint: end.worn ?? tint, uv: [[u0, d1], [u1, d1], [u1, d0], [u0, d0]].map(([u, z]) => spotOn(end, u, z)) });
         if (!skip.includes("b")) side(end, [at(u0, d0, z0), at(u1, d0, z0), at(u1, d1, z0), at(u0, d1, z0)], [[u0, d0], [u1, d0], [u1, d1], [u0, d1]]);
       },
       /** The four sides of an opening, from the wall back to `deep` meters behind it. */
@@ -119,8 +122,34 @@ export function pen(m, { phone = false, light = false } = {}) {
           }
           if (cap && !light) { const e = [[a, H(a) - cap], [b, H(b) - cap], [b, H(b)], [a, H(a)]]; quad(look, e.map(([u, z]) => at(u, d + 0.022, z)), { uv: e.map(([u, z]) => own(u, z)), tint: tone("#ffffff", min(1, k * 1.02)) }); quad(look, [at(a, d, H(a) - cap), at(b, d, H(b) - cap), at(b, d + 0.022, H(b) - cap), at(a, d + 0.022, H(a) - cap)], { uv: [[0, 0], [w, 0], [w, 0.02], [0, 0.02]].map((v) => spotOn(look, ...v)), tint: "#555b57" }); }
         }
-        if (!light) for (let i = 0; i <= n; i++) { const u = u0 + i * w, [a, b] = [u - thin, u + thin], p = [[a, L(u)], [b, L(u)], [b, H(u)], [a, H(u)]], e = d + proud, o = { tint: "#dfe4df" }; quad(look, p.map(([v, z]) => at(v, e, z)), { ...o, uv: p.map(([v, z]) => uv(v, z)) }); for (const [v, g] of [[a, 1], [b, -1]]) { const r = [at(v, d, L(u)), at(v, e, L(u)), at(v, e, H(u)), at(v, d, H(u))], t = [[0, L(u)], [proud, L(u)], [proud, H(u)], [0, H(u)]].map(([x, z]) => uv(x, z)); quad(look, g > 0 ? r : [r[1], r[0], r[3], r[2]], { tint: "#aab0ab", uv: g > 0 ? t : [t[1], t[0], t[3], t[2]] }); } }
+        if (!light) for (let i = 0; i <= n; i++) { const u = u0 + i * w, [a, b] = [u - thin, u + thin], [top, side] = fold(look), p = [[a, L(u)], [b, L(u)], [b, H(u)], [a, H(u)]], e = d + proud; quad(top, p.map(([v, z]) => at(v, e, z))); for (const [v, g] of [[a, 1], [b, -1]]) { const r = [at(v, d, L(u)), at(v, e, L(u)), at(v, e, H(u)), at(v, d, H(u))]; quad(side, g > 0 ? r : [r[1], r[0], r[3], r[2]]); } }
       },
+      /** A small roof of sheet metal along the wall, from the height `z1` at depth `d1` down and out to `z0` at `d0`, with a folded edge below. */
+      apron(look, u0, u1, z0, z1, d0, d1, { pitch = 0.535, lip = 0.07, seed = 3 } = {}) {
+        const c = chances(seed), n = max(1, round((u1 - u0) / pitch)), w = (u1 - u0) / n, long = hypot(z1 - z0, d0 - d1), face = [d0 - d1, z1 - z0], P = (u, t, k = 0) => at(u, d1 + (d0 - d1) * t + (face[1] / long) * k, z1 + (z0 - z1) * t + (face[0] / long) * k);
+        for (let i = 0; i < n; i++) { const [a, b] = [u0 + i * w, u0 + (i + 1) * w], tint = tone("#ffffff", 0.86 + c() * 0.14); quad(look, [P(a, 1), P(b, 1), P(b, 0), P(a, 0)], { tint, uv: [[a, 0], [b, 0], [b, long], [a, long]].map((v) => spotOn(look, ...v, i * 0.7)) }); f.pane(look, a, b, z0 - lip, z0, d0, { tint: tone(tint, 0.92) }); }
+        if (!plain) for (let i = 0; i <= n; i++) { const u = min(u1 - 0.012, max(u0 + 0.012, u0 + i * w)), e = 0.012, k = 0.03, [top, side] = fold(look); quad(top, [P(u - e, 1, k), P(u + e, 1, k), P(u + e, 0, k), P(u - e, 0, k)]); for (const g of [-1, 1]) { const q = [P(u + g * e, 1), P(u + g * e, 1, k), P(u + g * e, 0, k), P(u + g * e, 0)]; quad(side, g < 0 ? q.reverse() : q); } }
+        quad(look, [at(u0, d1, z0 - lip), at(u1, d1, z0 - lip), at(u1, d0, z0 - lip), at(u0, d0, z0 - lip)], { tint: "#8b918c", uv: [[u0, 0], [u1, 0], [u1, 0.3], [u0, 0.3]].map((v) => spotOn(look, ...v)) });
+        for (const [u, g] of [[u0, 1], [u1, -1]]) { const q = [at(u, d1, z0 - lip), at(u, d0, z0 - lip), at(u, d0, z0), at(u, d1, z1)]; quad(look, g > 0 ? q : q.reverse(), { tint: "#c9cec9", uv: [[0, 0], [0.3, 0], [0.3, 0.1], [0, 0.4]].map((v) => spotOn(look, ...v)) }); }
+      },
+      /** A ring of four bars around an opening, `wide` across, from depth `d0` to `d1`. */
+      ring(look, u0, u1, z0, z1, wide, d0, d1, o) { for (const [a, b, c, e, skip] of [[u0, u0 + wide, z0, z1, "ltb"], [u1 - wide, u1, z0, z1, "rtb"], [u0 + wide, u1 - wide, z0, z0 + wide, "lrb"], [u0 + wide, u1 - wide, z1 - wide, z1, "lrt"]]) f.box(look, a, b, c, e, d0, d1, { skip, ...o }); },
+      /**
+       * A molding along a path of [u, z] on the wall, such as a cornice, a sill or the edge of a gable. `profile` is a list of [up, out]: how far each edge lies to the left of the path and how far it stands out.
+       * `ends` closes both ends, `round` shades a path that is a curve, and what looks up gets the look's own `worn` tint.
+       */
+      sweep(look, path, profile, { ends = true, round = false, tint, closed = false } = {}) {
+        const dirs = path.map((p, i) => { const q = path[i + 1] ?? (closed ? path[0] : undefined); return q && unit([q[0] - p[0], q[1] - p[1]]); }), n = path.length, side = ([x, y]) => [-y, x], o = at(0, 0, 0), way = (u, d, z) => sub(at(u, d, z), o);
+        const miter = path.map((_, i) => { const a = dirs[i - 1] ?? (closed ? dirs[n - 1] : dirs[i]), b = dirs[i] ?? a, [p, q] = [side(a), side(b)], m = unit([p[0] + q[0], p[1] + q[1]]); return m.map((v) => v / max(0.3, m[0] * p[0] + m[1] * p[1])); });
+        const P = (i, [k, d]) => at(path[i][0] + miter[i][0] * k, d, path[i][1] + miter[i][1] * k);
+        for (let i = 0; i < (closed ? n : n - 1); i++) for (let j = 0; j + 1 < profile.length; j++) {
+          const k = (i + 1) % n, [a, b] = [profile[j], profile[j + 1]], l = hypot(b[0] - a[0], b[1] - a[1]) || 1, [up, out] = [(a[1] - b[1]) / l, (b[0] - a[0]) / l], N = (m) => { const s = round ? unit(m) : side(dirs[i]); return way(s[0] * up, out, s[1] * up); }, far = hypot(path[k][0] - path[i][0], path[k][1] - path[i][1]);
+          quad(look, [P(i, a), P(k, a), P(k, b), P(i, b)], { tint: up > 0.8 && dirs[i][0] > 0.6 ? look.worn ?? tint : tint, normals: [N(miter[i]), N(miter[k]), N(miter[k]), N(miter[i])], uv: [[0, 0], [far, 0], [far, l], [0, l]].map(([x, y]) => spotOn(look, x + path[i][0], y + path[i][1])) });
+        }
+        if (ends && !closed) for (const [i, first] of [[0, true], [n - 1, false]]) for (const t of ShapeUtils.triangulateShape(profile.map((p) => new Vector2(...p)), [])) { const c = t.map((j) => P(i, profile[j])); tri(look, first ? c : [c[0], c[2], c[1]], { tint, uv: t.map((j) => spotOn(look, profile[j][1], path[i][1] + profile[j][0])) }); }
+      },
+      /** A round boss that stands out from the wall, turned around the spot [u, z]: a list of [radius, out] from the rim to the middle. */
+      boss(look, [u, z], list, { sides = phone ? 10 : 20, petals = 0 } = {}) { for (let i = 0; i + 1 < list.length; i++) for (let k = 0; k < sides; k++) { const p = (j, n) => { const a = (n / sides) * 2 * PI, [r, d] = list[j]; return at(u + r * cos(a), d - (petals && r > 0 && n % (sides / petals) === 0 ? 0.018 : 0), z + r * sin(a)); }; quad(look, [p(i, k), p(i, k + 1), p(i + 1, k + 1), p(i + 1, k)]); } },
       /** The word Rathaus as solid letters, `high` from the foot of the R to its top. */
       word(look, u, z, high, d0, d1, edge) { let x = u; const k = high / 689; for (const [set, c] of [..."Rathaus"].map((c, i) => [i < 3 ? "bold" : "plain", c])) { const { wide, rings } = LETTERS[set][c], r = rings.map((ring) => ring.map(([a, b]) => [x + a * k, z + b * k])); f.solid(look, r[0], d0, d1, { holes: r.slice(1), edge }); x += wide * k * (set === "bold" ? 0.97 : 0.95); } return x; },
     };
@@ -140,7 +169,7 @@ export function pen(m, { phone = false, light = false } = {}) {
         const edge = r.filter((p) => abs(across(p) - end) < 1e-6).sort((p, q) => forward(p) - forward(q));
         if (edge.length > 1 && !(phone && proud < 0.03)) {
           const [p, q] = [edge[0], edge.at(-1)], e = 0.014, P = (o, k, z) => F([o[0] + ay * k, o[1] - ax * k, H(...o) + z]);
-          for (const [k0, z0, k1, z1, shade] of [[-e, 0, -e, proud, "#c4cac5"], [-e, proud, e, proud, "#f4f7f4"], [e, proud, e, 0, "#c4cac5"]]) quad(look, [P(p, k0, z0), P(q, k0, z0), P(q, k1, z1), P(p, k1, z1)].reverse(), { tint: shade, uv: [uv(p), uv(q), uv(q), uv(p)].reverse() });
+          for (const [k0, z0, k1, z1, own] of [[-e, 0, -e, proud, 1], [-e, proud, e, proud, 0], [e, proud, e, 0, 1]]) quad(fold(look)[own], [P(p, k0, z0), P(q, k0, z0), P(q, k1, z1), P(p, k1, z1)].reverse());
         }
       }
     } else if (step && !plain) for (const s1 of strips(ring, step, across)) for (const s2 of s1.ring.length > 2 ? strips(s1.ring, step, forward) : []) { if (s2.ring.length > 2) show(s2.ring, tint); }
@@ -199,7 +228,7 @@ export const copper = ({ base, light, dark, drips = 1, k = 5 }) => painted(512, 
 });
 /** Boards beside each other with a groove between them. They run down the picture. */
 export const boards = ({ colors, n = 8, k = 9, groove = 0.06 }) => relief(512, 512, (u, v) => {
-  const x = u * n, i = floor(x), f = x - i, own = hash(i, 3, k), y = v + own, end = min(abs(y - floor(y) - 0.5), 1), wave = u + cloud(u, v, 3, k + i, 2) * 0.02, grain = cloud(wave, (y % 1) * 0.1, 64, k, 3), wide = cloud(wave, (y % 1) * 0.2, 12, k + 4, 3), knot = smooth(0.8, 0.9, cloud(u, v * 0.6, 16, k + 21, 2)), edge = min(f, 1 - f), face = smooth(groove * 0.5, groove, edge) * (own < 0.4 && end < 0.004 ? 0.2 : 1);
+  const x = u * n, i = floor(x), f = x - i, own = hash(i, 3, k), y = v + own, end = min(abs(y - floor(y) - 0.5), 1), wave = u + cloud(u, v, 3, k + i, 2) * 0.02, grain = cloud(wave, (y % 1) * 0.1, 64, k, 3), wide = cloud(wave, (y % 1) * 0.2, 12, k + 4, 3), knot = smooth(0.8, 0.9, cloud(u, v * 0.6, 16, k + 21, 2)), edge = min(f, 1 - f), face = smooth(groove * 0.5, groove, edge) * (own < 0.4 && end < 0.002 ? 0.45 : 1);
   return [...mix([22, 15, 11], mix(mix(rgb(colors[0]), rgb(colors[1]), own * 0.7 + wide * 0.6 - 0.15), rgb(colors[2]), (grain - 0.6) * 4 + knot).map((c) => c * (0.88 + own * 0.2) + (grain - 0.5) * 38), face), face * (0.8 + (grain - 0.5) * 0.2)];
 });
 /**
@@ -220,6 +249,13 @@ export const pavers = ({ colors, joint, across, rows, shift = 0.5, w = 512, h = 
   const y = v * rows, r = floor(y), x = u * across + (r % 2) * shift, i = floor(x) % across, fx = x - floor(x), fy = y - r, ratio = (w / across) / (h / rows), edge = min(min(fx, 1 - fx) * ratio, min(fy, 1 - fy)), face = smooth(gap * 0.5, gap * 1.6, edge), own = hash(i, r, k), grain = fine(u, v) - 0.5;
   return [...mix(rgb(joint).map((c) => c + grain * 30), rgb(colors[floor(own * colors.length)]).map((c) => c * (0.9 + hash(i, r, k + 3) * 0.2) + grain * 30), face), face * 0.6 + grain * 0.1 + 0.1];
 }); };
+/** Smooth sandstone, with a fine grain and faint beds. */
+export const sandstone = ({ base, k = 33 }) => { const fine = grid(256, (u, v) => cloud(u, v, 110, k, 2)), beds = grid(128, (u, v) => cloud(u, v, 3, k + 3, 3)), [r, g, b] = rgb(base); return relief(512, 512, (u, v) => { const grain = fine(u, v) - 0.5, bed = beds(u, (v * 6) % 1) - 0.5, wide = beds(u, v) - 0.5, e = 1 + grain * 0.16 + bed * 0.05 + wide * 0.09, spot = smooth(0.76, 0.86, fine(v, u)) * 0.2; return [r * e, g * (e - 0.004), b * (e - wide * 0.05) - spot * 20, 0.6 + grain * 0.16 - spot * 0.6]; }); };
+/** Roof tiles with a round fold, `across` tiles wide and `rows` rows high. */
+export const pantiles = ({ tones, across = 8, rows = 6, k = 11 }) => { const fine = grid(256, (u, v) => cloud(u, v, 60, k, 2)), wide = grid(128, (u, v) => cloud(u, v, 5, k + 4, 3)); return relief(640, 640, (u, v) => {
+  const x = u * across, y = v * rows, i = floor(x), j = floor(y), f = x - i, g = y - j, own = hash(i, j, k), hump = f < 0.62 ? sin((f / 0.62) * PI) * 0.8 : 0.12 * sin(((f - 0.62) / 0.38) * PI), edge = smooth(0, 0.1, g) * smooth(0, 0.05, f), c = rgb(tones[floor(own * tones.length)]), grain = fine(u, v) - 0.5;
+  return [...c.map((e) => e * (0.55 + 0.45 * edge) * (0.82 + 0.3 * hump) * (0.96 + hash(i, j, k + 2) * 0.08) + grain * 22 + (wide(u, v) - 0.5) * 26), 0.15 + hump * 0.6 + g * 0.2];
+}); };
 /** The lowered slats of an outside blind, `n` of them in one copy, with their two tapes. */
 export const slats = ({ color, n = 8 }) => relief(256, 256, (u, v) => { const f = (v * n) % 1, tape = min(abs(u - 0.18), abs(u - 0.82)) < 0.006, c = rgb(color).map((e) => e * (f < 0.1 ? 0.25 : 0.66 + 0.5 * sin(min(1, (f - 0.1) / 0.9) * PI * 0.72))); return [...(tape ? [205, 205, 200] : c), f < 0.1 ? 0 : 0.35 + 0.65 * sin(((f - 0.1) / 0.9) * PI)]; });
 /** Leaves of a bush or a hedge without gaps, with relief. */
@@ -232,7 +268,7 @@ export const folds = (light, shade, n = 9) => painted(512, 512, (u, v) => { cons
 const plant = (x, y, s, c = "#5d7f3a") => Array.from({ length: 9 }, (_, i) => { const a = -1.25 + i * 0.31, l = s * (0.7 + 0.3 * sin(i * 2.4)); return `<path d="M${x} ${y}q${(sin(a) * l * 0.4).toFixed(1)} ${(-l * 0.8).toFixed(1)} ${(sin(a) * l).toFixed(1)} ${(-cos(a) * l).toFixed(1)}" stroke="${i % 3 ? c : "#88a855"}" stroke-width="${s * 0.09}" fill="none" stroke-linecap="round"/>`; }).join("") + `<path d="M${x - s * 0.24} ${y}h${s * 0.48}l${-s * 0.07} ${s * 0.36}h${-s * 0.34}z" fill="#c9c2b4"/>`;
 export const rooms = () => {
   const one = (i) => {
-    const x = (i % 4) * 256, y = floor(i / 4) * 256, at = (g) => `<g transform="translate(${x} ${y})"><clipPath id="c${i}"><rect width="256" height="256"/></clipPath><g clip-path="url(#c${i})">${g}</g></g>`, back = `<rect width="256" height="256" fill="url(#room)"/>`, lamps = [40, 78].map((q) => `<path d="M${60 - q * 0.3} ${q * 0.8}h${136 + q * 0.6}" stroke="#e8e6da" stroke-width="${q * 0.07}" opacity=".75"/>`).join(""), sky = `<path d="M0 0h256v70q-40 26-80 10q-46-20-90 6t-86 0z" fill="#8fa6b8" opacity=".34"/><path d="M150 0h70l-120 256h-70z" fill="#fff" opacity=".06"/>`;
+    const x = (i % 4) * 256, y = floor(i / 4) * 256, at = (g) => `<g transform="translate(${x} ${y})"><clipPath id="c${i}"><rect width="256" height="256"/></clipPath><g clip-path="url(#c${i})">${g}</g></g>`, back = `<rect width="256" height="256" fill="url(#room)"/>`, lamps = [40, 78].map((q) => `<path d="M${60 - q * 0.3} ${q * 0.8}h${136 + q * 0.6}" stroke="#e8e6da" stroke-width="${q * 0.07}" opacity=".75"/>`).join(""), c = chances(300 + i * 71), sky = `<rect width="256" height="256" fill="url(#air)"/><g filter="url(#soft)" opacity=".5">${Array.from({ length: 26 }, () => `<circle cx="${(c() * 280 - 12).toFixed(0)}" cy="${(96 + (c() - 0.5) * 70).toFixed(0)}" r="${(12 + c() * 24).toFixed(0)}" fill="${c() < 0.5 ? "#26312a" : "#39453a"}"/>`).join("")}</g><path d="M${120 + i * 9} 0h34l-90 256h-34z" fill="#fff" opacity=".035"/>`;
     const things = [
       `${lamps}<rect x="150" y="70" width="86" height="150" fill="#6d6357"/>${[96, 124, 152, 180].map((q) => `<path d="M150 ${q}h86" stroke="#3b342d" stroke-width="3"/><path d="M156 ${q - 11}h${30 + (q % 40)}" stroke="#a8493c" stroke-width="15" stroke-dasharray="6 2 9 2 5 3" opacity=".8"/>`).join("")}${plant(56, 226, 60)}`,
       `${lamps}<rect x="26" y="150" width="92" height="62" rx="3" fill="#15181a"/><rect x="31" y="155" width="82" height="50" fill="#33424c"/><path d="M70 212v24M40 238h60" stroke="#15181a" stroke-width="7"/>${plant(196, 232, 46)}`,
@@ -245,7 +281,7 @@ export const rooms = () => {
     ][i];
     return at(back + things + sky + `<path d="M0 252h256" stroke="#0c0e0f" stroke-width="8" opacity=".5"/>`);
   };
-  return fromSvg(1024, 512, `<defs><linearGradient id="room" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#46504f"/><stop offset=".45" stop-color="#2c3233"/><stop offset="1" stop-color="#1d2122"/></linearGradient></defs>${Array.from({ length: 8 }, (_, i) => one(i)).join("")}`);
+  return fromSvg(1024, 512, `<defs><filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="8"/></filter><linearGradient id="air" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a9bccb" stop-opacity=".42"/><stop offset=".45" stop-color="#8fa3b2" stop-opacity=".2"/><stop offset="1" stop-color="#5c6a70" stop-opacity=".04"/></linearGradient><linearGradient id="room" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#46504f"/><stop offset=".45" stop-color="#2c3233"/><stop offset="1" stop-color="#1d2122"/></linearGradient></defs>${Array.from({ length: 8 }, (_, i) => one(i)).join("")}`);
 };
 /** The part of `rooms` that shows room `i`. */
 export const room = (i) => { const x = (i % 4) / 4, y = floor((i % 8) / 4) / 2; return [x + 0.003, y + 0.005, x + 0.247, y + 0.495]; };

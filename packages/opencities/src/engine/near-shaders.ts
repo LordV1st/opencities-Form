@@ -74,7 +74,7 @@ export const nearFragment = /* glsl */ `
           n = normalize(mix(n, bent, close));
         }
         rough = 0.9;
-        if (vKind == 13) { rough = 0.55; shine = 0.16; }
+        if (vKind == 13) { rough = 0.6; shine = 0.09; }
         if (wall) paint *= 1.0 - 0.07 * smoothstep(0.5, 0.9, noise(vNear * vec3(1.1, 0.1, 1.1)));
         paint *= (0.94 + 0.12 * noise(vNear * 0.35)) * mix(vec3(0.9, 0.88, 0.85), vec3(1.0), smoothstep(0.05, 0.5, open));
       }
