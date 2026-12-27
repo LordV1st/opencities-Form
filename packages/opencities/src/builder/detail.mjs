@@ -95,8 +95,8 @@ export function split(m, long = 5) {
   }
 }
 
-/** How much of the sky each corner sees, from 96 sides. This is the soft shade under ledges and between columns. */
-function openness({ corners, triangles, low, high, step }) {
+/** How much of the sky each corner sees, from 96 sides. This is the soft shade under ledges and between columns. `airy` holds the pictures that light falls through. */
+function openness({ corners, triangles, low, high, step }, airy) {
   const side = 1400, mid = low.map((v, j) => (v + high[j]) / 2), radius = length(high.map((v, j) => v - low[j])) / 2 + 1, cell = (2 * radius) / side, n = corners.length;
   const at = new Float32Array(n * 3), eye = new Float32Array(n * 3), middle = new Float32Array(n * 4), open = new Float32Array(n), all = new Float32Array(n), depth = new Float32Array(side * side), px = new Float32Array(n), py = new Float32Array(n), pz = new Float32Array(n);
   corners.forEach((c, i) => { for (const j of [0, 1, 2]) at[i * 3 + j] = c.q[j] * step + low[j] - mid[j]; });
@@ -112,6 +112,7 @@ function openness({ corners, triangles, low, high, step }) {
     depth.fill(-Infinity);
     for (let i = 0; i < n; i++) { px[i] = (along(at, i, a) + radius) / cell; py[i] = (along(at, i, b) + radius) / cell; pz[i] = along(at, i, dir); }
     for (let i = 0; i < triangles.length; i += 3) {
+      if (corners[triangles[i]].kind >= PICTURE && airy.has(corners[triangles[i]].kind >> 4)) continue;
       const p = triangles[i], q = triangles[i + 1], r = triangles[i + 2], area = (py[q] - py[r]) * (px[p] - px[r]) + (px[r] - px[q]) * (py[p] - py[r]);
       if (Math.abs(area) < 1e-9) continue;
       const x0 = Math.max(0, Math.ceil(Math.min(px[p], px[q], px[r]) - 0.5)), x1 = Math.min(side - 1, Math.floor(Math.max(px[p], px[q], px[r]) - 0.5)), y0 = Math.max(0, Math.ceil(Math.min(py[p], py[q], py[r]) - 0.5)), y1 = Math.min(side - 1, Math.floor(Math.max(py[p], py[q], py[r]) - 0.5));
@@ -134,8 +135,8 @@ function openness({ corners, triangles, low, high, step }) {
 }
 
 /** Writes a shape as changes from one corner to the next, one byte plane at a time, which compresses well. near.ts reads it. */
-export function write(m, picture, spots) {
-  const index = new Uint32Array(m.triangles), [to, n] = MeshoptEncoder.reorderMesh(index, true, true), open = openness(m), order = new Array(n), out = [];
+export function write(m, picture, spots, airy = new Set()) {
+  const index = new Uint32Array(m.triangles), [to, n] = MeshoptEncoder.reorderMesh(index, true, true), open = openness(m, airy), order = new Array(n), out = [];
   to.forEach((v, from) => { if (v !== 0xffffffff) order[v] = from; });
   const corners = order.map((i) => m.corners[i]), planes = (list, count = 3) => { for (let k = 0; k < count; k++) out.push(Buffer.from(Uint8Array.from(list, (v) => (v >> (8 * k)) & 255))); };
   let newest = 0;
@@ -194,6 +195,16 @@ function fewer(s, most, error, { colors, crumbs = 0 }) {
 /** Shows pictured triangles in their usual color instead. */
 const unpictured = (s, which) => ({ ...s, color: s.color.map((c, i) => { const t = Math.floor(i / 3); return s.kind[t] >= PICTURE && which(t) ? s.flat[t] : c; }), kind: s.kind.map((k, t) => (k >= PICTURE && which(t) ? s.under[t] : k)) });
 
+/** Pictures with holes, such as wire mesh or a tuft of grass. They don't take the light from what stands behind them. */
+async function airyOf(sheet, spots) {
+  const airy = new Set(), { width, height } = sheet ? await sharp(sheet).metadata() : {};
+  for (const [i, [x, y, w, h]] of spots.entries()) {
+    const part = { left: Math.floor(x * width), top: Math.floor(y * height), width: Math.max(1, Math.floor(w * width)), height: Math.max(1, Math.floor(h * height)) }, { channels } = await sharp(sheet).extract(part).stats();
+    if (channels[3]?.mean < 200) airy.add(i);
+  }
+  return airy;
+}
+
 /** Both close-up files. `sheet` and `spots` come from sheetOf. */
 export async function packNear(s, { sheet, spots }) {
   await Promise.all([M.ready, MeshoptEncoder.ready]);
@@ -203,16 +214,16 @@ export async function packNear(s, { sheet, spots }) {
     const { width } = await sharp(sheet).metadata();
     for (let w = Math.min(width, wide); ; w = Math.round(w * 0.85)) { const made = await sharp(sheet).resize(w).webp({ quality: 80 }).toBuffer(); if (made.length <= most || w < 200) return made; }
   };
-  const whole = weld(s, 0.008);
+  const whole = weld(s, 0.008), airy = await airyOf(sheet, spots);
   let full, error = 0.012;
-  for (; ; error *= 1.7) { const m = split(tidy(whole, error)); if (m.triangles.length / 3 <= MOST || error > 0.3) { full = write(m, await drawn(320 * 1024, 2048), spots); if (full.length <= 1160 * 1024 || error > 0.3) break; } }
+  for (; ; error *= 1.7) { const m = split(tidy(whole, error)); if (m.triangles.length / 3 <= MOST || error > 0.3) { full = write(m, await drawn(320 * 1024, 2048), spots, airy); if (full.length <= 1160 * 1024 || error > 0.3) break; } }
   // Clock faces and signs stay on phones. A texture over a whole building would keep every triangle, so there it becomes a color.
   const often = new Map();
   s.kind.forEach((k, t) => k >= PICTURE && often.set(s.picture[t], (often.get(s.picture[t]) ?? 0) + 1));
   const plain = unpictured(s, (t) => often.get(s.picture[t]) > 2500), picture = await drawn(90 * 1024, 1024);
   // A very ornate one gives up more detail until a phone can take it.
   let small;
-  for (let most = PHONE, error = 0.3; ; most *= 0.75, error *= 1.4) { small = write(split(weld(fewer(plain, most, error, { colors: 60 }), 0.03), 7), picture, spots); if (small.length <= 580 * 1024 || error > 3) break; }
+  for (let most = PHONE, error = 0.3; ; most *= 0.75, error *= 1.4) { small = write(split(weld(fewer(plain, most, error, { colors: 60 }), 0.03), 7), picture, spots, airy); if (small.length <= 580 * 1024 || error > 3) break; }
   return { full, small, faces: facesOf(full), smallFaces: facesOf(small) };
 }
 const facesOf = (file) => { const b = gunzipSync(file); return JSON.parse(b.subarray(4, 4 + b.readUInt32LE(0)).toString()).faces; };

@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { aside } from "./aside.ts";
 import type { Part } from "./parts.ts";
-import { nearFragment, nearVertex } from "./near-shaders.ts";
+import { nearFragment, nearShade, nearVertex } from "./near-shaders.ts";
 
 /** What the city offers a detailed landmark: its light, and a way to put the plain shape away while the detailed one shows. */
 export type Host = { scene: THREE.Scene; small: boolean; skin: { defines: Record<string, number>; uniforms: Record<string, THREE.IUniform> }; swap: (index: number, detailed: boolean) => void; /** Shows a building's sections in place of its simple version, and returns how to put that back. */ sections: (index: number, parts: Part[], known: number) => () => void };
@@ -129,13 +129,15 @@ export function nearby(spots: Spot[], folder: string, host: Host, wake: () => vo
     } finally { if (loading?.stop === stop) loading = null; }
   };
 
+  const shade = new THREE.ShaderMaterial({ vertexShader: nearVertex, fragmentShader: nearShade, side: THREE.DoubleSide, uniforms: { uSheet: { value: null }, uSpots: { value: [] } } });
   /** A sharp shadow of the landmark on itself. It is drawn again only when the sun moves. */
   const cast = (renderer: THREE.WebGLRenderer, spot: Spot, s: Own, sun: THREE.Vector3) => {
-    const ball = spot.box.getBoundingSphere(new THREE.Sphere()), r = ball.radius * 1.03, camera = new THREE.OrthographicCamera(-r, r, r, -r, 1, r * 2 + 2), only = new THREE.Scene(), plain = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+    const ball = spot.box.getBoundingSphere(new THREE.Sphere()), r = ball.radius * 1.03, camera = new THREE.OrthographicCamera(-r, r, r, -r, 1, r * 2 + 2), only = new THREE.Scene(), { uSheet, uSpots } = s.mesh.material.uniforms;
     camera.position.copy(ball.center).addScaledVector(sun, r + 1);
     camera.lookAt(ball.center);
     camera.updateMatrixWorld();
-    const m = new THREE.Mesh(s.mesh.geometry, plain);
+    shade.uniforms.uSheet.value = uSheet.value; shade.uniforms.uSpots.value = uSpots.value;
+    const m = new THREE.Mesh(s.mesh.geometry, shade);
     m.position.copy(s.mesh.position); m.scale.copy(s.mesh.scale); m.frustumCulled = false;
     only.add(m);
     const before = renderer.getRenderTarget();
@@ -143,7 +145,6 @@ export function nearby(spots: Spot[], folder: string, host: Host, wake: () => vo
     renderer.clear();
     aside(renderer, () => renderer.render(only, camera));
     renderer.setRenderTarget(before);
-    plain.dispose();
     s.mesh.material.uniforms.uOwnView.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     s.mesh.material.uniforms.uOwnCell.value = (2 * r) / s.shadow.width;
     s.sun.copy(sun);
@@ -164,6 +165,6 @@ export function nearby(spots: Spot[], folder: string, host: Host, wake: () => vo
       const sun = host.skin.uniforms.uSun.value as THREE.Vector3;
       for (const { spot, own } of shown.values()) if (own && !own.sun.equals(sun)) cast(renderer, spot, own, sun);
     },
-    dispose() { gone = true; loading?.stop.abort(); for (const s of [...shown.values()]) drop(s); },
+    dispose() { gone = true; loading?.stop.abort(); for (const s of [...shown.values()]) drop(s); shade.dispose(); },
   };
 }

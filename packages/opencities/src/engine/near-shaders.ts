@@ -131,3 +131,16 @@ export const nearFragment = /* glsl */ `
     gl_FragColor = vec4(haze(lit, vDist), cover);
   }
 `;
+
+/** The landmark's shadow on itself. Light falls through the holes in a picture, such as between blades of grass or the wires of a fence. */
+export const nearShade = /* glsl */ `
+  uniform sampler2D uSheet; uniform vec4 uSpots[16];
+  varying vec2 vPicture; flat varying int vKind; flat varying int vSpot;
+  void main() {
+    if (vKind >= 10) {
+      vec4 spot = uSpots[vSpot]; vec2 dx = dFdx(vPicture), dy = dFdy(vPicture); float wide = max(1.0, 8.0 * max(length(dx), length(dy)));
+      if (textureGrad(uSheet, spot.xy + fract(vPicture) * spot.zw, dx * spot.zw / wide, dy * spot.zw / wide).a < 0.5) discard;
+    }
+    gl_FragColor = vec4(1.0);
+  }
+`;
