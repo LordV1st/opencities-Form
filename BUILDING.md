@@ -417,7 +417,19 @@ Without counts, every main road gets one car for every 38 meters, at any hour. A
 - **A tap on a counted street** marks the whole stretch that the count holds for, and calls `onStreet` with its numbers. The page decides what to say. A tap on a street with a guess does nothing.
 - **Buses are in the number for the day, but not in the hours,** because they already drive by their timetable.
 - **Only main streets carry cars,** those drawn 9 m wide or more. A count on a narrower street lies on nothing, and the command says so.
-- **Later work on speed,** such as a traffic jam, belongs in `allowed` in `cars.ts`, as one more limit. How many vehicles there are depends only on the place and the hour.
+- **Anything else that slows cars down** belongs in `allowed` in `cars.ts`, as one more limit. Roadworks and jams do it there.
+
+### Roadworks and jams on a motorway
+
+`await city.road({ events })` draws what is reported on a motorway right now, and lets cars heed it. The viewer never asks anybody for news: the page gets them and hands them over, as `eigene-seite/seite/themen/a2.js` does for the A2 near Oelde. `RoadEvent` in `engine/road-events.ts` describes one message: its `kind` (`works`, `jam`, `closed` or `warning`), its `line`, which `lanes` are open from left to right, the `limit`, and the `speed` people really drive. A new list replaces the old one, and an empty one clears the road. Nothing of it is loaded before the first call.
+
+- **Lay a message on the lanes of the map, not on its own line.** Lines from a road authority are 5 to 30 m off, and both directions lie nearly on top of each other. `stretchesOf` follows the line along the routes and takes only those that go the same way, so a jam never lands on the wrong side.
+- **A message that is only planned** gets a pale band and no cones, and cars ignore it.
+- **Cones, signs and the yellow line** follow the German rules for roadworks in their order and distances, but nobody measured them. The signs are drawn by code in `road-signs.ts`. Never copy a picture of one.
+- **Cars merge like people.** They change over one after another before the lane ends, blink, and let someone in. Out of sight they change at once. `road-traffic.ts` holds this without drawing anything, and `road-events.test.mjs` tests it.
+- **A jam needs far more cars than were counted there,** because a count is a flow. About 300 cars (130 on a phone) wait out of sight for one, on a motorway of a place with counts. `fill` lines them up when a jam is first heard of. Later news about the same jam only move its ends, so nobody jumps.
+- **From far away a band shows where it is,** at least a few pixels wide and beside the middle line, so that both directions can be told apart. Close by it fades, and the cones and cars take over.
+- **Check with a made-up message.** Mostly nothing is reported on the few kilometers of a map.
 
 ## Streams and lakes with real beds
 

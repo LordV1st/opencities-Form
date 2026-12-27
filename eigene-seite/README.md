@@ -78,6 +78,7 @@ Was sich laufend ändert, holt nicht der Browser beim Anbieter, sondern ein klei
 | `korrekturen.json` | Was auf der Karte nicht mehr stimmt: `geschlossen` nimmt ein Geschäft aus der Suche und sein Schild aus der Karte, `umbenannt` gibt ihm seinen neuen Namen, `umgezogen` nimmt einem Haus den alten Namen und zeigt in der Suche das neue, `hinweise` zeigt einen Hinweis an einem Gebäude und in der Suche. `korrigieren.mjs` wendet die Datei an. Jeder Eintrag braucht eine Quelle und das Datum. Sagt OpenStreetMap es auch, kann er wieder weg |
 | `seite/suche.js` | Wie die Suche Namen vergleicht |
 | `seite/live.js` | Fragt die Live-Daten ab, solange jemand sie ansieht |
+| `seite/themen/` | Je Thema eine Datei mit Knopf, Tafel und Karten: `charge.js` für die Ladesäulen, `a2.js` für Baustellen und Staus auf der A2 |
 | `live/` | Das Programm bei Cloudflare und seine Quellen, siehe „Live-Daten“ |
 | `seite/ortung.js` | Liest Standort und Kompass des Handys. Beides bleibt auf dem Gerät |
 | `seite/impressum.html`, `datenschutz.html`, `quellen.html` | Die Texte. Angaben in doppelten Klammern füllt `bauen.mjs` |

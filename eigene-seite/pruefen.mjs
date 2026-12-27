@@ -396,6 +396,30 @@ if (what !== "quer") {
   await press("#sun");
   expect(await page.evaluate(() => !window.oelde.solar().on && document.querySelector("#info").hidden), "The solar plants still stand out after their button is off");
 }
+// The A2 with what is really reported now. A phone gets made-up news instead, because mostly nothing is reported so close to Oelde.
+if (what !== "quer") {
+  const made = [
+    { id: "jam", kind: "jam", from: "Herzebrock-Clarholz", to: "Oelde", toward: "Dortmund", long: 2400, since: "2026-12-27T17:41", delay: 14, still: true, line: [[51.82225, 8.182], [51.82043, 8.17568], [51.81866, 8.16931], [51.81685, 8.16298], [51.81516, 8.15657], [51.81358, 8.15008]] },
+    { id: "works", kind: "works", from: "Beckum", to: "Oelde", toward: "Hannover", long: 1600, until: "2027-01-29T20:00", limit: 80, lanes: [true, true, false], free: 2, why: "Fahrbahnerneuerung", line: [[51.80562, 8.12517], [51.80697, 8.13178], [51.80916, 8.13777], [51.81157, 8.14355], [51.81224, 8.14561]] },
+  ];
+  if (what === "handy") await page.route("**/live/a2", (r) => r.fulfill({ json: { at: Date.now(), now: Date.now(), next: 300, keep: 900, failed: false, data: made } }));
+  await press("#a2");
+  await page.waitForFunction(() => !/geladen/.test(document.querySelector("#road p").textContent), null, { timeout: 30_000 }).catch(() => {});
+  const said = await page.textContent("#road p");
+  console.log(`A2: ${said}`);
+  expect(/^(Stand \d|Gerade gibt es keine)/.test(said), "The panel of the A2 doesn't say from when its messages are");
+  if (what === "handy") {
+    await page.waitForFunction(() => document.querySelectorAll("#road li button").length === 2, null, { timeout: 60_000 }).catch(() => wrong.push("The made-up messages on the A2 aren't in its panel"));
+    await shot("a2");
+    await press("#road li button");
+    await wait(8000);
+    await shot("a2-stau");
+    expect(/^Stau, 14 Minuten/.test(await page.textContent("#info h2")), "The view of a jam does not open its card");
+  } else await shot("a2");
+  await press("#a2");
+  await wait(500);
+  expect(await page.evaluate(async () => document.querySelector("#info").hidden && document.querySelector("#road").hidden && !(await window.oelde.road()).length), "The messages of the A2 stay after its button is off");
+}
 await page.evaluate(() => { location.hash = "innenstadt"; });
 await wait(8000);
 await press("#go");
@@ -408,7 +432,7 @@ for (const way of await page.evaluate(() => [...document.querySelectorAll("#ways
   await wait(1500);
   expect(await page.evaluate((w) => document.querySelector("#ways [aria-pressed=true]")?.dataset.way === w, way), `"${way}" doesn't work while someone roams`);
 }
-expect(await page.evaluate(() => ["fields", "wind", "sun", "lines"].every((id) => document.getElementById(id).hidden)), "The buttons of the layers stay while someone roams");
+expect(await page.evaluate(() => ["fields", "wind", "sun", "charge", "lines", "a2"].every((id) => document.getElementById(id).hidden)), "The buttons of the layers stay while someone roams");
 const kept = await page.evaluate(async () => ({ cookies: document.cookie, local: localStorage.length, session: sessionStorage.length, databases: (await indexedDB.databases()).length }));
 expect(!kept.cookies && !kept.local && !kept.session && !kept.databases && !(await context.cookies()).length, `keeps something on the device: ${JSON.stringify(kept)}`);
 await browser.close();
