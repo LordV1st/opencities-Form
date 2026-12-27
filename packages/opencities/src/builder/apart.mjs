@@ -42,9 +42,9 @@ export function groundIn(folder, { hills } = read(folder, "scene.json"), extras 
 export function sceneIn(folder, extras) {
   const scene = read(folder, "scene.json");
   if (!isApart(folder)) return scene;
-  const { center, apart } = read(folder, "place.json"), { hills, drawn } = groundIn(folder, scene, extras), known = (m) => (apart.includes(m.id) ? apart.indexOf(m.id) : numberOf(m.id));
-  const models = all(folder, "models").sort((a, b) => known(a) - known(b)), whole = models.reduce((made, model) => addToScene(made, model, center, drawn), { ...bareOf(scene), ...(hills && { hills }) });
-  return { ...whole, ...(models.length && { models: whole.models.map((m, i) => (known({ id: m.name }) === i ? m : { ...m, number: known({ id: m.name }) })) }) };
+  const { center, apart } = read(folder, "place.json"), { hills, drawn } = groundIn(folder, scene, extras), known = (name) => (apart.includes(name) ? apart.indexOf(name) : numberOf(name));
+  const models = all(folder, "models").sort((a, b) => known(a.id) - known(b.id)), whole = models.reduce((made, model) => addToScene(made, model, center, drawn), { ...bareOf(scene), ...(hills && { hills }) });
+  return { ...whole, ...(models.length && { models: whole.models.map((m, i) => (known(m.name) === i ? m : { ...m, number: known(m.name) })) }) };
 }
 /** Everything that the site needs from a place and that extras add to: `place.json` and the map, and other files that change, by name. */
 export function wholeOf(folder) {

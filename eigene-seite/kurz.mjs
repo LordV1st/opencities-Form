@@ -43,7 +43,7 @@ for (const f of from.slice(1)) { const parcel = unpacked(f), into = `${before}-$
 await build;
 
 const after = join(made, "oelde"), found = differencesOf(before, after), { files, steps, areas, full, notes } = found, [a, b] = files, same = [...b].filter(([f, sum]) => a.get(f) === sum).length + steps.renamed.length;
-say(`${same} von ${b.size} Dateien sind Byte für Byte gleich geblieben. Neu: ${steps.fresh.length}, weg: ${steps.gone.length - steps.renamed.filter(([f]) => !b.has(f)).length}.`);
+say(`${same} von ${b.size} Dateien sind Byte für Byte gleich geblieben. Neu: ${steps.fresh.length}.`);
 for (const s of areas) say(`Geändert um ${s.at.map((v) => v.toFixed(5)).join(", ")}, bis ${Math.max(1, Math.round(s.far))} m weit: ${Object.entries(s.what).map(([k, n]) => `${k} ${n}`).join(", ")}`);
 for (const n of notes) say(n);
 

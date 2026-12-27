@@ -2,6 +2,8 @@
 import { createHash } from "node:crypto";
 import { constants, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { metersFrom } from "../packages/opencities/src/builder/extras.mjs";
+import { boxOf, METERS } from "../packages/opencities/src/builder/geo.mjs";
 
 const PLACE = "places/de/oelde/", hash = (data) => createHash("sha256").update(data).digest("hex");
 /** Every file of a folder with its SHA-256, in the order of `LC_ALL=C sort`. */
@@ -66,7 +68,7 @@ function squaresOf({ across, steps, fine }) {
  */
 export function spotsOf(before, after, changed) {
   const spots = [], anywhere = [], notes = [], load = (folder, f) => (existsSync(join(folder, f)) ? JSON.parse(readFileSync(join(folder, f), "utf8")) : null), both = (f) => [before, after].map((folder) => load(folder, PLACE + f) ?? {});
-  const [was, now] = both("place.json"), { center: [lat0, lon0] } = now, kx = 111320 * Math.cos((lat0 * Math.PI) / 180), meters = ([lat, lon]) => [(lon - lon0) * kx, (lat - lat0) * 111320];
+  const [was, now] = both("place.json"), { center: [lat0, lon0] } = now, meters = metersFrom(now.center);
   const add = (what, points) => { for (const p of points) spots.push({ at: p, what }); };
   const scenes = both("scene.json"), keysOf = (a, b) => [...new Set([...Object.keys(a), ...Object.keys(b)])], same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   /** Where a building of the map is, by its id. */
@@ -83,7 +85,7 @@ export function spotsOf(before, after, changed) {
       for (const k of keysOf(a, b)) {
         if (k === "gone" || same(a[k], b[k])) continue;
         if (HALF[k] !== undefined) add("Haus", either(a[k], b[k]).flatMap((r) => pairs(r.slice(HALF[k])).map((p) => p.map((v) => v / 2))));
-        else if (k === "models") for (const m of either(a[k], b[k])) { const [x, , y] = [0, 1, 2].map((o) => sums(m.corners.filter((_, i) => i % 3 === o))); add("Modell", [[Math.min(...x) / 10, Math.min(...y) / 10], [Math.max(...x) / 10, Math.max(...y) / 10]]); }
+        else if (k === "models") for (const m of either(a[k], b[k])) { const [x, , y] = [0, 1, 2].map((o) => sums(m.corners.filter((_, i) => i % 3 === o))); const [x0, y0, x1, y1] = boxOf(x.map((v, i) => [v / 10, y[i] / 10])); add("Modell", [[x0, y0], [x1, y1]]); }
         else if (k === "hills" && a[k].half === b[k].half && a[k].across === b[k].across && a[k].low === b[k].low) {
           const { half, across } = b[k], cell = (2 * half) / (across - 1), [p, q] = [a[k], b[k]].map(squaresOf);
           add("Boden", [...q].filter(([n, h]) => p.get(n) !== h).map(([n]) => [((n % across) + 0.5) * cell - half, half - (Math.floor(n / across) + 0.5) * cell]));
@@ -126,7 +128,7 @@ export function spotsOf(before, after, changed) {
     const key = name.replace(/(-(small|tight))?\.json$/, ""), house = known.get(key), box = boxes.get(key) ?? (house && [house[0], house[1], house[0], house[1]]);
     if (!box || !spots.some(({ at: [x, y] }) => x > box[0] - 60 && y > box[1] - 60 && x < box[2] + 60 && y < box[3] + 60)) anywhere.push(`squares/${name}`);
   }
-  return { spots, anywhere, notes, place: ([x, y]) => [lat0 + y / 111320, lon0 + x / kx] };
+  return { spots, anywhere, notes, place: ([x, y]) => [lat0 + y / METERS, lon0 + x / (METERS * Math.cos((lat0 * Math.PI) / 180))] };
 }
 /** Spots that lie close together, as one area with its middle and how far it reaches. */
 export function areasOf(spots, apart = 120) {
@@ -141,11 +143,11 @@ export function areasOf(spots, apart = 120) {
 
 /** Everything that is different, and why that would need the full check. */
 export function differencesOf(before, after) {
-  const files = [filesOf(before), filesOf(after)], [a, b] = files, steps = stepsFrom(a, b), moved = new Set(steps.renamed.map(([, f]) => f)), full = [];
+  const files = [filesOf(before), filesOf(after)], [a, b] = files, steps = stepsFrom(a, b), full = [];
   const old = programOf(before, a, b), own = programOf(after, b, a), program = [...[...own].filter(([k]) => !old.has(k)), ...[...old].filter(([k]) => !own.has(k))].map(([, f]) => plain(f));
   if (program.length) full.push(`Das Programm der Seite ist anders: ${[...new Set(program)].join(", ")}`);
   // Squares lie in a folder that is named after all of them, so the same file has a new path after every change.
-  const loose = (f) => plain(f), past = new Map([...a].map(([f, sum]) => [loose(f), [f, sum]])), next = new Map([...b].map(([f, sum]) => [loose(f), [f, sum]]));
+  const [past, next] = files.map((list) => new Map([...list].map(([f, sum]) => [plain(f), [f, sum]])));
   const changed = [...next].filter(([k, [, sum]]) => kindOf(k) === "map" && past.get(k)?.[1] !== sum).map(([, [f]]) => f).concat([...past].filter(([k]) => kindOf(k) === "map" && !next.has(k)).map(([, [f]]) => f));
   const { spots, anywhere, notes, place } = spotsOf(before, after, changed);
   if (anywhere.length) full.push(`Geändert, ohne dass eine Stelle dazu bekannt ist: ${anywhere.slice(0, 12).join(", ")}${anywhere.length > 12 ? ` und ${anywhere.length - 12} weitere` : ""}`);
@@ -153,7 +155,7 @@ export function differencesOf(before, after) {
   if (areas.length > 6) full.push(`${areas.length} Stellen sind zu viele für den kurzen Weg.`);
   for (const s of areas) if (s.far > 300) full.push(`Die Änderung um ${s.at.map((v) => v.toFixed(5))} reicht ${Math.round(s.far)} m weit.`);
   for (const [k, [f, sum]] of next) if (kindOf(f) === "words" && past.get(k)?.[1] !== sum && (!past.has(k) || plain(readFileSync(join(before, past.get(k)[0]), "utf8")) !== plain(readFileSync(join(after, f), "utf8")))) notes.push(`Der Text von ${f} ist anders.`);
-  return { files, steps, moved, areas, full, notes };
+  return { files, steps, areas, full, notes };
 }
 /** Writes a package of changes: new files, what stays under another name, what goes, and the list of all files that the finished version has. */
 export function writeParcel(after, folder, { files: [a, b], steps: { fresh, renamed, gone }, full, areas, notes }, more = {}) {

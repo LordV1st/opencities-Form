@@ -1,7 +1,7 @@
 // Simple versions of detailed buildings that were worked out before. In a place with a hundred detailed houses they take half a minute, so they
 // wait in .cache/light until the building or the viewer's code changes.
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { REVISION } from "three";
@@ -19,6 +19,8 @@ export function keep(parts, make) {
   if (existsSync(file)) return JSON.parse(readFileSync(file, "utf8"));
   const made = make();
   mkdirSync(folder, { recursive: true });
-  writeFileSync(file, JSON.stringify(made));
+  // Under its real name only once it is whole, because several commands can run at once.
+  writeFileSync(`${file}.${process.pid}`, JSON.stringify(made));
+  renameSync(`${file}.${process.pid}`, file);
   return made;
 }
