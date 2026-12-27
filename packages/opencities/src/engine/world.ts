@@ -1,11 +1,12 @@
 import * as THREE from "three";
 import { buildingGeometry, flatGeometry, roadGeometry, type SceneData } from "./build.ts";
 import { compact, letGo } from "./corners.ts";
-import { picture, treeShapes } from "./detail.ts";
+import { treeShapes } from "./detail.ts";
 import { pairs } from "./facades.ts";
 import { tileOf } from "./grid.ts";
 import { type Deck, decksOf, type Ground, paintFlat } from "./hills.ts";
 import { buildLight, type Time } from "./light.ts";
+import { picture } from "./pictures.ts";
 import { skyPictures } from "./sky.ts";
 import { type Part, partGeometry } from "./parts.ts";
 import { treeVariation } from "./scenery-format.mjs";

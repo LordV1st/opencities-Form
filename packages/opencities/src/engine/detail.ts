@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { aside } from "./aside.ts";
 import { type Ground, leanOf } from "./hills.ts";
+import { handOver, picture } from "./pictures.ts";
 import { sceneryStream, type Scenery } from "./scenery.ts";
 import { sharpGround, type SharpGround } from "./sharp-ground.ts";
 import { treeVariation } from "./scenery-format.mjs";
@@ -154,22 +155,7 @@ export function treeShapes(conifers = false) {
   };
 }
 
-/** Loads a photo, unpacked away from the page's own work where the browser can. */
-export async function picture(url: string): Promise<THREE.Texture> {
-  if (!UNPACKS()) return new THREE.TextureLoader().loadAsync(url);
-  const t = new THREE.Texture<ImageBitmap>(await new THREE.ImageBitmapLoader().setOptions({ imageOrientation: "flipY", premultiplyAlpha: "none", colorSpaceConversion: "none" }).loadAsync(url));
-  t.flipY = false;
-  t.needsUpdate = true;
-  return t;
-}
-
 /** Photos, trees and shadows between buildings. The plain city shows first, and this fades in when it arrives. */
-/** Whether pictures can be unpacked away from the page's own work, right side up. Older versions of Safari and Firefox can't turn them. */
-const UNPACKS = () => {
-  const agent = navigator.userAgent, safari = /^((?!chrome|android).)*safari/i.test(agent) ? Number(/Version\/(\d+)/.exec(agent)?.[1] ?? 0) : Infinity, firefox = Number(/Firefox\/(\d+)/.exec(agent)?.[1] ?? Infinity);
-  return typeof createImageBitmap === "function" && safari >= 17 && firefox >= 98;
-};
-
 export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, christmas, first, scenery, sharp: finer, paved, parked, cleared, town = 1, open = 1e5 }: Extras & { town?: number; open?: number }, scene: THREE.Scene, blocks: () => THREE.BufferGeometry[], light: Uniforms, ground: Ground, hilly: boolean, shadowOf: Parameters<typeof treeKit>[0]["shadowOf"], scale: THREE.IUniform<number>, /** The ground with its finest heights and closed over streams, where a place has those. */ fine?: Ground) {
   const blank = new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1);
   blank.needsUpdate = true;
@@ -211,9 +197,7 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
     t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     if (gone || (tiny && sharp.has(name))) return t.dispose();
     if (!tiny) sharp.add(name);
-    renderer.initTexture(t);
-    // The graphics chip has it now, and the unpacked picture is large.
-    if (typeof ImageBitmap === "function" && t.image instanceof ImageBitmap) t.image.close();
+    handOver(renderer, t);
     if (before !== blank) before.dispose();
     owned.push(t);
     uniforms[own].value = t;
@@ -378,6 +362,7 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
     },
     /** Gets the photos again after the graphics chip lost them. */
     again(renderer: THREE.WebGLRenderer, done: () => void) {
+      void kit?.again(renderer).then(done, () => {});
       if (streaming) { streaming.restore(); done(); }
       else if (loaded) { closer?.restore(); void Promise.all(photosFrom(renderer, bands)).then(done, () => {}); }
     },

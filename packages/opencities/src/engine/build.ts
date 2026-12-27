@@ -234,6 +234,8 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
   extras.relief = null;
   if (data.hills?.relief) settle(data.decks ?? [], data.hills.relief.ground);
   const scene = new THREE.Scene();
+  // A scene or a group that works its own place out again makes everything in it do the same, in every frame. So those that never move don't.
+  scene.matrixAutoUpdate = false;
   const time = { value: 0 }, scale = { value: 1 }, ballpark = { value: 0.04 };
   const light = buildLight();
   const storm = { value: 0 }, snow = { value: 0 }, rainy = { value: 0 }, sway = { value: 1 }, breeze = { value: new THREE.Vector2(0.13, 0.08) }, merry = { value: 0 };
@@ -256,6 +258,8 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
   const makeShadow = (vertexShader: string, geometry: THREE.BufferGeometry, fragmentShader = shadowFragment, more: Record<string, THREE.IUniform> = {}) => {
     const shadow = new THREE.Mesh(geometry, new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: { ...light.uniforms, uStorm: storm, uFar, uGrown: { value: 1 }, ...more }, transparent: true, depthWrite: false, side: THREE.DoubleSide, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp }));
     shadow.renderOrder = 6;
+    // Shadows and buildings never move, and there are hundreds of them, so their place isn't worked out again for every frame.
+    shadow.matrixAutoUpdate = false;
     return shadow;
   };
   const shadowOf: Parameters<typeof buildDetail>[6] = (...a) => {
@@ -361,6 +365,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
       if (fresh) fade = paintOf(defines, show);
       const solid = new THREE.Mesh(geometry, fade ?? settled);
       solid.renderOrder = 10;
+      solid.matrixAutoUpdate = false;
       if (model !== undefined) solid.visible = !hidden.has(model);
       const own: Standing = { make, solid, box: geometry.boundingBox!.clone(), model, bytes };
       if (fresh) own.arrival = { show, settled };

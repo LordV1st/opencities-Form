@@ -3,7 +3,7 @@ import { aside } from "./aside.ts";
 import { type Pit, pitWalls, sunk } from "./pit.ts";
 import { CLEARANCE, openings, WALL_HALF, type Tunnel } from "./tunnel.ts";
 import { cornersOf } from "./corners.ts";
-import { picture } from "./detail.ts";
+import { picture } from "./pictures.ts";
 import { type Fine, finerOf } from "./fine.ts";
 import { flat, heightsIn, type Relief } from "./relief.ts";
 import { reliefPatches } from "./relief-patches.ts";
@@ -64,9 +64,11 @@ export function footing(ground: Ground, ring: THREE.Vector2[]) {
 /** How the ground leans around a spot, to the east and to the south, from eight heights on a circle. A ditch or a wall beside the spot hardly tips it over. */
 export function leanOf(ground: Ground, x: number, z: number, reach: number): [number, number] {
   let east = 0, south = 0;
-  for (let i = 0; i < 8; i++) { const c = Math.cos((i * Math.PI) / 4), s = Math.sin((i * Math.PI) / 4), h = ground(x + c * reach, z + s * reach) / (4 * reach); east += h * c; south += h * s; }
+  for (const [c, s] of AROUND) { const h = ground(x + c * reach, z + s * reach) / (4 * reach); east += h * c; south += h * s; }
   return [east, south];
 }
+/** Eight directions, worked out once, because every tree asks for them. */
+const AROUND = Array.from({ length: 8 }, (_, i) => [Math.cos((i * Math.PI) / 4), Math.sin((i * Math.PI) / 4)] as const);
 
 /** Flat layers in the order they are painted. One that is `over` keeps to the land. */
 export type Paint = { geometry: THREE.BufferGeometry; color: string; over?: boolean }[];
