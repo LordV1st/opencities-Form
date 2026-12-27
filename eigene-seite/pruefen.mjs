@@ -372,7 +372,10 @@ const { viewport } = SCREENS[what];
 for (const [width, height] of { handy: [[390, 844], [360, 640], [320, 568]], quer: [[844, 390], [667, 375], [568, 320]] }[what] ?? [[viewport.width, viewport.height]]) {
   await page.setViewportSize({ width, height });
   await wait(300);
-  const covered = await page.evaluate(() => [...document.querySelectorAll("#find input, #tools button, #layers button")].filter((b) => b.getClientRects().length).filter((b) => { const r = b.getBoundingClientRect(); return [[0.1, 0.1], [0.9, 0.1], [0.5, 0.5], [0.1, 0.9], [0.9, 0.9]].some(([x, y]) => { const top = document.elementFromPoint(r.left + r.width * x, r.top + r.height * y); return !b.contains(top) && !top?.closest("#low"); }) || b.scrollWidth > b.clientWidth + 1; }).map((b) => b.id));
+  const covered = await page.evaluate(() => [...document.querySelectorAll("#find input, #tools button, #layers button")].filter((b) => b.getClientRects().length).flatMap((b) => {
+    const r = b.getBoundingClientRect(), over = [[0.1, 0.1], [0.9, 0.1], [0.5, 0.5], [0.1, 0.9], [0.9, 0.9]].map(([x, y]) => document.elementFromPoint(r.left + r.width * x, r.top + r.height * y)).find((top) => !b.contains(top) && !top?.closest("#low"));
+    return over !== undefined ? [`${b.id} (${over ? over.id || over.closest("[id]")?.id || over.tagName : "the edge"} is over it)`] : b.scrollWidth > b.clientWidth + 1 ? [`${b.id} (its words are ${b.scrollWidth - b.clientWidth} pixels too long)`] : [];
+  }));
   expect(!covered.length, `On ${width} × ${height}, something covers or cuts ${covered.join(", ")}`);
 }
 await page.setViewportSize(viewport);
