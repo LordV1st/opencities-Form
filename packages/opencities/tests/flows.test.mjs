@@ -7,6 +7,7 @@ import { checkTraffic } from "../src/check.mjs";
 import { trafficOf } from "../src/engine/cars.ts";
 import { countedOf } from "../src/engine/counted.ts";
 import { flowsOf, partsAt, streetFinder, usualSpeed } from "../src/engine/flows.ts";
+import { stretchesOf } from "../src/engine/road-events.ts";
 import { on, routesOf } from "../src/engine/routes.ts";
 
 // A road from west to east: 600 vehicles an hour by day in its western half, and a third of that in the east. A second one runs north, and nobody counted there.
@@ -59,6 +60,16 @@ test("who isn't there can't be bumped into, and holds nobody up", () => {
   for (const c of t.cars) if (c.seen) assert.ok(c.now > 9, `${c.now}`);
 });
 test("the next picture of the same map keeps who is out", () => { const a = city(), b = city(); a.clock(12 * 3600); b.clock(12 * 3600); a.drive(0.05); for (let k = 0; k < 50; k++) a.drive(0.1); b.resume(a.cars); assert.deepEqual(b.cars.map((c) => [c.at, c.seen]), a.cars.map((c) => [c.at, c.seen])); });
+test("a jam that moves on to another road fills up there too, and the next picture of the map takes that over", () => {
+  const east = [16, 0, -1000, 8000, -1000], west = [16, 8000, -940, 0, -940], more = { further: [east, west], oneWay: new Set([east, west]) }, a = city(file(), more), b = city(file(), more);
+  const jam = (line) => stretchesOf(line, a.routes).map((stretch) => ({ event: { id: "j", kind: "jam", speed: 10, line: [] }, stretch })), stands = ([{ stretch }]) => a.cars.filter((c) => c.seen && c.route === stretch.route && c.at > stretch.from && c.at < stretch.to).length;
+  const first = jam([[1500, -500], [2500, -500]]), then = jam([[2500, -470], [1500, -470]]);
+  assert.notEqual(first[0].stretch.route, then[0].stretch.route);
+  a.drive(0.05);
+  for (const now of [first, then]) { a.heed(now); assert.ok(stands(now) > 100, `${stands(now)} cars stand there`); }
+  b.drive(0.05); b.resume(a.cars);
+  assert.deepEqual(b.cars.map((c) => [c.route, c.at, c.total]), a.cars.map((c) => [c.route, c.at, c.total]));
+});
 test("places without counts keep their even traffic", () => { const t = city(undefined, { flows: undefined }); assert.equal(t.clock(), null); t.drive(0.1); assert.ok(t.cars.length > 50 && t.solid.every((b) => b.y > -900)); });
 test("a tap finds the counted street beside it, and marks all of its stretch", () => {
   const scene = new THREE.Scene(), counted = countedOf({ file: file(), ground: () => 7, scene });

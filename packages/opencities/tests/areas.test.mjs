@@ -7,6 +7,8 @@ const square = (x) => [way(p(x, 0), p(x + 0.01, 0), p(x + 0.01, 0.01)), way(p(x,
 test("a border in pieces becomes one ring, whichever way each piece runs", () => {
   assert.equal(ringsOf(square(0)).length, 1);
   assert.equal(ringsOf(square(0).slice(0, 1)).length, 0, "an open border holds nothing");
+  // A downloaded map ends somewhere, and then some points of a border are missing.
+  assert.equal(ringsOf([way(p(0, 0), null, p(1, 0), p(1, 1), p(0, 0)), way(p(5, 5), null)]).length, 1);
 });
 test("each building goes to the neighborhood around it", () => {
   const borders = [{ tags: { name: "六本木", "name:en": "Roppongi" }, members: square(0) }, { tags: { name: "赤坂" }, members: square(0.01) }], at = new Map([["w1", [500, 500]], ["w2", [1600, 500]], ["w3", [-500, 500]]]);

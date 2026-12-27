@@ -144,6 +144,20 @@ if (what === "laden") {
   expect(await page.evaluate(() => { const c = window.oelde.charging(); return !c.on && !c.chosen && /^Wind/.test(document.querySelector("#title").textContent); }), "The charging stations stay when the wind turbines take their place");
   await wait(7000);
   expect(asked.length === many, "The page goes on asking for live data that nobody sees");
+  // Without a theme, the card of a station asks too, until people go somewhere else in the menu or put the weather away that they opened on top of it.
+  await press("#chips .on button + button");
+  for (const away of [async () => press("#t-mehr"), async () => { await press("#weather"); await wait(500); await press("#close"); }]) {
+    await page.evaluate(() => window.oelde.charging({ choose: "rathaus" }));
+    await wait(2500);
+    const before = asked.length;
+    expect(/^Ladesäule Rathaus/m.test(await card()) && before > many, `Without a theme, a charging station shows ${await card()} after ${before - many} more questions`);
+    await away();
+    await wait(1500);
+    const after = asked.length;
+    await wait(5000);
+    expect(asked.length === after && !(await page.evaluate(() => window.oelde.charging().chosen)), "A charging station stays chosen, or asks for live data, after its card is gone");
+    if (await card()) await press("#close");
+  }
   await finish();
 }
 

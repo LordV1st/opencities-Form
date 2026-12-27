@@ -39,6 +39,8 @@ const draw = (focus) => {
   }
   tell(seen ? stack[0] : null);
 };
+/** Puts other pages in place of the ones that are open. What belongs to a card that goes away is let go on the map. */
+const swap = (pages) => { const old = stack; stack = pages; return () => { for (const page of old) if (!pages.includes(page)) page.gone?.(); }; };
 const keep = () => { const page = stack.at(-1); if (page) page.scroll = $("page").scrollTop; };
 
 export const sheet = {
@@ -46,7 +48,7 @@ export const sheet = {
   start(page, onChange) { home = page; tell = onChange; if (wide.matches) stack = [home]; draw(); },
   get page() { return out || wide.matches ? stack.at(-1) ?? null : null; },
   /** Opens a page of the menu, or one below it with its way back. */
-  open(...pages) { keep(); stack = pages; out = true; draw(true); },
+  open(...pages) { keep(); const free = swap(pages); out = true; draw(true); free(); },
   /** Opens a page on top of the others. A card takes the place of the card before. */
   push(page, focus = false) {
     keep();
@@ -55,10 +57,18 @@ export const sheet = {
     out = true;
     draw(focus);
   },
-  back() { const page = stack.length > 1 ? stack.pop() : null; draw(true); page?.gone?.(); },
-  close() { const page = stack.at(-1); stack = wide.matches ? [home] : []; out = false; draw(); page?.gone?.(); },
+  back() { if (stack.length < 2) return; const free = swap(stack.slice(0, -1)); draw(true); free(); },
+  close() { const free = swap(wide.matches ? [home] : []); out = false; draw(); free(); },
   /** Something on the map is no longer chosen, so its card goes. On a phone the map is free again, and the page below waits. */
-  drop() { if (!stack.at(-1)?.card) return; stack.pop(); out = false; if (wide.matches && !stack.length) stack = [home]; draw(); },
+  drop() {
+    if (!stack.some((p) => p.card)) return;
+    keep();
+    // Below another page, such as the weather, the card only leaves the way back.
+    if (stack.at(-1).card) out = false;
+    stack = stack.filter((p) => !p.card);
+    if (wide.matches && !stack.length) stack = [home];
+    draw();
+  },
   /** Takes a page out, wherever it is. */
   remove(id) { if (!stack.some((p) => p.id === id)) return; stack = stack.filter((p) => p.id !== id); if (wide.matches && !stack.length) stack = [home]; if (!stack.length) out = false; draw(); },
   /** Fills the page anew if it is open. */

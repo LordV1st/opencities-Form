@@ -53,6 +53,14 @@ test("reads jams, full closures and closed ramps", () => {
   assert.equal(eventOf(r).aside, true);
 });
 
+test("one message that says little or nothing doesn't take the others away", (t) => {
+  t.mock.method(console, "warn", () => {});
+  const m = one({ ...works, description: [], impact: { symbols: null } });
+  assert.deepEqual([m.kind, m.why, m.lanes], ["works", undefined, undefined]);
+  assert.ok(titleOf(m) && Array.isArray(factsOf(m)));
+  assert.equal(all([null, { ...works, geometry: { type: "LineString", coordinates: null } }, works]).length, 1);
+});
+
 test("leaves out what is far away, and survives what it doesn't know", () => {
   assert.deepEqual(all([{ ...works, geometry: FAR }, {}, { geometry: { type: "LineString", coordinates: [["a", null]] } }, { geometry: { type: "Point", coordinates: [8.1, 51.8] } }]), []);
   const bare = one({ geometry: HERE });

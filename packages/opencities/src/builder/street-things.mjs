@@ -137,7 +137,7 @@ export function thingsOf({ roads, nodes, homes = [], widths = [], zebras = [], s
   /** How many homes stand around a spot. More of them stand inside a town than outside. */
   const homesAt = (p) => [...homeNear(p, 150)].filter((r) => Math.hypot(r[0][0] - p[0], r[0][1] - p[1]) < 150).length;
   const speedOf = (r, forward) => r.tags[`maxspeed:${forward ? "forward" : "backward"}`] ?? r.tags.maxspeed;
-  const codesOf = (t) => { const own = [t.traffic_sign, t["traffic_sign:2"]].filter(Boolean).join(",").split(/[,;]/).map((c) => c.trim().replace(/^DE:/, "")).filter(Boolean); return own.map((c) => (c === "maxspeed" ? `274-${t.maxspeed}` : c === "city_limit" ? (t.name ? `310|${[t.name, ...(towns[t.name] ?? [])].join("|")}` : "") : c === "386.3" ? `386.3|${t.name ?? ""}` : c)); };
+  const codesOf = (t) => { const own = [t.traffic_sign, t["traffic_sign:2"]].filter(Boolean).join(",").split(/[,;]/).map((c) => c.trim().replace(/^DE:/, "")).filter(Boolean); return own.map((c) => (c === "maxspeed" ? `274-${t.maxspeed}` : c === "city_limit" || c === "310" ? (t.name ? `310|${[t.name, ...(towns[t.name] ?? [])].join("|")}` : "") : c === "386.3" ? `386.3|${t.name ?? ""}` : c)); };
   for (const n of of((t) => t.traffic_sign !== undefined && !/^(give_way|stop)$/.test(t.highway))) {
     const plates = codesOf(n.tags), on = (byNode.get(n.id) ?? []).filter(([r]) => r.cars), said = headingOf(n.tags), town = plates[0]?.startsWith("310");
     if (!on.length) {

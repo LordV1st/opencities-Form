@@ -44,8 +44,8 @@ export function messageOf(raw, here) {
   const [, from, to] = String(raw.title ?? "").match(/\| (.+?) - (.+)$/) ?? [], ramp = aside ? String(raw.subtitle ?? "").match(/A[SKD] (.+?)(?: \(|$)/)?.[1] ?? String(raw.title ?? "").match(/A[SKD] (.+?)(?: FR |$)/)?.[1] : undefined;
   const km = number(/^Länge: ([\d.,]+) km/m), long = Math.round(km ? km * 1000 : longOf(line)), limit = number(/Max\. (\d+) km\/h/);
   // The last line of roadworks says what they are for, between a road and a file number.
-  const why = kind !== "jam" && kind !== "warning" && !notes.length ? lines.at(-1).replace(/^A ?2\s*[-,:]?\s*/, "").replace(/\s*-\s*A[a-z]?[A-Z] ?\d+\s*$/, "").trim() : "";
-  const { lanes, ...rest } = kind === "works" || type === "CLOSURE" ? lanesOf(raw.impact?.symbols) : {};
+  const why = kind !== "jam" && kind !== "warning" && !notes.length ? (lines.at(-1) ?? "").replace(/^A ?2\s*[-,:]?\s*/, "").replace(/\s*-\s*A[a-z]?[A-Z] ?\d+\s*$/, "").trim() : "";
+  const { lanes, ...rest } = kind === "works" || type === "CLOSURE" ? lanesOf(raw.impact?.symbols ?? []) : {};
   const own = {
     id: String(raw.identifier ?? `${raw.title} ${raw.subtitle}`), kind, planned, aside, from, to, toward: toward?.trim(), ramp, km: Math.round(far), long: aside ? undefined : long, since, until: raw.abnormalTrafficType ? undefined : until, times: times.length > 1 ? times.slice(0, 3) : undefined,
     limit, delay, speed, lanes, ...rest, still: said(/Im Stillstand/) || undefined,
@@ -56,8 +56,8 @@ export function messageOf(raw, here) {
   return Object.fromEntries(Object.entries(own).filter(([, v]) => v !== undefined && v !== false && v !== ""));
 }
 
-/** All messages near Oelde, what holds people up first and then by how far away it is. */
-export const messagesOf = (lists, now, here = clock(now)) => lists.flatMap(([name, list]) => { if (!Array.isArray(list?.[name])) throw new Error(`Autobahn: no ${name}`); return list[name]; }).flatMap((raw) => messageOf(raw, here) ?? []).sort((a, b) => Number(Boolean(a.planned)) - Number(Boolean(b.planned)) || a.km - b.km);
+/** All messages near Oelde, what holds people up first and then by how far away it is. One that can't be read is left out, so that the others still show. */
+export const messagesOf = (lists, now, here = clock(now)) => lists.flatMap(([name, list]) => { if (!Array.isArray(list?.[name])) throw new Error(`Autobahn: no ${name}`); return list[name]; }).flatMap((raw) => { try { return messageOf(raw, here) ?? []; } catch (error) { console.warn(`Autobahn: ${error.message}`); return []; } }).sort((a, b) => Number(Boolean(a.planned)) - Number(Boolean(b.planned)) || a.km - b.km);
 
 export const a2 = {
   every: 300, keep: 900, optional: true,

@@ -105,6 +105,7 @@ export async function addWoods(folder, say, { from } = {}) {
   // A place that has grown since needs more of the map.
   const fits = map && map.west <= box[0] && map.north >= box[3] && map.west + map.across * map.step >= box[2] && map.north - map.down * map.step <= box[1];
   if (!fits) {
+    if (known.green && !from) throw new Error("This place has grown since the state's photos of its woods were read, so nobody knows which pines and spruces stand in the new part. Add --from and the folder that npm run ground read.");
     const { kinds, ...cut } = cutWoods(await getBytes(FILE), [box[0] - room, box[1] - room, box[2] + room, box[3] + room]);
     known.map = { ...cut, kinds: kinds.toString("base64") };
   } else say(`Reading the map of the woods that was downloaded before. For a new one, delete ${kept} first.`);

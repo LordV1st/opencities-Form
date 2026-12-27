@@ -192,7 +192,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   let laid: import("./overlay.ts").Area[] | null = null;
   /** The season that the page wants to see on the fields. */
   let grown = season === undefined ? "summer" as const : season;
-  let fields: import("./fields.ts").Fields | null = null, turbines: import("./turbines.ts").Turbines | null = null, solar: import("./solar.ts").Solar | null = null, streets: import("./counted.ts").Counted | null = null, overlay: import("./overlay.ts").Overlay | null = null, trails: import("./trails.ts").Trails | null = null, charging: import("./charging.ts").Charging | null = null, road: import("./road.ts").RoadNews | null = null, roadNews: import("./road-events.ts").RoadEvent[] = [], buses: import("./buses.ts").Buses | null = null, things: import("./street-things.ts").StreetThings | null = null, busInfo: ReturnType<typeof import("./bus-card.ts").busCard> | null = null, /** A bus that the view stays with, until someone moves the map. */ riding = false;
+  let fields: import("./fields.ts").Fields | null = null, turbines: import("./turbines.ts").Turbines | null = null, solar: import("./solar.ts").Solar | null = null, streets: import("./counted.ts").Counted | null = null, overlay: import("./overlay.ts").Overlay | null = null, trails: import("./trails.ts").Trails | null = null, charging: import("./charging.ts").Charging | null = null, road: import("./road.ts").RoadNews | null = null, roadNews: import("./road-events.ts").RoadEvent[] = [], roadPick: string | null = null, buses: import("./buses.ts").Buses | null = null, things: import("./street-things.ts").StreetThings | null = null, busInfo: ReturnType<typeof import("./bus-card.ts").busCard> | null = null, /** A bus that the view stays with, until someone moves the map. */ riding = false;
   /** The spot of the person with the phone, and whether the view stays there and turns with them. */
   let mark: HereMark | null = null, follows = false;
   /** What contributors wrote, with every shape. Only cutting the whole map needs the shapes, and the squares already hold them. */
@@ -591,6 +591,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     // The card of a bus closes, and the view no longer stays with it.
     if (b) busInfo?.close();
     for (const [layer, tell] of [[fields, onField], [turbines, onTurbine], [solar, onSolar], [streets, onStreet], [trails, onTrail], [charging, onCharging], [road, onRoad], [overlay, onArea]] as const) if (layer && layer.chosen !== null) { layer.choose(null); tell?.(null); }
+    roadPick = null;
     wanted = b;
     wantedTapped = tapped;
     const named = b ? tags.find((t) => t.sight === b) ?? null : null;
@@ -1568,7 +1569,9 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     charging(next: { on?: boolean; states?: ReadonlyMap<string, import("./charging.ts").PointState> | null; choose?: string } = {}) { if (!charging) return null; const had = charging.chosen; if (next.on !== undefined) charging.show(next.on); if (next.states !== undefined) charging.hear(next.states); if (had && !charging.chosen) onCharging?.(null); if (next.choose) { letGo(); onCharging?.(charging.choose(next.choose)); } return { on: charging.on, chosen: charging.chosen, all: charging.all(), status: charging.status }; },
     /** Shows roadworks, closed lanes and jams on the motorways, as they are right now, in place of those from before. Cars slow down and change lanes there. `choose` marks one of them. Give an empty list to take all away. It gives those that are on this map. */
     async road(next: { events?: import("./road-events.ts").RoadEvent[]; choose?: string } = {}) {
-      if (next.events) roadNews = next.events;
+      if (next.events) { roadNews = next.events; if (!roadNews.length) roadPick = null; }
+      // What someone chooses while the news still loads waits for it.
+      if (next.choose) { letGo(); roadPick = next.choose; }
       if (next.events && (road || next.events.length)) {
         const { roadOf } = await import("./road.ts");
         // Newer events may have come while this was loading.
@@ -1579,7 +1582,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
         if (had && !road.chosen) onRoad?.(null);
         await told;
       }
-      if (next.choose && road && !gone()) { letGo(); onRoad?.(road.choose(next.choose)); }
+      if (roadPick && road && !gone()) { const id = roadPick; roadPick = null; onRoad?.(road.choose(id)); }
       return road?.all() ?? [];
     },
     /** Shows the ways of these bus lines on the map, by their number, of all lines with true, or none with false. It gives false where there are no buses. */
