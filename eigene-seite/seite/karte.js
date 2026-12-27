@@ -398,7 +398,7 @@ const linked = () => {
   if (v?.length !== 6 || !v.every(Number.isFinite)) return theme ? { i: -1, theme } : null;
   const [lat, lon, facing, distance, rise, lift] = v;
   if (beyond([lat, lon]) > 500) return theme ? { i: -1, theme } : null;
-  return { i: -1, theme, pose: { at: [lat, lon], facing, distance: Math.min(9000, Math.max(40, distance)), rise: Math.min(1.45, Math.max(0.07, rise)), lift: Math.min(80, Math.max(0, lift)) } };
+  return { i: -1, theme, pose: { at: [lat, lon], facing, distance: Math.min(30_000, Math.max(40, distance)), rise: Math.min(1.45, Math.max(0.07, rise)), lift: Math.min(80, Math.max(0, lift)) } };
 };
 /** A theme from a link may still be loading. It opens once it is there. */
 let awaited = null;

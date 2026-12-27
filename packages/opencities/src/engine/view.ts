@@ -209,7 +209,9 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   void prefetched?.catch(() => {});
   const place = await placeAsked, files = place.files ?? folder, tiles = STYLES[place.style]?.tiles;
   // The middle of the view stays over ground with houses. Most maps are a square, so their corners can be visited too.
-  const [west, south, east, north] = place.bounds ?? [-place.reach, -place.reach, place.reach, place.reach], widest = Math.max(east - west, north - south) * (place.bounds ? 1.4 : 0.95);
+  const [west, south, east, north] = place.bounds ?? [-place.reach, -place.reach, place.reach, place.reach], longest = Math.max(east - west, north - south);
+  /** How far away the view may go. A phone held upright shows less from side to side, so it may go farther for a whole city. */
+  let widest = longest * (place.bounds ? 1.4 : 0.95);
   const sightsHere = place.kind === "park" ? get<{ sights: Record<string, Sight> }>("sights.json", { sights: {} }).catch(() => ({ sights: {} })) : { sights: {} };
   // Streams and lakes change the ground that everything stands on, so they are read along with it. Without them, the plain blue shapes stay.
   const waterHere = place.water ? Promise.all([get<import("./water.ts").WaterFile>("water.json"), import("./water.ts")]).then(([file, code]) => ({ file, code })).catch(() => null) : null;
@@ -721,6 +723,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     renderer.setPixelRatio(ratio);
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
+    if (place.bounds) widest = longest * Math.min(1.8, Math.max(1.4, 0.95 / camera.aspect));
     camera.fov = person || vehicle?.frame ? (camera.aspect < 0.8 ? 68 : 55) : fovFor(width, height);
     if (person || vehicle?.frame) camera.clearViewOffset(); else camera.setViewOffset(width, height, 0, -height * 0.1, width, height);
     city.scale.value = (height * ratio) / (2 * Math.tan((camera.fov * Math.PI) / 360));
