@@ -82,7 +82,11 @@
     51.8256,
     8.1443
   ],
-  "reach": 6000,
+  "reach": 9000,
+  "draws": {
+    "core": 6300,
+    "past": 500
+  },
   "population": 30129,
   "populationSource": "https://www.openstreetmap.org/relation/151333",
   "qualifies": "Oelde has about 30,129 people.",
@@ -95,7 +99,7 @@
   "photos": [
     1200,
     2760,
-    6300
+    9450
   ],
   "photoSpots": {
     "near": [
@@ -108,16 +112,16 @@
     ]
   },
   "counts": {
-    "mapped": 21240,
-    "drawn": 21240,
-    "recorded": 20633,
+    "mapped": 23631,
+    "drawn": 23631,
+    "recorded": 22431,
     "floors": 11,
-    "guessed": 596,
-    "sections": 40422,
-    "bridges": 38,
-    "trees": 88332,
-    "mappedTrees": 1297,
-    "surveyed": 527892
+    "guessed": 1189,
+    "sections": 43927,
+    "bridges": 42,
+    "trees": 98816,
+    "mappedTrees": 1429,
+    "surveyed": 488411
   },
   "relief": 74,
   "built": "2026-12-27",

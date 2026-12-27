@@ -111,7 +111,7 @@ async function create(query) {
   // On a wide map, the sharper photos can show the sights instead of whatever lies in the middle.
   const spots = { ...old?.photoSpots };
   for (const k of ["near", "mid"]) if (values[k]) spots[k] = await spot(values[k]);
-  const looked = Object.keys(spots).length ? [...Object.values(spots), ...[old?.view?.at, old?.walk?.at].filter(Boolean)] : [];
+  const looked = Object.keys(spots).length ? [...Object.values(spots), ...[old?.view?.at, old?.walk?.at, ...(old?.sharp ?? [])].filter(Boolean)] : [];
   let rule = qualifies(place);
   // A small town may still be a college town, which only the map can say.
   const maybe = place.kind === "city" && !rule.ok;
@@ -152,7 +152,9 @@ async function create(query) {
   if (forest) map.ground.push(...forest.ways);
   // Summits whose height the map knows, for ground heights that blur them.
   const raise = raisesPeaks(center), peaks = park || raise ? map.ground.filter((e) => e.type === "node" && e.tags?.natural === "peak" && Number(e.tags.ele) > 0).map((e) => ({ lat: e.lat, lon: e.lon, height: Number(e.tags.ele) })) : [];
-  const { hills, relief, survey, flat } = await hillsFor(center, halfOf(reach), stepFor(halfOf(reach), groundStep(center) ?? (mountains ? 20 : 32), draws), { draws,  keep: keepsHills(center), forceFlat: isFlat(center), level: isLevel(center), survey: park && place.code === "us", say, known, peaks, raise, settle: settles(center), tall: needsBare(center) ? tallSpots([...map.buildings, ...map.parts], needsBare(center) === true ? undefined : needsBare(center)) : null, lakes: needsBare(center) || needsCalm(center) ? wideWater(map.ground, center) : [] });
+  // A map that was there before and now reaches further keeps its zero, so every height that others measured from it still fits.
+  const was = existsSync(join(folder, "scene.json")) ? JSON.parse(readFileSync(join(folder, "scene.json"), "utf8")) : null;
+  const { hills, relief, survey, flat } = await hillsFor(center, halfOf(reach), stepFor(halfOf(reach), groundStep(center) ?? (mountains ? 20 : 32), draws), { draws, zero: draws ? was?.hills?.low : undefined,  keep: keepsHills(center), forceFlat: isFlat(center), level: isLevel(center), survey: park && place.code === "us", say, known, peaks, raise, settle: settles(center), tall: needsBare(center) ? tallSpots([...map.buildings, ...map.parts], needsBare(center) === true ? undefined : needsBare(center)) : null, lakes: needsBare(center) || needsCalm(center) ? wideWater(map.ground, center) : [] });
   // Mountains don't stop at the map's edge, so the country around a park, or a city like Rio de Janeiro, is drawn too.
   const beyond = hills && (hasMountains(center) || (park && relief > 250)) ? await beyondFor(center, hills).catch((e) => (say(`The country beyond the map couldn't be read: ${e.message}`), null)) : null;
   // No photo reaches past the city that took it.
@@ -165,7 +167,7 @@ async function create(query) {
   if (!canopy && !aerial?.leaves && greeneryIn(center)) map.greenery = await (await import("../src/builder/greenery.mjs")).greeneryFor(center, halfOf(reach), greeneryIn(center)).catch((e) => (say(`Greenery couldn't be read from the satellite: ${e.message}`), null));
   const fame = await fameOf(sights).catch((e) => (say(`How well known each peak is couldn't be read, so they all count the same: ${e.message}`), Object.fromEntries(sights.map((q) => [q, 2]))));
   // The numbers that buildings had before, so their walls stay the same.
-  if (existsSync(join(folder, "scene.json"))) map.numbers = new Map((JSON.parse(readFileSync(join(folder, "scene.json"), "utf8")).parts ?? []).filter((r) => r[9]).map((r) => [r[9], r[8]]));
+  if (was) map.numbers = new Map((was.parts ?? []).filter((r) => r[9]).map((r) => [r[9], r[8]]));
   // After the official records, which can add names of their own.
   if (old?.private) hidePrivate(map, old.private);
   const { scene, half, facts, trees, counts } = buildScene({ center, reach, kind: place.kind, map, hills, bridges, models, planted: own?.list, dryTrees: own?.whole, measured: own?.measured, canopy, beyond, fame, most, looked, treeline: TREELINE[id], leafy: LOCAL[place.code]?.leafy, home: LOCAL[place.code]?.home, towers: LOCAL[place.code]?.towers, more: records?.houses, share: draws?.share });
