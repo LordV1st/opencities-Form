@@ -62,7 +62,8 @@ Impressum und Datenschutzhinweis sind sorgfältig vorbereitete Entwürfe und kei
 | --- | --- |
 | `seite/index.html`, `karte.js`, `karte.css` | Die Karte mit Suche, Knöpfen, Hilfe und Spaziergang |
 | `seite/ziele.js` | Die Ziele in der Liste und ihr Blickwinkel |
-| `korrekturen.json` | Was auf der Karte nicht mehr stimmt: `geschlossen` nimmt ein Geschäft aus der Suche und sein Schild aus der Karte, `umbenannt` gibt ihm seinen neuen Namen, `umgezogen` nimmt einem Haus den alten Namen und zeigt in der Suche das neue, `hinweise` zeigt einen Hinweis an einem Gebäude und in der Suche. `korrigieren.mjs` wendet die Datei an. Jeder Eintrag braucht eine Quelle und das Datum. Sagt OpenStreetMap es auch, kann er wieder weg |
+| `korrekturen.json` | Was auf der Karte nicht mehr stimmt: `geschlossen` nimmt ein Geschäft aus der Suche und sein Schild aus der Karte, `umbenannt` gibt ihm seinen neuen Namen, `umgezogen` nimmt einem Haus den alten Namen und zeigt in der Suche das neue, `neu` gibt einem nachgebauten Haus, das OpenStreetMap noch nicht kennt, Namen und Anschrift, damit es sich antippen lässt, `hinweise` zeigt einen Hinweis an einem Gebäude und in der Suche. `korrigieren.mjs` wendet die Datei an. Jeder Eintrag braucht eine Quelle und das Datum. Sagt OpenStreetMap es auch, kann er wieder weg |
+| `nachgebaut.mjs` | Sagt nach den Quellen eines Gebäudes, ob es nach Fotos oder nur nach amtlichen Daten und Luftbildern nachgebaut ist. So passen Infokarte und Quellenseite zusammen |
 | `seite/suche.js` | Wie die Suche Namen vergleicht |
 | `seite/ortung.js` | Liest Standort und Kompass des Handys. Beides bleibt auf dem Gerät |
 | `seite/impressum.html`, `datenschutz.html`, `quellen.html` | Die Texte. Angaben in doppelten Klammern füllt `bauen.mjs` |
@@ -70,7 +71,7 @@ Impressum und Datenschutzhinweis sind sorgfältig vorbereitete Entwürfe und kei
 
 ## Grenzen
 
-- Cloudflare Pages nimmt 25 MiB pro Datei und 1.000 Dateien in einer Zip-Datei, mit Wrangler 20.000. Das Paket hat etwa 890.
+- Cloudflare Pages nimmt 25 MiB pro Datei und 1.000 Dateien in einer Zip-Datei, mit Wrangler 20.000. Das Paket hat seit den Schulen und Kitas etwas mehr als 1.000 und geht deshalb nur noch mit Wrangler.
 - Cloudflare empfiehlt für neue Seiten inzwischen „Workers Static Assets“. Pages läuft weiter und ist für eine Zip-Datei der einfachere Weg.
 - Die Busse fahren jeden Tag nach demselben Beispieltag. Das steht in der Hilfe, im Impressum und auf jeder Haltestellenkarte.
 - Der Knopf „Standort“ erscheint nur auf Geräten, die man mit dem Finger bedient, und braucht eine Adresse mit `https`. `_headers` erlaubt die Ortung nur der Seite selbst. iPhones fragen zusätzlich nach „Bewegung und Ausrichtung“, sonst dreht sich die Karte nur beim Gehen.

@@ -10,7 +10,7 @@ const STRUMPF = site(441275.73, 5741096.84, 19.33, 94.3);
 const HOUSE = [[0, 0], [29.7, 0], [29.7, 4.8], [33, 4.8], [33, 19.2], [18.4, 19.2], [18.4, 21.5], [0, 21.5]], TOP = 7.5;
 const PLASTER = [4, "#e9e7e0"], BRICK = [2, "#665a53"], COPING = [5, "#d9dad7"], FRAME = [5, "#3c4347"], PANE = [8, "#41505a"], dull = (c) => [4, c];
 
-function draw(Y, light) {
+function house(Y, light) {
   const { m, flat, zero } = Y, H = (z) => z + zero;
   // The walls: brick around the north-eastern part, plaster on the rest, with a raised edge around the roof.
   m.box(PLASTER, HOUSE.map(flat), H(-1.6), H(TOP - 0.45), { top: [4, "#8b9a62"] });
@@ -39,13 +39,19 @@ function draw(Y, light) {
   const up = (p, z) => [...flat(p), H(z)], deck = (look, x0, y0, x1, y1, z) => m.box(look, rect(x0, y0, x1, y1).map(flat), H(z - 0.1), H(z)); m.box([1, "#b5b1a6"], HOUSE.map(([x, y]) => flat([x + (x > 16 ? -0.45 : 0.45), y + (y > 10 ? -0.45 : 0.45)])), H(TOP - 0.5), H(TOP - 0.42));
   for (const r of [[1.2, 1.2, 28.6, 6], [1.2, 6, 31.8, 18], [1.2, 18, 17.2, 20.3]]) deck(LOOK.grass[0] ? [7, "#7f9152"] : LOOK.grass, ...r, TOP - 0.38); deck(COPING, 7.2, 13, 8.8, 14.6, TOP + 0.05);
   for (const y of [16.2, 14, 11.8, 9.6]) for (const x of [23.6, 15.2]) { const long = 7.7, q = [[x, y - 1.6], [x + long, y - 1.6], [x + long, y], [x, y]], low = TOP - 0.3, high = TOP + 0.35; m.quad([8, "#1d2738"], [up(q[0], low), up(q[1], low), up(q[2], high), up(q[3], high)]); m.quad(LOOK.steel, [up(q[0], low - 0.02), up(q[1], low - 0.02), up(q[2], high - 0.02), up(q[3], high - 0.02)], { out: up([x + 3, y - 1], 90) }); if (!light) { for (let i = 0; i <= 7; i++) { const e = x + i * 1.1, w = 0.02; m.quad(LOOK.steel, [up([e - w, y - 1.6], low + 0.012), up([e + w, y - 1.6], low + 0.012), up([e + w, y], high + 0.012), up([e - w, y], high + 0.012)]); } for (const e of [x + 0.4, x + long / 2, x + long - 0.4]) m.bar(LOOK.steel, flat([e, y - 0.06]), flat([e, y - 0.02]), 0.04, H(TOP - 0.4), H(high - 0.04)); } }
-  // The slide and the sail in the garden can be seen from afar.
-  Y.sail([[23, -2, 2.6], [27.6, -2, 2.8], [27.6, -6.2, 2.6], [23, -6.2, 2.8]], "#ddd6c4", { sag: 0.2 }); Y.hut(31.6, 2.4, 90, 3, 1.9, { tall: 2, top: 2.25, roof: [1, "#8f928f"], wall: LOOK.wood });
   if (light) return;
   { // The name on the brick, between the two floors.
     const a = [...north.at(0.9, 0.05)], b = [...north.at(6.7, 0.05)]; m.board(LOOK.strumpf, a, b, H(3.35), H(4.26));
   }
   for (const u of [0.3, 0.7]) m.bar(LOOK.steel, west.at(12.3 + u, 0.18), west.at(12.34 + u, 0.18), 0.05, H(0.6), H(TOP + 1)); for (let z = 0.8; z < TOP + 0.9; z += 0.3) m.bar(LOOK.steel, west.at(12.6, 0.18), west.at(13.04, 0.18), 0.03, H(z), H(z + 0.03));
+}
+
+/** The grounds, in a model of their own: a tap on the house then means the house, and people can walk among these things but not through the walls. */
+function garden(Y, light) {
+  const { m } = Y;
+  // The sail and the shed can be seen from afar.
+  Y.sail([[23, -2, 2.6], [27.6, -2, 2.8], [27.6, -6.2, 2.6], [23, -6.2, 2.8]], "#ddd6c4", { sag: 0.2 }); Y.hut(31.6, 2.4, 90, 3, 1.9, { tall: 2, top: 2.25, roof: [1, "#8f928f"], wall: LOOK.wood });
+  if (light) return;
   // In front: paving in two tones, hedges, bicycles and the bins behind their wall.
   Y.area(LOOK.setts, [[0, 21.4], [18.4, 21.4], [18.4, 19], [33, 19], [35.4, 19], [35.4, 25.2], [0, 24.4]], 0.03); Y.area(LOOK.pale, rect(17.2, 21.4, 21.4, 25), 0.045); Y.hedge([[1.6, 24.8], [16.4, 25.2]], { wide: 1.2, tall: 0.9 }); Y.hedge([[22.4, 25.4], [26.2, 25.5]], { wide: 1.2, tall: 0.9 }); Y.racks(31.4, 21.6, 0, 5); Y.racks(-1.4, 18.6, 0, 3);
   for (const l of [[[27.2, 23.4], [27.2, 26]], [[30, 23.4], [30, 26]], [[27.2, 23.4], [30, 23.4]]]) Y.row(PLASTER, l, 0.2, 1.4); for (const [i, c] of ["#3a3f42", "#3a3f42", "#2c5f9e"].entries()) Y.box(dull(c), turned(27.9 + i * 0.75, 24.4, 0), [-0.3, -0.4, 0], [0.3, 0.4, 1.1]);
@@ -61,4 +67,5 @@ function draw(Y, light) {
 
 // The laser scan of 2024 saw trees where the house now stands.
 clearTrees(STRUMPF, [[-1.5, -1.5], [34.5, -1.5], [34.5, 21], [19.5, 23], [-1.5, 23]], "the kindergarten stands there now");
-await putYard("kita-langstruempfe", { site: STRUMPF, spot: [16, 4], name: "Kindertagesstätte Die Langstrümpfe", draw, notes: "OpenStreetMap doesn't have the house yet. Its outline is read in the state's aerial photo of March 2026 (Geobasis NRW), and the height of 7.5 m is estimated from its shadow and its two floors. The front, the roof and the round path follow the architects' published draft, so the finished house may differ. The other sides, the fence and the places of the things in the garden are estimates." });
+await putYard("kita-langstruempfe", { site: STRUMPF, spot: [16, 4], name: "Kindertagesstätte Die Langstrümpfe", open: false, draw: house, notes: "OpenStreetMap doesn't have the house yet. Its outline is read in the state's aerial photo of March 2026 (Geobasis NRW), and the height of 7.5 m is estimated from its shadow and its two floors. The front and the roof follow the architects' published draft, so the finished house may differ. The other sides are estimates." });
+await putYard("garten-kita-langstruempfe", { site: STRUMPF, spot: [16, -6], name: "Garten der Kita Die Langstrümpfe", draw: garden, notes: "The round path follows the architects' published draft, and the slide a photo of the opening. The paving in front, the fence and the places of the other things in the garden are estimates. The house has a model of its own." });

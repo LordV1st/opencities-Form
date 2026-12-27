@@ -175,9 +175,9 @@ const holds = (ring, [x, y]) => { let is = false; for (let i = 0, j = ring.lengt
 const clipped = (ring, f) => ring.flatMap((p, i) => { const q = ring[(i + 1) % ring.length], a = f(p), b = f(q), t = a / (a - b); return [...(a >= 0 ? [p] : []), ...(a >= 0 !== b >= 0 ? [p.map((v, j) => v + (q[j] - v) * t)] : [])]; });
 
 /** Puts a yard on the map. `draw(Y, light)` draws it on its site; with `light` only what can be seen from far away. */
-export async function putYard(id, { site, spot, name, notes, source = PHOTOS, draw }) {
+export async function putYard(id, { site, spot, name, notes, source = PHOTOS, open, draw }) {
   const [lat, lon] = site.earth(spot);
-  await putOnMap(id, { name, spot: parkOf([(lon - CENTER[1]) * KX, (lat - CENTER[0]) * KY]), source, notes, draw: (m, light, phone) => draw(yard(site, m), light, phone) }, pictures);
+  await putOnMap(id, { name, spot: parkOf([(lon - CENTER[1]) * KX, (lat - CENTER[0]) * KY]), source, notes, open, draw: (m, light, phone) => draw(yard(site, m), light, phone) }, pictures);
 }
 
 /** Takes the trees out of trees.bin that stand inside an outline on a site, because a house stands there now or the laser scan took the edge of a roof for a tree. */
