@@ -9,7 +9,7 @@ import { THOMAS } from "./oelde-gymnasium.mjs";
 import { SPROSS } from "./oelde-kita-sproesslinge.mjs";
 import { LAMBERT } from "./oelde-lambertus-schule.mjs";
 import { OVERBERG } from "./oelde-overbergschule.mjs";
-import { clearTrees, disc, LOOK, putYard, rect, turned } from "./oelde-schulhof-kit.mjs";
+import { disc, LOOK, putYard, rect, turned } from "./oelde-schulhof-kit.mjs";
 import { KETTELER } from "./oelde-von-ketteler-schule.mjs";
 
 const { PI, cos, sin } = Math;
@@ -215,5 +215,4 @@ const YARDS = {
   sproesslinge: ["garten-kita-sproesslinge", { site: SPROSS, spot: [-5, -5], name: "Garten der Kita Die Sprösslinge", draw: sproesslinge, notes: `${DAYS} The places of the sand, the sail, the logs, the terrace, the bicycles and the hedge are seen from above. No open photo of the garden was found, so the swing, the small tower, the nets and the den are estimates.` }],
 };
 const wanted = process.argv.slice(2);
-if (!wanted.length || wanted.includes("ketteler")) clearTrees(KETTELER, [[7.6, -23], [16, -23], [16, 12], [7.6, 12]], "they are the edge of the school's roof");
 for (const [name, [id, o]] of Object.entries(YARDS)) if (!wanted.length || wanted.includes(name)) await putYard(id, o);

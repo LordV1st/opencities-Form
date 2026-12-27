@@ -22,6 +22,7 @@
 // opencities things [folder]             read its street lamps, benches, signs and where cars park
 // opencities paving [folder]             read its streets, paths and road markings, which are painted over those photos
 // opencities trails [folder]             lay signposted routes for cycling and walking onto its streets and paths
+// opencities apart [folder]              keep its models and small things in files of their own, and put them on the map when the site is built
 // opencities check [folder]               check places before you open a pull request
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -76,6 +77,7 @@ const HELP = `OpenCities: build our cities in 3D, together.
   opencities ground places/de/oelde      Cut the sharpest open photos of its ground into tiles, which load around the spot people look at (North Rhine-Westphalia)
       --from folder                       Photos you downloaded before, as a_<x>_<y>.jpg and b_<x>_<y>.jpg
   opencities walls places/de/oelde       Put the wall colors in its walls.json on the map ("new" already does this)
+  opencities apart places/de/oelde       Keep its models and small things in files of their own, which go on the map when the site is built
   opencities things places/de/oelde      Read its street lamps, benches, signs and where cars park. Only in Germany so far
   opencities paving places/de/oelde      Read its streets, paths and road markings, which are painted over the sharp photos of the ground
       --extract city.osm.pbf              A downloaded map file, or several with commas between them for a place on the border of two
@@ -195,7 +197,7 @@ async function create(query) {
   const about = {
     id, name: place.name, region: old?.region ?? place.region, country: place.country, ...(names && { names }), kind: place.kind, center, reach, ...(flat && { elevation: elevationOf(flat.up, flat, scene) }), ...(old?.completed && { completed: old.completed }),
     population: place.population, populationSource: place.populationSource, qualifies: rule.ok ? rule.why : `Approved in ${values.approved}`,
-    osm: place.osm, wikidata: place.wikidata, style: old?.style ?? (place.kind === "park" ? "park" : "city"), maintainers: old?.maintainers ?? [], photos, ...(photos && photo.year && { photoYear: photo.year }), ...(looked.length && { photoSpots: spots }), ...(most !== mostFor(reach) && { most }), counts, relief: Math.round(relief), built: today, added: old ? old.added : today, ...(old?.access && { access: old.access }), ...(old?.view && { view: old.view }), ...(old?.walk && { walk: old.walk }), ...(old?.landmarks && { landmarks: old.landmarks }), ...(old?.named && { named: old.named }), ...(old?.unfinished && { unfinished: old.unfinished }), ...(old?.private && { private: old.private }),
+    osm: place.osm, wikidata: place.wikidata, style: old?.style ?? (place.kind === "park" ? "park" : "city"), maintainers: old?.maintainers ?? [], photos, ...(photos && photo.year && { photoYear: photo.year }), ...(looked.length && { photoSpots: spots }), ...(most !== mostFor(reach) && { most }), counts, relief: Math.round(relief), built: today, added: old ? old.added : today, ...(old?.apart && { apart: old.apart }), ...(old?.access && { access: old.access }), ...(old?.view && { view: old.view }), ...(old?.walk && { walk: old.walk }), ...(old?.landmarks && { landmarks: old.landmarks }), ...(old?.named && { named: old.named }), ...(old?.unfinished && { unfinished: old.unfinished }), ...(old?.private && { private: old.private }),
     sources: [
       { name: "OpenStreetMap contributors", license: "ODbL-1.0", url: "https://www.openstreetmap.org/copyright", used: "Buildings, streets, water, parks" },
       // A city whose own ground covers the whole map uses none of these, unless mountains stand around it.
@@ -216,7 +218,7 @@ async function create(query) {
   };
   const save = (name, data) => writeFileSync(join(folder, name), data);
   save("place.json", JSON.stringify(about, null, 2) + "\n");
-  save("scene.json", JSON.stringify(scene));
+  save("scene.json", JSON.stringify(old?.apart ? (await import("../src/builder/apart.mjs")).bareOf(scene) : scene));
   // A landmark that isn't a building, such as a bridge, isn't in the new map, so its facts are kept.
   const before = old?.landmarks && existsSync(join(folder, "facts.json")) ? JSON.parse(readFileSync(join(folder, "facts.json"), "utf8")) : {};
   for (const l of old?.landmarks ?? []) if (l.shape && before[l.id]) facts[l.id] = before[l.id];
@@ -273,6 +275,7 @@ try {
     const { addPlants, addSharpGround } = await import("../src/builder/sharp-ground.mjs"), folder = target.replace(/\/$/, "");
     await (values.plants ? addPlants(folder, say, values.plants) : addSharpGround(folder, say, { from: values.from }));
   }
+  else if (command === "apart" && target) (await import("../src/builder/apart.mjs")).takeApart(target.replace(/\/$/, ""), say);
   else if (command === "walls" && target) (await import("../src/builder/walls.mjs")).addWalls(target.replace(/\/$/, ""), say);
   else if (command === "paving" && target) await (await import("../src/builder/paving.mjs")).addPaving(target.replace(/\/$/, ""), say, { extract: values.extract, land: values.land, tiles: values.photos });
   else if (command === "trails" && target) await (await import("../src/builder/trails.mjs")).addTrails(target.replace(/\/$/, ""), say, { routes: values.routes, extract: values.extract });

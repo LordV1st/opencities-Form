@@ -1,0 +1,25 @@
+{
+  "id": "bewegungspark-oelde",
+  "name": "Bewegungspark",
+  "by": "LordV1st",
+  "checked": "2026-12-27",
+  "notes": "The laser scan of 2024 is older than the young trees, and doesn't know that the tall ones are birches. Both are in photos by LordV1st from December 2026, and their spots in the state's aerial photo of March 2026. The birches wear the usual crowns, because the slender shape has no leaves up close yet.",
+  "trees": [
+    {"at":[51.8212558,8.1612035],"tall":6,"shape":"oval"},
+    {"at":[51.8212189,8.1611847],"tall":6,"shape":"oval"},
+    {"at":[51.8212306,8.1612486],"tall":6,"shape":"oval"},
+    {"at":[51.8213007,8.1613198],"tall":6,"shape":"oval"},
+    {"at":[51.8212216,8.1617602],"tall":6,"shape":"oval"},
+    {"at":[51.8214768,8.1609783],"tall":6,"shape":"oval"},
+    {"at":[51.8214651,8.1610626],"tall":6,"shape":"oval"},
+    {"at":[51.8210159,8.1615378],"tall":14,"near":1.5},
+    {"at":[51.821077,8.1616541],"tall":14,"near":1.5},
+    {"at":[51.8211345,8.161766],"tall":14,"near":1.5},
+    {"at":[51.8212791,8.1621192],"tall":14,"near":1.5},
+    {"at":[51.821351,8.1622428],"tall":14,"near":1.5},
+    {"at":[51.8214588,8.1624608],"tall":14,"near":1.5},
+    {"at":[51.8210761,8.1610146],"tall":14,"near":1.5},
+    {"at":[51.8210366,8.1611527],"tall":14,"near":1.5},
+    {"at":[51.8209647,8.1612108],"tall":14,"near":1.5}
+  ]
+}

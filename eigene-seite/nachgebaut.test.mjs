@@ -2,6 +2,8 @@
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
+import { sceneIn } from "../packages/opencities/src/builder/apart.mjs";
 import { added } from "./korrigieren.mjs";
 import { madeFrom, PHOTOS, STATE, tappable } from "./nachgebaut.mjs";
 
@@ -22,7 +24,7 @@ test("the notes that say there was no photo agree with the card", () => {
 });
 
 test("a new house that the map doesn't have yet can be tapped", () => {
-  const scene = json("scene.json"), given = JSON.parse(tappable(JSON.stringify(scene), added)).models;
+  const scene = sceneIn(fileURLToPath(oelde)), given = JSON.parse(tappable(JSON.stringify(scene), added)).models;
   for (const { model, name, address, made, source, shapeSources } of added) {
     assert.ok(existsSync(new URL(`models/${model}.json`, oelde)), model);
     assert.equal(scene.models.find((m) => m.name === model).id, undefined, `${model} has an id by now, so take it out of korrekturen.json`);

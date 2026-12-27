@@ -9,6 +9,8 @@ import { modelGeometry } from "./engine/models.ts";
 import { partGeometry } from "./engine/parts.ts";
 import { cut } from "./engine/squares.ts";
 import { STYLES } from "./engine/styles.ts";
+import { sceneIn } from "./builder/apart.mjs";
+import { keep } from "./kept.mjs";
 import { STREAMED } from "./streamed.mjs";
 
 /** The most a place's shapes may take. Phones have little to spare, and Safari reloads a page that takes too much. */
@@ -16,7 +18,7 @@ export const MOST = 250e6;
 
 /** The bytes that one map's buildings, landmarks and raised roads take. */
 export function weightOf(data, center, look, stream = false) {
-  const ground = groundOf(data.hills), known = () => 0, { base, spots, rows } = cut(data, center, look.tiles, known, stream);
+  const ground = groundOf(data.hills), known = () => 0, { base, spots, rows } = cut(data, center, look.tiles, known, stream, keep);
   let bytes = 0;
   const add = (g) => { compact(g); for (const a of [g.index, ...Object.values(g.attributes)]) bytes += a.array.byteLength; };
   const roads = decksOf(base.decks ?? [], look.road, base.deckColors, { ground, banks: base.banks ?? (base.posts && []), posts: base.posts, paths: base.deckPaths });
@@ -32,5 +34,5 @@ export function weightOf(data, center, look, stream = false) {
 
 export function weightOfPlace(folder) {
   const read = (f) => JSON.parse(readFileSync(join(folder, f), "utf8")), place = read("place.json"), own = existsSync(join(folder, "buildings")) ? readdirSync(join(folder, "buildings")).filter((f) => f.endsWith(".json")).map((f) => read(`buildings/${f}`)) : [];
-  return weightOf(applyEdits(read("scene.json"), { buildings: Object.fromEntries(own.map((b) => [b.id, b])), businesses: [] }, place.center), place.center, STYLES[place.style] ?? STYLES.city, STREAMED.has(place.id));
+  return weightOf(applyEdits(sceneIn(folder), { buildings: Object.fromEntries(own.map((b) => [b.id, b])), businesses: [] }, place.center), place.center, STYLES[place.style] ?? STYLES.city, STREAMED.has(place.id));
 }

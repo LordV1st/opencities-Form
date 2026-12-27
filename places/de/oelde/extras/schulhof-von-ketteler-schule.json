@@ -1,0 +1,8 @@
+{
+  "id": "schulhof-von-ketteler-schule",
+  "name": "Schulhof der Von-Ketteler-Schule",
+  "by": "LordV1st",
+  "checked": "2026-12-27",
+  "notes": "The laser scan took the edge of the school's roof for trees. The state's aerial photo of March 2026 shows none there.",
+  "clear": { "trees": [[[51.8342324,8.1402157],[51.834212,8.1403331],[51.8345149,8.1404707],[51.8345353,8.1403534]]] }
+}

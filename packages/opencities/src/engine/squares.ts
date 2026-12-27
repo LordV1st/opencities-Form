@@ -5,7 +5,7 @@ import type { Model } from "./models.ts";
 import type { Part } from "./parts.ts";
 import { pitched } from "./parts.ts";
 import { tileOf } from "./grid.ts";
-import { type Heavy, lighten } from "./heavy.ts";
+import { type Heavy, type Keep, lighten } from "./heavy.ts";
 
 /** What one square of the map holds. A building's number decides its colors and windows, so it stays the same whichever square it is in. */
 export type Rows = { b: [number: number, id: string | 0, height: number, ...ring: number[]][]; p: Part[]; /** Buildings that were given a pitched roof. */ t: Part[]; /** Light landmarks, each with its place in the whole list. */ m?: [number: number, model: Model][]; /** Contributed buildings that are here in their simple version. All of their detail is in a file of its own. */ x?: Heavy[]; /** Its smallest pieces are in a file of their own, `<key>-small`, which loads after the first view. */ s?: true; /** How much is known about each building, where that is more than nothing. */ k?: Record<string, number> };
@@ -28,8 +28,8 @@ export function numbersOf(count: number, gone: number[] = []) {
 }
 
 /** Divides a map into squares, so the ones in view can load first. They are tiles of the standard web map grid, so a spot has the same square on every map it is on. Busy areas get smaller squares. What is left over, such as streets and water, stays in `base`. */
-export function cut(data: SceneData, center: [lat: number, lon: number], tiles?: string[], known: (id: string | 0) => number = () => 0, stream = false): { base: SceneData; spots: Spot[]; rows: Map<string, Rows>; /** The detailed buildings, by map id. */ details: Map<string, Part[]> } {
-  const light = lighten(data.parts ?? []);
+export function cut(data: SceneData, center: [lat: number, lon: number], tiles?: string[], known: (id: string | 0) => number = () => 0, stream = false, keep?: Keep): { base: SceneData; spots: Spot[]; rows: Map<string, Rows>; /** The detailed buildings, by map id. */ details: Map<string, Part[]> } {
+  const light = lighten(data.parts ?? [], keep);
   const { flat, tiled } = tiles ? pitched(data.buildings, tiles) : { flat: data.buildings, tiled: [] as Part[] }, numbers = numbersOf(flat.length, data.gone);
   type Thing = { /** Its tile at the narrowest zoom. */ x: number; y: number; size: number; box: [number, number, number, number]; high: number; put: (rows: Rows, spot: Spot) => void };
   const things: Thing[] = [], finest = stream ? STREAM_NARROWEST : NARROWEST, wide = 111320 * 2 * Math.cos((center[0] * Math.PI) / 180);
@@ -60,7 +60,7 @@ export function cut(data: SceneData, center: [lat: number, lon: number], tiles?:
     // Its corners are changes from the one before, in decimeters.
     const line: number[] = [], sum = [0, 0, 0];
     for (let k = 0; k < m.corners.length; k += 3) { for (const j of [0, 1, 2]) sum[j] += m.corners[k + j]; line.push(sum[0] / 5, sum[2] / 5, sum[1] / 5); }
-    add(line, 3, Math.max(0, ...line.filter((_, k) => k % 3 === 2)) / 2, m.corners.length + m.faces.reduce((n, f) => n + f.length, 0), (r) => (r.m ??= []).push([i, m]));
+    add(line, 3, Math.max(0, ...line.filter((_, k) => k % 3 === 2)) / 2, m.corners.length + m.faces.reduce((n, f) => n + f.length, 0), (r) => (r.m ??= []).push([m.number ?? i, m]));
   });
 
   const spots: Spot[] = [], rows = new Map<string, Rows>();

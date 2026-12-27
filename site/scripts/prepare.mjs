@@ -8,6 +8,8 @@ import sharp from "sharp";
 import { area, project } from "../../packages/opencities/src/builder/geo.mjs";
 import { placeLandmarks } from "../../packages/opencities/src/builder/tour.mjs";
 import { piecesOf } from "../../packages/opencities/src/builder/about.mjs";
+import { wholeOf } from "../../packages/opencities/src/builder/apart.mjs";
+import { keep } from "../../packages/opencities/src/kept.mjs";
 import { zeroOf } from "../../packages/opencities/src/engine/sea.mjs";
 import { STREAMED } from "../../packages/opencities/src/streamed.mjs";
 import { PHOTO_BANDS } from "../../packages/opencities/src/engine/scenery-format.mjs";
@@ -55,7 +57,6 @@ if (preview) for (const file of [join(example, "index.html"), join(example, "tri
 }
 // Checked before anything is deleted, so a slip such as "de" or ".." never takes other files along.
 if (only && !source.some(([id]) => id === only)) throw new Error(`There is no place called ${only}. Name one like this: de/oelde`);
-const before = only ? json(join(to, "regions.json")) : [];
 rmSync(preview ? output : only ? join(to, only) : to, { recursive: true, force: true });
 mkdirSync(to, { recursive: true });
 // The viewer's own code divides a map into squares, so the site and the viewer always agree.
@@ -78,18 +79,19 @@ const touch = (a, b) => { const both = (a.reach + b.reach) / 111320; return Math
 for (const [id, folder] of source) {
   // A place that is still being built has no place.json yet.
   if (!existsSync(join(folder, "place.json")) || (only && id !== only)) continue;
-  const place = json(join(folder, "place.json")), target = join(to, id);
+  const { place, scene: data, files: changed, apart } = wholeOf(folder), target = join(to, id);
   if (place.preferred !== undefined && (!isLink(id) || !validOutline(place.preferred, place.center))) throw new Error(`${id} can only use preferred on a link with a simple outline of [latitude, longitude] points`);
   if (preview && place.id !== id) throw new Error(`Expected Bay preview place ${id}, found ${place.id}`);
-  cpSync(folder, target, { recursive: true, filter: (f) => !/\/(buildings|businesses|bridges|models|about\.json|border\.json|walls\.json|solar-areas\.json|traffic-counts\.json|lamp-heights\.json|charging-spots\.json|SOURCES\.md|LESSONS\.md)$/.test(f) });
+  cpSync(folder, target, { recursive: true, filter: (f) => !/\/(buildings|businesses|bridges|models|extras|about\.json|border\.json|walls\.json|solar-areas\.json|traffic-counts\.json|lamp-heights\.json|charging-spots\.json|SOURCES\.md|LESSONS\.md)$/.test(f) });
   const read = (kind) => (existsSync(join(folder, kind)) ? readdirSync(join(folder, kind)).filter((f) => f.endsWith(".json")).map((f) => json(join(folder, kind, f))) : []);
   // What each contributed file is called, so a pull request's certificate can name what it changed.
   for (const kind of ["buildings", "bridges", "businesses", "models"]) if (existsSync(join(folder, kind))) for (const f of readdirSync(join(folder, kind)).filter((f) => f.endsWith(".json"))) { const x = json(join(folder, kind, f)); works[`${place.id}/${kind}/${f.slice(0, -5)}`] = { name: x.name, id: kind === "models" ? x.building : x.id ?? f, size: x.faces?.reduce((n, q) => n + q.length, 0) ?? x.sections?.length ?? 0 }; }
   const edits = { buildings: Object.fromEntries(read("buildings").map((b) => [b.id, b])), businesses: read("businesses") };
-  const own = Object.keys(edits.buildings).length, raw = readFileSync(join(folder, "scene.json")), data = JSON.parse(raw.toString("utf8"));
+  const own = Object.keys(edits.buildings).length;
+  for (const [name, made] of Object.entries(changed)) writeFileSync(join(target, name), made);
   // Draw and drive on the same road in both the squares and the whole-map fallback.
-  const scene = shareDecks(id, data, flatten(place.center), spans, zeroOf(data.hills, place)) ? JSON.stringify(data) : raw;
-  if (scene !== raw) writeFileSync(join(target, "scene.json"), scene);
+  const raw = apart ? JSON.stringify(data) : readFileSync(join(folder, "scene.json")), scene = shareDecks(id, data, flatten(place.center), spans, zeroOf(data.hills, place)) ? JSON.stringify(data) : raw;
+  if (apart || scene !== raw) writeFileSync(join(target, "scene.json"), scene);
   const near = shaped.filter((s) => s.id !== id && s.buildings.length && touch(s, place)).flatMap((s) => s.buildings);
   if (near.length) {
     const here = new Set([...data.buildings.map((b) => b[0]), ...(data.parts ?? []).map((p) => p[9])]);
@@ -110,7 +112,7 @@ for (const [id, folder] of source) {
   const facts = existsSync(join(folder, "facts.json")) ? json(join(folder, "facts.json")) : {};
   const stream = preview || STREAMED.has(place.id);
   const drawn = applyEdits(data, edits, place.center);
-  const { base, spots, rows, details } = cut(drawn, place.center, STYLES[place.style]?.tiles, (id) => howKnown(id, facts, edits), stream);
+  const { base, spots, rows, details } = cut(drawn, place.center, STYLES[place.style]?.tiles, (id) => howKnown(id, facts, edits), stream, keep);
   // The smallest pieces of detailed houses wait until the first view is up.
   const later = [];
   if (!stream) for (const [key, own] of rows) {
@@ -168,8 +170,10 @@ for (const [id, folder] of source) {
 }
 const first = ["us/new-york", "us/chicago", "us/san-francisco", "us/washington", "us/scottsdale"], rank = (p) => { const i = first.indexOf(p.id); return i < 0 ? 99 : i; };
 if (only) {
-  const beside = before.filter((a) => a.id !== only && touch(a, areas[0])), file = join(to, only, "place.json");
-  if (beside.length) writeFileSync(file, JSON.stringify({ ...json(file), beside: beside.map(({ id, name, center, reach, border, link, preferred }) => ({ id, name, center, reach, border, link, preferred })), border: areas[0].border, link: areas[0].link }));
+  // The places beside this one, as the loop above describes them. So one place needs none of the others to be prepared first.
+  const beside = source.filter(([id, folder]) => id !== only && existsSync(join(folder, "place.json"))).map(([id, folder]) => ({ id, folder, ...json(join(folder, "place.json")) })).filter((a) => touch(a, areas[0])), file = join(to, only, "place.json");
+  const borderOf = (folder) => (!isLink(only) && existsSync(join(folder, "border.json")) ? json(join(folder, "border.json")).rings : undefined);
+  if (beside.length) writeFileSync(file, JSON.stringify({ ...json(file), beside: beside.map(({ id, folder, name, center, reach, preferred }) => ({ id, name, center, reach, border: borderOf(folder), ...(isLink(id) && { link: true, preferred }) })), border: areas[0].border, link: areas[0].link }));
 } else if (!preview) {
   list.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
   writeFileSync(join(to, "index.json"), JSON.stringify(list));

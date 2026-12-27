@@ -2,25 +2,13 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { checkModel, lowestOf, outlinesOf } from "../check.mjs";
-import { groundFrom } from "./bridges.mjs";
+import { addToScene, isApart } from "./apart.mjs";
 import { lightShape, packNear } from "./detail.mjs";
-import { inside, project } from "./geo.mjs";
+import { project } from "./geo.mjs";
 import { readGlb } from "./glb.mjs";
-import { placeModel, replacedBy } from "./models.mjs";
 import { hillsIn } from "./relief.mjs";
 
-/** Puts a model into a finished scene, in place of its plain blocks. Everything else stays as it is, so this works for every place. `hills` is the ground it stands on, from `hillsIn`, where the place has finer heights. */
-export function addToScene(scene, model, center, hills = scene.hills) {
-  const ids = replacedBy([model]), gone = [...(scene.gone ?? [])], old = new Set(gone), placed = placeModel(model, center, groundFrom(hills));
-  // Remember where the blocks were, so every other building keeps its look.
-  let at = -1;
-  for (const [id] of scene.buildings) { do at++; while (old.has(at)); if (ids.has(id)) gone.push(at); }
-  // An open stadium is drawn as a plain bowl without a map id, so it is found by where the model stands.
-  const [east, north] = [(model.at[1] - center[1]) * 222640 * Math.cos((center[0] * Math.PI) / 180), (model.at[0] - center[0]) * 222640], under = ([, ...r]) => inside([east, north], Array.from({ length: r.length / 2 }, (_, i) => [r[i * 2], r[i * 2 + 1]]));
-  const models = [...(scene.models ?? [])], same = models.findIndex((m) => m.name === model.id || (model.building && m.id === model.building && !model.partly));
-  if (same < 0) models.push(placed); else models[same] = placed;
-  return { ...scene, buildings: scene.buildings.filter(([id]) => !ids.has(id)), ...(scene.parts && { parts: scene.parts.filter((p) => !ids.has(p[9])) }), ...(scene.stadiums && !model.partly && !model.road && { stadiums: scene.stadiums.filter((b) => !under(b)) }), ...(gone.length && { gone: gone.sort((a, b) => a - b) }), models };
-}
+export { addToScene };
 
 /** Turns, scales and moves loose triangles. Turning is clockwise, in degrees. */
 export function moved(s, { scale = 1, turn = 0, by = [0, 0, 0] }) {
@@ -67,6 +55,8 @@ export function putModel(folder, scene, model, { full, small }, center, hills) {
   writeFileSync(join(folder, "near", `${model.id}.bin`), full);
   writeFileSync(join(folder, "near", `${model.id}-small.bin`), small);
   saveModel(folder, model);
+  // A place that is kept in parts puts its models on the map when it is built.
+  if (isApart(folder)) return scene;
   const out = addToScene(scene, model, center, hills);
   writeFileSync(join(folder, "scene.json"), JSON.stringify(out));
   return out;

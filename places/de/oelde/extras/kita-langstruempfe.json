@@ -1,0 +1,8 @@
+{
+  "id": "kita-langstruempfe",
+  "name": "Kindertagesstätte Die Langstrümpfe",
+  "by": "LordV1st",
+  "checked": "2026-12-27",
+  "notes": "The laser scan of 2024 still has the trees where the kindergarten stands now. Its outline is read in the state's aerial photo of March 2026.",
+  "clear": { "trees": [[[51.8176021,8.1480288],[51.8177128,8.1485196],[51.8179029,8.1484079],[51.8178737,8.1481935],[51.8178091,8.1479073]]] }
+}

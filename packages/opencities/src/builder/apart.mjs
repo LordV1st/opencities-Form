@@ -1,0 +1,65 @@
+// Places that are kept in parts. With "apart" in place.json, scene.json holds only what commands make, and the contributed models and extras
+// wait in files of their own. They are put together here, whenever the site is built or something needs the whole map. So two people who work on
+// two spots never change the same file, and a model never has to be made again because of another one.
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { groundFrom } from "./bridges.mjs";
+import { groundWith, NOTHING, THINGS, thingsWith, treesWith } from "./extras.mjs";
+import { inside } from "./geo.mjs";
+import { placeModel, replacedBy } from "./models.mjs";
+import { hillsIn } from "./relief.mjs";
+
+const read = (folder, name) => JSON.parse(readFileSync(join(folder, name), "utf8"));
+const all = (folder, kind) => (existsSync(join(folder, kind)) ? readdirSync(join(folder, kind)).filter((f) => f.endsWith(".json")).sort().map((f) => read(folder, `${kind}/${f}`)) : []);
+/** Everything that someone added to single spots of a place. */
+export const extrasIn = (folder) => all(folder, "extras");
+
+/** Puts a model into a finished scene, in place of its plain blocks. Everything else stays as it is, so this works for every place. `hills` is the ground it stands on, from `hillsIn`, where the place has finer heights. */
+export function addToScene(scene, model, center, hills = scene.hills) {
+  const ids = replacedBy([model]), gone = [...(scene.gone ?? [])], old = new Set(gone), placed = placeModel(model, center, groundFrom(hills));
+  // Remember where the blocks were, so every other building keeps its look.
+  let at = -1;
+  for (const [id] of scene.buildings) { do at++; while (old.has(at)); if (ids.has(id)) gone.push(at); }
+  // An open stadium is drawn as a plain bowl without a map id, so it is found by where the model stands.
+  const [east, north] = [(model.at[1] - center[1]) * 222640 * Math.cos((center[0] * Math.PI) / 180), (model.at[0] - center[0]) * 222640], under = ([, ...r]) => inside([east, north], Array.from({ length: r.length / 2 }, (_, i) => [r[i * 2], r[i * 2 + 1]]));
+  const models = [...(scene.models ?? [])], same = models.findIndex((m) => m.name === model.id || (model.building && m.id === model.building && !model.partly));
+  if (same < 0) models.push(placed); else models[same] = placed;
+  return { ...scene, buildings: scene.buildings.filter(([id]) => !ids.has(id)), ...(scene.parts && { parts: scene.parts.filter((p) => !ids.has(p[9])) }), ...(scene.stadiums && !model.partly && !model.road && { stadiums: scene.stadiums.filter((b) => !under(b)) }), ...(gone.length && { gone: gone.sort((a, b) => a - b) }), models };
+}
+
+/** Whether a place is kept in parts. Then "apart" lists the models that were on its map before, in their old order. */
+export const isApart = (folder) => Array.isArray(read(folder, "place.json").apart);
+/** The number of a model, which picks the shade of its walls and names it in the squares. It comes from its name, so it never changes when another model is added, and it stays below those of contributed buildings. */
+export const numberOf = (name) => { let n = 0; for (const c of name) n = (Math.imul(n, 31) + c.codePointAt(0)) >>> 0; return 1000 + (n % 900_000); };
+/** What `scene.json` of a place that is kept in parts leaves out. Two versions of a place are easy to merge this way: take either `scene.json`, and all models. */
+export const bareOf = ({ models: _, ...scene }) => scene;
+/** The ground of a place with what its extras change: `hills` as the map holds it, and `drawn` with its finer heights, for whatever is put on it. */
+export function groundIn(folder, { hills } = read(folder, "scene.json"), extras = isApart(folder) ? extrasIn(folder) : []) {
+  const drawn = hillsIn(folder, { hills }), changed = hills && groundWith(hills, extras, read(folder, "place.json").center, drawn);
+  return changed === hills ? { hills, drawn } : { hills: changed, drawn: hillsIn(folder, { hills: changed }, hills) };
+}
+/** The whole map of a place, with all its models and the ground that its extras change. For a place that isn't kept in parts it is what `scene.json` says. */
+export function sceneIn(folder, extras) {
+  const scene = read(folder, "scene.json");
+  if (!isApart(folder)) return scene;
+  const { center, apart } = read(folder, "place.json"), { hills, drawn } = groundIn(folder, scene, extras), known = (m) => (apart.includes(m.id) ? apart.indexOf(m.id) : numberOf(m.id));
+  const models = all(folder, "models").sort((a, b) => known(a) - known(b)), whole = models.reduce((made, model) => addToScene(made, model, center, drawn), { ...bareOf(scene), ...(hills && { hills }) });
+  return { ...whole, ...(models.length && { models: whole.models.map((m, i) => (known({ id: m.name }) === i ? m : { ...m, number: known({ id: m.name }) })) }) };
+}
+/** Everything that the site needs from a place and that extras add to: `place.json` and the map, and other files that change, by name. */
+export function wholeOf(folder) {
+  const { apart, ...place } = read(folder, "place.json");
+  if (!apart) return { place, scene: sceneIn(folder), files: {}, apart: false };
+  const extras = extrasIn(folder), files = {}, credits = extras.flatMap((x) => x.credit ?? []).map(({ german: _, ...s }) => s);
+  if (credits.length) place.sources = [...place.sources, ...credits];
+  if (extras.some((x) => x.clear?.things || x.fences || THINGS.some((k) => x[k]))) files["street-things.json"] = JSON.stringify(thingsWith(existsSync(join(folder, "street-things.json")) ? read(folder, "street-things.json") : NOTHING, extras, place.center));
+  if (extras.some((x) => x.clear?.trees || x.trees)) { const { buffer, byteOffset, length } = readFileSync(join(folder, "trees.bin")); files["trees.bin"] = Buffer.from(treesWith(new Int16Array(buffer.slice(byteOffset, byteOffset + length)), extras, place.center).buffer); }
+  return { place, scene: sceneIn(folder, extras), files, apart: true };
+}
+/** Changes a place to one that is kept in parts, or tidies one after a merge brought its models back into `scene.json`. */
+export function takeApart(folder, say) {
+  const file = join(folder, "place.json"), place = read(folder, "place.json"), scene = read(folder, "scene.json");
+  if (!place.apart) writeFileSync(file, `${JSON.stringify({ ...place, apart: (scene.models ?? []).map((m) => m.name) }, null, 2)}\n`);
+  if (scene.models) writeFileSync(join(folder, "scene.json"), JSON.stringify(bareOf(scene)));
+  say(`${place.name} is kept in parts: ${all(folder, "models").length} models and ${extrasIn(folder).length} files of extras go on its map whenever it is built.`);
+}
