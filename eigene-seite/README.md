@@ -81,6 +81,8 @@ Was sich laufend ändert, holt nicht der Browser beim Anbieter, sondern ein klei
 | `korrekturen.json` | Was auf der Karte nicht mehr stimmt: `geschlossen` nimmt ein Geschäft aus der Suche und sein Schild aus der Karte, `umbenannt` gibt ihm seinen neuen Namen, `umgezogen` nimmt einem Haus den alten Namen und zeigt in der Suche das neue, `neu` gibt einem nachgebauten Haus, das OpenStreetMap noch nicht kennt, Namen und Anschrift, damit es sich antippen und mit `kind` und `at` in der Suche finden lässt, `hinweise` zeigt einen Hinweis an einem Gebäude und in der Suche. `korrigieren.mjs` wendet die Datei an. Jeder Eintrag braucht eine Quelle und das Datum. Sagt OpenStreetMap es auch, kann er wieder weg |
 | `baualter.json`, `baualter.mjs` | Alter der Wohnhäuser je 100-m-Feld aus dem Zensus 2022. Der Befehl schreibt die Datei neu, wie steht oben im Skript. Er nimmt auch die Felder in Oelde und bis 500 m um die Stadtgrenze mit, die erst eine Karte mit größerem `reach` zeigt. Die Daten gehören nur zu dieser Seite, OpenCities selbst zeigt keine solchen Angaben |
 | `seite/alter.js` | Welche Zeit einem Feld die Farbe gibt, und die Farben selbst |
+| `plaene.json`, `plaene.mjs` | Bebauungspläne und Änderungen des Flächennutzungsplans aus den offenen Daten der Stadt, für das ganze Stadtgebiet. `NODE_USE_ENV_PROXY=1 node eigene-seite/plaene.mjs` schreibt die Datei in wenigen Sekunden neu. Sie ist ein Stand und keine Live-Abfrage, also vor jeder neuen Fassung der Seite einmal laufen lassen. Die Namen der Bearbeiter bleiben draußen. Der Browser lädt die Datei erst mit dem Thema oder der ersten Suche |
+| `seite/plaene.js` | Wie ein Plan heißt, ob er gilt, was an einer Stelle übereinander liegt, und die Worte der Infokarte |
 | `haeuser.mjs` | Nimmt nachgebauten Häusern, die nur nach ihrer Adresse heißen, den Namen. Auf der Seite heißen sie „Haus“, wie es der Datenschutzhinweis verspricht |
 | `nachgebaut.mjs` | Sagt nach den Quellen eines Gebäudes, ob es nach Fotos oder nur nach amtlichen Daten und Luftbildern nachgebaut ist. So passen Infokarte und Quellenseite zusammen |
 | `seite/suche.js` | Wie die Suche Namen vergleicht |
@@ -107,15 +109,15 @@ Neue Informationen bekommen keinen eigenen Knopf, sondern eine Kachel unter „T
 | `group`, `icon`, `color` | Gruppe aus `GROUPS`, Symbol und Farbe der Kachel. Ein weißes Symbol muss darauf gut zu sehen sein |
 | `words` | Andere Wörter, unter denen die Suche das Thema findet |
 | `layer` | Der Teil der Karte, der dafür geladen sein muss, wie ihn `onLayer` nennt, oder `city`, wenn die Karte selbst reicht |
-| `taps` | Womit die Karte sagt, dass jemand etwas davon angetippt hat, etwa `onSolar`. Dann kommt `card` |
+| `taps` | Womit die Karte sagt, dass jemand etwas davon angetippt hat, etwa `onSolar`. Dann kommt `card`. Hören mehrere Themen auf dasselbe, antwortet das eingeschaltete |
 | `live` | Freiwillig: die Quelle in `live/quellen.js`, ohne die es das Thema nicht gibt |
 | `on(city)`, `off(city)` | Ein- und ausschalten. `on` darf Daten nachladen und gibt dann ein Promise zurück. `off` nimmt alles wieder von der Karte |
 | `near(view, city)` | Wie gut das Thema zum Ausschnitt passt. Ab 0,5 erscheint es als Vorschlag unter der Suche, höchstens drei auf einmal |
 | `panel(city, { refresh, next })` | Der Inhalt des Blatts: `text`, `choices`, `buttons`, `swatches` (kleine Knöpfe mit einer Farbe, fünf in einer Reihe), `legend` (Farbe oder Zeichen, Name, Wert), `items` (Meldungen mit Farbe, Titel und Zeile, `head` für eine Überschrift), `note` (Text oder eine Liste mit Links) |
-| `card(thing)` | Die Infokarte zu etwas Angetipptem: `name`, `states` (Zeichen, Text, Wort) für das, was gerade gilt, `rows` aus Bezeichnung und Wert, `bars` (Name, Zahl, Farbe) für einen Vergleich, `note` und klein darunter `foot` |
+| `card(thing, city, { visit })` | Die Infokarte zu etwas Angetipptem: `name`, `states` (Zeichen, Text, Wort) für das, was gerade gilt, `rows` aus Bezeichnung und Wert, `bars` (Name, Zahl, Farbe) für einen Vergleich, `note`, `link` mit den Worten aus `linked`, `items` wie in `panel`, und klein darunter `foot`. `visit(id)` öffnet etwas anderes aus dem Thema |
 | `start(city, refresh)`, `closed()` | Freiwillig, für Live-Daten: `start` läuft einmal, sobald der Teil der Karte da ist, `refresh` füllt Blatt und Infokarte neu, und `closed` sagt, dass die Infokarte zu ist. Abgefragt wird nur, solange jemand das Thema oder eine Infokarte ansieht. Vorbild ist `charge.js` |
-| `entries(city)`, `visit(city, id)` | Freiwillig: was die Suche im Thema findet (`name`, `kind`, `inside`), und der Blick darauf. `visit` aus `panel` führt dorthin |
-| `find(i)` | Nur für Flächen (`city.areas`): was unter der angetippten Fläche steht |
+| `entries(city)`, `visit(city, id)` | Freiwillig: was die Suche im Thema findet (`name`, `kind`, `inside`), und der Blick darauf. `visit` aus `panel` führt dorthin. `entries` darf Daten nachladen und gibt dann ein Promise zurück |
+| `find(i, all)` | Nur für Flächen (`city.areas`): was unter der angetippten Fläche steht. `all` sind alle Flächen an dieser Stelle, die oberste zuerst. Es fehlt, wenn die Seite selbst eine Fläche gewählt hat |
 | `over(goal)`, `stays` | Freiwillig: ein besserer Blick beim Einschalten, und ob das Thema beim Loslaufen anbleibt |
 | `next(city, from, wanted)`, `more`, `mine` | Freiwillig: der Weg zum nächsten Windrad und die Beschriftung dafür. Mit `mine` zählt der Weg vom eigenen Standort, wenn er bekannt ist |
 
@@ -131,4 +133,5 @@ Neue Informationen bekommen keinen eigenen Knopf, sondern eine Kachel unter „T
 - Das Wetter kommt von Stationen in 6 bis 33 km Entfernung und ist bis zu einer Stunde alt. Eine Station in Oelde gibt es nicht. Nach 75 Minuten ohne neue Meldung steht dort „Keine aktuellen Wetterdaten“, und die Karte zeigt wieder den üblichen Himmel. Tag, Abend und Nacht folgen dem Knopf und nicht der Uhr. `node eigene-seite/pruefen.mjs wetter` zeigt die Karte in jedem Wetter mit erfundenen Werten.
 - Der Knopf „Standort“ erscheint nur auf Geräten, die man mit dem Finger bedient, und braucht eine Adresse mit `https`. `_headers` erlaubt die Ortung nur der Seite selbst. iPhones fragen zusätzlich nach „Bewegung und Ausrichtung“, sonst dreht sich die Karte nur beim Gehen.
 - Der Kompass zeigt nach magnetisch Nord. `ortung.js` rechnet 3,7 Grad dazu (World Magnetic Model 2025 für Oelde Anfang 2027). Der Wert wächst um etwa 0,15 Grad im Jahr.
+- Die Bauleitpläne sind ein Stand aus den offenen Daten und keine Auskunft. Der Flächennutzungsplan selbst steht nicht darin, nur seine Änderungen, und bei wenigen kleinen Änderungen fehlt der Umriss. Die Texte und Pläne selbst sind nicht als offene Daten freigegeben, deshalb verlinkt die Karte sie nur.
 - Lette und Sünninghausen liegen knapp außerhalb der Karte. Die Suche sagt das.

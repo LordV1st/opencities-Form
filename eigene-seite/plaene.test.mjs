@@ -81,5 +81,7 @@ test("the search finds a plan by its number and its name", () => {
   assert.equal(first("Bebauungsplan 42"), "Bebauungsplan Nr. 42 „Unterführung Warendorfer Straße“");
   assert.equal(first("bebauungsplan nr. 164"), "Bebauungsplan Nr. 164 „Südlich Am Ruthenfeld II“");
   assert.equal(first("Heidekamp"), "Heidekamp", "a street comes before the plan that is named after it");
+  assert.equal(first("SØR"), undefined, "a shop that closed isn't the \"Versorgungsfläche\"");
+  assert.equal(first("sudlich am ruthenfeld"), "Bebauungsplan Nr. 133 „Südlich Am Ruthenfeld“");
   assert.equal(first("Moorwiese"), "Bebauungsplan Nr. 94 „Moorwiese“");
 });

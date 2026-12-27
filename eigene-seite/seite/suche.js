@@ -39,7 +39,9 @@ export function search(list, text, most = 8, off = () => 0) {
   const full = plain(text), named = full && list.some((entry) => (entry.plain ??= plain(entry.name)) === full || (/ \d+$/.test(full) && entry.plain.startsWith(full))), asked = named ? full : synonym(plain(street(text.trim())) || full);
   if (!asked) return [];
   const rough = bare(asked), found = list.flatMap((entry) => {
-    const name = (entry.plain ??= plain(entry.name)), exact = fit(name, asked), near = exact ?? (fit((entry.bare ??= bare(name)), rough) ?? NaN) + 0.5;
+    const name = (entry.plain ??= plain(entry.name)), exact = fit(name, asked), loose = exact === null ? fit((entry.bare ??= bare(name)), rough) : null;
+    // Three letters without their dots are in the middle of many words, such as "SØR" in "Versorgung".
+    const near = exact ?? (loose === null || (loose === 3 && rough.length < 4) ? NaN : loose + 0.5);
     const first = FIRST[entry.kind] ?? (entry.kind.startsWith("Straße") ? 2 : 3);
     if (near <= 2) return [[near, first, entry.inside ? off(entry) : 0, entry]];
     // Other words for a theme or a list, such as "Strom" for the wind turbines, and then what a place is.

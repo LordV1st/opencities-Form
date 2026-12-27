@@ -13,7 +13,7 @@ const lay = (city) => {
 const by = (id) => plans.find((p) => p.id === Number(id));
 const line = ({ plan, gone }, visit) => ({ color: LOOKS[plan.state].color, faint: Boolean(gone) || plan.state === "repeal", name: plan.title, line: plan.state === "running" ? stepOf(plan) : stateOf(plan, gone), press: () => visit(plan.id) });
 /** In the list, a change of the land-use plan says where it is by the zoning plan for the same ground. */
-const listed = (plan, visit) => { const twin = by(plan.twin), one = line({ plan }, visit); return twin ? { ...one, name: `${plan.change} mit Nr. ${twin.nr} „${twin.name}“` } : one; };
+const listed = (plan, visit) => { const twin = by(plan.twin), one = line({ plan }, visit); return plan.kind === "f" ? { ...one, name: `${plan.change}${twin ? ` mit Nr. ${twin.nr} „${twin.name}“` : ""}` } : one; };
 
 /** Where the town has made land-use plans, and where it makes new ones. */
 export const bplan = {

@@ -518,6 +518,26 @@ if (what !== "quer") {
   expect(/1970er Jahren/.test(await page.textContent("#page")), "The theme doesn't name the time someone chose");
   await press("#chips .on button + button");
   await areas(() => window.oelde.areaStatus().on === 0 && window.oelde.fields().season !== null, "The squares stay after their theme is off, or the crops don't come back");
+  // The land-use plans: where they lie over each other the newest opens and names the others, the list leads to one that the town works on, and the other kind has a button.
+  await page.evaluate(() => window.oelde.setCamera({ at: [51.8372, 8.161], facing: 0, distance: 420, rise: 1.05, lift: 5 }));
+  await theme("Bauleitpläne");
+  await areas(() => window.oelde.areaStatus()?.on === 1 && window.oelde.areaStatus().lined > 1000, "The land-use plans don't appear");
+  expect(await page.evaluate(() => [...document.querySelectorAll("#page button")].every((b) => b.offsetHeight >= 44 && b.scrollWidth <= b.offsetWidth)), "The buttons of the land-use plans don't fit");
+  await wait(3000);
+  await shot("plaene");
+  await page.evaluate(() => window.oelde.tap(0, 0));
+  await areas(() => document.querySelector("#sheet.card #title")?.textContent.startsWith("Nr. 126"), "A tap on a plan doesn't open the newest one there");
+  expect(/nicht verbindlich/.test(await page.textContent("#page")) && /Hier liegen auch.*Axthausen/s.test(await page.textContent("#page")) && await page.evaluate(() => document.querySelector("#page .link a").href.startsWith("https://www.o-sp.de/oelde/plan?pid=")), "The card of a plan doesn't name the other plans there, the town or that it isn't binding");
+  await shot("plan");
+  await press("#back");
+  await page.evaluate(() => [...document.querySelectorAll("#page button")].find((b) => b.textContent === "Flächennutzung").click());
+  await areas(() => window.oelde.areaStatus().areas < 100, "The changes of the land-use plan don't appear");
+  await page.evaluate(() => [...document.querySelectorAll("#page button")].find((b) => b.textContent.startsWith("57. Änderung")).click());
+  await areas(() => /57. Änderung/.test(document.querySelector("#sheet.card #title")?.textContent), "The list of the land-use plans doesn't open one");
+  await wait(3000);
+  await shot("plan-liste");
+  await press("#chips .on button + button");
+  await areas(() => window.oelde.areaStatus().on === 0, "The land-use plans stay after their theme is off");
   // The routes: a list for cycling and one for walking, a junction that people tap on the map, a route from the list and one from the search.
   await theme("Rad und Wandern");
   await wait(3000);
