@@ -22,7 +22,7 @@ export const fog = /* glsl */ `
 `;
 
 /** The real ground from above, sharpest near the center, or wherever the sharper photos were taken. Used only where a city has photos. */
-const photo = /* glsl */ `
+export const photo = /* glsl */ `
   #ifdef PHOTO
   uniform sampler2D uPhotoNear; uniform sampler2D uPhotoMid; uniform sampler2D uPhotoFar; uniform float uPhoto; uniform float uTown; uniform vec3 uWidth; uniform vec2 uNearAt; uniform vec2 uMidAt;
   #ifdef STREAMED_SCENERY
@@ -353,8 +353,14 @@ export const flatFragment = /* glsl */ `
 /** Hills: the photo, or the map's own colors before it arrives, lit by slope and shaded by the buildings on them. */
 export const terrainVertex = /* glsl */ `
   varying vec3 vPos; varying vec3 vNormal2; varying float vDist;
+  #ifdef BANK
+  attribute float aWet; varying float vWet;
+  #endif
   void main() {
     vPos = position; vNormal2 = normal;
+    #ifdef BANK
+    vWet = aWet;
+    #endif
     vec4 mv = modelViewMatrix * vec4(position, 1.0);
     vDist = -mv.z;
     gl_Position = projectionMatrix * mv;
@@ -376,6 +382,10 @@ export const terrainFragment = /* glsl */ `
   varying vec3 vPos; varying vec3 vNormal2; varying float vDist;
   #ifdef ROCK
   uniform vec3 uRock;
+  #endif
+  #ifdef BANK
+  varying float vWet;
+  float tuft(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); vec4 h = fract(sin(vec4(dot(i, vec2(12.9898, 78.233)), dot(i + vec2(1.0, 0.0), vec2(12.9898, 78.233)), dot(i + vec2(0.0, 1.0), vec2(12.9898, 78.233)), dot(i + 1.0, vec2(12.9898, 78.233)))) * 43758.5453); return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }
   #endif
   #ifdef CLIFFS
   float dots(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -469,6 +479,12 @@ export const terrainFragment = /* glsl */ `
     dry = max(dry, wall);
     #endif
     c = mix(c, mix(mix(real, uWaterColor, 0.6), real, dry), uPhoto * mix(uTown, 0.4 + 0.6 * uTown, max(1.0 - dry, smoothstep(1.02, 1.12, plain.g / max(plain.r, 0.001)))));
+    #ifdef BANK
+    // The bank of a stream or a lake: tufts of grass where the photo runs out of detail, then wet earth down to the water.
+    float grass = tuft(vPos.xz * 2.1) * 0.55 + tuft(vPos.xz * 6.3) * 0.45, close = 1.0 - smoothstep(80.0, 420.0, vDist);
+    c = mix(c, mix(c, vec3(0.30, 0.35, 0.17), 0.5) * (0.66 + 0.72 * grass), close * smoothstep(0.02, 0.3, vWet) * (1.0 - vWet));
+    c = mix(c, mix(c, vec3(0.29, 0.24, 0.17), 0.65) * (0.55 + 0.22 * grass), smoothstep(0.55, 0.95, vWet + 0.3 * (grass - 0.5)));
+    #endif
     // Snow settles on land.
     c = mix(c, vec3(0.90, 0.92, 0.95), uSnow * 0.8 * dry);
     // Slopes that face the sun are brighter, which is what makes a hill look like one.

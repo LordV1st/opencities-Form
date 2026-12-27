@@ -261,6 +261,25 @@ What we learned:
 
 `city.buses(clock, speed)` sets the time for pictures, in seconds after midnight, and `city.busLines(true)` shows every line.
 
+## Streams and lakes with real beds
+
+Water used to be a flat blue shape, and a stream was only a dark line in the photo. `npm run water` writes `water.json`, and `places/de/oelde` is the example: 197 km of streams and ditches, 364 ponds and lakes, and 113 small bridges and dams. The command takes half a minute once the heights are downloaded.
+
+1. **Where the water is** comes from an OpenStreetMap extract, which `--extract` always needs.
+2. **The bed** is read from [Mapterhorn](https://mapterhorn.com) at zoom 16. This works only where a country shares a scan with about 1 meter detail. The command reads a cross section every 4 m, moves the map's line into the lowest path nearby, and finds the banks on both sides.
+3. **The color of a lake** comes from the sharp photos in `.cache/ground`, if `npm run ground` made them. Without them every lake has the same color.
+
+What we learned:
+
+- **Cut the picture open, not the ground.** The map's ground has a height every 16 m, so it can't hold a ditch 2 m wide. The viewer marks the opening in the stencil, and draws the banks and the water only there. `scene.json` stays as it is. The marks have to follow the same triangles as the ground, or green corners of it show in a lake.
+- **A corner of the coarse ground can lie in a bed,** and then it pulls the banks down for 16 m around. `fill` in `water.json` lifts those corners to the banks. It names them by number, so the file fits only the heights it was made for, and `npm run check` says when they changed.
+- **Water never flows uphill,** and a scan sees plants and bridges too. Heights along a stream are smoothed first, and then each may only be as high as the one before it.
+- **A stream the scan can't see is left out.** On the map, many ditches run through pipes or have dried up. Where the ground isn't at least 28 cm deep, nothing is drawn.
+- **The map often lacks culverts.** A road without `bridge=yes` on it closes the bed, and a pipe opens on both sides. Paths around a pond are drawn loosely, so only one that crosses for 8 m or more counts as a dam.
+- **Seen-through layers must keep the picture's own alpha at 1.** At first the page shone through the water, and every mirrored tree was white.
+- **Banks have two sides, and light has one.** Turn every normal up, or both banks look like they lie in shade.
+- **What is typical and not measured:** how fast water runs, waves, reeds, lily pads, stones, railings and how deep a lake is. A laser doesn't reach the bottom of a pond.
+
 ## Time of day
 
 - **All light comes from one set of values.** `engine/light.ts` holds the colors and sun position for each time, and every shader reads them. Don't write a sun direction or light color into a shader.
