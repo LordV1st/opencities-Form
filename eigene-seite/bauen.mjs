@@ -106,6 +106,7 @@ const sources = place.sources.map((s) => {
   return `<li>${link(s.url, text[0])}: ${text[1]}. Lizenz: ${LICENSES[s.license] ?? fail(`Describe this license in LICENSES: ${s.license}`)}</li>`;
 });
 if (Object.values(about).some((b) => b.website)) sources.push(`<li>${link("https://www.wikidata.org/wiki/Wikidata:Licensing", "Wikidata")}: Internetseiten einzelner Gebäude. Lizenz: ${link("https://creativecommons.org/publicdomain/zero/1.0/deed.de", "CC0 1.0")}</li>`);
+sources.push(`<li>${link("https://www.dwd.de/", "Deutscher Wetterdienst")}: Messwerte der Wetterstationen für Wolken, Regen, Schnee und Wind auf der Karte, bearbeitet, abgerufen über ${link("https://brightsky.dev/", "Bright Sky")}. Lizenz: ${LICENSES["CC-BY-4.0"]}</li>`);
 const siteOf = (url) => { const u = new URL(url), host = u.hostname.replace(/^www\./, ""); return host === "commons.wikimedia.org" ? decodeURIComponent(u.pathname.split("File:")[1] ?? u.pathname).replaceAll("_", " ").replace(/\.\w+$/, "") + " (Wikimedia Commons)" : host.endsWith("nrw.de") && /wms|wcs|opengeodata/.test(host) ? "Geobasis NRW" : host; };
 const buildings = Object.values(edits.buildings).filter((b) => b.shapeSources?.length).sort((a, b) => a.name.localeCompare(b.name, "de")).map((b) => {
   const seen = new Set(), links = b.shapeSources.filter((u) => !/openstreetmap\.org/.test(u)).flatMap((u) => { const text = siteOf(u); return seen.has(text) ? [] : (seen.add(text), [link(u, text)]); });

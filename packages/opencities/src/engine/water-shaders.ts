@@ -35,7 +35,7 @@ export const surfaceVertex = /* glsl */ `
 
 /** The sky in a direction, the same as the one overhead but without its stars. */
 const heaven = /* glsl */ `
-  uniform vec3 uSky; uniform vec3 uMid; uniform float uStorm; uniform float uTime;
+  uniform vec3 uSky; uniform vec3 uMid; uniform float uStorm; uniform float uSway; uniform float uTime;
   vec3 heaven(vec3 d) {
     vec3 c = mix(uHorizon, mix(uMid, uHorizon * 0.88, uStorm), smoothstep(-0.01, 0.12, d.y));
     return mix(c, mix(uSky, uHorizon * 0.68, uStorm), smoothstep(0.08, 0.4, d.y));
@@ -72,16 +72,16 @@ export const surfaceFragment = /* glsl */ `
         h = lake(at);
         slope = vec2(lake(at + vec2(e, 0.0)) - h, lake(at + vec2(0.0, e)) - h) / e * (0.045 + 0.17 * gust) * smoothstep(0.0, 3.0, shore);
       }
-      slope *= seen * (1.0 + uStorm);
+      slope *= seen * (1.0 + uStorm) * mix(sqrt(uSway), 1.0, runs);
     }
     // Rings of raindrops.
-    if (uStorm > 0.05 && vDist < 160.0) {
+    if (uWet > 0.05 && vDist < 160.0) {
       for (int k = 0; k < 2; k++) {
         vec2 p = vPos.xz * 1.6 + float(k) * 13.7, cell = floor(p);
         float born = dots2(cell + float(k) * 31.0), age = fract(uTime * 0.9 + born);
         vec2 off = fract(p) - 0.5 - 0.3 * (vec2(dots2(cell + 3.0), dots2(cell + 7.0)) - 0.5);
         float r = length(off), ring = sin((r - age * 0.45) * 46.0) * smoothstep(0.07, 0.0, abs(r - age * 0.45)) * (1.0 - age);
-        slope += off / max(r, 0.01) * ring * 0.5 * uStorm * (1.0 - smoothstep(60.0, 160.0, vDist));
+        slope += off / max(r, 0.01) * ring * 0.5 * uWet * (1.0 - smoothstep(60.0, 160.0, vDist));
       }
     }
     vec3 n = normalize(vec3(-slope.x, 1.0, -slope.y));
@@ -181,15 +181,15 @@ export const mirrorFragment = /* glsl */ `
 /** Reeds, tufts, lily pads and stones: many of one shape. `aSpot` is the place and size, `aKind` how it leans, its turn and its color. */
 export const plantVertex = /* glsl */ `
   attribute vec4 aSpot; attribute vec4 aKind; attribute vec3 aColor;
-  uniform float uTime; uniform float uStorm; uniform float uReach;
+  uniform float uTime; uniform float uStorm; uniform float uSway; uniform float uReach;
   varying vec3 vColor; varying vec3 vPos; varying vec3 vNormal2; varying float vDist;
   void main() {
     float c = cos(aKind.y * 6.2832), s = sin(aKind.y * 6.2832);
     vec3 p = position * vec3(aSpot.w, aSpot.w * aKind.z, aSpot.w);
     p.xz = mat2(c, s, -s, c) * p.xz;
     float bend = position.y * position.y * aKind.x;
-    p.x += bend * aSpot.w * (0.10 + (0.10 + 0.2 * uStorm) * sin(uTime * 1.6 + aSpot.x * 0.35 + aSpot.z * 0.21) + 0.04 * sin(uTime * 3.7 + aSpot.z));
-    p.z += bend * aSpot.w * 0.08 * sin(uTime * 1.3 + aSpot.z * 0.4);
+    p.x += bend * aSpot.w * (0.10 + uSway * ((0.10 + 0.2 * uStorm) * sin(uTime * 1.6 + aSpot.x * 0.35 + aSpot.z * 0.21) + 0.04 * sin(uTime * 3.7 + aSpot.z)));
+    p.z += bend * aSpot.w * 0.08 * uSway * sin(uTime * 1.3 + aSpot.z * 0.4);
     vec4 far = modelViewMatrix * vec4(aSpot.xyz, 1.0);
     // Plants sink away at the edge of what is drawn, so none pops up.
     p.y *= 1.0 - smoothstep(uReach * 0.72, uReach, length(far.xyz));

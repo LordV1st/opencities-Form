@@ -79,6 +79,7 @@ Was sich laufend ändert, holt nicht der Browser beim Anbieter, sondern ein klei
 | `seite/suche.js` | Wie die Suche Namen vergleicht |
 | `seite/live.js` | Fragt die Live-Daten ab, solange jemand sie ansieht |
 | `live/` | Das Programm bei Cloudflare und seine Quellen, siehe „Live-Daten“ |
+| `seite/wetter.js` | Macht aus den Messwerten von `live/wetter.js` das Wetter der Karte und die Wörter der Anzeige |
 | `seite/ortung.js` | Liest Standort und Kompass des Handys. Beides bleibt auf dem Gerät |
 | `seite/impressum.html`, `datenschutz.html`, `quellen.html` | Die Texte. Angaben in doppelten Klammern füllt `bauen.mjs` |
 | `figur/` | Die Figur zum Laufen. Sie ist selbst gemacht, weil die Figuren von opencities.dev nicht weiterverwendet werden dürfen |
@@ -88,6 +89,7 @@ Was sich laufend ändert, holt nicht der Browser beim Anbieter, sondern ein klei
 - Cloudflare Pages nimmt 25 MiB pro Datei und 1.000 Dateien in einer Zip-Datei, mit Wrangler 20.000. Das Paket hat etwa 890.
 - Cloudflare empfiehlt für neue Seiten inzwischen „Workers Static Assets“. Pages läuft weiter und ist für eine Zip-Datei der einfachere Weg.
 - Die Busse fahren jeden Tag nach demselben Beispieltag. Das steht in der Hilfe, im Impressum und auf jeder Haltestellenkarte.
+- Das Wetter kommt von Stationen in 6 bis 33 km Entfernung und ist bis zu einer Stunde alt. Eine Station in Oelde gibt es nicht. Nach 75 Minuten ohne neue Meldung steht dort „Keine aktuellen Wetterdaten“, und die Karte zeigt wieder den üblichen Himmel. Tag, Abend und Nacht folgen dem Knopf und nicht der Uhr. `node eigene-seite/pruefen.mjs wetter` zeigt die Karte in jedem Wetter mit erfundenen Werten.
 - Der Knopf „Standort“ erscheint nur auf Geräten, die man mit dem Finger bedient, und braucht eine Adresse mit `https`. `_headers` erlaubt die Ortung nur der Seite selbst. iPhones fragen zusätzlich nach „Bewegung und Ausrichtung“, sonst dreht sich die Karte nur beim Gehen.
 - Der Kompass zeigt nach magnetisch Nord. `ortung.js` rechnet 3,7 Grad dazu (World Magnetic Model 2025 für Oelde Anfang 2027). Der Wert wächst um etwa 0,15 Grad im Jahr.
 - Lette und Sünninghausen liegen knapp außerhalb der Karte. Die Suche sagt das.

@@ -1,9 +1,11 @@
-// The page around the map: search, places, hints, walking and sharing. It keeps nothing on the visitor's device and
+// The page around the map: search, places, hints, walking, the weather and sharing. It keeps nothing on the visitor's device and
 // asks no other site for anything. The privacy page says so, so keep it true.
 import { mountCity } from "opencities/engine";
 import { SIGHTS } from "./ziele.js";
 import { search } from "./suche.js";
 import { askCompass, canLocate, follow } from "./ortung.js";
+import { follow as live } from "./live.js";
+import { airOf, symbolOf, wordsOf } from "./wetter.js";
 import { hinweise as NOTES } from "../korrekturen.json";
 
 const $ = (id) => document.getElementById(id);
@@ -41,7 +43,7 @@ const canDraw = () => { try { const gl = document.createElement("canvas").getCon
 
 // What stands there.
 const inform = ({ name, notice, what = "", height, source, link }) => {
-  leaveCrops(); leaveMills(); leavePlants();
+  leaveCrops(); leaveMills(); leavePlants(); leaveSky();
   $("info").querySelector("h2").textContent = name;
   $("what").replaceChildren(...(notice ? [make("strong", notice)] : []), what);
   const more = [];
@@ -190,7 +192,7 @@ const showCrops = () => {
   $("season").replaceChildren(...SEASONS.map(([key, name]) => { const b = make("button", name, { onclick: () => { city.fields(key); showCrops(); } }); b.setAttribute("aria-pressed", key === season); return b; }));
   $("crops").querySelector("ul").replaceChildren(...(season ? [...sums].sort((a, b) => b[1].area - a[1].area).map(([kind, { area, color }]) => { const li = make("li"), dot = make("i"); dot.style.background = color; li.append(dot, make("span", CROPS[kind]), make("small", `${number(area)} ha`)); return li; }) : []));
   $("info").hidden = true;
-  leaveMills(); leavePlants();
+  leaveMills(); leavePlants(); leaveSky();
   $("crops").hidden = false;
   $("fields").setAttribute("aria-expanded", "true");
   hint();
@@ -213,7 +215,7 @@ const showMills = () => {
   $("plan").setAttribute("aria-pressed", planned);
   $("plan").hidden = built.length === all.length;
   $("info").hidden = true;
-  leaveCrops(); dimPlants();
+  leaveCrops(); dimPlants(); leaveSky();
   $("mills").hidden = false;
   $("wind").setAttribute("aria-expanded", "true");
   $("wind").setAttribute("aria-pressed", true);
@@ -230,7 +232,7 @@ $("mill").onclick = () => {
   if (there.every((t) => shown.includes(t.id))) shown = [];
   const next = there.filter((t) => !shown.includes(t.id)).sort((a, b) => off(a) - off(b))[0];
   shown.push(next.id);
-  glide({ at: next.at, facing: 38, distance: next.tip * 2.6, rise: 0.16, lift: next.tip * 0.5 });
+  glide({ at: next.at, facing: (city.turbines().facing + 158) % 360, distance: next.tip * 2.6, rise: 0.16, lift: next.tip * 0.5 });
   mark(-1);
   city.turbines({ choose: next.id });
 };
@@ -251,7 +253,7 @@ const showPlants = () => {
   $("coming").setAttribute("aria-pressed", planned);
   $("coming").hidden = built.length === all.length;
   $("info").hidden = true;
-  leaveCrops(); dimMills();
+  leaveCrops(); dimMills(); leaveSky();
   $("plants").hidden = false;
   $("sun").setAttribute("aria-expanded", "true");
   $("sun").setAttribute("aria-pressed", true);
@@ -278,6 +280,37 @@ const onSolar = (p) => {
   const more = p.shared.length ? ` · Hier liegen ${all.length} Anlagen nebeneinander, zusammen ${powerOf(all.reduce((sum, s) => sum + s.kw, 0))}` : "";
   inform({ name: p.ground ? "Solarpark" : "Solaranlage", what: `${powerOf(p.kw)}${p.modules ? ` aus ${number(p.modules)} Modulen` : ""} · ${start}${more}${p.guess ? " · Lage auf dem Dach geschätzt" : ""}` });
 };
+
+// The weather of the last half hour. The map follows it, unless someone would rather see the sun.
+let fair = false;
+const leaveSky = () => { $("sky").hidden = true; $("weather").setAttribute("aria-expanded", "false"); };
+const showWeather = ({ fresh, failed, data }) => {
+  // The answer may come before the map.
+  if (!city) return;
+  const now = fresh && data;
+  city.weather(now && !fair ? airOf(data) : null);
+  // Until the first answer there is nothing to say.
+  $("weather").hidden = Boolean(me) || !(now || failed || data);
+  $("weather").querySelector("use").setAttribute("href", `#${now ? symbolOf(data) : "i-cloud"}`);
+  if (!now) {
+    $("weather").querySelector("span").textContent = "Keine aktuellen Wetterdaten";
+    $("weather").disabled = true;
+    $("weather").removeAttribute("aria-label");
+    return leaveSky();
+  }
+  const { short, title, rows, stations } = wordsOf(data);
+  $("weather").disabled = false;
+  $("weather").querySelector("span").textContent = short;
+  $("weather").setAttribute("aria-label", `Wetter: ${rows.map(([what, value]) => `${what} ${value}`).join(", ")}. Einzelheiten zeigen`);
+  $("sky").querySelector("h2").textContent = title;
+  $("sky").querySelector("dl").replaceChildren(...rows.flatMap(([what, value]) => [make("dt", what), make("dd", value)]));
+  $("fair").setAttribute("aria-pressed", fair);
+  $("stations").replaceChildren(`${stations} Quelle: `, make("a", "Deutscher Wetterdienst", { href: "https://www.dwd.de/", target: "_blank", rel: "noopener" }), ", bearbeitet.");
+};
+const weather = live("wetter", showWeather);
+$("weather").onclick = () => { quiet(); leaveCrops(); leaveMills(); leavePlants(); hint(); $("sky").hidden = false; $("weather").setAttribute("aria-expanded", "true"); };
+$("sky").querySelector("#sky > button:last-child").onclick = leaveSky;
+$("fair").onclick = () => { fair = !fair; showWeather(weather.state); };
 
 // Search.
 let list = null, hits = [], at = -1, /** What the open list answers. */ answered = null;
@@ -355,7 +388,8 @@ const roaming = (on) => {
   document.body.classList.toggle("roams", on);
   quiet();
   showLayers();
-  leaveCrops(); dimMills(); dimPlants();
+  leaveCrops(); dimMills(); dimPlants(); leaveSky();
+  showWeather(weather.state);
 };
 $("go").onclick = async () => {
   stopHere();
@@ -432,6 +466,7 @@ if (!canDraw()) say("Dieser Browser kann die 3D-Karte nicht zeigen. Bitte einen 
 else {
   loading();
   const first = linked();
+  weather.start();
   mountCity("#city", {
     place: PLACE, base: "places", label: "3D-Karte von Oelde. Pfeiltasten verschieben, mit Umschalt drehen und neigen, Plus und Minus zoomen.",
     ownCredit: true, busNote: "Beispielfahrplan, keine Echtzeit", camera: first?.pose, onPick: picked, onField, onTurbine, onSolar, onError: failed, onBuses: () => { buses = true; showLayers(); },
@@ -443,6 +478,7 @@ else {
       for (const b of [$("go"), $("q"), $("share"), ...$("sights").children]) b.disabled = false;
       if (first?.i >= 0) { bound = { turn: flight, pose: first.pose }; introduce(first.i); }
       else { if (!first) mark(0); hint(mouse ? "Ziehen verschiebt die Karte, das Mausrad zoomt" : "Mit einem Finger verschieben, mit zwei Fingern drehen und zoomen"); }
+      showWeather(weather.state);
       import("oelde:namen").then(({ default: all }) => { names = all; }, () => {});
     },
   });

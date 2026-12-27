@@ -5,5 +5,6 @@
 //   load   (get, now) => the few things the page needs, as plain data. It runs at Cloudflare, with 10 ms of computing time and
 //          at most 40 questions. `get(url)` gives JSON, and `get(url, { as: "text" })` text. When it throws, the source has failed.
 import { laden } from "./laden.js";
+import { wetter } from "./wetter.js";
 
-export const SOURCES = { laden };
+export const SOURCES = { laden, wetter };

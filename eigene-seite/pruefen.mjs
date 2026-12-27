@@ -4,6 +4,9 @@
 //   node eigene-seite/pruefen.mjs quer      a phone held sideways
 //   node eigene-seite/pruefen.mjs computer
 //   node eigene-seite/pruefen.mjs standort  a phone that says where it is and which way it points
+//   node eigene-seite/pruefen.mjs wetter    the map in made-up weather: gray, half cloudy, clear, rain, snow, fog and without an answer.
+//                                           Names behind it take only those, such as regen,nebel. GERAET=handy does it on a phone, and
+//                                           BLICK=51.8,8.1,0,900,0.2,20 looks from there
 //   node eigene-seite/pruefen.mjs baeume [folder]   only takes the same pictures of trees every time and counts what is drawn, to
 //                                           compare two versions. The folder is a finished page, if not the newest one
 //   node eigene-seite/pruefen.mjs zoom [folder]     only takes 40 pictures on the way closer to the park, to see whether trees jump.
@@ -23,12 +26,14 @@ import { serve } from "./zeigen.mjs";
 
 const { chromium } = (() => { const need = createRequire(import.meta.url); try { return need("playwright"); } catch { return need("playwright-core"); } })();
 const root = join(dirname(fileURLToPath(import.meta.url)), ".."), pictures = join(root, ".cache/eigene-seite/bilder"), what = process.argv[2] ?? "handy";
-const PORTS = { standort: 4110, zoom: 4515 + (process.pid % 200), handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, tempo: 4314, baeume: 4115 + (process.pid % 200), blick: 4800 + (process.pid % 700) }, port = PORTS[what], home = `http://localhost:${port}`;
-const SCREENS = { standort: { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }, zoom: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, handy: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } }, tempo: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }, blick: { viewport: { width: 1200, height: 750 } } };
+const PORTS = { wetter: 5510 + (process.pid % 200), standort: 4110, zoom: 4515 + (process.pid % 200), handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, tempo: 4314, baeume: 4115 + (process.pid % 200), blick: 4800 + (process.pid % 700) }, port = PORTS[what], home = `http://localhost:${port}`;
+const SCREENS = { wetter: { viewport: { width: 1200, height: 750 } }, standort: { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }, zoom: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, handy: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } }, tempo: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }, blick: { viewport: { width: 1200, height: 750 } } };
 mkdirSync(pictures, { recursive: true });
 const server = await serve(join(root, ".cache/eigene-seite", what === "tempo" ? "vergleich" : ["baeume", "zoom"].includes(what) && process.argv[3] ? process.argv[3] : "oelde"), port), wrong = [];
 const browser = await chromium.launch({ ...(process.env.CHANNEL && { channel: process.env.CHANNEL }), args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
-const context = await browser.newContext({ ...SCREENS[process.env.GERAET ?? what], deviceScaleFactor: Number(process.env.SCHARF ?? (what === "zoom" ? 2 : 1)), locale: "de-DE", timezoneId: "Europe/Berlin" }), page = await context.newPage();
+const context = await browser.newContext({ ...SCREENS[process.env.GERAET ?? what], deviceScaleFactor: Number(process.env.SCHARF ?? (what === "zoom" ? 2 : 1)), locale: "de-DE", timezoneId: "Europe/Berlin",
+  // Without movement, a new sky is there at once instead of after minutes.
+  ...(what === "wetter" && { reducedMotion: "reduce" }) }), page = await context.newPage();
 let loaded = 0;
 page.on("request", (r) => { if (!/^(blob|data):/.test(r.url()) && !r.url().startsWith(home)) wrong.push(`asks another site: ${r.url()}`); });
 page.on("response", (r) => { loaded += Number(r.headers()["content-length"] ?? 0); if (r.status() >= 400 && !r.url().endsWith("/gibt-es-nicht")) wrong.push(`${r.status()}: ${r.url()}`); });
@@ -37,6 +42,49 @@ page.on("pageerror", (e) => wrong.push(`error: ${e.message}`));
 const shot = async (name) => { await page.screenshot({ path: join(pictures, `${what}-${name}.png`), timeout: 120_000 }); console.log(`${((performance.now() - start) / 1000).toFixed(0)} s: ${name}, ${(loaded / 1048576).toFixed(1)} MB so far`); };
 const start = performance.now(), wait = (ms) => page.waitForTimeout(ms), expect = (ok, text) => { if (!ok) wrong.push(text); };
 const press = (id) => page.evaluate((s) => document.querySelector(s).click(), id);
+
+// The weather is the same in every run, so that pictures can be compared. Those that are only pictures have none.
+const AIR = { at: Date.now() - 900_000, temperature: 7.4, humidity: 78, clouds: 40, sight: 24000, fall: 0, kind: "dry", wind: 14, gusts: 25, direction: 230, from: { temperature: { name: "Ennigerloh-Ostenfelde", far: 6 }, fall: { name: "Ennigerloh-Ostenfelde", far: 6 }, wind: { name: "Gütersloh", far: 16 }, clouds: { name: "Werl", far: 33 } } };
+let air = ["baeume", "zoom", "tempo", "vorschau", "blick"].includes(what) ? null : AIR;
+await page.route("**/live/wetter", (r) => (air ? r.fulfill({ json: { at: Date.now(), now: Date.now(), next: what === "wetter" ? 1 : 600, keep: 2700, failed: false, data: air } }) : r.fulfill({ status: 200, json: { at: Date.now() - 9e6, now: Date.now(), next: 1, keep: 2700, failed: true, data: AIR } })));
+
+if (what === "wetter") {
+  const KINDS = {
+    bedeckt: { clouds: 100, sight: 14000 }, wolkig: { clouds: 50 }, klar: { clouds: 0, temperature: 18, wind: 4, gusts: 9 }, regen: { clouds: 100, fall: 4.2, kind: "rain", sight: 7000, wind: 32, gusts: 55 },
+    niesel: { clouds: 100, fall: 0.3, kind: "rain", sight: 6000 }, schnee: { clouds: 100, fall: 1.5, kind: "snow", sight: 2500, temperature: -1.2, wind: 18, gusts: 30 }, nebel: { clouds: 100, sight: 300, kind: "fog", wind: 3, gusts: 6 }, ausfall: null,
+  };
+  const only = process.argv[3]?.split(",") ?? Object.keys(KINDS), words = () => page.textContent("#weather span");
+  air = KINDS[only[0]] && { ...AIR, ...KINDS[only[0]] };
+  await page.goto(`${home}/#blick=${process.env.BLICK ?? "51.8262,8.1437,30,420,0.12,30"}`);
+  await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
+  await wait(15_000);
+  for (const kind of only) {
+    air = KINDS[kind] && { ...AIR, ...KINDS[kind], at: AIR.at - 60_000 * only.indexOf(kind) };
+    const title = air && `Wetter um ${new Date(air.at).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" })} Uhr`;
+    await page.waitForFunction((t) => (t ? document.querySelector("#sky h2").textContent === t : document.querySelector("#weather").disabled), title, { timeout: 60_000 }).catch(() => wrong.push(`${kind}: the page still shows ${title} differently`));
+    console.log(`${kind}: ${await words()}`);
+    await wait(5000);
+    for (const time of process.env.ZEIT?.split(",") ?? ["afternoon"]) {
+      await page.evaluate((t) => window.oelde.time(t), time);
+      await wait(3000);
+      await shot(`${kind}-${time}`);
+    }
+    if (!air) { expect(await words() === "Keine aktuellen Wetterdaten", "Nobody hears that the weather is missing"); expect(await page.evaluate(() => document.querySelector("#sky").hidden), "The card shows old weather"); continue; }
+    if (kind !== only[0]) continue;
+    await press("#weather");
+    await shot("karte");
+    expect(await page.evaluate(() => !document.querySelector("#sky").hidden && !document.querySelector("#weather").offsetParent), "The card doesn't take the place of its button");
+    await press("#fair");
+    expect(await page.getAttribute("#fair", "aria-pressed") === "true", "The button for fair weather doesn't stay down");
+    await wait(3000);
+    await shot("schoen");
+    await press("#fair");
+    await press("#sky > button:last-child");
+    expect(await page.evaluate(() => document.querySelector("#sky").hidden && document.querySelector("#weather").offsetParent !== null), "The button doesn't come back after closing the card");
+  }
+  console.log([...new Set(wrong)].join("\n") || "Nothing wrong.");
+  process.exit(wrong.length ? 1 : 0);
+}
 
 if (what === "vorschau") {
   await page.goto(home);

@@ -2,6 +2,7 @@
  * Holo sky blending and Milky Way, Copyright (c) 2026 andyszy. MIT, see DATA-LICENSE.md. */
 import * as THREE from "three";
 import { aside } from "./aside.ts";
+import type { Effects } from "./air.ts";
 import { HOURS, type Time } from "./light.ts";
 import type { skyUniforms } from "./sky.ts";
 
@@ -11,7 +12,7 @@ float n3(vec3 p) { vec3 i = floor(p), f = fract(p); f *= f * (3. - 2. * f); retu
 float f3(vec3 p, int n) { float a = .5, s = 0.; for (int i = 0; i < 6; i++) { if (i >= n) break; s += a * n3(p); p = p * 2.07 + 11.3; a *= .5; } return s; }`;
 
 const SKY = /* glsl */ `
-varying vec2 vUv; uniform vec3 uSun, uLight, uTop, uLow; uniform vec4 uAir, uCloud, uMore; uniform float uTime; uniform int uFine;
+varying vec2 vUv; uniform vec3 uSun, uLight, uTop, uLow; uniform vec4 uAir, uCloud, uMore; uniform vec4 uPale; uniform vec2 uMoved; uniform int uFine;
 ${NOISE3}
 const float R = 6360e3, TOP = 6440e3;
 /** Height over the ground t metres along d. The way over the middle of the earth would be too coarse for 32 bits. */
@@ -38,7 +39,7 @@ vec3 air(vec3 d) {
 }
 /** How thick the cloud is at a point. h: height in the layer from 0 to 1. */
 float cloud(vec3 p, float h, int detail) {
-  vec3 w = p + vec3(uTime * 9., 0., uTime * 4.); float big = f3(vec3(w.xz / 5200., 3.7), 3) * 1.14, field = smoothstep(.25, .8, n3(vec3(w.xz / 21000., 9.1))) * .16;
+  vec3 w = p + vec3(uMoved.x, 0., uMoved.y); float big = f3(vec3(w.xz / 5200., 3.7), 3) * 1.14, field = smoothstep(.25, .8, n3(vec3(w.xz / 21000., 9.1))) * .16;
   // Flat below, heaped above: the higher up, the more is needed to be cloud.
   float need = 1. - uCloud.x - field + h * h * .3 * (1. - uCloud.x * .6), d = big - need * .82; if (d < -.12) return 0.;
   d += (f3(w / vec3(900., 700., 900.) + 5., detail > 3 ? 4 : 3) - .47) * .5; if (d <= 0.) return 0.;
@@ -61,9 +62,16 @@ void main() {
     float thread = f3(vec3(q * vec2(.5, 4.2), 2.), 6) * .72 + f3(vec3(p * 5.5, 4.), 4) * .28, k = smoothstep(.5, .95, thread + .24 * f3(vec3(q * .33, 5.), 3) * 1.1) * smoothstep(.34, .62, f3(vec3(p * .28, 15.), 3) + .1) * uCloud.w;
     k *= .6 * smoothstep(.015, .16, up); c = mix(c, iced * (.13 + .5 * hg(m, .62)) + sky * .6, k); veil *= 1. - k * .75;
   }
-  // The clouds below them, step by step from here to there.
   float t0 = outOf(o, d, R + uMore.y), t1 = outOf(o, d, R + uMore.y + uCloud.y);
-  if (uCloud.x > 0. && t0 < 95000.) {
+  // A closed sky has no heaps, only a gray sheet with folds. uPale: its color, and how closed it is.
+  vec3 sheet = uPale.rgb;
+  if (uPale.a > 0.) {
+    vec2 p = ((d * t0).xz + uMoved) / 2600.; p += (vec2(n3(vec3(p * .6, 2.)), n3(vec3(p * .6, 7.))) - .5) * 1.4;
+    sheet *= 1. + ((f3(vec3(p * vec2(.55, 1.), 4.), 5) - .47) * 1.5 + (f3(vec3(p * 2.6, 11.), 4) - .47) * .35) * exp(-t0 / 17000.) * .62;
+    sky = mix(sky, sheet, uPale.a); c = mix(c, sheet, uPale.a); veil *= 1. - uPale.a;
+  }
+  // The clouds below them, step by step from here to there.
+  if (uCloud.x > 0. && uPale.a < 1. && t0 < 95000.) {
     int n = uFine > 0 ? 72 : 20; t1 = min(t1, t0 + uCloud.y * 9.); float s = (t1 - t0) / float(n), t = t0 + s * h31(vec3(gl_FragCoord.xy, 3.)), T = 1., deep = 0., weight = 0.; vec3 sum = vec3(0.);
     float lobe0 = mix(hg(m, .78), hg(m, -.2), .3), lobe1 = mix(hg(m, .5), hg(m, -.1), .4), lobe2 = .0796;
     for (int i = 0; i < 72; i++) {
@@ -79,7 +87,7 @@ void main() {
       }
       t += s;
     }
-    if (weight > .001) { float far_ = exp(-pow(deep / weight / 42000., 1.3)); vec3 body = sum / weight; body = mix(vec3(dot(body, vec3(.3, .59, .11))), body, 1. - uAir.z * .6); float k = weight * smoothstep(.0, .03, up); c = mix(c, mix(sky, body, far_), k); veil *= pow(max(0., 1. - k), 3.); }
+    if (weight > .001) { float far_ = exp(-pow(deep / weight / 42000., 1.3)); vec3 body = sum / weight; body = mix(mix(vec3(dot(body, vec3(.3, .59, .11))), body, 1. - uAir.z * .6), sheet, uPale.a); float k = weight * smoothstep(.0, .03, up); c = mix(c, mix(sky, body, far_), k); veil *= pow(max(0., 1. - k), 3.); }
   }
   c += uAir.w * vec3(1., .62, .34) * .22 * exp(-up * 7.);
   gl_FragColor = vec4(max(c, 0.), veil);
@@ -108,6 +116,12 @@ export function equator(latitude: number, out: THREE.Matrix3) {
   return out.set(0, a, b, 1, 0, 0, 0, b, -a);
 }
 
+/** A closed sky at each time of day, in linear units. At night it holds the light of the town. */
+const PALE: Record<Time, [number, number, number]> = { sunrise: [.35, .335, .36], noon: [.67, .695, .73], afternoon: [.57, .595, .63], sunset: [.24, .215, .235], night: [.027, .031, .044] };
+
+/** The number that makes the clouds cover this much of the sky. It was measured: 0.2 covers 14 of 100 parts, 0.38 about half and 0.65 almost all. */
+export const shareOf = (clouds: Effects["clouds"], night: boolean) => clouds === null ? (night ? .26 : .38) : clouds < .01 ? 0 : Math.min(.78, Math.max(.08, .375 + .095 * Math.log(clouds / Math.max(.004, 1 - clouds))));
+
 export function heaven(renderer: THREE.WebGLRenderer, sky: ReturnType<typeof skyUniforms>, still: boolean, wake: () => void) {
   const width = matchMedia("(pointer: coarse)").matches ? 1024 : 2048;
   const target = () => new THREE.WebGLRenderTarget(512, 128, {
@@ -117,8 +131,8 @@ export function heaven(renderer: THREE.WebGLRenderer, sky: ReturnType<typeof sky
   const u = {
     uSun: { value: new THREE.Vector3() }, uLight: { value: new THREE.Vector3() },
     uTop: { value: new THREE.Vector3() }, uLow: { value: new THREE.Vector3() },
-    uAir: { value: new THREE.Vector4() }, uCloud: { value: new THREE.Vector4() }, uMore: { value: new THREE.Vector4() },
-    uTime: { value: 300 }, uFine: { value: 0 },
+    uAir: { value: new THREE.Vector4() }, uCloud: { value: new THREE.Vector4() }, uMore: { value: new THREE.Vector4() }, uPale: { value: new THREE.Vector4() },
+    uMoved: { value: new THREE.Vector2(2700, 1200) }, uFine: { value: 0 },
   };
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
     vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }",
@@ -151,7 +165,15 @@ export function heaven(renderer: THREE.WebGLRenderer, sky: ReturnType<typeof sky
     });
   }
   paint(front, true);
-  let hour: Time | undefined, piece = 0, clock = 300, rest = 0, fade = .6;
+  let hour: Time | undefined, piece = 0, rest = 0, fade = .6;
+  /** How far the clouds have come, in meters, and how much of the sky they cover in the pictures. */
+  const moved = u.uMoved.value.clone();
+  let cover: Effects["clouds"] = null, glow = 0;
+  function fill(t: Time) {
+    const night = t === "night", bright = .4 + .6 * glow;
+    u.uPale.value.set(PALE[t][0] * bright, PALE[t][1] * bright, PALE[t][2] * bright, THREE.MathUtils.smoothstep(cover ?? 0, .8, 1));
+    u.uCloud.value.set(shareOf(cover, night), night ? 900 : 1100, .016, (night ? .25 : .45) * (cover === null ? 1 : Math.min(1, cover * 3)));
+  }
   function first(t: Time) {
     hour = t;
     const night = t === "night", sun = u.uSun.value.set(...HOURS[t].disc).normalize();
@@ -161,9 +183,9 @@ export function heaven(renderer: THREE.WebGLRenderer, sky: ReturnType<typeof sky
     u.uLow.value.copy(low);
     u.uLight.value.copy(light);
     u.uAir.value.set(night ? .16 : 13, night ? 1.2 : 1, .03, night ? .018 : 0);
-    u.uCloud.value.set(night ? .26 : .38, night ? 900 : 1100, .016, night ? .25 : .45);
+    fill(t);
     u.uMore.value.set(night ? .08 : t === "afternoon" ? 1.25 : .8, 1100, .2, night ? .35 : elevation < 12 ? .76 : .16);
-    u.uTime.value = clock;
+    u.uMoved.value.copy(moved);
     u.uFine.value = still ? 1 : 0;
     const size = still ? width : 512;
     front.setSize(size, size / 4);
@@ -174,25 +196,34 @@ export function heaven(renderer: THREE.WebGLRenderer, sky: ReturnType<typeof sky
     fade = .6;
   }
   return {
-    update(t: Time, dt: number, latitude: number) {
+    update(t: Time, dt: number, latitude: number, air: Pick<Effects, "clouds" | "glow" | "wind"> = { clouds: null, glow: 0, wind: null }) {
       if (!ready) return;
       equator(latitude, sky.uEquator.value);
       if (hour !== t) {
         // Hide the old disc and its cloud lighting before the shadows turn.
         sky.uDrawn.value = still ? 0 : Math.max(0, sky.uDrawn.value - dt * 3);
         if (sky.uDrawn.value > 0) return;
+        ({ clouds: cover, glow } = air);
         first(t);
+      }
+      // The clouds have changed. Nobody sees the picture that is on its way, so it can start again.
+      if ((air.clouds !== cover || air.glow !== glow) && !sky.uBlend.value) {
+        ({ clouds: cover, glow } = air);
+        if (still) first(t);
+        else { fill(t); rest = piece = 0; fade = 3; }
       }
       sky.uDrawn.value = still ? 1 : Math.min(1, sky.uDrawn.value + dt * 2);
       if (still) return;
-      clock += dt;
+      // Up there the wind is faster than at the ground.
+      const { wind } = air;
+      if (wind) { moved.x -= wind[0] * 1.6 * dt; moved.y -= wind[1] * 1.6 * dt; } else { moved.x += 9 * dt; moved.y += 4 * dt; }
       if (rest > 0) { rest -= dt; return; }
       const columns = width / 64, count = columns * columns / 4;
       if (piece < count) {
         if (!piece) {
           back.setSize(width, width / 4);
           back.scissorTest = true;
-          u.uTime.value = clock;
+          u.uMoved.value.copy(moved);
           u.uFine.value = 1;
         }
         const tiles = fade < 1 ? 4 : 1;
