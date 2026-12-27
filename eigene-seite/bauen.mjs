@@ -59,13 +59,17 @@ const need = (key, label) => { if (who[key]) return safe(who[key]); if (!missing
 const mail = () => (who.email ? `<a href="mailto:${safe(who.email)}">${safe(who.email)}</a>` : need("email", "E-Mail-Adresse"));
 const KINDS = { privat: "Diese Seite ist ein privates Projekt und kein Angebot der Stadt Oelde.", verein: "Diese Seite ist ein Angebot des genannten Vereins und kein Angebot der Stadt Oelde.", stadt: "Diese Seite ist ein Angebot der Stadt Oelde." };
 if (who.betreiberart && !KINDS[who.betreiberart]) fail(`"betreiberart" can be ${Object.keys(KINDS).join(", ")}.`);
+// Which law asks for the imprint. A private page without ads or income falls under the state treaty on media, the others under the Digital Services Act of Germany too.
+const LAW = { privat: "Angaben nach § 18 Abs. 1 Medienstaatsvertrag (MStV)", verein: "Angaben nach § 5 Digitale-Dienste-Gesetz (DDG)", stadt: "Angaben nach § 5 Digitale-Dienste-Gesetz (DDG)" };
+// Who stores the letters to the operator belongs in the privacy notice. An address elsewhere needs its own sentence in "postfach".
+const MAILBOX = /@(outlook|hotmail|live|msn)\.\w+$/i.test(who.email) ? `Unser Postfach liegt bei Microsoft (Outlook.com). Anbieter für Europa ist die Microsoft Ireland Operations Limited, One Microsoft Place, South County Business Park, Leopardstown, Dublin 18, Irland. Nachrichten können dabei auch in den USA verarbeitet werden. Die Microsoft Corporation nimmt am EU-US Data Privacy Framework teil (Art. 45 DSGVO). Mehr dazu steht in der <a href="https://www.microsoft.com/de-de/privacy/privacystatement" rel="noopener">Datenschutzerklärung von Microsoft</a>.` : need("postfach", "Bei welchem Anbieter das E-Mail-Postfach liegt");
 const day = new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${json(join(from, "buses.json")).day}T12:00:00Z`));
 const link = (url, text) => `<a href="${safe(url)}" rel="noopener">${safe(text)}</a>`;
 
 // What each source is called and used for, in German. A new source without an entry stops the build, so none goes missing.
 const USED = {
   "OpenStreetMap contributors": ["OpenStreetMap-Mitwirkende", "Gebäude, Straßen, Gewässer, Parks, Namen und Haltestellen"],
-  "Terrain Tiles": ["Terrain Tiles (Mapzen, bereitgestellt über AWS)", "Hügel außerhalb der Karte"],
+  "Terrain Tiles": ["Terrain Tiles (Mapzen, bereitgestellt über AWS)", "Hügel außerhalb der Karte. Für Europa erstellt mit Daten und Informationen von Copernicus, finanziert von der Europäischen Union (EU-DEM)"],
   "DGM1": ["Geobasis NRW, Digitales Geländemodell (DGM1), über Mapterhorn", "Geländehöhen"],
   "LoD2": ["Geobasis NRW, 3D-Gebäudemodelle (LoD2)", "Gebäudehöhen und Dachformen, vereinfacht und nach dem Luftbild gefärbt"],
   "nDOM50": ["Geobasis NRW, 3D-Messdaten und Oberflächenmodell (nDOM50)", "Standorte und Höhen der Bäume"],
@@ -90,6 +94,7 @@ const fill = {
   VERTRETEN: [who.vertreten && `Vertreten durch: ${safe(who.vertreten)}`, who.register && `Register: ${safe(who.register)}`].filter(Boolean).map((t) => `<p>${t}</p>`).join("\n"),
   VERANTWORTLICH: who.verantwortlich ? `<h2>Verantwortlich nach § 18 Abs. 2 MStV</h2>\n<p>${safe(who.verantwortlich)}</p>` : "",
   DSB: who.datenschutzbeauftragte ? `<p>Datenschutzbeauftragte Stelle: ${safe(who.datenschutzbeauftragte)}</p>` : "",
+  GRUNDLAGE: LAW[who.betreiberart] ?? "Anbieter", POSTFACH: `<p>${MAILBOX}</p>`,
   HINWEIS: KINDS[who.betreiberart] ?? need("betreiberart", "Wer die Seite betreibt: privat, Verein oder Stadt Oelde"),
   FAHRPLANTAG: day, STAND: new Intl.DateTimeFormat("de-DE", { dateStyle: "long", timeZone: "Europe/Berlin" }).format(new Date()),
   DATEN: sources.join("\n"), GEBAEUDE: buildings.join("\n"),
