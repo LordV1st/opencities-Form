@@ -26,7 +26,7 @@ The map began as a square of 6 km around the market square, and the villages of 
 
 1. **Build the wider place in another worktree,** with the same center, `--reach 9000`, and `draws` in its `place.json`. Copy this place's `scene.json` there first: its `low` keeps the map's zero, or every height would move.
 2. **Attach the rim:** `node site/scripts/art/oelde-rim.mjs ../wide/places/de/oelde photos`. It keeps every building, road, tree and height inside the old square as it is, and adds what lies outside. Roads are cut at the edge and go on from the same point.
-3. **Run the commands for the rest,** in this order: `road-facts`, `ground --from`, `water`, `fields`, `turbines`, `buses`, `paving`, `solar`. All of them make their file again, and inside the old square it comes out the same.
+3. **Run the commands for the rest,** in this order: `road-facts`, `ground --from`, `water`, `fields`, `turbines`, `buses`, `paving`, `things`, `trails`, `charging`, `traffic`, `woods`, `solar`. All of them make their file again, and inside the old square it comes out the same.
 
 - **Look at the difference afterwards.** Compare each file with the one from before inside the old square. That showed a zero that had moved by 6 m, and nature reserves that the smaller map file had dropped, because OpenStreetMap stores them as boundaries.
 - **Look at the rim from close by, too.** The state's 3D buildings had come in a newer form that gives each ring its own id, and the builder skipped 500 farms until it could read it. And 2,300 roofs were nearly black, because the photos kept from the smaller map were empty past its edge.
@@ -55,7 +55,7 @@ The map began as a square of 6 km around the market square, and the villages of 
 - **The state counts are open, but only by browser.** The servers of the state didn't answer our cloud computer. The streets lie on opengeodata.nrw.de, and the hours for each kind of vehicle in the tables on opendata.strassen.nrw.de, in a folder for each year.
 - **Reports for development plans are the best source for town streets.** Search the town's plans for "DTV". One of them left the trucks out of the hours, so add the hours up and compare the sum with the number for the day.
 - **A count holds between two junctions, not for a whole street.** The L 793 carries 11,400 vehicles a day in the south of the town, and 6,500 in the north of the map.
-- **The counts reach beyond the map.** Twelve of them lie on streets as far as Lette and Sünninghausen, for a wider map. Until then, `npm run traffic` says that they lie on no street, and leaves them out.
+- **The counts reach beyond the map.** `npm run traffic` names those that lie on no street here, and leaves them out.
 - **Nordring, Am Bahnhof and Weitkampweg were counted too,** but they are narrower than 9 m on the map, so no cars drive there.
 
 ## The railway
