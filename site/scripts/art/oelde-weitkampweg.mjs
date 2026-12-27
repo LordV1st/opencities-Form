@@ -8,15 +8,15 @@ import { groundFrom } from "../../../packages/opencities/src/builder/bridges.mjs
 import { lightShape, packNear, repeated, sheetOf, soup } from "../../../packages/opencities/src/builder/detail.mjs";
 import { surfaceOf } from "../../../packages/opencities/src/builder/glb.mjs";
 import { addToScene, saveModel } from "../../../packages/opencities/src/builder/landmark.mjs";
+import { hillsIn } from "../../../packages/opencities/src/builder/relief.mjs";
 import { checkModel, outlinesOf } from "../../../packages/opencities/src/check.mjs";
 import { groundOf } from "../../../packages/opencities/src/engine/hills.ts";
-import { mended } from "../../../packages/opencities/src/engine/water-shapes.ts";
 import { shape } from "./tools.mjs";
 
 const { PI, abs, ceil, cos, floor, hypot, max, min, round, sin } = Math;
 const folder = new URL("../../../places/de/oelde/", import.meta.url).pathname, read = (f) => JSON.parse(readFileSync(`${folder}${f}`, "utf8"));
 const CENTER = read("place.json").center, KY = 111320, KX = KY * cos((CENTER[0] * PI) / 180);
-const { hills } = read("scene.json"), viewed = groundOf(mended(hills, read("water.json"))), smooth = groundFrom(hills);
+const hills = hillsIn(folder), viewed = groundOf(hills), smooth = groundFrom(hills);
 /** The ground as the viewer draws it, in meters above the map's zero. Points are [east, north] in meters from the map's center. */
 const ground = (x, y) => viewed(x, -y);
 const spotted = ([x, y]) => [CENTER[0] + y / KY, CENTER[1] + x / KX].map((v) => round(v * 1e6) / 1e6);
@@ -156,7 +156,7 @@ async function putOnMap(id, { spot, draw, ...about }) {
   for (const f of ["models", "near"]) mkdirSync(`${folder}${f}`, { recursive: true });
   writeFileSync(`${folder}near/${id}.bin`, packed.full); writeFileSync(`${folder}near/${id}-small.bin`, packed.small);
   saveModel(folder, made);
-  writeFileSync(`${folder}scene.json`, JSON.stringify(addToScene(scene, made, place.center)));
+  writeFileSync(`${folder}scene.json`, JSON.stringify(addToScene(scene, made, place.center, hills)));
   console.log(`${about.name}: ${full.kind.length} triangles drawn, ${packed.faces} kept, ${round(packed.full.length / 1024)} KB, on a phone ${packed.smallFaces} and ${round(packed.small.length / 1024)} KB, from far away ${faces.reduce((n, f) => n + (f.length - 2) / 3, 0)}`);
 }
 const SOURCE = "https://www.openstreetmap.org/copyright";

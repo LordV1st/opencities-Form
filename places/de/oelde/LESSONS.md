@@ -45,6 +45,12 @@
 - **The counts reach beyond the map.** Twelve of them lie on streets as far as Lette and Sünninghausen, for a wider map. Until then, `npm run traffic` says that they lie on no street, and leaves them out.
 - **Nordring, Am Bahnhof and Weitkampweg were counted too,** but they are narrower than 9 m on the map, so no cars drive there.
 
+## The finer ground
+
+- **The order of all scripts that touch the ground:** `oelde-line-ground.mjs`, `oelde-park-ground.mjs`, `npm run water`, `npm run relief`, and then `oelde-park.mjs`, `oelde-stall.mjs`, `npm run solar` and `oelde-weitkampweg.mjs`. After merging a branch that changed `scene.json` or `water.json`, `npm run check` says whether `relief.json` still fits.
+- **What it shows:** the ramps over the A2 and its cuttings, earth walls beside the roads, and the quarry. The fields around the town are nearly flat, so little changes there.
+- **The largest differences that are left** are underpasses, where the scan sees the bridge, and slopes steeper than the 2 m between two heights.
+
 ## The railway
 
 - **Run four scripts in this order,** and again after `npm run new`: `oelde-line-ground.mjs`, `npm run road-facts -- places/de/oelde --extract .cache/oelde/oelde.osm.pbf`, `oelde.mjs bahnhof`, `oelde-rails.mjs`, all in `site/scripts/art/` and with `NODE_USE_ENV_PROXY=1` behind a proxy. They can run again and again, because each starts from the survey.

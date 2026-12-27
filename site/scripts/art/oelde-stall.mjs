@@ -8,11 +8,12 @@ import { packNear, sheetOf, soup } from "../../../packages/opencities/src/builde
 import { surfaceOf } from "../../../packages/opencities/src/builder/glb.mjs";
 import { addToScene, saveModel } from "../../../packages/opencities/src/builder/landmark.mjs";
 import { fromGrid } from "../../../packages/opencities/src/builder/nrw.mjs";
+import { hillsIn } from "../../../packages/opencities/src/builder/relief.mjs";
 import { checkModel, lowestOf, outlinesOf } from "../../../packages/opencities/src/check.mjs";
 
 const { PI, abs, cos, hypot, max, min, round, sign, sin, tan } = Math;
 const folder = new URL("../../../places/de/oelde/", import.meta.url).pathname, json = (f) => JSON.parse(readFileSync(`${folder}${f}`, "utf8"));
-const { center, reach } = json("place.json"), KY = 111320, KX = KY * cos((center[0] * PI) / 180), smooth = groundFrom(json("scene.json").hills);
+const { center, reach } = json("place.json"), KY = 111320, KX = KY * cos((center[0] * PI) / 180), hills = hillsIn(folder), smooth = groundFrom(hills);
 
 /** The barn has its own grid: u runs across it toward the east, v along it toward the north, both in meters from its middle, and z is the height above the yard. The middle and the turn are on the state's grid. */
 const EAST = 442727.57, NORTH = 5741406.5, TURN = (7.75 * PI) / 180;
@@ -359,7 +360,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const whole = near.faces <= 45_000;
     writeFileSync(`${folder}near/${model.id}.bin`, near.full); writeFileSync(`${folder}near/${model.id}-small.bin`, whole ? near.full : near.small);
     saveModel(folder, model);
-    scene = addToScene(scene, model, center);
+    scene = addToScene(scene, model, center, hills);
     console.log(`${model.name}: ${full.kind.length} triangles drawn, ${near.faces} kept in ${round(near.full.length / 1024)} KB, on a phone ${whole ? "the same" : `${near.smallFaces} in ${round(near.small.length / 1024)} KB`}, from far away ${faces.reduce((n, f) => n + (f.length - 2) / 3, 0)}`);
   }
   writeFileSync(`${folder}scene.json`, JSON.stringify(scene));

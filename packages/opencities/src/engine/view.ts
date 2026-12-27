@@ -212,6 +212,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   const waterHere = place.water ? Promise.all([get<import("./water.ts").WaterFile>("water.json"), import("./water.ts")]).then(([file, code]) => ({ file, code })).catch(() => null) : null;
   // The counts say how many cars the city starts with. Without them, cars are spread evenly.
   const countsHere = place.traffic ? Promise.all([get<import("./flows.ts").TrafficFile>("traffic.json"), import("./flows.ts")]).then(([file, code]) => ({ file, code })).catch(() => null) : null;
+  // So do its finer heights. Without them, the ground keeps its own squares.
+  const reliefHere = place.finer ? get<import("./relief.ts").ReliefFile>("relief.json").catch(() => null) : null;
   const available = streamBuildings === false ? undefined : place.squares;
   const plan = available?.stream && !validPlan(available) ? undefined : available, within = `squares/${plan?.made}`;
   if (requireSquares && !plan?.stream) throw new Error(`${id} does not have a streamed map.`);
@@ -311,7 +313,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   const from = (a: [number, number]): [number, number] => { const [x, y] = flatten(place.center)(a); return [x / 2, y / 2]; }, { near, mid } = place.photoSpots ?? {};
   const taken = { ...(near && { near: from(near) }), ...(mid && { mid: from(mid) }) }, looked = [near, mid, place.view?.at, place.walk?.at].flatMap((a) => (a ? [from(a)] : [])).map(([x, y]): [number, number] => [x, -y]);
   const counts = await countsHere;
-  const extras = { base: files, photos: place.photos, spots: taken, ...(place.photoSpots && looked.length && { focus: looked }), left: drivesLeft(place.id), ...(place.merry && { christmas: place.center }), first: Boolean(plan), stream: streaming, scenery: streaming ? sceneryPlan(plan?.scenery, Boolean(place.photos)) : undefined, sharp: place.ground, paved: Boolean(place.paving), parked: Boolean(place.parking), water: await waterHere, ...(counts && { flows: (routes: import("./routes.ts").Route[]) => counts.code.flowsOf(counts.file, routes) }) };
+  const extras = { base: files, photos: place.photos, spots: taken, ...(place.photoSpots && looked.length && { focus: looked }), left: drivesLeft(place.id), ...(place.merry && { christmas: place.center }), first: Boolean(plan), stream: streaming, scenery: streaming ? sceneryPlan(plan?.scenery, Boolean(place.photos)) : undefined, sharp: place.ground, paved: Boolean(place.paving), parked: Boolean(place.parking), water: await waterHere, ...(counts && { flows: (routes: import("./routes.ts").Route[]) => counts.code.flowsOf(counts.file, routes) }), relief: await reliefHere };
   const city = await buildCity(data, STYLES[place.style] ?? STYLES.city, extras, breath).catch((error) => {
     disposeRenderer(); throw error;
   });

@@ -440,6 +440,26 @@ Without counts, every main road gets one car for every 38 meters, at any hour. A
 - **From far away a band shows where it is,** at least a few pixels wide and beside the middle line, so that both directions can be told apart. Close by it fades, and the cones and cars take over.
 - **Check with a made-up message.** Mostly nothing is reported on the few kilometers of a map.
 
+## Finer ground from a laser scan
+
+A map's ground has a height every 16 m or more, so an embankment, a ramp or a castle hill comes out soft, and a small one is missing. `npm run relief` writes `relief.json`, with heights down to 2 m apart where the ground is uneven. `places/de/oelde` is the example. There, one place in a hundred was off by more than 67 cm, and now by more than 27 cm. Near streets and houses that is 17 cm.
+
+1. **The heights** come from the same scan as streams, [Mapterhorn](https://mapterhorn.com) at zoom 16. This works only where a country shares a scan with about 1 meter detail.
+2. **Each square of the map's ground is cut in half** up to three times, but only where the scan differs by more than 18 cm next to streets and houses, 35 cm up to 100 m from them, and 70 cm farther out. In Oelde that is one square in six.
+3. **The file holds only what is off.** Every new height is guessed from those around it, so most numbers are 0 and compress to almost nothing. Oelde's 4 million heights take 0.85 MB, which counts toward the 2.5 MB that a place may load before it opens.
+4. **The viewer reads it before anything is built.** Houses, trees, streets, fields and people ask `ground` for their height, so all of them follow by themselves.
+
+What we learned:
+
+- **Run it last, after everything that changes the ground:** `npm run new`, `npm run measure`, `npm run water` and scripts that dig, such as those of a railway. The file counts from those heights, and `npm run check` says when they have changed.
+- **Then run whatever has fixed heights of its own again:** `npm run solar`, and the scripts of landmarks that lie on the ground. They read the ground with `hillsIn` in `builder/relief.mjs`.
+- **Ground that was made by hand stays.** A scan sees the plate of a bridge and not the underpass below it, so squares of `fine` in `scene.json` keep their heights.
+- **Beds of streams are left out.** The viewer digs those itself, and a ditch that is dug twice is too deep.
+- **Guessed roads can end up under the ground.** The heights of ramps are guesses, and some lay up to 1.9 m inside the real embankment. `settle` in `engine/relief.ts` lifts them when the map opens.
+- **Two patches must share every corner along their border.** Close by the ground has all its heights, and farther away only those of the map's own squares. The rim of a patch always has them all, so no gap opens where the two meet. `relief.test.mjs` checks it.
+- **Every number in the file costs opening time.** With 14 cm near streets and 24 cm elsewhere, the file was 1.35 MB and took twice as long to read, which put Oelde over the limit for what it loads before it opens.
+- **Drawing it all at once is too much.** All of Oelde's heights would be 7 million triangles. Patches of 512 m come in around the view, a few milliseconds at a time.
+
 ## Streams and lakes with real beds
 
 Water used to be a flat blue shape, and a stream was only a dark line in the photo. `npm run water` writes `water.json`, and `places/de/oelde` is the example: 195 km of streams and ditches, 371 ponds and lakes, and 113 small bridges and dams. The command takes half a minute once the heights are downloaded.

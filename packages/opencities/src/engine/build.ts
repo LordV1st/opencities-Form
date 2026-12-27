@@ -17,6 +17,7 @@ import { buildFalls, type Fall } from "./falls.ts";
 import type { buildRails, Rails } from "./rails.ts";
 import { type Beyond, buildBeyond, buildHills, type Deck, type DeckPaths, decksOf, footing, type Ground, groundOf, type Hills, liningOf } from "./hills.ts";
 import { sandOnIslands } from "./islets.ts";
+import { type ReliefFile, reliefOf, settle } from "./relief.ts";
 import type { WaterFile } from "./water.ts";
 import { buildingFragment, buildingVertex, FACADE, fallFragment, fallVertex, flatFragment, flatVertex, LIGHT, lightFragment, lightVertex, type Look, shadowFragment, shadowVertex, skyFragment, skyVertex } from "./shaders.ts";
 
@@ -225,8 +226,11 @@ function lights(count: number, scale: THREE.IUniform<number>, level: THREE.IUnif
 }
 
 /** The ground, the sky, the streets and the traffic. Buildings, landmarks and raised roads come after, a square at a time. `rest` lets the page answer between the longer steps. */
-export async function buildCity(data: SceneData, look: Look, extras: Extras & { stream?: boolean; /** The beds of streams and the shores of lakes, from water.json, with the code that draws them. */ water?: { file: WaterFile; code: typeof import("./water.ts") } | null }, rest: () => Promise<void>) {
+export async function buildCity(data: SceneData, look: Look, extras: Extras & { stream?: boolean; /** The beds of streams and the shores of lakes, from water.json, with the code that draws them. */ water?: { file: WaterFile; code: typeof import("./water.ts") } | null; /** Finer heights for the ground, from relief.json. */ relief?: ReliefFile | null }, rest: () => Promise<void>) {
   if (extras.water && data.hills) data = { ...data, hills: extras.water.code.mended(data.hills, extras.water.file) };
+  // It counts from the ground without those holes, so it comes after them.
+  if (extras.relief && data.hills) data = { ...data, hills: { ...data.hills, relief: (await reliefOf(data.hills, extras.relief, rest)) ?? undefined } };
+  if (data.hills?.relief) settle(data.decks ?? [], data.hills.relief.ground);
   const scene = new THREE.Scene();
   const time = { value: 0 }, scale = { value: 1 }, ballpark = { value: 0.04 };
   const light = buildLight();
@@ -305,7 +309,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     paint.push(...await shores(data.sand), await layer(wet ? [] : data.water, LIGHT.water), await layer(data.islands, look.green), ...await shores(sandOnIslands(data.sand, data.islands)), await layer(data.piers, look.ground), { geometry: roadGeometry(data.roads), color: look.road, over: true }, await layer(data.stadiums.map(([, ...r]) => r), "#5f8746", true));
     // The layers and the ground each take a while on a phone, so the page gets a moment between them.
     await rest();
-    hills = buildHills(data.hills, paint, { ...sun, ...extra.uniforms, uRoadColor: { value: new THREE.Color(look.road) } }, Boolean(data.beyond), Boolean(look.country), extras.stream, look.rock);
+    hills = buildHills(data.hills, paint, { ...sun, ...extra.uniforms, uRoadColor: { value: new THREE.Color(look.road) } }, Boolean(data.beyond), Boolean(look.country), extras.stream, look.rock, detail.small);
     scene.add(hills.mesh);
     if (wet) {
       const { material } = hills;
@@ -570,8 +574,8 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
         if (shadow) shadow.layers.mask = mask;
       }
     },
-    /** Whether water close by is still being made, for a page that only draws when something changes. */
-    growing: () => Boolean(water?.growing()),
+    /** Whether ground or water close by is still being made, for a page that only draws when something changes. */
+    growing: () => Boolean(water?.growing() || hills?.growing()),
     /** Keeps the sky and weather around the view. */
     follow(eye: THREE.Vector3, target: THREE.Vector3, distance: number, /** With a headset on, how far the haze sits. */ worn = 0) {
       sky.position.copy(eye);
@@ -619,7 +623,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     spots,
     country: Boolean(look.country),
     /** Whether some of its ground is cut into finer squares. */
-    rough: Boolean(data.hills?.fine),
+    rough: Boolean(data.hills?.fine || data.hills?.relief),
     /** How far the air is clear, where the style says so. */
     clear: look.clear,
     /** The main streets in one piece each, as traffic follows them, and then all other streets. */

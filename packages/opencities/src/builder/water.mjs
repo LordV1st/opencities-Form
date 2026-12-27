@@ -328,6 +328,13 @@ export function filled({ streams, lakes }, { half, across, fine }) {
   return [...up].sort(([a], [b]) => a - b).map(([k, v]) => [k, Math.round(v * 10)]);
 }
 
+/** How the scan is cut into tiles, and one of them as red, green and blue, or null where there is none. */
+export const SCAN = { zoom: ZOOM, size: SIZE };
+export async function scanTile(x, y) {
+  const b = await getBytes(`${TILES}/${ZOOM}/${x}/${y}.webp`, { timeout: 40_000 }).catch((e) => { if (/answered 404/.test(e.message)) return null; throw e; });
+  return b && sharp(b).removeAlpha().raw().toBuffer();
+}
+
 /** Reads the scan around a spot, and forgets what was read longest ago. */
 export function scanOf([lat0, lon0], zero, say = () => {}) {
   const kx = METERS * Math.cos((lat0 * Math.PI) / 180), n = 2 ** ZOOM, tiles = new Map(), kept = new Map();
