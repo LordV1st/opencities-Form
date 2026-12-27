@@ -22,7 +22,7 @@ const SCREENS = { handy: { viewport: { width: 390, height: 844 }, hasTouch: true
 mkdirSync(pictures, { recursive: true });
 const server = await serve(join(root, ".cache/eigene-seite", what === "tempo" ? "vergleich" : what === "baeume" && process.argv[3] ? process.argv[3] : "oelde"), port), wrong = [];
 const browser = await chromium.launch({ ...(process.env.CHANNEL && { channel: process.env.CHANNEL }), args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
-const context = await browser.newContext({ ...SCREENS[what], deviceScaleFactor: what === "baeume" ? Number(process.env.SCHARF ?? 1) : 1, locale: "de-DE", timezoneId: "Europe/Berlin" }), page = await context.newPage();
+const context = await browser.newContext({ ...SCREENS[process.env.GERAET ?? what], deviceScaleFactor: what === "baeume" ? Number(process.env.SCHARF ?? 1) : 1, locale: "de-DE", timezoneId: "Europe/Berlin" }), page = await context.newPage();
 let loaded = 0;
 page.on("request", (r) => { if (!/^(blob|data):/.test(r.url()) && !r.url().startsWith(home)) wrong.push(`asks another site: ${r.url()}`); });
 page.on("response", (r) => { loaded += Number(r.headers()["content-length"] ?? 0); if (r.status() >= 400 && !r.url().endsWith("/gibt-es-nicht")) wrong.push(`${r.status()}: ${r.url()}`); });
@@ -73,7 +73,7 @@ if (what === "baeume") {
     }
     await page.evaluate(([lat, lon, facing, distance, rise, lift]) => window.oelde.setCamera({ at: [lat, lon], facing, distance, rise, lift }), camera);
     await page.evaluate((time) => window.oelde.time(time), { abend: "sunset", nacht: "night" }[view] ?? "afternoon");
-    await wait(9000);
+    await wait(Number(process.env.WARTEN ?? 9000));
     // The last one is on foot, right under the trees.
     if (view === "strasse") {
       await page.evaluate(() => document.getElementById("go").click());

@@ -17,8 +17,8 @@ const own = JSON.parse(readFileSync(join(place, "place.json"), "utf8")), packed 
 delete own.ground;
 if (existsSync(packed)) {
   const ground = JSON.parse(readFileSync(packed, "utf8"));
-  // Around the four views that are measured. The coarsest photos cover everything.
-  const center = [51.8256, 8.1443], spots = [[51.8256, 8.1443, 150, 500], [51.8188, 8.1424, 200, 500], [51.8225, 8.1535, 100, 300], [51.7985, 8.209, 100, 300]].map(([lat, lon, ...reach]) => [(lon - center[1]) * 111320 * Math.cos((center[0] * Math.PI) / 180), (center[0] - lat) * 111320, reach]);
+  // The town and the four views that are measured. The coarsest photos cover everything.
+  const center = [51.8256, 8.1443], spots = [[51.8256, 8.1443, 500, 1800], [51.8188, 8.1424, 200, 500], [51.8225, 8.1535, 100, 300], [51.7985, 8.209, 100, 300]].map(([lat, lon, ...reach]) => [(lon - center[1]) * 111320 * Math.cos((center[0] * Math.PI) / 180), (center[0] - lat) * 111320, reach]);
   ground.files = ground.files.filter((n) => {
     const [k, X, Z] = n.split("_").map(Number), wide = ground.levels[k].size * SHARP_TILE * ground.levels[k].across, off = (v, a) => Math.max(a * wide - v, v - (a + 1) * wide, 0);
     return k === 2 || spots.some(([x, z, reach]) => Math.hypot(off(x, X), off(z, Z)) < reach[k]);

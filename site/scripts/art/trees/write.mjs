@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 
 const work = process.env.TREES ?? "/tmp/trees-made", out = join(dirname(fileURLToPath(import.meta.url)), "../../../../packages/opencities/src/engine/trees");
-const KINDS = { broadleaf: ["oak", "lime", "maple", "young"], conifers: ["spruce", "pine"] }, SIDES = { large: 160, small: 128 };
+const KINDS = { broadleaf: ["oak", "lime", "maple", "young"], conifers: ["spruce", "pine"] }, SIDES = { large: 192, small: 160 };
 mkdirSync(out, { recursive: true });
 
 const webp = async (name, options) => `data:image/webp;base64,${(await sharp(join(work, `${name}.png`)).webp({ effort: 6, exact: true, ...options }).toBuffer()).toString("base64")}`;

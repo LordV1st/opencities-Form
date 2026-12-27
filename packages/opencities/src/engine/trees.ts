@@ -72,7 +72,7 @@ export async function treeKit({ scene, light, uniforms, defines, grown, conifers
   const card = new THREE.PlaneGeometry(2, 2);
 
   /** Up close: at most this many trees with real leaves, shared by all shapes. */
-  const most = small ? 150 : 420, stands = new Set<Stand>();
+  const most = small ? 220 : 420, stands = new Set<Stand>();
   const near = shapes.map((shape) => {
     const g = new THREE.InstancedBufferGeometry(), tree = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4), ground = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4);
     for (const name of ["position", "normal", "aLeaf"] as const) g.setAttribute(name, shape[name]);
@@ -125,7 +125,7 @@ export async function treeKit({ scene, light, uniforms, defines, grown, conifers
     if (limit === lastMost && last.distanceTo(eye) < SLACK) return;
     last.copy(eye); lastMost = limit;
     // A picture may be drawn a little larger than it was taken. Closer than that, a tree needs its leaves.
-    const want = Math.min(small ? 9 : 11, scale.value / (side * 1.2)), reach = want * 40 + SLACK, found: [number, Stand, number][] = [];
+    const want = Math.min(small ? 11 : 12, scale.value / (side * 0.95)), reach = want * 40 + SLACK, found: [number, Stand, number][] = [];
     for (const s of stands) {
       const step = (s.middle.x - s.west) * 2 / FINE;
       if (eye.x < s.west - reach || eye.z < s.north - reach || eye.x > s.west + step * FINE + reach || eye.z > s.north + step * FINE + reach) continue;

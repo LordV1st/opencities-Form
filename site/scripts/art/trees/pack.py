@@ -17,7 +17,9 @@ def spread(v,a):
 
 def shrink(o,size):
     """Every picture keeps to its own square."""
-    n=o.shape[0]//FULL; return np.dstack([np.asarray(Image.fromarray(o[:,:,k]).resize((n*size,n*size),Image.BOX)) for k in range(o.shape[2])])
+    n=o.shape[0]//FULL
+    if size==FULL: return o
+    return np.dstack([np.asarray(Image.fromarray(o[:,:,k]).resize((n*size,n*size),Image.LANCZOS)) for k in range(o.shape[2])])
 
 def painted(color,family):
     calm,tint=CALM[family]; c=np.clip(color,0,1)**(1/2.2); gray=(c@np.array([.3,.59,.11],np.float32))[:,:,None]; return (gray+(c-gray)*calm)*np.array(tint,np.float32)
@@ -29,13 +31,13 @@ for family,names in KINDS.items():
     if len(sys.argv)>1 and sys.argv[1]!=family: continue
     far=[np.load(f'{WORK}/{n}.npy').astype(np.float32) for n in names]
     means=[]
-    for size,label in ((160,'large'),(128,'small')):
+    for size,label in ((192,'large'),(160,'small')):
         N=VIEWS*size; across=2; down=(len(names)+1)//2; color=np.zeros((down*N,across*N,4),np.float32); light=np.zeros((down*N//2,across*N//2,3),np.float32)
         for k,o in enumerate(far):
             r,c=k//2,k%2; q=shrink(o,size); a=np.clip(q[:,:,3],0,1); m=np.maximum(q[:,:,3:4],1e-4); e=np.clip(q[:,:,7]/m[:,:,0],0,1)
             # Small gaps between leaves are dark. That goes into the color, because the light is kept half as fine.
             e_=ndimage.gaussian_filter(e*a,.45)/np.maximum(ndimage.gaussian_filter(a,.45),1e-3); soft=ndimage.gaussian_filter(e*a,2.2)/np.maximum(ndimage.gaussian_filter(a,2.2),1e-3); fine=np.clip((e_+.06)/(soft+.06),.35,1.7)**.55
-            if size==128: means.append((painted(q[:,:,:3]/m,family)*fine[:,:,None]*a[:,:,None]).sum((0,1))/a.sum())
+            if label=='small': means.append((painted(q[:,:,:3]/m,family)*fine[:,:,None]*a[:,:,None]).sum((0,1))/a.sum())
             color[r*N:(r+1)*N,c*N:(c+1)*N]=np.dstack([np.clip(spread(painted(q[:,:,:3]/m,family)*fine[:,:,None],a),0,1),a])
             h=q.reshape(N//2,2,N//2,2,8).mean((1,3)); ah=np.clip(h[:,:,3],0,1); w=np.maximum(ndimage.gaussian_filter(h[:,:,3],.6),1e-3); b=np.dstack([ndimage.gaussian_filter(h[:,:,i],.6)/w for i in (4,5,6)]); eh=np.clip(ndimage.gaussian_filter(h[:,:,7],.6)/w,0,1)
             b/=np.maximum(np.abs(b).sum(2,keepdims=True),1e-6); x,y,z=b[:,:,0],b[:,:,1],b[:,:,2]; low=y<0

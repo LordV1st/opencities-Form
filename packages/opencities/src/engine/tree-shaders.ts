@@ -34,7 +34,7 @@ const pictures = /* glsl */ `
 /** Which trees stand close enough for their real shape. Both kinds cross over with a fine grain in between, so no tree pops. */
 const closeness = /* glsl */ `
   uniform float uClose; // how many times its own height away a tree turns into a picture
-  float pictured(float away) { return smoothstep(0.95, 1.0, away / max(aTree.z * uClose, 0.01)); }
+  float pictured(float away) { return smoothstep(0.97, 1.0, away / max(aTree.z * uClose, 0.01)); }
 `;
 const grain = /* glsl */ `float grain() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); }`;
 
@@ -116,7 +116,7 @@ export const cardVertex = /* glsl */ `
   ${closeness}
   ${pictures}
   uniform float uWide[4]; uniform float uScale; uniform float uSide;
-  varying vec3 vPos; varying float vDist; varying float vSunny; varying vec4 vAt; varying vec2 vAt3; flat varying vec4 vMiddle; flat varying vec2 vMiddle3; flat varying vec3 vWeight; flat varying vec4 vTurn; flat varying vec2 vLevel;
+  varying vec3 vPos; varying float vDist; varying float vSunny; varying vec4 vAt; varying vec2 vAt3; flat varying vec4 vMiddle; flat varying vec2 vMiddle3; flat varying vec3 vWeight; flat varying vec4 vTurn; flat varying vec2 vLevel; flat varying float vCrisp;
   vec2 through(vec3 cam, vec3 ray, vec3 side) { vec3 right, up; axes(side, right, up); vec3 hit = cam - ray * dot(cam, side) / dot(ray, side); return vec2(dot(hit, right), dot(hit, up)); }
   void main() {
     mat2 turn = turnOf(); vec3 size = sizeOf(), middle = stand(MIDDLE, turn, size), right, up;
@@ -126,7 +126,8 @@ export const cardVertex = /* glsl */ `
     vec3 p = right * position.x * uWide[int(aGround.w)] + up * position.y * ${(HALF * 0.97).toFixed(3)}, ray = p - cam;
     vPos = stand(p + MIDDLE, turn, size);
     vec2 g = cellOf(seen), low = min(floor(g), LAST - 1.0), f = g - low, other = f.x > f.y ? vec2(1.0, 0.0) : vec2(0.0, 1.0);
-    vWeight = vec3(1.0 - max(f.x, f.y), abs(f.x - f.y), min(f.x, f.y));
+    // Three pictures laid over each other blur. The closest one counts for most, and the others only while it changes.
+    vWeight = vec3(1.0 - max(f.x, f.y), abs(f.x - f.y), min(f.x, f.y)); vWeight *= vWeight * vWeight; vWeight /= vWeight.x + vWeight.y + vWeight.z;
     float tall = uScale * ${(2 * HALF).toFixed(2)} * aTree.z / away;
     vec2 first = low;
     if (tall < 0.6 * uSide) { first = floor(g + 0.5); vWeight = vec3(1.0, 0.0, 0.0); }
@@ -134,6 +135,7 @@ export const cardVertex = /* glsl */ `
     vMiddle = vec4(onSheet(first, aGround.w), onSheet(low + other, aGround.w)); vMiddle3 = onSheet(low + 1.0, aGround.w);
     // The level of the smaller copies, and how full a leaf's edge must be there. Small copies thin out otherwise.
     vLevel.x = clamp(log2(uSide / tall), 0.0, 4.0); vLevel.y = mix(0.5, 0.3, vLevel.x * 0.25);
+    vCrisp = 0.9 * smoothstep(0.35, 0.9, tall / uSide);
     vTurn = vec4(turn[0], fract(aTree.w * 91.7), shown);
     vSunny = reached(mix(vPos, middle, 0.4), vec3(0.0));
     vec4 mv = modelViewMatrix * vec4(vPos, 1.0);
@@ -148,7 +150,7 @@ export const cardFragment = /* glsl */ `
   ${grain}
   ${pictures}
   uniform sampler2D uTrees; uniform sampler2D uLit;
-  varying vec3 vPos; varying float vDist; varying float vSunny; varying vec4 vAt; varying vec2 vAt3; flat varying vec4 vMiddle; flat varying vec2 vMiddle3; flat varying vec3 vWeight; flat varying vec4 vTurn; flat varying vec2 vLevel;
+  varying vec3 vPos; varying float vDist; varying float vSunny; varying vec4 vAt; varying vec2 vAt3; flat varying vec4 vMiddle; flat varying vec2 vMiddle3; flat varying vec3 vWeight; flat varying vec4 vTurn; flat varying vec2 vLevel; flat varying float vCrisp;
   /** Seen from between two sides, a ray can leave a picture. Nothing is there, although the next picture on the sheet is. */
   float within(vec2 at) { return max(abs(at.x), abs(at.y)) < ${(HALF * 0.985).toFixed(4)} ? 1.0 : 0.0; }
   void main() {
@@ -163,9 +165,12 @@ export const cardFragment = /* glsl */ `
       w /= w.x + w.y + w.z;
       s = vec4(s.rgb * w.x + b.rgb * w.y + c.rgb * w.z, dot(vWeight, a));
       l = l * w.x + textureLod(uLit, second, coarse).rgb * w.y + textureLod(uLit, third, coarse).rgb * w.z;
+      if (w.y > max(w.x, w.z)) first = second; else if (w.z > w.x) first = third;
     }
     float cover = covered(s.a, vLevel.y);
     if (cover < 0.1) discard;
+    // What a picture loses when it is stretched or laid over another: the difference between a leaf and the leaves around it.
+    s.rgb = clamp(s.rgb + (s.rgb - textureLod(uTrees, first, vLevel.x + 2.0).rgb) * vCrisp, s.rgb * 0.45, s.rgb * 1.7);
     vec2 f = l.rb * 2.0 - 1.0;
     vec3 n = vec3(f.x, 1.0 - abs(f.x) - abs(f.y), f.y);
     if (n.y < 0.0) n.xz = (1.0 - abs(n.zx)) * vec2(n.x >= 0.0 ? 1.0 : -1.0, n.z >= 0.0 ? 1.0 : -1.0);
