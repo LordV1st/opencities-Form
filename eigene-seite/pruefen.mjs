@@ -33,7 +33,7 @@ const press = (id) => page.evaluate((s) => document.querySelector(s).click(), id
 if (what === "vorschau") {
   await page.goto(home);
   await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
-  await page.evaluate(() => { for (const id of ["bar", "find", "tools", "low"]) document.getElementById(id).hidden = true; });
+  await page.evaluate(() => { for (const id of ["bar", "find", "tools", "layers", "low"]) document.getElementById(id).hidden = true; });
   await wait(15_000);
   await page.screenshot({ path: join(root, "eigene-seite/bilder/vorschau.jpg"), type: "jpeg", quality: 88, timeout: 120_000 });
   process.exit(0);
@@ -44,7 +44,7 @@ if (what === "blick") {
   if (more.includes("ohne")) await page.route("**/paving.json", (r) => r.fulfill({ status: 404 }));
   await page.goto(`${home}/#blick=${at}`);
   await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
-  await page.evaluate(() => { for (const id of ["bar", "find", "tools", "low", "hint"]) document.getElementById(id).hidden = true; });
+  await page.evaluate(() => { for (const id of ["bar", "find", "tools", "layers", "low", "hint"]) document.getElementById(id).hidden = true; });
   // The list of what is still to come is empty at first, and whenever the view has just moved.
   await page.waitForFunction(() => { const s = window.oelde.groundStatus(); window.calm = s && !s.waiting && s.ready[2] ? (window.calm ?? 0) + 1 : 0; return window.calm > 7; }, null, { timeout: 240_000, polling: 1000 });
   console.log(await page.evaluate(() => JSON.stringify(window.oelde.groundStatus())));
@@ -126,6 +126,16 @@ if (what !== "quer") {
   const off = await page.evaluate(() => { const { at: [lat, lon] } = window.oelde.gaze().goal; return Math.hypot((lat - 51.82806) * 111320, (lon - 8.14269) * 68800); });
   expect(off < 60, `The view stays with the bus, ${Math.round(off)} meters from the building someone chose`);
   await press("#lines");
+  // The fields and the wind turbines each open their own panel, and a turbine opens its card.
+  await page.waitForFunction(() => !document.querySelector("#fields").hidden && !document.querySelector("#wind").hidden, null, { timeout: 120_000 });
+  await press("#fields");
+  expect(await page.locator("#crops li").count() > 5, "The panel of the fields lists no crops");
+  await press("#wind");
+  expect(await page.evaluate(() => document.querySelector("#crops").hidden && !document.querySelector("#mills").hidden), "The panel of the wind turbines doesn't take the place of the fields");
+  await press("#mill");
+  await wait(8000);
+  await shot("windrad");
+  expect(/^Windrad /.test(await page.textContent("#info h2")), "The view of a wind turbine does not open its card");
 }
 await page.evaluate(() => { location.hash = "innenstadt"; });
 await wait(8000);
@@ -133,6 +143,7 @@ await press("#go");
 await page.waitForFunction(() => document.body.classList.contains("roams"), null, { timeout: 240_000 });
 await wait(3000);
 await shot("zu-fuss");
+expect(await page.evaluate(() => ["fields", "wind", "lines"].every((id) => document.getElementById(id).hidden)), "The buttons of the layers stay while someone roams");
 const kept = await page.evaluate(async () => ({ cookies: document.cookie, local: localStorage.length, session: sessionStorage.length, databases: (await indexedDB.databases()).length }));
 expect(!kept.cookies && !kept.local && !kept.session && !kept.databases && !(await context.cookies()).length, `keeps something on the device: ${JSON.stringify(kept)}`);
 await browser.close();

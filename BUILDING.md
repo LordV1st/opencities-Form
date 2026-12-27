@@ -282,6 +282,41 @@ What we learned:
 
 `city.buses(clock, speed)` sets the time for pictures, in seconds after midnight, and `city.busLines(true)` shows every line.
 
+## Fields and what grows on them
+
+`npm run fields` writes `fields.json`, with every farm field and its crop. `places/de/oelde` is the example: 4,826 fields with 59 crops. Only North Rhine-Westphalia so far.
+
+1. **The source** is what farmers report each year for the European farm payments. The state publishes it as [Teilschläge](https://www.opengeodata.nrw.de/produkte/umwelt_klima/bodennutzung/landwirtschaft/), under a license that asks for credit. Other states and countries have similar maps, under names such as "GSAA" or "LPIS".
+2. **The command** reads the fields, gives crops everyday names and sorts them into 21 kinds that the viewer can draw. A crop that nobody has listed keeps its own name and is drawn like its group.
+3. **The viewer** lays them on the ground a moment after the city opens. Around the spot people look at, the crops stand up, and up close single plants do. `city.fields("spring")` shows them in May, `"summer"` in July, and `null` leaves the photo alone.
+4. **The rows** run the way each field is really worked, where the place has sharp photos of the ground. `builder/field-rows.mjs` looks for the direction whose strips differ most in brightness. In Oelde it is clear on 3,330 of 4,826 fields, and the others follow their long sides. Run `npm run ground` first.
+5. **The edges** are a small picture that says how far each spot is from the end of its field (`engine/field-edges.ts`). With it, tractors turn on the headland and drive once around the field, and plants keep to the same lanes.
+6. **Trees and bales** can be seen from much farther away than other plants (`engine/field-things.ts`). Fruit trees, berries, nurseries and Christmas trees stand in rows of their own.
+
+What we learned:
+
+- **The state's servers refuse many data centers.** Run the command at home. The download stays in `.cache/fields`, so it can be copied to another computer.
+- **One answer holds 5,000 fields,** and asking for the next page gave nothing. The command asks for four smaller boxes instead.
+- **Colors from the air are duller than you think.** Bright ones look like a board game. Compare them with the photo of the ground.
+- **Measuring a direction pixel by pixel lies.** Slopes between neighboring pixels came out at 0, 45 and 90 degrees far too often, because of the pixels and the compression. Whole strips across 48 meters don't have that problem.
+- **Three circles of plants are better than one.** The first version hit its limit of 16,000 plants before the circle was full. Now the nearest plants have all their leaves, and those farther out are wider patches with fewer.
+- **Give the shader a number for each flower of a plant.** Counting corners goes wrong as soon as another part before it has an odd number of them, and half flowers become colored sticks.
+- **Close up, the ground between plants must be earth.** The color of the crop from above looks like a painted floor there.
+- **Winter barley is harvested by the middle of July,** so about 70 of 100 such fields show stubble in summer, with straw in rows or in bales. The [German farmers' association](https://www.bauernverband.de/sites/default/files/dbv_news/5630/PM_-_091_PM_Erster_Erntebericht.pdf) reported on 20 July 2023 that this harvest was nearly over. Which field is harvested is made up.
+- **What is estimated:** the colors, how tall crops are, the tractor lanes and how wide the headlands are, each single plant, tree and bale, which fields are harvested, and the way of the rows on fields without a clear photo. The report says what a farmer planned, not what stands there today. Never show who farms a field.
+
+## Wind turbines
+
+`npm run turbines` writes `turbines.json` from Germany's register of power plants, the [Marktstammdatenregister](https://www.marktstammdatenregister.de). `places/de/oelde` is the example: 33 turbines at work and 12 planned. Each stands at its real spot with its real height and rotor, turns, and throws its shadow. `city.turbines(true)` shows the planned ones, see-through and blue.
+
+What we learned:
+
+- **The register has wrong spots.** Owners type them in, and 5 of the 33 were off, by 56 meters to 40 km. Compare the list with OpenStreetMap, where a turbine is a node with `generator:source=wind`, and look at the ground photo, which shows each one's shadow and the gravel yard at its foot. Put the right spot in `moved` in `turbines.json`, with `why`, a `source` and the day you `checked` it. The command keeps it. Leave out a turbine that stands there but has no entry with its size. Three near Beckum are missing for that reason.
+- **Its names can be those of private people.** The command never reads the owner or the name of a turbine.
+- **Planned means planned in the register.** Some of these are already being built, and others never will be.
+- **Thin things far away flicker.** The shader keeps blades and towers at least about a pixel wide.
+- **What is estimated:** the shapes of the house, blades and tower, the red marks, the wind from the west-southwest and the speed. The red lights blink all night on the map. In Germany most have had to stay dark since 2025 until an aircraft comes near.
+
 ## Time of day
 
 - **All light comes from one set of values.** `engine/light.ts` holds the colors and sun position for each time, and every shader reads them. Don't write a sun direction or light color into a shader.
