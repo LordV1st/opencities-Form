@@ -167,12 +167,28 @@ const small = things.flatMap((e) => {
 });
 // Those with a name come first, so a nameless one beside them is left out. Then come those that are open to all, so the one that stays is the one that people may use.
 const open = ({ e }) => /^(yes|permissive|designated|public)$/.test(e.tags.access ?? "");
+const nameless = [];
 for (const { e, at, kind, name, title, how, more } of small.sort((a, b) => Number(!a.name) - Number(!b.name) || Number(open(b)) - Number(open(a)))) {
   if (name && how !== "brand" && !BARE.test(name)) { add(how === "front" && !letters(name).includes(letters(title).slice(0, 5)) ? `${title} ${name}` : name, kind, at, 130, more); continue; }
   // Two of a kind side by side, such as the toilets for women and for men, are one place.
   if (found.some((f) => f[1] === kind && apart([f[2], f[3]], at) < 60)) continue;
   const names = spots(e, at).map((spot) => `${name || title} ${spot}`), free = names.find((n) => !found.some((f) => f[0] === n)) ?? names[0];
-  if (free) found.push([free, kind, ...round(at), 130, ...(more ? [more] : [])]);
+  if (free) nameless.push([free, kind, ...round(at), 130, ...(more ? [more] : [])]), found.push(nameless.at(-1));
+}
+const alike = (list) => [...Map.groupBy(list, (f) => f[0]).values()].filter((same) => same.length > 1);
+// Several without a name of their own can stand on one street or in one park. They are told apart by where they lie.
+for (const same of alike(nameless)) {
+  const long = [2, 3].map((k) => (Math.max(...same.map((f) => f[k])) - Math.min(...same.map((f) => f[k]))) * (k === 2 ? METERS : wide)), k = long[0] > long[1] ? 2 : 3;
+  const [first, last] = k === 2 ? ["Nord", "Süd"] : ["Ost", "West"], end = same.length - 1;
+  same.sort((a, b) => b[k] - a[k]).forEach((f, i) => { f[0] += ` (${i === 0 ? first : i === end ? last : end === 2 ? "Mitte" : end === 3 ? `Mitte ${i === 1 ? first : last}` : `Mitte ${i}`})`; });
+}
+// Shops and halls that share a name say on which street they are, and those on one street say the next one beside them.
+for (const same of alike(found.filter((f) => !Object.values(PLACES).includes(f[1])))) {
+  const used = new Set();
+  for (const f of same) {
+    const at = [f[2], f[3]], known = shops.find((s) => s.name === f[0] && apart(s.at, at) < 5)?.address?.replace(/^\d+ ?[a-z]?(\s*[-–\/,;+]\s*\d+ ?[a-z]?)*\s+/i, ""), street = spots({ tags: { "addr:street": known } }, at).find((s) => !used.has(s));
+    if (street) { f[5] = { ...f[5], street }; used.add(street); }
+  }
 }
 const { stops } = json("buses.json"), seen = new Set();
 const halts = stops.flatMap((s) => {
