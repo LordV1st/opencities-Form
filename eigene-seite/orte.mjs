@@ -70,6 +70,9 @@ const PLACES = { town: "Stadt", village: "Ort", hamlet: "Ortsteil", suburb: "Ort
 for (const p of places) add(p.tags.name, PLACES[p.tags.place], middle(p), p.tags.place === "town" ? 1400 : p.tags.place === "village" ? 800 : 500);
 // The map has the town hall without a name. People look for it all the same.
 for (const e of sites) { if (!e.tags.name) e.tags.name = `Rathaus ${near(middle(e))}`; const kind = Object.entries(PUBLIC).map(([k, v]) => v[e.tags[k]]).find(Boolean); add(e.tags.name, kind, middle(e), 190); }
+// The map draws these without the name that stands on their signs.
+add("Bewegungspark Oelde", "Park", [51.82124, 8.16142], 190);
+add("Pumptrack Oelde", "Sport", [51.82183, 8.16224], 190);
 // Names that say nothing on their own, or that are no shop at all.
 for (const s of json("street.json").shops) if (!["outpost", "yes"].includes(s.kind)) add(s.name, SHOPS[s.kind] ?? "Geschäft", s.at, 130);
 const { stops } = json("buses.json"), seen = new Set();
