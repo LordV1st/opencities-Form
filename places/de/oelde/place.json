@@ -211,7 +211,7 @@
       "name": "OpenStreetMap contributors",
       "license": "ODbL-1.0",
       "url": "https://www.openstreetmap.org/copyright",
-      "used": "Buildings, streets, water, parks"
+      "used": "Buildings, streets, water, parks, and the lamps, benches, signs and parking lots beside the streets"
     },
     {
       "name": "Geobasis NRW, Digitales Geländemodell (DGM1), through Mapterhorn",
@@ -235,7 +235,7 @@
       "name": "Geobasis NRW, Digitale Orthophotos (DOP)",
       "license": "Datenlizenz Deutschland Zero 2.0",
       "url": "https://www.bezreg-koeln.nrw.de/geobasis-nrw/produkte-und-dienste/luftbild-und-satellitenbildinformationen/aktuelle-luftbild-und-0",
-      "used": "Aerial photos"
+      "used": "Aerial photos, and from them the lines between parked cars and the heights of 470 lamps"
     },
     {
       "name": "Geobasis NRW, land register (ALKIS)",
