@@ -216,7 +216,7 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
   } else if (start.high !== undefined) aloft(start.high, start.facing);
   avatar.group.position.copy(at);
   addTraveler(city.scene, avatar.group, avatar.jets, lamp.group, bubble.sprite, label.sprite);
-  const streets = streetsOf(city.scene, roads, green, city.ground, city.skin, city.country, pits, city.rough), surface = { ...city.skin.uniforms, ...city.light }, posts = postsOf(city.scene, net, walls, surface, city.spots, city.dim, left, things.stand, city.country);
+  const streets = streetsOf(city.scene, roads, green, city.surface, city.skin, city.country, pits, city.rough), surface = { ...city.skin.uniforms, ...city.light }, posts = postsOf(city.scene, net, walls, surface, city.spots, city.dim, left, things.stand, city.country);
   const who: Body[] = [];
   let stopsStand = false;
   // Traffic follows the same lights that people see.
@@ -576,7 +576,7 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
       const level = tunnels.length ? tunnelLevel(tunnels, eye.x, at.y, eye.z) : null;
       // Out of tunnels, hills and roofs stay out of the way.
       let near = Math.max(0.3, (away - 5) * 0.5);
-      if (level === null) near = clearSight(aim, eye, (x, z) => world.floor(x, aim.y, z), near);
+      if (level === null) near = clearSight(aim, eye, (x, z) => Math.max(world.floor(x, aim.y, z), city.surface(x, z)), near);
       else eye.y = Math.max(level + 0.3, Math.min(eye.y, level + CLEARANCE - 0.3));
       camera.position.copy(eye);
       // High up nothing is close, and distant buildings would flicker.

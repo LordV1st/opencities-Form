@@ -15,6 +15,7 @@ import { buildFalls, type Fall } from "./falls.ts";
 import type { buildRails, Rails } from "./rails.ts";
 import { type Beyond, buildBeyond, buildHills, type Deck, type DeckPaths, decksOf, footing, type Ground, groundOf, type Hills, liningOf } from "./hills.ts";
 import { sandOnIslands } from "./islets.ts";
+import type { WaterFile } from "./water.ts";
 import { buildingFragment, buildingVertex, carFragment, carVertex, FACADE, fallFragment, fallVertex, flatFragment, flatVertex, LIGHT, lightFragment, lightVertex, type Look, shadowFragment, shadowVertex, skyFragment, skyVertex } from "./shaders.ts";
 
 /** Bare soil, young crops and lush ones. */
@@ -241,7 +242,8 @@ function lights(count: number, scale: THREE.IUniform<number>, level: THREE.IUnif
 }
 
 /** The ground, the sky, the streets and the traffic. Buildings, landmarks and raised roads come after, a square at a time. `rest` lets the page answer between the longer steps. */
-export async function buildCity(data: SceneData, look: Look, extras: Extras & { stream?: boolean }, rest: () => Promise<void>) {
+export async function buildCity(data: SceneData, look: Look, extras: Extras & { stream?: boolean; /** The beds of streams and the shores of lakes, from water.json, with the code that draws them. */ water?: { file: WaterFile; code: typeof import("./water.ts") } | null }, rest: () => Promise<void>) {
+  if (extras.water && data.hills) data = { ...data, hills: extras.water.code.mended(data.hills, extras.water.file) };
   const scene = new THREE.Scene();
   const time = { value: 0 }, scale = { value: 1 }, ballpark = { value: 0.04 };
   const light = buildLight();
@@ -286,8 +288,11 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
   /** The landmarks whose light shape stands on the map, by their place in the list. */
   const landmarks = new Map<number, Standing["solid"]>(), hidden = new Set<number>();
   let closed = false, rails: Awaited<ReturnType<typeof buildRails>> | null = null;
-  const ground = groundOf(data.hills), decks = data.decks ?? [];
-  const detail = buildDetail({ ...extras, town: look.photo, open: look.open, conifers: look.conifers }, scene, () => Array.from(standing, (s) => s.solid.geometry), sun, ground, Boolean(data.hills), shadowOf);
+  const decks = data.decks ?? [], land = groundOf(data.hills), wet = extras.water && data.hills && !extras.stream ? extras.water : null;
+  /** What trees, people and houses stand on: the ground with the beds of streams in it. The light, the shadows and the photo come with `buildDetail`, which already needs it. */
+  let ground: Ground = land;
+  const underfoot: Ground = (x, z) => ground(x, z);
+  const detail = buildDetail({ ...extras, town: look.photo, open: look.open, conifers: look.conifers }, scene, () => Array.from(standing, (s) => s.solid.geometry), sun, underfoot, Boolean(data.hills), shadowOf);
   const extra = { defines: detail.defines, uniforms: detail.uniforms };
 
   // Flat layers are painted in order without depth, so they never flicker against each other.
@@ -305,7 +310,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
   flat(new THREE.PlaneGeometry(120_000, 120_000).rotateX(-Math.PI / 2), coastal ? LIGHT.water : (data.inland && look.wild) || look.ground, 0, coastal ? 1 : 0, 0, faded);
   const shore = coastal ? flat(flatGeometry(data.land.map(pairs)), look.ground, 1) : null;
   await rest();
-  let hills: ReturnType<typeof buildHills> | null = null;
+  let hills: ReturnType<typeof buildHills> | null = null, water: import("./water.ts").WaterView | null = null;
   const farms = FIELDS.map((color, k) => ({ color, rings: (data.fields ?? []).filter(([shade]) => shade === k).map(([, ...r]) => r) })).filter(({ rings }) => rings.length);
   if (data.hills) {
     let since = performance.now();
@@ -314,11 +319,17 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     const shores = async (rings: number[][] = []) => (rings.length ? [await layer(rings, LIGHT.sand, true)] : []);
     const paint = [await layer(data.land, look.ground), await layer(data.green, look.green, true)];
     for (const { rings, color } of farms) paint.push(await layer(rings, color, true));
-    paint.push(...await shores(data.sand), await layer(data.water, LIGHT.water), await layer(data.islands, look.green), ...await shores(sandOnIslands(data.sand, data.islands)), await layer(data.piers, look.ground), { geometry: roadGeometry(data.roads), color: look.road, over: true }, await layer(data.stadiums.map(([, ...r]) => r), "#5f8746", true));
+    paint.push(...await shores(data.sand), await layer(wet ? [] : data.water, LIGHT.water), await layer(data.islands, look.green), ...await shores(sandOnIslands(data.sand, data.islands)), await layer(data.piers, look.ground), { geometry: roadGeometry(data.roads), color: look.road, over: true }, await layer(data.stadiums.map(([, ...r]) => r), "#5f8746", true));
     // The layers and the ground each take a while on a phone, so the page gets a moment between them.
     await rest();
     hills = buildHills(data.hills, paint, { ...sun, ...extra.uniforms, uRoadColor: { value: new THREE.Color(look.road) } }, Boolean(data.beyond), Boolean(look.country), extras.stream, look.rock);
     scene.add(hills.mesh);
+    if (wet) {
+      const { material } = hills;
+      water = wet.code.buildWater({ file: wet.file, land, grid: [-data.hills.half, (2 * data.hills.half) / (data.hills.across - 1)], decks, uniforms: { ...sun, ...extra.uniforms }, defines: extra.defines, paint: () => material, small: detail.small, time });
+      ground = water.ground;
+      scene.add(water.group);
+    }
     // From low down, a rim of the flat land shows between the hills and the water. On a beach it is sand too.
     if (shore && hills.beaches) { shore.defines.SHORE = 1; Object.assign(shore.uniforms, hills.beaches); }
     if (data.hills?.tunnels) scene.add(liningOf(data.hills.tunnels.filter((t) => !t.bare)));
@@ -615,6 +626,8 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
   return {
     scene,
     ground,
+    /** The ground as it is drawn, which stays closed over the beds of streams and lakes. A camera has to stay above it. */
+    surface: land,
     scale,
     ballpark,
     far: uFar,
@@ -635,12 +648,15 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
         if (shadow) shadow.layers.mask = mask;
       }
     },
+    /** Whether water close by is still being made, for a page that only draws when something changes. */
+    growing: () => Boolean(water?.growing()),
     /** Keeps the sky and weather around the view. */
     follow(eye: THREE.Vector3, target: THREE.Vector3, distance: number, /** With a headset on, how far the haze sits. */ worn = 0) {
       sky.position.copy(eye);
       detail.follow(eye, target, distance, worn);
       hills?.follow?.(eye, target, distance);
       garlands?.follow(eye, target);
+      water?.follow(eye);
       const size = Math.max(1, distance / 430);
       for (const w of [rain.o, flakes.o]) {
         w.position.set(target.x, ground(target.x, target.z), target.z);
@@ -652,7 +668,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     terrainStatus: () => hills?.status() ?? null,
     /** Adds the tracks and trains of a place that has them. They come after the first view, in a file of their own. */
     async addRails(data: Rails, rest: () => Promise<void>) {
-      const { buildRails } = await import("./rails.ts"), made = await buildRails(data, ground, this.skin, rest);
+      const { buildRails } = await import("./rails.ts"), made = await buildRails(data, land, this.skin, rest);
       if (closed || rails) return made.dispose();
       rails = made;
       scene.add(made.group);
@@ -783,6 +799,8 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     },
     /** Moves the light and weather a step toward what was chosen. */
     settle(step: number) {
+      const planted = water && detail.trees();
+      if (planted) water?.mirror(planted);
       const toward = (u: { value: number }, goal: number) => (u.value += (goal - u.value) * step);
       detail.settle(step);
       past?.settle(step);
@@ -834,6 +852,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
       for (const paint of skins.values()) paint.dispose();
       detail.dispose();
       hills?.dispose();
+      water?.dispose();
       past?.dispose();
       garlands?.dispose();
       for (const c of [near, far]) { c.body.dispose(); c.paint.dispose(); }
