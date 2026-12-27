@@ -4,9 +4,9 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { METERS } from "./geo.mjs";
-import { getJson } from "./net.mjs";
+import { ask, dayOf } from "./register.mjs";
 
-const REGISTER = "https://www.marktstammdatenregister.de/MaStR/Einheit/EinheitJson/GetErweiterteOeffentlicheEinheitStromerzeugung", WIND = "Energieträger~eq~'2497'";
+const WIND = "Energieträger~eq~'2497'";
 export const TURBINE_SOURCE = { name: "Marktstammdatenregister, Bundesnetzagentur", license: "Datenlizenz Deutschland Namensnennung 2.0", url: "https://www.marktstammdatenregister.de/MaStR/Einheit/Einheiten/OeffentlicheEinheitenuebersicht", used: "Wind turbines, built and planned" };
 
 /** Makers as people know them. The register has their full company names, some of a later owner. */
@@ -20,7 +20,6 @@ export function modelOf(maker, type) {
   if (/^TW /.test(own)) return `Tacke ${own}`;
   return own.toLowerCase().startsWith(by.toLowerCase()) ? own : `${by} ${own}`.trim();
 }
-const dayOf = (v) => (v ? new Date(Number(/\d+/.exec(v)[0]) + 12 * 36e5).toISOString().slice(0, 10) : undefined);
 
 /** The register's turbines as `turbines.json` holds them, the oldest first. `moved` gives the right spot of a turbine that the register has in the wrong place. */
 export function turbinesOf(units, moved, [lat0, lon0], reach) {
@@ -35,12 +34,6 @@ export function turbinesOf(units, moved, [lat0, lon0], reach) {
   }
   return out.sort((a, b) => (a.since ?? "9").localeCompare(b.since ?? "9") || String(a.planned).localeCompare(String(b.planned)) || a.id.localeCompare(b.id));
 }
-
-const ask = async (filter) => {
-  const { Data, Total } = await getJson(`${REGISTER}?${new URLSearchParams({ page: "1", pageSize: "1000", filter })}`, { maxAge: 0 });
-  if (Total > Data.length) throw new Error("Too many turbines for one answer.");
-  return Data;
-};
 
 /** Writes `turbines.json` for a place in Germany. Corrections in `moved` stay when it runs again. */
 export async function addTurbines(folder, say) {

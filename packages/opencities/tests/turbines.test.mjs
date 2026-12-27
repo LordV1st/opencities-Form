@@ -68,6 +68,14 @@ test("planned turbines show only when someone asks", () => {
   t.dispose();
 });
 
+test("while people look at the turbines, a dot over each one takes the tap from far away", () => {
+  const t = stand(), camera = new THREE.PerspectiveCamera(50, 1, 4, 40_000), [first] = t.status(), all = file().turbines, high = first.y + all[0].hub + all[0].rotor / 2 + 12, tap = () => t.under(400, 400, camera, 800, 800, 4);
+  camera.position.set(first.x, high, first.z + 9000); camera.lookAt(first.x, high, first.z); camera.updateMatrixWorld();
+  assert.equal(tap()?.dot, undefined, "no dot without the layer"); assert.equal(t.on, false);
+  t.show(true); for (let i = 0; i < 20; i++) t.step(0.1); assert.equal(t.on, true); assert.equal(tap()?.id, all[0].id); assert.equal(tap().dot, true);
+  t.show(false); for (let i = 0; i < 40; i++) t.step(0.1); assert.equal(tap()?.dot, undefined); t.dispose();
+});
+
 test("the check names what is wrong with a place's turbines", () => {
   const wrong = (change) => { const f = file(); change(f); return checkTurbines(f, about)[0] ?? ""; };
   assert.equal(wrong(() => {}), "");

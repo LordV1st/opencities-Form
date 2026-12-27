@@ -7,7 +7,7 @@ import { FACADE } from "./shaders.ts";
 
 /** One real section of a building, as OpenStreetMap or a contributor describes it. Heights are half meters. */
 export type Part = [top: number, base: number, roof: number, rise: number, turn: number, look: number, wall: string, roofColor: string, group: number, id: string | 0, ...ring: number[]];
-const ROOF = { point: 1, dome: 2, gable: 3, slope: 4, mansard: 5 };
+const ROOF = { point: 1, dome: 2, gable: 3, slope: 4, mansard: 5, arcade: 6 };
 /** Moves the chosen sides of an outline inward, or outward when `by` is below 0. Null when it is too narrow for that. */
 export function setBack(ring: THREE.Vector2[], free: boolean[], by: number) {
   const n = ring.length, sides = ring.map((a, i) => { const d = ring[(i + 1) % n].clone().sub(a).normalize(), k = free[i] ? by : 0; return { d, p: new THREE.Vector2(a.x - d.y * k, a.y + d.x * k) }; });
@@ -22,7 +22,7 @@ export function setBack(ring: THREE.Vector2[], free: boolean[], by: number) {
   for (let again = 0; again < 3; again++) deck.forEach((q, i) => { const j = (i + 1) % n; if (deck[j].clone().sub(q).dot(sides[i].d) < -0.05) { deck[i] = ring[i].clone(); deck[j] = ring[j].clone(); } });
   return THREE.ShapeUtils.area(deck) < THREE.ShapeUtils.area(ring) * 0.3 ? null : deck;
 }
-const LOOKS = [null, FACADE.glass, FACADE.ribbon, FACADE.plain, FACADE.punched];
+const LOOKS = [null, FACADE.glass, FACADE.ribbon, FACADE.plain, FACADE.punched, FACADE.lit];
 
 /** Gives small, simple, low buildings a pitched tile roof. Typical of the place, not recorded for each building. */
 export function pitched(buildings: [id: string | 0, height: number, ...ring: number[]][], tiles: string[]) {
@@ -78,15 +78,7 @@ export function partGeometry(parts: Part[], known: (id: string | 0) => number, g
     const pitch = roof === ROOF.point || roof === ROOF.gable || roof === ROOF.slope, seed = (group * 7.31) % 97, drawn = [seed, kind, facade, single ? top + (top > 5.8 ? 1.2 : 0.3) : pitch && rise <= 12 ? Math.max(eaves, 2) : top];
     const rgb = (c: string) => (c ? new THREE.Color(c).toArray() : [-1, -1, -1]);
     const wallPaint = rgb(wallColor), roofPaint = roofColor ? rgb(roofColor) : roof ? wallPaint : [-1, -1, -1];
-    const put = ([x, y, up]: Spot, n: number[], u: number, v: number, color: number[], back?: number, about = drawn) => {
-      all.start();
-      all.add(x, up + foot, -y);
-      all.add(n[0], n[1], n[2]);
-      all.add(u, v);
-      all.add(about[0], about[1], about[2], about[3]);
-      all.add(color[0], color[1], color[2]);
-      all.end(back);
-    };
+    const put = ([x, y, up]: Spot, n: number[], u: number, v: number, color: number[], back?: number, about = drawn) => all.put(x, up + foot, -y, n[0], n[1], n[2], u, v, about, color, back);
     const c = ring.reduce((m, p) => m.add(p), new THREE.Vector2()).divideScalar(ring.length);
 
     /** A sloping face. A steep one on a tall building is really a wall, so it has windows. `low` and `peak` are where its slope starts and ends, so its tiles lie in rows between a gutter and a ridge. */
@@ -174,26 +166,34 @@ export function partGeometry(parts: Part[], known: (id: string | 0) => number, g
     } else {
       // A flat roof sits a little below the top of a wide wall.
       const deck = top - base > 6 && longest > 9 && facade !== FACADE.plain ? top - 1 : top;
-      for (const t of THREE.ShapeUtils.triangulateShape(ring, [])) for (const i of t) put([ring[i].x, ring[i].y, deck], [0, 1, 0], 0, -1, roofPaint, ring.length);
+      all.cover(THREE.ShapeUtils.triangulateShape(ring, []), (i) => all.put(ring[i].x, deck + foot, -ring[i].y, 0, 1, 0, 0, -1, drawn, roofPaint, ring.length));
     }
+
+    // People walk under the floors of an arcade, so these have a ceiling.
+    if (roof === ROOF.arcade) for (const t of THREE.ShapeUtils.triangulateShape(ring, [])) for (const i of [t[0], t[2], t[1]]) put([ring[i].x, ring[i].y, base], [0, -1, 0], 0, -1, [0.62, 0.6, 0.56]);
 
     const attic = pitch && group < CONTRIBUTED && !base2 && eaves > 2 && (facade === FACADE.punched || facade === FACADE.ribbon || facade === FACADE.piers);
     let bays = single ? Math.floor(Math.abs(x0 * 31 + y0 * 17)) % 97 : 0;
     outline.forEach((a, i) => {
       const b = outline[(i + 1) % outline.length], len = a.distanceTo(b);
       if (len < 0.01) return;
-      const n = [(b.y - a.y) / len, 0, (b.x - a.x) / len], whole = len > BAY[facade] * 1.5, from = whole ? Math.ceil(bays) : bays;
+      const nx = (b.y - a.y) / len, nz = (b.x - a.x) / len, whole = len > BAY[facade] * 1.5, from = whole ? Math.ceil(bays) : bays;
       const to = from + (whole ? Math.round(len / BAY[facade]) : len / BAY[facade]);
-      const [ha, hb] = [upTo(a), upTo(b)];
-      for (const [p, up, u] of [[a, base, from], [b, base, to], [b, hb, to], [a, base, from], [b, hb, to], [a, ha, from]] as const) put([p.x, p.y, up], n, u, up, wallPaint);
+      const ha = upTo(a), hb = upTo(b), low = base + foot;
+      const first = all.put(a.x, low, -a.y, nx, 0, nz, from, base, drawn, wallPaint);
+      all.put(b.x, low, -b.y, nx, 0, nz, to, base, drawn, wallPaint);
+      const over = all.put(b.x, hb + foot, -b.y, nx, 0, nz, to, hb, drawn, wallPaint);
+      all.again(first);
+      all.again(over);
+      all.put(a.x, ha + foot, -a.y, nx, 0, nz, from, ha, drawn, wallPaint);
       bays = to;
       // Windows under the roof, in a gable that is otherwise a bare wall: on each side of the ridge, and further out and up where a large one has room.
       const [crest, side, up, foot2] = ha > hb ? [a, b, ha, hb] : [b, a, hb, ha], fall = (up - foot2) / len;
       if (!attic || up - foot2 < 2.6 || len < 2.4) return;
-      const at = (d: number) => crest.clone().lerp(side, d / len).add(new THREE.Vector2(n[0], -n[2]).multiplyScalar(0.04)), room = up - fall * 1.5 - 1.5 - foot2;
+      const at = (d: number) => crest.clone().lerp(side, d / len).add(new THREE.Vector2(nx, -nz).multiplyScalar(0.04)), room = up - fall * 1.5 - 1.5 - foot2;
       for (let sill = foot2 + Math.min(1.1, room); room >= 0.3 && up - fall * 1.5 >= sill + 1.49; sill += 3) for (let d = 0.6; d + 1.2 < len && up - fall * (d + 0.9) >= sill + 1.49; d += 2.8) {
         const [p, q] = [at(d), at(d + 0.9)], pane = [seed, kind, FACADE.glass, sill + 1.2 + (sill > 4.6 ? 1.2 : 0.3)];
-        for (const [s, z, u] of [[p, sill, 0], [q, sill, 1], [q, sill + 1.2, 1], [p, sill, 0], [q, sill + 1.2, 1], [p, sill + 1.2, 0]] as const) put([s.x, s.y, z], n, u, z, wallPaint, undefined, pane);
+        for (const [s, z, u] of [[p, sill, 0], [q, sill, 1], [q, sill + 1.2, 1], [p, sill, 0], [q, sill + 1.2, 1], [p, sill + 1.2, 0]] as const) put([s.x, s.y, z], [nx, 0, nz], u, z, wallPaint, undefined, pane);
       }
     });
   }

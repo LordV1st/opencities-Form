@@ -38,7 +38,7 @@ export function sharedWalls(found) {
   };
 }
 
-const ROOF = { zinc: ["#8b949b", "#959da2", "#7f8990", "#9aa0a3"], slate: ["#59616a", "#646b73"], tile: ["#96614a", "#8a5f4c"] }, WALL = { brick: "#a2684f", millstone: "#b59a72", concrete: "#c6c0b4" };
+const ROOF = { zinc: ["#8b949b", "#959da2", "#7f8990", "#9aa0a3"], slate: ["#59616a", "#646b73"], tile: ["#96614a", "#8a5f4c"], canal: ["#b39377", "#a7896e", "#bc9d82", "#a9836a"] }, WALL = { brick: "#a2684f", millstone: "#b59a72", concrete: "#c6c0b4" };
 
 /** The pieces of a palace, as buildings of their own. */
 export const piecesOf = (b) => (b.official?.pieces ?? []).flatMap((o) => {
@@ -50,17 +50,36 @@ export const piecesOf = (b) => (b.official?.pieces ?? []).flatMap((o) => {
 
 /** Windows in a stone wall, for an old building whose roof is flat or too odd to shape. */
 const plainRow = (b, wall) => [Math.round((b.how === 2 && !b.typical ? b.height : b.official.eaves) * 2), 0, 0, 0, 0, 4, WALL[wall] ?? "", ""];
-/** A roof whose gutter, ridge and color were all measured. A house between two others keeps its walls straight there. */
+/** Says if the slopes of a steep roof run into each other, which draws loose triangles. The site moves every free side in by 0.45 of the rise, as `setBack` in engine/parts.ts does. */
+export function folds(ring, shared, rise) {
+  const n = ring.length, by = rise * 0.9;
+  const sides = ring.map(([x, y], i) => { const [u, v] = ring[(i + 1) % n], l = Math.hypot(u - x, v - y) || 1, d = [(u - x) / l, (v - y) / l], k = Math.floor(shared / 2 ** i) % 2 ? 0 : by; return { d, p: [x - d[1] * k, y + d[0] * k] }; });
+  const deck = ring.map((a, i) => {
+    const s = sides[(i + n - 1) % n], t = sides[i], turn = s.d[0] * t.d[1] - s.d[1] * t.d[0];
+    if (Math.abs(turn) < 0.12) return t.p;
+    const k = ((t.p[0] - s.p[0]) * t.d[1] - (t.p[1] - s.p[1]) * t.d[0]) / turn, q = [s.p[0] + s.d[0] * k, s.p[1] + s.d[1] * k];
+    return Math.hypot(q[0] - a[0], q[1] - a[1]) > by * 4 ? t.p : q;
+  });
+  for (let again = 0; again < 3; again++) for (let i = 0; i < n; i++) { const j = (i + 1) % n, { d } = sides[i]; if ((deck[j][0] - deck[i][0]) * d[0] + (deck[j][1] - deck[i][1]) * d[1] < -0.1) { deck[i] = ring[i]; deck[j] = ring[j]; } }
+  const side = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+  const cross = (a, b, c, d) => side(a, b, c) * side(a, b, d) < -1e-6 && side(c, d, a) * side(c, d, b) < -1e-6;
+  for (let i = 0; i < n; i++) for (let j = i + 2; j < n; j++) if ((j + 1) % n !== i && cross(deck[i], deck[(i + 1) % n], deck[j], deck[(j + 1) % n])) return true;
+  return false;
+}
+
+/** A roof whose gutter, ridge and color were all measured, over walls whose color a city may know as `walls`. A house between two others keeps its walls straight there. */
 function measuredRow(b, joined) {
   const { eaves, rise, shape, across, color } = b.official, sides = joined(b), low = b.how === 2 && !b.typical ? Math.max(3, b.height - rise) : eaves, kind = shape === 1 && sides ? 5 : shape;
-  return [Math.round((low + rise) * 2), 0, kind, Math.round(rise * 2), kind === 5 ? sides : across, low < 30 ? 4 : 0, "", color];
+  // An outline with many small corners has no room for a high steep roof, so where a place asks for it, its roof is lower, or flat.
+  const up = kind === 5 && b.official.lowered ? [1, 0.7, 0.45, 0.25].map((k) => rise * k).find((r) => r > 1 && !folds(b.ring, sides, r)) ?? 0 : rise;
+  return [Math.round((low + (up || rise * 0.4)) * 2), 0, up ? kind : 0, Math.round(up * 2), kind === 5 ? up && sides : across, low < 30 ? 4 : 0, b.official.walls ?? "", color];
 }
 /** A typical roof over a recorded gutter, or null for a flat one. Its color comes from the recorded material. */
 export function roofRow(b, joined, roll) {
   if (b.official.rise) return measuredRow(b, joined);
   const { eaves, roof, likely, wall } = b.official, kind = roof ?? likely, wide = Math.min(b.box[2] - b.box[0], b.box[3] - b.box[1]) / 2;
   if (!ROOF[kind] || eaves < 6 || eaves > 45 || b.size < 45 || wide < 6 || (!roof && b.size > 1500)) return b.size > 400 && eaves > 6 && wall !== "concrete" && !(b.official.year >= 1940) ? plainRow(b, wall) : null;
-  const rise = kind === "tile" ? 2.5 : eaves < 11 ? 2.5 : 3.2 + roll * 1.4, low = b.how === 2 && !b.typical ? b.height - rise : eaves;
+  const rise = kind === "tile" || kind === "canal" ? 2.5 : eaves < 11 ? 2.5 : 3.2 + roll * 1.4, low = b.how === 2 && !b.typical ? b.height - rise : eaves;
   if (low < 4) return null;
   return [Math.round((low + rise) * 2), 0, 5, Math.round(rise * 2), joined(b), 4, WALL[wall] ?? "", ROOF[kind][Math.floor(roll * 97) % ROOF[kind].length]];
 }

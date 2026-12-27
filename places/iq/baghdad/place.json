@@ -73,6 +73,9 @@
     },
     "ne": {
       "name": "बगदाद"
+    },
+    "th": {
+      "name": "แบกแดด"
     }
   },
   "kind": "city",
@@ -318,6 +321,7 @@
       "checked": "2026-12-25"
     }
   ],
+  "private": ["w1178446955"],
   "sources": [
     {
       "name": "OpenStreetMap contributors",

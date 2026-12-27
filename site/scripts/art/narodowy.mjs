@@ -176,11 +176,9 @@ for (let i = 0; i < N; i++) {
   // The garage for the folded roof: measured from above, and its bowl from photos.
   s.skin(WHITE, [disc(8.2, 149), disc(10.2, 152.2), disc(10.3, 154.2)], { cap: false }); s.skin(WHITE, [disc(10.3, 154.2), disc(5, 155.4), disc(1.2, 156.6)]);
   for (let i = 0; i < 40; i++) { const a = disc(8.2, 149), b = disc(1, 148.6); s.quad(DARK, a[(i + 1) % 40], a[i], b[i], b[(i + 1) % 40]); }
-  // The upper part is painted in red and white rings, with the flag at the top.
+  // The upper part is painted in red and white rings, with a bare flagpole at the top.
   for (let k = 0; k < 8; k++) tube(k % 2 ? "paint #f0efea" : "paint #a3202e", up(156.4 + k * 3), up(159.4 + k * 3), mix(0.8, 0.42, k / 8), mix(0.8, 0.42, (k + 1) / 8), 14);
   tube(STEEL, up(180.4), up(191), 0.2, 0.12);
-  const wave = (t) => [0.2 + t * 9.6, sin(t * 5) * 0.7 * t];
-  for (let k = 0; k < 8; k++) for (const [m, a, b] of [["paint #f0efea", 187.7, 190.7], ["paint #a3202e", 184.7, 187.7]]) both(m, [p3(wave(k / 8), a), p3(wave((k + 1) / 8), a), p3(wave((k + 1) / 8), b), p3(wave(k / 8), b)], [0, 1, 0]);
   // Four big screens.
   for (const a of [30, 120, 210, 300].map((d) => (d * PI) / 180)) { const o = [cos(a), sin(a)], q = (out, side) => [o[0] * out - o[1] * side, o[1] * out + o[0] * side], pane = (m, out, wide, y0, y1, d) => face(m, [p3(q(out, -wide), y0), p3(q(out, wide), y0), p3(q(out + (y1 - y0) * 0.12, wide), y1), p3(q(out + (y1 - y0) * 0.12, -wide), y1)], [...o.map((v) => v * d), 0]); pane(DARK, 5.2, 4.7, 128.8, 135.2, 1); pane(DARK, 5.1, 4.7, 128.8, 135.2, -1); pane("glass #3a3f43", 5.25, 4.45, 129, 135, 1); for (const y of [129.5, 134.5]) cable(up(y), p3(q(5.2, 0), y), 0.35, DARK); }
   // 72 cables come in. Sixty carry the moving roof, and twelve dive to the spire's foot from the four corners of the opening.

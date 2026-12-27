@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { bladeShape, boxShape, capShape, dropShape, sizesOf, towerShape, type Turbine, type TurbineFile } from "./turbine-shapes.ts";
 import { lampFragment, lampVertex, turbineFragment, turbineShadowFragment, turbineShadowVertex, turbineVertex } from "./turbine-shaders.ts";
+import { dotsOf } from "./dots.ts";
 import type { Ground } from "./hills.ts";
 
 export type { Turbine, TurbineFile } from "./turbine-shapes.ts";
@@ -17,6 +18,9 @@ type Standing = { turbine: Turbine; size: ReturnType<typeof sizesOf>; x: number;
 
 /** The wind comes from the west-southwest, as on most days in Central Europe. */
 const WIND = (240 * Math.PI) / 180, TILT = 0.07;
+
+/** How wide the dot of a turbine is on the screen, in pixels, as for a solar plant of the same power. */
+const dotOf = (kw: number) => Math.min(26, 9 + Math.sqrt(kw) * 0.26);
 
 /** The wind turbines of a place, each at its real spot and size. They turn, and the ones that are only planned show on request. */
 export function turbinesOf({ file, ground, scene, uniforms, scale, dense, spot, still, wake }: Host) {
@@ -90,15 +94,22 @@ export function turbinesOf({ file, ground, scene, uniforms, scale, dense, spot, 
   lamps.frustumCulled = false; lamps.renderOrder = 23;
   group.add(lamps);
 
-  let chosen: Turbine | null = null, wanted = false, time = 0;
+  // A dot stands over the highest point of each one's blades.
+  const uAsked = { value: 0 }, dots = keep(dotsOf({ dots: every.map(({ turbine, x, y, z }) => ({ at: new THREE.Vector3(x, y + turbine.hub + turbine.rotor / 2 + 12, z), wide: dotOf(turbine.kw), planned: !turbine.since })), from: [350, 800], dense: uDense, asked: uAsked, show: planned?.uShow ?? { value: 0 } }));
+  group.add(dots.points);
+
+  let chosen: Turbine | null = null, wanted = false, asked = false, time = 0;
   const sun = new THREE.Vector3(), here = () => (wanted ? every : built.list);
   const facts = (t: Turbine): TurbineFacts => ({ ...t, tip: t.hub + t.rotor / 2 });
   return {
     get chosen() { return chosen; },
-    choose(id: string | null) { chosen = every.find((s) => s.turbine.id === id)?.turbine ?? null; for (const p of parks) p.mark(chosen); if (chosen && !chosen.since) this.plan(true); wake(); return chosen && facts(chosen); },
+    choose(id: string | null) { chosen = every.find((s) => s.turbine.id === id)?.turbine ?? null; for (const p of parks) p.mark(chosen); dots.choose(every.findIndex((s) => s.turbine === chosen)); if (chosen && !chosen.since) this.plan(true); wake(); return chosen && facts(chosen); },
     /** Shows or hides the turbines that aren't built yet. */
     plan(show: boolean) { wanted = show && Boolean(planned); if (still && planned) planned.uShow.value = Number(wanted); if (!wanted && chosen && !chosen.since) this.choose(null); wake(); },
     get planned() { return wanted; },
+    /** Puts a dot over each turbine, while people look at them. */
+    show(next: boolean) { asked = next; if (still) uAsked.value = Number(asked); wake(); },
+    get on() { return asked; },
     all: () => every.map((s) => facts(s.turbine)),
     step(dt: number) {
       uDense.value = dense(); time += dt;
@@ -106,6 +117,7 @@ export function turbinesOf({ file, ground, scene, uniforms, scale, dense, spot, 
       const beat = time % 4; uOn.value = dt === 0 || beat < 1 || (beat >= 1.5 && beat < 2.5) ? 1 : 0.06;
       lamps.visible = uniforms.uNight.value > 0.05;
       if (planned) { planned.uShow.value += Math.sign(Number(wanted) - planned.uShow.value) * Math.min(dt * 2.5, Math.abs(Number(wanted) - planned.uShow.value)); planned.whole.visible = planned.uShow.value > 0.01; }
+      uAsked.value += Math.sign(Number(asked) - uAsked.value) * Math.min(dt * 3, Math.abs(Number(asked) - uAsked.value)); dots.points.visible = uAsked.value > 0.01;
       const moved = sun.distanceToSquared(uniforms.uSun.value) > 1e-6;
       if (moved) sun.copy(uniforms.uSun.value);
       for (const p of parks) {
@@ -116,7 +128,10 @@ export function turbinesOf({ file, ground, scene, uniforms, scale, dense, spot, 
       }
     },
     /** The turbine at a spot on the screen, in pixels from the top left, and how far away it is. */
-    under(px: number, py: number, camera: THREE.PerspectiveCamera, width: number, height: number, slack: number): { id: string; far: number } | null {
+    under(px: number, py: number, camera: THREE.PerspectiveCamera, width: number, height: number, slack: number): { id: string; far: number; dot?: true } | null {
+      // A dot lies over everything else, so a tap on it is meant for its turbine.
+      const dot = dots.under(camera, [px, py, width, height]);
+      if (dot) return { id: every[dot.i].turbine.id, far: dot.far, dot: true };
       let best: { id: string; far: number } | null = null, near = 1;
       const per = height / (2 * Math.tan((camera.fov * Math.PI) / 360)), onScreen = (x: number, y: number, z: number) => { v.set(x, y, z).project(camera); return v.z > 1 ? null : [(v.x * 0.5 + 0.5) * width - px, (0.5 - v.y * 0.5) * height - py] as const; };
       for (const { turbine, size, x, y, z } of here()) {
