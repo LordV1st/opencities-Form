@@ -295,7 +295,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     scene.add(mesh);
     return mesh.material;
   };
-  const coastal = !data.inland && data.land.length > 0, faded = look.fades && data.beyond ? data.beyond.half.toFixed(1) : undefined;
+  const coastal = !data.inland && data.land.length > 0, faded = data.beyond && (look.fades || data.beyond.plain) ? data.beyond.half.toFixed(1) : undefined;
   flat(new THREE.PlaneGeometry(120_000, 120_000).rotateX(-Math.PI / 2), coastal ? LIGHT.water : (data.inland && look.wild) || look.ground, 0, coastal ? 1 : 0, 0, faded);
   const shore = coastal ? flat(flatGeometry(data.land.map(pairs)), look.ground, 1) : null;
   await rest();
