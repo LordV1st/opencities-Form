@@ -15,7 +15,7 @@ import { adviseOn, baseOf, before, changedSince, checkContribution, citesWiki, O
 const MB = 1024 * 1024, HEX = /^#[0-9a-f]{6}$/i, DAY = /^\d{4}-\d{2}-\d{2}$/, ID = /^[nwr]\d+$/, NAME = /^[a-z0-9-]+$/;
 const FACTS = ["height", "floors", "year", "architect", "style", "use", "address", "material", "renovated"];
 const BUSINESS = ["id", "name", "category", "at", "building", "address", "website", "hours", "source", "checked", "by"];
-const FILES = /^(place\.json|scene\.json|facts\.json|street\.json|about\.json|border\.json|sights\.json|buses\.json|fields\.json|turbines\.json|paving\.json|water\.json|trees\.bin|(near|mid|far|beyond)(-small)?\.webp|preview\.jpg|preview-small\.webp)$/;
+const FILES = /^(place\.json|scene\.json|facts\.json|street\.json|about\.json|border\.json|sights\.json|buses\.json|fields\.json|turbines\.json|paving\.json|water\.json|walls\.json|trees\.bin|(near|mid|far|beyond)(-small)?\.webp|preview\.jpg|preview-small\.webp)$/;
 
 // A place's page is the last part of its id, so /boston for us/boston. These belong to the site's own pages. `site/src/lib/language.ts` has the same names, and the tests compare them.
 export const TAKEN = ["about", "api", "avatars", "badges", "brand", "certificates", "contribute", "contributors", "drive", "explore", "music", "passport", "places", "privacy", "share", "shared-map", "tours", "use", "viewer"];
@@ -315,6 +315,20 @@ export function checkBuses(b, { reach, sources = [] }) {
   return bad;
 }
 
+/** `walls.json` holds the color of each building's walls, by its map id. The colors must be the ones on the map. */
+export function checkWalls({ source, read, measured, guessed }, { sources = [] }, scene) {
+  const bad = [], all = { ...guessed, ...measured }, again = "Run \"npm run walls\" again";
+  if (!measured || !guessed) return ["needs \"measured\" and \"guessed\", each with colors by map id"];
+  if (!text(source?.name, 200) || !text(source?.license, 80) || !DAY.test(read ?? "")) bad.push("needs its \"source\", with a name and a license, and the day it was \"read\"");
+  else if (!sources.some((s) => s.url === source.url)) bad.push(`uses data from ${source.name}, so credit it in "sources" in place.json. ${again}`);
+  const wrong = Object.entries(all).find(([id, c]) => !/^[wrn]\d+$/.test(id) || !/^#[0-9a-f]{6}$/.test(c)), twice = Object.keys(measured).find((id) => guessed[id]);
+  if (wrong) bad.push(`${wrong[0]} needs a map id and a color such as #cdc3b1`);
+  if (twice) bad.push(`${twice} is both measured and guessed`);
+  const other = scene?.parts?.find((p) => all[p[9]] && p[6] !== all[p[9]]);
+  if (other) bad.push(`${other[9]} has another color on the map. ${again}`);
+  return bad;
+}
+
 /** `water.json` holds the beds of streams and the shores of lakes, which fit only the ground they were made for. */
 export function checkWater(w, { reach, across }) {
   const bad = [], again = 'Run "npm run water" again', far = reach * 10 + 4000, name = (o, i) => o?.name ?? i + 1;
@@ -428,7 +442,7 @@ export function checkPlace(folder) {
     if (f === "buildings" || f === "businesses" || f === "bridges" || f === "models" || f === "near" || f === ".DS_Store") continue;
     if (!FILES.test(f)) say(f, "isn't a file we use. Places hold data only, never code");
     // These load later: the shops when someone walks the streets, and the rest in small pieces, one building at a time.
-    else if (f === "street.json" || f === "about.json" || f === "sights.json" || ["border.json", "buses.json", "fields.json", "turbines.json", "paving.json", "water.json"].includes(f)) { const { size: big } = statSync(join(folder, f)); if (big > 6 * MB) say("size", `${f} is ${(big / MB).toFixed(1)} MB, over its 6 MB limit`); }
+    else if (f === "street.json" || f === "about.json" || f === "sights.json" || ["border.json", "buses.json", "fields.json", "turbines.json", "paving.json", "water.json", "walls.json"].includes(f)) { const { size: big } = statSync(join(folder, f)); if (big > 6 * MB) say("size", `${f} is ${(big / MB).toFixed(1)} MB, over its 6 MB limit`); }
     else size += downloadOf(f, readFileSync(join(folder, f)));
   }
   try { place = read("place.json"); scene = read("scene.json"); if (existsSync(join(folder, "facts.json"))) read("facts.json"); } catch (e) { return { bad: [`${folder}: ${e.message}`], edits: 0 }; }
@@ -454,7 +468,7 @@ export function checkPlace(folder) {
   const about = { center: place.center, reach: scene.reach, sources: place.sources, outlines: outlinesOf(scene), low: lowestOf(scene.hills) }, drawn = new Set(about.outlines.keys()), shapes = (Array.isArray(place.landmarks) ? place.landmarks : []).filter((l) => l?.shape && !checkBlocks(l.shape));
   // A bridge isn't a building, but its facts are kept like one's.
   for (const l of shapes) { if (drawn.has(l.id)) say("place.json", `landmark ${l.name} is already a building on this map, so it needs no "shape"`); else about.outlines.set(l.id, []); if (!read("facts.json")[l.id]?.name) say("facts.json", `needs an entry with the "name" of ${l.name}, ${l.id}, because it has a "shape"`); }
-  for (const [f, test] of [["street.json", checkStreet], ["about.json", checkAbout], ["sights.json", checkSights], ["border.json", checkBorder], ["buses.json", checkBuses], ["fields.json", checkFields], ["turbines.json", checkTurbines], ["water.json", (w) => checkWater(w, { reach: scene.reach, across: scene.hills?.across })]]) if (existsSync(join(folder, f))) try { for (const m of test(read(f), about).slice(0, 20)) say(f, m); } catch (e) { say(f, `can't be read: ${e.message}`); }
+  for (const [f, test] of [["street.json", checkStreet], ["about.json", checkAbout], ["sights.json", checkSights], ["border.json", checkBorder], ["buses.json", checkBuses], ["fields.json", checkFields], ["turbines.json", checkTurbines], ["water.json", (w) => checkWater(w, { reach: scene.reach, across: scene.hills?.across })], ["walls.json", checkWalls]]) if (existsSync(join(folder, f))) try { for (const m of test(read(f), about, scene).slice(0, 20)) say(f, m); } catch (e) { say(f, `can't be read: ${e.message}`); }
   const shaped = existsSync(join(folder, "buildings")) ? readdirSync(join(folder, "buildings")).filter((f) => f.endsWith(".json")).flatMap((f) => { try { const b = read(`buildings/${f}`); return b.sections?.length ? [b.id] : []; } catch { return []; } }) : [];
   let sights = [];
   try { sights = Object.keys(read("sights.json").sights); } catch { /* a city has none */ }
