@@ -447,6 +447,20 @@ What we learned:
 - **Leave out what is already drawn.** `skip` in `street-things.json` names the things that a landmark model, the station or a bus stop has, each with the reason.
 - **What is estimated:** how lamps, benches, bins and boards look, and which way a bench faces where the map doesn't say. It then looks at the nearest path.
 
+## Cars on parking lots
+
+`parked-cars.json` holds the cars that an aerial photo shows on parking lots, and `engine/parked-cars.ts` puts the cars of our traffic there: empty, with their lamps off. `places/de/oelde` is the example, with 3,936 cars on a day in March 2026.
+
+What we learned:
+
+- **You need no labels to find cars.** We drew the project's own car shapes from straight above onto photos of empty asphalt, with shadows that fall north like those in the photo. A small network learned from 2,400 such pictures in six minutes on four processor cores, without a graphics card, and found most cars in the real photo at once. Each drawn car knows its middle, direction, length and kind, so the network learns them too.
+- **Then let it learn from its own finds.** Three more rounds on the real photo took it from 2,700 to 4,000 cars. In each round, sure finds count as cars, and unsure ones are left out of the lesson. Leave out dark spots that no car and no shadow explains too, or it learns that black cars in the shade aren't cars.
+- **Look at the finds, the unsure ones first.** A sheet of small pictures, each turned so that the nose points right, shows hundreds at a glance. We took out about 70: hedges, plain shadows, trolley shelters and an excavator.
+- **Use 10 cm to a pixel.** Where the site has only 40 cm, we read the lots alone from the state's photo service.
+- **Take the photographed cars off the ground,** or each shape stands on a flat picture of itself with a second shadow. Its spot gets the color of the asphalt beside it. Where its shadow lay, only what is darker than the asphalt changes, so lines stay. Then the full parking lines can show.
+- **A photo turns paint blue.** Black cars mirror the sky, and those in the shade are dark blue. Compare the paint with the ground beside the car before you believe a color.
+- **Only lots, never homes.** Cars on driveways and small private lots are left out, and so is everything about a car besides its spot, kind and paint. The kinds are typical shapes, not makes.
+
 ## Fields and what grows on them
 
 `npm run fields` writes `fields.json`, with every farm field and its crop. `places/de/oelde` is the example: 4,826 fields with 59 crops. Only North Rhine-Westphalia so far.

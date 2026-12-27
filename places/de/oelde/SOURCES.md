@@ -12,7 +12,7 @@ These parts of the map are under other terms than the rest of the city data. See
 ## Beside the streets
 
 - **Lamps, benches, bins, letter boxes, bollards, signposts, boards, signs and the outlines of parking lots:** [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0, read on December 27, 2026. Signs at roundabouts and zebra crossings follow the rule that every one has them.
-- **Heights of 470 lamps, and the lines between parked cars:** measured in the aerial photo of Geobasis NRW, March 2026, Datenlizenz Deutschland Zero 2.0.
+- **Heights of 470 lamps, the lines between parked cars, and the 3,936 cars on parking lots:** measured in the aerial photo of Geobasis NRW, March 2026, Datenlizenz Deutschland Zero 2.0.
 
 Estimates are the lamps in the list `usual`, the heights of the other lamps, and how everything looks.
 

@@ -82,4 +82,4 @@
 - **Read both districts:** `npm run things -- places/de/oelde --extract .cache/munster.osm.pbf,.cache/detmold.osm.pbf`. The map crosses their border.
 - **Not every number of a sign can be drawn.** `252`, no motorcycles, was left out. Add it to `engine/street-signs.ts` first.
 - **Many signs are missing.** Volunteers mapped about 250, with "give way" and "stop", and the rules for roundabouts and zebra crossings add about 100. So the map can't tell anyone which speed or right of way holds on a street.
-- **After a new aerial photo,** look at the rows in `parking.json` again. Lots are often repainted.
+- **After a new aerial photo,** look at the rows in `parking.json` again. Lots are often repainted. The cars in `parked-cars.json` belong to the photo of March 2026 too: with new tiles, find them again, or old cars stand on the picture of new ones.

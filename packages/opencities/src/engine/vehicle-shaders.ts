@@ -3,7 +3,7 @@ import { fog, sunlight } from "./shaders.ts";
 
 const is = (...made: (keyof typeof MADE)[]) => made.map((m) => `abs(vMade - ${MADE[m].toFixed(1)}) < 0.5`).join(" || ");
 
-/** Everything on wheels. `aTint` is the paint, or the row of text and the livery of a bus. `aDrive` is how far the wheels have turned, the steering, the brake lights and how far the doors are open. `aSelf` is a number of its own, how much of it shows, and its indicators: -1 is right, 1 left and 2 both. */
+/** Everything on wheels. `aTint` is the paint, or the row of text and the livery of a bus. `aDrive` is how far the wheels have turned, the steering, the brake lights and how far the doors are open. Brake lights below 0 mean that it is parked: nobody is inside, and its lamps are off. `aSelf` is a number of its own, how much of it shows, and its indicators: -1 is right, 1 left and 2 both. */
 export const vehicleVertex = /* glsl */ `
   attribute vec4 aSkin; attribute vec3 aMove; attribute vec3 aTint; attribute vec4 aDrive; attribute vec3 aSelf;
   varying vec3 vColor; varying float vMade; varying vec3 vAt; varying vec3 vEye; varying vec3 vOut; varying vec3 vWorld; varying vec2 vWord; varying vec3 vTint; varying vec3 vSelf; varying float vBrake; varying float vDist; varying float vSpin;
@@ -68,7 +68,7 @@ export const vehicleFragment = /* glsl */ `
       vec3 q = from + ray * t; float side = q.x > 0.0 ? 1.0 : -1.0, x = abs(q.x) - half_ * 0.5, who = hash(i * 2.0 + side + 7.0);
       if (t > 0.0 && t < best && abs(x) < 0.24 && q.y < low + 0.30 - 6.0 * max(0.0, abs(x) - 0.13) * step(low + 0.12, q.y)) { best = t; c = light * (uRoom.z > 2.2 ? vec3(0.22, 0.34, 0.62) : vec3(0.30, 0.31, 0.34)) * (0.75 + 0.5 * step(low + 0.12, q.y)); }
       // The driver sits on the left, or where the wheel is, and some seats are taken.
-      bool taken = i < 0.5 ? side > 0.0 || who > 0.72 : who > 0.66;
+      bool taken = vBrake > -0.5 && (i < 0.5 ? side > 0.0 || who > 0.72 : who > 0.66);
       float ahead = z + 0.16; t = (ahead - from.z) / (abs(ray.z) < 1e-4 ? 1e-4 : ray.z); q = from + ray * t; x = abs(q.x) - half_ * 0.5;
       if (taken && t > 0.0 && t < best) {
         float head = length(vec2(x, (q.y - low - 0.27) * 0.8)), body = abs(x) - 0.19 + 0.5 * max(0.0, q.y - low - 0.02);
@@ -82,6 +82,7 @@ export const vehicleFragment = /* glsl */ `
     if (vSelf.y < 0.99 && fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453) > vSelf.y) discard;
     vec3 n = normalize(vOut), eye = normalize(cameraPosition - vWorld), c = vColor, glow = vec3(0.0);
     if (dot(n, eye) < 0.0) n = -n;
+    float awake = step(-0.5, vBrake);
     float sun = max(dot(n, uSun), 0.0) * (1.0 - uStorm * 0.8);
     #ifdef PHOTO
     if (sun > 0.0 && vDist < 1600.0) sun *= reached(vWorld, n);
@@ -104,16 +105,16 @@ export const vehicleFragment = /* glsl */ `
       c = c * light * (1.0 - coat) + around(r, 0.06) * coat + uGlare * spark * 0.9 + uGlare * c * pow(max(dot(r, uDisc), 0.0), 14.0) * 0.22 * step(0.001, sun);
     } else if (${is("glass")}) {
       vec3 ray = normalize(vAt - vEye); float coat = 0.07 + 0.80 * edge;
-      float lamp = uNight * (uRoom.z > 2.2 && uSeats.z > 2.5 ? 0.85 : 0.05);
+      float lamp = uNight * (uRoom.z > 2.2 && uSeats.z > 2.5 ? 0.85 : 0.05) * awake;
       c = vDist < 160.0 ? mix(inside(vAt, ray, lamp) * vec3(0.72, 0.78, 0.78), vColor * light + lamp * vec3(0.8, 0.70, 0.52), smoothstep(90.0, 160.0, vDist)) : vColor * light + lamp * vec3(0.8, 0.70, 0.52);
       c = c * (1.0 - coat) + around(r, 0.0) * coat + uGlare * spark * 1.6;
     } else if (${is("open")}) c = inside(vAt, normalize(vAt - vEye), 0.35 + uNight * 0.5);
     else if (${is("metal", "rim")}) {
       c = c * light * 0.72 + around(r, 0.25) * c * 0.55 + uGlare * spark * 0.4;
       if (${is("rim")}) { float a = atan(vAt.y - 0.33, vAt.z); c *= vDist < 90.0 ? 0.8 : 0.9; }
-    } else if (${is("head")}) glow = vec3(1.0, 0.95, 0.84) * mix(0.30, 1.0, uNight);
-    else if (${is("tail")}) glow = vec3(0.95, 0.07, 0.04) * max(uNight * 0.62, vBrake);
-    else if (${is("amber")}) { if (blinks) glow = vec3(1.0, 0.52, 0.06); else glow = vec3(0.5, 0.22, 0.02) * uNight * 0.5; }
+    } else if (${is("head")}) glow = mix(vec3(0.55) * light, vec3(1.0, 0.95, 0.84) * mix(0.30, 1.0, uNight), awake);
+    else if (${is("tail")}) glow = vec3(0.95, 0.07, 0.04) * max(uNight * 0.62 * awake, vBrake);
+    else if (${is("amber")}) { if (blinks) glow = vec3(1.0, 0.52, 0.06); else glow = vec3(0.5, 0.22, 0.02) * uNight * 0.5 * awake; }
     else if (${is("display")}) {
       #ifdef WORDS
       c = mix(vec3(0.03), texture2D(uText, (vec2(mod(vTint.x, uGrid.x), uGrid.y - 1.0 - floor(vTint.x / uGrid.x)) + clamp(vWord, 0.004, 0.996)) / uGrid).rgb, 1.0 - smoothstep(90.0, 260.0, vDist) * 0.5);

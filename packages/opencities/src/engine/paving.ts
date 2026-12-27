@@ -18,7 +18,7 @@ export type PavingFile = {
   arrows?: number[][];
 };
 /** The part of a canvas that is needed here. */
-export type Pen = Pick<CanvasRenderingContext2D, "beginPath" | "moveTo" | "lineTo" | "closePath" | "stroke" | "fill" | "setLineDash" | "lineWidth" | "strokeStyle" | "fillStyle" | "lineCap" | "lineJoin" | "globalCompositeOperation">;
+export type Pen = Pick<CanvasRenderingContext2D, "save" | "restore" | "globalAlpha" | "beginPath" | "moveTo" | "lineTo" | "closePath" | "stroke" | "fill" | "setLineDash" | "lineWidth" | "strokeStyle" | "fillStyle" | "lineCap" | "lineJoin" | "globalCompositeOperation">;
 /** A square of ground: its west and north edge in meters east and south of the center, and how many meters a pixel is wide. */
 export type Spot = { west: number; north: number; size: number };
 type Shape = { rings: number[][]; wide: number; dash: number[]; kind: number; /** What it is made of, and whether it has curbs. */ made: number; curb: boolean };
