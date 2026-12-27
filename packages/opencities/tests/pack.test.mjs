@@ -13,8 +13,8 @@ test("a packed map comes back exactly as it was", () => {
 });
 
 test("the heights of the ground are written smaller only where a place asks for it", () => {
-  const steps = Array.from({ length: 81 }, (_, k) => ((k * 7) % 11) - 5), hilly = { ...map, hills: { half: 40, across: 9, low: 3, steps } }, packed = pack(hilly, true);
-  assert.deepEqual(packed.hills, { half: 40, across: 9, low: 3, steps: [] });
+  const steps = Array.from({ length: 81 }, (_, k) => ((k * 7) % 11) - 5), fine = { across: 2, squares: [4], steps: [30, -2, 7, 900] }, hilly = { ...map, hills: { half: 40, across: 9, low: 3, steps, fine } }, packed = pack(hilly, true);
+  assert.deepEqual(packed.hills, { half: 40, across: 9, low: 3, steps: [], fine: { ...fine, steps: [] } });
   assert.equal(typeof packed.heights.text, "string");
   assert.deepEqual(unpack(JSON.parse(JSON.stringify(packed))), hilly);
   assert.deepEqual(pack(hilly).hills, hilly.hills);

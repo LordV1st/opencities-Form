@@ -147,8 +147,8 @@ export function middlesIn(across: number, cuts: ArrayLike<number>) {
 
 /** Reads the file a row at a time. */
 function* rowsOf(hills: Hills, file: ReliefFile): Generator<void, Relief> {
-  const up = cornersOf(hills), cuts = new Uint8Array(up.length), unit = file.unit / 100, corners = numbersOf(file.corners);
-  for (let k = 0; k < cuts.length; k++) { cuts[k] = file.cuts.charCodeAt(k) - 48; up[k] += corners[k] * unit; }
+  const up = cornersOf(hills), cuts = Uint8Array.from(numbersOf(file.cuts)), unit = file.unit / 100, corners = numbersOf(file.corners);
+  for (let k = 0; k < cuts.length; k++) up[k] += corners[k] * unit;
   return yield* grow(hills, up, cuts, unit, file.middles.map(numbersOf));
 }
 /** Reads the file, or nothing if it was made for other ground. `rest` lets the page answer in between. */

@@ -15,8 +15,9 @@ const scanOf = (f) => Float32Array.from({ length: wide * wide }, (_, k) => f((k 
 const { file, relief } = reliefFrom(scanOf(land), hills, room(across)), read = () => reliefNow(hills, JSON.parse(JSON.stringify(file)));
 
 test("numbers survive being written as text, also large ones", () => {
-  const all = [0, 1, -1, 11, 12, -12, 44, -44, 45, -45, 600, -600, 3000, -3000, 0];
-  assert.deepEqual([...numbersOf(written(all))], all);
+  const all = [0, 1, -1, 4, -4, 5, -5, 0, 11, 12, -12, 44, -44, 45, -45, 600, -600, 3000, -3000, 0, 2];
+  for (const list of [all, all.slice(1), all.slice(0, -2), [7], [0], []]) assert.deepEqual([...numbersOf(written(list))], list);
+  assert.equal(written([0, 0, 1, -1]).length, 2, "small ones share a letter");
   assert.ok(!/["\\]/.test(written(Array.from({ length: 89 }, (_, i) => i - 44))), "JSON has nothing to escape");
 });
 
@@ -108,7 +109,7 @@ test("the check knows a file for other ground, and one that is cut short", () =>
   assert.match(checkRelief(file, { ...hills, steps: hills.steps.with(3, 1) })[0], /other ground/);
   assert.notEqual(stampOf(hills), stampOf({ ...hills, fine: { across: PARTS, squares: [4], steps: [] } }));
   assert.match(checkRelief({ ...file, middles: [file.middles[0], file.middles[1], file.middles[2].slice(1)] }, hills)[0], /cut short/);
-  assert.match(checkRelief({ ...file, cuts: "9" }, hills)[0], /cuts/);
+  assert.match(checkRelief({ ...file, cuts: written([9]) }, hills)[0], /cuts/);
   assert.match(checkRelief(file, undefined)[0], /ground heights/);
   assert.equal(reliefNow({ ...hills, across: 40 }, file), null, "the viewer leaves it out");
 });

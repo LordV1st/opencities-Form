@@ -427,12 +427,12 @@ export function checkParking(b, { reach, sources = [] }) {
 
 /** `relief.json` holds heights between the corners of the map's own ground, which count from the heights it was made for. */
 export function checkRelief(r, hills) {
-  const again = 'Run "npm run relief" again', count = (t) => (typeof t === "string" ? numbersOf(t).length : -1);
+  const again = 'Run "npm run relief" again', read = (t) => (typeof t === "string" ? numbersOf(t) : []), count = (t) => read(t).length, cuts = read(r.cuts);
   if (!hills) return ["needs a map with ground heights, because it makes them finer"];
   if (r.across !== hills.across || r.stamp !== stampOf(hills)) return [`was made for other ground heights. ${again}`];
   if (!(Number.isInteger(r.unit) && r.unit > 0 && r.unit <= 100)) return [`needs its "unit" in centimeters. ${again}`];
-  if (typeof r.cuts !== "string" || r.cuts.length !== r.across ** 2 || !/^[0-3]*$/.test(r.cuts)) return [`needs a number from 0 to ${DEEPEST} in "cuts" for each square. ${again}`];
-  const wanted = middlesIn(r.across, Array.from(r.cuts, Number));
+  if (cuts.length !== r.across ** 2 || !cuts.every((c) => c >= 0 && c <= DEEPEST)) return [`needs a number from 0 to ${DEEPEST} in "cuts" for each square. ${again}`];
+  const wanted = middlesIn(r.across, cuts);
   return count(r.corners) !== r.across ** 2 || r.middles?.length !== DEEPEST || !wanted.every((n, i) => count(r.middles[i]) === n) ? [`is cut short. ${again}`] : [];
 }
 

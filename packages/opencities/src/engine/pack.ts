@@ -1,5 +1,5 @@
 import type { SceneData } from "./build.ts";
-import { packHeights, type SmallHeights, unpackHeights } from "./heights.ts";
+import { numbersOf, packHeights, type SmallHeights, unpackHeights, writable, written } from "./heights.ts";
 import type { Rows, Spot } from "./squares.ts";
 
 /** Lists of outlines and lines, and how many numbers each row has before its first corner. */
@@ -29,8 +29,8 @@ export function pack<T extends Partial<Pick<SceneData, Name | "hills">>>(data: T
     done.push(name);
   }
   if (done.length) out.packed = done;
-  const { hills } = data, heights = ground && done.length && hills ? packHeights(hills.steps, hills.across) : null;
-  if (hills && heights) Object.assign(out, { hills: { ...hills, steps: [] }, heights });
+  const { hills } = data, heights = ground && done.length && hills && writable(hills.fine?.steps ?? []) ? packHeights(hills.steps, hills.across) : null;
+  if (hills && heights) Object.assign(out, { hills: { ...hills, steps: [], ...(hills.fine && { fine: { ...hills.fine, steps: [] } }) }, heights: { ...heights, ...(hills.fine && { finer: written(hills.fine.steps) }) } });
   return out;
 }
 
@@ -38,7 +38,7 @@ export function pack<T extends Partial<Pick<SceneData, Name | "hills">>>(data: T
 export function unpack<T extends Partial<Pick<SceneData, Name | "hills">>>(data: Packed<T>): T {
   if (!data?.packed) return data;
   const { packed, heights, ...rest } = data, out = rest as unknown as T;
-  if (heights && out.hills) out.hills = { ...out.hills, steps: unpackHeights(heights, out.hills.across) };
+  if (heights && out.hills) out.hills = { ...out.hills, steps: unpackHeights(heights, out.hills.across), ...(out.hills.fine && { fine: { ...out.hills.fine, steps: Array.from(numbersOf(heights.finer ?? "")) } }) };
   for (const name of packed) if (name in LISTS) (out as Record<Name, unknown>)[name] = walk(data[name] as number[][], LISTS[name], true);
   return out;
 }

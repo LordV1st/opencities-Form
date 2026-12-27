@@ -18,6 +18,8 @@ const SMOOTH = 0.9;
 const UNIT = 10, WORTH = 0.8;
 /** How far the ground may be off, in meters, and how many squares around a street or a house that holds for. Farther out only larger shapes show, and the file has to stay small, because the map waits for it. */
 const ROOM = [[0.18, 1], [0.35, 6], [0.7, Infinity]];
+/** Past the `core` of a place that draws everything up to its border, the ground may be off by this many times more. Fewer people look there, and the map has to open as fast. */
+const OUTER = 1.4;
 /** How far past the top of a bank the scan still shows the bank, in meters. */
 const PAST = 1;
 
@@ -158,7 +160,7 @@ export function reliefFrom(scan, hills, room) {
   const rows = grow(hills, up, cuts, unit, middles, (guess, k, a, b) => offBy(scan[(Math.floor(k / across) * PARTS + b) * wide + (k % across) * PARTS + a] - guess));
   let made;
   do made = rows.next(); while (!made.done);
-  return { file: { across, stamp: stampOf(hills), unit: UNIT, cuts: Array.from(cuts, (c) => String.fromCharCode(48 + c)).join(""), corners: written(corners), middles: middles.map(written) }, relief: made.value };
+  return { file: { across, stamp: stampOf(hills), unit: UNIT, cuts: written(cuts), corners: written(corners), middles: middles.map(written) }, relief: made.value };
 }
 
 /** Reads the scan of a place and writes `relief.json`. */
@@ -173,7 +175,8 @@ export async function addRelief(folder, say) {
   const on = drawnIn(folder, place)?.on, cell = (2 * hills.half) / (across - 1), drawn = on && Uint8Array.from({ length: across * across }, (_, k) => Number(on([(k % across) * cell - hills.half, hills.half - Math.floor(k / across) * cell])));
   /** Whether nothing but the ground and its photo is drawn on a square. Its own heights are simpler too. */
   const bare = (k) => drawn && !(drawn[k] || drawn[k + 1] || drawn[k + across] || drawn[k + across + 1]);
-  const { file: made, relief } = reliefFrom(scan, hills, lived(scene, hills).map((d, k) => (bare(k) ? Infinity : ROOM.find(([, most]) => d <= most)[0])));
+  const outer = (k) => drawn && Math.max(Math.abs((k % across) * cell - hills.half), Math.abs(Math.floor(k / across) * cell - hills.half)) > place.draws.core;
+  const { file: made, relief } = reliefFrom(scan, hills, lived(scene, hills).map((d, k) => (bare(k) ? Infinity : ROOM.find(([, most]) => d <= most)[0] * (outer(k) ? OUTER : 1))));
   const text = JSON.stringify(made), counts = [0, 0, 0, 0], off = { old: [], now: [] }, old = groundOf(hills), step = (2 * hills.half) / (wide - 1), own = new Set();
   let square = 0;
   // Ground that was made by hand is meant to differ from the scan, as in an underpass.
