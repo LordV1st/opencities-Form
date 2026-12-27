@@ -67,7 +67,7 @@ export function track(m, { pic, P, level, phone }) {
   for (const piece of strip(outer, PUMP.around)) if (!inside(NO_GRASS, middle(piece))) m.lay(green, piece, -0.012, { ...turf, up: sink, smooth: 0.4 });
   // The asphalt itself, a little thicker than the grass beside it.
   m.lay(pic(P.asphalt, "#66686b"), outer, 0.02, { ...close, holes: PUMP.islands, size: 1.7, turn: 31, tint: tar });
-  for (const r of [outer, ...PUMP.islands]) m.skirt(phone ? [STONE, "#4c4d4f"] : pic(P.asphalt, "#4c4d4f", "#55565a", STONE), r, (x, y) => up(x, y) + (phone ? 0.034 : 0.022), 0.12, phone ? {} : { every: 0.13, size: 1.7 });
+  for (const r of [outer, ...PUMP.islands]) m.skirt(phone ? [STONE, "#4c4d4f"] : pic(P.asphalt, "#4c4d4f", "#55565a", STONE), r, (x, y) => up(x, y) + (phone ? 0.05 : 0.022), 0.12, phone ? {} : { every: 0.13, size: 1.7 });
   // Lines along the lanes. Close up they are rows of short dashes, and around the banks one wide band that tapers off. Close up they show the stones below, as worn paint does, and a picture also keeps every corner, so no line sinks into the asphalt.
   const bend = phone ? 0.45 : 0.24;
   for (const { color, wide, solid, at } of PUMP.lines) for (const ring of solid ? dashes(at, (t) => wide * min(1, 0.45 + 3 * min(t, 1 - t)), 1.2, 0, bend) : dashes(at, wide, color === "r" ? 1.2 : 0.47, color === "r" ? 0 : 0.03, bend)) m.lay(phone ? [PAINT, PAINTS[color]] : pic(P.asphalt, PAINTS[color], PAINTS[color], PAINT), ring, solid ? 0.036 : 0.032, phone ? close : { ...close, size: 0.9 });
