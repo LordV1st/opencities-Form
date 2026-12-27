@@ -191,11 +191,12 @@ const clear = () => { quiet(); $("q").value = ""; city.select(null); city.point(
 
 // Glides from the current view to another. A drag on the map takes over.
 const HIGH = 40, poseOf = ([lat, lon, facing, distance, rise, lift = HIGH]) => ({ at: [lat, lon], facing, distance, rise, lift });
-/** On a phone the sheet covers the lower part of the map. There the view aims a little below what it shows, so that this stands above the sheet. */
+/** On a phone the sheet covers the lower part of the map. There the view aims a little below what it shows, so that this stands above the sheet. It never aims under the ground, so it goes back a bit for what is small. */
 const raised = (pose) => {
   if (wide.matches) return pose;
-  const { at: [lat, lon], facing, distance, rise, lift } = pose, down = distance * 0.15, back = down * Math.sin(rise), way = (facing * Math.PI) / 180;
-  return { ...pose, at: [lat - (Math.cos(way) * back) / 111320, lon - (Math.sin(way) * back) / WIDE], lift: Math.max(0, lift - down * Math.cos(rise)) };
+  const { at: [lat, lon], facing, distance, rise, lift } = pose, down = distance * 0.15, low = Math.max(Math.min(0, lift), lift - down * Math.cos(rise)), way = (facing * Math.PI) / 180;
+  const back = down * Math.sin(rise) + Math.min(distance * 0.4, (low - lift + down * Math.cos(rise)) / Math.tan(rise));
+  return { ...pose, at: [lat - (Math.cos(way) * back) / 111320, lon - (Math.sin(way) * back) / WIDE], lift: low };
 };
 const glide = (pose, done) => {
   letGo();
