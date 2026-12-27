@@ -1,6 +1,6 @@
 // node --test eigene-seite/vergleichen.test.mjs
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
@@ -46,6 +46,8 @@ test("a house and the ground are found where they are", () => {
   const scene = page()[`${PLACE}/scene.json`], found = changes({ [`${PLACE}/scene.json`]: { ...scene, parts: [part("w1", 100, 100), part("w2", -800, 0), part("w3", 200, 200)], hills: { ...scene.hills, steps: [100, 0, 0, 0, 0, 0, 0, 0, 5] } }, [`${PLACE}/squares/aaaaaaaaaaaa/16_1_1.json`]: "more houses" });
   assert.deepEqual(found.full, []);
   assert.deepEqual(found.areas.map((a) => a.what), [{ Haus: 3 }, { Boden: 1 }]);
+  const plain = changes({ [`${PLACE}/scene.json`]: { ...scene, buildings: [["w9", 26, 200, 200, 220, 200, 220, 220]] } });
+  assert.deepEqual([plain.full, plain.areas.map((a) => a.what)], [[], [{ Haus: 3 }]], "a plain block begins with its height");
   assert.equal(areasOf([{ at: [0, 0], what: "a" }, { at: [300, 0], what: "b" }, { at: [150, 0], what: "c" }], 160).length, 1, "a spot between two joins them");
 });
 test("a package of changes makes the new version from the old one, and only from that", () => {
@@ -59,5 +61,6 @@ test("a package of changes makes the new version from the old one, and only from
   rmSync(into, { recursive: true });
   writeFileSync(join(parcel, "dateien", PLACE, "trees.bin"), "broken");
   assert.throws(() => putTogether(before, parcel, into), /not what the package says/);
+  assert.ok(!existsSync(into), "a version that is wrong isn't left behind for the next time");
   assert.deepEqual(stepsFrom(new Map([["a", "1"]]), new Map([["a", "1"], ["b", "1"]])), { fresh: [], renamed: [["a", "b"]], gone: [] });
 });

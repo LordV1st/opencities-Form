@@ -1,6 +1,6 @@
 // What is different between two finished versions of the page, file by file and spot by spot. `kurz.mjs` uses it for small changes.
 import { createHash } from "node:crypto";
-import { constants, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { constants, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { metersFrom } from "../packages/opencities/src/builder/extras.mjs";
 import { boxOf, METERS } from "../packages/opencities/src/builder/geo.mjs";
@@ -28,13 +28,17 @@ export function putTogether(before, parcel, into) {
   const text = (f) => readFileSync(join(parcel, f), "utf8"), { from, to } = JSON.parse(text("stand.json")), old = filesOf(before), list = readList(text("alle-dateien.sha256"));
   if (sumOf(old) !== from) throw new Error(`These changes are for the version ${from}, and not for ${sumOf(old)}`);
   const renamed = new Map(text("umbenannt.tsv").split("\n").filter(Boolean).map((l) => l.split("\t").reverse()));
+  // Under its real name only once it is whole and checked, so nobody takes half a version for a finished one.
+  const waiting = `${into}-neu`;
+  rmSync(waiting, { recursive: true, force: true });
   for (const f of list.keys()) {
-    const fresh = join(parcel, "dateien", f), target = join(into, f);
+    const fresh = join(parcel, "dateien", f), target = join(waiting, f);
     mkdirSync(dirname(target), { recursive: true });
     copyFileSync(existsSync(fresh) ? fresh : join(before, renamed.get(f) ?? f), target, constants.COPYFILE_FICLONE);
   }
-  const made = filesOf(into);
-  if (listOf(made) !== listOf(list) || sumOf(made) !== to) throw new Error("The files are not what the package says");
+  const made = filesOf(waiting);
+  if (listOf(made) !== listOf(list) || sumOf(made) !== to) { rmSync(waiting, { recursive: true, force: true }); throw new Error("The files are not what the package says"); }
+  renameSync(waiting, into);
   return made;
 }
 
@@ -72,7 +76,7 @@ export function spotsOf(before, after, changed) {
   const add = (what, points) => { for (const p of points) spots.push({ at: p, what }); };
   const scenes = both("scene.json"), keysOf = (a, b) => [...new Set([...Object.keys(a), ...Object.keys(b)])], same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   /** Where a building of the map is, by its id. */
-  const known = new Map(scenes.flatMap((s) => [...(s.buildings ?? []).map(([id, x, y]) => [id, [x / 2, y / 2]]), ...(s.parts ?? []).map((p) => [p[9], [p[10] / 2, p[11] / 2]]), ...(s.models ?? []).flatMap((m) => [[m.name, middleOf(m)], ...(m.id ? [[m.id, middleOf(m)]] : [])])]));
+  const known = new Map(scenes.flatMap((s) => [...(s.buildings ?? []).map(([id, , x, y]) => [id, [x / 2, y / 2]]), ...(s.parts ?? []).map((p) => [p[9], [p[10] / 2, p[11] / 2]]), ...(s.models ?? []).flatMap((m) => [[m.name, middleOf(m)], ...(m.id ? [[m.id, middleOf(m)]] : [])])]));
   function middleOf(m) { return m.near ? m.near.map((v) => v / 10) : [m.corners[0] / 10, m.corners[2] / 10]; }
   const byId = (what, ids, f) => { for (const id of ids) if (known.has(id)) add(what, [known.get(id)]); else anywhere.push(`${f}: ${id}`); };
   const READERS = {
@@ -81,7 +85,7 @@ export function spotsOf(before, after, changed) {
       if (!same(was.sources, now.sources)) notes.push("Die Liste der Quellen ist anders.");
     },
     "scene.json"() {
-      const [a, b] = scenes, HALF = { buildings: 1, parts: 10, stadiums: 1 };
+      const [a, b] = scenes, HALF = { buildings: 2, parts: 10, stadiums: 1 };
       for (const k of keysOf(a, b)) {
         if (k === "gone" || same(a[k], b[k])) continue;
         if (HALF[k] !== undefined) add("Haus", either(a[k], b[k]).flatMap((r) => pairs(r.slice(HALF[k])).map((p) => p.map((v) => v / 2))));

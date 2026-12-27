@@ -177,6 +177,7 @@ async function create(query) {
   const fame = await fameOf(sights).catch((e) => (say(`How well known each peak is couldn't be read, so they all count the same: ${e.message}`), Object.fromEntries(sights.map((q) => [q, 2]))));
   // The numbers that buildings had before, so their walls stay the same.
   if (existsSync(join(folder, "scene.json"))) map.numbers = new Map((JSON.parse(readFileSync(join(folder, "scene.json"), "utf8")).parts ?? []).filter((r) => r[9]).map((r) => [r[9], r[8]]));
+  if (old?.apart) map.keepsBlocks = true;
   // After the official records, which can add names of their own.
   if (old?.private) hidePrivate(map, old.private);
   const { scene, half, facts, trees, counts } = buildScene({ center, reach, kind: place.kind, map, hills, bridges, models, planted: own?.list, dryTrees: own?.whole, measured: own?.measured, canopy, beyond, fame, most, looked, treeline: TREELINE[id], leafy: LOCAL[place.code]?.leafy, home: LOCAL[place.code]?.home, towers: LOCAL[place.code]?.towers, more: records?.houses });

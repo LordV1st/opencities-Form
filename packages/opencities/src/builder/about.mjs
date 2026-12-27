@@ -2,7 +2,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { CLOSED } from "../sources.mjs";
-import { sceneIn } from "./apart.mjs";
+import { plainSceneIn, sceneIn } from "./apart.mjs";
 import { areasFor } from "./areas.mjs";
 import { LANGUAGES } from "./languages.mjs";
 import { linkedTo, standing } from "./wikidata.mjs";
@@ -45,7 +45,7 @@ export function fromWikidata({ claims }) {
 
 /** Writes `about.json`. `extract` is a downloaded map, which saves asking the free service for a big city. */
 export async function addAbout(folder, say, { extract } = {}) {
-  const json = (f) => JSON.parse(readFileSync(join(folder, f), "utf8")), place = json("place.json"), scene = sceneIn(folder), facts = json("facts.json"), drawn = standing(scene);
+  const json = (f) => JSON.parse(readFileSync(join(folder, f), "utf8")), place = json("place.json"), scene = plainSceneIn(folder), facts = json("facts.json"), drawn = standing(scene);
   const [lat, lon] = place.center, half = scene.reach / 111320, wide = half / Math.cos((lat * Math.PI) / 180), box = [lat - half, lon - wide, lat + half, lon + wide].map((n) => Number(n.toFixed(5)));
   const kinds = ['["addr:housenumber"]', '["opening_hours"]', '["fee"]', '["ref:GB:nhle"]', '["HE_ref"]', '["ref:nrhp"]', '["building:material"]'], buildings = {};
   const homes = new Set(place.private), add = (id, more) => { if (drawn.has(id) && !homes.has(id) && Object.keys(more).length) buildings[id] = { ...buildings[id], ...more }; };
@@ -81,7 +81,7 @@ export async function addLanguages(folder, say) {
 
 /** Finds the neighborhoods of a place again, and changes nothing else about it. */
 export async function addAreas(folder, say) {
-  const json = (f) => JSON.parse(readFileSync(join(folder, f), "utf8")), about = json("about.json"), areas = await areasFor(json("place.json"), sceneIn(folder), json("facts.json"), about.buildings);
+  const json = (f) => JSON.parse(readFileSync(join(folder, f), "utf8")), about = json("about.json"), areas = await areasFor(json("place.json"), plainSceneIn(folder), json("facts.json"), about.buildings);
   if (!areas) return say(`${folder}: streets have names there, so neighborhoods aren't needed.`);
   save(folder, { ...about, areas });
   say(`${folder}: ${areas.reduce((n, a) => n + a.in.length, 0)} named buildings in ${areas.length} neighborhoods.`);

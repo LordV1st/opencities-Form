@@ -18,6 +18,10 @@ const say = (text) => console.log(`${((performance.now() - start) / 1000).toFixe
 const from = option("alt")?.split(",").map((f) => resolve(f)) ?? fail("Say which version to compare with: node eigene-seite/kurz.mjs --alt=/path/oelde-seite.zip"), name = option("name") ?? "aenderung";
 if (!/^[a-z0-9-]+$/.test(name)) fail("--name can have small letters, digits and dashes.");
 for (const f of from) if (!existsSync(f)) fail(`${f} doesn't exist.`);
+// Whatever this command writes over can't be what it compares with.
+const parcel = join(made, `paket-${name}`), zip = join(made, `oelde-${name}.zip`);
+if (from.includes(join(made, "oelde"))) fail(`${join(made, "oelde")} is the folder that is built again now. Copy it first, and compare with the copy.`);
+if ([parcel, zip].some((f) => from.includes(f))) fail(`The new package would take the place of ${name}, which it is compared with. Give it another name, such as --name=${name}-2`);
 /** Runs a command of the project and gives what it said. Several can run at once. */
 const run = (args, env = {}) => new Promise((done) => {
   const child = spawn(process.execPath, args, { cwd: root, env: { ...process.env, ...env } }), out = [];
@@ -39,7 +43,8 @@ const build = (async () => {
   say("Oelde ist gebaut.");
 })();
 let before = unpacked(from[0]);
-for (const f of from.slice(1)) { const parcel = unpacked(f), into = `${before}-${basename(parcel).slice(4)}`; if (!existsSync(into)) putTogether(before, parcel, into); before = into; }
+// Each version is kept under its own sum, so one that was put together from other files is never taken for it.
+for (const f of from.slice(1)) { const changes = unpacked(f), into = join(made, `alt-${JSON.parse(readFileSync(join(changes, "stand.json"), "utf8")).to.slice(0, 10)}`); if (!existsSync(into)) putTogether(before, changes, into); before = into; }
 await build;
 
 const after = join(made, "oelde"), found = differencesOf(before, after), { files, steps, areas, full, notes } = found, [a, b] = files, same = [...b].filter(([f, sum]) => a.get(f) === sum).length + steps.renamed.length;
@@ -56,7 +61,7 @@ await Promise.all(checks.map(async ([what, args, env]) => { const { code, text }
 if (pictures.length) say(`Die Bilder liegen in ${join(made, "bilder")}.`);
 if (wrong.length) fail(`\n${wrong.join("\n\n")}`);
 
-const draft = /name="robots"|class="draft"/.test(readFileSync(join(after, "impressum.html"), "utf8")), parcel = join(made, `paket-${name}`), zip = `${join(made, `oelde-${name}`)}.zip`;
+const draft = /name="robots"|class="draft"/.test(readFileSync(join(after, "impressum.html"), "utf8"));
 for (const f of [parcel, zip]) rmSync(f, { recursive: true, force: true });
 mkdirSync(parcel, { recursive: true });
 writeParcel(after, parcel, found, { commit: execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim(), draft });

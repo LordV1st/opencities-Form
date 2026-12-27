@@ -3,10 +3,11 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { bareOf, groundIn, numberOf, sceneIn, takeApart, wholeOf } from "../src/builder/apart.mjs";
+import { bareOf, groundIn, numberOf, plainSceneIn, sceneIn, takeApart, wholeOf } from "../src/builder/apart.mjs";
 import { checkExtras, groundWith, metersFrom, thingsWith, treesWith } from "../src/builder/extras.mjs";
 import { putModel } from "../src/builder/landmark.mjs";
-import { checkStreetThings } from "../src/check.mjs";
+import { buildScene } from "../src/builder/scene.mjs";
+import { checkStreetThings, outlinesOf } from "../src/check.mjs";
 import { groundOf } from "../src/engine/hills.ts";
 import { SHAPES } from "../src/engine/street-thing-shapes.ts";
 import { FENCES } from "../src/engine/fences.ts";
@@ -54,6 +55,28 @@ test("a plain block comes back when its model goes, and models from a merge don'
   takeApart(folder, said);
   assert.equal(read("scene.json").models, undefined);
 });
+test("two models of one building both stay, and models without a file are never thrown away", () => {
+  const { folder, put, read } = place([hut("east", { building: "w1" }), hut("west", { building: "w1" })]);
+  put("place.json", { ...read("place.json"), apart: [] });
+  assert.deepEqual(sceneIn(folder).models.map((m) => m.name).sort(), ["east", "west"]);
+  const old = place();
+  old.put("scene.json", { ...old.read("scene.json"), models: [{ name: "tower" }] });
+  assert.throws(() => takeApart(old.folder, said), /tower/);
+  assert.deepEqual([old.read("scene.json").models.length, old.read("place.json").apart], [1, undefined]);
+});
+test("a rebuilt place that is kept in parts still has the blocks under its models", () => {
+  const ring = square(0, 0, 10).map(([lat, lon]) => ({ lat, lon })), map = () => ({ buildings: [{ type: "way", id: 1, tags: { building: "yes", height: "12" }, geometry: [...ring, ring[0]] }], parts: [], ground: [] });
+  const ids = (m) => { const { scene } = buildScene({ center: CENTER, reach: 1000, kind: "city", map: m, models: [hut("barn", { building: "w1" })] }); return [...scene.buildings.map((b) => b[0]), ...scene.parts.map((p) => p[9])]; };
+  assert.deepEqual([ids(map()), ids({ ...map(), keepsBlocks: true })], [[], ["w1"]]);
+});
+test("commands still find a building that only its model shows, also while relief.json waits to be made again", () => {
+  const { folder, put, read } = place(), near = { full: Buffer.from("a"), small: Buffer.from("b") };
+  putModel(folder, read("scene.json"), hut("barn", { building: "w1" }), near, CENTER);
+  takeApart(folder, said);
+  put("relief.json", { across: 21, stamp: 1 });
+  assert.throws(() => sceneIn(folder), /npm run relief/);
+  assert.ok(!outlinesOf(read("scene.json")).has("w1") && outlinesOf(plainSceneIn(folder)).has("w1"));
+});
 test("extras come together with what the commands made", () => {
   const things = { lamps: [[0, 0, 0, 4]], usual: [], benches: [[50, 50, 0, 1], [900, 0, 0, 1]], tables: [], bins: [], letters: [], bollards: [], guides: [], boards: [], signs: [], signals: [] };
   const { folder, put } = place([], [
@@ -99,4 +122,9 @@ test("every kind of fence can be drawn, and the check knows wrong extras", () =>
   for (const [change, words] of [[{ id: "b" }, /name of the file/], [{ notes: undefined }, /sources/], [{ sings: [] }, /isn't something/], [{ signs: [{ at: earth(1, 1), plates: ["250"] }] }, /facing/], [{ signs: [{ at: earth(1, 1), facing: 0, plates: ["999"] }] }, /can't be drawn yet/], [{ bins: [{ at: earth(900, 0) }] }, /on the map/], [{ fences: [{ line: [earth(0, 0), earth(5, 5)], kind: "gold" }] }, /kinds/], [{ trees: [{ at: earth(0, 0), tall: 6, shape: "blue" }] }, /shapes/], [{ ground: [{ outline: square(0, 0, 5) }] }, /"by"/], [{ clear: { houses: [] } }, /only hold/], [{ find: { kind: "Spielplatz" } }, /"find"/]]) assert.match(checkExtras({ ...good, ...change }, "a.json", about).join("\n"), words);
   assert.deepEqual(metersFrom(CENTER)(earth(12, -7)).map(Math.round), [12, -7]);
   assert.deepEqual(thingsWith({ signs: [] }, [], CENTER), { signs: [] });
+});
+test("a tree or a fence with a slip in it is refused", () => {
+  const slips = (x) => checkExtras({ id: "a", name: "A", by: "someone", checked: "2026-12-27", notes: "A photo.", ...x }, "a.json", { center: CENTER, reach: 150 }).length;
+  assert.deepEqual([1.5, "1,5", 5000].map((near) => slips({ trees: [{ at: earth(0, 0), tall: 5, near }] })), [0, 1, 1]);
+  assert.equal(slips({ fences: [{ line: [earth(0, 0), earth(5, 0)], kind: "constructor" }] }), 1);
 });

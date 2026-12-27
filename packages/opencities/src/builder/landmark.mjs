@@ -2,7 +2,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { checkModel, lowestOf, outlinesOf } from "../check.mjs";
-import { addToScene, isApart } from "./apart.mjs";
+import { addToScene, isApart, plainSceneIn } from "./apart.mjs";
 import { lightShape, packNear } from "./detail.mjs";
 import { project } from "./geo.mjs";
 import { readGlb } from "./glb.mjs";
@@ -19,7 +19,7 @@ const boxOf = (p) => { const low = [Infinity, Infinity, Infinity], high = [-Infi
 
 export async function addLandmark(folder, file, o, say = () => {}) {
   for (const k of ["building", "name", "by", "source", "license"]) if (!o[k]) throw new Error(`Add --${k}. See "Add a 3D model of a landmark" in AGENTS.md.`);
-  const json = (f) => JSON.parse(readFileSync(join(folder, f), "utf8")), place = json("place.json"), scene = json("scene.json"), outlines = outlinesOf(scene), facts = existsSync(join(folder, "facts.json")) ? json("facts.json") : {};
+  const json = (f) => JSON.parse(readFileSync(join(folder, f), "utf8")), place = json("place.json"), scene = plainSceneIn(folder), outlines = outlinesOf(scene), facts = existsSync(join(folder, "facts.json")) ? json("facts.json") : {};
   // The map draws some towers and monuments without calling them buildings. Those need a spot of their own.
   if (!outlines.has(o.building) && o.at) outlines.set(o.building, []);
   if (!outlines.has(o.building)) throw new Error(`${o.building} isn't on this map. Click the building on the site to find its id, or add --at "lat, lon" if the map doesn't count it as a building.`);
