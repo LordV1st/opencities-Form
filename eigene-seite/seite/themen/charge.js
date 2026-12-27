@@ -17,8 +17,8 @@ let live = null, on = false, /** The station whose card is open. */ open = null;
 const heard = () => (live.state.on && live.state.fresh ? new Map(Object.entries(live.state.data)) : null);
 const tune = () => { if (on || open) live.start(); else live.stop(); };
 const status = () => (live.state.fresh ? `Stand ${clock(live.state.at)} Uhr` : live.state.loading ? "Live-Status wird abgefragt …" : "Zurzeit gibt es keine aktuellen Daten.");
-/** The side with the plugs of a station's first post, or the one where nothing stands in front of it. */
-const poseOf = (city, { posts: [{ at, facing }], view = facing - 28 }) => ({ at, facing: (view + 180) % 360, distance: 14, rise: 0.3, lift: city.knoll(at) + 0.6 });
+/** On a phone the card is taller than the post, so the view comes from a bit higher and leaves more room for the card. The side with the plugs of a station's first post, or the one where nothing stands in front of it. */
+const poseOf = (city, { posts: [{ at, facing }], view = facing - 28 }) => ({ at, facing: (view + 180) % 360, distance: 14, rise: globalThis.innerWidth < globalThis.innerHeight ? 0.42 : 0.3, lift: city.knoll(at) + 0.6, down: 0.26 });
 
 export const charge = {
   id: "charge", name: "Ladesäulen", short: "Laden", group: "unterwegs", icon: "i-plug", color: "#00797a",

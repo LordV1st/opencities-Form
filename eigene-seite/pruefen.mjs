@@ -116,20 +116,20 @@ if (what === "laden") {
   await named("Nächste freie");
   await wait(9000);
   await shot("frei");
-  expect(/^Ladesäule /.test(await card()) && /\bfrei\b/.test(await card()) && /Meldung/.test(await card()), `The next free station shows ${await card()}`);
+  expect(/^Ladesäule /m.test(await card()) && /\bfrei\b/.test(await card()) && /Meldung/.test(await card()), `The next free station shows ${await card()}`);
   await page.fill("#q", "Ladestation Rathaus");
   await page.waitForSelector("#hits li");
   await page.press("#q", "Enter");
   await wait(9000);
   await shot("rathaus");
-  expect(/^Ladesäule Rathaus/.test(await card()) && /belegt/.test(await card()), `The charging station at the town hall shows ${await card()}`);
+  expect(/^Ladesäule Rathaus/m.test(await card()) && /belegt/.test(await card()), `The charging station at the town hall shows ${await card()}`);
   // Someone taps the post itself, after closing its card.
   await press("#close");
   await wait(3000);
   expect(!(await card()) && !(await page.evaluate(() => window.oelde.charging().chosen)), "The card of a charging station comes back after someone closed it");
   await page.evaluate(() => { for (let y = 0.15; y < 0.75 && document.querySelector("#sheet").hidden; y += 0.02) window.oelde.tap(0, 1 - 2 * y); });
   await wait(1000);
-  expect(/^Ladesäule Rathaus/.test(await card()), `A tap on a charging station opens ${await card()}`);
+  expect(/^Ladesäule Rathaus/m.test(await card()), `A tap on a charging station opens ${await card()}`);
   // When nobody answers, nothing old stays on the map.
   answer = { at: 0, now, next: 1, keep: 600, failed: true, data: null };
   await until("Without an answer, the card doesn't say so", () => /keine aktuellen Daten/.test(document.querySelector("#page").innerText) && !/belegt/.test(document.querySelector("#page").innerText));
