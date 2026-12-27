@@ -57,7 +57,7 @@ const warn = ({ name, notice, text, source }) => inform({ name, notice, what: te
 const picked = (it) => {
   const note = it && NOTES.find((n) => n.building === it.id);
   if (note) return warn(note);
-  const name = it && (it.edit?.name ?? it.facts?.name ?? it.business?.name);
+  const name = it && (it.edit?.name ?? it.facts?.name ?? it.business?.name ?? (it.edit && "Haus"));
   if (!name) return quiet();
   const sight = SIGHTS.find((s) => s.ids.includes(it.id)), [address, link, drawn] = names[it.id] ?? [], height = it.edit?.facts?.height;
   inform({ name, what: [address ?? sight?.line, it.edit || drawn ? "nach Fotos nachgebaut" : "vereinfachte Form"].filter(Boolean).join(" · "), height: height?.value, source: height?.source, link: sight?.link ?? link });
