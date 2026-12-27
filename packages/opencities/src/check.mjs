@@ -431,6 +431,8 @@ export function checkTurbines(b, { center, reach, sources = [] }) {
   return bad;
 }
 
+/** The makes of charging posts and the looks that the viewer can draw, as in `engine/charging-models.ts`. The tests compare them. */
+export const CHARGERS = ["hyc150", "hyc300", "hyc50", "ionity", "terra53", "duo", "cito", "estation", "wirelane", "emh3", "cp4300", "chargepost"], CHARGER_LOOKS = ["erenja", "mer", "enbw", "westfalen", "wall"];
 /** `charging.json` holds the public charging stations of a place. The register it comes from can name private people, so every operator was looked at by hand in `charging-spots.json`. */
 export function checkCharging(b, { center, reach, sources = [] }) {
   const again = 'Run "npm run charging" again', { to } = project(center), bad = credited(b, sources), seen = new Set(), numbers = new Set(), real = (v) => DAY.test(v ?? "") && !Number.isNaN(Date.parse(v));
@@ -446,6 +448,7 @@ export function checkCharging(b, { center, reach, sources = [] }) {
     if (s?.since !== undefined && !real(s.since)) bad.push(`${name} needs a day in "since", or none. ${again}`);
     if (!s?.posts?.length) { bad.push(`${name} needs at least one of "posts"`); continue; }
     for (const p of s.posts) if (!spot(p.at) || to({ lat: p.at[0], lon: p.at[1] }).some((v) => Math.abs(v) / 2 > reach) || !(p.facing >= 0 && p.facing < 360) || !p.points?.length) bad.push(`${name} needs posts on the map, each with a compass direction in "facing" and its "points"`);
+    for (const p of s.posts) if ((p.model !== undefined && !CHARGERS.includes(p.model)) || (p.look !== undefined && !CHARGER_LOOKS.includes(p.look)) || (p.device !== undefined && !text(p.device?.name, 60)) || (p.model && !p.device)) bad.push(`${name} needs a "model" and a "look" that the viewer can draw, and the name of the "device", or none of them. Correct charging-spots.json. ${again}`);
     for (const p of [...s.posts.flatMap((q) => q.points ?? []), ...(s.loose ?? [])]) {
       if (!(p.kw > 0 && p.kw <= 1500) || !p.plugs?.length || !p.plugs.every((g) => ["Typ 2", "CCS", "CHAdeMO", "Schuko"].includes(g))) bad.push(`${name} needs the power, "kw", and the "plugs" of each point. ${again}`);
       if (p.live !== undefined && (!/^[A-Z0-9-]{5,40}$/.test(p.live) || numbers.has(p.live))) bad.push(`${name} has the number ${p.live} twice, or in another form. ${again}`);

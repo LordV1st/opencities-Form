@@ -43,3 +43,9 @@ export function hintOf({ posts, loose = [] }) {
   if (posts.length === 1 && !loose.length && posts[0].kw && points.length > 1 && points.reduce((sum, p) => sum + p.kw, 0) > posts[0].kw + 1) out.push(`Zusammen höchstens ${power(posts[0].kw)}.`);
   return out.join(" ");
 }
+
+/** Which make the posts are, and how sure that is: "Modell: ABL eMH3." or "Modell vermutlich: Compleo DUO." */
+export function makeOf({ posts }) {
+  const known = posts.map((p) => p.device).filter(Boolean), names = (likely) => [...new Set(known.filter((d) => Boolean(d.likely) === likely).map((d) => d.name))].join(" und ");
+  return [names(false) && `Modell: ${names(false)}.`, names(true) && `Modell vermutlich: ${names(true)}.`, known.length < posts.length && "Modell unbekannt, das Aussehen ist typisch."].filter(Boolean).join(" ");
+}

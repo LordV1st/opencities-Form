@@ -1,10 +1,14 @@
 import * as THREE from "three";
 import { join, quad } from "./bus-shapes.ts";
+import { block, PART, type Piece } from "./charging-kit.ts";
+import { MAKES } from "./charging-models.ts";
 
 /** A charging point: how fast it is at most, what plugs into it, and its number where live data knows it. `socket` means that people bring their own cable. */
 export type ChargingPoint = { kw: number; plugs: string[]; socket?: true; live?: string };
+/** What a post is: its make as people call it, and `likely` when no source names it. `model` is the shape that the viewer draws for it, and `look` the colors of its operator. */
+export type Device = { name: string; likely?: true };
 /** One post on the ground. It looks toward `facing`, a compass direction in degrees, and `guess` marks a spot that is estimated. `kw` is what all of its points share. */
-export type ChargingPost = { at: [lat: number, lon: number]; facing: number; guess?: true; kw?: number; points: ChargingPoint[] };
+export type ChargingPost = { at: [lat: number, lon: number]; facing: number; guess?: true; model?: string; look?: string; device?: Device; kw?: number; points: ChargingPoint[] };
 /** The posts of one operator that stand together. `loose` holds points whose spot nobody knows. */
 export type ChargingStation = { id: string; name: string; street: string; town?: string; operator?: string; since?: string; always?: true; view?: number; posts: ChargingPost[]; loose?: ChargingPoint[] };
 export type ChargingFile = { source: string; license: string; edition: string; live: string; read: string; stations: ChargingStation[] };
@@ -21,23 +25,14 @@ export function stateOf(station: ChargingStation, states: ReadonlyMap<string, Po
   return said.includes("free") ? "free" : said.includes("busy") ? "busy" : "silent";
 }
 
-/** What each piece is made of. The shader draws the rest. */
-export const PART = { plain: 0, lamp: 1, screen: 2 } as const;
 /** Ordinary posts with sockets, fast ones with cables, and the tall ones of 150 kW and more. */
 export type PostKind = "slow" | "fast" | "power";
 export const kindOf = ({ points }: ChargingPost): PostKind => { const kw = Math.max(...points.map((p) => p.kw)); return kw >= 100 ? "power" : points.some((p) => p.plugs.some((g) => g !== "Typ 2")) ? "fast" : "slow"; };
-/** How wide, deep and tall they are, in meters. These are typical sizes, because no source gives the real ones. */
+/** How wide, deep and tall they are, in meters. These are typical sizes, for posts whose make nobody knows. */
 export const SIZE = { slow: [0.38, 0.24, 1.45], fast: [0.62, 0.42, 1.9], power: [0.66, 0.5, 2.4] } as const satisfies Record<PostKind, readonly [number, number, number]>;
 
-type Piece = [g: THREE.BufferGeometry, color: string, part?: number];
 const DARK = "#2a3035", LIGHT = "#e6e9e8", GREY = "#9aa1a4", RUBBER = "#17191b";
 
-/** An upright block with round corners, from one height to another. */
-function block(w: number, d: number, low: number, high: number, r: number) {
-  const s = new THREE.Shape(), x = w / 2, y = d / 2;
-  s.moveTo(-x + r, -y).lineTo(x - r, -y).absarc(x - r, -y + r, r, -Math.PI / 2, 0, false).lineTo(x, y - r).absarc(x - r, y - r, r, 0, Math.PI / 2, false).lineTo(-x + r, y).absarc(-x + r, y - r, r, Math.PI / 2, Math.PI, false).lineTo(-x, -y + r).absarc(-x + r, -y + r, r, Math.PI, Math.PI * 1.5, false);
-  return new THREE.ExtrudeGeometry(s, { depth: high - low, bevelEnabled: false, curveSegments: 3 }).rotateX(-Math.PI / 2).translate(0, low, 0);
-}
 /** The strip of light around a post. How far a spot is across it says which point it belongs to. */
 function strip(w: number, d: number, low: number, high: number, r: number): Piece {
   const g = block(w, d, low, high, r), at = g.attributes.position, uv = g.attributes.uv;
@@ -59,7 +54,7 @@ function cable(side: number, w: number, d: number, from: number, sag: number, to
   ];
 }
 
-/** A post without the look of any maker, because no source shows which one stands where. It looks toward +z, and `many` is how many cables or sockets one sees. */
+/** A post without the look of any maker, for one that no source names. It looks toward +z, and `many` is how many cables or sockets one sees. */
 export function postShape(kind: PostKind, many: number) {
   const [w, d, tall] = SIZE[kind], list: Piece[] = [[block(w + 0.1, d + 0.1, -0.25, 0.05, 0.03), "#a7a49c"]], z = d / 2 + 0.006;
   const sides = many > 1 ? [-1, 1] : [1];
@@ -83,4 +78,11 @@ export function postShape(kind: PostKind, many: number) {
   }
   // The flash was drawn with an index, and the other pieces without.
   return join(list);
+}
+
+/** The size of a post and its shape: the one of its make, or a typical one. Posts with the same `key` look the same. */
+export function lookOf(post: ChargingPost): { key: string; size: readonly [number, number, number]; shape: () => THREE.BufferGeometry } {
+  const make = MAKES[post.model ?? ""], points = post.points.slice(0, 4), kind = kindOf(post);
+  if (!make) return { key: `${kind}-${points.length}`, size: SIZE[kind], shape: () => postShape(kind, points.length) };
+  return { key: [post.model, post.look, ...points.map((p) => (p.socket ? "socket" : p.plugs[0]))].join("-"), size: make.size, shape: () => join(make.build(points, post.look)) };
 }

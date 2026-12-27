@@ -1,7 +1,7 @@
 // The charging stations: their button, panel, cards and hits in the search, and whether they are free right now.
 // The live status runs only while someone looks at it, with the button on or a card open.
 import { follow } from "../live.js";
-import { clock, hintOf, rowsOf, statesOf } from "../laden.js";
+import { clock, hintOf, makeOf, rowsOf, statesOf } from "../laden.js";
 
 /** What the dots over the stations say, with the sign in each of them, so that nobody needs the colors. */
 const DOTS = { free: "Etwas frei", busy: "Alles belegt", silent: "Defekt oder unbekannt" };
@@ -52,7 +52,7 @@ export function charging({ $, make, put, monthOf, city, from, alone, inform, qui
     inform({
       name: `Ladesäule ${open.name}`, what: [[street, town].filter(Boolean).join(", "), operator, always && "rund um die Uhr offen"].filter(Boolean).join(" · "),
       rows: rows.map(({ state, text, word, note }) => { const li = make("li"), what = make("span", text); if (note) what.append(make("small", note)); li.append(sign(state === "off" ? "silent" : state ?? "idle"), what, make("b", word)); return li; }),
-      more: [[live.state.fresh ? "" : status(), hintOf(open), since && `In Betrieb seit ${monthOf(since)}.`, posts.some((p) => p.guess) && "Der genaue Platz ist geschätzt."].filter(Boolean).join(" "), " ", ...credit()],
+      more: [[live.state.fresh ? "" : status(), hintOf(open), makeOf(open), since && `In Betrieb seit ${monthOf(since)}.`, posts.some((p) => p.guess) && "Der genaue Platz ist geschätzt."].filter(Boolean).join(" "), " ", ...credit()],
     });
   };
   /** Someone tapped a station, or let go of it. */
@@ -66,7 +66,7 @@ export function charging({ $, make, put, monthOf, city, from, alone, inform, qui
     const { posts: [{ at, facing }], view = facing - 28 } = all().find((s) => s.id === id);
     if (!seen.includes(id)) seen.push(id);
     // On a phone the card covers the lower half, so the post stands above the middle.
-    glide({ at, facing: (view + 180) % 360, distance: 14, rise: 0.3, lift: city().knoll(at) + (innerWidth < 640 ? -1.2 : 0.6) });
+    glide({ at, facing: (view + 180) % 360, distance: 9, rise: 0.22, lift: city().knoll(at) + (innerWidth < 640 ? -0.4 : 0.9) });
     mark(-1);
     city().charging({ choose: id });
   };

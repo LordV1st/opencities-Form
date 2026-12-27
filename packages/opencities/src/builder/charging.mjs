@@ -70,7 +70,7 @@ export function pointsOf(items) {
 /** The stations as `charging.json` holds them. The register comes first where both know a charging point, because it is the official one. */
 export function stationsOf(spots, devices, points) {
   const lost = [], out = [];
-  for (const { posts, loose = [], ...s } of spots) {
+  for (const { posts, loose = [], model: allModel, look: allLook, device: allDevice, ...s } of spots) {
     const used = new Set(), always = [];
     const point = ({ register, live }) => {
       const [id, n] = register?.split(".") ?? [], device = devices.get(id), said = points.get(live), p = device?.points[n - 1] ?? said;
@@ -79,11 +79,13 @@ export function stationsOf(spots, devices, points) {
       if (device) { used.add(id); always.push(device.always); } else if (said) always.push(said.always);
       return p ? { kw: p.kw, plugs: p.plugs, ...(p.socket && { socket: true }), ...(live && said && { live }) } : null;
     };
-    const drawn = posts.map(({ at, facing, guess, register = [], points: own }) => {
+    // All posts of a station are of one make, unless one of them says something else.
+    const drawn = posts.map(({ at, facing, guess, model = allModel, look = allLook, device = allDevice, register = [], points: own }) => {
+      if (device && !(/^https:\/\//.test(device.source ?? "") && /^\d{4}-\d\d-\d\d$/.test(device.checked ?? ""))) throw new Error(`${s.id} in charging-spots.json needs the "source" of its "device", and the day it was "checked".`);
       const list = own.map(point).filter(Boolean), ids = [...new Set([...own.flatMap((p) => p.register?.split(".")[0] ?? []), ...register])];
       for (const id of register) { if (devices.has(id)) used.add(id); else lost.push(id); }
       const kw = ids.reduce((sum, id) => sum + (devices.get(id)?.kw ?? 0), 0);
-      return { at, facing, ...(guess && { guess: true }), ...(kw > 0 && { kw }), points: list };
+      return { at, facing, ...(guess && { guess: true }), ...(model && { model }), ...(look && { look }), ...(device && { device: { name: device.name, ...(device.likely && { likely: true }) } }), ...(kw > 0 && { kw }), points: list };
     }).filter((p) => p.points.length), more = loose.map(point).filter(Boolean);
     if (!drawn.length) { lost.push(s.id); continue; }
     const since = [...used].map((id) => devices.get(id).since).filter(Boolean).sort()[0];

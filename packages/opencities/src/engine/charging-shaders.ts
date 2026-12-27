@@ -1,4 +1,4 @@
-import { PART } from "./charging-shapes.ts";
+import { PART } from "./charging-kit.ts";
 import { colors } from "./dots.ts";
 
 const is = (part: number) => `abs(vPart - ${part.toFixed(1)}) < 0.5`;
@@ -14,12 +14,12 @@ export const postVertex = /* glsl */ `
     vDist = -mv.z; gl_Position = projectionMatrix * mv;
   }`;
 export const postFragment = /* glsl */ `
-  uniform vec3 uSun, uBeam, uShade, uHorizon; uniform float uNight, uStorm, uSnow, uFar;
+  uniform vec3 uSun, uBeam, uShade, uHorizon; uniform float uNight, uStorm, uSnow, uFar; uniform sampler2D uWords;
   varying vec3 vColor; varying vec3 vOut; varying vec3 vWorld; varying vec2 vUv; varying float vPart; varying float vDist; flat varying vec4 vSays; flat varying vec3 vHow;
   ${colors}
   void main() {
     if (vHow.z < 0.99 && fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453) > vHow.z) discard;
-    vec3 n = normalize(vOut), toEye = normalize(cameraPosition - vWorld), c = vColor;
+    vec3 n = normalize(vOut), toEye = normalize(cameraPosition - vWorld), c = vColor; float whole = 1.0;
     if (dot(n, toEye) < 0.0) n = -n;
     vec3 light = uShade * 0.8 + uBeam * 0.4 * max(dot(n, uSun), 0.0) * (1.0 - uStorm * 0.75);
     if (${is(PART.lamp)}) {
@@ -34,15 +34,22 @@ export const postFragment = /* glsl */ `
       vec2 p = vUv; float near = 1.0 - smoothstep(12.0, 40.0, vDist);
       float lines = step(0.12, p.x) * (step(abs(p.y - 0.74), 0.07) * step(p.x, 0.62) + step(abs(p.y - 0.46), 0.045) * step(p.x, 0.85) + step(abs(p.y - 0.27), 0.045) * step(p.x, 0.5));
       c = mix(vec3(0.10, 0.17, 0.23), vec3(0.62, 0.78, 0.86), lines * near) * (max(light, vec3(0.55)) + 0.25 * uNight);
-    } else c *= light + uNight * vec3(0.22, 0.17, 0.10);
+    } else if (${is(PART.glass)}) {
+      // Dark glass shows the sky, most of all along its surface.
+      c = c * light + mix(uHorizon, uShade, 0.4) * (0.05 + 0.6 * pow(1.0 - max(dot(n, toEye), 0.0), 3.0)) * (1.0 - 0.7 * uNight);
+    } else {
+      // Lettering is only there where the word is, and gone before it would flicker.
+      if (${is(PART.print)}) { float a = texture2D(uWords, vUv).a; whole = clamp((a - 0.5) / max(fwidth(a), 0.02) + 0.5, 0.0, 1.0) * (1.0 - smoothstep(70.0, 90.0, vDist)); if (whole < 0.2) discard; }
+      c *= light + uNight * vec3(0.22, 0.17, 0.10);
+    }
     c = mix(c, vec3(1.0, 0.80, 0.26) * (0.55 + 0.45 * light), vHow.y * 0.35 * step(vPart, 0.5));
     c = mix(c, vec3(0.90, 0.92, 0.95) * light, uSnow * 0.8 * smoothstep(0.6, 0.9, n.y));
-    gl_FragColor = vec4(mix(c, uHorizon, smoothstep(uFar * 0.32, uFar * 1.25, vDist)), 1.0);
+    gl_FragColor = vec4(mix(c, uHorizon, smoothstep(uFar * 0.32, uFar * 1.25, vDist)), whole);
   }`;
 
 /** Its shadow, laid on the ground as if that were flat around a post. */
 export const postShadowVertex = /* glsl */ `
-  attribute vec3 aHow; uniform vec3 uSun; varying float vShow; varying float vDist;
+  attribute vec3 aHow; attribute float aPart; uniform vec3 uSun; varying float vShow; varying float vDist;
   void main() {
     vec3 p = (instanceMatrix * vec4(position, 1.0)).xyz; float high = max(0.0, p.y - instanceMatrix[3].y);
     p -= uSun * (high / max(0.12, uSun.y)); p.y = instanceMatrix[3].y + 0.03;
@@ -50,6 +57,7 @@ export const postShadowVertex = /* glsl */ `
     vShow = aHow.z; vDist = -mv.z; gl_Position = projectionMatrix * mv;
     vec4 nearer = projectionMatrix * vec4(mv.xyz * (1.0 - min(0.2, 0.35 / max(1.0, length(mv.xyz)))), 1.0);
     if (nearer.w > 0.0) gl_Position.z = nearer.z / nearer.w * gl_Position.w;
+    if (${is(PART.print).replace("vPart", "aPart")}) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   }`;
 export const postShadowFragment = /* glsl */ `
   uniform float uStorm, uDark; uniform vec3 uGround; varying float vShow; varying float vDist;
