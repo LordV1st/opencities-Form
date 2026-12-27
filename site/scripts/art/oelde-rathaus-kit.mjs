@@ -177,10 +177,10 @@ const LETTERS = JSON.parse(readFileSync(new URL("oelde-rathaus-letters.json", im
 // ---- Pictures ----
 // Those with relief keep in their alpha how far each spot stands out, from 0 to 1.
 
-const relief = (w, h, f) => painted(w, h, (u, v, i, j) => { const [r, g, b, up] = f(u, v, i, j); return [r, g, b, 102 + 153 * max(0, min(1, up))]; });
+export const relief = (w, h, f) => painted(w, h, (u, v, i, j) => { const [r, g, b, up] = f(u, v, i, j); return [r, g, b, 102 + 153 * max(0, min(1, up))]; });
 const hash = (i, j, k = 0) => { const v = sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453; return v - floor(v); };
-const smooth = (a, b, x) => { const t = max(0, min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const grid = (n, f) => { const made = new Float32Array(n * n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) made[j * n + i] = f(i / n, j / n); return (u, v) => { const x = u * n - 0.5 + n, y = v * n - 0.5 + n, i = floor(x), j = floor(y), at = (a, b) => made[(b % n) * n + (a % n)]; return mix([at(i, j) * (1 - x + i) + at(i + 1, j) * (x - i)], [at(i, j + 1) * (1 - x + i) + at(i + 1, j + 1) * (x - i)], y - j)[0]; }; };
+export const smooth = (a, b, x) => { const t = max(0, min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+export const grid = (n, f) => { const made = new Float32Array(n * n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) made[j * n + i] = f(i / n, j / n); return (u, v) => { const x = u * n - 0.5 + n, y = v * n - 0.5 + n, i = floor(x), j = floor(y), at = (a, b) => made[(b % n) * n + (a % n)]; return mix([at(i, j) * (1 - x + i) + at(i + 1, j) * (x - i)], [at(i, j + 1) * (1 - x + i) + at(i + 1, j + 1) * (x - i)], y - j)[0]; }; };
 /** Bricks laid without a strict pattern, `across` whole bricks wide and `rows` high, with joints `gap` of a row high. `tones` are the bricks' colors, the commonest first. */
 export const bricks = ({ w, h, across, rows, tones, joint, gap = 0.13, pits = 1, k = 3 }) => {
   const lines = Array.from({ length: rows }, (_, r) => { const c = chances(floor(1e6 * hash(r, k)) + 77), list = []; let at = (r % 2) * 0.5 + (c() < 0.3 ? 0.25 : 0), left = across; while (left > 0) { const long = left === 0.5 || (left >= 1.5 && c() < 0.13) ? 0.5 : 1; list.push([at, at + long, tones[min(tones.length - 1, floor(c() ** 1.7 * tones.length))], c()]); at += long; left -= long; } return list; });

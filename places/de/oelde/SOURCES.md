@@ -64,3 +64,14 @@ The city's seven schools and two kindergartens are drawn by the scripts that `si
 - **The new house of Die Langstrümpfe:** its outline is in the aerial photo of March 2026. The front, the roof and the round path follow the draft by tab Architektur, as shown by [Die Glocke](https://www.die-glocke.de/kreis-warendorf/oelde/artikel/investor-ralf-haske-stellt-plaene-fuer-kita-neubau-vor-1758550810). That it opened there in September 2026 says [the city's app](https://www.oelde.app/news/aktuelles-der-stadt-oelde-/kita-die-langstruempfe-eroeffnet-am-neuen-standort-in-oelde).
 
 Estimates are what trees or shade hide from above, the exact shape of climbing frames and nets, benches and bins, and the garden of Die Sprösslinge, for which there is no open photo. The height of Die Langstrümpfe comes from its shadow, and its sides, back and garden are estimates. The `notes` of each file say more.
+
+## The library
+
+The Stadtbücherei and the square around it are drawn by `site/scripts/art/oelde-buecherei.mjs` and `oelde-buecherei-platz.mjs`. All pages were checked on December 27, 2026:
+
+- **Outline:** [OpenStreetMap](https://www.openstreetmap.org/copyright), ODbL 1.0.
+- **Roof, eaves and heights:** measured in the [3D mesh](https://www.gis.nrw.de/geobasis/3D_mesh/SceneServer) of Geobasis NRW, 2024, Datenlizenz Deutschland Zero 2.0.
+- **Where things stand on the square:** the aerial photos of Geobasis NRW, March 2026, 10 cm to a dot, Datenlizenz Deutschland Zero 2.0.
+- **Windows, moldings, porches, portal, steps, stones and street furniture:** measured in photos on [Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:Stadtb%C3%BCcherei_Oelde) (CC0), in three photos that LordV1st sent, and in the views of the [Architektur-Bildarchiv](https://www.architektur-bildarchiv.de/), which were only looked at. None of these photos are in this repository, and no person is drawn.
+
+Every surface, sign and picture is drawn by the scripts. The `notes` of each file say what is assumed.

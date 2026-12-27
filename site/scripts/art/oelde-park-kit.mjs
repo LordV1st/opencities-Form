@@ -23,7 +23,7 @@ export const floorAt = (x, y) => max(heights(x, y), ground(x, y));
 export const stand = (x, y) => ([...AREAS, ...FLOORS].some((a) => within(a, [x, y])) ? floorAt(x, y) + 0.02 : ground(x, y));
 
 /** Surfaces, as in SURFACES in builder/detail.mjs. */
-export const STONE = 1, PAINT = 4, METAL = 5, DULL = 7, LAMP = 9, PICTURE = 11;
+export const STONE = 1, PAINT = 4, METAL = 5, DULL = 7, LAMP = 9, PICTURE = 11, ROOM = 15;
 const sub = (a, b) => a.map((v, i) => v - b[i]), cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a) => { const l = hypot(...a) || 1; return a.map((v) => v / l); };
 /** A new row of chances that is the same on every run. */
 export const chances = (seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -159,10 +159,10 @@ export async function putOnMap(id, o, pictures) {
   const bad = checkModel(made, `${id}.json`, { center: place.center, reach: scene.reach, outlines, low: lowestOf(scene.hills) });
   if (bad.length) throw new Error(bad.join("\n"));
   // Only the pictures that this model shows go into its file.
-  const used = [...new Set(full.s.picture.filter((_, t) => full.s.kind[t] >= 10))], sheet = await sheetOfRepeats(await Promise.all(used.map((n) => pictures[n]())));
+  const pictured = (k) => k >= 10 && k !== ROOM, used = [...new Set(full.s.picture.filter((_, t) => pictured(full.s.kind[t])))], sheet = await sheetOfRepeats(await Promise.all(used.map((n) => pictures[n]())));
   // On a phone, a picture on more triangles than this turns into a plain color, and then a tuft of grass would be a solid board.
   for (const n of used) if (pictures[n].cutout && full.s.picture.filter((q, t) => q === n && full.s.kind[t] >= 10).length > 2400) throw new Error(`Picture ${n} of ${id} is on too many triangles for a phone.`);
-  const own = (s) => ({ ...s, picture: s.picture.map((n) => max(0, used.indexOf(n))) }), near = await packNear(own(full.s), sheet);
+  const own = (s) => ({ ...s, picture: s.picture.map((n, t) => (s.kind[t] === ROOM ? n : max(0, used.indexOf(n)))) }), near = await packNear(own(full.s), { ...sheet, fine: o.fine });
   if (o.phone) {
     const phone = model(o.spot), light = await sharp(sheet.sheet).resize(1024).png().toBuffer();
     o.draw(phone, false, true);
