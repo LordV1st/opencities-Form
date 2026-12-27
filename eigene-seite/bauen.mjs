@@ -12,8 +12,9 @@ import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import sharp from "sharp";
 import { discreet, isHome, streetsOf } from "./haeuser.mjs";
-import { closed, correct, moved, renamed } from "./korrigieren.mjs";
+import { added, closed, correct, moved, renamed } from "./korrigieren.mjs";
 import { SOURCES } from "./live/quellen.js";
+import { madeFrom, PHOTOS, tappable } from "./nachgebaut.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url)), root = join(here, ".."), made = join(root, ".cache/eigene-seite"), out = join(made, "oelde"), final = process.argv.includes("--fertig");
 /** What this page does without, by the names in live/quellen.js. */
@@ -46,18 +47,23 @@ const street = json(join(from, "street.json")), facts = json(join(from, "facts.j
 for (const c of [...closed, ...renamed]) if (street.shops.find((s) => s.id === c.id)?.name !== c.name) console.log(`The map no longer has ${c.name} (${c.id}). Take it out of korrekturen.json.`);
 for (const m of moved) if (facts[m.building]?.name === m.name) delete facts[m.building].name; else console.log(`The map no longer has ${m.name} (${m.building}). Take it out of korrekturen.json.`);
 writeFileSync(join(to, "street.json"), JSON.stringify({ ...street, shops: correct(street.shops) }));
+// Houses that the map doesn't have yet get a name, and a tap on them opens it.
+for (const a of added) facts[a.model] = { name: a.name };
+for (const f of ["scene.json", ...readdirSync(join(to, "squares"), { recursive: true }).filter((f) => f.endsWith(".json")).map((f) => join("squares", f))]) { const text = read(join(to, f)), given = tappable(text, added); if (given !== text) writeFileSync(join(to, f), given); }
 writeFileSync(join(to, "facts.json"), JSON.stringify(facts));
 cpSync(join(here, "figur"), join(out, "figur"), { recursive: true });
 mkdirSync(join(out, "drive"));
 cpSync(join(root, "site/public/drive/car.bin"), join(out, "drive/car.bin"));
 
-// Addresses and websites of buildings that have a name on the map, and whether someone drew them as a model. "2 Wibbeltstraße" is written the other way round here.
+// Addresses and websites of buildings that have a name on the map, and how someone rebuilt them. "2 Wibbeltstraße" is written the other way round here.
 const about = json(join(source, "about.json")).buildings;
 const drawn = new Set((json(join(source, "scene.json")).models ?? []).map((m) => m.id));
 const names = Object.fromEntries([...new Set([...Object.keys(edits.buildings).filter((id) => !home(id)), ...Object.keys(facts).filter((id) => facts[id].name)])].flatMap((id) => {
   const address = about[id]?.address?.replace(/^(\d+\s?[a-z]?(?:[-–]\d+\s?[a-z]?)?) (.+)$/i, "$2 $1"), website = about[id]?.website ?? facts[id]?.website;
-  return address || website || drawn.has(id) ? [[id, drawn.has(id) ? [address ?? null, website ?? null, true] : website ? [address ?? null, website] : [address]]] : [];
+  const made = drawn.has(id) ? PHOTOS : madeFrom(edits.buildings[id] ?? {});
+  return address || website || made ? [[id, made ? [address ?? null, website ?? null, made] : website ? [address ?? null, website] : [address]]] : [];
 }));
+for (const a of added) names[a.model] = [a.address, a.source, a.made];
 
 // The viewer and the page, in files that are named after what is in them.
 const { metafile } = await build({
@@ -130,7 +136,7 @@ sources.push(`<li>${link("https://www.destatis.de/DE/Themen/Gesellschaft-Umwelt/
 if (!without.includes("wetter")) sources.push(`<li>${link("https://www.dwd.de/", "Deutscher Wetterdienst")}: Messwerte der Wetterstationen für Wolken, Regen, Schnee und Wind auf der Karte, bearbeitet, abgerufen über ${link("https://brightsky.dev/", "Bright Sky")}. Lizenz: ${LICENSES["CC-BY-4.0"]}</li>`);
 const siteOf = (url) => { const u = new URL(url), host = u.hostname.replace(/^www\./, ""); return host === "commons.wikimedia.org" ? decodeURIComponent(u.pathname.split("File:")[1] ?? u.pathname).replaceAll("_", " ").replace(/\.\w+$/, "") + " (Wikimedia Commons)" : host.endsWith("nrw.de") && /wms|wcs|opengeodata/.test(host) ? "Geobasis NRW" : host; };
 const seenIn = (list) => { const seen = new Set(); return list.flatMap((b) => b.shapeSources).filter((u) => !/openstreetmap\.org/.test(u)).flatMap((u) => { const text = siteOf(u); return seen.has(text) ? [] : (seen.add(text), [link(u, text)]); }).join(" · ") || "OpenStreetMap"; };
-const rebuilt = Object.values(edits.buildings).filter((b) => b.shapeSources?.length).sort((a, b) => a.name.localeCompare(b.name, "de", { numeric: true })), homes = rebuilt.filter((b) => home(b.id));
+const rebuilt = [...Object.values(edits.buildings), ...added].filter((b) => b.shapeSources?.length).sort((a, b) => a.name.localeCompare(b.name, "de", { numeric: true })), homes = rebuilt.filter((b) => home(b.id));
 const buildings = rebuilt.filter((b) => !home(b.id)).map((b) => `<li>${safe(b.name)}<span>${seenIn([b])}</span></li>`);
 if (homes.length) buildings.push(`<li>${homes.length} weitere Häuser in Oelde<span>${seenIn(homes)}</span></li>`);
 

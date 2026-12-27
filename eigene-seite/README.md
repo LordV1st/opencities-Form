@@ -78,10 +78,11 @@ Was sich laufend ändert, holt nicht der Browser beim Anbieter, sondern ein klei
 | `seite/themen.js`, `themen/` | Die Themen, die sich über die Karte legen lassen, eine Datei je Thema. Siehe „Ein neues Thema“ |
 | `seite/listen.js` | Welche Arten von Orten eine eigene Liste haben, etwa „Apotheken“ |
 | `seite/ziele.js` | Die Ziele in der Liste, ihre Gruppe und ihr Blickwinkel |
-| `korrekturen.json` | Was auf der Karte nicht mehr stimmt: `geschlossen` nimmt ein Geschäft aus der Suche und sein Schild aus der Karte, `umbenannt` gibt ihm seinen neuen Namen, `umgezogen` nimmt einem Haus den alten Namen und zeigt in der Suche das neue, `hinweise` zeigt einen Hinweis an einem Gebäude und in der Suche. `korrigieren.mjs` wendet die Datei an. Jeder Eintrag braucht eine Quelle und das Datum. Sagt OpenStreetMap es auch, kann er wieder weg |
+| `korrekturen.json` | Was auf der Karte nicht mehr stimmt: `geschlossen` nimmt ein Geschäft aus der Suche und sein Schild aus der Karte, `umbenannt` gibt ihm seinen neuen Namen, `umgezogen` nimmt einem Haus den alten Namen und zeigt in der Suche das neue, `neu` gibt einem nachgebauten Haus, das OpenStreetMap noch nicht kennt, Namen und Anschrift, damit es sich antippen lässt, `hinweise` zeigt einen Hinweis an einem Gebäude und in der Suche. `korrigieren.mjs` wendet die Datei an. Jeder Eintrag braucht eine Quelle und das Datum. Sagt OpenStreetMap es auch, kann er wieder weg |
 | `baualter.json`, `baualter.mjs` | Alter der Wohnhäuser je 100-m-Feld aus dem Zensus 2022. Der Befehl schreibt die Datei neu, wie steht oben im Skript. Er nimmt auch die Felder in Oelde und bis 500 m um die Stadtgrenze mit, die erst eine Karte mit größerem `reach` zeigt. Die Daten gehören nur zu dieser Seite, OpenCities selbst zeigt keine solchen Angaben |
 | `seite/alter.js` | Welche Zeit einem Feld die Farbe gibt, und die Farben selbst |
 | `haeuser.mjs` | Nimmt nachgebauten Häusern, die nur nach ihrer Adresse heißen, den Namen. Auf der Seite heißen sie „Haus“, wie es der Datenschutzhinweis verspricht |
+| `nachgebaut.mjs` | Sagt nach den Quellen eines Gebäudes, ob es nach Fotos oder nur nach amtlichen Daten und Luftbildern nachgebaut ist. So passen Infokarte und Quellenseite zusammen |
 | `seite/suche.js` | Wie die Suche Namen vergleicht |
 | `seite/laden.js` | Macht aus den Meldungen der Ladesäulen Sätze |
 | `seite/live.js` | Fragt die Live-Daten ab, solange jemand sie ansieht |
@@ -123,7 +124,7 @@ Neue Informationen bekommen keinen eigenen Knopf, sondern eine Kachel unter „T
 
 ## Grenzen
 
-- Cloudflare Pages nimmt 25 MiB pro Datei und 1.000 Dateien in einer Zip-Datei, mit Wrangler 20.000. Das Paket hat seit den Häusern nach Fotos etwa 1.030 und geht deshalb nur noch mit Wrangler.
+- Cloudflare Pages nimmt 25 MiB pro Datei und 1.000 Dateien in einer Zip-Datei, mit Wrangler 20.000. Das Paket hat seit den Häusern nach Fotos und den Schulen etwa 1.100 und geht deshalb nur noch mit Wrangler.
 - Cloudflare empfiehlt für neue Seiten inzwischen „Workers Static Assets“. Pages läuft weiter und ist für eine Zip-Datei der einfachere Weg.
 - Die Busse fahren jeden Tag nach demselben Beispieltag. Das steht beim Thema „Busse und Bahn“, im Impressum und auf jeder Haltestellenkarte.
 - Das Wetter kommt von Stationen in 6 bis 33 km Entfernung und ist bis zu einer Stunde alt. Eine Station in Oelde gibt es nicht. Nach 75 Minuten ohne neue Meldung steht dort „Keine aktuellen Wetterdaten“, und die Karte zeigt wieder den üblichen Himmel. Tag, Abend und Nacht folgen dem Knopf und nicht der Uhr. `node eigene-seite/pruefen.mjs wetter` zeigt die Karte in jedem Wetter mit erfundenen Werten.

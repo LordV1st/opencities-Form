@@ -4,7 +4,8 @@ import { GLASS, site, WHITE } from "./oelde-schule-kit.mjs";
 
 const { min } = Math;
 export const THOMAS = site(441466.314, 5741726.477, -16.3, 90);
-const PHOTOS = ["https://www.tmg-oelde.de/"], NOTE = "The school's pages show only rooms inside, so the walls follow the state's 3D mesh and aerial photos.";
+// The school's own pages, https://www.tmg-oelde.de/, show only rooms, so they are no source for the shapes.
+const NOTE = "The school's pages show only rooms inside, so the walls follow the state's 3D mesh and aerial photos.";
 const PLASTER = "#d3d3cb", EAVES = "#6a6e70", SHEET = "#777b7e", FRAME = "#e6e7e3", PALE = "#e4e4df", BRIGHT = "#eceeec", DARK = "#4b5155", GREENISH = "#9aa9a0", PEBBLES = "#96897a";
 const box = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
 /** Strips of windows over a pale band, as [from, to] along the wall. */
@@ -34,7 +35,7 @@ export function thomas_morus_gymnasium() {
   plane(box(-4, -8.1, 13.2, -2.9), 1.72, ([, y]) => 2.05 + (y + 8.1) * 0.11, BRIGHT, GREENISH); s.flat(box(-4, -11.5, 14.6, -8.1), 2.05, BRIGHT, { base: 1.65, roof: "#5e6664", high: 0.12, fascia: 0.38 });
   for (let x = -3.6; x < 14.5; x += 3.55) { s.add(s.ring(x, -11.1, 0.08, 8), -1.2, 1.7, "#7a8082"); s.add(s.ring(x, -8.2, 0.08, 8), -1.2, 1.75, "#7a8082"); }
   s.flat(box(13.3, -8.3, 24.9, -2.9), 3.85, PLASTER, { base: -1.2, roof: PEBBLES, edge: BRIGHT, high: 0.2, fascia: 0.34 }); const link = wall([13.3, -8.3], [24.9, -8.3]); link.shop(0.4, 9, -0.7, 2.6, { n: 6, over: 0.8, frame: FRAME, d: 0.05 }); link.door(5.1, 1.9, -0.8, 1.7, BRIGHT, { pane: GLASS, leaves: 2, d: 0.09 });
-  return s.done({ id: "r153897", name: "Thomas-Morus-Gymnasium", photos: PHOTOS, notes: `${NOTE} The windows of the south-west corner, the doors and the court are partly estimated.` });
+  return s.done({ id: "r153897", name: "Thomas-Morus-Gymnasium", notes: `${NOTE} The windows of the south-west corner, the doors and the court are partly estimated.` });
 }
 
 /** The new house: three floors of white plaster, with fields of windows that reach over all of them. */
@@ -59,7 +60,7 @@ export function thomas_morus_neubau() {
   // The school's three letters lie on their side.
   for (const [a, z0, b, z1] of [[2, 5.8, 3.1, 5.8], [2.05, 5.2, 2.05, 4.45], [2.05, 4.4, 2.4, 4.1], [2.4, 4.1, 3, 4.1], [3.6, 5.7, 3.6, 6.35], [3.7, 5.15, 5, 5.15], [5, 5.15, 5.3, 4.9], [5.3, 4.9, 5.3, 3.5], [4.5, 3.5, 4.5, 4.55], [3.7, 3.5, 3.7, 4.55], [2.4, 3.5, 3.05, 3.5], [2.05, 3.2, 2.4, 3.5], [2.05, 2.3, 2.05, 3.2], [2.05, 2.3, 2.4, 2], [2.4, 2, 3.9, 2], [2.8, 2.8, 3.9, 2.8]]) w[0].bar(a, z0, b, z1, 0.26, 0.05, "#6b7176", { step: 0.2 });
   s.lights([[-55, 16.3], [-52.7, 15.7], [-18.6, 45.4]], 1.7, 1.1, 6.95); s.add(s.ring(-31, 40.4, 0.5, 10), 6.7, 8.5, "#c6c9ca");
-  return s.done({ id: "w35594014", name: "Thomas-Morus-Gymnasium, Neubau", photos: PHOTOS, notes: `${NOTE} The lowest floor and the frames of the windows are partly estimated.` });
+  return s.done({ id: "w35594014", name: "Thomas-Morus-Gymnasium, Neubau", notes: `${NOTE} The lowest floor and the frames of the windows are partly estimated.` });
 }
 
 /** The hall over the lower court, glazed toward it, with the way along its south side. */
@@ -73,20 +74,20 @@ export function thomas_morus_halle() {
   // A dark roof on posts runs along it, and a light one closes it in the west.
   s.flat(box(-40.9, -11.5, -4, -8), 2.05, BRIGHT, { base: 1.65, roof: "#5e6664", high: 0.12, fascia: 0.38 }); for (let x = -40; x < -4; x += 3.55) s.add(s.ring(x, -11.1, 0.08, 8), -3, 1.7, "#7a8082");
   s.flat(box(-49.5, -11.5, -40.9, -7.6), 2.15, "#d6d4cc", { base: -5, roof: GREENISH, edge: BRIGHT, high: 0.15, fascia: 0.34 }); wall([-49.5, -11.5], [-40.9, -11.5]).shop(0.5, 7.9, -0.8, 1.5, { n: 6, frame: FRAME, d: 0.04 });
-  return s.done({ id: "w35594017", name: "Thomas-Morus-Gymnasium, Halle", photos: PHOTOS, notes: `${NOTE} The windows under the covered way can't be seen from above and are estimated.` });
+  return s.done({ id: "w35594017", name: "Thomas-Morus-Gymnasium, Halle", notes: `${NOTE} The windows under the covered way can't be seen from above and are estimated.` });
 }
 
 export function thomas_morus_westbau() {
   const s = THOMAS.draw(), { wall } = s, ring = [[-63.7, -7.5], [-46.7, -7.5], [-46.7, -1.5], [-45.2, -1.5], [-45.2, 4.4], [-63.7, 4.4]];
   s.flat(ring, 1, "#d9d9d3", { base: -5, roof: "#e9ebea", edge: BRIGHT, high: 0.2, fascia: 0.36 }); const north = wall([-45.2, 4.4], [-63.7, 4.4]), west = wall([-63.7, 4.4], [-63.7, -7.5]); strips(north, [[1.2, 5.6], [10.5, 17.6]], [-1.5], 1.4); north.door(8, 1.9, -3.2, -0.7, DARK, { pane: GLASS, leaves: 2, d: 0.06 }); strips(west, [[1.4, 6], [6.6, 10.6]], [-1.5], 1.4); s.block(-54.4, -47.6, -6.9, -5.9, 0.7, 1.7, "#c4c8c8");
-  return s.done({ id: "w1110227437", name: "Thomas-Morus-Gymnasium, Westbau", photos: PHOTOS, notes: `${NOTE} The windows are estimated.` });
+  return s.done({ id: "w1110227437", name: "Thomas-Morus-Gymnasium, Westbau", notes: `${NOTE} The windows are estimated.` });
 }
 
 export function thomas_morus_suedwestbau() {
   const s = THOMAS.draw(), { wall } = s, ring = box(-62.3, -23.5, -49.5, -7.6);
   s.flat(ring, 2.25, "#dcdcd7", { base: -5, roof: "#6f7a72", edge: "#5d6063", high: 0.15, fascia: 1.4, out: 0.18, thick: 0.4 });
   const [south, east, , west] = ring.map((p, i) => wall(p, ring[(i + 1) % 4])); strips(west, [[1.4, 6.6], [8.2, 14.4]], [-0.75], 1.3); strips(south, [[1.2, 5.4], [6.6, 11.4]], [-0.75], 1.3); east.door(6, 1.1, -2.6, -0.4, DARK, { pane: GLASS, d: 0.05 }); strips(east, [[1.2, 4.6]], [-0.75], 1.3);
-  return s.done({ id: "w35594019", name: "Thomas-Morus-Gymnasium, Südwestbau", photos: PHOTOS, notes: `${NOTE} The windows are estimated, because cars and hedges stand in front of them.` });
+  return s.done({ id: "w35594019", name: "Thomas-Morus-Gymnasium, Südwestbau", notes: `${NOTE} The windows are estimated, because cars and hedges stand in front of them.` });
 }
 
 /** The block for the sciences in the east. */
@@ -100,7 +101,7 @@ export function thomas_morus_ostbau() {
   s.lights([[56.2, 31.3]], 1.1, 1.6, 7.5); for (const [x, y] of [[53, 36.5], [56, 35.2], [59, 33.8], [55, 24], [59, 24], [62.5, 21.8], [62, 36.2]]) s.add(s.ring(x, y, 0.16, 8), 7.4, 8, "#c9cccb");
   // A light roof over the stairs to the cellar.
   s.flat([[69.9, 21.9], [72.3, 21.9], [72.3, 17.4], [73.6, 17.4], [73.6, 23.5], [69.9, 23.5]], 1.78, "#b5b8b6", { base: 1.5, roof: "#c5c9c9", high: 0.08, fascia: 0.26 }); s.block(73.45, 73.6, 17.4, 23.5, -1.8, 0.1, "#b5b8b6"); for (const y of [17.6, 20.4, 23.3]) s.block(73.46, 73.58, y - 0.05, y + 0.05, 0, 1.6, "#8b9092");
-  return s.done({ id: "w35594021", name: "Thomas-Morus-Gymnasium, Ostbau", photos: PHOTOS, notes: `${NOTE} The windows behind the trees in the east are estimated.` });
+  return s.done({ id: "w35594021", name: "Thomas-Morus-Gymnasium, Ostbau", notes: `${NOTE} The windows behind the trees in the east are estimated.` });
 }
 
 /** The house in the south: two floors toward the yard, and a long steep roof toward the street, with a dormer. The way over the low part joins it to the square house. */
@@ -114,7 +115,7 @@ export function thomas_morus_suedbau() {
   s.block(31.7, 36.6, -39.6, -37.4, 4.2, 6.75, BRIGHT, { roofColor: SLATE }); const dormer = wall([31.7, -39.6], [36.6, -39.6]); dormer.shop(0.3, 4.85, 4.75, 6.1, { n: 6, frame: WHITE, d: 0.04, t: 0.1 });
   const south = wall([21.8, -40.3], [36.6, -40.3]), west = wall([21.8, -7.4], [21.8, -40.3]); south.shop(8.1, 9.8, 0.9, 1.9, { n: 2, frame: WHITE, d: 0.04 }); south.shop(10.3, 14.4, 1, 2, { n: 5, frame: WHITE, d: 0.04 }); south.panel(10.3, 14.4, -0.3, 0.95, WHITE, 0.04); south.box(0, 14.8, 2.75, 3.02, 0.12, "#7c8083");
   for (const [a, b] of [[1.6, 5.2], [6.4, 7.8], [9.4, 15.6], [17.4, 23.6], [25.6, 29]]) { west.shop(a, b, 5.2, 6.5, { n: Math.round((b - a) / 1.2), frame: WHITE, d: 0.04 }); west.panel(a, b, 4.5, 5.16, WHITE, 0.05); } strips(west, [[9.4, 15.6], [17.4, 23.6], [25.6, 30.4]], [1.2], 1.3); west.door(4.6, 1.9, -0.6, 1.8, DARK, { pane: GLASS, leaves: 2, d: 0.05 });
-  return s.done({ id: "w1110227435", name: "Thomas-Morus-Gymnasium, Südbau", photos: PHOTOS, notes: `${NOTE} The west side stands behind trees, so its lower floor is estimated.` });
+  return s.done({ id: "w1110227435", name: "Thomas-Morus-Gymnasium, Südbau", notes: `${NOTE} The west side stands behind trees, so its lower floor is estimated.` });
 }
 
 export function thomas_morus_suedost() {
@@ -127,11 +128,11 @@ export function thomas_morus_suedost() {
   s.lights([[45.8, -7.1], [49.2, -7.1], [52.4, -7.1]], 1, 0.9, 2.7); s.lights([[44.3, -11.3], [49, -11.3], [53.7, -11.3]], 1.3, 1.3, 2.35); s.block(53.6, 56.4, -7.8, -3.4, 2.7, 3.75, "#c3c8ca"); s.block(56.4, 60.4, -7.4, -5.6, 2.7, 3.55, "#aeb4b7"); s.block(56.8, 58, -9.6, -8.9, 2.3, 2.8, "#c3c8ca");
   const south = wall([36.6, -40.3], [61.8, -40.3]), east = wall([61.8, -40.3], [61.8, -2.7]), north = wall([55.2, 2.3], [42.7, 2.3]); south.box(0, 21.7, 2.75, 3.02, 0.12, "#7c8083"); strips(south, [[7.5, 9.6], [11.4, 13.4]], [0.7], 1.2); south.panel(20.4, 23.4, -0.8, 1.9, WHITE, 0.03);
   strips(east, [[4.6, 9.2], [15.8, 19.6]], [0.3], 1.2); east.shop(24.2, 26.8, -0.6, 1.8, { n: 3, frame: WHITE, d: 0.05 }); for (const u of [28, 29.6, 32, 33.2]) east.win(u, 0.95, 0.1, 1.9, { cols: 1, d: 0.05, t: 0.1 }); strips(north, [[1.6, 5.4], [6.4, 10.8]], [0.5], 1.3);
-  return s.done({ id: "w35594009", name: "Thomas-Morus-Gymnasium, Halle im Süden", photos: PHOTOS, notes: `${NOTE} The windows behind trees and in the shade of the north side are estimated.` });
+  return s.done({ id: "w35594009", name: "Thomas-Morus-Gymnasium, Halle im Süden", notes: `${NOTE} The windows behind trees and in the shade of the north side are estimated.` });
 }
 
 export function thomas_morus_nordost() {
   const s = THOMAS.draw(), { wall, plane } = s, r = box(55, -2.7, 63.6, 6.2); s.add(r, -1.6, 3.9, "#c3c9c4"); plane(box(54.6, -2.8, 63.9, 6.5), 3.7, ([, y]) => 4.05 + (y + 2.8) * 0.125, BRIGHT, GREENISH);
   const [, east, north, west] = r.map((p, i) => wall(p, r[(i + 1) % 4])); for (const u of [3.4, 4.6]) east.win(u, 0.85, 0.6, 2.8, { cols: 1, frame: WHITE, d: 0.05, t: 0.1 }); east.panel(7.8, 8.3, -0.8, 3.6, WHITE, 0.03); north.door(4.2, 1.9, -0.9, 1.6, DARK, { pane: GLASS, leaves: 2, d: 0.05 }); north.shop(5.8, 8, 0.4, 2.8, { n: 2, frame: WHITE, d: 0.05 }); west.win(1.2, 0.9, 0.6, 2.8, { cols: 1, frame: WHITE, d: 0.05 });
-  return s.done({ id: "w1110227436", name: "Thomas-Morus-Gymnasium, Anbau im Osten", photos: PHOTOS, notes: `${NOTE} The north side lies in the shade, so its door is estimated.` });
+  return s.done({ id: "w1110227436", name: "Thomas-Morus-Gymnasium, Anbau im Osten", notes: `${NOTE} The north side lies in the shade, so its door is estimated.` });
 }
