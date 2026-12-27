@@ -2,15 +2,15 @@
 // Outlines and lines come from the state's aerial photo of March 2026 (Geobasis NRW). Their heights come from a photo of 27 December 2026, whose viewpoint was worked out from the same lines, and from the state's surface model of March 2026, which is too soft for the waves alone. All of it is in oelde-pump.json.
 // The people and the graffiti in the photo are left out on purpose, and the photo itself is not in the repository.
 import { COARSE, edgeOf, heights, inside, PUMP } from "./oelde-park-data.mjs";
-import { chances, cloud, ground, painted, STONE } from "./oelde-park-kit.mjs";
+import { chances, cloud, ground, PAINT, painted, STONE } from "./oelde-park-kit.mjs";
 import { noise } from "./sculpt.mjs";
 
 const { PI, abs, ceil, cos, floor, hypot, max, min, round, sin } = Math;
 // Colors in typical daylight.
 const TAR = [102, 102, 102], PAINTS = { w: "#d9cba4", b: "#3b8ac6", r: "#93483d" };
 /** The paving between the asphalt, the shelter and the two paths. No grass grows there. */
-const APRON = [[126, 34.65], [128.6, 36.45], [131.5, 38.75], [134.2, 41.05], [136.7, 42.75], [136.3, 44.6], [134.95, 44.25], [128.2, 41.1], [126.6, 44.3], [125.6, 42.6], [123.6, 44.2], [121.2, 41.9]];
-const NO_GRASS = [[126.05, 34.6], [121, 41.8], [123, 46], [140.6, 47], [140.3, 43.6], [137.6, 42.5], [136.7, 42.7], [134.2, 41], [131.5, 38.7], [128.6, 36.4]];
+const APRON = [[126.2, 34.8], [127.1, 34.95], [128.2, 35.5], [131, 37.45], [133.5, 39.3], [135.5, 40.8], [138.1, 42.7], [137.3, 44.3], [134.95, 44.25], [128.2, 41.1], [126.6, 44.3], [125.6, 42.6], [123.6, 44.2], [121.2, 41.9]];
+const NO_GRASS = [[126.25, 34.8], [121, 41.8], [123, 46], [141.5, 47], [140.6, 44], [138.95, 42.75], [138.1, 42.6], [135.5, 40.7], [133.5, 39.2], [131, 37.35], [128.2, 35.4], [127.1, 34.85]];
 
 const hex = (c) => `#${c.map((v) => max(0, min(255, round(v / 3) * 3)).toString(16).padStart(2, "0")).join("")}`;
 /** Asphalt: fine stones in tar. Nearly white, so that the color of each spot shows. */
@@ -44,14 +44,14 @@ const lawn = (x, y) => {
   return hex([0, 1, 2].map((n) => ((at(0, 0)[n] * (1 - u) + at(1, 0)[n] * u) * (1 - v) + (at(0, 1)[n] * (1 - u) + at(1, 1)[n] * u) * v) * k * WARM[n]));
 };
 
-/** Cuts a line into dashes, each as an outline that follows its bends. */
-function* dashes(at, wide, long, gap) {
+/** Cuts a line into dashes, each as an outline that follows its bends in steps of `bend` meters. */
+function* dashes(at, wide, long, gap, bend) {
   const far = [0];
   at.slice(1).forEach((p, i) => far.push(far[i] + hypot(p[0] - at[i][0], p[1] - at[i][1])));
   const all = far.at(-1), many = max(1, round(all / long)), spot = (s) => { let i = 1; while (i < at.length - 1 && far[i] < s) i++; const t = (s - far[i - 1]) / (far[i] - far[i - 1] || 1), [a, b] = [at[i - 1], at[i]]; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; };
   const side = (s) => { const [a, b] = [spot(max(0, s - 0.12)), spot(min(all, s + 0.12))], l = hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; };
   for (let k = 0; k < many; k++) {
-    const [s0, s1] = [(k * all) / many + gap / 2, ((k + 1) * all) / many - gap / 2], n = max(1, ceil((s1 - s0) / 0.24)), left = [], right = [];
+    const [s0, s1] = [(k * all) / many + gap / 2, ((k + 1) * all) / many - gap / 2], n = max(1, ceil((s1 - s0) / bend)), left = [], right = [];
     for (let i = 0; i <= n; i++) { const s = s0 + ((s1 - s0) * i) / n, p = spot(s), q = side(s), w = (typeof wide === "function" ? wide(s / all) : wide) / 2; left.push([p[0] + q[0] * w, p[1] + q[1] * w]); right.push([p[0] - q[0] * w, p[1] - q[1] * w]); }
     yield [...left, ...right.reverse()];
   }
@@ -63,13 +63,14 @@ export function track(m, { pic, P, level, phone }) {
   // Grass in the islands, and around the outside, where it sinks into the map's own ground.
   const turf = { ...grown, size: 2.4, turn: 17, tint: lawn }, green = pic(P.turf, "#7a8e62");
   for (const r of PUMP.islands) m.lay(green, r, -0.012, turf);
-  const outer = PUMP.asphalt, sink = (x, y) => { const t = min(1, edgeOf(outer, [x, y]) / 1.4); return up(x, y) * (1 - t) + (ground(x, y) + 0.035) * t; };
+  const outer = PUMP.asphalt, sink = (x, y) => { const t = min(1, edgeOf(outer, [x, y]) / 1.4); return up(x, y) * (1 - t) + (ground(x, y) + 0.055) * t; };
   for (const piece of strip(outer, PUMP.around)) if (!inside(NO_GRASS, middle(piece))) m.lay(green, piece, -0.012, { ...turf, up: sink, smooth: 0.4 });
   // The asphalt itself, a little thicker than the grass beside it.
   m.lay(pic(P.asphalt, "#66686b"), outer, 0.02, { ...close, holes: PUMP.islands, size: 1.7, turn: 31, tint: tar });
-  for (const r of [outer, ...PUMP.islands]) m.skirt([STONE, "#4c4d4f"], r, (x, y) => up(x, y) + 0.02, 0.12);
-  // Lines along the lanes. Close up they are rows of short dashes, and around the banks one wide band that tapers off.
-  for (const { color, wide, solid, at } of PUMP.lines) for (const ring of solid ? dashes(at, (t) => wide * min(1, 0.45 + 3 * min(t, 1 - t)), 1.2, 0) : dashes(at, wide, color === "r" ? 1.2 : 0.47, color === "r" ? 0 : 0.03)) m.lay([4, PAINTS[color]], ring, 0.031, close);
+  for (const r of [outer, ...PUMP.islands]) m.skirt(phone ? [STONE, "#4c4d4f"] : pic(P.asphalt, "#4c4d4f", "#55565a", STONE), r, (x, y) => up(x, y) + (phone ? 0.05 : 0.022), 0.12, phone ? {} : { every: 0.13, size: 1.7 });
+  // Lines along the lanes. Close up they are rows of short dashes, and around the banks one wide band that tapers off. Close up they show the stones below, as worn paint does, and a picture also keeps every corner, so no line sinks into the asphalt.
+  const bend = phone ? 0.45 : 0.24;
+  for (const { color, wide, solid, at } of PUMP.lines) for (const ring of solid ? dashes(at, (t) => wide * min(1, 0.45 + 3 * min(t, 1 - t)), 1.2, 0, bend) : dashes(at, wide, color === "r" ? 1.2 : 0.47, color === "r" ? 0 : 0.03, bend)) m.lay(phone ? [PAINT, PAINTS[color]] : pic(P.asphalt, PAINTS[color], PAINTS[color], PAINT), ring, solid ? 0.036 : 0.032, phone ? close : { ...close, size: 0.9 });
   // Pavers with holes for grass, on the steep sides beside the jumps, and gravel that shows where the grass is worn.
   for (const r of PUMP.pavers) m.lay(pic(P.comb, "#a9ab9a", "#ffffff", STONE), r, 0.012, { ...grown, up: (x, y) => max(up(x, y), ground(x, y)), size: 1.1, turn: 40 });
   const c = chances(4711);
@@ -77,7 +78,7 @@ export function track(m, { pic, P, level, phone }) {
   m.lay(pic(P.light, "#c3bdb2", "#ffffff", STONE), APRON, 0.022, { ...level, size: 1.6, turn: 25 });
   // Dry rushes in the hollow of the eastern island.
   for (let i = 0; i < 46; i++) {
-    const a = c() * 2 * PI, l = c() ** 0.6, x = 151.6 + cos(a) * l * 2.6, y = 11.6 + sin(a) * l * 1.7, turn = c() * PI, w = 0.35 + c() * 0.25, h = up(x, y) - 0.05, tall = 0.45 + c() * 0.4;
+    const a = c() * 2 * PI, l = c() ** 0.6, along = cos(a) * l * 2.3, across = sin(a) * l * 0.9, x = 150.2 + along * 0.87 - across * 0.5, y = 14.4 + along * 0.5 + across * 0.87, turn = c() * PI, w = 0.35 + c() * 0.25, h = up(x, y) - 0.05, tall = 0.45 + c() * 0.4;
     for (const t of [turn, turn + PI / 2]) m.sheet(pic(P.grass, "#8b7a55", "#b9a27c"), [x - cos(t) * w, y - sin(t) * w], [x + cos(t) * w, y + sin(t) * w], h, h + tall, [[0, 1], [1, 1], [1, 0], [0, 0]]);
   }
 }
