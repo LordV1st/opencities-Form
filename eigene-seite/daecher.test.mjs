@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { toGrid } from "../packages/opencities/src/builder/nrw.mjs";
 import { calm, layOn, layRoofs, plantsOn, readRoofs } from "./daecher.mjs";
-import { facingOf, openRoofs, ringOf, roughly, YIELDS, yieldOf } from "./seite/dach.js";
+import { facingOf, MODULE, openRoofs, ringOf, roughly, YIELDS, yieldOf } from "./seite/dach.js";
 import { dach } from "./seite/themen/dach.js";
 
 const read = (f) => readFileSync(new URL(f, import.meta.url), "utf8"), center = [51.8258, 8.1436];
@@ -89,6 +89,8 @@ test("what the build packs is what the page opens", () => {
   assert.deepEqual(roofs.houses, [0, 0, 1]);
   assert.deepEqual(roofs.kinds, [0, 4, 0]);
   assert.deepEqual(roofs.pieces.map((p) => p.roof), [0, 1, 2]);
+  // Two modules have 0.87 kW, which the file rounds to 0.9.
+  assert.deepEqual(openRoofs({ houses: [1], facts: [[190, 41, 13, 2, 0.9, 663]], pieces: [[]], plants: {} }).kinds, [1]);
   for (const p of roofs.pieces) for (const ring of p.rings) for (let i = 0; i < ring.length; i += 2) {
     const [x, y] = [ring[i], ring[i + 1]], under = roof(x, y);
     // The sides meet at the ridge, where the plane of either one is right.
@@ -110,12 +112,18 @@ test("the card takes the name and the plants of the building that someone tapped
 test("a house whose people don't want it stays out", () => {
   const { file } = lay({ without: [[center[0] + 2 / 111320, center[1] + 5 / 68800]] });
   assert.deepEqual([file.houses, file.facts.map(([, , , modules]) => modules)], [[1], [10]]);
+  const beside = [center[0] + 30 / 111320, center[1]];
+  assert.deepEqual(lay({ without: [beside, [center[0] + 2 / 111320, center[1] + 5 / 68800]] }).missed, [beside], "a spot without a roof is not passed over");
 });
 
 test("a roof that the map doesn't reach or has no house for is left out", () => {
   assert.deepEqual(lay({ reach: 20 }).file.houses, [2]);
   const { file, lost } = lay({ roof: gable });
   assert.deepEqual([file.houses, lost], [[2], 1]);
+  // One side of the gable is missing on the map, but the house has the power of both.
+  const half = lay({ roof: (x, y) => (y < 4.5 ? gable(x, y) : null) }), roofs = openRoofs(half.file);
+  assert.deepEqual([half.file.houses, half.lost, roofs.pieces.map((p) => p.roof)], [[2], 2, [0]]);
+  assert.equal(roofs.cardOf(tap(0)).roofs.length, 2);
 });
 
 test("a map with another middle has the roofs at the same places", () => {
@@ -127,6 +135,8 @@ test("the plants of a building count together, once each, and those that are onl
   const scene = { buildings: [["w1", 20, 0, 0, 20, 0, 20, 20, 0, 20], ["w2", 20, 80, 0, 100, 0, 100, 20, 80, 20]] }, plants = [{ kw: 40, since: "2021-03-01" }, { kw: 30 }, { kw: 32.5, since: "2019-05-01" }];
   const area = { at: center, turn: 0, pieces: [[10, 10, 50, 50], [50, 50, 90, 90]] }, areas = [{ ...area, plants: [0, 1] }, { ...area, plants: [2, 0] }, { ...area, plants: [2], mount: "table", at: [center[0], center[1] + 40 / 68800] }];
   assert.deepEqual(plantsOn({ plants, areas }, { scene, center }), { w1: [72.5, "2019-05-01"] });
+  const wide = { ...area, plants: [0], at: [center[0], center[1] + 40 / 68800] };
+  assert.deepEqual(plantsOn({ plants, areas: [...areas, wide] }, { scene, center }), { w1: [72.5, "2019-05-01", true], w2: [40, "2021-03-01", true] }, "a plant on two buildings says so on both");
 });
 
 test("the file has every roof once and no hint at who lives there", () => {
@@ -135,6 +145,7 @@ test("the file has every roof once and no hint at who lives there", () => {
   for (const [direction, slope, size, modules, kw, year, ...rings] of roofs) {
     assert.ok(direction >= -1 && direction < 360 && slope >= 0 && slope < 90 && size > 0 && modules > 0 && rings.length > 0);
     assert.ok(year / kw > 300 && year / kw < 1200, `${year / kw}`);
+    assert.ok(Math.abs(kw - modules * MODULE) < 0.2, `${modules} modules have ${kw} kW`);
   }
   assert.doesNotMatch(read("./dachsonne.json"), /DENW/);
 });
@@ -163,9 +174,11 @@ test("the card adds the roofs of a house up, and always says that it is no advic
   assert.match(card.foot, /ersetzt keine Beratung/);
   const only = dach.card(cardOf(tap(2)));
   assert.ok(only.rows.some(([k]) => k === "Dachfläche") && !only.rows.some(([k]) => k === "Davon hier"));
-  const has = dach.card(cardOf(tap(2, { id: "w2", facts: {} }))), none = dach.card(cardOf(tap(null)));
+  const has = dach.card(cardOf(tap(2, { id: "w2", facts: {} }))), none = dach.card(cardOf(tap(null))), bare = dach.card(cardOf(tap(null, { id: "w2", facts: {} })));
   assert.match(Object.fromEntries(has.rows)["Schon da"], /^32 Kilowatt, seit Mai 2020$/);
-  assert.match(none.note, /nennt hier keine Fläche.* Messung von 2019/);
+  assert.match(Object.fromEntries(dach.card({ ...cardOf(tap(2)), plant: [1035.3, "2025-05-28", true] }).rows)["Schon da"], /^1 Megawatt, seit Mai 2025, zusammen mit anderen Gebäuden$/);
+  assert.match(none.note, /zeigt die Karte keine Zahlen.* Messung von 2019/);
+  assert.deepEqual([none.rows, bare.rows], [[], has.rows.filter(([k]) => k === "Schon da")], "a plant shows on a roof without numbers too");
   assert.doesNotMatch(JSON.stringify([card, only, has, none, dach.panel(null, {}).note]), /geeignet|lohnt|empfehl/);
   assert.match(dach.panel(null, {}).note, /ersetzt keine Beratung/);
 });

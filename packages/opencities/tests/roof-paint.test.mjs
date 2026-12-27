@@ -53,6 +53,17 @@ test("a tap finds the roof it hits, or the nearest one of the house in front", (
   assert.equal(paint.under(down(500, 500), solid(495, 495, 10, 5)), null);
 });
 
+test("a house without a roof of its own doesn't get the one next door", () => {
+  const paint = painted();
+  paint.show(ROOFS);
+  // A garage that shares a wall with the house, which starts at 0.
+  const garage = solid(-4, 0, 4, 3);
+  assert.equal(paint.under(down(-2, 2), garage), null);
+  assert.equal(paint.under(down(-0.3, 2, [-0.3, 2, -50]), garage), null);
+  // A part of a building without a piece of its own takes one from the rest of it.
+  assert.equal(paint.under(down(-2, 2), garage, [garage, solid(0, 0, 10, 10)]), 0);
+});
+
 test("a roof without a color is out of sight, but a tap still finds it", () => {
   const scene = new THREE.Scene(), paint = painted(scene);
   paint.show(ROOFS);

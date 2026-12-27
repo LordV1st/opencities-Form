@@ -23,7 +23,9 @@ export const dach = {
   /** The map only gets the outlines, and says which roof and building someone tapped. */
   find: async (tap) => (await wanted()).cardOf(tap),
   card({ scanned, name, plant, roof, roofs: all }) {
-    if (!roof) return { name, note: `Das Solarkataster nennt hier keine Fläche für Module. Das Dach ist zu klein oder zu schattig, oder das Haus ist neuer als die Messung von ${scanned}.` };
+    const there = plant ? [["Schon da", `${powerOf(plant[0])}, seit ${monthOf(plant[1])}${plant[2] ? ", zusammen mit anderen Gebäuden" : ""}`]] : [];
+    // The register may know the roof all the same: some don't fit the roofs of the map, and some people asked to leave theirs out.
+    if (!roof) return { name, note: `Für dieses Haus zeigt die Karte keine Zahlen aus dem Solarkataster. Das Dach kann zu klein oder zu schattig sein, das Haus kann neuer sein als die Messung von ${scanned}, oder die Fläche passt nicht zur Karte.`, rows: there };
     const sum = (key) => all.reduce((n, r) => n + r[key], 0), one = all.length === 1;
     return {
       name, note: `Rechnerisch passen hier bis zu ${number(sum("modules"))} Module hin.`,
@@ -31,7 +33,7 @@ export const dach = {
         ["Leistung", `bis zu ${kilowatts(sum("kw"))}`], ["Strom im Jahr", hours(sum("year"))],
         [one ? "Dachfläche" : "Diese Fläche", `${facingOf(roof)}, ${number(roof.size)} m²`],
         ...(one ? [] : [["Davon hier", `${kilowatts(roof.kw)}, ${hours(roof.year)}`]]),
-        ...(plant ? [["Schon da", `${powerOf(plant[0])}, seit ${monthOf(plant[1])}`]] : []),
+        ...there,
       ],
       foot: `Berechnet vom Land aus einem Laserscan von ${scanned}. Das ersetzt keine Beratung: Ob das Dach die Module trägt, muss eine Fachfirma prüfen.${plant ? "" : " Ob hier schon Module liegen, weiß die Karte nur bei großen Anlagen."}`,
     };

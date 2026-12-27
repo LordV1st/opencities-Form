@@ -131,34 +131,36 @@ export function layOn(rings, roof) {
   });
 }
 
-/** The plants of `solar.json` that already work, by the building they are on: their power together and the first day of the first one. */
+/** The plants of `solar.json` that already work, by the building they are on: their power together, the first day of the first one, and true if one of them lies on other buildings too. The register only has the power of a whole plant. */
 export function plantsOn({ plants, areas }, { scene, center }) {
   const long = METERS * Math.cos((center[0] * Math.PI) / 180);
   const spots = areas.filter(({ mount }) => mount !== "table" && mount !== "carport").flatMap(({ plants: own, at: [lat, lon], turn, pieces }) => {
     const t = (turn * Math.PI) / 180, c = Math.cos(t), s = Math.sin(t), built = own.map((i) => plants[i]).filter((p) => p.since);
     return pieces.flatMap(([a, b, d, e]) => { const u = (a + d) / 20, v = (b + e) / 20, at = [lat + (u * s + v * c) / METERS, lon + (u * c - v * s) / long]; return built.map((plant) => ({ at, plant })); });
   });
-  return Object.fromEntries([...insideOf(scene, center, spots)].map(([id, found]) => { const own = [...new Set(found.map(({ plant }) => plant))]; return [id, [Math.round(own.reduce((sum, p) => sum + p.kw, 0) * 10) / 10, own.map((p) => p.since).sort()[0]]]; }));
+  const on = [...insideOf(scene, center, spots)].map(([id, found]) => [id, [...new Set(found.map(({ plant }) => plant))]]), many = new Map();
+  for (const [, own] of on) for (const p of own) many.set(p, (many.get(p) ?? 0) + 1);
+  return Object.fromEntries(on.map(([id, own]) => [id, [Math.round(own.reduce((sum, p) => sum + p.kw, 0) * 10) / 10, own.map((p) => p.since).sort()[0], ...(own.some((p) => many.get(p) > 1) ? [true] : [])]]));
 }
 
-/** Everything the page needs, as `openRoofs` in seite/dach.js reads it: the roofs of `file` that the map has a roof for. Houses at the spots `without` stay out. */
+/** Everything the page needs, as `openRoofs` in seite/dach.js reads it: the houses of `file` that the map has a roof for. Those at the spots `without` stay out, and `missed` has the spots where the file has no roof, so that nobody believes a house is gone that is still there. */
 export function layRoofs({ file, center, reach, roof, without = [], plants = {} }) {
   const [dx, dy] = flatten(file.center)(center).map((v) => v / 2), stretch = Math.cos((center[0] * Math.PI) / 180) / Math.cos((file.center[0] * Math.PI) / 180), kept = without.map(flatten(center)).map((c) => c.map((v) => v / 2));
-  const out = { scanned: file.scanned, /** How many roofs each house has. */ houses: [], facts: [], /** The pieces of each roof. */ pieces: [], plants };
+  const out = { scanned: file.scanned, /** How many roofs each house has. */ houses: [], facts: [], /** The pieces of each roof. One without any has no roof on the map, but still counts for its house. */ pieces: [], plants };
+  const met = new Set();
   let lost = 0;
   for (const roofs of file.houses) {
     const outlines = roofs.map((r) => r.slice(6).map((steps) => pairs(ringOf(steps)).map(([x, y]) => [(x - dx) * stretch, y - dy])));
-    if (outlines.flat(2).every(([x, y]) => Math.max(Math.abs(x), Math.abs(y)) > reach * 1.05) || kept.some(([x, y]) => outlines.some((rings) => within(rings, x, y)))) continue;
-    let many = 0;
-    outlines.forEach((rings, i) => {
-      const laid = layOn(rings, roof);
-      if (!laid.length) return lost++;
-      many++;
-      out.facts.push(roofs[i].slice(0, 6));
-      // The height is the one over the first corner, in centimeters, and the slopes are in thousandths.
-      out.pieces.push(laid.map(({ up, east, north, rings: own }) => { const steps = own.map(deltas), [x, y] = steps[0]; return [Math.round((up + (east * x + north * y) / 10) * 100), Math.round(east * 1000), Math.round(north * 1000), ...steps]; }));
-    });
-    if (many) out.houses.push(many);
+    const asked = kept.flatMap(([x, y], i) => (outlines.some((rings) => within(rings, x, y)) ? [i] : []));
+    for (const i of asked) met.add(i);
+    if (asked.length || outlines.flat(2).every(([x, y]) => Math.max(Math.abs(x), Math.abs(y)) > reach * 1.05)) continue;
+    const laid = outlines.map((rings) => layOn(rings, roof));
+    lost += laid.filter((own) => !own.length).length;
+    if (!laid.some((own) => own.length)) continue;
+    out.houses.push(roofs.length);
+    out.facts.push(...roofs.map((r) => r.slice(0, 6)));
+    // The height is the one over the first corner, in centimeters, and the slopes are in thousandths.
+    out.pieces.push(...laid.map((own) => own.map(({ up, east, north, rings }) => { const steps = rings.map(deltas), [x, y] = steps[0]; return [Math.round((up + (east * x + north * y) / 10) * 100), Math.round(east * 1000), Math.round(north * 1000), ...steps]; })));
   }
-  return { file: out, lost };
+  return { file: out, lost, missed: without.filter((_, i) => !met.has(i)) };
 }

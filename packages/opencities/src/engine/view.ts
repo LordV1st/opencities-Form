@@ -461,7 +461,10 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   /** While a page has colors on the roofs, a tap on a building asks for the roof there. */
   const chooseRoof = (px: number, py: number) => {
     if (!roofPaint?.on) return false;
-    const ray = rayAt((px / width) * 2 - 1, 1 - (py / height) * 2), front = pick(ray, everySolid(), city.ground), roof = roofPaint.under(ray, front);
+    const ray = rayAt((px / width) * 2 - 1, 1 - (py / height) * 2), all = everySolid(), front = pick(ray, all, city.ground);
+    // A hill hides the building there, and its roof with it.
+    if (!front && pick(ray, all)) return false;
+    const roof = roofPaint.under(ray, front, front?.id ? all.filter((s) => s.id === front.id) : undefined);
     if (!front && roof === null) return false;
     select(null);
     roofPaint.choose(roof);

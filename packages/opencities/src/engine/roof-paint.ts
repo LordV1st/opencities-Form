@@ -23,6 +23,8 @@ const WIDE = 256;
 const MUCH = 0.84;
 /** How far beside a building's outline on the map its roof may reach, in meters. */
 const EAVES = 1.5;
+/** How far the middle of a roof may lie outside the building that it belongs to, in meters, because the outlines of the two never fit exactly. */
+const SHIFT = 0.5;
 
 const vertexShader = /* glsl */ `
   attribute float aRoof; attribute vec3 aOut; uniform sampler2D uColors; varying float vDist; varying float vSun; flat varying vec4 vColor;
@@ -61,6 +63,9 @@ const heightOf = ({ up, east, north }: Plane, x: number, y: number) => up + east
 const cornersOf = (ring: number[]) => Array.from({ length: ring.length / 2 }, (_, i) => new THREE.Vector2(ring[i * 2], ring[i * 2 + 1]));
 /** Whether a spot is inside the outline of a piece and outside its holes. */
 const covers = (rings: number[][], x: number, y: number) => rings.reduce((on, r) => on !== holds(r, x, y), false);
+
+/** The middle of the corners of an outline. */
+const middleOf = (ring: { x: number; y: number }[]) => ({ x: ring.reduce((sum, p) => sum + p.x, 0) / ring.length, y: ring.reduce((sum, p) => sum + p.y, 0) / ring.length });
 
 /** One shape for all of these pieces. */
 function shapeOf(pieces: PaintedPiece[]) {
@@ -154,21 +159,26 @@ export function roofPaintOf({ scene, uniforms, still, wake }: Host) {
       if (chosen !== null) { frame = new THREE.Mesh(outline(chosen), line); frame.frustumCulled = false; frame.renderOrder = 10.3; group.add(frame); }
       wake();
     },
-    /** The roof that someone means who taps along a ray: the one they hit, or else the nearest one of the building in front, `solid`. Null where that has none. */
-    under(ray: THREE.Ray, solid: Solid | null): number | null {
+    /** The roof that someone means who taps along a ray: the one they hit, or else the nearest one of the building in front, `solid`. `parts` are all solids of that building. Null where that has none. */
+    under(ray: THREE.Ray, solid: Solid | null, parts: Solid[] = solid ? [solid] : []): number | null {
       if (!on || !roofs) return null;
-      const { origin: o, direction: d } = ray, hit = new THREE.Vector3(), ring = solid?.ring, near = solid && ray.intersectBox(solid.box, new THREE.Vector3()), house = solid && new THREE.Box2(new THREE.Vector2(solid.box.min.x, -solid.box.max.z), new THREE.Vector2(solid.box.max.x, -solid.box.min.z)).expandByScalar(EAVES), corner = new THREE.Vector2();
+      const { origin: o, direction: d } = ray, hit = new THREE.Vector3(), near = solid && ray.intersectBox(solid.box, new THREE.Vector3()), house = solid && parts.reduce((all, { box }) => all.expandByPoint(new THREE.Vector2(box.min.x, -box.max.z)).expandByPoint(new THREE.Vector2(box.max.x, -box.min.z)), new THREE.Box2()).expandByScalar(EAVES), middles = parts.map(({ ring }) => middleOf(ring)), corner = new THREE.Vector2();
+      /** Whether a piece lies on this building, and not only beside it on the house next door. */
+      const own = (p: PaintedPiece, c: { x: number; y: number }) => parts.some(({ ring }, i) => apart(ring, c.x, c.y) < SHIFT || covers(p.rings, middles[i].x, middles[i].y));
       let best: number | null = null, far = Infinity, beside: number | null = null, least = Infinity;
       for (const s of squares) if (!house || s.box.intersectsBox(house)) for (const p of s.pieces) {
-        const t = (heightOf(p, o.x, -o.z) - o.y) / (d.y - p.east * d.x + p.north * d.z), [x, y] = p.rings[0];
+        const t = (heightOf(p, o.x, -o.z) - o.y) / (d.y - p.east * d.x + p.north * d.z);
         if (t > 0 && t < far) {
           ray.at(t, hit);
           // A roof behind the building in front is out of sight. Its own roof may reach a little past the walls.
-          if (covers(p.rings, hit.x, -hit.z) && (!ring || apart(ring, hit.x, -hit.z) < EAVES)) { far = t; best = p.roof; }
+          if (covers(p.rings, hit.x, -hit.z)) {
+            const off = solid ? Math.min(...parts.map(({ ring }) => apart(ring, hit.x, -hit.z))) : 0;
+            if (off === 0 || (off < EAVES && own(p, middleOf(cornersOf(p.rings[0]))))) { far = t; best = p.roof; }
+          }
         }
-        if (near && ring && house!.containsPoint(corner.set(x, y))) {
-          const off = Math.hypot(near.x - x, near.z + y);
-          if (off < least && apart(ring, x, y) < EAVES) { least = off; beside = p.roof; }
+        if (near && best === null) {
+          const c = middleOf(cornersOf(p.rings[0])), off = Math.hypot(near.x - c.x, near.z + c.y);
+          if (off < least && (house!.containsPoint(corner.set(c.x, c.y)) || middles.some((m) => covers(p.rings, m.x, m.y))) && own(p, c)) { least = off; beside = p.roof; }
         }
       }
       return best ?? beside;
