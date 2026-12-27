@@ -366,7 +366,7 @@ Open building models have no wall colors, so the viewer picks a likely one. Wher
 
 ## Buses that follow the timetable
 
-A place can have its real buses. `npm run buses` writes `buses.json` from two open sources, and `places/de/oelde` is the example: 22 lines, 324 trips and 219 stops.
+A place can have its real buses. `npm run buses` writes `buses.json` from two open sources, and `places/de/oelde` is the example: 22 lines, 324 trips and 258 stops.
 
 1. **The timetable** is a GTFS feed with shapes, unzipped into a folder. Its license must allow reuse. Germany's is at [gtfs.de](https://gtfs.de/en/feeds/de_nv/) (CC BY 4.0), and most cities publish their own. A feed for a whole country takes minutes to read, so first keep only the trips that call near the place. Credit it in `sources` in `place.json`, or `npm run check` stops you.
 2. **The map** is an OpenStreetMap extract, for the poles, shelters, benches, platforms and who drives each line.
@@ -656,6 +656,12 @@ Watch the drive from behind the car as well. The scenery can change hands before
 - **Very dense cities:** Tokyo has about 319,000 buildings in 6 km, twelve times what can be drawn one by one. When a map has more than ten times the limit, `builder/scene.mjs` draws the large, tall and named ones, and `builder/blocks.mjs` joins the small houses between them into simple blocks that never cross a street. The blocks are not real outlines, and they can't be tapped. Estimates for missing heights must use all the buildings, not only the ones drawn alone: those are the tall ones, and they once made the Imperial Palace's guardhouses 40 m high.
 - **Map files have edges.** A city's extract may end just past the map, and a coastline cut there can flood the land or fill the sea. Look at the coast first, and use the region's file if it breaks. `npm run check` doesn't notice: Daly City passed it with the whole city under water.
 - **A lake can be larger than the map file.** Stockholm's lake reaches 100 km past its file, so its shore never closed, and every channel in the city was drawn as land without a warning. The builder now asks the free service for the whole shape of any water the file cuts. Compare the water with a real map all the same.
+- **A town whose villages lie just past the edge:** a wider square brings in the towns around it, and everything slows down. Oelde's border reaches 8.5 km to the north and 5.8 km to the west, so a square around all of it would hold 2.25 times the ground. `"draws": { "core": 6300, "past": 500 }` in `place.json` draws only the square of 6.3 km to each side of the center and whatever lies up to 500 m past the city's border in `border.json`. The rest of the map is ground and photo.
+  - **It came to 1.16 times the ground,** 2,400 more buildings and 0.4 MB more to open. The heights outside keep only every fourth value, so they cost little.
+  - **Set `--reach` to the farthest end of the border,** and keep the size of a cell on the ground. `step` in the place's file in `builder/cities/` does that.
+  - **`"sharp": [[lat, lon], ...]`** names the villages that people look at up close, so they get the finest photos and keep more of their trees.
+  - The commands for fields, turbines, buses, water, paving, shops and sharp ground read `draws` too. `builder/drawn.mjs` answers whether a spot is drawn, so a new command can ask it.
+  - **Growing a map that people have worked on:** see "Making the map larger" in `places/de/oelde/LESSONS.md`.
 - **Towns:** expect almost no recorded heights. Pitched roofs, trees and the main street matter most. Fix the town hall, the church, the library and the campus by hand.
 - **National parks:** Yosemite was the first. What it taught us:
   - **Center the map on the sights,** not on the park. The middle of a park is often empty, and most parks are far larger than one map. `--at "37.737,-119.603" --reach 7000` holds Yosemite Valley from Tunnel View to Half Dome.

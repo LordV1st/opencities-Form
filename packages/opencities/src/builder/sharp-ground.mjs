@@ -71,9 +71,14 @@ export async function addSharpGround(folder, say, { from } = {}) {
   for (let x = -side; x < side; x++) for (let y = -side; y < side; y++) square.push([x, y]);
   // Where the place draws nothing but the ground, only the widest level is needed.
   for (const [x, y] of square) (!drawn || Array.from({ length: 81 }, (_, k) => [(x + (k % 9) / 8) * MIDDLE_PIECE, (y + Math.floor(k / 9) / 8) * MIDDLE_PIECE]).some(drawn.on) ? middle : plain).push([x, y]);
+  // The middle level can stand in for the widest one.
+  const fileOf = (letter, x, y) => [letter, ...(letter === "w" ? ["b"] : [])].map((l) => join(from, `${l}_${x}_${y}.jpg`)).find((f) => existsSync(f));
+  // Said at once, and not after minutes of work.
+  const missing = from ? [...middle.map((p) => ["b", ...p]), ...plain.map((p) => ["w", ...p])].filter((p) => !fileOf(...p)) : [];
+  if (missing.length) throw new Error(`${missing.length} photos are missing in ${from}: ${missing.slice(0, 5).map((p) => `${p.join("_")}.jpg`).join(", ")}${missing.length > 5 ? " and more" : ""}`);
   const read = async (letter, x, y, wide, size = PIECE) => {
-    const file = from && join(from, `${letter}_${x}_${y}.jpg`);
-    if (file) { if (existsSync(file)) return readFileSync(file); if (letter !== "a") throw new Error(`${file} is missing`); return null; }
+    const file = from && fileOf(letter, x, y);
+    if (from) return file ? readFileSync(file) : null;
     return getBytes(source.at([lon0 + (x * wide) / kx, lat0 + (y * wide) / METERS, lon0 + ((x + 1) * wide) / kx, lat0 + ((y + 1) * wide) / METERS], size), { timeout: 180_000 });
   };
   // One brightness for all of it, or every piece would end in a visible edge. It comes from the middle of the place, so it stays the same when more is drawn around it.
@@ -102,7 +107,7 @@ export async function addSharpGround(folder, say, { from } = {}) {
     wide.set(`${x}_${-y - 1}`, await sharp(far).webp({ quality: 60, effort: 5, smartSubsample: true }).toBuffer());
     if (++done % 32 === 0) say(`${done} of ${middle.length}`);
   });
-  await inTurn(plain, 4, async ([x, y]) => wide.set(`${x}_${-y - 1}`, await sharp(await roads(await (await relight(await read("w", x, y, MIDDLE_PIECE, SHARP_TILE), lift)).png({ compressionLevel: 0 }).toBuffer(), x, y, MIDDLE_PIECE, 0.5)).webp({ quality: 60, effort: 5, smartSubsample: true }).toBuffer()));
+  await inTurn(plain, 4, async ([x, y]) => wide.set(`${x}_${-y - 1}`, await sharp(await roads(await (await relight(await read("w", x, y, MIDDLE_PIECE, SHARP_TILE), lift)).resize(SHARP_TILE, SHARP_TILE).png({ compressionLevel: 0 }).toBuffer(), x, y, MIDDLE_PIECE, 0.5)).webp({ quality: 60, effort: 5, smartSubsample: true }).toBuffer()));
   const across = SHARP_LEVELS[2].across;
   for (const k of new Set([...wide.keys()].map((k) => k.split("_").map((n) => Math.floor(Number(n) / across)).join("_")))) {
     const [x, z] = k.split("_").map(Number);

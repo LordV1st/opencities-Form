@@ -6,15 +6,16 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readExtract } from "../packages/opencities/src/builder/extract.mjs";
+import { drawnIn } from "../packages/opencities/src/builder/drawn.mjs";
 import { METERS } from "../packages/opencities/src/builder/geo.mjs";
 import { correct, moved, notes } from "./korrigieren.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url)), oelde = join(here, "../places/de/oelde"), extract = process.argv[2];
 if (!extract) throw new Error("Say where the downloaded map is: node eigene-seite/orte.mjs .cache/oelde/oelde.osm.pbf");
 const json = (name) => JSON.parse(readFileSync(join(oelde, name), "utf8"));
-const { center: [LAT, LON], reach } = json("place.json"), wide = METERS * Math.cos((LAT * Math.PI) / 180);
+const place = json("place.json"), { center: [LAT, LON], reach } = place, drawn = drawnIn(oelde, place), wide = METERS * Math.cos((LAT * Math.PI) / 180);
 const flat = ([lat, lon]) => [(lon - LON) * wide, (lat - LAT) * METERS], apart = (a, b) => { const [x, y] = flat(a), [u, v] = flat(b); return Math.hypot(x - u, y - v); };
-const round = (at) => at.map((v) => Math.round(v * 1e5) / 1e5), inside = (at) => { const [x, y] = flat(at); return Math.max(Math.abs(x), Math.abs(y)) < reach - 60; };
+const round = (at) => at.map((v) => Math.round(v * 1e5) / 1e5), inside = (at) => { const [x, y] = flat(at); return drawn ? drawn.on([x, y]) : Math.max(Math.abs(x), Math.abs(y)) < reach - 60; };
 const box = [LAT - reach / METERS, LON - reach / wide, LAT + reach / METERS, LON + reach / wide];
 
 /** Which named things on the map people can look for, and what they are called here. */

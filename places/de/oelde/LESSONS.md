@@ -19,6 +19,18 @@
   - **Mapterhorn has the state's laser scan of the ground,** and `mapterhornGround` in `builder/portugal.mjs` reads it for any region.
   - **Download the map from [OpenStreetMap France](https://download.openstreetmap.fr/extracts/)** when Geofabrik can't be reached. A town near the edge of two files needs both, cut to its box and merged with `osmium`, with only the newest version of each object kept.
 
+## Making the map larger
+
+The map began as a square of 6 km around the market square, and the villages of Lette and Sünninghausen lay just past its edge. By then many buildings, bridges, trees and heights had been worked on by hand, and `npm run new` would have lost some of that. So only the rim is new:
+
+1. **Build the wider place in another worktree,** with the same center, `--reach 9000`, and `draws` in its `place.json`. Copy this place's `scene.json` there first: its `low` keeps the map's zero, or every height would move.
+2. **Attach the rim:** `node site/scripts/art/oelde-rim.mjs ../wide/places/de/oelde photos`. It keeps every building, road, tree and height inside the old square as it is, and adds what lies outside. Roads are cut at the edge and go on from the same point.
+3. **Run the commands for the rest,** in this order: `road-facts`, `ground --from`, `water`, `fields`, `turbines`, `buses`, `paving`, `solar`. All of them make their file again, and inside the old square it comes out the same.
+
+- **Look at the difference afterwards.** Compare each file with the one from before inside the old square. That showed a zero that had moved by 6 m, and nature reserves that the smaller map file had dropped, because OpenStreetMap stores them as boundaries.
+- **The colors of walls in the rim are typical ones,** because the 3D mesh was read only for the old square.
+- **`oelde-rim.mjs` runs once.** It refuses a map that is already wide.
+
 ## Ground, photos and trees
 
 - **Paint the roads into a photo of a wide map.** Oelde's widest photo has 3.5 m to a pixel, so lanes vanished between the fields, and trees and their shadows hid the streets in town. `roads: true` in `PHOTOS` lets `paintRoads` draw the map's own roads over the photo at three quarters of their strength. Footways and farm tracks aren't in `scene.json`, so for North Rhine-Westphalia they come from the state's land register, as areas with their real width. Check one crossing up close: the photo, the map and the register agreed within a pixel.

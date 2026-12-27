@@ -177,7 +177,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     if (!r.ok) { if (fallback !== undefined) return fallback; throw new Error(`${id} could not be loaded (${r.status}).`); }
     return r.json() as Promise<T>;
   };
-  let fields: import("./fields.ts").Fields | null = null, turbines: import("./turbines.ts").Turbines | null = null, solar: import("./solar.ts").Solar | null = null, buses: import("./buses.ts").Buses | null = null, busInfo: ReturnType<typeof import("./bus-card.ts").busCard> | null = null, /** A bus that the view stays with, until someone moves the map. */ riding = false;
+  let fields: import("./fields.ts").Fields | null = null, turbines: import("./turbines.ts").Turbines | null = null, solar: import("./solar.ts").Solar | null = null, borderLine: ReturnType<typeof import("./border-line.ts").borderLine> | null = null, buses: import("./buses.ts").Buses | null = null, busInfo: ReturnType<typeof import("./bus-card.ts").busCard> | null = null, /** A bus that the view stays with, until someone moves the map. */ riding = false;
+  let borderOn = false, borderLoading: Promise<void> | null = null;
   /** The spot of the person with the phone, and whether the view stays there and turns with them. */
   let mark: HereMark | null = null, follows = false;
   /** What contributors wrote, with every shape. Only cutting the whole map needs the shapes, and the squares already hold them. */
@@ -194,6 +195,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   void editsHere.catch(() => {});
   void prefetched?.catch(() => {});
   const place = await placeAsked, files = place.files ?? folder, tiles = STYLES[place.style]?.tiles;
+  // The middle of the view stays over ground with houses. Most maps are a square, so their corners can be visited too.
+  const [west, south, east, north] = place.bounds ?? [-place.reach, -place.reach, place.reach, place.reach], widest = Math.max(east - west, north - south) * 0.95;
   const sightsHere = place.kind === "park" ? get<{ sights: Record<string, Sight> }>("sights.json", { sights: {} }).catch(() => ({ sights: {} })) : { sights: {} };
   // Streams and lakes change the ground that everything stands on, so they are read along with it. Without them, the plain blue shapes stay.
   const waterHere = place.water ? Promise.all([get<import("./water.ts").WaterFile>("water.json"), import("./water.ts")]).then(([file, code]) => ({ file, code })).catch(() => null) : null;
@@ -480,7 +483,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     const came = person && Math.hypot(person.at.x - c.x, person.at.z - c.z) > 1 ? Math.atan2(person.at.x - c.x, person.at.z - c.z) : goal.angle;
     let angle = s ? facing(c.x, c.z, far) : clearView(mine, c, far, came).angle;
     // A spot where the next city's map takes over ends the flight, just like one past the end of this map.
-    const past = (a: number) => { const x = c.x + Math.sin(a) * far, z = c.z + Math.cos(a) * far; return Math.max(Math.abs(x), Math.abs(z)) - place.reach + (next?.keeps(x, z) ?? true ? 0 : 1e6); };
+    const past = (a: number) => { const x = c.x + Math.sin(a) * far, z = c.z + Math.cos(a) * far; return Math.max(west - x, x - east, -north - z, z + south) + (next?.keeps(x, z) ?? true ? 0 : 1e6); };
     if (past(angle) > 0) angle = [1, -1, 2, -2, 3].map((k) => angle + (k * Math.PI) / 3).reduce((a, b) => (past(b) < past(a) ? b : a), angle);
     const px = c.x + Math.sin(angle) * far, pz = c.z + Math.cos(angle) * far, top = mine.length ? box.max.y - size.y * 0.35 : c.y + (s?.kind === "peak" ? 60 : 40);
     // High enough to fly straight there, over whatever stands in between.
@@ -627,9 +630,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
 
   const limit = () => {
     goal.rise = Math.min(1.45, Math.max(0.07, goal.rise));
-    goal.distance = Math.min(place.reach * 1.9, Math.max(nearest, goal.distance));
-    // The map is a square, so its corners can be visited too.
-    const x = Math.min(place.reach, Math.max(-place.reach, goal.x)), z = Math.min(place.reach, Math.max(-place.reach, goal.z));
+    goal.distance = Math.min(widest, Math.max(nearest, goal.distance));
+    const x = Math.min(east, Math.max(west, goal.x)), z = Math.min(-south, Math.max(-north, goal.z));
     // Where another city goes on, so does the view.
     if (next?.covers(goal.x, goal.z)) return;
     const [to] = [[x, z] as [number, number], ...(next?.clamp(goal.x, goal.z) ?? [])].sort((a, b) => Math.hypot(a[0] - goal.x, a[1] - goal.z) - Math.hypot(b[0] - goal.x, b[1] - goal.z));
@@ -800,6 +802,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     }
     turbines?.step(still ? 0 : dt);
     solar?.step(still ? 0 : dt, camera.position);
+    borderLine?.step();
     if (buses) {
       const at = person?.at ?? vehicle?.frame, walking = Boolean(at);
       if (buses.step(still ? 0 : dt, look, cam.distance, at ? { at, ...(person?.lights() ?? { signals: [], round: 0 }) } : null, camera.position)) wake();
@@ -1075,7 +1078,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
           goal.angle += Math.atan2(Math.sin(twist), Math.cos(twist));
           slide(dx / 2, dy / 2);
           // Zooms toward the fingers. The view is centered a little below the middle of the map.
-          const to = Math.min(place.reach * 1.9, Math.max(nearest, was * (a.gap / Math.max(1, b.gap)))), k = 1 - to / was;
+          const to = Math.min(widest, Math.max(nearest, was * (a.gap / Math.max(1, b.gap)))), k = 1 - to / was;
           slide((r.left + r.width / 2 - (now[0][0] + now[1][0]) / 2) * k, (r.top + r.height * 0.6 - (now[0][1] + now[1][1]) / 2) * k);
           goal.distance = to;
         }
@@ -1166,6 +1169,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     fields?.dispose();
     turbines?.dispose();
     solar?.dispose();
+    borderLine?.dispose();
     mark?.remove();
     city.dispose();
     disposeRenderer();
@@ -1439,6 +1443,23 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     turbines(next: { on?: boolean; planned?: boolean; choose?: string } = {}) { if (!turbines) return null; const had = turbines.chosen; if (next.on !== undefined) turbines.show(next.on); if (next.planned !== undefined) turbines.plan(next.planned); if (had && !turbines.chosen) onTurbine?.(null); if (next.choose) { busInfo?.close(); select(null); onTurbine?.(turbines.choose(next.choose)); } return { on: turbines.on, planned: turbines.planned, all: turbines.all(), status: turbines.status }; },
     /** The solar plants, the oldest first and the planned ones last. `on` makes them stand out, `planned` shows the ones that aren't built yet, and `choose` takes a number from the register. It gives null where there are none. */
     solar(next: { on?: boolean; planned?: boolean; choose?: string } = {}) { if (!solar) return null; const had = solar.chosen; if (next.on !== undefined) solar.show(next.on); if (next.planned !== undefined) solar.plan(next.planned); if (had && !solar.chosen) onSolar?.(null); if (next.choose) { busInfo?.close(); select(null); onSolar?.(solar.choose(next.choose)); } return { on: solar.on, planned: solar.planned, all: solar.all(), status: solar.status }; },
+    /** The city's border as a line on the ground, which `on` shows or hides. It loads when someone first asks for it. It gives null where a place doesn't offer it. */
+    border(next: { on?: boolean } = {}) {
+      if (!place.borderLine) return null;
+      if (next.on !== undefined) {
+        borderOn = next.on;
+        borderLine?.show(borderOn);
+        if (borderOn && !borderLine) borderLoading ??= Promise.all([get<import("./border-line.ts").BorderFile | null>("border.json", null), import("./border-line.ts")]).then(([file, code]) => {
+          if (!file || gone()) return;
+          borderLine = code.borderLine({ file, ground: city.ground, scene: city.scene, scale: city.scale, dense: () => renderer.getPixelRatio(), spot: (at) => { const [x, y] = flat(at); return [x / 2, -y / 2]; } });
+          borderLine.show(borderOn);
+          wake();
+          // Without a connection it can be tried again.
+        }).catch(() => {}).finally(() => { if (!borderLine) borderLoading = null; });
+        wake();
+      }
+      return { on: borderOn };
+    },
     /** Shows the ways of these bus lines on the map, by their number, of all lines with true, or none with false. It gives false where there are no buses. */
     busLines(show: boolean | string[]) {
       if (!buses) return false;
@@ -1511,7 +1532,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
           ready() {
             const ride = state.frame;
             return Boolean(ride && vehicle === state && !gone() && !assembly.assembling && !coming?.busy()
-              && Math.max(Math.abs(ride.x), Math.abs(ride.z)) <= place.reach && safety(ride.x, ride.z));
+              && ride.x >= west && ride.x <= east && ride.z >= -north && ride.z <= -south && safety(ride.x, ride.z));
           },
           remove: state.remove,
         };

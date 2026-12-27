@@ -129,6 +129,6 @@ if (place.photos) place.photos[2] = wide.hills.half;
 place.counts = { ...place.counts, ...Object.fromEntries(["mapped", "drawn", "recorded", "floors", "guessed", "mappedTrees", "surveyed"].map((k) => [k, plan.counts[k]])), sections: scene.parts.length, bridges: scene.decks.length, trees: stood.length + grown.length };
 const text = {};
 // "draws" stands beside "reach", because the two belong together. People look at the two villages up close too.
-for (const [k, v] of Object.entries(place)) { text[k] = v; if (k === "reach") text.draws = plan.draws; if (k === "photoSpots") text.sharp = plan.sharp; }
+for (const [k, v] of Object.entries(place)) { text[k] = v; if (k === "reach") { text.draws = plan.draws; text.borderLine = true; if (plan.private) text.private = [...new Set([...(place.private ?? []), ...plan.private])]; } if (k === "photoSpots") text.sharp = plan.sharp; }
 save("place.json", `${JSON.stringify(text, null, 2)}\n`);
 console.log(`${fresh.size} buildings, ${wide.roads.length} roads in the second build of which ${scene.roads.length} stretches are drawn now (${joined} ends meet the old ones), ${bridges} bridges, ${grown.length} trees (${old.length - stood.length} old ones made room), ${opened.length} shops.`);

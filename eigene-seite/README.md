@@ -75,4 +75,4 @@ Impressum und Datenschutzhinweis sind sorgfältig vorbereitete Entwürfe und kei
 - Die Busse fahren jeden Tag nach demselben Beispieltag. Das steht in der Hilfe, im Impressum und auf jeder Haltestellenkarte.
 - Der Knopf „Standort“ erscheint nur auf Geräten, die man mit dem Finger bedient, und braucht eine Adresse mit `https`. `_headers` erlaubt die Ortung nur der Seite selbst. iPhones fragen zusätzlich nach „Bewegung und Ausrichtung“, sonst dreht sich die Karte nur beim Gehen.
 - Der Kompass zeigt nach magnetisch Nord. `ortung.js` rechnet 3,7 Grad dazu (World Magnetic Model 2025 für Oelde Anfang 2027). Der Wert wächst um etwa 0,15 Grad im Jahr.
-- Lette und Sünninghausen liegen knapp außerhalb der Karte. Die Suche sagt das.
+- Die Karte zeigt sechs Kilometer um die Innenstadt und alles bis 500 Meter hinter der Stadtgrenze. Dahinter liegen nur Gelände und Luftbild. Das steht unter `draws` in `place.json`.

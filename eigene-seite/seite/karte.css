@@ -54,7 +54,7 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 /* Where four buttons and their words don't fit beside the tools, the words go below. */
 @media (max-width:480px),(orientation:landscape) and (max-height:520px){
   #layers{right:calc(76px + env(safe-area-inset-right));max-width:330px}
-  #layers button{flex:0 1 calc(25% - 4px);min-width:0;flex-direction:column;justify-content:center;gap:1px;min-height:50px;padding:3px 0;font-size:13.5px;line-height:1.15}
+  #layers button{flex:0 1 calc(20% - 5px);min-width:0;flex-direction:column;justify-content:center;gap:1px;min-height:50px;padding:3px 0;font-size:13.5px;line-height:1.15}
 }
 
 #low{position:absolute;left:0;right:0;bottom:10px;z-index:3;display:grid;justify-items:start;gap:8px;pointer-events:none}

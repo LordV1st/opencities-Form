@@ -14,4 +14,6 @@ export const SIGHTS = [
   { slug: "kreuzkirche", name: "Kreuzkirche", line: "Wallfahrtskirche in Stromberg", camera: [51.8004, 8.2027, 160, 70, 0.22, 28], at: [51.79971, 8.20313], ids: ["w37998693"], link: "https://www.baukunst-nrw.de/objekte/2761-wallfahrtskirche-zum-hl-kreuz-in-stromberg" },
   { slug: "haus-nottbeck", name: "Haus Nottbeck", line: "Museum für Westfälische Literatur", camera: [51.8206, 8.2296, 20, 120, 0.5, 8], at: [51.820543, 8.229135], ids: ["w64591079", "w64591072", "w64591105"], link: "https://de.wikipedia.org/wiki/Haus_Nottbeck" },
   { slug: "haus-vornholz", name: "Haus Vornholz", line: "Schloss mit Wassergräben bei Ostenfelde", camera: [51.86853, 8.08543, 262, 84, 0.3, 8], at: [51.868535, 8.085408], ids: ["w38000528", "w159109237", "w46677593"], link: "https://de.wikipedia.org/wiki/Haus_Vornholz" },
+  { slug: "lette", name: "Lette", line: "Ort im Norden mit der Kirche St. Vitus", camera: [51.88485, 8.1586, 20, 170, 0.32, 6], at: [51.88484, 8.15866], ids: ["w289395113"] },
+  { slug: "suenninghausen", name: "Sünninghausen", line: "Ort im Süden mit der Kirche St. Vitus", camera: [51.7679, 8.149, 330, 170, 0.32, 8], at: [51.767897, 8.149031], ids: ["w360022642"] },
 ];

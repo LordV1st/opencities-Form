@@ -12,10 +12,8 @@ const WAYS = [["walk", "Gehen"], ["coupe", "Auto"], ["broom", "Besen"], ["balloo
 const LIGHTS = [["afternoon", "Tag"], ["sunset", "Abend"], ["night", "Nacht"]];
 const SEASONS = [["spring", "Mai"], ["summer", "Juli"], [null, "Luftbild"]];
 const CROPS = { wheat: "Weizen", barley: "Gerste", rye: "Roggen und Triticale", oats: "Hafer", maize: "Mais", rape: "Raps", beet: "Rüben", potato: "Kartoffeln", bean: "Bohnen und Erbsen", ley: "Ackergras und Klee", meadow: "Wiesen und Weiden", flowers: "Blühflächen", fallow: "Brache und Randstreifen", vegetable: "Gemüse und Erdbeeren", asparagus: "Spargel", orchard: "Obstbäume", berries: "Beeren", nursery: "Baumschulen", firs: "Weihnachtsbäume", coppice: "Schnellwachsende Hölzer" };
-/** Villages of Oelde that this map doesn't reach. */
-const OUTSIDE = ["Lette", "Sünninghausen"];
-// `bauen.mjs` puts the map's id, center and reach here.
-const { id: PLACE, center: CENTER, reach: REACH } = KARTE, WIDE = 111320 * Math.cos((CENTER[0] * Math.PI) / 180);
+// `bauen.mjs` puts the map's id, its center and what it draws here, in meters west, south, east and north.
+const { id: PLACE, center: CENTER, box: BOX } = KARTE, WIDE = 111320 * Math.cos((CENTER[0] * Math.PI) / 180);
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches, mouse = matchMedia("(hover: hover) and (pointer: fine)").matches;
 /** Only something that people carry around needs to show where they are. */
 const carried = matchMedia("(pointer: coarse)").matches && canLocate();
@@ -127,7 +125,7 @@ const goHere = () => {
 /** A button that zooms or tilts works on the way to the spot too: the view is there at once, instead of stopping halfway. */
 const hurry = () => { if (mine?.arrive && bound?.turn === flight) { city.setCamera(bound.pose); mine.arrive(); } flight++; };
 /** How far outside the map a spot is, in meters, or below 0 on the map. */
-const beyond = ([lat, lon]) => Math.max(Math.abs(lat - CENTER[0]) * 111320, Math.abs(lon - CENTER[1]) * WIDE) - REACH;
+const beyond = ([lat, lon]) => { const x = (lon - CENTER[1]) * WIDE, y = (lat - CENTER[0]) * 111320; return Math.max(BOX[0] - x, BOX[1] - y, x - BOX[2], y - BOX[3]); };
 $("here").onclick = async () => {
   if (!city) return;
   if (mine?.at && !mine.follows) return goHere();
@@ -140,7 +138,7 @@ $("here").onclick = async () => {
   self.stop = follow({
     onSpot: ({ at, accuracy, course }) => {
       const past = beyond(at), first = !self.at;
-      if (past > accuracy) return stopHere("Dieser Standort liegt außerhalb der Karte. Sie reicht etwa sechs Kilometer um die Innenstadt.");
+      if (past > accuracy) return stopHere("Dieser Standort liegt außerhalb der Karte. Sie zeigt Oelde mit allen Ortsteilen.");
       // A rough first reading may lie outside although the person doesn't. The next one is better.
       if (past > 0) { if (first) hint("Der Standort ist noch zu ungenau …"); return; }
       Object.assign(self, { at, accuracy, course: course ?? self.course });
@@ -176,9 +174,10 @@ $("light").onclick = () => { if (!city) return; light = (light + 1) % LIGHTS.len
 shine();
 
 // The bus lines.
+$("border").onclick = () => { const on = !city.border().on; city.border({ on }); $("border").setAttribute("aria-pressed", on); };
 $("lines").onclick = () => { lines = !lines; city?.busLines(lines); $("lines").setAttribute("aria-pressed", lines); };
 /** The buttons for what loads a moment after the city. Nobody needs them while roaming. */
-const showLayers = () => { for (const [id, there] of [["fields", fields], ["wind", mills], ["sun", plants], ["lines", buses]]) $(id).hidden = !there || Boolean(me); };
+const showLayers = () => { for (const [id, there] of [["fields", fields], ["wind", mills], ["sun", plants], ["lines", buses], ["border", city?.border?.()]]) $(id).hidden = !there || Boolean(me); };
 
 // The fields and what grows on them.
 const number = (n, digits = 0) => n.toLocaleString("de-DE", { maximumFractionDigits: digits });
@@ -295,9 +294,7 @@ const look = async () => {
   try { all = await wanted(); } catch { return toast("Die Suche konnte nicht geladen werden. Bitte noch einmal versuchen."); }
   if (text !== $("q").value) return;
   hits = search(all, text);
-  const out = OUTSIDE.find((name) => search([{ name, kind: "Ort" }], text).length && text.trim().length > 2);
   const rows = hits.map((h, i) => { const li = make("li", "", { id: `hit-${i}`, onclick: () => choose(h) }); li.setAttribute("role", "option"); li.append(make("b", h.name), make("span", h.kind)); return li; });
-  if (out) rows.push(make("li", `${out} liegt knapp außerhalb dieser Karte.`, { className: "none" }));
   if (!rows.length) rows.push(make("li", "Nichts gefunden. Vielleicht hilft ein Teil des Namens.", { className: "none" }));
   $("hits").replaceChildren(...rows);
   $("hits").hidden = false;
@@ -332,7 +329,7 @@ const linked = () => {
   const v = hash.match(/^blick=(.+)$/)?.[1].split(",").map(Number);
   if (v?.length !== 6 || !v.every(Number.isFinite)) return null;
   const [lat, lon, facing, distance, rise, lift] = v;
-  if (Math.abs(lat - CENTER[0]) * 111320 > REACH + 500 || Math.abs(lon - CENTER[1]) * WIDE > REACH + 500) return null;
+  if (beyond([lat, lon]) > 500) return null;
   return { i: -1, pose: { at: [lat, lon], facing, distance: Math.min(9000, Math.max(40, distance)), rise: Math.min(1.45, Math.max(0.07, rise)), lift: Math.min(80, Math.max(0, lift)) } };
 };
 addEventListener("hashchange", () => { const to = linked(); if (!city || !to) return; if (me) leave(); if (to.i >= 0) visit(to.i); else { clear(); mark(-1); glide(to.pose); } });

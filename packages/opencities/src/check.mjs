@@ -460,6 +460,14 @@ export function checkSolar(b, { center, reach, sources = [] }) {
   return bad;
 }
 
+/** `draws` in place.json keeps a wide map to one city, and `borderLine` lets people see where it ends. Both need its border. */
+export function checkDraws({ draws, borderLine, reach }, border) {
+  const bad = [];
+  if (draws !== undefined && !(draws?.core >= 1000 && draws.core <= reach && draws.past >= 0 && draws.past <= 2000)) bad.push(`"draws" needs "core", from 1000 to the map's reach of ${reach} meters, and "past", from 0 to 2000 meters beyond the city's border`);
+  if (borderLine !== undefined && borderLine !== true) bad.push('"borderLine" can only be true');
+  if ((draws || borderLine) && !border) bad.push(`${draws ? '"draws"' : '"borderLine"'} needs the city's border in border.json. Run "npm run border" for this place`);
+  return bad;
+}
 /** `border.json` holds the city's real border, where roaming changes to the next city. */
 export function checkBorder({ source, checked, rings }, { center, reach }) {
   const bad = [];
@@ -585,6 +593,7 @@ export function checkPlace(folder) {
   for (const m of checkJoins(place, scene)) say("place.json", m);
   if (place.pits) { if (!scene.hills) say("place.json", "has \"pits\", which need a map with hills"); else for (const m of checkPits(place.pits, { center: place.center, reach: scene.reach })) say("place.json", m); }
   for (const m of checkWild(scene)) say("scene.json", m);
+  for (const m of checkDraws(place, existsSync(join(folder, "border.json")))) say("place.json", m);
   const about = { center: place.center, reach: scene.reach, sources: place.sources, outlines: outlinesOf(scene), low: lowestOf(scene.hills) }, drawn = new Set(about.outlines.keys()), shapes = (Array.isArray(place.landmarks) ? place.landmarks : []).filter((l) => l?.shape && !checkBlocks(l.shape));
   // A bridge isn't a building, but its facts are kept like one's.
   for (const l of shapes) { if (drawn.has(l.id)) say("place.json", `landmark ${l.name} is already a building on this map, so it needs no "shape"`); else about.outlines.set(l.id, []); if (!read("facts.json")[l.id]?.name) say("facts.json", `needs an entry with the "name" of ${l.name}, ${l.id}, because it has a "shape"`); }
