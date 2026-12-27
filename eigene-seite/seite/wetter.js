@@ -1,9 +1,8 @@
 // Turns the last measured weather into what the map shows, and into words.
-import { number as plain } from "./bau.js";
+import { number as plain, wayOf } from "./bau.js";
 import { clock } from "./laden.js";
 
 const number = (n, digits) => plain(n, digits).replace(/^-/, "−").replace(/^−0$/, "0");
-const POINTS = ["Nord", "Nordost", "Ost", "Südost", "Süd", "Südwest", "West", "Nordwest"];
 /** Snow settles when it is about this cold, in degrees. In between, rain and snow fall together. */
 const COLD = 0.5, MILD = 2;
 
@@ -29,7 +28,6 @@ export function airOf(data) {
 const skyOf = ({ clouds, sight, kind }) => kind === "fog" || (sight !== null && sight < 1000) ? "neblig" : clouds === null ? null : clouds < 13 ? "wolkenlos" : clouds < 38 ? "leicht bewölkt" : clouds < 63 ? "wolkig" : clouds < 88 ? "stark bewölkt" : "bedeckt";
 /** The Deutscher Wetterdienst calls rain light below 2.5 millimeters an hour, and heavy from 10. */
 const fallOf = (data) => { const f = falls(data); if (!f) return data.fall === null ? null : "keiner"; const name = { rain: "Regen", snow: "Schnee", sleet: "Schneeregen" }[f.what], how = f.much < 2.5 ? "leichter " : f.much >= 10 ? "starker " : ""; return `${how}${name}${data.kind === "thunderstorm" ? " mit Gewitter" : data.kind === "hail" ? " mit Hagel" : ""}`; };
-const wayOf = (direction) => POINTS[Math.round(direction / 45) % 8];
 
 /** The picture on the button: the id of a symbol in index.html. */
 export const symbolOf = (data) => { const f = falls(data), sky = skyOf(data); return f ? (f.what === "rain" ? "i-rain" : "i-snow") : sky === "neblig" ? "i-fog" : sky === "wolkenlos" ? "i-light" : sky === "bedeckt" || sky === "stark bewölkt" ? "i-cloud" : "i-fair"; };

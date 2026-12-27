@@ -11,10 +11,13 @@ import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import sharp from "sharp";
+import { drawnRoofs } from "../packages/opencities/src/builder/solar.mjs";
+import { layRoofs, plantsOn } from "./daecher.mjs";
 import { discreet, isHome, streetsOf } from "./haeuser.mjs";
-import { added, closed, correct, moved, renamed } from "./korrigieren.mjs";
+import { added, closed, correct, moved, renamed, roofless } from "./korrigieren.mjs";
 import { SOURCES } from "./live/quellen.js";
 import { madeFrom, PHOTOS, tappable } from "./nachgebaut.mjs";
+import { monthOf } from "./seite/bau.js";
 
 const here = dirname(fileURLToPath(import.meta.url)), root = join(here, ".."), made = join(root, ".cache/eigene-seite"), out = join(made, "oelde"), final = process.argv.includes("--fertig");
 /** What this page does without, by the names in live/quellen.js. */
@@ -70,12 +73,21 @@ const names = Object.fromEntries([...new Set([...Object.keys(edits.buildings).fi
 }));
 for (const a of added) names[a.model] = [a.address, a.source, a.made];
 
+// How much solar power each roof could give, laid on the roofs that the map has now. Only its theme loads the file.
+const potential = json(join(here, "dachsonne.json")), map = drawnRoofs(source);
+const { file: roofs, lost } = layRoofs({ file: potential, center: place.center, reach: place.reach, roof: map.roof, without: roofless.map((r) => r.at), plants: plantsOn(json(join(source, "solar.json")), map) });
+console.log(`Solar potential: ${roofs.facts.length} roofs in ${roofs.pieces.flat().length} pieces. ${lost} have no roof on the map.`);
+
 // The viewer and the page, in files that are named after what is in them.
 const { metafile } = await build({
   entryPoints: { karte: join(here, "seite/karte.js") }, bundle: true, splitting: true, minify: true, format: "esm", target: "es2022", metafile: true, logLevel: "warning",
   define: { KARTE: JSON.stringify({ id: place.id, center: place.center, reach: place.reach }), AUSBLICK: String(process.argv.includes("--ausblick")), OHNE: JSON.stringify(without) },
-  outdir: out, entryNames: "app/[name]-[hash]", chunkNames: "app/[name]-[hash]", absWorkingDir: root,
-  plugins: [{ name: "oelde", setup(b) { b.onResolve({ filter: /^oelde:namen$/ }, (a) => ({ path: a.path, namespace: "oelde" })); b.onLoad({ filter: /.*/, namespace: "oelde" }, () => ({ contents: JSON.stringify(names), loader: "json" })); } }],
+  outdir: out, entryNames: "app/[name]-[hash]", chunkNames: "app/[name]-[hash]", assetNames: "app/[name]-[hash]", absWorkingDir: root,
+  plugins: [{ name: "oelde", setup(b) {
+    b.onResolve({ filter: /^oelde:/ }, (a) => ({ path: `${a.path.slice(6)}.json`, namespace: "oelde" }));
+    b.onLoad({ filter: /^namen/, namespace: "oelde" }, () => ({ contents: JSON.stringify(names), loader: "json" }));
+    b.onLoad({ filter: /^daecher/, namespace: "oelde" }, () => ({ contents: JSON.stringify(roofs), loader: "file" }));
+  } }],
 });
 // The part that runs at Cloudflare, only for the live data. Requests for plain files are free without limit, so it must never run for them.
 await build({ entryPoints: [join(here, "live/worker.js")], bundle: true, format: "esm", target: "es2022", logLevel: "warning", define: { OHNE: JSON.stringify(without) }, outfile: join(out, "_worker.js"), absWorkingDir: root });
@@ -140,6 +152,7 @@ for (const source of live) if (source.credit) sources.push(credit(source.credit)
 if (Object.values(about).some((b) => b.website)) sources.push(`<li>${link("https://www.wikidata.org/wiki/Wikidata:Licensing", "Wikidata")}: Internetseiten einzelner Gebäude. Lizenz: ${link("https://creativecommons.org/publicdomain/zero/1.0/deed.de", "CC0 1.0")}</li>`);
 const census = json(join(here, "baualter.json"));
 sources.push(`<li>${link("https://www.destatis.de/DE/Themen/Gesellschaft-Umwelt/Bevoelkerung/Zensus2022/_inhalt.html", `© ${census.source}, 2025`)}: Alter der Wohnhäuser in Feldern von 100 mal 100 Metern, Stand ${dated(census.counted)}. Daten verändert: auf Oelde zugeschnitten, die Jahre ab 2010 zusammengefasst und je Feld die häufigste Zeit als Farbe gezeigt. Lizenz: ${LICENSES["Datenlizenz Deutschland Namensnennung 2.0"]}</li>`);
+sources.push(`<li>${link("https://www.opengeodata.nrw.de/produkte/umwelt_klima/energie/solarkataster/photovoltaik/", potential.source)}, Stand ${monthOf(`${potential.edition}-01`)}: Wie viel Solarstrom einzelne Dächer liefern könnten, berechnet aus einem Laserscan von ${potential.scanned}. Daten verändert: Umrisse vereinfacht und auf die Dächer dieser Karte gelegt, Zahlen gerundet, Nummern der Gebäude weggelassen. Lizenz: ${LICENSES["Datenlizenz Deutschland Zero 2.0"]}</li>`);
 const siteOf = (url) => { const u = new URL(url), host = u.hostname.replace(/^www\./, ""); return host === "commons.wikimedia.org" ? decodeURIComponent(u.pathname.split("File:")[1] ?? u.pathname).replaceAll("_", " ").replace(/\.\w+$/, "") + " (Wikimedia Commons)" : host.endsWith("nrw.de") && /wms|wcs|opengeodata/.test(host) ? "Geobasis NRW" : host; };
 const seenIn = (list) => { const seen = new Set(); return list.flatMap((b) => b.shapeSources).filter((u) => !/openstreetmap\.org/.test(u)).flatMap((u) => { const text = siteOf(u); return seen.has(text) ? [] : (seen.add(text), [link(u, text)]); }).join(" · ") || "OpenStreetMap"; };
 const rebuilt = [...Object.values(edits.buildings), ...added].filter((b) => b.shapeSources?.length).sort((a, b) => a.name.localeCompare(b.name, "de", { numeric: true })), homes = rebuilt.filter((b) => home(b.id));
@@ -157,7 +170,7 @@ const fill = {
   DSB: who.datenschutzbeauftragte ? `<p>Datenschutzbeauftragte Stelle: ${safe(who.datenschutzbeauftragte)}</p>` : "",
   GRUNDLAGE: LAW[who.betreiberart] ?? "Anbieter", POSTFACH: `<p>${MAILBOX}</p>`,
   HINWEIS: KINDS[who.betreiberart] ?? need("betreiberart", "Wer die Seite betreibt: privat, Verein oder Stadt Oelde"),
-  FAHRPLANTAG: day, FELDERJAHR: String(json(join(from, "fields.json")).year), WINDSTAND: asked, SOLARSTAND: dated(solar.read), ZAEHLJAHR: String(counted.year), GUTACHTEN: counted.town, LADESTAND: dated(charging.edition), LUFTBILDTAG: dated(solar.photo.flown), LATERNEN: things.lamps.length.toLocaleString("de-DE"), TYPISCH: `etwa ${(Math.round(things.usual.length / 50) * 50).toLocaleString("de-DE")}`, DINGESTAND: dated(things.read), GEPARKT: json(join(from, "parked-cars.json")).cars.length.toLocaleString("de-DE"), STAND: new Intl.DateTimeFormat("de-DE", { dateStyle: "long", timeZone: "Europe/Berlin" }).format(new Date()),
+  FAHRPLANTAG: day, DACHSTAND: monthOf(`${potential.edition}-01`), DACHSCAN: String(potential.scanned), FELDERJAHR: String(json(join(from, "fields.json")).year), WINDSTAND: asked, SOLARSTAND: dated(solar.read), ZAEHLJAHR: String(counted.year), GUTACHTEN: counted.town, LADESTAND: dated(charging.edition), LUFTBILDTAG: dated(solar.photo.flown), LATERNEN: things.lamps.length.toLocaleString("de-DE"), TYPISCH: `etwa ${(Math.round(things.usual.length / 50) * 50).toLocaleString("de-DE")}`, DINGESTAND: dated(things.read), GEPARKT: json(join(from, "parked-cars.json")).cars.length.toLocaleString("de-DE"), STAND: new Intl.DateTimeFormat("de-DE", { dateStyle: "long", timeZone: "Europe/Berlin" }).format(new Date()),
   LIVE: asks, DATEN: sources.join("\n"), GEBAEUDE: buildings.join("\n"),
   MELDEN: who.email ? `<h3>Etwas stimmt nicht?</h3><p>Hinweise sind willkommen: ${mail()}</p>` : "",
   KARTE_JS: short(entry), KARTE_CSS: styled("karte"), TEXT_CSS: styled("text"),

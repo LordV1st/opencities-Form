@@ -115,10 +115,16 @@ export function clearing(trees, halls) {
   return Int16Array.from(kept);
 }
 
+/** The roof over any spot of a map, as people see it there. `tiles` are the colors of guessed roofs, if the place's style has them, and `extra` are sections that the map itself doesn't have. */
+function roofsFor(scene, ground, tiles, extra = []) {
+  const { flat, tiled } = tiles ? pitched(scene.buildings, tiles) : { flat: scene.buildings, tiled: [] };
+  // Houses with a guessed roof get numbers of their own here, because the map's own sections may have the same ones.
+  return roofsOf({ buildings: flat, parts: [...(scene.parts ?? []), ...tiled.map((p, i) => p.with(8, 800_000 + i)), ...extra] }, ground);
+}
+
 /** Everything `solar.json` holds besides its sources. `roofed` also has the halls that a contributed model draws, and stays out of the file. */
 export function solarOf({ units, read: { moved = {}, halls = [], areas }, scene, hills = scene.hills, center, tiles, tell = () => {} }) {
-  // Houses with a guessed roof get numbers of their own here, because the map's own sections may have the same ones.
-  const to = flatten(center), ground = groundOf(hills), extra = halls.map((h, i) => { const hall = hallOf(h, i, to); return h.model ? underModel(hall, h, scene.models ?? [], ground) : hall; }), { flat, tiled } = tiles ? pitched(scene.buildings, tiles) : { flat: scene.buildings, tiled: [] }, roof = roofsOf({ buildings: flat, parts: [...(scene.parts ?? []), ...tiled.map((p, i) => p.with(8, 800_000 + i)), ...extra] }, ground), plants = plantsOf(units, areas, moved), place = new Map(plants.map((p, i) => [p.id, i]));
+  const to = flatten(center), ground = groundOf(hills), extra = halls.map((h, i) => { const hall = hallOf(h, i, to); return h.model ? underModel(hall, h, scene.models ?? [], ground) : hall; }), roof = roofsFor(scene, ground, tiles, extra), plants = plantsOf(units, areas, moved), place = new Map(plants.map((p, i) => [p.id, i]));
   const laid = areas.flatMap((a) => {
     const own = a.plants.flatMap((id) => (place.has(id) ? [place.get(id)] : []));
     if (!own.length) { tell(`${a.plants.join(", ")} isn't in the register any more, so its area is left out.`); return []; }
@@ -141,16 +147,27 @@ export function middleOf(i, areas, center) {
   return [center[0] + y / 111320, center[1] + x / (111320 * Math.cos((center[0] * Math.PI) / 180))].map((v) => Number(v.toFixed(6)));
 }
 
+/** The map of a place with the buildings that contributors wrote, its ground, and the colors of guessed roofs, if its style has them. */
+function drawnIn(folder) {
+  const place = read(join(folder, "place.json")), scene = read(join(folder, "scene.json")), shapes = join(folder, "buildings"), buildings = Object.fromEntries((existsSync(shapes) ? readdirSync(shapes).filter((f) => f.endsWith(".json")) : []).map((f) => { const b = read(join(shapes, f)); return [b.id, b]; }));
+  return { center: place.center, scene: applyEdits(scene, { buildings, businesses: [] }, place.center), hills: hillsIn(folder, scene), tiles: STYLES[place.style]?.tiles };
+}
+/** A map as `drawnIn` gives it, and the roof over any spot of it, with the halls of `solar.json`. For whoever lays something else on the roofs. */
+export function drawnRoofs(folder) {
+  const drawn = drawnIn(folder), solar = join(folder, "solar.json");
+  return { ...drawn, roof: roofsFor(drawn.scene, groundOf(drawn.hills), drawn.tiles, existsSync(solar) ? read(solar).halls : []) };
+}
+
 /** Writes `solar.json` for a place in Germany. */
 export async function addSolar(folder, say) {
   const file = join(folder, "place.json"), place = read(file), { center: [lat, lon], reach } = place, from = join(folder, "solar-areas.json");
   if (place.country !== "Germany") throw new Error("This command reads the German register of power plants, so it only works for places there.");
   if (!existsSync(from)) throw new Error("It needs solar-areas.json, with what the aerial photo shows. See \"Solar panels\" in BUILDING.md.");
-  const areas = read(from), shapes = join(folder, "buildings"), buildings = Object.fromEntries((existsSync(shapes) ? readdirSync(shapes).filter((f) => f.endsWith(".json")) : []).map((f) => { const b = read(join(shapes, f)); return [b.id, b]; }));
+  const areas = read(from);
   const high = (reach * 1.05) / METERS, long = high / Math.cos((lat * Math.PI) / 180), between = (name, v, by) => `Koordinate: ${name} (WGS84)~gt~${(v - by).toFixed(4)}~and~Koordinate: ${name} (WGS84)~lt~${(v + by).toFixed(4)}`;
   const units = await ask([SUN, between("Breitengrad", lat, high), between("Längengrad", lon, long)].join("~and~"));
   for (const id of new Set(areas.areas.flatMap((a) => a.plants))) if (!units.some((u) => u.MaStRNummer === id)) units.push(...await ask(`MaStR-Nr. der Einheit~eq~'${id}'`));
-  const scene = read(join(folder, "scene.json")), out = solarOf({ units, read: areas, hills: hillsIn(folder, scene), scene: applyEdits(scene, { buildings, businesses: [] }, place.center), center: place.center, tiles: STYLES[place.style]?.tiles, tell: say }), built = out.plants.filter((p) => p.since).length;
+  const out = solarOf({ units, read: areas, ...drawnIn(folder), tell: say }), built = out.plants.filter((p) => p.since).length;
   const list = (rows) => `[\n${rows.map((r) => `    ${JSON.stringify(r)}`).join(",\n")}\n  ]`;
   writeFileSync(join(folder, "solar.json"), `{\n  "source": ${JSON.stringify(SOLAR_SOURCE.name)},\n  "license": ${JSON.stringify(SOLAR_SOURCE.license)},\n  "read": "${new Date().toISOString().slice(0, 10)}",\n  "photo": ${JSON.stringify(areas.photo)},\n  "plants": ${list(out.plants)},\n  "halls": ${list(out.halls)},\n  "areas": ${list(out.areas)}\n}\n`);
   // The laser scan of the trees is older than some halls.

@@ -44,6 +44,7 @@
   <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6.500 8h11v3.500a5.500 5.500 0 0 1-11 0zM12 17v4"/></symbol>
   <symbol id="i-road" viewBox="0 0 24 24"><path d="M8.500 4L4 20M15.500 4L20 20M12 5v2.500M12 11v2.500M12 17v3"/></symbol>
   <symbol id="i-border" viewBox="0 0 24 24"><path d="M5 8l6-4 7 3 2 7-5 6-8-1-3-5z" stroke-dasharray="3.2 3.2"/></symbol>
+  <symbol id="i-roof" viewBox="0 0 24 24"><path d="M2.500 13.500L9 5.500h12.500l-6.500 8zM6 13.500V20h12v-9.500M9.500 13.500L15.800 5.500M5.700 9.500h12.500"/></symbol>
   <symbol id="i-house" viewBox="0 0 24 24"><path d="M4 11.500L12 4.500l8 7M6 10v9.500h12V10M10 19.500V14h4v5.500"/></symbol>
 </defs></svg>
 
@@ -105,7 +106,7 @@
   <div id="page"></div>
 </section>
 
-<p id="credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap-Mitwirkende</a> · Geobasis NRW<span class="less"> u. a.</span><span class="more"> · LWK NRW · Wald und Holz NRW · Straßen.NRW · BNetzA · DELFI e. V.<!--nur wetter--> · DWD<!--/nur--> · Zensus 2022 · MobiData BW<!--nur a2--> · Autobahn GmbH<!--/nur--> · <a href="https://opencities.dev" target="_blank" rel="noopener">OpenCities</a></span> · <a href="./quellen">Alle Quellen</a> · <a href="./impressum">Impressum</a> · <a href="./datenschutz">Datenschutz</a></p>
+<p id="credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap-Mitwirkende</a> · Geobasis NRW<span class="less"> u. a.</span><span class="more"> · LANUK NRW · LWK NRW · Wald und Holz NRW · Straßen.NRW · BNetzA · DELFI e. V.<!--nur wetter--> · DWD<!--/nur--> · Zensus 2022 · MobiData BW<!--nur a2--> · Autobahn GmbH<!--/nur--> · <a href="https://opencities.dev" target="_blank" rel="noopener">OpenCities</a></span> · <a href="./quellen">Alle Quellen</a> · <a href="./impressum">Impressum</a> · <a href="./datenschutz">Datenschutz</a></p>
 
 <dialog id="help" aria-labelledby="help-h">
   <div class="sheet">
@@ -146,6 +147,10 @@
 </template>
 <template id="about-bus">
     <p>Die Busse und die Züge der Linien RE 6 und RB 69 fahren nach dem Fahrplan von {{FAHRPLANTAG}}, und zwar jeden Tag gleich. Echtzeit, Verspätungen, Ferien und Wochenenden sind nicht enthalten. Nachts zeigt die Karte Fahrten vom Tag. Züge ohne Halt in Oelde fehlen. Für echte Fahrten bitte die <a href="https://www.rvm-online.de/" target="_blank" rel="noopener">Auskunft der RVM</a> oder für Züge die <a href="https://www.bahn.de/" target="_blank" rel="noopener">Auskunft der Bahn</a> nutzen.</p>
+</template>
+<template id="about-dach">
+  <p>Die Zahlen stammen aus dem Solarkataster Nordrhein-Westfalen, Stand {{DACHSTAND}}. Das Land hat dafür jedes Dach mit einem Laser von oben vermessen, bei Oelde im Jahr {{DACHSCAN}}, und Neigung, Richtung, Schatten und Wetter durchgerechnet. Was danach gebaut, umgebaut oder gepflanzt wurde, fehlt. Dabei sind nur Flächen, auf die mindestens ein Modul passt und die höchstens zu einem Fünftel im Schatten liegen. Bei Flachdächern sind die Module nach Süden aufgeständert gerechnet.</p>
+  <p>Hier liegen die Flächen auf den vereinfachten Dächern dieser Karte und passen deshalb nicht überall genau. Das ist keine Beratung. Statik, Zustand des Dachs, Denkmalschutz, Kosten und Anschluss kennt die Rechnung nicht. Ob schon Module auf dem Dach liegen, weiß die Karte nur bei Anlagen ab 30 Kilowatt. Genauer rechnen lässt sich mit dem <a href="https://www.energieatlas.nrw.de/site/karte_solarkataster" target="_blank" rel="noopener">Solarkataster NRW</a>.</p>
 </template>
 <template id="about-felder">
     <p>Die Karte zeigt, was Landwirte für {{FELDERJAHR}} gemeldet haben, wenn sie Förderung beantragen. Flächen ohne Antrag fehlen. In welche Richtung ein Feld bearbeitet wird, ist bei etwa zwei von drei Feldern aus dem amtlichen Luftbild abgelesen, sonst folgen die Reihen der längeren Seite. Farben, Wuchshöhen, Fahrspuren, einzelne Pflanzen, Obstbäume und Strohballen sind typisch für den Monat, aber nicht gemessen. Welche Gerstenfelder im Juli schon abgeerntet sind, ist angenommen. Was wirklich gerade auf dem Feld steht, zeigt die Karte nicht.</p>

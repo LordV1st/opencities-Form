@@ -7,6 +7,9 @@ export const badge = (theme) => { const b = make("i", "", { className: "badge" }
 
 export const number = (n, digits = 0) => n.toLocaleString("de-DE", { maximumFractionDigits: digits });
 export const monthOf = (day) => new Intl.DateTimeFormat("de-DE", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`));
-export const powerOf = (kw) => (kw >= 1000 ? `${number(kw / 1000, 1)} Megawatt` : `${number(kw)} Kilowatt`);
+export const powerOf = (kw, digits = 0) => (kw >= 1000 ? `${number(kw / 1000, 1)} Megawatt` : `${number(kw, digits)} Kilowatt`);
+const POINTS = ["Nord", "Nordost", "Ost", "Südost", "Süd", "Südwest", "West", "Nordwest"];
+/** A direction in degrees as a point of the compass, such as "Südost". */
+export const wayOf = (direction) => POINTS[Math.round(direction / 45) % 8];
 /** A distance the way people say it. */
 export const farOf = (meters) => (meters < 950 ? `${number(Math.max(50, Math.round(meters / 50) * 50))} m` : `${number(meters / 1000, 1)} km`);
