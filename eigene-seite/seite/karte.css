@@ -41,6 +41,12 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 #tools button{display:grid;place-items:center;align-content:center;gap:1px;width:58px;height:52px;padding:0;font-size:12.5px;line-height:1.1;background:var(--brick);box-shadow:var(--shade)}
 #tools button[aria-pressed=true]{background:var(--gold);color:var(--ink)}
 #in,#out{height:46px!important}
+#here{font-size:12px!important}
+#here[data-state=follows]{background:var(--gold);color:var(--ink)}
+#here[data-state=follows] svg{fill:currentColor}
+#here[data-state=free]{background:var(--cream);color:var(--brick)}
+#here[data-state=seeks] svg{animation:seek 1.2s ease-in-out infinite alternate}
+@keyframes seek{to{opacity:.25}}
 #layers{position:absolute;left:10px;top:calc(66px + env(safe-area-inset-top));display:flex;gap:6px;z-index:2}
 #layers button{display:flex;align-items:center;gap:5px;min-height:44px;padding:0 11px 0 8px;font-size:14.5px;background:var(--brick);box-shadow:var(--shade)}
 #layers button[hidden]{display:none}
@@ -105,7 +111,7 @@ dl{margin:0}
 dt{font-weight:600;margin-top:7px}
 dd{margin:0}
 #shut{position:sticky;float:right;top:8px;margin:-8px -10px 0 0;background:var(--cream);color:var(--ink);font-size:26px;padding:0}
-#toast{position:fixed;left:50%;bottom:210px;transform:translateX(-50%);z-index:9;padding:10px 16px;border-radius:22px;background:#2a1310e6;transition:opacity .25s;max-width:90%}
+#toast{position:fixed;left:50%;bottom:210px;transform:translateX(-50%);z-index:9;padding:10px 16px;border-radius:22px;background:#2a1310e6;transition:opacity .25s;width:max-content;max-width:min(90%,420px)}
 #toast:empty{opacity:0}
 
 /* A computer, and a phone held sideways: the list stands beside the map. */
@@ -133,10 +139,12 @@ dd{margin:0}
   #tools{grid-template-columns:repeat(2,auto)}
   #find{width:min(300px,calc(100% - 160px))}
 }
+/* A small phone held upright: the buttons still end above the cards. */
+@media (orientation:portrait) and (max-height:620px){#tools{gap:5px}#tools button{height:44px!important}#tools svg{width:20px;height:20px}}
 /* The help shows only what this device has. */
 @media not all and (any-pointer:coarse){.touch{display:none}}
 @media not all and (any-hover:hover){.mouse{display:none}}
 /* Whoever steers with a mouse has the arrow keys, so the round pad would only be in the way. */
 @media (hover:hover) and (pointer:fine){#pad{display:none!important}.touch{order:2}}
 @media (max-width:360px){#layers{gap:4px}#layers button{padding:0 8px 0 5px;gap:3px;font-size:14px}#bar nav>*{font-size:13px;padding:0 5px}}
-@media (prefers-reduced-motion:reduce){.wheel{animation-duration:4s}#poster,#toast{transition:none}}
+@media (prefers-reduced-motion:reduce){.wheel{animation-duration:4s}#here svg{animation:none!important}#poster,#toast{transition:none}}

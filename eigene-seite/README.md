@@ -43,6 +43,8 @@ Mit der Kommandozeile geht es auch: `npx wrangler pages project create` und dana
 
 Zuletzt geprüft am 27. Dezember 2026 gegen § 5 DDG, § 18 MStV, Art. 13 und 14 DSGVO, § 25 TDDDG und den Vertrag von Cloudflare zur Auftragsverarbeitung (Fassung 6.4).
 
+Der Abschnitt „Standort und Blickrichtung“ im Datenschutzhinweis kam danach dazu und gehört zur nächsten Prüfung.
+
 Impressum und Datenschutzhinweis sind sorgfältig vorbereitete Entwürfe und keine Rechtsberatung. Vor dem Start sollte jemand mit Fachwissen darauf sehen. Betreibt die Stadt die Seite, kommen eine Erklärung zur Barrierefreiheit und die Freigabe durch ihre eigene Datenschutzstelle dazu.
 
 ## Nach einer Änderung an der Karte
@@ -51,7 +53,7 @@ Impressum und Datenschutzhinweis sind sorgfältig vorbereitete Entwürfe und kei
 2. `npm run prepare-data -w site`
 3. Bei neuen Straßen oder Haltestellen: `node eigene-seite/orte.mjs <Kartenauszug>.osm.pbf`. Das schreibt `orte.json`, die Liste für die Suche.
 4. `node eigene-seite/bauen.mjs`
-5. `node eigene-seite/pruefen.mjs handy`, danach dasselbe mit `quer` und `computer`. Der Befehl benutzt die Seite wie ein Besucher, macht Bilder und meldet Fehler, fremde Server, gespeicherte Daten und zu kleine Knöpfe.
+5. `node eigene-seite/pruefen.mjs handy`, danach dasselbe mit `quer`, `computer` und `standort`. Der Befehl benutzt die Seite wie ein Besucher, macht Bilder und meldet Fehler, fremde Server, gespeicherte Daten und zu kleine Knöpfe.
 6. Sieht die Innenstadt anders aus: `node eigene-seite/pruefen.mjs vorschau` und noch einmal bauen. Das erneuert das Bild, das beim Laden und bei geteilten Links erscheint.
 
 ## Was wo steht
@@ -61,6 +63,7 @@ Impressum und Datenschutzhinweis sind sorgfältig vorbereitete Entwürfe und kei
 | `seite/index.html`, `karte.js`, `karte.css` | Die Karte mit Suche, Knöpfen, Hilfe und Spaziergang |
 | `seite/ziele.js` | Die Ziele in der Liste und ihr Blickwinkel |
 | `seite/suche.js` | Wie die Suche Namen vergleicht |
+| `seite/ortung.js` | Liest Standort und Kompass des Handys. Beides bleibt auf dem Gerät |
 | `seite/impressum.html`, `datenschutz.html`, `quellen.html` | Die Texte. Angaben in doppelten Klammern füllt `bauen.mjs` |
 | `figur/` | Die Figur zum Laufen. Sie ist selbst gemacht, weil die Figuren von opencities.dev nicht weiterverwendet werden dürfen |
 
@@ -69,4 +72,6 @@ Impressum und Datenschutzhinweis sind sorgfältig vorbereitete Entwürfe und kei
 - Cloudflare Pages nimmt 25 MiB pro Datei und 1.000 Dateien in einer Zip-Datei, mit Wrangler 20.000. Das Paket hat etwa 890.
 - Cloudflare empfiehlt für neue Seiten inzwischen „Workers Static Assets“. Pages läuft weiter und ist für eine Zip-Datei der einfachere Weg.
 - Die Busse fahren jeden Tag nach demselben Beispieltag. Das steht in der Hilfe, im Impressum und auf jeder Haltestellenkarte.
+- Der Knopf „Standort“ erscheint nur auf Geräten, die man mit dem Finger bedient, und braucht eine Adresse mit `https`. `_headers` erlaubt die Ortung nur der Seite selbst. iPhones fragen zusätzlich nach „Bewegung und Ausrichtung“, sonst dreht sich die Karte nur beim Gehen.
+- Der Kompass zeigt nach magnetisch Nord. `ortung.js` rechnet 3,7 Grad dazu (World Magnetic Model 2025 für Oelde Anfang 2027). Der Wert wächst um etwa 0,15 Grad im Jahr.
 - Lette und Sünninghausen liegen knapp außerhalb der Karte. Die Suche sagt das.
