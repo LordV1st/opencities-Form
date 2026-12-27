@@ -21,10 +21,15 @@ for (const [w, ...l] of scene.roads) for (let i = 0; i + 3 < l.length; i += 2) {
 }
 const streetAt = ({ p, q, c }, t) => { const spot = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t], [s, d] = c.to(spot); return beyond(c, s) < 8 && d > -c.left - 2 && d < c.right + 2 ? c.low(s, d) : survey(...spot); };
 const beside = (x, y, up) => {
-  let best = [Infinity];
-  for (const r of streets) { const [d, t] = segment([x, y], r.p, r.q), off = d - r.half; if (off < best[0]) best = [off, r, t]; }
-  if (best[0] > 14) return up;
-  const [off, r, t] = best, far = hypot(...r.c.to([x, y])), high = streetAt(r, t), room = max(0, off - 2.4) + max(0, far - NEAR + 20) * 0.4;
+  // Where streets meet, their heights run into each other.
+  const close = [];
+  let off = 14, far = 0;
+  for (const r of streets) { const [d, t] = segment([x, y], r.p, r.q); if (d - r.half < off + 5) close.push([d - r.half, r, t]); if (d - r.half < off) { off = d - r.half; far = hypot(...r.c.to([x, y])); } }
+  if (off >= 14) return up;
+  let sum = 0, all = 0;
+  for (const [o, r, t] of close) { const w = Math.exp((off - o) * 1.2); sum += streetAt(r, t) * w; all += w; }
+  // A street isn't quite level, so what the survey says stays where it is only a little off.
+  const high = sum / all, room = 0.15 + max(0, off - 2.4) + max(0, far - NEAR + 20) * 0.4;
   return max(high - room, min(high + room, up));
 };
 const should = (x, y) => {
