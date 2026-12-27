@@ -28,6 +28,7 @@ The map began as a square of 6 km around the market square, and the villages of 
 3. **Run the commands for the rest,** in this order: `road-facts`, `ground --from`, `water`, `fields`, `turbines`, `buses`, `paving`, `solar`. All of them make their file again, and inside the old square it comes out the same.
 
 - **Look at the difference afterwards.** Compare each file with the one from before inside the old square. That showed a zero that had moved by 6 m, and nature reserves that the smaller map file had dropped, because OpenStreetMap stores them as boundaries.
+- **Look at the rim from close by, too.** The state's 3D buildings had come in a newer form that gives each ring its own id, and the builder skipped 500 farms until it could read it. And 2,300 roofs were nearly black, because the photos kept from the smaller map were empty past its edge.
 - **The colors of walls in the rim are typical ones,** because the 3D mesh was read only for the old square.
 - **`oelde-rim.mjs` runs once.** It refuses a map that is already wide.
 
