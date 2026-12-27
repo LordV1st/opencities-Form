@@ -505,11 +505,12 @@ if (what !== "quer") {
     await theme(name);
     await wait(name === "Autobahn A2" ? 1500 : 500);
     for (const [id, done, text] of [["#close", () => matchMedia("(min-width:900px)").matches ? document.querySelector("#title").textContent === "Orte" : document.querySelector("#sheet").hidden, "The × doesn't close"], ["#chips .on button + button", () => !document.querySelector("#chips .on"), "The × beside its name doesn't turn off"]]) {
+      // The sheet comes up from below, which takes a while without a graphics card.
+      await page.evaluate(() => Promise.all(document.querySelector("#sheet").getAnimations().map((a) => a.finished)));
       const spot = await page.evaluate((s) => { const r = document.querySelector(s)?.getBoundingClientRect(); return r?.width ? [r.left + r.width / 2, r.top + r.height / 2] : null; }, id);
       if (!spot) { wrong.push(`${id} is missing for ${name}`); continue; }
       if (what === "computer") await page.mouse.click(...spot); else await page.touchscreen.tap(...spot);
-      await wait(400);
-      expect(await page.evaluate(done), `${text} ${name}`);
+      await page.waitForFunction(done, null, { timeout: 8000 }).catch(() => wrong.push(`${text} ${name}`));
     }
   }
   // The A2 with made-up messages, because mostly nothing is reported so close to Oelde.
