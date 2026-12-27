@@ -13,8 +13,9 @@ These parts of the map are under other terms than the rest of the city data. See
 
 - **Lamps, benches, bins, letter boxes, bollards, signposts, boards, signs and the outlines of parking lots:** [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0, read on December 27, 2026. Signs at roundabouts and zebra crossings follow the rule that every one has them.
 - **Heights of 470 lamps, the lines between parked cars, and the 3,936 cars on parking lots:** measured in the aerial photo of Geobasis NRW, March 2026, Datenlizenz Deutschland Zero 2.0.
+- **The signpost at the exit of the A2, for traffic from the lanes toward Dortmund:** drawn by `site/scripts/art/oelde-wegweiser.mjs`. Its words, boards, mast, guard rail and marker post come from a photo that LordV1st took from the exit in December 2026, which isn't in this repository. Its spot is measured in the aerial photo of Geobasis NRW, March 2026. The back, the depth of the mast and the ends of the guard rail are estimates.
 
-Estimates are the lamps in the list `usual`, the heights of the other lamps, and how everything looks.
+Other estimates are the lamps in the list `usual`, the heights of the other lamps, and how everything looks.
 
 ## The railway
 

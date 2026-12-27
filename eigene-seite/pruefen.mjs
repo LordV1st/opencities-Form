@@ -12,7 +12,7 @@
 //                                           without a graphics card
 //   node eigene-seite/pruefen.mjs vorschau  only takes the picture that waits behind the map and stands on shared links
 //   node eigene-seite/pruefen.mjs blick 51.8279,8.1458,0,260,0.9,5 kreisel    one view, as in a shared link, with a name for the picture
-//   node eigene-seite/pruefen.mjs blick 51.8279,8.1458,0,260,0.9,5 kreisel ohne    the same without the painted streets. With "fuss", someone walks there, with "nacht" it is dark, and "13:10" holds the clock there, for a picture with buses
+//   node eigene-seite/pruefen.mjs blick 51.8279,8.1458,0,260,0.9,5 kreisel ohne    the same without the painted streets. With "fuss", someone walks there and looks along the street, "dreh=90" turns them to the right and "geh=20" lets them walk for 20 seconds, with "nacht" it is dark, and "13:10" holds the clock there, for a picture with buses
 // Pictures land in .cache/eigene-seite/bilder, twice as sharp with SCHARF=2. Without a graphics card, each run takes some minutes.
 import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -132,6 +132,14 @@ if (what === "blick") {
     await press("#go");
     await page.waitForFunction(() => document.body.classList.contains("roams"), null, { timeout: 240_000 });
     await wait(6000);
+    // Each step in its order. Turning is a drag of 200 pixels for each radian, in parts that fit on a phone.
+    for (const [, what, much] of more.map((m) => m.match(/^(dreh|geh)=(-?\d+)$/)).filter(Boolean)) {
+      const { width, height } = page.viewportSize(), far = (much * Math.PI * 200) / 180, parts = Math.ceil(Math.abs(far) / (width * 0.6));
+      if (what === "geh") { await page.keyboard.down("ArrowUp"); await wait(much * 1000); await page.keyboard.up("ArrowUp"); }
+      else for (let i = 0; i < parts; i++) { const x = far / parts / 2; await page.mouse.move(width / 2 - x, height * 0.35); await page.mouse.down(); await page.mouse.move(width / 2 + x, height * 0.35, { steps: 4 }); await page.mouse.up(); }
+      await wait(4000);
+    }
+    await wait(5000);
   }
   await page.screenshot({ path: join(pictures, `${[name, ...more].join("-").replace(":", "")}.png`), timeout: 120_000 });
   // Without the streets, that one file is missing on purpose.
