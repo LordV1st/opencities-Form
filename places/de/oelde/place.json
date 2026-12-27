@@ -247,7 +247,7 @@
       "name": "Geobasis NRW, land register (ALKIS)",
       "license": "Datenlizenz Deutschland Zero 2.0",
       "url": "https://ckan.open.nrw.de/dataset/alkis-nw-grundrissdaten-geo-nrw",
-      "used": "Paths painted into the aerial photos"
+      "used": "Paths painted into the aerial photos, and the edges of streets"
     },
     {
       "name": "DELFI e.V., timetables through gtfs.de",

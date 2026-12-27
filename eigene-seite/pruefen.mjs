@@ -4,6 +4,8 @@
 //   node eigene-seite/pruefen.mjs quer      a phone held sideways
 //   node eigene-seite/pruefen.mjs computer
 //   node eigene-seite/pruefen.mjs vorschau  only takes the picture that waits behind the map and stands on shared links
+//   node eigene-seite/pruefen.mjs blick 51.8279,8.1458,0,260,0.9,5 kreisel    one view, as in a shared link, with a name for the picture
+//   node eigene-seite/pruefen.mjs blick 51.8279,8.1458,0,260,0.9,5 kreisel ohne    the same without the painted streets. With "fuss", someone walks there
 // Pictures land in .cache/eigene-seite/bilder. Without a graphics card, each run takes some minutes.
 import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -13,8 +15,8 @@ import { serve } from "./zeigen.mjs";
 
 const { chromium } = (() => { const need = createRequire(import.meta.url); try { return need("playwright"); } catch { return need("playwright-core"); } })();
 const root = join(dirname(fileURLToPath(import.meta.url)), ".."), pictures = join(root, ".cache/eigene-seite/bilder"), what = process.argv[2] ?? "handy";
-const PORTS = { handy: 4111, quer: 4112, computer: 4113, vorschau: 4114 }, port = PORTS[what], home = `http://localhost:${port}`;
-const SCREENS = { handy: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } } };
+const PORTS = { handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, blick: 0 }, port = PORTS[what] || 4200 + (process.pid % 700), home = `http://localhost:${port}`;
+const SCREENS = { handy: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, blick: { viewport: { width: 1200, height: 750 } } };
 mkdirSync(pictures, { recursive: true });
 const server = await serve(join(root, ".cache/eigene-seite/oelde"), port), wrong = [];
 const browser = await chromium.launch({ ...(process.env.CHANNEL && { channel: process.env.CHANNEL }), args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
@@ -35,6 +37,24 @@ if (what === "vorschau") {
   await wait(15_000);
   mkdirSync(join(root, "eigene-seite/bilder"), { recursive: true });
   await page.screenshot({ path: join(root, "eigene-seite/bilder/vorschau.jpg"), type: "jpeg", quality: 88, timeout: 120_000 });
+  process.exit(0);
+}
+
+if (what === "blick") {
+  const [, , , at, name = "blick", ...more] = process.argv;
+  if (more.includes("ohne")) await page.route("**/paving.json", (r) => r.fulfill({ status: 404 }));
+  await page.goto(`${home}/#blick=${at}`);
+  await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
+  await page.evaluate(() => { for (const id of ["bar", "find", "tools", "low", "hint"]) document.getElementById(id).hidden = true; });
+  // The list of what is still to come is empty at first, and whenever the view has just moved.
+  await page.waitForFunction(() => { const s = window.oelde.groundStatus(); window.calm = s && !s.waiting && s.ready[1] ? (window.calm ?? 0) + 1 : 0; return window.calm > 3; }, null, { timeout: 240_000, polling: 1000 });
+  console.log(await page.evaluate(() => JSON.stringify(window.oelde.groundStatus())));
+  if (more.includes("fuss")) {
+    await press("#go");
+    await page.waitForFunction(() => document.body.classList.contains("roams"), null, { timeout: 240_000 });
+    await wait(6000);
+  }
+  await page.screenshot({ path: join(pictures, `${[name, ...more].join("-")}.png`), timeout: 120_000 });
   process.exit(0);
 }
 
