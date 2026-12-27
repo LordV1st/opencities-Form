@@ -46,10 +46,10 @@ export const bplan = {
     return { ...cardOf({ ...thing, twin: by(thing.plan.twin) }), linked: "Plan und Begründung bei der Stadt", items: others.length ? [{ head: beside.length ? "Hier liegen auch" : "Dazu gehören" }, ...others.map((x) => line(x, visit))] : [] };
   },
   entries: async () => found(await wanted()),
-  /** All of a plan, with a little around it. */
+  /** All of a plan, with a little around it. Its card is tall, so on a phone it stands higher than usual. */
   visit(city, id) {
     const p = by(id), high = globalThis.innerWidth < globalThis.innerHeight;
     if (p.kind !== kind) { kind = p.kind; void lay(city); }
-    return { pose: { at: p.at, facing: 0, distance: Math.max(320, p.across * (high ? 2.3 : 1.7)), rise: 1.05, lift: 5 }, choose: () => city.areas({ choose: areasOf(kind).owners.indexOf(p) }) };
+    return { pose: { at: p.at, facing: 0, distance: Math.max(320, p.across * (high ? 2.6 : 1.7)), rise: 1.05, lift: 5, down: 0.45 }, choose: () => city.areas({ choose: areasOf(kind).owners.indexOf(p) }) };
   },
 };
