@@ -173,8 +173,16 @@ const shine = () => { const [, now] = LIGHTS[light], [, next] = LIGHTS[(light + 
 $("light").onclick = () => { if (!city) return; light = (light + 1) % LIGHTS.length; city.time(LIGHTS[light][0]); shine(); };
 shine();
 
+// The city's border. From close by nobody would see a line, so the view goes up until the whole city is in it.
+const WHOLE = poseOf([51.82, 8.167, 0, 23_000, 1.2, 5]);
+$("border").onclick = () => {
+  const on = !city.border().on;
+  city.border({ on });
+  $("border").setAttribute("aria-pressed", on);
+  if (on && city.gaze().cam.distance < 6000) { clear(); mark(-1); glide(WHOLE); }
+};
+
 // The bus lines.
-$("border").onclick = () => { const on = !city.border().on; city.border({ on }); $("border").setAttribute("aria-pressed", on); };
 $("lines").onclick = () => { lines = !lines; city?.busLines(lines); $("lines").setAttribute("aria-pressed", lines); };
 /** The buttons for what loads a moment after the city. Nobody needs them while roaming. */
 const showLayers = () => { for (const [id, there] of [["fields", fields], ["wind", mills], ["sun", plants], ["lines", buses], ["border", city?.border?.()]]) $(id).hidden = !there || Boolean(me); };

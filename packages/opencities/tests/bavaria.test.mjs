@@ -13,6 +13,11 @@ test("a house gives its height, and the outline of its floor, not of a wall", ()
   assert.ok(Math.abs(b.ring[0][0] - 11.60791593) < 2e-7 && Math.abs(b.ring[0][1] - 48.66950916) < 2e-7, `${b.ring[0]}`);
 });
 
+test("a file that gives each ring its own id is read the same way", () => {
+  // North Rhine-Westphalia has written its files like this since 2026.
+  assert.deepEqual(readHouses(house(11.77).replaceAll("<gml:LinearRing>", '<gml:LinearRing gml:id="r">')), readHouses(house(11.77)));
+});
+
 test("a box finds the files that cover it", () => {
   assert.deepEqual(filesFor([48.684, 11.613, 48.6845, 11.614]), ["692_5394"]);
 });

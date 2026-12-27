@@ -196,7 +196,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   void prefetched?.catch(() => {});
   const place = await placeAsked, files = place.files ?? folder, tiles = STYLES[place.style]?.tiles;
   // The middle of the view stays over ground with houses. Most maps are a square, so their corners can be visited too.
-  const [west, south, east, north] = place.bounds ?? [-place.reach, -place.reach, place.reach, place.reach], widest = Math.max(east - west, north - south) * 0.95;
+  const [west, south, east, north] = place.bounds ?? [-place.reach, -place.reach, place.reach, place.reach], widest = Math.max(east - west, north - south) * (place.bounds ? 1.4 : 0.95);
   const sightsHere = place.kind === "park" ? get<{ sights: Record<string, Sight> }>("sights.json", { sights: {} }).catch(() => ({ sights: {} })) : { sights: {} };
   // Streams and lakes change the ground that everything stands on, so they are read along with it. Without them, the plain blue shapes stay.
   const waterHere = place.water ? Promise.all([get<import("./water.ts").WaterFile>("water.json"), import("./water.ts")]).then(([file, code]) => ({ file, code })).catch(() => null) : null;

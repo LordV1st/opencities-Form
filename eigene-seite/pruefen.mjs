@@ -159,7 +159,7 @@ if (what === "standort") {
   await is("off", "At first");
   await context.grantPermissions(["geolocation"], { origin: home });
   // A phone that has just woken up may be wrong by kilometers, even beyond the edge of the map.
-  await at({ latitude: 51.9, longitude: 8.1437, accuracy: 9000 });
+  await at({ latitude: 51.92, longitude: 8.1437, accuracy: 9000 });
   await press("#here");
   await wait(2500);
   await is("seeks", "After a rough reading from outside the map");

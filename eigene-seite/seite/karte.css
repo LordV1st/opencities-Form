@@ -155,5 +155,5 @@ dd{margin:0}
 @media not all and (any-hover:hover){.mouse{display:none}}
 /* Whoever steers with a mouse has the arrow keys, so the round pad would only be in the way. */
 @media (hover:hover) and (pointer:fine){#pad{display:none!important}.touch{order:2}}
-@media (max-width:360px){#layers{gap:4px}#bar nav>*{font-size:13px;padding:0 5px}}
+@media (max-width:360px){#layers{gap:4px}#layers button{font-size:12px;letter-spacing:-.01em}#bar nav>*{font-size:13px;padding:0 5px}}
 @media (prefers-reduced-motion:reduce){.wheel{animation-duration:4s}#here svg{animation:none!important}#poster,#toast{transition:none}}
