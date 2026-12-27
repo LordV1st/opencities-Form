@@ -28,7 +28,7 @@ function overberg(Y, light) {
   Y.tower(-12.6, -41, 8, { floor: 1.5, tall: 3.3, roof: dull("#7a5a42"), open: [0, 2], ladder: 1 }); Y.tower(-7.4, -40.2, 8, { floor: 1.5, open: [0, 2, 3] }); Y.planks([-11.8, -40.9, 1.5], [-8.2, -40.3, 1.5], { sag: -0.35 }); Y.slide(-7.3, -41, -82, { tall: 1.5, long: 3 }); Y.slide(-13.4, -41.1, 188, { tall: 1.5, long: 2.9 });
   Y.beam([-4.4, -39.6], [-1.8, -42], { tall: 0.5 }); Y.beam([-1.8, -42], [0.8, -40.6], { tall: 0.4 }); for (const [x, y] of [[1.6, -39.4], [2.2, -40.6], [2.6, -41.9], [3, -43.2]]) Y.stump(LOOK.timber, x, y, 0.2, 0.35);
   // Seats: three steps of stone in a ring on wood chips, blocks around the round place in the north, and low walls around the table in the east.
-  Y.area(LOOK.chips, disc(24.8, 8.8, 6.5, 26), 0.035); Y.tiers(LOOK.pale, 23.9, 7, [1, 1.55, 2.1], { tall: 0.3, wide: 0.53, from: 100, to: 440, long: 1 }); Y.area(LOOK.slabs, disc(23.9, 7, 1, 12), 0.05);
+  Y.area(LOOK.chips, disc(24.8, 8.8, 6.5, 26), 0.05); Y.tiers(LOOK.pale, 23.9, 7, [1, 1.55, 2.1], { tall: 0.3, wide: 0.53, from: 100, to: 440, long: 1 }); Y.area(LOOK.slabs, disc(23.9, 7, 1, 12), 0.075);
   for (const [a, b, n] of [[105, 250, 8], [-45, 45, 6]]) for (let i = 0; i < n; i++) { const t = a + ((b - a) * i) / (n - 1), [x, y] = disc(19.6, 26.2, 3.3, 1, t)[0]; Y.block(LOOK.pale, x, y, 0.45, 0.62, 0.45, t); }
   for (const [a, b] of [[108, 252], [-72, 72]]) Y.row(LOOK.pale, arc(38.6, -9.2, 3.9, a, b, 14), 0.4, 0.45, { long: 1.5 }); Y.pingpong(38.6, -9.2, 90); Y.area(LOOK.sand, disc(38.6, -9.2, 3.6, 20), 0.03);
   // Streets for practising, painted on the asphalt.
@@ -51,7 +51,7 @@ function gesamtschule(Y, light) {
   Y.bands([[-20.2, -17.4], [-20.2, 26.2], [-25.9, 26.2], [-25.9, -5.4], [-29.8, -9], [-28, -16]], 90);
   Y.row(LOOK.curb, [[-59, 26.2], [-20.2, 26.2]], 0.25, 0.03); Y.row(LOOK.curb, [[-26, -5], [-26, 26.2]], 0.2, 0.03);
   for (const l of [[[-57, 35], [-25, 35]], [[-57, 44], [-30, 44]], [[-45, 35.6], [-45, 46]], [[-57, 29], [-26, 29]], [[-37.4, 12], [-37.4, 19]], [[-57, 19.8], [-27, 19.8]], [[-43.4, 19.8], [-43.4, 26]]]) Y.stripe(LOOK.line, l, 0.08);
-  for (const [x, y] of [[-47, 13.5], [-48.8, 11.5], [-34.2, 14.2], [-36.6, 12], [-31.6, 12], [-34.2, 10]]) { Y.area(LOOK.soil, disc(x, y, 0.5, 12), 0.035); Y.ringed([1, "#8a5a4c"], x, y, 0.55, 0.14, 0.05, 14); }
+  for (const [x, y] of [[-47, 13.5], [-48.8, 11.5], [-34.2, 14.2], [-36.6, 12], [-31.6, 12], [-34.2, 10]]) { Y.area(LOOK.soil, disc(x, y, 0.5, 12), 0.06); Y.ringed([1, "#8a5a4c"], x, y, 0.55, 0.14, 0.05, 14); }
   // Two flights of steps up to the forecourt, the walls beside them, and the beds with their hedges.
   Y.stairs(LOOK.gray, [-43.2, 4.9], [-48.6, 7.7], 2.1, 0.05, 1.25, { rail: [0, 6] }); Y.stairs(LOOK.gray, [-45.9, -0.9], [-50.9, 1.7], 1.7, 1.3, 2.15, { rail: [0, 5.6] });
   Y.retain(LOOK.gray, [[-59.4, 13.4], [-51, 9]], 0.25, 1.1); Y.fence([[-59.4, 13.2], [-51, 8.8]], { high: 1.1, color: "#4a5054" });
@@ -71,7 +71,7 @@ function schweitzer(Y, light) {
   Y.sail([[-12.6, 42, 2.7], [-6.8, 41.8, 2.4], [-6.6, 37.4, 2.7], [-12.2, 36.8, 2.4]], "#dd6a35", { sag: 0.2 });
   Y.hut(-55.8, 15.8, 38, 5.4, 2.7, { tall: 2.2, top: 2.45, wall: LOOK.wood, roof: dull("#b9bab4") });
   if (light) return;
-  Y.area(LOOK.asphalt, [[-45, 12.6], [-44.6, 6], [-41, 1], [-36, -2.4], [-20, -4.5], [5, -5.6], [9, -6.2], [11, -9.8], [13.2, -11], [17, -11], [16.4, -7.8], [14.2, 11], [4.6, 10.2], [-37, 9.8]], 0.02); Y.area(LOOK.slabs, [[-36.6, -2.6], [-33.2, -3.4], [-39.4, -35], [-42.6, -34.4]], 0.03); Y.area(LOOK.asphalt, [[-10.2, -34.4], [-8, -19.4], [8.8, -19.2], [9.4, -34.6]], 0.02);
+  Y.area(LOOK.asphalt, [[-45, 12.6], [-44.6, 6], [-41, 1], [-36, -2.4], [-20, -4.5], [5, -5.6], [9, -6.2], [11, -9.8], [13.2, -11], [17, -11], [16.4, -7.8], [14.2, 11], [4.6, 10.2], [-37, 9.8]], 0.02); Y.area(LOOK.slabs, [[-36.6, -2.6], [-33.2, -3.4], [-39.4, -35], [-42.6, -34.4]], 0.045); Y.area(LOOK.asphalt, [[-10.2, -34.4], [-8, -19.4], [8.8, -19.2], [9.4, -34.6]], 0.02);
   // Games painted on the asphalt: fields to hop through, boxes with a cross, and two rings of dots.
   const C = [dull("#ecebe4"), dull("#e2d9b8")], frame = (c, q, u0, v0, u1, v1) => Y.stripe(c, [[u0, v0], [u1, v0], [u1, v1], [u0, v1], [u0, v0]].map((p) => q(p)), 0.09);
   const grid = (x, y, c) => { const q = turned(x, y, 0); for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) frame(c, q, (i - 1.5) * 0.7, (j - 1) * 0.62, (i - 0.5) * 0.7, j * 0.62); };
@@ -85,7 +85,7 @@ function schweitzer(Y, light) {
   // A pipe to crawl through between boulders, a small tower with a ladder, seats of stone and a log.
   Y.tunnel(-50.8, -2.8, 15, 6.6, 1.05); for (const [i, [x, y]] of [[-54.6, -5.2], [-53.8, -1.9], [-51.6, -0.6], [-48.4, -0.4], [-46.4, -1.2], [-47.6, -3.8], [-50, -5], [-52.2, -5.8]].entries()) Y.boulder(LOOK.pale, x, y, 0.5, 0.45, i);
   Y.tower(-48.8, -13.6, 0, { floor: 1.2, tall: 2.9, roof: dull("#d9d9d2"), open: [1], ladder: 1 }); Y.slide(-48.8, -14.2, -80, { tall: 1.2, long: 2.4 }); Y.area(LOOK.chips, disc(-48.8, -13.8, 2.6, 16), 0.03);
-  for (const [x, y] of [[4.4, -9.3], [8.4, -12.5]]) { Y.area(LOOK.slabs, disc(x, y, 1.5, 16), 0.03); for (const [i, p] of disc(x, y, 1.1, 6, 20).entries()) Y.boulder(LOOK.pale, ...p, 0.27, 0.42, i); }
+  for (const [x, y] of [[4.4, -9.3], [8.4, -12.5]]) { Y.area(LOOK.slabs, disc(x, y, 1.5, 16), 0.05); for (const [i, p] of disc(x, y, 1.1, 6, 20).entries()) Y.boulder(LOOK.pale, ...p, 0.27, 0.42, i); }
   Y.rod(LOOK.timber, [[1.6, -14.9, 0.22], [5.3, -15.9, 0.24]], 0.22, { sides: 9, size: 1.3, end: dull("#cdab7f") });
   // The sand behind the house, and the bed of the school's garden.
   Y.pit(LOOK.sand, [[-22.4, 41.6], [-19, 43.4], [-12.8, 45.6], [-3, 44], [-4, 37], [-11, 33.8], [-15, 31.8], [-19.6, 32.4], [-22.4, 35]], { edge: LOOK.timber, wide: 0.18, tall: 0.15 }); Y.stump(LOOK.timber, -16, 40); Y.stump(LOOK.timber, -17, 38.8, 0.2, 0.3); Y.hut(-18.4, 37, 20, 1.6, 1.4, { tall: 1.2, top: 1.7 });
@@ -133,7 +133,7 @@ function ketteler(Y, light) {
   Y.area(LOOK.wood, rect(23.3, 6, 33.6, 10.2), 0.06); Y.area(LOOK.setts, rect(23, -1.6, 33.8, 6), 0.03); Y.area(LOOK.soil, rect(22.8, -8.8, 33.8, -1.6), 0.03); Y.block(LOOK.pale, 28.1, -5.2, 1.7, 1.7, 0.5); Y.shrubs(rect(23, -8.6, 26.4, -2), { tall: 0.6, many: 8, k: 21 }); Y.shrubs(rect(30.4, -8.4, 33.4, -2.2), { tall: 0.7, many: 7, k: 22, bed: false }); Y.pole(LOOK.steel, 26.2, 4.4, 2.4, 0.03); Y.sail([[25.4, 3.6, 2.2], [27, 3.6, 2.2], [27, 5.2, 2.2], [25.4, 5.2, 2.2]], "#d9d5c8", { poles: null, sag: -0.35 }); Y.picnic(26.2, 1.6, 0); Y.bench(31.6, 3, 90);
   // Raised beds in the north, and the sign and the bicycles at the way in from the south.
   for (const r of [rect(11.4, 20.9, 12.3, 24.9), rect(15.6, 21, 18.2, 22.8)]) { Y.row(LOOK.timber, r, 0.1, 0.5, { closed: true }); Y.shrubs(r, { tall: 0.55, many: 5, k: 23 }); }
-  Y.area(LOOK.slabs, [[16.2, -31], [22.2, -31], [21.6, -26], [16.4, -26]], 0.03); Y.racks(19.2, -34, 0, 5, { step: 0.8 }); Y.area(LOOK.pale, rect(10.8, -31.6, 14.6, -30), 0.04); Y.sign(LOOK.ketteler, [11.2, -30.8], [14.2, -30.8], 0.9, 0.75);
+  Y.area(LOOK.slabs, [[16.2, -31], [22.2, -31], [21.6, -26], [16.4, -26]], 0.045); Y.racks(19.2, -34, 0, 5, { step: 0.8 }); Y.area(LOOK.pale, rect(10.8, -31.6, 14.6, -30), 0.04); Y.sign(LOOK.ketteler, [11.2, -30.8], [14.2, -30.8], 0.9, 0.75);
   for (const [x, y, t] of [[-21.4, 10.6, 180], [-6, 11, 180], [3.4, -8, 90], [-26.2, -10, 90]]) Y.bench(x, y, t); Y.bin(5, 9.6); Y.fence([[-24.8, -31.8], [-24.8, -8]], { high: 1.2 });
 }
 
@@ -142,8 +142,8 @@ function stein(Y, light) {
   if (light) return;
   Y.area(LOOK.asphalt, [[-46.2, 5.4], [-10.9, 5.4], [-10.9, 0.5], [-12.6, -2], [-12.6, -38], [-41, -38], [-41.8, -22], [-42.8, -20.2], [-42.8, -14.8], [-42.3, -10.6], [-42.6, 0], [-46.2, 1]], 0.02);
   // Two rings of stone around the tree, with a gap to walk in, on red paving.
-  Y.area(LOOK.red, disc(-20.9, -6, 6.4, 28), 0.035); Y.area(LOOK.soil, disc(-20.9, -6, 3.6, 20), 0.05); Y.tiers(LOOK.pale, -20.9, -6, [3.7, 4.3], { tall: 0.3, wide: 0.55, from: 190, to: 430 }); Y.tiers(LOOK.pale, -20.9, -6, [3.7], { tall: 0.3, wide: 0.5, from: 80, to: 180 });
-  for (const [x, y] of [[-11.7, -6.3], [-11.8, -17.6]]) Y.pingpong(x, y, 90, LOOK.green); for (const [x, y] of [[-34.4, -11.6], [-34.7, -23.7], [-20.3, -17.9]]) { Y.area(LOOK.slabs, rect(x - 2, y - 2, x + 2, y + 2), 0.03); Y.treeSpot(x, y, 1.6); }
+  Y.area(LOOK.red, disc(-20.9, -6, 6.4, 28), 0.05); Y.area(LOOK.soil, disc(-20.9, -6, 3.6, 20), 0.075); Y.tiers(LOOK.pale, -20.9, -6, [3.7, 4.3], { tall: 0.3, wide: 0.55, from: 190, to: 430 }); Y.tiers(LOOK.pale, -20.9, -6, [3.7], { tall: 0.3, wide: 0.5, from: 80, to: 180 });
+  for (const [x, y] of [[-11.7, -6.3], [-11.8, -17.6]]) Y.pingpong(x, y, 90, LOOK.green); for (const [x, y] of [[-34.4, -11.6], [-34.7, -23.7], [-20.3, -17.9]]) { Y.area(LOOK.slabs, rect(x - 2, y - 2, x + 2, y + 2), 0.045); Y.treeSpot(x, y, 1.6); }
   // The planted edge in the west: a curved wall of rough stone, stumps and logs to balance on.
   const wall = [[-42.9, -14.8], [-44.6, -16], [-45.1, -17.6], [-44.3, -19.6], [-42.9, -20.3]]; wall.slice(1).forEach((b, i) => { const a = wall[i], n = Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.6); for (let k = 0; k < n; k++) { const t = (k + 0.5) / n; Y.block([1, ["#b9b1a0", "#a99f8c", "#c4bcab"][(i + k) % 3]], a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, 0.58, 0.45, 0.42 + (k % 2) * 0.06, (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / PI); } }); Y.boulder(LOOK.pale, -42.6, -17.7, 0.55, 0.5);
   Y.shrubs([[-46, -4], [-43.4, -4], [-42.9, -14], [-46, -14]], { tall: 0.9, many: 13, k: 31 }); Y.shrubs([[-46, -20.6], [-43, -21], [-42.4, -36], [-46, -36]], { tall: 0.9, many: 16, k: 32 }); for (const [a, b] of [[[-42.2, -23], [-41.6, -26.4]], [[-41.5, -27], [-41.3, -30.4]]]) Y.beam(a, b, { tall: 0.4 }); for (const [x, y] of [[-39.6, -31], [-38.8, -31.8], [-37.8, -32.2], [-36.8, -32], [-36, -31.2]]) Y.stump(LOOK.timber, x, y, 0.24, 0.4);

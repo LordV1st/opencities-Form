@@ -60,7 +60,7 @@ export function yard(site, m) {
     /** A dashed ring, as in painted games. */
     dots: (look, x, y, r, n, size = 0.22, lift = 0.055) => { for (const p of disc(x, y, r, n)) Y.area(look, disc(...p, size, 7), lift); },
     /** Sand or wood chips in a low edge. */
-    pit: (look, ring, { edge = LOOK.dark, wide = 0.12, tall = 0.1 } = {}) => { Y.area(look, ring, 0.035); if (edge) row(edge, ring, wide, tall, { closed: true }); },
+    pit: (look, ring, { edge = LOOK.dark, wide = 0.12, tall = 0.1 } = {}) => { Y.area(look, ring, 0.055); if (edge) row(edge, ring, wide, tall, { closed: true }); },
     /** Paving in light and dark bands across the way `turn`. */
     bands: (ring, turn, { step = 0.9, light = [STONE, "#c4c2ba"], dark = LOOK.slabs, lift = 0.025 } = {}) => { Y.area(dark, ring, lift); const q = turned(0, 0, turn), back = turned(0, 0, -turn), r = ring.map(back), us = r.map((p) => p[0]); for (let u = ceil(min(...us) / step) * step; u < max(...us); u += step) { const clip = clipped(clipped(r, (p) => p[0] - u), (p) => u + step / 2 - p[0]); if (clip.length > 2) Y.area(light, clip.map(q), lift + 0.012); } },
     /** A pencil as tall as a person and more. */
@@ -158,7 +158,7 @@ export function yard(site, m) {
     hut: (x, y, turn, w, d, { tall = 1.5, top = tall + 0.6, wall = LOOK.wood, roof = [DULL, "#7c4a3c"], door = true, eaves = 0.2 } = {}) => { const q = turned(x, y, turn), [a, b] = [w / 2, d / 2], h = high([x, y]), A = (u, v, z) => [...flat(q([u, v])), h + z], inner = A(0, 0, tall / 2); box(wall, q, [-a, -b, -0.2], [a, b, tall]); for (const u of [-a, a]) m.tri(wall, [A(u, -b, tall), A(u, b, tall), A(u, 0, top)], { out: inner }); const drop = (top - tall) / b; for (const s of [-1, 1]) { m.quad(roof, [A(-a - eaves, 0, top + 0.03), A(a + eaves, 0, top + 0.03), A(a + eaves, s * (b + eaves), tall - eaves * drop + 0.03), A(-a - eaves, s * (b + eaves), tall - eaves * drop + 0.03)]); m.quad(roof, [A(-a - eaves, 0, top - 0.02), A(a + eaves, 0, top - 0.02), A(a + eaves, s * (b + eaves), tall - eaves * drop - 0.02), A(-a - eaves, s * (b + eaves), tall - eaves * drop - 0.02)], { out: A(0, 0, 90) }); } if (door) box([DULL, "#3f3a35"], q, [-0.4, b, 0], [0.4, b + 0.02, min(1.95, tall - 0.12)]); },
     bin: (x, y, look = LOOK.green) => rod(look, [[x, y, -0.05], [x, y, 0.9]], 0.2, { sides: 9 }),
     /** A square of soil around a tree in a paved yard. */
-    treeSpot: (x, y, size = 1.6, turn = 0, edge = LOOK.curb) => { const q = turned(x, y, turn), e = size / 2, ring = [[-e, -e], [e, -e], [e, e], [-e, e]].map(q); Y.area(LOOK.soil, ring, 0.035); row(edge, ring, 0.1, 0.08, { closed: true }); },
+    treeSpot: (x, y, size = 1.6, turn = 0, edge = LOOK.curb) => { const q = turned(x, y, turn), e = size / 2, ring = [[-e, -e], [e, -e], [e, e], [-e, e]].map(q); Y.area(LOOK.soil, ring, 0.07); row(edge, ring, 0.1, 0.1, { closed: true }); },
     /** Squares to hop through, painted on the ground. */
     hops: (x, y, turn, colors, size = 0.5) => { const q = turned(x, y, turn); [[0, 0], [1, 0], [2, 0], [3, -0.5], [3, 0.5], [4, 0], [5, -0.5], [5, 0.5], [6, 0]].forEach(([u, v], i) => Y.area([DULL, colors[i % colors.length]], [[u - 0.44, v - 0.44], [u + 0.44, v - 0.44], [u + 0.44, v + 0.44], [u - 0.44, v + 0.44]].map((c) => q(c.map((k) => k * size))), 0.055)); },
     /** A sign between two posts. `a` and `b` are its left and right ends, seen from the front. */
