@@ -8,6 +8,7 @@
 // opencities buses [folder]               read its bus stops, lines and timetable
 // opencities fields [folder]             read what grows on its fields
 // opencities turbines [folder]           read its wind turbines, built and planned
+// opencities woods [folder]              read which kinds of trees grow in its woods
 // opencities solar [folder]              lay its solar panels on roofs and fields
 // opencities traffic [folder]            lay public traffic counts on its streets
 // opencities charging [folder]           read its charging stations
@@ -57,6 +58,8 @@ const HELP = `OpenCities: build our cities in 3D, together.
       --extract city.osm.pbf              A downloaded map file, which it always needs
   opencities fields places/de/oelde      Read its fields and what grows on them this year. Only in North Rhine-Westphalia so far
   opencities turbines places/de/oelde    Read its wind turbines, built and planned. Only in Germany so far
+  opencities woods places/de/oelde       Give the trees in its woods their kind. Only in North Rhine-Westphalia so far
+      --from folder                       The state's photos, as for "ground", which say whether pines and spruces still stand
   opencities solar places/de/oelde       Lay its solar panels on roofs and fields. Only in Germany so far
   opencities traffic places/de/oelde     Lay the counts of its traffic-counts.json on its streets
   opencities charging places/de/oelde    Read its charging stations. Only in Germany so far
@@ -276,6 +279,7 @@ try {
   else if (command === "water" && target) await (await import("../src/builder/water.mjs")).addWater(target.replace(/\/$/, ""), say, { extract: values.extract });
   else if (command === "fields" && target) await (await import("../src/builder/fields.mjs")).addFields(target.replace(/\/$/, ""), say);
   else if (command === "things" && target) await (await import("../src/builder/street-things.mjs")).addStreetThings(target.replace(/\/$/, ""), say, { extract: values.extract });
+  else if (command === "woods" && target) await (await import("../src/builder/woods.mjs")).addWoods(target.replace(/\/$/, ""), say, { from: values.from });
   else if (command === "turbines" && target) await (await import("../src/builder/turbines.mjs")).addTurbines(target.replace(/\/$/, ""), say);
   else if (command === "solar" && target) await (await import("../src/builder/solar.mjs")).addSolar(target.replace(/\/$/, ""), say);
   else if (command === "traffic" && target) (await import("../src/builder/traffic.mjs")).addTraffic(target.replace(/\/$/, ""), say);

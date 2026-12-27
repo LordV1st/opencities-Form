@@ -6,7 +6,7 @@ from mathutils import Matrix
 from scipy import ndimage
 
 # How many cards of leaves, and how wide one is. A bough fills a little less than its card, so no leaf is cut off.
-CARDS={"oak":(1150,.130),"lime":(1050,.117),"maple":(1050,.126),"young":(420,.190),"spruce":(1000,.100),"pine":(720,.108)}
+CARDS={"oak":(1150,.130),"lime":(1050,.117),"maple":(1050,.126),"young":(420,.190),"beech":(1100,.120),"birch":(900,.092),"alder":(950,.100),"poplar":(1050,.092),"spruce":(1000,.100),"pine":(720,.108)}
 SIDE=256; name=sys.argv[1]; many,size=CARDS[name]; p=grow.ART[name]; needles='needles' in p
 bpy.ops.wm.read_factory_settings(use_empty=True); s=bpy.context.scene
 N,par,rad,load,kids,r=grow.skeleton(p); foot=p.get('foot',.05); twigs=grow.twig_meshes(name,p,r); r=np.random.default_rng(p['seed']*7+1)

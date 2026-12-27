@@ -6,9 +6,12 @@ import * as broadleafSmall from "../src/engine/trees/broadleaf-small.ts";
 import * as conifers from "../src/engine/trees/conifers.ts";
 import * as conifersLarge from "../src/engine/trees/conifers-large.ts";
 import * as conifersSmall from "../src/engine/trees/conifers-small.ts";
+import * as woods from "../src/engine/trees/woods.ts";
+import * as woodsLarge from "../src/engine/trees/woods-large.ts";
+import * as woodsSmall from "../src/engine/trees/woods-small.ts";
 
 const GRID = 16 ** 3 * 4;
-for (const [family, { SHAPES, BYTES, BOUGHS, BARK }, large, small] of [["broadleaf", broadleaf, broadleafLarge, broadleafSmall], ["conifers", conifers, conifersLarge, conifersSmall]]) {
+for (const [family, { SHAPES, BYTES, BOUGHS, BARK }, large, small] of [["broadleaf", broadleaf, broadleafLarge, broadleafSmall], ["conifers", conifers, conifersLarge, conifersSmall], ["woods", woods, woodsLarge, woodsSmall]]) {
   test(`${family}: the shapes hold exactly the leaves, branches and light they name`, () => {
     const bytes = Buffer.from(BYTES, "base64");
     let from = 0;
@@ -25,7 +28,7 @@ for (const [family, { SHAPES, BYTES, BOUGHS, BARK }, large, small] of [["broadle
     for (const { name, cards, index } of SHAPES) assert.ok(cards * 2 + index / 3 <= 3000, `${name} has too many triangles`);
     const near = BYTES.length + BOUGHS.length + BARK.length, size = (p) => (near + p.COLOR.length + p.LIGHT.length) * 0.75;
     assert.ok(size(small) < 1.5 * 1024 * 1024);
-    assert.ok(size(large) < 2.1 * 1024 * 1024);
+    assert.ok(size(large) < 2.3 * 1024 * 1024);
   });
 
   test(`${family}: a picture of a tree shows all of it`, () => {

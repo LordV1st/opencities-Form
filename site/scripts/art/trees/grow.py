@@ -14,6 +14,11 @@ ART = {
  'lime':   dict(leaf='009', foot=.14, wide=.335, belly=.36, leaf_len=.0110, trunk=.022, up=.22, lump=.22, clump=.105, clouds=50, tint=(.52,.74,.90), bark=(.125,.113,.100), seed=8),
  'maple':  dict(leaf='010', foot=.19, wide=.385, belly=.47, leaf_len=.0130, trunk=.021, up=.14, lump=.26, clump=.115, clouds=44, tint=(.70,.68,1.05), bark=(.140,.126,.110), seed=14),
  'young':  dict(leaf='001', foot=.26, wide=.32, belly=.42, leaf_len=.024, trunk=.014, up=.20, lump=.26, clump=.125, clouds=22, tint=(.9,1.0,.78), bark=(.160,.145,.125), seed=31, points=1400, twig=.08),
+ # Trees of a wood in Westphalia. Between others they grow tall and narrow, and their lowest branches die.
+ 'beech':  dict(leaf='024', foot=.27, wide=.35, belly=.50, leaf_len=.0108, trunk=.023, up=.14, lump=.24, clump=.112, clouds=54, tint=(.78,.92,.86), bark=(.190,.195,.168), seed=5),
+ 'birch':  dict(leaf='014', foot=.27, wide=.225, belly=.40, leaf_len=.0090, trunk=.0125, up=.16, lump=.40, clump=.078, clouds=40, tint=(.66,.74,.56), bark=(.42,.45,.40), seed=22, points=3200),
+ 'alder':  dict(leaf='001', foot=.20, wide=.245, belly=.36, leaf_len=.0098, trunk=.0165, up=.10, lump=.26, clump=.090, clouds=46, tint=(.60,.98,.44), bark=(.080,.078,.066), seed=12, points=3600),
+ 'poplar': dict(leaf='004', foot=.24, wide=.225, belly=.52, leaf_len=.0085, trunk=.0185, up=.32, lump=.30, clump=.080, clouds=60, tint=(1.95,1.75,3.6), bark=(.150,.150,.122), seed=17),
  # Needles instead of leaves. A spruce grows in whorls around one straight trunk, a pine like a broadleaf tree with a bare trunk.
  'spruce': dict(needles=(.0085,.0007,46), wide=.19, trunk=.016, tint=(.030,.052,.026), bark=(.115,.085,.066), seed=41, twig=.036),
  'pine':   dict(needles=(.0150,.0007,64), foot=.50, wide=.23, belly=.42, trunk=.017, up=.10, lump=.42, clump=.088, clouds=26, tint=(.040,.066,.040), bark=(.150,.092,.062), seed=57, points=2600, twig=.034),
