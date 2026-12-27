@@ -377,7 +377,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   glow.renderOrder = 22;
   glow.visible = false;
   city.scene.add(glow);
-  type Tag = { node: HTMLElement; at: THREE.Vector3; /** A stop on the tour, by its number. */ pin?: string; /** The moving ring around the stop someone is on the way to. */ ring?: Animation; /** A peak or a waterfall, named from this many meters away unless a hill is in front. */ from?: number; fame?: number; /** The page behind it. */ sight?: string; /** Down in a valley or on a slope, not up on a summit. */ low?: boolean };
+  type Tag = { node: HTMLElement; at: THREE.Vector3; /** A stop on the tour, by its number. */ pin?: string; /** The moving ring around the stop someone is on the way to. */ ring?: Animation; /** A peak or a waterfall, named from this many meters away unless a hill is in front. */ from?: number; fame?: number; /** The page behind it. */ sight?: string; /** Down in a valley or on a slope, not up on a summit. */ low?: boolean; /** A part of the city, named only while the view is farther away than so many meters. */ over?: number };
   let pointed: Tag | null = null;
   const tags: Tag[] = [], tagAt = (text: string, at: THREE.Vector3, color: string, tap?: () => void) => {
     const node = document.createElement(tap ? "button" : "span");
@@ -787,7 +787,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       const across = (v.x * 0.5 + 0.5) * width, above = (-v.y * 0.5 + 0.5) * height, w = t.node.offsetWidth;
       // From the street, or beside a tower, the top is out of view, so a pin waits at the edge, below the buttons and the small map.
       const x = t.pin && across > 0 && across < width ? Math.min(width - w / 2 - 8, Math.max(w / 2 + 8, across)) : across, y = t.pin ? Math.max(above, !person ? 80 : width < 1024 ? 240 : 150) : above;
-      const show = !(t.pin && t.pin === hidden) && !(t.sight && pins.has(t.sight) && t !== lit) && v.z < 1 && x > 0 && x < width && y > 30 && y < height && (t === chosen || t === lit || t.pin !== undefined || (t.from ? camera.position.distanceTo(t.at) < t.from : cam.distance < 1400)) && !used.some(([a, b, c]) => Math.abs(a - x) < (c + w) / 2 + 6 && Math.abs(b - y) < 34) && (!t.from || t === lit || (named < (width < 640 ? 4 : 8) && inView(t.at, t.low)));
+      const show = !(t.pin && t.pin === hidden) && !(t.sight && pins.has(t.sight) && t !== lit) && v.z < 1 && x > 0 && x < width && y > 30 && y < height && (t === chosen || t === lit || t.pin !== undefined || (t.over ? !person && cam.distance > t.over : t.from ? camera.position.distanceTo(t.at) < t.from : cam.distance < 1400)) && !used.some(([a, b, c]) => Math.abs(a - x) < (c + w) / 2 + 6 && Math.abs(b - y) < 34) && (!t.from || t === lit || (named < (width < 640 ? 4 : 8) && inView(t.at, t.low)));
       t.node.style.visibility = show ? "visible" : "hidden";
       if (!show) continue;
       if (t.from) named++;
@@ -1488,6 +1488,17 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       if (gone()) return;
       if (pointed) { pointed.node.remove(); tags.splice(tags.indexOf(pointed), 1); pointed = null; }
       if (at) { const [x, y] = flat(at); pointed = tagAt(text, new THREE.Vector3(x / 2, groundAt(x / 2, -y / 2) + 8, -y / 2), "#f5c044"); }
+      wake();
+    },
+    /** Names the parts of a city, such as its villages, on a view from far away. Each shows while the view is farther away than `over` meters. A new list takes the place of the last one. */
+    names(list: { name: string; at: [lat: number, lon: number]; over?: number; /** The main one, in larger letters. */ main?: boolean }[]) {
+      if (gone()) return;
+      for (const t of tags.filter((t) => t.over)) { t.node.remove(); tags.splice(tags.indexOf(t), 1); }
+      for (const { name, at, over = 3500, main } of list) {
+        const [x, z] = spotOf(at), tag: Tag = tagAt(name, new THREE.Vector3(x, groundAt(x, z) + 30, z), "none");
+        Object.assign(tag.node.style, { color: "#fff", padding: "0 4px", boxShadow: "none", font: `700 ${main ? 21 : 17}px/1.3 system-ui,sans-serif`, letterSpacing: ".02em", textShadow: "0 0 3px #000,0 1px 4px rgba(0,0,0,.9),0 0 12px rgba(0,0,0,.6)" });
+        tag.over = over;
+      }
       wake();
     },
     /** Marks where the person with the phone is, which way they look and how sure that is. With `follow`, the view stays with them and turns so that they look up the screen. Without a spot, the mark goes away. */

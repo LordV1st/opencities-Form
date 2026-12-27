@@ -207,7 +207,7 @@ What we have learned so far about building cities, towns and national parks, and
 
 ### Real wall colors
 
-Open building models have no wall colors, so the viewer picks a likely one. Where a state publishes a textured 3D mesh, as North Rhine-Westphalia does, each house can have its own. `walls.json` in the place's folder keeps them, `npm run walls` puts them on the map, and `npm run new` does it again after every rebuild. It costs no speed, because only the color in `scene.json` changes. For Oelde it holds 14,521 measured houses and 6,088 guessed ones. What we learned:
+Open building models have no wall colors, so the viewer picks a likely one. Where a state publishes a textured 3D mesh, as North Rhine-Westphalia does, each house can have its own. `walls.json` in the place's folder keeps them, `npm run walls` puts them on the map, and `npm run new` does it again after every rebuild. It costs no speed, because only the color in `scene.json` changes. For Oelde it holds 16,185 measured houses and 6,704 guessed ones. What we learned:
 
 - **A coarser level of the mesh is enough.** On 311 walls its colors matched the finest one (correlation 0.98).
 - **Use sunny walls only.** A shaded wall in the mesh is five times darker and blue, and no correction brought its color back: it stayed about 20 steps (Delta E) off. A house that shows only its shaded side takes the color of the house nearby whose shade looks most alike. That is a guess, 13 steps off in the middle, and it goes into `guessed`.
@@ -502,7 +502,7 @@ What we learned:
 
 ## Cars on parking lots
 
-`parked-cars.json` holds the cars that an aerial photo shows on parking lots, and `engine/parked-cars.ts` puts the cars of our traffic there: empty, with their lamps off. `places/de/oelde` is the example, with 3,936 cars on a day in March 2026.
+`parked-cars.json` holds the cars that an aerial photo shows on parking lots, and `engine/parked-cars.ts` puts the cars of our traffic there: empty, with their lamps off. `places/de/oelde` is the example, with 4,297 cars on a day in March 2026.
 
 What we learned:
 
@@ -823,7 +823,7 @@ Watch the drive from behind the car as well. The scenery can change hands before
   - **Center the map on the sights,** not on the park. The middle of a park is often empty, and most parks are far larger than one map. `--at "37.737,-119.603" --reach 7000` holds Yosemite Valley from Tunnel View to Half Dome.
   - **Cliffs need the survey's own heights.** In US parks, the builder reads ground from USGS 3DEP every 20 m, and falls back to the open terrain tiles, which blur a wall into a hill. At El Capitan, Half Dome and Glacier Point the map is within about 3 m of USGS.
   - **A photo from above is a smear on a wall.** Where the ground is steeper than about 50 degrees, the viewer draws granite in the photo's color instead (`granite` in `engine/shaders.ts`). Its stains and cracks are made up.
-  - **Mountains can't stop at the edge.** `beyond` in `scene.json` holds coarse ground out to 20 km, with its own photo, `beyond.webp`. Nobody can walk there.
+  - **Mountains can't stop at the edge.** `beyond` in `scene.json` holds coarse ground out to 20 km, with its own photo, `beyond.webp`. Nobody can walk there. A city that people see from high up can have it too, instead of one flat green around the map. `plain: true` in it keeps the rock and the smoother ground of the mountains away. `site/scripts/art/oelde-umland.mjs` makes it for Oelde, and gives the satellite's photo the colors of the map's own.
   - **Waterfalls** come from `waterway=waterfall` points that have a name and a height of 20 m or more. The map marks some at the top and others at the foot, so `builder/falls.mjs` finds the steepest piece of the stream nearby that drops as far. Widths are typical, and every fall is drawn with spring water, even those that are dry by late summer.
   - **Labels** show the peaks and falls that the most Wikipedias write about, up to eight at once, and falls without an article by their height, and never through a hill.
   - **Every name opens a page.** `npm run sights` matches each peak and waterfall named on the map to its OpenStreetMap node, then to Wikidata. A sight without a `wikidata` tag still gets a page, with less to say, so adding the tag on OpenStreetMap helps everyone. The view turns to the side where the ground falls away, because a summit often stands far behind its famous wall, as El Capitan's does.

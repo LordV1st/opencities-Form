@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 import { isGear, isRide } from "../packages/opencities/src/engine/explore/kit.ts";
-import { closed, correct, moved, notes, renamed } from "./korrigieren.mjs";
+import { closed, correct, moved, named, notes, renamed } from "./korrigieren.mjs";
 import { LISTS } from "./seite/listen.js";
 import { search } from "./seite/suche.js";
 import { SIGHTS } from "./seite/ziele.js";
@@ -55,6 +55,11 @@ test("a new name takes the place of the old one", () => {
 
 test("a place with a notice is found, and says so in the list", () => {
   for (const { name, kind } of notes) assert.equal(search(all, name)[0]?.kind, kind, name);
+});
+
+test("both churches called St. Vitus are found, also the one that the map has without its name", () => {
+  for (const { name, kind } of named) assert.ok(all.some((o) => o.name === name && o.kind === kind), name);
+  for (const asked of ["St. Vitus", "Sankt Vitus", "st vitus"]) assert.deepEqual(search(all, asked).map((o) => o.name).sort(), ["St. Vitus", "St.-Vitus-Kirche", "St.-Vitus-Straße"], asked);
 });
 
 test("the page holds nothing that older iPhones refuse to read", () => {

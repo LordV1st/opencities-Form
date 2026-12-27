@@ -495,6 +495,8 @@ const failed = (error) => {
 $("city").addEventListener("webglcontextlost", () => say("Dem Gerät ist der Speicher ausgegangen. Nach dem Neuladen geht es weiter.", { retry: true }), true);
 /** Part of the map has loaded, so its theme can be chosen. */
 const arrived = (layer) => { for (const t of THEMES) if (t.layer === layer) { ready.add(t.id); t.start?.(city, () => { sheet.fresh(t.id); sheet.fresh("card"); }); } sheet.fresh("themen"); if (awaited && ready.has(awaited.id)) { const theme = awaited; awaited = null; showTheme(theme, true); } };
+/** The parts of the city that have a name of their own on a view from far away. */
+const TEILE = [{ name: "Oelde", at: [51.82607, 8.1455], main: true }, { name: "Stromberg", at: [51.80321, 8.1957] }, { name: "Lette", at: [51.88318, 8.15931] }, { name: "Sünninghausen", at: [51.76925, 8.15125] }];
 if (!canDraw()) say("Dieser Browser kann die 3D-Karte nicht zeigen. Bitte einen aktuellen Browser nutzen und dort die Hardwarebeschleunigung einschalten.");
 else {
   loading();
@@ -507,6 +509,7 @@ else {
       city = window.oelde = view;
       say();
       arrived("city");
+      city.names(TEILE);
       if ($("weather")) weather.mount(city);
       $("poster").classList.add("gone");
       for (const b of [$("go"), $("q")]) b.disabled = false;

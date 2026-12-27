@@ -13,7 +13,7 @@ import { build } from "esbuild";
 import sharp from "sharp";
 import { drawnIn } from "../packages/opencities/src/builder/drawn.mjs";
 import { discreet, isHome, streetsOf } from "./haeuser.mjs";
-import { added, closed, correct, moved, renamed } from "./korrigieren.mjs";
+import { added, closed, correct, moved, named, renamed } from "./korrigieren.mjs";
 import { SOURCES } from "./live/quellen.js";
 import { madeFrom, PHOTOS, tappable } from "./nachgebaut.mjs";
 
@@ -45,6 +45,8 @@ for (const [name, list] of [["turbines.json", "turbines"], ["solar.json", "plant
 const street = json(join(from, "street.json")), facts = json(join(from, "facts.json"));
 for (const c of [...closed, ...renamed]) if (street.shops.find((s) => s.id === c.id)?.name !== c.name) console.log(`The map no longer has ${c.name} (${c.id}). Take it out of korrekturen.json.`);
 for (const m of moved) if (facts[m.building]?.name === m.name) delete facts[m.building].name; else console.log(`The map no longer has ${m.name} (${m.building}). Take it out of korrekturen.json.`);
+// A building that the map has without its name gets it, so a tap opens it.
+for (const n of named) if (facts[n.building]?.name) console.log(`The map has a name for ${n.name} (${n.building}) by now. Take it out of korrekturen.json.`); else facts[n.building] = { ...facts[n.building], name: n.name };
 writeFileSync(join(to, "street.json"), JSON.stringify({ ...street, shops: correct(street.shops) }));
 // Houses that the map doesn't have yet get a name, and a tap on them opens it.
 for (const a of added) facts[a.model] = { name: a.name };
@@ -120,6 +122,7 @@ const USED = {
   "3D-Mesh": ["Geobasis NRW, 3D-Mesh, Flüge im Mai und Juni 2024", "Farben der Hauswände, Boden der Innenstadt sowie Formen und Höhen der Schulen, nachbearbeitet"],
   "bDOM50": ["Geobasis NRW, bildbasiertes Oberflächenmodell (bDOM50), Flug im März 2026", "Formen und Höhen im Bewegungspark, ergänzt nach dem Luftbild und eigenen Fotos"],
   "Orthophotos": ["Geobasis NRW, Digitale Orthophotos, Flug im März 2026", "Luftbild am Boden, zugeschnitten und nachbearbeitet, und Linien auf Straßen und Parkplätzen. Daraus ist auch abgelesen, wo Solarmodule liegen, wie hoch viele Laternen sind und wo Autos parken"],
+  "Copernicus Sentinel": ["Enthält veränderte Copernicus-Sentinel-Daten 2026", "Satellitenbild vom Umland außerhalb der Karte, Aufnahme vom 9. März 2026"],
   "ALKIS": ["Geobasis NRW, Liegenschaftskataster (ALKIS)", "Wege im Luftbild und Ränder der Straßen"],
   "Teilschläge": [`Landwirtschaftskammer Nordrhein-Westfalen, Teilschläge ${json(join(from, "fields.json")).year}`, "Felder und ihre gemeldeten Früchte, Umrisse vereinfacht. Richtung der Reihen teils aus dem Luftbild abgelesen. Farben, Wuchshöhen und einzelne Pflanzen sind typische Annahmen"],
   "Marktstammdatenregister": [`Bundesnetzagentur, Marktstammdatenregister, Stand ${asked}`, "Windräder mit Standort, Höhe, Rotor und Leistung. Fünf falsche Standorte sind nach OpenStreetMap berichtigt, Farben und Drehzahl sind Annahmen. Solaranlagen mit Leistung, Zahl der Module und Beginn, ihre Lage ist nach dem Luftbild berichtigt"],
@@ -130,7 +133,7 @@ const USED = {
   "MobiData BW": ["MobiData BW, OCPDB, mit Daten von Eco-Movement und EnBW", "Live-Status der Ladesäulen, auf Oelde zugeschnitten"],
   "DELFI": ["DELFI e. V., Fahrpläne über gtfs.de", "Buslinien, Haltestellen und Zeiten sowie die Zeiten der Züge, auf Oelde zugeschnitten"],
 };
-const LICENSES = { "ODbL-1.0": link("https://opendatacommons.org/licenses/odbl/1-0/", "ODbL 1.0"), "Datenlizenz Deutschland Namensnennung 2.0": link("https://www.govdata.de/dl-de/by-2-0", "Datenlizenz Deutschland Namensnennung 2.0"), "Datenlizenz Deutschland Zero 2.0": link("https://www.govdata.de/dl-de/zero-2-0", "Datenlizenz Deutschland Zero 2.0"), "CC-BY-4.0": link("https://creativecommons.org/licenses/by/4.0/deed.de", "CC BY 4.0"), "GeoNutzV": link("https://www.gesetze-im-internet.de/geonutzv/", "GeoNutzV, laut Eintrag in der Mobilithek"), "Various open licenses": "verschiedene offene Lizenzen" };
+const LICENSES = { "Copernicus Sentinel data terms (free, full and open)": link("https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice", "Nutzungsbedingungen für Copernicus-Sentinel-Daten"), "ODbL-1.0": link("https://opendatacommons.org/licenses/odbl/1-0/", "ODbL 1.0"), "Datenlizenz Deutschland Namensnennung 2.0": link("https://www.govdata.de/dl-de/by-2-0", "Datenlizenz Deutschland Namensnennung 2.0"), "Datenlizenz Deutschland Zero 2.0": link("https://www.govdata.de/dl-de/zero-2-0", "Datenlizenz Deutschland Zero 2.0"), "CC-BY-4.0": link("https://creativecommons.org/licenses/by/4.0/deed.de", "CC BY 4.0"), "GeoNutzV": link("https://www.gesetze-im-internet.de/geonutzv/", "GeoNutzV, laut Eintrag in der Mobilithek"), "Various open licenses": "verschiedene offene Lizenzen" };
 const credit = ({ name, url, used, license }) => `<li>${link(url, name)}: ${used}. Lizenz: ${LICENSES[license] ?? fail(`Describe this license in LICENSES: ${license}`)}</li>`;
 const sources = place.sources.map((s) => {
   const [, [name, used]] = Object.entries(USED).find(([key]) => s.name.includes(key)) ?? fail(`Describe this source in USED: ${s.name}`);

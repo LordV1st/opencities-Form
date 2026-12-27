@@ -1,6 +1,7 @@
 // The well-known places in the list. `camera` is latitude, longitude, compass direction, meters away, how far it looks
 // down, and how many meters above the ground around it. `at` is where the place stands, so that people who start walking
-// there face it. `group` is the heading in the list, and places of a group stand together.
+// there face it. `group` is the heading in the list, and places of a group stand together. `ids` are the buildings
+// whose card shows the same line, so a village has none.
 export const SIGHTS = [
   { slug: "innenstadt", group: "Zentrum", name: "Innenstadt", line: "Marktplatz mit St. Johannes", camera: [51.8255, 8.1435, 62, 270, 0.2], at: [51.825687, 8.143786], ids: ["w37421696"], link: "https://de.wikipedia.org/wiki/St._Johannes_(Oelde)" },
   { slug: "stadtkirche", group: "Zentrum", name: "Stadtkirche", line: "Evangelische Kirche, Lange Straße", camera: [51.82468, 8.1443, 48, 46, 0.36, 11], at: [51.824685, 8.14432], ids: ["w85446206"] },
@@ -14,6 +15,6 @@ export const SIGHTS = [
   { slug: "kreuzkirche", group: "Stromberg und Umland", name: "Kreuzkirche", line: "Wallfahrtskirche in Stromberg", camera: [51.8004, 8.2027, 160, 70, 0.22, 28], at: [51.79971, 8.20313], ids: ["w37998693"], link: "https://www.baukunst-nrw.de/objekte/2761-wallfahrtskirche-zum-hl-kreuz-in-stromberg" },
   { slug: "haus-nottbeck", group: "Stromberg und Umland", name: "Haus Nottbeck", line: "Museum für Westfälische Literatur", camera: [51.8206, 8.2296, 20, 120, 0.5, 8], at: [51.820543, 8.229135], ids: ["w64591079", "w64591072", "w64591105"], link: "https://de.wikipedia.org/wiki/Haus_Nottbeck" },
   { slug: "haus-vornholz", group: "Stromberg und Umland", name: "Haus Vornholz", line: "Schloss mit Wassergräben bei Ostenfelde", camera: [51.86853, 8.08543, 262, 84, 0.3, 8], at: [51.868535, 8.085408], ids: ["w38000528", "w159109237", "w46677593"], link: "https://de.wikipedia.org/wiki/Haus_Vornholz" },
-  { slug: "lette", group: "Ortsteile", name: "Lette", line: "Ort im Norden mit der Kirche St. Vitus", camera: [51.88485, 8.1586, 20, 170, 0.32, 6], at: [51.88484, 8.15866], ids: ["w289395113"] },
-  { slug: "suenninghausen", group: "Ortsteile", name: "Sünninghausen", line: "Ort im Süden mit der Kirche St. Vitus", camera: [51.7679, 8.149, 330, 170, 0.32, 8], at: [51.767897, 8.149031], ids: ["w360022642"] },
+  { slug: "lette", group: "Ortsteile", name: "Lette", line: "Ort im Norden mit der Kirche St. Vitus", camera: [51.88485, 8.1586, 20, 170, 0.32, 6], at: [51.88484, 8.15866], ids: [] },
+  { slug: "suenninghausen", group: "Ortsteile", name: "Sünninghausen", line: "Ort im Süden mit der Kirche St. Vitus", camera: [51.7679, 8.149, 330, 170, 0.32, 8], at: [51.767897, 8.149031], ids: [] },
 ];

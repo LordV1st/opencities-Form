@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { readExtract } from "../packages/opencities/src/builder/extract.mjs";
 import { drawnIn } from "../packages/opencities/src/builder/drawn.mjs";
 import { METERS } from "../packages/opencities/src/builder/geo.mjs";
-import { added, correct, moved, notes } from "./korrigieren.mjs";
+import { added, correct, moved, named, notes } from "./korrigieren.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url)), oelde = join(here, "../places/de/oelde"), extract = process.argv[2];
 if (!extract) throw new Error("Say where the downloaded map is: node eigene-seite/orte.mjs .cache/oelde/oelde.osm.pbf");
@@ -73,6 +73,7 @@ for (const p of places) add(p.tags.name, PLACES[p.tags.place], middle(p), p.tags
 // A place with a notice stays in the list, even once the map has dropped it. It comes first, so its own kind counts.
 for (const n of notes) add(n.name, n.kind, n.at, 190);
 for (const m of moved) add(m.now, m.kind, m.at, 190);
+for (const n of named) add(n.name, n.kind, n.at, 190);
 // The map has the town hall without a name. People look for it all the same.
 for (const e of sites) { if (moved.some((m) => m.building === e.type[0] + e.id)) continue; if (!e.tags.name) e.tags.name = `Rathaus ${near(middle(e))}`; const kind = Object.entries(PUBLIC).map(([k, v]) => v[e.tags[k]]).find(Boolean); add(e.tags.name, kind, middle(e), 190); }
 // The map draws these without the name that stands on their signs.

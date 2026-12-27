@@ -13,6 +13,9 @@
   "umgezogen": [
     { "building": "w323958647", "name": "Kardinal-von Galen Heim", "now": "Von-Galen-Haus", "kind": "Pflegeheim", "at": [51.82534, 8.14047], "why": "The care home moved to a new house at Ennigerloher Straße 5 in 2022.", "source": "https://www.oelde.de/de/familie-bildung-soziales/senioren/seniorenwohnen/", "checked": "2026-12-27" }
   ],
+  "benannt": [
+    { "building": "w289395113", "name": "St. Vitus", "kind": "Kirche in Lette", "at": [51.8847, 8.1587], "why": "OpenStreetMap has the parish church of Lette without its name, only with its Wikidata number.", "source": "https://www.wikidata.org/wiki/Q2323646", "checked": "2026-12-27" }
+  ],
   "neu": [
     {
       "model": "kita-langstruempfe", "name": "Kindertagesstätte Die Langstrümpfe", "address": "Am Stadtgarten 4", "kind": "Kita", "at": [51.8177, 8.14822], "made": "Front nach dem veröffentlichten Entwurf nachgebaut, der Rest geschätzt",

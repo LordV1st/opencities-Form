@@ -30,7 +30,9 @@ The map began as a square of 6 km around the market square, and the villages of 
 
 - **Look at the difference afterwards.** Compare each file with the one from before inside the old square. That showed a zero that had moved by 6 m, and nature reserves that the smaller map file had dropped, because OpenStreetMap stores them as boundaries.
 - **Look at the rim from close by, too.** The state's 3D buildings had come in a newer form that gives each ring its own id, and the builder skipped 500 farms until it could read it. And 2,300 roofs were nearly black, because the photos kept from the smaller map were empty past its edge.
-- **The colors of walls in the rim are typical ones,** because the 3D mesh was read only for the old square.
+- **Read the 3D mesh for the rim too.** Its tiles come from the same server that refuses data centers, so they were fetched at home: 875 of them, chosen by which houses stand on them. 1,664 of the 2,280 houses got the color of their own walls, and the rest that of a house like them close by. The same reading of 2,620 walls inside the old square gave the same colors as before, which showed that it could be trusted.
+- **Two flights meet at Lette and Sünninghausen.** East of 442 km in the state's grid the mesh is from another day with other light, so each side has its own correction.
+- **The land around comes from a satellite:** `node site/scripts/art/oelde-umland.mjs`. The photo is from the same month as the state's, so the edge of the map hardly shows. Run it again after the map's edge or its lowest ground changes.
 - **`oelde-rim.mjs` runs once.** It refuses a map that is already wide.
 
 ## Ground, photos and trees
