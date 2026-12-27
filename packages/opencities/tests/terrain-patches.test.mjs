@@ -183,3 +183,25 @@ test("mountain rock shading works with and without terrain streaming", () => {
     }
   }
 });
+
+test("the ground of a map cut along a border is the same in pieces, and coarse where nothing stands on it", (t) => {
+  // Finer squares lie beside the seam at 128, where the light has to meet.
+  const across = 385, half = 3072, up = (i, j) => Math.round(200 + 40 * Math.sin(i / 9) + 30 * Math.cos(j / 7)), flat = Array.from({ length: across * across }, (_, k) => up(k % across, Math.floor(k / across)));
+  const map = { half, across, steps: flat.map((v, k) => v - (k ? flat[k - 1] : 0)) }, whole = buildHills(map, [], {}), cut = buildHills(map, [], {}, false, false, false, undefined, [-3072, -3072, -1100, 3072]);
+  t.after(whole.dispose); t.after(cut.dispose);
+  assert.equal(cut.mesh.children.length, 9);
+  const seen = new Map(), key = (g, i) => `${g.attributes.position.getX(i)} ${g.attributes.position.getZ(i)}`, all = whole.mesh.geometry;
+  for (let i = 0; i < all.attributes.position.count; i++) seen.set(key(all, i), i);
+  let corners = 0, coarse = 0;
+  for (const { geometry: g } of cut.mesh.children) {
+    if (g.attributes.position.count < 129 * 129) { coarse++; continue; }
+    for (let i = 0; i < g.attributes.position.count; i++) {
+      const j = seen.get(key(g, i));
+      assert.equal(g.attributes.position.getY(i), all.attributes.position.getY(j));
+      assert.equal(g.attributes.normal.getX(i), all.attributes.normal.getX(j));
+      corners++;
+    }
+  }
+  assert.equal(corners, 6 * 129 * 129);
+  assert.equal(coarse, 3);
+});

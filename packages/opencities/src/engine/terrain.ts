@@ -56,7 +56,11 @@ export function terrainGrid({ half, across, fine }: Hills, heights: Float32Array
       if (second) return second[di ? n * w + along : along * w + n];
       return at(i, j) + (at(i + di, j + dj) - at(i, j)) / n;
     };
-    const lit = new Set(inside.flatMap(([i, j]) => [j * across + i, j * across + i + 1, (j + 1) * across + i, (j + 1) * across + i + 1]));
+    // Finer squares just past the bounds count too, so the light doesn't break where two pieces of ground meet.
+    const around: [number, number][] = [], look = (i: number, j: number) => { if (i >= 0 && j >= 0 && i < last && j < last && finer!.has(j * across + i)) around.push([i, j]); };
+    if (finer?.size) { for (let i = x0 - 1; i <= x1; i++) { look(i, z0 - 1); look(i, z1); } for (let j = z0; j < z1; j++) { look(x0 - 1, j); look(x1, j); } }
+    const lit = new Set<number>();
+    for (const [i, j] of [...inside, ...around]) for (const [a, b] of [[i, j], [i + 1, j], [i, j + 1], [i + 1, j + 1]]) if (a >= x0 && a <= x1 && b >= z0 && b <= z1) lit.add(b * across + a);
     for (const c of lit) {
       const i = c % across, j = Math.floor(c / across), p = ((j - z0) * width + i - x0) * 3, x = step(i, j, -1, 0) - step(i, j, 1, 0), z = step(i, j, 0, -1) - step(i, j, 0, 1), long = Math.hypot(x, 2 * small, z);
       normals[p] = x / long; normals[p + 1] = (2 * small) / long; normals[p + 2] = z / long;
@@ -135,6 +139,22 @@ export function terrainGrid({ half, across, fine }: Hills, heights: Float32Array
 
 function distanceTo({ min, max }: THREE.Box3, { x, z }: Point) {
   return Math.hypot(Math.max(min.x - x, 0, x - max.x), Math.max(min.z - z, 0, z - max.z));
+}
+
+const CHUNK_CELLS = 4 * PATCH_CELLS;
+/** So many meters past the box, nothing stands on the ground any more, not even the end of a field that begins in it. */
+const PAST = 1000;
+/** The ground of a map that is cut along a border, in pieces that are only drawn while they are in view. `box` is where people may look, in meters: west, south, east and north. Well past it the ground is coarse. */
+export function terrainChunks({ half, across }: Hills, grid: ReturnType<typeof terrainGrid>, ground: Ground, material: THREE.ShaderMaterial, [west, south, east, north]: number[]) {
+  const mesh = new THREE.Group(), last = across - 1, cell = (2 * half) / last;
+  for (let z = 0; z < last; z += CHUNK_CELLS) for (let x = 0; x < last; x += CHUNK_CELLS) {
+    const bounds = { x0: x, z0: z, x1: Math.min(last, x + CHUNK_CELLS), z1: Math.min(last, z + CHUNK_CELLS) };
+    const past = bounds.x1 * cell - half < west - PAST || x * cell - half > east + PAST || bounds.z1 * cell - half < -north - PAST || z * cell - half > PAST - south;
+    const chunk = new THREE.Mesh(past ? grid.coarse(bounds, ground) : grid.exact(bounds, true), material);
+    chunk.renderOrder = 5;
+    mesh.add(chunk);
+  }
+  return mesh;
 }
 
 export function terrainPatches(hills: Hills, grid: ReturnType<typeof terrainGrid>, ground: Ground, material: THREE.ShaderMaterial) {
