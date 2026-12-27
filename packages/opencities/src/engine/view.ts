@@ -22,6 +22,7 @@ import type { ShopFile } from "./explore/shops.ts";
 import type { SmallMap } from "./explore/map.ts";
 import type { wear } from "./explore/vr.ts";
 import { highestOf } from "./hills.ts";
+import { type Here, type HereMark, hereOf, swing } from "./here.ts";
 import { besides, type Neighbor } from "./beside.ts";
 
 /** Someone who roams, as others see them: a spot on Earth in degrees, meters above the sea, and which way they face. */
@@ -176,6 +177,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     return r.json() as Promise<T>;
   };
   let fields: import("./fields.ts").Fields | null = null, turbines: import("./turbines.ts").Turbines | null = null, buses: import("./buses.ts").Buses | null = null, busInfo: ReturnType<typeof import("./bus-card.ts").busCard> | null = null, /** A bus that the view stays with, until someone moves the map. */ riding = false;
+  /** The spot of the person with the phone, and whether the view stays there and turns with them. */
+  let mark: HereMark | null = null, follows = false;
   /** What contributors wrote, with every shape. Only cutting the whole map needs the shapes, and the squares already hold them. */
   const allEdits = () => get<Edits>("edits.json", { buildings: {}, businesses: [] });
   const editsHere = get<Edits | null>("edits-light.json", null).then((e) => e ?? allEdits());
@@ -378,7 +381,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   /** Opens the card of the bus or stop at a spot on the screen, in pixels, or closes it. */
   const chooseBus = (px: number, py: number, slack: number) => {
     const what = buses?.under(px, py, camera, width, height, slack, Boolean(person), () => clearFor(rayAt((px / width) * 2 - 1, 1 - (py / height) * 2), everySolid())) ?? null;
-    if (what) { if (!person) select(null); riding = "bus" in what; busInfo?.open(what); } else busInfo?.close();
+    if (what) { if (!person) select(null); riding = "bus" in what && !follows; busInfo?.open(what); } else busInfo?.close();
     return Boolean(what);
   };
   /** What people see through a spot on the screen, from -1 to 1 each way. */
@@ -547,7 +550,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     wake();
   };
   /** What a click on something does: a stop of the tour can start a flight there, and anything else opens its page. */
-  const choose = (id: string | null) => { const stop = id && marks.find((m) => m.id === id || m.also?.includes(id)); if (!stop || !onStop?.(stop)) select(id, !person, true); };
+  const choose = (id: string | null) => { const stop = id && marks.find((m) => m.id === id || m.also?.includes(id)); if (!stop || !onStop?.(stop)) select(id, !person && !follows, true); };
   let marks: Landmark[] = [], seenMarks = new Set<string>(), aimed: string | null = null;
   const pins = new Map<string, Tag>();
   /** Puts a pin over each stop of the tour. A peak or a waterfall already has its name on the map, so its number joins that. */
@@ -753,9 +756,15 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     frame = 0;
     const elapsed = now - before, dt = Math.max(0, Math.min(0.05, elapsed / 1000 || 0)), follow = still ? 1 : Math.min(1, dt * 9);
     before = now;
+    if (mark) {
+      mark.step(dt, cam.distance);
+      // Fingers on the map hold it still.
+      if (follows && !person && !fingers.size) Object.assign(goal, { x: mark.now.x, z: mark.now.z }, mark.now.facing !== null && { angle: goal.angle + swing(goal.angle, -mark.now.facing) });
+    }
     for (const k of ["angle", "rise", "distance", "x", "z"] as const) cam[k] += (goal[k] - cam[k]) * follow;
     if (framed && goal.distance > framed.distance * 1.4) framed = null;
-    aloft += ((framed?.aloft ?? up) - aloft) * follow * 0.3;
+    // On a hill the spot of the person with the phone is higher or lower than the ground around it, and it should stay in the middle.
+    aloft += ((follows && mark ? 4 + groundAt(mark.now.x, mark.now.z) - level(mark.now.x, mark.now.z) : framed?.aloft ?? up) - aloft) * follow * 0.3;
     edgeOf();
     if (person) {
       headset?.sense(dt, elapsed);
@@ -1144,6 +1153,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     buses?.dispose();
     fields?.dispose();
     turbines?.dispose();
+    mark?.remove();
     city.dispose();
     disposeRenderer();
   };
@@ -1316,6 +1326,15 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       if (gone()) return;
       if (pointed) { pointed.node.remove(); tags.splice(tags.indexOf(pointed), 1); pointed = null; }
       if (at) { const [x, y] = flat(at); pointed = tagAt(text, new THREE.Vector3(x / 2, groundAt(x / 2, -y / 2) + 8, -y / 2), "#f5c044"); }
+      wake();
+    },
+    /** Marks where the person with the phone is, which way they look and how sure that is. With `follow`, the view stays with them and turns so that they look up the screen. Without a spot, the mark goes away. */
+    here(spot: Here | null, follow = false) {
+      if (gone()) return;
+      if (!spot) { mark?.remove(); mark = null; }
+      else (mark ??= hereOf({ ground: groundAt, scene: city.scene, spot: (at) => { const [x, y] = flat(at); return [x / 2, -y / 2]; }, dense: () => renderer.getPixelRatio(), still })).set(spot);
+      follows = follow && Boolean(mark);
+      if (follows) riding = false;
       wake();
     },
     /** Moves the view to a stop of the tour and leaves it for people to click. */
