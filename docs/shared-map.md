@@ -67,17 +67,19 @@ Every stage follows these, starting with the first two cities.
 
 **Not on the test page yet:** traffic, street lamps, weather, walking, driving, flying, tapping, search, credits, city names and music. They stay the same for visitors, and moving them over is the second half of stage 1. Positions count from where the view opens, so a trip of hundreds of kilometers also needs that point to move along (rule 2).
 
+**Facts about streets** (`road-facts.json`) aren't in the tiles yet either. They list a place's streets in the same order as its map, and `site/scripts/tiles.mjs` goes through that same list before it cuts a street at a tile's edge. So it can look each one up there, and write what it finds beside the piece.
+
 ## Will it hold 500 cities?
 
-The tiles will. What has to change on the way is where files are kept.
+The tiles will. What has to change on the way is where files are kept, and the generated ones have moved already.
 
 | | 29 places, now | 500 places, at the same average |
 | --- | --- | --- |
 | `places/` in the repo | 320 MB | About 5.5 GB, past GitHub's advice of 5 GB |
-| Files made for the site | 537 MB | About 9 GB, which needs file storage |
+| Files made for the site | 537 MB | About 9 GB, in file storage |
 | What a visitor loads | The nearby places, whole | Only the tiles around them |
 
-- **Move generated files to storage** before the first region is built, as under "Storage and hosting".
+- **Generated files are in storage** since December 26, 2026, as under "Storage and hosting".
 - **Move large source files, such as photos and scans, out of Git** before `places/` reaches about 2 GB. Where to is still to be decided.
 - **Make tiles only for changed places** when a pull request is merged. `npm run tiles` already skips the rest, but `site/scripts/prepare.mjs` still makes every place again each time.
 
@@ -127,9 +129,22 @@ Where a city exists, it replaces the light map inside its real border.
 | --- | --- |
 | Code, and each city's source "recipe" in `places/` | GitHub, as today |
 | The app | Vercel, as today |
-| Generated map files | A public Cloudflare R2 bucket, under the same license as the map data |
+| Generated map files | A public Cloudflare R2 bucket at `maps.opencities.dev`, under the same license as the map data. Since December 26, 2026 |
 
-William sets up the storage himself. Until then, generated files stay with the site, as they do today.
+For now, the site also keeps its own copy of every map file, in case something goes wrong. Step 6 below ends that.
+
+**How it works:** when `MAPS_URL` is set, `site/scripts/maps.mjs` sends each place's large files (squares, photos, trees, `street.json`, `road-facts.json` and `scene.json`) to R2 as the site is built. They go in a folder named after what is in them, so only places that changed are sent. The place's `place.json` then says where they are, in `files`. The small files that the site's own pages read stay on the site. Forks and local copies need none of this.
+
+**How it was set up,** and how to do the same for a copy of your own:
+
+1. Make a bucket, and give it a custom domain such as `maps.opencities.dev`.
+2. Let any site read it. Add a response header rule that sets `Access-Control-Allow-Origin: *` for that domain, so cached copies have it too.
+3. Add a cache rule that makes everything on that domain eligible for caching, and follows the files' own cache times.
+4. Make an R2 key that can read and write that bucket only.
+5. In Vercel, add `MAPS_URL` for production and previews. Add `R2_ENDPOINT`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` for production only.
+6. Once it has worked for a while, add `MAPS_ONLY=1` for production and previews. The site then stops keeping its own copy, and old addresses lead to R2.
+
+To go back, remove `MAPS_ONLY` and `MAPS_URL` and build the site again. `npm run maps` lists folders that no version has used for 30 days, and `npm run maps -- --delete` deletes them.
 
 **Why R2:** downloads are free there, and they are what grows with visitors.
 
@@ -144,7 +159,7 @@ William sets up the storage himself. Until then, generated files stay with the s
 | [Google Cloud Storage](https://cloud.google.com/storage/pricing) downloads, for comparison | $0.12 per GiB to most of the world, for the first 10 TiB a month. [100 GB a month is free](https://docs.cloud.google.com/free/docs/free-cloud-features), in three US regions only |
 | [Firebase Storage](https://firebase.google.com/pricing), for comparison | Needs the pay-as-you-go plan. The same free amounts, then Google Cloud Storage prices |
 
-- **Today:** `places/` is 288 MB, and the files prepared for the site are 443 MB. A place may download up to 10 MB, so Vercel's 100 GB is about 10,000 openings of a place at that limit.
+- **On December 26, 2026,** with 65 places, the files prepared for the site are 1.1 GB. About 1 GB of that is on R2, and the other 95 MB has to stay on the site.
 - **The live site needs a custom domain on the bucket.** The `r2.dev` address is limited in speed and [meant only for development](https://developers.cloudflare.com/r2/buckets/public-buckets/).
 - **Map files need a cache rule,** because only some file types are cached by default.
 
@@ -153,7 +168,7 @@ William sets up the storage himself. Until then, generated files stay with the s
 **Add as much detail as you like. People see it up close, and a simple version from far away.** This works on today's map. The shared map's test page doesn't load detail up close yet, so its tiles hold each contributed building in full.
 
 - **Two versions of each building,** as two steps on the ladder of detail (rule 3). The simple one is in the map square and is seen from far away. The detailed one is a file of its own that loads within about 600 meters, and leaves memory when people move away.
-- **Nobody makes the simple version by hand.** `npm run landmark` makes it for a 3D model. For a building made of sections, the site makes it when it prepares the map, in `packages/opencities/src/engine/heavy.ts`.
+- **Nobody makes the simple version by hand.** `npm run landmark` makes it for a 3D model. For a building made of sections, the site makes it when it prepares the map, in `packages/opencities/src/engine/heavy.ts`. It tries a few ways, and keeps the one closest to the real shape.
 - **The nearest buildings get their detail first.** Only so much detail is open at once, set by `ROOM` in `packages/opencities/src/engine/near.ts`. A street full of detailed buildings shows the closest ones in full.
 
 | What | Limit |
@@ -161,7 +176,7 @@ William sets up the storage himself. Until then, generated files stay with the s
 | 3D model up close, on computers | 1,200 KB and 260,000 triangles for each file |
 | 3D model up close, on phones | 600 KB and 130,000 triangles for each file. `npm run landmark` aims for 45,000 |
 | Light version of a 3D model, in `models/` | 600 KB |
-| Building made of sections, in `buildings/` | 2,000 sections and about 45,000 triangles. Above 5,000 it gets a simple version of about 4,000 |
+| Building made of sections, in `buildings/` | 2,000 sections and about 45,000 triangles. Above 5,000 it gets a simple version of about 4,000, or up to 5,000 for an open frame such as a Ferris wheel |
 | All detail open at once, on computers | 650,000 triangles and 250 MB of graphics memory |
 | All detail open at once, on phones | 140,000 triangles and 45 MB of graphics memory |
 | Whole place, without the detail up close | A 10 MB download, and 250 MB of graphics memory for shapes |

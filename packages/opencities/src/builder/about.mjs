@@ -12,7 +12,7 @@ import { namesOf as namesIn } from "./places.mjs";
 export const PIECES = 64;
 export const pieceOf = (id) => Number(id.slice(-6).replace(/\D/g, "")) % PIECES;
 
-const web = (v) => { try { const u = new URL(v); return /^https?:$/.test(u.protocol) && !CLOSED.test(u.hostname) ? u.href : undefined; } catch { return undefined; } };
+const web = (v) => { try { const u = new URL(v); return /^https?:$/.test(u.protocol) && !u.username && !CLOSED.test(u.hostname) ? u.href : undefined; } catch { return undefined; } };
 const tidy = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && !(Array.isArray(v) && !v.length)));
 
 /** Someone's house. Its address isn't shown. */
@@ -47,7 +47,7 @@ export async function addAbout(folder, say, { extract } = {}) {
   const json = (f) => JSON.parse(readFileSync(join(folder, f), "utf8")), place = json("place.json"), scene = json("scene.json"), facts = json("facts.json"), drawn = standing(scene);
   const [lat, lon] = place.center, half = scene.reach / 111320, wide = half / Math.cos((lat * Math.PI) / 180), box = [lat - half, lon - wide, lat + half, lon + wide].map((n) => Number(n.toFixed(5)));
   const kinds = ['["addr:housenumber"]', '["opening_hours"]', '["fee"]', '["ref:GB:nhle"]', '["HE_ref"]', '["ref:nrhp"]', '["building:material"]'], buildings = {};
-  const add = (id, more) => { if (drawn.has(id) && Object.keys(more).length) buildings[id] = { ...buildings[id], ...more }; };
+  const homes = new Set(place.private), add = (id, more) => { if (drawn.has(id) && !homes.has(id) && Object.keys(more).length) buildings[id] = { ...buildings[id], ...more }; };
   if (extract) { const [found] = (await import("./extract.mjs")).readExtract(extract, [['way["building"]', 'relation["building"]']], box); for (const e of found) add(`${e.type[0]}${e.id}`, fromMap(e.tags)); }
   else {
     // A big city's addresses are too much for one question.

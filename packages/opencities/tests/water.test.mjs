@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { bankOf, crosses, falling, filled, paced, packed, sortOut } from "../src/builder/water.mjs";
+import { bankOf, crosses, falling, filled, paced, packed, sortOut, waterOf } from "../src/builder/water.mjs";
 import { checkWater } from "../src/check.mjs";
 import { groundOf } from "../src/engine/hills.ts";
 import { dug, mended, readWater, squared } from "../src/engine/water-shapes.ts";
@@ -66,6 +66,22 @@ test("corners of the coarse ground that lie in a bed are lifted to its banks, bu
   near(land(0, 0), 20); near(land(32, -224), 20);
   near(land(0, -208), 20.3);
   assert.equal(mended(hills, { across: 40, fill: [1, 5] }), hills, "water made for other heights changes nothing");
+});
+
+test("corners of squares that are cut finer keep their own height", () => {
+  const all = filled(water(), flat), square = all[0][0], left = filled(water(), { ...flat, fine: { across: 2, squares: [square], steps: [] } });
+  assert.ok(left.length < all.length && !left.some(([k]) => k === square));
+});
+
+test("a stream runs on under a railway bridge that the map only draws as an outline", async () => {
+  // A bed 1.5 m deep runs east, and a track crosses it at 0.
+  const ground = { ready: async () => {}, along: async () => {}, at: (x, y) => 20 - Math.max(0, Math.min(1.5, 3 - Math.abs(y))) }, streams = [{ name: "Test Brook", kind: 1, nodes: [1, 2], line: [[-60, 0], [60, 0]] }];
+  const run = (more) => waterOf({ streams, lakes: [], ground, reach: 600, ...more }), track = { line: [[0, -40], [0, 40]], half: 2.4, rail: true }, plate = [[-4, -8], [4, -8], [4, 8], [-4, 8]];
+  assert.equal((await run({ roads: [track] })).streams.length, 2, "a pipe under the bank");
+  assert.equal((await run({ roads: [track], plates: [plate] })).streams.length, 1);
+  assert.equal((await run({ roads: [{ ...track, rail: false }], plates: [plate] })).streams.length, 2, "a street says for itself that it is a bridge");
+  const over = { roads: [{ ...track, bridge: true }] };
+  assert.deepEqual([(await run(over)).bridges.length, (await run({ ...over, tracked: true })).bridges.length], [1, 0], "a place with its own tracks draws their bridges");
 });
 
 test("people stand on banks, in beds and on bridges", () => {
