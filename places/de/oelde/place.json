@@ -277,7 +277,7 @@
       "name": "Geobasis NRW, 3D-Mesh",
       "license": "Datenlizenz Deutschland Zero 2.0",
       "url": "https://www.gis.nrw.de/geobasis/3D_mesh/SceneServer",
-      "used": "Colors of walls, and the paving of the town center"
+      "used": "Colors of walls, the paving of the town center, and the shapes of the schools"
     },
     {
       "name": "Geobasis NRW, bildbasiertes Digitales Oberflächenmodell (bDOM50)",

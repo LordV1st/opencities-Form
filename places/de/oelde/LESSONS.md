@@ -98,3 +98,17 @@
 - **Not every number of a sign can be drawn.** `252`, no motorcycles, was left out. Add it to `engine/street-signs.ts` first.
 - **Many signs are missing.** Volunteers mapped about 250, with "give way" and "stop", and the rules for roundabouts and zebra crossings add about 100. So the map can't tell anyone which speed or right of way holds on a street.
 - **After a new aerial photo,** look at the rows in `parking.json` again. Lots are often repainted.
+
+## The schools and their yards
+
+- **Run the scripts in this order,** and again after the ground or the trees change: `oelde.mjs` for the buildings, `oelde-schulhoefe.mjs`, `oelde-kita-langstruempfe.mjs`, and then `npm run solar`, because two of the roofs carry panels. The yards stand on the map's ground, so they come after everything that changes it.
+- **Draw a building in its own grid.** `oelde-schule-kit.mjs` turns a site until its walls run along x and y, and counts heights above the sea. Walls, windows and yards then share round numbers, and a photo from above, turned the same way, can be read like a plan.
+- **Heights are counted from the average ground below a building,** which on a slope buries the lower doors. The kit hides one small post in the wall at the lowest spot, and only that post starts on the ground.
+- **Give a yard its own paving.** In the photo of March the asphalt is as pale as the painted lines, so games and pitches disappeared on it. With asphalt or slabs drawn over the whole yard they show, also from far away.
+- **Look below the shade of tall walls.** There the photo is dark blue and looks like water between two houses. Paving over it helps here too.
+- **A covered way between two houses may belong to neither.** `npm run check` refuses parts more than 15 m from the outline, so each house draws the half beside it.
+- **Look into every court.** `wall(p, q)` faces to the right of its direction, so the walls of a court run the other way around than those outside. Drawn the wrong way, its windows lay inside the wall and flickered.
+- **Keep 2 cm between layers on the ground.** Soil only 5 mm above the paving sank in on the finer ground of `relief.json`, where the squares are smaller.
+- **Trees on a roof are often its edge.** The laser scan took a white parapet for three trees. `clearTrees` in `oelde-schulhof-kit.mjs` takes them out, and has to run again after the trees are read again.
+- **A new house can be on the map before OpenStreetMap has it.** Die Langstrümpfe is a model without a `building`, so a click opens no page yet. When the map has the house, add its id.
+- **`oelde-schulhof-kit.mjs` has parts for other yards:** painted games, sand, climbing towers, nets, slides, swings, seesaws, sails, goals, baskets, tables, bicycle stands, steps and hedges.
