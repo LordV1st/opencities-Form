@@ -4,6 +4,7 @@ import { mountCity } from "opencities/engine";
 import { SIGHTS } from "./ziele.js";
 import { search } from "./suche.js";
 import { askCompass, canLocate, follow } from "./ortung.js";
+import { hinweise as NOTES } from "../korrekturen.json";
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, text = "", set = {}) => Object.assign(document.createElement(tag), { textContent: text }, set);
@@ -39,10 +40,10 @@ const hint = (text, long = 0) => { clearTimeout(hinted); $("hint").textContent =
 const canDraw = () => { try { const gl = document.createElement("canvas").getContext("webgl2"); gl?.getExtension("WEBGL_lose_context")?.loseContext(); return Boolean(gl); } catch { return false; } };
 
 // What stands there.
-const inform = ({ name, what = "", height, source, link }) => {
+const inform = ({ name, notice, what = "", height, source, link }) => {
   leaveCrops(); leaveMills(); leavePlants();
   $("info").querySelector("h2").textContent = name;
-  $("what").textContent = what;
+  $("what").replaceChildren(...(notice ? [make("strong", notice)] : []), what);
   const more = [];
   if (height) { more.push(`Höhe: ${height.toLocaleString("de-DE", { maximumFractionDigits: 1 })} m`); if (/^https?:/.test(source ?? "")) more.push(" (", make("a", "Quelle", { href: source, target: "_blank", rel: "noopener" }), ")"); }
   if (/^https?:/.test(link ?? "")) more.push(more.length ? " · " : "", make("a", "Mehr dazu", { href: link, target: "_blank", rel: "noopener" }));
@@ -51,7 +52,11 @@ const inform = ({ name, what = "", height, source, link }) => {
   hint();
 };
 const quiet = () => { $("info").hidden = true; };
+/** Tells what changed at a building that people may still expect to be open. */
+const warn = ({ name, notice, text, source }) => inform({ name, notice, what: text, link: source });
 const picked = (it) => {
+  const note = it && NOTES.find((n) => n.building === it.id);
+  if (note) return warn(note);
   const name = it && (it.edit?.name ?? it.facts?.name ?? it.business?.name);
   if (!name) return quiet();
   const sight = SIGHTS.find((s) => s.ids.includes(it.id)), [address, link, drawn] = names[it.id] ?? [], height = it.edit?.facts?.height;
@@ -303,9 +308,10 @@ const look = async () => {
 const choose = (h) => {
   clear(); shut(); hint(); mark(-1);
   $("q").value = h.name; $("q").blur();
-  const halt = h.kind === "Haltestelle";
+  const halt = h.kind === "Haltestelle", note = NOTES.find((n) => n.name === h.name && n.kind === h.kind);
   city.point(halt ? null : [h.lat, h.lon], h.name);
   glide({ at: [h.lat, h.lon], facing: 0, distance: h.far, rise: 0.75, lift: 5 }, () => { if (!halt) return; const all = city.buses(), found = all?.stops.find((s) => s.name === h.name); if (found) all.open({ stop: found.stop }); });
+  if (note) warn(note);
 };
 $("q").addEventListener("focus", () => { hint(); wanted().catch(() => {}); if ($("q").value) { $("q").select(); look(); } });
 $("q").addEventListener("input", look);

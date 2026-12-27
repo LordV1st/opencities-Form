@@ -1,0 +1,14 @@
+{
+  "geschlossen": [
+    { "id": "n11003226564", "name": "SØR", "why": "The shop on the market square has closed.", "source": "https://www.die-glocke.de/kreis-warendorf/oelde/artikel/auch-edelmeyer-gibt-geschaeftslokal-am-oelder-marktplatz-auf-1793703914", "checked": "2026-12-27" },
+    { "id": "n4833561059", "name": "Kaffeeehaus E. vom Kolke", "why": "Closed since the middle of December 2026. The owners look for someone to take over.", "source": "https://www.die-glocke.de/kreis-warendorf/oelde/artikel/kaffeehaus-in-oelde-ist-geschlossen-nachfolgersuche-laeuft-1797429609", "checked": "2026-12-27" }
+  ],
+  "hinweise": [
+    {
+      "building": "w120235510", "name": "Marienhospital", "kind": "Krankenhaus, Betrieb eingestellt", "at": [51.82193, 8.14285],
+      "notice": "Krankenhausbetrieb eingestellt",
+      "text": "Seit dem 23. Dezember 2026 gibt es hier keine stationäre Versorgung mehr. Das MVZ und das Ambulante OP-Zentrum am Standort arbeiten weiter.",
+      "source": "https://www.marienhospital-oelde.de/mh/index.php", "checked": "2026-12-27"
+    }
+  ]
+}

@@ -63,6 +63,7 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 #info h2{font-size:18px;line-height:1.2;margin:0;overflow-wrap:anywhere}
 #info p{margin:3px 0 0;font-size:15px}
 #info p:empty{display:none}
+#info strong{display:block;color:#8f2f23}
 #info button{position:absolute;right:2px;top:2px;background:none;color:var(--ink);font-size:24px;padding:0}
 #crops,#mills,#plants{position:relative;margin:0 10px;width:min(330px,calc(100% - 88px));background:var(--cream);color:var(--ink);border-radius:12px;padding:12px 14px;box-shadow:var(--shade)}
 #crops h2,#mills h2,#plants h2{font-size:18px;line-height:1.2;margin:0 40px 8px 0}
