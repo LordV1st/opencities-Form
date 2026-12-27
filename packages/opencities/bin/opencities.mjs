@@ -54,7 +54,7 @@ const HELP = `OpenCities: build our cities in 3D, together.
   opencities ground places/de/oelde      Cut the sharpest open photos of its ground into tiles, which load around the spot people look at (North Rhine-Westphalia)
       --from folder                       Photos you downloaded before, as a_<x>_<y>.jpg and b_<x>_<y>.jpg
   opencities paving places/de/oelde      Read its streets, paths and road markings, which are painted over the sharp photos of the ground
-      --extract city.osm.pbf              A downloaded map file
+      --extract city.osm.pbf              A downloaded map file, or several with commas between them for a place on the border of two
       --land streets.geojson.gz           The streets of the land register, for their real edges (optional)
       --photos folder                     The tiles that "ground" made, to read the painted lines from them (optional)
   opencities landmark places/us/portland model.glb
