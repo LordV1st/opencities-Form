@@ -387,6 +387,30 @@ if (what !== "quer") {
   await press("#sun");
   expect(await page.evaluate(() => !window.oelde.solar().on && document.querySelector("#info").hidden), "The solar plants still stand out after their button is off");
 }
+// How old the homes are: the squares lie over the city, a tap opens one, and a time shows only its own.
+await page.evaluate(() => { window.oelde.select(null); window.oelde.setCamera({ at: [51.8225, 8.1535], facing: 0, distance: 420, rise: 1.2, lift: 0 }); });
+await press("#age");
+await page.waitForFunction(() => window.oelde.areaStatus()?.on === 1 && !document.querySelector("#ages").hidden, null, { timeout: 60_000 }).catch(() => wrong.push("The squares with the age of the homes don't appear"));
+expect(await page.evaluate(() => window.oelde.fields().season === null), "The crops stay under the squares with the age of the homes");
+expect(await page.evaluate(() => { const r = document.querySelector("#ages").getBoundingClientRect(); return r.top >= 0 && [...document.querySelectorAll("#times button")].every((b) => b.offsetHeight >= 44 && b.scrollWidth <= b.offsetWidth); }), "The panel with the age of the homes doesn't fit");
+await wait(5000);
+await shot("alter");
+await page.evaluate(() => window.oelde.tap(0, 0));
+await page.waitForFunction(() => document.querySelectorAll("#spread li").length > 0, null, { timeout: 30_000 }).catch(() => wrong.push("A tap on a square doesn't say how old its homes are"));
+expect(/^(Meist|Aus vielen)/.test(await page.textContent("#info h2")) && /^Etwa \d+ Wohnhäuser/.test(await page.textContent("#what")), "The card of a square has the wrong words");
+await wait(2000);
+await shot("alter-feld");
+await press("#info button");
+await press("#age");
+const alone = await page.evaluate(() => { document.querySelector("#times button:nth-child(5)").click(); return new Promise((done) => setTimeout(() => done(window.oelde.areaStatus().layers), 1500)); });
+expect(alone === 1, `One time alone shows ${alone} colors`);
+expect(/1970er Jahren/.test(await page.textContent("#ages p")), "The panel doesn't name the time someone chose");
+await press("#age");
+await page.waitForFunction(() => window.oelde.areaStatus().on === 0, null, { timeout: 30_000 }).catch(() => wrong.push("The squares stay after their button is off"));
+expect(await page.evaluate(() => document.querySelector("#ages").hidden && window.oelde.fields().season !== null), "The panel stays after the squares are gone, or the crops don't come back");
+await page.evaluate(() => window.oelde.select("w257514880"));
+await wait(1000);
+expect(await page.evaluate(() => !document.querySelector("#info").hidden && !document.querySelector("#spread li")), "The bars of a square stay on the card of a building");
 await page.evaluate(() => { location.hash = "innenstadt"; });
 await wait(8000);
 await press("#go");
@@ -399,7 +423,7 @@ for (const way of await page.evaluate(() => [...document.querySelectorAll("#ways
   await wait(1500);
   expect(await page.evaluate((w) => document.querySelector("#ways [aria-pressed=true]")?.dataset.way === w, way), `"${way}" doesn't work while someone roams`);
 }
-expect(await page.evaluate(() => ["fields", "wind", "sun", "lines"].every((id) => document.getElementById(id).hidden)), "The buttons of the layers stay while someone roams");
+expect(await page.evaluate(() => ["fields", "wind", "sun", "age", "lines"].every((id) => document.getElementById(id).hidden)), "The buttons of the layers stay while someone roams");
 const kept = await page.evaluate(async () => ({ cookies: document.cookie, local: localStorage.length, session: sessionStorage.length, databases: (await indexedDB.databases()).length }));
 expect(!kept.cookies && !kept.local && !kept.session && !kept.databases && !(await context.cookies()).length, `keeps something on the device: ${JSON.stringify(kept)}`);
 await browser.close();

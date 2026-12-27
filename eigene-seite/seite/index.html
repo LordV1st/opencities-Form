@@ -22,6 +22,7 @@
   <symbol id="i-field" viewBox="0 0 24 24"><path d="M12 21V8M12 8c-2-1.4-2-3.6 0-5.4 2 1.8 2 4 0 5.4zM12 13c-3.2.2-4.8-1.4-4.8-4.4C10.300 8.700 12 10.200 12 13zM12 13c3.200.2 4.8-1.400 4.8-4.400C13.700 8.700 12 10.200 12 13zM12 18.200c-3.200.2-4.800-1.400-4.800-4.400 3.100.1 4.8 1.600 4.8 4.400zM12 18.200c3.200.2 4.8-1.400 4.8-4.400-3.100.1-4.800 1.600-4.800 4.400z"/></symbol>
   <symbol id="i-wind" viewBox="0 0 24 24"><path d="M12 10.5V21M9.5 21h5"/><circle cx="12" cy="9" r="1.3"/><path d="M12 7.7V1.8M13.1 9.7l5.2 3M10.9 9.7l-5.2 3"/></symbol>
   <symbol id="i-sun" viewBox="0 0 24 24"><path d="M6.500 11h11l3 9h-17zM5 15.500h14M12 11v9"/><path d="M12 2v1.500M7.200 3.900l.9 1.200M16.800 3.900l-.9 1.200M9.500 7.800a2.500 2.500 0 0 1 5 0"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11.500L12 4l9 7.500M5.500 9.500V20h13V9.500"/><path d="M12 12v3.200l2.200 1.300"/></symbol>
   <symbol id="i-here" viewBox="0 0 24 24"><path d="M20.5 3.5L3.500 10.600l7.200 2.700 2.700 7.200z"/></symbol>
   <symbol id="i-find" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5.5 5.5"/></symbol>
 </defs></svg>
@@ -53,6 +54,7 @@
     <button id="fields" aria-expanded="false" aria-controls="crops" hidden><svg><use href="#i-field"/></svg>Felder</button>
     <button id="wind" aria-expanded="false" aria-controls="mills" hidden><svg><use href="#i-wind"/></svg>Wind</button>
     <button id="sun" aria-expanded="false" aria-controls="plants" hidden><svg><use href="#i-sun"/></svg>Solar</button>
+    <button id="age" aria-expanded="false" aria-controls="ages" aria-label="Alter der Häuser" hidden><svg><use href="#i-home"/></svg>Alter</button>
     <button id="lines" aria-pressed="false" hidden><svg><use href="#i-bus"/></svg>Linien</button>
   </div>
 
@@ -61,7 +63,8 @@
     <section id="crops" hidden aria-label="Felder"><h2></h2><div id="season" role="group" aria-label="Jahreszeit der Felder"></div><ul></ul><p>Feld antippen zeigt, was dort wächst.</p><button aria-label="Schließen">×</button></section>
     <section id="mills" hidden aria-label="Windräder"><h2>Windräder</h2><p></p><div class="two"><button id="mill">Eins ansehen</button><button id="plan" aria-pressed="false"></button></div><p>Punkt oder Windrad antippen zeigt Höhe, Leistung und Alter.</p><button aria-label="Schließen">×</button></section>
     <section id="plants" hidden aria-label="Solaranlagen"><h2>Solaranlagen</h2><p></p><div class="two"><button id="plant">Eine ansehen</button><button id="coming" aria-pressed="false"></button></div><p>Punkt oder Module antippen zeigt Leistung und Alter. Kleinere Anlagen fehlen, weil das Register ihren Ort nicht nennt.</p><button aria-label="Schließen">×</button></section>
-    <section id="info" hidden aria-live="polite"><h2></h2><p id="what"></p><p id="more"></p><button aria-label="Schließen">×</button></section>
+    <section id="ages" hidden aria-label="Alter der Häuser"><h2>Alter der Häuser</h2><div id="times" role="group" aria-label="Nur eine Zeit zeigen"></div><p aria-live="polite"></p><button aria-label="Schließen">×</button></section>
+    <section id="info" hidden aria-live="polite"><h2></h2><p id="what"></p><ul id="spread"></ul><p id="more"></p><button aria-label="Schließen">×</button></section>
   </div>
 
   <div id="pad" hidden aria-hidden="true"><i></i></div>
@@ -69,7 +72,7 @@
   <div id="msg" role="status"><span class="wheel" aria-hidden="true"></span><p>Oelde wird geladen …</p></div>
   <noscript><div class="stop">Die 3D-Karte braucht JavaScript. Bitte im Browser einschalten und die Seite neu laden.</div></noscript>
  </div>
-  <p id="credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap-Mitwirkende</a> · Geobasis NRW · LWK NRW · BNetzA · DELFI e. V. · <a href="https://opencities.dev" target="_blank" rel="noopener">OpenCities</a> · <a href="./quellen">Alle Quellen</a></p>
+  <p id="credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap-Mitwirkende</a> · Geobasis NRW · LWK NRW · BNetzA · DELFI e. V. · Zensus 2022 · <a href="https://opencities.dev" target="_blank" rel="noopener">OpenCities</a> · <a href="./quellen">Alle Quellen</a></p>
 </main>
 
 <aside id="bar">
@@ -107,6 +110,8 @@
     <p>Standort, Höhe, Rotor und Leistung stehen im Marktstammdatenregister der Bundesnetzagentur, hier mit Stand vom {{WINDSTAND}}. Unter „Wind“ steht über jeder Anlage ein blauer Punkt, und auch die geplanten lassen sich einblenden, sie erscheinen blau und durchsichtig. Ob und wann sie gebaut werden, kann sich ändern. Drehzahl, Windrichtung und Farben sind typisch, aber nicht gemessen. Nachts blinken die hohen Anlagen auf der Karte rot. In Wirklichkeit tun sie das seit 2025 meist nur, wenn ein Flugzeug in der Nähe ist.</p>
     <h3>Solaranlagen</h3>
     <p>Leistung, Zahl der Module und Beginn stehen im Marktstammdatenregister, hier mit Stand vom {{SOLARSTAND}}. Seinen Ort nennt das Register nur bei Anlagen ab 30 Kilowatt, die übrigen fehlen deshalb. Gezeigt sind Anlagen aus dem Oelder Stadtgebiet, die auf dieser Karte liegen. Wo die Module liegen, ist von Hand aus dem Luftbild vom {{LUFTBILDTAG}} abgelesen und nicht vermessen. Ist eine Anlage neuer als das Luftbild, ist ihre Lage auf dem Dach geschätzt. Farbe, Neigung, Zellen und Gestelle sind typisch für das Baujahr. Unter den Solarparks ist statt des Luftbilds Gras gezeichnet.</p>
+    <h3>Alter der Häuser</h3>
+    <p>„Alter“ legt farbige Felder über die Stadt. Jedes ist 100 mal 100 Meter groß und zeigt, aus welcher Zeit dort die meisten Häuser mit Wohnungen sind. Über das einzelne Haus sagt die Farbe nichts. Die Zahlen stammen aus dem Zensus 2022, Stichtag 15. Mai 2022. Was danach gebaut wurde, fehlt, ebenso Häuser ohne Wohnung. Bei Umbauten gilt das ursprüngliche Baujahr. Damit niemand auf einzelne Häuser schließen kann, haben die Statistischen Ämter kleine Zahlen leicht verändert. Deshalb passt die Summe nicht immer, und in grauen Feldern ist kein Alter angegeben.</p>
     <h3>Wie genau ist die Karte?</h3>
     <p>Umrisse, Höhen, Dächer, Bäume und Luftbild stammen aus offenen Daten. Einige bekannte Gebäude sind nach Fotos nachgebaut. Die Farben der übrigen Hauswände sind aus Luftaufnahmen von 2024 berechnet, bei etwa jedem dritten Haus geschätzt. Ihre Fenster sind Annahmen. Die Karte reicht etwa sechs Kilometer um die Innenstadt, Lette und Sünninghausen liegen knapp außerhalb.</p>
     {{MELDEN}}

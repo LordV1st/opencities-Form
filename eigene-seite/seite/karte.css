@@ -51,10 +51,10 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 #layers button{display:flex;align-items:center;gap:5px;min-height:44px;padding:0 11px 0 8px;font-size:14.5px;background:var(--brick);box-shadow:var(--shade)}
 #layers button[hidden]{display:none}
 #layers button[aria-pressed=true],#layers button[aria-expanded=true]{background:var(--gold);color:var(--ink)}
-/* Where four buttons and their words don't fit beside the tools, the words go below. */
+/* Where the buttons and their words don't fit beside the tools, the words go below, and four stand in a row. */
 @media (max-width:480px),(orientation:landscape) and (max-height:520px){
-  #layers{right:calc(76px + env(safe-area-inset-right));max-width:330px}
-  #layers button{flex:0 1 calc(25% - 4px);min-width:0;flex-direction:column;justify-content:center;gap:1px;min-height:50px;padding:3px 0;font-size:13.5px;line-height:1.15}
+  #layers{right:calc(76px + env(safe-area-inset-right));max-width:330px;flex-wrap:wrap}
+  #layers button{flex:0 1 calc(25% - 5px);min-width:0;flex-direction:column;justify-content:center;gap:1px;min-height:50px;padding:3px 0;font-size:13.5px;line-height:1.15}
 }
 
 #low{position:absolute;left:0;right:0;bottom:10px;z-index:3;display:grid;justify-items:start;gap:8px;pointer-events:none}
@@ -65,9 +65,9 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 #info p:empty{display:none}
 #info strong{display:block;color:#8f2f23}
 #info button{position:absolute;right:2px;top:2px;background:none;color:var(--ink);font-size:24px;padding:0}
-#crops,#mills,#plants{position:relative;margin:0 10px;width:min(330px,calc(100% - 88px));background:var(--cream);color:var(--ink);border-radius:12px;padding:12px 14px;box-shadow:var(--shade)}
-#crops h2,#mills h2,#plants h2{font-size:18px;line-height:1.2;margin:0 40px 8px 0}
-#crops>button,#mills>button,#plants>button{position:absolute;right:2px;top:2px;background:none;color:var(--ink);font-size:24px;padding:0}
+#crops,#mills,#plants,#ages{position:relative;margin:0 10px;width:min(330px,calc(100% - 88px));background:var(--cream);color:var(--ink);border-radius:12px;padding:12px 14px;box-shadow:var(--shade)}
+#crops h2,#mills h2,#plants h2,#ages h2{font-size:18px;line-height:1.2;margin:0 40px 8px 0}
+#crops>button,#mills>button,#plants>button,#ages>button{position:absolute;right:2px;top:2px;background:none;color:var(--ink);font-size:24px;padding:0}
 #season{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 #season button{padding:0 6px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
@@ -77,7 +77,18 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 #crops li i{flex:none;width:18px;height:18px;border-radius:5px;border:1px solid #0003}
 #crops li span{flex:1}
 #crops li small{font-size:14px;color:#6b4a43;font-variant-numeric:tabular-nums}
-#crops p,#mills p,#plants p{margin:8px 0 0;font-size:14px;color:#6b4a43}
+#crops p,#mills p,#plants p,#ages p{margin:8px 0 0;font-size:14px;color:#6b4a43}
+#times{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+#times>*{display:grid;align-content:center;justify-items:center;gap:4px;min-height:46px;padding:0;font-size:12.5px;line-height:1.1;font-weight:600;border-radius:8px;white-space:nowrap}
+#times button{background:#f3e6cf;color:var(--ink)}
+#times button[aria-pressed=true]{background:var(--gold)}
+#times i{width:calc(100% - 12px);height:14px;border-radius:4px;border:1px solid #0004}
+/* How many homes of a square are from which time: a name, a bar and a number in each row. */
+#spread{list-style:none;margin:8px 0 0;padding:0;max-height:min(30dvh,240px);overflow-y:auto}
+#spread:empty{display:none}
+#spread li{display:grid;grid-template-columns:90px 1fr 22px;align-items:center;gap:8px;white-space:nowrap;font-size:14.5px;line-height:1.55}
+#spread b{height:12px;border-radius:0 4px 4px 0;box-shadow:inset 0 0 0 1px #0004}
+#spread small{font-size:14px;text-align:right;font-variant-numeric:tabular-nums}
 #hint{justify-self:center;margin:0 10px;padding:9px 14px;border-radius:22px;background:#2a1310d9;font-size:15px;text-align:center;pointer-events:none}
 #credit{margin:0;padding:4px 10px;background:#4a1610;font-size:12px;line-height:1.45}
 #credit a{text-underline-offset:2px}
@@ -147,7 +158,10 @@ dd{margin:0}
   #find{width:min(300px,calc(100% - 160px))}
 }
 /* The smallest phones held sideways have no room beside the tools. */
-@media (orientation:landscape) and (max-height:520px) and (max-width:640px){#layers{top:184px;right:10px}}
+@media (orientation:landscape) and (max-height:520px) and (max-width:640px){#layers{top:184px;right:10px;max-width:none;flex-wrap:nowrap}#layers button{flex-basis:60px}}
+/* On narrow phones five times side by side need the whole width. */
+@media (max-width:385px){#times>*{font-size:12px}}
+@media (max-width:365px){#ages{width:calc(100% - 20px)}}
 /* A small phone held upright: the buttons still end above the cards. */
 @media (orientation:portrait) and (max-height:620px){#tools{gap:5px}#tools button{height:44px!important}#tools svg{width:20px;height:20px}}
 /* The help shows only what this device has. */
