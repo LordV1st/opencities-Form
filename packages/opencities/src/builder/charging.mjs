@@ -3,18 +3,19 @@
 // register often has the spot of the address, and because its operators can be private people. Their names are never written, and never printed.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { FEEDS, numberOf } from "./charging-feeds.mjs";
 import { METERS } from "./geo.mjs";
 import { getBytes, getJson, RECENT } from "./net.mjs";
 
 const PAGE = "https://www.bundesnetzagentur.de/DE/Fachthemen/ElektrizitaetundGas/E-Mobilitaet/start.html";
 const LIVE = "https://api.mobidata-bw.de/ocpdb/api/ocpi/3.0/locations";
+/** How many places to ask it for. It answers questions for 500 or more only once in a while. */
+const MOST = 400;
 export const CHARGING_SOURCES = [
   { name: "Ladesäulenregister, Bundesnetzagentur", license: "CC-BY-4.0", url: PAGE, used: "Charging stations: power, plugs and the day they started" },
   { name: "MobiData BW, OCPDB, with data from Eco-Movement and EnBW", license: "CC-BY-4.0", url: "https://mobidata-bw.de/dataset/e-ladesaulen", used: "Charging stations: numbers of the charging points, and stations that are missing in the register" },
 ];
 
-/** A charging point's number as every source can be compared by: DE*WLN*EP001745 and DEWLNEP001745 are the same one. */
-export const numberOf = (id) => id.replace(/[\s*]/g, "").toUpperCase();
 /** Plugs by their everyday names. The Netherlands and Germany call the first one Typ 2, and so do the signs on the stations. */
 const PLUGS = [[/Typ 2|^IEC_62196_T2$/, "Typ 2"], [/Combo 2|CCS|_T2_COMBO$/, "CCS"], [/CHAdeMO/i, "CHAdeMO"], [/Schuko|DOMESTIC_F/, "Schuko"]];
 const plugOf = (name) => PLUGS.find(([look]) => look.test(name))?.[1];
@@ -102,9 +103,9 @@ export async function addCharging(folder, say) {
   const { stations: spots } = JSON.parse(readFileSync(own, "utf8")), high = reach / METERS, long = high / Math.cos((lat * Math.PI) / 180), near = (at) => Math.abs(at[0] - lat) < high && Math.abs(at[1] - lon) < long;
   const link = /href="([^"]*Ladesaeulenregister_BNetzA_[^"]*\.csv[^"]*)"/.exec((await getBytes(PAGE, { maxAge: RECENT })).toString("utf8"))?.[1];
   if (!link) throw new Error("The page of the register has no table to download any more.");
-  // The service answers questions for 500 entries or more only once in a while.
-  const box = new URLSearchParams({ lat_min: (lat - high).toFixed(4), lat_max: (lat + high).toFixed(4), lon_min: (lon - long).toFixed(4), lon_max: (lon + long).toFixed(4), limit: "400", source_uids: ["ecomovement", "e_clearing_net", "wirelane", "chargecloud", "enbw"].map((s) => `datex2_${s}`).join(",") });
+  const box = new URLSearchParams({ lat_min: (lat - high).toFixed(4), lat_max: (lat + high).toFixed(4), lon_min: (lon - long).toFixed(4), lon_max: (lon + long).toFixed(4), limit: MOST, source_uids: FEEDS.join(",") });
   const [csv, { items }] = await Promise.all([getBytes(new URL(link.replaceAll("&amp;", "&"), PAGE).href, { maxAge: RECENT }), getJson(`${LIVE}?${box}`, { maxAge: 0 })]);
+  if (items.length >= MOST) throw new Error(`MobiData BW has more than ${MOST} places here and gives only the first ones, so some would be missing. Ask for the map in parts first.`);
   const { edition, devices } = registerOf(csv.toString("utf8").replace(/^\uFEFF/, ""), near), points = pointsOf(items), [there, beyond] = [true, false].map((on) => spots.filter((s) => s.posts.every((p) => near(p.at)) === on)), { stations, lost } = stationsOf(there, devices, points);
   if (beyond.length) say(`Outside the map, so left out until it is wider: ${beyond.map((s) => s.id).join(", ")}.`);
   if (lost.length) say(`Neither source has these any more, so check them in charging-spots.json: ${lost.join(", ")}.`);

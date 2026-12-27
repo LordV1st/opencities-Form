@@ -304,12 +304,6 @@
       "used": "Charging stations: numbers of the charging points, and stations that are missing in the register"
     },
     {
-      "name": "Die Autobahn GmbH des Bundes, Die Autobahn App",
-      "license": "GeoNutzV",
-      "url": "https://mobilithek.info/offers/573189053963235328",
-      "used": "Roadworks, closures and jams on the A2, live, where a page asks for them"
-    },
-    {
       "name": "Landesbetrieb Wald und Holz NRW, Baumartenklassifikation NRW",
       "license": "Datenlizenz Deutschland Namensnennung 2.0",
       "url": "https://www.opengeodata.nrw.de/produkte/umwelt_klima/wald_forst/fernerkundung/",

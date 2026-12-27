@@ -32,7 +32,8 @@ import { serve } from "./zeigen.mjs";
 const { chromium } = (() => { const need = createRequire(import.meta.url); try { return need("playwright"); } catch { return need("playwright-core"); } })();
 const root = join(dirname(fileURLToPath(import.meta.url)), ".."), pictures = join(root, ".cache/eigene-seite/bilder"), what = process.argv[2] ?? "handy";
 const PORTS = { saeulen: 5600 + (process.pid % 300), wetter: 5510 + (process.pid % 200), standort: 4110, laden: 4109, zoom: 4515 + (process.pid % 200), handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, tempo: 4314, baeume: 4115 + (process.pid % 200), blick: 4800 + (process.pid % 700) }, port = PORTS[what], home = `http://localhost:${port}`;
-const SCREENS = { saeulen: { viewport: { width: 480, height: 560 } }, wetter: { viewport: { width: 1200, height: 750 } }, standort: { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }, laden: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, zoom: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, handy: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } }, tempo: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }, blick: { viewport: { width: 1200, height: 750 } } };
+const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
+const SCREENS = { saeulen: { viewport: { width: 480, height: 560 } }, wetter: { viewport: { width: 1200, height: 750 } }, standort: { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }, laden: PHONE, zoom: PHONE, handy: PHONE, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } }, tempo: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }, blick: { viewport: { width: 1200, height: 750 } } };
 mkdirSync(pictures, { recursive: true });
 const server = await serve(join(root, ".cache/eigene-seite", what === "tempo" ? "vergleich" : ["baeume", "zoom"].includes(what) && process.argv[3] ? process.argv[3] : process.env.SEITE ?? "oelde"), port), wrong = [];
 const browser = await chromium.launch({ ...(process.env.CHANNEL && { channel: process.env.CHANNEL }), args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
@@ -47,6 +48,10 @@ page.on("pageerror", (e) => wrong.push(`error: ${e.message}`));
 const shot = async (name) => { await page.screenshot({ path: join(pictures, `${what}-${name}.png`), timeout: 120_000 }); console.log(`${((performance.now() - start) / 1000).toFixed(0)} s: ${name}, ${(loaded / 1048576).toFixed(1)} MB so far`); };
 const start = performance.now(), wait = (ms) => page.waitForTimeout(ms), expect = (ok, text) => { if (!ok) wrong.push(text); };
 const press = (id) => page.evaluate((s) => document.querySelector(s).click(), id);
+/** Takes everything off the map that lies over it, for a picture of the map alone. */
+const bare = () => page.evaluate(() => { for (const id of ["menu", "over", "tools", "hint", "sheet"]) document.getElementById(id).hidden = true; });
+/** Says what went wrong, of what counts, and ends. */
+const finish = async (counts = () => true) => { await browser.close(); server.close(); const list = [...new Set(wrong.filter(counts))]; console.log(`\n${list.join("\n") || "Nothing wrong."}`); process.exit(list.length ? 1 : 0); };
 /** Switches a theme on, the way people do it. */
 const theme = async (name) => {
   await press("#t-themen");
@@ -92,8 +97,7 @@ if (what === "wetter") {
     await shot("schoen");
     await page.evaluate(() => document.querySelector("#page .pair button").click());
   }
-  console.log([...new Set(wrong)].join("\n") || "Nothing wrong.");
-  process.exit(wrong.length ? 1 : 0);
+  await finish();
 }
 
 if (what === "saeulen") {
@@ -163,15 +167,27 @@ if (what === "laden") {
   expect(await page.evaluate(() => { const c = window.oelde.charging(); return !c.on && !c.chosen && /^Wind/.test(document.querySelector("#title").textContent); }), "The charging stations stay when the wind turbines take their place");
   await wait(7000);
   expect(asked.length === many, "The page goes on asking for live data that nobody sees");
-  await browser.close();
-  console.log(wrong.length ? `\n${[...new Set(wrong)].join("\n")}` : "\nNothing wrong.");
-  process.exit(wrong.length ? 1 : 0);
+  // Without a theme, the card of a station asks too, until people go somewhere else in the menu or put the weather away that they opened on top of it.
+  await press("#chips .on button + button");
+  for (const away of [async () => press("#t-mehr"), async () => { await press("#weather"); await wait(500); await press("#close"); }]) {
+    await page.evaluate(() => window.oelde.charging({ choose: "rathaus" }));
+    await wait(2500);
+    const before = asked.length;
+    expect(/^Ladesäule Rathaus/m.test(await card()) && before > many, `Without a theme, a charging station shows ${await card()} after ${before - many} more questions`);
+    await away();
+    await wait(1500);
+    const after = asked.length;
+    await wait(5000);
+    expect(asked.length === after && !(await page.evaluate(() => window.oelde.charging().chosen)), "A charging station stays chosen, or asks for live data, after its card is gone");
+    if (await card()) await press("#close");
+  }
+  await finish();
 }
 
 if (what === "vorschau") {
   await page.goto(home);
   await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
-  await page.evaluate(() => { for (const id of ["menu", "over", "tools", "hint", "sheet"]) document.getElementById(id).hidden = true; });
+  await bare();
   // Trees come last. In a small window they are there within seconds, even without a graphics card.
   await page.setViewportSize({ width: 400, height: 250 });
   await wait(25_000);
@@ -192,8 +208,7 @@ if (what === "tempo") {
   await press("#tempo button");
   await wait(3000);
   await shot("karte");
-  console.log([...new Set(wrong)].join("\n") || "Nothing wrong.");
-  process.exit(wrong.length ? 1 : 0);
+  await finish();
 }
 
 if (what === "baeume") {
@@ -209,7 +224,7 @@ if (what === "baeume") {
     if (page.url() === "about:blank") {
       await page.goto(`${home}/#blick=${camera.join(",")}`);
       await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
-      await page.evaluate(() => { for (const id of ["menu", "over", "tools", "hint", "sheet"]) document.getElementById(id).hidden = true; });
+      await bare();
     }
     await page.evaluate(([lat, lon, facing, distance, rise, lift]) => window.oelde.setCamera({ at: [lat, lon], facing, distance, rise, lift }), camera);
     await page.evaluate((time) => window.oelde.time(time), { abend: "sunset", nacht: "night" }[view] ?? "afternoon");
@@ -226,8 +241,7 @@ if (what === "baeume") {
     console.log(`${view}: ${(count.triangles / 1e6).toFixed(2)} million triangles in ${Math.round(count.calls)} calls${count.close === undefined ? "" : `, ${count.close} trees with leaves`}`);
     await page.screenshot({ path: join(pictures, `baeume-${view}-${name}.png`), timeout: 120_000 });
   }
-  console.log([...new Set(wrong)].join("\n") || "Nothing wrong.");
-  process.exit(wrong.length ? 1 : 0);
+  await finish();
 }
 
 if (what === "zoom") {
@@ -236,14 +250,13 @@ if (what === "zoom") {
   mkdirSync(into, { recursive: true });
   await page.goto(`${home}/#blick=51.8188,8.1424,125,230,0.35,8`);
   await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
-  await page.evaluate(() => { for (const id of ["menu", "over", "tools", "hint", "sheet"]) document.getElementById(id).hidden = true; });
+  await bare();
   await wait(9000);
   for (let i = Number(process.env.AB ?? 0); i < Number(process.env.BIS ?? 40); i++) {
     await page.evaluate(async (view) => { window.oelde.setCamera(view); for (let n = 0; n < 3; n++) await new Promise(requestAnimationFrame); }, at(i));
     await page.screenshot({ path: join(into, `${String(i).padStart(2, "0")}.png`), timeout: 120_000 });
   }
-  console.log([...new Set(wrong)].join("\n") || "Nothing wrong.");
-  process.exit(wrong.length ? 1 : 0);
+  await finish();
 }
 
 if (what === "blick") {
@@ -253,7 +266,7 @@ if (what === "blick") {
   if (clock) await page.clock.setFixedTime(new Date(`2027-01-12T${clock}:00+01:00`));
   await page.goto(`${home}/#blick=${at}`);
   await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
-  await page.evaluate(() => { for (const id of ["bar", "find", "tools", "layers", "low", "hint"]) document.getElementById(id).hidden = true; });
+  await bare();
   if (more.includes("nacht")) await page.evaluate(() => window.oelde.time("night"));
   // The list of what is still to come is empty at first, and whenever the view has just moved.
   await page.waitForFunction(() => { const s = window.oelde.groundStatus(); window.calm = s && !s.waiting && s.ready[2] ? (window.calm ?? 0) + 1 : 0; return window.calm > 7; }, null, { timeout: 240_000, polling: 1000 });
@@ -269,9 +282,7 @@ if (what === "blick") {
   }
   await page.screenshot({ path: join(pictures, `${[name, ...more].join("-").replace(":", "")}.png`), timeout: 120_000 });
   // Without the streets, that one file is missing on purpose.
-  const real = wrong.filter((w) => !(more.includes("ohne") && w.includes("paving.json")));
-  if (real.length) console.error(real.join("\n"));
-  process.exit(real.length ? 1 : 0);
+  await finish((w) => !(more.includes("ohne") && w.includes("paving.json")));
 }
 
 if (what === "standort") {
@@ -361,9 +372,7 @@ if (what === "standort") {
   await shot("klein");
   const stored = await page.evaluate(() => localStorage.length + sessionStorage.length + document.cookie.length);
   expect(!stored, "keeps something on the device");
-  await browser.close();
-  console.log(wrong.length ? `\n${[...new Set(wrong)].join("\n")}` : "\nNothing wrong.");
-  process.exit(wrong.length ? 1 : 0);
+  await finish();
 }
 
 // The other pages, and nothing wider than the screen.
@@ -643,7 +652,4 @@ for (const way of await page.evaluate(() => [...document.querySelectorAll("#ways
 expect(await page.evaluate(() => ["#menu", "#chips", "#sheet", "#tools"].every((id) => !document.querySelector(id).offsetParent)), "The menu of the map stays while someone roams");
 const kept = await page.evaluate(async () => ({ cookies: document.cookie, local: localStorage.length, session: sessionStorage.length, databases: (await indexedDB.databases()).length }));
 expect(!kept.cookies && !kept.local && !kept.session && !kept.databases && !(await context.cookies()).length, `keeps something on the device: ${JSON.stringify(kept)}`);
-await browser.close();
-server.close();
-console.log(wrong.length ? `\n${[...new Set(wrong)].join("\n")}` : "\nNothing wrong.");
-process.exit(wrong.length ? 1 : 0);
+await finish();

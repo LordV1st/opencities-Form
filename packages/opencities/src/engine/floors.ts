@@ -47,8 +47,8 @@ export function floorsOf(small: boolean) {
   map.source.dataReady = false;
   map.needsUpdate = true;
   const box = new THREE.Vector4(1e9, 1e9, -1e9, -1e9), uniforms = { uFloor: { value: new THREE.DataTexture(new Uint8Array(4), 1, 1) as THREE.Texture }, uFloorOn: { value: 0 }, /** Whether an infrared photo tells where plants grow. */ uFloorGreen: { value: 0 }, uFloorWide: { value: size * FLOOR_PIXEL }, uFloorBox: { value: box }, uFloorDetail: { value: EMPTY() }, uFloorShape: { value: EMPTY() } };
-  /** Where plants grow, by tile. It is undefined while a tile is on its way, and null when there is none. */
-  const plants = new Map<string, Uint8Array | null | undefined>();
+  /** Where plants grow, by tile. It is undefined while a tile is on its way, null when there is none, and false when it didn't come. */
+  const plants = new Map<string, Uint8Array | null | false | undefined>();
   let tile: ((x: number, z: number) => Promise<Blob | undefined>) | null = null;
   const grow = async (x: number, z: number, key: string, times = 0): Promise<void> => {
     let url = "";
@@ -58,7 +58,7 @@ export function floorsOf(small: boolean) {
       else { url = URL.createObjectURL(blob); const { data } = await pixelsOf(url), flat = new Uint8Array(GREEN.side ** 2); for (let i = 0; i < flat.length; i++) flat[i] = data[i * 4]; plants.set(key, flat); }
     } catch {
       if (times < TIMES && !gone) { await new Promise((r) => setTimeout(r, 1500 * 2 ** times)); return plants.has(key) ? grow(x, z, key, times + 1) : undefined; }
-      plants.set(key, null);
+      plants.set(key, false);
     } finally { if (url) URL.revokeObjectURL(url); }
     work();
   };
@@ -73,7 +73,9 @@ export function floorsOf(small: boolean) {
     return plants.get(key);
   };
   const slots: (string | null)[] = Array(wide * wide).fill(null), empty = new Uint8Array(FLOOR_TILE * FLOOR_TILE * 4), pens: CanvasRenderingContext2D[] = [];
-  let renderer: THREE.WebGLRenderer | null = null, notify: () => void = () => {}, paving: Paving | null = null, parking: Parking | null = null, here: Point | null = null, focus: Point | null = null, due: ReturnType<typeof setTimeout> | undefined, asked = false, gone = false;
+  let renderer: THREE.WebGLRenderer | null = null, notify: () => void = () => {}, paving: Paving | null = null, parking: Parking | null = null, here: Point | null = null, focus: Point | null = null, due: ReturnType<typeof setTimeout> | undefined, asked = false, lost = false, gone = false;
+  /** The slots that were drawn without their plants, because those didn't come. */
+  const plain = new Set<number>();
 
   const put = (slot: number, data: Uint8Array, last: boolean) => {
     const from = new THREE.DataTexture(data, FLOOR_TILE, FLOOR_TILE);
@@ -82,7 +84,7 @@ export function floorsOf(small: boolean) {
     from.dispose();
   };
   /** Draws one piece: what it is made of in red, green and blue, and how stones are laid in the fourth number. */
-  const draw = (x: number, z: number, leaves: Uint8Array | null) => {
+  const draw = (x: number, z: number, leaves: Uint8Array | null | false) => {
     const spot = { west: x * STEP, north: z * STEP, size: FLOOR_PIXEL }, layers = [paving!.floor(spot, FLOOR_TILE), parking?.floor(spot, FLOOR_TILE)].flatMap((l) => l ?? []);
     let made = empty, laid = empty;
     if (layers.length) {
@@ -95,7 +97,7 @@ export function floorsOf(small: boolean) {
         for (const l of layers) l[part](g);
         return new Uint8Array(g.getImageData(0, 0, FLOOR_TILE, FLOOR_TILE).data.buffer);
       });
-    } else if (!tile) return empty;
+    } else if (!tile || leaves === false) return empty;
     else made = new Uint8Array(empty.length);
     const left = wrap(x, PIECES) * LEAVES, top = wrap(z, PIECES) * LEAVES, last = GREEN.side - 1, step = LEAVES / FLOOR_TILE;
     for (let j = 0, i = 0; j < FLOOR_TILE; j++) {
@@ -103,7 +105,7 @@ export function floorsOf(small: boolean) {
       for (let k = 0; k < FLOOR_TILE; k++, i += 4) {
         made[i + 3] = laid[i];
         // Plants win over what is only likely, such as the stones of a sidewalk.
-        if (!tile || laid[i + 1] > 127) continue;
+        if (!tile || leaves === false || laid[i + 1] > 127) continue;
         let leafy = 1;
         if (leaves) {
           const u = Math.min(last, Math.max(0, left + (k + 0.5) * step - 0.5)), u0 = Math.floor(u), u1 = Math.min(last, u0 + 1), fu = u - u0, a = v0 * GREEN.side, b = v1 * GREEN.side;
@@ -125,10 +127,11 @@ export function floorsOf(small: boolean) {
     const ready = missing.flatMap((m) => { const leaves = tile ? plantsAt(m.x, m.z) : null; return leaves === undefined ? [] : [{ ...m, leaves }]; }), since = performance.now();
     let drawn = 0;
     for (const { x, z, slot, leaves } of ready) {
-      const last = ++drawn === ready.length || performance.now() - since > BUDGET;
-      put(slot, draw(x, z, leaves), last);
+      // The smaller copies of the picture, for the ground farther off, are made once, after the last piece.
+      put(slot, draw(x, z, leaves), ++drawn === ready.length);
       slots[slot] = `${x}_${z}`;
-      if (last) break;
+      if (leaves === false) plain.add(slot); else plain.delete(slot);
+      if (performance.now() - since > BUDGET) break;
     }
     if (drawn < ready.length) due = setTimeout(work, 12);
     // Until all of them are there, some still show the ground from the other side of the texture.
@@ -154,7 +157,7 @@ export function floorsOf(small: boolean) {
   return {
     uniforms,
     /** Whether the streets are here, so the drawn ones aren't needed. */
-    ready: () => paving !== null && renderer !== null,
+    ready: () => uniforms.uFloorOn.value > 0,
     /** `leaves` brings a tile that tells where plants grow, or null when the place has none. */
     start(on: THREE.WebGLRenderer, done: () => void, leaves: typeof tile) { renderer = on; notify = done; tile = leaves; uniforms.uFloorGreen.value = leaves ? 1 : 0; map.anisotropy = Math.min(8, on.capabilities.getMaxAnisotropy()); },
     /** The streets have come, and the lines between parked cars, if the place has them. */
@@ -162,12 +165,21 @@ export function floorsOf(small: boolean) {
     /** `at` is the spot people look at from `away` meters. */
     follow(at: Point, away: number) {
       if (away > CLOSE || !renderer || !paving || gone) return;
-      if (!asked) load().catch(() => { /* Without the scans the photo stays. */ });
+      // Without the scans the photo stays.
+      if (!asked) load().catch(() => { lost = true; });
       focus = at;
       const next = tilesAround(at, { size: STEP / SHARP_TILE }, wide, here);
       if (here && next.x === here.x && next.z === here.z) return;
       here = next;
       box.set(Math.max(box.x, next.x * STEP), Math.max(box.y, next.z * STEP), Math.min(box.z, (next.x + wide) * STEP), Math.min(box.w, (next.z + wide) * STEP));
+      work();
+    },
+    /** The connection is back, so what didn't come is asked for again. */
+    retry() {
+      if (lost) lost = asked = false;
+      for (const [key, leaves] of plants) if (leaves === false) plants.delete(key);
+      for (const slot of plain) slots[slot] = null;
+      plain.clear();
       work();
     },
     /** The graphics chip lost everything. */

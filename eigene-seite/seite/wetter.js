@@ -1,6 +1,8 @@
 // Turns the last measured weather into what the map shows, and into words.
+import { number as plain } from "./bau.js";
+import { clock } from "./laden.js";
 
-const number = (n, digits = 0) => n.toLocaleString("de-DE", { maximumFractionDigits: digits }).replace(/^-/, "−").replace(/^−0$/, "0");
+const number = (n, digits) => plain(n, digits).replace(/^-/, "−").replace(/^−0$/, "0");
 const POINTS = ["Nord", "Nordost", "Ost", "Südost", "Süd", "Südwest", "West", "Nordwest"];
 /** Snow settles when it is about this cold, in degrees. In between, rain and snow fall together. */
 const COLD = 0.5, MILD = 2;
@@ -35,11 +37,11 @@ export const symbolOf = (data) => { const f = falls(data), sky = skyOf(data); re
 /** Everything that the page says about it. `rows` are pairs of what and how much, and `stations` says where it was measured. */
 export function wordsOf(data) {
   const { temperature, humidity, wind, gusts, direction, sight, from } = data, sky = skyOf(data), fall = fallOf(data), degrees = `${number(temperature)} °C`, blows = wind === null ? null : wind < 1 ? "windstill" : `${number(wind)} km/h`;
-  const way = wind >= 1 && direction !== null ? ` aus ${wayOf(direction)}` : "", clock = new Date(data.at).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
+  const way = wind >= 1 && direction !== null ? ` aus ${wayOf(direction)}` : "";
   const places = [["Temperatur", from.temperature], ["Niederschlag", from.fall], ["Wind", from.wind], ["Himmel", from.clouds]].filter(([, s]) => s), names = [...new Set(places.map(([, s]) => s.name))];
   return {
     short: [degrees, blows].filter(Boolean).join(", "),
-    title: `Wetter um ${clock} Uhr`,
+    title: `Wetter um ${clock(data.at)} Uhr`,
     rows: [["Temperatur", `${number(temperature, 1)} °C`], ["Himmel", sky], ["Niederschlag", fall], ["Wind", blows && `${blows}${way}${gusts > wind + 5 ? `, Böen ${number(gusts)}` : ""}`], ["Luftfeuchte", humidity === null ? null : `${number(humidity)} %`], ["Sicht", sight !== null && sight < 5000 ? (sight < 1000 ? `${number(Math.round(sight / 50) * 50)} m` : `${number(sight / 1000, 1)} km`) : null]].filter(([, v]) => v),
     stations: `Gemessen in ${names.map((name) => { const mine = places.filter(([, s]) => s.name === name); return `${name} (${mine.map(([what]) => what).join(", ")}, ${mine[0][1].far} km)`; }).join(" und ").replace(/ und (?=.* und )/g, ", ")}.`,
   };

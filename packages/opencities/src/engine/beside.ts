@@ -160,12 +160,14 @@ export function besides({ place, low, renderer, base, get, rest, gone, eye, wake
     const theirPlace = await get<Place>(`${folder}/place.json`), plan = theirPlace.squares;
     if (!plan) throw new Error(`${area.id} has no squares.`);
     const large = theirPlace.files ?? folder, files = `${large}/squares/${plan.made}`, data = unpack(await get<SceneData>(`${files}/${plan.packed ? "base-packed" : "base"}.json`));
+    // The same cars as in the city itself, so they go on driving when people cross over.
+    const counts = theirPlace.traffic ? await Promise.all([get<import("./flows.ts").TrafficFile>(`${large}/traffic.json`), import("./flows.ts")]).catch(() => null) : null;
     const square = squaresFrom(plan.spots, (name) => get<Rows>(`${files}/${name}.json`));
     await rest();
     if (quit()) return;
     const from = (a: [number, number]): [number, number] => { const [e, n] = flatten(theirPlace.center)(a); return [e / 2, n / 2]; }, { near: close, mid } = theirPlace.photoSpots ?? {};
     const looked = [close, mid, theirPlace.view?.at, theirPlace.walk?.at].flatMap((a) => (a ? [from(a)] : [])).map(([e, n]): [number, number] => [e, -n]);
-    const city = await buildCity(data, STYLES[theirPlace.style] ?? STYLES.city, { base: large, photos: theirPlace.photos, spots: { ...(close && { near: from(close) }), ...(mid && { mid: from(mid) }) }, ...(theirPlace.photoSpots && looked.length && { focus: looked }), left: drivesLeft(theirPlace.id), ...(theirPlace.merry && { christmas: theirPlace.center }), first: true, stream: plan.stream === true }, rest);
+    const city = await buildCity(data, STYLES[theirPlace.style] ?? STYLES.city, { base: large, photos: theirPlace.photos, spots: { ...(close && { near: from(close) }), ...(mid && { mid: from(mid) }) }, ...(theirPlace.photoSpots && looked.length && { focus: looked }), left: drivesLeft(theirPlace.id), ...(theirPlace.merry && { christmas: theirPlace.center }), first: true, stream: plan.stream === true, ...(counts && { flows: (routes: import("./routes.ts").Route[]) => counts[1].flowsOf(counts[0], routes) }) }, rest);
     if (quit()) return city.dispose();
     let shown = false;
     const coming = bringIn({

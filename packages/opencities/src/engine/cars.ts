@@ -142,15 +142,15 @@ export function trafficOf({ streets, further, decks, oneWay, ground, left, scene
     follow(from: THREE.Vector3, to: THREE.Vector3, far: number, around = false) { eye.copy(from); look.copy(to); distance = far; everywhere = around; },
     /** Draws things at their real size, for someone standing in the street. */
     close(is: boolean) { real = is; },
-    resume(previous: Car[]) { if (!copyTraffic(cars, previous)) return; if (flows) seen = cars.filter((c) => c.seen); lanes = lanesOf(seen); drive(0); },
+    resume(previous: Car[]) { if (!copyTraffic(cars, previous, spare.length)) return; if (flows) seen = cars.filter((c) => c.seen); lanes = lanesOf(seen); drive(0); },
     /** Makes traffic stop at red lights and for people, or not. The stops belong to the streets. */
     obey(next: Rules | null) { rules = next && { ...next, stops: stopsOn(routes, all, next.stops.slice(0, streets.length)) }; lanes = lanesOf(seen); },
     share(list: Body[]) { buses = list; },
     /** Lets cars slow down in roadworks and jams, and keep out of lanes that are closed. */
     heed(parts: { event: RoadEvent; stretch: Stretch }[]) {
-      const jams = () => [...slows.values()].flat().flatMap((s) => (s.jam ? [s.id] : [])).sort().join(), before = jams();
+      const jams = () => [...slows].flatMap(([route, list]) => list.flatMap((s) => (s.jam ? [`${s.id} ${route}`] : []))).sort().join(), before = jams();
       slows = slowsOf(parts, routes); waits.clear(); strays = true;
-      // A jam is there right away, and later news about the same one only move its ends.
+      // A jam is there right away, and later news about the same one on the same road only move its ends.
       if (jams() !== before) {
         for (const c of spare) c.seen = false;
         for (const c of fill(cars, spare, slows, routes)) if (flows) { c.seen = true; c.show = 1; }

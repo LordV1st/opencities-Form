@@ -3,10 +3,11 @@
 // so that nobody mistakes them for real ones. Nothing else is guessed: a sign without a known side or text is left out.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { METERS, inside } from "./geo.mjs";
+import { boxOf, inside, METERS } from "./geo.mjs";
 import { readExtract } from "./extract.mjs";
 import { faceOf, SIGNS } from "../engine/street-signs.ts";
-import { together } from "./paving.mjs";
+import { deltas, together } from "./paving.mjs";
+import { townsIn } from "./records.mjs";
 
 /** Half the width of a street in meters, where the measured streets of paving.json don't say. */
 const HALF = { residential: 2.75, living_street: 2.5, unclassified: 2.3, tertiary: 3.1, tertiary_link: 2.3, secondary: 3.4, secondary_link: 2.3, primary: 3.6, primary_link: 2.3, trunk: 5.5, trunk_link: 3, motorway: 7.5, motorway_link: 3, service: 1.75, track: 1.4, pedestrian: 2.5 };
@@ -15,8 +16,6 @@ const CARS = /^(motorway|trunk|primary|secondary|tertiary|unclassified|residenti
 const TALL = { path: 4, service: 4, residential: 5, main: 6 };
 /** Usual lamps stand this far apart, and only where the map has none within `NONE` meters. */
 const APART = 36, NONE = 48;
-/** The second and third line of a town sign, for the places around Oelde. A town sign without an entry shows its name alone. */
-const within = { Oelde: ["Kreis Warendorf"], Stromberg: ["Stadt Oelde", "Kreis Warendorf"], Lette: ["Stadt Oelde", "Kreis Warendorf"], Sünninghausen: ["Stadt Oelde", "Kreis Warendorf"], Ostenfelde: ["Stadt Ennigerloh", "Kreis Warendorf"], Vellern: ["Stadt Beckum", "Kreis Warendorf"], Möhler: ["Gemeinde Herzebrock-Clarholz", "Kreis Gütersloh"], Herzebrock: ["Gemeinde Herzebrock-Clarholz", "Kreis Gütersloh"] };
 const WORDS = { N: 0, NE: 45, E: 90, SE: 135, S: 180, SW: 225, W: 270, NW: 315 }, QUESTIONS = [
   [`way["highway"]`], [`node["highway"~"^(street_lamp|give_way|stop|traffic_signals)$"]`, `node["amenity"~"^(bench|waste_basket|post_box|charging_station)$"]`, `node["leisure"="picnic_table"]`, `node["barrier"="bollard"]`, `node["tourism"="information"]`, `node["traffic_sign"]`], [`way["amenity"="parking"]`, `way["amenity"="charging_station"]`],
 ];
@@ -40,10 +39,10 @@ export function onLine([x, y], line) {
 }
 
 /** Finds what lies near a spot: boxes of 50 meters with whatever touches them. */
-function gridOf(list, boxOf, size = 50) {
-  const cells = new Map();
+function gridOf(list, around) {
+  const cells = new Map(), size = 50;
   for (const o of list) {
-    const [w, s, e, n] = boxOf(o);
+    const [w, s, e, n] = around(o);
     for (let i = Math.floor(w / size); i <= Math.floor(e / size); i++) for (let j = Math.floor(s / size); j <= Math.floor(n / size); j++) { const k = `${i} ${j}`, c = cells.get(k); if (c) c.push(o); else cells.set(k, [o]); }
   }
   return ([x, y], far) => {
@@ -52,11 +51,10 @@ function gridOf(list, boxOf, size = 50) {
     return out;
   };
 }
-const boxOfLine = (l) => l.reduce(([a, b, c, d], [x, y]) => [Math.min(a, x), Math.min(b, y), Math.max(c, x), Math.max(d, y)], [Infinity, Infinity, -Infinity, -Infinity]);
 
-/** Everything beside the streets, in meters from the middle of the place. `roads` are { id, tags, line, nodes }, `nodes` { id, tags, at }, `homes` outlines of buildings and `zebras` lines across a street. */
-export function thingsOf({ roads, nodes, homes = [], widths = [], zebras = [], stops = [], heights = {}, skip = {} }) {
-  const wideNear = gridOf(widths, (w) => boxOfLine(w.line)), homeNear = gridOf(homes, boxOfLine);
+/** Everything beside the streets, in meters from the middle of the place. `roads` are { id, tags, line, nodes }, `nodes` { id, tags, at }, `homes` outlines of buildings, `zebras` lines across a street, and `towns` the lines below the name on town signs. */
+export function thingsOf({ roads, nodes, homes = [], widths = [], zebras = [], stops = [], heights = {}, skip = {}, towns = {} }) {
+  const wideNear = gridOf(widths, (w) => boxOf(w.line)), homeNear = gridOf(homes, boxOf);
   const indoors = (p) => [...homeNear(p, 0.1)].some((r) => inside(p, r));
   for (const r of roads) {
     const mid = r.line[r.line.length >> 1], prev = r.line[(r.line.length >> 1) - 1], at = prev ? [(mid[0] + prev[0]) / 2, (mid[1] + prev[1]) / 2] : mid;
@@ -65,7 +63,7 @@ export function thingsOf({ roads, nodes, homes = [], widths = [], zebras = [], s
     r.half = best?.half ?? HALF[r.tags.highway] ?? 1;
     r.cars = CARS.test(r.tags.highway);
   }
-  const paved = roads.filter((r) => HALF[r.tags.highway]), roadNear = gridOf(paved, (r) => boxOfLine(r.line)), byNode = new Map();
+  const paved = roads.filter((r) => HALF[r.tags.highway]), roadNear = gridOf(paved, (r) => boxOf(r.line)), byNode = new Map();
   for (const r of roads) r.nodes.forEach((n, i) => { const l = byNode.get(n); if (l) l.push([r, i]); else byNode.set(n, [[r, i]]); });
   /** The nearest street a car can use, or any other one if `any`. Its edge counts, so that a wide street isn't farther away than it is. */
   const nearest = (p, far, any = false) => { let best = null; for (const r of roadNear(p, far)) if (any || r.cars) { const o = onLine(p, r.line); if (o && o.off - r.half < (best ? best.gap : far)) best = { ...o, gap: o.off - r.half, road: r }; } return best; };
@@ -104,7 +102,7 @@ export function thingsOf({ roads, nodes, homes = [], widths = [], zebras = [], s
   }
 
   // Benches look at the nearest path or street, unless the map says where they look. Those of a bus stop are drawn with the stop.
-  const paths = gridOf(roads, (r) => boxOfLine(r.line));
+  const paths = gridOf(roads, (r) => boxOf(r.line));
   const facing = (n, far = 25) => { const said = headingOf(n.tags); if (said !== null) return said; let best = null; for (const r of paths(n.at, far)) { const o = onLine(n.at, r.line); if (o && o.off > 0.4 && o.off < (best?.off ?? far)) best = o; } return best ? compass([best.at[0] - n.at[0], best.at[1] - n.at[1]]) : 0; };
   const atStop = (n, what) => stops.some((s) => (s[what] || s.shelter) && Math.hypot(s.at[0] - n.at[0], s.at[1] - n.at[1]) < 9);
   for (const n of of((t) => t.amenity === "bench")) if (!indoors(n.at) && !atStop(n, "bench")) out.benches.push([...n.at, facing(n), n.tags.backrest === "no" ? 0 : 1]);
@@ -139,7 +137,7 @@ export function thingsOf({ roads, nodes, homes = [], widths = [], zebras = [], s
   /** How many homes stand around a spot. More of them stand inside a town than outside. */
   const homesAt = (p) => [...homeNear(p, 150)].filter((r) => Math.hypot(r[0][0] - p[0], r[0][1] - p[1]) < 150).length;
   const speedOf = (r, forward) => r.tags[`maxspeed:${forward ? "forward" : "backward"}`] ?? r.tags.maxspeed;
-  const codesOf = (t) => { const own = [t.traffic_sign, t["traffic_sign:2"]].filter(Boolean).join(",").split(/[,;]/).map((c) => c.trim().replace(/^DE:/, "")).filter(Boolean); return own.map((c) => (c === "maxspeed" ? `274-${t.maxspeed}` : c === "city_limit" ? (t.name ? `310|${[t.name, ...(within[t.name] ?? [])].join("|")}` : "") : c === "386.3" ? `386.3|${t.name ?? ""}` : c)); };
+  const codesOf = (t) => { const own = [t.traffic_sign, t["traffic_sign:2"]].filter(Boolean).join(",").split(/[,;]/).map((c) => c.trim().replace(/^DE:/, "")).filter(Boolean); return own.map((c) => (c === "maxspeed" ? `274-${t.maxspeed}` : c === "city_limit" || c === "310" ? (t.name ? `310|${[t.name, ...(towns[t.name] ?? [])].join("|")}` : "") : c === "386.3" ? `386.3|${t.name ?? ""}` : c)); };
   for (const n of of((t) => t.traffic_sign !== undefined && !/^(give_way|stop)$/.test(t.highway))) {
     const plates = codesOf(n.tags), on = (byNode.get(n.id) ?? []).filter(([r]) => r.cars), said = headingOf(n.tags), town = plates[0]?.startsWith("310");
     if (!on.length) {
@@ -167,7 +165,7 @@ export function thingsOf({ roads, nodes, homes = [], widths = [], zebras = [], s
     if (!on) continue;
     const [r, i] = on, last = r.line.length - 1, tag = n.tags.direction, forward = tag === "forward" || (tag !== "backward" && (r.tags.oneway === "yes" || last - i < i)), a = r.line[forward ? Math.min(i, last - 1) : Math.max(i, 1)], b = r.line[forward ? Math.min(i, last - 1) + 1 : Math.max(i, 1) - 1];
     const p = edge(r, n.at, unit([b[0] - a[0], b[1] - a[1]])), into = n.tags.highway === "give_way" && !ringed(r) && mouth(n.at, 22);
-    if (into) entered.push({ r, forward, at: n.at });
+    if (into) entered.push({ r, at: n.at });
     if (p) put(p.at, compass(p.way.map((v) => -v)), [n.tags.highway === "stop" ? "206" : "205", ...(into ? ["215"] : [])]);
   }
   // Every way into a roundabout has both signs, also where nobody mapped them.
@@ -176,7 +174,7 @@ export function thingsOf({ roads, nodes, homes = [], widths = [], zebras = [], s
     const forward = i > 0;
     if ((r.tags.oneway === "yes" && !forward) || (r.tags.oneway === "-1" && forward) || entered.some((e) => Math.hypot(e.at[0] - r.line[i][0], e.at[1] - r.line[i][1]) < 30 && (e.r === r || onLine(e.at, r.line).off < 6))) continue;
     const next = r.line[forward ? i - 1 : 1], p = edge(r, r.line[i], unit([r.line[i][0] - next[0], r.line[i][1] - next[1]]), ring.half + 2);
-    if (p) { entered.push({ r, forward, at: r.line[i] }); put(p.at, compass(p.way.map((v) => -v)), ["205", "215"]); }
+    if (p) { entered.push({ r, at: r.line[i] }); put(p.at, compass(p.way.map((v) => -v)), ["205", "215"]); }
   }
   // A crossing with stripes has its blue sign on both sides.
   for (const line of zebras) {
@@ -214,7 +212,7 @@ export async function addStreetThings(folder, say, { extract }) {
   const ring = (c) => { const l = []; for (let i = 0; i + 1 < c.length; i += 2) l.push([c[i] / 2, c[i + 1] / 2]); return l; };
   const nodes = spots.map((n) => ({ id: n.id, tags: n.tags, at: xy(n) })).filter((n) => near(n.at)), skip = old?.skip ?? {};
   const got = thingsOf({
-    roads: ways.map(lineOf).filter((r) => r.line.length > 1), nodes, skip,
+    roads: ways.map(lineOf).filter((r) => r.line.length > 1), nodes, skip, towns: townsIn(place.center),
     homes: [...scene.parts.map((p) => [p, p.findIndex((v) => typeof v === "string" && /^[wr]\d/.test(v))]).filter(([, i]) => i > 0).map(([p, i]) => ring(p.slice(i + 1))), ...scene.buildings.map((b) => ring(b.slice(2)))],
     widths: (paving?.lines ?? []).filter(([kind]) => kind > 1).map(([, wide, ...d]) => ({ wide: wide / 10, line: undo(d) })),
     zebras: (paving?.marks ?? []).filter(([wide]) => wide === 400).map(([, , , ...d]) => undo(d)),
@@ -224,7 +222,6 @@ export async function addStreetThings(folder, say, { extract }) {
   for (const k of Object.keys(got)) got[k] = got[k].filter(([x, y]) => Math.max(Math.abs(x), Math.abs(y)) < reach - 5);
   const row = (l) => JSON.stringify(rounded(l)), head = { source: SOURCE, license: "ODbL-1.0", read: new Date().toISOString().slice(0, 10) }, list = (o) => Object.entries(o).map(([k, l]) => ` ${JSON.stringify(k)}: [${l.map(row).join(",")}]`).join(",\n");
   writeFileSync(join(folder, "street-things.json"), `{\n "source": ${JSON.stringify(head.source)}, "license": "${head.license}", "read": "${head.read}",\n "skip": ${JSON.stringify(skip)},\n${list(got)}\n}\n`);
-  const deltas = (line) => { let [x, y] = [0, 0]; return line.flatMap((p) => { const [a, b] = p.map((v) => Math.round(v * 10)), d = [a - x, b - y]; [x, y] = [a, b]; return d; }); };
   const areas = lotsOf(lots.filter((w) => w.tags.amenity === "parking").map(lineOf)).filter((l) => l.ring.some(near)).map((l) => [l.surface, ...deltas(l.ring.slice(0, -1))]);
   writeFileSync(join(folder, "parking.json"), `{\n "source": ${JSON.stringify(head.source)}, "license": "${head.license}", "read": "${head.read}",\n "lots": [${areas.map((a) => JSON.stringify(a)).join(",")}],\n ${["rows", ...(parked?.whole ? ["whole"] : [])].map((k) => `"${k}": [${(parked?.[k] ?? []).map((r) => JSON.stringify(r)).join(",\n  ")}]`).join(",\n ")}\n}\n`);
   say(`${place.name}: ${got.lamps.length} lamps from the map and ${got.usual.length} usual ones, ${got.benches.length} benches, ${got.tables.length} picnic tables, ${got.bins.length} litter bins, ${got.letters.length} letter boxes, ${got.bollards.length} bollards, ${got.signs.length} signs, ${got.guides.length} signposts, ${got.boards.length} boards and ${areas.length} places to park.`);

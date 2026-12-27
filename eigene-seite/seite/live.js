@@ -1,12 +1,15 @@
 // Keeps what is happening right now up to date. It asks only this page's own address, where `live/worker.js` holds the answers of
 // the providers for everyone, so none of them sees a visitor. Nothing is kept on the device.
 
+/** How long an answer may take, in milliseconds. */
+const PATIENCE = 15_000;
+
 /**
  * Follows one source of `live/quellen.js` by its name, from `start` to `stop`. `onChange` hears about every new state:
  * `loading` while there is nothing to show yet, `data` with the time `at` which the provider was asked, `failed` when the last
  * question had no answer, and `fresh` as long as the data may still be shown. Without it, say that there is no current data.
  */
-export function follow(name, onChange, { patience = 15_000 } = {}) {
+export function follow(name, onChange) {
   const state = { on: false, loading: false, failed: false, fresh: false, data: null, at: 0 };
   /** When the data is too old, when it is worth asking again, and the question that is on its way. */
   let ends = 0, due = 0, asking = null, timer = 0;
@@ -16,7 +19,7 @@ export function follow(name, onChange, { patience = 15_000 } = {}) {
     clearTimeout(timer);
     // A page in the background waits until someone looks at it again.
     if (!state.on || asking || document.hidden) return;
-    const mine = (asking = new AbortController()), giveUp = setTimeout(() => mine.abort(), patience);
+    const mine = (asking = new AbortController()), giveUp = setTimeout(() => mine.abort(), PATIENCE);
     // After a failure it says so until an answer comes, instead of asking and failing by turns.
     if (!state.failed) state.loading = !(state.data !== null && Date.now() < ends);
     tell();

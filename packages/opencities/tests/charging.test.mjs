@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as THREE from "three";
-import { numberOf, pointsOf, registerOf, rowsOf, stationsOf } from "../src/builder/charging.mjs";
+import { numberOf } from "../src/builder/charging-feeds.mjs";
+import { pointsOf, registerOf, rowsOf, stationsOf } from "../src/builder/charging.mjs";
 import { CHARGER_LOOKS, CHARGERS, checkCharging } from "../src/check.mjs";
 import { chargingOf } from "../src/engine/charging.ts";
 import { PART } from "../src/engine/charging-kit.ts";

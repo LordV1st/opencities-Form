@@ -482,8 +482,6 @@ export const terrainFragment = /* glsl */ `
     #ifdef SHARP_GROUND
     // The sharp photo has its own detail.
     grain *= 1.0 - uSharpOn;
-    #endif
-    #ifdef SHARP_GROUND
     real = underfoot(vPos.xz, real, vDist, lit);
     #endif
     #ifdef SAND

@@ -42,7 +42,7 @@ test("short works count only at their own times, and what is over goes away", ()
 
 test("reads jams, full closures and closed ramps", () => {
   const j = one(jam);
-  assert.deepEqual([j.kind, j.delay, j.still, j.trend, j.since, j.until], ["jam", 18, true, "zu", "2026-12-27T16:28", undefined]);
+  assert.deepEqual([j.kind, j.delay, j.still, j.since, j.until], ["jam", 18, true, "2026-12-27T16:28", undefined]);
   assert.equal(titleOf(j), "Stau, 18 Minuten länger");
   assert.ok(j.long > 1300 && j.long < 1600, "measured along its line");
   const e = eventOf(j);
@@ -51,6 +51,14 @@ test("reads jams, full closures and closed ramps", () => {
   assert.deepEqual([c.kind, titleOf(c), c.notes], ["closed", "Fahrbahn gesperrt", ["Vollsperrung", "Unfall", "Einsatzfahrzeuge"]]);
   assert.deepEqual([r.kind, r.aside, r.ramp, titleOf(r)], ["closed", true, "Oelde", "Auf- oder Abfahrt gesperrt: Oelde"]);
   assert.equal(eventOf(r).aside, true);
+});
+
+test("one message that says little or nothing doesn't take the others away", (t) => {
+  t.mock.method(console, "warn", () => {});
+  const m = one({ ...works, description: [], impact: { symbols: null } });
+  assert.deepEqual([m.kind, m.why, m.lanes], ["works", undefined, undefined]);
+  assert.ok(titleOf(m) && Array.isArray(factsOf(m)));
+  assert.equal(all([null, { ...works, geometry: { type: "LineString", coordinates: null } }, works]).length, 1);
 });
 
 test("leaves out what is far away, and survives what it doesn't know", () => {

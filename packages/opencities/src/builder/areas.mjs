@@ -8,7 +8,7 @@ const LEVEL = { jp: 9 };
 
 /** Joins the pieces of a border into closed rings of [lon, lat]. */
 export function ringsOf(members) {
-  const lines = members.filter((m) => m.type === "way" && m.role !== "inner" && m.geometry?.length > 1).map((m) => m.geometry.map((p) => [p.lon, p.lat])), rings = [], same = (a, b) => a[0] === b[0] && a[1] === b[1];
+  const lines = members.filter((m) => m.type === "way" && m.role !== "inner" && m.geometry?.length > 1).map((m) => m.geometry.filter(Boolean).map((p) => [p.lon, p.lat])).filter((l) => l.length > 1), rings = [], same = (a, b) => a[0] === b[0] && a[1] === b[1];
   while (lines.length) {
     const ring = lines.pop();
     while (!same(ring[0], ring.at(-1))) {

@@ -54,7 +54,7 @@ export function sharpGround(base: string, { made, levels: plan }: SharpGround, s
     ...Object.fromEntries(levels.map((l, k) => [`uSharp${k}`, { value: l.texture }])),
   };
   let renderer: THREE.WebGLRenderer | null = null, notify: () => void = () => {}, gone = false, busy = false, last: { focus: Point; away: number; at: number; /** Meters per second. */ pace: number } | null = null, landing: ReturnType<typeof setTimeout> | undefined, blank: THREE.DataTexture | null = null;
-  let area = "", paving: Paving | null = null, parking: Parking | null = null, clear: ReturnType<typeof clearedOf> | null = null, layer: HTMLCanvasElement | null = null, /** The streets didn't come and are worth asking for again. */ missing = false;
+  let area = "", paving: Paving | null = null, lines: ParkingFile | null = null, parking: Parking | null = null, clear: ReturnType<typeof clearedOf> | null = null, layer: HTMLCanvasElement | null = null, /** The streets didn't come and are worth asking for again. */ missing = false;
   const files = new Map<string, Promise<Blob[]>>(), /** Files that didn't come, how often, and when to ask again. */ late = new Map<string, { times: number; at: number }>();
   let asking: ReturnType<typeof setTimeout> | undefined, streetsDue: ReturnType<typeof setTimeout> | undefined;
 
@@ -114,15 +114,23 @@ export function sharpGround(base: string, { made, levels: plan }: SharpGround, s
     return list.sort((a, b) => a.rank - b.rank);
   };
 
-  /** Reads the streets. Answers whether to ask again later, because the connection failed. */
-  const streets = async () => {
+  const read = async <T>(name: string, keep: (file: T) => void) => {
     try {
-      const ask = (name: string) => fetch(`${base}/${name}`, { signal: stop.signal }), [r, lines, cars] = await Promise.all([ask("paving.json"), parked ? ask("parking.json") : null, cleared ? ask("parked-cars.json") : null]);
-      if (cars?.ok) clear = clearedOf((await cars.json()) as ParkedCarsFile);
-      if (lines?.ok) parking = parkingOf((await lines.json()) as ParkingFile, Boolean(clear));
-      if (r.ok) paving = pavingOf((await r.json()) as PavingFile);
+      const r = await fetch(`${base}/${name}`, { signal: stop.signal });
+      if (r.ok) keep((await r.json()) as T);
       return !r.ok && r.status !== 404;
     } catch { return true; }
+  };
+  /** Reads the streets, the lines between parked cars and the cars to take off the ground. If one of them fails, the others still show. Answers whether to ask again later, because the connection failed. */
+  const streets = async () => {
+    const again = await Promise.all([
+      !paving && read<PavingFile>("paving.json", (file) => { paving = pavingOf(file); }),
+      parked && !lines && read<ParkingFile>("parking.json", (file) => { lines = file; }),
+      cleared && !clear && read<ParkedCarsFile>("parked-cars.json", (file) => { clear = clearedOf(file); }),
+    ]);
+    // Without the photographed cars there is room for the whole lines.
+    if (lines) parking = parkingOf(lines, Boolean(clear));
+    return again.some(Boolean);
   };
 
   type Want = ReturnType<typeof wanted>[number];
@@ -197,10 +205,11 @@ export function sharpGround(base: string, { made, levels: plan }: SharpGround, s
     clearTimeout(streetsDue);
     if (gone || times >= AGAIN.length) return;
     streetsDue = setTimeout(async () => {
+      const before = [paving, lines, clear];
       missing = await streets();
-      if (missing) return askAgain(times + 1);
-      if (gone || !paving) return;
-      if (paving.solid) floors.lay(paving, parking);
+      if (missing) askAgain(times + 1);
+      if (gone || [paving, lines, clear].every((part, i) => part === before[i])) return;
+      if (paving?.solid) floors.lay(paving, parking);
       for (const l of levels) l.bare = new Set(l.ready);
       void work();
     }, AGAIN[times]);
@@ -250,7 +259,7 @@ export function sharpGround(base: string, { made, levels: plan }: SharpGround, s
     /** The graphics chip lost everything, so all tiles come again. */
     restore() { area = ""; for (const l of levels) { l.slots.fill(null); l.ready.clear(); l.bare.clear(); l.here = null; l.box.set(1e9, 1e9, -1e9, -1e9); l.texture.needsUpdate = true; } on.value = 0; floors.restore(); if (last) this.follow(last.focus, last.focus, last.away); },
     /** The connection is back, so everything that didn't come is asked for again. */
-    retry() { late.clear(); void work(); if (missing) askAgain(); },
+    retry() { late.clear(); void work(); floors.retry(); if (missing) askAgain(); },
     /** Whether the ground shows its own streets to someone who walks there. */
     paved: floors.ready,
     status: () => ({ ready: levels.map((l) => l.ready.size), waiting: wanted().length, ...(paved && { floor: floors.status() }) }),
