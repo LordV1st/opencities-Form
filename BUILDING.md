@@ -444,7 +444,7 @@ What we learned:
 
 ## Wind turbines
 
-`npm run turbines` writes `turbines.json` from Germany's register of power plants, the [Marktstammdatenregister](https://www.marktstammdatenregister.de). `places/de/oelde` is the example: 33 turbines at work and 12 planned. Each stands at its real spot with its real height and rotor, turns, and throws its shadow. `city.turbines(true)` shows the planned ones, see-through and blue.
+`npm run turbines` writes `turbines.json` from Germany's register of power plants, the [Marktstammdatenregister](https://www.marktstammdatenregister.de). `places/de/oelde` is the example: 33 turbines at work and 12 planned. Each stands at its real spot with its real height and rotor, turns, and throws its shadow. `city.turbines({ on: true })` puts a dot over each one, and `planned: true` shows the planned ones, see-through and blue.
 
 What we learned:
 
@@ -452,7 +452,28 @@ What we learned:
 - **Its names can be those of private people.** The command never reads the owner or the name of a turbine.
 - **Planned means planned in the register.** Some of these are already being built, and others never will be.
 - **Thin things far away flicker.** The shader keeps blades and towers at least about a pixel wide.
+- **From far away nobody can find or tap a turbine.** So a dot stands over each one while someone looks at them, lighter for planned ones and golden for the chosen one. `engine/dots.ts` draws the same dots for solar plants, in one draw call, and finds the one under a tap.
 - **What is estimated:** the shapes of the house, blades and tower, the red marks, the wind from the west-southwest and the speed. The red lights blink all night on the map. In Germany most have had to stay dark since 2025 until an aircraft comes near.
+
+## Solar panels
+
+`npm run solar` writes `solar.json` from two things: Germany's register of power plants, the [Marktstammdatenregister](https://www.marktstammdatenregister.de), which has every plant with its power, modules and dates, and `solar-areas.json`, where people keep what they read from the state's aerial photo. `places/de/oelde` is the example: 127 plants in 150 areas. `city.solar({ on: true })` makes them stand out, with a dot over each one.
+
+What we learned:
+
+- **The register gives the spot only from 30 kW on,** because smaller plants are often on people's homes. Leave those out, and don't look for them in the photo.
+- **Its spots are only roughly right.** 11 of 127 were off by more than their own yard, one by 36 km, and many more sat on the house instead of the barn. Look at the photo for every single plant, and compare the area you read with the number of modules. One module covers about 1.3 m² before 2010 and 2 m² or more today. Put the right spot in `moved`, with `why`, a `source` and the day you `checked` it. In `solar.json` a plant's spot is always over its own modules, so its dot and the view never land on the house beside them.
+- **Its names can be those of private people.** The command never reads who runs a plant or what it is called, and `npm run check` refuses a file that says more than it should.
+- **`solar-areas.json` is in meters around a spot, turned with the building.** `strips` are rectangles as `[u0, v0, u1, v1]`. `mount` says how they stand: `flush` on the roof, `tent` for two rows back to back on a flat roof, `row` for tilted rows, `table` in a field and `carport`. `guess` marks a plant that is newer than the photo, and the site says so. `left` keeps the plants that nobody could place, and why.
+- **Lay modules on the roof when you build, not in the viewer.** Roofs arrive in squares, and nothing may hang in the air while one is missing. The command drops what has no roof below it, and says how much. A shadow beside a hall looks like modules in the photo, so some of that is right.
+- **Compare with what the viewer draws.** A ray from above through `partGeometry` found four roofs that were tens of meters off, and three that the map had only guessed as tiled. Those have files in `buildings/` now.
+- **`halls` are buildings that carry modules and that the map lacks.** They are drawn with the city. Take one out when OpenStreetMap has the building.
+- **Cells, wires and frames are drawn in the shader, never as a picture.** `band` in `solar-shaders.ts` works out how much of a pixel a line covers, so the lines fade to their average with distance. A picture or a plain `step` shimmers on a whole field of modules.
+- **What carries the modules is only built within 170 meters,** a square of 60 meters at a time and one square for each picture, and removed again beyond 260 meters. All of it at once would be millions of triangles.
+- **Never put a surface closer than about 5 cm behind another.** The rails under modules that lie flat on a roof flickered through them from 40 meters on. Only their ends, which stick out, are drawn now.
+- **Tables hide the photo's own tables badly.** The aerial photo under a solar park shows the real tables, blurred and in slightly other spots. Plain grass is laid over it.
+- **What is estimated:** the tilt, the posts, rails, clamps and stones, the distance of tents, the grass, and the look by age. Until about 2012 modules are blue, with cells of many crystals and silver frames. Until about 2018 they are dark, with clipped corners between the cells. Newer ones are black with half cells, and have silver frames only where they stand on tables or tents, as the photo shows.
+- **Streamed places aren't ready for this.** The panels wait for the whole map. A streamed place would need them in its squares.
 
 ## Where someone is, on a phone
 

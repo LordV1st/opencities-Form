@@ -19,6 +19,7 @@
     "water": "node packages/opencities/bin/opencities.mjs water",
     "fields": "node packages/opencities/bin/opencities.mjs fields",
     "turbines": "node packages/opencities/bin/opencities.mjs turbines",
+    "solar": "node packages/opencities/bin/opencities.mjs solar",
     "landmark": "node packages/opencities/bin/opencities.mjs landmark",
     "border": "node packages/opencities/bin/opencities.mjs border",
     "ground": "node packages/opencities/bin/opencities.mjs ground",

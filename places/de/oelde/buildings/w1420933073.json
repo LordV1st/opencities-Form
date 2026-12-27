@@ -1,0 +1,15 @@
+{
+ "id": "w1420933073",
+ "name": "Halle mit Solardach",
+ "by": "LordV1st",
+ "shapeSources": [
+  "https://www.wms.nrw.de/geobasis/wms_nw_dop",
+  "https://www.openstreetmap.org/way/1420933073"
+ ],
+ "notes": "The state's aerial photo of March 2026 shows a metal roof with a ridge from north to south, a skylight and solar panels. The height is estimated from its shadow, and the walls are a guess. The low frame in the southeast is left out.",
+ "sections": [
+  {"outline": [[51.8179428, 8.1408353], [51.8179377, 8.1410288], [51.817611, 8.1409947], [51.8176195, 8.1408054]], "top": 7.2, "roof": "gable", "roofHeight": 1.6, "wall": "#d3d5d2", "roofColor": "#a3a7a9"},
+  {"outline": [[51.817899, 8.1407877], [51.8178981, 8.140834], [51.8177146, 8.1408122], [51.8177163, 8.1407768]], "top": 5.6, "roof": "slope", "roofHeight": 0.5, "slopeToward": 274, "wall": "#d3d5d2", "roofColor": "#a3a7a9"},
+  {"outline": [[51.8177853, 8.1408898], [51.8177836, 8.1409375], [51.8177331, 8.1409348], [51.8177348, 8.1408885]], "base": 6.4, "top": 7.5, "windows": "none", "wall": "#e3e6e6", "roofColor": "#eceeed"}
+ ]
+}
