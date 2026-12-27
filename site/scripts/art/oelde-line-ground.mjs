@@ -4,6 +4,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { CENTER, FLIGHTS, FOLDER, HALL, inside, KX, KY, nearest, nodes, osm, flat, OVER, PASSAGE, platforms, PLATFORM, platformUp, SCENE, scene, segment, survey } from "./oelde-line.mjs";
 import { crossings } from "./oelde-line-under.mjs";
+import { treeVariation } from "../../../packages/opencities/src/engine/scenery-format.mjs";
 
 const { abs, floor, hypot, max, min, round } = Math, H = scene.hills, A = H.across, cell = (2 * H.half) / (A - 1), N = 8;
 /** Squares beside the line are cut finer where the 16 m heights are this far off, beside the tracks and farther away. */
@@ -101,14 +102,32 @@ const file = `${FOLDER}place.json`, place = JSON.parse(readFileSync(file, "utf8"
 // South of the tracks the passage goes on under the station building, through its hall to the forecourt. See HALL in oelde-line.mjs.
 const [into, door] = [HALL.from, HALL.to], hall = [[into, HALL.right], [door, HALL.right], [door, -w], [into, -w]];
 place.pits = [...(place.pits ?? []).filter((p) => p.name !== name), { name, edge: side([[into, w], ...hall.slice(0, 3), ...stairs.flatMap((s) => s.corners), [last, -w], [last, w]]), floor: [level([[into, w], [into, -w], [last, -w], [last, w]], P.floor), level(hall, [P.floor, HALL.floor, HALL.floor, P.floor]), ...stairs.map((s) => level(s.corners, s.ups))] }];
-// 5. No tree stands on the tracks, on a platform or in a way under the line. The laser scan took some masts and lamps for trees.
-const bytes = readFileSync(`${FOLDER}trees.bin`), trees = new Int16Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length)), left = [];
+// 5. No tree stands on the tracks, on a platform or in a way under the line. The laser scan took masts, wires and lamps for trees.
+// The railway cuts everything back to 6.8 m from the middle of a track for more than 100 km/h, and to 6 m elsewhere: https://www.bundestag.de/resource/blob/838950/WD-5-020-21-pdf.pdf
+const bytes = readFileSync(`${FOLDER}trees.bin`), trees = new Int16Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length)), left = [], part = (v) => v - floor(v);
+const blocked = (x, y) => nearest(x, y, (l) => l.used && l.main).d < 6.8 || nearest(x, y, (l) => l.used).d < 6 || nearest(x, y).d < 1 || platforms.some((p) => inside(p.outer, [x, y])) || crossings.some((c) => { const [s, d] = c.to([x, y]); return s > c.s0 - 4 && s < c.s1 + 4 && d > -c.left - 3 && d < c.right + 3; });
+/** How far a crown reaches over the room that trains need, in meters. The viewer picks a tree's shape and width by its spot, as in shapeOf in engine/trees.ts and sizeOf in tree-shaders.ts. */
+const over = (east, north, tall) => {
+  const v = treeVariation(east, north), pick = part(v * 7.77), wide = tall < 5.5 ? 0.51 : pick < 0.42 ? 0.56 : pick < 0.74 ? 0.463 : 0.557, track = nearest(east / 2, north / 2, (l) => l.used);
+  const foot = survey(east / 2, north / 2);
+  return foot + tall < track.up || foot + tall * 0.25 > track.up + 6 ? 0 : max(0, wide * tall * (0.85 + 0.4 * part(v * 17.3)) * 0.9 + 2.2 - track.d);
+};
+let moved = 0;
 for (let i = 0; i < trees.length; i += 3) {
-  const [x, y] = [trees[i] / 2, trees[i + 1] / 2], used = nearest(x, y, (l) => l.used).d;
-  if (used < 3 || nearest(x, y).d < 1 || platforms.some((p) => inside(p.outer, [x, y])) || crossings.some((c) => { const [s, d] = c.to([x, y]); return s > c.s0 - 4 && s < c.s1 + 4 && d > -c.left - 3 && d < c.right + 3; })) continue;
-  left.push(trees[i], trees[i + 1], trees[i + 2]);
+  let [east, north, third] = trees.subarray(i, i + 3);
+  if (blocked(east / 2, north / 2)) continue;
+  // A crown that would hang over a train gets the nearest spot, within 2 m, where the viewer draws one that doesn't. If there is none, the tree is drawn a little lower.
+  let tall = (third % 1000) / 10;
+  if (nearest(east / 2, north / 2, (l) => l.used).d < 30 && over(east, north, tall)) {
+    const spots = [];
+    for (let e = -4; e <= 4; e++) for (let n = -4; n <= 4; n++) if (hypot(e, n) <= 4 && !blocked((east + e) / 2, (north + n) / 2)) spots.push([max(0.3, over(east + e, north + n, tall)), hypot(e, n), east + e, north + n]);
+    spots.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+    if (spots[0][1]) { [, , east, north] = spots[0]; moved++; }
+    while (over(east, north, tall) > 0.31) tall -= 0.1, third--;
+  }
+  left.push(east, north, third);
 }
 writeFileSync(`${FOLDER}trees.bin`, Buffer.from(Int16Array.from(left).buffer));
 if (place.counts?.trees) place.counts.trees = left.length / 3;
 writeFileSync(file, `${JSON.stringify(place, null, 2)}\n`);
-console.log(`${fresh.length} finer squares, ${(trees.length - left.length) / 3} trees fewer, ${gone.size} roads became ${decks.length} bridges, ${round(JSON.stringify(scene).length / 1e6 * 10) / 10} MB`);
+console.log(`${fresh.length} finer squares, ${(trees.length - left.length) / 3} trees fewer, ${moved} moved a little, ${gone.size} roads became ${decks.length} bridges, ${round(JSON.stringify(scene).length / 1e6 * 10) / 10} MB`);
