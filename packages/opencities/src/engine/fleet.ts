@@ -9,7 +9,7 @@ export type Pose = {
   /** How much larger than life it is, on a map that shows it from far away. */ size: number;
   /** Its paint. For a bus, the row of its text and its livery. */ tint: readonly [number, number, number];
   /** How far the wheels have turned, in radians, and the steering. */ roll: number; steer: number;
-  brake: number; door: number; /** -1 is right, 1 left, and 2 both. */ blink: number;
+  /** 1 while it brakes, and -1 when it is parked: nobody is inside and its lamps are off. */ brake: number; door: number; /** -1 is right, 1 left, and 2 both. */ blink: number;
   /** A number of its own between 0 and 1, and how much of it shows. */ seed: number; show: number;
 };
 type Shaped = Pick<Model, "long" | "wide" | "tall" | "wheel" | "room" | "shape">;
@@ -35,6 +35,7 @@ function speck({ long, wide, tall }: Shaped) {
 type Host = {
   group: THREE.Object3D; /** The city's light, haze, weather and shadows. */ uniforms: Record<string, THREE.IUniform>; defines: Record<string, unknown>;
   /** How many of each kind there can be. */ counts: number[]; /** A phone shows less detail. */ small: boolean;
+  /** How many shadows there can be, also under the plainest shape. Without it, only the more detailed ones have a shadow. */ shades?: number;
   /** The texts that a bus shows, and how they are laid out. */ words?: { uText: THREE.IUniform<THREE.Texture>; uGrid: THREE.IUniform<THREE.Vector2> };
 };
 /** Four small squares, one for each lamp. */
@@ -44,7 +45,7 @@ function lampSquares() {
   return new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(at, 3)).setAttribute("aLamp", new THREE.Float32BufferAttribute(which, 2)).setIndex(index);
 }
 /** Draws many vehicles of a few kinds. Each frame they are put in again, and each gets the shape that fits its size on the screen. */
-export function fleetOf(models: Shaped[], { group, uniforms, defines, counts, small, words }: Host) {
+export function fleetOf(models: Shaped[], { group, uniforms, defines, counts, small, shades, words }: Host) {
   const blink = { value: 0 }, trash: { dispose(): void }[] = [], keep = <T extends { dispose(): void }>(t: T) => { trash.push(t); return t; }, seat = new THREE.Object3D();
   const paints = models.map(({ room: r }) => keep(new THREE.ShaderMaterial({
     vertexShader: vehicleVertex, fragmentShader: vehicleFragment, defines: { ...defines, ...(words ? { WORDS: 1 } : {}) }, side: THREE.DoubleSide,
@@ -71,7 +72,7 @@ export function fleetOf(models: Shaped[], { group, uniforms, defines, counts, sm
     group.add(mesh);
     return { mesh, boxes, most, put(m: THREE.Matrix4, a: number, b: number, c: number, d: number) { if (mesh.count >= most) return; boxes.setXYZW(mesh.count, a, b, c, d); mesh.setMatrixAt(mesh.count++, m); } };
   };
-  const under = flat(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), { vertexShader: underVertex, fragmentShader: underFragment, uniforms, defines, side: THREE.DoubleSide }, 10);
+  const under = flat(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), { vertexShader: underVertex, fragmentShader: underFragment, uniforms, defines, side: THREE.DoubleSide }, 10, shades && Math.min(total, shades));
   const beam = flat(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0).rotateX(Math.PI / 2).scale(-1, 1, 1), { vertexShader: beamVertex, fragmentShader: beamFragment, uniforms, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }, 11);
   const glow = flat(lampSquares(), { vertexShader: glowVertex, fragmentShader: glowFragment, uniforms, blending: THREE.AdditiveBlending, polygonOffset: false }, 13, total);
   const eye = new THREE.Vector3(), ahead = new THREE.Vector3();
@@ -84,11 +85,11 @@ export function fleetOf(models: Shaped[], { group, uniforms, defines, counts, sm
       for (const s of shapes) for (const c of s) if (c) c.mesh.count = 0;
       under.mesh.count = beam.mesh.count = glow.mesh.count = 0;
     },
-    put(kind: number, p: Pose, /** A trailer has no lamps in front. */ lamps = true) {
+    put(kind: number, p: Pose, /** A trailer has no lamps in front, and a parked car has none that are on. */ lamps: boolean | null = true, /** The most detailed shape it may have: 0 for all of it. */ from = 0) {
       if (p.show <= 0.01) return;
       const m = models[kind], dx = p.x - eye.x, dy = p.y - eye.y, dz = p.z - eye.z, far = Math.max(2, Math.hypot(dx, dy, dz) - (m.long / 2) * p.size), wide = (4.5 * p.size * scale) / far;
       if (wide < GONE || (far > 40 && dx * ahead.x + dy * ahead.y + dz * ahead.z < 0)) return;
-      let level = wide * sharp > PIXELS[0] ? 0 : wide * sharp > PIXELS[1] ? 1 : wide * sharp > PIXELS[2] ? 2 : 3;
+      let level = Math.max(from, wide * sharp > PIXELS[0] ? 0 : wide * sharp > PIXELS[1] ? 1 : wide * sharp > PIXELS[2] ? 2 : 3);
       // A shape that isn't there yet is made soon, and a plainer one stands in for it.
       while (level < 3) { const c = shapes[kind][level]; if (c && c.mesh.count < c.most) break; if (!c) wanted.add(`${kind},${level}`); level++; }
       const c = shapes[kind][level];
@@ -96,9 +97,9 @@ export function fleetOf(models: Shaped[], { group, uniforms, defines, counts, sm
       const i = c.mesh.count++;
       seat.position.set(p.x, p.y + 0.02, p.z); seat.rotation.set(p.pitch, p.turn, 0, "YXZ"); seat.scale.setScalar(p.size); seat.updateMatrix();
       c.mesh.setMatrixAt(i, seat.matrix); c.tint.setXYZ(i, ...p.tint); c.drive.setXYZW(i, p.roll, p.steer, p.brake, p.door); c.self.setXYZ(i, p.seed, p.show, p.blink);
-      const night = uniforms.uNight.value > 0.05;
+      const night = lamps !== null && uniforms.uNight.value > 0.05;
       if (night) glow.put(seat.matrix, m.wide, m.long / 2, lamps ? m.tall : -m.tall, p.show + (p.brake > 0.5 ? 2 : 0));
-      if (level > 2) return;
+      if (level > 2 && !shades) return;
       seat.position.y = p.y + 0.06; seat.scale.setScalar(1); seat.updateMatrix();
       under.put(seat.matrix, m.wide * p.size, (m.long / 2) * p.size, m.tall * p.size, p.show);
       if (!lamps || !night) return;
