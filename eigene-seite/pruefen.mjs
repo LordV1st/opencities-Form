@@ -460,6 +460,7 @@ if (what !== "quer") {
   const made = [
     { id: "jam", kind: "jam", from: "Herzebrock-Clarholz", to: "Oelde", toward: "Dortmund", long: 2400, since: "2026-12-27T17:41", delay: 14, still: true, line: [[51.82225, 8.182], [51.82043, 8.17568], [51.81866, 8.16931], [51.81685, 8.16298], [51.81516, 8.15657], [51.81358, 8.15008]] },
     { id: "works", kind: "works", from: "Beckum", to: "Oelde", toward: "Hannover", long: 1600, until: "2027-01-29T20:00", limit: 80, lanes: [true, true, false], free: 2, why: "Fahrbahnerneuerung", line: [[51.80562, 8.12517], [51.80697, 8.13178], [51.80916, 8.13777], [51.81157, 8.14355], [51.81224, 8.14561]] },
+    ...["Hamm", "Rhynern", "Herford", "Bad Oeynhausen", "Porta Westfalica"].map((from, i) => ({ id: `far-${i}`, kind: "works", from, to: "Bielefeld", toward: "Hannover", long: 900, until: "2027-03-01T20:00", lanes: [true, true, true], free: 3, at: [51.7, 7.9] })),
   ];
   if (what === "handy") await page.route("**/live/a2", (r) => r.fulfill({ json: { at: Date.now(), now: Date.now(), next: 300, keep: 900, failed: false, data: made } }));
   await press("#a2");
