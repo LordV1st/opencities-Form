@@ -377,6 +377,26 @@ if (what !== "quer") {
   expect(/1970er Jahren/.test(await page.textContent("#page")), "The theme doesn't name the time someone chose");
   await press("#chips .on button + button");
   await areas(() => window.oelde.areaStatus().on === 0 && window.oelde.fields().season !== null, "The squares stay after their theme is off, or the crops don't come back");
+  // The routes: a list for cycling and one for walking, a junction that people tap on the map, a route from the list and one from the search.
+  await theme("Rad und Wandern");
+  await wait(3000);
+  expect(await page.locator("#page .legend li").count() === 5 && /12 Knotenpunkte/.test(await page.textContent("#page")), "The theme of the routes doesn't list the cycling routes and the junctions");
+  await shot("touren");
+  await page.evaluate(() => { const { nodes } = window.oelde.trails(); window.oelde.setCamera({ at: nodes.find((n) => n.ref === "73").at, facing: 0, distance: 900, rise: 1, lift: 6 }); if (matchMedia("(max-width:899px)").matches) document.querySelector("#close").click(); });
+  await wait(3000);
+  const sign = await page.evaluate(() => { const { left, top, width, height } = document.querySelector("canvas").getBoundingClientRect(); return [left + width / 2, top + height * 0.6]; });
+  if (what === "computer") await page.mouse.click(...sign); else await page.touchscreen.tap(...sign);
+  await wait(1500);
+  await shot("knotenpunkt");
+  expect(await page.evaluate(() => document.querySelector("#sheet.card:not([hidden]) #title")?.textContent === "Knotenpunkt 73" && window.oelde.trails().chosen === "73"), "A tap on the sign of a junction does not open its card");
+  await theme("Rad und Wandern");
+  await page.evaluate(() => document.querySelectorAll("#page .pair button")[1].click());
+  await press("#page .legend button");
+  await wait(3000);
+  expect(await page.evaluate(() => /^X22 /.test(document.querySelector("#title").textContent) && window.oelde.trails().on === "foot" && window.oelde.trails().chosen === "x22"), "A walking route from the list does not open its card");
+  await shot("wanderweg");
+  await press("#chips .on button + button");
+  expect(await page.evaluate(() => window.oelde.trails().on === null && !document.querySelector("#sheet.card:not([hidden])")), "The routes stay on the ground after their theme is off");
   // One theme takes the place of the other, and a turbine opens its card.
   await theme("Felder");
   expect(await page.locator("#page .legend li").count() > 5, "The theme of the fields lists no crops");

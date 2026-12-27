@@ -262,6 +262,18 @@
       "used": "Wind turbines, built and planned. Solar plants"
     },
     {
+      "name": "Radverkehrsnetz NRW",
+      "license": "Datenlizenz Deutschland Zero 2.0",
+      "url": "https://radverkehrsnetz.nrw.de/",
+      "used": "Signposted cycling routes and their numbered junctions"
+    },
+    {
+      "name": "Geobasis NRW, Touristik- und Freizeitinformationen (TFIS)",
+      "license": "Datenlizenz Deutschland Zero 2.0",
+      "url": "https://ckan.open.nrw.de/dataset/465c84cc-ad2a-4556-bc5d-750acbe03fb7",
+      "used": "Long-distance walking routes"
+    },
+    {
       "name": "Geobasis NRW, 3D-Mesh",
       "license": "Datenlizenz Deutschland Zero 2.0",
       "url": "https://www.gis.nrw.de/geobasis/3D_mesh/SceneServer",

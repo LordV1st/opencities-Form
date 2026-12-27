@@ -513,6 +513,26 @@ What we learned:
 - **What is estimated:** the tilt, the posts, rails, clamps and stones, the distance of tents, the grass, and the look by age. Until about 2012 modules are blue, with cells of many crystals and silver frames. Until about 2018 they are dark, with clipped corners between the cells. Newer ones are black with half cells, and have silver frames only where they stand on tables or tents, as the photo shows.
 - **Streamed places aren't ready for this.** The panels wait for the whole map. A streamed place would need them in its squares.
 
+## Cycling and walking routes
+
+`npm run trails` writes `trails.json` from a GeoJSON file with the routes and a downloaded map. `places/de/oelde` is the example: 11 routes and 12 numbered junctions of the cycling network, from the state's own open data. Nothing shows until someone asks. `city.trails({ show: "bike" })` lays the routes to cycle on the ground, `"foot"` the ones to walk, and `choose` lifts one out by its `id`, or a junction by its number.
+
+Each region shares its routes in its own way, so you make the GeoJSON file yourself, with latitude and longitude as usual there:
+
+- **A route** is a `LineString` or `MultiLineString` with an `id` that starts with a letter, a `name`, a `kind` (`bike`, `foot`, or `net` for all signposted ways together) and a `source` that `sources` in `place.json` credits by the same name. `ref` is what its signs say, such as `X22`, and `"whole": true` marks a round walk that lies on the map as a whole.
+- **A junction** is a `Point` with `"kind": "node"`, its number as `ref`, its `source`, and in `next` the junctions people reach without passing another one, as `[number, kilometers, town]`.
+- Lines may go on past the edge. The command cuts them at the `reach` in `place.json`, so run it again after changing that.
+
+What we learned:
+
+- **Official lines lie some meters beside the streets.** On sharp ground that looks wrong at once. So `follow` finds the most likely way along the map's own streets and paths, over the whole route and not point by point, because the nearest street is often a side street. Where the map has none within 22 meters, the line stays as it is, and the command says how much that is.
+- **Compare the laid lines with the official ones.** In Oelde all lie within 15 meters, except 34 meters at one spot of the X22, and the lengths differ by less than 0.5 percent. A wrong turn shows up as a peak there.
+- **OpenStreetMap and the state don't always agree.** In Oelde two kilometers of one route differ, and one route is missing from OpenStreetMap. We follow the state, because it puts up the signs. Only a visit shows which is right.
+- **GPX files of tour planners often name no license.** Use them to find out which line is which, and never put their lines on the map.
+- **Several routes share a street.** They lie side by side, and `waysOf` points neighboring stretches the same way, so that no line changes sides. Where one joins, the others move over within 40 meters.
+- **From the side, houses hide the ground.** Routes show faintly through them, and a page should raise the view when someone switches them on.
+- **What is estimated:** the colors, which are ours and not those on the signs.
+
 ## Where someone is, on a phone
 
 `here()` marks the spot of the person with the phone. With `follow`, the view stays there and turns, so up is where they look. The page reads the device and hands it over, because only a page can ask for permission.

@@ -42,6 +42,7 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 #hits li[aria-selected=true],#hits li:hover{background:#ffe3a1}
 #hits li.none{display:block;cursor:default;background:none}
 #chips{display:flex;gap:6px;max-width:100%;align-items:center}
+#chips>*{flex:none}
 #chips button{display:flex;align-items:center;gap:5px;min-height:44px;padding:0 12px 0 9px;font-size:14.5px;border-radius:22px;background:var(--cream);color:var(--ink);box-shadow:var(--shade)}
 #chips svg{width:20px;height:20px}
 #chips .on{display:flex;border-radius:22px;background:var(--gold);box-shadow:var(--shade)}
@@ -183,7 +184,8 @@ dd{margin:0}
   #over{gap:10px}
   #find{flex:0 1 360px}
   #toast{bottom:60px}
-  .roams #hint{bottom:12px}
+  /* Beside "Schweben" and "Springen", never under them. */
+  .roams #hint{bottom:12px;left:10px;right:132px;max-width:calc(100% - 142px)}
 }
 @media (min-width:900px){#looks{display:grid}#look{display:none!important}}
 @media (orientation:landscape) and (max-height:520px) and (min-width:560px){

@@ -18,7 +18,7 @@ import { adviseOn, allChangedSince, baseOf, before, changedSince, checkContribut
 const MB = 1024 * 1024, HEX = /^#[0-9a-f]{6}$/i, DAY = /^\d{4}-\d{2}-\d{2}$/, ID = /^[nwr]\d+$/, NAME = /^[a-z0-9-]+$/;
 const FACTS = ["height", "floors", "year", "architect", "style", "use", "address", "material", "renovated"];
 const BUSINESS = ["id", "name", "category", "at", "building", "address", "website", "hours", "source", "checked", "by"];
-const FILES = /^(place\.json|scene\.json|facts\.json|street\.json|road-facts\.json|about\.json|border\.json|sights\.json|christmas\.json|rails\.json|buses\.json|fields\.json|turbines\.json|paving\.json|water\.json|walls\.json|solar(-areas)?\.json|traffic(-counts)?\.json|street-things\.json|parking\.json|lamp-heights\.json|trees\.bin|(near|mid|far|beyond)(-small)?\.webp|preview\.jpg|preview-small\.webp)$/;
+const FILES = /^(place\.json|scene\.json|facts\.json|street\.json|road-facts\.json|about\.json|border\.json|sights\.json|christmas\.json|rails\.json|buses\.json|fields\.json|turbines\.json|trails\.json|paving\.json|water\.json|walls\.json|solar(-areas)?\.json|traffic(-counts)?\.json|street-things\.json|parking\.json|lamp-heights\.json|trees\.bin|(near|mid|far|beyond)(-small)?\.webp|preview\.jpg|preview-small\.webp)$/;
 
 // A place's page is the last part of its id, so /boston for us/boston. These belong to the site's own pages. `site/src/lib/language.ts` has the same names, and the tests compare them.
 export const TAKEN = ["about", "api", "avatars", "badges", "brand", "certificates", "contribute", "contributors", "drive", "explore", "music", "passport", "places", "privacy", "share", "shared-map", "tours", "use", "viewer"];
@@ -483,6 +483,34 @@ export function checkTraffic(b, { reach, sources = [] }) {
   return bad;
 }
 
+/** `trails.json` holds the signposted routes for cycling and walking, and the numbered junctions between them. */
+export function checkTrails(b, { center, reach, sources = [] }) {
+  const again = 'Run "npm run trails" again', { to } = project(center), bad = [], ids = new Set(), refs = new Set(), known = new Set(sources.map((s) => s.name)), whole = Number.isInteger;
+  if (![b.routes, b.nodes, b.ways].every(Array.isArray) || !b.routes.length) return [`needs its "routes", "nodes" and "ways". ${again}`];
+  if (day(b.read)) bad.push(`needs the day it was "read". ${again}`);
+  for (const name of new Set([...b.routes, ...b.nodes].map((r) => r?.source))) if (!known.has(name)) bad.push(`uses data from ${name ?? "a source it doesn't name"}, so credit it with the same name in "sources" in place.json`);
+  b.routes.forEach((r, i) => {
+    // A junction is chosen by its number, so the id of a route can't be one.
+    if (!/^[a-z][a-z\d-]{0,39}$/.test(r?.id ?? "") || ids.has(r.id)) bad.push(`route ${i + 1} needs an "id" of its own that starts with a letter. ${again}`);
+    ids.add(r?.id);
+    if (!text(r?.name, 80) || !["bike", "foot", "net"].includes(r.kind) || (r.ref !== undefined && !text(r.ref, 8))) bad.push(`route ${r?.id} needs a "name", a "kind" that is bike, foot or net, and a short "ref" if it has one. ${again}`);
+    if (!(r?.km > 0 && r.km < 1000)) bad.push(`route ${r?.id} can't be ${r?.km} km long. ${again}`);
+    if (!b.ways.some((w) => w?.of?.includes(i))) bad.push(`route ${r?.id} has no way. ${again}`);
+  });
+  for (const n of b.nodes) {
+    if (!/^\d{1,3}$/.test(n?.ref ?? "") || refs.has(n.ref)) bad.push(`junction ${n?.ref} needs a number of its own. ${again}`);
+    refs.add(n?.ref);
+    if (!spot(n?.at) || to({ lat: n.at[0], lon: n.at[1] }).some((v) => Math.abs(v) / 2 > reach)) bad.push(`junction ${n?.ref} is off the map. ${again}`);
+    if (!Array.isArray(n?.next) || !n.next.every((t) => /^\d{1,3}$/.test(t?.[0]) && t[1] > 0 && text(t[2], 60))) bad.push(`junction ${n?.ref} needs the "next" ones, each with its number, kilometers and town. ${again}`);
+  }
+  b.ways.forEach((w, i) => {
+    if (!Array.isArray(w?.of) || !w.of.length || !w.of.every((r) => whole(r) && b.routes[r]) || !Array.isArray(w.line) || w.line.length < 4 || w.line.length % 2 || !w.line.every(whole)) return void bad.push(`way ${i + 1} needs the routes on it, "of", and a "line" of whole decimeters. ${again}`);
+    let x = 0, y = 0;
+    for (let k = 0; k < w.line.length; k += 2) { x += w.line[k]; y += w.line[k + 1]; if (Math.max(Math.abs(x), Math.abs(y)) > reach * 10 + 5) return void bad.push(`way ${i + 1} leaves the map. ${again}`); }
+  });
+  return bad;
+}
+
 /** `solar.json` holds the solar plants of a place from an official register, and where their modules lie. Its names can be those of private people, so it has none. */
 export function checkSolar(b, { center, reach, sources = [] }) {
   const again = 'Run "npm run solar" again', { to } = project(center), bad = credited(b, sources), seen = new Set(), drawn = new Set(), whole = Number.isInteger, real = (v) => DAY.test(v ?? "") && !Number.isNaN(Date.parse(v)), near = (at) => spot(at) && to({ lat: at[0], lon: at[1] }).every((v) => Math.abs(v) / 2 <= reach * 1.06);
@@ -610,7 +638,7 @@ export function checkPlace(folder) {
     if (NOTES.test(f)) { if (statSync(join(folder, f)).size > 40_000) say(f, "is over 40 KB. Keep only what the next person needs"); continue; }
     if (!FILES.test(f)) say(f, "isn't a file we use. Places hold data only, never code");
     // These load later: the shops when someone walks the streets, what the map says about a street when something asks for it, and the rest in small pieces, one building at a time.
-    else if (f === "street.json" || f === "road-facts.json" || f === "about.json" || f === "sights.json" || ["border.json", "christmas.json", "rails.json", "buses.json", "fields.json", "turbines.json", "paving.json", "water.json", "walls.json", "solar.json", "solar-areas.json", "traffic.json", "traffic-counts.json", "street-things.json", "parking.json", "lamp-heights.json"].includes(f)) { const { size: big } = statSync(join(folder, f)); if (big > 6 * MB) say("size", `${f} is ${(big / MB).toFixed(1)} MB, over its 6 MB limit`); }
+    else if (f === "street.json" || f === "road-facts.json" || f === "about.json" || f === "sights.json" || ["border.json", "christmas.json", "rails.json", "buses.json", "fields.json", "turbines.json", "trails.json", "paving.json", "water.json", "walls.json", "solar.json", "solar-areas.json", "traffic.json", "traffic-counts.json", "street-things.json", "parking.json", "lamp-heights.json"].includes(f)) { const { size: big } = statSync(join(folder, f)); if (big > 6 * MB) say("size", `${f} is ${(big / MB).toFixed(1)} MB, over its 6 MB limit`); }
     else size += downloadOf(f, readFileSync(join(folder, f)));
   }
   try { place = read("place.json"); scene = read("scene.json"); if (existsSync(join(folder, "facts.json"))) read("facts.json"); } catch (e) { return { bad: [`${folder}: ${e.message}`], edits: 0 }; }
@@ -640,7 +668,7 @@ export function checkPlace(folder) {
   const about = { center: place.center, reach: scene.reach, sources: place.sources, outlines: outlinesOf(scene), low: lowestOf(scene.hills) }, drawn = new Set(about.outlines.keys()), shapes = (Array.isArray(place.landmarks) ? place.landmarks : []).filter((l) => l?.shape && !checkBlocks(l.shape));
   // A bridge isn't a building, but its facts are kept like one's.
   for (const l of shapes) { if (drawn.has(l.id)) say("place.json", `landmark ${l.name} is already a building on this map, so it needs no "shape"`); else about.outlines.set(l.id, []); if (!read("facts.json")[l.id]?.name) say("facts.json", `needs an entry with the "name" of ${l.name}, ${l.id}, because it has a "shape"`); }
-  for (const [f, test] of [["street.json", checkStreet], ["road-facts.json", (file) => checkRoadFacts(file, scene)], ["about.json", checkAbout], ["sights.json", checkSights], ["border.json", checkBorder], ["christmas.json", checkChristmas], ["rails.json", checkRails], ["buses.json", checkBuses], ["fields.json", checkFields], ["turbines.json", checkTurbines], ["traffic.json", checkTraffic], ["water.json", (w) => checkWater(w, { reach: scene.reach, across: scene.hills?.across })], ["walls.json", checkWalls], ["solar.json", checkSolar], ["street-things.json", checkStreetThings], ["parking.json", checkParking]]) if (existsSync(join(folder, f))) try { for (const m of test(read(f), about, scene).slice(0, 20)) say(f, m); } catch (e) { say(f, `can't be read: ${e.message}`); }
+  for (const [f, test] of [["street.json", checkStreet], ["road-facts.json", (file) => checkRoadFacts(file, scene)], ["about.json", checkAbout], ["sights.json", checkSights], ["border.json", checkBorder], ["christmas.json", checkChristmas], ["rails.json", checkRails], ["buses.json", checkBuses], ["fields.json", checkFields], ["turbines.json", checkTurbines], ["traffic.json", checkTraffic], ["trails.json", checkTrails], ["water.json", (w) => checkWater(w, { reach: scene.reach, across: scene.hills?.across })], ["walls.json", checkWalls], ["solar.json", checkSolar], ["street-things.json", checkStreetThings], ["parking.json", checkParking]]) if (existsSync(join(folder, f))) try { for (const m of test(read(f), about, scene).slice(0, 20)) say(f, m); } catch (e) { say(f, `can't be read: ${e.message}`); }
   const shaped = existsSync(join(folder, "buildings")) ? readdirSync(join(folder, "buildings")).filter((f) => f.endsWith(".json")).flatMap((f) => { try { const b = read(`buildings/${f}`); return b.sections?.length ? [b.id] : []; } catch { return []; } }) : [];
   let sights = [];
   try { sights = Object.keys(read("sights.json").sights); } catch { /* a city has none */ }

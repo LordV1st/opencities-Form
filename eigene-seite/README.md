@@ -92,7 +92,9 @@ Neue Informationen bekommen keinen eigenen Knopf, sondern eine Kachel unter „T
 | `near(view, city)` | Wie gut das Thema zum Ausschnitt passt. Ab 0,5 erscheint es als Vorschlag unter der Suche, höchstens drei auf einmal |
 | `panel(city, { refresh, next })` | Der Inhalt des Blatts: `text`, `choices`, `buttons`, `swatches` (kleine Knöpfe mit einer Farbe, fünf in einer Reihe), `legend` (Farbe, Name, Wert), `note` |
 | `card(thing)` | Die Infokarte zu etwas Angetipptem: `name`, `rows` aus Bezeichnung und Wert, `bars` (Name, Zahl, Farbe) für einen Vergleich, `note` |
-| `find(i)`, `free(city)` | Nur für Themen aus Flächen (`city.areas`): die angetippte Fläche und das Aufheben ihrer Auswahl |
+| `entries(city)`, `visit(city, id)` | Freiwillig: was die Suche im Thema findet (`name`, `kind`, `inside`), und der Blick darauf. `visit` aus `panel` führt dorthin |
+| `free(city)`, `find(i)` | Freiwillig: die Auswahl aufheben, wenn die Infokarte zugeht. `find` nur für Flächen (`city.areas`) |
+| `over(goal)`, `stays` | Freiwillig: ein besserer Blick beim Einschalten, und ob das Thema beim Loslaufen anbleibt |
 | `next(city, from)`, `more` | Freiwillig: der Weg zum nächsten Windrad und die Beschriftung dafür |
 
 `node eigene-seite/bauen.mjs --ausblick` zeigt zusätzlich die Themen, die noch in Arbeit sind (`SOON` in `themen.js`). Für die öffentliche Seite bleibt das weg.

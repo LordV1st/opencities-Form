@@ -27,6 +27,7 @@
     "walls": "node packages/opencities/bin/opencities.mjs walls",
     "things": "node packages/opencities/bin/opencities.mjs things",
     "paving": "node packages/opencities/bin/opencities.mjs paving",
+    "trails": "node packages/opencities/bin/opencities.mjs trails",
     "elevation": "node packages/opencities/bin/opencities.mjs elevation",
     "neighbors": "node site/scripts/check-neighbors.mjs",
     "tiles": "node site/scripts/tiles.mjs",

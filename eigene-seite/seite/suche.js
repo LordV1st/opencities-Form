@@ -32,7 +32,8 @@ const PLAIN = /^(Straße|Ort|Stadt|Flur|Thema|Liste|Ziel)/;
 
 /** `off` says how far away an entry is, in meters. It sorts what fits by its kind, such as every "Apotheke". */
 export function search(list, text, most = 8, off = () => 0) {
-  const asked = plain(street(text.trim())) || plain(text);
+  // A name may end in a number itself, such as "Knotenpunkt 73".
+  const full = plain(text), named = full && list.some((entry) => (entry.plain ??= plain(entry.name)) === full || (/ \d+$/.test(full) && entry.plain.startsWith(full))), asked = named ? full : plain(street(text.trim())) || full;
   if (!asked) return [];
   const rough = bare(asked), found = list.flatMap((entry) => {
     const name = (entry.plain ??= plain(entry.name)), exact = fit(name, asked), near = exact ?? (fit((entry.bare ??= bare(name)), rough) ?? NaN) + 0.5;
