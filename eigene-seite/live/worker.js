@@ -1,0 +1,47 @@
+// The one part of this page that runs at Cloudflare. It asks the providers of live data, keeps each answer for a while and gives
+// it to every visitor, so that no provider sees who looks at the map. The privacy page says so, so keep it true: nothing about a
+// visitor may ever go into a question. `bauen.mjs` makes it `_worker.js`, and `_routes.json` lets it run for /live/ alone, because
+// Cloudflare's free plan counts only those requests, up to 100,000 a day. Everything else stays a plain file.
+import { SOURCES } from "./quellen.js";
+
+/** Says that a program asks, and nothing about who runs it. */
+const AGENT = "live-map-cache/1.0";
+/** After a failure it waits this long, or as long as usual if that is shorter. Milliseconds. */
+const PAUSE = 60_000;
+
+/** Asks a provider. Every question is the same for all visitors, and none of their headers go along. */
+const asker = (ask) => async (url, { as = "json", headers = {} } = {}) => {
+  const answer = await ask(url, { headers: { "User-Agent": AGENT, ...headers }, signal: AbortSignal.timeout(8000) });
+  if (!answer.ok) { await answer.body?.cancel(); throw new Error(`${answer.status} from ${new URL(url).host}`); }
+  return answer[as]();
+};
+const reply = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex" } });
+
+/**
+ * Answers one request for live data. `keep` holds the last answer of each source: `match` and `put`, as Cloudflare's cache has them.
+ * The answer has the time `at` which the provider was asked, the time `now`, and how many seconds until it is worth asking again.
+ * When a provider has no answer, the last one goes out again with `failed` and its old time, and the page decides how old is too old.
+ */
+export async function answer(request, { sources = SOURCES, keep, ask = fetch, now = Date.now(), later = () => {} }) {
+  const url = new URL(request.url), name = url.pathname.replace(/^\/live\//, ""), source = Object.hasOwn(sources, name) ? sources[name] : null;
+  if (!source) return reply({ error: "Unknown" }, 404);
+  if (request.method !== "GET") return reply({ error: "Only GET" }, 405);
+  // Other sites can ask the providers themselves. Browsers that don't say where a question comes from still get their answer.
+  if (/^(cross-site|same-site)$/.test(request.headers.get("Sec-Fetch-Site") ?? "")) return reply({ error: "Only for this page" }, 403);
+  const key = `${url.origin}/live/${name}`, kept = await keep.match(key), last = kept ? await kept.json() : null;
+  const give = ({ at, next, failed, data }) => reply({ at, now, next: Math.max(1, Math.ceil((next - now) / 1000)), keep: source.keep, failed, data });
+  if (last && now < last.next) return give(last);
+  let made;
+  try { made = { at: now, next: now + source.every * 1000, failed: false, data: await source.load(asker(ask), now) }; }
+  catch (error) { console.warn(`${name}: ${error.message}`); made = { at: last?.at ?? 0, next: now + Math.min(PAUSE, source.every * 1000), failed: true, data: last?.data ?? null }; }
+  // The old answer stays as long as it may still be shown.
+  later(keep.put(key, new Response(JSON.stringify(made), { headers: { "Cache-Control": `max-age=${Math.max(source.keep, source.every) + 60}` } })));
+  return give(made);
+}
+
+export default {
+  async fetch(request, env, context) {
+    if (!new URL(request.url).pathname.startsWith("/live/")) return env.ASSETS.fetch(request);
+    return answer(request, { keep: caches.default, later: (work) => context.waitUntil(work) });
+  },
+};

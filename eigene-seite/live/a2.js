@@ -5,11 +5,15 @@ const FROM = "https://verkehr.autobahn.de/o/autobahn/A2/services/", MIDDLE = [51
 /** Up to here something is near, and up to here it may be on the map, in kilometers. */
 const NEAR = 40, MAP = 9;
 
-const away = ([lat, lon]) => Math.hypot((lat - MIDDLE[0]) * 111.2, (lon - MIDDLE[1]) * 111.2 * Math.cos((MIDDLE[0] * Math.PI) / 180));
+const KM = 111.2, WIDE = KM * Math.cos((MIDDLE[0] * Math.PI) / 180), away = (lat, lon) => Math.hypot((lat - MIDDLE[0]) * KM, (lon - MIDDLE[1]) * WIDE);
 const longOf = (line) => line.slice(1).reduce((sum, [lat, lon], i) => sum + Math.hypot(lat - line[i][0], (lon - line[i][1]) * Math.cos((lat * Math.PI) / 180)) * 111_200, 0);
 /** "28.12.26" and "09:00" become "2026-12-28T09:00", which is easy to compare. The interface writes times as clocks in Germany show them. */
 const when = (day, time) => { const [d, m, y] = day.split("."); return `20${y}-${m}-${d}T${time}`; };
-export const clock = (now) => { const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(now).map((q) => [q.type, q.value])); return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`; };
+/** The time in Germany. Summer time runs from the last Sunday in March to the last one in October, each at 1:00 UTC. `Intl` would know it too, but takes more computing time than Cloudflare gives for free. */
+export function clock(now) {
+  const t = new Date(now), last = (month) => { const d = new Date(Date.UTC(t.getUTCFullYear(), month + 1, 0, 1)); return d.setUTCDate(d.getUTCDate() - d.getUTCDay()); }, summer = t >= last(2) && t < last(9);
+  return new Date(+t + (summer ? 2 : 1) * 3_600_000).toISOString().slice(0, 16);
+}
 
 /** Which lanes are open. The signs run from left to right as people drive: first the other direction, then our own lanes after the last divider, then the hard shoulder. */
 export function lanesOf(symbols = []) {
@@ -23,16 +27,16 @@ export function lanesOf(symbols = []) {
 
 /** One message in our own words, or null when it is far away or over. `here` is the time in Germany, as `clock` gives it. */
 export function messageOf(raw, here) {
-  const coordinates = raw.geometry?.type === "LineString" ? raw.geometry.coordinates : [], line = coordinates.filter((p) => Array.isArray(p) && p.slice(0, 2).every(Number.isFinite)).map(([lon, lat]) => [+lat.toFixed(5), +lon.toFixed(5)]);
-  if (!line.length) return null;
-  const far = Math.min(...line.map(away));
-  if (far > NEAR) return null;
+  const spots = raw.geometry?.type === "LineString" ? raw.geometry.coordinates : [], far = spots.reduce((least, [lon, lat]) => Math.min(least, away(lat, lon)), Infinity);
+  // A spot without numbers gives no distance, so such a message is left out here too.
+  if (!(far <= NEAR)) return null;
+  const line = spots.map(([lon, lat]) => [+lat.toFixed(5), +lon.toFixed(5)]);
   const lines = (raw.description ?? []).map((l) => String(l).trim()).filter(Boolean), text = lines.join("\n"), find = (r) => text.match(r), number = (r) => { const m = find(r); return m ? Number(m[1].replace(",", ".")) : undefined; };
   const begin = find(/^Beginn: (\d\d\.\d\d\.\d\d) um (\d\d:\d\d)/m), end = find(/^Ende: (\d\d\.\d\d\.\d\d) um (\d\d:\d\d)/m);
   // Short works name each time at which they go on, as "28.12.26 von 09:00 bis 15:00 Uhr" or "05.01.27 22:00 bis zum 06.01.27 06:00 Uhr".
-  const times = [...text.matchAll(/^(\d\d\.\d\d\.\d\d) (?:von )?(\d\d:\d\d)(?: Uhr)? bis (?:zum )?(?:(\d\d\.\d\d\.\d\d) )?(\d\d:\d\d) Uhr/gm)].map(([, day, from, other, to]) => [when(day, from), when(other ?? day, to)]).filter(([, to]) => to > here);
+  const every = [...text.matchAll(/^(\d\d\.\d\d\.\d\d) (?:von )?(\d\d:\d\d)(?: Uhr)? bis (?:zum )?(?:(\d\d\.\d\d\.\d\d) )?(\d\d:\d\d) Uhr/gm)].map(([, day, from, other, to]) => [when(day, from), when(other ?? day, to)]), times = every.filter(([, to]) => to > here);
   const since = begin ? when(begin[1], begin[2]) : times[0]?.[0], until = end ? when(end[1], end[2]) : times.at(-1)?.[1];
-  if (until && until <= here) return null;
+  if ((until && until <= here) || (every.length && !times.length)) return null;
   const planned = times.length ? times[0][0] > here : since ? since > here : raw.future === true;
   const notes = lines.filter((l) => l.startsWith("- ")).map((l) => l.slice(2)), said = (r) => notes.some((n) => r.test(n)), type = raw.display_type ?? "", [, toward] = String(raw.subtitle ?? "").match(/-> (.+)$/) ?? [], aside = type === "CLOSURE_ENTRY_EXIT" || !toward;
   const delay = Number(raw.delayTimeValue) || number(/Reisezeitverlust: (\d+) Minute/), speed = Number(raw.averageSpeed) || number(/Durchschnittsgeschwindigkeit: (\d+) km\/h/);
@@ -57,8 +61,9 @@ export const messagesOf = (lists, now, here = clock(now)) => lists.flatMap(([nam
 
 export const a2 = {
   every: 300, keep: 900,
+  about: `Baustellen, Sperrungen und Staus auf der A2: <a href="https://www.autobahn.de/datenschutz" rel="noopener">Die Autobahn GmbH des Bundes</a>, Heidestraße 15, 10557 Berlin`,
   async load(get, now) {
     const names = ["roadworks", "warning", "closure"];
-    return messagesOf((await Promise.all(names.map((name) => get(FROM + name)))).map((list, i) => [names[i], list]), new Date(now));
+    return messagesOf((await Promise.all(names.map((name) => get(FROM + name)))).map((list, i) => [names[i], list]), now);
   },
 };

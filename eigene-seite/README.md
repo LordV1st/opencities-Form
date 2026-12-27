@@ -1,6 +1,6 @@
 # Oelde erkunden, die eigene Seite
 
-Dieser Ordner macht aus der Karte von Oelde eine eigenständige Internetseite. Sie besteht nur aus Dateien, braucht keinen Server und passt in das kostenlose Angebot von Cloudflare Pages. Sie setzt keine Cookies, zählt niemanden und lädt nichts von anderen Seiten.
+Dieser Ordner macht aus der Karte von Oelde eine eigenständige Internetseite. Sie besteht aus Dateien und einem kleinen Programm für die Live-Daten und passt in das kostenlose Angebot von Cloudflare Pages. Sie setzt keine Cookies, zählt niemanden, und der Browser lädt nichts von anderen Seiten.
 
 ## Veröffentlichen
 
@@ -56,6 +56,19 @@ Impressum und Datenschutzhinweis sind sorgfältig vorbereitete Entwürfe und kei
 5. `node eigene-seite/pruefen.mjs handy`, danach dasselbe mit `quer`, `computer` und `standort`. Der Befehl benutzt die Seite wie ein Besucher, macht Bilder und meldet Fehler, fremde Server, gespeicherte Daten und zu kleine Knöpfe.
 6. Sieht die Innenstadt anders aus: `node eigene-seite/pruefen.mjs vorschau` und noch einmal bauen. Das erneuert das Bild, das beim Laden und bei geteilten Links erscheint.
 
+## Live-Daten
+
+Was sich laufend ändert, holt nicht der Browser beim Anbieter, sondern ein kleines Programm bei Cloudflare, `live/worker.js`. Es fragt jeden Anbieter für alle Besucher nur einmal, merkt sich die Antwort kurz und gibt sie unter `/live/NAME` weiter. So sieht kein Anbieter, wer die Karte benutzt. Der Datenschutzhinweis verspricht das, also darf nie etwas über einen Besucher in eine Frage an einen Anbieter.
+
+**Eine Quelle dazunehmen:**
+
+1. `live/NAME.js` anlegen und `{ every, keep, about, load }` ausgeben. Was die Felder bedeuten, steht in `live/quellen.js`, und `live/laden.js` ist ein Beispiel.
+2. Sie in `live/quellen.js` eintragen. Der Datenschutzhinweis nennt sie dann von selbst, mit den Worten aus `about`.
+3. In der Seite `follow("NAME", (stand) => …)` aus `seite/live.js` benutzen, mit `start()` beim Einschalten und `stop()` beim Ausschalten. Ist `stand.fresh` falsch, zeigt die Karte „keine aktuellen Daten“ und keine alten Werte.
+4. Die Lizenz auf der Seite „Quellen“ nennen: in `sources` in `place.json` und in `USED` in `bauen.mjs`.
+
+**Grenzen im kostenlosen Tarif** ([Cloudflare](https://developers.cloudflare.com/workers/platform/limits/), gelesen am 27. Dezember 2026): 100.000 Abfragen von Live-Daten am Tag, je Abfrage 10 Millisekunden Rechenzeit und 50 Fragen an Anbieter. Dateien zählen nicht mit, weil `_routes.json` das Programm nur für `/live/` startet. Ist die Zahl erreicht, fehlen bis Mitternacht UTC nur die Live-Daten, und es kostet nichts. Jedes Rechenzentrum von Cloudflare merkt sich seine eigene Antwort.
+
 ## Was wo steht
 
 | Datei | Inhalt |
@@ -64,6 +77,8 @@ Impressum und Datenschutzhinweis sind sorgfältig vorbereitete Entwürfe und kei
 | `seite/ziele.js` | Die Ziele in der Liste und ihr Blickwinkel |
 | `korrekturen.json` | Was auf der Karte nicht mehr stimmt: `geschlossen` nimmt ein Geschäft aus der Suche und sein Schild aus der Karte, `umbenannt` gibt ihm seinen neuen Namen, `umgezogen` nimmt einem Haus den alten Namen und zeigt in der Suche das neue, `hinweise` zeigt einen Hinweis an einem Gebäude und in der Suche. `korrigieren.mjs` wendet die Datei an. Jeder Eintrag braucht eine Quelle und das Datum. Sagt OpenStreetMap es auch, kann er wieder weg |
 | `seite/suche.js` | Wie die Suche Namen vergleicht |
+| `seite/live.js` | Fragt die Live-Daten ab, solange jemand sie ansieht |
+| `live/` | Das Programm bei Cloudflare und seine Quellen, siehe „Live-Daten“ |
 | `seite/ortung.js` | Liest Standort und Kompass des Handys. Beides bleibt auf dem Gerät |
 | `seite/impressum.html`, `datenschutz.html`, `quellen.html` | Die Texte. Angaben in doppelten Klammern füllt `bauen.mjs` |
 | `figur/` | Die Figur zum Laufen. Sie ist selbst gemacht, weil die Figuren von opencities.dev nicht weiterverwendet werden dürfen |

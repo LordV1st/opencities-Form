@@ -84,7 +84,7 @@ export function a2({ $, make, follow, map, inform, quiet, open, glide, spotOf })
   };
   const changed = async () => {
     const { fresh, data, on } = live.state, now = on && fresh && data ? data.filter((m) => m.line) : [], key = JSON.stringify(now);
-    if (key !== shown && map()) { shown = key; here = await map().road({ events: now.map(eventOf) }); }
+    if (key !== shown && map()) { shown = key; const found = await map().road({ events: now.map(eventOf) }); if (shown === key) here = found; }
     draw();
   };
   const live = follow("a2", () => void changed());
@@ -95,7 +95,7 @@ export function a2({ $, make, follow, map, inform, quiet, open, glide, spotOf })
     /** Closes the panel. What is on the map stays there. */
     leave,
     /** Takes everything off the map. */
-    dim() { leave(); button.setAttribute("aria-pressed", "false"); if (!live.state.on) return; live.stop(); shown = null; here = []; void map()?.road({ events: [] }); },
+    dim() { leave(); button.setAttribute("aria-pressed", "false"); live.stop(); },
     /** Someone chose a message on the map. */
     onRoad(id) { const m = id && find(id); if (!m) return quiet(); inform({ name: titleOf(m), what: whole(factsOf(m).map(([name, value]) => (["Zeit", "Meldung", "Grund"].includes(name) ? value : `${name} ${value}`))) }); },
     live,
