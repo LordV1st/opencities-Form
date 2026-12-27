@@ -5,7 +5,8 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { readExtract } from "./extract.mjs";
 import { METERS, simplify } from "./geo.mjs";
-import { together } from "./paving.mjs";
+import { deltas, together } from "./paving.mjs";
+import { clipPath } from "./shapes.mjs";
 
 /** Nobody cycles or walks along these. */
 const WAYS = 'way["highway"~"^(path|footway|cycleway|bridleway|steps|track|service|unclassified|residential|living_street|pedestrian|tertiary|tertiary_link|secondary|secondary_link|primary|primary_link|trunk|trunk_link|road)$"]';
@@ -27,29 +28,7 @@ const dense = (line, step) => line.flatMap((p, i) => {
 });
 
 /** The parts of a line inside a square that reaches `far` meters each way. */
-export function within(line, far) {
-  const out = [];
-  let run = [];
-  const end = () => { if (run.length > 1) out.push(run); run = []; };
-  for (let i = 1; i < line.length; i++) {
-    const [a, b] = [line[i - 1], line[i]];
-    let from = 0, to = 1;
-    for (const k of [0, 1]) {
-      const d = b[k] - a[k];
-      if (!d) { if (Math.abs(a[k]) > far) to = -1; continue; }
-      const [s, t] = [(-far - a[k]) / d, (far - a[k]) / d].sort((x, y) => x - y);
-      from = Math.max(from, s); to = Math.min(to, t);
-    }
-    if (from >= to) { end(); continue; }
-    const at = (t) => (t <= 0 ? a : t >= 1 ? b : [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
-    if (from > 0) end();
-    if (!run.length) run.push(at(from));
-    run.push(at(to));
-    if (to < 1) end();
-  }
-  end();
-  return out;
-}
+export const within = (line, far) => clipPath(line, [-far, -far, far, far]);
 
 /** The streets and paths as points that know their neighbors. Each way has its `line` in meters and the `nodes` of the map along it, which streets share where they meet. */
 export function netOf(ways) {
@@ -163,7 +142,6 @@ export function waysOf(paths, net, far) {
 }
 
 /** From points in meters to decimeters, each as the change from the one before it. */
-const deltas = (line) => { let x = 0, y = 0; return line.flatMap(([a, b]) => { const u = Math.round(a * 10), v = Math.round(b * 10), d = [u - x, v - y]; x = u; y = v; return d; }); };
 
 /** Everything `trails.json` holds, from the features of a GeoJSON file and the streets of the map. */
 export function trailsOf({ features, ways, xy, reach, say = () => {} }) {

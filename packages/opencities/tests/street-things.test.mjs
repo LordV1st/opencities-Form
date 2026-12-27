@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as THREE from "three";
+import { townsIn } from "../src/builder/records.mjs";
 import { compass, lotsOf, onLine, thingsOf } from "../src/builder/street-things.mjs";
 import { checkParking, checkStreetThings } from "../src/check.mjs";
 import { parkingOf } from "../src/engine/parking.ts";
@@ -54,7 +55,7 @@ test("give way and stop move from the middle of the street to its right edge", (
 });
 
 test("a town sign on the street speaks to those who drive in", () => {
-  const [sign] = thingsOf({ roads: [east()], homes: homes.filter(([[x]]) => x > 20), nodes: [node(101, [0, 0], { traffic_sign: "city_limit", name: "Oelde" })] }).signs;
+  const [sign] = thingsOf({ roads: [east()], homes: homes.filter(([[x]]) => x > 20), nodes: [node(101, [0, 0], { traffic_sign: "city_limit", name: "Oelde" })], towns: townsIn([51.8256, 8.1443]) }).signs;
   assert.deepEqual(sign.slice(2), [270, "310|Oelde|Kreis Warendorf"]); assert.ok(sign[1] < 0);
 });
 

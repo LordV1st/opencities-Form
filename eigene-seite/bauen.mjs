@@ -17,11 +17,12 @@ import { SOURCES } from "./live/quellen.js";
 
 const here = dirname(fileURLToPath(import.meta.url)), root = join(here, ".."), made = join(root, ".cache/eigene-seite"), out = join(made, "oelde"), final = process.argv.includes("--fertig");
 /** What this page does without, by the names in live/quellen.js. */
-const without = process.argv.flatMap((a) => (a.startsWith("--ohne=") ? a.slice(7).split(",") : [])), live = Object.entries(SOURCES).filter(([id]) => !without.includes(id)).map(([, source]) => source);
+const without = process.argv.flatMap((a) => (/^--ohne(=|$)/.test(a) ? a.slice(7).split(",") : [])), live = Object.entries(SOURCES).filter(([id]) => !without.includes(id)).map(([, source]) => source);
 const PLACE = "places/de/oelde", from = join(root, "site/public", PLACE), to = join(out, PLACE), source = join(root, PLACE);
 const read = (f) => readFileSync(f, "utf8"), json = (f) => JSON.parse(read(f)), page = (name) => read(join(here, "seite", name));
 const safe = (text) => String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const fail = (text) => { console.error(text); process.exit(1); };
+for (const id of without) if (!SOURCES[id]?.optional) fail(`--ohne=${id} doesn't work. The page can do without ${Object.keys(SOURCES).filter((k) => SOURCES[k].optional).join(" or ")}, as in --ohne=a2`);
 if (!existsSync(join(from, "place.json"))) fail("Oelde is not prepared yet. Run: npm run prepare-data -w site");
 const place = json(join(from, "place.json"));
 if (!place.ground) fail("The sharp ground is missing. Unpack its tiles into .cache/ground, then run: npm run prepare-data -w site");
@@ -32,8 +33,6 @@ mkdirSync(to, { recursive: true });
 // The map. The page names nobody who worked on it, because the operator's name belongs in the imprint alone.
 for (const name of readdirSync(from)) if (!/^(about|preview.*|place\.json|edits.*\.json)$/.test(name)) cpSync(join(from, name), join(to, name), { recursive: true });
 const { maintainers: _, ...own } = place;
-// What is left out isn't credited either.
-if (without.includes("a2")) own.sources = own.sources.filter((s) => !s.name.includes("Autobahn GmbH"));
 writeFileSync(join(to, "place.json"), JSON.stringify(own));
 const edits = json(join(from, "edits.json"));
 // A home that has no name but its address is only "Haus" on the page, as the privacy notice says.
@@ -115,19 +114,20 @@ const USED = {
   "Radverkehrsnetz NRW": [`Radverkehrsnetz NRW, abgerufen am ${dated(json(join(from, "trails.json")).read)}`, "Beschilderte Radwege, vier Themenrouten und die Knotenpunkte mit ihren Entfernungen. Auf die Straßen und Wege aus OpenStreetMap gelegt"],
   "TFIS": ["Geobasis NRW, Touristik- und Freizeitinformationen (TFIS)", "Verlauf der Fernwanderwege X2, X3, X22 und X23, auf die Straßen und Wege aus OpenStreetMap gelegt"],
   "Ladesäulenregister": [`Bundesnetzagentur, Ladesäulenregister, Stand ${dated(charging.edition)}`, "Ladesäulen mit Standort, Leistung, Steckern und Beginn. Der Platz einzelner Säulen ist nach dem Luftbild berichtigt oder geschätzt, ihr Aussehen ist typisch"],
-  "Autobahn GmbH": ["Die Autobahn GmbH des Bundes, Daten der Autobahn App", "Baustellen, Sperrungen und Staus auf der A2, etwa alle 5 Minuten neu, auf die Umgebung von Oelde gekürzt und vereinfacht. Baken und Schilder sind typisch aufgestellt, nicht vermessen"],
   "MobiData BW": ["MobiData BW, OCPDB, mit Daten von Eco-Movement und EnBW", "Live-Status der Ladesäulen, auf Oelde zugeschnitten"],
   "DELFI": ["DELFI e. V., Fahrpläne über gtfs.de", "Buslinien, Haltestellen und Zeiten sowie die Zeiten der Züge, auf Oelde zugeschnitten"],
 };
 const LICENSES = { "ODbL-1.0": link("https://opendatacommons.org/licenses/odbl/1-0/", "ODbL 1.0"), "Datenlizenz Deutschland Namensnennung 2.0": link("https://www.govdata.de/dl-de/by-2-0", "Datenlizenz Deutschland Namensnennung 2.0"), "Datenlizenz Deutschland Zero 2.0": link("https://www.govdata.de/dl-de/zero-2-0", "Datenlizenz Deutschland Zero 2.0"), "CC-BY-4.0": link("https://creativecommons.org/licenses/by/4.0/deed.de", "CC BY 4.0"), "GeoNutzV": link("https://www.gesetze-im-internet.de/geonutzv/", "GeoNutzV, laut Eintrag in der Mobilithek"), "Various open licenses": "verschiedene offene Lizenzen" };
-const sources = own.sources.map((s) => {
-  const [, text] = Object.entries(USED).find(([key]) => s.name.includes(key)) ?? fail(`Describe this source in USED: ${s.name}`);
-  return `<li>${link(s.url, text[0])}: ${text[1]}. Lizenz: ${LICENSES[s.license] ?? fail(`Describe this license in LICENSES: ${s.license}`)}</li>`;
+const credit = ({ name, url, used, license }) => `<li>${link(url, name)}: ${used}. Lizenz: ${LICENSES[license] ?? fail(`Describe this license in LICENSES: ${license}`)}</li>`;
+const sources = place.sources.map((s) => {
+  const [, [name, used]] = Object.entries(USED).find(([key]) => s.name.includes(key)) ?? fail(`Describe this source in USED: ${s.name}`);
+  return credit({ ...s, name, used });
 });
+// What is only live says itself who it comes from.
+for (const source of live) if (source.credit) sources.push(credit(source.credit));
 if (Object.values(about).some((b) => b.website)) sources.push(`<li>${link("https://www.wikidata.org/wiki/Wikidata:Licensing", "Wikidata")}: Internetseiten einzelner Gebäude. Lizenz: ${link("https://creativecommons.org/publicdomain/zero/1.0/deed.de", "CC0 1.0")}</li>`);
 const census = json(join(here, "baualter.json"));
 sources.push(`<li>${link("https://www.destatis.de/DE/Themen/Gesellschaft-Umwelt/Bevoelkerung/Zensus2022/_inhalt.html", `© ${census.source}, 2025`)}: Alter der Wohnhäuser in Feldern von 100 mal 100 Metern, Stand ${dated(census.counted)}. Daten verändert: auf Oelde zugeschnitten, die Jahre ab 2010 zusammengefasst und je Feld die häufigste Zeit als Farbe gezeigt. Lizenz: ${LICENSES["Datenlizenz Deutschland Namensnennung 2.0"]}</li>`);
-if (!without.includes("wetter")) sources.push(`<li>${link("https://www.dwd.de/", "Deutscher Wetterdienst")}: Messwerte der Wetterstationen für Wolken, Regen, Schnee und Wind auf der Karte, bearbeitet, abgerufen über ${link("https://brightsky.dev/", "Bright Sky")}. Lizenz: ${LICENSES["CC-BY-4.0"]}</li>`);
 const siteOf = (url) => { const u = new URL(url), host = u.hostname.replace(/^www\./, ""); return host === "commons.wikimedia.org" ? decodeURIComponent(u.pathname.split("File:")[1] ?? u.pathname).replaceAll("_", " ").replace(/\.\w+$/, "") + " (Wikimedia Commons)" : host.endsWith("nrw.de") && /wms|wcs|opengeodata/.test(host) ? "Geobasis NRW" : host; };
 const seenIn = (list) => { const seen = new Set(); return list.flatMap((b) => b.shapeSources).filter((u) => !/openstreetmap\.org/.test(u)).flatMap((u) => { const text = siteOf(u); return seen.has(text) ? [] : (seen.add(text), [link(u, text)]); }).join(" · ") || "OpenStreetMap"; };
 const rebuilt = Object.values(edits.buildings).filter((b) => b.shapeSources?.length).sort((a, b) => a.name.localeCompare(b.name, "de", { numeric: true })), homes = rebuilt.filter((b) => home(b.id));
@@ -159,7 +159,7 @@ fill.TEILEN = [
 const draft = missing.length > 0;
 fill.ENTWURF = draft ? `<p class="draft">Entwurf. Die gelb markierten Angaben fehlen noch, deshalb ist diese Seite noch nicht für die Öffentlichkeit bestimmt.</p>` : "";
 /** What stands between <!--nur a2--> and <!--/nur--> is only for a page with the A2. */
-const filled = (text) => text.replace(/<!--nur (\w+)-->(.*?)<!--\/nur-->/gs, (_, id, inside) => (without.includes(id) ? "" : inside)).replace(/\{\{(\w+)\}\}/g, (_, k) => fill[k] ?? fail(`Nothing fills {{${k}}}.`));
+const filled = (text) => text.replace(/<!--nur (\w+)-->(.*?)<!--\/nur-->/gs, (_, id, inside) => (SOURCES[id] ? (without.includes(id) ? "" : inside) : fail(`Nothing in live/quellen.js is called ${id}.`))).replace(/\{\{(\w+)\}\}/g, (_, k) => fill[k] ?? fail(`Nothing fills {{${k}}}.`));
 writeFileSync(join(out, "index.html"), filled(page("index.html")));
 for (const [name, title] of [["impressum", "Impressum"], ["datenschutz", "Datenschutz"], ["quellen", "Quellen"], ["404", "Nicht gefunden"]]) {
   writeFileSync(join(out, `${name}.html`), filled(page("rahmen.html").replace("{{TITEL}}", title).replace("{{INHALT}}", () => page(`${name}.html`)).replace(name === "impressum" || name === "datenschutz" ? "" : "{{ENTWURF}}\n", "")));

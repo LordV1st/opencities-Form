@@ -125,10 +125,10 @@ export function floorsOf(small: boolean) {
     const ready = missing.flatMap((m) => { const leaves = tile ? plantsAt(m.x, m.z) : null; return leaves === undefined ? [] : [{ ...m, leaves }]; }), since = performance.now();
     let drawn = 0;
     for (const { x, z, slot, leaves } of ready) {
-      const last = ++drawn === ready.length || performance.now() - since > BUDGET;
-      put(slot, draw(x, z, leaves), last);
+      // The smaller copies of the picture, for the ground farther off, are made once, after the last piece.
+      put(slot, draw(x, z, leaves), ++drawn === ready.length);
       slots[slot] = `${x}_${z}`;
-      if (last) break;
+      if (performance.now() - since > BUDGET) break;
     }
     if (drawn < ready.length) due = setTimeout(work, 12);
     // Until all of them are there, some still show the ground from the other side of the texture.

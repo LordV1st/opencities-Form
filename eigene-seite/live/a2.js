@@ -48,9 +48,9 @@ export function messageOf(raw, here) {
   const { lanes, ...rest } = kind === "works" || type === "CLOSURE" ? lanesOf(raw.impact?.symbols) : {};
   const own = {
     id: String(raw.identifier ?? `${raw.title} ${raw.subtitle}`), kind, planned, aside, from, to, toward: toward?.trim(), ramp, km: Math.round(far), long: aside ? undefined : long, since, until: raw.abnormalTrafficType ? undefined : until, times: times.length > 1 ? times.slice(0, 3) : undefined,
-    limit, delay, trend: find(/Minuten? \((zu|ab)nehmend\)/)?.[1], speed, lanes, ...rest, still: said(/Im Stillstand/) || undefined,
+    limit, delay, speed, lanes, ...rest, still: said(/Im Stillstand/) || undefined,
     notes: notes.filter((n) => !/^(Im Stillstand|Reisezeitverlust|Durchschnittsgeschwindigkeit|Stockender Verkehr)/.test(n)).slice(0, 4), why: why && !/^(Länge|\(Ende|Ende|Beginn)/.test(why) ? why : undefined,
-    at: line[line.length >> 1], line: far <= MAP ? line : undefined,
+    line: far <= MAP ? line : undefined,
   };
   if (!own.notes.length) delete own.notes;
   return Object.fromEntries(Object.entries(own).filter(([, v]) => v !== undefined && v !== false && v !== ""));
@@ -60,8 +60,9 @@ export function messageOf(raw, here) {
 export const messagesOf = (lists, now, here = clock(now)) => lists.flatMap(([name, list]) => { if (!Array.isArray(list?.[name])) throw new Error(`Autobahn: no ${name}`); return list[name]; }).flatMap((raw) => messageOf(raw, here) ?? []).sort((a, b) => Number(Boolean(a.planned)) - Number(Boolean(b.planned)) || a.km - b.km);
 
 export const a2 = {
-  every: 300, keep: 900,
+  every: 300, keep: 900, optional: true,
   about: `Baustellen, Sperrungen und Staus auf der A2: <a href="https://www.autobahn.de/datenschutz" rel="noopener">Die Autobahn GmbH des Bundes</a>, Heidestraße 15, 10557 Berlin`,
+  credit: { name: "Die Autobahn GmbH des Bundes, Daten der Autobahn App", url: "https://mobilithek.info/offers/573189053963235328", license: "GeoNutzV", used: "Baustellen, Sperrungen und Staus auf der A2, etwa alle 5 Minuten neu, auf die Umgebung von Oelde gekürzt und vereinfacht. Baken und Schilder sind typisch aufgestellt, nicht vermessen" },
   async load(get, now) {
     const names = ["roadworks", "warning", "closure"];
     return messagesOf((await Promise.all(names.map((name) => get(FROM + name)))).map((list, i) => [names[i], list]), now);

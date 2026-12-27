@@ -42,7 +42,7 @@ test("short works count only at their own times, and what is over goes away", ()
 
 test("reads jams, full closures and closed ramps", () => {
   const j = one(jam);
-  assert.deepEqual([j.kind, j.delay, j.still, j.trend, j.since, j.until], ["jam", 18, true, "zu", "2026-12-27T16:28", undefined]);
+  assert.deepEqual([j.kind, j.delay, j.still, j.since, j.until], ["jam", 18, true, "2026-12-27T16:28", undefined]);
   assert.equal(titleOf(j), "Stau, 18 Minuten länger");
   assert.ok(j.long > 1300 && j.long < 1600, "measured along its line");
   const e = eventOf(j);

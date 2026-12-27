@@ -1,6 +1,8 @@
 // Routes for cycling and walking: a line for each one in the panel, the card of a route or a numbered junction, and their
 // entries in the search. It works without the page, so it can be tested.
-const km = (n, digits = 1) => `${n.toLocaleString("de-DE", { maximumFractionDigits: digits })}\u00a0km`;
+import { number } from "../bau.js";
+
+const km = (n, digits = 1) => `${number(n, digits)}\u00a0km`;
 const KINDS = [["bike", "Rad"], ["foot", "Wandern"]];
 
 /** What a route is called: "X22 Münster–Lippstadt". */
@@ -27,10 +29,9 @@ export const found = ({ routes, nodes }) => [
 let kind = "bike";
 export const tours = {
   id: "tours", name: "Rad und Wandern", short: "Touren", group: "unterwegs", icon: "i-tour", color: "#2e7d32",
-  line: "Routen und Knotenpunkte", words: ["Radwege", "Radtour", "Fahrrad", "Radweg", "Wanderwege", "Wanderweg", "Wandern", "Knotenpunkte", "Spaziergang"], layer: "trails",
+  line: "Routen und Knotenpunkte", words: ["Radwege", "Radtour", "Fahrrad", "Radweg", "Wanderwege", "Wanderweg", "Wandern", "Knotenpunkte", "Spaziergang"], layer: "trails", taps: "onTrail",
   on: (city) => city.trails({ show: kind }),
   off: (city) => city.trails({ show: null }),
-  free: (city) => city.trails({ choose: null }),
   // People can go along a route on foot.
   stays: true,
   near: ({ count, distance }, city) => (distance > 500 ? count(city.trails().nodes, Math.max(600, distance * 0.45)) * 0.6 : 0),

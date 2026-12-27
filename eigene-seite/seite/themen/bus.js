@@ -18,7 +18,7 @@ export const bus = {
     const choose = (ref) => { shown = shown === ref ? true : ref; bus.on(city); refresh(); };
     return {
       text: "Haltestelle oder Bus antippen zeigt die nächsten Abfahrten. Eine Linie antippen zeigt nur ihren Weg.",
-      legend: city.buses().lines.map(({ ref, color, to }) => ({ mark: Object.assign(make("b", ref, { className: "ref" })), color, name: goes(to), press: () => choose(ref), pressed: shown === ref })),
+      legend: city.buses().lines.map(({ ref, color, to }) => ({ mark: make("b", ref, { className: "ref" }), color, name: goes(to), press: () => choose(ref), pressed: shown === ref })),
       note: "Beispielfahrplan, keine Echtzeit.",
     };
   },

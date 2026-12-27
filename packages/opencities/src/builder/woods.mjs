@@ -3,12 +3,13 @@
 // The state's servers refuse connections from many data centers, so run this from a computer at home. What the place needs of the map is kept in .cache/woods.
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { gunzipSync, gzipSync, inflateRawSync } from "node:zlib";
+import { gunzipSync, gzipSync } from "node:zlib";
 import sharp from "sharp";
 import { BEECH, HARDWOOD, LARCH, OAK, PINE, POPLAR, shapeIn, SHAPES, SOFTWOOD, SPRUCE, tallOf, USUAL, withShape } from "../engine/tree-shapes.mjs";
 import { project } from "./geo.mjs";
 import { cacheDir, getBytes } from "./net.mjs";
 import { toGrid } from "./nrw.mjs";
+import { filesIn } from "./poland.mjs";
 import { MIDDLE_PIECE } from "./sharp-ground.mjs";
 
 const FILE = "https://www.opengeodata.nrw.de/produkte/umwelt_klima/wald_forst/fernerkundung/baumartenklassifikation_nrw_EPSG25832_TIFF.zip";
@@ -29,15 +30,7 @@ const LARCHES = 0.2;
 
 /** The part of the state's map around a box on its grid: `west` and `north` are its corner in meters, and `kinds` holds a number for each square, row by row. The map is a plain TIFF in a ZIP file. */
 export function cutWoods(zip, [w, s, e, n]) {
-  let at = zip.length - 22;
-  while (at >= 0 && zip.readUInt32LE(at) !== 0x06054b50) at--;
-  if (at < 0) throw new Error("This isn't a ZIP file.");
-  let tif = null;
-  for (let i = 0, p = zip.readUInt32LE(at + 16); i < zip.readUInt16LE(at + 10); i++) {
-    const long = zip.readUInt16LE(p + 28), from = zip.readUInt32LE(p + 42), start = from + 30 + zip.readUInt16LE(from + 26) + zip.readUInt16LE(from + 28), packed = zip.subarray(start, start + zip.readUInt32LE(p + 20));
-    if (/\.tif$/.test(zip.toString("latin1", p + 46, p + 46 + long))) tif = zip.readUInt16LE(p + 10) ? inflateRawSync(packed) : packed;
-    p += 46 + long + zip.readUInt16LE(p + 30) + zip.readUInt16LE(p + 32);
-  }
+  const tif = filesIn(zip).find((f) => f.name.endsWith(".tif"))?.read();
   if (tif?.toString("latin1", 0, 2) !== "II") throw new Error("The map in this file has a form that this command can't read.");
   const tags = {}, head = tif.readUInt32LE(4), SIZE = { 3: 2, 4: 4, 12: 8 }, READ = { 3: "readUInt16LE", 4: "readUInt32LE", 12: "readDoubleLE" };
   for (let i = 0; i < tif.readUInt16LE(head); i++) {

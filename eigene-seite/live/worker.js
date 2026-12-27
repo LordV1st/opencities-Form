@@ -8,10 +8,12 @@ import { SOURCES } from "./quellen.js";
 const AGENT = "live-map-cache/1.0";
 /** After a failure it waits this long, or as long as usual if that is shorter. Milliseconds. */
 const PAUSE = 60_000;
+/** How long one question to a provider may take at most, with all its parts. Milliseconds. */
+const ASKING = 20_000;
 
 /** Asks a provider. Every question is the same for all visitors, and none of their headers go along. */
-const asker = (ask) => async (url, { as = "json", headers = {} } = {}) => {
-  const answer = await ask(url, { headers: { "User-Agent": AGENT, ...headers }, signal: AbortSignal.timeout(8000) });
+const asker = (ask) => async (url, { as = "json" } = {}) => {
+  const answer = await ask(url, { headers: { "User-Agent": AGENT }, signal: AbortSignal.timeout(8000) });
   if (!answer.ok) { await answer.body?.cancel(); throw new Error(`${answer.status} from ${new URL(url).host}`); }
   return answer[as]();
 };
@@ -31,11 +33,14 @@ export async function answer(request, { sources = SOURCES, keep, ask = fetch, no
   const key = `${url.origin}/live/${name}`, kept = await keep.match(key), last = kept ? await kept.json() : null;
   const give = ({ at, next, failed, data }) => reply({ at, now, next: Math.max(1, Math.ceil((next - now) / 1000)), keep: source.keep, failed, data });
   if (last && now < last.next) return give(last);
+  // The old answer stays as long as it may still be shown.
+  const store = (it) => keep.put(key, new Response(JSON.stringify(it), { headers: { "Cache-Control": `max-age=${Math.max(source.keep, source.every) + 60}` } }));
+  // Whoever comes while the provider thinks about it gets the last answer again, so that not everyone asks at once.
+  if (last) await store({ ...last, next: now + ASKING });
   let made;
   try { made = { at: now, next: now + source.every * 1000, failed: false, data: await source.load(asker(ask), now) }; }
   catch (error) { console.warn(`${name}: ${error.message}`); made = { at: last?.at ?? 0, next: now + Math.min(PAUSE, source.every * 1000), failed: true, data: last?.data ?? null }; }
-  // The old answer stays as long as it may still be shown.
-  later(keep.put(key, new Response(JSON.stringify(made), { headers: { "Cache-Control": `max-age=${Math.max(source.keep, source.every) + 60}` } })));
+  later(store(made));
   return give(made);
 }
 

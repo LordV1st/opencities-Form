@@ -1,6 +1,8 @@
 // Says in words what `live/laden.js` heard about each charging point. Works without the page, so it can be tested.
 // A report is only as good as it is new, so every one of them comes with its age, and an old one never makes a point green or red.
 
+import { number } from "./bau.js";
+
 const DAY = 86_400_000;
 /** Only what still counts, as the map wants it. `reports` is a map from a point's number to its last report. */
 export const statesOf = (reports) => new Map([...reports].filter(([, r]) => !r.old).map(([id, r]) => [id, r.said]));
@@ -15,7 +17,7 @@ export function age(t, now = Date.now()) {
   return `vom ${new Intl.DateTimeFormat("de-DE", { ...zone, day: "numeric", month: "long", ...(dayOf(t).slice(0, 4) !== dayOf(now).slice(0, 4) && { year: "numeric" }) }).format(t)}`;
 }
 
-const power = (kw) => `${kw.toLocaleString("de-DE", { maximumFractionDigits: 1 })} kW`;
+const power = (kw) => `${number(kw, 1)} kW`;
 const plugsOf = (p) => `${p.plugs.join(" oder ")} mit ${power(p.kw)}`;
 /** The points of a station in a few lines, those that are alike together. `state` is null without live data. */
 export function rowsOf(points, reports, now = Date.now()) {
@@ -30,7 +32,7 @@ export function rowsOf(points, reports, now = Date.now()) {
   const order = { free: 0, busy: 1, off: 2, silent: 3 };
   return [...rows.values()].sort((a, b) => (order[a.state] ?? 0) - (order[b.state] ?? 0)).map(({ what, state, why, said, live, many, times }) => {
     const first = Math.min(...times), last = Math.max(...times), alike = times.length < 2 || age(first, now) === age(last, now);
-    const when = !times.length ? "" : alike ? `Meldung ${age(last, now)}` : dayOf(first) === dayOf(last) && dayOf(last) === dayOf(now) ? `Meldungen ${clock(first)} bis ${clock(last)} Uhr` : `Meldungen ${age(first, now)} und ${age(last, now)}`.replace(" und ", many > 2 ? " bis " : " und ");
+    const when = !times.length ? "" : alike ? `Meldung ${age(last, now)}` : dayOf(first) === dayOf(last) && dayOf(last) === dayOf(now) ? `Meldungen ${clock(first)} bis ${clock(last)} Uhr` : `Meldungen ${age(first, now)} ${many > 2 ? "bis" : "und"} ${age(last, now)}`;
     const note = state === null ? "" : why === "feed" ? `Der Betreiber liefert gerade nichts Neues. Zuletzt ${WORDS[said]}, ${when}` : why === "point" ? `Zuletzt ${WORDS[said]}, ${when}` : state === "silent" ? (live ? "Meldet ihren Zustand gerade nicht" : "Ohne Live-Daten") : when;
     return { state, text: `${many} × ${what}`, word: state === null ? "" : state === "silent" ? "unbekannt" : WORDS[state], note };
   });

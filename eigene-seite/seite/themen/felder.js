@@ -5,10 +5,10 @@ const CROPS = { wheat: "Weizen", barley: "Gerste", rye: "Roggen und Triticale", 
 
 export const felder = {
   id: "felder", name: "Felder", short: "Felder", group: "energie", icon: "i-field", color: "#6b7a12",
-  line: "Was wo wächst, im Mai und im Juli", words: ["Landwirtschaft", "Acker", "Getreide", "Ernte", ...Object.values(CROPS).flatMap((c) => c.split(" und "))], layer: "fields",
+  line: "Was wo wächst, im Mai und im Juli", words: ["Landwirtschaft", "Acker", "Getreide", "Ernte", ...Object.values(CROPS).flatMap((c) => c.split(" und "))], layer: "fields", taps: "onField",
   // The fields belong to the ground and are always there. The theme says what their colors mean.
   on() {}, off() {},
-  near: ({ sample, distance }, city) => (distance > 120 ? sample((at) => city.fields().at(at)) * 2 : 0),
+  near: ({ sample, distance }, city) => (distance > 120 ? sample(city.fields().at) * 2 : 0),
   panel(city, { refresh }) {
     const { year, crops, season } = city.fields(), sums = new Map();
     for (const { kind, area, color } of crops) if (CROPS[kind]) sums.set(kind, { area: (sums.get(kind)?.area ?? 0) + area, color });

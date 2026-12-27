@@ -29,7 +29,8 @@ export function measured({ weather: w, sources }, now) {
 }
 
 export const wetter = {
-  every: 600, keep: 2700,
+  every: 600, keep: 2700, optional: true,
   about: `Wetter: Messwerte des <a href="https://www.dwd.de/" rel="noopener">Deutschen Wetterdienstes</a>, abgerufen über den freien Dienst <a href="https://brightsky.dev/" rel="noopener">Bright Sky</a>. Abgefragt wird immer derselbe Ort, die Innenstadt von Oelde, nie Ihr Standort. Das Wetter ist von Anfang an eingeschaltet`,
+  credit: { name: "Deutscher Wetterdienst", url: "https://www.dwd.de/", license: "CC-BY-4.0", used: `Messwerte der Wetterstationen für Wolken, Regen, Schnee und Wind auf der Karte, bearbeitet, abgerufen über <a href="https://brightsky.dev/" rel="noopener">Bright Sky</a>` },
   load: async (get, now) => measured(await get(HOME), now),
 };

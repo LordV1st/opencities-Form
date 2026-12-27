@@ -17,6 +17,9 @@ export async function cityTrees(center, box, say) {
   return trees ? { list: await trees.read(box, say), source: trees.source, whole: Boolean(trees.whole), measured: Boolean(trees.measured) } : null;
 }
 
+/** What stands below the name on the town signs in and around this city. */
+export const townsIn = (center) => cityAt(center)?.towns ?? {};
+
 /** Whether mountains stand inside this city, so it needs finer ground and the country around it. */
 export const hasMountains = (center) => Boolean(cityAt(center)?.mountains);
 

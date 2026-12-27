@@ -190,6 +190,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   };
   /** The areas that the page wants over the city, also while their code still loads. */
   let laid: import("./overlay.ts").Area[] | null = null;
+  /** The season that the page wants to see on the fields. */
+  let grown = season === undefined ? "summer" as const : season;
   let fields: import("./fields.ts").Fields | null = null, turbines: import("./turbines.ts").Turbines | null = null, solar: import("./solar.ts").Solar | null = null, streets: import("./counted.ts").Counted | null = null, overlay: import("./overlay.ts").Overlay | null = null, trails: import("./trails.ts").Trails | null = null, charging: import("./charging.ts").Charging | null = null, road: import("./road.ts").RoadNews | null = null, roadNews: import("./road-events.ts").RoadEvent[] = [], buses: import("./buses.ts").Buses | null = null, things: import("./street-things.ts").StreetThings | null = null, busInfo: ReturnType<typeof import("./bus-card.ts").busCard> | null = null, /** A bus that the view stays with, until someone moves the map. */ riding = false;
   /** The spot of the person with the phone, and whether the view stays there and turns with them. */
   let mark: HereMark | null = null, follows = false;
@@ -211,7 +213,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   // Streams and lakes change the ground that everything stands on, so they are read along with it. Without them, the plain blue shapes stay.
   const waterHere = place.water ? Promise.all([get<import("./water.ts").WaterFile>("water.json"), import("./water.ts")]).then(([file, code]) => ({ file, code })).catch(() => null) : null;
   // The counts say how many cars the city starts with. Without them, cars are spread evenly.
-  const countsHere = place.traffic ? Promise.all([get<import("./flows.ts").TrafficFile>("traffic.json"), import("./flows.ts")]).then(([file, code]) => ({ file, code })).catch(() => null) : null;
+  const countsHere = place.traffic ? Promise.all([get<import("./flows.ts").TrafficFile>("traffic.json"), import("./flows.ts")]).then(([file, code]) => ({ file, code, find: code.streetFinder(file) })).catch(() => null) : null;
   const available = streamBuildings === false ? undefined : place.squares;
   const plan = available?.stream && !validPlan(available) ? undefined : available, within = `squares/${plan?.made}`;
   if (requireSquares && !plan?.stream) throw new Error(`${id} does not have a streamed map.`);
@@ -311,7 +313,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   const from = (a: [number, number]): [number, number] => { const [x, y] = flatten(place.center)(a); return [x / 2, y / 2]; }, { near, mid } = place.photoSpots ?? {};
   const taken = { ...(near && { near: from(near) }), ...(mid && { mid: from(mid) }) }, looked = [near, mid, place.view?.at, place.walk?.at].flatMap((a) => (a ? [from(a)] : [])).map(([x, y]): [number, number] => [x, -y]);
   const counts = await countsHere;
-  const extras = { base: files, photos: place.photos, spots: taken, ...(place.photoSpots && looked.length && { focus: looked }), left: drivesLeft(place.id), ...(place.merry && { christmas: place.center }), first: Boolean(plan), stream: streaming, scenery: streaming ? sceneryPlan(plan?.scenery, Boolean(place.photos)) : undefined, sharp: place.ground, paved: Boolean(place.paving), parked: Boolean(place.parking), water: await waterHere, ...(counts && { flows: (routes: import("./routes.ts").Route[]) => counts.code.flowsOf(counts.file, routes) }) };
+  const extras = { base: files, photos: place.photos, spots: taken, ...(place.photoSpots && looked.length && { focus: looked }), left: drivesLeft(place.id), ...(place.merry && { christmas: place.center }), first: Boolean(plan), stream: streaming, scenery: streaming ? sceneryPlan(plan?.scenery, Boolean(place.photos)) : undefined, sharp: place.ground, paved: Boolean(place.paving), parked: Boolean(place.parking), water: await waterHere, ...(counts && { flows: (routes: import("./routes.ts").Route[]) => counts.code.flowsOf(counts.file, routes, counts.find) }) };
   const city = await buildCity(data, STYLES[place.style] ?? STYLES.city, extras, breath).catch((error) => {
     disposeRenderer(); throw error;
   });
@@ -324,7 +326,12 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     if (heldVersion !== mapVersion) { mapVersion = heldVersion; mapSolids = Array.from(held.values()).flatMap(residentWalls); }
     return mapSolids;
   };
-  const flat = flatten(place.center), here: Rows[] = [], solidIn = (rows: Rows, all = false) => solidsOf({ ...data, ...listed(rows) }, city.ground, all);
+  const flat = flatten(place.center);
+  /** From latitude and longitude to meters east and south of the middle of the map. */
+  const spotOf = (at: [lat: number, lon: number]): [x: number, z: number] => { const [x, y] = flat(at); return [x / 2, -y / 2]; };
+  /** The way back. */
+  const latLon = (x: number, z: number): [lat: number, lon: number] => [place.center[0] - z / 111320, place.center[1] + x / (111320 * Math.cos((place.center[0] * Math.PI) / 180))];
+  const here: Rows[] = [], solidIn = (rows: Rows, all = false) => solidsOf({ ...data, ...listed(rows) }, city.ground, all);
   const blocks = blocksOf(place.landmarks, flat), known: Solid[] = [...blocks];
   let counted = 0, every: Solid[] | null = null;
   /** What can be tapped so far. Worked out when someone taps. */
@@ -404,10 +411,12 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   const idUnder = (e: { clientX: number; clientY: number }, room: number) => { const t = nameUnder(e, room); return t?.sight ?? t?.pin; };
   /** Opens the card of the bus or stop at a spot on the screen, in pixels, or closes it. */
   const chooseBus = (px: number, py: number, slack: number) => {
-    const what = buses?.under(px, py, camera, width, height, slack, Boolean(person), () => clearFor(rayAt((px / width) * 2 - 1, 1 - (py / height) * 2), everySolid())) ?? null;
+    const what = buses?.under(px, py, camera, width, height, slack, Boolean(person), () => clearAt(px, py)) ?? null;
     if (what) { if (!person) select(null); riding = "bus" in what && !follows; busInfo?.open(what); } else busInfo?.close();
     return Boolean(what);
   };
+  /** How far away the first solid thing is at a spot on the screen, in pixels. */
+  const clearAt = (px: number, py: number) => clearFor(rayAt((px / width) * 2 - 1, 1 - (py / height) * 2), everySolid());
   /** What people see through a spot on the screen, from -1 to 1 each way. */
   const rayAt = (x: number, y: number) => { const caster = new THREE.Raycaster(); caster.setFromCamera(new THREE.Vector2(x, y), camera); return caster.ray; };
   // Buildings without a map id have nothing to tell, but they still stand in front of others.
@@ -438,7 +447,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   /** Chooses the charging station at a spot on the screen, in pixels, unless a building stands in front of it. */
   const chooseCharging = (px: number, py: number, slack: number) => {
     const what = charging?.under(px, py, camera, width, height, slack);
-    if (!what || (!what.dot && clearFor(rayAt((px / width) * 2 - 1, 1 - (py / height) * 2), everySolid()) < what.far - 3)) return false;
+    if (!what || (!what.dot && clearAt(px, py) < what.far - 3)) return false;
     select(null);
     onCharging?.(charging!.choose(what.id));
     return true;
@@ -454,7 +463,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   /** Chooses the route or the junction at a spot on the screen, in pixels, while routes show, unless a building stands in front of it. */
   const chooseTrail = (px: number, py: number, slack: number) => {
     const what = trails?.under(px, py, camera, width, height, slack);
-    if (!what || (!what.sign && clearFor(rayAt((px / width) * 2 - 1, 1 - (py / height) * 2), everySolid()) < what.far - 6)) return false;
+    if (!what || (!what.sign && clearAt(px, py) < what.far - 6)) return false;
     select(null);
     onTrail?.(trails!.choose(what.id, what.way));
     return true;
@@ -479,6 +488,14 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     const field = fields?.at(p.x, p.z);
     if (fields && field) onField?.(fields.choose(field));
   };
+  /** Shows the fields in their season. Under areas they are plain like the photo, because ripe crops have colors like theirs. */
+  const dress = () => {
+    const next = laid ? null : grown;
+    if (!fields || fields.season === next) return;
+    const had = fields.chosen;
+    fields.show(next);
+    if (had && !fields.chosen) onField?.(null);
+  };
   /** While a page has areas over the city, a tap asks for the area whose color people see there, on the ground or on a house. */
   const chooseArea = (x: number, y: number) => {
     if (!overlay?.on) return false;
@@ -488,6 +505,10 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     onArea?.(area);
     return true;
   };
+  /** Everything besides buildings and the ground that a tap can choose, what counts first at the front, with how many pixels a mouse and a finger may miss it by. */
+  const small = [[chooseBus, 3, 10], [chooseRoad, 2, 8], [chooseTrail, 4, 11], [chooseCharging, 3, 9], [chooseTurbine, 4, 10], [chooseSolar, 3, 9]] as const;
+  /** Chooses an area or something small at a spot on the screen, in pixels, if there is any. */
+  const chooseSmall = (px: number, py: number, slackOf: (mouse: number, finger: number) => number) => chooseArea((px / width) * 2 - 1, 1 - (py / height) * 2) || small.some(([choose, mouse, finger]) => choose(px, py, slackOf(mouse, finger)));
   /** The side to look from: open country far below, and not much of a turn. A cliff shows its face there, and a fall its whole drop. */
   const facing = (x: number, z: number, distance: number) => {
     const at = new THREE.Vector3(x, city.ground(x, z) + 12, z), eye = new THREE.Vector3();
@@ -569,13 +590,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     if (gone()) return;
     // The card of a bus closes, and the view no longer stays with it.
     if (b) busInfo?.close();
-    if (fields?.chosen) { fields.choose(null); onField?.(null); }
-    if (turbines?.chosen) { turbines.choose(null); onTurbine?.(null); }
-    if (solar?.chosen) { solar.choose(null); onSolar?.(null); }
-    if (streets?.chosen) { streets.choose(null); onStreet?.(null); }
-    if (trails?.chosen) { trails.choose(null); onTrail?.(null); }
-    if (charging?.chosen) { charging.choose(null); onCharging?.(null); }
-    if (road?.chosen) { road.choose(null); onRoad?.(null); }
+    for (const [layer, tell] of [[fields, onField], [turbines, onTurbine], [solar, onSolar], [streets, onStreet], [trails, onTrail], [charging, onCharging], [road, onRoad], [overlay, onArea]] as const) if (layer && layer.chosen !== null) { layer.choose(null); tell?.(null); }
     wanted = b;
     wantedTapped = tapped;
     const named = b ? tags.find((t) => t.sight === b) ?? null : null;
@@ -632,6 +647,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     } else onPick?.(null, { tapped });
     wake();
   };
+  /** Lets go of whatever has a card right now, on the way to something else. */
+  const letGo = () => { busInfo?.close(); select(null); };
   /** What a click on something does: a stop of the tour can start a flight there, and anything else opens its page. */
   const choose = (id: string | null) => { const stop = id && marks.find((m) => m.id === id || m.also?.includes(id)); if (!stop || !onStop?.(stop)) select(id, !person && !follows, true); };
   let marks: Landmark[] = [], seenMarks = new Set<string>(), aimed: string | null = null;
@@ -855,16 +872,15 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     // A parked view may have missed a change in daylight or weather.
     const settle = still || (person && dt === 0) ? 1 : Math.min(1, dt * 2.6);
     city.settle(settle);
-    if (fields) {
-      // While roaming, the spot is where the eye is. On the map it is a little in front of the middle, where people see the most.
-      const roams = Boolean(person || vehicle?.frame), eye = camera.position, k = roams ? 1 : 0.35 * Math.min(1, 260 / Math.max(1, cam.distance));
-      if (fields.step(still ? 0 : dt, look.x + (eye.x - look.x) * k, look.z + (eye.z - look.z) * k, roams ? Math.max(0, eye.y - city.ground(eye.x, eye.z)) : cam.distance)) wake();
-    }
+    // While roaming, the spot is where the eye is. On the map it is a little in front of the middle, where people see the most, less so from farther than `full` meters.
+    const roams = Boolean(person || vehicle?.frame), eye = camera.position, away = roams ? Math.max(0, eye.y - city.ground(eye.x, eye.z)) : cam.distance;
+    const spotNear = (share: number, full: number) => { const k = roams ? 1 : share * Math.min(1, full / Math.max(1, cam.distance)); return [look.x + (eye.x - look.x) * k, look.z + (eye.z - look.z) * k] as const; };
+    if (fields?.step(still ? 0 : dt, ...spotNear(0.35, 260), away)) wake();
     turbines?.step(still ? 0 : dt);
-    if (things) { const roams = Boolean(person || vehicle?.frame), eye = camera.position, k = roams ? 1 : 0.3 * Math.min(1, 300 / Math.max(1, cam.distance)); things.step(look.x + (eye.x - look.x) * k, look.z + (eye.z - look.z) * k, roams ? Math.max(0, eye.y - city.ground(eye.x, eye.z)) : cam.distance, camera, height); }
+    things?.step(...spotNear(0.3, 300), away, camera, height);
     solar?.step(still ? 0 : dt, camera.position);
     overlay?.step(still ? 0 : dt);
-    trails?.step(still ? 0 : dt, cam.distance, Boolean(person || vehicle?.frame));
+    trails?.step(still ? 0 : dt, cam.distance, roams);
     road?.step(dt, camera.position, Boolean(person || vehicle));
     charging?.step(still ? 0 : dt, camera.position);
     if (buses) {
@@ -1161,16 +1177,10 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       view.style.cursor = "grab";
       // A drag never counts as a tap.
       if (walked > 8 || fingers.size || e.button) return;
-      const name = idUnder(e, e.pointerType === "mouse" ? 2 : 9);
+      const slackOf = (mouse: number, finger: number) => (e.pointerType === "mouse" ? mouse : finger), name = idUnder(e, slackOf(2, 9));
       if (name) { busInfo?.close(); return choose(name); }
       const r = view.getBoundingClientRect();
-      if (chooseArea(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2)) return;
-      if (chooseBus(e.clientX - r.left, e.clientY - r.top, e.pointerType === "mouse" ? 3 : 10)) return;
-      if (chooseTrail(e.clientX - r.left, e.clientY - r.top, e.pointerType === "mouse" ? 4 : 11)) return;
-      if (chooseRoad(e.clientX - r.left, e.clientY - r.top, e.pointerType === "mouse" ? 2 : 8)) return;
-      if (chooseCharging(e.clientX - r.left, e.clientY - r.top, e.pointerType === "mouse" ? 3 : 9)) return;
-      if (chooseTurbine(e.clientX - r.left, e.clientY - r.top, e.pointerType === "mouse" ? 4 : 10)) return;
-      if (chooseSolar(e.clientX - r.left, e.clientY - r.top, e.pointerType === "mouse" ? 3 : 9)) return;
+      if (chooseSmall(e.clientX - r.left, e.clientY - r.top, slackOf)) return;
       const ray = new THREE.Raycaster();
       ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), camera);
       const first = pick(ray.ray, solids()), hit = first?.id ?? null;
@@ -1180,7 +1190,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
         if (k > 0 && k < 6000 && next.owner(x, z)) { Object.assign(goal, { x, z }); return nudge(); }
       }
       choose(hit);
-      if (!first) chooseGround(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2, e.pointerType === "mouse" ? 3 : 9);
+      if (!first) chooseGround(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2, slackOf(3, 9));
     },
     pointercancel: (e: PointerEvent) => lift(e),
     contextmenu: (e: Event) => e.preventDefault(),
@@ -1305,13 +1315,14 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   // The fields, the wind turbines, the lamps and signs, the solar plants, the routes, the charging stations and the buses come after the first view, only where a place has them.
   if (place.fields) void Promise.all([get<import("./fields.ts").FieldFile | null>("fields.json", null), import("./fields.ts")]).then(([file, { fieldsOf }]) => {
     if (!file || gone()) return;
-    fields = fieldsOf({ file, ground: city.surface, hills: data.hills, scene: city.scene, small: city.closeUp.small, defines: city.skin.defines, uniforms: city.skin.uniforms, season, wake });
+    fields = fieldsOf({ file, ground: city.surface, hills: data.hills, scene: city.scene, small: city.closeUp.small, defines: city.skin.defines, uniforms: city.skin.uniforms, season: grown, wake });
+    dress();
     wake();
     onLayer?.("fields");
   }, () => {});
   if (place.turbines) void Promise.all([get<import("./turbines.ts").TurbineFile | null>("turbines.json", null), import("./turbines.ts")]).then(([file, { turbinesOf }]) => {
     if (!file || gone()) return;
-    turbines = turbinesOf({ file, ground: city.ground, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, scale: city.scale, dense: () => renderer.getPixelRatio(), spot: (at) => { const [x, y] = flat(at); return [x / 2, -y / 2]; }, still, wake });
+    turbines = turbinesOf({ file, ground: city.ground, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, scale: city.scale, dense: () => renderer.getPixelRatio(), spot: spotOf, still, wake });
     turbines.blow(effectsOf(weather).wind);
     wake();
     onLayer?.("turbines");
@@ -1329,20 +1340,20 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       city.closeUp.sections(-1, file.halls, 0);
       if (!streaming) { here.push({ b: [], p: file.halls, t: [] }); every = null; }
     }
-    solar = solarOf({ file, ground: city.ground, scene: city.scene, defines: city.skin.defines, uniforms: city.skin.uniforms, dense: () => renderer.getPixelRatio(), spot: (at) => { const [x, y] = flat(at); return [x / 2, -y / 2]; }, still, wake });
+    solar = solarOf({ file, ground: city.ground, scene: city.scene, defines: city.skin.defines, uniforms: city.skin.uniforms, dense: () => renderer.getPixelRatio(), spot: spotOf, still, wake });
     wake();
     onLayer?.("solar");
   }, () => {});
-  if (counts) void import("./counted.ts").then(({ countedOf }) => { if (!gone()) streets = countedOf({ file: counts.file, ground: city.ground, scene: city.scene }); }, () => {});
+  if (counts) void import("./counted.ts").then(({ countedOf }) => { if (!gone()) streets = countedOf({ file: counts.file, find: counts.find, ground: city.ground, scene: city.scene }); }, () => {});
   if (place.trails) void Promise.all([get<import("./trails.ts").TrailFile | null>("trails.json", null), import("./trails.ts")]).then(([file, { trailsOf }]) => {
     if (!file || gone()) return;
-    trails = trailsOf({ file, ground: city.surface, decks: data.decks ?? [], scene: city.scene, uniforms: city.skin.uniforms, scale: city.scale, dense: () => renderer.getPixelRatio(), spot: (at) => { const [x, y] = flat(at); return [x / 2, -y / 2]; }, from: (x, z) => [place.center[0] - z / 111320, place.center[1] + x / (111320 * Math.cos((place.center[0] * Math.PI) / 180))], still, wake });
+    trails = trailsOf({ file, ground: city.surface, decks: data.decks ?? [], scene: city.scene, uniforms: city.skin.uniforms, scale: city.scale, dense: () => renderer.getPixelRatio(), spot: spotOf, from: latLon, still, wake });
     wake();
     onLayer?.("trails");
   }, () => {});
   if (place.charging) void Promise.all([get<import("./charging.ts").ChargingFile | null>("charging.json", null), import("./charging.ts")]).then(([file, { chargingOf }]) => {
     if (!file || gone()) return;
-    charging = chargingOf({ file, ground: city.surface, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, dense: () => renderer.getPixelRatio(), spot: (at) => { const [x, y] = flat(at); return [x / 2, -y / 2]; }, still, wake });
+    charging = chargingOf({ file, ground: city.surface, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, dense: () => renderer.getPixelRatio(), spot: spotOf, still, wake });
     wake();
     onLayer?.("charging");
   }, () => {});
@@ -1415,7 +1426,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       wake();
     },
     /** How far the ground right at a spot lies over the ground around it, in meters. With this in `lift`, `setCamera` looks at small things there. */
-    knoll(at: [number, number]) { const [x, y] = flat(at); return groundAt(x / 2, -y / 2) - level(x / 2, -y / 2, park ? 0 : 1); },
+    knoll(at: [number, number]) { const [x, z] = spotOf(at); return groundAt(x, z) - level(x, z, park ? 0 : 1); },
     /** Where the view is and where it is going, so the map of the next city can go on from there. */
     gaze: () => { const to = ({ angle, rise, distance, x, z }: typeof goal) => ({ angle, rise, distance, at: [place.center[0] - z / 111320, place.center[1] + x / (111320 * Math.cos((place.center[0] * Math.PI) / 180))] as [number, number] }); return { cam: to(cam), goal: to(goal), lift: aloft }; },
     /** Goes on from the view of another map, without a jump. */
@@ -1431,14 +1442,14 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     joined: () => next?.settled() ?? true,
     /** Moves the view to a latitude and longitude, from this many meters away. */
     goTo(at: [lat: number, lon: number], distance = 800) { riding = false; const [x, y] = flat(at); Object.assign(goal, { x: x / 2, z: -y / 2, distance }); nudge(); },
-    /** Highlights a building, or a peak or waterfall with a page, by its map id and moves to it. */
-    select: (building: string | null) => select(building, true),
+    /** Highlights a building, or a peak or waterfall with a page, by its map id and moves to it. With null, whatever is chosen is let go. */
+    select: (building: string | null) => (building === null ? letGo() : select(building, true)),
     /** Chooses whatever is at a spot on the screen, from -1 to 1 each way, while someone walks. It leaves them where they are. */
     tap(x: number, y: number) {
       const px = ((x + 1) / 2) * width, py = ((1 - y) / 2) * height, r = box.getBoundingClientRect();
       const name = idUnder({ clientX: r.left + px, clientY: r.top + py }, 6);
       if (name) return choose(name);
-      if (chooseArea(x, y) || chooseBus(px, py, 6) || chooseRoad(px, py, 6) || chooseTrail(px, py, 6) || chooseCharging(px, py, 6) || chooseTurbine(px, py, 6) || chooseSolar(px, py, 6)) return;
+      if (chooseSmall(px, py, () => 6)) return;
       const hit = under(x, y);
       choose(hit);
       if (!hit) chooseGround(x, y, 6);
@@ -1464,7 +1475,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     here(spot: Here | null, follow = false) {
       if (gone()) return;
       if (!spot) { mark?.remove(); mark = null; }
-      else (mark ??= hereOf({ ground: groundAt, scene: city.scene, spot: (at) => { const [x, y] = flat(at); return [x / 2, -y / 2]; }, dense: () => renderer.getPixelRatio(), still })).set(spot);
+      else (mark ??= hereOf({ ground: groundAt, scene: city.scene, spot: spotOf, dense: () => renderer.getPixelRatio(), still })).set(spot);
       follows = follow && Boolean(mark);
       if (follows) riding = false;
       wake();
@@ -1532,29 +1543,29 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     needsHelp(show: boolean) { city.setHelp(show); next?.setHelp(show); wake(); },
     /** Moves the sun, or brings out the moon and the city's lights. Places open in the afternoon. */
     time(t: Time) { city.setTime(t); next?.setTime(t); wake(); },
-    /** Shows the fields in spring or in summer, or with null only the photo of the ground. It gives what grows on the map and the season, or null where there are no fields. */
-    fields(next?: import("./fields.ts").Season | null) { if (!fields) return null; if (next !== undefined) { const had = fields.chosen; fields.show(next); if (had && !fields.chosen) onField?.(null); } return { ...fields.crops(), season: fields.season, status: fields.status(), at: (at: [lat: number, lon: number]) => { const [x, y] = flat(at), f = fields!.at(x / 2, -y / 2); return f && fields!.facts(f); } }; },
+    /** Shows the fields in spring or in summer, or with null only the photo of the ground. It gives what grows on the map and the season that shows, or null where there are no fields. */
+    fields(next?: import("./fields.ts").Season | null) { if (!fields) return null; if (next !== undefined) { grown = next; dress(); } return { ...fields.crops(), season: fields.season, status: fields.status(), at: (at: [lat: number, lon: number]) => { const f = fields!.at(...spotOf(at)); return f && fields!.facts(f); } }; },
     /** The wind turbines, the oldest first and the planned ones last. `on` puts a dot over each one, `planned` shows the ones that aren't built yet, and `choose` takes a number from the register. It gives null where there are none. */
-    turbines(next: { on?: boolean; planned?: boolean; choose?: string } = {}) { if (!turbines) return null; const had = turbines.chosen; if (next.on !== undefined) turbines.show(next.on); if (next.planned !== undefined) turbines.plan(next.planned); if (had && !turbines.chosen) onTurbine?.(null); if (next.choose) { busInfo?.close(); select(null); onTurbine?.(turbines.choose(next.choose)); } return { on: turbines.on, planned: turbines.planned, /** Where they face, as a compass direction in degrees. */ facing: turbines.facing, all: turbines.all(), status: turbines.status }; },
+    turbines(next: { on?: boolean; planned?: boolean; choose?: string } = {}) { if (!turbines) return null; const had = turbines.chosen; if (next.on !== undefined) turbines.show(next.on); if (next.planned !== undefined) turbines.plan(next.planned); if (had && !turbines.chosen) onTurbine?.(null); if (next.choose) { letGo(); onTurbine?.(turbines.choose(next.choose)); } return { on: turbines.on, planned: turbines.planned, /** Where they face, as a compass direction in degrees. */ facing: turbines.facing, all: turbines.all(), status: turbines.status }; },
     /** The solar plants, the oldest first and the planned ones last. `on` makes them stand out, `planned` shows the ones that aren't built yet, and `choose` takes a number from the register. It gives null where there are none. */
-    solar(next: { on?: boolean; planned?: boolean; choose?: string } = {}) { if (!solar) return null; const had = solar.chosen; if (next.on !== undefined) solar.show(next.on); if (next.planned !== undefined) solar.plan(next.planned); if (had && !solar.chosen) onSolar?.(null); if (next.choose) { busInfo?.close(); select(null); onSolar?.(solar.choose(next.choose)); } return { on: solar.on, planned: solar.planned, all: solar.all(), status: solar.status }; },
+    solar(next: { on?: boolean; planned?: boolean; choose?: string } = {}) { if (!solar) return null; const had = solar.chosen; if (next.on !== undefined) solar.show(next.on); if (next.planned !== undefined) solar.plan(next.planned); if (had && !solar.chosen) onSolar?.(null); if (next.choose) { letGo(); onSolar?.(solar.choose(next.choose)); } return { on: solar.on, planned: solar.planned, all: solar.all(), status: solar.status }; },
     /** Lays areas over the whole city, for what holds for an area and not for one building, or takes them off with null. A tap then goes to `onArea`. `choose` puts a white frame around one, by its place in the list. */
     async areas(next: { list?: import("./overlay.ts").Area[] | null; choose?: number | null }) {
-      if (next.list) laid = next.list; else if (next.list === null) laid = null;
+      if (next.list !== undefined) { laid = next.list; dress(); }
       if (!overlay) {
         if (!laid) return;
         const { overlayOf } = await import("./overlay.ts");
         if (gone() || !laid) return;
-        overlay ??= overlayOf({ ground: city.ground, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, spot: (at) => { const [x, y] = flat(at); return [x / 2, -y / 2]; }, still, wake });
+        overlay ??= overlayOf({ ground: city.ground, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, spot: spotOf, still, wake });
         overlay.show(laid);
       } else if (next.list !== undefined) overlay.show(next.list);
       if (next.choose !== undefined) overlay.choose(next.choose);
     },
     areaStatus: () => overlay?.status() ?? null,
     /** The routes for cycling and walking. `show` lays the ones of a kind on the ground, or none with null, and `choose` takes the id of a route or the number of a junction, or null to let it go. It gives null where there are none. */
-    trails(next: { show?: import("./trails.ts").TrailKind | null; choose?: string | null } = {}) { if (!trails) return null; const had = trails.chosen; if (next.show !== undefined) trails.show(next.show); if (next.choose === null) trails.choose(null); if (had && !trails.chosen) onTrail?.(null); if (next.choose) { busInfo?.close(); select(null); onTrail?.(trails.choose(next.choose)); } return { on: trails.on, chosen: trails.chosen, ...trails.all(), status: trails.status }; },
+    trails(next: { show?: import("./trails.ts").TrailKind | null; choose?: string | null } = {}) { if (!trails) return null; const had = trails.chosen; if (next.show !== undefined) trails.show(next.show); if (next.choose === null) trails.choose(null); if (had && !trails.chosen) onTrail?.(null); if (next.choose) { letGo(); onTrail?.(trails.choose(next.choose)); } return { on: trails.on, chosen: trails.chosen, ...trails.all(), status: trails.status }; },
     /** The charging stations. `on` puts a dot over each one, `states` is what each charging point last said, by its number, or null without live data, and `choose` takes the id of a station. It gives null where there are none. */
-    charging(next: { on?: boolean; states?: ReadonlyMap<string, import("./charging.ts").PointState> | null; choose?: string } = {}) { if (!charging) return null; const had = charging.chosen; if (next.on !== undefined) charging.show(next.on); if (next.states !== undefined) charging.hear(next.states); if (had && !charging.chosen) onCharging?.(null); if (next.choose) { busInfo?.close(); select(null); onCharging?.(charging.choose(next.choose)); } return { on: charging.on, chosen: charging.chosen, all: charging.all(), status: charging.status }; },
+    charging(next: { on?: boolean; states?: ReadonlyMap<string, import("./charging.ts").PointState> | null; choose?: string } = {}) { if (!charging) return null; const had = charging.chosen; if (next.on !== undefined) charging.show(next.on); if (next.states !== undefined) charging.hear(next.states); if (had && !charging.chosen) onCharging?.(null); if (next.choose) { letGo(); onCharging?.(charging.choose(next.choose)); } return { on: charging.on, chosen: charging.chosen, all: charging.all(), status: charging.status }; },
     /** Shows roadworks, closed lanes and jams on the motorways, as they are right now, in place of those from before. Cars slow down and change lanes there. `choose` marks one of them. Give an empty list to take all away. It gives those that are on this map. */
     async road(next: { events?: import("./road-events.ts").RoadEvent[]; choose?: string } = {}) {
       if (next.events) roadNews = next.events;
@@ -1562,13 +1573,13 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
         const { roadOf } = await import("./road.ts");
         // Newer events may have come while this was loading.
         if (gone() || roadNews !== next.events) return road?.all() ?? [];
-        road ??= roadOf({ routes: city.routes, ground: city.surface, scene: city.scene, skin: city.skin, scale: city.scale, dense: () => renderer.getPixelRatio(), spot: (at) => { const [x, y] = flat(at); return [x / 2, y / 2]; }, still, wake, rest: breath });
+        road ??= roadOf({ routes: city.routes, ground: city.surface, scene: city.scene, skin: city.skin, scale: city.scale, dense: () => renderer.getPixelRatio(), spot: from, from: latLon, still, wake, rest: breath });
         const had = road.chosen, told = road.tell(next.events);
         city.heed(road.parts());
         if (had && !road.chosen) onRoad?.(null);
         await told;
       }
-      if (next.choose && road && !gone()) { busInfo?.close(); select(null); onRoad?.(road.choose(next.choose)); }
+      if (next.choose && road && !gone()) { letGo(); onRoad?.(road.choose(next.choose)); }
       return road?.all() ?? [];
     },
     /** Shows the ways of these bus lines on the map, by their number, of all lines with true, or none with false. It gives false where there are no buses. */

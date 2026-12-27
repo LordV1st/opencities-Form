@@ -64,7 +64,7 @@ test("a tap finds the counted street beside it, and marks all of its stretch", (
   const scene = new THREE.Scene(), counted = countedOf({ file: file(), ground: () => 7, scene });
   assert.equal(counted.at(-500, 4, 6), 0); assert.equal(counted.at(-500, 20, 6), null); assert.equal(counted.at(2, -900, 6), null, "nobody counted there");
   assert.deepEqual(counted.choose(0), { day: file().counts[0].day, year: 2021, road: "L 1", name: "Main Street", url: "https://example.org/counts" });
-  assert.equal(scene.children.length, 1); assert.ok(counted.chosen);
+  assert.equal(scene.children.length, 1); assert.equal(counted.chosen, 0);
   const xyz = scene.children[0].geometry.getAttribute("position"); for (let i = 0; i < xyz.count; i++) { assert.ok(xyz.getX(i) <= 0.01 && Math.abs(xyz.getZ(i)) <= 5.01); near(xyz.getY(i), 7.35, 1e-4, "height"); }
   assert.equal(counted.choose(1).url, "https://example.org/report"); assert.equal(scene.children.length, 1);
   assert.equal(counted.choose(null), null); assert.equal(scene.children.length, 0);
