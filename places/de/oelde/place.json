@@ -302,6 +302,12 @@
       "license": "CC-BY-4.0",
       "url": "https://mobidata-bw.de/dataset/e-ladesaulen",
       "used": "Charging stations: numbers of the charging points, and stations that are missing in the register"
+    },
+    {
+      "name": "Die Autobahn GmbH des Bundes, Die Autobahn App",
+      "license": "GeoNutzV",
+      "url": "https://mobilithek.info/offers/573189053963235328",
+      "used": "Roadworks, closures and jams on the A2, live on the page that the town has of its own"
     }
   ],
   "pits": [

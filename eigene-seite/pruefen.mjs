@@ -87,7 +87,7 @@ if (what === "laden") {
   answer = { at: 0, now, next: 1, keep: 600, failed: true, data: null };
   await until("Without an answer, the card doesn't say so", () => /keine aktuellen Daten/.test(document.querySelector("#page").innerText) && !/belegt/.test(document.querySelector("#page").innerText));
   await shot("ohne-daten");
-  await theme("Wind");
+  await theme("Windräder");
   await wait(1500);
   const many = asked.length;
   expect(await page.evaluate(() => { const c = window.oelde.charging(); return !c.on && !c.chosen && /^Wind/.test(document.querySelector("#title").textContent); }), "The charging stations stay when the wind turbines take their place");
@@ -451,6 +451,25 @@ if (what !== "quer") {
   await shot("wanderweg");
   await press("#chips .on button + button");
   expect(await page.evaluate(() => window.oelde.trails().on === null && !document.querySelector("#sheet.card:not([hidden])")), "The routes stay on the ground after their theme is off");
+  // The A2 with made-up messages, because mostly nothing is reported so close to Oelde.
+  if (await page.evaluate(() => Boolean(document.querySelector("#about-a2")))) {
+    await page.route("**/live/a2", (r) => r.fulfill({ json: { at: Date.now(), now: Date.now(), next: 300, keep: 900, failed: false, data: [
+      { id: "jam", kind: "jam", from: "Herzebrock-Clarholz", to: "Oelde", toward: "Dortmund", long: 2400, since: "2026-12-27T17:41", delay: 14, still: true, line: [[51.82225, 8.182], [51.82043, 8.17568], [51.81866, 8.16931], [51.81685, 8.16298], [51.81516, 8.15657], [51.81358, 8.15008]] },
+      { id: "works", kind: "works", from: "Beckum", to: "Oelde", toward: "Hannover", long: 1600, until: "2027-01-29T20:00", limit: 80, lanes: [true, true, false], free: 2, why: "Fahrbahnerneuerung", line: [[51.80562, 8.12517], [51.80697, 8.13178], [51.80916, 8.13777], [51.81157, 8.14355], [51.81224, 8.14561]] },
+      ...["Hamm", "Rhynern", "Herford", "Bad Oeynhausen", "Porta Westfalica"].map((from, i) => ({ id: `far-${i}`, kind: "works", from, to: "Bielefeld", toward: "Hannover", long: 900, until: "2027-03-01T20:00", lanes: [true, true, true], free: 3, at: [51.7, 7.9] })),
+    ] } }));
+    await theme("Autobahn A2");
+    await page.waitForFunction(() => document.querySelectorAll("#page .items button").length === 2, null, { timeout: 60_000 }).catch(() => wrong.push("The made-up messages on the A2 aren't in its theme"));
+    await wait(1500);
+    await shot("a2");
+    expect(await page.locator("#page .items li").count() === 8, "The theme of the A2 doesn't list what is farther away");
+    await press("#page .items button");
+    await wait(8000);
+    await shot("a2-stau");
+    expect(/^Stau, 14 Minuten/.test(await page.textContent("#title")), "The view of a jam does not open its card");
+    await press("#chips .on button + button");
+    await page.waitForFunction(async () => !document.querySelector("#sheet.card:not([hidden])") && !(await window.oelde.road()).length, null, { timeout: 15_000 }).catch(() => wrong.push("The messages of the A2 stay after its theme is off"));
+  }
   // One theme takes the place of the other, and a turbine opens its card.
   await theme("Felder");
   expect(await page.locator("#page .legend li").count() > 5, "The theme of the fields lists no crops");

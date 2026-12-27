@@ -2,6 +2,7 @@
 //   node eigene-seite/bauen.mjs            a draft, with gaps marked where the operator's details are missing
 //   node eigene-seite/bauen.mjs --fertig   for the public page. It stops when a detail is missing
 //   node eigene-seite/bauen.mjs --ausblick a preview that also lists the themes that are still being made
+//   node eigene-seite/bauen.mjs --ohne=a2  leaves out live data and the theme of the same name. Goes together with the others
 // Run `npm run prepare-data -w site` first, whenever something in places/de/oelde changed.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -14,6 +15,8 @@ import { closed, correct, moved, renamed } from "./korrigieren.mjs";
 import { SOURCES } from "./live/quellen.js";
 
 const here = dirname(fileURLToPath(import.meta.url)), root = join(here, ".."), made = join(root, ".cache/eigene-seite"), out = join(made, "oelde"), final = process.argv.includes("--fertig");
+/** What this page does without, by the names in live/quellen.js. */
+const without = process.argv.flatMap((a) => (a.startsWith("--ohne=") ? a.slice(7).split(",") : [])), live = Object.entries(SOURCES).filter(([id]) => !without.includes(id)).map(([, source]) => source);
 const PLACE = "places/de/oelde", from = join(root, "site/public", PLACE), to = join(out, PLACE), source = join(root, PLACE);
 const read = (f) => readFileSync(f, "utf8"), json = (f) => JSON.parse(read(f)), page = (name) => read(join(here, "seite", name));
 const safe = (text) => String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -54,12 +57,12 @@ const names = Object.fromEntries([...new Set([...Object.keys(edits.buildings), .
 // The viewer and the page, in files that are named after what is in them.
 const { metafile } = await build({
   entryPoints: { karte: join(here, "seite/karte.js") }, bundle: true, splitting: true, minify: true, format: "esm", target: "es2022", metafile: true, logLevel: "warning",
-  define: { KARTE: JSON.stringify({ id: place.id, center: place.center, reach: place.reach }), AUSBLICK: String(process.argv.includes("--ausblick")) },
+  define: { KARTE: JSON.stringify({ id: place.id, center: place.center, reach: place.reach }), AUSBLICK: String(process.argv.includes("--ausblick")), OHNE: JSON.stringify(without) },
   outdir: out, entryNames: "app/[name]-[hash]", chunkNames: "app/[name]-[hash]", absWorkingDir: root,
   plugins: [{ name: "oelde", setup(b) { b.onResolve({ filter: /^oelde:namen$/ }, (a) => ({ path: a.path, namespace: "oelde" })); b.onLoad({ filter: /.*/, namespace: "oelde" }, () => ({ contents: JSON.stringify(names), loader: "json" })); } }],
 });
 // The part that runs at Cloudflare, only for the live data. Requests for plain files are free without limit, so it must never run for them.
-await build({ entryPoints: [join(here, "live/worker.js")], bundle: true, format: "esm", target: "es2022", logLevel: "warning", outfile: join(out, "_worker.js"), absWorkingDir: root });
+await build({ entryPoints: [join(here, "live/worker.js")], bundle: true, format: "esm", target: "es2022", logLevel: "warning", define: { OHNE: JSON.stringify(without) }, outfile: join(out, "_worker.js"), absWorkingDir: root });
 writeFileSync(join(out, "_routes.json"), JSON.stringify({ version: 1, include: ["/live/*"], exclude: [] }));
 const outputs = Object.entries(metafile.outputs), short = (f) => relative(out, join(root, f)), [entry, { imports }] = outputs.find(([, o]) => o.entryPoint?.endsWith("karte.js"));
 const styled = (name) => { const text = page(`${name}.css`), file = `app/${name}-${createHash("sha256").update(text).digest("hex").slice(0, 8)}.css`; writeFileSync(join(out, file), text); return file; };
@@ -106,11 +109,12 @@ const USED = {
   "Radverkehrsnetz NRW": [`Radverkehrsnetz NRW, abgerufen am ${dated(json(join(from, "trails.json")).read)}`, "Beschilderte Radwege, vier Themenrouten und die Knotenpunkte mit ihren Entfernungen. Auf die Straßen und Wege aus OpenStreetMap gelegt"],
   "TFIS": ["Geobasis NRW, Touristik- und Freizeitinformationen (TFIS)", "Verlauf der Fernwanderwege X2, X3, X22 und X23, auf die Straßen und Wege aus OpenStreetMap gelegt"],
   "Ladesäulenregister": [`Bundesnetzagentur, Ladesäulenregister, Stand ${dated(charging.edition)}`, "Ladesäulen mit Standort, Leistung, Steckern und Beginn. Der Platz einzelner Säulen ist nach dem Luftbild berichtigt oder geschätzt, ihr Aussehen ist typisch"],
+  "Autobahn GmbH": ["Die Autobahn GmbH des Bundes, Daten der Autobahn App", "Baustellen, Sperrungen und Staus auf der A2, etwa alle 5 Minuten neu, auf die Umgebung von Oelde gekürzt und vereinfacht. Baken und Schilder sind typisch aufgestellt, nicht vermessen"],
   "MobiData BW": ["MobiData BW, OCPDB, mit Daten von Eco-Movement und EnBW", "Live-Status der Ladesäulen, auf Oelde zugeschnitten"],
   "DELFI": ["DELFI e. V., Fahrpläne über gtfs.de", "Buslinien, Haltestellen und Zeiten sowie die Zeiten der Züge, auf Oelde zugeschnitten"],
 };
-const LICENSES = { "ODbL-1.0": link("https://opendatacommons.org/licenses/odbl/1-0/", "ODbL 1.0"), "Datenlizenz Deutschland Namensnennung 2.0": link("https://www.govdata.de/dl-de/by-2-0", "Datenlizenz Deutschland Namensnennung 2.0"), "Datenlizenz Deutschland Zero 2.0": link("https://www.govdata.de/dl-de/zero-2-0", "Datenlizenz Deutschland Zero 2.0"), "CC-BY-4.0": link("https://creativecommons.org/licenses/by/4.0/deed.de", "CC BY 4.0"), "Various open licenses": "verschiedene offene Lizenzen" };
-const sources = place.sources.map((s) => {
+const LICENSES = { "ODbL-1.0": link("https://opendatacommons.org/licenses/odbl/1-0/", "ODbL 1.0"), "Datenlizenz Deutschland Namensnennung 2.0": link("https://www.govdata.de/dl-de/by-2-0", "Datenlizenz Deutschland Namensnennung 2.0"), "Datenlizenz Deutschland Zero 2.0": link("https://www.govdata.de/dl-de/zero-2-0", "Datenlizenz Deutschland Zero 2.0"), "CC-BY-4.0": link("https://creativecommons.org/licenses/by/4.0/deed.de", "CC BY 4.0"), "GeoNutzV": link("https://www.gesetze-im-internet.de/geonutzv/", "GeoNutzV, laut Eintrag in der Mobilithek"), "Various open licenses": "verschiedene offene Lizenzen" };
+const sources = place.sources.filter((s) => !without.includes("a2") || !s.name.includes("Autobahn GmbH")).map((s) => {
   const [, text] = Object.entries(USED).find(([key]) => s.name.includes(key)) ?? fail(`Describe this source in USED: ${s.name}`);
   return `<li>${link(s.url, text[0])}: ${text[1]}. Lizenz: ${LICENSES[s.license] ?? fail(`Describe this license in LICENSES: ${s.license}`)}</li>`;
 });
@@ -124,7 +128,7 @@ const buildings = Object.values(edits.buildings).filter((b) => b.shapeSources?.l
 });
 
 // Who the live data comes from, and how often it is asked for. The words stand with each source in live/.
-const live = Object.values(SOURCES).map(({ about, every }) => `<li>${about}. Abruf etwa ${every === 60 ? "jede Minute" : `alle ${every / 60} Minuten`}.</li>`).join("\n");
+const asks = live.map(({ about, every }) => `<li>${about}. Abruf etwa ${every === 60 ? "jede Minute" : `alle ${every / 60} Minuten`}.</li>`).join("\n");
 
 const fill = {
   NAME: need("name", "Name des Betreibers"), STRASSE: need("strasse", "Straße und Hausnummer"), ORT: need("ort", "Postleitzahl und Ort"), EMAIL: mail(),
@@ -135,7 +139,7 @@ const fill = {
   GRUNDLAGE: LAW[who.betreiberart] ?? "Anbieter", POSTFACH: `<p>${MAILBOX}</p>`,
   HINWEIS: KINDS[who.betreiberart] ?? need("betreiberart", "Wer die Seite betreibt: privat, Verein oder Stadt Oelde"),
   FAHRPLANTAG: day, FELDERJAHR: String(json(join(from, "fields.json")).year), WINDSTAND: asked, SOLARSTAND: dated(solar.read), ZAEHLJAHR: String(counted.year), GUTACHTEN: counted.town, LADESTAND: dated(charging.edition), LUFTBILDTAG: dated(solar.photo.flown), LATERNEN: things.lamps.length.toLocaleString("de-DE"), TYPISCH: `etwa ${(Math.round(things.usual.length / 50) * 50).toLocaleString("de-DE")}`, DINGESTAND: dated(things.read), STAND: new Intl.DateTimeFormat("de-DE", { dateStyle: "long", timeZone: "Europe/Berlin" }).format(new Date()),
-  LIVE: live, DATEN: sources.join("\n"), GEBAEUDE: buildings.join("\n"),
+  LIVE: asks, DATEN: sources.join("\n"), GEBAEUDE: buildings.join("\n"),
   MELDEN: who.email ? `<h3>Etwas stimmt nicht?</h3><p>Hinweise sind willkommen: ${mail()}</p>` : "",
   KARTE_JS: short(entry), KARTE_CSS: styled("karte"), TEXT_CSS: styled("text"),
 };
@@ -147,7 +151,8 @@ fill.TEILEN = [
 ].join("\n");
 const draft = missing.length > 0;
 fill.ENTWURF = draft ? `<p class="draft">Entwurf. Die gelb markierten Angaben fehlen noch, deshalb ist diese Seite noch nicht für die Öffentlichkeit bestimmt.</p>` : "";
-const filled = (text) => text.replace(/\{\{(\w+)\}\}/g, (_, k) => fill[k] ?? fail(`Nothing fills {{${k}}}.`));
+/** What stands between <!--nur a2--> and <!--/nur--> is only for a page with the A2. */
+const filled = (text) => text.replace(/<!--nur (\w+)-->(.*?)<!--\/nur-->/gs, (_, id, inside) => (without.includes(id) ? "" : inside)).replace(/\{\{(\w+)\}\}/g, (_, k) => fill[k] ?? fail(`Nothing fills {{${k}}}.`));
 writeFileSync(join(out, "index.html"), filled(page("index.html")));
 for (const [name, title] of [["impressum", "Impressum"], ["datenschutz", "Datenschutz"], ["quellen", "Quellen"], ["404", "Nicht gefunden"]]) {
   writeFileSync(join(out, `${name}.html`), filled(page("rahmen.html").replace("{{TITEL}}", title).replace("{{INHALT}}", () => page(`${name}.html`)).replace(name === "impressum" || name === "datenschutz" ? "" : "{{ENTWURF}}\n", "")));

@@ -75,6 +75,8 @@ export type Options = {
   onTrail?: (trail: import("./trails.ts").TrailFacts | import("./trails.ts").Junction | null) => void;
   /** Someone clicked a charging station, or null when it is no longer chosen. Only places with charging stations call it. */
   onCharging?: (station: import("./charging.ts").ChargingFacts | null) => void;
+  /** Someone clicked something that `road` shows, or null when it is no longer chosen. */
+  onRoad?: (id: string | null) => void;
   /** The season the fields open in, or null to keep the photo of the ground. */
   season?: import("./fields.ts").Season | null;
   /** Someone clicked a stop of the tour, on the map or while roaming. Giving true keeps its page closed. */
@@ -177,7 +179,7 @@ export function landingChecks(resolve: () => void) {
   };
 }
 
-async function start(el: HTMLElement, { place: id, base = "https://opencities.dev/places", label, onPick, onStop, onTileError, streamBuildings, requireSquares, camera: initialPose, onEdge, onBuses, onLayer, onField, onTurbine, onSolar, onStreet, onArea, onTrail, onCharging, season, busNote, ownCredit }: Options, life: AbortController) {
+async function start(el: HTMLElement, { place: id, base = "https://opencities.dev/places", label, onPick, onStop, onTileError, streamBuildings, requireSquares, camera: initialPose, onEdge, onBuses, onLayer, onField, onTurbine, onSolar, onStreet, onArea, onTrail, onCharging, onRoad, season, busNote, ownCredit }: Options, life: AbortController) {
   const gone = () => life.signal.aborted;
   const folder = `${base}/${id}`;
   const get = async <T>(name: string, fallback?: T, request?: RequestInit, at = folder): Promise<T> => {
@@ -187,7 +189,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   };
   /** The areas that the page wants over the city, also while their code still loads. */
   let laid: import("./overlay.ts").Area[] | null = null;
-  let fields: import("./fields.ts").Fields | null = null, turbines: import("./turbines.ts").Turbines | null = null, solar: import("./solar.ts").Solar | null = null, streets: import("./counted.ts").Counted | null = null, overlay: import("./overlay.ts").Overlay | null = null, trails: import("./trails.ts").Trails | null = null, charging: import("./charging.ts").Charging | null = null, buses: import("./buses.ts").Buses | null = null, things: import("./street-things.ts").StreetThings | null = null, busInfo: ReturnType<typeof import("./bus-card.ts").busCard> | null = null, /** A bus that the view stays with, until someone moves the map. */ riding = false;
+  let fields: import("./fields.ts").Fields | null = null, turbines: import("./turbines.ts").Turbines | null = null, solar: import("./solar.ts").Solar | null = null, streets: import("./counted.ts").Counted | null = null, overlay: import("./overlay.ts").Overlay | null = null, trails: import("./trails.ts").Trails | null = null, charging: import("./charging.ts").Charging | null = null, road: import("./road.ts").RoadNews | null = null, roadNews: import("./road-events.ts").RoadEvent[] = [], buses: import("./buses.ts").Buses | null = null, things: import("./street-things.ts").StreetThings | null = null, busInfo: ReturnType<typeof import("./bus-card.ts").busCard> | null = null, /** A bus that the view stays with, until someone moves the map. */ riding = false;
   /** The spot of the person with the phone, and whether the view stays there and turns with them. */
   let mark: HereMark | null = null, follows = false;
   /** What contributors wrote, with every shape. Only cutting the whole map needs the shapes, and the squares already hold them. */
@@ -440,6 +442,14 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     onCharging?.(charging!.choose(what.id));
     return true;
   };
+  /** Chooses roadworks or a jam at a spot on the screen, in pixels. Its sign lies over everything else. */
+  const chooseRoad = (px: number, py: number, slack: number) => {
+    const id = road?.under(px, py, camera, width, height, slack);
+    if (!id) return false;
+    select(null);
+    onRoad?.(road!.choose(id));
+    return true;
+  };
   /** Chooses the route or the junction at a spot on the screen, in pixels, while routes show, unless a building stands in front of it. */
   const chooseTrail = (px: number, py: number, slack: number) => {
     const what = trails?.under(px, py, camera, width, height, slack);
@@ -564,6 +574,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     if (streets?.chosen) { streets.choose(null); onStreet?.(null); }
     if (trails?.chosen) { trails.choose(null); onTrail?.(null); }
     if (charging?.chosen) { charging.choose(null); onCharging?.(null); }
+    if (road?.chosen) { road.choose(null); onRoad?.(null); }
     wanted = b;
     wantedTapped = tapped;
     const named = b ? tags.find((t) => t.sight === b) ?? null : null;
@@ -853,6 +864,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     solar?.step(still ? 0 : dt, camera.position);
     overlay?.step(still ? 0 : dt);
     trails?.step(still ? 0 : dt, cam.distance, Boolean(person || vehicle?.frame));
+    road?.step(dt, camera.position, Boolean(person || vehicle));
     charging?.step(still ? 0 : dt, camera.position);
     if (buses) {
       const at = person?.at ?? vehicle?.frame, walking = Boolean(at);
@@ -1154,6 +1166,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       if (chooseArea(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2)) return;
       if (chooseBus(e.clientX - r.left, e.clientY - r.top, e.pointerType === "mouse" ? 3 : 10)) return;
       if (chooseTrail(e.clientX - r.left, e.clientY - r.top, e.pointerType === "mouse" ? 4 : 11)) return;
+      if (chooseRoad(e.clientX - r.left, e.clientY - r.top, e.pointerType === "mouse" ? 2 : 8)) return;
       if (chooseCharging(e.clientX - r.left, e.clientY - r.top, e.pointerType === "mouse" ? 3 : 9)) return;
       if (chooseTurbine(e.clientX - r.left, e.clientY - r.top, e.pointerType === "mouse" ? 4 : 10)) return;
       if (chooseSolar(e.clientX - r.left, e.clientY - r.top, e.pointerType === "mouse" ? 3 : 9)) return;
@@ -1227,6 +1240,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     solar?.dispose();
     overlay?.dispose();
     trails?.dispose();
+    road?.dispose();
     charging?.dispose();
     mark?.remove();
     city.dispose();
@@ -1422,7 +1436,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       const px = ((x + 1) / 2) * width, py = ((1 - y) / 2) * height, r = box.getBoundingClientRect();
       const name = idUnder({ clientX: r.left + px, clientY: r.top + py }, 6);
       if (name) return choose(name);
-      if (chooseArea(x, y) || chooseBus(px, py, 6) || chooseTrail(px, py, 6) || chooseCharging(px, py, 6) || chooseTurbine(px, py, 6) || chooseSolar(px, py, 6)) return;
+      if (chooseArea(x, y) || chooseBus(px, py, 6) || chooseRoad(px, py, 6) || chooseTrail(px, py, 6) || chooseCharging(px, py, 6) || chooseTurbine(px, py, 6) || chooseSolar(px, py, 6)) return;
       const hit = under(x, y);
       choose(hit);
       if (!hit) chooseGround(x, y, 6);
@@ -1539,6 +1553,22 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     trails(next: { show?: import("./trails.ts").TrailKind | null; choose?: string | null } = {}) { if (!trails) return null; const had = trails.chosen; if (next.show !== undefined) trails.show(next.show); if (next.choose === null) trails.choose(null); if (had && !trails.chosen) onTrail?.(null); if (next.choose) { busInfo?.close(); select(null); onTrail?.(trails.choose(next.choose)); } return { on: trails.on, chosen: trails.chosen, ...trails.all(), status: trails.status }; },
     /** The charging stations. `on` puts a dot over each one, `states` is what each charging point last said, by its number, or null without live data, and `choose` takes the id of a station. It gives null where there are none. */
     charging(next: { on?: boolean; states?: ReadonlyMap<string, import("./charging.ts").PointState> | null; choose?: string } = {}) { if (!charging) return null; const had = charging.chosen; if (next.on !== undefined) charging.show(next.on); if (next.states !== undefined) charging.hear(next.states); if (had && !charging.chosen) onCharging?.(null); if (next.choose) { busInfo?.close(); select(null); onCharging?.(charging.choose(next.choose)); } return { on: charging.on, chosen: charging.chosen, all: charging.all(), status: charging.status }; },
+    /** Shows roadworks, closed lanes and jams on the motorways, as they are right now, in place of those from before. Cars slow down and change lanes there. `choose` marks one of them. Give an empty list to take all away. It gives those that are on this map. */
+    async road(next: { events?: import("./road-events.ts").RoadEvent[]; choose?: string } = {}) {
+      if (next.events) roadNews = next.events;
+      if (next.events && (road || next.events.length)) {
+        const { roadOf } = await import("./road.ts");
+        // Newer events may have come while this was loading.
+        if (gone() || roadNews !== next.events) return road?.all() ?? [];
+        road ??= roadOf({ routes: city.routes, ground: city.surface, scene: city.scene, skin: city.skin, scale: city.scale, dense: () => renderer.getPixelRatio(), spot: (at) => { const [x, y] = flat(at); return [x / 2, y / 2]; }, still, wake, rest: breath });
+        const had = road.chosen, told = road.tell(next.events);
+        city.heed(road.parts());
+        if (had && !road.chosen) onRoad?.(null);
+        await told;
+      }
+      if (next.choose && road && !gone()) { busInfo?.close(); select(null); onRoad?.(road.choose(next.choose)); }
+      return road?.all() ?? [];
+    },
     /** Shows the ways of these bus lines on the map, by their number, of all lines with true, or none with false. It gives false where there are no buses. */
     busLines(show: boolean | string[]) {
       if (!buses) return false;

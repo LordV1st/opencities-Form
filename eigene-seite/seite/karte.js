@@ -2,12 +2,13 @@
 // asks no other site for anything, not even for live data. The privacy page says so, so keep it true.
 import { mountCity } from "opencities/engine";
 import { $, badge, farOf, icon, make, number } from "./bau.js";
-import { bars, buttons, rows, sheet, states, wide } from "./blatt.js";
+import { bars, buttons, items, rows, sheet, states, wide } from "./blatt.js";
 import { LISTS } from "./listen.js";
 import { SIGHTS } from "./ziele.js";
 import { search } from "./suche.js";
 import { GROUPS, MENU, THEMES, fitting } from "./themen.js";
 import { age } from "./themen/age.js";
+import { a2 } from "./themen/a2.js";
 import { charge } from "./themen/charge.js";
 import { felder } from "./themen/felder.js";
 import { solar } from "./themen/solar.js";
@@ -105,7 +106,7 @@ const nextOf = (theme, wanted) => { const { pose, choose } = theme.next(city, th
 const visitIn = (theme, id) => { showTheme(theme, true); if (active !== theme) return; const { pose, choose } = theme.visit(city, id); glide(raised(pose)); mark(-1); choose(); };
 /** The page of a theme. It says the same things in the same order for every theme: what it is, choices, what the colors mean, and where the data comes from. */
 const panelOf = (theme) => ({ id: theme.id, tab: "themen", title: theme.name, theme, body: () => {
-  const { text, choices, swatches, legend = [], buttons: more = [], note } = theme.panel(city, { refresh: () => sheet.fresh(theme.id), next: (wanted) => nextOf(theme, wanted), visit: (id) => visitIn(theme, id) }), about = $(`about-${theme.id}`);
+  const { text, choices, swatches, legend = [], items: told = [], buttons: more = [], note } = theme.panel(city, { refresh: () => sheet.fresh(theme.id), next: (wanted) => nextOf(theme, wanted), visit: (id) => visitIn(theme, id) }), about = $(`about-${theme.id}`);
   const list = make("ul", "", { className: "legend" });
   for (const { color, mark: sign, name, value, press, pressed } of legend) {
     const li = make("li"), row = press ? make("button", "", { onclick: press }) : li, dot = sign ?? make("i");
@@ -118,7 +119,7 @@ const panelOf = (theme) => ({ id: theme.id, tab: "themen", title: theme.name, th
   for (const { color, name, title, press, pressed } of swatches ?? []) { const b = make(press ? "button" : "span", name, { onclick: press, title }), dot = make("i"); dot.style.background = color; b.prepend(dot); b.setAttribute("aria-label", title); if (press) b.setAttribute("aria-pressed", pressed); times.append(b); }
   const data = make("details");
   if (about) data.append(make("summary", "Daten und Genauigkeit"), about.content.cloneNode(true));
-  return [...(text ? [make("p", text)] : []), ...(choices ? [buttons(choices)] : []), ...(swatches ? [times] : []), ...(more.length ? [buttons(more)] : []), ...(legend.length ? [list] : []), ...(note ? [small(note)] : []), ...(about ? [data] : [])];
+  return [...(text ? [make("p", text)] : []), ...(choices ? [buttons(choices)] : []), ...(swatches ? [times] : []), ...(more.length ? [buttons(more)] : []), ...(legend.length ? [list] : []), ...(told.length ? [items(told)] : []), ...(note ? [small(note)] : []), ...(about ? [data] : [])];
 } });
 /** Someone tapped something of a theme on the map, or let go of it. */
 const tapped = (theme) => (thing) => {
@@ -503,7 +504,7 @@ else {
   const first = linked();
   mountCity("#city", {
     place: PLACE, base: "places", label: "3D-Karte von Oelde. Pfeiltasten verschieben, mit Umschalt drehen und neigen, Plus und Minus zoomen.",
-    ownCredit: true, busNote: "Beispielfahrplan, keine Echtzeit", camera: first?.pose, onPick: picked, onField: tapped(felder), onTurbine: tapped(wind), onSolar: tapped(solar), onStreet, onTrail: tapped(tours), onCharging: tapped(charge), onArea: async (i) => tapped(age)(i === null ? null : await age.find(i)), onError: failed,
+    ownCredit: true, busNote: "Beispielfahrplan, keine Echtzeit", camera: first?.pose, onPick: picked, onField: tapped(felder), onTurbine: tapped(wind), onSolar: tapped(solar), onStreet, onTrail: tapped(tours), onCharging: tapped(charge), onRoad: tapped(a2), onArea: async (i) => tapped(age)(i === null ? null : await age.find(i)), onError: failed,
     onBuses: () => arrived("buses"), onLayer: arrived,
     onReady: (view) => {
       city = window.oelde = view;

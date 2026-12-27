@@ -99,7 +99,7 @@
   <div id="page"></div>
 </section>
 
-<p id="credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap-Mitwirkende</a> · Geobasis NRW<span class="less"> u. a.</span><span class="more"> · LWK NRW · Straßen.NRW · BNetzA · DELFI e. V. · Zensus 2022 · MobiData BW · <a href="https://opencities.dev" target="_blank" rel="noopener">OpenCities</a></span> · <a href="./quellen">Alle Quellen</a> · <a href="./impressum">Impressum</a> · <a href="./datenschutz">Datenschutz</a></p>
+<p id="credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap-Mitwirkende</a> · Geobasis NRW<span class="less"> u. a.</span><span class="more"> · LWK NRW · Straßen.NRW · BNetzA · DELFI e. V. · Zensus 2022 · MobiData BW<!--nur a2--> · Autobahn GmbH<!--/nur--> · <a href="https://opencities.dev" target="_blank" rel="noopener">OpenCities</a></span> · <a href="./quellen">Alle Quellen</a> · <a href="./impressum">Impressum</a> · <a href="./datenschutz">Datenschutz</a></p>
 
 <dialog id="help" aria-labelledby="help-h">
   <div class="sheet">
@@ -108,7 +108,7 @@
     <p>Unten im Menü, am Computer links, stehen „Orte“ und „Themen“. Die Suche findet Straßen, Geschäfte, Haltestellen und Themen. „Ansicht“ dreht und neigt die Karte und wechselt zwischen Tag, Abend und Nacht.</p>
     <div class="cols">
       <section class="touch"><h3>Mit dem Finger</h3>
-        <dl><dt>Ein Finger</dt><dd>Karte verschieben</dd><dt>Zwei Finger auf und zu</dt><dd>Näher heran, weiter weg</dd><dt>Zwei Finger drehen</dt><dd>Karte drehen</dd><dt>Zwei Finger hoch oder runter</dt><dd>Flacher oder steiler schauen</dd><dt>Antippen</dt><dd>Gebäude, Straßen, Felder, Windräder, Solaranlagen, Ladesäulen, Routen, Haltestellen und Busse öffnen</dd></dl></section>
+        <dl><dt>Ein Finger</dt><dd>Karte verschieben</dd><dt>Zwei Finger auf und zu</dt><dd>Näher heran, weiter weg</dd><dt>Zwei Finger drehen</dt><dd>Karte drehen</dd><dt>Zwei Finger hoch oder runter</dt><dd>Flacher oder steiler schauen</dd><dt>Antippen</dt><dd>Gebäude, Straßen, Felder, Windräder, Solaranlagen, Ladesäulen,<!--nur a2--> Meldungen auf der A2,<!--/nur--> Routen, Haltestellen und Busse öffnen</dd></dl></section>
       <section class="mouse"><h3>Mit Maus und Tastatur</h3>
         <dl><dt>Ziehen</dt><dd>Karte verschieben</dd><dt>Mausrad</dt><dd>Näher heran, weiter weg</dd><dt>Rechte Taste und ziehen</dt><dd>Drehen und neigen</dd><dt>Pfeiltasten, + und −</dt><dd>Verschieben und zoomen, mit Umschalt drehen und neigen</dd></dl></section>
     </div>
@@ -148,6 +148,10 @@
   <p>Der Verlauf stammt vom Land Nordrhein-Westfalen, die Rundwege im Pflaumenfeld und im Geisterholz aus OpenStreetMap. Er ist auf die Straßen und Wege dieser Karte gelegt und kann von den Schildern abweichen. Vor Ort gelten die Schilder.</p>
   <p>Sperrungen und Umleitungen kennt die Karte nicht. Nicht jede örtliche Tour ist dabei. Radrouten plant der <a href="https://www.radroutenplaner.nrw.de/" target="_blank" rel="noopener">Radroutenplaner NRW</a>.</p>
 </template>
+<!--nur a2--><template id="about-a2">
+  <p>Zu sehen ist, was die Autobahn GmbH des Bundes gerade meldet: Baustellen, Sperrungen und Staus auf der Autobahn bei Oelde, dazu Meldungen im Umkreis von etwa 40 Kilometern. Sie sind meist einige Minuten alt. Kommt länger als eine Viertelstunde keine Antwort, verschwinden sie von der Karte.</p>
+  <p>Lage, Länge, freie Fahrstreifen, Tempo und Zeitverlust stehen in den Meldungen. Baken, Schilder und gelbe Linien sind so aufgestellt, wie es an Baustellen üblich ist, und nicht vermessen. Die Autos sind ausgedacht, halten sich aber an die Meldungen: Sie bremsen vor Baustellen und Staus und wechseln von gesperrten Fahrstreifen auf freie. Führt eine Baustelle den Verkehr auf die Gegenfahrbahn, zeigt die Karte das nur als Text. Bitte nutzen Sie die Karte nicht statt Verkehrsfunk oder Navigation.</p>
+</template><!--/nur-->
 <template id="about-wind">
     <p>Standort, Höhe, Rotor und Leistung stehen im Marktstammdatenregister der Bundesnetzagentur, hier mit Stand vom {{WINDSTAND}}. Geplante Anlagen erscheinen blau und durchsichtig. Ob und wann sie gebaut werden, kann sich ändern. Drehzahl, Windrichtung und Farben sind typisch, aber nicht gemessen. Nachts blinken die hohen Anlagen auf der Karte rot. In Wirklichkeit tun sie das seit 2025 meist nur, wenn ein Flugzeug in der Nähe ist.</p>
 </template>

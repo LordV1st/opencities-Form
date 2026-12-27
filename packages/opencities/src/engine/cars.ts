@@ -3,6 +3,8 @@ import { CARS, type Model } from "./car-shapes.ts";
 import { fleetOf, type Pose } from "./fleet.ts";
 import type { Flows } from "./flows.ts";
 import type { Ground } from "./hills.ts";
+import type { RoadEvent, Stretch } from "./road-events.ts";
+import { changeLanes, fill, jammed, openLane, shownAt, slowsOf, type Slows, speedAt } from "./road-traffic.ts";
 import { limitAt, on, type Route, routesOf, type Spot, stopsOn } from "./routes.ts";
 import { type Body, type Car, clearAhead, copyTraffic, lanesOf, moveCars, type Road, type Rules } from "./traffic.ts";
 import { TRUCKS } from "./truck-shapes.ts";
@@ -51,13 +53,18 @@ export function trafficOf({ streets, further, decks, oneWay, ground, left, scene
       }
     }); });
   } else while (cars.length < town.many + out.many) { const route = pick((cars.length < town.many ? town : out).lengths), kind = pick(fast(routes[route]) ? SHARES.fast : SHARES.town); put(route, kind, routes[route].way || (rand() > 0.5 ? 1 : -1)); }
+  // A jam holds far more vehicles than the road ever has while they move. These wait out of sight for one.
+  const spare: Car[] = [], longest = routes.reduce((best, r, i) => (fast(r) && r.way && r.total > (routes[best]?.total ?? 0) ? i : best), -1);
+  if (flows && longest >= 0) for (let i = small ? 130 : 320; i--; ) { put(longest, pick(SHARES.fast.slice(0, 7)), routes[longest].way); spare.push(cars[cars.length - 1]); places.push({ kind: 0, rank: 2, keen: 1 }); }
   const counts = MODELS.map((_, k) => looks.filter((l) => l.kind === (k === TRAILER ? TRACTOR : k)).length), group = new THREE.Group(), fleet = fleetOf(MODELS, { group, uniforms, defines, counts, small });
   if (cars.length) scene.add(group);
 
   /** Where the trailer of each truck is in the list of all that is solid. */
   const trailerOf: number[] = [];
   looks.reduce((n, l, i) => (l.kind === TRACTOR ? ((trailerOf[i] = n), n + 1) : n), cars.length);
-  let rules: Rules | null = null, /** All vehicles that are on the street right now. */ seen: Car[] = cars, lanes = lanesOf(cars), buses: Body[] = [], real = false, distance = 1000, everywhere = false, chased: { x: number; y: number; z: number } | null = null;
+  let rules: Rules | null = null, /** All vehicles that are on the street right now. */ seen: Car[] = cars, lanes = lanesOf(cars), buses: Body[] = [], real = false, distance = 1000, everywhere = false, chased: { x: number; y: number; z: number } | null = null, slows: Slows = new Map(), clock = 0, strays = false;
+  /** How fast cars may go that wait for a gap, or let someone in. */
+  const waits = new Map<Car, number>(), waiting = new Set(spare);
   const eye = new THREE.Vector3(0, 1000, 0), look = new THREE.Vector3();
   /** Where each vehicle is, for people who bump into it. The trailers come after all others. */
   const solid: CarBlock[] = [...looks.map((l) => l.kind), ...looks.flatMap((l) => (l.kind === TRACTOR ? [TRAILER] : []))].map((kind) => ({ x: 0, y: -999, z: 0, sin: 0, cos: 1, wide: MODELS[kind].wide, long: MODELS[kind].long / 2, tall: MODELS[kind].tall }));
@@ -72,7 +79,7 @@ export function trafficOf({ streets, further, decks, oneWay, ground, left, scene
   /** From above, cars are larger than life, so they can be seen from far away. */
   const sizeNow = () => (real ? 1 : 1 + Math.min(1, Math.max(0, (distance - 90) / 700)));
   /** The speed that the street allows a car here, for its bends and its limit. */
-  const allowed = (c: Car, i: number) => { const r = routes[c.route], way = Math.sign(c.speed), bends = limitAt(r, c.at, way); return flows ? Math.min(bends, flows.speed(c.route, c.at, way) * places[i].keen) : bends; };
+  const allowed = (c: Car, i: number) => { const r = routes[c.route], way = Math.sign(c.speed), news = slows.get(c.route), bends = Math.min(limitAt(r, c.at, way), news ? speedAt(news, c.at, clock) : Infinity); return flows ? Math.min(bends, flows.speed(c.route, c.at, way) * places[i].keen) : bends; };
   const numbers = new Map(cars.map((c, i) => [c, i])), AWAY = 150, FADE = 0.9;
   /** Whether nobody else is right where a car would appear. */
   const free = (c: Car) => seen.every((o) => o === c || o.route !== c.route || o.lane !== c.lane || o.speed * c.speed < 0 || Math.abs(o.at - c.at) > 14 + c.now + ((o.back ?? 0) + (c.front ?? 0)));
@@ -82,34 +89,42 @@ export function trafficOf({ streets, further, decks, oneWay, ground, left, scene
     const anew = flows.step(dt);
     let changed = anew;
     cars.forEach((c, i) => {
-      const { kind, rank } = places[i], want = rank < flows.share(c.route, c.at, kind);
+      const { kind, rank } = places[i], want = rank < flows.share(c.route, c.at, kind) || jammed(slows, c);
       if (anew) { c.seen = want; c.show = Number(want); return; }
       if (want !== c.seen) { on(routes[c.route], c.at, 0, t); if (Math.hypot(t.x - eye.x, -t.y - eye.z, high(t) - eye.y) > AWAY && (!want || free(c))) { c.seen = want; changed = true; } }
       c.show = Math.max(0, Math.min(1, (c.show ?? 0) + (c.seen ? dt : -dt) / FADE));
     });
     if (changed) { seen = cars.filter((c) => c.seen); lanes = lanesOf(seen); }
     // The others only keep going, so they are somewhere else when their turn comes.
-    if (dt) cars.forEach((c, i) => { if (c.seen) return; const way = Math.sign(c.speed); c.now = Math.min(Math.abs(c.speed), allowed(c, i)); c.at = (((c.at + way * c.now * dt) % c.total) + c.total) % c.total; });
+    if (dt) cars.forEach((c, i) => {
+      if (c.seen) return;
+      if (slows.size || c.home !== undefined) openLane(c, routes, slows);
+      // Whoever left the jam comes back at its end.
+      if (waiting.has(c)) { const jam = c.show ? undefined : slows.get(c.route)?.find((s) => s.jam); if (jam) c.at = jam.way > 0 ? jam.from + 1 : jam.to - 1; return; }
+      const way = Math.sign(c.speed); c.now = Math.min(Math.abs(c.speed), allowed(c, i)); c.at = (((c.at + way * c.now * dt) % c.total) + c.total) % c.total;
+    });
   };
   const drive = (dt: number) => {
     sort(dt);
     const size = sizeNow(), who = buses.length ? [...buses, ...(rules?.who ?? [])] : (rules?.who ?? []);
-    moveCars(seen, dt, rules, lanes, (c) => allowed(c, numbers.get(c)!), size);
+    clock += dt;
+    if (dt && (slows.size || strays)) { if (changeLanes(seen, routes, slows, dt, size, waits)) lanes = lanesOf(seen); strays = cars.some((c) => c.home !== undefined || c.shift); }
+    moveCars(seen, dt, rules, lanes, (c) => Math.min(allowed(c, numbers.get(c)!), waits.get(c) ?? Infinity), size);
     fleet.begin(eye, look, scale.value, dt, everywhere);
     cars.forEach((c, i) => {
       const { kind, tint, load, seed } = looks[i];
       if (flows && !c.show) { solid[i].y = -999; if (kind === TRACTOR) solid[trailerOf[i]].y = -999; return; }
-      const m = MODELS[kind], r = routes[c.route], way = Math.sign(c.speed), [fore, aft] = m.axles, lane = r.lanes[c.lane ?? 0], side = way * (left ? -1 : 1) * (r.way ? lane : Math.max(lane, r.lanes.length > 1 ? 0 : m.wide * size + 0.15));
+      const m = MODELS[kind], r = routes[c.route], way = Math.sign(c.speed), [fore, aft] = m.axles, lane = r.lanes[c.lane ?? 0] + (c.shift ?? 0), news = slows.get(c.route), side = way * (left ? -1 : 1) * (r.way ? lane : Math.max(lane, r.lanes.length > 1 ? 0 : m.wide * size + 0.15));
       on(r, c.at + way * fore * size, side, a); on(r, c.at - way * aft * size, side, b);
       const fh = high(a), bh = high(b), [sin, cos] = lay(a.x, a.y, fh, b.x, b.y, bh, fore * size, (fore + aft) * size), block = solid[i];
       block.x = pose.x; block.y = pose.y; block.z = pose.z; block.sin = sin; block.cos = cos;
       c.clear = who.length ? clearAhead(who, pose.x, pose.y, pose.z, sin, cos, c.front) : undefined;
       // The front wheels point along the street where they are.
       const bend = Math.atan2(sin * -a.dy * way - cos * a.dx * way, sin * a.dx * way + cos * -a.dy * way);
-      pose.size = size; pose.tint = tint; pose.roll = ((way * c.at) / m.wheel / size) % (Math.PI * 2); pose.steer = Math.max(-0.6, Math.min(0.6, -bend * 1.4)); pose.brake = c.brakes ?? 0; pose.seed = seed;
+      pose.size = size; pose.tint = tint; pose.roll = ((way * c.at) / m.wheel / size) % (Math.PI * 2); pose.steer = Math.max(-0.6, Math.min(0.6, -bend * 1.4)); pose.brake = c.brakes ?? 0; pose.blink = c.shift ? Math.sign(c.shift) * (left ? -1 : 1) : 0; pose.seed = seed;
       // At the ends of a route a car fades, instead of jumping away.
       const inWay = chased && Math.abs(pose.y - chased.y) < 4 && Math.hypot(pose.x - chased.x, pose.z - chased.z) < 5 + m.long;
-      pose.show = (inWay ? 0 : r.round ? 1 : Math.min(1, Math.max(0, (Math.min(c.at, c.total - c.at) - 1) / 9))) * (flows ? c.show! : 1);
+      pose.show = (inWay ? 0 : r.round ? 1 : Math.min(1, Math.max(0, (Math.min(c.at, c.total - c.at) - 1) / 9))) * (flows ? c.show! : 1) * (news ? shownAt(news, c.at) : 1);
       fleet.put(kind, pose);
       if (kind !== TRACTOR) return;
       const { pin } = TRUCKS.tractor, { pin: neck, axles: [, behind] } = TRUCKS.trailer, px = pose.x - sin * pin * size, pz = pose.z - cos * pin * size, ph = pose.y + (bh - fh) * (pin / (fore + aft)), its = solid[trailerOf[i]];
@@ -131,6 +146,18 @@ export function trafficOf({ streets, further, decks, oneWay, ground, left, scene
     /** Makes traffic stop at red lights and for people, or not. The stops belong to the streets. */
     obey(next: Rules | null) { rules = next && { ...next, stops: stopsOn(routes, all, next.stops.slice(0, streets.length)) }; lanes = lanesOf(seen); },
     share(list: Body[]) { buses = list; },
+    /** Lets cars slow down in roadworks and jams, and keep out of lanes that are closed. */
+    heed(parts: { event: RoadEvent; stretch: Stretch }[]) {
+      const jams = () => [...slows.values()].flat().flatMap((s) => (s.jam ? [s.id] : [])).sort().join(), before = jams();
+      slows = slowsOf(parts, routes); waits.clear(); strays = true;
+      // A jam is there right away, and later news about the same one only move its ends.
+      if (jams() !== before) {
+        for (const c of spare) c.seen = false;
+        for (const c of fill(cars, spare, slows, routes)) if (flows) { c.seen = true; c.show = 1; }
+        if (flows) seen = cars.filter((c) => c.seen);
+      }
+      lanes = lanesOf(seen);
+    },
     /** Leaves out the cars around someone who drives here in a car of their own. */
     avoid(spot: { x: number; y: number; z: number } | null) { chased = spot; },
     drawn: fleet.drawn,

@@ -76,6 +76,16 @@ addEventListener("pointercancel", () => { from = null; });
 export const rows = (list) => { const dl = make("dl", "", { className: "rows" }); for (const [label, value] of list) dl.append(make("dt", label), make("dd", value)); return dl; };
 /** What several things say about themselves: a sign, the thing with a note below it, and one word. */
 export const states = (list) => { const box = make("ul", "", { className: "states" }); for (const { mark, text, note, word } of list) { const li = make("li"), what = make("span", text); if (note) what.append(make("small", note)); li.append(mark, what, make("b", word)); box.append(li); } return box; };
+/** Messages with a color, a title and a line below it, some of them to open. `head` stands above those that follow it. */
+export const items = (list) => {
+  const box = make("ul", "", { className: "items" });
+  for (const { head, color, faint, name, line, press } of list) {
+    const li = make("li", head ?? "", { className: head ? "head" : "" });
+    if (!head) { const body = make(press ? "button" : "div", "", { onclick: press ?? null }), dot = make("i", "", { className: faint ? "faint" : "" }), words = make("span", name); dot.style.backgroundColor = color; words.append(make("small", line)); body.append(dot, words); li.append(body); }
+    box.append(li);
+  }
+  return box;
+};
 /** Numbers beside each other: a name, a bar as long as the number and the number itself. */
 export const bars = (list) => { const box = make("ul", "", { className: "bars" }), most = Math.max(...list.map((b) => b.value)); for (const { name, value, color } of list) { const li = make("li"), bar = make("b"); bar.style.cssText = `width:${(value / most) * 100}%;background:${color}`; li.append(make("span", name), bar, make("small", number(value))); box.append(li); } return box; };
 /** A row of buttons of the same width. */
