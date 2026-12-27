@@ -27,8 +27,9 @@ export const floorShader = /* glsl */ `
     vec2 edge = min(at - uSharpBox[0].xy, uSharpBox[0].zw - at);
     vec3 wide = min(edge.x, edge.y) > 1.0 && seen.a > 0.9 ? seen.rgb : c;
     float gravel = min(firm.r, firm.g), asphalt = firm.r - gravel, stones = firm.g - gravel, open = 1.0 - gravel - asphalt - stones, ragged = cloud(at * 7.0) - 0.5;
+    // A little blue means plants, but the edges of curbs and of white paint have some too, and there it comes with red and green.
     // Plants show in infrared light, even in the shade. Without such a photo, the color has to tell.
-    float green = wide.g / (0.5 * (wide.r + wide.b) + 0.01), lawn = uFloorGreen > 0.5 ? smoothstep(0.3, 0.7, max(0.0, m.b - 0.63 * m.g) * ${(255 / LEAFY).toFixed(2)} / max(1.0 - max(m.r, m.g), 0.15) + 0.5 * ragged) : smoothstep(1.0, 1.06, green + 0.05 * ragged);
+    float green = wide.g / (0.5 * (wide.r + wide.b) + 0.01), lawn = uFloorGreen > 0.5 ? smoothstep(0.3, 0.7, max(0.0, m.b - 0.63 * m.g - 0.37 * min(m.r, m.g)) * ${(255 / LEAFY).toFixed(2)} / max(1.0 - max(m.r, m.g), 0.15) + 0.5 * ragged) : smoothstep(1.0, 1.06, green + 0.05 * ragged);
     if (uFloorGreen < 0.5) { float over = stones * smoothstep(1.04, 1.1, green); stones -= over; open += over; }
     float grass = open * lawn, bare = open - grass;
     // How stones are laid is a number, so it is read without mixing it with the one beside it.

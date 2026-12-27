@@ -1,4 +1,4 @@
-import { WHITE, type Pen, type Spot } from "./paving.ts";
+import type { Pen, Spot } from "./paving.ts";
 
 /** What `npm run things` keeps in `parking.json`, in decimeters east and north of the center. Each point is the change from the one before it. */
 export type ParkingFile = {
@@ -11,6 +11,8 @@ export type ParkingFile = {
 export type Parking = ReturnType<typeof parkingOf>;
 /** Meters along one side of the squares that say what lies where. */
 const CELL = 100, PAINT = "#f7f6f1";
+/** White paint for floor-shader.ts. Often only the photo knows what cars park on, and there plain blue would have an edge of grass, so the paint brings its own ground. */
+const WHITE = "#fff";
 
 /** The painter of the lines that parked cars stand between. It works like the painter of the streets, and goes over it. */
 export function parkingOf(file: Pick<ParkingFile, "rows">) {

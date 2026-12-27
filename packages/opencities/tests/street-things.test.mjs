@@ -97,7 +97,7 @@ test("lines between parked cars also lie under someone's feet, and nothing grows
   const { made, laid } = floor({ west: 96, north: 92, size: 0.05 }, 256);
   made(pen); laid(pen);
   // They are added to what the ground is made of, so asphalt stays asphalt.
-  assert.deepEqual(strokes.map(([color, , how]) => [color, how]), [["#00f", "lighter"], ["#00f", "lighter"], ["#0f0", "lighter"], ["#0f0", "lighter"]]);
+  assert.deepEqual(strokes.map(([color, , how]) => [color, how]), [["#fff", "lighter"], ["#fff", "lighter"], ["#0f0", "lighter"], ["#0f0", "lighter"]]);
   assert.ok(strokes.every(([, wide]) => Math.abs(wide - 2.4) < 1e-9));
   assert.equal(pen.globalCompositeOperation, "source-over");
 });
