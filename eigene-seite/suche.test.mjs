@@ -25,7 +25,7 @@ test("a name is found without its dots", () => {
 });
 
 test("the page holds nothing that older iPhones refuse to read", () => {
-  for (const name of ["suche.js", "karte.js", "ziele.js"]) assert.doesNotMatch(readFileSync(new URL(`./seite/${name}`, import.meta.url), "utf8"), /\(\?<[=!]/, name);
+  for (const name of ["suche.js", "karte.js", "ziele.js", "ortung.js"]) assert.doesNotMatch(readFileSync(new URL(`./seite/${name}`, import.meta.url), "utf8"), /\(\?<[=!]/, name);
 });
 
 test("nonsense finds nothing", () => {

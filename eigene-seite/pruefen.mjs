@@ -3,10 +3,11 @@
 //   node eigene-seite/pruefen.mjs handy     a phone
 //   node eigene-seite/pruefen.mjs quer      a phone held sideways
 //   node eigene-seite/pruefen.mjs computer
+//   node eigene-seite/pruefen.mjs standort  a phone that says where it is and which way it points
 //   node eigene-seite/pruefen.mjs vorschau  only takes the picture that waits behind the map and stands on shared links
 //   node eigene-seite/pruefen.mjs blick 51.8279,8.1458,0,260,0.9,5 kreisel    one view, as in a shared link, with a name for the picture
 //   node eigene-seite/pruefen.mjs blick 51.8279,8.1458,0,260,0.9,5 kreisel ohne    the same without the painted streets. With "fuss", someone walks there
-// Pictures land in .cache/eigene-seite/bilder. Without a graphics card, each run takes some minutes.
+// Pictures land in .cache/eigene-seite/bilder, twice as sharp with DENSE=2. Without a graphics card, each run takes some minutes.
 import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
@@ -15,12 +16,12 @@ import { serve } from "./zeigen.mjs";
 
 const { chromium } = (() => { const need = createRequire(import.meta.url); try { return need("playwright"); } catch { return need("playwright-core"); } })();
 const root = join(dirname(fileURLToPath(import.meta.url)), ".."), pictures = join(root, ".cache/eigene-seite/bilder"), what = process.argv[2] ?? "handy";
-const PORTS = { handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, blick: 0 }, port = PORTS[what] || 4200 + (process.pid % 700), home = `http://localhost:${port}`;
-const SCREENS = { handy: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, blick: { viewport: { width: 1200, height: 750 } } };
+const PORTS = { handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, standort: 4115, blick: 0 }, port = PORTS[what] || 4200 + (process.pid % 700), home = `http://localhost:${port}`;
+const SCREENS = { handy: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, standort: { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }, blick: { viewport: { width: 1200, height: 750 } } };
 mkdirSync(pictures, { recursive: true });
 const server = await serve(join(root, ".cache/eigene-seite/oelde"), port), wrong = [];
 const browser = await chromium.launch({ ...(process.env.CHANNEL && { channel: process.env.CHANNEL }), args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
-const context = await browser.newContext({ ...SCREENS[what], deviceScaleFactor: 1, locale: "de-DE", timezoneId: "Europe/Berlin" }), page = await context.newPage();
+const context = await browser.newContext({ ...SCREENS[what], deviceScaleFactor: Number(process.env.DENSE ?? 1), locale: "de-DE", timezoneId: "Europe/Berlin" }), page = await context.newPage();
 let loaded = 0;
 page.on("request", (r) => { if (!/^(blob|data):/.test(r.url()) && !r.url().startsWith(home)) wrong.push(`asks another site: ${r.url()}`); });
 page.on("response", (r) => { loaded += Number(r.headers()["content-length"] ?? 0); if (r.status() >= 400 && !r.url().endsWith("/gibt-es-nicht")) wrong.push(`${r.status()}: ${r.url()}`); });
@@ -58,6 +59,98 @@ if (what === "blick") {
   const real = wrong.filter((w) => !(more.includes("ohne") && w.includes("paving.json")));
   if (real.length) console.error(real.join("\n"));
   process.exit(real.length ? 1 : 0);
+}
+
+if (what === "standort") {
+  // On the market square, then a little to the east, then in Münster. The events are those of an Android phone.
+  const SQUARE = { latitude: 51.8259, longitude: 8.1437, accuracy: 14 }, NEEDLE = 3.7;
+  const at = (spot) => context.setGeolocation(spot), state = () => page.getAttribute("#here", "data-state");
+  const point = (facing) => page.evaluate((alpha) => dispatchEvent(new DeviceOrientationEvent("deviceorientationabsolute", { alpha, beta: 40, gamma: 0, absolute: true })), (((NEEDLE - facing) % 360) + 360) % 360);
+  /** How far the view is from a spot, in meters, and from a direction, in degrees. */
+  const off = (spot, facing) => page.evaluate(([lat, lon, f]) => { const { at, angle } = window.oelde.gaze().cam; return [Math.hypot((at[0] - lat) * 111320, (at[1] - lon) * 68800), Math.abs((((-angle * 180) / Math.PI - f) % 360 + 540) % 360 - 180)]; }, [spot.latitude, spot.longitude, facing]);
+  // Without a graphics card there are only a few pictures a second, so the view takes a while.
+  const there = async (spot, facing, text) => { let [meters, degrees] = [1e9, 1e9]; for (let i = 0; i < 60 && (meters > 2 || degrees > 2); i++) { await wait(500); [meters, degrees] = await off(spot, facing); } expect(meters <= 2 && degrees <= 2, `${text}: the view stays ${meters.toFixed(1)} meters and ${degrees.toFixed(1)} degrees away`); };
+  const is = async (should, text) => { const now = await state(); expect(now === should, `${text}: the button says ${now} instead of ${should}`); };
+  const swipe = (dx) => page.evaluate((far) => { const c = document.querySelector("#city canvas"), go = (type, x) => c.dispatchEvent(new PointerEvent(type, { pointerId: 7, pointerType: "touch", isPrimary: true, bubbles: true, buttons: 1, clientX: x, clientY: 300 })); c.setPointerCapture = () => {}; go("pointerdown", 200); for (let i = 1; i <= 5; i++) go("pointermove", 200 + (far * i) / 5); go("pointerup", 200 + far); }, dx);
+  const turnsTo = (should, text) => page.waitForFunction((s) => document.querySelector("#here").dataset.state === s, should, { timeout: 60_000 }).catch(async () => wrong.push(`${text}: the button says ${await state()} instead of ${should}`));
+  const far = () => page.evaluate(() => window.oelde.gaze().goal.distance);
+  await page.goto(home);
+  await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
+  await is("off", "At first");
+  await context.grantPermissions(["geolocation"], { origin: home });
+  // A phone that has just woken up may be wrong by kilometers, even beyond the edge of the map.
+  await at({ latitude: 51.9, longitude: 8.1437, accuracy: 9000 });
+  await press("#here");
+  await wait(2500);
+  await is("seeks", "After a rough reading from outside the map");
+  await at({ ...SQUARE, accuracy: 300 });
+  await turnsTo("follows", "After switching it on");
+  expect((await far()) > 1000, "A spot that may be 300 meters off is shown from too close");
+  await at(SQUARE);
+  await point(90);
+  for (let i = 0; i < 20 && (await far()) > 270; i++) await wait(500);
+  expect((await far()) < 270, "The view stays far away although the spot is known better now");
+  await there(SQUARE, 90, "After switching it on");
+  await shot("osten");
+  await point(200);
+  await there(SQUARE, 200, "After turning around");
+  const next = { ...SQUARE, longitude: SQUARE.longitude + 0.0006 };
+  await at(next);
+  await there(next, 200, "After walking on");
+  await shot("weiter");
+  await press("#out"); await press("#tilt");
+  await is("follows", "After zooming and tilting");
+  await swipe(120);
+  await is("free", "After pushing the map");
+  await point(300);
+  await wait(3000);
+  expect((await off(next, 200))[1] < 4, "The map still turns after someone pushed it away");
+  await shot("geloest");
+  await press("#here");
+  await page.waitForFunction(() => document.querySelector("#here").dataset.state === "follows", null, { timeout: 60_000 });
+  await there(next, 300, "Back at the spot");
+  // On the hill of Stromberg the spot stays in the middle too. The picture shows it.
+  const HILL = { latitude: 51.8037, longitude: 8.1994, accuracy: 8 };
+  await at(HILL);
+  await there(HILL, 300, "On the hill of Stromberg");
+  await wait(6000);
+  await shot("stromberg");
+  await press("#here");
+  await is("off", "After switching it off");
+  // Zooming on the way there finishes the way.
+  await at(SQUARE);
+  await press("#here");
+  await page.waitForFunction(() => document.querySelector("#here").dataset.state !== "seeks", null, { timeout: 30_000 });
+  await press("#in");
+  await turnsTo("follows", "After zooming on the way to the spot");
+  expect((await far()) < 200, "Zooming on the way to the spot is forgotten");
+  // Someone who walks has no use for it, and nothing may pull the map away while the street loads.
+  await press("#go");
+  await is("off", "After starting to walk");
+  expect(await page.evaluate(() => document.querySelector("#here").disabled || document.querySelector("#here").hidden), "The button for the spot works while the street loads");
+  await page.waitForFunction(() => document.body.classList.contains("roams"), null, { timeout: 240_000 });
+  expect(await page.evaluate(() => document.querySelector("#here").hidden), "The button for the spot shows while walking");
+  await press("#away");
+  expect(await page.evaluate(() => { const b = document.querySelector("#here"); return !b.hidden && !b.disabled; }), "The button for the spot doesn't come back after walking");
+  await press("#here");
+  await turnsTo("follows", "After walking");
+  await at({ latitude: 51.96, longitude: 7.63, accuracy: 20 });
+  await turnsTo("off", "In Münster");
+  expect(/außerhalb/.test(await page.textContent("#toast")), "Nobody hears that Münster isn't on the map");
+  await context.clearPermissions();
+  await press("#here");
+  await page.waitForFunction(() => /Browser darf/.test(document.querySelector("#toast").textContent), null, { timeout: 30_000 }).catch(() => wrong.push("Nobody hears that the browser said no"));
+  await shot("abgelehnt");
+  // On a small phone the last button still stands above the edge of the map.
+  await page.setViewportSize({ width: 375, height: 548 });
+  await wait(1500);
+  expect(await page.evaluate(() => { const b = document.querySelector("#here").getBoundingClientRect(); return b.bottom <= document.querySelector("#view").getBoundingClientRect().bottom && b.height >= 44; }), "The button for the spot doesn't fit on a small phone");
+  await shot("klein");
+  const stored = await page.evaluate(() => localStorage.length + sessionStorage.length + document.cookie.length);
+  expect(!stored, "keeps something on the device");
+  await browser.close();
+  console.log(wrong.length ? `\n${[...new Set(wrong)].join("\n")}` : "\nNothing wrong.");
+  process.exit(wrong.length ? 1 : 0);
 }
 
 // The other pages, and nothing wider than the screen.

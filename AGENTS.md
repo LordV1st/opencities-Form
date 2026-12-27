@@ -120,6 +120,7 @@ OpenCities takes no side on which country a place belongs to. The same rule hold
 | `packages/opencities/src/engine/water.ts`, `water-*.ts` | Streams and lakes with real beds: the opening in the ground, banks, waves, current, mirrored trees, reeds and small bridges. Loaded only in places with a `water.json` |
 | `packages/opencities/src/engine/fields.ts`, `field-*.ts` | Fields with standing crops. `field-shapes.ts` lays them on the hills, `field-shaders.ts` holds the colors of each crop and season, `field-edges.ts` knows how far a spot is from the end of its field, `field-plants.ts` shapes the plants close by, and `field-things.ts` the trees, bushes and bales. Loaded only in places with a `fields.json` |
 | `packages/opencities/src/engine/turbines.ts`, `turbine-*.ts` | Wind turbines that turn. `turbine-shapes.ts` holds their parts and typical sizes. Loaded only in places with a `turbines.json` |
+| `packages/opencities/src/engine/here.ts` | The spot of the person with the phone, how sure it is and which way they look. `here()` on the map shows it, and can keep the view there and turn it with them. The page asks the device, as `eigene-seite/seite/ortung.js` does, and the viewer never does |
 | `packages/opencities/src/builder` | Turns open map data into a place |
 | `packages/opencities/src/check.mjs` | The checks |
 | `site/` | opencities.dev (Next.js) |

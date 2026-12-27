@@ -428,6 +428,18 @@ What we learned:
 - **Thin things far away flicker.** The shader keeps blades and towers at least about a pixel wide.
 - **What is estimated:** the shapes of the house, blades and tower, the red marks, the wind from the west-southwest and the speed. The red lights blink all night on the map. In Germany most have had to stay dark since 2025 until an aircraft comes near.
 
+## Where someone is, on a phone
+
+`here()` marks the spot of the person with the phone. With `follow`, the view stays there and turns, so up is where they look. The page reads the device and hands it over, because only a page can ask for permission.
+
+- **iPhones ask twice,** for motion and for location. The question about motion only appears right after a tap, so nothing may be awaited before it.
+- **Only one kind of event knows north.** Android sends `deviceorientationabsolute`. An iPhone has `webkitCompassHeading`, which is for the top of the phone, so add how far the screen is turned.
+- **A compass points to magnetic north.** Add the declination of the place, 3.7° in Oelde.
+- **Work the direction out from "up the screen" and "into the screen" together.** Then it stays the same from a phone that lies flat to one that stands upright.
+- `Permissions-Policy: geolocation=()` blocks the question without a word. It takes `geolocation=(self)`.
+- **The first readings are rough, and an iPhone may report an error before them.** Give up only when no spot has come for a while. Say that someone is outside the map only when the reading is sure enough for that, and come closer once a better one arrives.
+- **The view's height is an average over the hills around.** While it follows someone, it takes the ground at their spot, or the dot slides out of the middle on a slope.
+
 ## Time of day
 
 - **All light comes from one set of values.** `engine/light.ts` holds the colors and sun position for each time, and every shader reads them. Don't write a sun direction or light color into a shader.
