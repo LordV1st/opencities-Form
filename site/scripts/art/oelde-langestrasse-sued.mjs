@@ -40,7 +40,7 @@ export function lange_strasse_30() {
   for (const [u, z, w, h, c] of [[19.2, 6.72, 0.9, 0.25, "#5b7a3f"], [19.75, 6.42, 1.0, 0.42, "#4e6c36"], [20.3, 6.2, 0.7, 0.62, "#688a47"], [20.9, 6.35, 0.9, 0.35, "#56743b"]]) g.box(u - M, u - M + w, z, z + h, 0.3 - 0.05 * w, c);
   const back = s.wall([5.56, 12.79], [-0.18, 12.09]); for (const u of [1.7, 4.1]) back.win(u, 1.1, 1.1, 2.4, { sill: true, sillColor: "#b9b4a9" });
   const about = { name: "Lange Straße 30", notes: `${REST} The front follows the photo, without the old name over the gate. Behind the tree the timber frame continues the pattern beside it, and the windows at the back are estimated.` }, photo = "Lange Straße 30, 1, Oelde, Landkreis Warendorf.jpg";
-  return [{ id: "w346629357", ...about, shapeSources: [...sources(346629357, photo), MESH], sections: s.out }, { id: "w508019777", ...about, shapeSources: [...sources(508019777, photo), MESH], sections: n.out }];
+  return [{ id: "w346629357", zero: 89.43, ...about, shapeSources: [...sources(346629357, photo), MESH], sections: s.out }, { id: "w508019777", zero: 89.38, ...about, shapeSources: [...sources(508019777, photo), MESH], sections: n.out }];
 }
 
 /** Lange Straße 40: a tiny house of grey plaster on the corner, with a steep roof and white windows. */
@@ -68,7 +68,7 @@ export function lange_strasse_40() {
   g.box(-0.02, l - 4.54, 0, 2.5, 0.03, SIDE); g.box(-0.02, 1.02, 2.5, 2.58, 0.06, "#c9c8c3"); for (let u = 0.02; u < 0.98; u += 0.12) g.box(u, u + 0.1, 2.6, 3.92, 0.04, u % 0.24 < 0.12 ? "#8f7a48" : "#83703f"); for (const z of [2.75, 3.72]) g.box(0, 1.0, z, z + 0.08, 0.07, "#77653a"); for (const u of [0.02, 0.92]) g.box(u, u + 0.09, 2.2, 4.02, 0.1, "#77653a");
   const h = wall([5.16, D], [left(D), D]); h.win(2.9, 0.9, 2.9, 3.8);
   return {
-    id: "w346629303", name: "Lange Straße 40", shapeSources: sources(346629303, "Lange Straße 40, 1, Oelde, Landkreis Warendorf.jpg"),
+    id: "w346629303", zero: 89.55, name: "Lange Straße 40", shapeSources: sources(346629303, "Lange Straße 40, 1, Oelde, Landkreis Warendorf.jpg"),
     notes: `${HEIGHTS} The front and the gable follow the photo, which shows that the house is less deep than its outline: behind it is a low yard with a fence. The side to the yard is estimated.`, sections: b.out,
   };
 }
@@ -121,7 +121,7 @@ export function lange_strasse_42() {
   for (let i = 0; i < 4; i++) g.box(7.62 - G + i * 0.33, 7.92 - G + i * 0.33, 1.24, 1.56, 0.14, "#e8e8e5"); g.pipe(0.08, 0.05, 7.95, "#574c47", 0.13);
   for (let x = 1.6; x < 9; x += 0.52) if (x < 6.3 || x > 7.9) side.plane([[x, -0.12], [x + 0.05, -0.12], [x + 0.05, 1.3], [x, 1.3]], null, ([, y]) => line([-0.2, EAVE], [1.36, KNEE])(y) + 0.05, SEAM, SEAM);
   return {
-    id: "w346627885", name: "Lange Straße 42", shapeSources: sources(346627885, "Lange Straße 42, 1, Oelde, Landkreis Warendorf.jpg", "Lange Straße 40, 1, Oelde, Landkreis Warendorf.jpg"),
+    id: "w346627885", zero: 89.62, name: "Lange Straße 42", shapeSources: sources(346627885, "Lange Straße 42, 1, Oelde, Landkreis Warendorf.jpg", "Lange Straße 40, 1, Oelde, Landkreis Warendorf.jpg"),
     notes: `${HEIGHTS} Both sides and the cut corner follow the photo, without the strips on the shop windows. The plaster ornaments are simplified. The flat top of the roof follows an aerial photo of 2024, and the back is estimated.`, sections: [...b.out, ...side.out],
   };
 }
@@ -190,7 +190,7 @@ export function overbergstrasse_4() {
   const up = (x) => 14.95 + (min(x + 0.6, 11.5 - x) - 1.7) * 1.17, low = (x) => 11.7 + (min(x + 0.6, 11.5 - x) - 2) * 1.23, flat = (x) => 10.45 + min(x + 0.6, 11.5 - x) * 0.625; plane([[7.9, 15.7], [10.15, 15.7], [10.15, 20], [7.9, 20]], 14.6, ([x]) => 15.25 + (10.15 - x) * 0.95, TILE, shade(TILE, 6)); block(10.1, 10.2, 15.7, 20, 14.9, 15.27, GUT);
   for (const y of [4.4, 30.4, 34]) for (const x of [1.25, 9.65]) pane(x - 0.5, x + 0.5, y - 0.6, y + 0.6, ([v]) => max(low(v), flat(v)) + 0.02); block(5.3, 5.7, 17.4, 18.2, 19.8, 20.45, "#b9bdc1");
   return {
-    id: "w242532101", name: "Volkshochschule Oelde", shapeSources: [...sources(242532101, "Overbergstraße 4, 1, Oelde, Landkreis Warendorf.jpg"), MESH],
+    id: "w242532101", zero: 90.3, name: "Volkshochschule Oelde", shapeSources: [...sources(242532101, "Overbergstraße 4, 1, Oelde, Landkreis Warendorf.jpg"), MESH],
     notes: `${REST} The southern front and the long side follow the photo, where a tree hides much of the long side. The northern front repeats the southern one, and the windows at the back are estimated.`, sections: b.out,
   };
 }
@@ -230,7 +230,7 @@ export function stromberger_tor_10() {
   g.pipe(0.1, 0.9, 5.3, "#47413d", 0.22); g.pipe(0.1, 0.1, 0.9, "#8d6a4c", 0.22); g.box(-0.08, L + 0.1, 6.16, 6.3, 0.34, "#6e7371", { back: 0.2 });
   const r = wall([7.69, 12.99], [-0.07, 12.91]), w = wall([-0.07, 12.91], [0, 0]); for (const u of [1.6, 4.2, 6.6]) for (const z of [1.3, 3.9]) r.win(u, 1, z, z + 1.2, { sill: true, sillColor: "#a7a49e" }); for (const u of [3.4, 9.4]) for (const z of [1.3, 3.9]) w.win(u, 1, z, z + 1.2, { sill: true, sillColor: "#a7a49e" }); for (const u of [6.6, 8.6]) w.win(u, 0.8, 7.2, 8.2, { d: 0.12, sill: true, sillColor: "#a7a49e" });
   return {
-    id: "w346627905", name: "Stromberger Tor 10", shapeSources: sources(346627905, "Stromberger Tor 10, 1, Oelde, Landkreis Warendorf.jpg"),
+    id: "w346627905", zero: 88.35, name: "Stromberger Tor 10", shapeSources: sources(346627905, "Stromberger Tor 10, 1, Oelde, Landkreis Warendorf.jpg"),
     notes: `${HEIGHTS} Both sides at the corner follow the photo, with blank signs. A tree hides the western end of the front, so its windows are estimated, and so are the back and the western gable. Roof windows and chimneys follow an aerial photo of 2024.`, sections: b.out,
   };
 }
@@ -284,7 +284,7 @@ export function stromberger_tor_17() {
   const n = wall([L, 8.4], [L, 0]); n.box(0, 8.4, 4, 7.7, 0.02, SIDE); n.shape([[0.1, 7.72], [2.05, 9.78], [6.3, 9.78], [8.3, 7.82]], 7.4, 0.24, SIDE); for (const y of [3.05, 5.2]) { n.win(8.4 - y, 0.56, 7.95, 9.2, { cols: 1, d: 0.26, frame: "#d9d5c6" }); n.box(8.4 - y - 0.4, 8.4 - y + 0.4, 7.8, 7.92, 0.36, STONE); }
   f.pipe(L - 0.02, 4.05, 7.6, DARK, 0.1); f.pipe(W - 0.03, 0.1, 7.7, "#4b4641", 0.1); const a = wall([16.19, 8.45], [3.84, 8.43]); for (const u of [1.8, 4.6, 7.4, 10.4]) for (const z of [1.3, 4.7]) a.win(u, 1.1, z, z + 1.6, { sill: true, sillColor: STONE });
   return {
-    id: "w346628028", name: "Stromberger Tor 17", shapeSources: sources(346628028, "Stromberger Tor 17, 1, Oelde, Landkreis Warendorf.jpg"),
+    id: "w346628028", zero: 88.16, name: "Stromberger Tor 17", shapeSources: sources(346628028, "Stromberger Tor 17, 1, Oelde, Landkreis Warendorf.jpg"),
     notes: `${HEIGHTS} The front and the plain side follow the photo, without the house number, the advertisements and the year on the weathervane. The plaster ornaments are simplified. The back is estimated, and its roof window follows an aerial photo of 2024.`, sections: b.out,
   };
 }
@@ -334,7 +334,7 @@ export function carl_haver_platz_7() {
   // Sides and back, which are estimated
   const plain = { cols: 2, bar: 0.3, frame: FRAME, sill: true, sillColor: STONE }, e = wall([-0.45, 12.6], [-0.02, 1.1]), k = wall([WEST, 13.3], [22.2, 13.3]), s = wall([22.2, 12.6], [-0.45, 12.6]), h = wall([2.54, 13], [1.97, 31.1]), o = wall([1.97, 31.1], [11.46, 31.2]); for (const z of [1.3, 5]) { for (const u of [2.2, 5.6, 9]) e.win(u, 1, z, z + 1.8, plain); for (const u of [1.3, 3.6, 5.4]) k.win(u, 1, z, z + 1.5, plain); } for (const u of [7.4, 10.4, 13.4, 16.4, 19.6]) s.win(u, 1, 5, 6.8, plain); for (let u = 2; u < 17; u += 3) h.win(u, 1.8, 1, 2.4, { cols: 3 }); for (const u of [2, 4.8, 7.6]) o.win(u, 1.6, 1, 2.4, { cols: 2 });
   return {
-    id: "w1443889399", name: "Ökumenisches Pfarrbüro", shapeSources: [...sources(1443889399, "Carl-Haver-Platz 7, 1, Oelde, Landkreis Warendorf.jpg"), MESH],
+    id: "w1443889399", zero: 87.42, name: "Ökumenisches Pfarrbüro", shapeSources: [...sources(1443889399, "Carl-Haver-Platz 7, 1, Oelde, Landkreis Warendorf.jpg"), MESH],
     notes: `${REST} The front follows the photo, where trees hide the left end and half of the gable, which is drawn like its other half. The part of red brick on the right is missing from the outline on the map, so it reaches beyond it. The sides and the back are estimated.`, sections: b.out,
   };
 }
@@ -381,7 +381,7 @@ export function herrenstrasse_9() {
   const h = wall([18.6, 10.27], [0, 10.4]), k = wall([18.44, 13.6], [12.6, 13.77]), l = wall([-1.3, 10.2], [-1.3, 1.7]), t = wall([0, 10.4], [0, 0]), v = wall([-14.62, 12.41], [-14.37, 0.01]), s = wall([-8.36, 12.42], [-14.62, 12.41]), more = { ...PLAIN, sill: true, sillColor: LEDGE }; for (const u of [1.5, 4.3, 7.2, 10.2, 13.1, 16]) h.win(u, 1.05, 5.4, 7.3, more); for (const u of [7.6, 9.6, 11.6]) h.win(u, 1.05, 1.5, 3.4, more); for (const u of [1.6, 4.2]) k.win(u, 1.4, 1.2, 3, more);
   wall([18.44, 10.29], [18.44, 13.6]).shop(0.5, 2.9, 0.4, 3.2, { n: 2 }); l.win(4.2, 1, 5.2, 6.8, more); for (const u of [4.6, 6.4]) t.win(u, 0.8, 9.2, 10.65, more); for (const u of [2, 4.8, 7.6, 10.2]) v.win(u, 1.1, 1.4, 3.1, more); for (const u of [1.6, 4.6]) s.win(u, 1.2, 1.4, 3.1, more);
   return {
-    id: "w346627681", name: "Herrenstraße 9", shapeSources: [...sources(346627681, "Herrenstraße 9, 1, Oelde, Landkreis Warendorf.jpg"), MESH],
+    id: "w346627681", zero: 89.06, name: "Herrenstraße 9", shapeSources: [...sources(346627681, "Herrenstraße 9, 1, Oelde, Landkreis Warendorf.jpg"), MESH],
     notes: `${REST} The front, the gable at the corner and the low wing follow the photo. The plaque over the door stays plain. The backs and the other gable are estimated.`, sections: b.out,
   };
 }
@@ -424,7 +424,7 @@ export function lange_strasse_45() {
   const n = (y) => (40.82 - y) * (k.long / 38.92); k.box(n(8.9), k.long, 0, 11.6, 0.05, TOWER); k.box(n(8.5), n(2.3), 6, 9, 0.08, FRAME); for (let i = 0; i < 5; i++) k.box(n(8.4) + i * 1.36, n(8.4) + i * 1.36 + 1.28, 6.1, 8.9, 0.1, GLASS, { windows: "glass" }); for (const y of [38, 31.4, 25.8, 12.4]) glass(k, n(y + 1.15), n(y - 1.15), 4.95, 8.7, { bar: 7.7 });
   for (const [a, e] of [[2.4, 8.2], [10, 15.6], [17.2, 22.4], [24, 28]]) { glass(k, n(e), n(a), 0.05, 3.4, { cols: 4, bar: 2.6, sill: false, d: a < 9 ? 0.07 : 0.02 }); k.box(n(e) - 0.2, n(a) + 0.2, 4.1, 4.18, 1.2, "#aeb9bd"); for (let u = n(e); u <= n(a) + 0.1; u += (n(a) - n(e)) / 4) k.box(u - 0.03, u + 0.03, 4.02, 4.1, 1.2, FRAME); }
   return {
-    id: "w307929223", name: "Lange Straße 45", shapeSources: [...sources(307929223, "Lange Straße 45, 1, Oelde, Landkreis Warendorf.jpg"), MESH],
+    id: "w307929223", zero: 89.54, name: "Lange Straße 45", shapeSources: [...sources(307929223, "Lange Straße 45, 1, Oelde, Landkreis Warendorf.jpg"), MESH],
     notes: `No published height was found, so none is given as a fact. The corner of brick and the white front follow the photo, with blank signs. The state's 3D model LoD2 still shows older houses here, so the tall northern part and its sides follow the state's 3D mesh of June 2024 (Geobasis NRW), and the flat roofs an aerial photo of 2024. The inside of the entrance and the ground floor in the north are estimated.`, sections: [...b.out, ...t.out],
   };
 }

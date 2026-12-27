@@ -26,7 +26,7 @@ export function geiststrasse_19() {
   const g = wall([8.04, 16.24], [0.35, 15.85]); for (const u of [1.9, 5.6]) { g.win(u, 1.1, 1.0, 2.5); g.win(u === 1.9 ? 2.9 : 4.7, 0.95, 4.4, 5.7); }
   for (const s of [wall([8.4, 9.2], [8.04, 16.24]), wall([0.35, 15.85], [0.05, 9.5])]) for (const u of [1.6, 4.4]) s.win(u, 1.0, 1.0, 2.4);
   return {
-    id: "w346629400", name: "Geiststraße 19", shapeSources: sources(346629400, "Geiststraße 19, 1, Oelde, Landkreis Warendorf.jpg"),
+    id: "w346629400", zero: 90.0, name: "Geiststraße 19", shapeSources: sources(346629400, "Geiststraße 19, 1, Oelde, Landkreis Warendorf.jpg"),
     notes: `${HEIGHTS} The front follows the photo. The sides and the back are estimated.`, sections: b.out,
   };
 }
@@ -106,7 +106,7 @@ export function geiststrasse_25() {
 
   const back = wall(T(5.66), [5.04, 10.11]), rear = wall([13.7, 8.7], [5.35, 8.7]); rear.win(3.6, 1.0, 10.9, 12.3, { bar: 0.34 }); for (const u of [2.2, 5.2, 8.4]) for (const z of [1.5, 5.4]) back.win(u, 1.0, z, z + 1.7, { bar: 0.34 }); for (const u of [2, 5]) for (const z of [1.6, 5.4]) left.win(u, 0.9, z, z + 1.6, { bar: 0.34 }); left.win(L / 2, 0.9, 9.2, 10.4, { bar: 0.34 });
   return {
-    id: "w346628163", name: "Geiststraße 25", shapeSources: sources(346628163, "Geiststraße 25, 1, Oelde, Landkreis Warendorf.jpg"),
+    id: "w346628163", zero: 90.23, name: "Geiststraße 25", shapeSources: sources(346628163, "Geiststraße 25, 1, Oelde, Landkreis Warendorf.jpg"),
     notes: `${HEIGHTS} The sides toward Estinghauserhof and Geiststraße follow the photo. A tree hides part of the slate gable. The left end and the back are estimated.`, sections: b.out,
   };
 }
@@ -167,7 +167,7 @@ export function simmeriss_1() {
 
   const back = wall([12.37, 12.78], [3.87, 12.75]), rear = wall([3.86, 15.2], [0.21, 15.18]); for (const u of [1.6, 4.2, 6.8]) for (const z of [1.4, 5.5]) back.win(u, 1.0, z, z + 1.9, { bar: 0.3 }); for (const z of [1.4, 5.3]) rear.win(1.8, 0.9, z, z + 1.5, { bar: 0.3 });
   return {
-    id: "w346628032", name: "Simmeriss 1", shapeSources: sources(346628032, "Geiststraße 28 + Simmeriss 1, 1, Oelde, Landkreis Warendorf.jpg", "Geiststraße 28 + Simmeriss 1, 2, Oelde, Landkreis Warendorf.jpg"),
+    id: "w346628032", zero: 90.67, name: "Simmeriss 1", shapeSources: sources(346628032, "Geiststraße 28 + Simmeriss 1, 1, Oelde, Landkreis Warendorf.jpg", "Geiststraße 28 + Simmeriss 1, 2, Oelde, Landkreis Warendorf.jpg"),
     notes: `${HEIGHTS} Both street sides follow the photos. Bushes and parked cars hide parts of the base. The ornaments are simplified, and the back is estimated.`, sections: b.out,
   };
 }
@@ -186,7 +186,7 @@ export function geiststrasse_28() {
 
   const l = wall([0.01, 12.68], [0, 0]), back = wall([12.98, 12.7], [0.01, 12.68]); bands(l, 0, l.long, [3.0, 3.6, 9.0, 9.6]); for (const u of [3.3, 9.3]) { window(l, u, 0.95, 1.18, 3.3); window(l, u, 0.95, 5.2, 7.4); } for (const u of [1.6, 4.5, 7.4, 10.4]) for (const z of [1.3, 5.3]) back.win(u, 1.0, z, z + 1.9, { bar: 0.3 });
   return {
-    id: "w346628085", name: "Geiststraße 28", shapeSources: sources(346628085, "Geiststraße 28 + Simmeriss 1, 1, Oelde, Landkreis Warendorf.jpg", "Geiststraße 28 + Simmeriss 1, 2, Oelde, Landkreis Warendorf.jpg"),
+    id: "w346628085", zero: 90.7, name: "Geiststraße 28", shapeSources: sources(346628085, "Geiststraße 28 + Simmeriss 1, 1, Oelde, Landkreis Warendorf.jpg", "Geiststraße 28 + Simmeriss 1, 2, Oelde, Landkreis Warendorf.jpg"),
     notes: `${HEIGHTS} The front follows the photos, which show it at an angle. The left end and the back are estimated.`, sections: b.out,
   };
 }
@@ -239,7 +239,7 @@ export function geiststrasse_36() {
 
   const long = wall([-5.45, 41.34], [1.26, 18.92]); for (let u = 3; u < 22; u += 4) long.win(u, 1.8, 2.2, 3.9, { cols: 3 });
   return {
-    id: "w346627675", name: "Geiststraße 36", shapeSources: sources(346627675, "Geiststraße 36, 1, Oelde, Landkreis Warendorf.jpg"),
+    id: "w346627675", zero: 90.68, name: "Geiststraße 36", shapeSources: sources(346627675, "Geiststraße 36, 1, Oelde, Landkreis Warendorf.jpg"),
     notes: `${HEIGHTS} The front follows the photo. A tree hides part of the curved gable and the left dormer. The houses behind it follow the city's aerial photo of 2024, and their heights are estimated.`, sections: b.out,
   };
 }

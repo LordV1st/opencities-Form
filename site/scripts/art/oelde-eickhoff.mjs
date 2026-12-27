@@ -64,7 +64,7 @@ export function eickhoff_2() {
   // The side toward the garden, which no photo shows
   const k = wall([18.72, 6.09], [3.89, 8.09]); for (const u of [2, 5, 11.5]) k.win(u, 1.1, 1, 2.4); k.door(8.2, 1, 0.05, 2.15, GREEN, { pane: PANE });
   return {
-    id: "w346630604", name: "Eickhoff 2", shapeSources: sources(346630604, photo("Eickhoff 2"), photo("Eickhoff")),
+    id: "w346630604", zero: 87.83, name: "Eickhoff 2", shapeSources: sources(346630604, photo("Eickhoff 2"), photo("Eickhoff")),
     notes: `${HEIGHTS} The street front and the slate gable follow the photos. The side toward the garden and the low part behind the flat roof are estimated.`, sections: b.out,
   };
 }
@@ -99,7 +99,7 @@ export function eickhoff_10() {
   // Sides and back, which no photo shows
   const g = wall([10.77, 17.43], [2.22, 17.62]), s = wall([2.22, 17.62], [2.74, 7.43]); for (const u of [2, 4.3, 6.6]) for (const z of [1, 4.2]) g.win(u, 1.1, z, z + 1.45, { frame: WHITE }); g.win(4.25, 1.1, 7.9, 9.2, { frame: WHITE }); for (const u of [2.5, 6.5]) for (const z of [1, 4.2]) s.win(u, 1.1, z, z + 1.45, { frame: WHITE });
   return {
-    id: "w346630621", name: "Eickhoff 10", shapeSources: sources(346630621, photo("Eickhoff 10")),
+    id: "w346630621", zero: 88.14, name: "Eickhoff 10", shapeSources: sources(346630621, photo("Eickhoff 10")),
     notes: `${HEIGHTS} The street front follows the photo. The wing behind it follows the outline and the state's aerial photo, and its walls are estimated.`, sections: b.out,
   };
 }
@@ -122,7 +122,7 @@ export function eickhoff_8() {
   f.hood(7.32, 1.4, 2.78, 0.1, "#b8604b", { thick: 0.36, d: 0.03, n: 6 }); f.door(7.32, 1.25, 0.2, 2.78, "#5b4a3e", { over: 0.5, pane: PANE }); f.box(6.6, 8.04, 0, 0.18, 0.4, STONE);
   for (const [p, q, us] of [[[W, 5.4], [15.6, 5.4], [2]], [[15.6, 5.4], [15.67, 17.27], [2, 5, 8]], [[W, 12.15], [0, 11.95], [6.2, 9.8]]]) { const g = wall(p, q); for (const u of us) for (const z of q[1] === 11.95 ? [4.4] : [1, 4.2]) g.win(u, 1, z, z + 1.4, { frame: WHITE, sur: undefined }); }
   return {
-    id: "w346630529", name: "Eickhoff 8", shapeSources: sources(346630529, photo("Eickhoff 10"), photo("Eickhoff")),
+    id: "w346630529", zero: 88.23, name: "Eickhoff 8", shapeSources: sources(346630529, photo("Eickhoff 10"), photo("Eickhoff")),
     notes: `${HEIGHTS} The photos show the left edge of the brick front close by and the rest from far away. So its bricks, shutters and gable follow them, and the number of windows and the door are estimated, as are the sides and the back.`, sections: b.out,
   };
 }
@@ -142,7 +142,7 @@ export function eickhoff_12() {
   f.box(5.78, 7.05, 0.08, 2.42, 0.035, EDGE); f.box(5.9, 6.95, 0.08, 2.3, 0.05, "#d9d8d4"); f.door(6.42, 0.95, 0.1, 2.05, "#f7f7f5", { d: 0.062, panel: "#e3e3e0" }); f.box(6, 6.85, 2.1, 2.26, 0.07, PANE, { windows: "glass" }); for (const z of [1, 1.3, 1.6]) f.box(6.45, 6.72, z, z + 0.24, 0.11, PANE, { windows: "glass" }); lantern(f, 5.55, 1.55, 0.25); f.box(5.7, 7.1, 0, 0.1, 0.35, GREY); f.pipe(7.33, 0, 5.9, "#a3aeb2");
   const g = wall([W, 8.74], [0.02, 8.75]), s = wall([0.02, 8.75], [0, 0]); for (const u of [3, 5.6]) for (const z of [1, 3.8]) g.win(u, 1.05, z, z + 1.35); for (const u of [2.2, 6]) for (const z of [1, 3.8]) s.win(u, 1, z, z + 1.35);
   return {
-    id: "w346630640", name: "Eickhoff 12", shapeSources: sources(346630640, photo("Eickhoff 10")),
+    id: "w346630640", zero: 88.26, name: "Eickhoff 12", shapeSources: sources(346630640, photo("Eickhoff 10")),
     notes: `${HEIGHTS} The white gable follows the photo of the house beside it, which shows all of it from the side. The other walls are estimated.`, sections: b.out,
   };
 }
@@ -181,7 +181,7 @@ export function eickhoff_21() {
   }, TIMBER); window(side, 3.44, 4.18, 3.46, 4.3, { cols: 2, rows: 3, t: 0.045 }); window(side, 4.4, 5.05, 0.95, 2.26, { cols: 2, rows: 4, t: 0.045 }); window(side, 2.5, 3.18, 0.95, 1.95, { cols: 2, rows: 3, t: 0.045 }); window(side, 6, 6.7, 0.95, 2.2, { cols: 2, rows: 4, t: 0.045 }); lantern(side, 4, 2.42, 0.22, "#dfe0dc");
   const g = wall([W, 0], [5.84, 11.44]); g.box(3.2, 11.4, 0, 4.2, 0.01, "#b9674a"); const k = wall([3.96, 9.22], [-0.08, 9.18]); k.win(1.2, 0.9, 1, 2.2); k.win(2.6, 0.9, 1, 2.2); k.win(2.4, 0.9, 4.9, 6);
   return {
-    id: "w346630631", name: "Eickhoff 21", shapeSources: sources(346630631, photo("Eickhoff 21")),
+    id: "w346630631", zero: 88.37, name: "Eickhoff 21", shapeSources: sources(346630631, photo("Eickhoff 21")),
     notes: `${HEIGHTS} The gable to the street and the side toward the yard follow the photo. A car and a tree hide their lowest parts, which are estimated, like the back.`, sections: b.out,
   };
 }
@@ -225,7 +225,7 @@ export function eickhoff_25() {
   // The back and the side toward the garden, which no photo shows
   const g = wall([7.05, Z], [1.37, Z]), y = wall([-0.04, E], [0, 0]); g.win(1.6, 1, 1, 2.1, { frame: WHITE }); g.win(4, 1, 1, 2.1, { frame: WHITE }); g.win(2.9, 0.9, 4.9, 5.9, { frame: WHITE }); y.timber({ posts: [2.4, 4.8, 7.2, 9.6, 12].map((u) => [u, 0.1, 4.2]), rails: [[0.2, 0, E], [2.1, 0, E], [3.17, 0, E]] }, TIMBER);
   return {
-    id: "w346630608", name: "Eickhoff 25", shapeSources: sources(346630608, photo("Eickhoff 25"), photo("Lehmwall")),
+    id: "w346630608", zero: 88.57, name: "Eickhoff 25", shapeSources: sources(346630608, photo("Eickhoff 25"), photo("Lehmwall")),
     notes: `${HEIGHTS} The gable and the long side follow the photos, where a tree hides the left edge of the gable. The side toward the garden, the back and the chimney are estimated.`, sections: b.out,
   };
 }
@@ -253,7 +253,7 @@ export function lehmwall_7() {
   const e = wall([W, 0], [9.44, 5.85]), k = wall([5.6, D], [-1.19, 14.44]), y = wall([5.7, 5.91], [5.6, D]); window(e, 2.9, 0.86, 1.35, 2.54); for (const u of [2, 4.8]) window(k, u, 0.92, 1.35, 2.54); window(k, 3.4, 0.92, 4.8, 6); for (const u of [2, 6]) window(y, u, 0.92, 1.35, 2.54);
   e.verge([[-0.36, 4.7], [2.92, 8.05], [6.2, 4.73]], 0.28, "#c9cbc9", TILE, { thick: 0.2 });
   return {
-    id: "w346630601", name: "Heimathaus Oelde", shapeSources: sources(346630601, photo("Lehmwall")),
+    id: "w346630601", zero: 88.87, name: "Heimathaus Oelde", shapeSources: sources(346630601, photo("Lehmwall")),
     notes: `${HEIGHTS} The gable and the wing beside it follow the photo. The timber wall along the lane is seen only from the side, so its pattern is simplified, and the back is estimated.`, sections: b.out,
   };
 }
@@ -333,7 +333,7 @@ export function poststrasse_6() {
   // The back, which no photo shows
   const k = wall([14.73, B], [9.48, B]), o = wall([9.48, 19.8], [-9.14, 19.79]), v = wall([9.48, B], [9.48, 19.8]); k.win(2.6, 1.1, 6.6, 8.2, { rows: 2, bar: 0.3 }); for (const u of [1.2, 4.6]) v.win(u, 0.95, 2.1, 4.1, { rows: 1, bar: 0.4, frame: WHITE }); for (let u = 2; u < 18; u += 3.4) o.win(u, 1.1, 2.1, 3.9, { rows: 2, bar: 0.3, frame: WHITE }); o.box(0, 18.62, 5.68, 5.86, 0.1, LEDGE); v.box(0, 8.3, 5.68, 5.86, 0.1, LEDGE); const back = wall([W, B], [L, B]); for (const u of [7, 10, 13, 16]) small(back, u, 1.05, 6.5, 8.2);
   return {
-    id: "w348380729", name: "Poststraße 6", shapeSources: sources(348380729, photo("Poststraße 6"), photo("Poststraße 6", 2)),
+    id: "w348380729", zero: 94.4, name: "Poststraße 6", shapeSources: sources(348380729, photo("Poststraße 6"), photo("Poststraße 6", 2)),
     notes: `${HEIGHTS} The street front, both ends and the terrace follow the two photos. The map draws only one shallow bay at the west end, but the photos show two over the arched windows, so they stand where the photos have them. The stone figures are simplified, and the back is estimated.`, sections: b.out,
   };
 }
@@ -394,7 +394,7 @@ export function poststrasse_9() {
   const D = (u, y) => [9.39 - 0.802 * u - 0.597 * y, 8.13 + 0.597 * u - 0.802 * y]; add([D(8.35, 0.8), D(11.2, 0.8), D(11.2, 2.4), D(8.35, 2.4)], 8, 10.95, "#6f6a66"); facet([[...D(8.2, 0.6), 10.9], [...D(11.35, 0.6), 10.9], [...D(11.35, 3.75), 12.1], [...D(8.2, 3.75), 12.1]], 10.8, "#625e5b", "#827570"); const q = wall(D(8.35, 0.8), D(11.2, 0.8)); for (const u of [0.8, 2.05]) q.win(u, 0.95, 9.5, 10.7, { frame: WHITE });
   const s = wall([9.39, 8.13], [-2.07, 16.67]), e = wall([-2.07, 16.67], [-6.4, 11.89]), k = wall([-4.56, 10.23], [-7.62, 6.81]); s.box(0, 14.29, 0, 0.62, 0.04, PLINTH); s.box(0, 14.29, 7.94, 8.12, 0.43, GUTTER); s.box(0, 14.29, 7.72, 7.96, 0.18, GREY); for (const u of [2, 5.2, 8.6, 12]) for (const z of [1.45, 5.3]) s.win(u, 1.05, z, z + 1.75, { cols: 2, bar: 0.3, frame: WHITE, sill: true, sillColor: CREAM }); for (const u of [1.8, 4.6]) for (const z of [1.45, 5.3]) e.win(u, 0.95, z, z + 1.65, { cols: 2, bar: 0.3, frame: WHITE }); k.shape([[-1.2, 13.45], [4.59, 8.2]], 7.95, 0.02, RED); k.win(2.2, 0.9, 5.3, 6.9, { cols: 2, bar: 0.3, frame: WHITE }); k.door(3.3, 0.95, 0.1, 2.2, "#6b5a4c", { pane: PANE });
   return {
-    id: "w348380733", name: "Poststraße 9", shapeSources: sources(348380733, photo("Poststraße 9")),
+    id: "w348380733", zero: 95.1, name: "Poststraße 9", shapeSources: sources(348380733, photo("Poststraße 9")),
     notes: `${HEIGHTS} The three walls toward the street follow the photo, with their ornaments simplified. The walls toward the garden and the yard are estimated, and the wide dormer there follows the state's aerial photo.`, sections: b.out,
   };
 }
@@ -447,7 +447,7 @@ export function poststrasse_5() {
   // The walls that no photo shows
   for (const u of [1.45, 3.8, 6.15, 8.5]) window(s, u, 1.94, 3.86); for (const u of [4.2, 5.92]) window(s, u, 5.55, 7.28, 0.95); const q = wall([W, D], [x0, D]); q.box(0, 11.57, 0, 1.15, 0.05, PLINTH); q.box(0, 11.57, 4.72, 4.87, 0.06, TRIM); for (const u of [1.5, 3.7, 7.9, 10.1]) window(q, u, 1.94, 3.86); q.door(5.8, 1.1, 1.15, 3.3, "#6b5a4c", { over: 0.5, pane: PANE }); q.box(5.1, 6.5, 0, 1.12, 1, "#85827a"); for (let i = 0; i < 4; i++) q.box(5.1, 6.5, 0, 0.9 - i * 0.22, 1.3 + i * 0.3, "#7c7a72");
   return {
-    id: "w348380714", name: "Poststraße 5", shapeSources: sources(348380714, photo("Poststraße 5")),
+    id: "w348380714", zero: 94.73, name: "Poststraße 5", shapeSources: sources(348380714, photo("Poststraße 5")),
     notes: `${HEIGHTS} The side toward the garden with its veranda and the left half of the north gable follow the photo. The other walls are estimated.`, sections: b.out,
   };
 }
@@ -530,7 +530,7 @@ export function bahnhofstrasse_17() {
   // The stairwell of glass between the villa and the wing
   for (const [q, long, k] of [[wall([2.28, 14.33], [2.28, 19.45]), 5.12, 3], [wall([2.28, 19.45], [-4.57, 19.44]), 6.85, 4], [wall([-4.57, 19.44], [-4.57, 14.33]), 5.11, 3]]) for (let i = 0; i < 6; i++) q.shop(0, long, 0.15 + i * 1.96, 2.11 + i * 1.96, { n: k, frame: "#7d908f", pane: i % 3 === 1 ? "#a9bebb" : "#9ab1af", t: 0.035 });
   return {
-    id: "w346630533", name: "Bahnhofstraße 17", shapeSources: sources(346630533, photo("Bahnhofstraße 17"), photo("Bahnhofstraße 17", 2), photo("Bahnhofstraße 17", 3)),
+    id: "w346630533", zero: 91.09, name: "Bahnhofstraße 17", shapeSources: sources(346630533, photo("Bahnhofstraße 17"), photo("Bahnhofstraße 17", 2), photo("Bahnhofstraße 17", 3)),
     notes: `${HEIGHTS} The villa follows three photos, with its stone carving simplified. Windows behind trees repeat the ones beside them. Only one stretch of the new wing's glass front and one edge of the glass stairwell are seen, so the rest of both is estimated. The map lets the wing stand out toward the street beside the villa, which neither the photo nor the aerial photo shows, so that part is left out.`, sections: b.out,
   };
 }
@@ -561,7 +561,7 @@ export function eickhoff_1() {
   // The side toward the market square, and the back, which no photo shows
   const s = wall([0.58, 12.5], [0, 0]), k = wall([8.93, 12.29], [0.58, 12.5]); s.rows(0, 12.5, 0.2, 6.2, 0.4, JOINT); s.box(0, 12.05, 6.14, 6.34, 0.2, "#565b5e"); s.box(12.05, 12.51, 0, 7.33, 0.04, BRICK); s.box(12, 12.55, 7.3, 7.43, 0.1, GREY); s.box(0, 12.05, 0, 0.24, 0.03, "#6d5a50"); for (const u of [2.4, 5.4, 8.4]) { s.win(u, 1.1, 4.1, 5.45, { cols: 2, frame: WHITE }); s.box(u - 0.62, u + 0.62, 4.02, 4.1, 0.1, "#6c6a67"); } for (const u of [2, 6.3]) for (const z of [1, 4.1]) k.win(u, 1.1, z, z + 1.35, { cols: 2, frame: WHITE }); k.win(4.2, 1.1, 7, 8.2, { cols: 2, frame: WHITE });
   return {
-    id: "w346630544", name: "Eickhoff 1", shapeSources: sources(346630544, photo("Eickhoff")),
+    id: "w346630544", zero: 88.0, name: "Eickhoff 1", shapeSources: sources(346630544, photo("Eickhoff")),
     notes: `${HEIGHTS} The gable toward the street follows the photo, which shows it at an angle. Of the side toward the market square the photo shows only the corner, so its windows are estimated, as is the back.`, sections: b.out,
   };
 }
@@ -580,7 +580,7 @@ export function eickhoff_3() {
   // The sides and the back, which no photo shows
   const k = wall([9.86, 12.64], [0.45, 12.89]), e = wall([W, 0], [9.86, 12.64]); for (const u of [2, 4.7, 7.4]) for (const z of [1, 4.1]) k.win(u, 1.15, z, z + 1.35, { cols: 2, frame: WHITE }); k.win(4.7, 1.1, 7.1, 8.3, { cols: 2, frame: WHITE }); for (const u of [4, 9]) e.win(u, 1, 4.1, 5.4, { cols: 2, frame: WHITE }); e.box(0.4, 12.6, 6.1, 6.28, 0.18, "#565b5e");
   return {
-    id: "w307930662", name: "Eickhoff 3", shapeSources: sources(307930662, photo("Eickhoff")),
+    id: "w307930662", zero: 88.0, name: "Eickhoff 3", shapeSources: sources(307930662, photo("Eickhoff")),
     notes: `${HEIGHTS} The gable follows the photo, which shows it at an angle and with a tree in front of its right half, so the windows there repeat those on the left. The sign over the shop is left blank. The sides and the back are estimated.`, sections: b.out,
   };
 }

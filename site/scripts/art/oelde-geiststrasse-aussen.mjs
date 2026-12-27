@@ -59,7 +59,7 @@ export function geiststrasse_38() {
     const c = low > 0.1 ? IRON : u0 > 13 ? "#4a4d4e" : IRON; for (const z of [low + 0.1, 0.76]) rail.box(u0, u1, z, z + 0.04, 0, c, free); const q = Math.round((u1 - u0) / 0.38); for (let i = 1; i < q; i++) rail.box(u0 + (i * (u1 - u0)) / q - 0.012, u0 + (i * (u1 - u0)) / q + 0.012, low, 0.9, 0, c, free);
   }
   return {
-    id: "w346627501", name: "Geiststraße 38", shapeSources: sources(346627501, PHOTO(38)),
+    id: "w346627501", zero: 90.72, name: "Geiststraße 38", shapeSources: sources(346627501, PHOTO(38)),
     notes: `${HEIGHTS} That model is too simple here, so the ridge, the gable and the parapet are measured in the photo instead. The front, the gable to the north and the fence follow the photo. The other sides, and the shape of the roof over the wing at the back, are estimated.`, sections: b.out,
   };
 }
@@ -85,7 +85,7 @@ export function geiststrasse_40() {
   const h = wall([0.08, D], [0, 0]), plain = 1; bands(h, D, plain); h.verge([[-0.3, 7.88], [4.8, 12.66], [9.9, 7.88]], 0.13, "#8b9093", TILE, { step: 0.2 }); for (const u of [2.4, 4.8, 7.2]) window(h, u, 0.86, 5.1, 7.0, { bar: 0.36, plain }); for (const u of [2.4, 7.2]) window(h, u, 0.9, 1.32, 3.3, { bar: 0.3, plain }); for (const u of [3.5, 6.1]) window(h, u, 0.6, 8.68, 9.82, { plain });
   const k = wall([11.48, D], [0.08, D]); bands(k, 11.4, plain); for (const u of [5.6, 7.8, 10]) { window(k, u, 0.95, 5.08, 7.0, { cols: 2, plain }); window(k, u, 0.95, 1.32, 3.3, { cols: 2, plain }); }
   return {
-    id: "w346627894", name: "Geiststraße 40", shapeSources: sources(346627894, PHOTO(40)),
+    id: "w346627894", zero: 90.69, name: "Geiststraße 40", shapeSources: sources(346627894, PHOTO(40)),
     notes: `${HEIGHTS} The front and the gable to the north follow the photo, where trees hide the top of the gable. The other two sides are estimated.`, sections: b.out,
   };
 }
@@ -119,7 +119,7 @@ export function geiststrasse_42() {
   const k = wall([-0.1, D], [-0.1, 0]); k.verge([[-0.35, 4.9], [5.31, 9.14], [10.83, 4.95]], 0.22, "#e3e2de", TILE); for (const u of [2.6, 5.3, 8.1]) k.win(u, 0.98, 1.68, 3.95, { cols: 2, rows: 3, bar: 0.36, sur: WHITE, st: 0.12, sd: 0.05 }); k.win(8.0, 0.8, 5.64, 6.6, { cols: 2 });
   const n = wall([W, D], [-0.1, D]); for (const u of [2, 4.6, 7.4, 10, 12.6, 15.2]) n.win(u, 1.0, 1.5, 3.7, { cols: 2, bar: 0.35, sur: WHITE, st: 0.12, sd: 0.05 }); const n2 = wall([W, 10.5], [-0.1, 10.5]); for (const u of [8.8, 10.6]) n2.win(u, 0.9, 5.2, 6.6, { cols: 2, sur: WHITE, st: 0.12, sd: 0.05 });
   return [{
-    id: "w346628115", name: "Geiststraße 42", shapeSources: sources(346628115, PHOTO(42)),
+    id: "w346628115", zero: 90.73, name: "Geiststraße 42", shapeSources: sources(346628115, PHOTO(42)),
     notes: `${HEIGHTS} The front, the dormers and the gable to the north follow the photo, where a van hides the lower left. The cross roof at the back follows the state's aerial photo of 2024 and its height is estimated, as are the walls at the back and to the south.`, sections: b.out,
   }, shop()];
 }
@@ -133,7 +133,7 @@ function shop() {
   f.box(0.45, 3.42, 2.56, 2.98, 0.1, "#a9adb0"); g.shop(0.02, 4.2, 0.1, 2.26, { n: 4, ...glass }); g.box(-0.05, 4.3, 2.26, 2.42, 0.1, RED); wall([-0.68, 0.33], [-0.02, 0.33]).door(0.33, 0.6, 0.05, 2.4, "#6a6d70");
   for (const u of [6.4, 9.4]) g.win(u, 1.2, 1.1, 2.2, { frame: FRAME }); wall([4.08, 12.08], [0.25, 12.13]).win(1.9, 1.4, 1.0, 2.2, { frame: FRAME });
   return {
-    id: "w1388594696", name: "Geiststraße 42 (Laden)", shapeSources: sources(1388594696, PHOTO(42)),
+    id: "w1388594696", zero: 90.74, name: "Geiststraße 42 (Laden)", shapeSources: sources(1388594696, PHOTO(42)),
     notes: `${HEIGHTS} The front follows the photo, without the name on its sign. The sides and the back are estimated.`, sections: b.out,
   };
 }
@@ -172,7 +172,7 @@ export function geiststrasse_44() {
   const h = wall([-0.18, 12.21], [0, 0]); h.verge([[-0.4, 7.0], [6.1, 12.17], [12.6, 7.0]], 0.35, WHITE, TILE, { thick: 0.24 }); for (const u of [3, 6.1, 9.2]) { h.win(u, 1.0, 4.6, 6.1, { cols: 2 }); h.win(u, 1.0, 1.1, 2.7, { cols: 2 }); } h.win(6.1, 0.9, 8.2, 9.6, { cols: 2 });
   const k = wall([12.75, 16.2], [2.95, 16.2]); for (const u of [2.0, 5.0, 8.0]) k.win(u, 1.6, 4.0, 5.6, { cols: 2 }); const low = wall([9.99, 15.84], [2.98, 15.96]); for (const u of [1.8, 5.0]) low.win(u, 1.6, 0.9, 2.5, { cols: 2 }); const side = wall([12.75, 12.35], [12.75, 16.2]); side.win(0.78, 0.74, 4.46, 5.78, { cols: 1, frame: "#8b8d8c" }); side.box(0.44, 1.12, 3.62, 4.4, 0.03, "#efeeea");
   return {
-    id: "w346627649", name: "Geiststraße 44", shapeSources: sources(346627649, PHOTO(44)),
+    id: "w346627649", zero: 90.77, name: "Geiststraße 44", shapeSources: sources(346627649, PHOTO(44)),
     notes: `${HEIGHTS} The front, the porch and the gable to the north follow the photo, where a tree hides some of the middle. The size of the part at the back follows the photo and the state's aerial photo of 2024. The south side and the back are estimated.`, sections: b.out,
   };
 }
@@ -203,7 +203,7 @@ export function geiststrasse_46() {
   // The white garden gate beside the house
   const gate = wall([15.47, -0.1], [16.45, -0.1]); for (const z of [0.25, 1.3]) gate.box(0, 0.98, z, z + 0.08, 0, "#f1f0ec", { back: -0.25 }); for (let i = 0; i < 6; i++) gate.box(0.02 + i * 0.172, 0.1 + i * 0.172, 0.08, 1.55, 0.02, "#f1f0ec", { back: -0.25 });
   return {
-    id: "w346627915", name: "Geiststraße 46", shapeSources: sources(346627915, PHOTO(46)),
+    id: "w346627915", zero: 90.77, name: "Geiststraße 46", shapeSources: sources(346627915, PHOTO(46)),
     notes: `${HEIGHTS} The front and the gable to the north follow the photo, where a tree hides the upper windows on the left. The south side and the back are estimated.`, sections: b.out,
   };
 }
@@ -229,5 +229,5 @@ export function geiststrasse_45() {
   w.box(0.66, 2.8, 3.34, 4.02, 0.07, "#4c7fb4"); w.box(2.83, 5.15, 3.3, 3.96, 0.07, "#e3ae45"); w.win(4.95, 0.62, 1.2, 3.15, { cols: 1, frame: FRAME }); w.win(6.6, 2.0, 2.4, 3.1, { cols: 3, frame: FRAME }); c.block(13.4, 14.1, -4.4, -3.7, 4.3, 4.85, "#a9adad"); c.block(10.6, 11.3, 2.2, 2.9, 4.4, 4.95, "#c0bdb2");
   const s = c.wall([8.1, -8.45], [17.0, -8.45]); for (const u of [2, 5, 8]) s.win(u, 1.6, 2.2, 3.2, { cols: 2, frame: FRAME }); const e = c.wall([17.0, -8.45], [12.95, 6.1]); for (const u of [2.5, 6, 9.5, 13]) e.win(u, 1.8, 2.2, 3.2, { cols: 2, frame: FRAME });
   const notes = `${HEIGHTS} The photo shows the walls toward the street and the yard, partly behind cars. The outline of the workshop follows the state's model and its aerial photo of 2024, because the outline on the map is only a part of it. The signs are left blank, the folding doors are drawn closed, and the other sides are estimated.`;
-  return [{ id: "w346627761", name: "Geiststraße 45 (Büro und Vordach)", shapeSources: sources(346627761, PHOTO(45)), notes, sections: a.out }, { id: "w350177312", name: "Geiststraße 45", shapeSources: sources(350177312, PHOTO(45)), notes, sections: c.out }];
+  return [{ id: "w346627761", zero: 90.67, name: "Geiststraße 45 (Büro und Vordach)", shapeSources: sources(346627761, PHOTO(45)), notes, sections: a.out }, { id: "w350177312", zero: 90.68, name: "Geiststraße 45", shapeSources: sources(350177312, PHOTO(45)), notes, sections: c.out }];
 }

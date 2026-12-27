@@ -33,7 +33,7 @@ export function estinghauserhof_2() {
   f.win(5.6, 1.4, 4.65, 6.0, { cols: 2, shut: 0.25, shutter: "#c9c7c2", sill: true, sillColor: "#8f8a7c" }); f.win(6.5, 1.2, 1.2, 2.45, { cols: 2, sill: true, sillColor: "#8f8a7c" }); f.door(4.75, 1.0, 0.1, 2.3, "#6a5a48", { over: 0.35 }); f.box(4.15, 5.35, 0, 0.1, 0.35, "#8f8d88");
   const g = wall([8, 6.68], [0.15, 6.84]); for (const u of [1.8, 5.8]) { g.win(u, 1.2, 4.4, 5.7); g.win(u, 1.2, 1.1, 2.4); }
   return {
-    id: "w346629345", name: "Estinghauserhof 2", shapeSources: sources(346629345, PHOTO("4, 1"), EAST),
+    id: "w346629345", zero: 89.74, name: "Estinghauserhof 2", shapeSources: sources(346629345, PHOTO("4, 1"), EAST),
     notes: `${HEIGHTS} The photos show only the west part of the front, with the garage and the shuttered window over it, and that the front stands half a meter behind that of number 4. The rest of the front, with a door and two windows, the other sides and the roof window are estimated.`, sections: b.out,
   };
 }
@@ -73,7 +73,7 @@ export function estinghauserhof_4() {
   d.box(0.12, 1.48, 4.5, 6.1, 0.05, "#2f2a28"); for (let u = 0.2; u < 1.42; u += 0.17) d.box(u, u + 0.13, 4.52, 6.1, 0.065, "#433c39"); for (const u of [0, 1.48]) d.box(u, u + 0.12, 4.45, 6.0, 0.07, "#77777a");
   for (const h of [wall([5.15, 0.22], [5.15, 2.4]), wall([3.55, 2.4], [3.55, 0.22])]) { const left = h.at(0, 0)[1] > 1; for (let z = 4.75; z < 5.95; z += 0.2) { const deep = min(2.15, atF(z) - 0.22); if (deep > 0.1) h.box(left ? 2.18 - deep : 0, left ? 2.18 : deep, z, z + 0.03, 0.014, "#5d5d60"); } }
   return {
-    id: "w346629378", name: "Estinghauserhof 4", shapeSources: sources(346629378, PHOTO("4, 1"), PHOTO("6, 1"), EAST, PHOTO("10, 1")),
+    id: "w346629378", zero: 89.84, name: "Estinghauserhof 4", shapeSources: sources(346629378, PHOTO("4, 1"), PHOTO("6, 1"), EAST, PHOTO("10, 1")),
     notes: `${HEIGHTS} The front, its dormer and the start of the east side follow the photo, which shows the ridge of the front roof almost a meter higher than LoD2. The two roofs behind it follow the aerial photo of 2024, with estimated heights. The other sides are estimated.`, sections: b.out,
   };
 }
@@ -110,7 +110,7 @@ export function estinghauserhof_6() {
   const g = wall([6.17, 10.58], [0.27, 10.35]); g.timber({ posts: [0.1, 2, 3.9, 5.8].map((u) => [u, 0, 4.05]), rails: [[3.98, 0, 5.9], [2.2, 0, 5.9]] }, BLACK); g.win(2.95, 1.0, 2.5, 3.7);
   chimney(5.2, 7.7, 0.4, 0.4, 5.8, 7.4, "#6f5a52"); b.pane(1.15, 1.6, 3.1, 3.6, ([x]) => r.L(x)); b.pane(4.65, 4.85, 3.0, 3.6, ([x]) => r.R(x), { frame: "#c9cfd2", glass: "#dfe5e8" });
   return {
-    id: "w346629349", name: "Estinghauserhof 6", shapeSources: sources(346629349, PHOTO("6, 1"), PHOTO("4, 1"), PHOTO("8, 1")),
+    id: "w346629349", zero: 89.84, name: "Estinghauserhof 6", shapeSources: sources(346629349, PHOTO("6, 1"), PHOTO("4, 1"), PHOTO("8, 1")),
     notes: `${HEIGHTS} The gable on the lane, the gate and the start of the east side follow the photo. The rest of the sides and the back are estimated.`, sections: b.out,
   };
 }
@@ -159,7 +159,7 @@ export function estinghauserhof_8() {
   const d = loft(b, { at: atF, x0: 3.85, x1: 4.92, y: -0.2, foot: 4.3, eave: 6.25, top: 7.72, over: 0.62, out: 0.55, wall: "#423a37", tile: TILE, edge: "#7b7672", thick: 0.2 });
   d.box(0.1, 0.97, 4.75, 6.25, 0.05, "#574e4b"); for (let u = 0.12; u < 0.92; u += 0.17) d.box(u, u + 0.14, 4.78, 6.22, 0.064, "#635956"); for (const z of [4.95, 5.95]) d.box(0.12, 0.7, z, z + 0.05, 0.085, IRON); d.box(0.72, 0.95, 5.5, 5.62, 0.09, IRON); for (const u of [-0.02, 0.99]) d.box(u, u + 0.1, 4.6, 6.45, 0.09, WOOD); d.box(-0.05, 1.12, 6.32, 6.46, 0.1, WOOD); d.box(0.48, 0.6, 6.7, 7.3, 0.35, WOOD);
   return {
-    id: "w346629322", name: "Estinghauserhof 8", shapeSources: sources(346629322, PHOTO("8, 1"), PHOTO("6, 1"), PHOTO("4, 1"), WEST),
+    id: "w346629322", zero: 89.88, name: "Estinghauserhof 8", shapeSources: sources(346629322, PHOTO("8, 1"), PHOTO("6, 1"), PHOTO("4, 1"), WEST),
     notes: `${HEIGHTS} The front with its arched door, the dormer and the gates follow the photo. The carving and the words in the beam over the door are left out. The roof behind the front one follows the aerial photo of 2024. The sides and the back are estimated.`, sections: b.out,
   };
 }
@@ -182,7 +182,7 @@ export function estinghauserhof_10() {
   f.box(3.74, 4.76, 0.14, 2.86, 0.03, WHITE); f.door(4.25, 0.84, 0.16, 2.7, "#dddbd5", { over: 0.45, d: 0.045 }); f.box(3.74, 4.76, 0, 0.14, 0.18, "#a5a19a"); f.box(3.5, 3.62, 2.66, 2.78, 0.1, "#55534f");
   const g = wall([5.97, 9.01], [0, 9.01]); for (const u of [1.6, 4.4]) { g.win(u, 1.1, 1.1, 2.5); g.win(u, 1.1, 4.2, 5.6); } g.win(2.6, 0.8, 7.4, 8.4); const e = wall([W, 0], [7.9, 6.96]); for (const u of [2, 5]) e.win(u, 0.9, 4.3, 5.5);
   return {
-    id: "w346629365", name: "Estinghauserhof 10", shapeSources: sources(346629365, PHOTO("10, 1"), PHOTO("8, 1"), WEST),
+    id: "w346629365", zero: 89.97, name: "Estinghauserhof 10", shapeSources: sources(346629365, PHOTO("10, 1"), PHOTO("8, 1"), WEST),
     notes: `${HEIGHTS} The gable on the lane and the west side follow the photos. The entrance door hides deep in the wall in the photos, so its leaf is estimated, as are the east side and the back.`, sections: b.out,
   };
 }
@@ -209,7 +209,7 @@ export function estinghauserhof_5() {
   for (const y of [5.0, 9.6]) b.pane(6.4, 7.3, y, y + 0.9, ([x]) => r.R(x), glass);
   for (const x of [1.6, 4.4, 7.2]) { window(back, R - x, 1.3, 3.94, 5.48); if (x !== 4.4) window(back, R - x, 1.2, 6.98, 8.3); } for (const x of [5.4, 7.6]) window(back, R - x, 1.4, 0.3, 2.1); const w2 = wall([R, 0], [R, D]); for (const u of [3, 7, 11]) window(w2, u, 1.0, 4.2, 5.4);
   return {
-    id: "w346627842", name: "Estinghauserhof 5", shapeSources: sources(346627842, PHOTO("5, 1"), WEST),
+    id: "w346627842", zero: 89.83, name: "Estinghauserhof 5", shapeSources: sources(346627842, PHOTO("5, 1"), WEST),
     notes: `${HEIGHTS} The gable on the lane, the side on the parking lot and the way for cars follow the photo. How deep that way is, the west side and the back are estimated.`, sections: b.out,
   };
 }
@@ -234,7 +234,7 @@ export function estinghauserhof_9() {
   const g = wall([5.1, 13.4], [-0.41, 13.4]); for (const u of [1.5, 3.9]) g.win(u, 1.2, 3.6, 5.0); g.win(2.75, 1.0, 6.7, 8.0); const h = wall([5.05, 14.82], [-0.45, 14.66]); h.shop(0.5, 4.9, 0.2, 2.4, { n: 4, frame: SASH, pane: PANE });
   for (const [s, us] of [[wall([W, 0], [5.1, 13.4]), [3, 7.5, 11]], [wall([-0.41, 13.4], [0, 0]), [2.5, 6.5]]]) for (const u of us) s.win(u, 0.9, 3.8, 5.0);
   return {
-    id: "w346627736", name: "Estinghauserhof 9", shapeSources: sources(346627736, WEST, PHOTO("5, 1")),
+    id: "w346627736", zero: 90.01, name: "Estinghauserhof 9", shapeSources: sources(346627736, WEST, PHOTO("5, 1")),
     notes: `${HEIGHTS} The gable follows the two street views, which show it at a sharp angle, so widths are less certain than heights. Its east edge is behind a plant and a sheet in the photo. The sides and the back are estimated.`, sections: b.out,
   };
 }
@@ -259,7 +259,7 @@ export function estinghauserhof_11() {
   block(7.02, 7.16, -0.15, Y, 3.96, 4.1, ZINC); block(-0.34, -0.2, -0.15, Y, 3.96, 4.1, ZINC); f.pipe(6.72, 0.1, 4.0, "#7b7f80");
   b.pane(1.6, 2.1, 5.6, 6.3, ([x]) => q.L(x), { glass: "#c9d2d8" }); const g = wall([7.45, 11.6], [0.12, 11.6]); for (const u of [1.7, 3.7, 5.7]) g.win(u, 1.2, 3.4, 4.7); for (const u of [1.7, 5.4]) g.win(u, 1.3, 0.9, 2.3); g.door(3.6, 1.0, 0.1, 2.2, "#8a8d8a", { pane: PANE }); g.win(3.7, 1.2, 6.4, 7.7); for (const u of [2.4, 5]) { wall([7.05, Y], [7.45, 11.6]).win(u, 1, 3.4, 4.6); wall([0.12, 11.6], [0.04, Y]).win(u, 1, 3.4, 4.6); }
   return {
-    id: "w346627844", name: "Estinghauserhof 11", shapeSources: sources(346627844, WEST, PHOTO("5, 1")),
+    id: "w346627844", zero: 90.04, name: "Estinghauserhof 11", shapeSources: sources(346627844, WEST, PHOTO("5, 1")),
     notes: `${HEIGHTS} The gable follows the street view, which shows it at a sharp angle. The photos show that the front part is lower than LoD2 has it. The taller part behind it, which reaches farther back than the outline, follows LoD2 and the aerial photo of 2024. Its walls are estimated.`, sections: b.out,
   };
 }
@@ -276,7 +276,7 @@ export function estinghauserhof_13() {
   plane([[0.57, 8.03], [5.9, 8.03], [5.9, 11.91], [0.57, 11.91]], 2.35, ([, y]) => 2.85 - (y - 8.03) * 0.1, WHITE, "#b9c8cc"); for (let i = 0; i <= 7; i++) plane([[0.55 + i * 0.755, 8.03], [0.62 + i * 0.755, 8.03], [0.62 + i * 0.755, 11.93], [0.55 + i * 0.755, 11.93]], null, ([, y]) => 2.92 - (y - 8.03) * 0.1, WHITE, WHITE); block(0.57, 5.9, 11.8, 11.91, 0, 0.7, WHITE); for (const x of [0.57, 2.3, 4.05, 5.8]) block(x, x + 0.1, 11.8, 11.91, 0.7, 2.4, WHITE); wall([5.9, 11.85], [0.57, 11.85]).shop(0, 5.33, 0.7, 2.36, { n: 5, frame: WHITE, pane: "#a9b9be", d: 0.0 });
   const g = wall([W, 8.03], [0, 8.03]); g.win(1.5, 1.2, 3.2, 4.4); g.win(4.3, 1.2, 3.2, 4.4); g.shop(0.8, 4.8, 0.1, 2.3, { n: 3, frame: WHITE }); g.win(3, 0.9, 5.3, 6.4); const s = wall([W, 0], [W, 8.03]); for (const u of [2, 5.6]) { s.win(u, 1, 1.0, 2.3); s.win(u, 1, 3.0, 4.2); }
   return {
-    id: "w346628159", name: "Estinghauserhof 13", shapeSources: sources(346628159, WEST, PHOTO("5, 1")),
+    id: "w346628159", zero: 90.07, name: "Estinghauserhof 13", shapeSources: sources(346628159, WEST, PHOTO("5, 1")),
     notes: `${HEIGHTS} The photos show this gable only from the side and from far away: its light plaster, the windows framed in stone and the roof edge follow them, and the number and width of the openings are estimated. The glass roof on the yard follows the aerial photo of 2024. The sides and the back are estimated.`, sections: b.out,
   };
 }
@@ -374,7 +374,7 @@ export function trippenhof_2_4() {
   for (const [p, r1] of [[[4.9, 33.45], [-18.85, 33.45]], [[-18.85, 33.45], [-18.85, 13.4]], [[4.9, 27.3], [4.9, 33.45]], [[10.55, 13], [10.55, 27.3]]]) { const f = wall(p, r1); f.shop(0.3, f.long - 0.3, 5.5, 7.75, { n: Math.round(f.long / 1.7), frame: DARK, d: 0.03 }); f.box(0, f.long, 7.95, 8.25, 0.5, STRIPE); f.box(0, f.long, 8.25, 9.62, 0.47, BRICK); f.box(0, f.long, 9.62, 9.72, 0.5, EDGE); }
   for (const [p, r1] of [[[4.87, 33.4], [-18.9, 33.4]], [[-18.9, 33.4], [-18.9, 16.6]], [[10.5, 19.7], [10.5, 27.3]], [[-22.2, 16.5], [-22.2, 3.86]]]) { const f = wall(p, r1); f.shop(0.8, f.long - 0.8, 0.9, 3.2, { n: Math.round(f.long / 2), frame: DARK, d: 0.03 }); }
   return {
-    id: "w346630535", name: "Trippenhof 2-4", shapeSources: sources(346630535, "Trippenhof 2-4, 1, Oelde, Landkreis Warendorf.jpg", "Trippenhof, 1, Oelde, Landkreis Warendorf.jpg"),
+    id: "w346630535", zero: 89.22, name: "Trippenhof 2-4", shapeSources: sources(346630535, "Trippenhof 2-4, 1, Oelde, Landkreis Warendorf.jpg", "Trippenhof, 1, Oelde, Landkreis Warendorf.jpg"),
     notes: `${HEIGHTS} The brick bands, piers with deep windows, dark metal, clocks and both steep roofs follow the photos. The board and the pole at the front are blank, and the glass sculpture shows only its posts. The back and the red brick house at the south end follow the state's 3D mesh, with estimated windows. Solar panels on the flat roof are left to the map's solar data.`,
     sections: b.out,
   };
@@ -404,7 +404,7 @@ export function trippenhof_7() {
   const s = wall([0.35, 9.4], [-0.75, 0]); s.box(0, s.long, 1.05, 7.95, 0.03, "#e4e3df"); s.box(0, s.long, 0, 1.05, 0.05, "#9b9892"); const r = wall([5.19, 8.26], [0.35, 9.4]); for (const u of [1.3, 3.5]) for (const z of [1.1, 3.7, 6.2]) r.win(u, 0.95, z, z + 1.25, { cols: 2, frame: WHITE, sill: true, sillColor: "#9b9892" });
   r.shape([[0, 7.95], [2.45, 10.3], [r.long, 8.1]], 7.9, 0.02, "#e4e3df");
   return {
-    id: "w346630574", name: "Trippenhof 7", shapeSources: sources(346630574, "Trippenhof, 1, Oelde, Landkreis Warendorf.jpg"),
+    id: "w346630574", zero: 88.92, name: "Trippenhof 7", shapeSources: sources(346630574, "Trippenhof, 1, Oelde, Landkreis Warendorf.jpg"),
     notes: `${HEIGHTS} The street view shows this house from the side: its roof with slates along the edge, the gable of boards over the lane, and timber with brick over the neighbor's roof. The front is seen at a very sharp angle, so its windows follow the state's 3D mesh, and their panes, the door and the back are estimated. The mesh has the south wall up to 75 cm outside the map's outline.`,
     sections: b.out,
   };

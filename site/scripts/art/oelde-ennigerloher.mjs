@@ -80,7 +80,7 @@ export function ennigerloher_strasse_1() {
   block(3.3, 9.6, 16.9, 19.63, 0, 5.2, BRICK); block(3.2, 9.7, 16.9, 19.73, 5.15, 5.3, BAND); for (const [p, q] of [[[9.6, 19.63], [3.3, 19.63]], [[9.6, 16.95], [9.6, 19.63]], [[3.3, 19.63], [3.3, 16.95]]]) { const f = wall(p, q); f.box(0, f.long, 0, 1.4, 0.05, STONE); f.box(0, f.long, 5.8, 5.87, 0.02, "#5c6467"); for (let u = 0.1; u < f.long; u += 0.45) f.box(u, u + 0.04, 5.3, 5.82, 0.0, "#5c6467", { back: -0.05 }); for (let u = 1.35; u < f.long - 0.6; u += 1.8) f.win(u, 1.1, 2.2, 4.4, { bar: 0.34 }); }
   for (const u of [1.8, 5.2, 8.2, 11.5]) gothic(s1, u, 6.38, 8.7, { plain: true }); for (const u of [1.8, 11.5]) gothic(s1, u, 2.22, 4.4, { plain: true });
   return {
-    id: "w346629291", name: "Altes Pastorat", shapeSources: sources(346629291, "Ennigerloher Straße 1, 2, Oelde, Landkreis Warendorf.jpg", "Ennigerloher Straße 1, 1, Oelde, Landkreis Warendorf.jpg"),
+    id: "w346629291", zero: 89.44, name: "Altes Pastorat", shapeSources: sources(346629291, "Ennigerloher Straße 1, 2, Oelde, Landkreis Warendorf.jpg", "Ennigerloher Straße 1, 1, Oelde, Landkreis Warendorf.jpg"),
     notes: `${HEIGHTS} The east side with the entrance, the north side and the upper floor in the west follow two photos. The door inside the arch, the small door under the stair tower, the ground floor in the west and the whole south side are estimated.`, sections: b.out,
   };
 }
@@ -125,7 +125,7 @@ export function ennigerloher_strasse_7() {
   for (const u of [2.65, 6.1, 9.05, 12.1, 15.45]) window(g, u, 5.22, 6.86, { leaves: false }); for (const u of [2.65, 15.45]) window(g, u, 1.55, 3.28, { leaves: false }); for (const u of [6.1, 9.05, 12.1]) { g.box(u - 0.95, u + 0.95, 3.27, 3.5, 0.014, SOLDIER); g.win(u, 1.7, 0.5, 3.25, { bar: 0.24, rows: 2 }); }
   for (const u of [2.2, 5.4]) { window(o, u, 5.22, 6.86, { w: 0.86, leaves: false }); window(o, u, 1.55, 3.28, { w: 0.86, leaves: false }); }
   return {
-    id: "w346629375", name: "Ennigerloher Straße 7", shapeSources: sources(346629375, "Ennigerloher Straße 7, 2, Oelde, Landkreis Warendorf.jpg", "Ennigerloher Straße 7, 1, Oelde, Landkreis Warendorf.jpg"),
+    id: "w346629375", zero: 91.15, name: "Ennigerloher Straße 7", shapeSources: sources(346629375, "Ennigerloher Straße 7, 2, Oelde, Landkreis Warendorf.jpg", "Ennigerloher Straße 7, 1, Oelde, Landkreis Warendorf.jpg"),
     notes: `${HEIGHTS} The front and the west side follow two photos, except the foot of the walls behind the hedge. The small wing in the east is only seen from the front. The garden side and the flat roof in the southeast are estimated, with their outline from an aerial photo of 2024.`, sections: b.out,
   };
 }
@@ -197,7 +197,7 @@ export function ennigerloher_strasse_8() {
   const plain = (g, u, z, high = 2.1) => { g.box(u - 0.68, u + 0.68, z - 0.02, z + high + 0.2, 0.04, WHITE); g.win(u, 1.0, z, z + high, { cols: 2, bar: 0.32, d: 0.055 }); g.box(u - 0.76, u + 0.76, z - 0.12, z, 0.14, WHITE); };
   for (const u of [1.6, 4.3]) { plain(h, u, 2.1); plain(h, u, 6.9, 1.7); } eye(h, 2.95, 10.6); plain(n, 2.0, 2.1); for (const u of [2.3, 5.9, 9.9]) plain(w, u, 2.1); for (const u of [4.4, 7.4]) plain(w, u, 7.3, 1.7); eye(w, D - 6.7, 10.9); for (const u of [1.3, 4.4]) plain(k, u, 1.4, 1.7);
   return {
-    id: "w346629273", name: "Ennigerloher Straße 8", shapeSources: sources(346629273, "Ennigerloher Straße 8, 1, Oelde, Landkreis Warendorf.jpg", "Ennigerloher Straße 8, 2, Oelde, Landkreis Warendorf.jpg", "Ennigerloher Straße 8, 3, Oelde, Landkreis Warendorf.jpg"),
+    id: "w346629273", zero: 91.55, name: "Ennigerloher Straße 8", shapeSources: sources(346629273, "Ennigerloher Straße 8, 1, Oelde, Landkreis Warendorf.jpg", "Ennigerloher Straße 8, 2, Oelde, Landkreis Warendorf.jpg", "Ennigerloher Straße 8, 3, Oelde, Landkreis Warendorf.jpg"),
     notes: `${HEIGHTS} The front and the east side follow three photos, with simple shapes for the carving. Trees hide the southwest corner, which is drawn like the southeast one, and the lowest meter. The back and the west side are estimated, with the back gable after an aerial photo of 2024.`, sections: b.out,
   };
 }
@@ -263,7 +263,7 @@ export function ennigerloher_strasse_14() {
   e2.win(1.7, 1.0, 6.2, 8.3, { bar: 0.3 }); e2.win(5.2, 1.0, 6.2, 8.3, { bar: 0.3 }); e2.door(3.43, 1.1, 4.7, 8.1, EDGE, { pane: GL, over: 0.7 }); blocks(e1, 0, 0.48); upper(e1, 1.55); lower(e1, 1.55);
   for (const u of [2, 5.4, 8.95, 12.5, 15.9]) { for (const [z0, z1] of [[2.0, 4.18], [6.2, 8.3]]) { g.box(u - 0.66, u + 0.66, z0 - 0.02, z1 + 0.16, 0.04, EDGE); g.win(u, 1.0, z0, z1, { bar: 0.3, d: 0.055, pane: GL }); g.box(u - 0.74, u + 0.74, z0 - 0.13, z0, 0.13, EDGE); } }
   return {
-    id: "w346629284", name: "Ennigerloher Straße 14", shapeSources: sources(346629284, "Ennigerloher Straße 14, 2, Oelde, Landkreis Warendorf.jpg", "Ennigerloher Straße 14, 1, Oelde, Landkreis Warendorf.jpg"),
+    id: "w346629284", zero: 93.45, name: "Ennigerloher Straße 14", shapeSources: sources(346629284, "Ennigerloher Straße 14, 2, Oelde, Landkreis Warendorf.jpg", "Ennigerloher Straße 14, 1, Oelde, Landkreis Warendorf.jpg"),
     notes: `${HEIGHTS} The front follows two photos down to the top of the hedge, and the west side what one of them shows between trees. The foot of the house, the steps, the other sides of the pavilion and the back are estimated. The stucco is simplified.`, sections: b.out,
   };
 }
@@ -309,7 +309,7 @@ export function ennigerloher_strasse_44() {
   // The back is on no photo
   for (const f of back) { f.box(0, f.long, 0, 0.98, 0.05, "#8d8472"); f.box(0, f.long, 4.4, 4.52, 0.04, shade(BRICK, -10)); } for (const [f, us] of [[back[1], [2]], [back[3], [1.6, 4.9]], [back[0], [2.2, 5.4]]]) for (const u of us) for (const z of [1.9, 5.14]) window(f, u, 1.0, z, z + 1.7, { shut: 0.12, stone: false }); k.box(0, k.long, 4.4, 4.52, 0.04, shade(BRICK, -10));
   return {
-    id: "w346629385", name: "Ennigerloher Straße 44", shapeSources: sources(346629385, "Oelde - Ennigerloher Straße 44.jpg"),
+    id: "w346629385", zero: 93.04, name: "Ennigerloher Straße 44", shapeSources: sources(346629385, "Oelde - Ennigerloher Straße 44.jpg"),
     notes: `${HEIGHTS} The three walls to the streets follow one photo. The back is estimated, and the small roof behind the gable follows an aerial photo of 2024.`, sections: b.out,
   };
 }
@@ -379,7 +379,7 @@ export function wallstrasse_15() {
   // The back and the west side are on no photo
   for (const u of [2, 4.8, 8, 10.9]) { h.box(u - 0.62, u + 0.62, 5.5, 7.6, 0.04, TRIM); h.win(u, 0.92, 5.55, 7.45, { bar: 0.27, d: 0.055, pane: GL }); h.box(u - 0.62, u + 0.62, 5.42, 5.54, 0.13, TRIM); h.win(u, 0.92, 2.03, 3.9, { bar: 0.27, d: 0.03, pane: GL }); h.box(u - 0.62, u + 0.62, 1.9, 2.02, 0.13, TRIM); } for (const u of [3.2, 6.7]) { w.win(u, 0.92, 5.55, 7.45, { bar: 0.27, d: 0.03, pane: GL }); w.box(u - 0.6, u + 0.6, 5.42, 5.54, 0.13, TRIM); w.win(u, 0.92, 2.03, 3.9, { bar: 0.27, d: 0.03, pane: GL }); w.box(u - 0.6, u + 0.6, 1.9, 2.02, 0.13, TRIM); } w.win(mid, 0.8, 9.2, 10.5, { d: 0.03, pane: GL });
   return {
-    id: "w346630632", name: "Wallstraße 15", shapeSources: sources(346630632, "Wallstraße 15, 1, Oelde, Landkreis Warendorf.jpg"),
+    id: "w346630632", zero: 92.18, name: "Wallstraße 15", shapeSources: sources(346630632, "Wallstraße 15, 1, Oelde, Landkreis Warendorf.jpg"),
     notes: `${HEIGHTS} The street side and the gable with the arcade follow one photo. The back, the west side, the back dormer's length and what stands behind the columns are estimated. The flat annex on the left of the photo is a building of its own on the map and isn't drawn here.`, sections: b.out,
   };
 }
@@ -447,7 +447,7 @@ export function wallstrasse_18() {
   plain(l, 2.68, 0.95, 5.75, 7.7, { bar: 0.4 }); l.box(2.2, 3.18, 2.08, 3.56, 0.03, "#e3e2df"); l.rows(2.2, 3.18, 2.08, 3.56, 0.3, "#bdbab6", { d: 0.042, high: 0.02 }); l.box(-0.4, l.long, 8.9, 9.05, 0.5, GUTTER, { back: 0.34 }); l.pipe(3.6, 0, 8.9, "#d3c4c4", 0.1); i.box(-0.4, i.long + 0.4, 9.22, 9.36, 0.52, GUTTER, { back: 0.4 });
   n.box(0, n.long, 4.6, 4.72, 0.03, SHADY);
   return {
-    id: "w348380720", name: "Wallstraße 18", shapeSources: sources(348380720, "Wallstraße 18, 1, Oelde, Landkreis Warendorf.jpg", "Wallstraße 18, 3, Oelde, Landkreis Warendorf.jpg", "Oelde - Wallstraße 18.jpg"),
+    id: "w348380720", zero: 92.48, name: "Wallstraße 18", shapeSources: sources(348380720, "Wallstraße 18, 1, Oelde, Landkreis Warendorf.jpg", "Wallstraße 18, 3, Oelde, Landkreis Warendorf.jpg", "Oelde - Wallstraße 18.jpg"),
     notes: `${HEIGHTS} All three street walls and the back follow three photos. The recess behind the bay and the bare wall in the west are estimated. The scrolls, shells and brackets are simplified.`, sections: b.out,
   };
 }

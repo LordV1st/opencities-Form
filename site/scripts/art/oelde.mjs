@@ -2,6 +2,7 @@
 // Where they stand comes from OpenStreetMap. Heights and roofs are measured in the state's 0.5 m surface model or its 3D mesh (Geobasis NRW), and everything on the walls in photos.
 // Run with: node site/scripts/art/oelde.mjs, or name some of them: node site/scripts/art/oelde.mjs stadtkirche am_markt_1
 import { mkdirSync, writeFileSync } from "node:fs";
+import { settle } from "./oelde-ground.mjs";
 import { bahnhof, wartehaus } from "./oelde-bahnhof.mjs";
 import { alte_post } from "./oelde-post.mjs";
 import { st_joseph } from "./oelde-joseph.mjs";
@@ -28,7 +29,9 @@ for (const name of only) if (!ALL[name]) throw new Error(`"${name}" is not one o
 mkdirSync(OUT, { recursive: true });
 for (const [name, draw] of Object.entries(ALL)) {
   if (only.length && !only.includes(name)) continue;
-  for (const { sections, ...about } of [draw()].flat()) {
+  for (const { sections: drawn, zero, ...about } of [draw()].flat()) {
+    // `zero` is how high above the sea the heights of a house count from.
+    const sections = zero ? settle(drawn, zero) : drawn;
     const head = JSON.stringify({ ...about, by: "LordV1st" }, null, 2).slice(0, -2);
     writeFileSync(`${OUT}/${about.id}.json`, `${head},\n  "sections": [\n${sections.map((s) => `    ${JSON.stringify(s)}`).join(",\n")}\n  ]\n}\n`);
     console.log(`${about.name}: ${sections.length} sections, ${Math.max(...sections.map((s) => s.top))} m tall`);

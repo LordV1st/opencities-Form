@@ -87,7 +87,7 @@ export function kleygarten_10() {
   // Plain back
   const e = wall([10.41, 12.36], [4.4, 12.35]), h = wall([4.39, 14.49], [0.01, 14.47]); for (const z of [1.9, 5.7]) { for (const u of [1.5, 4.3]) e.win(u, 1.1, z, z + 1.8, { cols: 2, bar: 0.3 }); h.win(2.2, 1.5, z, z + 1.8, { cols: 3, bar: 0.3 }); }
   return {
-    id: "w348380715", name: "Kleygarten 10", shapeSources: sources(348380715, "Kleygarten 10, 1, Oelde, Landkreis Warendorf.jpg", "Kleygarten 12, 1, Oelde, Landkreis Warendorf.jpg"),
+    id: "w348380715", zero: 94.27, name: "Kleygarten 10", shapeSources: sources(348380715, "Kleygarten 10, 1, Oelde, Landkreis Warendorf.jpg", "Kleygarten 12, 1, Oelde, Landkreis Warendorf.jpg"),
     notes: `${HEIGHTS} The front and the south side follow the photos, the ground floor partly behind bushes. The back and the joining roof toward number 12 are estimated from the model and the state's aerial photo.`, sections: b.out,
   };
 }
@@ -149,7 +149,7 @@ export function kleygarten_12() {
   // Plain back
   const e = wall([8.35, 14.48], [3.97, 14.48]), g = wall([3.94, 12.37], [-2.02, 12.34]); for (const z of [1.7, 5.6]) { e.win(2.2, 1.5, z, z + 1.8, { cols: 3, bar: 0.3 }); for (const u of [1.6, 4.2]) g.win(u, 1.1, z, z + 1.8, { cols: 2, bar: 0.3 }); } wall([8.36, 14.5], [-0.36, 14.5]).win(4.3, 1.0, 9.4, 10.9, { cols: 2, d: 0.03 });
   return {
-    id: "w348380717", name: "Kleygarten 12", shapeSources: sources(348380717, "Kleygarten 12, 1, Oelde, Landkreis Warendorf.jpg", "Kleygarten 10, 1, Oelde, Landkreis Warendorf.jpg"),
+    id: "w348380717", zero: 94.39, name: "Kleygarten 12", shapeSources: sources(348380717, "Kleygarten 12, 1, Oelde, Landkreis Warendorf.jpg", "Kleygarten 10, 1, Oelde, Landkreis Warendorf.jpg"),
     notes: `${HEIGHTS} The front and the north side follow the photos. A tree hides the entrance and part of the ground floor, so the door is estimated, and so are the back and the joining roof toward number 10, with the state's aerial photo as a guide.`, sections: b.out,
   };
 }
@@ -212,7 +212,7 @@ export function gruener_weg_15() {
   // Two roof windows and solar panels on the slope to the back
   for (const x of [2.8, 6.8]) b.pane(x - 0.45, x + 0.45, 6.4, 7.4, ([, y]) => h.roofBack(y)); for (let i = 0; i < 5; i++) for (const y of [8.35, 9.0]) b.pane(0.7 + i * 0.92, 1.6 + i * 0.92, y, y + 0.62, ([, v]) => h.roofBack(v), { frame: "#b9bcc0", glass: "#262c38" });
   return {
-    id: "w346629255", name: "Grüner Weg 15", shapeSources: sources(346629255, DOPPEL, ZWEI),
+    id: "w346629255", zero: 95.52, name: "Grüner Weg 15", shapeSources: sources(346629255, DOPPEL, ZWEI),
     notes: `${HEIGHTS} The front, the gable and the porch follow the photos. The back is estimated, with the state's aerial photo as a guide for the extension, the dormer, the roof windows and the solar panels.`, sections: b.out,
   };
 }
@@ -222,7 +222,7 @@ export function gruener_weg_17() {
   const b = house(440619.502, 5742147.386, 177.9), W = 9.84, h = doppelhaus(b, { W, flip: true, down: 0.32, plaster: "#c2b8a3", paint: "#7f6857", light: "#b7a48d", plinth: "#75675b" });
   rueckseite(h, W, 3.4, 7.44); b.chimney(4.95, 5.4, 0.8, 0.9, 13.6, 14.95, "#7b4a3e", "#55565a");
   return {
-    id: "w346629256", name: "Grüner Weg 17", shapeSources: sources(346629256, ZWEI, DOPPEL),
+    id: "w346629256", zero: 95.88, name: "Grüner Weg 17", shapeSources: sources(346629256, ZWEI, DOPPEL),
     notes: `${HEIGHTS} The front follows the photos. Trees hide the gable and the porch, so they are drawn like those of number 15, which is the same house the other way around. The back is estimated, with the state's aerial photo as a guide.`, sections: b.out,
   };
 }
@@ -246,7 +246,7 @@ export function lindenstrasse_23() {
   // Plain sides and back
   for (const s of [wall([W, 0], [W, D]), wall([0, D], [0, 0])]) { s.win(2.5, 1.1, 1.66, 3.1); s.win(5.8, 1.1, 1.66, 3.1); s.win(D / 2, 1.2, 5.1, 6.4, { d: 0.14 }); } const e = wall([W, D], [0, D]); for (const [u, w] of [[1.9, 1.6], [5.4, 1.0], [8.8, 1.6]]) e.win(u, w, 1.66, 3.1);
   return {
-    id: "w348383781", name: "Lindenstraße 23", shapeSources: sources(348383781, "Lindenstraße 23, 1, Oelde, Landkreis Warendorf.jpg"),
+    id: "w348383781", zero: 88.26, name: "Lindenstraße 23", shapeSources: sources(348383781, "Lindenstraße 23, 1, Oelde, Landkreis Warendorf.jpg"),
     notes: `${HEIGHTS} The front follows the photo. A tree hides the right end of the dormer, so its width is estimated, and so are the sides and the back.`, sections: b.out,
   };
 }
@@ -288,7 +288,7 @@ export function schmale_gasse_3() {
   // The back is a guess
   const e = wall([9.94, 13.49], [4, 13.59]); e.win(1.6, 1.2, 1.0, 2.4); e.door(3.4, 0.95, 0.05, 2.15, "#6a6e70", { pane: "#46515b" }); e.win(4.8, 1.1, 1.0, 2.4); const g = wall([11, 9.43], [3.95, 9.4]); g.shape([[0, 5.5], [3.55, 9.26], [7.05, 5.5]], 4.9, 0.02, WHITE); g.win(3.55, 1.1, 6.0, 7.3, { d: 0.04 }); const h = wall([4.03, 11.77], [-0.53, 11.82]); h.win(1.4, 1.2, 1.0, 2.3); h.door(3.3, 0.95, 0.05, 2.15, "#6a6e70");
   return {
-    id: "w348383799", name: "Schmale Gasse 3", shapeSources: sources(348383799, GASSE),
+    id: "w348383799", zero: 87.92, name: "Schmale Gasse 3", shapeSources: sources(348383799, GASSE),
     notes: `${HEIGHTS} The street front and the side with the old plaster follow the photo, which looks along the street. The wing in the yard is higher here than in the 3D model, because the photo shows its wall. The flat roof behind and its domes follow the state's aerial photo of 2024, and the windows at the back are estimated.`, sections: b.out,
   };
 }
@@ -310,7 +310,7 @@ export function schmale_gasse_5() {
   // The back is a guess
   const e = wall([8.55, 14.28], [-0.31, 14.15]); e.shape([[0, 5.3], [4.66, 9.72], [8.86, 5.35]], 4.9, 0.02, SLATE); for (const u of [2.0, 6.7]) { e.win(u, 1.2, 1.0, 2.4); e.win(u, 1.1, 3.6, 4.9); } e.door(4.4, 0.95, 0.05, 2.15, "#6a6e70", { pane: "#46515b" }); e.win(4.4, 1.0, 6.2, 7.5, { d: 0.04 });
   return {
-    id: "w348383891", name: "Schmale Gasse 5", shapeSources: sources(348383891, GASSE),
+    id: "w348383891", zero: 87.88, name: "Schmale Gasse 5", shapeSources: sources(348383891, GASSE),
     notes: `${HEIGHTS} The gable to the street follows the photo, which looks along the street, so widths there are measured at a flat angle. The colors of the two slopes and the chimney follow the state's aerial photo of 2024. The back is estimated.`, sections: b.out,
   };
 }
@@ -337,7 +337,7 @@ export function schmale_gasse_7() {
   const s = wall([W, 0], [W, 7.05]); s.win(5.6, 0.9, 1.1, 2.4); s.win(3.5, 1.0, 5.6, 6.9, { d: 0.14 }); const g = wall([0, 6.98], [0, 0]); g.win(3.5, 1.0, 5.6, 6.9, { d: 0.14 });
   const e = wall([8.24, 13.06], [3.37, 13.06]); e.win(1.3, 1.1, 1.0, 2.2); e.door(3.3, 0.95, 0.05, 2.15, "#6a6e70", { pane: "#46515b" }); const h = wall([3.35, 6.99], [0.01, 6.98]); h.win(1.7, 1.2, 1.0, 2.4); wall([10.33, 8.2], [8.23, 8.2]).win(1.05, 1.0, 1.0, 2.3);
   return {
-    id: "w348383973", name: "Schmale Gasse 7", shapeSources: sources(348383973, GASSE),
+    id: "w348383973", zero: 87.83, name: "Schmale Gasse 7", shapeSources: sources(348383973, GASSE),
     notes: `${HEIGHTS} The street front follows the photo, which looks along the street, so widths there are measured at a flat angle. The eaves are lower than in the 3D model, because the photo shows them so. The two colors of the tiles, the chimney and the roof window follow the state's aerial photo of 2024. The sides and the back are estimated.`, sections: b.out,
   };
 }
@@ -355,7 +355,7 @@ export function schmale_gasse_9() {
   // The back is a guess
   const e = wall([6.57, 7.64], [0.02, 7.64]); e.shape([[0, 5.65], [3.27, 9.08], [6.55, 5.65]], 5.4, 0.02, BRICK); e.win(3.27, 1.0, 6.3, 7.5, { d: 0.04 }); e.win(1.3, 1.1, 1.0, 2.3); for (const u of [1.6, 4.9]) e.win(u, 1.1, 3.8, 5.0); const h = wall([4.07, 18.07], [-0.31, 18.07]); h.win(1.2, 1.1, 1.0, 2.2); h.door(3.2, 0.95, 0.05, 2.1, "#6a6e70");
   return {
-    id: "w348383979", name: "Schmale Gasse 9", shapeSources: sources(348383979, GASSE),
+    id: "w348383979", zero: 87.78, name: "Schmale Gasse 9", shapeSources: sources(348383979, GASSE),
     notes: `${HEIGHTS} The gable follows the photo, but it is seen from far along the street, so the widths of the windows are only about right. The next house hides its right end, where a window is a guess, and so is the back.`, sections: b.out,
   };
 }
@@ -394,7 +394,7 @@ export function lindenstrasse_6() {
   // The back is a guess
   const e = wall([W, D], [0, D]); for (const z of [4.5, 7.6]) for (const u of [1.8, 4.6, 7.4, 10.0, 12.6]) e.win(u, 1.3, z, z + 1.35); for (const u of [1.8, 4.6, 10.0]) e.win(u, 1.3, 1.1, 2.4); e.door(7.4, 1.0, 0.05, 2.2, "#6a6e70", { pane: "#46515b" }); e.box(0, W, 0, 0.3, 0.02, "#8f8c86");
   return {
-    id: "w346630564", name: "Lindenstraße 6", shapeSources: sources(346630564, LINDEN),
+    id: "w346630564", zero: 88.64, name: "Lindenstraße 6", shapeSources: sources(346630564, LINDEN),
     notes: `${HEIGHTS} The front and the plain gable follow the photo, which looks along the street. The signs of the shops stay blank. The chimneys, the roof window and the solar panels follow the state's aerial photo of 2024, and the back is estimated.`, sections: b.out,
   };
 }
@@ -412,7 +412,7 @@ export function lindenstrasse_8() {
   f.box(0, 10.5, 0, 3.0, 0.02, "#6d6a68"); f.box(0, 10.5, 2.98, 3.1, 0.6, "#9ea2a4"); f.shop(3.9, 10.1, 0.45, 2.7, { n: 3, frame: "#c3c7c9", pane: "#5b676f", d: 0.035 }); f.door(3.1, 1.0, 0.08, 2.5, "#8b8f91", { d: 0.035, pane: "#5b676f" }); f.win(1.3, 1.5, 0.9, 2.5, { d: 0.035 }); f.box(0, 10.5, 0, 0.3, 0.032, "#57534f");
   const e = wall([10.02, 12.6], [-0.13, 12.6]); for (const u of [1.6, 5.0, 8.4]) e.win(u, 1.3, 6.4, 7.8); for (const u of [1.6, 8.4]) e.win(u, 1.3, 3.8, 5.1); e.door(5.0, 1.0, 3.25, 5.4, "#e4e4df", { pane: "#46515b" }); const d = wall([7.0, 12.2], [1.5, 12.2]); for (const u of [1.4, 4.1]) d.win(u, 1.6, 9.75, 10.95); const h = wall([7.8, 17.3], [-0.15, 17.23]); h.win(2, 1.4, 1.0, 2.3); h.door(4.6, 1.0, 0.05, 2.15, "#6a6e70"); h.win(6.6, 1.2, 1.0, 2.3);
   return {
-    id: "w346630627", name: "Lindenstraße 8", shapeSources: sources(346630627, LINDEN),
+    id: "w346630627", zero: 88.59, name: "Lindenstraße 8", shapeSources: sources(346630627, LINDEN),
     notes: `${HEIGHTS} The slate front with its six windows follows the photo, which looks along the street. Signs hide the ground floor and the next house hides the left end, so both are estimated. The 3D model has only a flat block here, so the slopes, the dormer and the roof windows follow the state's aerial photo of 2024, with an estimated ridge.`, sections: b.out,
   };
 }

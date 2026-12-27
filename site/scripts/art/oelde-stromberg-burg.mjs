@@ -1,18 +1,10 @@
 // The old houses on the castle hill in Stromberg and along Münsterstraße.
 // The hill is steep, and the viewer counts the heights of a building from the average ground under it. So every house here says how high above the sea its own zero lies, and `onHill` moves it to that height on the map's ground.
-import { readFileSync } from "node:fs";
-import { groundOf } from "../../../packages/opencities/src/engine/hills.ts";
+import { settle as onHill } from "./oelde-ground.mjs";
 import { chance, house as street, shade, sources, ZINC } from "./oelde-strassen.mjs";
 
-const { max, min } = Math, read = (f) => JSON.parse(readFileSync(new URL(`../../../places/de/oelde/${f}`, import.meta.url), "utf8")), { hills } = read("scene.json"), [LAT, LON] = read("place.json").center, METERS = 111320;
-const ground = groundOf(hills), seaLevel = ([lat, lon]) => (hills.low ?? 0) + ground((lon - LON) * METERS * Math.cos((LAT * Math.PI) / 180), -(lat - LAT) * METERS);
+const { max, min } = Math;
 const HEIGHTS = "No published height was found, so none is given as a fact. The height of the roof follows the state's 3D model LoD2 (Geobasis NRW), the walls are measured in the photo, and the house stands on the map's own ground, which slopes here.";
-
-/** Moves sections, whose heights count from `zero` meters above the sea, to where the viewer draws them: above the average ground under everything that stands on the ground. Those without a base reach down to the lowest ground. */
-const onHill = (sections, zero) => {
-  const under = sections.filter((s) => !s.base).flatMap((s) => s.outline).map(seaLevel), up = zero - under.reduce((a, b) => a + b, 0) / under.length, cm = (v) => Math.round(v * 100) / 100;
-  return sections.map((s) => { const top = max(0.1, cm(s.top + up)), base = s.base && min(top - 0.05, max(0.01, cm(s.base + up))), room = top - (base ?? 0), fit = cm(room) > room ? cm(room - 0.01) : cm(room); return { ...s, ...(base && { base }), top, ...(s.roofHeight && { roofHeight: min(s.roofHeight, fit) }) }; });
-};
 
 function house(east, north, turn) {
   const b = street(east, north, turn), { add, plane } = b;

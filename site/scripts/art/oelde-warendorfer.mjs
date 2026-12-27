@@ -116,7 +116,7 @@ for (const [d, less, color] of [[-0.03, 0.05, BROWN], [0, 0.2, PINK]]) G.shape([
   R.box(-0.1, R.long, 7.98, 8.14, 0.32, WHITE); R.box(0, R.long, 7.85, 7.98, 0.18, WHITE); R.box(0, R.long, 8.02, 8.12, 0.44, "#a68f86", { back: 0.3 }); R.pipe(0.12, 3.2, 8, "#d2c8c2"); R.box(0.1, 4.9, 5.95, 6.2, 0.2, "#eeedea"); R.door(5.05, 0.75, 3.2, 5.4, SHUTTER, { d: 0.03 }); R.box(4.6, 5.5, 5.4, 5.52, 0.05, WHITE); R.win(1.5, 1.5, 3.3, 5.4, { cols: 2 }); R.win(3.5, 1.3, 3.3, 5.4, { cols: 2 });
   R.win(7.08, 0.86, 5.1, 7.05, { cols: 1, sur: WHITE, st: 0.14, sd: 0.05 }); railing(R, 6.65, 7.51, 5.1, 6.2, WHITE, { d: 0.14, step: 0.17 }); R.door(7.08, 0.86, 3.2, 4.95, "#e9e7e2", { pane: PANE }); R.win(8.95, 0.42, 3.9, 5.25, { cols: 1, sur: WHITE, st: 0.09, sd: 0.05 });
   return {
-    id: "w276970961", name: "Warendorfer Straße 25", shapeSources: sources(276970961, ...[1, 2, 3].map((i) => `Warendorfer Straße 25, ${i}, Oelde, Landkreis Warendorf.jpg`)),
+    id: "w276970961", zero: 93.68, name: "Warendorfer Straße 25", shapeSources: sources(276970961, ...[1, 2, 3].map((i) => `Warendorfer Straße 25, ${i}, Oelde, Landkreis Warendorf.jpg`)),
     notes: `${HEIGHTS} The street side, both gables and the upper part of the back follow the three photos. The map draws the south end 2.5 m too long, so it follows the aerial photo of the state. The lower back, hidden by bushes, and the steps are estimated.`, sections: b.out,
   };
 }
@@ -202,7 +202,7 @@ export function warendorfer_strasse_29() {
   const V = wall([10, 16.8], [10, D]), Y = wall([9.6, 20.4], [9.6, 16.8]), Z = wall([W, D], [W, 16.8]); V.box(0.55, 1.5, 5.3, 6.2, 0.03, "#b9c2c4"); for (const a of [0.79, 1.02, 1.26]) V.box(a - 0.02, a + 0.02, 5.3, 6.2, 0.045, "#8f9a9d"); roller(Y, 0.9, 3.2, 3.8, 6.2, SHUTTER, 0.03); block(8.2, 9.6, 16.9, 20.4, 3.5, 3.7, "#c9c6c0"); block(8.2, 8.26, 16.9, 20.4, 3.6, 4.85, "#e8e7e3"); for (const y of [16.9, 20.34]) block(8.2, 9.6, y, y + 0.06, 3.6, 4.85, "#e8e7e3");
   Z.win(1.05, 0.9, 5.0, 6.4, { shut: 0.95 }); Z.win(1.05, 0.9, 1.9, 3.2); const T = wall([16.1, 20.4], [9.6, 20.4]); for (const u of [1.6, 4.4]) { T.win(u, 1.4, 4.4, 5.8); T.win(u, 1.4, 1.3, 2.7); }
   return {
-    id: "w306217897", name: "Warendorfer Straße 29", shapeSources: sources(306217897, ...[1, 2, 3, 4].map((i) => `Warendorfer Straße 29, ${i}, Oelde, Landkreis Warendorf.jpg`)),
+    id: "w306217897", zero: 95.31, name: "Warendorfer Straße 29", shapeSources: sources(306217897, ...[1, 2, 3, 4].map((i) => `Warendorfer Straße 29, ${i}, Oelde, Landkreis Warendorf.jpg`)),
     notes: `${HEIGHTS} All four sides follow the photos. The porch and the low wing behind the house aren't on the map, and are placed after the photos and the aerial photo of the state. What hedges and trees hide, such as the cellar and the back of the wing, is estimated.`, sections: b.out,
   };
 }
@@ -327,7 +327,7 @@ export function warendorfer_strasse_27() {
   // A dormer with a flat metal roof to the back
   block(8.4, 10.6, 7.2, 8.8, 8, 10.1, SLATE); pair(wall([10.6, 8.8], [8.4, 8.8]), [0.72, 1.62], 0.6, 9.1, 10); plane([[8.25, 6.9], [10.85, 6.9], [10.85, 9.05], [8.25, 9.05]], 10.02, ([, y]) => 10.14 + (9.05 - y) * 0.16, "#8d9192", "#b4b8b9");
   return {
-    id: "w306217700", name: "Warendorfer Straße 27", shapeSources: sources(306217700, ...[1, 2, 3].map((i) => `Warendorfer Straße 27, ${i}, Oelde, Landkreis Warendorf.jpg`)),
+    id: "w306217700", zero: 94.48, name: "Warendorfer Straße 27", shapeSources: sources(306217700, ...[1, 2, 3].map((i) => `Warendorfer Straße 27, ${i}, Oelde, Landkreis Warendorf.jpg`)),
     notes: `${HEIGHTS} All four sides follow the photos. The state's model shows only a plain roof here, so the roofs, the tower and the open corners are measured in the photos. What trees and hedges hide at the entrance and behind the house is estimated. Signs are left out.`, sections: b.out,
   };
 }
@@ -400,7 +400,7 @@ export function muehlenweg_1() {
   // The back, which no photo shows: slates with plain windows
   const T = wall([4.75, 11.9], [-0.8, 11.9]), U = wall([6.72, 12.4], [4.75, 12.4]), V = wall([3.81, 13.42], [-1.87, 13.27]); T.shape([[0, 8.46], [2.75, 11.6], [5.5, 8.46]], 5.2, 0.02, SLATE); U.box(0, 1.97, 5, 7.7, 0.02, SLATE); for (const u of [1.5, 4.0]) T.win(u, 1.0, 6.7, 8.0, { cols: 2 }); T.win(2.75, 0.9, 9.2, 10.2, { cols: 2 }); U.win(1.1, 0.9, 6.2, 7.4, { cols: 2 }); for (const u of [1.0, 2.84, 4.7]) V.win(u, 1.4, 2.5, 4.3, { cols: 2 });
   return {
-    id: "w348396560", name: "Mühlenweg 1", shapeSources: sources(348396560, ...[1, 2, 3].map((i) => `Mühlenweg 1, ${i}, Oelde, Landkreis Warendorf.jpg`)),
+    id: "w348396560", zero: 95.02, name: "Mühlenweg 1", shapeSources: sources(348396560, ...[1, 2, 3].map((i) => `Mühlenweg 1, ${i}, Oelde, Landkreis Warendorf.jpg`)),
     notes: `${HEIGHTS} The east, the north and the curved wall in the west follow the photos. The state's model shows only a flat block here, so the roofs are measured in the photos. The back and what hedges hide are estimated, and the inscription in the gable is left out.`, sections: b.out,
   };
 }
@@ -440,7 +440,7 @@ export function warendorfer_strasse_4() {
   const L = wall([-4.57, 0.36], [-0.02, 0.42]); L.box(0, 4.53, 0, 2.62, 0.02, BROWN); L.shop(0.35, 4.45, 0.24, 2.44, { n: 3, frame: "#5b5049", pane: "#7f918f", d: 0.035, t: 0.07 }); L.box(-0.5, 4.5, 2.6, 2.84, 0.6, "#5a463d"); L.box(-0.5, 4.5, 2.84, 2.9, 0.62, "#b4b0a6"); L.box(0, 4.55, 0, 0.22, 0.05, "#5d5b57");
   for (const [p, q] of [[[-4.5, 0.75], [-0.05, 0.75]]]) { const f = wall(p, q); f.box(0, 4.4, 3.95, 4.75, 0, "#2f4f45", { back: -0.05 }); } const K = wall([1.42, 17.95], [-4.47, 18.09]); for (const u of [1.5, 4.2]) K.win(u, 1.3, 1.2, 2.6);
   return {
-    id: "w348376496", name: "Warendorfer Straße 4", shapeSources: sources(348376496, "Warendorfer Straße, 1, Oelde, Landkreis Warendorf.jpg"),
+    id: "w348376496", zero: 89.73, name: "Warendorfer Straße 4", shapeSources: sources(348376496, "Warendorfer Straße, 1, Oelde, Landkreis Warendorf.jpg"),
     notes: `${HEIGHTS} The street front, the south side and the roof follow the photo, where the roof is hipped and 1.7 m higher than the plain one in the state's model. The left part of the front stands behind a tree. The back, the north side and the low part behind the shop are estimated.`, sections: b.out,
   };
 }
@@ -468,7 +468,7 @@ export function warendorfer_strasse_7() {
   // The back, which no photo shows
   const W = wall([13.98, 7.26], [-0.05, 7.02]); for (const u of [7.6, 9.8, 12]) W.win(u, 1.1, 3.8, 5, { d: 0.03 }); W.door(11.5, 1, 0.1, 2.3, "#5e6163", { pane: "#70787b", d: 0.03 }); const X = wall([14.02, 11.11], [8.74, 11.17]); for (const u of [1.4, 3.8]) { X.win(u, 1.1, 1.1, 2.4); X.win(u, 1.1, 3.3, 4.4); } wall([8.7, 9.95], [4.4, 9.95]).win(2.1, 1.4, 1, 2.2);
   return {
-    id: "w348376509", name: "Warendorfer Straße 7", shapeSources: sources(348376509, "Warendorfer Straße, 2, Oelde, Landkreis Warendorf.jpg"),
+    id: "w348376509", zero: 89.79, name: "Warendorfer Straße 7", shapeSources: sources(348376509, "Warendorfer Straße, 2, Oelde, Landkreis Warendorf.jpg"),
     notes: `${HEIGHTS} The street front, the south gable and the roof follow the photo. The state's model has a hip in the south, where the photo shows a gable. The parts behind the house follow the aerial photo of the state, with estimated heights, and the back is estimated.`, sections: b.out,
   };
 }

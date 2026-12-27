@@ -77,7 +77,7 @@ export function daudenstrasse_1() {
   const back = wall([22.3, 12.45], [0, 12.45]), at = Array.from({ length: 16 }, (_, i) => 0.12 + (i * 22.05) / 15);
   back.box(0, back.long, 0, 0.36, 0.07, "#b9ad99"); back.timber({ posts: at.map((u) => [u, 0.36, 4.95, 0.18]), rails: [[0.45, 0, back.long, 0.17], [2.8, 0, back.long, 0.18], [4.9, 0, back.long, 0.12]] }, BEAM); for (let i = 1; i < 15; i += 3) for (const z of [1.1, 3.45]) inBay(back, (at[i] + at[i + 1]) / 2, 1.2, z, z + 1.3, { rows: 1 });
   return {
-    id: "w361073233", name: "Daudenstraße 1", shapeSources: sources(361073233, photo("1"), "Stromberg - Daudenstraße 1.jpg"),
+    id: "w361073233", zero: 145.98, name: "Daudenstraße 1", shapeSources: sources(361073233, photo("1"), "Stromberg - Daudenstraße 1.jpg"),
     notes: `${HEIGHTS} The front and the gable in the east follow two photos. A tree hides much of the gable in the west and the last meters of the one in the east, and the back is estimated.`, sections: b.out,
   };
 }
@@ -117,7 +117,7 @@ export function daudenstrasse_2() {
   const v = wall([10.55, 2.4], [12.76, 2.4]); for (const u of [0.02, 1.08, 2.12]) v.box(u, u + 0.07, 0, 8.4, 0.05, "#2c3134"); for (const z of [2.7, 5.4, 7.6]) v.box(0, 2.21, z, z + 0.14, 0.05, "#2c3134"); for (const z of [3.2, 3.45, 3.7, 3.95, 5.8, 6.05, 6.3]) v.box(0.1, 2.1, z, z + 0.03, 0.03, "#aeb4b7"); v.box(1.25, 2.05, 0.05, 2.3, 0.07, "#4a5258", { windows: "glass" }); v.box(-0.1, 2.21, 8.05, 8.4, 0.25, "#d8d7d2");
   const k = wall([7.6, 3.4], [15.1, 3.4]); for (let u = 0.35; u < 7.4; u += 0.5) k.box(u, u + 0.03, 8.4, u < 2.95 ? 11.42 : 10.88, 0.03, "#6c7275"); for (const [u, z] of [[1.2, 10.55], [4.75, 9.75]]) { k.box(u - 0.52, u + 0.52, z - 0.62, z + 0.62, 0.06, "#4c5154"); k.box(u - 0.42, u + 0.42, z - 0.52, z + 0.52, 0.08, "#8c98a4", { windows: "glass" }); }
   return {
-    id: "w361073158", name: "Daudenstraße 2", shapeSources: sources(361073158, photo("2"), "Stromberg - Daudenstraße 2.jpg"),
+    id: "w361073158", zero: 145.99, name: "Daudenstraße 2", shapeSources: sources(361073158, photo("2"), "Stromberg - Daudenstraße 2.jpg"),
     notes: `${HEIGHTS} The gable in the old style, the glass joint and the left half of the new gable follow two photos. The right half of the new gable, the sides and the back are estimated, and the flat roofs follow an aerial photo of 2024.`, sections: b.out,
   };
 }
@@ -158,7 +158,7 @@ export function daudenstrasse_4() {
   const h = wall([L, 0], [19.6, 11.18]), H = h.long; edge(h, [[-0.55, 6.3], [5.6, 12.53], [H + 0.52, 6.3]], 6.12, WHITE, "#d6d5d0", TILE, { out: 0.3 });
   h.timber({ posts: [0.12, 2.3, 4.5, 6.7, 8.9, H - 0.12].map((u) => [u, 0.3, 6.15]), rails: rails([[0, H]], [0.4, 2.1, 3.3, 4.7]) }, INK); h.timber({ posts: [3.4, 5.6, 7.8].map((u) => [u, 6.25, Math.min(r.F(u), r.B(u)) - 0.4]), rails: [[6.21, 0, H, 0.2], [8.4, 2.3, H - 2.3]] }, INK, { d: 0.1 });
   return {
-    id: "w361073154", name: "Daudenstraße 4", shapeSources: sources(361073154, photo("4"), photo("2"), "Stromberg - Daudenstraße 2.jpg"),
+    id: "w361073154", zero: 146.07, name: "Daudenstraße 4", shapeSources: sources(361073154, photo("4"), photo("2"), "Stromberg - Daudenstraße 2.jpg"),
     notes: `${HEIGHTS} The front and the right half of the gable follow three photos. A neighbor hides the rest of that gable, which is estimated like the other gable and the back.`, sections: b.out,
   };
 }
@@ -193,8 +193,8 @@ export function daudenstrasse_12() {
   g.facet([[3.75, -0.1, 5.45], [6.9, -0.1, 6.0], [6.9, 0.3, 6.05], [3.75, 0.3, 5.5]], 5.35, "#a9a7a1", "#b5b3ad");
   const about = `${HEIGHTS} The front follows a photo, with its ivy, which hides the windows of the ground floor in the middle. The other sides are estimated, and the roof windows at the back are left out.`;
   return [
-    { id: "w443632118", name: "Daudenstraße 12", shapeSources: sources(443632118, photo("s12")), notes: about, sections: b.out },
-    { id: "w1110051407", name: "Garage, Daudenstraße 12", shapeSources: sources(1110051407, photo("s12")), notes: `${HEIGHTS} The front follows a photo, and the terrace over it is simplified.`, sections: g.out },
+    { id: "w443632118", zero: 146.73, name: "Daudenstraße 12", shapeSources: sources(443632118, photo("s12")), notes: about, sections: b.out },
+    { id: "w1110051407", zero: 147.0, name: "Garage, Daudenstraße 12", shapeSources: sources(1110051407, photo("s12")), notes: `${HEIGHTS} The front follows a photo, and the terrace over it is simplified.`, sections: g.out },
   ];
 }
 
@@ -236,7 +236,7 @@ export function daudenstrasse_16() {
   for (const u of [4.2, 7.95, 10.55]) inBay(g, u, 0.84, 1.42, 2.28, { rows: 2 }); block(10.06, 10.17, -0.1, 12, 4.36, 4.48, "#5d6163"); g.pipe(0.3, 0.3, 4.4, "#5d6163", 0.12);
   const back = wall([9.84, 12.3], [-0.09, 12.3]), B = (u) => r.at(9.88 - u); edge(back, [[-0.25, 4.48], [5.2, 11.43], [10.15, 4.48]], 4.45, WHITE, "#8f867f", RED, { out: 0.15 }); back.timber({ posts: [0.2, 2.4, 4.6, 6.9, 9.6].map((u) => [u, 0.3, 4.4]), rails: rails([[0, back.long]], [0.4, 2.4]) }, INK); back.timber({ posts: [2.4, 4.6, 6.9].map((u) => [u, 4.4, B(u) - 0.45]), rails: [[4.38, 0, back.long, 0.18], [6.4, 1.9, 8.1]] }, INK, { d: 0.1 }); for (const u of [1.3, 3.5, 5.75]) inBay(back, u, 1.1, 1.0, 2.2);
   return {
-    id: "w730255616", name: "Daudenstraße 16", shapeSources: sources(730255616, "Stromberg - Daudenstraße 16.jpg", "Daudenstrasse, 1, Stromberg, Oelde, Landkreis Warendorf.jpg"),
+    id: "w730255616", zero: 147.23, name: "Daudenstraße 16", shapeSources: sources(730255616, "Stromberg - Daudenstraße 16.jpg", "Daudenstrasse, 1, Stromberg, Oelde, Landkreis Warendorf.jpg"),
     notes: `${HEIGHTS} The gable follows two photos, without the words carved over the door. The first meters of the side follow a photo, and the rest of it and the back are estimated.`, sections: b.out,
   };
 }
@@ -254,7 +254,7 @@ export function daudenstrasse_16a() {
   f.box(4.8, 6.0, 0.4, 2.64, 0.02, "#3b2f2b"); f.door(5.4, 1.0, 0.42, 2.5, "#54443c", { d: 0.04, pane: "#4a5257", over: 0.36 }); f.box(4.7, 6.1, 0, 0.2, 0.75, STONE); f.box(4.8, 6.0, 0.2, 0.4, 0.4, STONE); f.pipe(0.12, 0.2, 5.8, "#4e4641");
   for (const [h, us] of [[wall([0.04, 9.87], [0, 0]), [2.2, 5, 7.8]], [wall([6.89, 10.34], [0.04, 9.87]), [1.5, 3.5, 5.4]]]) for (const u of us) for (const z of [1.33, 4.05]) win(h, u, z, z + 1.27);
   return {
-    id: "w779535460", name: "Daudenstraße 16a", shapeSources: sources(779535460, "Daudenstrasse, 1, Stromberg, Oelde, Landkreis Warendorf.jpg", "Stromberg - Daudenstraße 16.jpg"),
+    id: "w779535460", zero: 147.23, name: "Daudenstraße 16a", shapeSources: sources(779535460, "Daudenstrasse, 1, Stromberg, Oelde, Landkreis Warendorf.jpg", "Stromberg - Daudenstraße 16.jpg"),
     notes: `${HEIGHTS} The front follows two photos that show it from the side. The other walls are estimated.`, sections: b.out,
   };
 }
@@ -304,8 +304,8 @@ export function daudenstrasse_17() {
   q.shape([[0, 2.5], [q.long / 2, 5.0], [q.long, 2.5]], 2.45, 0.02, PLASTER); ivy(q, [[1.4, 3.2], [2.3, 4.8], [3.3, 3.8], [q.long, 2.7]], 0.4);
   const from = (id) => sources(id, photo("17"), "Stromberg - Daudenstraße 17.jpg"), low = `${HEIGHTS} The side to the drive follows two photos, and the rest is simplified.`;
   return [
-    { id: "w723688467", name: "Daudenstraße 17", shapeSources: from(723688467), notes: `${HEIGHTS} The gable and the side along the drive follow two photos. The other two sides are estimated, the dormer on the right slope is known only from above, and the lean-to behind the house is simplified.`, sections: [...b.out, ...c.out] },
-    { id: "w779535462", name: "Shed, Daudenstraße 17", shapeSources: from(779535462), notes: low, sections: s.out },
+    { id: "w723688467", zero: 147.62, name: "Daudenstraße 17", shapeSources: from(723688467), notes: `${HEIGHTS} The gable and the side along the drive follow two photos. The other two sides are estimated, the dormer on the right slope is known only from above, and the lean-to behind the house is simplified.`, sections: [...b.out, ...c.out] },
+    { id: "w779535462", zero: 147.61, name: "Shed, Daudenstraße 17", shapeSources: from(779535462), notes: low, sections: s.out },
   ];
 }
 
@@ -371,7 +371,7 @@ export function daudenstrasse_20() {
   for (const [a, c] of [[2.37, 3.37], [3.54, 4.55]]) win(q, a, c, 3.98, 4.96, 2, 1, 0.115); win(q, 4.75, 5.78, 1.35, 2.42, 2, 1); q.box(2.37, 3.36, 0.1, 2.44, 0.045, "#20272a"); q.door(2.86, 0.88, 0.12, 2.3, "#2c3c42", { d: 0.065, panel: "#374a51" }); q.box(3.56, 3.74, 2.26, 2.42, 0.22, "#f3f1ea");
   const z = wall([18.81, 20.55], [10.21, 20.45]); z.timber({ posts: [0.1, 1.5, 2.9, 4.3, 5.7, 7.1, 8.5].map((u) => [u, 0.1, 3.7, 0.17]), rails: rails([[0, 8.6]], [2.62, 1.26, 0.16], 0.14) }, INK, { d: 0.036 }); for (const u of [2.2, 5.0]) win(z, u - 0.55, u + 0.55, 1.36, 2.5, 2, 2, 0.06); wall([10.21, 20.45], [10.21, 17.35]).timber({ posts: [0.1, 1.55, 3.0].map((u) => [u, 0.1, 3.7, 0.17]), rails: rails([[0, 3.1]], [2.62, 1.26, 0.16], 0.14) }, INK, { d: 0.036 });
   return {
-    id: "w361073166", name: "Daudenstraße 20", shapeSources: sources(361073166, "Stromberg - Daudenstraße 20 - 2.jpg", "Stromberg - Daudenstraße 20 - 1.jpg", "Oelde-Stromberg Monument 001 Daudenstraße 20 2019-03-21.jpg"),
+    id: "w361073166", zero: 148.01, name: "Daudenstraße 20", shapeSources: sources(361073166, "Stromberg - Daudenstraße 20 - 2.jpg", "Stromberg - Daudenstraße 20 - 1.jpg", "Oelde-Stromberg Monument 001 Daudenstraße 20 2019-03-21.jpg"),
     notes: `${HEIGHTS} The gable, the long side and the front of the wing follow three photos, without the words carved over the door. A tree hides the middle of the wing. The left side and the back are estimated, and so are the middle of the wing, the top of the chimneys and the dormer on the left.`, sections: b.out,
   };
 }
@@ -414,8 +414,8 @@ export function daudenstrasse_22() {
   for (const u of [2.5]) o.win(u, 0.8, 4.0, 4.9, { cols: 2, rows: 1, d: 0.09, frame: "#eceae6" });
   const photos = ["Daudenstrasse 22, 1, Stromberg, Oelde, Landkreis Warendorf.jpg"];
   return [
-    { id: "w193561879", name: "Daudenstraße 22", shapeSources: sources(193561879, ...photos), notes: `${HEIGHTS} The gable and the low side on the left follow one photo. A tree hides part of the gable, so two of its windows, the timber around them and the half hip are estimated. The other sides are estimated.`, sections: b.out },
-    { id: "w563617343", name: "Barn beside Daudenstraße 22", shapeSources: sources(563617343, ...photos), notes: `${HEIGHTS} The gable and most of the front follow one photo. The back and the far end are estimated.`, sections: c.out },
+    { id: "w193561879", zero: 147.5, name: "Daudenstraße 22", shapeSources: sources(193561879, ...photos), notes: `${HEIGHTS} The gable and the low side on the left follow one photo. A tree hides part of the gable, so two of its windows, the timber around them and the half hip are estimated. The other sides are estimated.`, sections: b.out },
+    { id: "w563617343", zero: 147.77, name: "Barn beside Daudenstraße 22", shapeSources: sources(563617343, ...photos), notes: `${HEIGHTS} The gable and most of the front follow one photo. The back and the far end are estimated.`, sections: c.out },
   ];
 }
 
@@ -445,7 +445,7 @@ export function daudenstrasse_21() {
   // Everything stands on a base of grey stones, so it moves up by the height of the base
   const s = b.out.map((x) => ({ ...x, base: Math.round(((x.base ?? 0) + FOOT) * 100) / 100, top: Math.round((x.top + FOOT) * 100) / 100 })), low = house(445301.232, 5739201.578, 6.27); low.add([[0, 0], [W, 0], [W, H], [0, H]], 0, FOOT, "#8d8c88"); for (const [p, q] of [[[0, 0], [W, 0]], [[0, H], [0, 0]], [[W, 0], [W, H]], [[W, H], [0, H]]]) low.wall(p, q).stones(0, p[0] === q[0] ? H : W, 0, FOOT, ["#8d8c88", "#9b9a95", "#807f7a"], { high: 0.15, long: 0.5 });
   return {
-    id: "w193561864", name: "Daudenstraße 21", shapeSources: sources(193561864, "Stromberg Speicher Daudenstraße IMGP5939 smial wp.jpg", "Stromberg Speicher Daudenstraße IMGP5942 smial wp.jpg"),
+    id: "w193561864", zero: 147.54, name: "Daudenstraße 21", shapeSources: sources(193561864, "Stromberg Speicher Daudenstraße IMGP5939 smial wp.jpg", "Stromberg Speicher Daudenstraße IMGP5942 smial wp.jpg"),
     notes: `${HEIGHTS} The gable and the side along the drive follow two photos. The other two sides are estimated.`, sections: [...low.out, ...s],
   };
 }
