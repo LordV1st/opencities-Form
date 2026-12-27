@@ -12,7 +12,7 @@ Dieser Ordner macht aus der Karte von Oelde eine eigenständige Internetseite. S
    - „Workers & Pages“ öffnen, dann „Create application“, „Get started“ und „Drag and drop your files“.
    - Einen Namen eingeben. Aus `oelde-erkunden` wird die Adresse `oelde-erkunden.pages.dev`, wenn sie noch frei ist.
    - Die Zip-Datei in das Feld ziehen und „Deploy site“ wählen.
-5. **Adresse eintragen.** Die fertige Adresse kommt als `adresse` in `betreiber.json`. Nach einem zweiten Bauen und Hochladen zeigt ein geteilter Link auch ein Bild der Stadt.
+5. **Adresse eintragen.** Die fertige Adresse kommt als `adresse` in `betreiber.json`. Nach einem zweiten Bauen und Hochladen zeigt ein geteilter Link auch ein Bild der Stadt. Wer den Namen schon kennt, trägt die Adresse vor dem ersten Bauen ein und spart sich das.
 
 Für eine neue Fassung im Projekt „Create a new deployment“ wählen und „Production“ einstellen. Ältere Fassungen bleiben bei Cloudflare erhalten, und ein Klick holt sie zurück.
 
