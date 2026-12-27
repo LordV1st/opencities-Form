@@ -84,3 +84,10 @@
 - **Two blocks were wrong without anyone noticing.** A flat building of one storey stood 9 m tall, and a house with a steep roof was a cube. The photos showed both.
 - **Look at it as a figure on the street too, and in the size of a phone.** The file for phones had lost the thin bars of the railing, so `packNear` takes `thin` now. And the street that is drawn around people had a gap at each end of the bridge, where the map cuts it in two.
 - **Left out on purpose:** a barrier that hung on the railing, people, cars with their plates, and a red sculpture at the end of the street, whose artist has the rights to it.
+
+## Lamps, signs and parking lots
+
+- **Read both districts:** `npm run things -- places/de/oelde --extract .cache/munster.osm.pbf,.cache/detmold.osm.pbf`. The map crosses their border.
+- **Not every number of a sign can be drawn.** `252`, no motorcycles, was left out. Add it to `engine/street-signs.ts` first.
+- **Many signs are missing.** Volunteers mapped about 250, with "give way" and "stop", and the rules for roundabouts and zebra crossings add about 100. So the map can't tell anyone which speed or right of way holds on a street.
+- **After a new aerial photo,** look at the rows in `parking.json` again. Lots are often repainted.

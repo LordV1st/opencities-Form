@@ -17,6 +17,13 @@ These parts of the map are under other terms than the rest of the city data. See
 
 Estimates are the hours of the town's counts except Am Landhagen, which follow the usual course on the state roads nearby, seven streets that go on from a counted one and get its number, and 1,000 vehicles a day on every other main street. The site shows no number for any of these streets. A permanent counter at Stromberg found 2,436 vehicles a day in 2021 and 2,506 in 2025, so the count of 2021 still holds. Speeds follow the limits in OpenStreetMap.
 
+## Beside the streets
+
+- **Lamps, benches, bins, letter boxes, bollards, signposts, boards, signs and the outlines of parking lots:** [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0, read on December 27, 2026. Signs at roundabouts and zebra crossings follow the rule that every one has them.
+- **Heights of 470 lamps, and the lines between parked cars:** measured in the aerial photo of Geobasis NRW, March 2026, Datenlizenz Deutschland Zero 2.0.
+
+Estimates are the lamps in the list `usual`, the heights of the other lamps, and how everything looks.
+
 ## The railway
 
 `rails.json` is drawn by `site/scripts/art/oelde-rails.mjs`:

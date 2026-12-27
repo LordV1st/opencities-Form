@@ -486,13 +486,16 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
   }
   // From the street, a lamp is a lamp, not a glow the size of a house.
   const bulb = { value: 1 };
-  const lamps = lights(spots.length, bulb, glow, uFar);
-  spots.forEach(([x, y, z, wide], i) => {
-    lamps.geometry.attributes.position.setXYZ(i, x, y, z);
-    lamps.geometry.attributes.aColor.setXYZ(i, 1, 0.66, 0.32);
-    lamps.geometry.attributes.aSize.setX(i, wide >= 11 ? 17 : 13);
-  });
-  scene.add(lamps);
+  let lamps = lights(spots.length, bulb, glow, uFar);
+  const hang = () => {
+    spots.forEach(([x, y, z, wide], i) => {
+      lamps.geometry.attributes.position.setXYZ(i, x, y, z);
+      lamps.geometry.attributes.aColor.setXYZ(i, 1, 0.66, 0.32);
+      lamps.geometry.attributes.aSize.setX(i, wide >= 11 ? 17 : 13);
+    });
+    scene.add(lamps);
+  };
+  hang();
 
   await rest();
 
@@ -644,6 +647,8 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     avoid: traffic.avoid,
     /** How many vehicles were drawn in each shape. */
     drawnCars: traffic.drawn,
+    /** Puts lamps where they really stand, in place of the usual ones along every street. */
+    relight(list: typeof spots) { const { visible } = lamps; lamps.removeFromParent(); lamps.geometry.dispose(); (lamps.material as THREE.Material).dispose(); spots.splice(0, Infinity, ...list); lamps = lights(spots.length, bulb, glow, uFar); lamps.visible = visible; hang(); },
     /** Hides the lights of the lamps in this list far below the ground, and shows all others. */
     dim(which: Set<number>) { const at = lamps.geometry.attributes.position as THREE.BufferAttribute; spots.forEach(([, y], i) => at.setY(i, which.has(i) ? -900 : y)); at.needsUpdate = true; },
     /** Everything built, in pieces that give their triangle corners when asked. */

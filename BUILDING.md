@@ -441,6 +441,21 @@ What we learned:
 - **Banks have two sides, and light has one.** Turn every normal up, or both banks look like they lie in shade.
 - **What is typical and not measured:** how fast water runs, waves, reeds, lily pads, stones, railings and how deep a lake is. A laser doesn't reach the bottom of a pond.
 
+## Lamps, benches, signs and parking lots
+
+`npm run things -- places/de/oelde --extract map.osm.pbf` writes `street-things.json` and `parking.json`. `places/de/oelde` is the example: 1,710 lamps, 145 benches, 340 signs and 280 lots, with 139 rows of painted lines. Only Germany so far, because the command draws German road signs. The viewer loads the files after the city, and `engine/street-things.ts` draws only what is within 260 meters of the spot people look at, and lamps within 520.
+
+What we learned:
+
+- **Look for official data first, and expect none.** Neither the state of North Rhine-Westphalia nor the land register of the district has lamps, benches or signs. Volunteers have mapped them on OpenStreetMap, town by town: in Oelde nearly every lamp in some quarters, and none in others.
+- **Keep real and usual lamps apart.** Where a street is lit (`lit=yes`, or a residential street with homes) and the map has no lamp within 48 meters, usual ones stand every 36 meters. They have a list of their own, `usual`, and the help of the site says how many there are. Nothing else is filled in.
+- **A sign seldom says where it looks.** Without `direction`, it stands on the right of those it speaks to, so its side of the street gives the way. A sign that is a point of the street itself, where nothing gives its side, is left out. So is one that `engine/street-signs.ts` can't draw yet.
+- **Rules can stand in for the map,** where they have no exceptions worth naming. Every way into a German roundabout has "give way" below the blue arrows, and every zebra crossing has its sign on both sides. We compared ten roundabouts with the aerial photo.
+- **Shadows give the heights of lamps.** On a sunny aerial photo, the thin shadow of a lamp is as long as its height divided by the tangent of the sun's height. 470 were clear enough, without those that came out below 2.5 meters, and stand in `lamp-heights.json`. The others take the middle height of their kind of street.
+- **A scan for parking lines finds mostly other things.** Of 1,352 rows of even stripes in the photo, 139 were left after looking at each one: the others were shadows of trees, roof edges, crosswalks and rows of cars. Keep only white lines, and look at every row. They are kept as `rows` in `parking.json` when the command runs again.
+- **Leave out what is already drawn.** `skip` in `street-things.json` names the things that a landmark model, the station or a bus stop has, each with the reason.
+- **What is estimated:** how lamps, benches, bins and boards look, and which way a bench faces where the map doesn't say. It then looks at the nearest path.
+
 ## Fields and what grows on them
 
 `npm run fields` writes `fields.json`, with every farm field and its crop. `places/de/oelde` is the example: 4,826 fields with 59 crops. Only North Rhine-Westphalia so far.
