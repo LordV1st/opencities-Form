@@ -13,9 +13,10 @@ import { build } from "esbuild";
 import sharp from "sharp";
 import { drawnIn } from "../packages/opencities/src/builder/drawn.mjs";
 import { discreet, isHome, streetsOf } from "./haeuser.mjs";
-import { added, closed, correct, moved, named, renamed } from "./korrigieren.mjs";
+import { added, correct, moved, renamed } from "./korrigieren.mjs";
 import { SOURCES } from "./live/quellen.js";
 import { madeFrom, PHOTOS, tappable } from "./nachgebaut.mjs";
+import { inWords } from "./seite/bau.js";
 
 const here = dirname(fileURLToPath(import.meta.url)), root = join(here, ".."), made = join(root, ".cache/eigene-seite"), out = join(made, "oelde"), final = process.argv.includes("--fertig");
 /** What this page does without, by the names in live/quellen.js. */
@@ -43,10 +44,8 @@ for (const name of ["edits.json", "edits-light.json"]) { const { businesses, ...
 for (const [name, list] of [["turbines.json", "turbines"], ["solar.json", "plants"]]) { const { moved, ...file } = json(join(from, name)); writeFileSync(join(to, name), JSON.stringify({ ...file, [list]: file[list].map((p, i) => ({ ...p, id: String(i + 1) })) })); }
 // Shops that closed lose their sign, others get their new name, and a house that people moved out of loses its name, until the map says so too.
 const street = json(join(from, "street.json")), facts = json(join(from, "facts.json"));
-for (const c of [...closed, ...renamed]) if (street.shops.find((s) => s.id === c.id)?.name !== c.name) console.log(`The map no longer has ${c.name} (${c.id}). Take it out of korrekturen.json.`);
+for (const r of renamed) if (facts[r.id]) facts[r.id].name = r.now;
 for (const m of moved) if (facts[m.building]?.name === m.name) delete facts[m.building].name; else console.log(`The map no longer has ${m.name} (${m.building}). Take it out of korrekturen.json.`);
-// A building that the map has without its name gets it, so a tap opens it.
-for (const n of named) if (facts[n.building]?.name) console.log(`The map has a name for ${n.name} (${n.building}) by now. Take it out of korrekturen.json.`); else facts[n.building] = { ...facts[n.building], name: n.name };
 writeFileSync(join(to, "street.json"), JSON.stringify({ ...street, shops: correct(street.shops) }));
 // Houses that the map doesn't have yet get a name, and a tap on them opens it.
 for (const a of added) facts[a.model] = { name: a.name };
@@ -104,8 +103,8 @@ const LAW = { privat: "Angaben nach § 18 Abs. 1 Medienstaatsvertrag (MStV)", ve
 // Who stores the letters to the operator belongs in the privacy notice. An address elsewhere needs its own sentence in "postfach".
 const MAILBOX = /@(outlook|hotmail|live|msn)\.\w+$/i.test(who.email) ? `Unser Postfach liegt bei Microsoft (Outlook.com). Anbieter für Europa ist die Microsoft Ireland Operations Limited, One Microsoft Place, South County Business Park, Leopardstown, Dublin 18, Irland. Nachrichten können dabei auch in den USA verarbeitet werden. Die Microsoft Corporation nimmt am EU-US Data Privacy Framework teil (Art. 45 DSGVO). Mehr dazu steht in der <a href="https://www.microsoft.com/de-de/privacy/privacystatement" rel="noopener">Datenschutzerklärung von Microsoft</a>.` : need("postfach", "Bei welchem Anbieter das E-Mail-Postfach liegt");
 const day = new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${json(join(from, "buses.json")).day}T12:00:00Z`));
-const asked = new Intl.DateTimeFormat("de-DE", { dateStyle: "long", timeZone: "UTC" }).format(new Date(`${json(join(from, "turbines.json")).read}T12:00:00Z`));
-const solar = json(join(from, "solar.json")), things = json(join(from, "street-things.json")), dated = (d) => new Intl.DateTimeFormat("de-DE", { dateStyle: "long", timeZone: "UTC" }).format(new Date(`${d}T12:00:00Z`));
+const asked = inWords(json(join(from, "turbines.json")).read);
+const solar = json(join(from, "solar.json")), things = json(join(from, "street-things.json"));
 // The year of the state's count, and the years of the reports for the town.
 const roads = json(join(from, "traffic.json")).counts.filter((c) => !c.guess), years = roads.filter((c) => c.url).map((c) => c.year), counted = { year: Math.max(...roads.filter((c) => !c.url).map((c) => c.year)), town: `${Math.min(...years)} bis ${Math.max(...years)}` };
 const charging = json(join(from, "charging.json"));
@@ -127,9 +126,9 @@ const USED = {
   "Teilschläge": [`Landwirtschaftskammer Nordrhein-Westfalen, Teilschläge ${json(join(from, "fields.json")).year}`, "Felder und ihre gemeldeten Früchte, Umrisse vereinfacht. Richtung der Reihen teils aus dem Luftbild abgelesen. Farben, Wuchshöhen und einzelne Pflanzen sind typische Annahmen"],
   "Marktstammdatenregister": [`Bundesnetzagentur, Marktstammdatenregister, Stand ${asked}`, "Windräder mit Standort, Höhe, Rotor und Leistung. Fünf falsche Standorte sind nach OpenStreetMap berichtigt, Farben und Drehzahl sind Annahmen. Solaranlagen mit Leistung, Zahl der Module und Beginn, ihre Lage ist nach dem Luftbild berichtigt"],
   "Straßenverkehrszählung": [`Landesbetrieb Straßenbau Nordrhein-Westfalen (Straßen.NRW), Straßenverkehrszählung ${counted.year}`, "Wie viele Fahrzeuge auf den Hauptstraßen und der Autobahn fahren, auf die Straßen der Karte übertragen. Die Zahlen einzelner Stadtstraßen stehen in Verkehrs- und Lärmgutachten zu Bebauungsplänen der Stadt Oelde. Der Link steht jeweils auf der Karte der Straße"],
-  "Radverkehrsnetz NRW": [`Radverkehrsnetz NRW, abgerufen am ${dated(json(join(from, "trails.json")).read)}`, "Beschilderte Radwege, vier Themenrouten und die Knotenpunkte mit ihren Entfernungen. Auf die Straßen und Wege aus OpenStreetMap gelegt"],
+  "Radverkehrsnetz NRW": [`Radverkehrsnetz NRW, abgerufen am ${inWords(json(join(from, "trails.json")).read)}`, "Beschilderte Radwege, vier Themenrouten und die Knotenpunkte mit ihren Entfernungen. Auf die Straßen und Wege aus OpenStreetMap gelegt"],
   "TFIS": ["Geobasis NRW, Touristik- und Freizeitinformationen (TFIS)", "Verlauf der Fernwanderwege X2, X3, X22 und X23, auf die Straßen und Wege aus OpenStreetMap gelegt"],
-  "Ladesäulenregister": [`Bundesnetzagentur, Ladesäulenregister, Stand ${dated(charging.edition)}`, "Ladesäulen mit Standort, Leistung, Steckern und Beginn. Der Platz einzelner Säulen ist nach dem Luftbild berichtigt oder geschätzt. Die Modelle sind nach Datenblättern der Hersteller und Angaben bei GoingElectric nachgezeichnet, vermutete und unbekannte stehen auf der Karte dabei"],
+  "Ladesäulenregister": [`Bundesnetzagentur, Ladesäulenregister, Stand ${inWords(charging.edition)}`, "Ladesäulen mit Standort, Leistung, Steckern und Beginn. Der Platz einzelner Säulen ist nach dem Luftbild berichtigt oder geschätzt. Die Modelle sind nach Datenblättern der Hersteller und Angaben bei GoingElectric nachgezeichnet, vermutete und unbekannte stehen auf der Karte dabei"],
   "MobiData BW": ["MobiData BW, OCPDB, mit Daten von Eco-Movement und EnBW", "Live-Status der Ladesäulen, auf Oelde zugeschnitten"],
   "DELFI": ["DELFI e. V., Fahrpläne über gtfs.de", "Buslinien, Haltestellen und Zeiten sowie die Zeiten der Züge, auf Oelde zugeschnitten"],
 };
@@ -143,7 +142,7 @@ const sources = place.sources.map((s) => {
 for (const source of live) if (source.credit) sources.push(credit(source.credit));
 if (Object.values(about).some((b) => b.website)) sources.push(`<li>${link("https://www.wikidata.org/wiki/Wikidata:Licensing", "Wikidata")}: Internetseiten einzelner Gebäude. Lizenz: ${link("https://creativecommons.org/publicdomain/zero/1.0/deed.de", "CC0 1.0")}</li>`);
 const census = json(join(here, "baualter.json"));
-sources.push(`<li>${link("https://www.destatis.de/DE/Themen/Gesellschaft-Umwelt/Bevoelkerung/Zensus2022/_inhalt.html", `© ${census.source}, 2025`)}: Alter der Wohnhäuser in Feldern von 100 mal 100 Metern, Stand ${dated(census.counted)}. Daten verändert: auf Oelde zugeschnitten, die Jahre ab 2010 zusammengefasst und je Feld die häufigste Zeit als Farbe gezeigt. Lizenz: ${LICENSES["Datenlizenz Deutschland Namensnennung 2.0"]}</li>`);
+sources.push(`<li>${link("https://www.destatis.de/DE/Themen/Gesellschaft-Umwelt/Bevoelkerung/Zensus2022/_inhalt.html", `© ${census.source}, 2025`)}: Alter der Wohnhäuser in Feldern von 100 mal 100 Metern, Stand ${inWords(census.counted)}. Daten verändert: auf Oelde zugeschnitten, die Jahre ab 2010 zusammengefasst und je Feld die häufigste Zeit als Farbe gezeigt. Lizenz: ${LICENSES["Datenlizenz Deutschland Namensnennung 2.0"]}</li>`);
 const siteOf = (url) => { const u = new URL(url), host = u.hostname.replace(/^www\./, ""); return host === "commons.wikimedia.org" ? decodeURIComponent(u.pathname.split("File:")[1] ?? u.pathname).replaceAll("_", " ").replace(/\.\w+$/, "") + " (Wikimedia Commons)" : host.endsWith("nrw.de") && /wms|wcs|opengeodata/.test(host) ? "Geobasis NRW" : host; };
 const seenIn = (list) => { const seen = new Set(); return list.flatMap((b) => b.shapeSources).filter((u) => !/openstreetmap\.org/.test(u)).flatMap((u) => { const text = siteOf(u); return seen.has(text) ? [] : (seen.add(text), [link(u, text)]); }).join(" · ") || "OpenStreetMap"; };
 const rebuilt = [...Object.values(edits.buildings), ...added].filter((b) => b.shapeSources?.length).sort((a, b) => a.name.localeCompare(b.name, "de", { numeric: true })), homes = rebuilt.filter((b) => home(b.id));
@@ -161,7 +160,7 @@ const fill = {
   DSB: who.datenschutzbeauftragte ? `<p>Datenschutzbeauftragte Stelle: ${safe(who.datenschutzbeauftragte)}</p>` : "",
   GRUNDLAGE: LAW[who.betreiberart] ?? "Anbieter", POSTFACH: `<p>${MAILBOX}</p>`,
   HINWEIS: KINDS[who.betreiberart] ?? need("betreiberart", "Wer die Seite betreibt: privat, Verein oder Stadt Oelde"),
-  FAHRPLANTAG: day, FELDERJAHR: String(json(join(from, "fields.json")).year), WINDSTAND: asked, SOLARSTAND: dated(solar.read), ZAEHLJAHR: String(counted.year), GUTACHTEN: counted.town, LADESTAND: dated(charging.edition), GRENZSTAND: dated(json(join(source, "border.json")).checked), LUFTBILDTAG: dated(solar.photo.flown), LATERNEN: things.lamps.length.toLocaleString("de-DE"), TYPISCH: `etwa ${(Math.round(things.usual.length / 50) * 50).toLocaleString("de-DE")}`, DINGESTAND: dated(things.read), GEPARKT: json(join(from, "parked-cars.json")).cars.length.toLocaleString("de-DE"), STAND: new Intl.DateTimeFormat("de-DE", { dateStyle: "long", timeZone: "Europe/Berlin" }).format(new Date()),
+  FAHRPLANTAG: day, FELDERJAHR: String(json(join(from, "fields.json")).year), WINDSTAND: asked, SOLARSTAND: inWords(solar.read), ZAEHLJAHR: String(counted.year), GUTACHTEN: counted.town, LADESTAND: inWords(charging.edition), GRENZSTAND: inWords(json(join(source, "border.json")).checked), LUFTBILDTAG: inWords(solar.photo.flown), LATERNEN: things.lamps.length.toLocaleString("de-DE"), TYPISCH: `etwa ${(Math.round(things.usual.length / 50) * 50).toLocaleString("de-DE")}`, DINGESTAND: inWords(things.read), GEPARKT: json(join(from, "parked-cars.json")).cars.length.toLocaleString("de-DE"), STAND: new Intl.DateTimeFormat("de-DE", { dateStyle: "long", timeZone: "Europe/Berlin" }).format(new Date()),
   LIVE: asks, DATEN: sources.join("\n"), GEBAEUDE: buildings.join("\n"),
   MELDEN: who.email ? `<h3>Etwas stimmt nicht?</h3><p>Hinweise sind willkommen: ${mail()}</p>` : "",
   KARTE_JS: short(entry), KARTE_CSS: styled("karte"), TEXT_CSS: styled("text"),
