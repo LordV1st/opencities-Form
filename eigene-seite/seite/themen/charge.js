@@ -1,6 +1,6 @@
 // The charging stations, and whether they are free right now. The live status runs only while someone looks at it, with the
 // theme on or the card of a station open.
-import { icon, make, monthOf } from "../bau.js";
+import { icon, make, runs } from "../bau.js";
 import { clock, hintOf, makeOf, rowsOf, statesOf } from "../laden.js";
 import { follow } from "../live.js";
 import { nearest } from "./naechste.js";
@@ -35,7 +35,7 @@ export const charge = {
     return {
       text: `${all.length} Stationen mit ${points} Ladepunkten. ${status()}`,
       legend: live.state.fresh ? Object.entries(DOTS).map(([state, name]) => ({ mark: dot(state), name, value: String(all.filter((s) => s.state === state).length) })) : [],
-      buttons: [{ name: this.more, press: () => next() }, { name: "Nächste freie Säule", press: () => next((s) => s.state === "free"), disabled: !all.some((s) => s.state === "free") }],
+      buttons: [{ name: "Nächste freie Säule", press: () => next((s) => s.state === "free"), disabled: !all.some((s) => s.state === "free") }],
       note: credit(),
     };
   },
@@ -46,7 +46,7 @@ export const charge = {
     return {
       name: `Ladesäule ${station.name}`,
       states: rowsOf([...posts.flatMap((p) => p.points), ...loose], heard()).map(({ state, text, word, note }) => ({ mark: dot(state === "off" ? "silent" : state ?? "idle"), text, note, word })),
-      rows: [["Adresse", [street, town].filter(Boolean).join(", ")], ["Betreiber", operator], ["Geöffnet", always && "rund um die Uhr"], ["In Betrieb", since && `seit ${monthOf(since)}`], ["Modell", makeOf(station)]].filter(([, value]) => value),
+      rows: [["Adresse", [street, town].filter(Boolean).join(", ")], ["Betreiber", operator], ["Geöffnet", always && "rund um die Uhr"], ["In Betrieb", since && runs(station)], ["Modell", makeOf(station)]].filter(([, value]) => value),
       note: live.state.fresh ? "" : status(),
       foot: [[hintOf(station), posts.some((p) => p.guess) && "Der genaue Platz ist geschätzt."].filter(Boolean).join(" "), " ", ...credit()],
     };

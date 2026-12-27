@@ -8,12 +8,12 @@ export const wind = {
   on: (city) => city.turbines({ on: true }),
   off: (city) => city.turbines({ on: false }),
   near: ({ count, distance }, city) => (distance > 250 ? count(city.turbines().all.filter((t) => t.since), Math.max(700, distance * 0.8)) : 0),
-  panel(city, { refresh, next }) {
+  panel(city, { refresh }) {
     const { all, planned } = city.turbines(), built = all.filter((t) => t.since), power = built.reduce((sum, t) => sum + t.kw, 0), coming = all.length - built.length;
     return {
       text: `${built.length} Windräder stehen auf der Karte, zusammen ${powerOf(power)}.${coming ? ` Weitere ${coming} sind geplant.` : ""}`,
       legend: [{ color: "#126be6", name: "Punkt über jedem Windrad" }, ...(planned ? [{ color: "#8fccff", name: "Geplant, blau und durchsichtig" }] : [])],
-      buttons: [{ name: this.more, press: next }, ...(coming ? [{ name: planned ? "Geplante ausblenden" : "Geplante zeigen", pressed: planned, press: () => { city.turbines({ planned: !planned }); refresh(); } }] : [])],
+      buttons: coming ? [{ name: planned ? "Geplante ausblenden" : "Geplante zeigen", pressed: planned, press: () => { city.turbines({ planned: !planned }); refresh(); } }] : [],
       note: `Für Höhe, Leistung und Alter ein Windrad oder seinen Punkt ${TAP}.`,
     };
   },

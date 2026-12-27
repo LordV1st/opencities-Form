@@ -8,12 +8,12 @@ export const solar = {
   on: (city) => city.solar({ on: true }),
   off: (city) => city.solar({ on: false }),
   near: ({ count, distance }, city) => count(city.solar().all.filter((p) => p.since), distance * 0.6 + 80) / 2,
-  panel(city, { refresh, next }) {
+  panel(city, { refresh }) {
     const { all, planned } = city.solar(), built = all.filter((p) => p.since), ground = built.filter((p) => p.ground).length, coming = all.length - built.length;
     return {
       text: `${built.length} größere Anlagen sind eingezeichnet, zusammen ${powerOf(built.reduce((sum, p) => sum + p.kw, 0))}. ${ground} davon stehen auf freiem Feld, die anderen auf Dächern.${coming ? ` Weitere ${coming} sind geplant.` : ""}`,
       legend: [{ color: "#126be6", name: "Punkt über jeder Anlage" }, ...(planned ? [{ color: "#8fccff", name: "Geplant, blau und durchsichtig" }] : [])],
-      buttons: [{ name: this.more, press: next }, ...(coming ? [{ name: planned ? "Geplante ausblenden" : "Geplante zeigen", pressed: planned, press: () => { city.solar({ planned: !planned }); refresh(); } }] : [])],
+      buttons: coming ? [{ name: planned ? "Geplante ausblenden" : "Geplante zeigen", pressed: planned, press: () => { city.solar({ planned: !planned }); refresh(); } }] : [],
       note: `Für Leistung und Alter einen Punkt oder die Module ${TAP}. Kleinere Anlagen fehlen, weil das Register ihren Ort nicht nennt.`,
     };
   },

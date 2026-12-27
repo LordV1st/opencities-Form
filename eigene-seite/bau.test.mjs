@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { runs, siteOf } from "./seite/bau.js";
+import { hostOf, runs } from "./seite/bau.js";
 
 test("a link names the page it leads to", () => {
-  assert.equal(siteOf("https://www.potts.de/"), "potts.de");
-  assert.equal(siteOf("https://de.wikipedia.org/wiki/Haus_Nottbeck"), "de.wikipedia.org");
+  assert.equal(hostOf("https://www.potts.de/"), "potts.de");
+  assert.equal(hostOf("https://de.wikipedia.org/wiki/Haus_Nottbeck"), "de.wikipedia.org");
 });
 test("a plant runs since a month, or is planned with or without one", () => {
   assert.equal(runs({ since: "2017-03-01" }), "seit März 2017");

@@ -1,7 +1,7 @@
 // The page around the map: search, places, themes, hints, walking and sharing. It keeps nothing on the visitor's device and
 // asks no other site for anything, not even for live data. The privacy page says so, so keep it true.
 import { mountCity } from "opencities/engine";
-import { $, badge, farOf, icon, make, number, siteOf } from "./bau.js";
+import { $, badge, farOf, hostOf, icon, make, mouse, number } from "./bau.js";
 import { bars, buttons, items, rows, sheet, states, wide } from "./blatt.js";
 import { LISTS } from "./listen.js";
 import { SIGHTS } from "./ziele.js";
@@ -17,7 +17,7 @@ const LIGHTS = [["afternoon", "Tag"], ["sunset", "Abend"], ["night", "Nacht"]];
 const OUTSIDE = ["Lette", "Sünninghausen"];
 // `bauen.mjs` puts the map's id, center and reach here.
 const { id: PLACE, center: CENTER, reach: REACH } = KARTE, WIDE = 111320 * Math.cos((CENTER[0] * Math.PI) / 180);
-const calm = matchMedia("(prefers-reduced-motion: reduce)").matches, mouse = matchMedia("(hover: hover) and (pointer: fine)").matches;
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** Only something that people carry around needs to show where they are. */
 const carried = matchMedia("(pointer: coarse)").matches && canLocate();
 let city = null, me = null, flight = 0, light = 0, bound = null, names = {};
@@ -47,7 +47,7 @@ const inform = (words) => {
   sheet.push({ id: "card", card: true, gone: () => city?.select(null), title: name, theme, tab: theme ? "themen" : "orte", body: () => { const { notice, what = "", states: now = [], rows: list = [], bars: many = [], link, foot, more = [] } = say(); return [
     ...(notice || what ? [make("p", "", { className: "what" })].map((p) => { p.append(...(notice ? [make("strong", notice)] : []), what); return p; }) : []),
     ...(now.length ? [states(now)] : []), ...(list.length ? [rows(list)] : []), ...(many.length ? [bars(many)] : []),
-    ...(/^https?:/.test(link ?? "") ? [make("p", "", { className: "link" })].map((p) => { p.append(make("a", `Mehr auf ${siteOf(link)}`, { href: link, target: "_blank", rel: "noopener" })); return p; }) : []),
+    ...(/^https?:/.test(link ?? "") ? [make("p", "", { className: "link" })].map((p) => { p.append(make("a", `Mehr auf ${hostOf(link)}`, { href: link, target: "_blank", rel: "noopener" })); return p; }) : []),
     ...(foot ? [small(foot)] : []), ...(more.length ? [buttons(more)] : []),
   ]; } });
   hint();
@@ -101,8 +101,8 @@ const nextOf = (theme, wanted) => goTo(theme.next(city, theme.mine && mine?.at ?
 const visitIn = (theme, id) => { showTheme(theme, true); if (active === theme) goTo(theme.visit(city, id)); };
 /** The page of a theme. It says the same things in the same order for every theme: what it is, choices, what the colors mean, and where the data comes from. */
 const panelOf = (theme) => ({ id: theme.id, tab: "themen", title: theme.name, theme, body: () => {
-  const { text, choices, swatches, legend = [], items: told = [], buttons: more = [], note } = theme.panel(city, { refresh: () => sheet.fresh(theme.id), next: (wanted) => nextOf(theme, wanted), visit: (id) => visitIn(theme, id) }), about = $(`about-${theme.id}`);
-  const list = make("ul", "", { className: "legend" });
+  const { text, choices, swatches, legend = [], items: told = [], buttons: own = [], note } = theme.panel(city, { refresh: () => sheet.fresh(theme.id), next: (wanted) => nextOf(theme, wanted), visit: (id) => visitIn(theme, id) }), about = $(`about-${theme.id}`);
+  const more = [...(theme.next ? [{ name: theme.more, press: () => nextOf(theme) }] : []), ...own], list = make("ul", "", { className: "legend" });
   for (const { color, mark: sign, name, value, press, pressed } of legend) {
     const li = make("li"), row = press ? make("button", "", { onclick: press }) : li, dot = sign ?? make("i");
     dot.style.background = color;
@@ -256,7 +256,6 @@ for (const [id, page] of TABS) $(id).onclick = () => { hint(); if (sheet.page ==
 const taken = () => { flight++; hint(); };
 
 // Where the visitor is, on a phone or a tablet. The map stays with them and turns, so that up is where they look.
-const TURNS = "Die Karte dreht sich mit. Zum freien Umsehen einfach verschieben.";
 /** Null while it is off. `at` stays null until the phone knows where it is, and `follows` says whether the map goes along. */
 let mine = null;
 const STATES = { off: "Standort zeigen", seeks: "Standort wird gesucht. Antippen zum Ausschalten", follows: "Standort ausschalten", free: "Zurück zum Standort" };
@@ -275,10 +274,10 @@ const goHere = () => {
     Object.assign(self, { follows: true, shown: true, arrive: null, chosen: again ? null : distance });
     bound = null;
     tell(); showMine();
-    if (self.facing !== null) return hint(TURNS, 7000);
+    const explain = () => { if (self.follows) hint(self.facing !== null ? "Die Karte dreht sich mit. Zum freien Umsehen einfach verschieben." : self.compass ? "Dieses Gerät meldet keine Himmelsrichtung. Die Karte dreht sich nur beim Gehen." : "Ohne Zugriff auf Bewegung und Ausrichtung dreht sich die Karte nur beim Gehen.", 7000); };
     // The compass may need a moment longer than the first spot.
     clearTimeout(self.wait);
-    self.wait = setTimeout(() => { if (self.follows) hint(self.facing !== null ? TURNS : self.compass ? "Dieses Gerät meldet keine Himmelsrichtung. Die Karte dreht sich nur beim Gehen." : "Ohne Zugriff auf Bewegung und Ausrichtung dreht sich die Karte nur beim Gehen.", 7000); }, 2500);
+    if (self.facing !== null) explain(); else self.wait = setTimeout(explain, 2500);
   };
   glide({ at: self.at, facing, distance, rise: again ? cam.rise : 0.9, lift: 4 }, arrive);
   self.arrive = arrive;
