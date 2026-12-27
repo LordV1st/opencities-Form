@@ -49,8 +49,8 @@ export const holds = (ring: THREE.Vector2[], x: number, y: number) => ring.reduc
 /** How far a spot on the ground is from an outline, in meters, and 0 inside it. */
 export const apart = (ring: { x: number; y: number }[], x: number, y: number) => holds(ring as THREE.Vector2[], x, y) ? 0 : Math.min(...ring.map((a, i) => { const b = ring[(i + 1) % ring.length], dx = b.x - a.x, dy = b.y - a.y, k = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(a.x + dx * k - x, a.y + dy * k - y); }));
 
-/** The first building a ray meets. With the ground, a building behind a hill doesn't count. */
-export function pick(ray: THREE.Ray, solids: Solid[], ground?: Ground): Solid | null {
+/** The first building a ray meets, and how far away. */
+function first(ray: THREE.Ray, solids: Solid[]): [far: number, solid: Solid | null] {
   let best: Solid | null = null, near = Infinity;
   const hit = new THREE.Vector3(), { origin: o, direction: d } = ray;
   for (const s of solids) {
@@ -69,6 +69,14 @@ export function pick(ray: THREE.Ray, solids: Solid[], ground?: Ground): Solid | 
     }
     if (t < near) [near, best] = [t, s];
   }
+  return [near, best];
+}
+/** How far a ray gets before it meets a building. */
+export const clearFor = (ray: THREE.Ray, solids: Solid[]) => first(ray, solids)[0];
+
+/** The first building a ray meets. With the ground, a building behind a hill doesn't count. */
+export function pick(ray: THREE.Ray, solids: Solid[], ground?: Ground): Solid | null {
+  const [near, best] = first(ray, solids), { origin: o, direction: d } = ray;
   // Steps grow with the distance. The last part is the building's own foot, which may be in a slope.
   if (best && ground) for (let k = 2; k < near - 6; k += Math.max(2, k * 0.03)) if (ground(o.x + d.x * k, o.z + d.z * k) > o.y + d.y * k + 0.5) return null;
   return best;

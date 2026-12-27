@@ -8,7 +8,8 @@ export const plain = (text) => text.toLowerCase()
   .replace(/str(asse)?(?=\s|$)/g, "strasse").replace(/^(st|sankt) /, "st ");
 
 /** For people who type "Mohler" or "Wiedenbruck", without the dots. */
-const bare = (text) => text.replace(/(?<=[^aeiou]|^)(a|o|u)e/g, "$1");
+// Written without looking behind, which Safari can't before version 16.4. It would refuse the whole page.
+const bare = (text) => text.replace(/(^|[^aeiou])([aou])e/g, "$1$2");
 
 /** The map doesn't know house numbers, so a number at the end of an address is left out. */
 export const street = (text) => text.replace(/\s+\d+\s*[a-zA-Z]?\s*$/, "");

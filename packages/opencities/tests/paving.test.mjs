@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { edgeLines, paintAlong, ZEBRA } from "../src/builder/markings.mjs";
 import { edgesOf, part, pave, widthOf } from "../src/builder/paving.mjs";
 import { pavingOf } from "../src/engine/paving.ts";
 
@@ -74,4 +75,48 @@ test("from far away a road stays wide enough to see, and its paint is left out",
   const g = pen();
   for (const l of pavingOf(file).on({ west: -400, north: -400, size: 1.6 }, 512)) l.draw(g);
   assert.ok(g.calls.every((c) => c.wide >= 1 && !c.dash.length));
+});
+
+test("arrows lie in front of the line where people wait, on the lanes they belong to", () => {
+  const road = way({ highway: "secondary", lanes: "3", "turn:lanes:forward": "left|through;right" }, [[0, -100], [0, -10], [0, 0]], [1, 2, 3]), cross = way({ highway: "secondary" }, [[-50, 0], [0, 0], [50, 0]], [4, 3, 5]);
+  const { arrows } = pave({ ways: [road, cross], nodes: [{ id: 2, at: [0, -10], tags: { highway: "traffic_signals" } }] });
+  assert.ok(arrows.length >= 2 && arrows.every(([, y, angle]) => y < -10 && Math.abs(angle) < 1e-9));
+  // Of three lanes, the one that comes toward us is on the left, and it has none.
+  assert.deepEqual([...new Set(arrows.map(([x, , , turns]) => `${Math.round(x)}:${turns}`))].sort(), ["0:1", "3:6"]);
+});
+
+test("where a photo shows the lines of a road, those are painted, and a road without any gets none", () => {
+  const road = way({ highway: "secondary", lanes: "2", maxspeed: "50" }, [[0, 0], [100, 0]], [1, 2]);
+  const shown = { seen: 1, zebras: [], lines: [{ from: 10, to: 40, off: 0.4, line: [[10, -0.4], [40, -0.4]] }, { from: 5, to: 90, off: 3.2, line: [[5, -3.2], [90, -3.2]] }] };
+  const { marks } = pave({ ways: [road], paint: () => shown });
+  // The curb is left out, and trees hide the rest of the middle line, so it goes on with the usual dashes.
+  assert.deepEqual(marks[0], [12, 0, 0, [[10, -0.4], [40, -0.4]]]);
+  assert.equal(marks.length, 2);
+  assert.ok(marks[1][1] === 300 && marks[1][3][0][0] === 46);
+  assert.equal(pave({ ways: [road], paint: () => ({ seen: 1, zebras: [], lines: [] }) }).marks.length, 0);
+});
+
+/** A road that runs north, 7 m wide and gray, with `paint` on it, for each spot in meters to the right and along. */
+const photo = (paint) => (x, y) => (paint(x, y) ? 235 : 150);
+
+test("dashes in a photo are read where they are, and a lone speck isn't paint", () => {
+  const { lines, seen, zebras } = paintAlong([[0, 0], [0, 60]], 3.5, photo((x, y) => (Math.abs(x - 0.5) < 0.08 && y % 9 < 3) || (Math.abs(x + 2) < 0.08 && y > 20 && y < 21)), 3);
+  assert.equal(seen, 1);
+  assert.equal(zebras.length, 0);
+  assert.ok(lines.length >= 6 && lines.every((l) => Math.abs(l.off - 0.5) < 0.1));
+  assert.ok(lines.slice(1, 5).every((l) => Math.abs(l.to - l.from - 3) < 0.7));
+});
+
+test("a zebra crossing in a photo is found, and the shade of a tree isn't one", () => {
+  const { zebras: [[at, sure]] } = paintAlong([[0, 0], [0, 60]], 3.8, photo((x, y) => y > 28 && y < 32 && (((x % 1) + 1) % 1) < 0.5), 3);
+  assert.ok(Math.abs(at - 30) < 0.5 && sure > ZEBRA);
+  const shade = paintAlong([[0, 0], [0, 60]], 3.8, (x, y) => (y > 28 && y < 32 ? 150 + 25 * Math.sin(x * 1.9 + y * 3) + 25 * Math.sin(x * 12 - y * 5) : 150), 3).zebras;
+  assert.ok(shade.every(([, s]) => s < ZEBRA));
+});
+
+test("a coarse photo still tells how far out the edge lines of a country road are", () => {
+  const blurred = (x) => (Math.abs(x) > 3.4 ? 110 : 150 + 12 * Math.exp(-(((Math.abs(x) - 2.9) / 0.3) ** 2)));
+  const [left, right] = edgeLines([[0, 0], [0, 300]], 3.25, blurred);
+  assert.ok(Math.abs(left - 2.9) < 0.25 && Math.abs(right - 2.9) < 0.25);
+  assert.equal(edgeLines([[0, 0], [0, 300]], 3.25, (x) => (Math.abs(x) > 3.4 ? 110 : 150)), null);
 });

@@ -35,7 +35,6 @@ if (what === "vorschau") {
   await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
   await page.evaluate(() => { for (const id of ["bar", "find", "tools", "low"]) document.getElementById(id).hidden = true; });
   await wait(15_000);
-  mkdirSync(join(root, "eigene-seite/bilder"), { recursive: true });
   await page.screenshot({ path: join(root, "eigene-seite/bilder/vorschau.jpg"), type: "jpeg", quality: 88, timeout: 120_000 });
   process.exit(0);
 }
@@ -65,7 +64,8 @@ for (const path of ["impressum", "datenschutz", "quellen", "gibt-es-nicht"]) {
   await page.screenshot({ path: join(pictures, `${what}-${path}.png`), fullPage: path !== "quellen" });
 }
 loaded = 0;
-await page.goto(home);
+// A shared link that was cut off still opens the page.
+await page.goto(`${home}/#100%`);
 await wait(400);
 await shot("laden");
 await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
@@ -87,13 +87,42 @@ await page.evaluate(() => { location.hash = "burg-stromberg"; });
 await wait(12000);
 await shot("stromberg");
 expect(await page.textContent("#info h2") === "Burg Stromberg", "The link to Burg Stromberg does not open its card");
+await page.evaluate(() => { location.hash = "alte-post"; });
+await wait(8000);
+const [near, still] = await page.evaluate(() => { const far = () => Math.round(window.oelde.gaze().goal.distance), before = far(); document.querySelector("#turn").click(); return [before, far()]; });
+expect(near === still, `Turning the map at the Alte Post moves the view from ${near} to ${still} meters away`);
 if (what !== "quer") {
   await page.waitForFunction(() => window.oelde.buses(), null, { timeout: 120_000 });
   await page.fill("#q", "Bahnhof");
   await page.waitForSelector("#hits li");
-  await page.evaluate(() => [...document.querySelectorAll("#hits li")].find((li) => /Haltestelle/.test(li.textContent)).click());
+  // With the arrow keys, as people without a mouse do it.
+  const steps = await page.evaluate(() => [...document.querySelectorAll("#hits li")].findIndex((li) => /Haltestelle/.test(li.textContent)));
+  for (let i = 0; i < steps; i++) await page.press("#q", "ArrowDown");
+  const chosen = await page.textContent("#hits li[aria-selected=true] b");
+  await page.press("#q", "Enter");
+  expect(await page.inputValue("#q") === chosen, `The search opens "${await page.inputValue("#q")}" instead of "${chosen}"`);
   await wait(12000);
   await shot("haltestelle");
+  // The lines someone switched on are there again after the card of a stop closes.
+  await press("#lines");
+  await page.evaluate(() => { const all = window.oelde.buses(); all.open({ stop: all.stops[0].stop }); });
+  await wait(1500);
+  await press("#city [role=dialog] button[aria-label='×']");
+  await wait(1500);
+  await shot("linien");
+  // Someone who taps a bus rides along, until they choose something else.
+  await page.evaluate(() => { window.oelde.buses(9 * 3600, 0); });
+  await wait(1500);
+  const at = await page.evaluate(() => { const { oelde } = window, [bus] = oelde.buses().buses, [lat, lon] = oelde.place.center, spot = [lat - bus.z / 111320, lon + bus.x / (111320 * Math.cos((lat * Math.PI) / 180))]; oelde.setCamera({ at: spot, facing: 0, distance: 220, rise: 1.4, lift: 0 }); return spot; });
+  await wait(3000);
+  const rides = await page.evaluate(() => { const card = document.querySelector("#city [role=dialog]"); for (let y = 0.5; y > -0.7 && !card.childElementCount; y -= 0.02) window.oelde.tap(0, y); return card.childElementCount > 0; });
+  expect(rides, `No tap reaches the bus at ${at}`);
+  await wait(1000);
+  await page.evaluate(() => window.oelde.select("w257514880"));
+  await wait(2000);
+  const off = await page.evaluate(() => { const { at: [lat, lon] } = window.oelde.gaze().goal; return Math.hypot((lat - 51.82806) * 111320, (lon - 8.14269) * 68800); });
+  expect(off < 60, `The view stays with the bus, ${Math.round(off)} meters from the building someone chose`);
+  await press("#lines");
 }
 await page.evaluate(() => { location.hash = "innenstadt"; });
 await wait(8000);

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cells, evenly, laneBeside, laneOf, passing, runsOn, simple, spread, standIn, yardAt } from "../src/builder/buses.mjs";
+import { cells, evenly, filled, laneBeside, laneOf, passing, runsOn, simple, spread, standIn, yardAt } from "../src/builder/buses.mjs";
 import { checkBuses } from "../src/check.mjs";
 import { alongAt, clockOf, departuresAt, needed, rideOf, secondsIn, serviceOf, shownAt, spotAt, tripsAt, wayOf } from "../src/engine/bus-times.ts";
 
@@ -27,6 +27,11 @@ test("stops that share a minute are spread out, and no bus leaves early", () => 
   const leaves = evenly([0, 60, 60, 120], [0, 160, 160, 220], [0, 40, 40, 40], [0, 0, 0, 0]);
   leaves.forEach((t, i) => assert.ok(t >= [0, 60, 60, 120][i], "a bus never leaves before the timetable says"));
   assert.ok(leaves[2] - leaves[1] >= 28, "there is time to get from one stop to the next");
+});
+
+test("times that a timetable leaves out are filled in by distance", () => {
+  assert.deepEqual(filled([0, NaN, NaN, 120], [0, 250, 500, 1000]), [0, 30, 60, 120]);
+  assert.deepEqual(filled([60, 90], [0, 100]), [60, 90]);
 });
 
 test("buses keep to the right, and a stop knows its side of the road", () => {

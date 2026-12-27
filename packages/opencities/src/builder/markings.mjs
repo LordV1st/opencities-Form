@@ -11,7 +11,7 @@ const STEP = 0.1;
 /** How much brighter than the asphalt on both sides paint has to be, and how unlike those two sides can be. Next to a car or a curb they differ. */
 const BRIGHT = 0.075, UNLIKE = 0.13;
 /** From which share on a pattern is a zebra crossing without a word from the map. The shade of a tree stays below it. */
-export const ZEBRA = 0.36;
+export const ZEBRA = 0.4;
 /** The shortest line that counts, and the longest gap within one, in samples. */
 const SHORT = 8, GAP = 4;
 

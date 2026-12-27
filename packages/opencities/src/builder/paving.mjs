@@ -139,7 +139,7 @@ export function pave({ ways, nodes = [], islands = [], plots = [], paint = () =>
     const seen = paint(w);
     for (const [s, sure] of isRound(t) ? [] : (seen?.zebras ?? [])) {
       const [a, b] = part(line, s - 0.5, s + 0.5), l = Math.hypot(b[0] - a[0], b[1] - a[1]), d = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], h = wide / 2 - 0.25;
-      stripes.push(m);
+      if (sure > 0.3) stripes.push(m);
       if (sure < ZEBRA) continue;
       // The map may know it already. The one on the other half of a divided road is another.
       if (zebras.some((z) => { const [x, y] = [z[0] - m[0], z[1] - m[1]]; return Math.abs(x * d[0] + y * d[1]) < 6 && Math.abs(x * d[1] - y * d[0]) < wide / 2; })) continue;
