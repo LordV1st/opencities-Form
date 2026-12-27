@@ -19,6 +19,8 @@ type Shape = { rings: number[][]; wide: number; dash: number[]; kind: number };
 
 /** Meters along one side of the squares that say what lies where. */
 const CELL = 200;
+/** The most that is drawn beyond a shape's own edge, in meters: the seam of a main road seen from far away. */
+const EDGE = 3;
 const PATH = 0, TRACK = 1, SERVICE = 2, STREET = 3, MOTORWAY = 5;
 /** Close to what the photo shows in daylight, so that streets lie in the picture and not on top of it. */
 const COLORS = ["#c6bca8", "#b7a688", "#a3a3a2", "#8f9092", "#84868a", "#85878a"];
@@ -43,7 +45,7 @@ export function pavingOf(file: PavingFile) {
   const points = (d: number[], from = 0) => { const out: number[] = []; let x = 0, y = 0; for (let i = from; i + 1 < d.length; i += 2) out.push((x += d[i]) / 10, -(y += d[i + 1]) / 10); return out; };
   const put = (s: Shape) => {
     order.set(s, order.size);
-    const [outer] = s.rings, room = s.wide / 2 + 1;
+    const [outer] = s.rings, room = s.wide / 2 + EDGE;
     // A long road is only in the squares it passes, not in all of the box around it.
     const area = s.kind < 0, step = area ? outer.length : 2;
     for (let i = 0; i + (area ? 0 : 3) < outer.length; i += step) {

@@ -114,7 +114,8 @@ function zebrasIn(calm, rows, cols, edge) {
     const mean = sum / wide;
     for (let c = first; c <= last; c++) all += (calm[r * cols + c] - mean) ** 2;
     for (const wave of waves) { let x = 0, y = 0; for (let c = first; c <= last; c++) { const v = calm[r * cols + c] - mean; x += v * wave[c][0]; y += v * wave[c][1]; } best = Math.max(best, Math.hypot(x, y) / wide / (mean + 15)); }
-    beat.push(best);
+    // Where the photo ends, there is no number.
+    beat.push(best || 0);
     // Which share of all light and dark is this one wave. In the shade of a tree it is small.
     pure.push((2 * (best * (mean + 15)) ** 2 * wide) / (all || 1));
   }

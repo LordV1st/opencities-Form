@@ -141,3 +141,27 @@ test("a gap in a line gets typical dashes only when it is short, and never besid
   // There the road splits around an area closed to cars.
   assert.deepEqual(dashes([at(0, 100, 0), at(98, 142, 1.8), at(98, 142, -1.8), at(140, 180, 0)]), []);
 });
+
+test("arrows belong to the last line where people wait, not to one on the way there", () => {
+  const road = { tags: { highway: "secondary", lanes: "3", "lanes:forward": "2", maxspeed: "50", "turn:lanes:forward": "left|through" }, line: [[0, 0], [0, 10], [0, 200], [0, 205]], nodes: [1, 2, 3, 4] };
+  const { arrows } = pave({ ways: [road], nodes: [{ id: 2, tags: { highway: "traffic_signals" }, at: [0, 10] }, { id: 3, tags: { highway: "traffic_signals" }, at: [0, 200] }] });
+  assert.ok(arrows.length >= 4 && Math.max(...arrows.map((a) => a[1])) === 192.5);
+});
+
+test("the photo decides about a crossing only where it shows the road, and nothing is painted under a bridge", () => {
+  const street = { tags: { highway: "residential" }, line: [[0, 0], [0, 50], [0, 100]], nodes: [1, 2, 3] }, crossing = { id: 2, tags: { highway: "crossing", crossing: "uncontrolled" }, at: [0, 50] };
+  const zebras = (parts, tags = {}) => pave({ ways: [{ ...street, tags: { ...street.tags, ...tags } }], nodes: [crossing], paint: () => ({ lines: [], zebras: [], parts }) }).marks.filter(([wide]) => wide === 400).length;
+  assert.equal(zebras([[0, 30]]), 1);
+  assert.equal(zebras([[35, 65]]), 0);
+  assert.equal(zebras([[0, 30]], { bridge: "yes" }), 0);
+});
+
+test("a width in feet isn't read as meters", () => {
+  assert.ok(Math.abs(widthOf({ highway: "residential", width: "20'" }, null) - 6.1) < 0.01);
+  assert.equal(widthOf({ highway: "residential", width: "5,5 m" }, null), 5.5);
+});
+
+test("a zebra crossing is found right before the photo ends", () => {
+  const { zebras } = paintAlong([[0, 0], [0, 60]], 3.8, (x, y) => (y > 57 ? Number.NaN : photo((a, b) => b > 50 && b < 54 && (((a % 1) + 1) % 1) < 0.5)(x, y)), 3);
+  assert.ok(zebras.length === 1 && Math.abs(zebras[0][0] - 52) < 0.5);
+});

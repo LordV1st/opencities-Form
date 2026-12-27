@@ -10,7 +10,7 @@ type Level = SharpLevel & {
   /** How many tiles the texture is wide. */
   wide: number; texture: THREE.DataTexture; box: THREE.Vector4;
   /** What each place in the texture holds, or is waiting for. */
-  slots: (string | null)[]; ready: Set<string>; here: { x: number; z: number } | null; files: Set<string>;
+  slots: (string | null)[]; ready: Set<string>; /** The ones of them that are still without their streets. */ bare: Set<string>; here: { x: number; z: number } | null; files: Set<string>;
 };
 
 /** Levels are drawn only while someone is close enough to see them, in meters from the camera for each meter of a pixel. */
@@ -41,16 +41,16 @@ export function sharpGround(base: string, { made, levels: plan }: SharpGround, s
     // Only room for it. The tiles bring the pixels.
     texture.source.dataReady = false;
     texture.needsUpdate = true;
-    return { ...l, wide, texture, box: new THREE.Vector4(1e9, 1e9, -1e9, -1e9), slots: Array(wide * wide).fill(null), ready: new Set(), here: null, files: new Set() };
+    return { ...l, wide, texture, box: new THREE.Vector4(1e9, 1e9, -1e9, -1e9), slots: Array(wide * wide).fill(null), ready: new Set(), bare: new Set(), here: null, files: new Set() };
   });
   const on = { value: 0 }, uniforms = {
     uSharpOn: on, uSharpWide: { value: levels.map((l) => l.wide * SHARP_TILE * l.size) }, uSharpBox: { value: levels.map((l) => l.box) },
     ...Object.fromEntries(levels.map((l, k) => [`uSharp${k}`, { value: l.texture }])),
   };
   let renderer: THREE.WebGLRenderer | null = null, notify: () => void = () => {}, gone = false, busy = false, last: { focus: Point; away: number; at: number; /** Meters per second. */ pace: number } | null = null, landing: ReturnType<typeof setTimeout> | undefined, blank: THREE.DataTexture | null = null;
-  let area = "", paving: Paving | null = null, layer: HTMLCanvasElement | null = null;
+  let area = "", paving: Paving | null = null, layer: HTMLCanvasElement | null = null, /** The streets didn't come and are worth asking for again. */ missing = false;
   const files = new Map<string, Promise<Blob[]>>(), /** Files that didn't come, how often, and when to ask again. */ late = new Map<string, { times: number; at: number }>();
-  let asking: ReturnType<typeof setTimeout> | undefined;
+  let asking: ReturnType<typeof setTimeout> | undefined, streetsDue: ReturnType<typeof setTimeout> | undefined;
 
   const file = (name: string) => {
     let got = files.get(name);
@@ -99,7 +99,7 @@ export function sharpGround(base: string, { made, levels: plan }: SharpGround, s
       if (!l.here || !useful(l, last!)) return;
       for (let z = l.here.z; z < l.here.z + l.wide; z++) for (let x = l.here.x; x < l.here.x + l.wide; x++) {
         const key = `${x}_${z}`, name = `${k}_${Math.floor(x / l.across)}_${Math.floor(z / l.across)}`;
-        if (l.ready.has(key) || !l.files.has(name) || (late.get(name)?.at ?? 0) > now) continue;
+        if ((l.ready.has(key) && !l.bare.has(key)) || !l.files.has(name) || (late.get(name)?.at ?? 0) > now) continue;
         const step = l.size * SHARP_TILE, off = Math.hypot((x + 0.5) * step - last!.focus.x, (z + 0.5) * step - last!.focus.z) / step;
         // The middle of every level comes before the edges of any.
         list.push({ l, x, z, key, name, rank: off + (levels.length - 1 - k) * 0.8 });
@@ -108,13 +108,24 @@ export function sharpGround(base: string, { made, levels: plan }: SharpGround, s
     return list.sort((a, b) => a.rank - b.rank);
   };
 
+  /** Reads the streets. Answers whether to ask again later, because the connection failed. */
+  const streets = async () => {
+    try {
+      const r = await fetch(`${base}/paving.json`, { signal: stop.signal });
+      if (r.ok) paving = pavingOf((await r.json()) as PavingFile);
+      return !r.ok && r.status !== 404;
+    } catch { return true; }
+  };
+
   type Want = ReturnType<typeof wanted>[number];
   const canvas = () => Object.assign(document.createElement("canvas"), { width: SHARP_TILE, height: SHARP_TILE });
   /** Paints the streets over the photo of one tile. */
   const pave = (t: Want, photo: ImageBitmap | HTMLImageElement): Picture => {
     const step = t.l.size * SHARP_TILE, layers = paving?.on({ west: t.x * step, north: t.z * step, size: t.l.size }, SHARP_TILE) ?? [];
     if (!layers.length) return photo;
-    const sheet = canvas(), g = sheet.getContext("2d")!, over = (layer ??= canvas()).getContext("2d")!;
+    const sheet = canvas(), g = sheet.getContext("2d"), over = (layer ??= canvas()).getContext("2d");
+    // A phone short of memory gives no canvas. The photo alone is better than a hole.
+    if (!g || !over) return photo;
     g.drawImage(photo, 0, 0);
     free(photo);
     for (const { strength, draw } of layers) {
@@ -140,7 +151,7 @@ export function sharpGround(base: string, { made, levels: plan }: SharpGround, s
       for (let next = wanted(); next.length && !gone; next = wanted()) {
         // The files after these start on their way too.
         for (const name of [...new Set(next.map((n) => n.name))].slice(0, AT_ONCE)) void file(name).catch(() => {});
-        const now = next.slice(0, TOGETHER), pictures = await Promise.all(now.map(picture));
+        const now = next.slice(0, TOGETHER), painted = paving, pictures = await Promise.all(now.map(picture));
         if (gone) { pictures.forEach(free); return; }
         const failed = new Set<string>(), filled = new Map<Level, [number, Picture][]>();
         now.forEach((t, i) => {
@@ -150,6 +161,7 @@ export function sharpGround(base: string, { made, levels: plan }: SharpGround, s
           if (t.l.slots[slot] !== t.key) return;
           if (p && p.width === SHARP_TILE && p.height === SHARP_TILE) filled.set(t.l, [...(filled.get(t.l) ?? []), [slot, p]]);
           t.l.ready.add(t.key);
+          if (painted === paving) t.l.bare.delete(t.key); else t.l.bare.add(t.key);
         });
         // The smaller versions of a level are made once for all of its new tiles.
         for (const [l, tiles] of filled) tiles.forEach(([slot, p], i) => {
@@ -171,20 +183,33 @@ export function sharpGround(base: string, { made, levels: plan }: SharpGround, s
     if (soon < Infinity && !gone) asking = setTimeout(() => void work(), soon - performance.now() + 1);
   };
 
+  /** Asks again for streets that didn't come. The ground stays a plain photo until then. */
+  const askAgain = (times = 0) => {
+    clearTimeout(streetsDue);
+    if (gone || times >= AGAIN.length) return;
+    streetsDue = setTimeout(async () => {
+      missing = await streets();
+      if (missing) return askAgain(times + 1);
+      if (gone || !paving) return;
+      for (const l of levels) l.bare = new Set(l.ready);
+      void work();
+    }, AGAIN[times]);
+  };
+
   return {
     uniforms,
     defines: { SHARP_GROUND: levels.length } as Record<string, number>,
     /** Reads which files there are. Without that list the place keeps its ordinary photos. */
     async start(on: THREE.WebGLRenderer, done: () => void) {
       // Without its streets the ground is a plain photo.
-      const streets = paved ? fetch(`${base}/paving.json`, { signal: stop.signal }).then((r) => (r.ok ? (r.json() as Promise<PavingFile>) : null)).catch(() => null) : null;
+      const reading = paved && streets();
       const r = await fetch(`${folder}/index.json`, { signal: stop.signal });
       if (!r.ok) throw new Error(`Ground: ${r.status}`);
       const { files: names } = (await r.json()) as { files: string[] };
       for (const n of names) levels[Number(n.split("_")[0])]?.files.add(n);
-      const file = await streets;
+      missing = await reading;
       if (gone) return;
-      paving = file && pavingOf(file);
+      if (missing) askAgain();
       for (const l of levels) l.texture.anisotropy = Math.min(8, on.capabilities.getMaxAnisotropy());
       renderer = on;
       notify = done;
@@ -207,11 +232,11 @@ export function sharpGround(base: string, { made, levels: plan }: SharpGround, s
       void work();
     },
     /** The graphics chip lost everything, so all tiles come again. */
-    restore() { area = ""; for (const l of levels) { l.slots.fill(null); l.ready.clear(); l.here = null; l.box.set(1e9, 1e9, -1e9, -1e9); l.texture.needsUpdate = true; } on.value = 0; if (last) this.follow(last.focus, last.focus, last.away); },
+    restore() { area = ""; for (const l of levels) { l.slots.fill(null); l.ready.clear(); l.bare.clear(); l.here = null; l.box.set(1e9, 1e9, -1e9, -1e9); l.texture.needsUpdate = true; } on.value = 0; if (last) this.follow(last.focus, last.focus, last.away); },
     /** The connection is back, so everything that didn't come is asked for again. */
-    retry() { late.clear(); void work(); },
+    retry() { late.clear(); void work(); if (missing) askAgain(); },
     status: () => ({ ready: levels.map((l) => l.ready.size), waiting: wanted().length }),
-    dispose() { gone = true; stop.abort(); clearTimeout(landing); clearTimeout(asking); for (const l of levels) l.texture.dispose(); blank?.dispose(); },
+    dispose() { gone = true; stop.abort(); clearTimeout(landing); clearTimeout(asking); clearTimeout(streetsDue); for (const l of levels) l.texture.dispose(); blank?.dispose(); free(layer); },
   };
 }
 
