@@ -105,16 +105,19 @@ export async function addWoods(folder, say, { from } = {}) {
   const file = join(folder, "place.json"), place = JSON.parse(readFileSync(file, "utf8")), { id, center: [lat, lon] } = place, p = project(place.center);
   if (place.region !== "North Rhine-Westphalia") throw new Error("Only North Rhine-Westphalia publishes the kinds of its trees in a form that this command reads.");
   const bytes = readFileSync(join(folder, "trees.bin")), rows = new Int16Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length)), kept = join(cacheDir, "woods", `${id}.json.gz`);
-  const known = existsSync(kept) ? JSON.parse(gunzipSync(readFileSync(kept))) : {}, before = Object.keys(known).length;
-  if (!known.map) {
-    let far = 0;
-    for (let i = 0; i < rows.length; i++) if (i % 3 < 2) far = Math.max(far, Math.abs(rows[i]) / 2);
-    const [east, north] = toGrid([lon, lat]), half = far * 1.02 + 100, { kinds, ...map } = cutWoods(await getBytes(FILE), [east - half, north - half, east + half, north + half]);
-    known.map = { ...map, kinds: kinds.toString("base64") };
+  const known = existsSync(kept) ? JSON.parse(gunzipSync(readFileSync(kept))) : {};
+  // The box around all trees, with some room, because the grid of the state's map is turned a little against the place's.
+  const box = [Infinity, Infinity, -Infinity, -Infinity], [east, north] = toGrid([lon, lat]), room = 300, { map } = known;
+  for (let i = 0; i < rows.length; i += 3) { box[0] = Math.min(box[0], east + rows[i] / 2); box[1] = Math.min(box[1], north + rows[i + 1] / 2); box[2] = Math.max(box[2], east + rows[i] / 2); box[3] = Math.max(box[3], north + rows[i + 1] / 2); }
+  // A place that has grown since needs more of the map.
+  const fits = map && map.west <= box[0] && map.north >= box[3] && map.west + map.across * map.step >= box[2] && map.north - map.down * map.step <= box[1];
+  if (!fits) {
+    const { kinds, ...cut } = cutWoods(await getBytes(FILE), [box[0] - room, box[1] - room, box[2] + room, box[3] + room]);
+    known.map = { ...cut, kinds: kinds.toString("base64") };
   } else say(`Reading the map of the woods that was downloaded before. For a new one, delete ${kept} first.`);
   const wood = woodAt({ ...known.map, kinds: Buffer.from(known.map.kinds, "base64") }), gridOf = (x, z) => { const q = p.from([x * 2, -z * 2]); return toGrid([q.lon, q.lat]); };
   if (from) known.green = await greenIn(from, (x, z) => wood.needles(...gridOf(x, z)) > 0);
-  if (from || !before) { mkdirSync(dirname(kept), { recursive: true }); writeFileSync(kept, gzipSync(JSON.stringify(known), { level: 9 })); }
+  if (from || !fits) { mkdirSync(dirname(kept), { recursive: true }); writeFileSync(kept, gzipSync(JSON.stringify(known), { level: 9 })); }
   if (!known.green) say("Without the state's photos nobody knows which pines and spruces still stand, so none are drawn. Add --from and the folder that npm run ground read.");
   const green = known.green ? greenAt(known.green) : () => 0, counts = {};
   let gone = 0;
