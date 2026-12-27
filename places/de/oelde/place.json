@@ -260,6 +260,12 @@
       "license": "Datenlizenz Deutschland Namensnennung 2.0",
       "url": "https://www.marktstammdatenregister.de/MaStR/Einheit/Einheiten/OeffentlicheEinheitenuebersicht",
       "used": "Wind turbines, built and planned"
+    },
+    {
+      "name": "Geobasis NRW, 3D-Mesh",
+      "license": "Datenlizenz Deutschland Zero 2.0",
+      "url": "https://www.gis.nrw.de/geobasis/3D_mesh/SceneServer",
+      "used": "Colors of walls, and the paving of the town center"
     }
   ],
   "pits": [
