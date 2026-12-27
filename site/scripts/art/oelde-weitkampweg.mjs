@@ -78,11 +78,11 @@ async function framed({ w, h, data }, edge = 32) {
   const b = await sharp(data).ensureAlpha().raw().toBuffer();
   return { ...(await pixels(w + 2 * edge, h + 2 * edge, (x, y) => { const i = (((y - edge + h) % h) * w + ((x - edge + w) % w)) * 4; return [...b.subarray(i, i + 4)]; })), edge };
 }
-/** Pictures that can be seen through between their shapes. Each gets an empty frame, or the picture beside it on the sheet would draw a thin line along its edge. The empty parts keep a trace of its own color, because browsers forget the color of what can't be seen at all. */
+/** Pictures that can be seen through between their shapes. Each gets an empty frame, or the picture beside it on the sheet would draw a thin line along its edge. Its foot and sides are empty too, because just past its top the picture starts again from below. The empty parts keep a trace of its own color, because browsers forget the color of what can't be seen at all. */
 const OPEN = new Set(["shoots", "grass"]);
 async function cleared({ w, h, data }, color, edge = 32) {
-  const b = await sharp(data).ensureAlpha().raw().toBuffer(), empty = [color >> 16, (color >> 8) & 255, color & 255, 10];
-  return { ...(await pixels(w + 2 * edge, h + 2 * edge, (x, y) => { const i = ((y - edge) * w + x - edge) * 4; return x < edge || y < edge || x >= w + edge || y >= h + edge || b[i + 3] < 10 ? empty : [...b.subarray(i, i + 4)]; })), edge };
+  const b = await sharp(data).ensureAlpha().raw().toBuffer(), empty = [color >> 16, (color >> 8) & 255, color & 255, 10], rim = round(h * 0.05);
+  return { ...(await pixels(w + 2 * edge, h + 2 * edge, (x, y) => { const i = ((y - edge) * w + x - edge) * 4; return x < edge + rim || y < edge || x >= w + edge - rim || y >= h + edge - rim || b[i + 3] < 10 ? empty : [...b.subarray(i, i + 4)]; })), edge };
 }
 /** The color that stands in for a picture from far away. */
 const PLAIN = { town: 0xe0ab18, zone: 0xdcdcda, wood: 0x857058, moss: 0x96906c, asphalt: 0x8d887f, gravel: 0x77736a, shoots: 0x78803f, grass: 0x939f5c, tiles: 0x583433, slats: 0x5c4b40 };
