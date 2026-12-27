@@ -34,5 +34,6 @@
 - **The site counts a building's height from the average ground under the sections without a `base`.** The station stands at the foot of the bank, so only one small strip at its lowest corner has none.
 - **A train up close is worth its own shapes.** `oelde-wagons.mjs` draws both trains from the makers' side drawings, and the plain cars stay for the view from afar. A detailed RE 6 has 29,000 triangles in 24 draw calls, so only trains within 420 meters use it.
 - **Look into each way under the line, from its street.** The survey is bumpy along the walls, so the ground came up through the drawn street in eight of them. Their height now follows the middle of the street, evened out along the way.
+- **The end of a bridge is rarely square to the street.** Measured right at its corner, four bridges came out up to 16 m too short, so their walls were missing and the bank beside the track lay over the sidewalk. `spanOf` in `oelde-rails.mjs` now also measures farther in. Near a bridge the viewer's own banks stop, and the script draws the bank behind each wall.
 - **Look into the open doors.** A picture through the open door shows the closed ones behind it, and there a strip was missing that no test had noticed.
 - **The regional trains are in another file than the buses:** gtfs.de's `rv_free`, not `nv_free`.

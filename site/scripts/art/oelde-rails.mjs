@@ -9,7 +9,7 @@ import { station } from "./oelde-station.mjs";
 import { trains } from "./oelde-trains.mjs";
 
 const { abs, atan2, ceil, cos, floor, max, min, PI, round, sin } = Math, k = kit(), degrees = (x, y) => (atan2(y, x) * 180) / PI;
-const DARK = "#5b5f58", STEEL = "#767b72", CONCRETE = "#aba79d", STONE = ["#a39d91", "blocks"], GRAVEL = ["#837d76", "stones"], RAILING = ["#6c7074", "railing"], POT = "#5d3a2a", ASPHALT = ["#6d6c69", "plain"], PAVING = ["#a09c93", "slabs"], WHITE = "#ececea", BLACK = "#17181a", RED = "#b3262b";
+const DARK = "#5b5f58", STEEL = "#767b72", CONCRETE = "#aba79d", STONE = ["#a39d91", "blocks"], GRAVEL = ["#837d76", "stones"], BANK = ["#7b7663", "plain"], RAILING = ["#6c7074", "railing"], POT = "#5d3a2a", ASPHALT = ["#6d6c69", "plain"], PAVING = ["#a09c93", "slabs"], WHITE = "#ececea", BLACK = "#17181a", RED = "#b3262b";
 
 // 1. The tracks, in long pieces with only the points that matter.
 const thin = (line, off) => { if (line.length < 3) return line; const [a, b] = [line[0], line.at(-1)], long = hypot(b.x - a.x, b.y - a.y); let most = 0, which = 0; for (let i = 1; i + 1 < line.length; i++) { const p = line[i], [d, t] = long < 0.01 ? [hypot(p.x - a.x, p.y - a.y), 0] : segment([p.x, p.y], [a.x, a.y], [b.x, b.y]), e = max(d, abs(p.up - a.up - (b.up - a.up) * t) * 0.7); if (e > most) { most = e; which = i; } } return most <= off ? [a, b] : [...thin(line.slice(0, which + 1), off).slice(0, -1), ...thin(line.slice(which), off)]; };
@@ -19,16 +19,23 @@ const grow = (from, to, ok, used) => { const out = [from, to]; for (;;) { const 
 const chains = (ok) => { const used = new Set(), all = []; links.forEach((l, i) => { if (used.has(i) || !ok(l)) return; used.add(i); all.push([...grow(l.b, l.a, ok, used).slice(2).reverse(), ...grow(l.a, l.b, ok, used)].map((n) => nodes[n])); }); return all; };
 /** How thick the block behind each wall of a bridge is. */
 const BEHIND = 3.6;
-/** From where to where a plate reaches along the way under it, seen at a spot to the right of its middle. */
-const spanOf = (c, d) => { const all = c.rings.flatMap((r) => { const local = r.map(c.to).map(([s, q]) => [q, s]), low = min(...local.map((p) => p[0])) + 0.05, high = max(...local.map((p) => p[0])) - 0.05; return cutAt(local, max(low, min(high, d))); }); return [min(...all), max(...all)]; };
-const boxes = crossings.map((c) => { const [a0, a1] = spanOf(c, -c.left), [b0, b1] = spanOf(c, c.right), slant = median(c.tracks.map((t) => t.slant)); return { a: [a0, a1], b: [b0, b1], slant, ring: [[a0 - slant * BEHIND, -c.left - BEHIND], [b0 + slant * BEHIND, c.right + BEHIND], [b1 + slant * BEHIND, c.right + BEHIND], [a1 - slant * BEHIND, -c.left - BEHIND]].map((p) => c.at(...p)) }; });
-const carried = (p) => boxes.some((b) => inside(b.ring, [p.x, p.y]));
-const tracks = [];
+/** From where to where the plates reach along the way under them, seen at a spot to the right of its middle. The end of a plate is rarely square to the way, so it is also read a little farther in and moved along the tracks. */
+const spanOf = (c, d, slant) => { const all = c.rings.flatMap((r) => { const local = r.map(c.to).map(([s, q]) => [q, s - slant * (q - d)]), qs = local.map((p) => p[0]), kept = (q) => max(min(...qs) + 0.05, min(max(...qs) - 0.05, q)); return [0, 0.5, 1, 1.5, 2, 2.5, 3].flatMap((o) => cutAt(local, kept(kept(d) - Math.sign(d) * o))); }); return [min(...all), max(...all)]; };
+/** How far the walls beside a way lead away from its bridge, where the ground drops this much. */
+const wingOf = (drop) => max(1.6, min(6.5, drop * 1.15));
+const boxes = crossings.map((c) => {
+  const slant = median(c.tracks.map((t) => t.slant)), [a0, a1] = spanOf(c, -c.left, slant), [b0, b1] = spanOf(c, c.right, slant), drop = c.rail - 0.42 - c.low((c.s0 + c.s1) / 2, 0);
+  // The viewer lets the bank beside a track fall to the ground, and next to a bridge that is the street. So the bank starts only where it stays clear of the walls.
+  const free = max(BEHIND + 1, 0.42 * wingOf(drop) + 4 + ((1.9 + 1.5 * drop) * abs(slant)) / hypot(1, slant)), ring = (o) => [[a0 - slant * o, -c.left - o], [b0 + slant * o, c.right + o], [b1 + slant * o, c.right + o], [a1 - slant * o, -c.left - o]].map((p) => c.at(...p));
+  return { a: [a0, a1], b: [b0, b1], slant, ring: ring(BEHIND), wide: ring(free) };
+});
+const carried = (p) => boxes.findIndex((b) => inside(b.wide, [p.x, p.y]));
+const tracks = [], shoulders = boxes.map(() => []);
 for (const [ok, kind] of [[(l) => l.used && l.main, 0], [(l) => l.used && !l.main, 1], [(l) => !l.used, 3]]) for (const line of chains(ok)) {
   // Cut where a bridge starts and ends.
   const fine = [line[0]]; for (let i = 0; i + 1 < line.length; i++) { const [a, b] = [line[i], line[i + 1]], near = boxes.some((q) => hypot(q.ring[0][0] - a.x, q.ring[0][1] - a.y) < 90), n = near ? ceil(hypot(b.x - a.x, b.y - a.y) / 0.5) : 1; for (let j = 1; j <= n; j++) fine.push({ x: a.x + ((b.x - a.x) * j) / n, y: a.y + ((b.y - a.y) * j) / n, up: a.up + ((b.up - a.up) * j) / n }); }
   let piece = [fine[0]], on = carried(fine[0]);
-  const end = () => { if (piece.length > 1) tracks.push([on ? 4 : kind, ...packed(thin(piece, 0.1))]); };
+  const end = () => { if (piece.length < 2) return; tracks.push([on >= 0 ? 4 : kind, ...packed(thin(piece, 0.1))]); if (on >= 0 && kind < 3) shoulders[on].push(piece); };
   for (const p of fine.slice(1)) { piece.push(p); const now = carried(p); if (now !== on) { end(); piece = [p]; on = now; } }
   end();
 }
@@ -39,14 +46,23 @@ crossings.forEach((c, i) => {
   const { a, b, slant, ring } = boxes[i], s = k.shape(`bridge-${i + 1}`, { to: 2600, shade: true }), P = (q, d, z) => [q, -d, z], top = c.rail - 0.42, low = c.low((c.s0 + c.s1) / 2, 0), massive = c.rail - c.under > 2.4, tall = c.name === "Warendorfer Straße";
   // Two blocks of stone, and walls that lead away from them down the bank.
   for (const [k0, d, [s0, s1]] of [[-1, -c.left, a], [1, c.right, b]]) {
-    const o = d + k0 * BEHIND, t = k0 * slant * BEHIND, ground = min(c.low(s0, d), c.low(s1, d)) - 0.7;
-    s.block(STONE, ground, top, [[s0, -d], [s1, -d], [s1 + t, -o], [s0 + t, -o]]).face(GRAVEL, P(s0, d, top + 0.02), P(s1, d, top + 0.02), P(s1 + t, o, top + 0.02), P(s0 + t, o, top + 0.02));
+    const o = d + k0 * BEHIND, t = k0 * slant * BEHIND, ground = min(c.low(s0, d), c.low(s1, d)) - 0.7, more = 1.4; // The stones on top reach past the block, over the gap to the ground.
+    s.block(STONE, ground, top, [[s0, -d], [s1, -d], [s1 + t, -o], [s0 + t, -o]]).face(GRAVEL, P(s0, d, top + 0.02), P(s1, d, top + 0.02), P(s1 + t * more, d + k0 * BEHIND * more, top + 0.02), P(s0 + t * more, d + k0 * BEHIND * more, top + 0.02));
     for (const [e, way] of [[s0, -1], [s1, 1]]) {
-      const drop = max(0.6, top - c.low(e, d)), long = max(1.6, min(6.5, drop * 1.15)), n = 3, spots = Array.from({ length: n + 1 }, (_, j) => { const f = j / n, q = e + way * long * f, r = d + k0 * 0.42 * long * f * f, g = c.low(e + way * min(long * f, 1), d); return { q, r, g: g - 0.7, h: max(g + 0.5, top + 0.25 - (drop - 0.4) * f) }; });
+      const drop = max(0.6, top - c.low(e, d)), long = wingOf(drop), n = 3, spots = Array.from({ length: n + 1 }, (_, j) => { const f = j / n, q = e + way * long * f, r = d + k0 * 0.42 * long * f * f, g = c.low(e + way * min(long * f, 1), d); return { q, r, g: g - 0.7, h: max(g + 0.5, top + 0.25 - (drop - 0.4) * f) }; });
       for (let j = 0; j < n; j++) { const [p, q] = [spots[j], spots[j + 1]]; for (const w of [0, 0.4 * k0]) s.face(STONE, P(p.q, p.r + w, p.g), P(q.q, q.r + w, q.g), P(q.q, q.r + w, q.h), P(p.q, p.r + w, p.h)); s.bar(CONCRETE, P(p.q, p.r + 0.2 * k0, p.h + 0.05), P(q.q, q.r + 0.2 * k0, q.h + 0.05), 0.5, 0.12); }
+      // The bank behind the wall, down to where the ground is as high as the survey says.
+      const back = (p, w) => { const r = p.r + k0 * w; return P(p.q, r, w > 1 ? survey(...c.at(p.q, r)) - 0.08 : p.h - 0.05); };
+      for (let j = 0; j < n; j++) s.face(BANK, back(spots[j], 0.4), back(spots[j + 1], 0.4), back(spots[j + 1], 4.6), back(spots[j], 4.6));
       const l = spots.at(-1); s.face(STONE, P(l.q, l.r, l.g), P(l.q, l.r + 0.4 * k0, l.g), P(l.q, l.r + 0.4 * k0, l.h), P(l.q, l.r, l.h));
       s.wall(RAILING, 0, 0, 1.05, [P(e - way * 0.2, d, top + 0.1), P(e - way * 0.2 + t, o, top + 0.1)]);
     }
+  }
+  // The stones beside the tracks, from behind the walls to where the viewer draws the bank.
+  for (const all of shoulders[i]) for (let j = 0, line = all.filter((_, n) => n % 4 === 0 || n === all.length - 1); j + 1 < line.length; j++) {
+    const [p, q] = [line[j], line[j + 1]], l = hypot(q.x - p.x, q.y - p.y);
+    if (l < 0.01 || inside(boxes[i].ring, [p.x, p.y]) || inside(boxes[i].ring, [q.x, q.y])) continue;
+    for (const e of [-1, 1]) { const spot = (n, off, down) => { const [a, b] = c.to([n.x + (e * off * (q.y - p.y)) / l, n.y - (e * off * (q.x - p.x)) / l]); return P(a, b, n.up - down); }; s.face(GRAVEL, spot(p, 1.9, 0.2), spot(q, 1.9, 0.2), spot(q, 3.2, 0.8), spot(p, 3.2, 0.8)); }
   }
   // The plates.
   for (const r of c.rings) {
@@ -65,7 +81,7 @@ crossings.forEach((c, i) => {
   // The street below. The aerial photo only shows the tracks over it.
   if (c.road.highway) {
     const wide = { secondary: 3.6, tertiary: 3.4 }[c.road.highway] ?? 9, sides = [...new Set([-c.left, ...Array.from({ length: 40 }, (_, j) => -20 + j).filter((d) => d > -c.left + 0.3 && d < c.right - 0.3), c.right])], rows = ceil((c.s1 - c.s0 + 2) / 2);
-    const g = (q, d) => c.low(q, d) + 0.1, q = (j) => c.s0 - 1 + ((c.s1 - c.s0 + 2) * j) / rows, soft = ["path", "track", "footway"].includes(c.road.highway);
+    const lift = c.left + c.right < 12 ? 0.1 : 0.17, g = (q, d) => c.low(q, d) + lift, q = (j) => c.s0 - 1 + ((c.s1 - c.s0 + 2) * j) / rows, soft = ["path", "track", "footway"].includes(c.road.highway);
     for (let j = 0; j < rows; j++) for (let e = 0; e + 1 < sides.length; e++) { const [d0, d1] = [sides[e], sides[e + 1]], m = (d0 + d1) / 2, walk = !soft && abs(m) > wide; s.face(soft ? ["#8d8779", "plain"] : walk ? PAVING : ASPHALT, P(q(j), d1, g(q(j), d1)), P(q(j + 1), d1, g(q(j + 1), d1)), P(q(j + 1), d0, g(q(j + 1), d0)), P(q(j), d0, g(q(j), d0))); }
   }
   // How high something may be to fit through, where the map says so.
