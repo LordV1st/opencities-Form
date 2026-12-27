@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as THREE from "three";
-import { clearing, hallOf, layOut, plantsOf, solarOf as dataOf } from "../src/builder/solar.mjs";
+import { clearing, hallOf, layOut, middleOf, plantsOf, solarOf as dataOf } from "../src/builder/solar.mjs";
 import { checkSolar } from "../src/check.mjs";
 import { flatten } from "../src/engine/data.ts";
 import { partGeometry } from "../src/engine/parts.ts";
@@ -76,6 +76,14 @@ test("tents have two halves, rows a back, and modules keep their size", () => {
 
 const stand = () => solarOf({ file: file(), ground: level, scene: new THREE.Scene(), defines: {}, uniforms: {}, dense: () => 1, spot: (a) => { const [x, y] = to(a); return [x / 2, -y / 2]; }, still: false, wake() {} });
 const above = (x, y, high = 200) => { const c = new THREE.PerspectiveCamera(50, 1, 1, 20_000); c.position.set(x, high, -y + 0.01); c.lookAt(x, 0, -y); c.updateMatrixWorld(); return [new THREE.Ray(c.position.clone(), new THREE.Vector3(0, -1, 0)), 0, c, [400, 400, 800, 800]]; };
+
+test("a plant's spot is over its own modules, and two in one field stand side by side", () => {
+  const { plants, areas: laid } = file(), off = (p, q) => { const [a, b] = [to(p), to(q)]; return Math.hypot(a[0] - b[0], a[1] - b[1]) / 2; }, by = (id) => plants.find((p) => p.id === id).at;
+  assert.ok(off(by("SEE5"), at(0, 200)) < 8 && off(by("SEE5"), center) > 190, "the register names the house, 200 meters away");
+  assert.ok(off(by("SEE2"), at(50, 0)) < 18, "on its own roof");
+  const pair = [{ ...laid[2], plants: [0, 1], pieces: [[-100, 0, -50, 30, 500, 0, 0], [0, 0, 50, 30, 500, 0, 0], [100, 0, 150, 30, 500, 0, 0], [200, 0, 250, 30, 500, 0, 0]] }];
+  assert.ok(off(middleOf(0, pair, center), middleOf(1, pair, center)) > 9); assert.equal(middleOf(5, pair, center), null);
+});
 
 test("a few modules that slid off their roof are left out, and a lower wing keeps its own", () => {
   const steps = roofsOf({ buildings: [], parts: [part(1, 12, 0, 0, 0, box(-20, -10, 20, 10)), part(2, 5, 0, 0, 0, box(20, -10, 60, 10))] }, level), lay = (strips) => layOut({ ...areas[2], at: at(0, 0), strips }, to, steps, level);

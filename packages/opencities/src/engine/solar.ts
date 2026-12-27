@@ -92,8 +92,16 @@ export function solarOf({ file, ground, scene, defines, uniforms, dense, spot, s
     return waiting > 1;
   };
 
-  // A plant's dot stands over its spot, a little above the roof.
-  const dots = keep(dotsOf({ dots: file.plants.map((p) => { const [x, z] = spot(p.at); return { at: new THREE.Vector3(x, ground(x, z) + 12, z), wide: dotOf(p.kw), planned: !p.since }; }), from: [420, 900], dense: uDense, asked: uOn, show: uShow }));
+  // A plant's dot stands over its spot, a little above the modules there.
+  const over = (i: number, x: number, z: number) => {
+    let near = Infinity, high = ground(x, z);
+    for (const { plants, pieces } of owners) if (plants.includes(i)) for (const [area, [a, b, c, d, up, along, across]] of pieces) {
+      const p = framed(area, spot)((a + c) / 20, (b + d) / 20, (up + (along + across) / 2) / 100), far = Math.hypot(p.x - x, p.z - z);
+      if (far < near) { near = far; high = p.y; }
+    }
+    return high + 8;
+  };
+  const dots = keep(dotsOf({ dots: file.plants.map((p, i) => { const [x, z] = spot(p.at); return { at: new THREE.Vector3(x, over(i, x, z), z), wide: dotOf(p.kw), planned: !p.since }; }), from: [420, 900], dense: uDense, asked: uOn, show: uShow }));
   group.add(dots.points);
 
   let chosen: number | null = null, on = false, wanted = false;

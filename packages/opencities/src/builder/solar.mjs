@@ -116,7 +116,19 @@ export function solarOf({ units, read: { moved = {}, halls = [], areas }, scene,
     if (lost > 25) tell(`${a.plants.join(", ")}: ${Math.round(lost)} m² have no roof under them on the map.`);
     return pieces.length ? [{ plants: own, at: a.at, turn: a.turn, mount: a.mount, ...(a.ridge && { ridge: a.ridge }), ...(a.tilt && { tilt: a.tilt }), module: a.module, pieces }] : [];
   });
-  return { plants, halls: extra, areas: laid };
+  return { plants: plants.map((p, i) => ({ ...p, at: middleOf(i, laid, center) ?? p.at })), halls: extra, areas: laid };
+}
+
+/** Where the modules of a plant are, over one of its pieces near the middle. The register often names the house instead, up to 130 meters away. Plants that share an area stand side by side. */
+export function middleOf(i, areas, center) {
+  const own = areas.filter((a) => a.plants.includes(i)), to = flatten(center);
+  if (!own.length) return null;
+  const spots = own.flatMap(({ at, turn, pieces }) => { const [x, y] = to(at).map((v) => v / 2), t = (turn * Math.PI) / 180, c = Math.cos(t), s = Math.sin(t); return pieces.map(([a, b, d, e]) => { const u = (a + d) / 20, v = (b + e) / 20; return { x: x + u * c - v * s, y: y + u * s + v * c, size: (d - a) * (e - b) }; }); });
+  const mean = (key) => spots.reduce((sum, p) => sum + p[key] * p.size, 0) / spots.reduce((sum, p) => sum + p.size, 0), mid = { x: mean("x"), y: mean("y") }, spread = (key) => spots.reduce((sum, p) => sum + p.size * (p[key] - mid[key]) ** 2, 0);
+  const mates = own[0].plants, k = mates.indexOf(i), way = spread("x") > spread("y") ? "x" : "y";
+  if (mates.length > 1) { spots.sort((p, q) => p[way] - q[way]); let left = (spots.reduce((sum, p) => sum + p.size, 0) * (k + 0.5)) / mates.length; const here = spots.find((p) => (left -= p.size) <= 0) ?? spots.at(-1); mid[way] = here[way]; }
+  const { x, y } = spots.reduce((best, p) => (Math.hypot(p.x - mid.x, p.y - mid.y) < Math.hypot(best.x - mid.x, best.y - mid.y) ? p : best));
+  return [center[0] + y / 111320, center[1] + x / (111320 * Math.cos((center[0] * Math.PI) / 180))].map((v) => Number(v.toFixed(6)));
 }
 
 /** Writes `solar.json` for a place in Germany. */
