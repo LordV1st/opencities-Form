@@ -22,6 +22,11 @@
   <symbol id="i-field" viewBox="0 0 24 24"><path d="M12 21V8M12 8c-2-1.4-2-3.6 0-5.4 2 1.8 2 4 0 5.4zM12 13c-3.2.2-4.8-1.4-4.8-4.4C10.300 8.700 12 10.200 12 13zM12 13c3.200.2 4.8-1.400 4.8-4.400C13.700 8.700 12 10.200 12 13zM12 18.200c-3.200.2-4.800-1.400-4.800-4.400 3.100.1 4.8 1.600 4.8 4.400zM12 18.200c3.200.2 4.8-1.400 4.8-4.400-3.100.1-4.800 1.600-4.800 4.400z"/></symbol>
   <symbol id="i-wind" viewBox="0 0 24 24"><path d="M12 10.5V21M9.5 21h5"/><circle cx="12" cy="9" r="1.3"/><path d="M12 7.7V1.8M13.1 9.7l5.2 3M10.9 9.7l-5.2 3"/></symbol>
   <symbol id="i-sun" viewBox="0 0 24 24"><path d="M6.500 11h11l3 9h-17zM5 15.500h14M12 11v9"/><path d="M12 2v1.500M7.200 3.900l.9 1.200M16.800 3.900l-.9 1.200M9.500 7.800a2.500 2.500 0 0 1 5 0"/></symbol>
+  <symbol id="i-plug" viewBox="0 0 24 24"><path d="M8.500 8V3M15.500 8V3M6 8h12v3.500a6 6 0 0 1-12 0zM12 17.500V21.500"/></symbol>
+  <symbol id="d-idle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#126be6" stroke="none"/><path d="M13.600 5.900L8.100 13h4.500zM10.400 18.100l5.500-7.100h-4.500z" fill="#fff" stroke="none"/></symbol>
+  <symbol id="d-free" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#0d8a3e" stroke="none"/><path d="M13.600 5.900L8.100 13h4.500zM10.400 18.100l5.500-7.100h-4.500z" fill="#fff" stroke="none"/></symbol>
+  <symbol id="d-busy" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#d4211f" stroke="none"/><path d="M7 10.100h10v3.800H7z" fill="#fff" stroke="none"/></symbol>
+  <symbol id="d-silent" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#737d87" stroke="none"/></symbol>
   <symbol id="i-here" viewBox="0 0 24 24"><path d="M20.5 3.5L3.500 10.600l7.200 2.700 2.700 7.200z"/></symbol>
   <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18.500a4 4 0 0 1-.4-8 5.500 5.500 0 0 1 10.600 1.200A3.500 3.500 0 0 1 17 18.500z"/></symbol>
   <symbol id="i-fair" viewBox="0 0 24 24"><path d="M9 19.500a3.400 3.400 0 0 1-.3-6.800 4.700 4.700 0 0 1 9 1A3 3 0 0 1 17.500 19.500z"/><path d="M5.200 11.800a4 4 0 1 1 6.900-3.900M8.500 1.800v1.600M2.400 4.300l1.200 1.100M1.600 10.400h1.700M14.600 4.300l-1.200 1.100"/></symbol>
@@ -58,6 +63,7 @@
     <button id="fields" aria-expanded="false" aria-controls="crops" hidden><svg><use href="#i-field"/></svg>Felder</button>
     <button id="wind" aria-expanded="false" aria-controls="mills" hidden><svg><use href="#i-wind"/></svg>Wind</button>
     <button id="sun" aria-expanded="false" aria-controls="plants" hidden><svg><use href="#i-sun"/></svg>Solar</button>
+    <button id="charge" aria-expanded="false" aria-controls="plugs" hidden><svg><use href="#i-plug"/></svg>Laden</button>
     <button id="lines" aria-pressed="false" hidden><svg><use href="#i-bus"/></svg>Linien</button>
   </div>
 
@@ -66,8 +72,9 @@
     <section id="crops" hidden aria-label="Felder"><h2></h2><div id="season" role="group" aria-label="Jahreszeit der Felder"></div><ul></ul><p>Feld antippen zeigt, was dort wächst.</p><button aria-label="Schließen">×</button></section>
     <section id="mills" hidden aria-label="Windräder"><h2>Windräder</h2><p></p><div class="two"><button id="mill">Eins ansehen</button><button id="plan" aria-pressed="false"></button></div><p>Punkt oder Windrad antippen zeigt Höhe, Leistung und Alter.</p><button aria-label="Schließen">×</button></section>
     <section id="plants" hidden aria-label="Solaranlagen"><h2>Solaranlagen</h2><p></p><div class="two"><button id="plant">Eine ansehen</button><button id="coming" aria-pressed="false"></button></div><p>Punkt oder Module antippen zeigt Leistung und Alter. Kleinere Anlagen fehlen, weil das Register ihren Ort nicht nennt.</p><button aria-label="Schließen">×</button></section>
+    <section id="plugs" hidden aria-label="Ladesäulen"><h2>Ladesäulen</h2><p aria-live="polite"></p><ul></ul><div class="two"><button id="plug">Nächste ansehen</button><button id="free" disabled>Nächste freie</button></div><p class="credit"></p><button aria-label="Schließen">×</button></section>
     <section id="sky" hidden aria-label="Wetter"><h2></h2><dl></dl><button id="fair" aria-pressed="false">Schönes Wetter zeigen</button><p id="stations"></p><button aria-label="Schließen">×</button></section>
-    <section id="info" hidden aria-live="polite"><h2></h2><p id="what"></p><p id="more"></p><button aria-label="Schließen">×</button></section>
+    <section id="info" hidden aria-live="polite"><h2></h2><p id="what"></p><ul id="rows"></ul><p id="more"></p><button aria-label="Schließen">×</button></section>
     <button id="weather" class="float" aria-expanded="false" aria-controls="sky" hidden><svg><use/></svg><span></span></button>
   </div>
 
@@ -76,7 +83,7 @@
   <div id="msg" role="status"><span class="wheel" aria-hidden="true"></span><p>Oelde wird geladen …</p></div>
   <noscript><div class="stop">Die 3D-Karte braucht JavaScript. Bitte im Browser einschalten und die Seite neu laden.</div></noscript>
  </div>
-  <p id="credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap-Mitwirkende</a> · Geobasis NRW · LWK NRW · BNetzA · DWD · DELFI e. V. · <a href="https://opencities.dev" target="_blank" rel="noopener">OpenCities</a> · <a href="./quellen">Alle Quellen</a></p>
+  <p id="credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap-Mitwirkende</a> · Geobasis NRW · LWK NRW · BNetzA · DWD · DELFI e. V. · MobiData BW · <a href="https://opencities.dev" target="_blank" rel="noopener">OpenCities</a> · <a href="./quellen">Alle Quellen</a></p>
 </main>
 
 <aside id="bar">
@@ -96,7 +103,7 @@
     <h2 id="help-h">So geht’s</h2>
     <div class="cols">
       <section class="touch"><h3>Mit dem Finger</h3>
-        <dl><dt>Ein Finger</dt><dd>Karte verschieben</dd><dt>Zwei Finger auf und zu</dt><dd>Näher heran, weiter weg</dd><dt>Zwei Finger drehen</dt><dd>Karte drehen</dd><dt>Zwei Finger hoch oder runter</dt><dd>Flacher oder steiler schauen</dd><dt>Antippen</dt><dd>Gebäude, Felder, Windräder, Solaranlagen, Haltestellen und Busse öffnen</dd></dl></section>
+        <dl><dt>Ein Finger</dt><dd>Karte verschieben</dd><dt>Zwei Finger auf und zu</dt><dd>Näher heran, weiter weg</dd><dt>Zwei Finger drehen</dt><dd>Karte drehen</dd><dt>Zwei Finger hoch oder runter</dt><dd>Flacher oder steiler schauen</dd><dt>Antippen</dt><dd>Gebäude, Felder, Windräder, Solaranlagen, Ladesäulen, Haltestellen und Busse öffnen</dd></dl></section>
       <section class="mouse"><h3>Mit Maus und Tastatur</h3>
         <dl><dt>Ziehen</dt><dd>Karte verschieben</dd><dt>Mausrad</dt><dd>Näher heran, weiter weg</dd><dt>Rechte Taste und ziehen</dt><dd>Drehen und neigen</dd><dt>Pfeiltasten, + und −</dt><dd>Verschieben und zoomen, mit Umschalt drehen und neigen</dd></dl></section>
     </div>
@@ -116,6 +123,9 @@
     <p>Wolken, Regen, Schnee und Wind auf der Karte folgen den letzten Messwerten des <a href="https://www.dwd.de/" target="_blank" rel="noopener">Deutschen Wetterdienstes</a>. Die Stationen melden sich jede halbe Stunde. In Oelde selbst steht keine, deshalb kommen die Werte aus der Umgebung, und ein Schauer kann hier fehlen oder dort schon vorbei sein. Die Anzeige unten links nennt Uhrzeit und Stationen. Wie viel vom Himmel bedeckt ist, wird gemessen, die Form der Wolken nicht. Nebel ist abgeschwächt, damit die Stadt zu sehen bleibt. Weiß wird der Boden, wenn es bei Frost schneit, denn wo wirklich Schnee liegt, meldet keine Station. Tag, Abend und Nacht stellt weiter der Knopf „Tag“ ein. Für Warnungen bitte die <a href="https://www.dwd.de/DE/wetter/warnungen/warnWetter_node.html" target="_blank" rel="noopener">Seite des Wetterdienstes</a> nutzen.</p>
     <h3>Solaranlagen</h3>
     <p>Leistung, Zahl der Module und Beginn stehen im Marktstammdatenregister, hier mit Stand vom {{SOLARSTAND}}. Seinen Ort nennt das Register nur bei Anlagen ab 30 Kilowatt, die übrigen fehlen deshalb. Gezeigt sind Anlagen aus dem Oelder Stadtgebiet, die auf dieser Karte liegen. Wo die Module liegen, ist von Hand aus dem Luftbild vom {{LUFTBILDTAG}} abgelesen und nicht vermessen. Ist eine Anlage neuer als das Luftbild, ist ihre Lage auf dem Dach geschätzt. Farbe, Neigung, Zellen und Gestelle sind typisch für das Baujahr. Unter den Solarparks ist statt des Luftbilds Gras gezeichnet.</p>
+    <h3>Ladesäulen</h3>
+    <p>Standort, Leistung, Stecker und Beginn stehen im Ladesäulenregister der Bundesnetzagentur, hier mit Stand vom {{LADESTAND}}. Gezeigt sind die Stationen von Firmen, Stadt und Stadtwerken, nicht die von Privatleuten. Unter „Laden“ steht über jeder Station ein Punkt: Grün mit Blitz heißt, dass etwas frei ist, Rot mit Balken, dass alles belegt ist. Grau heißt außer Betrieb oder ohne aktuelle Meldung.</p>
+    <p>Der Live-Status kommt über MobiData BW von den Betreibern und erneuert sich etwa jede Minute, solange er zu sehen ist. Viele Säulen melden sich nur, wenn sich etwas ändert, deshalb steht dabei, von wann die Meldung ist. Einzelne Säulen melden gar nichts. Verlassen sollte man sich darauf nicht, denn eine Säule kann inzwischen belegt oder zugeparkt sein. Preise nennt die Karte nicht. An einigen Stellen ist der genaue Platz geschätzt, und das Aussehen der Säulen ist nur typisch.</p>
     <h3>Wie genau ist die Karte?</h3>
     <p>Umrisse, Höhen, Dächer, Bäume und Luftbild stammen aus offenen Daten. Einige bekannte Gebäude sind nach Fotos nachgebaut. Die Farben der übrigen Hauswände sind aus Luftaufnahmen von 2024 berechnet, bei etwa jedem dritten Haus geschätzt. Ihre Fenster sind Annahmen. Die Karte reicht etwa sechs Kilometer um die Innenstadt, Lette und Sünninghausen liegen knapp außerhalb.</p>
     {{MELDEN}}

@@ -685,8 +685,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     look.set(cam.x, focusHeight ?? aloft * near + level(cam.x, cam.z, near), cam.z);
     const across = Math.cos(cam.rise) * cam.distance;
     camera.position.set(cam.x + Math.sin(cam.angle) * across, look.y + Math.sin(cam.rise) * cam.distance, cam.z + Math.cos(cam.angle) * across);
-    // Never inside a hill.
-    camera.position.y = Math.max(camera.position.y, groundAt(camera.position.x, camera.position.z) + 25);
+    // Never inside a hill. A page that shows something as small as a charging station may come lower.
+    camera.position.y = Math.max(camera.position.y, groundAt(camera.position.x, camera.position.z) + (nearest < 40 ? nearest * 0.2 : 25));
     camera.near = Math.max(4, cam.distance / 60);
     camera.updateProjectionMatrix();
     camera.lookAt(look);
@@ -1339,6 +1339,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       aim();
       wake();
     },
+    /** How far the ground right at a spot lies over the ground around it, in meters. With this in `lift`, `setCamera` looks at small things there. */
+    knoll(at: [number, number]) { const [x, y] = flat(at); return groundAt(x / 2, -y / 2) - level(x / 2, -y / 2, park ? 0 : 1); },
     /** Where the view is and where it is going, so the map of the next city can go on from there. */
     gaze: () => { const to = ({ angle, rise, distance, x, z }: typeof goal) => ({ angle, rise, distance, at: [place.center[0] - z / 111320, place.center[1] + x / (111320 * Math.cos((place.center[0] * Math.PI) / 180))] as [number, number] }); return { cam: to(cam), goal: to(goal), lift: aloft }; },
     /** Goes on from the view of another map, without a jump. */

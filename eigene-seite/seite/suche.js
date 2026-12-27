@@ -11,6 +11,9 @@ export const plain = (text) => text.toLowerCase()
 // Written without looking behind, which Safari can't before version 16.4. It would refuse the whole page.
 const bare = (text) => text.replace(/(^|[^aeiou])([aou])e/g, "$1$2");
 
+/** What people call a charging station. The map has one word for it, and finds it before the last letter is there too. */
+const words = (text) => (text.length > 5 && ["ladestationen", "ladepunkte", "ladeparks", "stromtankstellen"].some((w) => w.startsWith(text)) ? "ladesaeule" : text.replace(/(^| )(lade(saeulen|station(en)?|punkte?|parks?)|(strom|elektro|e )tankstellen?)(?= |$)/g, "$1ladesaeule"));
+
 /** The map doesn't know house numbers, so a number at the end of an address is left out. */
 export const street = (text) => text.replace(/\s+\d+\s*[a-zA-Z]?\s*$/, "");
 
@@ -28,12 +31,13 @@ function fit(name, asked) {
 /** Places people mean most often come first when names fit equally well. */
 const FIRST = { Stadt: 0, Ort: 0, Ortsteil: 1, Rathaus: 1 };
 
+/** `order` in an entry sorts those that fit equally well. */
 export function search(list, text, most = 8) {
-  const asked = plain(street(text.trim())) || plain(text);
+  const asked = words(plain(street(text.trim())) || plain(text));
   if (!asked) return [];
   const rough = bare(asked);
   return list.flatMap((entry) => {
     const name = (entry.plain ??= plain(entry.name)), exact = fit(name, asked), near = exact ?? (fit((entry.bare ??= bare(name)), rough) ?? NaN) + 0.5;
     return Number.isNaN(near) ? [] : [[near, FIRST[entry.kind] ?? (entry.kind.startsWith("Straße") ? 2 : 3), entry]];
-  }).sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2].name.length - b[2].name.length || a[2].name.localeCompare(b[2].name, "de")).slice(0, most).map(([, , entry]) => entry);
+  }).sort((a, b) => a[0] - b[0] || a[1] - b[1] || (a[2].order ?? 0) - (b[2].order ?? 0) || a[2].name.length - b[2].name.length || a[2].name.localeCompare(b[2].name, "de")).slice(0, most).map(([, , entry]) => entry);
 }
