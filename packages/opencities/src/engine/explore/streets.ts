@@ -20,6 +20,11 @@ export function streetsOf(scene: THREE.Scene, roads: Road[], green: number[][], 
     a.n += i === 0 || i === l.length - 2 ? 1 : 2; a.half = Math.max(a.half, w / 2);
     arms.set(k, a);
   }
+  // The map cuts a street in two at a bridge, or where its name changes. Both parts turn halfway there, or a bend would leave a gap between them.
+  const ends = new Map<string, THREE.Vector2[]>();
+  for (const [, ...l] of roads) for (const [i, j] of [[0, 2], [l.length - 2, l.length - 4]]) { const k = key(l[i], l[i + 1]), away = new THREE.Vector2(l[j] - l[i], l[j + 1] - l[i + 1]).normalize(); ends.set(k, [...(ends.get(k) ?? []), away]); }
+  /** The way on from the end of a street into the only other one there, unless it turns back sharply. `own` points from that end into the street. */
+  const goesOn = (k: string, own: THREE.Vector2) => { const both = arms.get(k)?.n === 2 ? ends.get(k) : undefined, other = both?.length === 2 && both.find((e) => e.distanceTo(own) > 1e-6); return other && other.dot(own) < 0 ? other : undefined; };
   const parks = green.map((g) => { const ring = pairs(g); return { ring, box: new THREE.Box2().setFromPoints(ring) }; });
   const inPark = (p: THREE.Vector2) => parks.some(({ ring, box }) => { if (!box.containsPoint(p)) return false; let is = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const a = ring[i], b = ring[j]; if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) is = !is; } return is; });
   // Where the ground opens over a stream or a lake, there is no street. See water.ts.
@@ -54,6 +59,7 @@ export function streetsOf(scene: THREE.Scene, roads: Road[], green: number[][], 
           const a = layer === 1 && arms.get(key(flat[i * 2], flat[i * 2 + 1]));
           if (a && a.n > 2 && a.half >= 3 && !country) meets.push([s, a.half]);
           const next = line[i + 1], prev = line[i - 1], d = (next ?? p).clone().sub(prev ?? p), one = next ? next.clone().sub(p) : p.clone().sub(prev);
+          if (layer === 1 && (!next || !prev)) { const own = one.clone().normalize().multiplyScalar(next ? 1 : -1), on = goesOn(key(flat[i * 2], flat[i * 2 + 1]), own); if (on) d.copy(next ? own.sub(on) : on.clone().sub(own)); }
           // Corners are widened, so a bend keeps its width.
           const turn = Math.max(0.5, Math.abs(d.clone().normalize().dot(one.clone().normalize()))), side = new THREE.Vector2(-d.y, d.x).normalize().divideScalar(turn);
           points.push({ p, side, s });

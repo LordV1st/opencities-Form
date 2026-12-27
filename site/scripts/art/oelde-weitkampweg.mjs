@@ -111,14 +111,14 @@ function model(spot) {
     },
     /** An upright card with a picture on it that can be seen through between its shapes. */
     card(name, a, b, h0a, h0b, tall, u0 = 0, u1 = 1) { m.picture(name, [P(a, h0a), P(b, h0b), P(b, h0b + tall), P(a, h0a + tall)], [[u0, 1], [u1, 1], [u1, 0], [u0, 0]]); },
-    /** A covering on the ground, cut into squares of a meter so it follows every slope. `size` is how many meters one picture covers. */
-    sheet(name, ring, size, lift = 0.05) {
+    /** A covering on the ground, cut into squares of a meter so it follows every slope. `size` is how many meters one picture covers. It lies lower than the 3 cm at which the viewer draws a street around people who walk, or it would come through there. */
+    sheet(name, ring, size) {
       const xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1]), cut = (list, k, v, sign) => list.flatMap((p, i) => { const q = list[(i + 1) % list.length], a = (p[k] - v) * sign, b = (q[k] - v) * sign, t = a / (a - b); return [...(a >= 0 ? [p] : []), ...(a > 0 !== b > 0 && a !== b && abs(a) > 1e-9 && abs(b) > 1e-9 ? [[p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]] : [])]; });
       for (const t of ShapeUtils.triangulateShape(ring.map((p) => new Vector2(...p)), []).map((t) => t.map((i) => ring[i]))) for (let i = floor(min(...xs)); i < max(...xs); i++) for (let j = floor(min(...ys)); j < max(...ys); j++) {
         let c = ShapeUtils.area(t.map((p) => new Vector2(...p))) < 0 ? [...t].reverse() : t;
         for (const [k, v, sign] of [[0, i, 1], [0, i + 1, -1], [1, j, 1], [1, j + 1, -1]]) c = c.length ? cut(c, k, v, sign) : c;
         if (c.length < 3 || abs(ShapeUtils.area(c.map((p) => new Vector2(...p)))) < 1e-4) continue;
-        m.picture(name, c.map((p) => P(p, ground(...p) + lift)), c.map(([x, y]) => [x / size, -y / size]));
+        m.picture(name, c.map((p) => P(p, ground(...p) + 0.02)), c.map(([x, y]) => [x / size, -y / size]));
       }
     },
     soup() {
@@ -145,7 +145,7 @@ async function putOnMap(id, { spot, draw, ...about }) {
   const bad = checkModel(made, `${id}.json`, { center: place.center, reach: scene.reach, outlines });
   if (bad.length) throw new Error(bad.join("\n"));
   const pictures = await Promise.all(near.names.map(async (n) => (TILED.has(n) ? framed(await PICTURES[n]()) : PICTURES[n]()))), { sheet, spots } = await sheetOf(pictures), wide = max(...pictures.map((p) => p.x + p.w), pictures.length > 1 ? 2048 : 1), high = max(...pictures.map((p) => p.y + p.h));
-  const packed = await packNear(full, { sheet, spots: spots.map((s, i) => { const { x, y, w, h, edge } = pictures[i]; return edge ? [(x + edge) / wide, (y + edge) / high, (w - 2 * edge) / wide, (h - 2 * edge) / high] : s; }) });
+  const packed = await packNear(full, { sheet, thin: true, spots: spots.map((s, i) => { const { x, y, w, h, edge } = pictures[i]; return edge ? [(x + edge) / wide, (y + edge) / high, (w - 2 * edge) / wide, (h - 2 * edge) / high] : s; }) });
   for (const f of ["models", "near"]) mkdirSync(`${folder}${f}`, { recursive: true });
   writeFileSync(`${folder}near/${id}.bin`, packed.full); writeFileSync(`${folder}near/${id}-small.bin`, packed.small);
   saveModel(folder, made);
@@ -255,7 +255,7 @@ const signs = {
     for (let u = 0.4; u < long; u += 1.3) { const [a, b] = [at(u, -0.4), at(u + 0.1, 0.4)]; m.card("shoots", a, b, g(a) - 0.04, g(b) - 0.04, 0.9 + r() * 0.25); }
     for (let i = 0; i < 120; i++) tuft(m, at(r() * long, -0.55 + r() * 0.95), 0.4 + r() * 0.3, 0.1 + r() * 0.12, r);
     for (const p of [town, zone, [1293.1, -110.1], bush]) for (let i = 0; i < 9; i++) tuft(m, [p[0] + (r() - 0.5) * 0.7, p[1] + (r() - 0.5) * 0.7], 0.4, 0.14 + r() * 0.12, r);
-    m.sheet("gravel", [[1312.4, -127.4], [1308, -124.9], [1303, -122.2], [1297, -119.3], [1291, -116], [1283, -112.2], [1275, -108.1], [1267, -103.9], [1262, -101.2], [1252, -96.2], [1251.6, -99.4], [1263, -105.1], [1274, -110.9], [1286.4, -117.2], [1296.4, -122.1], [1303, -125.4], [1308.6, -127.7]], 4, 0.04);
+    m.sheet("gravel", [[1312.4, -127.4], [1308, -124.9], [1303, -122.2], [1297, -119.3], [1291, -116], [1283, -112.2], [1275, -108.1], [1267, -103.9], [1262, -101.2], [1252, -96.2], [1251.6, -99.4], [1263, -105.1], [1274, -110.9], [1286.4, -117.2], [1296.4, -122.1], [1303, -125.4], [1308.6, -127.7]], 4);
   },
 };
 

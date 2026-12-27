@@ -384,6 +384,22 @@ What we learned:
 
 `city.buses(clock, speed)` sets the time for pictures, in seconds after midnight, and `city.busLines(true)` shows every line.
 
+## Cars, trucks and buses
+
+Every vehicle is made in code when the site needs it, so no place downloads anything for them. `engine/coachwork.ts` is the kit: a skin between a few cross sections, with windows, lamps, seams, doors and wheels laid on top. `car-shapes.ts`, `truck-shapes.ts` and `bus-shapes.ts` hold the measures, `vehicle-shaders.ts` the paint, glass and lights, and `fleet.ts` draws them all.
+
+- **Add a kind of car** as one more entry in `CARS`, in meters. Then give it a share in `cars.ts`. `tests/vehicles.test.mjs` checks its size, that its wheels stand on the road and that it stays within the corner limits.
+- **Four versions of each.** Up close a car has about 10,000 triangles, then 2,700, then 750, and from far away a few flat sides. The size on the screen decides, and only a few near ones are drawn in full. They are made on demand, at most one in each picture, so nothing freezes.
+- **Lift stickers toward the camera, not off the body.** A window laid flat on a curved side sinks into it wherever the body has fewer corners than the window. The shader moves such parts one or two centimeters closer in depth only. The simple versions also need more rows in a windshield, or the roof edge shows through it.
+- **Cars are drawn larger from far away,** up to twice as large, as they always were. They shrink to their real size as the camera comes close, and are always real beside someone who walks.
+- **A road is one line for cars.** `routes.ts` joins the pieces of a street, also over its bridges, and rounds the corners. Traffic only goes the way a line runs where `oneWay` in `scene.json` lists it, and a two-way street never goes on into a one-way one. The map holds each side of a motorway as a street of its own, so in a place without that list, two wide lines side by side get one direction each.
+- **A screen with words needs its left on the reader's left.** On the front of a bus that is the bus's right side. A test now reads every screen, because a mirrored line number is easy to miss from above.
+- **At night, lamps need a glow.** A lit lamp is one or two pixels wide from the map, so `glowVertex` draws a small light around each one that faces the camera. The road in front gets a soft light too, tilted a little uphill, or the next bend cuts it off.
+- **Round a number that every pixel compares.** The seed of a car reaches each pixel a tiny bit differently, and a hash of it turned the driver's shirt into confetti.
+- **Check a line's direction after joining pieces.** Turning a joined line around once sent the whole A2 the wrong way.
+- **Some words are taken in shaders.** `cast` compiles nowhere, and the page then shows no shadows but works otherwise. The type check can't see it. Look at the page's console after every change to a shader.
+- **What is typical, not recorded:** sizes, how many cars of each kind and color, speeds, and that a bus opens its doors when it waits for 6 seconds or more. No vehicle copies a real model or carries a logo.
+
 ## Streams and lakes with real beds
 
 Water used to be a flat blue shape, and a stream was only a dark line in the photo. `npm run water` writes `water.json`, and `places/de/oelde` is the example: 195 km of streams and ditches, 371 ponds and lakes, and 113 small bridges and dams. The command takes half a minute once the heights are downloaded.
@@ -742,7 +758,7 @@ People can walk around every place, so the same data is also seen from eye level
 - **What is typical, not recorded:** sidewalks, lane lines, crosswalks, lamp posts, traffic lights and shopfronts.
 - **Shop signs** (`explore/shops.ts`) are real names from `street.json`, hung on the nearest wall that faces a street. A shop with no free wall, or on another floor, gets no sign. The wall is our choice, so a sign can be a few meters from the real door. Opening hours show only when they are fully understood.
 - **Traffic lights** (`explore/posts.ts`) stand where two main streets cross, and change in turns. While someone roams, traffic stops at red, waits behind other cars and brakes for people (`engine/traffic.ts`). Pieces of a main street are joined first, because the map often splits a street at every crossing. Countries that drive on the left are listed in the same file, by the code a place's id starts with. That list, the lamp shape, the signs and the opening hours come from zhou-boxuan.
-- **One-way streets** come from the map's `oneway` tag. `builder/roads.mjs` turns each line to run the way the traffic goes, and `oneWay` in `scene.json` lists the main roads and raised roads where that is the only way. Roundabouts and motorways count without a tag. A street whose direction changes with the time of day stays two-way. Places built before December 26, 2026 have no list, so their cars go both ways everywhere, also on each side of a divided road. `npm run roads` adds it.
+- **One-way streets** come from the map's `oneway` tag. `builder/roads.mjs` turns each line to run the way the traffic goes, and `oneWay` in `scene.json` lists the main roads and raised roads where that is the only way. Roundabouts and motorways count without a tag. A street whose direction changes with the time of day stays two-way. Places built before December 26, 2026 have no list, so their cars go both ways everywhere, except on wide roads side by side, where `routes.ts` guesses. `npm run roads` adds it.
 - **Collisions** use building outlines and bridges (`explore/collide.ts`), and trunks, lamp posts, traffic lights and traffic (`explore/things.ts`). A tree recorded in the middle of a drawn road is passed through, so it can't block the street. On a cliff or an uneven roof, a step that is too high stops people where they stand (`besideOf`).
 - **Buildings without a map id** can't be tapped, but they must still stop people who walk. `solidsOf(data, ground, true)` includes them.
 - **How high people can go** (`explore/jump.ts`) is 1,000 m above where they first jumped, or 300 m above the highest ground on the map if that is more. Bigger jumps and a faster dive come with it, so a new park needs no settings.

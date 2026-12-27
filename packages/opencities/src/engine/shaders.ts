@@ -898,38 +898,3 @@ export const streetFragment = /* glsl */ `
     gl_FragColor = vec4(haze(c, vDist), 1.0 - smoothstep(210.0, 270.0, vDist));
   }
 `;
-
-export const carVertex = /* glsl */ `
-  varying vec3 vColor; varying vec3 vN; varying float vUp; varying float vEnd; varying float vDist; varying vec3 vAt;
-  void main() {
-    vColor = instanceColor; vAt = position;
-    vN = normalize(mat3(instanceMatrix) * normal);
-    vUp = position.y; vEnd = normal.z;
-    vec4 mv = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
-    vDist = -mv.z;
-    gl_Position = projectionMatrix * mv;
-  }
-`;
-
-export const carFragment = /* glsl */ `
-  ${day}
-  uniform float uFar; uniform vec3 uHorizon;
-  varying vec3 vColor; varying vec3 vN; varying float vUp; varying float vEnd; varying float vDist; varying vec3 vAt;
-  void main() {
-    // Dark glass around the upper half, body color on the roof and below.
-    vec3 c = vN.y < 0.5 && vUp > 1.7 ? vec3(0.16, 0.19, 0.23) : vColor;
-    c *= 0.62 * uShade + 0.45 * uBeam / vec3(1.0, 0.91, 0.76) * max(dot(vN, uSun), 0.0);
-    #ifdef CLOSE
-    if (vUp > 1.74 && vUp < 2.84) c = vec3(0.13, 0.16, 0.20) * (0.5 + 0.5 * uShade);
-    // Tires, a bumper line, and lamps the size of real ones.
-    if (vUp < 0.62 || abs(vAt.x) > 1.86) c = vec3(0.07) * (0.4 + uShade);
-    bool lamp = abs(vEnd) > 0.5 && abs(vAt.x) > 1.05 && abs(vAt.x) < 1.75 && vUp > 1.05 && vUp < 1.5;
-    if (lamp) c = vEnd > 0.0 ? vec3(0.85, 0.86, 0.84) : vec3(0.55, 0.08, 0.06);
-    #else
-    bool lamp = abs(vEnd) > 0.5 && vUp < 1.8;
-    #endif
-    // Headlights in front, tail lights behind.
-    if (lamp) c = mix(c, vEnd > 0.0 ? vec3(1.0, 0.93, 0.78) : vec3(0.85, 0.10, 0.06), uNight);
-    gl_FragColor = vec4(mix(c, uHorizon, smoothstep(uFar * 0.32, uFar * 1.25, vDist)), 1.0);
-  }
-`;
