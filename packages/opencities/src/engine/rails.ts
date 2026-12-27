@@ -2,11 +2,11 @@ import * as THREE from "three";
 import type { Ground } from "./hills.ts";
 import { railFragment, railVertex, trainFragment, trainVertex, wireFragment, wireVertex } from "./rail-shaders.ts";
 import { buildThings, type Things } from "./rail-parts.ts";
-import { secondsIn } from "./bus-times.ts";
+import { secondsIn, shownAt } from "./bus-times.ts";
 import { timeline, type Way } from "./timetable.ts";
 
 /** One car of a train. `long` is its length in meters. `paint` is the color of its sides, of the band over its windows, of its lowest part and of its roof. Its `doors` can have a color of their own, and a line of the color `low` can run along its bottom. The front of a car with a `nose` narrows over that many meters, and can have a color of its own, `front`. */
-export type Coach = { long: number; paint: [string, string, string, string]; low?: string; doors?: string; front?: string; nose?: number; look?: "loco" | "wagon" };
+export type Coach = { long: number; paint: [string, string, string, string]; low?: string; doors?: string; front?: string; nose?: number; look?: "loco" | "wagon"; /** 2 for a car with seats on two floors. */ decks?: 2; /** Whether it carries a bow that reaches the wire. */ bow?: boolean };
 /** The railways of a place, in `rails.json`. Lines are [east, north, up] for each point, in decimeters from the place's center and its zero height, each written as the change from the point before. */
 export type Rails = Things & {
   /** Seconds after which the timetable repeats. */
@@ -16,6 +16,8 @@ export type Rails = Things & {
   trains: Record<string, { cars: string[]; speed: number }>;
   /** Runs the trains by the clock of this time zone, such as "Europe/Berlin", with the start of each trip in seconds after midnight. Without it, the timetable starts when the city opens. */
   timeZone?: string;
+  /** From when to when trains run on such a clock, in seconds after midnight. In the hours between, people see the trains of 12 hours later, as they do with buses. */
+  service?: [first: number, last: number];
   /** Tracks: 0 for a main one, 1 for the others, 2 for one on a bridge, 3 for rusty rails that no train uses, 4 for one on a bridge that `things` draws, then its line. */
   tracks: number[][];
   platforms: number[][];
@@ -82,12 +84,12 @@ function soften(g: THREE.BufferGeometry) {
   g.setAttribute("normal", new THREE.BufferAttribute(out, 3));
 }
 /** A car that faces +z, with its middle at 0 and the top of the rails at height 0. */
-export function carShape({ long, nose = 0, look }: Coach) {
+export function carShape({ long, nose = 0, look, decks, bow }: Coach) {
   const half = long / 2, position: number[] = [];
   const cut = (z: number): [number, number, number][] => {
     // The nose gets lower and narrower toward its tip, slowly at first.
     const left = Math.max(0, Math.min(1, (half - z) / (nose || 1))), t = nose ? 1 - (1 - left) ** 2.2 : 1, deep = nose > 3 ? 0.34 : 0.72, wide = nose > 3 ? 0.42 : 0.86;
-    const side = SHELL.map(([w, y]): [number, number, number] => [w * (wide + (1 - wide) * t), look === "wagon" ? Math.min(y, 3.3) : 0.35 + (y - 0.35) * (deep + (1 - deep) * t), z]);
+    const side = SHELL.map(([w, y]): [number, number, number] => [w * (wide + (1 - wide) * t), look === "wagon" ? Math.min(y, 3.3) : 0.35 + (y - 0.35 + (decks === 2 && y > 2 ? 0.72 : 0)) * (deep + (1 - deep) * t), z]);
     return [...side, ...side.map(([x, y, q]): [number, number, number] => [-x, y, q]).reverse()];
   };
   const at = [-half, ...(nose ? [0, 0.16, 0.32, 0.5, 0.68, 0.84, 0.94, 1].map((t) => half - nose * (1 - t)) : [half])], rings = at.map(cut), n = rings[0].length;
@@ -98,6 +100,7 @@ export function carShape({ long, nose = 0, look }: Coach) {
   const box = (w: number, y0: number, y1: number, z: number, d: number) => { const g = new THREE.BoxGeometry(w * 2, y1 - y0, d * 2).translate(0, (y0 + y1) / 2, z).toNonIndexed(); position.push(...g.attributes.position.array); g.dispose(); };
   for (const z of [-1, 1]) box(1.05, 0, 0.5, z * (half - Math.min(4.4, half * 0.42) - nose * 0.25), 1.6);
   if (look === "loco") for (const z of [-1, 1]) { box(0.55, 3.9, 4.15, z * half * 0.5, 0.9); box(0.8, 4.75, 4.82, z * half * 0.5, 0.12); box(0.04, 4.1, 4.8, z * half * 0.5, 0.35); }
+  if (bow) { const z = half * 0.1 - 5; box(0.6, 3.88, 4.05, z, 1.3); box(0.05, 4.05, 4.75, z - 0.5, 0.06); box(0.05, 4.72, 4.8, z, 0.5); box(0.05, 4.75, 5.38, z + 0.45, 0.06); box(0.8, 5.38, 5.44, z + 0.45, 0.14); for (const e of [-2.4, 2.4, 4.6]) box(0.5, 3.88, 4.12, z + e, 0.7); }
   const g = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(position, 3));
   soften(g);
   return g;
@@ -229,7 +232,7 @@ export async function buildRails(data: Rails, ground: Ground, skin: Skin, rest: 
   const meshes: Record<string, THREE.InstancedMesh> = {}, LOOKS = { coach: 0, loco: 1, wagon: 2 };
   for (const [kind, n] of Object.entries(many)) {
     const car = data.cars[kind], shape = carShape(car);
-    const paint = new THREE.ShaderMaterial({ defines: skin.defines, vertexShader: trainVertex, fragmentShader: trainFragment, uniforms: { ...skin.uniforms, uPaints: { value: [...car.paint, car.low ?? car.paint[2], car.front ?? car.paint[0], car.doors ?? car.paint[1]].map((c) => new THREE.Color(c)) }, uCar: { value: new THREE.Vector4(car.long / 2, car.nose ?? 0, LOOKS[car.look ?? "coach"], (car.low ? 1 : 0) + (car.front ? 2 : 0)) } }, side: THREE.DoubleSide });
+    const paint = new THREE.ShaderMaterial({ defines: skin.defines, vertexShader: trainVertex, fragmentShader: trainFragment, uniforms: { ...skin.uniforms, uPaints: { value: [...car.paint, car.low ?? car.paint[2], car.front ?? car.paint[0], car.doors ?? car.paint[1]].map((c) => new THREE.Color(c)) }, uCar: { value: new THREE.Vector4(car.long / 2, car.nose ?? 0, LOOKS[car.look ?? "coach"], (car.decks === 2 ? 4 : 0) + (car.low ? 1 : 0) + (car.front ? 2 : 0)) } }, side: THREE.DoubleSide });
     const mesh = new THREE.InstancedMesh(shape, paint, n);
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.frustumCulled = false; mesh.renderOrder = 11;
     meshes[kind] = mesh; group.add(mesh); disposable.push(shape, paint, mesh);
@@ -243,7 +246,8 @@ export async function buildRails(data: Rails, ground: Ground, skin: Skin, rest: 
     return out.set(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t);
   };
   const fore = new THREE.Vector3(), aft = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), z = new THREE.Vector3(), x = new THREE.Vector3(), y = new THREE.Vector3(), matrix = new THREE.Matrix4(), none = new THREE.Matrix4().makeScale(0, 0, 0);
-  let clock = data.timeZone ? secondsIn(data.timeZone) : 0;
+  const real = () => { const t = secondsIn(data.timeZone!); return data.service ? shownAt(t, data.service) : t; };
+  let clock = data.timeZone ? real() : 0, looked = clock, set = false;
   /** Where the trains are, by their names, with their middle cars' spots. */
   const seen: { name: string; x: number; y: number; z: number; heading: number }[] = [];
   const place = () => {
@@ -271,9 +275,15 @@ export async function buildRails(data: Rails, ground: Ground, skin: Skin, rest: 
     group,
     trains: seen,
     /** Moves every train on. */
-    update(dt: number) { if (dt) { clock += dt; place(); } },
+    update(dt: number) {
+      if (!dt) return;
+      clock += dt;
+      // A page that was out of sight, or that draws slowly, falls behind the real clock.
+      if (data.timeZone && !set && Math.abs(clock - looked) > 5) { const now = real(); if (Math.abs(now - clock) > 4) clock = now; looked = clock; }
+      place();
+    },
     /** Seconds since the timetable began. Films set it, so each take shows the same trains. */
-    clock: (to?: number) => { if (to !== undefined) { clock = to; place(); } return clock; },
+    clock: (to?: number) => { if (to !== undefined) { clock = to; set = true; place(); } return clock; },
     /** Leaves out what is too small to see from far away. */
     follow(distance: number, eye?: THREE.Vector3) { posts.visible = wire.visible = distance < 1600; if (eye) beside?.follow(eye); },
     /** What casts a shadow besides the buildings. */

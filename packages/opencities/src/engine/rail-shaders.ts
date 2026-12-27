@@ -108,9 +108,9 @@ export const trainFragment = /* glsl */ `
       // The hood of a long nose, and its dark windscreen.
       if (long2 && nose > 0.0) { c = mix(c, uPaints[1], smoothstep(0.12, 0.3, nose) * step(1.0 + 0.5 * nose, y)); if (own.y > 0.2 || abs(vAt.x) < 0.7) glass = between(nose, 0.32, 0.66) * step(1.7, y) * (1.0 - smoothstep(0.95, 1.05, abs(vAt.x))); }
       else if (nose > 0.0) { if (uCar.w > 1.5) c = uPaints[5]; if (own.z > 0.35) { c = uCar.w > 1.5 ? uPaints[5] : mix(uPaints[1], mod(uCar.w, 2.0) > 0.5 ? uPaints[2] : uPaints[0], step(y, 1.5)); glass = between(y, 1.75, 2.75) * (1.0 - smoothstep(1.0, 1.1, abs(vAt.x))); } }
-      if (wall && y > 1.0) {
+      if (wall && y > (uCar.w > 3.5 ? 0.9 : 1.0)) {
         if (uCar.z < 0.5) {
-          float inside = step(1.2, uCar.x - abs(vAt.z)) * step(nose, 0.05), row = between(y, 1.72, 2.62), panes = part((vAt.z + uCar.x) / 2.2 + 0.15, 0.76), door = between(abs(abs(vAt.z) - uCar.x * 0.52), -1.0, 0.72);
+          float inside = step(1.2, uCar.x - abs(vAt.z)) * step(nose, 0.05), row = uCar.w > 3.5 ? max(between(y, 0.98, 1.72), between(y, 2.86, 3.62)) : between(y, 1.72, 2.62), panes = part((vAt.z + uCar.x) / 2.2 + 0.15, 0.76), door = between(abs(abs(vAt.z) - uCar.x * 0.52), -1.0, 0.72);
           glass = max(glass, row * inside * max(panes, 0.0) * (1.0 - door));
           c = mix(c, uPaints[6] * 0.9, door * inside * between(y, 1.05, 2.9) * 0.9); glass = max(glass, door * inside * between(y, 1.7, 2.6) * 0.8);
         } else glass = max(glass, between(y, 1.9, 2.7) * step(uCar.x - 2.4, abs(vAt.z)) * step(abs(vAt.z), uCar.x - 1.3));
@@ -151,6 +151,7 @@ export const partFragment = /* glsl */ `
   uniform float uStorm; uniform vec3 uSky; uniform sampler2D uWords; uniform vec2 uGrid;
   varying vec3 vPos; varying vec3 vN; varying vec3 vAbout; varying vec3 vColor; varying float vDist;
   float noise(vec2 p) { return fract(sin(dot(floor(p), vec2(12.9898, 78.233))) * 43758.5453); }
+  float soft(vec2 p) { vec2 i = floor(p), f = fract(p); f *= f * (3.0 - 2.0 * f); return mix(mix(noise(i), noise(i + vec2(1.0, 0.0)), f.x), mix(noise(i + vec2(0.0, 1.0)), noise(i + 1.0), f.x), f.y); }
   // How much of a pixel lies inside a stripe that covers the first a of every 1.
   float upTo(float x, float a) { return floor(x) * a + min(fract(x), a); }
   float stripe(float x, float a) { float w = max(fwidth(x), 0.0001); return clamp((upTo(x + w * 0.5, a) - upTo(x - w * 0.5, a)) / w, 0.0, 1.0); }
@@ -169,9 +170,14 @@ export const partFragment = /* glsl */ `
     else if (look < 4.5) c = mix(c, vec3(0.24, 0.24, 0.25), stripe((p.x + p.y) / 0.62, 0.42));
     else if (look < 5.5) c *= 0.86 + 0.18 * stripe(p.x / 0.05, 0.55);
     else if (look < 6.5) c *= 1.0 + (noise(vPos.xz * 9.0) - 0.5) * 0.42 * near + (noise(vPos.xz * 0.6) - 0.5) * 0.06;
-    else if (look < 7.5) { float bar = stripe(p.x / 0.13, 0.16), post = stripe(p.x / 1.8 + 0.015, 0.03); float top = step(0.94, fract(p.y)) + step(fract(p.y), 0.05); float full = max(max(bar, post), min(top, 1.0)); if (full < noise(gl_FragCoord.xy)) discard; }
+    else if (look < 7.5) {
+      // A railing: posts, bars and two rails. The bars go first when they get too thin to see, then the rest.
+      vec2 w = max(fwidth(p), 0.0001); float h = fract(p.y);
+      bool rail = max(step(0.93, h), step(h, 0.05)) > 0.5 && w.y < 0.12, post = fract(p.x / 1.8) < 0.03 + w.x * 0.2 && w.x < 0.12, bar = fract(p.x / 0.13) < 0.16 + w.x * 1.5 && w.x < 0.045;
+      if (!rail && !post && !bar) discard;
+    }
     else if (look < 9.5) { vec2 g = vec2(p.x / 0.25, p.y / 0.077); g.x += 0.5 * mod(floor(g.y), 2.0); c *= (1.0 + (noise(g) - 0.5) * 0.30 * near); c = mix(c, vec3(0.66, 0.62, 0.57), 0.55 * near * (1.0 - stripe(g.x, 0.95) * stripe(g.y, 0.86))); }
-    else if (look < 10.5) c *= 0.85 + 0.35 * noise(vPos.xz * 2.3) * near + 0.12 * noise(vPos.xz * 0.7);
+    else if (look < 10.5) { float tuft = soft(vPos.xz * 1.1) * 0.5 + soft(vPos.xz * 4.7) * 0.3; c = mix(c * 0.72, vec3(0.36, 0.40, 0.20), tuft) * (0.92 + 0.30 * tuft + (soft(vPos.xz * 19.0) - 0.5) * 0.55 * near); }
     else if (look < 11.5) { float net = max(stripe(p.x / 0.35, 0.16), stripe(p.y / 0.35, 0.16)); if (net < noise(gl_FragCoord.xy)) discard; }
     else if (look < 12.5) { vec2 g = vec2(p.x / 1.0, p.y / 0.5); g.x += 0.5 * mod(floor(g.y), 2.0); c *= (1.0 + (noise(g) - 0.5) * 0.12) * (1.0 - 0.25 * near * (1.0 - stripe(g.x + 0.01, 0.975) * stripe(g.y + 0.02, 0.95))); c *= 0.93 + 0.07 * smoothstep(0.0, 1.5, p.y); }
     else glow = 1.0;

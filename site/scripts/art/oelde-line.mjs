@@ -7,6 +7,8 @@ import { getBytes } from "../../../packages/opencities/src/builder/net.mjs";
 import { groundOf as readerOf } from "../../../packages/opencities/src/builder/portugal.mjs";
 
 const { abs, asinh, ceil, cos, floor, hypot, max, min, PI, tan } = Math;
+export { hypot };
+export const median = (list) => [...list].sort((a, b) => a - b)[list.length >> 1];
 export const FOLDER = new URL("../../../places/de/oelde/", import.meta.url).pathname, SCENE = `${FOLDER}scene.json`, scene = JSON.parse(readFileSync(SCENE, "utf8"));
 export const CENTER = [51.8256, 8.1443], KY = 111320, KX = KY * cos((CENTER[0] * PI) / 180), REACH = 6290;
 const EXTRACT = new URL("../../../.cache/oelde/oelde.osm.pbf", import.meta.url).pathname, STEP = 10, ZOOM = 16;
@@ -42,7 +44,7 @@ for (const w of osm.filter((e) => e.type === "way" && ["rail", "disused"].includ
     const n = max(1, ceil(hypot(b[0] - a[0], b[1] - a[1]) / STEP));
     for (let k = 0, last = nodeAt(a, w.nodes[i]); k < n; k++) {
       const u = (k + 1) / n, next = k + 1 === n ? nodeAt(b, w.nodes[i + 1]) : nodeAt([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]);
-      const l = { a: last, b: next, long: hypot(nodes[next].x - nodes[last].x, nodes[next].y - nodes[last].y), bridge: Boolean(w.tags.bridge), main: w.tags.usage === "main", used, way: w.id, ref: w.tags.ref, track: w.tags["railway:track_ref"], dir: w.tags["railway:preferred_direction"], service: w.tags.service };
+      const l = { a: last, b: next, long: hypot(nodes[next].x - nodes[last].x, nodes[next].y - nodes[last].y), bridge: Boolean(w.tags.bridge), main: w.tags.usage === "main", wired: w.tags.electrified === "contact_line", used, way: w.id, ref: w.tags.ref, track: w.tags["railway:track_ref"], dir: w.tags["railway:preferred_direction"], service: w.tags.service };
       nodes[last].links.push(links.length); nodes[next].links.push(links.length); links.push(l); last = next;
     }
   }
@@ -80,7 +82,9 @@ export const OLD_PLATFORM = ringOf(byId.get("w1067671349").geometry);
 // 4. The station's passage under the tracks: straight from the station building to the northern exit, with a flight of stairs up to each platform.
 /** `at` turns meters along the passage from its southern end, and meters to the right of it, into a spot. */
 const [PA, PB] = [[-83.3, 369.6], [-97.3, 424.2]], LONG = hypot(PB[0] - PA[0], PB[1] - PA[1]), along = [(PB[0] - PA[0]) / LONG, (PB[1] - PA[1]) / LONG];
-export const PASSAGE = { long: LONG, half: 2.25, floor: 25.9, at: (t, right = 0) => [PA[0] + along[0] * t + along[1] * right, PA[1] + along[1] * t - along[0] * right] };
+export const PASSAGE = { long: LONG, half: 2.25, floor: 25.9, at: (t, right = 0) => [PA[0] + along[0] * t + along[1] * right, PA[1] + along[1] * t - along[0] * right], to: ([x, y]) => [(x - PA[0]) * along[0] + (y - PA[1]) * along[1], (x - PA[0]) * along[1] - (y - PA[1]) * along[0]] };
+/** The hall of the station building, where the passage ends: how far along the passage it begins and ends, how far it reaches to the right, and how high its floor is at the entrance. */
+export const HALL = { from: -9.9, to: -15.35, right: 8.95, floor: 26.2 };
 /** Each flight: how far along the passage it starts, how long it is, and half its width. They go up to the left, seen from the south. */
 const flight = (name, foot, top) => { const t = (foot[0] - PA[0]) * along[0] + (foot[1] - PA[1]) * along[1], left = (p) => -((p[0] - PA[0]) * along[1] - (p[1] - PA[1]) * along[0]); return { name, t, from: PASSAGE.half, to: left(top), half: 1.2 }; };
 export const FLIGHTS = [flight("2/4", [-94.6, 396.1], [-103.5, 393.9]), flight("5", [-98.6, 411.5], [-107.6, 409.15])];

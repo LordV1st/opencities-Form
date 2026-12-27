@@ -2,7 +2,8 @@
 // It also lifts the four roads that cross the line on bridges, and opens the passage under the station.
 // Run with: NODE_USE_ENV_PROXY=1 node site/scripts/art/oelde-line-ground.mjs, then npm run road-facts -- places/de/oelde --extract .cache/oelde/oelde.osm.pbf, then node site/scripts/art/oelde-rails.mjs. It can run again, because it starts from the city's own ground each time.
 import { readFileSync, writeFileSync } from "node:fs";
-import { CENTER, FLIGHTS, FOLDER, inside, KX, KY, nearest, nodes, osm, flat, OVER, PASSAGE, platforms, PLATFORM, platformUp, SCENE, scene, segment, survey } from "./oelde-line.mjs";
+import { CENTER, FLIGHTS, FOLDER, HALL, inside, KX, KY, nearest, nodes, osm, flat, OVER, PASSAGE, platforms, PLATFORM, platformUp, SCENE, scene, segment, survey } from "./oelde-line.mjs";
+import { crossings } from "./oelde-line-under.mjs";
 
 const { abs, floor, hypot, max, min, round } = Math, H = scene.hills, A = H.across, cell = (2 * H.half) / (A - 1), N = 8;
 /** Squares beside the line are cut finer where the 16 m heights are this far off, beside the tracks and farther away. */
@@ -11,6 +12,10 @@ const OFF = 0.55, FAR_OFF = 1.1, WIDE = 60;
 // 1. What the ground should be at a spot.
 const edges = platforms.map(({ outer }) => ({ outer, box: [0, 1].flatMap((k) => [min(...outer.map((p) => p[k])), max(...outer.map((p) => p[k]))]) }));
 const should = (x, y) => {
+  // A way under the line. It stays low a little beyond its walls, which are drawn, so that no ground comes through them.
+  for (const c of crossings) { const [s, d] = c.to([x, y]); if (s > c.s0 - 1.2 && s < c.s1 + 1.2 && d > -c.left - 2 && d < c.right + 2) return c.low(s, d); }
+  // The path between the two walls at the northern exit.
+  { const [t, d] = PASSAGE.to([x, y]), k = t - PASSAGE.long + 1.4; if (k > -2 && k < 9.5 && abs(d) < PASSAGE.half + 1.9 + max(0, k) * 0.45) return PASSAGE.floor + max(0, k) * 0.012; }
   let up = survey(x, y);
   const track = nearest(x, y, (l) => l.used && !l.bridge);
   for (const { outer, box } of edges) if (x > box[0] && x < box[1] && y > box[2] && y < box[3] && inside(outer, [x, y])) {
@@ -70,6 +75,17 @@ const spot = ([x, y]) => [round((CENTER[0] + y / KY) * 1e7) / 1e7, round((CENTER
 const last = P.long + 1.5, side = (list) => list.map((p) => spot(P.at(...p))), level = (list, z) => list.map((p, i) => [...spot(P.at(...p)), sea(Array.isArray(z) ? z[i] : z)]);
 const stairs = FLIGHTS.map((f) => { const top = platformUp(...P.at(f.t, -f.to)); return { corners: [[f.t - f.half, -f.from], [f.t - f.half, -f.to], [f.t + f.half, -f.to], [f.t + f.half, -f.from]], ups: [P.floor, top, top, P.floor] }; });
 const file = `${FOLDER}place.json`, place = JSON.parse(readFileSync(file, "utf8")), name = "Station passage";
-place.pits = [...(place.pits ?? []).filter((p) => p.name !== name), { name, edge: side([[0.3, w], [0.3, -w], ...stairs.flatMap((s) => s.corners), [last, -w], [last, w]]), floor: [level([[0.3, w], [0.3, -w], [last, -w], [last, w]], P.floor), ...stairs.map((s) => level(s.corners, s.ups))] }];
+// South of the tracks the passage goes on under the station building, through its hall to the forecourt. See HALL in oelde-line.mjs.
+const [into, door] = [HALL.from, HALL.to], hall = [[into, HALL.right], [door, HALL.right], [door, -w], [into, -w]];
+place.pits = [...(place.pits ?? []).filter((p) => p.name !== name), { name, edge: side([[into, w], ...hall.slice(0, 3), ...stairs.flatMap((s) => s.corners), [last, -w], [last, w]]), floor: [level([[into, w], [into, -w], [last, -w], [last, w]], P.floor), level(hall, [P.floor, HALL.floor, HALL.floor, P.floor]), ...stairs.map((s) => level(s.corners, s.ups))] }];
+// 5. No tree stands on the tracks, on a platform or in a way under the line. The laser scan took some masts and lamps for trees.
+const bytes = readFileSync(`${FOLDER}trees.bin`), trees = new Int16Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length)), left = [];
+for (let i = 0; i < trees.length; i += 3) {
+  const [x, y] = [trees[i] / 2, trees[i + 1] / 2], used = nearest(x, y, (l) => l.used).d;
+  if (used < 3 || nearest(x, y).d < 1 || platforms.some((p) => inside(p.outer, [x, y])) || crossings.some((c) => { const [s, d] = c.to([x, y]); return s > c.s0 - 4 && s < c.s1 + 4 && d > -c.left - 3 && d < c.right + 3; })) continue;
+  left.push(trees[i], trees[i + 1], trees[i + 2]);
+}
+writeFileSync(`${FOLDER}trees.bin`, Buffer.from(Int16Array.from(left).buffer));
+if (place.counts?.trees) place.counts.trees = left.length / 3;
 writeFileSync(file, `${JSON.stringify(place, null, 2)}\n`);
-console.log(`${fresh.length} finer squares, ${gone.size} roads became ${decks.length} bridges, ${round(JSON.stringify(scene).length / 1e6 * 10) / 10} MB`);
+console.log(`${fresh.length} finer squares, ${(trees.length - left.length) / 3} trees fewer, ${gone.size} roads became ${decks.length} bridges, ${round(JSON.stringify(scene).length / 1e6 * 10) / 10} MB`);

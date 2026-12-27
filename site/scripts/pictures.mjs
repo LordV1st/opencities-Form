@@ -2,7 +2,7 @@
 //   node site/scripts/pictures.mjs [us/chicago ...]
 // The pictures come closer than the opening view. ZOOM=0.85 stands further back, for a tower whose top would be cut off.
 // VIEW="-33.857,151.2075,165,1500,0.16" pictures another view than the opening one: latitude, longitude, facing, distance and rise.
-// With OUT="folder" it leaves the place's own pictures alone, and takes one JPEG of each VIEW, separated by spaces. A sixth number looks that many meters above the ground, TIME=night takes them after dark, and CLOCK sets the timetable of trains and buses, in seconds after midnight.
+// With OUT="folder" it leaves the place's own pictures alone, and takes one JPEG of each VIEW, separated by spaces. A sixth number looks that many meters above the ground, TIME=night takes them after dark, and CLOCK sets the timetable of trains and buses, in seconds after midnight. PATIENCE is how many seconds it waits at most for the sharp ground, 40 if not set.
 import { existsSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -30,10 +30,23 @@ if (process.env.OUT) {
     await page.evaluate((p) => window.city.setCamera(p), pose);
     await page.waitForTimeout(i ? 5000 : 3000);
     // The sharp ground arrives tile by tile around each new view.
-    await page.waitForFunction(() => { const g = window.city.groundStatus?.(); return !g || !g.waiting; }, null, { timeout: 40_000, polling: 500 }).catch(async () => console.log("The sharp ground was still loading:", JSON.stringify(await page.evaluate(() => window.city.groundStatus()))));
+    await page.waitForFunction(() => { const g = window.city.groundStatus?.(); return !g || !g.waiting; }, null, { timeout: Number(process.env.PATIENCE ?? 40) * 1000, polling: 500 }).catch(async () => console.log("The sharp ground was still loading:", JSON.stringify(await page.evaluate(() => window.city.groundStatus()))));
     await page.waitForTimeout(1500);
     await page.screenshot({ path: join(process.env.OUT, `${id.split("/").at(-1)}-${i + 1}.jpg`), type: "jpeg", quality: 88, timeout: 120_000 });
     console.log(`Picture ${i + 1} of ${poses.length}`);
+  }
+  // Pictures from the street, by someone who stands there: "lat,lon,facing,height above the map's zero".
+  for (const [i, view] of (process.env.WALK ?? "").split(" ").filter(Boolean).entries()) {
+    const [lat, lon, facing, up] = view.split(",").map(Number);
+    await page.evaluate(async ([at, facing, up, folder, name]) => {
+      if (window.walker) window.city.leave();
+      window.walker = await window.city.explore(folder, name, at, facing, undefined, { y: up, facing: (-facing * Math.PI) / 180 });
+      const [a, b] = window.city.place.center;
+      window.walker.at.set((at[1] - b) * 111320 * Math.cos((a * Math.PI) / 180), up, (a - at[0]) * 111320);
+    }, [[lat, lon], facing, up, ...(process.env.AVATAR ?? "/avatars,a").split(",")]);
+    await page.waitForTimeout(Number(process.env.STAY) || 6000);
+    await page.screenshot({ path: join(process.env.OUT, `${id.split("/").at(-1)}-street-${i + 1}.jpg`), type: "jpeg", quality: 88, timeout: 120_000 });
+    console.log(`Street picture ${i + 1}`);
   }
   await browser.close();
   process.exit();

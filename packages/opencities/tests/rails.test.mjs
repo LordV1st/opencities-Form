@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { buildRails, carShape, lineOf } from "../src/engine/rails.ts";
+import { LOOKS, shapeOf } from "../src/engine/rail-parts.ts";
+import { secondsIn } from "../src/engine/bus-times.ts";
 import { timeline } from "../src/engine/timetable.ts";
 import { checkRails } from "../src/check.mjs";
 
@@ -50,4 +52,38 @@ test("no two trains in Warsaw are ever in the same place", async () => {
   const rails = await build(JSON.parse(readFileSync(new URL("../../../places/pl/warsaw/rails.json", import.meta.url), "utf8")));
   for (let t = 0; t < 420; t += 3) { rails.clock(t); const all = rails.trains; for (let i = 0; i < all.length; i++) for (let j = 0; j < i; j++) { const [a, b] = [all[i], all[j]], d = Math.hypot(a.x - b.x, a.z - b.z); assert.ok(d > 2.5 || Math.abs(a.y - b.y) > 3, `${a.name} and ${b.name} meet at ${t} s, ${a.x}, ${a.z}`); } }
   rails.dispose();
+});
+/** The same line with a bridge that a shape draws, a mast, a platform to stand on, and trains that keep to a clock. */
+const drawn = () => ({
+  ...small(), period: 86400, timeZone: "Europe/Berlin", tracks: [[0, 0, 0, 0, 10000, 0, 0], [3, 0, 80, 0, 1000, 0, 0], [4, 10000, 0, 0, 200, 0, 0]], masts: [], wires: [[0, 0, 0, 600, 0, 0, 600, 0, 0]],
+  floors: [[[100, 20, 10, 100, 0, 0, 0, 40, 0, -100, 0, 0], [120, 30, 0, 20, 0, 0, 0, 20, 0, -20, 0, 0]]],
+  paints: ["#808080", "#cccccc slabs", "#b8ced2 pane"], shapes: { mast: { to: 500, shade: true, parts: [[0, 0, 0, 0, 0, 0, 0, 800, 30, 30], [1, 1, -50, 0, -50, -50, 50, -50, 50, 50, -50, 50]] }, pane: { parts: [[2, 2, 0, 0, 0, 100, 0, 0, 100, 0, 200, 0, 0, 200]] } }, things: { mast: [1000, 300, 0, 0, 6000, 0, 0, 900], pane: [0, 0, 0, 0] }, words: [],
+});
+test("a shape is measured in centimeters, with north toward -z and its sides facing out", () => {
+  const { parts } = drawn().shapes.mast, g = shapeOf(parts, drawn().paints), p = g.attributes.position, n = g.attributes.normal;
+  g.computeBoundingBox();
+  near(g.boundingBox.max.y, 8); near(g.boundingBox.min.y, -0.5); near(g.boundingBox.max.x, 0.5); near(g.boundingBox.min.z, -0.5);
+  for (let i = 0; i < p.count; i++) near(Math.hypot(n.getX(i), n.getY(i), n.getZ(i)), 1);
+});
+test("the check knows every look that the viewer draws", () => { for (const look of Object.keys(LOOKS)) assert.deepEqual(checkRails({ ...drawn(), paints: ["#808080", `#cccccc ${look}`, "#b8ced2 pane"] }), []); });
+test("people stand on a platform, and not over its stairs or far under it", async () => {
+  const rails = await build(drawn());
+  near(rails.floor(11, 1.2, -2.5), 1); assert.equal(rails.floor(13, 1.2, -4), -Infinity); assert.equal(rails.floor(11, -3, -2.5), -Infinity); assert.equal(rails.floor(300, 1.2, -4), -Infinity);
+  assert.ok(rails.casts.length > 0);
+  rails.dispose();
+});
+test("trains with a time zone keep to its clock, until someone sets another time", async () => {
+  const rails = await build(drawn()), off = (a, b) => { const d = Math.abs(a - b) % 86400; return Math.min(d, 86400 - d); };
+  assert.ok(off(rails.clock(), secondsIn("Europe/Berlin")) < 3);
+  rails.update(600); assert.ok(off(rails.clock(), secondsIn("Europe/Berlin")) < 3, "a jump of ten minutes goes back to the real time");
+  rails.clock(1000); rails.update(600); near(rails.clock(), 1600);
+  rails.dispose();
+});
+test("Oelde's railway passes the check, and mistakes in shapes are named", () => {
+  assert.deepEqual(checkRails(JSON.parse(readFileSync(new URL("../../../places/de/oelde/rails.json", import.meta.url), "utf8"))), []);
+  assert.deepEqual(checkRails(drawn()), []);
+  assert.match(checkRails({ ...drawn(), shapes: { mast: { parts: [[0, 0, 1, 2]] }, pane: drawn().shapes.pane } })[0], /shape mast/);
+  assert.match(checkRails({ ...drawn(), things: { tree: [0, 0, 0, 0] } })[0], /things of tree/);
+  assert.match(checkRails({ ...drawn(), paints: ["gray"] })[0], /paints/);
+  assert.match(checkRails({ ...drawn(), timeZone: undefined }).join(), /period/);
 });

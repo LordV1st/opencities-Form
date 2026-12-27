@@ -1,6 +1,6 @@
 // The station of Oelde for its rails.json: platforms 2/4 and 5, their roofs, stairs, lifts and furniture, the passage under the tracks with its northern exit, and the platform that is out of use.
 // Where things stand is read from the state's aerial photo of March 2026 (Geobasis NRW, 10 cm) and from OpenStreetMap. How they look comes from open photos on Wikimedia Commons, listed in places/de/oelde/SOURCES.md. Heights of roofs, lamps and signs are estimates.
-import { FLIGHTS, nearest, OLD_PLATFORM, PASSAGE, PLATFORM, platforms, survey } from "./oelde-line.mjs";
+import { FLIGHTS, HALL, nearest, OLD_PLATFORM, PASSAGE, PLATFORM, platforms, survey } from "./oelde-line.mjs";
 import { cutAt, frameOf } from "./rail-kit.mjs";
 
 const { abs, ceil, cos, max, min, PI, sin } = Math;
@@ -28,7 +28,9 @@ export function station(k) {
   const put = (name, u, v, up, turn = 0) => k.put(name, ...from([u, v]), up, FRAME.turn + turn), floors = [], packed = [];
   const rings = Object.fromEntries(platforms.map((p) => [p.name, p.outer.map(to)])), P = PASSAGE;
   // The passage in this frame: it runs almost straight across.
-  const [sa, sb] = [to(P.at(0)), to(P.at(P.long))], middle = (sa[0] + sb[0]) / 2, W = middle - P.half, E = middle + P.half, south = sa[1] + 0.3, north = sb[1] - 0.4;
+  const [sa, sb] = [to(P.at(HALL.from)), to(P.at(P.long))], middle = (sa[0] + sb[0]) / 2, W = middle - P.half, E = middle + P.half, south = sa[1], north = sb[1] - 0.4;
+  // Its walls stand a little inside the opening that is cut into the ground.
+  const WI = W + 0.16, EI = E - 0.16;
   const flights = Object.fromEntries(FLIGHTS.map((f) => { const [u, v] = to(P.at(f.t, -f.to)); return [f.name, { top: u, v0: v - f.half, v1: v + f.half }]; }));
 
   // 1. The platforms.
@@ -98,17 +100,25 @@ export function station(k) {
 
   // 3. The passage, its stairs and lifts.
   const way = k.shape("passage", { to: 700 }), F = P.floor, head = F + 2.45, lidded = (v) => survey(...from([middle, v])) + 0.03;
-  way.face(["#908f8b", "slabs"], [W, south, F + 0.02], [E, south, F + 0.02], [E, north + 2, F + 0.02], [W, north + 2, F + 0.02]);
-  for (const v of [middle - 0.2]) way.face(GROOVES, [v, south, F + 0.03], [v + 0.4, south, F + 0.03], [v + 0.4, north + 2, F + 0.03], [v, north + 2, F + 0.03]);
+  way.face(["#908f8b", "slabs"], [W, south, F + 0.02], [E, south, F + 0.02], [E, north + 0.4, F + 0.02], [W, north + 0.4, F + 0.02]);
+  for (const v of [middle - 0.2]) way.face(GROOVES, [v, south, F + 0.03], [v + 0.4, south, F + 0.03], [v + 0.4, north + 9, F + 0.13], [v, north + 9, F + 0.13]);
   const gaps = Object.values(flights).map((f) => [f.v0, f.v1]).sort((a, b) => a[0] - b[0]), stops = [south, ...gaps.flat(), north];
-  for (let i = 0; i < stops.length; i += 2) way.face(TILES, [W + 0.03, stops[i], F], [W + 0.03, stops[i + 1], F], [W + 0.03, stops[i + 1], head], [W + 0.03, stops[i], head]);
-  way.face(TILES, [E - 0.03, south, F], [E - 0.03, north, F], [E - 0.03, north, head], [E - 0.03, south, head]);
-  way.face("#c9c7bf", [W, south, head], [E, south, head], [E, north, head], [W, north, head]).face("#6e6a63", [W, south, F], [E, south, F], [E, south, head], [W, south, head]);
+  for (let i = 0; i < stops.length; i += 2) way.face(TILES, [WI, stops[i], F], [WI, stops[i + 1], F], [WI, stops[i + 1], head], [WI, stops[i], head]);
+  way.face(TILES, [EI, south, F], [EI, north, F], [EI, north, head], [EI, south, head]);
+  way.face("#c9c7bf", [W, south, head], [E, south, head], [E, north, head], [W, north, head]);
+  // The hall of the station building.
+  { const [h0, h1] = [to(P.at(HALL.to))[1], south], right = middle + HALL.right - 0.1, G = HALL.floor + 0.03, over = F + 2.95;
+    way.face(LIGHT, [WI, h0 - 0.4, G], [right, h0 - 0.4, G], [right, h1, F + 0.02], [WI, h1, F + 0.02]).face("#dedad0", [WI, h0, over], [right, h0, over], [right, h1, over], [WI, h1, over]);
+    for (const [a, b] of [[[right, h0 + 0.5], [right, h1]], [[right, h1], [E, h1]], [[WI, h1], [WI, h0 + 0.5]]]) way.face("#e6ddca", [...a, F - 0.1], [...b, F - 0.1], [...b, over], [...a, over]);
+    way.face("#e6ddca", [WI, h1 - 0.02, head], [E, h1 - 0.02, head], [E, h1 - 0.02, over], [WI, h1 - 0.02, over]);
+    way.face(GROOVES, [middle - 0.2, h1 - 2.6, F + 0.05], [middle + 0.2, h1 - 2.6, F + 0.05], [middle + 0.2, h1, F + 0.05], [middle - 0.2, h1, F + 0.05]).face(GROOVES, [middle - 0.2, h1 - 3, F + 0.1], [15.6, h1 - 3, F + 0.1], [15.6, h1 - 2.6, F + 0.1], [middle - 0.2, h1 - 2.6, F + 0.1]);
+    for (const u of [9.5, 13, 16.5]) for (const v of [h1 - 1.4, h1 - 4]) way.bar(LAMP, [u - 0.6, v, over - 0.05], [u + 0.6, v, over - 0.05], 0.3, 0.06);
+    way.board({ text: "Gleise 2 4 5", size: [2.6, 0.42], paint: "#ffffff", back: BLUE }, [middle, h1 - 0.1, head + 0.28], 2.6, 0.42, -90, 0.04); }
   for (let v = south + 2; v < north; v += 4.5) way.bar(LAMP, [middle - 0.7, v, head - 0.06], [middle + 0.7, v, head - 0.06], 0.18, 0.08);
   for (const f of Object.values(flights)) for (const [v, w] of [[f.v0, 1], [f.v1, -1]]) way.wall(["#9aa0a4"], 0.0, 0.88, 0.94, [[W + 0.1, v + 0.1 * w, F], [f.top, v + 0.1 * w, topAt(0, 3)]]);
   // What covers it between the tracks: stones on a slab, at the height of the ground beside it.
-  const cover = k.shape("passage-cover", { to: 1600 });
-  for (let v = south - 0.4; v < north - 0.1; v += 2) { const w = min(v + 2, north); if (v > gaps[0][0] - 4 && v < gaps[0][1] + 2.6) continue; const [a, b] = [min(lidded(v), railAt(middle, v) - 0.36), min(lidded(w), railAt(middle, w) - 0.36)].map((h) => max(h, head + 0.25)); cover.face(["#85807a", "stones"], [W - 0.35, v, a], [E + 0.35, v, a], [E + 0.35, w, b], [W - 0.35, w, b]); }
+  const cover = k.shape("passage-cover", { to: 1600, shade: true });
+  for (let v = -24; v < north - 0.1; v += 2) { const w = min(v + 2, north); if (v > gaps[0][0] - 4 && v < gaps[0][1] + 2.6) continue; const [a, b] = [min(lidded(v), railAt(middle, v) - 0.36), min(lidded(w), railAt(middle, w) - 0.36)].map((h) => max(h, head + 0.25)); cover.face(["#85807a", "stones"], [W - 0.35, v, a], [E + 0.35, v, a], [E + 0.35, w, b], [W - 0.35, w, b]); }
   put("passage-cover", 0, 0, 0);
   for (const [name, f] of Object.entries(flights)) {
     const near = name === "5" ? 9 : 3, high = topAt(f.top, near), run = W - f.top, n = 25;
@@ -127,7 +137,7 @@ export function station(k) {
     for (const [a, b] of [[[l0, m0], [l1, m0]], [[l1, m0], [l1, m1]], [[l1, m1], [l0, m1]]]) lift.face(PANE, [...a, high], [...b, high], [...b, t], [...a, t]);
     lift.box("#a8acb0", l0 - 0.02, l0 + 0.06, m0 + 0.55, m1 - 0.55, high, high + 2.15).box("#7d8286", l0 - 0.15, l1 + 0.15, m0 - 0.15, m1 + 0.15, t, t + 0.22);
     put(`lift-${name}`, 0, 0, 0);
-    way.face("#a4a8ab", [E - 0.05, m0 + 0.6, F], [E - 0.05, m1 - 0.6, F], [E - 0.05, m1 - 0.6, F + 2.1], [E - 0.05, m0 + 0.6, F + 2.1]);
+    way.face("#a4a8ab", [EI - 0.03, m0 + 0.6, F], [EI - 0.03, m1 - 0.6, F], [EI - 0.03, m1 - 0.6, F + 2.1], [EI - 0.03, m0 + 0.6, F + 2.1]);
   }
   put("passage", 0, 0, 0);
   // The northern exit: a wall with the opening, and two walls that curve away from it as the bank gets lower.
@@ -138,9 +148,11 @@ export function station(k) {
     const b = line[i + 1], high = (j) => T - 0.1 - ((T - F - 0.7) * j) / 4;
     portal.face(["#a9a69e", "blocks"], [...a, F - 0.6], [...b, F - 0.6], [...b, high(i + 1)], [...a, high(i)]).bar("#bdbab2", [...a, high(i) + 0.05], [...b, high(i + 1) + 0.05], 0.34, 0.12);
   });
+  // The path to the car park, between the walls.
+  { const wide = [[0.4, 0.1], [2.5, 0.5], [4.8, 1.4], [6.8, 3.2], [8.2, 5.8]]; wide.slice(0, -1).forEach(([d, o], i) => { const [e, q] = wide[i + 1]; portal.face(["#97958f", "slabs"], [W - o, north + d, F + 0.02 + d * 0.012], [E + o, north + d, F + 0.02 + d * 0.012], [E + q, north + e, F + 0.02 + e * 0.012], [W - q, north + e, F + 0.02 + e * 0.012]); }); }
   portal.board({ text: "Oelde  Gleise 2 4 5", size: [3.6, 0.5], paint: "#ffffff", back: BLUE }, [middle, north + 0.5, head + 0.55], 3.6, 0.5, 90);
   put("north-exit", 0, 0, 0);
-  floors.push([[[W - 0.4, south - 0.5], [E + 0.4, south - 0.5], [E + 0.4, north], [W - 0.4, north]].map((p) => [...p, lidded(-20)])]);
+  floors.push([[[W - 0.4, -23.6], [E + 0.4, -23.6], [E + 0.4, north], [W - 0.4, north]].map((p) => [...p, lidded(-20)])]);
 
   // 4. Furniture.
   const lamp = k.shape("lamp", { to: 900, shade: true });
@@ -167,11 +179,9 @@ export function station(k) {
   for (const u of [9.4, 13]) put("bench", u, 18.4, topAt(u, 9)); for (const [u, v] of [[-8.6, -1.2], [19.6, 1.2], [-55, -7.4], [52, -7.4]]) put("bins", u, v, topAt(u, 3), 90);
   put("bins", -8, 14.6, topAt(-8, 9), 90); for (const [u, v] of [[-8.9, -2.8], [21.6, -2.6]]) put("ticket-machine", u, v, topAt(u, 3), 90); put("ticket-machine", -7.8, 17.6, topAt(-8, 9), 90);
   for (const [u, v] of [[-9.2, -4.6], [20.2, -3.8]]) put("timetable", u, v, topAt(u, 3), 90); put("timetable", 18.6, 18.6, topAt(18, 9), 90);
-  // The glass shelter on platform 5, one on platform 2/4, the white cabinet, and the shaft with a railing around it.
-  const shelter = k.shape("shelter", { to: 700, shade: true }), L = 3.3, D = 1.2;
-  for (const [x, y] of [[-L, -D], [0, -D], [L, -D], [-L, D], [0, D], [L, D]]) shelter.bar(GRAY, [x, y, 0], [x, y, 2.45], 0.09);
-  shelter.box("#eef0f0", -L - 0.2, L + 0.2, -D - 0.25, D + 0.25, 2.45, 2.62).face(PANE, [-L, D, 0.15], [L, D, 0.15], [L, D, 2.35], [-L, D, 2.35]).face(PANE, [-L, -D, 0.15], [-L, D, 0.15], [-L, D, 2.35], [-L, -D, 2.35]).face(PANE, [L, -D, 0.15], [L, D, 0.15], [L, D, 2.35], [L, -D, 2.35]).face(PANE, [-L, -D, 0.15], [-1.1, -D, 0.15], [-1.1, -D, 2.35], [-L, -D, 2.35]).face(PANE, [1.1, -D, 0.15], [L, -D, 0.15], [L, -D, 2.35], [1.1, -D, 2.35]);
-  put("shelter", -12.3, 16.7, topAt(-12, 9) + 0.02); put("bench", -13.6, 17.4, topAt(-12, 9)); put("bench", -11, 17.4, topAt(-12, 9));
+  // The white cabinet, and the shaft with a railing around it.
+  // The shelter itself is a building of its own, w1067671347.
+  put("bench", -13.6, 17.4, topAt(-12, 9)); put("bench", -11, 17.4, topAt(-12, 9));
   const box = k.shape("cabinet", { to: 500, shade: true }); box.box("#eceeec", -1.45, 1.45, -0.32, 0.32, 0.1, 1.5).box("#c9cccb", -1.5, 1.5, -0.36, 0.36, 1.5, 1.57).box(CONCRETE, -1.5, 1.5, -0.36, 0.36, -0.4, 0.1);
   put("cabinet", 26.8, 17.3, survey(...from([26.8, 17.3])));
   const shaft = k.shape("shaft", { to: 500, shade: true });
