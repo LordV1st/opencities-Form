@@ -27,7 +27,7 @@ if (process.env.OUT) {
   }, [id, poses[0], process.env.TIME]);
   await page.waitForTimeout(Number(process.env.WAIT) || 9000);
   // The clock goes on while a picture loads, so it is set again right before each one. Trains load last, so it waits for them.
-  const clock = async () => { if (process.env.CLOCK) await page.waitForFunction((t) => { window.city.buses(t); return window.city.trains(t) || !window.city.place.rails; }, Number(process.env.CLOCK), { timeout: 60_000, polling: 500 }).catch(() => console.log("The trains never came.")); };
+  const clock = async () => { if (process.env.CLOCK) await page.waitForFunction((t) => { window.city.buses(t); return window.city.trains(t) || !window.city.place.rails; }, Number(process.env.CLOCK), { timeout: 120_000, polling: 500 }).catch(() => console.log("The trains never came.")); };
   for (const [i, pose] of poses.entries()) {
     await page.evaluate((p) => window.city.setCamera(p), pose);
     await page.waitForTimeout(i ? 5000 : 3000);
