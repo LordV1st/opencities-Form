@@ -254,7 +254,7 @@ export async function waterOf({ streams, lakes, roads, pipes = new Set(), ground
     if (level > -Infinity) r.cut.slice(-4).forEach((s, i, l) => { s.level += (level - s.level) * ((i + 1) / l.length); });
     out.streams.push(r);
   }
-  say(`${out.streams.length} open stretches of streams and ditches, ${Math.round((all.length * STEP) / 1000)} km in all`);
+  say(`${out.streams.length} open stretches of streams and ditches, ${Math.round(((all.length - runs.length) * STEP) / 1000)} km in all`);
 
   // Paths over a lake: a footbridge stands over the water, and anything else is a dam.
   for (const l of out.lakes) {
