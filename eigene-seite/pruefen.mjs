@@ -522,7 +522,8 @@ if (what !== "quer") {
   // The routes: a list for cycling and one for walking, a junction that people tap on the map, a route from the list and one from the search.
   await theme("Rad und Wandern");
   await wait(3000);
-  expect(await page.locator("#page .legend li").count() === 5 && /12 Knotenpunkte/.test(await page.textContent("#page")), "The theme of the routes doesn't list the cycling routes and the junctions");
+  const { cycled, junctions } = await page.evaluate(() => { const { routes, nodes } = window.oelde.trails(); return { cycled: routes.filter((r) => r.kind !== "foot").length, junctions: nodes.length }; });
+  expect(cycled > 4 && junctions > 11 && await page.locator("#page .legend li").count() === cycled && (await page.textContent("#page")).includes(` ${junctions} Knotenpunkte`), "The theme of the routes doesn't list the cycling routes and the junctions");
   await shot("touren");
   await page.evaluate(() => { const { nodes } = window.oelde.trails(); window.oelde.setCamera({ at: nodes.find((n) => n.ref === "73").at, facing: 0, distance: 900, rise: 1, lift: 6 }); if (matchMedia("(max-width:899px)").matches) document.querySelector("#close").click(); });
   await wait(3000);
@@ -554,6 +555,14 @@ if (what !== "quer") {
       await page.waitForFunction(done, null, { timeout: 8000 }).catch(() => wrong.push(`${text} ${name}`));
     }
   }
+  // The city's border, and the button that goes up until all of it is in view.
+  await theme("Stadtgrenze");
+  await page.locator("#page button", { hasText: "Ganze Stadt" }).click();
+  await wait(8000);
+  await shot("grenze");
+  expect(await page.evaluate(() => window.oelde.border().on && window.oelde.gaze().goal.distance > 26_000), "The city's border doesn't show as a whole");
+  await press("#chips .on button + button");
+  expect(await page.evaluate(() => !window.oelde.border().on), "The city's border stays after its theme is off");
   // The A2 with made-up messages, because mostly nothing is reported so close to Oelde.
   if (await page.evaluate(() => Boolean(document.querySelector("#about-a2")))) {
     await page.route("**/live/a2", (r) => r.fulfill({ json: { at: Date.now(), now: Date.now(), next: 300, keep: 900, failed: false, data: [
