@@ -7,7 +7,7 @@ export type StreetFacts = Omit<Count, "flow" | "guess"> & { name?: string; url: 
 const WIDE = 5, STEP = 8, ABOVE = 0.35;
 /** Finds counted streets, and marks the whole stretch that a count holds for. */
 export function countedOf({ file, ground, scene }: { file: TrafficFile; ground: Ground; scene: THREE.Scene }) {
-  const find = streetFinder(file), paint = new THREE.MeshBasicMaterial({ color: "#ffd257", /* Mixed with the road among the solid things, so that vehicles come after it and keep their own color. */ transparent: false, blending: THREE.CustomBlending, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, side: THREE.DoubleSide });
+  const find = streetFinder(file), paint = new THREE.MeshBasicMaterial({ color: "#ffd257", /* Mixed with the road among the solid things, so that vehicles come after it and keep their own color. The picture itself stays solid, or the page shines through. */ transparent: false, blending: THREE.CustomBlending, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, side: THREE.DoubleSide });
   let mark: THREE.Mesh | null = null;
   /** A ribbon along all streets of a count, laid on the ground. */
   const ribbon = (count: number) => {
