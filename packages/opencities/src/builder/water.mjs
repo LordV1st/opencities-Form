@@ -143,7 +143,7 @@ function thinned(l) {
 
 /**
  * Reads the beds of streams and the shores of lakes. Everything is in meters east and north of the center, and heights count from the map's zero.
- * `streams` are chains of { name, kind, nodes, line }, `lakes` are { id, name, basin, ring, inner }, `roads` are { line, half, bridge, path, wood, rail }, `plates` are the outlines of bridges, and `tracked` says that a place has its tracks in rails.json.
+ * `streams` are chains of { name, kind, nodes, line }, `lakes` are { id, name, basin, ring, inner }, `roads` are { line, half, bridge, path, wood, rail, deck }, `plates` are the outlines of bridges, and `tracked` says that a place has its tracks in rails.json.
  * `ground.ready(box)` loads the scan around a box and `ground.at(x, y)` answers its height.
  */
 export async function waterOf({ streams, lakes, roads, plates = [], pipes = new Set(), tracked = false, ground, reach, say = () => {} }) {
@@ -290,11 +290,19 @@ export async function waterOf({ streams, lakes, roads, plates = [], pipes = new 
       const t = ((a[0] - s.at[0]) * vy - (a[1] - s.at[1]) * vx) / det, u = ((a[0] - s.at[0]) * uy - (a[1] - s.at[1]) * ux) / det, key = `${road.id} ${r.name ?? ""}`;
       if (t < 0 || t >= 1 || u < -0.05 || u > 1.05 || done.has(key)) continue;
       done.add(key);
+      // A landmark that draws this bridge says where its deck lies, and brings its own railings.
+      if (road.deck) { out.bridges.push(underDeck(road.deck, s)); continue; }
       const l = Math.hypot(vx, vy), slant = Math.max(0.35, Math.abs(det) / (l * Math.hypot(ux, uy)));
       out.bridges.push({ at: [s.at[0] + ux * t, s.at[1] + uy * t], turn: Math.atan2(vy, vx), half: road.half + (road.walk ? WALK : 0), long: [(s.tl + 0.8) / slant, (s.tr + 0.8) / slant], path: road.path, wood: road.wood, side: vx * s.n[0] + vy * s.n[1] > 0 });
     }
   });
   return out;
+}
+
+/** The ground that a landmark's own bridge keeps over a stream: from one end of its deck to the other, but never less than the water needs. */
+function underDeck({ ends: [a, b], width }, s) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy), long = l / 2;
+  return { at: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], turn: Math.atan2(dy, dx), half: width / 2, long: [Math.max(long, s.tl + 0.8), Math.max(long, s.tr + 0.8)], own: true, side: dx * s.n[0] + dy * s.n[1] > 0 };
 }
 
 /** Heights that the map's coarse ground should have next to the water. Some of its corners lie in a bed or a lake, and would pull the banks down with them. Squares that are cut finer already follow the banks, so their corners stay. Pairs of a corner's number and its height in decimeters. */
@@ -381,7 +389,7 @@ export function packed(water, hills) {
     across: hills.across, fill: back,
     streams: water.streams.map(({ name, kind, cut, ends }) => ({ ...(name && { name }), kind, ends, cuts: steps(thinned(cut.map((s) => [...s.at, s.level, s.wl, s.wr, s.tl, s.tr])), [dm, dm, cm, dm, dm, dm, dm]) })),
     lakes: water.lakes.map((l) => ({ id: l.id, ...(l.name && { name: l.name }), ...(l.basin && { basin: true }), level: Math.round(l.level * cm), ...(l.color && { color: l.color }), shore: steps(l.ring.map((p, i) => [...p, l.top[i][0] - p[0], l.top[i][1] - p[1]]), [dm, dm, dm, dm]), ...(l.inner.length && { islands: l.inner.map((r) => steps(r, [dm, dm])) }) })),
-    bridges: water.bridges.map((b) => [Math.round(b.at[0] * dm), Math.round(b.at[1] * dm), Math.round((b.turn * 180) / Math.PI), Math.round(b.half * dm), Math.round((b.side ? b.long[1] : b.long[0]) * dm), Math.round((b.side ? b.long[0] : b.long[1]) * dm), b.dam ? 3 : b.path ? (b.wood ? 2 : 1) : 0]),
+    bridges: water.bridges.map((b) => [Math.round(b.at[0] * dm), Math.round(b.at[1] * dm), Math.round((b.turn * 180) / Math.PI), Math.round(b.half * dm), Math.round((b.side ? b.long[1] : b.long[0]) * dm), Math.round((b.side ? b.long[0] : b.long[1]) * dm), b.own ? 4 : b.dam ? 3 : b.path ? (b.wood ? 2 : 1) : 0]),
   };
 }
 
@@ -423,6 +431,12 @@ function joined(pieces) {
   return rings;
 }
 
+/** The decks of small bridges that landmarks draw over streams, in meters from the map's center. */
+function decksIn(folder, [lat0, lon0]) {
+  const models = join(folder, "models"), kx = METERS * Math.cos((lat0 * Math.PI) / 180);
+  return !existsSync(models) ? [] : readdirSync(models).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(readFileSync(join(models, f), "utf8"))).filter((m) => m.deck).map(({ building, deck }) => ({ building, deck: { width: deck.width, ends: deck.ends.map(([lat, lon]) => [(lon - lon0) * kx, (lat - lat0) * METERS]) } }));
+}
+
 /** Reads the streams and lakes of a place and writes `water.json`. A lake gets its own color where `npm run ground` has made sharp photos. */
 export async function addWater(folder, say, { extract } = {}) {
   if (!extract) throw new Error("Add --extract with a downloaded map file (.osm.pbf), for example from https://download.openstreetmap.fr/extracts/");
@@ -431,6 +445,7 @@ export async function addWater(folder, say, { extract } = {}) {
   const { center, reach } = place, room = (reach + 400) / METERS, wide = room / Math.cos((center[0] * Math.PI) / 180);
   say("Reading the map...");
   const found = sortOut(readExtract(extract, [LINES, AREAS, ROADS, PLATES], [center[0] - room, center[1] - wide, center[0] + room, center[1] + wide]), center);
+  for (const { building, deck } of decksIn(folder, center)) for (const r of found.roads) if (`w${r.id}` === building) r.deck = deck;
   const ground = scanOf(center, hills.low ?? 0, say), water = await waterOf({ ...found, tracked: existsSync(join(folder, "rails.json")), ground, reach: Math.min(reach + 200, hills.half - 20), say });
   ground.done();
   const sharpest = join(cacheDir, "ground", ...place.id.split("/")), made = existsSync(sharpest) ? readdirSync(sharpest).find((n) => existsSync(join(sharpest, n, "index.json"))) : undefined;

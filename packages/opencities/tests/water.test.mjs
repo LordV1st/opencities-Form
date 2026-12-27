@@ -84,6 +84,18 @@ test("a stream runs on under a railway bridge that the map only draws as an outl
   assert.deepEqual([(await run(over)).bridges.length, (await run({ ...over, tracked: true })).bridges.length], [1, 0], "a place with its own tracks draws their bridges");
 });
 
+test("a landmark's own bridge gives the ground over a stream its size, and brings its own railings", async () => {
+  const ground = { ready: async () => {}, along: async () => {}, at: (x, y) => 20 - Math.max(0, Math.min(1.5, 3 - Math.abs(y))) }, streams = [{ name: "Test Brook", kind: 1, nodes: [1, 2], line: [[-60, 0], [60, 0]] }];
+  const run = (deck) => waterOf({ streams, lakes: [], roads: [{ id: 5, line: [[0, -40], [0, 40]], half: 2.4, bridge: true, deck }], ground, reach: 600 });
+  const found = await run({ width: 9, ends: [[1, -7], [1, 7]] }), [b] = packed({ ...found, lakes: [] }, flat).bridges;
+  assert.deepEqual(b, [10, 0, 90, 45, 70, 70, 4]);
+  assert.deepEqual(checkWater(packed({ ...found, lakes: [] }, flat), { reach: 600, across: ACROSS }), []);
+  assert.equal(packed({ ...(await run()), lakes: [] }, flat).bridges[0][6], 0, "a road without a landmark keeps its plain railings");
+  // The same bridge drawn with plain railings and without them.
+  const made = (kind) => { const f = file(); f.bridges[0][6] = kind; const w = buildWater({ file: f, land: groundOf(flat), grid: [-HALF, 16], decks: [], uniforms: {}, defines: {}, paint: () => new ShaderMaterial(), small: false, time: { value: 0 } }); for (let i = 0; i < 200 && (i === 0 || w.growing()); i++) w.follow(new Vector3(0, 40, 0)); const high = Math.max(...w.group.children.flatMap((m) => { const a = m.geometry.attributes.position; return a && !m.geometry.attributes.aWet ? Array.from({ length: a.count }, (_, i) => a.getY(i)) : []; })); w.dispose(); return high; };
+  near(made(0), 21, 0.1); near(made(4), 20, 0.1);
+});
+
 test("people stand on banks, in beds and on bridges", () => {
   const land = groundOf(flat), w = readWater(file(), land), ground = dug(land, w);
   near(ground(0, 100), 20); near(ground(0, -3), w.streams[0].cuts[25].level - 0.32, 0.1);

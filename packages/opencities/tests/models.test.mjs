@@ -38,6 +38,9 @@ test("contributed models are checked", () => {
   const road = { height: 12, width: 16, ends: [at(-50, 0), at(50, 0)] };
   assert.equal(check({ road: { ...road, along: [[...at(-50, 0), 12], [...at(50, 0), 13]] } }), "");
   assert.match(check({ road: { ...road, along: [at(-50, 0), at(50, 0)] } }), /along/);
+  assert.equal(check({ deck: { width: 8.7, ends: [at(-4, 0), at(4, 0)] } }), "");
+  assert.match(check({ deck: { width: 8.7, ends: [at(-4, 0)] } }), /deck/);
+  assert.match(check({ deck: { width: 80, ends: [at(-4, 0), at(4, 0)] } }), /deck/);
   assert.match(check({ script: "x" }), /isn't a field/);
 });
 

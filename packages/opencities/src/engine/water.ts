@@ -154,7 +154,7 @@ function closeBridge(out: Shape, land: Ground, b: Bridge) {
 }
 /** What stands under a bridge goes into `under`, which shows only in the opening, and its rails into `over`. */
 function build(under: Shape, over: Shape, land: Ground, b: Bridge, low: number) {
-  const wood = b.kind === 2, own = wood ? WOOD : CONCRETE, thick = b.kind ? 0.28 : 0.6, long = b.back + b.ahead;
+  const wood = b.kind === 2, own = wood ? WOOD : CONCRETE, landmark = b.kind === 4, thick = b.kind && !landmark ? 0.28 : 0.6, long = b.back + b.ahead;
   if (b.kind === 3) {
     // A dam goes down to the bed.
     for (const side of [-b.half, b.half]) { const l = lineOf(b, land, side, 3); for (let i = 1; i < l.length; i++) beam(under, l[i - 1], l[i], 0.02, Math.min(-0.2, low - l[i].y - 1), -0.01, [0.38, 0.34, 0.26]); }
@@ -164,10 +164,11 @@ function build(under: Shape, over: Shape, land: Ground, b: Bridge, low: number) 
     const l = lineOf(b, land, side, 2);
     for (let i = 1; i < l.length; i++) {
       beam(under, l[i - 1], l[i], 0.06, -thick, -0.01, own);
+      if (landmark) continue;
       beam(over, l[i - 1], l[i], 0.09, -0.02, 0.07, own);
       for (const y of b.kind ? [0.5, 1] : [0.55, 1]) beam(over, l[i - 1], l[i], wood ? 0.05 : 0.025, y - (wood ? 0.09 : 0.05), y, wood ? WOOD : STEEL);
     }
-    for (const p of l) beam(over, p.clone().add(new THREE.Vector3(-b.ux * 0.04, 0, -b.uz * 0.04)), p.clone().add(new THREE.Vector3(b.ux * 0.04, 0, b.uz * 0.04)), 0.04, 0, 1.02, wood ? WOOD : STEEL);
+    if (!landmark) for (const p of l) beam(over, p.clone().add(new THREE.Vector3(-b.ux * 0.04, 0, -b.uz * 0.04)), p.clone().add(new THREE.Vector3(b.ux * 0.04, 0, b.uz * 0.04)), 0.04, 0, 1.02, wood ? WOOD : STEEL);
     // Posts in the water carry a long footbridge.
     if (long > 9) lineOf(b, land, side * 0.8, 4.5).slice(1, -1).forEach((p) => beam(under, p.clone().add(new THREE.Vector3(-b.ux * 0.1, 0, -b.uz * 0.1)), p.clone().add(new THREE.Vector3(b.ux * 0.1, 0, b.uz * 0.1)), 0.1, low - p.y - 1, -0.1, own));
   }
