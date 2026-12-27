@@ -5,7 +5,7 @@
 //   node eigene-seite/pruefen.mjs computer
 //   node eigene-seite/pruefen.mjs standort  a phone that says where it is and which way it points
 //   node eigene-seite/pruefen.mjs wetter    the map in made-up weather: gray, half cloudy, clear, rain, snow, fog and without an answer.
-//                                           Names behind it take only those, such as regen,nebel. GERAET=handy does it on a phone, and
+//                                           Names behind it take only those, such as regen,nebel, and jetzt as the last one takes the real weather. GERAET=handy does it on a phone, and
 //                                           BLICK=51.8,8.1,0,900,0.2,20 looks from there
 //   node eigene-seite/pruefen.mjs baeume [folder]   only takes the same pictures of trees every time and counts what is drawn, to
 //                                           compare two versions. The folder is a finished page, if not the newest one
@@ -46,7 +46,7 @@ const press = (id) => page.evaluate((s) => document.querySelector(s).click(), id
 // The weather is the same in every run, so that pictures can be compared. Those that are only pictures have none.
 const AIR = { at: Date.now() - 900_000, temperature: 7.4, humidity: 78, clouds: 40, sight: 24000, fall: 0, kind: "dry", wind: 14, gusts: 25, direction: 230, from: { temperature: { name: "Ennigerloh-Ostenfelde", far: 6 }, fall: { name: "Ennigerloh-Ostenfelde", far: 6 }, wind: { name: "Gütersloh", far: 16 }, clouds: { name: "Werl", far: 33 } } };
 let air = ["baeume", "zoom", "tempo", "vorschau", "blick"].includes(what) ? null : AIR;
-await page.route("**/live/wetter", (r) => (air ? r.fulfill({ json: { at: Date.now(), now: Date.now(), next: what === "wetter" ? 1 : 600, keep: 2700, failed: false, data: air } }) : r.fulfill({ status: 200, json: { at: Date.now() - 9e6, now: Date.now(), next: 1, keep: 2700, failed: true, data: AIR } })));
+await page.route("**/live/wetter", (r) => (air === "jetzt" ? r.continue() : air ? r.fulfill({ json: { at: Date.now(), now: Date.now(), next: what === "wetter" ? 1 : 600, keep: 2700, failed: false, data: air } }) : r.fulfill({ status: 200, json: { at: Date.now() - 9e6, now: Date.now(), next: 1, keep: 2700, failed: true, data: AIR } })));
 
 if (what === "wetter") {
   const KINDS = {
@@ -54,14 +54,15 @@ if (what === "wetter") {
     niesel: { clouds: 100, fall: 0.3, kind: "rain", sight: 6000 }, schnee: { clouds: 100, fall: 1.5, kind: "snow", sight: 2500, temperature: -1.2, wind: 18, gusts: 30 }, nebel: { clouds: 100, sight: 300, kind: "fog", wind: 3, gusts: 6 }, ausfall: null,
   };
   const only = process.argv[3]?.split(",") ?? Object.keys(KINDS), words = () => page.textContent("#weather span");
-  air = KINDS[only[0]] && { ...AIR, ...KINDS[only[0]] };
+  air = only[0] === "jetzt" ? "jetzt" : KINDS[only[0]] && { ...AIR, ...KINDS[only[0]] };
   await page.goto(`${home}/#blick=${process.env.BLICK ?? "51.8262,8.1437,30,420,0.12,30"}`);
   await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
   await wait(15_000);
   for (const kind of only) {
     air = KINDS[kind] && { ...AIR, ...KINDS[kind], at: AIR.at - 60_000 * only.indexOf(kind) };
-    const title = air && `Wetter um ${new Date(air.at).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" })} Uhr`;
-    await page.waitForFunction((t) => (t ? document.querySelector("#sky h2").textContent === t : document.querySelector("#weather").disabled), title, { timeout: 60_000 }).catch(() => wrong.push(`${kind}: the page still shows ${title} differently`));
+    if (kind === "jetzt") air = kind;
+    const title = air && air !== kind && `Wetter um ${new Date(air.at).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" })} Uhr`;
+    await page.waitForFunction((t) => (t ? document.querySelector("#sky h2").textContent === t : t === false ? document.querySelector("#weather").getAttribute("aria-label") : document.querySelector("#weather").disabled), title, { timeout: 60_000 }).catch(() => wrong.push(`${kind}: the page still shows ${title} differently`));
     console.log(`${kind}: ${await words()}`);
     await wait(5000);
     for (const time of process.env.ZEIT?.split(",") ?? ["afternoon"]) {
