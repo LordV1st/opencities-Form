@@ -14,8 +14,8 @@ import { SCAN, scanTile } from "./water.mjs";
 const SMOOTH = 0.9;
 /** What a number of 1 stands for, in centimeters, and how much of it a height has to be off before it is written. */
 const UNIT = 10, WORTH = 0.8;
-/** How far the ground may be off, in meters, and how many squares around a street or a house that holds for. Beyond the last one nobody comes close, such as past the edge of the map, so only large shapes count. */
-const ROOM = [[0.14, 2], [0.24, 40], [1, Infinity]];
+/** How far the ground may be off, in meters, and how many squares around a street or a house that holds for. Farther out only larger shapes show, and the file has to stay small, because the map waits for it. */
+const ROOM = [[0.18, 1], [0.35, 6], [0.7, Infinity]];
 /** How far past the top of a bank the scan still shows the bank, in meters. */
 const PAST = 1;
 

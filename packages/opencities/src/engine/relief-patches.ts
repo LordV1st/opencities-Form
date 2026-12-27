@@ -13,7 +13,7 @@ type Box = [x0: number, z0: number, x1: number, z1: number];
 /**
  * The shape of one patch. The `full` one has every height, and the plain one only the corners of the ground's own squares. Both have every height along the patch's border, so no gap opens where they meet.
  */
-export function patchShaper({ half, across, cuts, at }: Relief) {
+export function patchShaper({ half, across, up, cuts, at }: Relief) {
   const small = (2 * half) / (across - 1) / PARTS, last = (across - 1) * PARTS;
   // One list for all patches. `seen` holds the number of the corner at each spot.
   const seen = new Int32Array((SIDE + 1) ** 2), position = new Float32Array(seen.length * 3), normal = new Float32Array(position.length), index = new Uint32Array(SIDE * SIDE * 6);
@@ -29,8 +29,14 @@ export function patchShaper({ half, across, cuts, at }: Relief) {
       // Light comes from the slope to both sides, over the smallest square that touches the corner.
       let s = PARTS;
       if (full || !p || !q || p === right || q === bottom) { const i = P >> DEEPEST, j = Q >> DEEPEST, w = P % PARTS ? i : i - 1, n = Q % PARTS ? j : j - 1; s >>= Math.max(deep(i, j), deep(w, j), deep(i, n), deep(w, n)); }
-      const x = at(Math.max(0, P - s), Q) - at(Math.min(last, P + s), Q), z = at(P, Math.max(0, Q - s)) - at(P, Math.min(last, Q + s)), y = 2 * s * small, long = Math.sqrt(x * x + y * y + z * z);
-      position[k] = P * small - half; position[k + 1] = at(P, Q); position[k + 2] = Q * small - half;
+      let x: number, z: number, high: number;
+      // Most corners are those of the ground's own squares, and need no looking up.
+      if (s === PARTS && !(P % PARTS || Q % PARTS)) {
+        const c = P >> DEEPEST, r = Q >> DEEPEST, n = r * across + c;
+        high = up[n]; x = up[c ? n - 1 : n] - up[c < across - 1 ? n + 1 : n]; z = up[r ? n - across : n] - up[r < across - 1 ? n + across : n];
+      } else { high = at(P, Q); x = at(Math.max(0, P - s), Q) - at(Math.min(last, P + s), Q); z = at(P, Math.max(0, Q - s)) - at(P, Math.min(last, Q + s)); }
+      const y = 2 * s * small, long = Math.sqrt(x * x + y * y + z * z);
+      position[k] = P * small - half; position[k + 1] = high; position[k + 2] = Q * small - half;
       normal[k] = x / long; normal[k + 1] = y / long; normal[k + 2] = z / long;
       return (seen[place] = corners++);
     };
@@ -46,6 +52,11 @@ export function patchShaper({ half, across, cuts, at }: Relief) {
       // On the border of a patch both squares count, whatever is drawn beyond it.
       const edge = (border: boolean, beside: number) => (border ? PARTS >> Math.max(own, beside) : full ? Math.min(w, PARTS >> beside) : w);
       const west = edge(i === x0, deep(i - 1, j)), north = edge(j === z0, deep(i, j - 1)), east = edge(i + 1 === x1, deep(i + 1, j)), south = edge(j + 1 === z1, deep(i, j + 1));
+      if (w === PARTS && Math.min(west, north, east, south) === PARTS) {
+        const one = corner(p0 + PARTS, q0), other = corner(p0, q0 + PARTS);
+        triangle(corner(p0, q0), other, one); triangle(corner(p0 + PARTS, q0 + PARTS), one, other);
+        continue;
+      }
       for (let b = 0; b < PARTS; b += w) for (let a = 0; a < PARTS; a += w) {
         const p = p0 + a, q = q0 + b;
         wedge(p, q, w, b ? w : north, a ? w : west);
