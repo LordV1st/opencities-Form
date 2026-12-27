@@ -3,6 +3,8 @@
 //   node eigene-seite/pruefen.mjs handy     a phone
 //   node eigene-seite/pruefen.mjs quer      a phone held sideways
 //   node eigene-seite/pruefen.mjs computer
+//   node eigene-seite/pruefen.mjs baeume [folder]   only takes the same pictures of trees every time and counts what is drawn, to
+//                                           compare two versions. The folder is a finished page, if not the newest one
 //   node eigene-seite/pruefen.mjs vorschau  only takes the picture that waits behind the map and stands on shared links
 // Pictures land in .cache/eigene-seite/bilder. Without a graphics card, each run takes some minutes.
 import { mkdirSync } from "node:fs";
@@ -13,12 +15,12 @@ import { serve } from "./zeigen.mjs";
 
 const { chromium } = (() => { const need = createRequire(import.meta.url); try { return need("playwright"); } catch { return need("playwright-core"); } })();
 const root = join(dirname(fileURLToPath(import.meta.url)), ".."), pictures = join(root, ".cache/eigene-seite/bilder"), what = process.argv[2] ?? "handy";
-const PORTS = { handy: 4111, quer: 4112, computer: 4113, vorschau: 4114 }, port = PORTS[what], home = `http://localhost:${port}`;
-const SCREENS = { handy: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } } };
+const PORTS = { handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, baeume: 4115 + (process.pid % 200) }, port = PORTS[what], home = `http://localhost:${port}`;
+const SCREENS = { handy: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } } };
 mkdirSync(pictures, { recursive: true });
-const server = await serve(join(root, ".cache/eigene-seite/oelde"), port), wrong = [];
+const server = await serve(join(root, ".cache/eigene-seite", what === "baeume" && process.argv[3] ? process.argv[3] : "oelde"), port), wrong = [];
 const browser = await chromium.launch({ ...(process.env.CHANNEL && { channel: process.env.CHANNEL }), args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
-const context = await browser.newContext({ ...SCREENS[what], deviceScaleFactor: 1, locale: "de-DE", timezoneId: "Europe/Berlin" }), page = await context.newPage();
+const context = await browser.newContext({ ...SCREENS[what], deviceScaleFactor: what === "baeume" ? Number(process.env.SCHARF ?? 1) : 1, locale: "de-DE", timezoneId: "Europe/Berlin" }), page = await context.newPage();
 let loaded = 0;
 page.on("request", (r) => { if (!/^(blob|data):/.test(r.url()) && !r.url().startsWith(home)) wrong.push(`asks another site: ${r.url()}`); });
 page.on("response", (r) => { loaded += Number(r.headers()["content-length"] ?? 0); if (r.status() >= 400 && !r.url().endsWith("/gibt-es-nicht")) wrong.push(`${r.status()}: ${r.url()}`); });
@@ -36,6 +38,32 @@ if (what === "vorschau") {
   mkdirSync(join(root, "eigene-seite/bilder"), { recursive: true });
   await page.screenshot({ path: join(root, "eigene-seite/bilder/vorschau.jpg"), type: "jpeg", quality: 88, timeout: 120_000 });
   process.exit(0);
+}
+
+if (what === "baeume") {
+  // Latitude, longitude, compass direction, meters away, how far the view looks down, and meters above the ground.
+  const VIEWS = { park: [51.8188, 8.1424, 125, 60, 0.25, 8], siedlung: [51.8225, 8.1535, 40, 160, 0.45, 6], innenstadt: [51.8255, 8.1435, 62, 270, 0.2, 40], burg: [51.8011, 8.2028, 150, 110, 0.28, 20], wald: [51.7985, 8.209, 200, 420, 0.5, 20], weit: [51.822, 8.15, 20, 2200, 0.6, 20], oben: [51.8188, 8.1424, 0, 260, 1.4, 5], nah: [51.8184, 8.1418, 200, 45, 0.12, 6], abend: [51.8188, 8.1424, 125, 60, 0.25, 8], nacht: [51.8188, 8.1424, 125, 60, 0.25, 8] };
+  const only = process.argv[4]?.split(","), name = process.argv[3] ?? "oelde";
+  await page.addInitScript(() => {
+    const m = (window.drawn = { triangles: 0, calls: 0 }), GL = WebGL2RenderingContext.prototype;
+    for (const [call, at, many] of [["drawElements", 1], ["drawArrays", 2], ["drawElementsInstanced", 1, 4], ["drawArraysInstanced", 2, 3]]) { const old = GL[call]; GL[call] = function (...a) { m.calls++; m.triangles += (a[at] * (many ? a[many] : 1)) / 3; return old.apply(this, a); }; }
+  });
+  for (const [view, camera] of Object.entries(VIEWS)) {
+    if (only && !only.includes(view)) continue;
+    if (page.url() === "about:blank") {
+      await page.goto(`${home}/#blick=${camera.join(",")}`);
+      await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
+      await page.evaluate(() => { for (const id of ["bar", "find", "tools", "low"]) document.getElementById(id).hidden = true; });
+    }
+    await page.evaluate(([lat, lon, facing, distance, rise, lift]) => window.oelde.setCamera({ at: [lat, lon], facing, distance, rise, lift }), camera);
+    await page.evaluate((time) => window.oelde.time(time), { abend: "sunset", nacht: "night" }[view] ?? "afternoon");
+    await wait(9000);
+    const count = await page.evaluate(async () => { const m = window.drawn; m.triangles = m.calls = 0; let n = 0; const t = performance.now(); do { window.oelde.zoom(1); await new Promise(requestAnimationFrame); n++; } while (n < 4 && performance.now() - t < 8000); return { triangles: m.triangles / n, calls: m.calls / n, close: window.oelde.treeStatus?.()?.close }; });
+    console.log(`${view}: ${(count.triangles / 1e6).toFixed(2)} million triangles in ${Math.round(count.calls)} calls${count.close === undefined ? "" : `, ${count.close} trees with leaves`}`);
+    await page.screenshot({ path: join(pictures, `baeume-${view}-${name}.png`), timeout: 120_000 });
+  }
+  console.log([...new Set(wrong)].join("\n") || "Nothing wrong.");
+  process.exit(wrong.length ? 1 : 0);
 }
 
 // The other pages, and nothing wider than the screen.

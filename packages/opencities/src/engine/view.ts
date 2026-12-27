@@ -1181,6 +1181,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     sceneryStatus: () => extras.scenery ? city.sceneryStatus() : null,
     /** How many tiles of the sharp ground are there, from the finest level on, and how many are still on their way. Null where a place has none. */
     groundStatus: () => city.groundStatus(),
+    /** How many trees are drawn with all their leaves, near the camera. Null until the trees have come. */
+    treeStatus: () => city.treeStatus(),
     terrainStatus: city.terrainStatus,
     retryTiles() {
       streetFailed = false;

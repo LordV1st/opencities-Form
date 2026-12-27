@@ -4,7 +4,7 @@ import type { Ground } from "./hills.ts";
 import { sceneryStream, type Scenery } from "./scenery.ts";
 import { sharpGround, type SharpGround } from "./sharp-ground.ts";
 import { treeVariation } from "./scenery-format.mjs";
-import { treeFragment, treeShadowVertex, treeVertex } from "./shaders.ts";
+import type { treeKit } from "./trees.ts";
 export type { Scenery } from "./scenery.ts";
 
 /** Where a place's photos and trees are, and half the width of each photo in meters. Null means the place has no photos. */
@@ -17,7 +17,6 @@ const CELL = 800;
 
 type Band = "near" | "mid" | "far";
 type Uniforms = Record<string, THREE.IUniform>;
-type Cell = { middle: THREE.Vector3; near: THREE.Mesh; far: THREE.Mesh; shadow: THREE.Mesh; /** How much of a simple tree is leaves. */ crown: number };
 
 /** A ball pushed in and out, so a crown isn't round. */
 function lump(detail: number, seed: number) {
@@ -83,14 +82,14 @@ const UNPACKS = () => {
   return typeof createImageBitmap === "function" && safari >= 17 && firefox >= 98;
 };
 
-export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, first, scenery, sharp: finer, town = 1 }: Extras & { town?: number }, scene: THREE.Scene, blocks: () => THREE.BufferGeometry[], light: Uniforms, ground: Ground, hilly: boolean, shadowOf: (vertexShader: string, geometry: THREE.BufferGeometry) => THREE.Mesh) {
+export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, first, scenery, sharp: finer, town = 1 }: Extras & { town?: number }, scene: THREE.Scene, blocks: () => THREE.BufferGeometry[], light: Uniforms, ground: Ground, hilly: boolean, shadowOf: Parameters<typeof treeKit>[0]["shadowOf"], scale: THREE.IUniform<number>) {
   const blank = new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1);
   blank.needsUpdate = true;
   const small = matchMedia("(pointer: coarse)").matches || innerWidth < 700;
   const ready = { value: 0 }, shaded = { value: 0 }, trees = { value: 0 };
   const uniforms: Uniforms = { uPhotoNear: { value: blank }, uPhotoMid: { value: blank }, uPhotoFar: { value: blank }, uPhoto: ready, uTown: { value: town }, uWidth: { value: new THREE.Vector3(...(photos ?? [1, 2, 3])) }, uNearAt: { value: new THREE.Vector2(...(spots?.near ?? [0, 0])) }, uMidAt: { value: new THREE.Vector2(...(spots?.mid ?? [0, 0])) }, uSunMap: { value: blank }, uSunView: { value: new THREE.Matrix4() }, uShaded: shaded, ...(hilly && { uWideMap: { value: blank }, uWideView: { value: new THREE.Matrix4() } }) };
   const defines: Record<string, number> = hilly ? { PHOTO: 1, HILLS: 1 } : { PHOTO: 1 };
-  const owned: { dispose: () => void }[] = [blank], cells = new Set<Cell>();
+  const owned: { dispose: () => void }[] = [blank];
   let loaded = false, grown = false, gone = false, planted: Int16Array | null = null;
 
   const maps = new Map<string, THREE.WebGLRenderTarget>();
@@ -138,9 +137,16 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, f
     if (hilly) castShadows(drawer, WIDE, "uWideMap", "uWideView");
   };
 
-  let brush: { shapes: THREE.BufferGeometry[]; crown: number; material: THREE.ShaderMaterial } | undefined;
+  /** The shapes and pictures of trees. They come after the city, because nobody waits for a tree. */
+  let kit: Awaited<ReturnType<typeof treeKit>> | null = null;
+  const grove = async (renderer: THREE.WebGLRenderer) => {
+    const made = await (await import("./trees.ts")).treeKit({ scene, light, uniforms, defines, grown: trees, conifers, small, scale, shadowOf });
+    if (gone) return made.dispose();
+    made.snap(renderer);
+    kit = made;
+  };
   const plant = (list: Int16Array) => {
-    const groups = new Map<string, number[]>(), own: Cell[] = [];
+    const groups = new Map<string, number[]>(), own: (() => void)[] = [];
     for (let i = 0; i < list.length; i += 3) {
       const x = list[i] / 2, z = -list[i + 1] / 2;
       if (!scenery && small && focus.every(([a, b]) => Math.hypot(x - a, z - b) > 4500)) continue;
@@ -149,47 +155,11 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, f
       const variation = scenery ? treeVariation(list[i], list[i + 1]) : (i * 0.137) % 1;
       groups.get(key)!.push(x, z, list[i + 2] / 10, variation);
     }
-    if (!brush) {
-      const shapes = [treeGeometry(true, conifers), treeGeometry(false, conifers)];
-      brush = { shapes, crown: leavesOf(shapes[1]), material: new THREE.ShaderMaterial({ defines, vertexShader: treeVertex, fragmentShader: treeFragment, uniforms: { ...light, ...uniforms, uGrown: trees } }) };
-      owned.push(brush.material, ...brush.shapes);
-    }
-    const { shapes, crown, material } = brush;
     for (const [key, numbers] of groups) {
-      const [cx, cz] = key.split(",").map((n) => (Number(n) + 0.5) * CELL), spots = new THREE.InstancedBufferAttribute(new Float32Array(numbers), 4);
-      const under = new Float32Array((numbers.length / 4) * 3), middle = ground(cx, cz);
-      for (let i = 0; i < numbers.length / 4; i++) {
-        const [x, z] = [numbers[i * 4], numbers[i * 4 + 1]];
-        if (hilly) under.set([ground(x, z), (ground(x + 8, z) - ground(x - 8, z)) / 16, (ground(x, z + 8) - ground(x, z - 8)) / 16], i * 3);
-      }
-      const feet = new THREE.InstancedBufferAttribute(under, 3);
-      const [near, far] = shapes.map((shape) => {
-        const g = new THREE.InstancedBufferGeometry();
-        for (const name of ["position", "normal", "aLeaf"]) g.setAttribute(name, scenery ? shape.attributes[name].clone() : shape.attributes[name]);
-        g.setAttribute("aTree", spots);
-        g.setAttribute("aGround", feet);
-        g.instanceCount = numbers.length / 4;
-        g.boundingSphere = new THREE.Sphere(new THREE.Vector3(cx, middle + 10, cz), CELL * (hilly ? 0.85 : 0.75));
-        const m = new THREE.Mesh(g, material);
-        m.renderOrder = 11;
-        scene.add(m);
-        return m;
-      });
-      far.geometry.setDrawRange(0, crown);
-      const shadow = shadowOf(treeShadowVertex, far.geometry);
-      const cell = { middle: new THREE.Vector3(cx, middle + 10, cz), near, far, shadow, crown };
-      own.push(cell);
-      cells.add(cell);
+      const [cx, cz] = key.split(",").map((n) => (Number(n) + 0.5) * CELL);
+      own.push(kit!.plant({ numbers, cx, cz }, CELL, CELL * (hilly ? 0.85 : 0.75), ground(cx, cz) + 10, (x, z) => hilly ? [ground(x, z), (ground(x + 8, z) - ground(x - 8, z)) / 16, (ground(x, z + 8) - ground(x, z - 8)) / 16] : [0, 0, 0]));
     }
-    return () => {
-      for (const c of own) {
-        cells.delete(c);
-        scene.remove(c.near, c.far, c.shadow);
-        c.near.geometry.dispose();
-        c.far.geometry.dispose();
-        for (const material of [c.shadow.material].flat()) material.dispose();
-      }
-    };
+    return () => own.forEach((remove) => remove());
   };
 
   const photoNames = ["uPhotoNear", "uPhotoMid", "uPhotoFar"];
@@ -221,11 +191,11 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, f
     load(renderer: THREE.WebGLRenderer, done: () => void) {
       drawer = renderer;
       shade();
-      if (streaming) { streaming.start(done); return; }
+      if (streaming) { void grove(renderer).then(() => { if (!gone) streaming.start(done); }, () => {}); return; }
       const forest = fetch(`${base}/trees.bin`).then((r) => { if (!r.ok) throw new Error(`Trees: ${r.status}`); return r.arrayBuffer(); });
       const grow = (list: ArrayBuffer) => { if (gone) return; plant((planted = new Int16Array(list))); grown = true; done(); };
       // Without these the plain city stays.
-      forest.then(grow).catch(() => {});
+      Promise.all([forest, grove(renderer)]).then(([list]) => grow(list)).catch(() => {});
       if (!photos) return;
       // Small photos show within moments, and turn sharp when the full ones arrive.
       const seen = () => { if (gone) return; loaded = true; done(); };
@@ -234,8 +204,9 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, f
       const wide = (names?: Band[]) => Promise.all(photosFrom(renderer, false, names)).then(seen, () => {});
       if (closer) void closer.start(renderer, done).then(() => wide(["far"]), () => wide()); else void wide();
     },
-    /** Gets the photos again after the graphics chip lost them. */
+    /** Gets the photos and the pictures of trees again after the graphics chip lost them. */
     again(renderer: THREE.WebGLRenderer, done: () => void) {
+      kit?.snap(renderer);
       if (streaming) { streaming.restore(); done(); }
       else if (loaded) { closer?.restore(); void Promise.all(photosFrom(renderer, false, closer ? ["far"] : undefined)).then(done, () => {}); }
     },
@@ -243,21 +214,18 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, f
       if (photos && loaded) ready.value += (1 - ready.value) * step;
       if (grown) trees.value += (1 - trees.value) * step;
     },
-    /** `worn` is for a headset, which draws everything twice: trees turn simple closer by, because they are most of what a street draws. */
+    /** How many trees are drawn with all their leaves. */
+    treeStatus: () => kit?.status() ?? null,
+    /** `worn` is for a headset, which draws everything twice, so fewer trees get real leaves there. */
     follow(eye: THREE.Vector3, target = eye, distance = 0, worn = 0) {
-      const [full, most, shade] = worn ? [180, worn * 0.6, 450] : small ? [700, 3000, 1500] : [1300, 5200, 3000];
+      const [most, shade] = worn ? [worn * 0.6, 450] : small ? [3000, 1500] : [5200, 3000];
       streaming?.follow(eye, target, distance);
       closer?.follow(eye, target, Math.max(distance, eye.distanceTo(target)));
-      for (const c of cells) {
-        const away = eye.distanceTo(c.middle), close = away < full;
-        c.far.geometry.setDrawRange(0, worn ? Infinity : c.crown);
-        c.near.visible = close;
-        c.far.visible = !close && away < most;
-        c.shadow.visible = away < shade;
-      }
+      kit?.follow(eye, most, shade, worn > 0);
     },
     dispose() {
       gone = true;
+      kit?.dispose();
       streaming?.dispose();
       closer?.dispose();
       for (const o of owned) o.dispose();
