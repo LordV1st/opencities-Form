@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { Ground } from "./hills.ts";
 import { railFragment, railVertex, trainFragment, trainVertex, wireFragment, wireVertex } from "./rail-shaders.ts";
-import { buildThings, soften, type Things } from "./rail-parts.ts";
+import { buildThings, pacer, soften, type Things } from "./rail-parts.ts";
 import { secondsIn, shownAt } from "./bus-times.ts";
 import { timeline, type Way } from "./timetable.ts";
 
@@ -208,12 +208,12 @@ export async function buildRails(data: Rails, ground: Ground, skin: Skin, rest: 
   if (list.length) group.add(posts);
   await rest();
 
-  const beside = data.things ? buildThings(data, skin) : null;
+  const beside = data.things ? await buildThings(data, skin, rest) : null, pause = pacer(rest);
   if (beside) { group.add(beside.group); disposable.push(beside); await rest(); }
   const floors = (data.floors ?? []).map((rings) => rings.map((r) => lineOf(r))), holds = (ring: Point[], x: number, z: number) => { let is = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const a = ring[i], b = ring[j]; if (a.z > z !== b.z > z && x < ((b.x - a.x) * (z - a.z)) / (b.z - a.z) + a.x) is = !is; } return is; };
   // The beds of the tracks, by squares of 20 m, so people walk on the stones and not through them.
   const CELL = 20, beds = new Map<string, [Point, Point][]>();
-  for (const track of data.tracks) if (track[0] !== 3) { const line = lineOf(track, 1); for (let i = 0; i + 1 < line.length; i++) { const [a, b] = [line[i], line[i + 1]]; for (let c = Math.floor((Math.min(a.x, b.x) - HALF) / CELL); c <= Math.floor((Math.max(a.x, b.x) + HALF) / CELL); c++) for (let r = Math.floor((Math.min(a.z, b.z) - HALF) / CELL); r <= Math.floor((Math.max(a.z, b.z) + HALF) / CELL); r++) { const key = `${c},${r}`, list = beds.get(key); if (list) list.push([a, b]); else beds.set(key, [[a, b]]); } } }
+  for (const track of data.tracks) if (track[0] !== 3) { await pause(); const line = lineOf(track, 1); for (let i = 0; i + 1 < line.length; i++) { const [a, b] = [line[i], line[i + 1]]; for (let c = Math.floor((Math.min(a.x, b.x) - HALF) / CELL); c <= Math.floor((Math.max(a.x, b.x) + HALF) / CELL); c++) for (let r = Math.floor((Math.min(a.z, b.z) - HALF) / CELL); r <= Math.floor((Math.max(a.z, b.z) + HALF) / CELL); r++) { const key = `${c},${r}`, list = beds.get(key); if (list) list.push([a, b]); else beds.set(key, [[a, b]]); } } }
   const spans = floors.map(([ring]) => [Math.min(...ring.map((p) => p.x)), Math.min(...ring.map((p) => p.z)), Math.max(...ring.map((p) => p.x)), Math.max(...ring.map((p) => p.z))]);
 
   // Trains. All cars of one kind are drawn together.
@@ -228,6 +228,7 @@ export async function buildRails(data: Rails, ground: Ground, skin: Skin, rest: 
   }
   const meshes: Record<string, THREE.InstancedMesh> = {}, LOOKS = { coach: 0, loco: 1, wagon: 2 };
   for (const [kind, n] of Object.entries(many)) {
+    await pause();
     const car = data.cars[kind], shape = carShape(car);
     const paint = new THREE.ShaderMaterial({ defines: skin.defines, vertexShader: trainVertex, fragmentShader: trainFragment, uniforms: { ...skin.uniforms, uPaints: { value: [...car.paint, car.low ?? car.paint[2], car.front ?? car.paint[0], car.doors ?? car.paint[1]].map((c) => new THREE.Color(c)) }, uCar: { value: new THREE.Vector4(car.long / 2, car.nose ?? 0, LOOKS[car.look ?? "coach"], (car.decks === 2 ? 4 : 0) + (car.low ? 1 : 0) + (car.front ? 2 : 0)) } }, side: THREE.DoubleSide });
     const mesh = new THREE.InstancedMesh(shape, paint, n);

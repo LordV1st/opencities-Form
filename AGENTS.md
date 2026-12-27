@@ -256,6 +256,7 @@ A place with a `rails.json` has tracks with their beds, slopes, bridges, wires a
 - Trains stop at their stations and slow down for them. The timetable repeats every `period` seconds, and the script picks starting times at which no two trains meet on one track.
 - `trains()` on the running city lists the trains and where they are. `trains(90)` sets the timetable to its 90th second, so a film can show the same trains in every take.
 - **More than tracks:** `places/de/oelde` also draws masts with their wires, signals, bridges, platforms, roofs, stairs and signs. They are `shapes` made of a few kinds of parts, and `things` says where each stands. `engine/rail-parts.ts` describes the form, and `site/scripts/art/rail-kit.mjs` writes it. `floors` says where people can walk, and a track of kind 3 is rusty and unused.
+- **Trains up close:** a car can name `shapes` in `near`, which are drawn instead of its plain form within about 400 meters, with every window, seat and wheel. `leaves` are its doors, and they slide open while the train stands at a stop. The third number of a stop says on which side: 1 for the left and -1 for the right. `site/scripts/art/oelde-wagons.mjs` draws the two trains of Oelde and has ready parts for others, such as bogies, bows, windows and round fronts.
 - **Trains by the clock:** with a `timeZone` and a `period` of 86400, trips start at real times of the day, as in Oelde. `service` says from when to when trains run, so that people who come at night see some too.
 
 ## Add a business

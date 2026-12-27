@@ -143,17 +143,24 @@ function wordsOf(words: Word[]) {
 /** What is wide enough to cast a shadow. One dot of the shadows is about half a meter wide, so thin bars would only leave specks, and a railing or a net would cast the shadow of a wall. */
 const castsOf = (parts: Part[], paints: string[]) => parts.filter(([which, kind, ...cm]) => !/ (railing|mesh)$/.test(paints[which] ?? "") && kind !== 6 && !(kind === 0 && Math.max(cm[6], cm[7]) < 20) && !(kind === 3 && Math.max(cm[6], cm[7]) < 10));
 type Skin = { defines: Record<string, number>; uniforms: Record<string, THREE.IUniform> };
+/** Lets the page answer after every 12 ms of work, through `rest`. */
+export function pacer(rest: () => Promise<void>) {
+  let since = performance.now();
+  return async () => { if (performance.now() - since > 12) { await rest(); since = performance.now(); } };
+}
 /** Puts every thing where it stands. Those far from each other are drawn apart, so only what is near costs anything. */
-export function buildThings({ paints = [], shapes = {}, things = {}, words = [] }: Things, skin: Skin) {
+export async function buildThings({ paints = [], shapes = {}, things = {}, words = [] }: Things, skin: Skin, rest: () => Promise<void>) {
+  const pause = pacer(rest);
   const group = new THREE.Group(), owned: { dispose(): void }[] = [], stands: { mesh: THREE.InstancedMesh; x: number; z: number; wide: number; from: number; to: number }[] = [], shades: { corners: ArrayLike<number>; at: THREE.Matrix4 }[] = [];
   const { texture, grid } = wordsOf(words), uniforms = { ...skin.uniforms, uWords: { value: texture }, uGrid: { value: grid } };
-  const solid = new THREE.ShaderMaterial({ defines: skin.defines, vertexShader: partVertex, fragmentShader: partFragment, uniforms, side: THREE.DoubleSide });
+  const solid = new THREE.ShaderMaterial({ defines: skin.defines, vertexShader: partVertex, fragmentShader: partFragment, uniforms, side: THREE.DoubleSide, alphaToCoverage: true });
   const pane = new THREE.ShaderMaterial({ defines: { ...skin.defines, PANE: 1 }, vertexShader: partVertex, fragmentShader: partFragment, uniforms, side: THREE.DoubleSide, transparent: true, depthWrite: false });
   owned.push(texture, solid, pane);
   const seat = new THREE.Object3D();
   for (const [name, flat] of Object.entries(things)) {
     const shape = shapes[name], cells = new Map<string, THREE.Matrix4[]>();
     if (!shape) continue;
+    await pause();
     for (let i = 0, x = 0, y = 0, z = 0; i + 3 < flat.length; i += 4) {
       seat.position.set((x += flat[i]) / 100, (z += flat[i + 2]) / 100, -(y += flat[i + 1]) / 100); seat.rotation.set(0, (flat[i + 3] * Math.PI) / 1800, 0); seat.updateMatrix();
       const key = `${Math.floor(seat.position.x / CLOSE)},${Math.floor(seat.position.z / CLOSE)}`, list = cells.get(key);
@@ -180,7 +187,7 @@ export function buildThings({ paints = [], shapes = {}, things = {}, words = [] 
   if (shades.length) {
     const all = new Float32Array(shades.reduce((n, s) => n + s.corners.length, 0)), p = new THREE.Vector3();
     let n = 0;
-    for (const { corners, at } of shades) for (let i = 0; i < corners.length; i += 3, n += 3) p.fromArray(corners as number[], i).applyMatrix4(at).toArray(all, n);
+    for (const { corners, at } of shades) { for (let i = 0; i < corners.length; i += 3, n += 3) p.fromArray(corners as number[], i).applyMatrix4(at).toArray(all, n); await pause(); }
     casts.push(new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(all, 3)));
     owned.push(casts[0]);
   }

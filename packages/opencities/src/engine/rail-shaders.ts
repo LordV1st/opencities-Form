@@ -163,7 +163,8 @@ export const partFragment = /* glsl */ `
       float i = floor(look - 99.5); vec2 cell = vec2(mod(i, uGrid.x), uGrid.y - 1.0 - floor(i / uGrid.x));
       vec4 word = texture2D(uWords, (cell + clamp(p, 0.01, 0.99)) / uGrid);
       // Letters that are painted on leave out what is between them.
-      if (word.a < 0.45) discard;
+      alpha = clamp((word.a - 0.45) / max(fwidth(word.a), 0.001) + 0.5, 0.0, 1.0);
+      if (alpha < 0.1) discard;
       c = word.rgb / max(word.a, 0.01); glow = 0.35;
     }
     else if (look < 0.5) c *= 1.0 + (noise(vPos.xz * 3.0 + vPos.y * 5.0) - 0.5) * 0.04 * near;

@@ -9,7 +9,7 @@ const RUBBER = "#1b1d1f", PANE = ["#20272b", "tinted"], IRON = "#4b4744", DARK =
 
 /** One side of a car, from its section below the roof. `holes` are [x0, x1, z0, z1], and `paint` says the color at a spot. */
 function side(s, y, { section, x0, x1, holes = [], xs = [], zs = [], paint }) {
-  const wide = along(section), X = uniq([x0, x1, ...xs, ...holes.flatMap((h) => [h[0], h[1]])]).filter((x) => x >= x0 && x <= x1), low = section[0][0], high = section.at(-1)[0], Z = uniq([...section.map((p) => p[0]), ...zs, ...holes.flatMap((h) => [h[2], h[3]])]).filter((z) => z >= low && z <= high);
+  const wide = along(section), X = uniq([x0, x1, ...xs, ...holes.flatMap((h) => [h[0], h[1]])]).filter((x) => x > x0 - 0.002 && x < x1 + 0.002), low = section[0][0], high = section.at(-1)[0], Z = uniq([...section.map((p) => p[0]), ...zs, ...holes.flatMap((h) => [h[2], h[3]])]).filter((z) => z > low - 0.002 && z < high + 0.002);
   for (let j = 0; j + 1 < Z.length; j++) {
     const [a, b] = [Z[j], Z[j + 1]], m = (a + b) / 2;
     let from = null, color = null;
@@ -60,11 +60,12 @@ function seats(s, x0, x1, floor, { cloth, wide = 1.32, pitch = 0.88 }) {
   const n = Math.floor((x1 - x0) / pitch), step = (x1 - x0) / max(1, n);
   for (let i = 0; i < n; i++) { const x = x0 + step * (i + 0.5), way = i % 2 ? 1 : -1; for (const y of [1, -1]) { const [a, b] = y > 0 ? [wide - 0.98, wide - 0.06] : [0.06 - wide, 0.98 - wide]; s.box([cloth, "indoor"], x - 0.24, x + 0.24, a, b, floor + 0.32, floor + 0.46); const q = x + way * 0.27; s.box([cloth, "indoor"], q - 0.05, q + 0.05, a, b, floor + 0.4, floor + 1.16); } }
 }
-/** A room: its floor, its ceiling with two rows of lamps, and light walls below and above the windows. */
-function room(s, x0, x1, floor, ceiling, wide, [low, high]) {
+/** A room: its floor, its ceiling with two rows of lamps, and light walls below and above the windows, with a gap for each of its `doors`. */
+function room(s, x0, x1, floor, ceiling, wide, [low, high], doors = []) {
   s.face(["#5d6063", "indoor"], [x0, -wide, floor], [x1, -wide, floor], [x1, wide, floor], [x0, wide, floor]).face(["#dcdcd6", "indoor"], [x0, -wide, ceiling], [x1, -wide, ceiling], [x1, wide, ceiling], [x0, wide, ceiling]);
   for (const y of [0.55, -0.55]) s.box(["#fff6e2", "lamp"], x0 + 0.2, x1 - 0.2, y - 0.07, y + 0.07, ceiling - 0.03, ceiling - 0.01);
-  for (const y of [1, -1]) for (const [a, b] of [[floor, low], [high, ceiling]]) if (b > a) s.face(["#cfcfc9", "indoor"], [x0, y * (wide - 0.01), a], [x1, y * (wide - 0.01), a], [x1, y * (wide - 0.01), b], [x0, y * (wide - 0.01), b]);
+  const ends = [x0, ...[...doors].sort((a, b) => a[0] - b[0]).flatMap((d) => [d[0], d[1]]), x1];
+  for (let i = 0; i < ends.length; i += 2) for (const y of [1, -1]) for (const [a, b] of [[floor, low], [high, ceiling]]) if (b > a && ends[i + 1] > ends[i]) s.face(["#cfcfc9", "indoor"], [ends[i], y * (wide - 0.01), a], [ends[i + 1], y * (wide - 0.01), a], [ends[i + 1], y * (wide - 0.01), b], [ends[i], y * (wide - 0.01), b]);
 }
 /** One axle with its wheels, and the boxes at its ends. */
 function axle(s, x, r) {
@@ -140,7 +141,7 @@ const led = (text) => ({ text, paint: LED, back: "#0b0c0d" });
 /** RE 6: a Siemens Desiro HC in the colors of the Rhein-Ruhr-Express. The cars at both ends have one floor, the two in the middle have two. */
 export function rrx(k) {
   const GREY = ["#5a595b", "gloss"], WHITE = ["#e8ebec", "gloss"], BLACK = ["#24262c", "gloss"], GLASS = ["#1c2228", "dark"], SILVER = ["#a3a5a6", "gloss"], ORANGE = "#ec6a26", BAR = "#d9dbda", CLOTH = "#3d5a74";
-  const logo = (s, y, wide, x, z, high, dark) => { const w = high * 0.92; for (const [t, i, p] of [["R", 0, dark ? "#2b2d31" : "#f2f3f3"], ["R", 1, dark ? "#2b2d31" : "#f2f3f3"], ["X", 2, ORANGE]]) { const a = x - y * (i - 1) * w; letter(s, { text: t, paint: p, back: "#000000", painted: true }, y, wide, a - w * 0.75, a + w * 0.75, z - high * 0.32, z + high * 1.32); }
+  const logo = (s, y, wide, x, z, high, dark) => { const w = high * 0.8; for (const [t, i, p] of [["R", 0, dark ? "#2b2d31" : "#f2f3f3"], ["R", 1, dark ? "#2b2d31" : "#f2f3f3"], ["X", 2, ORANGE]]) { const a = x - y * (i - 1) * w; letter(s, { text: t, paint: p, back: "#000000", painted: true }, y, wide, a - w * 0.75, a + w * 0.75, z - high * 0.32, z + high * 1.32); }
     // The dots in front of the letters.
     for (let r = 0; r < 4; r++) for (let i = 0; i < 6 - (r % 2); i++) { const a = x + y * (w * 1.6 + i * 0.13), h = z + high * (0.16 + r * 0.22); s.face(dark ? "#2b2d31" : "#f2f3f3", ...[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [a + u * (0.045 - i * 0.005), y * (wide(h) + 0.016), h + v * (0.03 - i * 0.003)])); } };
   /** Light bars around the joint of two cars, in four rows that thin out. */
@@ -164,7 +165,7 @@ export function rrx(k) {
   for (let r = 0; r < 3; r++) for (let i = 0; i < 6; i++) nose.face(s, "#2b2d31", [[1.8 + r * 0.045, -0.16 - i * 0.055, -0.125 - i * 0.055], [1.82 + r * 0.045, -0.16 - i * 0.055, -0.125 - i * 0.055]], 0.036, 1);
   nose.sign(s, { text: "462 013", paint: "#eef0f0", back: "#000000", painted: true }, -0.3, 0.3, 1.53, 1.68);
   // The wipers, and the seams between the panels of the front.
-  for (const [y0, z0, y1, z1] of [[0.12, 2.16, -0.42, 3.05], [0.2, 2.16, -0.3, 2.92]]) s.bar("#0d0e0f", [nose.xAt(y0, z0) + 0.05, y0, z0], [nose.xAt(y1, z1) + 0.05, y1, z1], 0.035); s.bar("#0d0e0f", [nose.xAt(-0.55, 2.62) + 0.06, -0.55, 2.62], [nose.xAt(-0.28, 3.3) + 0.06, -0.28, 3.3], 0.04);
+  for (const [y0, z0, y1, z1] of [[-0.12, 2.14, 0.44, 2.96], [-0.02, 2.14, 0.5, 2.9]]) s.bar("#0d0e0f", [nose.xAt(y0, z0) + 0.05, y0, z0], [nose.xAt(y1, z1) + 0.05, y1, z1], 0.024); s.bar("#0d0e0f", [nose.xAt(0.42, 2.42) + 0.05, 0.42, 2.42], [nose.xAt(0.6, 3.36) + 0.05, 0.6, 3.36], 0.03);
   for (const y of [1, -1]) { let last = null; for (const [z, d] of [[2.02, 1.0], [2.2, 1.5], [2.3, 2.0], [2.6, 1.95], [2.9, 1.8], [3.2, 1.55], [3.45, 1.4]].slice(2)) { const p = [X(d), y * (nose.yAt(X(d), z) + 0.006), z]; if (last) s.bar("#3c3f43", last, p, 0.022); last = p; } last = null; for (const [z, d] of [[1.86, 0.62], [2.0, 1.1], [2.14, 1.6], [2.28, 2.05]]) { const p = [X(d), y * (nose.yAt(X(d), z) + 0.006), z]; if (last) s.bar("#3c3f43", last, p, 0.022); last = p; } s.bar("#3c3f43", [seam, y * 1.412, 0.64], [seam, y * 1.412, 3.36], 0.016); }
 
   const doorsAt = [[X(8.74), X(7.04), 0.8, 3.22], [X(19.65), X(17.94), 0.8, 3.22]], panes = [[4.12, 6.28, 2.0, 2.95], [9.34, 10.65, 1.58, 2.56], [10.97, 13.19, 1.58, 2.56], [13.5, 15.7, 1.58, 2.56], [16.05, 17.4, 1.58, 2.56], [20.4, 22.6, 2.0, 2.95], [22.95, 25.15, 2.0, 2.95]].map(([a, b, c, d]) => [X(b), X(a), c, d]);
@@ -192,7 +193,7 @@ export function rrx(k) {
   const gear = (a, b, z0, w = 1.25, p = "#3a3c3e") => s.box(p, X(b), X(a), -w, w, z0, 0.62); gear(6.2, 7.0, 0.36); gear(7.4, 8.4, 0.4, 1.1, "#4a4c4e"); gear(8.9, 12.6, 0.28); gear(12.9, 13.7, 0.34, 1.2, "#4a4c4e"); gear(14.0, 17.2, 0.3); gear(17.7, 19.6, 0.42, 1.15);
   bogie(s, X(3.99), 2.6, 0.46); bogie(s, X(22.58), 2.6, 0.46); bellows(s, back, -1, 0.4, 1.12, 0.72, 3.62);
   for (const d of doorsAt) doorway(s, d, wide);
-  room(s, X(6.8), seam - 0.6, 1.22, 3.2, 1.33, [1.95, 2.98]); room(s, X(19.9), X(6.8), 0.8, 3.24, 1.34, [1.52, 2.6]); room(s, back + 0.1, X(19.9), 1.22, 3.2, 1.33, [1.95, 2.98]);
+  room(s, X(6.8), seam - 0.6, 1.22, 3.2, 1.33, [1.95, 2.98]); room(s, X(19.9), X(6.8), 0.8, 3.24, 1.34, [1.52, 2.6], doorsAt); room(s, back + 0.1, X(19.9), 1.22, 3.2, 1.33, [1.95, 2.98]);
   for (const [a, b, f] of [[4.0, 6.6, 1.22], [9.2, 17.5, 0.8], [20.2, 25.3, 1.22]]) seats(s, X(b), X(a), f, { cloth: CLOTH });
   for (const x of [X(6.85), X(19.9)]) for (const y of [1, -1]) s.box(["#c9cac5", "indoor"], x - 0.04, x + 0.04, y > 0 ? 0.42 : -1.32, y > 0 ? 1.32 : -0.42, 0.8, 3.2);
   const white2 = k.shape("rrx-white"), red = k.shape("rrx-red");
@@ -214,7 +215,7 @@ export function rrx(k) {
   m.face("#2c2d2f", [-7.05, -1.3, 0.38], [7.05, -1.3, 0.38], [7.05, 1.3, 0.38], [-7.05, 1.3, 0.38]); roof(m, [[-L, top], [L, top]], [[4, SILVER]]);
   for (const x of [-L, L]) wallAt(m, GREY, x, [...low, ...top.slice(1)]);
   for (const w of [1, -1]) { m.box(["#6e7274", "grooves"], w > 0 ? 9.6 : -12.0, w > 0 ? 12.0 : -9.6, -0.95, 0.95, 4.4, 4.7); bogie(m, w * 9.5, 2.5, 0.46); bellows(m, w * L, w, 0.4, 1.12, 0.72, 3.62); room(m, w > 0 ? 7.1 : -L + 0.1, w > 0 ? L - 0.1 : -7.1, 1.2, 3.15, 1.33, [1.95, 2.95]); seats(m, w > 0 ? 7.6 : -12.3, w > 0 ? 12.3 : -7.6, 1.2, { cloth: CLOTH }); }
-  room(m, -7.1, 7.1, 0.74, 2.34, 1.34, [1.2, 2.24]); room(m, -7.1, 7.1, 2.46, 4.32, 1.12, [3.3, 4.14]); seats(m, -4.3, 4.3, 0.74, { cloth: CLOTH }); seats(m, -6.9, 6.9, 2.5, { cloth: CLOTH, wide: 1.24 });
+  room(m, -4.45, 4.4, 0.74, 2.34, 1.34, [1.2, 2.24]); for (const [a, b] of [[-7.1, -4.45], [4.4, 7.1]]) room(m, a, b, 0.75, 3.2, 1.34, [1.2, 3.2], gates.filter((g) => g[0] > a - 0.1 && g[1] < b + 0.1)); for (const x of [-4.45, 4.4]) for (const y of [1, -1]) m.box(["#c9cac5", "indoor"], x - 0.04, x + 0.04, y > 0 ? 0.4 : -1.32, y > 0 ? 1.32 : -0.4, 0.75, 2.4); room(m, -4.45, 4.4, 2.46, 4.32, 1.12, [3.3, 4.14]); seats(m, -4.3, 4.3, 0.74, { cloth: CLOTH }); seats(m, -4.3, 4.3, 2.5, { cloth: CLOTH, wide: 1.24 });
   for (const g of gates) doorway(m, g, over);
   const others = doors(k, "rrx-middle", gates, over, { paint: ORANGE, window: [0.85, 2.1] });
   /** Where a train goes, over its front and beside its doors. */
@@ -230,8 +231,8 @@ export function flirt(k) {
   const flat = [[0.53, 1.38], [0.68, 1.44], [3.2, 1.44]], arch = [[3.2, 1.44], [3.34, 1.42], [3.5, 1.37], [3.68, 1.24], [3.8, 1.02], [3.85, 0.7], [3.87, 0]], hood = [[3.2, 1.44], [3.34, 1.42], [3.52, 1.36], [3.8, 1.16], [3.98, 0.98], [4.07, 0.7], [4.09, 0]];
   const wide = along(flat), s = k.shape("flirt-end");
   const nose = front({ seam, tip, power: 2.25, half: [[0.36, 1.2], [0.53, 1.38], [0.68, 1.44], ...hood.slice(0, 5), [4.05, 0.76]], profile: [[0.36, 0.55], [0.53, 0.42], [0.63, 0.33], [0.85, 0.12], [1.13, 0.06], [1.57, 0], [1.84, 0.09], [2.39, 0.27], [2.88, 0.55], [3.43, 0.99], [3.76, 1.42], [3.99, 1.92], [4.05, 2.42]] });
-  const shield = along([[2.12, 0.62], [3.32, 0.95], [3.5, 0.9], [4.05, 0.6]]), band = along([[1.35, 0.42], [1.62, 0.5], [2.12, 0.84], [2.5, 0.98], [2.9, 1.2], [3.1, 1.34], [3.2, 1.438], [4.05, 1.5]]), open = along([[0.36, 0.5], [1.33, 0.5], [1.36, 0.4]]), inner = (z) => (z < 1.35 ? open(z) : z < 2.12 ? band(z) * 0.5 : shield(z));
-  nose.draw(s, [0.36, 0.53, 0.68, 0.85, 1.05, 1.33, 1.62, 1.85, 2.12, 2.35, 2.6, 2.85, 3.05, 3.2, 3.34, 3.52, 3.66, 3.8, 3.98, 4.05], [inner, (z) => max(inner(z) + 0.02, band(z))], [4, 3, 9], (r, z) => {
+  const shield = along([[2.12, 0.62], [3.32, 0.95], [3.5, 0.9], [4.05, 0.6]]), band = along([[1.35, 0.42], [1.62, 0.5], [2.12, 0.84], [2.5, 0.98], [2.75, 1.09], [3.2, 1.438], [4.05, 1.5]]), sweep = along([[2.75, 1.04], [2.88, 1.28], [3.0, 1.57], [3.1, 1.88], [3.17, 2.2], [3.2, 2.44]]), open = along([[0.36, 0.5], [1.33, 0.5], [1.36, 0.4]]), inner = (z) => (z < 1.35 ? open(z) : z < 2.12 ? band(z) * 0.5 : shield(z));
+  nose.draw(s, [0.36, 0.53, 0.68, 0.85, 1.05, 1.33, 1.62, 1.85, 2.12, 2.35, 2.5, 2.6, 2.75, 2.82, 2.88, 2.94, 3.0, 3.05, 3.1, 3.14, 3.17, 3.2, 3.34, 3.52, 3.66, 3.8, 3.98, 4.05], [inner, (z) => max(inner(z) + 0.02, z > 2.75 && z < 3.2 ? nose.yAt(X(sweep(z)), z) : band(z))], [4, 8, 9], (r, z) => {
     if (z < 1.33) return r === 0 ? null : z < 0.53 ? HOOD : SKIRT;
     if (r === 0 && z > 2.12) return z < 3.34 ? GLASS : HOOD;
     if (z > 3.52) return HOOD; if (z > 3.2) return YELLOW;
@@ -242,9 +243,9 @@ export function flirt(k) {
   for (const y of [1, -1]) { s.box("#232527", tip + 0.02, tip + 0.36, y > 0 ? 0.36 : -0.5, y > 0 ? 0.5 : -0.36, 0.72, 1.24).face("#f2c21c", ...[[-0.05, 0.98], [0.05, 0.98], [0, 1.08]].map(([u, z]) => [tip + 0.37, y * 0.43 + u, z])); }
   // Lamps in dark cases that run round the corner, the screen that names the goal, letters and wipers.
   for (const y of [1, -1]) {
-    nose.face(s, ["#16191c", "dark"], [[1.6, y * 0.52, y * 0.92], [1.68, y * 0.52, y * 1.1], [1.82, y * 0.6, y * 1.2], [1.94, y * 0.68, y * 1.05], [2.02, y * 0.74, y * 0.86]], 0.018, 8);
+    nose.face(s, ["#16191c", "dark"], [[1.6, y * 0.52, y * 0.92], [1.68, y * 0.52, y * 0.99], [1.82, y * 0.6, y * 1.04], [1.94, y * 0.68, y * 0.96], [2.02, y * 0.74, y * 0.84]], 0.018, 8);
     // The big side window of the cab, pointed toward the front.
-    nose.patch(s, ["#1a1f24", "dark"], y, [[1.7, X(0.95), X(2.2)], [1.76, X(0.62), X(2.3)], [1.86, X(0.5), X(2.32)], [2.1, X(0.66), X(2.32)], [2.4, X(0.86), X(2.32)], [2.68, X(1.14), X(2.32)], [2.86, X(1.42), X(2.32)], [2.95, X(1.72), X(2.26)]], 0.014, 7);
+    nose.patch(s, ["#1a1f24", "dark"], y, [[1.7, X(1.25), X(2.2)], [1.76, X(1.06), X(2.3)], [1.86, X(0.98), X(2.32)], [2.1, X(1.02), X(2.32)], [2.4, X(1.12), X(2.32)], [2.68, X(1.27), X(2.32)], [2.86, X(1.42), X(2.32)], [2.95, X(1.72), X(2.26)]], 0.014, 7);
     for (const [a, b, c, d] of [[1.66, 1.8, 1.66, 2.88], [2.27, 1.8, 2.27, 2.88], [1.66, 1.8, 2.27, 1.8], [1.66, 2.88, 2.27, 2.88]]) s.bar("#3a3f44", [X(a), y * (nose.yAt(X(a), b) + 0.02), b], [X(c), y * (nose.yAt(X(c), d) + 0.02), d], 0.025);
     // A mirror on its arm.
     const q = [X(1.05), y * (nose.yAt(X(1.05), 2.95) + 0.02), 2.95]; s.tube(["#b4b8ba", "gloss"], q, [q[0] + 0.05, q[1] + y * 0.18, 2.98], 0.07, 0.06, 8).bar("#b4b8ba", [q[0] + 0.05, q[1] + y * 0.18, 2.96], [q[0] - 0.02, q[1] + y * 0.3, 2.74], 0.035).box(RUBBER, q[0] - 0.12, q[0] - 0.02, min(q[1] + y * 0.2, q[1] + y * 0.42), max(q[1] + y * 0.2, q[1] + y * 0.42), 2.34, 2.76);
@@ -253,7 +254,7 @@ export function flirt(k) {
   }
   nose.sign(s, { text: "eurobahn", paint: BLUE, back: "#000000", painted: true }, -0.36, 0.36, 1.8, 2.05); for (const z of [1.77, 1.735]) nose.face(s, TEAL, [[z - 0.011, -0.34, 0.34], [z + 0.011, -0.34, 0.34]], 0.02, 4);
   nose.sign(s, { text: "ET 5.15", paint: "#24272a", back: "#000000", painted: true }, -0.24, 0.24, 1.38, 1.54);
-  for (const [y0, z0, y1, z1] of [[0.06, 2.06, -0.38, 2.86], [0.14, 2.06, -0.3, 2.8]]) s.bar("#0d0e0f", [nose.xAt(y0, z0) + 0.05, y0, z0], [nose.xAt(y1, z1) + 0.05, y1, z1], 0.035); s.bar("#0d0e0f", [nose.xAt(-0.2, 2.4) + 0.06, -0.2, 2.4], [nose.xAt(-0.5, 3.18) + 0.06, -0.5, 3.18], 0.04);
+  for (const [y0, z0, y1, z1] of [[0.06, 2.06, -0.38, 2.86], [0.14, 2.06, -0.3, 2.8]]) s.bar("#0d0e0f", [nose.xAt(y0, z0) + 0.05, y0, z0], [nose.xAt(y1, z1) + 0.05, y1, z1], 0.024); s.bar("#0d0e0f", [nose.xAt(-0.2, 2.4) + 0.05, -0.2, 2.4], [nose.xAt(-0.5, 3.18) + 0.05, -0.5, 3.18], 0.03);
 
   const doorsAt = [[X(10.32), X(8.8), 0.6, 2.94]], tall = [1.37, 2.73], short = [1.73, 2.73], panes = [[5.15, 6.64, ...short], [6.93, 8.42, ...tall], [10.7, 12.19, ...tall], [12.5, 13.98, ...tall], [14.28, 15.77, ...tall], [16.07, 17.56, ...tall], [17.86, 19.34, ...short]].map(([a, b, c, d]) => [X(b), X(a), c, d]);
   const letters = (q, y, x, z) => { letter(q, { text: "eurobahn", paint: BLUE, back: "#000000", painted: true }, y, wide, x - 0.62, x + 0.62, z, z + 0.4); for (const d of [0.05, 0.12]) q.face(TEAL, ...[[-0.55, -d - 0.017], [0.55, -d - 0.017], [0.55, -d + 0.017], [-0.55, -d + 0.017]].map(([u, v]) => [x + u, y * 1.455, z + v])); };
@@ -278,7 +279,7 @@ export function flirt(k) {
   box(s, X(3.94), X(2.68), 0.62, 4.0, 4.17); box(s, X(7.55), X(5.5), 0.72, 4.0, 4.16); box(s, X(9.1), X(8.6), 0.3, 4.0, 4.18, ["#c9cccd", "gloss"]); s.tube("#2b2d2f", [X(4.55), 0.25, 4.05], [X(4.55), 0.25, 4.32], 0.03, 0.012, 6); box(s, X(13.99), X(12.8), 0.8, 3.8, 3.97, ["#7b8084", "grooves"]);
   bogie(s, X(4.445), 2.7, 0.43); bogie(s, back - 0.27, 2.7, 0.375, -1); for (const [a, b, z] of [[7.2, 9.6, 0.3], [10.6, 14.6, 0.34], [15.2, 17.6, 0.3]]) box(s, X(b), X(a), 1.2, z, 0.54, "#3a3c3e");
   wallAt(s, BODY, back, [...flat, ...arch.slice(1)]); bellows(s, back, -1, 0.3, 1.2, 0.62, 3.3);
-  room(s, X(6.75), seam - 0.5, 1.12, 3.05, 1.36, [1.7, 2.75]); room(s, X(17.7), X(6.75), 0.6, 3.05, 1.37, [1.32, 2.75]); room(s, back + 0.1, X(17.7), 0.98, 3.05, 1.36, [1.7, 2.75]);
+  room(s, X(6.75), seam - 0.5, 1.12, 3.05, 1.36, [1.7, 2.75]); room(s, X(17.7), X(6.75), 0.6, 3.05, 1.37, [1.32, 2.75], doorsAt); room(s, back + 0.1, X(17.7), 0.98, 3.05, 1.36, [1.7, 2.75]);
   seats(s, X(6.7), X(5.0), 1.12, { cloth: CLOTH, wide: 1.35 }); seats(s, X(17.6), X(10.9), 0.6, { cloth: CLOTH, wide: 1.35 }); seats(s, X(19.6), X(17.8), 0.98, { cloth: CLOTH, wide: 1.35 }); doorway(s, doorsAt[0], wide);
   const white = k.shape("flirt-white"), red = k.shape("flirt-red");
   for (const y of [1, -1]) for (const [q, list] of [[white, [[0.68, 1.79, 0.085, ["#fff6dc", "lamp"]], [0.9, 1.79, 0.06, ["#e9eef0", "lamp"]]]], [red, [[0.68, 1.79, 0.085, ["#ff2a1c", "red"]], [0.9, 1.79, 0.06, ["#59626a", "dark"]]]]]) for (const [a, z, r, p] of list) q.tube(p, [nose.xAt(a, z) - 0.02, y * a, z], [nose.xAt(a, z) + 0.035, y * a, z], r, r, 14);
@@ -289,9 +290,16 @@ export function flirt(k) {
   const L = 7.75, gates = [[-3.47, -1.94, 0.6, 2.94]], ports = [[-7.12, -5.63, ...short], [-5.32, -3.84, ...tall], [0.25, 1.74, ...tall], [2.03, 3.53, ...tall], [3.81, 5.32, ...tall], [5.62, 7.12, ...short]], others = doors(k, "flirt-middle", gates, wide, { paint: "#f3a41b", window: [0.75, 2.12] });
   const m = k.shape("flirt-middle"); dress(m, -L, L, [], ports, [[-7.4, -3.5], [-1.91, 7.4]], gates); roof(m, [[-L, arch], [L, arch]], stripe); vents(m, [[0.03, 1.53]]); box(m, -1.35, 0.03, 0.7, 3.8, 3.98); box(m, 0.03, 1.53, 0.8, 3.8, 3.98, ["#7b8084", "grooves"]);
   for (const w of [1, -1]) { bogie(m, w * (L + 0.3), 2.7, 0.375, w); wallAt(m, BODY, w * L, [...flat, ...arch.slice(1)]); bellows(m, w * L, w, 0.3, 1.2, 0.62, 3.3); room(m, w > 0 ? 5.5 : -L + 0.1, w > 0 ? L - 0.1 : -5.5, 0.98, 3.05, 1.36, [1.7, 2.75]); seats(m, w > 0 ? 5.6 : -7.4, w > 0 ? 7.4 : -5.6, 0.98, { cloth: CLOTH, wide: 1.35 }); }
-  room(m, -5.5, 5.5, 0.6, 3.05, 1.37, [1.32, 2.75]); seats(m, -5.4, -3.7, 0.6, { cloth: CLOTH, wide: 1.35 }); seats(m, 0.1, 5.4, 0.6, { cloth: CLOTH, wide: 1.35 }); doorway(m, gates[0], wide); box(m, -5.6, 5.6, 1.2, 0.32, 0.54, "#3a3c3e");
+  room(m, -5.5, 5.5, 0.6, 3.05, 1.37, [1.32, 2.75], gates); seats(m, -5.4, -3.7, 0.6, { cloth: CLOTH, wide: 1.35 }); seats(m, 0.1, 5.4, 0.6, { cloth: CLOTH, wide: 1.35 }); doorway(m, gates[0], wide); box(m, -5.6, 5.6, 1.2, 0.32, 0.54, "#3a3c3e");
   const up = k.shape("flirt-bow"); bow(up, -6.2, 4.0, -1); box(up, -4.9, -4.4, 0.35, 3.85, 4.05, ["#7b8084", "plain"]); for (const y of [0.6, -0.6]) up.tube("#a5532f", [-4.0, y, 3.84], [-4.0, y, 4.12], 0.07, 0.045, 8);
-  const to = (goal, short2) => { const a = k.shape(`flirt-to-${goal}`), b = k.shape(`flirt-by-${goal}`), w = led(`RB 69  ${short2}`); nose.sign(a, w, -0.7, 0.7, 3.42, 3.66, 0.05); for (const y of [1, -1]) { letter(a, w, y, wide, X(13.95), X(12.55), 2.5, 2.7, 0.02); letter(b, w, y, wide, 2.06, 3.5, 2.5, 2.7, 0.02); } return [`flirt-to-${goal}`, `flirt-by-${goal}`]; };
+  /** The screen over the windshield, in a dark case that stands out of the round front. */
+  const screen = (a, w) => {
+    const [h, z0, z1, lift] = [0.6, 3.4, 3.61, 0.05], x = (z) => nose.xAt(0, z) + lift - 0.004;
+    for (const y of [h, -h]) a.face("#16181a", [x(z0), y, z0], [nose.xAt(y, z0) - 0.03, y, z0], [nose.xAt(y, z1) - 0.03, y, z1], [x(z1), y, z1]);
+    for (const z of [z0, z1]) a.face("#16181a", [x(z), -h, z], [x(z), h, z], [nose.xAt(h, z) - 0.03, h, z], [nose.xAt(h, z) - 0.03, -h, z]);
+    nose.sign(a, w, -h, h, z0, z1, lift);
+  };
+  const to = (goal, short2) => { const a = k.shape(`flirt-to-${goal}`), b = k.shape(`flirt-by-${goal}`), w = led(`RB 69  ${short2}`); screen(a, w); for (const y of [1, -1]) { letter(a, w, y, wide, X(13.95), X(12.55), 2.5, 2.7, 0.02); letter(b, w, y, wide, 2.06, 3.5, 2.5, 2.7, 0.02); } return [`flirt-to-${goal}`, `flirt-by-${goal}`]; };
   const plain = { paint: ["#dfe2e2", "#dfe2e2", "#c9ccce", "#5f656b"], low: "#dfe2e2", doors: "#f3a41b" };
   return { to, end: { ...plain, long: 2 * HALF, front: "#f3a41b", nose: 2.4, leaves }, middle: { ...plain, long: 2 * L, leaves: others }, near: { end: "flirt-end", middle: ["flirt-middle", "flirt-middle"], extra: ["flirt-bow"], white: "flirt-white", red: "flirt-red" }, line: "RB 69" };
 }

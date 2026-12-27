@@ -32,4 +32,6 @@
 - **OpenStreetMap has no level crossing with barriers on this line in Oelde.** Trains go through at up to 200 km/h, and all streets pass under or over.
 - **A shelter tagged `building=yes` is drawn as a house.** A file in `buildings/` with posts and glass replaces it.
 - **The site counts a building's height from the average ground under the sections without a `base`.** The station stands at the foot of the bank, so only one small strip at its lowest corner has none.
+- **A train up close is worth its own shapes.** `oelde-wagons.mjs` draws both trains from the makers' side drawings, and the plain cars stay for the view from afar. A detailed RE 6 has 29,000 triangles in 24 draw calls, so only trains within 420 meters use it.
+- **Look into the open doors.** A picture through the open door shows the closed ones behind it, and there a strip was missing that no test had noticed.
 - **The regional trains are in another file than the buses:** gtfs.de's `rv_free`, not `nv_free`.

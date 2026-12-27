@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import * as THREE from "three";
 import { buildRails, carShape, lineOf } from "../src/engine/rails.ts";
 import { LOOKS, shapeOf } from "../src/engine/rail-parts.ts";
 import { secondsIn } from "../src/engine/bus-times.ts";
@@ -118,4 +119,48 @@ test("the check names cars and signs that can't be drawn", () => {
   for (const bad of [{ decks: 3 }, { bow: "yes" }, { nose: -1 }]) assert.match(car(bad).join(), /car end/);
   assert.deepEqual(sign({}), []);
   for (const bad of [{ size: [2.4] }, { size: [2.4, 0] }, { back: undefined }, { paint: "white" }]) assert.match(sign(bad).join(), /words/);
+});
+/** The small line with cars that have a detailed shape and a door on each side. */
+const detailed = () => ({
+  ...drawn(), cars: { end: { ...small().cars.end, near: ["body"], leaves: { left: [0.7, 0.1], right: [0.7, -0.1] } } },
+  routes: [{ ...small().routes[0], stops: [[300, 30, -1]], hidden: [] }], trips: [[0, "short", 20000]],
+  shapes: { ...drawn().shapes, body: { parts: [[0, 1, 50, 300, -1000, -140, 1000, -140, 1000, 140, -1000, 140]] }, left: { parts: [[0, 1, 60, 200, 0, 140, 100, 140, 100, 141, 0, 141]] }, right: { parts: [[0, 1, 60, 200, 0, -141, 100, -141, 100, -140, 0, -140]] } },
+});
+/** The instanced meshes that are drawn right now, with the spots of their cars. */
+const seen = (rails) => { const out = { plain: [], close: [] }, m = new THREE.Matrix4(); rails.group.traverse((o) => { if (!o.isInstancedMesh || !o.visible || o.instanceMatrix.usage !== THREE.DynamicDrawUsage) return; for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); (o.material.uniforms.uCar ? out.plain : out.close).push(new THREE.Vector3().setFromMatrixPosition(m)); } }); return out; };
+test("a train is drawn in detail near the camera, and plainly from far away", async () => {
+  const rails = await build(detailed()); rails.clock(20030);
+  assert.equal(seen(rails).plain.length, 2); assert.equal(seen(rails).close.length, 0);
+  const [{ x, z }] = rails.trains;
+  rails.follow(100, new THREE.Vector3(x, 30, z + 60)); assert.equal(seen(rails).plain.length, 0); assert.equal(seen(rails).close.length, 6);
+  rails.follow(3000, new THREE.Vector3(x, 3000, z)); assert.equal(seen(rails).plain.length, 2); assert.equal(seen(rails).close.length, 0);
+  rails.dispose();
+});
+test("doors open only at a stop, on the side of its platform, and are closed before the train leaves", async () => {
+  const rails = await build(detailed()), { at, total, doors } = timeline(detailed().routes[0], 41.2, 20);
+  let open = 0;
+  for (let t = 0; t < total; t += 0.25) { const d = doors(t); assert.ok(d <= 0 && d >= -1); if (d) { open += 0.25; near(at(t - 0.25), at(t + 0.25), 1e-6); } }
+  near(open, 27, 1);
+  // Both cars open the leaf toward the platform in the south, though the second one runs backward.
+  const middle = [...Array(total | 0).keys()].find((t) => doors(t) === -1) + 1; rails.follow(50, new THREE.Vector3(300, 5, 20)); rails.clock(20000 + middle);
+  const south = seen(rails).close.map((p) => p.z).filter((z) => Math.abs(z) > 0.05); assert.equal(south.length, 2); for (const z of south) near(z, 0.1);
+  rails.clock(20001); for (const p of seen(rails).close) near(p.z, 0);
+  assert.equal(timeline(small().routes[0], 41.2, 20).doors(middle), 0);
+  rails.dispose();
+});
+test("light goes softly over a bent skin, and over the edge to the next one", () => {
+  // A quarter of a pipe in two skins of 15 degrees a step, which meet at 45 degrees.
+  const row = (i) => { const a = (i * Math.PI) / 12; return [0, 500].flatMap((x) => [x, Math.round(1000 * Math.sin(a)), Math.round(1000 * Math.cos(a))]); }, skin = (from, to) => [0, 7, 2, ...Array.from({ length: to - from + 1 }, (_, i) => row(from + i)).flat()];
+  const g = shapeOf([skin(0, 3), skin(3, 6)], ["#808080"]), p = g.attributes.position, n = g.attributes.normal;
+  assert.equal(p.count, 36);
+  for (let i = 0; i < p.count; i++) { const l = Math.hypot(p.getY(i), p.getZ(i)); if (p.getY(i) < 0.1 || p.getZ(i) > -0.1) continue; near(Math.abs(p.getY(i) * n.getY(i) + p.getZ(i) * n.getZ(i)) / l, 1, 0.003); }
+});
+test("the check names detailed cars that can't be drawn", () => {
+  const car = (more) => { const d = detailed(); Object.assign(d.cars.end, more); return checkRails(d); };
+  assert.deepEqual(car({}), []);
+  for (const bad of [{ near: ["none"] }, { near: "body" }, { leaves: { none: [0.5, 0.1] } }, { leaves: { left: [0.5] } }, { leaves: { left: [0.5, 0] } }]) assert.match(car(bad).join(), /car end/);
+  const skin = (part) => checkRails({ ...detailed(), shapes: { ...detailed().shapes, body: { parts: [part] } } });
+  assert.deepEqual(skin([0, 7, 2, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 1]), []);
+  for (const bad of [[0, 7, 2, 0, 0, 0, 1, 0, 0], [0, 7, 1, 0, 0, 0, 1, 0, 0, 0, 0, 1], [0, 7, 3, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 1]]) assert.match(skin(bad).join(), /shape body/);
+  const d = detailed(); d.routes[0].stops = [[300, 30, 2]]; assert.match(checkRails(d).join(), /route a/);
 });
