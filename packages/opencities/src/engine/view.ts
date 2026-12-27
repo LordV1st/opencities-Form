@@ -1178,13 +1178,13 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     city.share(buses.bodies);
     busInfo = busCard(box, buses, wake, () => { riding = false; }, busNote);
     // Nothing draws by itself for people who prefer less motion, but the times go on.
-    if (still) minutes = setInterval(wake, 60_000);
+    if (still) minutes ??= setInterval(wake, 60_000);
     wake();
     onBuses?.();
   }, () => {});
   if (next) setTimeout(() => void next.start(), initialPose ? 0 : 600);
   // Tracks and trains wait until the first view is up, so they never slow it down.
-  if (place.rails) void get<import("./rails.ts").Rails>("rails.json").then((rails) => city.addRails(rails, breath)).then(wake, () => {});
+  if (place.rails) void get<import("./rails.ts").Rails>("rails.json").then(async (rails) => { await city.addRails(rails, breath); if (still && rails.timeZone && !gone()) minutes ??= setInterval(wake, 60_000); wake(); }).catch(() => {});
   window.addEventListener("online", () => {
     // A failed key can be outside current demand but still blocked on the next visit.
     const buildingsRetried = buildingStream?.retry();

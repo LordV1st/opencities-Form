@@ -116,10 +116,12 @@ function wordsOf(words: Word[]) {
   return { texture: t, grid: new THREE.Vector2(PER_ROW, rows) };
 }
 
+/** What is wide enough to cast a shadow. One dot of the shadows is about half a meter wide, so thin bars would only leave specks, and a railing or a net would cast the shadow of a wall. */
+const castsOf = (parts: Part[], paints: string[]) => parts.filter(([which, kind, ...cm]) => !/ (railing|mesh)$/.test(paints[which] ?? "") && kind !== 6 && !(kind === 0 && Math.max(cm[6], cm[7]) < 20) && !(kind === 3 && Math.max(cm[6], cm[7]) < 10));
 type Skin = { defines: Record<string, number>; uniforms: Record<string, THREE.IUniform> };
 /** Puts every thing where it stands. Those far from each other are drawn apart, so only what is near costs anything. */
 export function buildThings({ paints = [], shapes = {}, things = {}, words = [] }: Things, skin: Skin) {
-  const group = new THREE.Group(), owned: { dispose(): void }[] = [], stands: { mesh: THREE.InstancedMesh; x: number; z: number; wide: number; from: number; to: number }[] = [], casts: THREE.BufferGeometry[] = [];
+  const group = new THREE.Group(), owned: { dispose(): void }[] = [], stands: { mesh: THREE.InstancedMesh; x: number; z: number; wide: number; from: number; to: number }[] = [], shades: { corners: ArrayLike<number>; at: THREE.Matrix4 }[] = [];
   const { texture, grid } = wordsOf(words), uniforms = { ...skin.uniforms, uWords: { value: texture }, uGrid: { value: grid } };
   const solid = new THREE.ShaderMaterial({ defines: skin.defines, vertexShader: partVertex, fragmentShader: partFragment, uniforms, side: THREE.DoubleSide });
   const pane = new THREE.ShaderMaterial({ defines: { ...skin.defines, PANE: 1 }, vertexShader: partVertex, fragmentShader: partFragment, uniforms, side: THREE.DoubleSide, transparent: true, depthWrite: false });
@@ -145,9 +147,18 @@ export function buildThings({ paints = [], shapes = {}, things = {}, words = [] 
         const { center, radius } = mesh.boundingSphere!;
         stands.push({ mesh, x: center.x, z: center.z, wide: radius, from: shape.from ?? 0, to: shape.to ?? 1600 });
         group.add(mesh); owned.push(mesh);
-        if (shape.shade && !panes) for (const m of list) { const own = new THREE.BufferGeometry().setAttribute("position", g.attributes.position.clone()).applyMatrix4(m); casts.push(own); owned.push(own); }
       }
     }
+    if (shape.shade) { const g = shapeOf(castsOf(shape.parts, paints), paints), corners = g.attributes.position.array; g.dispose(); if (corners.length) for (const list of cells.values()) for (const at of list) shades.push({ corners, at }); }
+  }
+  // All shadows come from one list of corners, so they are drawn in one go.
+  const casts: THREE.BufferGeometry[] = [];
+  if (shades.length) {
+    const all = new Float32Array(shades.reduce((n, s) => n + s.corners.length, 0)), p = new THREE.Vector3();
+    let n = 0;
+    for (const { corners, at } of shades) for (let i = 0; i < corners.length; i += 3, n += 3) p.fromArray(corners as number[], i).applyMatrix4(at).toArray(all, n);
+    casts.push(new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(all, 3)));
+    owned.push(casts[0]);
   }
   return {
     group, casts,

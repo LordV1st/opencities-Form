@@ -62,6 +62,7 @@ export function streetsOf(scene: THREE.Scene, roads: Road[], green: number[][], 
         });
         // A sidewalk ends where a bank or a wall starts, such as beside a street under a railway.
         const room = (half: number, way: number) => points.map(({ p, side }) => {
+          if (Math.hypot(p.x - cx, -p.y - cz) > REACH + 20) return half;
           const high = (d: number) => ground(p.x + side.x * way * d, -(p.y + side.y * way * d)), edge = high(w / 2);
           let d = w / 2 + 0.5;
           while (d < half && Math.abs(high(Math.min(half, d + 0.5)) - edge) < 0.3 + (d + 0.5 - w / 2) * 0.3) d += 0.5;

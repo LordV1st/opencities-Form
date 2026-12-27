@@ -73,7 +73,7 @@ export const wireFragment = /* glsl */ `
   void main() { gl_FragColor = vec4(haze(vec3(0.20, 0.21, 0.22) * (0.3 + 0.7 * uGround), vDist), 0.55 * (1.0 - smoothstep(120.0, 420.0, vDist))); }
 `;
 
-/** One car of a train. uCar: half its length, the length of its nose, and 0 for a coach, 1 for a locomotive, 2 for an open wagon. */
+/** One car of a train. uCar: half its length, the length of its nose, 0 for a coach, 1 for a locomotive, 2 for an open wagon, and the sum of 1 with a line along its bottom, 2 with a front of its own color and 4 with two floors. */
 export const trainVertex = /* glsl */ `
   varying vec3 vAt; varying vec3 vOwn; varying vec3 vN; varying vec3 vPos; varying float vDist;
   void main() {
@@ -107,7 +107,7 @@ export const trainFragment = /* glsl */ `
       if (own.y > 0.55 && nose < 0.02) c = uPaints[3];
       // The hood of a long nose, and its dark windscreen.
       if (long2 && nose > 0.0) { c = mix(c, uPaints[1], smoothstep(0.12, 0.3, nose) * step(1.0 + 0.5 * nose, y)); if (own.y > 0.2 || abs(vAt.x) < 0.7) glass = between(nose, 0.32, 0.66) * step(1.7, y) * (1.0 - smoothstep(0.95, 1.05, abs(vAt.x))); }
-      else if (nose > 0.0) { if (uCar.w > 1.5) c = uPaints[5]; if (own.z > 0.35) { c = uCar.w > 1.5 ? uPaints[5] : mix(uPaints[1], mod(uCar.w, 2.0) > 0.5 ? uPaints[2] : uPaints[0], step(y, 1.5)); glass = between(y, 1.75, 2.75) * (1.0 - smoothstep(1.0, 1.1, abs(vAt.x))); } }
+      else if (nose > 0.0) { bool faced = mod(uCar.w, 4.0) > 1.5; if (faced) c = uPaints[5]; if (own.z > 0.35) { c = faced ? uPaints[5] : mix(uPaints[1], mod(uCar.w, 2.0) > 0.5 ? uPaints[2] : uPaints[0], step(y, 1.5)); glass = between(y, 1.75, 2.75) * (1.0 - smoothstep(1.0, 1.1, abs(vAt.x))); } }
       if (wall && y > (uCar.w > 3.5 ? 0.9 : 1.0)) {
         if (uCar.z < 0.5) {
           float inside = step(1.2, uCar.x - abs(vAt.z)) * step(nose, 0.05), row = uCar.w > 3.5 ? max(between(y, 0.98, 1.72), between(y, 2.86, 3.62)) : between(y, 1.72, 2.62), panes = part((vAt.z + uCar.x) / 2.2 + 0.15, 0.76), door = between(abs(abs(vAt.z) - uCar.x * 0.52), -1.0, 0.72);

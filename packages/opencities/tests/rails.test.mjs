@@ -88,3 +88,34 @@ test("Oelde's railway passes the check, and mistakes in shapes are named", () =>
   assert.match(checkRails({ ...drawn(), paints: ["gray"] })[0], /paints/);
   assert.match(checkRails({ ...drawn(), timeZone: undefined }).join(), /period/);
 });
+test("only the cars that are out right now are drawn", async () => {
+  const rails = await build({ ...small(), period: 86400, timeZone: "Europe/Berlin", trips: Array.from({ length: 40 }, (_, i) => [0, "short", 20000 + i * 1000]) });
+  const cars = () => { let n = 0; rails.group.traverse((m) => { if (m.material?.uniforms?.uCar) n += m.count; }); return n; };
+  rails.clock(20030); assert.equal(cars(), 2);
+  rails.clock(20500); assert.equal(cars(), 0);
+  rails.dispose();
+});
+test("trains keep to the clock for people who prefer less motion, without moving in between", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: new Date("2027-01-12T09:00:00Z") });
+  const rails = await build({ ...small(), period: 86400, timeZone: "Europe/Berlin" });
+  near(rails.clock(), 36000);
+  t.mock.timers.tick(10_000); rails.update(0); near(rails.clock(), 36000);
+  t.mock.timers.tick(3_600_000); rails.update(0); near(rails.clock(), 39610);
+  rails.clock(1000); t.mock.timers.tick(3_600_000); rails.update(0); near(rails.clock(), 1000);
+  rails.dispose();
+});
+test("shadows come from what is wide enough, drawn in one go", async () => {
+  const { shapes, ...rest } = drawn(), [thick, block] = shapes.mast.parts;
+  const corners = async (parts, paints = rest.paints) => { const rails = await build({ ...rest, paints, shapes: { ...shapes, mast: { shade: true, parts } } }), all = rails.casts.map((g) => g.attributes.position.count); rails.dispose(); return all; };
+  // A square post and a block have 36 corners each, and two of each stand here.
+  assert.deepEqual(await corners([thick, block]), [144]);
+  assert.deepEqual(await corners([block, [0, 0, 0, 0, 0, 0, 0, 800, 6, 6], [0, 3, 0, 0, 0, 0, 0, 800, 5, 5, 8]]), [72]);
+  assert.deepEqual(await corners([[1, 5, 0, 0, 100, 0, 0, 0, 500, 0, 0]], ["#808080", "#6c7074 railing", "#b8ced2 pane"]), []);
+});
+test("the check names cars and signs that can't be drawn", () => {
+  const car = (more) => { const d = small(); Object.assign(d.cars.end, more); return checkRails(d); }, sign = (more) => checkRails({ ...drawn(), words: [{ text: "Oelde", size: [2.4, 0.5], paint: "#ffffff", back: "#17295c", ...more }] });
+  for (const good of [{}, { decks: 2 }, { bow: true }]) assert.deepEqual(car(good), []);
+  for (const bad of [{ decks: 3 }, { bow: "yes" }, { nose: -1 }]) assert.match(car(bad).join(), /car end/);
+  assert.deepEqual(sign({}), []);
+  for (const bad of [{ size: [2.4] }, { size: [2.4, 0] }, { back: undefined }, { paint: "white" }]) assert.match(sign(bad).join(), /words/);
+});

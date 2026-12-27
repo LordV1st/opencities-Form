@@ -248,7 +248,7 @@ export async function buildRails(data: Rails, ground: Ground, skin: Skin, rest: 
     const t = (q - at[lo]) / (at[hi] - at[lo] || 1), a = line[lo], b = line[hi];
     return out.set(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t);
   };
-  const fore = new THREE.Vector3(), aft = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), z = new THREE.Vector3(), x = new THREE.Vector3(), y = new THREE.Vector3(), matrix = new THREE.Matrix4(), none = new THREE.Matrix4().makeScale(0, 0, 0);
+  const fore = new THREE.Vector3(), aft = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), z = new THREE.Vector3(), x = new THREE.Vector3(), y = new THREE.Vector3(), matrix = new THREE.Matrix4();
   const real = () => { const t = secondsIn(data.timeZone!); return data.service ? shownAt(t, data.service) : t; };
   let clock = data.timeZone ? real() : 0, looked = clock, set = false;
   /** Where the trains are, by their names, with their middle cars' spots. */
@@ -256,33 +256,36 @@ export async function buildRails(data: Rails, ground: Ground, skin: Skin, rest: 
   const place = () => {
     const next: Record<string, number> = {};
     seen.length = 0;
+    // Only the cars that are out right now are handed to the graphics card. Most of a day's trains aren't.
     for (const r of running) {
       const t = (((clock - r.start) % r.round) + r.round) % r.round, away = t > r.time.total, front = away ? 0 : r.time.at(t);
       r.cars.forEach((car, i) => {
-        const mesh = meshes[car.kind], n = (next[car.kind] = (next[car.kind] ?? -1) + 1), s = front - car.behind, reach = car.long * 0.34;
-        if (away || s - car.long / 2 < -0.7 || s + car.long / 2 > r.way.long + 0.7 || r.way.hidden.some(([a, b]) => s - car.long / 2 > a + 4 && s + car.long / 2 < b - 4)) { mesh.setMatrixAt(n, none); return; }
+        const s = front - car.behind, reach = car.long * 0.34;
+        if (away || s - car.long / 2 < -0.7 || s + car.long / 2 > r.way.long + 0.7 || r.way.hidden.some(([a, b]) => s - car.long / 2 > a + 4 && s + car.long / 2 < b - 4)) return;
         spot(r.way, s + reach, fore); spot(r.way, s - reach, aft);
         z.subVectors(fore, aft).normalize();
         if (car.back) z.negate();
         x.crossVectors(up, z).normalize(); y.crossVectors(z, x);
         fore.add(aft).multiplyScalar(0.5);
         fore.y += 0.12;
-        mesh.setMatrixAt(n, matrix.makeBasis(x, y, z).setPosition(fore));
+        const n = next[car.kind] ?? 0;
+        next[car.kind] = n + 1;
+        meshes[car.kind].setMatrixAt(n, matrix.makeBasis(x, y, z).setPosition(fore));
         if (i === r.cars.length >> 1) seen.push({ name: r.way.name, x: fore.x, y: fore.y, z: fore.z, heading: Math.atan2(z.x, -z.z) });
       });
     }
-    for (const mesh of Object.values(meshes)) mesh.instanceMatrix.needsUpdate = true;
+    for (const [kind, mesh] of Object.entries(meshes)) { mesh.count = next[kind] ?? 0; mesh.instanceMatrix.needsUpdate = true; }
   };
   place();
   return {
     group,
     trains: seen,
-    /** Moves every train on. */
+    /** Moves every train on. For people who prefer less motion `dt` is 0, and the trains only stand somewhere else when a while has gone by. */
     update(dt: number) {
-      if (!dt) return;
+      if (!dt && (!data.timeZone || set)) return;
       clock += dt;
       // A page that was out of sight, or that draws slowly, falls behind the real clock.
-      if (data.timeZone && !set && Math.abs(clock - looked) > 5) { const now = real(); if (Math.abs(now - clock) > 4) clock = now; looked = clock; }
+      if (data.timeZone && !set && (!dt || Math.abs(clock - looked) > 5)) { const now = real(), late = Math.abs(now - clock) > (dt ? 4 : 30); if (late) clock = now; looked = clock; if (!dt && !late) return; }
       place();
     },
     /** Seconds since the timetable began. Films set it, so each take shows the same trains. */

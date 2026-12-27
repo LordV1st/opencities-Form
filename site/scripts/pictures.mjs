@@ -2,7 +2,8 @@
 //   node site/scripts/pictures.mjs [us/chicago ...]
 // The pictures come closer than the opening view. ZOOM=0.85 stands further back, for a tower whose top would be cut off.
 // VIEW="-33.857,151.2075,165,1500,0.16" pictures another view than the opening one: latitude, longitude, facing, distance and rise.
-// With OUT="folder" it leaves the place's own pictures alone, and takes one JPEG of each VIEW, separated by spaces. A sixth number looks that many meters above the ground, TIME=night takes them after dark, and CLOCK sets the timetable of trains and buses, in seconds after midnight. PATIENCE is how many seconds it waits at most for the sharp ground, 40 if not set.
+// With OUT="folder" it leaves the place's own pictures alone, and takes one JPEG of each VIEW, separated by spaces. A sixth number looks that many meters above the ground, TIME=night takes them after dark, and CLOCK sets the timetable of trains and buses, in seconds after midnight. PATIENCE is how many seconds it waits at most for the sharp ground, 40 if not set. SHARP=2 doubles the size.
+// WALK="51.829,8.143,75,30.4" adds pictures by someone who stands in the street: latitude, longitude, facing, and height above the map's zero. AVATAR="/avatars,a" names the folder and the figure, and STAY how many milliseconds each spot gets to load.
 import { existsSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -25,8 +26,8 @@ if (process.env.OUT) {
     if (time) window.city.time(time);
   }, [id, poses[0], process.env.TIME]);
   await page.waitForTimeout(Number(process.env.WAIT) || 9000);
-  // The clock goes on while a picture loads, so it is set again right before each one.
-  const clock = async () => { if (process.env.CLOCK) await page.evaluate((t) => { window.city.trains(t); }, Number(process.env.CLOCK)); };
+  // The clock goes on while a picture loads, so it is set again right before each one. Trains load last, so it waits for them.
+  const clock = async () => { if (process.env.CLOCK) await page.waitForFunction((t) => { window.city.buses(t); return window.city.trains(t) || !window.city.place.rails; }, Number(process.env.CLOCK), { timeout: 60_000, polling: 500 }).catch(() => console.log("The trains never came.")); };
   for (const [i, pose] of poses.entries()) {
     await page.evaluate((p) => window.city.setCamera(p), pose);
     await page.waitForTimeout(i ? 5000 : 3000);
@@ -37,7 +38,6 @@ if (process.env.OUT) {
     await page.screenshot({ path: join(process.env.OUT, `${id.split("/").at(-1)}-${i + 1}.jpg`), type: "jpeg", quality: 88, timeout: 120_000 });
     console.log(`Picture ${i + 1} of ${poses.length}`);
   }
-  // Pictures from the street, by someone who stands there: "lat,lon,facing,height above the map's zero".
   for (const [i, view] of (process.env.WALK ?? "").split(" ").filter(Boolean).entries()) {
     const [lat, lon, facing, up] = view.split(",").map(Number);
     await page.evaluate(async ([at, facing, up, folder, name]) => {

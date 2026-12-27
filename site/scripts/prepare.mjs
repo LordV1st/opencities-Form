@@ -53,6 +53,8 @@ const route = preview ? json(join(example, "route.json")) : null, areas = [];
 if (preview) for (const file of [join(example, "index.html"), join(example, "trip.mjs"), join(example, "drive.html"), join(example, "drive.mjs"), ...bay.map(([, folder]) => join(folder, "place.json"))]) {
   if (!existsSync(file)) throw new Error(`Missing Bay preview input: ${file}`);
 }
+// Checked before anything is deleted, so a slip such as "de" or ".." never takes other files along.
+if (only && !source.some(([id]) => id === only)) throw new Error(`There is no place called ${only}. Name one like this: de/oelde`);
 const before = only ? json(join(to, "regions.json")) : [];
 rmSync(preview ? output : only ? join(to, only) : to, { recursive: true, force: true });
 mkdirSync(to, { recursive: true });
@@ -166,7 +168,6 @@ for (const [id, folder] of source) {
 }
 const first = ["us/new-york", "us/chicago", "us/san-francisco", "us/washington", "us/scottsdale"], rank = (p) => { const i = first.indexOf(p.id); return i < 0 ? 99 : i; };
 if (only) {
-  if (!areas.length) throw new Error(`There is no place called ${only}`);
   const beside = before.filter((a) => a.id !== only && touch(a, areas[0])), file = join(to, only, "place.json");
   if (beside.length) writeFileSync(file, JSON.stringify({ ...json(file), beside: beside.map(({ id, name, center, reach, border, link, preferred }) => ({ id, name, center, reach, border, link, preferred })), border: areas[0].border, link: areas[0].link }));
 } else if (!preview) {
