@@ -4,6 +4,8 @@ import { mountCity } from "opencities/engine";
 import { SIGHTS } from "./ziele.js";
 import { search } from "./suche.js";
 import { askCompass, canLocate, follow } from "./ortung.js";
+import { follow as ask } from "./live.js";
+import { a2 } from "./themen/a2.js";
 import { hinweise as NOTES } from "../korrekturen.json";
 
 const $ = (id) => document.getElementById(id);
@@ -41,7 +43,7 @@ const canDraw = () => { try { const gl = document.createElement("canvas").getCon
 
 // What stands there.
 const inform = ({ name, notice, what = "", height, source, link }) => {
-  leaveCrops(); leaveMills(); leavePlants();
+  leaveCrops(); leaveMills(); leavePlants(); road.leave();
   $("info").querySelector("h2").textContent = name;
   $("what").replaceChildren(...(notice ? [make("strong", notice)] : []), what);
   const more = [];
@@ -178,7 +180,7 @@ shine();
 // The bus lines.
 $("lines").onclick = () => { lines = !lines; city?.busLines(lines); $("lines").setAttribute("aria-pressed", lines); };
 /** The buttons for what loads a moment after the city. Nobody needs them while roaming. */
-const showLayers = () => { for (const [id, there] of [["fields", fields], ["wind", mills], ["sun", plants], ["lines", buses]]) $(id).hidden = !there || Boolean(me); };
+const showLayers = () => { for (const [id, there] of [["fields", fields], ["wind", mills], ["sun", plants], ["lines", buses], ["a2", city]]) $(id).hidden = !there || Boolean(me); };
 
 // The fields and what grows on them.
 const number = (n, digits = 0) => n.toLocaleString("de-DE", { maximumFractionDigits: digits });
@@ -190,7 +192,7 @@ const showCrops = () => {
   $("season").replaceChildren(...SEASONS.map(([key, name]) => { const b = make("button", name, { onclick: () => { city.fields(key); showCrops(); } }); b.setAttribute("aria-pressed", key === season); return b; }));
   $("crops").querySelector("ul").replaceChildren(...(season ? [...sums].sort((a, b) => b[1].area - a[1].area).map(([kind, { area, color }]) => { const li = make("li"), dot = make("i"); dot.style.background = color; li.append(dot, make("span", CROPS[kind]), make("small", `${number(area)} ha`)); return li; }) : []));
   $("info").hidden = true;
-  leaveMills(); leavePlants();
+  leaveMills(); leavePlants(); road.leave();
   $("crops").hidden = false;
   $("fields").setAttribute("aria-expanded", "true");
   hint();
@@ -213,7 +215,7 @@ const showMills = () => {
   $("plan").setAttribute("aria-pressed", planned);
   $("plan").hidden = built.length === all.length;
   $("info").hidden = true;
-  leaveCrops(); dimPlants();
+  leaveCrops(); dimPlants(); road.dim();
   $("mills").hidden = false;
   $("wind").setAttribute("aria-expanded", "true");
   $("wind").setAttribute("aria-pressed", true);
@@ -251,7 +253,7 @@ const showPlants = () => {
   $("coming").setAttribute("aria-pressed", planned);
   $("coming").hidden = built.length === all.length;
   $("info").hidden = true;
-  leaveCrops(); dimMills();
+  leaveCrops(); dimMills(); road.dim();
   $("plants").hidden = false;
   $("sun").setAttribute("aria-expanded", "true");
   $("sun").setAttribute("aria-pressed", true);
@@ -278,6 +280,9 @@ const onSolar = (p) => {
   const more = p.shared.length ? ` · Hier liegen ${all.length} Anlagen nebeneinander, zusammen ${powerOf(all.reduce((sum, s) => sum + s.kw, 0))}` : "";
   inform({ name: p.ground ? "Solarpark" : "Solaranlage", what: `${powerOf(p.kw)}${p.modules ? ` aus ${number(p.modules)} Modulen` : ""} · ${start}${more}${p.guess ? " · Lage auf dem Dach geschätzt" : ""}` });
 };
+
+// What happens on the A2 right now.
+const road = a2({ $, make, follow: ask, map: () => city, inform, quiet, glide: (pose) => { glide(pose); mark(-1); }, spotOf: (x, z) => [CENTER[0] - z / 111320, CENTER[1] + x / WIDE], open: () => { quiet(); leaveCrops(); dimMills(); dimPlants(); hint(); } });
 
 // Search.
 let list = null, hits = [], at = -1, /** What the open list answers. */ answered = null;
@@ -355,7 +360,8 @@ const roaming = (on) => {
   document.body.classList.toggle("roams", on);
   quiet();
   showLayers();
-  leaveCrops(); dimMills(); dimPlants();
+  // What is reported on the A2 stays on the road, for whoever drives there.
+  leaveCrops(); dimMills(); dimPlants(); road.leave();
 };
 $("go").onclick = async () => {
   stopHere();
@@ -434,10 +440,11 @@ else {
   const first = linked();
   mountCity("#city", {
     place: PLACE, base: "places", label: "3D-Karte von Oelde. Pfeiltasten verschieben, mit Umschalt drehen und neigen, Plus und Minus zoomen.",
-    ownCredit: true, busNote: "Beispielfahrplan, keine Echtzeit", camera: first?.pose, onPick: picked, onField, onTurbine, onSolar, onError: failed, onBuses: () => { buses = true; showLayers(); },
+    ownCredit: true, busNote: "Beispielfahrplan, keine Echtzeit", camera: first?.pose, onPick: picked, onField, onTurbine, onSolar, onRoad: road.onRoad, onError: failed, onBuses: () => { buses = true; showLayers(); },
     onLayer: (layer) => { if (layer === "fields") fields = true; else if (layer === "solar") plants = true; else mills = true; showLayers(); },
     onReady: (view) => {
       city = window.oelde = view;
+      showLayers();
       say();
       $("poster").classList.add("gone");
       for (const b of [$("go"), $("q"), $("share"), ...$("sights").children]) b.disabled = false;
