@@ -284,6 +284,19 @@ What we learned:
 
 `city.buses(clock, speed)` sets the time for pictures, in seconds after midnight, and `city.busLines(true)` shows every line.
 
+## Cars, trucks and buses
+
+Every vehicle is made in code when the site needs it, so no place downloads anything for them. `engine/coachwork.ts` is the kit: a skin between a few cross sections, with windows, lamps, seams, doors and wheels laid on top. `car-shapes.ts`, `truck-shapes.ts` and `bus-shapes.ts` hold the measures, `vehicle-shaders.ts` the paint, glass and lights, and `fleet.ts` draws them all.
+
+- **Add a kind of car** as one more entry in `CARS`, in meters. Then give it a share in `cars.ts`. `tests/vehicles.test.mjs` checks its size, that its wheels stand on the road and that it stays within the corner limits.
+- **Four versions of each.** Up close a car has about 10,000 triangles, then 2,700, then 750, and from far away a few flat sides. The size on the screen decides, and only a few near ones are drawn in full. They are made on demand, at most one in each picture, so nothing freezes.
+- **Lift stickers toward the camera, not off the body.** A window laid flat on a curved side sinks into it wherever the body has fewer corners than the window. The shader moves such parts one or two centimeters closer in depth only. The simple versions also need more rows in a windshield, or the roof edge shows through it.
+- **Cars are drawn larger from far away,** up to twice as large, as they always were. They shrink to their real size as the camera comes close, and are always real beside someone who walks.
+- **A road is one line for cars.** `routes.ts` joins the pieces of a street, also over its bridges, and rounds the corners. The map holds each side of a motorway as a street of its own, so cars drove both ways on each. Two motorway lines side by side now get one direction each.
+- **Check a line's direction after joining pieces.** Turning a joined line around once sent the whole A2 the wrong way.
+- **Some words are taken in shaders.** `cast` compiles nowhere, and the page then shows no shadows but works otherwise. The type check can't see it. Look at the page's console after every change to a shader.
+- **What is typical, not recorded:** sizes, how many cars of each kind and color, speeds, and that a bus opens its doors when it waits for 6 seconds or more. No vehicle copies a real model or carries a logo.
+
 ## Streams and lakes with real beds
 
 Water used to be a flat blue shape, and a stream was only a dark line in the photo. `npm run water` writes `water.json`, and `places/de/oelde` is the example: 192 km of streams and ditches, 364 ponds and lakes, and 113 small bridges and dams. The command takes half a minute once the heights are downloaded.

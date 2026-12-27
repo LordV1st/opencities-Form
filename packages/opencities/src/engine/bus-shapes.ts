@@ -1,8 +1,11 @@
 import * as THREE from "three";
+import { car, type Car, type Model } from "./car-shapes.ts";
+import { Coachwork, surface, type Surface } from "./coachwork.ts";
 
 /** What each piece is made of. The shader draws the rest. */
-export const PART = { plain: 0, paint: 1, glass: 2, front: 3, back: 4, display: 5, sign: 7, text: 8, paving: 9, lamp: 10 } as const;
+export const PART = { plain: 0, sign: 7, text: 8, paving: 9, lamp: 10 } as const;
 type Point = readonly [number, number, number];
+type Corner = [number, number, number]; type Corners = [Corner, Corner, Corner, Corner];
 type Piece = [g: THREE.BufferGeometry, color: string, part?: number];
 
 /** Joins colored pieces into one shape. */
@@ -28,121 +31,100 @@ export function quad(a: Point, b: Point, c: Point, d: Point, [u0, v0, u1, v1]: n
   g.computeVertexNormals();
   return g;
 }
-/** A pane on a side of a bus that drives toward +z. The right side is -x. */
-const sidePane = (right: boolean, x: number, y0: number, y1: number, z0: number, z1: number, uv?: number[]) => (right ? quad([-x, y0, z0], [-x, y0, z1], [-x, y1, z1], [-x, y1, z0], uv) : quad([x, y0, z1], [x, y0, z0], [x, y1, z0], [x, y1, z1], uv));
+/** What the shape of a bus is made of, from close, from the map and from far away. */
+export type Body = Pick<Model, "long" | "wide" | "tall" | "wheel" | "room" | "shape"> & { /** Meters from the front to each axle. */ axles: [number, number] };
+const WHITE = "#f3f3f0", BLACK = "#0e1012", TRIM = "#23282c", GLASS = "#20272c";
 
-type Ring = { z: number; top: number; wide: number };
-/** The body: one rounded section after another from the back to the front, closed at both ends. */
-function shell(rings: Ring[], low: number) {
-  const round = ({ z, top, wide: w }: Ring): Point[] => { const r = Math.min(0.32, (top - low) / 3); return [[w, low, z], [w, top - r, z], [w - r * 0.3, top - r * 0.3, z], [w - r, top, z], [-w + r, top, z], [-w + r * 0.3, top - r * 0.3, z], [-w, top - r, z], [-w, low, z]]; };
-  const position: number[] = [], lines = rings.map(round), tri = (...p: Point[]) => { for (const q of p) position.push(...q); };
-  for (let i = 1; i < lines.length; i++) {
-    const a = lines[i - 1], b = lines[i];
-    for (let k = 0; k < 8; k++) { const n = (k + 1) % 8; tri(a[k], b[n], b[k]); tri(a[k], a[n], b[n]); }
-  }
-  for (const [l, front] of [[lines[0], false], [lines[lines.length - 1], true]] as const) for (let k = 1; k < 7; k++) front ? tri(l[0], l[k], l[k + 1]) : tri(l[0], l[k + 1], l[k]);
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(position, 3));
-  g.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array((position.length / 3) * 2), 2));
-  g.computeVertexNormals();
-  return g;
+/** Two leaves of a door on the right. They slide out and apart. Behind them is the inside of the bus. */
+function leaves(k: Coachwork, s: Surface, a: number, b: number, low: number, high: number) {
+  const m = (a + b) / 2, rows = (y0: number, y1: number, z0: number, z1: number): [number, number, number][] => [0, 0.25, 0.5, 0.75, 1].map((t) => [y0 + (y1 - y0) * t, z0, z1]);
+  if (!k.detail) { k.paint(GLASS, "glass").sides(s, [[low, a, b], [high, a, b]], 0.02, 2, -1); return; }
+  k.paint("#5a5c58", "open").sides(s, rows(low - 0.06, high, a, b), 0.004, 3, -1);
+  for (const [z0, z1, way] of [[a, m, -1], [m, b, 1]] as const) k.door(way * (b - a) * 0.46, 0.09, () => {
+    k.paint(BLACK, "lens").sides(s, rows(low - 0.06, high, z0, z1), 0.02, 2, -1).paint(GLASS, "glass").sides(s, rows(low + 0.04, high - 0.08, z0 + 0.05, z1 - 0.05), 0.024, 2, -1);
+    if (k.detail > 1) k.paint("#e3b21c", "plain").bar([-s.wide(m, 1.3) - 0.045, 0.85, m + way * 0.1], [-s.wide(m, 1.3) - 0.045, 1.75, m + way * 0.1], 0.016, 6);
+  });
 }
-const wheel = (x: number, z: number, r: number): Piece[] => {
-  const side = Math.sign(x);
-  return [
-    [new THREE.CircleGeometry(r + 0.09, 18, 0, Math.PI).rotateY((side * Math.PI) / 2).translate(x + side * 0.004, r - 0.02, z), "#121416"],
-    [new THREE.CylinderGeometry(r, r, 0.26, 18).rotateZ(Math.PI / 2).translate(x - side * 0.1, r, z), "#191a1c"],
-    [new THREE.CylinderGeometry(r * 0.56, r * 0.56, 0.02, 14).rotateZ(Math.PI / 2).translate(x + side * 0.035, r, z), "#9ea3a7"],
-    [new THREE.CylinderGeometry(r * 0.18, r * 0.2, 0.05, 10).rotateZ(Math.PI / 2).translate(x + side * 0.05, r, z), "#6d7276"],
-  ];
-};
-
-export type Body = { long: number; wide: number; tall: number; /** Meters from the front to each axle. */ axles: [number, number]; shape: () => THREE.BufferGeometry };
-const WHITE = "#f3f3f0", DARK = "#15191c", TRIM = "#23282c";
 
 /** A low-floor city bus of twelve meters, with doors on the right. */
-function cityBus() {
-  const w = 1.265, list: Piece[] = [[shell([{ z: -6, top: 2.9, wide: 1.16 }, { z: -5.88, top: 3, wide: w }, { z: 5.7, top: 3, wide: w }, { z: 5.92, top: 2.97, wide: 1.2 }, { z: 6, top: 2.9, wide: 1.1 }], 0.32), WHITE, PART.paint]];
-  const doors: [number, number][] = [[4.42, 5.62], [-0.42, 0.9]];
-  for (const right of [false, true]) {
-    const free = right ? [[-5.55, -0.5], [0.98, 4.34]] : [[-5.55, 5.5]];
-    for (const [a, b] of free) {
-      list.push([sidePane(right, w + 0.004, 1.12, 2.5, a, b), DARK]);
-      const n = Math.max(1, Math.round((b - a) / 1.55));
-      for (let i = 0; i < n; i++) { const z0 = a + ((b - a) * i) / n + 0.03, z1 = a + ((b - a) * (i + 1)) / n - 0.03; list.push([sidePane(right, w + 0.009, 1.16, 2.46, z0, z1), "#2c363d", PART.glass], [sidePane(right, w + 0.012, 2.1, 2.115, z0 + 0.04, z1 - 0.04), "#0e1113"]); }
+const cityBus: Body = {
+  long: 12, wide: 2.55, tall: 3.2, axles: [2.7, 8.6], wheel: 0.48, room: { half: 1.2, low: 1.08, high: 2.62, back: -5.7, front: 5.75, seats: [4.05, 0.78, 12] },
+  shape(detail) {
+    const k = new Coachwork(detail), full = detail > 1, w = 1.275, s = surface({
+      top: [[-6, 2.94], [-5.8, 3.04], [5.5, 3.05], [5.8, 3.0], [6, 2.9]], belt: [[-6, 1.05], [6, 1.05]], half: [[-6, 1.2], [-5.6, w], [5.3, w], [6, 1.2]], low: [[-6, 0.4], [-5, 0.32], [5.2, 0.32], [6, 0.3]],
+      nose: [[0.3, 5.92], [0.7, 5.99], [1.1, 6], [2.3, 5.94], [3.05, 5.78]], tail: [[0.3, -5.92], [0.8, -6], [2.2, -5.97], [3.05, -5.88]], round: { nose: [0.32, 2.8], tail: [0.16, 3] }, lean: 0.025, crown: 0.17, soft: 0.12, tuck: 0.02, axles: [3.3, -2.6], wheel: 0.48, tire: 0.3, room: 0.07,
+    }), high = 2.6, two = [1, -1] as const, doors: [number, number][] = [[4.36, 5.56], [-0.42, 0.92]];
+    k.paint(WHITE, "paint").body(s, [2.4, 0.9, 0.45][detail], full ? [7, 4, 7] : detail ? [4, 2, 4] : [2, 1, 2]).belly(s);
+    // One dark band of glass on each side, with thin gaps between the panes.
+    for (const side of two) for (const [a, b] of side > 0 ? [[-5.6, 5.5]] : [[-5.6, -0.5], [1.0, 4.28]]) {
+      const n = detail ? Math.max(1, Math.round((b - a) / 1.55)) : 1, pane = (z0: number, z1: number, y0: number, y1: number, out: number, m: number) => k.pane(s, [z0, z1], [z0, z1], () => y0, () => y1, out, m, 2, side);
+      if (detail) { k.paint(BLACK, "lens"); pane(a, b, 1.1, high, 0.004, 12); }
+      for (let i = 0; i < n; i++) {
+        const z0 = a + ((b - a) * i) / n + 0.025, z1 = a + ((b - a) * (i + 1)) / n - 0.025;
+        k.paint(GLASS, "glass"); pane(z0, z1, 1.14, high - 0.05, 0.007, 2);
+        // A small part at the top that tilts open.
+        if (full && i % 2) { k.paint(BLACK, "seam"); pane(z0 + 0.05, z1 - 0.05, 2.16, 2.185, 0.0095, 1); }
+      }
     }
-    for (const z of [3.3, -2.6]) list.push(...wheel((right ? -1 : 1) * w, z, 0.48));
-    list.push([sidePane(right, w + 0.003, 0.32, 0.44, -5.8, 5.6), TRIM], [sidePane(right, w + 0.003, 0.98, 1.0, -5.8, 5.6), "#c9cbca"]);
-    // Side markers in amber.
-    for (const z of [-4.6, -0.9, 2.1]) list.push([sidePane(right, w + 0.006, 0.72, 0.77, z, z + 0.14), "#d98a1c"]);
-  }
-  for (const [a, b] of doors) {
-    const m = (a + b) / 2;
-    list.push([sidePane(true, w + 0.005, 0.36, 2.56, a, b), DARK]);
-    for (const [c, d] of [[a + 0.05, m - 0.02], [m + 0.02, b - 0.05]]) list.push([sidePane(true, w + 0.011, 0.46, 2.46, c, d), "#33404a", PART.glass]);
-    for (const z of [m - 0.09, m + 0.09]) list.push([box(0.025, 0.9, 0.025, -w - 0.03, 1.35, z), "#e3b21c"]);
-  }
-  // The front: windshield, display, lights and wipers.
-  list.push(
-    [quad([-1.1, 0.98, 6.004], [1.1, 0.98, 6.004], [1.04, 2.86, 6.004], [-1.04, 2.86, 6.004]), DARK], [quad([-1.05, 1.04, 6.01], [1.05, 1.04, 6.01], [1.02, 2.46, 6.01], [-1.02, 2.46, 6.01]), "#34424b", PART.glass],
-    [quad([-0.92, 2.51, 6.014], [0.92, 2.51, 6.014], [0.92, 2.81, 6.014], [-0.92, 2.81, 6.014]), "#0b0b0a", PART.display],
-    [box(0.02, 0.9, 0.02, -0.35, 1.42, 6.03), "#0c0e10"], [box(0.02, 0.9, 0.02, 0.45, 1.42, 6.03), "#0c0e10"],
-    [quad([-1.12, 0.32, 6.006], [1.12, 0.32, 6.006], [1.12, 0.5, 6.006], [-1.12, 0.5, 6.006]), TRIM], [quad([-0.26, 0.54, 6.012], [0.26, 0.54, 6.012], [0.26, 0.65, 6.012], [-0.26, 0.65, 6.012]), "#eef0ef"],
-  );
-  for (const s of [-1, 1]) list.push(
-    [quad([s * 0.86 - 0.2, 0.62, 6.014], [s * 0.86 + 0.2, 0.62, 6.014], [s * 0.86 + 0.2, 0.84, 6.014], [s * 0.86 - 0.2, 0.84, 6.014]), "#dfe3e2", PART.front],
-    [box(0.04, 0.04, 0.42, s * 1.2, 2.72, 6.1), DARK], [box(0.22, 0.44, 0.1, s * 1.26, 2.42, 6.3), DARK],
-    [quad([s * 1.03 + 0.09, 0.8, -6.008], [s * 1.03 - 0.09, 0.8, -6.008], [s * 1.03 - 0.09, 1.42, -6.008], [s * 1.03 + 0.09, 1.42, -6.008]), "#8f1712", PART.back],
-  );
-  // The back: window, engine cover and number.
-  list.push(
-    [quad([0.98, 1.72, -6.006], [-0.98, 1.72, -6.006], [-0.95, 2.5, -6.006], [0.95, 2.5, -6.006]), "#2c363d", PART.glass], [quad([0.82, 0.72, -6.006], [-0.82, 0.72, -6.006], [-0.82, 1.5, -6.006], [0.82, 1.5, -6.006]), "#d9dad7"],
-    ...[0.86, 1.0, 1.14, 1.28].map((y): Piece => [quad([0.7, y, -6.01], [-0.7, y, -6.01], [-0.7, y + 0.05, -6.01], [0.7, y + 0.05, -6.01]), TRIM]),
-    [quad([1.12, 0.32, -6.007], [-1.12, 0.32, -6.007], [-1.12, 0.5, -6.007], [1.12, 0.5, -6.007]), TRIM], [quad([0.26, 0.55, -6.01], [-0.26, 0.55, -6.01], [-0.26, 0.66, -6.01], [0.26, 0.66, -6.01]), "#eef0ef"],
-    [quad([0.3, 2.56, -6.01], [-0.3, 2.56, -6.01], [-0.3, 2.82, -6.01], [0.3, 2.82, -6.01]), "#0b0b0a"], [quad([0.28, 2.57, -6.014], [-0.28, 2.57, -6.014], [-0.28, 2.81, -6.014], [0.28, 2.81, -6.014], [0, 0, 0.27, 1]), "#0b0b0a", PART.display],
-    [sidePane(true, w + 0.016, 2.2, 2.44, 2.72, 4.22), "#0b0b0a", PART.display],
-    // On the roof: air conditioning and two hatches.
-    [box(1.7, 0.24, 2.3, 0, 3.1, 2.4), "#dfe0dd"], [box(1.3, 0.05, 1.9, 0, 3.24, 2.4), "#b8bcbb"], [box(1.5, 0.2, 1.5, 0, 3.08, -4.5), "#d3d5d2"], [box(0.8, 0.07, 0.8, 0, 3.03, -0.3), "#c3c7c6"], [box(0.8, 0.07, 0.8, 0, 3.03, -2.6), "#c3c7c6"],
-  );
-  return join(list);
-}
-
-/** A van, or the longer and taller one that volunteers drive as a small bus. */
-function van(long: number, w: number, tall: number, small: boolean) {
-  const f = long / 2, nose = small ? 1.18 : 1.02, foot = f - (small ? 0.95 : 1.02), head = foot - (small ? 0.72 : 0.82), list: Piece[] = [[shell([{ z: -f, top: tall - 0.1, wide: w - 0.08 }, { z: -f + 0.1, top: tall, wide: w }, { z: head, top: tall, wide: w }, { z: foot, top: nose + 0.12, wide: w }, { z: f - 0.18, top: nose - 0.06, wide: w - 0.04 }, { z: f, top: nose - 0.28, wide: w - 0.14 }], 0.3), WHITE, PART.paint]];
-  const sill = nose + 0.06, lid = tall - 0.26;
-  list.push([quad([-w + 0.14, nose + 0.16, foot + 0.02], [w - 0.14, nose + 0.16, foot + 0.02], [w - 0.24, lid + 0.06, head + 0.06], [-w + 0.24, lid + 0.06, head + 0.06]), "#34424b", PART.glass]);
-  for (const right of [false, true]) {
-    // The front side window follows the windshield.
-    const x = w + 0.008, z0 = head - 0.72, corners: Point[] = [[x, sill, foot - 0.12], [x, sill, z0], [x, lid, z0], [x, lid, head - 0.02]];
-    list.push([right ? quad([-x, sill, z0], [-x, sill, foot - 0.12], [-x, lid, head - 0.02], [-x, lid, z0]) : quad(corners[0], corners[1], corners[2], corners[3]), "#2c363d", PART.glass]);
-    const n = small ? 4 : 2, back = -f + 0.25;
-    for (let i = 0; i < n; i++) list.push([sidePane(right, x, sill, lid, back + ((z0 - 0.08 - back) * i) / n + 0.04, back + ((z0 - 0.08 - back) * (i + 1)) / n - 0.04), "#2c363d", PART.glass]);
-    for (const z of [f - 0.95, -f + (small ? 1.55 : 0.98)]) list.push(...wheel((right ? -1 : 1) * w, z, 0.35));
-    list.push([sidePane(right, w + 0.003, 0.3, 0.42, -f + 0.1, f - 0.4), TRIM], [box(0.16, 0.2, 0.1, (right ? -1 : 1) * (w + 0.12), nose + 0.22, foot - 0.12), DARK]);
-  }
-  if (small) list.push([sidePane(true, w + 0.004, 0.4, lid + 0.04, head - 1.95, head - 0.82), DARK], [sidePane(true, w + 0.011, 0.5, lid, head - 1.88, head - 1.4), "#33404a", PART.glass], [sidePane(true, w + 0.011, 0.5, lid, head - 1.36, head - 0.88), "#33404a", PART.glass]);
-  const shown = small ? 0.72 : 0.56, bottom = lid - 0.1;
-  list.push(
-    // The line stands behind the top of the windshield.
-    [quad([-shown, bottom, head + 0.2], [shown, bottom, head + 0.2], [shown, bottom + 0.2, head + 0.075], [-shown, bottom + 0.2, head + 0.075]), "#0b0b0a", PART.display],
-    [quad([w - 0.2, sill, -f - 0.006], [-w + 0.2, sill, -f - 0.006], [-w + 0.26, lid, -f - 0.006], [w - 0.26, lid, -f - 0.006]), "#2c363d", PART.glass],
-    [quad([0.26, 0.62, -f - 0.008], [-0.26, 0.62, -f - 0.008], [-0.26, 0.73, -f - 0.008], [0.26, 0.73, -f - 0.008]), "#eef0ef"], [quad([-0.26, 0.42, f + 0.006], [0.26, 0.42, f + 0.006], [0.26, 0.53, f + 0.006], [-0.26, 0.53, f + 0.006]), "#eef0ef"],
-    [quad([-w + 0.2, 0.3, f + 0.005], [w - 0.2, 0.3, f + 0.005], [w - 0.2, 0.42, f + 0.005], [-w + 0.2, 0.42, f + 0.005]), TRIM],
-  );
-  for (const s of [-1, 1]) list.push(
-    [quad([s * (w - 0.33) - 0.15, 0.6, f + 0.012], [s * (w - 0.33) + 0.15, 0.6, f + 0.012], [s * (w - 0.33) + 0.15, 0.74, f + 0.012], [s * (w - 0.33) - 0.15, 0.74, f + 0.012]), "#dfe3e2", PART.front],
-    [quad([s * (w - 0.16) + 0.06, 0.75, -f - 0.008], [s * (w - 0.16) - 0.06, 0.75, -f - 0.008], [s * (w - 0.16) - 0.06, 1.25, -f - 0.008], [s * (w - 0.16) + 0.06, 1.25, -f - 0.008]), "#8f1712", PART.back],
-  );
-  if (small) list.push([box(1.1, 0.14, 1.2, 0, tall + 0.06, -0.6), "#dfe0dd"]);
-  return join(list);
-}
-
-export const BODIES: Record<"bus" | "small" | "van", Body> = {
-  bus: { long: 12, wide: 2.55, tall: 3.2, axles: [2.7, 8.6], shape: cityBus },
-  small: { long: 7.2, wide: 2.06, tall: 2.8, axles: [0.95, 5.65], shape: () => van(7.2, 1.03, 2.75, true) },
-  van: { long: 5.1, wide: 1.94, tall: 1.95, axles: [0.95, 4.12], shape: () => van(5.1, 0.97, 1.94, false) },
+    for (const [a, b] of doors) leaves(k, s, a, b, 0.42, 2.52);
+    // The front: one large pane that also covers the display, the lamps, and the number.
+    const front = (rows: [number, number, number][], out: number, n: number, both = false) => k.end(s, 1, rows, out, n, both), back = (rows: [number, number, number][], out: number, n: number, both = false) => k.end(s, -1, rows, out, n, both);
+    if (detail) { k.paint(BLACK, "lens"); front([[0.98, -1.12, 1.12], [2.86, -1.02, 1.02]], 0.004, 10); }
+    k.paint(GLASS, "glass"); front([[1.03, -1.09, 1.09], [2.44, -1.04, 1.04]], 0.008, 10);
+    k.across(s, 0.92, 2.49, 2.78);
+    if (detail) {
+      k.paint("#39404a", "lens"); front([[0.56, 0.72, 1.17], [0.88, 0.8, 1.18]], 0.004, 6, true);
+      k.paint("#f2f4f5", "head"); front([[0.82, 0.84, 1.15], [0.845, 0.84, 1.15]], 0.009, 5, true); for (const x of [0.86, 1.02]) front([[0.62, x - 0.03, x + 0.03], [0.65, x - 0.055, x + 0.055], [0.71, x - 0.055, x + 0.055], [0.74, x - 0.03, x + 0.03]], 0.0085, 2, true);
+      k.paint(TRIM, "plain"); front([[0.36, -0.98, 0.98], [0.47, -1.06, 1.06]], 0.004, 8); k.paint("#eceeec", "plate"); front([[0.52, -0.26, 0.26], [0.63, -0.26, 0.26]], 0.014, 2);
+    } else { k.paint("#e8ebec", "head"); front([[0.58, 0.75, 1.1], [0.86, 0.75, 1.1]], 0.02, 2, true); }
+    // Behind: a window, the lid over the engine, and the lamps on top of each other.
+    k.paint(GLASS, "glass"); back([[1.72, -0.98, 0.98], [2.5, -0.95, 0.95]], 0.008, 6);
+    k.paint(detail ? "#5d0f10" : "#8f1712", detail ? "lens" : "tail"); back([[0.78, 0.98, 1.16], [1.46, 0.98, 1.16]], 0.005, 2, true);
+    k.words([[-0.26, 2.58, s.back(0.2, 2.6) - 0.03], [0.26, 2.58, s.back(0.2, 2.6) - 0.03], [0.26, 2.8, s.back(0.2, 2.8) - 0.03], [-0.26, 2.8, s.back(0.2, 2.8) - 0.03]].map(([x, y, q]) => [-x, y, q] as Corner).map((_, i, l) => l[i ^ 1]) as Corners, [0, 0, -1], [0, 0, 0.27, 1]);
+    if (detail) {
+      k.paint("#b3191a", "tail"); back([[1.2, 1.0, 1.14], [1.43, 1.0, 1.14]], 0.01, 2, true); k.paint("#d8791d", "amber"); back([[1.02, 1.0, 1.14], [1.16, 1.0, 1.14]], 0.01, 2, true); k.paint("#dcdedd", "white"); back([[0.82, 1.0, 1.14], [0.97, 1.0, 1.14]], 0.01, 2, true);
+      k.paint(TRIM, "plain"); back([[0.44, -1.0, 1.0], [0.52, -1.06, 1.06]], 0.005, 6); k.paint("#eceeec", "plate"); back([[0.55, -0.26, 0.26], [0.66, -0.26, 0.26]], 0.014, 2);
+      k.paint("#7d1512", "tail"); back([[2.86, 0.6, 0.84], [2.89, 0.6, 0.84]], 0.012, 2, true);
+    }
+    // The line and where it goes, also beside the front door.
+    const q = -s.wide(3.5, 2.3) - 0.02;
+    k.words([[q, 2.24, 2.7], [q, 2.24, 4.18], [q, 2.5, 4.18], [q, 2.5, 2.7]], [-1, 0, 0]);
+    if (full) {
+      k.paint(TRIM, "plain"); for (let i = 0; i < 6; i++) back([[0.8 + i * 0.11, -0.8, 0.8], [0.85 + i * 0.11, -0.8, 0.8]], 0.008, 4);
+      k.paint(BLACK, "seam"); for (const y of [0.72, 1.56]) back([[y, -0.88, 0.88], [y + 0.01, -0.88, 0.88]], 0.004, 6);
+      for (const side of two) {
+        // Flaps along the bottom, lamps and reflectors.
+        for (const z of [-5.2, -4.3, -3.5, -1.4, 1.7, 2.3]) if (side > 0 || z !== -0.4) k.lines(s, [[z, 0.36], [z, 0.92]], 0.008, side);
+        k.lines(s, [[-5.5, 0.93], [-3.3, 0.93]], 0.008, side).lines(s, [[-1.95, 0.93], [side > 0 ? 2.6 : -0.5, 0.93]], 0.008, side);
+        k.paint("#d8791d", "amber"); for (const z of [-5.0, -3.6, -1.2, 1.6, 4.1]) k.sides(s, [[0.74, z, z + 0.12], [0.79, z, z + 0.12]], 0.008, 1, side); k.paint(BLACK, "seam");
+      }
+      k.paint(TRIM, "plain"); for (const x of [0.62, -0.2]) k.bar([x, 1.02, s.front(Math.abs(x), 1.02) + 0.03], [x - 0.5, 1.62, s.front(Math.abs(x - 0.5), 1.62) + 0.03], 0.014, 5);
+    }
+    if (detail) {
+      // Mirrors on arms, like the feelers of an insect.
+      for (const e of two) { k.paint(TRIM, "plain").bar([e * 1.12, 2.78, 5.72], [e * 1.3, 2.7, 6.12], 0.028, 5).egg(e * 1.32, 2.4, 6.16, 0.12, 0.27, 0.08, 1.8, full ? 12 : 6, full ? 8 : 4); if (full) k.paint("#8b969d", "lens").flat([e * 1.32 - 0.09, 2.18, 6.075], [e * 1.32 + 0.09, 2.18, 6.075], [e * 1.32 + 0.09, 2.6, 6.075], [e * 1.32 - 0.09, 2.6, 6.075], [0, 0, -1]); }
+      // On the roof: air conditioning, hatches, and a cover over the batteries.
+      k.paint("#dfe0dd", "plain").box(-0.85, 0.85, 3.0, 3.24, 1.3, 3.5).box(-0.75, 0.75, 3.0, 3.2, -5.2, -3.7).paint("#c3c7c6", "plain").box(-0.4, 0.4, 3.0, 3.1, -0.7, 0.1).box(-0.4, 0.4, 3.0, 3.1, -3.0, -2.2);
+      if (full) { k.paint("#4a5054", "hollow"); for (const x of [-0.42, 0.42]) k.sheet([[0.3, 0].map(() => [x, 3.245, 2.9] as Corner), ...Array.from({ length: 2 }, (_, j) => Array.from({ length: 2 }, (_, i) => [x + (i - 0.5) * 0.56, 3.245, 2.62 + j * 0.56] as Corner))].slice(1), [0, 1, 0]).sheet([0, 1].map((j) => [0, 1].map((i) => [x + (i - 0.5) * 0.56, 3.245, 1.62 + j * 0.56] as Corner)), [0, 1, 0]); }
+    }
+    k.axle(3.3, 1.25, 0.48, 0.28, { steers: true, spokes: 0, rim: 0.6 }).axle(-2.6, 1.25, 0.48, 0.3, { spokes: 0, twin: true, rim: 0.6 });
+    return k;
+  },
 };
+
+/** The screen with the line behind the top of the windshield, and a wide door on the right. */
+const more = (car: { roof: [number, number] }, x: number, door?: [number, number]) => (k: Coachwork, s: Surface) => {
+  const top = car.roof[0] - 0.07;
+  k.across(s, x, top - x * 0.27, top);
+  if (door) leaves(k, s, door[0], door[1], 0.5, car.roof[0] - 0.16);
+};
+const seat = { goods: false, spokes: 0 };
+/** The tall one that volunteers drive as a small bus, and a van for a line that is called by phone. */
+const small: Car = { ...seat, long: 7.2, wide: 1.03, tall: 2.74, axles: [2.62, 2.0], wheel: 0.35, bonnet: [1.02, 1.26], cowl: 2.86, brow: 2.08, stern: -3.4, roof: [2.6, 2.66], belt: [1.24, 1.24], back: [0.015, 0.08], posts: [[1.72, 1.72], [0.42, 0.42], [-0.86, -0.86], [-2.1, -2.1]], cuts: [1.7], last: [-3.4, -3.36], lean: 0.1, crown: 0.09, sill: 0.28, grille: [0.56, 0.74, 0.9], lamps: [0.6, 0.94, 0.8, 1.06], tails: [0.85, 0.97, 0.9, 1.36], seats: [1.62, 0.84, 6] };
+const shuttle: Car = { ...seat, long: 5.1, wide: 0.97, tall: 1.94, axles: [1.62, 1.48], wheel: 0.335, bonnet: [0.96, 1.16], cowl: 1.78, brow: 1.02, stern: -2.36, roof: [1.84, 1.88], belt: [1.1, 1.12], back: [0.02, 0.12], posts: [[0.62, 0.6], [-0.62, -0.62]], last: [-2.24, -2.16], lean: 0.2, crown: 0.08, sill: 0.22, grille: [0.52, 0.7, 0.8], lamps: [0.52, 0.89, 0.76, 0.94], tails: [0.78, 0.92, 0.86, 1.3], seats: [0.55, 0.95, 3] };
+const asBus = (c: Car, tall: number): Body => { const m = car(c); return { ...m, wide: m.wide * 2, tall, axles: [c.long / 2 - c.axles[0], c.long / 2 + c.axles[1]] }; };
+
+export const BODIES: Record<"bus" | "small" | "van", Body> = { bus: cityBus, small: asBus({ ...small, more: more(small, 0.7, [0.46, 1.64]) }, 2.8), van: asBus({ ...shuttle, more: more(shuttle, 0.5) }, 1.95) };
 
 /** A stop's pole: the round sign, a board with the name and the lines, and the timetable behind glass. It looks toward +z. */
 export function poleShape() {

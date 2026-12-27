@@ -1,5 +1,4 @@
 import { meaning } from "./gesture.ts";
-import { carVertex } from "./shaders.ts";
 import { vehicleFrame, type VehiclePose } from "./vehicle.ts";
 import * as THREE from "three";
 import { buildCity, type SceneData } from "./build.ts";
@@ -665,22 +664,6 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     city.far.value = air || 3200;
     city.follow(camera.position, look, 60);
   };
-  // Other traffic still moves. Only move instances out of the shot if they overlap the coupe.
-  let traffic: THREE.InstancedMesh | undefined;
-  const trafficMatrix = new THREE.Matrix4();
-  const clearVehicle = (ride: VehicleFrame) => {
-    if (!traffic) return;
-    let changed = false;
-    for (let i = 0; i < traffic.count; i++) {
-      traffic.getMatrixAt(i, trafficMatrix);
-      const elements = trafficMatrix.elements;
-      if (Math.abs(elements[13] - ride.y) >= 4 || Math.hypot(elements[12] - ride.x, elements[14] - ride.z) >= 9) continue;
-      elements[13] = -10_000;
-      traffic.setMatrixAt(i, trafficMatrix);
-      changed = true;
-    }
-    if (changed) traffic.instanceMatrix.needsUpdate = true;
-  };
   const placeTags = () => {
     let named = 0;
     // A chosen building shows its name where its pin was.
@@ -787,7 +770,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     turbines?.step(still ? 0 : dt);
     if (buses) {
       const at = person?.at ?? vehicle?.frame, walking = Boolean(at);
-      buses.step(still ? 0 : dt, look, cam.distance, at ? { at, ...(person?.lights() ?? { signals: [], round: 0 }) } : null);
+      if (buses.step(still ? 0 : dt, look, cam.distance, at ? { at, ...(person?.lights() ?? { signals: [], round: 0 }) } : null, camera.position)) wake();
       const what = busInfo?.what;
       if (what) {
         const spot = buses.anchor(what, walking);
@@ -799,8 +782,9 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
         }
       }
     }
-    city.update(still ? 0 : dt);
-    if (vehicle?.frame) clearVehicle(vehicle.frame);
+    // Other traffic still moves, but not through the car that the view follows.
+    city.avoid(vehicle?.frame ?? null);
+    if (city.update(still ? 0 : dt)) wake();
     // The highlight fades to an outline, so the building's own colors show.
     glow.material.opacity = still ? 0 : 0.42 * Math.max(0, Math.min(1, 2.2 - (now - chosenAt) / 900));
     edge.material.opacity = still ? 0.6 : Math.max(0.3, Math.min(1, 3 - (now - chosenAt) / 1200));
@@ -1217,7 +1201,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   }, () => {});
   if (place.buses) void Promise.all([get<import("./bus-times.ts").BusFile | null>("buses.json", null), import("./buses.ts"), import("./bus-card.ts")]).then(([file, { busesOf }, { busCard }]) => {
     if (!file || gone()) return;
-    buses = busesOf({ file, ground: city.surface, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, scale: city.scale, dense: () => renderer.getPixelRatio(), decks: data.decks ?? [], cars: () => city.cars });
+    buses = busesOf({ file, ground: city.surface, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, defines: city.skin.defines, small: city.closeUp.small, scale: city.scale, dense: () => renderer.getPixelRatio(), decks: data.decks ?? [], cars: () => city.cars });
     city.share(buses.bodies);
     busInfo = busCard(box, buses, wake, () => { riding = false; }, busNote);
     // Nothing draws by itself for people who prefer less motion, but the times go on.
@@ -1434,8 +1418,6 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
             }
           },
         };
-        traffic = city.scene.children.find((child): child is THREE.InstancedMesh =>
-          child instanceof THREE.InstancedMesh && child.material instanceof THREE.ShaderMaterial && child.material.vertexShader === carVertex);
         coupe.group.visible = coupe.jets.visible = false;
         city.scene.add(coupe.group, coupe.jets);
         vehicle = state;

@@ -1,8 +1,9 @@
 import * as THREE from "three";
 import { alongAt, departuresAt, rideOf, secondsIn, serviceOf, shownAt, spotAt, tripsAt, wayOf, type BusFile, type Ride, type Way } from "./bus-times.ts";
-import { beamFragment, busFragment, busVertex, lineFragment, lineVertex, markFragment, markVertex, paneFragment, poolVertex, shadowFragment } from "./bus-shaders.ts";
+import { lineFragment, lineVertex, markFragment, markVertex, paneFragment, standFragment, standVertex } from "./bus-shaders.ts";
 import { benchShape, binShape, BODIES, onlyBusesShape, platformShape, poleShape, shelterShape, type Body as Shape } from "./bus-shapes.ts";
 import { yardOf } from "./bus-yard.ts";
+import { fleetOf } from "./fleet.ts";
 import { holds } from "./pit.ts";
 import { clearAhead, lightAt, type Body } from "./traffic.ts";
 import type { Ground } from "./hills.ts";
@@ -15,17 +16,17 @@ export type Signal = { x: number; z: number; turn: number; first: boolean };
 /** Someone roaming, whom buses brake for, and the traffic lights around them. */
 export type Street = { at: { x: number; y: number; z: number }; signals: Signal[]; round: number };
 type Host = {
-  file: BusFile; ground: Ground; scene: THREE.Scene; uniforms: Record<string, THREE.IUniform>; scale: THREE.IUniform<number>; dense: () => number;
+  file: BusFile; ground: Ground; scene: THREE.Scene; uniforms: Record<string, THREE.IUniform>; /** What the city's shadows need. */ defines?: Record<string, unknown>; small?: boolean; scale: THREE.IUniform<number>; dense: () => number;
   /** Roads on bridges, in half meters: width, then east, north and height of each point. */
   decks: number[][]; cars: () => { x: number; y: number; z: number }[];
 };
-type Moving = { key: string; route: number; start: number; cell: number; /** Seconds behind the timetable, because something was in the way. */ late: number; rate: number; ride: Ride; way: Way; shape: Shape; kind: number; /** 0 is white, and the others count from 1 in `PAINTED`. */ paint: number; x: number; y: number; z: number; turn: number; pitch: number; show: number; size: number; blocks: Body[] };
+type Moving = { key: string; route: number; start: number; cell: number; /** Seconds behind the timetable, because something was in the way. */ late: number; rate: number; ride: Ride; way: Way; shape: Shape; kind: number; /** 0 is white, and the others count from 1 in `PAINTED`. */ paint: number; x: number; y: number; z: number; turn: number; pitch: number; show: number; size: number; blocks: Body[]; /** The steering, the brake lights, the doors and the indicators, and how far its wheels have turned. */ steer: number; brake: number; door: number; blink: number; roll: number; /** When it stands at each stop, in seconds after its start. */ stands: [come: number, go: number][] };
 
 export const LINE_COLORS = ["#e34948", "#2a78d6", "#1baa62", "#eda100", "#8a5bd6", "#e8569c", "#12a5a5", "#eb6834"];
 /** The color of a line on the map. Two lines can share one, so the number always stands beside it. */
 export const colorOf = (line: number) => LINE_COLORS[line % LINE_COLORS.length];
 const NEAR = 650, AGAIN = 90, HEIGHT = 0.14, CELLS = 24, KINDS = ["bus", "small", "van"] as const;
-/** Companies whose city buses wear colors of their own, which `busFragment` paints. */
+/** Companies whose city buses wear colors of their own, which vehicle-shaders.ts paints. */
 const PAINTED = [/Regionalverkehr Münsterland/];
 const FONT = "\"Arial Narrow\", \"Roboto Condensed\", system-ui, sans-serif";
 
@@ -38,7 +39,7 @@ function write(g: CanvasRenderingContext2D, text: string, x: number, y: number, 
   g.fillText(text, x, y, room);
 }
 
-export function busesOf({ file, ground, scene, uniforms, scale, dense, decks, cars }: Host) {
+export function busesOf({ file, ground, scene, uniforms, defines = {}, small = false, scale, dense, decks, cars }: Host) {
   const group = new THREE.Group(), { lines, stops, routes } = file, service = serviceOf(file);
   scene.add(group);
   const seat = new THREE.Object3D(), trash: { dispose(): void }[] = [], keep = <T extends { dispose(): void }>(t: T) => { trash.push(t); return t; };
@@ -57,10 +58,8 @@ export function busesOf({ file, ground, scene, uniforms, scale, dense, decks, ca
   screen.anisotropy = 4;
   const signs = canvasOf(256 * 6, 384 * (CELLS / 6)), sheet = keep(new THREE.CanvasTexture(signs));
   sheet.anisotropy = 8;
-  const paint = (uText: THREE.Texture, uGrid: THREE.Vector2) => keep(new THREE.ShaderMaterial({ vertexShader: busVertex, fragmentShader: busFragment, uniforms: { ...uniforms, uText: { value: uText }, uGrid: { value: uGrid } }, side: THREE.DoubleSide }));
-  const onBus = paint(screen, new THREE.Vector2(2, rows)), onStreet = paint(sheet, new THREE.Vector2(6, CELLS / 6));
-  const pane = keep(new THREE.ShaderMaterial({ vertexShader: busVertex, fragmentShader: paneFragment, uniforms, side: THREE.DoubleSide, transparent: true, depthWrite: false }));
-  const pool = (fragmentShader: string, extra: Partial<THREE.ShaderMaterialParameters>) => keep(new THREE.ShaderMaterial({ vertexShader: poolVertex, fragmentShader, uniforms, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, ...extra }));
+  const onStreet = keep(new THREE.ShaderMaterial({ vertexShader: standVertex, fragmentShader: standFragment, uniforms: { ...uniforms, uText: { value: sheet }, uGrid: { value: new THREE.Vector2(6, CELLS / 6) } }, side: THREE.DoubleSide }));
+  const pane = keep(new THREE.ShaderMaterial({ vertexShader: standVertex, fragmentShader: paneFragment, uniforms, side: THREE.DoubleSide, transparent: true, depthWrite: false }));
 
   /** Many copies of one shape. Each has four numbers of its own. */
   const copies = (shape: THREE.BufferGeometry, material: THREE.Material, most: number, order = 11) => {
@@ -202,9 +201,9 @@ export function busesOf({ file, ground, scene, uniforms, scale, dense, decks, ca
   // The buses. As many as are ever on the map at once.
   let most = 1;
   for (let t = service[0]; t < service[1]; t += 60) most = Math.max(most, tripsAt(file, t).length + 3);
-  const fleet = KINDS.map((k) => copies(BODIES[k].shape(), onBus, most, 12));
-  const shadow = copies(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), pool(shadowFragment, {}), most, 10), beam = copies(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0).rotateX(Math.PI / 2).scale(-1, 1, 1), pool(beamFragment, { blending: THREE.AdditiveBlending, side: THREE.DoubleSide }), most, 10);
-  const vehicles = [...fleet, shadow, beam], rides = new Map<number, Ride>(), ways = new Map<number, Way>(), moving = new Map<string, Moving>();
+  const onRoad = new THREE.Group(), fleet = fleetOf(KINDS.map((k) => ({ ...BODIES[k], wide: BODIES[k].wide / 2 })), { group: onRoad, uniforms, defines, counts: KINDS.map((k) => (lines.some((l) => l.kind === k) ? most : 0)), small, words: { uText: { value: screen }, uGrid: { value: new THREE.Vector2(2, rows) } } });
+  group.add(onRoad);
+  const rides = new Map<number, Ride>(), ways = new Map<number, Way>(), moving = new Map<string, Moving>();
   const wayTo = (path: number) => ways.get(path) ?? ways.set(path, wayOf(file.paths[path])).get(path)!, rideTo = (r: number) => rides.get(r) ?? rides.set(r, rideOf(routes[r], wayTo(routes[r].path))).get(r)!;
   let clock = shownAt(secondsIn(file.timeZone), service), looked = -Infinity, set = false, speed = 1;
   const spans = decks.flatMap(([w, ...l]) => { const out: { ax: number; az: number; ay: number; dx: number; dz: number; dy: number; l: number; w: number }[] = []; for (let i = 3; i < l.length; i += 3) { const ax = l[i - 3] / 2, az = -l[i - 2] / 2, dx = l[i] / 2 - ax, dz = -l[i + 1] / 2 - az, len = Math.hypot(dx, dz); if (len > 0.1) out.push({ ax, az, ay: l[i - 1] / 2, dx: dx / len, dz: dz / len, dy: l[i + 2] / 2 - l[i - 1] / 2, l: len, w }); } return out; });
@@ -218,9 +217,25 @@ export function busesOf({ file, ground, scene, uniforms, scale, dense, decks, ca
   /** Seats a bus on its way: the axles stay on the line, so the back cuts the corner a little, as it really does. */
   const steer = (m: Moving, s: number) => {
     const { axles: [a, b], long } = m.shape, [px, py] = spotAt(m.way, s - a), [qx, qy] = spotAt(m.way, s - b), dx = px - qx, dz = -(py - qy), l = Math.hypot(dx, dz) || 1, fx = dx / l, fz = dz / l, up = road(px, -py, fx, fz), down = road(qx, -qy, fx, fz), t = (long / 2 - a) / (b - a);
-    m.x = px - fx * (long / 2 - a); m.z = -py - fz * (long / 2 - a); m.y = up + (down - up) * t; m.turn = Math.atan2(fx, fz); m.pitch = -Math.atan2(up - down, b - a);
+    m.x = px - fx * (long / 2 - a); m.z = -py - fz * (long / 2 - a); m.y = up + (down - up) * t; m.turn = Math.atan2(fx, fz); m.pitch = -Math.atan2(up - down, b - a); m.roll = (s / m.shape.wheel) % (Math.PI * 2);
+    // The front wheels point along the way where they are.
+    const [ux, uy] = spotAt(m.way, s - a - 1.2), [vx, vy] = spotAt(m.way, s - a + 1.2), wx = vx - ux, wz = -(vy - uy), bend = Math.atan2(wx * fz - wz * fx, wx * fx + wz * fz);
+    m.steer += (Math.max(-0.7, Math.min(0.7, bend * 1.15)) - m.steer) * 0.25;
   };
-  const step = (dt: number, look: THREE.Vector3, distance: number, street: Street | null) => {
+  /** The bus's doors open once it stands, and close before it leaves. It shows that it stops, and then that it goes on. */
+  const attend = (m: Moving, now: number, v: number, before: number, dt: number) => {
+    let door = 0, blink = 0;
+    for (const [come, go] of m.stands) {
+      if (now > come - 6 && now < come + 0.5) blink = -1;
+      if (now > go - 2.5 && now < go + 3) blink = 1;
+      // A bus that only touches the stop keeps its doors closed.
+      if (go - come >= 6 && m.rate > 0.5) door = Math.max(door, Math.min((now - come - 0.7) / 1.7, (go - 0.9 - now) / 1.7));
+    }
+    m.door = Math.min(1, Math.max(0, door)); m.blink = blink;
+    const slows = v < 0.15 || v < before - 0.2 || m.rate < 0.6;
+    if (dt > 0) m.brake = Math.min(1, Math.max(0, m.brake + (slows ? 8 : -5) * dt));
+  };
+  const step = (dt: number, look: THREE.Vector3, distance: number, street: Street | null, eye = look) => {
     time.value += dt; clock += dt * speed;
     // A tab that slept for a while catches up at once. For people who prefer less motion the buses stand still, and move on once half a minute has passed.
     if (!set && (!dt || Math.abs(clock - looked) > 5)) { const now = shownAt(secondsIn(file.timeZone), service); if (Math.abs(now - clock) > (dt ? 4 : 30)) { clock = now; moving.clear(); } looked = clock; }
@@ -230,11 +245,11 @@ export function busesOf({ file, ground, scene, uniforms, scale, dense, decks, ca
       const key = `${t.route}:${t.start}`;
       if (moving.has(key)) continue;
       const r = routes[t.route], line = lines[r.line], kind = KINDS.indexOf(line.kind);
-      moving.set(key, { key, ...t, cell: cellOf[t.route], late: 0, rate: 1, ride: rideTo(t.route), way: wayTo(r.path), shape: BODIES[KINDS[kind]], kind, paint: kind === 0 ? PAINTED.findIndex((p) => p.test(line.by ?? "")) + 1 : 0, x: 0, y: 0, z: 0, turn: 0, pitch: 0, show: 1, size: 1, blocks: [] });
+      moving.set(key, { key, ...t, cell: cellOf[t.route], late: 0, rate: 1, ride: rideTo(t.route), way: wayTo(r.path), shape: BODIES[KINDS[kind]], kind, paint: kind === 0 ? PAINTED.findIndex((p) => p.test(line.by ?? "")) + 1 : 0, x: 0, y: 0, z: 0, turn: 0, pitch: 0, show: 1, size: 1, blocks: [], steer: 0, brake: 0, door: 0, blink: 0, roll: 0, stands: r.calls.map(([, , come, go]) => [come, go]) });
     }
     for (const m of moving.values()) if (!keys.has(m.key) && !(m.late > 0.5 && clock - m.start - m.late < routes[m.route].long && clock >= m.start)) moving.delete(m.key);
     // From above, buses are larger than life, like the cars, but never so large that they touch in the station.
-    const far = street ? 1 : 1.5 + 0.9 * Math.min(1, Math.max(0, (distance - 500) / 2000));
+    const far = street ? 1 : 1 + Math.min(1, Math.max(0, (distance - 90) / 700)) + 0.4 * Math.min(1, Math.max(0, (distance - 800) / 1700));
     for (const m of moving.values()) {
       const now = clock - m.start - m.late, s = alongAt(m.ride, now), ahead = alongAt(m.ride, now + 0.5), v = (ahead - s) * 2, sin = Math.sin(m.turn), cos = Math.cos(m.turn);
       let goal = m.late > 0.4 ? 1.25 : 1;
@@ -252,6 +267,7 @@ export function busesOf({ file, ground, scene, uniforms, scale, dense, decks, ca
       if (goal === 0 && m.rate < 0.08) m.rate = 0;
       m.late = Math.max(0, m.late + (1 - m.rate) * dt * speed);
       steer(m, alongAt(m.ride, clock - m.start - m.late));
+      attend(m, clock - m.start - m.late, v, (s - alongAt(m.ride, now - 0.5)) * 2, dt);
       const r = routes[m.route], gone = clock - m.start - m.late, inStation = stationAt.length ? Math.min(...stationAt.map(([x, z]) => Math.hypot(x - m.x, z - m.z))) : Infinity;
       m.show = Math.min(1, Math.max(0, gone / 1.2), Math.max(0, (r.long - gone) / 1.2));
       m.size = 1 + (far - 1) * Math.min(1, Math.max(0.1, (inStation - 45) / 60));
@@ -260,18 +276,13 @@ export function busesOf({ file, ground, scene, uniforms, scale, dense, decks, ca
       for (let i = 0; i < n; i++) { const o = (i / (n - 1) - 0.5) * (m.shape.long - m.shape.wide); m.blocks.push({ x: m.x + fx * o, y: m.y, z: m.z + fz * o, r: m.shape.wide / 2 }); }
     }
     bodies.length = 0; blocks.length = 0;
-    for (const c of vehicles) c.clear();
+    fleet.begin(eye, look, scale.value, dt, eye === look);
     for (const m of moving.values()) {
       bodies.push(...m.blocks);
       blocks.push({ x: m.x, y: m.y, z: m.z, sin: Math.sin(m.turn), cos: Math.cos(m.turn), wide: m.shape.wide / 2, long: m.shape.long / 2, tall: m.shape.tall });
-      place(m.x, m.y + 0.03, m.z, m.turn, m.pitch, m.size);
-      fleet[m.kind].put(m.cell, m.paint, (m.start % 97) / 97, m.show);
-      seat.scale.set((m.shape.wide + 0.9) * m.size, 1, (m.shape.long + 0.9) * m.size); seat.position.y = m.y + 0.07; seat.updateMatrix(); shadow.put(0, 0, 0, m.show);
-      const f = (m.shape.long / 2) * m.size;
-      place(m.x + Math.sin(m.turn) * f, m.y + 0.12, m.z + Math.cos(m.turn) * f, m.turn, m.pitch); seat.scale.set(7 * m.size, 1, 20 * m.size); seat.updateMatrix(); beam.put(0, 0, 0, m.show);
+      fleet.put(m.kind, { x: m.x, y: m.y, z: m.z, turn: m.turn, pitch: m.pitch, size: m.size, tint: [m.cell, m.paint, 0], roll: m.roll, steer: m.steer, brake: m.brake, door: m.door, blink: m.blink, seed: (m.start % 97) / 97, show: m.show });
     }
-    for (const c of vehicles) c.done();
-    beam.mesh.visible = uniforms.uNight.value > 0.05;
+    const fresh = fleet.end();
     const close = Boolean(street) || distance < 220, focus = street ? street.at : look;
     const small = street || distance < 1500;
     if (yard) { yard.roam(Boolean(street)); yard.mesh.visible = distance < 9000; }
@@ -279,6 +290,8 @@ export function busesOf({ file, ground, scene, uniforms, scale, dense, decks, ca
     if (small) stand(focus.x, focus.z, close);
     uDense.value = dense(); show.value = street ? 0 : Math.min(1, Math.max(0, (distance - 110) / 60));
     uWide.value = street ? 0 : picked.size > 3 ? 1.7 : 2.4;
+    // True when a shape was made just now, which shows in the next picture.
+    return fresh;
   };
 
   // The way of a line, laid over the map.
@@ -347,7 +360,8 @@ export function busesOf({ file, ground, scene, uniforms, scale, dense, decks, ca
     /** All platforms of the station that a stop belongs to, or the stop alone. */
     together: (stop: number) => (stops[stop].letter ? station.map(({ i }) => i) : [stop]),
     buses: () => [...moving.values()].map((m) => ({ key: m.key, x: m.x, y: m.y, z: m.z, turn: m.turn, line: lines[routes[m.route].line].ref, to: routes[m.route].to, late: m.late })),
-    dispose() { wipe(); group.removeFromParent(); for (const t of trash) t.dispose(); },
+    drawn: fleet.drawn,
+    dispose() { wipe(); fleet.dispose(); group.removeFromParent(); for (const t of trash) t.dispose(); },
   };
 }
 export type Buses = ReturnType<typeof busesOf>;
