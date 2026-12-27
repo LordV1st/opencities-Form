@@ -5,6 +5,8 @@
 //   node eigene-seite/pruefen.mjs computer
 //   node eigene-seite/pruefen.mjs baeume [folder]   only takes the same pictures of trees every time and counts what is drawn, to
 //                                           compare two versions. The folder is a finished page, if not the newest one
+//   node eigene-seite/pruefen.mjs zoom [folder]     only takes 40 pictures on the way closer to the park, to see whether trees jump.
+//                                           AB and BIS name the first and the last
 //   node eigene-seite/pruefen.mjs tempo     only presses the button of the page that vergleich.mjs makes. Its times say little
 //                                           without a graphics card
 //   node eigene-seite/pruefen.mjs vorschau  only takes the picture that waits behind the map and stands on shared links
@@ -17,12 +19,12 @@ import { serve } from "./zeigen.mjs";
 
 const { chromium } = (() => { const need = createRequire(import.meta.url); try { return need("playwright"); } catch { return need("playwright-core"); } })();
 const root = join(dirname(fileURLToPath(import.meta.url)), ".."), pictures = join(root, ".cache/eigene-seite/bilder"), what = process.argv[2] ?? "handy";
-const PORTS = { handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, tempo: 4314, baeume: 4115 + (process.pid % 200) }, port = PORTS[what], home = `http://localhost:${port}`;
-const SCREENS = { handy: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } }, tempo: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true } };
+const PORTS = { zoom: 4515 + (process.pid % 200), handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, tempo: 4314, baeume: 4115 + (process.pid % 200) }, port = PORTS[what], home = `http://localhost:${port}`;
+const SCREENS = { zoom: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, handy: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } }, tempo: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true } };
 mkdirSync(pictures, { recursive: true });
-const server = await serve(join(root, ".cache/eigene-seite", what === "tempo" ? "vergleich" : what === "baeume" && process.argv[3] ? process.argv[3] : "oelde"), port), wrong = [];
+const server = await serve(join(root, ".cache/eigene-seite", what === "tempo" ? "vergleich" : ["baeume", "zoom"].includes(what) && process.argv[3] ? process.argv[3] : "oelde"), port), wrong = [];
 const browser = await chromium.launch({ ...(process.env.CHANNEL && { channel: process.env.CHANNEL }), args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
-const context = await browser.newContext({ ...SCREENS[process.env.GERAET ?? what], deviceScaleFactor: what === "baeume" ? Number(process.env.SCHARF ?? 1) : 1, locale: "de-DE", timezoneId: "Europe/Berlin" }), page = await context.newPage();
+const context = await browser.newContext({ ...SCREENS[process.env.GERAET ?? what], deviceScaleFactor: what === "baeume" ? Number(process.env.SCHARF ?? 1) : what === "zoom" ? 2 : 1, locale: "de-DE", timezoneId: "Europe/Berlin" }), page = await context.newPage();
 let loaded = 0;
 page.on("request", (r) => { if (!/^(blob|data):/.test(r.url()) && !r.url().startsWith(home)) wrong.push(`asks another site: ${r.url()}`); });
 page.on("response", (r) => { loaded += Number(r.headers()["content-length"] ?? 0); if (r.status() >= 400 && !r.url().endsWith("/gibt-es-nicht")) wrong.push(`${r.status()}: ${r.url()}`); });
@@ -76,6 +78,7 @@ if (what === "baeume") {
     await wait(Number(process.env.WARTEN ?? 9000));
     // The last one is on foot, right under the trees.
     if (view === "strasse") {
+      await page.waitForFunction(() => !document.getElementById("go").disabled, null, { timeout: 120_000 });
       await page.evaluate(() => document.getElementById("go").click());
       await page.waitForFunction(() => document.body.classList.contains("roams"), null, { timeout: 120_000 });
       await wait(6000);
@@ -83,6 +86,22 @@ if (what === "baeume") {
     const count = await page.evaluate(async () => { const m = window.drawn; m.triangles = m.calls = 0; let n = 0; const t = performance.now(); do { window.oelde.zoom(1); await new Promise(requestAnimationFrame); n++; } while (n < 4 && performance.now() - t < 8000); return { triangles: m.triangles / n, calls: m.calls / n, close: window.oelde.treeStatus?.()?.close }; });
     console.log(`${view}: ${(count.triangles / 1e6).toFixed(2)} million triangles in ${Math.round(count.calls)} calls${count.close === undefined ? "" : `, ${count.close} trees with leaves`}`);
     await page.screenshot({ path: join(pictures, `baeume-${view}-${name}.png`), timeout: 120_000 });
+  }
+  console.log([...new Set(wrong)].join("\n") || "Nothing wrong.");
+  process.exit(wrong.length ? 1 : 0);
+}
+
+if (what === "zoom") {
+  // Comes closer to the park in small steps, to see whether trees jump. The pictures lie in bilder/zoom-<folder>.
+  const name = process.argv[3] ?? "oelde", into = join(pictures, `zoom-${name}`), at = (i) => ({ at: [51.8188, 8.1424], facing: 125, distance: 230 * 0.975 ** i, rise: 0.35, lift: 8 });
+  mkdirSync(into, { recursive: true });
+  await page.goto(`${home}/#blick=51.8188,8.1424,125,230,0.35,8`);
+  await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
+  await page.evaluate(() => { for (const id of ["bar", "find", "tools", "low"]) document.getElementById(id).hidden = true; });
+  await wait(9000);
+  for (let i = Number(process.env.AB ?? 0); i < Number(process.env.BIS ?? 40); i++) {
+    await page.evaluate(async (view) => { window.oelde.setCamera(view); for (let n = 0; n < 3; n++) await new Promise(requestAnimationFrame); }, at(i));
+    await page.screenshot({ path: join(into, `${String(i).padStart(2, "0")}.png`), timeout: 120_000 });
   }
   console.log([...new Set(wrong)].join("\n") || "Nothing wrong.");
   process.exit(wrong.length ? 1 : 0);

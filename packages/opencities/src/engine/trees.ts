@@ -31,13 +31,14 @@ function unpack(shapes: readonly Shape[], text: string) {
   let from = 0;
   const short = (at: number) => view.getInt16(at, true) / 25000, tiny = (at: number) => view.getInt8(at) / 127;
   const trees = shapes.map(({ cards, corners, index }, kind) => {
-    const position: number[] = [], normal: number[] = [], sheet: number[] = [], faces: number[] = [];
+    const position: number[] = [], normal: number[] = [], sheet: number[] = [], feet: number[] = [], faces: number[] = [];
     for (let i = 0; i < cards; i++, from += 12) {
       const foot = [0, 2, 4].map((o) => short(from + o)), side = [6, 7, 8].map((o) => tiny(from + o) / 4), up = [9, 10, 11].map((o) => tiny(from + o) / 4), first = position.length / 3;
       for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
         position.push(...foot.map((p, k) => p + side[k] * (u - 0.5) + up[k] * v));
         normal.push(0, 1, 0);
-        sheet.push((kind + 0.005 + u * 0.99) / shapes.length, ((i % 2) + 0.005 + v * 0.99) / 2, 1);
+        sheet.push((kind + 0.005 + u * 0.99) / shapes.length, ((i % 2) + 0.005 + v * 0.99) / 2, 1 + ((i * 0.618) % 1));
+        feet.push(...foot);
       }
       faces.push(first, first + 1, first + 2, first, first + 2, first + 3);
     }
@@ -46,10 +47,11 @@ function unpack(shapes: readonly Shape[], text: string) {
       position.push(short(from), short(from + 2), short(from + 4));
       normal.push(tiny(from + 6), tiny(from + 7), tiny(from + 8));
       sheet.push(0, 0, 0);
+      feet.push(...position.slice(-3));
     }
     for (let i = 0; i < index; i++, from += 2) faces.push(base + view.getUint16(from, true));
     inside.set(bytes.subarray(from, (from += LIT ** 3 * 4)), kind * LIT ** 3 * 4);
-    return { position: new THREE.Float32BufferAttribute(position, 3), normal: new THREE.Float32BufferAttribute(normal, 3), aLeaf: new THREE.Float32BufferAttribute(sheet, 3), index: new THREE.Uint16BufferAttribute(faces, 1) };
+    return { position: new THREE.Float32BufferAttribute(position, 3), normal: new THREE.Float32BufferAttribute(normal, 3), aLeaf: new THREE.Float32BufferAttribute(sheet, 3), aFoot: new THREE.Float32BufferAttribute(feet, 3), index: new THREE.Uint16BufferAttribute(faces, 1) };
   });
   // The grids of all shapes stand one above the other.
   return { trees, inside: Object.assign(new THREE.Data3DTexture(inside, LIT, LIT, LIT * shapes.length), { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, needsUpdate: true }) };
@@ -75,7 +77,7 @@ export async function treeKit({ scene, light, uniforms, defines, grown, conifers
   const most = small ? 220 : 420, stands = new Set<Stand>();
   const near = shapes.map((shape) => {
     const g = new THREE.InstancedBufferGeometry(), tree = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4), ground = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4);
-    for (const name of ["position", "normal", "aLeaf"] as const) g.setAttribute(name, shape[name]);
+    for (const name of ["position", "normal", "aLeaf", "aFoot"] as const) g.setAttribute(name, shape[name]);
     g.setIndex(shape.index);
     for (const a of [tree, ground]) a.setUsage(THREE.DynamicDrawUsage);
     g.setAttribute("aTree", tree); g.setAttribute("aGround", ground);
@@ -119,7 +121,7 @@ export async function treeKit({ scene, light, uniforms, defines, grown, conifers
   };
 
   const last = new THREE.Vector3(NaN, NaN, NaN);
-  let lastMost = 0;
+  let lastMost = 0, goal = 0, end = 0, then = 0;
   /** Finds the trees that get real leaves, whenever the camera has moved a few steps. */
   const gather = (eye: THREE.Vector3, limit: number) => {
     if (limit === lastMost && last.distanceTo(eye) < SLACK) return;
@@ -137,7 +139,8 @@ export async function treeKit({ scene, light, uniforms, defines, grown, conifers
       }
     }
     found.sort((a, b) => a[0] - b[0]);
-    close.value = found.length > limit ? found[limit][0] : want;
+    // In a wood, more or fewer trees fit in from step to step. The border between leaves and pictures follows slowly, and never beyond the last tree that has leaves.
+    end = found.length > limit ? found[limit][0] : want; goal = found.length > limit * 0.85 ? Math.min(end, found[Math.floor(limit * 0.85)][0]) : want;
     const counts = near.map(() => 0);
     for (const [, s, k] of found.slice(0, limit)) {
       const kind = s.under[k * 4 + 3], to = counts[kind]++ * 4;
@@ -158,6 +161,8 @@ export async function treeKit({ scene, light, uniforms, defines, grown, conifers
     status: () => ({ close: near.reduce((n, { g }) => n + g.instanceCount, 0), squares: stands.size }),
     follow(eye: THREE.Vector3, far: number, shade: number, worn: boolean) {
       gather(eye, worn ? 60 : most);
+      const now = performance.now(), passed = Math.min(now - then, 100); then = now;
+      close.value = Math.min(end, close.value ? close.value + (goal - close.value) * (1 - Math.exp(-passed / 500)) : goal);
       for (const s of stands) { const away = eye.distanceTo(s.middle); s.cards.visible = away < far; s.shadow.visible = away < shade; }
     },
     dispose() {
