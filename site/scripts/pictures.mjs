@@ -25,12 +25,14 @@ if (process.env.OUT) {
     if (time) window.city.time(time);
   }, [id, poses[0], process.env.TIME]);
   await page.waitForTimeout(Number(process.env.WAIT) || 9000);
-  if (process.env.CLOCK) await page.evaluate((t) => { window.city.trains(t); }, Number(process.env.CLOCK));
+  // The clock goes on while a picture loads, so it is set again right before each one.
+  const clock = async () => { if (process.env.CLOCK) await page.evaluate((t) => { window.city.trains(t); }, Number(process.env.CLOCK)); };
   for (const [i, pose] of poses.entries()) {
     await page.evaluate((p) => window.city.setCamera(p), pose);
     await page.waitForTimeout(i ? 5000 : 3000);
     // The sharp ground arrives tile by tile around each new view.
     await page.waitForFunction(() => { const g = window.city.groundStatus?.(); return !g || !g.waiting; }, null, { timeout: Number(process.env.PATIENCE ?? 40) * 1000, polling: 500 }).catch(async () => console.log("The sharp ground was still loading:", JSON.stringify(await page.evaluate(() => window.city.groundStatus()))));
+    await clock();
     await page.waitForTimeout(1500);
     await page.screenshot({ path: join(process.env.OUT, `${id.split("/").at(-1)}-${i + 1}.jpg`), type: "jpeg", quality: 88, timeout: 120_000 });
     console.log(`Picture ${i + 1} of ${poses.length}`);
@@ -45,6 +47,8 @@ if (process.env.OUT) {
       window.walker.at.set((at[1] - b) * 111320 * Math.cos((a * Math.PI) / 180), up, (a - at[0]) * 111320);
     }, [[lat, lon], facing, up, ...(process.env.AVATAR ?? "/avatars,a").split(",")]);
     await page.waitForTimeout(Number(process.env.STAY) || 6000);
+    await clock();
+    await page.waitForTimeout(1500);
     await page.screenshot({ path: join(process.env.OUT, `${id.split("/").at(-1)}-street-${i + 1}.jpg`), type: "jpeg", quality: 88, timeout: 120_000 });
     console.log(`Street picture ${i + 1}`);
   }
