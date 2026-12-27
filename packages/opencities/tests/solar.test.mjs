@@ -7,7 +7,7 @@ import { flatten } from "../src/engine/data.ts";
 import { partGeometry } from "../src/engine/parts.ts";
 import { roofsOf } from "../src/engine/roof-planes.ts";
 import { solarOf } from "../src/engine/solar.ts";
-import { framed, modulesIn, sheetsOf } from "../src/engine/solar-shapes.ts";
+import { fittingsOf, framed, modulesIn, panelsOf, shadesOf, sheetsOf } from "../src/engine/solar-shapes.ts";
 
 const center = [51.8256, 8.1443], KX = 111320 * Math.cos((center[0] * Math.PI) / 180), at = (x, y) => [center[0] + y / 111320, center[1] + x / KX], to = flatten(center), level = () => 0;
 const unit = (id, more = {}) => ({ MaStRNummer: id, EinheitName: "PV Muster", AnlagenbetreiberName: "Erika Muster", BetriebsStatusName: "In Betrieb", Breitengrad: 51.8256, Laengengrad: 8.1443, Bruttoleistung: 99.9, AnzahlSolarModule: 240, InbetriebnahmeDatum: "/Date(1273960800000)/", ...more });
@@ -76,6 +76,24 @@ test("tents have two halves, rows a back, and modules keep their size", () => {
 
 const stand = () => solarOf({ file: file(), ground: level, scene: new THREE.Scene(), defines: {}, uniforms: {}, dense: () => 1, spot: (a) => { const [x, y] = to(a); return [x / 2, -y / 2]; }, still: false, wake() {} });
 const above = (x, y, high = 200) => { const c = new THREE.PerspectiveCamera(50, 1, 1, 20_000); c.position.set(x, high, -y + 0.01); c.lookAt(x, 0, -y); c.updateMatrixWorld(); return [new THREE.Ray(c.position.clone(), new THREE.Vector3(0, -1, 0)), 0, c, [400, 400, 800, 800]]; };
+
+test("a few modules that slid off their roof are left out, and a lower wing keeps its own", () => {
+  const steps = roofsOf({ buildings: [], parts: [part(1, 12, 0, 0, 0, box(-20, -10, 20, 10)), part(2, 5, 0, 0, 0, box(20, -10, 60, 10))] }, level), lay = (strips) => layOut({ ...areas[2], at: at(0, 0), strips }, to, steps, level);
+  const over = lay([[-18, -1, 23, 1]]); assert.deepEqual(over.pieces.map((p) => p[4]), [1200], "three meters of modules beside the high roof"); assert.ok(over.lost > 5);
+  assert.deepEqual(lay([[-18, -4, 58, 4]]).pieces.map((p) => p[4]), [1200, 500], "half of them on the lower wing");
+  assert.equal(layOut(areas[2], to, roofsOf({ buildings: [], parts }, level), level).pieces.length, 2, "a ridge isn't a step");
+});
+
+test("what carries the modules stays below them and above the roof or the ground", () => {
+  const f = file(), spot = (a) => { const [x, y] = to(a); return [x / 2, -y / 2]; };
+  for (const area of f.areas) for (const piece of area.pieces) {
+    const top = (g) => { g.computeBoundingBox(); return g.boundingBox; }, held = top(fittingsOf([{ area, piece, look: 2 }], spot, level)), panels = top(panelsOf([{ owner: { plants: area.plants, pieces: [[area, piece]] }, look: 2 }], spot).geometry);
+    assert.ok(held.max.y <= panels.max.y + 0.001, `${area.mount}: ${held.max.y} over ${panels.max.y}`);
+    assert.ok(held.min.y >= (area.mount === "table" ? 0 : Math.min(piece[4], piece[4] + piece[5], piece[4] + piece[6], piece[4] + piece[5] + piece[6]) / 100 - 0.12), `${area.mount} reaches down to ${held.min.y}`);
+    assert.ok(held.max.x - held.min.x < panels.max.x - panels.min.x + 1.2, "and hardly past their edge");
+  }
+  const table = f.areas.find((a) => a.mount === "table"), shade = shadesOf([[table, table.pieces[0]]], spot, level); shade.computeBoundingBox(); assert.ok(shade.getAttribute("position").count > 0 && Number.isFinite(shade.boundingBox.max.y));
+});
 
 test("a tap finds the plant, and the next one in the same field after that", () => {
   const s = stand(); assert.equal(s.under(...above(-10, 0)).id, "SEE1"); assert.equal(s.under(...above(0, 200)).ground, true); assert.equal(s.under(...above(0, 30)), null);

@@ -105,6 +105,8 @@ export function buildHills(hills: Hills, paint: Paint, uniforms: Record<string, 
   let closed = false;
   return {
     mesh,
+    /** What the ground is painted with. The banks of streams wear it too. */
+    material,
     follow: patches?.follow,
     status: () => patches?.status() ?? null,
     /** Paints the land, parks and streets into one picture, once. Where nothing is painted, the sea shows. */

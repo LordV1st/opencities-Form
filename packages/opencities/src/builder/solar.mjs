@@ -87,11 +87,13 @@ export function layOut(area, to, roof, ground) {
     }
   }
   // A strip goes on past the edge of the roof where the outline on the map is too small. The few modules that then lie on a lower roof, or on the ground beside it, are left out.
-  const size = (p) => (p[2] - p[0]) * (p[3] - p[1]), high = ([a, b, c, d, z, du, dv], u, v) => z + (du * (u - a)) / (c - a) + (dv * (v - b)) / (d - b);
-  const kept = pieces.filter((p) => {
-    const u = (p[0] + p[2]) / 2, v = (p[1] + p[3]) / 2;
-    return !pieces.some((q) => size(q) > 3 * size(p) && q[0] <= p[2] + 5 && q[2] >= p[0] - 5 && q[1] <= p[3] + 5 && q[3] >= p[1] - 5 && Math.abs(high(q, u, v) - high(p, u, v)) > 250);
-  });
+  const size = (p) => (p[2] - p[0]) * (p[3] - p[1]), clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi), high = ([a, b, c, d, z, du, dv], u, v) => z + (du * (clamp(u, a, c) - a)) / (c - a) + (dv * (clamp(v, b, d) - b)) / (d - b);
+  const kept = pieces.filter((p) => size(p) > 1500 || !pieces.some((q) => {
+    if (size(q) <= 1.5 * size(p) || q[0] > p[2] + 5 || q[2] < p[0] - 5 || q[1] > p[3] + 5 || q[3] < p[1] - 5) return false;
+    // They are compared where they meet, because a roof may fall to both sides of its ridge.
+    const u = clamp((p[0] + p[2]) / 2, q[0], q[2]), v = clamp((p[1] + p[3]) / 2, q[1], q[3]);
+    return Math.abs(high(q, u, v) - high(p, u, v)) > 250;
+  }));
   return { pieces: kept, lost: lost + pieces.reduce((sum, p) => sum + size(p) / 100, 0) - kept.reduce((sum, p) => sum + size(p) / 100, 0) };
 }
 

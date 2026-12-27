@@ -143,10 +143,10 @@ export function fittingsOf(pieces: { area: SolarArea; piece: SolarPiece; look: n
     }
     const [m, k] = sheets[0].cells, wide = long / m, tall = deep / k;
     if (area.mount === "flush") {
-      // Two rails under each row, across the long sides of the modules. They end a little beyond the last one.
-      const out = 0.07, near = OFF - 0.057;
-      if (tall >= wide) for (let j = 0; j < k; j++) for (const t of [0.22, 0.78]) { const v = v0 + (j + t) * tall; bar(at(u0 - out, v, near), at(u1 + out, v, near), 0.04, 0.04, ALU); }
-      else for (let i = 0; i < m; i++) for (const t of [0.22, 0.78]) { const u = u0 + (i + t) * wide; bar(at(u, v0 - out, near), at(u, v1 + out, near), 0.04, 0.04, ALU); }
+      // Two rails under each row, across the long sides of the modules. Only the ends that stick out are drawn, because all else lies hidden so close below the modules that it would flicker through them.
+      const out = 0.07, into = 0.02, near = OFF - 0.057;
+      if (tall >= wide) for (let j = 0; j < k; j++) for (const t of [0.22, 0.78]) { const v = v0 + (j + t) * tall; bar(at(u0 - out, v, near), at(u0 + into, v, near), 0.04, 0.04, ALU); bar(at(u1 - into, v, near), at(u1 + out, v, near), 0.04, 0.04, ALU); }
+      else for (let i = 0; i < m; i++) for (const t of [0.22, 0.78]) { const u = u0 + (i + t) * wide; bar(at(u, v0 - out, near), at(u, v0 + into, near), 0.04, 0.04, ALU); bar(at(u, v1 - into, near), at(u, v1 + out, near), 0.04, 0.04, ALU); }
     } else if (area.mount === "tent") {
       // Rails on the roof from tent to tent, and short posts under both ends of every ridge.
       const across = area.ridge === "v", span = across ? long : deep, run = across ? deep : long, tents = Math.max(1, Math.round(span / TENT.pitch)), step = span / tents, ridge = (step / 2) * TENT.tilt, spotOf = (s: number, r: number, more: number) => (across ? at(u0 + s, v0 + r, more) : at(u0 + r, v0 + s, more));

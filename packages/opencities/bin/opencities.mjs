@@ -8,9 +8,11 @@
 // opencities turbines [folder]           read its wind turbines, built and planned
 // opencities solar [folder]              lay its solar panels on roofs and fields
 // opencities landmark [folder] model.glb   put your own 3D model on the map, with full detail up close
+// opencities water [folder]              read its streams, ponds and lakes, with their real beds
 // opencities border [folder]             read the city's real border again
 // opencities elevation [folder]          work out how high above the sea its zero is
 // opencities ground [folder]             cut sharp photos of its ground, which load around the spot people look at
+// opencities walls [folder]              put the wall colors of its walls.json on the map
 // opencities paving [folder]             read its streets, paths and road markings, which are painted over those photos
 // opencities check [folder]               check places before you open a pull request
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -40,6 +42,8 @@ const HELP = `OpenCities: build our cities in 3D, together.
       --credit "DELFI e.V., gtfs.de"      Who made the timetable
       --license CC-BY-4.0                 Its license
       --small "^B"  --van "^T"            Which lines small buses and vans drive, by how their numbers begin
+  opencities water places/de/oelde       Read its streams, ditches, ponds and lakes, with beds and banks from a public laser scan
+      --extract city.osm.pbf              A downloaded map file, which it always needs
   opencities fields places/de/oelde      Read its fields and what grows on them this year. Only in North Rhine-Westphalia so far
   opencities turbines places/de/oelde    Read its wind turbines, built and planned. Only in Germany so far
   opencities solar places/de/oelde       Lay its solar panels on roofs and fields. Only in Germany so far
@@ -52,8 +56,9 @@ const HELP = `OpenCities: build our cities in 3D, together.
   opencities elevation places/us/chicago Work out how high above the sea the map's zero is, for a map whose heights don't say ("new" already does this)
   opencities ground places/de/oelde      Cut the sharpest open photos of its ground into tiles, which load around the spot people look at (North Rhine-Westphalia)
       --from folder                       Photos you downloaded before, as a_<x>_<y>.jpg and b_<x>_<y>.jpg
+  opencities walls places/de/oelde       Put the wall colors in its walls.json on the map ("new" already does this)
   opencities paving places/de/oelde      Read its streets, paths and road markings, which are painted over the sharp photos of the ground
-      --extract city.osm.pbf              A downloaded map file
+      --extract city.osm.pbf              A downloaded map file, or several with commas between them for a place on the border of two
       --land streets.geojson.gz           The streets of the land register, for their real edges (optional)
       --photos folder                     The tiles that "ground" made, to read the painted lines from them (optional)
   opencities landmark places/us/portland model.glb
@@ -78,6 +83,7 @@ async function create(query) {
   const { tallSpots, wideWater } = await import("../src/builder/bare.mjs");
   const { insideOf } = await import("../src/builder/geo.mjs");
   const { canopyFor } = await import("../src/builder/canopy.mjs");
+  const { paintWalls, wallsOf } = await import("../src/builder/walls.mjs");
   const { LOCAL, TREELINE } = await import("../src/builder/sections.mjs");
   const { addRecords, cityGround, cityTrees, groundCredit, groundStep, hasMountains, isFlat, keepsHills, needsBare, wholeGround } = await import("../src/builder/records.mjs");
   const place = await lookUp(query);
@@ -134,6 +140,8 @@ async function create(query) {
   const fame = await fameOf(sights).catch((e) => (say(`How well known each peak is couldn't be read, so they all count the same: ${e.message}`), Object.fromEntries(sights.map((q) => [q, 2]))));
   const drawn = old && existsSync(join(folder, "scene.json")) ? JSON.parse(readFileSync(join(folder, "scene.json"), "utf8")).parts ?? [] : [];
   const { scene, half, facts, trees, counts } = buildScene({ numbers: new Map(drawn.filter((r) => r[9]).map((r) => [r[9], r[8]])), center, reach, kind: place.kind, map, hills, bridges, models, planted: own?.every ? [] : own?.list, measured: own?.every ? own.list : [], canopy, beyond, fame, most, looked, treeline: TREELINE[id], leafy: LOCAL[place.code]?.leafy, home: LOCAL[place.code]?.home, towers: LOCAL[place.code]?.towers, more: records?.houses });
+  const walls = wallsOf(folder);
+  if (walls) paintWalls(scene, walls);
   if (hills) {
     // Hills are drawn only where there is land.
     if (!scene.land.length) { const h = half * 2; scene.inland = true; scene.land = [[-h, -h, h, -h, h, h, -h, h]]; }
@@ -161,6 +169,7 @@ async function create(query) {
       ...(old?.sources ?? []).filter((s) => s.url !== records?.source.url && models.some((m) => m.source.startsWith(s.url))),
       ...(photos ? [{ ...aerial.source, used: canopy ? "Aerial photos, and where trees stand in parks" : "Aerial photos" }] : []),
       ...(photos && aerial.pathsSource ? [aerial.pathsSource] : []),
+      ...(walls ? [walls.source] : []),
     ],
   };
   const save = (name, data) => writeFileSync(join(folder, name), data);
@@ -212,9 +221,11 @@ try {
   else if (command === "border" && target) await addBorder(target.replace(/\/$/, ""));
   else if (command === "elevation" && target) await (await import("../src/builder/elevation.mjs")).addElevation(target.replace(/\/$/, ""), say);
   else if (command === "ground" && target) await (await import("../src/builder/sharp-ground.mjs")).addSharpGround(target.replace(/\/$/, ""), say, { from: values.from });
+  else if (command === "walls" && target) (await import("../src/builder/walls.mjs")).addWalls(target.replace(/\/$/, ""), say);
   else if (command === "paving" && target) await (await import("../src/builder/paving.mjs")).addPaving(target.replace(/\/$/, ""), say, { extract: values.extract, land: values.land, tiles: values.photos });
   else if (command === "street" && target) await (await import("../src/builder/street.mjs")).addStreet(target.replace(/\/$/, ""), say, { extract: values.extract });
   else if (command === "buses" && target) await (await import("../src/builder/buses.mjs")).addBuses(target.replace(/\/$/, ""), say, { feed: values.gtfs, ...values });
+  else if (command === "water" && target) await (await import("../src/builder/water.mjs")).addWater(target.replace(/\/$/, ""), say, { extract: values.extract });
   else if (command === "fields" && target) await (await import("../src/builder/fields.mjs")).addFields(target.replace(/\/$/, ""), say);
   else if (command === "turbines" && target) await (await import("../src/builder/turbines.mjs")).addTurbines(target.replace(/\/$/, ""), say);
   else if (command === "solar" && target) await (await import("../src/builder/solar.mjs")).addSolar(target.replace(/\/$/, ""), say);
