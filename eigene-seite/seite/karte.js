@@ -122,6 +122,13 @@ THEMEN.body = () => [make("p", "Das nächste Thema löst das vorige ab.", { clas
   return own.length ? [make("h3", title), grid] : [];
 }), ...(active ? [buttons([{ name: `${active.name} ausschalten`, press: leaveTheme }])] : [])];
 
+// The streets whose traffic was counted. Cars drive all the time, so a tap opens the numbers without a theme.
+const ROADS = { A: "Autobahn", B: "Bundesstraße", L: "Landesstraße", K: "Kreisstraße" }, about = (n) => `etwa ${number(n >= 1000 ? Math.round(n / 100) * 100 : Math.round(n / 10) * 10)}`;
+const onStreet = (s) => {
+  if (!s) return quiet();
+  inform({ name: s.name ? `${s.name}${s.road ? ` (${s.road})` : ""}` : `${ROADS[s.road?.[0]] ?? "Straße"} ${s.road ?? ""}`.trim(), link: s.url, rows: [["Am Tag", `${about(s.day)} Fahrzeuge`], ...(s.heavy ? [["Darunter", `${about(s.heavy)} Lkw und Busse`]] : []), ...(s.week ? [["Werktags", about(s.week)]] : []), ...(s.sunday ? [["Sonntags", about(s.sunday)]] : []), ["Gezählt", String(s.year)]] });
+};
+
 // The row below the search: the theme that is on, and the ones that fit what the map shows.
 const farFrom = ([lat, lon]) => { const { at } = city.gaze().goal; return Math.hypot((at[0] - lat) * 111320, (at[1] - lon) * WIDE); };
 let fits = [], judged = "", rested = "";
@@ -476,7 +483,7 @@ else {
   const first = linked();
   mountCity("#city", {
     place: PLACE, base: "places", label: "3D-Karte von Oelde. Pfeiltasten verschieben, mit Umschalt drehen und neigen, Plus und Minus zoomen.",
-    ownCredit: true, busNote: "Beispielfahrplan, keine Echtzeit", camera: first?.pose, onPick: picked, onField: tapped(felder), onTurbine: tapped(wind), onSolar: tapped(solar), onError: failed,
+    ownCredit: true, busNote: "Beispielfahrplan, keine Echtzeit", camera: first?.pose, onPick: picked, onField: tapped(felder), onTurbine: tapped(wind), onSolar: tapped(solar), onStreet, onError: failed,
     onBuses: () => arrived("buses"), onLayer: arrived,
     onReady: (view) => {
       city = window.oelde = view;

@@ -12,7 +12,7 @@
 //                                           without a graphics card
 //   node eigene-seite/pruefen.mjs vorschau  only takes the picture that waits behind the map and stands on shared links
 //   node eigene-seite/pruefen.mjs blick 51.8279,8.1458,0,260,0.9,5 kreisel    one view, as in a shared link, with a name for the picture
-//   node eigene-seite/pruefen.mjs blick 51.8279,8.1458,0,260,0.9,5 kreisel ohne    the same without the painted streets. With "fuss", someone walks there, with "nacht" it is dark, and "13:10" holds the clock there, for a picture with buses
+//   node eigene-seite/pruefen.mjs blick 51.8279,8.1458,0,260,0.9,5 kreisel ohne    the same without the painted streets. With "fuss", someone walks there, with "nacht" it is dark, "tippen" taps in the middle until a card opens, and "13:10" holds the clock there, for a picture with buses
 // Pictures land in .cache/eigene-seite/bilder, twice as sharp with SCHARF=2. Without a graphics card, each run takes some minutes.
 import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -138,6 +138,10 @@ if (what === "blick") {
     await press("#go");
     await page.waitForFunction(() => document.body.classList.contains("roams"), null, { timeout: 240_000 });
     await wait(6000);
+  }
+  if (more.includes("tippen")) {
+    await page.evaluate(() => { for (let y = 0.3; y > -0.7 && !document.querySelector("#sheet.card:not([hidden])"); y -= 0.02) window.oelde.tap(0, y); });
+    await wait(1500);
   }
   await page.screenshot({ path: join(pictures, `${[name, ...more].join("-").replace(":", "")}.png`), timeout: 120_000 });
   // Without the streets, that one file is missing on purpose.
@@ -344,6 +348,15 @@ if (what !== "quer") {
   await wait(2000);
   const off = await page.evaluate(() => { const { at: [lat, lon] } = window.oelde.gaze().goal; return Math.hypot((lat - 51.82806) * 111320, (lon - 8.14269) * 68800); });
   expect(off < 60, `The view stays with the bus, ${Math.round(off)} meters from the building someone chose`);
+  // A tap on a street that someone counted says how much drives there, and more is on the way at noon than at night.
+  await page.evaluate(() => { window.oelde.select(null); window.oelde.setCamera({ at: [51.811, 8.1336], facing: 38, distance: 260, rise: 1.2, lift: 0 }); });
+  await wait(5000);
+  const street = await page.evaluate(() => { const open = () => document.querySelector("#sheet.card:not([hidden])"); for (let y = 0.5; y > -0.7 && !open(); y -= 0.02) window.oelde.tap(0, y); return open()?.textContent; });
+  expect(/In der Geist \(L 793\)/.test(street) && /11\.400 Fahrzeuge/.test(street) && /Gezählt\s*2021/.test(street), `A tap on In der Geist says "${street}"`);
+  await wait(1500);
+  await shot("verkehr");
+  const [night, noon] = await page.evaluate(async () => { const many = []; for (const h of [3, 12]) { window.oelde.trafficAt(h * 3600); for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame); many.push(window.oelde.trafficAt().vehicles); } return many; });
+  expect(noon > 700 && night > 50 && night < noon / 3, `${noon} vehicles drive at noon and ${night} at night`);
   // One theme takes the place of the other, and a turbine opens its card.
   await theme("Felder");
   expect(await page.locator("#page .legend li").count() > 5, "The theme of the fields lists no crops");

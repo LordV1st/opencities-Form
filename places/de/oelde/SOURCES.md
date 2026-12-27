@@ -8,6 +8,15 @@ These parts of the map are under other terms than the rest of the city data. See
 - **Beds, banks and water levels of streams and lakes:** Geobasis NRW, DGM1, through [Mapterhorn](https://mapterhorn.com/attribution/), Datenlizenz Deutschland Zero 2.0. Their places and names come from OpenStreetMap.
 - **The barn beside Bergelerweg:** drawn by `site/scripts/art/oelde-stall.mjs`. The place, roof, chimneys, silos and store are measured in the 3D mesh and the aerial photo of Geobasis NRW, and the walls and the fence in a photo that LordV1st took from the road, which isn't in this repository.
 
+## How many cars drive where
+
+`traffic-counts.json` holds the counts, and `npm run traffic` lays them on the streets. All pages were read on December 27, 2026:
+
+- **The motorway, state roads and district roads:** Landesbetrieb Straßenbau Nordrhein-Westfalen (Straßen.NRW), [Straßenverkehrszählung 2021](https://www.opengeodata.nrw.de/produkte/transport_verkehr/strassennetz/), Datenlizenz Deutschland Namensnennung 2.0. Vehicles on an average day, on a workday and on a Sunday, and by day, in the evening and at night for cars, trucks and trucks with trailers, from the tables of each [counting point](https://opendata.strassen.nrw.de/Verkehrsdaten/Strassenverkehrszaehlung/).
+- **Streets of the town,** from reports for the town's development plans: [Warendorfer Straße in the north](https://www.o-sp.de/download/oelde/211038) (table 22, 2017), [Warendorfer Straße, Konrad-Adenauer-Allee, Berliner Ring and Lindenstraße](https://www.o-sp.de/download/oelde/102022) (2012 to 2014), [Zur Axt](https://www.o-sp.de/download/oelde/344854) (figure 7, 2019) and [Am Landhagen](https://www.o-sp.de/download/oelde/540650) (table 3, 2024). Only the numbers are used.
+
+Estimates are the hours of the town's counts except Am Landhagen, which follow the usual course on the state roads nearby, seven streets that go on from a counted one and get its number, and 1,000 vehicles a day on every other main street. The site shows no number for any of these streets. A permanent counter at Stromberg found 2,436 vehicles a day in 2021 and 2,506 in 2025, so the count of 2021 still holds. Speeds follow the limits in OpenStreetMap.
+
 ## The railway
 
 `rails.json` is drawn by `site/scripts/art/oelde-rails.mjs`:

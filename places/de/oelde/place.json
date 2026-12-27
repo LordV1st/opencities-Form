@@ -272,6 +272,12 @@
       "license": "Datenlizenz Deutschland Zero 2.0",
       "url": "https://www.opengeodata.nrw.de/produkte/geobasis/hm/bdom50_las/bdom50_las/",
       "used": "Shapes and heights of the Bewegungspark"
+    },
+    {
+      "name": "Straßen.NRW, Straßenverkehrszählung 2021",
+      "license": "Datenlizenz Deutschland Namensnennung 2.0",
+      "url": "https://www.opengeodata.nrw.de/produkte/transport_verkehr/strassennetz/",
+      "used": "How many vehicles drive on the main streets"
     }
   ],
   "pits": [

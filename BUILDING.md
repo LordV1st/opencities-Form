@@ -398,7 +398,26 @@ Every vehicle is made in code when the site needs it, so no place downloads anyt
 - **Round a number that every pixel compares.** The seed of a car reaches each pixel a tiny bit differently, and a hash of it turned the driver's shirt into confetti.
 - **Check a line's direction after joining pieces.** Turning a joined line around once sent the whole A2 the wrong way.
 - **Some words are taken in shaders.** `cast` compiles nowhere, and the page then shows no shadows but works otherwise. The type check can't see it. Look at the page's console after every change to a shader.
-- **What is typical, not recorded:** sizes, how many cars of each kind and color, speeds, and that a bus opens its doors when it waits for 6 seconds or more. No vehicle copies a real model or carries a logo.
+- **What is typical, not recorded:** sizes, colors, how many cars of each kind and, in a place without counts, how many there are at all, speeds, and that a bus opens its doors when it waits for 6 seconds or more. No vehicle copies a real model or carries a logo.
+
+### How many cars drive where
+
+Without counts, every main road gets one car for every 38 meters, at any hour. A place with a `traffic.json` gets as many cars and trucks on each main street as were counted there, by day, in the evening and at night. `places/de/oelde` is the example. A place without the file loads none of the code for it.
+
+1. Collect the counts by hand in `traffic-counts.json`. The site never loads it. Each entry has the vehicles on an average `day`, the `year`, the source it is counted `by`, and the `lines` it holds for, as `[lat, lon, lat, lon, …]`. `week`, `sunday`, `heavy` (trucks and buses) and `road` (such as `L 793`) are optional, and so are `hours`: vehicles in an hour, both ways together, for `light`, `lorry` and `tractor`, each by day (6 to 18), in the evening (18 to 22) and at night (22 to 6). A count without `hours` gets what is usual at the others.
+2. A street that goes on from a counted one can say `"like": "its id"` with a `why`. All other streets get the `else`. Both are guesses, so they only decide how many cars are drawn, and a tap shows no number.
+3. Run `npm run traffic -- places/de/oelde`. It lays the counts on the streets of the map, cuts a street where another count begins, reads speed limits and names from `road-facts.json`, and writes `traffic.json`. Run it again after `npm run roads` or `npm run new`.
+
+- **Where to find counts:** in Germany, the state roads authorities publish the count of 2021 for every motorway and state road, and for some district roads, with trucks and hours. For town streets, look in the traffic and noise reports of development plans. Check that a number is an average day, and not a forecast or a weekday.
+- **A count is a flow, and a map needs a density.** Vehicles in an hour, divided by two directions and by the speed, are the vehicles on a stretch. So 67,000 a day on a motorway look less crowded than people expect.
+- **Cars come and go by rank.** A route has as many vehicles as its busiest stretch needs at its busiest hour. Each has a fixed rank, and is on the street only where the count there allows that many. So one line of cars can cross several counts, and nothing has to be planned. `flows.ts` holds this, and `cars.ts` only asks it.
+- **Nobody vanishes in front of you.** Vehicles turn off and join more than 150 m from the eye, and fade while they do. Those who aren't on the street hold nobody up and can't be bumped into.
+- **Give all drivers nearly the same speed.** Wide differences made long lines behind the slowest, and a tenth of the counted cars never came past. Now they differ by 6 percent at most.
+- **The clock is the real one of the place,** also at night, when the streets are nearly empty. Buses and trains have clocks of their own, because they would be gone for hours. `city.trafficAt(43200)` holds it at noon, for pictures and tests.
+- **A tap on a counted street** marks the whole stretch that the count holds for, and calls `onStreet` with its numbers. The page decides what to say. A tap on a street with a guess does nothing.
+- **Buses are in the number for the day, but not in the hours,** because they already drive by their timetable.
+- **Only main streets carry cars,** those drawn 9 m wide or more. A count on a narrower street lies on nothing, and the command says so.
+- **Later work on speed,** such as a traffic jam, belongs in `allowed` in `cars.ts`, as one more limit. How many vehicles there are depends only on the place and the hour.
 
 ## Streams and lakes with real beds
 

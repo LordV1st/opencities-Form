@@ -36,6 +36,14 @@
 - **Draw the path under wide eaves.** The aerial photo shows the roof there, so without it a red strip lay on the ground beside the wall.
 - **Keep a light model whole on phones.** Thinned out, its narrow grooves tore open and the wires were gone, and all of it has only 28,000 triangles.
 
+## How many cars drive where
+
+- **The state counts are open, but only by browser.** The servers of the state didn't answer our cloud computer. The streets lie on opengeodata.nrw.de, and the hours for each kind of vehicle in the tables on opendata.strassen.nrw.de, in a folder for each year.
+- **Reports for development plans are the best source for town streets.** Search the town's plans for "DTV". One of them left the trucks out of the hours, so add the hours up and compare the sum with the number for the day.
+- **A count holds between two junctions, not for a whole street.** The L 793 carries 11,400 vehicles a day in the south of the town, and 6,500 in the north of the map.
+- **The counts reach beyond the map.** Twelve of them lie on streets as far as Lette and Sünninghausen, for a wider map. Until then, `npm run traffic` says that they lie on no street, and leaves them out.
+- **Nordring, Am Bahnhof and Weitkampweg were counted too,** but they are narrower than 9 m on the map, so no cars drive there.
+
 ## The railway
 
 - **Run four scripts in this order,** and again after `npm run new`: `oelde-line-ground.mjs`, `npm run road-facts -- places/de/oelde --extract .cache/oelde/oelde.osm.pbf`, `oelde.mjs bahnhof`, `oelde-rails.mjs`, all in `site/scripts/art/` and with `NODE_USE_ENV_PROXY=1` behind a proxy. They can run again and again, because each starts from the survey.
