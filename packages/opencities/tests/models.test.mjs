@@ -7,7 +7,8 @@ import { layOut, levels } from "../src/builder/roads.mjs";
 import { buildScene } from "../src/builder/scene.mjs";
 import { clipLine } from "../src/builder/shapes.mjs";
 import { checkModel, lowestOf } from "../src/check.mjs";
-import { solidsOf } from "../src/engine/pick.ts";
+import * as THREE from "three";
+import { pick, solidsOf } from "../src/engine/pick.ts";
 
 // Points are written in meters east and north of the center.
 const center = [40, -75], p = project(center), at = (x, y) => { const q = p.from([x * 2, y * 2]); return [q.lat, q.lon]; };
@@ -61,6 +62,22 @@ test("a model takes the place of its blocks and leaves the rest", () => {
   assert.equal(made.facts.w3.height, 9);
 });
 
+test("a house without a map id that stands under a model is left out", () => {
+  const house = (x) => ({ m: 5, ring: [[x, 0], [x + 12, 0], [x + 12, 12], [x, 12]].map(([e, n]) => at(e, n).reverse()) });
+  const joined = (models) => buildScene({ center, reach: 1000, kind: "city", map: { buildings: [], parts: [], ground: [] }, models, more: [house(4), house(300)], most: 2 }).scene.buildings.length;
+  assert.equal(joined([]), 2);
+  assert.equal(joined([model]), 1);
+});
+
+test("a house without a map id drawn around a small model on a low terrace is left out", () => {
+  const plaza = (x) => ({ m: 5, ring: [[x - 14, -11], [x + 16, -11], [x + 16, 15], [x - 14, 15]].map(([e, n]) => at(e, n).reverse()) });
+  const spot = model.at, statue = { ...model, corners: [-5, 0, -5, 10, 70, 0, -5, 0, 10], faces: [["#2c2927", "plain", 0, 1, 2]], at: spot };
+  const joined = (models, more) => buildScene({ center, reach: 1000, kind: "city", map: { buildings: [], parts: [], ground: [] }, models, more, most: 2 }).scene.buildings.length;
+  const [lat, lon] = spot, around = { m: 5, ring: [[-14, -11], [16, -11], [16, 15], [-14, 15]].map(([e, n]) => [lon + (at(e, n)[1] - at(0, 0)[1]), lat + (at(e, n)[0] - at(0, 0)[0])]) };
+  assert.equal(joined([], [around, plaza(300)]), 2);
+  assert.equal(joined([statue], [around, plaza(300)]), 1);
+});
+
 test("a model of one wing keeps the rest of its building's facts and covers only its own ground", () => {
   assert.ok(!replacedBy([{ ...model, partly: true }]).has("w1"));
   const over = coverOf(model, center);
@@ -93,6 +110,17 @@ test("people walk through a contributed bridge, and can still tap it", () => {
   assert.deepEqual([solids(model, false), solids(model, true)], [1, 1]);
 });
 
+test("a house inside a hollow model can be tapped, and so can the model itself", () => {
+  // A wall along the south and the west, 10 m high, whose rough outline takes in a house of 6 m.
+  const wall = (x0, y0, x1, y1) => [[x0, 0, y0], [x1, 0, y1], [x1, 100, y1], [x0, 100, y0]], corners = [...wall(-500, -500, 500, -500), ...wall(-500, -500, -500, 500)], last = [0, 0, 0];
+  const l = { ...model, building: "w9", hollow: true, corners: corners.flatMap((c) => c.map((v, j) => { const d = v - last[j]; last[j] = v; return d; })), faces: [["#cdc3b1", "plain", 0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]] };
+  const tap = (m, x, up, z) => pick(new THREE.Ray(new THREE.Vector3(x, 100 + up, z + 100), new THREE.Vector3(0, -1, -1).normalize()), solidsOf({ buildings: [["w2", 12, -40, -40, -20, -40, -20, -20, -40, -20]], models: [placeModel(m, center, () => 0)] }, () => 0), () => 0)?.id;
+  assert.equal(tap(l, -15, 6, 15), "w2");
+  assert.equal(tap({ ...l, hollow: undefined }, -15, 6, 15), "w9", "without it, the whole outline counts");
+  assert.equal(tap(l, 0, 5, 40), "w9");
+  assert.equal(tap(l, 20, 0, 20), undefined);
+});
+
 test("sections drawn from Google's pictures are left out, with the rest of that building's sections", () => {
   const part = (id, x, tags) => ({ type: "way", id, tags: { "building:part": "yes", height: "12", ...tags }, geometry: ring(x, 0, 10) }), wide = { ...block(1, 0, 0, 20), geometry: [[0, 0], [20, 0], [20, 10], [0, 10], [0, 0]].map(([a, b]) => p.from([a * 2, b * 2])) };
   const made = (tags) => buildScene({ center, reach: 1000, kind: "city", map: { buildings: [wide], parts: [part(8, 0, {}), part(9, 10, tags)], ground: [] }, models: [] }).scene;
@@ -121,4 +149,21 @@ test("a bridge's measured heights carry the map's road, and its own piers replac
   const lay = (more) => layOut(solved, { wet: () => false, h: 4200, clip: clipLine, simplify, ...more }).posts.map(([x]) => Math.abs(x / 2));
   assert.ok(lay({}).some((x) => x < 150));
   assert.ok(lay({ held }).length > 0 && lay({ held }).every((x) => x >= 149));
+});
+
+test("trees that fill a park evenly stay off a model's low terrace", () => {
+  const ring = [[-150, -150], [150, -150], [150, 150], [-150, 150], [-150, -150]].map(([e, n]) => { const [lat, lon] = at(e, n); return { lat, lon }; });
+  const wood = { type: "way", id: 9, tags: { natural: "wood" }, geometry: ring }, spot = at(0, 0);
+  const terrace = { ...model, id: "terrace", building: "n9", at: spot, corners: [-400, 0, -400, 0, 9, 0, 800, 0, 0, 0, 0, 800, -800, 0, 0], faces: [["#b9bab8", "stone", 1, 2, 3, 1, 3, 4]] };
+  const near = (models) => { const { trees } = buildScene({ center, reach: 1000, kind: "city", map: { buildings: [], parts: [], ground: [wood] }, models }), t = new Int16Array(trees.buffer.slice(trees.byteOffset, trees.byteOffset + trees.length)); let n = 0; for (let i = 0; i < t.length; i += 3) if (Math.abs(t[i]) < 70 && Math.abs(t[i + 1]) < 70) n++; return n; };
+  assert.ok(near([]) > 5);
+  assert.equal(near([terrace]), 0);
+});
+
+test("a court is paving, which counts only when asked for", async () => {
+  const { coverOf } = await import("../src/builder/models.mjs");
+  const court = { at: [0, 0], corners: [0, 0, 0, 200, 0, 0, 0, 0, 200], faces: [["#b4694a", 0, 0, 1, 2]] };
+  assert.equal(coverOf(court, [0, 0])([5, 5]), false);
+  assert.equal(coverOf(court, [0, 0], true)([5, 5]), true);
+  assert.deepEqual(coverOf(court, [0, 0], true).box, [0, 0, 40, 40]);
 });

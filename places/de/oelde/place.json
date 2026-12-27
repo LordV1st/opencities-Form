@@ -115,12 +115,12 @@
     "guessed": 596,
     "sections": 40422,
     "bridges": 38,
-    "trees": 88554,
+    "trees": 88332,
     "mappedTrees": 1297,
     "surveyed": 527892
   },
   "relief": 74,
-  "built": "2026-12-26",
+  "built": "2026-12-27",
   "added": "2026-12-26",
   "view": {
     "at": [
@@ -214,12 +214,6 @@
       "used": "Buildings, streets, water, parks"
     },
     {
-      "name": "Terrain Tiles (Mapzen, hosted by AWS)",
-      "license": "Various open licenses",
-      "url": "https://github.com/tilezen/joerd/blob/master/docs/attribution.md",
-      "used": "The mountains beyond the map"
-    },
-    {
       "name": "Geobasis NRW, Digitales Geländemodell (DGM1), through Mapterhorn",
       "license": "Datenlizenz Deutschland Zero 2.0",
       "url": "https://mapterhorn.com/attribution/",
@@ -253,7 +247,7 @@
       "name": "DELFI e.V., timetables through gtfs.de",
       "license": "CC-BY-4.0",
       "url": "https://gtfs.de/en/feeds/de_nv/",
-      "used": "Bus lines, stops and times"
+      "used": "Bus lines, stops and times, and the times of the trains"
     },
     {
       "name": "Landwirtschaftskammer NRW, Teilschläge",
@@ -272,6 +266,159 @@
       "license": "Datenlizenz Deutschland Zero 2.0",
       "url": "https://www.gis.nrw.de/geobasis/3D_mesh/SceneServer",
       "used": "Colors of walls, and the paving of the town center"
+    }
+  ],
+  "pits": [
+    {
+      "name": "Station passage",
+      "edge": [
+        [
+          51.828839,
+          8.1431567
+        ],
+        [
+          51.828854,
+          8.143251
+        ],
+        [
+          51.8288066,
+          8.1432707
+        ],
+        [
+          51.8287816,
+          8.143113
+        ],
+        [
+          51.8291525,
+          8.1429591
+        ],
+        [
+          51.8291273,
+          8.1428003
+        ],
+        [
+          51.8291482,
+          8.1427916
+        ],
+        [
+          51.8291734,
+          8.1429505
+        ],
+        [
+          51.8292909,
+          8.1429017
+        ],
+        [
+          51.8292654,
+          8.1427403
+        ],
+        [
+          51.8292862,
+          8.1427316
+        ],
+        [
+          51.8293118,
+          8.142893
+        ],
+        [
+          51.8294187,
+          8.1428487
+        ],
+        [
+          51.8294287,
+          8.1429121
+        ]
+      ],
+      "floor": [
+        [
+          [
+            51.828839,
+            8.1431567,
+            92.4
+          ],
+          [
+            51.828829,
+            8.1430933,
+            92.4
+          ],
+          [
+            51.8294187,
+            8.1428487,
+            92.4
+          ],
+          [
+            51.8294287,
+            8.1429121,
+            92.4
+          ]
+        ],
+        [
+          [
+            51.828854,
+            8.143251,
+            92.4
+          ],
+          [
+            51.8288066,
+            8.1432707,
+            92.7
+          ],
+          [
+            51.8287816,
+            8.143113,
+            92.7
+          ],
+          [
+            51.828829,
+            8.1430933,
+            92.4
+          ]
+        ],
+        [
+          [
+            51.8291525,
+            8.1429591,
+            92.4
+          ],
+          [
+            51.8291273,
+            8.1428003,
+            96.59
+          ],
+          [
+            51.8291482,
+            8.1427916,
+            96.59
+          ],
+          [
+            51.8291734,
+            8.1429505,
+            92.4
+          ]
+        ],
+        [
+          [
+            51.8292909,
+            8.1429017,
+            92.4
+          ],
+          [
+            51.8292654,
+            8.1427403,
+            96.47
+          ],
+          [
+            51.8292862,
+            8.1427316,
+            96.47
+          ],
+          [
+            51.8293118,
+            8.142893,
+            92.4
+          ]
+        ]
+      ]
     }
   ]
 }

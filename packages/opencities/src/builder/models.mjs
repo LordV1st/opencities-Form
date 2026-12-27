@@ -1,5 +1,5 @@
 // Landmarks contributed as small 3D models, which take the place of their plain blocks.
-import { inside } from "./geo.mjs";
+import { boxOf, inside } from "./geo.mjs";
 
 /** Corners as [east, up, north] in decimeters from the model's own spot on the street. */
 export const cornersOf = ({ corners }) => { const at = [0, 0, 0], out = []; for (let i = 0; i < corners.length; i += 3) out.push([0, 1, 2].map((j) => (at[j] += corners[i + j]))); return out; };
@@ -10,11 +10,11 @@ export const replacedBy = (models) => new Set(models.flatMap((m) => [...(m.partl
 /** Where a model's own spot is from the map's center, in decimeters east and north. */
 const spotOf = (m, center) => [(m.at[1] - center[1]) * 1113200 * Math.cos((center[0] * Math.PI) / 180), (m.at[0] - center[0]) * 1113200];
 
-/** Whether a model covers a point, given in half meters from the map's center. Paving and railings don't count. */
-export function coverOf(m, center) {
+/** Whether a model covers a point, given in half meters from the map's center. Paving and railings don't count, unless `paved` asks for them or `low` says from how many decimeters up. */
+export function coverOf(m, center, paved = false, low = 40) {
   const [east, north] = spotOf(m, center), c = cornersOf(m), flat = ([x, , y]) => [(x + east) / 5, (y + north) / 5], tops = [];
-  for (const [, , ...f] of m.faces) for (let i = 0; i < f.length; i += 3) { const t = [c[f[i]], c[f[i + 1]], c[f[i + 2]]]; if (Math.max(...t.map((q) => q[1])) > 40) tops.push(t.map(flat)); }
-  return (q) => tops.some((t) => inside(q, t));
+  for (const [, , ...f] of m.faces) for (let i = 0; i < f.length; i += 3) { const t = [c[f[i]], c[f[i + 1]], c[f[i + 2]]]; if (paved || Math.max(...t.map((q) => q[1])) > low) tops.push(t.map(flat)); }
+  return Object.assign((q) => tops.some((t) => inside(q, t)), { box: boxOf(tops.flat()) });
 }
 
 /** A model of a bridge says how high its road is and where it ends, so the map's own road runs level across it. */
@@ -48,6 +48,10 @@ export const isOpen = (way, known, p) => !way.tags.tunnel || (way.tags.tunnel ==
 
 /** A contributed model as the viewer draws it: counted from the map's center and standing on its ground. `ground` takes a point in half meters and gives meters. */
 export function placeModel(m, center, ground) {
+  const gates = m.gates?.map(({ width, height, ends }) => [width * 10, height * 10, ...ends.flatMap((at) => spotOf({ at }, center))].map(Math.round));
+  return { ...standing(m, center, ground), ...(gates && { gates }) };
+}
+function standing(m, center, ground) {
   const [east, north] = spotOf(m, center), spot = [east / 5, north / 5];
   // A bridge's own road lies just under the map's, so the two never flicker.
   const foot = Math.round(10 * (m.road ? m.road.height - 0.2 : ground(spot))), last = [0, 0, 0], all = cornersOf(m), low = m.road ? all.reduce((l, c) => Math.min(l, c[1]), 0) + 3 : 3;
@@ -57,5 +61,5 @@ export function placeModel(m, center, ground) {
     const z = up <= low ? Math.min(foot + up, Math.round(10 * ground([px / 5, py / 5])) - 3) : foot + up;
     return [px, z, py].map((v, j) => { const d = v - last[j]; last[j] = v; return d; });
   });
-  return { name: m.id, id: m.building, ...(m.near && { near: [Math.round(east), Math.round(north)] }), ...(m.road && { open: true }), foot, corners, faces: m.faces };
+  return { name: m.id, id: m.building, ...(m.near && { near: [Math.round(east), Math.round(north)] }), ...((m.road || m.open) && { open: true }), ...(m.hollow && { hollow: true }), foot, corners, faces: m.faces };
 }

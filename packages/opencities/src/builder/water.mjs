@@ -143,15 +143,17 @@ function thinned(l) {
 
 /**
  * Reads the beds of streams and the shores of lakes. Everything is in meters east and north of the center, and heights count from the map's zero.
- * `streams` are chains of { name, kind, nodes, line }, `lakes` are { id, name, basin, ring, inner }, `roads` are { line, half, bridge, path, wood }.
+ * `streams` are chains of { name, kind, nodes, line }, `lakes` are { id, name, basin, ring, inner }, `roads` are { line, half, bridge, path, wood, rail }, `plates` are the outlines of bridges, and `tracked` says that a place has its tracks in rails.json.
  * `ground.ready(box)` loads the scan around a box and `ground.at(x, y)` answers its height.
  */
-export async function waterOf({ streams, lakes, roads, pipes = new Set(), ground, reach, say = () => {} }) {
+export async function waterOf({ streams, lakes, roads, plates = [], pipes = new Set(), tracked = false, ground, reach, say = () => {} }) {
   const out = { streams: [], lakes: [], bridges: [], fill: [] };
   const segments = roads.flatMap((r) => r.line.slice(1).map((b, i) => ({ a: r.line[i], b, r })));
   const roadsNear = gridOf(segments, ({ a, b, r }) => [Math.min(a[0], b[0]) - r.half, Math.min(a[1], b[1]) - r.half, Math.max(a[0], b[0]) + r.half, Math.max(a[1], b[1]) + r.half]);
+  // The map often draws the plate of a railway bridge as an outline, and says nothing about a bridge at its tracks.
+  const carried = (x, y) => plates.some((p) => holds(p, x, y) || p.some((a, i) => away([x, y], a, p[(i + 1) % p.length]) < 3));
   /** The road over a spot, if any. */
-  const roadAt = (x, y, room = 0, test = () => true, walks = 0) => { const r = room + walks; for (const s of roadsNear([x - r, y - r, x + r, y + r])) if (test(s.r) && away([x, y], s.a, s.b) < s.r.half + room + (s.r.walk ? walks : 0)) return s; return null; };
+  const roadAt = (x, y, room = 0, test = () => true, walks = 0) => { const r = room + walks; for (const s of roadsNear([x - r, y - r, x + r, y + r])) if (test(s.r) && away([x, y], s.a, s.b) < s.r.half + room + (s.r.walk ? walks : 0) && !(s.r.rail && carried(x, y))) return s; return null; };
   const on = ([x, y]) => Math.max(Math.abs(x), Math.abs(y)) < reach;
 
   // Lakes first, because streams end in them.
@@ -281,7 +283,8 @@ export async function waterOf({ streams, lakes, roads, pipes = new Set(), ground
     const next = r.cut[i + 1];
     if (!next) return;
     for (const { a, b, r: road } of roadsNear([Math.min(s.at[0], next.at[0]) - 1, Math.min(s.at[1], next.at[1]) - 1, Math.max(s.at[0], next.at[0]) + 1, Math.max(s.at[1], next.at[1]) + 1])) {
-      if (!road.bridge) continue;
+      // A place with its own tracks draws their bridges too.
+      if (!road.bridge || (road.rail && tracked)) continue;
       const ux = next.at[0] - s.at[0], uy = next.at[1] - s.at[1], vx = b[0] - a[0], vy = b[1] - a[1], det = ux * vy - uy * vx;
       if (Math.abs(det) < 1e-6) continue;
       const t = ((a[0] - s.at[0]) * vy - (a[1] - s.at[1]) * vx) / det, u = ((a[0] - s.at[0]) * uy - (a[1] - s.at[1]) * ux) / det, key = `${road.id} ${r.name ?? ""}`;
@@ -294,14 +297,16 @@ export async function waterOf({ streams, lakes, roads, pipes = new Set(), ground
   return out;
 }
 
-/** Heights that the map's coarse ground should have next to the water. Some of its corners lie in a bed or a lake, and would pull the banks down with them. Pairs of a corner's number and its height in decimeters. */
-export function filled({ streams, lakes }, { half, across }) {
-  const cell = (2 * half) / (across - 1), up = new Map();
+/** Heights that the map's coarse ground should have next to the water. Some of its corners lie in a bed or a lake, and would pull the banks down with them. Squares that are cut finer already follow the banks, so their corners stay. Pairs of a corner's number and its height in decimeters. */
+export function filled({ streams, lakes }, { half, across, fine }) {
+  const cell = (2 * half) / (across - 1), up = new Map(), own = new Set();
+  let square = 0;
+  for (const s of fine?.squares ?? []) { square += s; for (const k of [square, square + 1, square + across, square + across + 1]) own.add(k); }
   const nodes = (ring, on) => {
     const xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1]);
     for (let i = Math.ceil((Math.min(...xs) + half) / cell); i <= (Math.max(...xs) + half) / cell; i++) for (let j = Math.ceil((half - Math.max(...ys)) / cell); j <= (half - Math.min(...ys)) / cell; j++) {
       const x = i * cell - half, y = half - j * cell;
-      if (i < 0 || j < 0 || i >= across || j >= across || !holds(ring, x, y)) continue;
+      if (i < 0 || j < 0 || i >= across || j >= across || own.has(j * across + i) || !holds(ring, x, y)) continue;
       const k = j * across + i, high = on(x, y);
       if (high !== null) up.set(k, Math.max(up.get(k) ?? -Infinity, high));
     }
@@ -383,9 +388,10 @@ export function packed(water, hills) {
 const LINES = ['way["waterway"~"^(river|stream|canal|ditch|drain)$"]'];
 const AREAS = ['way["natural"="water"]', 'relation["natural"="water"]', 'way["landuse"~"^(basin|reservoir)$"]'];
 const ROADS = ['way["highway"]', 'way["railway"~"^(rail|light_rail|tram|narrow_gauge)$"]'];
+const PLATES = ['way["man_made"="bridge"]'];
 
 /** What the map says about the water of a place, ready for `waterOf`. */
-export function sortOut([lines, areas, roads], [lat0, lon0]) {
+export function sortOut([lines, areas, roads, plates = []], [lat0, lon0]) {
   const kx = METERS * Math.cos((lat0 * Math.PI) / 180), flat = (g) => g.filter(Boolean).map(({ lat, lon }) => [(lon - lon0) * kx, (lat - lat0) * METERS]), under = (t) => (t.tunnel && t.tunnel !== "no") || t.covered === "yes";
   const ways = lines.filter((w) => w.geometry.length > 1 && w.geometry.every(Boolean)), closed = ways.filter((w) => under(w.tags));
   const streams = chained(ways.filter((w) => !under(w.tags)).map((w) => ({ name: w.tags.name, kind: KIND[w.tags.waterway], nodes: w.nodes, line: flat(w.geometry) })));
@@ -398,9 +404,9 @@ export function sortOut([lines, areas, roads], [lat0, lon0]) {
   const number = (v) => { const n = Number.parseFloat(String(v ?? "").replace(",", ".")); return n > 0.4 && n < 40 ? n : null; };
   const kept = roads.filter((w) => w.geometry.length > 1 && w.tags.area !== "yes" && !under(w.tags) && !/^(proposed|construction|razed|platform)$/.test(w.tags.highway ?? "")).map(({ id, tags: t, geometry }) => {
     const kind = (t.highway ?? "").replace(/_link$/, "");
-    return { id, line: flat(geometry), half: t.railway ? 2.4 : number(t.width) ? number(t.width) / 2 : (HALF[kind] ?? 1.5), bridge: Boolean(t.bridge && t.bridge !== "no"), path: PATHS.test(kind), walk: WALKS.test(kind), wood: t.surface === "wood" || t["bridge:material"] === "wood" };
+    return { id, line: flat(geometry), half: t.railway ? 2.4 : number(t.width) ? number(t.width) / 2 : (HALF[kind] ?? 1.5), bridge: Boolean(t.bridge && t.bridge !== "no"), path: PATHS.test(kind), walk: WALKS.test(kind), wood: t.surface === "wood" || t["bridge:material"] === "wood", rail: Boolean(t.railway) };
   });
-  return { streams, lakes, roads: kept, pipes: new Set(closed.flatMap((w) => [w.nodes[0], w.nodes.at(-1)])) };
+  return { streams, lakes, roads: kept, plates: plates.filter((w) => w.geometry.length > 3 && w.geometry.every(Boolean)).map((w) => flat(w.geometry).slice(0, -1)), pipes: new Set(closed.flatMap((w) => [w.nodes[0], w.nodes.at(-1)])) };
 }
 
 /** Joins the pieces of outlines into rings. */
@@ -424,8 +430,8 @@ export async function addWater(folder, say, { extract } = {}) {
   if (!hills) throw new Error("This place has no ground heights yet, and water needs them.");
   const { center, reach } = place, room = (reach + 400) / METERS, wide = room / Math.cos((center[0] * Math.PI) / 180);
   say("Reading the map...");
-  const found = sortOut(readExtract(extract, [LINES, AREAS, ROADS], [center[0] - room, center[1] - wide, center[0] + room, center[1] + wide]), center);
-  const ground = scanOf(center, hills.low ?? 0, say), water = await waterOf({ ...found, ground, reach: Math.min(reach + 200, hills.half - 20), say });
+  const found = sortOut(readExtract(extract, [LINES, AREAS, ROADS, PLATES], [center[0] - room, center[1] - wide, center[0] + room, center[1] + wide]), center);
+  const ground = scanOf(center, hills.low ?? 0, say), water = await waterOf({ ...found, tracked: existsSync(join(folder, "rails.json")), ground, reach: Math.min(reach + 200, hills.half - 20), say });
   ground.done();
   const sharpest = join(cacheDir, "ground", ...place.id.split("/")), made = existsSync(sharpest) ? readdirSync(sharpest).find((n) => existsSync(join(sharpest, n, "index.json"))) : undefined;
   if (made) for (const l of water.lakes) l.color = await colorOf(join(sharpest, made), l);

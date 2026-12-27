@@ -1,14 +1,28 @@
 # Cách đóng góp
 
-[English](../../CONTRIBUTING.md) | [简体中文](zh.md) | [Español](es.md) | [Français](fr.md) | [日本語](ja.md) | [Deutsch](de.md) | [Português (Brasil)](pt.md) | [Italiano](it.md) | [한국어](ko.md) | [हिन्दी](hi.md) | [Polski](pl.md) | [Русский](ru.md) | [עברית](he.md) | [Suomi](fi.md) | [العربية](ar.md) | [Bahasa Indonesia](id.md) | [Türkçe](tr.md) | Tiếng Việt | [नेपाली](ne.md)
+[English](../../CONTRIBUTING.md) | [简体中文](zh.md) | [Español](es.md) | [Français](fr.md) | [日本語](ja.md) | [Deutsch](de.md) | [Português (Brasil)](pt.md) | [Italiano](it.md) | [한국어](ko.md) | [हिन्दी](hi.md) | [Polski](pl.md) | [Русский](ru.md) | [עברית](he.md) | [Suomi](fi.md) | [العربية](ar.md) | [Bahasa Indonesia](id.md) | [Türkçe](tr.md) | Tiếng Việt | [नेपाली](ne.md) | [ไทย](th.md)
 
 Cách dễ nhất là để AI của bạn lo phần chuẩn bị. Sao chép câu lệnh từ [opencities.dev](https://opencities.dev/vi), hoặc bảo trợ lý lập trình của bạn đọc [AGENTS.md](../../AGENTS.md).
+
+## Sáu nguyên tắc của chúng tôi
+
+1. **Tính mở.** Không thêm bất cứ điều gì bất hợp pháp hoặc riêng tư. Chỉ thêm những gì mọi người đều được dùng: sản phẩm của chính bạn, hoặc nguồn có giấy phép mở kèm ghi công. Không bao giờ sao chép từ Google, Apple hay các bản đồ đóng khác. Nếu không chắc về quyền sử dụng, hãy bỏ qua.
+   - **[Không bao giờ hiển thị quốc gia](../../AGENTS.md#name-places-without-a-country)** trên trang web: không tên, mã, cờ hay biên giới, chỉ thành phố và bang hoặc tỉnh của nó.
+2. **Hoạt động tốt và không làm hỏng gì.** Mọi bước kiểm tra đều đạt, chuyến tham quan hoạt động, và các địa điểm khác vẫn giữ nguyên.
+3. **Tốc độ.** Mọi địa điểm đều nằm trong [giới hạn tốc độ](../../README.md#keep-every-place-fast) của chúng tôi, cả trên điện thoại. Không cần phải nhanh nhất có thể.
+4. **Trung thực với địa điểm thật.** Không hiển thị điều gì sai rõ ràng và không cố ý gây hiểu lầm. Lỗi nhỏ không sao, vì có thể sửa sau.
+5. **Sự đơn giản.** Thay đổi không làm màn hình bị quá tải.
+6. **Niềm vui.** Khi năm nguyên tắc đầu đã đạt, hãy mang lại nhiều niềm vui nhất mà các nguồn hiện có cho phép: cho nhà phát triển, và cho người chơi chỉ muốn tận hưởng địa điểm, nhất là khi khám phá bằng nhân vật đại diện.
+
+**Vui lòng không thêm nhạc.** Trang web đã có nhạc riêng.
 
 ## Điều gì xảy ra với pull request của bạn
 
 1. **Kiểm tra tự động** xem xét định dạng, vị trí, kích thước và nguồn.
 2. **Một người** xem kết quả bằng 3D.
 3. Sau khi được gộp, thay đổi sẽ xuất hiện trên opencities.dev, và tên người dùng GitHub của bạn được thêm vào trang người đóng góp.
+
+**Mỗi người mỗi ngày, chúng tôi xem xét tối đa 5 pull request về thành phố, 5 về tòa nhà và 2 về toàn bộ ứng dụng,** để ai cũng đến lượt. Bạn có thể mở nhiều hơn, và phần còn lại chờ đến ngày hôm sau. Về toàn bộ ứng dụng nghĩa là thay đổi trình xem, trang web hoặc mã khác mà mọi thành phố đều dùng, kể cả khi đi kèm một thành phố.
 
 ## Những đóng góp đầu tiên phù hợp
 

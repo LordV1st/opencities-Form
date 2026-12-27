@@ -1,36 +1,58 @@
 // Works out a place's roads again, for places built before their heights were, or when the map changes. Everything else stays as it is.
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { groundFrom, knownBridges } from "./bridges.mjs";
+import { groundFrom } from "./bridges.mjs";
+import { platforms } from "./copenhagen-streets.mjs";
 import { readExtract } from "./extract.mjs";
 import { boxOf, inside, project, simplify } from "./geo.mjs";
-import { heightsAlong, heldBy, isOpen, roadsOver } from "./models.mjs";
+import { heightsAlong, heldBy, isOpen } from "./models.mjs";
 import { overpass, RECENT } from "./net.mjs";
-import { layOut, levels, ROADS } from "./roads.mjs";
+import { writeRoadFacts } from "./road-facts.mjs";
+import { layOut, levels, RAILS, railsIn } from "./roads.mjs";
+import { BEACHES, sandIn } from "./sand.mjs";
 import { clipLine } from "./shapes.mjs";
+import { readStreets } from "./streets.mjs";
 
 const pairs = (f) => Array.from({ length: f.length / 2 }, (_, i) => [f[i * 2], f[i * 2 + 1]]);
 
-/** Reads roads from a downloaded map file instead of asking the free service. */
-export const roadsIn = (file) => async (query, filter, box) => readExtract(file, [[filter]], box)[0];
+/** Reads beaches from a downloaded map file instead of asking the free service. */
+export const beachesIn = (file) => async (query, filters, box) => readExtract(file, [filters], box)[0];
 
-export async function refreshRoads(folder, say = () => {}, read = (q) => overpass(q, { maxAge: RECENT })) {
+/** Reads a place's sandy beaches again. Everything else on its map stays as it is. */
+export async function refreshBeaches(folder, say = () => {}, read = (q) => overpass(q, { maxAge: RECENT })) {
+  const place = JSON.parse(readFileSync(join(folder, "place.json"), "utf8")), scene = JSON.parse(readFileSync(join(folder, "scene.json"), "utf8"));
+  const p = project(place.center), k = place.reach * 1.1, a = p.from([-k * 2, -k * 2]), b = p.from([k * 2, k * 2]), box = [a.lat, a.lon, b.lat, b.lon];
+  const found = await read(`[out:json][timeout:180];(${BEACHES.map((q) => `${q}(${box.map((n) => n.toFixed(5)).join(",")});`).join("")});out body geom;`, BEACHES, box);
+  const sand = sandIn(found, p, Math.round(scene.reach * 1.05) * 2).map((r) => r.flat());
+  if (sand.length) scene.sand = sand; else delete scene.sand;
+  writeFileSync(join(folder, "scene.json"), JSON.stringify(scene));
+  say(`Beaches of ${folder}: ${sand.length} of sand.`);
+}
+
+export async function refreshRoads(folder, say = () => {}, read) {
   const place = JSON.parse(readFileSync(join(folder, "place.json"), "utf8")), scene = JSON.parse(readFileSync(join(folder, "scene.json"), "utf8"));
   if (place.kind !== "city") throw new Error("Only a city's roads can be read again.");
-  const p = project(place.center), k = place.reach * 2.2, a = p.from([-k, -k]), b = p.from([k, k]);
-  const kept = (kind) => { const from = join(folder, kind); return existsSync(from) ? readdirSync(from).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(readFileSync(join(from, f), "utf8"))) : []; };
-  const written = [...kept("bridges"), ...roadsOver(kept("models"))];
-  const known = knownBridges(written, p);
-  const filter = `way["highway"~"^(${Object.keys(ROADS).join("|")})$"]`, box = [a.lat, a.lon, b.lat, b.lon];
-  const ways = (await read(`[out:json][timeout:180][maxsize:1000000000];${filter}(${box.map((n) => n.toFixed(5)).join(",")});out body geom;`, filter, box)).filter((w) => isOpen(w, known, p) && w.tags.area !== "yes");
+  const { p, known, models, ask, found } = await readStreets(folder, place, read), ways = found.filter((w) => isOpen(w, known, p) && w.tags.area !== "yes");
+  // Read here, because the list of cities itself needs this file.
+  const { drawsPaths, raisesRails } = await import("./records.mjs"), paths = drawsPaths(place.center);
+  if (raisesRails(place.center)) ways.push(...railsIn(await ask(RAILS)));
   // Heights from a scan are better than worked out ones.
   const old = scene.decks ?? [], seen = /scan|lidar/i.test(place.heights ?? "") && old.length ? heightsOf(old) : undefined;
-  const { roads, decks, banks, posts, counts } = roadsOf(ways, scene, p, { known, seen, along: heightsAlong(kept("models"), p), held: heldBy(kept("models"), p) }), thin = old.map((d, i) => [d, scene.deckColors?.[i] ?? ""]).filter(([d]) => d[0] < 2);
+  const { roads, decks, banks, posts, deckPaths, oneWay, counts } = roadsOf(ways, scene, p, { known, seen, along: heightsAlong(models, p), held: heldBy(models, p) }), thin = old.map((d, i) => [d, scene.deckColors?.[i] ?? ""]).filter(([d]) => d[0] < 2);
+  if (paths) platforms(decks, deckPaths, models);
   // Some places leave the color of a bridge with cables to the viewer, which knows it. An empty color here would paint over that.
   const plain = !scene.deckColors && thin.length > 0;
-  Object.assign(scene, { roads, decks: [...decks, ...thin.map(([d]) => d)], deckColors: plain ? undefined : [...decks.map(() => ""), ...thin.map(([, c]) => c)], banks, posts });
+  Object.assign(scene, { roads, decks: [...decks, ...thin.map(([d]) => d)], deckColors: plain ? undefined : [...decks.map(() => ""), ...thin.map(([, c]) => c)], banks, posts, deckPaths, oneWay });
   writeFileSync(join(folder, "scene.json"), JSON.stringify(scene));
-  say(`Roads of ${folder}: ${counts.cleared} of ${counts.crossings} overpasses clear the road beneath, with ${decks.length} raised roads and ${posts.length} supports.`);
+  if (paths && place.counts && place.counts.bridges !== decks.length) {
+    place.counts.bridges = decks.length;
+    const { withLandmarks } = await import("./tour.mjs");
+    const text = JSON.stringify(place, null, 2) + "\n";
+    writeFileSync(join(folder, "place.json"), place.landmarks ? withLandmarks(text, place.landmarks) : text);
+  }
+  say(`Roads of ${folder}: ${counts.cleared} of ${counts.crossings} overpasses clear the road beneath, with ${decks.length} raised roads and ${posts.length} supports. ${oneWay.roads.length + oneWay.decks.length} main roads are one-way.`);
+  // The facts belong to the roads by their order, so new roads need new facts.
+  try { writeRoadFacts(folder, place, scene, { ways, known }, say); } catch (e) { say(`The roads are saved, but not what the map says about them (${e.message}). To try again: npm run road-facts -- ${folder}`); }
 }
 
 /** A scene's roads from the map's ways. */
