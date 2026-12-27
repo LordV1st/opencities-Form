@@ -1349,6 +1349,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     if (!file || gone()) return;
     if (file.halls.length) {
       city.closeUp.sections(-1, file.halls, 0);
+      city.shade();
       if (!streaming) { here.push({ b: [], p: file.halls, t: [] }); every = null; }
     }
     solar = solarOf({ file, ground: city.ground, scene: city.scene, defines: city.skin.defines, uniforms: city.skin.uniforms, dense: () => renderer.getPixelRatio(), spot: spotOf, still, wake });

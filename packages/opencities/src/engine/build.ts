@@ -612,15 +612,15 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     closeUp: {
       scene, small: detail.small, skin: { defines: extra.defines, uniforms: { ...lit, ...extra.uniforms } },
       swap(index: number, detailed: boolean) { if (closed) return; if (detailed) hidden.add(index); else hidden.delete(index); const m = landmarks.get(index); if (m) m.visible = !detailed; },
-      /** Puts up all sections of a building in place of its simple version. */
+      /** Puts up all sections of a building in place of its simple version. The shadows follow with `shade`. */
       sections(index: number, parts: Part[], known: number) {
         const own = stand(() => partGeometry(parts, () => known, ground, look.glass), { PAINT: 1 }), plain = [...standing].filter((s) => s.model === index);
         if (castTo.y) spread(own);
         this.swap(index, true);
         for (const s of plain) if (s.shadow) s.shadow.visible = false;
-        detail.shade();
-        return () => { if (closed) return; takeDown(own); this.swap(index, false); for (const s of plain) if (s.shadow) s.shadow.visible = true; detail.shade(); };
+        return () => { if (closed) return; takeDown(own); this.swap(index, false); for (const s of plain) if (s.shadow) s.shadow.visible = true; };
       },
+      shade: () => { if (!closed) detail.shade(); },
     },
     spots,
     country: Boolean(look.country),
