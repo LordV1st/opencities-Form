@@ -294,7 +294,7 @@ What we learned:
 
 ## Wind turbines
 
-`npm run turbines` writes `turbines.json` from Germany's register of power plants, the [Marktstammdatenregister](https://www.marktstammdatenregister.de). `places/de/oelde` is the example: 33 turbines at work and 12 planned. Each stands at its real spot with its real height and rotor, turns, and throws its shadow. `city.turbines(true)` shows the planned ones, see-through and blue.
+`npm run turbines` writes `turbines.json` from Germany's register of power plants, the [Marktstammdatenregister](https://www.marktstammdatenregister.de). `places/de/oelde` is the example: 33 turbines at work and 12 planned. Each stands at its real spot with its real height and rotor, turns, and throws its shadow. `city.turbines({ on: true })` puts a dot over each one, and `planned: true` shows the planned ones, see-through and blue.
 
 What we learned:
 

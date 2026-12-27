@@ -86,7 +86,13 @@ export function layOut(area, to, roof, ground) {
       put(...box, p.z + p.du * (box[0] - u) + p.dv * (box[1] - v), p.du * (box[2] - box[0]), p.dv * (box[3] - box[1]));
     }
   }
-  return { pieces, lost };
+  // A strip goes on past the edge of the roof where the outline on the map is too small. The few modules that then lie on a lower roof, or on the ground beside it, are left out.
+  const size = (p) => (p[2] - p[0]) * (p[3] - p[1]), high = ([a, b, c, d, z, du, dv], u, v) => z + (du * (u - a)) / (c - a) + (dv * (v - b)) / (d - b);
+  const kept = pieces.filter((p) => {
+    const u = (p[0] + p[2]) / 2, v = (p[1] + p[3]) / 2;
+    return !pieces.some((q) => size(q) > 3 * size(p) && q[0] <= p[2] + 5 && q[2] >= p[0] - 5 && q[1] <= p[3] + 5 && q[3] >= p[1] - 5 && Math.abs(high(q, u, v) - high(p, u, v)) > 250);
+  });
+  return { pieces: kept, lost: lost + pieces.reduce((sum, p) => sum + size(p) / 100, 0) - kept.reduce((sum, p) => sum + size(p) / 100, 0) };
 }
 
 /** The trees of a place, without the ones that stand where a hall is. The list has three numbers for each: half meters east and north, and its height. */

@@ -391,7 +391,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   const chooseTurbine = (px: number, py: number, slack: number) => {
     const what = turbines?.under(px, py, camera, width, height, slack);
     if (!what) return false;
-    const first = pick(rayAt((px / width) * 2 - 1, 1 - (py / height) * 2), everySolid(), city.ground);
+    const first = what.dot ? null : pick(rayAt((px / width) * 2 - 1, 1 - (py / height) * 2), everySolid(), city.ground);
     if (first && first.box.distanceToPoint(camera.position) < what.far - 40) return false;
     select(null);
     onTurbine?.(turbines!.choose(what.id));
@@ -1407,8 +1407,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     time(t: Time) { city.setTime(t); next?.setTime(t); wake(); },
     /** Shows the fields in spring or in summer, or with null only the photo of the ground. It gives what grows on the map and the season, or null where there are no fields. */
     fields(next?: import("./fields.ts").Season | null) { if (!fields) return null; if (next !== undefined) { const had = fields.chosen; fields.show(next); if (had && !fields.chosen) onField?.(null); } return { ...fields.crops(), season: fields.season, status: fields.status(), at: (at: [lat: number, lon: number]) => { const [x, y] = flat(at), f = fields!.at(x / 2, -y / 2); return f && fields!.facts(f); } }; },
-    /** The wind turbines, the oldest first and the planned ones last. With true or false, the planned ones show or hide. With a number from the register, that one is chosen. It gives null where there are none. */
-    turbines(next?: boolean | string) { if (!turbines) return null; if (typeof next === "boolean") { const had = turbines.chosen; turbines.plan(next); if (had && !turbines.chosen) onTurbine?.(null); } else if (next) { busInfo?.close(); select(null); onTurbine?.(turbines.choose(next)); } return { planned: turbines.planned, all: turbines.all(), status: turbines.status }; },
+    /** The wind turbines, the oldest first and the planned ones last. `on` puts a dot over each one, `planned` shows the ones that aren't built yet, and `choose` takes a number from the register. It gives null where there are none. */
+    turbines(next: { on?: boolean; planned?: boolean; choose?: string } = {}) { if (!turbines) return null; if (next.on !== undefined) turbines.show(next.on); if (next.planned !== undefined) { const had = turbines.chosen; turbines.plan(next.planned); if (had && !turbines.chosen) onTurbine?.(null); } if (next.choose) { busInfo?.close(); select(null); onTurbine?.(turbines.choose(next.choose)); } return { on: turbines.on, planned: turbines.planned, all: turbines.all(), status: turbines.status }; },
     /** The solar plants, the oldest first and the planned ones last. `on` makes them stand out, `planned` shows the ones that aren't built yet, and `choose` takes a number from the register. It gives null where there are none. */
     solar(next: { on?: boolean; planned?: boolean; choose?: string } = {}) { if (!solar) return null; if (next.on !== undefined) solar.show(next.on); if (next.planned !== undefined) { const had = solar.chosen; solar.plan(next.planned); if (had && !solar.chosen) onSolar?.(null); } if (next.choose) { busInfo?.close(); select(null); onSolar?.(solar.choose(next.choose)); } return { on: solar.on, planned: solar.planned, all: solar.all(), status: solar.status }; },
     /** Shows the ways of these bus lines on the map, by their number, of all lines with true, or none with false. It gives false where there are no buses. */

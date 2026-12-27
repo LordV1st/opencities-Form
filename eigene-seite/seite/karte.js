@@ -127,22 +127,24 @@ const onField = (f) => {
   inform({ name: f.crop, what: `${number(f.area, 1)} Hektar${pitches >= 1.5 ? `, etwa ${number(pitches)} Fußballfelder` : ""} · für ${f.year} gemeldet` });
 };
 
-// The wind turbines, at work and planned.
+// The wind turbines, at work and planned. While their button is on, a dot stands over each one, even after the panel gave way to a card.
 const leaveMills = () => { $("mills").hidden = true; $("wind").setAttribute("aria-expanded", "false"); };
 const showMills = () => {
-  const { all, planned } = city.turbines(), built = all.filter((t) => t.since), power = built.reduce((sum, t) => sum + t.kw, 0) / 1000;
+  const { all, planned } = city.turbines({ on: true }), built = all.filter((t) => t.since), power = built.reduce((sum, t) => sum + t.kw, 0) / 1000;
   $("mills").querySelector("p").textContent = `${built.length} Windräder stehen auf der Karte, zusammen ${number(power)} Megawatt. Weitere ${all.length - built.length} sind geplant.`;
   $("plan").textContent = planned ? "Geplante ausblenden" : "Geplante zeigen";
   $("plan").setAttribute("aria-pressed", planned);
   $("plan").hidden = built.length === all.length;
   $("info").hidden = true;
-  leaveCrops(); leavePlants();
+  leaveCrops(); dimPlants();
   $("mills").hidden = false;
   $("wind").setAttribute("aria-expanded", "true");
+  $("wind").setAttribute("aria-pressed", true);
   hint();
 };
-$("wind").onclick = () => { if ($("mills").hidden) showMills(); else leaveMills(); };
-$("plan").onclick = () => { city.turbines(!city.turbines().planned); showMills(); };
+const dimMills = () => { leaveMills(); city?.turbines({ on: false }); $("wind").setAttribute("aria-pressed", false); };
+$("wind").onclick = () => { if ($("mills").hidden && $("info").hidden) return showMills(); if (city.turbines().on) { quiet(); city.select(null); dimMills(); } else showMills(); };
+$("plan").onclick = () => { city.turbines({ planned: !city.turbines().planned }); showMills(); };
 $("mills").querySelector("#mills > button").onclick = leaveMills;
 // From one turbine to the nearest that hasn't been shown yet. The view looks at the front of its rotor.
 let shown = [];
@@ -153,7 +155,7 @@ $("mill").onclick = () => {
   shown.push(next.id);
   glide({ at: next.at, facing: 38, distance: next.tip * 2.6, rise: 0.16, lift: next.tip * 0.5 });
   mark(-1);
-  city.turbines(next.id);
+  city.turbines({ choose: next.id });
 };
 const monthOf = (day) => new Intl.DateTimeFormat("de-DE", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`));
 const onTurbine = (t) => {
@@ -172,7 +174,7 @@ const showPlants = () => {
   $("coming").setAttribute("aria-pressed", planned);
   $("coming").hidden = built.length === all.length;
   $("info").hidden = true;
-  leaveCrops(); leaveMills();
+  leaveCrops(); dimMills();
   $("plants").hidden = false;
   $("sun").setAttribute("aria-expanded", "true");
   $("sun").setAttribute("aria-pressed", true);
@@ -274,7 +276,7 @@ const roaming = (on) => {
   document.body.classList.toggle("roams", on);
   quiet();
   showLayers();
-  leaveCrops(); leaveMills(); dimPlants();
+  leaveCrops(); dimMills(); dimPlants();
 };
 $("go").onclick = async () => {
   // Whoever is still on the way to a sight starts there, not halfway.
