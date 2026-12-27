@@ -530,6 +530,11 @@ if (what !== "quer") {
   await areas(() => document.querySelector("#sheet.card #title")?.textContent.startsWith("Nr. 126"), "A tap on a plan doesn't open the newest one there");
   expect(/nicht verbindlich/.test(await page.textContent("#page")) && /Hier liegen auch.*Axthausen/s.test(await page.textContent("#page")) && await page.evaluate(() => document.querySelector("#page .link a").href.startsWith("https://www.o-sp.de/oelde/plan?pid=")), "The card of a plan doesn't name the other plans there, the town or that it isn't binding");
   await shot("plan");
+  await page.fill("#q", "Bebauungsplan 1");
+  await page.waitForSelector("#hits li:nth-child(8)");
+  expect(await page.evaluate(() => { const list = document.querySelector("#hits").getBoundingClientRect(); return document.elementFromPoint(list.left + 60, list.bottom - 20)?.closest("#hits") !== null; }), "The card lies over what the search found");
+  await shot("plan-suche");
+  await page.fill("#q", "");
   await press("#back");
   await page.evaluate(() => [...document.querySelectorAll("#page button")].find((b) => b.textContent === "Flächennutzung").click());
   await areas(() => window.oelde.areaStatus().areas < 100, "The changes of the land-use plan don't appear");

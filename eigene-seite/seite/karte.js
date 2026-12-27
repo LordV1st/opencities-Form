@@ -349,7 +349,8 @@ const point = (i) => {
   [...$("hits").children].forEach((li, k) => { if (li.id) li.setAttribute("aria-selected", k === i); if (k === i) li.scrollIntoView({ block: "nearest" }); });
   if (i < 0) $("q").removeAttribute("aria-activedescendant"); else $("q").setAttribute("aria-activedescendant", `hit-${i}`);
 };
-const shut = () => { answered = null; $("hits").hidden = true; $("q").setAttribute("aria-expanded", "false"); point(-1); };
+const unfold = (open) => { $("hits").hidden = !open; $("q").setAttribute("aria-expanded", open); $("over").classList.toggle("seeks", open); };
+const shut = () => { answered = null; unfold(false); point(-1); };
 const look = async () => {
   const text = $("q").value;
   if (!text.trim()) { hits = []; city?.point(null); return shut(); }
@@ -364,8 +365,7 @@ const look = async () => {
   if (out) rows.push(make("li", `${out} liegt knapp außerhalb dieser Karte.`, { className: "none" }));
   if (!rows.length) rows.push(make("li", "Nichts gefunden. Vielleicht hilft ein Teil des Namens.", { className: "none" }));
   $("hits").replaceChildren(...rows);
-  $("hits").hidden = false;
-  $("q").setAttribute("aria-expanded", "true");
+  unfold(true);
   point(hits.length ? 0 : -1);
   answered = text;
 };
