@@ -142,7 +142,7 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, f
   const grove = async (renderer: THREE.WebGLRenderer) => {
     const made = await (await import("./trees.ts")).treeKit({ scene, light, uniforms, defines, grown: trees, conifers, small, scale, shadowOf });
     if (gone) return made.dispose();
-    made.snap(renderer);
+    made.ready(renderer);
     kit = made;
   };
   const plant = (list: Int16Array) => {
@@ -207,9 +207,8 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, f
       void full(bands);
       closer?.start(renderer, done).catch(() => { bands = every; void full(["mid", "near"]); });
     },
-    /** Gets the photos and the pictures of trees again after the graphics chip lost them. */
+    /** Gets the photos again after the graphics chip lost them. */
     again(renderer: THREE.WebGLRenderer, done: () => void) {
-      kit?.snap(renderer);
       if (streaming) { streaming.restore(); done(); }
       else if (loaded) { closer?.restore(); void Promise.all(photosFrom(renderer, bands)).then(done, () => {}); }
     },

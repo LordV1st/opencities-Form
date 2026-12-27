@@ -52,7 +52,7 @@ const styled = (name) => { const text = page(`${name}.css`), file = `app/${name}
 // The licenses of everything that is in those files.
 const packages = [...new Set(outputs.flatMap(([, o]) => Object.keys(o.inputs)).flatMap((f) => f.match(/^node_modules\/((?:@[^/]+\/)?[^/]+)/)?.[1] ?? []))].filter((n) => n !== "opencities").sort();
 const licenseOf = (name) => { const folder = join(root, "node_modules", name), file = readdirSync(folder).find((f) => /^licen[cs]e/i.test(f)); if (!file) fail(`${name} has no license file.`); return read(join(folder, file)).trim(); };
-writeFileSync(join(out, "lizenzen.txt"), [["OpenCities, https://opencities.dev", read(join(root, "LICENSE")).trim()], ["EZ-Tree, https://github.com/dgreenheck/ez-tree", read(join(root, "packages/opencities/src/engine/tree-shapes.ts")).match(/^MIT License$[\s\S]*?(?=^\*\/)/m)?.[0].trim() ?? fail("The license of the tree shapes is missing.")], ...packages.map((n) => [n, licenseOf(n)])].map(([n, text]) => `${n}\n${"=".repeat(n.length)}\n\n${text}\n`).join("\n\n"));
+writeFileSync(join(out, "lizenzen.txt"), [["OpenCities, https://opencities.dev", read(join(root, "LICENSE")).trim()], ...packages.map((n) => [n, licenseOf(n)])].map(([n, text]) => `${n}\n${"=".repeat(n.length)}\n\n${text}\n`).join("\n\n"));
 
 // The operator's details. They are kept out of git, and come from whoever runs the page, never from a guess.
 const file = join(here, "betreiber.json"), who = { ...json(join(here, "betreiber.beispiel.json")), ...(existsSync(file) && json(file)) }, missing = [];

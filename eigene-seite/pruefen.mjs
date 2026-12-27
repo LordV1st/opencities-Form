@@ -56,10 +56,9 @@ if (what === "tempo") {
   process.exit(wrong.length ? 1 : 0);
 }
 
-if (what === "baeume" && process.env.BILDER) await page.addInitScript((t) => { window.treePictures = JSON.parse(t); }, process.env.BILDER);
 if (what === "baeume") {
   // Latitude, longitude, compass direction, meters away, how far the view looks down, and meters above the ground.
-  const VIEWS = { park: [51.8188, 8.1424, 125, 60, 0.25, 8], siedlung: [51.8225, 8.1535, 40, 160, 0.45, 6], innenstadt: [51.8255, 8.1435, 62, 270, 0.2, 40], burg: [51.8011, 8.2028, 150, 110, 0.28, 20], wald: [51.7985, 8.209, 200, 420, 0.5, 20], weit: [51.822, 8.15, 20, 2200, 0.6, 20], oben: [51.8188, 8.1424, 0, 260, 1.4, 5], nah: [51.8184, 8.1418, 200, 45, 0.12, 6], abend: [51.8188, 8.1424, 125, 60, 0.25, 8], nacht: [51.8188, 8.1424, 125, 60, 0.25, 8] };
+  const VIEWS = { park: [51.8188, 8.1424, 125, 60, 0.25, 8], siedlung: [51.8225, 8.1535, 40, 160, 0.45, 6], innenstadt: [51.8255, 8.1435, 62, 270, 0.2, 40], burg: [51.8011, 8.2028, 150, 110, 0.28, 20], wald: [51.7985, 8.209, 200, 420, 0.5, 20], weit: [51.822, 8.15, 20, 2200, 0.6, 20], oben: [51.8188, 8.1424, 0, 260, 1.4, 5], nah: [51.8184, 8.1418, 200, 45, 0.12, 6], abend: [51.8188, 8.1424, 125, 60, 0.25, 8], nacht: [51.8188, 8.1424, 125, 60, 0.25, 8], strasse: [51.8192, 8.1432, 200, 60, 0.25, 2] };
   const only = process.argv[4]?.split(","), name = process.argv[3] ?? "oelde";
   await page.addInitScript(() => {
     const m = (window.drawn = { triangles: 0, calls: 0 }), GL = WebGL2RenderingContext.prototype;
@@ -75,6 +74,12 @@ if (what === "baeume") {
     await page.evaluate(([lat, lon, facing, distance, rise, lift]) => window.oelde.setCamera({ at: [lat, lon], facing, distance, rise, lift }), camera);
     await page.evaluate((time) => window.oelde.time(time), { abend: "sunset", nacht: "night" }[view] ?? "afternoon");
     await wait(9000);
+    // The last one is on foot, right under the trees.
+    if (view === "strasse") {
+      await page.evaluate(() => document.getElementById("go").click());
+      await page.waitForFunction(() => document.body.classList.contains("roams"), null, { timeout: 120_000 });
+      await wait(6000);
+    }
     const count = await page.evaluate(async () => { const m = window.drawn; m.triangles = m.calls = 0; let n = 0; const t = performance.now(); do { window.oelde.zoom(1); await new Promise(requestAnimationFrame); n++; } while (n < 4 && performance.now() - t < 8000); return { triangles: m.triangles / n, calls: m.calls / n, close: window.oelde.treeStatus?.()?.close }; });
     console.log(`${view}: ${(count.triangles / 1e6).toFixed(2)} million triangles in ${Math.round(count.calls)} calls${count.close === undefined ? "" : `, ${count.close} trees with leaves`}`);
     await page.screenshot({ path: join(pictures, `baeume-${view}-${name}.png`), timeout: 120_000 });
