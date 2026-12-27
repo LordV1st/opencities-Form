@@ -76,7 +76,7 @@ export function copyTraffic(cars: Car[], previous: Car[]) {
     if (old.route !== car.route || old.speed !== car.speed || (old.home ?? old.lane) !== (car.home ?? car.lane) || old.total !== car.total || old.points.length !== car.points.length) return false;
     if (car.points.some((p, j) => p.x !== old.points[j].x || p.y !== old.points[j].y || (car.heights?.[j] !== old.heights?.[j] && !(Number.isNaN(car.heights?.[j]) && Number.isNaN(old.heights?.[j]))))) return false;
   }
-  cars.forEach((car, i) => { const { at, now, lane, home, shift } = previous[i]; Object.assign(car, { at, now, lane, home, shift }); });
+  cars.forEach((car, i) => { const { at, now, lane, home, shift } = previous[i]; car.at = at; car.now = now; if (home !== undefined || shift) Object.assign(car, { lane, home, shift }); });
   return true;
 }
 

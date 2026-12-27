@@ -822,7 +822,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     }
     turbines?.step(still ? 0 : dt);
     solar?.step(still ? 0 : dt, camera.position);
-    road?.step(dt, camera.position);
+    road?.step(dt, camera.position, Boolean(person || vehicle));
     charging?.step(still ? 0 : dt, camera.position);
     if (buses) {
       const at = person?.at ?? vehicle?.frame, walking = Boolean(at);

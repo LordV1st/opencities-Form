@@ -19,7 +19,7 @@ type Drawn = { event: RoadEvent; stretch?: Stretch; line: { x: number; y: number
 
 /** A band over the lanes. From far away it gets as wide as people can see, and moves to the right, so that the two directions stay apart. Up close it gives way to what stands on the road. */
 const bandVertex = /* glsl */ `
-  attribute vec4 aSide; attribute vec3 aLook; uniform float uScale, uDense; varying float vAlong; varying float vDist; varying float vEdge; flat varying vec2 vLook; varying float vEnds;
+  attribute vec4 aSide; attribute vec3 aLook; uniform float uScale, uDense; varying float vAlong; varying float vDist; varying float vEdge; flat varying vec2 vLook;
   ${nearer}
   void main() {
     vec4 mv = modelViewMatrix * vec4(position, 1.0);
@@ -27,10 +27,10 @@ const bandVertex = /* glsl */ `
     vec3 right = vec3(aSide.x, 0.0, aSide.y);
     vAlong = aLook.x; vLook = aLook.yz; vEdge = aSide.z;
     mv = modelViewMatrix * vec4(position + right * (aSide.z * wide + off), 1.0);
-    vDist = -mv.z; pull(mv, 0.4 + vDist * 0.004);
+    vDist = -mv.z; pull(mv, 0.1 + vDist * 0.0008);
   }`;
 const bandFragment = /* glsl */ `
-  uniform float uTime, uSee, uOn; varying float vAlong; varying float vDist; varying float vEdge; flat varying vec2 vLook;
+  uniform float uTime, uSee, uOn, uFrom; varying float vAlong; varying float vDist; varying float vEdge; flat varying vec2 vLook;
   void main() {
     float kind = floor(vLook.x), planned = step(0.4, fract(vLook.x)), every = clamp(vDist * 0.13, 45.0, 700.0);
     vec3 c = kind < 0.5 ? vec3(0.98, 0.56, 0.05) : kind < 1.5 ? vec3(0.86, 0.10, 0.13) : kind < 2.5 ? vec3(0.45, 0.03, 0.09) : vec3(0.99, 0.80, 0.10);
@@ -40,7 +40,7 @@ const bandFragment = /* glsl */ `
     float edge = 1.0 - smoothstep(0.86, 1.0, abs(vEdge));
     float dash = mix(1.0, step(fract(vAlong / every * 2.0), 0.55), planned);
     c = mix(c, vec3(1.0), vLook.y * 0.25);
-    gl_FragColor = vec4(c, uOn * uSee * edge * dash * mix(1.0, 0.75, planned) * smoothstep(90.0, 380.0, vDist));
+    gl_FragColor = vec4(c, uOn * uSee * edge * dash * mix(1.0, 0.75, planned) * smoothstep(90.0, 380.0, vDist) * smoothstep(uFrom * 0.5, uFrom, vDist + 1.0));
     if (gl_FragColor.a < 0.01) discard;
   }`;
 /** The sign over the start of each event. It keeps its size on the screen. */
@@ -52,7 +52,7 @@ const signVertex = /* glsl */ `
     // Beside the road, so that it hides neither the lanes nor the sign of the other direction.
     mv = modelViewMatrix * vec4(position + vec3(aSign.x, 0.0, aSign.y) * big * 0.8 * d / uScale, 1.0);
     vSign = aSign.zw; vShow = uOn * smoothstep(110.0, 260.0, d);
-    pull(mv, 40.0 + d * 0.03);
+    pull(mv, 40.0 + d * 0.05);
     gl_PointSize = big;
     if (vShow < 0.02) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   }`;
@@ -71,8 +71,8 @@ const FROM = 185;
 export function roadOf({ routes, ground, scene, skin, scale, dense, spot, still, wake, rest }: Host) {
   const group = new THREE.Group(), uDense = { value: 1 }, uOn = { value: 1 }, time = { value: 0 }, picture = signs(), v = new THREE.Vector3();
   scene.add(group);
-  const band = (depthTest: boolean, see: number) => new THREE.ShaderMaterial({ vertexShader: bandVertex, fragmentShader: bandFragment, uniforms: { uScale: scale, uDense, uOn, uTime: time, uSee: { value: see } }, transparent: true, depthWrite: false, depthTest, side: THREE.DoubleSide });
-  // Behind trees and bridges the band still shows, but faintly.
+  const band = (depthTest: boolean, see: number) => new THREE.ShaderMaterial({ vertexShader: bandVertex, fragmentShader: bandFragment, uniforms: { uScale: scale, uDense, uOn, uTime: time, uSee: { value: see }, uFrom: { value: depthTest ? 1 : 1400 } }, transparent: true, depthWrite: false, depthTest, side: THREE.DoubleSide });
+  // From far away the band also shows through trees and bridges, but faintly. Up close it stays under the cars.
   const paints = [band(false, 0.3), band(true, 0.8)], post = new THREE.ShaderMaterial({ vertexShader: signVertex, fragmentShader: signFragment, uniforms: { uScale: scale, uDense, uOn, uSigns: { value: picture } }, transparent: true, depthWrite: false });
   let events: RoadEvent[] = [], drawn: Drawn[] = [], pins: { event: RoadEvent; at: THREE.Vector3; right: [number, number] }[] = [], bands: THREE.Mesh[] = [], points: THREE.Points | null = null, stands: Awaited<ReturnType<typeof buildThings>> | null = null, chosen: string | null = null, turn = 0, closed = false;
   const high = (x: number, y: number, h: number) => (Number.isNaN(h) ? ground(x, -y) : h);
@@ -94,7 +94,7 @@ export function roadOf({ routes, ground, scene, skin, scale, dense, spot, still,
       let s = 0;
       line.forEach((p, i) => {
         if (i) s += Math.hypot(p.x - line[i - 1].x, p.y - line[i - 1].y);
-        for (const e of [-1, 0, 1]) { xyz.push(p.x, p.z + 0.9, -p.y); side.push(p.dy, p.dx, e, half); look.push(s, kind, on); }
+        for (const e of [-1, 0, 1]) { xyz.push(p.x, p.z + 0.25, -p.y); side.push(p.dy, p.dx, e, half); look.push(s, kind, on); }
         if (i) for (const k of [0, 1]) { const o = first + i * 3 + k; index.push(o - 3, o - 2, o, o - 2, o + 1, o); }
       });
     }
@@ -103,7 +103,7 @@ export function roadOf({ routes, ground, scene, skin, scale, dense, spot, still,
     g.setIndex(index);
     bands = paints.map((m, i) => { const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 20 + i * 0.1; group.add(mesh); return mesh; });
     // One sign for each event, where people reach it first.
-    pins = events.flatMap((event) => { const own = drawn.filter((d) => d.event === event).sort((a, b) => b.long - a.long)[0]; if (!own) return []; const p = own.line[0]; return [{ event, at: new THREE.Vector3(p.x, p.z + 4, -p.y), right: [p.dy, p.dx] as [number, number] }]; });
+    pins = events.flatMap((event) => { const own = drawn.filter((d) => d.event === event).sort((a, b) => b.long - a.long)[0]; if (!own) return []; const p = own.line[0]; return [{ event, at: new THREE.Vector3(p.x, p.z + 16, -p.y), right: [p.dy, p.dx] as [number, number] }]; });
     const dots = new THREE.BufferGeometry().setFromPoints(pins.map((p) => p.at));
     dots.setAttribute("aSign", new THREE.Float32BufferAttribute(pins.flatMap(({ event, right }) => [...right, picturesIn(event.kind) + (event.planned ? 10 : 0), event.id === chosen ? 1 : 0]), 4));
     points = new THREE.Points(dots, post); points.frustumCulled = false; points.renderOrder = 22.5;
@@ -132,7 +132,9 @@ export function roadOf({ routes, ground, scene, skin, scale, dense, spot, still,
     choose(id: string | null) { chosen = drawn.some((d) => d.event.id === id) ? id : null; lay(); wake(); return chosen; },
     /** The events that are on this map, each with its middle in the scene, its length here in meters, and which way people drive there, in degrees clockwise from north. */
     all: () => pins.map(({ event }) => { const own = drawn.filter((d) => d.event === event), most = [...own].sort((a, b) => b.long - a.long)[0], p = most.line[most.line.length >> 1]; return { id: event.id, x: p.x, y: p.z, z: -p.y, long: own.reduce((s, d) => s + d.long, 0), facing: ((Math.atan2(p.dx, p.dy) * 180) / Math.PI + 360) % 360 }; }),
-    step(dt: number, from: THREE.Vector3) {
+    /** `street` says that someone is down there, where houses and hills hide the signs behind them. */
+    step(dt: number, from: THREE.Vector3, street: boolean) {
+      post.depthTest = street;
       uDense.value = dense(); time.value += still ? 0 : dt;
       if (eye.distanceToSquared(from) > 4) { eye.copy(from); stands?.follow(eye); }
       return drawn.length > 0 && !still;

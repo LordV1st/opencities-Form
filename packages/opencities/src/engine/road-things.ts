@@ -73,12 +73,12 @@ export function thingsOn(laid: Laid[], routes: Route[], high: (x: number, y: num
       if (row.shut.length && ended && long > 150) put(`board ${row.open}`, () => board(row.open), 900, r, stretch, ended.s + 12, row.side + out * 1.9);
       // A yellow line beside the beacons counts instead of the white ones.
       const line: number[] = [];
-      for (let s = 0, k = 0; s <= long; s = Math.min(s + 10, s < long ? long : long + 1)) {
+      for (let s = 0, k = 0; s <= long; s = Math.min(s + 5, s < long ? long : long + 1)) {
         while (k + 1 < spots.length && spots[k + 1].s <= s) k++;
         const a = spots[k], b = spots[k + 1] ?? a, side = a.side + (b.side - a.side) * ((s - a.s) / (b.s - a.s || 1)), p = ahead(r, stretch, s, side - out * 0.25);
         line.push(p.x, p.y, high(p.x, p.y, p.h));
       }
-      for (let i = 0; i + 3 < line.length; i += 90) paint.push([YELLOW, 4, 8, -8, 5, ...line.slice(i, i + 93).map((v) => round(v * 100))]);
+      for (let i = 0; i + 3 < line.length; i += 90) paint.push([YELLOW, 4, 8, -8, 9, ...line.slice(i, i + 93).map((v) => round(v * 100))]);
     }
   }
   if (paint.length) {
