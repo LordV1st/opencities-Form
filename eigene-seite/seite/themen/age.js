@@ -1,4 +1,4 @@
-import { number } from "../bau.js";
+import { number, TAP } from "../bau.js";
 import { squaresOf, TIMES, titleOf, UNKNOWN } from "../alter.js";
 
 let squares = null, /** The one time that is on the map, or null for all of them. */ era = null, /** The season of the fields before. */ grew = null, on = false;
@@ -23,12 +23,12 @@ export const age = {
   off(city) { on = false; era = null; void city.areas({ list: null }); if (grew) city.fields(grew); grew = null; },
   near: ({ within, distance }) => (distance > 300 && distance < 5000 ? within("Straße") / 24 : 0),
   panel: (city, { refresh }) => ({
-    text: era === null ? "Die Farbe zeigt, aus welcher Zeit die meisten Wohnhäuser in einem Feld von 100 mal 100 Metern sind, nicht jedes einzelne." : `Zu sehen sind nur Felder, in denen die meisten Wohnhäuser ${TIMES[era].from} sind. Noch einmal antippen zeigt alle Zeiten.`,
+    text: era === null ? "Die Farbe zeigt für Felder von 100 mal 100 Metern, aus welcher Zeit die meisten Wohnhäuser sind. Über das einzelne Haus sagt sie nichts." : `Zu sehen sind nur Felder, in denen die meisten Wohnhäuser ${TIMES[era].from} sind. Dieselbe Farbe noch einmal ${TAP}, um alle Zeiten zu sehen.`,
     swatches: [
       ...TIMES.map(({ label, name, color }, k) => ({ color, name: label, title: name, pressed: era === k, press: () => { era = era === k ? null : k; void lay(city); refresh(); } })),
       { color: UNKNOWN, name: "k. A.", title: "Grau: keine Angabe" },
     ],
-    note: "Eine Zeit antippen zeigt nur ihre Felder. Ein Feld auf der Karte antippen zeigt mehr.",
+    note: `Eine Farbe ${TAP}, um nur diese Zeit zu sehen, oder ein Feld auf der Karte für die genauen Zahlen.`,
   }),
   /** The page only gets the place of a square in the list. */
   find: async (i) => (await wanted())[i],

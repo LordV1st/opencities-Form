@@ -1,7 +1,7 @@
 // The page around the map: search, places, themes, hints, walking and sharing. It keeps nothing on the visitor's device and
 // asks no other site for anything, not even for live data. The privacy page says so, so keep it true.
 import { mountCity } from "opencities/engine";
-import { $, badge, farOf, icon, make, number } from "./bau.js";
+import { $, badge, farOf, icon, make, number, siteOf } from "./bau.js";
 import { bars, buttons, items, rows, sheet, states, wide } from "./blatt.js";
 import { LISTS } from "./listen.js";
 import { SIGHTS } from "./ziele.js";
@@ -47,7 +47,7 @@ const inform = (words) => {
   sheet.push({ id: "card", card: true, gone: () => city?.select(null), title: name, theme, tab: theme ? "themen" : "orte", body: () => { const { notice, what = "", states: now = [], rows: list = [], bars: many = [], link, foot, more = [] } = say(); return [
     ...(notice || what ? [make("p", "", { className: "what" })].map((p) => { p.append(...(notice ? [make("strong", notice)] : []), what); return p; }) : []),
     ...(now.length ? [states(now)] : []), ...(list.length ? [rows(list)] : []), ...(many.length ? [bars(many)] : []),
-    ...(/^https?:/.test(link ?? "") ? [make("p", "", { className: "link" })].map((p) => { p.append(make("a", "Mehr dazu", { href: link, target: "_blank", rel: "noopener" })); return p; }) : []),
+    ...(/^https?:/.test(link ?? "") ? [make("p", "", { className: "link" })].map((p) => { p.append(make("a", `Mehr auf ${siteOf(link)}`, { href: link, target: "_blank", rel: "noopener" })); return p; }) : []),
     ...(foot ? [small(foot)] : []), ...(more.length ? [buttons(more)] : []),
   ]; } });
   hint();
@@ -122,7 +122,7 @@ const tapped = (theme) => async (found) => {
   if (!thing) { quiet(); return theme.closed?.(city); }
   inform(() => { const { note, ...card } = theme.card(thing, city); return { ...card, what: note, theme, more: active === theme && theme.next ? [{ name: theme.more, press: () => nextOf(theme) }] : [] }; });
 };
-THEMEN.body = () => [make("p", "Das nächste Thema löst das vorige ab.", { className: "note" }), ...GROUPS.flatMap(([group, title]) => {
+THEMEN.body = () => [make("p", "Es ist immer nur ein Thema eingeschaltet.", { className: "note" }), ...GROUPS.flatMap(([group, title]) => {
   const own = MENU.filter((t) => t.group === group), grid = make("div", "", { className: "tiles" });
   for (const theme of own) {
     const b = make("button", "", { onclick: () => (theme.soon ? toast(`„${theme.name}“ ist noch in Arbeit.`) : showTheme(theme)) }), words = make("span", theme.name), on = active === theme;
@@ -229,7 +229,7 @@ ORTE.body = () => {
     const box = make("div", "", { className: "list two" });
     SIGHTS.forEach((s, i) => { if (s.group !== group) return; const b = make("button", s.name, { onclick: () => visit(i) }); b.append(make("small", s.line)); b.setAttribute("aria-pressed", i === sight); box.append(b); });
     return [make("h3", group), box];
-  }), make("h3", "Nach Art"), kinds];
+  }), make("h3", "Alle Orte nach Art"), kinds];
 };
 /** Everything of one kind, the nearest first. */
 const showList = async (list) => {
@@ -256,6 +256,7 @@ for (const [id, page] of TABS) $(id).onclick = () => { hint(); if (sheet.page ==
 const taken = () => { flight++; hint(); };
 
 // Where the visitor is, on a phone or a tablet. The map stays with them and turns, so that up is where they look.
+const TURNS = "Die Karte dreht sich mit. Zum freien Umsehen einfach verschieben.";
 /** Null while it is off. `at` stays null until the phone knows where it is, and `follows` says whether the map goes along. */
 let mine = null;
 const STATES = { off: "Standort zeigen", seeks: "Standort wird gesucht. Antippen zum Ausschalten", follows: "Standort ausschalten", free: "Zurück zum Standort" };
@@ -274,10 +275,10 @@ const goHere = () => {
     Object.assign(self, { follows: true, shown: true, arrive: null, chosen: again ? null : distance });
     bound = null;
     tell(); showMine();
-    if (self.facing !== null) return hint("Die Karte dreht sich mit. Verschieben löst sie.", 7000);
+    if (self.facing !== null) return hint(TURNS, 7000);
     // The compass may need a moment longer than the first spot.
     clearTimeout(self.wait);
-    self.wait = setTimeout(() => { if (self.follows) hint(self.facing !== null ? "Die Karte dreht sich mit. Verschieben löst sie." : self.compass ? "Dieses Gerät meldet keine Himmelsrichtung. Die Karte dreht sich nur beim Gehen." : "Ohne Zugriff auf Bewegung und Ausrichtung dreht sich die Karte nur beim Gehen.", 7000); }, 2500);
+    self.wait = setTimeout(() => { if (self.follows) hint(self.facing !== null ? TURNS : self.compass ? "Dieses Gerät meldet keine Himmelsrichtung. Die Karte dreht sich nur beim Gehen." : "Ohne Zugriff auf Bewegung und Ausrichtung dreht sich die Karte nur beim Gehen.", 7000); }, 2500);
   };
   glide({ at: self.at, facing, distance, rise: again ? cam.rise : 0.9, lift: 4 }, arrive);
   self.arrive = arrive;
@@ -305,13 +306,13 @@ $("here").onclick = async () => {
       tell(); showMine();
       if (first) {
         goHere();
-        setTimeout(() => { if (mine === self && self.accuracy > 400) toast(`Der Standort ist nur auf etwa ${number(self.accuracy / 1000, 1)} km genau. Mehr erlaubt „Genauer Standort“ in den Einstellungen des Geräts.`, 7000); }, 10_000);
+        setTimeout(() => { if (mine === self && self.accuracy > 400) toast(`Der Standort ist nur auf etwa ${number(self.accuracy / 1000, 1)} km genau. Genauer wird er mit „Genauer Standort“ in den Einstellungen des Geräts.`, 7000); }, 10_000);
       }
       // The first reading is often rough. Once a better one comes, the view comes closer, unless someone has zoomed.
       else if (self.follows && self.chosen && around(accuracy) < self.chosen / 1.5 && Math.abs(city.gaze().goal.distance / self.chosen - 1) < 0.02) { city.zoom(around(accuracy) / self.chosen); self.chosen = around(accuracy); }
     },
     onFacing: (facing) => { self.facing = facing; if (self.at) tell(); },
-    onError: (what) => stopHere(what === "denied" ? "Der Browser darf den Standort nicht nutzen. Die Hilfe sagt, wo sich das ändern lässt." : "Der Standort lässt sich gerade nicht bestimmen. Bitte noch einmal versuchen."),
+    onError: (what) => stopHere(what === "denied" ? "Der Browser darf den Standort nicht nutzen. Wie sich das ändern lässt, steht unter „Mehr“ in der Hilfe." : "Der Standort lässt sich gerade nicht bestimmen. Bitte noch einmal versuchen."),
   });
 };
 $("here").hidden = $("where").hidden = !carried;
@@ -357,7 +358,7 @@ const look = async () => {
   const out = OUTSIDE.find((name) => search([{ name, kind: "Ort" }], text).length && text.trim().length > 2);
   const rows = hits.map((h, i) => { const li = make("li", "", { id: `hit-${i}`, onclick: () => choose(h) }); li.setAttribute("role", "option"); if (h.theme) li.append(badge(h.theme)); li.append(make("b", h.name), make("span", h.kind)); return li; });
   if (out) rows.push(make("li", `${out} liegt knapp außerhalb dieser Karte.`, { className: "none" }));
-  if (!rows.length) rows.push(make("li", "Nichts gefunden. Vielleicht hilft ein Teil des Namens.", { className: "none" }));
+  if (!rows.length) rows.push(make("li", "Nichts gefunden. Vielleicht hilft ein anderes Wort oder nur der Anfang des Namens.", { className: "none" }));
   $("hits").replaceChildren(...rows);
   $("hits").hidden = false;
   $("q").setAttribute("aria-expanded", "true");
@@ -456,7 +457,7 @@ const pressWay = (way) => [...$("ways").children].forEach((b) => b.setAttribute(
 WAYS.forEach(([way, name]) => {
   const b = make("button", name);
   b.dataset.way = way;
-  b.onclick = async () => { const before = $("ways").querySelector("[aria-pressed=true]")?.dataset.way ?? "walk"; pressWay(way); try { await me?.use(way, "red", "./drive/car.bin"); } catch (error) { console.error(error); pressWay(before); toast("Das ließ sich gerade nicht laden."); } };
+  b.onclick = async () => { const before = $("ways").querySelector("[aria-pressed=true]")?.dataset.way ?? "walk"; pressWay(way); try { await me?.use(way, "red", "./drive/car.bin"); } catch (error) { console.error(error); pressWay(before); toast(`„${name}“ konnte nicht geladen werden. Bitte noch einmal versuchen.`); } };
   $("ways").append(b);
 });
 $("jump").onclick = () => me?.jump();
@@ -493,13 +494,13 @@ addEventListener("blur", () => { me?.held.clear(); me?.dive(false); });
 // The start.
 const failed = (error) => {
   console.error(error);
-  say(navigator.onLine === false ? "Keine Verbindung zum Internet." : "Die Karte konnte nicht geladen werden. Bitte noch einmal versuchen.", { retry: true });
+  say(navigator.onLine === false ? "Keine Verbindung zum Internet. Sobald sie wieder da ist, bitte neu laden." : "Die Karte konnte nicht geladen werden. Bitte noch einmal versuchen.", { retry: true });
 };
 // Phones take the memory of a page back when it runs short.
 $("city").addEventListener("webglcontextlost", () => say("Dem Gerät ist der Speicher ausgegangen. Nach dem Neuladen geht es weiter.", { retry: true }), true);
 /** Part of the map has loaded, so its theme can be chosen. */
 const arrived = (layer) => { for (const t of THEMES) if (t.layer === layer) { ready.add(t.id); t.start?.(city, () => { sheet.fresh(t.id); sheet.fresh("card"); }); } sheet.fresh("themen"); if (awaited && ready.has(awaited.id)) { const theme = awaited; awaited = null; showTheme(theme, true); } };
-if (!canDraw()) say("Dieser Browser kann die 3D-Karte nicht zeigen. Bitte einen aktuellen Browser nutzen und dort die Hardwarebeschleunigung einschalten.");
+if (!canDraw()) say("Dieser Browser kann die 3D-Karte nicht zeigen. Meist hilft ein aktueller Browser. Am Computer muss darin die Hardwarebeschleunigung eingeschaltet sein.");
 else {
   loading();
   const first = linked();

@@ -7,6 +7,12 @@ export const badge = (theme) => { const b = make("i", "", { className: "badge" }
 
 export const number = (n, digits = 0) => n.toLocaleString("de-DE", { maximumFractionDigits: digits });
 export const monthOf = (day) => new Intl.DateTimeFormat("de-DE", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`));
+/** Since when a plant runs, or that it is only planned. The month that the register names for some of those may be over by now, so this never says that a plant doesn't run yet. */
+export const runs = ({ since, planned }) => (since ? `seit ${monthOf(since)}` : `laut Register geplant${planned === true ? "" : ` für ${monthOf(planned)}`}`);
 export const powerOf = (kw) => (kw >= 1000 ? `${number(kw / 1000, 1)} Megawatt` : `${number(kw)} Kilowatt`);
 /** A distance the way people say it. */
 export const farOf = (meters) => (meters < 950 ? `${number(Math.max(50, Math.round(meters / 50) * 50))} m` : `${number(meters / 1000, 1)} km`);
+/** What people do to open something on the map. */
+export const TAP = globalThis.matchMedia?.("(hover: hover) and (pointer: fine)").matches ? "anklicken" : "antippen";
+/** Where a link leads, such as "potts.de". */
+export const siteOf = (link) => new URL(link).hostname.replace(/^www\./, "");

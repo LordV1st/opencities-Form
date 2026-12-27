@@ -123,6 +123,17 @@ Neue Informationen bekommen keinen eigenen Knopf, sondern eine Kachel unter „T
 
 `--ohne=a2` lässt die A2 ganz weg, und `--ohne=wetter` das Wetter: das Thema oder den Knopf, die Abfrage bei Cloudflare und die Nennung in Hilfe, Datenschutz und Quellen. Texte, die nur dazu gehören, stehen in den Dateien zwischen `<!--nur a2-->` und `<!--/nur-->`. Das geht nur mit Quellen, bei denen `optional` steht, weil sonst nichts auf der Karte sie braucht. Ein anderer Name bricht den Bau ab. Beides zusammen heißt `--ohne=a2,wetter`.
 
+## Texte auf der Karte
+
+Damit neue Themen klingen wie die alten:
+
+- **Erst der Nutzen, dann der Handgriff:** „Für Höhe, Leistung und Alter ein Windrad antippen.“ Das letzte Wort kommt als `TAP` aus `seite/bau.js`, denn am Computer heißt es „anklicken“.
+- **Knöpfe sagen, was kommt:** „Nächstes Windrad“, nicht „Eins ansehen“. Derselbe Schritt heißt überall gleich, deshalb nimmt das Blatt das Wort aus `more`.
+- **Fehler sagen, was fehlt und was hilft:** „Der Live-Status lässt sich gerade nicht abrufen.“ mit dem Knopf „Noch einmal versuchen“, oder ein Satz mit „Bitte …“.
+- **Ein Wort für eine Sache:** antippen, Karte, Thema, Standort, Live-Status, Beispielfahrplan, außer Betrieb.
+- **Anrede:** auf der Karte ohne „Sie“ und „du“, also „Bitte noch einmal versuchen.“ Impressum, Datenschutz und Quellen siezen.
+- **Geschätztes heißt geschätzt.** Einzelheiten dazu gehören unter „Daten und Genauigkeit“ und nicht in den ersten Satz.
+
 ## Grenzen
 
 - Cloudflare Pages nimmt 25 MiB pro Datei und 1.000 Dateien in einer Zip-Datei, mit Wrangler 20.000. Das Paket hat seit den Häusern nach Fotos und den Schulen etwa 1.100 und geht deshalb nur noch mit Wrangler.

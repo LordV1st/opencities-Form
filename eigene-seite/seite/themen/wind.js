@@ -1,4 +1,4 @@
-import { monthOf, number, powerOf } from "../bau.js";
+import { number, powerOf, runs, TAP } from "../bau.js";
 import { nearest } from "./naechste.js";
 
 const seen = nearest();
@@ -13,13 +13,13 @@ export const wind = {
     return {
       text: `${built.length} Windräder stehen auf der Karte, zusammen ${powerOf(power)}.${coming ? ` Weitere ${coming} sind geplant.` : ""}`,
       legend: [{ color: "#126be6", name: "Punkt über jedem Windrad" }, ...(planned ? [{ color: "#8fccff", name: "Geplant, blau und durchsichtig" }] : [])],
-      buttons: [{ name: "Eins ansehen", press: next }, ...(coming ? [{ name: planned ? "Geplante ausblenden" : "Geplante zeigen", pressed: planned, press: () => { city.turbines({ planned: !planned }); refresh(); } }] : [])],
-      note: "Punkt oder Windrad antippen zeigt Höhe, Leistung und Alter.",
+      buttons: [{ name: this.more, press: next }, ...(coming ? [{ name: planned ? "Geplante ausblenden" : "Geplante zeigen", pressed: planned, press: () => { city.turbines({ planned: !planned }); refresh(); } }] : [])],
+      note: `Für Höhe, Leistung und Alter ein Windrad oder seinen Punkt ${TAP}.`,
     };
   },
   card: (t) => ({
     name: `Windrad ${t.model ?? ""}`.trim(),
-    rows: [["Höhe", `${number(t.tip)} m bis zur Flügelspitze`], ["Rotor", `${number(t.rotor)} m Durchmesser`], ["Leistung", powerOf(t.kw)], t.since ? ["In Betrieb", `seit ${monthOf(t.since)}`] : ["Geplant", t.planned === true ? "noch nicht gebaut" : `Start laut Register ${monthOf(t.planned)}`]],
+    rows: [["Höhe", `${number(t.tip)} m bis zur Flügelspitze`], ["Rotor", `${number(t.rotor)} m Durchmesser`], ["Leistung", powerOf(t.kw)], ["In Betrieb", runs(t)]],
   }),
   more: "Nächstes Windrad",
   /** From one turbine to the nearest that hasn't been shown yet. The view looks at the front of its rotor. */
