@@ -216,13 +216,13 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
 
   const sun = { ...light.uniforms, uFar, uSnow: snow, uStorm: storm };
   // The stencil lets each patch of ground darken only once, however many shadows cross it.
-  const makeShadow = (vertexShader: string, geometry: THREE.BufferGeometry) => {
-    const shadow = new THREE.Mesh(geometry, new THREE.ShaderMaterial({ vertexShader, fragmentShader: shadowFragment, uniforms: { ...light.uniforms, uStorm: storm, uFar, uGrown: { value: 1 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp }));
+  const makeShadow = (vertexShader: string, geometry: THREE.BufferGeometry, fragmentShader = shadowFragment, more: Record<string, THREE.IUniform> = {}) => {
+    const shadow = new THREE.Mesh(geometry, new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: { ...light.uniforms, uStorm: storm, uFar, uGrown: { value: 1 }, ...more }, transparent: true, depthWrite: false, side: THREE.DoubleSide, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp }));
     shadow.renderOrder = 6;
     return shadow;
   };
-  const shadowOf = (vertexShader: string, geometry: THREE.BufferGeometry) => {
-    const shadow = makeShadow(vertexShader, geometry);
+  const shadowOf: Parameters<typeof buildDetail>[6] = (...a) => {
+    const shadow = makeShadow(...a);
     scene.add(shadow);
     return shadow;
   };
@@ -244,7 +244,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
   /** What trees, people and houses stand on: the ground with the beds of streams in it. The light, the shadows and the photo come with `buildDetail`, which already needs it. */
   let ground: Ground = land;
   const underfoot: Ground = (x, z) => ground(x, z);
-  const detail = buildDetail({ ...extras, town: look.photo, conifers: look.conifers }, scene, () => Array.from(standing, (s) => s.solid.geometry), sun, underfoot, Boolean(data.hills), shadowOf);
+  const detail = buildDetail({ ...extras, town: look.photo, conifers: look.conifers }, scene, () => Array.from(standing, (s) => s.solid.geometry), sun, underfoot, Boolean(data.hills), shadowOf, scale);
   const extra = { defines: detail.defines, uniforms: detail.uniforms };
 
   // Flat layers are painted in order without depth, so they never flicker against each other.
@@ -550,6 +550,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     /** The trees, once they have loaded. */
     trees: detail.trees,
     streamTrees: Boolean(extras.scenery),
+    treeStatus: detail.treeStatus,
     treesReady: detail.treesReady,
     treesFailed: detail.treesFailed,
     cancelTreesPrep: detail.cancelTreesPrep,
