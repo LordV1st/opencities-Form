@@ -47,7 +47,7 @@ if (what === "blick") {
   await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
   await page.evaluate(() => { for (const id of ["bar", "find", "tools", "low", "hint"]) document.getElementById(id).hidden = true; });
   // The list of what is still to come is empty at first, and whenever the view has just moved.
-  await page.waitForFunction(() => { const s = window.oelde.groundStatus(); window.calm = s && !s.waiting && s.ready[1] ? (window.calm ?? 0) + 1 : 0; return window.calm > 3; }, null, { timeout: 240_000, polling: 1000 });
+  await page.waitForFunction(() => { const s = window.oelde.groundStatus(); window.calm = s && !s.waiting && s.ready[2] ? (window.calm ?? 0) + 1 : 0; return window.calm > 7; }, null, { timeout: 240_000, polling: 1000 });
   console.log(await page.evaluate(() => JSON.stringify(window.oelde.groundStatus())));
   if (more.includes("fuss")) {
     await press("#go");
