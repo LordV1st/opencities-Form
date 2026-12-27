@@ -95,7 +95,11 @@ test("areas with a line lie over each other, and choosing one marks all of its p
   sheet.choose(2);
   assert.equal(mesh.material.uniforms.uChosen.value, 7);
   assert.equal(sheet.status().layers, 1, "a line needs no frame");
+  const lined = sheet.status().lined;
+  sheet.choose(3);
+  assert.ok(sheet.status().lined > lined, "the one that nobody sees shows its line while it is chosen");
   sheet.choose(null);
+  assert.equal(sheet.status().lined, lined);
   assert.equal(mesh.material.uniforms.uChosen.value, -1);
   sheet.dispose();
   assert.equal(scene.children.length, 0);

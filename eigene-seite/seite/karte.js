@@ -70,7 +70,7 @@ const picked = (it) => {
 
 // The themes. One at most is on, and it stays on while people look around, until they switch it off or choose another.
 const ready = new Set();
-let active = null;
+let active = null, /** Until the active theme lies on the map. */ laying = null;
 const ORTE = { id: "orte", tab: "orte", title: "Orte" }, THEMEN = { id: "themen", tab: "themen", title: "Themen" }, MEHR = { id: "mehr", tab: "mehr", title: "Mehr" };
 /** `still` leaves the view as it is, such as the one of a link. */
 const showTheme = (theme, still = false) => {
@@ -80,7 +80,7 @@ const showTheme = (theme, still = false) => {
     // Some themes fetch their numbers only now.
     const pose = still ? null : theme.over?.(city.gaze().goal);
     if (pose) { glide(pose); mark(-1); }
-    Promise.resolve(theme.on(city)).then(() => sheet.fresh(theme.id)).catch((error) => { console.error(error); if (active === theme) leaveTheme(); toast("Dieses Thema konnte nicht geladen werden. Bitte noch einmal versuchen."); });
+    laying = Promise.resolve(theme.on(city)).then(() => sheet.fresh(theme.id)).catch((error) => { console.error(error); if (active === theme) leaveTheme(); toast("Dieses Thema konnte nicht geladen werden. Bitte noch einmal versuchen."); });
   }
   sheet.open(THEMEN, panelOf(theme));
   showChips();
@@ -98,7 +98,7 @@ const goTo = ({ pose, choose }) => { glide(raised(pose)); mark(-1); choose(); };
 /** Flies to the next one of a theme and opens its card. */
 const nextOf = (theme, wanted) => goTo(theme.next(city, theme.mine && mine?.at ? (at) => apart(mine.at, at) : farFrom, wanted));
 /** Flies to something of a theme that people chose from a list, and opens its card. */
-const visitIn = (theme, id) => { showTheme(theme, true); if (active === theme) goTo(theme.visit(city, id)); };
+const visitIn = async (theme, id) => { showTheme(theme, true); await laying; if (active === theme) goTo(theme.visit(city, id)); };
 /** The page of a theme. It says the same things in the same order for every theme: what it is, choices, what the colors mean, and where the data comes from. */
 const panelOf = (theme) => ({ id: theme.id, tab: "themen", title: theme.name, theme, body: () => {
   const { text, choices, swatches, legend = [], items: told = [], buttons: more = [], note } = theme.panel(city, { refresh: () => sheet.fresh(theme.id), next: (wanted) => nextOf(theme, wanted), visit: (id) => visitIn(theme, id) }), about = $(`about-${theme.id}`);
@@ -117,13 +117,13 @@ const panelOf = (theme) => ({ id: theme.id, tab: "themen", title: theme.name, th
   return [...(text ? [make("p", text)] : []), ...(choices ? [buttons(choices)] : []), ...(swatches ? [times] : []), ...(more.length ? [buttons(more)] : []), ...(legend.length ? [list] : []), ...(told.length ? [items(told)] : []), ...(note ? [small(note)] : []), ...(about ? [data] : [])];
 } });
 /** Someone tapped something of a theme on the map, or let go of it. */
-const tapped = (theme) => async (found, ...more) => {
+const tapped = async (theme, found, ...more) => {
   const thing = theme.find && found !== null ? await theme.find(found, ...more) : found;
   if (!thing) { quiet(); return theme.closed?.(city); }
   inform(() => { const { note, ...card } = theme.card(thing, city, { visit: (id) => visitIn(theme, id) }); return { ...card, what: note, theme, more: active === theme && theme.next ? [{ name: theme.more, press: () => nextOf(theme) }] : [] }; });
 };
 /** What the map tells about taps. Several themes may hear the same, and then the one that is on answers. */
-const hears = Object.fromEntries([...new Set(THEMES.flatMap((t) => t.taps ?? []))].map((what) => { const own = THEMES.filter((t) => t.taps === what); return [what, (...told) => tapped(own.includes(active) ? active : own[0])(...told)]; }));
+const hears = Object.fromEntries(THEMES.filter((t) => t.taps).map((t) => [t.taps, (...told) => tapped(active?.taps === t.taps ? active : t, ...told)]));
 THEMEN.body = () => [make("p", "Das nächste Thema löst das vorige ab.", { className: "note" }), ...GROUPS.flatMap(([group, title]) => {
   const own = MENU.filter((t) => t.group === group), grid = make("div", "", { className: "tiles" });
   for (const theme of own) {
@@ -341,6 +341,8 @@ shine();
 // Search. It knows the themes, the sights and the kinds of places too, and not only names.
 const ENTRIES = [...THEMES.map((theme) => ({ name: theme.name, kind: "Thema", words: theme.words, theme })), ...SIGHTS.map((s, i) => ({ name: s.name, kind: "Ziel", i })), ...LISTS.map((list) => ({ name: list.name, kind: "Liste", words: list.kinds, list })), ...($("weather") ? [{ name: "Wetter", kind: "Jetzt", words: ["Wetterbericht", "Temperatur", "Regen", "Schnee"], open: weather.open }] : [])];
 let list = null, hits = [], at = -1, /** What the search finds inside a theme, such as a route, by the theme's id. */ inside = {}, /** What the open list answers. */ answered = null;
+/** Asks the themes for what the search finds inside them. Some fetch it only now. The search doesn't wait for them, and looks again when they are here. */
+const delve = () => { for (const theme of THEMES) if (theme.entries && ready.has(theme.id) && !inside[theme.id]) { inside[theme.id] = []; Promise.resolve(theme.entries(city)).then((all) => { inside[theme.id] = all.map((e) => Object.assign(e, { theme })); if (answered !== null) look(); }, (error) => { console.warn(error); delete inside[theme.id]; }); } };
 const wanted = () => (list ??= import("../orte.json").then(({ default: { orte } }) => orte.map(([name, kind, lat, lon, far]) => ({ name, kind, lat, lon, far })), (error) => { list = null; throw error; }));
 const point = (i) => {
   at = i;
@@ -352,9 +354,8 @@ const look = async () => {
   const text = $("q").value;
   if (!text.trim()) { hits = []; city?.point(null); return shut(); }
   let all;
+  delve();
   try { all = await wanted(); } catch { return toast("Die Suche konnte nicht geladen werden. Bitte noch einmal versuchen."); }
-  // Some themes fetch what they have only for the first search. Without an answer the search goes on without it.
-  for (const theme of THEMES) if (theme.entries && ready.has(theme.id) && !inside[theme.id]) try { inside[theme.id] = (await theme.entries(city)).map((e) => Object.assign(e, { theme })); } catch (error) { console.warn(error); }
   if (text !== $("q").value) return;
   // A sight stands for the entry of the same name.
   hits = search([...ENTRIES, ...THEMES.flatMap((theme) => inside[theme.id] ?? []), ...all.filter((p) => !SIGHTS.some((s) => s.name === p.name))], text, 8, (p) => (p.lat === undefined ? 0 : farFrom([p.lat, p.lon])));
@@ -380,7 +381,7 @@ const choose = (h) => {
   // The card of a stop hangs over the map, and a street has nothing to tell, so the map stays free.
   if (note) warn(note); else if (halt || /^Straße/.test(h.kind)) { if (!wide.matches) sheet.close(); } else inform({ name: h.name, what: h.kind });
 };
-$("q").addEventListener("focus", () => { hint(); wanted().catch(() => {}); if ($("q").value) { $("q").select(); look(); } });
+$("q").addEventListener("focus", () => { hint(); delve(); wanted().catch(() => {}); if ($("q").value) { $("q").select(); look(); } });
 $("q").addEventListener("input", look);
 $("q").addEventListener("keydown", (e) => {
   if (e.key === "ArrowDown" || e.key === "ArrowUp") { if (!hits.length) return; e.preventDefault(); point((at + (e.key === "ArrowDown" ? 1 : hits.length - 1) + hits.length) % hits.length); }

@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import { trailFragment, trailVertex, signFragment, signVertex } from "./trail-shaders.ts";
-import { finer, sidesOf, unevenOn, type Point } from "./ribbon.ts";
+import { signFragment, signVertex } from "./trail-shaders.ts";
+import { far, finer, inksOf, shapeOf, sidesOf, unevenOn, type Point } from "./ribbon.ts";
 import { roadHeight } from "./road-height.ts";
 import type { Ground } from "./hills.ts";
 
@@ -29,7 +29,6 @@ const COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17"
 const PLAIN = "#ffffff", /** Meters over which a route moves over when another one joins it. */ EASE = 40, THIN = 0.62;
 
 const pointsOf = (d: number[]) => { const out: Point[] = []; let x = 0, y = 0; for (let i = 0; i < d.length; i += 2) out.push([(x += d[i]) / 10, (y += d[i + 1]) / 10]); return out; };
-const far = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
 /** The strands of one kind. Routes on the same way lie side by side in the order of the file, and a street of the net is only drawn where no route with a name runs. `uneven` says that the ground between two points isn't straight, so that a strand gets more points there and never dips into the street. */
 export function strandsOf({ routes, ways }: Pick<TrailFile, "routes" | "ways">, kind: TrailKind, uneven: (a: Point, b: Point) => boolean = () => false): Strand[] {
@@ -76,26 +75,15 @@ export function trailsOf({ file, ground, decks, scene, uniforms: { uFar }, scale
 
   // Each kind gets its shapes when someone asks for it for the first time.
   type Layer = { strands: Strand[]; heights: number[][]; uShow: THREE.IUniform<number>; meshes: THREE.Mesh[] };
-  const layers = new Map<TrailKind, Layer>(), rgb = (hex: string) => new THREE.Color().setStyle(hex, THREE.LinearSRGBColorSpace).toArray();
+  const layers = new Map<TrailKind, Layer>();
   const layerOf = (kind: TrailKind): Layer => {
     const had = layers.get(kind);
     if (had) return had;
     const strands = strandsOf(file, kind, unevenOn(ground)), known = new Map<number, number[]>(), uShow = { value: 0 };
     const heights = strands.map(({ way, line, side }) => known.get(way) ?? known.set(way, line.map(([x, y], i) => { const [a, b] = side[i], l = Math.hypot(a, b) || 1; return road(x, -y, -b / l, -a / l); })).get(way)!);
-    const xyz: number[] = [], across: number[] = [], place: number[] = [], color: number[] = [], edge: number[] = [], of: number[] = [], index: number[] = [];
-    strands.forEach(({ route, line, side, shift }, s) => {
-      const first = xyz.length / 3, plain = routes[route].kind === "net", c = rgb(colors[route]), e = rgb(plain ? "#33424c" : "#ffffff");
-      line.forEach(([x, y], i) => {
-        for (const w of [-1, 1]) { xyz.push(x, heights[s][i], -y); across.push(side[i][0], -side[i][1]); place.push(shift[i], w, plain ? THIN : 1); color.push(...c); edge.push(...e); of.push(route); }
-        if (i) { const o = first + i * 2; index.push(o - 2, o - 1, o, o - 1, o + 1, o); }
-      });
-    });
-    const shape = keep(new THREE.BufferGeometry());
-    for (const [name, list, n] of [["position", xyz, 3], ["aSide", across, 2], ["aPlace", place, 3], ["aColor", color, 3], ["aEdge", edge, 3], ["aRoute", of, 1]] as const) shape.setAttribute(name, new THREE.Float32BufferAttribute(list, n));
-    shape.setIndex(index);
-    // Behind houses and trees a route still shows, but faintly.
-    const meshes = [[false, 0.3], [true, 0.95]].map(([depthTest, see], i) => {
-      const mesh = new THREE.Mesh(shape, keep(new THREE.ShaderMaterial({ vertexShader: trailVertex, fragmentShader: trailFragment, uniforms: { uFar, uScale: scale, uDense, uWide, uLeast, uLift, uChosen, uShow, uSee: { value: see } }, transparent: true, depthWrite: false, depthTest: Boolean(depthTest), side: THREE.DoubleSide })));
+    const shape = keep(shapeOf(strands.map(({ route, line, side, shift }, s) => { const plain = routes[route].kind === "net"; return { line, side, shift, up: heights[s], color: colors[route], ...(plain && { edge: "#33424c", wide: THIN }), of: route }; })));
+    const meshes = inksOf({ uFar, uScale: scale, uDense, uWide, uLeast, uLift, uChosen, uShow }).map((ink, i) => {
+      const mesh = new THREE.Mesh(shape, keep(ink));
       mesh.frustumCulled = false; mesh.renderOrder = 20 + i; mesh.visible = false;
       group.add(mesh);
       return mesh;

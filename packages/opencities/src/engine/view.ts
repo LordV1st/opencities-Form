@@ -1568,8 +1568,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
         if (!laid) return;
         const { overlayOf } = await import("./overlay.ts");
         if (gone() || !laid) return;
-        overlay ??= overlayOf({ ground: city.ground, surface: city.surface, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, scale: city.scale, dense: () => renderer.getPixelRatio(), spot: spotOf, still, wake });
-        overlay.show(laid);
+        if (!overlay) (overlay = overlayOf({ ground: city.ground, surface: city.surface, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, scale: city.scale, dense: () => renderer.getPixelRatio(), spot: spotOf, still, wake })).show(laid);
       } else if (next.list !== undefined) overlay.show(next.list);
       if (typeof next.choose === "number") { letGo(); overlay.choose(next.choose); onArea?.(overlay.chosen); } else if (next.choose === null) overlay.choose(null);
     },

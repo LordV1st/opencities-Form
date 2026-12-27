@@ -5,12 +5,14 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { area, boxOf, inside, METERS } from "../packages/opencities/src/builder/geo.mjs";
+import { getJson } from "../packages/opencities/src/builder/net.mjs";
 
 const SERVICE = "https://geodata.o-sp.de/service/oelde.cgi", ASK = { SERVICE: "WFS", VERSION: "1.1.0", REQUEST: "GetFeature", TYPENAME: "LU.SpatialPlan", SRSNAME: "EPSG:4326", OUTPUTFORMAT: "application/json; subtype=geojson" };
 const here = dirname(fileURLToPath(import.meta.url)), { center } = JSON.parse(readFileSync(join(here, "../places/de/oelde/place.json"), "utf8"));
 /** Corners are whole millionths of a degree from the middle of the map, about a hand's width. */
 const FINE = 1e6;
-/** A plan this large, in hectares, is a rule for the whole town and not an area on a map. */
+/** A plan this large, in hectares, is a rule for the whole town and not an area on a map, so it gets no outline. */
 const EVERYWHERE = 2000;
 
 /** The town writes names in many ways: "Nr.  98 "östlich des Westrickwegs" _2. vereinfachte Änderung - vorhabenbezogen -". This takes one apart. */
@@ -32,7 +34,8 @@ export function stateOf({ name, vschrittaktuell: step, stand, rechtskraft_datum:
 }
 
 /** The size of an outline in hectares. */
-const hectares = (ring) => { const wide = Math.cos((center[0] * Math.PI) / 180); return Math.abs(ring.reduce((sum, [x, y], i) => { const [u, v] = ring[(i + 1) % ring.length]; return sum + x * v - u * y; }, 0)) * 0.5 * 111320 ** 2 * wide / 1e4; };
+// `area` counts in half meters, and these corners are in degrees.
+const hectares = (ring) => (Math.abs(area(ring)) * 4 * METERS ** 2 * Math.cos((center[0] * Math.PI) / 180)) / 1e4;
 /** One outline as steps from corner to corner, north and east in turn. */
 const steps = (ring) => {
   const out = [];
@@ -41,15 +44,13 @@ const steps = (ring) => {
   return out;
 };
 
-const holds = (ring, x, y) => { let inside = false; ring.forEach(([ax, ay], i) => { const [bx, by] = ring[(i + 1) % ring.length]; if (ay > y !== by > y && x < ax + ((y - ay) / (by - ay)) * (bx - ax)) inside = !inside; }); return inside; };
-const boxOf = (rings) => { const [x, y] = [0, 1].map((k) => rings.flat().map((p) => p[k])); return { w: Math.min(...x), e: Math.max(...x), s: Math.min(...y), n: Math.max(...y) }; };
 /** Which share of the ground of two plans belongs to both, from 0 to 1, by looking at a grid of spots. */
 function alike(a, b) {
-  const [p, q] = [a, b].map(boxOf), N = 60;
-  if (p.w > q.e || q.w > p.e || p.s > q.n || q.s > p.n) return 0;
-  const { w, e, s, n } = boxOf([...a, ...b]);
+  const [p, q] = [a, b].map((rings) => boxOf(rings.flat())), N = 60;
+  if (p[0] > q[2] || q[0] > p[2] || p[1] > q[3] || q[1] > p[3]) return 0;
+  const [w, s, e, n] = boxOf([...a, ...b].flat());
   let both = 0, either = 0;
-  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { const x = w + ((i + 0.5) / N) * (e - w), y = s + ((j + 0.5) / N) * (n - s), [p, q] = [a, b].map((rings) => rings.some((r) => holds(r, x, y))); both += p && q; either += p || q; }
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { const x = w + ((i + 0.5) / N) * (e - w), y = s + ((j + 0.5) / N) * (n - s), [p, q] = [a, b].map((rings) => rings.some((r) => inside([x, y], r))); both += p && q; either += p || q; }
   return either ? both / either : 0;
 }
 /** Changes of the land-use plan only have a number. Most were made together with a zoning plan for the same ground, whose name tells where that is. */
@@ -64,7 +65,7 @@ export function read({ features }) {
     return [{
       id: Number(p.planid.match(/\d+$/)[0]), kind: p.gruppeplanart === "BP_Plan" ? "b" : "f", ...named(p.name), state,
       ...(p.rechtskraft_datum && { since: p.rechtskraft_datum }), ...(state === "running" && { step, ...(p.aufstellung_datum && { begun: p.aufstellung_datum }) }),
-      hectares: Number(size.toPrecision(2)), ...(size > EVERYWHERE ? { everywhere: true } : { rings: rings.map(steps), corners: rings }),
+      hectares: Number(size.toPrecision(2)), ...(size <= EVERYWHERE && { rings: rings.map(steps), corners: rings }),
     }];
   }).sort((a, b) => a.kind.localeCompare(b.kind) || a.id - b.id);
   for (const f of plans) if (f.kind === "f" && f.corners) { const [share, twin] = plans.filter((b) => b.kind === "b" && b.state !== "repeal").map((b) => [alike(f.corners, b.corners), b]).sort((a, b) => b[0] - a[0] || b[1].id - a[1].id)[0]; if (share >= SAME) f.twin = twin.id; }
@@ -72,8 +73,8 @@ export function read({ features }) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const file = process.argv[2], answer = file ? readFileSync(file, "utf8") : await fetch(`${SERVICE}?${new URLSearchParams(ASK)}`).then((r) => (r.ok ? r.text() : Promise.reject(new Error(`${r.status} from ${SERVICE}`))));
-  const plans = read(JSON.parse(answer)), count = (kind, state) => plans.filter((p) => p.kind === kind && p.state === state).length;
+  const file = process.argv[2], answer = file ? JSON.parse(readFileSync(file, "utf8")) : await getJson(`${SERVICE}?${new URLSearchParams(ASK)}`, { maxAge: 0 });
+  const plans = read(answer), count = (kind, state) => plans.filter((p) => p.kind === kind && p.state === state).length;
   if (count("b", "valid") < 150) throw new Error(`Only ${plans.length} plans. The service may have changed.`);
   const head = { source: "Stadt Oelde, Bebauungsplanübersicht", license: "dl-de/by-2-0", url: "https://www.o-sp.de/oelde/opendata.php", read: new Date().toISOString().slice(0, 10), plans: "PLANS" };
   writeFileSync(join(here, "plaene.json"), JSON.stringify(head, null, 1).replace('"PLANS"', `[\n${plans.map((p) => JSON.stringify(p)).join(",\n")}\n]`) + "\n");
