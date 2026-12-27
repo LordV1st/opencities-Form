@@ -130,6 +130,7 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .list>*{display:block;min-height:50px;padding:8px 12px;border-radius:10px;text-align:left;font-weight:600;line-height:1.25;text-decoration:none}
 /* On a phone names are enough to choose from. The card tells the rest. */
 @media (max-width:559px){.tiles .line,.two small{display:none}.list.two{grid-template-columns:1fr 1fr}.list.two>*{display:flex;align-items:center;min-height:46px;padding:4px 12px;font-size:15px}#credit .more{display:none}#credit .less{display:inline}}
+@media (max-height:520px) and (max-width:899px){#credit .more{display:none}#credit .less{display:inline}}
 .kinds{display:flex;flex-wrap:wrap;gap:8px}
 .pair{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
 .pair button{padding:4px 8px;font-size:15px;line-height:1.2}

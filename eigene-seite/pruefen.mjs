@@ -498,6 +498,20 @@ if (what !== "quer") {
   await shot("wanderweg");
   await press("#chips .on button + button");
   expect(await page.evaluate(() => window.oelde.trails().on === null && !document.querySelector("#sheet.card:not([hidden])")), "The routes stay on the ground after their theme is off");
+  // Every theme closes with the ×, tapped where people tap it, and goes off with the × beside its name. The A2 has nothing to say here, only a button to try again.
+  await page.route("**/live/a2", (r) => r.fulfill({ json: { at: 0, now: Date.now(), next: 1, keep: 900, failed: true, data: null } }));
+  await press("#t-themen");
+  for (const name of await page.evaluate(() => [...document.querySelectorAll(".tiles button:not(.soon) span")].map((b) => b.firstChild.textContent))) {
+    await theme(name);
+    await wait(name === "Autobahn A2" ? 1500 : 500);
+    for (const [id, done, text] of [["#close", () => matchMedia("(min-width:900px)").matches ? document.querySelector("#title").textContent === "Orte" : document.querySelector("#sheet").hidden, "The × doesn't close"], ["#chips .on button + button", () => !document.querySelector("#chips .on"), "The × beside its name doesn't turn off"]]) {
+      const spot = await page.evaluate((s) => { const r = document.querySelector(s)?.getBoundingClientRect(); return r?.width ? [r.left + r.width / 2, r.top + r.height / 2] : null; }, id);
+      if (!spot) { wrong.push(`${id} is missing for ${name}`); continue; }
+      if (what === "computer") await page.mouse.click(...spot); else await page.touchscreen.tap(...spot);
+      await wait(400);
+      expect(await page.evaluate(done), `${text} ${name}`);
+    }
+  }
   // The A2 with made-up messages, because mostly nothing is reported so close to Oelde.
   if (await page.evaluate(() => Boolean(document.querySelector("#about-a2")))) {
     await page.route("**/live/a2", (r) => r.fulfill({ json: { at: Date.now(), now: Date.now(), next: 300, keep: 900, failed: false, data: [
