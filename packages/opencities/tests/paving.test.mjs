@@ -198,9 +198,12 @@ test("a zebra crossing is found right before the photo ends", () => {
 test("what a street is made of comes from the map, and otherwise from what is usual in the place", () => {
   assert.deepEqual([{ surface: "asphalt" }, { surface: "paving_stones" }, { surface: "sett" }, { surface: "fine_gravel" }, { surface: "grass" }].map(madeOf), [1, 2, 5, 3, 0]);
   assert.deepEqual([madeOf({ highway: "residential", surface: "paved" }), madeOf({ highway: "footway", surface: "paved" }), madeOf({ highway: "track", tracktype: "grade2" }), madeOf({ highway: "footway" })], [1, 2, 3, null]);
-  const tags = (highway, surface, n) => Array.from({ length: n }, () => ({ tags: { highway, surface } })), made = madeIn([...tags("path", "gravel", 9), ...tags("path", "asphalt", 3), ...tags("cycleway", "gravel", 2), ...tags("residential", "paving_stones", 20)]);
-  // Two cycleways are too few to tell, and a street that says nothing is asphalt, whatever its neighbors are.
-  assert.deepEqual(["path", "cycleway", "residential"].map((highway) => made({ highway })), [3, 2, 1]);
+  const at = (x, tags) => ({ tags, line: [[x - 10, 0], [x, 0], [x + 10, 0]] }), many = (highway, surface, n) => Array.from({ length: n }, () => at(0, { highway, surface }));
+  const made = madeIn([...many("path", "gravel", 9), ...many("path", "asphalt", 3), ...many("cycleway", "gravel", 2), ...many("primary", "sett", 20), at(3000, { highway: "path", surface: "asphalt" }), at(3000, { highway: "residential", surface: "paving_stones" })]);
+  // Far from every other path it is what most of them are. Two cycleways are too few to tell, and a street that says nothing is asphalt.
+  assert.deepEqual(["path", "cycleway", "residential"].map((highway) => made(at(1500, { highway }))), [3, 2, 1]);
+  // Close to one of the same kind it is like that one, but a main road is always asphalt.
+  assert.deepEqual([made(at(2900, { highway: "path" })), made(at(3100, { highway: "residential" })), made(at(3000, { highway: "footway" })), made(at(0, { highway: "primary" }))], [1, 2, 2, 1]);
 });
 
 test("streets in a town have curbs and sidewalks, and country roads have verges", () => {

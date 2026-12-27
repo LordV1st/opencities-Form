@@ -27,8 +27,8 @@ const FAR = 14, CELL = 25;
 /** What the ground is made of, by number. The viewer draws a surface for each, and 0 is left to the photo. `CURB` is added for a street with a curb on both sides. */
 export const MADE = { asphalt: 1, stones: 2, gravel: 3, pavers: 4, setts: 5 }, CURB = 10;
 const SURFACE = { asphalt: 1, chipseal: 1, concrete: 1, "concrete:plates": 1, "concrete:lanes": 1, paving_stones: 2, bricks: 2, compacted: 3, gravel: 3, fine_gravel: 3, pebblestone: 3, unpaved: 3, grass_paver: 4, sett: 5, cobblestone: 5, unhewn_cobblestone: 5, grass: 0, dirt: 0, ground: 0, earth: 0, mud: 0, sand: 0, wood: 0, woodchips: 0 };
-/** How many ways of a kind have to say what they are made of before the others are taken to be the same. */
-const SURE = 8;
+/** How many ways of a kind have to say what they are made of before the others are taken to be the same, and within how many meters the nearest one is asked first. */
+const SURE = 8, NEAREST = 400;
 
 /** A width in meters. Some are given in feet, as 20' or 20 ft. */
 const number = (t) => { const text = String(t ?? ""), n = Number.parseFloat(text.replace(",", ".")) * (/'|ft|feet/.test(text) ? 0.3048 : 1); return n > 0 && n < 40 ? n : null; };
@@ -93,12 +93,17 @@ export function madeOf(t) {
   if (t.surface !== undefined) return SURFACE[t.surface] ?? null;
   return { grade1: MADE.asphalt, grade2: MADE.gravel, grade3: 0, grade4: 0, grade5: 0 }[t.tracktype] ?? null;
 }
-/** Answers what a way is made of. Where the map doesn't say, it is what most ways of its kind in this place are made of, and streets are asphalt. */
+/** Answers what a way with its `tags` and its `line` in meters is made of. Where the map doesn't say, it is the same as the nearest way of its kind, then what most of its kind in this place are, and streets are asphalt. */
 export function madeIn(ways) {
-  const kindOf = (t) => (t.highway === "service" && t.service ? `service ${t.service}` : t.highway), counts = new Map();
-  for (const { tags } of ways) { const made = madeOf(tags); if (made === null) continue; const own = counts.get(kindOf(tags)) ?? counts.set(kindOf(tags), new Map()).get(kindOf(tags)); own.set(made, (own.get(made) ?? 0) + 1); }
-  const usual = (kind) => { const own = [...(counts.get(kind) ?? [])], all = own.reduce((n, [, k]) => n + k, 0); return all >= SURE ? own.sort((a, b) => b[1] - a[1])[0][0] : null; };
-  return (t) => madeOf(t) ?? (KIND[t.highway] > 2 && t.highway !== "living_street" ? MADE.asphalt : usual(kindOf(t)) ?? usual(t.highway) ?? (KIND[t.highway] === 1 ? 0 : MADE.stones));
+  const kindOf = (t) => (t.highway === "service" && t.service ? `service ${t.service}` : t.highway), kinds = new Map();
+  for (const { tags, line } of ways) {
+    const made = madeOf(tags);
+    if (made === null || !line.length) continue;
+    for (const kind of new Set([kindOf(tags), tags.highway])) { const own = { made, at: line[line.length >> 1] }, l = kinds.get(kind); if (l) l.push(own); else kinds.set(kind, [own]); }
+  }
+  const nearest = (kind, line) => { const [x, y] = line[line.length >> 1]; let best = null, near = NEAREST; for (const { made, at } of kinds.get(kind) ?? []) { const far = Math.hypot(at[0] - x, at[1] - y); if (far < near) { near = far; best = made; } } return best; };
+  const usual = (kind) => { const own = new Map(), all = kinds.get(kind) ?? []; for (const { made } of all) own.set(made, (own.get(made) ?? 0) + 1); return all.length >= SURE ? [...own].sort((a, b) => b[1] - a[1])[0][0] : null; };
+  return ({ tags: t, line }) => madeOf(t) ?? (KIND[t.highway] > 3 ? MADE.asphalt : nearest(kindOf(t), line) ?? nearest(t.highway, line) ?? (KIND[t.highway] === 3 && t.highway !== "living_street" ? MADE.asphalt : usual(kindOf(t)) ?? usual(t.highway) ?? (KIND[t.highway] === 1 ? 0 : MADE.stones)));
 }
 
 /** The ways that are painted, each with its `kind` and how `wide` it is. */
@@ -177,7 +182,7 @@ export function pave({ ways, nodes = [], islands = [], plots = [], paint = () =>
     const { tags: t, line, kind, wide } = w;
     // The viewer draws bridges itself, as roads in the air.
     if (isBridge(t) && kind > 2) continue;
-    lines.push([kind, wide, line, made(t) + ((kind === 3 || kind === 4) && inTown(t) && t.highway !== "living_street" ? CURB : 0)]);
+    lines.push([kind, wide, line, made(w) + ((kind === 3 || kind === 4) && inTown(t) && t.highway !== "living_street" ? CURB : 0)]);
     const at = measured(line), long = at[at.length - 1][1], stops = (least, room) => [0, ...w.nodes.flatMap((n, i) => (least(arms.get(n)) ? [at[i][1] - arms.get(n).half - room, at[i][1] + arms.get(n).half + room] : [])), long];
     // Lines stop where main roads meet, and carry on past a side street.
     const cuts = kind > 2 ? stops((a) => a?.main > 2, 1.5) : [], lanes = lanesOf(t), town = inTown(t);
