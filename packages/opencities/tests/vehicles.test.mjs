@@ -111,3 +111,18 @@ test("a full street never asks for more copies than there is room for", () => {
   const [near, mid, far, speck] = fleet.drawn()[0];
   assert.equal(near + mid + far + speck, 300); assert.ok(near === 14 && mid === 120, `${near} ${mid} ${far} ${speck}`);
 });
+test("nobody reads the screens of a bus in a mirror", () => {
+  for (const kind of ["bus", "small", "van"]) for (const detail of [0, 1, 2]) {
+    const g = BODIES[kind].shape(detail).build(), at = g.getAttribute("position"), out = g.getAttribute("normal"), word = g.getAttribute("aMove"), skin = g.getAttribute("aSkin"), index = g.getIndex();
+    let screens = 0;
+    for (let i = 0; i < index.count; i += 3) {
+      const [a, b, c] = [0, 1, 2].map((k) => index.getX(i + k));
+      if (skin.getW(a) !== MADE.display) continue;
+      // For someone who looks at the screen, u grows to the right and v up.
+      const n = new THREE.Vector3().fromBufferAttribute(out, a), right = new THREE.Vector3(0, 1, 0).cross(n), p = [a, b, c].map((k) => new THREE.Vector3().fromBufferAttribute(at, k)), u = [a, b, c].map((k) => word.getX(k)), v = [a, b, c].map((k) => word.getY(k));
+      for (const [k, l] of [[0, 1], [1, 2], [0, 2]]) { if (Math.abs(u[k] - u[l]) > 1e-3 && Math.abs(v[k] - v[l]) < 1e-3) assert.ok((u[k] - u[l]) * right.dot(p[k].clone().sub(p[l])) > 0, `${kind} ${detail}: mirrored`); if (Math.abs(v[k] - v[l]) > 1e-3) assert.ok((v[k] - v[l]) * (p[k].y - p[l].y) > 0); }
+      screens++;
+    }
+    assert.ok(screens > 1, `${kind} has no screen`);
+  }
+});

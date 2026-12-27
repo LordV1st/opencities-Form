@@ -80,7 +80,7 @@ const cityBus: Body = {
     // Behind: a window, the lid over the engine, and the lamps on top of each other.
     k.paint(GLASS, "glass"); back([[1.72, -0.98, 0.98], [2.5, -0.95, 0.95]], 0.008, 6);
     k.paint(detail ? "#5d0f10" : "#8f1712", detail ? "lens" : "tail"); back([[0.78, 0.98, 1.16], [1.46, 0.98, 1.16]], 0.005, 2, true);
-    k.words([[-0.26, 2.58, s.back(0.2, 2.6) - 0.03], [0.26, 2.58, s.back(0.2, 2.6) - 0.03], [0.26, 2.8, s.back(0.2, 2.8) - 0.03], [-0.26, 2.8, s.back(0.2, 2.8) - 0.03]].map(([x, y, q]) => [-x, y, q] as Corner).map((_, i, l) => l[i ^ 1]) as Corners, [0, 0, -1], [0, 0, 0.27, 1]);
+    k.words([[-0.26, 2.58, s.back(0.2, 2.6) - 0.03], [0.26, 2.58, s.back(0.2, 2.6) - 0.03], [0.26, 2.8, s.back(0.2, 2.8) - 0.03], [-0.26, 2.8, s.back(0.2, 2.8) - 0.03]].map(([x, y, q]) => [-x, y, q] as Corner) as Corners, [0, 0, -1], [0, 0, 0.27, 1]);
     if (detail) {
       k.paint("#b3191a", "tail"); back([[1.2, 1.0, 1.14], [1.43, 1.0, 1.14]], 0.01, 2, true); k.paint("#d8791d", "amber"); back([[1.02, 1.0, 1.14], [1.16, 1.0, 1.14]], 0.01, 2, true); k.paint("#dcdedd", "white"); back([[0.82, 1.0, 1.14], [0.97, 1.0, 1.14]], 0.01, 2, true);
       k.paint(TRIM, "plain"); back([[0.44, -1.0, 1.0], [0.52, -1.06, 1.06]], 0.005, 6); k.paint("#eceeec", "plate"); back([[0.55, -0.26, 0.26], [0.66, -0.26, 0.26]], 0.014, 2);

@@ -43,7 +43,8 @@ export const vehicleFragment = /* glsl */ `
   uniform sampler2D uText; uniform vec2 uGrid;
   #endif
   varying vec3 vColor; varying float vMade; varying vec3 vAt; varying vec3 vEye; varying vec3 vOut; varying vec3 vWorld; varying vec2 vWord; varying vec3 vTint; varying vec3 vSelf; varying float vBrake; varying float vDist; varying float vSpin;
-  float hash(float a) { return fract(sin(a * 91.7 + vSelf.x * 311.7) * 43758.5453); }
+  // The seed is rounded, because the chip blends it a tiny bit differently for each pixel.
+  float hash(float a) { return fract(sin(a * 91.7 + floor(vSelf.x * 997.0 + 0.5) * 3.17) * 4375.85453); }
   /** What a clean surface mirrors: the sky, houses along the street as a dark band, and the road. */
   vec3 around(vec3 r, float rough) {
     vec3 sky = mix(mix(uHorizon, uMid, smoothstep(0.0, 0.35, r.y)), uSky, smoothstep(0.25, 0.85, r.y) * (1.0 - uStorm));
@@ -72,7 +73,7 @@ export const vehicleFragment = /* glsl */ `
       if (taken && t > 0.0 && t < best) {
         float head = length(vec2(x, (q.y - low - 0.27) * 0.8)), body = abs(x) - 0.19 + 0.5 * max(0.0, q.y - low - 0.02);
         if (head < 0.095) { best = t; c = light * mix(vec3(0.85, 0.66, 0.54), vec3(0.42, 0.29, 0.22), step(0.8, hash(i + side * 3.0))) * (q.y > low + 0.30 ? 0.35 : 1.25); }
-        else if (body < 0.0 && q.y < low + 0.17) { best = t; c = light * (0.35 + 0.9 * vec3(hash(i + 1.0 + side), hash(i + 2.0 + side), hash(i + 3.0 + side))); }
+        else if (body < 0.0 && q.y < low + 0.17) { best = t; float dye = hash(i + 11.0 + side); c = light * (0.16 + 0.62 * hash(i + 21.0 + side)) * mix(vec3(1.0), dye < 0.3 ? vec3(0.45, 0.62, 1.1) : dye < 0.5 ? vec3(1.2, 0.5, 0.45) : dye < 0.65 ? vec3(0.6, 0.85, 0.6) : vec3(1.1, 0.95, 0.75), 0.75); }
       }
     }
     return c;

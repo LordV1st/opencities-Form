@@ -121,7 +121,7 @@ export class Coachwork {
   }
   /** A screen across the front. It follows the bend, `x` to both sides and from one height to the other. */
   across(s: Surface, x: number, y0: number, y1: number) {
-    const n = this.detail > 1 ? 6 : 4, out = this.detail > 1 ? 0.02 : 0.05, spot = (i: number, y: number): Point => { const q = mix(x, -x, i / n); return [q, y, s.front(abs(q), y) + out]; };
+    const n = this.detail > 1 ? 6 : 4, out = this.detail > 1 ? 0.02 : 0.05, spot = (i: number, y: number): Point => { const q = mix(-x, x, i / n); return [q, y, s.front(abs(q), y) + out]; };
     for (let i = 0; i < n; i++) this.words([spot(i, y0), spot(i + 1, y0), spot(i + 1, y1), spot(i, y1)], [0, 0.3, 1], [i / n, 0, (i + 1) / n, 1]);
     return this;
   }
