@@ -35,7 +35,7 @@ Estimates are the baskets and goals, which have usual sizes, how high the second
 
 ## The schools and kindergartens
 
-The city's six schools and two kindergartens are drawn by the scripts that `site/scripts/art/oelde-schulen.mjs` lists, their yards by `oelde-schulhoefe.mjs`, and the new kindergarten by `oelde-kita-langstruempfe.mjs`. All pages were checked on December 27, 2026:
+The city's seven schools and two kindergartens are drawn by the scripts that `site/scripts/art/oelde-schulen.mjs` lists, their yards by `oelde-schulhoefe.mjs`, and the new kindergarten by `oelde-kita-langstruempfe.mjs`. All pages were checked on December 27, 2026:
 
 - **Outlines:** [OpenStreetMap](https://www.openstreetmap.org/copyright), ODbL 1.0, made finer where the state's 3D mesh shows more.
 - **Heights, roofs, walls and windows:** measured in the [3D mesh](https://www.gis.nrw.de/geobasis/3D_mesh/SceneServer) of Geobasis NRW, flights in May and June 2024, Datenlizenz Deutschland Zero 2.0.
