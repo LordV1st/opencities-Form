@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as THREE from "three";
-import { GEAR, isGear, isRide, RIDES, SEATS, WAYS } from "../src/engine/explore/kit.ts";
+import { GEAR, isGear, isRide, RIDES, SEATS, SOLO, WAYS } from "../src/engine/explore/kit.ts";
 import { gearOf } from "../src/engine/explore/gear/index.ts";
 import { poseOf } from "../src/engine/explore/gear/pose.ts";
 import { bike } from "../src/engine/explore/rides/bike.ts";
@@ -27,11 +27,13 @@ test("every way to get around is on foot, a ride or flying gear, and only one of
   assert.equal(new Set(WAYS).size, 1 + RIDES.length + GEAR.length);
   assert.ok(!isRide("walk") && !isGear("walk"));
   for (const r of RIDES) assert.ok(isRide(r) && !isGear(r), r);
-  for (const g of GEAR) assert.ok(isGear(g) && !isRide(g), g);
+  for (const g of [...GEAR, ...SOLO]) assert.ok(isGear(g) && !isRide(g), g);
+  // Flying gear for one stays out of the list that opencities.dev shows.
+  for (const g of SOLO) assert.ok(!WAYS.includes(g), g);
 });
 
 test("every flying gear can be worn, shown, hidden and thrown away", () => {
-  for (const name of ["jetpack", ...GEAR]) {
+  for (const name of ["jetpack", ...GEAR, ...SOLO]) {
     const body = figure(), bones = [], count = () => { let n = 0; body.traverse(() => n++); return n; }, bare = count();
     body.traverse((o) => { if (o.isBone) bones.push(o); });
     const rest = bones.map((b) => b.quaternion.clone()), gear = gearOf(name, body);
@@ -50,7 +52,7 @@ test("every flying gear can be worn, shown, hidden and thrown away", () => {
     bones.forEach((b, i) => assert.ok(b.quaternion.angleTo(rest[i]) < 1e-6, `${name} left ${b.name} bent`));
     let puffs = 0;
     gear.nozzles((at, way) => { puffs++; assert.ok([at.x, at.y, at.z, way.x, way.y, way.z].every(Number.isFinite), `${name} has a trail from nowhere`); });
-    assert.ok(puffs > 0, `${name} leaves nothing behind`);
+    assert.ok(name === "balloons" || puffs > 0, `${name} leaves nothing behind`);
     // Light enough that nobody notices it being made.
     assert.ok(triangles(body) < 12000, `${name} has ${triangles(body)} triangles`);
     gear.dispose();

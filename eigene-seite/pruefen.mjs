@@ -143,6 +143,12 @@ await press("#go");
 await page.waitForFunction(() => document.body.classList.contains("roams"), null, { timeout: 240_000 });
 await wait(3000);
 await shot("zu-fuss");
+// Every way to get around loads. A button whose way the viewer doesn't know goes back to the one before.
+for (const way of await page.evaluate(() => [...document.querySelectorAll("#ways button")].map((b) => b.dataset.way))) {
+  await press(`#ways [data-way=${way}]`);
+  await wait(1500);
+  expect(await page.evaluate((w) => document.querySelector("#ways [aria-pressed=true]")?.dataset.way === w, way), `"${way}" doesn't work while someone roams`);
+}
 expect(await page.evaluate(() => ["fields", "wind", "lines"].every((id) => document.getElementById(id).hidden)), "The buttons of the layers stay while someone roams");
 const kept = await page.evaluate(async () => ({ cookies: document.cookie, local: localStorage.length, session: sessionStorage.length, databases: (await indexedDB.databases()).length }));
 expect(!kept.cookies && !kept.local && !kept.session && !kept.databases && !(await context.cookies()).length, `keeps something on the device: ${JSON.stringify(kept)}`);

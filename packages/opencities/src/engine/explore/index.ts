@@ -10,7 +10,7 @@ import { loadAvatar } from "./avatar.ts";
 import { aboveHead, bubbleOf, fits, labelOf } from "./bubble.ts";
 import { lampOf } from "./lamp.ts";
 import { type Host, type Other, othersOf } from "./others.ts";
-import { isGear, isRide, type PaintName, type RideName, type Way } from "./kit.ts";
+import { isGear, isRide, type PaintName, type RideName, type SoloName, type Way } from "./kit.ts";
 import { loadRide, type Ride } from "./rides/index.ts";
 import { pavedOn, worldOf } from "./collide.ts";
 import { roofsNear } from "./roofs.ts";
@@ -299,12 +299,12 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
     /** Comes down fast for as long as it is on, falling or hovering. It does nothing on the ground, so holding the key to run doesn't cut a jump short. */
     dive(on: boolean) { if (roam || aboard) return; if (on) finish(false); const to = on && air; if (to !== diving) { diving = to; say(); } },
     /** Changes how someone gets around, right where they are: on foot, on something to ride, or with something to fly with. Nothing takes off by itself, and whoever is in the air stays there. A ride is loaded when it is chosen. If that fails, everything stays as it was. */
-    async use(way: Way, paint: PaintName, url: string) {
+    async use(way: Way | SoloName, paint: PaintName, url: string) {
       if (closed() || roam) return;
       finish(false);
       const request = ++asked;
       // On someone else's ride, the choice waits until they get off.
-      if (aboard) { if (!isRide(way)) { now = way; carry = isGear(way); } return; }
+      if (aboard) { if (!isRide(way)) { now = way as Way; carry = isGear(way); } return; }
       if (isRide(way)) {
         if (way !== ride || paint !== coat) {
           const made = await loadRide(way, paint, url, renderer, city.light).catch((e) => { if (request === asked && !closed()) throw e; });
@@ -326,7 +326,8 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
         mount(true);
       } else {
         mount(false);
-        now = way;
+        // Nobody else hears of flying gear for one, because only a page of its own offers it.
+        now = way as Way;
         carry = isGear(way);
         avatar.wear(isGear(way) ? way : "jetpack");
         if (!carry) hover(false);

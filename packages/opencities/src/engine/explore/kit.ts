@@ -5,7 +5,10 @@ export const PAINTS = { red: "#a5160f", blue: "#12408f", yellow: "#d8a50d", gree
 export type PaintName = keyof typeof PAINTS;
 /** What someone can choose to fly with. Without it they fly with the jetpack, which is no choice: it shows by itself in the air. */
 export const GEAR = ["cloud"] as const;
-export type GearName = (typeof GEAR)[number];
+/** Flying gear for one person alone. opencities.dev doesn't offer it, because everything there takes someone along, but a page of its own can. */
+export const SOLO = ["balloons", "bird", "broom"] as const;
+export type SoloName = (typeof SOLO)[number];
+export type GearName = (typeof GEAR)[number] | SoloName;
 /** What a body can have on. */
 export type Worn = GearName | "jetpack";
 /** How many people fit, with whoever drives. Everything that can be chosen takes someone along. */
@@ -16,7 +19,7 @@ export const shared = (way: unknown): way is keyof typeof SEATS => typeof way ==
 export const WAYS = ["walk", ...RIDES, ...GEAR] as const;
 export type Way = (typeof WAYS)[number];
 
-export const isRide = (way: Way): way is RideName => (RIDES as readonly string[]).includes(way);
+export const isRide = (way: Way | SoloName): way is RideName => (RIDES as readonly string[]).includes(way);
 /** A way that this version knows, or on foot for one from an older or newer version. */
 export const wayOf = (way: unknown): Way => ((WAYS as readonly unknown[]).includes(way) ? (way as Way) : "walk");
-export const isGear = (way: Way): way is GearName => (GEAR as readonly string[]).includes(way);
+export const isGear = (way: Way | SoloName): way is GearName => ([...GEAR, ...SOLO] as readonly string[]).includes(way);

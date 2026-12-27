@@ -52,7 +52,9 @@ const styled = (name) => { const text = page(`${name}.css`), file = `app/${name}
 // The licenses of everything that is in those files.
 const packages = [...new Set(outputs.flatMap(([, o]) => Object.keys(o.inputs)).flatMap((f) => f.match(/^node_modules\/((?:@[^/]+\/)?[^/]+)/)?.[1] ?? []))].filter((n) => n !== "opencities").sort();
 const licenseOf = (name) => { const folder = join(root, "node_modules", name), file = readdirSync(folder).find((f) => /^licen[cs]e/i.test(f)); if (!file) fail(`${name} has no license file.`); return read(join(folder, file)).trim(); };
-writeFileSync(join(out, "lizenzen.txt"), [["OpenCities, https://opencities.dev", read(join(root, "LICENSE")).trim()], ...packages.map((n) => [n, licenseOf(n)])].map(([n, text]) => `${n}\n${"=".repeat(n.length)}\n\n${text}\n`).join("\n\n"));
+// The sky in the viewer has authors of its own, and its notice is a section of DATA-LICENSE.md.
+const sky = read(join(root, "DATA-LICENSE.md")).split(/^## The sky$/m)[1]?.split(/^## /m)[0].trim() ?? fail("DATA-LICENSE.md has no section about the sky any more.");
+writeFileSync(join(out, "lizenzen.txt"), [["OpenCities, https://opencities.dev", read(join(root, "LICENSE")).trim()], ["OpenCities, the sky", sky], ...packages.map((n) => [n, licenseOf(n)])].map(([n, text]) => `${n}\n${"=".repeat(n.length)}\n\n${text}\n`).join("\n\n"));
 
 // The operator's details. They are kept out of git, and come from whoever runs the page, never from a guess.
 const file = join(here, "betreiber.json"), who = { ...json(join(here, "betreiber.beispiel.json")), ...(existsSync(file) && json(file)) }, missing = [];

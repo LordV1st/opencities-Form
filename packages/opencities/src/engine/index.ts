@@ -5,7 +5,7 @@ export const headsetReady = async () => { try { return Boolean(await navigator.x
 export { mountCity, type CityView, type Options, type Picked, type Presence } from "./view.ts";
 export { KNOWN, howKnown, type Business, type BuildingEdit, type Checked, type Edits, type Facts, type Block, type Landmark, type Place, type Section, type Sight, type Source } from "./data.ts";
 export type { ShopCard } from "./explore/shops.ts";
-export { isGear, isRide, PAINTS, SEATS, shared, wayOf, WAYS } from "./explore/kit.ts";
+export { isGear, isRide, PAINTS, SEATS, shared, SOLO, wayOf, WAYS } from "./explore/kit.ts";
 export type { PaintName, Way } from "./explore/kit.ts";
 export { ME } from "./explore/others.ts";
 export { neighborsOf, regions, type Region, type Shown } from "./regions.ts";

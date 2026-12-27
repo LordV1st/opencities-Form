@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { isGear, isRide } from "../packages/opencities/src/engine/explore/kit.ts";
 import { search } from "./seite/suche.js";
 
 const { orte } = JSON.parse(readFileSync(new URL("./orte.json", import.meta.url), "utf8")), all = orte.map(([name, kind]) => ({ name, kind }));
@@ -30,4 +31,10 @@ test("the page holds nothing that older iPhones refuse to read", () => {
 test("nonsense finds nothing", () => {
   assert.deepEqual(search(all, "xyzxyz"), []);
   assert.deepEqual(search(all, "   "), []);
+});
+
+test("the viewer knows every way to get around that the page offers", () => {
+  const ways = readFileSync(new URL("./seite/karte.js", import.meta.url), "utf8").match(/^const WAYS = (.+);$/m)[1], names = JSON.parse(ways).map(([way]) => way);
+  assert.ok(names.length > 1);
+  for (const way of names) assert.ok(way === "walk" || isRide(way) || isGear(way), way);
 });
