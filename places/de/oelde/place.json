@@ -272,6 +272,18 @@
       "license": "Datenlizenz Deutschland Zero 2.0",
       "url": "https://www.opengeodata.nrw.de/produkte/geobasis/hm/bdom50_las/bdom50_las/",
       "used": "Shapes and heights of the Bewegungspark"
+    },
+    {
+      "name": "Ladesäulenregister, Bundesnetzagentur",
+      "license": "CC-BY-4.0",
+      "url": "https://www.bundesnetzagentur.de/DE/Fachthemen/ElektrizitaetundGas/E-Mobilitaet/start.html",
+      "used": "Charging stations: power, plugs and the day they started"
+    },
+    {
+      "name": "MobiData BW, OCPDB, with data from Eco-Movement and EnBW",
+      "license": "CC-BY-4.0",
+      "url": "https://mobidata-bw.de/dataset/e-ladesaulen",
+      "used": "Charging stations: numbers of the charging points, and stations that are missing in the register"
     }
   ],
   "pits": [

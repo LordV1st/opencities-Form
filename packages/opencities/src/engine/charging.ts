@@ -1,0 +1,109 @@
+import * as THREE from "three";
+import { type ChargingFile, type ChargingStation, kindOf, type PointState, pointsOf, postShape, SIZE, stateOf, type StationState } from "./charging-shapes.ts";
+import { postFragment, postShadowFragment, postShadowVertex, postVertex } from "./charging-shaders.ts";
+import { dotsOf } from "./dots.ts";
+import type { Ground } from "./hills.ts";
+
+export type { ChargingFile, ChargingStation, PointState, StationState } from "./charging-shapes.ts";
+/** A station that someone asks about, with what it says right now. */
+export type ChargingFacts = ChargingStation & { state: StationState };
+export type Charging = ReturnType<typeof chargingOf>;
+type Host = {
+  file: ChargingFile; ground: Ground; scene: THREE.Scene; uniforms: Record<string, THREE.IUniform>; dense: () => number;
+  /** From latitude and longitude to meters east and south of the middle of the map. */
+  spot: (at: [lat: number, lon: number]) => [x: number, z: number];
+  still: boolean; wake: () => void;
+};
+/** The shaders know the states by their place in this list. */
+export const SAYS: StationState[] = ["idle", "free", "busy", "silent"];
+/** From this far away a post is about a pixel wide, so it goes. Meters. */
+const GONE = 420;
+
+/** How wide the dot of a station is on the screen, in pixels. It holds a sign, so even the smallest is easy to see. */
+const dotOf = (kw: number) => Math.min(30, 21 + Math.sqrt(kw) * 0.35);
+
+/** The charging stations of a place, each post at its real spot. Their lights and dots show what `states` last heard. */
+export function chargingOf({ file, ground, scene, uniforms, dense, spot, still, wake }: Host) {
+  const group = new THREE.Group(), trash: { dispose(): void }[] = [], keep = <T extends { dispose(): void }>(t: T) => { trash.push(t); return t; };
+  scene.add(group);
+  const uDense = { value: 1 }, uAsked = { value: 0 }, seat = new THREE.Object3D(), v = new THREE.Vector3(), { stations } = file;
+
+  const posts = stations.flatMap((s, station) => s.posts.map((post) => {
+    const [x, z] = spot(post.at), h = (post.facing * Math.PI) / 180, kind = kindOf(post), many = Math.min(4, post.points.length), [w, d, tall] = SIZE[kind];
+    // On a slope the plinth reaches down to the lowest corner.
+    const y = Math.max(...[[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => ground(x + (a * w) / 2, z + (b * d) / 2)));
+    seat.position.set(x, y, z); seat.rotation.set(0, Math.atan2(Math.sin(h), -Math.cos(h)), 0); seat.updateMatrix();
+    return { post, station, x, y, z, w, tall, many, shape: `${kind}-${many}`, kind, matrix: seat.matrix.clone() };
+  }));
+  type Standing = (typeof posts)[number];
+  const solid = keep(new THREE.ShaderMaterial({ vertexShader: postVertex, fragmentShader: postFragment, uniforms, side: THREE.DoubleSide }));
+  // The stencil is the one of the other shadows, so ground that lies in two of them isn't darker.
+  const dark = keep(new THREE.ShaderMaterial({ vertexShader: postShadowVertex, fragmentShader: postShadowFragment, uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp }));
+  const sets = [...new Set(posts.map((p) => p.shape))].map((name) => {
+    const of = posts.filter((p) => p.shape === name), shape = keep(postShape(of[0].kind, of[0].many)), says = new THREE.InstancedBufferAttribute(new Float32Array(of.length * 4), 4), how = new THREE.InstancedBufferAttribute(new Float32Array(of.length * 3), 3);
+    shape.setAttribute("aSays", says).setAttribute("aHow", how);
+    const mesh = keep(new THREE.InstancedMesh(shape, solid, of.length)), shadow = keep(new THREE.InstancedMesh(shape, dark, of.length));
+    shadow.instanceMatrix = mesh.instanceMatrix; mesh.renderOrder = 11; shadow.renderOrder = 6.1;
+    for (const m of [mesh, shadow]) { m.frustumCulled = false; m.visible = false; group.add(m); }
+    return { of, mesh, shadow, says, how };
+  });
+
+  /** A station's dot stands over the middle of its posts. */
+  const middles = stations.map((_, i) => { const own = posts.filter((p) => p.station === i), n = own.length; return new THREE.Vector3(own.reduce((s, p) => s + p.x, 0) / n, Math.max(...own.map((p) => p.y + p.tall)) + 2.5, own.reduce((s, p) => s + p.z, 0) / n); });
+  const dots = keep(dotsOf({ dots: stations.map((s, i) => ({ at: middles[i], wide: dotOf(Math.max(...pointsOf(s).map((p) => p.kw))), planned: false, says: 0 })), from: [25, 60], dense: uDense, asked: uAsked, show: { value: 0 } }));
+  group.add(dots.points);
+
+  let chosen: number | null = null, asked = false, states: ReadonlyMap<string, PointState> | null = null, filled = false;
+  const eye = new THREE.Vector3(), facts = (i: number): ChargingFacts => ({ ...stations[i], state: stateOf(stations[i], states) });
+  const says = (live?: string) => (states ? SAYS.indexOf({ free: "free", busy: "busy", off: "silent" }[states.get(live ?? "") ?? "off"] as StationState) : 0);
+  /** Draws only the posts near the eye. */
+  const fill = () => {
+    for (const { of, mesh, shadow, says: said, how } of sets) {
+      let n = 0;
+      for (const p of of as Standing[]) {
+        const far = Math.hypot(eye.x - p.x, eye.y - p.y, eye.z - p.z);
+        if (far > GONE) continue;
+        const four = [0, 1, 2, 3].map((k) => says(p.post.points[k]?.live)) as [number, number, number, number];
+        said.setXYZW(n, ...four); how.setXYZ(n, p.many, p.station === chosen ? 1 : 0, Math.min(1, (GONE - far) / 90)); mesh.setMatrixAt(n++, p.matrix);
+      }
+      mesh.count = shadow.count = n; mesh.visible = shadow.visible = n > 0;
+      mesh.instanceMatrix.needsUpdate = said.needsUpdate = how.needsUpdate = true;
+    }
+    filled = true;
+  };
+  const again = () => { filled = false; wake(); };
+  return {
+    get chosen() { return chosen === null ? null : stations[chosen].id; },
+    get on() { return asked; },
+    choose(id: string | null) { const i = stations.findIndex((s) => s.id === id); chosen = i < 0 ? null : i; dots.choose(i); again(); return chosen === null ? null : facts(chosen); },
+    /** Puts a dot over each station, while people look at them. The chosen one is let go with them. */
+    show(next: boolean) { asked = next; if (!asked && chosen !== null) this.choose(null); if (still) uAsked.value = Number(asked); wake(); },
+    /** What each point last said, by its number, or null as long as nobody asked for live data. */
+    hear(next: ReadonlyMap<string, PointState> | null) { states = next; stations.forEach((s, i) => dots.say(i, SAYS.indexOf(stateOf(s, states)))); again(); },
+    all: () => stations.map((_, i) => facts(i)),
+    step(dt: number, at: THREE.Vector3) {
+      uDense.value = dense();
+      uAsked.value += Math.sign(Number(asked) - uAsked.value) * Math.min(dt * 3, Math.abs(Number(asked) - uAsked.value)); dots.points.visible = uAsked.value > 0.01;
+      if (!filled || eye.distanceToSquared(at) > 4) { eye.copy(at); fill(); }
+    },
+    /** The station at a spot on the screen, in pixels from the top left, and how far away it is. */
+    under(px: number, py: number, camera: THREE.PerspectiveCamera, width: number, height: number, slack: number): { id: string; far: number; dot?: true } | null {
+      // A dot lies over everything else, so a tap on it is meant for its station.
+      const dot = dots.under(camera, [px, py, width, height]);
+      if (dot) return { id: stations[dot.i].id, far: dot.far, dot: true };
+      let best: { id: string; far: number } | null = null, near = 1;
+      const per = height / (2 * Math.tan((camera.fov * Math.PI) / 360)), onScreen = (x: number, y: number, z: number) => { v.set(x, y, z).project(camera); return v.z > 1 ? null : [(v.x * 0.5 + 0.5) * width - px, (0.5 - v.y * 0.5) * height - py] as const; };
+      for (const { station, x, y, z, w, tall } of posts) {
+        const far = camera.position.distanceTo(v.set(x, y + tall / 2, z)), top = onScreen(x, y + tall, z), foot = onScreen(x, y, z);
+        // A post that is only a few pixels tall is too small to be meant.
+        if (!top || !foot || (tall * per) / far < 14) continue;
+        const dx = foot[0] - top[0], dy = foot[1] - top[1], t = Math.min(1, Math.max(0, -(top[0] * dx + top[1] * dy) / (dx * dx + dy * dy || 1))), off = Math.hypot(top[0] + dx * t, top[1] + dy * t) / ((w * 0.6 * per) / far + slack);
+        if (off < near) { near = off; best = { id: stations[station].id, far }; }
+      }
+      return best;
+    },
+    /** For pictures and tests: where each post stands, and how many are drawn. */
+    status: () => ({ posts: posts.map(({ station, x, y, z, kind, many }) => ({ id: stations[station].id, x, y, z, kind, many })), drawn: sets.reduce((n, s) => n + s.mesh.count, 0) }),
+    dispose() { group.removeFromParent(); for (const t of trash) t.dispose(); },
+  };
+}
