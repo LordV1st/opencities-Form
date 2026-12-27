@@ -2,7 +2,7 @@
 // The city's own ground has a height every 16 m, and the state's ground model of 2024 leaves the pump track out. These heights come from the state's surface model of March 2026 (oelde-park.json).
 // Run with: node site/scripts/art/oelde-park-ground.mjs, then node site/scripts/art/oelde-park.mjs. It can run again. Run it after oelde-line-ground.mjs, which keeps only its own fine squares.
 import { readFileSync, writeFileSync } from "node:fs";
-import { OVAL, shapeIn, SLENDER, tallOf, withShape } from "../../../packages/opencities/src/engine/tree-shapes.mjs";
+import { OVAL, shapeIn, tallOf, USUAL, withShape } from "../../../packages/opencities/src/engine/tree-shapes.mjs";
 import { AREAS, BIRCHES, DATA, FLOORS, FOLDER, heights, mapOf, parkOf, SCENE, within, YOUNG } from "./oelde-park-data.mjs";
 
 const { abs, floor, max, round } = Math, scene = JSON.parse(readFileSync(SCENE, "utf8")), H = scene.hills, A = H.across, cell = (2 * H.half) / (A - 1), N = H.fine?.across ?? 8;
@@ -63,9 +63,9 @@ scene.hills = { ...H, steps: up.map((v) => { const s = v - was; was = v; return 
 writeFileSync(SCENE, JSON.stringify(scene));
 console.log(`${want.length} finer squares in the park, ${all.length} on the whole map. The heights are from ${DATA.checked}.`);
 
-// 5. The trees that belong to the park. The laser scan of 2024 is older than the young ones and doesn't know which trees are birches.
+// 5. The trees that belong to the park. The laser scan of 2024 is older than the young ones. The birches wear the usual crowns, because the slender shape has no leaves up close yet.
 const file = `${FOLDER}trees.bin`, bytes = readFileSync(file), trees = [...new Int16Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length))];
-for (const [list, shape, tall, near] of [[YOUNG, OVAL, 6, 1], [BIRCHES, SLENDER, 14, 1.5]]) for (const p of list) {
+for (const [list, shape, tall, near] of [[YOUNG, OVAL, 6, 1], [BIRCHES, USUAL, 14, 1.5]]) for (const p of list) {
   const [e, n] = mapOf(p).map((v) => round(v * 2));
   let i = 0;
   while (i < trees.length && Math.hypot(trees[i] - e, trees[i + 1] - n) > near * 2) i += 3;
