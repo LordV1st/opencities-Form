@@ -54,8 +54,8 @@ const quiet = () => { $("info").hidden = true; };
 const picked = (it) => {
   const name = it && (it.edit?.name ?? it.facts?.name ?? it.business?.name);
   if (!name) return quiet();
-  const sight = SIGHTS.find((s) => s.ids.includes(it.id)), [address, link] = names[it.id] ?? [], height = it.edit?.facts?.height;
-  inform({ name, what: [address ?? sight?.line, it.edit ? "nach Fotos nachgebaut" : "vereinfachte Form"].filter(Boolean).join(" · "), height: height?.value, source: height?.source, link: sight?.link ?? link });
+  const sight = SIGHTS.find((s) => s.ids.includes(it.id)), [address, link, drawn] = names[it.id] ?? [], height = it.edit?.facts?.height;
+  inform({ name, what: [address ?? sight?.line, it.edit || drawn ? "nach Fotos nachgebaut" : "vereinfachte Form"].filter(Boolean).join(" · "), height: height?.value, source: height?.source, link: sight?.link ?? link });
 };
 $("info").querySelector("button").onclick = () => { quiet(); city?.select(null); };
 

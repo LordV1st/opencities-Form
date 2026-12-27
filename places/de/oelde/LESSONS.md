@@ -61,3 +61,14 @@
 - **Let the lawn rise to the paving.** With the ground lowered, paving ends in an upright edge of up to 25 cm, which looks dark from the street. `bank` in `oelde-park-kit.mjs` lays a strip of lawn up to it.
 - **Birches have the usual crowns here.** The `slender` shape has no leaves up close yet, so it looks like plain lumps beside the leafy trees.
 - **`oelde-park-kit.mjs` has parts for other places too:** fences, benches, bins, signs, logs, steel tubes, tall grass, paving and rough blocks.
+
+## The bridge at Weitkampweg
+
+`site/scripts/art/oelde-weitkampweg.mjs` draws a small bridge, the town sign, telephone poles, a young hedge and two houses from two photos. Run it again after `npm run new`, or after mixing in a branch that changed `scene.json`, and then `npm run water`.
+
+- **A photo without a position still says where it was taken.** Once the street was known, things seen in both the photo and the state's aerial photo, such as the ends of the railings, gave the camera's spot. After that, a line through any pixel measures a height or a width.
+- **Shadows find what is too thin to see from above.** The poles and the town sign don't show in a 10 cm aerial photo, but their shadows do.
+- **Give a picture that repeats a frame of its own far edges.** On the shared sheet, the smaller copies of a picture mix in the one beside it, and every seam in the asphalt was a dark dotted line. `framed` in that script takes care of it.
+- **Two blocks were wrong without anyone noticing.** A flat building of one storey stood 9 m tall, and a house with a steep roof was a cube. The photos showed both.
+- **Look at it as a figure on the street too, and in the size of a phone.** The file for phones had lost the thin bars of the railing, so `packNear` takes `thin` now. And the street that is drawn around people had a gap at each end of the bridge, where the map cuts it in two.
+- **Left out on purpose:** a barrier that hung on the railing, people, cars with their plates, and a red sculpture at the end of the street, whose artist has the rights to it.

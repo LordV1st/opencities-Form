@@ -4,9 +4,9 @@ import * as THREE from "three";
 import { streetsOf } from "../src/engine/explore/streets.ts";
 
 /** The corners of the sidewalks and of the asphalt of one straight street, 6 m wide, on a given ground. */
-const drawn = (ground, rough) => {
+const drawn = (ground, rough, roads = [[6, -100, 0, 100, 0]]) => {
   const scene = new THREE.Scene();
-  streetsOf(scene, [[6, -100, 0, 100, 0]], [], ground, { defines: {}, uniforms: {} }, false, [], rough).follow(0, 0);
+  streetsOf(scene, roads, [], ground, { defines: {}, uniforms: {} }, false, [], rough).follow(0, 0);
   return scene.children.map((m) => { const p = m.geometry.getAttribute("position"); return Array.from({ length: p.count }, (_, i) => [p.getX(i), p.getY(i), p.getZ(i)]); });
 };
 
@@ -23,4 +23,16 @@ test("a street rises to finer ground that would come through it", () => {
   const hump = (x, z) => Math.max(0, 0.12 - Math.hypot(x - 1.75, z - 0.75) * 0.1), high = (rough) => Math.max(...drawn(hump, rough)[1].map((p) => p[1]));
   assert.ok(high(true) > high(false) + 0.03);
   assert.ok(high(true) < 0.4);
+});
+
+test("a street that the map cuts in two at a bend has no gap there", () => {
+  // The cut is at the middle of the map, and the second part turns away by 37 degrees. Heights don't matter here.
+  const first = [6, -50, 0, 0, 0], bend = [6, 0, 0, 40, 30], cornersOf = (roads) => new Set(drawn(() => 0, false, roads)[1].map(([x, , z]) => `${Math.round(x * 1000)},${Math.round(z * 1000)}`));
+  /** How many corners the first part has only because of the others there, which is all but the middle when they turn halfway. */
+  const turned = (...others) => { const alone = cornersOf([first]), all = cornersOf([first, ...others]); return [...alone].filter((c) => !all.has(c)).length; };
+  assert.equal(turned(bend), 4);
+  assert.equal(turned([6, 40, 30, 0, 0]), 4, "whichever way the second part is drawn");
+  assert.equal(turned(bend, [6, 0, 0, 0, -50]), 0, "at a crossing every street keeps its square end");
+  // Both parts end in the same five corners.
+  assert.ok(cornersOf([first, bend]).size <= cornersOf([first]).size + cornersOf([bend]).size - 5);
 });

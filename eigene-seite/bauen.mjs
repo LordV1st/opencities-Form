@@ -34,11 +34,12 @@ cpSync(join(here, "figur"), join(out, "figur"), { recursive: true });
 mkdirSync(join(out, "drive"));
 cpSync(join(root, "site/public/drive/car.bin"), join(out, "drive/car.bin"));
 
-// Addresses and websites of buildings that have a name on the map. "2 Wibbeltstraße" is written the other way round here.
+// Addresses and websites of buildings that have a name on the map, and whether someone drew them as a model. "2 Wibbeltstraße" is written the other way round here.
 const facts = json(join(source, "facts.json")), about = json(join(source, "about.json")).buildings;
+const drawn = new Set((json(join(source, "scene.json")).models ?? []).map((m) => m.id));
 const names = Object.fromEntries([...new Set([...Object.keys(edits.buildings), ...Object.keys(facts).filter((id) => facts[id].name)])].flatMap((id) => {
   const address = about[id]?.address?.replace(/^(\d+\s?[a-z]?(?:[-–]\d+\s?[a-z]?)?) (.+)$/i, "$2 $1"), website = about[id]?.website ?? facts[id]?.website;
-  return address || website ? [[id, website ? [address ?? null, website] : [address]]] : [];
+  return address || website || drawn.has(id) ? [[id, drawn.has(id) ? [address ?? null, website ?? null, true] : website ? [address ?? null, website] : [address]]] : [];
 }));
 
 // The viewer and the page, in files that are named after what is in them.

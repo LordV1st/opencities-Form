@@ -10,7 +10,7 @@ export type WaterFile = {
   streams: { name?: string; kind: number; ends: number[]; cuts: number[] }[];
   /** Ponds and lakes: the shore, and from each of its points the way to the top of the bank. */
   lakes: { id: string; name?: string; basin?: true; level: number; color?: number[]; shore: number[]; islands?: number[][] }[];
-  /** What carries the ground over the water: a place, a compass-free angle in degrees, half the width, how far it reaches back and ahead, and what it is: 0 a road, 1 a footbridge, 2 a wooden one, 3 a dam. */
+  /** What carries the ground over the water: a place, a compass-free angle in degrees, half the width, how far it reaches back and ahead, and what it is: 0 a road, 1 a footbridge, 2 a wooden one, 3 a dam, 4 a road whose railings a landmark draws. */
   bridges: number[][];
 };
 /** A cross section of a stream in meters, east and south of the center. `nx` and `nz` point to its left. */

@@ -205,8 +205,8 @@ async function airyOf(sheet, spots) {
   return airy;
 }
 
-/** Both close-up files. `sheet` and `spots` come from sheetOf. */
-export async function packNear(s, { sheet, spots }) {
+/** Both close-up files. `sheet` and `spots` come from sheetOf. A model marked `thin`, such as a railing, keeps its thin bars on phones too, as long as a phone can take them all. */
+export async function packNear(s, { sheet, spots, thin = false }) {
   await Promise.all([M.ready, MeshoptEncoder.ready]);
   M.useExperimentalFeatures = true;
   const drawn = async (most, wide) => {
@@ -215,15 +215,15 @@ export async function packNear(s, { sheet, spots }) {
     for (let w = Math.min(width, wide); ; w = Math.round(w * 0.85)) { const made = await sharp(sheet).resize(w).webp({ quality: 80 }).toBuffer(); if (made.length <= most || w < 200) return made; }
   };
   const whole = weld(s, 0.008), airy = await airyOf(sheet, spots);
-  let full, error = 0.012;
-  for (; ; error *= 1.7) { const m = split(tidy(whole, error)); if (m.triangles.length / 3 <= MOST || error > 0.3) { full = write(m, await drawn(320 * 1024, 2048), spots, airy); if (full.length <= 1160 * 1024 || error > 0.3) break; } }
+  let full, m, error = 0.012;
+  for (; ; error *= 1.7) { m = split(tidy(whole, error)); if (m.triangles.length / 3 <= MOST || error > 0.3) { full = write(m, await drawn(320 * 1024, 2048), spots, airy); if (full.length <= 1160 * 1024 || error > 0.3) break; } }
   // Clock faces and signs stay on phones. A texture over a whole building would keep every triangle, so there it becomes a color.
   const often = new Map();
   s.kind.forEach((k, t) => k >= PICTURE && often.set(s.picture[t], (often.get(s.picture[t]) ?? 0) + 1));
   const plain = unpictured(s, (t) => often.get(s.picture[t]) > 2500), picture = await drawn(90 * 1024, 1024);
   // A very ornate one gives up more detail until a phone can take it.
-  let small;
-  for (let most = PHONE, error = 0.3; ; most *= 0.75, error *= 1.4) { small = write(split(weld(fewer(plain, most, error, { colors: 60 }), 0.03), 7), picture, spots, airy); if (small.length <= 580 * 1024 || error > 3) break; }
+  let small = thin && m.triangles.length / 3 <= PHONE ? write(m, picture, spots, airy) : undefined;
+  if (!small || small.length > 580 * 1024) for (let most = PHONE, error = 0.3; ; most *= 0.75, error *= 1.4) { small = write(split(weld(fewer(plain, most, error, { colors: 60 }), 0.03), 7), picture, spots, airy); if (small.length <= 580 * 1024 || error > 3) break; }
   return { full, small, faces: facesOf(full), smallFaces: facesOf(small) };
 }
 const facesOf = (file) => { const b = gunzipSync(file); return JSON.parse(b.subarray(4, 4 + b.readUInt32LE(0)).toString()).faces; };
