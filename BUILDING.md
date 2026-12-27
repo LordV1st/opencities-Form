@@ -369,6 +369,18 @@ What we learned:
 - **What is estimated:** the tilt, the posts, rails, clamps and stones, the distance of tents, the grass, and the look by age. Until about 2012 modules are blue, with cells of many crystals and silver frames. Until about 2018 they are dark, with clipped corners between the cells. Newer ones are black with half cells, and have silver frames only where they stand on tables or tents, as the photo shows.
 - **Streamed places aren't ready for this.** The panels wait for the whole map. A streamed place would need them in its squares.
 
+## Where someone is, on a phone
+
+`here()` marks the spot of the person with the phone. With `follow`, the view stays there and turns, so up is where they look. The page reads the device and hands it over, because only a page can ask for permission.
+
+- **iPhones ask twice,** for motion and for location. The question about motion only appears right after a tap, so nothing may be awaited before it.
+- **Only one kind of event knows north.** Android sends `deviceorientationabsolute`. An iPhone has `webkitCompassHeading`, which is for the top of the phone, so add how far the screen is turned.
+- **A compass points to magnetic north.** Add the declination of the place, 3.7° in Oelde.
+- **Work the direction out from "up the screen" and "into the screen" together.** Then it stays the same from a phone that lies flat to one that stands upright.
+- `Permissions-Policy: geolocation=()` blocks the question without a word. It takes `geolocation=(self)`.
+- **The first readings are rough, and an iPhone may report an error before them.** Give up only when no spot has come for a while. Say that someone is outside the map only when the reading is sure enough for that, and come closer once a better one arrives.
+- **The view's height is an average over the hills around.** While it follows someone, it takes the ground at their spot, or the dot slides out of the middle on a slope.
+
 ## Time of day
 
 - **All light comes from one set of values.** `engine/light.ts` holds the colors and sun position for each time, and every shader reads them. Don't write a sun direction or light color into a shader.

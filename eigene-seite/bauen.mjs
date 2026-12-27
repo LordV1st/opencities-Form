@@ -131,9 +131,10 @@ writeFileSync(join(out, "robots.txt"), draft ? "User-agent: *\nDisallow: /\n" : 
 
 // Only files of the page itself may load, which the browser checks. Files named after their content can be kept for good.
 const policy = ["default-src 'self'", "script-src 'self' 'wasm-unsafe-eval'", "style-src 'self'", "img-src 'self' blob: data:", "connect-src 'self' blob: data:", "worker-src 'self' blob:", "object-src 'none'", "base-uri 'self'", "form-action 'self'"].join("; ");
+// The page itself may ask where someone is, once they tap the button for it.
 writeFileSync(join(out, "_headers"), `/*
   Content-Security-Policy: ${policy}
-  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Permissions-Policy: camera=(), microphone=(), geolocation=(self)
   Referrer-Policy: strict-origin-when-cross-origin
   X-Content-Type-Options: nosniff
 ${draft ? "  X-Robots-Tag: noindex\n" : ""}

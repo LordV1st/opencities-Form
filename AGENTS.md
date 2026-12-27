@@ -110,6 +110,7 @@ OpenCities takes no side on which country a place belongs to. The same rule hold
 | `packages/opencities/src/engine/solar.ts`, `solar-*.ts` | Solar panels on roofs and in fields. `solar-shapes.ts` holds how they are mounted and `solar-shaders.ts` how a module looks. Loaded only in places with a `solar.json` |
 | `packages/opencities/src/engine/dots.ts` | The dots over wind turbines and solar plants while someone looks at them |
 | `packages/opencities/src/engine/roof-planes.ts` | How high a roof is over any spot, as `parts.ts` draws it. The builder uses it to lay things on roofs. If you change a roof in one file, change it in the other. `solar.test.mjs` compares them |
+| `packages/opencities/src/engine/here.ts` | The spot of the person with the phone, how sure it is and which way they look. `here()` on the map shows it, and can keep the view there and turn it with them. The page asks the device, as `eigene-seite/seite/ortung.js` does, and the viewer never does |
 | `packages/opencities/src/builder` | Turns open map data into a place |
 | `packages/opencities/src/check.mjs` | The checks |
 | `site/` | opencities.dev (Next.js) |

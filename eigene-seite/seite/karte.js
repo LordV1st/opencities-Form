@@ -3,6 +3,7 @@
 import { mountCity } from "opencities/engine";
 import { SIGHTS } from "./ziele.js";
 import { search } from "./suche.js";
+import { askCompass, canLocate, follow } from "./ortung.js";
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, text = "", set = {}) => Object.assign(document.createElement(tag), { textContent: text }, set);
@@ -15,6 +16,8 @@ const OUTSIDE = ["Lette", "Sünninghausen"];
 // `bauen.mjs` puts the map's id, center and reach here.
 const { id: PLACE, center: CENTER, reach: REACH } = KARTE, WIDE = 111320 * Math.cos((CENTER[0] * Math.PI) / 180);
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches, mouse = matchMedia("(hover: hover) and (pointer: fine)").matches;
+/** Only something that people carry around needs to show where they are. */
+const carried = matchMedia("(pointer: coarse)").matches && canLocate();
 let city = null, me = null, flight = 0, light = 0, bound = null, names = {}, lines = false, buses = false, fields = false, mills = false, plants = false;
 
 // Messages.
@@ -30,8 +33,9 @@ const loading = () => {
   slow = setTimeout(() => say("Oelde wird geladen … Mit langsamem Internet dauert es etwas länger.", { wait: true }), 9000);
 };
 let toasted = 0;
-const toast = (text) => { clearTimeout(toasted); $("toast").textContent = text; toasted = setTimeout(() => { $("toast").textContent = ""; }, 3500); };
-const hint = (text) => { $("hint").textContent = text ?? ""; $("hint").hidden = !text; };
+const toast = (text, long = 3500) => { clearTimeout(toasted); $("toast").textContent = text; toasted = setTimeout(() => { $("toast").textContent = ""; }, long); };
+let hinted = 0;
+const hint = (text, long = 0) => { clearTimeout(hinted); $("hint").textContent = text ?? ""; $("hint").hidden = !text; if (long) hinted = setTimeout(hint, long); };
 const canDraw = () => { try { const gl = document.createElement("canvas").getContext("webgl2"); gl?.getExtension("WEBGL_lose_context")?.loseContext(); return Boolean(gl); } catch { return false; } };
 
 // What stands there.
@@ -61,6 +65,7 @@ const clear = () => { quiet(); $("q").value = ""; city.select(null); city.point(
 // Glides from the current view to another. A drag on the map takes over.
 const HIGH = 40, poseOf = ([lat, lon, facing, distance, rise, lift = HIGH]) => ({ at: [lat, lon], facing, distance, rise, lift });
 const glide = (pose, done) => {
+  letGo();
   const { at: [lat, lon], facing, distance, rise, lift } = pose, turn = ++flight, { cam, lift: high } = city.gaze();
   bound = { turn, pose };
   const from = { lat: cam.at[0], lon: cam.at[1], facing: (-cam.angle * 180) / Math.PI, d: Math.log(cam.distance), rise: cam.rise };
@@ -86,14 +91,81 @@ const introduce = (i) => { const { name, line, link } = SIGHTS[i]; mark(i); info
 const visit = (i) => { clear(); glide(poseOf(SIGHTS[i].camera)); introduce(i); };
 SIGHTS.forEach(({ name, line }, i) => { const b = make("button", name, { disabled: true, onclick: () => visit(i) }); b.append(make("small", line)); b.setAttribute("aria-pressed", "false"); $("sights").append(b); });
 const taken = () => { flight++; hint(); };
+
+// Where the visitor is, on a phone or a tablet. The map stays with them and turns, so that up is where they look.
+/** Null while it is off. `at` stays null until the phone knows where it is, and `follows` says whether the map goes along. */
+let mine = null;
+const STATES = { off: "Standort zeigen", seeks: "Standort wird gesucht. Antippen zum Ausschalten", follows: "Standort ausschalten", free: "Zurück zum Standort" };
+const showMine = () => { const state = !mine ? "off" : !mine.at ? "seeks" : mine.follows ? "follows" : "free"; $("here").dataset.state = state; $("here").setAttribute("aria-label", STATES[state]); };
+/** Tells the map what the phone knows by now. */
+const tell = () => city.here(mine && { at: mine.at, accuracy: mine.accuracy, facing: mine.facing ?? mine.course }, mine?.follows);
+const letGo = () => { if (mine) mine.arrive = null; if (!mine?.follows) return; mine.follows = false; tell(); showMine(); };
+const stopHere = (why) => { if (!mine) return; mine.stop?.(); clearTimeout(mine.wait); mine = null; tell(); hint(); showMine(); if (why) toast(why, 7000); };
+/** Close enough to see the houses around, or as far away as the reading may be off, in meters. */
+const around = (accuracy) => Math.min(2500, Math.max(260, accuracy * 4));
+const goHere = () => {
+  const self = mine, { cam } = city.gaze(), again = self.shown, facing = self.facing ?? self.course ?? (-cam.angle * 180) / Math.PI, distance = again ? Math.min(900, cam.distance) : around(self.accuracy);
+  clear(); mark(-1);
+  const arrive = () => {
+    if (mine !== self) return;
+    Object.assign(self, { follows: true, shown: true, arrive: null, chosen: again ? null : distance });
+    bound = null;
+    tell(); showMine();
+    if (self.facing !== null) return hint("Die Karte dreht sich mit. Verschieben löst sie.", 7000);
+    // The compass may need a moment longer than the first spot.
+    clearTimeout(self.wait);
+    self.wait = setTimeout(() => { if (self.follows) hint(self.facing !== null ? "Die Karte dreht sich mit. Verschieben löst sie." : self.compass ? "Dieses Gerät meldet keine Himmelsrichtung. Die Karte dreht sich nur beim Gehen." : "Ohne Zugriff auf Bewegung und Ausrichtung dreht sich die Karte nur beim Gehen.", 7000); }, 2500);
+  };
+  glide({ at: self.at, facing, distance, rise: again ? cam.rise : 0.9, lift: 4 }, arrive);
+  self.arrive = arrive;
+};
+/** A button that zooms or tilts works on the way to the spot too: the view is there at once, instead of stopping halfway. */
+const hurry = () => { if (mine?.arrive && bound?.turn === flight) { city.setCamera(bound.pose); mine.arrive(); } flight++; };
+/** How far outside the map a spot is, in meters, or below 0 on the map. */
+const beyond = ([lat, lon]) => Math.max(Math.abs(lat - CENTER[0]) * 111320, Math.abs(lon - CENTER[1]) * WIDE) - REACH;
+$("here").onclick = async () => {
+  if (!city) return;
+  if (mine?.at && !mine.follows) return goHere();
+  if (mine) return stopHere();
+  const self = (mine = { at: null, accuracy: 0, facing: null, course: null, compass: true, follows: false, shown: false, stop: null, /** Ends the way to the spot early. */ arrive: null, /** The distance that the page chose, until someone zooms. */ chosen: null, wait: 0 });
+  showMine();
+  hint("Standort wird gesucht …");
+  self.compass = await askCompass();
+  if (mine !== self) return;
+  self.stop = follow({
+    onSpot: ({ at, accuracy, course }) => {
+      const past = beyond(at), first = !self.at;
+      if (past > accuracy) return stopHere("Dieser Standort liegt außerhalb der Karte. Sie reicht etwa sechs Kilometer um die Innenstadt.");
+      // A rough first reading may lie outside although the person doesn't. The next one is better.
+      if (past > 0) { if (first) hint("Der Standort ist noch zu ungenau …"); return; }
+      Object.assign(self, { at, accuracy, course: course ?? self.course });
+      tell(); showMine();
+      if (first) {
+        goHere();
+        setTimeout(() => { if (mine === self && self.accuracy > 400) toast(`Der Standort ist nur auf etwa ${number(self.accuracy / 1000, 1)} km genau. Mehr erlaubt „Genauer Standort“ in den Einstellungen des Geräts.`, 7000); }, 10_000);
+      }
+      // The first reading is often rough. Once a better one comes, the view comes closer, unless someone has zoomed.
+      else if (self.follows && self.chosen && around(accuracy) < self.chosen / 1.5 && Math.abs(city.gaze().goal.distance / self.chosen - 1) < 0.02) { city.zoom(around(accuracy) / self.chosen); self.chosen = around(accuracy); }
+    },
+    onFacing: (facing) => { self.facing = facing; if (self.at) tell(); },
+    onError: (what) => stopHere(what === "denied" ? "Der Browser darf den Standort nicht nutzen. Die Hilfe sagt, wo sich das ändern lässt." : "Der Standort lässt sich gerade nicht bestimmen. Bitte noch einmal versuchen."),
+  });
+};
+$("here").hidden = $("where").hidden = !carried;
+showMine();
+/** Fingers that push or turn the map take it away from the spot. Zooming and tilting don't. */
+const touch = { down: new Set(), most: 0, x: 0, y: 0, angle: 0 };
+$("city").addEventListener("pointerdown", (e) => { if (e.target.tagName !== "CANVAS") return; if (!touch.down.size) Object.assign(touch, { most: 0, x: e.clientX, y: e.clientY, angle: city?.gaze().goal.angle }); touch.down.add(e.pointerId); touch.most = Math.max(touch.most, touch.down.size); });
+$("city").addEventListener("pointermove", (e) => { if (touch.most === 1 && touch.down.has(e.pointerId) && Math.hypot(e.clientX - touch.x, e.clientY - touch.y) > 10) letGo(); });
+for (const name of ["pointerup", "pointercancel"]) $("city").addEventListener(name, (e) => { if (touch.down.delete(e.pointerId) && touch.most > 1 && !touch.down.size && mine?.follows && Math.abs(city.gaze().goal.angle - touch.angle) > 0.35) letGo(); });
 $("city").addEventListener("pointerdown", taken);
 $("city").addEventListener("wheel", taken, { passive: true });
-$("city").addEventListener("keydown", (e) => { if (/^Arrow|^[+=-]$/.test(e.key)) taken(); });
+$("city").addEventListener("keydown", (e) => { if (/^Arrow|^[+=-]$/.test(e.key)) taken(); if (/^Arrow/.test(e.key)) letGo(); });
 
-$("in").onclick = () => { flight++; city?.zoom(0.7); };
-$("out").onclick = () => { flight++; city?.zoom(1.4); };
-$("turn").onclick = () => { flight++; city?.turn(); };
-$("tilt").onclick = () => { flight++; city?.tilt(); };
+$("in").onclick = () => { hurry(); city?.zoom(0.7); };
+$("out").onclick = () => { hurry(); city?.zoom(1.4); };
+$("turn").onclick = () => { flight++; letGo(); city?.turn(); };
+$("tilt").onclick = () => { hurry(); city?.tilt(); };
 const shine = () => { const [, now] = LIGHTS[light], [, next] = LIGHTS[(light + 1) % LIGHTS.length]; $("light").querySelector("span").textContent = now; $("light").setAttribute("aria-label", `Licht: ${now}. Umschalten auf ${next}`); };
 $("light").onclick = () => { if (!city) return; light = (light + 1) % LIGHTS.length; city.time(LIGHTS[light][0]); shine(); };
 shine();
@@ -273,16 +345,19 @@ $("help").onclick = (e) => { if (e.target === $("help")) $("help").close(); };
 const roaming = (on) => {
   for (const id of ["walk", "away", "pad", "moves", "ways"]) $(id).hidden = !on;
   for (const id of ["sights", "go", "in", "out", "turn", "tilt", "find", "share"]) $(id).hidden = on;
+  $("here").hidden = on || !carried;
   document.body.classList.toggle("roams", on);
   quiet();
   showLayers();
   leaveCrops(); dimMills(); dimPlants();
 };
 $("go").onclick = async () => {
+  stopHere();
   // Whoever is still on the way to a sight starts there, not halfway.
   if (bound?.turn === flight) city.setCamera(bound.pose);
   flight++;
-  $("go").disabled = true;
+  // Neither works while the street loads, or the map would pull away someone who is about to walk.
+  $("go").disabled = $("here").disabled = true;
   hint(); clear();
   say("Die Straße wird geladen …", { wait: true });
   try {
@@ -295,11 +370,10 @@ $("go").onclick = async () => {
     me.watch((now) => { $("hover").setAttribute("aria-pressed", now.hovering); $("down").hidden = !now.high; });
     roaming(true);
     say();
-    hint(mouse ? "Mit den Pfeiltasten gehen, mit der Maus ziehen zum Umsehen, Leertaste zum Springen" : "Links steuern, rechts ziehen zum Umsehen");
-    setTimeout(hint, 9000);
+    hint(mouse ? "Mit den Pfeiltasten gehen, mit der Maus ziehen zum Umsehen, Leertaste zum Springen" : "Links steuern, rechts ziehen zum Umsehen", 9000);
     if (mouse) $("walk").focus({ preventScroll: true });
   } catch (error) { console.error(error); say("Hier hat das Loslaufen nicht geklappt. Bitte an einer anderen Stelle versuchen."); setTimeout(() => say(), 3500); }
-  $("go").disabled = false;
+  $("go").disabled = $("here").disabled = false;
 };
 const leave = () => { me = null; city.leave(); roaming(false); mark(-1); hint(); };
 $("away").onclick = leave;

@@ -22,6 +22,7 @@
   <symbol id="i-field" viewBox="0 0 24 24"><path d="M12 21V8M12 8c-2-1.4-2-3.6 0-5.4 2 1.8 2 4 0 5.4zM12 13c-3.2.2-4.8-1.4-4.8-4.4C10.300 8.700 12 10.200 12 13zM12 13c3.200.2 4.8-1.400 4.8-4.400C13.700 8.700 12 10.200 12 13zM12 18.200c-3.200.2-4.800-1.400-4.800-4.400 3.100.1 4.8 1.600 4.8 4.400zM12 18.200c3.200.2 4.8-1.400 4.8-4.400-3.100.1-4.800 1.600-4.800 4.400z"/></symbol>
   <symbol id="i-wind" viewBox="0 0 24 24"><path d="M12 10.5V21M9.5 21h5"/><circle cx="12" cy="9" r="1.3"/><path d="M12 7.7V1.8M13.1 9.7l5.2 3M10.9 9.7l-5.2 3"/></symbol>
   <symbol id="i-sun" viewBox="0 0 24 24"><path d="M6.500 11h11l3 9h-17zM5 15.500h14M12 11v9"/><path d="M12 2v1.500M7.200 3.900l.9 1.200M16.800 3.900l-.9 1.200M9.500 7.800a2.500 2.500 0 0 1 5 0"/></symbol>
+  <symbol id="i-here" viewBox="0 0 24 24"><path d="M20.5 3.5L3.500 10.600l7.200 2.700 2.700 7.200z"/></symbol>
   <symbol id="i-find" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5.5 5.5"/></symbol>
 </defs></svg>
 
@@ -45,6 +46,7 @@
     <button id="turn"><svg><use href="#i-turn"/></svg>Drehen</button>
     <button id="tilt"><svg><use href="#i-tilt"/></svg>Neigen</button>
     <button id="light"><svg><use href="#i-light"/></svg><span>Tag</span></button>
+    <button id="here" hidden><svg><use href="#i-here"/></svg>Standort</button>
   </div>
 
   <div id="layers" role="group" aria-label="Auf der Karte zeigen">
@@ -91,6 +93,9 @@
       <section class="mouse"><h3>Mit Maus und Tastatur</h3>
         <dl><dt>Ziehen</dt><dd>Karte verschieben</dd><dt>Mausrad</dt><dd>Näher heran, weiter weg</dd><dt>Rechte Taste und ziehen</dt><dd>Drehen und neigen</dd><dt>Pfeiltasten, + und −</dt><dd>Verschieben und zoomen, mit Umschalt drehen und neigen</dd></dl></section>
     </div>
+    <section id="where" hidden><h3>Eigener Standort</h3>
+    <p>„Standort“ zeigt, wo man gerade ist, als blauen Punkt. Die Karte dreht sich mit dem Gerät: Oben liegt, was vor einem liegt. Der helle Kreis zeigt, wie genau die Ortung ist. Wer die Karte verschiebt oder dreht, löst sie vom Punkt. Ein Tipp auf „Standort“ holt sie zurück, ein weiterer schaltet die Ortung aus.</p>
+    <p>Der Browser fragt vorher um Erlaubnis. Wurde sie einmal abgelehnt, lässt sie sich in den Einstellungen des Browsers für diese Seite ändern, und die Ortungsdienste des Geräts müssen an sein. Zeigt die Karte in die falsche Richtung, hilft es, das Handy in der Luft eine liegende Acht beschreiben zu lassen. Metall, Autos und Hüllen mit Magnet stören den Kompass.</p></section>
     <h3>Loslaufen</h3>
     <p>„Hier loslaufen“ führt mitten in die Karte. Auf dem Handy steuert der Kreis links, am Computer gehen die Pfeiltasten. Zum Umsehen ziehen. Danach lässt sich auch Auto fahren oder mit Besen und Ballons fliegen.</p>
     <h3>Busse</h3>
