@@ -9,10 +9,21 @@ import { stadtkirche } from "./oelde-stadtkirche.mjs";
 import { vornholz } from "./oelde-vornholz.mjs";
 import * as bahnhofstrasse from "./oelde-bahnhofstrasse.mjs";
 import * as geiststrasse from "./oelde-geiststrasse.mjs";
+import * as geiststrasseSued from "./oelde-geiststrasse-sued.mjs";
+import * as geiststrasseAussen from "./oelde-geiststrasse-aussen.mjs";
+import * as langestrasseSued from "./oelde-langestrasse-sued.mjs";
+import * as estinghauserhof from "./oelde-estinghauserhof.mjs";
+import * as ruggestrasse from "./oelde-ruggestrasse.mjs";
+import * as eickhoff from "./oelde-eickhoff.mjs";
+import * as ennigerloher from "./oelde-ennigerloher.mjs";
+import * as nordstadt from "./oelde-nordstadt.mjs";
+import * as warendorfer from "./oelde-warendorfer.mjs";
+import * as daudenstrasse from "./oelde-stromberg-daudenstrasse.mjs";
+import * as burg from "./oelde-stromberg-burg.mjs";
 import * as langestrasse from "./oelde-langestrasse.mjs";
 import * as markt from "./oelde-markt.mjs";
 
-const OUT = "places/de/oelde/buildings", ALL = { stadtkirche, alte_post, st_joseph, vornholz, bahnhof: () => [bahnhof(), wartehaus()], ...markt, ...bahnhofstrasse, ...geiststrasse, ...langestrasse }, only = process.argv.slice(2);
+const OUT = "places/de/oelde/buildings", ALL = { stadtkirche, alte_post, st_joseph, vornholz, bahnhof: () => [bahnhof(), wartehaus()], ...markt, ...bahnhofstrasse, ...geiststrasse, ...geiststrasseSued, ...langestrasse, ...geiststrasseAussen, ...langestrasseSued, ...estinghauserhof, ...ruggestrasse, ...eickhoff, ...ennigerloher, ...nordstadt, ...warendorfer, ...daudenstrasse, ...burg }, only = process.argv.slice(2);
 for (const name of only) if (!ALL[name]) throw new Error(`"${name}" is not one of ${Object.keys(ALL).join(", ")}`);
 mkdirSync(OUT, { recursive: true });
 for (const [name, draw] of Object.entries(ALL)) {
