@@ -74,6 +74,7 @@ const USED = {
   "DGM1": ["Geobasis NRW, Digitales Geländemodell (DGM1), über Mapterhorn", "Geländehöhen"],
   "LoD2": ["Geobasis NRW, 3D-Gebäudemodelle (LoD2)", "Gebäudehöhen und Dachformen, vereinfacht und nach dem Luftbild gefärbt"],
   "nDOM50": ["Geobasis NRW, 3D-Messdaten und Oberflächenmodell (nDOM50)", "Standorte und Höhen der Bäume"],
+  "3D-Mesh": ["Geobasis NRW, 3D-Mesh, Flüge im Mai und Juni 2024", "Farben der Hauswände und Boden der Innenstadt, nachbearbeitet"],
   "Orthophotos": ["Geobasis NRW, Digitale Orthophotos, Flug im März 2026", "Luftbild am Boden, zugeschnitten und nachbearbeitet"],
   "ALKIS": ["Geobasis NRW, Liegenschaftskataster (ALKIS)", "Wege im Luftbild"],
   "DELFI": ["DELFI e. V., Fahrpläne über gtfs.de", "Buslinien, Haltestellen und Zeiten, auf Oelde zugeschnitten"],

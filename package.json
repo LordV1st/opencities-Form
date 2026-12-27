@@ -16,6 +16,7 @@
     "landmark": "node packages/opencities/bin/opencities.mjs landmark",
     "border": "node packages/opencities/bin/opencities.mjs border",
     "ground": "node packages/opencities/bin/opencities.mjs ground",
+    "walls": "node packages/opencities/bin/opencities.mjs walls",
     "elevation": "node packages/opencities/bin/opencities.mjs elevation",
     "neighbors": "node site/scripts/check-neighbors.mjs",
     "tiles": "node site/scripts/tiles.mjs",

@@ -52,14 +52,24 @@ export function st_joseph() {
   for (const [a, c, y] of [[BACK, T + 0.45, 11.7], [T + 0.45, -5.3, 10.75]]) block(a, c, MID - y - 0.12, MID - y + 0.04, RIDGE - y * FALL - 0.14, RIDGE - y * FALL + 0.02, DARK);
   block(T + 0.45, -5.3, MID + 10.71, MID + 10.87, RIDGE - 10.75 * FALL - 0.14, RIDGE - 10.75 * FALL + 0.02, DARK);
   const slits = (f, us, w, z0, z1) => { for (const u of us) { f.arch(u, w + 0.24, z0 - 0.1, z1 - w / 2, z1 + 0.12, 0.05, GREEN, { n: 5 }); f.arch(u, w, z0, z1 - w / 2, z1, 0.08, GLASS, { n: 5 }); f.cap(u - w / 2 - 0.2, u + w / 2 + 0.2, z0 - 0.25, z0 - 0.08, 0.14, GREEN); for (let z = z0 + 0.7; z < z1 - 0.4; z += 0.7) f.box(u - w / 2, u + w / 2, z, z + 0.03, 0.1, "#5d646a"); } };
-  const south = wall([T, S], [-4.8, S]), north = wall([-4.8, N], [T, N]), places = Array.from({ length: 7 }, (_, i) => 1.9 + i * 3.2);
-  for (const f of [south, north]) { f.box(0, f.long, 0, 0.4, 0.06, GREEN); slits(f, places, 0.8, 3.6, 8.1); }
+  /** Four windows on each side stand high in the wall, each in a deep pale frame with a sloping sill. */
+  const WINDOWS = [-25.35, -19.8, -14.2, -8.6], south = wall([T, S], [-4.8, S]), north = wall([-4.8, N], [T, N]);
+  const tall = (f, u, w, z0, z1) => {
+    f.arch(u, w + 0.5, z0 - 0.05, z1 - w / 2, z1 + 0.25, 0.05, PALE, { n: 8 }); f.arch(u, w, z0 + 0.12, z1 - w / 2, z1, 0.08, GLASS, { n: 8 }); f.cap(u - w / 2 - 0.25, u + w / 2 + 0.25, z0 - 0.2, z0 + 0.14, 0.2, PALE);
+    f.box(u - 0.025, u + 0.025, z0 + 0.12, z1 - 0.08, 0.1, "#5d646a"); for (let z = z0 + 0.6; z < z1 - 0.3; z += 0.5) f.box(u - w / 2, u + w / 2, z, z + 0.03, 0.1, "#5d646a");
+  };
+  for (const f of [south, north]) f.box(0, f.long, 0, 0.4, 0.06, GREEN);
+  for (const x of WINDOWS) { tall(south, x - T, 1, 5.5, 8.95); tall(north, -4.8 - x, 1, 5.5, 8.95); }
   // Way in from the square
   {
-    const f = wall([BACK, P], [T, P]), m = f.long / 2;
-    f.box(0, f.long, 0, 0.4, 0.06, GREEN); f.box(m - 1.75, m + 1.75, 0, 3.35, 0.12, GREEN); f.box(m - 1.45, m + 1.45, 0.12, 3.05, 0.15, DOOR);
-    for (const x of [-1.08, -0.36, 0.36, 1.08]) f.box(m + x - 0.28, m + x + 0.28, 0.5, 2.8, 0.18, x * x > 0.5 ? "#6d4a36" : GLASS); f.box(m - 0.03, m + 0.03, 0.12, 3.05, 0.2, "#3c281d"); f.box(m - 1.9, m + 1.9, 0, 0.12, 1.3, "#8f8f88");
-    slits(f, [m], 0.7, 5.2, 7.6);
+    const f = wall([BACK, P], [T, P]), m = -30.95 - BACK;
+    f.box(0, f.long, 0, 0.4, 0.06, GREEN);
+    // The doors stand in a wide opening under a flat arch, with red brown wood above them
+    f.arch(m, 3.3, 0, 4.35, 5.05, 0.07, PALE, { n: 10 }); f.arch(m, 2.5, 0.3, 4.2, 4.72, 0.1, "#6b4238", { n: 10 });
+    for (const s of [-1, 1]) { const u = m + s * 0.61; f.box(u - 0.58, u + 0.58, 0.32, 2.75, 0.14, DOOR); f.box(u - 0.36, u + 0.36, 1.15, 2.5, 0.17, GLASS); }
+    f.box(m - 1.25, m + 1.25, 2.78, 2.92, 0.17, "#3c281d"); for (const x of [-0.63, 0, 0.63]) f.box(m + x - 0.03, m + x + 0.03, 2.92, 4.5, 0.14, "#4a2e26");
+    f.box(m - 2, m + 2, 0, 0.3, 0.9, "#8f8f88"); f.box(m - 2.2, m + 2.2, 0, 0.15, 1.4, "#8f8f88");
+    slits(f, [-32.5 - BACK, -30.3 - BACK], 0.34, 5.6, 6.45);
     const w = wall([BACK, MID - H], [BACK, P]); w.box(0, w.long, 0, 0.4, 0.06, GREEN); w.box(2.2, 3.0, 6.3, 7.4, 0.08, GREEN); w.box(2.32, 2.88, 6.42, 7.28, 0.11, GLASS);
   }
 
@@ -103,12 +113,22 @@ export function st_joseph() {
   block(TX0, TX1, -TY, TY, te - 0.02, TT - 0.05, BRICK, { roof: "gable", rise: TT - 0.05 - te, roofColor: TILE });
   block(TM - reach, TM + reach, -TY + 0.05, TY - 0.05, TT - reach * TF - 0.12, TT, BRICK, { roof: "gable", rise: reach * TF, roofColor: TILE });
   for (const f of [wall([TX0, -TY], [TX1, -TY]), wall([TX1, TY], [TX0, TY])]) { const m = f.long / 2; f.box(0, f.long, 0, 0.4, 0.06, GREEN); for (const s of [-1, 1]) f.bar(m + s * reach, TT - reach * TF - 0.05, m, TT - 0.01, 0.16, 0.3, DARK, { step: 0.2 }); }
-  slits(wall([TX1, TY], [TX0, TY]), [2.1, 4.15], 0.8, 3.6, 9);
+  // Five windows side by side in one pale frame, high in both gables
+  for (const [f, m] of [[wall([TX0, -TY], [TX1, -TY]), -1.55 - TX0], [wall([TX1, TY], [TX0, TY]), TX1 + 1.55]]) {
+    f.box(m - 2.15, m + 2.15, 9.45, 11.7, 0.06, PALE); f.cap(m - 2.25, m + 2.25, 9.3, 9.5, 0.16, PALE);
+    for (let i = -2; i <= 2; i++) { const u = m + i * 0.82; f.box(u - 0.29, u + 0.29, 9.85, 11.35, 0.09, GLASS); f.box(u - 0.29, u + 0.29, 10.58, 10.62, 0.11, "#5d646a"); }
+  }
   block(-3.65, -2.75, -6.05, -5.15, 12, 15.1, BRICK); block(-3.72, -2.68, -6.12, -5.08, 14.85, 15, GREEN);
 
   // Round choir under half a cone
   add(ring(1.55, MID, 6.2, 32), 0, 11.95, BRICK); add(ring(1.55, MID, 6.25, 32), 0, 0.4, GREEN); add(ring(1.55, MID, 6.27, 32), 11.6, 11.9, GREEN);
   add(ring(1.55, MID, 6.72, 32), 11.7, 11.86, DARK); add(ring(1.55, MID, 6.64, 32), 11.78, RIDGE - 0.01, DARK, { roof: "pointed", rise: 4.13, roofColor: TILE });
+
+  // Small round windows in pairs, under the choir's roof
+  for (const a of [-37, -27, 27, 37].map((d) => (d * PI) / 180)) {
+    const spot = [1.55 + 6.2 * cos(a), MID + 6.2 * sin(a)], along = [-sin(a), cos(a)], f = wall([spot[0] - along[0], spot[1] - along[1]], [spot[0] + along[0], spot[1] + along[1]]);
+    f.arch(1, 0.84, 8, 9.75, 10.2, 0.06, PALE, { n: 6 }); f.arch(1, 0.56, 8.15, 9.75, 10.05, 0.09, GLASS, { n: 6 }); f.cap(0.52, 1.48, 7.75, 8.12, 0.16, PALE);
+  }
 
   // The first part of the parish wing
   {
@@ -123,8 +143,8 @@ export function st_joseph() {
 
   return {
     id: "w115432776", name: "St. Joseph",
-    shapeSources: ["https://www.katholischinoelde.de/st-joseph", "https://www.openstreetmap.org/way/115432776", MODEL, "https://www.wms.nrw.de/geobasis/wms_nw_dop?SERVICE=WMS&REQUEST=GetCapabilities"],
-    notes: "No published height was found, so none is given as a fact. All roofs are measured in the state's 0.5 m surface model and photo from the air (Geobasis NRW). The front and the tower follow the photo on the parish's page, and the cross (28.9 m) is estimated from it. No free photo shows the long sides and the choir, so their windows and the side door are estimated.",
+    shapeSources: ["https://www.katholischinoelde.de/st-joseph", "https://www.openstreetmap.org/way/115432776", MODEL, "https://www.wms.nrw.de/geobasis/wms_nw_dop?SERVICE=WMS&REQUEST=GetCapabilities", "https://www.gis.nrw.de/geobasis/3D_mesh/SceneServer"],
+    notes: "No published height was found, so none is given as a fact. All roofs are measured in the state's 0.5 m surface model and photo from the air (Geobasis NRW). The front and the tower follow the photo on the parish's page, and the cross (28.9 m) is estimated from it. The windows of the long side, the south gable and the choir, and the side door, are placed after the state's 3D mesh of June 2024 (Geobasis NRW). Trees hide the north side there, so it repeats the south side. The doors themselves are estimated.",
     sections: b.out,
   };
 }
