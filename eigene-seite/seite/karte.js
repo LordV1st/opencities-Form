@@ -250,7 +250,7 @@ MEHR.body = () => {
   add("Hilfe", "Bedienung, Standort und Genauigkeit", () => $("help").showModal()).id = "ask";
   add("Ansicht teilen", "Ein Link zu genau diesem Blick", share).id = "share";
   for (const [name, line, href] of [["Quellen", "Woher die Daten kommen", "./quellen"], ["Impressum", "Wer die Seite betreibt", "./impressum"], ["Datenschutz", "Ohne Cookies, ohne Anmeldung", "./datenschutz"]]) { const a = make("a", name, { href }); a.append(make("small", line)); box.append(a); }
-  const made = make("p", "Die Karte ist gebaut mit ", { className: "note" });
+  const made = make("p", "Ein privates Projekt, kein Angebot der Stadt Oelde. Die Karte ist gebaut mit ", { className: "note" });
   made.append(make("a", "OpenCities", { href: "https://opencities.dev", target: "_blank", rel: "noopener" }), ".");
   return [box, made];
 };

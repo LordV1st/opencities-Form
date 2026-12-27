@@ -32,6 +32,8 @@ mkdirSync(to, { recursive: true });
 // The map. The page names nobody who worked on it, because the operator's name belongs in the imprint alone.
 for (const name of readdirSync(from)) if (!/^(about|preview.*|place\.json|edits.*\.json)$/.test(name)) cpSync(join(from, name), join(to, name), { recursive: true });
 const { maintainers: _, ...own } = place;
+// What is left out isn't credited either.
+if (without.includes("a2")) own.sources = own.sources.filter((s) => !s.name.includes("Autobahn GmbH"));
 writeFileSync(join(to, "place.json"), JSON.stringify(own));
 const edits = json(join(from, "edits.json"));
 // A home that has no name but its address is only "Haus" on the page, as the privacy notice says.
@@ -118,7 +120,7 @@ const USED = {
   "DELFI": ["DELFI e. V., Fahrpläne über gtfs.de", "Buslinien, Haltestellen und Zeiten sowie die Zeiten der Züge, auf Oelde zugeschnitten"],
 };
 const LICENSES = { "ODbL-1.0": link("https://opendatacommons.org/licenses/odbl/1-0/", "ODbL 1.0"), "Datenlizenz Deutschland Namensnennung 2.0": link("https://www.govdata.de/dl-de/by-2-0", "Datenlizenz Deutschland Namensnennung 2.0"), "Datenlizenz Deutschland Zero 2.0": link("https://www.govdata.de/dl-de/zero-2-0", "Datenlizenz Deutschland Zero 2.0"), "CC-BY-4.0": link("https://creativecommons.org/licenses/by/4.0/deed.de", "CC BY 4.0"), "GeoNutzV": link("https://www.gesetze-im-internet.de/geonutzv/", "GeoNutzV, laut Eintrag in der Mobilithek"), "Various open licenses": "verschiedene offene Lizenzen" };
-const sources = place.sources.filter((s) => !without.includes("a2") || !s.name.includes("Autobahn GmbH")).map((s) => {
+const sources = own.sources.map((s) => {
   const [, text] = Object.entries(USED).find(([key]) => s.name.includes(key)) ?? fail(`Describe this source in USED: ${s.name}`);
   return `<li>${link(s.url, text[0])}: ${text[1]}. Lizenz: ${LICENSES[s.license] ?? fail(`Describe this license in LICENSES: ${s.license}`)}</li>`;
 });
@@ -150,7 +152,7 @@ const fill = {
 };
 const url = who.adresse?.replace(/\/+$/, ""), picture = join(here, "bilder/vorschau.jpg");
 fill.TEILEN = [
-  `<meta property="og:title" content="Oelde erkunden">`, `<meta property="og:description" content="Unsere Stadt als 3D-Karte, von oben und zu Fuß.">`, `<meta property="og:type" content="website">`, `<meta property="og:locale" content="de_DE">`,
+  `<meta property="og:title" content="Oelde erkunden">`, `<meta property="og:description" content="Oelde als 3D-Karte, von oben und zu Fuß.">`, `<meta property="og:type" content="website">`, `<meta property="og:locale" content="de_DE">`,
   ...(url ? [`<meta property="og:url" content="${safe(url)}/">`, `<meta property="og:image" content="${safe(url)}/teilen.jpg">`, `<meta name="twitter:card" content="summary_large_image">`, `<link rel="canonical" href="${safe(url)}/">`] : []),
   ...imports.filter((i) => i.kind === "import-statement").map((i) => `<link rel="modulepreload" href="./${short(i.path)}">`),
 ].join("\n");

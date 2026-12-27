@@ -9,7 +9,10 @@ import { $, badge, make, number } from "./bau.js";
 /** The same widths as in karte.css. */
 export const wide = matchMedia("(min-width:900px),(orientation:landscape) and (max-height:520px) and (min-width:560px)");
 /** The open page is the last one, and the way back leads through the others. On a phone they may wait out of sight. */
-let stack = [], out = false, home = null, /** The page that is on the screen. */ drawn = null, tell = () => {};
+let stack = [], out = false, home = null, /** The page that is on the screen. */ drawn = null, tell = () => {}, /** Where the × was until a moment ago. */ was = null;
+
+/** On a phone the sheet grows upward when its live data arrives, and the × goes along. Whoever was just about to tap it, within this many milliseconds, still means the ×. */
+const LATE = 700;
 
 const put = (el, ...parts) => { const next = el.cloneNode(); next.append(...parts); if (next.innerHTML !== el.innerHTML) el.replaceChildren(...next.childNodes); };
 const draw = (focus) => {
@@ -24,12 +27,13 @@ const draw = (focus) => {
     // Beside the map the first list always stays, so there is nothing to close.
     $("close").hidden = wide.matches && stack.length === 1;
     // What stays the same is left alone, so that nobody hears it twice or loses their place in it, and what they unfolded stays open.
-    const same = drawn === page, open = same && $("page").querySelector("details")?.open;
+    const same = drawn === page, open = same && $("page").querySelector("details")?.open, shut = drawn?.id === page.id && $("close").getBoundingClientRect();
     drawn = page;
     put($("title"), ...(page.theme ? [badge(page.theme)] : []), page.title);
     const parts = page.body();
     if (open) for (const part of parts) if (part.tagName === "DETAILS") part.open = true;
     if (same) put($("page"), ...parts); else $("page").replaceChildren(...parts);
+    if (shut.width && shut.top - $("close").getBoundingClientRect().top > 8) was = { ...shut.toJSON(), until: performance.now() + LATE };
     $("page").scrollTop = page.scroll ?? 0;
     if (focus && seen) $("title").focus({ preventScroll: true });
   }
@@ -64,6 +68,10 @@ export const sheet = {
 
 $("back").onclick = () => sheet.back();
 $("close").onclick = () => sheet.close();
+$("sheet").addEventListener("click", (e) => {
+  if (!was || e.timeStamp > was.until || e.clientX < was.left || e.clientX > was.right || e.clientY < was.top || e.clientY > was.bottom) return;
+  was = null; e.stopPropagation(); e.preventDefault(); sheet.close();
+}, true);
 $("sheet").addEventListener("keydown", (e) => { if (e.key !== "Escape") return; if (stack.length > 1) sheet.back(); else sheet.close(); });
 wide.addEventListener("change", () => { if (wide.matches) { if (!stack.length) stack = [home]; } else if (stack.length === 1 && stack[0] === home) { stack = []; out = false; } else out = stack.length > 0; draw(); });
 // A finger that pulls the top of the sheet down puts it away.
