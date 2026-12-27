@@ -1,6 +1,7 @@
 // Builds Oelde's own page as a folder of plain files, and as a zip for Cloudflare Pages. See README.md.
 //   node eigene-seite/bauen.mjs            a draft, with gaps marked where the operator's details are missing
 //   node eigene-seite/bauen.mjs --fertig   for the public page. It stops when a detail is missing
+//   node eigene-seite/bauen.mjs --probe    a draft with the test scenes in szenen.json, which the public page never gets
 // Run `npm run prepare-data -w site` first, whenever something in places/de/oelde changed.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -10,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import sharp from "sharp";
 
-const here = dirname(fileURLToPath(import.meta.url)), root = join(here, ".."), made = join(root, ".cache/eigene-seite"), out = join(made, "oelde"), final = process.argv.includes("--fertig");
+const here = dirname(fileURLToPath(import.meta.url)), root = join(here, ".."), made = join(root, ".cache/eigene-seite"), out = join(made, "oelde"), final = process.argv.includes("--fertig"), trial = process.argv.includes("--probe");
 const PLACE = "places/de/oelde", from = join(root, "site/public", PLACE), to = join(out, PLACE), source = join(root, PLACE);
 const read = (f) => readFileSync(f, "utf8"), json = (f) => JSON.parse(read(f)), page = (name) => read(join(here, "seite", name));
 const safe = (text) => String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -26,8 +27,21 @@ mkdirSync(to, { recursive: true });
 for (const name of readdirSync(from)) if (!/^(about|preview.*|place\.json|edits.*\.json)$/.test(name)) cpSync(join(from, name), join(to, name), { recursive: true });
 const { maintainers: _, ...own } = place;
 writeFileSync(join(to, "place.json"), JSON.stringify(own));
+
+// The scenes that people can dive into. Their files are too large for git and lie in .cache/szenen. Each becomes a tag on
+// the map, which is how the viewer shows a business, and an entry in the list.
+if (trial && final) fail("Test scenes are not for the public page. Use --probe or --fertig.");
+const scenes = json(join(here, "szenen.json")).filter((s) => trial || !s.sample).map((s) => {
+  const lies = join(root, ".cache/szenen", s.files);
+  if (!existsSync(join(lies, "szene-lod.bin"))) fail(`The scene ${s.files} is missing. Unpack it into .cache/szenen.`);
+  const files = readdirSync(lies).sort(), hash = createHash("sha256"), bytes = files.reduce((n, f) => { const data = readFileSync(join(lies, f)); hash.update(f).update(data); return n + data.length; }, 0);
+  const folder = `szenen/${s.slug}-${hash.digest("hex").slice(0, 8)}`;
+  cpSync(lies, join(out, folder), { recursive: true });
+  return { ...s, folder: `./${folder}`, size: Math.round(bytes / 1e6) };
+});
+const tags = scenes.map((s) => ({ id: s.slug, name: `${s.name} betreten`, category: "attraction", at: s.at, website: "", source: "", checked: "" }));
 const edits = json(join(from, "edits.json"));
-for (const name of ["edits.json", "edits-light.json"]) { const e = json(join(from, name)); for (const b of [...Object.values(e.buildings), ...e.businesses]) delete b.by; writeFileSync(join(to, name), JSON.stringify(e)); }
+for (const name of ["edits.json", "edits-light.json"]) { const e = json(join(from, name)); e.businesses.push(...tags); for (const b of [...Object.values(e.buildings), ...e.businesses]) delete b.by; writeFileSync(join(to, name), JSON.stringify(e)); }
 cpSync(join(here, "figur"), join(out, "figur"), { recursive: true });
 mkdirSync(join(out, "drive"));
 cpSync(join(root, "site/public/drive/car.bin"), join(out, "drive/car.bin"));
@@ -43,7 +57,10 @@ const names = Object.fromEntries([...new Set([...Object.keys(edits.buildings), .
 const { metafile } = await build({
   entryPoints: { karte: join(here, "seite/karte.js") }, bundle: true, splitting: true, minify: true, format: "esm", target: "es2022", metafile: true, logLevel: "warning",
   outdir: out, entryNames: "app/[name]-[hash]", chunkNames: "app/[name]-[hash]", absWorkingDir: root,
-  plugins: [{ name: "oelde", setup(b) { b.onResolve({ filter: /^oelde:namen$/ }, (a) => ({ path: a.path, namespace: "oelde" })); b.onLoad({ filter: /.*/, namespace: "oelde" }, () => ({ contents: JSON.stringify(names), loader: "json" })); } }],
+  plugins: [{ name: "oelde", setup(b) { 
+    b.onResolve({ filter: /^oelde:/ }, (a) => (a.path === "oelde:szene" && scenes.length ? { path: join(here, "seite/szene.js") } : { path: a.path, namespace: "oelde" }));
+    b.onLoad({ filter: /.*/, namespace: "oelde" }, (a) => ({ contents: JSON.stringify({ "oelde:namen": names, "oelde:szenen": scenes.map(({ source: _, files: __, ...s }) => s) }[a.path] ?? null), loader: "json" }));
+  } }],
 });
 const outputs = Object.entries(metafile.outputs), short = (f) => relative(out, join(root, f)), [entry, { imports }] = outputs.find(([, o]) => o.entryPoint?.endsWith("karte.js"));
 const styled = (name) => { const text = page(`${name}.css`), file = `app/${name}-${createHash("sha256").update(text).digest("hex").slice(0, 8)}.css`; writeFileSync(join(out, file), text); return file; };
@@ -82,6 +99,8 @@ const sources = place.sources.map((s) => {
   const [, text] = Object.entries(USED).find(([key]) => s.name.includes(key)) ?? fail(`Describe this source in USED: ${s.name}`);
   return `<li>${link(s.url, text[0])}: ${text[1]}. Lizenz: ${LICENSES[s.license] ?? fail(`Describe this license in LICENSES: ${s.license}`)}</li>`;
 });
+const APACHE = "https://www.apache.org/licenses/LICENSE-2.0";
+sources.push(...scenes.map((s) => `<li>${link(s.source.url, s.source.name)}: 3D-Szene „${safe(s.name)}“${s.sample ? " (Testszene, nicht aus Oelde)" : ""}, verändert: ${safe(s.source.changes)}. Lizenz: ${s.source.license === "Apache-2.0" ? link(APACHE, "Apache 2.0") : fail(`Describe this license: ${s.source.license}`)}</li>`));
 const siteOf = (url) => { const u = new URL(url), host = u.hostname.replace(/^www\./, ""); return host === "commons.wikimedia.org" ? decodeURIComponent(u.pathname.split("File:")[1] ?? u.pathname).replaceAll("_", " ").replace(/\.\w+$/, "") + " (Wikimedia Commons)" : host.endsWith("nrw.de") && /wms|wcs|opengeodata/.test(host) ? "Geobasis NRW" : host; };
 const buildings = Object.values(edits.buildings).filter((b) => b.shapeSources?.length).sort((a, b) => a.name.localeCompare(b.name, "de")).map((b) => {
   const seen = new Set(), links = b.shapeSources.filter((u) => !/openstreetmap\.org/.test(u)).flatMap((u) => { const text = siteOf(u); return seen.has(text) ? [] : (seen.add(text), [link(u, text)]); });
@@ -128,7 +147,7 @@ writeFileSync(join(out, "_headers"), `/*
   Referrer-Policy: strict-origin-when-cross-origin
   X-Content-Type-Options: nosniff
 ${draft ? "  X-Robots-Tag: noindex\n" : ""}
-${["/app/*", `/${PLACE}/squares/*`, `/${PLACE}/ground/*`].map((p) => `${p}\n  Cache-Control: public, max-age=31536000, immutable\n`).join("\n")}`);
+${["/app/*", "/szenen/*", `/${PLACE}/squares/*`, `/${PLACE}/ground/*`].map((p) => `${p}\n  Cache-Control: public, max-age=31536000, immutable\n`).join("\n")}`);
 
 // Cloudflare Pages takes 25 MiB a file, and 1,000 files when someone drops a zip on its page.
 const all = [], walk = (folder) => { for (const e of readdirSync(folder, { withFileTypes: true })) { const f = join(folder, e.name); if (e.isDirectory()) walk(f); else all.push([relative(out, f), statSync(f).size]); } };

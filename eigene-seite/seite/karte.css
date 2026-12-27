@@ -16,7 +16,9 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 
 #stage{flex:1;display:flex;flex-direction:column}
 #view{position:relative;flex:1;overflow:hidden}
-#city,#walk{position:absolute;inset:0}
+#city,#walk,#scene{position:absolute;inset:0}
+#scene{z-index:1}
+#scene canvas{display:block;width:100%;height:100%}
 #walk{z-index:1;touch-action:none;cursor:grab}
 /* The card of a stop: narrow enough to leave the buttons beside it free, with line numbers that a finger hits. */
 #city [role=dialog]{width:248px!important}
@@ -49,6 +51,7 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 #info p{margin:3px 0 0;font-size:15px}
 #info p:empty{display:none}
 #info button{position:absolute;right:2px;top:2px;background:none;color:var(--ink);font-size:24px;padding:0}
+#info #dive{position:static;margin-top:10px;background:var(--gold);color:var(--ink);font-size:16px;padding:0 20px}
 #hint{justify-self:center;margin:0 10px;padding:9px 14px;border-radius:22px;background:#2a1310d9;font-size:15px;text-align:center;pointer-events:none}
 #credit{margin:0;padding:4px 10px;background:#4a1610;font-size:12px;line-height:1.45}
 #credit a{text-underline-offset:2px}
@@ -66,6 +69,19 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 #moves button{min-height:56px}
 #moves button[aria-pressed=true]{background:var(--gold)}
 .roams #hint{margin-bottom:146px}
+#swing{position:absolute;z-index:3;right:calc(14px + env(safe-area-inset-right));bottom:18px;min-height:56px}
+#tempo{position:absolute;z-index:3;right:calc(10px + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top));margin:0;padding:5px 10px;border-radius:8px;background:#2a1310b3;font-size:12.5px;max-width:52%;text-align:right;pointer-events:none}
+/* In a scene, and on the way there, only what belongs to it is left. The imprint stays in reach. */
+.dives #find,.dives #tools,.dives #sights,.dives #go,.dives #share{display:none}
+.dives #city{pointer-events:none}
+.dives #city>button,.dives #city>span{opacity:0}
+#about{display:none;padding:0 14px 4px}
+#about h2{font-size:18px;line-height:1.2;margin:0}
+#about p{font-size:14px;line-height:1.35;margin:2px 0 0}
+.dives #about{display:block}
+.dives #bar header{display:none}
+#tempo:empty{display:none}
+.dives #hint{margin-bottom:146px}
 
 #bar{background:var(--brick);padding:10px 0 max(4px,env(safe-area-inset-bottom));z-index:3}
 #bar header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 14px 8px}
@@ -107,7 +123,12 @@ dd{margin:0}
   #sights small{display:block;font-weight:400;font-size:14px;line-height:1.3}
   #bar nav{padding:4px 10px 0;border-top:1px solid #fff6e640;flex-wrap:wrap;justify-content:flex-start}
   #toast{bottom:60px}
-  .roams #hint{margin-bottom:0}
+  .roams #hint,.dives #hint{margin-bottom:0}
+  .dives #bar nav{margin-top:auto}
+  .dives #bar header{display:flex;padding-bottom:18px}
+  #about{padding:14px 18px}
+  #about h2{font-size:21px}
+  #about p{font-size:15px;margin-top:6px}
 }
 @media (orientation:landscape) and (max-height:520px) and (min-width:560px){
   #bar{width:calc(226px + env(safe-area-inset-left));padding-top:12px;padding-left:env(safe-area-inset-left)}

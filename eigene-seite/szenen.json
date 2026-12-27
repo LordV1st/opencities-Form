@@ -1,0 +1,19 @@
+[
+  {
+    "slug": "spielplatz",
+    "sample": true,
+    "name": "Spielplatz",
+    "line": "Testszene, nicht der echte Spielplatz",
+    "about": "Das ist eine Testszene, nicht der echte Spielplatz. Aufnahme: aleatorydialogue (Apache 2.0), verändert.",
+    "files": "spielplatz-probe",
+    "at": [51.82219, 8.13282],
+    "camera": [51.82219, 8.13282, 51, 150, 0.62, 3],
+    "facing": 51,
+    "start": { "at": [-11.2, 1.9], "toward": [2, 2] },
+    "middle": [-4, 2.4],
+    "room": [-14.4, 1.4, -2.1, 8.4],
+    "blocks": [[-1.6, 8.5, -2.9, 2.5]],
+    "swing": { "at": [-3.6, 4.7], "turn": 58 },
+    "source": { "name": "aleatorydialogue, „trained_splats“ (waterslide) auf Hugging Face", "url": "https://huggingface.co/aleatorydialogue/trained_splats", "license": "Apache-2.0", "changes": "gerade gerichtet, zugeschnitten, verkleinert, Himmel ersetzt, Wiese und Hecke ergänzt" }
+  }
+]

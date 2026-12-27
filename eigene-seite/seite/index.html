@@ -26,6 +26,7 @@
  <div id="view">
   <img id="poster" src="./vorschau.jpg" alt="">
   <div id="city"></div>
+  <div id="scene" hidden></div>
   <div id="walk" hidden role="application" aria-label="Oelde zu Fuß. Pfeiltasten zum Gehen, Leertaste zum Springen, Escape zurück zur Karte."></div>
 
   <form id="find" role="search">
@@ -47,11 +48,13 @@
 
   <div id="low">
     <p id="hint" hidden></p>
-    <section id="info" hidden aria-live="polite"><h2></h2><p id="what"></p><p id="more"></p><button aria-label="Schließen">×</button></section>
+    <section id="info" hidden aria-live="polite"><h2></h2><p id="what"></p><p id="more"></p><button aria-label="Schließen">×</button><button id="dive" class="main" hidden>Eintauchen</button></section>
   </div>
 
   <div id="pad" hidden aria-hidden="true"><i></i></div>
   <div id="moves" hidden><button id="down" class="float" hidden>Runter</button><button id="hover" class="float" aria-pressed="false">Schweben</button><button id="jump" class="float">Springen</button></div>
+  <button id="swing" class="float" hidden>Schaukel anstoßen</button>
+  <p id="tempo" hidden></p>
   <div id="msg" role="status"><span class="wheel" aria-hidden="true"></span><p>Oelde wird geladen …</p></div>
   <noscript><div class="stop">Die 3D-Karte braucht JavaScript. Bitte im Browser einschalten und die Seite neu laden.</div></noscript>
  </div>
@@ -64,6 +67,7 @@
     <p class="lead">Die Stadt als 3D-Karte, von oben und zu Fuß.</p>
     <button id="go" class="main" disabled>Hier loslaufen</button>
   </header>
+  <section id="about" aria-live="polite"></section>
   <div id="sights" role="group" aria-label="Sehenswürdigkeiten"></div>
   <div id="ways" role="group" aria-label="Fortbewegung" hidden></div>
   <nav aria-label="Über diese Seite"><button id="ask">Hilfe</button><button id="share" disabled>Teilen</button><a href="./quellen">Quellen</a><a href="./impressum">Impressum</a><a href="./datenschutz">Datenschutz</a></nav>

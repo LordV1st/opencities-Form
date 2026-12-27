@@ -1,18 +1,21 @@
 // The page around the map: search, places, hints, walking and sharing. It keeps nothing on the visitor's device and
 // asks no other site for anything. The privacy page says so, so keep it true.
 import { mountCity } from "opencities/engine";
-import { SIGHTS } from "./ziele.js";
+import SCENES from "oelde:szenen";
+import { SIGHTS as PLACES } from "./ziele.js";
 import { search } from "./suche.js";
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, text = "", set = {}) => Object.assign(document.createElement(tag), { textContent: text }, set);
 const WAYS = [["walk", "Gehen"], ["coupe", "Auto"], ["broom", "Besen"], ["balloons", "Ballons"], ["carpet", "Teppich"], ["duck", "Ente"], ["bird", "Großer Vogel"]];
+/** The list beside the map. Places that people can dive into stand second, because they are easy to miss at its end. */
+const SIGHTS = PLACES.toSpliced(1, 0, ...SCENES.map((s) => ({ ...s, ids: [], scene: s })));
 const LIGHTS = [["afternoon", "Tag"], ["sunset", "Abend"], ["night", "Nacht"]];
 /** Villages of Oelde that this map doesn't reach. */
 const OUTSIDE = ["Lette", "Sünninghausen"];
 const CENTER = [51.8256, 8.1443], WIDE = 111320 * Math.cos((CENTER[0] * Math.PI) / 180);
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches, mouse = matchMedia("(hover: hover) and (pointer: fine)").matches;
-let city = null, me = null, flight = 0, light = 0, bound = null, names = {}, lines = false;
+let city = null, me = null, inside = null, flight = 0, light = 0, bound = null, names = {}, lines = false;
 
 // Messages.
 let slow = 0;
@@ -32,13 +35,15 @@ const hint = (text) => { $("hint").textContent = text ?? ""; $("hint").hidden = 
 const canDraw = () => { try { const gl = document.createElement("canvas").getContext("webgl2"); gl?.getExtension("WEBGL_lose_context")?.loseContext(); return Boolean(gl); } catch { return false; } };
 
 // What stands there.
-const inform = ({ name, what = "", height, source, link }) => {
+const inform = ({ name, what = "", height, source, link, scene }) => {
   $("info").querySelector("h2").textContent = name;
   $("what").textContent = what;
   const more = [];
   if (height) { more.push(`Höhe: ${height.toLocaleString("de-DE", { maximumFractionDigits: 1 })} m`); if (/^https?:/.test(source ?? "")) more.push(" (", make("a", "Quelle", { href: source, target: "_blank", rel: "noopener" }), ")"); }
   if (/^https?:/.test(link ?? "")) more.push(more.length ? " · " : "", make("a", "Mehr dazu", { href: link, target: "_blank", rel: "noopener" }));
   $("more").replaceChildren(...more);
+  $("dive").hidden = !scene;
+  $("dive").onclick = () => dive(scene);
   $("info").hidden = false;
   hint();
 };
@@ -46,6 +51,8 @@ const quiet = () => { $("info").hidden = true; };
 const picked = (it) => {
   const name = it && (it.edit?.name ?? it.facts?.name ?? it.business?.name);
   if (!name) return quiet();
+  const scene = SCENES.find((s) => s.slug === it.business?.id);
+  if (scene) return dive(scene);
   const sight = SIGHTS.find((s) => s.ids.includes(it.id)), [address, link] = names[it.id] ?? [], height = it.edit?.facts?.height;
   inform({ name, what: [address ?? sight?.line, it.edit ? "nach Fotos nachgebaut" : "vereinfachte Form"].filter(Boolean).join(" · "), height: height?.value, source: height?.source, link: sight?.link ?? link });
 };
@@ -82,9 +89,9 @@ const visit = (i) => {
   clear();
   glide(poseOf(s.camera));
   mark(i);
-  inform({ name: s.name, what: s.line, link: s.link });
+  inform(s.scene ? cardOf(s.scene) : { name: s.name, what: s.line, link: s.link });
 };
-SIGHTS.forEach(({ name, line }, i) => { const b = make("button", name, { disabled: true, onclick: () => visit(i) }); b.append(make("small", line)); b.setAttribute("aria-pressed", "false"); $("sights").append(b); });
+SIGHTS.forEach(({ name, line }, i) => { const b = make("button", name, { disabled: true, onclick: () => visit(i) }); b.append(make("small", line)); b.setAttribute("aria-pressed", "false"); if (SIGHTS[i].scene) b.classList.add("scene"); $("sights").append(b); });
 const taken = () => { flight++; hint(); };
 $("city").addEventListener("pointerdown", taken);
 $("city").addEventListener("wheel", taken, { passive: true });
@@ -152,7 +159,7 @@ const linked = () => {
   if (Math.abs(lat - CENTER[0]) * 111320 > 6500 || Math.abs(lon - CENTER[1]) * WIDE > 6500) return null;
   return { i: -1, pose: { at: [lat, lon], facing, distance: Math.min(9000, Math.max(40, distance)), rise: Math.min(1.45, Math.max(0.07, rise)), lift: Math.min(80, Math.max(0, lift)) } };
 };
-addEventListener("hashchange", () => { const to = linked(); if (!city || !to) return; if (me) leave(); if (to.i >= 0) visit(to.i); else { clear(); mark(-1); glide(to.pose); } });
+addEventListener("hashchange", async () => { const to = linked(); if (!city || !to || diving) return; if (me) await leave(); if (to.i >= 0) visit(to.i); else { clear(); mark(-1); glide(to.pose); } });
 $("share").onclick = async () => {
   const { goal, lift } = city.gaze(), i = [...$("sights").children].findIndex((b) => b.getAttribute("aria-pressed") === "true"), still = bound?.turn === flight;
   const hash = i >= 0 && still ? SIGHTS[i].slug : `blick=${goal.at[0].toFixed(5)},${goal.at[1].toFixed(5)},${Math.round((((-goal.angle * 180) / Math.PI) % 360 + 360) % 360)},${Math.round(goal.distance)},${goal.rise.toFixed(2)},${Math.round(lift)}`;
@@ -195,7 +202,7 @@ $("go").onclick = async () => {
   } catch (error) { console.error(error); say("Hier hat das Loslaufen nicht geklappt. Bitte an einer anderen Stelle versuchen."); setTimeout(() => say(), 3500); }
   $("go").disabled = false;
 };
-const leave = () => { me = null; city.leave(); roaming(false); mark(-1); hint(); };
+const leave = () => { if (inside) return surface(); me = null; city.leave(); roaming(false); mark(-1); hint(); };
 $("away").onclick = leave;
 const pressWay = (way) => [...$("ways").children].forEach((b) => b.setAttribute("aria-pressed", b.dataset.way === way));
 WAYS.forEach(([way, name]) => {
@@ -208,6 +215,99 @@ $("jump").onclick = () => me?.jump();
 $("hover").onclick = () => me?.hover();
 $("down").onpointerdown = (e) => { $("down").setPointerCapture(e.pointerId); me?.dive(true); };
 $("down").onpointerup = $("down").onpointercancel = () => me?.dive(false);
+
+// Diving into a scene: the map flies there, the scene opens like an iris over it, and people come down on its ground.
+let diving = false, mapLost = false;
+const DEEP = 60, cardOf = (s) => ({ name: s.name, what: `${s.line} · lädt etwa ${s.size} MB`, scene: s });
+const over = (s, distance) => ({ at: s.at, facing: s.facing, distance, rise: 1.08, lift: 2 });
+const reach = (pose) => new Promise((done) => glide(pose, done));
+/** Runs `step` from 0 to 1. Someone who prefers less motion gets the end at once. */
+const during = (ms, step) => new Promise((done) => {
+  const start = performance.now(), next = (now) => { const t = calm ? 1 : Math.min(1, Math.max(0, (now - start) / ms)); step(t); if (t < 1) requestAnimationFrame(next); else done(); };
+  requestAnimationFrame(next);
+});
+/** Opens the round window on the scene, from 0 to 1. The map looks a little below its middle, so the window starts there. */
+const iris = (k) => { const r = $("view").getBoundingClientRect(); $("scene").style.clipPath = k >= 1 ? "" : `circle(${(k * Math.hypot(r.width, r.height) * 0.62).toFixed(1)}px at 50% 60%)`; };
+const part = (t, from, to) => { const k = Math.min(1, Math.max(0, (t - from) / (to - from))); return k * k * (3 - 2 * k); };
+const within = (on) => {
+  for (const id of ["walk", "away", "pad", "swing"]) $(id).hidden = !on;
+  $("walk").setAttribute("aria-label", on ? "In der Szene. Pfeiltasten zum Gehen, Leertaste stößt die Schaukel an, Escape zurück zur Karte." : $("walk").dataset.label);
+};
+$("walk").dataset.label = $("walk").getAttribute("aria-label");
+async function dive(s) {
+  if (diving || inside || me || !city) return;
+  diving = true;
+  clear(); hint(); shut(); mark(SIGHTS.findIndex((o) => o.scene === s));
+  document.body.classList.add("dives");
+  let failed = null;
+  const tempo = $("tempo"), opening = import("oelde:szene").then(({ open }) => open($("scene"), s, {
+    folder: s.folder,
+    onLost: () => { if (inside) surface(true); },
+    onTempo: ({ frames, points, ratio }) => { tempo.textContent = `${frames} Bilder/s · ${(points / 1e6).toLocaleString("de-DE", { maximumFractionDigits: 1 })} Mio. Punkte · Schärfe ${ratio.toLocaleString("de-DE", { maximumFractionDigits: 1 })}`; },
+  })).catch((error) => { failed = error; });
+  $("scene").hidden = false;
+  iris(0);
+  $("about").replaceChildren(make("h2", s.name), make("p", s.about ?? s.line));
+  await reach(over(s, DEEP));
+  const slow = setTimeout(() => say("Die Szene wird geladen …", { wait: true }), 350), scene = await opening;
+  // The first rough points are there at once. A moment more, and the view from above is sharp.
+  for (let i = 0; scene && !scene.ready() && i < 80; i++) await new Promise((r) => setTimeout(r, 100));
+  clearTimeout(slow);
+  say();
+  if (failed) {
+    console.error(failed);
+    $("scene").hidden = true;
+    document.body.classList.remove("dives");
+    diving = false;
+    inform(cardOf(s));
+    return toast("Die Szene ließ sich nicht laden. Bitte noch einmal versuchen.");
+  }
+  inside = me = window.szene = scene;
+  me.scene = s;
+  await during(2600, (t) => {
+    if (t < 0.5) city.setCamera(over(s, DEEP - 24 * part(t, 0, 0.5)));
+    // The map rests as soon as the scene covers it, so a phone has all of its strength for one of them.
+    else $("city").hidden = true;
+    iris(part(t, 0, 0.5));
+    scene.fall(1 - Math.min(1, Math.max(0, (t - 0.08) / 0.92)));
+  });
+  $("poster").hidden = true;
+  within(true);
+  tempo.hidden = !s.sample;
+  diving = false;
+  hint(mouse ? "Mit den Pfeiltasten gehen, ziehen zum Umsehen, die Schaukel anklicken" : "Links steuern, rechts ziehen, die Schaukel antippen");
+  setTimeout(() => { if (inside === scene) hint(); }, 8000);
+  if (mouse) $("walk").focus({ preventScroll: true });
+}
+/** Back up to the map. `lost` is true when the device took the scene's memory away. */
+async function surface(lost = false) {
+  if (diving || !inside) return;
+  diving = true;
+  const scene = inside, s = scene.scene;
+  scene.held.clear();
+  scene.push(0, 0);
+  within(false);
+  hint();
+  $("tempo").hidden = true;
+  $("city").hidden = false;
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  me = null;
+  if (!lost) await during(1700, (t) => { scene.fall(Math.min(1, t / 0.75)); iris(1 - part(t, 0.4, 1)); city.setCamera(over(s, DEEP - 24 * (1 - part(t, 0.4, 1)))); });
+  inside = null;
+  scene.close();
+  delete window.szene;
+  $("scene").hidden = true;
+  $("poster").hidden = false;
+  document.body.classList.remove("dives");
+  diving = false;
+  if (mapLost) return spent();
+  glide(poseOf(s.camera));
+  mark(SIGHTS.findIndex((o) => o.scene === s));
+  inform(cardOf(s));
+  if (lost) toast("Dem Gerät ist der Speicher ausgegangen, deshalb geht es zurück zur Karte.");
+}
+$("swing").onclick = () => inside?.jump();
+$("walk").addEventListener("pointermove", (e) => { if (inside && mouse && !drag) { const r = $("walk").getBoundingClientRect(); $("walk").style.cursor = inside.has(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2) ? "pointer" : ""; } });
 
 let stick = null;
 const lean = (e) => {
@@ -223,7 +323,7 @@ let drag = null;
 $("walk").tabIndex = -1;
 $("walk").onpointerdown = (e) => { if (drag) return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY, far: 0 }; $("walk").setPointerCapture(e.pointerId); };
 $("walk").onpointermove = (e) => { if (drag?.id !== e.pointerId) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.far += Math.hypot(dx, dy); me?.look(dx, dy); drag.x = e.clientX; drag.y = e.clientY; };
-$("walk").onpointerup = (e) => { if (drag?.id !== e.pointerId) return; const tap = drag.far < 8, r = $("walk").getBoundingClientRect(); drag = null; if (tap) city.tap(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2); };
+$("walk").onpointerup = (e) => { if (drag?.id !== e.pointerId) return; const tap = drag.far < 8, r = $("walk").getBoundingClientRect(); drag = null; if (tap) (inside ?? city).tap(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2); };
 $("walk").onpointercancel = () => { drag = null; };
 const KEYS = { ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down", ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right", ShiftLeft: "fast", ShiftRight: "fast" };
 addEventListener("keydown", (e) => {
@@ -241,7 +341,8 @@ const failed = (error) => {
   say(navigator.onLine === false ? "Keine Verbindung zum Internet." : "Die Karte konnte nicht geladen werden. Bitte noch einmal versuchen.", { retry: true });
 };
 // Phones take the memory of a page back when it runs short.
-$("city").addEventListener("webglcontextlost", () => say("Dem Gerät ist der Speicher ausgegangen. Nach dem Neuladen geht es weiter.", { retry: true }), true);
+const spent = () => say("Dem Gerät ist der Speicher ausgegangen. Nach dem Neuladen geht es weiter.", { retry: true });
+$("city").addEventListener("webglcontextlost", () => { mapLost = true; if (!inside) spent(); }, true);
 if (!canDraw()) say("Dieser Browser kann die 3D-Karte nicht zeigen. Bitte einen aktuellen Browser nutzen und dort die Hardwarebeschleunigung einschalten.");
 else {
   loading();
@@ -254,7 +355,7 @@ else {
       say();
       $("poster").classList.add("gone");
       for (const b of [$("go"), $("q"), $("share"), ...$("sights").children]) b.disabled = false;
-      if (first?.i >= 0) { mark(first.i); const s = SIGHTS[first.i]; bound = { turn: flight, pose: first.pose }; inform({ name: s.name, what: s.line, link: s.link }); }
+      if (first?.i >= 0) { mark(first.i); const s = SIGHTS[first.i]; bound = { turn: flight, pose: first.pose }; inform(s.scene ? cardOf(s.scene) : { name: s.name, what: s.line, link: s.link }); }
       else { if (!first) mark(0); hint(mouse ? "Ziehen verschiebt die Karte, das Mausrad zoomt" : "Mit einem Finger verschieben, mit zwei Fingern drehen und zoomen"); }
       busesReady();
       import("oelde:namen").then(({ default: all }) => { names = all; }, () => {});

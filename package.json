@@ -29,5 +29,6 @@
     "live": "npm run dev -w opencities-live",
     "build": "npm run build -w site",
     "test": "npm test -w opencities && npm test -w opencities-live && npm test -w site"
-  }
+  },
+  "devDependencies": { "@sparkjsdev/spark": "2.5.0" }
 }
