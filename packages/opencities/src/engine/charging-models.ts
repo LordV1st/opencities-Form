@@ -128,7 +128,7 @@ const terra53: Make = {
     const plan = (s: number): [number, number][] => [[-w * s, -d * s], [w * s, -d * s], [w * s, (d - 0.12) * s], [(w - 0.12) * s, d * s], [(0.12 - w) * s, d * s], [-w * s, (d - 0.12) * s]];
     list.push([prism(plan(1.06), -0.25, 0.14), "#8d9396"], [prism(plan(1), 0.14, 1.84), "#e9ecec"], [prism(plan(1.03), 1.84, 1.9), "#9ba1a4"], [box(0.54, 1.7, 0.06, 0, 0.99, -0.36), "#9ba1a4"]);
     for (const s of [-1, 1]) {
-      const dots: Piece[] = [[plate(0.44, 1.38, 0.006, 0.006, 0, 0.92, 0.004), blue], [plate(0.31, 1.02, 0.006, 0.004, 0, 0.84, 0.008), "#a9afb2"], ...louvres(0.29, 0.36, 1.32, 0.012, "#b9bfc1", 0.04, 0.005), [plate(0.13, 0.19, 0.012, 0.01, s < 0 ? 0.15 : -0.15, 1.52, 0.01), "#dfe3e4"]];
+      const dots: Piece[] = [[plate(0.44, 1.38, 0.006, 0.006, 0, 0.92, 0.004), blue], [plate(0.31, 1.02, 0.006, 0.004, 0, 0.84, 0.008), "#a9afb2"], ...louvres(0.29, 0.36, 1.32, 0.018, "#b9bfc1", 0.04, 0.006), [plate(0.13, 0.19, 0.012, 0.01, s < 0 ? 0.15 : -0.15, 1.52, 0.01), "#dfe3e4"]];
       if (look === "enbw") dots.push(...word("EnBW", 0.055, -s * -0.02, 1.72, 0.004, "#26337f"));
       list.push(...put(flank(s, w, dots), 0, 0, -0.06));
     }
@@ -162,7 +162,7 @@ const cito: Make = {
     const many = points.length, w = 0.36, d = 0.17, list: Piece[] = [], plan = (s: number, cut: number): [number, number][] => [[-w * s, -d * s], [w * s, -d * s], [w * s, (d - cut) * s], [(w - cut) * s, d * s], [(cut - w) * s, d * s], [-w * s, (d - cut) * s]];
     list.push([prism(plan(1.06, 0.1), -0.25, 0.02), CONCRETE], [prism(plan(0.94, 0.09), 0.02, 0.08), "#2c3033"], [prism(plan(1, 0.09), 0.08, 1.52), WHITE], [prism(plan(1.02, 0.09), 1.52, 1.608), "#d9dddd"]);
     for (let k = 0; k < 13; k++) for (const y of [1.55, 1.572]) list.push([disc(0.006, 0.004, (k - 6) * 0.038, y, d * 1.02 + 0.002, 6), "#6f7679"]);
-    list.push(...louvres(0.3, 0.32, 0.56, d + 0.004, "#dfe2e2", 0.022, 0.004), [plate(0.3, 0.8, 0.008, 0.006, 0, 1.05, d + 0.006), "#121517", PART.glass], front(0.085, 1.3, 1.35, d + 0.01, "#ffffff", PART.screen), [plate(0.3, 0.1, 0.04, 0.006, 0, 0.69, d + 0.03), "#25292c"], [plate(0.035, 0.17, 0.014, 0.006, 0.225, 0.86, d + 0.012), "#1d2022"]);
+    list.push(...louvres(0.3, 0.32, 0.56, d + 0.01, "#dfe2e2", 0.03, 0.006), [plate(0.3, 0.8, 0.008, 0.006, 0, 1.05, d + 0.006), "#121517", PART.glass], front(0.085, 1.3, 1.35, d + 0.01, "#ffffff", PART.screen), [plate(0.3, 0.1, 0.04, 0.006, 0, 0.69, d + 0.03), "#25292c"], [plate(0.035, 0.17, 0.014, 0.006, 0.225, 0.86, d + 0.012), "#1d2022"]);
     const green = "#4db56a";
     points.forEach((p, i) => {
       if (kindOf(p) === "socket") { list.push(...flank(-1, w, [...socket(-0.03, 0.98, 0.004, lamp(frame(0.12, 0.12, 0.012, 0.02, 0.014, -0.03, 0.98, 0.006), many, i), 0.04)])); return; }
