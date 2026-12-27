@@ -3,12 +3,15 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 import { isGear, isRide } from "../packages/opencities/src/engine/explore/kit.ts";
-import { closed, correct, moved, notes, renamed } from "./korrigieren.mjs";
+import { closed, correct, listed, moved, notes, renamed } from "./korrigieren.mjs";
+import { dayOf, inWords } from "./seite/bau.js";
 import { LISTS } from "./seite/listen.js";
+import { placesOf } from "./seite/orte.js";
 import { search } from "./seite/suche.js";
+import { charge } from "./seite/themen/charge.js";
 import { SIGHTS } from "./seite/ziele.js";
 
-const { orte } = JSON.parse(readFileSync(new URL("./orte.json", import.meta.url), "utf8")), all = orte.map(([name, kind]) => ({ name, kind }));
+const { orte } = JSON.parse(readFileSync(new URL("./orte.json", import.meta.url), "utf8")), all = placesOf(orte);
 const first = (text) => search(all, text)[0]?.name;
 
 test("a charging station is found by every name for it", () => {
@@ -40,17 +43,64 @@ test("a letter from another language doesn't fall out of a name", () => {
 });
 
 const { shops } = JSON.parse(readFileSync(new URL("../places/de/oelde/street.json", import.meta.url), "utf8"));
-/** Whether the search has this name at the spot of a shop on the map. */
-const has = (name, id) => { const { at } = shops.find((s) => s.id === id); return orte.some((o) => o[0] === name && Math.abs(o[2] - at[0]) < 2e-5 && Math.abs(o[3] - at[1]) < 2e-5); };
+/** Whether the search has this name at the spot of a shop on the map, or anywhere for what is no shop. */
+const has = (name, id) => { const at = shops.find((s) => s.id === id)?.at; return all.some((o) => o.name === name && (!at || (Math.abs(o.lat - at[0]) < 2e-5 && Math.abs(o.lon - at[1]) < 2e-5))); };
 
 test("shops that closed are gone, and others of the same name stay", () => {
   for (const { id, name } of closed) assert.ok(!has(name, id), name);
-  for (const name of ["Oldiges", "Gerds Backstube"]) assert.equal(orte.filter((o) => o[0] === name).length, 1, name);
+  for (const [name, many] of [["Oldiges", 0], ["Gerds Backstube", 1], ["Kiosk am Parkbad", 1]]) assert.equal(orte.filter((o) => o[0] === name).length, many, name);
 });
 
 test("a new name takes the place of the old one", () => {
-  for (const { id, name, now } of renamed) { assert.ok(has(now, id) && !has(name, id), now); assert.equal(correct(shops).find((s) => s.id === id).name, now); }
+  // A chain is called after its street too.
+  for (const { id, name, now } of renamed) { assert.ok(all.some((p) => p.name.startsWith(now)) && !has(name, id), now); assert.equal((correct(shops).find((s) => s.id === id) ?? { name: now }).name, now); }
   for (const { name, now } of moved) assert.ok(first(now) === now && !all.some((o) => o.name === name), now);
+});
+
+test("a shop that is about to close stays until its last day", () => {
+  const ending = listed.filter((c) => c.until), on = (day) => placesOf(orte, day).filter((p) => p.until).map((p) => p.name);
+  assert.ok(ending.length);
+  for (const { id, name, until } of ending) assert.deepEqual(orte.filter((o) => o[5]?.until).filter((o) => o[0] === name).map((o) => o[5].until), [until], id);
+  assert.deepEqual(on("2026-12-30").sort(), ["Pechers Spielparadies", "Sparkasse"]); assert.deepEqual(on("2026-12-31"), ["Sparkasse"]); assert.deepEqual(on("2027-01-01"), []);
+  assert.equal(correct([{ id: ending[0].id, name: ending[0].name }]).every((s) => s.until === ending[0].until), true);
+  assert.equal(dayOf(new Date("2026-12-30T23:30:00Z")), "2026-12-31", "midnight in Oelde counts, not in London");
+  assert.equal(inWords("2026-12-30"), "30. Dezember 2026");
+});
+
+test("people find what they need by its kind", () => {
+  const lists = LISTS.map((list) => ({ name: list.name, kind: "Liste", words: [...list.kinds, ...(list.words ?? [])] })), charging = { name: "Ladesäulen", kind: "Thema", words: charge.words }, best = (text) => search([charging, ...lists, ...all], text);
+  for (const [text, list] of [["Tankstelle", "Tankstellen"], ["tanken", "Tankstellen"], ["Zahnarzt", "Ärzte und Therapie"], ["Zahnärzte", "Ärzte und Therapie"], ["Toilette", "Toiletten"], ["WC", "Toiletten"], ["Spielplatz", "Spielplätze"], ["Briefkasten", "Post und Pakete"], ["Packstation", "Post und Pakete"], ["Glascontainer", "Altglas und Altkleider"], ["Parkplatz", "Parkplätze"]]) assert.equal(best(text)[0].name, list, text);
+  const stations = search([{ name: "Ladesäule Shell-Tankstelle", kind: "Ladesäule" }, ...lists, ...all], "Tankstelle", 99).map((p) => p.kind);
+  assert.deepEqual(stations.slice(1, 1 + all.filter((p) => p.kind === "Tankstelle").length).filter((kind) => kind !== "Tankstelle"), [], "a charging station came before a filling station");
+  assert.equal(best("Stromtankstelle")[0], charging);
+  for (const text of ["Rat", "Rathaus"]) assert.equal(best(text)[0].name, "Rathaus Oelde", "a list came before the town hall");
+  assert.equal(best("Park").find((p) => p.kind !== "Liste" && p.kind !== "Schwimmbad").kind, "Park", "car parks came before parks");
+});
+
+test("a container for glass is found for clothes too, and car parks that are open to all come before their neighbors", () => {
+  const clothes = search(all, "Altkleider", 99).filter((p) => p.kind === "Altkleider" || p.also?.includes("Altkleider"));
+  assert.ok(clothes.length > 5 && clothes.some((p) => p.label === "Altglas und Altkleider"));
+  assert.ok(search(all, "Altkleider Stromberg").every((p) => p.town === "Stromberg") && search(all, "Altkleider Stromberg").length);
+  // OpenStreetMap says of this one that everybody may park there, and says nothing about the yard beside it.
+  const beside = all.filter((p) => p.kind === "Parkplatz" && Math.hypot((p.lat - 51.82673) * 111320, (p.lon - 8.14242) * 68800) < 60);
+  assert.ok(beside.length && beside.some((p) => !p.info));
+});
+
+test("a kind and a village together find what is there", () => {
+  for (const [text, kind, town] of [["Zahnarzt Stromberg", "Zahnarzt", "Stromberg"], ["Apotheke Ostenfelde", "Apotheke", "Ostenfelde"], ["Spielplatz Stromberg", "Spielplatz", "Stromberg"], ["Tankstelle Stromberg", "Tankstelle", "Stromberg"], ["Parkplatz Stromberg", "Parkplatz", "Stromberg"]]) {
+    const found = search(all, text);
+    assert.ok(found.length && found.every((p) => p.kind === kind && p.town === town), text);
+  }
+  assert.equal(all.find((p) => p.name === "zahnplus Stromberg").label, "Zahnarzt, Stromberg"); assert.equal(all.find((p) => p.name === "Dr. Hamiti").label, undefined);
+});
+
+test("no private homes and no house numbers are in the list", () => {
+  // Told by their map ids, because the names themselves belong nowhere in this project.
+  const read = (name) => JSON.parse(readFileSync(new URL(`../places/de/oelde/${name}`, import.meta.url), "utf8")), { private: homes } = read("place.json"), facts = read("facts.json");
+  assert.ok(homes.length);
+  for (const id of homes) assert.equal(facts[id]?.name, undefined, id);
+  // Things without a name are called after their street, and never after a house.
+  for (const [name, kind] of orte) if (/^(Parkplatz|Spielplatz|Briefkasten|Toilette|Fahrradständer|Altglas|Altkleider|Wertstoffe|Denkmal|Kunstwerk|Waschanlage)$/.test(kind)) assert.doesNotMatch(name, /\d/, name);
 });
 
 test("a place with a notice is found, and says so in the list", () => {
@@ -78,6 +128,7 @@ test("every list has places, and no kind is in two of them", () => {
   const kinds = LISTS.flatMap((l) => l.kinds);
   assert.equal(new Set(kinds).size, kinds.length);
   for (const { name, kinds: own } of LISTS) assert.ok(all.some((p) => own.includes(p.kind)), name);
+  for (const { kind } of all) if (!/^(Straße|Haltestelle|Ort|Ortsteil|Stadt|Flur|Krankenhaus|Aussicht)/.test(kind)) assert.ok(kinds.includes(kind), `${kind} is in no list`);
 });
 
 test("sights of one group stand together", () => {

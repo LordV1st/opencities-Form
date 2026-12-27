@@ -1,14 +1,14 @@
 // Says in words what `live/laden.js` heard about each charging point. Works without the page, so it can be tested.
 // A report is only as good as it is new, so every one of them comes with its age, and an old one never makes a point green or red.
 
-import { number } from "./bau.js";
+import { dayOf, number } from "./bau.js";
 
 const DAY = 86_400_000;
 /** Only what still counts, as the map wants it. `reports` is a map from a point's number to its last report. */
 export const statesOf = (reports) => new Map([...reports].filter(([, r]) => !r.old).map(([id, r]) => [id, r.said]));
 
 const WORDS = { free: "frei", busy: "belegt", off: "außer Betrieb" };
-const zone = { timeZone: "Europe/Berlin" }, dayOf = (t) => new Intl.DateTimeFormat("sv-SE", zone).format(t);
+const zone = { timeZone: "Europe/Berlin" };
 export const clock = (t) => new Intl.DateTimeFormat("de-DE", { ...zone, hour: "2-digit", minute: "2-digit" }).format(t);
 /** "von 16:24 Uhr", "von gestern, 17:29 Uhr" or "vom 23. Dezember". */
 export function age(t, now = Date.now()) {

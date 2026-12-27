@@ -1,11 +1,12 @@
 // The page around the map: search, places, themes, hints, walking and sharing. It keeps nothing on the visitor's device and
 // asks no other site for anything, not even for live data. The privacy page says so, so keep it true.
 import { mountCity } from "opencities/engine";
-import { $, badge, farOf, icon, make, number } from "./bau.js";
+import { $, badge, farOf, icon, inWords, make, number } from "./bau.js";
 import { bars, buttons, items, rows, sheet, states, wide } from "./blatt.js";
 import { LISTS } from "./listen.js";
+import { placesOf } from "./orte.js";
 import { SIGHTS } from "./ziele.js";
-import { search } from "./suche.js";
+import { plain, search } from "./suche.js";
 import { GROUPS, MENU, THEMES, fitting } from "./themen.js";
 import { weather } from "./wetterknopf.js";
 import { askCompass, canLocate, follow } from "./ortung.js";
@@ -234,7 +235,7 @@ const showList = async (list) => {
   let all;
   try { all = await wanted(); } catch { return toast("Die Liste konnte nicht geladen werden. Bitte noch einmal versuchen."); }
   const near = all.filter((p) => list.kinds.includes(p.kind)).map((p) => [city ? farFrom([p.lat, p.lon]) : 0, p]).sort((a, b) => a[0] - b[0]);
-  const box = () => { const l = make("div", "", { className: "list" }); for (const [far, p] of near.slice(0, 60)) { const b = make("button", p.name, { onclick: () => city && choose(p) }); b.append(make("small", [p.kind, city && farOf(far)].filter(Boolean).join(" · "))); l.append(b); } return l; };
+  const box = () => { const l = make("div", "", { className: "list" }); for (const [far, p] of near.slice(0, 60)) { const b = make("button", p.name, { onclick: () => city && choose(p) }); b.append(make("small", [p.label ?? p.kind, city && farOf(far)].filter(Boolean).join(" · "))); l.append(b); } return l; };
   sheet.push({ id: `liste-${list.id}`, tab: "orte", title: list.name, body: () => [make("p", near.length > 60 ? "Die 60 nächsten, von der Mitte der Karte aus." : "Das Nächste zuerst, von der Mitte der Karte aus.", { className: "note" }), box()] }, true);
 };
 MEHR.body = () => {
@@ -335,9 +336,10 @@ $("light").onclick = () => { if (!city) return; light = (light + 1) % LIGHTS.len
 shine();
 
 // Search. It knows the themes, the sights and the kinds of places too, and not only names.
-const ENTRIES = [...THEMES.map((theme) => ({ name: theme.name, kind: "Thema", words: theme.words, theme })), ...SIGHTS.map((s, i) => ({ name: s.name, kind: "Ziel", i })), ...LISTS.map((list) => ({ name: list.name, kind: "Liste", words: list.kinds, list })), ...($("weather") ? [{ name: "Wetter", kind: "Jetzt", words: ["Wetterbericht", "Temperatur", "Regen", "Schnee"], open: weather.open }] : [])];
+const ENTRIES = [...THEMES.map((theme) => ({ name: theme.name, kind: "Thema", words: theme.words, theme })), ...SIGHTS.map((s, i) => ({ name: s.name, kind: "Ziel", i })), ...LISTS.map((list) => ({ name: list.name, kind: "Liste", words: [...list.kinds, ...(list.words ?? [])], list })), ...($("weather") ? [{ name: "Wetter", kind: "Jetzt", words: ["Wetterbericht", "Temperatur", "Regen", "Schnee"], open: weather.open }] : [])];
+const SEEN = new Set(SIGHTS.map((s) => plain(s.name)));
 let list = null, hits = [], at = -1, /** What the search finds inside a theme, such as a route, by the theme's id. */ inside = {}, /** What the open list answers. */ answered = null;
-const wanted = () => (list ??= import("../orte.json").then(({ default: { orte } }) => orte.map(([name, kind, lat, lon, far]) => ({ name, kind, lat, lon, far })), (error) => { list = null; throw error; }));
+const wanted = () => (list ??= import("../orte.json").then(({ default: { orte } }) => placesOf(orte), (error) => { list = null; throw error; }));
 const point = (i) => {
   at = i;
   [...$("hits").children].forEach((li, k) => { if (li.id) li.setAttribute("aria-selected", k === i); if (k === i) li.scrollIntoView({ block: "nearest" }); });
@@ -351,8 +353,8 @@ const look = async () => {
   try { all = await wanted(); } catch { return toast("Die Suche konnte nicht geladen werden. Bitte noch einmal versuchen."); }
   if (text !== $("q").value) return;
   // A sight stands for the entry of the same name.
-  hits = search([...ENTRIES, ...THEMES.flatMap((theme) => (theme.entries && ready.has(theme.id) ? (inside[theme.id] ??= theme.entries(city)).map((e) => Object.assign(e, { theme })) : [])), ...all.filter((p) => !SIGHTS.some((s) => s.name === p.name))], text, 8, (p) => (p.lat === undefined ? 0 : farFrom([p.lat, p.lon])));
-  const rows = hits.map((h, i) => { const li = make("li", "", { id: `hit-${i}`, onclick: () => choose(h) }); li.setAttribute("role", "option"); if (h.theme) li.append(badge(h.theme)); li.append(make("b", h.name), make("span", h.kind)); return li; });
+  hits = search([...ENTRIES, ...THEMES.flatMap((theme) => (theme.entries && ready.has(theme.id) ? (inside[theme.id] ??= theme.entries(city)).map((e) => Object.assign(e, { theme })) : [])), ...all.filter((p) => !SEEN.has((p.plain ??= plain(p.name))))], text, 8, (p) => (p.lat === undefined ? 0 : farFrom([p.lat, p.lon])));
+  const rows = hits.map((h, i) => { const li = make("li", "", { id: `hit-${i}`, onclick: () => choose(h) }); li.setAttribute("role", "option"); if (h.theme) li.append(badge(h.theme)); li.append(make("b", h.name), make("span", h.label ?? h.kind)); return li; });
   if (!rows.length) rows.push(make("li", "Nichts gefunden. Vielleicht hilft ein Teil des Namens.", { className: "none" }));
   $("hits").replaceChildren(...rows);
   $("hits").hidden = false;
@@ -370,7 +372,7 @@ const choose = (h) => {
   const pose = { at: [h.lat, h.lon], facing: 0, distance: h.far, rise: 0.75, lift: 5 };
   glide(halt || /^Straße/.test(h.kind) ? pose : raised(pose), () => { if (!halt) return; const all = city.buses(), found = all?.stops.find((s) => s.name === h.name); if (found) all.open({ stop: found.stop }); });
   // The card of a stop hangs over the map, and a street has nothing to tell, so the map stays free.
-  if (note) warn(note); else if (halt || /^Straße/.test(h.kind)) { if (!wide.matches) sheet.close(); } else inform({ name: h.name, what: h.kind });
+  if (note) warn(note); else if (halt || /^Straße/.test(h.kind)) { if (!wide.matches) sheet.close(); } else inform({ name: h.name, notice: h.until && `Nur noch bis ${inWords(h.until)}`, what: [h.label ?? h.kind, h.info].filter(Boolean).join(". ") });
 };
 $("q").addEventListener("focus", () => { hint(); wanted().catch(() => {}); if ($("q").value) { $("q").select(); look(); } });
 $("q").addEventListener("input", look);
