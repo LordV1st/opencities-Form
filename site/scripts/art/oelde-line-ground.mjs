@@ -28,8 +28,7 @@ const beside = (x, y, up) => {
   if (off >= 14) return up;
   let sum = 0, all = 0;
   for (const [o, r, t] of close) { const w = Math.exp((off - o) * 1.2); sum += streetAt(r, t) * w; all += w; }
-  // A street isn't quite level, so what the survey says stays where it is only a little off.
-  const high = sum / all, room = 0.15 + max(0, off - 2.4) + max(0, far - NEAR + 20) * 0.4;
+  const high = sum / all, room = max(0, off - 2.4) + max(0, far - NEAR + 20) * 0.4;
   return max(high - room, min(high + room, up));
 };
 const should = (x, y) => {

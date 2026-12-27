@@ -11,7 +11,7 @@ export type Skin = { defines: Record<string, number>; uniforms: Record<string, T
 const REACH = 280, AGAIN = 70, STEP = 3;
 
 /** Real streets around a person: asphalt, sidewalks, lines and crossings. The map alone has only a picture of the ground. The widths come from the map, and the markings are typical. */
-export function streetsOf(scene: THREE.Scene, roads: Road[], green: number[][], ground: Ground, skin: Skin, country = false, pits: Pit[] = []) {
+export function streetsOf(scene: THREE.Scene, roads: Road[], green: number[][], ground: Ground, skin: Skin, country = false, pits: Pit[] = [], rough = false) {
   const cut = inPit(pits);
   // Where three or more arms meet is a crossing. A street that only changes its name isn't.
   const arms = new Map<string, { n: number; half: number }>(), key = (x: number, y: number) => `${x},${y}`;
@@ -70,15 +70,30 @@ export function streetsOf(scene: THREE.Scene, roads: Road[], green: number[][], 
         const strip = (into: (typeof sets)[number], half: number, side0?: number[], side1?: number[]) => {
           const across = Math.max(2, Math.ceil(half / 3)) * 2;
           let before = -1;
+          const { position } = into, raise = new Map<number, number>();
           for (const [i, { p, side, s: at }] of points.entries()) {
             if (Math.hypot(p.x - cx, -p.y - cz) > REACH + 20) { before = -1; continue; }
             const free = meets.reduce((m, [j, h]) => Math.min(m, Math.abs(at - j) - h), 99), start = into.position.length / 3;
             for (let k = 0; k <= across; k++) { const u = (k / across) * 2 - 1, d = u * ((u < 0 ? side0 : side1)?.[i] ?? half), x = p.x + side.x * d, z = -(p.y + side.y * d); into.position.push(x, ground(x, z) + 0.03, z); into.road.push(d, free, w / 2, at); }
             // A street isn't draped down the walls of a pit, whose own floor is drawn.
             const open = (...corners: number[]) => !pits.length || !corners.some((c) => cut(into.position[c * 3], into.position[c * 3 + 2]));
-            if (before >= 0) for (let k = 0; k < across; k++) if (open(before + k, before + k + 1, start + k, start + k + 1)) into.index.push(before + k, before + k + 1, start + k, start + k, before + k + 1, start + k + 1);
+            if (before >= 0) for (let k = 0; k < across; k++) if (open(before + k, before + k + 1, start + k, start + k + 1)) {
+              const corners = [before + k, before + k + 1, start + k, start + k + 1], [a, b, c, d] = corners;
+              into.index.push(a, b, c, c, b, d);
+              // Where the ground has finer squares than a street has corners, it could come through between them, so the street rises to it.
+              if (rough && Math.hypot(p.x - cx, -p.y - cz) < 120) {
+                const [A, B, C, D] = corners.map((v) => new THREE.Vector3().fromArray(position, v * 3));
+                let over = 0;
+                for (let n = 1; n < 24; n++) {
+                  const u = (n % 5) / 4, t = Math.floor(n / 5) / 4, [from, x, y] = u + t <= 1 ? [A, B, C] : [D, C, B], [f, g] = u + t <= 1 ? [u, t] : [1 - u, 1 - t], mix = (k: "x" | "y" | "z") => from[k] + (x[k] - from[k]) * f + (y[k] - from[k]) * g;
+                  over = Math.max(over, ground(mix("x"), mix("z")) + 0.03 - mix("y"));
+                }
+                if (over > 0.005) for (const v of corners) raise.set(v, Math.max(raise.get(v) ?? 0, Math.min(over, 0.25)));
+              }
+            }
             before = start;
           }
+          for (const [v, over] of raise) position[v * 3 + 1] += over;
         };
         strip(sets[layer], w / 2);
         if (layer === 1 && !country && !inPark(line[line.length >> 1])) { const half = w / 2 + (w >= 9 ? 7 : 4); strip(sets[0], half, room(half, -1), room(half, 1)); }
