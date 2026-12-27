@@ -1,0 +1,286 @@
+// Streets, paths and what is painted on them, for the sharp ground. The lines come from OpenStreetMap, and where a land
+// register shares its streets, their real edges come from there.
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { gunzipSync } from "node:zlib";
+import { readExtract } from "./extract.mjs";
+import { area, METERS, simplify } from "./geo.mjs";
+import { edgeLines, paintAlong, photoOf, ZEBRA } from "./markings.mjs";
+
+/** The kinds of ways, from the ones painted first to the ones on top. The viewer has a color for each. */
+export const KINDS = ["path", "track", "service", "street", "main", "motorway"];
+const KIND = { path: 0, footway: 0, cycleway: 0, bridleway: 0, steps: 0, track: 1, service: 2, unclassified: 3, residential: 3, living_street: 3, tertiary: 4, tertiary_link: 4, secondary: 4, secondary_link: 4, primary: 4, primary_link: 4, trunk: 5, trunk_link: 5, motorway: 5, motorway_link: 5 };
+/** Typical widths in meters, where neither the map nor the register knows better. */
+const WIDE = { path: 1.6, footway: 1.8, cycleway: 2.2, bridleway: 1.6, steps: 2, track: 2.8, service: 3.5, unclassified: 3.5, residential: 5.5, living_street: 5, motorway: 15, trunk: 11 };
+/** One lane, and the ring of a roundabout, where trucks need more room. */
+const LANE = 3.25, ROUND = 6.5;
+/** A traffic island larger than this, in square meters, is the middle of a roundabout. Those are planted, and the photo shows it. */
+const PLANTED = 60;
+/** The longest gap in a line, in meters, that trees and shade explain. */
+const HIDDEN = 60;
+/** Meters from the middle of a road within which the register's edges are looked for. */
+const FAR = 14, CELL = 25;
+
+/** A width in meters. Some are given in feet, as 20' or 20 ft. */
+const number = (t) => { const text = String(t ?? ""), n = Number.parseFloat(text.replace(",", ".")) * (/'|ft|feet/.test(text) ? 0.3048 : 1); return n > 0 && n < 40 ? n : null; };
+const inTown = (t) => /^(50|30|20|10|7|5|walk)$/.test(t.maxspeed ?? "") || /urban|zone/i.test(`${t["maxspeed:type"]} ${t["source:maxspeed"]} ${t["zone:traffic"]}`) || /^(residential|living_street)$/.test(t.highway);
+const middleOf = (l) => [...l].sort((a, b) => a - b)[l.length >> 1];
+
+/** Answers how far the register's street reaches to both sides of a spot, or null. `plots` are lists of rings in meters. */
+export function edgesOf(plots) {
+  const cells = new Map();
+  for (const rings of plots) for (const r of rings) r.forEach((a, i) => {
+    const b = r[(i + 1) % r.length];
+    for (let x = Math.floor(Math.min(a[0], b[0]) / CELL); x <= Math.floor(Math.max(a[0], b[0]) / CELL); x++) for (let y = Math.floor(Math.min(a[1], b[1]) / CELL); y <= Math.floor(Math.max(a[1], b[1]) / CELL); y++) { const k = `${x},${y}`, l = cells.get(k); if (l) l.push([a, b]); else cells.set(k, [[a, b]]); }
+  });
+  const reach = ([x, y], [dx, dy]) => {
+    let best = Infinity, crossed = 0;
+    const seen = new Set();
+    for (let i = Math.floor((x - FAR) / CELL); i <= Math.floor((x + FAR) / CELL); i++) for (let j = Math.floor((y - FAR) / CELL); j <= Math.floor((y + FAR) / CELL); j++) for (const s of cells.get(`${i},${j}`) ?? []) {
+      if (seen.has(s)) continue;
+      seen.add(s);
+      const [a, b] = s, ex = b[0] - a[0], ey = b[1] - a[1], det = dx * ey - dy * ex;
+      if (Math.abs(det) < 1e-9) continue;
+      const t = ((a[0] - x) * ey - (a[1] - y) * ex) / det, u = ((a[0] - x) * dy - (a[1] - y) * dx) / det;
+      if (t > 0 && u >= 0 && u < 1) { best = Math.min(best, t); crossed++; }
+    }
+    return best <= FAR ? best : null;
+  };
+  return (at, way) => { const l = reach(at, [-way[1], way[0]]), r = reach(at, [way[1], -way[0]]); return l && r ? [l, r] : null; };
+}
+
+/** How wide a road is, in meters. `free` is the register's width around it, which in a town holds the sidewalks too. */
+export function widthOf(t, free) {
+  const own = number(t.width);
+  if (own) return own;
+  if (t.junction === "roundabout" && KIND[t.highway] > 2) return ROUND;
+  const kind = KIND[t.highway], lanes = Number.parseInt(t.lanes ?? "", 10) || 0;
+  if (kind < 3) return WIDE[t.highway];
+  if (kind === 3) {
+    const typical = t.highway !== "unclassified" ? WIDE[t.highway] : lanes > 1 || inTown(t) ? 5.5 : WIDE.unclassified;
+    return free ? Math.max(3, Math.min(typical, free > 6.5 ? free - 2 : free)) : typical;
+  }
+  const typical = kind === 5 ? (/_link$/.test(t.highway) ? 6 : WIDE[t.highway]) : Math.max(1, lanes || (t.oneway === "yes" ? 1 : 2)) * LANE + (t.oneway === "yes" ? 1 : 0);
+  // Outside a town, the register draws the asphalt itself.
+  return free && Math.abs(free - typical) < (kind === 5 ? 4 : 1.6) ? free : typical;
+}
+
+/** A line's points with how far along each is. */
+const measured = (line) => { let s = 0; return line.map((p, i) => [p, (s += i ? Math.hypot(p[0] - line[i - 1][0], p[1] - line[i - 1][1]) : 0)]); };
+/** The part of a line between two distances, moved `off` meters to its right. */
+export function part(line, from, to, off = 0) {
+  const all = measured(line), out = [], long = all[all.length - 1][1];
+  const at = (s) => { const i = Math.max(1, all.findIndex(([, d]) => d >= s)), [[a, d0], [b, d1]] = [all[i - 1], all[i]], t = d1 > d0 ? (s - d0) / (d1 - d0) : 0; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; };
+  [from, to] = [Math.max(0, from), Math.min(long, to)];
+  if (to - from < 0.5) return [];
+  out.push(at(from), ...all.filter(([, d]) => d > from + 0.01 && d < to - 0.01).map(([p]) => p), at(to));
+  if (!off) return out;
+  return out.map((p, i) => { const a = out[Math.max(0, i - 1)], b = out[Math.min(out.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [p[0] + ((b[1] - a[1]) / l) * off, p[1] - ((b[0] - a[0]) / l) * off]; });
+}
+
+/** The ways that are painted, each with its `kind` and how `wide` it is. */
+export function measureRoads({ ways, plots = [] }) {
+  const edges = plots.length ? edgesOf(plots) : () => null;
+  const roads = ways.filter((w) => KIND[w.tags.highway] !== undefined && w.line.length > 1 && w.tags.area !== "yes" && !/^(yes|building_passage|culvert)$/.test(w.tags.tunnel ?? ""));
+  for (const w of roads) {
+    const { tags: t, line } = w, free = [];
+    if (KIND[t.highway] > 2) for (const [i, b] of line.entries()) { if (!i) continue; const a = line[i - 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 6) continue; for (let s = 3; s < l; s += 15) { const e = edges([a[0] + ((b[0] - a[0]) * s) / l, a[1] + ((b[1] - a[1]) * s) / l], [(b[0] - a[0]) / l, (b[1] - a[1]) / l]); if (e && Math.abs(e[0] - e[1]) < 5) free.push(e[0] + e[1]); } }
+    w.wide = widthOf(t, free.length ? middleOf(free) : null);
+    w.kind = KIND[t.highway];
+  }
+  return roads;
+}
+
+const isBridge = (t) => Boolean(t.bridge && t.bridge !== "no");
+const lanesOf = (t) => Number.parseInt(t.lanes ?? "", 10) || (t.oneway === "yes" ? 1 : 2);
+const isRound = (t) => t.junction === "roundabout";
+/** Whether a road can have lines along it. Quiet streets rarely do, so there the map or the photo has to say so. */
+const lined = ({ tags: t, kind, wide }) => !isBridge(t) && wide >= 3 && (isRound(t) ? kind > 2 && kind < 5 : t.lane_markings !== "no" && (kind === 4 || (kind === 3 && (t.lane_markings === "yes" || TURNS.some(([k]) => t[k]) || (t.highway === "unclassified" && lanesOf(t) > 1)))));
+
+/** The tags with the arrows of each lane, and whether they are for the way along the line (1) or against it (-1). */
+const TURNS = [["turn:lanes", 1], ["turn:lanes:forward", 1], ["turn:lanes:backward", -1]];
+/** An arrow's directions as one number: 1 for left, 2 for straight on and 4 for right. */
+const turnsOf = (text) => text.split(";").reduce((n, d) => n | (/^(slight_|sharp_)?left$/.test(d) ? 1 : d === "through" ? 2 : /^(slight_|sharp_)?right$/.test(d) ? 4 : 0), 0);
+
+/** The lanes with arrows on them: how far each is to the right of the middle line, which way it goes, and its arrow. */
+export function arrowLanes({ tags: t, wide }) {
+  const all = lanesOf(t);
+  return TURNS.flatMap(([key, way]) => {
+    if (!t[key] || (key === "turn:lanes" && t.oneway !== "yes")) return [];
+    const own = t[key].split("|"), whole = Math.max(all, own.length);
+    // Whoever drives keeps to the right, so the lanes of the other way come first.
+    return own.map((d, i) => ({ way, turns: turnsOf(d), off: way * ((whole - own.length + i + 0.5) / whole - 0.5) * wide })).filter((l) => l.turns);
+  });
+}
+
+/** Everything painted on the ground, from the map's `ways` and `nodes`, its traffic `islands` and the register's `plots`, all in meters east and north. `paint` answers what a photo shows on a road: the `lines` along it, which share of it was `seen`, and how far out its `edges` are. */
+export function pave({ ways, nodes = [], islands = [], plots = [], paint = () => null }) {
+  const lines = [], marks = [], arrows = [], arms = new Map(), on = new Map(), roads = measureRoads({ ways, plots });
+  for (const w of roads) {
+    if (w.kind > 2) w.nodes.forEach((n, i) => { const a = arms.get(n) ?? arms.set(n, { n: 0, main: 0, half: 0 }).get(n), k = i && i < w.nodes.length - 1 ? 2 : 1; a.n += k; if (w.kind > 3) a.main += k; a.half = Math.max(a.half, w.wide / 2); });
+    w.nodes.forEach((n, i) => { if (w.kind > 2) on.set(n, [...(on.get(n) ?? []), [w, i]]); });
+  }
+  const mark = (wide, dash, gap, line) => { if (line.length > 1) marks.push([wide, dash, gap, line]); };
+  // Two roads side by side see the same line. It is painted once.
+  const known = new Set(), spots = (line, near) => measured(line).flatMap(([p, d], i, all) => { if (!i) return []; const [a, d0] = all[i - 1], n = Math.max(1, Math.round((d - d0) / 0.5)); return Array.from({ length: n }, (_, k) => [a[0] + ((p[0] - a[0]) * (k + 0.5)) / n, a[1] + ((p[1] - a[1]) * (k + 0.5)) / n]); }).map(([x, y]) => near(Math.floor(x / 0.5), Math.floor(y / 0.5)));
+  const twice = (line) => { const l = spots(line, (x, y) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (known.has(`${x + a},${y + b}`)) return 1; return 0; }); return l.reduce((n, v) => n + v, 0) > l.length / 2; };
+  const stripes = [], zebras = nodes.filter((n) => n.tags.highway === "crossing" && (n.tags.crossing === "zebra" || n.tags.crossing_ref === "zebra" || n.tags["crossing:markings"] === "zebra")).map((n) => n.at);
+  const waits = new Set(nodes.filter((n) => /^(give_way|stop|traffic_signals)$/.test(n.tags.highway)).map((n) => n.id));
+  for (const w of roads) {
+    const { tags: t, line, kind, wide } = w;
+    // The viewer draws bridges itself, as roads in the air.
+    if (isBridge(t) && kind > 2) continue;
+    lines.push([kind, wide, line]);
+    const at = measured(line), long = at[at.length - 1][1], stops = (least, room) => [0, ...w.nodes.flatMap((n, i) => (least(arms.get(n)) ? [at[i][1] - arms.get(n).half - room, at[i][1] + arms.get(n).half + room] : [])), long];
+    // Lines stop where main roads meet, and carry on past a side street.
+    const cuts = kind > 2 ? stops((a) => a?.main > 2, 1.5) : [], lanes = lanesOf(t), town = inTown(t);
+    if (kind === 5 && t.lane_markings !== "no" && !t.junction && wide >= 5.5) {
+      // A German motorway: the left edge, lanes, and a hard shoulder on the right.
+      const left = -wide / 2 + 0.75, lane = Math.min(3.75, (wide - 1.5) / Math.max(1, lanes));
+      for (let i = 0; i + 1 < cuts.length; i += 2) for (let k = 0; k <= lanes; k++) mark(k && k < lanes ? 15 : 22, k && k < lanes ? 600 : 0, 1200, part(line, cuts[i], cuts[i + 1], left + k * lane));
+    }
+    const seen = paint(w);
+    for (const [s, sure] of isRound(t) ? [] : (seen?.zebras ?? [])) {
+      const [a, b] = part(line, s - 0.5, s + 0.5), l = Math.hypot(b[0] - a[0], b[1] - a[1]), d = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], h = wide / 2 - 0.25;
+      if (sure > 0.3) stripes.push(m);
+      if (sure < ZEBRA) continue;
+      // The map may know it already. The one on the other half of a divided road is another.
+      if (zebras.some((z) => { const [x, y] = [z[0] - m[0], z[1] - m[1]]; return Math.abs(x * d[0] + y * d[1]) < 6 && Math.abs(x * d[1] - y * d[0]) < wide / 2; })) continue;
+      zebras.push(m);
+      mark(400, 50, 50, [[m[0] - d[1] * h, m[1] + d[0] * h], [m[0] + d[1] * h, m[1] - d[0] * h]]);
+    }
+    if (!lined(w)) continue;
+    const shown = seen?.seen > 0.9, turns = arrowLanes(w), strokes = [];
+    // The dashes around a roundabout are on its outer edge, which is on the right. The curb of its middle isn't paint.
+    let read = shown ? seen.lines.filter((l) => isRound(t) ? l.off > 1.8 && l.to - l.from < 2.7 : town ? Math.abs(l.off) < wide / 2 - 0.3 : Math.abs(l.off) < wide / 2 + 0.3) : [];
+    // A short line in the middle of a lane with arrows is the shaft of one.
+    if (turns.length) read = read.filter((l) => { const own = l.to - l.from < 7 && turns.find((a) => Math.abs(a.off - l.off) < 0.75); if (own) strokes.push([own, (l.from + l.to) / 2]); return !own; });
+    read = read.filter((l) => { const m = l.line[l.line.length >> 1]; return l.to - l.from > 9 || !zebras.some((z) => Math.hypot(z[0] - m[0], z[1] - m[1]) < 4.5); });
+    for (const l of read) if (!twice(l.line)) { mark(isRound(t) ? 25 : 12, 0, 0, l.line); spots(l.line, (x, y) => known.add(`${x},${y}`)); }
+    const [dash, gap] = town ? [300, 600] : [400, 800];
+    for (let k = 1; k < lanes && !t.junction; k++) {
+      const off = (k / lanes - 0.5) * wide;
+      if (kind !== 4 && t.lane_markings !== "yes") continue;
+      if (!shown) { if (wide >= 5.5) for (let i = 0; i + 1 < cuts.length; i += 2) mark(12, dash, gap, part(line, cuts[i], cuts[i + 1], off)); continue; }
+      // Trees and shade hide some of the paint. A gap in a line that the photo does show gets typical dashes. Where it shows none for longer, there is none.
+      const own = read.filter((l) => Math.abs(l.off - off) < 1.3);
+      // The map's road can lie beside the real one, so the line is followed to where it goes.
+      for (const a of own) for (const b of read) { const apart = Math.max(0, a.from - b.to, b.from - a.to); if (!own.includes(b) && apart < 25 && Math.abs(a.off - b.off) < 0.4 + apart * 0.02) own.push(b); }
+      if (own.reduce((n, l) => n + l.to - l.from, 0) < long * 0.1 && t.lane_markings !== "yes") continue;
+      // Beside a turning lane or an area closed to cars, the lines are farther out, and there is none in between.
+      const near = read.filter((l) => own.includes(l) || Math.abs(l.off - off) < 2.3).sort((a, b) => a.from - b.from);
+      let from = 0, last = near.find((l) => own.includes(l))?.off ?? off;
+      for (const l of [...near, { from: long, to: long }]) {
+        const next = own.includes(l) ? l.off : last;
+        if (l.from - from > 18 && (l.from - from <= HIDDEN || t.lane_markings === "yes")) for (let i = 0; i + 1 < cuts.length; i += 2) mark(12, dash, gap, part(line, Math.max(cuts[i], from + (from ? gap / 100 : 0)), Math.min(cuts[i + 1], l.from - (l.from < long ? gap / 100 : 0)), (last + next) / 2));
+        from = Math.max(from, l.to); last = next;
+      }
+    }
+    if (!shown && !town && !t.junction && seen?.edges) { const all = stops((a) => a?.n > 2, 1); for (let i = 0; i + 1 < all.length; i += 2) { mark(12, 0, 0, part(line, all[i], all[i + 1], -seen.edges[0])); mark(12, 0, 0, part(line, all[i], all[i + 1], seen.edges[1])); } }
+    for (const lane of turns) {
+      // Behind the line where people wait, on the junction itself, there are no arrows.
+      const first = lane.way > 0 ? 0 : w.nodes.length - 1, stop = w.nodes.map((n, i) => [n, at[i][1], i]).filter(([n, , i]) => waits.has(n) && i !== first).map(([, s]) => s);
+      if (waits.has(w.nodes[first])) continue;
+      // Arrows lie where the photo shows their shafts, and otherwise in front of the junction, as is usual.
+      const own = strokes.filter(([l]) => l === lane).map(([, s]) => s).sort((a, b) => a - b).filter((s, i, l) => !i || s - l[i - 1] > 7);
+      const free = cuts.flatMap((c, i) => (i % 2 || cuts[i + 1] - c < 1 ? [] : [[Math.max(0, c), Math.min(long, cuts[i + 1])]]));
+      if (!free.length) continue;
+      let [a, b] = free[lane.way > 0 ? free.length - 1 : 0];
+      // On the way there may be other lines, such as the one for whoever comes from the junction behind. The last one counts.
+      if (stop.length) { if (lane.way > 0) b = Math.min(b, Math.max(...stop)); else a = Math.max(a, Math.min(...stop)); }
+      const usual = [7.5, 27.5, 47.5].map((d) => (lane.way > 0 ? b - d : a + d)).filter((s) => s > a + 4 && s < b - 4);
+      for (const s of own.length ? own.filter((s) => s > a + 3.5 && s < b - 3.5) : usual) { const p = part(line, s - 0.5, s + 0.5, lane.off); if (p.length < 2) continue; const [q, r] = [p[0], p[p.length - 1]]; arrows.push([(q[0] + r[0]) / 2, (q[1] + r[1]) / 2, (Math.atan2((r[0] - q[0]) * lane.way, (r[1] - q[1]) * lane.way) * 180) / Math.PI, lane.turns]); }
+    }
+  }
+  /** Whether the photo shows the road there. On a quiet street only some `parts` were read. */
+  const looked = (w, s) => { const p = paint(w); return p?.parts ? p.parts.some(([from, to]) => s >= from && s <= to) : p?.seen > 0.9; };
+  /** The road at one of its nodes: the way it runs there, as a unit vector. */
+  const along = ([w, i]) => { const a = w.line[Math.max(0, i - 1)], b = w.line[Math.min(w.line.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
+  const over = ([x, y], [dx, dy], from, to, on = 0) => [[x + dy * from + dx * on, y - dx * from + dy * on], [x + dy * to + dx * on, y - dx * to + dy * on]];
+  for (const { id, tags: t, at } of nodes) {
+    const road = (on.get(id) ?? []).sort((a, b) => b[0].kind - a[0].kind)[0];
+    if (!road || road[0].line.length < 2 || isBridge(road[0].tags)) continue;
+    const [w, i] = road, d = along(road), half = w.wide / 2;
+    if (t.highway === "crossing") {
+      const signals = t.crossing === "traffic_signals", painted = t["crossing:markings"];
+      if (painted === "no" || (!painted && !/^(traffic_signals|zebra|marked|uncontrolled)$/.test(t.crossing ?? "") && t.crossing_ref !== "zebra") || painted === "surface") continue;
+      // "Uncontrolled" can be a zebra crossing or just a spot to cross. Where a sharp photo shows the road, it decides.
+      if (!signals && painted !== "zebra" && t.crossing !== "zebra" && t.crossing_ref !== "zebra" && looked(w, measured(w.line)[i][1]) && !stripes.some((s) => Math.hypot(s[0] - at[0], s[1] - at[1]) < 5)) continue;
+      if (signals) for (const s of [-2, 2]) mark(12, 50, 20, over(at, d, -half, half, s));
+      else mark(400, 50, 50, over(at, d, -half + 0.25, half - 0.25));
+    } else if (/^(give_way|stop|traffic_signals)$/.test(t.highway) && arms.get(id)?.n === 2) {
+      // Whoever has to wait comes toward the nearest junction, and keeps to the right.
+      const said = t.direction ?? t["traffic_signals:direction"], near = (step) => { let s = 0; for (let k = i; k + step >= 0 && k + step < w.line.length; k += step) { s += Math.hypot(w.line[k + step][0] - w.line[k][0], w.line[k + step][1] - w.line[k][1]); if ((arms.get(w.nodes[k + step])?.n ?? 0) > 2) return s; } return Infinity; };
+      const way = said === "forward" ? 1 : said === "backward" ? -1 : near(1) <= near(-1) ? 1 : -1, toward = [d[0] * way, d[1] * way];
+      mark(50, t.highway === "give_way" ? 50 : 0, 25, over(at, toward, w.tags.oneway === "yes" ? 0.2 - half : 0.15, half - 0.2));
+    }
+  }
+  return { plots, lines, marks, arrows, islands };
+}
+
+/** Whether a line along a road is usual at `off` meters to the right of its middle: between two lanes, on the edges of a country road and around a roundabout. */
+export function usualLine({ tags: t, wide }, off) {
+  if (isRound(t)) return off > 1.8;
+  if (!inTown(t) && Math.abs(off) > wide / 2 - 0.7) return true;
+  const lanes = lanesOf(t);
+  for (let k = 1; k < lanes; k++) if (Math.abs(off - (k / lanes - 0.5) * wide) < 0.7) return true;
+  return false;
+}
+
+const deltas = (line) => { let [x, y] = [0, 0]; return line.flatMap((p) => { const [a, b] = p.map((v) => Math.round(v * 10)), d = [a - x, b - y]; [x, y] = [a, b]; return d; }); };
+
+/** Reads what the sharp photos in `tiles` show on every road that can have lines, and around the `crossings` of the others. */
+async function readPaint(roads, tiles, crossings) {
+  const near = photoOf(tiles), wider = photoOf(tiles, 1), found = new Map(), main = new Set(roads.flatMap((w) => (w.kind === 4 || (w.kind === 3 && isRound(w.tags)) ? w.nodes : [])));
+  for (const w of roads) {
+    if (!lined(w)) {
+      // Quiet streets have no lines, but often a zebra crossing where they meet a main road.
+      if (w.kind !== 3 || isBridge(w.tags)) continue;
+      const at = measured(w.line), long = at.at(-1)[1], end = w.nodes.length - 1, zebras = [], parts = [];
+      const spots = w.nodes.flatMap((n, i) => ((i === 0 || i === end) && main.has(n) ? [[at[i][1] - 30, at[i][1] + 30]] : crossings.has(n) ? [[at[i][1] - 15, at[i][1] + 15]] : []));
+      for (const [from, to] of spots.map(([a, b]) => [Math.max(0, a), Math.min(long, b)])) {
+        const l = part(w.line, from, to);
+        if (l.length < 2) continue;
+        await near.around(l, w.wide / 2 + 1);
+        const got = paintAlong(l, w.wide / 2, near.bright, w.wide / 2 - 0.2);
+        if (got.seen > 0.9) { parts.push([from, to]); zebras.push(...got.zebras.map(([s, sure]) => [s + from, sure])); }
+      }
+      if (parts.length) found.set(w, { lines: [], zebras, parts });
+      continue;
+    }
+    const half = w.wide / 2 + (isRound(w.tags) ? 2.2 : 0.8);
+    await near.around(w.line, half + 1);
+    const got = paintAlong(w.line, half, near.bright, w.wide / 2 - 0.2, (off) => usualLine(w, off));
+    if (got.seen <= 0.9 && !inTown(w.tags)) { await wider.around(w.line, half + 3); got.edges = edgeLines(w.line, w.wide / 2, wider.bright); }
+    found.set(w, got);
+  }
+  return found;
+}
+
+/** Writes `paving.json`. `extract` is a downloaded map, `land` a GeoJSON file with the streets of the land register, and `tiles` the folder with the sharp photos, if there are any. */
+export async function addPaving(folder, say, { extract, land, tiles }) {
+  if (!extract) throw new Error("Say where the map is: --extract map.osm.pbf");
+  if (tiles && !existsSync(join(tiles, "index.json"))) throw new Error(`There are no tiles in ${tiles}. Give the folder that "ground" made, with its index.json, such as .cache/ground/de/oelde/884bad3f`);
+  const place = JSON.parse(readFileSync(join(folder, "place.json"), "utf8")), { center: [lat0, lon0], reach } = place, kx = METERS * Math.cos((lat0 * Math.PI) / 180), far = reach * 1.05;
+  const xy = (lat, lon) => [(lon - lon0) * kx, (lat - lat0) * METERS], near = (line) => line.some(([x, y]) => Math.abs(x) < far && Math.abs(y) < far);
+  const [ways, nodes, areas] = readExtract(extract, [[`way["highway"~"^(${Object.keys(KIND).join("|")})$"]`], ['node["highway"~"^(crossing|give_way|stop|traffic_signals)$"]'], ['way["area:highway"="traffic_island"]']], [lat0 - far / METERS, lon0 - far / kx, lat0 + far / METERS, lon0 + far / kx]);
+  const lineOf = (w) => { const kept = w.geometry.map((p, i) => [p, w.nodes?.[i]]).filter(([p]) => p); return { tags: w.tags, line: kept.map(([p]) => xy(p.lat, p.lon)), nodes: kept.map(([, n]) => n) }; };
+  let plots = [];
+  if (land) {
+    const file = readFileSync(land), list = JSON.parse(land.endsWith(".gz") ? gunzipSync(file) : file).features;
+    // Verges, squares and pedestrian zones have a note of their own, and the photo shows them best.
+    plots = list.filter((f) => f.properties.nutzart === "Straßenverkehr" && !f.properties.bez).flatMap((f) => (f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates)).map((rings) => rings.map((r) => r.slice(0, -1).map(([lon, lat]) => xy(lat, lon)))).filter(([outer]) => near(outer));
+    if (!plots.length) throw new Error(`There are no streets of this place in ${land}. They need "nutzart": "Straßenverkehr", as in North Rhine-Westphalia`);
+  }
+  const own = ways.map(lineOf), found = tiles ? await readPaint(measureRoads({ ways: own, plots }), tiles, new Set(nodes.filter((n) => n.tags.highway === "crossing").map((n) => n.id))) : new Map();
+  const got = pave({ paint: (w) => found.get(w), ways: own, nodes: nodes.map((n) => ({ id: n.id, tags: n.tags, at: xy(n.lat, n.lon) })), islands: areas.map((w) => lineOf(w).line).filter((l) => l.length > 3 && Math.abs(area(l)) * 4 < PLANTED), plots });
+  const thin = (l) => simplify(l, 0.12), out = {
+    plots: got.plots.map((rings) => rings.map((r) => deltas(simplify([...r, r[0]], 0.12).slice(0, -1)))),
+    lines: got.lines.filter(([, , l]) => near(l)).sort((a, b) => a[0] - b[0]).map(([k, w, l]) => [k, Math.round(w * 10), ...deltas(thin(l))]),
+    islands: got.islands.filter(near).map((l) => deltas(thin(l).slice(0, -1))),
+    marks: got.marks.filter(([, , , l]) => near(l)).map(([w, a, b, l]) => [w, a, b, ...deltas(thin(l))]),
+    arrows: got.arrows.filter(([x, y]) => near([[x, y]])).map(([x, y, a, t]) => [Math.round(x * 10), Math.round(y * 10), Math.round((a + 360) % 360), t]),
+  };
+  writeFileSync(join(folder, "paving.json"), JSON.stringify(out));
+  say(`${place.name}: ${out.lines.length} streets and paths, ${out.plots.length} areas from the land register, ${out.marks.length} markings, ${out.arrows.length} arrows and ${out.islands.length} traffic islands.`);
+}
