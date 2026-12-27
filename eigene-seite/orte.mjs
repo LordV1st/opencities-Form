@@ -178,13 +178,13 @@ const alike = (list) => [...Map.groupBy(list, (f) => f[0]).values()].filter((sam
 for (const same of alike(nameless)) {
   const long = [2, 3].map((k) => (Math.max(...same.map((f) => f[k])) - Math.min(...same.map((f) => f[k]))) * (k === 2 ? METERS : wide)), k = long[0] > long[1] ? 2 : 3;
   const [first, last] = k === 2 ? ["Nord", "Süd"] : ["Ost", "West"], end = same.length - 1;
-  same.sort((a, b) => b[k] - a[k]).forEach((f, i) => { f[0] += ` (${i === 0 ? first : i === end ? last : end === 2 ? "Mitte" : `Mitte ${i < end / 2 ? first : last}`})`; });
+  same.sort((a, b) => b[k] - a[k]).forEach((f, i) => { f[0] += ` (${i === 0 ? first : i === end ? last : end === 2 ? "Mitte" : end === 3 ? `Mitte ${i === 1 ? first : last}` : `Mitte ${i}`})`; });
 }
 // Shops and halls that share a name say on which street they are, and those on one street say the next one beside them.
 for (const same of alike(found.filter((f) => !Object.values(PLACES).includes(f[1])))) {
   const used = new Set();
   for (const f of same) {
-    const at = [f[2], f[3]], known = shops.find((s) => s.name === f[0] && apart(s.at, at) < 5)?.address?.replace(/^\d\S* /, ""), street = spots({ tags: { "addr:street": known } }, at).find((s) => !used.has(s));
+    const at = [f[2], f[3]], known = shops.find((s) => s.name === f[0] && apart(s.at, at) < 5)?.address?.replace(/^\d+ ?[a-z]?(\s*[-–\/,;+]\s*\d+ ?[a-z]?)*\s+/i, ""), street = spots({ tags: { "addr:street": known } }, at).find((s) => !used.has(s));
     if (street) { f[5] = { ...f[5], street }; used.add(street); }
   }
 }
