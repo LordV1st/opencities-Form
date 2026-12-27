@@ -2,6 +2,7 @@
 // Heights count from 88 m above the sea, the level of the yard.
 import { GLASS, inset, site, WHITE } from "./oelde-schule-kit.mjs";
 
+const { max, min } = Math;
 export const BULT = site(441471.498, 5742171.344, -25.8, 88);
 const BRICK = "#8f463a", ATTIC = "#d6d8d5", BAND = "#eceae4", CLAD = "#a5a9a7", FLAT = "#9aa1a3";
 const NOTE = "The school's pages show no outside view, so the walls follow the state's 3D mesh and aerial photos alone.";
@@ -55,4 +56,83 @@ export function gesamtschule_bultstrasse_unterstand() {
   for (let i = 0; i < 6; i++) west.box(0.1 + i * 3.5, 0.24 + i * 3.5, -3, 1.75, -0.05, "#7a7f81", { back: -0.2 }); for (const f of [south, north]) f.box(0.1, f.long - 0.1, -3, 1.6, -0.06, "#9d968c", { back: -0.16 });
   const back = wall([-14.1, -78.4], [-10.5, -60.6]); back.box(0.1, back.long - 0.1, -3, 1.7, -0.06, "#9d968c", { back: -0.16 });
   return s.done({ id: "w348383669", name: "Gesamtschule Oelde, Unterstand", notes: `${NOTE} What is under the roof can't be seen from above, so its posts and boards are estimated.` });
+}
+
+/** The low house beside the hall. Its roof is planted. */
+export function gesamtschule_technikhaus() {
+  const s = BULT.draw(), { wall } = s, ring = [[-2, -12.3], [17.2, -12.3], [17.2, 0.3], [16.5, 0.3], [16.5, 5.5], [17.2, 5.5], [17.2, 18.2], [16.5, 18.2], [16.5, 23.4], [17.2, 23.4], [17.2, 46.4], [-2, 46.4], [-2, 23.4], [-1.2, 23.4], [-1.2, 18.2], [-2, 18.2], [-2, 5.5], [-1.2, 5.5], [-1.2, 0.3], [-2, 0.3]];
+  s.add(ring, -1.2, 2.95, "#a8544a", { roofColor: "#a19d92" });
+  s.flat([[-2, -12.3], [17.2, -12.3], [17.2, 46.4], [-2, 46.4]], 3.27, "#c9ccca", { base: 2.85, roof: "#a19d92", edge: "#c9ccca", fascia: 0.36, high: 0.2, out: 0.06, thick: 0.35 });
+  s.add([[-0.9, -11.2], [16.1, -11.2], [16.1, 45.3], [-0.9, 45.3]], 3, 3.12, "#6b6459", { roofColor: "#6e675a" });
+  s.lights([[7.5, 36.9], [7.5, 23], [7.5, 20.1], [7.5, 4.5], [7.5, 1.5]], 2, 1.9, 3.15, { glass: "#e3e8e9", high: 0.4 }); for (const [x, y] of [[10.5, 31], [10.5, 12], [4.4, 26], [11.8, -6], [12.5, 41]]) s.add(s.ring(x, y, 0.17, 8), 3, 3.75, "#d6d8d6");
+  const south = wall([-2, -12.3], [17.2, -12.3]), north = wall([17.2, 46.4], [-2, 46.4]), dark = "#4a4f55", frame = "#e4e5e1";
+  south.panel(6.9, 12.4, -0.6, 2.75, dark, 0.03); south.door(9.7, 1.9, -0.65, 2.3, dark, { pane: GLASS, leaves: 2, d: 0.08 }); for (const u of [7.75, 11.55]) south.win(u, 1.35, 0.7, 2.35, { cols: 1, frame, d: 0.06, t: 0.09 }); south.panel(0.6, 2.6, 2.2, 2.65, "#e6e6e2", 0.04);
+  for (const u of [2.6, 7.4, 12.4]) north.win(u, 1.6, 0.9, 2.4, { cols: 2, frame, d: 0.05, t: 0.09 });
+  // Along both sides fields of windows between brick, and dark panels where the walls step back.
+  for (const [p, q, side] of [[[17.2, -12.3], [17.2, 0.3], 1], [[17.2, 5.5], [17.2, 18.2], 1], [[17.2, 23.4], [17.2, 46.4], 1], [[-2, 46.4], [-2, 23.4], -1], [[-2, 18.2], [-2, 5.5], -1], [[-2, 0.3], [-2, -12.3], -1]]) {
+    const f = wall(p, q), many = f.long > 20 ? [[1.6, 5.4], [6.6, 10.4], [15.2, 19]] : [[1.2, 5], [6.6, 10.4]];
+    for (const [u0, u1] of many) { f.panel(u0 - 0.15, u1 + 0.15, -0.2, 0.75, dark, 0.03); f.shop(u0, u1, 0.75, 2.5, { n: 3, frame, d: 0.05, t: 0.09 }); }
+    if (f.long > 20) f.door(side > 0 ? 12.9 : 13, 1.1, -0.3, 2.1, "#d5d7d4", { d: 0.05 });
+  }
+  for (const [p, q] of [[[16.5, 0.3], [16.5, 5.5]], [[16.5, 18.2], [16.5, 23.4]], [[-1.2, 5.5], [-1.2, 0.3]], [[-1.2, 23.4], [-1.2, 18.2]]]) { const f = wall(p, q); f.panel(0, f.long, -0.3, 2.85, "#d9dcda", 0.03); f.door(2.6, 1.9, -0.3, 2.2, dark, { pane: GLASS, leaves: 2, d: 0.07 }); for (const u of [0.75, 4.45]) f.win(u, 0.95, 0.2, 2.3, { cols: 1, frame: dark, d: 0.06, t: 0.08 }); }
+  return s.done({ id: "w1115962928", name: "Gesamtschule Oelde, Technikhaus", notes: `${NOTE} The doors and the west side, which lies in the shade there, are estimated.` });
+}
+
+/** The pavilions have a grid of their own, because they stand a little askew to the brick house. Heights count from 87 m. */
+export const PAVILIONS = site(441562.362, 5742232.936, -15.5, 87);
+const BOARD = "#b3b6b0", EDGE = "#eef0ee", ROOF = "#83898a", STONE = "#92847b";
+
+export function gesamtschule_ganztag() {
+  const s = PAVILIONS.draw(), { wall } = s, box = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+  const low = (ring, top, color = BOARD, roof = ROOF, o = {}) => s.flat(ring, top, color, { roof, edge: EDGE, high: 0.18, fascia: 0.32, out: 0.05, thick: 0.28, ...o });
+  // The corridors between the rooms.
+  low([[-3.6, -30], [5.1, -30], [5.1, -24.6], [9.9, -24.6], [9.9, -21.6], [4.9, -21.6], [4.9, -13.2], [9.8, -13.2], [9.8, -10.3], [4.8, -10.3], [4.8, -1.8], [13.5, -1.8], [13.5, 1.8], [6.4, 1.8], [-2.4, 1.8], [-2.4, -17], [-3.6, -17]], 3.05);
+  low(box(1.9, 10, 15.2, 13.9), 3.55); low(box(0.4, 13.9, 12, 28.3), 3.45, BOARD, "#858a78");
+  // Each room has a roof that rises toward the corridor, with a strip of windows on top of that side. Two rooms are plain.
+  const room = (x0, x1, y0, y1, rise, flat = 3.55) => {
+    low(box(x0, y0, x1, y1), flat + 0.25, BOARD, ROOF);
+    if (rise) {
+      const [a, b] = rise > 0 ? [x1 - 2.9, x1] : [x0, x0 + 2.9], top = ([x]) => flat + 0.05 + 1.2 * (rise > 0 ? (x - a) / (b - a) : (b - x) / (b - a));
+      s.plane([[a, y0 + 0.05], [b, y0 + 0.05], [b, y1 - 0.05], [a, y1 - 0.05]], flat - 0.1, top, EDGE, ROOF);
+      const f = rise > 0 ? wall([x1, y0], [x1, y1]) : wall([x0, y1], [x0, y0]); f.panel(0, f.long, 3, flat + 1.28, "#dfe2e0", 0.06); f.shop(0.3, f.long - 0.3, flat + 0.05, flat + 1, { n: 6, frame: "#eceeec", pane: "#6d7c85", d: 0.1, t: 0.08 });
+    }
+    for (const f of rise >= 0 ? [wall([x0, y1], [x0, y0])] : [wall([x1, y0], [x1, y1])]) { f.shop(0.45, f.long - 0.45, 0.95, 2.6, { n: 6, frame: "#e7e9e5", d: 0.05, t: 0.12 }); f.panel(0, f.long, 2.95, 3.5, "#9ea19c", 0.05); f.panel(0.35, f.long - 0.35, 0.3, 0.85, "#9ea19c", 0.03); }
+    return [wall([x0, y0], [x1, y0]), wall([x1, y1], [x0, y1])];
+  };
+  room(-6.4, 2.1, -14, -5.6, 1); room(-6.4, 2.1, -25.3, -17, 1); const [south] = room(-6.4, 2.4, -36.8, -28.4, 0, 3.6);
+  room(4.8, 13.4, -10.3, -1.8, -1, 3.65); room(4.9, 13.6, -21.6, -13.2, -1, 3.65); const [end] = room(5.1, 13.7, -33.2, -24.6, -0.1 * 0, 3.75);
+  room(6.4, 15.1, 1.8, 10.2, -1, 4); room(3.4, 12, 13.8, 22.2, -1, 4);
+  for (const f of [south, end]) for (const u of [2.3, 5.9]) f.win(u, 1.9, 0.95, 2.6, { cols: 2, frame: "#e7e9e5", d: 0.05, t: 0.1 });
+  { const f = wall([13.7, -33.2], [13.7, -24.6]); f.shop(0.45, 8.1, 0.95, 2.6, { n: 6, frame: "#e7e9e5", d: 0.05, t: 0.12 }); }
+  // The northern end.
+  low(box(3.4, 28.3, 14.2, 42.4), 4.3, BOARD, "#877f72"); low(box(8, 28, 17.7, 35.3), 4.45, BOARD, "#8a8172"); s.plane(box(8, 28.05, 10.6, 35.25), 4, ([x]) => 5.25 - (x - 8) * 0.4, EDGE, ROOF);
+  { const n = wall([14.2, 42.4], [3.4, 42.4]), e = wall([17.7, 28], [17.7, 35.3]), w = wall([3.4, 42.4], [3.4, 30.2]); n.door(3, 1.9, 0, 2.2, "#5b6468", { pane: GLASS, leaves: 2, d: 0.06 }); for (const u of [6.2, 8.9]) n.win(u, 1.8, 0.95, 2.6, { cols: 2, frame: "#e7e9e5", d: 0.05 }); e.shop(0.5, 6.8, 0.95, 2.6, { n: 5, frame: "#e7e9e5", d: 0.05, t: 0.12 }); for (const u of [2, 5, 8]) w.win(u, 1.6, 0.95, 2.6, { cols: 2, frame: "#e7e9e5", d: 0.05 }); }
+  // The hall in the middle, with a roof that rises to the east.
+  s.add([[-12.7, 13], [-8.7, 13], [-8.7, 4.8], [-2, 4.8], [-2, 16], [-6.4, 16], [-6.4, 20.8], [-12.7, 20.8]], 0, 4.35, BOARD, { roofColor: ROOF }); for (const [p, q] of [[[-6.4, 20.8], [-12.7, 20.8]], [[-12.7, 20.8], [-12.7, 13]], [[-12.7, 13], [-8.7, 13]], [[-8.7, 13], [-8.7, 5]]]) { const f = wall(p, q); f.box(0, f.long, 4.2, 4.6, 0.05, EDGE, { back: -0.28 }); }
+  s.plane(box(-2.2, -2.2, 1.9, 13.9), 0, ([x]) => 4.75 + max(0, min(1, (x + 1.2) / 2)) * 1, EDGE, ROOF);
+  { const f = wall([-6.4, 20.8], [-12.7, 20.8]), g = wall([-12.7, 20.8], [-12.7, 13]); f.shop(0.4, 5.9, 0.2, 3.6, { n: 4, over: 0.9, frame: "#dfe3e4", d: 0.05, t: 0.1 }); f.door(3.1, 1.9, 0.1, 2.5, "#dfe3e4", { pane: GLASS, leaves: 2, d: 0.1 }); g.shop(0.4, 2.8, 0.2, 3.4, { n: 2, frame: "#dfe3e4", d: 0.05 }); }
+  // The two taller parts: one with light plaster toward the garden, and one with the chimney.
+  low([[-6.5, 16], [-3.3, 16], [-3.3, 13.7], [0.4, 13.7], [0.4, 35.2], [-6.5, 35.2]], 7.8, "#c4bcae", "#8d9292");
+  { const e = wall([0.4, 13.7], [0.4, 35.2]), n = wall([0.4, 35.2], [-6.5, 35.2]), w = wall([-6.5, 35.2], [-6.5, 16]); e.wins([8.7, 13.1, 17.7], 1.5, 5, 6.45, { cols: 2, frame: EDGE, d: 0.05, t: 0.12 }); n.win(5.7, 1.5, 1.5, 4, { cols: 1, rows: [0.5], frame: EDGE, d: 0.05, t: 0.12 }); for (const [u0, u1] of [[0.6, 4], [7.5, 12]]) { w.shop(u0, u1, 4.9, 6.9, { n: 3, frame: EDGE, d: 0.05, t: 0.1 }); w.shop(u0, u1, 1.1, 3.6, { n: 3, frame: EDGE, d: 0.05, t: 0.1 }); } }
+  low([[-19.7, -2.9], [-15, -2.9], [-15, -1], [-8.6, -1], [-8.6, -5.6], [-2.4, -5.6], [-2.4, 5.1], [-19.7, 5.1]], 7.45, STONE, "#7d766c");
+  { const sw = wall([-15, -1], [-8.6, -1]), se = wall([-8.6, -5.6], [-2.4, -5.6]), w = wall([-19.7, 5.1], [-19.7, -2.9]); sw.shop(0.4, 6, 4.2, 6.6, { n: 4, over: 1, frame: "#d9dcda", d: 0.05, t: 0.1 }); sw.shop(0.4, 6, 0.1, 2.8, { n: 4, frame: "#5b6468", d: 0.05, t: 0.08 }); se.panel(1.7, 6.1, 4.1, 4.75, EDGE, 0.05); w.win(6.2, 1.2, 4.6, 6, { cols: 1, frame: EDGE, d: 0.05 }); }
+  s.add(s.ring(-17.3, 1.2, 1.15, 10), 7, 7.6, "#4c5052"); s.add(s.ring(-17.3, 1.2, 0.8, 10), 7.6, 8.35, "#5a5f61"); s.add(s.ring(-17.3, 1.2, 0.5, 10), 8.35, 8.6, "#8f9497"); s.block(-0.9, 0.2, -4.4, -3.4, 3, 3.6, EDGE); s.block(-0.7, 0, -4.2, -3.6, 3.6, 3.68, "#a9b6bd", { windows: "glass" });
+  low(box(-22.4, -2.9, -19.7, 0.5), 4.6, STONE, "#7d766c");
+  s.lights([[-1.8, -19.5]], 1.4, 2.6, 3.6);
+  // A roof on posts keeps the way to the hall dry.
+  low(box(-22, -5.8, -8.6, -2.9), 3.6, EDGE, "#a7acad", { base: 3.2, high: 0.12, fascia: 0.45 }); { const f = wall([-22, -5.8], [-8.6, -5.8]); for (const u of [0.3, 3, 6.3, 9.5, 12.9]) f.post(u, -0.35, 0, 3.25, "#6d7376", 0.07); }
+  const back = wall([-22, -2.9], [-15, -2.9]); back.shop(2.6, 6.8, 0.1, 2.9, { n: 3, frame: "#5b6468", d: 0.05, t: 0.08 });
+  // The parts around the small court, and the covered way to the house in the west.
+  low([[-22.4, 5.1], [-8.7, 5.1], [-8.7, 8.7], [-12.7, 8.7], [-12.7, 12.9], [-22.4, 12.9]], 3.15, BOARD, "#5f6567"); { const f = wall([-22.4, 10], [-22.4, 5.1]); f.shop(0.5, 4.4, 0.1, 2.7, { n: 3, frame: "#dfe3e4", d: 0.05 }); }
+  low(box(-38.2, 9.9, -22.4, 13), 3.05, EDGE, "#7f796c", { base: 2.6, high: 0.15, fascia: 0.42 }); s.block(-38.2, -22.4, 12.75, 12.95, 0, 2.65, "#c3c5c1"); { const f = wall([-38.2, 9.9], [-22.4, 9.9]); for (let i = 0; i < 6; i++) f.post(0.4 + i * 2.95, -0.25, 0, 2.65, "#6d7376", 0.07); }
+  return s.done({ id: "w35670993", name: "Gesamtschule Oelde, Ganztagszentrum", notes: `${NOTE} The doors and the west sides, which lie in the shade there, are estimated.` });
+}
+
+export function gesamtschule_ganztag_west() {
+  const s = PAVILIONS.draw(), { wall } = s, ring = [[-50.3, -4.5], [-38.2, -4.5], [-38.2, 4], [-41.3, 4], [-41.3, 7.9], [-47.5, 7.9], [-47.5, 4], [-50.3, 4]];
+  s.flat(ring, 4.75, "#8f8a86", { roof: "#85807a", edge: EDGE, high: 0.18, fascia: 0.4, out: 0.06, thick: 0.28 }); s.flat([[-50.3, 4], [-38.2, 4], [-38.2, 18.4], [-50.3, 18.4]], 3.05, "#d3d3cd", { roof: "#7d7469", edge: EDGE, high: 0.18, fascia: 0.36, out: 0.05, thick: 0.28 });
+  const south = wall([-50.3, -4.5], [-38.2, -4.5]), east = wall([-38.2, -4.5], [-38.2, 18.4]), north = wall([-38.2, 18.4], [-50.3, 18.4]), west = wall([-50.3, 4], [-50.3, -4.5]);
+  south.shop(0.3, 11.8, 1.5, 3.05, { n: 10, frame: "#d9dcda", d: 0.05, t: 0.09 }); south.panel(0, 12.1, 1.15, 1.45, EDGE, 0.1); south.panel(0, 12.1, 3.7, 4.05, EDGE, 0.08); south.panel(0, 12.1, 3.1, 3.7, "#6c6864", 0.05);
+  east.win(1.4, 1.4, 1.1, 2.7, { cols: 1, frame: EDGE, d: 0.05, t: 0.1 }); east.win(6.2, 1.2, 1.1, 2.7, { cols: 1, frame: EDGE, d: 0.05, t: 0.1 }); east.door(11, 1.9, 0, 2.2, "#5b6468", { pane: GLASS, leaves: 2, d: 0.06 }); for (const u of [3.4, 8.6]) north.win(u, 1.4, 1.1, 2.35, { cols: 2, frame: EDGE, d: 0.05, t: 0.1 }); west.shop(5.4, 8, 1.7, 3.2, { n: 2, frame: EDGE, d: 0.05 });
+  return s.done({ id: "w348385479", name: "Gesamtschule Oelde, Haus am Ganztagszentrum", notes: `${NOTE} The doors are estimated.` });
 }
