@@ -8,6 +8,8 @@ const $ = (id) => document.getElementById(id);
 const make = (tag, text = "", set = {}) => Object.assign(document.createElement(tag), { textContent: text }, set);
 const WAYS = [["walk", "Gehen"], ["coupe", "Auto"], ["broom", "Besen"], ["balloons", "Ballons"], ["carpet", "Teppich"], ["duck", "Ente"], ["bird", "Großer Vogel"]];
 const LIGHTS = [["afternoon", "Tag"], ["sunset", "Abend"], ["night", "Nacht"]];
+const SEASONS = [["spring", "Mai"], ["summer", "Juli"], [null, "Luftbild"]];
+const CROPS = { wheat: "Weizen", barley: "Gerste", rye: "Roggen und Triticale", oats: "Hafer", maize: "Mais", rape: "Raps", beet: "Rüben", potato: "Kartoffeln", bean: "Bohnen und Erbsen", ley: "Ackergras und Klee", meadow: "Wiesen und Weiden", flowers: "Brache und Blühflächen", vegetable: "Gemüse und Erdbeeren", orchard: "Obst und Baumschulen" };
 /** Villages of Oelde that this map doesn't reach. */
 const OUTSIDE = ["Lette", "Sünninghausen"];
 const CENTER = [51.8256, 8.1443], WIDE = 111320 * Math.cos((CENTER[0] * Math.PI) / 180);
@@ -33,6 +35,7 @@ const canDraw = () => { try { const gl = document.createElement("canvas").getCon
 
 // What stands there.
 const inform = ({ name, what = "", height, source, link }) => {
+  leaveCrops();
   $("info").querySelector("h2").textContent = name;
   $("what").textContent = what;
   const more = [];
@@ -101,6 +104,30 @@ shine();
 // The bus lines. The buses load a moment after the city.
 $("lines").onclick = () => { lines = !lines; city?.busLines(lines); $("lines").setAttribute("aria-pressed", lines); };
 const busesReady = () => { if (city?.buses?.()) $("lines").hidden = Boolean(me); else setTimeout(busesReady, 700); };
+
+// The fields and what grows on them. They load a moment after the city too.
+const number = (n, digits = 0) => n.toLocaleString("de-DE", { maximumFractionDigits: digits });
+const leaveCrops = () => { $("crops").hidden = true; $("fields").setAttribute("aria-expanded", "false"); };
+const showCrops = () => {
+  const { year, crops, season } = city.fields(), sums = new Map();
+  for (const { kind, area, color } of crops) if (CROPS[kind]) sums.set(kind, { area: (sums.get(kind)?.area ?? 0) + area, color });
+  $("crops").querySelector("h2").textContent = `Felder ${year}`;
+  $("season").replaceChildren(...SEASONS.map(([key, name]) => { const b = make("button", name, { onclick: () => { city.fields(key); showCrops(); } }); b.setAttribute("aria-pressed", key === season); return b; }));
+  $("crops").querySelector("ul").replaceChildren(...(season ? [...sums].sort((a, b) => b[1].area - a[1].area).map(([kind, { area, color }]) => { const li = make("li"), dot = make("i"); dot.style.background = color; li.append(dot, make("span", CROPS[kind]), make("small", `${number(area)} ha`)); return li; }) : []));
+  $("info").hidden = true;
+  $("crops").hidden = false;
+  $("fields").setAttribute("aria-expanded", "true");
+  hint();
+};
+$("fields").onclick = () => { if ($("crops").hidden) showCrops(); else leaveCrops(); };
+$("crops").querySelector("#crops > button").onclick = leaveCrops;
+const fieldsReady = () => { if (city?.fields()) $("fields").hidden = Boolean(me); else setTimeout(fieldsReady, 500); };
+/** One football pitch has 0.714 hectares. */
+const onField = (f) => {
+  if (!f) return quiet();
+  const pitches = f.area / 0.714;
+  inform({ name: f.crop, what: `${number(f.area, 1)} Hektar${pitches >= 1.5 ? `, etwa ${number(pitches)} Fußballfelder` : ""} · für ${f.year} gemeldet` });
+};
 
 // Search.
 let list = null, hits = [], at = -1;
@@ -171,6 +198,8 @@ const roaming = (on) => {
   document.body.classList.toggle("roams", on);
   quiet();
   if (city?.buses?.()) $("lines").hidden = on;
+  if (city?.fields()) $("fields").hidden = on;
+  leaveCrops();
 };
 $("go").onclick = async () => {
   // Whoever is still on the way to a sight starts there, not halfway.
@@ -248,7 +277,7 @@ else {
   const first = linked();
   mountCity("#city", {
     place: "de/oelde", base: "places", label: "3D-Karte von Oelde. Pfeiltasten verschieben, mit Umschalt drehen und neigen, Plus und Minus zoomen.",
-    ownCredit: true, busNote: "Beispielfahrplan, keine Echtzeit", camera: first?.pose, onPick: picked, onError: failed,
+    ownCredit: true, busNote: "Beispielfahrplan, keine Echtzeit", camera: first?.pose, onPick: picked, onField, onError: failed,
     onReady: (view) => {
       city = window.oelde = view;
       say();
@@ -257,6 +286,7 @@ else {
       if (first?.i >= 0) { mark(first.i); const s = SIGHTS[first.i]; bound = { turn: flight, pose: first.pose }; inform({ name: s.name, what: s.line, link: s.link }); }
       else { if (!first) mark(0); hint(mouse ? "Ziehen verschiebt die Karte, das Mausrad zoomt" : "Mit einem Finger verschieben, mit zwei Fingern drehen und zoomen"); }
       busesReady();
+      fieldsReady();
       import("oelde:namen").then(({ default: all }) => { names = all; }, () => {});
     },
   });

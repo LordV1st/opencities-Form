@@ -61,6 +61,10 @@ export type Options = {
   ownCredit?: boolean;
   /** `tapped` is true when someone clicked it on the map, and false when a search, a link or the page chose it. */
   onPick?: (picked: Picked | null, how: { tapped: boolean }) => void;
+  /** Someone clicked a field, or something else after one. Only places with fields call it. */
+  onField?: (field: import("./fields.ts").FieldFacts | null) => void;
+  /** The season the fields open in, or null to keep the photo of the ground. */
+  season?: import("./fields.ts").Season | null;
   /** Someone clicked a stop of the tour, on the map or while roaming. Giving true keeps its page closed. */
   onStop?: (stop: Landmark) => boolean;
   onReady?: (city: CityView) => void;
@@ -156,7 +160,7 @@ export function landingChecks(resolve: () => void) {
   };
 }
 
-async function start(el: HTMLElement, { place: id, base = "https://opencities.dev/places", label, onPick, onStop, onTileError, streamBuildings, requireSquares, camera: initialPose, onEdge, busNote, ownCredit }: Options, life: AbortController) {
+async function start(el: HTMLElement, { place: id, base = "https://opencities.dev/places", label, onPick, onStop, onTileError, streamBuildings, requireSquares, camera: initialPose, onEdge, onField, season, busNote, ownCredit }: Options, life: AbortController) {
   const gone = () => life.signal.aborted;
   const folder = `${base}/${id}`;
   const get = async <T>(name: string, fallback?: T, request?: RequestInit): Promise<T> => {
@@ -164,7 +168,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     if (!r.ok) { if (fallback !== undefined) return fallback; throw new Error(`${id} could not be loaded (${r.status}).`); }
     return r.json() as Promise<T>;
   };
-  let buses: import("./buses.ts").Buses | null = null, busInfo: ReturnType<typeof import("./bus-card.ts").busCard> | null = null, /** A bus that the view stays with, until someone moves the map. */ riding = false;
+  let fields: import("./fields.ts").Fields | null = null, buses: import("./buses.ts").Buses | null = null, busInfo: ReturnType<typeof import("./bus-card.ts").busCard> | null = null, /** A bus that the view stays with, until someone moves the map. */ riding = false;
   /** What contributors wrote, with every shape. Only cutting the whole map needs the shapes, and the squares already hold them. */
   const allEdits = () => get<Edits>("edits.json", { buildings: {}, businesses: [] });
   const editsHere = get<Edits | null>("edits-light.json", null).then((e) => e ?? allEdits());
@@ -368,6 +372,18 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     if (what) { if (!person) select(null); riding = "bus" in what; busInfo?.open(what); } else busInfo?.close();
     return Boolean(what);
   };
+  /** Chooses the field at a spot on the screen, from -1 to 1 each way, unless something stands in front of it. */
+  const chooseField = (x: number, y: number) => {
+    if (!fields) return;
+    const caster = new THREE.Raycaster(), p = new THREE.Vector3();
+    caster.setFromCamera(new THREE.Vector2(x, y), camera);
+    let above = 0, below = 0;
+    for (let t = 1; t < 40_000 && !below; t *= 1.02) { caster.ray.at(t, p); if (p.y <= city.ground(p.x, p.z)) below = t; else above = t; }
+    if (!below) return;
+    for (let i = 0; i < 12; i++) { const t = (above + below) / 2; caster.ray.at(t, p); if (p.y <= city.ground(p.x, p.z)) below = t; else above = t; }
+    const field = fields.at(p.x, p.z);
+    if (field) onField?.(fields.choose(field));
+  };
   const under = (x: number, y: number) => {
     const caster = new THREE.Raycaster();
     caster.setFromCamera(new THREE.Vector2(x, y), camera);
@@ -452,6 +468,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   /** `tapped` says that someone clicked it on the map. It stays true when a slow part of the map delays the answer. */
   const select = (b: string | null, fly = false, tapped = false) => {
     if (gone()) return;
+    if (fields?.chosen) { fields.choose(null); onField?.(null); }
     wanted = b;
     wantedTapped = tapped;
     const named = b ? tags.find((t) => t.sight === b) ?? null : null;
@@ -741,6 +758,11 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     // A parked view may have missed a change in daylight or weather.
     const settle = still || (person && dt === 0) ? 1 : Math.min(1, dt * 2.6);
     city.settle(settle);
+    if (fields) {
+      // While roaming, the spot is where the eye is. On the map it is a little in front of the middle, where people see the most.
+      const roams = Boolean(person || vehicle?.frame), eye = camera.position, k = roams ? 1 : 0.35 * Math.min(1, 260 / Math.max(1, cam.distance));
+      if (fields.step(still ? 0 : dt, look.x + (eye.x - look.x) * k, look.z + (eye.z - look.z) * k, roams ? Math.max(0, eye.y - city.ground(eye.x, eye.z)) : cam.distance)) wake();
+    }
     if (buses) {
       const walking = Boolean(person || vehicle?.frame), at = person?.at ?? vehicle?.frame;
       buses.step(still ? 0 : dt, camera.position, look, cam.distance, walking && at ? { at, ...(person?.lights() ?? { signals: [], round: 0 }) } : null);
@@ -1037,13 +1059,14 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       if (chooseBus(e.clientX - r.left, e.clientY - r.top, e.pointerType === "mouse" ? 3 : 10)) return;
       const ray = new THREE.Raycaster();
       ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), camera);
-      const hit = pick(ray.ray, solids())?.id ?? null;
+      const first = pick(ray.ray, solids()), hit = first?.id ?? null;
       if (!hit && next) {
         // A tap on the city next door goes there first.
         const { origin: o, direction: d } = ray.ray, k = d.y < 0 ? (look.y - aloft - o.y) / d.y : 0, x = o.x + d.x * k, z = o.z + d.z * k;
         if (k > 0 && k < 6000 && next.owner(x, z)) { Object.assign(goal, { x, z }); return nudge(); }
       }
       choose(hit);
+      if (!first) chooseField(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2);
     },
     pointercancel: (e: PointerEvent) => lift(e),
     contextmenu: (e: Event) => e.preventDefault(),
@@ -1095,6 +1118,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     next?.dispose();
     busInfo?.dispose();
     buses?.dispose();
+    fields?.dispose();
     city.dispose();
     disposeRenderer();
   };
@@ -1153,7 +1177,12 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   void factsLoaded();
   wake();
   view.style.opacity = "1";
-  // The buses come after the first view, only where a place has them.
+  // The fields and the buses come after the first view, only where a place has them.
+  if (place.fields) void Promise.all([get<import("./fields.ts").FieldFile | null>("fields.json", null), import("./fields.ts")]).then(([file, { fieldsOf }]) => {
+    if (!file || gone()) return;
+    fields = fieldsOf({ file, ground: city.ground, hills: data.hills, scene: city.scene, small: city.closeUp.small, defines: city.skin.defines, uniforms: city.skin.uniforms, season, wake });
+    wake();
+  }, () => {});
   if (place.buses) void Promise.all([get<import("./bus-times.ts").BusFile | null>("buses.json", null), import("./buses.ts"), import("./bus-card.ts")]).then(([file, { busesOf }, { busCard }]) => {
     if (!file || gone()) return;
     buses = busesOf({ file, ground: city.ground, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, scale: city.scale, dense: () => renderer.getPixelRatio(), decks: data.decks ?? [], cars: () => city.cars });
@@ -1229,7 +1258,9 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       const name = idUnder({ clientX: r.left + px, clientY: r.top + py }, 6);
       if (name) return choose(name);
       if (chooseBus(px, py, 6)) return;
-      choose(under(x, y));
+      const hit = under(x, y);
+      choose(hit);
+      if (!hit) chooseField(x, y);
     },
     /** Whether a building with a page is at a spot on the screen, from -1 to 1 each way. It chooses nothing. */
     has: (x: number, y: number) => under(x, y) !== null,
@@ -1310,6 +1341,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     needsHelp(show: boolean) { city.setHelp(show); next?.setHelp(show); wake(); },
     /** Moves the sun, or brings out the moon and the city's lights. Places open in the afternoon. */
     time(t: Time) { city.setTime(t); next?.setTime(t); wake(); },
+    /** Shows the fields in spring or in summer, or with null only the photo of the ground. It gives what grows on the map and the season, or null where there are no fields. */
+    fields(next?: import("./fields.ts").Season | null) { if (!fields) return null; if (next !== undefined) fields.show(next); return { ...fields.crops(), season: fields.season, status: fields.status(), at: (at: [lat: number, lon: number]) => { const [x, y] = flat(at), f = fields!.at(x / 2, -y / 2); return f && fields!.facts(f); } }; },
     /** Shows the ways of these bus lines on the map, by their number, of all lines with true, or none with false. It gives false where there are no buses. */
     busLines(show: boolean | string[]) {
       if (!buses) return false;

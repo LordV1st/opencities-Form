@@ -134,7 +134,7 @@ for (const [id, folder] of source) {
   const sharpest = join(root, ".cache/ground", id), cutUp = existsSync(sharpest) ? readdirSync(sharpest).find((n) => existsSync(join(sharpest, n, "index.json"))) : undefined;
   const ground = cutUp && { made: cutUp, levels: json(join(sharpest, cutUp, "index.json")).levels };
   if (ground) cpSync(join(sharpest, cutUp), join(target, "ground", cutUp), { recursive: true });
-  writeFileSync(join(target, "place.json"), JSON.stringify({ ...place, landmarks: placeLandmarks(place, drawn, existsSync(join(folder, "sights.json")) ? json(join(folder, "sights.json")).sights : {}), squares, ...(existsSync(join(folder, "buses.json")) && { buses: true }), ...(ground && { ground }) }));
+  writeFileSync(join(target, "place.json"), JSON.stringify({ ...place, landmarks: placeLandmarks(place, drawn, existsSync(join(folder, "sights.json")) ? json(join(folder, "sights.json")).sights : {}), squares, ...(existsSync(join(folder, "buses.json")) && { buses: true }), ...(existsSync(join(folder, "fields.json")) && { fields: true }), ...(ground && { ground }) }));
   // The building panel downloads one small piece of what is known, and never the whole file.
   mkdirSync(join(target, "about"), { recursive: true });
   piecesOf(folder).forEach((p, i) => writeFileSync(join(target, "about", `${i}.json`), JSON.stringify(p)));

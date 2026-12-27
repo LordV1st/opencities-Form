@@ -49,6 +49,17 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 #info p{margin:3px 0 0;font-size:15px}
 #info p:empty{display:none}
 #info button{position:absolute;right:2px;top:2px;background:none;color:var(--ink);font-size:24px;padding:0}
+#crops{position:relative;margin:0 10px;width:min(330px,calc(100% - 88px));background:var(--cream);color:var(--ink);border-radius:12px;padding:12px 14px;box-shadow:var(--shade)}
+#crops h2{font-size:18px;line-height:1.2;margin:0 40px 8px 0}
+#crops>button{position:absolute;right:2px;top:2px;background:none;color:var(--ink);font-size:24px;padding:0}
+#season{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#season button{padding:0 6px}
+#crops ul{list-style:none;margin:8px 0 0;padding:0;max-height:min(26dvh,236px);overflow-y:auto}
+#crops li{display:flex;align-items:center;gap:9px;padding:3px 0;font-size:15px}
+#crops li i{flex:none;width:18px;height:18px;border-radius:5px;border:1px solid #0003}
+#crops li span{flex:1}
+#crops li small{font-size:14px;color:#6b4a43;font-variant-numeric:tabular-nums}
+#crops p{margin:8px 0 0;font-size:14px;color:#6b4a43}
 #hint{justify-self:center;margin:0 10px;padding:9px 14px;border-radius:22px;background:#2a1310d9;font-size:15px;text-align:center;pointer-events:none}
 #credit{margin:0;padding:4px 10px;background:#4a1610;font-size:12px;line-height:1.45}
 #credit a{text-underline-offset:2px}

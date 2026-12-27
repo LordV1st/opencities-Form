@@ -13,6 +13,7 @@
     "languages": "node packages/opencities/bin/opencities.mjs languages",
     "street": "node packages/opencities/bin/opencities.mjs street",
     "buses": "node packages/opencities/bin/opencities.mjs buses",
+    "fields": "node packages/opencities/bin/opencities.mjs fields",
     "landmark": "node packages/opencities/bin/opencities.mjs landmark",
     "border": "node packages/opencities/bin/opencities.mjs border",
     "ground": "node packages/opencities/bin/opencities.mjs ground",
