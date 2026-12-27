@@ -120,7 +120,7 @@
     "surveyed": 527892
   },
   "relief": 74,
-  "built": "2026-12-26",
+  "built": "2026-12-27",
   "added": "2026-12-26",
   "view": {
     "at": [
@@ -212,12 +212,6 @@
       "license": "ODbL-1.0",
       "url": "https://www.openstreetmap.org/copyright",
       "used": "Buildings, streets, water, parks"
-    },
-    {
-      "name": "Terrain Tiles (Mapzen, hosted by AWS)",
-      "license": "Various open licenses",
-      "url": "https://github.com/tilezen/joerd/blob/master/docs/attribution.md",
-      "used": "The mountains beyond the map"
     },
     {
       "name": "Geobasis NRW, Digitales Geländemodell (DGM1), through Mapterhorn",

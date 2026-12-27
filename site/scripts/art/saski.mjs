@@ -203,7 +203,7 @@ async function square() {
   }
   const paving = await add(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${N}" height="${N}">${slabs}</svg>`));
   m.drape(paving, outline, 0.1, (p) => into(p).map((v) => v / (2 * BAY)));
-  // The line of darker stone from the tomb to the flag and beyond, with its narrow joint in the middle.
+  // The line of darker stone from the tomb to the flagpole and beyond, with its narrow joint in the middle.
   const M = 4, wide = 6.4 / M;
   let dark = `<rect width="512" height="512" fill="#7f7d78"/>`;
   for (let i = 0; i < M; i++) for (let j = 0; j < M; j++) { const v = 146 + chance() * 20; dark += `<rect x="${i * 128 + 1.5}" y="${j * 128 + 1.5}" width="125" height="125" fill="rgb(${v},${v - 1},${v - 5})"/>`; }
@@ -231,13 +231,11 @@ async function square() {
   // The map still has a few lamps inside the closed site, where marquees and digs are now.
   const closed = D.fence.map((r) => pairs(r));
   for (const [x, n, h] of D.lamps) if (!insidePark([x, n]) && !closed.some((r) => inRing([x, n], r))) mast(x, n, h || 8.5, true);
-  // The flag on its mast, on the line between the tomb and the city.
-  const flag = (x, n, h, w) => {
+  // The flagpole, on the line between the tomb and the city. It is bare, because the map never shows a country's flag.
+  const flagpole = (x, n, h) => {
     const y = m.low(x, n); k.turned("paint #e9eaea", x, n, [[0.11, y], [0.05, y + h], [0.1, y + h + 0.05], [0.01, y + h + 0.16]], 10); k.square(GRANITE, x, n, [[0.6, y], [0.6, y + 0.25]]);
-    const t = 12, at = (i, v) => { const u = (i / t) * w * 1.6; return [x + 0.08 + u * cos(0.5), y + h - 0.1 - w * v - 0.12 * w * (i / t), -(n + u * sin(0.5) + 0.12 * w * sin(i * 0.9) * (i / t))]; };
-    for (let i = 0; i < t; i++) for (const [name, v0, v1] of [["paint #f2f2f0", 0, 0.5], ["paint #cf1f33", 0.5, 1]]) k.s.quad(name, at(i, v1), at(i + 1, v1), at(i + 1, v0), at(i, v0));
   };
-  flag(101.66, 126.59, 12, 2);
+  flagpole(101.66, 126.59, 12);
   m.drape("stone #77756f", pairs(D.plaque), 0.13);
   // The two marshals and presidents across the street, simplified.
   const coat = figure("coat");
@@ -245,7 +243,6 @@ async function square() {
   // From far away only the mast shows, and a click on it opens the square's page.
   const light = model([101.66, 126.59]), y = light.low(101.66, 126.59);
   light.k.square("paint #dcdedd", 101.66, 126.59, [[0.12, y], [0.09, y + 12.1]]);
-  for (const [name, v0, v1] of [["paint #f2f2f0", 11, 11.9], ["paint #cf1f33", 10, 11]]) { const p = [101.75, 126.6], q = [104.4, 128.1]; light.s.quad(name, [p[0], y + v0, -p[1]], [q[0], y + v0, -q[1]], [q[0], y + v1, -q[1]], [p[0], y + v1, -p[1]]); light.s.quad(name, [q[0], y + v0, -q[1]], [p[0], y + v0, -p[1]], [p[0], y + v1, -p[1]], [q[0], y + v1, -q[1]]); }
   return { m, light, pictures };
 }
 const inRing = ([x, y], r) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [a, b] = [r[i], r[j]]; if (a[1] > y !== b[1] > y && x < ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
@@ -369,7 +366,7 @@ const ODBL = "ODbL-1.0", COLORS = "Colors and small details are estimated from o
 const SELF = "https://github.com/william-wei-zhu/opencities/blob/main/site/scripts/art/saski.mjs";
 const ALL = {
   "tomb-of-the-unknown-soldier-warsaw": { make: tomb, name: "Tomb of the Unknown Soldier", building: "w72833763", source: SELF, notes: `Piers, balusters, plaques, urns and the flame stand where OpenStreetMap maps them, with its heights, which match the GUGiK surface model. The arches, the reliefs and the slant of the broken columns are estimated. ${COLORS}` },
-  "pilsudski-square": { make: square, name: "Piłsudski Square", building: "r4580653", partly: true, source: SELF, notes: `Outlines, lawns, lamps and the fence are from OpenStreetMap in December 2026. The two digs where the Saxon Palace and Brühl Palace stood are GUGiK's open aerial photo of 27 April 2025, laid flat because the map's ground can't be cut open. The size of the slabs, the boards on the fence, the flag's height and the statues of Piłsudski and Kaczyński are simplified and estimated. ${COLORS}` },
+  "pilsudski-square": { make: square, name: "Piłsudski Square", building: "r4580653", partly: true, source: SELF, notes: `Outlines, lawns, lamps and the fence are from OpenStreetMap in December 2026. The two digs where the Saxon Palace and Brühl Palace stood are GUGiK's open aerial photo of 27 April 2025, laid flat because the map's ground can't be cut open. The size of the slabs, the boards on the fence, the flagpole's height and the statues of Piłsudski and Kaczyński are simplified and estimated. ${COLORS}` },
   "saxon-palace-marquee-north": { simple: true, make: () => marquee([0, 1], [5.6, 6.6]), name: "Saxon Palace site, north marquee", building: "r14783700", partly: true, source: SELF, notes: `A marquee over the uncovered cellars. Outline and heights measured from the GUGiK surface model. It was still there in photos of April 2026. ${COLORS}` },
   "saxon-palace-marquee-south": { simple: true, make: () => marquee([2, 3], [7.5, 5.6]), name: "Saxon Palace site, south marquee", building: "r14783700", partly: true, source: SELF, notes: `A marquee over the uncovered cellars. Outline and heights measured from the GUGiK surface model. It was still there in photos of April 2026. ${COLORS}` },
   "papal-cross-warsaw": { simple: true, make: cross, name: "Papal Cross", building: "w238663499", source: SELF, notes: `Outline and heights from OpenStreetMap. ${COLORS}` },

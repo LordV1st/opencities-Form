@@ -3,6 +3,9 @@ import type { Ground, Hills } from "./hills.ts";
 /** A square below the street, or open stairs down to a passage. `edge` is where the ground is cut open, as [east, south] in local meters. `floor` is what lies inside, as flat pieces with the height of each corner. */
 export type Pit = { edge: [x: number, z: number][]; floor: [x: number, z: number, up: number][][] };
 
+/** The side of a square that floors are looked up by, in meters. */
+const SQUARE = 8;
+
 /** How many corners the edges may have in all, so a phone can draw them. */
 export const EDGES = 96;
 
@@ -31,11 +34,25 @@ export function nearPit(pits: Pit[], room = 2) {
   return (x: number, z: number) => spans.some(([a, b, c, d]) => x > a - room && z > b - room && x < c + room && z < d + room);
 }
 
+/** Whether a spot is in a pit. */
+export function inPit(pits: Pit[]) {
+  const all = pits.map(({ edge }) => ({ edge, near: nearPit([{ edge, floor: [] }], 0) }));
+  return (x: number, z: number) => all.some((p) => p.near(x, z) && holds(p.edge, x, z));
+}
+
 /** The ground with the pits in it, so people walk on their floors and down their stairs. */
 export function sunk(ground: Ground, pits: Pit[]): Ground {
-  const all = pits.map((pit) => ({ edge: pit.edge, near: nearPit([pit], 0), floor: pit.floor.map((ring) => ({ ring, level: levelOf(ring) })) }));
+  const all = pits.map((pit) => {
+    const floor = pit.floor.map((ring) => ({ ring, level: levelOf(ring) })), squares = new Map<number, typeof floor>();
+    // Each piece is listed in every square it touches, in its own order, so a floor of many pieces is as quick as a small one.
+    for (const f of floor) {
+      const [a, b, c, d] = spanOf(f.ring).map((v, i) => Math.floor((v + (i < 2 ? -0.01 : 0.01)) / SQUARE));
+      for (let i = a; i <= c; i++) for (let j = b; j <= d; j++) { const key = i * 1e5 + j, own = squares.get(key); if (own) own.push(f); else squares.set(key, [f]); }
+    }
+    return { edge: pit.edge, near: nearPit([pit], 0), first: floor[0], at: (x: number, z: number) => squares.get(Math.floor(x / SQUARE) * 1e5 + Math.floor(z / SQUARE)) };
+  });
   return (x, z) => {
-    for (const p of all) if (p.near(x, z) && holds(p.edge, x, z)) return (p.floor.find((f) => holds(f.ring, x, z)) ?? p.floor[0]).level(x, z);
+    for (const p of all) if (p.near(x, z) && holds(p.edge, x, z)) return (p.at(x, z)?.find((f) => holds(f.ring, x, z)) ?? p.first).level(x, z);
     return ground(x, z);
   };
 }
@@ -44,12 +61,15 @@ export function sunk(ground: Ground, pits: Pit[]): Ground {
 export function pitWalls(pits: Pit[], ground: Ground, triangulate: (ring: [number, number][]) => number[][]) {
   const position: number[] = [], normal: number[] = [], under = sunk(ground, pits);
   const tri = (n: number[], ...p: number[][]) => { for (const q of p) { position.push(...q); normal.push(...n); } };
+  // Two pieces that share a side at the same heights need no wall between them. Looking there could find the street instead, where the side runs into a wall at a sharp angle.
+  const key = (...ends: number[][]) => ends.map((c) => c.join()).sort().join(" "), sides = new Map<string, number>();
+  for (const { floor } of pits) for (const ring of floor) ring.forEach((a, i) => { const k = key(a, ring[(i + 1) % ring.length]); sides.set(k, (sides.get(k) ?? 0) + 1); });
   for (const { floor } of pits) for (const ring of floor) {
     const level = levelOf(ring), up = [level(0, 0) - level(1, 0), 1, level(0, 0) - level(0, 1)], long = Math.hypot(...up);
     for (const t of triangulate(ring.map(([x, z]) => [x, z]))) tri(up.map((v) => v / long), ...t.map((i) => [ring[i][0], ring[i][2], ring[i][1]]));
     ring.forEach((a, i) => {
       const b = ring[(i + 1) % ring.length], far = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      if (far < 0.01) return;
+      if (far < 0.01 || sides.get(key(a, b))! > 1) return;
       let out = [(b[1] - a[1]) / far, (a[0] - b[0]) / far];
       if (holds(ring, (a[0] + b[0]) / 2 + out[0] * 0.02, (a[1] + b[1]) / 2 + out[1] * 0.02)) out = out.map((v) => -v);
       // Short steps, because the ground above bends. Each looks just outside, a little in from its ends, so a corner never finds the wrong neighbor.

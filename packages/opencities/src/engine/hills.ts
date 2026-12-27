@@ -1,14 +1,15 @@
 import * as THREE from "three";
 import { aside } from "./aside.ts";
 import { type Pit, pitWalls, sunk } from "./pit.ts";
-import { APPROACH, CLEARANCE, openings, WALL_HALF, type Tunnel } from "./tunnel.ts";
+import { CLEARANCE, openings, WALL_HALF, type Tunnel } from "./tunnel.ts";
 import { cornersOf } from "./corners.ts";
 import { picture } from "./detail.ts";
+import { type Fine, finerOf } from "./fine.ts";
 import { beyondFragment, LIGHT, terrainFragment, terrainVertex } from "./shaders.ts";
 import { PATCH_CELLS, terrainGrid, terrainPatches } from "./terrain.ts";
 
 /** Real ground heights on a square grid, in decimeters above the sea. Each number is the change from the one before it, row by row from the north, which keeps the file small. */
-export type Hills = { /** The elevation that counts as 0, where it isn't the sea. */ low?: number; half: number; across: number; steps: number[]; /** Roads that run through a hill. */ tunnels?: Tunnel[]; /** Squares and stairs below the street. */ pits?: Pit[] };
+export type Hills = { /** The elevation that counts as 0, where it isn't the sea. */ low?: number; /** The lowest ground is one even level, so it is drawn as sharply as a flat map, and only what rises above it is painted on the slopes. */ level?: boolean; half: number; across: number; steps: number[]; /** Finer ground in some of the squares. */ fine?: Fine; /** Roads that run through a hill. */ tunnels?: Tunnel[]; /** Squares and stairs below the street. */ pits?: Pit[] };
 /** Coarse heights around the hills, which leave a hole for them: `ring` is how many squares wide it is on each side. */
 export type Beyond = Hills & { ring: number; /** It has no photo of its own. */ bare?: boolean };
 /** A raised road, or a bridge cable when it is under 2 meters wide: width, then east, north and up for each point, in half meters. */
@@ -20,13 +21,19 @@ const FLAT: Ground = () => 0;
 
 export function groundOf(hills?: Hills): Ground {
   if (!hills) return FLAT;
-  const { half, across } = hills, up = heightsOf(hills), cell = (2 * half) / (across - 1);
+  const { half, across } = hills, up = heightsOf(hills), cell = (2 * half) / (across - 1), finer = hills.fine ? finerFor(hills) : null, n = hills.fine?.across ?? 1;
+  /** Two flat triangles in a square, the same ones the ground is drawn with, so nothing floats or sinks. */
+  const flat = (list: Float32Array, at: number, row: number, u: number, v: number) => {
+    const a = list[at], b = list[at + 1], d = list[at + row], e = list[at + row + 1];
+    return u + v <= 1 ? a + (b - a) * u + (d - a) * v : e + (d - e) * (1 - u) + (b - e) * (1 - v);
+  };
   const plain: Ground = (x, z) => {
     const c = Math.min(across - 1.001, Math.max(0, (x + half) / cell)), r = Math.min(across - 1.001, Math.max(0, (z + half) / cell));
     const i = Math.floor(c), j = Math.floor(r), u = c - i, v = r - j, at = j * across + i;
-    const [a, b, d, e] = [up[at], up[at + 1], up[at + across], up[at + across + 1]];
-    // The same two triangles the ground is drawn with, so nothing floats or sinks.
-    return u + v <= 1 ? a + (b - a) * u + (d - a) * v : e + (d - e) * (1 - u) + (b - e) * (1 - v);
+    const own = finer?.get(at);
+    if (!own) return flat(up, at, across, u, v);
+    const a = Math.min(n - 1, Math.floor(u * n)), b = Math.min(n - 1, Math.floor(v * n));
+    return flat(own, b * (n + 1) + a, n + 1, u * n - a, v * n - b);
   };
   return hills.pits?.length ? sunk(plain, hills.pits) : plain;
 }
@@ -46,6 +53,13 @@ function heightsOf(hills: Hills) {
   return up;
 }
 
+const keptFiner = new WeakMap<Hills, Map<number, Float32Array>>();
+function finerFor(hills: Hills) {
+  let finer = keptFiner.get(hills);
+  if (!finer) keptFiner.set(hills, (finer = finerOf(hills, heightsOf(hills))));
+  return finer;
+}
+
 /** Where a building stands on a slope: the lowest ground under it, and how far its middle is above that. */
 export function footing(ground: Ground, ring: THREE.Vector2[]) {
   if (ground === FLAT) return { foot: 0, rise: 0 };
@@ -55,6 +69,8 @@ export function footing(ground: Ground, ring: THREE.Vector2[]) {
 
 /** Flat layers in the order they are painted. One that is `over` keeps to the land. */
 export type Paint = { geometry: THREE.BufferGeometry; color: string; over?: boolean }[];
+/** Whether any of it is a beach. Only such a map asks the ground to look for sand, so every other one is drawn as before. */
+export const hasSand = (paint: Paint) => paint.some((p) => p.color === LIGHT.sand);
 /** Paints flat layers into one picture of a box: west, north, east and south in the scene. Where nothing is painted, it stays clear. */
 export function paintFlat(renderer: THREE.WebGLRenderer, paint: Paint, [west, north, east, south]: [number, number, number, number], size: number) {
   const only = new THREE.Scene(), x = (west + east) / 2, z = (north + south) / 2;
@@ -64,9 +80,11 @@ export function paintFlat(renderer: THREE.WebGLRenderer, paint: Paint, [west, no
   eye.position.set(x, 50, z);
   eye.up.set(0, 0, -1);
   eye.lookAt(x, 0, z);
+  // With a beach, a layer that is `over` leaves no color past the shore, so the ground can take the empty sea back out of a mixed pixel.
+  const sandy = hasSand(paint);
   const used = paint.map(({ geometry, color, over }, i) => {
     // Streets and parks keep to the land, so one that crosses water doesn't paint a causeway.
-    const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(color), side: THREE.DoubleSide, depthTest: false, depthWrite: false, ...(over && { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }) });
+    const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(color), side: THREE.DoubleSide, depthTest: false, depthWrite: false, ...(over && { transparent: true, blending: THREE.CustomBlending, blendSrc: sandy ? THREE.DstAlphaFactor : THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }) });
     const o = new THREE.Mesh(geometry, m);
     o.renderOrder = i;
     // Three draws see-through things last, so everything counts as see-through to keep the order.
@@ -89,9 +107,9 @@ export function paintFlat(renderer: THREE.WebGLRenderer, paint: Paint, [west, no
 
 /** The hills, wearing the map's own colors until the photos arrive. `paint` holds the flat layers in the order they are painted. */
 export function buildHills(hills: Hills, paint: Paint, uniforms: Record<string, THREE.IUniform>, cliffs = false, country = false, stream = false, rock?: string) {
-  const { half, across } = hills, grid = terrainGrid(hills, heightsOf(hills));
+  const { half, across } = hills, grid = terrainGrid(hills, heightsOf(hills), hills.fine && finerFor(hills));
   const map = { value: null as THREE.Texture | null };
-  const material = new THREE.ShaderMaterial({ defines: { PHOTO: 1, HILLS: 1, ...(uniforms.uPhotoAtlas && { STREAMED_SCENERY: 1 }), ...(uniforms.uSharpWide && { SHARP_GROUND: (uniforms.uSharpWide.value as number[]).length }), ...(cliffs && { CLIFFS: 1 }), ...(country && { COUNTRY: 1 }), ...(rock && { ROCK: 1 }) }, vertexShader: terrainVertex, fragmentShader: terrainFragment, uniforms: { ...uniforms, uPaint: map, uWaterColor: { value: new THREE.Color(LIGHT.water) }, uHalf: { value: half }, ...(rock && { uRock: { value: new THREE.Color(rock) } }) }, side: THREE.DoubleSide });
+  const material = new THREE.ShaderMaterial({ defines: { PHOTO: 1, HILLS: 1, ...(uniforms.uPhotoAtlas && { STREAMED_SCENERY: 1 }), ...(uniforms.uSharpWide && { SHARP_GROUND: (uniforms.uSharpWide.value as number[]).length }), ...(cliffs && { CLIFFS: 1 }), ...(country && { COUNTRY: 1 }), ...(rock && { ROCK: 1 }), ...(hasSand(paint) && { SAND: 1 }), ...(uniforms.uFestive && { FESTIVE: 1 }), ...(hills.level && { LEVEL: 1 }) }, vertexShader: terrainVertex, fragmentShader: terrainFragment, uniforms: { ...uniforms, uPaint: map, uWaterColor: { value: new THREE.Color(LIGHT.water) }, uSandColor: { value: new THREE.Color(LIGHT.sand) }, uHalf: { value: half }, ...(rock && { uRock: { value: new THREE.Color(rock) } }) }, side: THREE.DoubleSide });
   if (hills.tunnels) portals(material, hills.tunnels);
   const below = hills.pits?.length ? pitsOf(hills, hills.pits, material) : null;
   const patches = stream && across > PATCH_CELLS + 1 ? terrainPatches(hills, grid, groundOf(hills), material) : null;
@@ -105,6 +123,8 @@ export function buildHills(hills: Hills, paint: Paint, uniforms: Record<string, 
   let closed = false;
   return {
     mesh,
+    /** What the flat land under the shore needs to know where the beaches are, if there are any. */
+    beaches: hasSand(paint) ? { uPaint: map, uHalf: material.uniforms.uHalf, uSandColor: material.uniforms.uSandColor } : null,
     follow: patches?.follow,
     status: () => patches?.status() ?? null,
     /** Paints the land, parks and streets into one picture, once. Where nothing is painted, the sea shows. */
@@ -165,13 +185,15 @@ export function buildBeyond(beyond: Beyond, hills: Hills, ground: Ground, wild: 
   };
 }
 
-type Raised = { ground?: (x: number, z: number) => number; /** Which decks are earth ramps. */ banks?: number[]; /** Supports, each as [east, north, height of the road, direction, width of the road]. */ posts?: number[][] };
+/** By deck index. Only the striped road also carries cars. */
+export type DeckPaths = Partial<Record<number, "walk" | "cycle" | "orange" | "shared" | "circle" | "lanes">>;
+type Raised = { paths?: DeckPaths; ground?: (x: number, z: number) => number; /** Which decks are earth ramps. */ banks?: number[]; /** Supports, each as [east, north, height of the road, direction, width of the road]. */ posts?: number[][] };
 
 /** Bridges and raised roads: a road on top, a side you can see, and a soffit. Ramps reach the ground, and edges have a low wall except where another road joins. */
 export const deckGeometry = (decks: Deck[], road: string, colors?: string[], raised?: Raised) => decksOf(decks, road, colors, raised)();
 
 /** The same, for making only some of the roads at a time. They still join the others. */
-export function decksOf(decks: Deck[], road: string, colors?: string[], { ground = () => 0, banks, posts = [] }: Raised = {}) {
+export function decksOf(decks: Deck[], road: string, colors?: string[], { ground = () => 0, banks, posts = [], paths }: Raised = {}) {
   let all: ReturnType<typeof cornersOf>;
   const top = new THREE.Color(road).toArray(), solid = new Set(banks), concrete = new THREE.Color("#a3a29d").toArray();
   const face = (p: THREE.Vector3[], n: THREE.Vector3, color: number[], isTop = false) => { for (const i of [0, 1, 2, 0, 2, 3]) { all.start(); all.add(p[i].x, p[i].y, p[i].z); all.add(n.x, n.y, n.z); all.add(0, isTop ? -1 : 20); all.add(5, 0, 5, 20); all.add(color[0], color[1], color[2]); all.end(); } };
@@ -185,34 +207,66 @@ export function decksOf(decks: Deck[], road: string, colors?: string[], { ground
   const lines = decks.map(([width, ...flat], index) => {
     const line: THREE.Vector3[] = [];
     for (let i = 0; i < flat.length; i += 3) line.push(new THREE.Vector3(flat[i] / 2, flat[i + 2] / 2, -flat[i + 1] / 2));
-    if (banks && width >= 2) for (let i = 0; i + 1 < line.length; i++) { const [a, b] = [line[i], line[i + 1]], half = width / 2 + 0.9; for (let x = Math.floor((Math.min(a.x, b.x) - half) / CELL); x <= Math.floor((Math.max(a.x, b.x) + half) / CELL); x++) for (let z = Math.floor((Math.min(a.z, b.z) - half) / CELL); z <= Math.floor((Math.max(a.z, b.z) + half) / CELL); z++) { const k = `${x},${z}`, l = squares.get(k), s = { index, a, b, half }; if (l) l.push(s); else squares.set(k, [s]); } }
+    if (banks && width >= 2) for (let i = 0; i + 1 < line.length; i++) { const [a, b] = [line[i], line[i + 1]], half = width / 2 + (paths?.[index] ? 0.1 : 0.9); for (let x = Math.floor((Math.min(a.x, b.x) - half) / CELL); x <= Math.floor((Math.max(a.x, b.x) + half) / CELL); x++) for (let z = Math.floor((Math.min(a.z, b.z) - half) / CELL); z <= Math.floor((Math.max(a.z, b.z) + half) / CELL); z++) { const k = `${x},${z}`, l = squares.get(k), s = { index, a, b, half }; if (l) l.push(s); else squares.set(k, [s]); } }
     return line;
   });
   return (which = lines.map((_, i) => i), held = posts.map((_, i) => i)) => {
   all = cornersOf({ position: 3, normal: 3, aWall: 2, aBuild: 4, aPaint: 3 });
   for (const index of which) {
     const line = lines[index];
-    const width = decks[index][0];
+    const width = decks[index][0], kind = paths?.[index], half = width / 2 + (kind ? 0 : 0.8);
+    // The five round platforms supply their own visible deck and railings.
+    if (kind === "circle") continue;
     // The Golden Gate Bridge is orange. Everything else here is concrete or steel.
     const side = colors ? (colors[index] ? new THREE.Color(colors[index]).toArray() : concrete) : line.some((p) => p.x < -4400 && p.z < -1300 && p.z > -2700) ? new THREE.Color("#b5452f").toArray() : concrete;
     const cable = width < 2;
     const across = line.map((_, i) => {
       const d = line[Math.min(line.length - 1, i + 1)].clone().sub(line[Math.max(0, i - 1)]);
-      return new THREE.Vector3(-d.z, 0, d.x).normalize().multiplyScalar(cable ? 1.1 : width / 2 + 0.8);
+      return new THREE.Vector3(-d.z, 0, d.x).normalize().multiplyScalar(cable ? 1.1 : half);
     });
-    const thick = cable ? 2.2 : banks ? 1.4 : width > 10 ? 2.6 : 1.8, down = (p: THREE.Vector3) => { const q = p.clone(); q.y = solid.has(index) ? Math.min(p.y - 0.4, ground(p.x, p.z) - 1.5) : p.y - thick; return q; };
+    const thick = kind && kind !== "lanes" ? 0.45 : cable ? 2.2 : banks ? 1.4 : width > 10 ? 2.6 : 1.8, down = (p: THREE.Vector3) => { const q = p.clone(); q.y = solid.has(index) ? Math.min(p.y - 0.4, ground(p.x, p.z) - 1.5) : p.y - thick; return q; };
     for (let i = 0; i + 1 < line.length; i++) {
       const [a, b, s, t] = [line[i], line[i + 1], across[i], across[i + 1]], [al, ar, bl, br] = [a.clone().sub(s), a.clone().add(s), b.clone().sub(t), b.clone().add(t)];
-      face([al, ar, br, bl], new THREE.Vector3(0, 1, 0), cable ? side : top, true);
+      const up = new THREE.Vector3(0, 1, 0);
+      if (kind) {
+        // Adjacent bands share vertices so the paint follows even a steep bend.
+        const band = (left: number, right: number, paint: string | number[]) => {
+          const at = (p: THREE.Vector3, offset: THREE.Vector3, m: number) => p.clone().addScaledVector(offset, m / half);
+          face([at(a, s, left), at(a, s, right), at(b, t, right), at(b, t, left)], up, typeof paint === "string" ? new THREE.Color(paint).toArray() : paint, true);
+        };
+        const stone = "#d2c8b7", cycle = "#697679", paint = "#f4f0db";
+        if (kind === "lanes") {
+          band(-half + 5, half - 5, top);
+          for (const edge of [-1, 1]) {
+            const stripe = (l: number, r: number, tint: string) => band(edge * (half - l), edge * (half - r), tint);
+            stripe(0, 2.2, stone);
+            stripe(2.2, 2.35, paint);
+            stripe(2.35, 4.85, cycle);
+            stripe(4.85, 5, paint);
+          }
+        } else if (kind === "shared") {
+          band(-half, -0.55, stone);
+          band(-0.55, -0.4, paint);
+          band(-0.4, half, cycle);
+        } else band(-half, half, kind === "orange" ? "#d96431" : kind === "walk" ? stone : cycle);
+      } else face([al, ar, br, bl], up, cable ? side : top, true);
       if (!solid.has(index)) face([down(al), down(ar), down(br), down(bl)], new THREE.Vector3(0, -1, 0), side);
       face([al, bl, down(bl), down(al)], s.clone().negate().normalize(), side);
       face([ar, br, down(br), down(ar)], s.clone().normalize(), side);
       if (!banks || cable) continue;
-      const n = Math.max(1, Math.ceil(a.distanceTo(b) / 12));
+      const n = Math.max(1, Math.ceil(a.distanceTo(b) / (kind ? 3.5 : 12)));
       for (const way of [-1, 1]) for (let k = 0; k < n; k++) {
-        const at = (u: number, m: number, up: number) => { const p = a.clone().lerp(b, u).addScaledVector(s.clone().lerp(t, u), (way * (width / 2 + 0.8 + m)) / (width / 2 + 0.8)); p.y += up; return p; }, [u, v] = [k / n, (k + 1) / n], mid = at((u + v) / 2, 0, 0), past = at((u + v) / 2, 1.4, 0);
-        if (mid.y - ground(mid.x, mid.z) < 1 || joined(index, mid.x, mid.y, mid.z) || joined(index, past.x, past.y, past.z)) continue;
+        const at = (u: number, m: number, up: number) => { const p = a.clone().lerp(b, u).addScaledVector(s.clone().lerp(t, u), (way * (half + m)) / half); p.y += up; return p; }, [u, v] = [k / n, (k + 1) / n], mid = at((u + v) / 2, 0, 0), past = at((u + v) / 2, 1.4, 0);
+        if (mid.y - ground(mid.x, mid.z) < (kind ? 0.07 : 1) || joined(index, mid.x, mid.y, mid.z) || joined(index, past.x, past.y, past.z)) continue;
         const out = s.clone().multiplyScalar(way).normalize();
+        if (kind) {
+          const steel = new THREE.Color(kind === "lanes" ? "#41766e" : "#899797").toArray();
+          for (const h of [0.55, 1.14]) face([at(u, 0, h - 0.08), at(v, 0, h - 0.08), at(v, 0, h), at(u, 0, h)], out, steel);
+          face([at(u, 0, 1.14), at(v, 0, 1.14), at(v, -0.12, 1.14), at(u, -0.12, 1.14)], up, steel);
+          const end = Math.min(v, u + 0.1 / a.distanceTo(b));
+          face([at(u, 0, 0), at(end, 0, 0), at(end, 0, 1.1), at(u, 0, 1.1)], out, steel);
+          continue;
+        }
         face([at(u, -0.3, 0), at(v, -0.3, 0), at(v, -0.3, 0.85), at(u, -0.3, 0.85)], out.clone().negate(), side);
         face([at(u, -0.3, 0.85), at(v, -0.3, 0.85), at(v, 0, 0.85), at(u, 0, 0.85)], new THREE.Vector3(0, 1, 0), side);
         face([at(u, 0, 0), at(v, 0, 0), at(v, 0, 0.85), at(u, 0, 0.85)], out, side);
@@ -238,10 +292,14 @@ function pitsOf(hills: Hills, pits: Pit[], material: THREE.ShaderMaterial) {
   const under = new THREE.ShaderMaterial({ defines: { ...material.defines }, vertexShader: material.vertexShader, fragmentShader: material.fragmentShader, uniforms: material.uniforms, side: THREE.DoubleSide });
   // Each side of an edge, from one corner to the next. Together they say whether a spot is inside.
   const sides = pits.flatMap(({ edge }) => edge.map(([x, z], i) => { const [a, b] = edge[(i + 1) % edge.length]; return new THREE.Vector4(x, z, a, b); }));
-  const box = new THREE.Box2().setFromPoints(sides.map((s) => new THREE.Vector2(s.x, s.y)));
+  // Each pit has a box of its own, so only the ground right around it looks at its sides.
+  let last = 0;
+  const boxes = pits.map(({ edge }) => { const box = new THREE.Box2().setFromPoints(edge.map(([x, z]) => new THREE.Vector2(x, z))); return new THREE.Vector4(box.min.x, box.min.y, box.max.x, box.max.y); });
   material.defines.PITS = sides.length;
+  material.defines.PIT_BOXES = boxes.length;
   material.uniforms.uPit = { value: sides };
-  material.uniforms.uPitBox = { value: new THREE.Vector4(box.min.x, box.min.y, box.max.x, box.max.y) };
+  material.uniforms.uPitBox = { value: boxes };
+  material.uniforms.uPitEnd = { value: pits.map(({ edge }) => (last += edge.length)) };
   const { position, normal } = pitWalls(pits, groundOf({ ...hills, pits: undefined }), (ring) => THREE.ShapeUtils.triangulateShape(ring.map(([x, z]) => new THREE.Vector2(x, z)), []));
   const mesh = new THREE.Mesh(new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(position, 3)).setAttribute("normal", new THREE.Float32BufferAttribute(normal, 3)), under);
   return mesh;
@@ -252,9 +310,9 @@ function portals(material: THREE.ShaderMaterial, tunnels: Tunnel[]) {
   const cuts = openings(tunnels);
   if (!cuts.length) return;
   material.defines.TUNNELS = cuts.length;
-  material.defines.APPROACH = APPROACH.toFixed(1);
+  material.defines.CLEARANCE = CLEARANCE.toFixed(1);
   material.uniforms.uEntry = { value: cuts.map(({ from, width }) => new THREE.Vector4(...from, width / 2)) };
-  material.uniforms.uExit = { value: cuts.map(({ to }) => new THREE.Vector4(...to, CLEARANCE)) };
+  material.uniforms.uExit = { value: cuts.map(({ to, approach }) => new THREE.Vector4(...to, approach)) };
 }
 
 export function liningOf(tunnels: Tunnel[]) {
