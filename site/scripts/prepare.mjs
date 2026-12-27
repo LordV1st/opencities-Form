@@ -16,6 +16,8 @@ import { prepareScenery } from "./scenery.mjs";
 import { sendMaps } from "./maps.mjs";
 
 const site = join(dirname(fileURLToPath(import.meta.url)), ".."), root = join(site, ".."), from = join(root, "places");
+// `node site/scripts/prepare.mjs de/oelde` prepares one place again, after all of them were prepared once.
+const only = process.argv.slice(2).find((a) => !a.startsWith("-"));
 const preview = process.argv.includes("--bay"), example = join(root, "examples/bay");
 const output = preview ? join(root, ".cache/bay-preview") : join(site, "public"), to = join(output, "places");
 const json = (f) => JSON.parse(readFileSync(f, "utf8"));
@@ -51,7 +53,8 @@ const route = preview ? json(join(example, "route.json")) : null, areas = [];
 if (preview) for (const file of [join(example, "index.html"), join(example, "trip.mjs"), join(example, "drive.html"), join(example, "drive.mjs"), ...bay.map(([, folder]) => join(folder, "place.json"))]) {
   if (!existsSync(file)) throw new Error(`Missing Bay preview input: ${file}`);
 }
-rmSync(preview ? output : to, { recursive: true, force: true });
+const before = only ? json(join(to, "regions.json")) : [];
+rmSync(preview ? output : only ? join(to, only) : to, { recursive: true, force: true });
 mkdirSync(to, { recursive: true });
 // The viewer's own code divides a map into squares, so the site and the viewer always agree.
 const { outputFiles: [engine] } = await build({ stdin: { contents: 'export { cut } from "./squares.ts"; export { smallOnes } from "./heavy.ts"; export { pack, packRows } from "./pack.ts"; export { applyEdits, howKnown, flatten } from "./data.ts"; export { STYLES } from "./styles.ts";', resolveDir: join(site, "../packages/opencities/src/engine"), loader: "ts" }, bundle: true, format: "esm", platform: "node", write: false });
@@ -72,7 +75,7 @@ for (const { places } of spans) {
 const touch = (a, b) => { const both = (a.reach + b.reach) / 111320; return Math.abs(a.center[0] - b.center[0]) < both && Math.abs(a.center[1] - b.center[1]) * Math.cos(a.center[0] * Math.PI / 180) < both; };
 for (const [id, folder] of source) {
   // A place that is still being built has no place.json yet.
-  if (!existsSync(join(folder, "place.json"))) continue;
+  if (!existsSync(join(folder, "place.json")) || (only && id !== only)) continue;
   const place = json(join(folder, "place.json")), target = join(to, id);
   if (place.preferred !== undefined && (!isLink(id) || !validOutline(place.preferred, place.center))) throw new Error(`${id} can only use preferred on a link with a simple outline of [latitude, longitude] points`);
   if (preview && place.id !== id) throw new Error(`Expected Bay preview place ${id}, found ${place.id}`);
@@ -162,7 +165,11 @@ for (const [id, folder] of source) {
   list.push({ id: place.id, name: place.name, region: place.region, country: place.country, names: place.names, kind: place.kind, picture: existsSync(join(folder, "preview-small.webp")), center: place.center, added: place.added, buildings: place.counts?.drawn ?? null, edits: own + edits.businesses.length });
 }
 const first = ["us/new-york", "us/chicago", "us/san-francisco", "us/washington", "us/scottsdale"], rank = (p) => { const i = first.indexOf(p.id); return i < 0 ? 99 : i; };
-if (!preview) {
+if (only) {
+  if (!areas.length) throw new Error(`There is no place called ${only}`);
+  const beside = before.filter((a) => a.id !== only && touch(a, areas[0])), file = join(to, only, "place.json");
+  if (beside.length) writeFileSync(file, JSON.stringify({ ...json(file), beside: beside.map(({ id, name, center, reach, border, link, preferred }) => ({ id, name, center, reach, border, link, preferred })), border: areas[0].border, link: areas[0].link }));
+} else if (!preview) {
   list.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
   writeFileSync(join(to, "index.json"), JSON.stringify(list));
   // Where every map is and how far it reaches, so roaming can go on into the next one.
