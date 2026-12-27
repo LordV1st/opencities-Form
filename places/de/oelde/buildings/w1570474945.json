@@ -1,0 +1,14 @@
+{
+ "id": "w1570474945",
+ "name": "Gewerbehalle mit Solardach",
+ "by": "LordV1st",
+ "shapeSources": [
+  "https://www.wms.nrw.de/geobasis/wms_nw_dop",
+  "https://www.openstreetmap.org/way/1570474945"
+ ],
+ "notes": "The state's aerial photo of March 2026 shows a flat roof with a long skylight and solar panels. The height is the map's own estimate, and the walls are a guess.",
+ "sections": [
+  {"outline": [[51.8022798, 8.1837101], [51.8022349, 8.1833904], [51.8019385, 8.1834994], [51.8019834, 8.1838191]], "top": 9, "wall": "#cfd1cf", "roofColor": "#b9bab6"},
+  {"outline": [[51.8022117, 8.1835431], [51.8022228, 8.183591], [51.8020079, 8.183663], [51.8020004, 8.1836105]], "base": 7.8, "top": 9.1, "wall": "#e3e6e6", "windows": "none", "roofColor": "#eceeed"}
+ ]
+}

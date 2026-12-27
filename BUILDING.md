@@ -288,6 +288,22 @@ What we learned:
 - **Thin things far away flicker.** The shader keeps blades and towers at least about a pixel wide.
 - **What is estimated:** the shapes of the house, blades and tower, the red marks, the wind from the west-southwest and the speed. The red lights blink all night on the map. In Germany most have had to stay dark since 2025 until an aircraft comes near.
 
+## Solar panels
+
+`npm run solar` writes `solar.json` from two things: Germany's register of power plants, the [Marktstammdatenregister](https://www.marktstammdatenregister.de), which has every plant with its power, modules and dates, and `solar-areas.json`, where people keep what they read from the state's aerial photo. `places/de/oelde` is the example: 127 plants in 150 areas. `city.solar({ on: true })` makes them stand out, with a dot over each one.
+
+What we learned:
+
+- **The register gives the spot only from 30 kW on,** because smaller plants are often on people's homes. Leave those out, and don't look for them in the photo.
+- **Its spots are only roughly right.** 11 of 127 were off by more than their own yard, one by 36 km, and many more sat on the house instead of the barn. Look at the photo for every single plant, and compare the area you read with the number of modules. One module covers about 1.3 m² before 2010 and 2 m² or more today. Put the right spot in `moved`, with `why`, a `source` and the day you `checked` it.
+- **Its names can be those of private people.** The command never reads who runs a plant or what it is called, and `npm run check` refuses a file that says more than it should.
+- **`solar-areas.json` is in meters around a spot, turned with the building.** `strips` are rectangles as `[u0, v0, u1, v1]`. `mount` says how they stand: `flush` on the roof, `tent` for two rows back to back on a flat roof, `row` for tilted rows, `table` in a field and `carport`. `guess` marks a plant that is newer than the photo, and the site says so. `left` keeps the plants that nobody could place, and why.
+- **Lay modules on the roof when you build, not in the viewer.** Roofs arrive in squares, and nothing may hang in the air while one is missing. The command drops what has no roof below it, and says how much. A shadow beside a hall looks like modules in the photo, so some of that is right.
+- **Compare with what the viewer draws.** A ray from above through `partGeometry` found four roofs that were tens of meters off, and three that the map had only guessed as tiled. Those have files in `buildings/` now.
+- **`halls` are buildings that carry modules and that the map lacks.** They are drawn with the city. Take one out when OpenStreetMap has the building.
+- **What is estimated:** the tilt, the posts, the distance of tents, and the look by age: blue with silver frames until about 2012, black since about 2019.
+- **Streamed places aren't ready for this.** The panels wait for the whole map. A streamed place would need them in its squares.
+
 ## Time of day
 
 - **All light comes from one set of values.** `engine/light.ts` holds the colors and sun position for each time, and every shader reads them. Don't write a sun direction or light color into a shader.

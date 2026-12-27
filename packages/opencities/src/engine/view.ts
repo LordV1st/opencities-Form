@@ -65,6 +65,8 @@ export type Options = {
   onField?: (field: import("./fields.ts").FieldFacts | null) => void;
   /** Someone clicked a wind turbine, or something else after one. Only places with turbines call it. */
   onTurbine?: (turbine: import("./turbines.ts").TurbineFacts | null) => void;
+  /** Someone clicked a solar plant, or something else after one. Only places with solar plants call it. */
+  onSolar?: (plant: import("./solar.ts").SolarFacts | null) => void;
   /** The season the fields open in, or null to keep the photo of the ground. */
   season?: import("./fields.ts").Season | null;
   /** Someone clicked a stop of the tour, on the map or while roaming. Giving true keeps its page closed. */
@@ -72,8 +74,8 @@ export type Options = {
   onReady?: (city: CityView) => void;
   /** The buses drive, a moment after the city is ready. Only in places that have them. */
   onBuses?: () => void;
-  /** The fields or the wind turbines are there, a moment after the city is ready. Only in places that have them. */
-  onLayer?: (layer: "fields" | "turbines") => void;
+  /** The fields, the wind turbines or the solar plants are there, a moment after the city is ready. Only in places that have them. */
+  onLayer?: (layer: "fields" | "turbines" | "solar") => void;
   onError?: (error: Error) => void;
   /** The middle of the view moved into the city next door, or back, which is null. */
   onEdge?: (to: Neighbor | null) => void;
@@ -167,7 +169,7 @@ export function landingChecks(resolve: () => void) {
   };
 }
 
-async function start(el: HTMLElement, { place: id, base = "https://opencities.dev/places", label, onPick, onStop, onTileError, streamBuildings, requireSquares, camera: initialPose, onEdge, onBuses, onLayer, onField, onTurbine, season, busNote, ownCredit }: Options, life: AbortController) {
+async function start(el: HTMLElement, { place: id, base = "https://opencities.dev/places", label, onPick, onStop, onTileError, streamBuildings, requireSquares, camera: initialPose, onEdge, onBuses, onLayer, onField, onTurbine, onSolar, season, busNote, ownCredit }: Options, life: AbortController) {
   const gone = () => life.signal.aborted;
   const folder = `${base}/${id}`;
   const get = async <T>(name: string, fallback?: T, request?: RequestInit): Promise<T> => {
@@ -175,7 +177,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     if (!r.ok) { if (fallback !== undefined) return fallback; throw new Error(`${id} could not be loaded (${r.status}).`); }
     return r.json() as Promise<T>;
   };
-  let fields: import("./fields.ts").Fields | null = null, turbines: import("./turbines.ts").Turbines | null = null, buses: import("./buses.ts").Buses | null = null, busInfo: ReturnType<typeof import("./bus-card.ts").busCard> | null = null, /** A bus that the view stays with, until someone moves the map. */ riding = false;
+  let fields: import("./fields.ts").Fields | null = null, turbines: import("./turbines.ts").Turbines | null = null, solar: import("./solar.ts").Solar | null = null, buses: import("./buses.ts").Buses | null = null, busInfo: ReturnType<typeof import("./bus-card.ts").busCard> | null = null, /** A bus that the view stays with, until someone moves the map. */ riding = false;
   /** What contributors wrote, with every shape. Only cutting the whole map needs the shapes, and the squares already hold them. */
   const allEdits = () => get<Edits>("edits.json", { buildings: {}, businesses: [] });
   const editsHere = get<Edits | null>("edits-light.json", null).then((e) => e ?? allEdits());
@@ -395,6 +397,17 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     onTurbine?.(turbines!.choose(what.id));
     return true;
   };
+  /** Chooses the solar plant at a spot on the screen, in pixels, unless a building stands in front of it. Modules on a roof belong to their building until someone looks at the solar plants. */
+  const chooseSolar = (px: number, py: number, slack: number) => {
+    if (!solar) return false;
+    const ray = rayAt((px / width) * 2 - 1, 1 - (py / height) * 2), what = solar.under(ray, (slack * 2 * Math.tan((camera.fov * Math.PI) / 360)) / height, camera, [px, py, width, height]);
+    if (!what || (!what.ground && !solar.on)) return false;
+    // A roof counts as high as its ridge here, so modules at its eaves are a little behind it.
+    if (!what.dot && clearFor(ray, everySolid()) < what.far - (what.ground ? 4 : 30)) return false;
+    select(null);
+    onSolar?.(solar.choose(what.id));
+    return true;
+  };
   /** Chooses the field at a spot on the screen, from -1 to 1 each way, unless something stands in front of it. */
   const chooseField = (x: number, y: number) => {
     if (!fields) return;
@@ -488,6 +501,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     if (b) busInfo?.close();
     if (fields?.chosen) { fields.choose(null); onField?.(null); }
     if (turbines?.chosen) { turbines.choose(null); onTurbine?.(null); }
+    if (solar?.chosen) { solar.choose(null); onSolar?.(null); }
     wanted = b;
     wantedTapped = tapped;
     const named = b ? tags.find((t) => t.sight === b) ?? null : null;
@@ -783,6 +797,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       if (fields.step(still ? 0 : dt, look.x + (eye.x - look.x) * k, look.z + (eye.z - look.z) * k, roams ? Math.max(0, eye.y - city.ground(eye.x, eye.z)) : cam.distance)) wake();
     }
     turbines?.step(still ? 0 : dt);
+    solar?.step(still ? 0 : dt, camera.position);
     if (buses) {
       const at = person?.at ?? vehicle?.frame, walking = Boolean(at);
       buses.step(still ? 0 : dt, look, cam.distance, at ? { at, ...(person?.lights() ?? { signals: [], round: 0 }) } : null);
@@ -1078,6 +1093,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       const r = view.getBoundingClientRect();
       if (chooseBus(e.clientX - r.left, e.clientY - r.top, e.pointerType === "mouse" ? 3 : 10)) return;
       if (chooseTurbine(e.clientX - r.left, e.clientY - r.top, e.pointerType === "mouse" ? 4 : 10)) return;
+      if (chooseSolar(e.clientX - r.left, e.clientY - r.top, e.pointerType === "mouse" ? 3 : 9)) return;
       const ray = new THREE.Raycaster();
       ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), camera);
       const first = pick(ray.ray, solids()), hit = first?.id ?? null;
@@ -1142,6 +1158,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     buses?.dispose();
     fields?.dispose();
     turbines?.dispose();
+    solar?.dispose();
     city.dispose();
     disposeRenderer();
   };
@@ -1200,7 +1217,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   void factsLoaded();
   wake();
   view.style.opacity = "1";
-  // The fields, the wind turbines and the buses come after the first view, only where a place has them.
+  // The fields, the wind turbines, the solar plants and the buses come after the first view, only where a place has them.
   if (place.fields) void Promise.all([get<import("./fields.ts").FieldFile | null>("fields.json", null), import("./fields.ts")]).then(([file, { fieldsOf }]) => {
     if (!file || gone()) return;
     fields = fieldsOf({ file, ground: city.ground, hills: data.hills, scene: city.scene, small: city.closeUp.small, defines: city.skin.defines, uniforms: city.skin.uniforms, season, wake });
@@ -1212,6 +1229,17 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     turbines = turbinesOf({ file, ground: city.ground, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, scale: city.scale, dense: () => renderer.getPixelRatio(), spot: (at) => { const [x, y] = flat(at); return [x / 2, -y / 2]; }, still, wake });
     wake();
     onLayer?.("turbines");
+  }, () => {});
+  // Modules lie on roofs, so they wait for every building.
+  if (place.solar) void Promise.all([get<import("./solar.ts").SolarFile | null>("solar.json", null), import("./solar.ts"), complete()]).then(([file, { solarOf }]) => {
+    if (!file || gone()) return;
+    if (file.halls.length) {
+      city.closeUp.sections(-1, file.halls, 0);
+      if (!streaming) { here.push({ b: [], p: file.halls, t: [] }); every = null; }
+    }
+    solar = solarOf({ file, ground: city.ground, scene: city.scene, defines: city.skin.defines, uniforms: city.skin.uniforms, dense: () => renderer.getPixelRatio(), spot: (at) => { const [x, y] = flat(at); return [x / 2, -y / 2]; }, still, wake });
+    wake();
+    onLayer?.("solar");
   }, () => {});
   if (place.buses) void Promise.all([get<import("./bus-times.ts").BusFile | null>("buses.json", null), import("./buses.ts"), import("./bus-card.ts")]).then(([file, { busesOf }, { busCard }]) => {
     if (!file || gone()) return;
@@ -1292,7 +1320,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       const px = ((x + 1) / 2) * width, py = ((1 - y) / 2) * height, r = box.getBoundingClientRect();
       const name = idUnder({ clientX: r.left + px, clientY: r.top + py }, 6);
       if (name) return choose(name);
-      if (chooseBus(px, py, 6) || chooseTurbine(px, py, 6)) return;
+      if (chooseBus(px, py, 6) || chooseTurbine(px, py, 6) || chooseSolar(px, py, 6)) return;
       const hit = under(x, y);
       choose(hit);
       if (!hit) chooseField(x, y);
@@ -1381,6 +1409,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     fields(next?: import("./fields.ts").Season | null) { if (!fields) return null; if (next !== undefined) fields.show(next); return { ...fields.crops(), season: fields.season, status: fields.status(), at: (at: [lat: number, lon: number]) => { const [x, y] = flat(at), f = fields!.at(x / 2, -y / 2); return f && fields!.facts(f); } }; },
     /** The wind turbines, the oldest first and the planned ones last. With true or false, the planned ones show or hide. With a number from the register, that one is chosen. It gives null where there are none. */
     turbines(next?: boolean | string) { if (!turbines) return null; if (typeof next === "boolean") turbines.plan(next); else if (next) { busInfo?.close(); select(null); onTurbine?.(turbines.choose(next)); } return { planned: turbines.planned, all: turbines.all(), status: turbines.status }; },
+    /** The solar plants, the oldest first and the planned ones last. `on` makes them stand out, `planned` shows the ones that aren't built yet, and `choose` takes a number from the register. It gives null where there are none. */
+    solar(next: { on?: boolean; planned?: boolean; choose?: string } = {}) { if (!solar) return null; if (next.on !== undefined) solar.show(next.on); if (next.planned !== undefined) solar.plan(next.planned); if (next.choose) { busInfo?.close(); select(null); onSolar?.(solar.choose(next.choose)); } return { on: solar.on, planned: solar.planned, all: solar.all(), status: solar.status }; },
     /** Shows the ways of these bus lines on the map, by their number, of all lines with true, or none with false. It gives false where there are no buses. */
     busLines(show: boolean | string[]) {
       if (!buses) return false;

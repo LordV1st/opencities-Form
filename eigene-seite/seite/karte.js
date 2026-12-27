@@ -15,7 +15,7 @@ const OUTSIDE = ["Lette", "Sünninghausen"];
 // `bauen.mjs` puts the map's id, center and reach here.
 const { id: PLACE, center: CENTER, reach: REACH } = KARTE, WIDE = 111320 * Math.cos((CENTER[0] * Math.PI) / 180);
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches, mouse = matchMedia("(hover: hover) and (pointer: fine)").matches;
-let city = null, me = null, flight = 0, light = 0, bound = null, names = {}, lines = false, buses = false, fields = false, mills = false;
+let city = null, me = null, flight = 0, light = 0, bound = null, names = {}, lines = false, buses = false, fields = false, mills = false, plants = false;
 
 // Messages.
 let slow = 0;
@@ -36,7 +36,7 @@ const canDraw = () => { try { const gl = document.createElement("canvas").getCon
 
 // What stands there.
 const inform = ({ name, what = "", height, source, link }) => {
-  leaveCrops(); leaveMills();
+  leaveCrops(); leaveMills(); leavePlants();
   $("info").querySelector("h2").textContent = name;
   $("what").textContent = what;
   const more = [];
@@ -101,7 +101,7 @@ shine();
 // The bus lines.
 $("lines").onclick = () => { lines = !lines; city?.busLines(lines); $("lines").setAttribute("aria-pressed", lines); };
 /** The buttons for what loads a moment after the city. Nobody needs them while roaming. */
-const showLayers = () => { for (const [id, there] of [["fields", fields], ["wind", mills], ["lines", buses]]) $(id).hidden = !there || Boolean(me); };
+const showLayers = () => { for (const [id, there] of [["fields", fields], ["wind", mills], ["sun", plants], ["lines", buses]]) $(id).hidden = !there || Boolean(me); };
 
 // The fields and what grows on them.
 const number = (n, digits = 0) => n.toLocaleString("de-DE", { maximumFractionDigits: digits });
@@ -113,7 +113,7 @@ const showCrops = () => {
   $("season").replaceChildren(...SEASONS.map(([key, name]) => { const b = make("button", name, { onclick: () => { city.fields(key); showCrops(); } }); b.setAttribute("aria-pressed", key === season); return b; }));
   $("crops").querySelector("ul").replaceChildren(...(season ? [...sums].sort((a, b) => b[1].area - a[1].area).map(([kind, { area, color }]) => { const li = make("li"), dot = make("i"); dot.style.background = color; li.append(dot, make("span", CROPS[kind]), make("small", `${number(area)} ha`)); return li; }) : []));
   $("info").hidden = true;
-  leaveMills();
+  leaveMills(); leavePlants();
   $("crops").hidden = false;
   $("fields").setAttribute("aria-expanded", "true");
   hint();
@@ -136,7 +136,7 @@ const showMills = () => {
   $("plan").setAttribute("aria-pressed", planned);
   $("plan").hidden = built.length === all.length;
   $("info").hidden = true;
-  leaveCrops();
+  leaveCrops(); leavePlants();
   $("mills").hidden = false;
   $("wind").setAttribute("aria-expanded", "true");
   hint();
@@ -160,6 +160,44 @@ const onTurbine = (t) => {
   if (!t) return quiet();
   const start = t.since ? `In Betrieb seit ${monthOf(t.since)}` : t.planned === true ? "Erst geplant" : `Erst geplant, Start laut Register ${monthOf(t.planned)}`;
   inform({ name: `Windrad ${t.model}`, what: `${number(t.tip)} m hoch bis zur Flügelspitze, Rotor ${number(t.rotor)} m · ${t.kw >= 1000 ? `${number(t.kw / 1000, 1)} Megawatt` : `${number(t.kw)} Kilowatt`} · ${start}` });
+};
+
+// The solar plants. While their button is on, they stand out and a tap opens them, even after the panel gave way to a card.
+const leavePlants = () => { $("plants").hidden = true; $("sun").setAttribute("aria-expanded", "false"); };
+const powerOf = (kw) => (kw >= 1000 ? `${number(kw / 1000, 1)} Megawatt` : `${number(kw)} Kilowatt`);
+const showPlants = () => {
+  const { all, planned } = city.solar({ on: true }), built = all.filter((p) => p.since), fields = built.filter((p) => p.ground).length;
+  $("plants").querySelector("p").textContent = `${built.length} größere Anlagen sind eingezeichnet, zusammen ${powerOf(built.reduce((sum, p) => sum + p.kw, 0))}. ${fields} davon stehen auf freiem Feld, die anderen auf Dächern.`;
+  $("coming").textContent = planned ? "Geplante ausblenden" : "Geplante zeigen";
+  $("coming").setAttribute("aria-pressed", planned);
+  $("coming").hidden = built.length === all.length;
+  $("info").hidden = true;
+  leaveCrops(); leaveMills();
+  $("plants").hidden = false;
+  $("sun").setAttribute("aria-expanded", "true");
+  $("sun").setAttribute("aria-pressed", true);
+  hint();
+};
+const dimPlants = () => { leavePlants(); city?.solar({ on: false }); $("sun").setAttribute("aria-pressed", false); };
+$("sun").onclick = () => { if ($("plants").hidden && $("info").hidden) return showPlants(); if (city.solar().on) { quiet(); city.select(null); dimPlants(); } else showPlants(); };
+$("coming").onclick = () => { city.solar({ planned: !city.solar().planned }); showPlants(); };
+$("plants").querySelector("#plants > button").onclick = leavePlants;
+// From one plant to the nearest that hasn't been shown yet, seen from the south, where its modules face.
+let visited = [];
+$("plant").onclick = () => {
+  const { all, planned } = city.solar(), there = all.filter((p) => planned || p.since), { at: [lat, lon] } = city.gaze().goal, off = (p) => Math.hypot((p.at[0] - lat) * 111320, (p.at[1] - lon) * WIDE);
+  if (there.every((p) => visited.includes(p.id))) visited = [];
+  const next = there.filter((p) => !visited.includes(p.id)).sort((a, b) => off(a) - off(b))[0];
+  visited.push(next.id, ...next.shared.map((p) => p.id));
+  glide({ at: next.at, facing: 12, distance: Math.min(900, 110 + Math.sqrt(next.kw) * 6), rise: 0.72, lift: 5 });
+  mark(-1);
+  city.solar({ choose: next.id });
+};
+const onSolar = (p) => {
+  if (!p) return quiet();
+  const start = p.since ? `In Betrieb seit ${monthOf(p.since)}` : p.planned === true ? "Laut Register erst geplant" : `Laut Register geplant für ${monthOf(p.planned)}`, all = [p, ...p.shared];
+  const more = p.shared.length ? ` · Hier liegen ${all.length} Anlagen nebeneinander, zusammen ${powerOf(all.reduce((sum, s) => sum + s.kw, 0))}` : "";
+  inform({ name: p.ground ? "Solarpark" : "Solaranlage", what: `${powerOf(p.kw)}${p.modules ? ` aus ${number(p.modules)} Modulen` : ""} · ${start}${more}${p.guess ? " · Lage auf dem Dach geschätzt" : ""}` });
 };
 
 // Search.
@@ -236,7 +274,7 @@ const roaming = (on) => {
   document.body.classList.toggle("roams", on);
   quiet();
   showLayers();
-  leaveCrops(); leaveMills();
+  leaveCrops(); leaveMills(); dimPlants();
 };
 $("go").onclick = async () => {
   // Whoever is still on the way to a sight starts there, not halfway.
@@ -314,8 +352,8 @@ else {
   const first = linked();
   mountCity("#city", {
     place: PLACE, base: "places", label: "3D-Karte von Oelde. Pfeiltasten verschieben, mit Umschalt drehen und neigen, Plus und Minus zoomen.",
-    ownCredit: true, busNote: "Beispielfahrplan, keine Echtzeit", camera: first?.pose, onPick: picked, onField, onTurbine, onError: failed, onBuses: () => { buses = true; showLayers(); },
-    onLayer: (layer) => { if (layer === "fields") fields = true; else mills = true; showLayers(); },
+    ownCredit: true, busNote: "Beispielfahrplan, keine Echtzeit", camera: first?.pose, onPick: picked, onField, onTurbine, onSolar, onError: failed, onBuses: () => { buses = true; showLayers(); },
+    onLayer: (layer) => { if (layer === "fields") fields = true; else if (layer === "solar") plants = true; else mills = true; showLayers(); },
     onReady: (view) => {
       city = window.oelde = view;
       say();

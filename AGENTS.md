@@ -62,6 +62,7 @@ OpenCities takes no side on which country a place belongs to. The same rule hold
 | `npm run buses -- places/de/oelde --gtfs folder --extract map.osm.pbf --day 2027-01-12 --credit "DELFI e.V., gtfs.de" --license CC-BY-4.0` | Read a place's bus stops, lines and timetable from open data. Optional. See "Buses that follow the timetable" in `BUILDING.md` |
 | `npm run fields -- places/de/oelde` | Read a place's fields and what grows on them. Optional, and only for North Rhine-Westphalia so far. See "Fields and what grows on them" in `BUILDING.md` |
 | `npm run turbines -- places/de/oelde` | Read a place's wind turbines, built and planned. Optional, and only for Germany so far. See "Wind turbines" in `BUILDING.md` |
+| `npm run solar -- places/de/oelde` | Lay a place's solar panels on its roofs and fields, from `solar-areas.json`. Optional, and only for Germany so far. See "Solar panels" in `BUILDING.md` |
 | `npm run ground -- places/de/oelde` | Add sharp photos of the ground, which load around the spot people look at. Optional, and only for North Rhine-Westphalia so far. See "Sharp ground" in `BUILDING.md` |
 | `npm run border -- places/us/camden` | Read a city's border again. `npm run new` already does this |
 | `npm run elevation -- places/us/chicago` | Work out how high above the sea a map's zero is, when its ground heights don't say. `npm run new` already does this |
@@ -89,6 +90,8 @@ OpenCities takes no side on which country a place belongs to. The same rule hold
 | `places/<country>/<place>/about.json` | What the building panel says besides `facts.json`: addresses, opening hours, websites and official records from OpenStreetMap and Wikidata. Made by a command. See "What a building's page says" |
 | `places/<country>/<place>/buses.json` | Bus stops, a bus station, the way every line drives and its times on one weekday. Made by `npm run buses` and optional, so never edit it by hand. It loads after the city |
 | `places/<country>/<place>/fields.json`, `turbines.json` | Fields with their crops, and wind turbines. Made by `npm run fields` and `npm run turbines`, and optional. Never edit them by hand, except `moved` in `turbines.json`, which puts a wrong spot right. They load after the city |
+| `places/<country>/<place>/solar-areas.json` | Where the modules of solar plants lie, read from an aerial photo **by hand**. The site never loads it |
+| `places/<country>/<place>/solar.json` | Solar plants with their modules on the roofs of the map. Made by `npm run solar` from `solar-areas.json` and optional, so never edit it by hand. It loads after the city |
 | `.cache/ground/<country>/<place>/` | Sharp photos of the ground, in hundreds of files. Made by `npm run ground`, and too large for the repository. `npm run dev` puts them on your own copy of the site |
 | `places/<country>/<place>/sights.json` | The pages of a park's named peaks and waterfalls, by OpenStreetMap node such as `n6256710614`. Made by a command. To correct one, fix it on OpenStreetMap or Wikidata and run the command again |
 | `packages/opencities/src/engine` | The 3D viewer (three.js) |
@@ -97,6 +100,8 @@ OpenCities takes no side on which country a place belongs to. The same rule hold
 | `packages/opencities/src/engine/buses.ts`, `bus-*.ts` | Buses that follow the timetable, stops, shelters and the bus station. `bus-times.ts` works out where every bus is and draws nothing. Loaded only in places with a `buses.json` |
 | `packages/opencities/src/engine/fields.ts`, `field-*.ts` | Fields with standing crops. `field-shapes.ts` lays them on the hills, and `field-shaders.ts` holds the colors of each crop and season. Loaded only in places with a `fields.json` |
 | `packages/opencities/src/engine/turbines.ts`, `turbine-*.ts` | Wind turbines that turn. `turbine-shapes.ts` holds their parts and typical sizes. Loaded only in places with a `turbines.json` |
+| `packages/opencities/src/engine/solar.ts`, `solar-*.ts` | Solar panels on roofs and in fields. `solar-shapes.ts` holds how they are mounted. Loaded only in places with a `solar.json` |
+| `packages/opencities/src/engine/roof-planes.ts` | How high a roof is over any spot, as `parts.ts` draws it. The builder uses it to lay things on roofs. If you change a roof in one file, change it in the other. `solar.test.mjs` compares them |
 | `packages/opencities/src/builder` | Turns open map data into a place |
 | `packages/opencities/src/check.mjs` | The checks |
 | `site/` | opencities.dev (Next.js) |

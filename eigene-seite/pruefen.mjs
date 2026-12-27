@@ -113,6 +113,25 @@ if (what !== "quer") {
   await wait(8000);
   await shot("windrad");
   expect(/^Windrad /.test(await page.textContent("#info h2")), "The view of a wind turbine does not open its card");
+  // The solar plants come last, because their modules wait for every roof.
+  await page.waitForFunction(() => !document.querySelector("#sun").hidden, null, { timeout: 120_000 });
+  // A card at the bottom may lie over the tools, because it has a button that closes it.
+  const { viewport } = SCREENS[what];
+  for (const [width, height] of { handy: [[390, 844], [360, 640], [320, 568]], quer: [[844, 390], [667, 375], [568, 320]] }[what] ?? [[viewport.width, viewport.height]]) {
+    await page.setViewportSize({ width, height });
+    await wait(300);
+    const covered = await page.evaluate(() => [...document.querySelectorAll("#find input, #tools button, #layers button")].filter((b) => b.getClientRects().length).filter((b) => { const r = b.getBoundingClientRect(); return [[0.1, 0.1], [0.9, 0.1], [0.5, 0.5], [0.1, 0.9], [0.9, 0.9]].some(([x, y]) => { const top = document.elementFromPoint(r.left + r.width * x, r.top + r.height * y); return !b.contains(top) && !top?.closest("#low"); }) || b.scrollWidth > b.clientWidth + 1; }).map((b) => b.id));
+    expect(!covered.length, `On ${width} × ${height}, something covers or cuts ${covered.join(", ")}`);
+  }
+  await page.setViewportSize(viewport);
+  await press("#sun");
+  expect(/\d+ größere Anlagen/.test(await page.textContent("#plants p")), "The panel of the solar plants doesn't say how many there are");
+  await press("#plant");
+  await wait(8000);
+  await shot("solar");
+  expect(/^Solar/.test(await page.textContent("#info h2")), "The view of a solar plant does not open its card");
+  await press("#sun");
+  expect(await page.evaluate(() => !window.oelde.solar().on && document.querySelector("#info").hidden), "The solar plants still stand out after their button is off");
 }
 await page.evaluate(() => { location.hash = "innenstadt"; });
 await wait(8000);
@@ -120,7 +139,7 @@ await press("#go");
 await page.waitForFunction(() => document.body.classList.contains("roams"), null, { timeout: 240_000 });
 await wait(3000);
 await shot("zu-fuss");
-expect(await page.evaluate(() => ["fields", "wind", "lines"].every((id) => document.getElementById(id).hidden)), "The buttons of the layers stay while someone roams");
+expect(await page.evaluate(() => ["fields", "wind", "sun", "lines"].every((id) => document.getElementById(id).hidden)), "The buttons of the layers stay while someone roams");
 const kept = await page.evaluate(async () => ({ cookies: document.cookie, local: localStorage.length, session: sessionStorage.length, databases: (await indexedDB.databases()).length }));
 expect(!kept.cookies && !kept.local && !kept.session && !kept.databases && !(await context.cookies()).length, `keeps something on the device: ${JSON.stringify(kept)}`);
 await browser.close();

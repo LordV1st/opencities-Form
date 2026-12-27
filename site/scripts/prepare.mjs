@@ -75,7 +75,7 @@ for (const [id, folder] of source) {
   const place = json(join(folder, "place.json")), target = join(to, id);
   if (place.preferred !== undefined && (!isLink(id) || !validOutline(place.preferred, place.center))) throw new Error(`${id} can only use preferred on a link with a simple outline of [latitude, longitude] points`);
   if (preview && place.id !== id) throw new Error(`Expected Bay preview place ${id}, found ${place.id}`);
-  cpSync(folder, target, { recursive: true, filter: (f) => !/\/(buildings|businesses|bridges|models|about\.json|border\.json)$/.test(f) });
+  cpSync(folder, target, { recursive: true, filter: (f) => !/\/(buildings|businesses|bridges|models|about\.json|border\.json|solar-areas\.json)$/.test(f) });
   const read = (kind) => (existsSync(join(folder, kind)) ? readdirSync(join(folder, kind)).filter((f) => f.endsWith(".json")).map((f) => json(join(folder, kind, f))) : []);
   // What each contributed file is called, so a pull request's certificate can name what it changed.
   for (const kind of ["buildings", "bridges", "businesses", "models"]) if (existsSync(join(folder, kind))) for (const f of readdirSync(join(folder, kind)).filter((f) => f.endsWith(".json"))) { const x = json(join(folder, kind, f)); works[`${place.id}/${kind}/${f.slice(0, -5)}`] = { name: x.name, id: kind === "models" ? x.building : x.id ?? f, size: x.faces?.reduce((n, q) => n + q.length, 0) ?? x.sections?.length ?? 0 }; }
@@ -134,7 +134,7 @@ for (const [id, folder] of source) {
   const sharpest = join(process.env.OPENCITIES_CACHE ?? join(root, ".cache"), "ground", id), cutUp = existsSync(sharpest) ? readdirSync(sharpest).find((n) => existsSync(join(sharpest, n, "index.json"))) : undefined;
   const ground = cutUp && { made: cutUp, levels: json(join(sharpest, cutUp, "index.json")).levels };
   if (ground) cpSync(join(sharpest, cutUp), join(target, "ground", cutUp), { recursive: true });
-  writeFileSync(join(target, "place.json"), JSON.stringify({ ...place, landmarks: placeLandmarks(place, drawn, existsSync(join(folder, "sights.json")) ? json(join(folder, "sights.json")).sights : {}), squares, ...(existsSync(join(folder, "buses.json")) && { buses: true }), ...(existsSync(join(folder, "fields.json")) && { fields: true }), ...(existsSync(join(folder, "turbines.json")) && { turbines: true }), ...(ground && { ground }) }));
+  writeFileSync(join(target, "place.json"), JSON.stringify({ ...place, landmarks: placeLandmarks(place, drawn, existsSync(join(folder, "sights.json")) ? json(join(folder, "sights.json")).sights : {}), squares, ...(existsSync(join(folder, "buses.json")) && { buses: true }), ...(existsSync(join(folder, "fields.json")) && { fields: true }), ...(existsSync(join(folder, "turbines.json")) && { turbines: true }), ...(existsSync(join(folder, "solar.json")) && { solar: true }), ...(ground && { ground }) }));
   // The building panel downloads one small piece of what is known, and never the whole file.
   mkdirSync(join(target, "about"), { recursive: true });
   piecesOf(folder).forEach((p, i) => writeFileSync(join(target, "about", `${i}.json`), JSON.stringify(p)));
