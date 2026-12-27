@@ -52,6 +52,31 @@ test("each side of a motorway belongs to one direction", () => {
   assert.deepEqual(routesOf([straight(16, 0), straight(16, 40)], [], true).map((r) => r.way), [-1, 1]);
   assert.deepEqual(routesOf([straight(16, 0), straight(16, 400)], []).map((r) => r.way), [0, 0]);
 });
+test("a one-way street only has traffic the way its line runs, whatever lies beside it", () => {
+  const east = straight(9, 0), west = [9, 2000, 30, -2000, 30], both = straight(9, 300), bridge = [12, 2000, 0, 0, 2400, 0, 12], beside = [straight(16, 800), straight(16, 840)], one = new Set([east, west, bridge]);
+  const routes = routesOf([east, west, both, ...beside], [bridge], false, one), long = routes.find((r) => r.total > 2100);
+  // The bridge goes on where the first street ends.
+  assert.ok(Math.abs(long.total - 2200) < 0.5 && long.way * on(long, 1000).dx > 0.99);
+  assert.deepEqual(routes.filter((r) => r !== long).map((r) => r.way * on(r, 1000).dx), [-1, 0, 0, 0]);
+  const t = city([east, west, both], { oneWay: new Set([east, west]) });
+  t.drive(0.1);
+  t.cars.forEach((c, i) => { const north = -t.solid[i].z; if (north < 100) assert.ok(north > 8 ? t.solid[i].sin < -0.99 : t.solid[i].sin > 0.99, "against the traffic"); });
+  assert.ok([1, -1].every((way) => t.cars.some((c, i) => -t.solid[i].z > 100 && Math.sign(c.speed) === way)), "the last one goes both ways");
+});
+test("a two-way street doesn't go on into a one-way street", () => {
+  const two = [9, 0, 0, 400, 0], one = [9, 400, 0, 800, 0];
+  assert.equal(routesOf([two, one], [], false, new Set([one])).length, 2);
+  assert.equal(routesOf([two, one], []).length, 1);
+});
+test("traffic goes around a square without a seam, and nobody circles in a small roundabout", () => {
+  const around = (size) => [9, 0, 0, size, 0, size, size, 0, size, 0, 0], square = around(400), [r] = routesOf([square], [], false, new Set([square]));
+  assert.ok(r.round && r.way === 1);
+  let turn = 0;
+  for (let s = -20; s < r.total + 20; s += 0.5) { const a = on(r, s), b = on(r, s + 0.5); assert.ok(Math.hypot(b.x - a.x, b.y - a.y) < 0.6, `a jump at ${s}`); turn = Math.max(turn, Math.abs(Math.atan2(a.dx * b.dy - a.dy * b.dx, a.dx * b.dx + a.dy * b.dy))); }
+  assert.ok(turn < 0.2, `turns ${turn} at once`);
+  const small = around(80); assert.equal(city([small], { oneWay: new Set([small]) }).cars.length, 0);
+  assert.ok(city([square], { oneWay: new Set([square]) }).cars.length > 10);
+});
 test("a corner becomes a bend, and cars slow down for it", () => {
   const [r] = routesOf([[9, 0, 0, 400, 0, 400, 400]], []);
   let most = 0;

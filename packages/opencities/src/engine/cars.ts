@@ -3,12 +3,12 @@ import { CARS, type Model } from "./car-shapes.ts";
 import { fleetOf, type Pose } from "./fleet.ts";
 import type { Ground } from "./hills.ts";
 import { limitAt, on, type Route, routesOf, type Spot, stopsOn } from "./routes.ts";
-import { type Body, type Car, clearAhead, copyTraffic, joined, lanesOf, moveCars, type Road, type Rules } from "./traffic.ts";
+import { type Body, type Car, clearAhead, copyTraffic, lanesOf, moveCars, type Road, type Rules } from "./traffic.ts";
 import { TRUCKS } from "./truck-shapes.ts";
 
 /** A vehicle on the street, for people who bump into it. `sin` and `cos` point where it goes. */
 export type CarBlock = { x: number; y: number; z: number; sin: number; cos: number; /** Half its width and length, and its height. */ wide: number; long: number; tall: number };
-type Host = { streets: Road[]; /** The motorways further out, which are seen from far away. */ further: Road[]; decks: number[][]; ground: Ground; left: boolean; scene: THREE.Scene; uniforms: Record<string, THREE.IUniform>; /** How large one meter is on the screen from one meter away. */ scale: THREE.IUniform<number>; defines: Record<string, unknown>; small: boolean };
+type Host = { streets: Road[]; /** The motorways further out, which are seen from far away. */ further: Road[]; decks: number[][]; /** Those of them whose traffic all goes the way the line runs, where the map says that. */ oneWay?: ReadonlySet<readonly number[]>; ground: Ground; left: boolean; scene: THREE.Scene; uniforms: Record<string, THREE.IUniform>; /** How large one meter is on the screen from one meter away. */ scale: THREE.IUniform<number>; defines: Record<string, unknown>; small: boolean };
 
 const KINDS = ["small", "compact", "estate", "sedan", "suv", "family", "van", "lorry", "tractor", "trailer"] as const, MODELS: Model[] = [...KINDS.slice(0, 7).map((k) => CARS[k as keyof typeof CARS]), TRUCKS.lorry, TRUCKS.tractor, TRUCKS.trailer], TRACTOR = 8, TRAILER = 9;
 /** How often each kind is seen: in town, and on a motorway. */
@@ -18,13 +18,14 @@ const PAINTS: [share: number, color: string][] = [[13, "#101214"], [9, "#1c1f24"
 const VANS: typeof PAINTS = [[62, "#eceded"], [12, "#aab0b4"], [8, "#4b5056"], [6, "#1c2f55"], [4, "#23262a"], [4, "#a3231f"], [4, "#2b5a94"]], CABS: typeof PAINTS = [[45, "#eceded"], [15, "#22488a"], [12, "#a3231f"], [10, "#8b9196"], [8, "#23262a"], [5, "#2f5a3a"], [5, "#cf7a22"]], CURTAINS: typeof PAINTS = [[34, "#e6e7e4"], [18, "#27508f"], [12, "#8f959a"], [11, "#a82a24"], [9, "#2f6a45"], [8, "#d9b33a"], [8, "#3b4046"]];
 
 /** Traffic on the main roads: how it moves, and how it looks from the street and from high above. */
-export function trafficOf({ streets, further, decks, ground, left, scene, uniforms, scale, defines, small }: Host) {
-  const all = [...streets, ...joined(further)], routes = routesOf(all, decks.filter(([w, x, y]) => w >= 9 && Math.hypot(x, y) <= 12_000), left);
+export function trafficOf({ streets, further, decks, oneWay, ground, left, scene, uniforms, scale, defines, small }: Host) {
+  const all = [...streets, ...further], routes = routesOf(all, decks.filter(([w, x, y]) => w >= 9 && Math.hypot(x, y) <= 12_000), left, oneWay);
   let random = 7;
   const rand = () => (random = (random * 16807) % 2147483647) / 2147483647, pick = (list: number[]) => { let k = rand() * list.reduce((a, b) => a + b, 0), i = 0; while (i < list.length - 1 && k > list[i]) k -= list[i++]; return i; }, paintOf = (list: typeof PAINTS): [number, number, number] => new THREE.Color().setStyle(list[pick(list.map((p) => p[0]))][1], THREE.LinearSRGBColorSpace).toArray() as [number, number, number];
   const cars: Car[] = [], looks: { kind: number; tint: [number, number, number]; load: [number, number, number]; seed: number }[] = [], fast = (r: Route) => r.width >= 15;
   // The town and the motorways each get their own, so a long motorway doesn't empty the streets.
-  const share = (own: boolean, most: number) => { const lengths = routes.map((r) => (fast(r) === own ? r.total : 0)); return { lengths, many: Math.min(most, Math.round(lengths.reduce((a, b) => a + b, 0) / 38)) }; }, town = share(false, 900), out = share(true, small ? 200 : 450);
+  // A car starts its route again at the end. On a short one-way piece it would come by again and again, and around a small roundabout forever.
+  const share = (own: boolean, most: number) => { const lengths = routes.map((r) => (fast(r) === own && !(oneWay && r.way && r.total < (r.round ? 250 : 100)) ? r.total : 0)); return { lengths, many: Math.min(most, Math.round(lengths.reduce((a, b) => a + b, 0) / 38)) }; }, town = share(false, 900), out = share(true, small ? 200 : 450);
   while (cars.length < town.many + out.many) {
     const route = pick((cars.length < town.many ? town : out).lengths), r = routes[route], motorway = fast(r), kind = pick(motorway ? SHARES.fast : SHARES.town), m = MODELS[kind], heavy = kind >= 7, way = r.way || (rand() > 0.5 ? 1 : -1);
     // The right lane of a motorway is for trucks and people with time.
@@ -65,7 +66,7 @@ export function trafficOf({ streets, further, decks, ground, left, scene, unifor
       pose.size = size; pose.tint = tint; pose.roll = ((way * c.at) / m.wheel / size) % (Math.PI * 2); pose.steer = Math.max(-0.6, Math.min(0.6, -bend * 1.4)); pose.brake = c.brakes ?? 0; pose.seed = seed;
       // At the ends of a route a car fades, instead of jumping away.
       const inWay = chased && Math.abs(pose.y - chased.y) < 4 && Math.hypot(pose.x - chased.x, pose.z - chased.z) < 5 + m.long;
-      pose.show = inWay ? 0 : Math.min(1, Math.max(0, (Math.min(c.at, c.total - c.at) - 1) / 9));
+      pose.show = inWay ? 0 : r.round ? 1 : Math.min(1, Math.max(0, (Math.min(c.at, c.total - c.at) - 1) / 9));
       fleet.put(kind, pose);
       if (kind !== TRACTOR) return;
       const { pin } = TRUCKS.tractor, { pin: neck, axles: [, behind] } = TRUCKS.trailer, px = pose.x - sin * pin * size, pz = pose.z - cos * pin * size, ph = pose.y + (bh - fh) * (pin / (fore + aft)), its = solid[trailers++];

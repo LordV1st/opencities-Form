@@ -1,14 +1,30 @@
 # Contributing
 
-English | [简体中文](docs/contributing/zh.md) | [Español](docs/contributing/es.md) | [Français](docs/contributing/fr.md) | [日本語](docs/contributing/ja.md) | [Deutsch](docs/contributing/de.md) | [Português (Brasil)](docs/contributing/pt.md) | [Italiano](docs/contributing/it.md) | [한국어](docs/contributing/ko.md) | [हिन्दी](docs/contributing/hi.md) | [Polski](docs/contributing/pl.md) | [Русский](docs/contributing/ru.md) | [עברית](docs/contributing/he.md) | [Suomi](docs/contributing/fi.md) | [العربية](docs/contributing/ar.md) | [Bahasa Indonesia](docs/contributing/id.md) | [Türkçe](docs/contributing/tr.md) | [Tiếng Việt](docs/contributing/vi.md) | [नेपाली](docs/contributing/ne.md)
+English | [简体中文](docs/contributing/zh.md) | [Español](docs/contributing/es.md) | [Français](docs/contributing/fr.md) | [日本語](docs/contributing/ja.md) | [Deutsch](docs/contributing/de.md) | [Português (Brasil)](docs/contributing/pt.md) | [Italiano](docs/contributing/it.md) | [한국어](docs/contributing/ko.md) | [हिन्दी](docs/contributing/hi.md) | [Polski](docs/contributing/pl.md) | [Русский](docs/contributing/ru.md) | [עברית](docs/contributing/he.md) | [Suomi](docs/contributing/fi.md) | [العربية](docs/contributing/ar.md) | [Bahasa Indonesia](docs/contributing/id.md) | [Türkçe](docs/contributing/tr.md) | [Tiếng Việt](docs/contributing/vi.md) | [नेपाली](docs/contributing/ne.md) | [ไทย](docs/contributing/th.md)
 
 The easiest way is to let your AI do the setup. Copy a prompt from [opencities.dev](https://opencities.dev), or tell your coding agent to read [AGENTS.md](AGENTS.md). For a new city, it starts with [seven steps](AGENTS.md#add-a-city-in-seven-steps), and `npm run ready` checks the result before you send it.
+
+## Our six principles
+
+They help you decide what to add, and help us decide what to merge. The most important comes first.
+
+1. **Openness.** Add nothing illegal and nothing private. Use only what everyone may use: your own work, or openly licensed sources with their credit. Never copy from Google, Apple or other closed maps. If you aren't sure about the rights, leave it out.
+   - **[Never show a country](AGENTS.md#name-places-without-a-country)** on the site: not its name, code, flag or border, only the city and its state or province.
+2. **It works and breaks nothing.** Every check passes, the tour works, and the other places stay as they are.
+3. **Speed.** Every place stays within our [speed limits](README.md#keep-every-place-fast), also on a phone. It doesn't have to be as fast as possible.
+4. **True to the real place.** Show nothing that is obviously false, and never mislead on purpose. Small mistakes are fine, because anyone can correct them later.
+5. **Simplicity.** The change doesn't overwhelm the screen.
+6. **Delight.** Once the first five are met, make it as delightful as the available sources allow: for developers, and for players who just want to enjoy the place, above all when they explore it as an avatar.
+
+**Please don't add any music.** The site has its own.
 
 ## What happens to your pull request
 
 1. **Automatic checks** look at the format, position, size and sources.
 2. **A person** looks at the result in 3D. Small mistakes don't hold it up, because anyone can fix them later.
 3. Once it is merged, it goes live on opencities.dev, and your GitHub username goes on the contributors page.
+
+**We review at most 5 city, 5 building and 2 app-level pull requests per person per day,** so everyone gets a turn. You can open more, and the rest wait for the next day. App-level means that it changes the viewer, the site or other code that every city uses, also when it comes with a city.
 
 ## Good first contributions
 

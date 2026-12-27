@@ -10,14 +10,14 @@ export type Route = {
   /** East, north, and the height on a bridge or NaN on the ground, for each point of the smooth line. `nx` and `ny` point to its right. */
   x: Float32Array; y: Float32Array; h: Float32Array; nx: Float32Array; ny: Float32Array; at: Float32Array; total: number;
   /** How fast a car can take each point, going forward and going back. */ fast: Float32Array; slow: Float32Array;
-  /** 1 or -1 when all cars drive the same way, and 0 when they drive both ways. */ way: -1 | 0 | 1;
+  /** 1 or -1 when all cars drive the same way, and 0 when they drive both ways. */ way: -1 | 0 | 1; /** Whether it ends where it starts, as the street around a square does. */ round: boolean;
   /** How far to the right of the line the middle of each lane is, from the right one to the left one. */ lanes: number[];
   /** Which streets it is made of, by their number. */ streets: Set<number>;
 };
-type Piece = { width: number; line: [x: number, y: number, h: number][]; street: number };
+type Piece = { width: number; line: [x: number, y: number, h: number][]; street: number; /** The way of the traffic along the line, or 0 for both ways. */ way: -1 | 0 | 1 };
 
 const { abs, hypot, max, min, sqrt } = Math, SIDEWAYS = 2.6, BRAKE = 2.2;
-const turned = (p: Piece): Piece => ({ ...p, line: [...p.line].reverse() });
+const turned = (p: Piece): Piece => ({ ...p, line: [...p.line].reverse(), way: (p.way && -p.way) as Piece["way"] });
 /** Where a line passes closest to a spot: how far away that is, and between which corners. */
 function closest(line: Piece["line"], [x, y]: readonly number[]) {
   let best = { far: Infinity, i: 1, t: 0 };
@@ -38,6 +38,7 @@ function chain(pieces: Piece[]): Piece[][] {
     const end = p.line[p.line.length - 1], deck = p.street < 0, [ux, uy] = heads(p.line);
     let best: [Piece, Piece] | null = null, least = 50;
     for (const other of near(end)) for (const q of used.has(other) || other === p || abs(other.width - p.width) > 4.5 ? [] : [other, turned(other)]) {
+      if (q.way !== p.way) continue;
       // From a bridge to a road, the bridge's end lies on the road. From a road to a bridge it is the other way around.
       const start = q.line[0], onto = deck ? closest(q.line, end) : closest(p.line, start), line = deck ? q.line : p.line, i = onto.i, [a, b] = [line[i - 1], line[i]], cos = (() => { const l = hypot(b[0] - a[0], b[1] - a[1]) || 1, [vx, vy] = deck ? [ux, uy] : heads([q.line[0], q.line[1]]); return ((b[0] - a[0]) * vx + (b[1] - a[1]) * vy) / l; })();
       // Two roads only go on where one ends exactly at the start of the other.
@@ -54,6 +55,16 @@ function chain(pieces: Piece[]): Piece[][] {
   };
   const grow = (list: Piece[]) => { for (let k = 0; k < 40; k++) { const last = list[list.length - 1]; if (last.line.length < 2) return list; const found = next(last); if (!found) return list; const from = pieces.find((p) => p.street === found[1].street && !used.has(p)); if (!from) return list; used.add(from); list[list.length - 1] = found[0]; list.push(found[1]); } return list; };
   return pieces.flatMap((p) => { if (used.has(p)) return []; used.add(p); const whole = (list: Piece[]) => list.map(turned).reverse(); return [whole(grow(whole(grow([p]))))]; });
+}
+
+/** Whether a one-way street ends where it starts, as the one around a square does. */
+const isRound = (line: Piece["line"]) => line.length > 3 && hypot(line[line.length - 1][0] - line[0][0], line[line.length - 1][1] - line[0][1]) < 0.3;
+/** Lets a round street start in the middle of its longest side, so that every corner becomes a bend. */
+function straightStart(line: Piece["line"]): Piece["line"] {
+  let i = 1, most = 0;
+  for (let k = 1; k < line.length; k++) { const l = hypot(line[k][0] - line[k - 1][0], line[k][1] - line[k - 1][1]); if (l > most) { most = l; i = k; } }
+  const middle = line[i].map((v, k) => (v + line[i - 1][k]) / 2) as Piece["line"][number];
+  return [middle, ...line.slice(i), ...line.slice(1, i), middle];
 }
 
 /** Rounds every corner, and works out the way to the right and how fast a car can go at each point. */
@@ -83,16 +94,17 @@ function soften(line: Piece["line"], width: number, most: number) {
 }
 
 const FAST_LANE = 3.75;
-/** All routes, from the streets as `joined` gives them and the bridges. Where two roads of the same kind run side by side, each belongs to one direction. */
-export function routesOf(streets: Road[], decks: readonly Deck[], left = false): Route[] {
-  const pieces: Piece[] = streets.map(([width, ...l], street) => ({ width, street, line: Array.from({ length: l.length / 2 }, (_, i) => [l[i * 2] / 2, l[i * 2 + 1] / 2, NaN]) }));
-  decks.forEach(([width, ...l], i) => pieces.push({ width, street: -1 - i, line: Array.from({ length: l.length / 3 }, (_, k) => [l[k * 3] / 2, l[k * 3 + 1] / 2, l[k * 3 + 2] / 2]) }));
+/** All routes, from the streets as `joined` gives them and the bridges. `oneWay` holds those of them whose traffic all goes the way the line runs. Where the map doesn't say that and two roads of the same kind run side by side, each belongs to one direction. */
+export function routesOf(streets: Road[], decks: readonly Deck[], left = false, oneWay?: ReadonlySet<readonly number[]>): Route[] {
+  const wayOf = (line: readonly number[]) => (oneWay?.has(line) ? 1 : 0);
+  const pieces: Piece[] = streets.map((road, street) => { const [width, ...l] = road; return { width, street, way: wayOf(road), line: Array.from({ length: l.length / 2 }, (_, i) => [l[i * 2] / 2, l[i * 2 + 1] / 2, NaN]) }; });
+  decks.forEach((deck, i) => { const [width, ...l] = deck; pieces.push({ width, street: -1 - i, way: wayOf(deck), line: Array.from({ length: l.length / 3 }, (_, k) => [l[k * 3] / 2, l[k * 3 + 1] / 2, l[k * 3 + 2] / 2]) }); });
   const routes = chain(pieces.filter((p) => p.line.length > 1)).flatMap((list): Route[] => {
-    const line = list.flatMap((p) => p.line), width = max(...list.map((p) => p.width)), s = soften(line, width, width >= 15 ? 60 : 30);
-    return s.total < 12 || !line.some((p) => p[0] !== line[0][0] || p[1] !== line[0][1]) ? [] : [{ width, points: line.map(([x, y]) => new Vector2(x, y)), heights: line.map((p) => p[2]), ...s, way: 0, lanes: [], streets: new Set(list.map((p) => p.street).filter((v) => v >= 0)) }];
+    const whole = list.flatMap((p) => p.line), way = list[0].way, round = way !== 0 && isRound(whole), line = round ? straightStart(whole) : whole, width = max(...list.map((p) => p.width)), s = soften(line, width, width >= 15 ? 60 : 30);
+    return s.total < 12 || !line.some((p) => p[0] !== line[0][0] || p[1] !== line[0][1]) ? [] : [{ width, points: line.map(([x, y]) => new Vector2(x, y)), heights: line.map((p) => p[2]), ...s, way, round, lanes: [], streets: new Set(list.map((p) => p.street).filter((v) => v >= 0)) }];
   });
   // Every 40 m, look for a road of the same kind beside this one.
-  const cells = new Map<string, { r: Route; x: number; y: number; dx: number; dy: number }[]>(), CELL = 50, wide = (r: Route) => r.width >= 11, along = (r: Route) => Array.from({ length: Math.max(1, Math.floor(r.total / 40)) }, (_, i) => { const { x, y, dx, dy } = on(r, (i + 0.5) * min(40, r.total)); return { r, x, y, dx, dy }; });
+  const cells = new Map<string, { r: Route; x: number; y: number; dx: number; dy: number }[]>(), CELL = 50, wide = (r: Route) => !oneWay && r.width >= 11, along = (r: Route) => Array.from({ length: Math.max(1, Math.floor(r.total / 40)) }, (_, i) => { const { x, y, dx, dy } = on(r, (i + 0.5) * min(40, r.total)); return { r, x, y, dx, dy }; });
   for (const r of routes) if (wide(r)) for (const p of along(r)) { const k = `${Math.floor(p.x / CELL)},${Math.floor(p.y / CELL)}`, l = cells.get(k); if (l) l.push(p); else cells.set(k, [p]); }
   for (const r of routes) {
     const reach = r.width >= 15 ? 45 : 22, votes = [0, 0], spots = wide(r) ? along(r) : [];
@@ -109,15 +121,16 @@ export function routesOf(streets: Road[], decks: readonly Deck[], left = false):
     const [l, rr] = votes;
     if (spots.length && max(l, rr) > spots.length * 0.55) r.way = (l > rr ? 1 : -1) * (left ? -1 : 1) as 1 | -1;
     const w = r.width;
-    r.lanes = r.way ? (w >= 15 ? [FAST_LANE, 0, -FAST_LANE] : [1.75, -1.75]) : w >= 13 ? [w * 0.36, w * 0.135] : [max(1.8, w * 0.235)];
+    r.lanes = r.way ? (w >= 15 ? [FAST_LANE, 0, -FAST_LANE] : w >= 12 ? [w * 0.16, w * -0.16] : [0]) : w >= 13 ? [w * 0.36, w * 0.135] : [max(1.8, w * 0.235)];
   }
   return routes;
 }
 
 export type Spot = { x: number; y: number; /** Its height on a bridge, or NaN on the ground. */ h: number; dx: number; dy: number };
-/** The spot this far along a route, `side` meters to the right of its line. Past the ends it goes straight on. */
+/** The spot this far along a route, `side` meters to the right of its line. Past the ends it goes straight on, or around once more. */
 export function on(r: Route, s: number, side = 0, out: Spot = { x: 0, y: 0, h: 0, dx: 0, dy: 0 }): Spot {
   const { at, x, y, h, nx, ny } = r, n = at.length;
+  if (r.round) s = ((s % r.total) + r.total) % r.total;
   let a = 1, b = n - 1;
   while (a < b) { const m = (a + b) >> 1; if (at[m] < s) a = m + 1; else b = m; }
   const i = a, long = at[i] - at[i - 1] || 1, t = (s - at[i - 1]) / long, k = max(0, min(1, t)), rx = nx[i - 1] + (nx[i] - nx[i - 1]) * k, ry = ny[i - 1] + (ny[i] - ny[i - 1]) * k;
