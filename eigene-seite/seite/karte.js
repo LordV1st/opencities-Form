@@ -100,14 +100,14 @@ $("lines").onclick = () => { lines = !lines; city?.busLines(lines); $("lines").s
 const showBuses = () => { $("lines").hidden = !buses || Boolean(me); };
 
 // Search.
-let list = null, hits = [], at = -1;
+let list = null, hits = [], at = -1, /** What the open list answers. */ answered = null;
 const wanted = () => (list ??= import("../orte.json").then(({ default: { orte } }) => orte.map(([name, kind, lat, lon, far]) => ({ name, kind, lat, lon, far })), (error) => { list = null; throw error; }));
 const point = (i) => {
   at = i;
   [...$("hits").children].forEach((li, k) => { if (li.id) li.setAttribute("aria-selected", k === i); if (k === i) li.scrollIntoView({ block: "nearest" }); });
   if (i < 0) $("q").removeAttribute("aria-activedescendant"); else $("q").setAttribute("aria-activedescendant", `hit-${i}`);
 };
-const shut = () => { $("hits").hidden = true; $("q").setAttribute("aria-expanded", "false"); point(-1); };
+const shut = () => { answered = null; $("hits").hidden = true; $("q").setAttribute("aria-expanded", "false"); point(-1); };
 const look = async () => {
   const text = $("q").value;
   if (!text.trim()) { hits = []; city?.point(null); return shut(); }
@@ -123,6 +123,7 @@ const look = async () => {
   $("hits").hidden = false;
   $("q").setAttribute("aria-expanded", "true");
   point(hits.length ? 0 : -1);
+  answered = text;
 };
 const choose = (h) => {
   clear(); shut(); hint(); mark(-1);
@@ -137,12 +138,15 @@ $("q").addEventListener("keydown", (e) => {
   if (e.key === "ArrowDown" || e.key === "ArrowUp") { if (!hits.length) return; e.preventDefault(); point((at + (e.key === "ArrowDown" ? 1 : hits.length - 1) + hits.length) % hits.length); }
   else if (e.key === "Escape") { shut(); $("q").blur(); }
 });
-$("find").onsubmit = async (e) => { e.preventDefault(); await look(); if (hits.length) choose(hits[Math.max(0, at)]); };
+$("find").onsubmit = async (e) => { e.preventDefault(); if (answered !== $("q").value) await look(); if (hits.length) choose(hits[Math.max(0, at)]); };
 document.addEventListener("pointerdown", (e) => { if (!$("find").contains(e.target)) shut(); });
 
 // Links to a place or to a view, such as #burg-stromberg and #blick=51.82550,8.14350,62,270,0.20,40.
 const linked = () => {
-  const hash = decodeURIComponent(location.hash.slice(1)), i = SIGHTS.findIndex((s) => s.slug === hash);
+  let hash = location.hash.slice(1);
+  // A link that was cut off in the middle of a sign, such as "%2", still opens the page.
+  try { hash = decodeURIComponent(hash); } catch { return null; }
+  const i = SIGHTS.findIndex((s) => s.slug === hash);
   if (i >= 0) return { i, pose: poseOf(SIGHTS[i].camera) };
   const v = hash.match(/^blick=(.+)$/)?.[1].split(",").map(Number);
   if (v?.length !== 6 || !v.every(Number.isFinite)) return null;

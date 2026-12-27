@@ -216,7 +216,7 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, f
     /** How much of the sharp ground is there. */
     groundStatus: () => closer?.status() ?? null,
     sceneryStatus: () => streaming?.status() ?? { active: [], pending: [], failed: [], bytes: 0 },
-    retryScenery: () => streaming?.retry(),
+    retryScenery: () => { closer?.retry(); return streaming?.retry(); },
     treesReady: (x: number, z: number) => streaming?.treesReady(x, z) ?? true,
     treesFailed: (x: number, z: number) => streaming?.treesFailed(x, z) ?? false,
     cancelTreesPrep: () => streaming?.cancelTreesPrep(),

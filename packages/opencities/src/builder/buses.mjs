@@ -48,6 +48,14 @@ export function runsOn(day, weeks, exceptions) {
   return runs;
 }
 
+/** Fills in the times that a timetable leaves out at small stops, by distance between the stops around them that have one. */
+export function filled(times, at) {
+  return times.map((t, i) => {
+    if (!Number.isNaN(t)) return t;
+    const a = times.findLastIndex((o, k) => k < i && !Number.isNaN(o)), b = times.findIndex((o, k) => k > i && !Number.isNaN(o));
+    return a < 0 || b < 0 ? times[Math.max(a, b)] : Math.round(times[a] + (times[b] - times[a]) * ((at[i] - at[a]) / (at[b] - at[a] || 1)));
+  });
+}
 /** Timetables name whole minutes, so stops close together often share one. This spreads them out by distance, to know roughly where a bus is. */
 export function spread(times, at) {
   const out = [...times];
@@ -311,23 +319,29 @@ export async function addBuses(folder, say, { feed, day, extract, credit, licens
     }
     return best;
   };
+  const nameOf = (id) => poles.get(id).name.replace(`${place.name}, `, "");
   /** The nearest platform of the bus station with the same name. */
   const platformFor = memo((p) => stops.filter((o) => o.lane && plain(o.name ?? "") === plain(p.name)).map((o) => ({ o, far: Math.min(...o.ring.map((q, i) => { const n = [q, o.ring[(i + 1) % o.ring.length]]; return passing(n, along(n), p.at).far; })) })).filter((x) => x.far < 9).sort((a, b) => a.far - b.far)[0]?.o);
   const lines = [], lineAt = new Map(), paths = [], pathAt = new Map(), timed = new Map(), all = [];
-  let made = 0, cut = 0, full = 0;
+  let made = 0, cut = 0, full = 0, lost = 0;
   for (const id of here) {
     const trip = trips.get(id), line = shapes.get(trip.shape_id);
-    if (!line || line.length < 2) { cut++; continue; }
-    const calls = trip.calls.sort((a, b) => a.order - b.order), at = along(line), total = at[at.length - 1];
+    const calls = trip.calls.sort((a, b) => a.order - b.order);
+    // Without a line, or how far along it each stop is, nobody knows where the bus drives.
+    if (!line || line.length < 2 || (calls.length > 1 && !calls.some((c) => c.s))) { lost++; continue; }
+    const at = along(line), total = at[at.length - 1];
     // The feed measures along its own line, a little differently from here.
     const last = calls[calls.length - 1].s || 1, scale = Math.abs(total - last) / last < 0.05 ? total / last : 1;
     for (const c of calls) c.s = clamp(c.s * scale, 0, total);
-    const even = spread(calls.map((c) => c.come), calls.map((c) => c.s));
+    const lie = calls.map((c) => c.s), [come, go] = [["come", "go"], ["go", "come"]].map(([k, or]) => filled(calls.map((c) => (Number.isNaN(c[k]) ? c[or] : c[k])), lie));
+    calls.forEach((c, i) => { c.come = come[i]; c.go = go[i]; });
+    const even = spread(come, lie);
     calls.forEach((c, i) => { Object.assign(c, { due: c.go, lay: c.go - c.come, first: i === 0, last: i === calls.length - 1 }); c.go = Math.max(even[i], c.lay ? c.go : 0); c.come = even[i]; });
     for (const c of calls) c.ring = platformFor(poles.get(c.stop));
     // The feed's own line cuts across the bus station, so there the bus takes the lane beside its platform.
     all.push({ route: routes.get(trip.route_id), line, calls, to: poles.get(calls[calls.length - 1].stop).name });
   }
+  if (here.size && lost === here.size) throw new Error("This timetable doesn't say where its buses drive. It needs shapes.txt, and shape_dist_traveled in stop_times.txt.");
   for (const o of stops.filter((o) => o.lane)) full += standIn(all.flatMap((t) => t.calls.filter((c) => c.ring === o)), o.bays.length);
   for (const t of all) {
     const { calls } = t;
@@ -359,11 +373,13 @@ export async function addBuses(folder, say, { feed, day, extract, credit, licens
       const s = clamp(c.s - from, 0, to - from);
       if (c.stand) { const edge = c.ring.ring.flatMap((q, i, all) => { const n = all[(i + 1) % all.length]; return Array.from({ length: 9 }, (_, k) => [q[0] + (n[0] - q[0]) * k / 8, q[1] + (n[1] - q[1]) * k / 8]); }).map((q) => passing(road, mine, q, s - 14, s + 2)).filter((p) => p && p.s > s - 13 && p.s < s + 1 && p.right > 0).map((p) => p.right); return { ...c, s, pole: c.ring, side: Math.min(...edge) - BUS / 2 - 0.25 }; }
       const found = poleFor(c.stop, road, mine, s);
+      // A pole without a name on the map gets the one in the timetable.
+      if (found) found.stop.name ||= nameOf(c.stop);
       if (found) return { ...c, s: found.s, pole: found.stop, right: found.across ? 0 : found.right, across: found.across };
       // No pole on the map, so one stands where the feed puts the stop, at the edge of the road.
       const p = spotOn(road, mine, s), r = roadAt(p.x, p.y, p.dx, p.dy), right = (r ? r.width / 2 : 3) + 1.2, key = `${c.stop} ${p.dx > 0} ${p.dy > 0}`;
       let own = known.get(key);
-      if (!own) { own = { id: `g${known.size + 1}`, name: poles.get(c.stop).name.replace(`${place.name}, `, ""), at: [p.x + p.dy * right, p.y - p.dx * right], tags: {}, lines: new Set(), ways: [], guessed: true }; known.set(key, own); stops.push(own); }
+      if (!own) { own = { id: `g${known.size + 1}`, name: nameOf(c.stop), at: [p.x + p.dy * right, p.y - p.dx * right], tags: {}, lines: new Set(), ways: [], guessed: true }; known.set(key, own); stops.push(own); }
       return { ...c, s, pole: own, right };
     });
     // Poles found by halves can end up in the wrong order where a road is driven twice.
@@ -425,5 +441,5 @@ export async function addBuses(folder, say, { feed, day, extract, credit, licens
   const patterns = [...timed.values()].sort((a, b) => turned.get(a.line) - turned.get(b.line) || a.starts[0] - b.starts[0]).map((r) => ({ line: turned.get(r.line), to: r.to, path: r.path, long: r.long, ends: r.ends.map(Number), calls: r.calls.filter(([p]) => index.has(p)).map(([p, ...rest]) => [index.get(p), ...rest]), starts: r.starts.sort((a, b) => a - b) }));
   const listOf = (l) => `[\n${l.map((x) => JSON.stringify(x)).join(",\n")}\n]`;
   writeFileSync(join(folder, "buses.json"), `${JSON.stringify(out).slice(0, -1)},"stops":${listOf(kept.map(stopRow))},"shelters":${listOf(near.map((r) => r.ring.map(dm)))},${yard ? `"yard":${JSON.stringify({ lanes: yard.lines.map((l) => l.map(dm)), fills: yard.fills.map((l) => l.map(dm)), crossings: yard.crossings.map((c) => ({ line: c.line.map(dm), ...(c.dashed && { dashed: true }), ...(red.has(c.id) && { red: true }) })), signs: yard.signs.map((g) => [...dm(g.at), Math.round(g.turn)]), beside: beside.map((b) => ({ ...b, line: b.line.map(dm) })) })},` : ""}"paths":${listOf(paths)},"routes":${listOf(patterns)}}\n`);
-  say(`Buses: ${lines.length} lines with ${made} trips on ${day}, and ${kept.length} stops, ${kept.filter((s) => s.guessed).length} of them without a pole on the map.${cut ? ` ${cut} trips never really enter the map.` : ""}${full ? ` ${full} times a platform had no free bay.` : ""}`);
+  say(`Buses: ${lines.length} lines with ${made} trips on ${day}, and ${kept.length} stops, ${kept.filter((s) => s.guessed).length} of them without a pole on the map.${cut ? ` ${cut} trips never really enter the map.` : ""}${lost ? ` ${lost} trips are left out, because the timetable doesn't say where they drive.` : ""}${full ? ` ${full} times a platform had no free bay.` : ""}`);
 }

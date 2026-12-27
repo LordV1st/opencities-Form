@@ -21,7 +21,7 @@ export function busCard(box: HTMLElement, buses: Buses, wake: () => void, gone: 
   // The lines that people can board there. Where all of them end, it is those that arrive.
   const linesOf = (stop: number) => { const here = new Set(buses.together(stop)), all = [...here].flatMap((s) => file.stops[s].lines), board = file.routes.filter((r) => r.calls.some(([s, , , , due]) => here.has(s) && due >= 0)).map((r) => r.line); return [...new Set(board.length ? board : all)].sort((a, b) => a - b); };
   const light = () => {
-    if (!what) return buses.showLines([]);
+    if (!what) return buses.showLines();
     const trip = "bus" in what ? buses.trip(what.bus) : null;
     if (trip) buses.showLines([file.routes[trip.route].line], (r) => r === trip.route);
     // Every way that passes this stop, or all ways of the one line that was tapped.

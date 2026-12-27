@@ -17,6 +17,8 @@ const USEFUL = 4200;
 const STAY = 1.5;
 /** Downloads at once, tiles put on the ground together, and how many files are kept so that turning back costs nothing. */
 const AT_ONCE = 4, TOGETHER = 4, KEPT = 28;
+/** How long to wait before asking again for a file that didn't come, in milliseconds. After the last one it waits until the connection is back. */
+const AGAIN = [1200, 5000, 20_000, 60_000, 60_000];
 const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 /** The remainder, never below zero. */
 const wrap = (n: number, m: number) => ((n % m) + m) % m;
@@ -42,7 +44,8 @@ export function sharpGround(base: string, { made, levels: plan }: SharpGround, s
   };
   let renderer: THREE.WebGLRenderer | null = null, notify: () => void = () => {}, gone = false, busy = false, last: { focus: Point; away: number; at: number; /** Meters per second. */ pace: number } | null = null, landing: ReturnType<typeof setTimeout> | undefined, blank: THREE.DataTexture | null = null;
   let area = "";
-  const files = new Map<string, Promise<Blob[]>>(), missing = new Set<string>();
+  const files = new Map<string, Promise<Blob[]>>(), /** Files that didn't come, how often, and when to ask again. */ late = new Map<string, { times: number; at: number }>();
+  let asking: ReturnType<typeof setTimeout> | undefined;
 
   const file = (name: string) => {
     let got = files.get(name);
@@ -86,12 +89,12 @@ export function sharpGround(base: string, { made, levels: plan }: SharpGround, s
   /** The tiles still to load, the ones that help most first. */
   const wanted = () => {
     if (!last) return [];
-    const list: { l: Level; x: number; z: number; key: string; name: string; rank: number }[] = [];
+    const now = performance.now(), list: { l: Level; x: number; z: number; key: string; name: string; rank: number }[] = [];
     levels.forEach((l, k) => {
       if (!l.here || !useful(l, last!)) return;
       for (let z = l.here.z; z < l.here.z + l.wide; z++) for (let x = l.here.x; x < l.here.x + l.wide; x++) {
         const key = `${x}_${z}`, name = `${k}_${Math.floor(x / l.across)}_${Math.floor(z / l.across)}`;
-        if (l.ready.has(key) || !l.files.has(name) || missing.has(name)) continue;
+        if (l.ready.has(key) || !l.files.has(name) || (late.get(name)?.at ?? 0) > now) continue;
         const step = l.size * SHARP_TILE, off = Math.hypot((x + 0.5) * step - last!.focus.x, (z + 0.5) * step - last!.focus.z) / step;
         // The middle of every level comes before the edges of any.
         list.push({ l, x, z, key, name, rank: off + (levels.length - 1 - k) * 0.8 });
@@ -136,12 +139,15 @@ export function sharpGround(base: string, { made, levels: plan }: SharpGround, s
         for (const p of pictures) p?.close();
         if (levels[levels.length - 1].ready.size) on.value = 1;
         notify();
-        // One more try, and then the wider photo stays there.
-        for (const name of failed) if (missing.has(`${name}?`)) missing.add(name); else missing.add(`${name}?`);
+        // Until it comes, the wider photo stays there.
+        for (const name of new Set(now.map((t) => t.name))) if (failed.has(name)) { const times = late.get(name)?.times ?? 0; late.set(name, { times: times + 1, at: performance.now() + (AGAIN[times] ?? Infinity) }); } else late.delete(name);
         // A short rest, so that a flight stays smooth.
-        await pause(failed.size ? 1200 : 8);
+        await pause(8);
       }
     } finally { busy = false; }
+    const soon = Math.min(...[...late.values()].map(({ at }) => at).filter((at) => at > performance.now()));
+    clearTimeout(asking);
+    if (soon < Infinity && !gone) asking = setTimeout(() => void work(), soon - performance.now() + 1);
   };
 
   return {
@@ -176,8 +182,10 @@ export function sharpGround(base: string, { made, levels: plan }: SharpGround, s
     },
     /** The graphics chip lost everything, so all tiles come again. */
     restore() { area = ""; for (const l of levels) { l.slots.fill(null); l.ready.clear(); l.here = null; l.box.set(1e9, 1e9, -1e9, -1e9); l.texture.needsUpdate = true; } on.value = 0; if (last) this.follow(last.focus, last.focus, last.away); },
+    /** The connection is back, so everything that didn't come is asked for again. */
+    retry() { late.clear(); void work(); },
     status: () => ({ ready: levels.map((l) => l.ready.size), waiting: wanted().length }),
-    dispose() { gone = true; stop.abort(); clearTimeout(landing); for (const l of levels) l.texture.dispose(); blank?.dispose(); },
+    dispose() { gone = true; stop.abort(); clearTimeout(landing); clearTimeout(asking); for (const l of levels) l.texture.dispose(); blank?.dispose(); },
   };
 }
 

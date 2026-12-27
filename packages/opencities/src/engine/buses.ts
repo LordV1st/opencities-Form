@@ -222,8 +222,8 @@ export function busesOf({ file, ground, scene, uniforms, scale, dense, decks, ca
   };
   const step = (dt: number, look: THREE.Vector3, distance: number, street: Street | null) => {
     time.value += dt; clock += dt * speed;
-    // A tab that slept for a while catches up at once.
-    if (!set && Math.abs(clock - looked) > 5) { const now = shownAt(secondsIn(file.timeZone), service); if (dt > 0 && Math.abs(now - clock) > 4) { clock = now; moving.clear(); } looked = clock; }
+    // A tab that slept for a while catches up at once. For people who prefer less motion the buses stand still, and move on once half a minute has passed.
+    if (!set && (!dt || Math.abs(clock - looked) > 5)) { const now = shownAt(secondsIn(file.timeZone), service); if (Math.abs(now - clock) > (dt ? 4 : 30)) { clock = now; moving.clear(); } looked = clock; }
     if (clock > service[1]) clock = shownAt(clock, service);
     const live = tripsAt(file, clock), keys = new Set(live.map((t) => `${t.route}:${t.start}`)), all = cars();
     for (const t of live) {
@@ -283,9 +283,9 @@ export function busesOf({ file, ground, scene, uniforms, scale, dense, decks, ca
 
   // The way of a line, laid over the map.
   const uWide = { value: 2 };
-  let drawn: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>[] = [], picked = new Set<number>(), laid = "";
+  let drawn: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>[] = [], picked = new Set<number>(), laid = "", /** The lines that show while no card is open. */ usual: number[] = [];
   const wipe = () => { for (const m of drawn) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); } drawn = []; };
-  const showLines = (which: number[], only?: (route: number) => boolean) => {
+  const showLines = (which = usual, only?: (route: number) => boolean) => {
     // Asking again for lines that are there already costs nothing.
     const same = only ? "" : which.join();
     if (same && same === laid) return;
@@ -313,21 +313,23 @@ export function busesOf({ file, ground, scene, uniforms, scale, dense, decks, ca
   const spot = new THREE.Vector3();
   return {
     file, step, showLines, solid,
+    /** Chooses the lines that show while no card is open. */
+    always(which: number[]) { usual = which; showLines(); },
     /** How far the pavement of a platform is above the ground at a spot. */
     lift,
     /** Every bus that is out now, as bodies that cars brake for, and as blocks that people bump into. */
     bodies, blocks,
     /** The moment of the timetable that is shown, in seconds after midnight. With a number, the clock is set to it, for pictures and tests. */
     clock(to?: number, pace = 1) { if (to !== undefined) { clock = to; set = true; speed = pace; moving.clear(); } return clock; },
-    /** The bus or stop at a spot on the screen, in pixels from the top left. */
-    under(px: number, py: number, camera: THREE.PerspectiveCamera, width: number, height: number, slack: number, street: boolean): What | null {
-      let best: What | null = null, near = 1;
+    /** The bus or stop at a spot on the screen, in pixels from the top left. `clear` says how far people see there before a building stands in the way. */
+    under(px: number, py: number, camera: THREE.PerspectiveCamera, width: number, height: number, slack: number, street: boolean, clear: () => number): What | null {
+      let best: What | null = null, near = 1, wall: number | null = null;
       const per = height / (2 * Math.tan((camera.fov * Math.PI) / 360)), tryAt = (x: number, y: number, z: number, meters: number, least: number, found: What) => {
         const far = camera.position.distanceTo(spot.set(x, y, z));
         spot.project(camera);
         if (spot.z > 1) return;
         const off = Math.hypot((spot.x * 0.5 + 0.5) * width - px, (0.5 - spot.y * 0.5) * height - py) / (Math.max(least, (meters * per) / far) + slack);
-        if (off < near) { near = off; best = found; }
+        if (off < near && !("bus" in found && far > (wall ??= clear()) + 3)) { near = off; best = found; }
       };
       for (const m of moving.values()) if (!street || Math.hypot(m.x - camera.position.x, m.z - camera.position.z) < 160) tryAt(m.x, m.y + 1.6 * m.size, m.z, m.shape.long * 0.4 * m.size, 6, { bus: m.key });
       if (street) { for (const p of poles) if (Math.hypot(p.x - camera.position.x, p.z - camera.position.z) < 60) tryAt(p.x, ground(p.x, p.z) + 2.2, p.z, 0.6, 8, { stop: p.stop }); }
