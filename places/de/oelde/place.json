@@ -290,6 +290,18 @@
       "license": "Datenlizenz Deutschland Namensnennung 2.0",
       "url": "https://www.opengeodata.nrw.de/produkte/transport_verkehr/strassennetz/",
       "used": "How many vehicles drive on the main streets"
+    },
+    {
+      "name": "Ladesäulenregister, Bundesnetzagentur",
+      "license": "CC-BY-4.0",
+      "url": "https://www.bundesnetzagentur.de/DE/Fachthemen/ElektrizitaetundGas/E-Mobilitaet/start.html",
+      "used": "Charging stations: power, plugs and the day they started"
+    },
+    {
+      "name": "MobiData BW, OCPDB, with data from Eco-Movement and EnBW",
+      "license": "CC-BY-4.0",
+      "url": "https://mobidata-bw.de/dataset/e-ladesaulen",
+      "used": "Charging stations: numbers of the charging points, and stations that are missing in the register"
     }
   ],
   "pits": [

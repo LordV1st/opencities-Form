@@ -1,6 +1,6 @@
 # Oelde erkunden, die eigene Seite
 
-Dieser Ordner macht aus der Karte von Oelde eine eigenständige Internetseite. Sie besteht nur aus Dateien, braucht keinen Server und passt in das kostenlose Angebot von Cloudflare Pages. Sie setzt keine Cookies, zählt niemanden und lädt nichts von anderen Seiten.
+Dieser Ordner macht aus der Karte von Oelde eine eigenständige Internetseite. Sie besteht aus Dateien und einem kleinen Programm für die Live-Daten und passt in das kostenlose Angebot von Cloudflare Pages. Sie setzt keine Cookies, zählt niemanden, und der Browser lädt nichts von anderen Seiten.
 
 ## Veröffentlichen
 
@@ -53,8 +53,21 @@ Impressum und Datenschutzhinweis sind sorgfältig vorbereitete Entwürfe und kei
 2. `npm run prepare-data -w site`
 3. Bei neuen Straßen oder Haltestellen: `node eigene-seite/orte.mjs <Kartenauszug>.osm.pbf`. Das schreibt `orte.json`, die Liste für die Suche. Wer nur `korrekturen.json` ändert, ändert `orte.json` von Hand mit, die Tests vergleichen beide.
 4. `node eigene-seite/bauen.mjs`
-5. `node eigene-seite/pruefen.mjs handy`, danach dasselbe mit `quer`, `computer` und `standort`. Der Befehl benutzt die Seite wie ein Besucher, macht Bilder und meldet Fehler, fremde Server, gespeicherte Daten und zu kleine Knöpfe.
+5. `node eigene-seite/pruefen.mjs handy`, danach dasselbe mit `quer`, `computer`, `standort` und `laden`. Der Befehl benutzt die Seite wie ein Besucher, macht Bilder und meldet Fehler, fremde Server, gespeicherte Daten und zu kleine Knöpfe.
 6. Sieht die Innenstadt anders aus: `node eigene-seite/pruefen.mjs vorschau` und noch einmal bauen. Das erneuert das Bild, das beim Laden und bei geteilten Links erscheint.
+
+## Live-Daten
+
+Was sich laufend ändert, holt nicht der Browser beim Anbieter, sondern ein kleines Programm bei Cloudflare, `live/worker.js`. Es fragt jeden Anbieter für alle Besucher nur einmal, merkt sich die Antwort kurz und gibt sie unter `/live/NAME` weiter. So sieht kein Anbieter, wer die Karte benutzt. Der Datenschutzhinweis verspricht das, also darf nie etwas über einen Besucher in eine Frage an einen Anbieter.
+
+**Eine Quelle dazunehmen:**
+
+1. `live/NAME.js` anlegen und `{ every, keep, about, load }` ausgeben. Was die Felder bedeuten, steht in `live/quellen.js`, und `live/laden.js` ist ein Beispiel.
+2. Sie in `live/quellen.js` eintragen. Der Datenschutzhinweis nennt sie dann von selbst, mit den Worten aus `about`.
+3. In der Seite `follow("NAME", (stand) => …)` aus `seite/live.js` benutzen, mit `start()` beim Einschalten und `stop()` beim Ausschalten. Ist `stand.fresh` falsch, zeigt die Karte „keine aktuellen Daten“ und keine alten Werte.
+4. Die Lizenz auf der Seite „Quellen“ nennen: in `sources` in `place.json` und in `USED` in `bauen.mjs`.
+
+**Grenzen im kostenlosen Tarif** ([Cloudflare](https://developers.cloudflare.com/workers/platform/limits/), gelesen am 27. Dezember 2026): 100.000 Abfragen von Live-Daten am Tag, je Abfrage 10 Millisekunden Rechenzeit und 50 Fragen an Anbieter. Dateien zählen nicht mit, weil `_routes.json` das Programm nur für `/live/` startet. Ist die Zahl erreicht, fehlen bis Mitternacht UTC nur die Live-Daten, und es kostet nichts. Jedes Rechenzentrum von Cloudflare merkt sich seine eigene Antwort.
 
 ## Was wo steht
 
@@ -69,6 +82,9 @@ Impressum und Datenschutzhinweis sind sorgfältig vorbereitete Entwürfe und kei
 | `baualter.json`, `baualter.mjs` | Alter der Wohnhäuser je 100-m-Feld aus dem Zensus 2022. Der Befehl schreibt die Datei neu, wie steht oben im Skript. Er nimmt auch die Felder in Oelde und bis 500 m um die Stadtgrenze mit, die erst eine Karte mit größerem `reach` zeigt. Die Daten gehören nur zu dieser Seite, OpenCities selbst zeigt keine solchen Angaben |
 | `seite/alter.js` | Welche Zeit einem Feld die Farbe gibt, und die Farben selbst |
 | `seite/suche.js` | Wie die Suche Namen vergleicht |
+| `seite/laden.js` | Macht aus den Meldungen der Ladesäulen Sätze |
+| `seite/live.js` | Fragt die Live-Daten ab, solange jemand sie ansieht |
+| `live/` | Das Programm bei Cloudflare und seine Quellen, siehe „Live-Daten“ |
 | `seite/ortung.js` | Liest Standort und Kompass des Handys. Beides bleibt auf dem Gerät |
 | `seite/impressum.html`, `datenschutz.html`, `quellen.html` | Die Texte. Angaben in doppelten Klammern füllt `bauen.mjs` |
 | `figur/` | Die Figur zum Laufen. Sie ist selbst gemacht, weil die Figuren von opencities.dev nicht weiterverwendet werden dürfen |
@@ -90,12 +106,13 @@ Neue Informationen bekommen keinen eigenen Knopf, sondern eine Kachel unter „T
 | `layer` | Der Teil der Karte, der dafür geladen sein muss, wie ihn `onLayer` nennt, oder `city`, wenn die Karte selbst reicht |
 | `on(city)`, `off(city)` | Ein- und ausschalten. `on` darf Daten nachladen und gibt dann ein Promise zurück. `off` nimmt alles wieder von der Karte |
 | `near(view, city)` | Wie gut das Thema zum Ausschnitt passt. Ab 0,5 erscheint es als Vorschlag unter der Suche, höchstens drei auf einmal |
-| `panel(city, { refresh, next })` | Der Inhalt des Blatts: `text`, `choices`, `buttons`, `swatches` (kleine Knöpfe mit einer Farbe, fünf in einer Reihe), `legend` (Farbe, Name, Wert), `note` |
-| `card(thing)` | Die Infokarte zu etwas Angetipptem: `name`, `rows` aus Bezeichnung und Wert, `bars` (Name, Zahl, Farbe) für einen Vergleich, `note` |
+| `panel(city, { refresh, next })` | Der Inhalt des Blatts: `text`, `choices`, `buttons`, `swatches` (kleine Knöpfe mit einer Farbe, fünf in einer Reihe), `legend` (Farbe oder Zeichen, Name, Wert), `note` (Text oder eine Liste mit Links) |
+| `card(thing)` | Die Infokarte zu etwas Angetipptem: `name`, `states` (Zeichen, Text, Wort) für das, was gerade gilt, `rows` aus Bezeichnung und Wert, `bars` (Name, Zahl, Farbe) für einen Vergleich, `note` und klein darunter `foot` |
+| `start(city, refresh)`, `closed()` | Freiwillig, für Live-Daten: `start` läuft einmal, sobald der Teil der Karte da ist, `refresh` füllt Blatt und Infokarte neu, und `closed` sagt, dass die Infokarte zu ist. Abgefragt wird nur, solange jemand das Thema oder eine Infokarte ansieht. Vorbild ist `charge.js` |
 | `entries(city)`, `visit(city, id)` | Freiwillig: was die Suche im Thema findet (`name`, `kind`, `inside`), und der Blick darauf. `visit` aus `panel` führt dorthin |
 | `free(city)`, `find(i)` | Freiwillig: die Auswahl aufheben, wenn die Infokarte zugeht. `find` nur für Flächen (`city.areas`) |
 | `over(goal)`, `stays` | Freiwillig: ein besserer Blick beim Einschalten, und ob das Thema beim Loslaufen anbleibt |
-| `next(city, from)`, `more` | Freiwillig: der Weg zum nächsten Windrad und die Beschriftung dafür |
+| `next(city, from, wanted)`, `more`, `mine` | Freiwillig: der Weg zum nächsten Windrad und die Beschriftung dafür. Mit `mine` zählt der Weg vom eigenen Standort, wenn er bekannt ist |
 
 `node eigene-seite/bauen.mjs --ausblick` zeigt zusätzlich die Themen, die noch in Arbeit sind (`SOON` in `themen.js`). Für die öffentliche Seite bleibt das weg.
 

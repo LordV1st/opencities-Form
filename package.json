@@ -21,6 +21,7 @@
     "turbines": "node packages/opencities/bin/opencities.mjs turbines",
     "solar": "node packages/opencities/bin/opencities.mjs solar",
     "traffic": "node packages/opencities/bin/opencities.mjs traffic",
+    "charging": "node packages/opencities/bin/opencities.mjs charging",
     "landmark": "node packages/opencities/bin/opencities.mjs landmark",
     "border": "node packages/opencities/bin/opencities.mjs border",
     "ground": "node packages/opencities/bin/opencities.mjs ground",

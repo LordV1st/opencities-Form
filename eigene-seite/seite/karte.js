@@ -1,13 +1,14 @@
 // The page around the map: search, places, themes, hints, walking and sharing. It keeps nothing on the visitor's device and
-// asks no other site for anything. The privacy page says so, so keep it true.
+// asks no other site for anything, not even for live data. The privacy page says so, so keep it true.
 import { mountCity } from "opencities/engine";
 import { $, badge, farOf, icon, make, number } from "./bau.js";
-import { bars, buttons, rows, sheet, wide } from "./blatt.js";
+import { bars, buttons, rows, sheet, states, wide } from "./blatt.js";
 import { LISTS } from "./listen.js";
 import { SIGHTS } from "./ziele.js";
 import { search } from "./suche.js";
 import { GROUPS, MENU, THEMES, fitting } from "./themen.js";
 import { age } from "./themen/age.js";
+import { charge } from "./themen/charge.js";
 import { felder } from "./themen/felder.js";
 import { solar } from "./themen/solar.js";
 import { tours } from "./themen/tours.js";
@@ -45,16 +46,19 @@ const hint = (text, long = 0) => { clearTimeout(hinted); $("hint").textContent =
 const canDraw = () => { try { const gl = document.createElement("canvas").getContext("webgl2"); gl?.getExtension("WEBGL_lose_context")?.loseContext(); return Boolean(gl); } catch { return false; } };
 
 // What stands there. Every card has the same shape: a name, a notice if something changed, rows of a label and a value, a note and a link.
-/** `theme` puts its sign on the card, `bars` compares numbers by their length, and `more` is a row of buttons below, such as for the next one of its kind. */
-const inform = ({ name, notice, what = "", rows: list = [], bars: many = [], link, theme, more = [] }) => {
-  sheet.push({ id: "card", card: true, gone: () => { city?.select(null); theme?.free?.(city); }, title: name, theme, tab: theme ? "themen" : "orte", body: () => [
+/** `theme` puts its sign on the card, `states` says what several things do right now, `bars` compares numbers by their length, `foot` is small print and `more` a row of buttons below, such as for the next one of its kind. A function in place of the words is asked again each time, for what changes while people read. */
+const inform = (words) => {
+  const say = typeof words === "function" ? words : () => words, { name, theme } = say();
+  sheet.push({ id: "card", card: true, gone: () => { city?.select(null); theme?.free?.(city); }, title: name, theme, tab: theme ? "themen" : "orte", body: () => { const { notice, what = "", states: now = [], rows: list = [], bars: many = [], link, foot, more = [] } = say(); return [
     ...(notice || what ? [make("p", "", { className: "what" })].map((p) => { p.append(...(notice ? [make("strong", notice)] : []), what); return p; }) : []),
-    ...(list.length ? [rows(list)] : []), ...(many.length ? [bars(many)] : []),
+    ...(now.length ? [states(now)] : []), ...(list.length ? [rows(list)] : []), ...(many.length ? [bars(many)] : []),
     ...(/^https?:/.test(link ?? "") ? [make("p", "", { className: "link" })].map((p) => { p.append(make("a", "Mehr dazu", { href: link, target: "_blank", rel: "noopener" })); return p; }) : []),
-    ...(more.length ? [buttons(more)] : []),
-  ] });
+    ...(foot ? [small(foot)] : []), ...(more.length ? [buttons(more)] : []),
+  ]; } });
   hint();
 };
+/** Small print, as text or with links in it. */
+const small = (parts) => { const p = make("p", "", { className: "note" }); p.append(...[parts].flat()); return p; };
 const quiet = () => sheet.drop();
 /** Tells what changed at a building that people may still expect to be open. */
 const warn = ({ name, notice, text, source }) => inform({ name, notice, what: text, link: source });
@@ -96,12 +100,12 @@ const leaveTheme = () => {
   showChips();
 };
 /** Flies to the next one of a theme and opens its card. */
-const nextOf = (theme) => { const { pose, choose } = theme.next(city, farFrom); glide(raised(pose)); mark(-1); choose(); };
+const nextOf = (theme, wanted) => { const { pose, choose } = theme.next(city, theme.mine && mine?.at ? (at) => apart(mine.at, at) : farFrom, wanted); glide(raised(pose)); mark(-1); choose(); };
 /** Flies to something of a theme that people chose from a list, and opens its card. */
 const visitIn = (theme, id) => { showTheme(theme, true); if (active !== theme) return; const { pose, choose } = theme.visit(city, id); glide(raised(pose)); mark(-1); choose(); };
 /** The page of a theme. It says the same things in the same order for every theme: what it is, choices, what the colors mean, and where the data comes from. */
 const panelOf = (theme) => ({ id: theme.id, tab: "themen", title: theme.name, theme, body: () => {
-  const { text, choices, swatches, legend = [], buttons: more = [], note } = theme.panel(city, { refresh: () => sheet.fresh(theme.id), next: () => nextOf(theme), visit: (id) => visitIn(theme, id) }), about = $(`about-${theme.id}`);
+  const { text, choices, swatches, legend = [], buttons: more = [], note } = theme.panel(city, { refresh: () => sheet.fresh(theme.id), next: (wanted) => nextOf(theme, wanted), visit: (id) => visitIn(theme, id) }), about = $(`about-${theme.id}`);
   const list = make("ul", "", { className: "legend" });
   for (const { color, mark: sign, name, value, press, pressed } of legend) {
     const li = make("li"), row = press ? make("button", "", { onclick: press }) : li, dot = sign ?? make("i");
@@ -114,13 +118,12 @@ const panelOf = (theme) => ({ id: theme.id, tab: "themen", title: theme.name, th
   for (const { color, name, title, press, pressed } of swatches ?? []) { const b = make(press ? "button" : "span", name, { onclick: press, title }), dot = make("i"); dot.style.background = color; b.prepend(dot); b.setAttribute("aria-label", title); if (press) b.setAttribute("aria-pressed", pressed); times.append(b); }
   const data = make("details");
   if (about) data.append(make("summary", "Daten und Genauigkeit"), about.content.cloneNode(true));
-  return [...(text ? [make("p", text)] : []), ...(choices ? [buttons(choices)] : []), ...(swatches ? [times] : []), ...(more.length ? [buttons(more)] : []), ...(legend.length ? [list] : []), ...(note ? [make("p", note, { className: "note" })] : []), ...(about ? [data] : [])];
+  return [...(text ? [make("p", text)] : []), ...(choices ? [buttons(choices)] : []), ...(swatches ? [times] : []), ...(more.length ? [buttons(more)] : []), ...(legend.length ? [list] : []), ...(note ? [small(note)] : []), ...(about ? [data] : [])];
 } });
 /** Someone tapped something of a theme on the map, or let go of it. */
 const tapped = (theme) => (thing) => {
-  if (!thing) return quiet();
-  const { name, rows: list, bars: many, note } = theme.card(thing, city);
-  inform({ name, rows: list, bars: many, what: note, theme, more: active === theme && theme.next ? [{ name: theme.more, press: () => nextOf(theme) }] : [] });
+  if (!thing) { quiet(); return theme.closed?.(city); }
+  inform(() => { const { note, ...card } = theme.card(thing, city); return { ...card, what: note, theme, more: active === theme && theme.next ? [{ name: theme.more, press: () => nextOf(theme) }] : [] }; });
 };
 THEMEN.body = () => [make("p", "Das nächste Thema löst das vorige ab.", { className: "note" }), ...GROUPS.flatMap(([group, title]) => {
   const own = MENU.filter((t) => t.group === group), grid = make("div", "", { className: "tiles" });
@@ -143,7 +146,7 @@ const onStreet = (s) => {
 };
 
 // The row below the search: the theme that is on, and the ones that fit what the map shows.
-const farFrom = ([lat, lon]) => { const { at } = city.gaze().goal; return Math.hypot((at[0] - lat) * 111320, (at[1] - lon) * WIDE); };
+const apart = (a, b) => Math.hypot((a[0] - b[0]) * 111320, (a[1] - b[1]) * WIDE), farFrom = (spot) => apart(city.gaze().goal.at, spot);
 let fits = [], judged = "", rested = "";
 const showChips = () => {
   const chips = [];
@@ -352,7 +355,7 @@ const look = async () => {
   try { all = await wanted(); } catch { return toast("Die Suche konnte nicht geladen werden. Bitte noch einmal versuchen."); }
   if (text !== $("q").value) return;
   // A sight stands for the entry of the same name.
-  hits = search([...ENTRIES, ...THEMES.flatMap((theme) => (theme.entries && ready.has(theme.id) ? (inside[theme.id] ??= theme.entries(city)).map((e) => Object.assign(e, { theme })) : [])), ...all.filter((p) => !SIGHTS.some((s) => s.name === p.name))], text, 8, (p) => (p.at ? 0 : farFrom([p.lat, p.lon])));
+  hits = search([...ENTRIES, ...THEMES.flatMap((theme) => (theme.entries && ready.has(theme.id) ? (inside[theme.id] ??= theme.entries(city)).map((e) => Object.assign(e, { theme })) : [])), ...all.filter((p) => !SIGHTS.some((s) => s.name === p.name))], text, 8, (p) => (p.lat === undefined ? 0 : farFrom([p.lat, p.lon])));
   const out = OUTSIDE.find((name) => search([{ name, kind: "Ort" }], text).length && text.trim().length > 2);
   const rows = hits.map((h, i) => { const li = make("li", "", { id: `hit-${i}`, onclick: () => choose(h) }); li.setAttribute("role", "option"); if (h.theme) li.append(badge(h.theme)); li.append(make("b", h.name), make("span", h.kind)); return li; });
   if (out) rows.push(make("li", `${out} liegt knapp außerhalb dieser Karte.`, { className: "none" }));
@@ -492,14 +495,14 @@ const failed = (error) => {
 // Phones take the memory of a page back when it runs short.
 $("city").addEventListener("webglcontextlost", () => say("Dem Gerät ist der Speicher ausgegangen. Nach dem Neuladen geht es weiter.", { retry: true }), true);
 /** Part of the map has loaded, so its theme can be chosen. */
-const arrived = (layer) => { for (const t of THEMES) if (t.layer === layer) ready.add(t.id); sheet.fresh("themen"); if (awaited && ready.has(awaited.id)) { const theme = awaited; awaited = null; showTheme(theme, true); } };
+const arrived = (layer) => { for (const t of THEMES) if (t.layer === layer) { ready.add(t.id); t.start?.(city, () => { sheet.fresh(t.id); sheet.fresh("card"); }); } sheet.fresh("themen"); if (awaited && ready.has(awaited.id)) { const theme = awaited; awaited = null; showTheme(theme, true); } };
 if (!canDraw()) say("Dieser Browser kann die 3D-Karte nicht zeigen. Bitte einen aktuellen Browser nutzen und dort die Hardwarebeschleunigung einschalten.");
 else {
   loading();
   const first = linked();
   mountCity("#city", {
     place: PLACE, base: "places", label: "3D-Karte von Oelde. Pfeiltasten verschieben, mit Umschalt drehen und neigen, Plus und Minus zoomen.",
-    ownCredit: true, busNote: "Beispielfahrplan, keine Echtzeit", camera: first?.pose, onPick: picked, onField: tapped(felder), onTurbine: tapped(wind), onSolar: tapped(solar), onStreet, onTrail: tapped(tours), onArea: async (i) => tapped(age)(i === null ? null : await age.find(i)), onError: failed,
+    ownCredit: true, busNote: "Beispielfahrplan, keine Echtzeit", camera: first?.pose, onPick: picked, onField: tapped(felder), onTurbine: tapped(wind), onSolar: tapped(solar), onStreet, onTrail: tapped(tours), onCharging: tapped(charge), onArea: async (i) => tapped(age)(i === null ? null : await age.find(i)), onError: failed,
     onBuses: () => arrived("buses"), onLayer: arrived,
     onReady: (view) => {
       city = window.oelde = view;

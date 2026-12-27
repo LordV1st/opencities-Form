@@ -1,0 +1,112 @@
+{
+  "read": "2026-12-27",
+  "photo": { "source": "Geobasis NRW, Digitale Orthophotos (DOP)", "license": "Datenlizenz Deutschland Zero 2.0", "taken": "2026-03-04" },
+  "stations": [
+    { "id": "rathaus", "name": "Rathaus", "street": "Bernhard-Raestrup-Platz 3", "operator": "Regioladen+", "posts": [
+      {"at": [51.826843, 8.142299], "facing": 355, "points": [{"register": "1038827.1", "live": "DERLAESWO001001"}, {"register": "1038827.2", "live": "DERLAESWO001002"}]}
+    ] },
+    { "id": "alte-post", "name": "Alte Post", "street": "Poststraße 1", "operator": "Regioladen+", "posts": [
+      {"at": [51.82798, 8.140236], "facing": 10, "guess": true, "points": [{"register": "1170478.1", "live": "DERLAESWO002801"}, {"register": "1170478.2", "live": "DERLAESWO002802"}]}
+    ] },
+    { "id": "bahnhof", "name": "Bahnhof, Park and Ride", "street": "Bernhard-Rinke-Straße 15", "operator": "Regioladen+", "posts": [
+      {"at": [51.829143, 8.140204], "facing": 75, "points": [{"register": "1172040.1", "live": "DERLAESWO002701"}, {"register": "1172040.2", "live": "DERLAESWO002702"}]}
+    ] },
+    { "id": "bernhard-rinke-strasse", "name": "Bernhard-Rinke-Straße", "street": "Bernhard-Rinke-Straße 13", "operator": "Wirelane", "posts": [
+      {"at": [51.829889, 8.139477], "facing": 85, "points": [{"register": "1157083.1", "live": "DEWLNEP001749"}, {"register": "1157083.2", "live": "DEWLNEP001750"}]}
+    ] },
+    { "id": "carl-haver-platz", "name": "Carl-Haver-Platz", "street": "Carl-Haver-Platz 3", "operator": "Erenja", "view": 225, "posts": [
+      {"at": [51.825815, 8.145388], "facing": 270, "points": [{"register": "1157719.1", "live": "DEGWEEAC1289"}, {"register": "1157719.2", "live": "DEGWEEAC1290"}]}
+    ] },
+    { "id": "obere-bredenstiege", "name": "Obere Bredenstiege", "street": "Obere Bredenstiege 2", "operator": "Regioladen+", "posts": [
+      {"at": [51.823765, 8.14491], "facing": 90, "guess": true, "points": [{"live": "DERLAESWO003001"}, {"live": "DERLAESWO003002"}]}
+    ] },
+    { "id": "spellerstrasse", "name": "Spellerstraße", "street": "Spellerstraße 7", "operator": "Wirelane", "posts": [
+      {"at": [51.821588, 8.144261], "facing": 345, "guess": true, "points": [{"register": "1167128.1", "live": "DEWLNEP004071"}, {"register": "1167128.2", "live": "DEWLNEP004072"}]}
+    ] },
+    { "id": "hotel-muehlenkamp", "name": "Hotel Mühlenkamp", "street": "Geiststraße 36", "operator": "Mühlenkamp Hotel & Gastronomie", "posts": [
+      {"at": [51.82193, 8.141199], "facing": 0, "points": [{"register": "1083991.1", "live": "DEONEEN88G"}, {"register": "1083991.2", "live": "DEONEE8529"}]}
+    ] },
+    { "id": "marienstrasse", "name": "Marienstraße", "street": "Marienstraße 12", "operator": "Wirelane", "view": 5, "posts": [
+      {"at": [51.820069, 8.135932], "facing": 0, "points": [{"register": "1159471.1", "live": "DEWLNEP001753"}, {"register": "1159471.2", "live": "DEWLNEP001754"}]}
+    ] },
+    { "id": "vier-jahreszeiten-park", "name": "Vier-Jahreszeiten-Park", "street": "Konrad-Adenauer-Allee 20b", "operator": "Regioladen+", "posts": [
+      {"at": [51.818429, 8.142092], "facing": 325, "points": [{"register": "1038833.1", "live": "DERLAESWO001101"}, {"register": "1038833.2", "live": "DERLAESWO001102"}]}
+    ] },
+    { "id": "von-ketteler-schule", "name": "Von-Ketteler-Schule", "street": "Von-Ketteler-Straße 6", "operator": "Regioladen+", "posts": [
+      {"at": [51.833679, 8.141822], "facing": 45, "guess": true, "points": [{"register": "1172043.1", "live": "DERLAESWO002901"}, {"register": "1172043.2", "live": "DERLAESWO002902"}]}
+    ] },
+    { "id": "shell-warendorfer-strasse", "name": "Shell-Tankstelle", "street": "Warendorfer Straße 73-75", "operator": "Fred Pfennings GmbH & Co. KG", "posts": [
+      {"at": [51.83472, 8.144671], "facing": 270, "guess": true, "points": [{"register": "1157315.1", "live": "DEMV2E13685L1"}, {"register": "1157315.2", "live": "DEMV2E13685R1"}]}
+    ] },
+    { "id": "willy-brandt-strasse", "name": "Willy-Brandt-Straße", "street": "Willy-Brandt-Straße 18", "operator": "Wirelane", "view": 5, "posts": [
+      {"at": [51.837987, 8.14145], "facing": 345, "points": [{"register": "1157084.1", "live": "DEWLNEP001751"}, {"register": "1157084.2", "live": "DEWLNEP001752"}]}
+    ] },
+    { "id": "joan-herman-schwarze-strasse", "name": "Joan-Herman-Schwarze-Straße", "street": "Joan-Herman-Schwarze-Straße 15", "operator": "Wirelane", "posts": [
+      {"at": [51.841393, 8.154491], "facing": 250, "points": [{"register": "1157081.1", "live": "DEWLNEP001745"}, {"register": "1157081.2", "live": "DEWLNEP001746"}]}
+    ] },
+    { "id": "axtbach-arena", "name": "Axtbach-Arena", "street": "Wiedenbrücker Straße 1", "operator": "Regioladen+", "posts": [
+      {"at": [51.827872, 8.156578], "facing": 68, "guess": true, "points": [{"register": "1172046.1", "live": "DERLAESWO003101"}, {"register": "1172046.2", "live": "DERLAESWO003102"}]}
+    ] },
+    { "id": "haver-werk-6", "name": "Haver & Boecker, Werk 6", "street": "Wiedenbrücker Straße 3", "operator": "Haver & Boecker OHG", "posts": [
+      {"at": [51.827914, 8.156546], "facing": 68, "points": [{"register": "1114896.1", "live": "DECPIE67332951"}, {"register": "1114896.2", "live": "DECPIE67332952"}]}
+    ] },
+    { "id": "haver-werk-1", "name": "Haver & Boecker, Werk 1", "street": "Friedhofsweg 1", "operator": "Haver & Boecker OHG", "posts": [
+      {"at": [51.825382, 8.14634], "facing": 15, "points": [{"register": "1113546.1", "live": "DECPIE67331251"}, {"register": "1113546.2", "live": "DECPIE67331252"}]}
+    ] },
+    { "id": "haver-werk-2", "name": "Haver & Boecker, Werk 2", "street": "Vinckestraße 3", "operator": "Haver & Boecker OHG", "posts": [
+      {"at": [51.825845, 8.131684], "facing": 275, "points": [{"register": "1113547.1", "live": "DECPIE67335451"}, {"register": "1113547.2", "live": "DECPIE67335452"}]}
+    ] },
+    { "id": "gretenkort", "name": "Gretenkort", "street": "Westrickweg 2", "operator": "H. Gretenkort GmbH", "posts": [
+      {"at": [51.82366, 8.126198], "facing": 255, "points": [{"register": "1097357.1"}, {"register": "1097357.2"}]}
+    ], "loose": [{"register": "1097358.1"}] },
+    { "id": "stadtwerke", "name": "Stadtwerke Ostmünsterland", "street": "Albert-Einstein-Straße 14", "operator": "Regioladen+", "posts": [
+      {"at": [51.814585, 8.12417], "facing": 150, "guess": true, "points": [{"register": "1040958.1", "live": "DERLAESWO000801"}, {"register": "1040958.2", "live": "DERLAESWO000802"}]}
+    ] },
+    { "id": "ionity", "name": "IONITY an der A2", "street": "In der Geist 120", "operator": "IONITY", "view": 262, "posts": [
+      {"at": [51.812065, 8.130702], "facing": 206, "points": [{"register": "1039796.1", "live": "DEIOYE222601"}]},
+      {"at": [51.812029, 8.130821], "facing": 206, "points": [{"register": "1039797.1", "live": "DEIOYE222602"}]},
+      {"at": [51.811995, 8.130929], "facing": 206, "points": [{"register": "1039798.1", "live": "DEIOYE222603"}]},
+      {"at": [51.811957, 8.13104], "facing": 206, "points": [{"register": "1039799.1", "live": "DEIOYE222604"}]},
+      {"at": [51.811923, 8.131146], "facing": 206, "points": [{"register": "1039800.1", "live": "DEIOYE222605"}]},
+      {"at": [51.811892, 8.13126], "facing": 206, "points": [{"register": "1039801.1", "live": "DEIOYE222606"}]}
+    ] },
+    { "id": "westfalen", "name": "Westfalen-Tankstelle an der A2", "street": "In der Geist 110", "operator": "Westfalen", "posts": [
+      {"at": [51.811966, 8.133426], "facing": 206, "points": [{"register": "1037180.1"}]},
+      {"at": [51.811962, 8.133542], "facing": 206, "points": [{"live": "DEWAGEE0311"}]},
+      {"at": [51.811935, 8.133641], "facing": 206, "points": [{"live": "DEWAGEE0087"}]}
+    ] },
+    { "id": "miele", "name": "Miele", "street": "Carl-Miele-Platz 1", "operator": "Miele", "posts": [
+      {"at": [51.873129, 8.157114], "facing": 20, "points": [{"live": "DECPIE74276051"}, {"live": "DECPIE74276052"}]},
+      {"at": [51.873148, 8.15701], "facing": 20, "points": [{"live": "DECPIE74276251"}, {"live": "DECPIE74276252"}]}
+    ] },
+    { "id": "stromberg", "name": "Stromberg, Parkplatz Dorf Mitte", "street": "Münsterstraße 14", "town": "Stromberg", "operator": "Regioladen+", "posts": [
+      {"at": [51.803407, 8.202247], "facing": 90, "points": [{"register": "1139552.1", "live": "DERLAESWO001201"}, {"register": "1139552.2", "live": "DERLAESWO001202"}]}
+    ] },
+    { "id": "autohaus-mense", "name": "Autohaus Mense", "street": "Oelder Tor 39", "town": "Stromberg", "posts": [
+      {"at": [51.803862, 8.190374], "facing": 90, "points": [{"live": "DEMDSE016361"}]}
+    ], "loose": [{"live": "DEMDSE016304"}] },
+    { "id": "ostenfelde-parkplatz", "name": "Ostenfelde, Clemens-von-Nagel-Straße", "street": "Clemens-von-Nagel-Straße 2", "town": "Ennigerloh-Ostenfelde", "operator": "Regioladen+", "posts": [
+      {"at": [51.866835, 8.080171], "facing": 135, "points": [{"register": "1038823.1", "live": "DERLAESWO000601"}, {"register": "1038823.2", "live": "DERLAESWO000602"}]}
+    ] },
+    { "id": "ostenfelde-eckeystrasse", "name": "Ostenfelde, Eckeystraße", "street": "Eckeystraße 18", "town": "Ennigerloh-Ostenfelde", "operator": "E.ON Drive", "posts": [
+      {"at": [51.867134, 8.076573], "facing": 115, "points": [{"register": "1107467.1"}, {"register": "1107470.1"}]}
+    ] },
+    { "id": "vellern", "name": "Vellern, Dorfstraße", "street": "Dorfstraße 33", "town": "Beckum-Vellern", "operator": "Servicewerke Westfalen", "posts": [
+      {"at": [51.787038, 8.072147], "facing": 245, "points": [{"register": "1103144.1"}, {"register": "1103144.2"}]}
+    ] },
+    { "id": "raststaette-vellern", "name": "Raststätte Vellern Süd an der A2", "street": "Raststätte Vellern", "town": "Beckum-Vellern", "operator": "EnBW", "posts": [
+      {"at": [51.791028, 8.073887], "facing": 330, "register": ["1025856"], "points": [{"live": "DEEBWE9053001"}, {"live": "DEEBWE9053002"}, {"live": "DEEBWE9053003"}]},
+      {"at": [51.791062, 8.07398], "facing": 330, "register": ["1025149"], "points": [{"live": "DEEBWE9053011"}, {"live": "DEEBWE9053012"}, {"live": "DEEBWE9053013"}]}
+    ] },
+    { "id": "aurea", "name": "Aurea an der A2", "street": "Aurea 3", "town": "Rheda-Wiedenbrück", "operator": "Mer", "posts": [
+      {"at": [51.831186, 8.219184], "facing": 340, "points": [{"register": "1051696.1", "live": "DEMERE00307801"}, {"register": "1051696.4", "live": "DEMERE00307802"}, {"register": "1051696.2", "live": "DEMERE00307803"}, {"register": "1051696.3", "live": "DEMERE00307804"}]},
+      {"at": [51.831159, 8.219082], "facing": 340, "points": [{"register": "1051695.1", "live": "DEMERE00141501"}, {"register": "1051695.2", "live": "DEMERE00141502"}]}
+    ] },
+    { "id": "lette", "name": "Lette, Parkplatz Dorf Mitte", "street": "Beelener Straße 11", "town": "Lette", "operator": "Regioladen+", "posts": [
+      {"at": [51.884786, 8.156984], "facing": 180, "guess": true, "points": [{"register": "1139551.1", "live": "DERLAESWO000901"}, {"register": "1139551.2", "live": "DERLAESWO000902"}]}
+    ] },
+    { "id": "suenninghausen", "name": "Sünninghausen, Dorfstraße", "street": "Dorfstraße 30", "town": "Sünninghausen", "operator": "Regioladen+", "posts": [
+      {"at": [51.768612, 8.150617], "facing": 180, "guess": true, "points": [{"register": "1048165.1", "live": "DERLAESWO001301"}, {"live": "DERLAESWO001302"}]}
+    ] }
+  ]
+}

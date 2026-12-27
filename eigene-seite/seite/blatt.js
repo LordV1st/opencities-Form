@@ -9,8 +9,9 @@ import { $, badge, make, number } from "./bau.js";
 /** The same widths as in karte.css. */
 export const wide = matchMedia("(min-width:900px),(orientation:landscape) and (max-height:520px) and (min-width:560px)");
 /** The open page is the last one, and the way back leads through the others. On a phone they may wait out of sight. */
-let stack = [], out = false, home = null, tell = () => {};
+let stack = [], out = false, home = null, /** The page that is on the screen. */ drawn = null, tell = () => {};
 
+const put = (el, ...parts) => { const next = el.cloneNode(); next.append(...parts); if (next.innerHTML !== el.innerHTML) el.replaceChildren(...next.childNodes); };
 const draw = (focus) => {
   const page = stack.at(-1), seen = Boolean(page) && (out || wide.matches);
   $("sheet").hidden = !seen;
@@ -22,8 +23,13 @@ const draw = (focus) => {
     $("back").querySelector("span").textContent = before?.title ?? "";
     // Beside the map the first list always stays, so there is nothing to close.
     $("close").hidden = wide.matches && stack.length === 1;
-    $("title").replaceChildren(...(page.theme ? [badge(page.theme)] : []), page.title);
-    $("page").replaceChildren(...page.body());
+    // What stays the same is left alone, so that nobody hears it twice or loses their place in it, and what they unfolded stays open.
+    const same = drawn === page, open = same && $("page").querySelector("details")?.open;
+    drawn = page;
+    put($("title"), ...(page.theme ? [badge(page.theme)] : []), page.title);
+    const parts = page.body();
+    if (open) for (const part of parts) if (part.tagName === "DETAILS") part.open = true;
+    if (same) put($("page"), ...parts); else $("page").replaceChildren(...parts);
     $("page").scrollTop = page.scroll ?? 0;
     if (focus && seen) $("title").focus({ preventScroll: true });
   }
@@ -68,7 +74,9 @@ addEventListener("pointercancel", () => { from = null; });
 
 /** What a card says, one under the other: a label and its value. */
 export const rows = (list) => { const dl = make("dl", "", { className: "rows" }); for (const [label, value] of list) dl.append(make("dt", label), make("dd", value)); return dl; };
+/** What several things say about themselves: a sign, the thing with a note below it, and one word. */
+export const states = (list) => { const box = make("ul", "", { className: "states" }); for (const { mark, text, note, word } of list) { const li = make("li"), what = make("span", text); if (note) what.append(make("small", note)); li.append(mark, what, make("b", word)); box.append(li); } return box; };
 /** Numbers beside each other: a name, a bar as long as the number and the number itself. */
 export const bars = (list) => { const box = make("ul", "", { className: "bars" }), most = Math.max(...list.map((b) => b.value)); for (const { name, value, color } of list) { const li = make("li"), bar = make("b"); bar.style.cssText = `width:${(value / most) * 100}%;background:${color}`; li.append(make("span", name), bar, make("small", number(value))); box.append(li); } return box; };
 /** A row of buttons of the same width. */
-export const buttons = (list) => { const box = make("div", "", { className: "pair" }); for (const { name, press, pressed } of list) { const b = make("button", name, { onclick: press }); if (pressed !== undefined) b.setAttribute("aria-pressed", pressed); box.append(b); } return box; };
+export const buttons = (list) => { const box = make("div", "", { className: "pair" }); for (const { name, press, pressed, disabled = false } of list) { const b = make("button", name, { onclick: press, disabled }); if (pressed !== undefined) b.setAttribute("aria-pressed", pressed); box.append(b); } return box; };

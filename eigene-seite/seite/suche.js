@@ -7,6 +7,9 @@ export const plain = (text) => text.toLowerCase()
   .replace(/['’`´.]/g, " ").replace(/[^a-z0-9]+/g, " ").trim()
   .replace(/str(asse)?(?=\s|$)/g, "strasse").replace(/^(st|sankt) /, "st ");
 
+/** What people call a charging station. The map has one word for it, and finds it before the last letter is there too. */
+const synonym = (text) => (text.length > 5 && ["ladestationen", "ladepunkte", "ladeparks", "stromtankstellen"].some((w) => w.startsWith(text)) ? "ladesaeule" : text.replace(/(^| )(lade(saeulen|station(en)?|punkte?|parks?)|(strom|elektro|e )tankstellen?)(?= |$)/g, "$1ladesaeule"));
+
 /** For people who type "Mohler" or "Wiedenbruck", without the dots. */
 // Written without looking behind, which Safari can't before version 16.4. It would refuse the whole page.
 const bare = (text) => text.replace(/(^|[^aeiou])([aou])e/g, "$1$2");
@@ -30,15 +33,15 @@ const FIRST = { Thema: 0, Stadt: 0, Ort: 0, Ziel: 0, Liste: 1, Ortsteil: 1, Rath
 /** Kinds that are too many to list, or that say nothing about what is there. */
 const PLAIN = /^(Straße|Ort|Stadt|Flur|Thema|Liste|Ziel)/;
 
-/** `off` says how far away an entry is, in meters. It sorts what fits by its kind, such as every "Apotheke". */
+/** `off` says how far away an entry is, in meters. It sorts what fits by its kind, such as every "Apotheke", or by the first word of its name, such as every "Ladesäule". */
 export function search(list, text, most = 8, off = () => 0) {
   // A name may end in a number itself, such as "Knotenpunkt 73".
-  const full = plain(text), named = full && list.some((entry) => (entry.plain ??= plain(entry.name)) === full || (/ \d+$/.test(full) && entry.plain.startsWith(full))), asked = named ? full : plain(street(text.trim())) || full;
+  const full = plain(text), named = full && list.some((entry) => (entry.plain ??= plain(entry.name)) === full || (/ \d+$/.test(full) && entry.plain.startsWith(full))), asked = named ? full : synonym(plain(street(text.trim())) || full);
   if (!asked) return [];
   const rough = bare(asked), found = list.flatMap((entry) => {
     const name = (entry.plain ??= plain(entry.name)), exact = fit(name, asked), near = exact ?? (fit((entry.bare ??= bare(name)), rough) ?? NaN) + 0.5;
     const first = FIRST[entry.kind] ?? (entry.kind.startsWith("Straße") ? 2 : 3);
-    if (near <= 2) return [[near, first, 0, entry]];
+    if (near <= 2) return [[near, first, entry.inside ? off(entry) : 0, entry]];
     // Other words for a theme or a list, such as "Strom" for the wind turbines, and then what a place is.
     const word = asked.length > 1 ? Math.min(...(entry.words ?? []).map((w) => fit(plain(w), asked) ?? 9)) : 9;
     if (word < 2) return [[word ? 1.5 : 0.5, first, 0, entry]];
