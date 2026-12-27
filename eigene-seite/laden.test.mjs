@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 import { EDGES, laden, reportsOf } from "./live/laden.js";
-import { age, hintOf, rowsOf, statesOf } from "./seite/laden.js";
+import { age, hintOf, makeOf, rowsOf, statesOf } from "./seite/laden.js";
 
 const NOW = Date.parse("2026-12-27T17:00:00Z"), at = (text) => `2026-12-${text}:00Z`;
 const evse = (evse_id, status, status_last_updated) => ({ evse_id, status, status_last_updated, connectors: [] });
@@ -49,4 +49,10 @@ test("the card says when people need their cable, and when two cars share the po
   const own = typ2("A", { socket: true });
   assert.equal(hintOf({ posts: [{ kw: 30, points: [own, own] }] }), "Eigenes Ladekabel nötig. Zusammen höchstens 30 kW.");
   assert.equal(hintOf({ posts: [{ kw: 44, points: [own, own] }] }), "Eigenes Ladekabel nötig."); assert.equal(hintOf({ posts: [{ points: [typ2("A")] }] }), "");
+});
+
+test("the card names the make, and says when that is only likely", () => {
+  const sure = { device: { name: "ABB Terra 53" } }, other = { device: { name: "HYC 300" } }, likely = { device: { name: "Compleo DUO", likely: true } };
+  assert.equal(makeOf({ posts: [other, sure, sure] }), "HYC 300 und ABB Terra 53"); assert.equal(makeOf({ posts: [likely, likely] }), "vermutlich Compleo DUO");
+  assert.equal(makeOf({ posts: [{}] }), "unbekannt, das Aussehen ist typisch");
 });

@@ -2,9 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as THREE from "three";
 import { numberOf, pointsOf, registerOf, rowsOf, stationsOf } from "../src/builder/charging.mjs";
-import { checkCharging } from "../src/check.mjs";
+import { CHARGER_LOOKS, CHARGERS, checkCharging } from "../src/check.mjs";
 import { chargingOf } from "../src/engine/charging.ts";
-import { kindOf, postShape, SIZE, stateOf } from "../src/engine/charging-shapes.ts";
+import { PART } from "../src/engine/charging-kit.ts";
+import { LOOKS, MAKES } from "../src/engine/charging-models.ts";
+import { kindOf, lookOf, postShape, SIZE, stateOf } from "../src/engine/charging-shapes.ts";
 
 const center = [51.8256, 8.1443], HEAD = ["Ladeeinrichtungs-ID", "Betreiber", "Status", "Nennleistung Ladeeinrichtung [kW]", "Inbetriebnahmedatum", "Breitengrad", "Längengrad", "Öffnungszeiten", ...[1, 2, 3, 4, 5, 6].flatMap((n) => [`Steckertypen${n}`, `Nennleistung Stecker${n}`, `EVSE-ID${n}`])];
 const row = (id, by, more = {}) => HEAD.map((h) => ({ "Ladeeinrichtungs-ID": id, Betreiber: by, Status: "In Betrieb", "Nennleistung Ladeeinrichtung [kW]": "30", Inbetriebnahmedatum: "04.06.2024", Breitengrad: "51,8268", Längengrad: "8,1423", Öffnungszeiten: "247", Steckertypen1: "AC Typ 2 Steckdose", "Nennleistung Stecker1": "22", "EVSE-ID1": "\"DE*AB*E1\n\"", ...more })[h] ?? "").join(";");
@@ -33,6 +35,14 @@ test("the register comes first, and live data fills in what it doesn't have", ()
   assert.equal(numberOf("DE*wln*EP001745 "), "DEWLNEP001745");
 });
 
+test("a post names its make with a source, for the whole station or by itself", () => {
+  const { devices } = read(), device = (name, more) => ({ name, source: "https://example.org/a", checked: "2026-12-27", ...more }), [hall] = spots, two = { ...hall, model: "duo", device: device("Duo", { likely: "The same operator has it elsewhere" }), posts: [...hall.posts, { ...hall.posts[0], model: "hyc150", look: "mer", device: device("Hyper") }] };
+  const [{ posts, ...rest }] = stationsOf([two], devices, pointsOf(live)).stations;
+  assert.deepEqual(posts.map(({ model, look, device: d }) => [model, look, d]), [["duo", undefined, { name: "Duo", likely: true }], ["hyc150", "mer", { name: "Hyper" }]]);
+  assert.ok(!("model" in rest) && !("device" in rest));
+  assert.throws(() => stationsOf([{ ...hall, device: { name: "Duo" } }], devices, pointsOf(live)), /"source"/);
+});
+
 test("operators that can be private people are only marked, never kept", () => {
   const { devices, file } = read();
   assert.equal(devices.get("1").company, true); assert.equal(devices.get("2").company, false);
@@ -48,6 +58,8 @@ test("the check finds what is wrong", () => {
   assert.match(wrong((f) => { f.stations[0].posts[0].at = [52.9, 8]; }), /posts on the map/);
   assert.match(wrong((f) => { f.stations[0].posts[0].points[0].plugs = ["Plug"]; }), /"plugs"/);
   assert.match(wrong((f) => { f.stations[1].posts[0].points[0].live = "DEABE1"; }), /twice/);
+  assert.match(wrong((f) => { Object.assign(f.stations[0].posts[0], { model: "unknown", device: { name: "A" } }); }), /"model"/);
+  assert.match(wrong((f) => { f.stations[0].posts[0].model = "duo"; }), /"device"/);
 });
 
 test("a free point makes a station free, and one that says nothing never does", () => {
@@ -64,6 +76,25 @@ test("posts have their size, and the kind that fits their power", () => {
   }
   const kinds = [[22, "Typ 2"], [50, "CCS"], [22, "CCS"], [150, "CCS"]].map(([kw, plug]) => kindOf({ points: [{ kw, plugs: [plug] }] }));
   assert.deepEqual(kinds, ["slow", "fast", "fast", "power"]);
+});
+
+test("every make has its size, a light for each point, and lettering that lies on it", () => {
+  assert.deepEqual(Object.keys(MAKES), CHARGERS); assert.deepEqual([...LOOKS], CHARGER_LOOKS);
+  const socket = { kw: 22, plugs: ["Typ 2"], socket: true }, ccs = { kw: 150, plugs: ["CCS"] }, old = { kw: 50, plugs: ["CHAdeMO"] };
+  const sets = { hyc150: [[ccs], [ccs, ccs]], hyc300: [[ccs, ccs, old], [ccs, old, ccs, socket]], hyc50: [[ccs, ccs]], ionity: [[ccs]], terra53: [[{ kw: 43, plugs: ["Typ 2"] }, old, ccs]], cito: [[ccs, socket]], chargepost: [[ccs, ccs]] };
+  for (const [model, make] of Object.entries(MAKES)) for (const points of sets[model] ?? [[socket], [socket, socket]]) for (const look of [undefined, ...LOOKS]) {
+    const { size, shape } = lookOf({ model, look, points }), g = shape(), { position, uv, aPart } = g.attributes, seen = new Set(), name = `${model} ${look} with ${points.length}`; g.computeBoundingBox();
+    assert.equal(size, make.size); assert.ok([...position.array, ...g.attributes.normal.array].every(Number.isFinite), name);
+    if (!(model === "emh3" && look === "wall") && look !== "westfalen") assert.ok(Math.abs(g.boundingBox.max.y - size[2]) < 0.05, `${name} is ${g.boundingBox.max.y.toFixed(2)} m tall`);
+    assert.ok(g.boundingBox.min.y < -0.15, `${name} reaches into the ground`); assert.ok(position.count < 24000, `${name} has ${position.count} corners`);
+    for (let i = 0; i < aPart.count; i++) if (aPart.getX(i) === PART.lamp) seen.add(Math.floor(Math.min(0.999, uv.getX(i)) * points.length));
+    assert.equal(seen.size, points.length, `${name} has a light for each point`);
+  }
+});
+
+test("a post without a known make looks typical, and those that are alike share one shape", () => {
+  const points = [{ kw: 22, plugs: ["Typ 2"], socket: true }], post = (more) => lookOf({ points, ...more }).key;
+  assert.equal(lookOf({ points }).size, SIZE.slow); assert.equal(post({ model: "duo" }), post({ model: "duo", live: "A" })); assert.notEqual(post({ model: "duo" }), post({}));
 });
 
 const stand = () => {

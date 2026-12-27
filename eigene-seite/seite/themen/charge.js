@@ -1,7 +1,7 @@
 // The charging stations, and whether they are free right now. The live status runs only while someone looks at it, with the
 // theme on or the card of a station open.
 import { make, monthOf } from "../bau.js";
-import { clock, hintOf, rowsOf, statesOf } from "../laden.js";
+import { clock, hintOf, makeOf, rowsOf, statesOf } from "../laden.js";
 import { follow } from "../live.js";
 import { nearest } from "./naechste.js";
 
@@ -18,7 +18,7 @@ const heard = () => (live.state.on && live.state.fresh ? new Map(Object.entries(
 const tune = () => { if (on || open) live.start(); else live.stop(); };
 const status = () => (live.state.fresh ? `Stand ${clock(live.state.at)} Uhr` : live.state.loading ? "Live-Status wird abgefragt …" : "Zurzeit gibt es keine aktuellen Daten.");
 /** On a phone the card is taller than the post, so the view comes from a bit higher and leaves more room for the card. The side with the plugs of a station's first post, or the one where nothing stands in front of it. */
-const poseOf = (city, { posts: [{ at, facing }], view = facing - 28 }) => ({ at, facing: (view + 180) % 360, distance: 14, rise: globalThis.innerWidth < globalThis.innerHeight ? 0.42 : 0.3, lift: city.knoll(at) + 0.6, down: 0.26 });
+const poseOf = (city, { posts: [{ at, facing }], view = facing - 28 }) => ({ at, facing: (view + 180) % 360, distance: 7, rise: globalThis.innerWidth < globalThis.innerHeight ? 0.42 : 0.3, lift: city.knoll(at) + 0.6, down: 0.26 });
 
 export const charge = {
   id: "charge", name: "Ladesäulen", short: "Laden", group: "unterwegs", icon: "i-plug", color: "#00797a",
@@ -46,7 +46,7 @@ export const charge = {
     return {
       name: `Ladesäule ${station.name}`,
       states: rowsOf([...posts.flatMap((p) => p.points), ...loose], heard()).map(({ state, text, word, note }) => ({ mark: dot(state === "off" ? "silent" : state ?? "idle"), text, note, word })),
-      rows: [["Adresse", [street, town].filter(Boolean).join(", ")], ["Betreiber", operator], ["Geöffnet", always && "rund um die Uhr"], ["In Betrieb", since && `seit ${monthOf(since)}`]].filter(([, value]) => value),
+      rows: [["Adresse", [street, town].filter(Boolean).join(", ")], ["Betreiber", operator], ["Geöffnet", always && "rund um die Uhr"], ["In Betrieb", since && `seit ${monthOf(since)}`], ["Modell", makeOf(station)]].filter(([, value]) => value),
       note: live.state.fresh ? "" : status(),
       foot: [[hintOf(station), posts.some((p) => p.guess) && "Der genaue Platz ist geschätzt."].filter(Boolean).join(" "), " ", ...credit()],
     };

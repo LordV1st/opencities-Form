@@ -4,6 +4,9 @@
 //   node eigene-seite/pruefen.mjs quer      a phone held sideways
 //   node eigene-seite/pruefen.mjs computer
 //   node eigene-seite/pruefen.mjs standort  a phone that says where it is and which way it points
+//   node eigene-seite/pruefen.mjs saeulen [ionity,rathaus] [30] [6] [night]   only takes a picture of charging stations up close, one of each make if
+//                                           none are named, from so many degrees beside their front and so many meters away. With "seite" instead
+//                                           of the degrees, only the first post of each, from where the page looks at it
 //   node eigene-seite/pruefen.mjs laden     a phone that asks which charging stations are free, with answers that stay the same
 //   node eigene-seite/pruefen.mjs wetter    the map in made-up weather: gray, half cloudy, clear, rain, snow, fog and without an answer.
 //                                           Names behind it take only those, such as regen,nebel, and jetzt as the last one takes the real weather. GERAET=handy does it on a phone, and
@@ -28,8 +31,8 @@ import { serve } from "./zeigen.mjs";
 
 const { chromium } = (() => { const need = createRequire(import.meta.url); try { return need("playwright"); } catch { return need("playwright-core"); } })();
 const root = join(dirname(fileURLToPath(import.meta.url)), ".."), pictures = join(root, ".cache/eigene-seite/bilder"), what = process.argv[2] ?? "handy";
-const PORTS = { wetter: 5510 + (process.pid % 200), standort: 4110, laden: 4109, zoom: 4515 + (process.pid % 200), handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, tempo: 4314, baeume: 4115 + (process.pid % 200), blick: 4800 + (process.pid % 700) }, port = PORTS[what], home = `http://localhost:${port}`;
-const SCREENS = { wetter: { viewport: { width: 1200, height: 750 } }, standort: { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }, laden: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, zoom: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, handy: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } }, tempo: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }, blick: { viewport: { width: 1200, height: 750 } } };
+const PORTS = { saeulen: 5600 + (process.pid % 300), wetter: 5510 + (process.pid % 200), standort: 4110, laden: 4109, zoom: 4515 + (process.pid % 200), handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, tempo: 4314, baeume: 4115 + (process.pid % 200), blick: 4800 + (process.pid % 700) }, port = PORTS[what], home = `http://localhost:${port}`;
+const SCREENS = { saeulen: { viewport: { width: 480, height: 560 } }, wetter: { viewport: { width: 1200, height: 750 } }, standort: { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }, laden: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, zoom: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, handy: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } }, tempo: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }, blick: { viewport: { width: 1200, height: 750 } } };
 mkdirSync(pictures, { recursive: true });
 const server = await serve(join(root, ".cache/eigene-seite", what === "tempo" ? "vergleich" : ["baeume", "zoom"].includes(what) && process.argv[3] ? process.argv[3] : process.env.SEITE ?? "oelde"), port), wrong = [];
 const browser = await chromium.launch({ ...(process.env.CHANNEL && { channel: process.env.CHANNEL }), args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
@@ -93,6 +96,25 @@ if (what === "wetter") {
   process.exit(wrong.length ? 1 : 0);
 }
 
+if (what === "saeulen") {
+  const { stations } = JSON.parse(readFileSync(join(root, "places/de/oelde/charging.json"), "utf8")), [, , , named, beside = "28", away = "5", time = "afternoon"] = process.argv, made = new Set(), now = Date.now();
+  // One free point after a taken one, so both lights are to be seen.
+  const data = Object.fromEntries(stations.flatMap((s) => s.posts.flatMap((p) => p.points)).filter((p) => p.live).map((p, i) => [p.live, { said: i % 2 ? "busy" : "free", at: now }]));
+  await page.route("**/live/*", (r) => r.fulfill({ json: { at: now, now, next: 60, keep: 600, failed: false, data } }));
+  const wanted = stations.flatMap((s) => s.posts.map((post, i) => ({ id: s.id, post, i }))).filter(({ id, post }) => { if (named && named !== "alle") return named.split(",").includes(id); const look = `${post.model}-${post.look}`; return !made.has(look) && made.add(look); }).filter(({ i }) => beside !== "seite" || !i);
+  await page.goto(`${home}/#blick=51.8262,8.1420,20,300,0.55,10`);
+  await page.waitForFunction(() => window.oelde?.charging(), null, { timeout: 240_000 });
+  await theme("Ladesäulen");
+  await page.evaluate(() => { for (const el of document.querySelectorAll("body > *")) if (!el.querySelector("canvas")) el.style.display = "none"; });
+  await page.evaluate((t) => window.oelde.time(t), time);
+  for (const { id, post, i } of wanted) {
+    await page.evaluate(([at, facing, distance]) => { const city = window.oelde, tall = city.charging().all.length && 1.1; city.setCamera({ at, facing, distance, rise: 0.12, lift: city.knoll(at) + tall }); }, [post.at, (beside === "seite" ? (stations.find((s) => s.id === id).view ?? post.facing - 28) + 180 : post.facing - Number(beside) + 540) % 360, Number(away)]);
+    await wait(3500);
+    await shot(`${id}${i ? `-${i + 1}` : ""}`);
+  }
+  console.log([...new Set(wrong)].join("\n") || "Nothing wrong.");
+  process.exit(wrong.length ? 1 : 0);
+}
 if (what === "laden") {
   // Everything is free, apart from the town hall, where all is taken, and Miele, which says nothing.
   const { stations } = JSON.parse(readFileSync(join(root, "places/de/oelde/charging.json"), "utf8")), now = Date.now(), asked = [];

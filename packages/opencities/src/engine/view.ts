@@ -739,7 +739,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     camera.position.set(cam.x + Math.sin(cam.angle) * across, look.y + Math.sin(cam.rise) * cam.distance, cam.z + Math.cos(cam.angle) * across);
     // Never inside a hill. A page that shows something as small as a charging station may come lower.
     camera.position.y = Math.max(camera.position.y, groundAt(camera.position.x, camera.position.z) + (nearest < 40 ? nearest * 0.2 : 25));
-    camera.near = Math.max(4, cam.distance / 60);
+    // Something as small as a charging station can fill the view, and nothing in front of it may be cut off.
+    camera.near = Math.max(Math.min(4, Math.max(0.5, cam.distance * 0.2)), cam.distance / 60);
     camera.updateProjectionMatrix();
     camera.lookAt(look);
     camera.updateMatrixWorld();
