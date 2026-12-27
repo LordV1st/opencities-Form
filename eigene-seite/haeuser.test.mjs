@@ -15,5 +15,6 @@ test("a name that is only an address is found, and other names stay", () => {
 test("no rebuilt house keeps an address in what the page loads", () => {
   const page = discreet({ buildings: Object.fromEntries(buildings.map((b) => [b.id, b])), businesses: [] }, streets), numbered = Object.values(page.buildings).filter((b) => /\d/.test(b.name ?? "")).map((b) => b.name);
   assert.deepEqual(numbered, ["Wartehaus Gleis 5"]);
-  assert.doesNotMatch(JSON.stringify(Object.values(page.buildings).map(({ sections: _, facts: __, ...b }) => b)), /straße|Landkreis|LordV1st/);
+  // A school may say at which street it is, because nobody lives there.
+  assert.doesNotMatch(JSON.stringify(Object.values(page.buildings).filter((b) => b.name !== "Gesamtschule Oelde, Standort Bultstraße").map(({ sections: _, facts: __, ...b }) => b)), /straße|Landkreis|LordV1st/);
 });
