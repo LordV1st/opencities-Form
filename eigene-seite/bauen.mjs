@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import sharp from "sharp";
 import { closed, correct, moved, renamed } from "./korrigieren.mjs";
+import { LIVE } from "./seite/live.js";
 
 const here = dirname(fileURLToPath(import.meta.url)), root = join(here, ".."), made = join(root, ".cache/eigene-seite"), out = join(made, "oelde"), final = process.argv.includes("--fertig");
 const PLACE = "places/de/oelde", from = join(root, "site/public", PLACE), to = join(out, PLACE), source = join(root, PLACE);
@@ -140,8 +141,8 @@ await sharp(picture).resize(1200, 630, { fit: "cover" }).jpeg({ quality: 82 }).t
 await sharp(picture).resize(960, 504, { fit: "cover" }).jpeg({ quality: 60 }).toFile(join(out, "vorschau.jpg"));
 writeFileSync(join(out, "robots.txt"), draft ? "User-agent: *\nDisallow: /\n" : "User-agent: *\nAllow: /\n");
 
-// Only files of the page itself may load, which the browser checks. Files named after their content can be kept for good.
-const policy = ["default-src 'self'", "script-src 'self' 'wasm-unsafe-eval'", "style-src 'self'", "img-src 'self' blob: data:", "connect-src 'self' blob: data:", "worker-src 'self' blob:", "object-src 'none'", "base-uri 'self'", "form-action 'self'"].join("; ");
+// Only files of the page itself may load, which the browser checks, and the live data that visitors agree to. Files named after their content can be kept for good.
+const policy = ["default-src 'self'", "script-src 'self' 'wasm-unsafe-eval'", "style-src 'self'", "img-src 'self' blob: data:", `connect-src 'self' blob: data: ${Object.values(LIVE).map((p) => p.address).join(" ")}`, "worker-src 'self' blob:", "object-src 'none'", "base-uri 'self'", "form-action 'self'"].join("; ");
 // The page itself may ask where someone is, once they tap the button for it.
 writeFileSync(join(out, "_headers"), `/*
   Content-Security-Policy: ${policy}
