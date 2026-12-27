@@ -525,7 +525,8 @@ if (what !== "quer") {
   expect(await page.evaluate(() => [...document.querySelectorAll("#page button")].every((b) => b.offsetHeight >= 44 && b.scrollWidth <= b.offsetWidth)), "The buttons of the land-use plans don't fit");
   await wait(3000);
   await shot("plaene");
-  await page.evaluate(() => window.oelde.tap(0, 0));
+  // The map draws the spot it looks at a tenth of its height below the middle.
+  await page.evaluate(() => window.oelde.tap(0, -0.2));
   await areas(() => document.querySelector("#sheet.card #title")?.textContent.startsWith("Nr. 126"), "A tap on a plan doesn't open the newest one there");
   expect(/nicht verbindlich/.test(await page.textContent("#page")) && /Hier liegen auch.*Axthausen/s.test(await page.textContent("#page")) && await page.evaluate(() => document.querySelector("#page .link a").href.startsWith("https://www.o-sp.de/oelde/plan?pid=")), "The card of a plan doesn't name the other plans there, the town or that it isn't binding");
   await shot("plan");
