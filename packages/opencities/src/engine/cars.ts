@@ -2,6 +2,8 @@ import * as THREE from "three";
 import { CARS, type Model } from "./car-shapes.ts";
 import { fleetOf, type Pose } from "./fleet.ts";
 import type { Ground } from "./hills.ts";
+import type { RoadEvent, Stretch } from "./road-events.ts";
+import { changeLanes, gather, shownAt, slowsOf, type Slows, speedAt } from "./road-traffic.ts";
 import { limitAt, on, type Route, routesOf, type Spot, stopsOn } from "./routes.ts";
 import { type Body, type Car, clearAhead, copyTraffic, lanesOf, moveCars, type Road, type Rules } from "./traffic.ts";
 import { TRUCKS } from "./truck-shapes.ts";
@@ -36,7 +38,9 @@ export function trafficOf({ streets, further, decks, oneWay, ground, left, scene
   const counts = MODELS.map((_, k) => looks.filter((l) => l.kind === (k === TRAILER ? TRACTOR : k)).length), group = new THREE.Group(), fleet = fleetOf(MODELS, { group, uniforms, defines, counts, small });
   if (cars.length) scene.add(group);
 
-  let rules: Rules | null = null, lanes = lanesOf(cars), buses: Body[] = [], real = false, distance = 1000, everywhere = false, chased: { x: number; y: number; z: number } | null = null;
+  let rules: Rules | null = null, lanes = lanesOf(cars), buses: Body[] = [], real = false, distance = 1000, everywhere = false, chased: { x: number; y: number; z: number } | null = null, slows: Slows = new Map(), clock = 0, strays = false;
+  /** How fast cars may go that wait for a gap, or let someone in. */
+  const waits = new Map<Car, number>();
   const eye = new THREE.Vector3(0, 1000, 0), look = new THREE.Vector3();
   /** Where each vehicle is, for people who bump into it. The trailers come after all others. */
   const solid: CarBlock[] = [...looks.map((l) => l.kind), ...looks.flatMap((l) => (l.kind === TRACTOR ? [TRAILER] : []))].map((kind) => ({ x: 0, y: -999, z: 0, sin: 0, cos: 1, wide: MODELS[kind].wide, long: MODELS[kind].long / 2, tall: MODELS[kind].tall }));
@@ -52,21 +56,23 @@ export function trafficOf({ streets, further, decks, oneWay, ground, left, scene
   const sizeNow = () => (real ? 1 : 1 + Math.min(1, Math.max(0, (distance - 90) / 700)));
   const drive = (dt: number) => {
     const size = sizeNow(), who = buses.length ? [...buses, ...(rules?.who ?? [])] : (rules?.who ?? []);
-    moveCars(cars, dt, rules, lanes, (c) => limitAt(routes[c.route], c.at, Math.sign(c.speed)), size);
+    clock += dt;
+    if (dt && (slows.size || strays)) { if (changeLanes(cars, routes, slows, dt, size, waits)) lanes = lanesOf(cars); strays = cars.some((c) => c.home !== undefined || c.shift); }
+    moveCars(cars, dt, rules, lanes, (c) => { const s = slows.get(c.route); return Math.min(limitAt(routes[c.route], c.at, Math.sign(c.speed)), s ? speedAt(s, c.at, clock) : Infinity, waits.get(c) ?? Infinity); }, size);
     fleet.begin(eye, look, scale.value, dt, everywhere);
     let trailers = cars.length;
     cars.forEach((c, i) => {
-      const { kind, tint, load, seed } = looks[i], m = MODELS[kind], r = routes[c.route], way = Math.sign(c.speed), [fore, aft] = m.axles, lane = r.lanes[c.lane ?? 0], side = way * (left ? -1 : 1) * (r.way ? lane : Math.max(lane, r.lanes.length > 1 ? 0 : m.wide * size + 0.15));
+      const { kind, tint, load, seed } = looks[i], m = MODELS[kind], r = routes[c.route], way = Math.sign(c.speed), [fore, aft] = m.axles, lane = r.lanes[c.lane ?? 0] + (c.shift ?? 0), news = slows.get(c.route), side = way * (left ? -1 : 1) * (r.way ? lane : Math.max(lane, r.lanes.length > 1 ? 0 : m.wide * size + 0.15));
       on(r, c.at + way * fore * size, side, a); on(r, c.at - way * aft * size, side, b);
       const fh = high(a), bh = high(b), [sin, cos] = lay(a.x, a.y, fh, b.x, b.y, bh, fore * size, (fore + aft) * size), block = solid[i];
       block.x = pose.x; block.y = pose.y; block.z = pose.z; block.sin = sin; block.cos = cos;
       c.clear = who.length ? clearAhead(who, pose.x, pose.y, pose.z, sin, cos, c.front) : undefined;
       // The front wheels point along the street where they are.
       const bend = Math.atan2(sin * -a.dy * way - cos * a.dx * way, sin * a.dx * way + cos * -a.dy * way);
-      pose.size = size; pose.tint = tint; pose.roll = ((way * c.at) / m.wheel / size) % (Math.PI * 2); pose.steer = Math.max(-0.6, Math.min(0.6, -bend * 1.4)); pose.brake = c.brakes ?? 0; pose.seed = seed;
+      pose.size = size; pose.tint = tint; pose.roll = ((way * c.at) / m.wheel / size) % (Math.PI * 2); pose.steer = Math.max(-0.6, Math.min(0.6, -bend * 1.4)); pose.brake = c.brakes ?? 0; pose.blink = c.shift ? Math.sign(c.shift) * (left ? -1 : 1) : 0; pose.seed = seed;
       // At the ends of a route a car fades, instead of jumping away.
       const inWay = chased && Math.abs(pose.y - chased.y) < 4 && Math.hypot(pose.x - chased.x, pose.z - chased.z) < 5 + m.long;
-      pose.show = inWay ? 0 : r.round ? 1 : Math.min(1, Math.max(0, (Math.min(c.at, c.total - c.at) - 1) / 9));
+      pose.show = inWay ? 0 : r.round ? 1 : Math.min(news ? shownAt(news, c.at) : 1, Math.max(0, (Math.min(c.at, c.total - c.at) - 1) / 9));
       fleet.put(kind, pose);
       if (kind !== TRACTOR) return;
       const { pin } = TRUCKS.tractor, { pin: neck, axles: [, behind] } = TRUCKS.trailer, px = pose.x - sin * pin * size, pz = pose.z - cos * pin * size, ph = pose.y + (bh - fh) * (pin / (fore + aft)), its = solid[trailers++];
@@ -88,6 +94,13 @@ export function trafficOf({ streets, further, decks, oneWay, ground, left, scene
     /** Makes traffic stop at red lights and for people, or not. The stops belong to the streets. */
     obey(next: Rules | null) { rules = next && { ...next, stops: stopsOn(routes, all, next.stops.slice(0, streets.length)) }; lanes = lanesOf(cars); },
     share(list: Body[]) { buses = list; },
+    /** Lets cars slow down in roadworks and jams, and keep out of lanes that are closed. */
+    heed(parts: { event: RoadEvent; stretch: Stretch }[]) {
+      const before = new Set([...slows.values()].flat().map((s) => s.id));
+      slows = slowsOf(parts, routes); waits.clear(); strays = true;
+      gather(cars, slows, (id) => !before.has(id));
+      lanes = lanesOf(cars);
+    },
     /** Leaves out the cars around someone who drives here in a car of their own. */
     avoid(spot: { x: number; y: number; z: number } | null) { chased = spot; },
     drawn: fleet.drawn,

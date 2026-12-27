@@ -640,6 +640,8 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     share: traffic.share,
     /** Leaves out the traffic around someone who drives here in a car of their own. */
     avoid: traffic.avoid,
+    /** The ways that cars follow, and what they do about roadworks and jams on them. */
+    routes: traffic.routes, heed: traffic.heed,
     /** How many vehicles were drawn in each shape. */
     drawnCars: traffic.drawn,
     /** Hides the lights of the lamps in this list far below the ground, and shows all others. */
