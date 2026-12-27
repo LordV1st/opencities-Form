@@ -3,22 +3,20 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { added } from "./korrigieren.mjs";
-import { madeFrom, PHOTOS, STATE, tappable } from "./nachgebaut.mjs";
+import { madeFrom, photographersOf, REBUILT, tappable } from "./nachgebaut.mjs";
 
 const oelde = new URL("../places/de/oelde/", import.meta.url), json = (name) => JSON.parse(readFileSync(new URL(name, oelde), "utf8"));
-const sections = [{}], map = "https://www.openstreetmap.org/way/1", state = "https://www.opengeodata.nrw.de/produkte/geobasis/3dg/";
+const buildings = readdirSync(new URL("buildings/", oelde)).map((f) => json(`buildings/${f}`)), photo = "https://commons.wikimedia.org/wiki/File:Bahnhof_Oelde.jpg";
 
-test("a house counts as rebuilt from photos only when a source can show one", () => {
-  assert.equal(madeFrom({ sections, shapeSources: [map, state] }), STATE);
-  assert.equal(madeFrom({ sections, shapeSources: ["https://www.wms.nrw.de/geobasis/wms_nw_dop", map] }), STATE);
-  assert.equal(madeFrom({ sections, shapeSources: [map, state, "https://commons.wikimedia.org/wiki/File:Oelde.jpg"] }), PHOTOS);
+test("the card says that a house was rebuilt, and not from which pictures", () => {
+  assert.equal(madeFrom({ sections: [{}], shapeSources: [photo] }), REBUILT);
   assert.equal(madeFrom({ facts: {} }), null);
 });
 
-test("the notes that say there was no photo agree with the card", () => {
-  const without = readdirSync(new URL("buildings/", oelde)).map((f) => json(`buildings/${f}`)).filter((b) => /show no outside view|show only rooms inside|No open photo of the house/.test(b.notes ?? ""));
-  assert.ok(without.length > 10);
-  for (const b of without) assert.equal(madeFrom(b), STATE, b.name);
+test("the page of sources names everyone who took a photo, once and by license", () => {
+  assert.deepEqual(photographersOf([photo, photo, "https://www.openstreetmap.org/way/1"]), { credits: { "CC-BY-SA-4.0": new Set(["Stefan Flöper"]) }, unknown: [] });
+  assert.deepEqual(photographersOf(["https://commons.wikimedia.org/wiki/File:Neues_Foto.jpg", "https://commons.wikimedia.org/wiki/Category:Oelde"]).unknown, ["Neues Foto", "/wiki/Category:Oelde"]);
+  assert.deepEqual(photographersOf([...buildings, ...added].flatMap((b) => b.shapeSources ?? [])).unknown, []);
 });
 
 test("a new house that the map doesn't have yet can be tapped", () => {
