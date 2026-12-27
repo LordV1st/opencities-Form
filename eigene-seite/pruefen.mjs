@@ -360,7 +360,7 @@ if (what !== "quer") {
   expect(await page.evaluate(() => !window.oelde.turbines().on && document.querySelector("#info").hidden), "The dots of the wind turbines stay after their button is off");
 }
 // The solar plants come last, because their modules wait for every roof.
-await page.waitForFunction(() => !document.querySelector("#sun").hidden, null, { timeout: 120_000 });
+await page.waitForFunction(() => !document.querySelector("#sun").hidden && !document.querySelector("#tours").hidden, null, { timeout: 120_000 });
 // A card at the bottom may lie over the tools, because it has a button that closes it.
 const { viewport } = SCREENS[what];
 for (const [width, height] of { handy: [[390, 844], [360, 640], [320, 568]], quer: [[844, 390], [667, 375], [568, 320]] }[what] ?? [[viewport.width, viewport.height]]) {
@@ -386,6 +386,27 @@ if (what !== "quer") {
   await wait(1500);
   await press("#sun");
   expect(await page.evaluate(() => !window.oelde.solar().on && document.querySelector("#info").hidden), "The solar plants still stand out after their button is off");
+  // The routes: a list for cycling and one for walking, a route from the list, and a junction that people tap on the map.
+  await press("#tours");
+  await wait(2500);
+  expect(await page.locator("#trails li").count() === 5 && /12 Knotenpunkte/.test(await page.textContent("#trails p")), "The panel of the routes doesn't list the cycling routes and the junctions");
+  await page.evaluate(() => { const { nodes } = window.oelde.trails(); window.oelde.setCamera({ at: nodes.find((n) => n.ref === "73").at, facing: 0, distance: 900, rise: 1, lift: 6 }); document.querySelector("#trails > button").click(); });
+  await wait(3000);
+  await shot("touren");
+  const sign = await page.evaluate(() => { const { left, top, width, height } = document.querySelector("canvas").getBoundingClientRect(); return [left + width / 2, top + height * 0.6]; });
+  if (what === "computer") await page.mouse.click(...sign); else await page.touchscreen.tap(...sign);
+  await wait(1500);
+  await shot("knotenpunkt");
+  expect(await page.evaluate(() => !document.querySelector("#info").hidden && document.querySelector("#info h2").textContent === "Knotenpunkt 73" && window.oelde.trails().chosen === "73"), "A tap on the sign of a junction does not open its card");
+  await press("#tours");
+  await page.evaluate(() => document.querySelectorAll("#trails .two button")[1].click());
+  await page.evaluate(() => document.querySelector("#trails li button").click());
+  await wait(3000);
+  expect(await page.evaluate(() => /^X22 /.test(document.querySelector("#info h2").textContent) && window.oelde.trails().on === "foot" && window.oelde.trails().chosen === "x22"), "A walking route from the list does not open its card");
+  await shot("wanderweg");
+  await press("#tours");
+  await press("#tours");
+  expect(await page.evaluate(() => window.oelde.trails().on === null && document.querySelector("#info").hidden && document.querySelector("#trails").hidden && document.querySelector("#tours").getAttribute("aria-pressed") === "false"), "The routes stay on the ground after their button is off");
 }
 await page.evaluate(() => { location.hash = "innenstadt"; });
 await wait(8000);
@@ -399,7 +420,7 @@ for (const way of await page.evaluate(() => [...document.querySelectorAll("#ways
   await wait(1500);
   expect(await page.evaluate((w) => document.querySelector("#ways [aria-pressed=true]")?.dataset.way === w, way), `"${way}" doesn't work while someone roams`);
 }
-expect(await page.evaluate(() => ["fields", "wind", "sun", "lines"].every((id) => document.getElementById(id).hidden)), "The buttons of the layers stay while someone roams");
+expect(await page.evaluate(() => ["fields", "wind", "sun", "lines", "tours"].every((id) => document.getElementById(id).hidden)), "The buttons of the layers stay while someone roams");
 const kept = await page.evaluate(async () => ({ cookies: document.cookie, local: localStorage.length, session: sessionStorage.length, databases: (await indexedDB.databases()).length }));
 expect(!kept.cookies && !kept.local && !kept.session && !kept.databases && !(await context.cookies()).length, `keeps something on the device: ${JSON.stringify(kept)}`);
 await browser.close();

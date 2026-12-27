@@ -47,14 +47,15 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 #here[data-state=free]{background:var(--cream);color:var(--brick)}
 #here[data-state=seeks] svg{animation:seek 1.2s ease-in-out infinite alternate}
 @keyframes seek{to{opacity:.25}}
-#layers{position:absolute;left:10px;top:calc(66px + env(safe-area-inset-top));display:flex;flex-wrap:wrap;gap:6px;z-index:2}
-#layers button{display:flex;align-items:center;gap:5px;min-height:44px;padding:0 11px 0 8px;font-size:14.5px;background:var(--brick);box-shadow:var(--shade)}
+/* The buttons go on in the next row where one is full, and the map can be moved between them. */
+#layers{position:absolute;left:10px;right:calc(76px + env(safe-area-inset-right));top:calc(66px + env(safe-area-inset-top));display:flex;flex-wrap:wrap;gap:6px;z-index:2;pointer-events:none}
+#layers button{pointer-events:auto;display:flex;align-items:center;gap:5px;min-height:44px;padding:0 11px 0 8px;font-size:14.5px;background:var(--brick);box-shadow:var(--shade)}
 #layers button[hidden]{display:none}
 #layers button[aria-pressed=true],#layers button[aria-expanded=true]{background:var(--gold);color:var(--ink)}
-/* Where the buttons and their words don't fit beside the tools, the words go below. */
+/* Where the buttons and their words don't fit beside the tools, the words go below, four in a row. */
 @media (max-width:480px),(orientation:landscape) and (max-height:520px){
-  #layers{right:calc(76px + env(safe-area-inset-right));max-width:330px}
-  #layers button{flex:0 0 calc(25% - 5px);min-width:0;flex-direction:column;justify-content:center;gap:1px;min-height:50px;padding:3px 0;font-size:13.5px;line-height:1.15}
+  #layers{max-width:330px}
+  #layers button{flex:0 1 calc(25% - 4.5px);min-width:0;flex-direction:column;justify-content:center;gap:1px;min-height:50px;padding:3px 0;font-size:13.5px;line-height:1.15}
 }
 
 #low{position:absolute;left:0;right:0;bottom:10px;z-index:3;display:grid;justify-items:start;gap:8px;pointer-events:none}
@@ -147,7 +148,10 @@ dd{margin:0}
   .roams #hint{margin-bottom:0}
 }
 @media (orientation:landscape) and (max-height:520px) and (min-width:560px){
-  #crops ul,#trails ul{max-height:calc(100dvh - 300px)}
+  #crops ul{max-height:calc(100dvh - 300px)}
+  /* Half a line shows that the list goes on. */
+  #trails ul{max-height:max(62px,calc(100dvh - 280px))}
+  #trails p{display:none}
   #bar{width:calc(226px + env(safe-area-inset-left));padding-top:12px;padding-left:env(safe-area-inset-left)}
   #bar h1{font-size:20px}
   .lead,#sights small{display:none}

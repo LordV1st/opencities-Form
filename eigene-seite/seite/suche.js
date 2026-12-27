@@ -29,7 +29,8 @@ function fit(name, asked) {
 const FIRST = { Stadt: 0, Ort: 0, Ortsteil: 1, Rathaus: 1 };
 
 export function search(list, text, most = 8) {
-  const asked = plain(street(text.trim())) || plain(text);
+  // A name may end in a number itself, such as "Knotenpunkt 73".
+  const full = plain(text), named = full && list.some((entry) => (entry.plain ??= plain(entry.name)) === full || (/ \d+$/.test(full) && entry.plain.startsWith(full))), asked = named ? full : plain(street(text.trim())) || full;
   if (!asked) return [];
   const rough = bare(asked);
   return list.flatMap((entry) => {

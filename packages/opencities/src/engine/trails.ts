@@ -26,18 +26,20 @@ export type Strand = { route: number; way: number; line: Point[]; side: Point[];
 /** In this order, neighbors stay apart for people who see fewer colors. The name always stands beside the color. */
 const COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"];
 /** The ways without a name are thin and white, with a dark edge. */
-const PLAIN = "#ffffff", STEP = 12, /** Meters over which a route moves over when another one joins it. */ EASE = 40, THIN = 0.62;
+const PLAIN = "#ffffff", STEP = 12, /** Meters between two points where the ground is uneven. */ FINE = 3, /** Meters over which a route moves over when another one joins it. */ EASE = 40, THIN = 0.62;
 
 const pointsOf = (d: number[]) => { const out: Point[] = []; let x = 0, y = 0; for (let i = 0; i < d.length; i += 2) out.push([(x += d[i]) / 10, (y += d[i + 1]) / 10]); return out; };
 const far = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
-/** The strands of one kind. Routes on the same way lie side by side in the order of the file, and a street of the net is only drawn where no route with a name runs. */
-export function strandsOf({ routes, ways }: Pick<TrailFile, "routes" | "ways">, kind: TrailKind): Strand[] {
+/** The strands of one kind. Routes on the same way lie side by side in the order of the file, and a street of the net is only drawn where no route with a name runs. `uneven` says that the ground between two points isn't straight, so that a strand gets more points there and never dips into the street. */
+export function strandsOf({ routes, ways }: Pick<TrailFile, "routes" | "ways">, kind: TrailKind, uneven: (a: Point, b: Point) => boolean = () => false): Strand[] {
   const out: Strand[] = [], ends = new Map<string, { strand: Strand; start: boolean }[]>(), key = (route: number, [x, y]: Point) => `${route} ${Math.round(x * 10)} ${Math.round(y * 10)}`;
   ways.forEach(({ of, line }, way) => {
     const named = of.filter((r) => routes[r].kind === kind), here = named.length || kind === "foot" ? named : of.filter((r) => routes[r].kind === "net");
     if (!here.length) return;
-    const rough = pointsOf(line), fine = rough.flatMap((p, i) => { if (!i) return [p]; const q = rough[i - 1], n = Math.max(1, Math.ceil(far(p, q) / STEP)); return Array.from({ length: n }, (_, k): Point => [q[0] + ((p[0] - q[0]) * (k + 1)) / n, q[1] + ((p[1] - q[1]) * (k + 1)) / n]); });
+    const split = (q: Point, p: Point, n: number) => Array.from({ length: n }, (_, k): Point => [q[0] + ((p[0] - q[0]) * (k + 1)) / n, q[1] + ((p[1] - q[1]) * (k + 1)) / n]);
+    const rough = pointsOf(line), even = rough.flatMap((p, i) => (i ? split(rough[i - 1], p, Math.max(1, Math.ceil(far(p, rough[i - 1]) / STEP))) : [p]));
+    const fine = even.flatMap((p, i) => (i && uneven(even[i - 1], p) ? split(even[i - 1], p, Math.max(1, Math.ceil(far(p, even[i - 1]) / FINE))) : [p]));
     // Across the line at each point. At a bend it is a little longer, so the strands stay as far apart.
     const side = fine.map((p, i): Point => {
       const [a, b] = [fine[Math.max(0, i - 1)], fine[Math.min(fine.length - 1, i + 1)]], unit = (u: Point, v: Point): Point => { const l = far(u, v) || 1; return [(v[0] - u[0]) / l, (v[1] - u[1]) / l]; };
@@ -87,7 +89,8 @@ export function trailsOf({ file, ground, decks, scene, uniforms: { uFar }, scale
   const layerOf = (kind: TrailKind): Layer => {
     const had = layers.get(kind);
     if (had) return had;
-    const strands = strandsOf(file, kind), known = new Map<number, number[]>(), uShow = { value: 0 };
+    const uneven = (a: Point, b: Point) => { const [p, q] = [ground(a[0], -a[1]), ground(b[0], -b[1])]; return [0.25, 0.5, 0.75].some((t) => Math.abs(ground(a[0] + (b[0] - a[0]) * t, -a[1] - (b[1] - a[1]) * t) - p - (q - p) * t) > 0.05); };
+    const strands = strandsOf(file, kind, uneven), known = new Map<number, number[]>(), uShow = { value: 0 };
     const heights = strands.map(({ way, line, side }) => known.get(way) ?? known.set(way, line.map(([x, y], i) => { const [a, b] = side[i], l = Math.hypot(a, b) || 1; return road(x, -y, -b / l, -a / l); })).get(way)!);
     const xyz: number[] = [], across: number[] = [], place: number[] = [], color: number[] = [], edge: number[] = [], of: number[] = [], index: number[] = [];
     strands.forEach(({ route, line, side, shift }, s) => {
@@ -164,7 +167,7 @@ export function trailsOf({ file, ground, decks, scene, uniforms: { uFar }, scale
     step(dt: number, distance: number, street: boolean) {
       uDense.value = dense(); onFoot = street;
       // Up close on the street it is a line of paint. Up high it stands over grass and curbs.
-      uLift.value = street ? 0.1 : 1.2; uLeast.value = street ? 0.3 : 1.2; uNear.value = street ? 700 : 1e6;
+      uLift.value = street ? 0.16 : 1.2; uLeast.value = street ? 0.3 : 1.2; uNear.value = street ? 700 : 1e6;
       uWide.value = street ? 0.6 : 3.3 - 0.9 * Math.min(1, Math.max(0, (distance - 1500) / 6000));
       const ease = (u: THREE.IUniform<number>, to: number) => { u.value += Math.sign(to - u.value) * Math.min(dt * 3.5, Math.abs(to - u.value)); return u.value > 0.01; };
       for (const [k, { uShow, meshes }] of layers) { const seen = ease(uShow, Number(k === kind)); meshes[0].visible = seen && !street; meshes[1].visible = seen; }

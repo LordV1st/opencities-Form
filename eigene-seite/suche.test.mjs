@@ -49,7 +49,7 @@ test("a place with a notice is found, and says so in the list", () => {
 });
 
 test("the page holds nothing that older iPhones refuse to read", () => {
-  for (const name of ["suche.js", "karte.js", "ziele.js", "ortung.js"]) assert.doesNotMatch(readFileSync(new URL(`./seite/${name}`, import.meta.url), "utf8"), /\(\?<[=!]/, name);
+  for (const name of ["suche.js", "karte.js", "ziele.js", "ortung.js", "themen/tours.js"]) assert.doesNotMatch(readFileSync(new URL(`./seite/${name}`, import.meta.url), "utf8"), /\(\?<[=!]/, name);
 });
 
 test("nonsense finds nothing", () => {

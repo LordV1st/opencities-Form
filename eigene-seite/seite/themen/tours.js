@@ -2,7 +2,7 @@
 // their entries in the search. Everything of this layer is in this file, and it works without the page, so it can be tested.
 
 const make = (tag, text = "", set = {}) => Object.assign(document.createElement(tag), { textContent: text }, set);
-const km = (n, digits = 1) => `${n.toLocaleString("de-DE", { maximumFractionDigits: digits })} km`;
+const km = (n, digits = 1) => `${n.toLocaleString("de-DE", { maximumFractionDigits: digits })}\u00a0km`;
 export const KINDS = [["bike", "Rad"], ["foot", "Wandern"]];
 
 /** What a route is called: "X22 Münster–Lippstadt". */
