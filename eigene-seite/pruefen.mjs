@@ -491,6 +491,19 @@ if (what !== "quer") {
   await press("#a2");
   await page.waitForFunction(async () => document.querySelector("#info").hidden && document.querySelector("#road").hidden && !(await window.oelde.road()).length, null, { timeout: 15_000 }).catch(() => wrong.push("The messages of the A2 stay after its button is off"));
 }
+// Each panel closes with its own ×, tapped where people tap it.
+for (const id of await page.evaluate(() => [...document.querySelectorAll("#layers button[aria-controls]")].filter((b) => !b.hidden).map((b) => b.id))) {
+  await press(`#${id}`);
+  await wait(400);
+  const cross = await page.evaluate((from) => { const panel = document.getElementById(document.getElementById(from).getAttribute("aria-controls")), r = panel.querySelector('[aria-label="Schließen"]').getBoundingClientRect(); return panel.hidden ? null : [r.left + r.width / 2, r.top + r.height / 2]; }, id);
+  if (!cross) { wrong.push(`The button ${id} doesn't open its panel`); continue; }
+  if (what === "computer") await page.mouse.click(...cross); else await page.touchscreen.tap(...cross);
+  await wait(400);
+  expect(await page.evaluate((from) => document.getElementById(document.getElementById(from).getAttribute("aria-controls")).hidden, id), `The × doesn't close the panel of ${id}`);
+  // The first press opens the panel again, and the second turns everything off.
+  await press(`#${id}`);
+  await press(`#${id}`);
+}
 await page.evaluate(() => { location.hash = "innenstadt"; });
 await wait(8000);
 await press("#go");

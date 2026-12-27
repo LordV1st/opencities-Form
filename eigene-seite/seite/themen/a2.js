@@ -57,7 +57,7 @@ export function nearby(list) {
 }
 
 export function a2({ $, make, follow, map, inform, quiet, open, glide, spotOf }) {
-  const button = $("a2"), panel = $("road"), close = panel.querySelector("#road > button"), list = panel.querySelector("ul"), line = panel.querySelector("p"), again = $("again");
+  const button = $("a2"), panel = $("road"), close = panel.querySelector('[aria-label="Schließen"]'), list = panel.querySelector("ul"), line = panel.querySelector("p"), again = $("again");
   let here = [], shown = null;
   const row = ({ kind, planned, title, text }, onclick) => {
     const li = make("li"), body = onclick ? make("button", "", { onclick }) : make("div"), dot = make("i"), words = make("span", title);
