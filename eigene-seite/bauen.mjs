@@ -42,6 +42,7 @@ const names = Object.fromEntries([...new Set([...Object.keys(edits.buildings), .
 // The viewer and the page, in files that are named after what is in them.
 const { metafile } = await build({
   entryPoints: { karte: join(here, "seite/karte.js") }, bundle: true, splitting: true, minify: true, format: "esm", target: "es2022", metafile: true, logLevel: "warning",
+  define: { KARTE: JSON.stringify({ id: place.id, center: place.center, reach: place.reach }) },
   outdir: out, entryNames: "app/[name]-[hash]", chunkNames: "app/[name]-[hash]", absWorkingDir: root,
   plugins: [{ name: "oelde", setup(b) { b.onResolve({ filter: /^oelde:namen$/ }, (a) => ({ path: a.path, namespace: "oelde" })); b.onLoad({ filter: /.*/, namespace: "oelde" }, () => ({ contents: JSON.stringify(names), loader: "json" })); } }],
 });
@@ -59,13 +60,17 @@ const need = (key, label) => { if (who[key]) return safe(who[key]); if (!missing
 const mail = () => (who.email ? `<a href="mailto:${safe(who.email)}">${safe(who.email)}</a>` : need("email", "E-Mail-Adresse"));
 const KINDS = { privat: "Diese Seite ist ein privates Projekt und kein Angebot der Stadt Oelde.", verein: "Diese Seite ist ein Angebot des genannten Vereins und kein Angebot der Stadt Oelde.", stadt: "Diese Seite ist ein Angebot der Stadt Oelde." };
 if (who.betreiberart && !KINDS[who.betreiberart]) fail(`"betreiberart" can be ${Object.keys(KINDS).join(", ")}.`);
+// Which law asks for the imprint. A private page without ads or income falls under the state treaty on media, the others under the Digital Services Act of Germany too.
+const LAW = { privat: "Angaben nach § 18 Abs. 1 Medienstaatsvertrag (MStV)", verein: "Angaben nach § 5 Digitale-Dienste-Gesetz (DDG)", stadt: "Angaben nach § 5 Digitale-Dienste-Gesetz (DDG)" };
+// Who stores the letters to the operator belongs in the privacy notice. An address elsewhere needs its own sentence in "postfach".
+const MAILBOX = /@(outlook|hotmail|live|msn)\.\w+$/i.test(who.email) ? `Unser Postfach liegt bei Microsoft (Outlook.com). Anbieter für Europa ist die Microsoft Ireland Operations Limited, One Microsoft Place, South County Business Park, Leopardstown, Dublin 18, Irland. Nachrichten können dabei auch in den USA verarbeitet werden. Die Microsoft Corporation nimmt am EU-US Data Privacy Framework teil (Art. 45 DSGVO). Mehr dazu steht in der <a href="https://www.microsoft.com/de-de/privacy/privacystatement" rel="noopener">Datenschutzerklärung von Microsoft</a>.` : need("postfach", "Bei welchem Anbieter das E-Mail-Postfach liegt");
 const day = new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${json(join(from, "buses.json")).day}T12:00:00Z`));
 const link = (url, text) => `<a href="${safe(url)}" rel="noopener">${safe(text)}</a>`;
 
 // What each source is called and used for, in German. A new source without an entry stops the build, so none goes missing.
 const USED = {
   "OpenStreetMap contributors": ["OpenStreetMap-Mitwirkende", "Gebäude, Straßen, Gleise, Signale, Gewässer, Parks, Namen und Haltestellen"],
-  "Terrain Tiles": ["Terrain Tiles (Mapzen, bereitgestellt über AWS)", "Hügel außerhalb der Karte"],
+  "Terrain Tiles": ["Terrain Tiles (Mapzen, bereitgestellt über AWS)", "Hügel außerhalb der Karte. Für Europa erstellt mit Daten und Informationen von Copernicus, finanziert von der Europäischen Union (EU-DEM)"],
   "DGM1": ["Geobasis NRW, Digitales Geländemodell (DGM1), über Mapterhorn", "Geländehöhen"],
   "LoD2": ["Geobasis NRW, 3D-Gebäudemodelle (LoD2)", "Gebäudehöhen und Dachformen, vereinfacht und nach dem Luftbild gefärbt"],
   "nDOM50": ["Geobasis NRW, 3D-Messdaten und Oberflächenmodell (nDOM50)", "Standorte und Höhen der Bäume"],
@@ -78,6 +83,7 @@ const sources = place.sources.map((s) => {
   const [, text] = Object.entries(USED).find(([key]) => s.name.includes(key)) ?? fail(`Describe this source in USED: ${s.name}`);
   return `<li>${link(s.url, text[0])}: ${text[1]}. Lizenz: ${LICENSES[s.license] ?? fail(`Describe this license in LICENSES: ${s.license}`)}</li>`;
 });
+if (Object.values(about).some((b) => b.website)) sources.push(`<li>${link("https://www.wikidata.org/wiki/Wikidata:Licensing", "Wikidata")}: Internetseiten einzelner Gebäude. Lizenz: ${link("https://creativecommons.org/publicdomain/zero/1.0/deed.de", "CC0 1.0")}</li>`);
 const siteOf = (url) => { const u = new URL(url), host = u.hostname.replace(/^www\./, ""); return host === "commons.wikimedia.org" ? decodeURIComponent(u.pathname.split("File:")[1] ?? u.pathname).replaceAll("_", " ").replace(/\.\w+$/, "") + " (Wikimedia Commons)" : host.endsWith("nrw.de") && /wms|wcs|opengeodata/.test(host) ? "Geobasis NRW" : host; };
 const buildings = Object.values(edits.buildings).filter((b) => b.shapeSources?.length).sort((a, b) => a.name.localeCompare(b.name, "de")).map((b) => {
   const seen = new Set(), links = b.shapeSources.filter((u) => !/openstreetmap\.org/.test(u)).flatMap((u) => { const text = siteOf(u); return seen.has(text) ? [] : (seen.add(text), [link(u, text)]); });
@@ -90,13 +96,14 @@ const fill = {
   VERTRETEN: [who.vertreten && `Vertreten durch: ${safe(who.vertreten)}`, who.register && `Register: ${safe(who.register)}`].filter(Boolean).map((t) => `<p>${t}</p>`).join("\n"),
   VERANTWORTLICH: who.verantwortlich ? `<h2>Verantwortlich nach § 18 Abs. 2 MStV</h2>\n<p>${safe(who.verantwortlich)}</p>` : "",
   DSB: who.datenschutzbeauftragte ? `<p>Datenschutzbeauftragte Stelle: ${safe(who.datenschutzbeauftragte)}</p>` : "",
+  GRUNDLAGE: LAW[who.betreiberart] ?? "Anbieter", POSTFACH: `<p>${MAILBOX}</p>`,
   HINWEIS: KINDS[who.betreiberart] ?? need("betreiberart", "Wer die Seite betreibt: privat, Verein oder Stadt Oelde"),
   FAHRPLANTAG: day, STAND: new Intl.DateTimeFormat("de-DE", { dateStyle: "long", timeZone: "Europe/Berlin" }).format(new Date()),
   DATEN: sources.join("\n"), GEBAEUDE: buildings.join("\n"),
   MELDEN: who.email ? `<h3>Etwas stimmt nicht?</h3><p>Hinweise sind willkommen: ${mail()}</p>` : "",
   KARTE_JS: short(entry), KARTE_CSS: styled("karte"), TEXT_CSS: styled("text"),
 };
-const url = who.adresse?.replace(/\/+$/, ""), picture = existsSync(join(here, "bilder/vorschau.jpg")) ? join(here, "bilder/vorschau.jpg") : join(source, "preview.jpg");
+const url = who.adresse?.replace(/\/+$/, ""), picture = join(here, "bilder/vorschau.jpg");
 fill.TEILEN = [
   `<meta property="og:title" content="Oelde erkunden">`, `<meta property="og:description" content="Unsere Stadt als 3D-Karte, von oben und zu Fuß.">`, `<meta property="og:type" content="website">`, `<meta property="og:locale" content="de_DE">`,
   ...(url ? [`<meta property="og:url" content="${safe(url)}/">`, `<meta property="og:image" content="${safe(url)}/teilen.jpg">`, `<meta name="twitter:card" content="summary_large_image">`, `<link rel="canonical" href="${safe(url)}/">`] : []),
@@ -104,7 +111,7 @@ fill.TEILEN = [
 ].join("\n");
 const draft = missing.length > 0;
 fill.ENTWURF = draft ? `<p class="draft">Entwurf. Die gelb markierten Angaben fehlen noch, deshalb ist diese Seite noch nicht für die Öffentlichkeit bestimmt.</p>` : "";
-const filled = (text) => { for (let i = 0; i < 3; i++) text = text.replace(/\{\{(\w+)\}\}/g, (_, k) => fill[k] ?? fail(`Nothing fills {{${k}}}.`)); return text; };
+const filled = (text) => text.replace(/\{\{(\w+)\}\}/g, (_, k) => fill[k] ?? fail(`Nothing fills {{${k}}}.`));
 writeFileSync(join(out, "index.html"), filled(page("index.html")));
 for (const [name, title] of [["impressum", "Impressum"], ["datenschutz", "Datenschutz"], ["quellen", "Quellen"], ["404", "Nicht gefunden"]]) {
   writeFileSync(join(out, `${name}.html`), filled(page("rahmen.html").replace("{{TITEL}}", title).replace("{{INHALT}}", () => page(`${name}.html`)).replace(name === "impressum" || name === "datenschutz" ? "" : "{{ENTWURF}}\n", "")));

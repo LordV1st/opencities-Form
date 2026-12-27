@@ -205,7 +205,7 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
 
   /** Which photos are the sharp ones by now, so a small one that comes late never takes their place. */
   const sharp = new Set<string>();
-  const photosFrom = (renderer: THREE.WebGLRenderer, tiny = false, names: readonly Band[] = ["far", "mid", "near"]) => (photos ? names : []).map(async (name) => {
+  const photosFrom = (renderer: THREE.WebGLRenderer, names: readonly Band[], tiny = false) => (photos ? names : []).map(async (name) => {
     const t = await picture(`${base}/${name}${tiny ? "-first" : small ? "-small" : ""}.webp`), own = `uPhoto${name[0].toUpperCase()}${name.slice(1)}`, before = uniforms[own].value;
     t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     if (gone || (tiny && sharp.has(name))) return t.dispose();
@@ -297,6 +297,9 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
 
   const closer = finer && photos && !scenery ? sharpGround(base, finer, small) : null;
   if (closer) { Object.assign(defines, closer.defines); Object.assign(uniforms, closer.uniforms); }
+  /** The photos in full size. The sharp ground takes the place of the near and the mid one, unless its files are missing. */
+  const every: readonly Band[] = ["far", "mid", "near"];
+  let bands = closer ? every.slice(0, 1) : every;
 
   return {
     uniforms,
@@ -306,7 +309,7 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
     /** How much of the sharp ground is there. */
     groundStatus: () => closer?.status() ?? null,
     sceneryStatus: () => streaming?.status() ?? { active: [], pending: [], failed: [], bytes: 0 },
-    retryScenery: () => streaming?.retry(),
+    retryScenery: () => { closer?.retry(); return streaming?.retry(); },
     treesReady: (x: number, z: number) => streaming?.treesReady(x, z) ?? true,
     treesFailed: (x: number, z: number) => streaming?.treesFailed(x, z) ?? false,
     cancelTreesPrep: () => streaming?.cancelTreesPrep(),
@@ -330,15 +333,15 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
       if (!photos) return;
       // Small photos show within moments, and turn sharp when the full ones arrive.
       const seen = () => { if (gone) return; loaded = true; done(); };
-      if (first) Promise.all(photosFrom(renderer, true)).then(seen, () => {});
-      // The sharp ground takes the place of the near and the mid photo. Without its files those load as everywhere.
-      const wide = (names?: Band[]) => Promise.all(photosFrom(renderer, false, names)).then(seen, () => {});
-      if (closer) void closer.start(renderer, done).then(() => wide(["far"]), () => wide()); else void wide();
+      if (first) Promise.all(photosFrom(renderer, every, true)).then(seen, () => {});
+      const full = (names: readonly Band[]) => Promise.all(photosFrom(renderer, names)).then(seen, () => {});
+      void full(bands);
+      closer?.start(renderer, done).catch(() => { bands = every; void full(["mid", "near"]); });
     },
     /** Gets the photos again after the graphics chip lost them. */
     again(renderer: THREE.WebGLRenderer, done: () => void) {
       if (streaming) { streaming.restore(); done(); }
-      else if (loaded) { closer?.restore(); void Promise.all(photosFrom(renderer, false, closer ? ["far"] : undefined)).then(done, () => {}); }
+      else if (loaded) { closer?.restore(); void Promise.all(photosFrom(renderer, bands)).then(done, () => {}); }
     },
     settle(step: number) {
       if (photos && loaded) ready.value += (1 - ready.value) * step;

@@ -141,7 +141,7 @@ for (const [id, folder] of source) {
     place.photos ? PHOTO_BANDS.map((n) => join(folder, `${n}.webp`)) : null) : undefined;
   const squares = { made, spots, ...(!stream && { packed: true }), ...(stream && { stream, baseIntegrity: integrity(baseText), sceneIntegrity: integrity(scene), scenery }) };
   // The sharp ground is too large for the repository. `npm run ground` makes it, and without it the place keeps its ordinary photos.
-  const sharpest = join(root, ".cache/ground", id), cutUp = existsSync(sharpest) ? readdirSync(sharpest).find((n) => existsSync(join(sharpest, n, "index.json"))) : undefined;
+  const sharpest = join(process.env.OPENCITIES_CACHE ?? join(root, ".cache"), "ground", id), cutUp = existsSync(sharpest) ? readdirSync(sharpest).find((n) => existsSync(join(sharpest, n, "index.json"))) : undefined;
   const ground = cutUp && { made: cutUp, levels: json(join(sharpest, cutUp, "index.json")).levels };
   if (ground) cpSync(join(sharpest, cutUp), join(target, "ground", cutUp), { recursive: true });
   writeFileSync(join(target, "place.json"), JSON.stringify({ ...place, private: undefined, ...(existsSync(join(folder, "christmas.json")) && { merry: true }), landmarks: placeLandmarks(place, drawn, existsSync(join(folder, "sights.json")) ? json(join(folder, "sights.json")).sights : {}), squares, ...(existsSync(join(folder, "rails.json")) && { rails: true }), ...(existsSync(join(folder, "buses.json")) && { buses: true }), ...(ground && { ground }) }));

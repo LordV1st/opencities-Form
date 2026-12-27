@@ -26,11 +26,22 @@ Mit der Kommandozeile geht es auch: `npx wrangler pages project create` und dana
 | --- | --- |
 | `name`, `strasse`, `ort`, `email` | Pflicht. Eine Anschrift, unter der Post ankommt, kein Postfach |
 | `betreiberart` | Pflicht: `privat`, `verein` oder `stadt`. Daraus wird der Satz, ob es ein Angebot der Stadt ist |
-| `telefon` | Freiwillig, wenn Anfragen per E-Mail schnell beantwortet werden |
+| `postfach` | Ein Satz, bei wem das E-Mail-Postfach liegt, etwa „Unser Postfach liegt bei der Beispiel GmbH, Beispielstadt.“ Bei Outlook.com setzt `bauen.mjs` ihn selbst ein |
+| `telefon` | Freiwillig, solange die Seite privat, kostenlos und ohne Werbung ist. Sonst gilt § 5 DDG, und neben der E-Mail braucht es einen zweiten schnellen Weg, etwa eine Telefonnummer |
 | `vertreten`, `register` | Für einen Verein oder die Stadt: wer sie vertritt, und wo sie eingetragen ist |
 | `datenschutzbeauftragte` | Für die Stadt, und für einen Verein, der eine solche Stelle hat |
 | `verantwortlich` | Nur wenn später eigene Berichte oder Nachrichten dazukommen (§ 18 Abs. 2 MStV): Name und Anschrift |
 | `adresse` | Die Internetadresse der Seite, etwa `https://oelde-erkunden.pages.dev` |
+
+**Wann die Rechtstexte zu ändern sind:**
+
+- Es kommen Werbung, Spenden, Verkauf, ein Formular, ein Zähler oder eingebundene Inhalte dazu.
+- Die Seite zieht zu einem anderen Hoster, oder das Postfach zu einem anderen Anbieter.
+- Die Karte zeigt neue Angaben zu Betrieben oder Personen, etwa Telefonnummern.
+- Sie bekommt eine eigene Adresse statt `pages.dev`. Dann lässt sich „Network Error Logging“ bei Cloudflare ausschalten, und der Abschnitt dazu im Datenschutzhinweis entfällt.
+- Cloudflare ändert seinen Vertrag oder seine Datenschutzerklärung, oder der Europäische Gerichtshof hebt das EU-US Data Privacy Framework auf (Rechtssache C-703/25 P).
+
+Zuletzt geprüft am 27. Dezember 2026 gegen § 5 DDG, § 18 MStV, Art. 13 und 14 DSGVO, § 25 TDDDG und den Vertrag von Cloudflare zur Auftragsverarbeitung (Fassung 6.4).
 
 Impressum und Datenschutzhinweis sind sorgfältig vorbereitete Entwürfe und keine Rechtsberatung. Vor dem Start sollte jemand mit Fachwissen darauf sehen. Betreibt die Stadt die Seite, kommen eine Erklärung zur Barrierefreiheit und die Freigabe durch ihre eigene Datenschutzstelle dazu.
 

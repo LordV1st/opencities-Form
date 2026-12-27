@@ -54,7 +54,7 @@ export function thingsOf(ground: Ground, roads: Roads) {
         touched = true;
       }
       for (const c of cars) {
-        const { wide, long } = { wide: c.wide ?? CAR.wide, long: c.long ?? CAR.long };
+        const wide = c.wide ?? CAR.wide, long = c.long ?? CAR.long;
         if (p.y > c.y + (c.tall ?? CAR.tall) || p.y + tall < c.y) continue;
         const dx = p.x - c.x, dz = p.z - c.z, along = dx * c.sin + dz * c.cos, side = dx * c.cos - dz * c.sin;
         const a = Math.max(-long, Math.min(long, along)), s = Math.max(-wide, Math.min(wide, side)), off = Math.hypot(along - a, side - s);

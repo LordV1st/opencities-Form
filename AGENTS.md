@@ -72,7 +72,7 @@ OpenCities takes no side on which country a place belongs to. The same rule hold
 | `npm run languages -- places/us/boston` | Add names in languages the site has learned since the place was built, and name its five landmarks in every language |
 | `npm run areas -- places/jp/tokyo` | Find the neighborhood of each named building again, in countries where streets have no names. `npm run new` already does this |
 | `npm run speed -- fr/paris` | Measure how fast a place opens and how much memory it takes, with the site running. Says when it is over a limit |
-| `npm run buses -- places/de/oelde --gtfs folder --extract map.osm.pbf --day 2027-01-12` | Read a place's bus stops, lines and timetable from open data. Optional. See "Buses that follow the timetable" in `BUILDING.md` |
+| `npm run buses -- places/de/oelde --gtfs folder --extract map.osm.pbf --day 2027-01-12 --credit "DELFI e.V., gtfs.de" --license CC-BY-4.0` | Read a place's bus stops, lines and timetable from open data. Optional. See "Buses that follow the timetable" in `BUILDING.md` |
 | `npm run ground -- places/de/oelde` | Add sharp photos of the ground, which load around the spot people look at. Optional, and only for North Rhine-Westphalia so far. See "Sharp ground" in `BUILDING.md` |
 | `npm run border -- places/us/camden` | Read a city's border again. `npm run new` already does this |
 | `npm run elevation -- places/us/chicago` | Work out how high above the sea a map's zero is, when its ground heights don't say. `npm run new` already does this |

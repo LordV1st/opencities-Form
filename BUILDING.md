@@ -336,6 +336,7 @@ A place can have its real buses. `npm run buses` writes `buses.json` from two op
 1. **The timetable** is a GTFS feed with shapes, unzipped into a folder. Its license must allow reuse. Germany's is at [gtfs.de](https://gtfs.de/en/feeds/de_nv/) (CC BY 4.0), and most cities publish their own. A feed for a whole country takes minutes to read, so first keep only the trips that call near the place. Credit it in `sources` in `place.json`, or `npm run check` stops you.
 2. **The map** is an OpenStreetMap extract, for the poles, shelters, benches, platforms and who drives each line.
 3. **`--day`** is one ordinary weekday in term time. That timetable runs every day on the site.
+4. **`--credit` and `--license`** name who made the timetable. `--small` and `--van` say which lines small buses and vans drive, by how their numbers begin, because feeds don't. For Oelde: `--credit "DELFI e.V., gtfs.de" --license CC-BY-4.0 --small "^B" --van "^T"`.
 
 What we learned:
 

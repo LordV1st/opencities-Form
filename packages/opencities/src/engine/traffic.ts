@@ -88,10 +88,12 @@ export function lanesOf(cars: Car[]) {
   for (const l of lanes.values()) l.sort((a, b) => a.at * Math.sign(a.speed) - b.at * Math.sign(b.speed));
   return [...lanes.values()];
 }
+/** How fast a car can still go when so many meters are free ahead of it. */
+const safe = (free = Infinity) => (free < 0.2 ? 0 : Math.sqrt(2 * BRAKE * free));
 /** Moves every car. With rules, they stop at red lights and behind each other. */
 export function moveCars(cars: Car[], dt: number, rules: Rules | null, lanes: Car[][]) {
   // Without rules, as seen from above, cars brake only for a bus in front of them.
-  if (!rules) for (const c of cars) c.now = Math.max(0, c.now - HARD * 1.5 * dt, Math.min(Math.abs(c.speed), c.now + FASTER * dt, c.clear === undefined || c.clear >= 45 ? Infinity : c.clear < 0.2 ? 0 : Math.sqrt(2 * BRAKE * c.clear)));
+  if (!rules) for (const c of cars) c.now = Math.max(0, c.now - HARD * 1.5 * dt, Math.min(Math.abs(c.speed), c.now + FASTER * dt, safe(c.clear)));
   else for (const lane of lanes) {
     const { total, route } = lane[0], way = Math.sign(lane[0].speed), stops = rules.stops[route];
     // Too full to keep apart, on a very short street.
@@ -106,7 +108,7 @@ export function moveCars(cars: Car[], dt: number, rules: Rules | null, lanes: Ca
         if ((c.now * c.now) / (2 * HARD) > d) continue;
         most = Math.min(most, d < 0.3 ? 0 : Math.sqrt(2 * BRAKE * d));
       }
-      if (c.clear !== undefined && c.clear < 45) most = Math.min(most, c.clear < 0.2 ? 0 : Math.sqrt(2 * BRAKE * c.clear));
+      most = Math.min(most, safe(c.clear));
       if (follow) { const next = lane[(i + 1) % lane.length], gap = ((((next.at - c.at) * way) % total) + total) % total; most = Math.min(most, Math.sqrt(next.now * next.now + 2 * BRAKE * Math.max(0, gap - SPACE))); if (gap < SPACE * 0.9) most = Math.min(most, next.now * 0.6); }
       c.now = Math.max(most, c.now - HARD * 1.5 * dt, 0);
     });

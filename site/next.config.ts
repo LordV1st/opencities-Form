@@ -41,8 +41,8 @@ const config: NextConfig = {
       { source: "/places/:path*", headers: [...open, { key: "Cache-Control", value: "public, max-age=3600, stale-while-revalidate=86400" }] },
       // These say which files and neighbors a map has, so an old copy would hide a new city.
       ...["/places/regions.json", "/places/:country/:place/place.json"].map((source) => ({ source, headers: [{ key: "Cache-Control", value: "public, max-age=0, must-revalidate" }] })),
-      // A folder of squares is named after what is in it, so its files never change.
-      { source: "/places/:country/:place/squares/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
+      // A folder of squares or of the sharp ground is named after what is in it, so its files never change.
+      ...["squares", "ground"].map((folder) => ({ source: `/places/:country/:place/${folder}/:path*`, headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] })),
       ...["/opencities.js", "/viewer/:file", "/drive/:file"].map((source) => ({ source, headers: [...open, { key: "Cache-Control", value: "public, max-age=3600, stale-while-revalidate=86400" }] })),
     ];
   },
