@@ -1,11 +1,11 @@
 // Finds streets, places, shops and bus stops by name. Works without the page, so it can be tested.
 
-/** The same letters for every way to write a name: "Straße", "strasse" and "Str." are one word, and so are "Möhler" and "Moehler". */
+/** The same letters for every way to write a name: "Straße", "strasse" and "Str." are one word, and so are "Möhler" and "Moehler". "Nr." before a number says nothing. */
 export const plain = (text) => text.toLowerCase()
   .replace(/[äæ]/g, "ae").replace(/[öø]/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss")
   .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
   .replace(/['’`´.]/g, " ").replace(/[^a-z0-9]+/g, " ").trim()
-  .replace(/str(asse)?(?=\s|$)/g, "strasse").replace(/^(st|sankt) /, "st ");
+  .replace(/(^| )nr (?=\d)/g, "$1").replace(/str(asse)?(?=\s|$)/g, "strasse").replace(/^(st|sankt) /, "st ");
 
 /** What people call a charging station. The map has one word for it, and finds it before the last letter is there too. */
 const synonym = (text) => (text.length > 5 && ["ladestationen", "ladepunkte", "ladeparks", "stromtankstellen"].some((w) => w.startsWith(text)) ? "ladesaeule" : text.replace(/(^| )(lade(saeulen|station(en)?|punkte?|parks?)|(strom|elektro|e )tankstellen?)(?= |$)/g, "$1ladesaeule"));

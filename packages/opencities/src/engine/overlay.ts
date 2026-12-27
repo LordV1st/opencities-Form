@@ -1,20 +1,30 @@
 import * as THREE from "three";
 import type { Ground } from "./hills.ts";
 import { apart } from "./pick.ts";
+import { finer, sidesOf, unevenOn, type Point } from "./ribbon.ts";
+import { trailFragment, trailVertex } from "./trail-shaders.ts";
 
-/** Something that holds for a whole area and not for one building in it, such as a number from a census. The color lies over everything there: ground, roofs, walls and trees. */
-export type Area = { /** Its outline. */ ring: [lat: number, lon: number][]; /** Such as "#8c2981". */ color: string; /** How strongly the color covers the city, from 0 to 1. With 0 nobody sees the area, and a tap still finds it. */ much: number };
+/** Something that holds for a whole area and not for one building in it, such as a number from a census. The color lies over everything there: ground, roofs, walls and trees. Areas may lie over each other and have any shape without holes. */
+export type Area = {
+  /** Its outline. */ ring: [lat: number, lon: number][]; /** Such as "#8c2981". */ color: string; /** How strongly the color covers the city, from 0 to 1. With 0 nobody sees the area, and a tap still finds it. */ much: number;
+  /** The color of a line around it. The chosen one gets a stronger line then, and without this a white frame, which only suits an area that bulges outward everywhere. */ line?: string;
+  /** Areas with the same number are parts of one thing, which is chosen as a whole. */ of?: number;
+};
 export type Overlay = ReturnType<typeof overlayOf>;
 type Host = {
   ground: Ground; scene: THREE.Scene; /** With `uFar`, `uNight` and the others that every picture of the city uses. */ uniforms: Record<string, THREE.IUniform>;
   /** From latitude and longitude to meters east and south of the middle of the map. */
   spot: (at: [lat: number, lon: number]) => [x: number, z: number];
+  /** For lines that are as wide on the screen from everywhere: the ground with its streets, pixels per meter at one meter, and pixels per point of the screen. */
+  surface: Ground; scale: THREE.IUniform<number>; dense: () => number;
   still: boolean; wake: () => void;
 };
 /** How far a column reaches below and above the ground of its area, in meters, so it holds stream beds, trees and church towers. */
 const BELOW = 25, ABOVE = 90;
 /** How wide the white frame of the chosen area is, and how far it reaches above the ground, in meters. Houses stand on it instead of turning white. */
 const FRAME = 4.5, RAISED = 1.2;
+/** How wide the line around an area is, in points of the screen and at least in meters, and how high above the ground. */
+const LINE = 1.9, LEAST = 0.5, LIFT = 1.2;
 /** How far beside an area a tap still counts for it, in meters. */
 const GAP = 3;
 /** After everything that stands in the city, and before the names, dots and lines over it. */
@@ -28,7 +38,7 @@ const fragmentShader = /* glsl */ `
   void main() { gl_FragColor = vec4(uColor * mix(1.0, 0.62, uNight), uMuch * uOn * (1.0 - 0.75 * smoothstep(uFar * 0.32, uFar * 1.25, vAway))); }`;
 
 type Flat = { x: number; z: number };
-/** The walls, the floor and the lid of an upright column, with every side facing out. The outline has to bulge outward everywhere. */
+/** The walls, the floor and the lid of an upright column, with every side facing out. Where the outline bends inward, the triangles of the lid overlap and some face the other way. The stencil counts those the other way too, so the sum is right for any shape. */
 function column(ring: Flat[], low: number, high: number, middle: [number, number, number], into: { at: number[]; middle: number[] }) {
   const turn = ring.reduce((sum, a, i) => { const b = ring[(i + 1) % ring.length]; return sum + a.x * b.z - b.x * a.z; }, 0), r = turn > 0 ? [...ring].reverse() : ring;
   const put = (...corners: [Flat, number][]) => { for (const [p, y] of corners) { into.at.push(p.x, y, p.z); into.middle.push(...middle); } };
@@ -40,9 +50,11 @@ function column(ring: Flat[], low: number, high: number, middle: [number, number
 }
 
 /** Lays colored areas over the whole city. Each one is an upright column, and the stencil finds what stands inside: it counts the far sides of the columns that are hidden behind the city, and takes away the near sides that are hidden too. So it needs nothing from the ground, the houses or the trees. */
-export function overlayOf({ ground, scene, uniforms, spot, still, wake }: Host) {
-  const group = new THREE.Group(), uOn = { value: 0 }, { uFar, uNight } = uniforms;
-  scene.add(group);
+export function overlayOf({ ground, surface, scene, uniforms, scale, dense, spot, still, wake }: Host) {
+  const group = new THREE.Group(), lines = new THREE.Group(), uDense = { value: 1 }, uChosen = { value: -1 }, uOn = { value: 0 }, { uFar, uNight } = uniforms;
+  scene.add(group, lines);
+  // Behind houses and trees a line still shows, but faintly.
+  const strokes = [[false, 0.3], [true, 0.95]].map(([depthTest, see]) => new THREE.ShaderMaterial({ vertexShader: trailVertex, fragmentShader: trailFragment, uniforms: { uFar, uScale: scale, uDense, uWide: { value: LINE }, uLeast: { value: LEAST }, uLift: { value: LIFT }, uChosen, uShow: uOn, uSee: { value: see } }, transparent: true, depthWrite: false, depthTest: Boolean(depthTest), side: THREE.DoubleSide }));
   const count = (side: THREE.Side, op: THREE.StencilOp) => new THREE.ShaderMaterial({ vertexShader, fragmentShader: "void main() { gl_FragColor = vec4(0.0); }", side, transparent: true, colorWrite: false, depthWrite: false, stencilWrite: true, stencilFunc: THREE.AlwaysStencilFunc, stencilZFail: op });
   const add = count(THREE.BackSide, THREE.IncrementWrapStencilOp), take = count(THREE.FrontSide, THREE.DecrementWrapStencilOp);
   const paint = (color: string, much: number) => new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: { uColor: { value: new THREE.Color().setStyle(color, THREE.LinearSRGBColorSpace) }, uMuch: { value: much }, uOn, uFar, uNight }, side: THREE.BackSide, transparent: true, depthTest: false, depthWrite: false, stencilWrite: true, stencilRef: 0, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ZeroStencilOp });
@@ -62,11 +74,32 @@ export function overlayOf({ ground, scene, uniforms, spot, still, wake }: Host) 
     return whole;
   };
   const drop = (o: THREE.Object3D | null) => { if (!o) return; o.removeFromParent(); const [first, , last] = o.children as THREE.Mesh[]; first.geometry.dispose(); (last.material as THREE.Material).dispose(); };
+  /** What an area is a part of, as the shader of the lines knows it. */
+  const whole = (i: number) => areas[i].of ?? i;
+  const draw = () => {
+    for (const o of [...lines.children]) { o.removeFromParent(); (o as THREE.Mesh).geometry.dispose(); }
+    const xyz: number[] = [], across: number[] = [], place: number[] = [], color: number[] = [], edge: number[] = [], of: number[] = [], index: number[] = [], uneven = unevenOn(surface), white = [1, 1, 1];
+    areas.forEach(({ line, much, flat }, i) => {
+      if (!line || !much) return;
+      const round = flat.map(({ x, z }): Point => [x, -z]), path = finer([...round, round[0]], uneven), sides = sidesOf(path, true), c = new THREE.Color().setStyle(line, THREE.LinearSRGBColorSpace).toArray();
+      path.forEach(([x, y], k) => {
+        const o = xyz.length / 3, up = surface(x, -y);
+        for (const w of [-1, 1]) { xyz.push(x, up, -y); across.push(sides[k][0], -sides[k][1]); place.push(0, w, 1); color.push(...c); edge.push(...white); of.push(whole(i)); }
+        if (k) index.push(o - 2, o - 1, o, o - 1, o + 1, o);
+      });
+    });
+    if (!index.length) return;
+    const g = new THREE.BufferGeometry();
+    for (const [name, list, n] of [["position", xyz, 3], ["aSide", across, 2], ["aPlace", place, 3], ["aColor", color, 3], ["aEdge", edge, 3], ["aRoute", of, 1]] as const) g.setAttribute(name, new THREE.Float32BufferAttribute(list, n));
+    g.setIndex(index);
+    strokes.forEach((m, i) => { const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = ORDER + 0.5 + i * 0.001; lines.add(mesh); });
+  };
   const choose = (i: number | null) => {
     drop(frame);
     const a = i === null ? undefined : areas[i];
     chosen = a ? i : null;
-    frame = a ? layer((into) => {
+    uChosen.value = a?.line ? whole(i!) : -1;
+    frame = a && !a.line ? layer((into) => {
       const [mx, , mz] = a.middle;
       a.flat.forEach((p, k) => {
         const q = a.flat[(k + 1) % a.flat.length], off = Math.abs((q.x - p.x) * (p.z - mz) - (p.x - mx) * (q.z - p.z)) / (Math.hypot(q.x - p.x, q.z - p.z) || 1), t = Math.min(0.5, FRAME / (off || 1)), inner = (c: Flat) => ({ x: c.x + (mx - c.x) * t, z: c.z + (mz - c.z) * t });
@@ -96,18 +129,20 @@ export function overlayOf({ ground, scene, uniforms, spot, still, wake }: Host) 
         });
         const looks = new Map<string, Own[]>();
         for (const a of areas) if (a.much > 0) looks.set(`${a.color} ${a.much}`, [...(looks.get(`${a.color} ${a.much}`) ?? []), a]);
-        [...looks.values()].forEach((same, i) => layer((into) => { for (const a of same) column(a.flat, a.low, a.high, a.middle, into); }, same[0].color, same[0].much, ORDER + i * 0.01));
+        // What comes first in the list lies on top.
+        [...looks.values()].reverse().forEach((same, i) => layer((into) => { for (const a of same) column(a.flat, a.low, a.high, a.middle, into); }, same[0].color, same[0].much, ORDER + i * 0.01));
+        draw();
         choose(chosen);
       } else if (chosen !== null) choose(null);
       if (still) uOn.value = Number(on);
       wake();
     },
     choose,
-    /** The number of the area at a spot in meters east and south of the middle, or null. A tap into the gap between two areas counts for the nearer one. */
-    at(x: number, z: number) { let near = GAP, best: number | null = null; areas.forEach((a, i) => { const far = apart(a.flat.map((p) => ({ x: p.x, y: -p.z })), x, -z); if (far < near) [near, best] = [far, i]; }); return best; },
-    step(dt: number) { uOn.value += Math.sign(Number(on) - uOn.value) * Math.min(dt * 3, Math.abs(Number(on) - uOn.value)); group.visible = uOn.value > 0.01; },
+    /** The numbers of all areas at a spot in meters east and south of the middle, in the order of the list. A tap into the gap between two areas counts for the nearer one. */
+    at(x: number, z: number) { const far = areas.map((a) => apart(a.flat.map((p) => ({ x: p.x, y: -p.z })), x, -z)), near = Math.min(GAP, ...far); return near < GAP ? far.flatMap((d, i) => (d === near ? [i] : [])) : []; },
+    step(dt: number) { uDense.value = dense(); uOn.value += Math.sign(Number(on) - uOn.value) * Math.min(dt * 3, Math.abs(Number(on) - uOn.value)); group.visible = lines.visible = uOn.value > 0.01; },
     /** For tests: how many areas there are, in how many layers, and how much of them shows. */
-    status: () => ({ areas: areas.length, layers: group.children.length, on: uOn.value }),
-    dispose() { for (const o of [...group.children]) drop(o); add.dispose(); take.dispose(); group.removeFromParent(); },
+    status: () => ({ areas: areas.length, layers: group.children.length, lined: ((lines.children[0] as THREE.Mesh | undefined)?.geometry.getAttribute("position").count ?? 0) / 2, on: uOn.value }),
+    dispose() { for (const o of [...group.children]) drop(o); for (const m of [add, take, ...strokes]) m.dispose(); (lines.children[0] as THREE.Mesh | undefined)?.geometry.dispose(); for (const g of [group, lines]) g.removeFromParent(); },
   };
 }

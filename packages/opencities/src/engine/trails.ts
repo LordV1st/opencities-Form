@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { trailFragment, trailVertex, signFragment, signVertex } from "./trail-shaders.ts";
+import { finer, sidesOf, unevenOn, type Point } from "./ribbon.ts";
 import { roadHeight } from "./road-height.ts";
 import type { Ground } from "./hills.ts";
 
@@ -19,14 +20,13 @@ type Host = {
   spot: (at: [lat: number, lon: number]) => [x: number, z: number]; from: (x: number, z: number) => [lat: number, lon: number];
   still: boolean; wake: () => void;
 };
-type Point = [x: number, y: number];
 /** One route along one way: how far beside the street it lies at each point, counted in its own widths. */
 export type Strand = { route: number; way: number; line: Point[]; side: Point[]; shift: number[] };
 
 /** In this order, neighbors stay apart for people who see fewer colors. The name always stands beside the color. */
 const COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"];
 /** The ways without a name are thin and white, with a dark edge. */
-const PLAIN = "#ffffff", STEP = 12, /** Meters between two points where the ground is uneven. */ FINE = 3, /** Meters over which a route moves over when another one joins it. */ EASE = 40, THIN = 0.62;
+const PLAIN = "#ffffff", /** Meters over which a route moves over when another one joins it. */ EASE = 40, THIN = 0.62;
 
 const pointsOf = (d: number[]) => { const out: Point[] = []; let x = 0, y = 0; for (let i = 0; i < d.length; i += 2) out.push([(x += d[i]) / 10, (y += d[i + 1]) / 10]); return out; };
 const far = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -37,17 +37,8 @@ export function strandsOf({ routes, ways }: Pick<TrailFile, "routes" | "ways">, 
   ways.forEach(({ of, line }, way) => {
     const named = of.filter((r) => routes[r].kind === kind), here = named.length || kind === "foot" ? named : of.filter((r) => routes[r].kind === "net");
     if (!here.length) return;
-    const split = (q: Point, p: Point, n: number) => Array.from({ length: n }, (_, k): Point => [q[0] + ((p[0] - q[0]) * (k + 1)) / n, q[1] + ((p[1] - q[1]) * (k + 1)) / n]);
-    const rough = pointsOf(line), even = rough.flatMap((p, i) => (i ? split(rough[i - 1], p, Math.max(1, Math.ceil(far(p, rough[i - 1]) / STEP))) : [p]));
-    const fine = even.flatMap((p, i) => (i && uneven(even[i - 1], p) ? split(even[i - 1], p, Math.max(1, Math.ceil(far(p, even[i - 1]) / FINE))) : [p]));
-    // Across the line at each point. At a bend it is a little longer, so the strands stay as far apart.
-    const side = fine.map((p, i): Point => {
-      const [a, b] = [fine[Math.max(0, i - 1)], fine[Math.min(fine.length - 1, i + 1)]], unit = (u: Point, v: Point): Point => { const l = far(u, v) || 1; return [(v[0] - u[0]) / l, (v[1] - u[1]) / l]; };
-      const s = i ? unit(a, p) : unit(p, b), t = i < fine.length - 1 ? unit(p, b) : unit(a, p), x = s[0] + t[0], y = s[1] + t[1], l = Math.hypot(x, y);
-      if (l < 0.4) return [t[1], -t[0]];
-      const longer = Math.min(1.7, 2 / l) / l;
-      return [y * longer, -x * longer];
-    });
+    const fine = finer(pointsOf(line), uneven);
+    const side = sidesOf(fine);
     here.forEach((route, k) => {
       const strand = { route, way, line: fine, side, shift: fine.map(() => k - (here.length - 1) / 2) };
       out.push(strand);
@@ -89,8 +80,7 @@ export function trailsOf({ file, ground, decks, scene, uniforms: { uFar }, scale
   const layerOf = (kind: TrailKind): Layer => {
     const had = layers.get(kind);
     if (had) return had;
-    const uneven = (a: Point, b: Point) => { const [p, q] = [ground(a[0], -a[1]), ground(b[0], -b[1])]; return [0.25, 0.5, 0.75].some((t) => Math.abs(ground(a[0] + (b[0] - a[0]) * t, -a[1] - (b[1] - a[1]) * t) - p - (q - p) * t) > 0.05); };
-    const strands = strandsOf(file, kind, uneven), known = new Map<number, number[]>(), uShow = { value: 0 };
+    const strands = strandsOf(file, kind, unevenOn(ground)), known = new Map<number, number[]>(), uShow = { value: 0 };
     const heights = strands.map(({ way, line, side }) => known.get(way) ?? known.set(way, line.map(([x, y], i) => { const [a, b] = side[i], l = Math.hypot(a, b) || 1; return road(x, -y, -b / l, -a / l); })).get(way)!);
     const xyz: number[] = [], across: number[] = [], place: number[] = [], color: number[] = [], edge: number[] = [], of: number[] = [], index: number[] = [];
     strands.forEach(({ route, line, side, shift }, s) => {
