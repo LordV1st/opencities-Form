@@ -141,6 +141,8 @@ for (const source of live) if (source.credit) sources.push(credit(source.credit)
 if (Object.values(about).some((b) => b.website)) sources.push(`<li>${link("https://www.wikidata.org/wiki/Wikidata:Licensing", "Wikidata")}: Internetseiten einzelner Gebäude. ${licensed("CC0-1.0")}</li>`);
 const census = json(join(here, "baualter.json"));
 sources.push(`<li>${link("https://www.destatis.de/DE/Themen/Gesellschaft-Umwelt/Bevoelkerung/Zensus2022/_inhalt.html", `© ${census.source}, 2025`)}: Alter der Wohnhäuser in Feldern von 100 mal 100 Metern, Stand ${dated(census.counted)}. Daten verändert: auf Oelde zugeschnitten, die Jahre ab 2010 zusammengefasst und je Feld die häufigste Zeit als Farbe gezeigt. Lizenz: ${LICENSES["Datenlizenz Deutschland Namensnennung 2.0"]}</li>`);
+const zoning = json(join(here, "plaene.json"));
+sources.push(`<li>${link(zoning.url, zoning.source)}: Umrisse, Namen, Stand und Daten der Bebauungspläne und der Änderungen des Flächennutzungsplans, abgerufen am ${dated(zoning.read)}. Daten verändert: Schreibweise der Namen vereinheitlicht, aufgegebene Verfahren weggelassen, Flächen berechnet. Lizenz: ${LICENSES["Datenlizenz Deutschland Namensnennung 2.0"]}</li>`);
 // The photos' licenses ask for the names of those who took them. They stand here once, and not at each building.
 const { credits, unknown } = photographersOf([...Object.values(edits.buildings), ...added].flatMap((b) => b.shapeSources ?? []));
 if (unknown.length) fail(`Look up at Wikimedia Commons who took these photos, and add them to PHOTOGRAPHERS in nachgebaut.mjs: ${unknown.join("; ")}`);
@@ -157,7 +159,7 @@ const fill = {
   DSB: who.datenschutzbeauftragte ? `<p>Datenschutzbeauftragte Stelle: ${safe(who.datenschutzbeauftragte)}</p>` : "",
   GRUNDLAGE: LAW[who.betreiberart] ?? "Anbieter", POSTFACH: `<p>${MAILBOX}</p>`,
   HINWEIS: KINDS[who.betreiberart] ?? need("betreiberart", "Wer die Seite betreibt: privat, Verein oder Stadt Oelde"),
-  FAHRPLANTAG: day, FELDERJAHR: String(json(join(from, "fields.json")).year), WINDSTAND: asked, SOLARSTAND: dated(solar.read), ZAEHLJAHR: String(counted.year), GUTACHTEN: counted.town, LADESTAND: dated(charging.edition), LUFTBILDTAG: dated(solar.photo.flown), LATERNEN: things.lamps.length.toLocaleString("de-DE"), TYPISCH: `etwa ${(Math.round(things.usual.length / 50) * 50).toLocaleString("de-DE")}`, DINGESTAND: dated(things.read), GEPARKT: json(join(from, "parked-cars.json")).cars.length.toLocaleString("de-DE"), STAND: new Intl.DateTimeFormat("de-DE", { dateStyle: "long", timeZone: "Europe/Berlin" }).format(new Date()),
+  FAHRPLANTAG: day, FELDERJAHR: String(json(join(from, "fields.json")).year), WINDSTAND: asked, SOLARSTAND: dated(solar.read), ZAEHLJAHR: String(counted.year), GUTACHTEN: counted.town, LADESTAND: dated(charging.edition), PLANSTAND: dated(zoning.read), LUFTBILDTAG: dated(solar.photo.flown), LATERNEN: things.lamps.length.toLocaleString("de-DE"), TYPISCH: `etwa ${(Math.round(things.usual.length / 50) * 50).toLocaleString("de-DE")}`, DINGESTAND: dated(things.read), GEPARKT: json(join(from, "parked-cars.json")).cars.length.toLocaleString("de-DE"), STAND: new Intl.DateTimeFormat("de-DE", { dateStyle: "long", timeZone: "Europe/Berlin" }).format(new Date()),
   LIVE: asks, DATEN: sources.join("\n"), GEBAEUDE: buildings.join("\n"),
   MELDEN: who.email ? `<h3>Etwas stimmt nicht?</h3><p>Hinweise sind willkommen: ${mail()}</p>` : "",
   KARTE_JS: short(entry), KARTE_CSS: styled("karte"), TEXT_CSS: styled("text"),

@@ -70,8 +70,8 @@ export type Options = {
   onSolar?: (plant: import("./solar.ts").SolarFacts | null) => void;
   /** Someone clicked a street whose traffic was counted, or null when it is no longer chosen. Only places with a traffic.json call it. */
   onStreet?: (street: import("./counted.ts").StreetFacts | null) => void;
-  /** Someone clicked one of the areas that the page laid over the city, by its place in the list, or a spot without one, which is null. */
-  onArea?: (area: number | null) => void;
+  /** Someone clicked one of the areas that the page laid over the city, by its place in the list, or a spot without one, which is null. Where areas lie over each other, the first in the list counts, and `all` has every one of them. */
+  onArea?: (area: number | null, all?: number[]) => void;
   /** Someone clicked a route for cycling or walking, or one of its numbered junctions, or null when it is no longer chosen. Only places with routes call it. */
   onTrail?: (trail: import("./trails.ts").TrailFacts | import("./trails.ts").Junction | null) => void;
   /** Someone clicked a charging station, or null when it is no longer chosen. Only places with charging stations call it. */
@@ -501,10 +501,10 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   /** While a page has areas over the city, a tap asks for the area whose color people see there, on the ground or on a house. */
   const chooseArea = (x: number, y: number) => {
     if (!overlay?.on) return false;
-    const ray = rayAt(x, y), below = groundUnder(ray), far = clearFor(ray, everySolid()), p = far < (below?.far ?? Infinity) ? ray.at(far, new THREE.Vector3()) : below, area = p && overlay.at(p.x, p.z);
+    const ray = rayAt(x, y), below = groundUnder(ray), far = clearFor(ray, everySolid()), p = far < (below?.far ?? Infinity) ? ray.at(far, new THREE.Vector3()) : below, all = p ? overlay.at(p.x, p.z) : [], area = all[0] ?? null;
     select(null);
     overlay.choose(area);
-    onArea?.(area);
+    onArea?.(area, all);
     return true;
   };
   /** Everything besides buildings and the ground that a tap can choose, what counts first at the front, with how many pixels a mouse and a finger may miss it by. */
@@ -1561,17 +1561,16 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     turbines(next: { on?: boolean; planned?: boolean; choose?: string } = {}) { if (!turbines) return null; const had = turbines.chosen; if (next.on !== undefined) turbines.show(next.on); if (next.planned !== undefined) turbines.plan(next.planned); if (had && !turbines.chosen) onTurbine?.(null); if (next.choose) { letGo(); onTurbine?.(turbines.choose(next.choose)); } return { on: turbines.on, planned: turbines.planned, /** Where they face, as a compass direction in degrees. */ facing: turbines.facing, all: turbines.all(), status: turbines.status }; },
     /** The solar plants, the oldest first and the planned ones last. `on` makes them stand out, `planned` shows the ones that aren't built yet, and `choose` takes a number from the register. It gives null where there are none. */
     solar(next: { on?: boolean; planned?: boolean; choose?: string } = {}) { if (!solar) return null; const had = solar.chosen; if (next.on !== undefined) solar.show(next.on); if (next.planned !== undefined) solar.plan(next.planned); if (had && !solar.chosen) onSolar?.(null); if (next.choose) { letGo(); onSolar?.(solar.choose(next.choose)); } return { on: solar.on, planned: solar.planned, all: solar.all(), status: solar.status }; },
-    /** Lays areas over the whole city, for what holds for an area and not for one building, or takes them off with null. A tap then goes to `onArea`. `choose` puts a white frame around one, by its place in the list. */
+    /** Lays areas over the whole city, for what holds for an area and not for one building, or takes them off with null. A tap then goes to `onArea`. `choose` marks one, by its place in the list, and tells `onArea` too. */
     async areas(next: { list?: import("./overlay.ts").Area[] | null; choose?: number | null }) {
       if (next.list !== undefined) { laid = next.list; dress(); }
       if (!overlay) {
         if (!laid) return;
         const { overlayOf } = await import("./overlay.ts");
         if (gone() || !laid) return;
-        overlay ??= overlayOf({ ground: city.ground, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, spot: spotOf, still, wake });
-        overlay.show(laid);
+        if (!overlay) (overlay = overlayOf({ ground: city.ground, surface: city.surface, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, scale: city.scale, dense: () => renderer.getPixelRatio(), spot: spotOf, still, wake })).show(laid);
       } else if (next.list !== undefined) overlay.show(next.list);
-      if (next.choose !== undefined) overlay.choose(next.choose);
+      if (typeof next.choose === "number") { letGo(); overlay.choose(next.choose); onArea?.(overlay.chosen); } else if (next.choose === null) overlay.choose(null);
     },
     areaStatus: () => overlay?.status() ?? null,
     /** The routes for cycling and walking. `show` lays the ones of a kind on the ground, or none with null, and `choose` takes the id of a route or the number of a junction, or null to let it go. It gives null where there are none. */

@@ -2,6 +2,7 @@
 // the legend always belong together. README.md says what a theme needs, under "Ein neues Thema".
 import { a2 } from "./themen/a2.js";
 import { age } from "./themen/age.js";
+import { bplan } from "./themen/bplan.js";
 import { bus } from "./themen/bus.js";
 import { charge } from "./themen/charge.js";
 import { felder } from "./themen/felder.js";
@@ -15,7 +16,7 @@ const SOON = [
   { id: "grenze", name: "Stadtgrenze", group: "stadt", icon: "i-border", color: "#7a3350" },
 ].map((t) => ({ ...t, soon: true }));
 /** A page can do without live data, as in `bauen.mjs --ohne=a2`, and then without its theme. */
-export const THEMES = [bus, tours, charge, a2, wind, solar, felder, age].filter((t) => typeof OHNE === "undefined" || !OHNE.includes(t.live));
+export const THEMES = [bus, tours, charge, a2, wind, solar, felder, age, bplan].filter((t) => typeof OHNE === "undefined" || !OHNE.includes(t.live));
 export const MENU = AUSBLICK ? [...THEMES, ...SOON] : THEMES;
 
 /** The themes that fit what the map shows right now, in the order of the menu, so that a button doesn't jump when the view moves a little. */
