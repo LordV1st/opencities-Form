@@ -5,6 +5,8 @@
 //   node eigene-seite/pruefen.mjs computer
 //   node eigene-seite/pruefen.mjs baeume [folder]   only takes the same pictures of trees every time and counts what is drawn, to
 //                                           compare two versions. The folder is a finished page, if not the newest one
+//   node eigene-seite/pruefen.mjs tempo     only presses the button of the page that vergleich.mjs makes. Its times say little
+//                                           without a graphics card
 //   node eigene-seite/pruefen.mjs vorschau  only takes the picture that waits behind the map and stands on shared links
 // Pictures land in .cache/eigene-seite/bilder. Without a graphics card, each run takes some minutes.
 import { mkdirSync } from "node:fs";
@@ -15,10 +17,10 @@ import { serve } from "./zeigen.mjs";
 
 const { chromium } = (() => { const need = createRequire(import.meta.url); try { return need("playwright"); } catch { return need("playwright-core"); } })();
 const root = join(dirname(fileURLToPath(import.meta.url)), ".."), pictures = join(root, ".cache/eigene-seite/bilder"), what = process.argv[2] ?? "handy";
-const PORTS = { handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, baeume: 4115 + (process.pid % 200) }, port = PORTS[what], home = `http://localhost:${port}`;
-const SCREENS = { handy: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } } };
+const PORTS = { handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, tempo: 4314, baeume: 4115 + (process.pid % 200) }, port = PORTS[what], home = `http://localhost:${port}`;
+const SCREENS = { handy: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } }, tempo: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true } };
 mkdirSync(pictures, { recursive: true });
-const server = await serve(join(root, ".cache/eigene-seite", what === "baeume" && process.argv[3] ? process.argv[3] : "oelde"), port), wrong = [];
+const server = await serve(join(root, ".cache/eigene-seite", what === "tempo" ? "vergleich" : what === "baeume" && process.argv[3] ? process.argv[3] : "oelde"), port), wrong = [];
 const browser = await chromium.launch({ ...(process.env.CHANNEL && { channel: process.env.CHANNEL }), args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 const context = await browser.newContext({ ...SCREENS[what], deviceScaleFactor: what === "baeume" ? Number(process.env.SCHARF ?? 1) : 1, locale: "de-DE", timezoneId: "Europe/Berlin" }), page = await context.newPage();
 let loaded = 0;
@@ -38,6 +40,21 @@ if (what === "vorschau") {
   mkdirSync(join(root, "eigene-seite/bilder"), { recursive: true });
   await page.screenshot({ path: join(root, "eigene-seite/bilder/vorschau.jpg"), type: "jpeg", quality: 88, timeout: 120_000 });
   process.exit(0);
+}
+
+if (what === "tempo") {
+  await page.addInitScript(() => { sessionStorage.bilder = 5; });
+  await page.goto(`${home}/index.html`);
+  await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
+  await press("#messen");
+  await page.waitForSelector("#tempo table", { timeout: 280_000 });
+  console.log(await page.evaluate(() => localStorage.tempo));
+  await shot("ergebnis");
+  await press("#tempo button");
+  await wait(3000);
+  await shot("karte");
+  console.log([...new Set(wrong)].join("\n") || "Nothing wrong.");
+  process.exit(wrong.length ? 1 : 0);
 }
 
 if (what === "baeume") {

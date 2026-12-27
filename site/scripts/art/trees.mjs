@@ -1,9 +1,9 @@
-// The shapes of trees up close: branches and cards of leaves, grown with EZ-Tree by Daniel Greenheck (MIT,
+// The shapes of trees up close: branches and cards for leaves, grown with EZ-Tree by Daniel Greenheck (MIT,
 // https://github.com/dgreenheck/ez-tree) and thinned until a phone can draw hundreds. From farther away the viewer draws
 // pictures that it takes of these same shapes, so there is nothing else to make. See engine/trees.ts.
 //   npm install --no-save @dgreenheck/ez-tree@1.1.0
 //   node site/scripts/art/trees.mjs
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,7 +13,7 @@ import * as THREE from "three";
 // EZ-Tree asks for its own pictures when it starts. Only its shapes are needed here.
 globalThis.document ??= { createElementNS: () => ({ addEventListener() {}, removeEventListener() {}, set src(_) {} }) };
 const { Tree } = await import("@dgreenheck/ez-tree");
-const root = join(dirname(fileURLToPath(import.meta.url)), "../../.."), leaves = join(dirname(createRequire(import.meta.url).resolve("@dgreenheck/ez-tree")), "../src/lib/assets/leaves");
+const root = join(dirname(fileURLToPath(import.meta.url)), "../../.."), assets = join(dirname(createRequire(import.meta.url).resolve("@dgreenheck/ez-tree")), "..");
 
 const random = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
@@ -105,18 +105,30 @@ for (const { name, preset, seed, wide, cards, size, leaf } of SHAPES) {
   console.log(`${name}: ${kept.length * 2} triangles of leaves, ${index.length / 3} of wood, ${((rows.length + bark.length) / 1024).toFixed(1)} KB`);
 }
 
-// One sheet with three bunches of leaves: oak, ash and needles. Each is made of several twigs, so a card is full. Red holds how bright a leaf is.
-const SIDE = 256, sheet = [];
-for (const [k, file, twigs] of [[0, "oak", 9], [1, "ash", 14], [2, "pine", 8]]) {
-  const next = random(k * 31 + 5), big = SIDE * 2, one = await sharp(join(leaves, `${file}_color.png`)).trim().toBuffer(), layers = [];
+// One sheet with three bunches of leaves: lobed like an oak's, plain like a lime's, and needles. They are drawn here, because nobody
+// knows where the leaf pictures inside EZ-Tree come from (https://github.com/dgreenheck/ez-tree/issues/30). Red holds how bright a leaf is.
+const SIDE = 256, CONTRAST = 1.2, sheet = [], num = (v) => v.toFixed(1), gray = (v) => { const g = Math.round(clamp(v, 0, 255)); return `rgb(${g},${g},${g})`; };
+/** Half a leaf's width along its length, from its foot to its tip. */
+const HALVES = [(t) => 0.31 * Math.sin(Math.PI * t ** 0.75) ** 0.8 * (0.82 + 0.26 * Math.sin(t * 17 - 1)), (t) => 0.33 * Math.sin(Math.PI * t ** 0.62)];
+/** One leaf, folded a little along its middle, so one half is darker. */
+const leaf = (kind, x, y, turn, long, light) => {
+  const c = Math.cos(turn), s = Math.sin(turn), at = (u, v) => `${num(x + (u * c + v * s) * long)} ${num(y + (u * s - v * c) * long)}`, steps = Array.from({ length: 25 }, (_, i) => i / 24);
+  const half = (sign) => `M${at(0, 0)}L${steps.map((t) => at(sign * HALVES[kind](t), t)).join("L")}L${at(0, 1)}Z`;
+  return `<path d="${half(1)}" fill="${gray(light * 1.12)}"/><path d="${half(-1)}" fill="${gray(light * 0.86)}"/><path d="M${at(0, -0.12)}L${at(0, 0.92)}" stroke="${gray(light * 1.3)}" stroke-width="1.6"/>`;
+};
+for (const [k, twigs, sprays] of [[0, 32, 7], [1, 34, 9], [2, 34, 26]]) {
+  const next = random(k * 31 + 5), big = SIDE * 2, drawn = [];
+  // Twigs start near the middle and point outward. The lower ones are drawn first and lie in the shade of the others.
   for (let i = 0; i < twigs; i++) {
-    const long = Math.round(big * (0.56 + 0.14 * next())), turn = (i / twigs) * 360 + (next() - 0.5) * 40, twig = await sharp(one).resize({ height: long, width: long, fit: "inside" }).toBuffer(), { width, height } = await sharp(twig).metadata();
-    // Every twig starts near the middle and points outward.
-    const turned = await sharp({ create: { width: big, height: big, channels: 4, background: "#0000" } }).composite([{ input: twig, left: Math.round(big / 2 - width / 2), top: Math.max(0, Math.round(big / 2 - height + big * 0.08)) }]).png().toBuffer();
-const spun = await sharp(turned).rotate(turn, { background: "#0000" }).png().toBuffer(), full = await sharp(spun).metadata();
-    layers.push({ input: await sharp(spun).extract({ left: Math.floor((full.width - big) / 2), top: Math.floor((full.height - big) / 2), width: big, height: big }).png().toBuffer() });
+    const turn = (i * 0.618 + next() * 0.06) * TAU, long = big * (0.2 + 0.1 * next()), bend = (next() - 0.5) * 1.1, light = 84 + (i / twigs) * 70, foot = big * 0.15 * (i % 3), spot = (t) => [big / 2 + Math.sin(turn) * foot + Math.sin(turn + bend * t) * long * t, big / 2 - Math.cos(turn) * foot - Math.cos(turn + bend * t) * long * t].map((v) => clamp(v, big * 0.07, big * 0.93));
+    drawn.push(`<path d="M${Array.from({ length: 9 }, (_, n) => spot(n / 8).map(num).join(" ")).join("L")}" fill="none" stroke="${gray(light * 0.6)}" stroke-width="${k === 2 ? 5 : 3}"/>`);
+    for (let n = 0; n <= sprays; n++) {
+      const t = 0.12 + 0.88 * (n / sprays), [x, y] = spot(t), out = turn + bend * t * 1.6, side = n === sprays ? 0 : n % 2 ? 1 : -1, bright = light * (0.82 + 0.36 * next());
+      if (k < 2) drawn.push(leaf(k, x, y, out + side * (0.75 + 0.4 * next()), big * (k ? 0.078 : 0.1) * (0.8 + 0.4 * next()), bright));
+      else for (const s of [-1, 1, 0]) { const a = out + s * (0.5 + 0.35 * next()), l = big * 0.05 * (0.75 + 0.5 * next()); drawn.push(`<path d="M${num(x)} ${num(y)}l${num(Math.sin(a) * l)} ${num(-Math.cos(a) * l)}" stroke="${gray(bright)}" stroke-width="3" stroke-linecap="round"/>`); }
+    }
   }
-  sheet.push({ input: await sharp({ create: { width: big, height: big, channels: 4, background: "#0000" } }).composite(layers).png().toBuffer().then((b) => sharp(b).resize(SIDE, SIDE, { kernel: "lanczos3" }).png().toBuffer()), left: k * SIDE, top: 0 });
+  sheet.push({ input: await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${big}" height="${big}">${drawn.join("")}</svg>`)).resize(SIDE, SIDE, { kernel: "lanczos3" }).png().toBuffer(), left: k * SIDE, top: 0 });
 }
 const { data } = await sharp({ create: { width: SIDE * 3, height: SIDE, channels: 4, background: "#0000" } }).composite(sheet).raw().toBuffer({ resolveWithObject: true });
 for (let k = 0; k < 3; k++) {
@@ -125,14 +137,18 @@ for (let k = 0; k < 3; k++) {
   for (let y = 0; y < SIDE; y++) for (let x = k * SIDE; x < (k + 1) * SIDE; x++) { const i = (y * SIDE * 3 + x) * 4; if (data[i + 3] > 128) { sum += data[i] * 0.3 + data[i + 1] * 0.6 + data[i + 2] * 0.1; count++; } spots.push(i); }
   // The same middle brightness for all three, and what is under a gap is filled with it, so edges never turn dark.
   const mean = sum / count;
-  for (const i of spots) { const light = data[i + 3] > 40 ? clamp(((data[i] * 0.3 + data[i + 1] * 0.6 + data[i + 2] * 0.1) / mean) ** 1.7, 0.2, 1.95) * 128 : 128; data[i] = data[i + 1] = data[i + 2] = light; }
+  for (const i of spots) { const light = data[i + 3] > 40 ? clamp(((data[i] * 0.3 + data[i + 1] * 0.6 + data[i + 2] * 0.1) / mean) ** CONTRAST, 0.2, 1.95) * 128 : 128; data[i] = data[i + 1] = data[i + 2] = light; }
   console.log(`leaves ${k}: ${((count / SIDE / SIDE) * 100).toFixed(0)}% covered`);
 }
 const picture = await sharp(data, { raw: { width: SIDE * 3, height: SIDE, channels: 4 } }).webp({ quality: 60, alphaQuality: 70, effort: 6 }).toBuffer();
 if (process.env.LOOK) { writeFileSync(join(process.env.LOOK, "sheet.webp"), picture); await sharp(picture).flatten({ background: "#4a7a9a" }).png().toFile(join(process.env.LOOK, "sheet.png")); }
 
-const text = `// Made by site/scripts/art/trees.mjs from shapes and leaves of EZ-Tree. Never edit it by hand.
-// EZ-Tree is Copyright (c) 2024 Daniel Greenheck, under the MIT License: https://github.com/dgreenheck/ez-tree
+const notice = `/*! The shapes are grown with EZ-Tree, https://github.com/dgreenheck/ez-tree
+
+${readFileSync(join(assets, "LICENSE"), "utf8").trim()}
+*/`;
+const text = `// Made by site/scripts/art/trees.mjs from shapes of EZ-Tree. Never edit it by hand.
+${notice}
 /** \`cards\` counts cards of leaves, 16 bytes each. \`corners\` and \`index\` count the wood's. */
 export const SHAPES = ${JSON.stringify(list)} as const;
 export const LEAVES = "data:image/webp;base64,${picture.toString("base64")}";
