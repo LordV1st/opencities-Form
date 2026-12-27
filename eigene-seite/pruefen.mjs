@@ -313,17 +313,19 @@ if (what !== "quer") {
   expect(await page.evaluate(() => !document.querySelector("#info").hidden && /^Windrad /.test(document.querySelector("#info h2").textContent)), "A tap on the dot of a wind turbine does not open its card");
   await press("#wind");
   expect(await page.evaluate(() => !window.oelde.turbines().on && document.querySelector("#info").hidden), "The dots of the wind turbines stay after their button is off");
-  // The solar plants come last, because their modules wait for every roof.
-  await page.waitForFunction(() => !document.querySelector("#sun").hidden, null, { timeout: 120_000 });
-  // A card at the bottom may lie over the tools, because it has a button that closes it.
-  const { viewport } = SCREENS[what];
-  for (const [width, height] of { handy: [[390, 844], [360, 640], [320, 568]], quer: [[844, 390], [667, 375], [568, 320]] }[what] ?? [[viewport.width, viewport.height]]) {
-    await page.setViewportSize({ width, height });
-    await wait(300);
-    const covered = await page.evaluate(() => [...document.querySelectorAll("#find input, #tools button, #layers button")].filter((b) => b.getClientRects().length).filter((b) => { const r = b.getBoundingClientRect(); return [[0.1, 0.1], [0.9, 0.1], [0.5, 0.5], [0.1, 0.9], [0.9, 0.9]].some(([x, y]) => { const top = document.elementFromPoint(r.left + r.width * x, r.top + r.height * y); return !b.contains(top) && !top?.closest("#low"); }) || b.scrollWidth > b.clientWidth + 1; }).map((b) => b.id));
-    expect(!covered.length, `On ${width} × ${height}, something covers or cuts ${covered.join(", ")}`);
-  }
-  await page.setViewportSize(viewport);
+}
+// The solar plants come last, because their modules wait for every roof.
+await page.waitForFunction(() => !document.querySelector("#sun").hidden, null, { timeout: 120_000 });
+// A card at the bottom may lie over the tools, because it has a button that closes it.
+const { viewport } = SCREENS[what];
+for (const [width, height] of { handy: [[390, 844], [360, 640], [320, 568]], quer: [[844, 390], [667, 375], [568, 320]] }[what] ?? [[viewport.width, viewport.height]]) {
+  await page.setViewportSize({ width, height });
+  await wait(300);
+  const covered = await page.evaluate(() => [...document.querySelectorAll("#find input, #tools button, #layers button")].filter((b) => b.getClientRects().length).filter((b) => { const r = b.getBoundingClientRect(); return [[0.1, 0.1], [0.9, 0.1], [0.5, 0.5], [0.1, 0.9], [0.9, 0.9]].some(([x, y]) => { const top = document.elementFromPoint(r.left + r.width * x, r.top + r.height * y); return !b.contains(top) && !top?.closest("#low"); }) || b.scrollWidth > b.clientWidth + 1; }).map((b) => b.id));
+  expect(!covered.length, `On ${width} × ${height}, something covers or cuts ${covered.join(", ")}`);
+}
+await page.setViewportSize(viewport);
+if (what !== "quer") {
   await press("#sun");
   expect(/\d+ größere Anlagen/.test(await page.textContent("#plants p")), "The panel of the solar plants doesn't say how many there are");
   await press("#plant");
