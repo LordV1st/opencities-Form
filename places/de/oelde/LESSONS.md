@@ -47,4 +47,6 @@
 - **Keep the ground under a floor of its own.** The map stores heights in whole decimeters, two meters apart, so it comes up through anything laid on it by hand. `oelde-park-ground.mjs` lowers the corners around each floor just enough.
 - **Compare before the whole city is drawn.** A page with only the new model, seen from the photo's viewpoint and put above the photo, takes 20 seconds without a graphics card. The whole map takes some minutes.
 - **Paint broken stone softly.** Veins and cracks that look right on a flat picture look like marble on a block. Soft patches, a little grain and a third color for rust look like the real sandstone.
+- **Let the lawn rise to the paving.** With the ground lowered, paving ends in an upright edge of up to 25 cm, which looks dark from the street. `bank` in `oelde-park-kit.mjs` lays a strip of lawn up to it.
+- **Birches have the usual crowns here.** The `slender` shape has no leaves up close yet, so it looks like plain lumps beside the leafy trees.
 - **`oelde-park-kit.mjs` has parts for other places too:** fences, benches, bins, signs, logs, steel tubes, tall grass, paving and rough blocks.
