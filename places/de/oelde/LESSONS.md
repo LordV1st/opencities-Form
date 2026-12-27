@@ -38,3 +38,13 @@
 - **The end of a bridge is rarely square to the street.** Measured right at its corner, four bridges came out up to 17 m too short, so their walls were missing and the bank beside the track lay over the sidewalk. `spanOf` in `oelde-rails.mjs` now also measures farther in. Near a bridge the viewer's own banks stop, and the script draws the bank behind each wall.
 - **Look into the open doors.** A picture through the open door shows the closed ones behind it, and there a strip was missing that no test had noticed.
 - **The regional trains are in another file than the buses:** gtfs.de's `rv_free`, not `nv_free`.
+
+## The Bewegungspark
+
+- **Run two scripts in this order,** and again after `npm run new`: `oelde-park-ground.mjs` after `oelde-line-ground.mjs`, and then `oelde-park.mjs`. Both can run again, and `oelde-park.mjs parkour` draws only one part. Whoever changes the ground nearby runs the second one again, because its floors follow the ground.
+- **A photo without a position can still be placed.** Phones often strip the GPS data when a photo is shared. Eight to twelve corners that show both in the photo and in the 10 cm aerial photo are enough to work out where the camera stood, within about 30 cm. Heights can then be read from the photo.
+- **The state's ground model can be older than the place.** The one of 2024 leaves the pump track out. The surface model from the aerial photos (bDOM50) is as new as the photos, but it has the trees and stones in it, which have to come out first.
+- **Keep the ground under a floor of its own.** The map stores heights in whole decimeters, two meters apart, so it comes up through anything laid on it by hand. `oelde-park-ground.mjs` lowers the corners around each floor just enough.
+- **Compare before the whole city is drawn.** A page with only the new model, seen from the photo's viewpoint and put above the photo, takes 20 seconds without a graphics card. The whole map takes some minutes.
+- **Paint broken stone softly.** Veins and cracks that look right on a flat picture look like marble on a block. Soft patches, a little grain and a third color for rust look like the real sandstone.
+- **`oelde-park-kit.mjs` has parts for other places too:** fences, benches, bins, signs, logs, steel tubes, tall grass, paving and rough blocks.
