@@ -160,8 +160,14 @@ dd{margin:0}
 }
 @media (orientation:landscape) and (max-height:520px) and (min-width:560px){
   #crops ul{max-height:calc(100dvh - 300px)}
-  #plugs{width:min(400px,calc(100% - 20px))}
+  #plugs{width:min(400px,calc(100% - 20px));padding:8px 14px 10px}
+  #plugs h2{margin-bottom:4px}
+  #plugs p{margin-top:0}
   #plugs .credit{display:none}
+  #plugs ul{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:4px}
+  #plugs li{flex-wrap:wrap;gap:0 6px;font-size:13.5px}
+  #plugs li small{order:1;flex:1}
+  #plugs li span{order:2;flex:1 0 100%}
   #bar{width:calc(226px + env(safe-area-inset-left));padding-top:12px;padding-left:env(safe-area-inset-left)}
   #bar h1{font-size:20px}
   .lead,#sights small{display:none}
@@ -170,9 +176,9 @@ dd{margin:0}
   #find{width:min(300px,calc(100% - 160px))}
 }
 /* The smallest phones held sideways have no room beside the tools. */
-@media (orientation:landscape) and (max-height:520px) and (max-width:640px){#layers{top:184px;right:10px}}
+@media (orientation:landscape) and (max-height:520px) and (max-width:640px){#layers{top:184px;right:10px}#plugs h2{display:none}#plugs p{margin-right:40px}}
 /* A small phone held upright: the buttons still end above the cards. */
-@media (orientation:portrait) and (max-height:620px){#tools{gap:5px}#tools button{height:44px!important}#tools svg{width:20px;height:20px}}
+@media (orientation:portrait) and (max-height:620px){#plugs .credit{display:none}#plugs{padding:8px 12px}#plugs h2{margin-bottom:0}#plugs p,#plugs ul{margin-top:3px}#tools{gap:5px}#tools button{height:44px!important}#tools svg{width:20px;height:20px}}
 /* The help shows only what this device has. */
 @media not all and (any-pointer:coarse){.touch{display:none}}
 @media not all and (any-hover:hover){.mouse{display:none}}

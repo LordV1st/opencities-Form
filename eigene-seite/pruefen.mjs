@@ -4,6 +4,7 @@
 //   node eigene-seite/pruefen.mjs quer      a phone held sideways
 //   node eigene-seite/pruefen.mjs computer
 //   node eigene-seite/pruefen.mjs standort  a phone that says where it is and which way it points
+//   node eigene-seite/pruefen.mjs laden     a phone that asks which charging stations are free, with answers that stay the same
 //   node eigene-seite/pruefen.mjs baeume [folder]   only takes the same pictures of trees every time and counts what is drawn, to
 //                                           compare two versions. The folder is a finished page, if not the newest one
 //   node eigene-seite/pruefen.mjs zoom [folder]     only takes 40 pictures on the way closer to the park, to see whether trees jump.
@@ -14,7 +15,7 @@
 //   node eigene-seite/pruefen.mjs blick 51.8279,8.1458,0,260,0.9,5 kreisel    one view, as in a shared link, with a name for the picture
 //   node eigene-seite/pruefen.mjs blick 51.8279,8.1458,0,260,0.9,5 kreisel ohne    the same without the painted streets. With "fuss", someone walks there, with "nacht" it is dark, and "13:10" holds the clock there, for a picture with buses
 // Pictures land in .cache/eigene-seite/bilder, twice as sharp with SCHARF=2. Without a graphics card, each run takes some minutes.
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,8 +24,8 @@ import { serve } from "./zeigen.mjs";
 
 const { chromium } = (() => { const need = createRequire(import.meta.url); try { return need("playwright"); } catch { return need("playwright-core"); } })();
 const root = join(dirname(fileURLToPath(import.meta.url)), ".."), pictures = join(root, ".cache/eigene-seite/bilder"), what = process.argv[2] ?? "handy";
-const PORTS = { standort: 4110, zoom: 4515 + (process.pid % 200), handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, tempo: 4314, baeume: 4115 + (process.pid % 200), blick: 4800 + (process.pid % 700) }, port = PORTS[what], home = `http://localhost:${port}`;
-const SCREENS = { standort: { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }, zoom: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, handy: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } }, tempo: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }, blick: { viewport: { width: 1200, height: 750 } } };
+const PORTS = { standort: 4110, laden: 4109, zoom: 4515 + (process.pid % 200), handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, tempo: 4314, baeume: 4115 + (process.pid % 200), blick: 4800 + (process.pid % 700) }, port = PORTS[what], home = `http://localhost:${port}`;
+const SCREENS = { standort: { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }, laden: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, zoom: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, handy: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } }, tempo: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }, blick: { viewport: { width: 1200, height: 750 } } };
 mkdirSync(pictures, { recursive: true });
 const server = await serve(join(root, ".cache/eigene-seite", what === "tempo" ? "vergleich" : ["baeume", "zoom"].includes(what) && process.argv[3] ? process.argv[3] : "oelde"), port), wrong = [];
 const browser = await chromium.launch({ ...(process.env.CHANNEL && { channel: process.env.CHANNEL }), args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
@@ -232,6 +233,64 @@ if (what === "standort") {
   process.exit(wrong.length ? 1 : 0);
 }
 
+if (what === "laden") {
+  // Everything is free, apart from the town hall, where all is taken, and Miele, which says nothing.
+  const { stations } = JSON.parse(readFileSync(join(root, "places/de/oelde/charging.json"), "utf8")), now = Date.now(), asked = [];
+  let answer = { at: now, now, next: 1, keep: 600, failed: false, data: Object.fromEntries(stations.filter((s) => s.id !== "miele").flatMap((s) => s.posts.flatMap((p) => p.points).filter((p) => p.live).map((p) => [p.live, { said: s.id === "rathaus" ? "busy" : "free", at: now - 60_000 }]))) };
+  await page.route("**/live/*", (r) => { asked.push(new URL(r.request().url()).pathname); return r.fulfill({ json: answer }); });
+  const card = () => page.innerText("#info"), hidden = (id) => page.evaluate((s) => document.querySelector(s).hidden, id), until = (text, test, arg) => page.waitForFunction(test, arg, { timeout: 30_000 }).catch(() => wrong.push(text));
+  await page.goto(`${home}/#blick=51.8262,8.1420,20,1500,0.55,10`);
+  await page.waitForFunction(() => window.oelde && !document.querySelector("#charge").hidden, null, { timeout: 240_000 });
+  await wait(3000);
+  expect(!asked.length, "The page asks for live data before anyone wants to see it");
+  await press("#charge");
+  await until("The panel of the charging stations never says how many are free", () => document.querySelectorAll("#plugs li").length === 3);
+  await wait(3000);
+  await shot("tafel");
+  expect(asked.every((a) => a === "/live/laden"), `The page asks for ${asked.join(", ")}`);
+  const [free, busy, silent] = await page.evaluate(() => [...document.querySelectorAll("#plugs li small")].map((s) => Number(s.textContent)));
+  expect(free > 20 && busy === 1 && silent > 0 && free + busy + silent === stations.length, `The panel counts ${free}, ${busy} and ${silent} of ${stations.length} stations`);
+  // The panel keeps clear of the search, on phones of every size.
+  for (const [width, height] of [[390, 844], [320, 568], [844, 390], [568, 320]]) {
+    await page.setViewportSize({ width, height });
+    await wait(400);
+    const [bottom, top] = await page.evaluate(() => [document.querySelector("#find").getBoundingClientRect().bottom, document.querySelector("#plugs").getBoundingClientRect().top]);
+    expect(top >= bottom, `On ${width} × ${height}, the panel of the charging stations lies ${Math.round(bottom - top)} pixels under the search`);
+    await page.screenshot({ path: join(pictures, `laden-tafel-${width}.png`), timeout: 120_000 });
+  }
+  await page.setViewportSize(SCREENS.laden.viewport);
+  await press("#free");
+  await wait(9000);
+  await shot("frei");
+  expect(/^Ladesäule /.test(await card()) && /\bfrei\b/.test(await card()) && /Meldung/.test(await card()), `The next free station shows ${await card()}`);
+  await page.fill("#q", "Ladestation Rathaus");
+  await page.waitForSelector("#hits li");
+  await page.press("#q", "Enter");
+  await wait(9000);
+  await shot("rathaus");
+  expect(/^Ladesäule Rathaus/.test(await card()) && /belegt/.test(await card()), `The charging station at the town hall shows ${await card()}`);
+  // Someone taps the post itself, after closing its card.
+  await press("#info button");
+  await wait(1000);
+  expect(await hidden("#info"), "The card of a charging station comes back after someone closed it");
+  await page.evaluate(() => { const { left, top, width, height } = document.querySelector("canvas").getBoundingClientRect(); for (let y = 0.3; y < 0.75 && document.querySelector("#info").hidden; y += 0.02) window.oelde.tap(0, 1 - 2 * y); return [left, top, width, height]; });
+  await wait(1000);
+  expect(/^Ladesäule Rathaus/.test(await card()), "A tap on a charging station doesn't open its card");
+  // When nobody answers, nothing old stays on the map.
+  answer = { at: 0, now, next: 1, keep: 600, failed: true, data: null };
+  await until("Without an answer, the card doesn't say so", () => /keine aktuellen Daten/.test(document.querySelector("#info").innerText) && !/belegt/.test(document.querySelector("#info").innerText));
+  await shot("ohne-daten");
+  await press("#wind");
+  await wait(1500);
+  const many = asked.length;
+  expect(await page.evaluate(() => { const c = window.oelde.charging(); return !c.on && !c.chosen && document.querySelector("#info").hidden && !document.querySelector("#mills").hidden; }), "The charging stations stay when the wind turbines take their place");
+  await wait(7000);
+  expect(asked.length === many, "The page goes on asking for live data that nobody sees");
+  await browser.close();
+  console.log(wrong.length ? `\n${[...new Set(wrong)].join("\n")}` : "\nNothing wrong.");
+  process.exit(wrong.length ? 1 : 0);
+}
+
 // The other pages, and nothing wider than the screen.
 for (const path of ["impressum", "datenschutz", "quellen", "gibt-es-nicht"]) {
   await page.goto(`${home}/${path}`);
@@ -411,6 +470,14 @@ if (what !== "quer") {
   if (what === "handy") {
     await page.waitForFunction(() => document.querySelectorAll("#road li button").length === 2, null, { timeout: 60_000 }).catch(() => wrong.push("The made-up messages on the A2 aren't in its panel"));
     await shot("a2");
+    for (const [width, height] of [[320, 568], [844, 390], [568, 320]]) {
+      await page.setViewportSize({ width, height });
+      await wait(400);
+      const [bottom, top, right] = await page.evaluate(() => { const panel = document.querySelector("#road").getBoundingClientRect(); return [document.querySelector("#find").getBoundingClientRect().bottom, panel.top, panel.right]; });
+      expect(top >= bottom && right <= width, `On ${width} × ${height}, the panel of the A2 lies ${Math.round(bottom - top)} pixels under the search`);
+      await page.screenshot({ path: join(pictures, `handy-a2-${width}.png`), timeout: 120_000 });
+    }
+    await page.setViewportSize(viewport);
     await press("#road li button");
     await wait(8000);
     await shot("a2-stau");

@@ -510,6 +510,24 @@ What we learned:
 - **What is estimated:** the tilt, the posts, rails, clamps and stones, the distance of tents, the grass, and the look by age. Until about 2012 modules are blue, with cells of many crystals and silver frames. Until about 2018 they are dark, with clipped corners between the cells. Newer ones are black with half cells, and have silver frames only where they stand on tables or tents, as the photo shows.
 - **Streamed places aren't ready for this.** The panels wait for the whole map. A streamed place would need them in its squares.
 
+## Charging stations
+
+`npm run charging` writes `charging.json` from two things: Germany's register of charging stations, the [Ladesäulenregister](https://www.bundesnetzagentur.de/DE/Fachthemen/ElektrizitaetundGas/E-Mobilitaet/start.html), and `charging-spots.json`, which is made by hand and says where each post stands and which way it looks. `places/de/oelde` is the example, with 30 stations and 76 charging points. `city.charging({ on: true })` puts a dot over each station, and `city.charging({ states })` tells the map which points are free. The viewer never asks anyone for that. The page does, as `eigene-seite/live/laden.js` shows.
+
+What we learned:
+
+- **The register often gives the spot of the address, not of the post.** Look at the state's aerial photo for every station. Green parking spots help. `guess` marks a post that nobody could see, and the site says so.
+- **Its operators can be private people.** Leave out every station whose operator isn't a company, a town or a utility. The command counts those that are missing in your file without printing a name.
+- **A charging point has one number everywhere, written in different ways.** DE\*WLN\*EP001745 and DEWLNEP001745 are the same one. `register` in `charging-spots.json` is the number of the device and the place of the point in its row, and `live` the number that the networks use.
+- **Some stations are only in one of the two sources,** so a point may have only a `register` or only a `live`.
+- **A report is only as good as it is new.** Many posts report only when something changes, so a report from yesterday can still be true. Show its age beside it. When a whole feed is silent for an hour, or a point for 30 days, treat it as unknown.
+- **Never let the color alone say it.** Free has a flash, taken a bar, and unknown nothing.
+- **The live service turns away questions for 500 entries or more** when they come more often than about once a minute. Ask for fewer, and ask one question after the other.
+- **Look at each station from the page's own angle.** A tree in front of it hides it. `view` in `charging-spots.json` is the compass direction to look from instead.
+- **`knoll` in the view helps to look at small things.** The height of the view is an average over the hills around, so `lift` alone looks above or below a post.
+- **Posts outside the map wait in `charging-spots.json`.** The command leaves them out, and takes them in when `reach` grows.
+- **What is estimated:** the look. A few typical posts stand for all of them, chosen by their power and number of points.
+
 ## Where someone is, on a phone
 
 `here()` marks the spot of the person with the phone. With `follow`, the view stays there and turns, so up is where they look. The page reads the device and hands it over, because only a page can ask for permission.
