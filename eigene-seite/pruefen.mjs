@@ -211,12 +211,13 @@ if (what !== "quer") {
   // From far away the dot is what people tap.
   await page.evaluate(() => { const [t] = window.oelde.turbines().all; window.oelde.select(null); window.oelde.setCamera({ at: t.at, facing: 38, distance: 1500, rise: 0.4, lift: t.tip + 12 }); });
   await wait(3000);
-  const { width: across, height: down } = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }));
   expect(await page.evaluate(() => document.querySelector("#info").hidden), "The card of a wind turbine stays after someone let go of it");
-  if (what === "computer") await page.mouse.click(across / 2, down / 2); else await page.touchscreen.tap(across / 2, down / 2);
+  // The view aims a little below the middle of the map.
+  const spot = await page.evaluate(() => { const { left, top, width, height } = document.querySelector("canvas").getBoundingClientRect(); return [left + width / 2, top + height * 0.6]; });
+  if (what === "computer") await page.mouse.click(...spot); else await page.touchscreen.tap(...spot);
   await wait(1500);
   await shot("windpunkt");
-  expect(/^Windrad /.test(await page.textContent("#info h2")) && await page.evaluate(() => !document.querySelector("#info").hidden), "A tap on the dot of a wind turbine does not open its card");
+  expect(await page.evaluate(() => !document.querySelector("#info").hidden && /^Windrad /.test(document.querySelector("#info h2").textContent)), "A tap on the dot of a wind turbine does not open its card");
   await press("#wind");
   expect(await page.evaluate(() => !window.oelde.turbines().on && document.querySelector("#info").hidden), "The dots of the wind turbines stay after their button is off");
   // The solar plants come last, because their modules wait for every roof.
