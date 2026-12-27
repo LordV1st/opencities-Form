@@ -1,6 +1,7 @@
 // Ground heights and aerial photos from free public services.
 import { writeFileSync } from "node:fs";
 import sharp from "sharp";
+import { between } from "../engine/heights.ts";
 import { bareGround, levelWater } from "./bare.mjs";
 import { BAVARIA_PHOTO } from "./bavaria.mjs";
 import { SAO_PAULO_PHOTO } from "./cbers.mjs";
@@ -62,14 +63,13 @@ export async function tiled([lat0, lon0], half, across, z = 13) {
 export const worldHeights = (center, half, across, { us = false } = {}) => (us ? surveyed : tiled)(center, half, across);
 
 /** Heights as whole decimeters above `low`, each written as the change from the one before it. */
-export function stepsOf(up, low) {
-  let before = 0;
-  return Array.from(up, (v) => { const d = Math.round((v - low) * 10), s = d - before; before = d; return s; });
-}
+export const stepsOf = (up, low) => changesOf(tenths(up, low));
+const tenths = (up, low) => Array.from(up, (v) => Math.round((v - low) * 10)), changesOf = (list) => list.map((v, k) => v - (k ? list[k - 1] : 0));
 
 /** The most heights along one side of the grid. A wide map spaces them further apart, because twice as wide would take four times the memory. */
 const ALONG = 841;
-export const stepFor = (half, step) => Math.max(step, Math.ceil((2 * half) / (ALONG - 1)));
+/** A square of which only a part is drawn (`draws`) keeps its step, because the rest of it is smooth and takes little room. */
+export const stepFor = (half, step, draws = null) => (draws ? step : Math.max(step, Math.ceil((2 * half) / (ALONG - 1))));
 
 /** How far around a summit the ground is raised with it, and the largest difference that is still blur and not a mistake on the map, in meters. */
 const SHOULDER = 600, BLUR = 150;
@@ -88,8 +88,14 @@ export function raisePeaks(up, across, half, [lat0, lon0], peaks) {
   return Array.from(up, (v, k) => v + rise[k]);
 }
 
-/** Real ground heights on a square grid. `known` gives the bare ground where a city publishes it: null over water, and undefined where the world's heights should stay. It is also told the world's height, to blend the two. Flat places return null, which draws sharper streets, with the heights in `flat`, so the map can still say how high it is. `keep` keeps low hills, such as Mumbai's island; `forceFlat` levels a wide coastal plain whose coarse heights would blur the streets. With `survey`, the US survey is asked first. `peaks` are summits with a recorded height, for the world's heights only, unless `raise` is on. `level` says that the lowest ground is one even level, which is then drawn as sharply as a flat map. `settle` puts a few surveyed levels into the grid. */
-export async function hillsFor(center, half, step = 32, { survey = false, keep = false, forceFlat = false, known = null, tall = null, lakes = [], peaks = [], raise = false, level = false, settle = null, say = () => {} } = {}) {
+/** Keeps only every fourth height where a place draws nothing but the ground, and goes straight from one to the next. Seen from far away it looks the same, and the viewer loads only the kept ones (`packHeights`). `up` are whole numbers, as they are written. */
+export function smoothOutside(up, across, half, on) {
+  const cell = (2 * half) / (across - 1);
+  return up.map((v, k) => { const i = k % across, j = Math.floor(k / across); return on([i * cell - half, half - j * cell]) ? v : between(up, across, i, j); });
+}
+
+/** Real ground heights on a square grid. `known` gives the bare ground where a city publishes it: null over water, and undefined where the world's heights should stay. It is also told the world's height, to blend the two. Flat places return null, which draws sharper streets, with the heights in `flat`, so the map can still say how high it is. `keep` keeps low hills, such as Mumbai's island; `forceFlat` levels a wide coastal plain whose coarse heights would blur the streets. With `survey`, the US survey is asked first. `peaks` are summits with a recorded height, for the world's heights only, unless `raise` is on. `level` says that the lowest ground is one even level, which is then drawn as sharply as a flat map. `settle` puts a few surveyed levels into the grid. `draws` says which part of the square is drawn (`drawnIn`), and only that part keeps every height. `zero` is the elevation that counts as 0, instead of the lowest ground. */
+export async function hillsFor(center, half, step = 32, { draws = null, zero, survey = false, keep = false, forceFlat = false, known = null, tall = null, lakes = [], peaks = [], raise = false, level = false, settle = null, say = () => {} } = {}) {
   const across = Math.round((2 * half) / step) + 1;
   let up = survey ? await surveyed(center, half, across).catch((e) => (say(`The US survey's ground heights couldn't be read, so coarser ones are used: ${e.message}`), null)) : null;
   const sharpest = Boolean(up);
@@ -101,9 +107,9 @@ export async function hillsFor(center, half, step = 32, { survey = false, keep =
   if (peaks.length && !sharpest && (!known || raise)) up = raisePeaks(up, across, half, center, peaks);
   if (settle) up = settle(up, across, half, center);
   up = Array.from(up, (v) => Math.max(v, -5));
-  const sorted = [...up].sort((a, b) => a - b), low = sorted[0], relief = sorted[Math.floor(up.length * 0.98)] - sorted[Math.floor(up.length * 0.02)];
+  const sorted = [...up].sort((a, b) => a - b), low = zero ?? sorted[0], relief = sorted[Math.floor(up.length * 0.98)] - sorted[Math.floor(up.length * 0.02)];
   if (forceFlat || (relief < 25 && !keep)) return { hills: null, relief, flat: { up, half, across } };
-  return { relief, survey: sharpest, hills: { half, across, low: Math.round(low * 10) / 10, ...(level && { level }), steps: stepsOf(up, low) } };
+  return { relief, survey: sharpest, hills: { half, across, low: Math.round(low * 10) / 10, ...(level && { level }), steps: draws ? changesOf(smoothOutside(tenths(up, low), across, half, draws.on)) : stepsOf(up, low) } };
 }
 
 /** Sinks the coarse country around a map wherever the coastline says there is sea, because those heights blur the shore. `onLand` takes half meters, and gives null where it can't tell. */
@@ -144,7 +150,7 @@ export function toneOf(small, n) {
 }
 
 /** One day's pictures from the Sentinel-2 satellites, as kept by Microsoft's Planetary Computer: a layer for each of the satellite's own tiles. The curve keeps detail in both sunlit snow and dark rock, which the ready-made color picture burns out. */
-const satellite = (items, { range = "1000,12500", gamma = 1.9, bands = ["B04", "B03", "B02"] } = {}) => (box, size) => items.map((item) => `https://planetarycomputer.microsoft.com/api/data/v1/item/bbox/${box.map((v) => v.toFixed(6)).join(",")}/${size}x${size}.png?${new URLSearchParams([["collection", "sentinel-2-l2a"], ["item", item], ...bands.map((b) => ["assets", b]), ["rescale", range], ["nodata", "0"], ["resampling", "bilinear"], ["color_formula", `Gamma RGB ${gamma}`]])}`);
+export const satellite = (items, { range = "1000,12500", gamma = 1.9, bands = ["B04", "B03", "B02"] } = {}) => (box, size) => items.map((item) => `https://planetarycomputer.microsoft.com/api/data/v1/item/bbox/${box.map((v) => v.toFixed(6)).join(",")}/${size}x${size}.png?${new URLSearchParams([["collection", "sentinel-2-l2a"], ["item", item], ...bands.map((b) => ["assets", b]), ["rescale", range], ["nodata", "0"], ["resampling", "bilinear"], ["color_formula", `Gamma RGB ${gamma}`]])}`);
 
 /** Where open aerial photos come from, by country. `box` is for a photo of one city only, `[south, west, north, east]`, `area` is the same for photos that need no filling or brightening, `leaves` is for photos that show treetops, by infrared light or by sharp ones taken in summer, and `snowy` keeps the photo's own light, because evening it out turns snow gray and its shade yellow. Each answers with the address of one square photo between two corners, [west, south, east, north], or with several to lay over each other. With `read` it makes the photo itself instead, also of the country past the map's edge. */
 export const PHOTOS = {

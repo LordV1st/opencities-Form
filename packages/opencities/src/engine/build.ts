@@ -299,7 +299,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     scene.add(mesh);
     return mesh.material;
   };
-  const coastal = !data.inland && data.land.length > 0, faded = look.fades && data.beyond ? data.beyond.half.toFixed(1) : undefined;
+  const coastal = !data.inland && data.land.length > 0, faded = data.beyond && (look.fades || data.beyond.plain) ? data.beyond.half.toFixed(1) : undefined;
   flat(new THREE.PlaneGeometry(120_000, 120_000).rotateX(-Math.PI / 2), coastal ? LIGHT.water : (data.inland && look.wild) || look.ground, 0, coastal ? 1 : 0, 0, faded);
   const shore = coastal ? flat(flatGeometry(data.land.map(pairs)), look.ground, 1) : null;
   await rest();
@@ -315,7 +315,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     paint.push(...await shores(data.sand), await layer(wet ? [] : data.water, LIGHT.water), await layer(data.islands, look.green), ...await shores(sandOnIslands(data.sand, data.islands)), await layer(data.piers, look.ground), { geometry: roadGeometry(data.roads), color: look.road, over: true }, await layer(data.stadiums.map(([, ...r]) => r), "#5f8746", true));
     // The layers and the ground each take a while on a phone, so the page gets a moment between them.
     await rest();
-    hills = buildHills(data.hills, paint, { ...sun, ...extra.uniforms, uRoadColor: { value: new THREE.Color(look.road) } }, Boolean(data.beyond), Boolean(look.country), extras.stream, look.rock, detail.small);
+    hills = buildHills(data.hills, paint, { ...sun, ...extra.uniforms, uRoadColor: { value: new THREE.Color(look.road) } }, Boolean(data.beyond && !data.beyond.plain), Boolean(look.country), extras.stream, look.rock, detail.small, Boolean(extras.box));
     scene.add(hills.mesh);
     if (wet) {
       const { material } = hills;
@@ -341,8 +341,10 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
   }
   await rest();
 
-  const past = data.beyond && data.hills ? buildBeyond(data.beyond, data.hills, ground, look.wild ?? look.green, sun, coastal, faded) : null;
-  if (past) scene.add(past.mesh);
+  // Mountains are the point of a park, so they come with it. The haze hides the fields around a city until people zoom out, so those wait.
+  let past: ReturnType<typeof buildBeyond> | null = null, later: (() => void) | null = null;
+  const surround = () => { if (data.beyond && data.hills) scene.add((past = buildBeyond(data.beyond, data.hills, ground, look.wild ?? look.green, sun, coastal, faded)).mesh); };
+  if (!data.beyond?.plain) surround();
   if (data.falls?.length) scene.add(buildFalls(data.falls, ground, sun, time, scale));
 
   const colors = (list: string[]) => ({ value: list.map((c) => new THREE.Color(c)) });
@@ -571,7 +573,8 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
       hills?.draw(renderer, detail.small);
       await rest();
       detail.load(renderer, done, rest);
-      if (!data.beyond?.bare) past?.load(`${extras.base}/beyond${detail.small ? "-small" : ""}.webp`, done);
+      const photo = () => { if (!data.beyond?.bare) past?.load(`${extras.base}/beyond${detail.small ? "-small" : ""}.webp`, done); };
+      if (data.beyond?.plain) later = () => { surround(); photo(); }; else photo();
     },
     /** Leaves out the buildings that the haze hides anyway, which a headset has no time for. Without an eye, all of them are drawn again. */
     clip(eye: THREE.Vector3 | null, far = Infinity) {
@@ -597,6 +600,11 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
       }
       traffic.follow(eye, target, distance, worn > 0);
       rails?.follow(distance, eye);
+      if (data.beyond?.plain) {
+        const near = uFar.value * 1.25 > data.hills!.half - Math.max(Math.abs(eye.x), Math.abs(eye.z));
+        if (near) { later?.(); later = null; }
+        if (past) past.mesh.visible = near;
+      }
     },
     terrainStatus: () => hills?.status() ?? null,
     /** Adds the tracks and trains of a place that has them. They come after the first view, in a file of their own. */

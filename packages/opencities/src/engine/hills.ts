@@ -13,7 +13,7 @@ import { PATCH_CELLS, terrainChunks, terrainGrid, terrainPatches } from "./terra
 /** Real ground heights on a square grid, in decimeters above the sea. Each number is the change from the one before it, row by row from the north, which keeps the file small. */
 export type Hills = { /** The elevation that counts as 0, where it isn't the sea. */ low?: number; /** The lowest ground is one even level, so it is drawn as sharply as a flat map, and only what rises above it is painted on the slopes. */ level?: boolean; half: number; across: number; steps: number[]; /** Finer ground in some of the squares. */ fine?: Fine; /** Finer heights for the whole map, from relief.json. They hold those of `fine` too. */ relief?: Relief; /** Roads that run through a hill. */ tunnels?: Tunnel[]; /** Squares and stairs below the street. */ pits?: Pit[] };
 /** Coarse heights around the hills, which leave a hole for them: `ring` is how many squares wide it is on each side. */
-export type Beyond = Hills & { ring: number; /** It has no photo of its own. */ bare?: boolean };
+export type Beyond = Hills & { ring: number; /** It has no photo of its own. */ bare?: boolean; /** Fields and woods around a city, not mountains, so the map itself keeps the look of a city's ground. */ plain?: boolean };
 /** A raised road, or a bridge cable when it is under 2 meters wide: width, then east, north and up for each point, in half meters. */
 export type Deck = [width: number, ...line: number[]];
 /** The ground's height in meters at a place in the scene. */

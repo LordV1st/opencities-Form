@@ -2,7 +2,7 @@ import { number } from "../bau.js";
 import { squaresOf, TIMES, titleOf, UNKNOWN } from "../alter.js";
 
 let squares = null, /** The one time that is on the map, or null for all of them. */ era = null, /** The season of the fields before. */ grew = null, on = false;
-// `bauen.mjs` puts the map's center and reach into KARTE.
+// `bauen.mjs` puts the map's center and what it draws into KARTE.
 const wanted = () => (squares ??= import("../../baualter.json").then(({ default: file }) => squaresOf(file, KARTE), (error) => { squares = null; throw error; }));
 const lay = async (city) => {
   const all = await wanted();

@@ -11,10 +11,12 @@ import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import sharp from "sharp";
+import { drawnIn } from "../packages/opencities/src/builder/drawn.mjs";
 import { discreet, isHome, streetsOf } from "./haeuser.mjs";
-import { added, closed, correct, moved, renamed } from "./korrigieren.mjs";
+import { added, correct, moved, renamed } from "./korrigieren.mjs";
 import { SOURCES } from "./live/quellen.js";
 import { madeFrom, photographersOf, REBUILT, tappable } from "./nachgebaut.mjs";
+import { inWords } from "./seite/bau.js";
 
 const here = dirname(fileURLToPath(import.meta.url)), root = join(here, ".."), made = join(root, ".cache/eigene-seite"), out = join(made, "oelde"), final = process.argv.includes("--fertig");
 /** What this page does without, by the names in live/quellen.js. */
@@ -42,7 +44,7 @@ for (const name of ["edits.json", "edits-light.json"]) { const { businesses, ...
 for (const [name, list] of [["turbines.json", "turbines"], ["solar.json", "plants"]]) { const { moved, ...file } = json(join(from, name)); writeFileSync(join(to, name), JSON.stringify({ ...file, [list]: file[list].map((p, i) => ({ ...p, id: String(i + 1) })) })); }
 // Shops that closed lose their sign, others get their new name, and a house that people moved out of loses its name, until the map says so too.
 const street = json(join(from, "street.json")), facts = json(join(from, "facts.json"));
-for (const c of [...closed, ...renamed]) if (street.shops.find((s) => s.id === c.id)?.name !== c.name) console.log(`The map no longer has ${c.name} (${c.id}). Take it out of korrekturen.json.`);
+for (const r of renamed) if (facts[r.id]) facts[r.id].name = r.now;
 for (const m of moved) if (facts[m.building]?.name === m.name) delete facts[m.building].name; else console.log(`The map no longer has ${m.name} (${m.building}). Take it out of korrekturen.json.`);
 writeFileSync(join(to, "street.json"), JSON.stringify({ ...street, shops: correct(street.shops) }));
 // Houses that the map doesn't have yet get a name, and a tap on them opens it.
@@ -73,7 +75,7 @@ for (const a of added) names[a.model] = [a.address, null, a.made];
 // The viewer and the page, in files that are named after what is in them.
 const { metafile } = await build({
   entryPoints: { karte: join(here, "seite/karte.js") }, bundle: true, splitting: true, minify: true, format: "esm", target: "es2022", metafile: true, logLevel: "warning",
-  define: { KARTE: JSON.stringify({ id: place.id, center: place.center, reach: place.reach }), AUSBLICK: String(process.argv.includes("--ausblick")), OHNE: JSON.stringify(without) },
+  define: { KARTE: JSON.stringify({ id: place.id, center: place.center, box: drawnIn(source, place)?.box ?? [-place.reach, -place.reach, place.reach, place.reach] }), AUSBLICK: String(process.argv.includes("--ausblick")), OHNE: JSON.stringify(without) },
   outdir: out, entryNames: "app/[name]-[hash]", chunkNames: "app/[name]-[hash]", absWorkingDir: root,
   plugins: [{ name: "oelde", setup(b) { b.onResolve({ filter: /^oelde:namen$/ }, (a) => ({ path: a.path, namespace: "oelde" })); b.onLoad({ filter: /.*/, namespace: "oelde" }, () => ({ contents: JSON.stringify(names), loader: "json" })); } }],
 });
@@ -101,8 +103,8 @@ const LAW = { privat: "Angaben nach § 18 Abs. 1 Medienstaatsvertrag (MStV)", ve
 // Who stores the letters to the operator belongs in the privacy notice. An address elsewhere needs its own sentence in "postfach".
 const MAILBOX = /@(outlook|hotmail|live|msn)\.\w+$/i.test(who.email) ? `Unser Postfach liegt bei Microsoft (Outlook.com). Anbieter für Europa ist die Microsoft Ireland Operations Limited, One Microsoft Place, South County Business Park, Leopardstown, Dublin 18, Irland. Nachrichten können dabei auch in den USA verarbeitet werden. Die Microsoft Corporation nimmt am EU-US Data Privacy Framework teil (Art. 45 DSGVO). Mehr dazu steht in der <a href="https://www.microsoft.com/de-de/privacy/privacystatement" rel="noopener">Datenschutzerklärung von Microsoft</a>.` : need("postfach", "Bei welchem Anbieter das E-Mail-Postfach liegt");
 const day = new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${json(join(from, "buses.json")).day}T12:00:00Z`));
-const asked = new Intl.DateTimeFormat("de-DE", { dateStyle: "long", timeZone: "UTC" }).format(new Date(`${json(join(from, "turbines.json")).read}T12:00:00Z`));
-const solar = json(join(from, "solar.json")), things = json(join(from, "street-things.json")), dated = (d) => new Intl.DateTimeFormat("de-DE", { dateStyle: "long", timeZone: "UTC" }).format(new Date(`${d}T12:00:00Z`));
+const asked = inWords(json(join(from, "turbines.json")).read);
+const solar = json(join(from, "solar.json")), things = json(join(from, "street-things.json"));
 // The year of the state's count, and the years of the reports for the town.
 const roads = json(join(from, "traffic.json")).counts.filter((c) => !c.guess), years = roads.filter((c) => c.url).map((c) => c.year), counted = { year: Math.max(...roads.filter((c) => !c.url).map((c) => c.year)), town: `${Math.min(...years)} bis ${Math.max(...years)}` };
 const charging = json(join(from, "charging.json"));
@@ -119,17 +121,18 @@ const USED = {
   "3D-Mesh": ["Geobasis NRW, 3D-Mesh, Flüge im Mai und Juni 2024", "Farben der Hauswände, Boden der Innenstadt sowie Formen und Höhen der Schulen, nachbearbeitet"],
   "bDOM50": ["Geobasis NRW, bildbasiertes Oberflächenmodell (bDOM50), Flug im März 2026", "Formen und Höhen im Bewegungspark, ergänzt nach dem Luftbild und eigenen Fotos"],
   "Orthophotos": ["Geobasis NRW, Digitale Orthophotos, Flug im März 2026", "Luftbild am Boden, zugeschnitten und nachbearbeitet, und Linien auf Straßen und Parkplätzen. Daraus ist auch abgelesen, wo Solarmodule liegen, wie hoch viele Laternen sind und wo Autos parken"],
+  "Copernicus Sentinel": ["Enthält veränderte Copernicus-Sentinel-Daten 2026", "Satellitenbild vom Umland außerhalb der Karte, Aufnahme vom 9. März 2026"],
   "ALKIS": ["Geobasis NRW, Liegenschaftskataster (ALKIS)", "Wege im Luftbild und Ränder der Straßen"],
   "Teilschläge": [`Landwirtschaftskammer Nordrhein-Westfalen, Teilschläge ${json(join(from, "fields.json")).year}`, "Felder und ihre gemeldeten Früchte, Umrisse vereinfacht. Richtung der Reihen teils aus dem Luftbild abgelesen. Farben, Wuchshöhen und einzelne Pflanzen sind typische Annahmen"],
   "Marktstammdatenregister": [`Bundesnetzagentur, Marktstammdatenregister, Stand ${asked}`, "Windräder mit Standort, Höhe, Rotor und Leistung. Fünf falsche Standorte sind nach OpenStreetMap berichtigt, Farben und Drehzahl sind Annahmen. Solaranlagen mit Leistung, Zahl der Module und Beginn, ihre Lage ist nach dem Luftbild berichtigt"],
   "Straßenverkehrszählung": [`Landesbetrieb Straßenbau Nordrhein-Westfalen (Straßen.NRW), Straßenverkehrszählung ${counted.year}`, "Wie viele Fahrzeuge auf den Hauptstraßen und der Autobahn fahren, auf die Straßen der Karte übertragen. Die Zahlen einzelner Stadtstraßen stehen in Verkehrs- und Lärmgutachten zu Bebauungsplänen der Stadt Oelde. Der Link steht jeweils auf der Karte der Straße"],
-  "Radverkehrsnetz NRW": [`Radverkehrsnetz NRW, abgerufen am ${dated(json(join(from, "trails.json")).read)}`, "Beschilderte Radwege, vier Themenrouten und die Knotenpunkte mit ihren Entfernungen. Auf die Straßen und Wege aus OpenStreetMap gelegt"],
+  "Radverkehrsnetz NRW": [`Radverkehrsnetz NRW, abgerufen am ${inWords(json(join(from, "trails.json")).read)}`, "Beschilderte Radwege, vier Themenrouten und die Knotenpunkte mit ihren Entfernungen. Auf die Straßen und Wege aus OpenStreetMap gelegt"],
   "TFIS": ["Geobasis NRW, Touristik- und Freizeitinformationen (TFIS)", "Verlauf der Fernwanderwege X2, X3, X22 und X23, auf die Straßen und Wege aus OpenStreetMap gelegt"],
-  "Ladesäulenregister": [`Bundesnetzagentur, Ladesäulenregister, Stand ${dated(charging.edition)}`, "Ladesäulen mit Standort, Leistung, Steckern und Beginn. Der Platz einzelner Säulen ist nach dem Luftbild berichtigt oder geschätzt. Die Modelle sind nach Datenblättern der Hersteller und Angaben bei GoingElectric nachgezeichnet, vermutete und unbekannte stehen auf der Karte dabei"],
+  "Ladesäulenregister": [`Bundesnetzagentur, Ladesäulenregister, Stand ${inWords(charging.edition)}`, "Ladesäulen mit Standort, Leistung, Steckern und Beginn. Der Platz einzelner Säulen ist nach dem Luftbild berichtigt oder geschätzt. Die Modelle sind nach Datenblättern der Hersteller und Angaben bei GoingElectric nachgezeichnet, vermutete und unbekannte stehen auf der Karte dabei"],
   "MobiData BW": ["MobiData BW, OCPDB, mit Daten von Eco-Movement und EnBW", "Live-Status der Ladesäulen, auf Oelde zugeschnitten"],
   "DELFI": ["DELFI e. V., Fahrpläne über gtfs.de", "Buslinien, Haltestellen und Zeiten sowie die Zeiten der Züge, auf Oelde zugeschnitten"],
 };
-const LICENSES = { "ODbL-1.0": link("https://opendatacommons.org/licenses/odbl/1-0/", "ODbL 1.0"), "Datenlizenz Deutschland Namensnennung 2.0": link("https://www.govdata.de/dl-de/by-2-0", "Datenlizenz Deutschland Namensnennung 2.0"), "Datenlizenz Deutschland Zero 2.0": link("https://www.govdata.de/dl-de/zero-2-0", "Datenlizenz Deutschland Zero 2.0"), "CC-BY-4.0": link("https://creativecommons.org/licenses/by/4.0/deed.de", "CC BY 4.0"), "CC-BY-SA-4.0": link("https://creativecommons.org/licenses/by-sa/4.0/deed.de", "CC BY-SA 4.0"), "CC-BY-SA-3.0": link("https://creativecommons.org/licenses/by-sa/3.0/deed.de", "CC BY-SA 3.0"), "CC-BY-3.0": link("https://creativecommons.org/licenses/by/3.0/deed.de", "CC BY 3.0"), "CC0-1.0": link("https://creativecommons.org/publicdomain/zero/1.0/deed.de", "CC0 1.0"), "LAL-1.3": link("https://artlibre.org/licence/lal/de/", "Lizenz Freie Kunst"), "GeoNutzV": link("https://www.gesetze-im-internet.de/geonutzv/", "GeoNutzV, laut Eintrag in der Mobilithek"), "Various open licenses": "verschiedene offene Lizenzen" };
+const LICENSES = { "Copernicus Sentinel data terms (free, full and open)": link("https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice", "Nutzungsbedingungen für Copernicus-Sentinel-Daten"), "ODbL-1.0": link("https://opendatacommons.org/licenses/odbl/1-0/", "ODbL 1.0"), "Datenlizenz Deutschland Namensnennung 2.0": link("https://www.govdata.de/dl-de/by-2-0", "Datenlizenz Deutschland Namensnennung 2.0"), "Datenlizenz Deutschland Zero 2.0": link("https://www.govdata.de/dl-de/zero-2-0", "Datenlizenz Deutschland Zero 2.0"), "CC-BY-4.0": link("https://creativecommons.org/licenses/by/4.0/deed.de", "CC BY 4.0"), "CC-BY-SA-4.0": link("https://creativecommons.org/licenses/by-sa/4.0/deed.de", "CC BY-SA 4.0"), "CC-BY-SA-3.0": link("https://creativecommons.org/licenses/by-sa/3.0/deed.de", "CC BY-SA 3.0"), "CC-BY-3.0": link("https://creativecommons.org/licenses/by/3.0/deed.de", "CC BY 3.0"), "CC0-1.0": link("https://creativecommons.org/publicdomain/zero/1.0/deed.de", "CC0 1.0"), "LAL-1.3": link("https://artlibre.org/licence/lal/de/", "Lizenz Freie Kunst"), "GeoNutzV": link("https://www.gesetze-im-internet.de/geonutzv/", "GeoNutzV, laut Eintrag in der Mobilithek"), "Various open licenses": "verschiedene offene Lizenzen" };
 const licensed = (license) => `Lizenz: ${LICENSES[license] ?? fail(`Describe this license in LICENSES: ${license}`)}`;
 const credit = ({ name, url, used, license }) => `<li>${link(url, name)}: ${used}. ${licensed(license)}</li>`;
 const sources = place.sources.map((s) => {
@@ -140,9 +143,9 @@ const sources = place.sources.map((s) => {
 for (const source of live) if (source.credit) sources.push(credit(source.credit));
 if (Object.values(about).some((b) => b.website)) sources.push(`<li>${link("https://www.wikidata.org/wiki/Wikidata:Licensing", "Wikidata")}: Internetseiten einzelner Gebäude. ${licensed("CC0-1.0")}</li>`);
 const census = json(join(here, "baualter.json"));
-sources.push(`<li>${link("https://www.destatis.de/DE/Themen/Gesellschaft-Umwelt/Bevoelkerung/Zensus2022/_inhalt.html", `© ${census.source}, 2025`)}: Alter der Wohnhäuser in Feldern von 100 mal 100 Metern, Stand ${dated(census.counted)}. Daten verändert: auf Oelde zugeschnitten, die Jahre ab 2010 zusammengefasst und je Feld die häufigste Zeit als Farbe gezeigt. Lizenz: ${LICENSES["Datenlizenz Deutschland Namensnennung 2.0"]}</li>`);
+sources.push(`<li>${link("https://www.destatis.de/DE/Themen/Gesellschaft-Umwelt/Bevoelkerung/Zensus2022/_inhalt.html", `© ${census.source}, 2025`)}: Alter der Wohnhäuser in Feldern von 100 mal 100 Metern, Stand ${inWords(census.counted)}. Daten verändert: auf Oelde zugeschnitten, die Jahre ab 2010 zusammengefasst und je Feld die häufigste Zeit als Farbe gezeigt. Lizenz: ${LICENSES["Datenlizenz Deutschland Namensnennung 2.0"]}</li>`);
 const zoning = json(join(here, "plaene.json"));
-sources.push(`<li>${link(zoning.url, zoning.source)}: Umrisse, Namen, Stand und Daten der Bebauungspläne und der Änderungen des Flächennutzungsplans, abgerufen am ${dated(zoning.read)}. Daten verändert: Schreibweise der Namen vereinheitlicht, aufgegebene Verfahren weggelassen, Flächen berechnet. Lizenz: ${LICENSES["Datenlizenz Deutschland Namensnennung 2.0"]}</li>`);
+sources.push(`<li>${link(zoning.url, zoning.source)}: Umrisse, Namen, Stand und Daten der Bebauungspläne und der Änderungen des Flächennutzungsplans, abgerufen am ${inWords(zoning.read)}. Daten verändert: Schreibweise der Namen vereinheitlicht, aufgegebene Verfahren weggelassen, Flächen berechnet. Lizenz: ${LICENSES["Datenlizenz Deutschland Namensnennung 2.0"]}</li>`);
 // The photos' licenses ask for the names of those who took them. They stand here once, and not at each building.
 const { credits, unknown } = photographersOf([...Object.values(edits.buildings), ...added].flatMap((b) => b.shapeSources ?? []));
 if (unknown.length) fail(`Look up at Wikimedia Commons who took these photos, and add them to PHOTOGRAPHERS in nachgebaut.mjs: ${unknown.join("; ")}`);
@@ -159,7 +162,7 @@ const fill = {
   DSB: who.datenschutzbeauftragte ? `<p>Datenschutzbeauftragte Stelle: ${safe(who.datenschutzbeauftragte)}</p>` : "",
   GRUNDLAGE: LAW[who.betreiberart] ?? "Anbieter", POSTFACH: `<p>${MAILBOX}</p>`,
   HINWEIS: KINDS[who.betreiberart] ?? need("betreiberart", "Wer die Seite betreibt: privat, Verein oder Stadt Oelde"),
-  FAHRPLANTAG: day, FELDERJAHR: String(json(join(from, "fields.json")).year), WINDSTAND: asked, SOLARSTAND: dated(solar.read), ZAEHLJAHR: String(counted.year), GUTACHTEN: counted.town, LADESTAND: dated(charging.edition), PLANSTAND: dated(zoning.read), LUFTBILDTAG: dated(solar.photo.flown), LATERNEN: things.lamps.length.toLocaleString("de-DE"), TYPISCH: `etwa ${(Math.round(things.usual.length / 50) * 50).toLocaleString("de-DE")}`, DINGESTAND: dated(things.read), GEPARKT: json(join(from, "parked-cars.json")).cars.length.toLocaleString("de-DE"), STAND: new Intl.DateTimeFormat("de-DE", { dateStyle: "long", timeZone: "Europe/Berlin" }).format(new Date()),
+  FAHRPLANTAG: day, FELDERJAHR: String(json(join(from, "fields.json")).year), WINDSTAND: asked, SOLARSTAND: inWords(solar.read), ZAEHLJAHR: String(counted.year), GUTACHTEN: counted.town, LADESTAND: inWords(charging.edition), PLANSTAND: inWords(zoning.read), GRENZSTAND: inWords(json(join(source, "border.json")).checked), LUFTBILDTAG: inWords(solar.photo.flown), LATERNEN: things.lamps.length.toLocaleString("de-DE"), TYPISCH: `etwa ${(Math.round(things.usual.length / 50) * 50).toLocaleString("de-DE")}`, DINGESTAND: inWords(things.read), GEPARKT: json(join(from, "parked-cars.json")).cars.length.toLocaleString("de-DE"), STAND: new Intl.DateTimeFormat("de-DE", { dateStyle: "long", timeZone: "Europe/Berlin" }).format(new Date()),
   LIVE: asks, DATEN: sources.join("\n"), GEBAEUDE: buildings.join("\n"),
   MELDEN: who.email ? `<h3>Etwas stimmt nicht?</h3><p>Hinweise sind willkommen: ${mail()}</p>` : "",
   KARTE_JS: short(entry), KARTE_CSS: styled("karte"), TEXT_CSS: styled("text"),

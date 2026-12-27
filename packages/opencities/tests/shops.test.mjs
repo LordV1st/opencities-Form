@@ -63,7 +63,7 @@ test("traffic lights stand beside a crossing, facing the drivers, and take turns
 });
 test("a lamp knows its own street", () => assert.equal(streetOf(roadsOf([[12, -400, 0, 400, 0], [6, 0, -400, 0, 400]]), [30, 8, 6, 12]).road, 0));
 
-function signFixture(t, centers) {
+function signFixture(t, centers, more = {}) {
   t.mock.method(performance, "now", () => 0);
   const pen = { measureText: (text) => ({ width: text.length * 10 }), fillRect() {}, strokeRect() {}, fillText() {} };
   const doc = globalThis.document;
@@ -72,7 +72,7 @@ function signFixture(t, centers) {
   const renderer = { initTexture() {}, copyTextureToTexture() {} }, ground = () => 0, noRoof = () => -Infinity;
   const blocks = solidsOf({ buildings: centers.map((x) => [`w${x}`, 20, 2 * x - 15, -15, 2 * x + 15, -15, 2 * x + 15, 15, 2 * x - 15, 15]) }, ground, true);
   const world = worldOf([], ground, []), roads = roadsOf([[12, -100, -45, 220, -45]]);
-  const file = { shops: centers.map((x) => ({ id: `n${x}`, kind: "cafe", name: "Cafe", at: [x, 0] })), timeZone: "UTC" };
+  const file = { shops: centers.map((x) => ({ id: `n${x}`, kind: "cafe", name: "Cafe", at: [x, 0], ...more })), timeZone: "UTC" };
   const shops = shopsOf(new THREE.Scene(), world, roads, file, (at) => at, {}, true);
   t.after(() => shops.dispose());
   const follow = (solids) => { world.setSolids(solids, noRoof); shops.follow(renderer, 0, 20, solids); };
@@ -89,6 +89,15 @@ test("a streamed shop sign follows its wall arriving, leaving and returning", (t
   assert.equal(shops.count(), 0);
   follow(blocks);
   assert.equal(shops.count(), 1);
+});
+
+test("a shop that is about to close has its sign up to its last day", (t) => {
+  const day = (off) => new Date(Date.now() + off * 86_400_000).toISOString().slice(0, 10);
+  for (const [until, signs] of [[day(-1), 0], [day(1), 1], [undefined, 1]]) {
+    const { shops, blocks, follow } = signFixture(t, [0], { until });
+    follow(blocks);
+    assert.equal(shops.count(), signs, until);
+  }
 });
 
 test("a sign waiting for the next frame loses its wall before it can be drawn", (t) => {

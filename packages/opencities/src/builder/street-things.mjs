@@ -3,6 +3,7 @@
 // so that nobody mistakes them for real ones. Nothing else is guessed: a sign without a known side or text is left out.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { drawnIn } from "./drawn.mjs";
 import { boxOf, inside, METERS } from "./geo.mjs";
 import { readExtract } from "./extract.mjs";
 import { faceOf, SIGNS } from "../engine/street-signs.ts";
@@ -205,7 +206,7 @@ export async function addStreetThings(folder, say, { extract }) {
   if (!extract) throw new Error("Say where the map is: --extract map.osm.pbf");
   const read = (name) => (existsSync(join(folder, name)) ? JSON.parse(readFileSync(join(folder, name), "utf8")) : null), place = read("place.json"), { center: [lat0, lon0], reach } = place, kx = METERS * Math.cos((lat0 * Math.PI) / 180);
   if (place.country !== "Germany") throw new Error("This command draws German road signs, so it only works for places there so far.");
-  const xy = (p) => [(p.lon - lon0) * kx, (p.lat - lat0) * METERS], far = reach + 100, near = ([x, y]) => Math.max(Math.abs(x), Math.abs(y)) < far, box = [lat0 - far / METERS, lon0 - far / kx, lat0 + far / METERS, lon0 + far / kx];
+  const xy = (p) => [(p.lon - lon0) * kx, (p.lat - lat0) * METERS], far = reach + 100, drawn = drawnIn(folder, place), near = drawn?.on ?? (([x, y]) => Math.max(Math.abs(x), Math.abs(y)) < far), box = [lat0 - far / METERS, lon0 - far / kx, lat0 + far / METERS, lon0 + far / kx];
   const maps = extract.split(",").map((file) => readExtract(file, QUESTIONS, box)), [ways, spots, lots] = QUESTIONS.map((_, i) => together(maps.map((m) => m[i])));
   const lineOf = (w) => { const kept = w.geometry.map((p, i) => [p, w.nodes?.[i]]).filter(([p]) => p); return { id: w.id, tags: w.tags, line: kept.map(([p]) => xy(p)), nodes: kept.map(([, n]) => n) }; };
   const paving = read("paving.json"), scene = read("scene.json"), old = read("street-things.json"), parked = read("parking.json"), undo = (d) => { let x = 0, y = 0; const l = []; for (let i = 0; i < d.length; i += 2) l.push([(x += d[i]) / 10, (y += d[i + 1]) / 10]); return l; };
@@ -218,8 +219,8 @@ export async function addStreetThings(folder, say, { extract }) {
     zebras: (paving?.marks ?? []).filter(([wide]) => wide === 400).map(([, , , ...d]) => undo(d)),
     stops: (read("buses.json")?.stops ?? []).map((s) => ({ ...s, at: s.at.map((v) => v / 10) })), heights: read("lamp-heights.json")?.heights ?? {},
   });
-  // The ground ends at the edge of the map, so nothing stands beyond it.
-  for (const k of Object.keys(got)) got[k] = got[k].filter(([x, y]) => Math.max(Math.abs(x), Math.abs(y)) < reach - 5);
+  // The ground ends at the edge of the map, so nothing stands beyond it, and nothing where a place draws only the ground.
+  for (const k of Object.keys(got)) got[k] = got[k].filter(([x, y]) => Math.max(Math.abs(x), Math.abs(y)) < reach - 5 && (!drawn || drawn.on([x, y])));
   const row = (l) => JSON.stringify(rounded(l)), head = { source: SOURCE, license: "ODbL-1.0", read: new Date().toISOString().slice(0, 10) }, list = (o) => Object.entries(o).map(([k, l]) => ` ${JSON.stringify(k)}: [${l.map(row).join(",")}]`).join(",\n");
   writeFileSync(join(folder, "street-things.json"), `{\n "source": ${JSON.stringify(head.source)}, "license": "${head.license}", "read": "${head.read}",\n "skip": ${JSON.stringify(skip)},\n${list(got)}\n}\n`);
   const areas = lotsOf(lots.filter((w) => w.tags.amenity === "parking").map(lineOf)).filter((l) => l.ring.some(near)).map((l) => [l.surface, ...deltas(l.ring.slice(0, -1))]);

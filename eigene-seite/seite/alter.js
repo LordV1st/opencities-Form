@@ -12,9 +12,9 @@ export const TIMES = [
 /** Where the census only says how many homes there are. */
 export const UNKNOWN = "#b9b4ad";
 
-/** Reads the squares of baualter.json. `times` counts the homes of each time, and `most` lists the times that most of them are from, which are several when they tie. `time` is the one that gives the square its color, or -1. */
-export function squaresOf({ grid, cells }, { center, reach }) {
-  const corner = cornersOf(grid), wide = Math.cos((center[0] * Math.PI) / 180), on = ([i, j]) => { const [lat, lon] = corner(i + 0.5, j + 0.5); return Math.max(Math.abs(lat - center[0]), Math.abs(lon - center[1]) * wide) * 111320 <= reach; };
+/** Reads the squares of baualter.json that lie in `box`: meters west, south, east and north of the center. `times` counts the homes of each time, and `most` lists the times that most of them are from, which are several when they tie. `time` is the one that gives the square its color, or -1. */
+export function squaresOf({ grid, cells }, { center, box }) {
+  const corner = cornersOf(grid), wide = Math.cos((center[0] * Math.PI) / 180), on = ([i, j]) => { const [lat, lon] = corner(i + 0.5, j + 0.5); const x = (lon - center[1]) * wide * 111320, y = (lat - center[0]) * 111320; return x >= box[0] && y >= box[1] && x <= box[2] && y <= box[3]; };
   return cells.filter(on).map(([i, j, homes, ...counts]) => {
     // The two youngest times of the census make one, because both are short.
     const times = [...counts.slice(0, 8), counts[8] + counts[9]], top = Math.max(...times), most = top ? times.flatMap((n, k) => (n === top ? [k] : [])) : [], sum = times.reduce((a, b) => a + b, 0);

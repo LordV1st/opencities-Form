@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 import timeZoneAt from "@photostructure/tz-lookup";
 import { needed, wayOf } from "../engine/bus-times.ts";
+import { drawnIn } from "./drawn.mjs";
 import { readExtract } from "./extract.mjs";
 import { METERS } from "./geo.mjs";
 import { ROADS } from "./roads.mjs";
@@ -253,7 +254,7 @@ export async function addBuses(folder, say, { feed, day, extract, credit, licens
   if (!credit || !license) throw new Error('Say who made the timetable and what its license is: --credit "DELFI e.V., gtfs.de" --license CC-BY-4.0');
   const isOne = (pattern) => { const p = pattern && new RegExp(pattern); return (ref) => Boolean(p?.test(ref)); }, isVan = isOne(van), isSmall = isOne(small), kindOf = (ref) => (isVan(ref) ? "van" : isSmall(ref) ? "small" : "bus");
   const place = JSON.parse(readFileSync(join(folder, "place.json"), "utf8")), { center: [lat0, lon0], reach } = place, scene = JSON.parse(readFileSync(join(folder, "scene.json"), "utf8"));
-  const kx = METERS * Math.cos((lat0 * Math.PI) / 180), xy = (lat, lon) => [(lon - lon0) * kx, (lat - lat0) * METERS], inside = ([x, y]) => Math.abs(x) <= reach && Math.abs(y) <= reach;
+  const kx = METERS * Math.cos((lat0 * Math.PI) / 180), xy = (lat, lon) => [(lon - lon0) * kx, (lat - lat0) * METERS], inside = drawnIn(folder, place)?.on ?? (([x, y]) => Math.abs(x) <= reach && Math.abs(y) <= reach);
   const file = (name) => join(feed, `${name}.txt`), rows = async (name, keys, only = () => true) => { const out = []; if (existsSync(file(name))) await table(file(name), (get) => { const r = Object.fromEntries(keys.map((k) => [k, get(k)])); if (only(r)) out.push(r); }); return out; };
 
   // The timetable of the day, for every trip that calls inside the map.

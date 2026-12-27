@@ -3,6 +3,7 @@
 // register often has the spot of the address, and because its operators can be private people. Their names are never written, and never printed.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { drawnIn } from "./drawn.mjs";
 import { FEEDS, numberOf } from "./charging-feeds.mjs";
 import { METERS } from "./geo.mjs";
 import { getBytes, getJson, RECENT } from "./net.mjs";
@@ -100,10 +101,11 @@ export async function addCharging(folder, say) {
   const file = join(folder, "place.json"), own = join(folder, "charging-spots.json"), place = JSON.parse(readFileSync(file, "utf8")), { center: [lat, lon], reach } = place;
   if (place.country !== "Germany") throw new Error("This command reads the German register of charging stations, so it only works for places there.");
   if (!existsSync(own)) throw new Error(`Write ${own} first. "Charging stations" in BUILDING.md says how.`);
-  const { stations: spots } = JSON.parse(readFileSync(own, "utf8")), high = reach / METERS, long = high / Math.cos((lat * Math.PI) / 180), near = (at) => Math.abs(at[0] - lat) < high && Math.abs(at[1] - lon) < long;
+  const { stations: spots } = JSON.parse(readFileSync(own, "utf8")), drawn = drawnIn(folder, place), [west, south, east, north] = (drawn?.box ?? [-reach, -reach, reach, reach]).map((v, i) => (i % 2 ? lat + v / METERS : lon + v / METERS / Math.cos((lat * Math.PI) / 180)));
+  const near = drawn?.at ?? (([y, x]) => y > south && y < north && x > west && x < east);
   const link = /href="([^"]*Ladesaeulenregister_BNetzA_[^"]*\.csv[^"]*)"/.exec((await getBytes(PAGE, { maxAge: RECENT })).toString("utf8"))?.[1];
   if (!link) throw new Error("The page of the register has no table to download any more.");
-  const box = new URLSearchParams({ lat_min: (lat - high).toFixed(4), lat_max: (lat + high).toFixed(4), lon_min: (lon - long).toFixed(4), lon_max: (lon + long).toFixed(4), limit: MOST, source_uids: FEEDS.join(",") });
+  const box = new URLSearchParams({ lat_min: south.toFixed(4), lat_max: north.toFixed(4), lon_min: west.toFixed(4), lon_max: east.toFixed(4), limit: MOST, source_uids: FEEDS.join(",") });
   const [csv, { items }] = await Promise.all([getBytes(new URL(link.replaceAll("&amp;", "&"), PAGE).href, { maxAge: RECENT }), getJson(`${LIVE}?${box}`, { maxAge: 0 })]);
   if (items.length >= MOST) throw new Error(`MobiData BW has more than ${MOST} places here and gives only the first ones, so some would be missing. Ask for the map in parts first.`);
   const { edition, devices } = registerOf(csv.toString("utf8").replace(/^\uFEFF/, ""), near), points = pointsOf(items), [there, beyond] = [true, false].map((on) => spots.filter((s) => s.posts.every((p) => near(p.at)) === on)), { stations, lost } = stationsOf(there, devices, points);

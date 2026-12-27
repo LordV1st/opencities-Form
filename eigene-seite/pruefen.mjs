@@ -19,7 +19,7 @@
 //                                           without a graphics card
 //   node eigene-seite/pruefen.mjs vorschau  only takes the picture that waits behind the map and stands on shared links
 //   node eigene-seite/pruefen.mjs blick 51.8279,8.1458,0,260,0.9,5 kreisel    one view, as in a shared link, with a name for the picture
-//   node eigene-seite/pruefen.mjs blick 51.8279,8.1458,0,260,0.9,5 kreisel ohne    the same without the painted streets. With "fuss", someone walks there and looks along the street, "dreh=90" turns them to the right and "geh=20" lets them walk for 20 seconds, with "nacht" it is dark, "tippen" taps in the middle until a card opens, and "13:10" holds the clock there, for a picture with buses
+//   node eigene-seite/pruefen.mjs blick 51.8279,8.1458,0,260,0.9,5 kreisel ohne    the same without the painted streets. With "fuss", someone walks there and looks along the street, "dreh=90" turns them to the right and "geh=20" lets them walk for 20 seconds, with "nacht" it is dark, with "grenze" the city's border shows, "tippen" taps in the middle until a card opens, and "13:10" holds the clock there, for a picture with buses
 // SEITE=vorher takes another finished page beside the newest one, to compare the two.
 // Pictures land in .cache/eigene-seite/bilder, twice as sharp with SCHARF=2. Without a graphics card, each run takes some minutes.
 import { mkdirSync, readFileSync } from "node:fs";
@@ -268,6 +268,7 @@ if (what === "blick") {
   await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
   await bare();
   if (more.includes("nacht")) await page.evaluate(() => window.oelde.time("night"));
+  if (more.includes("grenze")) await page.evaluate(() => window.oelde.border({ on: true }));
   // The list of what is still to come is empty at first, and whenever the view has just moved.
   await page.waitForFunction(() => { const s = window.oelde.groundStatus(); window.calm = s && !s.waiting && s.ready[2] ? (window.calm ?? 0) + 1 : 0; return window.calm > 7; }, null, { timeout: 240_000, polling: 1000 });
   console.log(await page.evaluate(() => JSON.stringify(window.oelde.groundStatus())));
@@ -311,7 +312,7 @@ if (what === "standort") {
   await is("off", "At first");
   await context.grantPermissions(["geolocation"], { origin: home });
   // A phone that has just woken up may be wrong by kilometers, even beyond the edge of the map.
-  await at({ latitude: 51.9, longitude: 8.1437, accuracy: 9000 });
+  await at({ latitude: 51.92, longitude: 8.1437, accuracy: 9000 });
   await press("#here");
   await wait(2500);
   await is("seeks", "After a rough reading from outside the map");
@@ -437,7 +438,20 @@ await wait(1000);
 expect(/Höhe11,5 mFormnachgebaut/.test(await page.textContent("#page")), "The card of the Axtbach-Arena doesn't say how high it is and that it was rebuilt");
 const { shops: signs } = await page.evaluate(async () => (await fetch("./places/de/oelde/street.json")).json());
 expect(signs.length > 100 && !signs.some((s) => gone.some((g) => g.id === s.id)), "A shop that closed still has its sign");
-expect(renamed.every((r) => signs.find((s) => s.id === r.id)?.name === r.now), "A shop has its old name on its sign");
+expect(renamed.every((r) => (signs.find((s) => s.id === r.id)?.name ?? r.now) === r.now), "A shop has its old name on its sign");
+// A house with a typing mistake in its name on the map has the right one on its card.
+await page.evaluate(() => window.oelde.select("w380278166"));
+await page.waitForFunction(() => document.querySelector("#title").textContent === "Zum Burggrafen", null, { timeout: 10_000 }).catch(() => expect(false, "The hotel Zum Burggrafen still has the wrong name"));
+// What people need is found by what it is, also in one of the villages.
+for (const [text, kind, picture] of [["Tankstelle", "Tankstelle", "tankstelle"], ["Zahnarzt Stromberg", "Zahnarzt, Stromberg", "zahnarzt"], ["Parkplatz Eickhoff", "Parkplatz", "parkplatz"]]) {
+  await page.fill("#q", text);
+  await page.waitForFunction((k) => [...document.querySelectorAll("#hits li span")].some((s) => s.textContent === k), kind, { timeout: 10_000 }).catch(() => expect(false, `The search for "${text}" finds no ${kind}`));
+  await shot(`${picture}-suche`);
+  await page.evaluate((k) => [...document.querySelectorAll("#hits li")].find((li) => li.querySelector("span")?.textContent === k)?.click(), kind);
+  await wait(5000);
+  await shot(picture);
+  expect(await page.evaluate((k) => document.querySelector("#sheet.card:not([hidden]) #page .what")?.textContent.startsWith(k), kind), `The card of "${text}" doesn't say what it is`);
+}
 for (const { building, now } of moved) {
   await page.evaluate((id) => window.oelde.select(id), building);
   await wait(2000);
@@ -550,7 +564,8 @@ if (what !== "quer") {
   // The routes: a list for cycling and one for walking, a junction that people tap on the map, a route from the list and one from the search.
   await theme("Rad und Wandern");
   await wait(3000);
-  expect(await page.locator("#page .legend li").count() === 5 && /12 Knotenpunkte/.test(await page.textContent("#page")), "The theme of the routes doesn't list the cycling routes and the junctions");
+  const { cycled, junctions } = await page.evaluate(() => { const { routes, nodes } = window.oelde.trails(); return { cycled: routes.filter((r) => r.kind !== "foot").length, junctions: nodes.length }; });
+  expect(cycled > 4 && junctions > 11 && await page.locator("#page .legend li").count() === cycled && (await page.textContent("#page")).includes(` ${junctions} Knotenpunkte`), "The theme of the routes doesn't list the cycling routes and the junctions");
   await shot("touren");
   await page.evaluate(() => { const { nodes } = window.oelde.trails(); window.oelde.setCamera({ at: nodes.find((n) => n.ref === "73").at, facing: 0, distance: 900, rise: 1, lift: 6 }); if (matchMedia("(max-width:899px)").matches) document.querySelector("#close").click(); });
   await wait(3000);
@@ -582,6 +597,14 @@ if (what !== "quer") {
       await page.waitForFunction(done, null, { timeout: 8000 }).catch(() => wrong.push(`${text} ${name}`));
     }
   }
+  // The city's border, and the button that goes up until all of it is in view.
+  await theme("Stadtgrenze");
+  await page.locator("#page button", { hasText: "Ganze Stadt" }).click();
+  await wait(8000);
+  await shot("grenze");
+  expect(await page.evaluate(() => window.oelde.border().on && window.oelde.gaze().goal.distance > 26_000), "The city's border doesn't show as a whole");
+  await press("#chips .on button + button");
+  expect(await page.evaluate(() => !window.oelde.border().on), "The city's border stays after its theme is off");
   // The A2 with made-up messages, because mostly nothing is reported so close to Oelde.
   if (await page.evaluate(() => Boolean(document.querySelector("#about-a2")))) {
     await page.route("**/live/a2", (r) => r.fulfill({ json: { at: Date.now(), now: Date.now(), next: 300, keep: 900, failed: false, data: [

@@ -207,7 +207,7 @@ What we have learned so far about building cities, towns and national parks, and
 
 ### Real wall colors
 
-Open building models have no wall colors, so the viewer picks a likely one. Where a state publishes a textured 3D mesh, as North Rhine-Westphalia does, each house can have its own. `walls.json` in the place's folder keeps them, `npm run walls` puts them on the map, and `npm run new` does it again after every rebuild. It costs no speed, because only the color in `scene.json` changes. For Oelde it holds 14,521 measured houses and 6,088 guessed ones. What we learned:
+Open building models have no wall colors, so the viewer picks a likely one. Where a state publishes a textured 3D mesh, as North Rhine-Westphalia does, each house can have its own. `walls.json` in the place's folder keeps them, `npm run walls` puts them on the map, and `npm run new` does it again after every rebuild. It costs no speed, because only the color in `scene.json` changes. For Oelde it holds 16,185 measured houses and 6,704 guessed ones. What we learned:
 
 - **A coarser level of the mesh is enough.** On 311 walls its colors matched the finest one (correlation 0.98).
 - **Use sunny walls only.** A shaded wall in the mesh is five times darker and blue, and no correction brought its color back: it stayed about 20 steps (Delta E) off. A house that shows only its shaded side takes the color of the house nearby whose shade looks most alike. That is a guess, 13 steps off in the middle, and it goes into `guessed`.
@@ -375,7 +375,7 @@ Open building models have no wall colors, so the viewer picks a likely one. Wher
 
 ## Buses that follow the timetable
 
-A place can have its real buses. `npm run buses` writes `buses.json` from two open sources, and `places/de/oelde` is the example: 22 lines, 324 trips and 219 stops.
+A place can have its real buses. `npm run buses` writes `buses.json` from two open sources, and `places/de/oelde` is the example: 22 lines, 324 trips and 258 stops.
 
 1. **The timetable** is a GTFS feed with shapes, unzipped into a folder. Its license must allow reuse. Germany's is at [gtfs.de](https://gtfs.de/en/feeds/de_nv/) (CC BY 4.0), and most cities publish their own. A feed for a whole country takes minutes to read, so first keep only the trips that call near the place. Credit it in `sources` in `place.json`, or `npm run check` stops you.
 2. **The map** is an OpenStreetMap extract, for the poles, shelters, benches, platforms and who drives each line.
@@ -502,7 +502,7 @@ What we learned:
 
 ## Cars on parking lots
 
-`parked-cars.json` holds the cars that an aerial photo shows on parking lots, and `engine/parked-cars.ts` puts the cars of our traffic there: empty, with their lamps off. `places/de/oelde` is the example, with 3,936 cars on a day in March 2026.
+`parked-cars.json` holds the cars that an aerial photo shows on parking lots, and `engine/parked-cars.ts` puts the cars of our traffic there: empty, with their lamps off. `places/de/oelde` is the example, with 4,297 cars on a day in March 2026.
 
 What we learned:
 
@@ -568,7 +568,7 @@ What we learned:
 
 ## Solar panels
 
-`npm run solar` writes `solar.json` from two things: Germany's register of power plants, the [Marktstammdatenregister](https://www.marktstammdatenregister.de), which has every plant with its power, modules and dates, and `solar-areas.json`, where people keep what they read from the state's aerial photo. `places/de/oelde` is the example: 127 plants in 150 areas. `city.solar({ on: true })` makes them stand out, with a dot over each one.
+`npm run solar` writes `solar.json` from two things: Germany's register of power plants, the [Marktstammdatenregister](https://www.marktstammdatenregister.de), which has every plant with its power, modules and dates, and `solar-areas.json`, where people keep what they read from the state's aerial photo. `places/de/oelde` is the example: 142 plants in 171 areas. `city.solar({ on: true })` makes them stand out, with a dot over each one.
 
 What we learned:
 
@@ -814,12 +814,19 @@ Watch the drive from behind the car as well. The scenery can change hands before
 - **Very dense cities:** Tokyo has about 319,000 buildings in 6 km, twelve times what can be drawn one by one. When a map has more than ten times the limit, `builder/scene.mjs` draws the large, tall and named ones, and `builder/blocks.mjs` joins the small houses between them into simple blocks that never cross a street. The blocks are not real outlines, and they can't be tapped. Estimates for missing heights must use all the buildings, not only the ones drawn alone: those are the tall ones, and they once made the Imperial Palace's guardhouses 40 m high.
 - **Map files have edges.** A city's extract may end just past the map, and a coastline cut there can flood the land or fill the sea. Look at the coast first, and use the region's file if it breaks. `npm run check` doesn't notice: Daly City passed it with the whole city under water.
 - **A lake can be larger than the map file.** Stockholm's lake reaches 100 km past its file, so its shore never closed, and every channel in the city was drawn as land without a warning. The builder now asks the free service for the whole shape of any water the file cuts. Compare the water with a real map all the same.
+- **A town whose villages lie just past the edge:** a wider square brings in the towns around it, and everything slows down. Oelde's border reaches 8.5 km to the north and 5.8 km to the west, so a square around all of it would hold 2.25 times the ground. `"draws": { "core": 6300, "past": 500 }` in `place.json` draws only the square of 6.3 km to each side of the center and whatever lies up to 500 m past the city's border in `border.json`. The rest of the map is ground and photo.
+  - **It came to 1.16 times the ground,** 2,400 more buildings and 0.1 MB more to open. The heights outside keep only every fourth value, and `packHeights` leaves out the ones between. All of Oelde's heights, on twice the ground, then take as much room as those of the smaller map did.
+  - **The ground starts coarse,** and gets its other heights after the first view, the nearest first. Before that, it alone made the map open a third later on a slow phone. Lists that hold plain and typed arrays in turn cost most of it, because the browser then can't make that code fast.
+  - **Set `--reach` to the farthest end of the border,** and keep the size of a cell on the ground. `step` in the place's file in `builder/cities/` does that.
+  - **`"sharp": [[lat, lon], ...]`** names the villages that people look at up close, so they get the finest photos and keep more of their trees.
+  - The commands for fields, turbines, buses, water, paving, shops and sharp ground read `draws` too. `builder/drawn.mjs` answers whether a spot is drawn, so a new command can ask it.
+  - **Growing a map that people have worked on:** see "Making the map larger" in `places/de/oelde/LESSONS.md`.
 - **Towns:** expect almost no recorded heights. Pitched roofs, trees and the main street matter most. Fix the town hall, the church, the library and the campus by hand.
 - **National parks:** Yosemite was the first. What it taught us:
   - **Center the map on the sights,** not on the park. The middle of a park is often empty, and most parks are far larger than one map. `--at "37.737,-119.603" --reach 7000` holds Yosemite Valley from Tunnel View to Half Dome.
   - **Cliffs need the survey's own heights.** In US parks, the builder reads ground from USGS 3DEP every 20 m, and falls back to the open terrain tiles, which blur a wall into a hill. At El Capitan, Half Dome and Glacier Point the map is within about 3 m of USGS.
   - **A photo from above is a smear on a wall.** Where the ground is steeper than about 50 degrees, the viewer draws granite in the photo's color instead (`granite` in `engine/shaders.ts`). Its stains and cracks are made up.
-  - **Mountains can't stop at the edge.** `beyond` in `scene.json` holds coarse ground out to 20 km, with its own photo, `beyond.webp`. Nobody can walk there.
+  - **Mountains can't stop at the edge.** `beyond` in `scene.json` holds coarse ground out to 20 km, with its own photo, `beyond.webp`. Nobody can walk there. A city that people see from high up can have it too, instead of one flat green around the map. `plain: true` in it keeps the rock and the smoother ground of the mountains away. `site/scripts/art/oelde-umland.mjs` makes it for Oelde, and gives the satellite's photo the colors of the map's own.
   - **Waterfalls** come from `waterway=waterfall` points that have a name and a height of 20 m or more. The map marks some at the top and others at the foot, so `builder/falls.mjs` finds the steepest piece of the stream nearby that drops as far. Widths are typical, and every fall is drawn with spring water, even those that are dry by late summer.
   - **Labels** show the peaks and falls that the most Wikipedias write about, up to eight at once, and falls without an article by their height, and never through a hill.
   - **Every name opens a page.** `npm run sights` matches each peak and waterfall named on the map to its OpenStreetMap node, then to Wikidata. A sight without a `wikidata` tag still gets a page, with less to say, so adding the tag on OpenStreetMap helps everyone. The view turns to the side where the ground falls away, because a summit often stands far behind its famous wall, as El Capitan's does.
