@@ -130,7 +130,7 @@ const siteOf = (url) => { const u = new URL(url), host = u.hostname.replace(/^ww
 const seenIn = (list) => { const seen = new Set(); return list.flatMap((b) => b.shapeSources).filter((u) => !/openstreetmap\.org/.test(u)).flatMap((u) => { const text = siteOf(u); return seen.has(text) ? [] : (seen.add(text), [link(u, text)]); }).join(" · ") || "OpenStreetMap"; };
 const rebuilt = Object.values(edits.buildings).filter((b) => b.shapeSources?.length).sort((a, b) => a.name.localeCompare(b.name, "de", { numeric: true })), homes = rebuilt.filter((b) => home(b.id));
 const buildings = rebuilt.filter((b) => !home(b.id)).map((b) => `<li>${safe(b.name)}<span>${seenIn([b])}</span></li>`);
-if (homes.length) buildings.push(`<li>${homes.length} weitere Häuser in Oelde und Stromberg<span>${seenIn(homes)}</span></li>`);
+if (homes.length) buildings.push(`<li>${homes.length} weitere Häuser in Oelde<span>${seenIn(homes)}</span></li>`);
 
 // Who the live data comes from, and how often it is asked for. The words stand with each source in live/.
 const asks = live.map(({ about, every }) => `<li>${about}. Abruf etwa ${every === 60 ? "jede Minute" : `alle ${every / 60} Minuten`}.</li>`).join("\n");
