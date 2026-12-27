@@ -202,7 +202,7 @@ export function lotsOf(ways) {
   return ways.filter((w) => w.line.length > 3 && !/^(underground|multi-storey|rooftop|carports|garage_boxes|sheds)$/.test(w.tags.parking ?? "") && !(Number(w.tags.layer) < 0) && !(w.tags.building && w.tags.building !== "no")).map((w) => ({ surface: PAVING[w.tags.surface] ?? 0, ring: w.line }));
 }
 
-/** Writes `street-things.json` and the lots of `parking.json`. `skip` in the first keeps a thing out that is drawn elsewhere, and `rows` in the second holds the lines that were measured in the photo. Both stay when it runs again. */
+/** Writes `street-things.json` and the lots of `parking.json`. `skip` in the first keeps a thing out that is drawn elsewhere, and `rows` and `whole` in the second hold the lines that were measured in the photo. They stay when it runs again. */
 export async function addStreetThings(folder, say, { extract }) {
   if (!extract) throw new Error("Say where the map is: --extract map.osm.pbf");
   const read = (name) => (existsSync(join(folder, name)) ? JSON.parse(readFileSync(join(folder, name), "utf8")) : null), place = read("place.json"), { center: [lat0, lon0], reach } = place, kx = METERS * Math.cos((lat0 * Math.PI) / 180);
@@ -226,6 +226,6 @@ export async function addStreetThings(folder, say, { extract }) {
   writeFileSync(join(folder, "street-things.json"), `{\n "source": ${JSON.stringify(head.source)}, "license": "${head.license}", "read": "${head.read}",\n "skip": ${JSON.stringify(skip)},\n${list(got)}\n}\n`);
   const deltas = (line) => { let [x, y] = [0, 0]; return line.flatMap((p) => { const [a, b] = p.map((v) => Math.round(v * 10)), d = [a - x, b - y]; [x, y] = [a, b]; return d; }); };
   const areas = lotsOf(lots.filter((w) => w.tags.amenity === "parking").map(lineOf)).filter((l) => l.ring.some(near)).map((l) => [l.surface, ...deltas(l.ring.slice(0, -1))]);
-  writeFileSync(join(folder, "parking.json"), `{\n "source": ${JSON.stringify(head.source)}, "license": "${head.license}", "read": "${head.read}",\n "lots": [${areas.map((a) => JSON.stringify(a)).join(",")}],\n "rows": [${(parked?.rows ?? []).map((r) => JSON.stringify(r)).join(",\n  ")}]\n}\n`);
+  writeFileSync(join(folder, "parking.json"), `{\n "source": ${JSON.stringify(head.source)}, "license": "${head.license}", "read": "${head.read}",\n "lots": [${areas.map((a) => JSON.stringify(a)).join(",")}],\n ${["rows", ...(parked?.whole ? ["whole"] : [])].map((k) => `"${k}": [${(parked?.[k] ?? []).map((r) => JSON.stringify(r)).join(",\n  ")}]`).join(",\n ")}\n}\n`);
   say(`${place.name}: ${got.lamps.length} lamps from the map and ${got.usual.length} usual ones, ${got.benches.length} benches, ${got.tables.length} picnic tables, ${got.bins.length} litter bins, ${got.letters.length} letter boxes, ${got.bollards.length} bollards, ${got.signs.length} signs, ${got.guides.length} signposts, ${got.boards.length} boards and ${areas.length} places to park.`);
 }
