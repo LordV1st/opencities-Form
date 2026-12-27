@@ -31,10 +31,12 @@ export const railFragment = /* glsl */ `
     float w = fwidth(vAbout.x), l = fwidth(vAbout.y) / 0.6, side = abs(vAbout.x), rail = cover(side, 0.70, 0.79, w), tie = (upTo(vAbout.y / 0.6 + l * 0.5, 0.42) - upTo(vAbout.y / 0.6 - l * 0.5, 0.42)) / max(l, 0.0001);
     tie *= cover(side, 0.0, 1.28, w);
     if (vAbout.z > 4.5) { c = vec3(0.93, 0.74, 0.16); alpha = 1.0 - smoothstep(150.0, 500.0, vDist); } else {
-    c = mix(vec3(0.53, 0.51, 0.48), vec3(0.42, 0.33, 0.27), rail);
+    // Rails that no train uses any more have rusted, and their sleepers rot.
+    bool rusty = vAbout.z > 0.5;
+    c = mix(rusty ? vec3(0.37, 0.32, 0.26) : vec3(0.53, 0.51, 0.48), rusty ? vec3(0.38, 0.23, 0.16) : vec3(0.42, 0.33, 0.27), rail);
     // Worn steel shines along the top.
-    float shiny = cover(side, 0.725, 0.765, w); c = mix(c, vec3(0.74, 0.75, 0.76), shiny * 0.8);
-    alpha = max(rail, tie * 0.85);
+    float shiny = cover(side, 0.725, 0.765, w); if (!rusty) c = mix(c, vec3(0.74, 0.75, 0.76), shiny * 0.8);
+    alpha = max(rail, tie * (rusty ? 0.35 : 0.85));
     // From high above, two rails become one dark line.
     float far = smoothstep(0.35, 1.4, w); c = mix(c, vec3(0.33, 0.28, 0.25), far); alpha = mix(alpha, 0.62, far); }
     #else
@@ -128,5 +130,68 @@ export const trainFragment = /* glsl */ `
     if (uCar.z < 0.5) lit = mix(lit, vec3(1.0, 0.84, 0.58), glass * uNight * 0.9 * step(nose, 0.05));
     lit = mix(lit, vec3(1.0, 0.96, 0.84), lamp * (0.45 + 0.55 * uNight));
     gl_FragColor = vec4(haze(lit, vDist), 1.0);
+  }
+`;
+
+/** Masts, signals, bridges, roofs and stairs. aAbout: meters along the surface, meters across, and how it looks, as in rail-parts.ts. A sign has 100 plus its number instead. */
+export const partVertex = /* glsl */ `
+  attribute vec3 aAbout; attribute vec3 aColor;
+  varying vec3 vPos; varying vec3 vN; varying vec3 vAbout; varying vec3 vColor; varying float vDist;
+  void main() {
+    vec4 at = instanceMatrix * vec4(position, 1.0);
+    vN = mat3(instanceMatrix) * normal; vPos = at.xyz; vAbout = aAbout; vColor = aColor;
+    vec4 mv = modelViewMatrix * at;
+    vDist = -mv.z;
+    gl_Position = projectionMatrix * mv;
+  }
+`;
+export const partFragment = /* glsl */ `
+  ${fog}
+  ${sunlight}
+  uniform float uStorm; uniform vec3 uSky; uniform sampler2D uWords; uniform vec2 uGrid;
+  varying vec3 vPos; varying vec3 vN; varying vec3 vAbout; varying vec3 vColor; varying float vDist;
+  float noise(vec2 p) { return fract(sin(dot(floor(p), vec2(12.9898, 78.233))) * 43758.5453); }
+  // How much of a pixel lies inside a stripe that covers the first a of every 1.
+  float upTo(float x, float a) { return floor(x) * a + min(fract(x), a); }
+  float stripe(float x, float a) { float w = max(fwidth(x), 0.0001); return clamp((upTo(x + w * 0.5, a) - upTo(x - w * 0.5, a)) / w, 0.0, 1.0); }
+  void main() {
+    vec3 n = normalize(vN), eye = normalize(cameraPosition - vPos), c = vColor; float look = vAbout.z, near = 1.0 - smoothstep(25.0, 110.0, vDist), glow = 0.0, alpha = 1.0; vec2 p = vAbout.xy;
+    if (dot(n, eye) < 0.0) n = -n;
+    #ifndef PANE
+    if (look > 99.5) {
+      float i = floor(look - 99.5); vec2 cell = vec2(mod(i, uGrid.x), uGrid.y - 1.0 - floor(i / uGrid.x));
+      c = texture2D(uWords, (cell + clamp(p, 0.01, 0.99)) / uGrid).rgb; glow = 0.35;
+    }
+    else if (look < 0.5) c *= 1.0 + (noise(vPos.xz * 3.0 + vPos.y * 5.0) - 0.5) * 0.04 * near;
+    else if (look < 1.5) glow = 1.0;
+    else if (look < 2.5) { vec2 g = p / 0.4; c *= (1.0 + (noise(g) - 0.5) * 0.10 * near) * (1.0 - 0.20 * near * (1.0 - stripe(g.x + 0.02, 0.96) * stripe(g.y + 0.02, 0.96))); }
+    else if (look < 3.5) c *= 0.80 + 0.26 * stripe(p.x / 0.25, 0.72);
+    else if (look < 4.5) c = mix(c, vec3(0.24, 0.24, 0.25), stripe((p.x + p.y) / 0.62, 0.42));
+    else if (look < 5.5) c *= 0.86 + 0.18 * stripe(p.x / 0.05, 0.55);
+    else if (look < 6.5) c *= 1.0 + (noise(vPos.xz * 9.0) - 0.5) * 0.42 * near + (noise(vPos.xz * 0.6) - 0.5) * 0.06;
+    else if (look < 7.5) { float bar = stripe(p.x / 0.13, 0.16), post = stripe(p.x / 1.8 + 0.015, 0.03); float top = step(0.94, fract(p.y)) + step(fract(p.y), 0.05); float full = max(max(bar, post), min(top, 1.0)); if (full < noise(gl_FragCoord.xy)) discard; }
+    else if (look < 9.5) { vec2 g = vec2(p.x / 0.25, p.y / 0.077); g.x += 0.5 * mod(floor(g.y), 2.0); c *= (1.0 + (noise(g) - 0.5) * 0.30 * near); c = mix(c, vec3(0.66, 0.62, 0.57), 0.55 * near * (1.0 - stripe(g.x, 0.95) * stripe(g.y, 0.86))); }
+    else if (look < 10.5) c *= 0.85 + 0.35 * noise(vPos.xz * 2.3) * near + 0.12 * noise(vPos.xz * 0.7);
+    else if (look < 11.5) { float net = max(stripe(p.x / 0.35, 0.16), stripe(p.y / 0.35, 0.16)); if (net < noise(gl_FragCoord.xy)) discard; }
+    else if (look < 12.5) { vec2 g = vec2(p.x / 1.0, p.y / 0.5); g.x += 0.5 * mod(floor(g.y), 2.0); c *= (1.0 + (noise(g) - 0.5) * 0.12) * (1.0 - 0.25 * near * (1.0 - stripe(g.x + 0.01, 0.975) * stripe(g.y + 0.02, 0.95))); c *= 0.93 + 0.07 * smoothstep(0.0, 1.5, p.y); }
+    else glow = 1.0;
+    #endif
+    c = mix(c, vec3(0.90, 0.92, 0.95), uSnow * 0.75 * max(n.y, 0.0));
+    float sun = 1.0;
+    #ifdef PHOTO
+    sun = reached(vPos + n * 0.2, n);
+    #endif
+    // Lit like the ground and the houses around it. What looks down gets only the light from below.
+    float facing = max(dot(n, uSun), 0.0) * (1.0 - uStorm * 0.75) * sun, up = 0.5 + 0.5 * n.y;
+    vec3 lit = c * (uShade * mix(vec3(0.46, 0.48, 0.52), vec3(0.72, 0.75, 0.80), up) + uBeam * facing * 0.66);
+    #ifdef PANE
+    float glance = pow(1.0 - abs(dot(n, eye)), 3.0);
+    lit = mix(lit, uSky * (0.45 + 0.55 * uShade), 0.45 + 0.4 * glance) + uNight * vec3(0.24, 0.20, 0.13);
+    alpha = 0.26 + 0.5 * glance;
+    #else
+    lit += uNight * c * vec3(0.30, 0.24, 0.15) * (1.0 - uStorm * 0.3);
+    if (look > 12.5 && look < 13.5) lit = c * 1.15; else lit = mix(lit, look > 99.5 ? c : vec3(1.0, 0.94, 0.80), glow * uNight);
+    #endif
+    gl_FragColor = vec4(haze(lit, vDist), alpha);
   }
 `;

@@ -647,7 +647,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
         w.scale.setScalar(size);
       }
       traffic.visible = distance < 3500;
-      rails?.follow(distance);
+      rails?.follow(distance, eye);
     },
     terrainStatus: () => hills?.status() ?? null,
     /** Adds the tracks and trains of a place that has them. They come after the first view, in a file of their own. */
@@ -656,6 +656,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
       if (closed || rails) return made.dispose();
       rails = made;
       scene.add(made.group);
+      if (made.casts.length) detail.shade(made.casts);
     },
     /** The trains that run right now, or null where there are none. */
     rails: () => rails,

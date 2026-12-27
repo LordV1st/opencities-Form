@@ -190,7 +190,7 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
     camera.lookAt(0, 0, 0);
     camera.updateMatrixWorld();
     const plain = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
-    for (const g of blocks()) { const m = new THREE.Mesh(g, plain); m.frustumCulled = false; only.add(m); }
+    for (const g of [...blocks(), ...besides]) { const m = new THREE.Mesh(g, plain); m.frustumCulled = false; only.add(m); }
     const before = renderer.getRenderTarget();
     renderer.setRenderTarget(target);
     renderer.clear();
@@ -218,7 +218,10 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
     uniforms[own].value = t;
   });
 
-  const shade = () => {
+  let besides: THREE.BufferGeometry[] = [];
+  /** Draws the shadows again. `more` is what casts one besides the buildings, such as the roofs over a platform. */
+  const shade = (more?: THREE.BufferGeometry[]) => {
+    if (more) besides = more;
     if (!drawer || gone) return;
     castShadows(drawer, hilly ? 1100 : SHADED, "uSunMap", "uSunView");
     if (hilly) castShadows(drawer, WIDE, "uWideMap", "uWideView");

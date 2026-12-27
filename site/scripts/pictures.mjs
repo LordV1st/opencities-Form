@@ -30,7 +30,7 @@ if (process.env.OUT) {
     await page.evaluate((p) => window.city.setCamera(p), pose);
     await page.waitForTimeout(i ? 5000 : 3000);
     // The sharp ground arrives tile by tile around each new view.
-    await page.waitForFunction(() => { const g = window.city.groundStatus?.(); return !g || !g.waiting; }, null, { timeout: 40_000, polling: 500 }).catch(() => console.log("The sharp ground was still loading"));
+    await page.waitForFunction(() => { const g = window.city.groundStatus?.(); return !g || !g.waiting; }, null, { timeout: 40_000, polling: 500 }).catch(async () => console.log("The sharp ground was still loading:", JSON.stringify(await page.evaluate(() => window.city.groundStatus()))));
     await page.waitForTimeout(1500);
     await page.screenshot({ path: join(process.env.OUT, `${id.split("/").at(-1)}-${i + 1}.jpg`), type: "jpeg", quality: 88, timeout: 120_000 });
     console.log(`Picture ${i + 1} of ${poses.length}`);
