@@ -35,7 +35,6 @@
     {"outline":[[51.839478,8.144567],[51.839274,8.14453],[51.839262,8.144695],[51.839164,8.144676],[51.839146,8.14494],[51.8393,8.144969],[51.839312,8.144803],[51.83933,8.144807],[51.839332,8.144758],[51.839463,8.144783]],"height":9.9,"windows":"separate","wall":"#d6d8d6","roofColor":"#8d8f8e","height_from":"the state's 3D buildings"},
     {"outline":[[51.834788,8.144963],[51.834771,8.144963],[51.834771,8.144945],[51.834652,8.144942],[51.834657,8.144785],[51.834609,8.144784],[51.834606,8.145142],[51.834786,8.145146]],"height":5.8,"wall":"#d6d8d6","roofColor":"#c9cbc8","height_from":"the state's 3D buildings"},
     {"outline":[[51.826811,8.122751],[51.826778,8.12354],[51.826869,8.123551],[51.826903,8.122763]],"turn":-3.9,"height":13.4,"rise":1.8,"roof":"slope","toward":"-v","wall":"#d6d8d6","roofColor":"#dfe1de","height_from":"the state's 3D buildings"},
-    {"outline":[[51.769882,8.195702],[51.769807,8.195665],[51.769763,8.195954],[51.769839,8.195983]],"height":5.5,"rise":2.2,"roof":"gable","wall":"#b9b3a8","roofColor":"#8f908c","height_from":"the state's 3D buildings"},
     {"outline":[[51.846532,8.156247],[51.846391,8.156272],[51.846422,8.156789],[51.84657,8.156765]],"height":4.5,"wall":"#d6d8d6","roofColor":"#cfd0cc","height_from":"its shadow on the photo"},
     {"at":[51.76853,8.145506],"turn":-14.5,"rect":[-12.4,-10.3,13,10.3],"height":8.1,"rise":2.7,"roof":"gable","wall":"#c9b9a4","roofColor":"#b5654a","height_from":"the state's 3D buildings"}
   ],

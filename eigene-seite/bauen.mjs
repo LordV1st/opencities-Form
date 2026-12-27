@@ -152,11 +152,12 @@ writeFileSync(join(out, "_headers"), `/*
 ${draft ? "  X-Robots-Tag: noindex\n" : ""}
 ${["/app/*", `/${PLACE}/squares/*`, `/${PLACE}/ground/*`].map((p) => `${p}\n  Cache-Control: public, max-age=31536000, immutable\n`).join("\n")}`);
 
-// Cloudflare Pages takes 25 MiB a file, and 1,000 files when someone drops a zip on its page.
+// Cloudflare Pages takes 25 MiB a file, and 20,000 files from Wrangler. It takes only 1,000 when someone drops a zip on its page.
 const all = [], walk = (folder) => { for (const e of readdirSync(folder, { withFileTypes: true })) { const f = join(folder, e.name); if (e.isDirectory()) walk(f); else all.push([relative(out, f), statSync(f).size]); } };
 walk(out);
 const [largest, size] = all.reduce((a, b) => (a[1] > b[1] ? a : b)), mb = (n) => (n / 1048576).toFixed(1);
-if (all.length > 1000) fail(`${all.length} files are too many for a zip on Cloudflare Pages, which takes 1,000.`);
+if (all.length > 20_000) fail(`${all.length} files are too many for Cloudflare Pages, which takes 20,000.`);
+if (all.length > 1000) console.log(`${all.length} files are too many to drop the zip on Cloudflare's page, which takes 1,000. Upload the folder with Wrangler.`);
 if (size > 25 * 1048576) fail(`${largest} has ${mb(size)} MiB. Cloudflare Pages takes 25.`);
 console.log(`${all.length} files, ${mb(all.reduce((n, [, s]) => n + s, 0))} MiB. The largest is ${largest} with ${mb(size)} MiB.`);
 if (draft) { console.log(`Still missing in betreiber.json: ${missing.join("; ")}`); if (final) fail("The public page needs these details."); }
