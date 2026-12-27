@@ -1,7 +1,7 @@
 // The asphalt of Oelde's pump track, with the lines along its lanes, the grass between them and the pavers on its steep sides. Called by oelde-park.mjs.
 // Outlines and lines come from the state's aerial photo of March 2026 (Geobasis NRW). Their heights come from a photo of 27 December 2026, whose viewpoint was worked out from the same lines, and from the state's surface model of March 2026, which is too soft for the waves alone. All of it is in oelde-pump.json.
 // The people and the graffiti in the photo are left out on purpose, and the photo itself is not in the repository.
-import { edgeOf, heights, inside, PUMP } from "./oelde-park-data.mjs";
+import { COARSE, edgeOf, heights, inside, PUMP } from "./oelde-park-data.mjs";
 import { chances, cloud, ground, painted, STONE } from "./oelde-park-kit.mjs";
 import { noise } from "./sculpt.mjs";
 
@@ -57,26 +57,27 @@ function* dashes(at, wide, long, gap) {
   }
 }
 
-export function track(m, { pic, P, level }) {
-  const g = PUMP.ground, close = { up: heights, fine: g.step, from: [g.x, g.y], smooth: 0.2 }, grown = { ...close, fine: g.step * 2 };
+/** Draws the track. `phone` draws it with a quarter of the triangles. Taking corners away afterwards would tear the lines, because they lie only a centimeter above the asphalt. */
+export function track(m, { pic, P, level, phone }) {
+  const g = PUMP.ground, up = phone ? COARSE.heights : heights, fine = phone ? COARSE.step : g.step, close = { up, fine, from: [g.x, g.y], smooth: 0.2 }, grown = { ...close, fine: g.step * 2 };
   // Grass in the islands, and around the outside, where it sinks into the map's own ground.
   const turf = { ...grown, size: 2.4, turn: 17, tint: lawn }, green = pic(P.turf, "#7a8e62");
   for (const r of PUMP.islands) m.lay(green, r, -0.012, turf);
-  const outer = PUMP.asphalt, sink = (x, y) => { const t = min(1, edgeOf(outer, [x, y]) / 1.4); return heights(x, y) * (1 - t) + (ground(x, y) + 0.035) * t; };
+  const outer = PUMP.asphalt, sink = (x, y) => { const t = min(1, edgeOf(outer, [x, y]) / 1.4); return up(x, y) * (1 - t) + (ground(x, y) + 0.035) * t; };
   for (const piece of strip(outer, PUMP.around)) if (!inside(NO_GRASS, middle(piece))) m.lay(green, piece, -0.012, { ...turf, up: sink, smooth: 0.4 });
   // The asphalt itself, a little thicker than the grass beside it.
   m.lay(pic(P.asphalt, "#66686b"), outer, 0.02, { ...close, holes: PUMP.islands, size: 1.7, turn: 31, tint: tar });
-  for (const r of [outer, ...PUMP.islands]) m.skirt([STONE, "#4c4d4f"], r, (x, y) => heights(x, y) + 0.02, 0.12);
+  for (const r of [outer, ...PUMP.islands]) m.skirt([STONE, "#4c4d4f"], r, (x, y) => up(x, y) + 0.02, 0.12);
   // Lines along the lanes. Close up they are rows of short dashes, and around the banks one wide band that tapers off.
   for (const { color, wide, solid, at } of PUMP.lines) for (const ring of solid ? dashes(at, (t) => wide * min(1, 0.45 + 3 * min(t, 1 - t)), 1.2, 0) : dashes(at, wide, color === "r" ? 1.2 : 0.47, color === "r" ? 0 : 0.03)) m.lay([4, PAINTS[color]], ring, 0.031, close);
   // Pavers with holes for grass, on the steep sides beside the jumps, and gravel that shows where the grass is worn.
-  for (const r of PUMP.pavers) m.lay(pic(P.comb, "#a9ab9a", "#ffffff", STONE), r, 0.012, { ...grown, up: (x, y) => max(heights(x, y), ground(x, y)), size: 1.1, turn: 40 });
+  for (const r of PUMP.pavers) m.lay(pic(P.comb, "#a9ab9a", "#ffffff", STONE), r, 0.012, { ...grown, up: (x, y) => max(up(x, y), ground(x, y)), size: 1.1, turn: 40 });
   const c = chances(4711);
   for (const [x, y, r] of PUMP.gravel) m.lay(pic(P.gravel, "#85877b", "#ffffff", STONE), Array.from({ length: 11 }, (_, i) => { const a = (i / 11) * 2 * PI, l = r * (0.6 + c() * 0.55); return [x + cos(a) * l, y + sin(a) * l]; }).filter((p) => !inside(outer, p) || PUMP.islands.some((i) => inside(i, p))), 0.006, { ...grown, size: 0.9 });
   m.lay(pic(P.light, "#c3bdb2", "#ffffff", STONE), APRON, 0.022, { ...level, size: 1.6, turn: 25 });
   // Dry rushes in the hollow of the eastern island.
   for (let i = 0; i < 46; i++) {
-    const a = c() * 2 * PI, l = c() ** 0.6, x = 151.6 + cos(a) * l * 2.6, y = 11.6 + sin(a) * l * 1.7, turn = c() * PI, w = 0.35 + c() * 0.25, h = heights(x, y) - 0.05, tall = 0.45 + c() * 0.4;
+    const a = c() * 2 * PI, l = c() ** 0.6, x = 151.6 + cos(a) * l * 2.6, y = 11.6 + sin(a) * l * 1.7, turn = c() * PI, w = 0.35 + c() * 0.25, h = up(x, y) - 0.05, tall = 0.45 + c() * 0.4;
     for (const t of [turn, turn + PI / 2]) m.sheet(pic(P.grass, "#8b7a55", "#b9a27c"), [x - cos(t) * w, y - sin(t) * w], [x + cos(t) * w, y + sin(t) * w], h, h + tall, [[0, 1], [1, 1], [1, 0], [0, 0]]);
   }
 }

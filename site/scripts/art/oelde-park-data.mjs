@@ -2,7 +2,7 @@
 // Park meters run east and south from a point 1100 m east and 400 m south of the city's center, so that the numbers stay short.
 import { readFileSync } from "node:fs";
 
-const { floor, hypot, max, min } = Math;
+const { ceil, floor, hypot, max, min } = Math;
 export const DATA = JSON.parse(readFileSync(new URL("oelde-park.json", import.meta.url), "utf8"));
 export const FOLDER = new URL("../../../places/de/oelde/", import.meta.url).pathname, SCENE = `${FOLDER}scene.json`, CENTER = [51.8256, 8.1443], KY = 111320, KX = KY * Math.cos((CENTER[0] * Math.PI) / 180);
 const [EAST, SOUTH] = [1100, 400];
@@ -23,8 +23,11 @@ const flat = ({ high, x: x0, y: y0, step, across }, x, y) => {
   const c = max(0, min(across - 1.001, (x - x0) / step)), r = max(0, min(high.length / across - 1.001, (y - y0) / step)), i = floor(c), j = floor(r), u = c - i, v = r - j, k = j * across + i;
   return (u + v <= 1 ? high[k] * (1 - u - v) + high[k + 1] * u + high[k + across] * v : high[k + across + 1] * (u + v - 1) + high[k + 1] * (1 - v) + high[k + across] * (1 - u)) / 100;
 };
+const on = (g) => (x, y) => (x > track.x && y > track.y && x < far[0] && y < far[1] ? flat(g, x, y) : read(wide, x, y));
 /** The measured ground in meters above the map's zero. */
-export const heights = (x, y) => (x > track.x && y > track.y && x < far[0] && y < far[1] ? flat(track, x, y) : read(wide, x, y));
+export const heights = on(track);
+/** The pump track with every second height, for phones. */
+export const COARSE = { step: track.step * 2, heights: on({ ...track, step: track.step * 2, across: ceil(track.across / 2), high: track.high.filter((_, i) => i % track.across % 2 === 0 && floor(i / track.across) % 2 === 0) }) };
 export const inside = (p, [x, y]) => { let is = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > y !== p[j][1] > y && x < ((p[j][0] - p[i][0]) * (y - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) is = !is; return is; };
 /** How far a spot is from an outline. */
 export const edgeOf = (p, [x, y]) => min(...p.map(([a, b], i) => { const [c, d] = p[(i + 1) % p.length], t = max(0, min(1, ((x - a) * (c - a) + (y - b) * (d - b)) / ((c - a) ** 2 + (d - b) ** 2 || 1))); return hypot(x - a - (c - a) * t, y - b - (d - b) * t); }));

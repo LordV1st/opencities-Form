@@ -305,7 +305,7 @@ function boulders(m, light) {
   { const [x, y] = [139.9, 74.1], z2 = stand(x, y); for (let i = 0; i < 10; i++) { const [a, b] = [i, i + 1].map((k) => (k * PI) / 5); m.quad([PAINT, i % 2 ? "#c3352d" : "#ece9e2"], [[x + 0.42 * cos(a), y + 0.42 * sin(a), z2], [x + 0.42 * cos(b), y + 0.42 * sin(b), z2], [x + 0.42 * cos(b), y + 0.42 * sin(b), z2 + 0.2], [x + 0.42 * cos(a), y + 0.42 * sin(a), z2 + 0.2]], { out: [x, y, z2 + 0.1] }); } m.soft([STONE, "#a9a396"], [x, y, z2 + 0.18], (u, h, v) => max(egg(u, h, v, 0.36, 0.42, 0.36), -h), [-0.5, -0.05, -0.5, 0.5, 0.6, 0.5], 0.08); }
 }
 
-function pump(m, light) {
+function pump(m, light, phone) {
   // The shelter: 6.30 by 2.80 m, 2.50 m high at its eaves, on slim posts, with a roof of trapezoid sheet.
   const c = [130.5, 44.6], a = (25 * PI) / 180, t = [cos(a), sin(a)], n = [-sin(a), cos(a)], q = (u, v) => [c[0] + t[0] * u + n[0] * v, c[1] + t[1] * u + n[1] * v], z = stand(...c) + 0.04, gray = [PAINT, "#383e42"], high = (v) => z + 2.62 - v * 0.09;
   const roof = [q(-3.15, -1.4), q(3.15, -1.4), q(3.15, 1.4), q(-3.15, 1.4)], tops = [-1.4, -1.4, 1.4, 1.4].map(high);
@@ -316,7 +316,7 @@ function pump(m, light) {
   for (const u of [-2.9, 0, 2.9]) m.quad(gray, [[...q(u, -1.35), high(-1.35) - 0.12], [...q(u, 1.35), high(1.35) - 0.12], [...q(u, 1.35), high(1.35) - 0.2], [...q(u, -1.35), high(-1.35) - 0.2]]);
   bench(m, q(-2.6, 1.0), q(-0.2, 1.0), -1, "#a08d76"); bench(m, q(0.2, 1.0), q(2.6, 1.0), -1, "#a08d76");
   m.lay(pic(P.light, "#c3bdb2", "#ffffff", STONE), [q(-3.6, -2.2), q(3.9, -2.2), q(3.9, 1.7), q(-3.6, 1.7)], 0.035, { size: 1.6, turn: 25 });
-  track(m, { pic, P, level });
+  track(m, { pic, P, level, phone });
   // The second lamp stands where its shadow begins on the aerial photo.
   lamp(m, [136.3, 43.1], [-0.55, -0.83], 3.8); lamp(m, [124.85, 35.45], [0.75, -0.66], 5.5); arch(m, [135.6, 45.7], [0.8, 0.55], 0.8, 0.8, [METAL, ZINC]); bin(m, q(-3.7, 0.9), q(-3.3, 0.95));
   const p = [q(3.35, -1.2), q(3.35, -0.2)], z2 = stand(...p[0]); for (const e of p) m.tube([METAL, ZINC], [[...e, z2 - 0.1], [...e, z2 + 1.55]], 0.026); m.board(pic(P.info, "#e8e4da", "#ffffff", PAINT), p[1], p[0], z2 + 0.55, z2 + 1.55, undefined, [METAL, ZINC]);
@@ -343,7 +343,7 @@ const MODELS = {
   courts: ["bewegungspark-oelde-streetball", { name: "Streetball im Bewegungspark Oelde", building: "w35325324", spot: [48.5, 75], draw: courts, source: SOURCE, notes: `${NOTE} The baskets are of a usual size.` }],
   pitch: ["bewegungspark-oelde-bolzplatz", { name: "Bolzplatz im Bewegungspark Oelde", building: "w35325325", spot: [81.5, 40], draw: pitch, source: SOURCE, notes: `${NOTE} How thick the plants on the fence are is estimated.` }],
   boulders: ["bewegungspark-oelde-kletterfelsen", { name: "Kletterfelsen im Bewegungspark Oelde", building: "n12061201278", spot: [116, 74], draw: boulders, source: SOURCE, notes: `${NOTE} The hollows and holds of the climbing boulders are estimated.` }],
-  pump: ["pumptrack-oelde", { name: "Pumptrack Oelde", building: "w1302267631", spot: [134, 20], draw: pump, source: SOURCE, notes: "Outlines and lines from the state's aerial photo of March 2026. Their heights, and the waves and banks, from a photo of 27 December 2026 and the state's surface model of March 2026. In the eastern half, which only a softer aerial photo shows, spots can be off by about 20 cm. The shelter's size comes from its maker, Thieme. How high the second lamp is, and how wide the painted lines are, is estimated." }],
+  pump: ["pumptrack-oelde", { name: "Pumptrack Oelde", building: "w1302267631", spot: [134, 20], draw: pump, phone: true, source: SOURCE, notes: "Outlines and lines from the state's aerial photo of March 2026. Their heights, and the waves and banks, from a photo of 27 December 2026 and the state's surface model of March 2026. In the eastern half, which only a softer aerial photo shows, spots can be off by about 20 cm. The shelter's size comes from its maker, Thieme. How high the second lamp is, and how wide the painted lines are, is estimated." }],
 };
 const wanted = process.argv.slice(2);
 for (const [name, [id, o]] of Object.entries(MODELS)) if (!wanted.length || wanted.includes(name)) await putOnMap(id, o, pictures);
