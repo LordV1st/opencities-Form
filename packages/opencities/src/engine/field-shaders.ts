@@ -78,7 +78,8 @@ export const fieldFragment = /* glsl */ `
   uniform vec3 uMain[${KINDS.length}], uOther[${KINDS.length}], uTop[${KINDS.length}], uRows[${KINDS.length}]; uniform float uTime, uStorm; uniform sampler2D uEdges; uniform vec2 uEdgeMap;
   ${shared}
   ${blossoms}
-  float dots(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+  // Kept small first: far from the center a graphics card has too few digits left, and the spots become stripes.
+  float dots(vec2 p) { return fract(sin(dot(mod(p, 977.0), vec2(12.9898, 78.233))) * 43758.5453); }
   float soft(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(dots(i), dots(i + vec2(1.0, 0.0)), f.x), mix(dots(i + vec2(0.0, 1.0)), dots(i + vec2(1.0, 1.0)), f.x), f.y); }
   /** How much of a pixel, \`px\` meters wide, lies on a line that is \`wide\` meters across and \`off\` meters away. */
   float line(float off, float wide, float px) { return 1.0 - smoothstep(max(0.0, wide - px) * 0.5, (wide + px) * 0.5, abs(off)); }
@@ -274,9 +275,11 @@ export const thingFragment = /* glsl */ `
   void main() {
     vec3 n = normalize(vNormal2), c;
     float near = 1.0 - smoothstep(60.0, 260.0, vDist), light = 0.62 + 0.5 * max(0.0, dot(n, uSun)) * (1.0 - 0.6 * uStorm) + 0.12 * n.y;
+    // Leaves are counted from the foot of their own tree, for the same reason.
+    vec3 leafy = vIn * 3.0 + vSeed * 40.0; leafy += 0.12 * sin(leafy.yzx * 7.0);
     // Up close the edge of a crown is made of leaves, not of a ball.
-    if (vPart == 0 && vDist < 90.0 && abs(dot(n, normalize(cameraPosition - vPos))) < (0.4 * soft(vPos * 6.0) + 0.42 * soft(vPos * 23.0)) * (1.0 - vDist / 90.0)) discard;
-    if (vPart == 0) c = uLeaf[vKind] * (0.86 + 0.28 * vSeed) * (1.0 + 0.7 * near * (0.6 * soft(vPos * 4.5) + 0.4 * soft(vPos * 13.0) - 0.5)) * (1.0 + 0.75 * (1.0 - smoothstep(8.0, 40.0, vDist)) * (soft(vPos * 34.0) - 0.5)) * (0.72 + 0.42 * smoothstep(0.1, 0.9, vIn.y));
+    if (vPart == 0 && vDist < 90.0 && abs(dot(n, normalize(cameraPosition - vPos))) < (0.4 * soft(leafy * 6.0) + 0.42 * soft(leafy * 23.0)) * (1.0 - vDist / 90.0)) discard;
+    if (vPart == 0) c = uLeaf[vKind] * (0.86 + 0.28 * vSeed) * (1.0 + 0.7 * near * (0.6 * soft(leafy * 4.5) + 0.4 * soft(leafy * 13.0) - 0.5)) * (1.0 + 0.75 * (1.0 - smoothstep(8.0, 40.0, vDist)) * (soft(leafy * 34.0) - 0.5)) * (0.72 + 0.42 * smoothstep(0.1, 0.9, vIn.y));
     else if (vPart == 1) c = uTop[vKind];
     else if (vPart == 2) {
       // Straw is wound around the bale, so its ends show a spiral.
