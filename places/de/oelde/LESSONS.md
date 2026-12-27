@@ -76,3 +76,12 @@
 - **Two blocks were wrong without anyone noticing.** A flat building of one storey stood 9 m tall, and a house with a steep roof was a cube. The photos showed both.
 - **Look at it as a figure on the street too, and in the size of a phone.** The file for phones had lost the thin bars of the railing, so `packNear` takes `thin` now. And the street that is drawn around people had a gap at each end of the bridge, where the map cuts it in two.
 - **Left out on purpose:** a barrier that hung on the railing, people, cars with their plates, and a red sculpture at the end of the street, whose artist has the rights to it.
+
+## Whole streets after photos
+
+`site/scripts/art/oelde.mjs` draws about 100 houses along the old streets of Oelde and Stromberg, one file for each street. Run it again after anything that changes the ground, and then `npm run solar -- places/de/oelde`.
+
+- **Say how high above the sea a house's own zero lies.** The viewer counts a building's heights from the average ground under everything that stands on it, so steps and garden walls lift the whole house. Two houses stood 1.3 m too high. `zero` and `settle` in `oelde-ground.mjs` put that right.
+- **The state's 3D model gives the floor of a house as its lowest ground, which can be a cellar stair.** At Poststraße 6 that was 0.7 m too low. The photo showed it.
+- **Stand where the photographer stood.** Once the spot, direction and lens of a photo are worked out from a few corners of the house, a picture of the finished map from there fits beside the photo, and every wrong height or window shows. It also shows if the spot is right: the eye came out 1.5 to 2 m above the street almost every time.
+- **Check in a new aerial photo that a house still stands.** Three houses from photos of 2021 were gone in 2024.
