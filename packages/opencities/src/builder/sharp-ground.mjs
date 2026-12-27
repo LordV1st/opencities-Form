@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, w
 import { join } from "node:path";
 import sharp from "sharp";
 import { packTiles, SHARP_LEVELS, SHARP_TILE } from "../engine/sharp-format.mjs";
+import { drawnIn } from "./drawn.mjs";
 import { METERS } from "./geo.mjs";
 import { paintRoads, photoKey, PHOTOS } from "./ground.mjs";
 import { cacheDir, getBytes } from "./net.mjs";
@@ -57,7 +58,7 @@ async function inTurn(list, many, work) {
   await Promise.all(Array.from({ length: many }, async () => { for (let q; (q = left.shift()) !== undefined; ) await work(q); }));
 }
 
-/** Makes the sharp ground of a place, in `.cache/ground/`, because it is too large for the repository. `from` is a folder with photos that were downloaded before, `a_<x>_<y>.jpg` for the fine level and `b_<x>_<y>.jpg` for the middle one. `m_<x>_<y>.png`, if there is one, is laid over the fine photo: a better picture of a square, clear wherever the photo should stay. Without a folder, the photos come from the state's server. */
+/** Makes the sharp ground of a place, in `.cache/ground/`, because it is too large for the repository. `from` is a folder with photos that were downloaded before, `a_<x>_<y>.jpg` for the fine level `b_<x>_<y>.jpg` for the middle one, and `w_<x>_<y>.jpg`, 512 pixels wide, for the widest one where a place draws nothing but the ground. `m_<x>_<y>.png`, if there is one, is laid over the fine photo: a better picture of a square, clear wherever the photo should stay. Without a folder, the photos come from the state's server. */
 export async function addSharpGround(folder, say, { from } = {}) {
   const place = JSON.parse(readFileSync(join(folder, "place.json"), "utf8")), scene = JSON.parse(readFileSync(join(folder, "scene.json"), "utf8")), [lat0, lon0] = place.center, kx = METERS * Math.cos((lat0 * Math.PI) / 180);
   const codes = folder.split("/").slice(-2), source = PHOTOS[photoKey(codes[0], place.center)];
@@ -66,16 +67,18 @@ export async function addSharpGround(folder, say, { from } = {}) {
   const own = (place.landmarks ?? []).map((l) => spotOf(l.id)).filter(Boolean), more = [place.view?.at, place.walk?.at, ...(place.sharp ?? [])].filter(Boolean).map(([lat, lon]) => [(lon - lon0) * kx, (lat - lat0) * METERS]);
   // Whoever downloaded photos has already chosen where.
   const given = from && readdirSync(from).flatMap((f) => /^a_(-?\d+_-?\d+)\.jpg$/.exec(f)?.[1] ?? []);
-  const fine = given ? new Set(given) : finePieces(scene, [...own, ...more]), side = Math.ceil(place.reach / MIDDLE_PIECE), middle = [];
-  for (let x = -side; x < side; x++) for (let y = -side; y < side; y++) middle.push([x, y]);
-  const read = async (letter, x, y, wide) => {
+  const fine = given ? new Set(given) : finePieces(scene, [...own, ...more]), side = Math.ceil(place.reach / MIDDLE_PIECE), drawn = drawnIn(folder, place), square = [], middle = [], plain = [];
+  for (let x = -side; x < side; x++) for (let y = -side; y < side; y++) square.push([x, y]);
+  // Where the place draws nothing but the ground, only the widest level is needed.
+  for (const [x, y] of square) (!drawn || Array.from({ length: 81 }, (_, k) => [(x + (k % 9) / 8) * MIDDLE_PIECE, (y + Math.floor(k / 9) / 8) * MIDDLE_PIECE]).some(drawn.on) ? middle : plain).push([x, y]);
+  const read = async (letter, x, y, wide, size = PIECE) => {
     const file = from && join(from, `${letter}_${x}_${y}.jpg`);
-    if (file) { if (existsSync(file)) return readFileSync(file); if (letter === "b") throw new Error(`${file} is missing`); return null; }
-    return getBytes(source.at([lon0 + (x * wide) / kx, lat0 + (y * wide) / METERS, lon0 + ((x + 1) * wide) / kx, lat0 + ((y + 1) * wide) / METERS], PIECE), { timeout: 180_000 });
+    if (file) { if (existsSync(file)) return readFileSync(file); if (letter !== "a") throw new Error(`${file} is missing`); return null; }
+    return getBytes(source.at([lon0 + (x * wide) / kx, lat0 + (y * wide) / METERS, lon0 + ((x + 1) * wide) / kx, lat0 + ((y + 1) * wide) / METERS], size), { timeout: 180_000 });
   };
-  // One brightness for all of it, or every piece would end in a visible edge.
-  const means = [];
-  await inTurn(middle, 4, async ([x, y]) => { const { channels } = await sharp(await read("b", x, y, MIDDLE_PIECE)).resize(64).stats(); means.push((channels[0].mean + channels[1].mean + channels[2].mean) / 3); });
+  // One brightness for all of it, or every piece would end in a visible edge. It comes from the middle of the place, so it stays the same when more is drawn around it.
+  const means = [], core = Math.ceil((place.draws?.core ?? place.reach) / MIDDLE_PIECE);
+  await inTurn(middle.filter(([x, y]) => Math.min(x, y) >= -core && Math.max(x, y) < core), 4, async ([x, y]) => { const { channels } = await sharp(await read("b", x, y, MIDDLE_PIECE)).resize(64).stats(); means.push((channels[0].mean + channels[1].mean + channels[2].mean) / 3); });
   const lift = Math.min(1.25, 118 / (means.reduce((a, b) => a + b, 0) / means.length));
   say(`${place.name}: ${fine.size} pieces with ${FINE.size * 100} cm to a pixel and ${middle.length} with ${MIDDLE.size * 100} cm. Brightness ${lift.toFixed(2)}.`);
   const files = new Map(), wide = new Map();
@@ -99,6 +102,7 @@ export async function addSharpGround(folder, say, { from } = {}) {
     wide.set(`${x}_${-y - 1}`, await sharp(far).webp({ quality: 60, effort: 5, smartSubsample: true }).toBuffer());
     if (++done % 32 === 0) say(`${done} of ${middle.length}`);
   });
+  await inTurn(plain, 4, async ([x, y]) => wide.set(`${x}_${-y - 1}`, await sharp(await roads(await (await relight(await read("w", x, y, MIDDLE_PIECE, SHARP_TILE), lift)).png({ compressionLevel: 0 }).toBuffer(), x, y, MIDDLE_PIECE, 0.5)).webp({ quality: 60, effort: 5, smartSubsample: true }).toBuffer()));
   const across = SHARP_LEVELS[2].across;
   for (const k of new Set([...wide.keys()].map((k) => k.split("_").map((n) => Math.floor(Number(n) / across)).join("_")))) {
     const [x, z] = k.split("_").map(Number);

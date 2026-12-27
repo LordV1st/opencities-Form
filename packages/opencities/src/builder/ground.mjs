@@ -69,7 +69,8 @@ export function stepsOf(up, low) {
 
 /** The most heights along one side of the grid. A wide map spaces them further apart, because twice as wide would take four times the memory. */
 const ALONG = 841;
-export const stepFor = (half, step) => Math.max(step, Math.ceil((2 * half) / (ALONG - 1)));
+/** A square of which only a part is drawn (`draws`) keeps its step, because the rest of it is smooth and takes little room. */
+export const stepFor = (half, step, draws = null) => (draws ? step : Math.max(step, Math.ceil((2 * half) / (ALONG - 1))));
 
 /** How far around a summit the ground is raised with it, and the largest difference that is still blur and not a mistake on the map, in meters. */
 const SHOULDER = 600, BLUR = 150;
@@ -88,8 +89,19 @@ export function raisePeaks(up, across, half, [lat0, lon0], peaks) {
   return Array.from(up, (v, k) => v + rise[k]);
 }
 
-/** Real ground heights on a square grid. `known` gives the bare ground where a city publishes it: null over water, and undefined where the world's heights should stay. It is also told the world's height, to blend the two. Flat places return null, which draws sharper streets, with the heights in `flat`, so the map can still say how high it is. `keep` keeps low hills, such as Mumbai's island; `forceFlat` levels a wide coastal plain whose coarse heights would blur the streets. With `survey`, the US survey is asked first. `peaks` are summits with a recorded height, for the world's heights only, unless `raise` is on. `level` says that the lowest ground is one even level, which is then drawn as sharply as a flat map. `settle` puts a few surveyed levels into the grid. */
-export async function hillsFor(center, half, step = 32, { survey = false, keep = false, forceFlat = false, known = null, tall = null, lakes = [], peaks = [], raise = false, level = false, settle = null, say = () => {} } = {}) {
+/** Keeps only every fourth height where a place draws nothing but the ground, and goes straight from one to the next. Seen from far away it looks the same, and it takes a tenth of the room. */
+export function smoothOutside(up, across, half, on) {
+  const cell = (2 * half) / (across - 1), EVERY = 4, last = across - 1;
+  return up.map((v, k) => {
+    const i = k % across, j = Math.floor(k / across);
+    if (on([i * cell - half, half - j * cell])) return v;
+    const a = i - (i % EVERY), b = j - (j % EVERY), c = Math.min(last, a + EVERY), d = Math.min(last, b + EVERY), u = c > a ? (i - a) / (c - a) : 0, w = d > b ? (j - b) / (d - b) : 0;
+    return (up[b * across + a] * (1 - u) + up[b * across + c] * u) * (1 - w) + (up[d * across + a] * (1 - u) + up[d * across + c] * u) * w;
+  });
+}
+
+/** Real ground heights on a square grid. `known` gives the bare ground where a city publishes it: null over water, and undefined where the world's heights should stay. It is also told the world's height, to blend the two. Flat places return null, which draws sharper streets, with the heights in `flat`, so the map can still say how high it is. `keep` keeps low hills, such as Mumbai's island; `forceFlat` levels a wide coastal plain whose coarse heights would blur the streets. With `survey`, the US survey is asked first. `peaks` are summits with a recorded height, for the world's heights only, unless `raise` is on. `level` says that the lowest ground is one even level, which is then drawn as sharply as a flat map. `settle` puts a few surveyed levels into the grid. `draws` says which part of the square is drawn (`drawnIn`), and only that part keeps every height. */
+export async function hillsFor(center, half, step = 32, { draws = null, survey = false, keep = false, forceFlat = false, known = null, tall = null, lakes = [], peaks = [], raise = false, level = false, settle = null, say = () => {} } = {}) {
   const across = Math.round((2 * half) / step) + 1;
   let up = survey ? await surveyed(center, half, across).catch((e) => (say(`The US survey's ground heights couldn't be read, so coarser ones are used: ${e.message}`), null)) : null;
   const sharpest = Boolean(up);
@@ -101,6 +113,7 @@ export async function hillsFor(center, half, step = 32, { survey = false, keep =
   if (peaks.length && !sharpest && (!known || raise)) up = raisePeaks(up, across, half, center, peaks);
   if (settle) up = settle(up, across, half, center);
   up = Array.from(up, (v) => Math.max(v, -5));
+  if (draws) up = smoothOutside(up, across, half, draws.on);
   const sorted = [...up].sort((a, b) => a - b), low = sorted[0], relief = sorted[Math.floor(up.length * 0.98)] - sorted[Math.floor(up.length * 0.02)];
   if (forceFlat || (relief < 25 && !keep)) return { hills: null, relief, flat: { up, half, across } };
   return { relief, survey: sharpest, hills: { half, across, low: Math.round(low * 10) / 10, ...(level && { level }), steps: stepsOf(up, low) } };
