@@ -5,6 +5,12 @@ import { fromGrid } from "../../../packages/opencities/src/builder/nrw.mjs";
 const { PI, abs, atan2, ceil, cos, floor, hypot, max, min, round, sin, sqrt } = Math, INTO = -0.1;
 const fine = (v) => round(v * 1e8) / 1e8, cm = (v) => round(v * 100) / 100;
 
+/** The page of a photo on Wikimedia Commons, and the state's surface model, which heights and roofs are measured in. */
+export const commons = (name) => `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(name.replaceAll(" ", "_"))}`;
+export const MODEL = "https://www.wcs.nrw.de/geobasis/wcs_nw_ndom?SERVICE=WCS&REQUEST=GetCapabilities";
+/** The four corners between two x and two y. */
+export const rect = (x0, x1, y0, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+
 /** `turn` is how far the building's x axis is turned from east toward north, in degrees. */
 export function building(east, north, turn) {
   const out = [], c = cos((turn * PI) / 180), s = sin((turn * PI) / 180);
@@ -22,7 +28,7 @@ export function building(east, north, turn) {
     if (roof) Object.assign(section, { roof, roofHeight: min(cm(rise), floor((section.top - (section.base ?? 0)) * 100 + 1e-6) / 100, section.top - (section.base ?? 0)), ...(toward && { slopeToward: bearing(toward) }), ...(ridge && { ridge }) });
     out.push(section);
   };
-  const block = (x0, x1, y0, y1, base, top, wall, more) => add([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], base, top, wall, more);
+  const block = (x0, x1, y0, y1, base, top, wall, more) => add(rect(x0, x1, y0, y1), base, top, wall, more);
   /** A flat sloping roof over any outline. `up` gives its height at a spot. */
   const plane = (ring, base, up, wall, roofColor) => {
     const [x, y] = [0, 1].map((k) => ring.reduce((n, p) => n + p[k], 0) / ring.length), o = up([x, y]), g = [up([x + 0.01, y]) - o, up([x, y + 0.01]) - o], ups = ring.map(up), top = max(...ups), rise = top - min(...ups);
@@ -38,7 +44,7 @@ export function building(east, north, turn) {
     // A strip on the wall reaches a little way into it, and a narrow one reaches farther.
     const thin = (u0, u1, d, set) => { const back = deep(u0, u1, d, set); return [at(u0, d), at(u1, d), at(u1, back), at(u0, back)]; };
     const f = {
-      long, at, n, t,
+      long, at,
       box(u0, u1, z0, z1, d, color, { back = INTO, ...more } = {}) {
         if (u1 - u0 <= 0.02 || z1 - z0 <= 0.02) return;
         // A rod that stands free stays as narrow as it can when seen from the front.
@@ -74,7 +80,8 @@ export function building(east, north, turn) {
         f.under(u - w / 2, u + w / 2, spring, (x) => spring + archUp(x - u, w / 2, apex - spring), n, d, color, more);
       },
       /** Circles inside each other, from the widest to the smallest, as [radius, color]. Over the middle the smaller ones lie in front. Under it the wider ones do, each cut out along its curve, because a section can only slope along its top. */
-      circles(u, z, list, around, d, { n = 16, step = 0.02 } = {}) {
+      circles(u, z, list, around, d, { n = 16 } = {}) {
+        const step = 0.02;
         list.forEach(([r, color], i) => f.under(u - r, u + r, z, (x) => z + sqrt(max(0, r * r - (x - u) ** 2)), n, d + step * (i + 1), color));
         const last = list.at(-1);
         f.box(u - last[0], u + last[0], z - last[0], z, d + step, last[1]);
@@ -83,6 +90,11 @@ export function building(east, north, turn) {
           f.under(u - r, u + r, z - out, (x) => z - sqrt(max(0, r * r - (x - u) ** 2)), n, at, color);
           for (const s of [-1, 1]) f.box(u + (s * (r + out)) / 2 - (out - r) / 2, u + (s * (r + out)) / 2 + (out - r) / 2, z - out, z, at, color);
         }
+      },
+      /** A round disc: slopes over its middle and small steps under it. */
+      disc(u, z, r, d, color, n = 8) {
+        f.under(u - r, u + r, z, (x) => z + sqrt(max(0, r * r - (x - u) ** 2)), n, d, color);
+        for (let i = 0; i < n; i++) { const x = -r + ((i + 0.5) * 2 * r) / n; f.box(u - r + (i * 2 * r) / n, u - r + ((i + 1) * 2 * r) / n, z - sqrt(r * r - x * x), z, d, color); }
       },
       /** A ring of straight bars. */
       hoop(u, z, r, thick, d, color, n = 24) { for (let i = 0; i < n; i++) { const [p, q] = [(i * 2 * PI) / n, ((i + 1) * 2 * PI) / n]; f.bar(u + r * cos(p), z + r * sin(p), u + r * cos(q), z + r * sin(q), thick, d, color, { step: 0.4 }); } },

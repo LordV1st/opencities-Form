@@ -6,9 +6,13 @@ import { createInterface } from "node:readline";
 import timeZoneAt from "@photostructure/tz-lookup";
 import { needed, wayOf } from "../engine/bus-times.ts";
 import { readExtract } from "./extract.mjs";
+import { METERS } from "./geo.mjs";
+import { ROADS } from "./roads.mjs";
 
 /** How far a bus drives from the middle of its road, in meters, by the road's width on the map. Cars on wide roads keep 3.4. */
 export const laneOf = (width, oneway) => (oneway ? 0 : width >= 9 ? 3.2 : width / 4);
+/** How wide each kind of road with traffic is drawn. */
+const { pedestrian: _, ...STREETS } = ROADS, WIDE = { ...STREETS, service: 5, busway: 5 };
 const BUS = 2.55, clamp = (n, a, b) => Math.min(b, Math.max(a, n)), ease = (t) => t * t * (3 - 2 * t);
 
 /** One line of a CSV file. */
@@ -67,6 +71,8 @@ export function evenly(due, most, need, lay) {
   return x.map(Math.round);
 }
 
+/** The compass direction, in degrees, of a way that goes `dx` east and `dy` north. */
+const compass = (dx, dy) => ((Math.atan2(dx, dy) * 180) / Math.PI + 360) % 360;
 const along = (line) => { const at = [0]; for (let i = 1; i < line.length; i++) at.push(at[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1])); return at; };
 /** The spot this many meters along a line, and which way the line goes there. */
 export function spotOn(line, at, s) {
@@ -216,27 +222,30 @@ export function yardAt(lanes, crossings, lineOf, street) {
   const on = new Set(roads.flatMap((r) => r.nodes)), across = crossings.filter((w) => w.nodes.some((n) => on.has(n)));
   // A lane widens where it leaves the street. The crossing there says how wide it is.
   for (const node of new Set(across.flatMap((w) => w.nodes.filter((n) => on.has(n))))) {
-    const ends = across.filter((w) => w.nodes.includes(node)).flatMap(lineOf), wide = Math.max(...ends.flatMap((p) => ends.map((q) => Math.hypot(p[0] - q[0], p[1] - q[1])))), mid = lineOf(lanes.find((w) => w.nodes.includes(node)))[lanes.find((w) => w.nodes.includes(node)).nodes.indexOf(node)];
+    const ends = across.filter((w) => w.nodes.includes(node)).flatMap(lineOf), wide = Math.max(...ends.flatMap((p) => ends.map((q) => Math.hypot(p[0] - q[0], p[1] - q[1])))), lane = lanes.find((w) => w.nodes.includes(node)), mid = lineOf(lane)[lane.nodes.indexOf(node)];
     const beside = lines.flatMap((l) => { const at = along(l); return Array.from({ length: Math.ceil(at.at(-1)) }, (_, s) => spotOn(l, at, s)).filter((p) => Math.hypot(p.x - mid[0], p.y - mid[1]) < wide * 0.9).flatMap((p) => [-3, 3].map((o) => [p.x + p.dy * o, p.y - p.dx * o])); });
     fills.push(hull([...ends, ...beside]));
     // The signs stand at both ends of the crossing, a step farther in.
     for (const g of signs) if (g.node === node) { const off = ends.map((p) => (p[0] - mid[0]) * g.dy - (p[1] - mid[1]) * g.dx); Object.assign(g, { x: mid[0] + g.dx * 1.8, y: mid[1] + g.dy * 1.8, left: 0.6 - Math.min(...off), right: 0.6 + Math.max(...off) }); }
   }
-  const turn = (g) => (((Math.atan2(g.dx, g.dy) * 180) / Math.PI) + 360) % 360;
-  return { lines, fills, signs: signs.flatMap((g) => [-g.left, g.right].map((o) => ({ at: [g.x + g.dy * o, g.y - g.dx * o], turn: turn(g) }))), crossings: across.map((w) => ({ id: `w${w.id}`, dashed: w.tags["crossing:markings"] === "dashes", line: lineOf(w) })) };
+  return { lines, fills, signs: signs.flatMap((g) => [-g.left, g.right].map((o) => ({ at: [g.x + g.dy * o, g.y - g.dx * o], turn: compass(g.dx, g.dy) }))), crossings: across.map((w) => ({ id: `w${w.id}`, dashed: w.tags["crossing:markings"] === "dashes", line: lineOf(w) })) };
 }
 
 const plain = (name) => name.toLowerCase().replace(/^[^,]*, */, "").replace(/str(\.|aße)/g, "str").replace(/[^a-z0-9äöüß]/g, "");
 const memo = (f) => { const known = new Map(); return (x) => { if (!known.has(x)) known.set(x, f(x)); return known.get(x); }; };
-const kindOf = (ref) => (/^T/.test(ref) ? "van" : /^B/.test(ref) ? "small" : "bus");
 /** Rail replacement and taxis that come only when called aren't lines with a timetable of their own. */
 const LINE = (ref, type) => (type === "3" || /^7\d\d$/.test(type)) && !/^(SEV|AST|ALT)\b/i.test(ref);
 
-/** Writes `buses.json`. `feed` is a folder with the unzipped GTFS files, with shapes, and `extract` a downloaded map. */
-export async function addBuses(folder, say, { feed, day, extract }) {
+/**
+ * Writes `buses.json`. `feed` is a folder with the unzipped GTFS files, with shapes, and `extract` a downloaded map. `credit` and `license` belong
+ * to the timetable. `small` and `van` are patterns for the numbers of the lines that small buses and vans drive, because no feed says that.
+ */
+export async function addBuses(folder, say, { feed, day, extract, credit, license, small, van }) {
   if (!feed || !extract || !/^\d{4}-\d{2}-\d{2}$/.test(day ?? "")) throw new Error('Say where the timetable and the map are, and which day to show: --gtfs folder --extract map.osm.pbf --day 2027-01-12');
+  if (!credit || !license) throw new Error('Say who made the timetable and what its license is: --credit "DELFI e.V., gtfs.de" --license CC-BY-4.0');
+  const isOne = (pattern) => { const p = pattern && new RegExp(pattern); return (ref) => Boolean(p?.test(ref)); }, isVan = isOne(van), isSmall = isOne(small), kindOf = (ref) => (isVan(ref) ? "van" : isSmall(ref) ? "small" : "bus");
   const place = JSON.parse(readFileSync(join(folder, "place.json"), "utf8")), { center: [lat0, lon0], reach } = place, scene = JSON.parse(readFileSync(join(folder, "scene.json"), "utf8"));
-  const kx = 111320 * Math.cos((lat0 * Math.PI) / 180), xy = (lat, lon) => [(lon - lon0) * kx, (lat - lat0) * 111320], inside = ([x, y]) => Math.abs(x) <= reach && Math.abs(y) <= reach;
+  const kx = METERS * Math.cos((lat0 * Math.PI) / 180), xy = (lat, lon) => [(lon - lon0) * kx, (lat - lat0) * METERS], inside = ([x, y]) => Math.abs(x) <= reach && Math.abs(y) <= reach;
   const file = (name) => join(feed, `${name}.txt`), rows = async (name, keys, only = () => true) => { const out = []; if (existsSync(file(name))) await table(file(name), (get) => { const r = Object.fromEntries(keys.map((k) => [k, get(k)])); if (only(r)) out.push(r); }); return out; };
 
   // The timetable of the day, for every trip that calls inside the map.
@@ -251,7 +260,7 @@ export async function addBuses(folder, say, { feed, day, extract }) {
   for (const [id, l] of shapes) shapes.set(id, l.sort((a, b) => a[0] - b[0]).map(([, lat, lon]) => xy(lat, lon)).filter((p, i, all) => !i || Math.hypot(p[0] - all[i - 1][0], p[1] - all[i - 1][1]) > 0.05));
 
   // The poles, shelters, platforms and one-way roads on the map.
-  const dLat = (reach + 200) / 111320, dLon = (reach + 200) / kx, box = [lat0 - dLat, lon0 - dLon, lat0 + dLat, lon0 + dLon];
+  const dLat = (reach + 200) / METERS, dLon = (reach + 200) / kx, box = [lat0 - dLat, lon0 - dLon, lat0 + dLat, lon0 + dLon];
   const [marks, areas, roofs, cycles, plots, ways, relations] = readExtract(extract, [
     ['node["highway"="bus_stop"]', 'node["public_transport"="platform"]["bus"="yes"]'], ['way["highway"="platform"]', 'way["public_transport"="platform"]["bus"="yes"]'], ['way["amenity"="shelter"]'], ['way["highway"="cycleway"]'], ['way["landuse"~"^(village_green|grass|flowerbed)$"]', 'way["amenity"="parking"]["parking"="street_side"]'], ['way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|busway|pedestrian|track|primary_link|secondary_link|trunk_link|motorway_link|tertiary_link)$"]'],
     ['relation["route"="bus"]', 'relation["route"="share_taxi"]'],
@@ -261,8 +270,9 @@ export async function addBuses(folder, say, { feed, day, extract }) {
   const lineOf = (w) => w.geometry.filter(Boolean).map((p) => xy(p.lat, p.lon));
   // How wide each road is drawn comes from the map itself.
   const drawn = new Map(scene.roads.map(([width, x, y, x2, y2]) => [`${x},${y},${x2},${y2}`, width]));
-  const WIDE = { motorway: 16, trunk: 13, primary: 13, secondary: 11, tertiary: 9, residential: 6, unclassified: 6, living_street: 5, service: 5, busway: 5 };
-  const roadAt = roadFinder(ways.map((w) => { const line = lineOf(w), k = line.slice(0, 2).flat().map((n) => Math.round(n * 2)).join(","); return { line, width: drawn.get(k) ?? WIDE[w.tags.highway.replace("_link", "")] ?? 5, oneway: w.tags.oneway === "yes" || w.tags.junction === "roundabout" }; }).filter((r) => r.line.length > 1));
+  const roadAt = roadFinder(ways.map((w) => { const line = lineOf(w), k = line.slice(0, 2).flat().map((n) => Math.round(n * 2)).join(","); return { line, width: drawn.get(k) ?? WIDE[w.tags.highway] ?? 5, oneway: w.tags.oneway === "yes" || w.tags.junction === "roundabout" }; }).filter((r) => r.line.length > 1));
+  /** How wide the road is that a line runs on. */
+  const widthOf = ([a, b]) => roadAt(...a, b[0] - a[0], b[1] - a[1])?.width;
   const yes = (v) => v !== undefined && v !== "no", ring = (w) => { const l = lineOf(w); return l.length > 3 && w.nodes[0] === w.nodes[w.nodes.length - 1] ? l.slice(0, -1) : null; };
   const platforms = areas.map((w) => ({ id: `w${w.id}`, name: w.tags.name, tags: w.tags, ring: ring(w) })).filter((p) => p.ring && !yes(p.tags.train) && inside(p.ring[0]));
   const shelters = roofs.filter((w) => w.tags.shelter_type === "public_transport" || !w.tags.shelter_type).map((w) => ({ id: `w${w.id}`, ring: ring(w) })).filter((r) => r.ring && inside(r.ring[0]));
@@ -374,8 +384,8 @@ export async function addBuses(folder, say, { feed, day, extract }) {
     if (!starts) { const t = timeAt(from); legs.unshift({ at: 0, due: t - 90, most: t + 90, lay: 0 }); }
     if (!stopsHere) { const t = timeAt(to); legs.push({ at: track.long, due: t - 90, most: t + 120, lay: 0 }); }
     const edge = (i) => (i === 0 && !starts) || (i === legs.length - 1 && !stopsHere), need = legs.map((g, i) => (i ? needed(track, legs[i - 1].at, g.at, !edge(i - 1), !edge(i)) + (edge(i) ? 0 : 8) : 0));
-    const leaves = legs.length > 1 ? evenly(legs.map((g) => g.due), legs.map((g) => g.most), need, legs.map((g) => g.lay)) : legs.map((g) => g.due), own = leaves.slice(starts ? 0 : 1);
-    const wait = met.map((c, i) => { const gap = Math.min(i || !starts ? leaves[i + (starts ? 0 : 1)] - (leaves[i + (starts ? 0 : 1) - 1]) : 99, leaves[i + (starts ? 1 : 2)] === undefined ? 99 : leaves[i + (starts ? 1 : 2)] - own[i]); return c.lay || Math.round(clamp(gap * 0.2, 3, 14)); });
+    const leaves = legs.length > 1 ? evenly(legs.map((g) => g.due), legs.map((g) => g.most), need, legs.map((g) => g.lay)) : legs.map((g) => g.due), skip = starts ? 0 : 1, own = leaves.slice(skip);
+    const wait = met.map((c, i) => { const k = i + skip, gap = Math.min(k ? leaves[k] - leaves[k - 1] : 99, k + 1 < leaves.length ? leaves[k + 1] - leaves[k] : 99); return c.lay || Math.round(clamp(gap * 0.2, 3, 14)); });
     const times = met.map((c, i) => [c.first ? c.come : c.last ? own[i] : own[i] - wait[i], c.last ? own[i] + (c.go - c.come) : own[i]]);
     const start = Math.round(starts ? times[0][0] - (met[0].stand ? slow(spots[0]) : 0) : leaves[0]), finish = Math.round(stopsHere ? times.at(-1)[1] + (met.at(-1).stand ? slow(track.long - spots.at(-1)) : 0) : leaves.at(-1));
     const list = met.map((c, i) => [c.pole, spots[i], Math.round(times[i][0]) - start, Math.round(times[i][1]) - start, c.in && !c.last ? c.due - start : -1]);
@@ -386,14 +396,14 @@ export async function addBuses(folder, say, { feed, day, extract }) {
   const turned = new Map(lines.map((l, i) => [l, i]).sort(([a], [b]) => a.ref.localeCompare(b.ref, "en", { numeric: true })).map(([, i], n) => [i, n]));
   const kept = stops.filter((s) => s.name).sort((a, b) => a.id.localeCompare(b.id, "en", { numeric: true })), index = new Map(kept.map((s, i) => [s, i])), dm = ([x, y]) => [Math.round(x * 10), Math.round(y * 10)];
   const facing = (s) => {
-    if (s.ways.length) { const [x, y] = s.ways.reduce((m, w) => [m[0] + w[0], m[1] + w[1]], [0, 0]); return Math.round((((Math.atan2(x, y) * 180) / Math.PI) + 360) % 360); }
+    if (s.ways.length) { const [x, y] = s.ways.reduce((m, w) => [m[0] + w[0], m[1] + w[1]], [0, 0]); return Math.round(compass(x, y)); }
     // Nobody drives here on this day, so the pole looks at the nearest road, which passes on its left.
     let best = null;
-    for (const w of ways) { const line = lineOf(w); if (line.length < 2 || !WIDE[w.tags.highway]) continue; const p = passing(line, along(line), s.at); if (p && (!best || p.far < best.far)) { const q = spotOn(line, along(line), p.s), k = p.right > 0 ? 1 : -1; best = { far: p.far, turn: (Math.atan2(q.dx * k, q.dy * k) * 180) / Math.PI }; } }
-    return best ? Math.round((best.turn + 360) % 360) : 0;
+    for (const w of ways) { const line = lineOf(w); if (line.length < 2 || !WIDE[w.tags.highway]) continue; const p = passing(line, along(line), s.at); if (p && (!best || p.far < best.far)) { const q = spotOn(line, along(line), p.s), k = p.right > 0 ? 1 : -1; best = { far: p.far, turn: compass(q.dx * k, q.dy * k) }; } }
+    return best ? Math.round(best.turn) : 0;
   };
   // Around a platform with lanes of its own, the ground is drawn too. A photo from the air is too blurry for someone who stands there.
-  const width = new Map(ways.filter((w) => !busesOnly(w.tags) && w.tags.highway !== "service").flatMap((w) => { const l = lineOf(w); return w.nodes.map((n) => [n, l.length > 1 ? (roadAt(...l[0], l[1][0] - l[0][0], l[1][1] - l[0][1])?.width ?? 6) : 6]); }));
+  const width = new Map(ways.filter((w) => !busesOnly(w.tags) && w.tags.highway !== "service").flatMap((w) => { const l = lineOf(w); return w.nodes.map((n) => [n, l.length > 1 ? (widthOf(l) ?? 6) : 6]); }));
   const lanesNear = ways.filter((w) => busesOnly(w.tags) && lineOf(w).some((p) => stops.some((o) => o.lane && Math.hypot(o.at[0] - p[0], o.at[1] - p[1]) < 60))), red = new Set((place.busStation?.red ?? []).map((r) => r.id));
   const yard = lanesNear.length ? yardAt(lanesNear, cycles.filter((w) => w.tags.cycleway === "crossing"), lineOf, (n) => width.get(n)) : null;
   // What lies around it, up to 40 meters from the lanes: streets, squares, cycle paths, parking and planted ground.
@@ -404,10 +414,10 @@ export async function addBuses(folder, say, { feed, day, extract }) {
     const l = lineOf(w), t = w.tags, closed = ring(w);
     if (l.length < 2 || busesOnly(t) || t.cycleway === "crossing" || t.tunnel || t.bridge) continue;
     if (closed && (t.landuse || t.amenity || (t.highway === "pedestrian" && t.area === "yes"))) { if (close(closed)) beside.push({ kind: t.landuse ? "green" : t.amenity ? "parking" : "square", line: closed }); }
-    else if (t.highway === "cycleway" || (!closed && t.highway !== "track" && t.highway !== "pedestrian")) for (const line of inBox(l)) beside.push({ kind: t.highway === "cycleway" ? "path" : "street", line, wide: t.highway === "cycleway" ? 2 : roadAt(...l[0], l[1][0] - l[0][0], l[1][1] - l[0][1])?.width ?? 5, ...(red.has(`w${w.id}`) && { red: true }) });
+    else if (t.highway === "cycleway" || (!closed && t.highway !== "track" && t.highway !== "pedestrian")) for (const line of inBox(l)) beside.push({ kind: t.highway === "cycleway" ? "path" : "street", line, wide: t.highway === "cycleway" ? 2 : widthOf(l) ?? 5, ...(red.has(`w${w.id}`) && { red: true }) });
   }
   const out = {
-    source: ["OpenStreetMap contributors", "DELFI e.V., gtfs.de"], license: "ODbL-1.0 and CC-BY-4.0", read: new Date().toISOString().slice(0, 10), day, timeZone: timeZoneAt(lat0, lon0),
+    source: ["OpenStreetMap contributors", credit], license: `ODbL-1.0 and ${license}`, read: new Date().toISOString().slice(0, 10), day, timeZone: timeZoneAt(lat0, lon0),
     lines: [...turned].sort((a, b) => a[1] - b[1]).map(([i]) => lines[i]),
   };
   const stopRow = (s) => ({ id: s.id, name: s.name, at: dm(s.at), turn: facing(s), ...(yes(s.tags.shelter) && !shelters.some((r) => Math.hypot(r.ring[0][0] - s.at[0], r.ring[0][1] - s.at[1]) < 30) && { shelter: true }), ...(yes(s.tags.bench) && { bench: true }), ...(yes(s.tags.bin) && { bin: true }), ...(yes(s.tags.tactile_paving) && { tactile: true }), ...(s.guessed && { guessed: true }), ...(s.letter && { letter: s.letter }), ...(s.ring && { platform: s.ring.map(dm) }), ...(s.lane && { lane: simple(s.lane, 0.1).map(dm) }), lines: [...s.lines].map((l) => turned.get(l)).sort((a, b) => a - b) });

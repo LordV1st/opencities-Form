@@ -3,11 +3,14 @@ import { alongAt, departuresAt, rideOf, secondsIn, serviceOf, shownAt, spotAt, t
 import { beamFragment, busFragment, busVertex, lineFragment, lineVertex, markFragment, markVertex, paneFragment, poolVertex, shadowFragment } from "./bus-shaders.ts";
 import { benchShape, binShape, BODIES, onlyBusesShape, platformShape, poleShape, shelterShape, type Body as Shape } from "./bus-shapes.ts";
 import { yardOf } from "./bus-yard.ts";
+import { holds } from "./pit.ts";
 import { clearAhead, lightAt, type Body } from "./traffic.ts";
 import type { Ground } from "./hills.ts";
 
 /** A bus on the street, for whoever bumps into it. `sin` and `cos` point where it goes. */
 export type BusBlock = { x: number; y: number; z: number; sin: number; cos: number; wide: number; long: number; tall: number };
+/** What a card is about. A bus goes by the key of its trip. */
+export type What = { stop: number } | { bus: string };
 export type Signal = { x: number; z: number; turn: number; first: boolean };
 /** Someone roaming, whom buses brake for, and the traffic lights around them. */
 export type Street = { at: { x: number; y: number; z: number }; signals: Signal[]; round: number };
@@ -16,12 +19,14 @@ type Host = {
   /** Roads on bridges, in half meters: width, then east, north and height of each point. */
   decks: number[][]; cars: () => { x: number; y: number; z: number }[];
 };
-type Moving = { key: string; route: number; start: number; cell: number; /** Seconds behind the timetable, because something was in the way. */ late: number; rate: number; ride: Ride; way: Way; shape: Shape; kind: number; x: number; y: number; z: number; turn: number; pitch: number; show: number; size: number; blocks: Body[] };
+type Moving = { key: string; route: number; start: number; cell: number; /** Seconds behind the timetable, because something was in the way. */ late: number; rate: number; ride: Ride; way: Way; shape: Shape; kind: number; /** 0 is white, and the others count from 1 in `PAINTED`. */ paint: number; x: number; y: number; z: number; turn: number; pitch: number; show: number; size: number; blocks: Body[] };
 
 export const LINE_COLORS = ["#e34948", "#2a78d6", "#1baa62", "#eda100", "#8a5bd6", "#e8569c", "#12a5a5", "#eb6834"];
 /** The color of a line on the map. Two lines can share one, so the number always stands beside it. */
 export const colorOf = (line: number) => LINE_COLORS[line % LINE_COLORS.length];
 const NEAR = 650, AGAIN = 90, HEIGHT = 0.14, CELLS = 24, KINDS = ["bus", "small", "van"] as const;
+/** Companies whose city buses wear colors of their own, which `busFragment` paints. */
+const PAINTED = [/Regionalverkehr Münsterland/];
 const FONT = "\"Arial Narrow\", \"Roboto Condensed\", system-ui, sans-serif";
 
 const canvasOf = (w: number, h: number) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
@@ -102,18 +107,21 @@ export function busesOf({ file, ground, scene, uniforms, scale, dense, decks, ca
     else if (s.bench) benches.push({ x: x + right[0] * 0.9 - ahead[0] * 1.8, z: z + right[1] * 0.9 - ahead[1] * 1.8, turn: Math.atan2(-right[0], -right[1]) });
     if (s.bin) bins.push({ x: x + right[0] * 0.5 - ahead[0] * 0.7, z: z + right[1] * 0.5 - ahead[1] * 0.7 });
   });
+  const poleNear = (x: number, z: number) => poles.reduce<Pole | undefined>((a, b) => (a && Math.hypot(a.x - x, a.z - z) <= Math.hypot(b.x - x, b.z - z) ? a : b), undefined);
   for (const outline of file.shelters) {
     const ring = outline.map(at), mid = middle(ring), sides = ring.map((p, i) => { const q = ring[(i + 1) % ring.length]; return { dx: q[0] - p[0], dz: q[1] - p[1], long: Math.hypot(q[0] - p[0], q[1] - p[1]) }; }), wide = [...sides].sort((a, b) => b.long - a.long)[0];
     const dx = wide.dx / wide.long, dz = wide.dz / wide.long, over = (ax: number, az: number) => { const v = ring.map(([x, z]) => x * ax + z * az); return Math.max(...v) - Math.min(...v); }, w = Math.max(2, Math.round(over(dx, dz) * 2) / 2), d = Math.max(1.2, Math.round(over(-dz, dx) * 5) / 5);
     // Open toward the lane, or toward the nearest pole.
-    const lanes = stops.flatMap((s) => (s.lane ? [nearest(s.lane.map(at), mid)] : [])).sort((a, b) => a.far - b.far)[0], pole = [...poles].sort((a, b) => Math.hypot(a.x - mid[0], a.z - mid[1]) - Math.hypot(b.x - mid[0], b.z - mid[1]))[0], to = lanes?.far < 20 ? lanes.p : [pole.x, pole.z], sign = (to[0] - mid[0]) * -dz + (to[1] - mid[1]) * dx > 0 ? 1 : -1;
+    const lanes = stops.flatMap((s) => (s.lane ? [nearest(s.lane.map(at), mid)] : [])).sort((a, b) => a.far - b.far)[0], pole = poleNear(...mid)!, to = lanes?.far < 20 ? lanes.p : [pole.x, pole.z], sign = (to[0] - mid[0]) * -dz + (to[1] - mid[1]) * dx > 0 ? 1 : -1;
     let kind = sizes.findIndex((s) => s.w === w && s.d === d);
     if (kind < 0) kind = sizes.push({ w, d }) - 1;
     shelters.push({ x: mid[0], z: mid[1], turn: Math.atan2(-dz * sign, dx * sign), kind });
     // A bin in front of every shelter at the station, as in photos of it.
     if (lanes?.far < 20) bins.push({ x: mid[0] + dx * (w / 2 + 0.7) - dz * sign * (d / 2 - 0.4), z: mid[1] + dz * (w / 2 + 0.7) + dx * sign * (d / 2 - 0.4) });
   }
-  const lift = (x: number, z: number) => { for (const f of floors) { let is = false; for (let i = 0, j = f.ring.length - 1; i < f.ring.length; j = i++) { const [ax, az] = f.ring[i], [bx, bz] = f.ring[j]; if (az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax) is = !is; } if (is) return f.high; } return 0; };
+  /** A shelter shows the timetable of the pole beside it. */
+  const stopOf = new Map(shelters.map((s) => [s, poleNear(s.x, s.z)?.stop]));
+  const lift = (x: number, z: number) => floors.find((f) => holds(f.ring, x, z))?.high ?? 0;
   for (const p of poles) solid.push({ x: p.x, z: p.z, r: 0.06, tall: 3 });
   for (const b of bins) solid.push({ x: b.x, z: b.z, r: 0.2, tall: 0.9 });
   for (const b of benches) for (const o of [-0.6, 0, 0.6]) solid.push({ x: b.x + Math.cos(b.turn) * o, z: b.z - Math.sin(b.turn) * o, r: 0.25, tall: 0.5 });
@@ -122,7 +130,7 @@ export function busesOf({ file, ground, scene, uniforms, scale, dense, decks, ca
     for (let px = -w / 2 + 0.06; px <= w / 2; px += 0.3) put(px, -d / 2 + 0.08, 0.17);
     for (let pz = -d / 2 + 0.3; pz <= d / 2; pz += 0.3) { put(-w / 2 + 0.06, pz, 0.15); put(w / 2 - 0.06, pz, 0.15); }
   }
-  let yard: ReturnType<typeof yardOf> | null = null, roams = false;
+  let yard: ReturnType<typeof yardOf> | null = null;
   if (file.yard) {
     // Over the sidewalks that roaming draws, and under its streets.
     yard = keep(yardOf(file.yard, ground, uniforms, 5.15));
@@ -133,13 +141,16 @@ export function busesOf({ file, ground, scene, uniforms, scale, dense, decks, ca
   }
   const pole = copies(poleShape(), onStreet, poles.length || 1), bench = copies(benchShape(), onStreet, benches.length || 1), bin = copies(binShape(), onStreet, bins.length || 1);
   const roofs = sizes.map(({ w, d }, kind) => { const { solid, glass } = shelterShape(w, d, w > 5 ? 2.7 : 2.45), most = shelters.filter((s) => s.kind === kind).length || 1; return { solid: copies(solid, onStreet, most), glass: copies(glass, pane, most, 13) }; });
-  let cx = Infinity, cz = Infinity, wasClose: boolean | null = null, written = "";
+  const standing = [pole, bench, bin, ...roofs.flatMap((r) => [r.solid, r.glass])];
+  let cx = Infinity, cz = Infinity, wasClose: boolean | null = null;
 
-  /** Prints the boards and timetables of the poles close enough to read. */
+  /** The place of each stop's board on the sheet. */
+  const cellAt = new Map<number, number>();
+  /** Prints the boards and timetables of stops that have just come close enough to read. */
   const print = (list: number[]) => {
     const g = signs.getContext("2d")!;
-    list.forEach((stop, i) => {
-      const x = (i % 6) * 256, y = Math.floor(i / 6) * 384, s = stops[stop], all = departuresAt(file, stop, 0, 2000), kinds = new Map<string, number[]>();
+    for (const stop of list) {
+      const i = cellAt.get(stop)!, x = (i % 6) * 256, y = Math.floor(i / 6) * 384, s = stops[stop], all = departuresAt(file, stop, 0, 2000), kinds = new Map<string, number[]>();
       for (const d of all) { const k = `${d.line} ${d.to}`, l = kinds.get(k); if (l) l.push(d.at); else kinds.set(k, [d.at]); }
       g.fillStyle = "#f7f7f3"; g.fillRect(x, y, 256, 384); g.textBaseline = "alphabetic"; g.textAlign = "left";
       // The board: the name of the stop, then every line.
@@ -157,30 +168,30 @@ export function busesOf({ file, ground, scene, uniforms, scale, dense, decks, ca
         py += 16;
         if (py > y + 380) break;
       }
-    });
+    }
     sheet.needsUpdate = true;
   };
-  const cellAt = new Map<number, number>();
   /** Stands the poles and shelters near a spot. The rest are too far away to see. */
   const stand = (x: number, z: number, close: boolean) => {
     if (Math.hypot(x - cx, z - cz) < (close ? 12 : AGAIN) && close === wasClose) return;
     cx = x; cz = z; wasClose = close;
     const near = <T extends { x: number; z: number }>(list: T[]) => list.filter((p) => Math.hypot(p.x - x, p.z - z) < NEAR);
     if (close) {
-      const read = [...new Set(near(poles).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z)).map((p) => p.stop))].slice(0, CELLS), same = [...read].sort((a, b) => a - b).join();
-      if (same !== written) { written = same; cellAt.clear(); read.forEach((s, i) => cellAt.set(s, i)); print(read); }
+      const read = [...new Set(near(poles).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z)).map((p) => p.stop))].slice(0, CELLS), fresh = read.filter((s) => !cellAt.has(s)), gone = [...cellAt].filter(([s]) => !read.includes(s));
+      // A board that stands stays as it is. A new one takes the place of one that is out of reach.
+      for (const s of fresh) { let cell = cellAt.size; if (cell === CELLS) { const [old, its] = gone.shift()!; cellAt.delete(old); cell = its; } cellAt.set(s, cell); }
+      if (fresh.length) print(fresh);
     }
-    for (const c of [pole, bench, bin, ...roofs.flatMap((r) => [r.solid, r.glass])]) c.clear();
+    for (const c of standing) c.clear();
     for (const p of near(poles)) { place(p.x, ground(p.x, p.z) + lift(p.x, p.z), p.z, p.turn); pole.put(cellAt.get(p.stop) ?? -1, 0, 0, 1); }
     for (const b of near(benches)) { place(b.x, ground(b.x, b.z), b.z, b.turn); bench.put(-1, 0, 0, 1); }
     for (const b of near(bins)) { place(b.x, ground(b.x, b.z) + lift(b.x, b.z), b.z, 0); bin.put(-1, 0, 0, 1); }
-    const nearestCell = (s: { x: number; z: number }) => { const p = [...poles].sort((a, b) => Math.hypot(a.x - s.x, a.z - s.z) - Math.hypot(b.x - s.x, b.z - s.z))[0]; return p ? cellAt.get(p.stop) ?? -1 : -1; };
-    for (const s of near(shelters)) { place(s.x, ground(s.x, s.z) + lift(s.x, s.z), s.z, s.turn); roofs[s.kind].solid.put(nearestCell(s), 0, 0, 1); roofs[s.kind].glass.put(-1, 0, 0, 1); }
-    for (const c of [pole, bench, bin, ...roofs.flatMap((r) => [r.solid, r.glass])]) c.done();
+    for (const s of near(shelters)) { place(s.x, ground(s.x, s.z) + lift(s.x, s.z), s.z, s.turn); roofs[s.kind].solid.put(cellAt.get(stopOf.get(s) ?? -1) ?? -1, 0, 0, 1); roofs[s.kind].glass.put(-1, 0, 0, 1); }
+    for (const c of standing) c.done();
   };
 
   // The marks on the map. The bus station gets one large mark for all its platforms.
-  const station = stops.map((s, i) => ({ s, i })).filter(({ s }) => s.letter), marks = [...stops.map((s, i) => ({ s, i })).filter(({ s }) => !s.letter).map(({ s, i }) => ({ stop: i, at: at(s.at), big: 0 })), ...(station.length ? [{ stop: station[0].i, at: middle(station.map(({ s }) => at(s.at))), big: 1 }] : [])];
+  const station = stops.map((s, i) => ({ s, i })).filter(({ s }) => s.letter), stationAt = station.map(({ s }) => at(s.at)), marks = [...stops.map((s, i) => ({ s, i })).filter(({ s }) => !s.letter).map(({ s, i }) => ({ stop: i, at: at(s.at), big: 0 })), ...(station.length ? [{ stop: station[0].i, at: middle(stationAt), big: 1 }] : [])];
   const points = keep(new THREE.BufferGeometry()), show = { value: 1 }, uDense = { value: 1 };
   points.setAttribute("position", new THREE.Float32BufferAttribute(marks.flatMap(({ at: [x, z] }) => [x, ground(x, z) + 5, z]), 3));
   points.setAttribute("aBig", new THREE.Float32BufferAttribute(marks.map((m) => m.big), 1));
@@ -193,7 +204,7 @@ export function busesOf({ file, ground, scene, uniforms, scale, dense, decks, ca
   for (let t = service[0]; t < service[1]; t += 60) most = Math.max(most, tripsAt(file, t).length + 3);
   const fleet = KINDS.map((k) => copies(BODIES[k].shape(), onBus, most, 12));
   const shadow = copies(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), pool(shadowFragment, {}), most, 10), beam = copies(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0).rotateX(Math.PI / 2).scale(-1, 1, 1), pool(beamFragment, { blending: THREE.AdditiveBlending, side: THREE.DoubleSide }), most, 10);
-  const rides = new Map<number, Ride>(), ways = new Map<number, Way>(), moving = new Map<string, Moving>(), order: Moving[] = [];
+  const vehicles = [...fleet, shadow, beam], rides = new Map<number, Ride>(), ways = new Map<number, Way>(), moving = new Map<string, Moving>();
   const wayTo = (path: number) => ways.get(path) ?? ways.set(path, wayOf(file.paths[path])).get(path)!, rideTo = (r: number) => rides.get(r) ?? rides.set(r, rideOf(routes[r], wayTo(routes[r].path))).get(r)!;
   let clock = shownAt(secondsIn(file.timeZone), service), looked = -Infinity, set = false, speed = 1;
   const spans = decks.flatMap(([w, ...l]) => { const out: { ax: number; az: number; ay: number; dx: number; dz: number; dy: number; l: number; w: number }[] = []; for (let i = 3; i < l.length; i += 3) { const ax = l[i - 3] / 2, az = -l[i - 2] / 2, dx = l[i] / 2 - ax, dz = -l[i + 1] / 2 - az, len = Math.hypot(dx, dz); if (len > 0.1) out.push({ ax, az, ay: l[i - 1] / 2, dx: dx / len, dz: dz / len, dy: l[i + 2] / 2 - l[i - 1] / 2, l: len, w }); } return out; });
@@ -203,35 +214,35 @@ export function busesOf({ file, ground, scene, uniforms, scale, dense, decks, ca
     for (const s of spans) { const ox = x - s.ax, oz = z - s.az, along = ox * s.dx + oz * s.dz; if (along < -0.5 || along > s.l + 0.5 || Math.abs(ox * s.dz - oz * s.dx) > s.w / 2 + 1 || Math.abs(fx * s.dx + fz * s.dz) < 0.85) continue; high = Math.max(high, s.ay + s.dy * (along / s.l)); }
     return high;
   };
-  const bodies: Body[] = [], blocks: BusBlock[] = [], stationAt = stops.filter((s) => s.letter).map((s) => at(s.at));
+  const bodies: Body[] = [], blocks: BusBlock[] = [];
   /** Seats a bus on its way: the axles stay on the line, so the back cuts the corner a little, as it really does. */
   const steer = (m: Moving, s: number) => {
     const { axles: [a, b], long } = m.shape, [px, py] = spotAt(m.way, s - a), [qx, qy] = spotAt(m.way, s - b), dx = px - qx, dz = -(py - qy), l = Math.hypot(dx, dz) || 1, fx = dx / l, fz = dz / l, up = road(px, -py, fx, fz), down = road(qx, -qy, fx, fz), t = (long / 2 - a) / (b - a);
     m.x = px - fx * (long / 2 - a); m.z = -py - fz * (long / 2 - a); m.y = up + (down - up) * t; m.turn = Math.atan2(fx, fz); m.pitch = -Math.atan2(up - down, b - a);
   };
-  const step = (dt: number, eye: THREE.Vector3, look: THREE.Vector3, distance: number, street: Street | null) => {
+  const step = (dt: number, look: THREE.Vector3, distance: number, street: Street | null) => {
     time.value += dt; clock += dt * speed;
     // A tab that slept for a while catches up at once.
-    if (!set && Math.abs(clock - looked) > 5) { const now = shownAt(secondsIn(file.timeZone), service); if (dt > 0 && Math.abs(now - clock) > 4) { clock = now; moving.clear(); order.length = 0; } looked = clock; }
+    if (!set && Math.abs(clock - looked) > 5) { const now = shownAt(secondsIn(file.timeZone), service); if (dt > 0 && Math.abs(now - clock) > 4) { clock = now; moving.clear(); } looked = clock; }
     if (clock > service[1]) clock = shownAt(clock, service);
     const live = tripsAt(file, clock), keys = new Set(live.map((t) => `${t.route}:${t.start}`)), all = cars();
     for (const t of live) {
       const key = `${t.route}:${t.start}`;
       if (moving.has(key)) continue;
-      const r = routes[t.route], kind = KINDS.indexOf(lines[r.line].kind), m: Moving = { key, ...t, cell: cellOf[t.route], late: 0, rate: 1, ride: rideTo(t.route), way: wayTo(r.path), shape: BODIES[KINDS[kind]], kind, x: 0, y: 0, z: 0, turn: 0, pitch: 0, show: 1, size: 1, blocks: [] };
-      moving.set(key, m); order.push(m);
+      const r = routes[t.route], line = lines[r.line], kind = KINDS.indexOf(line.kind);
+      moving.set(key, { key, ...t, cell: cellOf[t.route], late: 0, rate: 1, ride: rideTo(t.route), way: wayTo(r.path), shape: BODIES[KINDS[kind]], kind, paint: kind === 0 ? PAINTED.findIndex((p) => p.test(line.by ?? "")) + 1 : 0, x: 0, y: 0, z: 0, turn: 0, pitch: 0, show: 1, size: 1, blocks: [] });
     }
-    for (let i = order.length - 1; i >= 0; i--) { const m = order[i], r = routes[m.route]; if (keys.has(m.key) || (m.late > 0.5 && clock - m.start - m.late < r.long && clock >= m.start)) continue; moving.delete(m.key); order.splice(i, 1); }
+    for (const m of moving.values()) if (!keys.has(m.key) && !(m.late > 0.5 && clock - m.start - m.late < routes[m.route].long && clock >= m.start)) moving.delete(m.key);
     // From above, buses are larger than life, like the cars, but never so large that they touch in the station.
     const far = street ? 1 : 1.5 + 0.9 * Math.min(1, Math.max(0, (distance - 500) / 2000));
-    for (const m of order) {
+    for (const m of moving.values()) {
       const now = clock - m.start - m.late, s = alongAt(m.ride, now), ahead = alongAt(m.ride, now + 0.5), v = (ahead - s) * 2, sin = Math.sin(m.turn), cos = Math.cos(m.turn);
       let goal = m.late > 0.4 ? 1.25 : 1;
       if (dt > 0 && v > 0.3 && m.x && m.late < 45) {
         const half = m.shape.long / 2, hx = m.x + sin * (half - 2.2), hz = m.z + cos * (half - 2.2);
         const who: Body[] = street ? [{ ...street.at, r: 0.4 }] : [];
         for (const c of all) if (Math.abs(c.x - hx) < 45 && Math.abs(c.z - hz) < 45) who.push({ x: c.x, y: c.y, z: c.z, r: 1 });
-        for (const o of order) if (o !== m) who.push(...o.blocks);
+        for (const o of moving.values()) if (o !== m) who.push(...o.blocks);
         let free = clearAhead(who, hx, m.y, hz, sin, cos);
         // A red light stands to the right of the lane and faces the bus.
         for (const l of street?.signals ?? []) { const dx = l.x - hx, dz = l.z - hz, along = dx * sin + dz * cos, side = -(dx * cos - dz * sin); if (along > 1 && along < 45 && side > 0 && side < 8 && Math.sin(l.turn) * sin + Math.cos(l.turn) * cos < -0.75 && lightAt(street!.round, l.first) !== "green") free = Math.min(free, Math.max(0, along - 4)); }
@@ -249,34 +260,36 @@ export function busesOf({ file, ground, scene, uniforms, scale, dense, decks, ca
       for (let i = 0; i < n; i++) { const o = (i / (n - 1) - 0.5) * (m.shape.long - m.shape.wide); m.blocks.push({ x: m.x + fx * o, y: m.y, z: m.z + fz * o, r: m.shape.wide / 2 }); }
     }
     bodies.length = 0; blocks.length = 0;
-    for (const c of [...fleet, shadow, beam]) c.clear();
-    for (const m of order) {
+    for (const c of vehicles) c.clear();
+    for (const m of moving.values()) {
       bodies.push(...m.blocks);
       blocks.push({ x: m.x, y: m.y, z: m.z, sin: Math.sin(m.turn), cos: Math.cos(m.turn), wide: m.shape.wide / 2, long: m.shape.long / 2, tall: m.shape.tall });
       place(m.x, m.y + 0.03, m.z, m.turn, m.pitch, m.size);
-      const rvm = /Regionalverkehr Münsterland/.test(lines[routes[m.route].line].by ?? "") && m.kind === 0;
-      fleet[m.kind].put(m.cell, rvm ? 1 : 0, (m.start % 97) / 97, m.show);
+      fleet[m.kind].put(m.cell, m.paint, (m.start % 97) / 97, m.show);
       seat.scale.set((m.shape.wide + 0.9) * m.size, 1, (m.shape.long + 0.9) * m.size); seat.position.y = m.y + 0.07; seat.updateMatrix(); shadow.put(0, 0, 0, m.show);
       const f = (m.shape.long / 2) * m.size;
       place(m.x + Math.sin(m.turn) * f, m.y + 0.12, m.z + Math.cos(m.turn) * f, m.turn, m.pitch); seat.scale.set(7 * m.size, 1, 20 * m.size); seat.updateMatrix(); beam.put(0, 0, 0, m.show);
     }
-    for (const c of [...fleet, shadow, beam]) c.done();
+    for (const c of vehicles) c.done();
     beam.mesh.visible = uniforms.uNight.value > 0.05;
     const close = Boolean(street) || distance < 220, focus = street ? street.at : look;
     const small = street || distance < 1500;
-    if (yard && roams !== Boolean(street)) yard.roam((roams = Boolean(street)));
-    if (yard) yard.mesh.visible = distance < 9000;
-    for (const c of [pole, bench, bin, ...roofs.flatMap((r) => [r.solid, r.glass])]) c.mesh.visible = Boolean(small);
+    if (yard) { yard.roam(Boolean(street)); yard.mesh.visible = distance < 9000; }
+    for (const c of standing) c.mesh.visible = Boolean(small);
     if (small) stand(focus.x, focus.z, close);
     uDense.value = dense(); show.value = street ? 0 : Math.min(1, Math.max(0, (distance - 110) / 60));
-    if (drawn) (drawn.over.uniforms.uWide.value as number) = (drawn.under.uniforms.uWide.value as number) = street ? 0 : picked.size > 3 ? 1.7 : 2.4;
+    uWide.value = street ? 0 : picked.size > 3 ? 1.7 : 2.4;
   };
 
   // The way of a line, laid over the map.
-  let drawn: { over: THREE.ShaderMaterial; under: THREE.ShaderMaterial; geometry: THREE.BufferGeometry; meshes: THREE.Mesh[] } | null = null, picked = new Set<number>();
-  const wipe = () => { if (!drawn) return; for (const m of drawn.meshes) m.removeFromParent(); drawn.geometry.dispose(); drawn.over.dispose(); drawn.under.dispose(); drawn = null; };
+  const uWide = { value: 2 };
+  let drawn: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>[] = [], picked = new Set<number>(), laid = "";
+  const wipe = () => { for (const m of drawn) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); } drawn = []; };
   const showLines = (which: number[], only?: (route: number) => boolean) => {
-    wipe(); picked = new Set(which);
+    // Asking again for lines that are there already costs nothing.
+    const same = only ? "" : which.join();
+    if (same && same === laid) return;
+    wipe(); laid = same; picked = new Set(which);
     if (!which.length) return;
     const xyz: number[] = [], side: number[] = [], along: number[] = [], color: number[] = [], index: number[] = [], done = new Set<string>();
     routes.forEach((r, i) => {
@@ -292,10 +305,9 @@ export function busesOf({ file, ground, scene, uniforms, scale, dense, decks, ca
     const geometry = new THREE.BufferGeometry();
     for (const [name, list, n] of [["position", xyz, 3], ["aSide", side, 2], ["aAlong", along, 1], ["aColor", color, 3]] as const) geometry.setAttribute(name, new THREE.Float32BufferAttribute(list, n));
     geometry.setIndex(index);
-    const look = (depthTest: boolean, see: number) => new THREE.ShaderMaterial({ vertexShader: lineVertex, fragmentShader: lineFragment, uniforms: { uScale: scale, uDense, uTime: time, uWide: { value: 2 }, uSee: { value: see } }, transparent: true, depthWrite: false, depthTest, side: THREE.DoubleSide });
+    const look = (depthTest: boolean, see: number) => new THREE.ShaderMaterial({ vertexShader: lineVertex, fragmentShader: lineFragment, uniforms: { uScale: scale, uDense, uTime: time, uWide, uSee: { value: see } }, transparent: true, depthWrite: false, depthTest, side: THREE.DoubleSide });
     // Behind houses and trees the line still shows, but faintly.
-    const over = look(true, 0.95), under = look(false, 0.35), meshes = [under, over].map((m, i) => { const mesh = new THREE.Mesh(geometry, m); mesh.frustumCulled = false; mesh.renderOrder = 24 + i; group.add(mesh); return mesh; });
-    drawn = { over, under, geometry, meshes };
+    drawn = [look(false, 0.35), look(true, 0.95)].map((m, i) => { const mesh = new THREE.Mesh(geometry, m); mesh.frustumCulled = false; mesh.renderOrder = 24 + i; group.add(mesh); return mesh; });
   };
 
   const spot = new THREE.Vector3();
@@ -306,24 +318,24 @@ export function busesOf({ file, ground, scene, uniforms, scale, dense, decks, ca
     /** Every bus that is out now, as bodies that cars brake for, and as blocks that people bump into. */
     bodies, blocks,
     /** The moment of the timetable that is shown, in seconds after midnight. With a number, the clock is set to it, for pictures and tests. */
-    clock(to?: number, pace = 1) { if (to !== undefined) { clock = to; set = true; speed = pace; moving.clear(); order.length = 0; } return clock; },
+    clock(to?: number, pace = 1) { if (to !== undefined) { clock = to; set = true; speed = pace; moving.clear(); } return clock; },
     /** The bus or stop at a spot on the screen, in pixels from the top left. */
-    under(px: number, py: number, camera: THREE.PerspectiveCamera, width: number, height: number, slack: number, street: boolean): { stop: number } | { bus: string } | null {
-      let best: { stop: number } | { bus: string } | null = null, near = 1;
-      const per = height / (2 * Math.tan((camera.fov * Math.PI) / 360)), tryAt = (x: number, y: number, z: number, meters: number, least: number, found: { stop: number } | { bus: string }) => {
+    under(px: number, py: number, camera: THREE.PerspectiveCamera, width: number, height: number, slack: number, street: boolean): What | null {
+      let best: What | null = null, near = 1;
+      const per = height / (2 * Math.tan((camera.fov * Math.PI) / 360)), tryAt = (x: number, y: number, z: number, meters: number, least: number, found: What) => {
         const far = camera.position.distanceTo(spot.set(x, y, z));
         spot.project(camera);
         if (spot.z > 1) return;
         const off = Math.hypot((spot.x * 0.5 + 0.5) * width - px, (0.5 - spot.y * 0.5) * height - py) / (Math.max(least, (meters * per) / far) + slack);
         if (off < near) { near = off; best = found; }
       };
-      for (const m of order) if (!street || Math.hypot(m.x - camera.position.x, m.z - camera.position.z) < 160) tryAt(m.x, m.y + 1.6 * m.size, m.z, m.shape.long * 0.4 * m.size, 6, { bus: m.key });
+      for (const m of moving.values()) if (!street || Math.hypot(m.x - camera.position.x, m.z - camera.position.z) < 160) tryAt(m.x, m.y + 1.6 * m.size, m.z, m.shape.long * 0.4 * m.size, 6, { bus: m.key });
       if (street) { for (const p of poles) if (Math.hypot(p.x - camera.position.x, p.z - camera.position.z) < 60) tryAt(p.x, ground(p.x, p.z) + 2.2, p.z, 0.6, 8, { stop: p.stop }); }
       else for (const m of marks) if (camera.position.distanceTo(spot.set(m.at[0], ground(...m.at), m.at[1])) < 3400 + 2200 * m.big) tryAt(m.at[0], ground(...m.at) + 5, m.at[1], 1, m.big ? 15 : 10, { stop: m.stop });
       return best;
     },
     /** Where a stop's or a bus's card belongs. A bus that has gone gives null. */
-    anchor(what: { stop: number } | { bus: string }, street: boolean): THREE.Vector3 | null {
+    anchor(what: What, street: boolean): THREE.Vector3 | null {
       if ("bus" in what) { const m = moving.get(what.bus); return m ? new THREE.Vector3(m.x, m.y + 3.6 * m.size, m.z) : null; }
       const m = marks.find((k) => k.stop === what.stop) ?? marks.find((k) => k.big && stops[what.stop].letter), [x, z] = street ? at(stops[what.stop].at) : m?.at ?? at(stops[what.stop].at);
       return new THREE.Vector3(x, ground(x, z) + (street ? 3.4 : 8), z);
@@ -332,7 +344,7 @@ export function busesOf({ file, ground, scene, uniforms, scale, dense, decks, ca
     trip(key: string) { const m = moving.get(key); return m ? { route: m.route, start: m.start, late: m.late } : null; },
     /** All platforms of the station that a stop belongs to, or the stop alone. */
     together: (stop: number) => (stops[stop].letter ? station.map(({ i }) => i) : [stop]),
-    buses: () => order.map((m) => ({ key: m.key, x: m.x, y: m.y, z: m.z, turn: m.turn, line: lines[routes[m.route].line].ref, to: routes[m.route].to, late: m.late })),
+    buses: () => [...moving.values()].map((m) => ({ key: m.key, x: m.x, y: m.y, z: m.z, turn: m.turn, line: lines[routes[m.route].line].ref, to: routes[m.route].to, late: m.late })),
     dispose() { wipe(); group.removeFromParent(); for (const t of trash) t.dispose(); },
   };
 }

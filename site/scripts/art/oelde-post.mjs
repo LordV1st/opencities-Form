@@ -1,7 +1,7 @@
 // The Alte Post in Oelde: a long house in yellow plaster with white pilasters, one gable on Bahnhofstraße and the long front on Poststraße.
-import { building } from "./oelde-tools.mjs";
+import { building, commons, MODEL, rect } from "./oelde-tools.mjs";
 
-const { abs, max, sqrt } = Math;
+const { abs } = Math;
 const YELLOW = "#efd98a", WHITE = "#e9e8e3", SHADE = "#c9c9c3", LINE = "#b4b4ae", GROOVE = "#c6c6c0", PLINTH = "#a3a49d", TILE = "#6b605b", SLATE = "#565c60", SASH = "#f4f4f1", PANE = "#4a555f", BRICK = "#8a4a3c", ZINC = "#6e7274";
 
 export function alte_post() {
@@ -12,8 +12,10 @@ export function alte_post() {
   // Walls, and a roof that reaches half a meter past them
   block(W, E, S, N, 0, EAVES, YELLOW);
   const EDGE = HALF + 0.5, FOOT = RIDGE - EDGE * FALL;
-  add([[W, MID - EDGE], [E, MID - EDGE], [E, MID + EDGE], [W, MID + EDGE]], FOOT - 0.02, RIDGE, YELLOW, { roof: "gable", rise: RIDGE - FOOT, roofColor: TILE });
+  block(W, E, MID - EDGE, MID + EDGE, FOOT - 0.02, RIDGE, YELLOW, { roof: "gable", rise: RIDGE - FOOT, roofColor: TILE });
 
+  /** The edge of the tiles on a gable, a white strip and the yellow wall inside it. */
+  const gable = (f) => { f.triangle(-0.5, f.long + 0.5, FOOT - 0.02, RIDGE + 0.05, 0.03, TILE); f.triangle(-0.36, f.long + 0.36, FOOT - 0.02, RIDGE - 0.12, 0.05, WHITE, { back: 0 }); f.triangle(0.26, f.long - 0.26, FOOT - 0.02, RIDGE - 0.62, 0.07, YELLOW, { back: 0 }); };
   /** Panes in a white frame, two high ones and two small ones over a crossbar. */
   const sash = (f, u, w, z0, z1, d = 0.03) => {
     f.box(u - w / 2, u + w / 2, z0, z1, d, SASH);
@@ -63,22 +65,21 @@ export function alte_post() {
     const f = wall([E, S], [E, N]), m = f.long / 2;
     bands(f, false);
     for (const [u0, u1] of [[0, 1.72], [f.long - 1.72, f.long]]) { column(f, u0, u1, 0); column(f, u0, u1, 1, false); f.box(u0 - 0.05, u1 + 0.05, 8.74, 8.9, 0.16, WHITE); f.box(u0 - 0.1, u1 + 0.1, 8.9, 9.0, 0.22, LINE); }
-    for (const [i, u] of [[0, 0.38], [1, f.long - 0.38 - 0]]) for (let k = 0; k < 4; k++) f.box(u + (i ? 0.02 : -0.32) + k * 0.09, u + (i ? 0.06 : -0.28) + k * 0.09, 6.0, 8.44, 0.125, GROOVE);
+    for (const [i, u] of [[0, 0.38], [1, f.long - 0.38]]) for (let k = 0; k < 4; k++) f.box(u + (i ? 0.02 : -0.32) + k * 0.09, u + (i ? 0.06 : -0.28) + k * 0.09, 6.0, 8.44, 0.125, GROOVE);
     for (const s of [-1, 1]) { low(f, m + s * 3.32); high(f, m + s * 3.32); column(f, m + s * 1.5 - 0.55, m + s * 1.5 + 0.55, 0); }
     low(f, m);
     // The bay on the upper floor
     f.box(m - 2.05, m + 2.05, 5.78, 8.62, 0.11, WHITE); f.box(m - 2.1, m + 2.1, 8.62, 8.74, 0.18, SHADE); f.box(m - 2.18, m + 2.18, 8.74, 8.84, 0.25, LINE);
     for (const s of [-1, 1]) for (const x of [0.92, 1.8]) f.box(m + s * x - 0.015, m + s * x + 0.015, 6.05, 8.4, 0.122, LINE);
     sash(f, m, 1, 5.86, 8.0, 0.125); surround(f, m, 1, 5.8, 8.0, 0.15, 0.19); f.box(m - 0.68, m + 0.68, 8.15, 8.35, 0.17, WHITE); f.box(m - 0.76, m + 0.76, 8.35, 8.44, 0.25, LINE);
-    // The gable: the edge of the tiles, a white strip and the yellow wall inside it
+    gable(f);
     const L = f.long;
-    f.triangle(-0.5, L + 0.5, FOOT - 0.02, RIDGE + 0.05, 0.03, TILE); f.triangle(-0.36, L + 0.36, FOOT - 0.02, RIDGE - 0.12, 0.05, WHITE, { back: 0 }); f.triangle(0.26, L - 0.26, FOOT - 0.02, RIDGE - 0.62, 0.07, YELLOW, { back: 0 });
     for (const [u0, u1] of [[-0.42, 0.62], [L - 0.62, L + 0.42]]) { f.box(u0, u1, FOOT - 0.12, FOOT + 0.02, 0.3, SHADE); f.box(u0, u1, FOOT + 0.02, FOOT + 0.18, 0.4, WHITE); }
     const D = 0.08;
     for (const s of [-1, 1]) { sash(f, m + s * 0.55, 0.82, 9.12, 11.1, D); surround(f, m + s * 0.55, 0.82, 9.05, 11.1, 0.12, D + 0.07); for (const z of [9.3, 9.5]) f.box(m + s * 0.55 - 0.42, m + s * 0.55 + 0.42, z, z + 0.035, D + 0.09, LINE); }
     f.box(m - 1.25, m + 1.25, 8.92, 9.05, D + 0.12, LINE); f.box(m - 1.22, m + 1.22, 11.42, 11.55, D + 0.1, LINE);
     for (const s of [-1, 1]) { const u = m + s * 3.05; sash(f, u, 0.56, 9.45, 10.7, D); surround(f, u, 0.56, 9.38, 10.7, 0.12, D + 0.07); f.box(u - 0.46, u + 0.46, 9.25, 9.38, D + 0.12, LINE); }
-    for (const [r, d, color] of [[0.4, D, LINE], [0.32, D + 0.02, WHITE]]) { f.under(m - r, m + r, 12.55, (x) => 12.55 + sqrt(max(0, r * r - (x - m) ** 2)), 8, d, color); for (let i = 0; i < 8; i++) { const x = -r + ((i + 0.5) * r) / 4; f.box(m + x - r / 8, m + x + r / 8, 12.55 - sqrt(r * r - x * x), 12.55, d, color); } }
+    for (const [r, d, color] of [[0.4, D, LINE], [0.32, D + 0.02, WHITE]]) f.disc(m, 12.55, r, d, color);
     // The name on the band
     const LETTERS = { A: [[0, 0, 0.5, 1], [0.5, 1, 1, 0], [0.2, 0.35, 0.8, 0.35]], l: [[0.5, 0, 0.5, 1]], t: [[0.5, 0, 0.5, 0.95], [0.15, 0.65, 0.85, 0.65]], e: [[0.1, 0.35, 0.9, 0.35], [0.1, 0.05, 0.1, 0.65], [0.1, 0.65, 0.9, 0.65], [0.9, 0.35, 0.9, 0.65], [0.1, 0.05, 0.9, 0.05]], P: [[0.1, 0, 0.1, 1], [0.1, 0.95, 0.85, 0.95], [0.85, 0.5, 0.85, 1], [0.1, 0.5, 0.85, 0.5]], o: [[0.1, 0.05, 0.9, 0.05], [0.1, 0.65, 0.9, 0.65], [0.1, 0, 0.1, 0.65], [0.9, 0, 0.9, 0.65]], s: [[0.1, 0.05, 0.9, 0.05], [0.1, 0.35, 0.9, 0.35], [0.1, 0.65, 0.9, 0.65], [0.1, 0.35, 0.1, 0.65], [0.9, 0.05, 0.9, 0.35]] };
     let u = m - 0.92;
@@ -95,7 +96,7 @@ export function alte_post() {
     bands(g, false);
     for (const [u0, u1] of [[0, 1.1], [g.long - 1.1, g.long]]) { column(g, u0, u1, 0); column(g, u0, u1, 1, false); }
     for (const k of [-3.32, 0, 3.32]) { low(g, m + k); high(g, m + k); }
-    g.triangle(-0.5, g.long + 0.5, FOOT - 0.02, RIDGE + 0.05, 0.03, TILE); g.triangle(-0.36, g.long + 0.36, FOOT - 0.02, RIDGE - 0.12, 0.05, WHITE, { back: 0 }); g.triangle(0.26, g.long - 0.26, FOOT - 0.02, RIDGE - 0.62, 0.07, YELLOW, { back: 0 });
+    gable(g);
     for (const s of [-0.62, 0.62]) { sash(g, m + s, 0.9, 9.6, 11.1, 0.08); surround(g, m + s, 0.9, 9.53, 11.1, 0.12, 0.14); }
   }
 
@@ -103,9 +104,8 @@ export function alte_post() {
   for (const s of [-1, 1]) for (const x of [-13.25, -5.1, -2.3, 6]) {
     const w = 0.82, front = MID + s * (HALF - 0.55), foot = up([0, front]), high = foot + 1.62, back = MID + s * 2.1, tail = up([0, back]) + 0.04;
     const f = s > 0 ? wall([x + w, front], [x - w, front]) : wall([x - w, front], [x + w, front]), roof = ([, y]) => high + ((tail - high) * abs(y - front)) / abs(back - front);
-    const [y0, y1] = [front, back];
-    plane([[x - w, y0], [x + w, y0], [x + w, y1], [x - w, y1]], foot - 0.4, roof, SLATE, TILE);
-    plane([[x - w - 0.14, y0 + s * 0.2], [x + w + 0.14, y0 + s * 0.2], [x + w + 0.14, y1], [x - w - 0.14, y1]], high - 0.16, ([, y]) => roof([0, y]) + 0.1, WHITE, TILE);
+    plane(rect(x - w, x + w, front, back), foot - 0.4, roof, SLATE, TILE);
+    plane(rect(x - w - 0.14, x + w + 0.14, front + s * 0.2, back), high - 0.16, ([, y]) => roof([0, y]) + 0.1, WHITE, TILE);
     f.box(0, 2 * w, foot + 0.02, high - 0.08, 0.05, SASH); f.box(0.16, 2 * w - 0.16, foot + 0.2, high - 0.22, 0.07, SHADE);
     for (const k of [0.2, w + 0.04]) for (const [a, c] of [[foot + 0.25, foot + 0.88], [foot + 0.95, high - 0.27]]) f.box(k, k + w - 0.24, a, c, 0.09, PANE, { windows: "glass" });
   }
@@ -118,10 +118,9 @@ export function alte_post() {
   add(ring(0.55, -5.75, 1.95, 16), 3.45, 3.95, "#cfd8d8", { roof: "pointed", rise: 0.42, roofColor: "#b9cbcf" });
   for (let i = 0; i < 6; i++) { const a = (i * Math.PI) / 3 + 0.5; add(ring(0.55 + 1.75 * Math.cos(a), -5.75 + 1.75 * Math.sin(a), 0.09, 6), 0, 3.5, "#d8dad8"); }
 
-  const commons = (name) => `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(name)}`;
   return {
     id: "w257514880", name: "Alte Post",
-    shapeSources: [commons("Bahnhofstraße_27,_1,_Oelde,_Landkreis_Warendorf.jpg"), commons("Poststraße-Bahnhofstraße,_Oelde.JPG"), "https://www.openstreetmap.org/way/257514880", "https://www.wcs.nrw.de/geobasis/wcs_nw_ndom?SERVICE=WCS&REQUEST=GetCapabilities"],
+    shapeSources: [commons("Bahnhofstraße_27,_1,_Oelde,_Landkreis_Warendorf.jpg"), commons("Poststraße-Bahnhofstraße,_Oelde.JPG"), "https://www.openstreetmap.org/way/257514880", MODEL],
     notes: "No published height was found, so none is given as a fact. The roof, its windows and the chimneys are measured in the state's 0.5 m surface model and photo from the air (Geobasis NRW). The fronts on Poststraße and Bahnhofstraße follow the photos. The yard side, the west gable and the low wing can't be seen in any free photo, so their windows are estimated.",
     sections: b.out,
   };

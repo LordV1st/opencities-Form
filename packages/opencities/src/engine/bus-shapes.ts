@@ -86,7 +86,7 @@ function cityBus() {
   list.push(
     [quad([-1.1, 0.98, 6.004], [1.1, 0.98, 6.004], [1.04, 2.86, 6.004], [-1.04, 2.86, 6.004]), DARK], [quad([-1.05, 1.04, 6.01], [1.05, 1.04, 6.01], [1.02, 2.46, 6.01], [-1.02, 2.46, 6.01]), "#34424b", PART.glass],
     [quad([-0.92, 2.51, 6.014], [0.92, 2.51, 6.014], [0.92, 2.81, 6.014], [-0.92, 2.81, 6.014]), "#0b0b0a", PART.display],
-    [box(0.02, 0.9, 0.02, -0.35, 1.42, 6.03).rotateZ(0), "#0c0e10"], [box(0.02, 0.9, 0.02, 0.45, 1.42, 6.03), "#0c0e10"],
+    [box(0.02, 0.9, 0.02, -0.35, 1.42, 6.03), "#0c0e10"], [box(0.02, 0.9, 0.02, 0.45, 1.42, 6.03), "#0c0e10"],
     [quad([-1.12, 0.32, 6.006], [1.12, 0.32, 6.006], [1.12, 0.5, 6.006], [-1.12, 0.5, 6.006]), TRIM], [quad([-0.26, 0.54, 6.012], [0.26, 0.54, 6.012], [0.26, 0.65, 6.012], [-0.26, 0.65, 6.012]), "#eef0ef"],
   );
   for (const s of [-1, 1]) list.push(
@@ -216,7 +216,7 @@ export function platformShape(ring: [number, number][], edge: [number, number][]
     if (l < 0.3) continue;
     const nx = (bz - az) / l, nz = -(bx - ax) / l, n = Math.max(1, Math.round(l / 2));
     for (let k = 0; k < n; k++) for (const [from, to, up, color] of [[0, 0.2, 0.018, "#d8d6cf"], [0.62, 0.92, 0.02, "#f0efe9"]] as const) {
-      const p = (t: number, off: number): Point => { const x = ax + ((bx - ax) * t) / 1 + nx * off, z = az + ((bz - az) * t) / 1 + nz * off; return [x, top(x, z, height + up), z]; };
+      const p = (t: number, off: number): Point => { const x = ax + (bx - ax) * t + nx * off, z = az + (bz - az) * t + nz * off; return [x, top(x, z, height + up), z]; };
       const q = quad(p(k / n, from), p((k + 1) / n, from), p((k + 1) / n, to), p(k / n, to));
       if (q.attributes.normal.getY(0) < 0) { q.dispose(); list.push([quad(p((k + 1) / n, from), p(k / n, from), p(k / n, to), p((k + 1) / n, to)), color]); } else list.push([q, color]);
     }

@@ -64,6 +64,8 @@ export type Options = {
   /** Someone clicked a stop of the tour, on the map or while roaming. Giving true keeps its page closed. */
   onStop?: (stop: Landmark) => boolean;
   onReady?: (city: CityView) => void;
+  /** The buses drive, a moment after the city is ready. Only in places that have them. */
+  onBuses?: () => void;
   onError?: (error: Error) => void;
   /** The middle of the view moved into the city next door, or back, which is null. */
   onEdge?: (to: Neighbor | null) => void;
@@ -156,7 +158,7 @@ export function landingChecks(resolve: () => void) {
   };
 }
 
-async function start(el: HTMLElement, { place: id, base = "https://opencities.dev/places", label, onPick, onStop, onTileError, streamBuildings, requireSquares, camera: initialPose, onEdge, busNote, ownCredit }: Options, life: AbortController) {
+async function start(el: HTMLElement, { place: id, base = "https://opencities.dev/places", label, onPick, onStop, onTileError, streamBuildings, requireSquares, camera: initialPose, onEdge, onBuses, busNote, ownCredit }: Options, life: AbortController) {
   const gone = () => life.signal.aborted;
   const folder = `${base}/${id}`;
   const get = async <T>(name: string, fallback?: T, request?: RequestInit): Promise<T> => {
@@ -361,13 +363,13 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   /** The named sight under a tap or the mouse, with some room around it for fingers. */
   const nameUnder = (e: { clientX: number; clientY: number }, room: number) => tags.find((t) => { if (!(t.sight ?? t.pin) || t.node.style.visibility === "hidden") return false; const r = t.node.getBoundingClientRect(); return e.clientX > r.left - room && e.clientX < r.right + room && e.clientY > r.top - room && e.clientY < r.bottom + room; });
   const idUnder = (e: { clientX: number; clientY: number }, room: number) => { const t = nameUnder(e, room); return t?.sight ?? t?.pin; };
-  /** The map id of the building at a spot on the screen, from -1 to 1 each way. */
   /** Opens the card of the bus or stop at a spot on the screen, in pixels, or closes it. */
   const chooseBus = (px: number, py: number, slack: number) => {
     const what = buses?.under(px, py, camera, width, height, slack, Boolean(person)) ?? null;
     if (what) { if (!person) select(null); riding = "bus" in what; busInfo?.open(what); } else busInfo?.close();
     return Boolean(what);
   };
+  /** The map id of the building at a spot on the screen, from -1 to 1 each way. */
   const under = (x: number, y: number) => {
     const caster = new THREE.Raycaster();
     caster.setFromCamera(new THREE.Vector2(x, y), camera);
@@ -742,8 +744,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     const settle = still || (person && dt === 0) ? 1 : Math.min(1, dt * 2.6);
     city.settle(settle);
     if (buses) {
-      const walking = Boolean(person || vehicle?.frame), at = person?.at ?? vehicle?.frame;
-      buses.step(still ? 0 : dt, camera.position, look, cam.distance, walking && at ? { at, ...(person?.lights() ?? { signals: [], round: 0 }) } : null);
+      const at = person?.at ?? vehicle?.frame, walking = Boolean(at);
+      buses.step(still ? 0 : dt, look, cam.distance, at ? { at, ...(person?.lights() ?? { signals: [], round: 0 }) } : null);
       const what = busInfo?.what;
       if (what) {
         const spot = buses.anchor(what, walking);
@@ -1160,6 +1162,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     city.share(buses.bodies);
     busInfo = busCard(box, buses, wake, () => { riding = false; }, busNote);
     wake();
+    onBuses?.();
   }, () => {});
   if (next) setTimeout(() => void next.start(), initialPose ? 0 : 600);
   if (streaming) window.addEventListener("online", () => {
@@ -1319,7 +1322,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       return true;
     },
     /** Every bus that is out right now. With a number, the timetable's clock is set to it first, in seconds after midnight, for pictures and tests. */
-    buses(clock?: number, pace?: number) { if (!buses) return null; const at = buses.clock(clock, pace); wake(); return { clock: at, buses: buses.buses(), open: (what: { stop: number } | { bus: string }) => { busInfo?.open(what); }, stops: buses.file.stops.map((s, i) => ({ stop: i, name: s.name, letter: s.letter })) }; },
+    buses(clock?: number, pace?: number) { if (!buses) return null; const at = buses.clock(clock, pace); wake(); return { clock: at, buses: buses.buses(), open: (what: import("./buses.ts").What) => { busInfo?.open(what); }, stops: buses.file.stops.map((s, i) => ({ stop: i, name: s.name, letter: s.letter })) }; },
     weather(w: "rain" | "snow" | null) { city.setWeather(w); next?.setWeather(w); wake(); },
     /** Draw an externally simulated vehicle. The caller supplies every position and decides when to move. */
     async attachVehicle(url: string, mountRoad: (scene: THREE.Scene, center: [number, number]) => () => void) {
