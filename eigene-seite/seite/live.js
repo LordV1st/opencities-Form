@@ -1,52 +1,46 @@
-// Asks other sites what is happening right now. Everything else on this page comes from the page itself, so nothing here
-// starts before someone agreed to that one provider, and nothing keeps the answer. The privacy page says so, so keep it true.
-
-/** Who gets asked. `bauen.mjs` lets the browser reach these addresses and no others. `every` is the time between two questions, in minutes. */
-export const LIVE = {
-  a2: { address: "https://verkehr.autobahn.de", who: "der Autobahn GmbH des Bundes", every: 5 },
-};
-/** What people read before they agree. */
-export const notice = ({ who }) => `Für die Live-Daten fragt Ihr Browser direkt bei ${who} an. Dort kommt dabei Ihre IP-Adresse an. Die Karte fragt nur, solange die Anzeige an ist.`;
+// Keeps what is happening right now up to date. It asks only this page's own address, where `live/worker.js` holds the answers of
+// the providers for everyone, so none of them sees a visitor. Nothing is kept on the device.
 
 /**
- * Keeps the answer of one provider fresh. `start` is the visitor's yes, and later turns it on again. `read` makes the answer out of
- * the JSON of all `paths`, in their order. `onChange` hears about every new state: `loading` while the first answer is on its way,
- * `data` with the time `at` which it came, and `failed` when the last question had no answer. The older answer stays then.
+ * Follows one source of `live/quellen.js` by its name, from `start` to `stop`. `onChange` hears about every new state:
+ * `loading` while there is nothing to show yet, `data` with the time `at` which the provider was asked, `failed` when the last
+ * question had no answer, and `fresh` as long as the data may still be shown. Without it, say that there is no current data.
  */
-export function follow({ address, every }, paths, { read, onChange, patience = 15_000 }) {
-  const state = { on: false, agreed: false, loading: false, failed: false, data: null, at: 0 }, long = every * 60_000;
-  let asking = null, next = 0;
-  const get = async (path, signal) => {
-    // No cookies, and not from which page someone comes. Only the browser's own Origin line names the site.
-    const answer = await fetch(address + path, { credentials: "omit", referrerPolicy: "no-referrer", cache: "no-cache", signal });
-    if (!answer.ok) throw new Error(`${answer.status} from ${address}`);
-    return answer.json();
-  };
-  const later = (ms) => { clearTimeout(next); next = setTimeout(ask, ms); };
+export function follow(name, onChange, { patience = 15_000 } = {}) {
+  const state = { on: false, loading: false, failed: false, fresh: false, data: null, at: 0 };
+  /** When the data is too old, when it is worth asking again, and the question that is on its way. */
+  let ends = 0, due = 0, asking = null, timer = 0;
+  const tell = () => { state.fresh = state.data !== null && Date.now() < ends; onChange(state); };
+  const later = () => { clearTimeout(timer); timer = setTimeout(ask, Math.max(0, due - Date.now())); };
   async function ask() {
-    clearTimeout(next);
+    clearTimeout(timer);
     // A page in the background waits until someone looks at it again.
     if (!state.on || asking || document.hidden) return;
     const mine = (asking = new AbortController()), giveUp = setTimeout(() => mine.abort(), patience);
-    state.loading = !state.data;
-    onChange(state);
+    state.loading = !(state.data !== null && Date.now() < ends);
+    tell();
+    let wait = 60;
     try {
-      const data = read(...(await Promise.all(paths.map((p) => get(p, mine.signal)))));
-      if (asking === mine) Object.assign(state, { data, at: Date.now(), failed: false });
+      const reply = await fetch(`./live/${name}`, { credentials: "omit", cache: "no-store", signal: mine.signal });
+      if (!reply.ok) throw new Error(`${reply.status} for ${name}`);
+      const { at, now, next, keep, failed, data } = await reply.json();
+      // The clock of a device can be wrong, so only the time that passes here counts.
+      if (asking === mine) { Object.assign(state, { data, at, failed }); ends = Date.now() + keep * 1000 - (now - at); wait = next; }
     } catch (error) { if (asking === mine) { console.warn(error); state.failed = true; } }
     clearTimeout(giveUp);
     if (asking !== mine) return;
     asking = null;
     state.loading = false;
-    // Without an answer it tries again sooner, but never in a hurry.
-    later(state.failed ? Math.min(long, 60_000) : long);
-    onChange(state);
+    // A moment later than the cache, and not everyone at once.
+    due = Date.now() + (wait + 1 + Math.random() * 3) * 1000;
+    later();
+    tell();
   }
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && state.on && !asking) { if (state.failed || Date.now() - state.at >= long) ask(); else later(long - (Date.now() - state.at)); } });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && state.on && !asking) later(); });
   return {
     state,
-    start() { if (state.on) return; state.on = state.agreed = true; if (state.data && Date.now() - state.at < long) { later(long - (Date.now() - state.at)); onChange(state); } else ask(); },
-    stop() { if (!state.on) return; state.on = state.loading = false; clearTimeout(next); const old = asking; asking = null; old?.abort(); onChange(state); },
+    start() { if (state.on) return; state.on = true; later(); if (Date.now() < due) tell(); },
+    stop() { if (!state.on) return; state.on = state.loading = false; clearTimeout(timer); const old = asking; asking = null; old?.abort(); tell(); },
     /** Asks once more right away, after it failed. */
     again: ask,
   };

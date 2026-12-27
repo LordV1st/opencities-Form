@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import sharp from "sharp";
 import { closed, correct, moved, renamed } from "./korrigieren.mjs";
-import { LIVE } from "./seite/live.js";
+import { SOURCES } from "./live/quellen.js";
 
 const here = dirname(fileURLToPath(import.meta.url)), root = join(here, ".."), made = join(root, ".cache/eigene-seite"), out = join(made, "oelde"), final = process.argv.includes("--fertig");
 const PLACE = "places/de/oelde", from = join(root, "site/public", PLACE), to = join(out, PLACE), source = join(root, PLACE);
@@ -57,6 +57,9 @@ const { metafile } = await build({
   outdir: out, entryNames: "app/[name]-[hash]", chunkNames: "app/[name]-[hash]", absWorkingDir: root,
   plugins: [{ name: "oelde", setup(b) { b.onResolve({ filter: /^oelde:namen$/ }, (a) => ({ path: a.path, namespace: "oelde" })); b.onLoad({ filter: /.*/, namespace: "oelde" }, () => ({ contents: JSON.stringify(names), loader: "json" })); } }],
 });
+// The part that runs at Cloudflare, only for the live data. Requests for plain files are free without limit, so it must never run for them.
+await build({ entryPoints: [join(here, "live/worker.js")], bundle: true, format: "esm", target: "es2022", logLevel: "warning", outfile: join(out, "_worker.js"), absWorkingDir: root });
+writeFileSync(join(out, "_routes.json"), JSON.stringify({ version: 1, include: ["/live/*"], exclude: [] }));
 const outputs = Object.entries(metafile.outputs), short = (f) => relative(out, join(root, f)), [entry, { imports }] = outputs.find(([, o]) => o.entryPoint?.endsWith("karte.js"));
 const styled = (name) => { const text = page(`${name}.css`), file = `app/${name}-${createHash("sha256").update(text).digest("hex").slice(0, 8)}.css`; writeFileSync(join(out, file), text); return file; };
 
@@ -109,6 +112,9 @@ const buildings = Object.values(edits.buildings).filter((b) => b.shapeSources?.l
   return `<li>${safe(b.name)}<span>${links.join(" · ") || "OpenStreetMap"}</span></li>`;
 });
 
+// Who the live data comes from, and how often it is asked for. The words stand with each source in live/.
+const live = Object.values(SOURCES).map(({ about, every }) => `<li>${about}. Abruf etwa ${every === 60 ? "jede Minute" : `alle ${every / 60} Minuten`}.</li>`).join("\n");
+
 const fill = {
   NAME: need("name", "Name des Betreibers"), STRASSE: need("strasse", "Straße und Hausnummer"), ORT: need("ort", "Postleitzahl und Ort"), EMAIL: mail(),
   TELEFON: who.telefon ? `<br>Telefon: ${safe(who.telefon)}` : "",
@@ -118,7 +124,7 @@ const fill = {
   GRUNDLAGE: LAW[who.betreiberart] ?? "Anbieter", POSTFACH: `<p>${MAILBOX}</p>`,
   HINWEIS: KINDS[who.betreiberart] ?? need("betreiberart", "Wer die Seite betreibt: privat, Verein oder Stadt Oelde"),
   FAHRPLANTAG: day, FELDERJAHR: String(json(join(from, "fields.json")).year), WINDSTAND: asked, SOLARSTAND: dated(solar.read), LUFTBILDTAG: dated(solar.photo.flown), STAND: new Intl.DateTimeFormat("de-DE", { dateStyle: "long", timeZone: "Europe/Berlin" }).format(new Date()),
-  DATEN: sources.join("\n"), GEBAEUDE: buildings.join("\n"),
+  LIVE: live, DATEN: sources.join("\n"), GEBAEUDE: buildings.join("\n"),
   MELDEN: who.email ? `<h3>Etwas stimmt nicht?</h3><p>Hinweise sind willkommen: ${mail()}</p>` : "",
   KARTE_JS: short(entry), KARTE_CSS: styled("karte"), TEXT_CSS: styled("text"),
 };
@@ -141,8 +147,8 @@ await sharp(picture).resize(1200, 630, { fit: "cover" }).jpeg({ quality: 82 }).t
 await sharp(picture).resize(960, 504, { fit: "cover" }).jpeg({ quality: 60 }).toFile(join(out, "vorschau.jpg"));
 writeFileSync(join(out, "robots.txt"), draft ? "User-agent: *\nDisallow: /\n" : "User-agent: *\nAllow: /\n");
 
-// Only files of the page itself may load, which the browser checks, and the live data that visitors agree to. Files named after their content can be kept for good.
-const policy = ["default-src 'self'", "script-src 'self' 'wasm-unsafe-eval'", "style-src 'self'", "img-src 'self' blob: data:", `connect-src 'self' blob: data: ${Object.values(LIVE).map((p) => p.address).join(" ")}`, "worker-src 'self' blob:", "object-src 'none'", "base-uri 'self'", "form-action 'self'"].join("; ");
+// Only files of the page itself may load, which the browser checks. Live data comes from the page's own address too. Files named after their content can be kept for good.
+const policy = ["default-src 'self'", "script-src 'self' 'wasm-unsafe-eval'", "style-src 'self'", "img-src 'self' blob: data:", "connect-src 'self' blob: data:", "worker-src 'self' blob:", "object-src 'none'", "base-uri 'self'", "form-action 'self'"].join("; ");
 // The page itself may ask where someone is, once they tap the button for it.
 writeFileSync(join(out, "_headers"), `/*
   Content-Security-Policy: ${policy}
