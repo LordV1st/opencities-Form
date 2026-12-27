@@ -36,18 +36,22 @@ export const askCompass = async () => {
 
 /**
  * Follows the phone until the function that it gives back is called. `onSpot` gets each new spot, with the `course` someone
- * moves on if they do, `onFacing` each new direction, and `onError` whether it was "denied" or "missing".
+ * moves on if they do, `onFacing` each new direction, and `onError` that the browser "denied" it, or that the first spot is
+ * "missing" after a while. iPhones report an error at first while they still look, so one alone means nothing.
  */
-export function follow({ onSpot, onFacing, onError }) {
-  let last = null;
+export function follow({ onSpot, onFacing, onError, patience = 15_000 }) {
+  let last = null, found = false, giveUp = 0;
+  const heard = ({ coords: c }) => { found = true; clearTimeout(giveUp); onSpot({ at: [c.latitude, c.longitude], accuracy: c.accuracy, course: c.speed > 0.7 && Number.isFinite(c.heading) ? c.heading : null }); };
+  const failed = ({ code }) => { if (code === 1) onError("denied"); else if (!found) giveUp ||= setTimeout(() => onError("missing"), code === 3 ? 0 : patience); };
   const point = (e) => {
-    const facing = directionIn(e, screen.orientation?.angle ?? globalThis.orientation ?? 0);
+    // The older of the two always counts from the phone or tablet held upright, as its compass does.
+    const facing = directionIn(e, globalThis.orientation ?? globalThis.screen?.orientation?.angle ?? 0);
     // A needle always trembles a little, and the map shouldn't.
     if (facing === null || (last !== null && Math.abs(((facing - last + 540) % 360) - 180) < 1)) return;
     onFacing((last = facing));
   };
   const events = ["deviceorientation", "deviceorientationabsolute"];
   for (const name of events) addEventListener(name, point);
-  const id = navigator.geolocation.watchPosition(({ coords: c }) => onSpot({ at: [c.latitude, c.longitude], accuracy: c.accuracy, course: c.speed > 0.7 && Number.isFinite(c.heading) ? c.heading : null }), (error) => onError(error.code === 1 ? "denied" : "missing"), { enableHighAccuracy: true, maximumAge: 5000, timeout: 20_000 });
-  return () => { navigator.geolocation.clearWatch(id); for (const name of events) removeEventListener(name, point); };
+  const id = navigator.geolocation.watchPosition(heard, failed, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20_000 });
+  return () => { clearTimeout(giveUp); navigator.geolocation.clearWatch(id); for (const name of events) removeEventListener(name, point); };
 }

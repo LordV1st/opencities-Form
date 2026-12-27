@@ -379,7 +379,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   /** Opens the card of the bus or stop at a spot on the screen, in pixels, or closes it. */
   const chooseBus = (px: number, py: number, slack: number) => {
     const what = buses?.under(px, py, camera, width, height, slack, Boolean(person), () => clearFor(rayAt((px / width) * 2 - 1, 1 - (py / height) * 2), everySolid())) ?? null;
-    if (what) { if (!person) select(null); riding = "bus" in what; busInfo?.open(what); } else busInfo?.close();
+    if (what) { if (!person) select(null); riding = "bus" in what && !follows; busInfo?.open(what); } else busInfo?.close();
     return Boolean(what);
   };
   /** What people see through a spot on the screen, from -1 to 1 each way. */
