@@ -1,20 +1,14 @@
 // What the schools and kindergartens of Oelde share. Each site has its own grid, in meters from one spot, and every building on it is drawn in that grid.
 // Heights are meters above one level of the site, given as meters above the sea. Before a building is saved, they are moved to the level that the viewer puts it on, so a building, its neighbors and the yard fit together on a slope.
-import { readFileSync } from "node:fs";
-import { groundOf } from "../../../packages/opencities/src/engine/hills.ts";
 import { fromGrid } from "../../../packages/opencities/src/builder/nrw.mjs";
 import { house, MESH, PANE } from "./oelde-altstadt.mjs";
+import { seaLevel } from "./oelde-ground.mjs";
 
 const { PI, abs, ceil, cos, hypot, max, min, round, sin } = Math;
-const FOLDER = new URL("../../../places/de/oelde/", import.meta.url).pathname, CENTER = [51.8256, 8.1443], KY = 111320, KX = KY * cos((CENTER[0] * PI) / 180);
-// The finer ground of relief.json, where the place and the builder have it.
-const finer = await import("../../../packages/opencities/src/builder/relief.mjs").catch(() => null);
-let level;
-/** The ground as the viewer draws it, in meters above the sea, at a latitude and longitude. */
-export const seaLevel = ([lat, lon]) => { if (!level) { const hills = finer ? finer.hillsIn(FOLDER) : JSON.parse(readFileSync(`${FOLDER}scene.json`, "utf8")).hills, ground = groundOf(hills); level = (e, n) => hills.low + ground(e, -n); } return level((lon - CENTER[1]) * KX, (lat - CENTER[0]) * KY); };
+const CENTER = [51.8256, 8.1443], KY = 111320, KX = KY * cos((CENTER[0] * PI) / 180);
 const cm = (v) => round(v * 100) / 100;
 
-export const WHITE = "#eeeeea", GLASS = PANE, GRAVEL = "#a3a19b", FELT = "#5c5e5f", STEEL = "#8f9497", LAWN = "#7f8f55";
+export const WHITE = "#eeeeea", GLASS = PANE, GRAVEL = "#a3a19b";
 /** What every drawing here says about its heights. */
 export const HEIGHTS = "No published height was found, so none is given as a fact. Heights, roofs and the places of the windows are measured in the state's 3D mesh of June 2024 and its aerial photos (Geobasis NRW).";
 
@@ -58,9 +52,9 @@ function drawing(spot, turn, sea) {
       /** Steps up to a door, `high` meters in all. */
       f.steps = (u0, u1, high, n, color, { deep = 0.32, landing = 1.2, from = 0 } = {}) => { for (let i = 0; i < n; i++) f.box(u0, u1, from, from + (high * (n - i)) / n, landing + deep * i, color); };
       f.rail = (u0, d0, u1, d1, z0, z1, high, color, { every = 1.4 } = {}) => {
-        const [p, q] = [f.at(u0, d0), f.at(u1, d1)], long = hypot(q[0] - p[0], q[1] - p[1]), n = max(1, ceil(long / every)), t = [(q[0] - p[0]) / long, (q[1] - p[1]) / long];
+        const [p, q] = [f.at(u0, d0), f.at(u1, d1)], long = hypot(q[0] - p[0], q[1] - p[1]), n = max(1, ceil(long / every));
         for (let i = 0; i <= n; i++) { const k = i / n, x = p[0] + (q[0] - p[0]) * k, y = p[1] + (q[1] - p[1]) * k, z = z0 + (z1 - z0) * k; b.block(x - 0.08, x + 0.08, y - 0.08, y + 0.08, z, z + high, color); }
-        const g = wall(p, q); g.bar(0, z0 + high, long, z1 + high, 0.08, 0.04, color, { back: -0.24, step: 2 }); void t;
+        const g = wall(p, q); g.bar(0, z0 + high, long, z1 + high, 0.08, 0.04, color, { back: -0.24, step: 2 });
       };
       /** Words in plain capital letters, as they hang on many of these walls. */
       f.words = (text, u, z, high, color, { d = 0.05, back, wide = 0.6, thick = high * 0.14, gap = 0.28 } = {}) => {

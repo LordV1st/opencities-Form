@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readExtract } from "../packages/opencities/src/builder/extract.mjs";
 import { METERS } from "../packages/opencities/src/builder/geo.mjs";
-import { correct, moved, notes } from "./korrigieren.mjs";
+import { added, correct, moved, notes } from "./korrigieren.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url)), oelde = join(here, "../places/de/oelde"), extract = process.argv[2];
 if (!extract) throw new Error("Say where the downloaded map is: node eigene-seite/orte.mjs .cache/oelde/oelde.osm.pbf");
@@ -77,8 +77,8 @@ for (const e of sites) { if (moved.some((m) => m.building === e.type[0] + e.id))
 // The map draws these without the name that stands on their signs.
 add("Bewegungspark Oelde", "Park", [51.82124, 8.16142], 190);
 add("Pumptrack Oelde", "Sport", [51.82183, 8.16224], 190);
-// OpenStreetMap doesn't have the new house of the one, and has the other without its name.
-add("Die Langstrümpfe", "Kita", [51.8177, 8.14822], 190);
+for (const a of added) add(a.name.replace(/^Kindertagesstätte /, ""), a.kind, a.at, 190);
+// OpenStreetMap has this one without its name.
 add("Lambertus-Schule Stromberg", "Schule", [51.80162, 8.2078], 190);
 // Names that say nothing on their own, or that are no shop at all.
 for (const s of correct(json("street.json").shops)) if (!["outpost", "yes"].includes(s.kind)) add(s.name, SHOPS[s.kind] ?? "Geschäft", s.at, 130);

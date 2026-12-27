@@ -1,5 +1,7 @@
 import * as THREE from "three";
-import { quad } from "./bus-shapes.ts";
+import { box, quad } from "./bus-shapes.ts";
+
+export { box };
 
 /** What each piece of a charging post is made of. The shader draws the rest: lights that say free or taken, a screen, lettering and dark glass. */
 export const PART = { plain: 0, lamp: 1, screen: 2, print: 3, glass: 4 } as const;
@@ -8,14 +10,9 @@ type Spot = readonly [number, number, number];
 export const RUBBER = "#17191b", STEEL = "#b9bec1";
 
 /** An upright block with round corners, from one height to another. */
-export function block(w: number, d: number, low: number, high: number, r: number) {
-  const s = new THREE.Shape(), x = w / 2, y = d / 2;
-  s.moveTo(-x + r, -y).lineTo(x - r, -y).absarc(x - r, -y + r, r, -Math.PI / 2, 0, false).lineTo(x, y - r).absarc(x - r, y - r, r, 0, Math.PI / 2, false).lineTo(-x + r, y).absarc(-x + r, y - r, r, Math.PI / 2, Math.PI, false).lineTo(-x, -y + r).absarc(-x + r, -y + r, r, Math.PI, Math.PI * 1.5, false);
-  return new THREE.ExtrudeGeometry(s, { depth: high - low, bevelEnabled: false, curveSegments: 3 }).rotateX(-Math.PI / 2).translate(0, low, 0);
-}
+export const block = (w: number, d: number, low: number, high: number, r: number) => new THREE.ExtrudeGeometry(outline(w, d, r), { depth: high - low, bevelEnabled: false, curveSegments: 3 }).rotateX(-Math.PI / 2).translate(0, low, 0);
 /** An upright block over any outline, given as [x, z] seen from above. */
 export const prism = (outline: [number, number][], low: number, high: number) => new THREE.ExtrudeGeometry(new THREE.Shape(outline.map(([x, z]) => new THREE.Vector2(x, -z))), { depth: high - low, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, low, 0);
-export const box = (w: number, h: number, d: number, x: number, y: number, z: number) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
 
 /** A rectangle with round corners as an outline. `foot` is the radius at the bottom, where it differs from the one at the top. */
 function outline(w: number, h: number, r: number, foot = r) {
@@ -69,8 +66,8 @@ export const grip = (x: number, y: number, z: number): Spot => [x, y - 0.14, z +
 /** A socket with its lid, for people who bring their own cable. */
 export const socket = (x: number, y: number, z: number, light: Piece | null, r = 0.042, lid = "#3b4146"): Piece[] => [...(light ? [light] : []), [disc(r, 0.022, x, y, z + 0.004), RUBBER], [disc(r * 0.8, 0.03, x, y, z + 0.004), lid], [box(r * 1.1, 0.012, 0.012, x, y - r * 0.45, z + 0.022), RUBBER]];
 /** Slats that shed the rain, from one height to another, with a dark gap over each of them. */
-export function louvres(w: number, low: number, high: number, z: number, color: string, pitch = 0.05, deep = 0.026, x = 0): Piece[] {
-  const n = Math.max(1, Math.round((high - low) / pitch)), step = (high - low) / n, a = x - w / 2, b = x + w / 2, slat = step * 0.68;
+export function louvres(w: number, low: number, high: number, z: number, color: string, pitch = 0.05, deep = 0.026): Piece[] {
+  const n = Math.max(1, Math.round((high - low) / pitch)), step = (high - low) / n, a = -w / 2, b = w / 2, slat = step * 0.68;
   return Array.from({ length: n }, (_, i): Piece[] => { const y = low + i * step; return [[quad([a, y, z], [b, y, z], [b, y + slat, z - deep * 0.7], [a, y + slat, z - deep * 0.7]), color], [quad([a, y + slat, z - deep], [b, y + slat, z - deep], [b, y + step, z - deep], [a, y + step, z - deep]), "#0c0e0f"], [quad([a, y, z - deep], [b, y, z - deep], [b, y, z], [a, y, z]), "#0c0e0f"]]; }).flat();
 }
 /** A post that keeps cars away, with bands around it. */

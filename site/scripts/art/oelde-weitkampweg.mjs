@@ -1,13 +1,13 @@
 // Draws the small road bridge over the Bergeler Bach at the edge of Oelde, the town sign beside it, and the two houses behind them.
 // Where things stand is read in the state's 10 cm aerial photo and in two photos that LordV1st took on the bridge. Heights come from the same photos, checked against the shadows in the aerial photo and against the state's 3D model (LoD2).
 // Run with: node site/scripts/art/oelde-weitkampweg.mjs, or name one of them: node site/scripts/art/oelde-weitkampweg.mjs bridge
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import sharp from "sharp";
 import { ShapeUtils, Vector2 } from "three";
 import { groundFrom } from "../../../packages/opencities/src/builder/bridges.mjs";
 import { lightShape, packNear, repeated, sheetOf, soup } from "../../../packages/opencities/src/builder/detail.mjs";
 import { surfaceOf } from "../../../packages/opencities/src/builder/glb.mjs";
-import { addToScene, saveModel } from "../../../packages/opencities/src/builder/landmark.mjs";
+import { putModel } from "../../../packages/opencities/src/builder/landmark.mjs";
 import { hillsIn } from "../../../packages/opencities/src/builder/relief.mjs";
 import { checkModel, outlinesOf } from "../../../packages/opencities/src/check.mjs";
 import { groundOf } from "../../../packages/opencities/src/engine/hills.ts";
@@ -158,10 +158,7 @@ async function putOnMap(id, { spot, draw, ...about }) {
   if (bad.length) throw new Error(bad.join("\n"));
   const pictures = await Promise.all(near.names.map(async (n) => (TILED.has(n) ? framed(await PICTURES[n]()) : OPEN.has(n) ? cleared(await PICTURES[n](), PLAIN[n]) : PICTURES[n]()))), { sheet, spots } = await sheetOf(pictures), wide = max(...pictures.map((p) => p.x + p.w), pictures.length > 1 ? 2048 : 1), high = max(...pictures.map((p) => p.y + p.h));
   const packed = await packNear(full, { sheet, thin: true, spots: spots.map((s, i) => { const { x, y, w, h, edge } = pictures[i]; return edge ? [(x + edge) / wide, (y + edge) / high, (w - 2 * edge) / wide, (h - 2 * edge) / high] : s; }) });
-  for (const f of ["models", "near"]) mkdirSync(`${folder}${f}`, { recursive: true });
-  writeFileSync(`${folder}near/${id}.bin`, packed.full); writeFileSync(`${folder}near/${id}-small.bin`, packed.small);
-  saveModel(folder, made);
-  writeFileSync(`${folder}scene.json`, JSON.stringify(addToScene(scene, made, place.center, hills)));
+  putModel(folder, scene, made, packed, place.center, hills);
   console.log(`${about.name}: ${full.kind.length} triangles drawn, ${packed.faces} kept, ${round(packed.full.length / 1024)} KB, on a phone ${packed.smallFaces} and ${round(packed.small.length / 1024)} KB, from far away ${faces.reduce((n, f) => n + (f.length - 2) / 3, 0)}`);
 }
 const SOURCE = "https://www.openstreetmap.org/copyright";

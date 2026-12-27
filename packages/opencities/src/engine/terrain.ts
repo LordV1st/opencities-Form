@@ -6,7 +6,7 @@ const COARSE_STEP = 4;
 const MAX_FINE = 9;
 
 type Bounds = { x0: number; z0: number; x1: number; z1: number };
-type Point = { x: number; z: number };
+export type Point = { x: number; z: number };
 
 const geometryOf = (positions: Float32Array, normals: Float32Array, indices: Uint16Array | Uint32Array) =>
   new THREE.BufferGeometry()
@@ -17,7 +17,7 @@ const geometryOf = (positions: Float32Array, normals: Float32Array, indices: Uin
 export function terrainGrid({ half, across, fine }: Hills, heights: Float32Array, finer?: Map<number, Float32Array>) {
   const last = across - 1, cell = (2 * half) / last;
   const at = (i: number, j: number) => heights[Math.min(last, Math.max(0, j)) * across + Math.min(last, Math.max(0, i))];
-  const vertex = (position: Float32Array | number[], normal: Float32Array | number[], k: number, i: number, j: number) => {
+  const vertex = (position: Float32Array, normal: Float32Array, k: number, i: number, j: number) => {
     position[k] = i * cell - half;
     position[k + 1] = at(i, j);
     position[k + 2] = j * cell - half;
@@ -56,7 +56,11 @@ export function terrainGrid({ half, across, fine }: Hills, heights: Float32Array
       if (second) return second[di ? n * w + along : along * w + n];
       return at(i, j) + (at(i + di, j + dj) - at(i, j)) / n;
     };
-    const lit = new Set(inside.flatMap(([i, j]) => [j * across + i, j * across + i + 1, (j + 1) * across + i, (j + 1) * across + i + 1]));
+    // Finer squares just past the bounds count too, so the light doesn't break where two pieces of ground meet.
+    const around: [number, number][] = [], look = (i: number, j: number) => { if (i >= 0 && j >= 0 && i < last && j < last && finer!.has(j * across + i)) around.push([i, j]); };
+    if (finer?.size) { for (let i = x0 - 1; i <= x1; i++) { look(i, z0 - 1); look(i, z1); } for (let j = z0; j < z1; j++) { look(x0 - 1, j); look(x1, j); } }
+    const lit = new Set<number>();
+    for (const [i, j] of [...inside, ...around]) for (const [a, b] of [[i, j], [i + 1, j], [i, j + 1], [i + 1, j + 1]]) if (a >= x0 && a <= x1 && b >= z0 && b <= z1) lit.add(b * across + a);
     for (const c of lit) {
       const i = c % across, j = Math.floor(c / across), p = ((j - z0) * width + i - x0) * 3, x = step(i, j, -1, 0) - step(i, j, 1, 0), z = step(i, j, 0, -1) - step(i, j, 0, 1), long = Math.hypot(x, 2 * small, z);
       normals[p] = x / long; normals[p + 1] = (2 * small) / long; normals[p + 2] = z / long;
@@ -91,22 +95,22 @@ export function terrainGrid({ half, across, fine }: Hills, heights: Float32Array
   }
 
   function coarse({ x0, z0, x1, z1 }: Bounds, ground: Ground) {
-    const positions: number[] = [], normals: number[] = [], indices: number[] = [];
-    const seen = new Map<number, number>();
+    const width = x1 - x0 + 1, cells = Math.ceil((x1 - x0) / COARSE_STEP) * Math.ceil((z1 - z0) / COARSE_STEP);
+    // Room for the most that there can be: every height once, a middle in each square, and a fan of 16 around it.
+    const seen = new Int32Array(width * (z1 - z0 + 1)).fill(-1), positions = new Float32Array((seen.length + cells) * 3), normals = new Float32Array(positions.length), indices = new Uint16Array(cells * 48);
+    let corners = 0, used = 0;
     const corner = (i: number, j: number) => {
-      const key = j * across + i;
-      const prior = seen.get(key);
-      if (prior !== undefined) return prior;
-      const next = positions.length / 3;
-      vertex(positions, normals, next * 3, i, j);
-      seen.set(key, next);
-      return next;
+      const key = (j - z0) * width + i - x0;
+      if (seen[key] >= 0) return seen[key];
+      vertex(positions, normals, corners * 3, i, j);
+      return (seen[key] = corners++);
     };
+    const triangle = (a: number, b: number, c: number) => { indices[used++] = a; indices[used++] = b; indices[used++] = c; };
     for (let z = z0; z < z1; z += COARSE_STEP) for (let x = x0; x < x1; x += COARSE_STEP) {
       const east = Math.min(x + COARSE_STEP, x1), south = Math.min(z + COARSE_STEP, z1);
       const a = corner(x, z), b = corner(east, z), d = corner(x, south), e = corner(east, south);
       if (x !== x0 && z !== z0 && east !== x1 && south !== z1) {
-        indices.push(a, d, b, b, d, e);
+        triangle(a, d, b); triangle(b, d, e);
         continue;
       }
       // Every perimeter sample remains on both levels of detail. Fan each
@@ -122,19 +126,75 @@ export function terrainGrid({ half, across, fine }: Hills, heights: Float32Array
       const midX = (x + east) * cell / 2 - half, midZ = (z + south) * cell / 2 - half;
       const nx = ground(midX - cell, midZ) - ground(midX + cell, midZ);
       const nz = ground(midX, midZ - cell) - ground(midX, midZ + cell), length = Math.hypot(nx, 2 * cell, nz);
-      const middle = positions.length / 3;
-      positions.push(midX, ground(midX, midZ), midZ);
-      normals.push(nx / length, 2 * cell / length, nz / length);
-      for (let i = 0; i < ring.length; i++) indices.push(middle, ring[i], ring[(i + 1) % ring.length]);
+      const middle = corners++;
+      positions.set([midX, ground(midX, midZ), midZ], middle * 3);
+      normals.set([nx / length, 2 * cell / length, nz / length], middle * 3);
+      for (let i = 0; i < ring.length; i++) triangle(middle, ring[i], ring[(i + 1) % ring.length]);
     }
-    return geometryOf(new Float32Array(positions), new Float32Array(normals), new Uint16Array(indices));
+    return geometryOf(positions.slice(0, corners * 3), normals.slice(0, corners * 3), indices.slice(0, used));
   }
 
-  return { exact, coarse };
+  /** Whether the coarse ground is all there is to see, because the heights go straight from every fourth one to the next. */
+  function plain({ x0, z0, x1, z1 }: Bounds) {
+    for (let z = z0; z < z1; z += COARSE_STEP) for (let x = x0; x < x1; x += COARSE_STEP) {
+      const wide = Math.min(COARSE_STEP, x1 - x), tall = Math.min(COARSE_STEP, z1 - z), a = at(x, z), b = at(x + wide, z), d = at(x, z + tall), e = at(x + wide, z + tall);
+      for (let j = 0; j <= tall; j++) for (let i = 0; i <= wide; i++) {
+        const u = i / wide, v = j / tall;
+        // They are written in tenths of a meter.
+        if (Math.abs((a + (b - a) * u) * (1 - v) + (d + (e - d) * u) * v - at(x + i, z + j)) > 0.06) return false;
+      }
+    }
+    return true;
+  }
+
+  return { exact, coarse, plain };
 }
 
-function distanceTo({ min, max }: THREE.Box3, { x, z }: Point) {
+export function distanceTo({ min, max }: THREE.Box3, { x, z }: Point) {
   return Math.hypot(Math.max(min.x - x, 0, x - max.x), Math.max(min.z - z, 0, z - max.z));
+}
+
+const CHUNK_CELLS = 4 * PATCH_CELLS;
+/** How long new ground may hold up one picture, in milliseconds. */
+const PAUSE = 5;
+/** The ground of a wide map in pieces of 2 km, which are only drawn while they are in view. It starts coarse, so the map opens sooner, and then every piece gets all its heights, the nearest first. Where only every fourth height is known, it stays coarse. */
+export function terrainChunks({ half, across }: Hills, grid: ReturnType<typeof terrainGrid>, ground: Ground, material: THREE.ShaderMaterial) {
+  const mesh = new THREE.Group(), last = across - 1, chunks: THREE.Mesh[] = [], waiting: { bounds: Bounds; box: THREE.Box3; mesh: THREE.Mesh }[] = [];
+  let fine = 0;
+  for (let z = 0; z < last; z += CHUNK_CELLS) for (let x = 0; x < last; x += CHUNK_CELLS) {
+    const bounds = { x0: x, z0: z, x1: Math.min(last, x + CHUNK_CELLS), z1: Math.min(last, z + CHUNK_CELLS) };
+    const chunk = new THREE.Mesh(grid.coarse(bounds, ground), material);
+    chunk.renderOrder = 5;
+    mesh.add(chunk);
+    chunks.push(chunk);
+    if (grid.plain(bounds)) continue;
+    chunk.geometry.computeBoundingBox();
+    waiting.push({ bounds, box: chunk.geometry.boundingBox!, mesh: chunk });
+  }
+  return {
+    mesh,
+    follow(eye: Point, target: Point) {
+      if (!waiting.length) return;
+      const since = performance.now(), away = ({ box }: (typeof waiting)[number]) => Math.min(distanceTo(box, target), distanceTo(box, eye));
+      waiting.sort((a, b) => away(b) - away(a));
+      do {
+        const { bounds, mesh: chunk } = waiting.pop()!;
+        chunk.geometry.dispose();
+        chunk.geometry = grid.exact(bounds, true);
+        fine++;
+      } while (waiting.length && performance.now() - since < PAUSE);
+    },
+    status() {
+      const bytes = chunks.reduce((sum, { geometry: g }) => sum + g.index!.array.byteLength + g.attributes.position.array.byteLength + g.attributes.normal.array.byteLength, 0);
+      return { fine, coarse: chunks.length - fine, bytes, pending: waiting.length };
+    },
+    dispose() {
+      waiting.length = 0;
+      for (const c of chunks.splice(0)) c.geometry.dispose();
+      mesh.clear();
+      material.dispose();
+    },
+  };
 }
 
 export function terrainPatches(hills: Hills, grid: ReturnType<typeof terrainGrid>, ground: Ground, material: THREE.ShaderMaterial) {

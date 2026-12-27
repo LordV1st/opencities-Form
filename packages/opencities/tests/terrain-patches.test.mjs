@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import * as THREE from "three";
 import { buildCity } from "../src/engine/build.ts";
+import { between } from "../src/engine/heights.ts";
 import { buildHills, groundOf } from "../src/engine/hills.ts";
 import { STYLES } from "../src/engine/styles.ts";
 
@@ -182,4 +183,35 @@ test("mountain rock shading works with and without terrain streaming", () => {
       terrain.dispose();
     }
   }
+});
+
+test("a wide map starts with coarse ground, gets every height with the nearest first, and stays coarse where it has only every fourth", (t) => {
+  // Finer squares lie beside the seam at 128, where the light has to meet.
+  const across = 385, half = 3072, up = (i, j) => Math.round(200 + 40 * Math.sin(i / 9) + 30 * Math.cos(j / 7)), all = Array.from({ length: across * across }, (_, k) => up(k % across, Math.floor(k / across)));
+  const flat = all.map((v, k) => (k % across < 256 ? v : between(all, across, k % across, Math.floor(k / across))));
+  const map = { half, across, steps: flat.map((v, k) => v - (k ? flat[k - 1] : 0)) }, whole = buildHills(map, [], {}), cut = buildHills(map, [], {}, false, false, false, undefined, false, true);
+  t.after(whole.dispose); t.after(cut.dispose);
+  assert.equal(cut.mesh.children.length, 9);
+  assert.ok(cut.mesh.children.every(({ geometry: g }) => g.attributes.position.count < 129 * 129));
+  assert.ok(cut.growing());
+  const spot = new THREE.Vector3(-2000, 0, 2500);
+  cut.follow(spot, spot, 900);
+  for (const { geometry: g } of cut.mesh.children) g.computeBoundingBox();
+  assert.equal(covering(cut.mesh, -2000, 2500).geometry.attributes.position.count, 129 * 129);
+  for (let i = 0; i < 6 && cut.growing(); i++) cut.follow(spot, spot, 900);
+  assert.deepEqual([cut.status().fine, cut.status().coarse, cut.growing()], [6, 3, false]);
+  const seen = new Map(), key = (g, i) => `${g.attributes.position.getX(i)} ${g.attributes.position.getZ(i)}`, entire = whole.mesh.geometry;
+  for (let i = 0; i < entire.attributes.position.count; i++) seen.set(key(entire, i), i);
+  let corners = 0, coarse = 0;
+  for (const { geometry: g } of cut.mesh.children) {
+    if (g.attributes.position.count < 129 * 129) { coarse++; continue; }
+    for (let i = 0; i < g.attributes.position.count; i++) {
+      const j = seen.get(key(g, i));
+      assert.equal(g.attributes.position.getY(i), entire.attributes.position.getY(j));
+      assert.equal(g.attributes.normal.getX(i), entire.attributes.normal.getX(j));
+      corners++;
+    }
+  }
+  assert.equal(corners, 6 * 129 * 129);
+  assert.equal(coarse, 3);
 });

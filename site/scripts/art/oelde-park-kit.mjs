@@ -1,12 +1,12 @@
 // The parts that the drawings of Oelde's Bewegungspark are made of: surfaces laid over the ground, rough stones, logs, tubes, fences, tall grass and signs, and a way to put a model on the map.
 // Points are [x, y, h]: park meters east and south, as in oelde-park-data.mjs, and meters above the map's zero.
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import sharp from "sharp";
 import { ShapeUtils, Vector2 } from "three";
 import { checkModel, lowestOf, outlinesOf } from "../../../packages/opencities/src/check.mjs";
 import { groundFrom } from "../../../packages/opencities/src/builder/bridges.mjs";
 import { lightShape, packNear, sheetOf, soup } from "../../../packages/opencities/src/builder/detail.mjs";
-import { addToScene, saveModel } from "../../../packages/opencities/src/builder/landmark.mjs";
+import { putModel } from "../../../packages/opencities/src/builder/landmark.mjs";
 import { hillsIn } from "../../../packages/opencities/src/builder/relief.mjs";
 import { groundOf } from "../../../packages/opencities/src/engine/hills.ts";
 import { AREAS, CENTER, FLOORS, FOLDER, heights, KX, KY, mapOf, parkOf, SCENE, within } from "./oelde-park-data.mjs";
@@ -31,7 +31,7 @@ export const chances = (seed) => () => (seed = (seed * 16807) % 2147483647) / 21
 // The small squares that the ground is drawn in, each as two triangles.
 const cell = (2 * hills.half) / (hills.across - 1) / (hills.fine?.across ?? 8), [OX, OY] = parkOf([-hills.half, hills.half]);
 /** Cuts a flat outline to one side of a line. `f` is above 0 on the side that stays. */
-const cut = (ring, f) => { const out = []; ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length], a = f(p), b = f(q); if (a >= 0) out.push(p); if (a >= 0 !== b >= 0) { const t = a / (a - b); out.push(p.map((v, j) => v + (q[j] - v) * t)); } }); return out; };
+export const cut = (ring, f) => { const out = []; ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length], a = f(p), b = f(q); if (a >= 0) out.push(p); if (a >= 0 !== b >= 0) { const t = a / (a - b); out.push(p.map((v, j) => v + (q[j] - v) * t)); } }); return out; };
 /** Cuts a triangle into the pieces that lie in one square of a grid each, and in one of its two triangles. */
 function pieces(ring, size, x0, y0) {
   const u = (p) => (p[0] - x0) / size, v = (p) => (p[1] - y0) / size, out = [], [a, b] = [u, v].map((f) => [floor(min(...ring.map(f)) + 1e-6), floor(max(...ring.map(f)) - 1e-6)]);
@@ -170,10 +170,7 @@ export async function putOnMap(id, o, pictures) {
     if (small.length > 580 * 1024 || smallFaces > 45000) throw new Error(`${id} is too large for a phone: ${smallFaces} triangles, ${round(small.length / 1024)} KB.`);
     Object.assign(near, { small, smallFaces });
   }
-  for (const f of ["models", "near"]) mkdirSync(`${FOLDER}${f}`, { recursive: true });
-  writeFileSync(`${FOLDER}near/${id}.bin`, near.full); writeFileSync(`${FOLDER}near/${id}-small.bin`, near.small);
-  saveModel(FOLDER, made);
-  writeFileSync(SCENE, JSON.stringify(addToScene(scene, made, place.center, hills)));
+  putModel(FOLDER, scene, made, near, place.center, hills);
   console.log(`${o.name}: ${full.s.kind.length} triangles drawn, ${near.faces} kept, ${round(near.full.length / 1024)} KB, on a phone ${near.smallFaces} and ${round(near.small.length / 1024)} KB, from far away ${faces.reduce((n, f) => n + (f.length - 2) / 3, 0)}`);
 }
 

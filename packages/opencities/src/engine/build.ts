@@ -230,6 +230,8 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
   if (extras.water && data.hills) data = { ...data, hills: extras.water.code.mended(data.hills, extras.water.file) };
   // It counts from the ground without those holes, so it comes after them.
   if (extras.relief && data.hills) data = { ...data, hills: { ...data.hills, relief: (await reliefOf(data.hills, extras.relief, rest)) ?? undefined } };
+  // Its text is large, and nothing reads it again.
+  extras.relief = null;
   if (data.hills?.relief) settle(data.decks ?? [], data.hills.relief.ground);
   const scene = new THREE.Scene();
   const time = { value: 0 }, scale = { value: 1 }, ballpark = { value: 0.04 };

@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import { join, quad } from "./bus-shapes.ts";
-import { block, PART, type Piece } from "./charging-kit.ts";
+import { join } from "./bus-shapes.ts";
+import { block, front, lamp, PART, type Piece, RUBBER } from "./charging-kit.ts";
 import { MAKES } from "./charging-models.ts";
 
 /** A charging point: how fast it is at most, what plugs into it, and its number where live data knows it. `socket` means that people bring their own cable. */
@@ -31,20 +31,15 @@ export const kindOf = ({ points }: ChargingPost): PostKind => { const kw = Math.
 /** How wide, deep and tall they are, in meters. These are typical sizes, for posts whose make nobody knows. */
 export const SIZE = { slow: [0.38, 0.24, 1.45], fast: [0.62, 0.42, 1.9], power: [0.66, 0.5, 2.4] } as const satisfies Record<PostKind, readonly [number, number, number]>;
 
-const DARK = "#2a3035", LIGHT = "#e6e9e8", GREY = "#9aa1a4", RUBBER = "#17191b";
+const DARK = "#2a3035", LIGHT = "#e6e9e8", GREY = "#9aa1a4";
 
 /** The strip of light around a post. How far a spot is across it says which point it belongs to. */
-function strip(w: number, d: number, low: number, high: number, r: number): Piece {
-  const g = block(w, d, low, high, r), at = g.attributes.position, uv = g.attributes.uv;
-  for (let i = 0; i < at.count; i++) uv.setXY(i, at.getX(i) / w + 0.5, 0.5);
-  return [g, "#ffffff", PART.lamp];
-}
+const strip = (w: number, d: number, low: number, high: number, r: number) => lamp(block(w, d, low, high, r), 1);
 /** The sign of a flash, on the front. */
 function flash(size: number, y: number, z: number): Piece {
   const s = new THREE.Shape([[0.12, 0.5], [-0.3, -0.08], [-0.03, -0.08], [-0.12, -0.5], [0.3, 0.1], [0.03, 0.1]].map(([a, b]) => new THREE.Vector2(a * size, b * size)));
   return [new THREE.ShapeGeometry(s).translate(0, y, z), "#f4f6f5"];
 }
-const front = (w: number, y0: number, y1: number, z: number, color: string, part?: number): Piece => [quad([-w / 2, y0, z], [w / 2, y0, z], [w / 2, y1, z], [-w / 2, y1, z]), color, part];
 /** A thick cable that hangs from the side of a post in a loop, and its plug in a holder. */
 function cable(side: number, w: number, d: number, from: number, sag: number, to: number): Piece[] {
   const x = side * (w / 2), out = side * (w / 2 + 0.1), points = [[x, from, 0], [out, from - 0.03, 0.02], [out + side * 0.04, (from + sag) / 2, 0.05], [out, sag + 0.05, 0.1], [out - side * 0.02, sag, 0.17], [x + side * 0.05, sag + 0.12, d / 2 + 0.06], [x + side * 0.045, to - 0.16, d / 2 + 0.05]].map(([a, b, c]) => new THREE.Vector3(a, b, c));

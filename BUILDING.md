@@ -446,16 +446,17 @@ A map's ground has a height every 16 m or more, so an embankment, a ramp or a ca
 
 1. **The heights** come from the same scan as streams, [Mapterhorn](https://mapterhorn.com) at zoom 16. This works only where a country shares a scan with about 1 meter detail.
 2. **Each square of the map's ground is cut in half** up to three times, but only where the scan differs by more than 18 cm next to streets and houses, 35 cm up to 100 m from them, and 70 cm farther out. In Oelde that is one square in six.
-3. **The file holds only what is off.** Every new height is guessed from those around it, so most numbers are 0 and compress to almost nothing. Oelde's 4 million heights take 0.85 MB, which counts toward the 2.5 MB that a place may load before it opens.
+3. **The file holds only what is off.** Every new height is guessed from those around it, so most numbers are 0 and compress to almost nothing. Oelde's 4 million heights take 0.78 MB, which counts toward the 2.5 MB that a place may load before it opens.
 4. **The viewer reads it before anything is built.** Houses, trees, streets, fields and people ask `ground` for their height, so all of them follow by themselves.
 
 What we learned:
 
 - **Run it last, after everything that changes the ground:** `npm run new`, `npm run measure`, `npm run water` and scripts that dig, such as those of a railway. The file counts from those heights, and `npm run check` says when they have changed.
-- **Then run whatever has fixed heights of its own again:** `npm run solar`, and the scripts of landmarks that lie on the ground. They read the ground with `hillsIn` in `builder/relief.mjs`.
+- **Then run whatever is fitted to the ground again:** `npm run solar`, and the scripts of landmarks that lie on the ground. The command itself puts all models of the scene on the new heights, but it can't change their shapes. They read the ground with `hillsIn` in `builder/relief.mjs`.
 - **Ground that was made by hand stays.** A scan sees the plate of a bridge and not the underpass below it, so squares of `fine` in `scene.json` keep their heights.
 - **Beds of streams are left out.** The viewer digs those itself, and a ditch that is dug twice is too deep.
 - **Guessed roads can end up under the ground.** The heights of ramps are guesses, and some lay up to 1.9 m inside the real embankment. `settle` in `engine/relief.ts` lifts them when the map opens.
+- **The ground starts loose.** The patches of the first view have every fourth corner, and get the others right after it, the nearest first. A page can also ask for `relief.json` before the viewer does, with a `preload` in its head, as `eigene-seite/bauen.mjs` does. Together they made Oelde open 1.7 of 11.6 seconds sooner on a slow phone.
 - **Two patches must share every corner along their border.** Close by the ground has all its heights, and farther away only those of the map's own squares. The rim of a patch always has them all, so no gap opens where the two meet. `relief.test.mjs` checks it.
 - **A tree's shadow is one flat picture.** It took its slope from the ground 8 m to each side, so a stream or a bank beside the tree tipped the whole shadow over, up into the air or under the street. On finer ground `leanOf` in `engine/hills.ts` takes it from a circle as wide as the shadow is long.
 - **Every number in the file costs opening time.** With 14 cm near streets and 24 cm elsewhere, the file was 1.35 MB and took twice as long to read, which put Oelde over the limit for what it loads before it opens.

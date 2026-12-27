@@ -94,7 +94,6 @@ export function parkedCarsOf({ file, ground, scene, uniforms, defines, scale, sm
   let list: { kind: number; pose: Pose; away: number }[] = [], cx = Infinity, cz = Infinity, seen = "", again = true;
   const eye = new THREE.Vector3(Infinity, 0, 0), way = new THREE.Vector3(), looks = new THREE.Vector3(), best = small ? BEST.small : BEST.large;
   return {
-    cars,
     /** Shows the cars around the eye. Answers whether a more detailed shape comes with the next picture. */
     step(camera: THREE.Camera) {
       const from = camera.position;
@@ -106,9 +105,9 @@ export function parkedCarsOf({ file, ground, scene, uniforms, defines, scale, sm
       }
       const now = `${scale.value.toFixed(0)},${uniforms.uNight.value > 0.05}`;
       // Nothing here moves by itself, so a small step or turn of the eye changes nothing.
-      if (!again && now === seen && looks.dot(way) > TURN && from.distanceTo(eye) < Math.max(0.4, nearest(from) * 0.03)) return false;
+      if (!again && now === seen && looks.dot(way) > TURN && from.distanceTo(eye) < Math.max(0.4, (list.length ? from.distanceTo(list[0].pose) : 1e3) * 0.03)) return false;
       eye.copy(from); way.copy(looks); seen = now;
-      for (const c of list) c.away = Math.hypot(c.pose.x - from.x, c.pose.y - from.y, c.pose.z - from.z);
+      for (const c of list) c.away = from.distanceTo(c.pose);
       // The closest ones get the most detailed shapes.
       list.sort((a, b) => a.away - b.away);
       fleet.begin(from, from, scale.value, 0, true);
@@ -118,7 +117,7 @@ export function parkedCarsOf({ file, ground, scene, uniforms, defines, scale, sm
         if (away > 14 && (p.x - from.x) * way.x + (p.y - from.y) * way.y + (p.z - from.z) * way.z < away * SIDE) continue;
         p.show = Math.min(1, (FAR - away) / FADE);
         const level = best.findIndex((n) => many < n);
-        fleet.put(kind, p, null, level < 0 ? 3 : level);
+        fleet.put(kind, p, true, level < 0 ? 3 : level);
         many++;
       }
       return (again = fleet.end());
@@ -128,5 +127,4 @@ export function parkedCarsOf({ file, ground, scene, uniforms, defines, scale, sm
     drawn: fleet.drawn,
     dispose: fleet.dispose,
   };
-  function nearest(from: THREE.Vector3) { return list.length ? Math.hypot(list[0].pose.x - from.x, list[0].pose.y - from.y, list[0].pose.z - from.z) : 1e3; }
 }

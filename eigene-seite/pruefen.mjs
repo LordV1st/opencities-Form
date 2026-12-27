@@ -112,7 +112,7 @@ if (what === "saeulen") {
   await page.evaluate(() => { for (const el of document.querySelectorAll("body > *")) if (!el.querySelector("canvas")) el.style.display = "none"; });
   await page.evaluate((t) => window.oelde.time(t), time);
   for (const { id, post, i } of wanted) {
-    await page.evaluate(([at, facing, distance]) => { const city = window.oelde, tall = city.charging().all.length && 1.1; city.setCamera({ at, facing, distance, rise: 0.12, lift: city.knoll(at) + tall }); }, [post.at, (beside === "seite" ? (stations.find((s) => s.id === id).view ?? post.facing - 28) + 180 : post.facing - Number(beside) + 540) % 360, Number(away)]);
+    await page.evaluate(([at, facing, distance]) => { const city = window.oelde; city.setCamera({ at, facing, distance, rise: 0.12, lift: city.knoll(at) + 1.1 }); }, [post.at, (beside === "seite" ? (stations.find((s) => s.id === id).view ?? post.facing - 28) + 180 : post.facing - Number(beside) + 540) % 360, Number(away)]);
     await wait(3500);
     await shot(`${id}${i ? `-${i + 1}` : ""}`);
   }

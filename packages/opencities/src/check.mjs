@@ -11,7 +11,9 @@ import { LANGUAGES } from "./builder/languages.mjs";
 import { NORTHMOST } from "./engine/grid.ts";
 import { PARKED } from "./engine/parked-cars.ts";
 import { EDGES } from "./engine/pit.ts";
-import { DEEPEST, middlesIn, numbersOf, stampOf } from "./engine/relief.ts";
+import { LOOKS as POST_LOOKS, MAKES } from "./engine/charging-models.ts";
+import { numbersOf } from "./engine/heights.ts";
+import { DEEPEST, middlesIn, stampOf } from "./engine/relief.ts";
 import { fingerprint } from "./engine/road-facts.ts";
 import { faceOf, SIGNS } from "./engine/street-signs.ts";
 import { mended } from "./engine/water-shapes.ts";
@@ -426,20 +428,20 @@ export function checkParking(b, { reach, sources = [] }) {
 
 /** `relief.json` holds heights between the corners of the map's own ground, which count from the heights it was made for. */
 export function checkRelief(r, hills) {
-  const again = 'Run "npm run relief" again', count = (t) => (typeof t === "string" ? numbersOf(t).length : -1);
+  const again = 'Run "npm run relief" again', read = (t) => (typeof t === "string" ? numbersOf(t) : []), count = (t) => read(t).length, cuts = read(r.cuts);
   if (!hills) return ["needs a map with ground heights, because it makes them finer"];
   if (r.across !== hills.across || r.stamp !== stampOf(hills)) return [`was made for other ground heights. ${again}`];
   if (!(Number.isInteger(r.unit) && r.unit > 0 && r.unit <= 100)) return [`needs its "unit" in centimeters. ${again}`];
-  if (typeof r.cuts !== "string" || r.cuts.length !== r.across ** 2 || !/^[0-3]*$/.test(r.cuts)) return [`needs a number from 0 to ${DEEPEST} in "cuts" for each square. ${again}`];
-  const wanted = middlesIn(r.across, Array.from(r.cuts, Number));
+  if (cuts.length !== r.across ** 2 || !cuts.every((c) => c >= 0 && c <= DEEPEST)) return [`needs a number from 0 to ${DEEPEST} in "cuts" for each square. ${again}`];
+  const wanted = middlesIn(r.across, cuts);
   return count(r.corners) !== r.across ** 2 || r.middles?.length !== DEEPEST || !wanted.every((n, i) => count(r.middles[i]) === n) ? [`is cut short. ${again}`] : [];
 }
 
 /** `parked-cars.json` holds the cars that an aerial photo shows on parking lots, one after the other. */
 export function checkParkedCars(b, { reach, sources = [] }) {
-  const bad = credited(b, sources), far = reach * 10, whole = (v, low, high) => Number.isInteger(v) && v >= low && v <= high, color = (c) => /^#[0-9a-f]{6}$/.test(c);
+  const bad = credited(b, sources), far = reach * 10;
   if (day(b.read)) bad.push('needs the day the photo was "read"');
-  if (![b.paints, b.grounds].every((l) => Array.isArray(l) && l.length && l.every(color)) || !Array.isArray(b.cars)) return [...bad, 'needs its "paints" and "grounds" as colors such as "#e9eae8", and its "cars"'];
+  if (![b.paints, b.grounds].every((l) => Array.isArray(l) && l.length && l.every((c) => HEX.test(c))) || !Array.isArray(b.cars)) return [...bad, 'needs its "paints" and "grounds" as colors such as "#e9eae8", and its "cars"'];
   let x = 0, y = 0;
   b.cars.forEach((c, i) => {
     const [kind, east, north, turn, size, paint, ground, shade, coarse = 1] = c;
@@ -508,7 +510,7 @@ export function checkTraffic(b, { reach, sources = [] }) {
     if ((c.heavy ?? 0) > c.day || (c.url !== undefined && link(c.url, "url")) || (c.road !== undefined && !text(c.road, 20))) bad.push(`${name} has more trucks than vehicles, a wrong "url" or a wrong "road". ${again}`);
   });
   b.streets.forEach(([count, name, kmh, ...line], i) => {
-    if (!b.counts[count] || b.names[name] === undefined || !(whole(kmh) && kmh >= 0 && kmh <= 200) || line.length < 4 || line.length % 2 || !line.every((v) => whole(v) && Math.abs(v) <= (reach + 400) * 2)) bad.push(`street ${i + 1} needs a count and a name from the lists, a speed limit or 0, and a line on this map. ${again}`);
+    if (!b.counts[count] || b.names[name] === undefined || !(whole(kmh) && kmh >= 0 && kmh <= 200) || line.length < 4 || line.length % 2 || !line.every((v) => whole(v) && Math.abs(v) <= (reach * 1.05 + 100) * 2)) bad.push(`street ${i + 1} needs a count and a name from the lists, a speed limit or 0, and a line on this map. ${again}`);
   });
   return bad;
 }
@@ -541,8 +543,6 @@ export function checkTrails(b, { center, reach, sources = [] }) {
   return bad;
 }
 
-/** The makes of charging posts and the looks that the viewer can draw, as in `engine/charging-models.ts`. The tests compare them. */
-export const CHARGERS = ["hyc150", "hyc300", "hyc50", "ionity", "terra53", "duo", "cito", "estation", "wirelane", "emh3", "cp4300", "chargepost"], CHARGER_LOOKS = ["erenja", "mer", "enbw", "westfalen", "wall"];
 /** `charging.json` holds the public charging stations of a place. The register it comes from can name private people, so every operator was looked at by hand in `charging-spots.json`. */
 export function checkCharging(b, { center, reach, sources = [] }) {
   const again = 'Run "npm run charging" again', { to } = project(center), bad = credited(b, sources), seen = new Set(), numbers = new Set(), real = (v) => DAY.test(v ?? "") && !Number.isNaN(Date.parse(v));
@@ -558,7 +558,7 @@ export function checkCharging(b, { center, reach, sources = [] }) {
     if (s?.since !== undefined && !real(s.since)) bad.push(`${name} needs a day in "since", or none. ${again}`);
     if (!s?.posts?.length) { bad.push(`${name} needs at least one of "posts"`); continue; }
     for (const p of s.posts) if (!spot(p.at) || to({ lat: p.at[0], lon: p.at[1] }).some((v) => Math.abs(v) / 2 > reach) || !(p.facing >= 0 && p.facing < 360) || !p.points?.length) bad.push(`${name} needs posts on the map, each with a compass direction in "facing" and its "points"`);
-    for (const p of s.posts) if ((p.model !== undefined && !CHARGERS.includes(p.model)) || (p.look !== undefined && !CHARGER_LOOKS.includes(p.look)) || (p.device !== undefined && !text(p.device?.name, 60)) || (p.model && !p.device)) bad.push(`${name} needs a "model" and a "look" that the viewer can draw, and the name of the "device", or none of them. Correct charging-spots.json. ${again}`);
+    for (const p of s.posts) if ((p.model !== undefined && !Object.hasOwn(MAKES, p.model)) || (p.look !== undefined && !POST_LOOKS.includes(p.look)) || (p.device !== undefined && !text(p.device?.name, 60)) || (p.model && !p.device)) bad.push(`${name} needs a "model" and a "look" that the viewer can draw, and the name of the "device", or none of them. Correct charging-spots.json. ${again}`);
     for (const p of [...s.posts.flatMap((q) => q.points ?? []), ...(s.loose ?? [])]) {
       if (!(p.kw > 0 && p.kw <= 1500) || !p.plugs?.length || !p.plugs.every((g) => ["Typ 2", "CCS", "CHAdeMO", "Schuko"].includes(g))) bad.push(`${name} needs the power, "kw", and the "plugs" of each point. ${again}`);
       if (p.live !== undefined && (!/^[A-Z0-9-]{5,40}$/.test(p.live) || numbers.has(p.live))) bad.push(`${name} has the number ${p.live} twice, or in another form. ${again}`);
@@ -597,6 +597,14 @@ export function checkSolar(b, { center, reach, sources = [] }) {
   return bad;
 }
 
+/** `draws` in place.json keeps a wide map to one city, and `borderLine` lets people see where it ends. Both need its border. */
+export function checkDraws({ draws, borderLine, reach }, border) {
+  const bad = [];
+  if (draws !== undefined && !(draws?.core >= 1000 && draws.core <= reach && draws.past >= 0 && draws.past <= 2000)) bad.push(`"draws" needs "core", from 1000 to the map's reach of ${reach} meters, and "past", from 0 to 2000 meters beyond the city's border`);
+  if (borderLine !== undefined && borderLine !== true) bad.push('"borderLine" can only be true');
+  if ((draws || borderLine) && !border) bad.push(`${draws ? '"draws"' : '"borderLine"'} needs the city's border in border.json. Run "npm run border" for this place`);
+  return bad;
+}
 /** `border.json` holds the city's real border, where roaming changes to the next city. */
 export function checkBorder({ source, checked, rings }, { center, reach }) {
   const bad = [];
@@ -722,6 +730,7 @@ export function checkPlace(folder) {
   for (const m of checkJoins(place, scene)) say("place.json", m);
   if (place.pits) { if (!scene.hills) say("place.json", "has \"pits\", which need a map with hills"); else for (const m of checkPits(place.pits, { center: place.center, reach: scene.reach })) say("place.json", m); }
   for (const m of checkWild(scene)) say("scene.json", m);
+  for (const m of checkDraws(place, existsSync(join(folder, "border.json")))) say("place.json", m);
   const about = { center: place.center, reach: scene.reach, sources: place.sources, outlines: outlinesOf(scene), low: lowestOf(scene.hills) }, drawn = new Set(about.outlines.keys()), shapes = (Array.isArray(place.landmarks) ? place.landmarks : []).filter((l) => l?.shape && !checkBlocks(l.shape));
   // A bridge isn't a building, but its facts are kept like one's.
   for (const l of shapes) { if (drawn.has(l.id)) say("place.json", `landmark ${l.name} is already a building on this map, so it needs no "shape"`); else about.outlines.set(l.id, []); if (!read("facts.json")[l.id]?.name) say("facts.json", `needs an entry with the "name" of ${l.name}, ${l.id}, because it has a "shape"`); }

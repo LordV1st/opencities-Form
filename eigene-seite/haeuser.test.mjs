@@ -23,3 +23,8 @@ test("no rebuilt house keeps an address in what the page loads", () => {
   // A school may say at which street it is, because nobody lives there.
   assert.doesNotMatch(JSON.stringify(Object.values(page.buildings).filter((b) => b.name !== "Gesamtschule Oelde, Standort Bultstraße").map(({ sections: _, facts: __, ...b }) => b)), /straße|Landkreis|LordV1st/);
 });
+
+test("the page learns how a home was rebuilt, and not from which pictures", () => {
+  const [home, other] = [{ name: "Geiststraße 3", shapeSources: ["https://example.org/Geiststraße"] }, { name: "Alte Vikarie" }], page = discreet({ buildings: { w1: home, w2: other } }, streets, (id) => (id === "w1" ? "nach Fotos nachgebaut" : null));
+  assert.deepEqual(page.buildings, { w1: { made: "nach Fotos nachgebaut" }, w2: { name: "Alte Vikarie" } });
+});

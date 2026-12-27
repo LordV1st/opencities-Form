@@ -65,7 +65,7 @@ const picked = (it) => {
   const name = it && (it.edit?.name ?? it.facts?.name ?? it.business?.name ?? (it.edit && "Haus"));
   if (!name) return quiet();
   const sight = SIGHTS.find((s) => s.ids.includes(it.id)), [address, link, made] = names[it.id] ?? [], height = it.edit?.facts?.height;
-  inform({ name, what: sight?.line, link: sight?.link ?? link, rows: [...(address ? [["Adresse", address]] : []), ...(height ? [["Höhe", heightOf(height)]] : []), ["Form", made ?? (it.edit ? "nach Fotos nachgebaut" : "vereinfacht")]] });
+  inform({ name, what: sight?.line, link: sight?.link ?? link, rows: [...(address ? [["Adresse", address]] : []), ...(height ? [["Höhe", heightOf(height)]] : []), ["Form", made ?? it.edit?.made ?? "vereinfacht"]] });
 };
 
 // The themes. One at most is on, and it stays on while people look around, until they switch it off or choose another.

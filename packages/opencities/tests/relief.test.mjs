@@ -3,9 +3,10 @@ import test from "node:test";
 import { groundFrom } from "../src/builder/bridges.mjs";
 import { cutsOf, reliefFrom } from "../src/builder/relief.mjs";
 import { checkRelief } from "../src/check.mjs";
-import { groundOf, leanOf } from "../src/engine/hills.ts";
+import { buildHills, groundOf, leanOf } from "../src/engine/hills.ts";
 import { patchShaper } from "../src/engine/relief-patches.ts";
-import { middlesIn, numbersOf, PARTS, reliefNow, reliefOf, settle, stampOf, written } from "../src/engine/relief.ts";
+import { numbersOf, written } from "../src/engine/heights.ts";
+import { middlesIn, PARTS, reliefNow, reliefOf, settle, stampOf } from "../src/engine/relief.ts";
 
 // 41 by 41 corners, 16 m apart, on flat land 20 m up. A dam 4 m high crosses it, with a wavy way and steep sides, and the coarse corners miss most of it.
 const across = 41, half = 320, wide = (across - 1) * PARTS + 1, step = (2 * half) / (wide - 1), hills = { half, across, low: 0, steps: [200, ...Array(across ** 2 - 1).fill(0)] };
@@ -14,8 +15,9 @@ const scanOf = (f) => Float32Array.from({ length: wide * wide }, (_, k) => f((k 
 const { file, relief } = reliefFrom(scanOf(land), hills, room(across)), read = () => reliefNow(hills, JSON.parse(JSON.stringify(file)));
 
 test("numbers survive being written as text, also large ones", () => {
-  const all = [0, 1, -1, 11, 12, -12, 44, -44, 45, -45, 600, -600, 3000, -3000, 0];
-  assert.deepEqual([...numbersOf(written(all))], all);
+  const all = [0, 1, -1, 4, -4, 5, -5, 0, 11, 12, -12, 44, -44, 45, -45, 600, -600, 3000, -3000, 0, 2];
+  for (const list of [all, all.slice(1), all.slice(0, -2), [7], [0], []]) assert.deepEqual([...numbersOf(written(list))], list);
+  assert.equal(written([0, 0, 1, -1]).length, 2, "small ones share a letter");
   assert.ok(!/["\\]/.test(written(Array.from({ length: 89 }, (_, i) => i - 44))), "JSON has nothing to escape");
 });
 
@@ -51,8 +53,8 @@ test("ground that was made by hand stays", () => {
 test("patches leave no gap, and lie where things stand", () => {
   const shape = patchShaper(relief), ground = groundOf({ ...hills, relief }), C = 32;
   /** Sides that only one triangle has: the rim of the shape, which must lie on the patch's border. */
-  const rim = (box, full) => {
-    const g = shape(box, full), p = g.getAttribute("position").array, index = g.getIndex().array, sides = new Map();
+  const rim = (box, full, loose) => {
+    const g = shape(box, full, loose), p = g.getAttribute("position").array, index = g.getIndex().array, sides = new Map();
     for (let i = 0; i < p.length; i += 3) assert.ok(Math.abs(p[i + 1] - ground(p[i], p[i + 2])) < 0.011, "a corner is on the ground");
     const name = (k) => `${p[k * 3].toFixed(2)},${p[k * 3 + 1].toFixed(3)},${p[k * 3 + 2].toFixed(2)}`;
     for (let i = 0; i < index.length; i += 3) {
@@ -65,9 +67,28 @@ test("patches leave no gap, and lie where things stand", () => {
     return new Set([...sides.keys()].map((k) => k.split("|").sort().join("|")));
   };
   const west = [0, 0, C, C], east = [C, 0, across - 1, C], line = ((C * 2 * half) / (across - 1) - half).toFixed(2), shared = (s) => [...s].filter((k) => k.split("|").every((c) => c.startsWith(`${line},`))).sort();
-  const [a, b, c, d] = [rim(west, true), rim(west, false), rim(east, true), rim(east, false)].map(shared);
+  const [a, ...others] = [[west, true], [west, false], [west, false, true], [east, true], [east, false], [east, false, true]].map((p) => shared(rim(...p)));
   assert.ok(a.length >= C);
-  for (const other of [b, c, d]) assert.deepEqual(other, a);
+  for (const other of others) assert.deepEqual(other, a);
+  assert.ok(shape(west, false, true).index.count < shape(west, false).index.count / 2, "a loose one has far fewer triangles");
+});
+
+test("the ground starts loose, gets its squares after the first view, and stays simple where nothing is drawn", () => {
+  // The dam crosses the west of a wide map. East of it, the ground has only every fourth height, and nothing to add.
+  const n = 129, big = { half: 1024, across: n, low: 0 }, side = (n - 1) * PARTS + 1, up = Array.from({ length: n * n }, (_, k) => 200 + (k % n < 72 ? 0 : (k % n) - 72)), own = { ...big, steps: up.map((v, k) => v - (k ? up[k - 1] : 0)) };
+  const scan = Float32Array.from({ length: side * side }, (_, k) => land((k % side) * 2 - 1024 + 600, Math.floor(k / side) * 2 - 1024)), room = Float32Array.from({ length: n * n }, (_, k) => (k % n < 64 ? 0.14 : Infinity)), made = reliefFrom(scan, own, room).relief;
+  assert.ok(made.cuts.every((c, k) => !c || k % n < 64) && made.cuts.some(Boolean));
+  assert.equal(made.up[80], Math.fround(20.8), "outside, the ground keeps its height");
+  const ground = buildHills({ ...own, relief: made }, [], {}), at = { x: -600, z: 0 }, corners = () => ground.mesh.children.reduce((sum, c) => sum + c.geometry.attributes.position.count, 0), first = corners(), pieces = ground.mesh.children.length;
+  assert.equal(pieces, 4 + 4 + 2, "four patches with the dam, four beside them with nothing to add, and two larger pieces in the east");
+  assert.ok(ground.growing());
+  for (let i = 0; i < 50 && ground.growing(); i++) ground.follow(at, at, 1500);
+  assert.ok(!ground.growing() && ground.status().fine > 0 && corners() > first * 2);
+  assert.equal(ground.mesh.children.length, pieces);
+  ground.follow(at, at, 9000);
+  assert.equal(ground.status().fine, 0);
+  assert.equal(ground.mesh.children.filter((c) => c.geometry.attributes.position.count >= 33 * 33).length, 4);
+  ground.dispose();
 });
 
 test("a raised road that the finer ground would bury comes up", () => {
@@ -88,7 +109,7 @@ test("the check knows a file for other ground, and one that is cut short", () =>
   assert.match(checkRelief(file, { ...hills, steps: hills.steps.with(3, 1) })[0], /other ground/);
   assert.notEqual(stampOf(hills), stampOf({ ...hills, fine: { across: PARTS, squares: [4], steps: [] } }));
   assert.match(checkRelief({ ...file, middles: [file.middles[0], file.middles[1], file.middles[2].slice(1)] }, hills)[0], /cut short/);
-  assert.match(checkRelief({ ...file, cuts: "9" }, hills)[0], /cuts/);
+  assert.match(checkRelief({ ...file, cuts: written([9]) }, hills)[0], /cuts/);
   assert.match(checkRelief(file, undefined)[0], /ground heights/);
   assert.equal(reliefNow({ ...hills, across: 40 }, file), null, "the viewer leaves it out");
 });

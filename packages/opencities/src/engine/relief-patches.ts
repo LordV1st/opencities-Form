@@ -1,24 +1,29 @@
 import * as THREE from "three";
+import type { Ground } from "./hills.ts";
 import { DEEPEST, PARTS, type Relief } from "./relief.ts";
+import { distanceTo, type Point, type terrainGrid } from "./terrain.ts";
 
 /** How many of the ground's own squares a patch is wide. */
 const CELLS = 32, SIDE = CELLS * PARTS;
-/** How long new patches may hold up one picture, in milliseconds. */
-const PAUSE = 5;
+/** How many of these squares lie along a square of a loose patch. */
+const LOOSE = 4;
+/** How long new patches may hold up one picture, in milliseconds: the first, and every later one. */
+const FIRST = 40, PAUSE = 5;
 /** How far the finest ground reaches and how many patches of it there are, on a computer and on a phone. */
 const REACH = [1100, 780], MOST = [25, 9];
-type Point = { x: number; z: number };
+/** The widest piece of ground that has no more to show. */
+const LARGEST = 4 * CELLS;
 type Box = [x0: number, z0: number, x1: number, z1: number];
 
 /**
- * The shape of one patch. The `full` one has every height, and the plain one only the corners of the ground's own squares. Both have every height along the patch's border, so no gap opens where they meet.
+ * The shape of one patch. The `full` one has every height, the plain one only the corners of the ground's own squares, and a `loose` one only every fourth of those. All have every height along the patch's border, so no gap opens where they meet.
  */
 export function patchShaper({ half, across, up, cuts, at }: Relief) {
   const small = (2 * half) / (across - 1) / PARTS, last = (across - 1) * PARTS;
   // One list for all patches. `seen` holds the number of the corner at each spot.
   const seen = new Int32Array((SIDE + 1) ** 2), position = new Float32Array(seen.length * 3), normal = new Float32Array(position.length), index = new Uint32Array(SIDE * SIDE * 6);
   const deep = (i: number, j: number) => (i < 0 || j < 0 || i > across - 2 || j > across - 2 ? 0 : cuts[j * across + i]);
-  return ([x0, z0, x1, z1]: Box, full: boolean) => {
+  return ([x0, z0, x1, z1]: Box, full: boolean, loose = false) => {
     let corners = 0, used = 0;
     seen.fill(-1);
     const right = (x1 - x0) * PARTS, bottom = (z1 - z0) * PARTS;
@@ -47,7 +52,21 @@ export function patchShaper({ half, across, up, cuts, at }: Relief) {
       for (let t = u, a = one; t !== w; ) { t += u; const b = t === w ? across : corner(p + t, q); triangle(a, down, b); a = b; }
       for (let t = 0, a = corner(p, q); t !== w; ) { t += v; const b = t === w ? down : corner(p, q + t); triangle(a, b, one); a = b; }
     };
-    for (let j = z0; j < z1; j++) for (let i = x0; i < x1; i++) {
+    if (loose && !((x1 - x0) % LOOSE || (z1 - z0) % LOOSE)) {
+      const w = LOOSE * PARTS;
+      /** How far apart the heights are along a side on the patch's border, from the first of its squares and the step to the next. */
+      const edge = (border: boolean, i: number, j: number, di: number, dj: number) => {
+        let deepest = 0;
+        if (!border) return w;
+        for (let n = 0; n < LOOSE; n++) deepest = Math.max(deepest, deep(i + n * dj, j + n * di), deep(i + n * dj - di, j + n * di - dj));
+        return PARTS >> deepest;
+      };
+      for (let j = z0; j < z1; j += LOOSE) for (let i = x0; i < x1; i += LOOSE) {
+        const p = (i - x0) * PARTS, q = (j - z0) * PARTS;
+        wedge(p, q, w, edge(j === z0, i, j, 0, 1), edge(i === x0, i, j, 1, 0));
+        wedge(p + w, q + w, -w, -edge(j + LOOSE === z1, i, z1, 0, 1), -edge(i + LOOSE === x1, x1, j, 1, 0));
+      }
+    } else for (let j = z0; j < z1; j++) for (let i = x0; i < x1; i++) {
       const own = cuts[j * across + i], w = full ? PARTS >> own : PARTS, p0 = (i - x0) * PARTS, q0 = (j - z0) * PARTS;
       // On the border of a patch both squares count, whatever is drawn beyond it.
       const edge = (border: boolean, beside: number) => (border ? PARTS >> Math.max(own, beside) : full ? Math.min(w, PARTS >> beside) : w);
@@ -70,23 +89,38 @@ export function patchShaper({ half, across, up, cuts, at }: Relief) {
   };
 }
 
-/** The ground in patches of half a kilometer: the ones near the view with every height, the others with the ground's own squares. */
-export function reliefPatches(relief: Relief, material: THREE.ShaderMaterial, small = false) {
+/** The ground in patches of half a kilometer: the ones near the view with every height, the others with the ground's own squares. They start loose, so the map opens sooner, and those that are looked at get their squares first. Where a wide map draws nothing but the ground, larger pieces of `grid` are enough. */
+export function reliefPatches(relief: Relief, material: THREE.ShaderMaterial, small = false, grid?: ReturnType<typeof terrainGrid>, ground?: Ground) {
   const mesh = new THREE.Group(), shape = patchShaper(relief), last = relief.across - 1, phone = small ? 1 : 0;
   const patches: { at: Box; box: THREE.Box3; mesh: THREE.Mesh; plain: THREE.BufferGeometry; full: THREE.BufferGeometry | null }[] = [];
-  let closed = false, close = false, pending = 0;
-  for (let z = 0; z < last; z += CELLS) for (let x = 0; x < last; x += CELLS) {
-    const at: Box = [x, z, Math.min(last, x + CELLS), Math.min(last, z + CELLS)], plain = shape(at, false), one = new THREE.Mesh(plain, material);
-    plain.computeBoundingBox();
-    plain.computeBoundingSphere();
-    // The finest ground can stand out a little from the plain one.
-    plain.boundingSphere!.radius += 8;
+  const even: THREE.Mesh[] = [], waiting: typeof patches = [];
+  let closed = false, close = false, pending = 0, pause = FIRST;
+  const add = (geometry: THREE.BufferGeometry) => {
+    const one = new THREE.Mesh(geometry, material);
     one.renderOrder = 5;
     one.matrixAutoUpdate = false;
     mesh.add(one);
-    patches.push({ at, box: plain.boundingBox!, mesh: one, plain, full: null });
-  }
-  const away = ({ min, max }: THREE.Box3, { x, z }: Point) => Math.hypot(Math.max(min.x - x, 0, x - max.x), Math.max(min.z - z, 0, z - max.z));
+    return one;
+  };
+  const measured = (g: THREE.BufferGeometry) => {
+    g.computeBoundingBox();
+    g.computeBoundingSphere();
+    // The finest ground can stand out a little from the plain one.
+    g.boundingSphere!.radius += 8;
+    return g;
+  };
+  /** Whether nothing in or beside these squares is cut. */
+  const uncut = ([x0, z0, x1, z1]: Box) => { for (let j = Math.max(0, z0 - 1); j <= Math.min(last - 1, z1); j++) for (let i = Math.max(0, x0 - 1); i <= Math.min(last - 1, x1); i++) if (relief.cuts[j * relief.across + i]) return false; return true; };
+  const lay = (x: number, z: number, wide: number) => {
+    if (x >= last || z >= last) return;
+    const at: Box = [x, z, Math.min(last, x + wide), Math.min(last, z + wide)], [x0, z0, x1, z1] = at;
+    if (grid && ground && uncut(at) && grid.plain({ x0, z0, x1, z1 })) { even.push(add(grid.coarse({ x0, z0, x1, z1 }, ground))); return; }
+    if (wide > CELLS) { const h = wide / 2; for (const [a, b] of [[x, z], [x + h, z], [x, z + h], [x + h, z + h]]) lay(a, b, h); return; }
+    const plain = measured(shape(at, false, true)), patch = { at, box: plain.boundingBox!, mesh: add(plain), plain, full: null };
+    patches.push(patch);
+    waiting.push(patch);
+  };
+  for (let z = 0; z < last; z += LARGEST) for (let x = 0; x < last; x += LARGEST) lay(x, z, LARGEST);
   const drop = (p: (typeof patches)[number]) => { p.full?.dispose(); p.full = null; p.mesh.geometry = p.plain; };
   return {
     mesh,
@@ -95,7 +129,7 @@ export function reliefPatches(relief: Relief, material: THREE.ShaderMaterial, sm
       close = distance <= (close ? 2300 : 2000);
       const reach = Math.min(REACH[phone], 360 + distance / 2);
       // The ground that is looked at comes first, then what lies around the eye. A patch that is there stays a little longer.
-      const near = !close ? [] : patches.map((p) => ({ p, d: Math.min(away(p.box, target), away(p.box, eye) + 160) - (p.full ? 60 : 0) })).filter(({ d }) => d <= reach).sort((a, b) => a.d - b.d).slice(0, MOST[phone]);
+      const near = !close ? [] : patches.map((p) => ({ p, d: Math.min(distanceTo(p.box, target), distanceTo(p.box, eye) + 160) - (p.full ? 60 : 0) })).filter(({ d }) => d <= reach).sort((a, b) => a.d - b.d).slice(0, MOST[phone]);
       const wanted = new Set(near.map(({ p }) => p));
       for (const p of patches) if (p.full && !wanted.has(p)) drop(p);
       const since = performance.now();
@@ -106,18 +140,31 @@ export function reliefPatches(relief: Relief, material: THREE.ShaderMaterial, sm
         p.full.boundingSphere = p.plain.boundingSphere;
         p.mesh.geometry = p.full;
       }
+      if (!waiting.length) return;
+      const far = (p: (typeof patches)[number]) => Math.min(distanceTo(p.box, target), distanceTo(p.box, eye));
+      waiting.sort((a, b) => far(b) - far(a));
+      while (waiting.length && performance.now() - since < pause) {
+        const p = waiting.pop()!, plain = measured(shape(p.at, false));
+        p.plain.dispose();
+        if (!p.full) p.mesh.geometry = plain;
+        p.plain = plain;
+        p.box = plain.boundingBox!;
+      }
+      pause = PAUSE;
     },
     status() {
       let fine = 0, bytes = 0;
       const sizeOf = (g: THREE.BufferGeometry) => g.index!.array.byteLength + g.attributes.position.array.byteLength + g.attributes.normal.array.byteLength;
       for (const p of patches) { fine += Number(Boolean(p.full)); bytes += sizeOf(p.plain) + (p.full ? sizeOf(p.full) : 0); }
-      return { fine, coarse: patches.length - fine, bytes, pending };
+      for (const { geometry } of even) bytes += sizeOf(geometry);
+      return { fine, coarse: patches.length + even.length - fine, bytes, pending: pending + waiting.length };
     },
     dispose() {
       if (closed) return;
       closed = true;
       for (const p of patches) { p.full?.dispose(); p.plain.dispose(); }
-      patches.length = 0;
+      for (const { geometry } of even) geometry.dispose();
+      patches.length = even.length = waiting.length = 0;
       mesh.clear();
       material.dispose();
     },

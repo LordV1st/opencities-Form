@@ -47,7 +47,7 @@
 
 ## The finer ground
 
-- **The order of all scripts that touch the ground:** `oelde-line-ground.mjs`, `oelde-park-ground.mjs`, `npm run water`, `npm run relief`, and then `oelde-park.mjs`, `oelde-stall.mjs`, `npm run solar` and `oelde-weitkampweg.mjs`. After merging a branch that changed `scene.json` or `water.json`, `npm run check` says whether `relief.json` still fits.
+- **The order of all scripts that touch the ground:** `oelde-line-ground.mjs`, `oelde-park-ground.mjs`, `npm run water`, `npm run relief`, and then `oelde-park.mjs`, `oelde-stall.mjs`, `npm run solar`, `oelde-weitkampweg.mjs` and `oelde-wegweiser.mjs`. After merging a branch that changed `scene.json` or `water.json`, `npm run check` says whether `relief.json` still fits.
 - **What it shows:** the ramps over the A2 and its cuttings, earth walls beside the roads, and the quarry. The fields around the town are nearly flat, so little changes there.
 - **The largest differences that are left** are underpasses, where the scan sees the bridge, and slopes steeper than the 2 m between two heights.
 

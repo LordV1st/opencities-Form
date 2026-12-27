@@ -5,10 +5,10 @@ import { CLEARANCE, openings, WALL_HALF, type Tunnel } from "./tunnel.ts";
 import { cornersOf } from "./corners.ts";
 import { picture } from "./detail.ts";
 import { type Fine, finerOf } from "./fine.ts";
-import type { Relief } from "./relief.ts";
+import { flat, heightsIn, type Relief } from "./relief.ts";
 import { reliefPatches } from "./relief-patches.ts";
 import { beyondFragment, LIGHT, terrainFragment, terrainVertex } from "./shaders.ts";
-import { PATCH_CELLS, terrainGrid, terrainPatches } from "./terrain.ts";
+import { PATCH_CELLS, terrainChunks, terrainGrid, terrainPatches } from "./terrain.ts";
 
 /** Real ground heights on a square grid, in decimeters above the sea. Each number is the change from the one before it, row by row from the north, which keeps the file small. */
 export type Hills = { /** The elevation that counts as 0, where it isn't the sea. */ low?: number; /** The lowest ground is one even level, so it is drawn as sharply as a flat map, and only what rises above it is painted on the slopes. */ level?: boolean; half: number; across: number; steps: number[]; /** Finer ground in some of the squares. */ fine?: Fine; /** Finer heights for the whole map, from relief.json. They hold those of `fine` too. */ relief?: Relief; /** Roads that run through a hill. */ tunnels?: Tunnel[]; /** Squares and stairs below the street. */ pits?: Pit[] };
@@ -25,11 +25,6 @@ export function groundOf(hills?: Hills): Ground {
   if (!hills) return FLAT;
   if (hills.relief) return hills.pits?.length ? sunk(hills.relief.ground, hills.pits) : hills.relief.ground;
   const { half, across } = hills, up = heightsOf(hills), cell = (2 * half) / (across - 1), finer = hills.fine ? finerFor(hills) : null, n = hills.fine?.across ?? 1;
-  /** Two flat triangles in a square, the same ones the ground is drawn with, so nothing floats or sinks. */
-  const flat = (list: Float32Array, at: number, row: number, u: number, v: number) => {
-    const a = list[at], b = list[at + 1], d = list[at + row], e = list[at + row + 1];
-    return u + v <= 1 ? a + (b - a) * u + (d - a) * v : e + (d - e) * (1 - u) + (b - e) * (1 - v);
-  };
   const plain: Ground = (x, z) => {
     const c = Math.min(across - 1.001, Math.max(0, (x + half) / cell)), r = Math.min(across - 1.001, Math.max(0, (z + half) / cell));
     const i = Math.floor(c), j = Math.floor(r), u = c - i, v = r - j, at = j * across + i;
@@ -42,18 +37,13 @@ export function groundOf(hills?: Hills): Ground {
 }
 
 /** The highest ground on the map, in meters. */
-export const highestOf = (hills?: Hills) => hills ? heightsOf(hills).reduce((a, b) => Math.max(a, b), 0) : 0;
+export const highestOf = (hills?: Hills) => hills ? heightsOf(hills).reduce((a, b) => (b > a ? b : a), 0) : 0;
 
 const kept = new WeakMap<Hills, Float32Array>();
 function heightsOf(hills: Hills) {
   if (hills.relief) return hills.relief.up;
   let up = kept.get(hills);
-  if (!up) {
-    up = new Float32Array(hills.steps.length);
-    let sum = 0;
-    hills.steps.forEach((s, i) => (up![i] = (sum += s) / 10));
-    kept.set(hills, up);
-  }
+  if (!up) kept.set(hills, (up = heightsIn(hills)));
   return up;
 }
 
@@ -117,13 +107,13 @@ export function paintFlat(renderer: THREE.WebGLRenderer, paint: Paint, [west, no
 }
 
 /** The hills, wearing the map's own colors until the photos arrive. `paint` holds the flat layers in the order they are painted. */
-export function buildHills(hills: Hills, paint: Paint, uniforms: Record<string, THREE.IUniform>, cliffs = false, country = false, stream = false, rock?: string, small = false) {
+export function buildHills(hills: Hills, paint: Paint, uniforms: Record<string, THREE.IUniform>, cliffs = false, country = false, stream = false, rock?: string, small = false, wide = false) {
   const { half, across } = hills, grid = terrainGrid(hills, heightsOf(hills), hills.fine && !hills.relief ? finerFor(hills) : undefined);
   const map = { value: null as THREE.Texture | null };
   const material = new THREE.ShaderMaterial({ defines: { PHOTO: 1, HILLS: 1, ...(uniforms.uPhotoAtlas && { STREAMED_SCENERY: 1 }), ...(uniforms.uSharpWide && { SHARP_GROUND: (uniforms.uSharpWide.value as number[]).length }), ...(cliffs && { CLIFFS: 1 }), ...(country && { COUNTRY: 1 }), ...(rock && { ROCK: 1 }), ...(hasSand(paint) && { SAND: 1 }), ...(uniforms.uFestive && { FESTIVE: 1 }), ...(hills.level && { LEVEL: 1 }) }, vertexShader: terrainVertex, fragmentShader: terrainFragment, uniforms: { ...uniforms, uPaint: map, uWaterColor: { value: new THREE.Color(LIGHT.water) }, uSandColor: { value: new THREE.Color(LIGHT.sand) }, uHalf: { value: half }, ...(rock && { uRock: { value: new THREE.Color(rock) } }) }, side: THREE.DoubleSide });
   if (hills.tunnels) portals(material, hills.tunnels);
   const below = hills.pits?.length ? pitsOf(hills, hills.pits, material) : null;
-  const patches = hills.relief ? reliefPatches(hills.relief, material, small) : stream && across > PATCH_CELLS + 1 ? terrainPatches(hills, grid, groundOf(hills), material) : null;
+  const patches = hills.relief ? reliefPatches(hills.relief, material, small, grid, hills.relief.ground) : stream && across > PATCH_CELLS + 1 ? terrainPatches(hills, grid, groundOf(hills), material) : wide ? terrainChunks(hills, grid, groundOf(hills), material) : null;
   const mesh = patches?.mesh ?? new THREE.Mesh(grid.exact({ x0: 0, z0: 0, x1: across - 1, z1: across - 1 }), material);
   if (!patches) {
     mesh.renderOrder = 5;
