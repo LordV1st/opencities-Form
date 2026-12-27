@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { routesOf } from "../src/engine/routes.ts";
 import { ahead, beaconsOf, rowsOf, stretchesOf } from "../src/engine/road-events.ts";
 import { thingsOn } from "../src/engine/road-things.ts";
-import { changeLanes, gather, shownAt, slowsOf, speedAt } from "../src/engine/road-traffic.ts";
+import { changeLanes, fill, jammed, openLane, shownAt, slowsOf, speedAt } from "../src/engine/road-traffic.ts";
 import { copyTraffic, lanesOf, moveCars } from "../src/engine/traffic.ts";
 
 // Two sides of a motorway, 30 m apart. One goes east and the other one west, in half meters.
@@ -86,13 +86,25 @@ test("a jam slows cars down and is there right away, and a closed road is empty"
   const stretch = stretchesOf([[1500, 0], [2500, 50]], routes)[0], jam = slowsOf([{ event: works({ kind: "jam", lanes: undefined, limit: undefined, speed: 15 }), stretch }], routes), list = jam.get(stretch.route), r = routes[stretch.route];
   assert.equal(speedAt(list, stretch.to + 10, 0), Infinity);
   assert.ok(speedAt(list, stretch.from - 100, 0) < 20 && speedAt(list, stretch.from + 100, 0) < 10);
-  const cars = Array.from({ length: 90 }, (_, i) => ({ total: r.total, at: (i / 90) * r.total, speed: 30, now: 25, route: stretch.route, lane: i % 3 })), inside = () => cars.filter((c) => c.at > stretch.from && c.at < stretch.to).length, before = inside();
-  gather(cars, jam, () => true);
+  const cars = Array.from({ length: 90 }, (_, i) => ({ total: r.total, at: (i / 90) * r.total, speed: 30, now: 25, route: stretch.route, lane: i % 3 })), spare = Array.from({ length: 80 }, () => ({ total: 9, at: 0, speed: 30, now: 25, route: 0, lane: 0 })), inside = () => cars.filter((c) => c.at > stretch.from && c.at < stretch.to).length, before = inside();
+  fill(cars, [], jam, routes);
   assert.ok(inside() > before * 1.8, `${before} cars became ${inside()}`);
+  const all = fill([...cars, ...spare], spare, jam, routes);
+  assert.ok(all.length > 100 && all.every((c) => jammed(jam, c) && c.route === stretch.route && c.speed * r.way > 0 && c.total === r.total), `${all.length} cars stand there`);
+  for (const lane of lanesOf(all)) lane.forEach((c, i) => { if (i) assert.ok(c.at - lane[i - 1].at > 5, "nobody stands in somebody else"); });
   const shut = slowsOf([{ event: { id: "c", kind: "closed", line: [] }, stretch }], routes).get(stretch.route);
   assert.equal(shownAt(shut, stretch.from + 300), 0);
   assert.equal(shownAt(shut, stretch.from - 60), 1);
   assert.equal(slowsOf([{ event: works({ planned: true }), stretch }], routes).size, 0);
+});
+
+test("a car that nobody sees is in an open lane when it appears, and gets its own back", () => {
+  const stretch = stretchesOf([[1500, 0], [2500, 50]], routes)[0], slows = slowsOf([{ event: works(), stretch }], routes), car = { route: stretch.route, at: stretch.from + 20, lane: 0, speed: 20 };
+  openLane(car, routes, slows);
+  assert.deepEqual([car.lane, car.home], [1, 0]);
+  car.at = stretch.to + 20;
+  openLane(car, routes, slows);
+  assert.deepEqual([car.lane, car.home], [0, undefined]);
 });
 
 test("a new picture of the same map takes over who changed lanes", () => {

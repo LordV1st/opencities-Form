@@ -335,6 +335,15 @@ if (what !== "quer") {
   const off = await page.evaluate(() => { const { at: [lat, lon] } = window.oelde.gaze().goal; return Math.hypot((lat - 51.82806) * 111320, (lon - 8.14269) * 68800); });
   expect(off < 60, `The view stays with the bus, ${Math.round(off)} meters from the building someone chose`);
   await press("#lines");
+  // A tap on a street that someone counted says how much drives there, and more is on the way at noon than at night.
+  await page.evaluate(() => { window.oelde.select(null); window.oelde.setCamera({ at: [51.811, 8.1336], facing: 38, distance: 260, rise: 1.2, lift: 0 }); });
+  await wait(5000);
+  const street = await page.evaluate(() => { for (let y = 0.5; y > -0.7 && document.querySelector("#info").hidden; y -= 0.02) window.oelde.tap(0, y); return document.querySelector("#info").textContent; });
+  expect(/In der Geist \(L 793\)/.test(street) && /11\.400 Fahrzeuge am Tag/.test(street) && /gezählt 2021/.test(street), `A tap on In der Geist says "${street}"`);
+  await wait(1500);
+  await shot("strasse");
+  const [night, noon] = await page.evaluate(async () => { const many = []; for (const h of [3, 12]) { window.oelde.trafficAt(h * 3600); for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame); many.push(window.oelde.trafficAt().vehicles); } return many; });
+  expect(noon > 700 && night > 50 && night < noon / 3, `${noon} vehicles drive at noon and ${night} at night`);
   // The fields and the wind turbines each open their own panel, and a turbine opens its card.
   await page.waitForFunction(() => !document.querySelector("#fields").hidden && !document.querySelector("#wind").hidden, null, { timeout: 120_000 });
   await press("#fields");

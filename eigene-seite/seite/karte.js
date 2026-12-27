@@ -284,6 +284,14 @@ const onSolar = (p) => {
 // What happens on the A2 right now.
 const road = a2({ $, make, follow: ask, map: () => city, inform, quiet, glide: (pose) => { glide(pose); mark(-1); }, spotOf: (x, z) => [CENTER[0] - z / 111320, CENTER[1] + x / WIDE], open: () => { quiet(); leaveCrops(); dimMills(); dimPlants(); hint(); } });
 
+// The streets whose traffic was counted.
+const ROADS = { A: "Autobahn", B: "Bundesstraße", L: "Landesstraße", K: "Kreisstraße" }, about = (n) => number(n >= 1000 ? Math.round(n / 100) * 100 : Math.round(n / 10) * 10);
+const onStreet = (s) => {
+  if (!s) return quiet();
+  const days = [s.week && `werktags ${about(s.week)}`, s.sunday && `sonntags ${about(s.sunday)}`].filter(Boolean).join(", ");
+  inform({ name: s.name ? `${s.name}${s.road ? ` (${s.road})` : ""}` : `${ROADS[s.road?.[0]] ?? "Straße"} ${s.road ?? ""}`.trim(), what: [`Etwa ${about(s.day)} Fahrzeuge am Tag${s.heavy ? `, davon ${about(s.heavy)} Lkw und Busse` : ""}`, days, `gezählt ${s.year}`].filter(Boolean).join(" · "), link: s.url });
+};
+
 // Search.
 let list = null, hits = [], at = -1, /** What the open list answers. */ answered = null;
 const wanted = () => (list ??= import("../orte.json").then(({ default: { orte } }) => orte.map(([name, kind, lat, lon, far]) => ({ name, kind, lat, lon, far })), (error) => { list = null; throw error; }));
@@ -440,7 +448,7 @@ else {
   const first = linked();
   mountCity("#city", {
     place: PLACE, base: "places", label: "3D-Karte von Oelde. Pfeiltasten verschieben, mit Umschalt drehen und neigen, Plus und Minus zoomen.",
-    ownCredit: true, busNote: "Beispielfahrplan, keine Echtzeit", camera: first?.pose, onPick: picked, onField, onTurbine, onSolar, onRoad: road.onRoad, onError: failed, onBuses: () => { buses = true; showLayers(); },
+    ownCredit: true, busNote: "Beispielfahrplan, keine Echtzeit", camera: first?.pose, onPick: picked, onField, onTurbine, onSolar, onRoad: road.onRoad, onStreet, onError: failed, onBuses: () => { buses = true; showLayers(); },
     onLayer: (layer) => { if (layer === "fields") fields = true; else if (layer === "solar") plants = true; else mills = true; showLayers(); },
     onReady: (view) => {
       city = window.oelde = view;

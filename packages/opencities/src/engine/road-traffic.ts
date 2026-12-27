@@ -9,6 +9,9 @@ const { abs, max, min, sign, sin, sqrt } = Math, SOFT = 1.6, BRAKE = 3.2, HALF =
 /** How far ahead people see that their lane ends. */
 const SEEN = 600;
 
+/** The open lane that is closest to one of a route. */
+const nearest = (r: Route, shut: Set<number>, lane: number) => r.lanes.map((_, k) => k).filter((k) => !shut.has(k)).sort((a, b) => abs(a - lane) - abs(b - lane))[0];
+
 /** What the events mean for the cars of each route. */
 export function slowsOf(parts: { event: RoadEvent; stretch: Stretch }[], routes: Route[]): Slows {
   const out: Slows = new Map();
@@ -79,7 +82,7 @@ export function changeLanes(cars: Car[], routes: Route[], slows: Slows, dt: numb
       const s = works.map((w) => ({ w, d: until(w, c.at) })).filter(({ d }) => d !== null && d < SEEN).sort((a, b) => a.d! - b.d!)[0];
       if (!s) { home(c, all); continue; }
       if (!s.w.shut.has(c.lane) || abs(c.shift ?? 0) > 1.5) continue;
-      const open = routes[route].lanes.map((_, k) => k).filter((k) => !s.w.shut.has(k)).sort((a, b) => abs(a - c.lane!) - abs(b - c.lane!))[0];
+      const open = nearest(routes[route], s.w.shut, c.lane);
       if (open === undefined) continue;
       const next = c.lane + sign(open - c.lane), { room } = look(c, next, all), d = s.d!;
       // Who stands behind the beacons already, because the news came just now, gets out at once.
@@ -89,22 +92,40 @@ export function changeLanes(cars: Car[], routes: Route[], slows: Slows, dt: numb
     }
     // One car after the other: whoever comes next in the open lane lets in the first one that waits.
     for (const c of first.values()) {
-      const w = works.find((k) => k.shut.has(c.lane!))!, open = routes[route].lanes.map((_, k) => k).filter((k) => !w.shut.has(k)).sort((a, b) => abs(a - c.lane!) - abs(b - c.lane!))[0], next = c.lane! + sign(open - c.lane!), { behind, gap } = look(c, next, all);
+      const w = works.find((k) => k.shut.has(c.lane!))!, open = nearest(routes[route], w.shut, c.lane!), next = c.lane! + sign(open - c.lane!), { behind, gap } = look(c, next, all);
       if (behind && gap < 60) { const free = gap - reach(c, "back") - reach(behind, "front") - 3; slower(behind, free < 0.3 ? 0 : sqrt(2 * BRAKE * free)); }
     }
   }
   return moved;
 }
 
-/** Lines up cars where a jam is already there when people arrive. Cars from the rest of the same route fill it. */
-export function gather(cars: Car[], slows: Slows, only: (id: string) => boolean) {
-  for (const [route, list] of slows) for (const s of list) {
-    if (!s.jam || !only(s.id)) continue;
-    const lanes = new Set(cars.filter((c) => c.route === route).map((c) => c.lane ?? 0)), long = s.to - s.from;
-    for (const lane of lanes) {
-      const own = cars.filter((c) => c.route === route && (c.lane ?? 0) === lane && !s.shut.has(lane)), room = own.map((c) => (c.front ?? HALF) + (c.back ?? HALF) + 3 + s.speed * 1.3), each = room.reduce((a, b) => a + b, 0) / (own.length || 1), away = (c: Car) => max(0, s.from - c.at, c.at - s.to), inside = own.filter((c) => !away(c)).length, most = min(Math.floor(long / each), Math.floor(own.length * 0.65));
-      if (most <= inside) continue;
-      own.sort((a, b) => away(a) - away(b)).slice(0, most).sort((a, b) => a.at - b.at).forEach((c, i) => { c.at = s.from + ((i + 0.5) * long) / most; c.now = min(c.now, s.speed); });
-    }
+/** Whether a car is in a jam, where everyone who could be there is. */
+export const jammed = (slows: Slows, c: Car) => Boolean(slows.get(c.route)?.some((s) => { const d = s.jam ? until(s, c.at) : null; return d !== null && d <= 0; }));
+
+/** Puts a car that nobody sees right into a lane that is open. */
+export function openLane(c: Car, routes: Route[], slows: Slows) {
+  if (c.lane === undefined) return;
+  const usual = c.home ?? c.lane, shut = slows.get(c.route)?.find((s) => { const d = s.shut.has(usual) ? until(s, c.at) : null; return d !== null && d < SEEN; })?.shut, to = shut ? nearest(routes[c.route], shut, usual) ?? usual : usual;
+  c.lane = to; c.shift = undefined; c.home = to === usual ? undefined : usual;
+}
+
+/** Lines up cars where a jam is there already when people arrive. Half of those on the same route may come, and all of `spare`. It gives everyone who now stands in a jam. */
+export function fill(cars: Car[], spare: Car[], slows: Slows, routes: Route[]) {
+  const jams = [...slows].flatMap(([route, list]) => list.filter((s) => s.jam).map((s) => ({ route, s }))), rest = [...spare], extra = new Set(spare), out: Car[] = [];
+  let long = jams.reduce((sum, { s }) => sum + s.to - s.from, 0);
+  for (const { route, s } of jams) {
+    const r = routes[route], part = s.to - s.from, open = r.lanes.map((_, k) => k).filter((k) => !s.shut.has(k)), mine = rest.splice(0, Math.ceil((rest.length * part) / long)), away = (c: Car) => max(0, s.from - c.at, c.at - s.to), room = (c: Car) => (c.front ?? HALF) + (c.back ?? HALF) + 3 + s.speed * 1.2;
+    long -= part;
+    open.forEach((lane, i) => {
+      const own = cars.filter((c) => c.route === route && (c.lane ?? 0) === lane && !extra.has(c) && !out.includes(c)).sort((a, b) => away(a) - away(b)), inside = own.filter((c) => !away(c)).length, line = own.slice(0, max(inside, Math.floor(own.length / 2)));
+      let free = part - line.reduce((sum, c) => sum + room(c), 0);
+      while (free < 0 && line.length > inside) free += room(line.pop()!);
+      for (let k = Math.ceil(mine.length / (open.length - i)); k > 0 && free > 12; k--) { const c = mine.pop()!; Object.assign(c, { route, points: r.points, heights: r.heights, total: r.total, lane, speed: s.way * abs(c.speed), home: undefined, shift: undefined }); line.splice((k * 7919) % (line.length + 1), 0, c); free -= room(c); }
+      const wide = part / (line.reduce((sum, c) => sum + room(c), 0) || 1);
+      let at = s.from;
+      for (const c of line) { const own = room(c) * wide; c.at = at + own / 2; c.now = min(c.now, s.speed); at += own; }
+      out.push(...line);
+    });
   }
+  return out;
 }

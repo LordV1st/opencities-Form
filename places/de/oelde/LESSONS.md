@@ -36,6 +36,14 @@
 - **Draw the path under wide eaves.** The aerial photo shows the roof there, so without it a red strip lay on the ground beside the wall.
 - **Keep a light model whole on phones.** Thinned out, its narrow grooves tore open and the wires were gone, and all of it has only 28,000 triangles.
 
+## How many cars drive where
+
+- **The state counts are open, but only by browser.** The servers of the state didn't answer our cloud computer. The streets lie on opengeodata.nrw.de, and the hours for each kind of vehicle in the tables on opendata.strassen.nrw.de, in a folder for each year.
+- **Reports for development plans are the best source for town streets.** Search the town's plans for "DTV". One of them left the trucks out of the hours, so add the hours up and compare the sum with the number for the day.
+- **A count holds between two junctions, not for a whole street.** The L 793 carries 11,400 vehicles a day in the south of the town, and 6,500 in the north of the map.
+- **The counts reach beyond the map.** Twelve of them lie on streets as far as Lette and Sünninghausen, for a wider map. Until then, `npm run traffic` says that they lie on no street, and leaves them out.
+- **Nordring, Am Bahnhof and Weitkampweg were counted too,** but they are narrower than 9 m on the map, so no cars drive there.
+
 ## The railway
 
 - **Run four scripts in this order,** and again after `npm run new`: `oelde-line-ground.mjs`, `npm run road-facts -- places/de/oelde --extract .cache/oelde/oelde.osm.pbf`, `oelde.mjs bahnhof`, `oelde-rails.mjs`, all in `site/scripts/art/` and with `NODE_USE_ENV_PROXY=1` behind a proxy. They can run again and again, because each starts from the survey.
@@ -55,7 +63,9 @@
 - **Run two scripts in this order,** and again after `npm run new`: `oelde-park-ground.mjs` after `oelde-line-ground.mjs`, and then `oelde-park.mjs`. Both can run again, and `oelde-park.mjs parkour` draws only one part. Whoever changes the ground nearby runs the second one again, because its floors follow the ground.
 - **A photo without a position can still be placed.** Phones often strip the GPS data when a photo is shared. Eight to twelve corners that show both in the photo and in the 10 cm aerial photo are enough to work out where the camera stood, within about 30 cm. Heights can then be read from the photo.
 - **The state's ground model can be older than the place.** The one of 2024 leaves the pump track out. The surface model from the aerial photos (bDOM50) is as new as the photos, but it has the trees and stones in it, which have to come out first.
-- **Painted lines give heights too.** The surface model is too soft for the waves of the pump track: along some crests it is 20 cm too low, or more. A line whose spot is known from the aerial photo, and which also shows in a photo from the ground, has only one height that fits both. With 512 m of lines that made the banks sharp. The numbers are in `oelde-pump.json`.
+- **Painted lines give heights too.** The surface model is too soft for the waves of the pump track: along some crests it is 20 cm too low, or more. A line whose spot is known from the aerial photo, and which also shows in a photo from the ground, has only one height that fits both. With more than 500 m of lines that made the banks sharp. Where a bank throws a shadow, the edge of the shadow is its crest, and gives a height the same way. The numbers are in `oelde-pump.json`.
+- **Trace only what the sharpest photo shows.** The first lines in the eastern half of the pump track came from an aerial photo with 40 cm to a dot, and some were a meter off. With 10 cm to a dot they are right to about 5 cm.
+- **Thin things on top of others need a picture, not a plain color.** Plain surfaces lose corners when the model is packed, and a line 1 cm above the asphalt then sinks into it in places. A surface with a picture keeps every corner.
 - **Paint on a wavy surface must share its triangles.** The lines lie a centimeter above the asphalt, so any corner that is taken away on its own lets them sink in or tear. Lines and asphalt are cut on the same grid, and phones get their own drawing on a grid twice as wide (`phone` in `putOnMap`), not a thinned-out copy.
 - **Keep the ground under a floor of its own.** The map stores heights in whole decimeters, two meters apart, so it comes up through anything laid on it by hand. `oelde-park-ground.mjs` lowers the corners around each floor just enough.
 - **Compare before the whole city is drawn.** A page with only the new model, seen from the photo's viewpoint and put above the photo, takes 20 seconds without a graphics card. The whole map takes some minutes.

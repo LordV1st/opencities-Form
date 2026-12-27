@@ -290,6 +290,12 @@
       "license": "GeoNutzV",
       "url": "https://mobilithek.info/offers/573189053963235328",
       "used": "Roadworks, closures and jams on the A2, live on the page that the town has of its own"
+    },
+    {
+      "name": "Straßen.NRW, Straßenverkehrszählung 2021",
+      "license": "Datenlizenz Deutschland Namensnennung 2.0",
+      "url": "https://www.opengeodata.nrw.de/produkte/transport_verkehr/strassennetz/",
+      "used": "How many vehicles drive on the main streets"
     }
   ],
   "pits": [
