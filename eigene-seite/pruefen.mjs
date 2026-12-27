@@ -41,6 +41,10 @@ if (what === "vorschau") {
   await page.goto(home);
   await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
   await page.evaluate(() => { for (const id of ["bar", "find", "tools", "layers", "low"]) document.getElementById(id).hidden = true; });
+  // Trees come last. In a small window they are there within seconds, even without a graphics card.
+  await page.setViewportSize({ width: 400, height: 250 });
+  await wait(25_000);
+  await page.setViewportSize(SCREENS.vorschau.viewport);
   await wait(15_000);
   await page.screenshot({ path: join(root, "eigene-seite/bilder/vorschau.jpg"), type: "jpeg", quality: 88, timeout: 120_000 });
   process.exit(0);
