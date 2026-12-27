@@ -625,7 +625,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     /** Makes traffic stop at red lights, behind other cars and for people, or not. */
     obey(next: Rules | null) { rules = next; if (!next) for (const c of cars) c.clear = undefined; lanes = next ? lanesOf(cars) : []; },
     /** Lets cars see the buses. The list is read again before every step. */
-    share(list: Body[]) { buses = list; if (!list.length && !rules) for (const c of cars) c.clear = undefined; },
+    share(list: Body[]) { buses = list; },
     /** Hides the lights of the lamps in this list far below the ground, and shows all others. */
     dim(which: Set<number>) { const at = lamps.geometry.attributes.position as THREE.BufferAttribute; spots.forEach(([, y], i) => at.setY(i, which.has(i) ? -900 : y)); at.needsUpdate = true; },
     /** Everything built, in pieces that give their triangle corners when asked. */

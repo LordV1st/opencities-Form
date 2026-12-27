@@ -23,7 +23,7 @@ export function wayOf(path: number[]): Way {
   return { x, y, at, long: at[n - 1] };
 }
 /** The first place in a sorted list that is above a value. */
-const above = (list: ArrayLike<number>, v: number, n = list.length) => { let a = 0, b = n; while (a < b) { const m = (a + b) >> 1; if (list[m] <= v) a = m + 1; else b = m; } return a; };
+const above = (list: ArrayLike<number>, v: number) => { let a = 0, b = list.length; while (a < b) { const m = (a + b) >> 1; if (list[m] <= v) a = m + 1; else b = m; } return a; };
 /** The spot this far along a way. Before its start and past its end the way goes straight on, so a bus never folds up there. */
 export function spotAt(way: Way, s: number): [x: number, y: number] {
   const n = way.x.length, i = Math.min(n - 1, Math.max(1, above(way.at, s))), long = way.at[i] - way.at[i - 1] || 1, t = (s - way.at[i - 1]) / long;
@@ -48,10 +48,10 @@ function paced(spots: number[], limit: number[], most: number, from: boolean, to
   return t;
 }
 
-const legOf = (way: Way, from: number, to: number) => { const n = Math.max(1, Math.ceil((to - from) / STEP)); return Array.from({ length: n + 1 }, (_, k) => from + ((to - from) * k) / n); };
+const legOf = (from: number, to: number) => { const n = Math.max(1, Math.ceil((to - from) / STEP)); return Array.from({ length: n + 1 }, (_, k) => from + ((to - from) * k) / n); };
 /** The seconds a bus needs at least from one spot on its way to another. */
 export function needed(way: Way, from: number, to: number, fromStop: boolean, toStop: boolean) {
-  const spots = legOf(way, from, to);
+  const spots = legOf(from, to);
   return paced(spots, limits(way, spots), 21, fromStop, toStop)[spots.length - 1];
 }
 
@@ -68,7 +68,7 @@ export function rideOf(route: BusRoute, way: Way): Ride {
   legs.forEach((b, i) => {
     const a = legs[i - 1];
     if (a) {
-      const spots = legOf(way, a.at, b.at), n = spots.length - 1, limit = limits(way, spots), need = Math.max(0.5, b.come - a.go);
+      const spots = legOf(a.at, b.at), n = spots.length - 1, limit = limits(way, spots), need = Math.max(0.5, b.come - a.go);
       let low = 5, high = FASTEST, times = paced(spots, limit, high, a.stands, b.stands);
       if (times[n] < need) {
         for (let k = 0; k < 12; k++) { const mid = (low + high) / 2; if (paced(spots, limit, mid, a.stands, b.stands)[n] > need) low = mid; else high = mid; }
@@ -91,9 +91,11 @@ export function alongAt(ride: Ride, t: number) {
 /** Seconds after midnight in a time zone. */
 export function secondsIn(timeZone: string, now = new Date()) {
   const [h, m, s] = new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).format(now).split(":").map(Number);
-  return h * 3600 + m * 60 + s + (now.getMilliseconds() % 1000) / 1000;
+  return h * 3600 + m * 60 + s + now.getMilliseconds() / 1000;
 }
 const DAY = 86400;
+/** Seconds from one moment to the next time that the clock shows another. */
+export const until = (at: number, now: number) => (((at - now) % DAY) + DAY) % DAY;
 /** The first and last moment that a bus is on this map. */
 export const serviceOf = (file: BusFile): [number, number] => file.routes.reduce(([a, b], r) => [Math.min(a, r.starts[0]), Math.max(b, r.starts[r.starts.length - 1] + r.long)], [Infinity, -Infinity]);
 /** The moment of the timetable to show. When no bus runs, it is the one twelve hours away, where the hands of a clock look the same. */
@@ -105,18 +107,17 @@ export function shownAt(t: number, [first, last]: [number, number]) {
 
 export type Trip = { route: number; start: number };
 /** Every trip that is on the map at a moment. */
-export function tripsAt(file: BusFile, t: number, out: Trip[] = []) {
-  out.length = 0;
+export function tripsAt(file: BusFile, t: number) {
+  const out: Trip[] = [];
   file.routes.forEach((r, route) => { for (const start of r.starts) if (t >= start && t <= start + r.long) out.push({ route, start }); });
   return out;
 }
-export type Departure = { line: number; to: string; at: number; route: number; start: number };
+export type Departure = { line: number; to: string; at: number };
 /** The next buses that people can get on at a stop. The day starts over at its end. */
 export function departuresAt(file: BusFile, stop: number, t: number, most: number): Departure[] {
   const all: Departure[] = [];
-  file.routes.forEach((r, route) => { for (const [at, , , , due] of r.calls) if (at === stop && due >= 0) for (const start of r.starts) all.push({ line: r.line, to: r.to, at: start + due, route, start }); });
-  const wait = (d: Departure) => (((d.at - t) % DAY) + DAY) % DAY;
-  return all.sort((a, b) => wait(a) - wait(b) || a.line - b.line).filter((d, i, l) => !l.slice(0, i).some((o) => o.line === d.line && o.to === d.to && o.at === d.at)).slice(0, most);
+  for (const r of file.routes) for (const [at, , , , due] of r.calls) if (at === stop && due >= 0) for (const start of r.starts) all.push({ line: r.line, to: r.to, at: start + due });
+  return all.sort((a, b) => until(a.at, t) - until(b.at, t) || a.line - b.line).filter((d, i, l) => !l.slice(0, i).some((o) => o.line === d.line && o.to === d.to && o.at === d.at)).slice(0, most);
 }
 /** A time as the timetable prints it. */
-export const clockOf = (t: number) => { const m = Math.floor((((t % DAY) + DAY) % DAY) / 60); return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; };
+export const clockOf = (t: number) => { const m = Math.floor(until(t, 0) / 60); return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; };

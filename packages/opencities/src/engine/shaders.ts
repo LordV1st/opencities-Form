@@ -48,7 +48,7 @@ const photo = /* glsl */ `
   vec2 onTile(vec2 at) { return vec2((at.x - uTile.x) / uTile.z, 1.0 - (at.y - uTile.y) / uTile.w); }
   vec3 fromAbove(vec2 at) { return texture2D(uPhotoTile, onTile(at)).rgb; }
   #else
-  ${sharpShader("sharpest")}
+  ${sharpShader}
   vec3 fromAbove(vec2 at) {
     vec2 to = vec2(at.x, -at.y);
     vec2 mid = to - uMidAt, near = to - uNearAt;
