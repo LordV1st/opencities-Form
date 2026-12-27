@@ -1,7 +1,17 @@
 {
   "geschlossen": [
     { "id": "n11003226564", "name": "SØR", "why": "The shop on the market square has closed.", "source": "https://www.die-glocke.de/kreis-warendorf/oelde/artikel/auch-edelmeyer-gibt-geschaeftslokal-am-oelder-marktplatz-auf-1793703914", "checked": "2026-12-27" },
-    { "id": "n4833561059", "name": "Kaffeeehaus E. vom Kolke", "why": "Closed since the middle of December 2026. The owners look for someone to take over.", "source": "https://www.die-glocke.de/kreis-warendorf/oelde/artikel/kaffeehaus-in-oelde-ist-geschlossen-nachfolgersuche-laeuft-1797429609", "checked": "2026-12-27" }
+    { "id": "n4833561059", "name": "Kaffeeehaus E. vom Kolke", "why": "Closed since the middle of December 2026. The owners look for someone to take over.", "source": "https://www.die-glocke.de/kreis-warendorf/oelde/artikel/kaffeehaus-in-oelde-ist-geschlossen-nachfolgersuche-laeuft-1797429609", "checked": "2026-12-27" },
+    { "id": "n401353109", "name": "Oldiges", "why": "The bakery on Lindenstraße opened for the last time on 27 September 2025. The one on Geiststraße stays.", "source": "https://www.die-glocke.de/lokalnachrichten/traditionsbaeckereioldiges-schliesst-nach-117-jahren-1758194888", "checked": "2026-12-27" },
+    { "id": "n6427696928", "name": "Gerds Backstube", "why": "Closed on Ruggestraße since the summer of 2022, and not in the bakery's own list of shops. The one at Am Urnenfeld 10 stays.", "source": "https://www.gerds-backstube.de/Filialen.html", "checked": "2026-12-27" },
+    { "id": "n1297181869", "name": "Sparkasse Münsterland Ost", "why": "The machines at Eiswiese 10 closed at the end of June 2022. A branch shared with the Volksbank took their place at Fritz-Reuter-Straße 2.", "source": "https://www.die-glocke.de/kreis-warendorf/oelde/artikel/sparkasse-und-volksbank-richten-sb-filiale-in-oelde-ein-1654875347", "checked": "2026-12-27" }
+  ],
+  "umbenannt": [
+    { "id": "n8979336124", "name": "Heiringhoff", "now": "Bäckerei Eminem", "why": "Another bakery opened in the shop of the former one by June 2026.", "source": "https://www.die-glocke.de/kreis-warendorf/oelde/artikel/grossbaeckerei-eminem-neues-eroeffnungsdatum-fuer-filiale-in-lette-1781015752", "checked": "2026-12-27" },
+    { "id": "n5469447025", "name": "Saamen", "now": "Die Friseure Brormann & Saamen", "website": "https://www.diefriseure.info/", "why": "Two hairdressers joined under a new name in January 2024, at the same address.", "source": "https://www.diefriseure.info/impressum.html", "checked": "2026-12-27" }
+  ],
+  "umgezogen": [
+    { "building": "w323958647", "name": "Kardinal-von Galen Heim", "now": "Von-Galen-Haus", "kind": "Pflegeheim", "at": [51.82534, 8.14047], "why": "The care home moved to a new house at Ennigerloher Straße 5 in 2022.", "source": "https://www.oelde.de/de/familie-bildung-soziales/senioren/seniorenwohnen/", "checked": "2026-12-27" }
   ],
   "hinweise": [
     {

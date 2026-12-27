@@ -18,6 +18,7 @@ import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { closed as gone, moved, renamed } from "./korrigieren.mjs";
 import { serve } from "./zeigen.mjs";
 
 const { chromium } = (() => { const need = createRequire(import.meta.url); try { return need("playwright"); } catch { return need("playwright-core"); } })();
@@ -277,8 +278,23 @@ await shot("krankenhaus-tippen");
 await page.evaluate(() => window.oelde.select("w257514880"));
 await wait(1000);
 expect(await page.evaluate(() => !document.querySelector("#what strong")), "The notice of the hospital stays on the next building");
-const signs = await page.evaluate(async () => (await (await fetch("./places/de/oelde/street.json")).json()).shops.map((s) => s.name));
-expect(signs.length > 100 && !signs.some((n) => /^SØR$|vom Kolke/.test(n)), "A shop that closed still has its sign");
+const { shops: signs } = await page.evaluate(async () => (await fetch("./places/de/oelde/street.json")).json());
+expect(signs.length > 100 && !signs.some((s) => gone.some((g) => g.id === s.id)), "A shop that closed still has its sign");
+expect(renamed.every((r) => signs.find((s) => s.id === r.id)?.name === r.now), "A shop has its old name on its sign");
+for (const { building, now } of moved) {
+  await page.evaluate((id) => window.oelde.select(id), building);
+  await wait(2000);
+  expect(await page.evaluate(() => document.querySelector("#info").hidden), `The house that ${now} left still has its name`);
+  await page.fill("#q", now);
+  await page.waitForSelector("#hits li");
+  await page.press("#q", "Enter");
+  await wait(5000);
+  await shot("umgezogen");
+}
+await page.fill("#q", "SØR");
+await page.waitForSelector("#hits li.none");
+expect(await page.locator("#hits li").count() === 1, "The search for a shop that closed lists something else");
+await page.press("#q", "Escape");
 await page.evaluate(() => { location.hash = "burg-stromberg"; });
 await wait(12000);
 await shot("stromberg");

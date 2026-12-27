@@ -7,12 +7,11 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readExtract } from "../packages/opencities/src/builder/extract.mjs";
 import { METERS } from "../packages/opencities/src/builder/geo.mjs";
+import { correct, moved, notes } from "./korrigieren.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url)), oelde = join(here, "../places/de/oelde"), extract = process.argv[2];
 if (!extract) throw new Error("Say where the downloaded map is: node eigene-seite/orte.mjs .cache/oelde/oelde.osm.pbf");
 const json = (name) => JSON.parse(readFileSync(join(oelde, name), "utf8"));
-// What the map still says, although it is no longer true.
-const { geschlossen: closed, hinweise: notes } = JSON.parse(readFileSync(join(here, "korrekturen.json"), "utf8"));
 const { center: [LAT, LON], reach } = json("place.json"), wide = METERS * Math.cos((LAT * Math.PI) / 180);
 const flat = ([lat, lon]) => [(lon - LON) * wide, (lat - LAT) * METERS], apart = (a, b) => { const [x, y] = flat(a), [u, v] = flat(b); return Math.hypot(x - u, y - v); };
 const round = (at) => at.map((v) => Math.round(v * 1e5) / 1e5), inside = (at) => { const [x, y] = flat(at); return Math.max(Math.abs(x), Math.abs(y)) < reach - 60; };
@@ -72,13 +71,14 @@ const PLACES = { town: "Stadt", village: "Ort", hamlet: "Ortsteil", suburb: "Ort
 for (const p of places) add(p.tags.name, PLACES[p.tags.place], middle(p), p.tags.place === "town" ? 1400 : p.tags.place === "village" ? 800 : 500);
 // A place with a notice stays in the list, even once the map has dropped it. It comes first, so its own kind counts.
 for (const n of notes) add(n.name, n.kind, n.at, 190);
+for (const m of moved) add(m.now, m.kind, m.at, 190);
 // The map has the town hall without a name. People look for it all the same.
-for (const e of sites) { if (!e.tags.name) e.tags.name = `Rathaus ${near(middle(e))}`; const kind = Object.entries(PUBLIC).map(([k, v]) => v[e.tags[k]]).find(Boolean); add(e.tags.name, kind, middle(e), 190); }
+for (const e of sites) { if (moved.some((m) => m.building === e.type[0] + e.id)) continue; if (!e.tags.name) e.tags.name = `Rathaus ${near(middle(e))}`; const kind = Object.entries(PUBLIC).map(([k, v]) => v[e.tags[k]]).find(Boolean); add(e.tags.name, kind, middle(e), 190); }
 // The map draws these without the name that stands on their signs.
 add("Bewegungspark Oelde", "Park", [51.82124, 8.16142], 190);
 add("Pumptrack Oelde", "Sport", [51.82183, 8.16224], 190);
 // Names that say nothing on their own, or that are no shop at all.
-for (const s of json("street.json").shops) if (!["outpost", "yes"].includes(s.kind) && !closed.some((c) => c.id === s.id)) add(s.name, SHOPS[s.kind] ?? "Geschäft", s.at, 130);
+for (const s of correct(json("street.json").shops)) if (!["outpost", "yes"].includes(s.kind)) add(s.name, SHOPS[s.kind] ?? "Geschäft", s.at, 130);
 const { stops } = json("buses.json"), seen = new Set();
 const halts = stops.flatMap((s) => {
   if (seen.has(s.name)) return [];

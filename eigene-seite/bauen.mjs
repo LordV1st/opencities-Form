@@ -9,6 +9,7 @@ import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import sharp from "sharp";
+import { closed, correct, moved, renamed } from "./korrigieren.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url)), root = join(here, ".."), made = join(root, ".cache/eigene-seite"), out = join(made, "oelde"), final = process.argv.includes("--fertig");
 const PLACE = "places/de/oelde", from = join(root, "site/public", PLACE), to = join(out, PLACE), source = join(root, PLACE);
@@ -30,16 +31,18 @@ const edits = json(join(from, "edits.json"));
 for (const name of ["edits.json", "edits-light.json"]) { const e = json(join(from, name)); for (const b of [...Object.values(e.buildings), ...e.businesses]) delete b.by; writeFileSync(join(to, name), JSON.stringify(e)); }
 // The register's numbers lead to the names of owners, who are often private people. The page only has to tell the plants apart, so it gets plain numbers instead.
 for (const [name, list] of [["turbines.json", "turbines"], ["solar.json", "plants"]]) { const { moved, ...file } = json(join(from, name)); writeFileSync(join(to, name), JSON.stringify({ ...file, [list]: file[list].map((p, i) => ({ ...p, id: String(i + 1) })) })); }
-// Shops that closed lose their sign, until the map says so too.
-const { geschlossen: closed } = json(join(here, "korrekturen.json")), street = json(join(from, "street.json"));
-for (const c of closed) if (!street.shops.some((s) => s.id === c.id)) console.log(`The map no longer has ${c.name}. Take it out of korrekturen.json.`);
-writeFileSync(join(to, "street.json"), JSON.stringify({ ...street, shops: street.shops.filter((s) => !closed.some((c) => c.id === s.id)) }));
+// Shops that closed lose their sign, others get their new name, and a house that people moved out of loses its name, until the map says so too.
+const street = json(join(from, "street.json")), facts = json(join(from, "facts.json"));
+for (const c of [...closed, ...renamed]) if (street.shops.find((s) => s.id === c.id)?.name !== c.name) console.log(`The map no longer has ${c.name} (${c.id}). Take it out of korrekturen.json.`);
+for (const m of moved) if (facts[m.building]?.name === m.name) delete facts[m.building].name; else console.log(`The map no longer has ${m.name} (${m.building}). Take it out of korrekturen.json.`);
+writeFileSync(join(to, "street.json"), JSON.stringify({ ...street, shops: correct(street.shops) }));
+writeFileSync(join(to, "facts.json"), JSON.stringify(facts));
 cpSync(join(here, "figur"), join(out, "figur"), { recursive: true });
 mkdirSync(join(out, "drive"));
 cpSync(join(root, "site/public/drive/car.bin"), join(out, "drive/car.bin"));
 
 // Addresses and websites of buildings that have a name on the map, and whether someone drew them as a model. "2 Wibbeltstraße" is written the other way round here.
-const facts = json(join(source, "facts.json")), about = json(join(source, "about.json")).buildings;
+const about = json(join(source, "about.json")).buildings;
 const drawn = new Set((json(join(source, "scene.json")).models ?? []).map((m) => m.id));
 const names = Object.fromEntries([...new Set([...Object.keys(edits.buildings), ...Object.keys(facts).filter((id) => facts[id].name)])].flatMap((id) => {
   const address = about[id]?.address?.replace(/^(\d+\s?[a-z]?(?:[-–]\d+\s?[a-z]?)?) (.+)$/i, "$2 $1"), website = about[id]?.website ?? facts[id]?.website;

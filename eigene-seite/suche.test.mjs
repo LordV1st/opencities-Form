@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { isGear, isRide } from "../packages/opencities/src/engine/explore/kit.ts";
+import { closed, correct, moved, notes, renamed } from "./korrigieren.mjs";
 import { search } from "./seite/suche.js";
 
 const { orte } = JSON.parse(readFileSync(new URL("./orte.json", import.meta.url), "utf8")), all = orte.map(([name, kind]) => ({ name, kind }));
@@ -24,14 +25,27 @@ test("a name is found without its dots", () => {
   assert.equal(first("Overbergstr"), "Overbergstraße");
 });
 
-const { geschlossen, hinweise } = JSON.parse(readFileSync(new URL("./korrekturen.json", import.meta.url), "utf8"));
+test("a letter from another language doesn't fall out of a name", () => {
+  assert.equal(search([{ name: "SØR", kind: "Mode" }], "Sör")[0]?.name, "SØR");
+  assert.deepEqual(search([{ name: "Rhedaer Straße", kind: "Straße" }, { name: "Robert-Schuman-Ring", kind: "Straße" }], "SØR"), []);
+});
 
-test("places that closed are gone from the search", () => {
-  for (const { name } of geschlossen) assert.ok(!all.some((o) => o.name === name), name);
+const { shops } = JSON.parse(readFileSync(new URL("../places/de/oelde/street.json", import.meta.url), "utf8"));
+/** Whether the search has this name at the spot of a shop on the map. */
+const has = (name, id) => { const { at } = shops.find((s) => s.id === id); return orte.some((o) => o[0] === name && Math.abs(o[2] - at[0]) < 2e-5 && Math.abs(o[3] - at[1]) < 2e-5); };
+
+test("shops that closed are gone, and others of the same name stay", () => {
+  for (const { id, name } of closed) assert.ok(!has(name, id), name);
+  for (const name of ["Oldiges", "Gerds Backstube"]) assert.equal(orte.filter((o) => o[0] === name).length, 1, name);
+});
+
+test("a new name takes the place of the old one", () => {
+  for (const { id, name, now } of renamed) { assert.ok(has(now, id) && !has(name, id), now); assert.equal(correct(shops).find((s) => s.id === id).name, now); }
+  for (const { name, now } of moved) assert.ok(first(now) === now && !all.some((o) => o.name === name), now);
 });
 
 test("a place with a notice is found, and says so in the list", () => {
-  for (const { name, kind } of hinweise) assert.equal(search(all, name)[0]?.kind, kind, name);
+  for (const { name, kind } of notes) assert.equal(search(all, name)[0]?.kind, kind, name);
 });
 
 test("the page holds nothing that older iPhones refuse to read", () => {
