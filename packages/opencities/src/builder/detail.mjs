@@ -3,9 +3,9 @@ import { gunzipSync, gzipSync } from "node:zlib";
 import { MeshoptEncoder, MeshoptSimplifier as M } from "meshoptimizer";
 import sharp from "sharp";
 
-/** The kinds of surface, by number, as the viewer draws them. A lit picture glows after dark, as a clock face does. */
-export const SURFACES = ["stone blocks", "smooth stone", "brick", "slate or lead", "paint", "metal", "gold", "dull", "glass", "lamp", "lit picture", "picture"];
-const PICTURE = 10, LAMP = 9, GLASS = 8;
+/** The kinds of surface, by number, as the viewer draws them. A lit picture glows after dark, as a clock face does. A picture with relief says with its alpha how far each spot stands out, up to 5 cm, and `metal relief` shines a little. A picture behind glass is a window with what can be seen in it. */
+export const SURFACES = ["stone blocks", "smooth stone", "brick", "slate or lead", "paint", "metal", "gold", "dull", "glass", "lamp", "lit picture", "picture", "relief", "metal relief", "picture behind glass"];
+const PICTURE = 10, RELIEF = 12, LAMP = 9, GLASS = 8;
 /** At most this many triangles in the detailed shape, the one for phones and the light one. */
 const MOST = 250_000, PHONE = 45_000, LIGHT = 5000;
 const hex = (c) => c.toString(16).padStart(6, "0"), length = (v) => Math.hypot(...v);
@@ -112,7 +112,8 @@ function openness({ corners, triangles, low, high, step }, airy) {
     depth.fill(-Infinity);
     for (let i = 0; i < n; i++) { px[i] = (along(at, i, a) + radius) / cell; py[i] = (along(at, i, b) + radius) / cell; pz[i] = along(at, i, dir); }
     for (let i = 0; i < triangles.length; i += 3) {
-      if (corners[triangles[i]].kind >= PICTURE && airy.has(corners[triangles[i]].kind >> 4)) continue;
+      const { kind } = corners[triangles[i]];
+      if (kind >= PICTURE && (kind & 15) < RELIEF && airy.has(kind >> 4)) continue;
       const p = triangles[i], q = triangles[i + 1], r = triangles[i + 2], area = (py[q] - py[r]) * (px[p] - px[r]) + (px[r] - px[q]) * (py[p] - py[r]);
       if (Math.abs(area) < 1e-9) continue;
       const x0 = Math.max(0, Math.ceil(Math.min(px[p], px[q], px[r]) - 0.5)), x1 = Math.min(side - 1, Math.floor(Math.max(px[p], px[q], px[r]) - 0.5)), y0 = Math.max(0, Math.ceil(Math.min(py[p], py[q], py[r]) - 0.5)), y1 = Math.min(side - 1, Math.floor(Math.max(py[p], py[q], py[r]) - 0.5));
