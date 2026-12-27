@@ -279,7 +279,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
   /** What trees, people and houses stand on: the ground with the beds of streams in it. The light, the shadows and the photo come with `buildDetail`, which already needs it. */
   let ground: Ground = land;
   const underfoot: Ground = (x, z) => ground(x, z);
-  const detail = buildDetail({ ...extras, town: look.photo, open: look.open, conifers: look.conifers }, scene, () => Array.from(standing, (s) => s.solid.geometry), sun, underfoot, Boolean(data.hills), shadowOf, scale);
+  const detail = buildDetail({ ...extras, town: look.photo, open: look.open, conifers: look.conifers }, scene, () => Array.from(standing, (s) => s.solid.geometry), sun, underfoot, Boolean(data.hills), shadowOf, scale, data.hills?.relief ? land : undefined);
   const extra = { defines: detail.defines, uniforms: detail.uniforms };
 
   // Flat layers are painted in order without depth, so they never flicker against each other.

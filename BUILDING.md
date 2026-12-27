@@ -457,6 +457,7 @@ What we learned:
 - **Beds of streams are left out.** The viewer digs those itself, and a ditch that is dug twice is too deep.
 - **Guessed roads can end up under the ground.** The heights of ramps are guesses, and some lay up to 1.9 m inside the real embankment. `settle` in `engine/relief.ts` lifts them when the map opens.
 - **Two patches must share every corner along their border.** Close by the ground has all its heights, and farther away only those of the map's own squares. The rim of a patch always has them all, so no gap opens where the two meet. `relief.test.mjs` checks it.
+- **A tree's shadow is one flat picture.** It took its slope from the ground 8 m to each side, so a stream or a bank beside the tree tipped the whole shadow over, up into the air or under the street. On finer ground `leanOf` in `engine/hills.ts` takes it from a circle as wide as the shadow is long.
 - **Every number in the file costs opening time.** With 14 cm near streets and 24 cm elsewhere, the file was 1.35 MB and took twice as long to read, which put Oelde over the limit for what it loads before it opens.
 - **Drawing it all at once is too much.** All of Oelde's heights would be 7 million triangles. Patches of 512 m come in around the view, a few milliseconds at a time.
 

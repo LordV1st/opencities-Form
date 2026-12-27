@@ -3,7 +3,7 @@ import test from "node:test";
 import { groundFrom } from "../src/builder/bridges.mjs";
 import { cutsOf, reliefFrom } from "../src/builder/relief.mjs";
 import { checkRelief } from "../src/check.mjs";
-import { groundOf } from "../src/engine/hills.ts";
+import { groundOf, leanOf } from "../src/engine/hills.ts";
 import { patchShaper } from "../src/engine/relief-patches.ts";
 import { middlesIn, numbersOf, PARTS, reliefNow, reliefOf, settle, stampOf, written } from "../src/engine/relief.ts";
 
@@ -97,4 +97,11 @@ test("away from streets and houses, only large shapes count", () => {
   const near = cutsOf(scanOf(land), across, room(across)).reduce((n, c) => n + (c > 0), 0), far = cutsOf(scanOf((x, z) => 20 + (land(x, z) - 20) / 8), across, new Float32Array(across ** 2).fill(1)).reduce((n, c) => n + (c > 0), 0);
   assert.ok(near > 40);
   assert.equal(far, 0);
+});
+
+test("a tree's shadow leans with the land around it, not with a ditch beside the tree", () => {
+  const [east, south] = leanOf((x, z) => 7 + x * 0.1 - z * 0.2, 30, -12, 15);
+  assert.ok(Math.abs(east - 0.1) < 1e-9 && Math.abs(south + 0.2) < 1e-9, "on an even slope it is that slope");
+  const ditch = (x) => (Math.abs(x - 8) < 2 ? 18 : 20), before = Math.abs(ditch(8) - ditch(-8)) / 16;
+  assert.ok(before > 0.1 && Math.hypot(...leanOf(ditch, 0, 0, 15)) < 0.02);
 });

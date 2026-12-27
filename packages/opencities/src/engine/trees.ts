@@ -133,7 +133,7 @@ export async function treeKit({ scene, light, uniforms, defines, grown, conifers
   };
   const everywhere = await add(conifers ? "conifers" : "broadleaf", grown);
 
-  const plant = ({ numbers, cx, cz }: Planted, cell: number, radius: number, middle: number, feet: (x: number, z: number) => [number, number, number]) => {
+  const plant = ({ numbers, cx, cz }: Planted, cell: number, radius: number, middle: number, feet: (x: number, z: number, tall: number) => [number, number, number]) => {
     const count = numbers.length / 5, west = cx - cell / 2, north = cz - cell / 2, step = cell / FINE, inOf = (v: number, from: number) => Math.min(FINE - 1, Math.max(0, Math.floor((v - from) / step)));
     const where = Uint16Array.from({ length: count }, (_, i) => inOf(numbers[i * 5 + 1], north) * FINE + inOf(numbers[i * 5], west)), kinds = Array.from({ length: count }, (_, i) => kindOf(numbers[i * 5 + 4], numbers[i * 5 + 2], numbers[i * 5 + 3], conifers));
     const clear = families.map(({ own, cardPaint }, family) => {
@@ -143,7 +143,7 @@ export async function treeKit({ scene, light, uniforms, defines, grown, conifers
       order.forEach((i, k) => {
         const [x, z, tall, variation] = numbers.slice(i * 5, i * 5 + 4);
         spots.set([x, z, tall, variation], k * 4);
-        under.set([...feet(x, z), kinds[i][1]], k * 4);
+        under.set([...feet(x, z, tall), kinds[i][1]], k * 4);
         starts[where[i] + 1] = k + 1;
       });
       for (let i = 1; i < starts.length; i++) starts[i] = Math.max(starts[i], starts[i - 1]);
