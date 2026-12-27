@@ -120,3 +120,24 @@ test("a coarse photo still tells how far out the edge lines of a country road ar
   assert.ok(Math.abs(left - 2.9) < 0.25 && Math.abs(right - 2.9) < 0.25);
   assert.equal(edgeLines([[0, 0], [0, 300]], 3.25, (x) => (Math.abs(x) > 3.4 ? 110 : 150)), null);
 });
+
+test("the pale strip between the tracks of the wheels isn't a line, and neither is light between branches", () => {
+  // Paint is 12 cm wide. The strips in the middle of both lanes are half a meter wide and softer.
+  const road = (x, y) => 150 + (Math.abs(x) < 0.06 && y % 9 < 3 ? 80 : 0) + [-1.6, 1.6].reduce((n, o) => n + 28 * Math.exp(-(((x - o) / 0.25) ** 2)), 0);
+  const { lines } = paintAlong([[0, 0], [0, 60]], 4, road, 3, (off) => Math.abs(off) < 0.7);
+  assert.ok(lines.length >= 6 && lines.every((l) => Math.abs(l.off) < 0.1));
+  // Away from where lines are usual, one has to stand out from what is beside it.
+  const line = (x, y) => (Math.abs(x - 1.6) < 0.06 && y % 9 < 3 ? 60 : 0), shade = (x, y) => 25 * Math.sin(y * 2.3 + Math.sin(x * 4) * 3);
+  const read = (bright) => paintAlong([[0, 0], [0, 60]], 4, bright, 3, () => false).lines.length;
+  assert.ok(read((x, y) => 150 + line(x, y)) >= 6);
+  assert.equal(read((x, y) => 120 + line(x, y) / 3 + shade(x, y)), 0);
+});
+
+test("a gap in a line gets typical dashes only when it is short, and never beside another line", () => {
+  const at = (from, to, off) => ({ from, to, off, line: [[off, from], [off, to]] }), road = { tags: { highway: "secondary", lanes: "2", maxspeed: "50" }, line: [[0, 0], [0, 300]], nodes: [1, 2] };
+  const dashes = (lines) => pave({ ways: [road], paint: () => ({ seen: 1, zebras: [], lines }) }).marks.filter(([, dash]) => dash).map(([, , , l]) => [l[0][1], l[l.length - 1][1]]);
+  // From 100 to 140 m the line is hidden. After 180 m there is none.
+  assert.deepEqual(dashes([at(0, 100, 0), at(140, 180, 0)]), [[106, 134]]);
+  // There the road splits around an area closed to cars.
+  assert.deepEqual(dashes([at(0, 100, 0), at(98, 142, 1.8), at(98, 142, -1.8), at(140, 180, 0)]), []);
+});

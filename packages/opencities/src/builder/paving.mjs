@@ -16,6 +16,8 @@ const WIDE = { path: 1.6, footway: 1.8, cycleway: 2.2, bridleway: 1.6, steps: 2,
 const LANE = 3.25, ROUND = 6.5;
 /** A traffic island larger than this, in square meters, is the middle of a roundabout. Those are planted, and the photo shows it. */
 const PLANTED = 60;
+/** The longest gap in a line, in meters, that trees and shade explain. */
+const HIDDEN = 60;
 /** Meters from the middle of a road within which the register's edges are looked for. */
 const FAR = 14, CELL = 25;
 
@@ -159,13 +161,18 @@ export function pave({ ways, nodes = [], islands = [], plots = [], paint = () =>
       const off = (k / lanes - 0.5) * wide;
       if (kind !== 4 && t.lane_markings !== "yes") continue;
       if (!shown) { if (wide >= 5.5) for (let i = 0; i + 1 < cuts.length; i += 2) mark(12, dash, gap, part(line, cuts[i], cuts[i + 1], off)); continue; }
-      // Trees and shade hide some of the paint. A longer gap in a line that the photo does show gets typical dashes.
-      const own = read.filter((l) => Math.abs(l.off - off) < 1.3).sort((a, b) => a.from - b.from), sum = own.reduce((n, l) => n + l.to - l.from, 0);
-      if (sum < long * 0.1 && t.lane_markings !== "yes") continue;
-      let from = 0, last = own[0]?.off ?? off;
-      for (const l of [...own, { from: long, to: long, off: null }]) {
-        if (l.from - from > 18) for (let i = 0; i + 1 < cuts.length; i += 2) mark(12, dash, gap, part(line, Math.max(cuts[i], from + (from ? gap / 100 : 0)), Math.min(cuts[i + 1], l.from - (l.off === null ? 0 : gap / 100)), l.off === null ? last : (last + l.off) / 2));
-        from = Math.max(from, l.to); last = l.off ?? last;
+      // Trees and shade hide some of the paint. A gap in a line that the photo does show gets typical dashes. Where it shows none for longer, there is none.
+      const own = read.filter((l) => Math.abs(l.off - off) < 1.3);
+      // The map's road can lie beside the real one, so the line is followed to where it goes.
+      for (const a of own) for (const b of read) { const apart = Math.max(0, a.from - b.to, b.from - a.to); if (!own.includes(b) && apart < 25 && Math.abs(a.off - b.off) < 0.4 + apart * 0.02) own.push(b); }
+      if (own.reduce((n, l) => n + l.to - l.from, 0) < long * 0.1 && t.lane_markings !== "yes") continue;
+      // Beside a turning lane or an area closed to cars, the lines are farther out, and there is none in between.
+      const known = read.filter((l) => own.includes(l) || Math.abs(l.off - off) < 2.3).sort((a, b) => a.from - b.from);
+      let from = 0, last = known.find((l) => own.includes(l))?.off ?? off;
+      for (const l of [...known, { from: long, to: long }]) {
+        const next = own.includes(l) ? l.off : last;
+        if (l.from - from > 18 && (l.from - from <= HIDDEN || t.lane_markings === "yes")) for (let i = 0; i + 1 < cuts.length; i += 2) mark(12, dash, gap, part(line, Math.max(cuts[i], from + (from ? gap / 100 : 0)), Math.min(cuts[i + 1], l.from - (l.from < long ? gap / 100 : 0)), (last + next) / 2));
+        from = Math.max(from, l.to); last = next;
       }
     }
     if (!shown && !town && !t.junction && seen?.edges) { const all = stops((a) => a?.n > 2, 1); for (let i = 0; i + 1 < all.length; i += 2) { mark(12, 0, 0, part(line, all[i], all[i + 1], -seen.edges[0])); mark(12, 0, 0, part(line, all[i], all[i + 1], seen.edges[1])); } }
@@ -207,6 +214,15 @@ export function pave({ ways, nodes = [], islands = [], plots = [], paint = () =>
   return { plots, lines, marks, arrows, islands };
 }
 
+/** Whether a line along a road is usual at `off` meters to the right of its middle: between two lanes, on the edges of a country road and around a roundabout. */
+export function usualLine({ tags: t, wide }, off) {
+  if (isRound(t)) return off > 1.8;
+  if (!inTown(t) && Math.abs(off) > wide / 2 - 0.7) return true;
+  const lanes = lanesOf(t);
+  for (let k = 1; k < lanes; k++) if (Math.abs(off - (k / lanes - 0.5) * wide) < 0.7) return true;
+  return false;
+}
+
 const deltas = (line) => { let [x, y] = [0, 0]; return line.flatMap((p) => { const [a, b] = p.map((v) => Math.round(v * 10)), d = [a - x, b - y]; [x, y] = [a, b]; return d; }); };
 
 /** Reads what the sharp photos in `tiles` show on every road that can have lines. */
@@ -224,7 +240,7 @@ async function readPaint(roads, tiles) {
     }
     const half = w.wide / 2 + (isRound(w.tags) ? 2.2 : 0.8);
     await near.around(w.line, half + 1);
-    const got = paintAlong(w.line, half, near.bright, w.wide / 2 - 0.2);
+    const got = paintAlong(w.line, half, near.bright, w.wide / 2 - 0.2, (off) => usualLine(w, off));
     if (got.seen <= 0.9 && !inTown(w.tags)) { await wider.around(w.line, half + 3); got.edges = edgeLines(w.line, w.wide / 2, wider.bright); }
     found.set(w, got);
   }

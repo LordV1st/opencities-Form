@@ -12,6 +12,8 @@ const STEP = 0.1;
 const BRIGHT = 0.075, UNLIKE = 0.13;
 /** From which share on a pattern is a zebra crossing without a word from the map. The shade of a tree stays below it. */
 export const ZEBRA = 0.4;
+/** How `sharp` and `clear` a line has to be to count as paint, see `looks`: first where a line is usual, and then anywhere else on the road. There, one that is less clear needs a clear one in the same row, or 8 m of its own. */
+const USUAL = [0.4, 3], ELSEWHERE = [0.55, 3], CLEAR = 6, LONG = 8;
 /** The shortest line that counts, and the longest gap within one, in samples. */
 const SHORT = 8, GAP = 4;
 
@@ -41,8 +43,8 @@ export function photoOf(folder, level = 0) {
   };
 }
 
-/** The lines painted along a road. `half` is how far to look on both sides of its middle `line`, `inside` how far its asphalt reaches, and `bright` answers how bright a spot is. Also says where `zebras` may be and how sure that is, and which share of the road the photo shows. */
-export function paintAlong(line, half, bright, inside = half - 0.8) {
+/** The lines painted along a road. `half` is how far to look on both sides of its middle `line`, `inside` how far its asphalt reaches, and `bright` answers how bright a spot is. `usual` says whether a line belongs at so many meters to the right of the middle, and anywhere else it has to be clearer. Also says where `zebras` may be and how sure that is, and which share of the road the photo shows. */
+export function paintAlong(line, half, bright, inside = half - 0.8, usual = () => true) {
   const far = [0];
   for (let i = 1; i < line.length; i++) far.push(far[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
   const long = far[far.length - 1], rows = Math.floor(long / STEP) + 1, cols = 2 * Math.round(half / STEP) + 1;
@@ -79,10 +81,26 @@ export function paintAlong(line, half, bright, inside = half - 0.8) {
     // Paint runs along the road. A twig or a gutter that wanders doesn't.
     const drift = path.slice(1).reduce((n, p, i) => n + Math.abs(p[1] - path[i][1]), 0) / tall;
     if (drift > 0.25) continue;
-    lines.push({ from: from * STEP, to: to * STEP, off: (path.reduce((n, p) => n + p[1], 0) / path.length - (cols - 1) / 2) * STEP, line: simplify(path.map(([r, c]) => { const [a, b] = [world(r, Math.floor(c)), world(r, Math.floor(c) + 1)], t = c - Math.floor(c); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; }), 0.06) });
+    const off = (path.reduce((n, p) => n + p[1], 0) / path.length - (cols - 1) / 2) * STEP, { sharp, clear } = looks(calm, cols, path, rows), least = usual(off) ? USUAL : ELSEWHERE;
+    if (sharp < least[0] || clear < least[1]) continue;
+    lines.push({ sure: least === USUAL || clear >= CLEAR || tall * STEP >= LONG, from: from * STEP, to: to * STEP, off, line: simplify(path.map(([r, c]) => { const [a, b] = [world(r, Math.floor(c)), world(r, Math.floor(c) + 1)], t = c - Math.floor(c); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; }), 0.06) });
   }
-  const zebras = zebrasIn(calm, rows, cols, Math.round(Math.max(0, half - inside) / STEP));
-  return { lines: lines.filter((a) => proven(a, lines) && !zebras.some(([z, sure]) => sure > ZEBRA && Math.abs((a.from + a.to) / 2 - z) < 4 && a.to - a.from < 8)), zebras, seen: seen / rows };
+  for (let more = true; more; ) { more = false; for (const a of lines) if (!a.sure && lines.some((b) => b.sure && Math.abs(b.off - a.off) < 0.2 && Math.max(b.from - a.to, a.from - b.to) < 10)) more = a.sure = true; }
+  const zebras = zebrasIn(calm, rows, cols, Math.round(Math.max(0, half - inside) / STEP)), paint = lines.filter((a) => a.sure);
+  return { lines: paint.filter((a) => proven(a, paint) && !zebras.some(([z, sure]) => sure > ZEBRA && Math.abs((a.from + a.to) / 2 - z) < 4 && a.to - a.from < 8)), zebras, seen: seen / rows };
+}
+
+/** How a line looks across the road. `sharp` says which share of its light is gone 20 cm beside its middle: most of it for paint, and little for the pale strip between the tracks of the wheels. `clear` says how much the line stands out from what changes beside it, which is little in the shade of a tree. */
+function looks(calm, cols, path, rows) {
+  const across = Array.from({ length: 13 }, () => []), beside = [];
+  for (let i = 1; i < path.length; i++) for (let [r, c] = path[i - 1], n = Math.max(1, path[i][0] - r), k = 0; k < n; k++) {
+    const x = Math.round(c + ((path[i][1] - c) * k) / n), g = (d) => calm[Math.min(rows - 1, r + k) * cols + Math.max(0, Math.min(cols - 1, x + d))];
+    across.forEach((l, d) => l.push(g(d - 6)));
+    beside.push([(g(-5) + g(-4)) / 2, (g(4) + g(5)) / 2]);
+  }
+  const middle = (l) => l.sort((a, b) => a - b)[l.length >> 1] ?? 0, typical = across.map(middle), top = typical.indexOf(Math.max(...typical.slice(5, 8)), 5), at = (d) => typical[Math.max(0, Math.min(12, top + d))];
+  const more = Math.max(1, at(0) - Math.max(at(-4) + at(-5), at(4) + at(5)) / 2), change = middle(beside.slice(7).flatMap((b, i) => [Math.abs(b[0] - beside[i][0]), Math.abs(b[1] - beside[i][1])]));
+  return { sharp: (at(0) - (at(-2) + at(2)) / 2) / more, clear: more / (change + 2) };
 }
 
 /** How far along the road there may be zebra crossings, each with how much of the light and dark across the road its stripes explain, from 0 to 1. Across one, light and dark take turns every half meter, for about 4 m along the road. `calm` holds the road in `rows` along it and `cols` across. */
