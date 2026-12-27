@@ -43,7 +43,7 @@ Mit der Kommandozeile geht es auch: `npx wrangler pages project create` und dana
 
 Zuletzt geprüft am 27. Dezember 2026 gegen § 5 DDG, § 18 MStV, Art. 13 und 14 DSGVO, § 25 TDDDG und den Vertrag von Cloudflare zur Auftragsverarbeitung (Fassung 6.4).
 
-Der Abschnitt „Standort und Blickrichtung“ im Datenschutzhinweis kam danach dazu und gehört zur nächsten Prüfung.
+Der Abschnitt „Standort und Blickrichtung“ im Datenschutzhinweis kam danach dazu. Er wurde am 27. Dezember 2026 mit GDPRGard geprüft und berichtigt.
 
 Impressum und Datenschutzhinweis sind sorgfältig vorbereitete Entwürfe und keine Rechtsberatung. Vor dem Start sollte jemand mit Fachwissen darauf sehen. Betreibt die Stadt die Seite, kommen eine Erklärung zur Barrierefreiheit und die Freigabe durch ihre eigene Datenschutzstelle dazu.
 
