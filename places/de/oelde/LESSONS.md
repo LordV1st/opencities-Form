@@ -133,3 +133,12 @@
 - **A new model gets its number from its name,** and only the first 26 keep the numbers they had, in `apart` in `place.json`. The number picks the shade of walls, so a new house no longer repaints its neighbors.
 - **How a tree looks depends on its number in `trees.bin`.** Taking three trees out of the list repainted three quarters of the town's trees. So `clear` in `extras/` leaves gaps there, and a script that changes the file should put zeros in place of a tree instead of cutting it out.
 - **Things that scripts did to `trees.bin` belong in `extras/`,** such as young trees that the laser scan is too old for. `npm run new` and `npm run woods` write that file again, and then nobody has to remember the scripts.
+
+## St. Johannes, and other Gothic churches
+
+- **`site/scripts/art/oelde-gotik-kit.mjs` has the parts:** pointed arches and their tracery, moldings that follow an arch, buttresses with sloping caps, ledges, pinnacles, crockets, finials, and stones of several sizes as pictures. Everything is in the church's own grid, in meters, with heights above the sea.
+- **Work out the camera of a photo before measuring in it.** Eight corners that both the photo and the mesh show are enough. After that every window, ledge and step can be read to about 10 cm, and a picture of the model from the same spot shows what is still wrong.
+- **The mesh cuts the tips off roofs.** The ridge of the choir was half a meter too low in it, and the photos gave the real height.
+- **On a phone, a wall must end where light falls on it.** Soft shade is kept only at corners. A wall whose corners all stand behind a buttress turned dark all over, so `pierced` cuts it at the windows.
+- **Give each stone one factor for its brightness,** not one for red, green and blue. Otherwise the wall looks like confetti.
+- **Two models can share a building.** The tower takes the place of the plain church, and the nave is `partly`, so a click on either opens the page.
