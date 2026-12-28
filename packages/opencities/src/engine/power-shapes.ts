@@ -27,7 +27,7 @@ export function halfAt(shaft: PylonType["shaft"], high: number) {
 }
 
 /** The arm that a wire hangs from: the lowest one above it. */
-export const armOver = (type: PylonType, high: number) => type.arms.filter(([h]) => h >= high - 0.01).sort((a, b) => a[0] - b[0])[0]?.[0] ?? high;
+export const armOver = (type: PylonType, high: number) => type.arms.filter(([h]) => h >= high - 0.01).sort((a, b) => a[0] - b[0])[0];
 /** How far a pulled wire's insulators reach along it. Four times the voltage needs more than twice the length. */
 export const pullOf = (kv: number) => (kv > 200 ? 4.4 : 1.9);
 /** Whether its wires end at it and begin again, which takes the pull of them. The others only carry their weight. */
@@ -69,9 +69,9 @@ export function barsOf(type: PylonType, fine: boolean): Bar[] {
   }
   if (fine) for (const [across, high, kv, hold] of type.wires) {
     if (typeof hold !== "number") continue;
-    const arm = armOver(type, high), wide = kv > 200 ? 0.1 : 0.085, link = hold > 1 ? 0.75 : 0.3;
+    const [arm, reach] = armOver(type, high), wide = kv > 200 ? 0.1 : 0.085, link = hold > 1 ? 0.75 : 0.3;
     if (!hold) { add([across, arm, 0], [across, high + 0.12, 0], wide, 1); continue; }
-    for (const side of [-1, 1]) add([across + side * hold, arm, 0], [across + side * 0.08, high + link, 0], wide, 1);
+    for (const side of [-1, 1]) add([Math.max(-reach, Math.min(reach, across + side * hold)), arm, 0], [across + side * 0.08, high + link, 0], wide, 1);
     add([across, high + link, 0], [across, high, 0], 0.035);
   }
   return bars;

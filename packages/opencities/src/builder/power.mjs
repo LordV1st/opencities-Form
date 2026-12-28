@@ -2,9 +2,12 @@
 // The shapes come from `power-scan.json`, which someone measured in a public laser scan. OpenStreetMap says whose lines they are, where they go and what number each pylon has.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { groundOf } from "../engine/hills.ts";
+import { hooksOf, pairsOf } from "../engine/power-shapes.ts";
+import { tallOf } from "../engine/tree-shapes.mjs";
 import { drawnIn } from "./drawn.mjs";
 import { readExtract } from "./extract.mjs";
-import { METERS } from "./geo.mjs";
+import { METERS, metersFrom } from "./geo.mjs";
 import { overpass, RECENT } from "./net.mjs";
 
 export const QUESTIONS = ['way["power"="line"]', 'node["power"~"^(tower|portal)$"]', 'relation["route"="power"]'];
@@ -59,16 +62,45 @@ export function powerOf({ types, pylons, spans }, elements, { low, on }) {
   return { ...out, gone, missing: [...towers.values()].filter((t) => high.has(t.id) && t.tags?.power === "tower" && !known.has(t.id) && on([t.lat, t.lon])).map((t) => `n${t.id}`) };
 }
 
-/** Writes `power.json` for a place that has a `power-scan.json`. */
+/** No tree grows as close as this to the middle of a pylon, or comes as close as this to a wire from below, in meters. */
+const FOOT = 5, FREE = 1;
+/** How far to the side of a wire its echoes were taken for a treetop, in meters. */
+const ASIDE = 4;
+/**
+ * The trees of `trees.bin` without those that are echoes of a pylon or a wire, and how many went. The builder reads treetops from a laser scan too, where both look like twigs.
+ * Each one leaves a gap in the list, because a tree looks the way it does because of its number there. `ground` gives the height of the ground at a spot.
+ */
+export function withoutEchoes(trees, { types, pylons, spans }, ground, center) {
+  const to = metersFrom(center), out = Int16Array.from(trees), stands = pylons.map((p) => { const [x, north] = to(p.at), z = -north, type = types[p.type]; return { x, z, arm: p.arm, wide: Math.max(...type.wires.map(([across]) => Math.abs(across))), hooks: hooksOf(type, [x, p.arm, z], p.turn), type }; });
+  const wires = spans.flatMap(([a, b, , sag, topSag, pairs]) => pairsOf(stands[a].type, stands[b].type, pairs).map(([i, j]) => ({ from: stands[a].hooks[i], to: stands[b].hooks[j], sag: i ? sag : topSag })));
+  let gone = 0;
+  for (let i = 0; i < out.length; i += 3) {
+    if (!out[i + 2]) continue;
+    const x = out[i] / 2, z = -out[i + 1] / 2, top = ground(x, z) + tallOf(out[i + 2]) / 10;
+    const echo = stands.some((s) => { const far = Math.hypot(s.x - x, s.z - z); return far < FOOT || (far < s.wide + 1 && top > s.arm - FREE); }) || wires.some(({ from: a, to: b, sag }) => {
+      const [dx, dz] = [b[0] - a[0], b[2] - a[2]], t = ((x - a[0]) * dx + (z - a[2]) * dz) / (dx * dx + dz * dz);
+      return t > 0 && t < 1 && Math.hypot(a[0] + dx * t - x, a[2] + dz * t - z) < ASIDE && top > a[1] + (b[1] - a[1]) * t - 4 * sag * t * (1 - t) - FREE;
+    });
+    if (echo) { out.fill(0, i, i + 3); gone++; }
+  }
+  return { trees: out, gone };
+}
+
+/** Writes `power.json` for a place that has a `power-scan.json`, and takes the trees out of `trees.bin` that were pylons or wires. */
 export async function addPower(folder, say, { extract } = {}) {
   const file = join(folder, "place.json"), read = (name) => JSON.parse(readFileSync(join(folder, name), "utf8")), place = read("place.json"), { center: [lat, lon], reach } = place;
   if (!existsSync(join(folder, "power-scan.json"))) throw new Error('This place needs a power-scan.json first, with its pylons measured in a laser scan. See "Power lines" in BUILDING.md.');
-  const scan = read("power-scan.json"), low = read("scene.json").hills?.low ?? place.elevation ?? 0, drawn = drawnIn(folder, place), high = reach / METERS, wide = high / Math.cos((lat * Math.PI) / 180), box = [lat - high, lon - wide, lat + high, lon + wide];
+  const scan = read("power-scan.json"), scene = read("scene.json"), low = scene.hills?.low ?? place.elevation ?? 0, drawn = drawnIn(folder, place), high = reach / METERS, wide = high / Math.cos((lat * Math.PI) / 180), box = [lat - high, lon - wide, lat + high, lon + wide];
   const elements = extract ? readExtract(extract, [QUESTIONS], box)[0] : await overpass(`[out:json][timeout:120][bbox:${box.map((v) => v.toFixed(4))}];(${QUESTIONS.join(";")};);out body;`, { maxAge: RECENT });
   const { gone, missing, types, lines, pylons, spans } = powerOf(scan, elements, { low, on: drawn?.at ?? (([a, b]) => Math.abs(a - lat) < high && Math.abs(b - lon) < wide) });
   const rows = (list) => list.map((o) => `  ${JSON.stringify(o)}`).join(",\n");
-  writeFileSync(join(folder, "power.json"), `{\n "source": "OpenStreetMap contributors, and ${scan.source}", "license": "ODbL-1.0", "read": "${new Date().toISOString().slice(0, 10)}", "flown": ${JSON.stringify(scan.flown)},\n "types": {\n${Object.entries(types).map(([k, t]) => `  ${JSON.stringify(k)}: ${JSON.stringify(t)}`).join(",\n")}\n },\n "lines": [\n${rows(lines)}\n ],\n "pylons": [\n${rows(pylons)}\n ],\n "spans": [\n${rows(spans)}\n ]\n}\n`);
+  writeFileSync(join(folder, "power.json"), `{\n "source": "OpenStreetMap contributors", "license": "ODbL-1.0", "scan": ${JSON.stringify(scan.source)}, "read": "${new Date().toISOString().slice(0, 10)}", "flown": ${JSON.stringify(scan.flown)},\n "types": {\n${Object.entries(types).map(([k, t]) => `  ${JSON.stringify(k)}: ${JSON.stringify(t)}`).join(",\n")}\n },\n "lines": [\n${rows(lines)}\n ],\n "pylons": [\n${rows(pylons)}\n ],\n "spans": [\n${rows(spans)}\n ]\n}\n`);
   if (!place.sources.some((s) => s.url === scan.url)) { place.sources.push({ name: scan.source, license: scan.license, url: scan.url, used: "Shapes and heights of pylons and power lines" }); writeFileSync(file, JSON.stringify(place, null, 2) + "\n"); }
+  const forest = join(folder, "trees.bin"), bytes = existsSync(forest) && readFileSync(forest);
+  if (bytes) {
+    const { trees, gone: echoes } = withoutEchoes(new Int16Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length)), { types, pylons, spans }, groundOf(scene.hills), place.center);
+    if (echoes) { writeFileSync(forest, Buffer.from(trees.buffer)); say(`Took away ${echoes} trees that were echoes of a pylon or a wire.`); }
+  }
   say(`Power lines: ${pylons.filter((p) => p.on === undefined).length} pylons and ${spans.length} spans of ${lines.length} lines.`);
   if (gone.length) say(`Left out, because the map no longer has them: ${gone.join(", ")}.`);
   if (missing.length) say(`Not measured yet, so they aren't drawn: ${missing.join(", ")}.`);

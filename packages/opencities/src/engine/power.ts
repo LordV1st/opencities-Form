@@ -17,6 +17,8 @@ type Host = {
 
 /** One color for each kind of line: 380 kilovolts, 110 kilovolts, and the railway's own. */
 export const PAINTS: [number, number, number][] = [[0.80, 0.09, 0.33], [0.07, 0.42, 0.90], [0.93, 0.50, 0.02]];
+/** The same colors for a legend. */
+const HEX = PAINTS.map((c) => `#${c.map((v) => Math.round(v * 255).toString(16).padStart(2, "0")).join("")}`);
 const kindOf = (line: PowerLine) => (line.rail ? 2 : line.kv[0] > 200 ? 0 : 1);
 /** Within this many meters a pylon has every bar, a wire its insulators, and a pylon its shadow. */
 const FINE = 750, CLOSE = 520, SHADE = 1600;
@@ -26,6 +28,11 @@ const MOVE = 30;
 const WIRE = 0.012, TOP = 0.009, APART = 0.2;
 /** How many pieces a wire is drawn in. */
 const PIECES = 24;
+/** And in how many a tap looks for one. */
+const PARTS = 8;
+
+/** A spot on a wire, from 0 at its beginning to 1 at its end. */
+const hanging = (from: number[], to: number[], sag: number, t: number) => [0, 1, 2].map((k) => from[k] + (to[k] - from[k]) * t - (k === 1 ? 4 * sag * t * (1 - t) : 0)) as [number, number, number];
 
 type Standing = { pylon: Pylon; type: PylonType; kind: number; x: number; z: number; foot: number; matrix: THREE.Matrix4; hooks: [number, number, number][]; lean: [number, number] };
 /** A wire or a part of one: from where to where, how far it hangs through, the part of its way that is drawn, half its thickness, its kind, and 1 for an insulator. */
@@ -112,11 +119,10 @@ export function powerOf({ file, ground, scene, uniforms, scale, dense, spot, sti
     for (const [end, part] of [[0, [0, reach]], [1, [1 - reach, 1]]] as [0 | 1, [number, number]][]) if (w.held[end] === "pull") for (const x of w.kv > 200 ? [-APART, APART] : [0]) out.push(cordOf(moved(w.from, s.side, x, 0), moved(w.to, s.side, x, 0), w.sag, w.kv > 200 ? 0.1 : 0.085, kind, part, 1));
     return out;
   });
-  const along = (s: (typeof spans)[number], w: (typeof spans)[number]["wires"][number], t: number) => [0, 1, 2].map((k) => w.from[k] + (w.to[k] - w.from[k]) * t - (k === 1 ? 4 * w.sag * t * (1 - t) : 0));
   /** Where a wire is pulled from both sides, the current goes around the pylon in a loop below the arm. */
   const loops = all.flatMap((s, i) => s.type.wires.flatMap(([, , kv, hold], k): { i: number; cord: Cord }[] => {
     if (hold !== "pull") return [];
-    const ends = spans.flatMap((q) => q.wires.flatMap((w) => [0, 1].flatMap((end) => ([q.i, q.j][end] === i && w.at[end] === k ? [{ q, spot: along(q, w, end ? 1 - pullOf(kv) / q.long : pullOf(kv) / q.long) }] : []))));
+    const ends = spans.flatMap((q) => q.wires.flatMap((w) => [0, 1].flatMap((end) => ([q.i, q.j][end] === i && w.at[end] === k ? [{ q, spot: hanging(w.from, w.to, w.sag, end ? 1 - pullOf(kv) / q.long : pullOf(kv) / q.long) }] : []))));
     return ends.length === 2 ? [{ i, cord: cordOf(ends[0].spot, ends[1].spot, kv > 200 ? 3.4 : 1.9, WIRE, ends[0].q.kindOf(kv)) }] : [];
   }));
   const extras = spans.map(detail), most = Math.max(1, extras.reduce((sum, l) => sum + l.length, 0) + loops.length), fineCords = cords(wirePaint, most, 11.5);
@@ -149,8 +155,8 @@ export function powerOf({ file, ground, scene, uniforms, scale, dense, spot, sti
     show(next: boolean) { asked = next; if (!asked && chosen) this.choose(null); if (still) uAsked.value = Number(asked); wake(); },
     get on() { return asked; },
     all: () => told,
-    /** The lines, how long each is on the map in meters, and how many pylons it has there. */
-    lines: () => file.lines.map((line, l) => { const own = spans.filter((s) => s.line === line); return { ...line, long: own.reduce((sum, s) => sum + s.long, 0), pylons: new Set(own.flatMap((s) => [hostOf(s.i), hostOf(s.j)])).size }; }),
+    /** The lines, how long each is on the map in meters, and the color it has while people look at them. */
+    lines: () => file.lines.map((line) => ({ ...line, color: HEX[kindOf(line)], long: spans.reduce((sum, s) => sum + (s.line === line ? s.long : 0), 0) })),
     step(dt: number, camera: THREE.Vector3) {
       uDense.value = dense();
       uAsked.value += Math.sign(Number(asked) - uAsked.value) * Math.min(dt * 3, Math.abs(Number(asked) - uAsked.value));
@@ -182,10 +188,15 @@ export function powerOf({ file, ground, scene, uniforms, scale, dense, spot, sti
       }
       if (best || uAsked.value < 0.5) return best;
       for (const s of spans) {
-        const a = onScreen(...(s.middle[0] as [number, number, number])), b = onScreen(...(s.middle[1] as [number, number, number]));
-        if (!a || !b) continue;
-        const [off, t] = offLine(a, b), host = hostOf(t < 0.5 ? s.i : s.j), one = off / (3 + slack);
-        if (one < near) { near = one; best = { id: host.pylon.id, far: camera.position.distanceTo(v.set(host.x, host.pylon.arm, host.z)) }; }
+        const route = Array.from({ length: PARTS + 1 }, (_, i) => onScreen(...hanging(s.middle[0], s.middle[1], s.sag, i / PARTS)));
+        for (let i = 0; i < PARTS; i++) {
+          const [a, b] = [route[i], route[i + 1]];
+          if (!a || !b) continue;
+          const [off, t] = offLine(a, b), one = off / (3 + slack);
+          if (one >= near) continue;
+          const host = hostOf((i + t) / PARTS < 0.5 ? s.i : s.j);
+          near = one; best = { id: host.pylon.id, far: camera.position.distanceTo(v.set(host.x, host.pylon.arm, host.z)) };
+        }
       }
       return best;
     },

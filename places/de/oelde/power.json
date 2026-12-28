@@ -1,5 +1,5 @@
 {
- "source": "OpenStreetMap contributors, and Geobasis NRW, 3D-Messdaten Laserscanning", "license": "ODbL-1.0", "read": "2026-12-28", "flown": ["2022-12","2024-03-16"],
+ "source": "OpenStreetMap contributors", "license": "ODbL-1.0", "scan": "Geobasis NRW, 3D-Messdaten Laserscanning", "read": "2026-12-28", "flown": ["2022-12","2024-03-16"],
  "types": {
   "rail-corner": {"shaft":[[-27,2.6],[-13,1.2],[0,0.82],[2,0.7],[5.6,0.3],[6.6,0.04]],"arms":[[0,7.5,1.5]],"wires":[[0,6.6,0,"fixed"],[-6.5,0,110,"pull"],[-3.25,0,110,"pull"],[3.25,0,110,"pull"],[6.5,0,110,"pull"]]},
   "rail-pull": {"shaft":[[-27,2.6],[-13,1.2],[0,0.82],[2,0.7],[5.6,0.3],[6.6,0.04]],"arms":[[0,6.6,1.5]],"wires":[[0,6.6,0,"fixed"],[-6.2,0,110,"pull"],[-3.2,0,110,"pull"],[3.2,0,110,"pull"],[6.2,0,110,"pull"]]},
