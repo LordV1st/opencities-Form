@@ -1004,7 +1004,8 @@ if (what === "rundum") {
   const [{ texts }, models] = ["denkmal-texte", "rundum"].map((name) => JSON.parse(readFileSync(join(root, `eigene-seite/${name}.json`), "utf8"))), device = process.env.GERAET ?? "handy";
   const only = process.argv[3]?.split(",") ?? Object.keys(models), says = () => page.textContent("#round-told");
   const window3d = (text) => page.waitForFunction((t) => document.querySelector("#round").open && document.querySelector("#round-told").textContent.includes(t), text, { timeout: 60_000 }).then(() => true, () => false);
-  const turnable = () => page.evaluate(() => { const b = [...document.querySelectorAll("#page button")].find((b) => b.textContent.endsWith("undum ansehen")); b?.click(); return Boolean(b); });
+  // The card of a whole Way of the Cross has a list of its stations instead of one button.
+  const turnable = () => page.evaluate(() => { const all = [...document.querySelectorAll("#page button")], b = all.find((b) => b.textContent.endsWith("undum ansehen")) ?? all.find((b) => b.textContent.startsWith("Station 1")); b?.click(); return Boolean(b); });
   await page.goto(home);
   await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
   for (const id of only) {
