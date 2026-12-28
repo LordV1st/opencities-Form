@@ -4,7 +4,7 @@
 import { groundOf } from "../engine/hills.ts";
 import { handmade, PARTS } from "../engine/relief.ts";
 import { FENCES } from "../engine/fences.ts";
-import { undo } from "../engine/water-shapes.ts";
+import { undo, UNITS } from "../engine/water-shapes.ts";
 import { LOOKS, SHAPES, shapeIn, tallOf, withShape } from "../engine/tree-shapes.mjs";
 import { away, boxOf, inside, metersFrom } from "./geo.mjs";
 import { steps } from "./water.mjs";
@@ -56,24 +56,22 @@ export function treesWith(trees, extras, center) {
   return Int16Array.from(out);
 }
 
-/** What a cut in `water.json` is made of: a place in decimeters, the height of the water in centimeters, and how far the water and the banks reach to the left and right, in decimeters. */
-const CUT = Array(7).fill(1);
-/** How far the end of a stream may be from the `mouth` that takes its place, in decimeters. */
-const CLOSE = 150;
+/** How far the end of a stream may be from the `mouth` that takes its place, in meters. */
+const CLOSE = 15;
 /**
  * The file `water.json` with the streams that run into a pipe between walls which a 3D model draws. Each of `mouths` holds the last cuts of one, from the
  * open bed to the pipe. They take the place of what the map has there, and the viewer draws nothing of its own at the end, neither a plain wall around the pipe nor a slope of earth.
  */
 export function waterWith(file, extras, center) {
-  const to = metersFrom(center), streams = [...file.streams];
-  for (const { id, cuts } of extras.flatMap((x) => (x.mouths ?? []).map((m) => ({ id: x.id, ...m })))) {
-    const rows = cuts.map(({ at, level, water, banks }) => [...tenths(to(at)), Math.round(level * 100), ...tenths([...water, ...banks])]), [first, last] = [rows[0], rows.at(-1)];
-    const lines = streams.map((s) => undo(s.cuts, CUT)), off = lines.map((l) => Math.min(...l.slice(-2).map((c) => Math.hypot(c[0] - first[0], c[1] - first[1])))), k = off.indexOf(Math.min(...off));
+  const to = metersFrom(center), streams = [...file.streams], lines = streams.map((s) => undo(s.cuts, UNITS));
+  for (const { id, mouths = [] } of extras) for (const { cuts } of mouths) {
+    const rows = cuts.map(({ at, level, water, banks }) => [...to(at), level, ...water, ...banks]), [first, last] = [rows[0], rows.at(-1)];
+    const off = lines.map((l) => Math.min(...l.slice(-2).map(([x, y]) => Math.hypot(x - first[0], y - first[1])))), k = off.indexOf(Math.min(...off));
     if (!(off[k] < CLOSE)) throw new Error(`No stream of water.json ends at the mouth in extras/${id}.json.`);
-    const kept = lines[k].slice(0, lines[k].findLastIndex((c) => (c[0] - first[0]) * (last[0] - first[0]) + (c[1] - first[1]) * (last[1] - first[1]) < 0) + 1);
-    // Water never flows uphill.
+    const kept = lines[k].slice(0, lines[k].findLastIndex(([x, y]) => (x - first[0]) * (last[0] - first[0]) + (y - first[1]) * (last[1] - first[1]) < 0) + 1);
+    // Water never flows uphill, and `npm run check` wants the file to say so.
     rows.forEach((r, i) => { r[2] = Math.min(r[2], (rows[i - 1] ?? kept.at(-1) ?? r)[2]); });
-    streams[k] = { ...streams[k], ends: [streams[k].ends[0], 2], cuts: steps([...kept, ...rows], CUT), feet: cuts.flatMap(({ feet }) => feet.map((h) => Math.round(h * 100))) };
+    streams[k] = { ...streams[k], ends: [streams[k].ends[0], 2], cuts: steps([...kept, ...rows], UNITS), feet: cuts.map(({ feet }) => feet.map((h) => Math.round(h * 100))) };
   }
   return { ...file, streams };
 }

@@ -9,7 +9,7 @@ import { step as smooth } from "./sculpt.mjs";
 import { cross, sub, unit } from "./tools.mjs";
 import { seaLevel } from "./oelde-ground.mjs";
 
-const { PI, abs, asin, cos, floor, hypot, max, min, round, sin, sqrt } = Math;
+const { PI, abs, asin, atan2, cos, floor, hypot, max, min, round, sin, sqrt } = Math;
 export const rad = (a) => (a * PI) / 180;
 const hex = (c) => `#${c.map((v) => round(max(0, min(255, v))).toString(16).padStart(2, "0")).join("")}`;
 /** A color made lighter or darker. */
@@ -52,6 +52,12 @@ export function frame(x, y, turn) {
   /** The map's own ground, in meters above the sea. */
   f.ground = (p) => seaLevel(f.earth(p));
   return f;
+}
+/** The same grid from a place in latitude and longitude, however far from the town hall. x runs toward the compass direction `along`. The state's own numbers would be off by half a meter 2 km away, because `toMap` is straight. */
+export function frameAt([lat, lon], along) {
+  const [a, b] = [X, Y].map((p) => [0, 1].map((j) => (p[j] - O[j]) / 100)), much = a[0] * b[1] - a[1] * b[0], back = ([e, n]) => [(e * b[1] - n * b[0]) / much, (n * a[0] - e * a[1]) / much];
+  const [x, y] = back([(lon - CENTER[1]) * KX - O[0], (lat - CENTER[0]) * KY - O[1]]), [east, north] = back([sin(rad(along)), cos(rad(along))]);
+  return frame(x, y, (atan2(north, east) * 180) / PI);
 }
 
 // ---- Drawing ----
