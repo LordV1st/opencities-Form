@@ -8,7 +8,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { along, passing } from "../packages/opencities/src/builder/buses.mjs";
 import { readExtract } from "../packages/opencities/src/builder/extract.mjs";
-import { boxOf, insideOf, metersFrom, simplify } from "../packages/opencities/src/builder/geo.mjs";
+import { boxOf, cheapestFirst, dice, insideOf, metersFrom, simplify } from "../packages/opencities/src/builder/geo.mjs";
 import { deltas } from "../packages/opencities/src/builder/paving.mjs";
 import { flowOf } from "../packages/opencities/src/builder/roads.mjs";
 import { covers, DISTRICTS } from "./seite/muell.js";
@@ -120,22 +120,17 @@ const drive = (arc) => arc.link.long / KINDS[arc.link.kind][0];
 const bend = (n, m) => (m === (n ^ 1) ? (outOf.get(arcs[n].to).length < 2 ? TURN : BACK) : CORNER);
 /** The quickest way from the end of one arc to every other. */
 function waysFrom(start) {
-  const cost = new Float64Array(arcs.length).fill(Infinity), before = new Int32Array(arcs.length).fill(-1), heap = [];
-  const push = (v, n) => { let i = heap.push([v, n]) - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= v) break; heap[i] = heap[p]; i = p; } heap[i] = [v, n]; };
-  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { let i = 0; for (;;) { let c = 2 * i + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++; if (heap[c][0] >= last[0]) break; heap[i] = heap[c]; i = c; } heap[i] = last; } return top; };
+  const cost = new Float64Array(arcs.length).fill(Infinity), before = new Int32Array(arcs.length).fill(-1), next = cheapestFirst();
   // `cost` is counted up to where an arc begins.
-  for (const m of outOf.get(arcs[start].to) ?? []) { const v = bend(start, m); if (v < cost[m]) { cost[m] = v; push(v, m); } }
-  while (heap.length) {
-    const [v, n] = pop();
+  for (const m of outOf.get(arcs[start].to) ?? []) { const v = bend(start, m); if (v < cost[m]) { cost[m] = v; next.push(v, m); } }
+  while (next.size) {
+    const [v, n] = next.pop();
     if (v > cost[n]) continue;
     const then = v + drive(arcs[n]);
-    for (const m of outOf.get(arcs[n].to) ?? []) { const w = then + bend(n, m); if (w < cost[m]) { cost[m] = w; before[m] = n; push(w, m); } }
+    for (const m of outOf.get(arcs[n].to) ?? []) { const w = then + bend(n, m); if (w < cost[m]) { cost[m] = w; before[m] = n; next.push(w, m); } }
   }
   return { cost, before };
 }
-/** The same numbers every time, so that the file only changes when the streets do. */
-const dice = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-
 function tourOf(district) {
   const tasks = [];
   links.forEach((link, i) => {

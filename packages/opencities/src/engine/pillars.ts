@@ -65,6 +65,8 @@ export function pillarsOf({ list, ground, scene, uniforms, spot, still, wake }: 
   place();
   const v = new THREE.Vector3(), mark = (id: string | null) => { marked = list.findIndex((p) => p.id === id); place(); wake(); };
   return {
+    /** Where they stand, in the scene's meters. */
+    feet,
     get chosen() { return chosen; },
     /** Makes one stand out, or none. */
     mark,
