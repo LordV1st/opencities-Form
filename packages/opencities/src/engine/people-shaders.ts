@@ -5,7 +5,7 @@ import { fog, sunlight } from "./shaders.ts";
 export const CASTS = [5, 3, 0, 7, 12, 8, 13, 9, 14, 17, 21, 18, 22, 19, 23];
 /** The shadow of someone on the ground: the head, the trunk and every limb, as lines with a width from one place in `CASTS` to another. */
 const LIMBS: [from: number, to: number, wide: number][] = [[0, 0, 0.105], [1, 2, 0.15], [3, 5, 0.055], [4, 6, 0.055], [5, 7, 0.045], [6, 8, 0.045], [2, 9, 0.09], [2, 10, 0.09], [9, 11, 0.06], [10, 12, 0.06], [11, 13, 0.05], [12, 14, 0.05]], FEET = [11, 12, 13, 14];
-/** What the picture of everybody holds, one row for each: three numbers of four for each joint, and then where they are, how large and how much of them shows, their colors, and the spots of `CASTS`. */
+/** What the picture of everybody holds, one row for each: three numbers of four for each joint, and then where they are, how large, how much of them shows and how the ground rises to the east and south, their colors, and the spots of `CASTS`. */
 export const COLUMNS = NUMBERS / 4, SPOTS = COLUMNS + 5, WIDE = SPOTS + CASTS.length;
 /** How bright a top, trousers and hair are in the picture before they get their color, as in `site/scripts/art/people`. */
 export const EVEN = 0.62;
@@ -76,13 +76,15 @@ const packed = (n: number) => `vSpot[${n >> 2}].${"xyzw"[n & 3]}`, spot = (i: nu
 export const shadowVertex = /* glsl */ `
   ${row}
   uniform vec3 uSun; attribute float aWho; varying vec3 vWorld; varying float vDist; flat varying vec4 vSpot[${FOURS}];
+  /** Where the shadow of a spot falls on ground that rises like this, and how far down that is. */
+  vec3 fall(vec3 p, vec3 place, vec2 rise, vec2 slant) { float far = (p.y - place.y - dot(rise, p.xz - place.xz)) / max(1.0 + dot(rise, slant), 0.3); return vec3(p.xz + slant * far, far); }
   void main() {
-    vec4 place = of(aWho, ${COLUMNS}), self = of(aWho, ${COLUMNS + 1}), p;
-    // The head comes first and is the highest, also of someone in the air.
-    vec2 slant = -uSun.xz / max(uSun.y, 0.25), far = slant * (of(aWho, ${SPOTS}).y - place.y + 0.15), way = length(far) > 0.01 ? normalize(far) : vec2(0.0, 1.0), side = vec2(way.y, -way.x);
+    vec4 place = of(aWho, ${COLUMNS}), self = of(aWho, ${COLUMNS + 1});
+    // The head comes first, and is the highest.
+    vec2 slant = -uSun.xz / max(uSun.y, 0.25), far = fall(of(aWho, ${SPOTS}).xyz + vec3(0.0, 0.15, 0.0), place.xyz, self.zw, slant).xy - place.xz, way = length(far) > 0.01 ? normalize(far) : vec2(0.0, 1.0), side = vec2(way.y, -way.x);
     vec2 at = place.xz + side * position.x * 0.9 + way * mix(-0.7, length(far) + 0.5, position.z);
-    vWorld = vec3(at.x, place.y + 0.03, at.y);
-    ${CASTS.map((_, i) => `p = of(aWho, ${SPOTS + i}); p.y -= place.y; ${packed(i * 3)} = p.x + slant.x * p.y; ${packed(i * 3 + 1)} = p.z + slant.y * p.y; ${packed(i * 3 + 2)} = p.y;`).join("\n    ")}
+    vec3 p; vWorld = vec3(at.x, place.y + 0.03 + dot(self.zw, at - place.xz), at.y);
+    ${CASTS.map((_, i) => `p = fall(of(aWho, ${SPOTS + i}).xyz, place.xyz, self.zw, slant); ${[0, 1, 2].map((k) => `${packed(i * 3 + k)} = p.${"xyz"[k]};`).join(" ")}`).join("\n    ")}
     ${SHOW} = self.y;
     vec4 mv = viewMatrix * vec4(vWorld, 1.0); vDist = -mv.z; gl_Position = projectionMatrix * mv;
   }`;

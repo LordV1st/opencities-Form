@@ -61,7 +61,7 @@ const person = (picture) => glb(({ view, list }) => {
   };
 });
 
-/** A movement: the turn of each bone and the place of the hips at some moments. Bones that rest stay out of it. */
+/** A movement: the turn of each bone and the place of the hips at some moments. Bones that rest are in it too, or they would keep what gear and rides did to them. */
 function clip(name, keys) {
   const turns = keys.map(({ turns }) => { const now = turns.map((q, j) => q.clone().multiply(from[j])); return now.map((q, j) => (CARRIES[j] < 0 ? q : now[CARRIES[j]].clone().invert().multiply(q))); });
   return glb(({ list }) => {
@@ -70,7 +70,7 @@ function clip(name, keys) {
     BONES.forEach((_, j) => {
       let last = new Quaternion();
       const row = turns.map((t) => { const q = t[j]; if (q.dot(last) < 0) q.set(-q.x, -q.y, -q.z, -q.w); return (last = q); });
-      if (row.some((q) => q.angleTo(new Quaternion()) > 1e-3)) add(j, "rotation", list(Int16Array.from(row.flatMap((q) => q.toArray()), (v) => Math.round(v * 32767)), "VEC4", SHORT, 4, { normalized: true }));
+      add(j, "rotation", list(Int16Array.from(row.flatMap((q) => q.toArray()), (v) => Math.round(v * 32767)), "VEC4", SHORT, 4, { normalized: true }));
     });
     add(0, "translation", list(Float32Array.from(keys.flatMap((k) => k.hips)), "VEC3", FLOAT, 3));
     return { scenes: [{ nodes: [0] }], nodes: skeleton(), animations: [{ name, samplers, channels }] };

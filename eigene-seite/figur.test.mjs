@@ -23,6 +23,8 @@ test("the figure and its movements have the bones that gear, rides and shadows l
   assert.deepEqual(bones(FIGURES[0]).map((b) => b.name), BONES);
   // A clip that was made for another figure would pull it out of shape.
   for (const name of [FIGURES[1], IDLE, RUN, JUMP]) assert.deepEqual(bones(name), bones(FIGURES[0]), `${name} was made for another figure`);
+  // A bone that a clip leaves out keeps the pose of the last ride.
+  for (const name of [IDLE, RUN, JUMP]) { const { nodes, animations: [{ channels }] } = open(file(name)).json; assert.deepEqual(channels.filter((c) => c.target.path === "rotation").map((c) => nodes[c.target.node].name), BONES, `${name} doesn't turn every bone`); }
 });
 
 test("standing and running go on where they began", async () => {

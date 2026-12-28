@@ -6,7 +6,7 @@ import { gearOf } from "./gear/index.ts";
 import type { Worn } from "./kit.ts";
 import { poseOf } from "./gear/pose.ts";
 import { jetsOf } from "./jets.ts";
-import { shadeOf } from "./shade.ts";
+import { type Floor, shadeOf } from "./shade.ts";
 import type { Skin } from "./streets.ts";
 
 export type Clip = "idle" | "run" | "jump";
@@ -129,7 +129,7 @@ export async function loadAvatar(folder: string, name: string, renderer: THREE.W
     /** A somersault. Quick jumps add up to more turns. */
     flip() { left += Math.PI * 2; },
     /** `away` is how far someone else is from the person at this screen, in meters. */
-    step(dt: number, away = 0) {
+    step(dt: number, floor: Floor, away = 0) {
       const trail = jetpack.trail ?? { big: 0.34, fast: 15, many: 1 }, far = jetpack.lean ?? 0.8;
       landing = Math.max(0, landing - dt);
       const glide = jetpack.glide, aloft = now === "jump" && !landing && !seat;
@@ -155,9 +155,8 @@ export async function loadAvatar(folder: string, name: string, renderer: THREE.W
       // Only the way someone sits now is laid over, so the others let the movement through.
       for (const [how, s] of Object.entries(seats).reverse()) s.after(how === seat ? 1 : 0);
       if (typeof seat === "function") seat(body, group);
-      // Close to the ground their shadow has their shape. High up or far away it is only a spot that shows where they are.
-      const high = 0.04 - dot.position.y, shape = seat || away > SHAPED ? 0 : Math.max(0, 1 - high / 2.5);
-      shade.lay(group.position, group.position.y - high, group.scale.x, shape);
+      // Close to the ground their shadow has their shape. High up, far away or on uneven ground it is only a spot that shows where they are.
+      const high = 0.04 - dot.position.y, shape = shade.lay(group.position, group.position.y - high, group.scale.x, seat || away > SHAPED ? 0 : Math.max(0, 1 - high / 2.5), floor, dt);
       dot.visible = !seat && shape < 1;
       dot.material.uniforms.uShow.value = 1 - shape;
       jets.follow(group.position, dt);

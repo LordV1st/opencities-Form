@@ -276,7 +276,7 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
   const poseAvatar = (dt: number) => {
     if (driving && car!.seat) { car!.seat.getWorldPosition(avatar.group.position); car!.seat.getWorldQuaternion(avatar.group.quaternion); }
     else { avatar.group.position.copy(at); avatar.group.rotation.set(0, turn, 0); }
-    avatar.step(dt);
+    avatar.step(dt, (x, z) => world.floor(x, at.y, z));
   };
 
   return {

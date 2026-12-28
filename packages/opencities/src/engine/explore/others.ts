@@ -94,7 +94,7 @@ export function othersOf({ scene, light, skin, renderer, ground, folder, car }: 
       body.hover(h.air, h.air, 0, Math.min(1, h.speed / 85), h.air ? 0.7 : 0);
       if (h.air) body.fly(0, high); else body.play(h.speed > 0.6 ? "run" : "idle", h.speed > 30 ? 1.8 : 1.1);
     }
-    body.step(dt);
+    body.step(dt, ground);
   };
   /** Names over everybody in view, however far, and arrows toward the nearest people out of view. */
   const local = new THREE.Vector3(), spot = new THREE.Vector3();
@@ -186,7 +186,7 @@ export function othersOf({ scene, light, skin, renderer, ground, folder, car }: 
         }
         o.air = p.air;
         body.group.scale.setScalar(size);
-        body.step(dt, o.far);
+        body.step(dt, ground, o.far);
         // Nobody blocks the view of someone standing in the same spot.
         const close = eye.distanceTo(head.set(p.x, p.y + 1.2, p.z)) < 1.2;
         if (close) body.group.visible = false;
@@ -203,7 +203,7 @@ export function othersOf({ scene, light, skin, renderer, ground, folder, car }: 
         const p = o.track.at(now);
         body.sit(null);
         body.group.position.set(p.x, p.y, p.z); body.group.rotation.set(0, p.turn, 0);
-        body.play("idle"); body.step(dt, o.far);
+        body.play("idle"); body.step(dt, ground, o.far);
       }
       const taken = guest && all.get(guest.on);
       if (guest && taken) seated(guest.body, hostOf(taken, now), guest.seat, dt, high(hostOf(taken, now)));
