@@ -85,15 +85,20 @@ export async function pack(file) {
     nodes.push({ mesh: nodes.length, ...(primitives[0].attributes._FUR !== undefined && { name: n.name }), translation: boxes[0].low, scale: Array(3).fill(boxes[0].wide) });
     return { primitives };
   });
-  const textures = [], picture = async ({ index }, kind) => {
-    const source = json.textures[index].source, bytes = await sharp(from.view(json.images[source].bufferView)).resize({ width: SIZES[kind], withoutEnlargement: true }).webp({ quality: QUALITY[kind], effort: 6 }).toBuffer();
+  const textures = [], seen = new Map(), picture = async ({ index }, kind) => {
+    // Several materials can share a picture.
+    const source = json.textures[index].source, key = `${source} ${kind}`;
+    if (seen.has(key)) return { index: seen.get(key) };
+    seen.set(key, textures.length);
+    const bytes = await sharp(from.view(json.images[source].bufferView)).resize({ width: SIZES[kind], withoutEnlargement: true }).webp({ quality: QUALITY[kind], effort: 6 }).toBuffer();
     views.push({ buffer: 0, byteOffset: put(bytes), byteLength: bytes.length });
     images.push({ bufferView: views.length - 1, mimeType: "image/webp" });
     textures.push({ sampler: 0, extensions: { EXT_texture_webp: { source: images.length - 1 } } });
     return { index: textures.length - 1 };
   };
   const materials = [];
-  for (const { pbrMetallicRoughness: { baseColorTexture, ...look }, normalTexture } of json.materials) materials.push({ pbrMetallicRoughness: { ...look, baseColorTexture: await picture(baseColorTexture, "baseColorTexture") }, ...(normalTexture && { normalTexture: await picture(normalTexture, "normalTexture") }) });
+  // Single feathers and wings are flat pieces, with a picture that says where they end or how clear they are.
+  for (const { pbrMetallicRoughness: { baseColorTexture, ...look }, normalTexture, alphaMode, alphaCutoff } of json.materials) materials.push({ ...((alphaMode ?? "OPAQUE") !== "OPAQUE" && { alphaMode, alphaCutoff, doubleSided: true }), pbrMetallicRoughness: { ...look, baseColorTexture: await picture(baseColorTexture, "baseColorTexture") }, ...(normalTexture && { normalTexture: await picture(normalTexture, "normalTexture") }) });
   const used = ["EXT_meshopt_compression", "EXT_texture_webp", "KHR_mesh_quantization", ...(nodes.some((n) => n.extensions) ? ["EXT_mesh_gpu_instancing"] : [])], head = { asset: { version: "2.0" }, scene: 0, scenes: [{ nodes: nodes.map((_, i) => i) }], nodes, meshes, materials, textures, images, samplers: [{ magFilter: 9729, minFilter: 9987 }], accessors, bufferViews: views, buffers: [{ byteLength: at }, { byteLength: loose, extensions: { EXT_meshopt_compression: { fallback: true } } }], extensionsUsed: used, extensionsRequired: used };
   const text = Buffer.from(JSON.stringify(head)), said = Buffer.concat([text, Buffer.alloc((4 - (text.length % 4)) % 4, 32)]), body = Buffer.concat(chunks), four = (...list) => { const b = Buffer.alloc(list.length * 4); list.forEach((v, i) => b.writeUInt32LE(v, i * 4)); return b; };
   return { triangles, file: Buffer.concat([four(0x46546c67, 2, 28 + said.length + body.length, said.length, 0x4e4f534a), said, four(body.length, 0x004e4942), body]) };

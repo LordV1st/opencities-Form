@@ -74,8 +74,8 @@ def picture(name, size, at, color):
     return im
 
 
-def light(ob, budget, fine=None):
-    """A copy with at most `budget` triangles. `fine(p)` says from 0 to 1 where it has to stay finer."""
+def light(ob, budget, fine=None, grit=0.0004):
+    """A copy with at most `budget` triangles. `fine(p)` says from 0 to 1 where it has to stay finer, and `grit` how many meters the corners may move for that."""
     copy = ob.copy()
     copy.data = ob.data.copy()
     bpy.context.scene.collection.objects.link(copy)
@@ -84,7 +84,7 @@ def light(ob, budget, fine=None):
     if fine:
         # Where skin is flat, the modifier would leave hardly any corners, and the outline would look angular. A little noise keeps them there.
         p = numbers(copy.data.vertices, "co", 3)
-        copy.data.vertices.foreach_set("co", (p + np.random.default_rng(1).normal(0, 0.0004, p.shape)).astype(np.float32).ravel())
+        copy.data.vertices.foreach_set("co", (p + np.random.default_rng(1).normal(0, grit, p.shape)).astype(np.float32).ravel())
         g = copy.vertex_groups.new(name="coarse")
         keep = np.round(1 - fine(p), 2)
         for w in np.unique(keep):
@@ -133,9 +133,9 @@ def material(name, rough):
     return m, body
 
 
-def dressed(high, budget, size, name, paint, rough, shade=0.55, reach=0.003, fine=None):
+def dressed(high, budget, size, name, paint, rough, shade=0.55, reach=0.003, fine=None, grit=0.0004):
     """A light copy of a finely modeled part. `paint(p, n)` gives the color of every spot, and with hair also its length and way."""
-    low = light(high, budget, fine)
+    low = light(high, budget, fine, grit)
     low.name = name
     unwrap(low, 0.005)
     if not high.data.materials:
@@ -172,6 +172,56 @@ def dressed(high, budget, size, name, paint, rough, shade=0.55, reach=0.003, fin
     return low
 
 
+def cutout(name, full, rough, clear=False):
+    """A material from a picture whose fourth layer says where the part ends, for feathers and wings, or with `clear` how much one sees through it. `full` holds colors as light, height by width by 4."""
+    c = np.clip(full[..., :3], 0, 1)
+    im = bpy.data.images.new(f"{name}-color", full.shape[1], full.shape[0], alpha=True)
+    im.pixels.foreach_set(np.concatenate([np.where(c <= 0.0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - 0.055), full[..., 3:]], 2).astype(np.float32).ravel())
+    im.update()
+    im.pack()
+    m, body = material(name, rough)
+    nodes, links = m.node_tree.nodes, m.node_tree.links
+    node, sharp = nodes.new("ShaderNodeTexImage"), nodes.new("ShaderNodeMath")
+    node.image, sharp.operation = im, "ROUND"
+    links.new(node.outputs["Color"], body.inputs["Base Color"])
+    links.new(node.outputs["Alpha"], sharp.inputs[0])
+    links.new((node if clear else sharp).outputs["Alpha" if clear else 0], body.inputs["Alpha"])
+    return m
+
+
+def hairs(name, starts, paint, rough, across=64):
+    """Single hairs that stand on their own, such as those of a tuft: each a row of [spot, way, length, thickness, bend]. They bend toward `bend` as they grow. `paint(u, v)` gives the color: `u` is another number for each hair, and `v` runs from its root to its tip, both from 0 to 1."""
+    spots, ways, long, thick, bends = (np.array(w, np.float32) for w in zip(*starts))
+    N, rings = len(spots), np.array((0, 0.4, 0.75, 1), np.float32)
+    side = np.cross(ways, bends + (0.013, 0.007, 0.011))
+    side /= np.linalg.norm(side, axis=1, keepdims=True)
+    other = np.cross(ways, side)
+    co = np.empty((N, 10, 3), np.float32)
+    for k, t in enumerate(rings):
+        mid = spots + (ways * t + bends * 0.35 * t * t) * long[:, None]
+        for j in range(3 if k < 3 else 1):
+            a = 2 * np.pi * j / 3
+            co[:, 3 * k + j] = mid + (side * np.cos(a) + other * np.sin(a)) * (thick * (1 - 0.45 * t))[:, None] * (k < 3)
+    one = [(3 * k + j, 3 * k + (j + 1) % 3, 3 * k + 3 + (j + 1) % 3, 3 * k + 3 + j) for k in range(2) for j in range(3)]
+    faces = [tuple(10 * i + q for q in f) for i in range(N) for f in (*one, (6, 7, 9), (7, 8, 9), (8, 6, 9))]
+    me = bpy.data.meshes.new(name)
+    me.from_pydata(co.reshape(-1, 3), [], faces)
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(ob)
+    v = numbers(me.loops, "vertex_index", 1, np.int32).reshape(-1)
+    tone = np.random.default_rng(N).random(N).astype(np.float32)
+    along = np.repeat(rings, 3)[:10]
+    me.uv_layers.new(name="UVMap").data.foreach_set("uv", np.stack([0.02 + 0.96 * tone[v // 10], 0.02 + 0.96 * along[v % 10]], 1).ravel())
+    me.shade_smooth()
+    m, body = material(name, rough)
+    gy, gx = np.mgrid[0:across, 0:across]
+    node = m.node_tree.nodes.new("ShaderNodeTexImage")
+    node.image = picture(f"{name}-color", across, (gy.ravel(), gx.ravel()), paint((gx.ravel() + 0.5) / across, (gy.ravel() + 0.5) / across))
+    m.node_tree.links.new(node.outputs[0], body.inputs["Base Color"])
+    dress(ob, m)
+    return ob
+
+
 def ball(name, at, look, size, paint, across=256):
     """An eye. `look` is its rotation: the first column points out of it. `paint(u, v)` gives its color, seen from the front, from -1 to 1."""
     bpy.ops.mesh.primitive_uv_sphere_add(radius=size, segments=32, ring_count=20)
@@ -194,6 +244,12 @@ def ball(name, at, look, size, paint, across=256):
     m.node_tree.links.new(node.outputs[0], body.inputs["Base Color"])
     dress(ob, m)
     return ob
+
+
+def moved(parts, by):
+    """Puts finished parts somewhere else, such as onto a stump."""
+    for ob in parts:
+        ob.data.transform(Matrix.Translation(by))
 
 
 def save(file, parts, turn=0.0, many=()):

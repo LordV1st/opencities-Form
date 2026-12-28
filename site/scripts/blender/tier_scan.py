@@ -26,6 +26,13 @@ def scanned(file, move):
     ob.data.transform(world)
     ob.matrix_world = Matrix()
     place(ob, move(numbers(ob.data.vertices, "co", 3)))
+    for m in ob.data.materials:
+        # Some scans glow by themselves instead of showing light, and then nothing could be read from them.
+        t = m.node_tree
+        if not any(n.type.startswith("BSDF_P") for n in t.nodes):
+            body, seen = t.nodes.new("ShaderNodeBsdfPrincipled"), next(n for n in t.nodes if n.type == "TEX_IMAGE")
+            t.links.new(seen.outputs[0], body.inputs["Base Color"])
+            t.links.new(body.outputs[0], next(n for n in t.nodes if n.type == "OUTPUT_MATERIAL").inputs[0])
     # The pieces of the file meet at corners that lie on top of each other.
     only([ob], ob)
     bpy.ops.object.mode_set(mode="EDIT")
@@ -103,9 +110,9 @@ def hues(ob, size=2048):
     return out
 
 
-def reskinned(high, budget, size, name, paint, rough, reach=0.003, fine=None):
-    """A light copy of a scan. Its colors and fine shapes come from the scan, and `paint(p, n, color)` gives them back with the changes, together with the length and the way of the hair at every spot."""
-    low = light(high, budget, fine)
+def reskinned(high, budget, size, name, paint, rough, reach=0.003, fine=None, grit=0.0004):
+    """A light copy of a scan. Its colors and fine shapes come from the scan, and `paint(p, n, color)` gives them back with the changes, and with hair also its length and way at every spot."""
+    low = light(high, budget, fine, grit)
     low.name = name
     unwrap(low, 0.005)
     mat, body = material(name, rough)
@@ -121,16 +128,20 @@ def reskinned(high, budget, size, name, paint, rough, reach=0.003, fine=None):
     t.links.new(bake(low, high, size, "NORMAL", 4, reach).outputs[0], turn.inputs["Color"])
     t.links.new(turn.outputs[0], body.inputs["Normal"])
     p, n, at = paper(low, size)
-    color, _, _ = paint(p, n, raw.reshape(size, size, 4)[at][:, :3])
+    said = paint(p, n, raw.reshape(size, size, 4)[at][:, :3])
+    furry = isinstance(said, tuple)
+    color = said[0] if furry else said
     node = t.nodes.new("ShaderNodeTexImage")
     node.image = picture(f"{name}-color", size, at, color)
     t.links.new(node.outputs[0], body.inputs["Base Color"])
+    low.hide_render = True
+    if not furry:
+        return low
     co, no = numbers(low.data.vertices, "co", 3), numbers(low.data.vertices, "normal", 3)
     _, long, way = paint(co, no, np.zeros_like(co))
     most = float(long.max())
     low.name = f"fell-{round(most * 1000)}"
     low.data.attributes.new("_FUR", "FLOAT_COLOR", "POINT").data.foreach_set("color", np.c_[combed(way, no), long / most].astype(np.float32).ravel())
-    low.hide_render = True
     return low
 
 

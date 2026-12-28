@@ -28,6 +28,16 @@ class Flesh(Clay):
         far, lo, hi = shape
         return super().add((far, lo - 1.5 * k, hi + 1.5 * k), k, away)
 
+    def bowl(self, outer, inner, edge, join):
+        """Adds a hollow shape such as an ear, `outer` without `inner`. It is made on its own, so that hollowing it out leaves the head alone. `edge` rounds its rim, and `join` its foot."""
+        cut, at = self.part(outer[1], outer[2], 0.4 * edge + join)
+        a, b = outer[0](*at), inner[0](*at)
+        h = np.clip(0.5 - 0.5 * (a + b) / edge, 0, 1)
+        shell = a + (-b - a) * h + edge * h * (1 - h)
+        old = self.f[cut]
+        h = np.clip(0.5 + 0.5 * (old - shell) / join, 0, 1)
+        self.f[cut] = old + (shell - old) * h - join * h * (1 - h)
+
 
 class Frame:
     """An axis from `a` to `b` through a part of the body. A spot has three numbers in it: how far along, in meters, how far to the left, and how far up from the axis."""
@@ -111,6 +121,23 @@ def leaning(points, by, top, side=0.0):
 
 
 # ---- Coat: colors, and hair along the body ----
+
+def follow(p, rows, n=10):
+    """Where spots lie along a neck or a tail, given as rows of [x, y, z, radius]: from 0 at its foot to 1 at its end, the way it runs there, and how far they are from its middle, as a direction."""
+    q = np.array([w for w, _ in path([r[:3] for r in rows], [r[3] for r in rows], n)], np.float32)
+    i = np.linalg.norm(p[:, None] - q[None], axis=2).argmin(1)
+    run = units(np.gradient(q, axis=0))
+    step = np.linalg.norm(np.diff(q, axis=0), axis=1).mean()
+    # Between two of its spots, everything changes smoothly.
+    t = np.clip(i + np.clip(((p - q[i]) * run[i]).sum(1) / step, -0.5, 0.5), 0, len(q) - 1)
+    at, way = (np.stack([np.interp(t, np.arange(len(q)), w[:, k]) for k in range(3)], 1).astype(np.float32) for w in (q, run))
+    return (t / (len(q) - 1)).astype(np.float32), units(way), p - at
+
+
+def units(v):
+    """Many directions, each 1 long."""
+    return v / np.maximum(np.linalg.norm(v, axis=1, keepdims=True), 1e-6)
+
 
 def tones(color):
     """#rrggbb as light, in three numbers."""
