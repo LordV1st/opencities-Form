@@ -30,6 +30,9 @@
   <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18.500a4 4 0 0 1-.4-8 5.500 5.500 0 0 1 10.600 1.200A3.500 3.500 0 0 1 17 18.500z"/></symbol>
   <symbol id="i-fair" viewBox="0 0 24 24"><path d="M9 19.500a3.400 3.400 0 0 1-.3-6.800 4.700 4.700 0 0 1 9 1A3 3 0 0 1 17.500 19.500z"/><path d="M5.200 11.800a4 4 0 1 1 6.900-3.900M8.500 1.800v1.600M2.400 4.300l1.200 1.100M1.600 10.400h1.700M14.600 4.300l-1.200 1.100"/></symbol>
   <symbol id="i-rain" viewBox="0 0 24 24"><path d="M7 14.500a4 4 0 0 1-.4-8 5.500 5.500 0 0 1 10.600 1.200A3.500 3.500 0 0 1 17 14.500zM8.500 18l-1 2.800M12.500 18l-1 2.800M16.500 18l-1 2.800"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.500 5.500v13M15.500 5.500v13" stroke-width="3"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.500l10.500 6.500L8 18.500z"/></symbol>
+  <symbol id="i-flood" viewBox="0 0 24 24"><path d="M12 2.500c2.400 3 3.700 5 3.700 6.800a3.700 3.700 0 0 1-7.400 0C8.300 7.500 9.600 5.500 12 2.500zM2.500 17c1.600-1.600 3.200-1.600 4.800 0s3.200 1.600 4.700 0 3.200-1.600 4.800 0 3.200 1.600 4.700 0M2.500 21c1.600-1.600 3.200-1.600 4.800 0s3.200 1.600 4.700 0 3.200-1.600 4.800 0 3.200 1.600 4.700 0"/></symbol>
   <symbol id="i-snow" viewBox="0 0 24 24"><path d="M7 14.500a4 4 0 0 1-.4-8 5.500 5.500 0 0 1 10.600 1.200A3.500 3.500 0 0 1 17 14.500z"/><path d="M8 18.300v.01M12 18.300v.01M16 18.300v.01M10 21.500v.01M14 21.500v.01" stroke-width="2.800"/></symbol>
   <symbol id="i-fog" viewBox="0 0 24 24"><path d="M5 8h14M3.500 12h13M7 16h13.500M5 20h10"/></symbol>
   <symbol id="i-here" viewBox="0 0 24 24"><path d="M20.5 3.5L3.500 10.600l7.200 2.700 2.700 7.200z"/></symbol>
@@ -121,7 +124,7 @@
   <div id="page"></div>
 </section>
 
-<footer id="credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap-Mitwirkende</a> · Geobasis NRW<span class="less"> u. a.</span><span class="more"> · LANUK NRW · LWK NRW · Wald und Holz NRW · Straßen.NRW · BNetzA · DELFI e. V.<!--nur wetter--> · DWD<!--/nur--> · Zensus 2022 · Stadt Oelde · MobiData BW<!--nur a2--> · Autobahn GmbH<!--/nur--> · <a href="https://opencities.dev" target="_blank" rel="noopener">OpenCities</a></span> · <a href="./quellen">Alle Quellen</a> · <a href="./impressum">Impressum</a> · <a href="./datenschutz">Datenschutz</a></footer>
+<footer id="credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap-Mitwirkende</a> · Geobasis NRW<span class="less"> u. a.</span><span class="more"> · LANUK NRW · LWK NRW · Wald und Holz NRW · Straßen.NRW · BNetzA · BKG · DELFI e. V. · DWD · Zensus 2022 · Stadt Oelde · MobiData BW<!--nur a2--> · Autobahn GmbH<!--/nur--> · <a href="https://opencities.dev" target="_blank" rel="noopener">OpenCities</a></span> · <a href="./quellen">Alle Quellen</a> · <a href="./impressum">Impressum</a> · <a href="./datenschutz">Datenschutz</a></footer>
 
 <dialog id="help" aria-labelledby="help-h">
   <div class="sheet">
@@ -179,6 +182,12 @@
 <template id="about-charge">
   <p>Standort, Leistung, Stecker und Beginn stehen im Ladesäulenregister der Bundesnetzagentur, hier mit Stand vom {{LADESTAND}}. Gezeigt sind die Stationen von Firmen, Stadt und Stadtwerken, nicht die von Privatleuten. Grün mit Blitz heißt, dass etwas frei ist, Rot mit Balken, dass alles belegt ist. Grau heißt außer Betrieb oder ohne aktuelle Meldung.</p>
   <p>Der Live-Status kommt über MobiData BW von den Betreibern und erneuert sich etwa jede Minute, solange er zu sehen ist. Viele Säulen melden sich nur, wenn sich etwas ändert, deshalb steht dabei, von wann die Meldung ist. Einzelne Säulen melden gar nichts. Verlassen sollte man sich darauf nicht, denn eine Säule kann inzwischen belegt oder zugeparkt sein. Preise nennt die Karte nicht. An einigen Stellen ist der genaue Platz geschätzt. Die Säulen sind nach ihren Modellen nachgezeichnet. Wo das Modell nur vermutet oder unbekannt ist, steht es auf der Infokarte.</p>
+</template>
+<template id="about-regen">
+  <p>Die Wassertiefen stammen aus der Hinweiskarte Starkregengefahren von Bund und Ländern. Ein Computermodell hat dafür Regen auf das Gelände fallen lassen: eine Stunde lang, dazu eine Stunde, in der das Wasser weiterfließt. Gezeigt ist der höchste Stand an jeder Stelle. Kanalisation und Versickern sind nicht mitgerechnet, und nur größere Durchlässe unter Straßen. Das Gelände ist einige Jahre alt, neue Häuser und Dämme können fehlen. Flüsse, die über die Ufer treten, sind nicht gemeint.</p>
+  <p>Die Karte gibt eine erste Orientierung. Sie sagt nichts über einzelne Häuser, und trocken gezeigte Stellen sind nicht sicher trocken. Liegen genauere Karten vor, gelten diese. Es gilt der <a href="https://sgx.geodatenzentrum.de/web_public/gdz/dokumentation/deu/starkregengefahrenhinweiskarte_haftungsausschluss.pdf" target="_blank" rel="noopener">Haftungsausschluss</a> des Bundesamts für Kartographie und Geodäsie. Bei Unwetter helfen die <a href="https://www.dwd.de/DE/wetter/warnungen/warnWetter_node.html" target="_blank" rel="noopener">Warnungen des Wetterdienstes</a>.</p>
+  <p>Für die 3D-Karte ist das Wasser auf Quadrate von zwei Metern vereinfacht und auf das Gelände gelegt. Wie hoch seine Fläche steht, ist aus den Stufen der Karte geschätzt. Zwischen zwei Stufen des Reglers steigt es nur zur Anschauung.</p>
+  <p>Der Regen vom 10. August 2015 ist mit dem Radar des Deutschen Wetterdienstes geschätzt, alle fünf Minuten und je Quadratkilometer. Am meisten fiel etwa vier Kilometer nördlich der Innenstadt, in Richtung Lette. Den Vergleichswert für einen Jahrhundertregen liefern die Tabellen KOSTRA des Wetterdienstes. Er gilt für vier Stunden, der auf dem Regler für eine Stunde. Mehr steht unter <a href="./quellen">Quellen</a>.</p>
 </template>
 <template id="about-zeit">
   <p>Die Karte um 1840 ist die Preußische Uraufnahme (1836 bis 1850), die um 1900 die Preußische Neuaufnahme (1891 bis 1912). Beide sind im Maßstab 1 : 25.000 gezeichnet und nachträglich auf die heutige Karte gelegt. Straßen und Höfe können deshalb um einige Meter versetzt sein, und an den Rändern der alten Blätter wechseln die Farben.</p>

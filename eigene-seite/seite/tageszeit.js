@@ -7,8 +7,8 @@ const { center: CENTER } = KARTE;
 const LIGHTS = ["Tag", "Abend", "Nacht"];
 /** With each new sun the map draws all shadows and the sky again. Someone who pulls the slider gets one this often, in milliseconds. */
 const PAUSE = 150;
-let city = null, /** The moment that counts as right now. It stands still while someone holds the map still. */ now = Date.now(), /** Minutes since midnight, or null for right now. */ minutes = null, /** Whether someone chose the time, and not a theme. */ chosen = false, tell = () => {}, today = null, /** Whether the map just got a sun, and whether another one waits. */ resting = false, waits = false;
-const sun = () => sunAt(CENTER, minutes === null ? now : momentOf(minutes, now));
+let city = null, /** The moment that counts as right now. It stands still while someone holds the map still. */ now = Date.now(), /** Minutes since midnight, or null for right now. */ minutes = null, /** Whether someone chose the time, and not a theme. */ chosen = false, tell = () => {}, today = null, /** Another day whose light a theme shows for a while. */ lent = null, /** Whether the map just got a sun, and whether another one waits. */ resting = false, waits = false;
+const sun = () => sunAt(CENTER, lent?.when ?? (minutes === null ? now : momentOf(minutes, now)));
 const shine = () => {
   waits = resting;
   if (resting) return;
@@ -22,8 +22,8 @@ export const daytime = {
   /** The map is there. `onChange` hears when the time changes. */
   mount(map, onChange) { city = map; tell = onChange; tell(); },
   /** The time on the map, in minutes since midnight, and whether that is the time right now. */
-  get minutes() { return minutes ?? minutesAt(now); },
-  get live() { return minutes === null; },
+  get minutes() { return lent ? minutesAt(lent.when) : minutes ?? minutesAt(now); },
+  get live() { return minutes === null && !lent; },
   /** Where the sun stands then, the word for its light, and the one that the button switches to next. */
   get sun() { return sun(); },
   get word() { return wordOf(sun()); },
@@ -31,10 +31,12 @@ export const daytime = {
   /** When the sun rises and sets today, and a time for each light. */
   get day() { const from = momentOf(0, now); if (today?.from !== from) today = { from, ...dayOver(CENTER, from) }; return today; },
   /** Someone wants to see this time, or null for right now. */
-  choose(to) { if (!city) return; chosen = true; now = Date.now(); go(to); },
+  choose(to) { if (!city) return; lent?.taken(); chosen = true; now = Date.now(); go(to); },
   turn() { this.choose(this.day[this.next]); },
   /** A theme brings the day along, unless someone chose the time. */
   brighten() { if (!chosen && this.word !== "Tag") go(this.day.Tag); },
+  /** Shows the light of another day until it is called with null. `when` is the moment, and `taken` hears that someone chose a time instead. */
+  lend(day) { lent = day; if (city) { shine(); tell(); } },
   /** The clock went on. */
-  tick() { now = Date.now(); if (city && minutes === null) go(null); },
+  tick() { now = Date.now(); if (city && minutes === null && !lent) go(null); },
 };

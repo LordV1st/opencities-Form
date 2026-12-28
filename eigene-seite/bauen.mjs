@@ -151,6 +151,8 @@ const USED = {
   "Historische Karten": ["Geobasis NRW, Preußische Uraufnahme und Neuaufnahme", "Karten um 1840 und um 1900 in der Zeitreise, zugeschnitten und verkleinert"],
   "Historische Luftbilder 1962": ["Geobasis NRW, Hansa Luftbild AG (Urheber), Landesarchiv NRW (Eigentümer), Bestand RW 0230", "Luftbild von 1962 in der Zeitreise, zugeschnitten, verkleinert und an den Lücken eingefärbt"],
   "Historische Luftbilder ab 1978": ["Geobasis NRW, Historische Digitale Orthophotos", "Luftbilder von 1978 bis 2024 in der Zeitreise, zugeschnitten, verkleinert und an den Lücken aus dem nächsten Jahrgang ergänzt"],
+  "Starkregengefahren": ["© BKG (2026) dl-de/by-2-0, Hinweiskarte Starkregengefahren", "Wassertiefen bei Starkregen, auf zwei Meter vereinfacht und auf das Gelände der Karte gelegt. Hinter dem Link stehen die Datenquellen des Bundesamts für Kartographie und Geodäsie"],
+  "RADKLIM": ["Deutscher Wetterdienst, RADKLIM 2017.002 und KOSTRA-DWD-2020", "Regen vom 10. August 2015 alle fünf Minuten für zwei Quadratkilometer, und wie viel Regen in vier Stunden rechnerisch einmal in hundert Jahren fällt. Eigene Auswahl und Summen"],
   "Orthophotos": ["Geobasis NRW, Digitale Orthophotos, Flug im März 2026", "Luftbild am Boden, zugeschnitten und nachbearbeitet, und Linien auf Straßen und Parkplätzen. Daraus ist auch abgelesen, wo Solarmodule liegen, wie hoch viele Laternen sind und wo Autos parken"],
   "Copernicus Sentinel": ["Enthält veränderte Copernicus-Sentinel-Daten 2026", "Satellitenbild vom Umland außerhalb der Karte, Aufnahme vom 9. März 2026"],
   "ALKIS": ["Geobasis NRW, Liegenschaftskataster (ALKIS)", "Wege im Luftbild und Ränder der Straßen"],

@@ -1,6 +1,6 @@
 import { fog, photo, sunlight } from "./shaders.ts";
 
-const noise = /* glsl */ `
+export const noise = /* glsl */ `
   float dots2(vec2 p) { p = fract(p * vec2(0.1031, 0.1137)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
   float soft2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(dots2(i), dots2(i + vec2(1.0, 0.0)), f.x), mix(dots2(i + vec2(0.0, 1.0)), dots2(i + vec2(1.0, 1.0)), f.x), f.y); }
 `;
@@ -34,7 +34,7 @@ export const surfaceVertex = /* glsl */ `
 `;
 
 /** The sky in a direction, the same as the one overhead but without its stars. */
-const heaven = /* glsl */ `
+export const heaven = /* glsl */ `
   uniform vec3 uSky; uniform vec3 uMid; uniform float uStorm; uniform float uSway; uniform float uTime;
   vec3 heaven(vec3 d) {
     vec3 c = mix(uHorizon, mix(uMid, uHorizon * 0.88, uStorm), smoothstep(-0.01, 0.12, d.y));
