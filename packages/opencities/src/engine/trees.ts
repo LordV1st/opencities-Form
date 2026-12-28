@@ -5,7 +5,9 @@ import { BEECH, CONE, HARDWOOD, LARCH, OAK, OVAL, PINE, POPLAR, RED, ROUND, SOFT
 
 type Uniforms = Record<string, THREE.IUniform>;
 /** Trees of one square, sorted into smaller squares so the ones near a person are found quickly. */
-type Stand = { family: number; spots: Float32Array; under: Float32Array; /** Where each smaller square starts in the list. */ starts: Uint32Array; west: number; north: number; middle: THREE.Vector3; cards: THREE.Mesh; shadow: THREE.Mesh };
+type Stand = { family: number; spots: Float32Array; under: Float32Array; /** Where each smaller square starts in the list. */ starts: Uint32Array; west: number; north: number; middle: THREE.Vector3; cards: THREE.Mesh; shadow: THREE.Mesh; /** The trees where the ground opens, with the height of their feet. */ sinks?: [k: number, foot: number][] };
+/** Where the ground opens, how far that reaches to each side, and how far the trees there have sunk into it, from 0 to 1. */
+export type Gap = { x: number; z: number; half: number; by: number };
 /** `numbers` holds five for each tree: east, south, how tall it is, a number that varies it, and its shape in tree-shapes.mjs. */
 export type Planted = { numbers: number[]; cx: number; cz: number };
 
@@ -150,6 +152,16 @@ export async function treeKit({ scene, light, uniforms, defines, grown, conifers
   };
   const everywhere = await add(conifers ? "conifers" : "broadleaf", grown);
 
+  let gap: Gap | null = null;
+  /** A place opens the ground at one spot only, so its trees are looked up once. */
+  const sinkIn = (s: Stand, { x, z, half, by }: Gap) => {
+    const reach = half + 20, wide = 2 * (s.middle.x - s.west), long = 2 * (s.middle.z - s.north);
+    if (x < s.west - reach || z < s.north - reach || x > s.west + wide + reach || z > s.north + long + reach) return;
+    s.sinks ??= Array.from({ length: s.under.length / 4 }, (_, k): [number, number] => [k, s.under[k * 4]]).filter(([k]) => Math.max(Math.abs(s.spots[k * 4] - x), Math.abs(s.spots[k * 4 + 1] - z)) < half + s.spots[k * 4 + 2] * 0.35);
+    for (const [k, foot] of s.sinks) s.under[k * 4] = foot - by * (s.spots[k * 4 + 2] + 2);
+    s.cards.geometry.getAttribute("aGround").needsUpdate = true;
+  };
+
   const plant = ({ numbers, cx, cz }: Planted, cell: number, radius: number, middle: number, feet: (x: number, z: number, tall: number) => [number, number, number]) => {
     const count = numbers.length / 5, west = cx - cell / 2, north = cz - cell / 2, step = cell / FINE, inOf = (v: number, from: number) => Math.min(FINE - 1, Math.max(0, Math.floor((v - from) / step)));
     const where = Uint16Array.from({ length: count }, (_, i) => inOf(numbers[i * 5 + 1], north) * FINE + inOf(numbers[i * 5], west)), kinds = Array.from({ length: count }, (_, i) => kindOf(numbers[i * 5 + 4], numbers[i * 5 + 2], numbers[i * 5 + 3], conifers));
@@ -176,6 +188,7 @@ export async function treeKit({ scene, light, uniforms, defines, grown, conifers
       if (year) dated(shadow.material);
       const stand: Stand = { family, spots, under, starts, west, north, middle: new THREE.Vector3(cx, middle, cz), cards, shadow };
       stands.add(stand);
+      if (gap) sinkIn(stand, gap);
       return () => { stands.delete(stand); scene.remove(cards, shadow); g.dispose(); for (const m of [shadow.material].flat()) m.dispose(); };
     });
     last.set(NaN, NaN, NaN);
@@ -255,6 +268,8 @@ export async function treeKit({ scene, light, uniforms, defines, grown, conifers
       families.forEach(turn);
       if (other) { for (const { cardPaint, closePaint } of families) dated([cardPaint, closePaint]); for (const { shadow } of stands) dated(shadow.material); }
     },
+    /** Lets the trees sink where the ground opens, or come back with `by` at 0. */
+    sink(next: Gap) { gap = next; for (const s of stands) sinkIn(s, next); last.set(NaN, NaN, NaN); },
     /** Whether a tree waits for the pictures of the woods. */
     inWoods: (shape: number, tall: number, variation: number) => kindOf(shape, tall, variation, conifers)[0] === 1,
     /** The shapes that have pictures. */

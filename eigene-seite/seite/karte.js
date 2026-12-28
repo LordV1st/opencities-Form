@@ -88,6 +88,8 @@ const frame = () => {
   const high = ($("over").getBoundingClientRect().bottom - top) / h, low = 1 - ($("sheet").offsetHeight + 8) / h;
   return { ...sees, free: low - high, down: (0.6 - (high + low) / 2) * 2 * Math.tan((fov * Math.PI) / 360) };
 };
+/** Where the middle of what nothing covers is, from the top of the map, as a share of its height. */
+const middle = () => { if (wide.matches) return 0.5; const { height: h, top } = $("city").getBoundingClientRect(); return (($("over").getBoundingClientRect().bottom - top) / h + 1 - ($("sheet").offsetHeight + 8) / h) / 2; };
 /** From so high that all of the city is in sight, nobody looks at one spot, so it is the middle of the town. */
 const inTown = (goal) => (goal.distance > 15_000 ? { ...goal, at: CENTER } : goal);
 /** Where people look. After the view rose for a theme that is still where they looked before, so that it doesn't wander off when they go straight on to the next one. Once the view has moved on from where it landed, such as to a house opened with the keyboard, that counts. */
@@ -150,8 +152,8 @@ const visitIn = async (theme, id) => { showTheme(theme, true); await laying; if 
 /** Lets a theme show the light and the weather of another day, or gives them back with null. */
 const sky = (day) => { daytime.lend(day); weather.blow(); };
 /** The page of a theme. It says the same things in the same order for every theme: what it is, choices, what the colors mean, and where the data comes from. */
-const panelOf = (theme) => ({ id: theme.id, tab: "themen", title: theme.name, theme, low: true, body: () => {
-  const { slider: steps, gauge: glasses, text, pick, choices, swatches, legend = [], items: told = [], buttons: own = [], note } = theme.panel(city, { refresh: (how) => { sheet.fresh(theme.id, how); if (theme.now) showChips(); }, next: (wanted) => nextOf(theme, wanted), visit: (id) => visitIn(theme, id), look: () => overlook(theme, looksAt()), sky, pour }), about = $(`about-${theme.id}`);
+const panelOf = (theme) => ({ id: theme.id, tab: "themen", title: theme.name, theme, low: true, roomy: theme.roomy, body: () => {
+  const { slider: steps, gauge: glasses, text, pick, choices, swatches, legend = [], items: told = [], buttons: own = [], note } = theme.panel(city, { refresh: (how) => { sheet.fresh(theme.id, how); if (theme.now) showChips(); }, next: (wanted) => nextOf(theme, wanted), visit: (id) => visitIn(theme, id), look: () => overlook(theme, looksAt()), sky, pour, middle, land }), about = $(`about-${theme.id}`);
   const more = [...(theme.next ? [{ name: theme.more, press: () => nextOf(theme) }] : []), ...own], list = make("ul", "", { className: "legend" });
   for (const { color, mark: sign, name, value, press, pressed } of legend) {
     const li = make("li"), row = press ? make("button", "", { onclick: press }) : li, dot = sign ?? make("i");
@@ -164,7 +166,8 @@ const panelOf = (theme) => ({ id: theme.id, tab: "themen", title: theme.name, th
   const times = make("div", "", { className: "swatches" }), picks = make("div", "", { className: "picks" }), chosen = choices ? [buttons(choices)] : [];
   if (pick) picks.append(picker(pick), ...chosen);
   for (const { color, name, title, press, pressed } of swatches ?? []) { const b = make(press ? "button" : "span", name, { onclick: press, title }), dot = make("i"); dot.style.background = color; b.prepend(dot); if (press) b.setAttribute("aria-pressed", pressed); times.append(b); }
-  return [...(steps ? slider(steps) : []), ...(glasses ? [gauge(glasses)] : []), ...(text ? [make("p", text)] : []), ...(pick ? [picks] : chosen), ...(swatches ? [times] : []), ...(more.length ? [buttons(more)] : []), ...(legend.length ? [list] : []), ...(told.length ? [items(told)] : []), ...(note ? [small(note)] : []), ...(about ? [details(about)] : [])];
+  const pulls = steps ? slider(steps) : [], says = [...(glasses ? [gauge(glasses)] : []), ...(text ? [make("p", text)] : [])];
+  return [...(steps?.below ? [...says, ...pulls] : [...pulls, ...says]), ...(pick ? [picks] : chosen), ...(swatches ? [times] : []), ...(more.length ? [buttons(more)] : []), ...(legend.length ? [list] : []), ...(told.length ? [items(told)] : []), ...(note ? [small(note)] : []), ...(about ? [details(about)] : [])];
 } });
 /** What a theme finds out about the last tap, or null where it knows right away. */
 let answer = null;
@@ -255,6 +258,8 @@ const raised = (pose) => {
   const back = down * Math.sin(rise) + Math.min(distance * 0.6, (low - lift + down * Math.cos(rise)) / Math.tan(rise));
   return { ...pose, at: [lat - (Math.cos(way) * back) / 111320, lon - (Math.sin(way) * back) / WIDE], lift: low };
 };
+/** Ends a flight where it was going to, before something else takes the view along. */
+const land = () => { if (bound?.turn === flight) city.setCamera(bound.pose); flight++; };
 const glide = (asked, done) => {
   letGo();
   // Whoever shares a view had the camera there by hand. A view of the page itself stays higher over the houses.
@@ -562,8 +567,7 @@ const setOut = async (spot) => {
   if ($("go").disabled) return;
   stopHere();
   // Whoever is still on the way to a sight starts there, not halfway.
-  if (bound?.turn === flight) city.setCamera(bound.pose);
-  flight++;
+  land();
   // None of them works while the street loads, or the map would pull away someone who is about to walk.
   $("go").disabled = $("here").disabled = $("photos").disabled = true;
   hint(); clear(); if (!wide.matches) sheet.close();
@@ -692,7 +696,7 @@ else {
   const first = linked();
   mountCity("#city", {
     place: PLACE, base: "places", closest: NEAR, label: "3D-Karte von Oelde. Pfeiltasten verschieben, mit Umschalt drehen und neigen, Plus und Minus zoomen. Die Eingabetaste öffnet, was in der Mitte liegt.",
-    ownCredit: true, busNote: "Beispielfahrplan, keine Echtzeit", busClose: "Schließen", camera: first?.pose, onPick: picked, onStreet, onStop, stopsWithLines: true, time: daytime.sun, ...hears, onError: failed,
+    ownCredit: true, busNote: "Beispielfahrplan, keine Echtzeit", busClose: "Schließen", camera: first?.pose, onPick: picked, onStreet, onStop, stopsWithLines: true, time: daytime.sun, ...hears, onShaft: (ride) => active?.moved?.(ride), onError: failed,
     onBuses: () => arrived("buses"), onLayer: arrived,
     onReady: (view) => {
       city = window.oelde = view;

@@ -365,6 +365,24 @@
       "used": "How deep water would stand after heavy rain, simplified and laid on the ground of this map"
     },
     {
+      "name": "© Geowissenschaftliche Daten: Bohrungen NRW @ Geologischer Dienst NRW, 2026",
+      "license": "Datenlizenz Deutschland Namensnennung 2.0",
+      "url": "https://www.bohrungen.nrw.de/?bnum=44356",
+      "used": "The layers of the public borehole 44356 of 1938, for the lift into the ground"
+    },
+    {
+      "name": "ISGK50 @Geologischer Dienst NRW, 28.12.2026",
+      "license": "Datenlizenz Deutschland Namensnennung 2.0",
+      "url": "https://www.wms.nrw.de/gd/gk50?service=WMS&version=1.3.0&Request=GetCapabilities",
+      "used": "Name and age of the uppermost chalk at the borehole"
+    },
+    {
+      "name": "Auszug aus dem Fachinformationssystem Geothermie von Nordrhein-Westfalen; – Hrsg.: Geologischer Dienst NRW; Krefeld, 28.12.2026",
+      "license": "Datenlizenz Deutschland Namensnennung 2.0",
+      "url": "https://www.geothermie.nrw.de/",
+      "used": "Temperatures below the ground at the borehole, from a model"
+    },
+    {
       "name": "Deutscher Wetterdienst, RADKLIM 2017.002 and KOSTRA-DWD-2020",
       "license": "CC-BY-4.0",
       "url": "https://opendata.dwd.de/climate_environment/CDC/grids_germany/5_minutes/radolan/reproc/2017_002/",

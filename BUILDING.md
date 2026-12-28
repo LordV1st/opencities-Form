@@ -510,6 +510,17 @@ What we learned:
 - **The water has no shape of its own.** It is drawn as one more coat over the patches of the ground, lifted in the shader. When someone comes closer and the ground gets finer, so does the water.
 - Cars, buses and trains don't heed the water.
 
+## A lift into the ground
+
+`city.shaft({ on: true })` opens the ground over the deepest public borehole of a place, `depth` sends a cabin down into it, and `ride` takes it from stop to stop. It needs a `bore.json`, so far only in Oelde, which `node site/scripts/art/oelde-bore.mjs` makes from the record at the geological survey. What the page tells about each layer is in `eigene-seite/seite/tiefe.js`.
+
+- **Only one borehole, and only a public one.** Most of them belong to a private plot. Never show those, and never lead people to the spot of the public one, because it is on somebody's land too.
+- **Everything that isn't in the record says so.** The layers, their depth and their rock are real. The shaft, the finds and how much the strata lean between two measurements are not. Temperatures come from a model, and nothing there may sound like advice for a plot.
+- **The hole doesn't cut the map.** A box around it marks its pixels in the stencil, also where the camera is inside the box, then they are wiped, and the shaft is drawn into them. So it works on any ground, with water, fields and streets on it. Only trees stand higher than the box, so they sink into the ground first (`sink` in `trees.ts`).
+- **Once the camera is below the rim, nothing of the city is drawn.** That makes the ride fast, on phones too.
+- **A new find** needs its line in `oelde-bore.mjs`, its name in `FINDS` in `engine/shaft-shapes.ts` and a relief in `engine/shaft-finds.ts`. A new stop needs only a line in `tiefe.js`.
+- **The rock is one scan for each kind,** in shades of gray that the color of the layer tints. `node site/scripts/art/rocks.mjs` packs them. They load with the shaft, and nobody else pays for them.
+
 ## Lamps, benches, signs and parking lots
 
 `npm run things -- places/de/oelde --extract map.osm.pbf` writes `street-things.json` and `parking.json`. `places/de/oelde` is the example: 1,710 lamps, 145 benches, 340 signs and 280 lots, with 554 painted lines in 75 rows. Only Germany so far, because the command draws German road signs. The viewer loads the files after the city, and `engine/street-things.ts` draws only what is within 260 meters of the spot people look at, and lamps within 520.
