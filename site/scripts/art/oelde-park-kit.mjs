@@ -162,14 +162,11 @@ export async function putOnMap(id, o, pictures) {
   const pictured = (k) => k >= 10 && k !== ROOM, used = [...new Set(full.s.picture.filter((_, t) => pictured(full.s.kind[t])))], sheet = await sheetOfRepeats(await Promise.all(used.map((n) => pictures[n]())));
   // On a phone, a picture on more triangles than this turns into a plain color, and then a tuft of grass would be a solid board.
   if (!o.phone) for (const n of used) if (pictures[n].cutout && full.s.picture.filter((q, t) => q === n && full.s.kind[t] >= 10).length > 2400) throw new Error(`Picture ${n} of ${id} is on too many triangles for a phone.`);
-  const own = (s) => ({ ...s, picture: s.picture.map((n, t) => (s.kind[t] === ROOM ? n : max(0, used.indexOf(n)))) }), near = await packNear(own(full.s), { ...sheet, fine: o.fine });
+  const own = (s) => ({ ...s, picture: s.picture.map((n, t) => (s.kind[t] === ROOM ? n : max(0, used.indexOf(n)))) }), near = await packNear(own(full.s), { ...sheet, fine: o.fine, room: o.room });
   if (o.phone) {
-    const phone = model(o.spot), { data, info: { width, height, channels } } = await sharp(sheet.sheet).resize(1024).raw().toBuffer({ resolveWithObject: true });
-    // Relief in 32 steps looks the same as in 256, and takes half the room.
-    for (let i = 3; i < data.length; i += 4) data[i] = min(255, round(data[i] / 8) * 8);
-    const light = await sharp(data, { raw: { width, height, channels } }).png().toBuffer();
+    const phone = model(o.spot);
     o.draw(phone, false, true);
-    const { full: small, faces: smallFaces } = await packNear(own(phone.s), { ...sheet, sheet: light });
+    const { full: small, faces: smallFaces } = await packNear(own(phone.s), { ...sheet, sheet: await sharp(sheet.sheet).resize(1024).png().toBuffer() });
     if (small.length > 580 * 1024 || smallFaces > 45000) throw new Error(`${id} is too large for a phone: ${smallFaces} triangles, ${round(small.length / 1024)} KB.`);
     Object.assign(near, { small, smallFaces });
   }

@@ -138,7 +138,7 @@ export const nearFragment = /* glsl */ `
         if (cover < 0.05) discard;
       }
       paint *= c.rgb; rough = 0.5; lamp = 0.9;
-      if (vKind == 14) { rough = 0.06; shine = 0.3; vec3 room = floor(vNear * vec3(0.45, 0.28, 0.45) + n * 0.01); lamp = step(0.42, hash(room)) * (0.5 + 0.5 * hash(room + 7.0)); }
+      if (vKind == 14) { rough = 0.06; shine = 0.3; vec3 room = floor(vColor2.rgb * 255.0 + 0.5); lamp = step(0.42, hash(room)) * (0.5 + 0.5 * hash(room + 7.0)); }
       else if (vKind >= 12) {
         // The picture's alpha is how far each spot stands out, up to 5 cm. It bends the light, as joints, seams and the round heads of cobbles do.
         float close = (1.0 - blur) * (1.0 - smoothstep(0.02, 0.07, px));
