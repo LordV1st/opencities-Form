@@ -5,7 +5,7 @@ import { cloud, fromSvg } from "./oelde-park-kit.mjs";
 import { H, L as BASE, ledge, PICTURES as SHARED } from "./oelde-marienhospital-kit.mjs";
 import { around, boulder, discLamp, evergreen, hedge as clipped, hoop, leaves, pave, pieces, twigs } from "./oelde-rathaus-things.mjs";
 
-const { cos, floor, hypot, max, min, PI, sin } = Math;
+const { cos, hypot, max, min, PI, sin } = Math;
 
 // ---- Surfaces ----
 

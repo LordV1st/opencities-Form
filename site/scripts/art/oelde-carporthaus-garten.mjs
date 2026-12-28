@@ -2,9 +2,10 @@
 // Where everything lies was read in the state's aerial photo of March 2026 and in photos that were turned into maps of the ground. The photos were only looked at and measured: every picture is drawn by the code below.
 // extras/haus-mit-carport.json levels the ground here first. The map's own heights cut off the edge toward the field.
 import { cloud, EMPTY, fromSvg, hash, painted, tuft } from "./oelde-park-kit.mjs";
-import { H as HOUSE } from "./oelde-carporthaus-kit.mjs";
+import { BACK, DEEP, EAST, H as HOUSE, IN, STORE, WALL, WEST, X, Y, ZERO } from "./oelde-carporthaus-kit.mjs";
 import { chances, grid, pen, relief, rgb, smooth, tone } from "./oelde-rathaus-kit.mjs";
 import { around, evergreen, gully, hedge, leaves, pave, pieces, twigs } from "./oelde-rathaus-things.mjs";
+import { rect } from "./oelde-tools.mjs";
 
 const { PI, abs, ceil, cos, floor, hypot, max, min, round, sin, sqrt } = Math;
 
@@ -22,14 +23,14 @@ const slabs = (tones, { lichen = 0, joint, k }) => {
 /** A lawn in winter: short blades, with yellow and mossy patches. */
 const grass = () => { const fine = grid(512, (u, v) => cloud(u, v, 110, 3, 2)), tufts = grid(256, (u, v) => cloud(u, v, 26, 5, 2)), wide = grid(128, (u, v) => cloud(u, v, 5, 7, 3)); return relief(512, 512, (u, v) => { const f = fine(u, v), t = tufts(u, v), dry = smooth(0.56, 0.74, wide(u, v)) * 0.5, up = f * 0.65 + t * 0.35; return [...[72, 88, 38].map((c, q) => (c + ([100, 94, 52][q] - c) * dry) * (0.5 + up)), up]; }); };
 /** The side of a clipped hedge: twigs that run upward and leaves between them, over the dark inside. It repeats without a seam. */
-const thicket = ({ barks, leaf, dark, many, k }) => () => {
+const thicket = ({ barks, leaf, dark, many, k }) => async () => {
   const c = chances(k), px = 512, list = [], put = (x, y, reach, draw) => { for (const p of [x, x - px, x + px]) for (const q of [y, y - px, y + px]) if (p > -reach && q > -reach && p < px + reach && q < px + reach) list.push(draw(p, q)); };
   for (let i = 0; i < 620; i++) { const l = 30 + c() * 90, lean = (c() - 0.5) * 60, bend = (c() - 0.5) * 24, color = tone(barks[floor(c() * barks.length)], 0.6 + 0.6 * (i / 620)), wide = (1.4 + c() * 2.4).toFixed(1); put(c() * px, c() * px, 130, (x, y) => `<path d="M${x.toFixed(1)} ${y.toFixed(1)}q${(lean / 2 + bend).toFixed(1)} ${(-l / 2).toFixed(1)} ${lean.toFixed(1)} ${(-l).toFixed(1)}" fill="none" stroke="${color}" stroke-width="${wide}"/>`); }
   for (let i = 0; i < many; i++) { const l = 5 + c() * 6, turn = (c() * 180).toFixed(0), color = tone(leaf[floor(c() * leaf.length)], 0.5 + 0.6 * (i / many)); put(c() * px, c() * px, 12, (x, y) => `<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="${l.toFixed(1)}" ry="${(l * 0.55).toFixed(1)}" transform="rotate(${turn} ${x.toFixed(1)} ${y.toFixed(1)})" fill="${color}"/>`); }
-  return fromSvg(px, px, `<rect width="${px}" height="${px}" fill="${dark}"/>${list.join("")}`)();
+  return { ...await fromSvg(px / 2, px / 2, `<g transform="scale(0.5)"><rect width="${px}" height="${px}" fill="${dark}"/>${list.join("")}</g>`)(), repeats: true };
 };
 /** Steel mats, half a meter wide and 40 cm high: upright wires every 5 cm, and double wires across every 20 cm. */
-const mat = () => painted(256, 256, (u, v) => [255, 255, 255, abs(((u * 10) % 1) - 0.5) < 0.05 || abs(abs(((v * 2) % 1) - 0.5) - 0.06) < 0.016 ? 255 : EMPTY]);
+const mat = () => Object.assign(painted(256, 256, (u, v) => [255, 255, 255, abs(((u * 10) % 1) - 0.5) < 0.05 || abs(abs(((v * 2) % 1) - 0.5) - 0.06) < 0.016 ? 255 : EMPTY]), { cutout: true });
 /** Thin twigs of a clipped hedge that has lost most of its leaves. */
 const sprigs = ({ barks, leaf, many, k }) => Object.assign(async () => {
   const c = chances(k), px = 256, list = [];
@@ -48,7 +49,7 @@ export const GARDEN = [
   twigs({ tones: ["#4a5f2f", "#566c34", "#3d5128", "#6a7638"], dark: "#263318", count: 300, long: 24, thin: 0.3, k: 14 }),
   twigs({ tones: ["#4f6a31", "#5d7838", "#415827", "#4d6830", "#56702f", "#66803c", "#a9742c"], dark: "#26331a", count: 230, long: 26, thin: 0.75, k: 17 }),
   twigs({ tones: ["#7d4a2e", "#8f5a38", "#643828", "#a27c44", "#7c7c3a", "#6f4230"], dark: "#38231a", count: 260, long: 24, thin: 0.8, k: 21 }),
-  Object.assign(mat(), { repeats: true, cutout: true }),
+  mat(),
   tuft(256, 384, 90, 16, 7, ["#8f8a4e", "#545c2a", "#ab9a78"], 1.25), tuft(256, 384, 30, 0, 11, ["#9a3c28", "#5c261e", "#a84c34"], 1.1),
   twigs({ tones: ["#a24a72", "#b9628a", "#8a3c5e", "#c98aa0"], dark: "#4c2738", count: 240, long: 20, thin: 0.35, k: 31 }),
   grass(), twigs({ tones: ["#b5432a", "#cf7a2c", "#98301f", "#d79a3a"], dark: "#6a2c1a", count: 9, long: 62, thin: 0.55, k: 6 }),
@@ -62,9 +63,9 @@ const L = {
   mossy: dull("#5f5d41"), bark: dull("#5b5040"), trunk: dull("#6e6555"), twig: dull("#5d4a3c"), reddish: dull("#7a4a40"),
 };
 /** The grid of the house, with the garden as level as it is up to its fences. The map has a height every 2 meters, so its own edge begins a little before them. */
-const LEVEL = 97.3, H = Object.assign((p) => HOUSE(p), HOUSE, { ground: (p) => max(HOUSE.ground(p), LEVEL) });
+const LEVEL = ZERO - 0.04, H = Object.assign((p) => HOUSE(p), HOUSE, { ground: (p) => max(HOUSE.ground(p), LEVEL) });
 /** The height of the lawn at a spot in meters above the sea, and `h` above it. */
-const on = (p, h = 0) => H.ground(p) + h, rect = (x0, x1, y0, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+const on = (p, h = 0) => H.ground(p) + h;
 
 // ---- Plants ----
 
@@ -72,21 +73,21 @@ const on = (p, h = 0) => H.ground(p) + h, rect = (x0, x1, y0, y1) => [[x0, y0], 
 const clipped = (P, box, tall, k, { core = L.hedge, leaf = L.sprig, many = 11, size = 0.3 } = {}) => hedge(P, H, core, leaf, box, tall, { k, many, size });
 /** Low plants that cover a bed, as mounds of leaves around `spots` of [x, y, radius, height]. In a pot they begin at `low`. */
 function mounds(P, look, spots, k, { many = 26, size = 0.26 } = {}) { const c = chances(k); for (const [x, y, r, h, low = 0.04] of spots) leaves(P, H, look, ceil((P.phone ? many / 3 : many) * r * r * 3), P.phone ? size * 1.6 : size, c, () => { const a = c() * 2 * PI, d = sqrt(c()), t = cos((d * PI) / 2); return { at: [x + r * d * cos(a), y + r * d * sin(a), on([x, y], low + h * t)], n: [cos(a) * d * 0.8, sin(a) * d * 0.8, 1] }; }); }
-/** Tall stems from one root: `n` upright pictures through the same spot. */
-function stems(P, look, [x, y], wide, tall, k, n = P.phone ? 2 : 4) { for (let i = 0; i < n; i++) { const G = around(H, [x, y], (i * 180) / n + k * 23), z = on([x, y], -0.04); for (const s of [-1, 1]) P.wall(G, [-s * wide, 0], [s * wide, 0]).pane(look, 0, wide * 2, z, z + tall * (0.86 + ((i * 7 + k * 3) % 4) * 0.045), 0, { part: [0, 0, 1, 1] }); } }
+/** Tall stems from one root: upright pictures through the same spot. */
+function stems(P, look, [x, y], wide, tall, k) { const n = P.phone ? 2 : 4; for (let i = 0; i < n; i++) { const G = around(H, [x, y], (i * 180) / n + k * 23), z = on([x, y], -0.04); P.wall(G, [-wide, 0], [wide, 0]).pane(look, 0, wide * 2, z, z + tall * (0.86 + ((i * 7 + k * 3) % 4) * 0.045), 0, { part: [0, 0, 1, 1] }); } }
 /**
  * A bare branch from `at` along `way`, `long` meters, which forks into shorter ones `deep` more times. It gives back the ends of its last twigs.
- * `rise` bends it upward, `wild` is how far the forks spread, and `flat` keeps it near a level, as trees grow that are trained to a roof.
+ * `rise` bends it upward, and `wild` is how far the forks spread.
  */
-function branch(P, look, at, way, long, thick, deep, c, { rise = 0.1, wild = 0.7, forks = 3, flat = 0 } = {}) {
+function branch(P, look, at, way, long, thick, deep, c, { rise = 0.1, wild = 0.7, forks = 3 } = {}) {
   const l = hypot(...way), d = way.map((v) => v / l), bend = d.map((v, j) => v + (c() - 0.5) * 0.35 + (j === 2 ? rise : 0)), mid = at.map((v, j) => v + d[j] * long * 0.5), k = hypot(...bend), end = mid.map((v, j) => v + (bend[j] / k) * long * 0.5);
-  P.rod(H, look, [at, mid, end], [thick, thick * 0.82, thick * 0.62], { sides: thick > 0.03 ? 6 : P.phone ? 3 : thick > 0.012 ? 4 : 3, ends: false });
-  if (!deep) return [end];
-  return Array.from({ length: forks }, (_, i) => { const from = i ? mid.map((v, j) => v + (end[j] - v) * (i / forks)) : end, next = bend.map((v, j) => v / k + (c() - 0.5) * 2 * wild * (j === 2 && flat ? 1 - flat : 1)); return branch(P, look, from, next, long * (0.55 + c() * 0.25), thick * 0.6, deep - 1, c, { rise, wild, forks, flat }); }).flat();
+  const o = { sides: thick > 0.03 ? 6 : P.phone ? 3 : thick > 0.012 ? 4 : 3, ends: false };
+  if (!deep) { P.rod(H, look, [at, end], [thick, thick * 0.62], o); return [end]; }
+  P.rod(H, look, [at, mid, end], [thick, thick * 0.82, thick * 0.62], o);
+  return Array.from({ length: forks }, (_, i) => { const from = i ? mid.map((v, j) => v + (end[j] - v) * (i / forks)) : end, next = bend.map((v, j) => v / k + (c() - 0.5) * 2 * wild); return branch(P, look, from, next, long * (0.55 + c() * 0.25), thick * 0.6, deep - 1, c, { rise, wild, forks }); }).flat();
 }
 /** A young sweet gum with a round crown on a straight stem, held by posts. A few of its red leaves are left. */
 function gum(P, [x, y], k, posts) {
-  if (P.light) return;
   const c = chances(k * 131 + 5), z = on([x, y]), top = [x, y, z + 1.9]; P.rod(H, L.trunk, [[x, y, z - 0.1], [x + 0.02, y, z + 1], top], [0.055, 0.05, 0.045], { ends: false });
   const n = P.phone ? 7 : 10, ends = Array.from({ length: n }, (_, i) => { const a = i * 2.39996 + k, up = 0.25 + 1.5 * (i / n); return branch(P, L.twig, [x, y, z + 1.75 + 0.25 * (i / n)], [cos(a), sin(a), up], 0.75, 0.024, P.phone ? 1 : 3, c, { wild: 0.75, rise: 0.12 }); }).flat();
   leaves(P, H, L.fall, P.phone ? 20 : 110, P.phone ? 0.3 : 0.2, c, () => { const e = ends[floor(c() * ends.length)]; return { at: e, n: [e[0] - x, e[1] - y, 0.4] }; });
@@ -95,7 +96,6 @@ function gum(P, [x, y], k, posts) {
 }
 /** A plane tree that is trained to a flat roof and cut back every year, so its branches end in thick knuckles with short new shoots. */
 function roofTree(P, [x, y], k) {
-  if (P.light) return;
   const c = chances(k * 211 + 9), z = on([x, y]), top = z + 2.12, lean = (c() - 0.5) * 0.08; P.rod(H, L.mossy, [[x, y, z - 0.1], [x + lean, y, z + 0.6], [x - lean, y, z + 1.4], [x, y, top]], [0.12, 0.098, 0.09, 0.105], { sides: P.phone ? 7 : 12, ends: false });
   for (let i = 0; i < 9; i++) {
     const a = (i / 9) * 2 * PI + k, reach = 0.75 + 0.95 * abs(cos(a)); let at = [x, y, top - 0.06], thick = 0.058; const steps = P.phone ? 2 : 4;
@@ -109,47 +109,45 @@ function roofTree(P, [x, y], k) {
 
 // ---- Things ----
 
+/** Posts along a fence, about every so many meters. */
+const posts = (P, f, z, tall, every, half) => { const n = max(1, round(f.long / every)); for (let i = 0; i <= n; i++) { const u = (f.long * i) / n; f.box(L.post, u - half, u + half, z - 0.1, z + tall, -half, half, { skip: "b" }); } };
 /** A fence of steel mats between posts from `a` to `b`, with a board of concrete at its foot. */
-function mats(P, a, b, tall, { foot = 0.18, every = 2.5 } = {}) {
-  if (P.light) return; const z = on(a), n = max(1, round(hypot(b[0] - a[0], b[1] - a[1]) / every)), at = (t) => [0, 1].map((j) => a[j] + (b[j] - a[j]) * t);
-  for (const [p, q] of [[a, b], [b, a]]) { const f = P.wall(H, p, q); f.pane(L.wires, 0, f.long, z + foot, z + tall, 0.012); }
-  const f = P.wall(H, a, b); if (foot) f.box(L.concrete, 0, f.long, z - 0.6, z + foot, -0.03, 0.03, { skip: "b" });
-  for (let i = 0; i <= n; i++) { const [x, y] = at(i / n); P.block(H, L.post, x - 0.03, x + 0.03, y - 0.03, y + 0.03, z - 0.1, z + tall + 0.05); }
+function mats(P, a, b, tall, { foot = 0.18 } = {}) {
+  const z = on(a), f = P.wall(H, a, b); f.pane(L.wires, 0, f.long, z + foot, z + tall); posts(P, f, z, tall + 0.05, 2.5, 0.03); if (foot) f.box(L.concrete, 0, f.long, z - 0.6, z + foot, -0.03, 0.03, { skip: "b" });
 }
 /** Dark boards between posts that hide what lies behind them. */
 function screen(P, a, b, tall, look, { board = 0.145, every = 1.8 } = {}) {
-  const z = on(a), f = P.wall(H, a, b), n = max(1, round(f.long / every)); if (P.light) return;
+  const z = on(a), f = P.wall(H, a, b); posts(P, f, z, tall + 0.04, every, 0.045);
   if (P.phone) f.box(look, 0, f.long, z, z + tall, -0.02, 0.02, { skip: "b" });
   else for (let h = 0.03, i = 0; h + board <= tall + 0.01; h += board, i++) f.box(look, 0, f.long, z + h, z + h + board - 0.012, -0.018, 0.018, { skip: "b", tint: tone(look.color, 0.92 + 0.16 * hash(i, 3)) });
-  for (let i = 0; i <= n; i++) f.box(L.post, (f.long * i) / n - 0.04, (f.long * i) / n + 0.04, z - 0.1, z + tall + 0.04, -0.045, 0.045, { skip: "b" });
 }
 /** A swing's frame of round and square timber without its seats. */
 function swing(P, [x0, x1], [y0, y1]) {
-  if (P.light) return; const z = on([x0, y0]), y = (y0 + y1) / 2, top = z + 2.2, o = { sides: P.phone ? 4 : 4 };
+  const z = on([x0, y0]), y = (y0 + y1) / 2, top = z + 2.2, o = { sides: 4 };
   for (const x of [x0, x1]) { for (const e of [y0, y1]) P.rod(H, L.wood, [[x, e, z - 0.05], [x, y + (e - y) * 0.09, top + 0.02]], 0.062, o); P.rod(H, L.wood, [[x, y0 + 0.26, z + 0.8], [x, y1 - 0.26, z + 0.8]], 0.05, o); P.rod(H, L.wood, [[x, y - 0.2, top - 0.35], [x, y + 0.2, top - 0.35]], 0.05, o); P.rod(H, L.wood, [[x, y, top - 0.5], [x + (x === x0 ? 0.42 : -0.42), y, top]], 0.045, o); }
   P.rod(H, L.wood, [[x0 - 0.16, y, top + 0.05], [x1 + 0.16, y, top + 0.05]], 0.07, o); if (!P.phone) for (const t of [0.24, 0.42, 0.6, 0.78]) P.rod(H, L.post, [[x0 + (x1 - x0) * t, y, top], [x0 + (x1 - x0) * t, y, top - 0.12]], 0.01, { sides: 4 });
 }
 /** A square planter that widens upward, with heather. */
-function planter(P, spot, k, { r = 0.2, tall = 0.42, look = L.planter } = {}) { if (P.light) return; const z = on(spot), G = around(H, spot, 20 * k), at = (s, h) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => G([a * s, b * s, h])), [low, high] = [at(r * 0.72, z), at(r, z + tall)]; low.forEach((p, i) => P.quad(look, [p, low[(i + 1) % 4], high[(i + 1) % 4], high[i]])); P.quad(L.soil, at(r * 0.92, z + tall - 0.03)); mounds(P, L.heather, [[...spot, r * 1.05, 0.14, tall - 0.02]], k * 7 + 2, { many: 260, size: 0.2 }); }
+function planter(P, spot, k, { r = 0.2, tall = 0.42, look = L.planter } = {}) { const z = on(spot), G = around(H, spot, 20 * k), at = (s, h) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => G([a * s, b * s, h])), [low, high] = [at(r * 0.72, z), at(r, z + tall)]; low.forEach((p, i) => P.quad(look, [p, low[(i + 1) % 4], high[(i + 1) % 4], high[i]])); P.quad(L.soil, at(r * 0.92, z + tall - 0.03)); mounds(P, L.heather, [[...spot, r * 1.05, 0.14, tall - 0.02]], k * 7 + 2, { many: 260, size: 0.2 }); }
 /** A house for birds on a post. */
-function birdhouse(P, [x, y], tall, wall, roof) { if (P.light) return; const z = on([x, y]); P.block(H, L.log, x - 0.025, x + 0.025, y - 0.025, y + 0.025, z - 0.1, z + tall); P.block(H, wall, x - 0.07, x + 0.07, y - 0.06, y + 0.06, z + tall, z + tall + 0.24, { under: wall }); for (const s of [-1, 1]) P.quad(roof, [[x - s * 0.1, y - s * 0.1, z + tall + 0.21], [x + s * 0.1, y - s * 0.1, z + tall + 0.21], [x + s * 0.1, y, z + tall + 0.31], [x - s * 0.1, y, z + tall + 0.31]].map(H)); if (!P.phone) P.rod(H, L.dark, [[x, y + 0.059, z + tall + 0.14], [x, y + 0.063, z + tall + 0.14]], 0.018, { sides: 8 }); }
+function birdhouse(P, [x, y], tall, wall, roof) { const z = on([x, y]); P.block(H, L.log, x - 0.025, x + 0.025, y - 0.025, y + 0.025, z - 0.1, z + tall); P.block(H, wall, x - 0.07, x + 0.07, y - 0.06, y + 0.06, z + tall, z + tall + 0.24, { under: wall }); for (const s of [-1, 1]) P.quad(roof, [[x - s * 0.1, y - s * 0.1, z + tall + 0.21], [x + s * 0.1, y - s * 0.1, z + tall + 0.21], [x + s * 0.1, y, z + tall + 0.31], [x - s * 0.1, y, z + tall + 0.31]].map(H)); if (!P.phone) P.rod(H, L.dark, [[x, y + 0.059, z + tall + 0.14], [x, y + 0.063, z + tall + 0.14]], 0.018, { sides: 8 }); }
 /** A round cover of cast iron with concrete in its middle. */
-function lid(P, spot) { if (P.light) return; const z = on(spot, 0.055), T = (look, list) => P.turned(H, look, spot, list, { sides: P.phone ? 12 : 32 }); T(L.iron, [[0.4, z - 0.02], [0.4, z], [0.27, z]]); T(L.pale, [[0.27, z - 0.004], [0.27, z + 0.003], [0, z + 0.003]]); if (!P.phone) for (let i = 0; i < 20; i++) { const a = (i / 20) * 2 * PI, G = around(H, [spot[0] + 0.33 * cos(a), spot[1] + 0.33 * sin(a)], (a * 180) / PI); P.block(G, L.dark, -0.03, 0.03, -0.018, 0.018, z - 0.01, z + 0.003, { sides: false }); } }
+function lid(P, spot) { const z = on(spot, 0.055), T = (look, list) => P.turned(H, look, spot, list, { sides: P.phone ? 12 : 32 }); T(L.iron, [[0.4, z - 0.02], [0.4, z], [0.27, z]]); T(L.pale, [[0.27, z - 0.004], [0.27, z + 0.003], [0, z + 0.003]]); if (!P.phone) for (let i = 0; i < 20; i++) { const a = (i / 20) * 2 * PI, G = around(H, [spot[0] + 0.33 * cos(a), spot[1] + 0.33 * sin(a)], (a * 180) / PI); P.block(G, L.dark, -0.03, 0.03, -0.018, 0.018, z - 0.01, z + 0.003, { sides: false }); } }
 
 // ---- The garden ----
 
 function paving(P) {
   // Everything lies 4 cm over the ground, on the level of the house's floor outside.
-  const lay = (look, ring, lift = 0.04) => pave(P, H, look, ring, lift, { up: H.ground }), edge = (x0, x1, y0, y1, h = 0.07, look = L.concrete) => P.block(H, look, x0, x1, y0, y1, on([x0, y0], -0.15), on([x0, y0], h));
+  const lay = (look, ring, lift = 0.04) => pave(P, H, look, ring, lift, { up: H.ground }), edge = (x0, x1, y0, y1, h, look = L.concrete) => P.block(H, look, x0, x1, y0, y1, on([x0, y0], -0.15), on([x0, y0], h));
   lay(L.lawn, rect(-12, 11.1, -6.4, 12.95), 0.015);
-  lay(L.terrace, [[-4.9, -1.42], [5, -1.42], [5, -3.65], [8.95, -3.65], [8.95, -1.42], [11.3, -1.42], [11.3, 0], [-0.14, 0], [-0.14, 8.95], [10.6, 8.95], [10.6, 9.3], [18, 9.3], [18, 12.9], [10.4, 12.9], [10.4, 10.13], [-1.36, 10.13], [-1.36, 3.62], [-4.9, 3.62]]);
-  for (const ring of [[[-3.62, 3.62], [-3.38, 3.62], [-3.38, 5.98], [-3.62, 5.98]], [[-3.38, 5.77], [-1.36, 5.77], [-1.36, 5.98], [-3.38, 5.98]]]) lay(L.terrace, ring);
+  lay(L.terrace, [[-4.9, -1.42], [5, -1.42], [5, -3.65], [8.95, -3.65], [8.95, -1.42], [11.3, -1.42], [11.3, 0], [-0.14, 0], [-0.14, 8.95], [10.6, 8.95], [10.6, 9.3], [WEST, 9.3], [WEST, BACK], [EAST, BACK], [EAST, 12.9], [10.4, 12.9], [10.4, 10.13], [-1.36, 10.13], [-1.36, 3.62], [-4.9, 3.62]]);
+  lay(L.terrace, rect(-3.62, -3.38, 3.62, 5.98)); lay(L.terrace, rect(-3.38, -1.36, 5.77, 5.98));
   // Gravel along the walls keeps the rain off the plaster.
-  lay(L.black, rect(-0.14, 0, 0, 8.95)); lay(L.black, rect(0, 10.6, 8.8, 8.95)); lay(L.black, rect(10.6, 12.7, 8.8, 9.3));
-  lay(L.drive, [[11.3, -1.42], [12.95, -1.42], [12.95, -6.6], [16.22, -6.6], [16.22, -1.9], [18, -1.9], [18, 3.46], [16.12, 3.46], [16.12, 9.85], [12.99, 9.85], [12.99, 3.46], [11.46, 3.46], [11.46, 0], [11.3, 0]], 0.042);
+  lay(L.black, rect(-0.14, 0, 0, 8.95)); lay(L.black, rect(0, 10.6, Y, 8.95)); lay(L.black, rect(10.6, WEST, Y, 9.3));
+  lay(L.drive, [[11.3, -1.42], [12.95, -1.42], [12.95, -6.6], [16.22, -6.6], [16.22, -1.9], [18, -1.9], [18, DEEP], [STORE, DEEP], [STORE, BACK - WALL], [X, BACK - WALL], [X, DEEP], [IN, DEEP], [IN, 0], [11.3, 0]], 0.042);
   lay(L.drive, rect(12, 17.4, -13.92, -6.7), 0.042); lay(L.dark, rect(12, 17.4, -6.7, -6.6), 0.03);
   // Beds, and the gravel in both corners of the lawn.
-  lay(L.black, rect(-3.38, -1.36, 3.62, 5.77), 0.03); lay(L.soil, rect(11.86, 12.95, -6.6, -1.42), 0.05); lay(L.soil, [[16.3, -6.6], [17.8, -6.6], [17.8, -1.9], [16.3, -1.9]], 0.05); lay(L.soil, rect(17.4, 18.9, -13.9, -6.6), 0.03); lay(L.soil, rect(-12, -10.75, -1, 10.6), 0.03); lay(L.soil, rect(-9, 10.4, 12.06, 12.95), 0.03);
+  lay(L.black, rect(-3.38, -1.36, 3.62, 5.77), 0.03); lay(L.soil, rect(11.86, 12.95, -6.6, -1.42), 0.05); lay(L.soil, rect(16.3, 17.8, -6.6, -1.9), 0.05); lay(L.soil, rect(17.4, 18.9, -13.9, -6.6), 0.03); lay(L.soil, rect(-12, -10.75, -1, 10.6), 0.03); lay(L.soil, rect(-9, 10.4, 12.06, 12.95), 0.03);
   lay(L.gravel, rect(-12, -9.6, 10.6, 12.95), 0.035); lay(L.gravel, [[-11.05, -5.95], ...Array.from({ length: 13 }, (_, i) => { const a = (i / 12) * (PI / 2); return [-11.05 + 4 * cos(a), -5.95 + 3.6 * sin(a)]; })], 0.035);
   if (P.phone) return;
   edge(11.74, 11.84, -6.6, -1.42, 0.2); edge(12.9, 12.96, -6.6, -1.42, 0.06, L.pale); edge(16.22, 16.3, -6.6, -1.9, 0.06, L.pale); edge(12, 17.4, -14.06, -13.92, 0.06, L.pale); edge(17.4, 17.46, -13.92, -6.6, 0.06, L.pale); edge(11.92, 12, -13.92, -6.6, 0.08); edge(2, 10.4, 12, 12.06, 0.07); edge(10.4, 17.4, 12.9, 13, 0.12, L.log);
@@ -162,13 +160,13 @@ function lawn(P) {
   mats(P, [-12, 10.3], [-12, -1.1], 1.2); stems(P, L.pampas, [-11.3, -0.45], 0.8, 1.65, 1); stems(P, L.pampas, [-11.25, 9.7], 0.85, 1.75, 2); stems(P, L.dogwood, [-11.4, 3.1], 0.65, 1.55, 3); stems(P, L.dogwood, [-11.4, 4.75], 0.6, 1.6, 4); mounds(P, L.rust, [[-11.2, 8.1, 0.62, 0.62], [-11.3, 6.6, 0.3, 0.35]], 5, { many: 55 });
   // North: a thin hedge along the same kind of fence, and boards around the seat in the corner.
   mats(P, [9.8, 12.98], [-8.9, 12.98], 1.15); mats(P, [17.9, 13.1], [9.8, 13.1], 1.4); screen(P, [18.05, 13.1], [18.05, 10.1], 1.3, L.board, { board: 0.19 }); screen(P, [-12, 12.98], [-12, 10.35], 1.15, L.board); screen(P, [-8.95, 12.98], [-12, 12.98], 1.15, L.board);
-  for (const y of [12.42, 12.72]) for (const s of [-1, 1]) { const f = P.wall(H, [s < 0 ? -8.7 : 9.7, y], [s < 0 ? 9.7 : -8.7, y]); f.pane(L.thin, 0, f.long, on([0, 12], 0), on([0, 12], 1.12), 0.02); }
+  for (const y of [12.42, 12.72]) P.wall(H, [-8.7, y], [9.7, y]).pane(L.thin, 0, 18.4, on([0, 12]), on([0, 12], 1.12));
   const c = chances(77); if (!P.phone) leaves(P, H, L.thin, 420, 0.36, c, () => { const s = c() < 0.75 ? -1 : 1; return { at: [-8.7 + c() * 18.4, 12.57 + s * 0.22, on([0, 12], 0.1 + c() * 1.08)], n: [0, s, 0.15] }; });
   swing(P, [-7.7, -5.3], [7.85, 9.35]);
   // The bed beside the terrace: brown leaves of last summer, two heathers and a small Japanese maple without leaves.
   const spots = Array.from({ length: 15 }, (_, i) => [-3.12 + (i % 4) * 0.52 + (hash(i, 1) - 0.5) * 0.2, 3.92 + floor(i / 4) * 0.48 + (hash(i, 2) - 0.5) * 0.16, 0.29 + hash(i, 3) * 0.08, 0.16 + hash(i, 4) * 0.1]).filter(([x, y]) => hypot(x + 3, y - 5.45) > 0.3 && hypot(x + 1.72, y - 4.15) > 0.22);
   mounds(P, L.rust, spots, 9, { many: 62, size: 0.24 }); mounds(P, L.heather, [[-2.2, 5.42, 0.22, 0.28], [-1.68, 4.12, 0.24, 0.3]], 10, { many: 190, size: 0.2 });
-  const m = chances(41), root = [-2.45, 4.86, on([-2.45, 4.86], 0)]; for (const [i, way] of [[0.25, 0.15, 1], [-0.3, 0.2, 1], [0.1, -0.3, 1], [0.7, -0.35, 0.9], [-0.1, 0.55, 0.9]].entries()) branch(P, L.reddish, root, way, 0.92 - i * 0.05, 0.016, P.phone ? 1 : 3, m, { forks: 3, wild: 0.6, rise: 0.1 });
+  const m = chances(41), root = [-2.45, 4.86, on([-2.45, 4.86], 0)]; for (const [i, way] of [[0.25, 0.15, 1], [-0.3, 0.2, 1], [0.1, -0.3, 1], [0.7, -0.35, 0.9], [-0.1, 0.55, 0.9]].entries()) branch(P, L.reddish, root, way, 0.92 - i * 0.05, 0.016, P.phone ? 1 : 3, m, { wild: 0.6 });
   P.block(H, L.planter, -3.02, -2.9, 4.3, 4.42, on([-3, 4.3]), on([-3, 4.3], 0.34)); P.block(H, L.lamp, -3.005, -2.915, 4.294, 4.3, on([-3, 4.3], 0.22), on([-3, 4.3], 0.31), { cap: null });
   // Three plane trees form a roof beside the terrace. A cane between them leads their branches.
   for (const [i, x] of [0.5, -3, -6].entries()) roofTree(P, [x, -2.8], i + 1); P.rod(H, L.log, [[-6, -2.8, on([-6, -2.8], 2.33)], [0.5, -2.8, on([0.5, -2.8], 2.33)]], 0.014, { sides: 4 });
@@ -177,9 +175,10 @@ function lawn(P) {
 }
 /** The front of the plot: the driveway with a bed at each side, and what stands between it and the next house. */
 function front(P) {
+  // The beech hedge goes on in the garden to the south, which oelde-polterkuhle-gaerten.mjs draws.
   clipped(P, [11.05, 11.85, -14.3, -6.95], 1.15, 4, { core: L.beech, leaf: L.brown, many: 16, size: 0.22 });
   // Thujas on a low wall, and a fence with gray strips beside the way to the store.
-  for (let i = 0; i < 9; i++) { const [x, y] = [18.35, -2.35 - i * 0.78]; if (P.light) { if (!i) P.block(H, L.thuja, 17.95, 18.75, -9, -2, on([x, -5], -0.1), on([x, -5], 2.3)); } else evergreen(P, H, [x, y], 0.4, 2.1 + hash(i, 5) * 0.3, L.scale, { k: i + 20 }); }
+  for (let i = 0; i < 9; i++) { const [x, y] = [18.35, -2.35 - i * 0.78]; if (P.light) { if (!i) P.block(H, L.thuja, 17.95, 18.75, -9, -2, on([x, -5], -0.1), on([x, -5], 2.3)); } else evergreen(P, H, [x, y], 0.4, 2.1 + hash(i, 5) * 0.3, L.scale, { k: i + 20, ...(P.phone ? { cards: 40, size: 0.9 } : { cards: 110, size: 0.5 }) }); }
   if (P.light) return;
   for (let i = 0; i < (P.phone ? 1 : 25); i++) { const [a, b] = P.phone ? [-9.1, 3.4] : [-9.1 + i * 0.5, -8.61 + i * 0.5]; P.block(H, L.concrete, 17.8, 17.92, a, b, on([17.3, -4], -0.2), on([17.3, -4], 0.44), { tint: tone(L.concrete.color, 0.9 + hash(i, 9) * 0.14) }); }
   screen(P, [17.98, 3.4], [17.98, -1.95], 1.85, { ...L.board, color: "#59636d" }, { board: 0.19, every: 2.5 }); if (!P.phone) { const f = P.wall(H, [17.95, 3.4], [17.95, -1.95]); f.pane({ ...L.wires, color: "#474f57" }, 0, f.long, on([17.3, 0], 0.44), on([17.3, 0], 1.85), 0.03); }

@@ -19,7 +19,7 @@ export function garden(Y, light) {
   /** Posts that hold a young tree, `spots` around it. */
   const stakes = (q, spots, tall) => { if (!light) for (const p of spots) Y.pole(LOOK.timber, ...q(p), tall, 0.035, STAKE); };
   return {
-    clump, stakes,
+    clump,
     /** A hedge along `list`. From far away it is a plain block. */
     hedge: (q, list, wide, tall, look = GREEN) => { const line = list.map(q); if (light) Y.row([LOOK.wood[0], look[3]], line, wide, tall, { long: 40 }); else Y.hedge(line, { wide, tall, look }); },
     /** A bed of bare shrubs or tall grass. */

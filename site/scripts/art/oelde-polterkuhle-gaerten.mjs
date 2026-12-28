@@ -45,6 +45,7 @@ function north(Y, light) {
   { const q = at(9); boards(q, [[-10, -0.6], [-1.1, -0.6]], 1.85, "#52585d", { every: 2.2, high: 0.22 }); bed(q, [[-3.8, -1.7], [-0.2, -1], [4.6, -1], [4.6, -3.8], [-3.8, -3.8]], 1.15, LOOK.twigs, 11, 9); bed(q, [[6.8, -1.6], [9.6, -1.6], [9.6, -3.8], [6.8, -3.8]], 0.6, LOOK.straw, 5, 10); }
   { const q = at(10); boards(q, [[-8.9, -2.6], [-8.9, 2]], 1.9, ["#c9c8c2", "#e3bd1f", "#e3bd1f", "#c9c8c2"], { every: 1.15, high: 0 }); hedge(q, [[-8.2, -2], [6.4, -2]], 1, 1.95); bed(q, [[7, -2.7], [14, -2.7], [12.2, -0.6], [7, -0.6]], 0.6, LOOK.twigs, 9, 11); }
   { // Beds beside the way to the door, pale grass on the corner, and a beech hedge
+    // The beech hedge goes on along the next driveway, which oelde-carporthaus-garten.mjs draws.
     const q = at(11); bed(q, [[0.1, -0.5], [7.4, -0.3], [5, -2.8], [0.1, -2.8]], 0.55, LOOK.twigs, 9, 12); bed(q, [[-7.6, -0.5], [-1.9, -0.5], [-1.9, -2.8], [-7.4, -3.4]], 0.5, LOOK.twigs, 8, 13); hedge(q, [[7.2, 2.2], [7.2, 10.6]], 1.1, 1.25, BEECH); if (!light) for (const p of [[6.1, 0.6], [6.6, 1.1], [7.1, 1.5]]) Y.tuft(q(p), 1.8, 1.7, { look: LOOK.straw, turn: p[0] * 50 });
   }
   for (const { p, shape } of TREES) if (!shape) island(p);

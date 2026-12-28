@@ -91,18 +91,14 @@ function leafy(P, F, look, core, out, { cards, size, k, tint = 0.24 }) {
   const c = chances(k), n = P.light ? [5, 2] : [7, P.plain ? 3 : 5];
   for (let i = 0; i < n[0]; i++) for (let j = 0; j < n[1]; j++) { const q = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]].map(([a, b]) => out(a / n[0], b / n[1], 0.8)); P.quad(core, q.map((e) => F(e.at)), { normals: q.map((e) => e.n) }); }
   if (P.light) return;
-  for (let i = 0; i < cards; i++) {
-    const h = ((i + c()) / cards) ** 0.8, { at, n: d } = out((i * 0.618 + c() * 0.08) % 1, h, 0.93), s = size * (0.75 + c() * 0.5), roll = c() * 2 * PI, side = (() => { const l = hypot(d[0], d[1]) || 1; return [-d[1] / l, d[0] / l, 0]; })(), up = [d[1] * side[2] - d[2] * side[1], d[2] * side[0] - d[0] * side[2], d[0] * side[1] - d[1] * side[0]], lean = (c() - 0.5) * 0.7;
-    const e = side.map((v, j) => v * cos(roll) + up[j] * sin(roll)), g = side.map((v, j) => -v * sin(roll) + up[j] * cos(roll) + d[j] * lean), P4 = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => at.map((v, j) => v + (e[j] * a + g[j] * b) * s * 0.5)), soft = [d[0], d[1], d[2] + 0.45];
-    P.quad(look, P4.map(F), { uv: [[0.002, 0.998], [0.998, 0.998], [0.998, 0.002], [0.002, 0.002]], normals: [soft, soft, soft, soft], tint: tone("#ffffff", 1 - tint + c() * tint - 0.2 * (1 - h)) });
-  }
+  leaves(P, F, look, cards, size, c, (i) => { const h = ((i + c()) / cards) ** 0.8; return { ...out((i * 0.618 + c() * 0.08) % 1, h, 0.93), dark: 0.2 * (1 - h) }; }, { lean: 0.7, tint });
 }
-/** `n` cards of leaves that stand out all over a shape. `pick` gives a point on it and the way it faces there. */
-export function leaves(P, F, look, n, size, c, pick) {
+/** `n` cards of leaves that stand out all over a shape. `pick` gives a point on it, the way it faces there and how much darker it is. `lean` is how far the cards tip, and `tint` how much their brightness varies. */
+export function leaves(P, F, look, n, size, c, pick, { lean: tip = 0.8, tint = 0.28 } = {}) {
   for (let i = 0; i < n; i++) {
-    const { at, n: d } = pick(i), s = size * (0.75 + c() * 0.5), roll = c() * 2 * PI, l = hypot(d[0], d[1]), side = l > 0.05 ? [-d[1] / l, d[0] / l, 0] : [1, 0, 0], up = [d[1] * side[2] - d[2] * side[1], d[2] * side[0] - d[0] * side[2], d[0] * side[1] - d[1] * side[0]], lean = (c() - 0.5) * 0.8;
+    const { at, n: d, dark = 0 } = pick(i), s = size * (0.75 + c() * 0.5), roll = c() * 2 * PI, l = hypot(d[0], d[1]), side = l > 0.05 ? [-d[1] / l, d[0] / l, 0] : [1, 0, 0], up = [d[1] * side[2] - d[2] * side[1], d[2] * side[0] - d[0] * side[2], d[0] * side[1] - d[1] * side[0]], lean = (c() - 0.5) * tip;
     const e = side.map((v, j) => v * cos(roll) + up[j] * sin(roll)), g = side.map((v, j) => up[j] * cos(roll) - v * sin(roll) + d[j] * lean), soft = [d[0], d[1], d[2] + 0.45];
-    P.quad(look, [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => F(at.map((o, j) => o + (e[j] * u + g[j] * v) * s * 0.5))), { uv: [[0.002, 0.998], [0.998, 0.998], [0.998, 0.002], [0.002, 0.002]], normals: [soft, soft, soft, soft], tint: tone("#ffffff", 0.72 + c() * 0.28) });
+    P.quad(look, [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => F(at.map((o, j) => o + (e[j] * u + g[j] * v) * s * 0.5))), { uv: [[0.002, 0.998], [0.998, 0.998], [0.998, 0.002], [0.002, 0.002]], normals: [soft, soft, soft, soft], tint: tone("#ffffff", 1 - tint + c() * tint - dark) });
   }
 }
 /** A clipped hedge between [x0, x1, y0, y1] with a solid `core`. Its top is even, and leaves with the look `leaf` stand out all over it, `many` on each square meter. */
@@ -118,10 +114,10 @@ export function shrub(P, F, [x, y], r, tall, look, { k = 1 } = {}) {
   const z = F.ground([x, y]) - 0.05, bump = (a) => 1 + 0.13 * sin(a * 2 * PI * 2 + k) + 0.09 * sin(a * 2 * PI * 3 + k * 2.3);
   leafy(P, F, look, { kind: 7, color: P.phone ? "#435a28" : "#2c3a1f" }, (a, h, s) => { const t = h * PI * 0.5, w = r * s * bump(a) * (0.72 + 0.28 * sin(min(1, h * 2.2) * PI * 0.5)) * cos(t) ** 0.55, g = a * 2 * PI, up = sin(t) ** 0.8; return { at: [x + w * cos(g), y + w * sin(g), z + tall * s * up], n: [cos(g) * cos(t), sin(g) * cos(t), sin(t) + 0.1] }; }, { cards: round((P.phone ? 20 : 44) * max(0.6, min(1.6, r * tall * 1.3))), size: (P.phone ? 1.5 : 0.95) * max(0.45, min(0.85, r * 0.75)), k: 977 * k + 13 });
 }
-/** An evergreen that narrows toward its tip: evenly, or with `full` only near the top, like an old yew. */
-export function evergreen(P, F, [x, y], r, tall, look, { k = 1 } = {}) {
+/** An evergreen that narrows toward its tip, with `cards` of leaves that are `size` meters wide. */
+export function evergreen(P, F, [x, y], r, tall, look, { k = 1, cards = P.phone ? 60 : 300, size = P.phone ? 1.05 : 0.72 } = {}) {
   const z = F.ground([x, y]) - 0.05;
-  leafy(P, F, look, { kind: 7, color: "#1f2b1c" }, (a, h, s) => { const g = a * 2 * PI, w = r * s * (1 - h ** 2.4) ** 0.75 * (1 + 0.2 * sin(g * 3 + h * 9 + k)) * (0.75 + 0.25 * min(1, h * 6)); return { at: [x + w * cos(g), y + w * sin(g), z + tall * h * (s < 0.9 ? 0.96 : 1)], n: [cos(g) * 0.95, sin(g) * 0.95, 0.32] }; }, { cards: P.phone ? 60 : 300, size: P.phone ? 1.05 : 0.72, k: 311 * k + 7, tint: 0.34 });
+  leafy(P, F, look, { kind: 7, color: "#1f2b1c" }, (a, h, s) => { const g = a * 2 * PI, w = r * s * (1 - h ** 2.4) ** 0.75 * (1 + 0.2 * sin(g * 3 + h * 9 + k)) * (0.75 + 0.25 * min(1, h * 6)); return { at: [x + w * cos(g), y + w * sin(g), z + tall * h * (s < 0.9 ? 0.96 : 1)], n: [cos(g) * 0.95, sin(g) * 0.95, 0.32] }; }, { cards, size, k: 311 * k + 7, tint: 0.34 });
 }
 
 // ---- Stones ----
