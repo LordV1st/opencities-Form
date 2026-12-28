@@ -22,6 +22,7 @@ import { added, besides, correct, moved, renamed, roofless } from "./korrigieren
 import { SOURCES } from "./live/quellen.js";
 import { madeFrom, photographersOf, REBUILT, tappable } from "./nachgebaut.mjs";
 import { inWords, monthOf } from "./seite/bau.js";
+import { wordsOf } from "./seite/natur.js";
 
 const here = dirname(fileURLToPath(import.meta.url)), root = join(here, ".."), made = join(root, ".cache/eigene-seite"), out = join(made, "oelde"), final = process.argv.includes("--fertig");
 /** What this page does without, by the names in live/quellen.js. */
@@ -177,6 +178,8 @@ if (Object.values(about).some((b) => b.website)) sources.push(`<li>${link("https
 const census = json(join(here, "baualter.json"));
 sources.push(`<li>${link("https://www.destatis.de/DE/Themen/Gesellschaft-Umwelt/Bevoelkerung/Zensus2022/_inhalt.html", `© ${census.source}, 2025`)}: Alter der Wohnhäuser in Feldern von 100 mal 100 Metern, Stand ${inWords(census.counted)}. Daten verändert: auf Oelde zugeschnitten, die Jahre ab 2010 zusammengefasst und je Feld die häufigste Zeit als Farbe gezeigt. Lizenz: ${LICENSES["Datenlizenz Deutschland Namensnennung 2.0"]}</li>`);
 sources.push(`<li>${link("https://www.opengeodata.nrw.de/produkte/umwelt_klima/energie/solarkataster/photovoltaik/", potential.source)}, Stand ${monthOf(`${potential.edition}-01`)}: Wie viel Solarstrom einzelne Dächer liefern könnten, berechnet aus einem Laserscan von ${potential.scanned}. Daten verändert: Umrisse vereinfacht und auf die Dächer dieser Karte gelegt, Zahlen gerundet, Nummern der Gebäude weggelassen. Lizenz: ${LICENSES["Datenlizenz Deutschland Zero 2.0"]}</li>`);
+const nature = json(join(here, "naturkalender.json")), [, , hazelThen, hazelNow] = nature.signs["hazel.bloom"];
+sources.push(`<li>${link("https://opendata.dwd.de/climate_environment/CDC/observations_germany/phenology/annual_reporters/", nature.source)}: Wann Pflanzen ${nature.years.join(" und ")} blühten, grün wurden und geerntet wurden, abgerufen am ${inWords(nature.read)}. Daten verändert: einzelne Termine ausgewählt und Mittelwerte berechnet. ${licensed(nature.license)}</li>`);
 const zoning = json(join(here, "plaene.json"));
 sources.push(`<li>${link(zoning.url, zoning.source)}: Umrisse, Namen, Stand und Daten der Bebauungspläne und der Änderungen des Flächennutzungsplans, abgerufen am ${inWords(zoning.read)}. Daten verändert: Schreibweise der Namen vereinheitlicht, aufgegebene Verfahren weggelassen, Flächen berechnet. Lizenz: ${LICENSES["Datenlizenz Deutschland Namensnennung 2.0"]}</li>`);
 // The photos' licenses ask for the names of those who took them. They stand here once, and not at each building.
@@ -195,7 +198,7 @@ const fill = {
   DSB: who.datenschutzbeauftragte ? `<p>Datenschutzbeauftragte Stelle: ${safe(who.datenschutzbeauftragte)}</p>` : "",
   GRUNDLAGE: LAW[who.betreiberart] ?? "Anbieter", POSTFACH: `<p>${MAILBOX}</p>`,
   HINWEIS: KINDS[who.betreiberart] ?? need("betreiberart", "Wer die Seite betreibt: privat, Verein oder Stadt Oelde"),
-  FAHRPLANTAG: day, DACHSTAND: monthOf(`${potential.edition}-01`), DACHSCAN: String(potential.scanned), FELDERJAHR: String(json(join(from, "fields.json")).year), WINDSTAND: asked, SOLARSTAND: inWords(solar.read), ZAEHLJAHR: String(counted.year), GUTACHTEN: counted.town, LADESTAND: inWords(charging.edition), PLANSTAND: inWords(zoning.read), GRENZSTAND: inWords(json(join(source, "border.json")).checked), LUFTBILDTAG: inWords(solar.photo.flown), LATERNEN: things.lamps.length.toLocaleString("de-DE"), TYPISCH: `etwa ${(Math.round(things.usual.length / 50) * 50).toLocaleString("de-DE")}`, DINGESTAND: inWords(things.read), GEPARKT: json(join(from, "parked-cars.json")).cars.length.toLocaleString("de-DE"), STAND: new Intl.DateTimeFormat("de-DE", { dateStyle: "long", timeZone: "Europe/Berlin" }).format(new Date()),
+  FAHRPLANTAG: day, DACHSTAND: monthOf(`${potential.edition}-01`), DACHSCAN: String(potential.scanned), FELDERJAHR: String(json(join(from, "fields.json")).year), WINDSTAND: asked, SOLARSTAND: inWords(solar.read), ZAEHLJAHR: String(counted.year), GUTACHTEN: counted.town, LADESTAND: inWords(charging.edition), PLANSTAND: inWords(zoning.read), NATURSTAND: inWords(nature.read), HASELALT: wordsOf(hazelThen), HASELNEU: wordsOf(hazelNow), GRENZSTAND: inWords(json(join(source, "border.json")).checked), LUFTBILDTAG: inWords(solar.photo.flown), LATERNEN: things.lamps.length.toLocaleString("de-DE"), TYPISCH: `etwa ${(Math.round(things.usual.length / 50) * 50).toLocaleString("de-DE")}`, DINGESTAND: inWords(things.read), GEPARKT: json(join(from, "parked-cars.json")).cars.length.toLocaleString("de-DE"), STAND: new Intl.DateTimeFormat("de-DE", { dateStyle: "long", timeZone: "Europe/Berlin" }).format(new Date()),
   LIVE: asks, DATEN: sources.join("\n"), FOTOGRAFEN: photographers.join("\n"),
   MELDEN: who.email ? `<h3>Etwas stimmt nicht?</h3><p>Hinweise sind willkommen: ${mail()}</p>` : "",
   VERSION: safe(built), KARTE_JS: short(entry), KARTE_CSS: styled("karte"), TEXT_CSS: styled("text"),

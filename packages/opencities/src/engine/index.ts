@@ -10,6 +10,7 @@ export type { PaintName, Way } from "./explore/kit.ts";
 export { ME } from "./explore/others.ts";
 export { neighborsOf, regions, type Region, type Shown } from "./regions.ts";
 export type { Here } from "./here.ts";
+export type { Calendar } from "./seasons.ts";
 export type { Air, Weather } from "./air.ts";
 export { type Time } from "./light.ts";
 export { STYLES } from "./styles.ts";

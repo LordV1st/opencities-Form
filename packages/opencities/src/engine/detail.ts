@@ -7,7 +7,7 @@ import { sharpGround, type SharpGround } from "./sharp-ground.ts";
 import { treeVariation } from "./scenery-format.mjs";
 import { LAYERED, SLENDER, COLUMN, CONE, OAK, OPEN, OVAL, PALM, plain, SPREADING, RED, ROUND, shapeIn, tallOf, USUAL } from "./tree-shapes.mjs";
 import { treeFragment, treeShadowVertex, treeVertex } from "./shaders.ts";
-import type { treeKit } from "./trees.ts";
+import type { treeKit, Year } from "./trees.ts";
 export type { Scenery } from "./scenery.ts";
 
 /** Whether to draw less, as on a phone. */
@@ -215,7 +215,7 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
   };
 
   /** The shapes and pictures of real trees. They come after the city, because nobody waits for a tree. */
-  let kit: Awaited<ReturnType<typeof treeKit>> | null = null;
+  let kit: Awaited<ReturnType<typeof treeKit>> | null = null, /** The day of the year that the trees show. */ year: Year | null = null;
   const grove = async (renderer: THREE.WebGLRenderer) => {
     // The lights of Christmas hang only on the drawn shapes.
     if (christmas) return;
@@ -223,6 +223,7 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
     if (gone) return made.dispose();
     made.ready(renderer);
     kit = made;
+    if (year) kit.year(year);
   };
 
   let brush: { shapes: ReturnType<typeof treeShapes>; materials: THREE.ShaderMaterial[] } | undefined;
@@ -379,6 +380,8 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
       if (grown) trees.value += (1 - trees.value) * step;
       if (wooded) woods.value += (1 - woods.value) * step;
     },
+    /** Shows the trees on a day of the year, or with null as they always are. */
+    year(next: Year | null) { year = next; kit?.year(next); },
     /** How many trees are drawn with all their leaves. */
     treeStatus: () => kit?.status() ?? null,
     /** `worn` is for a headset, which draws everything twice: trees turn simple closer by, because they are most of what a street draws. */

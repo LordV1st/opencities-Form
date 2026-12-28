@@ -50,6 +50,7 @@
   <symbol id="i-plan" viewBox="0 0 24 24"><path d="M4 5.500l5.300-2 5.400 2 5.300-2v15l-5.300 2-5.400-2-5.300 2zM4 12l7 1.500 3.700-3.500 5.300 1M11 13.500l-1.700 5"/></symbol>
   <symbol id="i-roof" viewBox="0 0 24 24"><path d="M2.500 13.500L9 5.500h12.500l-6.500 8zM6 13.500V20h12v-9.500M9.500 13.500L15.800 5.500M5.700 9.500h12.500"/></symbol>
   <symbol id="i-past" viewBox="0 0 24 24"><path d="M4.600 9.500a8 8 0 1 1-.6 3.500M4 4.500v5h5M12 8v4.500l3 1.800"/></symbol>
+  <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M5 19c0-8.500 4.500-14 14.500-14.500C20 14.500 14.500 19 7.500 17.500M5 20.500C6.500 15.500 9.500 12 14 9.500"/></symbol>
   <symbol id="i-house" viewBox="0 0 24 24"><path d="M4 11.500L12 4.500l8 7M6 10v9.500h12V10M10 19.500V14h4v5.500"/></symbol>
 </defs></svg>
 
@@ -175,6 +176,10 @@
 </template>
 <template id="about-felder">
     <p>Die Karte zeigt, was Landwirte für {{FELDERJAHR}} gemeldet haben, wenn sie Förderung beantragen. Flächen ohne Antrag fehlen. In welche Richtung ein Feld bearbeitet wird, ist bei etwa zwei von drei Feldern aus dem amtlichen Luftbild abgelesen, sonst folgen die Reihen der längeren Seite. Farben, Wuchshöhen, Fahrspuren, einzelne Pflanzen, Obstbäume und Strohballen sind typisch für den Monat, aber nicht gemessen. Welche Gerstenfelder im Juli schon abgeerntet sind, ist angenommen. Was wirklich gerade auf dem Feld steht, zeigt die Karte nicht.</p>
+</template>
+<template id="about-natur">
+  <p>In der Gegend um Stromberg schreiben Ehrenamtliche seit 1955 für den Deutschen Wetterdienst auf, wann Pflanzen blühen, grün werden und Felder geerntet werden. Quelle: <a href="https://www.dwd.de/DE/klimaumwelt/klimaueberwachung/phaenologie/phaenologie_node.html" target="_blank" rel="noopener">Deutscher Wetterdienst</a>, abgerufen am {{NATURSTAND}}, Mittelwerte daraus berechnet. Genannt ist immer der erste Tag, an dem etwas in der Umgebung zu sehen war. Am einzelnen Baum oder Feld kann es früher oder später gewesen sein.</p>
+  <p>Die Karte zeichnet danach Bäume und Felder. Häuser, Bäume und Felder sind auch 1976 die von heute. Nach der Ernte steht auf jedem Feld wieder dieselbe Frucht, weil die nächste nicht bekannt ist. Farben, Wuchshöhen und wie lange etwas blüht, sind typisch und nicht gemessen. Wo ein Tag fehlt, etwa beim Laubfall 1976, richtet sich die Zeichnung nach dem Mittel der Jahre oder nach ähnlichen Bäumen. Welche Arten in Gärten und an Straßen stehen, ist meist nicht bekannt. Zwei Jahre allein zeigen noch keinen Wandel des Klimas. Dafür stehen die Mittel vieler Jahre: Die Hasel blüht seit 2011 im Schnitt am {{HASELNEU}}, bis 1990 war es der {{HASELALT}}.</p>
 </template>
 <template id="about-charge">
   <p>Standort, Leistung, Stecker und Beginn stehen im Ladesäulenregister der Bundesnetzagentur, hier mit Stand vom {{LADESTAND}}. Gezeigt sind die Stationen von Firmen, Stadt und Stadtwerken, nicht die von Privatleuten. Grün mit Blitz heißt, dass etwas frei ist, Rot mit Balken, dass alles belegt ist. Grau heißt außer Betrieb oder ohne aktuelle Meldung.</p>

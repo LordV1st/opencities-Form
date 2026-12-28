@@ -23,6 +23,20 @@ const FAMILIES: Record<keyof typeof SHEETS, readonly Kind[]> = {
   woods: [...[0, 1, 2, 3, 4, 5].map((picture) => ({ picture })), { picture: 5, tint: [1.75, 1.75, 1.15] }],
 };
 const [ACORN, LIME, MAPLE, YOUNG, COPPER] = [0, 1, 2, 3, 4], [FAGUS, BIRCH, ALDER, ASPEN, SCOTS, FIR, LARIX] = [0, 1, 2, 3, 4, 5, 6];
+/** Trees that have their own dates in the year. Small ones may be any tree, and go with the others that are young. */
+export type TreeName = "oak" | "lime" | "maple" | "young" | "beech" | "birch" | "alder" | "poplar" | "larch";
+/** Days of the year: when the first leaves are open, when half of them have turned, and when half have fallen. */
+export type Leafing = { leaf: number; color: number; fall: number };
+export type Year = { day: number; trees: Record<TreeName, Leafing> };
+/** What each kind of tree is called in a year, and the color its leaves turn to, as many times their own brightness. Nobody measured the colors. A name that is missing stays green all year. */
+const TURNS: Record<keyof typeof SHEETS, readonly ([name: TreeName, color: readonly [number, number, number]] | null)[]> = {
+  broadleaf: [["oak", [1.75, 1.22, 0.62]], ["lime", [1.95, 1.62, 0.55]], ["maple", [2.2, 1.6, 0.5]], ["young", [1.7, 1.36, 0.62]], ["maple", [1.8, 0.82, 0.66]]],
+  conifers: [null, null],
+  // An alder drops its leaves while they are green.
+  woods: [["beech", [1.95, 1.16, 0.55]], ["birch", [2.1, 1.7, 0.52]], ["alder", [1.1, 1.05, 0.62]], ["poplar", [2.0, 1.65, 0.54]], null, null, ["larch", [1.9, 1.45, 0.55]]],
+};
+/** Leaves that were always there and never turn. */
+const EVERGREEN: Leafing = { leaf: -1e4, color: 1e4, fall: 1e4 };
 /** The shapes that every place has pictures for, and the ones that need the pictures of a wood. */
 export const PICTURED = { broadleaf: [USUAL, ROUND, SPREADING, OVAL, RED], conifers: [USUAL, CONE], woods: [OAK, BEECH, HARDWOOD, SOFTWOOD, POPLAR, PINE, LARCH, SPRUCE] } as const;
 
@@ -88,7 +102,11 @@ export async function treeKit({ scene, light, uniforms, defines, grown, conifers
   const fill = <T,>(list: T[], rest: T) => Array.from({ length: KINDS }, (_, i) => list[i] ?? rest), close = { value: 0 };
   // Edges of leaves are shared out over a pixel's samples. The picture itself stays opaque.
   const solid = { alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor } as const;
-  const card = new THREE.PlaneGeometry(2, 2);
+  const card = new THREE.PlaneGeometry(2, 2), day = { value: 0 };
+  let year: Year | null = null;
+  /** Compiles a tree's shader with the year or without. In a place that shows no year it costs nothing. */
+  const dated = (m: THREE.Material | THREE.Material[]) => { for (const one of [m].flat() as THREE.ShaderMaterial[]) { const { YEAR, ...rest } = one.defines ?? {}; one.defines = year ? { ...rest, YEAR: 1 } : rest; one.needsUpdate = true; } };
+  const turn = ({ name, own }: { name: keyof typeof SHEETS; own: Uniforms }) => TURNS[name].forEach((t, i) => { const { leaf, color, fall } = (t && year?.trees[t[0]]) || EVERGREEN; (own.uLeafing.value as THREE.Vector3[])[i].set(leaf, color, fall); });
   /** Up close: at most this many trees with real leaves, shared by all kinds. */
   const most = small ? 220 : 420, stands = new Set<Stand>();
 
@@ -100,6 +118,7 @@ export async function treeKit({ scene, light, uniforms, defines, grown, conifers
     const own: Uniforms = {
       ...light, ...uniforms, uGrown: grown, uClose: close, uScale: scale, uSide: { value: side }, uTrees: { value: trees }, uLit: { value: lit }, uBoughs: { value: boughs }, uBarkPicture: { value: bark }, uInside: { value: inside }, uKinds: { value: SHAPES.length },
       uSheet: { value: new THREE.Vector2(2, Math.ceil(shapes.length / 2)) }, uPicture: { value: fill(kinds.map((k) => k.picture), 0) }, uTint: { value: fill(kinds.map((k) => new THREE.Vector3(...(k.tint ?? [1, 1, 1]))), new THREE.Vector3(1, 1, 1)) },
+      uDay: day, uLeafing: { value: Array.from({ length: KINDS }, () => new THREE.Vector3()) }, uAutumn: { value: fill(TURNS[name].map((t) => new THREE.Vector3(...(t?.[1] ?? [1, 1, 1]))), new THREE.Vector3(1, 1, 1)) },
       uWide: { value: fill(of((s) => s.wide), 0) }, uBark: { value: fill(of((s) => new THREE.Vector3(...s.bark)), new THREE.Vector3()) },
     };
     const cardPaint = new THREE.ShaderMaterial({ defines, vertexShader: cardVertex, fragmentShader: cardFragment, uniforms: own, ...solid });
@@ -115,13 +134,14 @@ export async function treeKit({ scene, light, uniforms, defines, grown, conifers
       m.frustumCulled = false; m.visible = false; m.renderOrder = 11;
       return { g, m, tree, ground };
     });
-    return { side, own, pictures, cardPaint, closePaint, near };
+    return { name, side, own, pictures, cardPaint, closePaint, near };
   };
   const families: Awaited<ReturnType<typeof family>>[] = [], shapes = new Set<number>();
   let side = Infinity;
   const add = async (name: keyof typeof SHEETS, grown: THREE.IUniform<number>) => {
     const made = await family(name, grown);
     families.push(made);
+    if (year) { turn(made); dated([made.cardPaint, made.closePaint]); }
     scene.add(...made.near.map(({ m }) => m));
     side = Math.min(side, made.side);
     for (const shape of PICTURED[name]) shapes.add(shape);
@@ -148,10 +168,11 @@ export async function treeKit({ scene, light, uniforms, defines, grown, conifers
       g.setAttribute("aTree", new THREE.InstancedBufferAttribute(spots, 4)); g.setAttribute("aGround", new THREE.InstancedBufferAttribute(under, 4));
       g.instanceCount = order.length;
       g.boundingSphere = new THREE.Sphere(new THREE.Vector3(cx, middle, cz), radius);
-      const cards = new THREE.Mesh(g, cardPaint), shadow = shadowOf(cardShadowVertex, g, cardShadowFragment, { uTrees: own.uTrees, uSheet: own.uSheet, uWide: own.uWide, uPicture: own.uPicture, uGrown: own.uGrown });
+      const cards = new THREE.Mesh(g, cardPaint), shadow = shadowOf(cardShadowVertex, g, cardShadowFragment, { uTrees: own.uTrees, uSheet: own.uSheet, uWide: own.uWide, uPicture: own.uPicture, uGrown: own.uGrown, uDay: day, uLeafing: own.uLeafing, uAutumn: own.uAutumn });
       cards.renderOrder = 11;
       cards.matrixAutoUpdate = false;
       scene.add(cards);
+      if (year) dated(shadow.material);
       const stand: Stand = { family, spots, under, starts, west, north, middle: new THREE.Vector3(cx, middle, cz), cards, shadow };
       stands.add(stand);
       return () => { stands.delete(stand); scene.remove(cards, shadow); g.dispose(); for (const m of [shadow.material].flat()) m.dispose(); };
@@ -212,6 +233,14 @@ export async function treeKit({ scene, light, uniforms, defines, grown, conifers
     /** Gets the pictures of the trees that stand only in woods, with a pause after each one, because the large ones take the page a moment. */
     async addWoods(renderer: THREE.WebGLRenderer, grown: THREE.IUniform<number>, rest: () => Promise<void>) {
       for (const p of await add("woods", grown)) { await rest(); handOver(renderer, p); }
+    },
+    /** Shows the trees as they are on a day of the year, or with null in full leaf. */
+    year(next: Year | null) {
+      const other = !next !== !year;
+      year = next;
+      if (next) day.value = next.day;
+      families.forEach(turn);
+      if (other) { for (const { cardPaint, closePaint } of families) dated([cardPaint, closePaint]); for (const { shadow } of stands) dated(shadow.material); }
     },
     /** Whether a tree waits for the pictures of the woods. */
     inWoods: (shape: number, tall: number, variation: number) => kindOf(shape, tall, variation, conifers)[0] === 1,

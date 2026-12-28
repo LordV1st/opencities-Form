@@ -213,6 +213,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   let painted: import("./roof-paint.ts").PaintedRoofs | null = null;
   /** The season that the page wants to see on the fields. */
   let grown = season === undefined ? "summer" as const : season;
+  /** The day of the year that the page wants to see instead, also while its code still loads, and what the fields look like then. */
+  let calendar: import("./seasons.ts").Calendar | null = null, seasons: ReturnType<typeof import("./seasons.ts").seasonsOf> | null = null, ofDay: import("./fields.ts").Dress | null = null;
   let fields: import("./fields.ts").Fields | null = null, turbines: import("./turbines.ts").Turbines | null = null, solar: import("./solar.ts").Solar | null = null, borderLine: ReturnType<typeof import("./border-line.ts").borderLine> | null = null, streets: import("./counted.ts").Counted | null = null, overlay: import("./overlay.ts").Overlay | null = null, olden: ReturnType<typeof import("./past.ts").pastOf> | null = null, roofPaint: import("./roof-paint.ts").RoofPaint | null = null, trails: import("./trails.ts").Trails | null = null, charging: import("./charging.ts").Charging | null = null, road: import("./road.ts").RoadNews | null = null, roadNews: import("./road-events.ts").RoadEvent[] = [], roadPick: string | null = null, buses: import("./buses.ts").Buses | null = null, things: import("./street-things.ts").StreetThings | null = null, parked: import("./parked-cars.ts").ParkedCars | null = null, busInfo: ReturnType<typeof import("./bus-card.ts").busCard> | null = null, /** A bus that the view stays with, until someone moves the map. */ riding = false;
   /** The spot of the person with the phone, and whether the view stays there and turns with them. */
   let mark: HereMark | null = null, follows = false;
@@ -571,8 +573,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   };
   /** Shows the fields in their season. Under areas they are plain like the photo, because ripe crops have colors like theirs. */
   const dress = () => {
-    const next = laid ? null : grown;
-    if (!fields || fields.season === next) return;
+    const next = laid ? null : ofDay ?? grown;
+    if (!fields || fields.shown === next) return;
     const had = fields.chosen;
     fields.show(next);
     if (had && !fields.chosen) onField?.(null);
@@ -1005,6 +1007,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     // While roaming, the spot is where the eye is. On the map it is a little in front of the middle, where people see the most, less so from farther than `full` meters.
     const roams = Boolean(person || vehicle?.frame), eye = camera.position, away = roams ? Math.max(0, eye.y - city.ground(eye.x, eye.z)) : cam.distance;
     const spotNear = (share: number, full: number) => { const k = roams ? 1 : share * Math.min(1, full / Math.max(1, cam.distance)); return [look.x + (eye.x - look.x) * k, look.z + (eye.z - look.z) * k] as const; };
+    if (seasons?.step(flow)) wake();
     if (fields?.step(flow, ...spotNear(0.35, 260), away)) wake();
     turbines?.step(still ? 0 : dt, flow);
     things?.step(...spotNear(0.3, 300), away, camera, height);
@@ -1747,7 +1750,19 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     /** Moves the sun, or brings out the moon and the city's lights. Places open in the afternoon. */
     time(t: Time) { city.setTime(t); next?.setTime(t); wake(); },
     /** Shows the fields in spring or in summer, or with null only the photo of the ground. It gives what grows on the map and the season that shows, or null where there are no fields. */
-    fields(next?: import("./fields.ts").Season | null) { if (!fields) return null; if (next !== undefined) { grown = next; dress(); } return { ...fields.crops(), season: fields.season, status: fields.status(), at: (at: [lat: number, lon: number]) => { const f = fields!.at(...spotOf(at)); return f && fields!.facts(f); } }; },
+    fields(next?: import("./fields.ts").Season | null) { if (!fields) return null; if (next !== undefined) { grown = next; dress(); } return { ...fields.crops(), season: laid ? null : grown, status: fields.status(), at: (at: [lat: number, lon: number]) => { const f = fields!.at(...spotOf(at)); return f && fields!.facts(f); } }; },
+    /** Shows trees and fields on a day of the year, or with null as they always are. `crops` and `trees` name the days when each kind was sown, in bloom, ripe or without leaves. The rest follows dates that are usual in the north of Germany. Its code loads when someone first asks for it. */
+    async calendar(next: import("./seasons.ts").Calendar | null) {
+      calendar = next;
+      if (!seasons) {
+        if (!next) return;
+        const { seasonsOf } = await import("./seasons.ts");
+        if (gone()) return;
+        seasons ??= seasonsOf({ fields: (dressed) => { ofDay = dressed; dress(); }, trees: city.year });
+      }
+      seasons.show(calendar);
+      wake();
+    },
     /** The wind turbines, the oldest first and the planned ones last. `on` puts a dot over each one, `planned` shows the ones that aren't built yet, and `choose` takes a number from the register. It gives null where there are none. */
     turbines(next: { on?: boolean; planned?: boolean; choose?: string } = {}) { if (!turbines) return null; const had = turbines.chosen; if (next.on !== undefined) turbines.show(next.on); if (next.planned !== undefined) turbines.plan(next.planned); if (had && !turbines.chosen) onTurbine?.(null); if (next.choose) { letGo(); onTurbine?.(turbines.choose(next.choose)); } return { on: turbines.on, planned: turbines.planned, /** Where they face, as a compass direction in degrees. */ facing: turbines.facing, all: turbines.all(), status: turbines.status }; },
     /** The solar plants, the oldest first and the planned ones last. `on` makes them stand out, `planned` shows the ones that aren't built yet, and `choose` takes a number from the register. It gives null where there are none. */

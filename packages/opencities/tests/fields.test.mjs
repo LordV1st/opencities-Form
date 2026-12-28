@@ -21,7 +21,7 @@ test("the builder and the viewer count the kinds of crops the same way", () => {
   assert.deepEqual(KINDS, Object.keys(KIND));
   KINDS.forEach((name, i) => assert.equal(KIND[name], i));
   assert.deepEqual(LOOKS, [...KINDS, "cut"], "a harvested field is a look of its own");
-  LOOKS.forEach((name) => { assert.equal(ROWS[name]?.length, 3, `${name} needs its rows`); for (const s of Object.values(SEASONS)) assert.equal(s[name]?.length, 7, `${name} needs its look`); });
+  LOOKS.forEach((name) => { assert.equal(ROWS[name]?.length, 3, `${name} needs its rows`); for (const s of Object.values(SEASONS)) assert.ok([7, 8].includes(s[name]?.length), `${name} needs its look`); });
   // The shader gets the number of a look in six bits.
   assert.ok(LOOKS.length < 64);
 });

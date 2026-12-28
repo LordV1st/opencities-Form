@@ -563,6 +563,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     treesKnown: detail.treesKnown,
     streamTrees: Boolean(extras.scenery),
     treeStatus: detail.treeStatus,
+    year: detail.year,
     treesReady: detail.treesReady,
     treesFailed: detail.treesFailed,
     cancelTreesPrep: detail.cancelTreesPrep,
