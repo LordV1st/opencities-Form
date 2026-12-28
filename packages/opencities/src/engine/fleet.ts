@@ -12,7 +12,7 @@ export type Pose = {
   /** 1 while it brakes, and -1 when it is parked: nobody is inside and its lamps are off. */ brake: number; door: number; /** -1 is right, 1 left, and 2 both. */ blink: number;
   /** A number of its own between 0 and 1, and how much of it shows. */ seed: number; show: number;
 };
-type Shaped = Pick<Model, "long" | "wide" | "tall" | "wheel" | "room" | "shape"> & { /** It isn't a vehicle, so from far away it keeps its own plainest shape. */ thing?: true };
+type Shaped = Pick<Model, "long" | "wide" | "tall" | "tail" | "wheel" | "room" | "shape"> & { /** It isn't a vehicle, so from far away it keeps its own plainest shape. */ thing?: true };
 /** Pixels a car of 4.5 meters needs on the screen for each shape, from the most detailed to the plainest. */
 const PIXELS = [150, 42, 13], /** At most this many of each kind in each shape. */ MOST = [14, 120, 420, 1200], GONE = 1.6;
 
@@ -74,7 +74,7 @@ export function fleetOf(models: Shaped[], { group, uniforms, defines, counts, sm
   };
   const under = flat(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), { vertexShader: underVertex, fragmentShader: underFragment, uniforms, defines, side: THREE.DoubleSide }, 10, shades && Math.min(total, shades));
   const beam = flat(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0).rotateX(Math.PI / 2).scale(-1, 1, 1), { vertexShader: beamVertex, fragmentShader: beamFragment, uniforms, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }, 11);
-  const glow = flat(lampSquares(), { vertexShader: glowVertex, fragmentShader: glowFragment, uniforms, blending: THREE.AdditiveBlending, polygonOffset: false }, 13, total);
+  const tails = changing(total, 3), glow = flat(lampSquares().setAttribute("aTail", tails), { vertexShader: glowVertex, fragmentShader: glowFragment, uniforms, blending: THREE.AdditiveBlending, polygonOffset: false }, 13, total);
   const eye = new THREE.Vector3(), ahead = new THREE.Vector3();
   let scale = 1, sharp = 1, time = 0;
   return {
@@ -99,7 +99,7 @@ export function fleetOf(models: Shaped[], { group, uniforms, defines, counts, sm
       c.mesh.setMatrixAt(i, seat.matrix); c.tint.setXYZ(i, ...p.tint); c.drive.setXYZW(i, p.roll, p.steer, p.brake, p.door); c.self.setXYZ(i, p.seed, p.show, p.blink);
       // Nobody is in a parked car, so its lamps are off.
       const night = p.brake >= 0 && uniforms.uNight.value > 0.05;
-      if (night) glow.put(seat.matrix, m.wide, m.long / 2, lamps ? m.tall : -m.tall, p.show + (p.brake > 0.5 ? 2 : 0));
+      if (night) { tails.setXYZ(glow.mesh.count, ...(m.tail ?? [m.wide * 0.76, m.tall > 2.2 ? 1.05 : 0.86, m.long / 2] as const)); glow.put(seat.matrix, m.wide, m.long / 2, lamps ? 1 : 0, p.show + (p.brake > 0.5 ? 2 : 0)); }
       if (!shade || (level > 2 && !shades)) return;
       seat.position.y = p.y + 0.06; seat.scale.setScalar(1); seat.updateMatrix();
       under.put(seat.matrix, m.wide * p.size, (m.long / 2) * p.size, m.tall * p.size, p.show);
@@ -113,7 +113,7 @@ export function fleetOf(models: Shaped[], { group, uniforms, defines, counts, sm
     /** Shows what was put in. At most one new shape is made for each picture, so nothing stutters. */
     end() {
       for (const s of shapes) for (const c of s) if (c) { const n = c.mesh.count; c.mesh.visible = n > 0; if (n) { send(c.mesh.instanceMatrix, n); send(c.tint, n); send(c.drive, n); send(c.self, n); } }
-      for (const g of [under, beam, glow]) { const n = g.mesh.count; g.mesh.visible = n > 0; if (n) { send(g.mesh.instanceMatrix, n); send(g.boxes, n); } }
+      for (const g of [under, beam, glow]) { const n = g.mesh.count; g.mesh.visible = n > 0; if (n) { send(g.mesh.instanceMatrix, n); send(g.boxes, n); if (g === glow) send(tails, n); } }
       // The plainest one first, because it is the quickest.
       const next = [...wanted].sort((a, b) => Number(b.split(",")[1]) - Number(a.split(",")[1]))[0];
       wanted.clear();

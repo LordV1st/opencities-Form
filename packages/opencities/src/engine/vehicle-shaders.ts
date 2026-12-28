@@ -170,16 +170,17 @@ export const beamFragment = /* glsl */ `
     gl_FragColor = vec4(vec3(1.0, 0.93, 0.78) * uNight * 0.36 * vShow * one * smoothstep(0.0, 0.14, far) * pow(1.0 - far, 1.7) * (1.0 - smoothstep(uFar * 0.25, uFar * 0.8, vDist)), 1.0);
   }`;
 
-/** The glow around the lamps after dark, seen from the side they shine to. `position` is the corner of a glow, and `aLamp` says which lamp: left or right, front or back. `aBox` is half the width and length of the vehicle, its height (below zero when it has no lamps in front), and how much of it shows, plus 2 when it brakes. */
+/** The glow around the lamps after dark, seen from the side they shine to. `position` is the corner of a glow, and `aLamp` says which lamp: left or right, front or back. `aBox` is half the width and length of the vehicle, 0 when it has no lamps in front, and how much of it shows, plus 2 when it brakes. `aTail` is where its red lamps are: to the side, up and back. */
 export const glowVertex = /* glsl */ `
-  uniform float uNight, uFar; attribute vec4 aBox; attribute vec2 aLamp; varying vec2 vUv; varying vec3 vGlow;
+  uniform float uNight, uFar; attribute vec4 aBox; attribute vec3 aTail; attribute vec2 aLamp; varying vec2 vUv; varying vec3 vGlow;
   void main() {
-    float front = step(0.0, aLamp.y), brakes = step(1.5, aBox.w), big = step(2.2, abs(aBox.z)), size = mix(0.34 + 0.16 * brakes, 0.5, front);
-    vec4 world = instanceMatrix * vec4(aLamp.x * aBox.x * 0.76, mix(mix(0.86, 1.05, big), 0.70, front), aLamp.y * (aBox.y + 0.04), 1.0), mv = modelViewMatrix * world;
+    float front = step(0.0, aLamp.y), brakes = step(1.5, aBox.w), size = mix(0.34 + 0.16 * brakes, 0.5, front);
+    vec3 lamp = mix(aTail, vec3(aBox.x * 0.76, 0.70, aBox.y), front);
+    vec4 world = instanceMatrix * vec4(aLamp.x * lamp.x, lamp.y, aLamp.y * (lamp.z + 0.04), 1.0), mv = modelViewMatrix * world;
     vec3 way = normalize((modelViewMatrix * vec4(normalize(instanceMatrix[2].xyz) * aLamp.y, 0.0)).xyz);
     float dist = length(mv.xyz), seen = smoothstep(0.05, 0.85, dot(way, -mv.xyz / dist)) * (1.0 - smoothstep(uFar * 0.45, uFar * 0.9, dist));
     vUv = position.xy;
-    vGlow = mix(vec3(1.0, 0.08, 0.05) * (0.45 + 0.55 * brakes), vec3(1.0, 0.94, 0.82) * 0.85, front) * seen * min(1.0, aBox.w - 2.0 * brakes) * uNight * (1.0 - front * step(aBox.z, 0.0));
+    vGlow = mix(vec3(1.0, 0.08, 0.05) * (0.45 + 0.55 * brakes), vec3(1.0, 0.94, 0.82) * 0.85, front) * seen * min(1.0, aBox.w - 2.0 * brakes) * uNight * (1.0 - front * step(aBox.z, 0.5));
     // From far away it stays a dot.
     mv.xyz += vec3(position.xy * max(size, dist * 0.0021), 0.0) - mv.xyz / dist * 0.3;
     gl_Position = projectionMatrix * mv;

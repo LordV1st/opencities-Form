@@ -182,7 +182,7 @@ function tail(k: Coachwork, detail: Detail) {
 
 /** A dustcart that takes bins at its back, with three axles. Its measures are those of usual ones: about 9.5 m long, 2.5 m wide and 3.5 m high. */
 const cart: Model = {
-  long: 9.5, wide: W, tall: 3.5, axles: [AXLES[0], -(AXLES[1] + AXLES[2]) / 2], wheel: WHEEL, room: { half: W - 0.09, low: 1.24, high: 2.62, back: BACK + 0.06, front: FRONT - 0.3, seats: [FRONT - 1.15, 1, 1] },
+  long: 9.5, wide: W, tall: 3.5, tail: [1.1, 1.215, 4.26], axles: [AXLES[0], -(AXLES[1] + AXLES[2]) / 2], wheel: WHEEL, room: { half: W - 0.09, low: 1.24, high: 2.62, back: BACK + 0.06, front: FRONT - 0.3, seats: [FRONT - 1.15, 1, 1] },
   shape(detail) {
     const k = new Coachwork(detail);
     cab(k, detail); chassis(k, detail); body(k, detail); tail(k, detail);
