@@ -25,6 +25,8 @@
 //   node eigene-seite/pruefen.mjs einwohner the columns that say how many people live where, and taps on them. GERAET=computer does it on a computer
 //   node eigene-seite/pruefen.mjs klima     the pillars on the market square, one for each year: the slider, a tap, the way to a pillar and a walk along them.
 //                                           GERAET=computer does it on a computer
+//   node eigene-seite/pruefen.mjs muell     the tours of the dustcarts: the search, another district, a ride along, and one that is broken off. GERAET=computer
+//                                           does it on a computer
 //   node eigene-seite/pruefen.mjs baeume [folder]   only takes the same pictures of trees every time and counts what is drawn, to
 //                                           compare two versions. The folder is a finished page, if not the newest one
 //   node eigene-seite/pruefen.mjs messen [folder] [polterkuhle,wald]   how fast a finished page opens and moves, to compare two versions: what it loads, how long it
@@ -64,9 +66,9 @@ import { serve } from "./zeigen.mjs";
 
 const { chromium } = (() => { const need = createRequire(import.meta.url); try { return need("playwright"); } catch { return need("playwright-core"); } })();
 const root = join(dirname(fileURLToPath(import.meta.url)), ".."), pictures = join(root, ".cache/eigene-seite/bilder"), what = process.argv[2] ?? "handy";
-const PORTS = { orte: 6400 + (process.pid % 180), messen: 8000 + (process.pid % 1900), einwohner: 7600 + (process.pid % 90), klima: 7700 + (process.pid % 90), hitze: 7900 + (process.pid % 90), foto: 6900 + (process.pid % 100), nah: 7000 + (process.pid % 300), regen: 7300 + (process.pid % 200), tageszeit: 5310 + (process.pid % 200), naeher: 6100 + (process.pid % 400), zeit: 5900 + (process.pid % 200), saeulen: 5600 + (process.pid % 300), wetter: 5510 + (process.pid % 200), strom: 6600 + (process.pid % 200), tastatur: 4116 + (process.env.GERAET ? 1 : 0), standort: 4110, laden: 4109, anhalten: 4108, zoom: 4515 + (process.pid % 200), handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, tempo: 4314, baeume: 4115 + (process.pid % 200), blick: 4800 + (process.pid % 700) }, port = PORTS[what], home = `http://localhost:${port}`;
+const PORTS = { orte: 6400 + (process.pid % 180), muell: 9900 + (process.pid % 90), messen: 8000 + (process.pid % 1900), einwohner: 7600 + (process.pid % 90), klima: 7700 + (process.pid % 90), hitze: 7900 + (process.pid % 90), foto: 6900 + (process.pid % 100), nah: 7000 + (process.pid % 300), regen: 7300 + (process.pid % 200), tageszeit: 5310 + (process.pid % 200), naeher: 6100 + (process.pid % 400), zeit: 5900 + (process.pid % 200), saeulen: 5600 + (process.pid % 300), wetter: 5510 + (process.pid % 200), strom: 6600 + (process.pid % 200), tastatur: 4116 + (process.env.GERAET ? 1 : 0), standort: 4110, laden: 4109, anhalten: 4108, zoom: 4515 + (process.pid % 200), handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, tempo: 4314, baeume: 4115 + (process.pid % 200), blick: 4800 + (process.pid % 700) }, port = PORTS[what], home = `http://localhost:${port}`;
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
-const SCREENS = { orte: PHONE, messen: PHONE, einwohner: PHONE, klima: PHONE, hitze: PHONE, foto: { viewport: { width: 1200, height: 750 } }, nah: PHONE, tageszeit: { viewport: { width: 1200, height: 750 } }, naeher: { viewport: { width: 600, height: 450 } }, zeit: PHONE, regen: PHONE, saeulen: { viewport: { width: 480, height: 560 } }, wetter: { viewport: { width: 1200, height: 750 } }, tastatur: { viewport: { width: 1000, height: 640 } }, standort: { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }, laden: PHONE, strom: PHONE, anhalten: { viewport: { width: 360, height: 480 }, hasTouch: true, isMobile: true }, zoom: PHONE, handy: PHONE, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } }, tempo: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }, blick: { viewport: { width: 1200, height: 750 } }, stelle: { viewport: { width: 480, height: 560 } } };
+const SCREENS = { orte: PHONE, muell: PHONE, messen: PHONE, einwohner: PHONE, klima: PHONE, hitze: PHONE, foto: { viewport: { width: 1200, height: 750 } }, nah: PHONE, tageszeit: { viewport: { width: 1200, height: 750 } }, naeher: { viewport: { width: 600, height: 450 } }, zeit: PHONE, regen: PHONE, saeulen: { viewport: { width: 480, height: 560 } }, wetter: { viewport: { width: 1200, height: 750 } }, tastatur: { viewport: { width: 1000, height: 640 } }, standort: { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }, laden: PHONE, strom: PHONE, anhalten: { viewport: { width: 360, height: 480 }, hasTouch: true, isMobile: true }, zoom: PHONE, handy: PHONE, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } }, tempo: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }, blick: { viewport: { width: 1200, height: 750 } }, stelle: { viewport: { width: 480, height: 560 } } };
 mkdirSync(pictures, { recursive: true });
 const server = await serve(join(root, ".cache/eigene-seite", what === "tempo" ? "vergleich" : ["baeume", "zoom", "messen"].includes(what) && process.argv[3] ? process.argv[3] : process.env.SEITE ?? "oelde"), port), wrong = [];
 const browser = await chromium.launch({ ...(process.env.CHANNEL && { channel: process.env.CHANNEL }), args: process.env.GRAFIK ? [`--use-angle=${process.env.GRAFIK}`, "--enable-gpu", "--ignore-gpu-blocklist"] : ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
@@ -1190,6 +1192,57 @@ if (what === "klima") {
   await page.evaluate(() => document.querySelector("#chips [aria-label='Klima seit 1881 ausschalten']").click());
   await wait(1500);
   expect(!(await ring()) && !(await label()), "The pillars or the year over them stay after the theme is off");
+  await finish();
+}
+
+if (what === "muell") {
+  const device = process.env.GERAET ?? "handy", asked = [], status = () => page.evaluate(() => window.oelde.roundStatus());
+  page.on("request", (r) => { if (/\/(muell|muell-fahrten|rounds)-[^/]*\.js$/.test(r.url())) asked.push(r.url().match(/\/(muell-fahrten|muell|rounds)-/)[1]); });
+  /** Waits until the tours are as `test` wants them. It runs in the page. */
+  const until = (test, during, given) => page.waitForFunction(test, given, { timeout: 90_000, polling: 200 }).catch(async () => wrong.push(`${during}, the tours are at ${JSON.stringify(await status())}`));
+  await page.goto(home);
+  await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
+  await wait(1500);
+  expect(!asked.length, `The tours load before anybody asks for them: ${asked}`);
+  // Whoever only looks for a street gets its dates without the tours.
+  await page.fill("#q", "Müllabfuhr Bultstraße");
+  await page.waitForSelector("#hits li", { timeout: 30_000 });
+  expect(asked.includes("muell") && !asked.includes("muell-fahrten"), `The search loads ${asked}`);
+  await page.evaluate(() => document.querySelector("#hits li").click());
+  await until(() => window.oelde.roundStatus()?.carts[0]?.district === 0, "After a street of district 1 was chosen");
+  await page.waitForFunction(() => /Bezirk 1 ·[^]*Restmüll[^]*Verbindlich/.test(document.querySelector("#sheet:not([hidden])")?.innerText), null, { timeout: 30_000 }).catch(async () => wrong.push(`The card of a street says ${JSON.stringify(await words())}`));
+  expect(asked.includes("muell-fahrten") && asked.includes("rounds"), `The files of the tours have other names now (${asked}), so nothing says any more that they load too early`);
+  await wait(3500);
+  await shot(`${device}-strasse`);
+  await named("Hier mitfahren");
+  await until(() => { const now = window.oelde.roundStatus(); return now?.playing && now.pace === 1; }, "During a ride");
+  await wait(4000);
+  const off = await page.evaluate(() => { const { at } = window.oelde.gaze().goal, cart = window.oelde.roundStatus().carts[0].at; return Math.hypot((at[0] - cart[0]) * 111320, (at[1] - cart[1]) * 68800); });
+  expect(off < 6, `The view is ${off.toFixed(0)} m away from the cart that it rides with`);
+  expect(device !== "handy" || !(await words()), "On a phone the sheet lies over the ride");
+  await shot(`${device}-mitfahrt`);
+  await page.evaluate(() => { const button = [...document.querySelectorAll("#chips button")].find((b) => b.textContent.trim() === "Müll"); if (document.querySelector("#sheet").hidden) button.click(); });
+  // Another district has another tour. The slider and the list stay the same ones, and reach to the end of it.
+  await page.waitForSelector("#page select");
+  await page.evaluate(() => { window.kept = [...document.querySelectorAll("#page :is(select, input[type=range])")]; });
+  expect(await page.evaluate(() => { const all = [...document.querySelectorAll("#page .swatches button")]; return all.length === 4 && all.every((b) => b.offsetTop === all[0].offsetTop && b.scrollWidth <= b.offsetWidth); }), "The four bins don't fit beside each other");
+  await page.selectOption("#page select", { index: 8 });
+  await until(() => window.oelde.roundStatus()?.carts[0]?.district === 7, "After another district was chosen");
+  await wait(2500);
+  expect(await page.evaluate(() => window.kept.length === 2 && window.kept.every((el) => el.isConnected)), "The slider or the list of districts was replaced under people's fingers");
+  await page.evaluate(() => { const slider = document.querySelector("#page input[type=range]"); slider.value = slider.max; slider.dispatchEvent(new Event("input")); });
+  await until(() => { const { at, long, carts } = window.oelde.roundStatus(); return at === long && carts.every((c) => c.emptied === c.bins); }, "At the end of the slider");
+  await page.evaluate(() => { const slider = document.querySelector("#page input[type=range]"); slider.value = slider.max / 2; slider.dispatchEvent(new Event("input")); });
+  await wait(1500);
+  await shot(`${device}-bezirk`);
+  // Whoever moves the map on the way to a cart stays where they are, and the tours go on.
+  await page.evaluate(() => window.oelde.rounds({ play: true }));
+  await named("Mitfahren");
+  await wait(500);
+  await page.dispatchEvent("#city", "pointerdown", { pointerId: 9 }); await page.dispatchEvent("#city", "pointerup", { pointerId: 9 });
+  await until(() => window.oelde.roundStatus()?.playing, "After a flight to a cart was broken off");
+  await page.evaluate(() => document.querySelector("#chips [aria-label='Müllabfuhr ausschalten']").click());
+  await until(() => !window.oelde.roundStatus(), "After the theme was switched off");
   await finish();
 }
 

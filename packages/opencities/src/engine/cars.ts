@@ -62,7 +62,7 @@ export function trafficOf({ streets, further, decks, oneWay, ground, left, scene
   /** Where the trailer of each truck is in the list of all that is solid. */
   const trailerOf: number[] = [];
   looks.reduce((n, l, i) => (l.kind === TRACTOR ? ((trailerOf[i] = n), n + 1) : n), cars.length);
-  let rules: Rules | null = null, /** All vehicles that are on the street right now. */ seen: Car[] = cars, lanes = lanesOf(cars), buses: Body[] = [], real = false, distance = 1000, everywhere = false, chased: { x: number; y: number; z: number } | null = null, slows: Slows = new Map(), clock = 0, strays = false;
+  let rules: Rules | null = null, /** All vehicles that are on the street right now. */ seen: Car[] = cars, lanes = lanesOf(cars), others: Body[][] = [], real = false, distance = 1000, everywhere = false, chased: { x: number; y: number; z: number } | null = null, slows: Slows = new Map(), clock = 0, strays = false;
   /** How fast cars may go that wait for a gap, or let someone in. */
   const waits = new Map<Car, number>(), waiting = new Set(spare);
   const eye = new THREE.Vector3(0, 1000, 0), look = new THREE.Vector3();
@@ -106,7 +106,7 @@ export function trafficOf({ streets, further, decks, oneWay, ground, left, scene
   };
   const drive = (dt: number) => {
     sort(dt);
-    const size = sizeNow(), who = buses.length ? [...buses, ...(rules?.who ?? [])] : (rules?.who ?? []);
+    const size = sizeNow(), who = [...others.flat(), ...(rules?.who ?? [])];
     clock += dt;
     if (dt && (slows.size || strays)) { if (changeLanes(seen, routes, slows, dt, size, waits)) lanes = lanesOf(seen); strays = cars.some((c) => c.home !== undefined || c.shift); }
     moveCars(seen, dt, rules, lanes, (c) => Math.min(allowed(c, numbers.get(c)!), waits.get(c) ?? Infinity), size);
@@ -145,7 +145,7 @@ export function trafficOf({ streets, further, decks, oneWay, ground, left, scene
     resume(previous: Car[]) { if (!copyTraffic(cars, previous, spare.length)) return; if (flows) seen = cars.filter((c) => c.seen); lanes = lanesOf(seen); drive(0); },
     /** Makes traffic stop at red lights and for people, or not. The stops belong to the streets. */
     obey(next: Rules | null) { rules = next && { ...next, stops: stopsOn(routes, all, next.stops.slice(0, streets.length)) }; lanes = lanesOf(seen); },
-    share(list: Body[]) { buses = list; },
+    share(list: Body[]) { others.push(list); },
     /** Lets cars slow down in roadworks and jams, and keep out of lanes that are closed. */
     heed(parts: { event: RoadEvent; stretch: Stretch }[]) {
       const jams = () => [...slows].flatMap(([route, list]) => list.flatMap((s) => (s.jam ? [`${s.id} ${route}`] : []))).sort().join(), before = jams();

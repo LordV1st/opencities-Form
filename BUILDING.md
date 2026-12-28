@@ -521,6 +521,17 @@ What we learned:
 - **Leave gaps.** Avatars walk through the pillars, but a row without gaps looks like a fence. The gap before each decade also helps to find a year.
 - **The camera needs room too.** On a phone the card covers more than half of the map, so the view has to look down more steeply and stay inside the ring. From farther away it stood in the crown of a tree.
 
+## Dustcarts on their tours
+
+`city.rounds({ show, play: true })` lets dustcarts drive through the districts of a waste calendar and empty bin after bin. `eigene-seite/seite/themen/muell.js` is the example, and `eigene-seite/muell.mjs` makes its file from a calendar, the streets and the addresses of a town.
+
+- **Nobody publishes the real tours.** So the script looks for a short way through each district, and the page must say that the tours are made up and never name a time of day. The dates are facts from the calendar. Its pictures and texts belong to the town.
+- **A plan comes first, and drawing second.** `planOf` works out every halt and every job of the crew, in up to a tenth of a second for a district. After that any moment can be looked up, so a slider jumps anywhere at once.
+- **The clock depends on how far away people are.** Close by it runs as in life, or the crew would race. From above a whole tour of four hours takes 90 seconds. So nobody has to choose a speed.
+- **A bin turns around the comb of the lift,** and a leg around a hip. The vehicle shader only turns a shape around its own foot, so `turned` in `rounds.ts` moves the foot along.
+- **A street changes its color where the cart has passed,** in the shader, from a time that is kept at each point of its line. The shape is made only once.
+- **Leave out house numbers.** The file has a bin for each address, but only how far along the street it stands.
+
 ## Water after heavy rain
 
 `npm run flood -- places/de/oelde` reads two maps of the Bundesamt für Kartographie und Geodäsie (BKG): how deep water stands after a rain that falls once in a hundred years, and after 90 mm in one hour. `city.flood({ level: 1 })` lets the water rise. It works for North Rhine-Westphalia so far. Other states have the same layers under their own two letters.

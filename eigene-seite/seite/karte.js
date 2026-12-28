@@ -133,20 +133,23 @@ const leaveTheme = () => {
   sheet.fresh("themen");
   showChips();
 };
-const goTo = ({ pose, choose }) => {
+/** Flies to something of a theme and opens its card. With `landed`, the view belongs to the theme from then on. It is called with true once the view is there, and with false if someone moved it on the way. */
+const goTo = ({ pose, choose, landed: then }) => {
   const free = city.clear(pose), goal = () => JSON.stringify(city.gaze().goal);
   // Houses and trees around a far spot only load on the way there. So a moment later the view may have to go around them, unless people have moved it by then.
-  glide(raised(free), () => { const turn = flight, landed = goal(); setTimeout(() => {
+  glide(raised(free), then ? () => then(true) : () => { const turn = flight, landed = goal(); setTimeout(() => {
     if (turn !== flight || me || goal() !== landed) return;
     const { facing, rise } = city.clear(pose);
     if (facing !== free.facing || rise !== free.rise) glide(raised({ ...pose, facing, rise }));
-  }, 800); });
-  mark(-1); choose();
+  }, 800); }, then && (() => then(false)));
+  mark(-1); choose?.();
+  // On a phone the sheet would lie over what the view follows. The button below the search brings it back.
+  if (then && !wide.matches) sheet.close();
 };
 /** Flies to the next one of a theme and opens its card. */
 const nextOf = (theme, wanted) => goTo(theme.next(city, theme.mine && mine?.at ? (at) => apart(mine.at, at) : farFrom, wanted));
 /** Flies to something of a theme that people chose from a list, and opens its card. */
-const visitIn = async (theme, id) => { showTheme(theme, true); await laying; if (active === theme) goTo(theme.visit(city, id)); };
+const visitIn = async (theme, id) => { showTheme(theme, true); await laying; if (active !== theme) return; const to = await theme.visit(city, id); if (active === theme) goTo(to); };
 /** Lets a theme show the light and the weather of another day, or gives them back with null. */
 const sky = (day) => { daytime.lend(day); weather.blow(); };
 /** The page of a theme. It says the same things in the same order for every theme: what it is, choices, what the colors mean, and where the data comes from. */
@@ -176,7 +179,7 @@ const tapped = async (theme, found, ...more) => {
   if (!thing) { quiet(); return theme.closed?.(city); }
   // The button below the search may name what they tapped, such as a year.
   if (active === theme && theme.now) showChips();
-  inform(() => { const { note, ...card } = theme.card(thing, city, { visit: (id) => visitIn(theme, id) }); return { ...card, what: note, theme, more: [...(theme.close ? [{ name: theme.close(thing), press: () => goTo(theme.visit(city, thing.id)) }] : []), ...(active === theme && theme.next ? [{ name: theme.more, press: () => nextOf(theme) }] : [])] }; });
+  inform(() => { const { note, more = [], ...card } = theme.card(thing, city, { visit: (id) => visitIn(theme, id) }); return { ...card, what: note, theme, more: [...more, ...(theme.close ? [{ name: theme.close(thing), press: () => goTo(theme.visit(city, thing.id)) }] : []), ...(active === theme && theme.next ? [{ name: theme.more, press: () => nextOf(theme) }] : [])] }; });
 };
 /** What the map tells about taps, and who answers. */
 const hears = Object.fromEntries(THEMES.filter((t) => t.taps).map(({ taps }) => [taps, (...told) => tapped(answering(taps, active), ...told)]));
@@ -257,7 +260,8 @@ const raised = (pose) => {
   const back = down * Math.sin(rise) + Math.min(distance * 0.6, (low - lift + down * Math.cos(rise)) / Math.tan(rise));
   return { ...pose, at: [lat - (Math.cos(way) * back) / 111320, lon - (Math.sin(way) * back) / WIDE], lift: low };
 };
-const glide = (asked, done) => {
+/** Flies there, and says when it has landed, or that someone moved the view on the way. */
+const glide = (asked, done, cut) => {
   letGo();
   // Whoever shares a view had the camera there by hand. A view of the page itself stays higher over the houses.
   const pose = asked.free ? asked : city.settled(asked);
@@ -268,7 +272,7 @@ const glide = (asked, done) => {
   const far = Math.hypot((lat - from.lat) * 111320, (lon - from.lon) * WIDE), up = Math.max(0, Math.log(Math.max(far * 0.5, 1)) - Math.max(from.d, Math.log(distance)));
   const long = calm ? 0 : Math.min(3200, 900 + far * 0.6), start = performance.now();
   const step = (now) => {
-    if (turn !== flight || me) return;
+    if (turn !== flight || me) return cut?.();
     const t = long ? Math.min(1, Math.max(0, (now - start) / long)) : 1, k = t * t * (3 - 2 * t), arc = Math.sin(Math.PI * k);
     city.setCamera({ at: [from.lat + (lat - from.lat) * k, from.lon + (lon - from.lon) * k], facing: from.facing + swing * k, distance: Math.exp(from.d + (Math.log(distance) - from.d) * k + up * arc), rise: from.rise + (rise - from.rise) * k + arc * Math.min(0.35, up * 0.2), lift: high + (lift - high) * k });
     if (t < 1) requestAnimationFrame(step); else done?.();

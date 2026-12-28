@@ -82,7 +82,8 @@ export function evenly(due, most, need, lay) {
 
 /** The compass direction, in degrees, of a way that goes `dx` east and `dy` north. */
 const compass = (dx, dy) => ((Math.atan2(dx, dy) * 180) / Math.PI + 360) % 360;
-const along = (line) => { const at = [0]; for (let i = 1; i < line.length; i++) at.push(at[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1])); return at; };
+/** How far along a line each of its points is, in meters. */
+export const along = (line) => { const at = [0]; for (let i = 1; i < line.length; i++) at.push(at[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1])); return at; };
 /** The spot this many meters along a line, and which way the line goes there. */
 export function spotOn(line, at, s) {
   let i = 1;

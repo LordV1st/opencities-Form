@@ -62,6 +62,7 @@
   <symbol id="i-heat" viewBox="0 0 24 24"><path d="M7.500 13.800V5a2.300 2.300 0 0 1 4.600 0v8.800a4.300 4.300 0 1 1-4.600 0zM9.800 8.500v8.500M16 5.500h4M16 9.500h2.500M16 13.500h4"/></symbol>
   <symbol id="i-stripes" viewBox="0 0 24 24"><path d="M4.500 20v-5.500M8.200 20v-8M12 20v-6.500M15.800 20V8.500M19.500 20V4"/></symbol>
   <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19.800 14.300A8.300 8.300 0 1 1 9.700 4.200a6.600 6.600 0 0 0 10.100 10.100z"/></symbol>
+  <symbol id="i-dustcart" viewBox="0 0 24 24"><path d="M2.500 15.500L4 6h9.500v11M13.500 9.500h4.200L21.500 13v4h-1M2.500 15.500V17h1.300M9 17h6.300M7 6.500L5.800 17"/><path d="M4 17.500a2.400 2.400 0 1 0 4.800 0a2.400 2.400 0 1 0-4.800 0M15.500 17.500a2.400 2.400 0 1 0 4.800 0a2.400 2.400 0 1 0-4.800 0"/></symbol>
   <symbol id="i-basket" viewBox="0 0 24 24"><path d="M3.500 10h17l-1.800 9.500H5.300zM8 10l3-6M16 10l-3-6M9.500 13.500v2.700M14.500 13.500v2.700"/></symbol>
   <symbol id="i-people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.200"/><path d="M3 19.500c0-4 2.500-6.500 6-6.500s6 2.500 6 6.500M15.500 5.200a3 3 0 0 1 0 5.700M17.500 13.600c2.200.8 3.500 2.900 3.500 5.900"/></symbol>
   <symbol id="i-house" viewBox="0 0 24 24"><path d="M4 11.500L12 4.500l8 7M6 10v9.500h12V10M10 19.500V14h4v5.500"/></symbol>
@@ -198,6 +199,12 @@
   <p>Berechnet hat die Wege das <a href="{{WEGESEITE}}" target="_blank" rel="noopener">Statistische Landesamt</a> (IT.NRW), über die Straßen und Wege aus OpenStreetMap und mit dem Fahrplan für Bus und Bahn. Für welche Uhrzeit der Fahrplan zählt, nennt es nicht. Farbig ist jedes Feld von 100 mal 100 Metern, in dem laut Zensus 2022 jemand wohnt. Über das einzelne Haus sagt die Farbe nichts. Teilt sich ein Feld, zählt der größere Teil.</p>
   <p>Stand der Karten: {{WEGESTAND}}. Was seitdem geöffnet oder geschlossen hat, fehlt, und kleine Dorfläden sind nicht immer dabei. Bei den Haltestellen zählen nur solche, an denen an jedem Tag der Woche etwas fährt. Eine Haltestelle nur für den Schulbus ändert die Farbe also nicht.</p>
   <p>Wie viele von 100 Menschen es betrifft, ist aus den Einwohnern der Felder in Oelde berechnet, Stand Mai 2022. In der Tabelle des Landes stehen etwas höhere Zahlen, weil dort die Menschen in sehr kleinen Feldern fehlen, oft auf abgelegenen Höfen.</p>
+</template>
+<template id="about-muell">
+  <p>Die Termine und die Zuordnung der Straßen stammen aus dem <a href="{{MUELLSEITE}}" target="_blank" rel="noopener">Entsorgungskalender {{MUELLJAHR}} der Stadt Oelde</a>, gelesen am {{MUELLSTAND}}. Verbindlich ist nur der Kalender selbst. Im Kalender heißen die Bezirke nur nach ihren Nummern. Die Gegend dahinter, etwa „Lette und Norden“, ist unsere Beschreibung. {{MUELLFEHLT}} stehen im Kalender, aber noch nicht auf dieser Karte.</p>
+  <p>Welchen Weg die Müllwagen wirklich nehmen, ist nicht veröffentlicht. Diese Karte hat für jeden Bezirk selbst einen möglichst kurzen Weg gesucht, über die Straßen aus OpenStreetMap und mit den Einbahnstraßen. Start, Pausen und die Fahrt zum Entladen fehlen. Für alle vier Tonnen gilt derselbe Weg.</p>
+  <p>Vor jeder Adresse steht eine Tonne, auch vor Betrieben. Das ist angenommen, denn wer welche Tonne hat, ist nicht bekannt. Wo sie steht, ist geschätzt. Wagen, Kleidung und Tonnen sind frei gestaltet und zeigen kein bestimmtes Fabrikat und keine Firma.</p>
+  <p>Schadstoffe nimmt der Recyclinghof einmal im Monat an, {{MUELLJAHR}} am {{SCHADSTOFFE}}.</p>
 </template>
 <template id="about-bplan">
   <p>Umrisse, Nummern und Daten der Pläne sind offene Daten der <a href="https://www.o-sp.de/oelde/opendata" target="_blank" rel="noopener">Stadt Oelde</a>, hier mit Stand vom {{PLANSTAND}}. Diese Karte zeigt nur, wo ein Plan gilt. Was er erlaubt, steht in seiner Zeichnung und seinem Text, und die liegen auf der Seite der Stadt.</p>
