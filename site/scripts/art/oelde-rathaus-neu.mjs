@@ -154,6 +154,8 @@ function glazing(P, f, u0, u1, z0, z1, list, { d = 0, over = 0.62, post = 0.09 }
   const bar = (a, b, c, e, out = 0.05, look = L.frame) => f.box(look, a, b, c, e, d - 0.07, d + out, { skip: P.phone ? "lrtb" : "" }), high = z1 - over;
   f.pane(L.night, u0, u1, z0, z1, d - 0.09);
   bar(u0, u1, z0, z0 + 0.1); bar(u0, u1, z1 - 0.09, z1);
+  // A sill goes down into the paving, which isn't level.
+  f.box(L.frame, u0, u1, z0 - 0.35, z0 + 0.01, d - 0.07, d + 0.05, { skip: "tb" });
   if (over) bar(u0, u1, high - 0.04, high + 0.04, 0.06);
   list.forEach(([a, b, o = {}], i) => {
     bar(a - post / 2, a + post / 2, z0, z1, 0.09);
@@ -240,11 +242,13 @@ export function brickBuilding(m, light, phone) {
   if (!light) {
     // Letters of brushed metal over the entrance.
     word(P, c, L.letter, 5.32 - o, 97.12, 0.5, phone ? 0.09 : 0.05, 0.12, { kind: 5, color: "#8e9294" });
+    // Dark metal closes the wall behind the sheds of copper, down to the ceiling.
+    c.box(L.bronze, 0, c.long, 96.2, 96.67, -0.12, 0, { skip: "lrt" });
     // The ground floor lies back behind the piers.
-    const back = along(B, 2.62, 0, 20.5), z0 = 93.42, z1 = 96.22;
+    const back = along(B, 2.62, 0, 20.5), z0 = 93.26, z1 = 96.22;
     ceiling(P, B, [inB(innerLow), [25.3, 0], [25.3, 7.3], [0, 7.3]], z1, [0, 1]);
     glazing(P, back, 2.89, 5.0, z0, z1, [[2.93, 3.6, { view: 4 }], [3.6, 4.3, { view: 7 }], [4.3, 4.97, { view: 3 }]], { over: 0 });
-    for (const [a, b] of [[[5.0, 2.62], [5.62, 1.0]], [[7.64, 1.0], [8.8, 2.62]]]) { const f = wall(B, a, b); f.box(L.bronze, 0, f.long, z0, z1, -0.08, 0, { skip: "tb" }); if (!phone) for (const u of [0.03, f.long / 2, f.long - 0.03]) f.box(L.frame, u - 0.02, u + 0.02, z0, z1, 0, 0.015, { skip: "tb" }); }
+    for (const [a, b] of [[[5.0, 2.62], [5.62, 1.0]], [[7.64, 1.0], [8.8, 2.62]]]) { const f = wall(B, a, b); f.box(L.bronze, 0, f.long, z0 - 0.35, z1, -0.08, 0, { skip: "tb" }); if (!phone) for (const u of [0.03, f.long / 2, f.long - 0.03]) f.box(L.frame, u - 0.02, u + 0.02, z0, z1, 0, 0.015, { skip: "tb" }); }
     const door = along(B, 1.0, 5.62, 7.64);
     door.box(L.bronze, 0, door.long, 95.72, z1, -0.1, 0.02); door.box(L.steel, 0.05, door.long - 0.05, 95.74, 95.9, 0.02, 0.09, { tint: "#77736b" });
     glazing(P, door, 0, door.long, z0, 95.74, [[0.05, 0.52, { view: 7 }], [0.52, 1.01, { view: 7 }], [1.01, 1.5, { view: 7 }], [1.5, 1.97, { view: 7 }]], { over: 0, post: 0.05 });
@@ -254,7 +258,13 @@ export function brickBuilding(m, light, phone) {
     glazing(P, back, 8.8, 9.9, z0, z1, [[8.86, 9.84, { door: 1, view: 4, poster: 0 }]]);
     glazing(P, back, 10.3, 14.4, z0, z1, [[10.36, 11.5, { door: 1, view: 0 }], [11.5, 12.6, { door: 1, view: 4 }], [12.6, 13.5, { film: 1, poster: 1 }], [13.5, 14.34, { film: 1, poster: 2 }]]);
     glazing(P, back, 14.7, 20.5, z0, z1, [[14.76, 15.7, { film: 1, poster: 3 }], [15.7, 16.66, { film: 1, poster: 0 }], [16.66, 17.62, { film: 1, poster: 4 }], [17.62, 18.58, { film: 1, poster: 1 }], [18.58, 19.54, { film: 1, poster: 2 }], [19.54, 20.44, { door: 1 }]]);
-    along(B, 0.42, 0, 2.39).field(L.brick, 0, 2.39, 93.2, 94.05); strip(P, along(B, 0.42, 0, 2.39), 0, 2.39, 94.05, 96.2, [[0.14, 1.12, 0, 5], [1.4, 2.3, 0.2, 4]]);
+    // In the corner, the wall under the ceiling meets the one of the west side.
+    const corner = cross(A, 0, 18.05, B, 1, 0.42), x1 = inB(corner)[0], low1 = along(B, 0.42, x1, 2.39);
+    low1.field(L.brick, 0, low1.long, 93, 94.05); strip(P, low1, 0, low1.long, 94.05, 96.2, [[0.14 - x1, 1.12 - x1, 0, 5], [1.4 - x1, 2.3 - x1, 0.2, 4]]);
+    const turn = inA(corner)[1] - inA(innerLow)[1] + 0.25; side(A, 18.05, inA(innerLow)[1], inA(innerLow)[1] + turn).field(L.brick, 0, turn, 93, z1);
+    // The wall beside it turns the corner, and brick closes the gaps in the glass behind the piers.
+    side(B, 2.39, 0.42, 2.74).field(L.brick, 0, 2.32, 93, z1);
+    for (const [a, b] of [[2.39, 2.89], [9.9, 10.3], [14.4, 14.7]]) P.block(B, L.brick, a, b, 2.58, 2.74, 93, z1, { cap: null });
     for (const x of [6.6, 4, 9.3, 12.3, 16.2, 18.8]) downlight(P, B, x, x === 6.6 ? 0.3 : 1.2, z1);
     // The brick wall on the way out of the passage.
     side(B, 20.5, 2.62, 14.63).field(L.brick, 0, 12.01, 93, z1); P.block(B, L.brick, 23.65, 24.15, 2.9, 3.4, 93, z1, { cap: null });
@@ -299,6 +309,8 @@ export function brickBuilding(m, light, phone) {
   const bit = (x) => 101.02 + 0.386 * (x - 2.47);
   P.plate(A, L.roof, [[2.47, 19.3], [10.5, 19.3], [10.5, 25.25], [2.47, 25.25]], bit, { ...seam, along: [-1, 0] });
   front(P, side(A, 2.47, 19.3, 25.25, false), { piers: [[0, 0.4], [5.35, 5.95]], foot: up(A, 2, 22), last: 1, top: 101.05, eaves: 0.75, chance });
+  // It stands farther out than the west wing's wall, so a short wall leads back to that.
+  const nook = along(A, 25.25, 2.47, 3.4, false); gable(P, nook, [[0, 92.5], [0.93, 92.5], [0.93, 100.97], [0, bit(3.4) - 0.05]]); verge(nook, [[0, bit(3.4) + 0.05], [1.03, 101.05]]);
   const s3 = along(A, 19.3, 2.47, 10.5); gable(P, s3, [[0, up(A, 3, 19)], [8.03, 93], [8.03, bit(10.5) - 0.05], [0, 100.97]]); verge(s3, [[-0.1, 101.05], [8.03, bit(10.5) + 0.05]]);
   side(A, 10.5, 19.3, 25.25).seams(L.copper, 0, 5.95, FLAT - 0.1, bit(10.5) + 0.05, { cap: 0.08 });
   P.plate(A, L.roof, [[3.5, 16.7], [10.7, 16.7], [10.7, 19.3], [3.5, 19.3]], (x) => 100.98 + 0.25 * max(0, x - 4), { ...seam, along: [-1, 0] });
@@ -318,6 +330,8 @@ function link(P, k) {
   const g = P.wall(C, [k - 0.9, 9.0], [k - 0.9, 14.1]);
   g.field(L.brick, 0, 5.1, 93.1, 94.0); strip(P, g, 0, 5.1, 94.0, 96.2, [[0.3, 1.5, 0, 4], [1.8, 3.2, 0, 5], [3.5, 4.8, 0.35, 4]]);
   ceiling(P, C, [[k - 0.9, 9.0], [k, 9.0], [k, 14.2], [k - 0.9, 14.2]], 96.2, [1, 0]);
+  // Brick on both sides of it, to the wall under the council hall and to the pier of the west side.
+  for (const [a, b] of [[[13.5, 9.1], [k - 0.9, 9.1]], [[k - 1.15, 14.1], inC(A([18.05, 25.24]))]]) { const s = P.wall(C, a, b); s.field(L.brick, 0, s.long, 93, 96.2); }
 }
 
 /** The gateway to Bahnhofstraße: rooms on brick piers over a drive that leads into the courtyard. */
@@ -351,6 +365,8 @@ function gate(P, { side, along, up, chance }) {
   rows.forEach(([a, b], i) => { strip(P, n, a, b, 97.95, 99.9, spread(P, a, b, chance)); if (!P.light) n.apron(L.copper, a, b, 96.36, 96.68, 0.36, 0.015, { seed: 41 + i }); });
   for (const [a, b] of posts) P.block(B, L.brick, E - b, E - a, N - 0.5, N + 0.12, up(B, E - b, N), 99.95, { cap: null });
   copperBand(P, n, -0.15, n.long, 99.87, 100.66, 0.16, { seed: 45 });
+  // The last bit of it, beside the main wing's gable, has no window.
+  const last = along(B, N, 20.8, 22.3, false); last.field(L.brick, 0, last.long, Z, 99.95); copperBand(P, last, 0, last.long, 99.87, 100.66, 0.16, { seed: 46 });
   if (P.light) return;
 
   // Under the rooms: boards on the ceiling with lights, a brick wall to the south with a notice board and lamps, and pillars that carry the middle.
@@ -453,7 +469,7 @@ function wing(P, big) {
 
 /** What stands under the hall: pillars, a wooden ceiling whose boards change their direction, brick walls, and the entrance to the council's rooms. */
 function under(P) {
-  const wall = P.wall, z0 = 93.3, floor0 = 93.45, Z = SOFFIT, p = [15.5, 7.5], r = [15.5, 11.2], q = inA(C([6.0, 4.9])), turn = inA(C([2.25, edgeAt]));
+  const wall = P.wall, z0 = 92.95, floor0 = 93.3, Z = SOFFIT, p = [15.5, 7.5], r = [15.5, 11.2], q = inA(C([6.0, 4.9])), turn = inA(C([2.25, edgeAt]));
   // The boards run from front to back under the hall and across the wing, and meet along a line from the corner of the brick wall.
   ceiling(P, A, [[0, 0], [16.67, 0], [16.67, 4.0], p, [p[0], 16.8], [0, 16.8]], Z, [0, 1]);
   ceiling(P, C, [inC(A(p)), inC(A([16.67, 4.0])), inC(A(turn)), [END, edgeAt], [END, NW], [0.2, NW]], Z + 0.02, [0, 1]);
@@ -469,6 +485,8 @@ function under(P) {
   glazing(P, g, 0, g.long, floor0, Z, [[0.05, g.long / 2, c2], [g.long / 2, g.long - 0.05, c2]], { over: 0.66 }); glazing(P, h, 0, h.long, floor0, Z, [0, 1, 2, 3].map((i) => [0.05 + (i * (h.long - 0.1)) / 4, 0.05 + ((i + 1) * (h.long - 0.1)) / 4, c2]), { over: 0.66 });
   brick(wall(C, [10.3, 4.75], [13.5, 4.65])); brick(wall(C, [13.5, 4.65], [13.5, 9.2]));
   const w = wall(A, [3.5, 19.3], [3.5, 7.5]); brick(w, 0, 5.8); brick(w, 7.9, 11.8); glazing(P, w, 5.8, 7.9, floor0, Z, [[5.86, 6.85, { door: 1, view: 7 }], [6.85, 7.84, { door: 1, view: 0 }]], { d: -0.25, over: 0.66 });
+  // The door lies back, so the wall has a thickness on both sides of it.
+  for (const [y0, y1] of [[11.2, 11.4], [13.5, 13.7]]) P.block(A, L.brick, 3.512, 3.9, y0, y1, z0, Z, { cap: null });
   brick(wall(A, [11, 16.8], [3.5, 16.8]));
 }
 
