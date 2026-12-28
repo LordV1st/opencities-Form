@@ -516,10 +516,13 @@ What we learned:
 
 `city.pillars({ list })` puts up one upright block for each number, and people can walk along them. `eigene-seite/seite/themen/klima.js` is the example: 145 years on a market square, each as tall and as red as it was warm.
 
-- **Say what the ground stands for.** Pillars that count from zero would all look the same, so those of the climate start at 6 degrees. Whoever leaves out a part like that must write it beside them. A fine line at every full meter lets people count.
+- **Give people a reason to come close.** Plain blocks with a number on them looked empty. Now each pillar has glass plates for its `layers`, such as the twelve months, water in a tube, a golden stud for each thing in `dots`, and snow. All of it is data, and nothing is there only to look nice.
+- **From far away a pillar has one color,** or all those plates would turn into noise and hide what the row says. The shader fades them in up close.
+- **Say what the ground stands for.** Pillars that count from zero would all look the same, so those of the climate start at 6 degrees. Whoever leaves out a part like that must write it beside them.
 - **Put the tall ones behind the short ones,** as seen from the side the map opens with. In a ring, the order of the years does that by itself.
 - **Leave gaps.** Avatars walk through the pillars, but a row without gaps looks like a fence. The gap before each decade also helps to find a year.
-- **The camera needs room too.** On a phone the card covers more than half of the map, so the view has to look down more steeply and stay inside the ring. From farther away it stood in the crown of a tree.
+- **The camera needs room too.** It stands inside the ring, because trees and houses are close behind it. On a phone the card covers the lower part of the map, so there only the top of a tall pillar is in view. `inlays` writes words on the ground, such as the decades, so that people find their way.
+- **Snow and water keep their own scale.** The water stands as deep as the rain, in real meters. The snow doesn't, so the page has to say so.
 
 ## Water after heavy rain
 

@@ -1110,6 +1110,7 @@ if (what === "klima") {
   await says(`Zur Stele von ${last}`, "At first");
   expect(asked.includes("klima") && asked.includes("pillars"), `The files of the climate have other names now (${asked}), so nothing says any more that they load too early`);
   await calm();
+  const above = (await page.evaluate(() => window.oelde.gaze())).goal;
   await shot(device);
   const all = await ring();
   expect(all?.all.length === last - first + 1 && all.risen === 1 && all.marked === String(last), `The pillars don't stand: ${JSON.stringify({ ...all, all: all?.all.length })}`);
@@ -1122,8 +1123,12 @@ if (what === "klima") {
   await shot(`${device}-1940`);
   await named("Zur Stele von 1940");
   await says("Platz 1 der kältesten Jahre.", "On the card of the coldest year");
+  await says("Kein Januar seit 1881 war kälter: −7,9 Grad, üblich sind 1,2.", "On the card of the coldest year");
   await calm();
   await shot(`${device}-stele`);
+  // Whoever looks at a pillar sees its top, and the name over it, between the search and the card.
+  const seen = await page.evaluate(() => { const box = (s) => document.querySelector(s).getBoundingClientRect(), tag = [...document.querySelectorAll("#city span")].find((s) => / · [\d,]+ Grad$/.test(s.textContent)).getBoundingClientRect(); return { tag: [tag.top, tag.bottom], free: [box("#chips").bottom, innerWidth < 900 ? box("#sheet").top : innerHeight], months: document.querySelectorAll("#page .swings li").length }; });
+  expect(seen.months === 12 && seen.tag[0] >= seen.free[0] && seen.tag[1] < seen.free[1] - 60, `The pillar of 1940 isn't in the free part of the map: ${JSON.stringify(seen)}`);
   // A tap on another pillar takes the slider along.
   const near = await page.evaluate(() => { const { x, z, tall } = window.oelde.pillarStatus().all.find((p) => p.id === "1943"); return window.oelde.inFront(x, z, tall * 0.7); });
   expect(near.hidden < 1, `The pillar of 1943 is ${near.hidden} m behind something`);
@@ -1141,6 +1146,11 @@ if (what === "klima") {
   await page.evaluate(() => document.querySelector("#chips [aria-label='Klima seit 1881 ausschalten']").click());
   await wait(1500);
   expect(!(await ring()) && !(await label()), "The pillars or the year over them stay after the theme is off");
+  // A link that names only the theme leads to the pillars, as the menu does.
+  await page.evaluate(() => { location.hash = "thema=klima"; });
+  await page.waitForFunction(() => window.oelde.pillarStatus()?.risen === 1, null, { timeout: 60_000 }).catch(() => wrong.push("The link to the climate shows no pillars"));
+  const far = await page.evaluate(([lat, lon]) => { const { goal } = window.oelde.gaze(); return [Math.hypot((goal.at[0] - lat) * 111320, (goal.at[1] - lon) * 68800), goal.distance]; }, above.at);
+  expect(far[0] < 15 && Math.abs(far[1] / above.distance - 1) < 0.2, `The link to the climate shows something else than the menu does: ${far.map(Math.round)} m instead of 0,${Math.round(above.distance)}`);
   await finish();
 }
 
