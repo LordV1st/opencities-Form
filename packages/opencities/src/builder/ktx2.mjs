@@ -14,6 +14,8 @@ import { createDefaultContainer, KHR_DF_MODEL_ASTC, KHR_DF_PRIMARIES_BT709, KHR_
 const FORMATS = { 6: VK_FORMAT_ASTC_6x6_UNORM_BLOCK, 8: VK_FORMAT_ASTC_8x8_UNORM_BLOCK }, SOURCE = "OpenCitiesSource";
 /** Pictures of landmarks with fewer pixels than this stay as they are. They save less than 1 MB each. */
 const WORTH = 512 * 512;
+/** The steps between the colors where a cutout is empty. */
+const ROUGH = 8;
 /** ARM's own packer. */
 const TOOL = process.env.ASTCENC ?? "astcenc";
 const run = promisify(execFile);
@@ -32,13 +34,27 @@ export function halved({ pixels, width, height }) {
   return { pixels: out, width: w, height: h };
 }
 
+/** Gives each block of a cutout where nothing is one rough color. Finer ones there would make the file half as large again. Black would take no room at all, but a leaf up close reaches past the picture that it takes its color from, and would be black too. */
+export function rough({ pixels, width, height }, block) {
+  const out = Uint8Array.from(pixels);
+  for (let y = 0; y < height; y += block) for (let x = 0; x < width; x += block) {
+    const spots = [];
+    for (let j = y; j < Math.min(height, y + block); j++) for (let i = x; i < Math.min(width, x + block); i++) spots.push((j * width + i) * 4);
+    if (spots.some((at) => pixels[at + 3])) continue;
+    for (let k = 0; k < 3; k++) {
+      const color = Math.min(255, Math.round(spots.reduce((sum, at) => sum + pixels[at + k], 0) / spots.length / ROUGH) * ROUGH);
+      for (const at of spots) out[at + k] = color;
+    }
+  }
+  return { pixels: out, width, height };
+}
+
 /** Packs one size of a picture and gives its blocks. */
-async function blocksOf({ pixels, width, height }, block, cutout) {
+async function blocksOf({ pixels, width, height }, block) {
   const folder = mkdtempSync(join(tmpdir(), "astc-")), from = join(folder, "a.png"), to = join(folder, "a.astc");
   try {
     await sharp(pixels, { raw: { width, height, channels: 4 } }).png({ compressionLevel: 0 }).toFile(from);
-    // In a cutout, colors count only where something is.
-    await run(TOOL, ["-cl", from, to, `${block}x${block}`, "-thorough", "-silent", ...(cutout ? ["-a", "1"] : [])]);
+    await run(TOOL, ["-cl", from, to, `${block}x${block}`, "-thorough", "-silent"]);
     return readFileSync(to).subarray(16);
   } catch (e) {
     if (e.code === "ENOENT") throw new Error("This needs ARM's astcenc. Get it from https://github.com/ARM-software/astc-encoder/releases, and name it in ASTCENC if it isn't on your PATH.");
@@ -61,7 +77,7 @@ export async function packPicture(file, { block = 6, cutout = false, upward = fa
   Object.assign(c.dataFormatDescriptor[0], { colorModel: KHR_DF_MODEL_ASTC, colorPrimaries: KHR_DF_PRIMARIES_BT709, transferFunction: KHR_DF_TRANSFER_LINEAR, texelBlockDimension: [block - 1, block - 1, 0, 0], bytesPlane: [16, 0, 0, 0, 0, 0, 0, 0], samples: [{ bitOffset: 0, bitLength: 127, channelType: 0, samplePosition: [0, 0, 0, 0], sampleLower: 0, sampleUpper: 0xffffffff }] });
   c.keyValue = { KTXorientation: upward ? "ru" : "rd", [SOURCE]: nameOf(file) };
   c.levels = [];
-  for (const size of sizes) { const blocks = await blocksOf(size, block, cutout); c.levels.push({ levelData: new Uint8Array(deflateSync(blocks, { level: 9 })), uncompressedByteLength: blocks.length }); }
+  for (const size of sizes) { const blocks = await blocksOf(cutout ? rough(size, block) : size, block); c.levels.push({ levelData: new Uint8Array(deflateSync(blocks, { level: 9 })), uncompressedByteLength: blocks.length }); }
   return Buffer.from(write(c));
 }
 
