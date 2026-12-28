@@ -145,9 +145,13 @@ test("the theme puts up the pillars, follows the slider and takes everything bac
   assert.match(early.foot, /erst ab 1951/);
   assert.deepEqual(early.table.lines.map((l) => l.cells[0] === null), [false, true, true, true, false]);
   assert.match(klima.card(klima.find("1986"), city, helpers).note, /^So warm wie das Mittel/);
-  // The view stays inside the ring and looks at the pillar where it stands, not where the ground around is.
-  for (const { id, tall, snow } of pillars) { const { distance, lift } = klima.visit(city, id).pose; assert.ok(distance < RADIUS && lift > -2 && lift < tall + snow - 2, `${id}: ${distance}, ${lift}`); }
-  await klima.visit(city, "2024").choose();
+  // The view stays inside the ring, and the whole pillar fits into the free part of a phone and of a computer. The city stands 2 m lower here than the ground around.
+  const phone = { free: 0.52, down: 0.13, up: 54 }, computer = { free: 0.8, down: 0, up: 38 };
+  for (const room of [phone, computer]) for (const { id, tall, snow } of pillars) {
+    const { distance, lift } = klima.visit(city, id, room).pose, sees = distance * 2 * Math.tan((room.up * Math.PI) / 360) * room.free;
+    assert.ok(distance < RADIUS && sees > tall + snow && lift > -2 && lift < tall + snow - 1, `${id}: ${distance}, ${lift}, ${sees}`);
+  }
+  await klima.visit(city, "2024", phone).choose();
   assert.deepEqual(asked.at(-1), { choose: "2024" });
   klima.off(city);
   assert.deepEqual(asked.at(-1), { list: null });

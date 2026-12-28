@@ -158,6 +158,8 @@ body:has(#toast:not(:empty)) #hint{opacity:0}
 /* What a theme or a list shows is on the map, so its sheet opens with its first lines, and people pull it up for the rest. */
 #sheet.low:not(.card){max-height:clamp(176px,33%,264px)}
 #sheet.low.card{max-height:clamp(190px,40%,330px)}
+#sheet{--brief:186px}
+#sheet.low.brief{max-height:var(--brief)}
 .low #page{overflow:hidden;touch-action:none;-webkit-mask-image:linear-gradient(#000 calc(100% - 30px),#0000);mask-image:linear-gradient(#000 calc(100% - 30px),#0000)}
 #pull svg{transition:transform .2s}
 #pull[aria-expanded=true] svg{transform:rotate(180deg)}
@@ -318,7 +320,7 @@ dd{margin:0}
 
 
 /* Where the sheet fills the place it gets. */
-@media (min-width:900px),(orientation:landscape) and (max-height:520px) and (min-width:560px),(max-width:559px) and (max-height:420px){#sheet,#sheet:not(.card),#sheet.low:not(.card),#sheet.low.card{align-self:stretch;width:100%;max-width:none;max-height:none;margin:0;border-radius:0}}
+@media (min-width:900px),(orientation:landscape) and (max-height:520px) and (min-width:560px),(max-width:559px) and (max-height:420px){#sheet,#sheet:not(.card),#sheet.low:not(.card),#sheet.low.card,#sheet.low.brief{align-self:stretch;width:100%;max-width:none;max-height:none;margin:0;border-radius:0}}
 /* A computer, and a phone held sideways: the menu and the sheet stand beside the map. */
 @media (min-width:900px),(orientation:landscape) and (max-height:520px) and (min-width:560px){
   body{grid-template:"head view" auto "menu view" auto "sheet view" minmax(0,1fr) "sheet credit" auto/var(--side) minmax(0,1fr);--side:340px}

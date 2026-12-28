@@ -48,7 +48,7 @@ addEventListener("keydown", (e) => { if (e.key === "Tab" || (e.target !== $("q")
 const canDraw = () => { try { const gl = document.createElement("canvas").getContext("webgl2"); gl?.getExtension("WEBGL_lose_context")?.loseContext(); return Boolean(gl); } catch { return false; } };
 
 // What stands there. Every card has the same shape: a name, a notice if something changed, rows of a label and a value, a note and a link.
-/** `theme` puts its sign on the card, `states` says what several things do right now, `lines` are more sentences, `bars` compares numbers by their length, `swings` shows how far some lie from what is usual, `table` crosses them, `low` lets the card open with its first lines on a phone when the map has more to show, `linked` is what the link says, `items` lists other things to open, `foot` is small print, `spot` is a place that people can share or walk to, `beside` the buttons to the ones before and after it, which stand around those of the spot, and `more` a row of buttons below, such as for the next one of its kind. A function in place of the words is asked again each time, for what changes while people read. */
+/** `theme` puts its sign on the card, `states` says what several things do right now, `lines` are more sentences, `bars` compares numbers by their length, `swings` shows how far some lie from what is usual, `table` crosses them, `low` lets the card open with its first lines on a phone when the map has more to show, and as `"brief"` with its first sentence only, `linked` is what the link says, `items` lists other things to open, `foot` is small print, `spot` is a place that people can share or walk to, `beside` the buttons to the ones before and after it, which stand around those of the spot, and `more` a row of buttons below, such as for the next one of its kind. A function in place of the words is asked again each time, for what changes while people read. */
 const inform = (words) => {
   const say = typeof words === "function" ? words : () => words, { name, theme, low } = say();
   sheet.push({ id: "card", card: true, low, gone: () => city?.select(null), title: name, theme, tab: theme ? "themen" : "orte", body: () => { const { notice, what = "", lines = [], states: now = [], rows: list = [], bars: many = [], swings: far, table: crossed, link, linked, items: told = [], foot, spot, beside: [before, after] = [], more = [] } = say(), own = [before, ...(spot ? [{ name: "Teilen", icon: "i-share", press: () => share(spot) }, { name: "Loslaufen", icon: "i-walk", press: () => setOut(spot) }] : []), after].filter(Boolean); return [
@@ -81,11 +81,11 @@ const picked = (it) => {
 const ready = new Set();
 let active = null, /** Until the active theme lies on the map. */ laying = null;
 const ORTE = { id: "orte", tab: "orte", title: "Orte" }, THEMEN = { id: "themen", tab: "themen", title: "Themen" }, MEHR = { id: "mehr", tab: "mehr", title: "Mehr" };
-/** How the map sits on the screen, for a view that has to show something whole. On a phone that is the part between the search and the open sheet, and `down` brings its middle there, as in `raised`: the camera looks at a spot that stands at 60 % of the height. */
-const frame = () => {
+/** How the map sits on the screen, for a view that has to show something whole. On a phone that is the part between the search and the open sheet, and `down` brings its middle there, as in `raised`: the camera looks at a spot that stands at 60 % of the height. `brief` counts on a card that opens as low as it gets, before it is there, and on a name over what the view shows. */
+const frame = (brief) => {
   const { width: w, height: h, top } = $("city").getBoundingClientRect(), { fov } = city.gaze(), sees = { wide: w / h, up: fov };
   if (wide.matches) return { ...sees, free: 0.8, down: 0 };
-  const high = ($("over").getBoundingClientRect().bottom - top) / h, low = 1 - ($("sheet").offsetHeight + 8) / h;
+  const high = ($("over").getBoundingClientRect().bottom + (brief ? 46 : 0) - top) / h, low = 1 - ((brief ? parseFloat(getComputedStyle($("sheet")).getPropertyValue("--brief")) : $("sheet").offsetHeight) + 8) / h;
   return { ...sees, free: low - high, down: (0.6 - (high + low) / 2) * 2 * Math.tan((fov * Math.PI) / 360) };
 };
 /** From so high that all of the city is in sight, nobody looks at one spot, so it is the middle of the town. */
@@ -147,7 +147,7 @@ const goTo = ({ pose, choose }) => {
 /** Flies to the next one of a theme and opens its card. */
 const nextOf = (theme, wanted) => goTo(theme.next(city, theme.mine && mine?.at ? (at) => apart(mine.at, at) : farFrom, wanted));
 /** Flies to something of a theme that people chose from a list, and opens its card. */
-const visitIn = async (theme, id) => { showTheme(theme, true); await laying; if (active === theme) goTo(theme.visit(city, id)); };
+const visitIn = async (theme, id) => { showTheme(theme, true); await laying; if (active === theme) goTo(theme.visit(city, id, frame(true))); };
 /** Lets a theme show the light and the weather of another day, or gives them back with null. */
 const sky = (day) => { daytime.lend(day); weather.blow(); };
 /** The page of a theme. It says the same things in the same order for every theme: what it is, choices, what the colors mean, and where the data comes from. */

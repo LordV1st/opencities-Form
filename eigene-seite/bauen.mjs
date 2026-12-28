@@ -191,7 +191,7 @@ sources.push(`<li>${link(ways.url, ways.source)}, Stand ${waysFrom}: Wie lange d
 const heat = json(join(here, "hitze.json"));
 sources.push(`<li>${link(heat.url, heat.source)}, abgerufen am ${inWords(heat.read)}: Gefühlte Temperatur am Nachmittag, Temperatur der Luft am frühen Morgen und Strom der kühlen Luft an zwei Sommertagen, mit einem Modell berechnet. Daten verändert: auf Oelde zugeschnitten und gerundet, beim Strom der Luft vereinfacht. ${licensed(heat.license)}</li>`);
 const climate = json(join(here, "klima.json"));
-sources.push(`<li>${link(climate.url, climate.source)}, abgerufen am ${inWords(climate.read)}: Temperatur und Regen in jedem Jahr und jedem Monat, heiße Tage, Frosttage und Tage mit Schnee von ${climate.first} bis ${climate.last}. Daten verändert: auf Oelde zugeschnitten und über das Stadtgebiet gemittelt. ${licensed(climate.license)}</li>`);
+sources.push(`<li>${link(climate.url, climate.source)}, abgerufen am ${inWords(climate.read)}: Temperatur in jedem Jahr und jedem Monat und Regen in jedem Jahr von ${climate.first} bis ${climate.last}, heiße Tage, Frosttage und Tage mit Schnee erst ab ${climate.hot.from}. Daten verändert: auf Oelde zugeschnitten und über das Stadtgebiet gemittelt. ${licensed(climate.license)}</li>`);
 const zoning = json(join(here, "plaene.json"));
 sources.push(`<li>${link(zoning.url, zoning.source)}: Umrisse, Namen, Stand und Daten der Bebauungspläne und der Änderungen des Flächennutzungsplans, abgerufen am ${inWords(zoning.read)}. Daten verändert: Schreibweise der Namen vereinheitlicht, aufgegebene Verfahren weggelassen, Flächen berechnet. Lizenz: ${LICENSES["Datenlizenz Deutschland Namensnennung 2.0"]}</li>`);
 const monuments = json(join(here, "denkmale.json"));
