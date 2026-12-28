@@ -51,9 +51,9 @@ const browser = await chromium.launch({ ...(process.env.CHANNEL && { channel: pr
 const context = await browser.newContext({ ...SCREENS[process.env.GERAET ?? what], deviceScaleFactor: Number(process.env.SCHARF ?? (what === "zoom" ? 2 : 1)), locale: "de-DE", timezoneId: "Europe/Berlin",
   // Without movement, a new sky is there at once instead of after minutes, the camera is where it is going, and the keyboard gets its answers in time.
   ...(["wetter", "tageszeit", "tastatur", "naeher"].includes(what) && { reducedMotion: "reduce" }) }), page = await context.newPage();
-let loaded = 0, /** Whether anything asked for the file with the solar power of the roofs. */ roofs = false, /** The same for the walks to the shops. */ walks = false;
+let loaded = 0, /** Whether anything asked for the file with the solar power of the roofs. */ roofs = false, /** The same for the ways to the shops. */ ways = false;
 page.on("request", (r) => { if (!/^(blob|data):/.test(r.url()) && !r.url().startsWith(home)) wrong.push(`asks another site: ${r.url()}`); });
-page.on("request", (r) => { roofs ||= /\/daecher[^/]*\.json$/.test(r.url()); walks ||= /\/gehzeit-[^/]*\.js$/.test(r.url()); });
+page.on("request", (r) => { roofs ||= /\/daecher[^/]*\.json$/.test(r.url()); ways ||= /\/wege-[^/]*\.js$/.test(r.url()); });
 page.on("response", (r) => { loaded += Number(r.headers()["content-length"] ?? 0); if (r.status() >= 400 && !r.url().endsWith("/gibt-es-nicht")) wrong.push(`${r.status()}: ${r.url()}`); });
 page.on("console", (m) => { if (m.type() === "error" && !/gibt-es-nicht|404/.test(m.text() + m.location().url)) wrong.push(`error: ${m.text()}`); });
 page.on("pageerror", (e) => wrong.push(`error: ${e.message}`));
@@ -948,22 +948,35 @@ if (what !== "quer") {
   expect(/1970er Jahren/.test(await page.textContent("#page")), "The theme doesn't name the time someone chose");
   await press("#chips .on button + button");
   await areas(() => window.oelde.areaStatus().on === 0 && window.oelde.fields().season !== null, "The squares stay after their theme is off, or the crops don't come back");
-  // The walks: the file only comes with the theme, each goal has its own colors and its own share of people, and a tap opens all four walks.
-  expect(!walks, "The walks load before someone wants to see them");
+  // The ways to what people need every day: the file only comes with the theme, each goal and each way to get there has its own colors and its own share of people, and a tap opens all of them.
+  expect(!ways, "The ways to shops load before someone wants to see them");
   await page.evaluate(() => window.oelde.setCamera({ at: [51.8225, 8.1535], facing: 0, distance: 420, rise: 1.2, lift: 0 }));
-  await theme("Wege zu Fuß");
-  await areas(() => window.oelde.areaStatus()?.on === 1 && /erreichen einen Supermarkt/.test(document.querySelector("#page").textContent), "The squares with the walks don't appear, or nobody hears how many people have a short one");
-  expect(await page.evaluate(() => [...document.querySelectorAll("#page .pair button")].every((b) => b.offsetHeight >= 44 && b.scrollWidth <= b.offsetWidth)), "The goals of the walks don't fit on their buttons");
+  await theme("Wege im Alltag");
+  const said = (what) => page.waitForFunction((words) => document.querySelector("#page").textContent.includes(words), what, { timeout: 20000 }).catch(() => expect(false, `The ways don't say "${what}"`));
+  await areas(() => window.oelde.areaStatus()?.on === 1, "The squares with the ways don't appear");
+  await said("erreichen einen Supermarkt in 10 Minuten zu Fuß");
+  expect(await page.evaluate(() => { const all = [...document.querySelectorAll("#page .picks>*")], page = document.querySelector("#page").getBoundingClientRect(); return all.length === 5 && all.every((b) => b.offsetHeight >= 44 && b.offsetWidth >= 44 && b.scrollWidth <= b.offsetWidth && b.getBoundingClientRect().right <= page.right); }), "The goals and the ways to get there don't fit beside each other");
   await wait(5000);
   await shot("wege");
-  await page.evaluate(() => [...document.querySelectorAll("#page .pair button")].find((b) => b.textContent === "Haltestelle").click());
-  await areas(() => /erreichen eine Haltestelle/.test(document.querySelector("#page").textContent) && /jeden Tag/.test(document.querySelector("#page").textContent), "The theme doesn't name the goal someone chose, or which stops count");
+  const by = (name) => page.evaluate((words) => [...document.querySelectorAll("#page .picks button")].find((b) => b.textContent === words).click(), name);
+  await by("Auto");
+  await said("Alle erreichen einen Supermarkt in 10 Minuten mit dem Auto");
+  await page.focus("#page select");
+  await page.selectOption("#page select", "Haltestelle");
+  await said("erreichen eine Haltestelle in 10 Minuten zu Fuß");
+  expect(await page.evaluate(() => document.activeElement.matches("#page select") && [...document.querySelectorAll("#page .picks button")].map((b) => b.disabled).join() === "false,false,true,true"), "Whoever chose a stop loses the list, or can choose a way that nobody counted");
+  await page.selectOption("#page select", "Hausarzt");
+  await by("Rad");
+  await said("erreichen eine Hausarztpraxis in 10 Minuten mit dem Rad");
+  await wait(2000);
+  await shot("wege-rad");
   await page.evaluate(() => window.oelde.tap(0, 0));
-  await areas(() => document.querySelectorAll("#sheet.card .rows dd").length === 4 && [...document.querySelectorAll("#sheet.card .rows dd")].every((d) => /Minuten$/.test(d.textContent)), "A tap on a square doesn't say how long the four walks take");
+  await areas(() => { const cells = [...document.querySelectorAll("#sheet.card .cross td")].map((c) => c.textContent); return cells.length === 21 && cells.filter((c) => /\d/.test(c)).length === 18 && cells.filter((c) => c === "–").length === 2; }, "A tap on a square doesn't say how long all the ways take");
+  expect(await page.evaluate(() => { const box = document.querySelector("#page"); return box.scrollWidth <= box.clientWidth; }), "The table with the ways is wider than its card");
   await wait(2000);
   await shot("wege-feld");
   await press("#chips .on button + button");
-  await areas(() => window.oelde.areaStatus().on === 0, "The squares with the walks stay after their theme is off");
+  await areas(() => window.oelde.areaStatus().on === 0, "The squares with the ways stay after their theme is off");
   // The land-use plans: where they lie over each other the newest opens and names the others, the list leads to one that the town works on, and the other kind has a button.
   await page.evaluate(() => window.oelde.setCamera({ at: [51.8372, 8.161], facing: 0, distance: 420, rise: 1.05, lift: 5 }));
   await theme("Bauleitpläne");

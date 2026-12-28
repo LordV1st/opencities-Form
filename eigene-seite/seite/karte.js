@@ -2,7 +2,7 @@
 // asks no other site for anything, not even for live data. The privacy page says so, so keep it true.
 import { mountCity } from "opencities/engine";
 import { $, badge, beyondOf, farOf, hostOf, icon, inWords, make, mouse, number, refill } from "./bau.js";
-import { bars, buttons, details, items, rows, sheet, slider, states, wide } from "./blatt.js";
+import { bars, buttons, details, items, picker, rows, sheet, slider, states, table, wide } from "./blatt.js";
 import { LISTS } from "./listen.js";
 import { entriesOf, placesOf } from "./orte.js";
 import { SIGHTS } from "./ziele.js";
@@ -48,12 +48,12 @@ addEventListener("keydown", (e) => { if (e.key === "Tab" || (e.target !== $("q")
 const canDraw = () => { try { const gl = document.createElement("canvas").getContext("webgl2"); gl?.getExtension("WEBGL_lose_context")?.loseContext(); return Boolean(gl); } catch { return false; } };
 
 // What stands there. Every card has the same shape: a name, a notice if something changed, rows of a label and a value, a note and a link.
-/** `theme` puts its sign on the card, `states` says what several things do right now, `bars` compares numbers by their length, `linked` is what the link says, `items` lists other things to open, `foot` is small print, `spot` is a place that people can share or walk to, `beside` the buttons to the ones before and after it, and `more` a row of buttons below, such as for the next one of its kind. A function in place of the words is asked again each time, for what changes while people read. */
+/** `theme` puts its sign on the card, `states` says what several things do right now, `bars` compares numbers by their length, `table` crosses them, `linked` is what the link says, `items` lists other things to open, `foot` is small print, `spot` is a place that people can share or walk to, `beside` the buttons to the ones before and after it, and `more` a row of buttons below, such as for the next one of its kind. A function in place of the words is asked again each time, for what changes while people read. */
 const inform = (words) => {
   const say = typeof words === "function" ? words : () => words, { name, theme } = say();
-  sheet.push({ id: "card", card: true, gone: () => city?.select(null), title: name, theme, tab: theme ? "themen" : "orte", body: () => { const { notice, what = "", states: now = [], rows: list = [], bars: many = [], link, linked, items: told = [], foot, spot, beside: [before, after] = [], more = [] } = say(); return [
+  sheet.push({ id: "card", card: true, gone: () => city?.select(null), title: name, theme, tab: theme ? "themen" : "orte", body: () => { const { notice, what = "", states: now = [], rows: list = [], bars: many = [], table: crossed, link, linked, items: told = [], foot, spot, beside: [before, after] = [], more = [] } = say(); return [
     ...(notice || what ? [make("p", "", { className: "what" })].map((p) => { p.append(...(notice ? [make("strong", notice)] : []), what); return p; }) : []),
-    ...(now.length ? [states(now)] : []), ...(list.length ? [rows(list)] : []), ...(many.length ? [bars(many)] : []),
+    ...(now.length ? [states(now)] : []), ...(list.length ? [rows(list)] : []), ...(many.length ? [bars(many)] : []), ...(crossed ? [table(crossed)] : []),
     ...(/^https?:/.test(link ?? "") ? [make("p", "", { className: "link" })].map((p) => { p.append(make("a", linked ?? `Mehr auf ${hostOf(link)}`, { href: link, target: "_blank", rel: "noopener" })); return p; }) : []),
     ...(told.length ? [items(told)] : []), ...(foot ? [small(foot)] : []), ...(spot ? [buttons([before, { name: "Teilen", icon: "i-share", press: () => share(spot) }, { name: "Loslaufen", icon: "i-walk", press: () => setOut(spot) }, after].filter(Boolean))] : []), ...(more.length ? [buttons(more)] : []),
   ]; } });
@@ -136,7 +136,7 @@ const nextOf = (theme, wanted) => goTo(theme.next(city, theme.mine && mine?.at ?
 const visitIn = async (theme, id) => { showTheme(theme, true); await laying; if (active === theme) goTo(theme.visit(city, id)); };
 /** The page of a theme. It says the same things in the same order for every theme: what it is, choices, what the colors mean, and where the data comes from. */
 const panelOf = (theme) => ({ id: theme.id, tab: "themen", title: theme.name, theme, low: true, body: () => {
-  const { slider: steps, text, choices, swatches, legend = [], items: told = [], buttons: own = [], note } = theme.panel(city, { refresh: () => { sheet.fresh(theme.id); if (theme.now) showChips(); }, next: (wanted) => nextOf(theme, wanted), visit: (id) => visitIn(theme, id) }), about = $(`about-${theme.id}`);
+  const { slider: steps, text, pick, choices, swatches, legend = [], items: told = [], buttons: own = [], note } = theme.panel(city, { refresh: () => { sheet.fresh(theme.id); if (theme.now) showChips(); }, next: (wanted) => nextOf(theme, wanted), visit: (id) => visitIn(theme, id) }), about = $(`about-${theme.id}`);
   const more = [...(theme.next ? [{ name: theme.more, press: () => nextOf(theme) }] : []), ...own], list = make("ul", "", { className: "legend" });
   for (const { color, mark: sign, name, value, press, pressed } of legend) {
     const li = make("li"), row = press ? make("button", "", { onclick: press }) : li, dot = sign ?? make("i");
@@ -145,9 +145,11 @@ const panelOf = (theme) => ({ id: theme.id, tab: "themen", title: theme.name, th
     if (press) { row.setAttribute("aria-pressed", pressed); li.append(row); }
     list.append(li);
   }
-  const times = make("div", "", { className: "swatches" });
+  // `pick` is a second choice, with too many names for buttons. It stands before the first, in the same row.
+  const chosen = buttons(choices ?? [], pick ? "pair picks" : "pair"), times = make("div", "", { className: swatches?.length === 6 ? "swatches six" : "swatches" });
+  if (pick) chosen.prepend(picker(pick));
   for (const { color, name, title, press, pressed } of swatches ?? []) { const b = make(press ? "button" : "span", name, { onclick: press, title }), dot = make("i"); dot.style.background = color; b.prepend(dot); if (press) b.setAttribute("aria-pressed", pressed); times.append(b); }
-  return [...(steps ? slider(steps) : []), ...(text ? [make("p", text)] : []), ...(choices ? [buttons(choices, choices.length > 3 ? "pair four" : "pair")] : []), ...(swatches ? [times] : []), ...(more.length ? [buttons(more)] : []), ...(legend.length ? [list] : []), ...(told.length ? [items(told)] : []), ...(note ? [small(note)] : []), ...(about ? [details(about)] : [])];
+  return [...(steps ? slider(steps) : []), ...(text ? [make("p", text)] : []), ...(choices ? [chosen] : []), ...(swatches ? [times] : []), ...(more.length ? [buttons(more)] : []), ...(legend.length ? [list] : []), ...(told.length ? [items(told)] : []), ...(note ? [small(note)] : []), ...(about ? [details(about)] : [])];
 } });
 /** Someone tapped something of a theme on the map, or let go of it. */
 const tapped = async (theme, found, ...more) => {

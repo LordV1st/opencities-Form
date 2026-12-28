@@ -11,7 +11,7 @@ import { entriesOf, placesOf } from "./seite/orte.js";
 import { PLAIN, search } from "./seite/suche.js";
 import { bus } from "./seite/themen/bus.js";
 import { charge } from "./seite/themen/charge.js";
-import { gehzeit } from "./seite/themen/gehzeit.js";
+import { wege } from "./seite/themen/wege.js";
 import { tours } from "./seite/themen/tours.js";
 import { SIGHTS } from "./seite/ziele.js";
 
@@ -89,8 +89,8 @@ test("people find what they need by its kind", () => {
 });
 
 test("people find things by the words they would use themselves", () => {
-  const some = [...entriesOf([charge, tours, bus, gehzeit]), ...all], best = (text) => search(some, text)[0]?.name;
-  for (const [text, name] of [["Nahversorgung", gehzeit.name], ["Fußweg", gehzeit.name], ["Supermarkt", "Einkaufen"], ["Apotheke", "Apotheken"], ["Marktplatz", "Innenstadt"], ["Paulusturm", "Burg Stromberg"], ["Evangelische Kirche", "Stadtkirche"], ["E-Auto laden", charge.name], ["Elektroauto aufladen", charge.name], ["Strom tanken", charge.name], ["tanken", "Tankstellen"], ["Fahrradtour", tours.name], ["Busse nach Stromberg", bus.name], ["Zug nach Bielefeld", bus.name]]) assert.equal(best(text), name, text);
+  const some = [...entriesOf([charge, tours, bus, wege]), ...all], best = (text) => search(some, text)[0]?.name;
+  for (const [text, name] of [["Nahversorgung", wege.name], ["Fußweg", wege.name], ["Wege zu Fuß", wege.name], ["Gehzeit", wege.name], ["Hausarzt", "Ärzte und Therapie"], ["Supermarkt", "Einkaufen"], ["Apotheke", "Apotheken"], ["Marktplatz", "Innenstadt"], ["Paulusturm", "Burg Stromberg"], ["Evangelische Kirche", "Stadtkirche"], ["E-Auto laden", charge.name], ["Elektroauto aufladen", charge.name], ["Strom tanken", charge.name], ["tanken", "Tankstellen"], ["Fahrradtour", tours.name], ["Busse nach Stromberg", bus.name], ["Zug nach Bielefeld", bus.name]]) assert.equal(best(text), name, text);
   assert.equal(best("Bahnhofstr"), "Bahnhofstraße", "a sight came before the street it stands in");
   assert.deepEqual(search(some, "Spielplatz in Stromberg"), search(some, "Spielplatz Stromberg"));
   // One place that has every word in its name doesn't hide the others.

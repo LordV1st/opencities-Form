@@ -1,4 +1,4 @@
-// What the commands share that read numbers for squares of 100 by 100 meters: baualter.mjs and gehzeit.mjs. The page draws the squares with seite/gitter.js.
+// What the commands share that read numbers for squares of 100 by 100 meters: baualter.mjs and wege.mjs. The page draws the squares with seite/gitter.js.
 import { createReadStream, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
