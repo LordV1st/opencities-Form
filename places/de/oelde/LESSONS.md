@@ -222,3 +222,16 @@ The map began as a square of 6 km around the market square, and the villages of 
 - **Draw a house in scaffolding as it will be,** and say in `notes` which sides no photo shows.
 - **Give a gate to every model whose outline covers it.** A model's outline has no dents, so the one around the hall and its wings also covers the bridge with the sign. Only the bridge's own model had `gates` at first, and people stopped at a wall that nobody could see. Walk through each way once, from both sides.
 - **Add up what a group of models takes on a phone.** The five needed 45.2 MB of its 45 MB, so whoever came from the other street saw the courtyard and the stills without detail. `phone: 640` makes the sheet of pictures 640 pixels wide there instead of 1024, which saved 3.7 MB. Then open the page in the size of a phone, come from each side, and look at all of them.
+
+## The Stadtwerke Ostmünsterland
+
+`node site/scripts/art/oelde-stadtwerke.mjs haus` draws the building and `hof` the yard, the parking lot and the sign at the road. They can run at the same time, and need to only after the ground was made new. `extras/stadtwerke-oelde.json` holds the fence, the young trees, the light of the lamps and the tables on the terrace, and takes away what the laser scan took for trees.
+
+- **Give every row of bricks 8, 16 or 32 pixels.** The first picture had 21, so its smaller copies mixed joints and bricks, and thin dark lines ran over the walls from afar.
+- **A hedge is a dark core with cards of twigs along its edges.** Cards that only stand inside it leave the sides of a box to be seen. Let the core reach through where two pieces of a hedge meet, or a gap shows there.
+- **Give an upright card of twigs light from the side it faces.** With light from straight above, a card that leans outward counts as lit from below. It is then too dark by day, and glows after dark.
+- **A lit sign is brighter at night than its paint.** A picture on something of kind 10 can have `shine`, which says how many times. The dark red name on the wall has 2. How bright the real sign is, no photo shows.
+- **A lamp that a model draws still needs its light on the map.** List it under `lamps` in `extras`, with `"drawn": true`. Without that, the yard stayed dark at night while the streets around it shone.
+- **Compare the average color of a patch, not single dots.** Twigs that looked much too red were within a few percent of the photo.
+- **Work out the lens too.** One photo of a charging column was taken with the lens that brings things twice as close. With the usual lens, no camera fitted its corners. With the right one, all of them fitted within two dots.
+- **Steel mats around a company are often anthracite.** `mats` in `engine/fences.ts` draws them.

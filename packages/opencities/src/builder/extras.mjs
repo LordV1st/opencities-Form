@@ -11,7 +11,7 @@ const modulo = (n, by) => ((n % by) + by) % by, tenths = (p) => p.map((v) => Mat
 
 /** How each kind of thing is written in `street-things.json`, from its spot in tenths of a meter and its entry. */
 const ROWS = {
-  lamps: (at, { facing, tall = 4 }) => [...at, turned(facing), tall],
+  lamps: (at, { facing, tall = 4, drawn }) => [...at, turned(facing), tall, ...(drawn ? [1] : [])],
   benches: (at, { facing, back = true }) => [...at, turned(facing), back ? 1 : 0],
   tables: (at, { facing }) => [...at, turned(facing)],
   bins: (at) => at,
