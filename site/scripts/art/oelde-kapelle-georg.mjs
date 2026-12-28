@@ -105,7 +105,7 @@ function roof(P) {
 }
 
 await putOnMap("kapelle-st-georg-stromberg", {
-  name: "Kapelle St. Georg", building: "w520124714", source: "https://commons.wikimedia.org/wiki/Category:Georgskapelle_(Stromberg)", spot: K.park([0, 0]), phone: true, open: false,
+  name: "Kapelle St. Georg", building: "w520124714", source: "https://commons.wikimedia.org/wiki/Category:Kapelle_St._Georg_(Stromberg)", spot: K.park([0, 0]), phone: true, open: false,
   draw: (m, light, phone) => { const P = pen(m, { light, phone }); walls(P); roof(P); },
   notes: "Drawn by code after photos on Wikimedia Commons and a public 3D mesh of 2019 that were only looked at and measured. No picture of a real wall is used, and the inscriptions are lines that nobody can read. Estimated: the four sides that no photo shows, and the third dormer.",
 }, PICTURES);
