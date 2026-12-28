@@ -2,8 +2,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { above, around, closest } from "./seite/blick.js";
-import { lightOver, sunOver } from "./seite/licht.js";
+import { dayOver, minutesAt, momentOf, STEP, sunAt, timeOf, wordOf } from "./seite/licht.js";
 import { streetsOf } from "./seite/strasse.js";
+import { hourOf } from "../packages/opencities/src/engine/light.ts";
 
 const OELDE = [51.8252, 8.1445], METERS = 111320, WIDE = METERS * Math.cos((OELDE[0] * Math.PI) / 180);
 const spot = (east, north) => [OELDE[0] + north / METERS, OELDE[1] + east / WIDE], from = (at) => Math.hypot((at[0] - OELDE[0]) * METERS, (at[1] - OELDE[1]) * WIDE);
@@ -35,15 +36,34 @@ test("all the spots fit into the part of the map that nothing covers", () => {
   assert.equal(around([OELDE], tall, 700).distance, 700);
 });
 
+const HOUR = 3_600_000, NEW_YEAR = Date.UTC(2026, 11, 28, 7, 30), SUMMER = Date.UTC(2026, 5, 21, 7, 30);
+const near = (a, b, far, what) => assert.ok(Math.abs(a - b) <= far, `${what}: ${a} instead of ${b}`);
+
 test("the sun over Oelde stands where the almanac has it", () => {
-  // Solar noon at the solstices: 90° minus the latitude, plus and minus 23.4°.
-  assert.ok(Math.abs(sunOver(OELDE, Date.UTC(2026, 5, 21, 11, 29)) - 61.6) < 0.5);
-  assert.ok(Math.abs(sunOver(OELDE, Date.UTC(2026, 11, 21, 11, 26)) - 14.7) < 0.5);
-  assert.equal(lightOver(OELDE, Date.UTC(2026, 11, 28, 11)), "afternoon");
-  // Sunset is at 16:22 on that day.
-  assert.equal(lightOver(OELDE, Date.UTC(2026, 11, 28, 15, 25)), "sunset");
-  assert.equal(lightOver(OELDE, Date.UTC(2026, 11, 28, 0)), "night");
-  assert.equal(lightOver(OELDE, Date.UTC(2026, 5, 21, 18)), "afternoon");
+  // Solar noon at the solstices: 90° minus the latitude, plus and minus 23.4°, and always in the south.
+  const summer = sunAt(OELDE, Date.UTC(2026, 5, 21, 11, 29)), winter = sunAt(OELDE, Date.UTC(2026, 11, 21, 11, 26));
+  near(summer.up, 61.6, 0.5, "the height in summer"); near(winter.up, 14.7, 0.5, "the height in winter");
+  near(summer.toward, 180, 1, "the direction in summer"); near(winter.toward, 180, 0.5, "the direction in winter");
+  // On the longest day it rises in the northeast, on the shortest one in the southeast.
+  near(sunAt(OELDE, Date.UTC(2026, 5, 21, 3, 7)).toward, 48, 2, "sunrise in summer"); near(sunAt(OELDE, Date.UTC(2026, 11, 28, 7, 37)).toward, 129, 2, "sunrise in winter");
+  for (const [word, ...when] of [["Tag", 11, 28, 11], ["Abend", 11, 28, 15, 25], ["Nacht", 11, 28, 0], ["Morgen", 11, 28, 7, 40], ["Tag", 5, 21, 18]]) assert.equal(wordOf(sunAt(OELDE, Date.UTC(2026, ...when))), word);
+});
+
+test("the slider goes by the clocks of Oelde", () => {
+  assert.equal(minutesAt(NEW_YEAR), 8 * 60 + 30); assert.equal(minutesAt(SUMMER), 9 * 60 + 30); assert.equal(minutesAt(Date.UTC(2026, 11, 27, 23, 5)), 5);
+  assert.equal(momentOf(minutesAt(NEW_YEAR), NEW_YEAR), NEW_YEAR); assert.equal(momentOf(0, NEW_YEAR), NEW_YEAR - 8.5 * HOUR); assert.equal(momentOf(18 * 60, SUMMER), SUMMER + 8.5 * HOUR);
+  assert.equal(timeOf(485), "08:05"); assert.equal(timeOf(0), "00:00");
+});
+
+test("each day has its own sunrise and sunset, and the button finds a time for every light", () => {
+  // What sunrise-sunset.org says for the middle of the town.
+  for (const [now, rise, set] of [[NEW_YEAR, 8 * 60 + 34, 16 * 60 + 23], [SUMMER, 5 * 60 + 8, 21 * 60 + 50]]) {
+    const day = dayOver(OELDE, now);
+    near(day.rise, rise, 2, "sunrise"); near(day.set, set, 2, "sunset");
+    for (const word of ["Tag", "Abend", "Nacht"]) { assert.equal(day[word] % STEP, 0); assert.equal(wordOf(sunAt(OELDE, momentOf(day[word], now))), word); }
+    // The map has the same idea of day and night.
+    assert.equal(hourOf(sunAt(OELDE, momentOf(day.Nacht, now))).night, 1); assert.equal(hourOf(sunAt(OELDE, momentOf(day.Tag, now))).night, 0);
+  }
 });
 
 test("someone on foot is on the nearest street that has a name", () => {

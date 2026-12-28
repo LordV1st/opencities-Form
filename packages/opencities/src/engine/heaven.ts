@@ -3,7 +3,7 @@
 import * as THREE from "three";
 import { aside } from "./aside.ts";
 import type { Effects } from "./air.ts";
-import { HOURS, type Time } from "./light.ts";
+import { type Hour, HOURS, JUMP, NIGHT, wayOf } from "./light.ts";
 import type { skyUniforms } from "./sky.ts";
 
 const NOISE3 = /* glsl */ `
@@ -105,7 +105,7 @@ const rigs = {
 export function skyLight(elevation: number, morning: boolean) {
   const low = morning ? rigs.dawn : rigs.ember;
   const [from, to, start, end] = elevation >= 12 ? [rigs.gold, rigs.alpine, 12, 40] as const
-    : elevation >= 2 ? [low, rigs.gold, 2, 12] as const : [rigs.moon, low, -9, 2] as const;
+    : elevation >= 2 ? [low, rigs.gold, 2, 12] as const : [rigs.moon, low, NIGHT, 2] as const;
   const mix = THREE.MathUtils.smoothstep(elevation, start, end);
   return from.map((v, i) => new THREE.Vector3().fromArray(v).lerp(new THREE.Vector3().fromArray(to[i]), mix));
 }
@@ -116,14 +116,17 @@ export function equator(latitude: number, out: THREE.Matrix3) {
   return out.set(0, a, b, 1, 0, 0, 0, b, -a);
 }
 
-/** A closed sky at each time of day, in linear units. At night it holds the light of the town. */
-const PALE: Record<Time, [number, number, number]> = { sunrise: [.35, .335, .36], noon: [.67, .695, .73], afternoon: [.57, .595, .63], sunset: [.24, .215, .235], night: [.027, .031, .044] };
-
 /** The number that makes the clouds cover this much of the sky. It was measured: 0.2 covers 14 of 100 parts, 0.38 about half and 0.65 almost all. */
 export const shareOf = (clouds: Effects["clouds"], night: boolean) => clouds === null ? (night ? .26 : .38) : clouds < .01 ? 0 : Math.min(.78, Math.max(.08, .375 + .095 * Math.log(clouds / Math.max(.004, 1 - clouds))));
 
 /** How long one picture turns into the next while the clouds only drift, in seconds. */
 const DRIFT = 25;
+/** The red of a low sun is gone from the sky this many times sooner after sunset than the rest of the light. */
+const AFTERGLOW = 1.7;
+/** While someone pulls the sun along, the sky gets a quick picture this often, in seconds. */
+const QUICK = .12;
+/** Without motion, a new sun gets a fine picture at once, unless the last one came less than this long ago, in milliseconds. */
+const CALM = 400;
 
 export function heaven(renderer: THREE.WebGLRenderer, sky: ReturnType<typeof skyUniforms>, still: boolean, wake: () => void) {
   const width = matchMedia("(pointer: coarse)").matches ? 1024 : 2048;
@@ -168,53 +171,72 @@ export function heaven(renderer: THREE.WebGLRenderer, sky: ReturnType<typeof sky
     });
   }
   paint(front, true);
-  let hour: Time | undefined, piece = 0, rest = 0, fade = .6;
+  let hour = HOURS.afternoon, started = false, piece = 0, rest = 0, fade = .6, since = 0;
   /** How far the clouds have come, in meters, and how much of the sky they cover in the pictures. */
   const moved = u.uMoved.value.clone();
   let cover: Effects["clouds"] = null, glow = 0;
-  function fill(t: Time) {
-    const night = t === "night", bright = .4 + .6 * glow;
-    u.uPale.value.set(PALE[t][0] * bright, PALE[t][1] * bright, PALE[t][2] * bright, THREE.MathUtils.smoothstep(cover ?? 0, .8, 1));
-    u.uCloud.value.set(shareOf(cover, night), night ? 900 : 1100, .016, (night ? .25 : .45) * (cover === null ? 1 : Math.min(1, cover * 3)));
-  }
-  function first(t: Time) {
-    hour = t;
-    const night = t === "night", sun = u.uSun.value.set(...HOURS[t].disc).normalize();
-    const elevation = night ? -9 : THREE.MathUtils.radToDeg(Math.asin(sun.y));
-    const [top, low, light] = skyLight(elevation, t === "sunrise");
+  /** Sets the light and the clouds for the next pictures. */
+  function fill() {
+    const { height, morning, moon, pale, clouds, disc } = hour, bright = .4 + .6 * glow, { smoothstep, lerp } = THREE.MathUtils;
+    const night = 1 - smoothstep(height, NIGHT, 3), [top, low, beam] = skyLight(Math.min(height, 2 + (height - 2) * AFTERGLOW), morning);
+    u.uSun.value.set(...disc).normalize();
     u.uTop.value.copy(top);
     u.uLow.value.copy(low);
-    u.uLight.value.copy(light);
-    u.uAir.value.set(night ? .16 : 13, night ? 1.2 : 1, .03, night ? .018 : 0);
-    fill(t);
-    u.uMore.value.set(night ? .08 : t === "afternoon" ? 1.25 : .8, 1100, .2, night ? .35 : elevation < 12 ? .76 : .16);
+    u.uLight.value.copy(beam);
+    u.uAir.value.set(moon ? .16 : 13, lerp(1, 1.2, night), .03, .018 * night);
+    u.uPale.value.set(pale[0] * bright, pale[1] * bright, pale[2] * bright, smoothstep(cover ?? 0, .8, 1));
+    u.uCloud.value.set(shareOf(cover, moon), lerp(1100, 900, night), .016, lerp(.45, .25, night) * (cover === null ? 1 : Math.min(1, cover * 3)));
+    u.uMore.value.set(clouds[0], 1100, .2, clouds[1]);
+  }
+  /** Shows a new picture at once, a quick or a fine one. */
+  function show(quick: boolean) {
+    fill();
     u.uMoved.value.copy(moved);
-    u.uFine.value = still ? 1 : 0;
-    const size = still ? width : 512;
+    u.uFine.value = quick ? 0 : 1;
+    const size = quick ? 512 : width;
     front.setSize(size, size / 4);
     front.scissorTest = false;
     paint(front);
     sky.uDome.value = sky.uNextDome.value = front.texture;
-    sky.uBlend.value = rest = piece = 0;
+    sky.uBlend.value = piece = since = 0;
+    // Someone who still pulls the sun along never sees a fine picture, so it waits.
+    rest = QUICK;
     fade = .6;
   }
+  let painted = -Infinity, calm: ReturnType<typeof setTimeout> | undefined;
+  /** Shows a new sky at once. A fine picture follows a quick one, by itself or, without motion, when no more suns come. */
+  function first() {
+    const quick = !still || performance.now() - painted < CALM;
+    show(quick);
+    painted = performance.now();
+    clearTimeout(calm);
+    if (still && quick) calm = setTimeout(() => { show(false); wake(); }, CALM);
+  }
   return {
-    update(t: Time, dt: number, latitude: number, air: Pick<Effects, "clouds" | "glow" | "wind"> = { clouds: null, glow: 0, wind: null }, flow = dt) {
+    update(next: Hour = HOURS.afternoon, dt: number, latitude: number, air: Pick<Effects, "clouds" | "glow" | "wind"> = { clouds: null, glow: 0, wind: null }, flow = dt) {
       if (!ready) return;
       equator(latitude, sky.uEquator.value);
-      if (hour !== t) {
+      since += dt;
+      const way = !started ? Infinity : hour === next ? 0 : wayOf(hour, next), far = still || way > JUMP;
+      /** Whether the sun moved on so little that the fine picture can turn into the next one. */
+      const little = !far && way < 2;
+      // From one hour of the night to another, nothing changes.
+      if (way < .01) hour = next;
+      else if (far || (!little && since >= QUICK)) {
         // Hide the old disc and its cloud lighting before the shadows turn.
-        sky.uDrawn.value = still ? 0 : Math.max(0, sky.uDrawn.value - dt * 3);
-        if (sky.uDrawn.value > 0) return;
+        if (far) sky.uDrawn.value = still ? 0 : Math.max(0, sky.uDrawn.value - dt * 3);
+        if (far && sky.uDrawn.value > 0) return;
+        hour = next; started = true;
         ({ clouds: cover, glow } = air);
-        first(t);
+        first();
       }
-      const changed = air.clouds !== cover || air.glow !== glow;
-      // The clouds have changed. Nobody sees the picture that is on its way, so it can start again.
+      const moves = little && hour !== next, changed = moves || air.clouds !== cover || air.glow !== glow;
+      // Nobody sees the picture that is on its way, so it can start again with the new sun or the new clouds.
       if (changed && !sky.uBlend.value) {
+        if (moves) hour = next;
         ({ clouds: cover, glow } = air);
-        if (still) first(t);
-        else { fill(t); rest = piece = 0; fade = 3; }
+        if (still) first();
+        else { fill(); rest = piece = 0; fade = 3; }
       }
       sky.uDrawn.value = still ? 1 : Math.min(1, sky.uDrawn.value + dt * 2);
       // Held still, only the first picture and new weather finish. The next one would just show the clouds farther on.
@@ -248,6 +270,7 @@ export function heaven(renderer: THREE.WebGLRenderer, sky: ReturnType<typeof sky
     },
     dispose() {
       closed = true;
+      clearTimeout(calm);
       front.dispose();
       back.dispose();
       quad.geometry.dispose();

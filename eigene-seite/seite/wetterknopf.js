@@ -1,43 +1,60 @@
-// The weather that was measured last: the map follows it, a small button names temperature and wind, and its page in the sheet
-// says the rest. It is no theme, because it is always on and leaves the colors of the themes alone.
+// The button at the lower left of the map and its page in the sheet: a slider for the time of day, and the weather that was
+// measured last, which the map follows. It is no theme, because it is always on and leaves the colors of the themes alone.
 import { $, make } from "./bau.js";
-import { buttons, rows, sheet } from "./blatt.js";
+import { buttons, details, rows, sheet, slider } from "./blatt.js";
+import { STEP, timeOf } from "./licht.js";
 import { follow } from "./live.js";
+import { daytime } from "./tageszeit.js";
 import { airOf, symbolOf, wordsOf } from "./wetter.js";
 
 let city = null, walks = false, /** Whether someone would rather see the sun. */ fair = false;
-const live = follow("wetter", () => show()), now = () => (live.state.fresh ? live.state.data : null);
+/** A page can be built without the weather. The time of day stays. */
+const SOURCES = [$("about-time"), $("about-weather")].filter(Boolean), MEASURED = SOURCES.length > 1, live = follow("wetter", () => blow()), now = () => (live.state.fresh ? live.state.data : null);
 
+const STEPS = Array.from({ length: 1440 / STEP }, (_, i) => ({ name: `${timeOf(i * STEP)} Uhr` }));
+/** The colors of the sky below the slider, from midnight to midnight, so that people see where the day is. */
+const skyOf = ({ rise, set }) => { const dark = "#1d2b4a", low = "#e08a4a", bright = "#8cc3ea"; return [[dark, rise - 60], [low, rise], [bright, rise + 75], [bright, set - 75], [low, set], [dark, set + 60]].map(([color, minutes]) => ({ color, at: minutes / STEP })); };
+const time = () => {
+  const { day, minutes } = daytime, { rise, set } = day;
+  return slider({ label: "Uhrzeit", steps: STEPS, at: minutes / STEP, shown: `${timeOf(minutes)} Uhr`, change: (to) => daytime.choose(to * STEP), marks: [{ at: (rise + set) / 2 / STEP, name: `Sonne von ${timeOf(rise)} bis ${timeOf(set)} Uhr` }], track: skyOf(day) });
+};
+const measured = (data) => {
+  const { title, rows: list, stations } = wordsOf(data), note = make("p", `${stations} Quelle: `, { className: "note" });
+  note.append(make("a", "Deutscher Wetterdienst", { href: "https://www.dwd.de/", target: "_blank", rel: "noopener" }), ", bearbeitet.");
+  return [make("h3", title), rows(list), note];
+};
 const page = {
-  id: "weather", get title() { return now() ? wordsOf(now()).title : "Wetter"; },
+  id: "weather", low: true, title: MEASURED ? "Tageszeit und Wetter" : "Tageszeit",
   body() {
-    if (!now()) return [make("p", "Zurzeit gibt es keine aktuellen Wetterdaten. Die Karte zeigt so lange schönes Wetter.")];
-    const { rows: list, stations } = wordsOf(now()), note = make("p", `${stations} Quelle: `, { className: "note" }), about = make("details");
-    note.append(make("a", "Deutscher Wetterdienst", { href: "https://www.dwd.de/", target: "_blank", rel: "noopener" }), ", bearbeitet.");
-    about.append(make("summary", "Daten und Genauigkeit"), $("about-weather").content.cloneNode(true));
-    return [rows(list), buttons([{ name: "Schönes Wetter zeigen", pressed: fair, press: () => { fair = !fair; show(); } }]), note, about];
+    const data = now(), told = data ? measured(data) : live.state.failed ? [make("p", "Zurzeit gibt es keine aktuellen Wetterdaten. Die Karte zeigt so lange schönes Wetter.")] : [];
+    return [...time(), buttons([{ name: "Jetzt", pressed: daytime.live, press: () => daytime.choose(null) }, ...(data ? [{ name: "Schönes Wetter", pressed: fair, press: () => { fair = !fair; blow(); } }] : [])]), ...told, details(...SOURCES)];
   },
 };
+/** Fills the button and the page anew. */
 const show = () => {
-  // The answer may come before the map.
   if (!city) return;
-  const data = now(), button = $("weather");
-  city.weather(data && !fair ? airOf(data) : null);
-  // Until the first answer there is nothing to say.
-  button.hidden = walks || !(data || live.state.failed);
-  button.disabled = !data;
-  button.querySelector("use").setAttribute("href", `#${data ? symbolOf(data) : "i-cloud"}`);
-  button.querySelector("span").textContent = data ? wordsOf(data).short : "Keine aktuellen Wetterdaten";
-  if (data) button.setAttribute("aria-label", `Wetter: ${wordsOf(data).short}. Einzelheiten zeigen`); else button.removeAttribute("aria-label");
+  const data = now(), button = $("weather"), air = data ? wordsOf(data).short : live.state.failed && "Keine aktuellen Wetterdaten";
+  // Another time than now belongs on the button, or nobody would know why it is dark at noon. Until there is weather, the time is all there is to say.
+  const words = [air, !(air && daytime.live) && `${timeOf(daytime.minutes)} Uhr`].filter(Boolean).join(" · ");
+  button.hidden = walks;
+  button.querySelector("use").setAttribute("href", `#${data ? symbolOf(data) : air ? "i-cloud" : "i-light"}`);
+  button.querySelector("span").textContent = words;
+  button.setAttribute("aria-label", `${words}. ${page.title} einstellen`);
   sheet.fresh("weather");
 };
+/** Brings the weather to the map. The answer may come before the map. */
+const blow = () => { if (!city) return; const data = now(); city.weather(data && !fair ? airOf(data) : null); show(); };
 
 export const weather = {
   /** Asks while the map still loads, so that it opens in the right weather. */
-  start: () => live.start(),
+  start() { if (MEASURED) live.start(); },
   /** The map is there. */
-  mount(map) { city = map; show(); },
+  mount(map) { city = map; blow(); },
+  /** The time on the map is another one. */
+  show,
   /** The button makes room while someone walks. */
   walking(on) { walks = on; show(); },
-  open() { if (sheet.page === page) sheet.close(); else sheet.push(page, true); },
+  /** Opens the page, on a phone always as low as at first, because people look at the map while they pull the slider. */
+  open() { if (sheet.page?.id !== page.id) sheet.push({ ...page }, true); },
+  toggle() { if (sheet.page?.id === page.id) sheet.close(); else this.open(); },
 };
