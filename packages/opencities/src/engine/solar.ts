@@ -96,7 +96,7 @@ export function solarOf({ file, ground, scene, defines, uniforms, dense, spot, l
     return waiting > 1;
   };
 
-  /** The middle of the modules closest to each plant's spot, and which way they look. */
+  /** The middle of the modules closest to each plant's spot, and the same as someone who asks about the plant gets it. */
   const samples = file.plants.map(({ at }, i) => {
     const [x, z] = spot(at);
     let near = Infinity, found: [SolarArea, SolarPiece] | null = null;
@@ -104,7 +104,8 @@ export function solarOf({ file, ground, scene, defines, uniforms, dense, spot, l
       const [a, b, c, d] = piece, p = framed(area, spot)((a + c) / 20, (b + d) / 20, 0), far = Math.hypot(p.x - x, p.z - z);
       if (far < near) { near = far; found = [area, piece]; }
     }
-    return found ? middleOf(...found, framed(found[0], spot)) : { middle: new THREE.Vector3(x, ground(x, z), z), facing: 180 };
+    const { middle, facing } = found ? middleOf(...found, spot) : { middle: new THREE.Vector3(x, ground(x, z), z), facing: 180 };
+    return { middle, sample: { at: latLon(middle.x, middle.z), high: middle.y - ground(middle.x, middle.z), facing } satisfies Sample };
   });
   // A plant's dot stands over its spot, a little above the modules there.
   const ABOVE = 8;
@@ -112,9 +113,8 @@ export function solarOf({ file, ground, scene, defines, uniforms, dense, spot, l
   group.add(dots.points);
 
   let chosen: number | null = null, on = false, wanted = false;
-  const sampleOf = (i: number): Sample => { const { middle: { x, y, z }, facing } = samples[i]; return { at: latLon(x, z), high: y - ground(x, z), facing }; };
   const toward = (u: { value: number }, to: number, by: number) => { u.value += Math.sign(to - u.value) * Math.min(by, Math.abs(to - u.value)); };
-  const facts = (i: number): SolarFacts => ({ ...file.plants[i], sample: sampleOf(i), shared: [...new Set(owners.filter((o) => o.plants.includes(i)).flatMap((o) => o.plants))].filter((j) => j !== i).map((j) => file.plants[j]) });
+  const facts = (i: number): SolarFacts => ({ ...file.plants[i], sample: samples[i].sample, shared: [...new Set(owners.filter((o) => o.plants.includes(i)).flatMap((o) => o.plants))].filter((j) => j !== i).map((j) => file.plants[j]) });
   const light = () => {
     for (const { list, mesh, ranges } of sheets) {
       const a = mesh.geometry.getAttribute("aLook") as THREE.BufferAttribute;
@@ -159,7 +159,7 @@ export function solarOf({ file, ground, scene, defines, uniforms, dense, spot, l
       }
       if (best) return best;
       const dot = dots.under(camera, [px, py, width, height]);
-      return dot && { id: file.plants[dot.i].id, far: dot.far, ground: Boolean(file.plants[dot.i].ground), dot: dot.at.clone().setY(dot.at.y - ABOVE) };
+      return dot && { id: file.plants[dot.i].id, far: dot.far, ground: Boolean(file.plants[dot.i].ground), dot: samples[dot.i].middle.clone() };
     },
     /** For tests: how many triangles its modules have, how many posts there are, and in how many squares close by one sees what holds them. */
     status: () => ({ triangles: sheets.reduce((n, s) => n + s.mesh.geometry.index!.count / 3, 0), posts: posts.reduce((n, p) => n + p.mesh.count, 0), fitted: [...squares.values()].filter((s) => s.mesh).length, on: uOn.value, planned: uShow.value }),

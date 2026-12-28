@@ -673,7 +673,7 @@ People usually stay about 90 meters above the houses. A page that has small thin
 - **A thin tower is easy to miss.** Someone who points just beside a wind turbine, with nothing but sky or far fields there, still means the turbine. They end up in front of its house or its tower, and not inside.
 - **What someone chose is where the zoom button leads,** as long as it is in sight: the post of a charging station, the house of a wind turbine, or the modules closest to the spot of a solar plant.
 - **Up close a chosen thing has its own colors.** The gold that marks it fades on the way there, because people come closer to see what it really looks like.
-- **A page's own close view goes through `clear`** on the running city. It gives the same pose from the closest side without a house, a tree or a hill in between.
+- **A page's own close view first goes through `clear`** on the running city. It gives the same pose from the closest side without a house, a tree or a hill in between.
 - `node eigene-seite/pruefen.mjs naeher` looks at every charging station of Oelde on the way out and says where one is hidden. `pruefen.mjs nah wind` and `nah solar` press „Heranzoomen“ for every wind turbine and solar plant and say where something is in the way.
 
 ## Time of day

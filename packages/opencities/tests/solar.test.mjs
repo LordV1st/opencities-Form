@@ -7,7 +7,7 @@ import { flatten } from "../src/engine/data.ts";
 import { partGeometry } from "../src/engine/parts.ts";
 import { roofsOf } from "../src/engine/roof-planes.ts";
 import { solarOf } from "../src/engine/solar.ts";
-import { fittingsOf, framed, middleOf as sampleOf, modulesIn, panelsOf, shadesOf, sheetsOf } from "../src/engine/solar-shapes.ts";
+import { fittingsOf, framed, middleOf as middleIn, modulesIn, panelsOf, shadesOf, sheetsOf } from "../src/engine/solar-shapes.ts";
 
 const center = [51.8256, 8.1443], KX = 111320 * Math.cos((center[0] * Math.PI) / 180), at = (x, y) => [center[0] + y / 111320, center[1] + x / KX], to = flatten(center), level = () => 0;
 const unit = (id, more = {}) => ({ MaStRNummer: id, EinheitName: "PV Muster", AnlagenbetreiberName: "Erika Muster", BetriebsStatusName: "In Betrieb", Breitengrad: 51.8256, Laengengrad: 8.1443, Bruttoleistung: 99.9, AnzahlSolarModule: 240, InbetriebnahmeDatum: "/Date(1273960800000)/", ...more });
@@ -125,7 +125,7 @@ test("a tap finds the plant, and the next one in the same field after that", () 
 test("people who come closer to a plant see the modules nearest to its spot, from the side those look to", () => {
   const f = file(), spot = (a) => { const [x, y] = to(a); return [x / 2, -y / 2]; };
   for (const area of f.areas) for (const piece of area.pieces) for (const turn of [0, 30, -75]) {
-    const turned = { ...area, turn }, { middle, facing } = sampleOf(turned, piece, framed(turned, spot)), straight = sampleOf({ ...area, turn: 0 }, piece, framed({ ...area, turn: 0 }, spot)), box = new THREE.Box3().setFromBufferAttribute(panelsOf([{ owner: { plants: area.plants, pieces: [[turned, piece]] }, look: 2 }], spot).geometry.getAttribute("position"));
+    const turned = { ...area, turn }, { middle, facing } = middleIn(turned, piece, spot), straight = middleIn({ ...area, turn: 0 }, piece, spot), box = new THREE.Box3().setFromBufferAttribute(panelsOf([{ owner: { plants: area.plants, pieces: [[turned, piece]] }, look: 2 }], spot).geometry.getAttribute("position"));
     assert.ok(box.containsPoint(middle) && middle.distanceTo(box.getCenter(new THREE.Vector3())) < 1.4, `${area.mount}: the middle`);
     if (area.mount !== "tent" && straight.facing !== 180) assert.ok(Math.abs(((facing + turn - straight.facing + 540) % 360) - 180) < 1, `${area.mount} turned by ${turn}: ${facing}`);
     if (area.mount === "row" || area.mount === "table") assert.ok(Math.abs(straight.facing - 180) < 20, `${area.mount} looks south: ${straight.facing}`);

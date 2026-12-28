@@ -147,7 +147,7 @@ type Map = {
   things(spot: THREE.Vector3): { walls: Solid[]; trees: Int16Array | null; streamed?: boolean };
 };
 /** Someone closer than this looks at one thing, which stays in sight when they move away. From farther out, the houses and trees are part of the view. */
-const CLOSE = 90;
+export const CLOSE = 90;
 /** Zooms toward what people point at and away from it again, so that it stays where it is on the screen and nothing comes in between. */
 export function closerOf(map: Map) {
   let held: THREE.Vector3 | null = null, leaving: Leaving | null = null, known: { walls: number; trees: Int16Array | null } | null = null, left: Stance | null = null, fresh = true;

@@ -577,33 +577,34 @@ if (what === "nah") {
   const [, , , kind = "wind", which = ""] = process.argv, [part, parts] = which.match(/^\d+\/\d+$/)?.[0].split("/").map(Number) ?? [1, 1], only = parts === 1 && which ? which.split(",") : null;
   await page.goto(`${home}/#thema=${kind}`);
   await page.waitForFunction((kind) => window.oelde && (kind === "wind" ? window.oelde.turbines() : window.oelde.solar()) && window.oelde.treeStatus()?.squares, kind, { timeout: 240_000 });
-  const all = await page.evaluate((kind) => (kind === "wind" ? window.oelde.turbines() : window.oelde.solar()).all.map(({ id, model }) => ({ id, name: model ?? id })), kind);
-  /** Presses a button of the open card, waits until the view is there and says how a spot shows. `own` is how far a thing itself may reach in front of its middle, in meters. */
+  const layer = kind === "wind" ? "turbines" : "solar", all = await page.evaluate((layer) => window.oelde[layer]().all.map(({ id, model }) => ({ id, name: model ?? id })), layer);
+  /** Presses a button of the open card, waits until the view is there and says how a spot shows, and whether the page covers it. */
   const come = (name, spot) => page.evaluate(async ({ name, spot }) => {
-    const button = [...document.querySelectorAll("#page button")].find((b) => b.textContent === name), frame = () => new Promise(requestAnimationFrame);
-    if (!button) return { missing: name };
+    const button = [...document.querySelectorAll("#page button")].find((b) => b.textContent === name);
+    if (!button) return null;
     button.click();
-    for (let calm = 0, last = ""; calm < 8; ) { await frame(); const now = JSON.stringify(window.oelde.gaze().cam); calm = now === last ? calm + 1 : 0; last = now; }
-    const { left, top, width, height } = document.querySelector("#city canvas").getBoundingClientRect(), seen = window.oelde.inFront(spot.x, spot.z, spot.high), at = [left + ((seen.x + 1) / 2) * width, top + ((1 - seen.y) / 2) * height];
-    return { ...seen, covered: document.elementFromPoint(...at)?.tagName !== "CANVAS" };
+    for (let calm = 0, last = ""; calm < 8; ) { await new Promise(requestAnimationFrame); const now = JSON.stringify(window.oelde.gaze().cam); calm = now === last ? calm + 1 : 0; last = now; }
+    const { left, top, width, height } = document.querySelector("#city canvas").getBoundingClientRect(), seen = window.oelde.inFront(spot.x, spot.z, spot.high);
+    return { ...seen, covered: document.elementFromPoint(left + ((seen.x + 1) / 2) * width, top + ((1 - seen.y) / 2) * height)?.tagName !== "CANVAS" };
   }, { name, spot });
-  let seen = 0;
+  let views = 0;
   for (const [i, { id, name }] of all.entries()) {
     if (only ? !only.includes(name) && !only.includes(String(id)) : i % parts !== part - 1) continue;
-    const spots = await page.evaluate(({ kind, id }) => {
-      const city = window.oelde;
-      if (kind === "wind") { const t = city.turbines().all.find((t) => t.id === id), { x, z } = city.turbines().status().find((t) => t.id === id); city.turbines({ choose: id }); return [["Heranzoomen", { x, z, high: t.hub }, t.house], ["Zum Turmfuß", { x, z, high: 1.5 }, t.foot + 1]]; }
-      const { at: [lat, lon], high } = city.solar().all.find((p) => p.id === id).sample, [a, b] = city.place.center;
-      city.solar({ choose: id });
-      return [["Heranzoomen", { x: (lon - b) * 111320 * Math.cos((a * Math.PI) / 180), z: (a - lat) * 111320, high }, 0.4]];
-    }, { kind, id });
+    // Each button with the spot it leads to and how far the thing itself may reach in front of that, in meters, such as the next row of modules.
+    const spots = await page.evaluate(({ kind, layer, id }) => {
+      const city = window.oelde, { all, status } = city[layer]({ choose: id }), thing = all.find((t) => t.id === id);
+      if (kind === "wind") { const { x, z } = status().find((t) => t.id === id); return [["Heranzoomen", { x, z, high: thing.hub }, thing.house], ["Zum Turmfuß", { x, z, high: 1.5 }, thing.foot + 1]]; }
+      const { at: [lat, lon], high } = thing.sample, [a, b] = city.place.center;
+      return [["Heranzoomen", { x: (lon - b) * 111320 * Math.cos((a * Math.PI) / 180), z: (a - lat) * 111320, high }, 2]];
+    }, { kind, layer, id });
     for (const [button, spot, own] of spots) {
-      const { missing, x, y, away, hidden, covered } = await come(button, spot), wrongs = missing ? [`has no button „${missing}“`] : [...(Math.abs(x) > 0.9 || Math.abs(y) > 0.9 || covered ? ["is off the screen or below the card"] : []), ...(hidden > own ? [`is ${(hidden - own).toFixed(1)} m behind something`] : [])];
-      if (only) { await wait(4000); await shot(`${kind}-${name.replaceAll(/\W+/g, "-")}-${button.replaceAll(/\W+/g, "-")}`); }
-      for (const text of wrongs) wrong.push(`${name} (${id}), „${button}“: ${text}, seen from ${away?.toFixed(0)} m`);
-      seen++;
+      const now = await come(button, spot), say = (text) => wrong.push(`${name} (${id}), „${button}“: ${text}`);
+      if (++views % 10 === 0) console.log(`${views} views`);
+      if (!now) { say("no such button"); continue; }
+      if (Math.abs(now.x) > 0.9 || Math.abs(now.y) > 0.9 || now.covered) say("off the screen or below the card");
+      if (now.hidden > own) say(`${(now.hidden - own).toFixed(1)} m behind something, seen from ${now.away.toFixed(0)} m`);
+      if (only) { await wait(4000); await shot(`${kind}-${name}-${button}`.replaceAll(/[^\p{L}\d]+/gu, "-")); }
     }
-    if (seen % 10 === 0) console.log(`${seen} views, ${wrong.length} of them blocked`);
   }
   await finish();
 }

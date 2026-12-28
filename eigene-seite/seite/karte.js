@@ -124,7 +124,7 @@ const leaveTheme = () => {
   sheet.fresh("themen");
   showChips();
 };
-const goTo = ({ pose, choose }) => { glide(raised(pose)); mark(-1); choose(); };
+const goTo = ({ pose, choose }) => { glide(raised(city.clear(pose))); mark(-1); choose(); };
 /** Flies to the next one of a theme and opens its card. */
 const nextOf = (theme, wanted) => goTo(theme.next(city, theme.mine && mine?.at ? (at) => apart(mine.at, at) : farFrom, wanted));
 /** Flies to something of a theme that people chose from a list, and opens its card. */

@@ -114,13 +114,13 @@ export function turbinesOf({ file, ground, scene, uniforms, scale, dense, spot, 
     const seat = () => {
       for (const { of, made } of sets) if (made) {
         const here = of.filter((s) => s.close), { tower, house, rotor, look } = made, { hub, blade } = of[0].size;
-        here.forEach((s, i) => { tower.setMatrixAt(i, standing(s)); look.setXYZ(i, 0, s.size.warns, Number(s.turbine === chosen)); });
+        here.forEach((s, i) => { tower.setMatrixAt(i, standing(s)); look.setXYZ(i, 0, s.size.warns, Number(s === chosen)); });
         // Everything of them lies in one ball, whichever way they turn, so those behind someone's back aren't drawn.
         const ball = new THREE.Sphere().setFromPoints(here.map(({ x, y, z }) => new THREE.Vector3(x, y + hub / 2, z))); ball.radius += hub / 2 + blade;
         for (const mesh of [tower, house, rotor]) { mesh.count = here.length; mesh.visible = here.length > 0; mesh.boundingSphere = ball; }
         tower.instanceMatrix.needsUpdate = look.needsUpdate = true;
       }
-      for (const { look, of, stays } of parts) { of.forEach((s, k) => look.setZ(k, s.close && !stays ? 2 : Number(s.turbine === chosen))); look.needsUpdate = true; }
+      for (const { look, of, stays } of parts) { of.forEach((s, k) => look.setZ(k, s.close && !stays ? 2 : Number(s === chosen))); look.needsUpdate = true; }
       yaw(); spin();
     };
     const yaw = () => { for (const { of, made } of sets) if (made?.house.visible) { of.filter((s) => s.close).forEach((s, i) => made.house.setMatrixAt(i, s.house)); made.house.instanceMatrix.needsUpdate = true; } };
@@ -167,7 +167,7 @@ export function turbinesOf({ file, ground, scene, uniforms, scale, dense, spot, 
   const uAsked = { value: 0 }, dots = keep(dotsOf({ dots: every.map(({ turbine, x, y, z }) => ({ at: new THREE.Vector3(x, y + turbine.hub + turbine.rotor / 2 + 12, z), wide: dotOf(turbine.kw), planned: !turbine.since })), from: [350, 800], dense: uDense, asked: uAsked, show: planned?.uShow ?? { value: 0 } }));
   group.add(dots.points);
 
-  let chosen: Turbine | null = null, wanted = false, asked = false, time = 0;
+  let chosen: Standing | null = null, wanted = false, asked = false, time = 0;
   const sun = new THREE.Vector3(), here = () => (wanted ? every : built.list);
   /** Turns every turbine a little further into the wind, at most this far, in radians. Their blades follow with the next `swing`. */
   const face = (most: number) => {
@@ -181,14 +181,13 @@ export function turbinesOf({ file, ground, scene, uniforms, scale, dense, spot, 
   const facts = ({ turbine: t, size }: Standing): TurbineFacts => ({ ...t, tip: t.hub + t.rotor / 2, house: size.front - size.back, foot: size.foot });
   /** The side of its house, or of its tower at some height, that looks to someone. Whoever comes closer ends up in front of it, and not inside. */
   const skin = ({ turbine: { hub }, size, x, y, z }: Standing, eye: THREE.Vector3, high = hub) => new THREE.Vector3(eye.x - x, 0, eye.z - z).normalize().multiplyScalar(high < hub ? radiusAt(size, high) : (size.front - size.back) / 2 + 1).add(v.set(x, y + high, z));
-  const standing = () => every.find((s) => s.turbine === chosen);
   return {
-    get chosen() { return chosen; },
+    get chosen() { return chosen && chosen.turbine; },
     /** The house of the chosen one, which people mean when they come closer. */
-    middle(eye: THREE.Vector3) { const s = standing(); return s ? skin(s, eye) : null; },
-    choose(id: string | null) { const s = every.find((s) => s.turbine.id === id) ?? null; chosen = s && s.turbine; for (const p of parks) p.seat(); dots.choose(s ? every.indexOf(s) : -1); if (chosen && !chosen.since) this.plan(true); wake(); return s && facts(s); },
+    middle(eye: THREE.Vector3) { return chosen && skin(chosen, eye); },
+    choose(id: string | null) { const i = every.findIndex((s) => s.turbine.id === id); chosen = every[i] ?? null; for (const p of parks) p.seat(); dots.choose(i); if (chosen && !chosen.turbine.since) this.plan(true); wake(); return chosen && facts(chosen); },
     /** Shows or hides the turbines that aren't built yet. Their blades stand still while nobody sees them, so they first catch up with a wind that has turned. */
-    plan(show: boolean) { wanted = show && Boolean(planned); if (wanted) planned!.swing(); if (still && planned) planned.uShow.value = Number(wanted); if (!wanted && chosen && !chosen.since) this.choose(null); wake(); },
+    plan(show: boolean) { wanted = show && Boolean(planned); if (wanted) planned!.swing(); if (still && planned) planned.uShow.value = Number(wanted); if (!wanted && chosen && !chosen.turbine.since) this.choose(null); wake(); },
     get planned() { return wanted; },
     /** Turns them into the wind and lets them run as fast as it blows, in meters a second to the east and the south. Null is a usual breeze. */
     blow(next: Effects["wind"]) {
@@ -216,8 +215,7 @@ export function turbinesOf({ file, ground, scene, uniforms, scale, dense, spot, 
       if (moved) sun.copy(uniforms.uSun.value);
       if (flow) face(YAW * flow);
       if (eye) for (const p of parks) if (p.come(eye)) wake();
-      const picked = eye && standing();
-      if (picked) uGold.value = THREE.MathUtils.smoothstep(farFrom(eye, picked), ...GOLD);
+      if (eye && chosen) uGold.value = THREE.MathUtils.smoothstep(farFrom(eye, chosen), ...GOLD);
       const speed = wind && Math.hypot(...wind);
       for (const p of parks) {
         if (moved) p.lay(sun);

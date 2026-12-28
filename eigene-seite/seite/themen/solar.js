@@ -30,7 +30,7 @@ export const solar = {
   /** Some of its modules, from the side they look to. */
   visit(city, id) {
     const { at, high, facing } = city.solar().all.find((p) => p.id === id).sample;
-    return { pose: city.clear({ at, facing: (facing + 200) % 360, distance: upright() ? 17 : 14, rise: 0.6, lift: city.knoll(at) + high }), choose: () => city.solar({ choose: id }) };
+    return { pose: { at, facing: (facing + 200) % 360, distance: upright() ? 17 : 14, rise: 0.6, lift: city.knoll(at) + high }, choose: () => city.solar({ choose: id }) };
   },
   /** The nearest plant that hasn't been shown yet, seen from the south, where its modules face. */
   next(city, from) {
