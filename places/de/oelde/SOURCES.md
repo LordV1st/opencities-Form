@@ -159,6 +159,18 @@ The house at Albert-Einstein-Straße 14 and its yard are drawn by `site/scripts/
 
 Estimates are the side toward the garden, whose windows follow the 3D mesh, the rooms, what is under the shelter's roof, the back of the sign, the tables, the shrubs in the garden and the small print on signs. The `notes` of both models name them.
 
+## The padel hall of the Motions Racket Club
+
+The hall at Albert-Einstein-Straße 4 and its yard are drawn by `site/scripts/art/oelde-padelhalle.mjs` and the files beside it. All pages were checked on December 28, 2026:
+
+- **Outline:** [OpenStreetMap](https://www.openstreetmap.org/way/1110220707), ODbL 1.0, with walls set straight after the aerial photo.
+- **The roof, its 722 solar modules, the retaining wall and the hedges:** the aerial photo of Geobasis NRW, March 2026, 10 cm to a dot, Datenlizenz Deutschland Zero 2.0. The register of power plants counts 722 modules too.
+- **Heights:** the [surface model bDOM50](https://www.opengeodata.nrw.de/produkte/geobasis/hm/bdom50_las/bdom50_las/) of the same flight, the height model of the ground and the [3D mesh](https://www.gis.nrw.de/geobasis/3D_mesh/SceneServer) of Geobasis NRW, Datenlizenz Deutschland Zero 2.0.
+- **The north and west side, signs, gates, windows, wall, fence, lamps, stands for bicycles and containers:** four photos that LordV1st took in December 2026, whose cameras were worked out. They were only looked at and measured. None of them is in this repository, cars and number plates were left out, and every surface and sign is drawn by the scripts.
+- **Name, address, and how many courts there are:** the [club's own page](https://motions-racket.club/padel-courts/oelde), seven inside and two in the open.
+
+Estimates are the south and the east side, which follow the 3D mesh, what shows through the windows, how deep the porch is, the place of the two courts in the open to about a meter, their cages, which follow the usual measures, and the low plants at the corner. The `notes` of the models name them.
+
 ## Twelve homes between Zur Polterkuhle and Otfried-Preußler-Straße
 
 Twelve ordinary homes with six garages are drawn by `site/scripts/art/oelde-polterkuhle.mjs`, and the fences, walls and beds in front of them by `oelde-polterkuhle-gaerten.mjs`. Lamps and young trees are in `extras/polterkuhle-oelde.json`, and hedges in the three files `extras/hecken-*.json`. All of it was checked on December 28, 2026:

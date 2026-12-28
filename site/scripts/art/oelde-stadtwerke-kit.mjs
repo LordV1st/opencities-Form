@@ -2,7 +2,7 @@
 // The grid starts at the northern corner of the house. x runs along the entrance front, from left to right for whoever stands before it, y runs into the house, and heights are meters above ZERO.
 // The plan comes from the state's aerial photo. Heights, windows and small parts come from photos whose cameras were worked out from the corners of the house. They were only looked at and measured: every picture is drawn by the code below.
 import { arc, bricks, chances, frame, grid, relief, rgb, smooth } from "./oelde-rathaus-kit.mjs";
-import { cloud, EMPTY, fromSvg, painted } from "./oelde-park-kit.mjs";
+import { clear, cloud, fromSvg, painted, shines } from "./oelde-park-kit.mjs";
 import { concrete, gravel, long, painting } from "./oelde-marienhospital-kit.mjs";
 
 const { cos, max, PI } = Math;
@@ -39,8 +39,6 @@ const sign = (x, y, wide, one) => `<g transform="translate(${x} ${y}) scale(${wi
 
 // ---- Surfaces ----
 
-/** A picture with a clear ground, whose edges blend toward `color`. */
-export const clear = (w, h, color, inner) => Object.assign(fromSvg(w, h, `<rect width="${w}" height="${h}" fill="${color}" fill-opacity="${EMPTY / 255}"/>${inner}`), { cutout: true });
 /** Long slim bricks in light gray, a few of them bluish, brownish or yellow, in dark joints that lie back. A row is 16 pixels high: with any other number its smaller copies show stripes from afar. */
 const brick = () => bricks({ w: 1024, h: 1024, across: 16, rows: 64, tones: ["#eeede2", "#e8e8dc", "#f3f1e4", "#dfe0d5", "#e5e1d6", "#d7d8cd", "#d2d1c9", "#ded6cc", "#c5c4ba", "#e8dcc0", "#b7b5ab"], joint: "#74736a", gap: 0.18, pits: 0.25, k: 12 });
 /** Concrete steps that stand in the rain: green and brown where the water stays. */
@@ -77,8 +75,6 @@ const foil = () => fromSvg(256, 512, `<rect width="256" height="512" fill="#dfea
 const notes = () => fromSvg(256, 128, `<rect width="256" height="128" fill="#f2f3f0"/><rect x="3" y="3" width="74" height="122" fill="#f6f6f4" stroke="#b5402f" stroke-width="6"/><path d="M28 18V110M52 18V110M28 34H52M28 52H52M28 70H52M28 88H52" stroke="#23262a" stroke-width="6"/><rect x="80" width="48" height="64" fill="#f4f4f1"/>${[14, 22, 30, 38, 46].map((y) => `<path d="M86 ${y}h${22 + (y % 13)}" stroke="#9a9fa2" stroke-width="3"/>`).join("")}<rect x="128" width="128" height="128" fill="#e9efec"/><text x="192" y="58" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="22" font-weight="700" fill="#80373f">SO NAH.</text><path d="M128 126H256" stroke="#c9d1cd" stroke-width="4"/>`);
 export const NOTE = { ladder: [0, 0, 80 / 256, 1], paper: [80 / 256, 0, 0.5, 0.5], cube: [0.5, 0, 1, 1] };
 
-/** A picture on something with light in it, which after dark is this many times as bright as its own paint. */
-const shines = (picture, shine) => Object.assign(picture, { shine });
 export const PICTURES = [
   brick(), painting(), concrete({ stain: 0.35, k: 19 }), steps(), gravel(), module(),
   shines(clear(1024, 192, DYE.wine, `<g transform="translate(4 4) scale(2.64) translate(0 -64)">${name(DYE.wine)}</g>`), 2), clear(256, 82, "#e9ecec", sign(1, 0, 254, "#e9ecec")), foil(), notes(), shines(painted(16, 16, () => [255, 255, 255, 255]), 1.15),

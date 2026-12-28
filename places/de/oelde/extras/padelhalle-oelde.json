@@ -1,0 +1,322 @@
+{
+  "id": "padelhalle-oelde",
+  "name": "Motions Racket Club",
+  "by": "LordV1st",
+  "checked": "2026-12-28",
+  "notes": "The ground follows the wall, the parking lots and the courts, whose heights come from the state's laser scan and from photos of December 2026 with worked-out cameras. The hedges stand where the state's aerial photo of March 2026 shows them, and their heights come from its surface model. The tall one is ivy, as a photo shows. The low plants before it are assumed to be laurel and honeysuckle, and privet stands in for laurel. The two lamps at the wall and the eight masts of the courts are part of the models, and only shine from here. Three of the masts stand for all eight, because their light would blend into one glare. How high the masts are is worked out from one photo.",
+  "ground": [
+    {
+      "outline": [
+        [
+          51.8128735,
+          8.1209006
+        ],
+        [
+          51.8128512,
+          8.1209471
+        ],
+        [
+          51.8128145,
+          8.1210372
+        ],
+        [
+          51.812747,
+          8.1209795
+        ],
+        [
+          51.8127489,
+          8.1208498
+        ],
+        [
+          51.8127636,
+          8.1207613
+        ],
+        [
+          51.8127772,
+          8.1207401
+        ]
+      ],
+      "by": 0.3,
+      "over": 2.5
+    },
+    {
+      "outline": [
+        [
+          51.812876,
+          8.1209007
+        ],
+        [
+          51.8128536,
+          8.1209459
+        ],
+        [
+          51.812812,
+          8.1209365
+        ],
+        [
+          51.8127769,
+          8.1208573
+        ],
+        [
+          51.8127666,
+          8.1207336
+        ],
+        [
+          51.8126951,
+          8.1206725
+        ],
+        [
+          51.8126637,
+          8.1205843
+        ],
+        [
+          51.8126753,
+          8.1205661
+        ]
+      ],
+      "level": true,
+      "over": 1.1,
+      "by": 0.02
+    },
+    {
+      "outline": [
+        [
+          51.8129173,
+          8.1209048
+        ],
+        [
+          51.8128485,
+          8.1207902
+        ],
+        [
+          51.8128685,
+          8.1207589
+        ],
+        [
+          51.8129373,
+          8.1208735
+        ]
+      ],
+      "level": true,
+      "over": 1.6,
+      "by": 0.55
+    },
+    {
+      "outline": [
+        [
+          51.8128548,
+          8.1208006
+        ],
+        [
+          51.8127985,
+          8.1207068
+        ],
+        [
+          51.8128185,
+          8.1206755
+        ],
+        [
+          51.8128748,
+          8.1207693
+        ]
+      ],
+      "level": true,
+      "over": 1.6,
+      "by": 0.05
+    },
+    {
+      "outline": [
+        [
+          51.8127985,
+          8.1207068
+        ],
+        [
+          51.8127485,
+          8.1206234
+        ],
+        [
+          51.812762,
+          8.1206022
+        ],
+        [
+          51.8128121,
+          8.1206856
+        ]
+      ],
+      "level": true,
+      "over": 1.2,
+      "by": 0.04
+    },
+    {
+      "outline": [
+        [
+          51.8127453,
+          8.1206182
+        ],
+        [
+          51.8127047,
+          8.1205504
+        ],
+        [
+          51.8127183,
+          8.1205292
+        ],
+        [
+          51.8127589,
+          8.120597
+        ]
+      ],
+      "level": true,
+      "over": 1.2,
+      "by": 0.1
+    },
+    {
+      "outline": [
+        [
+          51.8126167,
+          8.1212031
+        ],
+        [
+          51.8125073,
+          8.1215365
+        ],
+        [
+          51.8126837,
+          8.1216872
+        ],
+        [
+          51.8127931,
+          8.1213538
+        ]
+      ],
+      "level": true,
+      "over": 3,
+      "by": 0.6
+    }
+  ],
+  "hedges": [
+    {
+      "line": [
+        [
+          51.8124951,
+          8.120234
+        ],
+        [
+          51.8124566,
+          8.1202027
+        ],
+        [
+          51.8124504,
+          8.1201564
+        ],
+        [
+          51.81242,
+          8.1201436
+        ],
+        [
+          51.8124186,
+          8.1201046
+        ],
+        [
+          51.8124,
+          8.1200805
+        ]
+      ],
+      "kind": "ivy",
+      "tall": 2.6,
+      "wide": 1.3
+    },
+    {
+      "line": [
+        [
+          51.812476,
+          8.1201126
+        ],
+        [
+          51.8124579,
+          8.1200807
+        ]
+      ],
+      "kind": "privet",
+      "tall": 0.9,
+      "wide": 1.7
+    },
+    {
+      "line": [
+        [
+          51.8125097,
+          8.1201709
+        ],
+        [
+          51.8124773,
+          8.1201301
+        ]
+      ],
+      "kind": "honeysuckle",
+      "tall": 0.4,
+      "wide": 2.2
+    },
+    {
+      "line": [
+        [
+          51.8125016,
+          8.1202018
+        ],
+        [
+          51.8124616,
+          8.1201626
+        ]
+      ],
+      "kind": "honeysuckle",
+      "tall": 0.45,
+      "wide": 2.2
+    }
+  ],
+  "lamps": [
+    {
+      "at": [
+        51.8128271,
+        8.1207951
+      ],
+      "facing": 35,
+      "tall": 2.5,
+      "drawn": true
+    },
+    {
+      "at": [
+        51.8127703,
+        8.1207005
+      ],
+      "facing": 35,
+      "tall": 2.5,
+      "drawn": true
+    },
+    {
+      "at": [
+        51.8126566,
+        8.121252
+      ],
+      "facing": 28,
+      "tall": 6,
+      "drawn": true
+    },
+    {
+      "at": [
+        51.8126977,
+        8.1214677
+      ],
+      "facing": 28,
+      "tall": 6,
+      "drawn": true
+    },
+    {
+      "at": [
+        51.8125543,
+        8.1215636
+      ],
+      "facing": 28,
+      "tall": 6,
+      "drawn": true
+    }
+  ]
+}
