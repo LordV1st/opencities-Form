@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { CONE, shapeIn, tallOf, withShape } from "../../../packages/opencities/src/engine/tree-shapes.mjs";
 import { chances, cloud, fromSvg, painted, putOnMap, tuft } from "./oelde-park-kit.mjs";
 import { arcs, foliage, grid, pavers, relief, smooth } from "./oelde-rathaus-kit.mjs";
-import { arc, aside, curve, GLASS, groundAt, LAMP, mark, METAL, mix, onMap, PAINT, pen, PICTURE, plus, RELIEF, ROUGH, SMOOTH, steps, sub, text, toGrid, toPark, unit, wall, ZERO } from "./oelde-buecherei-kit.mjs";
+import { arc, around, aside, curve, GLASS, groundAt, LAMP, mark, METAL, mix, onMap, PAINT, pen, PICTURE, plus, RELIEF, ROUGH, SMOOTH, steps, sub, text, toGrid, toPark, unit, wall, ZERO } from "./oelde-buecherei-kit.mjs";
 import { FOLDER, SCENE } from "./oelde-park-data.mjs";
 
 const { PI, abs, ceil, cos, floor, hypot, max, min, round, sin } = Math;
@@ -142,7 +142,7 @@ function masonry(w, a, b, top, { deep = 0.3, tall = 0.125, stone = 0.34, cap = 0
 
 /** The tall stone of red sandstone, split and left rough, with a grooved east face. */
 function stele(m, w, fine) {
-  const [c, s] = [cos(-10 * PI / 180), sin(-10 * PI / 180)], [x, y] = [-0.45, -8], ring = [[-0.63, 0.35], [0.63, 0.35], [0.63, -0.35], [-0.63, -0.35]].map(([u, v]) => toPark([x + u * c - v * s, y + u * s + v * c])), low = groundOn(square, [x, y]) - 0.08;
+  const [x, y] = [-0.45, -8], ring = [[-0.63, 0.35], [0.63, 0.35], [0.63, -0.35], [-0.63, -0.35]].map((p) => toPark(around([x, y], -10)(...p))), low = groundOn(square, [x, y]) - 0.08;
   m.rock(STELE, ring, low, low + 3.08, { top: 0.035, rough: fine ? 0.055 : 0.04, step: fine ? 0.13 : 0.4, size: 1.5, faces: [undefined, GROOVES], tops: [3.02, 3.0, 3.1, 3.08].map((h) => low + h) });
   for (let i = 0; i < (fine ? 16 : 6); i++) { const a = (i / 16) * 2 * PI * (fine ? 1 : 2.6); tufts(w, [x + 0.86 * cos(a) * 0.95, y + 0.56 * sin(a)], 0.16, i); }
 }
@@ -253,12 +253,12 @@ const bollard = (w, [x, y], fine) => { const z = pavement(x, y), n = fine ? 12 :
 function terrace(w, fine) {
   const b = fine ? 0.03 : 0;
   // Each thing stands on the ground at its own spot, because the terrace falls 2 cm on every meter.
-  const part = (look, [x, y], turn, [u, v], size, h0, h1, o = {}) => { const z = pavement(x, y), [c, s] = [cos((turn * PI) / 180), sin((turn * PI) / 180)]; w.box(look, [x + u * c - v * s, y + u * s + v * c], size, z + h0, z + h1, { turn, bevel: b, size: look[0] === RELIEF ? 0.28 : undefined, ...o }); };
+  const part = (look, spot, turn, p, size, h0, h1, o = {}) => { const z = pavement(...spot); w.box(look, around(spot, turn)(...p), size, z + h0, z + h1, { turn, bevel: b, size: look[0] === RELIEF ? 0.28 : undefined, ...o }); };
   const sofa = (spot, turn, wide) => { part(WICKER, spot, turn, [0, 0], [wide, 0.78], 0.05, 0.4); part(WICKER, spot, turn, [0, 0.33], [wide, 0.14], 0.38, 0.84); for (const k of [-1, 1]) part(WICKER, spot, turn, [k * (wide / 2 - 0.07), -0.05], [0.14, 0.7], 0.38, 0.62); const n = round((wide - 0.28) / 0.75), l = (wide - 0.3) / n; for (let i = 0; i < n; i++) { const u = (i - (n - 1) / 2) * l; part(CLOTH, spot, turn, [u, -0.07], [l - 0.02, 0.64], 0.4, 0.52, { bevel: fine ? 0.035 : 0 }); part(CLOTH, spot, turn, [u, 0.21], [l - 0.06, 0.12], 0.52, 0.86, { bevel: fine ? 0.035 : 0 }); } };
   sofa([32.97, 2.68], 192, 2.35); sofa([32.05, 4.3], 102, 1.4); sofa([33.9, 5.35], 12, 0.85); const low = [32.8, 3.65]; part(TOP, low, 12, [0, 0], [1.1, 0.65], 0.44, 0.47, { bevel: 0, base: true }); for (const [u, v] of [[-0.48, -0.26], [0.48, -0.26], [0.48, 0.26], [-0.48, 0.26]]) part(FRAME, low, 12, [u, v], [0.04, 0.04], 0, 0.44, { bevel: 0 });
   const chair = (spot, turn) => {
     part(WOVEN, spot, turn, [0, 0], [0.46, 0.44], 0.42, 0.45, { bevel: 0, base: true }); part(WOVEN, spot, turn, [0, 0.23], [0.46, 0.03], 0.45, 0.92, { bevel: 0 });
-    const [c, s] = [cos((turn * PI) / 180), sin((turn * PI) / 180)], z = pavement(...spot), at = (u, v, h) => [spot[0] + u * c - v * s, spot[1] + u * s + v * c, z + h];
+    const on = around(spot, turn), z = pavement(...spot), at = (u, v, h) => [...on(u, v), z + h];
     if (!fine) { for (const k of [-1, 1]) for (const v of [-0.22, 0.24]) w.tube(FRAME, [at(k * 0.21, v, 0), at(k * 0.21, v, 0.44)], 0.014, { sides: 3, caps: false }); return; }
     for (const k of [-1, 1]) { w.tube(FRAME, [at(k * 0.24, -0.24, 0), at(k * 0.24, -0.2, 0.64), at(k * 0.24, 0.24, 0.66)], 0.011, { sides: 5 }); w.tube(FRAME, [at(k * 0.23, 0.3, 0), at(k * 0.23, 0.23, 0.44), at(k * 0.23, 0.26, 0.94)], 0.011, { sides: 5 }); }
   };
@@ -268,7 +268,7 @@ function terrace(w, fine) {
   }
   // A tall table on folding legs of white steel.
   part(WHITE, TALL, 24, [0, 0], [1.25, 0.7], 1.14, 1.18, { bevel: fine ? 0.012 : 0, base: true });
-  { const [x, y] = TALL, [c, s] = [cos((24 * PI) / 180), sin((24 * PI) / 180)], at = (u, v, h) => [x + u * c - v * s, y + u * s + v * c, pavement(x, y) + h]; for (const v of [-0.3, 0.3]) for (const k of [-1, 1]) w.tube(WHITE, [at(-0.42 * k, v + k * 0.015, 0), at(0.42 * k, v + k * 0.015, 1.14)], 0.014, { sides: fine ? 6 : 3 }); if (fine) for (const [u, h] of [[-0.36, 0.09], [0.36, 0.09]]) w.tube(WHITE, [at(u, -0.3, h), at(u, 0.3, h)], 0.011, { sides: 5 }); }
+  { const on = around(TALL, 24), z = pavement(...TALL), at = (u, v, h) => [...on(u, v), z + h]; for (const v of [-0.3, 0.3]) for (const k of [-1, 1]) w.tube(WHITE, [at(-0.42 * k, v + k * 0.015, 0), at(0.42 * k, v + k * 0.015, 1.14)], 0.014, { sides: fine ? 6 : 3 }); if (fine) for (const [u, h] of [[-0.36, 0.09], [0.36, 0.09]]) w.tube(WHITE, [at(u, -0.3, h), at(u, 0.3, h)], 0.011, { sides: 5 }); }
   // Sunshades, folded: their cloth hangs in deep pleats around the pole.
   for (const [[x, y], look, tall] of [[[34.75, 4.15], GREEN, 3.85], [[33.4, 4.2], GRAY, 2.95]]) {
     const z = pavement(x, y), n = fine ? 24 : 8, line = [[0.03, tall], [0.08, tall - 0.12], [0.13, tall - 0.6], [0.17, tall - 1.2], [0.16, tall - 1.6], [0.12, tall - 1.66], [0.23, tall - 1.95], [0.2, tall - 2.08]], at = ([r, h], i) => { const a = (i / n) * 2 * PI, s = r * (i % 2 ? 0.72 : 1.12); return [x + s * cos(a), y + s * sin(a), z + h]; };
@@ -278,7 +278,7 @@ function terrace(w, fine) {
   // A thin tree in a pot beside the steps, a loose bush in the large pot, and flowers.
   const slim = [30.9, 5.0]; pot(slim, BLACK, 0.22, 0.45); shrub(w, slim, [0.26, 0.26, 0.5], pavement(...slim) + 0.4, 37, { look: LEAF, count: 18, size: 0.14 }, fine); hawthorn(w, slim, 31, { tall: 1.95, reach: 0.34, girth: 0.018, guard: false, bloom: 0, twigs: 3, size: 0.62 }, fine);
   for (const [spot, seed] of [[[34.82, 3.12], 41], [[40.4, 2.2], 43]]) { pot(spot, POT, 0.31, 0.53); hawthorn(w, spot, seed, { tall: 0.62, reach: 0.44, girth: 0.02, guard: false, bloom: 0, twigs: 3, size: 0.72 }, fine); shrub(w, spot, [0.27, 0.27, 0.3], pavement(...spot) + 0.48, seed, { look: LEAF, count: 16, size: 0.14 }, fine); }
-  for (const [spot, seed] of [[[35.1, 3.65], 51], [[37.3, 2.1]]]) { pot(spot, seed ? WHITE : BLACK, 0.15, 0.26); shrub(w, spot, [0.18, 0.18, 0.2], pavement(...spot) + 0.22, seed ?? 9, { look: BLOOM, count: 16, size: 0.09 }, fine); }
+  for (const [spot, look, seed] of [[[35.1, 3.65], WHITE, 51], [[37.3, 2.1], BLACK, 9]]) { pot(spot, look, 0.15, 0.26); shrub(w, spot, [0.18, 0.18, 0.2], pavement(...spot) + 0.22, seed, { look: BLOOM, count: 16, size: 0.09 }, fine); }
 }
 
 /** The big letters in the west: weathering steel on a long base, each 2 m tall and 45 cm deep. */

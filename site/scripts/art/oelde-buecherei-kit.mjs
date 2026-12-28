@@ -2,8 +2,9 @@
 // The grid starts at the southwest corner of the house. x runs east along its long front, y into the house, and z up from the ground at its southeast corner, all in meters.
 // It lies on the map after the outline in OpenStreetMap, and its measures come from the state's 3D mesh and from photos. See oelde-buecherei.mjs.
 import { ShapeUtils, Vector2 } from "three";
-import { cut, ground, model } from "./oelde-park-kit.mjs";
+import { cut, DULL, ground, ROOM } from "./oelde-park-kit.mjs";
 import { CENTER, KX, KY, mapOf, parkOf } from "./oelde-park-data.mjs";
+import { cross, plus, sub, unit } from "./tools.mjs";
 
 const { PI, abs, ceil, cos, floor, hypot, max, min, sin } = Math;
 const O = [-91.072, -206.4583], EX = [0.940972, 0.334152], EY = [-0.333286, 0.943431];
@@ -17,7 +18,9 @@ export const ZERO = 23.11;
 /** The ground of the map, in the grid's own height. */
 export const groundAt = (x, y) => ground(...toPark([x, y])) - ZERO;
 
-export const sub = (a, b) => a.map((v, i) => v - b[i]), plus = (a, b, k = 1) => a.map((v, i) => v + b[i] * k), cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a) => { const l = hypot(...a) || 1; return a.map((v) => v / l); }, mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+export { plus, sub, unit };
+/** The point between two others. */
+export const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 /** From 0 to 1 in even steps. */
 export const steps = (n) => Array.from({ length: n + 1 }, (_, i) => i / n);
 /** Points on an arc, in degrees. */
@@ -28,7 +31,8 @@ export const curve = (list, n = 6) => list.slice(1).flatMap((b, i) => { const a 
 export const scroll = ([x, y], r, from, turns, way = 1, n = 22, tight = 0.28) => steps(n).map((t) => { const a = ((from + way * 360 * turns * t) * PI) / 180, s = r * (1 - (1 - tight) * t); return [x + s * cos(a), y + s * sin(a)]; });
 
 /** Surfaces, as in SURFACES in builder/detail.mjs. A picture is [kind, tint, number, color from far away, surface from far away, whether it is turned on its side]. */
-export const ROUGH = 7, SMOOTH = 1, PAINT = 4, METAL = 5, SLATE = 3, GLASS = 8, LAMP = 9, PICTURE = 11, RELIEF = 12, ROOM = 15;
+export { DULL as ROUGH, LAMP, METAL, PAINT, PICTURE, STONE as SMOOTH } from "./oelde-park-kit.mjs";
+export const SLATE = 3, GLASS = 8, RELIEF = 12;
 
 /** A window with a room behind it. `kind` is the room's number in near-shaders.ts, and `middle` how far the middle of the window is from the room's left wall. `share` up to 99 is how far curtains are closed, and above 100 how far a blind is down. */
 export const roomLook = (kind, middle, share, seed) => [ROOM, `#${[middle * 20, share, seed % 256].map((v) => max(0, min(255, Math.round(v))).toString(16).padStart(2, "0")).join("")}`, kind, "#39454c", GLASS];
@@ -37,6 +41,9 @@ export const roomLook = (kind, middle, share, seed) => [ROOM, `#${[middle * 20, 
 const rightOf = (path, closed) => { const n = path.length, side = (a, b) => { const l = hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[1] - a[1]) / l, (a[0] - b[0]) / l]; }; return path.map((p, i) => { const a = i || closed ? side(path[(i + n - 1) % n], p) : null, b = i < n - 1 || closed ? side(p, path[(i + 1) % n]) : null; if (!a || !b) return a ?? b; const k = 1 + a[0] * b[0] + a[1] * b[1]; return [(a[0] + b[0]) / k, (a[1] + b[1]) / k]; }); };
 /** The same line, moved to its right. */
 export const aside = (path, by, closed) => { const right = rightOf(path, closed); return path.map((p, i) => [p[0] + right[i][0] * by, p[1] + right[i][1] * by]); };
+
+/** Turns around a spot, in degrees: from meters to its right and behind it to the grid. */
+export const around = ([x, y], turn) => { const c = cos((turn * PI) / 180), s = sin((turn * PI) / 180); return (u, v) => [x + u * c - v * s, y + u * s + v * c]; };
 
 /** Words in a picture. */
 export const text = (x, y, size, color, words, more = "") => `<text x="${x}" y="${y}" font-family="Inter, DejaVu Sans, sans-serif" font-size="${size}" fill="${color}" ${more}>${words}</text>`;
@@ -83,12 +90,11 @@ export function pen(m) {
   const e0 = (m.at[1] - CENTER[1]) * KX, n0 = (m.at[0] - CENTER[0]) * KY, { s } = m, hex = (c) => parseInt(c.slice(1), 16), shaded = (c, k) => [16, 8, 0].reduce((all, b) => all + (Math.round(((hex(c) >> b) & 255) * k) << b), 0);
   const place = ([x, y, z]) => { const [e, n] = onMap([x, y]); return [e - e0, z + ZERO - m.foot, n0 - n]; }, turned = ([x, y, z]) => unit([x * EX[0] + y * EY[0], z, -(x * EX[1] + y * EY[1])]);
   const w = {
-    s,
     /** `n` gives each corner its own direction, `dark` its own shade, and `raw` keeps the second numbers of a picture as they are. */
     tri(look, a, b, c, { uv, n, raw, dark } = {}) {
       const nn = cross(sub(b, a), sub(c, a));
       if (hypot(...nn) < 1e-9) return;
-      const [kind, color, picture = 0, usual = color, under = ROUGH, turn] = look;
+      const [kind, color, picture = 0, usual = color, under = DULL, turn] = look;
       if (turn) uv = uv?.map(([e, f]) => [f, e]);
       const low = uv && !raw ? [0, 1].map((j) => floor(min(...uv.map((q) => q[j])) + 1e-6)) : [0, 0], flat = n ? null : turned(nn);
       [a, b, c].forEach((p, i) => { s.position.push(...place(p)); s.normal.push(...(flat ?? turned(n[i]))); s.uv.push(...(uv ? uv[i].map((v, j) => max(0, v - low[j])) : [0, 0])); s.color.push(dark ? shaded(color, dark[i]) : hex(color)); });
@@ -160,7 +166,7 @@ export function pen(m) {
     },
     /** A box that stands on the ground, turned around its middle. */
     box(look, [x, y], [wide, deep], z0, z1, { turn = 0, bevel = 0, base = false, size, sides } = {}) {
-      const c = cos((turn * PI) / 180), d = sin((turn * PI) / 180), on = (u, v) => [x + u * c - v * d, y + u * d + v * c];
+      const on = around([x, y], turn);
       for (const [a, l, h] of [[0, wide, deep], [90, deep, wide], [180, wide, deep], [270, deep, wide]]) { const e = ((a + turn) * PI) / 180, F = wall([x, y], [cos(e), sin(e)], [sin(e), -cos(e)]); w.block(look, F, -l / 2, l / 2, z0, z1, h / 2, h / 2, { bevel, skip: "lrbt", size, sides }); }
       const top = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [...on(i * (wide / 2 - bevel), j * (deep / 2 - bevel)), z1]), uv = size && top.map(([p, q]) => [p / size, q / size]);
       w.quad(sides ?? look, ...top, { uv: (sides ?? look)[0] >= 10 ? uv : undefined });
@@ -177,4 +183,3 @@ export function trim(ring, f) {
   ring.forEach((a, i) => { const b = ring[(i + 1) % ring.length], x = f(a.p), y = f(b.p); if (x >= 0) out.push(a); if (x >= 0 !== y >= 0) { const t = x / (x - y); out.push({ p: mix(a.p, b.p, t), n: a.n && mix(a.n, b.n, t), uv: a.uv && mix(a.uv, b.uv, t) }); } });
   return out;
 }
-export { ceil, model };

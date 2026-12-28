@@ -159,18 +159,18 @@ export async function putOnMap(id, o, pictures) {
   const bad = checkModel(made, `${id}.json`, { center: place.center, reach: scene.reach, outlines, low: lowestOf(scene.hills) });
   if (bad.length) throw new Error(bad.join("\n"));
   // Only the pictures that a drawing shows go into its file. The one for phones can show others than the full one.
-  const packed = async ({ s }, wide, o) => {
-    const used = [...new Set(s.picture.filter((_, t) => s.kind[t] >= 10 && s.kind[t] !== ROOM))], sheet = await sheetOfRepeats(await Promise.all(used.map((n) => pictures[n]())));
+  const packed = async ({ s }, { wide, fine } = {}) => {
+    const shown = (_, t) => s.kind[t] >= 10 && s.kind[t] !== ROOM, all = s.picture.filter(shown), used = [...new Set(all)];
     // On a phone, a picture on more triangles than this turns into a plain color, and then a tuft of grass would be a solid board.
-    for (const n of used) { const many = pictures[n].cutout ? s.picture.filter((q, t) => q === n && s.kind[t] >= 10).length : 0; if (many > 2400) throw new Error(`Picture ${n} of ${id} is on ${many} triangles. A cutout can be on 2400.`); }
-    if (wide && sheet.sheet) sheet.sheet = await sharp(sheet.sheet).resize({ width: wide, withoutEnlargement: true }).png().toBuffer();
-    return packNear({ ...s, picture: s.picture.map((n, t) => (s.kind[t] === ROOM ? n : max(0, used.indexOf(n)))) }, { ...sheet, ...o });
+    for (const n of used) { const many = all.filter((q) => q === n).length; if (pictures[n].cutout && many > 2400) throw new Error(`Picture ${n} of ${id} is on ${many} triangles. A cutout can be on 2400.`); }
+    const { sheet, spots } = await sheetOfRepeats(await Promise.all(used.map((n) => pictures[n]())));
+    return packNear({ ...s, picture: s.picture.map((n, t) => (s.kind[t] === ROOM ? n : max(0, used.indexOf(n)))) }, { sheet: wide && sheet ? await sharp(sheet).resize({ width: wide, withoutEnlargement: true }).png().toBuffer() : sheet, spots, fine });
   };
-  const near = await packed(full, 0, { fine: o.fine });
+  const near = await packed(full, { fine: o.fine });
   if (o.phone) {
     const phone = model(o.spot);
     o.draw(phone, false, true);
-    const { full: small, faces: smallFaces } = await packed(phone, 1024);
+    const { full: small, faces: smallFaces } = await packed(phone, { wide: 1024 });
     if (small.length > 580 * 1024 || smallFaces > 45000) throw new Error(`${id} is too large for a phone: ${smallFaces} triangles, ${round(small.length / 1024)} KB.`);
     Object.assign(near, { small, smallFaces });
   }

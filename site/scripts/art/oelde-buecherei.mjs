@@ -12,7 +12,6 @@ const { PI, abs, ceil, cos, floor, hypot, max, min, round, sin, sqrt } = Math;
 
 /* Pictures, all drawn here. */
 const P = { tooled: 0, words: 1, plate: 2, board: 3, badge: 4, poster: 5, step: 6, oak: 7, tiles: 8, plaster: 9, broken: 10, lattice: 11 };
-const rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
 /** The letters over the door are cut by hand, with a wide A, a tall T and a bar over the A. Each is a few straight or bent cuts on a grid of 10 by 14, and in ALTERA the T and the E share a stem. */
 const CUTS = { A: [8, "M0,14L4,0L8,14M1.6,9H6.4M2.2,0H5.8"], "&": [11, "M0,0H11M3.6,0V14M11,14H6.6V0M6.6,7H10"], U: [7, "M0,0V10A3.5,4 0 0 0 7,10V0"], D: [8, "M0,0V14C11,14 11,0 0,0"], I: [1, "M0.5,0V14"], T: [8, "M0,0H8M4,0V14"], R: [7, "M0,14V0C8,-0.5 8,7.5 0,7M2.5,7L7,14"], E: [6, "M6,0H0V14H6M0,7H4.5"], L: [6, "M0,0V14H6"], P: [7, "M0,14V0C8.5,-0.5 8.5,8 0,7.5"], S: [6, "M6,1.5C3,-1.5 -1,1 1,5C2.5,7.5 6,7.5 6,11C6,15 1,15 0,12"], 1: [3, "M0,3L2.5,0V14"], 8: [6, "M3,0C-1,0 0,6.5 3,6.8C7,7.2 7,14 3,14C-1,14 -1,7.2 3,6.8C6,6.5 7,0 3,0"], 3: [6, "M0,1C3,-1.5 7,2 4,5.5L2.5,6.5C8,6.5 7,14 2.5,14L0,12.5"], " ": [5, ""] };
 const cutIn = (words, x, y, k) => { let at = 0; return [...words].map((c) => { const [wide, d] = CUTS[c], p = `<path transform="translate(${at} 0)" d="${d}"/>`; at += wide + 3; return p; }).join("").replace(/^/, `<g transform="translate(${x} ${y}) scale(${k})" fill="none" stroke-linejoin="round" stroke-linecap="round">`) + "</g>"; };
@@ -48,7 +47,7 @@ const pictures = {
   [P.lattice]: Object.assign(painted(128, 128, (u, v) => { const on = abs(((u * 6) % 1) - 0.5) < 0.09 || abs(v - 0.5) < 0.04; return [255, 255, 255, on ? 255 : 10]; }), { cutout: true }),
   [P.oak]: wood("#3b2a24", "#46342c", "#241a16"),
   // For phones: eight tiles across and two rows, with the light and shade that their waves have on a computer.
-  [P.tiles]: painted(1024, 256, (u, v, i, j) => { const x = u * 8 - floor(u * 8), row = floor(v * 2), y = v * 2 - row, n = floor(u * 8) + row * 8, one = [0, -14, 9, -5, 13, -9, 4, -18, 7, 0, -12, 11, -4, 6, -15, 3][n], roll = 0.5 + 0.5 * cos((x - 0.16) * 2 * PI), light = 0.72 + 0.3 * roll - 0.18 * max(0, sin((x - 0.3) * 2 * PI)) - 0.34 * max(0, 1 - (1 - y) * 9) + (cloud(u, v, 32, 7, 3) - 0.5) * 0.16; return [152 + one, 76 + one * 0.7, 56 + one * 0.5].map((c) => c * light); }),
+  [P.tiles]: painted(1024, 256, (u, v) => { const x = u * 8 - floor(u * 8), row = floor(v * 2), y = v * 2 - row, n = floor(u * 8) + row * 8, one = [0, -14, 9, -5, 13, -9, 4, -18, 7, 0, -12, 11, -4, 6, -15, 3][n], roll = 0.5 + 0.5 * cos((x - 0.16) * 2 * PI), light = 0.72 + 0.3 * roll - 0.18 * max(0, sin((x - 0.3) * 2 * PI)) - 0.34 * max(0, 1 - (1 - y) * 9) + (cloud(u, v, 32, 7, 3) - 0.5) * 0.16; return [152 + one, 76 + one * 0.7, 56 + one * 0.5].map((c) => c * light); }),
 };
 const pic = (n, tint, usual = tint, under = SMOOTH) => [PICTURE, tint, n, usual, under];
 
@@ -379,7 +378,7 @@ function portal(w, fine) {
   // The sides, and over them the stone with the words.
   for (const [p, q] of [[[a, z0], [a, z1 - face]], [[b, z1 - face], [b, z0]]]) w.band(fine ? TOOLED : OCHRE, F, [p, q], jamb, { size: 0.4 });
   w.band(OCHRE, F, [[a, z0], [a, z1], [b, z1], [b, z0]], inner);
-  w.sign(pic(P.words, "#eeb84b", "#dba63e"), F, a, b, z1 - 0.2551, z1, 0.03); for (const [p, q, z] of [[a, a, 0]]) w.quad(OCHRE, F(p, z1, 0), F(p, z1, 0.03), F(b, z1, 0.03), F(q, z1, 0));
+  w.sign(pic(P.words, "#eeb84b", "#dba63e"), F, a, b, z1 - 0.2551, z1, 0.03); w.quad(OCHRE, F(a, z1, 0), F(a, z1, 0.03), F(b, z1, 0.03), F(b, z1, 0));
   w.quad(OCHRE, F(b, z1 - 0.26, 0.03), F(b, z1 - 0.26, 0), F(b, z1, 0), F(b, z1, 0.03)); w.quad(OCHRE, F(a, z1 - 0.26, 0), F(a, z1 - 0.26, 0.03), F(a, z1, 0.03), F(a, z1, 0));
   w.quad(OCHRE, F(a + face, z1 - 0.2551, 0.03), F(a + face, z1 - face, 0.0295), F(b - face, z1 - face, 0.0295), F(b - face, z1 - 0.2551, 0.03));
   // At its feet the paint has gone and the stone is crumbling, more on the left than on the right.
@@ -458,7 +457,7 @@ function stairs(w, fine) {
       const edge = aside(part, fine ? -0.026 : -0.02), back = aside(part, i ? -0.42 : -0.34);
       for (let k = 0; k + 1 < edge.length; k++) flat(top, edge[k], edge[k + 1], back[k + 1], back[k]);
       if (!fine || j === 0) return;
-      const [a, b, f] = [edge[0], back[0], part[0]], l = hypot(b[0] - a[0], b[1] - a[1]), s = [(-(b[1] - a[1]) / l) * 0.003, ((b[0] - a[0]) / l) * 0.003], on = (p, h, k) => [p[0] + s[0] * k, p[1] + s[1] * k, h];
+      const [a, b] = [edge[0], back[0]], l = hypot(b[0] - a[0], b[1] - a[1]), s = [(-(b[1] - a[1]) / l) * 0.003, ((b[0] - a[0]) / l) * 0.003], on = (p, h, k) => [p[0] + s[0] * k, p[1] + s[1] * k, h];
       w.quad(GROUT, on(a, z + 0.0015, 1), on(b, z + 0.0015, 1), on(b, z + 0.0015, -1), on(a, z + 0.0015, -1)); w.quad(GROUT, on(aside(part, 0.002)[0], z - 0.05, 1), on(a, z + 0.001, 1), on(a, z + 0.001, -1), on(aside(part, 0.002)[0], z - 0.05, -1)); w.quad(GROUT, on(aside(part, -0.053)[0], low, 1), on(aside(part, -0.053)[0], z - 0.085, 1), on(aside(part, -0.053)[0], z - 0.085, -1), on(aside(part, -0.053)[0], low, -1));
     });
     if (i) return;
