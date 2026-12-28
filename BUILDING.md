@@ -553,6 +553,17 @@ What we learned:
 - **Kinds look as in December,** as the rest of Oelde does: beech keeps its brown leaves, and hornbeam has lost most of them.
 - **To add a kind,** put it at the end of `HEDGES` or `LAMPS`, because the files count on the order. A lamp needs a shape in `street-thing-shapes.ts` too.
 
+## Memorial stones in the paving
+
+`city.stones()` lays small memorial stones such as Stolpersteine into the paving, each with its own writing. The page brings the list, because what is on them is about people and not about the place. In Oelde that is `eigene-seite/stolpersteine.json`.
+
+- **Write down what the stone says,** from a photo of the stone. Lists on the internet differ: 4 of Oelde's 53 had a wrong year, name or country in one. `canWrite` says when a letter is missing in `SIGNS`.
+- **Copy the arrangement from the photo too:** which stone lies beside which, the cobbles between them, and the kind of paving with its pattern. Positions are in millimeters, as someone sees them who reads the stones.
+- **Everything is worked out in meters from the middle of a group.** A plate is 96 mm wide, and the numbers of the whole map are too coarse for its letters on a phone.
+- **The fillings of the joints are drawn last.** The stones cover most of them, and then those pixels cost nothing.
+- **People come as close as half a meter** with `city.closest(0.5)`, and the view may then look at the ground itself.
+- **A rebuilt house can cover the stones,** because its walls stand up to a meter outside of the outline on the map. Look at each place, and move the group toward the street.
+
 ## Cars on parking lots
 
 `parked-cars.json` holds the cars that an aerial photo shows on parking lots, and `engine/parked-cars.ts` puts the cars of our traffic there: empty, with their lamps off. `places/de/oelde` is the example, with 4,297 cars on a day in March 2026.
