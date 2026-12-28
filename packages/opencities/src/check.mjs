@@ -347,10 +347,16 @@ const DOWNLOAD = 10 * MB;
 /** How much of a file a visitor downloads. Data travels compressed, a phone gets the small photos instead of the full ones, and preview pictures aren't part of the map. */
 export const downloadOf = (name, bytes) => (/-small\.webp$|^preview\./.test(name) ? 0 : /\.webp$/.test(name) ? bytes.length : gzipSync(bytes).length);
 
-/** Landmarks' detailed versions, which load only when someone comes close. Each needs a full file and a smaller one for phones. */
+/** Landmarks' detailed versions, which load only when someone comes close. Each needs a full file and a smaller one for phones. Its picture for phones may be there packed too. */
 export function checkNear(ids, files, read) {
   const bad = [], wanted = ids.flatMap((id) => [`${id}.bin`, `${id}-small.bin`]);
-  for (const f of files) if (!wanted.includes(f)) bad.push(`${f} belongs to no model with "near": true`);
+  for (const f of files) {
+    if (wanted.includes(f)) continue;
+    if (!ids.some((id) => f === `${id}-small.ktx2`)) { bad.push(`${f} belongs to no model with "near": true`); continue; }
+    const file = read(f);
+    if (file.subarray(1, 7).toString() !== "KTX 20") bad.push(`${f} isn't a packed picture. Run "npm run pack" again`);
+    if (file.length > 900 * 1024) bad.push(`${f} downloads ${Math.round(file.length / 1024)} KB, over the 900 KB limit. Use a smaller picture`);
+  }
   for (const f of wanted) {
     if (!files.includes(f)) { bad.push(`${f} is missing`); continue; }
     const file = read(f), size = file.length;

@@ -25,6 +25,7 @@
     "traffic": "node packages/opencities/bin/opencities.mjs traffic",
     "charging": "node packages/opencities/bin/opencities.mjs charging",
     "landmark": "node packages/opencities/bin/opencities.mjs landmark",
+    "pack": "node packages/opencities/bin/opencities.mjs pack",
     "border": "node packages/opencities/bin/opencities.mjs border",
     "ground": "node packages/opencities/bin/opencities.mjs ground",
     "flood": "node packages/opencities/bin/opencities.mjs flood",

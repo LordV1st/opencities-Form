@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { ktx2 } from "./ktx2.ts";
 
 /** Whether pictures can be unpacked away from the page's own work, right side up. Older versions of Safari and Firefox can't turn them. */
 const UNPACKS = () => {
@@ -6,8 +7,12 @@ const UNPACKS = () => {
   return typeof createImageBitmap === "function" && safari >= 17 && firefox >= 98;
 };
 
+/** What the address of a KTX2 picture starts with that is written out in the code. Only a graphics chip that `readsAstc` can show it. */
+export const KTX2_URL = "data:image/ktx2;base64,";
+
 /** Loads a photo, or a picture that is written out in the code, unpacked away from the page's own work where the browser can. */
 export async function picture(url: string): Promise<THREE.Texture> {
+  if (url.startsWith(KTX2_URL)) return ktx2(bytesOf(url.slice(KTX2_URL.length)));
   if (!UNPACKS()) return new THREE.TextureLoader().loadAsync(url);
   const how = { imageOrientation: "flipY", premultiplyAlpha: "none", colorSpaceConversion: "none" } as const;
   // A page may forbid to fetch an address that starts with `data:`.
@@ -25,6 +30,8 @@ export const bitmapOf = (blob: Blob) => createImageBitmap(blob, { premultiplyAlp
 export function handOver(renderer: THREE.WebGLRenderer, t: THREE.Texture) {
   renderer.initTexture(t);
   if (typeof ImageBitmap === "function" && t.image instanceof ImageBitmap) t.image.close();
+  // Those of a picture that stays packed are the picture itself.
+  t.mipmaps = [];
 }
 
 /** The numbers that a text in base 64 stands for. */
