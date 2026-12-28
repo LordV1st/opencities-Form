@@ -11,6 +11,7 @@ import { entriesOf, placesOf } from "./seite/orte.js";
 import { PLAIN, search } from "./seite/suche.js";
 import { bus } from "./seite/themen/bus.js";
 import { charge } from "./seite/themen/charge.js";
+import { gehzeit } from "./seite/themen/gehzeit.js";
 import { tours } from "./seite/themen/tours.js";
 import { SIGHTS } from "./seite/ziele.js";
 
@@ -88,15 +89,16 @@ test("people find what they need by its kind", () => {
 });
 
 test("people find things by the words they would use themselves", () => {
-  const some = [...entriesOf([charge, tours, bus]), ...all], best = (text) => search(some, text)[0]?.name;
-  for (const [text, name] of [["Marktplatz", "Innenstadt"], ["Paulusturm", "Burg Stromberg"], ["Evangelische Kirche", "Stadtkirche"], ["E-Auto laden", charge.name], ["Elektroauto aufladen", charge.name], ["Strom tanken", charge.name], ["tanken", "Tankstellen"], ["Fahrradtour", tours.name], ["Busse nach Stromberg", bus.name], ["Zug nach Bielefeld", bus.name]]) assert.equal(best(text), name, text);
+  const some = [...entriesOf([charge, tours, bus, gehzeit]), ...all], best = (text) => search(some, text)[0]?.name;
+  for (const [text, name] of [["Nahversorgung", gehzeit.name], ["Fußweg", gehzeit.name], ["Supermarkt", "Einkaufen"], ["Apotheke", "Apotheken"], ["Marktplatz", "Innenstadt"], ["Paulusturm", "Burg Stromberg"], ["Evangelische Kirche", "Stadtkirche"], ["E-Auto laden", charge.name], ["Elektroauto aufladen", charge.name], ["Strom tanken", charge.name], ["tanken", "Tankstellen"], ["Fahrradtour", tours.name], ["Busse nach Stromberg", bus.name], ["Zug nach Bielefeld", bus.name]]) assert.equal(best(text), name, text);
   assert.equal(best("Bahnhofstr"), "Bahnhofstraße", "a sight came before the street it stands in");
   assert.deepEqual(search(some, "Spielplatz in Stromberg"), search(some, "Spielplatz Stromberg"));
   // One place that has every word in its name doesn't hide the others.
   assert.ok(search(some, "Tankstelle in Oelde").length > 4);
   assert.ok(search(some, "Bus nach Stromberg").some((e) => e.name === bus.name));
   // The way to a place asks for the place, and not for all that is called a way.
-  assert.equal(best("Weg zum Bahnhof"), "Bahnhof Oelde"); assert.ok(search(some, "Bus nach Stromberg").some((e) => e.name === "Stromberg"));
+  for (const text of ["Weg zum Bahnhof", "Fußweg zum Bahnhof"]) assert.equal(best(text), "Bahnhof Oelde", text);
+  assert.equal(best("Weg nach Stromberg"), "Stromberg"); assert.ok(search(some, "Bus nach Stromberg").some((e) => e.name === "Stromberg"));
   // With distances, as on the page: what has a spot stays ahead of a list that knows both words.
   assert.equal(search(some, "Haltestelle Bahnhof", 8, (e) => e.lat ?? 0)[0].kind, "Haltestelle");
   // A container for glass that takes clothes too makes the only one for clothes one of many, and the beginning of a word is no wish yet.
