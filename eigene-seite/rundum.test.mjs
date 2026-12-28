@@ -1,0 +1,29 @@
+// Run with: node --test eigene-seite/
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { test } from "node:test";
+import { open } from "./rundum.mjs";
+
+const at = (f) => new URL(f, import.meta.url), json = (f) => JSON.parse(readFileSync(at(f), "utf8")), rounds = Object.entries(json("./rundum.json")), files = readdirSync(at("./rundum/")).filter((f) => f.endsWith(".glb"));
+/** The size of a packed model in meters, as [lowest, highest] east, up and south. */
+const sizeOf = ({ json: { nodes, meshes, accessors } }) => [0, 1, 2].map((k) => { const ends = nodes.flatMap(({ mesh, translation, scale }) => { const { min, max } = accessors[meshes[mesh].primitives[0].attributes.POSITION]; return [min[k], max[k]].map((v) => translation[k] + (v / 65535) * scale[k]); }); return [Math.min(...ends), Math.max(...ends)]; });
+
+test("every monument to turn around exists, has its model and says what is estimated", () => {
+  const monuments = new Set(json("./denkmale.json").all.map((m) => m.id));
+  for (const [id, { model, note, look }] of rounds) {
+    assert.ok(monuments.has(id), `${id} is no monument in denkmale.json`);
+    assert.ok(files.includes(`${model}.glb`), `rundum/${model}.glb is missing`);
+    assert.match(note, /geschätzt|gemessen/, `${id}: the note has to say what is estimated or measured`);
+    const [, [, top]] = sizeOf(open(readFileSync(at(`./rundum/${model}.glb`))));
+    assert.ok(look > 0 && look < top, `${id}: "look" is ${look} m, and the model is ${top} m tall`);
+  }
+});
+
+test("the models are packed, light enough for a phone and stand on the ground", () => {
+  for (const f of files) {
+    const file = readFileSync(at(`./rundum/${f}`)), model = open(file), [[west, east], [low]] = sizeOf(model);
+    assert.ok(file.length < 2.2 * 1024 * 1024, `${f} has ${Math.round(file.length / 1024)} KB. Use fewer triangles or smaller pictures`);
+    assert.deepEqual(model.json.extensionsRequired, ["EXT_meshopt_compression", "EXT_texture_webp", "KHR_mesh_quantization"], `${f}: pack it with rundum.mjs`);
+    assert.ok(Math.abs(low) < (east - west) * 0.1, `${f} starts ${low} m above the ground`);
+  }
+});

@@ -7,8 +7,8 @@ const seen = nearest(), by = (id) => all.find((m) => m.id === id), shown = () =>
 /** What lies on the map for each choice: one area for each part of a monument, and with `of` the monument's place in the list. */
 const laid = {}, areas = () => (laid[kind] ??= shown().flatMap((m) => m.rings.map((ring) => ({ ring, ...LOOKS[m.group], of: all.indexOf(m) }))));
 // `bauen.mjs` puts the map's center and what it draws into KARTE.
-const wanted = lazy(() => Promise.all([import("../../denkmale.json"), import("oelde:rundum")]).then(([{ default: file }, { default: models }]) => { rounds = models; read = file.read; return (all = monumentsOf(file, KARTE)); }));
-/** Which monuments people can turn around on their own. It is only a short list, and the models load later. */
+const wanted = lazy(() => Promise.all([import("../../denkmale.json"), import("../../rundum.json")]).then(([{ default: file }, { default: models }]) => { rounds = models; read = file.read; return (all = monumentsOf(file, KARTE)); }));
+/** Which monuments people can turn around on their own: the model of each, by its number. */
 let rounds = {};
 const lay = async (city) => { if (all.length) await city.areas({ list: areas(), choose: null }); };
 const line = (m, visit) => ({ color: LOOKS[m.group].color, name: m.name, line: lineOf(m), press: () => visit(m.id) });

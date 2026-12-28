@@ -10,10 +10,16 @@ from mathutils import Matrix, Vector
 
 import denkmal_figur as figur
 import denkmal_kit as kit
+from bauen import monument
 
 at = lambda x=0.0, y=0.0, z=0.0: Matrix.Translation((x, y, z))
 
 STROKES = {
+    "H": [[(0, 0), (0, 1)], [(0.6, 0), (0.6, 1)], [(0, 0.5), (0.6, 0.5)]], "E": [[(0.55, 1), (0, 1), (0, 0), (0.55, 0)], [(0, 0.52), (0.45, 0.52)]], "D": [[(0, 0), (0, 1)], [(0, 1), (0.42, 0.9), (0.6, 0.5), (0.42, 0.1), (0, 0)]],
+    "W": [[(0, 1), (0.18, 0)], [(0.18, 0), (0.35, 0.8)], [(0.35, 0.8), (0.52, 0)], [(0.52, 0), (0.7, 1)]], "L": [[(0, 1), (0, 0), (0.5, 0)]], "S": [[(0.55, 0.88), (0.3, 1), (0.03, 0.8), (0.3, 0.52), (0.57, 0.25), (0.3, 0), (0, 0.12)]], "C": [[(0.6, 0.85), (0.3, 1), (0, 0.5), (0.3, 0), (0.6, 0.15)]],
+    "G": [[(0.6, 0.85), (0.3, 1), (0, 0.5), (0.3, 0), (0.6, 0.15), (0.6, 0.45), (0.35, 0.45)]], "T": [[(0.3, 0), (0.3, 1)], [(0, 1), (0.6, 1)]], "B": [[(0, 0), (0, 1)], [(0, 1), (0.45, 0.95), (0.45, 0.58), (0, 0.52)], [(0, 0.52), (0.58, 0.45), (0.55, 0.05), (0, 0)]],
+    "M": [[(0, 0), (0, 1)], [(0, 1), (0.33, 0.35)], [(0.33, 0.35), (0.66, 1)], [(0.66, 1), (0.66, 0)]], "V": [[(0, 1), (0.3, 0)], [(0.3, 0), (0.6, 1)]], "X": [[(0, 0), (0.6, 1)], [(0, 1), (0.6, 0)]], "A": [[(0, 0), (0.3, 1)], [(0.3, 1), (0.6, 0)], [(0.12, 0.38), (0.48, 0.38)]], "O": [[(0.3, 1), (0, 0.5), (0.3, 0), (0.6, 0.5), (0.3, 1)]], "U": [[(0, 1), (0, 0.3), (0.3, 0), (0.6, 0.3), (0.6, 1)]], "Z": [[(0, 1), (0.6, 1)], [(0.6, 1), (0, 0)], [(0, 0), (0.6, 0)]], "K": [[(0, 0), (0, 1)], [(0.55, 1), (0, 0.45)], [(0.18, 0.6), (0.6, 0)]], "F": [[(0, 0), (0, 1)], [(0, 1), (0.55, 1)], [(0, 0.52), (0.45, 0.52)]], "P": [[(0, 0), (0, 1)], [(0, 1), (0.5, 0.95), (0.5, 0.5), (0, 0.45)]],
+    "0": [[(0.3, 1), (0, 0.5), (0.3, 0), (0.6, 0.5), (0.3, 1)]], "1": [[(0.3, 0), (0.3, 1)], [(0.3, 1), (0.12, 0.8)]], "7": [[(0, 1), (0.6, 1)], [(0.6, 1), (0.2, 0)]], "3": [[(0.02, 0.9), (0.3, 1), (0.52, 0.76), (0.25, 0.53), (0.58, 0.26), (0.3, 0), (0, 0.1)]], "8": [[(0.3, 0.53), (0.05, 0.77), (0.3, 1), (0.55, 0.77), (0.3, 0.53), (0, 0.25), (0.3, 0), (0.6, 0.25), (0.3, 0.53)]], "6": [[(0.52, 0.95), (0.1, 0.55), (0.05, 0.2), (0.3, 0), (0.58, 0.25), (0.3, 0.5), (0.07, 0.3)]], "9": [[(0.08, 0.05), (0.5, 0.45), (0.55, 0.8), (0.3, 1), (0.02, 0.75), (0.3, 0.5), (0.53, 0.7)]], "4": [[(0.45, 0), (0.45, 1)], [(0.45, 1), (0, 0.3)], [(0, 0.3), (0.62, 0.3)]],
     "I": [[(0.3, 0), (0.3, 1)]], "N": [[(0, 0), (0, 1)], [(0, 1), (0.62, 0)], [(0.62, 0), (0.62, 1)]],
     "R": [[(0, 0), (0, 1)], [(0, 1), (0.4, 0.96), (0.56, 0.76), (0.4, 0.55), (0, 0.52)], [(0.25, 0.52), (0.6, 0)]], "J": [[(0.45, 1), (0.45, 0.2), (0.2, 0), (0, 0.15)]],
 }
@@ -23,7 +29,7 @@ def letters(word, x, y, z, high, look, thick=0.0016):
     """A short word from strokes, centered on `x`, with its foot at `z`."""
     parts, wide = [], high * 0.86
     for i, c in enumerate(word):
-        for line in STROKES[c]:
+        for line in STROKES.get(c, []):
             u = x + (i - len(word) / 2) * wide + 0.1 * high
             parts.append(kit.dress(kit.rod("letter", [(u + a * high, y, z + b * high) for a, b in line], thick, 6, 5 if len(line) > 3 else 1), look))
     return parts
@@ -56,8 +62,8 @@ def trefoil(cx, cz, turn, half, r=0.082, off=0.066, n=30):
     return out
 
 
-def gable_roof(top, out, eave, deep, dark, sheet, back=0.045, board=0.09):
-    """A plain roof of two sloping boards under sheet metal, open at both ends, with a straight board along its edges."""
+def gable_roof(top, out, eave, deep, dark, sheet, back=0.045, board=0.09, waves=0, edge=None):
+    """A plain roof of two sloping boards under sheet metal, open at both ends, with a board along its edges: straight, or with so many round lobes in `waves`."""
     parts, a = [], math.atan2(top - eave, out)
     long, lean = math.hypot(top - eave, out), math.tan(a)
     for s in (-1, 1):
@@ -68,10 +74,16 @@ def gable_roof(top, out, eave, deep, dark, sheet, back=0.045, board=0.09):
         parts.append(kit.dress(kit.board("sheet", cut(-0.012, 0.0, long), deep, m @ at(0, -deep / 2)), sheet))
         parts.append(kit.dress(kit.board("roof", cut(-0.034, -0.012, long - 0.01), deep - 0.03, m @ at(0, -deep / 2 + 0.015)), dark))
         for y in (-deep / 2, deep / 2 - 0.022):
-            parts.append(kit.dress(kit.board("edge", cut(-board, -0.012, long - 0.004), 0.022, m @ at(0, y)), sheet if board < 0.07 else dark))
+            outline = cut(-board, -0.012, long - 0.004)
+            if waves:
+                n = waves * 8
+                low = [(board * lean + (long - 0.004 - board * lean) * i / n, -board + 0.55 * board * abs(math.cos(math.pi * waves * i / n)) ** 1.6) for i in range(n + 1)]
+                outline = [outline[0], outline[1], *low[::-1]]
+            parts.append(kit.dress(kit.board("edge", outline, 0.022, m @ at(0, y)), edge or (sheet if board < 0.07 else dark)))
     return parts
 
 
+@monument("wegekreuz-ennigerloher-strasse")
 def nr20():
     """After photos by Ath (CC0)."""
     dark = kit.wood("red-brown wood", "#33191a", "#4a2624", worn="#6b4a42", age=0.18, rough=0.5)
@@ -99,6 +111,45 @@ def nr20():
     return parts
 
 
+# ---- What stands in front of a cross ----
+
+def flowers(x0, x1, y0, y1, z, high, colors, n=60, seed=1):
+    """Leaves and blossoms in a bed, as tufts of small balls."""
+    rng, parts = np.random.default_rng(seed), []
+    c = kit.Clay((x0 - 0.04, y0 - 0.04, z - 0.03), (x1 + 0.04, y1 + 0.04, z + high * 1.5), 0.006)
+    for _ in range(n):
+        x, y, h, r = rng.uniform(x0, x1), rng.uniform(y0, y1), high * rng.uniform(0.35, 1), rng.uniform(0.016, 0.030)
+        c.add(kit.egg((x, y, z + h * 0.6), (r, r, r * 0.8)), 0.006)
+    c.press((x0 - 0.04, y0 - 0.04, z - 0.03), (x1 + 0.04, y1 + 0.04, z + high * 1.5), lambda a, b, d: 0.010 * kit.cloud(a, b, d, 0.018, 4))
+    parts.append(kit.dress(c.mesh("leaves", 0), kit.stone("leaves", ["#3f5a2a", "#5a7a38", "#2d4420"], grain=0.001, soot=0.4, stain="#1c2a14")))
+    for i, color in enumerate(colors):
+        c = kit.Clay((x0 - 0.05, y0 - 0.05, z), (x1 + 0.05, y1 + 0.05, z + high * 1.6), 0.005)
+        for _ in range(n // 3):
+            x, y, h = rng.uniform(x0, x1), rng.uniform(y0, y1), high * rng.uniform(0.75, 1.1)
+            c.add(kit.egg((x, y, z + h), (0.017, 0.017, 0.012)))
+        c.press((x0 - 0.05, y0 - 0.05, z), (x1 + 0.05, y1 + 0.05, z + high * 1.6), lambda a, b, d: 0.007 * kit.cloud(a, b, d, 0.010, 7 + i))
+        parts.append(kit.dress(c.mesh("blossoms", 0), kit.plain(f"blossoms {i}", color, 0.7)))
+    return parts
+
+
+def trough(x, y, colors=("#c9d0ee", "#8d7bd0")):
+    """A white flower box on two clay pots."""
+    white, clay = kit.stone("white box", ["#dcdcd6", "#c9c9c1", "#e9e9e4"], grain=0.0008, soot=0.4), kit.stone("clay", ["#a35f3f", "#b87452", "#8b4d33"], grain=0.001, soot=0.4)
+    parts = [kit.dress(kit.lathe("pot", [[0.075, 0], [0.095, 0.13], [0.105, 0.13], [0.105, 0.17]], (x + d, y, 0), 28), clay) for d in (-0.28, 0.28)]
+    parts.append(kit.dress(kit.stack("box", [(0.42, 0.085, 0.17), (0.45, 0.105, 0.34), (0.465, 0.115, 0.345), (0.465, 0.115, 0.375)], 0.004), white))
+    kit.moved(parts[-1], x, y)
+    return parts + flowers(x - 0.42, x + 0.42, y - 0.09, y + 0.09, 0.35, 0.16, colors, 70)
+
+
+def lantern(x, y, z=0.0, size=1.0, glass="#a33a2c"):
+    """A small grave light with a lid."""
+    brass, red = kit.metal("lantern", "#6d5a35", "#8a7343", "#a58d57", 0.4, 0.8), kit.plain("red glass", glass, 0.25)
+    parts = [kit.dress(kit.lathe("foot", [[0.055, 0], [0.055, 0.012], [0.040, 0.03]], (0, 0, 0), 24), brass), kit.dress(kit.lathe("glass", [[0.040, 0.03], [0.046, 0.05], [0.046, 0.15], [0.040, 0.16]], (0, 0, 0), 24), red)]
+    parts += [kit.dress(kit.rod("bar", [(0.049 * math.cos(a), 0.049 * math.sin(a), 0.02), (0.049 * math.cos(a), 0.049 * math.sin(a), 0.165)], 0.004, 6), brass) for a in (0.8, 2.37, 3.94, 5.51)]
+    parts.append(kit.dress(kit.lathe("lid", [[0.058, 0.16], [0.055, 0.17], [0.030, 0.205], [0.012, 0.215], [0.010, 0.235], [0.002, 0.24]], (0, 0, 0), 24), brass))
+    return kit.moved(parts, x, y, z, 0, size)
+
+
 # ---- No. 22: stone cross of 1885 ----
 
 def chamfered(name, x0, x1, half_y, z0, z1, cut=0.03, tips=()):
@@ -121,6 +172,7 @@ def chamfered(name, x0, x1, half_y, z0, z1, cut=0.03, tips=()):
     return kit.link(name, bm, 0.004)
 
 
+@monument("wegekreuz-gresshoffweg")
 def nr22():
     """After photos by Ath (CC0). The year 1885 is on its side, with a name that stays out."""
     red = kit.stone("red sandstone", ["#7a564b", "#8f6a5c", "#5f4540"], moss="#6b6a45", lichen=None, grain=0.0022, stain="#3a2c29", soot=0.55)
@@ -141,7 +193,7 @@ def nr22():
     parts += kit.moved(figur.corpus(figur.in_one("cast figure", "#dcd8cd", "#6f6c60", 0.6, 0.55), ribs=0.12), 0, -0.083, 1.80, 0, 1.24)
     iron = kit.metal("iron", "#33302e", "#4a3b33", "#5c4a40", 0.7, 0.5)
     parts.append(kit.dress(kit.rod("brace", [(-0.02, 0.09, 2.45), (-0.10, 0.30, 1.6), (-0.16, 0.50, 0.75), (-0.17, 0.53, 0.0)], 0.011, 8, 6), iron))
-    return parts
+    return parts + trough(0, -0.86) + lantern(0.52, -0.62)
 
 
 # ---- No. 35: shrine with the sorrowful mother ----
@@ -242,6 +294,7 @@ def ball(x, y, z, r, look, name="ball"):
     return kit.dress(c.mesh(name, 1), look)
 
 
+@monument("bildstock-b-61")
 def nr35():
     """After photos on Wikimedia Commons (CC0). The foot is hidden by bushes in all of them, so its height is estimated."""
     gray = kit.stone("gray sandstone", ["#a5a398", "#8d8b80", "#b8b5a8"], moss="#77785a", lichen="#c3c1ae", grain=0.0022, stain="#47463f", soot=0.7)
@@ -278,6 +331,7 @@ def nr35():
 
 # ---- No. 71: old street pump ----
 
+@monument("strassenpumpe-estinghauserhof")
 def nr71():
     """After photos on Wikimedia Commons (CC0)."""
     oak = kit.wood("old oak", "#3a2f26", "#5a4a3c", worn="#8b8072", age=0.55, rough=0.88)

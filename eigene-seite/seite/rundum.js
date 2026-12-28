@@ -6,6 +6,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import models from "oelde:rundum";
 import { $ } from "./bau.js";
 import { buttons } from "./blatt.js";
 
@@ -18,7 +19,7 @@ let shown = null;
 
 /** Sets a model on the stage and gives back what the buttons do. `look` is how high the most worthwhile part of it is, in meters. */
 function stage(box, model, calm, look) {
-  const renderer = new WebGLRenderer({ antialias: true, alpha: true }), scene = new Scene(), camera = new PerspectiveCamera(30, 1, 0.05, 100), canvas = renderer.domElement;
+  const renderer = new WebGLRenderer({ antialias: true, alpha: true }), scene = new Scene(), camera = new PerspectiveCamera(30, 1), canvas = renderer.domElement;
   renderer.toneMapping = NeutralToneMapping;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
@@ -34,11 +35,11 @@ function stage(box, model, calm, look) {
   sun.target.position.copy(center);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { left: -radius, right: radius, top: radius, bottom: -radius, near: 0.1, far: radius * 4 });
+  Object.assign(sun.shadow.camera, { left: -radius, right: radius, top: radius, bottom: -radius, near: radius * 0.1, far: radius * 4 });
   sun.shadow.radius = 3;
   sun.shadow.normalBias = radius * 0.004;
   const floor = new Mesh(new CircleGeometry(radius * 0.62, 72).rotateX(-PI / 2), new ShadowMaterial({ opacity: 0.28 })), disc = new Mesh(new CircleGeometry(radius * 0.62, 72).rotateX(-PI / 2), new MeshStandardMaterial({ color: "#a8946c", roughness: 1 }));
-  floor.position.y = 0.002; disc.position.y = 0.001;
+  floor.position.y = radius * 0.001; disc.position.y = radius * 0.0005;
   floor.receiveShadow = disc.receiveShadow = true;
   scene.add(model, sun, sun.target, disc, floor);
 
@@ -84,9 +85,10 @@ function stage(box, model, calm, look) {
     renderer.setPixelRatio(min(devicePixelRatio, 2));
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
-    camera.updateProjectionMatrix();
     whole = max(tall / 2 / half, wide / 2 / half / camera.aspect) * 1.18;
     steer.minDistance = whole * 0.12; steer.maxDistance = whole * 1.5;
+    camera.near = whole * 0.02; camera.far = whole * 4;
+    camera.updateProjectionMatrix();
     if (fresh) { camera.position.set(0.32, 0.1, 1).setLength(whole).add(middle); fresh = false; }
     draw(performance.now());
   };
@@ -107,8 +109,8 @@ function stage(box, model, calm, look) {
   };
 }
 
-/** Opens the window with a 3D model. `name` stands above it, `file` is the address of its .glb, `note` says what is estimated, `look` is how high its most worthwhile part is, in meters, `city` is the map behind it, and `calm` is true for people who want nothing to move by itself. */
-export async function lookAround({ name, file, note, look, city, calm = false }) {
+/** Opens the window with a 3D model. `name` stands above it, `model` is its name in rundum/, `note` says what is estimated, `look` is how high its most worthwhile part is, in meters, `city` is the map behind it, and `calm` is true for people who want nothing to move by itself. */
+export async function lookAround({ name, model: called, note, look, city, calm = false }) {
   if (shown) return;
   const mine = shown = { play: null }, box = $("round-stage"), dialog = $("round");
   $("round-h").textContent = name;
@@ -119,7 +121,7 @@ export async function lookAround({ name, file, note, look, city, calm = false })
   dialog.addEventListener("close", () => { mine.play?.end(); shown = null; city.rest(false); $("round-does").replaceChildren(); }, { once: true });
   dialog.showModal();
   let model;
-  try { ({ scene: model } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(file)); } catch (error) {
+  try { ({ scene: model } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(models[called])); } catch (error) {
     console.error(error);
     if (shown === mine) $("round-told").textContent = "Das Modell konnte nicht geladen werden. Bitte das Fenster schließen und noch einmal öffnen.";
     return;

@@ -69,7 +69,7 @@ def baked(low, high, size, name, reach, normals=True, shade=0.6):
     s.render.engine = "CYCLES"
     s.cycles.device = "GPU"
     s.render.bake.use_selected_to_active, s.render.bake.cage_extrusion, s.render.bake.max_ray_distance = True, reach, reach * 3
-    s.render.bake.margin, s.render.bake.margin_type = 6, "EXTEND"
+    s.render.bake.margin, s.render.bake.margin_type = 32, "EXTEND"
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
     t = mat.node_tree
@@ -79,7 +79,7 @@ def baked(low, high, size, name, reach, normals=True, shade=0.6):
     only([*high, low], low)
     images = {}
     mats = {m for o in high for m in o.data.materials}
-    for kind, samples in (("EMIT", 4), ("AO", 48), *((("NORMAL", 4),) if normals else ())):
+    for kind, samples in (("EMIT", 4), ("AO", 20), *((("NORMAL", 4),) if normals else ())):
         im = bpy.data.images.new(f"{name}-{kind.lower()}", size, size, alpha=False, float_buffer=False)
         if kind != "EMIT":
             im.colorspace_settings.name = "Non-Color"
@@ -141,7 +141,7 @@ def pack(folder, name, groups, rough, sizes=(1536, 1024), budgets=(34000, 22000)
     every = [p for g in groups for p in g]
     one = joined(f"{name}-karte", fewer(every, map_budget))
     unwrap(one, 0.004)
-    baked(one, every, map_size, "picture", 0.006, normals=False, shade=0.7)
+    baked(one, every, map_size, "picture", 0.016, normals=False, shade=0.7)
     said[one.name] = triangles(one)
     write(f"{folder}/{name}-karte.glb", [one])
     for o in (*lows, one):

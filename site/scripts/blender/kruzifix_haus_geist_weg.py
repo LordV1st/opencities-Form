@@ -8,6 +8,7 @@ from mathutils import Matrix, Vector
 
 import denkmal_figur as figur
 import denkmal_kit as kit
+from bauen import monument
 
 NAIL = 1.137  # How high the nail in the feet is over the ground.
 APEX, END, EAVE = 2.37, 0.72, 1.59  # The roof: its top, and how far out and how high its two ends are.
@@ -38,7 +39,8 @@ def scallops(long, first=0.055, step=0.127):
     return [*spots, *((end + 0.045 * math.sin(a), -0.045 - 0.050 * math.cos(a)) for a in (0.0, 0.35, 0.7, 1.05, 1.4))]
 
 
-def build():
+@monument("kruzifix-haus-geist-weg", 1.2)
+def nr16():
     looks = {
         "skin": kit.paint("skin", dirt="#75674f", rough=0.5, wear=0.8),
         "hair": kit.paint("hair", dirt="#2b211c", rough=0.6, wear=0.8),

@@ -68,12 +68,19 @@ const stem = () => lifted(join([[pipe(0.045, 0.03, -0.15, 1, 7), "#5f5346"]]), 0
 const post = (steel = "#9aa2a4", cap = "#6f7679") => lifted(join([[pipe(0.032, 0.032, -0.25, 1, 8), steel], [pipe(0.034, 0.01, 1, 1.015, 8), cap]]), 0.9);
 /** The dark square post of a fence, as tall as `post`. */
 const squarePost = () => lifted(join([[box(0.06, 1.25, 0.04, 0, 0.375, 0), "#31373c"], [box(0.066, 0.016, 0.046, 0, 1.006, 0), "#24292d"]]), 0.9);
+/** The round post of a rail of pine, and the square one of a white fence. */
+const woodPost = () => lifted(join([[pipe(0.05, 0.048, -0.25, 0.99, 9), "#8d7350"], [pipe(0.048, 0.02, 0.99, 1.005, 9), "#a58c66"]]), 0.9);
+const whitePost = () => lifted(join([[box(0.09, 1.25, 0.09, 0, 0.375, 0), "#e6e5df"], [box(0.105, 0.02, 0.105, 0, 1.008, 0), "#d9d8d1"]]), 0.9);
 /** Something flat that holds a sign, one meter wide and high, with its front toward +z. */
 const face = () => { const g = new THREE.PlaneGeometry(1, 1); g.setAttribute("aColor", new THREE.Float32BufferAttribute(new Array(12).fill(1), 3)); g.setAttribute("aPart", new THREE.Float32BufferAttribute(new Array(4).fill(0), 1)); return still(g.toNonIndexed()); };
 /** Panels of fences, one meter wide and high here. Each copy is stretched to the space between its posts. The shader draws the bars of a steel mat. */
 const mesh = (paint: string) => join([[new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), paint]]);
 const boards = () => join([...Array.from({ length: 14 }, (_, i): Piece => [box(0.052, 0.94, 0.02, (i + 0.5) / 14 - 0.5, 0.53, 0.02), i % 3 ? "#8f7352" : "#866b4c"]), ...[0.2, 0.82].map((y): Piece => [box(1, 0.07, 0.03, 0, y, -0.005), "#75593b"])]);
 const rails = () => join([0.45, 0.9].map((y): Piece => [box(1, 0.1, 0.04, 0, y, 0.03), "#8a6f50"]));
+const pole = () => join([[new THREE.CylinderGeometry(0.05, 0.05, 1, 9).rotateZ(Math.PI / 2).scale(1, 1.5, 1).translate(0, 0.94, 0.05), "#9a7f58"]]);
+const whiteRails = () => join([0.3, 0.6, 0.9].map((y): Piece => [box(1, 0.1, 0.03, 0, y, 0), "#e9e8e2"]));
+/** Its bars end in tips like spears. */
+const spears = () => join([...[0.12, 0.84].map((y): Piece => [box(1, 0.03, 0.022, 0, y, 0), "#343b41"]), ...Array.from({ length: 11 }, (_, i): Piece[] => { const x = (i + 0.5) / 11 - 0.5; return [[new THREE.BoxGeometry(0.009, 0.93, 0.013).translate(x, 0.475, 0), "#3a4147"], [new THREE.ConeGeometry(0.014, 0.09, 4).translate(x, 0.985, 0), "#3a4147"]]; }).flat()]);
 
-export const SHAPES = { postLamp, armLamp, dishLamp, bowLamp, stem, bench: () => still(benchShape()), plainBench: () => still(plainBench()), picnic: () => still(picnic()), bin: () => still(bin()), letters: () => still(letters()), bollard: () => still(bollard()), post: () => post(), darkPost: () => post("#363c40", "#2b3033"), squarePost, face, wires: () => still(mesh("#5d6a63")), boards: () => still(boards()), rails: () => still(rails()), mats: () => still(mesh("#3a4146")), darkWires: () => still(mesh("#3d4347")) } as const;
+export const SHAPES = { postLamp, armLamp, dishLamp, bowLamp, stem, bench: () => still(benchShape()), plainBench: () => still(plainBench()), picnic: () => still(picnic()), bin: () => still(bin()), letters: () => still(letters()), bollard: () => still(bollard()), post: () => post(), darkPost: () => post("#363c40", "#2b3033"), squarePost, woodPost, whitePost, face, wires: () => still(mesh("#5d6a63")), boards: () => still(boards()), rails: () => still(rails()), mats: () => still(mesh("#3a4146")), darkWires: () => still(mesh("#3d4347")), pole: () => still(pole()), whiteRails: () => still(whiteRails()), spears: () => still(spears()) } as const;
 export type ShapeName = keyof typeof SHAPES;

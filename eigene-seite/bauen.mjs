@@ -98,7 +98,7 @@ const { file: roofs, lost, missed } = layRoofs({ file: potential, center: place.
 if (missed.length) fail(`"ohneDach" in korrekturen.json names spots where the state's file has no roof, so nothing was taken out there: ${missed.map((at) => at.join(", ")).join("; ")}. Put each one in the middle of a colored roof, or take it out.`);
 console.log(`Solar potential: ${roofs.pieces.filter((p) => p.length).length} roofs in ${roofs.pieces.flat().length} pieces. ${lost} are too small for a color or have no roof on the map.`);
 
-const rounds = json(join(here, "rundum.json"));
+const rounds = readdirSync(join(here, "rundum")).filter((f) => f.endsWith(".glb")).map((f) => f.slice(0, -4));
 
 // The viewer and the page, in files that are named after what is in them.
 const { metafile } = await build({
@@ -108,8 +108,8 @@ const { metafile } = await build({
   plugins: [helperBundle, { name: "oelde", setup(b) {
     b.onResolve({ filter: /^oelde:/ }, (a) => ({ path: `${a.path.slice(6)}.json`, namespace: "oelde" }));
     b.onLoad({ filter: /^namen/, namespace: "oelde" }, () => ({ contents: JSON.stringify(names), loader: "json" }));
-    // Monuments that people can turn around, each with the address of its model.
-    b.onLoad({ filter: /^rundum/, namespace: "oelde" }, () => ({ contents: `${Object.values(rounds).map(({ file }, i) => `import m${i} from ${JSON.stringify(`./rundum/${file}.glb`)};`).join("\n")}\nexport default { ${Object.entries(rounds).map(([id, { file: _, ...words }], i) => `${JSON.stringify(id)}: { ...${JSON.stringify(words)}, file: new URL(m${i}, import.meta.url).href }`).join(", ")} };`, resolveDir: here, loader: "js" }));
+    // The models that people can turn around: the address of each .glb in rundum/ by its name.
+    b.onLoad({ filter: /^rundum/, namespace: "oelde" }, () => ({ contents: `${rounds.map((name, i) => `import m${i} from ${JSON.stringify(`./rundum/${name}.glb`)};`).join("\n")}\nexport default { ${rounds.map((name, i) => `${JSON.stringify(name)}: new URL(m${i}, import.meta.url).href`).join(", ")} };`, resolveDir: here, loader: "js" }));
     b.onLoad({ filter: /^daecher/, namespace: "oelde" }, () => ({ contents: JSON.stringify(roofs), loader: "file" }));
     b.onLoad({ filter: /[\\/]eigene-seite[\\/]orte\.json$/ }, () => ({ contents: JSON.stringify({ ...list, orte: [...list.orte, ...besides(extras)] }), loader: "json" }));
   } }],
