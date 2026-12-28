@@ -1,10 +1,5 @@
 import { fog } from "./shaders.ts";
 
-export const washVertex = /* glsl */ `
-  varying vec3 vPos; varying float vDist;
-  void main() { vPos = position; vec4 mv = modelViewMatrix * vec4(position, 1.0); vDist = -mv.z; gl_Position = projectionMatrix * mv; }
-`;
-
 export const washFragment = /* glsl */ `
   ${fog}
   uniform sampler2D uFrom, uTo, uDrift, uNoise; uniform vec4 uFromBox, uToBox, uDriftBox; uniform vec3 uMist, uMark; uniform float uTurn, uBlows, uTime, uSee, uBehind;
@@ -20,8 +15,8 @@ export const washFragment = /* glsl */ `
   /** Noise drawn out along the way the air goes, so it looks like wisps. */
   float wisps(vec2 at, vec2 way) {
     float sum = 0.0;
-    for (int i = -4; i <= 4; i++) sum += texture2D(uNoise, (at + way * float(i) * 20.0) / 5000.0).r;
-    return smoothstep(0.42, 0.7, sum / 9.0);
+    for (int i = -3; i <= 3; i++) sum += texture2D(uNoise, (at + way * float(i) * 26.0) / 5000.0).r;
+    return smoothstep(0.42, 0.7, sum / 7.0);
   }
   void main() {
     // Behind a house or a tree there is its ground only for someone who looks down. From the side it would be the ground far behind.
@@ -36,14 +31,17 @@ export const washFragment = /* glsl */ `
       if (air.b > 0.01 && much > 0.05) {
         way /= much;
         // Two pictures take turns, so that the wisps can go on forever without being drawn out more and more.
-        float p = fract(uTime / 7.0), q = fract(p + 0.5), far = 110.0 * (0.35 + 0.65 * air.b);
-        float mist = mix(wisps(vPos.xz - way * far * p, way), wisps(vPos.xz - way * far * q + 977.0, way), abs(1.0 - 2.0 * p)) * air.b * uBlows * 0.75;
+        // Each jumps back while nobody sees it, and isn't worked out then.
+        float p = fract(uTime / 7.0), q = fract(p + 0.5), far = 110.0 * (0.35 + 0.65 * air.b), other = smoothstep(0.2, 0.8, abs(1.0 - 2.0 * p)), mist = 0.0;
+        if (other < 1.0) mist += (1.0 - other) * wisps(vPos.xz - way * far * p, way);
+        if (other > 0.0) mist += other * wisps(vPos.xz - way * far * q + 977.0, way);
+        mist *= air.b * uBlows * 0.75;
         c = vec4(uMist * mist, mist) + c * (1.0 - mist);
       }
     }
     if (uMark.z > 0.0) {
-      // A white ring with a dark edge around the spot that someone chose. It is as large as a field of the picture, and from far away as large as people can see.
-      float r = max(14.0, vDist * 0.016), off = abs(length(vPos.xz - uMark.xy) - r) / r, edge = 1.0 - smoothstep(0.2, 0.3, off), ring = 1.0 - smoothstep(0.1, 0.18, off);
+      // A white ring with a dark edge around the spot that someone chose. It is as large as a pixel of the picture, and from far away as large as people can see.
+      float r = max(uMark.z, vDist * 0.016), off = abs(length(vPos.xz - uMark.xy) - r) / r, edge = 1.0 - smoothstep(0.2, 0.3, off), ring = 1.0 - smoothstep(0.1, 0.18, off);
       if (edge > 0.0) { gl_FragColor = mix(c * see, vec4(mix(vec3(0.16, 0.07, 0.06), vec3(1.0), ring), 1.0), edge); return; }
     }
     gl_FragColor = c * see;

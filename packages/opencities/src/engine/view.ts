@@ -589,9 +589,11 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     if (fields && field) onField?.(fields.choose(field));
     return Boolean(field);
   };
-  /** Shows the fields in their season. Under areas and washes of color they are plain like the photo, because ripe crops have colors like theirs. */
+  /** Whether a page has colors over the whole land. The fields are plain like the photo below them, because ripe crops have colors like theirs. */
+  const plain = () => Boolean(laid || dyed);
+  /** Shows the fields in their season. */
   const dress = () => {
-    const next = laid || dyed ? null : ofDay ?? grown;
+    const next = plain() ? null : ofDay ?? grown;
     if (!fields || fields.shown === next) return;
     const had = fields.chosen;
     fields.show(next);
@@ -1053,7 +1055,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     overlay?.step(still ? 0 : dt, flow);
     // Its pictures take a lot of memory, so they go once the ground is dry. The browser still has the files.
     if (flood && !flood.step(dt, flow, ...spotNear(0.3, 1200))) { flood.dispose(); flood = flooding = null; }
-    if (wash && !wash.step(dt, flow)) { wash.dispose(); wash = null; }
+    if (wash && !wash.step(dt, flow, away)) { wash.dispose(); wash = null; }
     if (roofPaint?.step(still ? 0 : dt, look.x, look.z)) wake();
     trails?.step(still ? 0 : dt, cam.distance, roams);
     road?.step(flow, camera.position, Boolean(person || vehicle));
@@ -1709,8 +1711,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       const px = ((x + 1) / 2) * width, py = ((1 - y) / 2) * height, r = box.getBoundingClientRect();
       const name = idUnder({ clientX: r.left + px, clientY: r.top + py }, 6);
       if (name) { choose(name); return true; }
-      // Under areas a tap always asks for one, also where there is none.
-      if (chooseSmall(px, py, () => 6)) return overlay?.on ? overlay.chosen !== null : !wash?.on || wash.chosen !== null;
+      // Under colors over the whole land a tap always asks for theirs, also where there are none.
+      if (chooseSmall(px, py, () => 6)) { const over = [overlay, wash].find((l) => l?.on); return !over || over.chosen !== null; }
       const hit = under(x, y);
       choose(hit);
       return hit !== null || chooseGround(x, y, 6);
@@ -1828,7 +1830,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     /** Moves the sun, or brings out the moon and the city's lights. Places open in the afternoon. Besides the lights with a name it takes the place of the sun at any moment, such as `{ up: 14, toward: 180 }` for noon in winter. */
     time(t: Daylight) { city.setTime(t); next?.setTime(t); wake(); },
     /** Shows the fields in spring or in summer, or with null only the photo of the ground. It gives what grows on the map and the season that the page asked for, or null where there are no fields. */
-    fields(next?: import("./fields.ts").Season | null) { if (!fields) return null; if (next !== undefined) { grown = next; dress(); } return { ...fields.crops(), season: laid ? null : grown, status: fields.status(), at: (at: [lat: number, lon: number]) => { const f = fields!.at(...spotOf(at)); return f && fields!.facts(f); } }; },
+    fields(next?: import("./fields.ts").Season | null) { if (!fields) return null; if (next !== undefined) { grown = next; dress(); } return { ...fields.crops(), season: plain() ? null : grown, status: fields.status(), at: (at: [lat: number, lon: number]) => { const f = fields!.at(...spotOf(at)); return f && fields!.facts(f); } }; },
     /** Shows trees and fields on a day of the year, or with null as they always are. `crops` and `trees` name the days when each kind was sown, in bloom, ripe or without leaves. The rest follows dates that are usual in the north of Germany. Its code loads when someone first asks for it. */
     async calendar(next: import("./seasons.ts").Calendar | null) {
       calendar = next;
@@ -1894,7 +1896,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       return { level: wetness, now: 0, ...flood?.status() };
     },
     /** Lays a picture of colors over the whole land, for what changes from spot to spot, such as how hot it gets, or takes it off with null. One picture turns into the next, and air can drift over it. A tap then goes to `onWash`. `choose` marks a spot as if someone had tapped it. */
-    async wash(next: { picture?: import("./wash.ts").Wash | null; choose?: [lat: number, lon: number] | null }) {
+    async wash(next: { picture?: import("./wash.ts").Wash | null; choose?: [lat: number, lon: number] }) {
       const { terrain } = city;
       if (!terrain) return;
       if (next.picture !== undefined) { dyed = next.picture; dress(); }
@@ -1906,7 +1908,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       }
       if (!dyed && wash.chosen) { wash.choose(null); onWash?.(null); }
       wash.show(dyed);
-      if (next.choose) { letGo(); wash.choose(next.choose); onWash?.(next.choose); } else if (next.choose === null) wash.choose(null);
+      if (next.choose) { letGo(); wash.choose(next.choose); onWash?.(next.choose); }
     },
     washStatus: () => wash?.status() ?? null,
     /** Lays colors on roofs, for what holds for a single roof, or takes them off with null. A tap on a building then goes to `onRoof`. */

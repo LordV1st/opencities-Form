@@ -1,5 +1,5 @@
 // Cuts the land around Oelde out of the climate model of the state, for hitze.mjs. Its files cover the whole state and are up to 360 MB large, so nobody has to keep them: this reads each one as a stream and keeps only the rows of Oelde.
-// Run it in the console of a browser at https://www.opengeodata.nrw.de/produkte/umwelt_klima/klima/klimaanalyse/, and call `await lesen()`. It gives what belongs into raster.json, and the values of each picture as base64.
+// Run it in the console of a browser at https://www.opengeodata.nrw.de/produkte/umwelt_klima/klima/klimaanalyse/, and call `copy(JSON.stringify(await lesen()))`. Then the file for hitze.mjs lies in the clipboard.
 
 const HOME = "https://www.opengeodata.nrw.de/produkte/umwelt_klima/klima/klimaanalyse/", TAG = "analyse-tag/Klimaanalyse-Karte-Tag_2026_EPSG25832_TIFF.zip", NACHT = "analyse-nacht/Klimaanalyse-Karte-Nacht_2026_EPSG25832_TIFF.zip";
 /** Which pictures hitze.mjs needs, each with the archive that it lies in. */
@@ -113,8 +113,8 @@ async function cut(url, entry, which) {
 const letters = (values) => { const bytes = new Uint8Array(values.buffer); let text = ""; for (let i = 0; i < bytes.length; i += 32_768) text += String.fromCharCode(...bytes.subarray(i, i + 32_768)); return btoa(text); };
 
 /** Reads all of FILES, or only those that are named. */
-globalThis.lesen = async (names = Object.keys(FILES), home = HOME) => {
+globalThis.lesen = async (names = Object.keys(FILES)) => {
   const lists = {}, raster = {}, values = {};
-  for (const name of names) { const url = home + FILES[name]; lists[url] ??= await filesIn(url); const { about, values: got } = await cut(url, lists[url][name], name === SECOND ? 1 : 0); raster[name] = about; values[name] = letters(got); }
+  for (const name of names) { const url = HOME + FILES[name]; lists[url] ??= await filesIn(url); const { about, values: got } = await cut(url, lists[url][name], name === SECOND ? 1 : 0); raster[name] = about; values[name] = letters(got); }
   return { raster, values };
 };

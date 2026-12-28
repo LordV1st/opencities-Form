@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { CLASS_STEP, FLOOD_SIZE, FLOOD_TILE, wholeBlock } from "./flood-format.mjs";
 import { floodFragment, floodVertex } from "./flood-shaders.ts";
-import { eachGround } from "./hills.ts";
+import { COAT, coatsOver } from "./coat.ts";
 import { bitmapOf, handOver } from "./pictures.ts";
 import { tilesAround, wrap } from "./sharp-format.mjs";
 
@@ -30,7 +30,7 @@ const NOWHERE = [1e9, 1e9, -1e9, -1e9] as const;
  * It is one more coat over the shapes of the ground, lifted to the surface of the water, so it needs no shapes of its own and follows them when they get finer.
  */
 export async function floodOf({ maps: { reach, tiles }, base, renderer, scene, terrain, defines, uniforms, small, still, wake }: Host) {
-  const stop = new AbortController(), wide = WIDE[small ? 0 : 1], step = FLOOD_TILE * FLOOD_SIZE, group = new THREE.Group();
+  const stop = new AbortController(), wide = WIDE[small ? 0 : 1], step = FLOOD_TILE * FLOOD_SIZE;
   const get = async (name: string) => {
     const r = await fetch(`${base}/${name}.webp`, { signal: stop.signal });
     if (!r.ok) throw new Error(`Flood: ${r.status}`);
@@ -54,27 +54,13 @@ export async function floodOf({ maps: { reach, tiles }, base, renderer, scene, t
   near.needsUpdate = true;
   const uNow = { value: 0 }, uTime = { value: 0 }, uWhole = { value: first }, uLift = { value: height }, box = new THREE.Vector4(...NOWHERE);
   const paint = new THREE.ShaderMaterial({
-    defines, vertexShader: floodVertex, fragmentShader: floodFragment, side: THREE.DoubleSide, transparent: true, depthWrite: false,
+    defines, vertexShader: floodVertex, fragmentShader: floodFragment, ...COAT,
     uniforms: { ...uniforms, uNow, uTime, uWhole, uLift, uNear: { value: near }, uReach: { value: reach }, uWide: { value: wide * step }, uBox: { value: box } },
-    // From far away a few centimeters are too thin to tell the water from the ground below it.
-    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -8,
     // Laid over what is there. The picture itself stays solid, or the page would shine through the water.
     blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
-  }), paints = [paint];
+  }), { group, dress } = coatsOver(terrain, [paint], ORDER);
   group.visible = false;
-  group.matrixAutoUpdate = false;
   scene.add(group);
-
-  /** Puts the coat over the shapes that the ground has right now. They change when someone comes closer. */
-  const dress = () => {
-    let many = 0;
-    eachGround(terrain.mesh, terrain.material, (o, list) => {
-      let coat = group.children[many++] as THREE.Mesh | undefined;
-      if (!coat) { coat = new THREE.Mesh(o.geometry, paint); coat.renderOrder = ORDER; coat.matrixAutoUpdate = false; group.add(coat); }
-      coat.geometry = o.geometry; coat.material = list ? paints : paint; coat.visible = o.visible; coat.frustumCulled = o.frustumCulled;
-    });
-    while (group.children.length > many) group.remove(group.children[group.children.length - 1]);
-  };
 
   /** The tile that each place of the near picture holds. */
   const slots: (string | null)[] = Array(wide * wide).fill(null), loading = new Set<string>();

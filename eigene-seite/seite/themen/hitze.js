@@ -1,13 +1,14 @@
-import { lazy, number, TAP } from "../bau.js";
+import { number, TAP } from "../bau.js";
 import { classOf, COOL, DATE, DAYS, heatOf, MARKET, SCALES, TIMES } from "../hitze.js";
 import { clock } from "../laden.js";
+import { PAUSE } from "../licht.js";
 import { nearest } from "./naechste.js";
 
-/** With each step of the light, the clock goes on by half an hour. That is as often as with the slider for the time of day. */
-const HALF = 1_800_000, EVERY = 150;
+/** With each step of the light, the clock goes on by half an hour. */
+const HALF = 1_800_000;
 
-let /** What the model says, once the file is here. */ heat = null, on = false, /** The places in TIMES and DAYS of what the map shows. */ time = 0, day = 0, /** What moves the light on, or 0 while it stands still. */ timer = 0, page = null;
-const wanted = lazy(() => import("../../hitze.json", { with: { type: "json" } }).then(({ default: file }) => (heat = heatOf(file)))), seen = nearest();
+let /** What the model says, once the file is here. It takes some megabytes, so it goes with the theme. The browser keeps the file. */ heat = null, on = false, /** The places in TIMES and DAYS of what the map shows. */ time = 0, day = 0, /** What moves the light on, or 0 while it stands still. */ timer = 0, page = null;
+const wanted = () => import("../../hitze.json", { with: { type: "json" } }).then(({ default: file }) => { if (on) heat ??= heatOf(file); }), seen = nearest();
 const about = (degrees) => `${number(degrees)} Grad`, feels = (at) => about(heat.degreesAt(at, 0, day));
 const lay = async (city) => { await wanted(); if (on) await city.wash({ picture: heat.pictureOf(time, day) }); };
 
@@ -22,7 +23,7 @@ const turn = (from) => {
   const ends = when < from ? when + 24 * 2 * HALF : when;
   // A slow phone skips steps, so that the way takes equally long everywhere.
   const began = performance.now();
-  timer = setInterval(() => { const now = from + Math.ceil((performance.now() - began) / EVERY) * HALF; if (now >= ends) halt(); shine(now >= ends ? when : now); }, EVERY);
+  timer = setInterval(() => { const now = from + Math.ceil((performance.now() - began) / PAUSE) * HALF; if (now >= ends) halt(); shine(now >= ends ? when : now); }, PAUSE);
 };
 
 /** How hot a summer day feels and how far the night cools the town, from the climate model of the state. It holds for fields of 25 meters and never for a single house. */
@@ -30,7 +31,7 @@ export const hitze = {
   id: "hitze", name: "Hitzetag", short: "Hitzetag", group: "energie", icon: "i-heat", color: "#b0213f",
   line: "Wo es heiß wird und wo kühl bleibt", words: ["Hitze", "Sommertag", "Sommer", "Klima", "Klimaanalyse", "Temperatur", "Schatten", "Abkühlung", "Kühle Orte", "Kaltluft", "Tropennacht", "Wärme"], layer: "city", taps: "onWash",
   async on(city) { on = true; await lay(city); if (on) turn(); },
-  off(city) { on = false; time = day = 0; halt(); void city.wash({ picture: null }); },
+  off(city) { on = false; time = day = 0; heat = null; halt(); void city.wash({ picture: null }); },
   // People look for shade in parks and at playgrounds.
   near: ({ within, distance }) => (distance > 300 && distance < 5000 ? Math.min(0.7, within("Park") * 0.3 + within("Spielplatz") * 0.1) : 0),
   over: ({ above }) => above(2600),
@@ -49,13 +50,14 @@ export const hitze = {
     };
   },
   onPhoto: () => ({ theme: time ? "Hitzetag, Luft um 5 Uhr früh" : "Hitzetag, gefühlt um 15 Uhr", credit: "Berechnete Hitze: LANUK NRW, Klimaanalyse NRW 2026, keine Messung" }),
-  find: async (at) => { await wanted(); return { at, place: COOL.find((p) => p.at === at) }; },
+  // Whoever taps right beside a cool place gets its name too, because the number holds for the whole field.
+  find: async (at) => { await wanted(); return heat && { at, place: COOL.find((p) => Math.hypot((p.at[0] - at[0]) * 111320, (p.at[1] - at[1]) * 68800) < 25) }; },
   card({ at, place }) {
-    const now = heat.degreesAt(at, time, day), said = now === null ? null : time ? `${about(now)} um 5 Uhr früh` : `Fühlt sich an wie ${about(now)}`, kind = now === null ? null : classOf(now, time).name, { one } = DAYS[day];
+    const now = heat.degreesAt(at, time, day), said = now === null ? null : time ? `${about(now)} um 5 Uhr früh` : `Fühlt sich an wie ${about(now)}`, { one } = DAYS[day];
     return {
       name: place?.name ?? said ?? (time && heat.airAt(at) ? "Hier strömt kühle Luft" : "Keine Angabe"),
-      note: said ? `${place ? `${said}. ` : ""}${kind} an einem ${one} Sommertag.` : time ? "Eine Temperatur für die Nacht hat das Land nur dort berechnet, wo Häuser oder Betriebe stehen." : "Für diese Stelle hat das Land nichts berechnet.",
-      table: { caption: "Sommertag im Modell", head: DAYS.map(({ name }) => name), lines: [["15 Uhr, gefühlt", 0], ["5 Uhr, Luft", 1]].map(([name, t]) => ({ name, cells: DAYS.map((_, by) => { const n = heat.degreesAt(at, t, by); return n === null ? null : { label: `${number(n)}°`, color: classOf(n, t).color }; }) })) },
+      note: said ? `${place ? `${said}. ` : ""}${classOf(now, time).name} an einem ${one} Sommertag.` : time ? "Eine Temperatur für die Nacht hat das Land nur dort berechnet, wo Häuser oder Betriebe stehen." : "Für diese Stelle hat das Land nichts berechnet.",
+      table: { caption: "Sommertag im Modell", head: DAYS.map(({ name }) => name), lines: ["15 Uhr, gefühlt", "5 Uhr, Luft"].map((name, t) => ({ name, cells: DAYS.map((_, by) => { const n = heat.degreesAt(at, t, by); return n === null ? null : { label: `${number(n)}°`, color: classOf(n, t).color }; }) })) },
       foot: "Das gilt für ein Feld von 25 mal 25 Metern und nicht für ein einzelnes Haus oder Grundstück.",
     };
   },

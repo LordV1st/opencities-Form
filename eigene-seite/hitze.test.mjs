@@ -10,12 +10,12 @@ import { hitze } from "./seite/themen/hitze.js";
 const read = (name) => JSON.parse(readFileSync(new URL(name, import.meta.url), "utf8")), file = read("./hitze.json"), heat = heatOf(file), [DAY, NIGHT] = [0, 1], [TYPICAL, EXTREME] = [0, 1];
 const hex = (color) => [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
 
-test("packed numbers come back as they were, beside each other and beside a picture like them", () => {
+test("packed numbers come back as they were, alone and beside a picture like them", () => {
   let n = 7;
   const some = (many) => Uint8Array.from({ length: many }, () => (n = (n * 16807) % 2147483647) % 91), one = some(600), other = some(600);
-  assert.deepEqual(unpack(pack(one, 30), 30), one);
-  assert.deepEqual(unpack(pack(other, 30, one), 30, one), other);
-  assert.doesNotMatch(pack(one, 30) + pack(other, 30, one), /["\\]/, "a letter that JSON would write as two");
+  assert.deepEqual(unpack(pack(one)), one);
+  assert.deepEqual(unpack(pack(other, one), one), other);
+  assert.doesNotMatch(pack(one) + pack(other, one), /["\\]/, "a letter that JSON would write as two");
 });
 
 test("the file covers the whole map, and gives the values of the state", () => {
@@ -63,8 +63,7 @@ test("a picture is clear where the model says nothing, and cold air flows only a
   // At night there are only numbers where people live and work.
   assert.ok(share(night) > 0.05 && share(night) < 0.3, String(share(night)));
   assert.ok(!day.drift && night.drift);
-  assert.equal(heat.pictureOf(NIGHT, TYPICAL), night, "it isn't made a second time");
-  assert.equal(heat.pictureOf(NIGHT, EXTREME).drift, night.drift);
+  assert.equal(heat.pictureOf(NIGHT, EXTREME).drift, night.drift, "the air goes on when the day changes");
   // Cold air runs off the Mackenberg to all sides: away from its top in the north and in the south.
   const wayAt = ([lat, lon]) => { const { wide, high, flow } = night.drift, [south, west, north, east] = file.box, i = (Math.floor(((north - lat) / (north - south)) * high) * wide + Math.floor(((lon - west) / (east - west)) * wide)) * 4; return [flow[i] - 128, flow[i + 1] - 128]; };
   assert.ok(wayAt([51.7785, 8.1241])[1] < 0 && wayAt([51.7705, 8.1241])[1] > 0, `${wayAt([51.7785, 8.1241])} and ${wayAt([51.7705, 8.1241])}`);
@@ -92,6 +91,8 @@ test("the theme shows how it feels by day and the air at night, and takes everyt
   assert.equal(card.name, "18 Grad um 5 Uhr früh");
   assert.deepEqual(card.table.lines.map(({ name, cells }) => [name, cells.map((c) => c.label)]), [["15 Uhr, gefühlt", ["41°", "45°"]], ["5 Uhr, Luft", ["18°", "22°"]]]);
   assert.match(hitze.card(await hitze.find(COOL[1].at)).note, /nur dort berechnet, wo/);
+  // Nobody taps on exactly the same spot.
+  assert.deepEqual((await Promise.all([10, 60].map((far) => hitze.find([COOL[1].at[0] + far / 111320, COOL[1].at[1]])))).map((f) => f.place?.name), ["Bergeler Wald", undefined]);
   panel().pick.change(EXTREME);
   assert.match(panel().text, /noch 22 Grad/);
   // A cool place is about the afternoon, so the way there leads back to it.
@@ -104,7 +105,10 @@ test("the theme shows how it feels by day and the air at night, and takes everyt
   assert.deepEqual([skies.length, skies.at(-1)], [many, null]);
   hitze.off(city);
   assert.deepEqual(pictures.at(-1), { picture: null });
+  assert.match(panel().text, /geladen/, "what the model says takes some megabytes and goes with the theme");
+  await hitze.on(city);
   assert.match(panel().text, /41 Grad/, "it opens again with a typical afternoon");
+  hitze.off(city);
 });
 
 test("a theme that is off again before its file is there shows nothing", async () => {

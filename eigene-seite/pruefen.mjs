@@ -72,6 +72,8 @@ const start = performance.now(), wait = (ms) => page.waitForTimeout(ms), expect 
 const press = (id) => page.evaluate((s) => document.querySelector(s).click(), id);
 /** Presses the button of the sheet that has this name. */
 const named = (name) => page.evaluate((n) => [...document.querySelectorAll("#page button")].find((b) => b.textContent === n).click(), name);
+/** What the sheet says, and the button of the weather. */
+const words = () => page.evaluate(() => document.querySelector("#sheet:not([hidden])")?.innerText ?? ""), sky = () => page.textContent("#weather span");
 /** Taps a spot on the screen, or clicks it with the mouse. */
 const tap = (spot) => (what === "computer" || process.env.GERAET === "computer" ? page.mouse.click(...spot) : page.touchscreen.tap(...spot));
 /** Pulls the slider like a finger does: it reports each step on the way. Says whether it is still the same one afterwards. */
@@ -856,7 +858,7 @@ if (what === "zeit") {
 }
 
 if (what === "regen") {
-  const device = process.env.GERAET ?? "handy", water = () => page.evaluate(() => window.oelde.flood()), words = () => page.evaluate(() => document.querySelector("#sheet:not([hidden])")?.innerText ?? ""), sky = () => page.textContent("#weather span"), asked = [];
+  const device = process.env.GERAET ?? "handy", water = () => page.evaluate(() => window.oelde.flood()), asked = [];
   page.on("request", (r) => { if (/\/flood\b/.test(r.url())) asked.push(r.url()); });
   const settled = async (level) => { let now; for (let i = 0; i < 150; i++) { now = await water(); if (now.now === level && (!level || now.full)) return; await wait(200); } wrong.push(`The water stays at ${JSON.stringify(now)} instead of ${level}`); };
   const button = (text) => page.evaluate((t) => [...document.querySelectorAll("#sheet button")].find((b) => b.textContent.startsWith(t) || b.title === t).click(), text);
@@ -910,11 +912,11 @@ if (what === "regen") {
 }
 
 if (what === "hitze") {
-  const device = process.env.GERAET ?? "handy", words = () => page.evaluate(() => document.querySelector("#sheet:not([hidden])")?.innerText ?? ""), sky = () => page.textContent("#weather span"), asked = [];
+  const device = process.env.GERAET ?? "handy", asked = [];
   page.on("request", (r) => { if (/\/(hitze|wash)-[^/]*\.js$/.test(r.url())) asked.push(r.url().match(/(hitze|wash)-/)[1]); });
   const says = (text, during) => page.waitForFunction((t) => document.querySelector("#sheet:not([hidden])")?.innerText.includes(t), text, { timeout: 60_000 }).catch(async () => wrong.push(`${during}, the page doesn't say "${text}" but ${JSON.stringify(await words())}`));
   const settled = async (on, blows) => { let now; for (let i = 0; i < 150; i++) { now = await page.evaluate(() => window.oelde.washStatus()); if (on ? now?.on && now.turned === 1 && now.blows === blows : !now) return; await wait(200); } wrong.push(`The colors stay at ${JSON.stringify(now)}, although they should be ${on ? "there" : "gone"}`); };
-  /** Fields up to so many meters around a spot are open to a tap, so the card has to be the one of the spot. */
+  /** Moves the view over a spot and taps the middle of it. */
   const tapAt = async (at) => { await page.evaluate((spot) => window.oelde.setCamera({ at: spot, facing: 0, distance: 500, rise: 1.3, lift: 0 }), at); await wait(2500); await page.evaluate(() => window.oelde.tap(0, 0)); };
   await page.goto(home);
   await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
@@ -934,7 +936,7 @@ if (what === "hitze") {
   await wait(1000);
   await shot(`${device}-tipp`);
   await press("#back");
-  await page.evaluate(() => [...document.querySelectorAll("#page .picks button")].find((b) => b.textContent === "5 Uhr").click());
+  await named("5 Uhr");
   await says("am Marktplatz noch 18 Grad", "At night");
   await settled(true, 1);
   expect((await sky()) === "21. Juni · 05:00 Uhr", `At night the button of the weather says ${await sky()}`);
@@ -947,7 +949,7 @@ if (what === "hitze") {
   await tapAt([51.80953, 8.16544]);
   await says("nur dort berechnet", "After a tap in a wood at night");
   await press("#back");
-  await page.evaluate(() => [...document.querySelectorAll("#page button")].find((b) => b.textContent === "Nächster kühler Ort").click());
+  await named("Nächster kühler Ort");
   await says("an einem extremen Sommertag", "At a cool place");
   expect((await sky()) === "21. Juni · 15:00 Uhr", `At a cool place the button of the weather says ${await sky()}`);
   await wait(1500);
