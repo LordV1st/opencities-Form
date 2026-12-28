@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildLight, HOURS } from "../src/engine/light.ts";
+import { buildLight, hourOf, HOURS } from "../src/engine/light.ts";
 import { equator, heaven, skyLight } from "../src/engine/heaven.ts";
 import { skyUniforms } from "../src/engine/sky.ts";
 import { Matrix3, Vector3 } from "three";
@@ -26,37 +26,65 @@ test("the sky keeps partial pictures hidden and restores the headset target", as
     const u = skyUniforms();
     let sky;
     await new Promise((wake) => { sky = heaven(renderer, u, still, wake); });
-    sky.update("noon", .05, 45);
+    sky.update(HOURS.noon, .05, 45);
     const first = u.uDome.value, before = draws;
     assert.ok(first);
-    for (let i = 0; i < 5; i++) sky.update("noon", .05, 45);
+    for (let i = 0; i < 5; i++) sky.update(HOURS.noon, .05, 45);
     assert.equal(u.uNextDome.value, first);
     assert.equal(target, eyes);
     assert.ok(renderer.xr.enabled && renderer.autoClear);
     if (still) {
       assert.equal(draws, before);
       assert.equal(u.uDrawn.value, 1);
-      sky.update("sunset", 0, 45);
+      sky.update(HOURS.sunset, 0, 45);
       assert.equal(draws, before + 1);
+      // Someone who pulls the sun along gets small pictures, and a fine one once it rests.
+      const sizes = [], { render } = renderer;
+      renderer.render = function () { sizes.push(target.width); render.call(this); };
+      for (let up = 14; up > 4; up -= 2) sky.update(hourOf({ up, toward: 220 }), 0, 45);
+      await new Promise((r) => setTimeout(r, 500));
+      renderer.render = render;
+      assert.deepEqual(sizes, [512, 512, 512, 512, 512, 1024]);
     } else {
-      for (let i = 0; i < 40; i++) sky.update("noon", .05, 45);
+      for (let i = 0; i < 40; i++) sky.update(HOURS.noon, .05, 45);
       assert.notEqual(u.uDome.value, first);
       // Held still, no cloud drifts on, but new weather and another time of day still come.
       const hold = (hour, air, n) => { for (let i = 0; i < n; i++) sky.update(hour, .05, 45, air, 0); }, usual = { clouds: null, glow: 0, wind: null }, gray = { ...usual, clouds: 1 };
       const now = u.uDome.value, drawn = draws;
-      hold("noon", usual, 2000);
+      hold(HOURS.noon, usual, 2000);
       assert.equal(u.uDome.value, now);
       assert.equal(draws, drawn);
-      hold("noon", gray, 400);
+      hold(HOURS.noon, gray, 400);
       assert.ok(draws > drawn);
       const done = draws;
-      hold("noon", gray, 100);
+      hold(HOURS.noon, gray, 100);
       assert.equal(draws, done);
-      hold("sunset", gray, 100);
+      hold(HOURS.sunset, gray, 100);
       assert.ok(draws > done);
     }
     sky.dispose();
   }
+  // Someone pulls the sun along. The sky stays while it moves on a little, and fades only when it jumps.
+  const u = skyUniforms();
+  let sky;
+  await new Promise((wake) => { sky = heaven(renderer, u, false, wake); });
+  const hold = (sun, seconds) => { const light = hourOf(sun); let least = 1; for (let i = 0; i < seconds * 20; i++) { sky.update(light, .05, 45); least = Math.min(least, u.uDrawn.value); } return least; };
+  hold({ up: 14, toward: 180 }, 60);
+  const fine = u.uDome.value;
+  assert.equal(hold({ up: 14, toward: 181 }, 1), 1);
+  assert.equal(u.uDome.value, fine);
+  draws = 0;
+  for (let i = 1; i <= 40; i++) assert.equal(hold({ up: 14, toward: 181 + i * 3 }, .05), 1);
+  // A quick picture about every 0.12 seconds, and no pieces of a fine one between them.
+  assert.ok(draws > 10 && draws <= 17, `${draws} pictures in 2 seconds`);
+  assert.ok(hold({ up: -12, toward: 330 }, 1) < 0.2);
+  // From one hour of the night to another, nothing is drawn.
+  hold({ up: -12, toward: 330 }, 60);
+  const dark = u.uDome.value;
+  draws = 0;
+  assert.equal(hold({ up: -20, toward: 350 }, 1), 1);
+  assert.ok(u.uDome.value === dark && draws === 0);
+  sky.dispose();
 });
 
 test("the visible celestial pole is above the correct horizon in each hemisphere", () => {
@@ -95,4 +123,52 @@ test("the light reaches each time of day, and shadows never cross the whole city
   assert.equal(turns, 2);
   assert.equal(u.uNight.value, 0);
   assert.ok(u.uSun.value.distanceTo(day) < 1e-6);
+});
+
+test("the light of a moment goes from one named light to the next without a jump", () => {
+  const { night, noon } = HOURS, flat = ({ beam, glare, shade, ground, pale, dark, night: lamps }) => [...beam, ...glare, ...shade, ...ground, ...pale, dark, lamps];
+  for (const toward of [120, 240]) {
+    let last = hourOf({ up: -14, toward });
+    for (const key of ["sky", "mid", "horizon", "storm", "night"]) assert.deepEqual(last[key], night[key]);
+    for (let up = -13.99; up < 62; up += 0.01) {
+      const now = hourOf({ up, toward }), most = Math.max(...flat(now).map((v, i) => Math.abs(v - flat(last)[i])));
+      assert.ok(most < 0.01, `${most} at ${up.toFixed(2)} degrees`);
+      assert.ok(now.night <= last.night, `more lamps as the sun comes up to ${up.toFixed(2)} degrees`);
+      const [x, high, z] = now.sun;
+      assert.ok(Math.abs(Math.hypot(x, high, z) - 1) < 0.12 && high / Math.hypot(x, high, z) > 0.35, `long shadows at ${up.toFixed(2)} degrees`);
+      // Where the moon takes over, there is no shadow that could jump.
+      if (now.sun === night.sun !== (last.sun === night.sun)) assert.ok(now.dark < 0.001 && last.dark < 0.001 && Math.max(...now.beam, ...last.beam) < 0.001);
+      last = now;
+    }
+    for (const key of ["sky", "mid", "horizon", "storm", "night"]) assert.deepEqual(last[key], noon[key]);
+  }
+  // In the east in the morning, in the south at noon. South is +Z.
+  assert.ok(hourOf({ up: 5, toward: 90 }).disc[0] > 0.99 && hourOf({ up: 5, toward: 180 }).disc[2] > 0.99);
+});
+
+test("shadows go along with a sun that someone pulls, and fade when it jumps", () => {
+  const { uniforms: u, set, settle } = buildLight();
+  let turns = 0;
+  const run = (steps, step) => { let least = Infinity; for (let i = 0; i < steps; i++) { settle(step, 0, () => turns++); least = Math.min(least, u.uDark.value); } return least; };
+  set({ up: 14, toward: 180 });
+  run(100, 0.1);
+  assert.equal(turns, 1);
+  let dark = u.uDark.value;
+  assert.ok(dark > 0.3);
+  // 40 pictures, and in each of them the sun is a little farther on.
+  for (let i = 1; i <= 40; i++) { set({ up: 14, toward: 180 + i }); assert.ok(run(1, 0.05) > dark * 0.95); }
+  assert.ok(turns >= 4 && turns <= 7, `${turns} times all shadows in 40 pictures`);
+  run(100, 0.1);
+  const [x, high, z] = hourOf({ up: 14, toward: 220 }).sun;
+  assert.ok(u.uSun.value.angleTo(new Vector3(x, high, z)) < 1e-6);
+  // Back to the morning at once.
+  turns = 0; dark = run(1, 0.1);
+  set({ up: 14, toward: 140 });
+  assert.ok(run(20, 0.1) < 1e-9);
+  assert.equal(turns, 1);
+  assert.ok(Math.abs(u.uDark.value - dark) < 0.02);
+  // The moon stands still, so its shadows are drawn once a night.
+  turns = 0;
+  for (let up = -6; up > -40; up--) { set({ up, toward: 300 + up }); run(30, 0.1); }
+  assert.equal(turns, 1);
 });
