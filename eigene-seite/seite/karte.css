@@ -298,7 +298,7 @@ dd{margin:0}
 #shut{position:sticky;float:right;top:8px;margin:-8px -10px 0 0;background:var(--cream);color:var(--ink);font-size:26px;padding:0}
 /* It stands above the weather, which stands above the credit and, on a phone, the menu. `--side` is how wide the sheet beside the map is. */
 #toast{position:fixed;left:calc(50% + var(--side,0px)/2);bottom:calc(184px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9;padding:10px 16px;border-radius:22px;background:#2a1310e6;transition:opacity .25s;width:max-content;max-width:min(420px,calc(100% - var(--side,0px) - 20px))}
-#toast:empty{opacity:0}
+#toast:empty{opacity:0;pointer-events:none}
 
 
 /* Where the sheet fills the place it gets. */
@@ -345,8 +345,8 @@ dd{margin:0}
   /* Two by two, so that they end below the search. */
   #tools.open #looks{grid-row:1/5;grid-column:1;grid-template-columns:auto auto;align-content:end}
 }
-/* On a small phone held sideways, the lights and the weather would share one corner. While the lights are open, it is theirs. */
-@media (orientation:landscape) and (max-height:520px) and (min-width:560px) and (max-width:700px){#tools.open~#weather{visibility:hidden}}
+/* On a small phone held sideways, the lights share their corner with the weather and the hint. While the lights are open, it is theirs. */
+@media (orientation:landscape) and (max-height:520px) and (min-width:560px) and (max-width:700px){#tools.open~:is(#weather,#hint){visibility:hidden}}
 /* A small phone held upright: the buttons still end above the edge. */
 @media (orientation:portrait) and (max-height:620px){#tools{gap:5px}#tools button{height:44px!important}#tools svg{width:20px;height:20px}#looks{gap:5px}}
 /* Where six colors or the columns of a table have no room beside each other. */
