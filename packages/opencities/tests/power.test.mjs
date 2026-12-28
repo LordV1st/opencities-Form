@@ -112,6 +112,15 @@ test("while people look at the lines, a dot stands over each pylon and a tap on 
   const quiet = stand(true).power; quiet.show(true); quiet.step(0, camera.position); look(0, 27, -260, 200); assert.equal(quiet.under(400, 400, camera, 800, 800, 4)?.id, "n2", "without motion the lines are there at once");
 });
 
+test("whoever comes closer ends up in front of a pylon, and not among its bars", () => {
+  const { power } = stand();
+  look(0, 25, -200, 150); power.step(0.1, camera.position); assert.equal(power.middle(camera.position), null, "nothing is chosen");
+  const { head } = power.choose("n2"), middle = power.middle(camera.position), { spot } = power.under(400, 400, camera, 800, 800, 4), off = (p) => Math.hypot(p.x, p.z + 200);
+  assert.deepEqual([head.tall, head.wide], [5, 6]); assert.ok(Math.abs(head.high - 22.5) < 0.5, "between its lowest arm and its tip");
+  assert.ok(off(middle) > 0.2 && off(middle) < 1 && middle.distanceTo(camera.position) < 150); assert.ok(Math.abs(spot.y - 25) < 0.5, "as high as the tap");
+  power.dispose();
+});
+
 test("a tap on a wire says how far the wire is there, and a card names real pylons", () => {
   // Written the other way around, the span ends at the extra arms.
   const { power } = stand(true, (f) => { f.spans[2] = [4, 3, 1, 4, 0, [[1, 0]]]; return f; });

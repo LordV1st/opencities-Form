@@ -41,9 +41,11 @@ export const barFragment = /* glsl */ `
     // Steel bars are bent to a right angle, so one half is lit in another way than the other.
     vec3 toEye = normalize(vToEye), n = vForm.w > 0.5 ? roundAt(toEye, vAcross, vForm.x) : normalize(toEye + vAcross * sign(vForm.x));
     vec3 c = lit(vForm.w > 0.5 ? ribbed(vForm.z, vDist) : vec3(0.60, 0.63, 0.61), n);
-    c = mix(c, uPaints[int(vKind.x + 0.5)] * (0.62 + 0.38 * dot(n, toEye)), uAsked * 0.55 * smoothstep(60.0, 260.0, vDist) * (1.0 - vForm.w));
-    c = mix(c, vec3(1.0, 0.76, 0.16) * (0.6 + 0.4 * dot(n, toEye)), vKind.y * 0.75);
-    gl_FragColor = vec4(hazed(c, vDist), max(vKind.y * 0.8, sqrt(vForm.y)));
+    // Whoever comes close wants to see the steel itself.
+    float marked = smoothstep(60.0, 260.0, vDist), gold = vKind.y * marked;
+    c = mix(c, uPaints[int(vKind.x + 0.5)] * (0.62 + 0.38 * dot(n, toEye)), uAsked * 0.55 * marked * (1.0 - vForm.w));
+    c = mix(c, vec3(1.0, 0.76, 0.16) * (0.6 + 0.4 * dot(n, toEye)), gold * 0.75);
+    gl_FragColor = vec4(hazed(c, vDist), max(gold * 0.8, sqrt(vForm.y)));
   }`;
 
 /** The shadow of a pylon, laid on the ground as if it were flat around it. */
@@ -95,7 +97,7 @@ export const wireFragment = /* glsl */ `
     vec3 toEye = normalize(vToEye), n = roundAt(toEye, vAcross, vForm.x);
     // Against the sky a wire looks dark, and from above it shines a little.
     vec3 c = vForm.w > 0.5 ? ribbed(vForm.z, vDist) : mix(vec3(0.24, 0.26, 0.27), vec3(0.62, 0.64, 0.65), smoothstep(-0.05, 0.35, toEye.y));
-    c = mix(lit(c, n), uPaints[int(vPaint + 0.5)], uAsked * 0.8 * (1.0 - vForm.w));
+    c = mix(lit(c, n), uPaints[int(vPaint + 0.5)], uAsked * 0.8 * smoothstep(60.0, 260.0, vDist) * (1.0 - vForm.w));
     // Thinner than a pixel, a wire would soon be gone, so it stays a little stronger than it should.
     float see = max(sqrt(vForm.y), mix(mix(0.42, 0.10, smoothstep(500.0, 3500.0, vDist)), 0.8, uAsked * (1.0 - smoothstep(700.0, 2500.0, vDist))));
     gl_FragColor = vec4(hazed(c, vDist), see);

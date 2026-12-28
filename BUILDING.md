@@ -696,11 +696,11 @@ People usually stay about 90 meters above the houses. A page that has small thin
 - **What the view looks at has to come down as well.** From far away it looks 40 meters above the ground. Up close that is the sky.
 - **On the way out, small things vanish behind trees.** So the camera climbs and turns a little, toward the closest side from which nothing hides them. It goes back the same way. Trees count as wide as they are drawn, with some room to spare.
 - **A page's own views stay higher over the houses,** as they were before. `settled` on the running city gives such a view for any pose, and `setCamera` takes every pose as it is, so a link that someone shared brings people exactly to where they were.
-- **A thin tower is easy to miss.** Someone who points just beside a wind turbine, with nothing but sky or far fields there, still means the turbine. They end up in front of its house or its tower, and not inside.
-- **What someone chose is where the zoom button leads,** as long as it is in sight: the post of a charging station, the house of a wind turbine, or the modules closest to the spot of a solar plant.
+- **A thin tower is easy to miss.** Someone who points just beside a wind turbine or a pylon, with nothing but sky or far fields there, still means that. They end up in front of its house, its tower or its bars, and not inside.
+- **What someone chose is where the zoom button leads,** as long as it is in sight: the post of a charging station, the house of a wind turbine, the arms of a pylon, or the modules closest to the spot of a solar plant.
 - **Up close a chosen thing has its own colors.** The gold that marks it fades on the way there, because people come closer to see what it really looks like.
 - **A page's own close view first goes through `clear`** on the running city. It gives the same pose from the closest side without a house, a tree or a hill in between.
-- `node eigene-seite/pruefen.mjs naeher` looks at every charging station of Oelde on the way out and says where one is hidden. `pruefen.mjs nah wind` and `nah solar` press „Heranzoomen“ for every wind turbine and solar plant and say where something is in the way.
+- `node eigene-seite/pruefen.mjs naeher` looks at every charging station of Oelde on the way out and says where one is hidden. `pruefen.mjs nah wind`, `nah solar` and `nah strom` press „Heranzoomen“ for every wind turbine, solar plant and pylon and say where something is in the way.
 
 ## Time of day
 

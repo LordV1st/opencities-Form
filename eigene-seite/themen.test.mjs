@@ -47,6 +47,14 @@ test("the next one is the nearest that nobody has seen yet", () => {
   assert.deepEqual([1, 2, 3].map(() => next(list, from).id), [2, 1, 2]);
 });
 
+test("a pylon is seen from close by with the sun behind and its arms in sight, whatever way its wires go", () => {
+  const { visit } = THEMES.find((t) => t.id === "strom");
+  for (const turn of [0, 47, 90, 200, 299.1]) for (const head of [{ high: 24, tall: 5, wide: 6.2 }, { high: 40, tall: 32, wide: 14.7 }]) {
+    const { pose } = visit({ power: () => ({ all: [{ id: "n1", at: [51.8, 8.1], turn, head }] }), knoll: () => 0 }, "n1");
+    assert.ok(Math.cos((pose.facing * Math.PI) / 180) > 0.55, `${turn}: ${pose.facing}`); assert.ok(pose.distance > head.wide * 1.5 && pose.distance <= 90, "close enough to look for a free side");
+  }
+});
+
 test("whoever turns on what is only planned sees its color explained", () => {
   for (const [id, layer] of [["solar", "solar"], ["wind", "turbines"]]) {
     const theme = THEMES.find((t) => t.id === id), panel = (planned, all) => theme.panel({ [layer]: () => ({ all, planned }) }, { refresh() {}, next() {} }), built = { kw: 900, since: "2020-05-01" }, plans = [{ kw: 50, planned: true }, { kw: 60, planned: "2027-05-01" }];

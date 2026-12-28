@@ -1288,16 +1288,17 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   const probe = closest ? probeOf() : null;
   /** The closest spot that people see at a pixel of the view, or null for the sky. */
   const seenAt = (px: number, py: number) => { let seen = null as THREE.Vector3 | null; inYear(() => { seen = probe!.at(renderer, city.scene, camera, px, py, width, height); }); return seen; };
-  /** The middle of what someone chose: the post of a charging station, the house of a wind turbine or some modules of a solar plant. */
-  const chosenSpot = () => (charging?.chosen ? charging.middle(charging.chosen, look) : turbines?.middle(camera.position) ?? solar?.middle ?? null);
+  /** The middle of what someone chose: the post of a charging station, the house of a wind turbine, the arms of a pylon or some modules of a solar plant. */
+  const chosenSpot = () => (charging?.chosen ? charging.middle(charging.chosen, look) : turbines?.middle(camera.position) ?? power?.middle(camera.position) ?? solar?.middle ?? null);
   /** What the dot at a spot on the screen stands for. It lies over everything else, so people mean that and not what is behind it. */
   const dotAt = (px: number, py: number) => olden?.year ? null : [overlay?.under(px, py, camera, width, height), charging?.under(px, py, camera, width, height, 0), turbines?.under(px, py, camera, width, height, 0), power?.under(px, py, camera, width, height, 0), solar?.under(rayAt((px / width) * 2 - 1, 1 - (py / height) * 2), 0, camera, [px, py, width, height])].find((what) => what?.dot)?.dot ?? null;
-  /** What people mean at a spot on the screen. A tower and its blades are so thin that a finger easily ends up beside them, and what is there may be kilometers farther away. */
+  /** What people mean at a spot on the screen. A turbine or a pylon is so thin that a finger easily ends up beside them, and what is there may be kilometers farther away. */
   const meantAt = (px: number, py: number) => {
     const dot = dotAt(px, py);
     if (dot) return dot;
-    const seen = seenAt(px, py), tower = olden?.year ? null : turbines?.under(px, py, camera, width, height, 12)?.spot;
-    return tower && (!seen || camera.position.distanceTo(seen) > camera.position.distanceTo(tower) * 1.5) ? tower : seen;
+    const off = (spot?: THREE.Vector3 | null) => (spot ? camera.position.distanceTo(spot) : Infinity), seen = seenAt(px, py);
+    const [tall] = olden?.year ? [] : [turbines, power].map((layer) => layer?.under(px, py, camera, width, height, 12)?.spot).sort((a, b) => off(a) - off(b));
+    return tall && off(seen) > off(tall) * 1.5 ? tall : seen;
   };
   /** The houses around a spot and all trees, as far as they are drawn. */
   const standing = ({ x, z }: THREE.Vector3): { walls: Solid[]; trees: Int16Array | null; streamed?: boolean } => (bare() ? { walls: [], trees: null } : { walls: wallsNear(x, z), trees: city.treesKnown(), streamed: streaming });
