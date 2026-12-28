@@ -878,7 +878,10 @@ if (what === "regen") {
   expect(/Wasser .* hoch[^]*erste Orientierung/.test(await words()), `A tap on the water opens ${JSON.stringify(await words())}`);
   await shot(`${device}-tipp`);
   await press("#back");
+  // On a phone the button lies at the end of the page, and the time and the glasses at its start.
+  await page.evaluate(() => { document.querySelector("#page").scrollTop = 9999; });
   await button("10. August 2015");
+  expect((await page.evaluate(() => document.querySelector("#page").scrollTop)) === 0, "The evening begins above what the page shows");
   await page.waitForFunction(() => /Innenstadt\s+[1-9]\d*\smm/.test(document.querySelector("#sheet").innerText), null, { timeout: 40_000 }).catch(async () => wrong.push(`The glasses stay empty: ${JSON.stringify(await words())}`));
   expect((await sky()).startsWith("10. August 2015"), `During the evening the button of the weather says ${await sky()}`);
   expect((await water()).level === 0, "During the evening there is water on the map");

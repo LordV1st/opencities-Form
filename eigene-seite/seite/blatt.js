@@ -113,8 +113,8 @@ export const sheet = {
   },
   /** Takes a page out, wherever it is. */
   remove(id) { if (!stack.some((p) => p.id === id)) return; stack = stack.filter((p) => p.id !== id); if (wide.matches && !stack.length) stack = [home]; if (!stack.length) out = false; draw(); },
-  /** Fills the page anew if it is open, and a page that shows the same things. */
-  fresh(id) { const page = stack.at(-1); if (page && (page.id === id || page.shows?.includes(id))) { keep(); draw(); } },
+  /** Fills the page anew if it is open, and a page that shows the same things. `top` brings its first line back, for a page that says something else now. */
+  fresh(id, { top = false } = {}) { const page = stack.at(-1); if (page && (page.id === id || page.shows?.includes(id))) { keep(); if (top) page.scroll = 0; draw(); } },
 };
 
 $("back").onclick = () => sheet.back();

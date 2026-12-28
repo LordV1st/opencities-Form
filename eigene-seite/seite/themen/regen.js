@@ -42,10 +42,10 @@ export function eveningAt(step) {
 
 let level = 1, /** How far the evening is, or null when it isn't on. */ step = null, /** What moves it on, or 0 while it stands still. */ timer = 0, page = null, asked = 0, failed = false;
 /** Brings the water of the slider to the map. During the evening the ground stays dry. The files may have to load again, and without them the slider goes back to dry ground, or it would promise water that isn't there. */
-const soak = async (city) => {
+const soak = async (city, how) => {
   const mine = ++asked;
   failed = false;
-  page?.refresh();
+  page?.refresh(how);
   try { await city.flood({ level: step === null ? level : 0 }); } catch (error) { console.error(error); if (mine === asked) { level = 0; failed = true; page.refresh(); } }
 };
 /** What the sheet shows about the evening. */
@@ -59,9 +59,9 @@ const tick = (city) => {
   step++; paint(city);
   if (step >= LAST) hold();
 };
-const play = (city, from) => { halt(); step = from; timer = setInterval(tick, LASTS / LAST, city); void soak(city); paint(city); };
+const play = (city, from) => { halt(); step = from; timer = setInterval(tick, LASTS / LAST, city); void soak(city, { top: true }); paint(city); };
 /** Gives the light and the weather back, and the water of the slider. */
-const stop = (city) => { halt(); step = null; page.sky(null); void soak(city); };
+const stop = (city) => { halt(); step = null; page.sky(null); void soak(city, { top: true }); };
 
 const evening = (city) => {
   const over = step >= LAST, { town, north } = eveningAt(step);
