@@ -97,6 +97,15 @@ const apart = (a, b) => ((((a - b) % 360) + 540) % 360) - 180;
 const walker = () => page.evaluate(() => { const w = window.oelde.walker(); return { x: w.at.x, z: w.at.z, facing: (w.facing() * 180) / Math.PI }; });
 /** Where on the screen the spot is that the view aims at, a little below the middle of the map. */
 const aimed = () => page.evaluate(() => { const { left, top, width, height } = document.querySelector("canvas").getBoundingClientRect(); return [left + width / 2, top + height * 0.6]; });
+/** Opens the page and waits until everything on it drives. Without a graphics card that takes minutes, and in a small window much less. */
+const driving = async () => {
+  const size = page.viewportSize();
+  await page.setViewportSize({ width: 320, height: 240 });
+  await page.goto(home);
+  await page.waitForFunction(() => window.oelde?.trains() && window.oelde.buses(), null, { timeout: 240_000 });
+  await page.setViewportSize(size);
+  await wait(1500);
+};
 /** Takes everything off the map that lies over it, for a picture of the map alone. */
 const bare = () => page.evaluate(() => { for (const id of ["menu", "over", "tools", "hint", "sheet"]) document.getElementById(id).hidden = true; });
 /** Says what went wrong, of what counts, and ends. */
@@ -1123,13 +1132,12 @@ if (what === "mitfahren") {
     await until((f) => !document.querySelector("#ride").hidden && new RegExp(f).test(document.querySelector("#ride").textContent), `Nobody gets into ${fits}`, fits);
     expect(device === "computer" || !(await words()), `On a phone the sheet lies over the ride in ${fits}`);
   };
-  await page.goto(home);
-  await page.waitForFunction(() => window.oelde?.trains() && window.oelde.buses(), null, { timeout: 240_000 });
+  await driving();
   expect(!asked.length, "The rides load before anybody asks for them");
   await theme("Mitfahren");
   await wait(3500);
   const list = await words();
-  expect(/Zug ab Bahnhof Oelde[^]*Abfahrt \d+:\d\d Uhr[^]*Bus ab Bahnhof Oelde[^]*Abfahrt \d+:\d\d Uhr[^]*Auto auf der A2[^]*Hannover[^]*Dortmund[^]*Echtzeit gibt es hier nicht/.test(list) && !/undefined|null|NaN|HC-/.test(list), `The list says ${list}`);
+  expect(/Zug ab Bahnhof Oelde[^]*Abfahrt \d\d:\d\d Uhr[^]*Bus ab Bahnhof Oelde[^]*Abfahrt \d\d:\d\d Uhr[^]*Auto auf der A2[^]*Hannover[^]*Dortmund[^]*Echtzeit gibt es hier nicht/.test(list) && !/undefined|null|NaN|HC-/.test(list), `The list says ${list}`);
   await shot(`${device}-liste`);
   await into("^RE 6");
   await wait(1500);
@@ -1164,14 +1172,15 @@ if (what === "mitfahren") {
   await until(() => document.querySelector("#ride").hidden && /endet die Fahrt|Rand der Karte/.test(document.querySelector("#toast").textContent), "Nobody hears that the ride is over");
   // A bus that is on its way has a button on its card. Whoever held the map still wants to see things move then.
   await press("#t-mehr");
-  await page.evaluate(() => [...document.querySelectorAll("#page button")].find((b) => b.textContent.startsWith("Bewegung anhalten")).click());
+  await press("#hold");
   await page.evaluate(async () => { const { oelde } = window; for (let t = 7 * 3600; !oelde.buses().buses.length && t < 20 * 3600; t += 300) { oelde.buses(t); await new Promise((done) => setTimeout(done, 150)); } oelde.buses().open({ bus: oelde.buses().buses[0].key }); });
   await page.waitForSelector("#city [role=dialog] button", { timeout: 30_000 }).catch(() => {});
   await wait(1500);
   await shot(`${device}-buskarte`);
   await page.evaluate(() => [...document.querySelectorAll("#city [role=dialog] button")].find((b) => b.textContent === "Mitfahren")?.click());
   if (await until(() => /Unterwegs/.test(document.querySelector("#ride:not([hidden])")?.textContent), "The card of a bus takes nobody along")) await shot(`${device}-bus`);
-  expect(await page.evaluate(() => { document.querySelector("#t-mehr").click(); return [...document.querySelectorAll("#page button")].some((b) => b.textContent.startsWith("Bewegung anhalten")); }), "Everything stands still during a ride");
+  await press("#t-mehr");
+  expect((await page.getAttribute("#hold", "aria-pressed")) === "false", "Everything stands still during a ride");
   await page.evaluate(() => document.querySelector("#chips [aria-label='Mitfahren ausschalten']").click());
   await until(() => document.querySelector("#ride").hidden, "The ride goes on without its theme");
   await finish();
@@ -1184,8 +1193,7 @@ if (what === "tv") {
   const stop = (name) => until((n) => document.querySelector("#tv.tells #tells")?.innerText.includes(n), `The stop ${name} doesn't come`, name);
   const asked = [];
   page.on("request", (r) => { if (/\/tv-[^/]*\.js$/.test(r.url())) asked.push(r.url()); });
-  await page.goto(home);
-  await page.waitForFunction(() => window.oelde?.trains() && window.oelde.buses(), null, { timeout: 240_000 });
+  await driving();
   expect(!asked.length, "The TV mode loads before anybody asks for it");
   const light = await sky();
   await press("#t-mehr");

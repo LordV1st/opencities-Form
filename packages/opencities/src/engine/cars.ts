@@ -14,8 +14,8 @@ import { TRUCKS } from "./truck-shapes.ts";
 export type CarBlock = { x: number; y: number; z: number; sin: number; cos: number; /** Half its width and length, and its height. */ wide: number; long: number; tall: number };
 type Host = { streets: Road[]; /** The motorways further out, which are seen from far away. */ further: Road[]; decks: number[][]; /** Those of them whose traffic all goes the way the line runs, where the map says that. */ oneWay?: ReadonlySet<readonly number[]>; ground: Ground; left: boolean; scene: THREE.Scene; uniforms: Record<string, THREE.IUniform>; /** How large one meter is on the screen from one meter away. */ scale: THREE.IUniform<number>; defines: Record<string, unknown>; small: boolean; /** Lays public traffic counts on the routes, in places that have them. */ flows?: (routes: Route[]) => Flows };
 
-/** How far before the spot of `motorways` someone gets into a car, how long a motorway has to be for that, and how close it passes, all in meters. */
-const BEFORE = 3000, LONG = 5000, PASSES = 3000;
+/** How far before a spot on a motorway someone gets into a car, and how long the motorway has to be for that, both in meters. */
+const BEFORE = 3000, LONG = 5000;
 const KINDS = ["small", "compact", "estate", "sedan", "suv", "family", "van", "lorry", "tractor", "trailer"] as const, MODELS: Model[] = [...KINDS.slice(0, 7).map((k) => CARS[k as keyof typeof CARS]), TRUCKS.lorry, TRUCKS.tractor, TRUCKS.trailer], TRACTOR = 8, TRAILER = 9;
 /** How often each kind is seen: in town, and on a motorway. */
 const SHARES = { town: [15, 26, 15, 9, 17, 8, 7, 2.4, 0.6], fast: [6, 20, 18, 14, 15, 5, 7, 4, 11] };
@@ -146,8 +146,8 @@ export function trafficOf({ streets, further, decks, oneWay, ground, left, scene
   const passes = (r: Route, x: number, z: number) => { let best = { at: 0, far: Infinity }; for (let s = 0; s <= r.total; s += 50) { on(r, s, 0, t); const far = Math.hypot(t.x - x, -t.y - z); if (far < best.far) best = { at: s, far }; } return best; };
   return {
     routes, cars, solid, drive,
-    /** The motorways that pass a spot, each with the way its cars go there, as a compass direction in degrees. */
-    motorways: (x: number, z: number) => routes.flatMap((r, route) => { if (!fast(r) || !r.way || r.total < LONG) return []; const { at, far } = passes(r, x, z); if (far > PASSES) return []; on(r, at, 0, t); return [{ route, heading: ((Math.atan2(t.dx * r.way, t.dy * r.way) * 180) / Math.PI + 360) % 360 }]; }),
+    /** The motorways that pass a spot at most so many meters away, each with the way its cars go there, as a compass direction in degrees. */
+    motorways: (x: number, z: number, reach: number) => routes.flatMap((r, route) => { if (!fast(r) || !r.way || r.total < LONG) return []; const { at, far } = passes(r, x, z); if (far > reach) return []; on(r, at, 0, t); return [{ route, heading: ((Math.atan2(t.dx * r.way, t.dy * r.way) * 180) / Math.PI + 360) % 360 }]; }),
     /** Lets someone get into a car on a motorway, some kilometers before it passes a spot. */
     board(route: number, x: number, z: number): Boarded | null {
       const r = routes[route];
@@ -158,14 +158,14 @@ export function trafficOf({ streets, further, decks, oneWay, ground, left, scene
       taken = mine;
       // At night there may be none around. Then one of those that wait for the day sets out.
       if (!out.length) { mine.at = from; for (let k = 0; k < 40 && !free(mine); k++) mine.at += way * 30; mine.seen = true; mine.show = 1; if (flows) { seen = cars.filter((c) => c.seen); lanes = lanesOf(seen); } }
-      const { axles: [fore, aft], long } = MODELS[looks[i].kind], p: Spot = { ...a }, q: Spot = { ...a };
+      const { axles: [fore, aft], long } = MODELS[looks[i].kind];
       return {
         seat(ahead = 0) {
           const s = mine.at + way * mine.now * ahead, side = besideOf(mine, i, 1);
           if (taken !== mine || (way > 0 ? r.total - s : s) < 14) return null;
-          on(r, s + way * fore, side, p); on(r, s - way * aft, side, q);
-          const ph = high(p), qh = high(q), k = fore / (fore + aft);
-          return { x: p.x + (q.x - p.x) * k, y: ph + (qh - ph) * k, z: -(p.y + (q.y - p.y) * k), heading: Math.atan2(p.x - q.x, p.y - q.y), slope: Math.atan2(ph - qh, fore + aft), front: long / 2, eyes: 1.25 };
+          on(r, s + way * fore, side, a); on(r, s - way * aft, side, b);
+          const [sin, cos] = lay(a.x, a.y, high(a), b.x, b.y, high(b), fore, fore + aft);
+          return { x: pose.x, y: pose.y, z: pose.z, heading: Math.atan2(sin, -cos), slope: -pose.pitch, front: long / 2, eyes: 1.25 };
         },
         leave() { if (taken === mine) taken = null; },
       };

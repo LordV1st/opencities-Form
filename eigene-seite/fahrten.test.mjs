@@ -13,7 +13,7 @@ const city = (own) => ({ rides: () => ({ ...none, ...own }), buses: () => ({ bus
 test("each train of the timetable has a line and a place that people can read", () => {
   const all = ridesOf(city({ trains: rails.trips.map(([route, name, start]) => ({ trip: `${route}:${start}`, name, at: start })) }));
   assert.equal(all.length, rails.trips.length);
-  for (const { name, short, line, kind } of all) { assert.match(name, /^(RE|RB) \d+ nach [A-ZÄÖÜ][^_]+$/); assert.ok(!/\S\(|\)\S/.test(name), name); assert.match(short, /^(RE|RB) \d+$/); assert.match(line, /^Abfahrt \d{1,2}:\d\d Uhr$/); assert.equal(kind, "train"); }
+  for (const { name, short, line, kind } of all) { assert.match(name, /^(RE|RB) \d+ nach [A-ZÄÖÜ][^_]+$/); assert.ok(!/\S\(|\)\S/.test(name), name); assert.match(short, /^(RE|RB) \d+$/); assert.match(line, /^Abfahrt \d\d:\d\d Uhr$/); assert.equal(kind, "train"); }
   assert.equal(new Set(all.map((r) => r.id)).size, all.length);
 });
 test("each bus says where it goes, and the one that comes back that it drives a round", () => {
@@ -22,8 +22,8 @@ test("each bus says where it goes, and the one that comes back that it drives a 
 });
 test("times are those of a clock, also after midnight", () => {
   const at = (s) => ridesOf(city({ buses: [{ trip: "0:0", line: "1", to: "Lette", at: s, color: "#fff" }] }))[0].line;
-  assert.equal(at(5 * 3600 + 24 * 60), "Abfahrt 5:24 Uhr");
-  assert.equal(at(24 * 3600 + 300), "Abfahrt 0:05 Uhr");
+  assert.equal(at(5 * 3600 + 24 * 60), "Abfahrt 05:24 Uhr");
+  assert.equal(at(24 * 3600 + 300), "Abfahrt 00:05 Uhr");
 });
 test("the list stays short, and a car knows the next large town of its direction", () => {
   const all = ridesOf(city({ buses: Array.from({ length: 11 }, (_, i) => ({ trip: `${i}:0`, line: String(i), to: "Lette", at: i, color: "#fff" })), cars: [{ route: 42, heading: 68 }, { route: 44, heading: 248 }] }));

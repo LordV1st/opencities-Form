@@ -116,18 +116,14 @@ export function tripsAt(file: BusFile, t: number) {
   file.routes.forEach((r, route) => { for (const start of r.starts) if (t >= start && t <= start + r.long) out.push({ route, start }); });
   return out;
 }
-export type Departure = { line: number; to: string; at: number };
+export type Departure = { trip: string; line: number; to: string; at: number };
 /** The next buses that people can get on at a stop. The day starts over at its end. */
 export function departuresAt(file: BusFile, stop: number, t: number, most: number): Departure[] {
   const all: Departure[] = [];
-  for (const r of file.routes) for (const [at, , , , due] of r.calls) if (at === stop && due >= 0) for (const start of r.starts) all.push({ line: r.line, to: r.to, at: start + due });
+  file.routes.forEach((r, route) => { for (const [at, , , , due] of r.calls) if (at === stop && due >= 0) for (const start of r.starts) all.push({ trip: `${route}:${start}`, line: r.line, to: r.to, at: start + due }); });
   return all.sort((a, b) => until(a.at, t) - until(b.at, t) || a.line - b.line).filter((d, i, l) => !l.slice(0, i).some((o) => o.line === d.line && o.to === d.to && o.at === d.at)).slice(0, most);
 }
 /** The next bus of each line that people can get on at one of these stops, what leaves first at the top: its trip, where it goes, and the minute that the timetable prints. */
-export function leavingAt(file: BusFile, stops: ReadonlySet<number>, t: number) {
-  const next = new Map<number, { trip: string; line: number; to: string; at: number }>();
-  file.routes.forEach((r, route) => { for (const [stop, , , , due] of r.calls) if (due >= 0 && stops.has(stop)) for (const start of r.starts) { const had = next.get(r.line), at = start + due; if (!had || until(at, t) < until(had.at, t)) next.set(r.line, { trip: `${route}:${start}`, line: r.line, to: r.to, at }); } });
-  return [...next.values()].sort((a, b) => until(a.at, t) - until(b.at, t));
-}
+export const leavingAt = (file: BusFile, stops: ReadonlySet<number>, t: number) => [...stops].flatMap((stop) => departuresAt(file, stop, t, Infinity)).sort((a, b) => until(a.at, t) - until(b.at, t)).filter((d, i, l) => l.findIndex((o) => o.line === d.line) === i);
 /** A time as the timetable prints it. */
 export const clockOf = (t: number) => { const m = Math.floor(until(t, 0) / 60); return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; };

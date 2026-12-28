@@ -13,8 +13,9 @@ export const viewOf = ({ at, far = 190 }) => ({ at, facing: 0, distance: far, ri
 /** Looks down on the same spot, from at least so many meters away and at most three times as many. A view that does so already stays as it is, which is null, as long as it isn't so close or so far that nobody sees much of a theme. */
 export const above = ({ at, distance, rise, angle }, least) => (rise < 0.8 || distance < least / 4 || distance > least * 4 ? { at, facing: facingOf({ angle }), distance: Math.min(least * 3, Math.max(least, distance)), rise: Math.max(DOWN, rise), lift: 5 } : null);
 
-/** The way from one view to another. `far` is how many meters lie between them, and `at` is the view after a share of the way, from 0 to 1. It sets out and lands softly, turns the short way round, and rises in between, so that people see where it goes. */
+/** The way from one view to another. `far` is how many meters lie between them, and `at` is the view after a share of the way, from 0 to 1. It sets out and lands softly, turns the short way round, and rises in between, so that people see where it goes. Something that drives is elsewhere by the time the view gets there, so `to` can also be a function that says each time where it is. */
 export function wayTo(from, to) {
+  if (typeof to === "function") return { far: wayTo(from, to()).far, at: (share) => wayTo(from, to()).at(share) };
   const wide = METERS * Math.cos((from.at[0] * Math.PI) / 180), swing = ((to.facing - from.facing + 540) % 360 + 360) % 360 - 180, close = Math.log(from.distance), end = Math.log(to.distance);
   const far = Math.hypot((to.at[0] - from.at[0]) * METERS, (to.at[1] - from.at[1]) * wide), up = Math.max(0, Math.log(Math.max(far * 0.5, 1)) - Math.max(close, end));
   return {

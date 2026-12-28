@@ -229,9 +229,9 @@ const showChips = () => {
     while ($("chips").childElementCount > 1 && $("chips").scrollWidth > $("over").clientWidth) $("chips").lastElementChild.remove();
   }, canvas());
 };
-/** Looks what fits once the map has come to rest, not while it moves. */
+/** Looks what fits once the map has come to rest, not while it moves, rides along or shows no buttons for it. */
 const judge = async () => {
-  if (!city || me || document.hidden) return;
+  if (!city || me || document.hidden || busy() || !$("ride").hidden) return;
   const { at, distance } = city.gaze().goal, now = [at[0].toFixed(3), at[1].toFixed(3), Math.round(Math.log2(distance) * 2), ready.size].join();
   if (now === judged) return;
   if (now !== rested) { rested = now; return; }
@@ -269,13 +269,13 @@ const raised = (pose) => {
 const glide = (asked, done, cut) => {
   letGo();
   // Whoever shares a view had the camera there by hand. A view of the page itself stays higher over the houses.
-  const drives = typeof asked === "function", pose = asked.free ? asked : city.settled(drives ? asked() : asked);
-  const turn = ++flight, { cam, lift } = city.gaze(), from = { ...cam, facing: facingOf(cam), lift }, way = wayTo(from, pose), long = calm ? 0 : Math.min(3200, 900 + way.far * 0.6), start = performance.now();
-  bound = { turn, pose };
+  const pose = typeof asked === "function" ? () => city.settled(asked()) : asked.free ? asked : city.settled(asked);
+  const turn = ++flight, { cam, lift } = city.gaze(), way = wayTo({ ...cam, facing: facingOf(cam), lift }, pose), long = calm ? 0 : Math.min(3200, 900 + way.far * 0.6), start = performance.now();
+  bound = { turn, get pose() { return way.at(1); } };
   const step = (now) => {
     if (turn !== flight || me) return cut?.();
     const t = long ? Math.min(1, Math.max(0, (now - start) / long)) : 1;
-    city.setCamera((drives ? wayTo(from, city.settled(asked())) : way).at(t));
+    city.setCamera(way.at(t));
     if (t < 1) requestAnimationFrame(step); else done?.();
   };
   requestAnimationFrame(step);

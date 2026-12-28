@@ -161,7 +161,7 @@ body:has(#toast:not(:empty)) #hint{opacity:0}
 .watches{grid-template:"view" minmax(0,1fr) "credit" auto/minmax(0,1fr)!important}
 .watches #credit .more{display:none}
 .watches #credit .less{display:inline}
-.watches :is(#head,#menu,#over,#tools,#sheet,#skip,#weather,#hint,#ride){display:none!important}
+.watches :is(#head,#menu,#over,#tools,#sheet,#skip,#weather,#hint){display:none!important}
 #tv{grid-area:view;position:relative;z-index:4;overflow:hidden;touch-action:none;cursor:none}
 #tv.awake{cursor:auto}
 #brand{position:absolute;left:calc(3vmin + env(safe-area-inset-left));top:calc(3vmin + env(safe-area-inset-top));margin:0;padding:.45em .8em;border-radius:12px;background:var(--brick);font-size:clamp(13px,1.9vmin,30px);line-height:1.25;box-shadow:var(--shade)}

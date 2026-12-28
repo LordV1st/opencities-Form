@@ -266,7 +266,7 @@ export async function buildRails(data: Rails, ground: Ground, skin: Skin, rest: 
     for (const m of Object.values(close)) m.clear();
     // Only the cars that are out right now are handed to the graphics card. Most of a day's trains aren't.
     for (const r of running) {
-      const t = (((clock - r.start) % r.round) + r.round) % r.round, away = t > r.time.total, front = away ? 0 : r.time.at(t), doors = away ? 0 : r.time.doors(t);
+      const t = until(clock, r.start, r.round), away = t > r.time.total, front = away ? 0 : r.time.at(t), doors = away ? 0 : r.time.doors(t);
       r.cars.forEach((car, i) => {
         const s = front - car.behind, reach = car.long * 0.34;
         if (away || s - car.long / 2 < -0.7 || s + car.long / 2 > r.way.long + 0.7 || r.way.hidden.some(([a, b]) => s - car.long / 2 > a + 4 && s + car.long / 2 < b - 4)) return;
@@ -315,8 +315,7 @@ export async function buildRails(data: Rails, ground: Ground, skin: Skin, rest: 
       return ways.flatMap((way, route) => {
         const { stop, far } = stopNear(way, x, z);
         if (far > reach) return [];
-        const [first] = data.trips.flatMap(([r, name, start]) => { const its = r === route && running.find((q) => q.way === way && q.start === start); return its ? [{ trip: `${route}:${start}`, name, at: start + its.time.leaves[stop] }] : []; }).sort(soonest);
-        return first ? [first] : [];
+        return data.trips.flatMap(([r, name, start]) => { const its = r === route && running.find((q) => q.way === way && q.start === start); return its ? [{ trip: `${route}:${start}`, name, at: start + its.time.leaves[stop] }] : []; }).sort(soonest).slice(0, 1);
       }).sort(soonest);
     },
     /** Lets someone get into the train of a trip at its stop closest to a spot. For that, all trains go to that moment of the timetable, and `leave` brings them back to the real one. */
@@ -328,7 +327,7 @@ export async function buildRails(data: Rails, ground: Ground, skin: Skin, rest: 
       const [{ long }] = r.cars, { long: end } = r.way, a = new THREE.Vector3(), b = new THREE.Vector3();
       return {
         seat(ahead = 0) {
-          const front = r.time.at((((clock + ahead - start) % r.round) + r.round) % r.round);
+          const front = r.time.at(until(clock + ahead, start, r.round));
           if (front < long || front > end) return null;
           spot(r.way, front - long * 0.16, a); spot(r.way, front - long * 0.84, b);
           return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2, heading: Math.atan2(a.x - b.x, b.z - a.z), slope: Math.atan2(a.y - b.y, Math.hypot(a.x - b.x, a.z - b.z)), front: long / 2, eyes: 2.75 };

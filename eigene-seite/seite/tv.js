@@ -1,10 +1,11 @@
 // The TV mode: the map flies through Oelde by itself, stops where there is something to see and switches themes on. It is made
 // for a screen in the town hall or at a fair, and for whoever would rather watch. The page loads it when someone asks for it.
 // What it shows, and in which order, is in programm.js.
-import { $, badge, focusOn, icon, make, refill, upright } from "./bau.js";
+import { $, badge, focusOn, make, refill, upright } from "./bau.js";
+import { buttons } from "./blatt.js";
 import { facingOf, wayTo } from "./blick.js";
 import { board, ridesOf } from "./fahrten.js";
-import { momentOf, PAUSE } from "./licht.js";
+import { momentOf } from "./licht.js";
 import { DAY, flightOf, lightOf, PROGRAM, pullsOf, viewsOf } from "./programm.js";
 
 /** How long the buttons stay after the last touch, key or move of the mouse, in milliseconds. */
@@ -15,8 +16,8 @@ const PATIENT = 8000;
 const FRESH = 6 * 3_600_000;
 
 /** What the page gave when the mode was opened, or null while it is off. */
-let page = null, /** The place in the program. */ at = 0, stop = PROGRAM[0], /** Where the view came from, the way that it is on, and how many milliseconds that takes. */ from = null, way = null, long = 0, /** How much of it is over. */ spent = 0, /** Whether the view is still on its way to the stop. */ flies = false;
-let /** Whether what the stop shows is on the map. */ laid = true, /** The steps of the theme's slider that the stop goes through, the one that is on, and the one that it stood at before. */ pulls = [], pulled = 0, before = 0, /** The time of the light, and when it came. */ light = -1, lit = 0, /** What the view rides along with at this stop: how it is called, and the map's side of it. */ trip = null;
+let page = null, /** The place in the program. */ at = 0, stop = PROGRAM[0], /** The way that the view is on, and how many milliseconds it takes. */ way = null, long = 0, /** How much of it is over. */ spent = 0, /** Whether the view is still on its way to the stop. */ flies = false;
+let /** Whether what the stop shows is on the map. */ laid = true, /** The steps of the theme's slider that the stop goes through, the one that is on, and the one that it stood at before. */ pulls = [], pulled = 0, before = 0, /** The time of the light. */ light = -1, /** What the view rides along with at this stop: how it is called, and the map's side of it. */ trip = null;
 let paused = false, /** Whether someone went on while everything stood still. Then the view goes there and stands still again. */ moves = false, last = 0, idle = 0, /** Where the keyboard was. */ came = null, /** Whether the city was held still before. */ held = false, /** What keeps the screen from going dark. */ lock = null;
 
 const themeOf = () => page.themes.find((t) => t.id === stop.theme), panel = () => themeOf().panel(page.city, { refresh: tell, next() {}, visit() {}, look() {}, sky() {}, pour() {} });
@@ -34,13 +35,13 @@ function tell() {
 }
 /** Brings the light of the stop. With each new sun the map draws all shadows again, so it goes in steps. */
 const shine = (share) => {
-  const minutes = lightOf(stop, share), now = performance.now();
-  if (minutes === light || now - lit < PAUSE) return;
-  light = minutes; lit = now;
+  const minutes = lightOf(stop, share);
+  if (minutes === light) return;
+  light = minutes;
   page.sky({ when: momentOf(minutes, Date.UTC(new Date().getUTCFullYear(), DAY.month, DAY.day, 12)), air: null, name: "TV-Modus", icon: "i-tv", stays: true, taken() {} });
 };
-/** Sets the view on its way to another one. */
-const set = (start, to, time) => { from = start; way = wayTo(from, to); long = page.still ? 0 : time(way.far); spent = 0; };
+/** Sets the view on its way to another one, for so many milliseconds. If nobody says how many, it flies there. */
+const set = (from, to, ms) => { way = wayTo(from, to); long = ms ?? (page.still ? 0 : flightOf(way.far)); spent = 0; };
 const here = () => { const { cam, lift } = page.city.gaze(); return { ...cam, facing: facingOf(cam), lift }; };
 /** Takes the words of the stop away. Some themes keep the last step of their slider for whoever opens them next, so it goes back. */
 const leave = () => { $("tv").classList.remove("tells"); flies = true; if (pulls.length) pull(before); pulls = []; const its = trip; trip = null; its?.map.leave(); };
@@ -50,7 +51,7 @@ const getIn = async () => {
   if (!map) return;
   if (!page || stop !== mine || !flies) return map.leave();
   trip = { ...to, map };
-  set(here(), page.city.settled(map.pose()), flightOf);
+  set(here(), () => page.city.settled(map.pose()));
 };
 /** Goes to a stop of the program, or to the next one in this direction that the map can show. */
 const go = (to, step = 1) => {
@@ -64,7 +65,7 @@ const go = (to, step = 1) => {
   laid = !stop.theme;
   const mine = stop;
   page.wear(stop.theme ? themeOf() : null)?.then(() => { if (stop === mine) laid = true; });
-  set(here(), page.city.settled(viewsOf(stop, upright())[0]), flightOf);
+  set(here(), page.city.settled(viewsOf(stop, upright())[0]));
   if (stop.ride) void getIn();
 };
 /** Pulls the theme's slider to a step. */
@@ -72,10 +73,10 @@ const pull = (to) => { if (to === pulled) return; pulled = to; panel().slider.ch
 /** The view has arrived. */
 const land = () => {
   flies = moves = false;
-  if (trip) { spent = 0; trip.map.ride(); return tell(); }
   const [first, then] = viewsOf(stop, upright()), { slider } = stop.pull ? panel() : {};
   if (slider) { pulls = pullsOf(stop.pull, slider.steps); pulled = before = slider.at; }
-  set(page.city.settled(first), page.city.settled(then), () => stop.long * 1000);
+  set(page.city.settled(first), page.city.settled(then), stop.long * 1000);
+  if (trip && !trip.map.ride()) trip = null;
   tell();
 };
 /** Goes on by so many milliseconds. */
@@ -83,14 +84,12 @@ const drive = (ms) => {
   spent += ms;
   // Whoever asked for less motion gets one view after the other, without the ways between them, and each stands still.
   const share = long ? Math.min(1, spent / long) : 1;
-  if (flies && trip) page.city.setCamera(wayTo(from, page.city.settled(trip.map.pose())).at(share));
-  else if (flies || !(page.still || trip)) page.city.setCamera(way.at(share));
+  if (flies || !(page.still || trip)) page.city.setCamera(way.at(share));
   if (flies) { if (share === 1 && (laid || spent > long + PATIENT)) land(); return; }
-  const time = Math.min(1, spent / (stop.long * 1000));
-  shine(time);
-  if (pulls.length) pull(pulls[Math.min(pulls.length - 1, Math.floor(time * pulls.length))]);
-  if (trip && time > stop.front && !trip.map.now?.front) trip.map.ride(true);
-  if (time === 1) go(at + 1);
+  shine(share);
+  if (pulls.length) pull(pulls[Math.min(pulls.length - 1, Math.floor(share * pulls.length))]);
+  if (trip && share > stop.front && !trip.map.front) trip.map.ride(true);
+  if (share === 1) go(at + 1);
 };
 const frame = (now) => {
   if (!page) return;
@@ -109,16 +108,13 @@ const stayOn = () => { if (page && !document.hidden) navigator.wakeLock?.request
 document.addEventListener("visibilitychange", stayOn);
 const full = () => Boolean(document.fullscreenElement);
 /** The buttons. They hide by themselves, and any touch, key or move of the mouse brings them back. */
-const show = () => {
-  const button = (sign, name, press, words = "") => { const b = make("button", words, { onclick: press, title: name }); b.prepend(icon(sign)); b.setAttribute("aria-label", name); return b; };
-  refill($("remote"), () => $("remote").replaceChildren(
-    button("i-back", "Vorheriger Halt", () => skip(-1)),
-    button(paused ? "i-play" : "i-pause", paused ? "Weiter" : "Anhalten", hold),
-    button("i-next", "Nächster Halt", () => skip(1)),
-    ...(document.fullscreenEnabled ? [button("i-full", full() ? "Vollbild beenden" : "Vollbild", () => (full() ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}))] : []),
-    button("i-close", "TV-Modus beenden", end, "Beenden"),
-  ));
-};
+const show = () => refill($("remote"), () => $("remote").replaceChildren(...buttons([
+  { label: "Vorheriger Halt", icon: "i-back", press: () => skip(-1) },
+  { label: paused ? "Weiter" : "Anhalten", icon: paused ? "i-play" : "i-pause", press: hold },
+  { label: "Nächster Halt", icon: "i-next", press: () => skip(1) },
+  ...(document.fullscreenEnabled ? [{ label: full() ? "Vollbild beenden" : "Vollbild", icon: "i-full", press: () => (full() ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}) }] : []),
+  { name: "Beenden", label: "TV-Modus beenden", icon: "i-close", press: end },
+]).children));
 const stir = () => { $("tv").classList.add("awake"); clearTimeout(idle); if (!paused) idle = setTimeout(() => $("tv").classList.remove("awake"), AWAKE); };
 /** Holds everything still, the city too, or goes on. */
 const hold = () => { paused = !paused; moves = false; if (!page.still) page.hold(paused); show(); stir(); };

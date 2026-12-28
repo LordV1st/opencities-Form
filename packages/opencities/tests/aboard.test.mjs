@@ -58,9 +58,9 @@ test("each line has the bus that leaves next, and none that only ends there", ()
 const lanes = [[32, -8000, 0, 8000, 0], [32, 8000, 60, -8000, 60], [32, 0, -300, 1500, -300], [14, -8000, 900, 8000, 900]];
 const city = () => trafficOf({ streets: [], further: lanes, oneWay: new Set(lanes), decks: [], ground: () => 0, left: false, scene: new THREE.Scene(), uniforms: { uNight: { value: 0 }, uSun: { value: new THREE.Vector3(0, 1, 0) } }, scale: { value: 1000 } });
 test("a car on the motorway is there to get in, some way before the spot, and drives past it", () => {
-  const t = city(), all = t.motorways(0, 0);
+  const t = city(), all = t.motorways(0, 0, 500);
   assert.deepEqual(all.map(({ heading }) => Math.round(heading)).sort((a, b) => a - b), [90, 270]);
-  assert.deepEqual(t.motorways(0, 9000), [], "too far away");
+  assert.deepEqual(t.motorways(0, 9000, 500), [], "too far away");
   for (const { route, heading } of all) {
     const way = heading < 180 ? 1 : -1, boarded = t.board(route, 0, 0), first = boarded.seat();
     near((first.heading * 180) / Math.PI, heading > 180 ? heading - 360 : heading, 1, "the seat looks along the motorway");
@@ -75,7 +75,7 @@ test("a car on the motorway is there to get in, some way before the spot, and dr
   }
 });
 test("whoever gets into another car leaves the one before", () => {
-  const t = city(), [a, b] = t.motorways(0, 0), one = t.board(a.route, 0, 0), two = t.board(b.route, 0, 0);
+  const t = city(), [a, b] = t.motorways(0, 0, 500), one = t.board(a.route, 0, 0), two = t.board(b.route, 0, 0);
   assert.equal(one.seat(), null); assert.ok(two.seat());
   one.leave(); assert.ok(two.seat(), "an old ride doesn't end the new one");
   two.leave(); assert.equal(two.seat(), null);

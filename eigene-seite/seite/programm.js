@@ -1,7 +1,7 @@
 // What the TV mode shows, one stop after the other. Works without the page, so it can be tested.
 //
-// A stop is a sight of ziele.js, by its `sight`, or has a `name`, a `line` and a `view` of its own. `view` is latitude,
-// longitude, compass direction, meters away, how far it looks down, and how many meters above the ground around it, and `tall` is
+// A stop is a sight of ziele.js, by its `sight`, or has a `name` and a `line` of its own. `view` is latitude, longitude,
+// compass direction, meters away, how far it looks down, and how many meters above the ground around it, and `tall` is
 // another one for a screen higher than wide. While the map stays there, the view turns by `sweep` degrees and comes `closer`, as
 // a share of its distance. `long` is how many seconds it stays. `theme` lies on the map meanwhile, and `pull` names the steps
 // of its slider that follow each other. `ride` gets into the next "train", "bus" or "car" instead, and after the share `front` of
@@ -43,8 +43,8 @@ const STOPS = [
 
 /** All stops with their words, views and times. */
 export const PROGRAM = STOPS.map(({ sight, ...stop }, i) => {
-  const { name, line, camera, tall = camera } = SIGHTS.find((s) => s.slug === sight) ?? {};
-  return { name, line, view: camera, tall: stop.view ?? tall, long: LONG, sweep: 34, closer: 0.88, clock: DAY.from + ((DAY.to - DAY.from) * i) / (STOPS.length - 1), ...stop };
+  const { name, line } = SIGHTS.find((s) => s.slug === sight) ?? {};
+  return { name, line, tall: stop.view, long: LONG, sweep: 34, closer: 0.88, clock: DAY.from + ((DAY.to - DAY.from) * i) / (STOPS.length - 1), ...stop };
 });
 
 /** Where the view of a stop begins, and where it ends. `upright` is for a screen higher than wide. */

@@ -32,6 +32,8 @@ export const farOf = (meters) => (meters < 950 ? `${number(Math.max(50, Math.rou
 /** Since when a plant runs, or that it is only planned. The month that the register names for some of those may be over by now, so this never says that a plant doesn't run yet. */
 export const runs = ({ since, planned }) => (since ? `seit ${monthOf(since)}` : `laut Register geplant${planned === true ? "" : ` für ${monthOf(planned)}`}`);
 export const mouse = Boolean(globalThis.matchMedia?.("(hover: hover) and (pointer: fine)").matches);
+/** Whether this device asks for less motion. */
+export const calm = () => Boolean(globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
 /** What people do to open something on the map. */
 export const TAP = mouse ? "anklicken" : "antippen";
 /** Whether the page is higher than wide, as on a phone held upright. Then less fits beside each other, so a view needs more distance. */

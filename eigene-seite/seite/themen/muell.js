@@ -1,4 +1,4 @@
-import { dayOf, lazy, number, spanOf, TAP, together, upright } from "../bau.js";
+import { calm, dayOf, lazy, number, spanOf, TAP, together, upright } from "../bau.js";
 import { BINS, datesOf, DISTRICTS, PARTS, rulesOf, soon, wholeDay } from "../muell.js";
 
 let /** The calendar with its streets, and the tours, once they are here. */ file = null, tours = null, streets = [], on = false, /** The place of a district in DISTRICTS, or null for all. */ district = null, bin = "rest", /** How many dates further than the next one. */ later = 0, /** What looks at the tours while they go on. */ timer = 0, /** Counts the flights to a cart. */ flights = 0, page = null;
@@ -6,7 +6,7 @@ let /** The calendar with its streets, and the tours, once they are here. */ fil
 const wanted = lazy(() => import("../../muell.json", { with: { type: "json" } }).then(({ default: it }) => { file = it; const [lat, lon] = KARTE.center; streets = file.places.map(([name, x, y, long, ...districts]) => ({ name, districts, long, at: [lat + y / 111320, lon + x / (111320 * Math.cos((lat * Math.PI) / 180))] })); }));
 /** The tours are ten times as large, so whoever only searches never loads them. */
 const driven = lazy(() => import("../../muell-fahrten.json", { with: { type: "json" } }).then(({ default: it }) => { tours = it; }));
-const calm = () => Boolean(globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches), today = () => dayOf(Date.now()), called = (d) => `Bezirk ${DISTRICTS[d]}`;
+const today = () => dayOf(Date.now()), called = (d) => `Bezirk ${DISTRICTS[d]}`;
 /** The date that the tours stand for, or nothing once the year of the calendar is over. */
 const dates = () => datesOf(file, bin, today(), district === null ? null : DISTRICTS[district]), now = () => dates()[later];
 /** The districts whose carts are out: the chosen one, or everyone who has their turn on that day. */
