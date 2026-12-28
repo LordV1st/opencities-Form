@@ -1,4 +1,4 @@
-import { fog, sunlight } from "./shaders.ts";
+import { fog, shadowOnGround, sunlight } from "./shaders.ts";
 
 /** How many pictures of a tree lie side by side. Together they show it from every side and from above. */
 export const VIEWS = 8;
@@ -228,6 +228,7 @@ export const cardFragment = /* glsl */ `
 /** A tree's shadow is its picture from the sun's side, laid along the ground. */
 export const cardShadowVertex = /* glsl */ `
   ${place}
+  ${shadowOnGround}
   ${pictures}
   uniform float uWide[${KINDS}]; uniform vec3 uSun;
   varying float vDist; varying vec2 vAt;
@@ -245,10 +246,10 @@ export const cardShadowVertex = /* glsl */ `
     vec3 p = laid(stand(MIDDLE + right * at.x + up * at.y, turn, size));
     // The picture is from almost the sun's side. This keeps the foot of the shadow at the foot of the tree.
     p.xz += aTree.xy - laid(stand(MIDDLE - right * dot(right, MIDDLE) - up * dot(up, MIDDLE), turn, size)).xz;
-    p.y = aGround.x + dot(aGround.yz, p.xz - aTree.xy) + (aGround.x == 0.0 ? 0.0 : 0.5);
+    p.y = aGround.x + dot(aGround.yz, p.xz - aTree.xy);
     vec4 mv = modelViewMatrix * vec4(p, 1.0);
     vDist = -mv.z;
-    gl_Position = projectionMatrix * mv;
+    toGround(mv, aGround.x);
   }
 `;
 export const cardShadowFragment = /* glsl */ `
