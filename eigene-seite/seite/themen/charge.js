@@ -52,7 +52,7 @@ export const charge = {
       foot: [[hintOf(station), posts.some((p) => p.guess) && "Der genaue Platz ist geschätzt."].filter(Boolean).join(" "), " ", ...credit()],
     };
   },
-  close: "Heranzoomen", more: "Nächste Säule",
+  close: () => "Heranzoomen", more: "Nächste Säule",
   // Counts from where the visitor is, once they share that.
   mine: true,
   next(city, from, wanted = () => true) {

@@ -17,7 +17,7 @@ import { drawnIn } from "../packages/opencities/src/builder/drawn.mjs";
 import { drawnRoofs } from "../packages/opencities/src/builder/solar.mjs";
 import { helperBundle } from "../packages/opencities/src/helper-bundle.mjs";
 import { layRoofs, plantsOn } from "./daecher.mjs";
-import { discreet, isHome, streetsOf } from "./haeuser.mjs";
+import { discreet, FIRM, isHome, livedHouses, livedOf, streetsOf } from "./haeuser.mjs";
 import { added, besides, correct, moved, renamed, roofless } from "./korrigieren.mjs";
 import { SOURCES } from "./live/quellen.js";
 import { madeFrom, photographersOf, REBUILT, tappable } from "./nachgebaut.mjs";
@@ -55,7 +55,7 @@ const edits = json(join(from, "edits.json"));
 // A home that has no name but its address is only "Haus" on the page, as the privacy notice says.
 const streets = streetsOf(json(join(from, "road-facts.json"))), home = (id) => isHome(edits.buildings[id]?.name ?? "", streets);
 // The word for a rebuilt house also has to stand here for a 3D model, because a home is left out of `names` below.
-const drawn = new Set((json(join(from, "scene.json")).models ?? []).map((m) => m.id));
+const scene = json(join(from, "scene.json")), drawn = new Set((scene.models ?? []).map((m) => m.id));
 for (const name of ["edits.json", "edits-light.json"]) { const { businesses, ...e } = discreet(json(join(from, name)), streets, (id) => (drawn.has(id) ? REBUILT : madeFrom(edits.buildings[id] ?? {}))); writeFileSync(join(to, name), JSON.stringify({ ...e, businesses: businesses.map(({ by: _, ...b }) => b) })); }
 // The register's numbers lead to the names of owners, who are often private people. The page only has to tell the plants apart, so it gets plain numbers instead.
 for (const [name, list] of [["turbines.json", "turbines"], ["solar.json", "plants"]]) { const { moved, ...file } = json(join(from, name)); writeFileSync(join(to, name), JSON.stringify({ ...file, [list]: file[list].map((p, i) => ({ ...p, id: String(i + 1) })) })); }
@@ -80,14 +80,16 @@ mkdirSync(join(out, "drive"));
 cpSync(join(root, "site/public/drive/car.bin"), join(out, "drive/car.bin"));
 
 // Addresses and websites of buildings that have a name on the map, and which of them are 3D models. edits.json says the same for the other rebuilt ones. "2 Wibbeltstraße" is written the other way round here.
-const about = json(join(source, "about.json")).buildings;
-const names = Object.fromEntries([...new Set([...Object.keys(edits.buildings).filter((id) => !home(id)), ...Object.keys(facts).filter((id) => facts[id].name)])].flatMap((id) => {
+const about = json(join(source, "about.json")).buildings, list = json(join(here, "orte.json"));
+// A listed monument that people live in is left out, even if the map gives it a name. One that bears the name of a firm stays.
+const lived = livedHouses(scene, livedOf(json(join(here, "denkmale.json")), place.center)), firms = new Set(list.orte.filter(([, kind]) => FIRM.test(kind)).map(([name]) => name));
+const secret = (id) => lived.has(id) && ![edits.buildings[id]?.name, facts[id]?.name].some((name) => firms.has(name));
+const names = Object.fromEntries([...new Set([...Object.keys(edits.buildings).filter((id) => !home(id)), ...Object.keys(facts).filter((id) => facts[id].name)])].filter((id) => !secret(id)).flatMap((id) => {
   const address = about[id]?.address?.replace(/^(\d+\s?[a-z]?(?:(?:[-–]|, )\d+\s?[a-z]?)*) (.+)$/i, "$2 $1"), website = about[id]?.website ?? facts[id]?.website;
   const made = drawn.has(id) ? REBUILT : null;
   return address || website || made ? [[id, made ? [address ?? null, website ?? null, made] : website ? [address ?? null, website] : [address]]] : [];
 }));
 for (const a of added) names[a.model] = [a.address, null, a.made];
-const list = json(join(here, "orte.json"));
 
 // How much solar power each roof could give, laid on the roofs that the map has now. Only its theme loads the file.
 const potential = json(join(here, "dachsonne.json")), map = drawnRoofs(source);
@@ -132,7 +134,7 @@ const LAW = { privat: "Angaben nach § 18 Abs. 1 Medienstaatsvertrag (MStV)", ve
 const MAILBOX = /@(outlook|hotmail|live|msn)\.\w+$/i.test(who.email) ? `Unser Postfach liegt bei Microsoft (Outlook.com). Anbieter für Europa ist die Microsoft Ireland Operations Limited, One Microsoft Place, South County Business Park, Leopardstown, Dublin 18, Irland. Nachrichten können dabei auch in den USA verarbeitet werden. Die Microsoft Corporation nimmt am EU-US Data Privacy Framework teil (Art. 45 DSGVO). Mehr dazu steht in der <a href="https://www.microsoft.com/de-de/privacy/privacystatement" rel="noopener">Datenschutzerklärung von Microsoft</a>.` : need("postfach", "Bei welchem Anbieter das E-Mail-Postfach liegt");
 const day = new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${json(join(from, "buses.json")).day}T12:00:00Z`));
 const asked = inWords(json(join(from, "turbines.json")).read);
-const solar = json(join(from, "solar.json")), things = json(join(from, "street-things.json"));
+const solar = json(join(from, "solar.json")), power = json(join(from, "power.json")), things = json(join(from, "street-things.json"));
 // The year of the state's count, and the years of the reports for the town.
 const roads = json(join(from, "traffic.json")).counts.filter((c) => !c.guess), years = roads.filter((c) => c.url).map((c) => c.year), counted = { year: Math.max(...roads.filter((c) => !c.url).map((c) => c.year)), town: `${Math.min(...years)} bis ${Math.max(...years)}` };
 const charging = json(join(from, "charging.json"));
@@ -140,22 +142,24 @@ const link = (url, text) => `<a href="${safe(url)}" rel="noopener">${safe(text)}
 
 // What each source is called and used for, in German. A new source without an entry stops the build, so none goes missing.
 const USED = {
-  "OpenStreetMap contributors": ["OpenStreetMap-Mitwirkende", "Gebäude, Straßen, Gleise, Signale, Gewässer, Parks, Namen und Haltestellen, dazu Laternen, Bänke, Schilder und Parkplätze, der Pflaumenwanderweg und der Rundweg Geisterholz"],
+  "OpenStreetMap contributors": ["OpenStreetMap-Mitwirkende", "Gebäude, Straßen, Gleise, Signale, Hochspannungsleitungen, Gewässer, Parks, Namen und Haltestellen, dazu Laternen, Bänke, Schilder und Parkplätze, der Pflaumenwanderweg und der Rundweg Geisterholz"],
   "Terrain Tiles": ["Terrain Tiles (Mapzen, bereitgestellt über AWS)", "Hügel außerhalb der Karte. Für Europa erstellt mit Daten und Informationen von Copernicus, finanziert von der Europäischen Union (EU-DEM)"],
   "DGM1": ["Geobasis NRW, Digitales Geländemodell (DGM1), über Mapterhorn", "Geländehöhen, dazu Betten, Ufer und Wasserstände der Bäche, Teiche und Seen"],
   "LoD2": ["Geobasis NRW, 3D-Gebäudemodelle (LoD2)", "Gebäudehöhen und Dachformen, vereinfacht und nach dem Luftbild gefärbt"],
-  "nDOM50": ["Geobasis NRW, 3D-Messdaten und Oberflächenmodell (nDOM50)", "Standorte und Höhen der Bäume"],
+  "nDOM50": ["Geobasis NRW, 3D-Messdaten und Oberflächenmodell (nDOM50)", "Standorte und Höhen der Bäume, dazu Form und Höhe der Hochspannungsmasten und der Verlauf ihrer Seile"],
   "Baumartenklassifikation": ["Landesbetrieb Wald und Holz Nordrhein-Westfalen, Baumartenklassifikation NRW", "Baumarten in Wäldern und vielen Hecken, vom Land aus Satellitenbildern von 2022 und 2023 berechnet, in neun Gruppen und Quadraten von zehn Metern. Kiefern und Fichten sind mit dem Luftbild vom März 2026 abgeglichen"],
   "3D-Mesh": ["Geobasis NRW, 3D-Mesh, Flüge im Mai und Juni 2024", "Farben der Hauswände, Boden der Innenstadt sowie Formen und Höhen der Schulen, nachbearbeitet"],
   "bDOM50": ["Geobasis NRW, bildbasiertes Oberflächenmodell (bDOM50), Flug im März 2026", "Formen und Höhen im Bewegungspark, ergänzt nach dem Luftbild und eigenen Fotos"],
   "Historische Karten": ["Geobasis NRW, Preußische Uraufnahme und Neuaufnahme", "Karten um 1840 und um 1900 in der Zeitreise, zugeschnitten und verkleinert"],
   "Historische Luftbilder 1962": ["Geobasis NRW, Hansa Luftbild AG (Urheber), Landesarchiv NRW (Eigentümer), Bestand RW 0230", "Luftbild von 1962 in der Zeitreise, zugeschnitten, verkleinert und an den Lücken eingefärbt"],
   "Historische Luftbilder ab 1978": ["Geobasis NRW, Historische Digitale Orthophotos", "Luftbilder von 1978 bis 2024 in der Zeitreise, zugeschnitten, verkleinert und an den Lücken aus dem nächsten Jahrgang ergänzt"],
+  "Starkregengefahren": ["© BKG (2026) dl-de/by-2-0, Hinweiskarte Starkregengefahren", "Wassertiefen bei Starkregen, auf zwei Meter vereinfacht und auf das Gelände der Karte gelegt. Hinter dem Link stehen die Datenquellen des Bundesamts für Kartographie und Geodäsie"],
+  "RADKLIM": ["Deutscher Wetterdienst, RADKLIM 2017.002 und KOSTRA-DWD-2020", "Regen vom 10. August 2015 alle fünf Minuten für zwei Quadratkilometer, und wie viel Regen in vier Stunden rechnerisch einmal in hundert Jahren fällt. Eigene Auswahl und Summen"],
   "Orthophotos": ["Geobasis NRW, Digitale Orthophotos, Flug im März 2026", "Luftbild am Boden, zugeschnitten und nachbearbeitet, und Linien auf Straßen und Parkplätzen. Daraus ist auch abgelesen, wo Solarmodule liegen, wie hoch viele Laternen sind und wo Autos parken"],
   "Copernicus Sentinel": ["Enthält veränderte Copernicus-Sentinel-Daten 2026", "Satellitenbild vom Umland außerhalb der Karte, Aufnahme vom 9. März 2026"],
   "ALKIS": ["Geobasis NRW, Liegenschaftskataster (ALKIS)", "Wege im Luftbild und Ränder der Straßen"],
   "Teilschläge": [`Landwirtschaftskammer Nordrhein-Westfalen, Teilschläge ${json(join(from, "fields.json")).year}`, "Felder und ihre gemeldeten Früchte, Umrisse vereinfacht. Richtung der Reihen teils aus dem Luftbild abgelesen. Farben, Wuchshöhen und einzelne Pflanzen sind typische Annahmen"],
-  "Marktstammdatenregister": [`Bundesnetzagentur, Marktstammdatenregister, Stand ${asked}`, "Windräder mit Standort, Höhe, Rotor und Leistung. Fünf falsche Standorte sind nach OpenStreetMap berichtigt, Farben und Drehzahl sind Annahmen. Solaranlagen mit Leistung, Zahl der Module und Beginn, ihre Lage ist nach dem Luftbild berichtigt"],
+  "Marktstammdatenregister": [`Bundesnetzagentur, Marktstammdatenregister, Stand ${asked}`, "Windräder mit Standort, Höhe, Rotor und Leistung. Fünf falsche Standorte sind nach OpenStreetMap berichtigt und zwei vertauschte Größen nach dem Luftbild und einem Datenblatt. Jeder Typ ist nach Datenblättern und dem Luftbild nachgebaut, wo Maße fehlen, geschätzt. Farben und Drehzahl sind Annahmen. Solaranlagen mit Leistung, Zahl der Module und Beginn, ihre Lage ist nach dem Luftbild berichtigt"],
   "Straßenverkehrszählung": [`Landesbetrieb Straßenbau Nordrhein-Westfalen (Straßen.NRW), Straßenverkehrszählung ${counted.year}`, "Wie viele Fahrzeuge auf den Hauptstraßen und der Autobahn fahren, auf die Straßen der Karte übertragen. Die Zahlen einzelner Stadtstraßen stehen in Verkehrs- und Lärmgutachten zu Bebauungsplänen der Stadt Oelde. Der Link steht jeweils auf der Karte der Straße"],
   "Radverkehrsnetz NRW": [`Radverkehrsnetz NRW, abgerufen am ${inWords(json(join(from, "trails.json")).read)}`, "Beschilderte Radwege, vier Themenrouten und die Knotenpunkte mit ihren Entfernungen. Auf die Straßen und Wege aus OpenStreetMap gelegt"],
   "TFIS": ["Geobasis NRW, Touristik- und Freizeitinformationen (TFIS)", "Verlauf der Fernwanderwege X2, X3, X22 und X23, auf die Straßen und Wege aus OpenStreetMap gelegt"],
@@ -200,6 +204,7 @@ const fill = {
   GRUNDLAGE: LAW[who.betreiberart] ?? "Anbieter", POSTFACH: `<p>${MAILBOX}</p>`,
   HINWEIS: KINDS[who.betreiberart] ?? need("betreiberart", "Wer die Seite betreibt: privat, Verein oder Stadt Oelde"),
   FAHRPLANTAG: day, DACHSTAND: monthOf(`${potential.edition}-01`), DACHSCAN: String(potential.scanned), FELDERJAHR: String(json(join(from, "fields.json")).year), WINDSTAND: asked, SOLARSTAND: inWords(solar.read), ZAEHLJAHR: String(counted.year), GUTACHTEN: counted.town, LADESTAND: inWords(charging.edition), PLANSTAND: inWords(zoning.read), DENKMALSTAND: inWords(monuments.read), WEGESTAND: inWords(walks.edition), WEGESEITE: walks.url, GRENZSTAND: inWords(json(join(source, "border.json")).checked), LUFTBILDTAG: inWords(solar.photo.flown), LATERNEN: things.lamps.length.toLocaleString("de-DE"), TYPISCH: `etwa ${(Math.round(things.usual.length / 50) * 50).toLocaleString("de-DE")}`, DINGESTAND: inWords(things.read), GEPARKT: json(join(from, "parked-cars.json")).cars.length.toLocaleString("de-DE"), STAND: new Intl.DateTimeFormat("de-DE", { dateStyle: "long", timeZone: "Europe/Berlin" }).format(new Date()),
+  STROMSTAND: inWords(power.read), STROMFLUG: power.flown.map(({ on, where }) => `${where ? `${{ northeast: "im Nordosten" }[where] ?? need(where, "Himmelsrichtung auf Deutsch")} ` : ""}${on.length > 7 ? `am ${inWords(on)}` : `im ${monthOf(`${on}-01`)}`}`).join(", "),
   LIVE: asks, DATEN: sources.join("\n"), FOTOGRAFEN: photographers.join("\n"),
   MELDEN: who.email ? `<h3>Etwas stimmt nicht?</h3><p>Hinweise sind willkommen: ${mail()}</p>` : "",
   VERSION: safe(built), KARTE_JS: short(entry), KARTE_CSS: styled("karte"), TEXT_CSS: styled("text"),
@@ -235,7 +240,7 @@ writeFileSync(join(out, "_headers"), `/*
   Referrer-Policy: strict-origin-when-cross-origin
   X-Content-Type-Options: nosniff
 ${draft ? "  X-Robots-Tag: noindex\n" : ""}
-${["/app/*", `/${PLACE}/squares/*`, `/${PLACE}/ground/*`, `/${PLACE}/past/*`].map((p) => `${p}\n  Cache-Control: public, max-age=31536000, immutable\n`).join("\n")}`);
+${["/app/*", `/${PLACE}/squares/*`, `/${PLACE}/ground/*`, `/${PLACE}/past/*`, `/${PLACE}/flood/*`].map((p) => `${p}\n  Cache-Control: public, max-age=31536000, immutable\n`).join("\n")}`);
 
 // Cloudflare Pages takes 25 MiB a file, and 20,000 files with Wrangler. A zip dropped on its page may only hold 1,000.
 const all = [], walk = (folder) => { for (const e of readdirSync(folder, { withFileTypes: true })) { const f = join(folder, e.name); if (e.isDirectory()) walk(f); else all.push([relative(out, f), statSync(f).size]); } };

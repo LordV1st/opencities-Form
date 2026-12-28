@@ -101,14 +101,14 @@ export const thingsAt = (spot: THREE.Vector3, solids: Solid[], trees: Int16Array
 });
 
 const STEEPEST = 1.35, STEP = 0.075, TURNS = [0, 1, -1, 2, -2, 3, -3, 4, -4].map((n) => (n * Math.PI) / 12);
-/** The side from which a spot stays in sight however far the camera moves away: the one it is on, or else one that is steeper and turned as little as possible. */
-export function wayOut(spot: THREE.Vector3, side: Side, what: Around): Side {
+/** The side from which a spot stays in sight however far the camera moves away, or up to `far` meters: the one it is on, or else one that is steeper and turned as little as possible. */
+export function wayOut(spot: THREE.Vector3, side: Side, what: Around, far = Infinity): Side {
   const tries: { side: Side; cost: number }[] = [];
   for (let rise = side.rise; rise <= Math.max(side.rise, STEEPEST); rise += STEP) for (const turn of TURNS) tries.push({ side: { angle: side.angle + turn, rise }, cost: rise - side.rise + Math.abs(turn) * 0.8 });
   tries.sort((a, b) => a.cost - b.cost);
   let best = side, least = Infinity;
   for (const { side: s, cost } of tries) {
-    const hidden = hiddenFrom(spot, s, NEARBY / Math.cos(s.rise), what);
+    const hidden = hiddenFrom(spot, s, Math.min(far, NEARBY / Math.cos(s.rise)), what);
     if (!hidden) return s;
     if (hidden + cost * 8 < least) { least = hidden + cost * 8; best = s; }
   }
@@ -147,7 +147,7 @@ type Map = {
   things(spot: THREE.Vector3): { walls: Solid[]; trees: Int16Array | null; streamed?: boolean };
 };
 /** Someone closer than this looks at one thing, which stays in sight when they move away. From farther out, the houses and trees are part of the view. */
-const CLOSE = 90;
+export const CLOSE = 90;
 /** Zooms toward what people point at and away from it again, so that it stays where it is on the screen and nothing comes in between. */
 export function closerOf(map: Map) {
   let held: THREE.Vector3 | null = null, leaving: Leaving | null = null, known: { walls: number; trees: Int16Array | null } | null = null, left: Stance | null = null, fresh = true;

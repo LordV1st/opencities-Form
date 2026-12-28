@@ -49,12 +49,16 @@ const inward = (ring: Spot[], i: number): Spot => { const [a, b] = ring[(i || ri
 const turning = (ring: Spot[]) => Math.sign(ring.reduce((s, [x, z], i) => { const [a, b] = ring[(i + 1) % ring.length]; return s + x * b - a * z; }, 0)) || 1;
 const fan = (ring: Spot[]) => (ring.length === 4 ? [[0, 1, 2], [0, 2, 3]] : THREE.ShapeUtils.triangulateShape(ring.map(([x, z]) => new THREE.Vector2(x, z)), []));
 
-/** The opening in the ground over some pieces of a stream, from bank to bank. */
+/**
+ * The opening in the ground over some pieces of a stream, from bank to bank. Before a wall the ground also rises between the banks, so there it has points on the way across. A flat one would leave the
+ * ground's tips standing. Along the stream it stays as straight as the banks, or a gap would show beside them.
+ */
 function openStream(out: Shape, land: Ground, cuts: Cut[], from: number, to: number) {
+  const n = cuts.at(-1)!.hl === undefined ? 1 : 12;
   for (let i = from; i <= to; i++) {
     const c = cuts[i], k = out.count;
-    for (const d of [c.tl, -c.tr]) { const x = c.x + c.nx * d, z = c.z + c.nz * d; out.add({ position: [x, land(x, z), z] }); }
-    if (i > from) out.index.push(k - 2, k, k - 1, k - 1, k, k + 1);
+    for (let s = 0; s <= n; s++) { const d = c.tl - ((c.tl + c.tr) * s) / n, x = c.x + c.nx * d, z = c.z + c.nz * d; out.add({ position: [x, land(x, z), z] }); }
+    if (i > from) for (let s = 0; s < n; s++) out.index.push(k - n - 1 + s, k + s, k - n + s, k - n + s, k + s, k + s + 1);
   }
 }
 
@@ -62,7 +66,7 @@ function openStream(out: Shape, land: Ground, cuts: Cut[], from: number, to: num
 function digStream(out: Shape, land: Ground, ground: Ground, { kind, cuts, ends }: Stream, from: number, to: number) {
   const plain = kind === 0, across: ((c: Cut) => [number, number])[] = [(c) => [c.tl, 0], ...(plain ? [] : [(c: Cut): [number, number] => [c.wl + (c.tl - c.wl) * 0.5, 0.3]]), (c) => [c.wl, 0.9], ...(plain ? [] : [(c: Cut): [number, number] => [c.wl * 0.5, 1]]), () => [0, 1], ...(plain ? [] : [(c: Cut): [number, number] => [-c.wr * 0.5, 1]]), (c) => [-c.wr, 0.9], ...(plain ? [] : [(c: Cut): [number, number] => [-c.wr - (c.tr - c.wr) * 0.5, 0.3]]), (c) => [-c.tr, 0]];
   const n = across.length, spot = (c: Cut, d: number, wet: number) => {
-    const x = c.x + c.nx * d, z = c.z + c.nz * d, left = d >= 0, high = land(x, z), own = wet === 0 ? high : profile(kind, c.level, left ? c.wl : c.wr, left ? c.tl : c.tr, high, Math.abs(d));
+    const x = c.x + c.nx * d, z = c.z + c.nz * d, left = d >= 0, high = (left ? c.hl : c.hr) ?? land(x, z), own = wet === 0 ? high : profile(kind, c.level, left ? c.wl : c.wr, left ? c.tl : c.tr, high, Math.abs(d));
     // Where two streams meet, the lower bed counts.
     return { position: [x, Math.min(own, ground(x, z)) - (wet === 0.9 ? 0.02 : 0), z], aWet: [wet] };
   };
@@ -218,6 +222,8 @@ function sow(ground: Ground, lakes: { lake: Lake; from: number; to: number }[], 
     }
   }
   for (const { stream: { cuts, kind }, from, to } of runs) if (kind) for (let i = from; i < to; i++) {
+    // Nothing grows between walls.
+    if (cuts[i].hl !== undefined) break;
     const a = cuts[i], b = cuts[i + 1], long = b.s - a.s, steep = (a.level - b.level) / Math.max(1, long);
     for (let d = 0; d < long; d += thin ? 1.6 : 0.8) for (const side of [1, -1]) {
       const t = d / long, r = luck(a.x + d, a.z, side), wide = side > 0 ? a.wl + (b.wl - a.wl) * t : a.wr + (b.wr - a.wr) * t, cx = a.x + (b.x - a.x) * t, cz = a.z + (b.z - a.z) * t, at = (f: number): Spot => [cx + a.nx * side * f, cz + a.nz * side * f];

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { box, quad } from "./bus-shapes.ts";
+import { letteringOf } from "./lettering.ts";
 
 export { box };
 
@@ -76,35 +77,14 @@ export function bollard(x: number, z: number, high: number, r: number, base: str
   return [tube(-0.2, high, r, base), ...bands.map(([a, b, color]) => tube(a, b, r + 0.002, color))];
 }
 
-/** Lettering, with how wide each word is for its height. The words are drawn in an ordinary typeface, and never as anyone's logo. */
-const WORDS: Record<string, [wide: number, font: string]> = {
+/** What stands on the posts. The two signs are a flash, and a car from the side with a cable, as signs for charging show it. */
+export const { word, sheet: wordSheet } = letteringOf({
   IONITY: [4.6, "600"], mer: [2.3, "300"], EnBW: [2.9, "600"], erenja: [3.1, "italic 400"], "HIGH POWER CHARGER": [8, "600"], "300 kW": [3.6, "800"], Ladestation: [5.4, "700"], "EnBW mobility+": [7, "500"], car: [2, ""], bolt: [0.7, ""],
   SO: [1.5, "800"], eSTATION: [3.7, "600"], "für E-Fahrzeuge": [5, "500"], "Regioladen+": [5.2, "500"], STADTWERKE: [5.2, "600"], OSTMÜNSTERLAND: [7.6, "600"],
-};
-const COLS = 2, ROWS = Math.ceil(Object.keys(WORDS).length / COLS), CELL = [512, 64] as const;
-/** A word that looks toward +z, with its middle at `x` and `y`. `up` turns it, so that it reads from the bottom to the top. Several colors follow each other along it. */
-export function word(text: string, high: number, x: number, y: number, z: number, color: string | string[], up = false): Piece[] {
-  const i = Object.keys(WORDS).indexOf(text), [wide] = WORDS[text], list = [color].flat(), share = wide / 8, u = (t: number) => ((i % COLS) + 0.5 + (t - 0.5) * share) / COLS, top = 1 - Math.floor(i / COLS) / ROWS, w = wide * high;
-  return list.map((c, k) => {
-    const [a, b] = [k / list.length, (k + 1) / list.length], g = quad([(a - 0.5) * w, -high / 2, 0], [(b - 0.5) * w, -high / 2, 0], [(b - 0.5) * w, high / 2, 0], [(a - 0.5) * w, high / 2, 0], [u(a), top - 1 / ROWS, u(b), top]);
-    return [(up ? g.rotateZ(Math.PI / 2) : g).translate(x, y, z), c, PART.print];
-  });
-}
-/** All the words on one picture, white on nothing. */
-export function wordSheet() {
-  const canvas = typeof document === "undefined" ? null : Object.assign(document.createElement("canvas"), { width: COLS * CELL[0], height: ROWS * CELL[1] }), g = canvas?.getContext("2d");
-  if (!canvas || !g) return new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
-  g.fillStyle = g.strokeStyle = "#fff"; g.textAlign = "center"; g.textBaseline = "alphabetic";
-  Object.entries(WORDS).forEach(([text, [wide, font]], i) => {
-    g.save(); g.translate(((i % COLS) + 0.5) * CELL[0], Math.floor(i / COLS) * CELL[1]);
-    if (text === "car") {
-      // A car from the side with a cable, as signs for charging show it.
-      g.lineWidth = 4; g.lineJoin = g.lineCap = "round";
-      g.stroke(new Path2D("M-46 46h-6v-13q2-6 12-8l18-3 14-13h28l18 14q12 2 16 8v15h-8M-26 46h46")); g.stroke(new Path2D("M-46 46a10 10 0 0 0 20 0a10 10 0 0 0-20 0M20 46a10 10 0 0 0 20 0a10 10 0 0 0-20 0M-22 22h48"));
-    } else if (text === "bolt") g.fill(new Path2D("M8 6-16 36h12L-8 58 16 28H4z"));
-    else { g.font = `${font} 52px "Avenir Next", "Segoe UI", Roboto, Arial, sans-serif`; g.scale((wide * CELL[1] - 8) / g.measureText(text).width, 1); g.fillText(text, 0, 49); }
-    g.restore();
-  });
-  const t = new THREE.CanvasTexture(canvas); t.anisotropy = 4;
-  return t;
-}
+}, PART.print, {
+  car(g) {
+    g.lineWidth = 4; g.lineJoin = g.lineCap = "round";
+    g.stroke(new Path2D("M-46 46h-6v-13q2-6 12-8l18-3 14-13h28l18 14q12 2 16 8v15h-8M-26 46h46")); g.stroke(new Path2D("M-46 46a10 10 0 0 0 20 0a10 10 0 0 0-20 0M20 46a10 10 0 0 0 20 0a10 10 0 0 0-20 0M-22 22h48"));
+  },
+  bolt(g) { g.fill(new Path2D("M8 6-16 36h12L-8 58 16 28H4z")); },
+});

@@ -1,6 +1,6 @@
 import { fog, photo, sunlight } from "./shaders.ts";
 
-const noise = /* glsl */ `
+export const noise = /* glsl */ `
   float dots2(vec2 p) { p = fract(p * vec2(0.1031, 0.1137)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
   float soft2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(dots2(i), dots2(i + vec2(1.0, 0.0)), f.x), mix(dots2(i + vec2(0.0, 1.0)), dots2(i + vec2(1.0, 1.0)), f.x), f.y); }
 `;
@@ -34,11 +34,22 @@ export const surfaceVertex = /* glsl */ `
 `;
 
 /** The sky in a direction, the same as the one overhead but without its stars. */
-const heaven = /* glsl */ `
+export const heaven = /* glsl */ `
   uniform vec3 uSky; uniform vec3 uMid; uniform float uStorm; uniform float uSway; uniform float uTime;
   vec3 heaven(vec3 d) {
     vec3 c = mix(uHorizon, mix(uMid, uHorizon * 0.88, uStorm), smoothstep(-0.01, 0.12, d.y));
     return mix(c, mix(uSky, uHorizon * 0.68, uStorm), smoothstep(0.08, 0.4, d.y));
+  }
+`;
+
+/** Small waves that the wind pushes over still water, in three sizes. `waves` says how much there is of each, because one that is smaller than a dot of the picture has to fade. */
+export const ripples = /* glsl */ `
+  vec3 waves;
+  float lake(vec2 p) {
+    float h = 0.5 * waves.x * soft2(p * 0.55 + vec2(uTime * 0.32, uTime * 0.18));
+    if (waves.y > 0.0) h += 0.3 * waves.y * soft2(p * vec2(1.5, 1.1) - vec2(uTime * 0.30, -uTime * 0.42));
+    if (waves.z > 0.0) h += 0.2 * waves.z * soft2(p * 3.4 + vec2(-uTime * 0.7, uTime * 0.5));
+    return h;
   }
 `;
 
@@ -50,9 +61,8 @@ export const surfaceFragment = /* glsl */ `
   ${heaven}
   ${noise}
   varying vec4 vFlow; varying vec2 vWay; varying vec4 vTint; varying vec3 vPos; varying float vDist;
-  /** Small waves. In a lake the wind pushes them, and in a stream they run along and stretch. Each size fades where it gets smaller than a dot of the picture. */
-  vec3 waves;
-  float lake(vec2 p) { return 0.5 * waves.x * soft2(p * 0.55 + vec2(uTime * 0.32, uTime * 0.18)) + 0.3 * waves.y * soft2(p * vec2(1.5, 1.1) - vec2(uTime * 0.30, -uTime * 0.42)) + 0.2 * waves.z * soft2(p * 3.4 + vec2(-uTime * 0.7, uTime * 0.5)); }
+  ${ripples}
+  /** In a stream the waves run along and stretch. */
   float brook(vec2 p) { float t = uTime * vFlow.z; return 0.55 * waves.y * soft2(vec2(p.x * 0.7 - t * 0.9, p.y * 1.9)) + 0.45 * waves.z * soft2(vec2(p.x * 1.9 - t * 2.1, p.y * 4.2 + 7.0)); }
   void main() {
     float runs = step(0.001, vFlow.z), shore = max(0.0, vFlow.w - abs(vFlow.y) * runs), tall = vTint.a * 10.0;

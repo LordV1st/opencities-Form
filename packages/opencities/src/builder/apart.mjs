@@ -4,10 +4,14 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { groundFrom } from "./bridges.mjs";
-import { groundWith, NOTHING, THINGS, thingsWith, treesWith } from "./extras.mjs";
+import { groundOf } from "../engine/hills.ts";
+import { zeroOf } from "../engine/sea.mjs";
+import { groundWith, NOTHING, THINGS, thingsWith, treesWith, waterWith } from "./extras.mjs";
 import { inside } from "./geo.mjs";
 import { placeModel, replacedBy } from "./models.mjs";
+import { withoutEchoes } from "./power.mjs";
 import { hillsIn } from "./relief.mjs";
+import { towersOf } from "./turbines.mjs";
 
 /** Reads a file of a place. A slip in one that someone wrote by hand is easier to find with its name. */
 const read = (folder, name) => { const text = readFileSync(join(folder, name), "utf8"); try { return JSON.parse(text); } catch (e) { throw new Error(`${name} can't be read: ${e.message}`); } };
@@ -50,15 +54,24 @@ function putTogether(folder, groundFor) {
   const models = all(folder, "models").sort((a, b) => known(a.id) - known(b.id)), whole = models.reduce((made, model) => addToScene(made, model, center, drawn, true), { ...bareOf(scene), ...(hills && { hills }) });
   return { ...whole, ...(models.length && { models: whole.models.map((m, i) => (known(m.name) === i ? m : { ...m, number: known(m.name) })) }) };
 }
+/** The trees of a place without those that were pylons, wires or the towers of wind turbines, and with what the extras change. Null if that leaves `trees.bin` as it is. */
+function treesIn(folder, { hills }, extras, place) {
+  const lines = existsSync(join(folder, "power.json")), towers = existsSync(join(folder, "turbines.json")) ? towersOf(read(folder, "turbines.json").turbines) : [];
+  const changes = [...extras, ...(towers.length ? [{ clear: { trees: towers } }] : [])], own = changes.some((x) => x.clear?.trees || x.trees);
+  if (!existsSync(join(folder, "trees.bin")) || !(lines || own)) return null;
+  const { buffer, byteOffset, length } = readFileSync(join(folder, "trees.bin")), scanned = new Int16Array(buffer.slice(byteOffset, byteOffset + length));
+  const ground = groundOf(hills), zero = zeroOf(hills, place), trees = lines ? withoutEchoes(scanned, read(folder, "power.json"), (x, z) => ground(x, z) + zero, place.center) : scanned;
+  return Buffer.from((own ? treesWith(trees, changes, place.center) : trees).buffer);
+}
 /** Everything that the site needs from a place and that extras add to: `place.json` and the map, and other files that change, by name. */
 export function wholeOf(folder) {
-  const { apart, ...place } = read(folder, "place.json");
-  if (!apart) return { place, scene: sceneIn(folder), files: {}, apart: false };
-  const extras = extrasIn(folder), files = {}, credits = extras.flatMap((x) => x.credit ?? []).map(({ german: _, ...s }) => s);
+  const { apart, ...place } = read(folder, "place.json"), extras = apart ? extrasIn(folder) : [], scene = sceneIn(folder, extras), trees = treesIn(folder, scene, extras, place), files = { ...(trees && { "trees.bin": trees }) };
+  if (!apart) return { place, scene, files, apart: false };
+  const credits = extras.flatMap((x) => x.credit ?? []).map(({ german: _, ...s }) => s);
   if (credits.length) place.sources = [...place.sources, ...credits];
   if (extras.some((x) => x.clear?.things || x.fences || THINGS.some((k) => x[k]))) files["street-things.json"] = JSON.stringify(thingsWith(existsSync(join(folder, "street-things.json")) ? read(folder, "street-things.json") : NOTHING, extras, place.center));
-  if (extras.some((x) => x.clear?.trees || x.trees)) { const { buffer, byteOffset, length } = readFileSync(join(folder, "trees.bin")); files["trees.bin"] = Buffer.from(treesWith(new Int16Array(buffer.slice(byteOffset, byteOffset + length)), extras, place.center).buffer); }
-  return { place, scene: sceneIn(folder, extras), files, apart: true };
+  if (extras.some((x) => x.mouths)) files["water.json"] = JSON.stringify(waterWith(read(folder, "water.json"), extras, place.center));
+  return { place, scene, files, apart: true };
 }
 /** Changes a place to one that is kept in parts, or tidies one after a merge brought its models back into `scene.json`. */
 export function takeApart(folder, say) {

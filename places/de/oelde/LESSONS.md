@@ -225,13 +225,16 @@ The map began as a square of 6 km around the market square, and the villages of 
 
 ## The Stadtwerke Ostmünsterland
 
-`node site/scripts/art/oelde-stadtwerke.mjs haus` draws the building and `hof` the yard, the parking lot and the sign at the road. They can run at the same time, and need to only after the ground was made new. `extras/stadtwerke-oelde.json` holds the fence, the young trees, the light of the lamps and the tables on the terrace, and takes away what the laser scan took for trees.
+`node site/scripts/art/oelde-stadtwerke.mjs haus` draws the building and `hof` the yard, the parking lot and the sign at the road, also at the same time. `extras/stadtwerke-oelde.json` holds the fence, the young trees, the light of the lamps and the tables, and takes away what the laser scan took for trees.
 
-- **Give every row of bricks 8, 16 or 32 pixels.** The first picture had 21, so its smaller copies mixed joints and bricks, and thin dark lines ran over the walls from afar.
-- **A hedge is a dark core with cards of twigs along its edges.** Cards that only stand inside it leave the sides of a box to be seen. Let the core reach through where two pieces of a hedge meet, or a gap shows there.
-- **Give an upright card of twigs light from the side it faces.** With light from straight above, a card that leans outward counts as lit from below. It is then too dark by day, and glows after dark.
-- **A lit sign is brighter at night than its paint.** A picture on something of kind 10 can have `shine`, which says how many times. The dark red name on the wall has 2. How bright the real sign is, no photo shows.
-- **A lamp that a model draws still needs its light on the map.** List it under `lamps` in `extras`, with `"drawn": true`. Without that, the yard stayed dark at night while the streets around it shone.
-- **Compare the average color of a patch, not single dots.** Twigs that looked much too red were within a few percent of the photo.
-- **Work out the lens too.** One photo of a charging column was taken with the lens that brings things twice as close. With the usual lens, no camera fitted its corners. With the right one, all of them fitted within two dots.
-- **Steel mats around a company are often anthracite.** `mats` in `engine/fences.ts` draws them.
+- **Give every row of bricks 8, 16 or 32 pixels.** With 21, the smaller copies of the picture mixed joints and bricks, and thin dark lines ran over the walls from afar.
+- **A hedge is a dark core with cards of twigs along its edges.** Give each card light from the side it faces. With light from straight above, one that leans outward counts as lit from below, and glows after dark.
+- **A lit sign is brighter at night than its paint.** A picture of kind 10 can have `shine`, which says how many times. No photo shows how bright the real sign is.
+- **A lamp that a model draws still needs its light on the map.** List it under `lamps` in `extras`, with `"drawn": true`.
+- **Work out the lens too.** One photo was taken with the lens that brings things twice as close, and with the usual one no camera fitted its corners.
+
+## The power lines
+
+- **Three lines meet here.** The tall one of Amprion and Westnetz carries 380 and 110 kilovolts, the railway has its own, and Westnetz has a third in the west. The branch to the town begins at two extra arms on a pylon of the tall line. They are a pylon of their own in `power.json`, with `on` for the shaft they are fixed to.
+- **Short spans at the railway's substation are slack.** Their wires hang four times deeper than usual for that length, and they don't lead to the same place at both ends, so `spans` names the pairs.
+- **The tall line has a wire through the middle of its shafts,** a few meters under the lowest arm or over it. The scan shows it on every span, and nothing we read says what it is for.

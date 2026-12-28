@@ -18,6 +18,9 @@ export async function picture(url: string): Promise<THREE.Texture> {
   return t;
 }
 
+/** A picture from a file that is here already, unpacked away from the page's own work where the browser can. Its colors stay as they are in the file, and its first row stays the first. */
+export const bitmapOf = (blob: Blob) => createImageBitmap(blob, { premultiplyAlpha: "none", colorSpaceConversion: "none" }).catch(() => createImageBitmap(blob));
+
 /** Hands a picture to the graphics chip and lets go of the page's own copy, which is large once it is unpacked. */
 export function handOver(renderer: THREE.WebGLRenderer, t: THREE.Texture) {
   renderer.initTexture(t);
