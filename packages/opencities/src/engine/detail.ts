@@ -170,10 +170,10 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
 
   const maps = new Map<string, THREE.WebGLRenderTarget>();
   let drawer: THREE.WebGLRenderer | null = null;
-  /** Draws every building from the sun's side. Nothing else moves, so this runs again only when the time of day changes. */
   /** Kept for the next time, because the sun moves on several times a second while someone pulls it. */
   const dark = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
   owned.push(dark);
+  /** Draws every building from the sun's side. Nothing else moves, so this runs again only when the time of day changes. */
   const castShadows = (renderer: THREE.WebGLRenderer, reach: number, mapName: string, viewName: string) => {
     const size = Math.min(small ? 2048 : 4096, renderer.capabilities.maxTextureSize), back = reach * 2;
     const target = maps.get(mapName) ?? new THREE.WebGLRenderTarget(size, size, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: new THREE.DepthTexture(size, size, THREE.UnsignedIntType) });
