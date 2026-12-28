@@ -546,6 +546,16 @@ The crew of the dustcarts and the people who walk through Oelde's pedestrian str
 - **Passers are made up, so say so.** `strolls.json` has only lines, from shop to shop or in and out where a street leaves the square. `npm run strolls` looks for them around walls, fences, hedges, trees, benches and lamps, with room for two people on each side. Who walks when is worked out from the clock. At night and in a storm few are out. They step aside for a visitor on foot and for a dustcart, as far as `room` in the file says that no wall or fence is near, and wait where there is none. Whoever would walk through the pillars of a theme is gone while those stand.
 - **They load within 420 m of such a street,** 0.9 MB on a computer and 0.5 MB on a phone, and another 0.4 MB when someone comes within a few steps. The crew takes about a third of that, and loads when someone is close to a cart. `crowd.ts` does the waiting, and the city goes on without them until then.
 
+## Riding along in a train, a bus or a car
+
+`city.rides([lat, lon], 150)` lists what leaves near a spot: the next train of each route, the next bus of each line and the motorways that pass it. `await city.board({ train: trip }, [lat, lon], ended)` gets a seat in one of them. The page flies to `pose()` and then calls `ride()`, or `ride(true)` to look out of the front. `eigene-seite/seite/themen/mit.js` is the example, and `eigene-seite/seite/tv.js` rides along without anybody touching the map.
+
+- **A vehicle only says where its seat is.** `seat()` in `rails.ts`, `buses.ts` and `cars.ts` gives a middle, a direction, a slope and how far forward and how high the driver's eyes are. `aboard.ts` turns that into a view and loads with the first ride. A new kind of vehicle needs nothing else. Only the dustcarts of `rounds.ts` still have a ride of their own, because it goes together with the slider of their tour.
+- **The camera moves with the seat, not after it.** A camera that follows with a delay swings behind a train at 160 km/h, and the lane lines flicker. So the draw loop shifts it by the same step as the vehicle, and only turning and zooming are soft.
+- **Trains and buses set their clock to a few seconds before they leave,** so that nobody waits for hours. The page must say that this is a timetable of one day and not live. A while after someone got off, the clock is that of the wall again.
+- **A car keeps its place in the traffic.** Someone gets into one of those that are out already, some kilometers before the spot, and it brakes and changes nothing for them. At night, when few are out, one that waits for the day sets out.
+- **Whoever moves the map by hand turns their head,** and stays in. The ride ends with `leave()`, when the page moves the view, or at the edge of the map. `ended(true)` tells the last case from the others, so a page can say so.
+
 ## Aircraft in the sky
 
 `city.planes({ list })` shows aircraft that a page knows of, such as those that antennas hear right now, and `onPlane` hears taps on them. The viewer asks nobody for them itself. `eigene-seite/live/flug.js` and `eigene-seite/seite/themen/flug.js` are the example. Nothing of it loads before a page asks for it.

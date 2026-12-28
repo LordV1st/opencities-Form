@@ -1,4 +1,4 @@
-import { number, TAP } from "../bau.js";
+import { calm, number, TAP } from "../bau.js";
 import { classOf, COOL, DATE, DAYS, heatOf, MARKET, SCALES, TIMES } from "../hitze.js";
 import { clock } from "../laden.js";
 import { PAUSE } from "../licht.js";
@@ -20,7 +20,7 @@ const shine = (when) => page.sky({ when, air: { clouds: 0 }, name: `${DATE} · $
 const turn = (from) => {
   halt();
   const { when } = TIMES[time];
-  if (from === undefined || globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return shine(when);
+  if (from === undefined || calm()) return shine(when);
   // The clock only goes forward, so it may have to end on another day. The sun is the same there.
   const ends = when < from ? when + 24 * 2 * HALF : when;
   // A slow phone skips steps, so that the way takes equally long everywhere.

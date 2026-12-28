@@ -5,11 +5,30 @@ const METERS = 111320;
 const DOWN = 0.95;
 /** Which way a camera looks, as a compass direction in degrees. */
 export const facingOf = ({ angle }) => (-angle * 180) / Math.PI;
+/** A view that the page knows by heart. Without a number for it, it looks at a spot this many meters over the ground. */
+export const poseOf = ([lat, lon, facing, distance, rise, lift = 40]) => ({ at: [lat, lon], facing, distance, rise, lift });
 /** The view of one place, as the search and a shared link show it. */
 export const viewOf = ({ at, far = 190 }) => ({ at, facing: 0, distance: far, rise: 0.75, lift: 5 });
 
 /** Looks down on the same spot, from at least so many meters away and at most three times as many. A view that does so already stays as it is, which is null, as long as it isn't so close or so far that nobody sees much of a theme. */
 export const above = ({ at, distance, rise, angle }, least) => (rise < 0.8 || distance < least / 4 || distance > least * 4 ? { at, facing: facingOf({ angle }), distance: Math.min(least * 3, Math.max(least, distance)), rise: Math.max(DOWN, rise), lift: 5 } : null);
+
+/** The way from one view to another. `far` is how many meters lie between them, and `at` is the view after a share of the way, from 0 to 1. It sets out and lands softly, turns the short way round, and rises in between, so that people see where it goes. Something that drives is elsewhere by the time the view gets there, so `to` can also be a function that says each time where it is. */
+export function wayTo(from, to) {
+  const goal = typeof to === "function" ? to : () => to, wide = METERS * Math.cos((from.at[0] * Math.PI) / 180);
+  /** How far the view turns on the way. If the other one turns meanwhile, it goes on to the same side, and never whips round to the other. */
+  let swing = 0;
+  const far = ({ at }) => Math.hypot((at[0] - from.at[0]) * METERS, (at[1] - from.at[1]) * wide);
+  return {
+    far: far(goal()),
+    at(share) {
+      const now = goal(), close = Math.log(from.distance), end = Math.log(now.distance), up = Math.max(0, Math.log(Math.max(far(now) * 0.5, 1)) - Math.max(close, end));
+      swing += (((now.facing - from.facing - swing + 540) % 360) + 360) % 360 - 180;
+      const k = share * share * (3 - 2 * share), arc = Math.sin(Math.PI * k), between = (a, b) => a + (b - a) * k;
+      return { at: [0, 1].map((i) => between(from.at[i], now.at[i])), facing: from.facing + swing * k, distance: Math.exp(between(close, end) + up * arc), rise: between(from.rise, now.rise) + arc * Math.min(0.35, up * 0.2), lift: between(from.lift, now.lift) };
+    },
+  };
+}
 
 /** The spots around a middle that belong together: the nearest ones, but none that lies so far out that the others would become tiny. */
 export function closest(spots, from, many = 12) {

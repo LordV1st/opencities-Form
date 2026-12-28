@@ -49,6 +49,9 @@
   <symbol id="i-down" viewBox="0 0 24 24"><path d="M5.500 9L12 15.500l6.500-6.500"/></symbol>
   <symbol id="i-lift" viewBox="0 0 24 24"><path d="M12 2v5.500M8 7.500h8v8H8zM12 7.500v8M2.500 5h4v16.500h11V5h4"/></symbol>
   <symbol id="i-photo" viewBox="0 0 24 24"><path d="M3.500 8h4L9 5.500h6L16.500 8h4v11.500h-17z"/><circle cx="12" cy="13.500" r="3.300"/></symbol>
+  <symbol id="i-wheel" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.500"/><circle cx="12" cy="12" r="2.300"/><path d="M12 14.300v6.200M9.800 11.300l-6-1.500M14.200 11.300l6-1.500"/></symbol>
+  <symbol id="i-tv" viewBox="0 0 24 24"><path d="M3.500 5h17v11.500h-17zM8.500 20h7M12 16.500V20"/></symbol>
+  <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4.500h5M15 4.500h5V9M20 15v4.500h-5M9 19.500H4V15"/></symbol>
   <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3.500M7.500 7.500L12 3l4.500 4.500M5 12v8.500h14V12"/></symbol>
   <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
   <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6.500 8h11v3.500a5.500 5.500 0 0 1-11 0zM12 17v4"/></symbol>
@@ -111,6 +114,7 @@
     </div>
   </div>
 
+  <section id="ride" aria-label="Mitfahrt" hidden><p role="status"></p><div class="pair"></div></section>
   <button id="weather" class="float" aria-controls="sheet" hidden><svg><use/></svg><span></span></button>
   <p id="hint" role="status"></p>
   <div id="pad" role="group" aria-label="Gehen und umsehen" hidden><i></i>
@@ -123,6 +127,12 @@
   <div id="msg" role="status"><p class="hello"><strong>Oelde erkunden</strong>Die Stadt als 3D-Karte, von oben und zu Fuß.</p><span class="wheel" aria-hidden="true"></span><p>Oelde wird geladen …</p></div>
   <noscript><div class="stop">Die 3D-Karte braucht JavaScript. Bitte im Browser einschalten und die Seite neu laden.</div></noscript>
 </main>
+
+<section id="tv" aria-label="TV-Modus" hidden>
+  <p id="brand"><strong>Oelde erkunden</strong><span id="host"></span></p>
+  <div id="tells" aria-live="polite"></div>
+  <div id="remote" role="group" aria-label="TV-Modus steuern"></div>
+</section>
 
 <nav id="menu" aria-label="Menü">
   <button id="t-orte" aria-controls="sheet" aria-expanded="false"><svg><use href="#i-pin"/></svg>Orte</button>
@@ -181,6 +191,8 @@
     <p>„Loslaufen“ stellt eine Figur in die Mitte der Karte. Auf dem Handy steuert der Kreis links: Halten geht weiter, ein kurzer Tipp auf einen Pfeil macht einen Schritt oder dreht den Blick. Am Computer steuern die Pfeiltasten, und Q, E, Bild auf und Bild ab drehen den Blick. Umsehen geht auch durch Ziehen. Die kleine Karte zeigt, wo die Figur steht, und groß führt sie auch an eine andere Stelle. Im Menü stehen dann auch Auto, Besen, Ballons und mehr. „Zurück zur Karte“ beendet den Ausflug.</p>
     <h3>Foto machen</h3>
     <p>„Foto“ steht am Handy unter „Ansicht“, am Computer rechts auf der Karte, und beim Laufen neben „Zurück zur Karte“. Ein Rahmen zeigt, was aufs Bild kommt. Darunter oder daneben stehen vier Formate, die Uhrzeit für das Licht und der Auslöser. „Bewegung anhalten“ hält Autos und Wolken fest, „Ohne Figur“ lässt beim Laufen die Figur weg. Das fertige Foto ist viel schärfer als der Bildschirm und bleibt auf dem Gerät, bis man es selbst teilt. Die Quellenangabe am unteren Rand gehört dazu, auch wenn das Bild weitergegeben wird.</p>
+    <h3>TV-Modus</h3>
+    <p>„TV-Modus“ unter „Mehr“ lässt die Karte von selbst durch Oelde fliegen. Sie hält an schönen Orten, schaltet Themen ein und fängt am Ende von vorn an. Licht und Wetter sind dabei die eines Sommertags. Eine Bewegung mit der Maus oder ein Tipp auf den Bildschirm zeigt die Knöpfe. Am Computer geht es auch mit den Tasten: Pfeil rechts und links wechseln den Halt, die Leertaste hält an, Escape beendet. Für einen Bildschirm, den niemand bedient, die Adresse dieser Seite mit <b>#tv</b> am Ende öffnen. Dann startet der TV-Modus von selbst.</p>
     <h3>Themen</h3>
     <p>Ein Thema legt zum Beispiel das Busnetz oder die Windräder über die Karte. Es ist immer nur eines eingeschaltet, und das × neben seinem Namen oben auf der Karte schaltet es aus. Daneben stehen Themen, die zum Ausschnitt passen. Woher die Daten kommen und wie genau sie sind, steht bei jedem Thema unter „Daten und Genauigkeit“.</p>
     <h3>Wie genau ist die Karte?</h3>
@@ -225,6 +237,10 @@
 </template>
 <template id="about-bus">
     <p>Die Busse und die Züge der Linien RE 6, RB 67 und RB 69 fahren nach dem Fahrplan von {{FAHRPLANTAG}}, und zwar jeden Tag gleich. Echtzeit, Verspätungen, Ferien und Wochenenden sind nicht enthalten. Nachts zeigt die Karte Fahrten vom Tag. Andere Züge ohne Halt in Oelde fehlen. Für echte Fahrten bitte die <a href="https://www.rvm-online.de/" target="_blank" rel="noopener">Auskunft der RVM</a> oder für Züge die <a href="https://www.bahn.de/" target="_blank" rel="noopener">Auskunft der Bahn</a> nutzen.</p>
+</template>
+<template id="about-mit">
+  <p>Züge und Busse fahren hier nach dem Fahrplan von {{FAHRPLANTAG}}, und zwar jeden Tag gleich. Wer einsteigt, springt zu einer Abfahrt in diesem Fahrplan. Wie schnell sie unterwegs beschleunigen und bremsen, ist geschätzt. Echtzeit und Verspätungen sind nicht enthalten.</p>
+  <p>Die Autos auf der A2 gibt es nicht wirklich. Wie viele dort fahren, folgt den öffentlichen Verkehrszählungen, alles andere ist simuliert.</p>
 </template>
 <template id="about-dach">
   <p>Die Zahlen stammen aus dem Solarkataster Nordrhein-Westfalen, Stand {{DACHSTAND}}. Das Land hat dafür jedes Dach mit einem Laser von oben vermessen, bei Oelde im Jahr {{DACHSCAN}}, und Neigung, Richtung, Schatten und Wetter durchgerechnet. Was danach gebaut, umgebaut oder gepflanzt wurde, fehlt. Dabei sind nur Flächen, auf die mindestens zwei Module passen und die höchstens zu einem Fünftel im Schatten liegen. Bei Flachdächern sind die Module nach Süden aufgeständert gerechnet.</p>
