@@ -45,7 +45,7 @@ def unwrap(ob, margin):
     bpy.ops.mesh.select_all(action="SELECT")
     bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=margin, area_weight=0.0, correct_aspect=True, scale_to_bounds=False)
     bpy.ops.uv.select_all(action="SELECT")
-    bpy.ops.uv.pack_islands(margin=margin, rotate=True)
+    bpy.ops.uv.pack_islands(margin=margin, rotate=True, shape_method="AABB" if len(ob.data.polygons) > 3000 else "CONCAVE")
     bpy.ops.object.mode_set(mode="OBJECT")
 
 

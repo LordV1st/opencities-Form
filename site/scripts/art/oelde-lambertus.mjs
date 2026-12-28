@@ -119,5 +119,5 @@ function sacristy(P) {
 await putOnMap("st-lambertus-stromberg", {
   name: "St. Lambertus", building: "w41434276", replaces: ["w563364882"], source: "https://commons.wikimedia.org/wiki/Category:St._Lambertus_(Stromberg)", spot: B.park([0, 2]), phone: true, open: false,
   draw: (m, light, phone) => { const P = pen(m, { light, phone }); tower(P); nave(P); choir(P); sacristy(P); },
-  notes: "Drawn by code after photos on Wikimedia Commons and a public 3D mesh of 2019 that were only looked at and measured. No picture of a real wall is used. Estimated: the tracery, the slits in the tower, the timbers of the gable, the back of the sacristy, and the western wall behind the trees.",
+  notes: "Drawn by code after photos on Wikimedia Commons by Ath (CC0) and Chris06 (public domain), a plan by Albert Ludorff of 1897 (public domain) and a public 3D mesh of 2019 that were only looked at and measured. No picture of a real wall is used. Estimated: the tracery, the slits in the tower, the timbers of the gable, the back of the sacristy, and the western wall behind the trees.",
 }, PICTURES);

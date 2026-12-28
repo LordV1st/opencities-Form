@@ -79,5 +79,5 @@ await putOnMap("burgmauer-stromberg", {
     const P = pen(m, { light, phone }); PARTS.forEach((p, i) => { face(P, L.stone, p.made, i + 1); above(P, p.made, p.back); });
     footing(P, -36.35, -31.5, -0.5, 2.2, 147.5, [[0.5, 0.28], [0.34, 0.58], [0.17, 0.9]]); if (!P.light) P.block(B, L.stone, -46, -36.3, 1.68, 2.5, LOW, 148.45);
   },
-  notes: "Drawn by code after photos by GeorgDerReisende (CC BY-SA 4.0) on Wikimedia Commons and a public 3D mesh of 2019 that were only looked at and measured. No picture of the real wall is used. Estimated: the wall behind the plants in the east, the low wall in the west, and what the back looks like. The small stations of a Way of the Cross that stand in front of it are works of art of our time and are left out.",
+  notes: "Drawn by code after photos by Ath (CC0) on Wikimedia Commons and a public 3D mesh of 2019 that were only looked at and measured. No picture of the real wall is used. Estimated: the wall behind the plants in the east, the low wall in the west, and what the back looks like. The small stations of a Way of the Cross that stand in front of it are works of art of our time and are left out.",
 }, PICTURES);

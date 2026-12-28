@@ -33,7 +33,7 @@ const L = {
   brick: P12(0, [2.96, 2.46], "#9d6450", 2), dark: P12(0, [2.96, 2.46], "#7c5145", 2, { color: "#cbb9b2" }), old: P12(1, [2.7, 2.3], "#a56a54", 2), violet: P12(0, [2.6, 2.3], "#8a6e69", 2, { color: "#d8d2d8" }), rubble: P12(2, [4, 2.5], "#b6af9c", 1),
   frame: P12(3, [1.6, 1.6], "#cfc6b2", 1), sand: P12(3, [1.6, 1.6], "#b89a66", 1, { color: "#e2c08a" }), gray: P12(3, [1.6, 1.6], "#a9a797", 1, { color: "#cfd0c4" }), slate: P12(4, [2.2, 2.3], "#585e67", 3), tile: P12(5, [1.75, 2.05], "#bd674c", 9), shade: P12(11, [1.75, 2.05], "#67605b", 9),
   sash: { kind: 11, color: "#ffffff", picture: 6, flat: "#8b949b", under: 8 }, wood: P12(7, [0.9, 2.4], "#43392f", 7), beam: P12(7, [0.9, 2.4], "#7b736a", 7, { color: "#f0e8de" }), bossed: P12(8, [0.9, 0.42], "#a08f6c", 1), bossedGray: P12(8, [0.9, 0.42], "#9a937f", 1, { color: "#e2e2de" }), setts: P12(9, [1.1, 1.1], "#8a847a", 1), arms: P12(10, undefined, "#bfb8a6", 1),
-  white: { kind: 4, color: "#eeece4" }, cornice: { kind: 4, color: "#dfdacd" }, zinc: { kind: 5, color: "#5a5e62" }, lead: { kind: 3, color: "#73807c" }, iron: { kind: 5, color: "#26282a" }, soffit: { kind: 7, color: "#5a5148" }, black: { kind: 7, color: "#1c1816" }, plaque: { kind: 4, color: "#e8e8e4" }, sheet: { kind: 3, color: "#a5a7a6" },
+  green: { kind: 0, color: "#4a5636" }, white: { kind: 4, color: "#eeece4" }, cornice: { kind: 4, color: "#dfdacd" }, zinc: { kind: 5, color: "#5a5e62" }, lead: { kind: 3, color: "#73807c" }, iron: { kind: 5, color: "#26282a" }, soffit: { kind: 7, color: "#5a5148" }, black: { kind: 7, color: "#1c1816" }, plaque: { kind: 4, color: "#e8e8e4" }, sheet: { kind: 3, color: "#a5a7a6" },
 };
 
 /** Bricks that stand upright around an arch from [u, z] `rim`, `high` meters long, on a face `d` meters in front of the wall. */
@@ -252,6 +252,8 @@ function moat(P) {
     if (slit) { const c = l - 2, a = arched(c, 0.2, 89.7, 90.05, 90.17, 6); f.solid(L.sand, arched(c, 0.44, 89.58, 90.08, 90.3, 6), 0, 0.04, { holes: [a] }); f.sheet(L.black, a, 0.01); f.box(L.sand, l - 3.5, l - 3.15, LOW, top - 1.12, 0, 0.12, { skip: "tb" }); }
     if (slit || (plain && b === corner[2])) for (let i = 0; i < 6; i++) f.box(L.sand, slit ? l - (i % 2 ? 0.32 : 0.55) : -0.02, slit ? l + 0.02 : i % 2 ? 0.55 : 0.32, 88.2 + i * 0.4, 88.58 + i * 0.4, 0, 0.03, { skip: "" });
   }
+  // The ground of the map can't rise as steeply as these walls, so the terrace has a floor of its own under its plants.
+  P.plate(G, L.green, [[-24.5, 9.5], [-15.2, 7.4], [-15.2, 17.1], [-24.5, 16.3]], 90.64); P.plate(G, L.green, [[-28.1, 7.5], [-15.2, 7.4], [-24.5, 9.5]], 90.64);
   // The bastion's floor of small stones, level with the garden.
   if (!P.light) P.plate(G, L.setts, round1(20), 90.75);
   stairs(P, south);
@@ -289,6 +291,7 @@ function bridge(P) {
       const k = P.light ? 1 : P.phone ? 1 : 2; for (let j = 0; j < k; j++) { const [e, g] = [x + ((y - x) * j) / k, x + ((y - x) * (j + 1)) / k - (P.light ? 0 : 0.015)], mid = GATE + s * (wide + thick / 2), r = thick / 2 + 0.06; P.block(([X, Y, h]) => T([X, mid + Y, h + roadAt(X)]), L.gray, e, g, -r, r, high, high + 0.13, { cap: L.gray, under: L.gray }); }
     }
     if (P.light) continue;
+    const end = P.wall(T, [from, max(a[1], a[1] - s * thick)], [from, min(a[1], a[1] - s * thick)]); end.pane(L.violet, 0, thick, LOW, z(0) + high);
     for (const h of own) { const c = (h[0][0] + h[1][0]) / 2; soldiers(f, P, L.violet, arched(c, 2.7, LOW, 87.55, 88.9, m).slice(2), 0.36, 0.015, [c, 87.3]); }
   }
   P.plate(T, L.setts, [[from, GATE - wide], [0.02, GATE - wide], [0.02, GATE + wide], [from, GATE + wide]], (x) => roadAt(x), { step: P.light ? undefined : 2 });
@@ -301,7 +304,7 @@ function bridge(P) {
 export { BASTION, BRIDGE, G, GATE, ROAD, T };
 
 const source = "https://commons.wikimedia.org/wiki/Category:Haus_Geist", spot = (F, p) => { const [lat, lon] = F.earth(p); return [lat, lon].map((v) => Number(v.toFixed(6))); };
-const seen = "Drawn by code after photos on Wikimedia Commons by GeorgDerReisende and W.Strickling (CC BY-SA 4.0) and a public 3D mesh of 2019 that were only looked at and measured. No picture of a real wall is used.";
+const seen = "Drawn by code after photos on Wikimedia Commons by Ath (CC0) and Wik FGK (CC BY-SA 4.0) and a public 3D mesh of 2019 that were only looked at and measured. No picture of a real wall is used.";
 const only = process.argv[2];
 if (!only || only === "haus") await putOnMap("haus-geist", {
   name: "Haus Geist", building: "w57132333", replaces: ["w925299028", "w925299029"], source, spot: G.park([0, 8]), phone: true, open: false,

@@ -135,5 +135,5 @@ function choir(P) {
 await putOnMap("st-vitus-suenninghausen", {
   name: "St. Vitus", building: "w360022642", source: "https://commons.wikimedia.org/wiki/Category:St._Vitus_(Sünninghausen)", spot: S.park([0, 2]), phone: true, open: false,
   draw: (m, light, phone) => { const P = pen(m, { light, phone }); tower(P); nave(P); choir(P); },
-  notes: "Drawn by code after photos on Wikimedia Commons and a public 3D mesh of 2019 that were only looked at and measured. No picture of a real wall is used. Estimated: the cross on the spire, the tracery, the windows of the choir and the walls of the sacristy, which trees hide, and the single bricks.",
+  notes: "Drawn by code after photos on Wikimedia Commons by smial (Free Art License 1.3) and Kateer (CC BY-SA 3.0) and a public 3D mesh of 2019 that were only looked at and measured. No picture of a real wall is used. Estimated: the cross on the spire, the tracery, the windows of the choir and the walls of the sacristy, which trees hide, and the single bricks.",
 }, PICTURES);

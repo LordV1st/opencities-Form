@@ -151,5 +151,5 @@ function house(P) {
 await putOnMap("windmuehle-lette", {
   name: "Ehemalige Windmühle", building: "w61595211", source: "https://commons.wikimedia.org/wiki/File:Mühle_in_Lette.jpg", spot: M.park([0, 0]), phone: true, open: false,
   draw: (m, light, phone) => { const P = pen(m, { light, phone }); tower(P); gallery(P); cap(P); stone(P); house(P); },
-  notes: "Drawn by code after a photo on Wikimedia Commons and a public 3D mesh of 2019 that were only looked at and measured. No picture of a real wall is used. Estimated: the back of the mill, the windows that only the mesh shows, and the walls of the house beside it, of which only the roof is known.",
+  notes: "Drawn by code after a photo on Wikimedia Commons by Michael Schmalenstroer (CC BY-SA 4.0) and a public 3D mesh of 2019 that were only looked at and measured. No picture of a real wall is used. Estimated: the back of the mill, the windows that only the mesh shows, and the walls of the house beside it, of which only the roof is known.",
 }, PICTURES);

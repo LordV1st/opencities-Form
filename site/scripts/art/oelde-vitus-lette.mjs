@@ -187,5 +187,5 @@ await putOnMap("st-vitus-lette", {
   name: "St. Vitus", building: "w289395113", source: "https://commons.wikimedia.org/wiki/Category:St._Vitus_(Lette)", spot: F.park([0, 0]), phone: true, hollow: true,
   gates: [[-10.3, 3.8], [-15.1, 3]].map(([y, width]) => ({ width, height: 2.5, ends: [[-19.4, y], [-11, y]].map((p) => F.earth(p).map((v) => +v.toFixed(6))) })),
   draw: (m, light, phone) => { const P = pen(m, { light, phone }); tower(P); nave(P); hall(P); court(P); },
-  notes: "Drawn by code after photos on Wikimedia Commons and a public 3D mesh of 2019 that were only looked at and measured. No picture of a real wall is used. Estimated: the top 2 m of the spire, the windows on the north and east sides of the hall, which trees hide, the chapel's windows, the glass toward the courtyard, and the single stones.",
+  notes: "Drawn by code after photos on Wikimedia Commons by Ath (CC0), Chris06 (public domain) and Andreas Vogel (CC BY-SA 3.0), a plan by Albert Ludorff (public domain) and a public 3D mesh of 2019 that were only looked at and measured. No picture of a real wall is used. Estimated: the top 2 m of the spire, the windows on the north and east sides of the hall, which trees hide, the chapel's windows, the glass toward the courtyard, and the single stones.",
 }, PICTURES);

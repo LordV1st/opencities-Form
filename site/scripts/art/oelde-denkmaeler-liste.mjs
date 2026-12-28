@@ -40,7 +40,7 @@ export const MONUMENTS = [
   {
     id: "strassenpumpe-estinghauserhof", name: "Straßenpumpe am Estinghauserhof", at: [51.823021, 8.14344], faces: 165, source: ATH,
     light: [["#57483b", -0.2, 0.2, -0.1, 0.2, 0, 1.7], ["#57483b", -0.2, 0.1, -0.4, -0.1, 0, 1.1], ["#3f4345", -0.3, 0.4, -0.3, 0.3, 1.7, 1.8]],
-    notes: "Built in Blender after photos by Ath (CC0) on Wikimedia Commons. All sizes are estimated from the paving stones and the car beside it.",
+    notes: "Built in Blender after photos by GeorgDerReisende (CC BY-SA 4.0) on Wikimedia Commons. All sizes are estimated from the paving stones and the car beside it.",
   },
   {
     id: "strassenpumpe-muensterstrasse", name: "Straßenpumpe an der Münsterstraße", at: [51.802399, 8.203061], faces: 225, source: ATH,
@@ -75,7 +75,7 @@ export const MONUMENTS = [
   {
     id: "wegekreuz-wiedenbruecker-strasse", name: "Wegekreuz an der Wiedenbrücker Straße", at: [51.835848, 8.200326], faces: 168, source: ATH,
     light: [["#4c4038", -0.1, 0.1, 0, 0.1, 0, 2.2], ["#4c4038", -0.6, 0.6, 0, 0.1, 1.7, 1.8], ["#54504c", -0.9, 0.9, -0.3, 0.3, 1.6, 2.4, 1.7]],
-    notes: "Built in Blender after photos by Ath (CC0) on Wikimedia Commons. All sizes are estimated from the photos.",
+    notes: "Built in Blender after photos by Ath and Creosoph (both CC0) on Wikimedia Commons. All sizes are estimated from the photos.",
   },
   {
     id: "hofkreuz-zum-himmelreich", name: "Hofkreuz Zum Himmelreich", at: [51.861791, 8.148769], faces: 186, source: ATH,
@@ -85,7 +85,7 @@ export const MONUMENTS = [
   {
     id: "bildstock-overbergstrasse", name: "Bildstock an der Overbergstraße", at: [51.82345, 8.140549], faces: 170, source: ATH,
     light: [["#b5b1a4", -0.7, 0.7, -0.3, 0.3, 0, 2], ["#4f5456", -0.7, 0.7, -0.4, 0.3, 2, 2.1], ["#c0a982", -0.4, 0.4, -0.4, -0.3, 0.8, 1.9], ["#8f8c7c", -2.6, 2.6, -0.1, 0.1, 0, 0.3], ["#8f8c7c", -2.9, -2.6, -0.1, 0.3, 0, 1.2], ["#8f8c7c", 2.6, 2.9, -0.1, 0.3, 0, 1.2]],
-    notes: "Built in Blender after photos by Ath (CC0) on Wikimedia Commons, with the low wall and its railing. All sizes are estimated from the photos.",
+    notes: "Built in Blender after photos by Ath (CC0) and GeorgDerReisende (CC BY-SA 4.0) on Wikimedia Commons, with the low wall and its railing. All sizes are estimated from the photos.",
   },
   {
     id: "bildstock-stromberger-strasse", name: "Bildstock an der Stromberger Straße", at: [51.817935, 8.152825], faces: 220, source: ATH,
@@ -125,7 +125,7 @@ export const MONUMENTS = [
   {
     id: "hoehenmarke-kreuzkirche", name: "Höhenmarke an der Kreuzkirche", at: [51.7997952, 8.2031441], faces: 4, up: 0.75, source: ATH,
     light: [["#5b4b45", -0.1, 0.1, -0.1, 0, 0.1, 0.3]],
-    notes: "Built in Blender after a photo by Ath (CC0) on Wikimedia Commons. The list of monuments gives its width of 13 cm. Where it hangs on the north wall, and that it is 0.95 m over the ground, is estimated.",
+    notes: "Built in Blender after a photo by W.Strickling (CC BY-SA 4.0) on Wikimedia Commons. The list of monuments gives its width of 13 cm. Where it hangs on the north wall, and that it is 0.95 m over the ground, is estimated.",
   },
   {
     id: "wegekapelle-suenninghausen", name: "Wegekapelle in Sünninghausen", at: [51.768454, 8.154673], faces: 115, source: ATH,
