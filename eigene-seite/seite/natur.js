@@ -37,11 +37,13 @@ export function leadOf({ signs }, day) {
 /** The moments of a crop's year that its card names, with the entries that hold for each kind of field. */
 const SERIES = { wheat: ["wheat", "Winterweizen"], barley: ["barley", "Wintergerste"], rye: ["rye", "Winterroggen"], oats: ["oats", "Hafer"], maize: ["maize", "Mais"], rape: ["rape", "Winterraps"], beet: ["beet", "Rüben"], meadow: ["grass", "Grünland"], ley: ["grass", "Grünland"], orchard: ["cherry", "Süßkirschen"] };
 const MOMENTS = [["bloom", "Blüte"], ["over", "Ende der Blüte"], ["ear", "Ähren"], ["ripe", "Reife"], ["silage", "Erster Schnitt"], ["hay", "Erstes Heu"], ["cut", "Ernte"], ["sown", "Aussaat"]];
-/** What the calendar says about a kind of field: the crop that was watched, and for each moment its day in both years, or null where nobody wrote it down. */
+/** What to know about a date that is out of line. How to compare one stands in BUILDING.md, under "Trees and fields through the year". */
+const ODD = { rape: "Die Blüte von 1976 ist auffallend spät notiert. An der Hälfte von 31 anderen Orten im Umkreis von 60 Kilometern blühte Raps damals spätestens am 2. Mai." };
+/** What the calendar says about a kind of field: the crop that was watched, and for each moment its day in both years, or null where nobody wrote it down. `odd` warns of a date that is out of line. */
 export function fieldOf({ signs }, kind) {
   if (!SERIES[kind]) return null;
   const [id, name] = SERIES[kind];
-  return { name, moments: MOMENTS.flatMap(([moment, label]) => { const days = signs[`${id}.${moment}`]?.slice(0, 2); return days?.some((d) => d !== null) ? [[id === "maize" && moment === "ear" ? "Fahnen" : id === "oats" && moment === "ear" ? "Rispen" : label, days]] : []; }) };
+  return { name, odd: ODD[id], moments: MOMENTS.flatMap(([moment, label]) => { const days = signs[`${id}.${moment}`]?.slice(0, 2); return days?.some((d) => d !== null) ? [[id === "maize" && moment === "ear" ? "Fahnen" : id === "oats" && moment === "ear" ? "Rispen" : label, days]] : []; }) };
 }
 
 /** What the map can draw, in the words of its calendar. */

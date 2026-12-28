@@ -560,7 +560,7 @@ What we learned:
 - **It costs nothing where nobody uses it.** The trees' shaders get these lines only while a calendar shows, through the define `YEAR`. They are built ahead when a page first asks, with the shapes that they paint, because the map would stand still for a moment otherwise.
 - **Every tree has its own week,** and trees move to a new day step by step. Fields of one crop change together, because the dates hold for a region and not for a field.
 - **What is estimated:** the colors, how long a bloom lasts, how tall a crop is on a day, and all dates that a page doesn't give. After its harvest a field gets the same crop again.
-- **One observation can be odd.** Compare a date with other stations before you trust it. Rape in 1976 bloomed on 20 May in Stromberg, which is late. Of 941 stations in Germany, half saw it by 10 May and 95 of 100 by 23 May, so it stayed.
+- **One observation can be odd.** Compare a date with other stations before you trust it. Around Stromberg rape bloomed on 20 May 1976 and was cut 41 days later. The weather service marks both as right, but of 729 stations only 3 in 100 had so few days between them, and at half of 31 stations within 60 km rape was in bloom by 2 May. The map keeps what was written down, and the card of a field says that the date is out of line.
 
 ## Kinds of trees in the woods
 

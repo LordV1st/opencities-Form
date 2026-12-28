@@ -133,6 +133,6 @@ test("someone who leaves before the file is there gets no calendar", async () =>
 test("a field's card names both years, and says so when nobody watched its crop", () => {
   const rape = natur.card({ crop: "Winterraps", kind: "rape", area: 3.2 });
   assert.deepEqual(rape.rows.slice(0, 3), [["Größe", "3,2 Hektar"], ["Blüte", "1976 am 20. Mai, 2026 am 6. April"], ["Reife", "1976 nicht notiert, 2026 am 1. Juli"]]);
-  assert.match(rape.foot, /nicht für dieses Feld/);
+  assert.match(rape.foot, /^Die Blüte von 1976 ist auffallend spät notiert\. .*nicht für dieses Feld/);
   assert.match(natur.card({ crop: "Spargel", kind: "asparagus", area: 1 }).foot, /keine Beobachtungen/);
 });

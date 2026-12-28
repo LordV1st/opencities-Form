@@ -48,7 +48,7 @@ export const natur = {
     const said = (at, year) => `${year} ${at === null ? "nicht notiert" : `am ${code.wordsOf(at)}`}`;
     return {
       name: f.crop, rows: [size, ...known.moments.map(([label, days]) => [label, days.map((at, i) => said(at, file.years[i])).join(", ")])],
-      foot: `Die Termine gelten für ${known.name} in der Gegend um Stromberg, nicht für dieses Feld. Was hier ${file.years[0]} wuchs, ist nicht bekannt.`,
+      foot: `${known.odd ? `${known.odd} ` : ""}Die Termine gelten für ${known.name} in der Gegend um Stromberg, nicht für dieses Feld. Was hier ${file.years[0]} wuchs, ist nicht bekannt.`,
     };
   },
 };
