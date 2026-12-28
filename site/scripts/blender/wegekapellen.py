@@ -9,7 +9,7 @@ from bauen import monument
 from bildstoecke import apse, keyhole
 from denkmal_gewand import dead
 from denkmal_gruppe import Figure
-from kapellen import D, bricks, chapel, hipped, ring, slates, slope, tiles
+from kapellen import D, arch_brick, bricks, chapel, hipped, ring, slates, slope, tiles
 from kleine_schaetze import at, flowers, lines
 from wegekreuze import pointed
 
@@ -87,7 +87,7 @@ def nr38():
     hw, eaves, ridge, w, spring, rise = 0.94, 2.02, 2.96, 0.43, 1.36, 0.66
     brick = bricks(tones=("#8b4536", "#a35a45", "#5d3430"), joint="#a39884")
     parts = chapel(hw, eaves, ridge, (w, 0.16, spring, rise), 1.25, brick, sill, green, gable="roof", bar=0.115, foot=0.20, niche=0.55, roof=tiles("pale tiles", ("#a69a80", "#b7ab90", "#8b8068")), sill=sill)
-    parts += ring(w + 0.135, spring, rise + 0.15, 0.115, -0.040, 0.06, kit.stone("arch brick", ["#8b4536", "#a35a45", "#6d3a30"], grain=0.0016, soot=0.45), kit.stone("mortar", ["#a39884", "#b3a894", "#918672"], grain=0.001))
+    parts += ring(w + 0.135, spring, rise + 0.15, 0.115, -0.040, 0.06, arch_brick(("#8b4536", "#a35a45", "#6d3a30")), kit.stone("mortar", ["#a39884", "#b3a894", "#918672"], grain=0.001))
     k = (ridge - eaves) / hw
     for s in (-1, 1):
         a, b = (0, ridge), (s * 1.42, eaves - 0.48 * k)

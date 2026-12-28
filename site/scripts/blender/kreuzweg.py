@@ -14,7 +14,7 @@ from bauen import monument
 from bildstoecke import apse
 from denkmal_gewand import dead
 from denkmal_gruppe import Group, drape, fallen, tree
-from kapellen import D, bricks, buttress, chapel, gate, grille, iron_cross, ring, slates, stone_cross, tiles
+from kapellen import D, arch_brick, bricks, buttress, chapel, gate, grille, iron_cross, ring, slates, stone_cross, tiles
 from kleine_schaetze import at, flowers, lantern, letters
 from wegekreuze import pointed
 
@@ -78,7 +78,7 @@ def people2():
     tree(g.lump(), (0.33, -0.14, 0.62), (0.10, 0.04, 1.36), (-0.06, 0.02, 1.32), (0.16, 0.05, 1.12), 0.095, 0.06)
     s = g.one(-0.36, 0.04, 14, 1.03).tunic(boots=True, hem=0.33)
     s.cloak(low=0.16, wide=0.13).head(helmet=True, beard=True, turn=30).arm(1, there=(-0.13, 0.02, 0.88), bare=True).arm(-1, (-0.115, -0.05, 0.47), bare=True)
-    jesus(g, -0.02, -0.06, 6, nod=-6, high=1.12, look=8).cloak(low=0.03).arm(-1, (0.055, -0.135, 0.705), wide=True).arm(1, (0.070, -0.138, 0.715), wide=True)
+    jesus(g, -0.02, -0.06, 6, nod=-6, high=1.12, look=8).cloak(low=0.03).arm(-1, (0.040, -0.128, 0.690), wide=True, fingers=(0.1, -0.1, 1)).arm(1, (0.058, -0.130, 0.692), wide=True, fingers=(0, -0.1, 1))
     w = g.one(0.36, -0.04, -46, 0.98, bow=6).tunic(hem=0.36, stride=0.09, boots=True)
     w.head(hair="short", beard=True, turn=-10, nod=-14).arm(-1, there=(0.25, -0.17, 0.70)).arm(1, there=(0.23, -0.10, 1.00))
     return g
@@ -550,8 +550,8 @@ def k11():
     big = pointed(0, 1.86, 0.80, 1.86, 1.12, 16)[1:-1]
     small = pointed(0, 1.86, w + 0.10, 1.86, w + 0.10, 16)[1:-1]
     parts += D(pale, kit.board("field", [*big, *small[::-1]], 0.03, at(0, -0.020), 0.0))
-    parts += ring(0.80, 1.86, 1.12, 0.16, -0.050, 0.07, kit.stone("arch brick", ["#7d3c30", "#93493a", "#613028"], grain=0.0016, soot=0.4), kit.stone("mortar", ["#94836f", "#a4937f", "#83735f"], grain=0.001))
-    parts += D(kit.stone("arch brick", ["#8b4030", "#a0503c", "#6c342a"], grain=0.0016), *[kit.board("round brick", [(q * math.cos(a), 2.76 + q * math.sin(a)) for q, a in ((0.115, t), (0.19, t), (0.19, t + 0.34), (0.115, t + 0.34))], 0.04, at(0, -0.040), 0.0) for t in np.linspace(0, 2 * math.pi, 17)[:-1]]) + D(pale, kit.board("disc", [(0.112 * math.cos(a), 2.76 + 0.112 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 25)[:-1]], 0.03, at(0, -0.030), 0.0))
+    parts += ring(0.80, 1.86, 1.12, 0.16, -0.050, 0.07, arch_brick(("#7d3c30", "#93493a", "#613028")), kit.stone("mortar", ["#94836f", "#a4937f", "#83735f"], grain=0.001))
+    parts += D(arch_brick(("#8b4030", "#a0503c", "#6c342a")), *[kit.board("round brick", [(q * math.cos(a), 2.76 + q * math.sin(a)) for q, a in ((0.115, t), (0.19, t), (0.19, t + 0.34), (0.115, t + 0.34))], 0.04, at(0, -0.040), 0.0) for t in np.linspace(0, 2 * math.pi, 17)[:-1]]) + D(pale, kit.board("disc", [(0.112 * math.cos(a), 2.76 + 0.112 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 25)[:-1]], 0.03, at(0, -0.030), 0.0))
     parts += D(stone, kit.board("keystone", [(-0.06, 2.95), (0.06, 2.95), (0.105, 3.17), (-0.105, 3.17)], 0.08, at(0, -0.075), 0.004)) + letters("XI", 0, -0.0765, 3.02, 0.085, kit.plain("numeral", "#6e675a", 0.8), 0.004)
     wall = bricks(tones=("#8b4030", "#a0503c", "#6c342a"), joint="#94836f")
     for s in (-1, 1):

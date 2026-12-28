@@ -14,7 +14,20 @@ from kleine_schaetze import at, letters
 from wegekreuze import D, pointed
 
 
+def faded(color, gray=0.24, dark=0.90):
+    """A color of a photo as the paint needs it: the light of our pictures makes red stronger than it is."""
+    rgb = [int(color[i:i + 2], 16) for i in (1, 3, 5)]
+    level = 0.3 * rgb[0] + 0.59 * rgb[1] + 0.11 * rgb[2]
+    return "#" + "".join(f"{round((v + (level - v) * gray) * dark):02x}" for v in rgb)
+
+
+def arch_brick(tones=("#8d4433", "#a35641", "#713629")):
+    """For bricks that are built one by one."""
+    return kit.stone("arch brick", [faded(t) for t in tones], grain=0.0016, soot=0.4)
+
+
 def bricks(name="brick", tones=("#8a4030", "#a0523d", "#6f3328"), joint="#b9ab96", on_map=None, **more):
+    tones = [faded(t) for t in tones]
     return kit.masonry(name, tones, joint, on_map=f"brick {on_map or tones[0]}", **more)
 
 
@@ -211,7 +224,7 @@ def chapel(hw, eaves, ridge, arch, deep=1.5, wall=None, stone=None, white=None, 
         front = 0.16 if table_look is not None else 0.20
         parts += D(table_look or wall, kit.block("shelf", -w * 0.998, w * 0.998, front, thick + room * 0.8, z0, table - 0.05, 0.0))
         parts += D(table_top or stone, kit.block("shelf top", -w * 0.998, w * 0.998, front - 0.02, thick + room * 0.9, table - 0.055, table, 0.004))
-    parts += ring(w, spring, rise, bar, -0.014, 0.05, kit.stone("arch brick", ["#8d4433", "#a35641", "#713629"], grain=0.0016, soot=0.4), joint, key=0.075 if key else 0.0)
+    parts += ring(w, spring, rise, bar, -0.014, 0.05, arch_brick(), joint, key=0.075 if key else 0.0)
     if key:
         m, r = ends(w, rise)
         top = spring + math.sqrt(max(0, (r + bar) ** 2 - m * m))

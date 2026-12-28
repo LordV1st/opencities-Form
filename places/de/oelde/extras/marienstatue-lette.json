@@ -1,0 +1,11 @@
+{
+  "id": "marienstatue-lette",
+  "name": "Efeu an der Marienstatue in Lette",
+  "by": "LordV1st",
+  "checked": "2026-12-28",
+  "notes": "Seen in a photo by Ath (CC0) on Wikimedia Commons: a wall behind the statue, covered with ivy. The kinds and sizes are estimated.",
+  "hedges": [
+    {"line": [ [51.8848503, 8.1582093], [51.8848233, 8.1582673] ], "kind": "ivy", "tall": 2.6, "wide": 0.5}
+  ],
+  "clear": {"trees": [ [ [51.8848536, 8.1582132], [51.8848265, 8.1582713], [51.884795, 8.1582328], [51.884822, 8.1581747] ] ]}
+}

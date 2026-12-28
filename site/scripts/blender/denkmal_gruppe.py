@@ -34,12 +34,35 @@ def drape(clay, at, turn, high, deep=0.013, size=0.050, along=(0, 0, 1), seed=1,
     clay.f[spots] += (deep * high * cut * fade).astype(np.float32)
 
 
+def pleated(person, top, hem, waist, wide, pleats, deep, seed, lean=(0.0, 0.0)):
+    """Cloth that hangs from a waist and widens down to its hem, as a shape for clay. `waist` and `wide` are half the width and half the depth at both ends, in heights of the person, and `lean` moves the hem."""
+    at, m, h = np.asarray(person.at, np.float32), np.asarray(person.m, np.float32), person.high
+    reach = np.array((max(wide) + abs(lean[0]) + 0.03, max(wide) + abs(lean[1]) + 0.03, 0.0)).max() * h
+    rng = np.random.default_rng(seed)
+    a1, a2, a3 = rng.uniform(0, 6.28, 3)
+
+    def far(x, y, z):
+        d = [x - at[0], y - at[1], z - at[2]]
+        u, v, w = ((d[0] * m[0, i] + d[1] * m[1, i] + d[2] * m[2, i]) / h for i in range(3))
+        t = np.clip((top - w) / (top - hem), 0, 1)
+        u, v = u - lean[0] * t, v - lean[1] * t
+        rx, ry = (waist[i] + (wide[i] - waist[i]) * t ** 0.85 for i in range(2))
+        a = np.arctan2(u, -v)
+        # Broad folds with sharp valleys between them, not all alike, which grow toward the hem.
+        a = a + 0.22 * np.sin(2 * a + a1) + 0.10 * np.sin(3 * a + a2 + 1.5 * t)
+        fold = np.abs(np.sin(a * pleats / 2 + a3)) ** 0.75 * (0.75 + 0.25 * np.sin(2.5 * a + a2)) - 0.55
+        return np.maximum((np.hypot(u / rx, v / ry) - 1 - deep * t ** 0.6 * fold) * np.minimum(rx, ry), np.maximum(hem - w, w - top)) * h * 0.85
+    lo, hi = np.array(at) - reach, np.array(at) + reach
+    lo[2], hi[2] = at[2] + hem * h, at[2] + top * h
+    return far, lo, hi
+
+
 class Figure(Person):
     """Someone in a group. `bow` bends the upper body forward and `side` to the viewer's right, in degrees."""
 
     def __init__(self, clay, x, y, z, high, turn=0.0, bow=0.0, side=0.0, seed=1, **more):
         super().__init__(clay, x, y, z, high, turn, **more)
-        self.bow, self.side, self.seed, self.draped = bow, side, seed, False
+        self.bow, self.side, self.seed, self.draped, self.falls = bow, side, seed, False, []
 
     def p(self, x, y, z):
         if self.bow or self.side:
@@ -53,6 +76,7 @@ class Figure(Person):
     def body(self, waist=0.56):
         for s in (-1, 1):
             self.run([(s * 0.042, 0.010, waist), (s * 0.040, 0.006, 0.63), (s * 0.044, 0.0, 0.73), (s * 0.052, 0.006, 0.785)], [0.066, 0.058, 0.062, 0.044], 0.02)
+        self.run([(0, -0.010, waist + 0.02), (0, -0.013, 0.69), (0, -0.004, 0.775)], [0.060, 0.062, 0.044], 0.03)
         return self.run([(-0.092, 0.010, 0.792), (0, 0.004, 0.815), (0.092, 0.010, 0.792)], [0.033, 0.036, 0.033], 0.02)
 
     def girdle(self, z=0.60):
@@ -63,11 +87,9 @@ class Figure(Person):
     def robe(self, wide=0.13, hem=0.0, trail=0.0, belt=False, waist=0.58):
         """A robe to the ground. `trail` lets it run out behind."""
         self.body(waist)
-        for s in (-1, 1):
-            self.run([(s * 0.042, 0.010, waist + 0.02), (s * 0.046, 0.004, (waist + hem) / 2), (s * wide * 0.46, 0.004, hem + 0.02)], [0.062, 0.070, wide * 0.58], 0.02)
-        self.run([(0, -0.02, waist), (0, -0.024, (waist + hem) / 2), (0, -0.030, hem + 0.02)], [0.055, 0.062, wide * 0.52], 0.02)
+        self.falls.append((waist + 0.035, hem, (0.098, 0.072), (wide * 1.10, wide * 0.95), 15, 0.20, (0.0, trail * 0.5)))
         if trail:
-            self.run([(0, 0.03, 0.40), (0, 0.08, 0.16), (0, 0.10 + trail, 0.03)], [0.07, 0.085, 0.055], 0.03)
+            self.run([(0, 0.05, 0.30), (0, 0.09, 0.13), (0, 0.10 + trail, 0.02)], [0.06, 0.075, 0.045], 0.03)
         for s in (-1, 1):
             self.run([(s * 0.048, -0.055, 0.018), (s * 0.058, -0.112, 0.012)], [0.020, 0.013], 0.004)
         if belt:
@@ -78,8 +100,7 @@ class Figure(Person):
         """A short robe with a belt over the legs. `stride` sets the foot at the viewer's right ahead."""
         self.body()
         self.belted, self.legs = True, (stride, boots)
-        for s in (-1, 1):
-            self.run([(s * 0.042, 0.006, 0.57), (s * 0.050, -s * stride * 0.4, 0.46), (s * 0.060, -s * stride * 0.7, hem + 0.02)], [0.064, 0.070, wide], 0.02)
+        self.falls.append((0.605, hem, (0.098, 0.072), (wide * 1.62, wide * 1.36), 19, 0.17, (0.0, 0.0)))
         return self
 
     def kneel(self, one=0, back=0.26, wide=0.10, trail=0.06):
@@ -98,7 +119,10 @@ class Figure(Person):
         """The folds of everything so far. Arms and head come after it, and call it if nobody did."""
         if not self.draped:
             self.draped = True
-            drape(self.c, self.at, self.m, self.high, deep, size, along, self.seed)
+            # What hangs down gets folds of its own, so here the lower half has only soft ones.
+            drape(self.c, self.at, self.m, self.high, deep, size, along, self.seed, low=0.56 if self.falls else -1.0)
+            for i, (top, hem, waist, wide, pleats, much, lean) in enumerate(self.falls):
+                self.c.add(pleated(self, top, hem, waist, wide, pleats, much, self.seed + i, lean), 0.012 * self.high)
             if getattr(self, "belted", False):
                 self.girdle()
             if getattr(self, "legs", None):
@@ -144,17 +168,17 @@ class Figure(Person):
         run = lambda pts, radii, k=0.010, away=False: self.c.run([tuple(p) for p in pts], radii, k * h, 6, away)
         run([a, (a + e) / 2, e, (e + w) / 2, w], [r[0], r[0] * 0.97, r[1], (r[1] + r[2]) / 2, r[2]])
         if not bare:
-            # Folds across the sleeve, closest where it bends.
-            for p, q, spots in ((a, e, (0.45, 0.68, 0.88)), (e, w, (0.12, 0.34, 0.62))):
+            # Folds across the sleeve. None close to the elbow, where a ring would cut into the other half of the arm.
+            for p, q, spots in ((a, e, (0.36, 0.52, 0.68)), (e, w, (0.36, 0.52, 0.72))):
                 d = (q - p) / max(1e-6, np.linalg.norm(q - p))
                 u = np.cross(d, (0, 1.0, 0.2))
                 u = u / np.linalg.norm(u)
                 v = np.cross(d, u)
                 for i, t in enumerate(spots):
-                    o, bias = p + (q - p) * t, 0.55 * (-1) ** i
-                    run([o + (u * math.cos(f) + v * math.sin(f)) * r[0] * 1.02 + d * r[0] * bias * math.cos(f) for f in np.linspace(0, 2 * math.pi, 9)], [0.0045 * h] * 9, 0.006, True)
+                    o, bias = p + (q - p) * t, 0.45 * (-1) ** i
+                    run([o + (u * math.cos(f) + v * math.sin(f)) * r[0] * 1.10 + d * r[0] * bias * math.cos(f) for f in np.linspace(0, 2 * math.pi, 9)], [0.0045 * h] * 9, 0.006, True)
             if wide:
-                run([w, w + np.array((0, 0, -0.05 * h)), w + np.array((0, 0, -0.10 * h)) + (e - w) * 0.25], [r[2], 0.020 * h, 0.010 * h], 0.012)
+                run([w, w + np.array((0, 0, -0.035 * h)) + (e - w) * 0.15, w + np.array((0, 0, -0.075 * h)) + (e - w) * 0.45], [r[2], 0.016 * h, 0.006 * h], 0.012)
             run([w - (w - e) * 0.10, w + (b - w) * 0.35], [r[2] * 0.62, r[2] * 0.62], 0.004, True)
         # The hand: a palm, fingers and a thumb.
         d = (b - w) / max(1e-6, np.linalg.norm(b - w))
@@ -167,12 +191,20 @@ class Figure(Person):
         run([b, b + thumb * 0.016 * h + tip * 0.020 * h + np.array((0, 0, 0.012 * h))], [0.0070 * h, 0.0055 * h], 0.003)
         return self
 
-    def head(self, nod=0.0, turn=0.0, tilt=0.0, scale=1.12, turban=False, cap=False, **more):
+    def head(self, nod=0.0, turn=0.0, tilt=0.0, scale=1.12, turban=False, cap=False, hair="short", **more):
         self.cloth()
-        super().head(nod=nod, turn=turn, tilt=tilt, scale=scale, **more)
+        super().head(nod=nod, turn=turn, tilt=tilt, scale=scale, hair="short", **more)
+        t = kit.turned(0, tilt, 0) @ kit.turned(0, 0, turn) @ kit.turned(nod, 0, 0)
+        o = np.array((0, -0.012, 0.925)) + np.array((math.sin(math.radians(tilt)) * 0.03, -math.sin(math.radians(nod)) * 0.03, 0))
+        if hair == "long":
+            # Strands that leave the face free and fall on the shoulders.
+            q = lambda x, y, z: tuple(o + t @ (np.array((x, y, z)) * scale))
+            self.run([q(0, 0.034, 0.03), q(0, 0.044, -0.03), q(0, 0.040, -0.10)], [0.040 * scale, 0.040 * scale, 0.026 * scale], 0.010)
+            for s in (-1, 1):
+                for i in range(4):
+                    y = -0.016 + 0.017 * i
+                    self.run([q(s * 0.030, y - 0.012, 0.050), q(s * 0.047, y, 0.010), q(s * (0.045 + 0.004 * (i % 2)), y + 0.006, -0.045), q(s * 0.052, y + 0.002, -0.085), q(s * 0.044, y, -0.115)], [0.007 * scale, 0.010 * scale, 0.009 * scale, 0.010 * scale, 0.004 * scale], 0.004)
         if turban or cap:
-            t = kit.turned(0, tilt, 0) @ kit.turned(0, 0, turn) @ kit.turned(nod, 0, 0)
-            o = np.array((0, -0.012, 0.925)) + np.array((math.sin(math.radians(tilt)) * 0.03, -math.sin(math.radians(nod)) * 0.03, 0))
             for i in range(4 if turban else 1):
                 r = 0.058 - 0.007 * i
                 self.run([tuple(o + t @ (np.array((math.sin(a) * r, 0.006 - math.cos(a) * r, 0.030 + 0.015 * i + 0.010 * math.sin(a + i))) * scale)) for a in np.linspace(0, 2 * math.pi, 13)], [0.0125 * scale] * 13, 0.004)

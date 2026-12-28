@@ -1,0 +1,15 @@
+{
+  "id": "wegekreuz-stromberger-strasse",
+  "name": "Sträucher am Wegekreuz an der Stromberger Straße",
+  "by": "LordV1st",
+  "checked": "2026-12-28",
+  "notes": "Seen in a photo by Ath (CC0) on Wikimedia Commons: evergreen shrubs in front of the cross, and young beeches behind it. The kinds and sizes are estimated.",
+  "bushes": [
+    {"at": [51.810853, 8.1617108], "kind": "privet", "tall": 0.9, "wide": 1.1},
+    {"at": [51.8108659, 8.1616927], "kind": "privet", "tall": 0.8, "wide": 1},
+    {"at": [51.8108382, 8.1616996], "kind": "beech", "tall": 2.2, "wide": 1.6},
+    {"at": [51.8108467, 8.1616762], "kind": "beech", "tall": 2.7, "wide": 1.7},
+    {"at": [51.8108608, 8.1616663], "kind": "beech", "tall": 2, "wide": 1.5}
+  ],
+  "clear": {"trees": [ [ [51.8108381, 8.1617078], [51.8108639, 8.1616674], [51.8108939, 8.1617176], [51.810868, 8.161758] ] ]}
+}

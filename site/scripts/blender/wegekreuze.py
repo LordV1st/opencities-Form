@@ -322,5 +322,7 @@ def nr31():
     c.add(kit.egg((0.03, 0.085, 0.72), (0.07, 0.032, 0.13)), 0.03).add(kit.egg((-0.02, 0.092, 0.92), (0.034, 0.026, 0.042)), 0.02)
     lo, hi = (-0.42, -0.22, -0.14), (0.42, 0.22, 1.42)
     c.press(lo, hi, lambda x, y, z: 0.012 * kit.cloud(x, y, z * 0.35, 0.09, 4) + 0.009 * np.abs(kit.cloud(x, y, z * 0.22, 0.035, 5)) + 0.004 * np.clip(kit.cloud(x, y, z, 0.018, 6), 0, 1))
+    # One edge has broken away more than the other.
+    c.press(lo, hi, lambda x, y, z: 0.050 * np.clip((-x - 0.14) / 0.12, 0, 1) * np.clip(0.35 + kit.cloud(x * 0.3, y * 0.5, z, 0.10, 8), 0, 1) * np.clip((z - 0.16) / 0.1, 0, 1))
     worn = kit.stone("worn sandstone", ["#7d8870", "#97a18a", "#85684e"], moss="#6b7d45", lichen="#b4bba6", grain=0.003, soot=0.55, stain="#46503a")
     return D(worn, c.mesh("slab", 1))
