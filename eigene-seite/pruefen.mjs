@@ -964,7 +964,7 @@ if (what !== "quer") {
   await shot("plan-liste");
   await press("#chips .on button + button");
   await areas(() => window.oelde.areaStatus().on === 0, "The land-use plans stay after their theme is off");
-  // The monuments: their light rises, a tap opens the church on the market, the old border wall has a button, and the search knows the last street pump.
+  // The monuments: their light rises, a tap opens the church on the market, the old border wall has a button for its 14 pieces, one of them in two parts, and the search knows the last street pump.
   await page.evaluate(() => window.oelde.setCamera({ at: [51.82568, 8.14418], facing: 0, distance: 420, rise: 1.05, lift: 5 }));
   await theme("Denkmäler");
   await areas(() => { const s = window.oelde.areaStatus(); return s?.on === 1 && s.dots > 100 && s.glow.risen === 1; }, "The monuments don't appear");
@@ -972,13 +972,13 @@ if (what !== "quer") {
   await page.evaluate(() => window.oelde.setCamera({ at: [51.82568, 8.14418], facing: 0, distance: 220, rise: 1.05, lift: 5 }));
   await wait(3000);
   await shot("denkmaeler");
-  await page.evaluate(() => window.oelde.tap(0, -0.2));
+  await page.evaluate(() => { for (let y = 0; y > -0.4 && !document.querySelector("#sheet.card:not([hidden])"); y -= 0.02) window.oelde.tap(0, y); });
   await areas(() => document.querySelector("#sheet.card #title")?.textContent === "St. Johannes", "A tap on the church doesn't open its card");
   expect(/Baudenkmal Nr. 8/.test(await page.textContent("#page")) && /Denkmalliste/.test(await page.textContent("#page")), "The card of a monument has the wrong words");
   await shot("denkmal");
   await press("#back");
   await page.evaluate(() => [...document.querySelectorAll("#page button")].find((b) => b.textContent === "Landwehr").click());
-  await areas(() => window.oelde.areaStatus().areas === 14 && window.oelde.areaStatus().glow.risen === 1, "The old border wall doesn't stand alone");
+  await areas(() => window.oelde.areaStatus().areas === 15 && window.oelde.areaStatus().glow.risen === 1, "The old border wall doesn't stand alone");
   await page.evaluate(() => [...document.querySelectorAll("#page button")].find((b) => b.textContent.startsWith("Landwehr im Sundern")).click());
   await areas(() => /verboten/.test(document.querySelector("#sheet.card #page")?.textContent), "The card of the old border wall doesn't say that nobody may dig there");
   await wait(5000);
