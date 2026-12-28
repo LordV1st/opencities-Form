@@ -496,17 +496,21 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   const under = (x: number, y: number) => (bare() ? null : pick(rayAt(x, y), everySolid(), city.ground)?.id || null);
   /** Chooses something and says so. From then on people mean that when they come closer. */
   const take = <T>(layer: { choose(id: string): T }, id: string, tell?: (what: T) => void) => { closer?.forget(); tell?.(layer.choose(id)); };
-  /** Chooses something tall at a spot on the screen, in pixels. A dot lies over everything, and otherwise no building may stand in front of it. */
-  const chooseTall = <T>(layer: () => { under(px: number, py: number, eye: THREE.PerspectiveCamera, width: number, height: number, slack: number): { id: string; far: number; dot?: THREE.Vector3 } | null; choose(id: string): T | null } | null, tell?: (what: T | null) => void) => (px: number, py: number, slack: number) => {
-    const what = layer()?.under(px, py, camera, width, height, slack);
+  /** The wind turbine or the pylon that people mean at a spot on the screen, in pixels, and what chooses it. */
+  const tallAt = (px: number, py: number, slack: number) => {
+    const hit = <T>(layer: { under(px: number, py: number, eye: THREE.PerspectiveCamera, width: number, height: number, slack: number): import("./dots.ts").Hit | null; choose(id: string): T } | null, tell?: (what: T) => void) => { const what = layer?.under(px, py, camera, width, height, slack); return what ? [{ ...what, choose: () => take(layer!, what.id, tell) }] : []; };
+    return [...hit(turbines, onTurbine), ...hit(power, onPylon)].sort((a, b) => a.off - b.off)[0] ?? null;
+  };
+  /** Chooses it. A dot lies over everything, and otherwise no building may stand in front of it. */
+  const chooseTall = (px: number, py: number, slack: number) => {
+    const what = tallAt(px, py, slack);
     if (!what) return false;
     const first = what.dot ? null : pick(rayAt((px / width) * 2 - 1, 1 - (py / height) * 2), everySolid(), city.ground);
     if (first && first.box.distanceToPoint(camera.position) < what.far - 40) return false;
     select(null);
-    take(layer()!, what.id, tell);
+    what.choose();
     return true;
   };
-  const chooseTurbine = chooseTall(() => turbines, onTurbine), choosePylon = chooseTall(() => power, onPylon);
   /** Chooses the solar plant at a spot on the screen, in pixels, unless a building stands in front of it. Modules on a roof belong to their building until someone looks at the solar plants. */
   const chooseSolar = (px: number, py: number, slack: number) => {
     if (!solar) return false;
@@ -597,7 +601,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     return true;
   };
   /** Everything besides buildings and the ground that a tap can choose, what counts first at the front, with how many pixels a mouse and a finger may miss it by. */
-  const small = [[chooseBus, 3, 10], [chooseRoad, 2, 8], [chooseTrail, 4, 11], [chooseCharging, 3, 9], [chooseTurbine, 4, 10], [choosePylon, 3, 9], [chooseSolar, 3, 9]] as const;
+  const small = [[chooseBus, 3, 10], [chooseRoad, 2, 8], [chooseTrail, 4, 11], [chooseCharging, 3, 9], [chooseTall, 4, 10], [chooseSolar, 3, 9]] as const;
   /** Chooses an area, something small or a roof at a spot on the screen, in pixels, if there is any. */
   const chooseSmall = (px: number, py: number, slackOf: (mouse: number, finger: number) => number) => !olden?.year && (chooseArea(px, py) || small.some(([choose, mouse, finger]) => choose(px, py, slackOf(mouse, finger))) || chooseRoof(px, py));
   /** The side to look from: open country far below, and not much of a turn. A cliff shows its face there, and a fall its whole drop. */
@@ -1296,7 +1300,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   const meantAt = (px: number, py: number) => {
     const dot = dotAt(px, py);
     if (dot) return dot;
-    const seen = seenAt(px, py), [first, second] = olden?.year ? [] : [turbines, power].map((layer) => layer?.under(px, py, camera, width, height, 12)), tall = ((first?.off ?? 1) < (second?.off ?? 1) ? first : second)?.spot;
+    const seen = seenAt(px, py), tall = olden?.year ? null : tallAt(px, py, 12)?.spot;
     return tall && (!seen || camera.position.distanceTo(seen) > camera.position.distanceTo(tall) * 1.5) ? tall : seen;
   };
   /** The houses around a spot and all trees, as far as they are drawn. */

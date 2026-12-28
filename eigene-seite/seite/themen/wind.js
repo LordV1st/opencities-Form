@@ -1,10 +1,10 @@
-import { number, powerOf, runs, TAP, upright } from "../bau.js";
+import { number, powerOf, runs, sunny, TAP, upright } from "../bau.js";
 import { nearest } from "./naechste.js";
 
 const seen = nearest();
 let /** The turbine whose house the view came close to last. From there its button leads down to the door. */ up = null, /** What `up` becomes with the next card. The old one goes first. */ soon = null;
 /** The house on top of the tower, from behind its blades, so that they never sweep past in front of it, and from the side that gets more sun. */
-const houseOf = (city, { at, hub, house }, facing) => ({ at, facing: (facing + (facing < 180 ? 295 : 65)) % 360, distance: (12 + house * 2.4) * (upright() ? 1.3 : 1), rise: 0.16, lift: city.knoll(at) + hub });
+const houseOf = (city, { at, hub, house }, facing) => ({ at, facing: sunny([facing + 295, facing + 65]), distance: (12 + house * 2.4) * (upright() ? 1.3 : 1), rise: 0.16, lift: city.knoll(at) + hub });
 /** The foot of the tower with its door. */
 const footOf = (city, { at, foot }, door) => ({ at, facing: (door + 160) % 360, distance: (10 + foot * 4) * (upright() ? 1.3 : 1), rise: 0.2, lift: city.knoll(at) + 3 });
 export const wind = {

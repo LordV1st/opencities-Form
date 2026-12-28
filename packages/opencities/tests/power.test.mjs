@@ -115,9 +115,9 @@ test("while people look at the lines, a dot stands over each pylon and a tap on 
 test("whoever comes closer ends up in front of a pylon, and not among its bars", () => {
   const { power } = stand();
   look(0, 25, -200, 150); power.step(0.1, camera.position); assert.equal(power.middle(camera.position), null, "nothing is chosen");
-  const { head } = power.choose("n2"), middle = power.middle(camera.position), { spot } = power.under(400, 400, camera, 800, 800, 4), off = (p) => Math.hypot(p.x, p.z + 200);
+  const { head } = power.choose("n2"), middle = power.middle(camera.position), [{ spot, off: right }, { off: beside }] = [400, 406].map((x) => power.under(x, 400, camera, 800, 800, 4)), off = (p) => Math.hypot(p.x, p.z + 200);
   assert.deepEqual([head.tall, head.wide], [5, 6]); assert.ok(Math.abs(head.high - 22.5) < 0.5, "between its lowest arm and its tip");
-  assert.ok(off(middle) > 0.2 && off(middle) < 1 && middle.distanceTo(camera.position) < 150); assert.ok(Math.abs(spot.y - 25) < 0.5, "as high as the tap");
+  assert.ok(off(middle) > 0.2 && off(middle) < 1 && middle.distanceTo(camera.position) < 150); assert.ok(Math.abs(spot.y - 25) < 0.5, "as high as the tap"); assert.ok(right < 0.1 && beside > 0.2 && beside < 1, "and it says how closely the tap met it");
   power.dispose();
 });
 
