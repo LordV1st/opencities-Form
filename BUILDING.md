@@ -204,6 +204,9 @@ What we have learned so far about building cities, towns and national parks, and
 - **Check that a stadium's plain bowl is gone.** The map draws an open stadium without a map id, and `npm run landmark` removes the one that the model's `at` stands in. When OpenStreetMap maps the stands as a C, the middle of the pitch is outside it, and the bowl stays over the model. At The Oval the model hangs on a spot in a stand instead.
 - **A front that is newer than the laser scan can be measured from one good photo.** Find the photo's camera from corners that the scan does have, such as light masts and the rim, then measure the new walls with it. In Dallas the two halves of a symmetrical front agreed to about 1 m, which is a good test. Check the date of the photo first: a stadium that was just rebuilt has far more old photos than new ones.
 - **Several photos give the walls even without a scan.** For the SIS Building, we matched five photos to the map's outline at once and measured the steps, windows and terraces. The heights we could see were within about 1.5 m of the laser scan that we got later. A roof hidden behind the towers was up to 7 m off, and the map's outline was about 3% too long, which only the scan showed.
+- **Eight corners are enough to find a photo's camera,** if both the photo and a scan or mesh show them. For a church in Oelde every window, ledge and step could then be read to about 10 cm, and a picture of the model from the same spot showed what was still wrong.
+- **Cut a wall where light falls on it.** Soft shade is kept only at the corners of a model's triangles. A wall whose corners all stood behind buttresses turned dark all over, so it now ends at the windows between them.
+- **Give each stone of a drawn wall one factor for its brightness,** not one each for red, green and blue. Otherwise the wall looks like confetti.
 
 ### Real wall colors
 

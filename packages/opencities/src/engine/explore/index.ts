@@ -4,7 +4,7 @@ import { CLEARANCE, type Tunnel, tunnelAt, tunnelLevel, WALL_HALF } from "../tun
 import { addTraveler } from "../beside.ts";
 import type { buildCity } from "../build.ts";
 import type { Deck, DeckPaths } from "../hills.ts";
-import { pick, type Solid } from "../pick.ts";
+import { holds, pick, type Solid } from "../pick.ts";
 import { type Body, stopsOf } from "../traffic.ts";
 import { loadAvatar } from "./avatar.ts";
 import { aboveHead, bubbleOf, fits, labelOf } from "./bubble.ts";
@@ -552,7 +552,8 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
       const far = ((driving && drive.cycling ? 6.2 : sitting ? 7.4 + (driving ? Math.max(0, drive.along(turn)) * 0.022 : 0) : 4.6) + 5 * Math.sqrt(above)) * (1 - 0.4 * close), down = Math.min(1.2, pitch + above * 0.12);
       const back = new THREE.Vector3(Math.sin(yaw) * Math.cos(down), Math.sin(down), Math.cos(yaw) * Math.cos(down));
       ray.set(aim, back);
-      const wall = pick(ray, world.between(at.x, at.z, at.x + back.x * (far + 0.5), at.z + back.z * (far + 0.5))), hit = new THREE.Vector3();
+      // Someone between the buttresses of a church is within its outline and still outdoors, so that outline doesn't stop the camera. `behind` finds the walls.
+      const wall = pick(ray, world.between(at.x, at.z, at.x + back.x * (far + 0.5), at.z + back.z * (far + 0.5)).filter((s) => !s.rough || !holds(s.ring, at.x, -at.z))), hit = new THREE.Vector3();
       let room = far;
       if (wall) { const d = distanceTo(ray, wall); if (d < room + 0.4) room = Math.max(0.15, d - 0.4); }
       room = world.behind(aim, back, room);

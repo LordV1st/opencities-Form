@@ -42,6 +42,8 @@ export function frame(x, y, turn) {
 
 // ---- Drawing ----
 
+/** Where a spot [u, z] on a wall lies in the picture of a look. `shift` moves the picture along. */
+export const spotOn = (look, u, z, shift = 0) => { const [w, h] = look.size ?? [1, 1]; return [(u + shift) / w + 40, 40 - z / h]; };
 /** The top and the sides of a standing seam, which catch more and less light than the sheets between them. */
 const fold = (look) => [1.42, 0.62].map((k) => ({ kind: 4, color: tone(look.flat, k) }));
 
@@ -65,7 +67,6 @@ export function pen(m, { phone = false, light = false } = {}) {
   /** The wall from `a` to `b` as someone outside sees it, from left to right. On it, `u` runs along the wall, `d` stands out toward the viewer, and `z` is the height. */
   const wall = (F, a, b) => {
     const long = hypot(b[0] - a[0], b[1] - a[1]), t = [(b[0] - a[0]) / long, (b[1] - a[1]) / long], at = (u, d, z) => F([a[0] + t[0] * u + t[1] * d, a[1] + t[1] * u - t[0] * d, z]);
-    const spotOn = (look, u, z, shift = 0) => { const [w, h] = look.size ?? [1, 1]; return [(u + shift) / w + 40, 40 - z / h]; };
     const f = {
       long, at,
       /** A flat piece of any outline, given as [u, z] counterclockwise. */
@@ -153,7 +154,7 @@ export function pen(m, { phone = false, light = false } = {}) {
           const k = (i + 1) % n, [a, b] = [profile[j], profile[j + 1]], l = hypot(b[0] - a[0], b[1] - a[1]) || 1, [up, out] = [(a[1] - b[1]) / l, (b[0] - a[0]) / l], N = (m) => { const s = round ? unit(m) : side(dirs[i]); return way(s[0] * up, out, s[1] * up); }, far = hypot(path[k][0] - path[i][0], path[k][1] - path[i][1]);
           quad(look, [P(i, a), P(k, a), P(k, b), P(i, b)], { tint: up > 0.8 && dirs[i][0] > 0.6 ? look.worn ?? tint : tint, normals: [N(miter[i]), N(miter[k]), N(miter[k]), N(miter[i])], uv: [[0, 0], [far, 0], [far, l], [0, l]].map(([x, y]) => spotOn(look, x + path[i][0], y + path[i][1])) });
         }
-        if (ends && !closed) for (const [i, first] of [[0, true], [n - 1, false]]) for (const t of ShapeUtils.triangulateShape(profile.map((p) => new Vector2(...p)), [])) { const c = t.map((j) => P(i, profile[j])); tri(look, first ? c : [c[0], c[2], c[1]], { tint, uv: t.map((j) => spotOn(look, profile[j][1], path[i][1] + profile[j][0])) }); }
+        if (ends && !closed) for (const [i, first] of [[0, true], [n - 1, false]]) for (const t of ShapeUtils.triangulateShape(profile.map((p) => new Vector2(...p)), [])) { const [a, b, c] = t, k = first ? [a, c, b] : [a, b, c]; tri(look, k.map((j) => P(i, profile[j])), { tint, uv: k.map((j) => spotOn(look, profile[j][1], path[i][1] + profile[j][0])) }); }
       },
       /** A round boss that stands out from the wall, turned around the spot [u, z]: a list of [radius, out] from the rim to the middle. */
       boss(look, [u, z], list, { sides = phone ? 10 : 20, petals = 0 } = {}) { for (let i = 0; i + 1 < list.length; i++) for (let k = 0; k < sides; k++) { const p = (j, n) => { const a = (n / sides) * 2 * PI, [r, d] = list[j]; return at(u + r * cos(a), d - (petals && r > 0 && n % (sides / petals) === 0 ? 0.018 : 0), z + r * sin(a)); }; quad(look, [p(i, k), p(i, k + 1), p(i + 1, k + 1), p(i + 1, k)]); } },
@@ -252,10 +253,10 @@ export const pavers = ({ colors, joint, across, rows, shift = 0.5, w = 512, h = 
 }); };
 /** Smooth sandstone, with a fine grain and faint beds. */
 export const sandstone = ({ base, k = 33 }) => { const fine = grid(256, (u, v) => cloud(u, v, 110, k, 2)), beds = grid(128, (u, v) => cloud(u, v, 3, k + 3, 3)), [r, g, b] = rgb(base); return relief(512, 512, (u, v) => { const grain = fine(u, v) - 0.5, bed = beds(u, (v * 6) % 1) - 0.5, wide = beds(u, v) - 0.5, e = 1 + grain * 0.16 + bed * 0.05 + wide * 0.09, spot = smooth(0.76, 0.86, fine(v, u)) * 0.2; return [r * e, g * (e - 0.004), b * (e - wide * 0.05) - spot * 20, 0.6 + grain * 0.16 - spot * 0.6]; }); };
-/** Roof tiles with a round fold, `across` tiles wide and `rows` rows high. */
-export const pantiles = ({ tones, across = 8, rows = 6, k = 11 }) => { const fine = grid(256, (u, v) => cloud(u, v, 60, k, 2)), wide = grid(128, (u, v) => cloud(u, v, 5, k + 4, 3)); return relief(640, 640, (u, v) => {
+/** Roof tiles with a round fold, `across` tiles wide and `rows` rows high. `patches` is how much wide spots differ: a large roof needs little, or their pattern shows. */
+export const pantiles = ({ tones, across = 8, rows = 6, k = 11, patches = 26 }) => { const fine = grid(256, (u, v) => cloud(u, v, 60, k, 2)), wide = grid(128, (u, v) => cloud(u, v, 5, k + 4, 3)); return relief(640, 640, (u, v) => {
   const x = u * across, y = v * rows, i = floor(x), j = floor(y), f = x - i, g = y - j, own = hash(i, j, k), hump = f < 0.62 ? sin((f / 0.62) * PI) * 0.8 : 0.12 * sin(((f - 0.62) / 0.38) * PI), edge = smooth(0, 0.1, g) * smooth(0, 0.05, f), c = rgb(tones[floor(own * tones.length)]), grain = fine(u, v) - 0.5;
-  return [...c.map((e) => e * (0.55 + 0.45 * edge) * (0.82 + 0.3 * hump) * (0.96 + hash(i, j, k + 2) * 0.08) + grain * 22 + (wide(u, v) - 0.5) * 26), 0.15 + hump * 0.6 + g * 0.2];
+  return [...c.map((e) => e * (0.55 + 0.45 * edge) * (0.82 + 0.3 * hump) * (0.96 + hash(i, j, k + 2) * 0.08) + grain * 22 + (wide(u, v) - 0.5) * patches), 0.15 + hump * 0.6 + g * 0.2];
 }); };
 /** The lowered slats of an outside blind, `n` of them in one copy, with their two tapes. */
 export const slats = ({ color, n = 8 }) => relief(256, 256, (u, v) => { const f = (v * n) % 1, tape = min(abs(u - 0.18), abs(u - 0.82)) < 0.006, c = rgb(color).map((e) => e * (f < 0.1 ? 0.25 : 0.66 + 0.5 * sin(min(1, (f - 0.1) / 0.9) * PI * 0.72))); return [...(tape ? [205, 205, 200] : c), f < 0.1 ? 0 : 0.35 + 0.65 * sin(((f - 0.1) / 0.9) * PI)]; });

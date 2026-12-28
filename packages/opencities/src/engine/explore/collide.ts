@@ -106,11 +106,11 @@ export function worldOf(solids: Solid[], ground: Ground, decks: Deck[], roof: (s
       const all: number[] = [];
       for (let y = Infinity; ;) { const h = bridge(x, y, z); if (h === -Infinity) return all.reverse(); all.push(h); y = h - 3; }
     },
-    /** How far the camera can go back from someone in or beside a building with gates. They are within its outline already, so what stands over each spot tells where its walls and ceilings are. */
+    /** How far the camera can go back from someone in or beside a 3D model. They may be within its outline already, so what stands over each spot tells where its walls and ceilings are. */
     behind(from: { x: number; y: number; z: number }, back: { x: number; y: number; z: number }, far: number) {
       for (let d = 0.2; d < far + 0.4; d += 0.2) {
         const x = from.x + back.x * d, y = from.y + back.y * d, z = from.z + back.z * d;
-        for (const s of at(walls, x, z)) if (s.gates && inside(s, x, z) && roof(s, x, z) > y && !s.gates.some((g) => Math.abs(inGate(g, x, y, z)?.side ?? Infinity) <= g.half)) return Math.max(0.15, d - 0.4);
+        for (const s of at(walls, x, z)) if (s.rough && inside(s, x, z) && roof(s, x, z) > y && !s.gates?.some((g) => Math.abs(inGate(g, x, y, z)?.side ?? Infinity) <= g.half)) return Math.max(0.15, d - 0.4);
       }
       return far;
     },

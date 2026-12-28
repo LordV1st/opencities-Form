@@ -803,8 +803,21 @@ export const treeFragment = /* glsl */ `
   }
 `;
 
+/**
+ * Lays a tree's shadow on the ground. It hides behind bumps only as if it lay half a meter higher, because the ground isn't quite as even as the shadow.
+ * Really raised, it would hang in the air for someone who stands beside it. Flat land needs none of this, and its height is 0.
+ */
+export const shadowOnGround = /* glsl */ `
+  void toGround(vec4 mv, float ground) {
+    gl_Position = projectionMatrix * mv;
+    float eye = -dot(mv.xyz, viewMatrix[1].xyz);
+    if (ground != 0.0 && eye > 0.0) gl_Position.z += projectionMatrix[3][2] * 0.5 / max(0.5, eye - 0.5);
+  }
+`;
+
 export const treeShadowVertex = /* glsl */ `
   ${tree}
+  ${shadowOnGround}
   uniform vec3 uSun;
   varying float vDist;
   void main() {
@@ -813,10 +826,10 @@ export const treeShadowVertex = /* glsl */ `
     // Slide along the sunlight until it meets the slope.
     vec2 ray = uSun.xz / uSun.y, off = p.xz - aTree.xy;
     p.xz -= ray * (p.y - aGround.x - dot(aGround.yz, off)) / max(0.3, 1.0 - dot(aGround.yz, ray));
-    p.y = aGround.x + dot(aGround.yz, p.xz - aTree.xy) + (aGround.x == 0.0 ? 0.0 : 0.5);
+    p.y = aGround.x + dot(aGround.yz, p.xz - aTree.xy);
     vec4 mv = modelViewMatrix * vec4(p, 1.0);
     vDist = -mv.z;
-    gl_Position = projectionMatrix * mv;
+    toGround(mv, aGround.x);
   }
 `;
 

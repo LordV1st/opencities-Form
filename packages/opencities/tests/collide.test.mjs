@@ -72,6 +72,13 @@ test("under a building, the camera stays out of its walls and its ceiling", () =
   near(world.behind(from, { x: Math.SQRT1_2, y: Math.SQRT1_2, z: 0 }, 4.6), 1.5 * Math.SQRT2 - 0.4);
   assert.equal(world.behind({ x: 0, y: 1.5, z: 14 }, { x: 0, y: 0, z: 1 }, 4.6), 4.6);
 });
+test("between two buttresses, the camera stops at their walls and not where the outline ends", () => {
+  // The model stands on the east half of its outline, with a buttress in the north and one in the south.
+  const church = { ...box(0, 8, 10), rough: true }, world = worldOf([church], () => 0, [], (s, x, z) => (Math.abs(x) <= 10 && Math.abs(z) <= 10 && (x > 0 || Math.abs(z) > 8) ? 8 : -Infinity)), from = { x: -8, y: 1.5, z: 0 };
+  assert.equal(world.behind(from, { x: -1, y: 0, z: 0 }, 4.6), 4.6, "out past the outline");
+  const back = world.behind({ ...from, z: 6 }, { x: 0, y: 0, z: 1 }, 4.6);
+  assert.ok(Math.abs(back - 1.6) < 0.21, `stopped after ${back} m`);
+});
 test("people stand on the roof that is drawn: a flat one inside its edge, and a slope", () => {
   const flat = [-10, 29, -10, 10, 29, -10, 10, 29, 10, -10, 29, -10, 10, 29, 10, -10, 29, 10];
   const deck = worldOf([box(0, 30)], () => 0, [], roofsOf([flat])), at = { x: 0, y: 29, z: 0 };

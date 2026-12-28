@@ -101,3 +101,13 @@ The Stadtbücherei and the square around it are drawn by `site/scripts/art/oelde
 - **Windows, moldings, porches, portal, steps, stones and street furniture:** measured in photos on [Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:Stadtb%C3%BCcherei_Oelde) by Ath (CC0), in three photos that LordV1st sent, and in the views of the [Architektur-Bildarchiv](https://www.architektur-bildarchiv.de/), which were only looked at. None of these photos are in this repository, and no person is drawn.
 
 Every surface, sign and picture is drawn by the scripts. The `notes` of each file say what is assumed.
+
+## St. Johannes
+
+The model `st-johannes` is drawn by `site/scripts/art/oelde-johannes.mjs`. All pages were checked on December 27, 2026:
+
+- **The plan:** [OpenStreetMap](https://www.openstreetmap.org/way/37421696), ODbL 1.0.
+- **Roofs, eaves, buttresses and the ground:** measured in the [3D mesh](https://www.gis.nrw.de/geobasis/3D_mesh/SceneServer) of Geobasis NRW, flights in May and June 2024, Datenlizenz Deutschland Zero 2.0. The height of the tower is from the [Heimatverein Oelde](https://heimatverein-oelde.de/oelder-wasser/).
+- **Windows, ledges, tracery, clocks and colors:** measured in photos, whose viewpoints were worked out from the plan and the mesh. The free ones are on Wikimedia Commons: [Oelde - St. Johannes - 3](https://commons.wikimedia.org/wiki/File:Oelde_-_St._Johannes_-_3.jpg) (Ath, CC0) and [St. Johannes der Täufer](https://commons.wikimedia.org/wiki/File:St._Johannes_der_T%C3%A4ufer_(Kirche_in_Oelde).JPG) (Kanada2000, CC BY-SA 3.0). For the choir, the chapel, the sacristy and the northern side, pictures of the [Architektur-Bildarchiv](https://www.architektur-bildarchiv.de/s/index0.html?q=&c=1366) were only looked at. They are under license, so none of them may go into this repository.
+
+Every stone, tile, pane and door is drawn by code, and nothing is copied from a photo. Estimates are the patterns and colors of the stained glass, single stones, the southern side of the nave and its wing, where trees hide much of the photos, the figure at the main door, and the parts of the tower that no photo shows close up. The `notes` of each file say more.

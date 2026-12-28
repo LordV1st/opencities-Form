@@ -188,3 +188,9 @@ The map began as a square of 6 km around the market square, and the villages of 
 - **Look for the trees of the laser scan before placing furniture.** One stands on the terrace, and a table was first drawn around its trunk.
 - **Give a model a file in `buildings/` when the map has no name for the house.** Without one, a tap on the library opened nothing.
 - **Two benches of OpenStreetMap are in the model,** so the same file in `extras/` clears them.
+
+## St. Johannes, and other Gothic churches
+
+- **`site/scripts/art/oelde-gotik-kit.mjs` has the parts:** pointed arches and their tracery, moldings that follow an arch, buttresses with sloping caps, ledges, pinnacles, crockets, finials, and stones of several sizes as pictures. Everything is in the church's own grid, in meters, with heights above the sea.
+- **The mesh cuts the tips off roofs.** The ridge of the choir was half a meter too low in it, and the photos gave the real height.
+- **Draw a church as one model.** As two, the tower and the nave each brought their own pictures of the same stone, and took half as much memory again on a phone.
