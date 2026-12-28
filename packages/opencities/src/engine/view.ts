@@ -1923,7 +1923,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     /**
      * Opens the ground over the deepest borehole of a place, or closes it again: a shaft through the real layers, with a cabin. The view goes along once the cabin is below the ground.
      * `depth` sends the cabin there, in meters, and 0 brings people up again. `ride` takes it from stop to stop, and with null it stays where it is. `middle` is where the middle of the view lies, from 0 at the top to 1 at the bottom, for a page that covers a part of it. Every move goes to `onShaft`, and a tap on something in the wall to `onFind`.
-     * Its files load when someone first asks for it, and it fails when they can't be loaded, also for the first ride. It gives null in a place without a `bore.json`.
+     * Its files load when someone first asks for it, and it fails when they can't be loaded, also for the first ride. It gives null in a place without a `bore.json`. `scan` is the address of the scan that hangs there, for a page that shows it on its own.
      */
     async shaft(next: { on?: boolean; depth?: number; ride?: number[] | null; middle?: number } = {}) {
       if (!place.bore) return null;
@@ -1942,7 +1942,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       if (next.depth !== undefined) await shaft.go(next.depth);
       if (next.ride !== undefined) await shaft.ride(next.ride);
       if (!shaft) return null;
-      return { ...shaft.now(), inside: shaft.inside, bore: shaft.bore };
+      return { ...shaft.now(), inside: shaft.inside, bore: shaft.bore, scan: (find: string) => `${files}/shaft/find-${find}${city.closeUp.small ? "-small" : ""}.glb` };
     },
     /** Lays a picture of colors over the whole land, for what changes from spot to spot, such as how hot it gets, or takes it off with null. One picture turns into the next, and air can drift over it. A tap then goes to `onWash`. `choose` marks a spot as if someone had tapped it. */
     async wash(next: { picture?: import("./wash.ts").Wash | null; choose?: [lat: number, lon: number] }) {

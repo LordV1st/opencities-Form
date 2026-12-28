@@ -389,6 +389,18 @@
       "used": "Temperatures below the ground at the borehole, from a model"
     },
     {
+      "name": "Poly Haven, scans of rock, metal and wood",
+      "license": "CC0-1.0",
+      "url": "https://polyhaven.com",
+      "used": "The walls of the shaft, and the metal and wood of its cabin"
+    },
+    {
+      "name": "Sketchfab, scans of fossils, minerals and rocks by their makers, named in SOURCES.md",
+      "license": "CC-BY-4.0",
+      "url": "https://sketchfab.com",
+      "used": "The finds in the wall of the shaft, made lighter. Five of them are free for any use (CC0-1.0)"
+    },
+    {
       "name": "Deutscher Wetterdienst, RADKLIM 2017.002 and KOSTRA-DWD-2020",
       "license": "CC-BY-4.0",
       "url": "https://opendata.dwd.de/climate_environment/CDC/grids_germany/5_minutes/radolan/reproc/2017_002/",

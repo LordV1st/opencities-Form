@@ -85,7 +85,7 @@ export function leafShape() {
   return join(list);
 }
 
-/** The cabin, a cage of steel like that of a mine: half its width, and how high it is inside. Its floor is at 0. `site/scripts/art/shaft/cage.py` makes the one that people ride in, with the same measures. */
+/** The cabin, a cage of steel like that of a mine: half its width, and how high it is inside. Its floor is at 0. `site/scripts/blender/shaft/cage.py` makes the one that people ride in, with the same measures. */
 export const CABIN = { wide: 1.75, tall: 2.7 } as const;
 export function cabinShape() {
   const { wide: r, tall } = CABIN, list: Piece[] = [

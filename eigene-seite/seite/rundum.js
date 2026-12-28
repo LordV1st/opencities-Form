@@ -1,21 +1,25 @@
-// A 3D model on its own, such as a listed monument, to turn around and look at from all sides. This file and the model load only when someone opens it.
-//
-// Meanwhile the map rests, so a phone never draws both. When people close it, everything it needed is given back.
-import { Box3, CircleGeometry, Color, DirectionalLight, Mesh, MeshStandardMaterial, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, PMREMGenerator, Scene, ShadowMaterial, Sphere, Vector3, WebGLRenderer } from "three";
+// A 3D model on its own, such as a listed monument or a fossil, to turn around and look at from all sides. This file and the model load only when
+// someone opens it. When people close it, everything it needed is given back.
+import { Box3, CircleGeometry, Color, DirectionalLight, Group, Mesh, MeshStandardMaterial, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, PMREMGenerator, Scene, ShadowMaterial, Sphere, Vector3, WebGLRenderer } from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import models from "oelde:rundum";
-import { $ } from "./bau.js";
 import { buttons } from "./blatt.js";
+import { openWindow } from "./fenster.js";
 
 const { abs, PI, log, max, min } = Math, STEP = PI / 6, UP = new Vector3(0, 1, 0);
 /** One turn takes 24 seconds. */
 const TURN = (2 * PI) / 24;
 
-/** Everything on the stage while a monument is shown, or null. */
-let shown = null;
+/** Turns a model and sets it on the ground, in the middle. */
+const standing = (model, turn) => {
+  model.rotation.set(...turn.map((a) => (a * PI) / 180));
+  const box = new Box3().setFromObject(model), middle = box.getCenter(new Vector3());
+  model.position.sub(new Vector3(middle.x, box.min.y, middle.z));
+  return new Group().add(model);
+};
 
 /** Sets a model on the stage and gives back what the buttons do. `look` is how high the most worthwhile part of it is, in meters. */
 function stage(box, model, calm, look) {
@@ -54,7 +58,7 @@ function stage(box, model, calm, look) {
   const spin = (angle) => { camera.position.sub(steer.target).applyAxisAngle(UP, angle).add(steer.target); };
   const zoom = (by) => {
     const way = camera.position.clone().sub(steer.target);
-    if (by < 1) steer.target.y += (look - steer.target.y) * (1 - by);
+    if (by < 1) steer.target.y += ((look ?? middle.y) - steer.target.y) * (1 - by);
     camera.position.copy(steer.target).add(way.setLength(min(steer.maxDistance, max(steer.minDistance, way.length() * by))));
   };
   /** The closer people are, the farther from its middle they can look, so that the model never gets lost. */
@@ -109,27 +113,22 @@ function stage(box, model, calm, look) {
   };
 }
 
-/** Opens the window with a 3D model. `name` stands above it, `model` is its name in rundum/, `note` says what is estimated, `look` is how high its most worthwhile part is, in meters, `city` is the map behind it, and `calm` is true for people who want nothing to move by itself. */
-export async function lookAround({ name, model: called, note, look, city, calm = false }) {
-  if (shown) return;
-  const mine = shown = { play: null }, box = $("round-stage"), dialog = $("round");
-  $("round-h").textContent = name;
-  $("round-note").textContent = note;
-  $("round-told").textContent = "Das Modell wird geladen …";
-  $("round-does").replaceChildren();
-  city.rest(true);
-  dialog.addEventListener("close", () => { mine.play?.end(); shown = null; city.rest(false); $("round-does").replaceChildren(); }, { once: true });
-  dialog.showModal();
+/** Opens the window with a 3D model. `model` is its name in rundum/, or `file` the address of any .glb, which `turn` sets upright, in degrees around x, y and z. `look` is how high its most worthwhile part is, in meters, and `calm` is true for people who want nothing to move by itself. fenster.js says what the rest is. */
+export async function lookAround({ model: called, file, turn, look, calm = false, ...said }) {
+  const { name } = said, frame = openWindow({ ...said, told: "Das Modell wird geladen …" });
+  if (!frame) return;
   let model;
-  try { ({ scene: model } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(models[called])); } catch (error) {
+  try { ({ scene: model } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(file ?? models[called])); } catch (error) {
     console.error(error);
-    if (shown === mine) $("round-told").textContent = "Das Modell konnte nicht geladen werden. Bitte das Fenster schließen und noch einmal öffnen.";
+    if (frame.open) frame.tell("Das Modell konnte nicht geladen werden. Bitte das Fenster schließen und noch einmal öffnen.");
     return;
   }
   // Someone may have closed the window meanwhile.
-  if (shown !== mine) return;
-  $("round-told").textContent = "Ziehen dreht das Modell. Zwei Finger oder das Mausrad holen es näher heran.";
-  const play = mine.play = stage(box, model, calm, look), { canvas } = play;
+  if (!frame.open) return;
+  if (turn) model = standing(model, turn);
+  frame.tell("Ziehen dreht das Modell. Zwei Finger oder das Mausrad holen es näher heran.");
+  const play = stage(frame.box, model, calm, look), { canvas } = play;
+  frame.shut = play.end;
   canvas.tabIndex = 0;
   canvas.setAttribute("role", "img");
   canvas.setAttribute("aria-label", `${name} als 3D-Modell. Die Pfeiltasten links und rechts drehen es, hoch und runter wandert der Blick, Plus und Minus gehen näher heran und weiter weg.`);
@@ -142,8 +141,6 @@ export async function lookAround({ name, model: called, note, look, city, calm =
     { label: "Näher heran", icon: "i-plus", press: () => play.zoom(0.74) },
   ]), turns = row.children[1];
   play.hear((on) => turns.setAttribute("aria-pressed", on));
-  $("round-does").replaceChildren(...row.children);
+  frame.does.replaceChildren(...row.children);
   play.turn(!calm);
 }
-$("round-shut").onclick = () => $("round").close();
-$("round").onclick = (e) => { if (e.target === $("round")) $("round").close(); };

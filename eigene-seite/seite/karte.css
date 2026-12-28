@@ -119,6 +119,8 @@ body:has(#toast:not(:empty)) #hint{opacity:0}
 #moves{right:calc(14px + env(safe-area-inset-right));display:grid;gap:8px}
 #moves button{min-height:56px}
 .roams #hint{bottom:160px}
+/* Over a high sheet there is only room below the search. */
+body:has(#sheet.low.roomy:not([hidden])) #hint{top:calc(118px + env(safe-area-inset-top));bottom:auto!important;left:10px;right:78px;max-width:calc(100% - 88px)}
 
 
 /* The menu: below the map on a phone, where the thumb is, and above the list on a computer. */
@@ -160,15 +162,32 @@ body:has(#toast:not(:empty)) #hint{opacity:0}
 #round-stage canvas:active{cursor:grabbing}
 #round-stage canvas:focus-visible{outline-offset:-3px;outline-color:var(--brick)}
 #round-does{min-height:44px}
+#round-stage{position:relative}
+/* The globe hangs in space, and Oelde has a name on it. */
+#round-stage.space{background:radial-gradient(ellipse at 50% 45%,#1b2a40,#0a111d 70%)}
+#round-stage .where{position:absolute;left:0;top:0;padding:2px 8px;border-radius:10px;background:#2a1310d9;color:#fff;font-size:14px;font-weight:600;pointer-events:none}
+#round-time{margin-bottom:8px}
+#round-facts:empty{display:none}
+#round-facts{margin-top:8px}
 #round .sheet p{margin-top:8px}
+#round-time .step b{font-size:20px}
+/* A window with facts about what it shows keeps half of a phone for that, and people scroll to the end of the words. Wherever there is room, they stand beside it. */
+#round .sheet:has(#round-facts:not(:empty)){height:auto}
+#round .sheet:has(#round-facts:not(:empty))>#round-stage{flex:none;height:46dvh}
+#round .sheet:has(#round-facts:not(:empty))>#round-h{display:flex;align-items:center;min-height:48px}
+@media (min-width:900px) and (min-height:521px){
+  #round:has(#round-facts:not(:empty)){width:min(1120px,calc(100vw - 48px))}
+  #round .sheet:has(#round-facts:not(:empty))>*{grid-column:2}
+  #round .sheet:has(#round-facts:not(:empty)){display:grid;grid:auto/minmax(0,1.7fr) minmax(300px,1fr);align-content:start;column-gap:24px;height:min(680px,calc(100dvh - 48px));overflow-y:auto}
+  #round .sheet:has(#round-facts:not(:empty))>#round-stage{grid-area:1/1/9/2;position:sticky;top:0;height:calc(min(680px,100dvh - 48px) - 44px);margin:0}
+}
 /* A phone on its side has room beside the model, and none below it. */
 @media (max-height:520px){
-  #round .sheet{display:grid;grid:auto auto 1fr auto/1.2fr 1fr;column-gap:18px}
-  #round-h{grid-area:1/2;font-size:20px}
-  #round-stage{grid-area:1/1/5/2;margin:0}
-  #round-does{grid-area:2/2}
-  #round-told{grid-area:3/2}
-  #round-note{grid-area:4/2}
+  #round .sheet{display:grid;grid:auto auto/1.2fr 1fr;align-content:start;overflow-y:auto;column-gap:18px}
+  #round-h{grid-column:2;font-size:20px}
+  #round-stage{grid-area:1/1/9/2;position:sticky;top:0;height:calc(100dvh - 68px);margin:0}
+  #round-does{grid-column:2}
+  #round-told,#round-time,#round-facts,#round-note{grid-column:2}
 }
 
 /* The sheet. */

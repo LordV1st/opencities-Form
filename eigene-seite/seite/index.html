@@ -57,6 +57,7 @@
   <symbol id="i-monument" viewBox="0 0 24 24"><path d="M3.500 9.500L12 4l8.500 5.500zM5 20h14M6.500 9.500V17M10.200 9.500V17M13.800 9.500V17M17.500 9.500V17M5.500 17h13"/></symbol>
   <symbol id="i-plan" viewBox="0 0 24 24"><path d="M4 5.500l5.300-2 5.400 2 5.300-2v15l-5.300 2-5.400-2-5.300 2zM4 12l7 1.500 3.700-3.500 5.300 1M11 13.500l-1.700 5"/></symbol>
   <symbol id="i-roof" viewBox="0 0 24 24"><path d="M2.500 13.500L9 5.500h12.500l-6.500 8zM6 13.500V20h12v-9.500M9.500 13.500L15.800 5.500M5.700 9.500h12.500"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><path d="M12 3.500a8.500 8.500 0 1 0 0 17 8.500 8.500 0 0 0 0-17zM3.500 12h17M12 3.500c-5 5-5 12 0 17M12 3.500c5 5 5 12 0 17"/></symbol>
   <symbol id="i-past" viewBox="0 0 24 24"><path d="M4.600 9.500a8 8 0 1 1-.6 3.500M4 4.500v5h5M12 8v4.500l3 1.800"/></symbol>
   <symbol id="i-bike" viewBox="0 0 24 24"><circle cx="5.700" cy="16" r="3.700"/><circle cx="18.300" cy="16" r="3.700"/><path d="M5.700 16L9 8.500l3.500 7.500H5.700M12.500 16l3.300-6.500H9.500M18.300 16L15 6.500h2.500M7.500 8.500h3"/></symbol>
   <symbol id="i-car" viewBox="0 0 24 24"><path d="M4.800 16.500H3v-4l2.500-1.500L8 6.500h7.500L19 11l2 1.200v4.300h-1.800M9.300 16.500h5.400M5.500 11H19"/><circle cx="7" cy="16.700" r="2.100"/><circle cx="17" cy="16.700" r="2.100"/></symbol>
@@ -152,7 +153,7 @@
 <dialog id="round" aria-labelledby="round-h">
   <div class="sheet">
     <button id="round-shut" class="shut" aria-label="Ansicht schließen">×</button>
-    <h2 id="round-h"></h2><div id="round-stage"></div><div id="round-does" class="pair"></div><p id="round-told" role="status"></p><p id="round-note" class="note"></p>
+    <h2 id="round-h"></h2><div id="round-stage"></div><div id="round-does" class="pair"></div><p id="round-told" role="status"></p><dl id="round-facts" class="rows"></dl><p id="round-note" class="note"></p>
   </div>
 </dialog>
 
@@ -241,11 +242,12 @@
   <p>Der Regen vom 10. August 2015 ist mit dem Radar des Deutschen Wetterdienstes geschätzt, alle fünf Minuten und je Quadratkilometer. Am meisten fiel etwa vier Kilometer nördlich der Innenstadt, in Richtung Lette. Den Vergleichswert für einen Jahrhundertregen liefern die Tabellen KOSTRA des Wetterdienstes. Er gilt für vier Stunden, der auf dem Regler für eine Stunde. Mehr steht unter <a href="./quellen">Quellen</a>.</p>
 </template>
 <template id="about-tiefe">
-  <p>Die Schichten stammen aus einer öffentlichen Bohrung von 1938, die 1.734,6 Meter tief reicht. Der Geologische Dienst Nordrhein-Westfalen führt sie als Nummer 44356 und beschreibt darin 70 Schichten. Ihre Tiefe, das Gestein und seine Farbe sind übernommen. Farbtöne und Muster im Gestein sind typisch gewählt. Wo kein Gestein nach oben kam, ist die Wand schraffiert.</p>
-  <p>Wie schräg die Schichten liegen, nennt der Bericht für drei Tiefen: 5 bis 8 Grad bei 793 Metern, 30 Grad ab 1.164 Metern und 10 Grad ab 1.578 Metern. Dazwischen und in der Himmelsrichtung ist die Neigung angenommen. Die Fundstücke in den Kreisen sind stark vergrößert und nach typischen Beispielen gezeichnet.</p>
+  <p>Die Schichten stammen aus einer öffentlichen Bohrung von 1938, die 1.734,6 Meter tief reicht. Der Geologische Dienst Nordrhein-Westfalen führt sie als Nummer 44356 und beschreibt darin 70 Schichten. Ihre Tiefe, das Gestein und seine Farbe sind übernommen. Farbtöne sind typisch gewählt. Die Oberfläche der Wände stammt aus fünf Scans von echtem Gestein, das nicht aus Oelde kommt. Wo bei der Bohrung kein Gestein nach oben kam, zeigt die Wand das Gestein daneben. Der Bohrbericht nennt das „Kernverlust“.</p>
+  <p>Die Funde in der Wand sind Scans von echten Stücken aus Museen, Sammlungen und Steinbrüchen, stark vergrößert. Sie stammen nicht aus der Oelder Bohrung. Woher jedes Stück kommt und was der Bohrbericht dazu sagt, steht beim Fund.</p>
+  <p>Wie schräg die Schichten liegen, nennt der Bericht für drei Tiefen: 5 bis 8 Grad bei 793 Metern, 30 Grad ab 1.164 Metern und 10 Grad ab 1.578 Metern. Dazwischen und in der Himmelsrichtung ist die Neigung angenommen.</p>
   <p>Das Alter ergibt sich aus den Namen der Schichten und der internationalen Zeittafel, gerundet. Für die obersten 793 Meter unter der Eiszeit nennt der Bericht keinen Namen. Er folgt aus der Geologischen Karte.</p>
   <p>Die Temperatur kommt aus einem Modell des Landes und ist hier nicht gemessen. Es nennt an dieser Stelle rund 38 Grad in 921 Metern und 57 Grad in 1.559 Metern. Oben sind 10 Grad angenommen, dazwischen ist gerechnet. Über ein einzelnes Grundstück sagt das nichts.</p>
-  <p>Schacht, Förderturm und Fahrstuhl sind erfunden. Vor Ort ist nichts davon zu sehen. Quellen: © Geowissenschaftliche Daten: Bohrungen NRW @ Geologischer Dienst NRW, 2026. ISGK50 @Geologischer Dienst NRW, 28.12.2026. Auszug aus dem Fachinformationssystem Geothermie von Nordrhein-Westfalen; – Hrsg.: Geologischer Dienst NRW; Krefeld, 28.12.2026. Mehr steht unter <a href="./quellen">Quellen</a>.</p>
+  <p>Schacht, Förderturm und Fahrstuhl sind erfunden. Vor Ort ist nichts davon zu sehen. Der Globus zeigt ein Modell der Erdgeschichte, in Schritten von fünf Millionen Jahren. Quellen: © Geowissenschaftliche Daten: Bohrungen NRW @ Geologischer Dienst NRW, 2026. ISGK50 @Geologischer Dienst NRW, 28.12.2026. Auszug aus dem Fachinformationssystem Geothermie von Nordrhein-Westfalen; – Hrsg.: Geologischer Dienst NRW; Krefeld, 28.12.2026. Mehr steht unter <a href="./quellen">Quellen</a>.</p>
 </template>
 <template id="about-zeit">
   <p>Die Karte um 1840 ist die Preußische Uraufnahme (1836 bis 1850), die um 1900 die Preußische Neuaufnahme (1891 bis 1912). Beide sind im Maßstab 1 : 25.000 gezeichnet und nachträglich auf die heutige Karte gelegt. Straßen und Höfe können deshalb um einige Meter versetzt sein, und an den Rändern der alten Blätter wechseln die Farben.</p>

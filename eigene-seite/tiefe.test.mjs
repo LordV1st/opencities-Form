@@ -1,8 +1,9 @@
 // node --test eigene-seite/tiefe.test.mjs
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
-import { between, PARTS, partAt, STOPS } from "./seite/tiefe.js";
+import { agoOf, eraAt, placeAt, rockAt, SPANS } from "./seite/erdzeit.js";
+import { AGES, between, FINDS, PARTS, partAt, STOPS } from "./seite/tiefe.js";
 import { tiefe } from "./seite/themen/tiefe.js";
 
 const bore = JSON.parse(readFileSync(new URL("../places/de/oelde/bore.json", import.meta.url), "utf8"));
@@ -20,7 +21,7 @@ test("the words fit beside the button, and the text into the low sheet of a phon
 });
 
 test("the story says what the record says at that depth", () => {
-  for (const [depth, word] of [[1, /humos/], [2.5, /Geschiebe/], [110, /[Mm]ergel/], [600, /[Mm]ergel/], [905, /Inoceram/], [1158, /glaukonit/], [1240, /Pflanzen/], [1470, /Pyrit|pyrit/], [1532, /Kohle/], [1585, /Zinkblende.*kalkspat/], [1605, /Goniatit/], [1644, /viel Fossilien/], [1706, /gebändert/], [1734.6, /Quarzit, hellgrau/]]) {
+  for (const [depth, word] of [[1, /humos/], [2.5, /Geschiebe/], [110, /[Mm]ergel/], [600, /[Mm]ergel/], [905, /Inoceram/], [1158, /glaukonit/], [1161.7, /Schieferton/], [1240, /Pflanzen/], [1470, /Pyrit|pyrit/], [1532, /Kohle/], [1585, /Zinkblende.*kalkspat/], [1605, /Goniatit/], [1644, /viel Fossilien/], [1706, /gebändert/], [1734.6, /Quarzit, hellgrau/]]) {
     assert.ok(STOPS.includes(depth) || depth === 1, `${depth} is no stop`);
     assert.match(layer(depth)[3], word, `${depth} m`);
   }
@@ -30,7 +31,39 @@ test("the story says what the record says at that depth", () => {
 });
 
 test("every find on the wall hangs where the cabin stops", () => {
-  for (const [depth, what] of bore.finds) assert.ok(STOPS.some((s) => Math.abs(s - depth) < 1), `${what} at ${depth} m`);
+  for (const { at, items } of bore.finds) assert.ok(STOPS.includes(at), `${items.map((i) => i.model)} at ${at} m`);
+});
+
+test("every find says what it is, where its scan comes from and what it has to do with the borehole", () => {
+  assert.deepEqual(Object.keys(FINDS).sort(), bore.finds.flatMap((s) => s.items.map((i) => i.model)).sort());
+  for (const [id, { short, name, facts, why, by, license, link }] of Object.entries(FINDS)) {
+    assert.ok(short.length <= 12 && name && facts.length && facts.length <= 4, id);
+    assert.match(why, /Bohr|Oelde/, id);
+    assert.ok(by && ["CC BY 4.0", "gemeinfrei"].includes(license), id);
+    assert.match(link, /^https:\/\/sketchfab\.com\/3d-models\/[a-z0-9-]+-[0-9a-f]{32}$/, id);
+  }
+  const quoted = Object.values(FINDS).flatMap(({ why }) => [...why.matchAll(/„([^“]+)“/g)].map((m) => m[1])), record = bore.layers.map(([, , , text]) => text).join("\n").toLowerCase();
+  for (const words of quoted) assert.ok(record.includes(words.toLowerCase()), `the record doesn't say "${words}"`);
+});
+
+test("the list of all layers has every age, and each begins where a layer does", () => {
+  assert.equal(AGES.at(-1)[0], bore.deep);
+  for (const [to] of AGES) assert.ok(bore.layers.some(([end]) => end === to), `${to} m`);
+  assert.ok(AGES.some(([to]) => to === bore.gap));
+});
+
+test("the globe knows Oelde's way, and says the same as the shaft", () => {
+  const { way, step, wide, high, across } = JSON.parse(readFileSync(new URL("./erdzeit.json", import.meta.url), "utf8")), oldest = (way.length - 1) * step;
+  assert.ok(existsSync(new URL("./seite/erdzeit.webp", import.meta.url)) && wide * across <= 4096 && Math.ceil(way.length / across) * high <= 4096);
+  assert.ok(Math.abs(way[0][0] - bore.at[0]) < 0.1 && way.every(([lat]) => Math.abs(lat) < 60));
+  for (const { ago, name } of PARTS) assert.ok(ago % step === 0 && ago <= oldest, name);
+  // Rock of every part lies there, and none from the gap.
+  for (const { ago, name } of PARTS) assert.equal(rockAt(ago) === "kein Gestein aus dieser Zeit", name === "Die große Lücke", name);
+  assert.equal(SPANS[0].from, oldest);
+  assert.deepEqual([0, 90, 210, 320, 360].map(eraAt), ["Eiszeitalter und Gegenwart", "Kreidezeit", "Triaszeit", "Karbonzeit", "Devonzeit"]);
+  assert.deepEqual([agoOf(0), agoOf(320)], ["heute", "vor 320 Mio. Jahren"]);
+  assert.equal(placeAt(-1.3), "1 Grad südlich des Äquators, so wie heute Nairobi in Kenia");
+  assert.match(placeAt(0.2), /^am Äquator/); assert.match(placeAt(51.8), /heute liegt/);
 });
 
 test("the thermometer never shows more than it can hold", () => {
@@ -39,7 +72,7 @@ test("the thermometer never shows more than it can hold", () => {
 });
 
 test("the sheet follows the cabin, and the button says what comes next", async () => {
-  const asked = [], poured = [], city = { shaft: async (next) => { asked.push(next); return { bore }; } }, page = { refresh: () => asked.push("refresh"), pour: (...now) => poured.push(now), middle: () => 0.3, land: () => asked.push("land") };
+  const asked = [], poured = [], city = { shaft: async (next) => { asked.push(next); return { bore, scan: (name) => `scan/${name}` }; } }, page = { hint: (text) => asked.push(text), lookAround: (what) => asked.push(what), globe: (ago) => asked.push(ago), refresh: () => asked.push("refresh"), pour: (...now) => poured.push(now), middle: () => 0.3, land: () => asked.push("land") };
   assert.ok(!tiefe.panel(city, page).slider, "nothing to pull before the ground opens");
   await tiefe.on(city);
   assert.deepEqual(asked.splice(0), [{ on: true }]);
@@ -55,8 +88,11 @@ test("the sheet follows the cabin, and the button says what comes next", async (
   tiefe.moved({ depth: 0.4, riding: true, waits: false }); assert.deepEqual([asked.length, poured.length, poured.at(-1)[1].shown], [0, 1, "0 m"]);
   // Whoever pulls the slider passes hundreds of meters at once, and reads the words when the cabin is there.
   tiefe.moved({ depth: 900, riding: false, waits: false }); assert.equal(asked.length, 0);
-  tiefe.moved({ depth: 905, riding: false, waits: false }); assert.deepEqual(asked.splice(0), ["refresh"]);
-  ({ gauge, slider } = tiefe.panel(city, page));
+  tiefe.moved({ depth: 905, riding: false, waits: false }); assert.equal(asked.shift(), "refresh"); assert.match(asked.shift(), /^Muschel an(tippen|klicken)/); assert.equal(asked.length, 0);
+  let choices, more;
+  ({ gauge, slider, choices, buttons: more } = tiefe.panel(city, page));
+  assert.deepEqual(choices.map((c) => c.name), ["Muschel ansehen"]);
+  more[0].press(); assert.equal(asked.shift(), 90);
   assert.deepEqual([gauge.shown, gauge.columns[0].value, gauge.foot, gauge.button.label], ["Muscheln", 37, "905 m tief", "Weiterfahren"]);
   assert.ok(slider.sides[1].label.includes("1.158")); slider.sides[0].press(); assert.deepEqual(asked.splice(0), ["land", { depth: 600, middle: 0.3 }]);
   slider.change(1735); assert.equal(asked.at(-1).depth, bore.deep);

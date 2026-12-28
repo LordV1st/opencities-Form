@@ -153,7 +153,7 @@ export async function descentOf({ bore, held, moved, wake, sky: daylight, ...hos
     fetchRock(scanAt(0)),
     room.model("kit").then((m) => {
       // The bulbs are brighter than anything else, so they glow.
-      m.traverse((o) => { if (o instanceof THREE.Mesh && o.material.name === "glas") { o.material.dispose(); o.material = new THREE.MeshBasicMaterial(); o.material.color.setRGB(9, 6.2, 3.6); o.castShadow = false; } });
+      m.traverse((o) => { if (o instanceof THREE.Mesh && o.material.name === "glass") { o.material.dispose(); o.material = new THREE.MeshBasicMaterial(); o.material.color.setRGB(9, 6.2, 3.6); o.castShadow = false; } });
       const count = 24, at = new THREE.Matrix4(), fittings = m.getObjectByName("fittings")!;
       fittings.traverse((o) => {
         if (!(o instanceof THREE.Mesh)) return;
