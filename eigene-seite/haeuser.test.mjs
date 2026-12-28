@@ -38,4 +38,7 @@ test("the houses of listed monuments that people live in are known by their map 
   // The church on the market and the distillery in the middle of the town.
   for (const id of ["w37421696", "w346627684"]) assert.ok(!lived.has(id), id);
   assert.ok(lived.size > 60 && lived.size < 160, String(lived.size));
+  // A 3D model takes the place of its house on the map. Its corners are in decimeters, and those of a house in half meters.
+  const yard = [{ id: "1", ring: [[0, 0], [20, 0], [20, 20], [0, 20]] }], model = (id, east) => ({ id, corners: [east, 0, 50, 100, 0, 0, 0, 0, 100] });
+  assert.deepEqual([...livedHouses({ buildings: [["w1", 9, 100, 100, 120, 100, 120, 120]], models: [model("w2", 50), model("w3", 450)] }, yard)], ["w2"]);
 });

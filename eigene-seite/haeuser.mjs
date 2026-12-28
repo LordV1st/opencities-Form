@@ -1,6 +1,6 @@
 // Homes that were rebuilt from photos are called by their address in the project. The page doesn't show the address of a home, so here they lose it.
-import { away, inside, metersFrom } from "../packages/opencities/src/builder/geo.mjs";
-import { pairs } from "../packages/opencities/src/engine/facades.ts";
+import { boxOf, inside, metersFrom, middle } from "../packages/opencities/src/builder/geo.mjs";
+import { outlinesOf } from "../packages/opencities/src/check.mjs";
 import { ringOf } from "./seite/bau.js";
 
 /** The names of all streets on the map, from road-facts.json. */
@@ -16,11 +16,9 @@ export const discreet = ({ buildings, ...rest }, streets, madeOf = () => null) =
 export const FIRM = /^(Apotheke|Brennerei|Café|Fleischerei|Gaststätte|Geschäft|Kanzlei|Restaurant|Versicherung)$/;
 /** The outlines of the listed monuments in denkmale.json that people live in, in meters from the map's center. */
 export const livedOf = ({ all }, center) => all.filter((m) => m.home).flatMap(({ id, rings }) => rings.map((ring) => ({ id, ring: ringOf(ring, center).map(metersFrom(center)) })));
-/** The number of the one at a spot, in meters from the center, or a step beside it. */
-export const livedAt = (lived, spot) => lived.find(({ ring }) => away(spot, ring) < 4)?.id;
-const middle = (ring) => [0, 1].map((k) => ring.reduce((sum, p) => sum + p[k], 0) / ring.length);
-/** The map ids of the houses that are such a monument. */
-export const livedHouses = ({ buildings, parts }, lived) => new Set([...buildings.map(([id, , ...corners]) => [id, corners]), ...parts.map((p) => [p[9], p.slice(10)])].filter(([, corners]) => {
-  const house = pairs(corners).map(({ x, y }) => [x, y]);
-  return lived.some(({ ring }) => inside(middle(house), ring) || inside(middle(ring), house));
-}).map(([id]) => id));
+/** The map ids of the houses that are such a monument, 3D models too. */
+export function livedHouses(scene, lived) {
+  const all = lived.map(({ ring }) => ({ ring, center: middle(ring), box: boxOf(ring) }));
+  const isOne = (house) => { const spot = middle(house), [a, b, c, d] = boxOf(house); return all.some(({ ring, center, box }) => box[0] <= c && box[2] >= a && box[1] <= d && box[3] >= b && (inside(spot, ring) || inside(center, house))); };
+  return new Set([...outlinesOf(scene)].flatMap(([id, rings]) => (rings.some((ring) => isOne(ring.map(([x, y]) => [x / 2, y / 2]))) ? [id] : [])));
+}

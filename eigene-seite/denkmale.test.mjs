@@ -5,6 +5,7 @@ import { registerHooks } from "node:module";
 import test from "node:test";
 import { inside, metersFrom, squareMeters } from "../packages/opencities/src/builder/geo.mjs";
 import { around, dayOf, numberOf, partsOf, read, strip } from "./denkmale.mjs";
+import { streetsOf } from "./haeuser.mjs";
 import { plain, search } from "./seite/suche.js";
 import { SIGHTS } from "./seite/ziele.js";
 
@@ -49,7 +50,7 @@ test("a monument has all its buildings, without courtyards and slivers", () => {
 });
 
 test("homes keep their address and their street to themselves, and nobody is sent there or to graves", () => {
-  const streets = [...new Set([...json("./orte.json").orte.filter(([, kind]) => kind.startsWith("Straße")).map(([name]) => name), ...json("../places/de/oelde/road-facts.json").names.filter(Boolean)])].map((name) => name.toLowerCase());
+  const streets = [...new Set([...json("./orte.json").orte.filter(([, kind]) => kind.startsWith("Straße")).map(([name]) => name), ...streetsOf(json("../places/de/oelde/road-facts.json"))])].map((name) => name.toLowerCase());
   const named = (text) => streets.find((street) => text.toLowerCase().includes(street)), touch = (a, b) => a.rings.some((r) => b.rings.some((q) => r.some((p) => inside(p, q)) || q.some((p) => inside(p, r))));
   assert.equal(named("Bürgerhaus am Markt"), "am markt");
   for (const m of all.filter((m) => m.home)) {
