@@ -10,7 +10,7 @@ const wanted = () => (loading ??= Promise.all([import("../../naturkalender.json"
   marks = [[0, "Januar"], [3, "April"], [6, "Juli"], [9, "Oktober"]].map(([month, name]) => ({ at: code.FIRST[month] - 1, name }));
 }, (error) => { loading = null; throw error; }));
 const show = (city) => city.calendar({ day, ...years[y].drawn });
-/** A sign with its day in the other year, such as "6. April, 1976 am 20. Mai". */
+/** A sign with its day in the other year, such as "8. April, 1976 am 4. Mai". */
 const told = ({ day: at, other }) => `${code.wordsOf(at)}, ${file.years[1 - y]} ${other === null ? "nicht bekannt" : other === at ? "am selben Tag" : `am ${code.wordsOf(other)}`}`;
 
 /** Trees and fields through the year, as observers within 60 km of Oelde wrote it down in 1976 and in 2026. */

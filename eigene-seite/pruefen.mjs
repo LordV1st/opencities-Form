@@ -42,6 +42,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { closed as gone, moved, renamed } from "./korrigieren.mjs";
 import { minutesAt, STEP, sunAt, wordOf } from "./seite/licht.js";
+import { wordsOf } from "./seite/natur.js";
 import { serve } from "./zeigen.mjs";
 
 const { chromium } = (() => { const need = createRequire(import.meta.url); try { return need("playwright"); } catch { return need("playwright-core"); } })();
@@ -1070,7 +1071,7 @@ if (what !== "quer") {
   // How old the homes are: the squares lie over the city, a tap opens one, and a time shows only its own.
   await page.evaluate(() => { window.oelde.select(null); window.oelde.setCamera({ at: [51.8225, 8.1535], facing: 0, distance: 420, rise: 1.2, lift: 0 }); });
   await theme("Alter der Häuser");
-  const areas = (ok, text) => page.waitForFunction(ok, null, { timeout: 60_000 }).catch(() => wrong.push(text));
+  const areas = (ok, text, told = null) => page.waitForFunction(ok, told, { timeout: 60_000 }).catch(() => wrong.push(text));
   await areas(() => window.oelde.areaStatus()?.on === 1, "The squares with the age of the homes don't appear");
   expect(await page.evaluate(() => window.oelde.fields().season === null), "The crops stay under the squares with the age of the homes");
   expect(await page.evaluate(() => [...document.querySelectorAll("#page .swatches button")].every((b) => b.offsetHeight >= 44 && b.scrollWidth <= b.offsetWidth)), "The times don't fit on their buttons");
@@ -1103,6 +1104,7 @@ if (what !== "quer") {
   await shot("wege-feld");
   await press("#chips .on button + button");
   await areas(() => window.oelde.areaStatus().on === 0, "The squares with the walks stay after their theme is off");
+  const calendar = JSON.parse(readFileSync(join(root, "eigene-seite/naturkalender.json"), "utf8"));
   // The calendar of nature: without it a tap on a field says how large it is. It opens in April, each year has its own day for the same field, and a sign leads to its day.
   expect(!nature, "The calendar loads before someone wants to see it");
   await page.evaluate(() => { window.oelde.setCamera({ at: [51.79111, 8.10004], facing: 0, distance: 700, rise: 1.1, lift: 0 }); window.oelde.tap(0, -0.2); });
@@ -1120,7 +1122,7 @@ if (what !== "quer") {
   await page.evaluate(() => { const list = [...document.querySelectorAll("#page button")]; list.find((b) => /^Raps blüht/.test(b.textContent))?.click() ?? list.find((b) => /blüht/.test(b.textContent)).click(); });
   await areas(() => !/25\. April/.test(document.querySelector("#chips .on").textContent), "A sign doesn't lead to its day");
   await page.evaluate(() => { window.oelde.setCamera({ at: [51.79111, 8.10004], facing: 0, distance: 700, rise: 1.1, lift: 0 }); window.oelde.tap(0, -0.2); });
-  await areas(() => /1976 am 4\. Mai, 2026 am 8\. April/.test(document.querySelector("#sheet.card #page")?.textContent), "The card of a field doesn't name its days in both years");
+  await areas((days) => document.querySelector("#sheet.card #page")?.textContent.includes(days), "The card of a field doesn't name its days in both years", [0, 1].map((y) => `${calendar.years[y]} am ${wordsOf(calendar.signs["rape.bloom"][y])}`).join(", "));
   await wait(1500);
   await shot("natur-feld");
   await press("#chips .on button + button");

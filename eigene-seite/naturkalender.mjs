@@ -1,14 +1,16 @@
 // Reads when plants bloomed, turned green and were harvested around Oelde, from the observers of the weather service, and writes naturkalender.json.
-//   node eigene-seite/naturkalender.mjs [folder]
-// Each day is the middle of all stations within 60 km: half of them saw it by then. One station alone won't do. More than a third of the dates of
-// the one closest to Oelde lay outside what nine in ten others saw. A volunteer watches at each of them, too, so no number of a station and no spot belongs into this folder or onto the page.
-// The files hold all of Germany, about 600 MB. The folder keeps the lines of the stations around, and a second run reads them from there. Behind a proxy, Node needs
-// NODE_USE_ENV_PROXY=1.
+//   node eigene-seite/naturkalender.mjs
+// Each day is the middle of all stations within 60 km: half of them saw it by then. One station alone won't do, because more than a third of the dates of the closest one lay
+// outside what nine in ten others saw. A volunteer watches at each of them, too, so no number, name or spot of a station belongs into this folder or onto the page.
+// The files hold all of Germany, about 600 MB. `.cache/naturkalender` keeps the lines of the stations around, and a second run asks only for the newest years. Behind a proxy,
+// Node needs NODE_USE_ENV_PROXY=1.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
+import { metersFrom } from "../packages/opencities/src/builder/geo.mjs";
+import { getBytes, RECENT } from "../packages/opencities/src/builder/net.mjs";
 import { DAYS, FIRST } from "./seite/natur.js";
 
 const SERVICE = "https://opendata.dwd.de/climate_environment/CDC/observations_germany/phenology/annual_reporters", LIST = "https://opendata.dwd.de/climate_environment/CDC/help/PH_Beschreibung_Phaenologie_Stationen_Jahresmelder.txt";
@@ -47,60 +49,61 @@ export function entryOf(line) {
 
 /** The middle of some numbers. */
 const middle = (list) => { const by = [...list].sort((a, b) => a - b), half = (by.length - 1) / 2; return (by[Math.floor(half)] + by[Math.ceil(half)]) / 2; };
-/** The day by which half of the stations saw something, for the two years, and the means of such days over the two spans. Each is null where there is too little. A later entry corrects an earlier one of the same station. */
+/** For each year the day of every station. A later entry corrects an earlier one. */
+const seenIn = (entries) => { const seen = new Map(); for (const { station, year, day } of entries) seen.set(year, (seen.get(year) ?? new Map()).set(station, day)); return seen; };
+/** The day by which half of the stations saw something, for the two years, and the means of such days over the two spans. Each is null where there is too little. */
 export function daysOf(entries) {
-  const seen = new Map();
-  for (const { station, year, day } of entries) seen.set(year, (seen.get(year) ?? new Map()).set(station, day));
-  const all = new Map([...seen].flatMap(([year, days]) => (days.size < FEW ? [] : [[year, middle(days.values())]]))), round = (day) => (day === undefined ? null : Math.round(day));
+  const all = new Map([...seenIn(entries)].flatMap(([year, days]) => (days.size < FEW ? [] : [[year, middle(days.values())]])));
   return [
-    ...YEARS.map((year) => round(all.get(year))),
+    ...YEARS.map((year) => (all.has(year) ? Math.round(all.get(year)) : null)),
     ...SPANS.map(([from, to]) => { const some = [...all].flatMap(([year, day]) => (year >= from && year <= to ? [day] : [])); return some.length < ENOUGH ? null : Math.round(some.reduce((sum, day) => sum + day, 0) / some.length); }),
   ];
 }
 /** The numbers of the stations around a spot, from the list of the service: `Stations_id; Stationsname; geograph.Breite; geograph.Laenge; Stationshoehe; …`. */
-export const stationsAround = (list, [lat, lon]) => new Set(list.split("\n").slice(1).flatMap((line) => {
-  const [station, , north, east, high] = line.split(";").map(Number);
-  return station && high <= HIGHEST && Math.hypot(north - lat, (east - lon) * Math.cos((lat * Math.PI) / 180)) * 111.2 <= REACH ? [station] : [];
-}));
+export function stationsAround(list, center) {
+  const to = metersFrom(center);
+  return new Set(list.split("\n").flatMap((line) => {
+    const [station, , lat, lon, high] = line.split(";").map(Number);
+    return station && high <= HIGHEST && Math.hypot(...to([lat, lon])) <= REACH * 1000 ? [station] : [];
+  }));
+}
 
 const run = async () => {
-  const here = dirname(fileURLToPath(import.meta.url)), folder = process.argv[2] ?? join(here, "../.cache/naturkalender"), { center } = JSON.parse(readFileSync(join(here, "../places/de/oelde/place.json"), "utf8"));
+  const here = dirname(fileURLToPath(import.meta.url)), { center } = JSON.parse(readFileSync(join(here, "../places/de/oelde/place.json"), "utf8")), folder = join(here, "../.cache/naturkalender", [...center, REACH, HIGHEST].join("_"));
   mkdirSync(folder, { recursive: true });
   const ask = async (url) => { const r = await fetch(url); if (!r.ok) throw new Error(`${url}: ${r.status}`); return r; };
-  const around = stationsAround(Buffer.from(await (await ask(LIST)).arrayBuffer()).toString("latin1"), center);
-  /** For every plant the file with its newest years, and the one with all others. */
-  const files = new Map();
-  await Promise.all(["wild", "crops", "fruit"].flatMap((group) => ["recent", "historical"].map(async (age) => {
+  const around = stationsAround((await getBytes(LIST, { maxAge: RECENT })).toString(), center);
+  /** For every plant and age the address of its newest file. Older ones hold no more than the newest. */
+  const files = new Map(), AGES = ["historical", "recent"], keyOf = (age, plant) => `${age} ${plant}`;
+  await Promise.all(["wild", "crops", "fruit"].flatMap((group) => AGES.map(async (age) => {
     const at = `${SERVICE}/${group}/${age}/`;
-    for (const [, name, plant] of (await (await ask(at)).text()).matchAll(/href="(PH_Jahresmelder_(?:Wildwachsende_Pflanze|Landwirtschaft_Kulturpflanze|Obst)_(.+?)_(?:\d{4}_\d{4}_hist|akt)\.txt)"/g)) files.set(plant, { ...files.get(plant), ...(name > (files.get(plant)?.[age]?.name ?? "") && { [age]: { name, url: at + name } }) });
+    for (const [, name, plant] of (await (await ask(at)).text()).matchAll(/href="(PH_Jahresmelder_(?:Wildwachsende_Pflanze|Landwirtschaft_Kulturpflanze|Obst)_(.+?)_(?:\d{4}_\d{4}_hist|akt)\.txt)"/g)) if (!(files.get(keyOf(age, plant)) > at + name)) files.set(keyOf(age, plant), at + name);
   })));
-  const names = PLANTS.flatMap(([, name]) => name), missing = names.filter((name) => !files.has(name));
+  const names = PLANTS.flatMap(([, name]) => name), missing = names.filter((name) => !AGES.some((age) => files.has(keyOf(age, name))));
   if (missing.length) throw new Error(`The service has no file for ${missing.join(", ")}`);
-  const wanted = names.flatMap((name) => Object.entries(files.get(name)).map(([age, file]) => ({ plant: name, age, ...file }))), found = new Map(names.map((name) => [name, { historical: [], recent: [] }]));
+  /** The files of a plant, the newest years last. */
+  const filesOf = (plant) => AGES.flatMap((age) => files.get(keyOf(age, plant)) ?? []), keptAs = (url) => join(folder, basename(url));
+  const wanted = names.flatMap(filesOf).filter((url) => url.endsWith("_akt.txt") || !existsSync(keptAs(url)));
   let done = 0;
   await Promise.all(Array.from({ length: 8 }, async () => {
-    for (let next; (next = wanted.pop()); ) {
-      const { plant, age, name, url } = next, kept = join(folder, name);
-      if (!existsSync(kept)) {
-        const mine = [];
-        for await (const line of createInterface({ input: Readable.fromWeb((await ask(url)).body), crlfDelay: Infinity })) if (around.has(Number(line.slice(0, line.indexOf(";"))))) mine.push(line.trim());
-        writeFileSync(kept, mine.join("\n"));
-        if (++done % 10 === 0) console.log(`${done} files read, ${wanted.length} to go`);
-      }
-      found.get(plant)[age] = readFileSync(kept, "utf8").split("\n").flatMap((line) => entryOf(line) ?? []);
+    for (let url; (url = wanted.pop()); ) {
+      const mine = [];
+      for await (const line of createInterface({ input: Readable.fromWeb((await ask(url)).body), crlfDelay: Infinity })) if (around.has(Number(line.slice(0, line.indexOf(";"))))) mine.push(line.trim());
+      writeFileSync(keptAs(url), mine.join("\n"));
+      if (++done % 10 === 0) console.log(`${done} files read, ${wanted.length} to go`);
     }
   }));
   const signs = {}, /** For each of the two years, how many stations at most saw the same thing. */ stations = YEARS.map(() => 0);
   for (const [id, name, moments] of PLANTS) {
-    const entries = [name].flat().flatMap((plant) => [...found.get(plant).historical, ...found.get(plant).recent]);
+    const entries = [name].flat().flatMap(filesOf).flatMap((url) => readFileSync(keptAs(url), "utf8").split("\n").flatMap((line) => entryOf(line) ?? []));
     for (const [moment, phase] of Object.entries(moments)) {
-      const mine = entries.filter((e) => e.phase === phase), days = daysOf(mine);
-      YEARS.forEach((year, y) => { stations[y] = Math.max(stations[y], new Set(mine.filter((e) => e.year === year).map((e) => e.station)).size); });
+      const mine = entries.filter((e) => e.phase === phase), days = daysOf(mine), seen = seenIn(mine);
+      YEARS.forEach((year, y) => { stations[y] = Math.max(stations[y], seen.get(year)?.size ?? 0); });
       if (days.every((d) => d === null)) throw new Error(`Nobody saw ${id}.${moment}`);
       signs[`${id}.${moment}`] = days;
     }
   }
-  const file = { source: "Deutscher Wetterdienst, Phänologische Beobachtungen der Jahresmelder", license: "CC-BY-4.0", read: new Date().toISOString().slice(0, 10), reach: REACH, stations, years: YEARS, spans: SPANS };
+  const file = { source: "Deutscher Wetterdienst, Phänologische Beobachtungen der Jahresmelder", license: "CC-BY-4.0", read: new Date().toISOString().slice(0, 10), reach: REACH, highest: HIGHEST, few: FEW, stations, years: YEARS, spans: SPANS };
   // One line for each entry.
   const lines = (all, deep) => Object.entries(all).map(([name, value]) => `${" ".repeat(deep)}${JSON.stringify(name)}: ${JSON.stringify(value)}`).join(",\n");
   writeFileSync(join(here, "naturkalender.json"), `{\n${lines(file, 1)},\n "signs": {\n${lines(signs, 2)}\n }\n}\n`);

@@ -37,7 +37,7 @@ export function leadOf({ signs }, day) {
 /** The moments of a crop's year that its card names, with the entries that hold for each kind of field. */
 const SERIES = { wheat: ["wheat", "Winterweizen"], barley: ["barley", "Wintergerste"], rye: ["rye", "Winterroggen"], oats: ["oats", "Hafer"], maize: ["maize", "Mais"], rape: ["rape", "Winterraps"], beet: ["beet", "Rüben"], meadow: ["grass", "Grünland"], ley: ["grass", "Grünland"], orchard: ["cherry", "Süßkirschen"] };
 const MOMENTS = [["bloom", "Blüte"], ["over", "Ende der Blüte"], ["ear", "Ähren"], ["ripe", "Reife"], ["silage", "Erster Schnitt"], ["hay", "Erstes Heu"], ["cut", "Ernte"], ["sown", "Aussaat"]];
-/** What the calendar says about a kind of field: the crop that was watched, and for each moment its day in both years, or null where nobody wrote it down. */
+/** What the calendar says about a kind of field: the crop that was watched, and for each moment its day in both years, or null where too few places wrote it down. */
 export function fieldOf({ signs }, kind) {
   if (!SERIES[kind]) return null;
   const [id, name] = SERIES[kind];
@@ -47,7 +47,7 @@ export function fieldOf({ signs }, kind) {
 /** What the map can draw, in the words of its calendar. */
 const STAGES = ["sown", "up", "shoot", "ear", "bloom", "over", "ripe", "cut", "green"], LEAVES = ["leaf", "color", "fall"];
 /**
- * What the map draws in the year `y`, for each kind of tree and crop. Where nobody wrote a day down it takes the mean of the years around it, or the day of a tree that behaves
+ * What the map draws in the year `y`, for each kind of tree and crop. Where too few places wrote a day down it takes the mean of the years around it, or the day of a tree that behaves
  * alike. What is still missing the map draws as usual. The page says so and never names such a day.
  */
 export function drawnIn({ signs }, y) {

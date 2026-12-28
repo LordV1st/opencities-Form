@@ -15,15 +15,15 @@ export type CropName = Exclude<keyof typeof KIND, "other">;
 export type Calendar = { day: number; crops?: Partial<Record<CropName, Stages>>; trees?: Partial<Record<TreeName, Partial<Leafing>>> };
 
 const YEAR = 365;
-/** Dates that are usual in the north of Germany, for what a calendar doesn't name. */
+/** Dates that are usual in the north of Germany, for what a calendar doesn't name. Where someone watches a crop, they are the means of the years since 2011 within 60 km of Oelde (`eigene-seite/naturkalender.json`). */
 const USUAL: Record<CropName, Stages> = {
-  wheat: { sown: 278, up: 293, shoot: 110, ear: 134, ripe: 188, cut: 212 }, barley: { sown: 266, up: 278, shoot: 98, ear: 124, ripe: 164, cut: 188 }, rye: { sown: 272, up: 284, shoot: 104, ear: 128, ripe: 182, cut: 208 }, oats: { sown: 86, up: 106, shoot: 128, ear: 150, ripe: 192, cut: 214 },
-  maize: { sown: 114, up: 128, shoot: 154, ear: 190, ripe: 245, cut: 262 }, rape: { sown: 240, up: 250, shoot: 84, bloom: 108, ripe: 188, cut: 206 }, beet: { sown: 95, up: 113, cut: 290 }, potato: { sown: 110, up: 138, ear: 166, ripe: 235, cut: 262 }, bean: { sown: 82, up: 104, ear: 156, ripe: 208, cut: 222 },
-  vegetable: { sown: 104, up: 122, cut: 280 }, asparagus: {}, ley: { green: 74, cut: 128 }, meadow: { green: 74, bloom: 95, cut: 140 }, flowers: {}, fallow: {},
-  orchard: { bloom: 102, over: 122 }, berries: {}, nursery: {}, firs: {}, coppice: {},
+  wheat: { sown: 284, up: 296, shoot: 107, ear: 146, ripe: 194, cut: 214 }, barley: { sown: 268, up: 279, shoot: 100, ear: 128, ripe: 172, cut: 190 }, rye: { sown: 279, up: 291, shoot: 101, ear: 129, ripe: 190, cut: 211 }, oats: { sown: 85, up: 99, shoot: 132, ear: 158, ripe: 200, cut: 215 },
+  maize: { sown: 114, up: 129, shoot: 158, ear: 194, ripe: 255, cut: 268 }, rape: { sown: 238, up: 249, shoot: 78, bloom: 105, ripe: 191, cut: 205 }, beet: { sown: 96, up: 114, cut: 291 }, potato: { sown: 110, up: 138, ear: 166, ripe: 235, cut: 262 }, bean: { sown: 82, up: 104, ear: 156, ripe: 208, cut: 222 },
+  vegetable: { sown: 104, up: 122, cut: 280 }, asparagus: {}, ley: { green: 74, cut: 130 }, meadow: { green: 74, bloom: 95, cut: 148 }, flowers: {}, fallow: {},
+  orchard: { bloom: 101, over: 117 }, berries: {}, nursery: {}, firs: {}, coppice: {},
 };
 /** Half of a tree's leaves have fallen about 17 days after half of them turned: within 60 km of Oelde it was 16 to 19 in the years since 2011. An alder drops them while they are green. */
-const TREES: Record<TreeName, Leafing> = { oak: { leaf: 111, color: 297, fall: 316 }, lime: { leaf: 104, color: 286, fall: 303 }, maple: { leaf: 100, color: 288, fall: 305 }, young: { leaf: 97, color: 288, fall: 305 }, beech: { leaf: 108, color: 291, fall: 307 }, birch: { leaf: 97, color: 284, fall: 302 }, alder: { leaf: 99, color: 306, fall: 310 }, poplar: { leaf: 104, color: 284, fall: 302 }, larch: { leaf: 95, color: 299, fall: 316 } };
+const TREES: Record<TreeName, Leafing> = { oak: { leaf: 111, color: 297, fall: 316 }, lime: { leaf: 104, color: 291, fall: 307 }, maple: { leaf: 100, color: 291, fall: 307 }, young: { leaf: 97, color: 291, fall: 307 }, beech: { leaf: 108, color: 291, fall: 307 }, birch: { leaf: 97, color: 284, fall: 302 }, alder: { leaf: 99, color: 306, fall: 310 }, poplar: { leaf: 104, color: 284, fall: 302 }, larch: { leaf: 95, color: 299, fall: 316 } };
 
 type Frame = [day: number, look: Look];
 const { spring, summer } = SEASONS;
