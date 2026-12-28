@@ -16,7 +16,7 @@ const SOURCE = "https://www.gis.nrw.de/geobasis/3D_mesh/SceneServer", HOW = "Dra
 /** The way under the bridge with the sign. Both houses need it: the outline around the hall and its wings also covers the bridge, so without it the hall would stop people there. */
 const UNDER_SIGN = [{ width: 9.5, height: 5.6, ends: [S.earth([-3.4, -5.6]), S.earth([3.2, -5.6])] }];
 export const MODELS = {
-  halle: { id: "brennerei-schwarze", name: "Brennerei Schwarze", building: "w346627684", replaces: ["w346627640"], spot: S.park([12, -12]), open: false, gates: UNDER_SIGN, draw: (...o) => { hall(...o); wings(...o); },
+  halle: { id: "brennerei-schwarze", name: "Brennerei Schwarze", building: "w346627684", replaces: ["w346627640"], spot: S.park([12, -12]), open: false, gates: UNDER_SIGN, phone: 640, draw: (...o) => { hall(...o); wings(...o); },
     notes: `${HOW} The shop behind the arched window follows a published floor plan and photos. Estimated: every bottle and its colors, the rooms behind the other windows, the doors, gates and ramps toward the courtyard, and the ground floor of the eastern wing.` },
   brauhaus: { id: "brennerei-brauhaus", name: "Brennerei Schwarze, Brennhaus", building: "w346629287", spot: W.park([6, 12]), open: false, gates: UNDER_SIGN, draw: brewery,
     notes: `${HOW} The house stood in scaffolding in the photos, so it is drawn finished. Estimated: the ground floor of the southern gable, the whole side toward the courtyard, and the back of the bridge. The mark of the firm on the bridge shows a head. The model shows a still in its place, because no people are drawn.` },
