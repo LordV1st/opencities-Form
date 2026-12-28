@@ -144,7 +144,7 @@ const panelOf = (theme) => ({ id: theme.id, tab: "themen", title: theme.name, th
   for (const { color, name, title, press, pressed } of swatches ?? []) { const b = make(press ? "button" : "span", name, { onclick: press, title }), dot = make("i"); dot.style.background = color; b.prepend(dot); if (press) b.setAttribute("aria-pressed", pressed); times.append(b); }
   const data = make("details");
   if (about) data.append(make("summary", "Daten und Genauigkeit"), about.content.cloneNode(true));
-  return [...(steps ? slider(steps) : []), ...(text ? [make("p", text)] : []), ...(choices ? [buttons(choices)] : []), ...(swatches ? [times] : []), ...(more.length ? [buttons(more)] : []), ...(legend.length ? [list] : []), ...(told.length ? [items(told)] : []), ...(note ? [small(note)] : []), ...(about ? [data] : [])];
+  return [...(steps ? slider(steps) : []), ...(text ? [make("p", text)] : []), ...(choices ? [buttons(choices, choices.length > 3 ? "pair four" : "pair")] : []), ...(swatches ? [times] : []), ...(more.length ? [buttons(more)] : []), ...(legend.length ? [list] : []), ...(told.length ? [items(told)] : []), ...(note ? [small(note)] : []), ...(about ? [data] : [])];
 } });
 /** Someone tapped something of a theme on the map, or let go of it. */
 const tapped = async (theme, found, ...more) => {
