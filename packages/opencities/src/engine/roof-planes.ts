@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { SceneData } from "./build.ts";
-import { CONTRIBUTED } from "./data.ts";
+import { CONTRIBUTED, isBare, ROOF } from "./data.ts";
 import { pairs } from "./facades.ts";
 import { footing, type Ground } from "./hills.ts";
 import type { Part } from "./parts.ts";
@@ -9,7 +9,7 @@ import type { Part } from "./parts.ts";
 export type Plane = { up: number; east: number; north: number };
 /** One side of a roof on the map, with the outline of the section it belongs to. */
 type Face = Plane & { ring: THREE.Vector2[]; box: THREE.Box2; /** The side of the ring that this piece covers, if not all of it. */ side?: THREE.Vector2[] };
-const CELL = 40, SLOPES = { point: 1, gable: 3, slope: 4 };
+const CELL = 40;
 
 const inside = (x: number, y: number, ring: THREE.Vector2[]) => { let on = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const a = ring[i], b = ring[j]; if (a.y > y !== b.y > y && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) on = !on; } return on; };
 const level = (up: number): Plane => ({ up, east: 0, north: 0 });
@@ -26,21 +26,21 @@ function facesOf([top2, base2, roof, rise2, turn, look, , , , , ...flat]: Part, 
   ring.forEach((a, i) => { const d = ring[(i + 1) % ring.length].clone().sub(a), l = d.length(); if (l > longest) [longest, along] = [l, d.divideScalar(l)]; });
   const reach = (axis: THREE.Vector2) => { const at = ring.map((p) => p.dot(axis)); return [Math.min(...at), Math.max(...at)]; };
   let across = new THREE.Vector2(-along.y, along.x);
-  if ((reach(across)[1] - reach(across)[0] > reach(along)[1] - reach(along)[0]) !== (turn === 1 && roof === SLOPES.gable)) [along, across] = [across, along];
+  if ((reach(across)[1] - reach(across)[0] > reach(along)[1] - reach(along)[0]) !== (turn === 1 && roof === ROOF.gable)) [along, across] = [across, along];
   // Without windows, a flat roof ends at the top of its wall. Any other wide one lies a little below it.
-  if (!roof) return [level(top - base > 6 && longest > 9 && look !== 3 ? top - 1 : top)];
-  if (roof === SLOPES.slope) {
+  if (!roof) return [level(top - base > 6 && longest > 9 && !isBare(look) ? top - 1 : top)];
+  if (roof === ROOF.slope || roof === ROOF.board) {
     const bearing = (turn * Math.PI) / 180, down = new THREE.Vector2(Math.sin(bearing), Math.cos(bearing)), [low, high] = reach(down), k = rise / (high - low || 1);
     return [{ up: eaves + high * k, east: -down.x * k, north: -down.y * k }];
   }
-  if (roof === SLOPES.gable) {
+  if (roof === ROOF.gable) {
     const [low, high] = reach(across), ridge = (low + high) / 2, k = rise / ((high - low) / 2 || 1), far = 1e4;
     return [1, -1].map((s) => {
       const m = across.clone().multiplyScalar(ridge), o = across.clone().multiplyScalar(s * far), l = along.clone().multiplyScalar(far);
       return { up: top + ridge * k * s, east: -across.x * k * s, north: -across.y * k * s, side: [m.clone().sub(l), m.clone().add(l), m.clone().add(l).add(o), m.clone().sub(l).add(o)] };
     });
   }
-  if (roof === SLOPES.point) {
+  if (roof === ROOF.pointed) {
     const [l0, l1] = reach(along), [w0, w1] = reach(across), long = (l1 - l0) / 2, ridge = long > ((w1 - w0) / 2) * 1.4 ? long - (w1 - w0) / 2 : 0, c = ring.reduce((m, p) => m.add(p), new THREE.Vector2()).divideScalar(ring.length);
     const tip = (p: THREE.Vector2) => (ridge ? along.clone().multiplyScalar((l0 + l1) / 2 + Math.max(-ridge, Math.min(ridge, p.dot(along) - (l0 + l1) / 2))).add(across.clone().multiplyScalar((w0 + w1) / 2)) : c.clone());
     return ring.flatMap((p, i) => { const q = ring[(i + 1) % ring.length], t = tip(p), s = tip(q), plane = through(new THREE.Vector3(p.x, p.y, eaves), new THREE.Vector3(q.x, q.y, eaves), new THREE.Vector3(t.x, t.y, top)); return plane ? [{ ...plane, side: s.distanceTo(t) > 0.01 ? [p, q, s, t] : [p, q, t] }] : []; });

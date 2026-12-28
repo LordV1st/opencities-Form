@@ -8,7 +8,7 @@ export const streetsOf = ({ names }) => new Set(names.filter(Boolean));
 /** Whether a name is only an address, such as "Geiststraße 3" or "Geiststraße 3 (Tor)". "Wartehaus Gleis 5" isn't one. */
 export const isAddress = (name, streets) => { const [, street] = name.match(/^(.+?) \d+\s?[a-z]?(?:[-–]\d+\s?[a-z]?)?(?![\p{L}\d])/u) ?? []; return streets.has(street); };
 /** Whether a rebuilt building belongs to a home: its name is only an address, or a plain word such as "Garage". The card on the map says no address for these. */
-export const isHome = (name, streets) => ["Garage", "Hinterhaus", "Scheune", "Schuppen"].includes(name) || isAddress(name, streets);
+export const isHome = (name, streets) => ["Garage", "Haus", "Hinterhaus", "Scheune", "Schuppen"].includes(name) || isAddress(name, streets);
 /** What the page needs to know of the rebuilt houses: no contributors, no notes and sources, and no name that is only an address. `madeOf` gives the word for a rebuilt one, because the light file has no shapes that would tell. */
 export const discreet = ({ buildings, ...rest }, streets, madeOf = () => null) => ({ ...rest, buildings: Object.fromEntries(Object.entries(buildings).map(([id, { by: _, notes: __, shapeSources: ___, name, ...b }]) => [id, { ...b, ...(madeOf(id) && { made: madeOf(id) }), ...(!isAddress(name, streets) && { name }) }])) });
 

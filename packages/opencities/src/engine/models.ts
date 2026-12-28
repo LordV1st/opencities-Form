@@ -61,7 +61,7 @@ export function modelGeometry(models: Model[], known: (id: string | 0) => number
           const soft = 1 / (Math.sqrt(sx * sx + sy * sy + sz * sz) || 1);
           // Windows are counted along the wall. Anything that faces the sky is a roof.
           if (ny > 0.25) all.put(x, y, z, sx * soft, sy * soft, sz * soft, 0, -1, about, paint);
-          else all.put(x, y, z, sx * soft, sy * soft, sz * soft, (x * nz - z * nx) / side / (BAY[facade] ?? 3), Math.max(0, y - street), about, paint);
+          else all.put(x, y, z, sx * soft, sy * soft, sz * soft, (x * nz - z * nx) / side / BAY[facade], Math.max(0, y - street), about, paint);
         }
       }
     }

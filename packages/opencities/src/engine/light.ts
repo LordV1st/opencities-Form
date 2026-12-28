@@ -88,15 +88,15 @@ export function buildLight() {
   return {
     uniforms,
     set: (time: Daylight) => (hour = hourOf(time)),
-    /** Moves the light a step toward the chosen time. `lift` is how much light gray clouds scatter into the shade. `turn` runs once, when the light has moved to its new place. */
-    settle(step: number, storm: number, turn: () => void, lift = 0) {
+    /** Moves the light a step toward the chosen time. `lift` is how much light gray clouds scatter into the shade, and `soft` how far shadows fade with it. `turn` runs once, when the light has moved to its new place. */
+    settle(step: number, storm: number, turn: () => void, lift = 0, soft = 0) {
       const u = uniforms;
       const waits = shines !== hour, far = waits && wayOf(shines, hour) > JUMP;
       waited += step;
       // After a long way the sun fades out, moves while nobody can see it, and fades back in, so shadows never jump.
       if (far) up = Math.max(0, up - step);
       if (waits && (far ? up <= 0 : waited >= APART)) {
-        if (far) { beam.set(...hour.beam); glare.set(...hour.glare); dark = hour.dark; }
+        if (far) { beam.set(...hour.beam); glare.set(...hour.glare); dark = hour.dark * (1 - soft); }
         shines = hour;
         u.uDisc.value.set(...hour.disc).normalize();
         const sun = at(hour.sun).normalize();
@@ -104,7 +104,7 @@ export function buildLight() {
         if (!sun.equals(u.uSun.value)) { u.uSun.value.copy(sun); waited = 0; turn(); }
       }
       if (!far || shines === hour) up = Math.min(1, up + step);
-      beam.lerp(at(shines.beam), step); glare.lerp(at(shines.glare), step); dark += (shines.dark - dark) * step;
+      beam.lerp(at(shines.beam), step); glare.lerp(at(shines.glare), step); dark += (shines.dark * (1 - soft) - dark) * step;
       u.uBeam.value.copy(beam).multiplyScalar(up); u.uGlare.value.copy(glare).multiplyScalar(up); u.uDark.value = dark * up;
       u.uSky.value.lerp(color(hour.sky), step); u.uMid.value.lerp(color(hour.mid), step);
       clear.lerp(color(hour.horizon), step); stormy.lerp(color(hour.storm), step);

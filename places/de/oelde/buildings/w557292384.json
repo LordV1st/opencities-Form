@@ -1,0 +1,18 @@
+{
+  "id": "w557292384",
+  "name": "Haus",
+  "by": "LordV1st",
+  "facts": {
+    "height": {
+      "value": 7.4,
+      "source": "https://www.bezreg-koeln.nrw.de/geobasis-nrw/produkte-und-dienste/3d-gebaeudemodelle",
+      "checked": "2026-12-28"
+    }
+  },
+  "shapeSources": [
+    "https://www.openstreetmap.org/way/557292384",
+    "https://www.bezreg-koeln.nrw.de/geobasis-nrw/produkte-und-dienste/3d-gebaeudemodelle",
+    "https://www.bezreg-koeln.nrw.de/geobasis-nrw/produkte-und-dienste/luftbild-und-satellitenbildinformationen/aktuelle-luftbild-und-0"
+  ],
+  "notes": "The height is the ridge above the paving in the state's 3D model LoD2, without the chimney. The shape is the 3D model haus-mit-carport, and its notes say what is measured and what is assumed. The garage beside it, w912698635, is part of the same model."
+}

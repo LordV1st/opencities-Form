@@ -12,6 +12,7 @@ export type Weather = "rain" | "snow" | Air | null;
 /** What the parts of a city need to know about the weather. All of it is from 0 to 1, unless it says otherwise. */
 export type Effects = {
   /** How much the clouds hide the sun. */ storm: number;
+  /** How far they spread its light, so that shadows fade away. */ soft: number;
   /** How bright closed clouds are, from thick ones with heavy rain to thin ones. */ glow: number;
   /** How gray and empty the sky gets with it, instead of showing its clouds. */ plain: number;
   /** How much of the sky is cloud, or null for a few fair ones. */ clouds: number | null;
@@ -23,7 +24,7 @@ export type Effects = {
   /** How much plants sway, where 1 is a usual breeze. */ sway: number;
 };
 
-const CALM: Effects = { storm: 0, glow: 0, plain: 1, clouds: null, snow: 0, wet: 0, streaks: 0, flakes: 0, share: 1, rainLean: null, snowLean: null, clear: 1, wind: null, sway: 1 };
+const CALM: Effects = { storm: 0, soft: 0, glow: 0, plain: 1, clouds: null, snow: 0, wet: 0, streaks: 0, flakes: 0, share: 1, rainLean: null, snowLean: null, clear: 1, wind: null, sway: 1 };
 const ramp = (from: number, to: number, x: number) => { const t = Math.min(1, Math.max(0, (x - from) / (to - from))); return t * t * (3 - 2 * t); };
 /** Drops fall at about 6 meters a second and flakes at about 1.5. Flakes in a gale would fly level, which looks like a fault. */
 const DROP = 6, FLAKE = 1.5, SLANT = 1.4;
@@ -35,9 +36,10 @@ export function effectsOf(weather: Weather): Effects {
   const { clouds, rain = 0, snow = 0, white = false, sight = Infinity, wind } = weather, falls = rain + snow, cover = clouds === undefined ? (falls > 0 ? 1 : null) : Math.min(1, Math.max(0, clouds));
   const turn = ((wind?.from ?? 0) * Math.PI) / 180, moves: [number, number] | null = wind ? [-Math.sin(turn) * wind.speed, Math.cos(turn) * wind.speed] : null;
   const lean = (fall: number): [number, number] | null => { if (!moves) return null; const k = Math.min(1 / fall, SLANT / Math.max(0.01, Math.hypot(...moves))); return [moves[0] * k, moves[1] * k]; };
+  // The sun comes through until most of the sky is closed, and rain falls from thicker clouds than gray weather has.
+  const storm = Math.max(0.86 * ramp(0.6, 0.98, cover ?? 0), falls > 0 ? 0.94 : 0, sight < 1000 ? 0.9 : 0);
   return {
-    // The sun comes through until most of the sky is closed, and rain falls from thicker clouds than gray weather has.
-    storm: Math.max(0.86 * ramp(0.6, 0.98, cover ?? 0), falls > 0 ? 0.94 : 0, sight < 1000 ? 0.9 : 0),
+    storm, soft: storm,
     glow: 1 - 0.7 * ramp(0, 6, falls) - (falls > 0 ? 0.2 : 0), plain: 0, clouds: cover, snow: white ? 1 : 0, wet: rain > 0 ? 0.35 + 0.65 * ramp(0, 4, rain) : 0,
     // A drizzle is thin and faint, and a cloudburst dense.
     streaks: rain > 0 ? 0.2 + 0.24 * ramp(0, 8, rain) : 0, flakes: snow > 0 ? 0.95 : 0, share: 0.22 + 0.78 * ramp(0, 6, rain + snow * 3),
