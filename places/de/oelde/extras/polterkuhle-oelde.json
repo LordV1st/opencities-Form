@@ -1,9 +1,9 @@
 {
   "id": "polterkuhle-oelde",
-  "name": "Straßenrand an der Otfried-Preußler-Straße",
+  "name": "Laternen und Bäume an der Polterkuhle",
   "by": "LordV1st",
   "checked": "2026-12-28",
-  "notes": "The lamps on Otfried-Preußler-Straße are lamps on top of their posts, about 5 m high. That is measured in a private recording from the street in December 2026, which isn't published, and the length of two shadows in the state's aerial photo of March 2026 agrees. OpenStreetMap has four of them, and the map drew those as high lamps with an arm. The other two are placed after the recording, to about 1 m. The young trees stand on the small islands in the roadway that the aerial photo shows, and their height is estimated. The slender tree beside the beech hedge follows the recording.",
+  "notes": "The lamps follow a private recording from the street in December 2026, which isn't published, and the length of two shadows in the state's aerial photo of March 2026. Otfried-Preußler-Straße has lamps with a wide shade over clear glass, about 5 m high. OpenStreetMap has four of them, and the map drew those as high lamps with an arm. Zur Polterkuhle has cones of white glass, and one mast that bends over the street on its corner with Beethovenstraße. Those that OpenStreetMap doesn't have are placed after the recording, to about 1 m. The young trees stand on the small islands in the roadway that the aerial photo shows, and their height is estimated. The slender tree beside the beech hedge follows the recording, and so do the beacons on the islands.",
   "lamps": [
     {
       "at": [
@@ -11,7 +11,8 @@
         8.1277502
       ],
       "facing": 89,
-      "tall": 5
+      "tall": 5,
+      "kind": "dish"
     },
     {
       "at": [
@@ -19,7 +20,8 @@
         8.1277553
       ],
       "facing": 89,
-      "tall": 5
+      "tall": 5,
+      "kind": "dish"
     },
     {
       "at": [
@@ -27,7 +29,8 @@
         8.1277414
       ],
       "facing": 89,
-      "tall": 5
+      "tall": 5,
+      "kind": "dish"
     },
     {
       "at": [
@@ -35,7 +38,8 @@
         8.1278239
       ],
       "facing": 152,
-      "tall": 5
+      "tall": 5,
+      "kind": "dish"
     },
     {
       "at": [
@@ -43,7 +47,8 @@
         8.1277371
       ],
       "facing": 89,
-      "tall": 5
+      "tall": 5,
+      "kind": "dish"
     },
     {
       "at": [
@@ -51,7 +56,268 @@
         8.1279338
       ],
       "facing": 89,
-      "tall": 5
+      "tall": 5,
+      "kind": "dish"
+    },
+    {
+      "at": [
+        51.8163631,
+        8.1300132
+      ],
+      "facing": 95,
+      "tall": 7,
+      "kind": "bow"
+    },
+    {
+      "at": [
+        51.8163504,
+        8.129513
+      ],
+      "facing": 180,
+      "tall": 4.2,
+      "kind": "cone"
+    },
+    {
+      "at": [
+        51.8164256,
+        8.1289791
+      ],
+      "facing": 180,
+      "tall": 4.2,
+      "kind": "cone",
+      "near": 16
+    }
+  ],
+  "signs": [
+    {
+      "at": [
+        51.8164557,
+        8.1279805
+      ],
+      "facing": 180,
+      "plates": [
+        "605"
+      ]
+    },
+    {
+      "at": [
+        51.8164644,
+        8.1279804
+      ],
+      "facing": 0,
+      "plates": [
+        "605"
+      ]
+    },
+    {
+      "at": [
+        51.8165294,
+        8.127979
+      ],
+      "facing": 180,
+      "plates": [
+        "605"
+      ]
+    },
+    {
+      "at": [
+        51.816538,
+        8.1279788
+      ],
+      "facing": 0,
+      "plates": [
+        "605"
+      ]
+    },
+    {
+      "at": [
+        51.816626,
+        8.1280205
+      ],
+      "facing": 180,
+      "plates": [
+        "605"
+      ]
+    },
+    {
+      "at": [
+        51.8166346,
+        8.1280203
+      ],
+      "facing": 0,
+      "plates": [
+        "605"
+      ]
+    },
+    {
+      "at": [
+        51.8167015,
+        8.1280204
+      ],
+      "facing": 180,
+      "plates": [
+        "605"
+      ]
+    },
+    {
+      "at": [
+        51.8167101,
+        8.1280202
+      ],
+      "facing": 0,
+      "plates": [
+        "605"
+      ]
+    },
+    {
+      "at": [
+        51.8167752,
+        8.1280188
+      ],
+      "facing": 180,
+      "plates": [
+        "605"
+      ]
+    },
+    {
+      "at": [
+        51.8167838,
+        8.1280186
+      ],
+      "facing": 0,
+      "plates": [
+        "605"
+      ]
+    },
+    {
+      "at": [
+        51.817382,
+        8.1277872
+      ],
+      "facing": 180,
+      "plates": [
+        "605"
+      ]
+    },
+    {
+      "at": [
+        51.8173906,
+        8.127787
+      ],
+      "facing": 0,
+      "plates": [
+        "605"
+      ]
+    },
+    {
+      "at": [
+        51.8174503,
+        8.127786
+      ],
+      "facing": 180,
+      "plates": [
+        "605"
+      ]
+    },
+    {
+      "at": [
+        51.8174589,
+        8.1277858
+      ],
+      "facing": 0,
+      "plates": [
+        "605"
+      ]
+    },
+    {
+      "at": [
+        51.8177785,
+        8.127777
+      ],
+      "facing": 180,
+      "plates": [
+        "605"
+      ]
+    },
+    {
+      "at": [
+        51.8177871,
+        8.1277769
+      ],
+      "facing": 0,
+      "plates": [
+        "605"
+      ]
+    },
+    {
+      "at": [
+        51.8178513,
+        8.1277757
+      ],
+      "facing": 180,
+      "plates": [
+        "605"
+      ]
+    },
+    {
+      "at": [
+        51.8178599,
+        8.1277756
+      ],
+      "facing": 0,
+      "plates": [
+        "605"
+      ]
+    },
+    {
+      "at": [
+        51.8179241,
+        8.1277745
+      ],
+      "facing": 180,
+      "plates": [
+        "605"
+      ]
+    },
+    {
+      "at": [
+        51.8179327,
+        8.1277743
+      ],
+      "facing": 0,
+      "plates": [
+        "605"
+      ]
+    },
+    {
+      "at": [
+        51.8163237,
+        8.1295483
+      ],
+      "facing": 105,
+      "plates": [
+        "605"
+      ]
+    },
+    {
+      "at": [
+        51.8163593,
+        8.1292517
+      ],
+      "facing": 105,
+      "plates": [
+        "605"
+      ]
+    },
+    {
+      "at": [
+        51.8164907,
+        8.1289053
+      ],
+      "facing": 180,
+      "plates": [
+        "605"
+      ]
     }
   ],
   "trees": [
@@ -133,81 +399,5 @@
       "tall": 5.4,
       "shape": "oval"
     }
-  ],
-  "clear": {
-    "things": [
-      [
-        [
-          51.8172499,
-          8.1277722
-        ],
-        [
-          51.8172769,
-          8.1277718
-        ],
-        [
-          51.8172766,
-          8.1277283
-        ],
-        [
-          51.8172496,
-          8.1277287
-        ]
-      ],
-      [
-        [
-          51.8175392,
-          8.1277773
-        ],
-        [
-          51.8175662,
-          8.1277767
-        ],
-        [
-          51.8175658,
-          8.1277332
-        ],
-        [
-          51.8175388,
-          8.1277338
-        ]
-      ],
-      [
-        [
-          51.8179733,
-          8.1277634
-        ],
-        [
-          51.8180003,
-          8.1277629
-        ],
-        [
-          51.818,
-          8.1277194
-        ],
-        [
-          51.817973,
-          8.1277199
-        ]
-      ],
-      [
-        [
-          51.8182074,
-          8.1278022
-        ],
-        [
-          51.8182075,
-          8.1278457
-        ],
-        [
-          51.8182345,
-          8.1278456
-        ],
-        [
-          51.8182344,
-          8.1278021
-        ]
-      ]
-    ]
-  }
+  ]
 }

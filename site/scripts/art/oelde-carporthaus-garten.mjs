@@ -1,10 +1,10 @@
-// The garden and the driveway around the house of oelde-carporthaus-haus.mjs, on the same grid: paving, beds, hedges, fences, a swing and trees as they look in winter.
+// The garden and the driveway around the house of oelde-carporthaus-haus.mjs, on the same grid: paving, beds, fences, a swing and trees as they look in winter.
 // Where everything lies was read in the state's aerial photo of March 2026 and in photos that were turned into maps of the ground. The photos were only looked at and measured: every picture is drawn by the code below.
-// extras/haus-mit-carport.json levels the ground here first. The map's own heights cut off the edge toward the field.
+// extras/haus-mit-carport.json levels the ground here first, and holds the clipped hedges. The map's own heights cut off the edge toward the field.
 import { cloud, EMPTY, fromSvg, hash, painted, tuft } from "./oelde-park-kit.mjs";
 import { BACK, DEEP, EAST, H as HOUSE, IN, STORE, WALL, WEST, X, Y, ZERO } from "./oelde-carporthaus-kit.mjs";
 import { chances, grid, pen, relief, rgb, smooth, tone } from "./oelde-rathaus-kit.mjs";
-import { around, evergreen, gully, hedge, leaves, pave, pieces, twigs } from "./oelde-rathaus-things.mjs";
+import { around, evergreen, gully, leaves, pave, pieces, twigs } from "./oelde-rathaus-things.mjs";
 import { rect } from "./oelde-tools.mjs";
 
 const { PI, abs, ceil, cos, floor, hypot, max, min, round, sin, sqrt } = Math;
@@ -22,13 +22,6 @@ const slabs = (tones, { lichen = 0, joint, k }) => {
 };
 /** A lawn in winter: short blades, with yellow and mossy patches. */
 const grass = () => { const fine = grid(512, (u, v) => cloud(u, v, 110, 3, 2)), tufts = grid(256, (u, v) => cloud(u, v, 26, 5, 2)), wide = grid(128, (u, v) => cloud(u, v, 5, 7, 3)); return relief(512, 512, (u, v) => { const f = fine(u, v), t = tufts(u, v), dry = smooth(0.56, 0.74, wide(u, v)) * 0.5, up = f * 0.65 + t * 0.35; return [...[72, 88, 38].map((c, q) => (c + ([100, 94, 52][q] - c) * dry) * (0.5 + up)), up]; }); };
-/** The side of a clipped hedge: twigs that run upward and leaves between them, over the dark inside. It repeats without a seam. */
-const thicket = ({ barks, leaf, dark, many, k }) => async () => {
-  const c = chances(k), px = 512, list = [], put = (x, y, reach, draw) => { for (const p of [x, x - px, x + px]) for (const q of [y, y - px, y + px]) if (p > -reach && q > -reach && p < px + reach && q < px + reach) list.push(draw(p, q)); };
-  for (let i = 0; i < 620; i++) { const l = 30 + c() * 90, lean = (c() - 0.5) * 60, bend = (c() - 0.5) * 24, color = tone(barks[floor(c() * barks.length)], 0.6 + 0.6 * (i / 620)), wide = (1.4 + c() * 2.4).toFixed(1); put(c() * px, c() * px, 130, (x, y) => `<path d="M${x.toFixed(1)} ${y.toFixed(1)}q${(lean / 2 + bend).toFixed(1)} ${(-l / 2).toFixed(1)} ${lean.toFixed(1)} ${(-l).toFixed(1)}" fill="none" stroke="${color}" stroke-width="${wide}"/>`); }
-  for (let i = 0; i < many; i++) { const l = 5 + c() * 6, turn = (c() * 180).toFixed(0), color = tone(leaf[floor(c() * leaf.length)], 0.5 + 0.6 * (i / many)); put(c() * px, c() * px, 12, (x, y) => `<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="${l.toFixed(1)}" ry="${(l * 0.55).toFixed(1)}" transform="rotate(${turn} ${x.toFixed(1)} ${y.toFixed(1)})" fill="${color}"/>`); }
-  return { ...await fromSvg(px / 2, px / 2, `<g transform="scale(0.5)"><rect width="${px}" height="${px}" fill="${dark}"/>${list.join("")}</g>`)(), repeats: true };
-};
 /** Steel mats, half a meter wide and 40 cm high: upright wires every 5 cm, and double wires across every 20 cm. */
 const mat = () => Object.assign(painted(256, 256, (u, v) => [255, 255, 255, abs(((u * 10) % 1) - 0.5) < 0.05 || abs(abs(((v * 2) % 1) - 0.5) - 0.06) < 0.016 ? 255 : EMPTY]), { cutout: true });
 /** Thin twigs of a clipped hedge that has lost most of its leaves. */
@@ -42,10 +35,7 @@ const sprigs = ({ barks, leaf, many, k }) => Object.assign(async () => {
 export const GARDEN = [
   slabs(["#564f49", "#4e4742", "#5d554e", "#534c46"], { lichen: 0.3, joint: 0.35, k: 3 }), slabs(["#6f6861", "#67605a", "#787068", "#6c655e"], { joint: 0.5, k: 13 }),
   pieces({ colors: ["#cfc6b2", "#e0d8c6", "#b8ad97", "#d8cdb6", "#a79c88"], dark: "#6f675a", n: 24, k: 5 }),
-  thicket({ barks: ["#6a4a34", "#5a3e2c"], leaf: ["#8a5230", "#9c6238", "#74432a", "#a56c40", "#6a3d28"], dark: "#2e1d14", many: 2600, k: 12 }),
-  thicket({ barks: ["#6f5d45", "#5c4c38", "#84705a", "#4e4232"], leaf: ["#6a7236", "#7c8040", "#565f2c", "#8b8a4c"], dark: "#26221a", many: 1500, k: 25 }),
   sprigs({ barks: ["#6d5a42", "#5a4a36", "#7d6a50", "#4e4230"], leaf: ["#77803a", "#8d9142", "#636f30", "#a09a4c"], many: 62, k: 8 }),
-  twigs({ tones: ["#8a5230", "#9c6238", "#74432a", "#ad7444"], dark: "#4a2c1c", count: 170, long: 34, thin: 0.6, k: 5 }),
   twigs({ tones: ["#4a5f2f", "#566c34", "#3d5128", "#6a7638"], dark: "#263318", count: 300, long: 24, thin: 0.3, k: 14 }),
   twigs({ tones: ["#4f6a31", "#5d7838", "#415827", "#4d6830", "#56702f", "#66803c", "#a9742c"], dark: "#26331a", count: 230, long: 26, thin: 0.75, k: 17 }),
   twigs({ tones: ["#7d4a2e", "#8f5a38", "#643828", "#a27c44", "#7c7c3a", "#6f4230"], dark: "#38231a", count: 260, long: 24, thin: 0.8, k: 21 }),
@@ -56,9 +46,8 @@ export const GARDEN = [
 ];
 const flat = (picture, size, usual, color = "#ffffff") => ({ kind: 12, color, picture, size, flat: usual, under: 7 }), cards = (picture, usual, color = "#ffffff") => ({ kind: 11, color, picture, flat: usual, under: 7 }), dull = (color) => ({ kind: 7, color }), paint = (color) => ({ kind: 4, color });
 const L = {
-  terrace: flat(0, [1.68, 1.68], "#4b4a48"), drive: flat(1, [1.68, 1.68], "#585654"), gravel: flat(2, [1.1, 1.1], "#c4bba7", "#fff2e0"), black: flat(2, [1.1, 1.1], "#3b3a39", "#4c4b4d"), lawn: flat(14, [2.6, 2.6], "#4d6629"), soil: flat(2, [1.4, 1.4], "#46382b", "#5c4838"),
-  hedge: flat(4, [1, 1], "#55502f"), beech: flat(3, [1, 1], "#6d4429"), thuja: { kind: 7, color: "#3f4f26" },
-  sprig: cards(5, "#5f5832", "#d2ccc0"), brown: cards(6, "#7d4c2e"), scale: cards(7, "#465c28", "#a2ab90"), thin: { ...cards(5, "#6d5f40", "#bfa98e"), size: [0.75, 0.75] }, silver: cards(5, "#74785c", "#e2e8dc"), green: cards(8, "#5a7a34"), rust: cards(9, "#87552f"), wires: { kind: 11, color: "#3d4347", picture: 10, size: [0.5, 0.4], flat: "#3d4347", under: 5 }, pampas: cards(11, "#938b52"), dogwood: cards(12, "#8a3a28"), heather: cards(13, "#9a4a6c"), fall: cards(15, "#b0552c"),
+  terrace: flat(0, [1.68, 1.68], "#4b4a48"), drive: flat(1, [1.68, 1.68], "#585654"), gravel: flat(2, [1.1, 1.1], "#c4bba7", "#fff2e0"), black: flat(2, [1.1, 1.1], "#3b3a39", "#4c4b4d"), lawn: flat(11, [2.6, 2.6], "#4d6629"), soil: flat(2, [1.4, 1.4], "#46382b", "#5c4838"),
+  thuja: { kind: 7, color: "#3f4f26" }, scale: cards(4, "#465c28", "#a2ab90"), thin: { ...cards(3, "#6d5f40", "#bfa98e"), size: [0.75, 0.75] }, silver: cards(3, "#74785c", "#e2e8dc"), green: cards(5, "#5a7a34"), rust: cards(6, "#87552f"), wires: { kind: 11, color: "#3d4347", picture: 7, size: [0.5, 0.4], flat: "#3d4347", under: 5 }, pampas: cards(8, "#938b52"), dogwood: cards(9, "#8a3a28"), heather: cards(10, "#9a4a6c"), fall: cards(12, "#b0552c"),
   post: paint("#363c40"), board: paint("#464f57"), wood: dull("#8a5f35"), log: dull("#7a6e55"), concrete: { kind: 1, color: "#77746b" }, pale: { kind: 1, color: "#8f8776" }, iron: dull("#4a3b33"), dark: dull("#1f1f1f"), pot: paint("#4b5157"), planter: paint("#6a7075"), red: paint("#b02a28"), moss: dull("#77803a"), lamp: { kind: 9, color: "#eef0ea" },
   mossy: dull("#5f5d41"), bark: dull("#5b5040"), trunk: dull("#6e6555"), twig: dull("#5d4a3c"), reddish: dull("#7a4a40"),
 };
@@ -69,8 +58,6 @@ const on = (p, h = 0) => H.ground(p) + h;
 
 // ---- Plants ----
 
-/** A hedge between [x0, x1, y0, y1] that has kept some of its leaves. */
-const clipped = (P, box, tall, k, { core = L.hedge, leaf = L.sprig, many = 11, size = 0.3 } = {}) => hedge(P, H, core, leaf, box, tall, { k, many, size });
 /** Low plants that cover a bed, as mounds of leaves around `spots` of [x, y, radius, height]. In a pot they begin at `low`. */
 function mounds(P, look, spots, k, { many = 26, size = 0.26 } = {}) { const c = chances(k); for (const [x, y, r, h, low = 0.04] of spots) leaves(P, H, look, ceil((P.phone ? many / 3 : many) * r * r * 3), P.phone ? size * 1.6 : size, c, () => { const a = c() * 2 * PI, d = sqrt(c()), t = cos((d * PI) / 2); return { at: [x + r * d * cos(a), y + r * d * sin(a), on([x, y], low + h * t)], n: [cos(a) * d * 0.8, sin(a) * d * 0.8, 1] }; }); }
 /** Tall stems from one root: upright pictures through the same spot. */
@@ -154,8 +141,6 @@ function paving(P) {
 }
 /** Everything that grows on the west side and behind the house. */
 function lawn(P) {
-  clipped(P, [-11.95, 11.2, -6.85, -5.95], 2, 1); clipped(P, [10.7, 11.55, -5.95, -1.45], 2, 2); clipped(P, [-11.95, -11.05, -5.95, -1.1], 2, 3);
-  if (P.light) return;
   // West: mats toward the field, with dogwood and pampas grass in front of them.
   mats(P, [-12, 10.3], [-12, -1.1], 1.2); stems(P, L.pampas, [-11.3, -0.45], 0.8, 1.65, 1); stems(P, L.pampas, [-11.25, 9.7], 0.85, 1.75, 2); stems(P, L.dogwood, [-11.4, 3.1], 0.65, 1.55, 3); stems(P, L.dogwood, [-11.4, 4.75], 0.6, 1.6, 4); mounds(P, L.rust, [[-11.2, 8.1, 0.62, 0.62], [-11.3, 6.6, 0.3, 0.35]], 5, { many: 55 });
   // North: a thin hedge along the same kind of fence, and boards around the seat in the corner.
@@ -175,8 +160,6 @@ function lawn(P) {
 }
 /** The front of the plot: the driveway with a bed at each side, and what stands between it and the next house. */
 function front(P) {
-  // The beech hedge goes on in the garden to the south, which oelde-polterkuhle-gaerten.mjs draws.
-  clipped(P, [11.05, 11.85, -14.3, -6.95], 1.15, 4, { core: L.beech, leaf: L.brown, many: 16, size: 0.22 });
   // Thujas on a low wall, and a fence with gray strips beside the way to the store.
   for (let i = 0; i < 9; i++) { const [x, y] = [18.35, -2.35 - i * 0.78]; if (P.light) { if (!i) P.block(H, L.thuja, 17.95, 18.75, -9, -2, on([x, -5], -0.1), on([x, -5], 2.3)); } else evergreen(P, H, [x, y], 0.4, 2.1 + hash(i, 5) * 0.3, L.scale, { k: i + 20, ...(P.phone ? { cards: 40, size: 0.9 } : { cards: 110, size: 0.5 }) }); }
   if (P.light) return;
@@ -193,4 +176,4 @@ function front(P) {
   planter(P, [13.22, 3.2], 0, { r: 0.17, tall: 0.62, look: L.pot });
 }
 /** Draws all of it. From far away only what is tall shows. */
-export function garden(m, light, phone) { const P = pen(m, { phone, light }); if (!light) paving(P); lawn(P); front(P); }
+export function garden(m, light, phone) { const P = pen(m, { phone, light }); if (!light) { paving(P); lawn(P); } front(P); }

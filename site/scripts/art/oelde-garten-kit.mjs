@@ -1,33 +1,24 @@
-// What stands in the front gardens of Oelde's residential streets, on top of the parts in oelde-schulhof-kit.mjs: hedges, round bushes, beds, board fences and small islands with a tree in the roadway.
+// What stands in the front gardens of Oelde's residential streets, on top of the parts in oelde-schulhof-kit.mjs: beds, board fences, walls of flat stones and small islands with a tree in the roadway.
+// Hedges, bushes and lamps aren't here. They are entries in places/de/oelde/extras, and the map draws them leaf by leaf.
 // A spot is given in any grid: `q` turns it into the grid of the site.
 import { PAINT } from "./oelde-park-kit.mjs";
-import { foliage, LOOK, turned } from "./oelde-schulhof-kit.mjs";
+import { LOOK, stones, turned } from "./oelde-schulhof-kit.mjs";
 
-const { abs, ceil, hypot, max, round, sign, sqrt } = Math;
+const { hypot, max, PI, round } = Math;
 
-/** Clipped evergreen, beech that keeps its brown leaves in winter, a hedge that is half bare, and young leaves. */
-export const GREEN = LOOK.hedge, BEECH = foliage("#ff8f8c", "#6a4530"), BARE = foliage("#d4b48a", "#5d5a3a"), FRESH = foliage("#f4ffb0", "#7b8c3c");
+/** Dark slate and pale sandstone, as flat stones on top of each other. */
+export const SLATE = stones("#7d858b", "#565c61"), SANDSTONE = stones("#cfc6b4", "#9f978a");
 const paint = (color) => [PAINT, color], POST = paint("#44494d"), GAP = paint("#5f574e"), STAKE = { sides: 6, size: 1.3 };
 
 /** The parts of a garden on the yard `Y`. Nothing smaller than a hedge or a fence shows in the version for far away. */
 export function garden(Y, light) {
-  /** A round bush between two heights, such as a clipped one on a stem. With `even`, it stays wide farther toward its foot and its top. */
-  const clump = (look, p, r, low, tall, { even = 0 } = {}) => {
-    if (light) return; const [n, sides] = r < 0.4 ? [4, 7] : [6, 11], spot = (i) => [...p, low + (tall * i) / n], wide = (i) => r * max(0.12, sqrt(1 - abs((2 * i) / n - 1) ** (2 + even)));
-    for (let i = 0; i < n; i++) Y.rod(look, [spot(i), spot(i + 1)], [wide(i), wide(i + 1)], { sides, size: 1.2, around: ceil(r * 5), caps: i === n - 1 });
-  };
   /** Posts that hold a young tree, `spots` around it. */
   const stakes = (q, spots, tall) => { if (!light) for (const p of spots) Y.pole(LOOK.timber, ...q(p), tall, 0.035, STAKE); };
   return {
-    clump,
-    /** A hedge along `list`. From far away it is a plain block. */
-    hedge: (q, list, wide, tall, look = GREEN) => { const line = list.map(q); if (light) Y.row([LOOK.wood[0], look[3]], line, wide, tall, { long: 40 }); else Y.hedge(line, { wide, tall, look }); },
     /** A bed of bare shrubs or tall grass. */
     bed: (q, ring, tall, look, many, k = 1) => light || Y.tufts(ring.map(q), { tall, look, many, k }),
-    /** Round bushes that stay green, as [x, y, radius]. */
-    bushes: (q, list, look = GREEN) => { for (const [x, y, r] of list) clump(look, q([x, y]), r, -r * 0.3, r * 1.9); },
-    /** A clipped ball on a thin stem. */
-    ball: (p, r, stem, look = FRESH) => { if (light) return; Y.pole(LOOK.dark, ...p, stem + r * 0.6, 0.035); clump(look, p, r, stem, r * 1.8); },
+    /** A dry wall of flat stones along `list`, or with `cage` between two posts of steel as a cage that is filled with them. */
+    stack: (q, list, tall, look, { wide = 0.3, cage = false } = {}) => { const line = list.map(q); Y.row(look, line, wide, tall, { long: light ? 40 : 2.5 }); if (cage && !light) for (const p of [line[0], line.at(-1)]) Y.pole(LOOK.steel, ...p, tall + 0.03, 0.03); },
     /** A fence of boards between posts, with a dark gap over each board. `color` can be a list, with one for each panel. */
     boards: (q, list, tall, color, { every = 1.8, high: board = 0.18 } = {}) => {
       const colors = [color].flat();
@@ -39,11 +30,11 @@ export function garden(Y, light) {
         for (const e of ends) Y.box(POST, turned(...e), [-0.05, -0.05, -0.1], [0.05, 0.05, tall + 0.05]);
       }
     },
-    /** A square of plants in the roadway around a young tree that two stakes hold, with a striped beacon toward each way of the street. The street runs north. */
-    island: (p, size = 1.5) => {
-      if (light) return; const q = turned(...p); Y.treeSpot(...p, size); for (const [u, v] of [[-0.45, -0.4], [0.4, -0.45], [0, 0.45], [0.45, 0.2], [-0.4, 0.3]]) clump(FRESH, q([u, v]), 0.26, -0.08, 0.44);
+    /** An island in the roadway with round corners behind a curb, and a young tree that two stakes hold. What grows on it and its beacons are entries in the extras. The street runs north. */
+    island: (p, [wide, long] = [1.5, 1.9]) => {
+      if (light) return; const q = turned(...p), r = 0.4, ring = [[1, 1, 0], [-1, 1, 1], [-1, -1, 2], [1, -1, 3]].flatMap(([u, v, k]) => [0, 1, 2, 3].map((i) => { const a = ((k + i / 3) * PI) / 2; return q([u * (wide / 2 - r) + r * Math.cos(a), v * (long / 2 - r) + r * Math.sin(a)]); }));
+      Y.pit(LOOK.soil, ring, { edge: LOOK.curb, wide: 0.17, tall: 0.12 });
       stakes(q, [[0, -0.42], [0, 0.42]], 1.9); Y.rod(LOOK.timber, [q([0, -0.42, 1.7]), q([0, 0.42, 1.7])], 0.03, STAKE);
-      for (const v of [-0.42, 0.42]) { const y = v + sign(v) * 0.045; for (const [z, look] of [[0.55, LOOK.white], [0.68, LOOK.red_], [0.81, LOOK.white], [0.94, LOOK.red_]]) Y.box(look, q, [-0.08, y - 0.012, z], [0.08, y + 0.012, z + 0.13]); }
     },
   };
 }

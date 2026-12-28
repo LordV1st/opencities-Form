@@ -1,0 +1,83 @@
+import * as THREE from "three";
+import type { Ground } from "./hills.ts";
+import { HEDGES, type HedgeKind } from "./hedge-kinds.ts";
+import { chanceOf, matOf, shootsOf } from "./hedge-pictures.ts";
+import { hedgeFragment, hedgeShadowFragment, hedgeShadowVertex, hedgeVertex, shootFragment, shootVertex } from "./hedge-shaders.ts";
+import { type Bush, bushShell, type Hedge, hedgeShell, SHOOT_NUMBERS, type Shell, shootsOn } from "./hedge-shapes.ts";
+
+type Host = { hedges: Hedge[]; bushes: Bush[]; ground: Ground; group: THREE.Group; uniforms: Record<string, THREE.IUniform>; defines: Record<string, unknown>; small: boolean; far: number; wake: () => void };
+/** Meters along one side of the squares that hedges are made in, and how far someone moves before the shoots around them are chosen again. */
+const CELL = 48, AGAIN = 4;
+/** From how far single shoots show, how many stand on a square meter, how many there can be at once, and how many pixels the pictures have. */
+const BEST = { small: { reach: 24, many: 9, most: 5000, mat: 512, shoots: 512 }, large: { reach: 44, many: 17, most: 26000, mat: 1024, shoots: 1024 } };
+
+export type Hedges = ReturnType<typeof hedgesOf>;
+/** Everything of one kind in one square: its skin, its shadow and the numbers of its shoots. */
+type Patch = { x: number; z: number; r: number; kind: number; things: (Hedge | Bush)[]; made?: { skin: THREE.Mesh; shadow: THREE.Mesh; shoots: Float32Array } };
+
+/** Hedges and round bushes: a skin with leaves painted on it, and single shoots around the eye. */
+export function hedgesOf({ hedges, bushes, ground, group, uniforms, defines, small, far, wake }: Host) {
+  const best = BEST[small ? "small" : "large"], kinds = Object.values(HEDGES), patches = new Map<string, Patch>(), trash: { dispose(): void }[] = [], keep = <T extends { dispose(): void }>(t: T) => { trash.push(t); return t; };
+  const add = (thing: Hedge | Bush, x: number, z: number, r: number) => {
+    const [i, j] = [x, z].map((v) => Math.floor(v / CELL)), key = `${i},${j},${thing.kind}`, p = patches.get(key) ?? { x: (i + 0.5) * CELL, z: (j + 0.5) * CELL, r: 0, kind: thing.kind, things: [] };
+    p.r = Math.max(p.r, Math.hypot(x - p.x, z - p.z) + r); p.things.push(thing); patches.set(key, p);
+  };
+  for (const h of hedges) { const [xs, zs] = [0, 1].map((k) => h.line.map((p) => p[k])), [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)]; add(h, (x0 + x1) / 2, (z0 + z1) / 2, Math.hypot(x1 - x0, z1 - z0) / 2 + h.wide); }
+  for (const b of bushes) add(b, b.x, b.z, b.wide);
+
+  // Drawn after the shadows on the ground, so those can't cover the foot of a hedge. Edges of leaves are shared out over a pixel's samples, and the picture itself stays opaque.
+  const solid = { defines, transparent: true, alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor } as const;
+  const shared = { ...uniforms, uReach: { value: best.reach }, uEnd: { value: far } };
+  const shade = keep(new THREE.ShaderMaterial({ vertexShader: hedgeShadowVertex, fragmentShader: hedgeShadowFragment, uniforms: shared, transparent: true, depthWrite: false, side: THREE.DoubleSide, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp }));
+  /** The pictures of a kind and the shoots around the eye, once something of that kind is close. */
+  const dressOf = (kind: HedgeKind) => {
+    const picture = (c: HTMLCanvasElement, wrap: boolean) => { const t = keep(new THREE.CanvasTexture(c)); t.anisotropy = small ? 4 : 8; if (wrap) t.wrapS = t.wrapT = THREE.RepeatWrapping; else t.premultiplyAlpha = true; return { value: t }; };
+    const skin = keep(new THREE.ShaderMaterial({ ...solid, vertexShader: hedgeVertex, fragmentShader: hedgeFragment, uniforms: { ...shared, uMat: picture(matOf(kind, best.mat), true) } }));
+    const g = keep(new THREE.InstancedBufferGeometry()), quad = new THREE.PlaneGeometry(1, 1, 1, 2).translate(0, 0.5, 0), numbers = new THREE.InstancedInterleavedBuffer(new Float32Array(best.most * SHOOT_NUMBERS), SHOOT_NUMBERS);
+    g.index = quad.index; g.setAttribute("position", quad.attributes.position); g.setAttribute("uv", quad.attributes.uv);
+    for (const [i, name] of ["aSpot", "aUp", "aSide"].entries()) g.setAttribute(name, new THREE.InterleavedBufferAttribute(numbers, 4, i * 4));
+    g.instanceCount = 0;
+    const shoots = new THREE.Mesh(g, keep(new THREE.ShaderMaterial({ ...solid, vertexShader: shootVertex, fragmentShader: shootFragment, uniforms: { ...shared, uShoots: picture(shootsOf(kind, best.shoots), false) }, side: THREE.DoubleSide })));
+    shoots.frustumCulled = false; shoots.renderOrder = 11; group.add(shoots);
+    return { skin, shoots, geometry: g, numbers };
+  };
+  const dresses = new Map<number, ReturnType<typeof dressOf>>();
+  const make = (p: Patch) => {
+    const kind = kinds[p.kind], shell: Shell = { spots: [], outs: [], uvs: [], feet: [], index: [] }, g = new THREE.BufferGeometry();
+    for (const t of p.things) if ("line" in t) hedgeShell(t, kind, ground, shell); else bushShell(t, kind, ground, shell);
+    for (const [name, list, size] of [["position", shell.spots, 3], ["uv", shell.uvs, 2], ["aFoot", shell.feet, 1]] as const) g.setAttribute(name, new THREE.Float32BufferAttribute(list, size));
+    g.setIndex(shell.index); g.computeVertexNormals(); g.computeBoundingSphere();
+    const skin = new THREE.Mesh(g, dresses.get(p.kind)!.skin), shadow = new THREE.Mesh(g, shade);
+    skin.renderOrder = 11; shadow.renderOrder = 6.1; shadow.frustumCulled = false; group.add(skin, shadow);
+    p.made = { skin, shadow, shoots: shootsOn(shell, kind, best.many, chanceOf(Math.round(p.x * 7 + p.z * 13) + p.kind)) };
+  };
+  const drop = (p: Patch) => { if (!p.made) return; p.made.skin.geometry.dispose(); group.remove(p.made.skin, p.made.shadow); p.made = undefined; };
+
+  let ex = Infinity, ey = 0, ez = 0, more = true;
+  /** Puts the shoots around the eye into the lists of their kinds. The closest patches come first, if there are too many. */
+  const choose = (eye: THREE.Vector3) => {
+    [ex, ey, ez] = eye.toArray();
+    for (const [k, { geometry, numbers }] of dresses) {
+      let n = 0;
+      const close = [...patches.values()].filter((p) => p.kind === k && p.made).map((p) => ({ p, d: Math.hypot(p.x - ex, p.z - ez) - p.r })).filter(({ d }) => d < best.reach + AGAIN).sort((a, b) => a.d - b.d);
+      for (const { p } of close) for (let i = 0, l = p.made!.shoots; i < l.length && n < best.most; i += SHOOT_NUMBERS) if (Math.hypot(l[i] - ex, l[i + 1] - ey, l[i + 2] - ez) < best.reach + AGAIN) numbers.array.set(l.subarray(i, i + SHOOT_NUMBERS), n++ * SHOOT_NUMBERS);
+      geometry.instanceCount = n;
+      if (n) { numbers.clearUpdateRanges(); numbers.addUpdateRange(0, n * SHOOT_NUMBERS); numbers.needsUpdate = true; }
+    }
+  };
+  return {
+    /** `x` and `z` are where people look, or where they stand. Pictures and patches are made one at a time, so nothing stutters. */
+    step(x: number, z: number, eye: THREE.Vector3, sunUp: boolean) {
+      more = false;
+      let made = false;
+      for (const p of patches.values()) {
+        const d = Math.hypot(p.x - x, p.z - z) - p.r;
+        if (p.made) { if (d > far * 1.3) drop(p); else p.made.shadow.visible = sunUp; }
+        else if (d < far) { if (made) more = true; else { made = true; if (!dresses.has(p.kind)) { dresses.set(p.kind, dressOf(kinds[p.kind])); more = true; } else make(p); } }
+      }
+      if (made || Math.hypot(eye.x - ex, eye.y - ey, eye.z - ez) > AGAIN) choose(eye);
+      if (made || more) wake();
+    },
+    dispose() { for (const p of patches.values()) drop(p); for (const { shoots } of dresses.values()) group.remove(shoots); for (const t of trash) t.dispose(); },
+  };
+}
