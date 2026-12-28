@@ -161,6 +161,9 @@ body:has(#toast:not(:empty)) #hint{opacity:0}
 #sky :is(h2,p){margin:2px 0 0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #sky h2{font-size:min(20px,5.1vw);line-height:1.25;min-height:25px}
 #sky p{min-height:23px}
+/* A line alone may take the room of both, such as why there is no aircraft. */
+#sky p:has(+p:empty){min-height:48px;white-space:normal}
+#sky p+p:empty{display:none}
 #sky small{display:block;margin:4px 0 10px;font-size:12px}
 #shot{width:min(860px,calc(100vw - 24px))}
 #print{display:block;max-width:100%;max-height:calc(100dvh - 240px);margin:8px auto 12px;border-radius:8px;box-shadow:var(--shade)}
