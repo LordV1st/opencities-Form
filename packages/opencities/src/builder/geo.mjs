@@ -9,7 +9,16 @@ export const project = ([lat0, lon0]) => {
 };
 /** Square meters, positive when the ring runs counterclockwise. */
 export const area = (r) => r.reduce((s, [x, y], i) => { const [a, b] = r[(i + 1) % r.length]; return s + x * b - a * y; }, 0) / 8;
+/** The same for a ring in whole meters. */
+export const squareMeters = (r) => area(r) * 4;
+/** Gives the meters east and north of `center` for a spot of [latitude, longitude], not rounded. */
+export const metersFrom = ([lat0, lon0]) => { const kx = METERS * Math.cos((lat0 * Math.PI) / 180); return ([lat, lon]) => [(lon - lon0) * kx, (lat - lat0) * METERS]; };
 export const inside = ([x, y], r) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [ax, ay] = r[i], [bx, by] = r[j]; if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) c = !c; } return c; };
+/** How far a point is from an outline, or 0 inside it. */
+export const away = (p, ring) => (inside(p, ring) ? 0 : Math.min(...ring.map((a, i) => {
+  const b = ring[(i + 1) % ring.length], dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
+})));
 /** The same test as `inside`, ready for many points: only the edges level with a point are looked at. */
 export function insideOf(r, row = 64) {
   const rows = new Map();

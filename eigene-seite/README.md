@@ -5,7 +5,7 @@ Dieser Ordner macht aus der Karte von Oelde eine eigenständige Internetseite. S
 ## Veröffentlichen
 
 1. **Angaben eintragen.** `betreiber.beispiel.json` als `betreiber.json` kopieren und ausfüllen. Die Datei bleibt außerhalb von git. Was gebraucht wird, steht unten.
-2. **Bauen:** `node eigene-seite/bauen.mjs --fertig`. Das Paket liegt danach in `.cache/eigene-seite/oelde-seite.zip`. Fehlt eine Angabe, bricht der Befehl ab und nennt sie.
+2. **Bauen:** `node eigene-seite/bauen.mjs --fertig`. Das Paket liegt danach in `.cache/eigene-seite/oelde-seite.zip`. Fehlt eine Angabe, bricht der Befehl ab und nennt sie. Unter „Mehr“ steht ganz unten, welche Fassung zu sehen ist: die Nummer aus `version.json`, wann sie gebaut wurde und aus welchem Commit. Ein Plus dahinter heißt, dass noch nicht alles eingecheckt war. Für jede neue öffentliche Fassung die Nummer in `version.json` erhöhen.
 3. **Prüfen:** `node eigene-seite/zeigen.mjs` öffnet die Seite auf dem eigenen Rechner unter http://localhost:4100.
 4. **Hochladen,** am besten am Computer:
    - Bei [Cloudflare](https://dash.cloudflare.com/sign-up) kostenlos anmelden.
@@ -49,11 +49,11 @@ Impressum und Datenschutzhinweis sind sorgfältig vorbereitete Entwürfe und kei
 
 ## Nach einer Änderung an der Karte
 
-1. Die scharfen Bodenkacheln müssen unter `.cache/ground/de/oelde/` liegen. Sie sind zu groß für git. Wie sie entstehen, steht in `BUILDING.md` unter „Sharp ground“.
+1. Die scharfen Bodenkacheln müssen unter `.cache/ground/de/oelde/` liegen und die alten Karten und Luftbilder unter `.cache/past/de/oelde/`. Beides ist zu groß für git. Wie sie entstehen, steht in `BUILDING.md` unter „Sharp ground“ und „Old maps and photos“.
 2. `npm run prepare-data -w site`
-3. Bei neuen Straßen oder Haltestellen: `node eigene-seite/orte.mjs <Kartenauszug>.osm.pbf`. Das schreibt `orte.json`, die Liste für die Suche. Wer nur `korrekturen.json` ändert, ändert `orte.json` von Hand mit, die Tests vergleichen beide.
+3. Bei neuen Straßen oder Haltestellen: `node eigene-seite/orte.mjs <Kartenauszug>.osm.pbf`. Das schreibt `orte.json`, die Liste für die Suche, und wendet `korrekturen.json` an. Danach den Befehl also auch laufen lassen, wenn sich nur dort etwas ändert. Die Tests vergleichen beide.
 4. `node eigene-seite/bauen.mjs`
-5. `node eigene-seite/pruefen.mjs handy`, danach dasselbe mit `quer`, `computer`, `standort` und `laden`. Bei neuen Ladesäulen, Bäumen oder Häusern auch `naeher`. Es sagt, wo beim Entfernen von einer Säule etwas im Weg steht. Der Befehl benutzt die Seite wie ein Besucher, macht Bilder und meldet Fehler, fremde Server, gespeicherte Daten und zu kleine Knöpfe.
+5. `node eigene-seite/pruefen.mjs handy`, danach dasselbe mit `quer`, `computer`, `standort`, `laden` und `tastatur`. Bei neuen Ladesäulen, Bäumen oder Häusern auch `naeher`, das sagt, wo beim Entfernen von einer Säule etwas im Weg steht. Der Befehl benutzt die Seite wie ein Besucher, macht Bilder und meldet Fehler, fremde Server, gespeicherte Daten und zu kleine Knöpfe. `tastatur` geht nur mit Tabulator, Eingabe und Escape über die Seite und meldet, wo jemand dabei seine Stelle verliert. Mit `GERAET=handy` davor läuft es am Smartphone.
 6. Sieht die Innenstadt anders aus: `node eigene-seite/pruefen.mjs vorschau` und noch einmal bauen. Das erneuert das Bild, das beim Laden und bei geteilten Links erscheint.
 
 ## Live-Daten
@@ -76,14 +76,22 @@ Was sich laufend ändert, holt nicht der Browser beim Anbieter, sondern ein klei
 | `seite/index.html`, `karte.js`, `karte.css` | Die Karte mit Menü, Suche, Knöpfen, Hilfe und Spaziergang |
 | `seite/blatt.js` | Das eine Blatt, in dem alles zu lesen ist: am Handy unten über der Karte, am Computer links. Es kennt den Weg zurück |
 | `seite/themen.js`, `themen/` | Die Themen, die sich über die Karte legen lassen, eine Datei je Thema. Siehe „Ein neues Thema“ |
-| `seite/listen.js` | Welche Arten von Orten eine eigene Liste haben, etwa „Apotheken“ |
-| `seite/ziele.js` | Die Ziele in der Liste, ihre Gruppe und ihr Blickwinkel |
-| `korrekturen.json` | Was auf der Karte nicht mehr stimmt: `geschlossen` nimmt ein Geschäft aus der Suche und sein Schild aus der Karte, `umbenannt` gibt ihm seinen neuen Namen, `umgezogen` nimmt einem Haus den alten Namen und zeigt in der Suche das neue, `neu` gibt einem nachgebauten Haus, das OpenStreetMap noch nicht kennt, Namen und Anschrift, damit es sich antippen und mit `kind` und `at` in der Suche finden lässt, `hinweise` zeigt einen Hinweis an einem Gebäude und in der Suche. `korrigieren.mjs` wendet die Datei an. Jeder Eintrag braucht eine Quelle und das Datum. Sagt OpenStreetMap es auch, kann er wieder weg |
+| `orte.json`, `orte.mjs` | Was die Suche findet: `[Name, Art, Breite, Länge, Abstand der Kamera]`, dahinter freiwillig `{ "until": letzter Tag, "info": Satz auf der Karte, "also": weitere Arten, etwa Altkleider, "street": Straße, wenn mehrere gleich heißen }`. Dinge ohne eigenen Namen, etwa Briefkästen und Spielplätze, heißen nach ihrer Straße, und mehrere dort nach ihrer Lage, etwa „(Nord)“. Welche Arten dazugehören, steht in `THINGS`. Parkplätze fehlen, wenn OpenStreetMap sie privat oder nur für Kunden nennt oder wenn dort nichts dazu steht und sie klein sind oder in einem Gewerbegebiet liegen. Private Leute stehen in `PRIVATE` und kommen nie hinein |
+| `seite/orte.js` | Macht daraus die Einträge der Seite, sagt, in welchem Ort etwas liegt, und lässt weg, was inzwischen geschlossen ist |
+| `seite/listen.js` | Welche Arten von Orten eine eigene Liste haben, etwa „Apotheken“. Jede Art aus `orte.json` braucht eine |
+| `seite/ziele.js` | Die Ziele in der Liste, ihre Gruppe und ihr Blickwinkel. Mit `walk` hat ein Ziel eine eigene Stelle zum Loslaufen, wenn an der nächsten Straße ein Baum im Weg steht |
+| `korrekturen.json` | Was auf der Karte nicht mehr stimmt: `geschlossen` nimmt ein Geschäft aus der Suche und sein Schild aus der Karte. Mit `until`, dem letzten Tag, geschieht das von selbst am Tag danach, und bis dahin steht der Tag auf der Karte des Geschäfts. `umbenannt` gibt einem Geschäft, einem Gebäude oder einem anderen Ort seinen richtigen Namen (`name` ist leer, wenn die Karte keinen hat; ein Gebäude braucht dann auch `kind` und `at`, damit die Suche es kennt), `umgezogen` nimmt einem Haus den alten Namen und zeigt in der Suche das neue, `neu` gibt einem nachgebauten Haus, das OpenStreetMap noch nicht kennt, Namen und Anschrift, damit es sich antippen und mit `kind` und `at` in der Suche finden lässt, `hinweise` zeigt einen Hinweis an einem Gebäude und in der Suche, `ohneDach` nimmt ein Haus aus dem Solarpotenzial, wenn jemand das möchte, wie es der Datenschutzhinweis verspricht: nur `at` mit einer Stelle mitten auf einer farbigen Dachfläche und `checked`, nie ein Name. Trifft die Stelle keine Fläche, bricht der Bau ab. `korrigieren.mjs` wendet die Datei an. Jeder Eintrag braucht eine Quelle und das Datum. Sagt OpenStreetMap es auch, kann er wieder weg |
 | `baualter.json`, `baualter.mjs` | Alter der Wohnhäuser je 100-m-Feld aus dem Zensus 2022. Der Befehl schreibt die Datei neu, wie steht oben im Skript. Er nimmt auch die Felder in Oelde und bis 500 m um die Stadtgrenze mit, die erst eine Karte mit größerem `reach` zeigt. Die Daten gehören nur zu dieser Seite, OpenCities selbst zeigt keine solchen Angaben |
 | `seite/alter.js` | Welche Zeit einem Feld die Farbe gibt, und die Farben selbst |
+| `plaene.json`, `plaene.mjs` | Bebauungspläne und Änderungen des Flächennutzungsplans aus den offenen Daten der Stadt, für das ganze Stadtgebiet. `NODE_USE_ENV_PROXY=1 node eigene-seite/plaene.mjs` schreibt die Datei in wenigen Sekunden neu. Sie ist ein Stand und keine Live-Abfrage, also vor jeder neuen Fassung der Seite einmal laufen lassen. Die Namen der Bearbeiter bleiben draußen. Der Browser lädt die Datei erst mit dem Thema oder der ersten Suche |
+| `seite/plaene.js` | Wie ein Plan heißt, ob er gilt, was an einer Stelle übereinander liegt, und die Worte der Infokarte |
+| `dachsonne.json`, `dachsonne.mjs` | Wie viel Solarstrom jedes Dach in Oelde liefern könnte, aus dem Solarkataster NRW (Stand 09/2024, Laserscan von 2019). Der Befehl schreibt die Datei neu, wie steht oben im Skript. Die Kennungen der Häuser aus dem Liegenschaftskataster bleiben draußen. Lette und Sünninghausen sind schon dabei und erscheinen, sobald die Karte sie zeigt |
+| `daecher.mjs` | Liest die Datei des Landes, glättet die Umrisse und legt sie beim Bauen auf die Dächer der Karte. So passen sie auch nach neuen Häusern noch. Der Bau sagt, wie viele Flächen kein Dach auf der Karte haben |
+| `seite/dach.js` | Die Farben für den Ertrag und die Wörter der Infokarte |
+| `version.json` | Die Nummer der Fassung, die unter „Mehr“ steht |
 | `haeuser.mjs` | Nimmt nachgebauten Häusern, die nur nach ihrer Adresse heißen, den Namen. Auf der Seite heißen sie „Haus“, wie es der Datenschutzhinweis verspricht |
-| `nachgebaut.mjs` | Sagt nach den Quellen eines Gebäudes, ob es nach Fotos oder nur nach amtlichen Daten und Luftbildern nachgebaut ist. So passen Infokarte und Quellenseite zusammen |
-| `seite/suche.js` | Wie die Suche Namen vergleicht |
+| `nachgebaut.mjs` | Sagt der Infokarte, ob ein Gebäude nachgebaut ist, und der Seite „Quellen“, wer die offenen Fotos dafür aufgenommen hat. Bei einem einzelnen Gebäude steht nie, woher die Bilder kamen. Kommt ein Foto von Wikimedia Commons dazu, dessen Fotograf in `PHOTOGRAPHERS` fehlt, bricht der Bau ab und nennt es. Er erkennt Fotografen am Titel des Fotos, deshalb bei neuen Fotos auf Commons nachsehen, ob Name und Lizenz stimmen |
+| `seite/suche.js` | Wie die Suche Namen vergleicht, und wie sie Arten findet, auch zusammen mit einem Ort |
 | `seite/laden.js` | Macht aus den Meldungen der Ladesäulen Sätze |
 | `seite/live.js` | Fragt die Live-Daten ab, solange jemand sie ansieht |
 | `live/` | Das Programm bei Cloudflare und seine Quellen, siehe „Live-Daten“ |
@@ -107,28 +115,61 @@ Neue Informationen bekommen keinen eigenen Knopf, sondern eine Kachel unter „T
 | `group`, `icon`, `color` | Gruppe aus `GROUPS`, Symbol und Farbe der Kachel. Ein weißes Symbol muss darauf gut zu sehen sein |
 | `words` | Andere Wörter, unter denen die Suche das Thema findet |
 | `layer` | Der Teil der Karte, der dafür geladen sein muss, wie ihn `onLayer` nennt, oder `city`, wenn die Karte selbst reicht |
-| `taps` | Womit die Karte sagt, dass jemand etwas davon angetippt hat, etwa `onSolar`. Dann kommt `card` |
+| `taps` | Womit die Karte sagt, dass jemand etwas davon angetippt hat, etwa `onSolar`. Dann kommt `card`. Hören mehrere Themen auf dasselbe, antwortet das eingeschaltete |
 | `live` | Freiwillig: die Quelle in `live/quellen.js`, ohne die es das Thema nicht gibt |
 | `on(city)`, `off(city)` | Ein- und ausschalten. `on` darf Daten nachladen und gibt dann ein Promise zurück. `off` nimmt alles wieder von der Karte |
 | `near(view, city)` | Wie gut das Thema zum Ausschnitt passt. Ab 0,5 erscheint es als Vorschlag unter der Suche, höchstens drei auf einmal |
 | `panel(city, { refresh, next })` | Der Inhalt des Blatts: `text`, `choices`, `buttons`, `swatches` (kleine Knöpfe mit einer Farbe, fünf in einer Reihe), `legend` (Farbe oder Zeichen, Name, Wert), `items` (Meldungen mit Farbe, Titel und Zeile, `head` für eine Überschrift), `note` (Text oder eine Liste mit Links) |
-| `card(thing)` | Die Infokarte zu etwas Angetipptem: `name`, `states` (Zeichen, Text, Wort) für das, was gerade gilt, `rows` aus Bezeichnung und Wert, `bars` (Name, Zahl, Farbe) für einen Vergleich, `note` und klein darunter `foot` |
+| `card(thing, city, { visit })` | Die Infokarte zu etwas Angetipptem: `name`, `states` (Zeichen, Text, Wort) für das, was gerade gilt, `rows` aus Bezeichnung und Wert, `bars` (Name, Zahl, Farbe) für einen Vergleich, `note`, `link` mit den Worten aus `linked`, `items` wie in `panel`, und klein darunter `foot`. `visit(id)` öffnet etwas anderes aus dem Thema |
 | `start(city, refresh)`, `closed()` | Freiwillig, für Live-Daten: `start` läuft einmal, sobald der Teil der Karte da ist, `refresh` füllt Blatt und Infokarte neu, und `closed` sagt, dass die Infokarte zu ist. Abgefragt wird nur, solange jemand das Thema oder eine Infokarte ansieht. Vorbild ist `charge.js` |
-| `entries(city)`, `visit(city, id)` | Freiwillig: was die Suche im Thema findet (`name`, `kind`, `inside`), und der Blick darauf. `visit` aus `panel` führt dorthin |
-| `find(i)` | Nur für Flächen (`city.areas`): was unter der angetippten Fläche steht |
+| `entries(city)`, `visit(city, id)` | Freiwillig: was die Suche im Thema findet (`name`, `kind`, `inside`), und der Blick darauf. `visit` aus `panel` führt dorthin. `entries` darf Daten nachladen und gibt dann ein Promise zurück |
+| `find(i, all)` | Nur für Flächen (`city.areas`): was unter der angetippten Fläche steht. `all` sind alle Flächen an dieser Stelle, die oberste zuerst. Hat die Seite selbst eine Fläche gewählt, fehlt es |
+| `find(tap)` | Bei Dächern (`city.roofs`): was unter dem Angetippten steht. Darf ein Promise zurückgeben |
+| `panel` mit `slider`, `now()` | Freiwillig, für Themen mit Stufen: `slider` ist ein Regler mit `label`, `steps` (je ein `name`), `at`, `change` und `marks`, den Stufen, die darunter stehen (je `at` und `name`). `now()` gibt das Wort für den Knopf unter der Suche, solange das Thema an ist. Vorbild ist `zeit.js` |
 | `over(goal)`, `stays` | Freiwillig: ein besserer Blick beim Einschalten, und ob das Thema beim Loslaufen anbleibt |
-| `next(city, from, wanted)`, `more`, `mine` | Freiwillig: der Weg zum nächsten Windrad und die Beschriftung dafür. Mit `mine` zählt der Weg vom eigenen Standort, wenn er bekannt ist |
+| `next(city, from, wanted)`, `more`, `mine` | Freiwillig: der Weg zum nächsten Windrad und die Beschriftung des Knopfs dafür, der von selbst im Blatt und auf der Infokarte steht. Mit `mine` zählt der Weg vom eigenen Standort, wenn er bekannt ist |
 
 `node eigene-seite/bauen.mjs --ausblick` zeigt zusätzlich die Themen, die noch in Arbeit sind (`SOON` in `themen.js`). Für die öffentliche Seite bleibt das weg.
 
 `--ohne=a2` lässt die A2 ganz weg, und `--ohne=wetter` das Wetter: das Thema oder den Knopf, die Abfrage bei Cloudflare und die Nennung in Hilfe, Datenschutz und Quellen. Texte, die nur dazu gehören, stehen in den Dateien zwischen `<!--nur a2-->` und `<!--/nur-->`. Das geht nur mit Quellen, bei denen `optional` steht, weil sonst nichts auf der Karte sie braucht. Ein anderer Name bricht den Bau ab. Beides zusammen heißt `--ohne=a2,wetter`.
+
+## Texte auf der Karte
+
+Damit neue Themen klingen wie die alten:
+
+- **Erst der Nutzen, dann der Handgriff:** „Für Höhe, Leistung und Alter ein Windrad antippen.“ Das letzte Wort kommt als `TAP` aus `seite/bau.js`, denn am Computer heißt es „anklicken“.
+- **Knöpfe sagen, was kommt:** „Nächstes Windrad“, nicht „Eins ansehen“.
+- **Fehler sagen, was fehlt und was hilft:** „Dieses Thema konnte nicht geladen werden. Bitte noch einmal versuchen.“
+- **Ein Wort für eine Sache:** antippen, Karte, Thema, Standort, Live-Status, Beispielfahrplan, außer Betrieb.
+- **Anrede:** auf der Karte ohne „Sie“ und „du“, also „Bitte noch einmal versuchen.“ Impressum, Datenschutz und Quellen siezen.
+- **Geschätztes heißt geschätzt.** Einzelheiten dazu gehören unter „Daten und Genauigkeit“ und nicht in den ersten Satz.
 
 ## Grenzen
 
 - Cloudflare Pages nimmt 25 MiB pro Datei und 1.000 Dateien in einer Zip-Datei, mit Wrangler 20.000. Das Paket hat seit den Häusern nach Fotos und den Schulen etwa 1.100 und geht deshalb nur noch mit Wrangler.
 - Cloudflare empfiehlt für neue Seiten inzwischen „Workers Static Assets“. Pages läuft weiter und ist für eine Zip-Datei der einfachere Weg.
 - Die Busse fahren jeden Tag nach demselben Beispieltag. Das steht beim Thema „Busse und Bahn“, im Impressum und auf jeder Haltestellenkarte.
+- Das Solarpotenzial ist eine Rechnung des Landes und keine Beratung. Das steht im Thema, auf jeder Infokarte und unter „Daten und Genauigkeit“ und muss dort bleiben. Die Seite nennt ein Dach nie „geeignet“ oder „ungeeignet“. Die Flächen liegen auf den vereinfachten Dächern der Karte. Modelle wie die Stadtkirche haben eigene Dächer, dort liegt die Farbe auf dem einfachen Dach darunter und kann verdeckt sein. Die Daten lädt die Karte erst mit dem Thema (etwa 1 MB).
 - Das Wetter kommt von Stationen in 6 bis 33 km Entfernung und ist bis zu einer Stunde alt. Eine Station in Oelde gibt es nicht. Nach 75 Minuten ohne neue Meldung steht dort „Keine aktuellen Wetterdaten“, und die Karte zeigt wieder den üblichen Himmel. Tag, Abend und Nacht folgen dem Knopf und nicht der Uhr. `node eigene-seite/pruefen.mjs wetter` zeigt die Karte in jedem Wetter mit erfundenen Werten.
+- Die Zeitreise lädt ihre Bilder erst beim Einschalten, je Jahr und Ausschnitt etwa 0,3 bis 2 MB. Welche Jahre es gibt, steht in `places/de/oelde/past-years.json`, was die Seite dazu sagt, in `seite/themen/zeit.js`. Kommt ein Jahr dazu, gehören Tag des Flugs und Lücken dort hinein. Das Luftbild von 1962 verlangt eine eigene Nennung, die am Thema und auf der Quellenseite steht.
 - Der Knopf „Standort“ erscheint nur auf Geräten, die man mit dem Finger bedient, und braucht eine Adresse mit `https`. `_headers` erlaubt die Ortung nur der Seite selbst. iPhones fragen zusätzlich nach „Bewegung und Ausrichtung“, sonst dreht sich die Karte nur beim Gehen.
 - Der Kompass zeigt nach magnetisch Nord. `ortung.js` rechnet 3,7 Grad dazu (World Magnetic Model 2025 für Oelde Anfang 2027). Der Wert wächst um etwa 0,15 Grad im Jahr.
-- Lette und Sünninghausen liegen knapp außerhalb der Karte. Die Suche sagt das.
+- Die Bauleitpläne sind ein Stand aus den offenen Daten und keine Auskunft. Der Flächennutzungsplan selbst steht nicht darin, nur seine Änderungen, und bei wenigen kleinen Änderungen fehlt der Umriss. Die Texte und Pläne selbst sind nicht als offene Daten freigegeben, deshalb verlinkt die Karte sie nur.
+- Die Karte zeigt sechs Kilometer um die Innenstadt und alles bis 500 Meter hinter der Stadtgrenze. Dahinter liegen nur Gelände und Luftbild. Das steht unter `draws` in `place.json`.
+
+## Kleine Änderungen
+
+Für ein Schild, eine Bank, einen Spielplatz oder ein einzelnes Haus gibt es einen kurzen Weg. Er dauert in der Cloud ein bis zwei Minuten statt bis zu 25.
+
+1. **Die Stelle beschreiben.** Schilder, Bänke, Zäune, Bäume und kleine Hügel kommen in eine Datei `places/de/oelde/extras/<name>.json`, siehe „Add a sign, a bench or a fence“ in `AGENTS.md`. Mit `find` lässt sich die Stelle suchen. Neue Arten dafür gehören auch in `seite/listen.js`. Ein 3D-Modell bekommt wie bisher Dateien in `models/` und `near/`. `scene.json` bleibt dabei unverändert, und kein anderes Skript muss noch einmal laufen, solange der Boden unter dem Modell gleich bleibt. Bringt es eine neue Quelle mit, braucht sie einen deutschen Eintrag in `USED` in `bauen.mjs`, sonst hält der Bau an und sagt es.
+2. **Bauen, vergleichen und prüfen:**
+
+   ```sh
+   node eigene-seite/kurz.mjs --alt=/pfad/oelde-seite-vorige-fassung.zip --name=spielplatz --fertig --ohne=a2
+   ```
+
+   `--alt` ist die Fassung, die gerade veröffentlicht ist, als Zip-Datei oder ausgepackt. Kamen danach schon Änderungspakete, stehen sie mit Kommas dahinter: `--alt=voll.zip,oelde-schild.zip`. `--fertig` und `--ohne` müssen zu dieser Fassung passen. Der Befehl baut nur Oelde, vergleicht jede Datei, nennt die Stellen, an denen sich etwas geändert hat, lässt die Ortsprüfung und die Tests der Seite laufen und macht Bilder der ersten beiden Stellen, vorher und nachher. Steht ein Baum im Weg, gibt `--blick=51.8199,8.1434,0,60,0.45,2` eine andere Ansicht vor.
+3. **Das Ergebnis lesen.** Der kurze Weg reicht nur, wenn das Programm der Seite gleich geblieben ist und jede Änderung zu einer bekannten Stelle gehört. Sonst sagt der Befehl, warum die volle Prüfung nötig ist, und endet mit einem Fehler. Das ist auch so, wenn ein Modell eines der knapp 600 Häuser ersetzt, von denen es keine amtliche Dachform gibt: Die Dachfarben der anderen kleinen Häuser dieser Art werden dann neu ausgelost, weil sie von ihrer Nummer in der Liste abhängen. Von den übrigen 97 Prozent hängt nichts anderes ab. Die Bilder schaut sich trotzdem jemand an.
+4. **Das Änderungspaket** liegt als `.cache/eigene-seite/oelde-<name>.zip` bereit, mit seiner Prüfsumme daneben. Es enthält nur die neuen Dateien, dazu die Liste aller Dateien der fertigen Fassung mit SHA-256, die umbenannten und die wegfallenden Dateien und die Summe der Fassung, auf die es aufbaut. `LIESMICH.txt` darin beschreibt, wie man beides zusammensetzt. Ein Skript ist absichtlich nicht dabei.
+
+Auch ein kleines Paket braucht vor dem Veröffentlichen eine eigene Freigabe.

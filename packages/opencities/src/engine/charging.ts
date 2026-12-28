@@ -41,14 +41,16 @@ export function chargingOf({ file, ground, scene, uniforms, dense, spot, still, 
   const solid = keep(new THREE.ShaderMaterial({ vertexShader: postVertex, fragmentShader: postFragment, uniforms: { ...uniforms, uWords: { value: keep(wordSheet()) } }, side: THREE.DoubleSide, alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }));
   // The stencil is the one of the other shadows, so ground that lies in two of them isn't darker.
   const dark = keep(new THREE.ShaderMaterial({ vertexShader: postShadowVertex, fragmentShader: postShadowFragment, uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp }));
-  const sets = [...new Set(posts.map((p) => p.look.key))].map((key) => {
-    const of = posts.filter((p) => p.look.key === key), shape = keep(of[0].look.shape()), says = new THREE.InstancedBufferAttribute(new Float32Array(of.length * 4), 4), how = new THREE.InstancedBufferAttribute(new Float32Array(of.length * 3), 3);
+  /** Shapes every post of one make. A make waits until someone comes near a post of it, because all of them at once hold up a phone while the map opens. */
+  const madeOf = (of: Standing[]) => {
+    const shape = keep(of[0].look.shape()), says = new THREE.InstancedBufferAttribute(new Float32Array(of.length * 4), 4), how = new THREE.InstancedBufferAttribute(new Float32Array(of.length * 3), 3);
     shape.setAttribute("aSays", says).setAttribute("aHow", how);
     const mesh = keep(new THREE.InstancedMesh(shape, solid, of.length)), shadow = keep(new THREE.InstancedMesh(shape, dark, of.length));
     shadow.instanceMatrix = mesh.instanceMatrix; mesh.renderOrder = 11; shadow.renderOrder = 6.1;
     for (const m of [mesh, shadow]) { m.frustumCulled = false; m.visible = false; group.add(m); }
-    return { of, mesh, shadow, says, how };
-  });
+    return { mesh, shadow, says, how };
+  };
+  const sets = [...new Set(posts.map((p) => p.look.key))].map((key) => ({ of: posts.filter((p) => p.look.key === key), made: null as ReturnType<typeof madeOf> | null }));
 
   /** A station's dot stands over the middle of its posts. */
   const middles = stations.map((_, i) => { const own = posts.filter((p) => p.station === i), n = own.length; return new THREE.Vector3(own.reduce((s, p) => s + p.x, 0) / n, Math.max(...own.map((p) => p.y + p.tall)) + 2.5, own.reduce((s, p) => s + p.z, 0) / n); });
@@ -58,20 +60,23 @@ export function chargingOf({ file, ground, scene, uniforms, dense, spot, still, 
   let chosen: number | null = null, asked = false, states: ReadonlyMap<string, PointState> | null = null, filled = false;
   const eye = new THREE.Vector3(), facts = (i: number): ChargingFacts => ({ ...stations[i], state: stateOf(stations[i], states) });
   const says = (live?: string) => (states ? SAYS.indexOf({ free: "free", busy: "busy", off: "silent" }[states.get(live ?? "") ?? "off"] as StationState) : 0);
-  /** Draws only the posts near the eye. */
+  /** Draws only the posts near the eye. At most one new make is shaped in a frame. */
   const fill = () => {
-    for (const { of, mesh, shadow, says: said, how } of sets) {
+    let shaped = 0, later = false;
+    for (const set of sets) {
+      const near = set.of.map((p) => ({ p, far: Math.hypot(eye.x - p.x, eye.y - p.y, eye.z - p.z) })).filter(({ far }) => far <= GONE);
+      if (!set.made && (!near.length || shaped++)) { later ||= near.length > 0; continue; }
+      const { mesh, shadow, says: said, how } = (set.made ??= madeOf(set.of));
       let n = 0;
-      for (const p of of as Standing[]) {
-        const far = Math.hypot(eye.x - p.x, eye.y - p.y, eye.z - p.z);
-        if (far > GONE) continue;
+      for (const { p, far } of near) {
         const four = [0, 1, 2, 3].map((k) => says(p.post.points[k]?.live)) as [number, number, number, number];
         said.setXYZW(n, ...four); how.setXYZ(n, p.many, p.station === chosen ? 1 : 0, Math.min(1, (GONE - far) / 90)); mesh.setMatrixAt(n++, p.matrix);
       }
       mesh.count = shadow.count = n; mesh.visible = shadow.visible = n > 0;
       mesh.instanceMatrix.needsUpdate = said.needsUpdate = how.needsUpdate = true;
     }
-    filled = true;
+    filled = !later;
+    if (later) wake();
   };
   const again = () => { filled = false; wake(); };
   return {
@@ -110,7 +115,7 @@ export function chargingOf({ file, ground, scene, uniforms, dense, spot, still, 
       return post ?? null;
     },
     /** For pictures and tests: where each post stands, and how many are drawn. */
-    status: () => ({ posts: posts.map(({ station, x, y, z, look, many }) => ({ id: stations[station].id, x, y, z, look: look.key, many })), drawn: sets.reduce((n, s) => n + s.mesh.count, 0) }),
+    status: () => ({ posts: posts.map(({ station, x, y, z, look, many }) => ({ id: stations[station].id, x, y, z, look: look.key, many })), drawn: sets.reduce((n, s) => n + (s.made?.mesh.count ?? 0), 0) }),
     dispose() { group.removeFromParent(); for (const t of trash) t.dispose(); },
   };
 }

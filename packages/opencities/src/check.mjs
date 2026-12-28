@@ -3,8 +3,11 @@ import { trianglesOf } from "./engine/heavy.ts";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { gunzipSync, gzipSync } from "node:zlib";
-import { area, inside, project } from "./builder/geo.mjs";
+import { extrasIn, sceneIn } from "./builder/apart.mjs";
+import { THINGS } from "./builder/extras.mjs";
+import { area, away, inside, metersFrom, project } from "./builder/geo.mjs";
 import { KINDS as CROP_KINDS } from "./builder/fields.mjs";
+import { MAPS } from "./builder/past.mjs";
 import { MIN_PEOPLE } from "./builder/places.mjs";
 import { BUSY } from "./builder/roads.mjs";
 import { LANGUAGES } from "./builder/languages.mjs";
@@ -12,10 +15,12 @@ import { NORTHMOST } from "./engine/grid.ts";
 import { PARKED } from "./engine/parked-cars.ts";
 import { EDGES } from "./engine/pit.ts";
 import { LOOKS as POST_LOOKS, MAKES } from "./engine/charging-models.ts";
+import { FENCES } from "./engine/fences.ts";
 import { numbersOf } from "./engine/heights.ts";
 import { DEEPEST, middlesIn, stampOf } from "./engine/relief.ts";
 import { fingerprint } from "./engine/road-facts.ts";
 import { faceOf, SIGNS } from "./engine/street-signs.ts";
+import { SHAPES } from "./engine/tree-shapes.mjs";
 import { mended } from "./engine/water-shapes.ts";
 import { CLOSED } from "./sources.mjs";
 import { adviseOn, allChangedSince, baseOf, before, changedSince, checkContribution, citesWiki, OWNERS, placesTouched } from "./changed.mjs";
@@ -23,7 +28,7 @@ import { adviseOn, allChangedSince, baseOf, before, changedSince, checkContribut
 const MB = 1024 * 1024, HEX = /^#[0-9a-f]{6}$/i, DAY = /^\d{4}-\d{2}-\d{2}$/, ID = /^[nwr]\d+$/, NAME = /^[a-z0-9-]+$/;
 const FACTS = ["height", "floors", "year", "architect", "style", "use", "address", "material", "renovated"];
 const BUSINESS = ["id", "name", "category", "at", "building", "address", "website", "hours", "source", "checked", "by"];
-const FILES = /^(place\.json|scene\.json|facts\.json|street\.json|road-facts\.json|about\.json|border\.json|sights\.json|christmas\.json|rails\.json|buses\.json|fields\.json|turbines\.json|trails\.json|paving\.json|water\.json|relief\.json|walls\.json|solar(-areas)?\.json|traffic(-counts)?\.json|street-things\.json|parking\.json|parked-cars\.json|lamp-heights\.json|charging(-spots)?\.json|trees\.bin|(near|mid|far|beyond)(-small)?\.webp|preview\.jpg|preview-small\.webp)$/;
+const FILES = /^(place\.json|scene\.json|facts\.json|street\.json|road-facts\.json|about\.json|border\.json|sights\.json|christmas\.json|rails\.json|buses\.json|fields\.json|turbines\.json|trails\.json|paving\.json|water\.json|relief\.json|walls\.json|solar(-areas)?\.json|traffic(-counts)?\.json|street-things\.json|parking\.json|parked-cars\.json|lamp-heights\.json|charging(-spots)?\.json|past-years\.json|trees\.bin|(near|mid|far|beyond)(-small)?\.webp|preview\.jpg|preview-small\.webp)$/;
 
 // A place's page is the last part of its id, so /boston for us/boston. These belong to the site's own pages. `site/src/lib/language.ts` has the same names, and the tests compare them.
 export const TAKEN = ["about", "api", "avatars", "badges", "brand", "certificates", "contribute", "contributors", "drive", "explore", "music", "passport", "places", "privacy", "share", "shared-map", "tours", "use", "viewer"];
@@ -47,12 +52,6 @@ const link = (v, what) => {
 const day = (v) => (DAY.test(v ?? "") && !Number.isNaN(Date.parse(v)) && Date.parse(v) <= Date.now() + 864e5 ? null : "needs a \"checked\" date such as 2026-12-23, not in the future");
 const spot = (v) => Array.isArray(v) && v.length === 2 && v.every(Number.isFinite) && Math.abs(v[0]) <= 90 && Math.abs(v[1]) <= 180;
 const text = (v, most) => typeof v === "string" && v.trim().length > 0 && v.length <= most;
-
-/** How far a point is from an outline, or 0 inside it. */
-const away = (p, ring) => (inside(p, ring) ? 0 : Math.min(...ring.map((a, i) => {
-  const b = ring[(i + 1) % ring.length], dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1)));
-  return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
-})));
 
 export function checkBuilding(b, file, { center, outlines }) {
   const bad = [], say = (m) => m && bad.push(m);
@@ -141,6 +140,32 @@ export function checkBridge(b, file) {
 
 const MODEL = ["id", "name", "building", "by", "at", "source", "license", "partly", "hollow", "near", "replaces", "open", "road", "deck", "notes", "corners", "faces"];
 const OPEN = ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "CC0-1.0", "CC-BY-4.0", "ODbL-1.0"], KINDS = ["plain", "windows", "glass", "stone", "bands", "lit"];
+const EXTRAS = ["id", "name", "by", "checked", "sources", "notes", "credit", "find", "clear", "trees", "ground", "fences", ...THINGS];
+/** What is wrong with a file of extras, in words that say how to put it right. */
+export function checkExtras(x, file, { center, reach }) {
+  const bad = [], to = metersFrom(center);
+  const on = (at) => Array.isArray(at) && at.length === 2 && at.every(Number.isFinite) && to(at).every((v) => Math.abs(v) < reach), between = (v, a, b) => typeof v === "number" && v >= a && v <= b, ring = (r) => Array.isArray(r) && r.length > 2 && r.every(on);
+  const each = (name, list, wrong) => { if (list === undefined) return; if (!Array.isArray(list)) return void bad.push(`"${name}" must be a list`); list.forEach((t, i) => { const m = wrong(t ?? {}); if (m) bad.push(`"${name}" ${i + 1} ${m}`); }); };
+  if (`${x.id}.json` !== file) bad.push('"id" must match the name of the file');
+  for (const k of Object.keys(x)) if (!EXTRAS.includes(k)) bad.push(`"${k}" isn't something extras can have. They have ${EXTRAS.join(", ")}`);
+  if (!text(x.name, 80)) bad.push('needs a "name", so people know which spot it is');
+  if (!text(x.by, 39)) bad.push('needs "by", the GitHub username of whoever added it');
+  if (day(x.checked)) bad.push(day(x.checked));
+  if (x.sources !== undefined && !Array.isArray(x.sources)) bad.push('"sources" must be a list of links');
+  else for (const s of x.sources ?? []) if (link(s, "a source")) bad.push(link(s, "a source"));
+  if (!x.sources?.length && !text(x.notes, 1000)) bad.push('needs "sources" with links to pages that say so, or "notes" about the own photo or visit that shows it');
+  for (const k of THINGS) each(k, x[k], (t) => !on(t.at) ? 'needs "at" with a latitude and longitude on the map' : ["bins", "bollards"].includes(k) || between(t.facing, 0, 359) ? "" : 'needs "facing", the compass direction it looks at, from 0 to 359');
+  each("lamps", x.lamps, (t) => (t.tall === undefined || between(t.tall, 2.5, 16) ? "" : "can be 2.5 to 16 meters \"tall\""));
+  each("signs", x.signs, (t) => (!Array.isArray(t.plates) || !t.plates.length ? 'needs its "plates" from top to bottom, such as ["274-30"]' : t.plates.filter((p) => !text(p, 120) || !SIGNS[faceOf(p)[0]]).map((p) => `has the plate ${JSON.stringify(p)}, which can't be drawn yet. Add it to engine/street-signs.ts`).join(", ")));
+  each("fences", x.fences, (t) => (!Array.isArray(t.line) || t.line.length < 2 || !t.line.every(on) ? 'needs a "line" of two or more spots on the map' : t.kind !== undefined && !Object.hasOwn(FENCES, t.kind) ? `can be of these kinds: ${Object.keys(FENCES).join(", ")}` : t.tall !== undefined && !between(t.tall, 0.3, 6) ? 'can be 0.3 to 6 meters "tall"' : ""));
+  each("trees", x.trees, (t) => (!on(t.at) ? 'needs "at" with a latitude and longitude on the map' : !between(t.tall, 1, 60) ? 'needs to be 1 to 60 meters "tall"' : t.shape !== undefined && !SHAPES.includes(t.shape) ? `can have these shapes: ${SHAPES.join(", ")}` : t.near !== undefined && !between(t.near, 0, 10) ? 'can be 0 to 10 meters "near" the tree that stands there already' : ""));
+  each("ground", x.ground, (t) => (!ring(t.outline) ? 'needs an "outline" of three or more spots on the map' : !t.level && !t.by ? 'needs "by", how many meters it goes up, or "level" to make it flat' : (t.by !== undefined && !between(t.by, -10, 10)) || (t.over !== undefined && !between(t.over, 0.5, 30)) ? 'can go up or down 10 meters "by", "over" 0.5 to 30 meters' : ""));
+  for (const [k, list] of Object.entries(x.clear ?? {})) if (["trees", "things"].includes(k)) each(`clear.${k}`, list, (r) => (ring(r) ? "" : "needs an outline of three or more spots on the map")); else bad.push(`"clear" can only hold "trees" and "things"`);
+  each("credit", x.credit, (s) => (text(s.name, 200) && !link(s.url, "its url") && text(s.license, 100) && text(s.used, 400) && (s.german === undefined || (Array.isArray(s.german) && s.german.length === 2 && s.german.every((v) => text(v, 400)))) ? "" : 'needs "name", "url", "license" and "used", as in "sources" of place.json. "german" can add the name and the use in German'));
+  if (x.find && !(text(x.find.kind, 40) && on(x.find.at) && (x.find.far === undefined || between(x.find.far, 50, 2000)))) bad.push('"find" needs the "kind" of place, such as "Spielplatz", and "at". "far" can say from how many meters people look at it, 50 to 2000');
+  return bad;
+}
+
 /** The height of a map's lowest ground above its zero. A measured map counts from the sea, so an inland city's is far above it. */
 export function lowestOf(hills) {
   let at = 0, low = Infinity;
@@ -470,6 +495,16 @@ export function checkFields(b, { reach, sources = [] }) {
   return bad;
 }
 
+/** `past-years.json` lists the old maps and photos of a place, the oldest first, for `npm run past`. */
+export function checkPastYears({ years }) {
+  if (!Array.isArray(years) || !years.length) return ['needs a list of "years"'];
+  const real = (v) => /^\d{4}$/.test(v) && Number(v) <= new Date().getFullYear();
+  return years.flatMap(({ id, map, fill } = {}, i) => [
+    ...(typeof id === "string" && real(id) && (!i || Number(id) > Number(years[i - 1].id)) ? [] : [`needs its years as text such as "1962", from the oldest on, but has ${JSON.stringify(id)}`]),
+    ...(map === undefined || MAPS[map] ? [] : [`${id} can only be one of the maps ${Object.keys(MAPS).join(" and ")}`]),
+    ...(fill === undefined || (!map && Number.isInteger(fill) && real(fill)) ? [] : [`${id} needs the year of another flight in "fill", as a number`]),
+  ]);
+}
 /** `turbines.json` holds the wind turbines of a place, built and planned, from an official register. */
 export function checkTurbines(b, { center, reach, sources = [] }) {
   const again = 'Run "npm run turbines" again', { to } = project(center), bad = credited(b, sources), seen = new Set(), real = (v) => DAY.test(v ?? "") && !Number.isNaN(Date.parse(v));
@@ -698,15 +733,17 @@ export function checkPlace(folder) {
   const bad = [], say = (where, m) => bad.push(`${where}: ${m}`), read = (f) => JSON.parse(readFileSync(join(folder, f), "utf8"));
   let place, scene, size = 0;
   for (const f of readdirSync(folder)) {
-    if (f === "buildings" || f === "businesses" || f === "bridges" || f === "models" || f === "near" || f === ".DS_Store") continue;
+    if (f === "buildings" || f === "businesses" || f === "bridges" || f === "models" || f === "near" || f === "extras" || f === ".DS_Store") continue;
     // Written for people, and never downloaded by the site.
     if (NOTES.test(f)) { if (statSync(join(folder, f)).size > 40_000) say(f, "is over 40 KB. Keep only what the next person needs"); continue; }
     if (!FILES.test(f)) say(f, "isn't a file we use. Places hold data only, never code");
     // These load later: the shops when someone walks the streets, what the map says about a street when something asks for it, and the rest in small pieces, one building at a time.
-    else if (f === "street.json" || f === "road-facts.json" || f === "about.json" || f === "sights.json" || ["border.json", "christmas.json", "rails.json", "buses.json", "fields.json", "turbines.json", "trails.json", "paving.json", "water.json", "walls.json", "solar.json", "solar-areas.json", "traffic.json", "traffic-counts.json", "street-things.json", "parking.json", "parked-cars.json", "lamp-heights.json", "charging.json", "charging-spots.json"].includes(f)) { const { size: big } = statSync(join(folder, f)); if (big > 6 * MB) say("size", `${f} is ${(big / MB).toFixed(1)} MB, over its 6 MB limit`); }
-    else size += downloadOf(f, readFileSync(join(folder, f)));
+    else if (f === "street.json" || f === "road-facts.json" || f === "about.json" || f === "sights.json" || ["border.json", "christmas.json", "rails.json", "buses.json", "fields.json", "turbines.json", "trails.json", "paving.json", "walls.json", "solar.json", "solar-areas.json", "traffic-counts.json", "street-things.json", "parking.json", "parked-cars.json", "lamp-heights.json", "charging.json", "charging-spots.json", "past-years.json"].includes(f)) { const { size: big } = statSync(join(folder, f)); if (big > 6 * MB) say("size", `${f} is ${(big / MB).toFixed(1)} MB, over its 6 MB limit`); }
+    // The map is counted below, because visitors get it with all its models.
+    else if (f !== "scene.json") size += downloadOf(f, readFileSync(join(folder, f)));
   }
-  try { place = read("place.json"); scene = read("scene.json"); if (existsSync(join(folder, "facts.json"))) read("facts.json"); } catch (e) { return { bad: [`${folder}: ${e.message}`], edits: 0 }; }
+  try { place = read("place.json"); scene = sceneIn(folder); if (existsSync(join(folder, "facts.json"))) read("facts.json"); } catch (e) { return { bad: [`${folder}: ${e.message}`], edits: 0 }; }
+  size += downloadOf("scene.json", place.apart ? JSON.stringify(scene) : readFileSync(join(folder, "scene.json")));
   if (size > DOWNLOAD) say("size", `opening this place downloads ${(size / MB).toFixed(1)} MB, over the ${DOWNLOAD / MB} MB limit`);
   const detailed = existsSync(join(folder, "models")) ? readdirSync(join(folder, "models")).filter((f) => f.endsWith(".json")).map((f) => read(`models/${f}`)).filter((m) => m.near).map((m) => m.id) : [], files = existsSync(join(folder, "near")) ? readdirSync(join(folder, "near")).filter((f) => f !== ".DS_Store") : [];
   for (const m of checkNear(detailed, files, (f) => readFileSync(join(folder, "near", f)))) say("near", m);
@@ -732,9 +769,11 @@ export function checkPlace(folder) {
   for (const m of checkWild(scene)) say("scene.json", m);
   for (const m of checkDraws(place, existsSync(join(folder, "border.json")))) say("place.json", m);
   const about = { center: place.center, reach: scene.reach, sources: place.sources, outlines: outlinesOf(scene), low: lowestOf(scene.hills) }, drawn = new Set(about.outlines.keys()), shapes = (Array.isArray(place.landmarks) ? place.landmarks : []).filter((l) => l?.shape && !checkBlocks(l.shape));
+  // The finer heights count from the ground before extras changed it.
+  const kept = place.apart ? read("scene.json") : scene, made = kept.hills;
   // A bridge isn't a building, but its facts are kept like one's.
   for (const l of shapes) { if (drawn.has(l.id)) say("place.json", `landmark ${l.name} is already a building on this map, so it needs no "shape"`); else about.outlines.set(l.id, []); if (!read("facts.json")[l.id]?.name) say("facts.json", `needs an entry with the "name" of ${l.name}, ${l.id}, because it has a "shape"`); }
-  for (const [f, test] of [["street.json", checkStreet], ["road-facts.json", (file) => checkRoadFacts(file, scene)], ["about.json", checkAbout], ["sights.json", checkSights], ["border.json", checkBorder], ["christmas.json", checkChristmas], ["rails.json", checkRails], ["buses.json", checkBuses], ["fields.json", checkFields], ["turbines.json", checkTurbines], ["traffic.json", checkTraffic], ["trails.json", checkTrails], ["water.json", (w) => checkWater(w, { reach: scene.reach, across: scene.hills?.across })], ["relief.json", (r) => checkRelief(r, scene.hills && existsSync(join(folder, "water.json")) ? mended(scene.hills, read("water.json")) : scene.hills)], ["walls.json", checkWalls], ["solar.json", checkSolar], ["street-things.json", checkStreetThings], ["parking.json", checkParking], ["charging.json", checkCharging], ["parked-cars.json", checkParkedCars]]) if (existsSync(join(folder, f))) try { for (const m of test(read(f), about, scene).slice(0, 20)) say(f, m); } catch (e) { say(f, `can't be read: ${e.message}`); }
+  for (const [f, test] of [["street.json", checkStreet], ["road-facts.json", (file) => checkRoadFacts(file, scene)], ["about.json", checkAbout], ["sights.json", checkSights], ["border.json", checkBorder], ["christmas.json", checkChristmas], ["rails.json", checkRails], ["buses.json", checkBuses], ["fields.json", checkFields], ["turbines.json", checkTurbines], ["traffic.json", checkTraffic], ["trails.json", checkTrails], ["water.json", (w) => checkWater(w, { reach: scene.reach, across: scene.hills?.across })], ["relief.json", (r) => checkRelief(r, made && existsSync(join(folder, "water.json")) ? mended(made, read("water.json")) : made)], ["walls.json", checkWalls], ["solar.json", checkSolar], ["street-things.json", checkStreetThings], ["parking.json", checkParking], ["charging.json", checkCharging], ["parked-cars.json", checkParkedCars], ["past-years.json", checkPastYears]]) if (existsSync(join(folder, f))) try { for (const m of test(read(f), about, scene).slice(0, 20)) say(f, m); } catch (e) { say(f, `can't be read: ${e.message}`); }
   const shaped = existsSync(join(folder, "buildings")) ? readdirSync(join(folder, "buildings")).filter((f) => f.endsWith(".json")).flatMap((f) => { try { const b = read(`buildings/${f}`); return b.sections?.length ? [b.id] : []; } catch { return []; } }) : [];
   let sights = [];
   try { sights = Object.keys(read("sights.json").sights); } catch { /* a city has none */ }
@@ -748,6 +787,7 @@ export function checkPlace(folder) {
   // The site looks a building up by its name.
   for (const l of Array.isArray(place.landmarks) ? place.landmarks : []) if (known.has(l?.id) && !sights.includes(l.id) && !l.shape && !names[l.id]?.name) say("facts.json", `${l.name} (${l.id}) has no "name", so the site can't look it up. "npm run ready" adds it, or add "name" to that entry yourself`);
   let edits = 0;
+  const credits = place.apart ? extrasIn(folder).flatMap((x) => x.credit ?? []) : [];
   for (const [kind, test] of [["buildings", checkBuilding], ["businesses", checkBusiness], ["bridges", checkBridge], ["models", checkModel]]) {
     if (!existsSync(join(folder, kind))) continue;
     for (const f of readdirSync(join(folder, kind))) {
@@ -757,8 +797,18 @@ export function checkPlace(folder) {
       try {
         const x = read(`${kind}/${f}`);
         for (const m of test(x, f, about)) say(`${kind}/${f}`, m);
-        if (kind === "models" && !place.sources?.some((s) => s.url && x.source?.startsWith(s.url))) say(`${kind}/${f}`, "comes from a project that \"sources\" in place.json doesn't credit");
+        if (kind === "models" && ![...(place.sources ?? []), ...credits].some((s) => s.url && x.source?.startsWith(s.url))) say(`${kind}/${f}`, "comes from a project that \"sources\" in place.json doesn't credit");
       } catch (e) { say(`${kind}/${f}`, `can't be read: ${e.message}`); }
+    }
+  }
+  if (place.apart !== undefined && !(Array.isArray(place.apart) && place.apart.every((n) => text(n, 100)))) say("place.json", '"apart" must list the models that were on the map before. Run "npm run apart" for a new place');
+  if (place.apart && kept.models) say("scene.json", `has "models", but this place is kept in parts. Run "npm run apart -- ${folder}"`);
+  if (existsSync(join(folder, "extras"))) {
+    if (!place.apart) say("extras", `only work in a place that is kept in parts. Run "npm run apart -- ${folder}"`);
+    for (const f of readdirSync(join(folder, "extras")).filter((f) => f !== ".DS_Store")) {
+      edits++;
+      if (!f.endsWith(".json")) { say(`extras/${f}`, "must be a .json file"); continue; }
+      try { for (const m of checkExtras(read(`extras/${f}`), f, about)) say(`extras/${f}`, m); } catch (e) { say(`extras/${f}`, `can't be read: ${e.message}`); }
     }
   }
   return { bad, edits };
@@ -772,12 +822,12 @@ export function checkChanges(folder, base, files, author) {
   const wiki = [];
   const old = before(base, `${path}/place.json`);
   if (author && !old && ![author, ...OWNERS].some((n) => place.maintainers?.some((m) => m.toLowerCase() === n.toLowerCase()))) bad.push(`place.json: "maintainers" must list ${author}, who opened the pull request, so the contributors page credits them`);
-  for (const f of mine) if (/\/(buildings|bridges|businesses|models)\/[^/]+\.json$/.test(f)) { const x = json(f); if (!x) continue; const was = before(base, f); if (citesWiki(x, was)) wiki.push(x.name ?? f); for (const m of checkContribution(x, was, { author, maintainers: place.maintainers })) bad.push(`${f.slice(path.length + 1)}: ${m}`); }
+  for (const f of mine) if (/\/(buildings|bridges|businesses|models|extras)\/[^/]+\.json$/.test(f)) { const x = json(f); if (!x) continue; const was = before(base, f); if (citesWiki(x, was)) wiki.push(x.name ?? f); for (const m of checkContribution(x, was, { author, maintainers: place.maintainers })) bad.push(`${f.slice(path.length + 1)}: ${m}`); }
   const cited = wiki.length ? [`Wikipedia or Wikidata is a source for ${wiki.slice(0, 5).join(", ")}${wiki.length > 5 ? ` and ${wiki.length - 5} more` : ""}. That is fine, but if you know a better page, such as the building's own site, link that instead`] : [];
   if (!mine.some((f) => /\/(place|scene|facts)\.json$/.test(f))) return { bad, look: cited, ideas: [] };
-  const scene = json(join(folder, "scene.json")), list = (kind) => (existsSync(join(folder, kind)) ? readdirSync(join(folder, kind)).filter((f) => f.endsWith(".json")).map((f) => json(join(folder, kind, f))).filter(Boolean) : []);
+  const list = (kind) => (existsSync(join(folder, kind)) ? readdirSync(join(folder, kind)).filter((f) => f.endsWith(".json")).map((f) => json(join(folder, kind, f))).filter(Boolean) : []);
   const shaped = new Set([...list("buildings").map((b) => b.id), ...list("models").flatMap((m) => [...(m.building ? [m.building] : []), ...(m.replaces ?? [])])]);
-  try { const { look, ideas } = adviseOn(place, scene, { facts: json(join(folder, "facts.json")) ?? {}, sights: json(join(folder, "sights.json"))?.sights ?? {}, outlines: outlinesOf(scene), shaped }); return { bad, look: [...cited, ...look], ideas }; } catch (e) { return { bad: [...bad, `can't be compared: ${e.message}`], look: cited, ideas: [] }; }
+  try { const scene = sceneIn(folder), { look, ideas } = adviseOn(place, scene, { facts: json(join(folder, "facts.json")) ?? {}, sights: json(join(folder, "sights.json"))?.sights ?? {}, outlines: outlinesOf(scene), shaped }); return { bad, look: [...cited, ...look], ideas }; } catch (e) { return { bad: [...bad, `can't be compared: ${e.message}`], look: cited, ideas: [] }; }
 }
 
 /** On GitHub, each line also shows on the pull request. */

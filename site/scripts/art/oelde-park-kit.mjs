@@ -7,13 +7,13 @@ import { checkModel, lowestOf, outlinesOf } from "../../../packages/opencities/s
 import { groundFrom } from "../../../packages/opencities/src/builder/bridges.mjs";
 import { lightShape, packNear, sheetOf, soup } from "../../../packages/opencities/src/builder/detail.mjs";
 import { putModel } from "../../../packages/opencities/src/builder/landmark.mjs";
-import { hillsIn } from "../../../packages/opencities/src/builder/relief.mjs";
+import { groundIn } from "../../../packages/opencities/src/builder/apart.mjs";
 import { groundOf } from "../../../packages/opencities/src/engine/hills.ts";
 import { AREAS, CENTER, FLOORS, FOLDER, heights, KX, KY, mapOf, parkOf, SCENE, within } from "./oelde-park-data.mjs";
 import { mesh, noise } from "./sculpt.mjs";
 
 const { PI, abs, atan2, cos, floor, hypot, max, min, round, sin } = Math;
-const read = (f) => JSON.parse(readFileSync(f, "utf8")), hills = hillsIn(FOLDER), drawn = groundOf(hills), smooth = groundFrom(hills);
+const read = (f) => JSON.parse(readFileSync(f, "utf8")), hills = groundIn(FOLDER).drawn, drawn = groundOf(hills), smooth = groundFrom(hills);
 /** The ground as the viewer draws it, in meters above the map's zero. */
 export const ground = (x, y) => { const [e, n] = mapOf([x, y]); return drawn(e, -n); };
 
@@ -23,13 +23,13 @@ export const floorAt = (x, y) => max(heights(x, y), ground(x, y));
 export const stand = (x, y) => ([...AREAS, ...FLOORS].some((a) => within(a, [x, y])) ? floorAt(x, y) + 0.02 : ground(x, y));
 
 /** Surfaces, as in SURFACES in builder/detail.mjs. */
-export const STONE = 1, PAINT = 4, METAL = 5, DULL = 7, LAMP = 9, PICTURE = 11;
+export const STONE = 1, BRICK = 2, PAINT = 4, METAL = 5, DULL = 7, LAMP = 9, PICTURE = 11;
 const sub = (a, b) => a.map((v, i) => v - b[i]), cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a) => { const l = hypot(...a) || 1; return a.map((v) => v / l); };
 /** A new row of chances that is the same on every run. */
 export const chances = (seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
 // The small squares that the ground is drawn in, each as two triangles.
-const cell = (2 * hills.half) / (hills.across - 1) / (hills.fine?.across ?? 8), [OX, OY] = parkOf([-hills.half, hills.half]);
+export const cell = (2 * hills.half) / (hills.across - 1) / (hills.fine?.across ?? 8), [OX, OY] = parkOf([-hills.half, hills.half]);
 /** Cuts a flat outline to one side of a line. `f` is above 0 on the side that stays. */
 export const cut = (ring, f) => { const out = []; ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length], a = f(p), b = f(q); if (a >= 0) out.push(p); if (a >= 0 !== b >= 0) { const t = a / (a - b); out.push(p.map((v, j) => v + (q[j] - v) * t)); } }); return out; };
 /** Cuts a triangle into the pieces that lie in one square of a grid each, and in one of its two triangles. */

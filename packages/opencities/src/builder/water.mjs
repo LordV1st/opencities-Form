@@ -3,6 +3,7 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import sharp from "sharp";
+import { drawnIn } from "./drawn.mjs";
 import { readExtract } from "./extract.mjs";
 import { METERS } from "./geo.mjs";
 import { cacheDir, getBytes } from "./net.mjs";
@@ -143,10 +144,10 @@ function thinned(l) {
 
 /**
  * Reads the beds of streams and the shores of lakes. Everything is in meters east and north of the center, and heights count from the map's zero.
- * `streams` are chains of { name, kind, nodes, line }, `lakes` are { id, name, basin, ring, inner }, `roads` are { line, half, bridge, path, wood, rail, deck }, `plates` are the outlines of bridges, and `tracked` says that a place has its tracks in rails.json.
+ * `streams` are chains of { name, kind, nodes, line }, `lakes` are { id, name, basin, ring, inner }, `roads` are { line, half, bridge, path, wood, rail, deck }, `plates` are the outlines of bridges, and `tracked` says that a place has its tracks in rails.json. `on` answers which spots are drawn, for a place that doesn't draw its whole square.
  * `ground.ready(box)` loads the scan around a box and `ground.at(x, y)` answers its height.
  */
-export async function waterOf({ streams, lakes, roads, plates = [], pipes = new Set(), tracked = false, ground, reach, say = () => {} }) {
+export async function waterOf({ streams, lakes, roads, plates = [], pipes = new Set(), tracked = false, ground, reach, on = ([x, y]) => Math.max(Math.abs(x), Math.abs(y)) < reach, say = () => {} }) {
   const out = { streams: [], lakes: [], bridges: [], fill: [] };
   const segments = roads.flatMap((r) => r.line.slice(1).map((b, i) => ({ a: r.line[i], b, r })));
   const roadsNear = gridOf(segments, ({ a, b, r }) => [Math.min(a[0], b[0]) - r.half, Math.min(a[1], b[1]) - r.half, Math.max(a[0], b[0]) + r.half, Math.max(a[1], b[1]) + r.half]);
@@ -154,7 +155,6 @@ export async function waterOf({ streams, lakes, roads, plates = [], pipes = new 
   const carried = (x, y) => plates.some((p) => holds(p, x, y) || p.some((a, i) => away([x, y], a, p[(i + 1) % p.length]) < 3));
   /** The road over a spot, if any. */
   const roadAt = (x, y, room = 0, test = () => true, walks = 0) => { const r = room + walks; for (const s of roadsNear([x - r, y - r, x + r, y + r])) if (test(s.r) && away([x, y], s.a, s.b) < s.r.half + room + (s.r.walk ? walks : 0) && !(s.r.rail && carried(x, y))) return s; return null; };
-  const on = ([x, y]) => Math.max(Math.abs(x), Math.abs(y)) < reach;
 
   // Lakes first, because streams end in them.
   for (const lake of lakes) {
@@ -201,7 +201,7 @@ export async function waterOf({ streams, lakes, roads, plates = [], pipes = new 
     if (line.length < 4) continue;
     for (let k = 0; k < 2; k++) line = line.map((p, i) => (i && i + 1 < line.length ? [0, 1].map((j) => (line[i - 1][j] + 2 * p[j] + line[i + 1][j]) / 4) : p));
     const box = line.reduce(([a, b, c2, d], [x, y]) => [Math.min(a, x), Math.min(b, y), Math.max(c2, x), Math.max(d, y)], [Infinity, Infinity, -Infinity, -Infinity]);
-    if (box[0] > reach || box[1] > reach || box[2] < -reach || box[3] < -reach) continue;
+    if (box[0] > reach || box[1] > reach || box[2] < -reach || box[3] < -reach || !line.some(on)) continue;
     await ground.along(line, ASIDE + BANK + 4);
     const read = (l, wide) => { const n = lefts(l); return l.map(([x, y], i) => Array.from({ length: 2 * wide + 1 }, (_, k) => { const s = (k - wide) * FINE; return ground.at(x + n[i][0] * s, y + n[i][1] * s) ?? 0; })); };
     const span = ASIDE / FINE, bed = even(calm(bedOf(read(line, span).map((h) => even(h))).map((k) => (k - span) * FINE), 2), 2), n0 = lefts(line);
@@ -449,11 +449,12 @@ export async function addWater(folder, say, { extract } = {}) {
   if (!extract) throw new Error("Add --extract with a downloaded map file (.osm.pbf), for example from https://download.openstreetmap.fr/extracts/");
   const place = JSON.parse(readFileSync(join(folder, "place.json"), "utf8")), { hills } = JSON.parse(readFileSync(join(folder, "scene.json"), "utf8"));
   if (!hills) throw new Error("This place has no ground heights yet, and water needs them.");
+  const drawn = drawnIn(folder, place);
   const { center, reach } = place, room = (reach + 400) / METERS, wide = room / Math.cos((center[0] * Math.PI) / 180);
   say("Reading the map...");
   const found = sortOut(readExtract(extract, [LINES, AREAS, ROADS, PLATES], [center[0] - room, center[1] - wide, center[0] + room, center[1] + wide]), center);
   for (const { building, deck } of decksIn(folder, center)) for (const r of found.roads) if (`w${r.id}` === building) r.deck = deck;
-  const ground = scanOf(center, hills.low ?? 0, say), water = await waterOf({ ...found, tracked: existsSync(join(folder, "rails.json")), ground, reach: Math.min(reach + 200, hills.half - 20), say });
+  const ground = scanOf(center, hills.low ?? 0, say), water = await waterOf({ ...found, tracked: existsSync(join(folder, "rails.json")), ground, reach: Math.min(reach + 200, hills.half - 20), ...(drawn && { on: drawn.on }), say });
   ground.done();
   const sharpest = join(cacheDir, "ground", ...place.id.split("/")), made = existsSync(sharpest) ? readdirSync(sharpest).find((n) => existsSync(join(sharpest, n, "index.json"))) : undefined;
   if (made) for (const l of water.lakes) l.color = await colorOf(join(sharpest, made), l);

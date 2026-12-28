@@ -103,6 +103,7 @@ export function carShape({ long, nose = 0, look, decks, bow }: Coach) {
 /** Builds the tracks, platforms and trains of a place. `rest` lets the page answer between the steps. */
 export async function buildRails(data: Rails, ground: Ground, skin: Skin, rest: () => Promise<void>) {
   const group = new THREE.Group(), squares = new Map<string, { bed: Corners; over: Corners }>(), disposable: { dispose(): void }[] = [];
+  group.matrixAutoUpdate = false;
   const squareAt = (p: Point) => { const key = `${Math.floor(p.x / SQUARE)},${Math.floor(p.z / SQUARE)}`; let s = squares.get(key); if (!s) squares.set(key, (s = { bed: new Corners(), over: new Corners() })); return s; };
   const box = (c: Corners, p: Point, dx: number, dz: number, along: number, over: number, low: number, high: number, kind: number) => {
     const at = (i: number, j: number, y: number): Point => ({ x: p.x + dx * i * along - dz * j * over, y, z: p.z + dz * i * along + dx * j * over }), round = [[-1, -1], [1, -1], [1, 1], [-1, 1]];

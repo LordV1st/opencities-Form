@@ -5,7 +5,7 @@ import { nowIn, openNow, readHours, type State, type Week } from "./hours.ts";
 import type { Paths } from "./streets.ts";
 import type { Roads } from "./roads.ts";
 
-export type Shop = { id: string; name: string; kind: string; at: [lat: number, lon: number]; address?: string; website?: string; hours?: string; level?: string; checked?: string };
+export type Shop = { id: string; name: string; kind: string; at: [lat: number, lon: number]; address?: string; website?: string; hours?: string; level?: string; checked?: string; /** Its last day, such as "2026-12-30". The sign is gone from the next one on. */ until?: string };
 /** `street.json`, which the builder writes for every place. */
 export type ShopFile = { paths?: Paths; timeZone: string; shops: Shop[] };
 /** What someone reads after choosing a sign. */
@@ -108,7 +108,8 @@ export function shopsOf(scene: THREE.Scene, world: World, roads: Roads, file: Sh
   const slots = small ? 48 : 96, rows = slots / COLS, waiting = new Map<string, Shop[]>(), taken = new Map<string, Sign[]>(), up = new Map<string, Sign[]>(), key = (x: number, z: number) => `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;
   const put = <T>(into: Map<string, T[]>, k: string, v: T) => { const l = into.get(k); if (l) l.push(v); else into.set(k, [v]); };
   const waitForWall = (shop: Shop) => put(waiting, key(...spot(shop.at)), shop);
-  for (const s of file.shops) if (onStreet(s)) waitForWall(s);
+  const today = new Date().toLocaleDateString("sv-SE", { timeZone: file.timeZone });
+  for (const s of file.shops) if (onStreet(s) && (s.until ?? today) >= today) waitForWall(s);
   const shown: (Sign | null)[] = Array(slots).fill(null), weeks = new Map<Shop, Week | null>();
   const sheet = new THREE.DataTexture(new Uint8Array(COLS * W * rows * H * 4), COLS * W, rows * H), strip = Object.assign(document.createElement("canvas"), { width: W, height: H }), pen = strip.getContext("2d")!, page = new THREE.CanvasTexture(strip);
   Object.assign(sheet, { minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, anisotropy: 8, needsUpdate: true });

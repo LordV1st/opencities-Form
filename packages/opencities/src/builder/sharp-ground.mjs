@@ -1,9 +1,10 @@
 // Cuts the sharpest open photos of a place into small tiles, which the viewer loads around the spot people look at.
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import sharp from "sharp";
 import { GREEN, packTiles, SHARP_LEVELS, SHARP_TILE, unpackTiles } from "../engine/sharp-format.mjs";
+import { drawnIn } from "./drawn.mjs";
 import { METERS } from "./geo.mjs";
 import { paintRoads, photoKey, PHOTOS } from "./ground.mjs";
 import { cacheDir, getBytes } from "./net.mjs";
@@ -63,31 +64,40 @@ export async function plantsOf(photo) {
 export const layOver = (photo, file) => (file && existsSync(file) ? photo.composite([{ input: file }]).removeAlpha() : photo);
 
 /** Works through a list, a few at a time. */
-async function inTurn(list, many, work) {
+export async function inTurn(list, many, work) {
   const left = [...list];
   await Promise.all(Array.from({ length: many }, async () => { for (let q; (q = left.shift()) !== undefined; ) await work(q); }));
 }
 
-/** Puts all files of a place's sharp ground in a folder that is named after what is in them, because browsers keep them for a year. Answers their names. `plants` says that the middle level's files tell where plants grow. */
-function save(files, codes, plants) {
+/** The folder with a place's tiles of one kind, such as `ground`, or undefined without any. */
+export const savedIn = (kind, codes) => { const into = join(cacheDir, kind, ...codes), made = existsSync(into) && readdirSync(into).find((n) => existsSync(join(into, n, "index.json"))); return made ? join(into, made) : undefined; };
+/** Puts all of a place's files of one kind in a folder that is named after what is in them, because browsers keep them for a year. A name without an ending is a file of tiles. `index` is what `index.json` says about them. Answers the folder. */
+export function save(kind, files, codes, index) {
   const names = [...files.keys()].sort(), hash = createHash("sha256");
   for (const n of names) hash.update(n).update(files.get(n));
-  const made = hash.digest("hex").slice(0, 8), into = join(cacheDir, "ground", ...codes), fresh = `${into}-new`;
+  const made = hash.digest("hex").slice(0, 8), into = join(cacheDir, kind, ...codes), fresh = `${into}-new`;
   rmSync(fresh, { recursive: true, force: true });
   mkdirSync(join(fresh, made), { recursive: true });
-  for (const n of names) writeFileSync(join(fresh, made, `${n}.bin`), files.get(n));
-  writeFileSync(join(fresh, made, "index.json"), JSON.stringify({ levels: SHARP_LEVELS, files: names, ...(plants && { plants }) }));
+  for (const n of names) { const to = join(fresh, made, n.includes(".") ? n : `${n}.bin`); mkdirSync(dirname(to), { recursive: true }); writeFileSync(to, files.get(n)); }
+  writeFileSync(join(fresh, made, "index.json"), JSON.stringify(index));
   // All of it changes at once, so a place never has half of its ground.
   rmSync(into, { recursive: true, force: true });
   renameSync(fresh, into);
-  return names;
+  return join(into, made);
+}
+/** `plants` says that the middle level's files tell where plants grow. */
+const saveGround = (files, codes, plants) => save("ground", files, codes, { levels: SHARP_LEVELS, files: [...files.keys()].sort(), ...(plants && { plants }) });
+
+/** The folder of a place's sharp ground and the names of its files. */
+export function groundOf(codes) {
+  const into = savedIn("ground", codes);
+  if (!into) throw new Error(`There is no sharp ground in ${join(cacheDir, "ground", ...codes)}. Make it first, with \`npm run ground\`.`);
+  return { into, names: JSON.parse(readFileSync(join(into, "index.json"), "utf8")).files };
 }
 
 /** Adds where plants grow to sharp ground that is there already, and changes nothing else. `from` is a folder with infrared photos. A file that knows it already may go without one. */
 export async function addPlants(folder, say, from) {
-  const codes = folder.split("/").slice(-2), into = join(cacheDir, "ground", ...codes), made = existsSync(into) && readdirSync(into).find((n) => existsSync(join(into, n, "index.json")));
-  if (!made) throw new Error(`There is no sharp ground in ${into}. Make it first, with \`npm run ground\`.`);
-  const names = JSON.parse(readFileSync(join(into, made, "index.json"), "utf8")).files, files = new Map(names.map((n) => [n, readFileSync(join(into, made, `${n}.bin`))]));
+  const codes = folder.split("/").slice(-2), { into, names } = groundOf(codes), files = new Map(names.map((n) => [n, readFileSync(join(into, `${n}.bin`))]));
   let room = 0;
   await inTurn(names.filter((n) => n.startsWith("1_")), 4, async (name) => {
     const [, x, z] = name.split("_").map(Number), photo = join(from, `c_${x}_${-z - 1}.jpg`), old = files.get(name), all = unpackTiles(old.buffer.slice(old.byteOffset, old.byteOffset + old.length)), tiles = all.slice(0, MIDDLE.across ** 2);
@@ -96,11 +106,11 @@ export async function addPlants(folder, say, from) {
     files.set(name, packTiles([...(await Promise.all(tiles.map(async (t) => Buffer.from(await t.arrayBuffer())))), ...plants]));
     room += plants.reduce((n, p) => n + p.length, 0);
   });
-  save(files, codes, true);
+  saveGround(files, codes, true);
   say(`The middle level tells where plants grow: ${(room / 1024 ** 2).toFixed(1)} MB more.`);
 }
 
-/** Makes the sharp ground of a place, in `.cache/ground/`, because it is too large for the repository. `from` is a folder with photos that were downloaded before, `a_<x>_<y>.jpg` for the fine level and `b_<x>_<y>.jpg` for the middle one. `m_<x>_<y>.png`, if there is one, is laid over the fine photo: a better picture of a square, clear wherever the photo should stay. `c_<x>_<y>.jpg`, for every middle piece, is its infrared photo, which tells where plants grow. Without a folder, the photos come from the state's server. */
+/** Makes the sharp ground of a place, in `.cache/ground/`, because it is too large for the repository. `from` is a folder with photos that were downloaded before, `a_<x>_<y>.jpg` for the fine level, `b_<x>_<y>.jpg` for the middle one, and `w_<x>_<y>.jpg`, 512 pixels wide, for the widest one where a place draws nothing but the ground. `m_<x>_<y>.png`, if there is one, is laid over the fine photo: a better picture of a square, clear wherever the photo should stay. `c_<x>_<y>.jpg`, for every middle piece, is its infrared photo, which tells where plants grow. Without a folder, the photos come from the state's server. */
 export async function addSharpGround(folder, say, { from } = {}) {
   const place = JSON.parse(readFileSync(join(folder, "place.json"), "utf8")), scene = JSON.parse(readFileSync(join(folder, "scene.json"), "utf8")), [lat0, lon0] = place.center, kx = METERS * Math.cos((lat0 * Math.PI) / 180);
   const codes = folder.split("/").slice(-2), source = PHOTOS[photoKey(codes[0], place.center)];
@@ -109,16 +119,23 @@ export async function addSharpGround(folder, say, { from } = {}) {
   const own = (place.landmarks ?? []).map((l) => spotOf(l.id)).filter(Boolean), more = [place.view?.at, place.walk?.at, ...(place.sharp ?? [])].filter(Boolean).map(([lat, lon]) => [(lon - lon0) * kx, (lat - lat0) * METERS]);
   // Whoever downloaded photos has already chosen where.
   const given = from && readdirSync(from).flatMap((f) => /^a_(-?\d+_-?\d+)\.jpg$/.exec(f)?.[1] ?? []);
-  const fine = given ? new Set(given) : finePieces(scene, [...own, ...more]), side = Math.ceil(place.reach / MIDDLE_PIECE), middle = [];
-  for (let x = -side; x < side; x++) for (let y = -side; y < side; y++) middle.push([x, y]);
-  const read = async (letter, x, y, wide) => {
-    const file = from && join(from, `${letter}_${x}_${y}.jpg`);
-    if (file) { if (existsSync(file)) return readFileSync(file); if (letter === "b") throw new Error(`${file} is missing`); return null; }
-    return getBytes(source.at([lon0 + (x * wide) / kx, lat0 + (y * wide) / METERS, lon0 + ((x + 1) * wide) / kx, lat0 + ((y + 1) * wide) / METERS], PIECE), { timeout: 180_000 });
+  const fine = given ? new Set(given) : finePieces(scene, [...own, ...more]), side = Math.ceil(place.reach / MIDDLE_PIECE), drawn = drawnIn(folder, place), square = [], middle = [], plain = [];
+  for (let x = -side; x < side; x++) for (let y = -side; y < side; y++) square.push([x, y]);
+  // Where the place draws nothing but the ground, only the widest level is needed.
+  for (const [x, y] of square) (!drawn || Array.from({ length: 81 }, (_, k) => [(x + (k % 9) / 8) * MIDDLE_PIECE, (y + Math.floor(k / 9) / 8) * MIDDLE_PIECE]).some(drawn.on) ? middle : plain).push([x, y]);
+  // The middle level can stand in for the widest one.
+  const fileOf = (letter, x, y) => [letter, ...(letter === "w" ? ["b"] : [])].map((l) => join(from, `${l}_${x}_${y}.jpg`)).find((f) => existsSync(f));
+  // Said at once, and not after minutes of work.
+  const missing = from ? [...middle.map((p) => ["b", ...p]), ...plain.map((p) => ["w", ...p])].filter((p) => !fileOf(...p)) : [];
+  if (missing.length) throw new Error(`${missing.length} photos are missing in ${from}: ${missing.slice(0, 5).map((p) => `${p.join("_")}.jpg`).join(", ")}${missing.length > 5 ? " and more" : ""}`);
+  const read = async (letter, x, y, wide, size = PIECE) => {
+    const file = from && fileOf(letter, x, y);
+    if (from) return file ? readFileSync(file) : null;
+    return getBytes(source.at([lon0 + (x * wide) / kx, lat0 + (y * wide) / METERS, lon0 + ((x + 1) * wide) / kx, lat0 + ((y + 1) * wide) / METERS], size), { timeout: 180_000 });
   };
-  // One brightness for all of it, or every piece would end in a visible edge.
-  const means = [];
-  await inTurn(middle, 4, async ([x, y]) => { const { channels } = await sharp(await read("b", x, y, MIDDLE_PIECE)).resize(64).stats(); means.push((channels[0].mean + channels[1].mean + channels[2].mean) / 3); });
+  // One brightness for all of it, or every piece would end in a visible edge. It comes from the middle of the place, so it stays the same when more is drawn around it.
+  const means = [], core = Math.ceil((place.draws?.core ?? place.reach) / MIDDLE_PIECE);
+  await inTurn(middle.filter(([x, y]) => Math.min(x, y) >= -core && Math.max(x, y) < core), 4, async ([x, y]) => { const { channels } = await sharp(await read("b", x, y, MIDDLE_PIECE)).resize(64).stats(); means.push((channels[0].mean + channels[1].mean + channels[2].mean) / 3); });
   const lift = Math.min(1.25, 118 / (means.reduce((a, b) => a + b, 0) / means.length));
   say(`${place.name}: ${fine.size} pieces with ${FINE.size * 100} cm to a pixel and ${middle.length} with ${MIDDLE.size * 100} cm. Brightness ${lift.toFixed(2)}.`);
   const files = new Map(), wide = new Map(), infrared = Boolean(from) && middle.every(([x, y]) => existsSync(join(from, `c_${x}_${y}.jpg`)));
@@ -142,12 +159,14 @@ export async function addSharpGround(folder, say, { from } = {}) {
     wide.set(`${x}_${-y - 1}`, await sharp(far).webp({ quality: 60, effort: 5, smartSubsample: true }).toBuffer());
     if (++done % 32 === 0) say(`${done} of ${middle.length}`);
   });
+  await inTurn(plain, 4, async ([x, y]) => wide.set(`${x}_${-y - 1}`, await sharp(await roads(await (await relight(await read("w", x, y, MIDDLE_PIECE, SHARP_TILE), lift)).resize(SHARP_TILE, SHARP_TILE).png({ compressionLevel: 0 }).toBuffer(), x, y, MIDDLE_PIECE, 0.5)).webp({ quality: 60, effort: 5, smartSubsample: true }).toBuffer()));
   const across = SHARP_LEVELS[2].across;
   for (const k of new Set([...wide.keys()].map((k) => k.split("_").map((n) => Math.floor(Number(n) / across)).join("_")))) {
     const [x, z] = k.split("_").map(Number);
     files.set(`2_${k}`, packTiles(Array.from({ length: across ** 2 }, (_, i) => wide.get(`${x * across + (i % across)}_${z * across + Math.floor(i / across)}`) ?? null)));
   }
-  const names = save(files, codes, infrared);
+  saveGround(files, codes, infrared);
+  const names = [...files.keys()];
   const mb = (k) => (names.filter((n) => n[0] === k).reduce((s, n) => s + files.get(n).length, 0) / 1024 ** 2).toFixed(1);
   say(`${names.length} files: ${mb("0")} MB fine, ${mb("1")} MB middle, ${mb("2")} MB wide.`);
 }

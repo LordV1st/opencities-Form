@@ -18,6 +18,5 @@ a:focus-visible{outline:3px solid #b3701a;outline-offset:2px;border-radius:4px}
 header a:focus-visible{outline-color:var(--gold)}
 mark{background:#ffd978;color:inherit;padding:1px 5px;border-radius:4px}
 .draft{background:#ffd978;border-radius:10px;padding:12px 14px;max-width:none}
-.buildings li span{display:block;font-size:15px}
 footer{padding-bottom:40px}
 footer a{display:inline-flex;align-items:center;min-height:44px;margin-right:20px}

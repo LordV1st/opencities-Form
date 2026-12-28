@@ -70,7 +70,7 @@ test("most early grain is harvested in the middle of July", () => {
 });
 
 test("the map of edges knows how far a spot is from the end of its field", async () => {
-  const [f] = readFields({ year: 2026, step: 1, crops: [["Mais", KIND.maize]], fields: [[0, 100, [[-100, -100, 200, 0, 0, 200, -200, 0]]]] }), edges = edgesOf([f], 300, false);
+  const [f] = readFields({ year: 2026, step: 1, crops: [["Mais", KIND.maize]], fields: [[0, 100, [[-100, -100, 200, 0, 0, 200, -200, 0]]]] }), edges = edgesOf([f], false);
   await edges.ready(() => false);
   assert.ok(Math.abs(edges.at(-92, 0) - 8) < 1); assert.ok(Math.abs(edges.at(0, 85) - 15) < 1);
   assert.ok(edges.at(0, 0) > 25, "farther inside it doesn't count on");

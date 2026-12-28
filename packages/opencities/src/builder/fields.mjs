@@ -4,6 +4,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { gunzipSync, gzipSync } from "node:zlib";
+import { drawnIn } from "./drawn.mjs";
 import { area, boxOf, METERS, simplify } from "./geo.mjs";
 import { cacheDir, getJson } from "./net.mjs";
 import { rowsFrom } from "./field-rows.mjs";
@@ -49,8 +50,8 @@ async function download([w, s, e, n]) {
   return { year, codes, fields: [...got.values()] };
 }
 
-/** Turns the state's fields into what `fields.json` holds: the year, the crops as [name, number of the kind], and each field as [crop, hundredths of a hectare, rings]. A ring is steps east and north of the center, each as the change from the corner before it. */
-export function fieldsOf({ year, codes, fields }, [lat0, lon0], reach) {
+/** Turns the state's fields into what `fields.json` holds. `on` answers which spots in meters are drawn, for a place that doesn't draw its whole square. It holds the year, the crops as [name, number of the kind], and each field as [crop, hundredths of a hectare, rings]. A ring is steps east and north of the center, each as the change from the corner before it. */
+export function fieldsOf({ year, codes, fields }, [lat0, lon0], reach, on = null) {
   const crops = [], known = new Map(), rows = [], edge = (reach + 300) / STEP, wide = METERS * Math.cos((lat0 * Math.PI) / 180);
   const cropOf = (code) => {
     if (!known.has(code)) { const [name, group] = codes[code], [kind, own, early] = CROPS[code] ?? [GROUPS[group] ?? "other", name]; known.set(code, crops.push([own, KINDS.indexOf(kind), ...(early ? [1] : [])]) - 1); }
@@ -62,7 +63,7 @@ export function fieldsOf({ year, codes, fields }, [lat0, lon0], reach) {
     const made = rings.map((r) => simplify([...r, r[0]].map(place), 2).slice(0, -1)).filter((r) => r.length > 2 && Math.abs(area(r)) * (2 * STEP) ** 2 > TINY);
     if (!made.length) continue;
     const [w, s, e, n] = boxOf(made[0]);
-    if (e < -edge || w > edge || n < -edge || s > edge) continue;
+    if (e < -edge || w > edge || n < -edge || s > edge || (on && !made[0].some(([x, y]) => on([x * STEP, y * STEP])))) continue;
     rows.push([cropOf(code), Math.round(hectares * 100), made.map((r) => r.flatMap(([x, y], i) => [x - (r[i - 1]?.[0] ?? 0), y - (r[i - 1]?.[1] ?? 0)]))]);
   }
   return { year, crops, fields: rows };
@@ -78,7 +79,7 @@ export async function addFields(folder, say) {
     mkdirSync(dirname(kept), { recursive: true });
     writeFileSync(kept, gzipSync(JSON.stringify(got)));
   } else say(`Reading the fields that were downloaded before. For a new year, delete ${kept} first.`);
-  const out = fieldsOf(JSON.parse(gunzipSync(readFileSync(kept))), place.center, reach);
+  const out = fieldsOf(JSON.parse(gunzipSync(readFileSync(kept))), place.center, reach, drawnIn(folder, place)?.on);
   // Where the place has sharp photos of the ground, they show which way each field is worked.
   const ways = await rowsFrom(join(cacheDir, "ground", id), out.fields.map(([, , rings]) => rings.map((r) => { let x = 0, y = 0; return Array.from({ length: r.length / 2 }, (_, i) => [(x += r[i * 2]) * STEP, -(y += r[i * 2 + 1]) * STEP]); })));
   if (ways) ways.forEach((w, i) => { if (w) out.fields[i].push(w.way); });
