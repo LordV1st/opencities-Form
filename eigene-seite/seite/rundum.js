@@ -7,6 +7,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import models from "oelde:rundum";
 import { buttons } from "./blatt.js";
 import { stageIn } from "./buehne.js";
+import { grow } from "./fell.js";
 import { openWindow } from "./fenster.js";
 
 const { abs, PI, log, max, min } = Math, STEP = PI / 6, UP = new Vector3(0, 1, 0);
@@ -37,6 +38,8 @@ function turntable(box, model, name, calm, look) {
   // The model stands on z = 0 in Blender, so its ground is at 0 here too, whatever lies below it.
   const size = new Box3().setFromObject(model), { center, radius } = size.getBoundingSphere(new Sphere()), tall = size.max.y - max(0, size.min.y), wide = max(size.max.x - size.min.x, size.max.z - size.min.z), middle = new Vector3(0, size.max.y - tall / 2, 0);
   model.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
+  // Phones get fewer layers of hair.
+  const hair = grow(model, matchMedia("(pointer: coarse)").matches ? 12 : 22);
   // The light stays where the viewer is, as if the model stood on a turntable. So its back isn't dark either.
   const sun = new DirectionalLight(new Color("#fff1e0"), 2.5), sunny = () => sun.position.set(-0.6, 0.85, 1).applyAxisAngle(UP, steer.getAzimuthalAngle()).multiplyScalar(radius * 2).add(center);
   sun.target.position.copy(center);
@@ -55,11 +58,13 @@ function turntable(box, model, name, calm, look) {
   steer.zoomToCursor = true;
   steer.maxPolarAngle = PI * 0.53;
   steer.minPolarAngle = PI * 0.12;
+  // A height alone lies over the middle.
+  const worth = Array.isArray(look) ? new Vector3(...look) : new Vector3(0, look ?? middle.y, 0);
   let whole = 1, turning = false, /** What a button still has to turn, and how much closer it still has to come. */ left = 0, nearer = 1;
   const spin = (angle) => { camera.position.sub(steer.target).applyAxisAngle(UP, angle).add(steer.target); };
   const zoom = (by) => {
     const way = camera.position.clone().sub(steer.target);
-    if (by < 1) steer.target.y += ((look ?? middle.y) - steer.target.y) * (1 - by);
+    if (by < 1) steer.target.lerp(worth, 1 - by);
     camera.position.copy(steer.target).add(way.setLength(min(steer.maxDistance, max(steer.minDistance, way.length() * by))));
   };
   /** The closer people are, the farther from its middle they can look, so that the model never gets lost. */
@@ -88,7 +93,7 @@ function turntable(box, model, name, calm, look) {
   const step = (angle) => { turn(false); left += angle; wake(); }, closer = (by) => { nearer *= by; wake(); };
   /** Looks at another height, for whoever came close with the keyboard. */
   const lift = (by) => { const up = by * steer.getDistance(); steer.target.y += up; camera.position.y += up; wake(); };
-  return { turn, step, closer, get turning() { return turning; }, hear: (tell) => said.push(tell), end: () => end(around, sun.shadow) };
+  return { turn, step, closer, get turning() { return turning; }, hear: (tell) => said.push(tell), end: () => end(around, sun.shadow, ...hair) };
 }
 
 /** Opens the window with a 3D model. `model` is its name in rundum/, or `file` the address of any .glb, which `turn` sets upright, in degrees around x, y and z. `look` is how high its most worthwhile part is, in meters, and `calm` is true for people who want nothing to move by itself. fenster.js says what the rest is. */

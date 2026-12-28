@@ -15,7 +15,7 @@ export function open(file) {
   return { json, view: (i) => { const { byteOffset = 0, byteLength } = json.bufferViews[i]; return rest.subarray(byteOffset, byteOffset + byteLength); } };
 }
 /** Numbers of a mesh, one after another. */
-const numbers = ({ json, view }, i) => { const { bufferView, componentType, count, type } = json.accessors[i], Kind = { 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }[componentType], bytes = view(bufferView); return new Kind(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + count * { SCALAR: 1, VEC2: 2, VEC3: 3 }[type] * Kind.BYTES_PER_ELEMENT)); };
+const numbers = ({ json, view }, i) => { const { bufferView, componentType, count, type } = json.accessors[i], Kind = { 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }[componentType], bytes = view(bufferView); return new Kind(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + count * { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[type] * Kind.BYTES_PER_ELEMENT)); };
 
 /** Packs a model: whole steps instead of long numbers, in an order that compresses well, and pictures as WebP. */
 export async function pack(file) {
@@ -48,12 +48,18 @@ export async function pack(file) {
         for (let k = 0; k < 2; k++) T[j * 2 + k] = Math.round(Math.min(1, Math.max(0, uv[i * 2 + k])) * 65535);
       });
       const add = (data, stride, type, componentType, more = {}) => { accessors.push({ bufferView: packed(data, count, stride, "ATTRIBUTES", 34962), componentType, count, type, normalized: true, ...more }); return accessors.length - 1; };
-      const attributes = { POSITION: add(P, 8, "VEC3", 5123, { min: [0, 0, 0], max: high.map((h, k) => Math.round(((h - low[k]) / wide) * 65535)) }), NORMAL: add(N, 4, "VEC3", 5120), TEXCOORD_0: add(T, 4, "VEC2", 5123) };
+      const fur = p.attributes._FUR !== undefined && numbers(from, p.attributes._FUR), attributes = { POSITION: add(P, 8, "VEC3", 5123, { min: [0, 0, 0], max: high.map((h, k) => Math.round(((h - low[k]) / wide) * 65535)) }), NORMAL: add(N, 4, "VEC3", 5120), TEXCOORD_0: add(T, 4, "VEC2", 5123) };
+      // An animal's hair: the way it lies, and how long it is.
+      if (fur) {
+        const F = new Int8Array(count * 4);
+        to.forEach((j, i) => { if (j !== 0xffffffff) for (let k = 0; k < 4; k++) F[j * 4 + k] = Math.round(fur[i * 4 + k] * 127); });
+        attributes._FUR = add(F, 4, "VEC4", 5120);
+      }
       accessors.push({ bufferView: packed(Uint16Array.from(index), index.length, 2, "TRIANGLES", 34963), componentType: 5123, count: index.length, type: "SCALAR" });
       return { attributes, indices: accessors.length - 1, material: p.material };
     });
     if (boxes.length > 1) throw new Error(`${n.name} has more than one material.`);
-    nodes.push({ mesh: nodes.length, translation: boxes[0].low, scale: Array(3).fill(boxes[0].wide) });
+    nodes.push({ mesh: nodes.length, ...(primitives[0].attributes._FUR !== undefined && { name: n.name }), translation: boxes[0].low, scale: Array(3).fill(boxes[0].wide) });
     return { primitives };
   });
   const textures = [], picture = async ({ index }, kind) => {
