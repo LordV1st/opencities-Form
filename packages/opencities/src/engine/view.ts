@@ -16,6 +16,7 @@ import type { Part } from "./parts.ts";
 import { applyEdits, type Business, type Edits, type Facts, flatten, howKnown, type Landmark, type Place, type Sight } from "./data.ts";
 import type { Daylight } from "./light.ts";
 import { apart, blocksOf, clearFor, holds, pick, seenOf, shell, type Solid, solidsOf } from "./pick.ts";
+import { postUnder } from "./posts.ts";
 import { type Car, drivesLeft } from "./traffic.ts";
 import { STYLES } from "./styles.ts";
 import { streetDemand, streetKeys, streetReady, STREET_MARGIN } from "./explore/street-stream.ts";
@@ -87,6 +88,8 @@ export type Options = {
   onStreet?: (street: import("./counted.ts").StreetFacts | null) => void;
   /** Someone clicked one of the areas that the page laid over the city, by its place in the list, or a spot without one, which is null. Where areas lie over each other, the first in the list counts, and `all` has every one of them. */
   onArea?: (area: number | null, all?: number[]) => void;
+  /** Someone tapped one of the things that the page named with `things`, by its place in the list. */
+  onThing?: (thing: number) => void;
   /** Someone tapped the ground while water stands on it, or null when that is let go. `depth` is the class of the federal maps: 0 for less than 10 cm of water, 1 from 10 cm, 2 from 30 cm, 3 from 50 cm, 4 from 1 m, 5 from 2 m and 6 from 4 m on. It may load first, and fails without a connection. */
   onFlood?: (tap: { at: [lat: number, lon: number]; depth: Promise<number> } | null) => void;
   /** Someone tapped a spot, on the ground or on a house, while `wash` lays colors over the land, or null when that is let go. */
@@ -206,7 +209,7 @@ export function landingChecks(resolve: () => void) {
   };
 }
 
-async function start(el: HTMLElement, { place: id, base = "https://opencities.dev/places", label, onPick, onStop, onTileError, streamBuildings, requireSquares, camera: initialPose, closest, onEdge, onBuses, onLayer, onField, onTurbine, onPylon, onSolar, onStreet, onArea, onFlood, onWash, onRoof, onTrail, onCharging, onRoad, season, stopsWithLines, time, busNote, busClose, ownCredit }: Options, life: AbortController) {
+async function start(el: HTMLElement, { place: id, base = "https://opencities.dev/places", label, onPick, onStop, onTileError, streamBuildings, requireSquares, camera: initialPose, closest, onEdge, onBuses, onLayer, onField, onTurbine, onPylon, onSolar, onStreet, onArea, onThing, onFlood, onWash, onRoof, onTrail, onCharging, onRoad, season, stopsWithLines, time, busNote, busClose, ownCredit }: Options, life: AbortController) {
   const gone = () => life.signal.aborted;
   const folder = `${base}/${id}`;
   const get = async <T>(name: string, fallback?: T, request?: RequestInit, at = folder, read = (r: Response): Promise<T> => r.json()): Promise<T> => {
@@ -216,7 +219,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   };
   let borderOn = false, borderLoading: Promise<void> | null = null;
   /** The areas that the page wants over the city, also while their code still loads. */
-  let laid: import("./overlay.ts").Area[] | null = null;
+  let laid: import("./overlay.ts").Area[] | null = null, /** The small things that the page can tell about. */ posts: { at: [lat: number, lon: number]; tall: number; wide: number }[] = [];
   /** How much water the page wants on the ground, also while it still loads. */
   let wetness: 0 | 1 | 2 = 0;
   /** The colors that the page wants over the land, also while their code still loads. */
@@ -495,9 +498,11 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     return Boolean(what);
   };
   /** How far away the first solid thing is at a spot on the screen, in pixels. */
-  const clearAt = (px: number, py: number) => clearFor(rayAt((px / width) * 2 - 1, 1 - (py / height) * 2), everySolid());
+  const clearAt = (px: number, py: number) => clearFor(rayFrom(px, py), everySolid());
   /** What people see through a spot on the screen, from -1 to 1 each way. */
   const rayAt = (x: number, y: number) => { const caster = new THREE.Raycaster(); caster.setFromCamera(new THREE.Vector2(x, y), camera); return caster.ray; };
+  /** The ray through a spot on the screen, in pixels, and how many meters so many pixels are for each meter of distance. */
+  const rayFrom = (px: number, py: number) => rayAt((px / width) * 2 - 1, 1 - (py / height) * 2), metersOf = (pixels: number) => (pixels * 2 * Math.tan((camera.fov * Math.PI) / 360)) / height;
   // Buildings without a map id have nothing to tell, but they still stand in front of others.
   const everySolid = () => [...solids(), ...(streaming ? mapWalls() : walls())];
   /** The map id of the building at a spot on the screen, from -1 to 1 each way. */
@@ -522,7 +527,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   /** Chooses the solar plant at a spot on the screen, in pixels, unless a building stands in front of it. Modules on a roof belong to their building until someone looks at the solar plants. */
   const chooseSolar = (px: number, py: number, slack: number) => {
     if (!solar) return false;
-    const ray = rayAt((px / width) * 2 - 1, 1 - (py / height) * 2), what = solar.under(ray, (slack * 2 * Math.tan((camera.fov * Math.PI) / 360)) / height, camera, [px, py, width, height]);
+    const ray = rayFrom(px, py), what = solar.under(ray, metersOf(slack), camera, [px, py, width, height]);
     if (!what || (!what.ground && !solar.on)) return false;
     // A roof counts as high as its ridge here, so modules at its eaves are a little behind it.
     if (!what.dot && clearFor(ray, everySolid()) < what.far - (what.ground ? 4 : 30)) return false;
@@ -600,29 +605,40 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     fields.show(next);
     if (had && !fields.chosen) onField?.(null);
   };
-  /** What people see at a spot on the screen, in pixels: the ground, or a house in front of it. */
-  const spotUnder = (px: number, py: number) => { const ray = rayAt((px / width) * 2 - 1, 1 - (py / height) * 2), below = groundUnder(ray), far = clearFor(ray, everySolid()); return far < (below?.far ?? Infinity) ? ray.at(far, new THREE.Vector3()) : below; };
+  /** What people see along a ray, and how far away: the ground, or a house in front of it. The spot is a little inside the house, because a wall can stand just outside the outline of what holds for it. */
+  const spotUnder = (ray: THREE.Ray) => { const below = groundUnder(ray), far = clearFor(ray, everySolid()); if (far >= (below?.far ?? Infinity)) return below; const { x, z } = ray.at(far + 2, new THREE.Vector3()); return { x, z, far }; };
   /** While a page has colors over the whole land, a tap asks for the spot. */
   const chooseWash = (px: number, py: number) => {
     if (!wash?.on) return false;
-    const p = spotUnder(px, py);
+    const p = spotUnder(rayFrom(px, py));
     select(null);
     if (p) { const at = latLon(p.x, p.z); wash.choose(at); onWash?.(at); }
     return true;
   };
   /** While a page has areas over the city, a tap asks for the area whose color people see there, on the ground or on a house. */
-  const chooseArea = (px: number, py: number) => {
+  const chooseArea = (px: number, py: number, slack: number) => {
     if (!overlay?.on) return false;
-    const dot = overlay.under(px, py, camera, width, height), p = dot ? null : spotUnder(px, py), all = dot ? [dot.area] : p ? overlay.at(p.x, p.z) : [], area = all[0] ?? null;
+    const dot = overlay.under(px, py, camera, width, height), ray = rayFrom(px, py), p = dot ? null : spotUnder(ray), held = dot ? null : overlay.held(ray, metersOf(slack));
+    // Something small stands in front of what people see behind it, such as a cross before a field.
+    const all = dot ? [dot.area] : held && (!p || held.far < p.far + 3) ? held.all : p ? overlay.at(p.x, p.z) : [], area = all[0] ?? null;
     select(null);
     overlay.choose(area);
     onArea?.(area, all);
     return true;
   };
+  /** Tells the page which of its things people tapped, unless a building stands in front of it. */
+  const chooseThing = (px: number, py: number, slack: number) => {
+    if (!posts.length || !onThing) return false;
+    const ray = rayFrom(px, py), hit = postUnder(ray, posts.map(({ at, tall, wide }) => { const [x, z] = spotOf(at); return { x, z, low: city.surface(x, z), tall, wide }; }), metersOf(slack));
+    if (!hit || clearFor(ray, everySolid()) < hit.far - 3) return false;
+    select(null);
+    onThing(hit.i);
+    return true;
+  };
   /** Everything besides buildings and the ground that a tap can choose, what counts first at the front, with how many pixels a mouse and a finger may miss it by. */
-  const small = [[chooseBus, 3, 10], [chooseRoad, 2, 8], [chooseTrail, 4, 11], [chooseCharging, 3, 9], [chooseTall, 4, 10], [chooseSolar, 3, 9]] as const;
+  const small = [[chooseThing, 3, 9], [chooseBus, 3, 10], [chooseRoad, 2, 8], [chooseTrail, 4, 11], [chooseCharging, 3, 9], [chooseTall, 4, 10], [chooseSolar, 3, 9]] as const;
   /** Chooses an area, something small or a roof at a spot on the screen, in pixels, if there is any. */
-  const chooseSmall = (px: number, py: number, slackOf: (mouse: number, finger: number) => number) => !olden?.year && (chooseArea(px, py) || chooseWash(px, py) || small.some(([choose, mouse, finger]) => choose(px, py, slackOf(mouse, finger))) || chooseRoof(px, py));
+  const chooseSmall = (px: number, py: number, slackOf: (mouse: number, finger: number) => number) => !olden?.year && (chooseArea(px, py, slackOf(3, 9)) || chooseWash(px, py) || small.some(([choose, mouse, finger]) => choose(px, py, slackOf(mouse, finger))) || chooseRoof(px, py));
   /** The side to look from: open country far below, and not much of a turn. A cliff shows its face there, and a fall its whole drop. */
   const facing = (x: number, z: number, distance: number) => {
     const at = new THREE.Vector3(x, city.ground(x, z) + 12, z), eye = new THREE.Vector3();
@@ -1868,6 +1884,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       }
       return { on: borderOn };
     },
+    /** What a page has to tell about small things that stand on the map, such as wayside crosses. A tap on one goes to `onThing`, by its place in the list. `tall` and `wide` are meters, from the ground up and from its middle to its side. */
+    things(list: { at: [lat: number, lon: number]; tall: number; wide: number }[] | null) { posts = list ?? []; },
     /** Lays areas over the whole city, for what holds for an area and not for one building, or takes them off with null. A tap then goes to `onArea`. `choose` marks one, by its place in the list, and tells `onArea` too. */
     async areas(next: { list?: import("./overlay.ts").Area[] | null; choose?: number | null }) {
       if (next.list !== undefined) { laid = next.list; dress(); }

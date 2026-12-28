@@ -55,7 +55,7 @@ const inform = (words) => {
     ...(notice || what ? [make("p", "", { className: "what" })].map((p) => { p.append(...(notice ? [make("strong", notice)] : []), what); return p; }) : []),
     ...(now.length ? [states(now)] : []), ...(list.length ? [rows(list)] : []), ...(many.length ? [bars(many)] : []), ...(crossed ? [table(crossed)] : []),
     ...(/^https?:/.test(link ?? "") ? [make("p", "", { className: "link" })].map((p) => { p.append(make("a", linked ?? `Mehr auf ${hostOf(link)}`, { href: link, target: "_blank", rel: "noopener" })); return p; }) : []),
-    ...(told.length ? [items(told)] : []), ...(foot ? [small(foot)] : []), ...(spot ? [buttons([before, { name: "Teilen", icon: "i-share", press: () => share(spot) }, { name: "Loslaufen", icon: "i-walk", press: () => setOut(spot) }, after].filter(Boolean))] : []), ...(more.length ? [buttons(more)] : []),
+    ...(told.length ? [items(told)] : []), ...(foot ? [small(foot)] : []), ...(spot ? [buttons([before, { name: "Teilen", icon: "i-share", press: () => share(spot) }, { name: "Loslaufen", icon: "i-walk", press: () => setOut(spot) }, after].filter(Boolean))] : []), ...(more.length ? [buttons(more, true)] : []),
   ]; } });
   hint();
 };
@@ -69,11 +69,13 @@ const picked = (it) => {
   if (note) return warn(note);
   if (!it) return quiet();
   const known = it.edit?.name ?? it.facts?.name ?? it.business?.name, i = SIGHTS.findIndex((s) => s.ids.includes(it.id)), sight = SIGHTS[i], [address, link, made] = names[it.id] ?? [], height = it.edit?.facts?.height?.value;
+  // A theme may know more about it, such as why it is a monument.
+  const thing = knowing.house(it.id), { name, note: text, rows = [], foot } = thing ? knowing.card(thing, city, {}) : {};
   // Most houses have no name, and who lives there is nobody's business. How high they are answers the tap all the same.
   inform({
-    name: known ?? (it.edit ? "Haus" : "Gebäude"), what: sight?.text ?? sight?.line, link: sight?.link ?? link,
-    rows: [...(address ? [["Adresse", address]] : []), ...(height ? [["Höhe", `${number(height, 1)} m`]] : it.tall > 1.5 ? [["Höhe", `etwa ${number(it.tall)} m`]] : []), ["Form", made ?? it.edit?.made ?? "vereinfacht"]],
-    ...(known && { spot: { at: it.at ?? it.business.at, i } }),
+    name: known ?? name ?? (it.edit ? "Haus" : "Gebäude"), what: sight?.text ?? sight?.line ?? text, link: sight?.link ?? link, foot,
+    rows: [...(address ? [["Adresse", address]] : []), ...(height ? [["Höhe", `${number(height, 1)} m`]] : it.tall > 1.5 ? [["Höhe", `etwa ${number(it.tall)} m`]] : []), ["Form", made ?? it.edit?.made ?? "vereinfacht"], ...rows],
+    ...(known && { spot: { at: it.at ?? it.business.at, i } }), more: thing ? [{ name: knowing.close(thing), press: () => goTo(knowing.visit(city, thing.id)) }] : [],
   });
 };
 
@@ -182,6 +184,14 @@ const tapped = async (theme, found, ...more) => {
 };
 /** What the map tells about taps, and who answers. */
 const hears = Object.fromEntries(THEMES.filter((t) => t.taps).map(({ taps }) => [taps, (...told) => tapped(answering(taps, active), ...told)]));
+/** The theme that knows small things on the map which people tap while it is off. */
+const knowing = THEMES.find((t) => t.things);
+hears.onThing = (i) => tapped(knowing, knowing.things[i]);
+/** When people last tapped the map, unless they have touched something else since. */
+let onMap = -Infinity;
+for (const kind of ["pointerdown", "pointerup"]) document.addEventListener(kind, (e) => { onMap = $("city").contains(e.target) ? e.timeStamp : -Infinity; }, true);
+// A tap on the map can open a card right under the finger. The click that the browser sends after it must not press a button there.
+document.addEventListener("click", (e) => { if (e.detail && e.timeStamp - onMap < 500 && !$("city").contains(e.target)) { e.stopPropagation(); e.preventDefault(); } }, true);
 THEMEN.body = () => [make("p", "Es ist immer nur ein Thema eingeschaltet.", { className: "note" }), ...GROUPS.flatMap(([group, title]) => {
   const own = MENU.filter((t) => t.group === group), grid = make("div", "", { className: "tiles" });
   for (const theme of own) {

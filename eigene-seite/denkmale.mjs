@@ -45,8 +45,19 @@ export function around(ring, room) {
   return far.map(({ u, off }, i) => { const { u: v, off: on } = far[(i + 1) % SIDES], det = u[0] * v[1] - u[1] * v[0]; return [(off * v[1] - on * u[1]) / det, (on * u[0] - off * v[0]) / det]; });
 }
 
-/** Puts the state's outlines and our words together. `warn` hears what someone has to look at. */
-export function read({ features }, texts, warn = () => {}) {
+/** Where our own models of small monuments stand, by number, measured in photos and from the air. */
+export function modelSpots() {
+  const json = (f) => JSON.parse(readFileSync(join(here, f), "utf8"));
+  return Object.fromEntries(Object.entries(json("rundum.json")).map(([nr, { model, stations }]) => [nr, (stations ?? [json(`../places/de/oelde/models/${model}.json`)]).map((s) => s.at)]));
+}
+/** The state knows only a spot for what is small, and sometimes that is only the farm of the same address. So each model takes the place of the spot nearest to it, and only what we haven't built stays where the state has it. */
+const spotsOf = (points, models) => {
+  const off = (p) => Math.min(...models.map((m) => Math.hypot(p[0] - m[0], p[1] - m[1])));
+  return [...models, ...points.sort((a, b) => off(b) - off(a)).slice(0, Math.max(0, points.length - models.length))];
+};
+
+/** Puts the state's outlines and our words together. `warn` hears what someone has to look at, and `models` says where ours stand. */
+export function read({ features }, texts, warn = () => {}, models = {}) {
   const once = new Map();
   // The service gives most of them twice.
   for (const f of features) if (f.properties.gkz === TOWN) once.set(numberOf(f.properties), f);
@@ -54,12 +65,10 @@ export function read({ features }, texts, warn = () => {}) {
   return [...once].flatMap(([nr, { properties: p, geometry: { type, coordinates } }]) => {
     const words = texts[nr];
     if (!words) { warn(`${nr} (${p.bezeichnung}) is new and has no words in denkmal-texte.json, so it stays off the map.`); return []; }
-    const { weg, at, since = dayOf(p.datum), ...own } = words;
+    const { weg, since = dayOf(p.datum), ...own } = words;
     if (weg) return [];
     const one = { id: nr, ...own, since }, drawn = (flats) => [{ ...one, rings: flats.map((flat) => stepsOf([...flat, flat[0]].map(degrees), center)) }];
-    // The state knows only a spot for what is small, and sometimes that is only the farm of the same address.
-    if (at) return drawn([around([meters(at)], SMALL)]);
-    if (type === "MultiPoint") return drawn(coordinates.map(([lon, lat]) => around([meters([lat, lon])], SMALL)));
+    if (type === "MultiPoint") { const points = coordinates.map(([lon, lat]) => meters([lat, lon])); return drawn((models[nr] ? spotsOf(points, models[nr].map(meters)) : points).map((p) => around([p], SMALL))); }
     if (type === "MultiLineString") return drawn(coordinates.map(thick));
     const flats = partsOf(coordinates.flat().map((ring) => ring.slice(0, -1).map(([lon, lat]) => meters([lat, lon]))));
     if (!nr.startsWith("B")) return drawn(flats);
@@ -80,7 +89,7 @@ function thick(line) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [, , file, day = new Date().toISOString().slice(0, 10)] = process.argv, { texts } = JSON.parse(readFileSync(join(here, "denkmal-texte.json"), "utf8"));
   const answer = file ? JSON.parse(readFileSync(file, "utf8")) : { features: (await Promise.all(LAYERS.map((layer) => getJson(asks(layer), { maxAge: 0 })))).flatMap((a) => a.features) };
-  const all = read(answer, texts, (text) => console.warn(text)), count = (what) => all.filter(what).length;
+  const all = read(answer, texts, (text) => console.warn(text), modelSpots()), count = (what) => all.filter(what).length;
   if (all.length < 140) throw new Error(`Only ${all.length} monuments. The service may have changed.`);
   const head = { source: "Land NRW, Denkmäler in Nordrhein-Westfalen", license: "dl-de/zero-2-0", url: "https://www.wfs.nrw.de/wfs/denkmal", read: day, all: "ALL" };
   writeFileSync(join(here, "denkmale.json"), JSON.stringify(head, null, 1).replace('"ALL"', `[\n${all.map((m) => JSON.stringify(m)).join(",\n")}\n]`) + "\n");

@@ -215,6 +215,8 @@ body:has(#toast:not(:empty)) #hint{opacity:0}
 .pair button{flex:1 1 0;padding:4px 8px;font-size:15px;line-height:1.2}
 .pair svg{width:20px;height:20px;margin-right:6px;vertical-align:-4.5px}
 .pair .slim{flex:none;width:44px;padding:0}
+.pair.wrap{flex-wrap:wrap}
+.pair.wrap button{flex-basis:40%}
 /* A list and the buttons beside it share one row wherever they fit, because the low sheet of a phone has no room for a second. iPhones zoom into a list with letters smaller than 16 px. */
 .picks{display:flex;flex-wrap:wrap;gap:4px}
 .picks select{flex:1 1 119px;min-width:0;min-height:44px;padding:0 21px 0 8px;font:inherit;font-weight:600;color:var(--ink);background:#f3e3cb url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232a1310' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9.500l6 6 6-6'/%3E%3C/svg%3E") right 4px center/17px no-repeat;border:0;border-radius:10px;-webkit-appearance:none;appearance:none;cursor:pointer}

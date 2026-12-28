@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { shapeOf, type Strip } from "./ribbon.ts";
-import { haze } from "./trail-shaders.ts";
+import { CHOSEN, haze, LIGHT, nearby } from "./trail-shaders.ts";
 
 /** How many seconds a curtain takes to rise, and by how many more the last one starts after the first. */
 const RISE = 1.6, LATER = 0.7;
@@ -8,13 +8,13 @@ const RISE = 1.6, LATER = 0.7;
 const SEE = [[THREE.GreaterDepth, 0.5], [THREE.LessEqualDepth, 1.05]] as const;
 
 const vertexShader = /* glsl */ `
-  attribute vec3 aPlace; // how many meters along the outline, 1 at its upper edge and -1 at the lower one, and how tall
+  attribute vec3 aPlace; // how many meters along the outline, 1 at its upper edge and -1 at the lower one, and how tall, below zero where it gives way up close
   attribute vec3 aColor; attribute float aRoute; uniform float uRisen, uChosen; varying vec3 vColor; varying vec2 vPlace; varying float vShow;
   ${haze}
   void main() {
     float top = aPlace.y * 0.5 + 0.5, t = clamp(uRisen * ${(1 + LATER / RISE).toFixed(3)} - fract(aRoute * 0.618) * ${(LATER / RISE).toFixed(3)}, 0.0, 1.0), one = uChosen < -0.5 ? 0.0 : abs(aRoute - uChosen) < 0.5 ? 1.0 : -1.0;
-    vec4 mv = viewMatrix * vec4(position + vec3(0.0, top * aPlace.z * t * t * (3.0 - 2.0 * t) * (1.0 + 0.25 * max(0.0, one)), 0.0), 1.0);
-    vColor = aColor; vPlace = vec2(aPlace.x, top); vShow = (one < -0.5 ? 0.5 : 1.0 + 0.4 * max(0.0, one)) * clear(length(mv.xyz));
+    vec4 mv = viewMatrix * vec4(position + vec3(0.0, top * abs(aPlace.z) * t * t * (3.0 - 2.0 * t) * (1.0 + 0.25 * max(0.0, one)), 0.0), 1.0);
+    vColor = aColor; vPlace = vec2(aPlace.x, top); vShow = (one < -0.5 ? 0.5 : 1.0 + 0.4 * max(0.0, one)) * clear(length(mv.xyz)) * (aPlace.z < 0.0 ? ${nearby(`length(mv.xyz) / (one > 0.5 ? ${CHOSEN.toFixed(1)} : 1.0)`, LIGHT)} : 1.0);
     gl_Position = projectionMatrix * mv;
   }`;
 const fragmentShader = /* glsl */ `

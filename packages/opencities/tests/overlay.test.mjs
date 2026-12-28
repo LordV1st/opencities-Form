@@ -143,3 +143,25 @@ test("light rises from the outline and a dot stands over what is small, until th
   sheet.dispose();
   assert.equal(scene.children.length, 0);
 });
+
+test("a tap on something small that an area holds, or on its light, counts for the area", () => {
+  const sheet = laid(), look = (from, at) => new THREE.Ray(new THREE.Vector3(...from), new THREE.Vector3(...at).sub(new THREE.Vector3(...from)).normalize());
+  sheet.show([{ ring: square(-200, -200, 400), color: "#f5a623", much: 0.4 }, { ring: square(0, 0, 8), color: "#0fb8b2", much: 0.6, line: "#00706e", glow: 20, holds: true }]);
+  // From the side, the ray meets the ground only far behind the cross.
+  assert.deepEqual(sheet.held(look([4, 2, 26], [4, 2, -4]), 0).all, [1, 0]);
+  assert.equal(sheet.held(look([40, 2, 26], [40, 2, -4]), 0), null);
+  // The light has given way to whoever is close, so nobody taps it there.
+  assert.equal(sheet.held(look([4, 15, 26], [4, 15, -4]), 0), null);
+  assert.deepEqual(sheet.held(look([4, 15, 296], [4, 15, -4]), 0).all, [1, 0]);
+});
+
+test("only marks that yield give way up close", () => {
+  const signs = (yields) => {
+    const scene = new THREE.Scene();
+    laid(scene).show([{ ring: square(0, 0, 8), color: "#0fb8b2", much: 0.6, line: "#00706e", glow: 20, yields }]);
+    const [, lines, light] = scene.children;
+    return [...[lines, light].map((g) => Math.sign(g.children[0].geometry.getAttribute("aPlace").getZ(0))), layers(scene)[0][2].material.uniforms.uYields.value];
+  };
+  assert.deepEqual(signs(true), [-1, -1, 1]);
+  assert.deepEqual(signs(false), [1, 1, 0]);
+});
