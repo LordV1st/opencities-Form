@@ -378,6 +378,7 @@ export function buildWater({ file, land, grid: own, decks, uniforms, defines, pa
       const lakes = water.lakes.filter((l) => l.size > 150), at = new Map<string, Lake[]>();
       for (const l of lakes) for (let i = Math.floor((l.box[0] - ROOM) / 200); i <= (l.box[2] + ROOM) / 200; i++) for (let j = Math.floor((l.box[1] - ROOM) / 200); j <= (l.box[3] + ROOM) / 200; j++) { const k = `${i},${j}`; at.set(k, [...(at.get(k) ?? []), l]); }
       for (let i = 0; i < trees.length; i += 3) {
+        if (!trees[i + 2]) continue;
         const x = trees[i] / 2, z = -trees[i + 1] / 2, high = tallOf(trees[i + 2]) / 10;
         for (const l of at.get(`${Math.floor(x / 200)},${Math.floor(z / 200)}`) ?? []) {
           if (x < l.box[0] - ROOM || z < l.box[1] - ROOM || x > l.box[2] + ROOM || z > l.box[3] + ROOM || beside(l.shore, x, z) > ROOM) continue;

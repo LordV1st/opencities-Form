@@ -5,12 +5,12 @@ import { groundOf } from "../engine/hills.ts";
 import { handmade, PARTS } from "../engine/relief.ts";
 import { FENCES } from "../engine/fences.ts";
 import { faceOf, SIGNS } from "../engine/street-signs.ts";
-import { SHAPES, shapeIn, tallOf, withShape } from "../engine/tree-shapes.mjs";
+import { LOOKS, SHAPES, shapeIn, tallOf, withShape } from "../engine/tree-shapes.mjs";
 import { boxOf, inside, METERS } from "./geo.mjs";
 
 /** Meters east and north of the middle of a place. */
 export const metersFrom = ([lat0, lon0]) => { const kx = METERS * Math.cos((lat0 * Math.PI) / 180); return ([lat, lon]) => [(lon - lon0) * kx, (lat - lat0) * METERS]; };
-const tenths = (p) => p.map((v) => Math.round(v * 10)), turned = (facing = 0) => ((Math.round(facing) % 360) + 360) % 360;
+const modulo = (n, by) => ((n % by) + by) % by, tenths = (p) => p.map((v) => Math.round(v * 10)), turned = (facing = 0) => modulo(Math.round(facing), 360);
 
 /** How each kind of thing is written in `street-things.json`, from its spot in tenths of a meter and its entry. */
 const ROWS = {
@@ -36,15 +36,23 @@ export function thingsWith(file, extras, center) {
   return fences.length ? { ...out, fences: fences.map(({ line, kind = "wires", tall = 1.2 }) => [Object.keys(FENCES).indexOf(kind), Math.round(tall * 10), ...line.flatMap((p) => tenths(to(p)))]) } : out;
 }
 
-/** The trees of `trees.bin` without those inside `clear.trees`, and with those of `trees`. One that stands there already, within `near` meters, only gets the shape. */
+/**
+ * The trees of `trees.bin` without those inside `clear.trees`, and with those of `trees`. One that stands there already, within `near` meters, only gets the shape.
+ * A tree looks the way it does because of its number in the list. So one that goes leaves a gap, and a new one takes the next free number that has the
+ * look of its spot. This way no tree anywhere in the city changes because of another one.
+ */
 export function treesWith(trees, extras, center) {
-  const to = metersFrom(center), holes = extras.flatMap((x) => x.clear?.trees ?? []).map((r) => r.map((p) => to(p))), out = [];
-  for (let i = 0; i < trees.length; i += 3) if (!holes.some((r) => inside([trees[i] / 2, trees[i + 1] / 2], r))) out.push(trees[i], trees[i + 1], trees[i + 2]);
+  const to = metersFrom(center), holes = extras.flatMap((x) => x.clear?.trees ?? []).map((r) => r.map((p) => to(p))), out = [...trees], first = trees.length / 3;
+  for (let i = 0; i < out.length; i += 3) if (holes.some((r) => inside([out[i] / 2, out[i + 1] / 2], r))) out.fill(0, i, i + 3);
   for (const { at, tall, shape = "usual", near = 1 } of extras.flatMap((x) => x.trees ?? [])) {
     const [e, n] = to(at).map((v) => Math.round(v * 2)), kind = SHAPES.indexOf(shape);
     let i = 0;
-    while (i < out.length && Math.hypot(out[i] - e, out[i + 1] - n) > near * 2) i += 3;
-    if (i >= out.length) out.push(e, n, withShape(Math.round(tall * 10), kind)); else if (shapeIn(out[i + 2]) !== kind) out[i + 2] = withShape(tallOf(out[i + 2]), kind);
+    while (i < out.length && (!out[i + 2] || Math.hypot(out[i] - e, out[i + 1] - n) > near * 2)) i += 3;
+    if (i < out.length) { if (shapeIn(out[i + 2]) !== kind) out[i + 2] = withShape(tallOf(out[i + 2]), kind); continue; }
+    let k = first + modulo(modulo(e * 31 + n, LOOKS) - first, LOOKS);
+    while (out[k * 3 + 2]) k += LOOKS;
+    while (out.length < k * 3) out.push(0);
+    out.splice(k * 3, 3, e, n, withShape(Math.round(tall * 10), kind));
   }
   return Int16Array.from(out);
 }
