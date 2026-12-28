@@ -169,5 +169,6 @@ export async function nrwTrees(box, say) {
     const [east, north] = tile.split("_").map((v) => v * SIDE);
     for (let i = 0; i < tops.length; i += KEPT) { const t = tops.subarray(i, i + KEPT); if (isTree(t)) all.push([east + t[0] / 10, north + t[1] / 10, t[2] / 10]); }
   }
-  return withoutMasts(withoutTwins(all)).map(([x, y, tall]) => { const [lon, lat] = fromGrid(x, y); return { lat, lon, tall }; });
+  const trees = withoutMasts(withoutTwins(all)).map(([x, y, tall]) => { const [lon, lat] = fromGrid(x, y); return { lat, lon, tall }; });
+  return box.on ? trees.filter((t) => box.on([t.lat, t.lon])) : trees;
 }

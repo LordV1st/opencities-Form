@@ -29,10 +29,11 @@ export const NRW_PHOTO = {
 /** Square meters. A flat roof this wide shows the photo itself, with its skylights and vents. On a smaller one the photo is only a blur. */
 const WIDE = 120;
 const MODEL = "https://www.opengeodata.nrw.de/produkte/geobasis/3dg/lod2_gml/lod2_gml";
-/** The squares of the state's 3D model that touch a box of [south, west, north, east]: the southwest corner of each, in kilometers east and north. */
-export function tilesFor([s, w, n, e]) {
+/** The squares of the state's 3D model that touch a box of [south, west, north, east]: the southwest corner of each, in kilometers east and north. Where the box has an `on`, only the squares in which it says yes to a spot of [latitude, longitude]. */
+export function tilesFor(box) {
+  const [s, w, n, e] = box, { on } = box, touched = ([x, y]) => !on || Array.from({ length: 121 }, (_, k) => fromGrid((x + (k % 11) / 10) * 1000, (y + Math.floor(k / 11) / 10) * 1000)).some(([lon, lat]) => on([lat, lon]));
   const [x0, y0, x1, y1] = boxOf([[w, s], [e, s], [e, n], [w, n]].map(toGrid)).map((v) => Math.floor(v / 1000)), out = [];
-  for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) out.push([x, y]);
+  for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) if (touched([x, y])) out.push([x, y]);
   return out;
 }
 
@@ -41,7 +42,7 @@ export async function nrwHouses(box, say = () => {}) {
   const [s, w, n, e] = box, tiles = tilesFor(box), out = [];
   say(`Reading buildings and their roofs from North Rhine-Westphalia's 3D model, ${tiles.length} squares of a kilometer...`);
   await inTurn(tiles, async ([x, y]) => {
-    const text = (await getBytes(`${MODEL}/LoD2_32_${x}_${y}_1_NW.gml`, { timeout: 300_000 })).toString("utf8"), houses = readHouses(text, { skip: /_?51002/ }).filter(({ ring }) => { const b = boxOf(ring); return b[0] <= e && b[2] >= w && b[1] <= n && b[3] >= s; });
+    const text = (await getBytes(`${MODEL}/LoD2_32_${x}_${y}_1_NW.gml`, { timeout: 300_000 })).toString("utf8"), houses = readHouses(text, { skip: /_?51002/ }).filter(({ ring }) => { const b = boxOf(ring); return b[0] <= e && b[2] >= w && b[1] <= n && b[3] >= s && (!box.on || ring.some(([lon, lat]) => box.on([lat, lon]))); });
     if (!houses.length) return;
     const SIZE = 1024, square = boxOf([[0, 0], [1, 0], [1, 1], [0, 1]].map(([a, b]) => fromGrid((x + a) * 1000, (y + b) * 1000)));
     const photo = await sharp(await getBytes(NRW_PHOTO.at(square, SIZE), { timeout: 120_000 })).removeAlpha().raw().toBuffer();

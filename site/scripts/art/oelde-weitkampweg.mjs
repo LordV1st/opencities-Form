@@ -8,7 +8,7 @@ import { groundFrom } from "../../../packages/opencities/src/builder/bridges.mjs
 import { lightShape, packNear, repeated, sheetOf, soup } from "../../../packages/opencities/src/builder/detail.mjs";
 import { surfaceOf } from "../../../packages/opencities/src/builder/glb.mjs";
 import { putModel } from "../../../packages/opencities/src/builder/landmark.mjs";
-import { hillsIn } from "../../../packages/opencities/src/builder/relief.mjs";
+import { groundIn } from "../../../packages/opencities/src/builder/apart.mjs";
 import { checkModel, outlinesOf } from "../../../packages/opencities/src/check.mjs";
 import { groundOf } from "../../../packages/opencities/src/engine/hills.ts";
 import { shape } from "./tools.mjs";
@@ -16,7 +16,7 @@ import { shape } from "./tools.mjs";
 const { PI, abs, ceil, cos, floor, hypot, max, min, round, sin } = Math;
 const folder = new URL("../../../places/de/oelde/", import.meta.url).pathname, read = (f) => JSON.parse(readFileSync(`${folder}${f}`, "utf8"));
 const CENTER = read("place.json").center, KY = 111320, KX = KY * cos((CENTER[0] * PI) / 180);
-const hills = hillsIn(folder), viewed = groundOf(hills), smooth = groundFrom(hills);
+const hills = groundIn(folder).drawn, viewed = groundOf(hills), smooth = groundFrom(hills);
 /** The ground as the viewer draws it, in meters above the map's zero. Points are [east, north] in meters from the map's center. */
 const ground = (x, y) => viewed(x, -y);
 const spotted = ([x, y]) => [CENTER[0] + y / KY, CENTER[1] + x / KX].map((v) => round(v * 1e6) / 1e6);

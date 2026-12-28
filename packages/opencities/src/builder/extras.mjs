@@ -1,0 +1,85 @@
+// Small things that someone adds to a spot by hand, in extras/<name>.json: signs, benches, fences, trees, a mound of earth.
+// Each file holds everything about one spot, in latitude and longitude, and no command writes over it. `apart.mjs` puts them on the map
+// when the site is built, so nothing that a command made has to be changed for them. See "Add a sign, a bench or a fence" in AGENTS.md.
+import { groundOf } from "../engine/hills.ts";
+import { handmade, PARTS } from "../engine/relief.ts";
+import { FENCES } from "../engine/fences.ts";
+import { LOOKS, SHAPES, shapeIn, tallOf, withShape } from "../engine/tree-shapes.mjs";
+import { away, boxOf, inside, metersFrom } from "./geo.mjs";
+
+const modulo = (n, by) => ((n % by) + by) % by, tenths = (p) => p.map((v) => Math.round(v * 10)), turned = (facing = 0) => modulo(Math.round(facing), 360);
+
+/** How each kind of thing is written in `street-things.json`, from its spot in tenths of a meter and its entry. */
+const ROWS = {
+  lamps: (at, { facing, tall = 4 }) => [...at, turned(facing), tall],
+  benches: (at, { facing, back = true }) => [...at, turned(facing), back ? 1 : 0],
+  tables: (at, { facing }) => [...at, turned(facing)],
+  bins: (at) => at,
+  letters: (at, { facing }) => [...at, turned(facing)],
+  bollards: (at, { striped }) => [...at, striped ? 1 : 0],
+  boards: (at, { facing, name = "" }) => [...at, turned(facing), name],
+  signs: (at, { facing, plates }) => [...at, turned(facing), ...plates],
+};
+export const THINGS = Object.keys(ROWS);
+/** The lists that `street-things.json` has besides, and an empty file for a place without one. */
+const OTHERS = ["usual", "guides", "signals"];
+export const NOTHING = Object.fromEntries([...THINGS, ...OTHERS].map((k) => [k, []]));
+/** The file `street-things.json` with the things of all extras. Its own things stay, except inside the outlines of `clear.things`. */
+export function thingsWith(file, extras, center) {
+  const to = metersFrom(center), out = { ...file }, holes = extras.flatMap((x) => x.clear?.things ?? []).map((r) => r.map((p) => to(p).map((v) => v * 10)));
+  if (holes.length) for (const k of [...THINGS, "usual", "guides"]) out[k] = file[k].filter((t) => !holes.some((r) => inside(t, r)));
+  for (const k of THINGS) { const mine = extras.flatMap((x) => x[k] ?? []); if (mine.length) out[k] = [...out[k], ...mine.map((t) => ROWS[k](tenths(to(t.at)), t))]; }
+  const fences = extras.flatMap((x) => x.fences ?? []);
+  return fences.length ? { ...out, fences: fences.map(({ line, kind = "wires", tall = 1.2 }) => [Object.keys(FENCES).indexOf(kind), Math.round(tall * 10), ...line.flatMap((p) => tenths(to(p)))]) } : out;
+}
+
+/**
+ * The trees of `trees.bin` without those inside `clear.trees`, and with those of `trees`. One that stands there already, within `near` meters, only gets the shape.
+ * A tree looks the way it does because of its number in the list. So one that goes leaves a gap, and a new one takes the next free number that has the
+ * look of its spot. This way no tree anywhere in the city changes because of another one.
+ */
+export function treesWith(trees, extras, center) {
+  const to = metersFrom(center), holes = extras.flatMap((x) => x.clear?.trees ?? []).map((r) => r.map((p) => to(p))), out = [...trees], first = trees.length / 3;
+  for (let i = 0; i < out.length; i += 3) if (holes.some((r) => inside([out[i] / 2, out[i + 1] / 2], r))) out.fill(0, i, i + 3);
+  for (const { at, tall, shape = "usual", near = 1 } of extras.flatMap((x) => x.trees ?? [])) {
+    const [e, n] = to(at).map((v) => Math.round(v * 2)), kind = SHAPES.indexOf(shape);
+    let i = 0;
+    while (i < out.length && (!out[i + 2] || Math.hypot(out[i] - e, out[i + 1] - n) > near * 2)) i += 3;
+    if (i < out.length) { if (shapeIn(out[i + 2]) !== kind) out[i + 2] = withShape(tallOf(out[i + 2]), kind); continue; }
+    let k = first + modulo(modulo(e * 31 + n, LOOKS) - first, LOOKS);
+    while (out[k * 3 + 2]) k += LOOKS;
+    while (out.length < k * 3) out.push(0);
+    out.splice(k * 3, 3, e, n, withShape(Math.round(tall * 10), kind));
+  }
+  return Int16Array.from(out);
+}
+
+/**
+ * The ground of `scene.json` with what the extras raise, lower or level. `drawn` is the same ground with its finer heights, from `hillsIn`.
+ * Only the squares that change get heights of their own, one every 2 meters, which the viewer already knows from embankments.
+ */
+export function groundWith(hills, extras, center, drawn = hills) {
+  const patches = extras.flatMap((x) => x.ground ?? []);
+  if (!patches.length) return hills;
+  const { half, across, fine } = hills, step = (2 * half) / (across - 1) / PARTS, to = metersFrom(center), own = handmade(hills), touched = new Set();
+  if (fine && fine.across !== PARTS) throw new Error(`Extras can't change the ground here, because its fine squares have ${fine.across} heights along a side and not ${PARTS}.`);
+  let up = groundOf(drawn);
+  for (const { outline, by = 0, level, over = 2 } of patches) {
+    const ring = outline.map(to), was = up, middle = level ? ring.reduce((s, [x, y]) => s + was(x, -y), 0) / ring.length : 0, [x0, y0, x1, y1] = boxOf(ring);
+    up = (x, z) => { const h = was(x, z), off = Math.min(1, away([x, -z], ring) / over), much = 1 - off * off * (3 - 2 * off); return off < 1 ? h + ((level ? middle - h : 0) + by) * much : h; };
+    // A square takes its east and south side from its neighbors, so the ones to the west and north of a change get their own heights too.
+    const [p0, p1] = [x0 - over, x1 + over].map((x) => (x + half) / step), [q0, q1] = [-y1 - over, -y0 + over].map((z) => (z + half) / step);
+    for (let j = Math.floor(q0 / PARTS) - 1; j <= Math.floor(q1 / PARTS); j++) for (let i = Math.floor(p0 / PARTS) - 1; i <= Math.floor(p1 / PARTS); i++) if (i >= 0 && j >= 0 && i < across - 1 && j < across - 1) touched.add(j * across + i);
+  }
+  // The corners of the large squares stay in the list for the whole map. They only move by as much as the extras say, because relief.json counts from them.
+  const seen = groundOf(drawn), corners = [];
+  hills.steps.reduce((sum, v, k) => (corners[k] = sum + v), 0);
+  for (const k of touched) {
+    const [x, z] = [k % across, Math.floor(k / across)].map((v) => v * PARTS * step - half);
+    corners[k] += Math.round((up(x, z) - seen(x, z)) * 10);
+    own.set(k, Float32Array.from({ length: PARTS * PARTS }, (_, n) => (n ? up(x + (n % PARTS) * step, z + Math.floor(n / PARTS) * step) : corners[k] / 10)));
+  }
+  const squares = [], heights = [], changes = (list) => list.map((v, i) => v - (list[i - 1] ?? 0));
+  for (const [k, list] of [...own].sort((a, b) => a[0] - b[0])) { squares.push(k); heights.push(...Array.from(list, (h) => Math.round(h * 10))); }
+  return { ...hills, steps: changes(corners), fine: { across: PARTS, squares: changes(squares), steps: changes(heights) } };
+}

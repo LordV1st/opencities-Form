@@ -10,14 +10,14 @@ const { orte } = JSON.parse(readFileSync(new URL("./orte.json", import.meta.url)
 
 test("a route has its sign in its name, and says how much of it is on the map", () => {
   assert.equal(nameOf(of("x22")), "X22 Münster–Lippstadt");
-  assert.equal(plain(lengthOf(of("werse"))), "23 km auf dieser Karte");
+  assert.equal(plain(lengthOf(of("werse"))), "24 km auf dieser Karte");
   assert.equal(plain(lengthOf(of("pflaumen"))), "10,4 km lang", "a round walk is on the map as a whole");
 });
 
 test("the card names the other routes on the same way, and the next junctions", () => {
   const says = (t) => card(t, routes).rows.map(([label, value]) => plain(`${label}: ${value}`));
-  assert.deepEqual(says(of("werse", ["schloesser"])), ["Art: Radroute", "Länge: 23 km auf dieser Karte", "Hier auch: 100 Schlösser Route"]);
-  assert.deepEqual(says(of("x22")), ["Art: Fernwanderweg", "Länge: 27 km auf dieser Karte"]);
+  assert.deepEqual(says(of("werse", ["schloesser"])), ["Art: Radroute", "Länge: 24 km auf dieser Karte", "Hier auch: 100 Schlösser Route"]);
+  assert.deepEqual(says(of("x22")), ["Art: Fernwanderweg", "Länge: 31 km auf dieser Karte"]);
   const sign = nodes.find((n) => n.ref === "73");
   assert.equal(card(sign, routes).name, "Knotenpunkt 73"); assert.deepEqual(says(sign).slice(0, 2), ["Nummer 34: 0,3 km", "Nummer 7: 2,2 km"]);
   assert.ok(says(nodes.find((n) => n.ref === "34")).includes("Nummer 5 in Rheda-Wiedenbrück: 6,2 km"));

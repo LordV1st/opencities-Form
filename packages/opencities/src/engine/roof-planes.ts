@@ -7,6 +7,7 @@ import type { Part } from "./parts.ts";
 
 /** A flat piece of a roof: how high it is over a spot, as `up + east * x + north * y`, in meters. */
 export type Plane = { up: number; east: number; north: number };
+/** One side of a roof on the map, with the outline of the section it belongs to. */
 type Face = Plane & { ring: THREE.Vector2[]; box: THREE.Box2; /** The side of the ring that this piece covers, if not all of it. */ side?: THREE.Vector2[] };
 const CELL = 40, SLOPES = { point: 1, gable: 3, slope: 4 };
 
@@ -47,11 +48,12 @@ function facesOf([top2, base2, roof, rise2, turn, look, , , , , ...flat]: Part, 
   return [];
 }
 
-/** The roof over any spot, in meters east and north of the middle of the map: the highest piece there, as the viewer draws it. Null where there is none. */
+/** The roof over any spot, in meters east and north of the middle of the map: the highest piece there, as the viewer draws it. Null where there is none. `faces` has every piece, and a spot gives one of these. */
 export function roofsOf(data: Pick<SceneData, "buildings" | "parts">, ground: Ground) {
-  const grid = new Map<string, Face[]>(), parts = data.parts ?? [], outlines = new Map<number, THREE.Vector2[]>(), feet = new Map<number, ReturnType<typeof footing>>();
+  const grid = new Map<string, Face[]>(), faces: Face[] = [], parts = data.parts ?? [], outlines = new Map<number, THREE.Vector2[]>(), feet = new Map<number, ReturnType<typeof footing>>();
   const put = (plane: Plane & { side?: THREE.Vector2[] }, ring: THREE.Vector2[]) => {
     const box = new THREE.Box2().setFromPoints(ring), face = { ...plane, ring, box };
+    faces.push(face);
     for (let i = Math.floor(box.min.x / CELL); i <= Math.floor(box.max.x / CELL); i++) for (let j = Math.floor(box.min.y / CELL); j <= Math.floor(box.max.y / CELL); j++) { const key = `${i},${j}`, at = grid.get(key); if (at) at.push(face); else grid.set(key, [face]); }
   };
   // Sections share the footing of their building, as in `partGeometry`.
@@ -61,13 +63,14 @@ export function roofsOf(data: Pick<SceneData, "buildings" | "parts">, ground: Gr
   for (const p of parts) { const { foot, rise } = feet.get(p[8])!, ring = pairs(p.slice(10) as number[]); for (const face of facesOf(p, foot, rise)) put(face, ring); }
   for (const [, height, ...flat] of data.buildings) { const ring = pairs(flat), { foot, rise } = footing(ground, ring), h = height / 2 + rise; put(level(foot + (h > 7 ? h - 1 : h)), ring); }
   const at = new THREE.Vector2();
-  return (x: number, y: number): Plane | null => {
+  const over = (x: number, y: number): Face | null => {
     let best: Face | null = null, high = -Infinity;
     for (const f of grid.get(`${Math.floor(x / CELL)},${Math.floor(y / CELL)}`) ?? []) {
       const up = f.up + f.east * x + f.north * y;
       if (up <= high || !f.box.containsPoint(at.set(x, y)) || !inside(x, y, f.ring) || (f.side && !inside(x, y, f.side))) continue;
       best = f; high = up;
     }
-    return best && { up: best.up, east: best.east, north: best.north };
+    return best;
   };
+  return Object.assign(over, { faces });
 }

@@ -251,6 +251,7 @@ function sow(ground: Ground, lakes: { lake: Lake; from: number; to: number }[], 
 /** Streams, ponds and lakes with real beds. They need ground that isn't flat. `paint` is the material of the ground, which the banks wear too. */
 export function buildWater({ file, land, grid: own, decks, uniforms, defines, paint, small, time }: { file: WaterFile; land: Ground; grid: Grid; decks: Deck[]; uniforms: Uniforms; defines: Record<string, number>; /** The material of the hills, once there is one. */ paint: () => THREE.ShaderMaterial; small: boolean; time: { value: number } }) {
   const water = readWater(file, land), ground = dug(land, water), group = new THREE.Group(), phone = small ? 1 : 0;
+  group.matrixAutoUpdate = false;
   // Where the map already has a raised road, that is the bridge.
   const raised = decks.filter(([w]) => w >= 2).flatMap(([, ...l]) => { const p: number[][] = []; for (let i = 0; i + 5 < l.length; i += 3) p.push([l[i] / 2, -l[i + 1] / 2, l[i + 3] / 2, -l[i + 4] / 2]); return p; });
   water.bridges = water.bridges.filter((b) => !raised.some(([x0, z0, x1, z1]) => beside([[x0, z0], [x1, z1]], b.x, b.z) < 4));
@@ -377,6 +378,7 @@ export function buildWater({ file, land, grid: own, decks, uniforms, defines, pa
       const lakes = water.lakes.filter((l) => l.size > 150), at = new Map<string, Lake[]>();
       for (const l of lakes) for (let i = Math.floor((l.box[0] - ROOM) / 200); i <= (l.box[2] + ROOM) / 200; i++) for (let j = Math.floor((l.box[1] - ROOM) / 200); j <= (l.box[3] + ROOM) / 200; j++) { const k = `${i},${j}`; at.set(k, [...(at.get(k) ?? []), l]); }
       for (let i = 0; i < trees.length; i += 3) {
+        if (!trees[i + 2]) continue;
         const x = trees[i] / 2, z = -trees[i + 1] / 2, high = tallOf(trees[i + 2]) / 10;
         for (const l of at.get(`${Math.floor(x / 200)},${Math.floor(z / 200)}`) ?? []) {
           if (x < l.box[0] - ROOM || z < l.box[1] - ROOM || x > l.box[2] + ROOM || z > l.box[3] + ROOM || beside(l.shore, x, z) > ROOM) continue;

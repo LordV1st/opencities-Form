@@ -1,0 +1,16 @@
+{
+  "id": "sportpark-lette-tennis",
+  "name": "Tennisplätze im Letter Sportpark",
+  "by": "LordV1st",
+  "at": [
+    51.881535,
+    8.157261
+  ],
+  "source": "https://www.bezreg-koeln.nrw.de/geobasis-nrw/produkte-und-dienste/luftbild-und-satellitenbildinformationen/aktuelle-luftbild-und-0",
+  "license": "ODbL-1.0",
+  "near": true,
+  "open": true,
+  "notes": "Everything is placed by the state's aerial photo of March 2026 (Geobasis NRW), and the club's own photos on https://www.vfb-lette.de/ show how it looks. No measured plan was found. The fence is 3 m tall, measured in the club's photo. The boards for the score and the gate are partly estimates.",
+  "corners": [20,4,262,16,0,-19,0,18,0,-16,0,19,16,-18,-18,0,18,0,-15,-18,18,0,18,0,-66,-17,-518,15,0,-19,0,18,0,-15,0,19,16,-18,-18,0,18,0],
+  "faces": [["#b8432f","plain",0,1,2,0,2,3,1,4,5,1,5,2,4,6,7,4,7,5,6,0,3,6,3,7,2,7,3,1,0,6,7,2,5,6,4,1,8,9,10,8,10,11,9,12,13,9,13,10,12,8,11,12,11,13,11,10,13,8,12,9]]
+}

@@ -28,6 +28,7 @@ export function thingsOf(ground: Ground, roads: Roads) {
       onRoad.clear();
       if (!list) return;
       for (let i = 0; i < list.length; i += 3) {
+        if (!list[i + 2]) continue;
         const east = list[i], north = list[i + 1], height = tallOf(list[i + 2]) / 10, shape = shapeIn(list[i + 2]);
         // Match the tree vertex shader's fract after multiplying the stored float.
         const grain = streamed ? Math.fround(treeVariation(east, north) * Math.fround(17.3)) : ((i * 0.137) % 1) * 17.3;

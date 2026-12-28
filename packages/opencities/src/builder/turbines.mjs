@@ -3,6 +3,7 @@
 // Names in the register can be those of private people, so none is read. Only Germany so far.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { drawnIn } from "./drawn.mjs";
 import { METERS } from "./geo.mjs";
 import { ask, dayOf } from "./register.mjs";
 
@@ -43,7 +44,7 @@ export async function addTurbines(folder, say) {
   const between = (name, v, by) => `Koordinate: ${name} (WGS84)~gt~${(v - by).toFixed(4)}~and~Koordinate: ${name} (WGS84)~lt~${(v + by).toFixed(4)}`;
   const units = await ask([WIND, between("Breitengrad", lat, high), between("Längengrad", lon, long)].join("~and~"));
   for (const id of Object.keys(moved)) if (!units.some((u) => u.MaStRNummer === id)) units.push(...await ask(`MaStR-Nr. der Einheit~eq~'${id}'`));
-  const turbines = turbinesOf(units, moved, place.center, edge), built = turbines.filter((t) => t.since).length;
+  const drawn = drawnIn(folder, place), turbines = turbinesOf(units, moved, place.center, edge).filter((t) => !drawn || drawn.at(t.at)), built = turbines.filter((t) => t.since).length;
   const row = (o) => `    ${JSON.stringify(o)}`;
   writeFileSync(out, `{\n  "source": ${JSON.stringify(TURBINE_SOURCE.name)},\n  "license": ${JSON.stringify(TURBINE_SOURCE.license)},\n  "read": "${new Date().toISOString().slice(0, 10)}",\n  "moved": {\n${Object.entries(moved).map(([id, m]) => `    "${id}": ${JSON.stringify(m)}`).join(",\n")}\n  },\n  "turbines": [\n${turbines.map(row).join(",\n")}\n  ]\n}\n`);
   if (!place.sources.some((s) => s.name === TURBINE_SOURCE.name)) { place.sources.push(TURBINE_SOURCE); writeFileSync(file, JSON.stringify(place, null, 2) + "\n"); }

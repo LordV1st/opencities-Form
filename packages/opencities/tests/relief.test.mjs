@@ -80,14 +80,25 @@ test("the ground starts loose, gets its squares after the first view, and stays 
   assert.ok(made.cuts.every((c, k) => !c || k % n < 64) && made.cuts.some(Boolean));
   assert.equal(made.up[80], Math.fround(20.8), "outside, the ground keeps its height");
   const ground = buildHills({ ...own, relief: made }, [], {}), at = { x: -600, z: 0 }, corners = () => ground.mesh.children.reduce((sum, c) => sum + c.geometry.attributes.position.count, 0), first = corners(), pieces = ground.mesh.children.length;
-  assert.equal(pieces, 4 + 4 + 2, "four patches with the dam, four beside them with nothing to add, and two larger pieces in the east");
+  assert.equal(pieces, 1 + 4 + 2, "four patches with the dam in one piece, four beside them with nothing to add, and two larger pieces in the east");
+  // How much land the triangles that are drawn cover, seen from above.
+  const covered = () => ground.mesh.children.reduce((sum, { geometry: g, material }) => {
+    const p = g.attributes.position.array, index = g.index.array;
+    for (const { start, count } of Array.isArray(material) ? g.groups : [{ start: 0, count: index.length }]) for (let i = start; i < start + count; i += 3) { const [a, b, c] = [index[i] * 3, index[i + 1] * 3, index[i + 2] * 3]; sum += ((p[b + 2] - p[a + 2]) * (p[c] - p[a]) - (p[b] - p[a]) * (p[c + 2] - p[a + 2])) / 2; }
+    return sum;
+  }, 0), whole = 2048 ** 2, piece = ground.mesh.children.find((c) => Array.isArray(c.material));
+  assert.ok(Math.abs(covered() - whole) < 1);
   assert.ok(ground.growing());
   for (let i = 0; i < 50 && ground.growing(); i++) ground.follow(at, at, 1500);
   assert.ok(!ground.growing() && ground.status().fine > 0 && corners() > first * 2);
-  assert.equal(ground.mesh.children.length, pieces);
+  assert.equal(ground.mesh.children.length, pieces + ground.status().fine);
+  assert.ok(Math.abs(covered() - whole) < 1, "a patch with every height takes the place of the one in the piece");
   ground.follow(at, at, 9000);
   assert.equal(ground.status().fine, 0);
-  assert.equal(ground.mesh.children.filter((c) => c.geometry.attributes.position.count >= 33 * 33).length, 4);
+  assert.equal(ground.mesh.children.length, pieces);
+  assert.ok(Math.abs(covered() - whole) < 1);
+  assert.deepEqual(piece.geometry.groups, [{ start: 0, count: piece.geometry.index.count, materialIndex: 0 }], "all of it is drawn in one go again");
+  assert.ok(piece.geometry.attributes.position.count >= 4 * 33 * 33);
   ground.dispose();
 });
 

@@ -13,8 +13,10 @@ type Level = SharpLevel & {
   /** How many tiles the texture is wide. */
   wide: number; texture: THREE.DataTexture; box: THREE.Vector4;
   /** What each place in the texture holds, or is waiting for. */
-  slots: (string | null)[]; ready: Set<string>; /** The ones of them that are still without their streets. */ bare: Set<string>; here: { x: number; z: number } | null; files: Set<string>;
+  slots: (string | null)[]; ready: Set<string>; /** The ones of them that are still without their streets. */ bare: Set<string>; here: { x: number; z: number } | null;
 };
+/** Where tiles come from: a folder, and which files it has for each level. `plain` is a picture that nothing is painted on, such as an old photo. */
+type Source = { folder: string; files: Set<string>[]; plain: boolean };
 
 /** Levels are drawn only while someone is close enough to see them, in meters from the camera for each meter of a pixel. */
 const USEFUL = 4200;
@@ -36,7 +38,9 @@ const wrap = (n: number, m: number) => ((n % m) + m) % m;
  * Each level is one texture that wraps around: a tile that comes into reach takes the place of the one that left on the other side, so nothing else is loaded or moved.
  */
 export function sharpGround(base: string, { made, levels: plan }: SharpGround, small: boolean, paved = false, parked = false, cleared = false) {
-  const folder = `${base}/ground/${made}`, stop = new AbortController();
+  const stop = new AbortController(), own: Source = { folder: `${base}/ground/${made}`, files: plan.map(() => new Set()), plain: false };
+  /** The folder that the ground shows right now. All of them are cut the same way, so they share the textures. */
+  let source = own;
   const levels = plan.map((l, k): Level => {
     // A phone keeps 2048 pixels of each level, and a computer twice as many of the finer ones.
     const wide = small || k === plan.length - 1 ? 4 : 8, size = wide * SHARP_TILE, texture = new THREE.DataTexture(null, size, size);
@@ -44,7 +48,7 @@ export function sharpGround(base: string, { made, levels: plan }: SharpGround, s
     // Only room for it. The tiles bring the pixels.
     texture.source.dataReady = false;
     texture.needsUpdate = true;
-    return { ...l, wide, texture, box: new THREE.Vector4(1e9, 1e9, -1e9, -1e9), slots: Array(wide * wide).fill(null), ready: new Set(), bare: new Set(), here: null, files: new Set() };
+    return { ...l, wide, texture, box: new THREE.Vector4(1e9, 1e9, -1e9, -1e9), slots: Array(wide * wide).fill(null), ready: new Set(), bare: new Set(), here: null };
   });
   // Up close, the same streets are drawn once more from scans of real ground.
   const floors = floorsOf(small);
@@ -58,14 +62,23 @@ export function sharpGround(base: string, { made, levels: plan }: SharpGround, s
   const files = new Map<string, Promise<Blob[]>>(), /** Files that didn't come, how often, and when to ask again. */ late = new Map<string, { times: number; at: number }>();
   let asking: ReturnType<typeof setTimeout> | undefined, streetsDue: ReturnType<typeof setTimeout> | undefined;
 
-  const file = (name: string) => {
-    let got = files.get(name);
-    if (got) files.delete(name);
+  /** Which files a folder has. */
+  const listed = async (from: Source) => {
+    const r = await fetch(`${from.folder}/index.json`, { signal: stop.signal });
+    if (!r.ok) throw new Error(`Ground: ${r.status}`);
+    const { files: names, plants } = (await r.json()) as { files: string[]; plants?: boolean };
+    for (const n of names) from.files[Number(n.split("_")[0])]?.add(n);
+    return plants;
+  };
+  const file = (name: string, { folder } = source) => {
+    const url = `${folder}/${name}.bin`;
+    let got = files.get(url);
+    if (got) files.delete(url);
     else {
-      got = fetch(`${folder}/${name}.bin`, { signal: stop.signal }).then(async (r) => { if (!r.ok) throw new Error(`Ground: ${r.status}`); return unpackTiles(await r.arrayBuffer()); });
-      got.catch(() => { files.delete(name); });
+      got = fetch(url, { signal: stop.signal }).then(async (r) => { if (!r.ok) throw new Error(`Ground: ${r.status}`); return unpackTiles(await r.arrayBuffer()); });
+      got.catch(() => { files.delete(url); });
     }
-    files.set(name, got);
+    files.set(url, got);
     for (const old of files.keys()) { if (files.size <= KEPT) break; files.delete(old); }
     return got;
   };
@@ -74,6 +87,13 @@ export function sharpGround(base: string, { made, levels: plan }: SharpGround, s
     l.texture.mipmapsAutoUpdate = sharpen;
     renderer!.copyTextureToTexture(from, l.texture, new THREE.Box2(new THREE.Vector2(0, 0), new THREE.Vector2(SHARP_TILE, SHARP_TILE)), new THREE.Vector2((slot % l.wide) * SHARP_TILE, Math.floor(slot / l.wide) * SHARP_TILE));
   };
+  /** Empties places of a level's texture. The empty tile is kept on the graphics chip, so this sends it nothing. */
+  const wipe = (l: Level, slots: number[]) => {
+    if (!blank) { blank = new THREE.DataTexture(new Uint8Array(SHARP_TILE * SHARP_TILE * 4), SHARP_TILE, SHARP_TILE); blank.needsUpdate = true; renderer!.initTexture(blank); }
+    slots.forEach((slot, i) => put(l, slot, blank!, i === slots.length - 1));
+  };
+  /** Forgets what the levels hold, so that all tiles come again. */
+  const empty = () => { area = ""; for (const l of levels) { l.slots.fill(null); l.ready.clear(); l.bare.clear(); l.here = null; l.box.set(1e9, 1e9, -1e9, -1e9); } };
   const slotOf = (l: Level, x: number, z: number) => wrap(z, l.wide) * l.wide + wrap(x, l.wide);
 
   /** Moves a level's window over the spot, and empties the places of the tiles that left. */
@@ -90,9 +110,7 @@ export function sharpGround(base: string, { made, levels: plan }: SharpGround, s
       if (l.slots[slot] && l.ready.delete(l.slots[slot]!)) stale.push(slot);
       l.slots[slot] = key;
     }
-    // Kept on the graphics chip, so emptying a place sends it nothing.
-    if (!blank) { blank = new THREE.DataTexture(new Uint8Array(SHARP_TILE * SHARP_TILE * 4), SHARP_TILE, SHARP_TILE); blank.needsUpdate = true; renderer!.initTexture(blank); }
-    stale.forEach((slot, i) => put(l, slot, blank!, i === stale.length - 1));
+    wipe(l, stale);
   };
 
   /** The coarsest level always helps. */
@@ -105,7 +123,7 @@ export function sharpGround(base: string, { made, levels: plan }: SharpGround, s
       if (!l.here || !useful(l, last!)) return;
       for (let z = l.here.z; z < l.here.z + l.wide; z++) for (let x = l.here.x; x < l.here.x + l.wide; x++) {
         const key = `${x}_${z}`, name = `${k}_${Math.floor(x / l.across)}_${Math.floor(z / l.across)}`;
-        if ((l.ready.has(key) && !l.bare.has(key)) || !l.files.has(name) || (late.get(name)?.at ?? 0) > now) continue;
+        if ((l.ready.has(key) && !l.bare.has(key)) || !source.files[k].has(name) || (late.get(`${source.folder}/${name}`)?.at ?? 0) > now) continue;
         const step = l.size * SHARP_TILE, off = Math.hypot((x + 0.5) * step - last!.focus.x, (z + 0.5) * step - last!.focus.z) / step;
         // The middle of every level comes before the edges of any.
         list.push({ l, x, z, key, name, rank: off + (levels.length - 1 - k) * 0.8 });
@@ -158,9 +176,12 @@ export function sharpGround(base: string, { made, levels: plan }: SharpGround, s
   };
   /** The picture of one tile, `null` where the photos have a hole, or `undefined` when it has to be asked for again. */
   const picture = async (t: Want): Promise<Picture | null | undefined> => {
+    const { plain } = source;
     try {
       const blob = (await file(t.name))[wrap(t.z, t.l.across) * t.l.across + wrap(t.x, t.l.across)];
-      return blob?.size ? pave(t, await unpacked(blob)) : null;
+      if (!blob?.size) return null;
+      const photo = await unpacked(blob);
+      return plain ? photo : pave(t, photo);
     } catch { return undefined; }
   };
 
@@ -171,8 +192,10 @@ export function sharpGround(base: string, { made, levels: plan }: SharpGround, s
       for (let next = wanted(); next.length && !gone; next = wanted()) {
         // The files after these start on their way too.
         for (const name of [...new Set(next.map((n) => n.name))].slice(0, AT_ONCE)) void file(name).catch(() => {});
-        const now = next.slice(0, TOGETHER), painted = [paving, lines, clear], pictures = await Promise.all(now.map(picture));
+        const now = next.slice(0, TOGETHER), painted = [paving, lines, clear], from = source, pictures = await Promise.all(now.map(picture));
         if (gone) { pictures.forEach(free); return; }
+        // The ground shows another year by now.
+        if (from !== source) { pictures.forEach(free); continue; }
         const failed = new Set<string>(), filled = new Map<Level, [number, Picture][]>();
         now.forEach((t, i) => {
           const p = pictures[i], slot = slotOf(t.l, t.x, t.z);
@@ -193,7 +216,7 @@ export function sharpGround(base: string, { made, levels: plan }: SharpGround, s
         if (levels[levels.length - 1].ready.size) on.value = 1;
         notify();
         // Until it comes, the wider photo stays there.
-        for (const name of new Set(now.map((t) => t.name))) if (failed.has(name)) { const times = late.get(name)?.times ?? 0; late.set(name, { times: times + 1, at: performance.now() + (AGAIN[times] ?? Infinity) }); } else late.delete(name);
+        for (const name of new Set(now.map((t) => t.name))) { const url = `${from.folder}/${name}`; if (failed.has(name)) { const times = late.get(url)?.times ?? 0; late.set(url, { times: times + 1, at: performance.now() + (AGAIN[times] ?? Infinity) }); } else late.delete(url); }
         // A short rest, so that a flight stays smooth.
         await pause(8);
       }
@@ -225,10 +248,7 @@ export function sharpGround(base: string, { made, levels: plan }: SharpGround, s
     async start(on: THREE.WebGLRenderer, done: () => void) {
       // Without its streets the ground is a plain photo.
       const reading = paved && streets();
-      const r = await fetch(`${folder}/index.json`, { signal: stop.signal });
-      if (!r.ok) throw new Error(`Ground: ${r.status}`);
-      const { files: names, plants } = (await r.json()) as { files: string[]; plants?: boolean };
-      for (const n of names) levels[Number(n.split("_")[0])]?.files.add(n);
+      const plants = await listed(own);
       missing = await reading;
       if (gone) return;
       if (missing) askAgain();
@@ -237,7 +257,7 @@ export function sharpGround(base: string, { made, levels: plan }: SharpGround, s
       notify = done;
       floors.start(on, done, plants ? async (x, z) => {
         const { level, across } = GREEN, name = `${level}_${Math.floor(x / across)}_${Math.floor(z / across)}`;
-        return levels[level].files.has(name) ? (await file(name))[across * across + wrap(z, across) * across + wrap(x, across)] : undefined;
+        return own.files[level].has(name) ? (await file(name, own))[across * across + wrap(z, across) * across + wrap(x, across)] : undefined;
       } : null);
       if (paving?.solid) floors.lay(paving, parking);
       if (last) this.follow(last.focus, last.focus, last.away);
@@ -252,7 +272,7 @@ export function sharpGround(base: string, { made, levels: plan }: SharpGround, s
       // A map that draws only when something changes may not ask again once a jump is over.
       clearTimeout(landing);
       if (pace) landing = setTimeout(() => this.follow(focus, focus, away), 200);
-      floors.follow(focus, away);
+      if (!source.plain) floors.follow(focus, away);
       for (const l of levels) if (useful(l, view)) move(l, focus);
       const now = levels.map((l) => `${l.here?.x},${l.here?.z},${useful(l, view)}`).join();
       if (now === area) return;
@@ -260,7 +280,21 @@ export function sharpGround(base: string, { made, levels: plan }: SharpGround, s
       void work();
     },
     /** The graphics chip lost everything, so all tiles come again. */
-    restore() { area = ""; for (const l of levels) { l.slots.fill(null); l.ready.clear(); l.bare.clear(); l.here = null; l.box.set(1e9, 1e9, -1e9, -1e9); l.texture.needsUpdate = true; } on.value = 0; floors.restore(); if (last) this.follow(last.focus, last.focus, last.away); },
+    restore() { empty(); for (const l of levels) l.texture.needsUpdate = true; on.value = 0; floors.restore(); if (last) this.follow(last.focus, last.focus, last.away); },
+    /** Gets ready to show the pictures of another folder in `base` that is cut the same way, such as an old photo, or the place's own again with null. What it gives puts them on the ground, whose tiles are empty then until they arrive. */
+    async other(folder: string | null) {
+      const next: Source = folder === null ? own : { folder: `${base}/${folder}`, files: plan.map(() => new Set()), plain: true };
+      if (folder !== null) await listed(next);
+      return () => {
+        if (gone || source === next) return;
+        if (renderer) for (const l of levels) wipe(l, l.slots.flatMap((key, slot) => (key && l.ready.has(key) ? [slot] : [])));
+        source = next;
+        empty();
+        if (last) this.follow(last.focus, last.focus, last.away);
+      };
+    },
+    /** Whether tiles of the widest level are still on their way. Without them the ground is a blur. */
+    rough: () => wanted().some(({ l }) => l === levels[levels.length - 1]),
     /** The connection is back, so everything that didn't come is asked for again. */
     retry() { late.clear(); void work(); floors.retry(); if (missing) askAgain(); },
     /** Whether the ground shows its own streets to someone who walks there. */

@@ -124,6 +124,7 @@ export function nearby(spots: Spot[], folder: string, host: Host, wake: () => vo
       mesh.scale.setScalar(head.step);
       mesh.renderOrder = 10;
       mesh.updateMatrixWorld();
+      mesh.userData.house = true;
       host.scene.add(mesh);
       shown.set(spot.index, { spot, cost: costOf(spot), own: { mesh, shadow, sun: new THREE.Vector3() }, away() { host.swap(spot.index, false); host.scene.remove(mesh); for (const o of [g, material, sheet, blank, shadow]) o.dispose(); } });
       host.swap(spot.index, true);

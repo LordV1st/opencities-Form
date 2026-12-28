@@ -1,0 +1,16 @@
+{
+  "id": "sportpark-lette-terrasse",
+  "name": "Terrasse im Letter Sportpark",
+  "by": "LordV1st",
+  "at": [
+    51.881789,
+    8.157185
+  ],
+  "source": "https://www.bezreg-koeln.nrw.de/geobasis-nrw/produkte-und-dienste/luftbild-und-satellitenbildinformationen/aktuelle-luftbild-und-0",
+  "license": "ODbL-1.0",
+  "near": true,
+  "open": true,
+  "notes": "Everything is placed by the state's aerial photo of March 2026 (Geobasis NRW), and the club's own photos on https://www.vfb-lette.de/ show how it looks. No measured plan was found. The parasol's height, the tables, the planters and the shrubs are partly estimates.",
+  "corners": [-16,33,-13,-32,-10,-11,22,2,-11,0,-1,0,22,-1,-10,10,2,22,0,-1,0,11,-1,22,-22,2,10,0,-1,0,-22,-1,11,-11,2,-22,0,-1,0],
+  "faces": [["#dfe2e3","plain",0,1,2,0,3,1,0,2,4,0,4,3,0,4,5,0,6,4,0,5,7,0,7,6,0,7,8,0,9,7,0,8,10,0,10,9,0,10,11,0,12,10,0,11,1,0,1,12]]
+}
