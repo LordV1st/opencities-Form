@@ -23,7 +23,7 @@ export const floorAt = (x, y) => max(heights(x, y), ground(x, y));
 export const stand = (x, y) => ([...AREAS, ...FLOORS].some((a) => within(a, [x, y])) ? floorAt(x, y) + 0.02 : ground(x, y));
 
 /** Surfaces, as in SURFACES in builder/detail.mjs. */
-export const STONE = 1, BRICK = 2, PAINT = 4, METAL = 5, DULL = 7, LAMP = 9, PICTURE = 11;
+export const STONE = 1, BRICK = 2, PAINT = 4, METAL = 5, DULL = 7, LAMP = 9, PICTURE = 11, ROOM = 15;
 const sub = (a, b) => a.map((v, i) => v - b[i]), cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a) => { const l = hypot(...a) || 1; return a.map((v) => v / l); };
 /** A new row of chances that is the same on every run. */
 export const chances = (seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -75,9 +75,9 @@ export function model([sx, sy]) {
       s.kind.push(kind); s.picture.push(picture); s.flat.push(hex(usual)); s.under.push(kind < 10 ? kind : under);
     },
     quad(look, [a, b, c, d], { uv, ...o } = {}) { m.tri(look, [a, b, c], { ...o, uv: uv && [uv[0], uv[1], uv[2]] }); m.tri(look, [a, c, d], { ...o, uv: uv && [uv[0], uv[2], uv[3]] }); },
-    /** A flat outline laid over the ground. `size` is how many meters one copy of a picture covers, and `turn` how far it is turned, in degrees. `up` gives another height than the ground's, `smooth` hides the edges between the pieces, with the slope read this many meters to each side (0.4 if true), and `tint` gives every spot a color of its own. */
+    /** A flat outline laid over the ground. `size` is how many meters one copy of a picture covers, or its [width, height], and `turn` how far it is turned, in degrees. `up` gives another height than the ground's, `smooth` hides the edges between the pieces, with the slope read this many meters to each side (0.4 if true), and `tint` gives every spot a color of its own. */
     lay(look, ring, lift, { holes = [], size, turn = 0, up = ground, fine = cell, from = [OX, OY], smooth, tint } = {}) {
-      const all = [ring, ...holes], points = all.flat(), a = (turn * PI) / 180, e = smooth === true ? 0.4 : smooth, lean = ([x, y]) => [(up(x - e, y) - up(x + e, y)) / (2 * e), (up(x, y - e) - up(x, y + e)) / (2 * e), 1], uv = size && (([x, y]) => [(x * cos(a) + y * sin(a)) / size, (y * cos(a) - x * sin(a)) / size]);
+      const all = [ring, ...holes], points = all.flat(), a = (turn * PI) / 180, e = smooth === true ? 0.4 : smooth, lean = ([x, y]) => [(up(x - e, y) - up(x + e, y)) / (2 * e), (up(x, y - e) - up(x, y + e)) / (2 * e), 1], [wide, tall = wide] = [size].flat(), uv = size && (([x, y]) => [(x * cos(a) + y * sin(a)) / wide, (y * cos(a) - x * sin(a)) / tall]);
       const parts = ShapeUtils.triangulateShape(ring.map((p) => new Vector2(...p)), holes.map((h) => h.map((p) => new Vector2(...p)))).flatMap((t) => pieces(t.map((i) => points[i]), fine, ...from));
       for (const piece of whole(parts, fine, ...from)) for (let i = 1; i + 1 < piece.length; i++) {
         const three = [piece[0], piece[i], piece[i + 1]];
@@ -155,36 +155,37 @@ export async function putOnMap(id, o, pictures) {
   const [full, plain] = [model(o.spot), model(o.spot)], scene = read(SCENE), place = read(`${FOLDER}place.json`), outlines = outlinesOf(scene);
   o.draw(full, false); o.draw(plain, true);
   outlines.set(o.building, []);
-  const { corners, faces } = await lightShape(plain.s), made = { id, name: o.name, building: o.building, by: "LordV1st", at: full.at, source: o.source, license: "ODbL-1.0", near: true, ...((o.open ?? true) && { open: true }), notes: o.notes, corners, faces };
+  const { corners, faces } = await lightShape(plain.s), made = { id, name: o.name, building: o.building, by: "LordV1st", at: full.at, source: o.source, license: "ODbL-1.0", near: true, ...Object.fromEntries(["partly", "hollow", "replaces", "gates"].filter((k) => o[k]).map((k) => [k, o[k]])), ...((o.open ?? true) && { open: true }), notes: o.notes, corners, faces };
   const bad = checkModel(made, `${id}.json`, { center: place.center, reach: scene.reach, outlines, low: lowestOf(scene.hills) });
   if (bad.length) throw new Error(bad.join("\n"));
   // Only the pictures that this model shows go into its file.
-  const used = [...new Set(full.s.picture.filter((_, t) => full.s.kind[t] >= 10))], sheet = await sheetOfRepeats(await Promise.all(used.map((n) => pictures[n]())));
+  const pictured = (k) => k >= 10 && k !== ROOM, used = [...new Set(full.s.picture.filter((_, t) => pictured(full.s.kind[t])))], sheet = await sheetOfRepeats(await Promise.all(used.map((n) => pictures[n]())));
   // On a phone, a picture on more triangles than this turns into a plain color, and then a tuft of grass would be a solid board.
-  for (const n of used) if (pictures[n].cutout && full.s.picture.filter((q, t) => q === n && full.s.kind[t] >= 10).length > 2400) throw new Error(`Picture ${n} of ${id} is on too many triangles for a phone.`);
-  const own = (s) => ({ ...s, picture: s.picture.map((n) => max(0, used.indexOf(n))) }), near = await packNear(own(full.s), sheet);
+  if (!o.phone) for (const n of used) if (pictures[n].cutout && full.s.picture.filter((q, t) => q === n && full.s.kind[t] >= 10).length > 2400) throw new Error(`Picture ${n} of ${id} is on too many triangles for a phone.`);
+  const own = (s) => ({ ...s, picture: s.picture.map((n, t) => (s.kind[t] === ROOM ? n : max(0, used.indexOf(n)))) }), near = await packNear(own(full.s), { ...sheet, fine: o.fine, room: o.room });
   if (o.phone) {
-    const phone = model(o.spot), light = await sharp(sheet.sheet).resize(1024).png().toBuffer();
+    const phone = model(o.spot);
     o.draw(phone, false, true);
-    const { full: small, faces: smallFaces } = await packNear(own(phone.s), { ...sheet, sheet: light });
+    const { full: small, faces: smallFaces } = await packNear(own(phone.s), { ...sheet, sheet: await sharp(sheet.sheet).resize(1024).png().toBuffer() });
     if (small.length > 580 * 1024 || smallFaces > 45000) throw new Error(`${id} is too large for a phone: ${smallFaces} triangles, ${round(small.length / 1024)} KB.`);
     Object.assign(near, { small, smallFaces });
   }
-  putModel(FOLDER, scene, made, near, place.center, hills);
+  // Read again, because another script may have put its own model on the map since.
+  putModel(FOLDER, read(SCENE), made, near, place.center, hills);
   console.log(`${o.name}: ${full.s.kind.length} triangles drawn, ${near.faces} kept, ${round(near.full.length / 1024)} KB, on a phone ${near.smallFaces} and ${round(near.small.length / 1024)} KB, from far away ${faces.reduce((n, f) => n + (f.length - 2) / 3, 0)}`);
 }
 
 // Pictures. Each is a function, so that only those a model needs are drawn.
-const hash = (i, j, k = 0) => { const v = sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453; return v - floor(v); };
+export const hash = (i, j, k = 0) => { const v = sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453; return v - floor(v); };
 /** Soft random patches from 0 to 1 that repeat after `period` steps. */
 const soft = (x, y, period, k) => { const i = floor(x), j = floor(y), f = (t) => t * t * (3 - 2 * t), u = f(x - i), v = f(y - j), w = (n) => ((n % period) + period) % period, at = (a, b) => hash(w(i + a), w(j + b), k); return (at(0, 0) * (1 - u) + at(1, 0) * u) * (1 - v) + (at(0, 1) * (1 - u) + at(1, 1) * u) * v; };
 export const cloud = (u, v, start, k, turns = 4) => { let sum = 0, all = 0; for (let n = 0, p = start, w = 1; n < turns; n++, p *= 2, w *= 0.55) { sum += soft(u * p, v * p, p, k + n) * w; all += w; } return sum / all; };
-const rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)), mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * max(0, min(1, t)));
+export const rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)), mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * max(0, min(1, t)));
 /** A picture from a function that gives red, green, blue and how solid each spot is, for u and v from 0 to 1. */
 export const painted = (w, h, f) => async () => { const raw = Buffer.alloc(w * h * 4); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const c = f((i + 0.5) / w, (j + 0.5) / h, i, j); for (let k = 0; k < 4; k++) raw[(j * w + i) * 4 + k] = max(0, min(255, round(c[k] ?? 255))); } return { w, h, repeats: true, data: await sharp(raw, { raw: { width: w, height: h, channels: 4 } }).png().toBuffer() }; };
 export const fromSvg = (w, h, svg) => async () => ({ w, h, data: await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${svg}</svg>`)).png().toBuffer() });
 /** How solid the empty parts of a cutout are, out of 255. The viewer leaves out anything this thin, but with nothing at all a browser forgets the color there, and every edge turns black. */
-const EMPTY = 10;
+export const EMPTY = 10;
 /** Paving stones in rows, each row moved by half a stone. */
 export const paving = (color, joint, across, rows, { gap = 0.05, moss = 0.4, spread = 22 } = {}) => painted(512, 512, (u, v) => {
   const r = floor(v * rows), q = u * across + (r % 2) * 0.5, i = floor(q) % across, fx = q - floor(q), fy = v * rows - r, near = min(min(fx, 1 - fx) * (rows / across), min(fy, 1 - fy)), one = (hash(i, r, 2) - 0.5) * spread, grain = (cloud(u, v, 32, 5, 3) - 0.5) * 46, stone = rgb(color).map((c) => c + one + grain);

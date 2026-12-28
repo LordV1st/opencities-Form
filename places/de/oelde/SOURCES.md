@@ -78,3 +78,15 @@ The clubhouse, the stand and the four models named `sportpark-lette-*` are drawn
 - **The solar plant on the clubhouse:** its size, its 232 modules and its start come from the Marktstammdatenregister, like all others.
 
 Estimates are the wall under the porch, the tables, planters and shrubs, the boards for the score, and the tennis lines, which have the sizes of the rules. The boards of the sponsors and the crest are plain, without names.
+
+## The town hall
+
+The three models named `rathaus-*` are drawn by `site/scripts/art/oelde-rathaus.mjs` and the files beside it. All pages were checked on December 27, 2026:
+
+- **Outlines:** [OpenStreetMap](https://www.openstreetmap.org/copyright), ODbL 1.0, with walls set straight after the 3D mesh.
+- **Heights, roofs and the ground:** the laser scan and the [3D mesh](https://www.gis.nrw.de/geobasis/3D_mesh/SceneServer) of Geobasis NRW, Datenlizenz Deutschland Zero 2.0.
+- **Paving, beds and the spots of the fountain, racks and lamps:** the aerial photos of Geobasis NRW, March 2026, Datenlizenz Deutschland Zero 2.0.
+- **Walls, windows, copper, doors, signs and the fountain:** the photos listed under `shapeSources` in `buildings/w323958644.json` and `buildings/w346630533.json`, which were only looked at and measured. Their licenses don't allow copies, so none is in this repository, and every picture on the models is drawn by code.
+- **The letters over the entrance:** outlines of the font [Fira Sans](https://github.com/mozilla/Fira), SIL Open Font License 1.1.
+
+Estimates are the rooms, blinds and plants behind the windows, the posters, the wording of small signs, each stone and shrub, the bicycles, and the sides that trees hide. The `notes` of each model name its own.
