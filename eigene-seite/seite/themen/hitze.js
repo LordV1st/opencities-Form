@@ -10,7 +10,9 @@ const HALF = 1_800_000;
 let /** What the model says, once the file is here. It takes some megabytes, so it goes with the theme. The browser keeps the file. */ heat = null, on = false, /** The places in TIMES and DAYS of what the map shows. */ time = 0, day = 0, /** What moves the light on, or 0 while it stands still. */ timer = 0, page = null;
 const wanted = () => import("../../hitze.json", { with: { type: "json" } }).then(({ default: file }) => { if (on) heat ??= heatOf(file); }), seen = nearest();
 const about = (degrees) => `${number(degrees)} Grad`, feels = (at) => about(heat.degreesAt(at, 0, day));
-const lay = async (city) => { await wanted(); if (on) await city.wash({ picture: heat.pictureOf(time, day) }); };
+/** Is done once the colors that someone chose last are on the map. */
+let laid = null;
+const lay = (city) => (laid = wanted().then(() => { if (on) return city.wash({ picture: heat.pictureOf(time, day) }); }));
 
 const halt = () => { clearInterval(timer); timer = 0; };
 const shine = (when) => page.sky({ when, air: { clouds: 0 }, name: `${DATE} · ${clock(when)} Uhr`, icon: when === TIMES[1].when ? "i-moon" : "i-light", taken: () => { halt(); page.sky(null); } });
@@ -37,7 +39,8 @@ export const hitze = {
   over: ({ above }) => above(2600),
   panel(city, helpers) {
     page = helpers;
-    const show = (at, by) => { if (at === time && by === day) return; const from = at === time ? undefined : TIMES[time].when; time = at; day = by; city.select(null); void lay(city); if (heat) turn(from); page.refresh(); };
+    // Both days have the same light, so whoever chose another light keeps it when the day changes.
+    const show = (at, by) => { if (at === time && by === day) return; const from = TIMES[time].when, turns = at !== time; time = at; day = by; city.select(null); void lay(city); if (heat && turns) turn(from); page.refresh(); };
     return {
       text: !heat ? "Die Temperaturen werden geladen …"
         : time ? `Um 5 Uhr früh sind es am Marktplatz noch ${about(heat.degreesAt(MARKET, 1, day))}. Helle Schleier sind kühle Luft.`
@@ -65,7 +68,8 @@ export const hitze = {
     const place = COOL.find((p) => p.id === id);
     // How cool it stays there, the model only says for the afternoon.
     if (time) { time = 0; void lay(city); turn(); page.refresh(); }
-    return { pose: { at: place.at, facing: 0, distance: place.distance, rise: 0.8, lift: 5 }, choose: () => city.wash({ choose: place.at }) };
+    return { pose: { at: place.at, facing: 0, distance: place.distance, rise: 0.8, lift: 5 }, // The file may still be on its way.
+      choose: async () => { await laid; if (on) await city.wash({ choose: place.at }); } };
   },
   more: "Nächster kühler Ort", mine: true,
   next(city, from) { return this.visit(city, seen(COOL, from).id); },

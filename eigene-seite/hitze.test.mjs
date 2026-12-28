@@ -93,8 +93,14 @@ test("the theme shows how it feels by day and the air at night, and takes everyt
   assert.match(hitze.card(await hitze.find(COOL[1].at)).note, /nur dort berechnet, wo/);
   // Nobody taps on exactly the same spot.
   assert.deepEqual((await Promise.all([10, 60].map((far) => hitze.find([COOL[1].at[0] + far / 111320, COOL[1].at[1]])))).map((f) => f.place?.name), ["Bergeler Wald", undefined]);
+  // Both days have the same light, so another one that someone chose stays.
   panel().pick.change(EXTREME);
   assert.match(panel().text, /noch 22 Grad/);
+  assert.equal(skies.filter((s) => s === null).length, 0);
+  skies.at(-1).taken();
+  panel().pick.change(TYPICAL);
+  assert.equal(skies.at(-1), null);
+  panel().pick.change(EXTREME);
   // A cool place is about the afternoon, so the way there leads back to it.
   assert.equal(hitze.visit(city, COOL[1].id).pose.at, COOL[1].at);
   assert.match(panel().text, /15 Uhr/);
@@ -108,6 +114,16 @@ test("the theme shows how it feels by day and the air at night, and takes everyt
   assert.match(panel().text, /geladen/, "what the model says takes some megabytes and goes with the theme");
   await hitze.on(city);
   assert.match(panel().text, /41 Grad/, "it opens again with a typical afternoon");
+  hitze.off(city);
+});
+
+test("a cool place that someone wants before the file is there gets its ring a little later", async () => {
+  const asked = [], city = { wash: async (next) => { asked.push(Object.keys(next)[0]); } };
+  hitze.panel(city, { sky() {}, refresh() {} });
+  const on = hitze.on(city), { choose } = hitze.next(city, () => 0);
+  await choose();
+  assert.deepEqual(asked, ["picture", "choose"]);
+  await on;
   hitze.off(city);
 });
 
