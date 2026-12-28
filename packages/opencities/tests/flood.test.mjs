@@ -52,40 +52,45 @@ test("the near picture counts only where all of its tiles are here", () => {
 });
 
 test("every picture is there, and the maps are credited", () => {
-  const json = (name) => JSON.parse(readFileSync(new URL(name, oelde), "utf8")), { sources } = json("place.json"), { reach } = json("scene.json"), file = json("flood.json"), names = readdirSync(new URL("flood", oelde)), said = (f, own = {}, list = names) => checkFlood({ ...file, ...f }, { reach, sources, ...own }, list).join();
+  const json = (name) => JSON.parse(readFileSync(new URL(name, oelde), "utf8")), { sources } = json("place.json"), { reach } = json("scene.json"), file = json("flood.json"), names = readdirSync(new URL("flood", oelde)), said = (f, own = {}, list = names) => checkFlood({ ...file, ...f }, { reach, sources, ...own }, list, file.ground).join();
   assert.equal(said(), "");
   assert.match(said({}, {}, names.slice(1)), /1 pictures are missing/);
   assert.match(said({}, {}, [...names, "alt.webp"]), /alt\.webp/);
+  assert.match(said({ ground: "" }), /other ground/);
   assert.match(said({ tiles: 3 }), /ends before the map/);
   assert.match(said({ tiles: undefined }), /"tiles"/);
   assert.match(said({}, { sources: [] }), /BKG/);
 });
 
 test("the water borrows the shapes of the ground, and is gone when it is dry", async () => {
-  const asked = [], open = [], real = [globalThis.fetch, globalThis.createImageBitmap];
+  const asked = [], open = [], real = [globalThis.fetch, globalThis.createImageBitmap, globalThis.ImageBitmap];
+  globalThis.ImageBitmap = class { width = FLOOD_TILE; height = FLOOD_TILE; close() { open.splice(open.indexOf(this), 1); } };
   globalThis.fetch = async (url) => { asked.push(url.split("/").at(-1)); return { ok: true, blob: async () => ({}) }; };
-  globalThis.createImageBitmap = async () => { const image = { width: FLOOD_TILE, height: FLOOD_TILE, close() { open.splice(open.indexOf(image), 1); } }; open.push(image); return image; };
+  globalThis.createImageBitmap = async () => { const image = new ImageBitmap(); open.push(image); return image; };
   try {
     const ground = new THREE.ShaderMaterial(), mesh = new THREE.Group(), [near, far] = [new THREE.BufferGeometry(), new THREE.BufferGeometry()], patch = new THREE.Mesh(near, ground), scene = new THREE.Scene();
     mesh.add(patch, new THREE.Mesh(new THREE.BufferGeometry(), new THREE.ShaderMaterial()));
-    const flood = await floodOf({ file: { reach: 2 * FLOOD_TILE * FLOOD_SIZE, tiles: 1, read: "" }, base: "flood", renderer: { initTexture() {}, copyTextureToTexture() {} }, scene, terrain: { mesh, material: ground }, defines: {}, uniforms: {}, small: false, still: false, wake() {} }), water = scene.children[0];
+    const flood = await floodOf({ maps: { reach: 2 * FLOOD_TILE * FLOOD_SIZE, tiles: 1 }, base: "flood", renderer: { initTexture() {}, copyTextureToTexture() {} }, scene, terrain: { mesh, material: ground }, defines: {}, uniforms: {}, small: false, still: false, wake() {} }), water = scene.children[0];
     const settle = () => new Promise((done) => setTimeout(done, 5));
-    flood.step(1, 1, 0, 0);
-    assert.deepEqual([flood.on, water.visible, asked.sort()], [false, false, ["lift.webp", "whole.webp"]]);
+    assert.equal(flood.step(1, 1, 0, 0), false);
+    assert.deepEqual([water.visible, asked.sort()], [false, ["lift.webp", "whole.webp"]]);
     flood.rise(2);
-    for (let i = 0; i < 9; i++) flood.step(1, 1, 0, 0);
+    for (let i = 0; i < 9; i++) assert.equal(flood.step(1, 1, 0, 0), true);
     await settle();
+    flood.step(1, 1, 0, 0);
     assert.deepEqual([water.visible, water.children.length, water.children[0].geometry === near, flood.status().now], [true, 1, true, 2]);
     // Beyond the last tile there is nothing to ask for.
     assert.deepEqual(asked.slice(2).sort(), ["-1_-1.webp", "-1_0.webp", "0_-1.webp", "0_0.webp"]);
-    assert.equal(flood.status().tiles, 4);
+    assert.deepEqual([flood.status().tiles, flood.status().full], [4, true]);
     patch.geometry = far;
     flood.step(1, 1, 0, 0);
     assert.ok(water.children[0].geometry === far);
     flood.rise(0);
+    assert.equal(flood.step(1, 1, 0, 0), true);
     for (let i = 0; i < 9; i++) flood.step(1, 1, 0, 0);
-    assert.deepEqual([water.visible, flood.on, open.length], [false, false, 0]);
+    // Then the city can throw it away.
+    assert.deepEqual([flood.step(1, 1, 0, 0), water.visible, open.length], [false, false, 0]);
     flood.dispose();
     assert.equal(scene.children.length, 0);
-  } finally { [globalThis.fetch, globalThis.createImageBitmap] = real; }
+  } finally { [globalThis.fetch, globalThis.createImageBitmap, globalThis.ImageBitmap] = real; }
 });

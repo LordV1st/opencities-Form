@@ -233,7 +233,7 @@ writeFileSync(join(out, "_headers"), `/*
   Referrer-Policy: strict-origin-when-cross-origin
   X-Content-Type-Options: nosniff
 ${draft ? "  X-Robots-Tag: noindex\n" : ""}
-${["/app/*", `/${PLACE}/squares/*`, `/${PLACE}/ground/*`, `/${PLACE}/past/*`].map((p) => `${p}\n  Cache-Control: public, max-age=31536000, immutable\n`).join("\n")}`);
+${["/app/*", `/${PLACE}/squares/*`, `/${PLACE}/ground/*`, `/${PLACE}/past/*`, `/${PLACE}/flood/*`].map((p) => `${p}\n  Cache-Control: public, max-age=31536000, immutable\n`).join("\n")}`);
 
 // Cloudflare Pages takes 25 MiB a file, and 20,000 files with Wrangler. A zip dropped on its page may only hold 1,000.
 const all = [], walk = (folder) => { for (const e of readdirSync(folder, { withFileTypes: true })) { const f = join(folder, e.name); if (e.isDirectory()) walk(f); else all.push([relative(out, f), statSync(f).size]); } };

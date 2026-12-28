@@ -83,7 +83,7 @@ export type Options = {
   onStreet?: (street: import("./counted.ts").StreetFacts | null) => void;
   /** Someone clicked one of the areas that the page laid over the city, by its place in the list, or a spot without one, which is null. Where areas lie over each other, the first in the list counts, and `all` has every one of them. */
   onArea?: (area: number | null, all?: number[]) => void;
-  /** Someone tapped the ground while water stands on it, or null when that is let go. `depth` counts how many of the steps in `DEPTHS` the water reaches there. It may load first, and fails without a connection. */
+  /** Someone tapped the ground while water stands on it, or null when that is let go. `depth` is the class of the federal maps: 0 for less than 10 cm of water, 1 from 10 cm, 2 from 30 cm, 3 from 50 cm, 4 from 1 m, 5 from 2 m and 6 from 4 m on. It may load first, and fails without a connection. */
   onFlood?: (tap: { at: [lat: number, lon: number]; depth: Promise<number> } | null) => void;
   /** Someone clicked a building while the page has colors on the roofs, or null when it is no longer chosen. `roof` is the number of the one they meant, or null where the building has none. */
   onRoof?: (tap: { roof: number | null; building: { id: string; facts: Facts; edit?: Edits["buildings"][string] } | null } | null) => void;
@@ -563,10 +563,10 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   /** Chooses the counted street or the field at a spot on the screen, from -1 to 1 each way, unless something stands in front of it. `slack` is how many pixels a tap may miss a street by. */
   const chooseGround = (x: number, y: number, slack: number) => {
     // On an old map or photo, neither of them is to be seen.
-    if ((!fields && !streets && !flood?.on) || olden?.year) return false;
+    if ((!fields && !streets && !flood?.level) || olden?.year) return false;
     const p = groundUnder(rayAt(x, y));
     if (!p) return false;
-    if (flood?.on) { flood.choose({ x: p.x, z: p.z }); onFlood?.({ at: latLon(p.x, p.z), depth: flood.at(p) }); return true; }
+    if (flood?.level) { flood.choose(true); onFlood?.({ at: latLon(p.x, p.z), depth: flood.at(p) }); return true; }
     // From high above, a street is thinner than a finger, but a field beside it should still be easy to hit.
     const street = streets?.at(p.x, p.z, Math.min(40, 6 + (slack * 2 * Math.tan((camera.fov * Math.PI) / 360) * p.far) / height)) ?? null;
     if (street !== null) { onStreet?.(streets!.choose(street)); wake(); return true; }
@@ -1017,7 +1017,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     solar?.step(still ? 0 : dt, camera.position);
     borderLine?.step();
     overlay?.step(still ? 0 : dt);
-    flood?.step(dt, flow, ...spotNear(0.3, 1200));
+    // Its pictures take a lot of memory, so they go once the ground is dry. The browser still has the files.
+    if (flood && !flood.step(dt, flow, ...spotNear(0.3, 1200))) { flood.dispose(); flood = flooding = null; }
     if (roofPaint?.step(still ? 0 : dt, look.x, look.z)) wake();
     trails?.step(still ? 0 : dt, cam.distance, roams);
     road?.step(flow, camera.position, Boolean(person || vehicle));
@@ -1791,19 +1792,19 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     areaStatus: () => overlay?.status() ?? null,
     /** Lets water stand on the ground, as deep as the federal maps of heavy rain say: 0 is dry, 1 the lighter rain and 2 the heavier one. It rises and sinks slowly. A tap on the ground then goes to `onFlood`. Its files load when someone first asks for water, and it fails when they can't be loaded. It gives null in a place without such maps. */
     async flood(next: { level?: 0 | 1 | 2 } = {}) {
-      const { terrain } = city;
-      if (!place.flood || !terrain) return null;
+      const { terrain } = city, maps = place.flood;
+      if (!maps || !terrain) return null;
       if (next.level !== undefined) wetness = next.level;
       if (wetness && !flood) {
-        flooding ??= Promise.all([get<import("./flood.ts").FloodFile>("flood.json"), import("./flood.ts")])
-          .then(([file, { floodOf }]) => floodOf({ file, base: `${files}/flood`, renderer, scene: city.scene, terrain, defines: city.skin.defines, uniforms: { ...city.light, ...city.skin.uniforms }, small: city.closeUp.small, still, wake }))
+        flooding ??= import("./flood.ts")
+          .then(({ floodOf }) => floodOf({ maps, base: `${files}/flood/${maps.made}`, renderer, scene: city.scene, terrain, defines: city.skin.defines, uniforms: { ...city.light, ...city.skin.uniforms }, small: city.closeUp.small, still, wake }))
           .then((made) => { if (gone()) { made.dispose(); return null; } return (flood = made); })
           // Without a connection it can be tried again.
           .finally(() => { if (!flood) flooding = null; });
         await flooding;
       }
       if (flood && flood.level !== wetness) { if (!wetness && flood.chosen) { flood.choose(null); onFlood?.(null); } flood.rise(wetness); }
-      return { level: wetness, ...flood?.status() };
+      return { level: wetness, now: 0, ...flood?.status() };
     },
     /** Lays colors on roofs, for what holds for a single roof, or takes them off with null. A tap on a building then goes to `onRoof`. */
     async roofs(next: import("./roof-paint.ts").PaintedRoofs | null) {

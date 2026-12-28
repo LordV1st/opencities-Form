@@ -7,6 +7,7 @@ import { extrasIn, sceneIn } from "./builder/apart.mjs";
 import { THINGS } from "./builder/extras.mjs";
 import { area, away, inside, metersFrom, project } from "./builder/geo.mjs";
 import { KINDS as CROP_KINDS } from "./builder/fields.mjs";
+import { stampFor } from "./builder/flood.mjs";
 import { MAPS } from "./builder/past.mjs";
 import { MIN_PEOPLE } from "./builder/places.mjs";
 import { BUSY } from "./builder/roads.mjs";
@@ -506,13 +507,13 @@ export function checkPastYears({ years }) {
     ...(fill === undefined || (!map && Number.isInteger(fill) && real(fill)) ? [] : [`${id} needs the year of another flight in "fill", as a number`]),
   ]);
 }
-/** `flood.json` says which pictures of deep water the folder `flood` holds. `names` are the files there. */
-export function checkFlood({ reach, tiles, read }, { reach: own, sources = [] }, names) {
+/** `flood.json` says which pictures of deep water the folder `flood` holds. `names` are the files there, and `now` is what `stampFor` says about the ground today. */
+export function checkFlood({ reach, tiles, read, ground }, { reach: own, sources = [] }, names, now) {
   const again = 'Run "npm run flood" again', wide = FLOOD_TILE * FLOOD_SIZE;
   if (!Number.isInteger(tiles) || tiles < 1 || !(reach >= tiles * wide)) return [`needs how far it reaches, and how many "tiles" there are each way. ${again}`];
   const all = new Set(["whole.webp", "whole-small.webp", "lift.webp", ...Array.from({ length: (2 * tiles) ** 2 }, (_, i) => `${(i % (2 * tiles)) - tiles}_${Math.floor(i / (2 * tiles)) - tiles}.webp`)]), here = new Set(names.filter((n) => n !== ".DS_Store")), missing = [...all].filter((n) => !here.has(n)), odd = [...here].filter((n) => !all.has(n));
   return [
-    ...(tiles * wide < own ? [`ends before the map does. ${again}`] : []), ...(day(read) ? [`needs the day it was "read". ${again}`] : []),
+    ...(ground !== now ? [`was made for other ground or other streams, so the water would stand too high or too low. ${again}`] : []), ...(tiles * wide < own ? [`ends before the map does. ${again}`] : []), ...(day(read) ? [`needs the day it was "read". ${again}`] : []),
     ...(missing.length ? [`${missing.length} pictures are missing in flood/, such as ${missing[0]}. ${again}`] : []), ...(odd.length ? [`flood/ holds files that nothing uses, such as ${odd[0]}`] : []),
     ...(sources.some((s) => /BKG/.test(s.name)) ? [] : ['"sources" in place.json must credit the BKG, whose maps these are']),
   ];
@@ -785,7 +786,7 @@ export function checkPlace(folder) {
   const kept = place.apart ? read("scene.json") : scene, made = kept.hills;
   // A bridge isn't a building, but its facts are kept like one's.
   for (const l of shapes) { if (drawn.has(l.id)) say("place.json", `landmark ${l.name} is already a building on this map, so it needs no "shape"`); else about.outlines.set(l.id, []); if (!read("facts.json")[l.id]?.name) say("facts.json", `needs an entry with the "name" of ${l.name}, ${l.id}, because it has a "shape"`); }
-  for (const [f, test] of [["street.json", checkStreet], ["road-facts.json", (file) => checkRoadFacts(file, scene)], ["about.json", checkAbout], ["sights.json", checkSights], ["border.json", checkBorder], ["christmas.json", checkChristmas], ["rails.json", checkRails], ["buses.json", checkBuses], ["fields.json", checkFields], ["turbines.json", checkTurbines], ["traffic.json", checkTraffic], ["trails.json", checkTrails], ["water.json", (w) => checkWater(w, { reach: scene.reach, across: scene.hills?.across })], ["relief.json", (r) => checkRelief(r, made && existsSync(join(folder, "water.json")) ? mended(made, read("water.json")) : made)], ["walls.json", checkWalls], ["solar.json", checkSolar], ["street-things.json", checkStreetThings], ["parking.json", checkParking], ["charging.json", checkCharging], ["parked-cars.json", checkParkedCars], ["past-years.json", checkPastYears], ["flood.json", (f) => checkFlood(f, about, existsSync(join(folder, "flood")) ? readdirSync(join(folder, "flood")) : [])]]) if (existsSync(join(folder, f))) try { for (const m of test(read(f), about, scene).slice(0, 20)) say(f, m); } catch (e) { say(f, `can't be read: ${e.message}`); }
+  for (const [f, test] of [["street.json", checkStreet], ["road-facts.json", (file) => checkRoadFacts(file, scene)], ["about.json", checkAbout], ["sights.json", checkSights], ["border.json", checkBorder], ["christmas.json", checkChristmas], ["rails.json", checkRails], ["buses.json", checkBuses], ["fields.json", checkFields], ["turbines.json", checkTurbines], ["traffic.json", checkTraffic], ["trails.json", checkTrails], ["water.json", (w) => checkWater(w, { reach: scene.reach, across: scene.hills?.across })], ["relief.json", (r) => checkRelief(r, made && existsSync(join(folder, "water.json")) ? mended(made, read("water.json")) : made)], ["walls.json", checkWalls], ["solar.json", checkSolar], ["street-things.json", checkStreetThings], ["parking.json", checkParking], ["charging.json", checkCharging], ["parked-cars.json", checkParkedCars], ["past-years.json", checkPastYears], ["flood.json", (f) => checkFlood(f, about, existsSync(join(folder, "flood")) ? readdirSync(join(folder, "flood")) : [], stampFor(folder, made))]]) if (existsSync(join(folder, f))) try { for (const m of test(read(f), about, scene).slice(0, 20)) say(f, m); } catch (e) { say(f, `can't be read: ${e.message}`); }
   const shaped = existsSync(join(folder, "buildings")) ? readdirSync(join(folder, "buildings")).filter((f) => f.endsWith(".json")).flatMap((f) => { try { const b = read(`buildings/${f}`); return b.sections?.length ? [b.id] : []; } catch { return []; } }) : [];
   let sights = [];
   try { sights = Object.keys(read("sights.json").sights); } catch { /* a city has none */ }

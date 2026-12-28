@@ -1,6 +1,7 @@
 // Heavy rain: how deep the water would stand on the ground, from the federal maps, and one evening of real rain, from the radar.
 import { TAP, number } from "../bau.js";
-import { timeOf } from "../licht.js";
+import { clock } from "../laden.js";
+import { STEP } from "../licht.js";
 
 /** The rains that the maps were calculated for, from none to the heaviest. The place in the list is the level for `city.flood`. */
 const RAINS = [
@@ -25,43 +26,42 @@ export const EVENING = {
 const CENTURY = 58;
 /** How long the evening takes on the map, in milliseconds. */
 const LASTS = 40_000, LAST = EVENING.town.length;
-/** 19:50 in summer, when it began. */
-const BEGAN = 19 * 60 + 50;
 const sum = (list, many) => list.slice(0, many).reduce((a, b) => a + b, 0);
 
 /** The evening after so many steps: the time, what fell until then in millimeters, and the sky for `sky`. */
 export function eveningAt(step) {
-  const rate = (EVENING.town[Math.min(step, LAST - 1)] * 60) / EVENING.minutes;
+  const at = (minutes) => EVENING.from + minutes * 60_000, minutes = step * EVENING.minutes;
   return {
-    clock: timeOf(BEGAN + step * EVENING.minutes), town: sum(EVENING.town, step), north: sum(EVENING.north, step),
-    when: EVENING.from + step * EVENING.minutes * 60_000,
-    // How cloudy it was, nobody knows any more, so the sky is closed as it is in every rain.
-    air: { clouds: 1, rain: step < LAST ? rate : 0 },
+    clock: clock(at(minutes)), town: sum(EVENING.town, step), north: sum(EVENING.north, step),
+    // With each new sun the map draws all shadows again, so it moves as far at a time as with the slider for the time of day.
+    when: at(Math.floor(minutes / STEP) * STEP),
+    // How cloudy it was, nobody knows any more, so the sky is closed as it is in every rain. Its strength is in millimeters an hour.
+    air: { clouds: 1, rain: ((EVENING.town[step] ?? 0) * 60) / EVENING.minutes },
   };
 }
 
-let level = 1, /** How far the evening is, or null when it isn't on. */ step = null, runs = false, timer = 0, page = null;
+let level = 1, /** How far the evening is, or null when it isn't on. */ step = null, /** What moves it on, or 0 while it stands still. */ timer = 0, page = null;
 /** During the evening the ground stays dry. Without its files there is no water, and then the page says so as soon as someone turns the theme on. */
 const soak = (city) => { page?.refresh(); city.flood({ level: step === null ? level : 0 }).catch(() => {}); };
 /** What the sheet shows about the evening. */
 const glass = () => { const { clock, town, north } = eveningAt(step); return { title: "10. August 2015", shown: clock, line: { at: CENTURY, name: "Jahrhundertregen in vier Stunden" }, most: 120, columns: [{ name: "Innenstadt", value: town }, { name: "Bei Lette", value: north }] }; };
-const paint = (city) => { const { when, air, clock } = eveningAt(step); page.sky({ when, air, name: `10. August 2015 · ${clock} Uhr`, taken: () => stop(city) }); page.pour(glass()); };
+const paint = (city) => { const { when, air, clock } = eveningAt(step); page.sky({ when, air, icon: "i-rain", name: `10. August 2015 · ${clock} Uhr`, taken: () => stop(city) }); page.pour(glass()); };
+const halt = () => { clearInterval(timer); timer = 0; };
+const hold = () => { halt(); page.refresh(); };
 const tick = (city) => {
   // Nobody misses the rain while they look at another page.
-  if (!document.hidden) { step++; paint(city); }
-  if (step >= LAST) { runs = false; page.refresh(); return; }
-  timer = setTimeout(tick, LASTS / LAST, city);
+  if (document.hidden) return;
+  step++; paint(city);
+  if (step >= LAST) hold();
 };
-const play = (city, from) => { clearTimeout(timer); step = from; runs = true; soak(city); paint(city); timer = setTimeout(tick, LASTS / LAST, city); };
-const hold = () => { clearTimeout(timer); runs = false; page.refresh(); };
+const play = (city, from) => { halt(); step = from; timer = setInterval(tick, LASTS / LAST, city); soak(city); paint(city); };
 /** Gives the light and the weather back, and the water of the slider. */
-const end = () => { clearTimeout(timer); runs = false; if (step === null) return; step = null; page.sky(null); };
-const stop = (city) => { end(); soak(city); };
+const stop = (city) => { halt(); step = null; page.sky(null); soak(city); };
 
 const evening = (city) => {
   const over = step >= LAST, { town, north } = eveningAt(step);
   return {
-    gauge: { ...glass(), button: over ? { label: "Noch einmal", icon: "i-turn", press: () => play(city, 0) } : runs ? { label: "Anhalten", icon: "i-pause", press: hold } : { label: "Weiter", icon: "i-play", press: () => play(city, step) } },
+    gauge: { ...glass(), button: over ? { label: "Noch einmal", icon: "i-turn", press: () => play(city, 0) } : timer ? { label: "Anhalten", icon: "i-pause", press: hold } : { label: "Weiter", icon: "i-play", press: () => play(city, step) } },
     buttons: [{ name: "Zurück zum Regler", press: () => stop(city) }],
     text: over
       ? `Laut Radar fielen in vier Stunden ${number(town)} Liter auf jeden Quadratmeter der Innenstadt und ${number(north)} Liter bei Lette. Einmal in hundert Jahren sind es hier rechnerisch ${CENTURY}.`
@@ -74,7 +74,7 @@ export const regen = {
   id: "regen", name: "Starkregen", short: "Starkregen", group: "energie", icon: "i-flood", color: "#2b5fb3",
   line: "Wo sich das Wasser sammelt", words: ["Überschwemmung", "Überflutung", "Hochwasser", "Unwetter", "Wolkenbruch", "Jahrhundertregen", "Regen", "Wassertiefe", "2015"], layer: "city", taps: "onFlood", stays: true,
   on(city) { level = 1; step = null; return city.flood({ level }); },
-  off(city) { end(); void city.flood({ level: 0 }).catch(() => {}); },
+  off(city) { halt(); step = null; void city.flood({ level: 0 }).catch(() => {}); },
   near: ({ within, distance }) => (distance > 250 && distance < 3500 ? within("Straße") / 45 : 0),
   over: ({ above }) => above(1100),
   panel(city, helpers) {

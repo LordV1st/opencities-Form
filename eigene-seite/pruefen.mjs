@@ -659,14 +659,13 @@ if (what === "zeit") {
 if (what === "regen") {
   const device = process.env.GERAET ?? "handy", water = () => page.evaluate(() => window.oelde.flood()), words = () => page.evaluate(() => document.querySelector("#sheet:not([hidden])")?.innerText ?? ""), sky = () => page.textContent("#weather span"), asked = [];
   page.on("request", (r) => { if (/\/flood\b/.test(r.url())) asked.push(r.url()); });
-  const settled = async (level) => { let now; for (let i = 0; i < 150; i++) { now = await water(); if (now.now === level && !now.waiting && (!level || now.tiles)) return; await wait(200); } wrong.push(`The water stays at ${JSON.stringify(now)} instead of ${level}`); };
+  const settled = async (level) => { let now; for (let i = 0; i < 150; i++) { now = await water(); if (now.now === level && (!level || now.full)) return; await wait(200); } wrong.push(`The water stays at ${JSON.stringify(now)} instead of ${level}`); };
   const button = (text) => page.evaluate((t) => [...document.querySelectorAll("#sheet button")].find((b) => b.textContent.startsWith(t) || b.title === t).click(), text);
   /** Beside the park, where the maps have more than a meter of water. */
   await page.goto(`${home}/#blick=51.8250,8.1462,20,300,0.95,3`);
   await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
   await wait(1500);
   expect(!asked.length, `Water loads before anybody asks for it: ${asked[0]}`);
-  const fair = await sky();
   await theme("Starkregen");
   await settled(1);
   await wait(4000);
@@ -704,7 +703,7 @@ if (what === "regen") {
   await press("#away");
   await page.evaluate(() => document.querySelector("#chips [aria-label='Starkregen ausschalten']").click());
   await settled(0);
-  expect((await sky()) === fair || !/August/.test(await sky()), `The weather doesn't come back: ${await sky()}`);
+  expect(!/August/.test(await sky()), `The weather doesn't come back: ${await sky()}`);
   await finish();
 }
 

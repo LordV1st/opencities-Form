@@ -7,7 +7,7 @@ const { center: CENTER } = KARTE;
 const LIGHTS = ["Tag", "Abend", "Nacht"];
 /** With each new sun the map draws all shadows and the sky again. Someone who pulls the slider gets one this often, in milliseconds. */
 const PAUSE = 150;
-let city = null, /** The moment that counts as right now. It stands still while someone holds the map still. */ now = Date.now(), /** Minutes since midnight, or null for right now. */ minutes = null, /** Whether someone chose the time, and not a theme. */ chosen = false, tell = () => {}, today = null, /** Another day whose light a theme shows for a while. */ lent = null, /** Whether the map just got a sun, and whether another one waits. */ resting = false, waits = false;
+let city = null, /** The moment that counts as right now. It stands still while someone holds the map still. */ now = Date.now(), /** Minutes since midnight, or null for right now. */ minutes = null, /** Whether someone chose the time, and not a theme. */ chosen = false, tell = () => {}, today = null, /** Another day whose light and weather a theme shows for a while. */ lent = null, /** Whether the map just got a sun, and whether another one waits. */ resting = false, waits = false;
 const sun = () => sunAt(CENTER, lent?.when ?? (minutes === null ? now : momentOf(minutes, now)));
 const shine = () => {
   waits = resting;
@@ -35,8 +35,9 @@ export const daytime = {
   turn() { this.choose(this.day[this.next]); },
   /** A theme brings the day along, unless someone chose the time. */
   brighten() { if (!chosen && this.word !== "Tag") go(this.day.Tag); },
-  /** Shows the light of another day until it is called with null. `when` is the moment, and `taken` hears that someone chose a time instead. */
+  /** Shows another day until it is called with null: `when` is the moment, `air` its weather for `city.weather`, `name` and `icon` stand on the button of the weather, and `taken` hears that someone chose something else instead. */
   lend(day) { lent = day; if (city) { shine(); tell(); } },
+  get lent() { return lent; },
   /** The clock went on. */
   tick() { now = Date.now(); if (city && minutes === null && !lent) go(null); },
 };

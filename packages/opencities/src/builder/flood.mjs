@@ -1,12 +1,14 @@
 // Reads the federal maps of heavy rain: how deep water would stand after an hour of it. The viewer shows them as water that rises on the ground.
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import sharp from "sharp";
-import { CLASS_STEP, FLOOD_LIFT, FLOOD_SIZE, FLOOD_TILE, FLOOD_WHOLE, LIFT_STEP, TYPICAL } from "../engine/flood-format.mjs";
+import { CLASS_STEP, FLOOD_COLORS, FLOOD_LIFT, FLOOD_SIZE, FLOOD_TILE, FLOOD_WHOLE, LIFT_STEP, TYPICAL } from "../engine/flood-format.mjs";
 import { groundOf } from "../engine/hills.ts";
+import { stampOf } from "../engine/relief.ts";
 import { dug, readWater } from "../engine/water-shapes.ts";
 import { groundIn } from "./apart.mjs";
-import { METERS } from "./geo.mjs";
+import { boxFrom } from "./geo.mjs";
 import { getBytes } from "./net.mjs";
 import { inTurn } from "./sharp-ground.mjs";
 
@@ -14,10 +16,13 @@ import { inTurn } from "./sharp-ground.mjs";
 const LAYERS = ["nw_tiefe_agw", "nw_tiefe_extrem"];
 /** Pixels along one side of a downloaded picture. Each is a meter wide, as fine as the model. */
 const SHEET = 2048;
-/** The colors of the classes in the service's own legend, from 10 centimeters on. */
-const COLORS = [0xccecff, 0x99ccff, 0x6e99ff, 0x3d66ff, 0x0033cc, 0x08306b];
+/** The colors of the classes as numbers. */
+const COLORS = FLOOD_COLORS.map((c) => parseInt(c.slice(1), 16));
 /** What a pixel is where the model has no water because a house stands there. */
 export const HOUSE = 255;
+
+/** The four pixels beside one, below 0 where the square ends. */
+const besideOf = (i, side) => { const x = i % side; return [x ? i - 1 : -1, x + 1 < side ? i + 1 : -1, i - side, i + side < side * side ? i + side : -1]; };
 
 /** The class of each pixel of one of the service's pictures, or HOUSE. */
 export function classesIn(data) {
@@ -45,16 +50,15 @@ export function toWalls(from, side, far) {
   let now = from;
   for (let n = 0; n < far; n++) {
     const next = now.slice();
-    for (let z = 0; z < side; z++) for (let x = 0; x < side; x++) {
-      const i = z * side + x;
+    for (let i = 0; i < now.length; i++) {
       if (now[i] !== HOUSE) continue;
       let most = -1;
-      for (const k of [x ? i - 1 : -1, x + 1 < side ? i + 1 : -1, z ? i - side : -1, z + 1 < side ? i + side : -1]) if (k >= 0 && now[k] !== HOUSE) most = Math.max(most, now[k]);
+      for (const k of besideOf(i, side)) if (k >= 0 && now[k] !== HOUSE) most = Math.max(most, now[k]);
       if (most >= 0) next[i] = most;
     }
     now = next;
   }
-  return now === from ? from.map((c) => (c === HOUSE ? 0 : c)) : now.map((c) => (c === HOUSE ? 0 : c));
+  return now.map((c) => (c === HOUSE ? 0 : c));
 }
 
 /** How far a class of the maps can be trusted to say where the surface is. A deep one covers a wide range, so there the shore says more. */
@@ -70,10 +74,9 @@ export function liftOf(classes, side, land, bed) {
   for (let i = 0; i < classes.length; i++) if (classes[i]) { own[i] = at.length; at.push(i); }
   const level = new Float32Array(at.length), wish = new Float32Array(at.length), trust = new Float32Array(at.length), beside = new Int32Array(at.length * 4);
   at.forEach((i, k) => {
-    const x = i % side, z = Math.floor(i / side);
     trust[k] = bed[i] ? BED : TRUST[classes[i]];
     level[k] = wish[k] = land[i] + (bed[i] ? 0 : TYPICAL[classes[i]]);
-    [x ? i - 1 : -1, x + 1 < side ? i + 1 : -1, z ? i - side : -1, z + 1 < side ? i + side : -1].forEach((n, j) => { beside[k * 4 + j] = n < 0 ? -1 : own[n]; });
+    besideOf(i, side).forEach((n, j) => { beside[k * 4 + j] = n < 0 ? -1 : own[n]; });
   });
   for (let round = 0; round < ROUNDS; round++) for (let k = 0; k < level.length; k++) {
     let sum = trust[k] * wish[k], many = trust[k];
@@ -103,15 +106,19 @@ export function halved(lift, side) {
 }
 
 /** `x` and `z` count pictures from the center, east and south. */
-const addressOf = ([lat, lon], layer, x, z) => {
-  const kx = METERS * Math.cos((lat * Math.PI) / 180), box = [lat - ((z + 1) * SHEET) / METERS, lon + (x * SHEET) / kx, lat - (z * SHEET) / METERS, lon + ((x + 1) * SHEET) / kx].map((n) => n.toFixed(9));
-  return `https://sgx.geodatenzentrum.de/wms_starkregen?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=${layer}&STYLES=&CRS=EPSG:4326&BBOX=${box}&WIDTH=${SHEET}&HEIGHT=${SHEET}&FORMAT=image/png&TRANSPARENT=TRUE`;
-};
+const addressOf = (center, layer, x, z) => `https://sgx.geodatenzentrum.de/wms_starkregen?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=${layer}&STYLES=&CRS=EPSG:4326&BBOX=${boxFrom(center, x * SHEET, z * SHEET, SHEET)}&WIDTH=${SHEET}&HEIGHT=${SHEET}&FORMAT=image/png&TRANSPARENT=TRUE`;
 const whole = (b) => b[0] === 0x89 && b.subarray(-8, -4).toString("latin1") === "IEND";
+
+/** One text for everything that the height of the water counts from: the ground of `scene.json` and the files that change it. `npm run check` compares it. */
+export function stampFor(folder, hills) {
+  const hash = createHash("sha256").update(`${stampOf(hills)}`);
+  for (const name of ["relief.json", "water.json"]) if (existsSync(join(folder, name))) hash.update(readFileSync(join(folder, name)));
+  return hash.digest("hex").slice(0, 12);
+}
 
 /** Writes `flood.json` and the pictures in `flood/`. `from` is a folder with pictures that you have already, as `agw_<x>_<z>.png` and `extrem_<x>_<z>.png`. The others are downloaded. */
 export async function addFlood(folder, say, { from } = {}) {
-  const read = (name) => JSON.parse(readFileSync(join(folder, name), "utf8")), { center, reach } = read("place.json"), { hills, drawn } = groundIn(folder);
+  const read = (name) => JSON.parse(readFileSync(join(folder, name), "utf8")), { center, reach } = read("place.json"), scene = read("scene.json"), { hills, drawn } = groundIn(folder, scene);
   if (!hills) throw new Error("Water can only rise on ground that isn't flat.");
   const land = groundOf(drawn), water = existsSync(join(folder, "water.json")) ? dug(land, readWater(read("water.json"), land)) : land;
   const half = Math.ceil(reach / SHEET), wide = 2 * half * SHEET, sheets = Array.from({ length: (2 * half) ** 2 }, (_, i) => [(i % (2 * half)) - half, Math.floor(i / (2 * half)) - half]);
@@ -128,11 +135,11 @@ export async function addFlood(folder, say, { from } = {}) {
     heavy.forEach((c, i) => { if (c === HOUSE) light[i] = HOUSE; });
     const side = SHEET / FLOOD_SIZE, near = [light, heavy].map((c) => toWalls(fewer(c, SHEET, FLOOD_SIZE), side, 2)), small = SHEET / FLOOD_WHOLE;
     [light, heavy].map((c) => toWalls(fewer(c, SHEET, FLOOD_WHOLE, 0.3), small, 1)).forEach((c, k) => { for (let row = 0; row < small; row++) all[k].set(c.subarray(row * small, (row + 1) * small), ((z + half) * small + row) * rough + (x + half) * small); });
+    const sheet = paired(...near, side);
     for (let b = 0; b < per; b++) for (let a = 0; a < per; a++) {
       const tile = [x * per + a, z * per + b];
       if (tile.some((n) => n < -last || n >= last)) continue;
-      const own = near.map((c) => { const out = new Uint8Array(FLOOD_TILE ** 2); for (let row = 0; row < FLOOD_TILE; row++) out.set(c.subarray((b * FLOOD_TILE + row) * side + a * FLOOD_TILE, (b * FLOOD_TILE + row) * side + (a + 1) * FLOOD_TILE), row * FLOOD_TILE); return out; });
-      files.set(tile.join("_"), await packed(paired(...own, FLOOD_TILE)));
+      files.set(tile.join("_"), await packed(sheet.clone().extract({ left: a * FLOOD_TILE, top: b * FLOOD_TILE, width: FLOOD_TILE, height: FLOOD_TILE })));
     }
   });
   const tiles = [...files.keys()], heights = new Float32Array(rough * rough), bed = new Uint8Array(rough * rough);
@@ -150,7 +157,7 @@ export async function addFlood(folder, say, { from } = {}) {
   rmSync(into, { recursive: true, force: true });
   mkdirSync(into);
   for (const [name, bytes] of files) writeFileSync(join(into, `${name}.webp`), bytes);
-  writeFileSync(join(folder, "flood.json"), `${JSON.stringify({ reach: wide / 2, tiles: last, read: new Date().toISOString().slice(0, 10) })}\n`);
+  writeFileSync(join(folder, "flood.json"), `${JSON.stringify({ reach: wide / 2, tiles: last, read: new Date().toISOString().slice(0, 10), ground: stampFor(folder, scene.hills) })}\n`);
   const kb = (names) => Math.round(names.reduce((n, name) => n + files.get(name).length, 0) / 1024);
   say(`${tiles.length} tiles with ${kb(tiles)} KB, and for the whole map ${["whole", "whole-small", "lift"].map((n) => `${n} ${kb([n])} KB`).join(", ")}`);
 }

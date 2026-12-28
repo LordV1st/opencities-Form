@@ -80,7 +80,7 @@ test("the journey through time names every picture that the map has, and ends to
 });
 
 test("the legend of the water has the colors and the depths of the map", async () => {
-  const { FLOOD_COLORS } = await import("../packages/opencities/src/engine/flood-shaders.ts"), { DEPTHS } = await import("../packages/opencities/src/engine/flood-format.mjs"), { regen } = await import("./seite/themen/regen.js"), { swatches } = regen.panel({}, {});
+  const { DEPTHS, FLOOD_COLORS } = await import("../packages/opencities/src/engine/flood-format.mjs"), { regen } = await import("./seite/themen/regen.js"), { swatches } = regen.panel({}, {});
   assert.deepEqual(swatches.map((s) => s.color), FLOOD_COLORS);
   assert.deepEqual(swatches.map((s) => s.name), DEPTHS.map((m) => `ab ${m < 1 ? `${m * 100} cm` : `${m} m`}`));
   // Every depth has its words, from less than the map shows to the deepest.
@@ -94,7 +94,7 @@ test("the evening of 2015 runs through in 40 seconds, and then gives the light a
   assert.equal(EVENING.north.length, EVENING.town.length);
   const city = { flood: async ({ level }) => { levels.push(level); } }, page = { refresh() {}, pour: (now) => glasses.push(now.shown), sky: (day) => skies.push(day) }, panel = () => regen.panel(city, page), press = () => panel().gauge.button.press();
   globalThis.document = { hidden: false };
-  mock.timers.enable({ apis: ["setTimeout"] });
+  mock.timers.enable({ apis: ["setInterval"] });
   const pass = (seconds) => { for (let i = 0; i < seconds * 1000; i++) mock.timers.tick(1); };
   try {
     await regen.on(city);
@@ -119,6 +119,6 @@ test("the evening of 2015 runs through in 40 seconds, and then gives the light a
     panel().buttons[0].press(); pass(3);
     regen.off(city);
     const heard = skies.length; pass(5);
-    assert.deepEqual([levels.at(-1), skies.at(-1), skies.length], [0, null, heard]);
+    assert.deepEqual([levels.at(-1), skies.length], [0, heard]);
   } finally { mock.timers.reset(); delete globalThis.document; }
 });

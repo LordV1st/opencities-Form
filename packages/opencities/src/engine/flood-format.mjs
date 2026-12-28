@@ -8,6 +8,8 @@ export const FLOOD_TILE = SHARP_TILE, FLOOD_SIZE = 2;
 export const FLOOD_WHOLE = 8, FLOOD_LIFT = 16;
 /** Where the classes of the maps start, in meters of water. Class 0 is anything below the first of them, which the maps leave out. */
 export const DEPTHS = [0.1, 0.3, 0.5, 1, 2, 4];
+/** Their colors, as the maps have them. */
+export const FLOOD_COLORS = ["#ccecff", "#99ccff", "#6e99ff", "#3d66ff", "#0033cc", "#08306b"];
 /** A typical depth of each class, from 0 on. */
 export const TYPICAL = [0, 0.2, 0.4, 0.75, 1.5, 3, 5];
 /** A picture has the lighter rain in red and the heavier one in green, and each class is this many shades more than the one before. Halfway between two shades is where the class ends, so a soft picture keeps its lines in the right place. */
