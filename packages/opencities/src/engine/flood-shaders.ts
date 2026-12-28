@@ -1,5 +1,5 @@
 import { CLASS_STEP, DEPTHS, FLOOD_COLORS, FLOOD_SIZE, LIFT_STEP, TYPICAL } from "./flood-format.mjs";
-import { fog, photo, sunlight } from "./shaders.ts";
+import { fog, opened, photo, sunlight } from "./shaders.ts";
 import { heaven, noise, ripples } from "./water-shaders.ts";
 
 const color = (hex: string) => `vec3(${[1, 3, 5].map((i) => (parseInt(hex.slice(i, i + 2), 16) / 255).toFixed(3)).join(", ")})`;
@@ -41,6 +41,7 @@ export const floodFragment = /* glsl */ `
   ${noise}
   ${ripples}
   ${rising}
+  ${opened}
   uniform sampler2D uWhole; uniform sampler2D uNear; uniform float uReach; uniform float uWide; uniform vec4 uBox;
   /** Meters for each pixel of the near picture. */
   const float PIXEL = ${FLOOD_SIZE.toFixed(1)};
@@ -58,6 +59,9 @@ export const floodFragment = /* glsl */ `
     return rains * SHADES;
   }
   void main() {
+    #ifdef PITS
+    if (inPit(vPos.xz)) discard;
+    #endif
     float c = risen(rainsAt(vPos.xz, max(length(dFdx(vPos)), length(dFdy(vPos))))), blur = clamp(fwidth(c) * 0.75, 0.03, 0.45), there = smoothstep(-blur, blur, c - 0.5);
     if (there < 0.01) discard;
     const vec3 tones[${FLOOD_COLORS.length}] = ${list("vec3", FLOOD_COLORS.map(color))};

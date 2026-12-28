@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { CLASS_STEP, FLOOD_SIZE, FLOOD_TILE, wholeBlock } from "./flood-format.mjs";
 import { floodFragment, floodVertex } from "./flood-shaders.ts";
-import { COAT, coatsOver } from "./coat.ts";
+import { COAT, type Coated, coatsOver } from "./coat.ts";
 import { bitmapOf, handOver } from "./pictures.ts";
 import { tilesAround, wrap } from "./sharp-format.mjs";
 
@@ -10,7 +10,7 @@ export type FloodMaps = { made: string; reach: number; tiles: number };
 type Uniforms = Record<string, THREE.IUniform>;
 type Host = {
   maps: FloodMaps; /** The folder with the pictures. */ base: string; renderer: THREE.WebGLRenderer; scene: THREE.Scene;
-  /** The ground as it is drawn, whose shapes the water borrows. */ terrain: { mesh: THREE.Object3D; material: THREE.Material };
+  /** The ground as it is drawn, whose shapes the water borrows. */ terrain: Coated;
   defines: Record<string, number>; uniforms: Uniforms; /** On a phone. */ small: boolean; still: boolean; wake: () => void;
 };
 
@@ -58,7 +58,7 @@ export async function floodOf({ maps: { reach, tiles }, base, renderer, scene, t
     uniforms: { ...uniforms, uNow, uTime, uWhole, uLift, uNear: { value: near }, uReach: { value: reach }, uWide: { value: wide * step }, uBox: { value: box } },
     // Laid over what is there. The picture itself stays solid, or the page would shine through the water.
     blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
-  }), { group, dress } = coatsOver(terrain, [paint], ORDER);
+  }), { group, dress, dispose } = coatsOver(terrain, [paint], ORDER);
   group.visible = false;
   scene.add(group);
 
@@ -140,7 +140,7 @@ export async function floodOf({ maps: { reach, tiles }, base, renderer, scene, t
       } catch { await new Promise((done) => setTimeout(done, wait)); }
     },
     status: () => ({ now: uNow.value, tiles: slots.filter(Boolean).length, full }),
-    dispose() { stop.abort(); group.removeFromParent(); paint.dispose(); near.dispose(); uWhole.value.dispose(); uLift.value.dispose(); },
+    dispose() { stop.abort(); dispose(); near.dispose(); uWhole.value.dispose(); uLift.value.dispose(); },
   };
 }
 export type Flood = Awaited<ReturnType<typeof floodOf>>;

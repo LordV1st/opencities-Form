@@ -409,17 +409,35 @@ export const terrainVertex = /* glsl */ `
   }
 `;
 
+/** Where the ground is cut open for a square or stairs below the street, as `hills.ts` lays it out. What lies on the ground ends there too, as in `coat.ts`. */
+export const opened = /* glsl */ `
+  #ifdef PITS
+  uniform vec4 uPit[PITS], uPitBox[PIT_BOXES]; uniform int uPitEnd[PIT_BOXES];
+  bool inPit(vec2 at) {
+    for (int b = 0; b < PIT_BOXES; b++) {
+      vec4 box = uPitBox[b];
+      if (at.x < box.x || at.y < box.y || at.x > box.z || at.y > box.w) continue;
+      bool open = false;
+      for (int i = b > 0 ? uPitEnd[b - 1] : 0; i < uPitEnd[b]; i++) {
+        vec4 s = uPit[i];
+        if ((s.y > at.y) != (s.w > at.y) && at.x < (s.z - s.x) * (at.y - s.y) / (s.w - s.y) + s.x) open = !open;
+      }
+      if (open) return true;
+    }
+    return false;
+  }
+  #endif
+`;
+
 export const terrainFragment = /* glsl */ `
   ${fog}
   ${water}
   ${photo}
   ${sunlight}
   ${floorShader}
+  ${opened}
   #ifdef TUNNELS
   uniform vec4 uEntry[TUNNELS], uExit[TUNNELS];
-  #endif
-  #ifdef PITS
-  uniform vec4 uPit[PITS], uPitBox[PIT_BOXES]; uniform int uPitEnd[PIT_BOXES];
   #endif
   uniform sampler2D uPaint; uniform vec3 uWaterColor; uniform vec3 uRoadColor; uniform float uHalf; uniform float uStorm;
   varying vec3 vPos; varying vec3 vNormal2; varying float vDist;
@@ -463,16 +481,7 @@ export const terrainFragment = /* glsl */ `
     }
     #endif
     #ifdef PITS
-    for (int b = 0; b < PIT_BOXES; b++) {
-      vec4 box = uPitBox[b];
-      if (vPos.x < box.x || vPos.z < box.y || vPos.x > box.z || vPos.z > box.w) continue;
-      bool open = false;
-      for (int i = b > 0 ? uPitEnd[b - 1] : 0; i < uPitEnd[b]; i++) {
-        vec4 s = uPit[i];
-        if ((s.y > vPos.z) != (s.w > vPos.z) && vPos.x < (s.z - s.x) * (vPos.z - s.y) / (s.w - s.y) + s.x) open = !open;
-      }
-      if (open) discard;
-    }
+    if (inPit(vPos.xz)) discard;
     #endif
     #ifdef TILED
     vec4 plain = texture2D(uPaint, onTile(vPos.xz));

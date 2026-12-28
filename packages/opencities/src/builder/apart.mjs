@@ -63,12 +63,15 @@ function treesIn(folder, { hills }, extras, place) {
   const ground = groundOf(hills), zero = zeroOf(hills, place), trees = lines ? withoutEchoes(scanned, read(folder, "power.json"), (x, z) => ground(x, z) + zero, place.center) : scanned;
   return Buffer.from((own ? treesWith(trees, changes, place.center) : trees).buffer);
 }
+/** Where the ground of a place is cut open, by `place.json` and by its extras. */
+export const pitsOf = (place, extras) => [...(place.pits ?? []), ...extras.flatMap((x) => x.pits ?? [])];
 /** Everything that the site needs from a place and that extras add to: `place.json` and the map, and other files that change, by name. */
 export function wholeOf(folder) {
   const { apart, ...place } = read(folder, "place.json"), extras = apart ? extrasIn(folder) : [], scene = sceneIn(folder, extras), trees = treesIn(folder, scene, extras, place), files = { ...(trees && { "trees.bin": trees }) };
   if (!apart) return { place, scene, files, apart: false };
   const credits = extras.flatMap((x) => x.credit ?? []).map(({ german: _, ...s }) => s);
   if (credits.length) place.sources = [...place.sources, ...credits];
+  if (extras.some((x) => x.pits)) place.pits = pitsOf(place, extras);
   if (extras.some((x) => x.clear?.things || [...THINGS, ...LINES].some((k) => x[k]))) files["street-things.json"] = JSON.stringify(thingsWith(existsSync(join(folder, "street-things.json")) ? read(folder, "street-things.json") : NOTHING, extras, place.center));
   if (extras.some((x) => x.clear?.crops)) files["fields.json"] = JSON.stringify(fieldsWith(read(folder, "fields.json"), extras, place.center));
   const drawn = all(folder, "models").filter((m) => m.deck);

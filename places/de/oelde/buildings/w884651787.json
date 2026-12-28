@@ -1,0 +1,18 @@
+{
+  "id": "w884651787",
+  "name": "Workout Fitness, Wellness & Spa",
+  "by": "LordV1st",
+  "facts": {
+    "height": {
+      "value": 5.6,
+      "source": "https://www.opengeodata.nrw.de/produkte/geobasis/hm/bdom50_las/bdom50_las/",
+      "checked": "2026-12-28"
+    }
+  },
+  "shapeSources": [
+    "https://www.openstreetmap.org/way/884651787",
+    "https://www.opengeodata.nrw.de/produkte/geobasis/hm/bdom50_las/bdom50_las/",
+    "https://www.bezreg-koeln.nrw.de/geobasis-nrw/produkte-und-dienste/luftbild-und-satellitenbildinformationen/aktuelle-luftbild-und-0"
+  ],
+  "notes": "The shape is the 3D model workout-fitness-oelde, and its notes say what is measured and what is assumed. The height is the edge of the hall's roof over the average ground. That ground lies 3.3 m higher at the hall than behind the annex, where the house shows two floors. Photos by LordV1st of December 2026 show all four sides."
+}

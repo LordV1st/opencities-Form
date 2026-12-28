@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { COAT, coatsOver } from "./coat.ts";
+import { COAT, type Coated, coatsOver } from "./coat.ts";
 import { flatVertex } from "./shaders.ts";
 import { washFragment } from "./wash-shaders.ts";
 
@@ -13,7 +13,7 @@ export type Wash = {
   drift?: Drift;
 };
 type Host = {
-  scene: THREE.Scene; /** The ground as it is drawn, whose shapes the colors borrow. */ terrain: { mesh: THREE.Object3D; material: THREE.Material };
+  scene: THREE.Scene; /** The ground as it is drawn, whose shapes the colors borrow. */ terrain: Coated;
   defines: Record<string, number>; uniforms: Record<string, THREE.IUniform>;
   /** From latitude and longitude to meters east and south of the middle of the map. */
   spot: (at: [lat: number, lon: number]) => [x: number, z: number];
@@ -52,7 +52,7 @@ export function washOf({ scene, terrain, defines, uniforms, spot, still, wake }:
     ...COAT, depthFunc,
     // Laid over what is there. The picture itself stays solid, or the page would shine through.
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
-  })), { group, dress } = coatsOver(terrain, paints, ORDER);
+  })), { group, dress, dispose } = coatsOver(terrain, paints, ORDER);
   scene.add(group);
   let shown: Wash | null = null, flowing: Drift | null = null, chosen: [lat: number, lon: number] | null = null;
 
@@ -97,7 +97,7 @@ export function washOf({ scene, terrain, defines, uniforms, spot, still, wake }:
       return seen;
     },
     status: () => ({ on: shown !== null, turned: own.uTurn.value, blows: own.uBlows.value }),
-    dispose() { group.removeFromParent(); for (const paint of paints) paint.dispose(); for (const { value } of [own.uFrom, own.uTo, own.uDrift, own.uNoise]) value.dispose(); },
+    dispose() { dispose(); for (const { value } of [own.uFrom, own.uTo, own.uDrift, own.uNoise]) value.dispose(); },
   };
 }
 export type Washed = ReturnType<typeof washOf>;
