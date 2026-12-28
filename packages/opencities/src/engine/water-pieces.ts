@@ -291,12 +291,11 @@ export function waterPieces({ water: { streams, lakes, bridges: every }, land, g
   }
   for (const b of bridges) for (const cells of [wide, close]) cells.at(b.x, b.z).bridges.push(b);
 
-  const currents = new Map<Stream, Current>(), current = (s: Stream) => { let c = currents.get(s); if (!c) currents.set(s, (c = currentOf(s))); return c; };
   const opened = () => shape({ position: 3 }), bare = () => shape({ position: 3, aWet: 1 });
   const sheet = (shape: THREE.BufferGeometry | null, ...coats: Sheet["coats"]): Sheet[] => (shape ? [{ shape, coats }] : []);
   const lay = (runs: Run[], lakes: Lake[], bridges: Bridge[]) => {
     const mark = opened(), keep = opened(), surface = shape(SURFACE);
-    for (const { stream, from, to } of runs) { openStream(mark, land, stream.cuts, from, to); fillStream(surface, land, stream, current(stream), from, to); }
+    for (const { stream, from, to } of runs) { openStream(mark, land, stream.cuts, from, to); fillStream(surface, land, stream, currentOf(stream), from, to); }
     for (const l of lakes) { openLake(mark, land, l, own); closeIslands(keep, land, l); fillLake(surface, land, l); }
     for (const b of bridges) closeBridge(keep, land, b);
     return [...sheet(mark.done(), ["mark", 0.1], ["far", 0.3]), ...sheet(keep.done(), ["keep", 0.2]), ...sheet(surface.done(), ["surface", 0.6])];

@@ -58,6 +58,10 @@ test("what is written passes the check, and mistakes don't", () => {
   assert.match(checkWater(packed(met, flat), about)[0], /two parts of Test Brook run against each other/);
   met.streams[1].name = "Another Brook";
   assert.deepEqual(checkWater(packed(met, flat), about), []);
+  // Two arms of one brook may end in a third stream.
+  met.streams[1].name = "Test Brook";
+  met.streams.push({ kind: 1, ends: [0, 0], cut: Array.from({ length: 11 }, (_, i) => ({ ...cut(100, 18 - i * 0.01), at: [100, 23 - i * 4] })) });
+  assert.deepEqual(checkWater(packed(met, flat), about), []);
   const lost = file();
   lost.lakes[0].shore[0] = 90_000;
   assert.match(checkWater(lost, about)[0], /lake Test Pond/);
@@ -150,7 +154,8 @@ test("waves run down a stream for as long as anyone looks, also where it gets fa
   const passes = (i) => (pace * 4) / (waves[i + 1] - waves[i]);
   assert.ok(passes(37) > 2 * passes(5), "the waves run faster down the slope too");
   // With each spot's own speed they turned back after about a minute.
-  for (const [moved] of surfaceFragment.matchAll(/uTime \*[^;]*/g)) assert.doesNotMatch(moved, /vFlow\.z/);
+  assert.match(surfaceFragment, /gone = uTime \* vWay\.z;/);
+  for (const line of surfaceFragment.split(/;|\n/).filter((l) => /uTime/.test(l))) assert.doesNotMatch(line, /vFlow\.z/);
   near(currentOf({ kind: 0, cuts: cuts.slice(0, 2) }).waves[1], 4, 1e-9);
 });
 

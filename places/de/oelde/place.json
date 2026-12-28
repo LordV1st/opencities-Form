@@ -242,7 +242,7 @@
       "name": "Landesamt für Natur, Umwelt und Klima NRW, Gewässerstationierungskarte (GSK3E)",
       "license": "Datenlizenz Deutschland Zero 2.0",
       "url": "https://www.opengeodata.nrw.de/produkte/umwelt_klima/wasser/oberflaechengewaesser/gsk3e/",
-      "used": "Which way the water runs at four places where the bed is too level to tell"
+      "used": "Which way the water runs at five places where the bed is too level to tell"
     },
     {
       "name": "Geobasis NRW, 3D building models LoD2, edited by OpenCities",
@@ -542,6 +542,13 @@
       "id": "w1507839383",
       "toward": 355,
       "why": "The bed rises by only 20 cm, and the state's map of streams runs the other way than OpenStreetMap.",
+      "source": "https://www.opengeodata.nrw.de/produkte/umwelt_klima/wasser/oberflaechengewaesser/gsk3e/",
+      "checked": "2026-12-28"
+    },
+    {
+      "id": "w561038031",
+      "toward": 270,
+      "why": "The bed falls by only 20 cm toward the east, where the ditch ends. The state's map of streams runs west into the next one.",
       "source": "https://www.opengeodata.nrw.de/produkte/umwelt_klima/wasser/oberflaechengewaesser/gsk3e/",
       "checked": "2026-12-28"
     },
