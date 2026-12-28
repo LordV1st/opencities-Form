@@ -11,7 +11,7 @@ const live = follow("wetter", () => show()), now = () => (live.state.fresh ? liv
 const page = {
   id: "weather", get title() { return now() ? wordsOf(now()).title : "Wetter"; },
   body() {
-    if (!now()) return [make("p", "Zurzeit gibt es keine aktuellen Wetterdaten.")];
+    if (!now()) return [make("p", "Zurzeit gibt es keine aktuellen Wetterdaten. Die Karte zeigt so lange schönes Wetter.")];
     const { rows: list, stations } = wordsOf(now()), note = make("p", `${stations} Quelle: `, { className: "note" }), about = make("details");
     note.append(make("a", "Deutscher Wetterdienst", { href: "https://www.dwd.de/", target: "_blank", rel: "noopener" }), ", bearbeitet.");
     about.append(make("summary", "Daten und Genauigkeit"), $("about-weather").content.cloneNode(true));

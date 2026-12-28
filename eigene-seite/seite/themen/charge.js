@@ -1,12 +1,12 @@
 // The charging stations, and whether they are free right now. The live status runs only while someone looks at it, with the
 // theme on or the card of a station open.
-import { icon, make, monthOf } from "../bau.js";
+import { icon, make, runs } from "../bau.js";
 import { clock, hintOf, makeOf, rowsOf, statesOf } from "../laden.js";
 import { follow } from "../live.js";
 import { nearest } from "./naechste.js";
 
 /** What the dots over the stations say, with the sign in each of them, so that nobody needs the colors. */
-const DOTS = { free: "Etwas frei", busy: "Alles belegt", silent: "Defekt oder unbekannt" };
+const DOTS = { free: "Etwas frei", busy: "Alles belegt", silent: "Außer Betrieb oder unbekannt" };
 const CREDIT = ["Live-Status: ", ["MobiData BW", "https://mobidata-bw.de/dataset/e-ladesaulen"], " mit Daten von Eco-Movement und EnBW, ", ["CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/deed.de"]];
 const credit = () => CREDIT.map((c) => (Array.isArray(c) ? make("a", c[0], { href: c[1], target: "_blank", rel: "noopener" }) : c));
 const dot = (state) => icon(`d-${state}`);
@@ -16,7 +16,7 @@ let live = null, on = false, /** The station whose card is open. */ open = null;
 /** The last report of each charging point by its number, or null while there is nothing current. */
 const heard = () => (live.state.on && live.state.fresh ? new Map(Object.entries(live.state.data)) : null);
 const tune = () => { if (on || open) live.start(); else live.stop(); };
-const status = () => (live.state.fresh ? `Stand ${clock(live.state.at)} Uhr` : live.state.loading ? "Live-Status wird abgefragt …" : "Zurzeit gibt es keine aktuellen Daten.");
+const status = () => (live.state.fresh ? `Stand ${clock(live.state.at)} Uhr.` : live.state.loading ? "Live-Status wird abgefragt …" : "Der Live-Status lässt sich gerade nicht abrufen.");
 /** On a phone the card is taller than the post, so the view comes from a bit higher and leaves more room for the card. The side with the plugs of a station's first post, or the one where nothing stands in front of it. */
 const poseOf = (city, { posts: [{ at, facing }], view = facing - 28 }) => ({ at, facing: (view + 180) % 360, distance: 7, rise: globalThis.innerWidth < globalThis.innerHeight ? 0.42 : 0.3, lift: city.knoll(at) + 0.6, down: 0.26 });
 
@@ -36,7 +36,7 @@ export const charge = {
     return {
       text: `${all.length} Stationen mit ${points} Ladepunkten. ${status()}`,
       legend: live.state.fresh ? Object.entries(DOTS).map(([state, name]) => ({ mark: dot(state), name, value: String(all.filter((s) => s.state === state).length) })) : [],
-      buttons: [{ name: "Nächste ansehen", press: () => next() }, { name: "Nächste freie", press: () => next((s) => s.state === "free"), disabled: !all.some((s) => s.state === "free") }],
+      buttons: [{ name: "Nächste freie Säule", press: () => next((s) => s.state === "free"), disabled: !all.some((s) => s.state === "free") }],
       note: credit(),
     };
   },
@@ -47,12 +47,12 @@ export const charge = {
     return {
       name: `Ladesäule ${station.name}`,
       states: rowsOf([...posts.flatMap((p) => p.points), ...loose], heard()).map(({ state, text, word, note }) => ({ mark: dot(state === "off" ? "silent" : state ?? "idle"), text, note, word })),
-      rows: [["Adresse", [street, town].filter(Boolean).join(", ")], ["Betreiber", operator], ["Geöffnet", always && "rund um die Uhr"], ["In Betrieb", since && `seit ${monthOf(since)}`], ["Modell", makeOf(station)]].filter(([, value]) => value),
+      rows: [["Adresse", [street, town].filter(Boolean).join(", ")], ["Betreiber", operator], ["Geöffnet", always && "rund um die Uhr"], ["In Betrieb", since && runs(station)], ["Modell", makeOf(station)]].filter(([, value]) => value),
       note: live.state.fresh ? "" : status(),
       foot: [[hintOf(station), posts.some((p) => p.guess) && "Der genaue Platz ist geschätzt."].filter(Boolean).join(" "), " ", ...credit()],
     };
   },
-  more: "Nächste ansehen",
+  more: "Nächste Säule",
   // Counts from where the visitor is, once they share that.
   mine: true,
   next(city, from, wanted = () => true) {

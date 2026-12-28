@@ -216,6 +216,7 @@ dialog::backdrop{background:#2a1310a6}
 .sheet h2{margin:0 48px 6px 0;font-size:24px}
 .sheet h3{margin:18px 0 4px;font-size:17px}
 .sheet p{margin:0;max-width:64ch}
+.sheet p+p{margin-top:8px}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0 28px}
 dl{margin:0}
 dt{font-weight:600;margin-top:7px}

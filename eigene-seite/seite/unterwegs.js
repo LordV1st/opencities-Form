@@ -1,6 +1,6 @@
 // Where someone is while they walk, drive or fly: the name of their street, and a small map of the city around them that
 // grows when they tap it. On the large one a tap takes them somewhere else.
-import { $ } from "./bau.js";
+import { $, TAP } from "./bau.js";
 import { named, streetAt } from "./strasse.js";
 
 let map = null, timer = 0, /** Counts the walks, so that nothing slow of the last one shows up in the next. */ walk = 0, streets = null;
@@ -37,5 +37,6 @@ export const guide = {
     $("plan").hidden = $("street").hidden = true;
   },
 };
+$("plan").querySelector(".tip").textContent = `Eine Stelle ${TAP}, um dort weiterzugehen.`;
 $("grow").onclick = () => size(true);
 $("shrink").onclick = () => size(false);

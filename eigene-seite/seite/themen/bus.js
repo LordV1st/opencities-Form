@@ -1,4 +1,4 @@
-import { make } from "../bau.js";
+import { make, TAP } from "../bau.js";
 
 /** True for the ways of all lines, or the number of the one line that someone chose. */
 let shown = true;
@@ -18,7 +18,7 @@ export const bus = {
   panel(city, { refresh }) {
     const choose = (ref) => { shown = shown === ref ? true : ref; bus.on(city); refresh(); };
     return {
-      text: "Haltestelle oder Bus antippen zeigt die nächsten Abfahrten. Eine Linie antippen zeigt nur ihren Weg.",
+      text: `Für die nächsten Abfahrten eine Haltestelle ${TAP}, für die nächsten Halte einen Bus. Eine Linie aus der Liste zeigt nur ihren Weg.`,
       legend: city.buses().lines.map(({ ref, color, to }) => ({ mark: make("b", ref, { className: "ref" }), color, name: goes(to), press: () => choose(ref), pressed: shown === ref })),
       note: "Beispielfahrplan, keine Echtzeit.",
     };

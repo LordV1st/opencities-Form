@@ -23,3 +23,10 @@ export const inWords = (day) => new Intl.DateTimeFormat("de-DE", { dateStyle: "l
 export const dayOf = (time) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(time);
 /** A distance the way people say it. */
 export const farOf = (meters) => (meters < 950 ? `${number(Math.max(50, Math.round(meters / 50) * 50))} m` : `${number(meters / 1000, 1)} km`);
+/** Since when a plant runs, or that it is only planned. The month that the register names for some of those may be over by now, so this never says that a plant doesn't run yet. */
+export const runs = ({ since, planned }) => (since ? `seit ${monthOf(since)}` : `laut Register geplant${planned === true ? "" : ` für ${monthOf(planned)}`}`);
+export const mouse = Boolean(globalThis.matchMedia?.("(hover: hover) and (pointer: fine)").matches);
+/** What people do to open something on the map. */
+export const TAP = mouse ? "anklicken" : "antippen";
+/** Where a link leads, such as "potts.de". */
+export const hostOf = (link) => new URL(link).hostname.replace(/^www\./, "");

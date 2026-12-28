@@ -52,6 +52,6 @@ test("whoever turns on what is only planned sees its color explained", () => {
     assert.match(panel(false, [built, ...plans]).text, /Weitere 2 sind geplant/);
     assert.deepEqual([false, true].map((planned) => panel(planned, [built, ...plans]).legend.length), [1, 2], id);
     assert.doesNotMatch(panel(false, [built]).text, /geplant/);
-    assert.equal(panel(false, [built]).buttons.length, 1);
+    assert.deepEqual([[built], [built, ...plans]].map((all) => panel(false, all).buttons.length), [0, 1]);
   }
 });
