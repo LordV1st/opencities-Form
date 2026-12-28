@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { Ground } from "./hills.ts";
 import { SHAPES, type ShapeName } from "./street-thing-shapes.ts";
 import { thingFragment, thingShadowFragment, thingShadowVertex, thingVertex } from "./street-thing-shaders.ts";
+import { FENCES } from "./fences.ts";
 import { faceOf, sheetOf, SIGNS } from "./street-signs.ts";
 
 /** A spot in tenths of a meter east and north of the middle of the map, and the compass direction that the thing looks. */
@@ -11,11 +12,13 @@ export type StreetThingsFile = {
   source: string; license: string; read: string; skip: Record<string, string>;
   lamps: [...At, tall: number][]; usual: [...At, tall: number][]; benches: [...At, back: number][]; tables: At[]; bins: [number, number][]; letters: At[]; bollards: [number, number, striped: number][];
   guides: [number, number, bikes: number, ...ways: number[]][]; boards: [...At, name: string][]; signs: [...At, ...plates: string[]][]; signals: [number, number][];
+  /** Fences that someone added by hand: the place of their kind in `FENCES`, how tall they are in tenths of a meter, and their line. */
+  fences?: [kind: number, tall: number, ...line: number[]][];
 };
 type Host = { file: StreetThingsFile; ground: Ground; scene: THREE.Scene; uniforms: Record<string, THREE.IUniform>; small: boolean; dense: () => number };
 export type StreetThings = ReturnType<typeof streetThingsOf>;
-/** One copy of a shape: where it stands, which way it looks, and four numbers of its own. */
-type Copy = { shape: ShapeName; x: number; z: number; up: number; turn: number; own: [number, number, number, number]; far: number };
+/** One copy of a shape: where it stands, which way it looks, and four numbers of its own. Panels of fences also have a width and a height. */
+type Copy = { shape: ShapeName; x: number; z: number; up: number; turn: number; own: [number, number, number, number]; far: number; size?: [wide: number, tall: number] };
 
 /** How far away things are drawn, how far someone moves before they are chosen again, and how far away the map must be to leave them all out. */
 const LAMPS = 520, REST = 260, AGAIN = 36, HIGH = 900;
@@ -67,11 +70,24 @@ export function streetThingsOf({ file, ground, scene, uniforms, small, dense }: 
     ways.forEach((way, i) => { const a = (way * Math.PI) / 180, dx = Math.sin(a), dz = -Math.cos(a), o = wide / 2 + 0.05; plate(x + dx * o, z + dz * o, Math.atan2(dx, dz) - Math.PI / 2, 2.35 + (i + 0.5) * (high + 0.04), kind, `${kind}Back`, 0); });
   }
   for (const [e, n, turn, name] of file.boards) { const [x, z] = at(e, n), t = facing(turn), [wide, high] = SIGNS.board.size; for (const s of [-1, 1]) upright(x + Math.cos(t) * s * wide * 0.46, z - Math.sin(t) * s * wide * 0.46, 1 + high); plate(x, z, t, 0.95 + high / 2, name ? `board|${name}` : "board", null, 0.04); }
+  for (const [kind, high, ...line] of file.fences ?? []) {
+    const [shape, { panel }] = Object.entries(FENCES)[kind] as [ShapeName, { panel: number }], tall = high / 10, spots = Array.from({ length: line.length / 2 }, (_, i) => at(line[i * 2], line[i * 2 + 1]));
+    upright(...spots[0], tall);
+    for (let i = 1; i < spots.length; i++) {
+      const [ax, az] = spots[i - 1], dx = spots[i][0] - ax, dz = spots[i][1] - az, long = Math.hypot(dx, dz), n = Math.max(1, Math.round(long / panel)), wide = long / n;
+      for (let k = 0; k < n; k++) {
+        const on = (t: number) => [ax + dx * t, az + dz * t] as const, [x, z] = on((k + 0.5) / n);
+        copies.push({ shape, x, z, up: 0, turn: -Math.atan2(dz, dx), own: [1, wide, tall, 0], far: REST, size: [wide, tall] });
+        upright(...on((k + 1) / n), tall);
+        for (let o = 0.3; o < wide; o += 0.3) { const [px, pz] = on((k + o / wide) / n); solid.push({ x: px, z: pz, r: 0.18, tall }); }
+      }
+    }
+  }
 
   const { canvas, across, down } = sheetOf([...cells.keys()], small ? 160 : 288), faces = keep(new THREE.CanvasTexture(canvas));
   faces.anisotropy = 8; faces.premultiplyAlpha = true;
   const uPixel = { value: 0.001 }, sun = uniforms.uSun, meshes = (Object.keys(SHAPES) as ShapeName[]).filter((s) => copies.some((c) => c.shape === s)).map((shape) => {
-    const mine = copies.filter((c) => c.shape === shape), far = mine[0].far, defines = { ...(shape === "face" && { SIGN: 1 }), ...(POSTS.includes(shape) && { POST: 1 }) }, paint = { ...uniforms, uFaces: { value: faces }, uGrid: { value: new THREE.Vector2(across, down) }, uPixel, uEnd: { value: far } };
+    const mine = copies.filter((c) => c.shape === shape), far = mine[0].far, defines = { ...(shape === "face" && { SIGN: 1 }), ...(shape === "wires" && { WIRES: 1 }), ...(POSTS.includes(shape) && { POST: 1 }) }, paint = { ...uniforms, uFaces: { value: faces }, uGrid: { value: new THREE.Vector2(across, down) }, uPixel, uEnd: { value: far } };
     const g = keep(SHAPES[shape]()), own = new THREE.InstancedBufferAttribute(new Float32Array(mine.length * 4), 4), foot = new THREE.InstancedBufferAttribute(new Float32Array(mine.length), 1);
     g.setAttribute("aOwn", own); if (shape === "face") g.setAttribute("aFoot", foot);
     const thing = keep(new THREE.InstancedMesh(g, keep(new THREE.ShaderMaterial({ defines, vertexShader: thingVertex, fragmentShader: thingFragment, uniforms: paint, side: THREE.DoubleSide })), mine.length));
@@ -94,7 +110,7 @@ export function streetThingsOf({ file, ground, scene, uniforms, small, dense }: 
       for (const c of mine) {
         if (Math.hypot(c.x - x, c.z - z) > far + AGAIN) continue;
         const low = ground(c.x, c.z);
-        seat.position.set(c.x, low + c.up, c.z); seat.rotation.y = c.turn; seat.updateMatrix();
+        seat.position.set(c.x, low + c.up, c.z); seat.rotation.y = c.turn; seat.scale.set(c.size?.[0] ?? 1, c.size?.[1] ?? 1, 1); seat.updateMatrix();
         own.setXYZW(n, ...c.own); foot.setX(n, low); thing.setMatrixAt(n++, seat.matrix);
       }
       thing.count = shadow.count = n;

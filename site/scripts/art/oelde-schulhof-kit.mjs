@@ -1,8 +1,7 @@
 // What the yards and gardens of Oelde's schools and kindergartens are made of: sand and paint on the ground, benches, tables, fences, climbing frames, swings, slides, sails and seats of stone.
 // Everything is given in the grid of the site that the buildings are drawn in (oelde-schule-kit.mjs): [x, y] in meters, and a height above the ground of the map at that spot.
-import { readFileSync, writeFileSync } from "node:fs";
 import { chances, cloud, cut, DULL, fromSvg, ground, leaves, METAL, PAINT, painted, paving, PICTURE, putOnMap, STONE, wires, wood } from "./oelde-park-kit.mjs";
-import { CENTER, FOLDER, inside, KX, KY, parkOf } from "./oelde-park-data.mjs";
+import { CENTER, inside, KX, KY, parkOf } from "./oelde-park-data.mjs";
 
 const { PI, abs, ceil, cos, hypot, max, min, round, sin } = Math;
 const rad = (a) => (a * PI) / 180, rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)), mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * max(0, min(1, t)));
@@ -172,12 +171,4 @@ const floorTo = (v, step) => Math.floor(v / step) * step;
 export async function putYard(id, { site, spot, name, notes, source = PHOTOS, open, draw }) {
   const [lat, lon] = site.earth(spot);
   await putOnMap(id, { name, spot: parkOf([(lon - CENTER[1]) * KX, (lat - CENTER[0]) * KY]), source, notes, open, draw: (m, light, phone) => draw(yard(site, m), light, phone) }, pictures);
-}
-
-/** Takes the trees out of trees.bin that stand inside an outline on a site, because a house stands there now or the laser scan took the edge of a roof for a tree. */
-export function clearTrees(site, outline, why) {
-  const file = `${FOLDER}trees.bin`, bytes = readFileSync(file), trees = new Int16Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length)), kept = [];
-  const ring = outline.map((p) => { const [lat, lon] = site.earth(p); return [(lon - CENTER[1]) * KX, (lat - CENTER[0]) * KY]; });
-  for (let i = 0; i < trees.length; i += 3) if (!inside(ring, [trees[i] / 2, trees[i + 1] / 2])) kept.push(trees[i], trees[i + 1], trees[i + 2]);
-  if (kept.length < trees.length) { writeFileSync(file, Buffer.from(Int16Array.from(kept).buffer)); console.log(`${(trees.length - kept.length) / 3} trees taken out: ${why}`); }
 }

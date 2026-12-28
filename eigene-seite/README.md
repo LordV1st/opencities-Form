@@ -132,3 +132,20 @@ Neue Informationen bekommen keinen eigenen Knopf, sondern eine Kachel unter „T
 - Der Knopf „Standort“ erscheint nur auf Geräten, die man mit dem Finger bedient, und braucht eine Adresse mit `https`. `_headers` erlaubt die Ortung nur der Seite selbst. iPhones fragen zusätzlich nach „Bewegung und Ausrichtung“, sonst dreht sich die Karte nur beim Gehen.
 - Der Kompass zeigt nach magnetisch Nord. `ortung.js` rechnet 3,7 Grad dazu (World Magnetic Model 2025 für Oelde Anfang 2027). Der Wert wächst um etwa 0,15 Grad im Jahr.
 - Lette und Sünninghausen liegen knapp außerhalb der Karte. Die Suche sagt das.
+
+## Kleine Änderungen
+
+Für ein Schild, eine Bank, einen Spielplatz oder ein einzelnes Haus gibt es einen kurzen Weg. Er dauert in der Cloud ein bis zwei Minuten statt bis zu 25.
+
+1. **Die Stelle beschreiben.** Schilder, Bänke, Zäune, Bäume und kleine Hügel kommen in eine Datei `places/de/oelde/extras/<name>.json`, siehe „Add a sign, a bench or a fence“ in `AGENTS.md`. Mit `find` lässt sich die Stelle suchen. Neue Arten dafür gehören auch in `seite/listen.js`. Ein 3D-Modell bekommt wie bisher Dateien in `models/` und `near/`. `scene.json` bleibt dabei unverändert, und kein anderes Skript muss noch einmal laufen, solange der Boden unter dem Modell gleich bleibt. Bringt es eine neue Quelle mit, braucht sie einen deutschen Eintrag in `USED` in `bauen.mjs`, sonst hält der Bau an und sagt es.
+2. **Bauen, vergleichen und prüfen:**
+
+   ```sh
+   node eigene-seite/kurz.mjs --alt=/pfad/oelde-seite-vorige-fassung.zip --name=spielplatz --fertig --ohne=a2
+   ```
+
+   `--alt` ist die Fassung, die gerade veröffentlicht ist, als Zip-Datei oder ausgepackt. Kamen danach schon Änderungspakete, stehen sie mit Kommas dahinter: `--alt=voll.zip,oelde-schild.zip`. `--fertig` und `--ohne` müssen zu dieser Fassung passen. Der Befehl baut nur Oelde, vergleicht jede Datei, nennt die Stellen, an denen sich etwas geändert hat, lässt die Ortsprüfung und die Tests der Seite laufen und macht Bilder der ersten beiden Stellen, vorher und nachher. Steht ein Baum im Weg, gibt `--blick=51.8199,8.1434,0,60,0.45,2` eine andere Ansicht vor.
+3. **Das Ergebnis lesen.** Der kurze Weg reicht nur, wenn das Programm der Seite gleich geblieben ist und jede Änderung zu einer bekannten Stelle gehört. Sonst sagt der Befehl, warum die volle Prüfung nötig ist, und endet mit einem Fehler. Das ist auch so, wenn ein Modell eines der knapp 600 Häuser ersetzt, von denen es keine amtliche Dachform gibt: Die Dachfarben der anderen kleinen Häuser dieser Art werden dann neu ausgelost, weil sie von ihrer Nummer in der Liste abhängen. Von den übrigen 97 Prozent hängt nichts anderes ab. Die Bilder schaut sich trotzdem jemand an.
+4. **Das Änderungspaket** liegt als `.cache/eigene-seite/oelde-<name>.zip` bereit, mit seiner Prüfsumme daneben. Es enthält nur die neuen Dateien, dazu die Liste aller Dateien der fertigen Fassung mit SHA-256, die umbenannten und die wegfallenden Dateien und die Summe der Fassung, auf die es aufbaut. `LIESMICH.txt` darin beschreibt, wie man beides zusammensetzt. Ein Skript ist absichtlich nicht dabei.
+
+Auch ein kleines Paket braucht vor dem Veröffentlichen eine eigene Freigabe.

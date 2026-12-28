@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as THREE from "three";
+import { FENCES } from "../src/engine/fences.ts";
 import { townsIn } from "../src/builder/records.mjs";
 import { compass, lotsOf, onLine, thingsOf } from "../src/builder/street-things.mjs";
 import { checkParking, checkStreetThings } from "../src/check.mjs";
@@ -118,7 +119,8 @@ test("every shape is light, stands on the ground and has what the shader needs",
     assert.ok(n / 3 < 900, `${name} has ${n / 3} triangles`);
     for (const [k, size] of [["aColor", 3], ["aPart", 1], ["aLift", 1], ["uv", 2], ["normal", 3]]) { assert.equal(g.attributes[k]?.count, n, `${name} ${k}`); assert.equal(g.attributes[k].itemSize, size); }
     g.computeBoundingBox();
-    if (name !== "face") assert.ok(g.boundingBox.min.y <= 0.02 && g.boundingBox.min.y > -0.5, `${name} starts at ${g.boundingBox.min.y}`);
+    // Signs and the panels of fences hang on posts of their own.
+    if (name !== "face" && !FENCES[name]) assert.ok(g.boundingBox.min.y <= 0.02 && g.boundingBox.min.y > -0.5, `${name} starts at ${g.boundingBox.min.y}`);
   }
   const lamp = SHAPES.armLamp(); lamp.computeBoundingBox();
   assert.ok(lamp.boundingBox.max.z > 1.2 && lamp.boundingBox.max.z < 1.6 && lamp instanceof THREE.BufferGeometry);

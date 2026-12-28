@@ -462,5 +462,33 @@
         ]
       ]
     }
+  ],
+  "apart": [
+    "bewegungspark-oelde",
+    "bewegungspark-oelde-streetball",
+    "bewegungspark-oelde-bolzplatz",
+    "bewegungspark-oelde-kletterfelsen",
+    "pumptrack-oelde",
+    "stall-bergelerweg",
+    "stall-bergelerweg-silos",
+    "stall-bergelerweg-lager",
+    "stall-bergelerweg-hof",
+    "bruecke-weitkampweg",
+    "ortsschild-weitkampweg",
+    "flachbau-weitkampweg",
+    "haus-dunkelrotes-dach",
+    "schulhof-overbergschule",
+    "schulhof-gesamtschule",
+    "schulhof-albert-schweitzer-schule",
+    "schulhof-thomas-morus-gymnasium",
+    "schulhof-von-ketteler-schule",
+    "schulhof-edith-stein-schule",
+    "schulhof-lambertus-schule",
+    "schulgelaende-bultstrasse",
+    "schulhof-bultstrasse-ganztag",
+    "garten-kita-sproesslinge",
+    "kita-langstruempfe",
+    "garten-kita-langstruempfe",
+    "wegweiser-a2-abfahrt"
   ]
 }
