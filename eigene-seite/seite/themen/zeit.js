@@ -1,9 +1,9 @@
 // The land as old maps and photos show it, one year at a time. The map knows the years, and this file what to say about them.
-/** What each picture is. `day` is when the photos of the town center were taken, as the state's server tells. `gaps` says what is missing. */
+/** What each picture is. `day` is when the photos of the town center were taken, as the state's server tells. `gaps` says what is missing, and `credit` who has to be named on a photo of the map. */
 const PICTURES = {
   1840: { name: "um 1840", text: "Preußische Uraufnahme, von Hand gezeichnet zwischen 1836 und 1850" },
   1900: { name: "um 1900", text: "Preußische Neuaufnahme, gezeichnet zwischen 1891 und 1912" },
-  1962: { day: "Juni 1962", gaps: "Vom Norden mit Lette und vom Osten gibt es aus diesem Jahr kein Bild." },
+  1962: { day: "Juni 1962", credit: "Luftbild von 1962: Hansa Luftbild AG (Urheber), Landesarchiv NRW (Eigentümer), Bestand RW 0230", gaps: "Vom Norden mit Lette und vom Osten gibt es aus diesem Jahr kein Bild." },
   1980: { day: "August 1980", gaps: "Den Nordosten zeigt ein Bild von 1978. Östlich von Stromberg fehlt ein Stück." },
   1986: { day: "Juni 1986", gaps: "Den Nordosten zeigt ein Bild von 1984." },
   1992: { day: "August 1992", gaps: "Den Nordosten zeigt ein Bild von 1990." },
@@ -19,14 +19,14 @@ export const stepsOf = (years) => [...years.map((id) => ({ id, name: PICTURES[id
 const PAUSE = 160;
 /** Longer than this, and the page says that it is loading. */
 const SLOW = 700;
-let steps = [TODAY], /** The step that people chose. The map may still be on its way there. */ at = 0, houses = false, waiting = false, failed = false, turn = 0, fresh = () => {};
+let steps = [TODAY], /** The step that people chose. The map may still be on its way there. */ at = 0, /** The year that the map shows, or null for today. */ shown = null, houses = false, waiting = false, failed = false, turn = 0, fresh = () => {};
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 /** Brings the chosen year to the map. */
 const show = async (city) => {
   const mine = ++turn, late = setTimeout(() => { if (mine === turn) { waiting = true; fresh(); } }, PAUSE + SLOW);
   waiting = failed = false;
   await pause(PAUSE);
-  try { if (mine === turn) await city.past({ year: steps[at].id }); } catch (error) { if (mine === turn) { failed = true; console.error(error); } }
+  try { if (mine === turn) shown = (await city.past({ year: steps[at].id }))?.year ?? null; } catch (error) { if (mine === turn) { failed = true; console.error(error); } }
   clearTimeout(late);
   if (mine === turn && (waiting || failed)) { waiting = false; fresh(); }
 };
@@ -46,6 +46,8 @@ export const zeit = {
   near: ({ within, distance }) => (distance > 400 && distance < 5000 ? within("Straße") / 40 : 0),
   /** The year on the button below the search. */
   now: () => steps[at].name,
+  /** What a photo of the map has to say: the year on it, which isn't the chosen one while that loads, and who made its picture. */
+  onPhoto: () => ({ theme: steps.find((s) => s.id === shown).name, credit: PICTURES[shown]?.credit }),
   /** From the side, a picture on the ground is hard to read, so the view rises over the same spot. North is up, as the letters on the old maps are. */
   over: ({ at: spot, distance, rise }) => (rise < 0.9 ? { at: spot, facing: 0, distance: Math.min(3200, Math.max(1300, distance)), rise: 1.05, lift: 5 } : null),
   panel(city, { refresh }) {

@@ -4,8 +4,9 @@
 // A page of the sheet is { id, tab, title, theme, card, low, gone, body }: `tab` is the button of the menu it belongs to, `theme`
 // gives it a colored sign, `card` marks what belongs to something on the map, `gone` lets go of that once people close the
 // card, and `body` makes its content anew each time. `low` is for what people read together with the map: on a phone it
-// opens only as high as its first lines, and `tall` is true once someone pulled it up.
-import { $, badge, icon, make, number, refill } from "./bau.js";
+// opens only as high as its first lines, and `tall` is true once someone pulled it up. `shows` names other pages whose news
+// belong on it too.
+import { $, badge, focusOn, icon, make, number, refill } from "./bau.js";
 
 /** The same widths as in karte.css. */
 export const wide = matchMedia("(min-width:900px),(orientation:landscape) and (max-height:520px) and (min-width:560px)");
@@ -40,7 +41,7 @@ const put = (el, ...parts) => {
 /** Whoever was in the sheet with the keyboard goes back to where they came from. It waits a moment, because another card often takes the place of the one that went. */
 const goBack = () => {
   const at = document.activeElement;
-  if ($("sheet").hidden && (at === document.body || $("sheet").contains(at))) [came, ...rest()].find((el) => el?.getClientRects().length && !el.disabled)?.focus({ preventScroll: true });
+  if ($("sheet").hidden && (at === document.body || $("sheet").contains(at))) focusOn([came, ...rest()]);
 };
 const draw = (focus) => {
   const page = stack.at(-1), seen = Boolean(page) && (out || wide.matches), at = document.activeElement, inside = $("sheet").contains(at);
@@ -110,8 +111,8 @@ export const sheet = {
   },
   /** Takes a page out, wherever it is. */
   remove(id) { if (!stack.some((p) => p.id === id)) return; stack = stack.filter((p) => p.id !== id); if (wide.matches && !stack.length) stack = [home]; if (!stack.length) out = false; draw(); },
-  /** Fills the page anew if it is open. */
-  fresh(id) { if (stack.at(-1)?.id === id) { keep(); draw(); } },
+  /** Fills the page anew if it is open, and a page that shows the same things. */
+  fresh(id) { const page = stack.at(-1); if (page && (page.id === id || page.shows?.includes(id))) { keep(); draw(); } },
 };
 
 $("back").onclick = () => sheet.back();

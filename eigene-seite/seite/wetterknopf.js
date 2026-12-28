@@ -18,6 +18,8 @@ const time = () => {
   const { day, minutes } = daytime, { rise, set } = day;
   return slider({ label: "Uhrzeit", steps: STEPS, at: minutes / STEP, shown: `${timeOf(minutes)} Uhr`, change: (to) => daytime.choose(to * STEP), marks: [{ at: (rise + set) / 2 / STEP, name: `Sonne von ${timeOf(rise)} bis ${timeOf(set)} Uhr` }], track: skyOf(day) });
 };
+/** The slider, and the choices for the light below it. */
+const light = () => [...time(), buttons([{ name: "Jetzt", pressed: daytime.live, press: () => daytime.choose(null) }, ...(now() ? [{ name: "Schönes Wetter", pressed: fair, press: () => { daytime.lent?.taken(); fair = !fair; blow(); } }] : [])])];
 const measured = (data) => {
   const { title, rows: list, stations } = wordsOf(data), note = make("p", `${stations} Quelle: `, { className: "note" });
   note.append(make("a", "Deutscher Wetterdienst", { href: "https://www.dwd.de/", target: "_blank", rel: "noopener" }), ", bearbeitet.");
@@ -27,7 +29,7 @@ const page = {
   id: "weather", low: true, title: MEASURED ? "Tageszeit und Wetter" : "Tageszeit",
   body() {
     const data = now(), told = data ? measured(data) : live.state.failed ? [make("p", "Zurzeit gibt es keine aktuellen Wetterdaten. Die Karte zeigt so lange schönes Wetter.")] : [];
-    return [...time(), buttons([{ name: "Jetzt", pressed: daytime.live, press: () => daytime.choose(null) }, ...(data ? [{ name: "Schönes Wetter", pressed: fair, press: () => { daytime.lent?.taken(); fair = !fair; blow(); } }] : [])]), ...told, details(...SOURCES)];
+    return [...light(), ...told, details(...SOURCES)];
   },
 };
 /** Fills the button and the page anew. */
@@ -54,6 +56,8 @@ export const weather = {
   blow,
   /** The time on the map is another one. */
   show,
+  /** The same slider and choices, for the photo mode. */
+  light,
   /** The button makes room while someone walks. */
   walking(on) { walks = on; show(); },
   /** Opens the page, on a phone always as low as at first, because people look at the map while they pull the slider. */

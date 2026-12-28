@@ -10,6 +10,8 @@ export const refill = (box, fill, rest) => {
   const now = all(), next = said(now[i]) === was ? now[i] : now.find((el) => said(el) === was) ?? now[Math.min(i, now.length - 1)];
   (next ?? rest)?.focus({ preventScroll: true });
 };
+/** Puts the keyboard on the first of these that people can see and use. */
+export const focusOn = (list) => list.find((el) => el?.getClientRects().length && !el.disabled)?.focus({ preventScroll: true });
 /** The sign of a theme: its icon on its own color. */
 export const badge = (theme) => { const b = make("i", "", { className: "badge" }); b.style.background = theme.color; b.append(icon(theme.icon)); return b; };
 
