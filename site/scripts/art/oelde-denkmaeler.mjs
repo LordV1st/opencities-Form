@@ -40,7 +40,7 @@ for (const { id, name, at: [lat, lon], faces, light, notes, source, up = 0 } of 
   const turn = faces - 180, by = [spot[0] - x0, low - foot + up, spot[1] - y0], made = { id, name, by: "LordV1st", at, source, license: "ODbL-1.0", near: true, notes, ...lightOf(light, turn, by) };
   const bad = checkModel(made, `${id}.json`, { center: place.center, reach: scene.reach, outlines: new Map(), low: lowestOf(scene.hills) });
   if (bad.length) throw new Error(bad.join("\n"));
-  const near = await packNear(moved(soup, { turn, by }), { sheet: await sharp(sheet).png().toBuffer(), spots, thin: true, fine: 0.004 });
+  const near = await packNear(moved(soup, { turn, by }), { sheet: await sharp(sheet).png().toBuffer(), spots, thin: true, shaded: true, fine: 0.004 });
   putModel(FOLDER, scene, made, near, place.center, hills);
   console.log(`${name}: ${near.faces} triangles and ${round(near.full.length / 1024)} KB, on a phone ${near.smallFaces} and ${round(near.small.length / 1024)} KB, from far away ${made.faces.reduce((n, f) => n + (f.length - 2) / 3, 0)}`);
 }
