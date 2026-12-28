@@ -27,6 +27,8 @@ export const wege = {
       note: `${hint}${WAYS[way].hint}Die Farbe zeigt die Minuten für Felder von 100 mal 100 Metern. Für alle Ziele auf einmal ein Feld ${TAP}. Ohne Farbe ist, wo laut Zensus niemand wohnt.`,
     };
   },
+  // Short, because the title of a tall photo has one line.
+  onPhoto: () => ({ theme: `Wege: ${GOALS[goal].name} ${way ? "mit" : "zu"} ${WAYS[way].name}`, credit: "Wege: © IT.NRW, dl-de/by-2-0" }),
   /** The page only gets the place of a square in the list. */
   find: async (i) => (await wanted())[i],
   card: ({ values }) => ({

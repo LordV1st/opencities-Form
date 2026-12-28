@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fileOf, frameOf, SHAPES, sign, wordsOf } from "./seite/bild.js";
 import { setTimeout as wait } from "node:timers/promises";
+import { age } from "./seite/themen/age.js";
 import { regen } from "./seite/themen/regen.js";
+import { wege } from "./seite/themen/wege.js";
 import { zeit } from "./seite/themen/zeit.js";
 
 test("the frame has its shape, fits into the map and stands in its middle", () => {
@@ -70,6 +72,11 @@ test("a photo of the water of heavy rain says what it is, and whose", async () =
   assert.match(regen.onPhoto().credit, /Deutscher Wetterdienst/);
   press("Zurück");
   regen.off(city);
+});
+
+test("a photo of colored fields says what the colors are about, and whose numbers they are", () => {
+  assert.deepEqual(wege.onPhoto(), { theme: "Wege: Supermarkt zu Fuß", credit: "Wege: © IT.NRW, dl-de/by-2-0" });
+  assert.match(age.onPhoto().credit, /Zensus 2022.*dl-de\/by-2-0/);
 });
 
 test("a photo is called by the time in Oelde", () => assert.equal(fileOf(Date.parse("2026-12-28T10:05:54Z")), "oelde-2026-12-28-11-05-54.jpg"));
