@@ -1,11 +1,11 @@
 // What lies around the gym "Workout Fitness, Wellness & Spa" in Oelde: the terrace before the entrance with its concrete wall and railing, the stairs down to the parking lot, the bays, the lamps, a sign of wood and light, and a conifer.
 // Everything is on the grid of oelde-workout-kit.mjs. Spots come from the state's aerial photo of March 2026 and from photos of December 2026 whose cameras were worked out.
 import { boards, chances, grid, pavers, pen, relief, rgb, smooth, tone } from "./oelde-rathaus-kit.mjs";
-import { cloud } from "./oelde-park-kit.mjs";
+import { clear, cloud } from "./oelde-park-kit.mjs";
 import { long, painting } from "./oelde-marienhospital-kit.mjs";
 import { edging, hoop, pave, pieces, twigs } from "./oelde-rathaus-things.mjs";
 import { rect } from "./oelde-tools.mjs";
-import { clear, steps } from "./oelde-stadtwerke-kit.mjs";
+import { steps } from "./oelde-stadtwerke-kit.mjs";
 import { BAND, EAST, L as BASE, lot, MAST, MASTS, NORTH, S, SPLIT, STEPS, treads, WEST, ZERO } from "./oelde-workout-kit.mjs";
 
 const { cos, floor, max, min, sin } = Math;

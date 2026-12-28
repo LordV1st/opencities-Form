@@ -27,6 +27,7 @@ const STOPS = [
   { sight: "axtbach-arena", view: [51.8277, 8.1562, 20, 95, 0.35, 6] },
   { theme: "tours", name: "Rad und Wandern", line: "Radrouten und die Knotenpunkte des Radnetzes", view: [51.826, 8.15, 0, 3600, 1, 5], sweep: 18 },
   { sight: "klipp-klapp", view: [51.81846, 8.143326, 62, 75, 0.6, 2], sweep: 28 },
+  { theme: "einwohner", name: "Wo Oelde wohnt", line: "Je höher die Säule, desto mehr Menschen wohnen in diesem Feld von 100 mal 100 Metern", view: [51.8242, 8.139, 30, 4300, 0.62, 5], tall: [51.824, 8.145, 30, 5200, 0.7, 5], sweep: 24, long: 16 },
   { sight: "potts-brauerei", view: [51.8112, 8.1329, 308, 150, 0.36, 8] },
   { theme: "mit", ride: "car", front: 0.5, name: "Autobahn A2", line: "Zwischen Dortmund und Hannover", view: [51.8045, 8.135, 60, 420, 0.4, 5], long: 32 },
   { theme: "natur", name: "Naturkalender", line: "So blühten, grünten und reiften Bäume und Felder rund um Oelde", view: [51.812, 8.17, 60, 1500, 0.42, 10], sweep: 30, long: 24, pull: { from: 95, to: 320, by: 5 } },

@@ -35,8 +35,15 @@ function turntable(box, model, name, calm, look) {
   scene.environmentIntensity = 0.6;
   room.dispose(); light.dispose();
   // The model stands on z = 0 in Blender, so its ground is at 0 here too, whatever lies below it.
-  const size = new Box3().setFromObject(model), { center, radius } = size.getBoundingSphere(new Sphere()), tall = size.max.y - max(0, size.min.y), wide = max(size.max.x - size.min.x, size.max.z - size.min.z), middle = new Vector3(0, size.max.y - tall / 2, 0);
-  model.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
+  const size = new Box3().setFromObject(model), { center, radius } = size.getBoundingSphere(new Sphere()), tall = size.max.y - max(0, size.min.y), middle = new Vector3(center.x, size.max.y - tall / 2, center.z);
+  /** How far the model reaches from its middle to any side, so that no corner turns out of the picture. */
+  let reach = 0;
+  const corner = new Vector3();
+  model.traverse((o) => {
+    if (!o.isMesh) return;
+    o.castShadow = o.receiveShadow = true;
+    for (let i = 0, all = o.geometry.attributes.position; i < all.count; i++) { const { x, z } = corner.fromBufferAttribute(all, i).applyMatrix4(o.matrixWorld); reach = max(reach, Math.hypot(x - middle.x, z - middle.z)); }
+  });
   // The light stays where the viewer is, as if the model stood on a turntable. So its back isn't dark either.
   const sun = new DirectionalLight(new Color("#fff1e0"), 2.5), sunny = () => sun.position.set(-0.6, 0.85, 1).applyAxisAngle(UP, steer.getAzimuthalAngle()).multiplyScalar(radius * 2).add(center);
   sun.target.position.copy(center);
@@ -45,8 +52,8 @@ function turntable(box, model, name, calm, look) {
   Object.assign(sun.shadow.camera, { left: -radius, right: radius, top: radius, bottom: -radius, near: radius * 0.1, far: radius * 4 });
   sun.shadow.radius = 3;
   sun.shadow.normalBias = radius * 0.004;
-  const floor = new Mesh(new CircleGeometry(radius * 0.62, 72).rotateX(-PI / 2), new ShadowMaterial({ opacity: 0.28 })), disc = new Mesh(new CircleGeometry(radius * 0.62, 72).rotateX(-PI / 2), new MeshStandardMaterial({ color: "#a8946c", roughness: 1 }));
-  floor.position.y = radius * 0.001; disc.position.y = radius * 0.0005;
+  const plate = new CircleGeometry(max(radius * 0.62, reach * 1.2), 72).rotateX(-PI / 2), floor = new Mesh(plate, new ShadowMaterial({ opacity: 0.28 })), disc = new Mesh(plate, new MeshStandardMaterial({ color: "#a8946c", roughness: 1 }));
+  floor.position.set(middle.x, radius * 0.001, middle.z); disc.position.set(middle.x, radius * 0.0005, middle.z);
   floor.receiveShadow = disc.receiveShadow = true;
   scene.add(model, sun, sun.target, disc, floor);
 
@@ -65,7 +72,7 @@ function turntable(box, model, name, calm, look) {
   /** The closer people are, the farther from its middle they can look, so that the model never gets lost. */
   const keep = () => {
     const free = max(0, 1 - steer.getDistance() / whole), within = (v, most) => min(most, max(-most, v)), { x, y, z } = steer.target;
-    steer.target.set(within(x, (wide / 2) * free), middle.y + within(y - middle.y, (tall / 2) * free), within(z, (wide / 2) * free));
+    steer.target.set(middle.x + within(x - middle.x, reach * free), middle.y + within(y - middle.y, (tall / 2) * free), middle.z + within(z - middle.z, reach * free));
     camera.position.x += steer.target.x - x; camera.position.y += steer.target.y - y; camera.position.z += steer.target.z - z;
   };
   function draw(dt) {
@@ -80,7 +87,7 @@ function turntable(box, model, name, calm, look) {
   steer.addEventListener("start", () => turn(false));
   const said = [], turn = (on) => { if (turning === on) return; turning = on; for (const tell of said) tell(on); wake(); };
   function fit(shape, first) {
-    whole = max(tall / 2 / half, wide / 2 / half / shape) * 1.18;
+    whole = max(tall / 2 / half, reach / half / shape) * 1.18;
     steer.minDistance = whole * 0.12; steer.maxDistance = whole * 1.5;
     camera.near = whole * 0.02; camera.far = whole * 4;
     if (first) camera.position.set(0.32, 0.1, 1).setLength(whole).add(middle);

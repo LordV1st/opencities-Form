@@ -2,11 +2,11 @@
 // The grid starts close to the southwestern corner of the hall. x runs along the front with the large sign, from left to right for whoever stands before it, y runs back into the house, and heights are meters above ZERO.
 // The plan comes from the state's aerial photo. Heights, windows and small parts come from photos whose cameras were worked out from the corners of the house. They were only looked at and measured: every picture is drawn by the code below.
 import { frameAt, grid, relief, rgb, smooth } from "./oelde-rathaus-kit.mjs";
-import { cloud, fromSvg, painted } from "./oelde-park-kit.mjs";
+import { clear, cloud, fromSvg, painted, shines } from "./oelde-park-kit.mjs";
 import { CENTER, KX, KY } from "./oelde-park-data.mjs";
 import { long, painting } from "./oelde-marienhospital-kit.mjs";
 import { rect } from "./oelde-tools.mjs";
-import { clear, module, shines, spell } from "./oelde-stadtwerke-kit.mjs";
+import { module, spell } from "./oelde-stadtwerke-kit.mjs";
 import { sunk } from "../../../packages/opencities/src/engine/pit.ts";
 
 const { max, min, PI, sin } = Math, mix = (a, b, t) => a + (b - a) * t;

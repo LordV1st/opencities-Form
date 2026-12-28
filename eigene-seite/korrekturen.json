@@ -48,6 +48,7 @@
     }
   ],
   "gesucht": [
+    { "building": "w1110220707", "name": "Motions Racket Club", "kind": "Sport", "at": [51.81249, 8.12107], "words": ["Padel", "Padelhalle", "Padelplatz", "Padel-Tennis"], "address": "Albert-Einstein-Straße 4", "website": "https://motions-racket.club/padel-courts/oelde", "source": "https://motions-racket.club/padel-courts/oelde", "checked": "2026-12-28" },
     { "building": "w346627684", "name": "Brennerei Schwarze", "kind": "Brennerei", "at": [51.82484, 8.14238], "words": ["Schwarze und Schlichte"], "source": "https://www.openstreetmap.org/way/346627684", "checked": "2026-12-28" },
     { "building": "w626043030", "name": "Volkshochschule Oelde-Ennigerloh", "kind": "Volkshochschule", "at": [51.82528, 8.14263], "words": ["VHS"], "source": "https://www.vhs-oelde-ennigerloh.de/impressum", "checked": "2026-12-28" },
     { "building": "w1443889399", "name": "Ökumenisches Pfarrbüro", "kind": "Pfarrbüro", "at": [51.82534, 8.14543], "source": "https://www.openstreetmap.org/way/1443889399", "checked": "2026-12-28" },
