@@ -8,6 +8,7 @@ import { HEADS, LINES, THINGS, thingsWith, waterWith } from "./builder/extras.mj
 import { area, away, inside, metersFrom, project } from "./builder/geo.mjs";
 import { KINDS as CROP_KINDS } from "./builder/fields.mjs";
 import { stampFor } from "./builder/flood.mjs";
+import { packedLandmarks } from "./builder/ktx2.mjs";
 import { MAPS } from "./builder/past.mjs";
 import { MIN_PEOPLE } from "./builder/places.mjs";
 import { BUSY } from "./builder/roads.mjs";
@@ -355,10 +356,10 @@ const DOWNLOAD = 10 * MB;
 /** How much of a file a visitor downloads. Data travels compressed, a phone gets the small photos instead of the full ones, and preview pictures aren't part of the map. */
 export const downloadOf = (name, bytes) => (/-small\.webp$|^preview\./.test(name) ? 0 : /\.webp$/.test(name) ? bytes.length : gzipSync(bytes).length);
 
-/** Landmarks' detailed versions, which load only when someone comes close. Each needs a full file and a smaller one for phones. */
+/** Landmarks' detailed versions, which load only when someone comes close. Each needs a full file and a smaller one for phones. Its picture for phones may be there packed too. */
 export function checkNear(ids, files, read) {
-  const bad = [], wanted = ids.flatMap((id) => [`${id}.bin`, `${id}-small.bin`]);
-  for (const f of files) if (!wanted.includes(f)) bad.push(`${f} belongs to no model with "near": true`);
+  const bad = [], wanted = ids.flatMap((id) => [`${id}.bin`, `${id}-small.bin`]), packed = ids.map((id) => `${id}-small.ktx2`);
+  for (const f of files) if (!wanted.includes(f) && !packed.includes(f)) bad.push(`${f} belongs to no model with "near": true`);
   for (const f of wanted) {
     if (!files.includes(f)) { bad.push(`${f} is missing`); continue; }
     const file = read(f), size = file.length;
@@ -803,7 +804,7 @@ export function checkChristmas(plan, { center, reach }) {
 /** Credits under other terms, and what was learned while building the place. */
 const NOTES = /^(SOURCES|LESSONS)\.md$/;
 export function checkPlace(folder) {
-  const bad = [], say = (where, m) => bad.push(`${where}: ${m}`), read = (f) => JSON.parse(readFileSync(join(folder, f), "utf8"));
+  const bad = [], look = [], say = (where, m) => bad.push(`${where}: ${m}`), read = (f) => JSON.parse(readFileSync(join(folder, f), "utf8"));
   let place, scene, size = 0;
   for (const f of readdirSync(folder)) {
     if (f === "buildings" || f === "businesses" || f === "bridges" || f === "models" || f === "near" || f === "extras" || f === "flood" || f === ".DS_Store") continue;
@@ -815,11 +816,16 @@ export function checkPlace(folder) {
     // The map is counted below, because visitors get it with all its models.
     else if (f !== "scene.json") size += downloadOf(f, readFileSync(join(folder, f)));
   }
-  try { place = read("place.json"); scene = sceneIn(folder); if (existsSync(join(folder, "facts.json"))) read("facts.json"); } catch (e) { return { bad: [`${folder}: ${e.message}`], edits: 0 }; }
+  try { place = read("place.json"); scene = sceneIn(folder); if (existsSync(join(folder, "facts.json"))) read("facts.json"); } catch (e) { return { bad: [`${folder}: ${e.message}`], look, edits: 0 }; }
   size += downloadOf("scene.json", place.apart ? JSON.stringify(scene) : readFileSync(join(folder, "scene.json")));
   if (size > DOWNLOAD) say("size", `opening this place downloads ${(size / MB).toFixed(1)} MB, over the ${DOWNLOAD / MB} MB limit`);
   const detailed = existsSync(join(folder, "models")) ? readdirSync(join(folder, "models")).filter((f) => f.endsWith(".json")).map((f) => read(`models/${f}`)).filter((m) => m.near).map((m) => m.id) : [], files = existsSync(join(folder, "near")) ? readdirSync(join(folder, "near")).filter((f) => f !== ".DS_Store") : [];
   for (const m of checkNear(detailed, files, (f) => readFileSync(join(folder, "near", f)))) say("near", m);
+  try {
+    const { files: packed, old } = packedLandmarks(folder);
+    for (const [name, { length }] of packed) if (length > 900 * 1024) say("near", `${name} downloads ${Math.round(length / 1024)} KB on a phone with its packed picture, over the 900 KB limit. Use a smaller picture`);
+    if (old.length) look.push(`the packed picture of ${old.join(", ")} is damaged or older than the landmark, so phones get the ordinary one, which takes nine times the memory. Run "npm run pack -- ${folder}", which needs ARM's astcenc`);
+  } catch (e) { say("near", `the files with pictures for phones can't be read (${e.message})`); }
   if (place.id !== relative("places", folder).replaceAll("\\", "/") && !folder.endsWith(place.id)) say("place.json", "\"id\" must match its folder");
   for (const m of checkAddress(place, placeFolders().map((f) => relative("places", f).replaceAll("\\", "/")))) say("place.json", m);
   if (!place.maintainers?.length || !place.maintainers.every((m) => /^[a-z\d](?:[a-z\d-]{0,38})$/i.test(m))) say("place.json", "\"maintainers\" must list the GitHub username of whoever added the place, for the contributors page");
@@ -885,7 +891,7 @@ export function checkPlace(folder) {
     }
     if (extras.some((x) => x.mouths)) try { waterWith(read("water.json"), extras, place.center); } catch (e) { say("extras", e.message); }
   }
-  return { bad, edits };
+  return { bad, look, edits };
 }
 
 /** The stricter checks for the files a pull request changes in one place, and what is worth a look. */
@@ -915,9 +921,9 @@ export async function check(target) {
   const touched = !target && base && process.env.ONLY === "changed" ? placesTouched(allChangedSince(base)) : null, folders = target ? [target.replace(/\/$/, "")] : touched ? touched.filter((f) => existsSync(f)) : placeFolders();
   if (touched) console.log(`This change can only alter ${folders.length} of ${placeFolders().length} places, so only those are checked.`);
   for (const folder of folders) {
-    const { bad, edits } = checkPlace(folder), { bad: newer, look, ideas } = base ? checkChanges(folder, base, files, process.env.AUTHOR) : { bad: [], look: [], ideas: [] };
+    const { bad, look, edits } = checkPlace(folder), { bad: newer, look: advice, ideas } = base ? checkChanges(folder, base, files, process.env.AUTHOR) : { bad: [], look: [], ideas: [] };
     if (!bad.length) { const size = weightOfPlace(folder); if (size > MOST) bad.push(`size: its shapes take ${Math.round(size / 1e6)} MB of graphics memory, over the ${MOST / 1e6} MB limit. Draw fewer buildings, or simplify the heaviest. See "Speed" in BUILDING.md`); }
-    bad.push(...newer);
+    bad.push(...newer); look.push(...advice);
     console.log(`${bad.length ? "✗" : "✓"} ${folder}${edits ? ` (${edits} contributed)` : ""}`);
     for (const m of bad) { console.log(`    ${m}`); note("error", `${folder}: ${m}`); }
     for (const m of look) { console.log(`    ! ${m}`); note("warning", `${folder}: ${m}`); }

@@ -52,6 +52,11 @@ test("a house and the ground are found where they are", () => {
   assert.deepEqual([plain.full, plain.areas.map((a) => a.what)], [[], [{ Haus: 3 }]], "a plain block begins with its height");
   assert.equal(areasOf([{ at: [0, 0], what: "a" }, { at: [300, 0], what: "b" }, { at: [150, 0], what: "c" }], 160).length, 1, "a spot between two joins them");
 });
+test("a landmark whose picture is packed anew is found where it stands", () => {
+  const scene = { ...page()[`${PLACE}/scene.json`], models: [{ name: "rathaus", near: [1000, 2000] }] }, place = page()[`${PLACE}/place.json`], old = { [`${PLACE}/scene.json`]: scene, [`${PLACE}/near/rathaus-small.bin`]: "a", [`${PLACE}/near/rathaus.bin`]: "a" };
+  const found = differencesOf(folder(page(old)), folder(page({ ...old, [`${PLACE}/place.json`]: { ...place, astc: ["rathaus"] }, [`${PLACE}/near/rathaus-astc.bin`]: "b" })));
+  assert.deepEqual([found.full, found.areas.map((a) => a.what)], [[], [{ Modell: 2 }]]);
+});
 test("a package of changes makes the new version from the old one, and only from that", () => {
   const before = folder(page()), after = folder(page({ [`${PLACE}/trees.bin`]: trees(100, 100, 90), "app/orte-CCCC3333.js": null, "app/orte-EEEE5555.js": "[3]" }, "bbbbbbbbbbbb")), parcel = mkdtempSync(join(tmpdir(), "paket-")), found = differencesOf(before, after);
   writeParcel(after, parcel, found);

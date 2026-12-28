@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { aside } from "./aside.ts";
 import { type Ground, leanOf } from "./hills.ts";
+import { readsAstc } from "./ktx2.ts";
 import { handOver, picture } from "./pictures.ts";
 import { sceneryStream, type Scenery } from "./scenery.ts";
 import { sharpGround, type SharpGround } from "./sharp-ground.ts";
@@ -220,7 +221,7 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
   const grove = async (renderer: THREE.WebGLRenderer) => {
     // The lights of Christmas hang only on the drawn shapes.
     if (christmas) return;
-    const made = await (await import("./trees.ts")).treeKit({ scene, light, uniforms, defines, grown: trees, conifers, small, scale, shadowOf });
+    const made = await (await import("./trees.ts")).treeKit({ scene, light, uniforms, defines, grown: trees, conifers, small, astc: readsAstc(renderer), scale, shadowOf });
     if (gone) return made.dispose();
     made.ready(renderer);
     kit = made;

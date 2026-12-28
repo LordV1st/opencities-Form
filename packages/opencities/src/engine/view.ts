@@ -8,6 +8,7 @@ import { demandFor, prepareDemand } from "./demand.ts";
 import { stream, type Mounted } from "./tiles.ts";
 import { zeroOf } from "./sea.mjs";
 import { onPhone } from "./detail.ts";
+import { readsAstc } from "./ktx2.ts";
 import { type Packed, squaresFrom, unpack, withHeights } from "./pack.ts";
 import { bringIn, cut, listed, turnOf, type Rows, type Spot, type Squares } from "./squares.ts";
 import type { Ask } from "./helper.ts";
@@ -971,7 +972,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     if (!sights.length || !opened || looking || gone()) return;
     looking = true;
     const epoch = closeEpoch;
-    import("./near.ts").then(({ nearby }) => { if (!gone() && epoch === closeEpoch) { close = nearby(sights, `${files}/near`, city.closeUp, wake); wake(); } }, () => {});
+    import("./near.ts").then(({ nearby }) => { if (!gone() && epoch === closeEpoch) { close = nearby(sights, `${files}/near`, city.closeUp, wake, new Set(city.closeUp.small && readsAstc(renderer) ? place.astc : [])); wake(); } }, () => {});
   };
   const dropCloseUp = (rows: Rows) => {
     const before = sights.length;

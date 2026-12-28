@@ -12,7 +12,7 @@ const FOOT = -0.6, UP = 2.17, SOFFIT = 3.82, CEILING = 2.28, FLAT = 2.55;
 const RIDGE = [4.35, 7.42], EAVES = 0.54, OVER = 0.22, THICK = 0.16, BOX = 0.39;
 const roof = (y) => RIDGE[1] - FALL * abs(y - RIDGE[0]), up = (_, y) => roof(y);
 /** Where people can walk under the house: up to the front door, and into the carport. */
-export const GATES = [[1.5, 2.1, [12.22, -1], [12.22, DEEP]], [3.3, 2.25, [14.66, 2.4], [14.66, 9.8]]].map(([width, height, ...ends]) => ({ width, height, ends: ends.map((p) => H.earth(p).map((v) => Math.round(v * 1e6) / 1e6)) }));
+export const GATES = [[1.5, 2.1, [12.22, -1], [12.22, DEEP]], [3.3, 2.25, [14.66, 2.4], [14.66, 9.65]]].map(([width, height, ...ends]) => ({ width, height, ends: ends.map((p) => H.earth(p).map((v) => Math.round(v * 1e6) / 1e6)) }));
 
 export function house(m, light, phone) {
   const P = pen(m, { light, phone }), T = { ...sides(P), flat: (look, x0, x1, y0, y1, z, o) => P.plate(F, look, rect(x0, x1, y0, y1), z, o) };

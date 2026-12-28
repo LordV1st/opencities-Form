@@ -11,11 +11,11 @@ export type Gap = { x: number; z: number; half: number; by: number };
 /** `numbers` holds five for each tree: east, south, how tall it is, a number that varies it, and its shape in tree-shapes.mjs. */
 export type Planted = { numbers: number[]; cx: number; cz: number };
 
-/** What scripts/art/trees made: the shapes for up close, and pictures of the same trees for everything farther away. A phone gets smaller pictures. */
+/** What scripts/art/trees made: the shapes for up close, and pictures of the same trees for everything farther away. A phone gets the small pictures, or the same ones in a form that stays packed on its graphics chip. */
 const SHEETS = {
-  broadleaf: (small: boolean) => Promise.all([import("./trees/broadleaf.ts"), small ? import("./trees/broadleaf-small.ts") : import("./trees/broadleaf-large.ts")]),
-  conifers: (small: boolean) => Promise.all([import("./trees/conifers.ts"), small ? import("./trees/conifers-small.ts") : import("./trees/conifers-large.ts")]),
-  woods: (small: boolean) => Promise.all([import("./trees/woods.ts"), small ? import("./trees/woods-small.ts") : import("./trees/woods-large.ts")]),
+  broadleaf: { shapes: () => import("./trees/broadleaf.ts"), large: () => import("./trees/broadleaf-large.ts"), small: () => import("./trees/broadleaf-small.ts"), astc: () => import("./trees/broadleaf-astc.ts") },
+  conifers: { shapes: () => import("./trees/conifers.ts"), large: () => import("./trees/conifers-large.ts"), small: () => import("./trees/conifers-small.ts"), astc: () => import("./trees/conifers-astc.ts") },
+  woods: { shapes: () => import("./trees/woods.ts"), large: () => import("./trees/woods-large.ts"), small: () => import("./trees/woods-small.ts"), astc: () => import("./trees/woods-astc.ts") },
 };
 type Kind = { /** Its number on the sheet of pictures. */ picture: number; /** What the colors of its leaves are multiplied with. */ tint?: readonly [number, number, number] };
 /** The kinds of trees on each sheet. A larch has the build of a spruce, with much paler needles, and a tree with dark red leaves is a maple in another color. */
@@ -62,7 +62,7 @@ export function kindOf(shape: number, tall: number, variation: number, conifers 
 type Shape = { cards: number; corners: number; index: number; bark: readonly number[]; wide: number };
 
 /** Unpacked on the page itself, the pictures of all trees froze a phone twice, for about half a second each time. */
-const painting = async (url: string, wrap: THREE.Wrapping = THREE.ClampToEdgeWrapping) => Object.assign(await picture(url), { wrapS: wrap, wrapT: wrap, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, premultiplyAlpha: false, colorSpace: THREE.NoColorSpace, needsUpdate: true, userData: { url } });
+const painting = async (url: string, wrap: THREE.Wrapping = THREE.ClampToEdgeWrapping) => Object.assign(await picture(url), { wrapS: wrap, wrapT: wrap, minFilter: THREE.LinearMipmapLinearFilter, premultiplyAlpha: false, colorSpace: THREE.NoColorSpace, needsUpdate: true, userData: { url } });
 const FINE = 16;
 /** How far the camera may move before the nearest trees are looked up again, in meters. */
 const SLACK = 5;
@@ -100,7 +100,7 @@ function unpack(shapes: readonly Shape[], text: string) {
 }
 
 /** Trees that show their branches and leaves up close, and a picture of the same tree from farther away. Each picture is two triangles, so a whole forest costs less than one detailed landmark. `grown` is how far they have grown in, from 0 to 1. */
-export async function treeKit({ scene, light, uniforms, defines, grown, conifers = false, small, scale, shadowOf }: { scene: THREE.Scene; light: Uniforms; uniforms: Uniforms; defines: Record<string, number>; grown: THREE.IUniform<number>; conifers?: boolean; small: boolean; /** How many pixels something 1 m wide takes from 1 m away. */ scale: THREE.IUniform<number>; shadowOf: (vertexShader: string, geometry: THREE.BufferGeometry, fragmentShader?: string, uniforms?: Uniforms) => THREE.Mesh }) {
+export async function treeKit({ scene, light, uniforms, defines, grown, conifers = false, small, astc, scale, shadowOf }: { scene: THREE.Scene; light: Uniforms; uniforms: Uniforms; defines: Record<string, number>; grown: THREE.IUniform<number>; conifers?: boolean; small: boolean; /** Whether the graphics chip `readsAstc`. */ astc: boolean; /** How many pixels something 1 m wide takes from 1 m away. */ scale: THREE.IUniform<number>; shadowOf: (vertexShader: string, geometry: THREE.BufferGeometry, fragmentShader?: string, uniforms?: Uniforms) => THREE.Mesh }) {
   const fill = <T,>(list: T[], rest: T) => Array.from({ length: KINDS }, (_, i) => list[i] ?? rest), close = { value: 0 };
   // Edges of leaves are shared out over a pixel's samples. The picture itself stays opaque.
   const solid = { alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor } as const;
@@ -115,7 +115,7 @@ export async function treeKit({ scene, light, uniforms, defines, grown, conifers
 
   /** Everything that trees on one sheet of pictures share. */
   const family = async (name: keyof typeof SHEETS, grown: THREE.IUniform<number>) => {
-    const [{ SHAPES, BYTES, BOUGHS, BARK }, { SIDE: side, COLOR, LIGHT }] = await SHEETS[name](small), kinds = FAMILIES[name], of = <T,>(what: (shape: Shape) => T) => kinds.map(({ picture }) => what(SHAPES[picture]));
+    const [{ SHAPES, BYTES, BOUGHS, BARK }, { SIDE: side, COLOR, LIGHT }] = await Promise.all([SHEETS[name].shapes(), SHEETS[name][!small ? "large" : astc ? "astc" : "small"]()]), kinds = FAMILIES[name], of = <T,>(what: (shape: Shape) => T) => kinds.map(({ picture }) => what(SHAPES[picture]));
     const { trees: shapes, inside } = unpack(SHAPES, BYTES), [boughs, bark, trees, lit] = await Promise.all([painting(BOUGHS), painting(BARK, THREE.RepeatWrapping), painting(COLOR), painting(LIGHT)]), pictures = [boughs, bark, trees, lit, inside];
     boughs.anisotropy = 4;
     const own: Uniforms = {
@@ -235,10 +235,10 @@ export async function treeKit({ scene, light, uniforms, defines, grown, conifers
     async again(renderer: THREE.WebGLRenderer) {
       const time = ++lost;
       for (const p of families.flatMap(({ pictures }) => pictures)) if (p.userData.url) {
-        const { image } = await picture(p.userData.url);
+        const { image, mipmaps } = await picture(p.userData.url);
         // three.js already tried the empty picture and would write into room that it never got, so it starts over.
         p.dispose();
-        p.image = image; p.needsUpdate = true;
+        p.image = image; p.mipmaps = mipmaps; p.needsUpdate = true;
         handOver(renderer, p);
       }
       back = Math.max(back, time);

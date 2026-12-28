@@ -14,6 +14,7 @@
 // opencities traffic [folder]            lay public traffic counts on its streets
 // opencities charging [folder]           read its charging stations
 // opencities landmark [folder] model.glb   put your own 3D model on the map, with full detail up close
+// opencities pack [folder]               pack the pictures of its landmarks for phones, so they take a ninth of the memory
 // opencities water [folder]              read its streams, ponds and lakes, with their real beds
 // opencities relief [folder]             read finer ground heights, for banks, ramps and hills
 // opencities border [folder]             read the city's real border again
@@ -59,6 +60,7 @@ const HELP = `OpenCities: build our cities in 3D, together.
       --credit "DELFI e.V., gtfs.de"      Who made the timetable
       --license CC-BY-4.0                 Its license
       --small "^B"  --van "^T"            Which lines small buses and vans drive, by how their numbers begin
+  opencities pack places/de/oelde        Pack the pictures of its landmarks for phones. Run it after "landmark". It needs ARM's astcenc
   opencities water places/de/oelde       Read its streams, ditches, ponds and lakes, with beds and banks from a public laser scan
       --extract city.osm.pbf              A downloaded map file, which it always needs
   opencities relief places/de/oelde      Read finer ground from the same scan, so banks, ramps and hills get their real shape. Run it after "water"
@@ -302,6 +304,7 @@ try {
   else if (command === "trails" && target) await (await import("../src/builder/trails.mjs")).addTrails(target.replace(/\/$/, ""), say, { routes: values.routes, extract: values.extract });
   else if (command === "street" && target) await (await import("../src/builder/street.mjs")).addStreet(target.replace(/\/$/, ""), say, { extract: values.extract });
   else if (command === "buses" && target) await (await import("../src/builder/buses.mjs")).addBuses(target.replace(/\/$/, ""), say, { feed: values.gtfs, ...values });
+  else if (command === "pack" && target) await (await import("../src/builder/ktx2.mjs")).packLandmarks(target.replace(/\/$/, ""), say);
   else if (command === "water" && target) await (await import("../src/builder/water.mjs")).addWater(target.replace(/\/$/, ""), say, { extract: values.extract });
   else if (command === "relief" && target) await (await import("../src/builder/relief.mjs")).addRelief(target.replace(/\/$/, ""), say);
   else if (command === "fields" && target) await (await import("../src/builder/fields.mjs")).addFields(target.replace(/\/$/, ""), say);

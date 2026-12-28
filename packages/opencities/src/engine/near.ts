@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { aside } from "./aside.ts";
+import { isKtx2, ktx2 } from "./ktx2.ts";
 import type { Part } from "./parts.ts";
+import { bitmapOf } from "./pictures.ts";
 import { nearFragment, nearShade, nearVertex } from "./near-shaders.ts";
 
 /** What the city offers a detailed landmark: its light, and a way to put the plain shape away while the detailed one shows. */
@@ -61,8 +63,8 @@ export function readNear(file: ArrayBuffer) {
   return { head, index, place, normal, color, picture, image: head.picture ? all.slice(at) : null };
 }
 
-/** Swaps a landmark's plain shape for its detailed one while the view is close, one download at a time. `spots` may grow as more of the map arrives. */
-export function nearby(spots: Spot[], folder: string, host: Host, wake: () => void) {
+/** Swaps a landmark's plain shape for its detailed one while the view is close, one download at a time. `spots` may grow as more of the map arrives. `astc` names the landmarks whose picture this phone gets packed. */
+export function nearby(spots: Spot[], folder: string, host: Host, wake: () => void, astc = new Set<string>()) {
   const shown = new Map<number, Shown>(), failed = new Set<number>(), eye = new THREE.Vector3(), device = host.small ? "small" : "large", costs = new Map<number, Cost>(), view = new THREE.Frustum(), size = new THREE.Vector3(), /** Where the last look around found nothing more to load. */ calm = new THREE.Vector3(NaN, NaN, NaN);
   let loading: { spot: Spot; stop: AbortController } | null = null, gone = false, stale = 0, known = 0;
   const away = (s: Spot) => s.box.distanceToPoint(eye);
@@ -100,26 +102,25 @@ export function nearby(spots: Spot[], folder: string, host: Host, wake: () => vo
         stale ||= performance.now();
         return;
       }
-      const r = await fetch(`${folder}/${spot.name}${host.small ? "-small" : ""}.bin`, { signal: stop.signal });
+      const r = await fetch(`${folder}/${spot.name}${astc.has(spot.name) ? "-astc" : host.small ? "-small" : ""}.bin`, { signal: stop.signal });
       if (!r.ok) throw new Error(`${spot.name}: ${r.status}`);
-      const { head, index, place, normal, color, picture, image } = readNear(await unpack(r)), g = new THREE.BufferGeometry(), blank = new THREE.DataTexture(new Uint8Array(4), 1, 1);
+      const { head, index, place, normal, color, picture, image } = readNear(await unpack(r)), packed = !!image && isKtx2(image), g = new THREE.BufferGeometry(), blank = new THREE.DataTexture(new Uint8Array(4), 1, 1);
       let sheet: THREE.Texture = blank;
       blank.needsUpdate = true;
       if (image) {
         // A picture with relief keeps its heights where others say how solid they are, so they must not darken its colors.
-        const file = new Blob([image], { type: "image/webp" });
-        sheet = new THREE.Texture(await createImageBitmap(file, { premultiplyAlpha: "none" }).catch(() => createImageBitmap(file)));
+        sheet = packed ? await ktx2(image) : Object.assign(new THREE.Texture(await bitmapOf(new Blob([image], { type: "image/webp" }))), { flipY: false, needsUpdate: true });
         // Eight samples along a slanted surface cost a phone a third of its picture up close, and there two look the same.
-        Object.assign(sheet, { flipY: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: host.small ? 2 : 8, needsUpdate: true });
+        sheet.anisotropy = host.small ? 2 : 8;
       }
-      const side = host.small ? 1024 : 2048, drawn = sheet.image as { width: number; height: number };
+      const side = host.small ? 1024 : 2048, { width, height } = sheet.image as { width: number; height: number }, drawn = width * height * (packed ? 0.6 : 5.4);
       // Corners, pictures with their smaller copies, and the landmark's own shadow. Its depth has 16 bits, which is 3 mm on a building of 200 m.
-      costs.set(spot.index, { triangles: head.faces, bytes: index.byteLength + place.byteLength + normal.byteLength + color.byteLength + picture.byteLength + drawn.width * drawn.height * 5.4 + side * side * 3 });
+      costs.set(spot.index, { triangles: head.faces, bytes: index.byteLength + place.byteLength + normal.byteLength + color.byteLength + picture.byteLength + drawn + side * side * 3 });
       if (gone || stop.signal.aborted || !fits(spot)) { sheet.dispose(); blank.dispose(); return; }
       g.setIndex(new THREE.BufferAttribute(index, 1));
-      const packed = new THREE.InterleavedBuffer(place, 4);
-      g.setAttribute("position", new THREE.InterleavedBufferAttribute(packed, 3, 0));
-      g.setAttribute("aKind", new THREE.InterleavedBufferAttribute(packed, 1, 3));
+      const spread = new THREE.InterleavedBuffer(place, 4);
+      g.setAttribute("position", new THREE.InterleavedBufferAttribute(spread, 3, 0));
+      g.setAttribute("aKind", new THREE.InterleavedBufferAttribute(spread, 1, 3));
       g.setAttribute("normal", new THREE.BufferAttribute(normal, 4, true));
       g.setAttribute("aColor", new THREE.BufferAttribute(color, 4, true));
       g.setAttribute("aPicture", new THREE.BufferAttribute(picture, 2, true));
@@ -136,8 +137,8 @@ export function nearby(spots: Spot[], folder: string, host: Host, wake: () => vo
       shown.set(spot.index, { spot, cost: costOf(spot), own: { mesh, shadow, sun: new THREE.Vector3() }, away() { host.swap(spot.index, false); host.scene.remove(mesh); for (const o of [g, material, sheet, blank, shadow]) o.dispose(); } });
       host.swap(spot.index, true);
     } catch {
-      // The plain shape stays.
-      if (!stop.signal.aborted) failed.add(spot.index);
+      // The plain shape stays, unless the picture that didn't open has an ordinary version.
+      if (!stop.signal.aborted && !astc.delete(spot.name)) failed.add(spot.index);
     } finally {
       if (loading?.stop === stop) loading = null;
       calm.setX(NaN);

@@ -818,6 +818,24 @@ Older lessons that still hold:
 - **Simplify what stands in for many.** Tokyo first took 359 MB of graphics memory against 220 MB for London. Its joined blocks had about eight corners each and rooftop machinery that small houses don't have, and raised roads kept every corner loose. Outlines may now stray 4 m from the houses, `joinedFrom` in `scene.json` tells the viewer to leave those roofs bare, and raised roads and flat roofs share their corners too. That took it to 274 MB, and it opens and runs as fast as London.
 - **A very long landmark is simplified until it fits.** `npm run landmark` removes more small detail from the light shape of a palace such as the Louvre, and keeps the detail up close.
 
+### Pictures that stay packed
+
+A phone unpacks a WebP before it draws it. A picture of 1024 x 1024 pixels then takes 5.6 MB of graphics memory with its smaller copies, however small its file is. In Oelde, the pictures of trees and landmarks took more of a phone's memory than anything else. Chips in phones can also read pictures that stay packed, in a form called ASTC, and we put those in KTX2 files. The same picture then takes 0.6 MB.
+
+| Oelde, in the size of a phone | Unpacked | Packed |
+| --- | --- | --- |
+| All pictures in the opening view | 357 MB | 266 MB |
+| The trees' colors and light | 92 MB | 9 MB |
+| All 42 landmarks with large pictures | 128 MB | 14 MB |
+
+- **What gets one:** the trees in every place, in `engine/trees/<family>-astc.ts`, and landmarks after `npm run pack -- places/de/oelde`, in `near/<id>-small.ktx2`. Pictures under 512 x 512 pixels stay as they are. So far only Oelde has packed landmarks, because the files make a place's folder larger.
+- **Who gets one:** a phone whose chip `readsAstc`, in `engine/ktx2.ts`. Everyone else gets the WebP, and so does a phone for a landmark whose packed file doesn't arrive.
+- **It saves memory, not time.** Packed files are two to three times as large to download. A phone gets about 2.8 MB more for Oelde's trees, after the map opens, and up to 0.4 MB more for each landmark that it comes close to. So don't pack what is needed before the map opens.
+- **Pack landmarks again after a change.** Each packed picture names the WebP it was made from. If that changed, `npm run check` says so and `prepare.mjs` leaves the old one out, so phones get the WebP until someone runs `npm run pack` again. It packs only what is new, about two landmarks in a second.
+- **The packer:** ARM's [astcenc](https://github.com/ARM-software/astc-encoder/releases). Put it on your `PATH`, or name it in `ASTCENC`. We used 5.7.1. The viewer needs no code to unpack anything: the levels are packed once more with zlib, which every browser reads.
+- **How finely:** colors in blocks of 6 x 6 pixels, and the trees' light, which is soft, in 8 x 8. Letters on signs stay sharp at 6 x 6.
+- **What isn't worth it:** the sharp ground, because the browser paints streets on it and its files would grow to several times their size, the wide photo, which loads before the map opens, and small pictures such as bark. Computers rarely read ASTC and have more memory, so they keep the WebP.
+
 ### Loading squares as people move
 
 Philadelphia alone opts in. The same viewer and preparation step work for other places. The camera chooses which buildings to keep, and in the Bay preview also which trees and aerial details. Ground-level roads, water, exact heights and the paint layer still cover the place.
