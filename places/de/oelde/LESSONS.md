@@ -198,5 +198,6 @@ The map began as a square of 6 km around the market square, and the villages of 
 - **Compare the colors on the map and not in a preview.** Exposed concrete had to be 8 percent darker than the white parapets, and the paving much lighter than in the photos, before they fitted what the map draws around them.
 - **Lay paving over the shade in the aerial photo.** In March the building throws its shade over half of its own square.
 - **A word on a wall is a picture with holes.** It needs `part`, or it repeats like bricks. Check that no window stands behind it: the lowest row on the northern side ends where the letters begin.
-- **Give long strips a picture.** A plain surface is cut every 5 meters when it is packed, and window sills run for 60. With a picture on sills, gaps and roof edges, the building has 8,000 triangles on a phone instead of 23,000 and looks the same.
+- **Give long strips a picture.** A plain surface is cut every 5 meters when it is packed, and window sills run for 60. With a picture on sills, gaps and roof edges, the building has 9,300 triangles on a phone instead of 23,000 and looks the same.
+- **Cut long walls for phones too.** Soft shade is kept only at corners. One corner that stands inside another wing is dark, and it darkened whole stripes of the tower on a phone. `bays` in the kit now cuts a wall every 3.8 meters there.
 - **Punched sheet metal is one sheet.** The viewer shows every triangle of a detailed model from both sides.
