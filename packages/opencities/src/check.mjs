@@ -527,7 +527,8 @@ export function checkTurbines(b, { center, reach, sources = [] }) {
   if (day(b.read)) bad.push(`needs the day it was "read". ${again}`);
   for (const [id, m] of Object.entries(b.moved ?? {})) {
     if (!b.turbines.some((t) => t.id === id)) bad.push(`"moved" names ${id}, which isn't in the list. ${again}`);
-    if (!spot(m?.at) || !text(m.why, 300) || link(m.source, "source") || day(m.checked)) bad.push(`"moved" needs the right spot of ${id}, "why", a "source" and the day it was "checked"`);
+    const sizes = [m?.hub, m?.rotor].filter((v) => v !== undefined), right = (m?.at === undefined ? sizes.length > 0 : spot(m.at)) && sizes.every((v) => typeof v === "number" && v > 0);
+    if (!right || !text(m.why, 300) || link(m.source, "source") || day(m.checked)) bad.push(`"moved" needs the right spot of ${id}, or its "hub" and "rotor", with "why", a "source" and the day it was "checked"`);
   }
   for (const t of b.turbines) {
     const name = `turbine ${t?.id}`;

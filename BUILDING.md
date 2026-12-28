@@ -581,16 +581,20 @@ What we learned:
 
 ## Wind turbines
 
-`npm run turbines` writes `turbines.json` from Germany's register of power plants, the [Marktstammdatenregister](https://www.marktstammdatenregister.de). `places/de/oelde` is the example: 33 turbines at work and 12 planned. Each stands at its real spot with its real height and rotor, turns, and throws its shadow. `city.turbines({ on: true })` puts a dot over each one, and `planned: true` shows the planned ones, see-through and blue.
+`npm run turbines` writes `turbines.json` from Germany's register of power plants, the [Marktstammdatenregister](https://www.marktstammdatenregister.de). `places/de/oelde` is the example: 33 turbines at work and 16 planned. Each stands at its real spot with its real height and rotor, looks like its type, turns, and throws its shadow. `city.turbines({ on: true })` puts a dot over each one, and `planned: true` shows the planned ones, see-through and blue.
 
 What we learned:
 
-- **The register has wrong spots.** Owners type them in, and 5 of the 33 were off, by 56 meters to 40 km. Compare the list with OpenStreetMap, where a turbine is a node with `generator:source=wind`, and look at the ground photo, which shows each one's shadow and the gravel yard at its foot. Put the right spot in `moved` in `turbines.json`, with `why`, a `source` and the day you `checked` it. The command keeps it. Leave out a turbine that stands there but has no entry with its size. Three near Beckum are missing for that reason.
+- **The register has wrong spots.** Owners type them in, and 5 of the 33 were off, by 56 meters to 40 km. Compare the list with OpenStreetMap, where a turbine is a node with `generator:source=wind`, and look at the ground photo, which shows each one's shadow and the gravel yard at its foot. Put the right spot in `moved` in `turbines.json`, with `why`, a `source` and the day you `checked` it. `hub` and `rotor` in the same entry put a wrong size right: two owners had typed the one where the other belongs. The command keeps it. Leave out a turbine that stands there but has no entry with its size. Three near Beckum are missing for that reason.
 - **Its names can be those of private people.** The command never reads the owner or the name of a turbine.
 - **Planned means planned in the register.** Some of these are already being built, and others never will be.
 - **Thin things far away flicker.** The shader keeps blades and towers at least about a pixel wide.
 - **From far away nobody can find or tap a turbine.** So a dot stands over each one while someone looks at them, lighter for planned ones and golden for the chosen one. `engine/dots.ts` draws the same dots for solar plants, in one draw call, and finds the one under a tap.
-- **What is estimated:** the shapes of the house, blades and tower, the red marks, the wind from the west-southwest and the speed. The red lights blink all night on the map. In Germany most have had to stay dark since 2025 until an aircraft comes near.
+- **Each type has its own shape.** `MAKES` in `engine/turbine-makes.ts` lists the measures of a type: its house, hub, blades and tower, and which `look` it has. `engine/turbine-models.ts` draws what makes it recognizable up close, such as the red sides of a Nordex, the drop and the green rings of an older Enercon, or the four legs of a Nordex N43 with a tower of struts. To add one, write its line in `MAKES`, with a look that is there already or a new one in `HOUSES`. A type that isn't in the list gets typical sizes for its rotor.
+- **Two shapes for each turbine.** From more than 1 km away all of them are a few stretched shapes in a few draw calls. Closer than that, the type in view is built once and used for all of its kind. Both have the same outline, so nobody sees the change, and a town with 49 turbines opens as fast as before.
+- **Where the measures come from.** Makers publish houses and blades for noise and approval studies, and states collect these in their [portal for such studies](https://www.uvp-verbund.de). An aerial photo with 10 cm shows how long and wide a house is, how thick a tower is at its foot, and, by its shadow, whether it is a tower of struts. Photos on Wikimedia Commons help with what can't be measured. Don't draw a maker's logo: write its name in an ordinary typeface, as it stands on the house.
+- **A laser scan takes towers for trees.** In a place that is kept in parts, `builder/apart.mjs` leaves out every tree that stands in the foot of a turbine.
+- **What is estimated:** how high the older houses are, the necks and blades of older types, small things on the roofs, which way a door looks, the red marks, the wind from the west-southwest and the speed. The red lights blink all night on the map. In Germany most have had to stay dark since 2025 until an aircraft comes near.
 
 ## Power lines
 
@@ -693,7 +697,11 @@ People usually stay about 90 meters above the houses. A page that has small thin
 - **What the view looks at has to come down as well.** From far away it looks 40 meters above the ground. Up close that is the sky.
 - **On the way out, small things vanish behind trees.** So the camera climbs and turns a little, toward the closest side from which nothing hides them. It goes back the same way. Trees count as wide as they are drawn, with some room to spare.
 - **A page's own views stay higher over the houses,** as they were before. `settled` on the running city gives such a view for any pose, and `setCamera` takes every pose as it is, so a link that someone shared brings people exactly to where they were.
-- `node eigene-seite/pruefen.mjs naeher` looks at every charging station of Oelde on the way out and says where one is hidden.
+- **A thin tower is easy to miss.** Someone who points just beside a wind turbine, with nothing but sky or far fields there, still means the turbine. They end up in front of its house or its tower, and not inside.
+- **What someone chose is where the zoom button leads,** as long as it is in sight: the post of a charging station, the house of a wind turbine, or the modules closest to the spot of a solar plant.
+- **Up close a chosen thing has its own colors.** The gold that marks it fades on the way there, because people come closer to see what it really looks like.
+- **A page's own close view first goes through `clear`** on the running city. It gives the same pose from the closest side without a house, a tree or a hill in between.
+- `node eigene-seite/pruefen.mjs naeher` looks at every charging station of Oelde on the way out and says where one is hidden. `pruefen.mjs nah wind` and `nah solar` press „Heranzoomen“ for every wind turbine and solar plant and say where something is in the way.
 
 ## Time of day
 
