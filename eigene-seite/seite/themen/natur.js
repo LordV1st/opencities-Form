@@ -30,8 +30,7 @@ export const natur = {
     const go = (to) => { day = to; void show(city); refresh(); }, { before, next } = around(signsOf(file, y), day, 3), lead = leadOf(file, day), [then, now] = file.years, [old, late] = file.signs["hazel.bloom"].slice(2);
     const list = (signs, faint) => signs.map((s) => ({ color: s.color, faint, name: s.name, line: told(s), press: () => go(s.day) }));
     return {
-      slider: { label: "Tag im Jahr", steps: Array.from({ length: DAYS }, (_, i) => ({ name: `${wordsOf(i + 1)} ${file.years[y]}` })), at: day - 1, change: (i) => go(i + 1), marks: MARKS },
-      choices: file.years.map((year, i) => ({ name: String(year), pressed: i === y, press: () => { y = i; void show(city); refresh(); } })),
+      slider: { label: "Tag im Jahr", steps: Array.from({ length: DAYS }, (_, i) => ({ name: wordsOf(i + 1) })), at: day - 1, change: (i) => go(i + 1), marks: MARKS, sides: file.years.map((year, i) => ({ name: String(year), pressed: i === y, press: () => { y = i; void show(city); refresh(); } })) },
       text: lead === null ? `Die Hasel blüht um Stromberg heute im Mittel ${old - late} Tage früher als bis 1990.` : Math.abs(lead) < 2 ? `Um diese Zeit war die Natur ${now} etwa so weit wie ${then}.` : `Um diese Zeit war die Natur ${now} etwa ${number(Math.abs(lead))} Tage ${lead > 0 ? "früher" : "später"} dran als ${then}.`,
       items: [...(before.length ? [{ head: "Zuletzt" }, ...list(before, false)] : []), ...(next.length ? [{ head: "Als Nächstes" }, ...list(next, true)] : [])],
       note: `Ein Feld ${TAP}, um seine Termine in beiden Jahren zu sehen.`,

@@ -49,8 +49,10 @@ const inYear = /* glsl */ `
   /** The color of a leaf on that day. The second number runs from 0 to 1, because the leaves of a tree don't all turn at once. */
   vec3 colored(vec3 leaf, float which) {
     float much = dot(leaf, vec3(0.3, 0.59, 0.11));
+    // In their pictures the leaves of young trees are nearly gray. Beside trees that just turned green they would look dead.
+    leaf = mix(much * vec3(0.98, 1.09, 0.62), leaf, clamp((leaf.g - leaf.r) / (0.1 * leaf.r + 0.0001), 0.0, 1.0));
     vec3 turned = much * mix(vAutumn, vAutumn * vec3(1.1, 0.9, 0.86), vYear.w);
-    return mix(leaf * mix(vec3(1.0), vec3(1.32, 1.34, 0.98), vYear.y), turned, smoothstep(which * 0.7, which * 0.7 + 0.3, vYear.z));
+    return mix(leaf * mix(vec3(1.0), vec3(1.32, 1.34, 0.98), vYear.y), turned, smoothstep(which * 0.5, which * 0.5 + 0.5, vYear.z));
   }
   /** Whether a leaf is there. */
   float there(float which) { return smoothstep(which * 0.8, which * 0.8 + 0.2, vYear.x); }
@@ -304,7 +306,9 @@ export const cardFragment = /* glsl */ `
     // Leaves come and go in tufts. Where a tree is too small on the screen for them, all of it changes a little.
     float green = leafy(s.rgb), px = length(fwidth(vCard.xy)) * 0.7, which = mix(tufts(vCard.xy * 34.0) * 0.6 + tufts(vCard.yx * 81.0) * 0.4, 0.5, smoothstep(0.006, 0.014, px)), stays = mix(there(which), vYear.x, smoothstep(0.006, 0.014, px));
     vec2 crown = vCard.xy + vec2(0.0, 0.26 * vCard.z);
-    float bare = max(branches(crown, px), 1.0 - smoothstep(0.006, 0.006 + px, abs(crown.x) + max(0.0, crown.y) * 0.02 + step(0.3 * vCard.z, abs(crown.y)))) * 0.62 + 0.3 + 0.12 * (dice(floor(vCard.xy * 70.0)) - 0.5) * (1.0 - smoothstep(0.004, 0.01, px));
+    // From the side no branch hangs down, and from above they go everywhere.
+    float up = 1.0 - vCard.z * smoothstep(1.2, 2.0, abs(atan(crown.x, crown.y)));
+    float bare = max(up * branches(crown, px), 1.0 - smoothstep(0.006, 0.006 + px, abs(crown.x) + max(0.0, crown.y) * 0.02 + step(0.3 * vCard.z, abs(crown.y)))) * 0.62 + 0.3 + 0.12 * (dice(floor(vCard.xy * 70.0)) - 0.5) * (1.0 - smoothstep(0.004, 0.01, px));
     paint = mix(paint, mix(wood(l.g), colored(paint, which), stays), green);
     cover *= mix(1.0, mix(bare, 1.0, stays), green);
     if (cover < 0.06) discard;

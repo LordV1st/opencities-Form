@@ -98,22 +98,22 @@ test("the theme opens in April, follows the slider and the years, and takes ever
   assert.match(panel().text, /geladen/);
   await natur.on(city);
   assert.deepEqual([asked.length, asked[0].day, natur.now()], [1, 115, "25. April 2026"]);
-  const { slider, choices, text, items } = panel();
-  assert.deepEqual([slider.at, slider.steps.length, slider.steps[slider.at].name], [114, DAYS, "25. April 2026"]);
+  const { slider, text, items } = panel(), choices = slider.sides;
+  assert.deepEqual([slider.at, slider.steps.length, slider.steps[slider.at].name], [114, DAYS, "25. April"]);
   assert.match(text, /^Um diese Zeit war die Natur 2026 etwa \d+ Tage früher dran als 1976\.$/);
-  for (const { at, name } of slider.marks) assert.equal(slider.steps[at].name, `1. ${name} 2026`);
+  for (const { at, name } of slider.marks) assert.equal(slider.steps[at].name, `1. ${name}`);
   // 1976, and the same day of the year.
   assert.deepEqual(choices.map((c) => [c.name, c.pressed]), [["1976", false], ["2026", true]]);
   choices[0].press();
   assert.deepEqual([natur.now(), asked.at(-1).crops.rape.bloom, drawn], ["25. April 1976", 140, 1]);
-  assert.deepEqual(panel().choices.map((c) => c.pressed), [true, false]);
+  assert.deepEqual(panel().slider.sides.map((c) => c.pressed), [true, false]);
   // Whoever chooses a sign gets to its day.
   const next = items.findIndex((s) => s.head === "Als Nächstes"), later = panel().items.slice(panel().items.findIndex((s) => s.head === "Als Nächstes") + 1);
   assert.ok(next > 0 && later.length === 3 && later.every((s) => /^\d+\. \S+, 2026 (am |nicht notiert)/.test(s.line)));
   later[0].press();
   assert.ok(later[0].line.startsWith(natur.now().replace(" 1976", ",")));
   // Every day has something to say, in both years.
-  for (const year of [0, 1]) { panel().choices[year].press(); for (let i = 0; i < DAYS; i += 5) { panel().slider.change(i); const p = panel(); assert.ok(p.text && p.items.length > 1 && p.items.length <= 8, natur.now()); } }
+  for (const year of [0, 1]) { panel().slider.sides[year].press(); for (let i = 0; i < DAYS; i += 5) { panel().slider.change(i); const p = panel(); assert.ok(p.text && p.items.length > 1 && p.items.length <= 8, natur.now()); } }
   natur.off(city);
   assert.equal(asked.at(-1), null);
 });

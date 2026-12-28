@@ -151,10 +151,11 @@ export const items = (list) => {
 export const bars = (list) => { const box = make("ul", "", { className: "bars" }), most = Math.max(...list.map((b) => b.value)); for (const { name, value, color } of list) { const li = make("li"), bar = make("b"); bar.style.cssText = `width:${(value / most) * 100}%;background:${color}`; li.append(make("span", name), bar, make("small", number(value))); box.append(li); } return box; };
 /** What stands behind the numbers, folded away: the words of some templates of the page. */
 export const details = (...templates) => { const box = make("details"); box.append(make("summary", "Daten und Genauigkeit"), ...templates.map((t) => t.content.cloneNode(true))); return box; };
-/** A slider over steps such as years, with a button on each side for the next one. Each step has a `name`, and `marks` name some of them below it, each with `at` and `name`. `at` can lie between two of them, as a time does that isn't on the quarter hour. `shown` stands above it instead of the name of its step, and `track` colors what it runs on, with `at` and `color` like `marks`. Answers the row with the name, and the slider itself. */
-export const slider = ({ label, steps, at, shown = steps[at].name, change, marks, track }) => {
+/** A slider over steps such as years, with a button on each side for the next one. Each step has a `name`, and `marks` name some of them below it, each with `at` and `name`. `at` can lie between two of them, as a time does that isn't on the quarter hour. `shown` stands above it instead of the name of its step, and `track` colors what it runs on, with `at` and `color` like `marks`. Two `sides`, like those of `buttons`, take the place of the buttons for the next step where a single step says little, such as a day. Answers the row with the name, and the slider itself. */
+export const slider = ({ label, steps, at, shown = steps[at].name, change, marks, track, sides }) => {
   const last = steps.length - 1, row = make("div", "", { className: "step" }), one = (to, name, sign) => { const b = make("button", sign, { onclick: () => change(to), disabled: to < 0 || to > last }); b.setAttribute("aria-label", name); return b; };
-  row.append(one(Math.ceil(at) - 1, "Früher", "‹"), make("b", shown), one(Math.floor(at) + 1, "Später", "›"));
+  const [left, right] = sides ? buttons(sides).children : [one(Math.ceil(at) - 1, "Früher", "‹"), one(Math.floor(at) + 1, "Später", "›")];
+  row.append(left, make("b", shown), right);
   const box = make("div", "", { className: "slider" }), input = make("input", "", { type: "range", min: 0, max: last, step: 1 }), names = make("div");
   input.setAttribute("aria-label", label);
   input.value = Math.min(last, Math.round(at)); input.setAttribute("aria-valuetext", shown);
