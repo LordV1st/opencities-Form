@@ -1,5 +1,5 @@
 // The land-use plans of Oelde, from the town's open data, and the words for them. It works without the page, so it can be tested.
-import { dayOf, number } from "./bau.js";
+import { inWords, number } from "./bau.js";
 
 export const PAGE = "https://www.o-sp.de/oelde/";
 /** What the button of each kind says, and how the town says that one of them counts. */
@@ -19,19 +19,20 @@ const family = (p) => `${p.kind} ${p.village ?? ""} ${p.nr}`;
 /** The newest first. The few that count without a date are from the last years. */
 const younger = (a, b) => (b.since ?? "9999").localeCompare(a.since ?? "9999") || b.id - a.id;
 
-/** The map goes on a little beyond its reach, in meters. */
+/** The map goes on a little beyond what it draws, in meters. */
 const BEYOND = 300;
 /** A few changes have parts at both ends of the town. Then people see the largest part, and not the whole town from the sky. In meters. */
 const SCATTERED = 2500;
 const sizeOf = (hectares) => (hectares < 1 ? `etwa ${number(hectares * 1e4)} m²` : `etwa ${number(hectares, hectares < 10 ? 1 : 0)} Hektar`);
 
-/** Reads plaene.json for a map: only what lies on it, in the order in which plans count where they lie over each other. What the town still works on comes first, and what takes back a part of another plan last. */
-export function plansOf({ plans }, { center, reach }) {
+/** Reads plaene.json for a map: only what lies in its `box`, in meters west, south, east and north of the center, in the order in which plans count where they lie over each other. What the town still works on comes first, and what takes back a part of another plan last. */
+export function plansOf({ plans }, { center, box: [west, south, east, north] }) {
   const wide = 111320 * Math.cos((center[0] * Math.PI) / 180), order = { running: 0, valid: 1, repeal: 2 };
+  const on = ([lat, lon]) => { const x = (lon - center[1]) * wide, y = (lat - center[0]) * 111320; return x >= west - BEYOND && y >= south - BEYOND && x <= east + BEYOND && y <= north + BEYOND; };
   return plans.flatMap(({ rings = [], ...plan }) => {
     plan.parts = rings.length;
     const drawn = rings.map((steps) => { const ring = []; let [n, e] = [0, 0]; for (let i = 0; i < steps.length; i += 2) ring.push([center[0] + (n += steps[i]) / 1e6, center[1] + (e += steps[i + 1]) / 1e6]); return ring; })
-      .filter((ring) => ring.every(([lat, lon]) => Math.max(Math.abs(lat - center[0]) * 111320, Math.abs(lon - center[1]) * wide) <= reach + BEYOND));
+      .filter((ring) => ring.every(on));
     // Without an outline, a plan holds for the whole town.
     if (!drawn.length) return rings.length ? [] : [{ ...plan, title: titleOf(plan), rings }];
     const boxOf = (points) => { const [s, n, w, e] = [[0, Math.min], [0, Math.max], [1, Math.min], [1, Math.max]].map(([k, pick]) => points.reduce((m, p) => pick(m, p[k]), points[0][k])); return { at: [(s + n) / 2, (w + e) / 2], across: Math.max((n - s) * 111320, (e - w) * wide) }; };
@@ -41,9 +42,9 @@ export function plansOf({ plans }, { center, reach }) {
 }
 
 /** In a few words, whether a plan counts. `gone` is the one that took it back at the spot people ask about. */
-export const stateOf = (p, gone) => (p.state === "running" ? "im Verfahren" : p.state === "repeal" || gone ? `hier aufgehoben${(gone ?? p).since ? ` seit ${dayOf((gone ?? p).since)}` : ""}` : `${KINDS[p.kind].counts}${p.since ? ` seit ${dayOf(p.since)}` : ""}`);
+export const stateOf = (p, gone) => (p.state === "running" ? "im Verfahren" : p.state === "repeal" || gone ? `hier aufgehoben${(gone ?? p).since ? ` seit ${inWords((gone ?? p).since)}` : ""}` : `${KINDS[p.kind].counts}${p.since ? ` seit ${inWords(p.since)}` : ""}`);
 /** The last step of a plan that the town still works on. */
-export const stepOf = (p) => (p.begun ? (/beschluss$/.test(p.step) ? `${p.step} vom ${dayOf(p.begun)}` : `${p.step}, begonnen am ${dayOf(p.begun)}`) : p.step);
+export const stepOf = (p) => (p.begun ? (/beschluss$/.test(p.step) ? `${p.step} vom ${inWords(p.begun)}` : `${p.step}, begonnen am ${inWords(p.begun)}`) : p.step);
 const meaning = (p) => STEPS.find(([step]) => step.test(p.step))?.[1];
 
 /** What people read about the plans at one spot: the one that counts first there, and what else lies there. Older plans go below newer ones, and those that no longer count come last. */

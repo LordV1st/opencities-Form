@@ -1,4 +1,4 @@
-import { dayOf, make } from "../bau.js";
+import { inWords, make } from "../bau.js";
 import { cardOf, found, here, KINDS, kinOf, PAGE, plansOf, stateOf, stepOf } from "../plaene.js";
 
 /** Blue counts, orange is still being made. The two stay apart without color vision too, because orange is much lighter. What takes back a part of another plan only shows when people choose it. */
@@ -7,7 +7,7 @@ let file = null, /** All plans on this map, once they are here. */ plans = [], o
 /** What lies on the map for each kind: one area for each part of a plan, and the plan it belongs to. */
 const laid = {};
 const areasOf = (kind) => (laid[kind] ??= ((parts) => ({ owners: parts.map(([p]) => p), list: parts.map(([p, ring]) => ({ ring, ...LOOKS[p.state], of: p.id })) }))(plans.flatMap((p) => (p.kind === kind ? p.rings.map((ring) => [p, ring]) : []))));
-// `bauen.mjs` puts the map's center and reach into KARTE.
+// `bauen.mjs` puts the map's center and what it draws into KARTE.
 const wanted = () => (file ??= import("../../plaene.json").then(({ default: all }) => { read = all.read; return (plans = plansOf(all, KARTE)); }, (error) => { file = null; throw error; }));
 /** Before the plans are here there is nothing to lay, and `on` does it then. */
 const lay = async (city) => { if (plans.length) await city.areas({ list: areasOf(kind).list, choose: null }); };
@@ -33,7 +33,7 @@ export const bplan = {
       choices: Object.entries(KINDS).map(([key, { short }]) => ({ name: short, pressed: key === kind, press: () => { if (key === kind) return; kind = key; city.select(null); void lay(city); refresh(); } })),
       legend: plans.length ? [{ color: LOOKS.valid.color, name: kind === "b" ? "in Kraft, mit Änderungen" : "wirksame Änderungen", value: String(valid.length) }, { color: LOOKS.running.color, name: "im Verfahren", value: String(running.length) }] : [],
       items: running.length ? [{ head: "Daran arbeitet die Stadt" }, ...running.map((p) => listed(p, visit))] : [],
-      note: plans.length ? [`Stand ${dayOf(read)}, nicht verbindlich.`, ...(kind === "f" && everywhere ? [` Die ${everywhere.change} gilt für das ganze Stadtgebiet und ist nicht eingezeichnet.`] : []), " Pläne, Texte und Neues stehen auf der ", town, "."] : "Die Pläne werden geladen …",
+      note: plans.length ? [`Stand ${inWords(read)}, nicht verbindlich.`, ...(kind === "f" && everywhere ? [` Die ${everywhere.change} gilt für das ganze Stadtgebiet und ist nicht eingezeichnet.`] : []), " Pläne, Texte und Neues stehen auf der ", town, "."] : "Die Pläne werden geladen …",
     };
   },
   /** The map says which areas lie at the spot that people tapped. A plan that they chose from a list comes alone. */

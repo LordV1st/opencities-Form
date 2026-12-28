@@ -6,7 +6,7 @@ import { named, read, stateOf as worth } from "./plaene.mjs";
 import { cardOf, found, here, kinOf, plansOf, stateOf, titleOf } from "./seite/plaene.js";
 import { search } from "./seite/suche.js";
 
-const json = (f) => JSON.parse(readFileSync(new URL(f, import.meta.url), "utf8")), file = json("./plaene.json"), map = json("../places/de/oelde/place.json"), plans = plansOf(file, map), wider = plansOf(file, { ...map, reach: 9000 });
+const json = (f) => JSON.parse(readFileSync(new URL(f, import.meta.url), "utf8")), file = json("./plaene.json"), { center } = json("../places/de/oelde/place.json"), around = (far) => plansOf(file, { center, box: [-far, -far, far, far] }), plans = around(6000), wider = around(9000);
 const by = (id) => wider.find((p) => p.id === id);
 
 test("a name is taken apart, however the town writes it", () => {

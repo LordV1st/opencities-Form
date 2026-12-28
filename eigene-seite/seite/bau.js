@@ -7,8 +7,6 @@ export const badge = (theme) => { const b = make("i", "", { className: "badge" }
 
 export const number = (n, digits = 0) => n.toLocaleString("de-DE", { maximumFractionDigits: digits });
 export const monthOf = (day) => new Intl.DateTimeFormat("de-DE", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`));
-/** "27. Dezember 2026" */
-export const dayOf = (day) => new Intl.DateTimeFormat("de-DE", { dateStyle: "long", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`));
 export const powerOf = (kw) => (kw >= 1000 ? `${number(kw / 1000, 1)} Megawatt` : `${number(kw)} Kilowatt`);
 /** A day in words, such as "30. Dezember 2026". */
 export const inWords = (day) => new Intl.DateTimeFormat("de-DE", { dateStyle: "long", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`));
