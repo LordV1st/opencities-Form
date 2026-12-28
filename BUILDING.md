@@ -499,6 +499,16 @@ What we learned:
 - **Banks have two sides, and light has one.** Turn every normal up, or both banks look like they lie in shade.
 - **What is typical and not measured:** how fast water runs, waves, reeds, lily pads, stones, railings and how deep a lake is. A laser doesn't reach the bottom of a pond.
 
+## A color for every spot
+
+`city.wash({ picture })` lays colors over the land from a picture with one pixel for each spot, such as how hot a summer day feels. `city.areas()` is for shapes with an edge, such as the squares of a census. `eigene-seite/seite/themen/hitze.js` is the example.
+
+- **It has no shape of its own.** Like water after heavy rain, it is one more coat over the patches of the ground. A second coat, a little weaker, lies on what stands in front of the ground, so houses and trees take on its color. From the side that second coat fades, because the ground behind a house is then far away.
+- **Pixels are rounded off in the shader.** One can be as large as a house. For a tap, read the pixel itself and don't mix it with its neighbors.
+- **Colors go over whatever is there,** so ripe fields and flowers turn plain meanwhile. If they kept their colors, nobody could tell them from the picture's.
+- **`drift` draws air that moves,** as wisps of noise along its way. How fast they go means nothing, so say that to people. Check which way a direction is meant: in some data it is where the wind comes from, and in other where it goes to. Cold air at night runs downhill, and the heights of the map show whether it does.
+- **Never put two different things into one scale.** How hot it feels in the sun and how warm the air is are both in degrees, and their difference means nothing.
+
 ## Water after heavy rain
 
 `npm run flood -- places/de/oelde` reads two maps of the Bundesamt für Kartographie und Geodäsie (BKG): how deep water stands after a rain that falls once in a hundred years, and after 90 mm in one hour. `city.flood({ level: 1 })` lets the water rise. It works for North Rhine-Westphalia so far. Other states have the same layers under their own two letters.

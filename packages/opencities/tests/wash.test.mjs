@@ -1,0 +1,75 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import * as THREE from "three";
+import { premultiplied, washOf } from "../src/engine/wash.ts";
+
+/** A flat map of 1 km around 0, 0, where a hundredth of a degree is a kilometer. */
+const made = (still) => {
+  const ground = new THREE.ShaderMaterial(), mesh = new THREE.Group(), [far, near] = [new THREE.BufferGeometry(), new THREE.BufferGeometry()], patch = new THREE.Mesh(far, ground), scene = new THREE.Scene();
+  mesh.add(patch, new THREE.Mesh(new THREE.BufferGeometry(), new THREE.ShaderMaterial()));
+  const wash = washOf({ scene, terrain: { mesh, material: ground }, defines: {}, uniforms: {}, spot: ([lat, lon]) => [lon * 100_000, -lat * 100_000], still, wake() {} });
+  return { wash, scene, patch, near, coats: scene.children[0].children, own: () => scene.children[0].children[0].material.uniforms };
+};
+const box = [-0.01, -0.01, 0.01, 0.01], picture = (color, drift) => ({ box, wide: 1, high: 1, colors: Uint8Array.from(color), ...(drift && { drift }) });
+
+test("a color counts as much as it covers, so none shows where there is nothing", () => {
+  assert.deepEqual([...premultiplied([200, 100, 50, 255, 200, 100, 50, 51, 200, 100, 50, 0])], [200, 100, 50, 255, 40, 20, 10, 51, 0, 0, 0, 0]);
+});
+
+test("colors lie on the ground as it is drawn, turn into the next ones and fade away", () => {
+  const { wash, patch, near, coats, own } = made(false), one = picture([255, 0, 0, 255]), other = picture([0, 0, 255, 255]);
+  assert.equal(wash.step(1, 1), false, "without a picture there is nothing to do");
+  wash.show(one);
+  assert.equal(wash.step(0.1, 0.1), true);
+  // One coat for the ground that people see, and one for what stands in front of it.
+  assert.deepEqual(coats.map((o) => o.geometry === patch.geometry), [true, true]);
+  assert.deepEqual(own().uToBox.value.toArray(), [-1000, -1000, 1 / 2000, 1 / 2000]);
+  patch.geometry = near;
+  wash.step(9, 0);
+  assert.ok(coats.every((o) => o.geometry === near), "closer by, the ground has another shape");
+  assert.deepEqual(wash.status(), { on: true, turned: 1, blows: 0 });
+  const before = own().uTo.value;
+  wash.show(other);
+  assert.deepEqual([own().uFrom.value, own().uTurn.value], [before, 0]);
+  wash.show(other);
+  wash.step(0.7, 0);
+  assert.ok(wash.status().turned > 0.4 && wash.status().turned < 0.6);
+  wash.show(null);
+  assert.deepEqual([wash.on, wash.step(0.7, 0)], [false, true], "it still fades");
+  assert.equal(wash.step(9, 0), false);
+});
+
+test("air drifts only over a picture that has some, and comes to rest slowly", () => {
+  const { wash, own } = made(false), drift = { wide: 1, high: 1, flow: Uint8Array.from([255, 128, 200, 0]), color: "#ffffff" };
+  wash.show(picture([0, 0, 255, 255], drift));
+  wash.step(9, 2);
+  assert.deepEqual([wash.status().blows, own().uTime.value], [1, 2]);
+  // While someone holds the city still, the colors may change, but the air stays where it is.
+  wash.step(9, 0);
+  assert.equal(own().uTime.value, 2);
+  wash.show(picture([255, 0, 0, 255]));
+  wash.step(0.7, 1);
+  assert.ok(wash.status().blows > 0.4 && wash.status().blows < 0.6);
+});
+
+test("for people who want no movement, colors are there at once", () => {
+  const { wash } = made(true);
+  wash.show(picture([255, 0, 0, 255]));
+  assert.equal(wash.status().turned, 1);
+  wash.show(null);
+  assert.equal(wash.step(0.01, 0), false);
+});
+
+test("a ring marks the spot that someone chose, and dispose takes everything out of the scene", () => {
+  const { wash, scene, own } = made(false);
+  wash.show(picture([255, 0, 0, 255]));
+  wash.step(1, 1);
+  wash.choose([0.001, 0.002]);
+  assert.deepEqual([wash.chosen, own().uMark.value.toArray().map(Math.round)], [[0.001, 0.002], [200, -100, 1]]);
+  wash.choose(null);
+  assert.deepEqual([wash.chosen, own().uMark.value.z], [null, 0]);
+  let gone = 0;
+  own().uTo.value.addEventListener("dispose", () => gone++);
+  wash.dispose();
+  assert.deepEqual([scene.children.length, gone], [0, 1]);
+});
