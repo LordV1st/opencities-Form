@@ -35,7 +35,7 @@
 //   node eigene-seite/pruefen.mjs figur [walk,broom]    whoever roams the map: standing, from the front, running and jumping, and on everything there is to ride
 //                                           or fly with, on the ground and in the air. GERAET=computer does it on a computer
 //   node eigene-seite/pruefen.mjs tv        the TV mode: words, themes and light of some stops, a ride, the buttons, the keys and the way back. GERAET=handy or
-//                                           quer does it on a phone
+//                                           quer does it on a phone. Themes behind it, such as klima,muell, only take pictures of their stops
 //   node eigene-seite/pruefen.mjs flug      made-up aircraft: the list, their cards, taps in the sky, one that flies out of reach, a walk below them and no
 //                                           answer. GERAET=computer does it on a computer
 //   node eigene-seite/pruefen.mjs baeume [folder]   only takes the same pictures of trees every time and counts what is drawn, to
@@ -74,6 +74,7 @@ import { closed as gone, moved, renamed } from "./korrigieren.mjs";
 import { cornersOf } from "./seite/gitter.js";
 import { minutesAt, STEP, sunAt, wordOf } from "./seite/licht.js";
 import { wordsOf } from "./seite/natur.js";
+import { PROGRAM } from "./seite/programm.js";
 import { SIGHTS } from "./seite/ziele.js";
 import { serve } from "./zeigen.mjs";
 
@@ -1657,6 +1658,20 @@ if (what === "tv") {
   await until(() => document.body.classList.contains("watches"), "The TV mode doesn't open");
   expect(asked.length, "The file of the TV mode has another name now, so nothing says any more that it loads too early");
   await stop("Oelde");
+  // Named themes get a picture when their stop begins and one when it is nearly over, and nothing else is tried.
+  const looks = process.argv[3]?.split(",") ?? [];
+  let on = 0;
+  for (const at of looks.map((theme) => PROGRAM.findIndex((p) => p.theme === theme))) {
+    if (at < 0) throw new Error(`The TV mode has no stop for one of these themes: ${looks}`);
+    for (; on < at; on++) await key("ArrowRight");
+    for (; on > at; on--) await key("ArrowLeft");
+    await stop(PROGRAM[at].name);
+    await wait(3000);
+    await shot(`${device}-${PROGRAM[at].theme}`);
+    await wait((PROGRAM[at].long - 8) * 1000);
+    await shot(`${device}-${PROGRAM[at].theme}-ende`);
+  }
+  if (looks.length) await finish();
   await wait(1500);
   expect(await page.evaluate(() => ["#head", "#menu", "#over", "#tools", "#sheet"].every((s) => !document.querySelector(s).getClientRects().length) && document.querySelector("#credit").getClientRects().length > 0), "Something lies over the TV mode, or the credit is missing");
   await shot(`${device}-anfang`);
