@@ -68,6 +68,9 @@ export function waterWith(file, extras, center) {
     const rows = cuts.map(({ at, level, water, banks }) => [...to(at), level, ...water, ...banks]), [first, last] = [rows[0], rows.at(-1)];
     const off = lines.map((l) => Math.min(...l.slice(-2).map(([x, y]) => Math.hypot(x - first[0], y - first[1])))), k = off.indexOf(Math.min(...off));
     if (!(off[k] < CLOSE)) throw new Error(`No stream of water.json ends at the mouth in extras/${id}.json.`);
+    // The other way around, or with one spot twice, the whole stream above would count as what the mouth replaces.
+    const [[x0, y0], [x1, y1]] = lines[k].slice(-2);
+    if (!((last[0] - first[0]) * (x1 - x0) + (last[1] - first[1]) * (y1 - y0) > 0)) throw new Error(`The cuts of the mouth in extras/${id}.json must go down the stream, with the one at the pipe last.`);
     const kept = lines[k].slice(0, lines[k].findLastIndex(([x, y]) => (x - first[0]) * (last[0] - first[0]) + (y - first[1]) * (last[1] - first[1]) < 0) + 1);
     // Water never flows uphill, and `npm run check` wants the file to say so.
     rows.forEach((r, i) => { r[2] = Math.min(r[2], (rows[i - 1] ?? kept.at(-1) ?? r)[2]); });

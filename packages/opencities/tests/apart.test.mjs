@@ -160,6 +160,8 @@ test("a stream ends between walls, at a pipe that a landmark draws", () => {
   const low = mouth({ feet: [8.7, 9.1] });
   assert.ok(readWater(waterWith(brook(), [low], CENTER), land).streams[1].cuts.at(-1).level < 8.6, "the water stays below the foot of the wall");
   assert.throws(() => waterWith(brook(), [{ ...mouth(), mouths: [{ cuts: [{ ...mouth().mouths[0].cuts[0], at: earth(80, 0) }] }] }], CENTER), /extras\/wall\.json/);
+  const [first, last] = mouth().mouths[0].cuts;
+  for (const cuts of [[last, first], [first, first]]) assert.throws(() => waterWith(brook(), [{ id: "wall", mouths: [{ cuts }] }], CENTER), /down the stream/);
 });
 test("the opening before a wall lies on the ground, also where it rises between the banks", () => {
   const land = (x, z) => 10 + Math.max(0, x + 20) * 0.1 * Math.max(0, 1 - Math.abs(z) / 2), water = readWater(waterWith(brook(), [mouth()], CENTER), land), only = { ...water, streams: [water.streams[1]] };
