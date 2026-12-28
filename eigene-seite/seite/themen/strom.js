@@ -32,9 +32,9 @@ export const strom = {
   close: () => "Heranzoomen", more: "Nächster Mast",
   /** The arms of a pylon with its insulators, a little from the side of its wires and with the sun behind whoever looks. On a phone they have to fit above its card. */
   visit(city, id) {
-    const { at, turn, head: { high, tall, wide } } = city.power().all.find((p) => p.id === id), size = Math.max(wide * 1.07, tall);
-    const look = upright() ? { distance: Math.min(88, 6 + size * 2.8), down: 0.33 } : { distance: 6 + size * 2 };
-    return { pose: { at, facing: sunny([35, 145, 215, 325].map((side) => turn + side)), rise: 0.12, lift: city.knoll(at) + high, ...look }, choose: () => city.power({ choose: id }) };
+    const { at, turn, head: { high, tall, wide } } = city.power().all.find((p) => p.id === id), size = Math.max(wide * 1.07, tall), lift = city.knoll(at) + high;
+    const look = upright() ? { distance: Math.min(88, 6 + size * 2.8), down: 0.33, lift } : { distance: 6 + size * 2, lift: lift - size * 0.2 };
+    return { pose: { at, facing: sunny([35, 145, 215, 325].map((side) => turn + side)), rise: 0.12, ...look }, choose: () => city.power({ choose: id }) };
   },
   /** From one pylon to the nearest that hasn't been shown yet, seen from beside its line. On a phone it has to fit above its card. */
   next(city, from) {
