@@ -196,8 +196,9 @@ export function lancet(P, f, { trim, glass, bar, ring }, a, { lights = 2, deep =
   if (P.light) return f.sheet(glass, a.ring(0, 3), d + 0.02);
   if (ring) mold(P, f, ring, a, [[0, d - 0.01], [0, d + 0.012], [rim, d + 0.012], [rim, d - 0.01]], { n, low: zs - 0.1 });
   mold(P, f, trim, a, [[-0.1, d - deep], [-0.1, d - deep + 0.12], [-0.02, d - 0.06], [0, d - 0.06], [0, d]], { n });
-  const inner = w - 0.1, m = 0.085, half = (2 * inner - (lights - 1) * m) / (2 * lights), foot = zs - w * 0.35, mid = zs + h * 0.4, r = w * 0.44;
-  const holes = Array.from({ length: lights }, (_, i) => { const u = c - inner + half + i * (2 * half + m), up = min(foot + half * 1.7, zs + h * 0.2); return P.phone ? pointed(u, half, z0 + 0.02, foot, up).ring(0, 2) : cusped(u, half, z0 + 0.02, foot, up, half * 0.3, 12); });
+  // The lights keep a little stone around them: holes that touch each other or the edge would be filled in.
+  const inner = w - 0.14, m = 0.085, half = (2 * inner - (lights - 1) * m) / (2 * lights), foot = zs - w * 0.35, mid = zs + h * 0.4, r = w * 0.44;
+  const holes = Array.from({ length: lights }, (_, i) => { const u = c - inner + half + i * (2 * half + m), up = min(foot + half * 1.7, zs + h * 0.2, foils && abs(u - c) < half ? mid - r - 0.04 : zt); return P.phone ? pointed(u, half, z0 + 0.02, foot, up).ring(0, 2) : cusped(u, half, z0 + 0.02, foot, up, half * 0.3, 12); });
   if (foils) holes.push(foil(c, mid, foils, r * 0.52, r * 0.47, 45, P.phone ? 12 : 32));
   f.sheet(trim, a.ring(-0.1, n), d - deep + 0.1, { holes }); if (!P.phone) for (const q of holes) f.solid(trim, q, d - deep + 0.1, d - deep + 0.02, { front: false });
   f.sheet(glass, a.ring(-0.08, n), d - deep + 0.02);

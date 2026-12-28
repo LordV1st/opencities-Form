@@ -106,7 +106,7 @@ function nave(P) {
   // The gables: brick up to the coping, 0.5 m over the roof.
   const gable = (x0, x1, up) => {
     const top = (y) => RIDGE + up - abs(y - MID) * slope, ys = [s - 0.35, n + 0.35], f = P.wall(S, [x1, ys[0]], [x1, ys[1]]), g = P.wall(S, [x0, ys[1]], [x0, ys[0]]), l = f.long, c = MID - ys[0], path = [[0, top(ys[0])], [c, top(MID)], [l, top(ys[1])]];
-    for (const q of [f, g]) { q.sheet(L.brick, [[0, EAVE - 0.8], [l, EAVE - 0.8], ...[...path].reverse().map(([u, z]) => [q === f ? u : l - u, z])], 0); }
+    for (const q of [f, g]) { q.sheet(L.brick, [[0, EAVE - 0.8], [l, EAVE - 0.8], ...(q === f ? [...path].reverse() : path.map(([u, z]) => [l - u, z]))], 0); }
     P.quad(L.brick, [S([x0, ys[0], EAVE - 0.8]), S([x1, ys[0], EAVE - 0.8]), S([x1, ys[0], path[0][1]]), S([x0, ys[0], path[0][1]])], { uv: [[0, 0], [0.13, 0], [0.13, 0.4], [0, 0.4]] }); P.quad(L.brick, [S([x1, ys[1], EAVE - 0.8]), S([x0, ys[1], EAVE - 0.8]), S([x0, ys[1], path[0][1]]), S([x1, ys[1], path[0][1]])], { uv: [[0, 0], [0.13, 0], [0.13, 0.4], [0, 0.4]] });
     coping(P, f, L.stone, [...path].reverse(), x1 - x0); if (!P.light) for (const u of [0, l]) f.box(L.stone, u ? l - 0.45 : -0.06, u ? l + 0.06 : 0.45, EAVE - 0.95, EAVE - 0.7, x0 - x1 - 0.05, 0.08, { skip: "" });
     return top(MID);
