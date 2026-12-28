@@ -532,6 +532,7 @@ export function checkPower(b, { center, reach, sources = [] }) {
   const again = 'Run "npm run power" again', { to } = project(center), bad = credited(b, sources), real = Number.isFinite, seen = new Set(), rows = (list, n) => Array.isArray(list) && list.every((r) => Array.isArray(r) && r.length === n && r.slice(0, 3).every(real));
   if (!text(b.scan, 120) || !sources.some((s) => s.name?.startsWith(b.scan))) bad.push(`has shapes from ${b.scan ?? "a scan it doesn't name"}, so credit that in "sources" in place.json too`);
   if (day(b.read)) bad.push(`needs the day the map was "read". ${again}`);
+  if (!Array.isArray(b.flown) || !b.flown.length || !b.flown.every(({ on, where } = {}, i) => /^\d{4}-\d\d(-\d\d)?$/.test(on) && (i ? text(where, 20) : where === undefined))) bad.push(`needs the day or the month the scan was "flown", first for most of the map and then for each part with another one: [{ "on": "2024-03-16" }, { "on": "2022-12", "where": "northeast" }]. ${again}`);
   if (![b.lines, b.pylons, b.spans].every((l) => Array.isArray(l) && l.length)) return [...bad, `needs lists of "lines", "pylons" and "spans". ${again}`];
   for (const [name, t] of Object.entries(b.types ?? {})) {
     // The arms on another pylon's shaft have none of their own.

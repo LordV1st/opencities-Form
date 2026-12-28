@@ -490,27 +490,17 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   const everySolid = () => [...solids(), ...(streaming ? mapWalls() : walls())];
   /** The map id of the building at a spot on the screen, from -1 to 1 each way. */
   const under = (x: number, y: number) => (bare() ? null : pick(rayAt(x, y), everySolid(), city.ground)?.id || null);
-  /** Whether something tall can be tapped at a spot on the screen, in pixels: a dot lies over everything, and otherwise no building may stand in front of it. */
-  const inReach = (what: { far: number; dot?: THREE.Vector3 }, px: number, py: number) => {
+  /** Chooses something tall at a spot on the screen, in pixels. A dot lies over everything, and otherwise no building may stand in front of it. */
+  const chooseTall = <T>(layer: () => { under(px: number, py: number, eye: THREE.PerspectiveCamera, width: number, height: number, slack: number): { id: string; far: number; dot?: THREE.Vector3 } | null; choose(id: string): T | null } | null, tell?: (what: T | null) => void) => (px: number, py: number, slack: number) => {
+    const what = layer()?.under(px, py, camera, width, height, slack);
+    if (!what) return false;
     const first = what.dot ? null : pick(rayAt((px / width) * 2 - 1, 1 - (py / height) * 2), everySolid(), city.ground);
-    return !first || first.box.distanceToPoint(camera.position) >= what.far - 40;
-  };
-  /** Chooses the wind turbine at a spot on the screen, in pixels. */
-  const chooseTurbine = (px: number, py: number, slack: number) => {
-    const what = turbines?.under(px, py, camera, width, height, slack);
-    if (!what || !inReach(what, px, py)) return false;
+    if (first && first.box.distanceToPoint(camera.position) < what.far - 40) return false;
     select(null);
-    onTurbine?.(turbines!.choose(what.id));
+    tell?.(layer()!.choose(what.id));
     return true;
   };
-  /** Chooses the pylon at a spot on the screen, in pixels. */
-  const choosePylon = (px: number, py: number, slack: number) => {
-    const what = power?.under(px, py, camera, width, height, slack);
-    if (!what || !inReach(what, px, py)) return false;
-    select(null);
-    onPylon?.(power!.choose(what.id));
-    return true;
-  };
+  const chooseTurbine = chooseTall(() => turbines, onTurbine), choosePylon = chooseTall(() => power, onPylon);
   /** Chooses the solar plant at a spot on the screen, in pixels, unless a building stands in front of it. Modules on a roof belong to their building until someone looks at the solar plants. */
   const chooseSolar = (px: number, py: number, slack: number) => {
     if (!solar) return false;
@@ -1772,7 +1762,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     /** The wind turbines, the oldest first and the planned ones last. `on` puts a dot over each one, `planned` shows the ones that aren't built yet, and `choose` takes a number from the register. It gives null where there are none. */
     turbines(next: { on?: boolean; planned?: boolean; choose?: string } = {}) { if (!turbines) return null; const had = turbines.chosen; if (next.on !== undefined) turbines.show(next.on); if (next.planned !== undefined) turbines.plan(next.planned); if (had && !turbines.chosen) onTurbine?.(null); if (next.choose) { letGo(); onTurbine?.(turbines.choose(next.choose)); } return { on: turbines.on, planned: turbines.planned, /** Where they face, as a compass direction in degrees. */ facing: turbines.facing, all: turbines.all(), status: turbines.status }; },
     /** The power lines and their pylons. `on` colors them by their voltage and puts a dot over each pylon, and `choose` takes a pylon's id. It gives null where there are none. */
-    power(next: { on?: boolean; choose?: string } = {}) { if (!power) return null; const had = power.chosen; if (next.on !== undefined) power.show(next.on); if (had && !power.chosen) onPylon?.(null); if (next.choose) { letGo(); onPylon?.(power.choose(next.choose)); } return { on: power.on, all: power.all(), lines: power.lines(), status: power.status }; },
+    power(next: { on?: boolean; choose?: string } = {}) { if (!power) return null; const had = power.chosen; if (next.on !== undefined) power.show(next.on); if (had && !power.chosen) onPylon?.(null); if (next.choose) { letGo(); onPylon?.(power.choose(next.choose)); } return { on: power.on, all: power.all(), lines: power.lines() }; },
     /** The solar plants, the oldest first and the planned ones last. `on` makes them stand out, `planned` shows the ones that aren't built yet, and `choose` takes a number from the register. It gives null where there are none. */
     solar(next: { on?: boolean; planned?: boolean; choose?: string } = {}) { if (!solar) return null; const had = solar.chosen; if (next.on !== undefined) solar.show(next.on); if (next.planned !== undefined) solar.plan(next.planned); if (had && !solar.chosen) onSolar?.(null); if (next.choose) { letGo(); onSolar?.(solar.choose(next.choose)); } return { on: solar.on, planned: solar.planned, all: solar.all(), status: solar.status }; },
     /** The city's border as a line on the ground, which `on` shows or hides. It loads when someone first asks for it, and fails when it can't be loaded. It gives null where a place doesn't offer it. */

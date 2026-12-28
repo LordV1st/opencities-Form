@@ -12,6 +12,8 @@ export type PowerLine = { id: string; kv: number[]; /** It carries the current o
 export type Pylon = { id: string; type: string; at: [lat: number, lon: number]; turn: number; arm: number; lines: number[]; number?: string; tall?: number; /** Arms that are fixed to the pylon with this place in the list. */ on?: number };
 /** Two pylons, the line between them, how far its wires hang through in the middle and how far the one at the top does, in meters. The last one says which wires belong together, where that isn't the same place in both lists. */
 export type Span = [from: number, to: number, line: number, sag: number, topSag: number, pairs?: [number, number][]];
+/** 380 kilovolts for a whole country, 110 for a region, and the railway's own. The viewer colors lines by it, and a page names them by it. */
+export type LineKind = "long" | "region" | "rail";
 export type PowerFile = { types: Record<string, PylonType>; lines: PowerLine[]; pylons: Pylon[]; spans: Span[] };
 
 type Spot = [x: number, y: number, z: number];
@@ -26,10 +28,16 @@ export function halfAt(shaft: PylonType["shaft"], high: number) {
   return Math.max(0.03, w0 + ((w1 - w0) * (high - h0)) / (h1 - h0));
 }
 
+/** So much voltage takes four wires side by side instead of one, and thicker insulators. */
+export const bundled = (kv: number) => kv > 200;
+export const kindOf = ({ rail, kv }: PowerLine): LineKind => (rail ? "rail" : bundled(kv[0]) ? "long" : "region");
+
 /** The arm that a wire hangs from: the lowest one above it. */
 export const armOver = (type: PylonType, high: number) => type.arms.filter(([h]) => h >= high - 0.01).sort((a, b) => a[0] - b[0])[0];
 /** How far a pulled wire's insulators reach along it. Four times the voltage needs more than twice the length. */
-export const pullOf = (kv: number) => (kv > 200 ? 4.4 : 1.9);
+export const pullOf = (kv: number) => (bundled(kv) ? 4.4 : 1.9);
+/** Half the thickness of an insulator. */
+export const thickOf = (kv: number) => (bundled(kv) ? 0.1 : 0.085);
 /** Whether its wires end at it and begin again, which takes the pull of them. The others only carry their weight. */
 export const pulls = (type: PylonType) => type.wires.some(([, , , hold]) => hold === "pull");
 
@@ -43,10 +51,10 @@ export function barsOf(type: PylonType, fine: boolean): Bar[] {
     for (let i = 1; i < shaft.length; i++) for (let k = 0; k < 4; k++) add(corner(shaft[i - 1][0], k), corner(shaft[i][0], k), heavy);
     // The crossed bars between the corners stand about as high as the shaft is wide, and start anew at each arm.
     const levels = [...new Set([...arms.flatMap(([h, , rise]) => [h, h + rise]), 0])].filter((h) => h < top).sort((a, b) => a - b), tip = shaft[shaft.length - 2][0], steps: number[] = [...levels];
-    const between = (from: number, to: number) => { const n = Math.max(1, Math.round(Math.abs(to - from) / ((fine ? 1.75 : 3.6) * halfAt(shaft, (from + to) / 2)))); for (let i = 1; i < n; i++) steps.push(from + ((to - from) * i) / n); };
+    const step = fine ? 1.75 : 3.6, between = (from: number, to: number) => { const n = Math.max(1, Math.round((to - from) / (step * halfAt(shaft, (from + to) / 2)))); for (let i = 1; i < n; i++) steps.push(from + ((to - from) * i) / n); };
     for (let i = 1; i < levels.length; i++) between(levels[i - 1], levels[i]);
     if (tip > levels[levels.length - 1]) { between(levels[levels.length - 1], tip); steps.push(tip); } else if (top - levels[levels.length - 1] > 1) between(levels[levels.length - 1], top);
-    for (let h = levels[0]; h > bottom; ) { h -= (fine ? 1.75 : 3.6) * halfAt(shaft, h); steps.push(Math.max(bottom, h)); }
+    for (let h = levels[0]; h > bottom; ) { h -= step * halfAt(shaft, h); steps.push(Math.max(bottom, h)); }
     steps.sort((a, b) => a - b);
     for (let i = 1; i < steps.length; i++) for (let k = 0; k < 4; k++) { add(corner(steps[i - 1], k), corner(steps[i], k + 1), thin); add(corner(steps[i - 1], k + 1), corner(steps[i], k), thin); }
     for (const h of [...levels, ...shaft.slice(1, -1).map(([v]) => v)]) for (let k = 0; k < 4; k++) add(corner(h, k), corner(h, k + 1), thin);
@@ -69,7 +77,7 @@ export function barsOf(type: PylonType, fine: boolean): Bar[] {
   }
   if (fine) for (const [across, high, kv, hold] of type.wires) {
     if (typeof hold !== "number") continue;
-    const [arm, reach] = armOver(type, high), wide = kv > 200 ? 0.1 : 0.085, link = hold > 1 ? 0.75 : 0.3;
+    const [arm, reach] = armOver(type, high), wide = thickOf(kv), link = hold > 1 ? 0.75 : 0.3;
     if (!hold) { add([across, arm, 0], [across, high + 0.12, 0], wide, 1); continue; }
     for (const side of [-1, 1]) add([Math.max(-reach, Math.min(reach, across + side * hold)), arm, 0], [across + side * 0.08, high + link, 0], wide, 1);
     add([across, high + link, 0], [across, high, 0], 0.035);
@@ -83,5 +91,12 @@ export function hooksOf(type: PylonType, [x, y, z]: Spot, turn: number): Spot[] 
   return type.wires.map(([across, high]) => [x + across * Math.cos(t), y + high, z + across * Math.sin(t)]);
 }
 
-/** Which wires of two pylons belong together. A wire that only one of them has ends there. */
-export const pairsOf = (a: PylonType, b: PylonType, pairs?: [number, number][]) => pairs ?? a.wires.slice(0, b.wires.length).map((_, i) => [i, i] as [number, number]);
+/** A pylon for its wires: its kind, and where it holds them, from `hooksOf`. */
+export type Holder = { type: PylonType; hooks: Spot[] };
+/** The wires of a span: `at` says which hooks they lead from and to, and `sag` how far they hang through. A wire that only one of the pylons has ends there. */
+export const wiresOf = (a: Holder, b: Holder, [, , , sag, topSag, pairs]: Span) => (pairs ?? a.type.wires.slice(0, b.type.wires.length).map((_, i) => [i, i] as [number, number])).map(([i, j]) => {
+  const [, , kv, hold] = a.type.wires[i];
+  return { kv, at: [i, j], held: [hold, b.type.wires[j][3]], from: a.hooks[i], to: b.hooks[j], sag: i || hold !== "fixed" ? sag : topSag };
+});
+/** A spot on a wire, from 0 at its beginning to 1 at its end. */
+export const hanging = (from: number[], to: number[], sag: number, t: number) => [0, 1, 2].map((k) => from[k] + (to[k] - from[k]) * t - (k === 1 ? 4 * sag * t * (1 - t) : 0)) as Spot;

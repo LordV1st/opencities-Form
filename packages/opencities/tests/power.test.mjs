@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { lineOf, numberOf, powerOf as joined, withoutEchoes } from "../src/builder/power.mjs";
 import { checkPower } from "../src/check.mjs";
 import { powerOf } from "../src/engine/power.ts";
-import { armOver, barsOf, halfAt, hooksOf, pairsOf, pulls } from "../src/engine/power-shapes.ts";
+import { armOver, barsOf, halfAt, hanging, hooksOf, kindOf, pulls, wiresOf } from "../src/engine/power-shapes.ts";
 
 const center = [51.8, 8.1], WIDE = 111320 * Math.cos((center[0] * Math.PI) / 180), at = (east, north) => [center[0] + north / 111320, center[1] + east / WIDE];
 const types = {
@@ -15,7 +15,7 @@ const types = {
 };
 /** Three pylons in a row to the north, 200 meters apart, with an arm for a line to the east on the second, and one nobody drew a line to. */
 const scan = {
-  source: "Example Scan", license: "CC0", url: "https://example.org/scan", flown: ["2024-03-16"], types,
+  source: "Example Scan", license: "CC0", url: "https://example.org/scan", flown: [{ on: "2024-03-16" }], types,
   pylons: [
     { id: "n1", type: "pull", at: at(0, 0), turn: 0, foot: 60, arm: 20, tall: 26 }, { id: "n2", type: "hang", at: at(0, 200), turn: 0, foot: 60, arm: 20, tall: 25 }, { id: "n3", type: "pull", at: at(0, 400), turn: 0, foot: 60, arm: 20, tall: 26 },
     { id: "n2-branch", type: "arms", at: at(0, 200), turn: 90, foot: 60, arm: 14, on: "n2" }, { id: "n4", type: "pull", at: at(250, 200), turn: 90, foot: 60, arm: 14, tall: 20 }, { id: "n9", type: "pull", at: at(900, 900), turn: 0, foot: 60, arm: 20, tall: 26 },
@@ -42,10 +42,10 @@ test("the map says whose a line is and where it goes", () => {
 
 test("trees that are echoes of a pylon or a wire go, and the others keep their numbers", () => {
   const f = file(), tree = (east, north, tall) => [east * 2, north * 2, tall * 10 + 2000], trees = Int16Array.from([...tree(1, 1, 15), ...tree(5, 100, 25), ...tree(5, 100, 12), ...tree(30, 100, 25), ...tree(-5.5, 401, 20), ...tree(-5.5, 401, 9)]);
-  const { trees: left, gone } = withoutEchoes(trees, f, () => 10, center);
-  assert.equal(gone, 3); assert.equal(left.length, trees.length);
+  const left = withoutEchoes(trees, f, () => 10, center);
+  assert.equal(left.length, trees.length); assert.ok(trees[2] > 0, "the list it was given stays as it is");
   assert.deepEqual([0, 1, 2, 3, 4, 5].map((i) => left[i * 3 + 2] > 0), [false, false, true, true, false, true], "in a pylon, as high as a wire, under it, beside it, as high as an arm, and under that");
-  assert.equal(withoutEchoes(left, f, () => 10, center).gone, 0, "nothing is left for a second time");
+  assert.deepEqual(withoutEchoes(left, f, () => 10, center), left, "nothing is left for a second time");
 });
 
 test("every pylon is built from what was measured", () => {
@@ -64,7 +64,11 @@ test("every pylon is built from what was measured", () => {
 test("wires lead from hook to hook", () => {
   const [top, left, right] = hooksOf(types.hang, [10, 30, 20], 90);
   assert.deepEqual(top.map(Math.round), [10, 35, 20]); assert.deepEqual(left.map(Math.round), [10, 28, 15], "whoever looks east has north on the left"); assert.deepEqual(right.map(Math.round), [10, 28, 25]);
-  assert.deepEqual(pairsOf(types.hang, types.pull), [[0, 0], [1, 1], [2, 2]]); assert.deepEqual(pairsOf(types.hang, types.arms), [[0, 0]]); assert.deepEqual(pairsOf(types.arms, types.pull, [[0, 1]]), [[0, 1]]);
+  const holder = (type) => ({ type, hooks: hooksOf(type, [0, 0, 0], 0) }), wires = (a, b, pairs) => wiresOf(holder(a), holder(b), [0, 1, 0, 3, 1, ...(pairs ? [pairs] : [])]);
+  assert.deepEqual(wires(types.hang, types.pull).map((w) => [w.at, w.sag, w.kv]), [[[0, 0], 1, 0], [[1, 1], 3, 110], [[2, 2], 3, 110]], "the one at the top is pulled tighter");
+  assert.deepEqual(wires(types.hang, types.arms).map((w) => w.at), [[0, 0]]); assert.deepEqual(wires(types.arms, types.pull, [[0, 1]]).map((w) => [w.at, w.sag, w.held]), [[[0, 1], 3, ["pull", "pull"]]]);
+  assert.deepEqual(hanging([0, 10, 0], [100, 20, 0], 3, 0.5), [50, 12, 0]); assert.deepEqual(hanging([0, 10, 0], [100, 20, 0], 3, 1), [100, 20, 0]);
+  assert.deepEqual([{ kv: [380, 110] }, { kv: [110] }, { kv: [110], rail: true }].map(kindOf), ["long", "region", "rail"]);
 });
 
 const stand = (still = false) => {
@@ -81,7 +85,7 @@ test("a tap finds a pylon, and its card knows its lines and its neighbors", () =
   assert.equal(p.pulls, false); assert.deepEqual(p.next.map((n) => [n.id, Math.round(n.far)]), [["n1", 200], ["n3", 200], ["n4", 250]], "with the one that starts at the arms on it");
   assert.deepEqual(p.lines.map((l) => l.id), ["w10", "w11"]); assert.ok(!("on" in p));
   assert.equal(power.all().length, 4, "arms on another pylon are no pylon of their own");
-  assert.deepEqual(power.lines().map((l) => [l.color, Math.round(l.long)]), [["#cc1754", 400], ["#ed8005", 250]]);
+  assert.deepEqual(power.lines().map((l) => [l.kind, l.color, Math.round(l.long)]), [["long", "#cc1754", 400], ["rail", "#ed8005", 250]]);
   power.dispose();
 });
 
@@ -110,5 +114,6 @@ test("the check names what is wrong with a place's power lines", () => {
   assert.match(wrong((f) => { delete f.pylons[0].tall; }), /"tall"/); assert.match(wrong((f) => { f.pylons[3].on = 77; }), /"on"/);
   assert.match(wrong((f) => { f.pylons[0].type = "wood"; }), /isn't in "types"/); assert.match(wrong((f) => { f.pylons[0].lines = [5]; }), /"lines"/);
   assert.match(wrong((f) => { f.types.hang.shaft.reverse(); }), /"shaft" from the bottom/); assert.match(wrong((f) => { f.types.hang.wires[0][3] = "glue"; }), /"wires"/);
+  assert.match(wrong((f) => { f.flown = ["2024-03-16"]; }), /"flown"/); assert.match(wrong((f) => { f.flown = [{ on: "2024-03" }, { on: "2022-12" }]; }), /"flown"/); assert.equal(wrong((f) => { f.flown = [{ on: "2024-03" }, { on: "2022-12-01", where: "north" }]; }), "");
   assert.match(wrong((f) => { f.lines[0].by = [7]; }), /whose it is/); assert.match(wrong((f) => { f.spans[0][3] = -1; }), /hang through/); assert.match(wrong((f) => { f.spans[2][5] = [[4, 4]]; }), /hang through/);
 });

@@ -46,14 +46,16 @@ const dotFragment = /* glsl */ `
     gl_FragColor = vec4(c, vShow * (1.0 - smoothstep(1.0 - 2.0 * w, 1.0, r)));
   }`;
 
-/** One dot: where it stands, how wide it is on the screen in pixels, whether its thing isn't built yet, and for a charging station the place of what it says in the list of its states. `paint` is a color of its own instead of blue. */
+/** The color of dots that need no color of their own. */
+export const BLUE: [number, number, number] = [0.07, 0.42, 0.90];
+/** One dot: where it stands, how wide it is on the screen in pixels, whether its thing isn't built yet, and for a charging station the place of what it says in the list of its states. `paint` is a color of its own. */
 export type Dot = { at: THREE.Vector3; wide: number; planned: boolean; says?: number; paint?: [number, number, number] };
 type Host = { dots: Dot[]; /** They fade in between these distances from the camera, in meters. */ from: [number, number]; dense: THREE.IUniform<number>; /** How much of the dots shows, from 0 to 1. */ asked: THREE.IUniform<number>; /** The same for what isn't built yet. */ show: THREE.IUniform<number> };
 
 export function dotsOf({ dots, from, dense, asked, show }: Host) {
   const shape = new THREE.BufferGeometry().setFromPoints(dots.map((d) => d.at)), mark = new THREE.BufferAttribute(new Float32Array(dots.flatMap((d) => [d.wide, 0, d.planned ? 1 : 0, d.says ?? -1])), 4), v = new THREE.Vector3();
   shape.setAttribute("aDot", mark);
-  shape.setAttribute("aPaint", new THREE.Float32BufferAttribute(dots.flatMap((d) => d.paint ?? [0.07, 0.42, 0.90]), 3));
+  shape.setAttribute("aPaint", new THREE.Float32BufferAttribute(dots.flatMap((d) => d.paint ?? BLUE), 3));
   const paint = new THREE.ShaderMaterial({ vertexShader: dotVertex, fragmentShader: dotFragment, uniforms: { uDense: dense, uAsked: asked, uShow: show, uFrom: { value: new THREE.Vector2(...from) } }, transparent: true, depthWrite: false }), points = new THREE.Points(shape, paint);
   points.frustumCulled = false; points.renderOrder = 22; points.visible = false;
   return {

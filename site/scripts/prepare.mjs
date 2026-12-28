@@ -147,7 +147,7 @@ for (const [id, folder] of source) {
   // The map needs only the names and heights of a park's sights.
   if (existsSync(join(folder, "sights.json"))) writeFileSync(join(target, "sights.json"), JSON.stringify({ sights: Object.fromEntries(Object.entries(json(join(folder, "sights.json")).sights).map(([k, { kind, name, at, height, elevation, names }]) => [k, { kind, name, at, height, elevation, names }])) }));
   // On the site, trees and photos still load whole. By tiles, Philadelphia lost its distant woods and sharp ground.
-  const scenery = preview ? await prepareScenery(target, existsSync(join(folder, "trees.bin")) ? readFileSync(join(folder, "trees.bin")) : null,
+  const scenery = preview ? await prepareScenery(target, existsSync(join(target, "trees.bin")) ? readFileSync(join(target, "trees.bin")) : null,
     place.photos ? PHOTO_BANDS.map((n) => join(folder, `${n}.webp`)) : null) : undefined;
   const squares = { made, spots, ...(!stream && { packed: true }), ...(stream && { stream, baseIntegrity: integrity(baseText), sceneIntegrity: integrity(scene), scenery }) };
   // The sharp ground and the old maps and photos are too large for the repository. `npm run ground` and `npm run past` make them, and without them the place keeps its ordinary photos.
