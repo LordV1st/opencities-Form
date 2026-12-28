@@ -3,7 +3,7 @@ import { type Effects, rotorPace } from "./air.ts";
 import { BLADE_WIDE, bladeShape, boxShape, capShape, dropShape, latticeShape, PAINT, quarters, radiusAt, type Size, sizesOf, towerShape, type Turbine, type TurbineFile } from "./turbine-shapes.ts";
 import { DOOR, houseShape, rotorShape, towerShape as closeTowerShape, wordSheet } from "./turbine-models.ts";
 import { closeFragment, closeVertex, lampFragment, lampVertex, turbineFragment, turbineShadowFragment, turbineShadowVertex, turbineVertex } from "./turbine-shaders.ts";
-import { dotsOf } from "./dots.ts";
+import { dotsOf, type Hit } from "./dots.ts";
 import type { Ground } from "./hills.ts";
 import { SOFT_EDGES } from "./lettering.ts";
 
@@ -225,11 +225,11 @@ export function turbinesOf({ file, ground, scene, uniforms, scale, dense, spot, 
       }
     },
     /** The turbine at a spot on the screen, in pixels from the top left, and how far away it is. */
-    under(px: number, py: number, camera: THREE.PerspectiveCamera, width: number, height: number, slack: number): { id: string; far: number; /** What its dot stands for, when that is what is there. */ dot?: THREE.Vector3; /** Otherwise the spot of its tower or its house that is closest to there. */ spot?: THREE.Vector3 } | null {
+    under(px: number, py: number, camera: THREE.PerspectiveCamera, width: number, height: number, slack: number): Hit | null {
       // A dot lies over everything else, so a tap on it is meant for its turbine.
       const dot = dots.under(camera, [px, py, width, height]);
-      if (dot) return { id: every[dot.i].turbine.id, far: dot.far, dot: skin(every[dot.i], camera.position) };
-      let best: { id: string; far: number; spot: THREE.Vector3 } | null = null, near = 1;
+      if (dot) return { id: every[dot.i].turbine.id, far: dot.far, off: 0, dot: skin(every[dot.i], camera.position) };
+      let best: Hit | null = null, near = 1;
       const per = height / (2 * Math.tan((camera.fov * Math.PI) / 360)), onScreen = (x: number, y: number, z: number) => { v.set(x, y, z).project(camera); return v.z > 1 ? null : [(v.x * 0.5 + 0.5) * width - px, (0.5 - v.y * 0.5) * height - py] as const; };
       for (const s of here()) {
         const { turbine, size, x, y, z } = s, far = camera.position.distanceTo(v.set(x, y + turbine.hub, z)), top = onScreen(x, y + turbine.hub, z), foot = onScreen(x, y, z);
@@ -240,7 +240,7 @@ export function turbinesOf({ file, ground, scene, uniforms, scale, dense, spot, 
           const dx = foot[0] - top[0], dy = foot[1] - top[1], t = Math.min(1, Math.max(0, -(top[0] * dx + top[1] * dy) / (dx * dx + dy * dy || 1))), beside = Math.hypot(top[0] + dx * t, top[1] + dy * t) / ((size.foot * per) / far + slack);
           if (beside < off) { off = beside; high *= 1 - t; }
         }
-        if (off < near) { near = off; best = { id: turbine.id, far, spot: skin(s, camera.position, high) }; }
+        if (off < near) { near = off; best = { id: turbine.id, far, spot: skin(s, camera.position, high), off }; }
       }
       return best;
     },

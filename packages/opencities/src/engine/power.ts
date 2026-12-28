@@ -1,14 +1,14 @@
 import * as THREE from "three";
-import { dotsOf } from "./dots.ts";
+import { dotsOf, type Hit } from "./dots.ts";
 import type { Ground } from "./hills.ts";
-import { barsOf, bundled, hanging, hooksOf, kindOf, type LineKind, type PowerFile, type PowerLine, type Pylon, pullOf, pulls, type PylonType, thickOf, wiresOf } from "./power-shapes.ts";
+import { barsOf, bundled, halfAt, hanging, hooksOf, kindOf, type LineKind, type PowerFile, type PowerLine, type Pylon, pullOf, pulls, type PylonType, thickOf, wiresOf } from "./power-shapes.ts";
 import { barFragment, barShadowFragment, barShadowVertex, barVertex, routeFragment, routeVertex, wireFragment, wireVertex } from "./power-shaders.ts";
 
 export type { PowerFile, Pylon } from "./power-shapes.ts";
 /** A line with its kind, the color it has while people look at the lines, and how long it is on the map in meters. */
 export type Line = PowerLine & { kind: LineKind; color: string; long: number };
-/** A pylon that someone asks about. `pulls` says whether its wires end at it, and `next` holds the pylons that its wires lead to, with the way there in meters. */
-export type PylonFacts = Omit<Pylon, "lines" | "on"> & { lines: Line[]; pulls: boolean; next: { id: string; far: number }[] };
+/** A pylon that someone asks about. `pulls` says whether its wires end at it, and `next` holds the pylons that its wires lead to, with the way there in meters. `head` is the part with its arms: how high over the ground its middle is, how tall it is and how far it reaches to each side. */
+export type PylonFacts = Omit<Pylon, "lines" | "on"> & { lines: Line[]; pulls: boolean; next: { id: string; far: number }[]; head: { high: number; tall: number; wide: number } };
 export type Power = ReturnType<typeof powerOf>;
 type Host = {
   file: PowerFile; /** How high above the sea the map's zero is. */ low: number; ground: Ground; scene: THREE.Scene; uniforms: Record<string, THREE.IUniform>; scale: THREE.IUniform<number>; dense: () => number;
@@ -28,6 +28,8 @@ const MOVE = 30;
 const WIRE = 0.012, TOP = 0.009, APART = 0.2;
 /** How far the legs go into the ground, which isn't level around them, in meters. */
 const DEEP = 0.5;
+/** Pylons and wires show their own colors to someone who is this many times the height of a pylon away from it, and begin to at the second number. */
+const MARKED = [1.8, 3] as const;
 /** How many pieces a wire is drawn in. */
 const PIECES = 16;
 /** And in how many a tap looks for one. */
@@ -42,7 +44,7 @@ type Cord = [from: number[], to: number[], sag: number, start: number, end: numb
 export function powerOf({ file, low, ground, scene, uniforms, scale, dense, spot, still, wake }: Host) {
   const group = new THREE.Group(), trash: { dispose(): void }[] = [], keep = <T extends { dispose(): void }>(t: T) => { trash.push(t); return t; }, v = new THREE.Vector3();
   scene.add(group);
-  const uDense = { value: 1 }, uAsked = { value: 0 }, paint = { ...uniforms, uScale: scale, uDense, uAsked, uReach: { value: SHADE }, uPaints: { value: PAINTS.map(([, c]) => new THREE.Color().setStyle(c, THREE.LinearSRGBColorSpace)) } };
+  const uDense = { value: 1 }, uAsked = { value: 0 }, uMarked = { value: 1 }, paint = { ...uniforms, uScale: scale, uDense, uAsked, uMarked, uReach: { value: SHADE }, uPaints: { value: PAINTS.map(([, c]) => new THREE.Color().setStyle(c, THREE.LinearSRGBColorSpace)) } };
 
   const all: Standing[] = file.pylons.map((pylon) => {
     const [x, z] = spot(pylon.at), y = pylon.arm - low, type = file.types[pylon.type], t = (pylon.turn * Math.PI) / 180;
@@ -152,14 +154,21 @@ export function powerOf({ file, low, ground, scene, uniforms, scale, dense, spot
     near = now;
     fineCords.lay([...spans.flatMap((s, k) => (now.includes(s.a) || now.includes(s.b) ? extras[k] : [])), ...loops.flatMap(({ at, cord }) => (now.includes(at) ? [cord] : []))]);
   };
+  /** How far the tip of a pylon is above its lowest arm. */
+  const headOf = ({ type }: Standing) => type.shaft[type.shaft.length - 1][0];
+  /** The spot of a pylon that someone at `eye` sees so many meters above its lowest arm, usually in the middle of its head. It isn't in the middle of its shaft, so nobody ends up among the bars. */
+  const skin = (s: Standing, eye: THREE.Vector3, high = headOf(s) / 2) => new THREE.Vector3(eye.x - s.x, 0, eye.z - s.z).normalize().multiplyScalar(halfAt(s.type.shaft, high)).add(v.set(s.x, s.y + high, s.z));
   const lines: Line[] = file.lines.map((line) => { const kind = kindOf(line); return { ...line, kind, color: PAINTS[paintOf(kind)][1], long: spans.reduce((sum, s) => sum + (s.line === line ? s.long : 0), 0) }; });
   const told = every.map((s): PylonFacts => ({
     ...s.pylon, lines: s.pylon.lines.map((l) => lines[l]), pulls: pulls(s.type),
+    head: { high: s.y + headOf(s) / 2 - s.foot, tall: headOf(s), wide: Math.max(...s.type.arms.map(([, reach]) => reach)) },
     next: spans.flatMap(({ a, b, long }) => (a.host === s ? [{ id: b.host.pylon.id, far: long }] : b.host === s ? [{ id: a.host.pylon.id, far: long }] : [])),
   }));
   let asked = false;
   return {
     get chosen() { return chosen?.pylon.id ?? null; },
+    /** The middle of the chosen pylon's head, as someone at `eye` sees it. */
+    middle(eye: THREE.Vector3) { return chosen && skin(chosen, eye); },
     choose(id: string | null) { chosen = every.find((s) => s.pylon.id === id) ?? null; dots.choose(chosen ? every.indexOf(chosen) : -1); sort(true); wake(); return chosen && told[every.indexOf(chosen)]; },
     /** Colors the lines by their kind and puts a dot over each pylon, while people look at them. The chosen one is let go with them. */
     show(next: boolean) { asked = next; if (!asked && chosen) this.choose(null); if (still) uAsked.value = Number(asked); wake(); },
@@ -176,23 +185,24 @@ export function powerOf({ file, low, ground, scene, uniforms, scale, dense, spot
         const flat = Math.max(0.08, sun.y), level = Math.hypot(sun.x, sun.z) || 1, dx = -sun.x / level, dz = -sun.z / level;
         for (const s of all) { const far = ((s.pylon.tall ?? 30) * level) / flat, up = (ground(s.x + dx * far, s.z + dz * far) - s.foot) / far; s.lean = [dx * up, dz * up]; }
       }
+      uMarked.value = THREE.MathUtils.smoothstep(Math.min(...every.map((s) => farFrom(s, camera) / (s.pylon.tall ?? 30))), ...MARKED);
       if (!turned && eye.distanceToSquared(camera) < MOVE * MOVE) return;
       eye.copy(camera); sort(turned);
     },
-    /** The pylon at a spot on the screen, in pixels from the top left, and how far away it is. While people look at the lines, a tap on one gives the pylon that is nearer to it. */
-    under(px: number, py: number, camera: THREE.PerspectiveCamera, width: number, height: number, slack: number): { id: string; far: number; /** What its dot stands for, when that is what is there. */ dot?: THREE.Vector3 } | null {
+    /** The pylon at a spot on the screen, in pixels from the top left, and how far away it is. While people look at the lines, a tap on one gives the pylon that is nearer to it, without a spot. */
+    under(px: number, py: number, camera: THREE.PerspectiveCamera, width: number, height: number, slack: number): Hit | null {
       const dot = dots.under(camera, [px, py, width, height]);
-      if (dot) { const s = every[dot.i]; return { id: s.pylon.id, far: dot.far, dot: new THREE.Vector3(s.x, s.y, s.z) }; }
+      if (dot) return { id: every[dot.i].pylon.id, far: dot.far, off: 0, dot: skin(every[dot.i], camera.position) };
       const onScreen = (x: number, y: number, z: number) => { v.set(x, y, z).project(camera); return v.z > 1 ? null : ([(v.x * 0.5 + 0.5) * width, (0.5 - v.y * 0.5) * height] as const); }, per = height / (2 * Math.tan((camera.fov * Math.PI) / 360));
       /** How far the spot is from a line on the screen, in pixels, and how far along it. */
       const offLine = (a: readonly [number, number], b: readonly [number, number]) => { const [dx, dy] = [b[0] - a[0], b[1] - a[1]], t = Math.min(1, Math.max(0, ((px - a[0]) * dx + (py - a[1]) * dy) / (dx * dx + dy * dy || 1))); return [Math.hypot(a[0] + dx * t - px, a[1] + dy * t - py), t] as const; };
-      let best: { id: string; far: number } | null = null, near = 1;
+      let best: Hit | null = null, near = 1;
       for (const s of every) {
         const far = camera.position.distanceTo(v.set(s.x, s.y, s.z)), top = onScreen(s.x, s.foot + (s.pylon.tall ?? 0), s.z), foot = onScreen(s.x, s.foot, s.z);
         // From far away it is only a few pixels tall, and people mean what is behind it.
         if (!top || !foot || Math.hypot(top[0] - foot[0], top[1] - foot[1]) < 14) continue;
-        const off = offLine(top, foot)[0] / ((1.6 * per) / far + slack);
-        if (off < near) { near = off; best = { id: s.pylon.id, far }; }
+        const [beside, down] = offLine(top, foot), off = beside / ((1.6 * per) / far + slack);
+        if (off < near) { near = off; best = { id: s.pylon.id, far, spot: skin(s, camera.position, THREE.MathUtils.lerp(headOf(s), s.foot - s.y, down)), off }; }
       }
       if (best || uAsked.value < 0.5) return best;
       for (const s of spans) {
@@ -203,7 +213,7 @@ export function powerOf({ file, low, ground, scene, uniforms, scale, dense, spot
           const [off, t] = offLine(a, b), one = off / (3 + slack);
           if (one >= near) continue;
           const part = (i + t) / PARTS;
-          near = one; best = { id: (part < 0.5 ? s.a : s.b).host.pylon.id, far: camera.position.distanceTo(v.set(...hanging(s.from, s.to, s.sag, part))) };
+          near = one; best = { id: (part < 0.5 ? s.a : s.b).host.pylon.id, off: one, far: camera.position.distanceTo(v.set(...hanging(s.from, s.to, s.sag, part))) };
         }
       }
       return best;

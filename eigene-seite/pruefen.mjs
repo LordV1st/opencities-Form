@@ -29,7 +29,7 @@
 //                                           says from where a house or trees hide them. All of them if none are named, and "2/3" takes
 //                                           the second of three parts. Pictures only of those that are named. "hand" comes close to a bench, a letter
 //                                           box, a sign and a charging station with the mouse wheel, and with GERAET=handy with two fingers
-//   node eigene-seite/pruefen.mjs nah [wind|solar] [2/3]     presses „Heranzoomen“ on the card of each wind turbine or solar plant and says
+//   node eigene-seite/pruefen.mjs nah [wind|solar|strom] [2/3]     presses „Heranzoomen“ on the card of each wind turbine, solar plant or pylon and says
 //                                           whether it is in sight then. Pictures of those whose names or numbers are given instead of a part
 //   node eigene-seite/pruefen.mjs tempo     only presses the button of the page that vergleich.mjs makes. Its times say little
 //                                           without a graphics card
@@ -734,9 +734,10 @@ if (what === "naeher") {
 
 if (what === "nah") {
   const [, , , kind = "wind", which = ""] = process.argv, [part, parts] = which.match(/^\d+\/\d+$/)?.[0].split("/").map(Number) ?? [1, 1], only = parts === 1 && which ? which.split(",") : null;
+  const layer = { wind: "turbines", solar: "solar", strom: "power" }[kind];
   await page.goto(`${home}/#thema=${kind}`);
-  await page.waitForFunction((kind) => window.oelde && (kind === "wind" ? window.oelde.turbines() : window.oelde.solar()) && window.oelde.treeStatus()?.squares, kind, { timeout: 240_000 });
-  const layer = kind === "wind" ? "turbines" : "solar", all = await page.evaluate((layer) => window.oelde[layer]().all.map(({ id, model }) => ({ id, name: model ?? id })), layer);
+  await page.waitForFunction((layer) => window.oelde && window.oelde[layer]() && window.oelde.treeStatus()?.squares, layer, { timeout: 240_000 });
+  const all = await page.evaluate((layer) => window.oelde[layer]().all.map(({ id, model, number }) => ({ id, name: model ?? number ?? id })), layer);
   /** Presses a button of the open card, waits until the view is there and says how a spot shows, and whether the page covers it. */
   const come = (name, spot) => page.evaluate(async ({ name, spot }) => {
     const button = [...document.querySelectorAll("#page button")].find((b) => b.textContent === name);
@@ -753,8 +754,8 @@ if (what === "nah") {
     const spots = await page.evaluate(({ kind, layer, id }) => {
       const city = window.oelde, { all, status } = city[layer]({ choose: id }), thing = all.find((t) => t.id === id);
       if (kind === "wind") { const { x, z } = status().find((t) => t.id === id); return [["Heranzoomen", { x, z, high: thing.hub }, thing.house], ["Zum Turmfuß", { x, z, high: 1.5 }, thing.foot + 3]]; }
-      const { at: [lat, lon], high } = thing.sample, [a, b] = city.place.center;
-      return [["Heranzoomen", { x: (lon - b) * 111320 * Math.cos((a * Math.PI) / 180), z: (a - lat) * 111320, high }, 2]];
+      const { at: [lat, lon], high } = thing.sample ?? { at: thing.at, /* Its lowest arm, which a card covers first. */ high: thing.head.high - thing.head.tall / 2 }, [a, b] = city.place.center;
+      return [["Heranzoomen", { x: (lon - b) * 111320 * Math.cos((a * Math.PI) / 180), z: (a - lat) * 111320, high }, thing.head?.wide ?? 2]];
     }, { kind, layer, id });
     for (const [button, spot, own] of spots) {
       const now = await come(button, spot), say = (text) => wrong.push(`${name} (${id}), „${button}“: ${text}`);

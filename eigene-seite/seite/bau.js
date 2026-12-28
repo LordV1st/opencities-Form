@@ -36,6 +36,8 @@ export const mouse = Boolean(globalThis.matchMedia?.("(hover: hover) and (pointe
 export const TAP = mouse ? "anklicken" : "antippen";
 /** Whether the page is higher than wide, as on a phone held upright. Then less fits beside each other, so a view needs more distance. */
 export const upright = () => globalThis.innerWidth < globalThis.innerHeight;
+/** Of some directions to look in, the one closest to north, so that the sun is behind whoever looks. All are in degrees. */
+export const sunny = (ways) => { const north = (deg) => Math.cos((deg * Math.PI) / 180); return ways.reduce((a, b) => (north(b) > north(a) ? b : a)) % 360; };
 /** Says for a spot how many meters it lies outside of what the map draws. Inside, the number is below 0. `box` holds the meters west, south, east and north of `center`. */
 export const beyondOf = ({ center, box }) => {
   const wide = 111320 * Math.cos((center[0] * Math.PI) / 180);
