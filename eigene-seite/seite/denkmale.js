@@ -48,12 +48,14 @@ export const cardOf = (m) => ({
 /** One line for lists: how long a piece of the border is, or where the story of a monument begins. */
 export const lineOf = (m) => (m.long ? `etwa ${number(m.long)} m lang` : m.text.match(/^((?:St\. |.)*?(?:[a-zäöüß)“]|\d{4}))(?:[.:] |\.$|$)/)[1]);
 
+/** How far below a monument a phone looks, as a share of the distance, so that it stands in the middle of what the sheet leaves free. */
+const down = 0.26;
 /** How to look at one. A wall is seen from its side, or along it on a phone held upright, where there is no room from side to side. */
 export function poseOf({ group, rings: [ring], at, across }, high) {
   if (group === "wall") {
     const [a, b] = [ring[0], ring[ring.length / 2 - 1]], way = (Math.atan2((b[1] - a[1]) * Math.cos((a[0] * Math.PI) / 180), b[0] - a[0]) * 180) / Math.PI;
-    return { at, facing: Math.round(way + (high ? 0 : 90) + 360) % 360, distance: Math.max(280, across * 1.5), rise: 0.55, lift: 5 };
+    return { at, facing: Math.round(way + (high ? 0 : 90) + 360) % 360, distance: Math.max(280, across * 1.5), rise: 0.55, lift: 5, down };
   }
-  if (group === "boden") return { at, facing: 0, distance: Math.max(260, across * (high ? 2.8 : 1.9)), rise: 0.95, lift: 5 };
-  return { at, facing: 0, distance: Math.max(group === "haus" ? 150 : 110, across * (high ? 3 : 2)), rise: across > 500 ? 1 : group === "haus" ? 0.6 : 0.8, lift: 5 };
+  if (group === "boden") return { at, facing: 0, distance: Math.max(260, across * (high ? 3.2 : 1.9)), rise: 0.95, lift: 5, down: 0.36 };
+  return { at, facing: 0, distance: Math.max(group === "haus" ? 150 : 110, across * (high ? 3.4 : 2)), rise: across > 500 ? 1 : group === "haus" ? 0.6 : 0.8, lift: 5, down };
 }
