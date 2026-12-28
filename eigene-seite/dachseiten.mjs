@@ -9,6 +9,8 @@ const NARROW = 1.5, LEAST = 3;
 const WORTH = 4, SHARE = 0.08;
 /** How much it counts when a color covers a spot that has none in the register, beside a spot with the wrong color. Many of these are only the rim of a roof, a window or a chimney. */
 const BARE = 0.7;
+/** The same for a spot under a higher roof, where a color could shine through from far away, and for one that has to stay without a color. */
+const UNDER = 0.5, KEPT = 10;
 
 // `area` counts in half meters.
 export const size = (ring) => area(ring) * 4;
@@ -56,7 +58,7 @@ export function cut(ring, [ax, ay], [wx, wy]) {
 }
 const halves = (rings, at, way) => rings.map((r) => cut(r, at, way)).reduce(([a, b], [c, d]) => [[...a, ...c], [...b, ...d]], [[], []]);
 
-/** The parts of one side of a roof that get a color. `roofs` are those of the register over it, each with its `kind`, which stands for its house and color, and its `rings`, and `seen` says whether this side is what one sees from above at a spot. Each part has its `rings`, the `kind` of its color, and how many square meters of each roof with that kind are in it. */
+/** The parts of one side of a roof that get a color. `roofs` are those of the register over it, each with its `kind`, which stands for what gets a color together, or null for one that has to stay without a color, and its `rings`, and `seen` says whether this side is what one sees from above at a spot. Each part has its `rings`, the `kind` of its color, and how many square meters of each roof with that kind are in it. */
 export function partsOf({ ring, side, east, north }, roofs, seen) {
   const points = ring.map(({ x, y }) => [x, y]);
   let whole = [points];
@@ -71,17 +73,17 @@ export function partsOf({ ring, side, east, north }, roofs, seen) {
   const long = Math.hypot(...way), [c, s] = way.map((v) => v / long), turned = (rings) => rings.map((r) => r.map(([x, y]) => [x * c + y * s, y * c - x * s])), back = (rings) => rings.map((r) => r.map(([x, y]) => [x * c - y * s, x * s + y * c]));
   whole = turned(whole);
   const [x0, y0, x1, y1] = boxOf(whole.flat()), big = whole.reduce((sum, r) => sum + Math.abs(size(r)), 0), cell = big > HALL ? CELL * 2 : CELL, one = cell * cell, wide = Math.ceil((x1 - x0) / cell), high = Math.ceil((y1 - y0) / cell);
-  /** Which roof is over each cell: -1 for none, and -2 where this side of the roof isn't seen. */
+  /** Which roof is over each cell: -1 for none, -2 outside this side of the roof, and -3 where a higher one covers it. */
   const over = new Int32Array(wide * high).fill(-1), here = fill(new Uint8Array(wide * high), 1, whole, x0, y0, cell, wide, high);
   roofs.forEach(({ rings }, k) => fill(over, k, turned(rings), x0, y0, cell, wide, high));
-  if (!over.some((k, at) => k >= 0 && here[at])) return [];
-  here.forEach((on, at) => { const x = x0 + ((at % wide) + 0.5) * cell, y = y0 + (Math.floor(at / wide) + 0.5) * cell; if (!on || !seen(x * c - y * s, x * s + y * c)) over[at] = -2; });
-  const kinds = [...new Set(roofs.map((r) => r.kind))], last = kinds.length, kindOf = roofs.map((r) => kinds.indexOf(r.kind)), weight = kinds.map(() => one).concat(one * BARE), worth = Math.max(WORTH, big * SHARE);
+  if (!over.some((k, at) => k >= 0 && here[at] && roofs[k].kind)) return [];
+  here.forEach((on, at) => { const x = x0 + ((at % wide) + 0.5) * cell, y = y0 + (Math.floor(at / wide) + 0.5) * cell; if (!on) over[at] = -2; else if (!seen(x * c - y * s, x * s + y * c)) over[at] = -3; });
+  const kinds = [...new Set(roofs.flatMap((r) => r.kind ?? []))], last = kinds.length, kindOf = roofs.map((r) => (r.kind ? kinds.indexOf(r.kind) : last)), worth = Math.max(WORTH, big * SHARE);
 
   /** The best way to color a rectangle of cells: as one, or cut in two. */
   const plan = (i0, j0, i1, j1) => {
     const columns = Array.from({ length: i1 - i0 }, () => new Float64Array(last + 1)), rows = Array.from({ length: j1 - j0 }, () => new Float64Array(last + 1)), all = new Float64Array(last + 1);
-    for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) { const k = over[j * wide + i]; if (k === -2) continue; const kind = k < 0 ? last : kindOf[k]; columns[i - i0][kind] += weight[kind]; rows[j - j0][kind] += weight[kind]; all[kind] += weight[kind]; }
+    for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) { const k = over[j * wide + i]; if (k === -2) continue; const kind = k < 0 ? last : kindOf[k], much = one * (k === -1 ? BARE : k === -3 ? UNDER : kind === last ? KEPT : 1); columns[i - i0][kind] += much; rows[j - j0][kind] += much; all[kind] += much; }
     const sum = total(all), most = sum ? all.indexOf(Math.max(...all)) : last, leaf = { kind: most, wrong: sum - all[most], cuts: 0, box: [i0, j0, i1, j1] };
     if (leaf.wrong < worth) return leaf;
     let best = null, least = Infinity;

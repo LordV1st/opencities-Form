@@ -92,7 +92,14 @@ test("where large parts differ, the border between them is straight and runs alo
 
 test("only what one sees of a roof decides about its color", () => {
   const ring = box(0, 0, 20, 10), [face] = mapOf([4, FLAT, 0, 0, ring]).faces, roofs = [{ kind: "a", rings: [box(0, 0, 12, 10)] }, { kind: "b", rings: [box(12, 0, 20, 10)] }];
-  assert.deepEqual(told(partsOf(face, roofs, (x) => x > 11)).map(([k]) => k), ["b"]);
+  assert.deepEqual(told(partsOf(face, roofs, (x) => x > 11)), [["b", 80]], "and nothing is colored under a higher one");
+});
+
+test("a spot that has to stay without a color gets none from beside it", () => {
+  const ring = box(0, 0, 60, 10), kept = box(28, 0, 31, 10), all = ["a", ring];
+  assert.deepEqual(told(flat(ring, all, ["b", kept])), [["a", 600]], "too small for a color of its own");
+  assert.deepEqual(told(flat(ring, all, [null, kept])), [["a", 280], ["a", 290]]);
+  assert.deepEqual(flat(ring, [null, ring]), []);
 });
 
 test("what the build packs is what the page opens", () => {
@@ -144,6 +151,19 @@ test("roofs of a house that share a color on one side become one, with their num
   // The house next door has the same color and stays a house of its own.
   const next = lay({ file: fileOf([rows[0], { ...rows[1], geb_id: "DENW00SECRET3" }]) }).file;
   assert.deepEqual([next.houses, next.pieces.map((p) => p.length)], [[1, 1], [1, 1]]);
+});
+
+test("roofs that face another way stay apart, also where the map has only one side for them", () => {
+  const { file } = lay({ file: fileOf([HOUSES[0], { ...HOUSES[2], str: 6900 }]), roof: mapOf([5, FLAT, 0, 0, box(0, 0, 10, 10)]) }), roofs = openRoofs(file);
+  assert.deepEqual([roofs.kinds, roofs.pieces.map((p) => p.roof)], [[0, 0], [0, 1]]);
+  assert.deepEqual([0, 1].map((i) => facingOf(roofs.cardOf(tap(i)).roof)), ["nach Süden, 45° geneigt", "nach Norden, 45° geneigt"]);
+});
+
+test("the house next door doesn't color a house that stays out", () => {
+  const row = [[0, 6], [6, 9], [9, 40]].map(([a, b], i) => ({ ...HOUSES[0], geb_id: `DENW00SECRET${i}`, rings: [there(box(a, 0, b, 10))] })), one = mapOf([4, FLAT, 0, 0, box(0, 0, 40, 10)]);
+  const { file } = lay({ file: fileOf(row), roof: one, without: [[center[0] + 5 / 111320, center[1] + 7.5 / 68800]] }), spans = openRoofs(file).pieces.map(({ rings: [r] }) => r.filter((_, i) => i % 2 === 0));
+  assert.equal(file.houses.length, 2);
+  for (const xs of spans) assert.ok(Math.max(...xs) < 6.6 || Math.min(...xs) > 8.4, `${xs}`);
 });
 
 test("a map with another middle has the roofs at the same places", () => {

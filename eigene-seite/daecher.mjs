@@ -7,7 +7,7 @@ import { deltas } from "../packages/opencities/src/builder/paving.mjs";
 import { gridOf } from "../packages/opencities/src/builder/water.mjs";
 import { flatten } from "../packages/opencities/src/engine/data.ts";
 import { partsOf, size } from "./dachseiten.mjs";
-import { kindOf, MODULE, ringOf, YIELDS } from "./seite/dach.js";
+import { kindOf, MODULE, ringOf } from "./seite/dach.js";
 
 /** The state looked at every roof in cells of half a meter, so its outlines are full of steps. Corners that stand out less than this many meters go, which makes the file a third of the size. */
 const STEP = 0.6;
@@ -67,20 +67,22 @@ function joined(roofs, parts) {
   });
 }
 
-/** Everything the page needs, as `openRoofs` in seite/dach.js reads it: the houses of `file` that the map has a roof for. `roof` is what `roofsOf` in engine/roof-planes.ts gives. The houses at the spots `without` stay out, and `missed` has the spots where the file has no roof, so that nobody believes a house is gone that is still there. */
+/** Everything the page needs, as `openRoofs` in seite/dach.js reads it: the houses of `file` that the map has a roof for. `roof` is what `roofsOf` in engine/roof-planes.ts gives. The houses at the spots `without` stay out, also where a neighbor's color would cover them, and `missed` has the spots where the file has no roof, so that nobody believes a house is gone that is still there. */
 export function layRoofs({ file, center, reach, roof, without = [], plants = {} }) {
   const [dx, dy] = flatten(file.center)(center).map((v) => v / 2), stretch = Math.cos((center[0] * Math.PI) / 180) / Math.cos((file.center[0] * Math.PI) / 180), kept = without.map(flatten(center)).map((c) => c.map((v) => v / 2));
-  const met = new Set(), houses = [];
+  const met = new Set(), houses = [], laid = [];
   for (const all of file.houses) {
     const outlines = all.map((r) => r.slice(5).map((steps) => pairs(ringOf(steps)).map(([x, y]) => [(x - dx) * stretch, y - dy])));
     const asked = kept.flatMap(([x, y], i) => (outlines.some((rings) => within(rings, x, y)) ? [i] : []));
     for (const i of asked) met.add(i);
-    if (asked.length || outlines.flat(2).every(([x, y]) => Math.max(Math.abs(x), Math.abs(y)) > reach * 1.05)) continue;
-    // The roofs of a house that get the same color have the same `kind`, which knows the parts of its house.
-    const parts = [], kinds = YIELDS.map(() => ({ parts }));
-    houses.push({ roofs: all.map((r, i) => ({ facts: r.slice(0, 5), rings: outlines[i], box: boxOf(outlines[i].flat()), kind: kinds[kindOf(r)] })), parts });
+    if (outlines.flat(2).every(([x, y]) => Math.max(Math.abs(x), Math.abs(y)) > reach * 1.05)) continue;
+    // The roofs of a house that have the same color and face the same way get the same `kind`, which knows the parts of its house.
+    const parts = [], kinds = new Map(), kindAt = (r) => { const key = `${kindOf(r)} ${r[0] < 0 ? "flat" : Math.round(r[0] / 90) % 4}`; return kinds.get(key) ?? kinds.set(key, { parts }).get(key); };
+    const roofs = all.map((r, i) => ({ facts: r.slice(0, 5), rings: outlines[i], box: boxOf(outlines[i].flat()), kind: asked.length ? null : kindAt(r) }));
+    laid.push(...roofs);
+    if (!asked.length) houses.push({ roofs, parts });
   }
-  const near = gridOf(houses.flatMap((h) => h.roofs), (r) => r.box);
+  const near = gridOf(laid, (r) => r.box);
   for (const face of roof.faces) {
     const { min, max } = face.box, over = [...near([min.x, min.y, max.x, max.y])].filter(({ box: [a, b, c, d] }) => a < max.x && c > min.x && b < max.y && d > min.y);
     if (over.length) for (const p of partsOf(face, over, (x, y) => roof(x, y) === face)) p.kind.parts.push({ ...p, face });
