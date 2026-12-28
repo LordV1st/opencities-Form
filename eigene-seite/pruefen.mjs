@@ -672,9 +672,9 @@ if (what !== "quer") {
   await page.locator("#page button", { hasText: "Ganze Stadt" }).click();
   await wait(8000);
   await shot("grenze");
-  expect(await page.evaluate(() => window.oelde.border().on && window.oelde.gaze().goal.distance > 26_000), "The city's border doesn't show as a whole");
+  expect(await page.evaluate(async () => (await window.oelde.border()).on && window.oelde.gaze().goal.distance > 26_000), "The city's border doesn't show as a whole");
   await press("#chips .on button + button");
-  expect(await page.evaluate(() => !window.oelde.border().on), "The city's border stays after its theme is off");
+  expect(await page.evaluate(async () => !(await window.oelde.border()).on), "The city's border stays after its theme is off");
   // The A2 with made-up messages, because mostly nothing is reported so close to Oelde.
   if (await page.evaluate(() => Boolean(document.querySelector("#about-a2")))) {
     await page.route("**/live/a2", (r) => r.fulfill({ json: { at: Date.now(), now: Date.now(), next: 300, keep: 900, failed: false, data: [

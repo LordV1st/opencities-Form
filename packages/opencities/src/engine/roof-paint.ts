@@ -198,6 +198,8 @@ export function roofPaintOf({ scene, uniforms, still, wake }: Host) {
       }
       return left.length > 0;
     },
+    /** The graphics chip lost everything, so all shapes are made again, a few in every picture. */
+    again() { for (const s of squares) { s.mesh?.removeFromParent(); s.mesh?.geometry.dispose(); s.mesh = null; } },
     /** For tests: how many pieces there are, how many of their squares are drawn, and how much of them shows. */
     status: () => ({ pieces: roofs?.pieces.length ?? 0, squares: squares.length, made: squares.filter((s) => s.mesh).length, on: uOn.value }),
     dispose() { clear(); uColors.value?.dispose(); paint.dispose(); line.dispose(); group.removeFromParent(); },

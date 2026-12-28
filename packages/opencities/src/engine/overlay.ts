@@ -144,6 +144,8 @@ export function overlayOf({ ground, surface, scene, uniforms, scale, dense, spot
     /** The numbers of all areas at a spot in meters east and south of the middle, in the order of the list. A tap into the gap between two areas counts for the nearer one. */
     at(x: number, z: number) { const far = areas.map((a) => apart(a.flat.map((p) => ({ x: p.x, y: -p.z })), x, -z)), near = Math.min(GAP, ...far); return near < GAP ? far.flatMap((d, i) => (d === near ? [i] : [])) : []; },
     step(dt: number) { uDense.value = dense(); uOn.value += Math.sign(Number(on) - uOn.value) * Math.min(dt * 3, Math.abs(Number(on) - uOn.value)); group.visible = lines.visible = uOn.value > 0.01; },
+    /** The graphics chip lost everything, so the lines are drawn again. The rest still has its shapes. */
+    again: draw,
     /** For tests: how many areas there are, in how many layers, and how much of them shows. */
     status: () => ({ areas: areas.length, layers: group.children.length, lined: ((lines.children[0] as THREE.Mesh | undefined)?.geometry.getAttribute("position").count ?? 0) / 2, on: uOn.value }),
     dispose() { for (const o of [...group.children]) drop(o); bare(); for (const m of [add, take, ...inks]) m.dispose(); for (const g of [group, lines]) g.removeFromParent(); },

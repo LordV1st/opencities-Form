@@ -42,6 +42,16 @@ test("a tap finds the area, also in the gap beside it and when nobody sees it", 
   assert.deepEqual(sheet.at(50, 50), []);
 });
 
+test("the lines are drawn again after the graphics chip lost them", () => {
+  const scene = new THREE.Scene(), sheet = laid(scene), corners = () => scene.children[1].children[0].geometry.getAttribute("position");
+  sheet.show([{ ring: square(0, 0), color: "#8c2981", much: 0.3, line: "#8c2981" }]);
+  // The page lets go of its own copy once the chip has one.
+  corners().onUploadCallback();
+  assert.ok(!corners().array);
+  sheet.again();
+  assert.ok(corners().array.length);
+});
+
 test("a frame stands around the chosen area until it is let go or the areas are gone", () => {
   const scene = new THREE.Scene(), sheet = laid(scene), list = [{ ring: square(0, 0), color: "#8c2981", much: 0.6 }];
   sheet.show(list);

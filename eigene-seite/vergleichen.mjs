@@ -44,9 +44,9 @@ export function putTogether(before, parcel, into) {
 }
 
 /** The page says when it was built, and the names of built files hold a mark of what is in them. Without it, a file that only loads another one under a new name stays the same. */
-const plain = (text) => text.replace(/ data-version="[^"]*"/, "").replace(/-(?:[0-9A-Z]{8}(?=\.js\b)|[0-9a-f]{8}(?=\.css\b))/g, "").replace(/(?<=squares\/)[0-9a-f]{12}(?=\/)/g, "").replace(/\d{1,2}\. (?:Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember) \d{4}/g, "");
-/** The lists for the search and for the cards of buildings are built like code, but they are data. */
-const LISTS = /^app\/(orte|oelde_namen)-/, TEXT = /\.(js|css|html|json|txt)$|^_/, READ = /^(quellen|impressum|datenschutz|404)\.html$|^lizenzen\.txt$/;
+const plain = (text) => text.replace(/ data-version="[^"]*"/, "").replace(/-(?:[0-9A-Z]{8}(?=\.js(?:on)?\b)|[0-9a-f]{8}(?=\.css\b))/g, "").replace(/(?<=squares\/)[0-9a-f]{12}(?=\/)/g, "").replace(/\d{1,2}\. (?:Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember) \d{4}/g, "");
+/** The lists for the search, for the cards of buildings and for the solar power of roofs are built like code, but they are data. */
+const LISTS = /^app\/(orte|namen|daecher)-/, TEXT = /\.(js|css|html|json|txt)$|^_/, READ = /^(quellen|impressum|datenschutz|404)\.html$|^lizenzen\.txt$/;
 const kindOf = (f) => (f.startsWith(PLACE) ? "map" : LISTS.test(f) ? "lists" : READ.test(f) ? "words" : "program");
 /** What the program is made of, without the marks in its names. Several files are only called "chunk", so they are told apart by what is in them. */
 function programOf(folder, files, other) {

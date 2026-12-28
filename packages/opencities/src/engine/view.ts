@@ -1349,7 +1349,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       void coming.whole.then(() => { if (gone()) return; city.shade(); nameBusinesses(); pinTour(); wake(); });
     }
     life.signal.throwIfAborted();
-    view.addEventListener("webglcontextrestored", () => { city.restore(renderer, wake); next?.restore(); wake(); });
+    view.addEventListener("webglcontextrestored", () => { city.restore(renderer, wake); next?.restore(); roofPaint?.again(); overlay?.again(); void olden?.again().then(wake, () => {}); wake(); });
     await city.load(renderer, () => { reportError(); wake(); }, breath);
     await breath();
     life.signal.throwIfAborted();
@@ -1618,20 +1618,21 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     turbines(next: { on?: boolean; planned?: boolean; choose?: string } = {}) { if (!turbines) return null; const had = turbines.chosen; if (next.on !== undefined) turbines.show(next.on); if (next.planned !== undefined) turbines.plan(next.planned); if (had && !turbines.chosen) onTurbine?.(null); if (next.choose) { letGo(); onTurbine?.(turbines.choose(next.choose)); } return { on: turbines.on, planned: turbines.planned, /** Where they face, as a compass direction in degrees. */ facing: turbines.facing, all: turbines.all(), status: turbines.status }; },
     /** The solar plants, the oldest first and the planned ones last. `on` makes them stand out, `planned` shows the ones that aren't built yet, and `choose` takes a number from the register. It gives null where there are none. */
     solar(next: { on?: boolean; planned?: boolean; choose?: string } = {}) { if (!solar) return null; const had = solar.chosen; if (next.on !== undefined) solar.show(next.on); if (next.planned !== undefined) solar.plan(next.planned); if (had && !solar.chosen) onSolar?.(null); if (next.choose) { letGo(); onSolar?.(solar.choose(next.choose)); } return { on: solar.on, planned: solar.planned, all: solar.all(), status: solar.status }; },
-    /** The city's border as a line on the ground, which `on` shows or hides. It loads when someone first asks for it. It gives null where a place doesn't offer it. */
-    border(next: { on?: boolean } = {}) {
+    /** The city's border as a line on the ground, which `on` shows or hides. It loads when someone first asks for it, and fails when it can't be loaded. It gives null where a place doesn't offer it. */
+    async border(next: { on?: boolean } = {}) {
       if (!place.borderLine) return null;
       if (next.on !== undefined) {
         borderOn = next.on;
         borderLine?.show(borderOn);
-        if (borderOn && !borderLine) borderLoading ??= Promise.all([get<import("./border-line.ts").BorderFile | null>("border.json", null), import("./border-line.ts")]).then(([file, code]) => {
-          if (!file || gone()) return;
+        if (borderOn && !borderLine) borderLoading ??= Promise.all([get<import("./border-line.ts").BorderFile>("border.json"), import("./border-line.ts")]).then(([file, code]) => {
+          if (gone()) return;
           borderLine = code.borderLine({ file, ground: city.ground, scene: city.scene, scale: city.scale, dense: () => renderer.getPixelRatio(), spot: spotOf });
           borderLine.show(borderOn);
           wake();
           // Without a connection it can be tried again.
-        }).catch(() => {}).finally(() => { if (!borderLine) borderLoading = null; });
+        }).finally(() => { if (!borderLine) borderLoading = null; });
         wake();
+        if (borderOn) await borderLoading;
       }
       return { on: borderOn };
     },

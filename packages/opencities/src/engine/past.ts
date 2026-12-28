@@ -30,6 +30,9 @@ export function pastOf({ scene, terrain: { mesh, material }, other, rough, small
   const old = new THREE.ShaderMaterial({ defines: { SHARP_GROUND: material.defines.SHARP_GROUND }, vertexShader: terrainVertex, fragmentShader: pastFragment, uniforms: { ...material.uniforms, uPast: whole, uPastWide: { value: 2 * reach } }, side: THREE.DoubleSide });
   /** For ground that is drawn in patches, which takes its material as a list. */
   const olds = [old];
+  const folderOf = (of: string) => `past/${made}/${of}`;
+  /** The picture of the whole map in a year. */
+  const wholeOf = async (of: string) => { const sheet = await picture(`${base}/${folderOf(of)}/whole${small ? "-small" : ""}.webp`); sheet.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); return sheet; };
   let year: string | null = null, asked = 0, gone = false, veil: ReturnType<typeof veilOver> | null = null;
   const eye = new THREE.Vector3();
   return {
@@ -41,11 +44,19 @@ export function pastOf({ scene, terrain: { mesh, material }, other, rough, small
     async load(next: string | null) {
       const turn = ++asked;
       if (next === year) return null;
-      const folder = next === null ? null : `past/${made}/${next}`;
-      const [swap, sheet] = await Promise.all([other(folder), folder === null ? null : picture(`${base}/${folder}/whole${small ? "-small" : ""}.webp`)]);
+      const [swap, sheet] = await Promise.all([other(next === null ? null : folderOf(next)), next === null ? null : wholeOf(next)]);
       if (turn !== asked || gone) { sheet?.dispose(); return null; }
-      if (sheet) { sheet.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); handOver(renderer, sheet); }
+      if (sheet) handOver(renderer, sheet);
       return () => { swap(); whole.value?.dispose(); whole.value = sheet; year = next; };
+    },
+    /** Gets the picture of the whole map again after the graphics chip lost it. The sharp tiles come again by themselves. */
+    async again() {
+      if (year === null) return;
+      const mine = year, sheet = await wholeOf(mine);
+      if (year !== mine || gone) return sheet.dispose();
+      handOver(renderer, sheet);
+      whole.value?.dispose();
+      whole.value = sheet;
     },
     /** Draws the land of that year. `paint` draws the scene. */
     draw(paint: () => void) {
