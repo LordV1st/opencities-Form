@@ -539,6 +539,8 @@ if (what === "zeit") {
     await wait(1200);
     await shot(`${device}-${y}`);
   }
+  // Today's houses aren't on an old picture, so whoever zooms there comes to the ground and not to a roof that nobody sees. The spot is under the nave of St. Johannes.
+  expect(await page.evaluate(() => { window.oelde.setCamera({ at: [51.8255, 8.1435], facing: 62, distance: 270, rise: 0.8 }); return new Promise((done) => setTimeout(() => done(window.oelde.inFront(-8, -7, 0.5).hidden < 3), 1500)); }), "A house of today is in the way on an old picture");
   // Pulled back and forth quickly, the map ends where the slider does, and what lies between isn't loaded.
   asked.length = 0;
   await pull(0); await pull(years.length - 2); await pull(2);
