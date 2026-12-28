@@ -574,6 +574,8 @@ if (what === "foto") {
   // In the street, with and without the figure.
   await press("#go");
   await onFoot();
+  // The paving stones come only now. If they came after the page's picture and before the photo, the two would differ.
+  await page.waitForFunction(() => performance.getEntriesByType("resource").some((r) => /\/app\/(small|large)-/.test(r.name) && r.responseEnd), null, { timeout: 120_000 });
   await wait(5000);
   await shot(name("fuss-vorher"));
   await press("#snap");
