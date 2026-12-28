@@ -1071,7 +1071,8 @@ if (what !== "quer") {
   // How old the homes are: the squares lie over the city, a tap opens one, and a time shows only its own.
   await page.evaluate(() => { window.oelde.select(null); window.oelde.setCamera({ at: [51.8225, 8.1535], facing: 0, distance: 420, rise: 1.2, lift: 0 }); });
   await theme("Alter der Häuser");
-  const areas = (ok, text, told = null) => page.waitForFunction(ok, told, { timeout: 60_000 }).catch(() => wrong.push(text));
+  // On a large screen without a graphics card a picture takes over a second, and the colors of all roofs almost a minute.
+  const areas = (ok, text, told = null) => page.waitForFunction(ok, told, { timeout: 180_000 }).catch(() => wrong.push(text));
   await areas(() => window.oelde.areaStatus()?.on === 1, "The squares with the age of the homes don't appear");
   expect(await page.evaluate(() => window.oelde.fields().season === null), "The crops stay under the squares with the age of the homes");
   expect(await page.evaluate(() => [...document.querySelectorAll("#page .swatches button")].every((b) => b.offsetHeight >= 44 && b.scrollWidth <= b.offsetWidth)), "The times don't fit on their buttons");
