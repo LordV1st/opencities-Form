@@ -563,6 +563,7 @@ The crew of the dustcarts and the people who walk through Oelde's pedestrian str
 - **Between two messages they fly straight on.** Each has a spot, a direction, a speed and `since`, the moment when it was there. After a new message it glides to where it should be. Without news it stops after two minutes.
 - **On the map they fly at a fifth of their height.** An airliner at 11 km would be far over the picture. Over people who walk or fly themselves, it is where it really is.
 - **They are drawn larger than they are,** and so is what a tap may miss. An airliner 15 km away would be two pixels long. A line down to the ground shows which spot it is over.
+- **Someone who holds the phone up can find them.** `planeStatus()` says where each is drawn and `outlook()` where the eye is, so a page can tell which one the phone points at. `mark` lets that one stand out, and nobody hears a tap meanwhile.
 - **They lie far outside the map,** so their shader pulls them in front of the end of what the camera sees.
 - **Check who gives the data and to whom.** Many networks allow it only for research or for private use. Leave out names and destinations of private aircraft, of the police and of rescue helicopters, and what asked not to be shown.
 
@@ -797,6 +798,8 @@ What we learned:
 - **Work the direction out from "up the screen" and "into the screen" together.** Then it stays the same from a phone that lies flat to one that stands upright.
 - `Permissions-Policy: geolocation=()` blocks the question without a word. It takes `geolocation=(self)`.
 - **The first readings are rough, and an iPhone may report an error before them.** Give up only when no spot has come for a while. Say that someone is outside the map only when the reading is sure enough for that, and come closer once a better one arrives.
+- **`outlook()` looks where the phone points, like through a window.** It takes two arrows, out of the back of the phone and toward the upper edge of the picture, so it also works straight up and with the phone on its side. The eye is 28 m over the ground, above most roofs and trees. `poseOf` in `eigene-seite/seite/ortung.js` makes the arrows from the angles.
+- **An iPhone's needle and its angles don't start from the same direction.** The angles are quick and smooth, and the needle is slow and jumps when the phone goes past upright. So learn the difference between the two over some seconds, and turn with the angles. Start only while the phone is held as if to read. Nobody says what the needle is measured from, and leaned back to the sky, its upper end and its back point opposite ways.
 - **The view's height is an average over the hills around.** While it follows someone, it takes the ground at their spot, or the dot slides out of the middle on a slope.
 
 ## Coming close to small things

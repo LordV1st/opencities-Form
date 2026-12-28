@@ -44,6 +44,7 @@ test("on the map it flies at a fifth of its height, and over someone who walks w
   const { planes, pass, one } = sky(t);
   planes.set([plane({ speed: 0 })]); pass(1);
   assert.ok(Math.abs(one().y - (80 * 0.8 + 9900 * 0.2)) < 1);
+  planes.jump(true); assert.equal(one().y, 9900, "at once, when the view jumps"); planes.jump(false);
   pass(6, 0.05, true);
   assert.ok(Math.abs(one().y - 9900) < 5);
 });

@@ -143,7 +143,7 @@ body:has(#sheet.low:not([hidden])) #hint{top:calc(118px + env(safe-area-inset-to
 #ride button{flex:1 1 auto;padding:4px 14px;white-space:nowrap}
 #ride:not([hidden])~:is(#weather,#hint){visibility:hidden}
 .shoots :is(#over,#leave,#street,#plan,#weather,#pad,#moves,#ride){visibility:hidden}
-.shoots #city::after{display:none}
+.shoots #city::after,.skies #city::after{display:none}
 .shoots #hint{top:calc(10px + env(safe-area-inset-top));bottom:auto!important;left:10px;right:78px;max-width:calc(100% - 88px)}
 #frame{position:absolute;z-index:1;box-shadow:0 0 0 2px #fffc,0 0 0 200vmax #1c0c09a6;pointer-events:none}
 #frame canvas{display:block;width:100%;height:100%}
@@ -155,6 +155,21 @@ body:has(#sheet.low:not([hidden])) #hint{top:calc(118px + env(safe-area-inset-to
 #shoot{width:62px;height:62px;border-radius:50%;background:#fff;box-shadow:inset 0 0 0 4px var(--brick),0 0 0 4px #fff;margin:4px;padding:0;overflow:hidden}
 #shoot span{font-size:0}
 #shoot[aria-busy=true]{background:var(--gold)}
+/* The phone held up to the sky: a ring in the middle, and an arrow around it to the next aircraft. The words below always take the same room, so that the ring stays where it is. */
+.skies :is(#menu,#ways,#skip,#over,#tools,#weather,#sheet,#ride){display:none}
+/* A finger that pushes the sky may land on the name of an aircraft. */
+.skies #city button{pointer-events:none}
+.skies #hint{top:calc(10px + env(safe-area-inset-top));bottom:auto!important}
+#ring{position:absolute;z-index:1;left:50%;top:50%;width:96px;height:96px;margin:-48px;border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 2px #1c0c0980,inset 0 0 0 2px #1c0c0980;pointer-events:none}
+/* Open above, where the name of the aircraft hangs. */
+#ring.hit{border-color:var(--gold);-webkit-mask-image:conic-gradient(from 62deg,#000 236deg,transparent 0);mask-image:conic-gradient(from 62deg,#000 236deg,transparent 0)}
+#ring svg{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px;stroke:var(--gold);stroke-width:3.5;filter:drop-shadow(0 0 2px #1c0c09) drop-shadow(0 0 2px #1c0c09);transform:rotate(var(--to,0deg)) translateY(-78px);will-change:transform}
+#ring:not(.lost) svg{display:none}
+#sky{grid-area:menu;z-index:5;padding:12px 14px max(12px,env(safe-area-inset-bottom));background:var(--brick)}
+#sky :is(h2,p){margin:2px 0 0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#sky h2{font-size:min(20px,5.1vw);line-height:1.25;min-height:25px}
+#sky p{min-height:23px}
+#sky small{display:block;margin:4px 0 10px;font-size:12px}
 #shot{width:min(860px,calc(100vw - 24px))}
 #print{display:block;max-width:100%;max-height:calc(100dvh - 240px);margin:8px auto 12px;border-radius:8px;box-shadow:var(--shade)}
 #does{flex-wrap:wrap;margin-top:14px}
@@ -398,7 +413,10 @@ dd{margin:0}
   #shoot[aria-busy=true]{opacity:.55}
   .shoots #credit{display:block}
   #sheet{grid-area:sheet;box-shadow:none}
-  .roams{background:var(--brick)}
+  :is(.roams,.skies){background:var(--brick)}
+  /* Beside the map, the words may take more lines without moving the ring. */
+  #sky :is(h2,p){white-space:normal}
+  #sky h2{font-size:20px}
   .tiles{grid-template-columns:1fr}
   #top{padding-top:8px;touch-action:auto}
   #over{gap:10px}

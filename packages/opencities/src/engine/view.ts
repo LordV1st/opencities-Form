@@ -145,6 +145,11 @@ const FAR_NAMES = 3500;
 const CLEAR = 11_000;
 /** How far the haze sits, so the city stays clear however far out the view is. */
 const hazeAt = (distance: number) => 1500 + distance * 4.5;
+/** Whoever holds the phone up like a window looks from so many meters over the ground, above most roofs and trees. */
+const OVER = 28;
+/** How far in front of them the middle of the city around them is then, in meters. */
+const OUTLOOK = 400;
+type Arrow = [east: number, north: number, up: number];
 
 /** Puts a 3D place inside an element that has a height. Returns a function that removes it. */
 export function mountCity(target: string | HTMLElement, options: Options) {
@@ -448,6 +453,10 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   const steered = () => (aboard ? null : vehicle?.frame ?? null);
   /** What someone rides in, from `board`: a train, a bus or a car that drives by itself. While they look out of its front, it is the `vehicle` too. */
   let aboard: (Followed & { seat: import("./aboard.ts").Seat | null; front: ReturnType<typeof import("./aboard.ts").windshield> | null; getOff: (over: boolean) => void }) | null = null, /** What waits for them to get in, or what they got `off` from, and for how many more seconds it drives by the time of the ride. */ left: { boarded: import("./aboard.ts").Boarded; rest: number; off?: boolean } | null = null;
+  /** Someone looks out of their phone as if it were a window: where their eye is, and which way they look. */
+  let outlook: { eye: THREE.Vector3; turn: THREE.Quaternion } | null = null;
+  /** Whether the view is that of an eye in the city, and not the map from above. */
+  const inside = () => Boolean(person || vehicle?.frame || outlook);
   const camera = new THREE.PerspectiveCamera(38, 1, 4, 60_000), look = new THREE.Vector3();
   const up = place.view?.lookUp ?? 40, park = place.kind === "park", /** Also for a city in the mountains, when its style says how clear the air is. */ air = city.clear ?? (park ? CLEAR : 0);
   const home = homeOf(place);
@@ -672,7 +681,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     take(pillars!, what.id, onPillar);
     return true;
   };
-  const takePlane = (id: string) => { letGo(); take(planes!, id, onPlane); watches = true; };
+  const takePlane = (id: string) => { if (outlook) return; letGo(); take(planes!, id, onPlane); watches = true; };
   /** Chooses the aircraft at a spot on the screen, in pixels, unless a building stands in front of it. */
   const choosePlane = (px: number, py: number, slack: number) => {
     const what = planes?.under(px, py, camera, width, height, slack);
@@ -917,8 +926,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   const dense = () => sharp || renderer.getPixelRatio();
   const measure = () => { city.fine.value = dense() / renderer.getPixelRatio(); city.scale.value = (height * dense()) / (2 * Math.tan((camera.fov * Math.PI) / 360)); };
   const lens = () => {
-    camera.fov = person || vehicle?.frame ? (camera.aspect < 0.8 ? 68 : 55) : fovFor(width, height);
-    if (person || vehicle?.frame) camera.clearViewOffset(); else camera.setViewOffset(width, height, 0, -height * 0.1, width, height);
+    camera.fov = inside() ? (camera.aspect < 0.8 ? 68 : 55) : fovFor(width, height);
+    if (inside()) camera.clearViewOffset(); else camera.setViewOffset(width, height, 0, -height * 0.1, width, height);
   };
   const resize = () => {
     if (worn) return;
@@ -987,6 +996,20 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     camera.updateMatrixWorld();
     city.far.value = (air || 3200) * city.sight();
     city.follow(camera.position, look, 60);
+  };
+  const foot = new THREE.Vector3();
+  /** Looks where the phone points. The hand trembles and the needle jumps, so the view glides after them. */
+  const peer = ({ eye, turn }: NonNullable<typeof outlook>, by: number) => {
+    camera.position.lerp(eye, by);
+    camera.quaternion.slerp(turn, by);
+    camera.near = 0.5;
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    camera.getWorldDirection(look).setY(0).normalize().multiplyScalar(OUTLOOK).add(camera.position);
+    look.y = groundAt(look.x, look.z);
+    city.far.value = Math.max(hazeAt(OUTLOOK), air) * city.sight();
+    // Turning on the spot shouldn't load the ground of a whole circle, so it is sharp below the eye.
+    city.follow(camera.position, foot.set(camera.position.x, groundAt(camera.position.x, camera.position.z), camera.position.z), OUTLOOK);
   };
   const hideTags = () => { for (const t of tags) t.node.style.visibility = "hidden"; };
   const placeTags = () => {
@@ -1063,7 +1086,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   /** Runs `show`, which draws the city, or the land of another year, with the hole of the shaft in it. */
   const inYear = (show: () => void) => { const all = shaft ? () => shaft!.draw(show, sharp > 0) : show; if (olden && !shaft?.within) olden.draw(all); else all(); };
   /** Draws the city as the camera sees it right now, or the land of another year. */
-  const paint = () => inYear(() => (next ? next.render(city.scene, camera, look, person || vehicle?.frame ? 60 : cam.distance, city.far.value, city.scale.value) : renderer.render(city.scene, camera)));
+  const paint = () => inYear(() => (next ? next.render(city.scene, camera, look, person || vehicle?.frame ? 60 : outlook ? OUTLOOK : cam.distance, city.far.value, city.scale.value) : renderer.render(city.scene, camera)));
   /** Moves everything on and draws it. `picture` does the last part for a photo, which needs more than one. */
   const draw = (now: number, picture = () => { paint(); if (!shaft?.within) city.finish(renderer); }) => {
     frame = 0;
@@ -1111,6 +1134,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       if (releaseLanding) cancelLanding();
     }
     else if (vehicle?.frame) { if (aboard?.front) vehicle.frame = aboard.front.frame(aboard.seat!, dt); chase(vehicle.frame); }
+    else if (outlook) peer(outlook, still ? 1 : 1 - Math.exp(-dt * 14));
     else { aim(); city.far.value = Math.max(hazeAt(cam.distance), air) * city.sight(); city.follow(camera.position, look, cam.distance); }
     if (shaft && !shaft.step(elapsed, dt, flow, camera.position, width, height)) { shaft.dispose(); shaft = digging = null; }
     // The room below the ground is drawn instead of the city, which waits meanwhile.
@@ -1128,7 +1152,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     const settle = still || (person && dt === 0) ? 1 : Math.min(1, dt * 2.6);
     city.settle(settle);
     // While roaming, the spot is where the eye is. On the map it is a little in front of the middle, where people see the most, less so from farther than `full` meters.
-    const roams = Boolean(person || vehicle?.frame), eye = camera.position, away = roams ? Math.max(0, eye.y - city.ground(eye.x, eye.z)) : cam.distance;
+    const roams = inside(), eye = camera.position, away = roams ? Math.max(0, eye.y - city.ground(eye.x, eye.z)) : cam.distance;
     const spotNear = (share: number, full: number) => { const k = roams ? 1 : share * Math.min(1, full / Math.max(1, cam.distance)); return [look.x + (eye.x - look.x) * k, look.z + (eye.z - look.z) * k] as const; };
     if (seasons?.step(flow)) wake();
     if (fields?.step(flow, ...spotNear(0.35, 260), away)) wake();
@@ -1148,7 +1172,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     if (title && title.node.textContent !== top?.name) { untag(title); title = null; }
     if (top) { title ??= Object.assign(tagAt(top.name, new THREE.Vector3(), GOLD), { from: 1400 }); title.at.copy(top.at); }
     const was = watches && !roams && !follows ? planes?.where() : null;
-    planes?.step(dt, flow, camera, roams);
+    // Whoever holds the phone up compares them with the real sky, which nobody can hold still.
+    planes?.step(dt, outlook ? dt : flow, camera, roams);
     const is = was && planes!.where();
     // The view turns with the chosen aircraft, which would soon be out of the picture. Right over the spot that people look at it stays in sight by itself.
     if (is) goal.angle += swing(Math.atan2(was.x - goal.x, was.z - goal.z), Math.atan2(is.x - goal.x, is.z - goal.z)) * THREE.MathUtils.smoothstep(Math.hypot(is.x - goal.x, is.z - goal.z) / goal.distance, 0.2, 0.5);
@@ -1182,8 +1207,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     if (headset) { hideTags(); city.clip(camera.position, city.far.value); city.before(renderer); return renderer.render(city.scene, headset.eyes); }
     city.before(renderer);
     if (next) {
-      const riding = Boolean(person || vehicle?.frame);
-      next.look(camera, look, riding ? 2200 : 900 + cam.distance * 2);
+      next.look(camera, look, roams ? 2200 : 900 + cam.distance * 2);
       next.step(settle, flow, !!person);
     }
     picture();
@@ -1454,7 +1478,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   /** A finger that stays down after a tilt doesn't drag the map. */
   const lift = (e: PointerEvent) => { fingers.delete(e.pointerId); began = [...fingers.values()]; if (!fingers.size || doing !== "tilt") doing = null; };
   const on = {
-    pointerdown: (e: PointerEvent) => { if (steered()) return; if (!fingers.size) walked = 0; else walked = 99; fingers.set(e.pointerId, [e.clientX, e.clientY]); began = [...fingers.values()]; doing = null; view.setPointerCapture(e.pointerId); view.style.cursor = "grabbing"; },
+    pointerdown: (e: PointerEvent) => { if (steered() || outlook) return; if (!fingers.size) walked = 0; else walked = 99; fingers.set(e.pointerId, [e.clientX, e.clientY]); began = [...fingers.values()]; doing = null; view.setPointerCapture(e.pointerId); view.style.cursor = "grabbing"; },
     pointermove: (e: PointerEvent) => {
       const was = fingers.get(e.pointerId);
       if (!was) { if (e.pointerType === "mouse") view.style.cursor = (shaft?.inside ? findUnder(e) : nameUnder(e, 2)) ? "pointer" : "grab"; return; }
@@ -1492,7 +1516,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       // Pressed on another map, such as the last city, so it isn't a tap on this one.
       if (!fingers.has(e.pointerId)) return;
       lift(e);
-      if (steered()) return;
+      if (steered() || outlook) return;
       view.style.cursor = "grab";
       // A drag never counts as a tap.
       if (walked > 8 || fingers.size || e.button || framing || vehicle?.frame) return;
@@ -1516,7 +1540,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     pointercancel: (e: PointerEvent) => lift(e),
     contextmenu: (e: Event) => e.preventDefault(),
     keydown: (e: KeyboardEvent) => {
-      if (steered()) return;
+      if (steered() || outlook) return;
       const does: Record<string, () => void> = {
         ArrowLeft: () => (e.shiftKey ? turnBy(-25, 0) : slide(60, 0)), ArrowRight: () => (e.shiftKey ? turnBy(25, 0) : slide(-60, 0)),
         ArrowUp: () => (e.shiftKey ? turnBy(0, 16) : slide(0, 60)), ArrowDown: () => (e.shiftKey ? turnBy(0, -16) : slide(0, -60)),
@@ -1532,7 +1556,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   let rolled = { at: -Infinity, x: 0, y: 0 };
   view.addEventListener("wheel", (e) => {
     e.preventDefault();
-    if (vehicle?.frame) return;
+    if (vehicle?.frame || outlook) return;
     const by = Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * (e.ctrlKey ? 0.012 : 0.0035));
     if (!closer) return zoomBy(by);
     const r = view.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
@@ -1792,7 +1816,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     /** Positions the map camera immediately, so other views can follow the same pose. */
     setCamera(pose: CameraPose) {
       aboard?.getOff(false);
-      if (person || vehicle?.frame || gone()) return;
+      if (inside() || gone()) return;
       if (shaft?.inside) shaft.up(paint);
       const next = viewOf(place, pose);
       focusHeight = pose.height;
@@ -1887,6 +1911,44 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       follows = follow && Boolean(mark);
       if (follows) ride = null;
       wake();
+    },
+    /**
+     * Looks out from a spot on the ground, like through a window that someone holds up: `ahead` is where it points, and `up` the way to
+     * its upper edge, each as an arrow of length 1 to the east, to the north and up. Aircraft are then where they really are in the sky.
+     * The eye is a little over the roofs, so that no house or tree of the map hides what people see. It gives where the eye is, in meters
+     * as `planeStatus()` counts them, or null when that doesn't work right now. With null, the map comes back over the same spot.
+     */
+    outlook(next: { at: [lat: number, lon: number]; ahead: Arrow; up: Arrow } | null) {
+      if (next) aboard?.getOff(false);
+      if (gone() || person || enteringStreet || vehicle || loadingVehicle) return null;
+      if (!next) {
+        if (!outlook) return null;
+        outlook = null;
+        camera.getWorldDirection(look);
+        goal.angle = Math.atan2(-look.x, -look.z);
+        Object.assign(cam, goal);
+        planes?.jump(false);
+        resize(); wake();
+        return null;
+      }
+      const [x, z] = spotOf(next.at), [ahead, up] = [next.ahead, next.up].map(([east, north, high]) => new THREE.Vector3(east, high, -north)), first = !outlook;
+      if (!outlook || Math.hypot(outlook.eye.x - x, outlook.eye.z - z) > 1) {
+        const roofs = wallsNear(x, z).filter((s) => holds(s.ring, x, -z)).map((s) => topOf(s) + 3);
+        outlook = { eye: new THREE.Vector3(x, Math.max(groundAt(x, z) + OVER, ...roofs), z), turn: new THREE.Quaternion() };
+        // The first spot of a phone may be off by a kilometer. The map loads around this one, and comes back over it.
+        Object.assign(goal, { x, z, distance: OUTLOOK });
+        limit();
+      }
+      const { eye, turn } = outlook;
+      turn.setFromRotationMatrix(new THREE.Matrix4().lookAt(new THREE.Vector3(), ahead, up));
+      if (first) {
+        letGo(); ride = null; follows = false; framed = null;
+        planes?.jump(true);
+        resize();
+        peer(outlook, 1);
+      }
+      wake();
+      return { x: eye.x, y: eye.y, z: eye.z };
     },
     /** Moves the view to a stop of the tour and leaves it for people to click. */
     show(stop: Landmark) {
@@ -2072,8 +2134,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       if (next.choose && pillars) { letGo(); take(pillars, next.choose, onPillar); }
     },
     pillarStatus: () => pillars?.status() ?? null,
-    /** Shows aircraft in the sky, the most important first, or none with null. The page gives a new list whenever it hears something new, and in between they fly on. A tap on one goes to `onPlane`, and `choose` does the same as a tap. On the map they fly at a fifth of their height, and over people who walk where they really are. */
-    async planes(next: { list?: import("./planes.ts").Plane[] | null; choose?: string }) {
+    /** Shows aircraft in the sky, the most important first, or none with null. The page gives a new list whenever it hears something new, and in between they fly on. A tap on one goes to `onPlane`, and `choose` does the same as a tap. `mark` lets one stand out and tells nobody, or none with null. On the map they fly at a fifth of their height, and over people who walk where they really are. */
+    async planes(next: { list?: import("./planes.ts").Plane[] | null; choose?: string; mark?: string | null }) {
       if (next.list !== undefined) flights = next.list;
       if (!planes) {
         if (!flights) return;
@@ -2083,6 +2145,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       }
       if (!flights) { if (planes.chosen) onPlane?.(null); planes.dispose(); planes = null; return wake(); }
       if (next.list !== undefined && planes.set(flights)) onPlane?.(null);
+      if (next.mark !== undefined) planes.choose(next.mark);
       if (next.choose) takePlane(next.choose);
     },
     /** Where each of them is drawn right now, and which one is chosen, or null while nobody sees any. */
@@ -2252,7 +2315,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     /** Draw an externally simulated vehicle. The caller supplies every position and decides when to move. */
     async attachVehicle(url: string, mountRoad: (scene: THREE.Scene, center: [number, number]) => () => void) {
       aboard?.getOff(false);
-      if (gone() || vehicle || loadingVehicle || person || enteringStreet) throw new Error("A street view is already in use.");
+      if (gone() || vehicle || loadingVehicle || person || enteringStreet || outlook) throw new Error("A street view is already in use.");
       loadingVehicle = true;
       let assetURL: string | undefined, car: import("./explore/car.ts").Car | undefined, unmountRoad: (() => void) | undefined;
       try {
@@ -2327,7 +2390,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     /** Puts a person in the city, on the street nearest to a spot, to the place's own starting spot, or to the middle of the view if someone has moved it. Facing is a compass direction in degrees. With a stop of the tour, they start in the air a short flight from it. With `where`, they arrive exactly at the spot, at that height above the sea and looking that way, as someone who was invited there. */
     async explore(folder: string, avatar: string, at?: [lat: number, lon: number], facing = 0, stop?: Landmark, where?: { y: number; facing: number }) {
       aboard?.getOff(false);
-      if (person || enteringStreet || vehicle || loadingVehicle || gone()) return null;
+      if (person || enteringStreet || vehicle || loadingVehicle || outlook || gone()) return null;
       const request = ++entering, cancelled = () => gone() || entering !== request;
       enteringStreet = true;
       try {
