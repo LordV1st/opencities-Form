@@ -49,15 +49,16 @@ const inward = (ring: Spot[], i: number): Spot => { const [a, b] = ring[(i || ri
 const turning = (ring: Spot[]) => Math.sign(ring.reduce((s, [x, z], i) => { const [a, b] = ring[(i + 1) % ring.length]; return s + x * b - a * z; }, 0)) || 1;
 const fan = (ring: Spot[]) => (ring.length === 4 ? [[0, 1, 2], [0, 2, 3]] : THREE.ShapeUtils.triangulateShape(ring.map(([x, z]) => new THREE.Vector2(x, z)), []));
 
-/** The opening in the ground over some pieces of a stream, from bank to bank. */
-function openStream(out: Shape, land: Ground, cuts: Cut[], from: number, to: number, own: Grid) {
-  const bank = (c: Cut, d: number): Spot => [c.x + c.nx * d, c.z + c.nz * d];
-  // Before a wall the ground also rises between the banks. A flat opening would leave its tips standing there.
-  if (cuts.at(-1)!.hl !== undefined) { for (let i = from; i < to; i++) { const a = cuts[i], b = cuts[i + 1]; openOutline(out, land, [bank(a, a.tl), bank(b, b.tl), bank(b, -b.tr), bank(a, -a.tr)], own); } return; }
+/**
+ * The opening in the ground over some pieces of a stream, from bank to bank. Before a wall the ground also rises between the banks, so there it has points on the way across. A flat one would leave the
+ * ground's tips standing. Along the stream it stays as straight as the banks, or a gap would show beside them.
+ */
+function openStream(out: Shape, land: Ground, cuts: Cut[], from: number, to: number) {
+  const n = cuts.at(-1)!.hl === undefined ? 1 : 12;
   for (let i = from; i <= to; i++) {
     const c = cuts[i], k = out.count;
-    for (const [x, z] of [bank(c, c.tl), bank(c, -c.tr)]) out.add({ position: [x, land(x, z), z] });
-    if (i > from) out.index.push(k - 2, k, k - 1, k - 1, k, k + 1);
+    for (let s = 0; s <= n; s++) { const d = c.tl - ((c.tl + c.tr) * s) / n, x = c.x + c.nx * d, z = c.z + c.nz * d; out.add({ position: [x, land(x, z), z] }); }
+    if (i > from) for (let s = 0; s < n; s++) out.index.push(k - n - 1 + s, k + s, k - n + s, k - n + s, k + s, k + s + 1);
   }
 }
 
@@ -99,8 +100,8 @@ function fillStream(out: Shape, land: Ground, { kind, cuts }: Stream, from: numb
 const shared = (add: (x: number, z: number) => number) => { const known = new Map<string, number>(); return ([x, z]: Spot) => { const k = `${Math.round(x * 100)},${Math.round(z * 100)}`; let at = known.get(k); if (at === undefined) known.set(k, (at = add(x, z))); return at; }; };
 /** Where the ground's own squares start, how wide they are in meters, and how often each is cut into finer ones. */
 export type Grid = { from: number; size: number; cuts?: (i: number, j: number) => number };
-/** An opening that lies exactly on the ground's triangles. */
-function openOutline(out: Shape, land: Ground, top: Spot[], { from, size, cuts }: Grid) {
+/** The opening lies exactly on the ground's triangles. */
+function openLake(out: Shape, land: Ground, { top }: Lake, { from, size, cuts }: Grid) {
   const corner = shared((x, z) => out.add({ position: [x, land(x, z), z] }));
   for (const cell of squared(top, size, from, true, cuts)) { const at = cell.map(corner); for (const t of fan(cell)) out.index.push(...t.map((i) => at[i])); }
 }
@@ -282,8 +283,8 @@ export function waterPieces({ water: { streams, lakes, bridges: every }, land, g
   const sheet = (shape: THREE.BufferGeometry | null, ...coats: Sheet["coats"]): Sheet[] => (shape ? [{ shape, coats }] : []);
   const lay = (runs: Run[], lakes: Lake[], bridges: Bridge[]) => {
     const mark = opened(), keep = opened(), surface = shape(SURFACE);
-    for (const { stream, from, to } of runs) { openStream(mark, land, stream.cuts, from, to, own); fillStream(surface, land, stream, from, to); }
-    for (const l of lakes) { openOutline(mark, land, l.top, own); closeIslands(keep, land, l); fillLake(surface, land, l); }
+    for (const { stream, from, to } of runs) { openStream(mark, land, stream.cuts, from, to); fillStream(surface, land, stream, from, to); }
+    for (const l of lakes) { openLake(mark, land, l, own); closeIslands(keep, land, l); fillLake(surface, land, l); }
     for (const b of bridges) closeBridge(keep, land, b);
     return [...sheet(mark.done(), ["mark", 0.1], ["far", 0.3]), ...sheet(keep.done(), ["keep", 0.2]), ...sheet(surface.done(), ["surface", 0.6])];
   };
