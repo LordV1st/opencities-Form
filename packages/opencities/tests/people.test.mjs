@@ -121,7 +121,7 @@ test("passers wait instead of walking into a wall, and use the side that has roo
 });
 
 test("nobody walks through what a page puts up in the street", () => {
-  const across = wayOf([0, 0, 100, 0, 100, 100]), beside = wayOf([0, 50, 100, 0]);
+  const across = wayOf([0, 0, 100, 0, 0, 100]), beside = wayOf([0, 50, 100, 0]);
   assert.deepEqual(barred([across, beside], [{ x: 10.5, z: -8 }]), [true, false]);
   assert.deepEqual(barred([across, beside], [{ x: 5, z: -2.5 }]), [false, false]);
 });
