@@ -98,8 +98,6 @@ export const nearFragment = /* glsl */ `
     return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
   }
   ${rooms}
-  /** The sheet at a spot. When it changes evenly from pixel to pixel, the graphics chip finds out by itself how fast. That is several times quicker than telling it in dx and dy. */
-  vec4 sheet(vec2 at, vec2 dx, vec2 dy, bool even) { if (even) return texture(uSheet, at); return textureGrad(uSheet, at, dx, dy); }
   float own(vec3 p, vec3 n) {
     vec3 s = (uOwnView * vec4(p + n * uOwnCell * 1.6, 1.0)).xyz * 0.5 + 0.5;
     // Paving can reach far beyond the light shape that the shadow picture covers. Nothing there is in the landmark's own shadow.
@@ -127,10 +125,8 @@ export const nearFragment = /* glsl */ `
       // A picture can repeat. From far away it stays inside its own spot on the sheet.
       vec4 spot = uSpots[vSpot]; vec2 dx = dFdx(vPicture), dy = dFdy(vPicture); float wide = max(1.0, 8.0 * max(length(dx), length(dy)));
       // Smaller than that, a pattern would shimmer, so it fades to its average.
-      float blur = smoothstep(1.0, 3.0, wide); vec2 here = spot.xy + fract(vPicture) * spot.zw, turn = floor(vPicture);
-      bool even = wide == 1.0 && dot(fwidth(vec3(turn, wide)), vec3(1.0)) == 0.0;
-      vec4 c = vec4(0.0);
-      if (blur < 1.0) c = sheet(here, dx * spot.zw / wide, dy * spot.zw / wide, even);
+      float blur = smoothstep(1.0, 3.0, wide); vec2 here = spot.xy + fract(vPicture) * spot.zw;
+      vec4 c = textureGrad(uSheet, here, dx * spot.zw / wide, dy * spot.zw / wide);
       if (blur > 0.0) c = mix(c, texelFetch(uMeans, ivec2(vSpot, 0), 0), blur);
       // Up close the edge of a cutout is sharp. Far away a mesh lets part of the light through.
       if (vKind < 12) {
@@ -145,7 +141,7 @@ export const nearFragment = /* glsl */ `
         if (close > 0.0) {
           vec3 sx = dFdx(vNear), sy = dFdy(vNear), rx = cross(sy, n), ry = cross(n, sx); float det = dot(sx, rx);
           vec2 gx = dx * spot.zw, gy = dy * spot.zw;
-          float hx = sheet(here + gx, gx, gy, even).a - c.a, hy = sheet(here + gy, gx, gy, even).a - c.a;
+          float hx = textureGrad(uSheet, here + gx, gx, gy).a - c.a, hy = textureGrad(uSheet, here + gy, gx, gy).a - c.a;
           vec3 bent = normalize(abs(det) * n - sign(det) * 0.05 * (hx * rx + hy * ry));
           n = normalize(mix(n, bent, close));
         }
