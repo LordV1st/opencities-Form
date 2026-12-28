@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { gunzipSync, gzipSync } from "node:zlib";
 import * as THREE from "three";
+import { packNear } from "../src/builder/detail.mjs";
 import { checkNear } from "../src/check.mjs";
 import { nearby, readNear } from "../src/engine/near.ts";
 
@@ -38,4 +39,17 @@ test("buildings that open one after the other get new shadows once, and again wh
   await look(5000);
   assert.deepEqual(seen.slice(4), ["close 0", "close 1", "close 2", "shadows"]);
   near.dispose();
+});
+
+test("a window with a room behind it needs no picture and keeps the number of its room, on phones too", async () => {
+  // A wall of 4 by 3 meters, and a pane 1 cm in front of it that shows room 2.
+  const s = { position: [], normal: [], uv: [], color: [], kind: [], picture: [], flat: [], under: [] };
+  const quad = (w, h, z, kind, picture) => { for (const three of [[[0, 0], [w, 0], [w, h]], [[0, 0], [w, h], [0, h]]]) { for (const [x, y] of three) { s.position.push(x, y, z); s.normal.push(0, 0, 1); s.uv.push(x, 3 - y); s.color.push(0x336600); } s.kind.push(kind); s.picture.push(picture); s.flat.push(0x39454c); s.under.push(8); } };
+  quad(4, 3, 0, 1, 0); quad(1.2, 1.5, 0.01, 15, 2);
+  const { full, small } = await packNear(s, { sheet: null, spots: [] });
+  for (const file of [full, small]) {
+    const { place, picture } = readNear(buffer(gunzipSync(file))), kinds = Array.from({ length: place.length / 4 }, (_, i) => place[i * 4 + 3]);
+    assert.deepEqual([...new Set(kinds.map((k) => `${k & 15}/${k >> 4}`))].sort(), ["1/0", "15/2"]);
+    assert.ok(picture.some((v) => v > 0), "the pane says where in the room it is");
+  }
 });

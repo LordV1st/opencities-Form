@@ -61,14 +61,14 @@ export function dotsOf({ dots, from, dense, asked, show }: Host) {
     /** Changes what the dot of a charging station says. */
     say(i: number, says: number) { mark.setW(i, says); mark.needsUpdate = true; },
     /** The dot at a spot on the screen, in pixels from the top left. */
-    under(camera: THREE.PerspectiveCamera, [px, py, width, height]: [number, number, number, number]): { i: number; far: number } | null {
+    under(camera: THREE.PerspectiveCamera, [px, py, width, height]: [number, number, number, number]): { i: number; far: number; at: THREE.Vector3 } | null {
       if (asked.value < 0.5) return null;
-      let least = 6, best: { i: number; far: number } | null = null;
+      let least = 6, best: { i: number; far: number; at: THREE.Vector3 } | null = null;
       dots.forEach(({ at, wide, planned }, i) => {
         const far = at.distanceTo(camera.position);
         if (far < (from[0] + from[1]) / 2 || (planned && show.value < 0.5) || v.copy(at).project(camera).z > 1) return;
         const off = Math.hypot((v.x * 0.5 + 0.5) * width - px, (0.5 - v.y * 0.5) * height - py) - wide / 2;
-        if (off < least) { least = off; best = { i, far }; }
+        if (off < least) { least = off; best = { i, far, at }; }
       });
       return best;
     },

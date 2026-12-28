@@ -88,9 +88,13 @@ export function alongAt(ride: Ride, t: number) {
   return ride.t.length < 2 ? ride.s[0] : ride.s[i - 1] + (ride.s[i] - ride.s[i - 1]) * Math.min(1, Math.max(0, (t - a) / (b - a || 1)));
 }
 
+/** One clock for each time zone. Making a new one each time takes long, and while the city is held still, buses, trains and cars look at it for every picture. */
+const CLOCKS = new Map<string, Intl.DateTimeFormat>();
 /** Seconds after midnight in a time zone. */
 export function secondsIn(timeZone: string, now = new Date()) {
-  const [h, m, s] = new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).format(now).split(":").map(Number);
+  let clock = CLOCKS.get(timeZone);
+  if (!clock) CLOCKS.set(timeZone, clock = new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }));
+  const [h, m, s] = clock.format(now).split(":").map(Number);
   return h * 3600 + m * 60 + s + now.getMilliseconds() / 1000;
 }
 const DAY = 86400;

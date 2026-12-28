@@ -20,6 +20,21 @@
   - **Mapterhorn has the state's laser scan of the ground,** and `mapterhornGround` in `builder/portugal.mjs` reads it for any region.
   - **Download the map from [OpenStreetMap France](https://download.openstreetmap.fr/extracts/)** when Geofabrik can't be reached. A town near the edge of two files needs both, cut to its box and merged with `osmium`, with only the newest version of each object kept.
 
+## Making the map larger
+
+The map began as a square of 6 km around the market square, and the villages of Lette and Sünninghausen lay just past its edge. By then many buildings, bridges, trees and heights had been worked on by hand, and `npm run new` would have lost some of that. So only the rim is new:
+
+1. **Build the wider place in another worktree,** with the same center, `--reach 9000`, and `draws` in its `place.json`. Copy this place's `scene.json` there first: its `low` keeps the map's zero, or every height would move.
+2. **Attach the rim:** `node site/scripts/art/oelde-rim.mjs ../wide/places/de/oelde photos`. It keeps every building, road, tree and height inside the old square as it is, and adds what lies outside. Roads are cut at the edge and go on from the same point.
+3. **Run the commands for the rest,** in this order: `road-facts`, `ground --from`, `water`, `fields`, `turbines`, `buses`, `paving`, `things`, `trails`, `charging`, `traffic`, `woods`, `solar`. All of them make their file again, and inside the old square it comes out the same.
+
+- **Look at the difference afterwards.** Compare each file with the one from before inside the old square. That showed a zero that had moved by 6 m, and nature reserves that the smaller map file had dropped, because OpenStreetMap stores them as boundaries.
+- **Look at the rim from close by, too.** The state's 3D buildings had come in a newer form that gives each ring its own id, and the builder skipped 500 farms until it could read it. And 2,300 roofs were nearly black, because the photos kept from the smaller map were empty past its edge.
+- **Read the 3D mesh for the rim too.** Its tiles come from the same server that refuses data centers, so they were fetched at home: 875 of them, chosen by which houses stand on them. 1,664 of the 2,280 houses got the color of their own walls, and the rest that of a house like them close by. The same reading of 2,620 walls inside the old square gave the same colors as before, which showed that it could be trusted.
+- **Two flights meet at Lette and Sünninghausen.** East of 442 km in the state's grid the mesh is from another day with other light, so each side has its own correction.
+- **The land around comes from a satellite:** `node site/scripts/art/oelde-umland.mjs`. The photo is from the same month as the state's, so the edge of the map hardly shows. Run it again after `npm run new`, which leaves this land out, and after the map's edge or its lowest ground changes.
+- **`oelde-rim.mjs` runs once.** It refuses a map that is already wide.
+
 ## Ground, photos and trees
 
 - **Paint the roads into a photo of a wide map.** Oelde's widest photo has 3.5 m to a pixel, so lanes vanished between the fields, and trees and their shadows hid the streets in town. `roads: true` in `PHOTOS` lets `paintRoads` draw the map's own roads over the photo at three quarters of their strength. Footways and farm tracks aren't in `scene.json`, so for North Rhine-Westphalia they come from the state's land register, as areas with their real width. Check one crossing up close: the photo, the map and the register agreed within a pixel.
@@ -42,7 +57,7 @@
 - **The state counts are open, but only by browser.** The servers of the state didn't answer our cloud computer. The streets lie on opengeodata.nrw.de, and the hours for each kind of vehicle in the tables on opendata.strassen.nrw.de, in a folder for each year.
 - **Reports for development plans are the best source for town streets.** Search the town's plans for "DTV". One of them left the trucks out of the hours, so add the hours up and compare the sum with the number for the day.
 - **A count holds between two junctions, not for a whole street.** The L 793 carries 11,400 vehicles a day in the south of the town, and 6,500 in the north of the map.
-- **The counts reach beyond the map.** Twelve of them lie on streets as far as Lette and Sünninghausen, for a wider map. Until then, `npm run traffic` says that they lie on no street, and leaves them out.
+- **The counts reach beyond the map.** `npm run traffic` names those that lie on no street here, and leaves them out.
 - **Nordring, Am Bahnhof and Weitkampweg were counted too,** but they are narrower than 9 m on the map, so no cars drive there.
 
 ## The finer ground
@@ -111,7 +126,7 @@
 - **Look below the shade of tall walls.** There the photo is dark blue and looks like water between two houses. Paving over it helps here too.
 - **A covered way between two houses may belong to neither.** `npm run check` refuses parts more than 15 m from the outline, so each house draws the half beside it.
 - **Look into every court.** `wall(p, q)` faces to the right of its direction, so the walls of a court run the other way around than those outside. Drawn the wrong way, its windows lay inside the wall and flickered.
-- **Keep 2 cm between layers on the ground.** Soil only 5 mm above the paving sank in on the finer ground of `relief.json`, where the squares are smaller.
+- **Keep more than 3 cm between layers on the ground, and 5 cm under painted lines.** The file for phones rounds heights to 3 cm. Soil 5 mm above the paving sank in, and lines 2 cm above a pitch broke into dashes from far away.
 - **Trees on a roof are often its edge.** The laser scan took a white parapet for three trees. `clearTrees` in `oelde-schulhof-kit.mjs` takes them out, and has to run again after the trees are read again.
 - **A new house can be on the map before OpenStreetMap has it.** Die Langstrümpfe is a model without a `building`, so a click opens no page yet. Its garden is a model of its own: people then walk through the garden but not through the walls, and a click on the lawn isn't a click on the house. When the map has the house, add its id.
 - **`oelde-schulhof-kit.mjs` has parts for other yards:** painted games, sand, climbing towers, nets, slides, swings, seesaws, sails, goals, baskets, tables, bicycle stands, steps and hedges.
@@ -133,6 +148,46 @@
 - **A new model gets its number from its name,** and only the first 26 keep the numbers they had, in `apart` in `place.json`. The number picks the shade of walls, so a new house no longer repaints its neighbors.
 - **How a tree looks depends on its number in `trees.bin`.** Taking three trees out of the list repainted three quarters of the town's trees. So `clear` in `extras/` leaves gaps there, and a script that changes the file should put zeros in place of a tree instead of cutting it out.
 - **Things that scripts did to `trees.bin` belong in `extras/`,** such as young trees that the laser scan is too old for. `npm run new` and `npm run woods` write that file again, and then nobody has to remember the scripts.
+
+## The sports ground in Lette
+
+`site/scripts/art/oelde-sportpark-lette.mjs` draws the clubhouse and the stand of the Letter Sportpark, and `oelde-sportpark-platz.mjs` the pitch, the tennis courts, the hut and the terrace.
+
+- **Run them in this order,** and again after the ground changes: `oelde.mjs sportpark_vereinsheim sportpark_tribuene`, `oelde-sportpark-platz.mjs`, and then `npm run solar`, because the clubhouse carries 232 modules.
+- **Use one grid for the whole site.** Pitch, stand, clubhouse and courts all stand in line, so one grid that follows the pitch turns almost every number into a round one.
+- **Measure a mast by its shadow.** The floodlights are too thin for the 3D mesh. Their shadows in the aerial photo, compared with the shadow of a roof whose height is known, gave 15.3 m, and a photo agreed.
+- **Lay the modules after the roof is right.** `npm run solar` had put them on the old, simple roof. The register knows how many there are, so count them: the strips in `solar-areas.json` now give exactly 232.
+- **Cut flat ground into larger squares.** The map is flat under the pitch in squares of 8 m, so `squares: 4` in `putYard` made its file a third smaller, and on phones the turf kept its picture. Check first that the ground is flat there: under the tennis courts it isn't.
+- **Look at a detailed house from far away too.** Above 5,000 triangles the site joins small pieces, and the fine steps of the white gable became large ones. With fewer, wider strips the clubhouse stays whole, and `trim` lays smooth boards over them up close.
+- **Give a pitch no id of its own.** A model with an id is solid up to its highest point, so people could neither walk on the pitch nor tap the stand behind its floodlights. Only the hut has one, in `eigene-seite/korrekturen.json`.
+
+## The town hall
+
+`node site/scripts/art/oelde-rathaus.mjs` draws it as three models, `neubau`, `altbau` and `hof`. Name one of them to draw only that, and run them side by side to save time.
+
+- **Few models that share their pictures are lighter than many.** Every model that is open keeps its own copy of its pictures in memory. Three models instead of five halved what a phone loads.
+- **Keep 1.6 cm between surfaces that lie on each other,** and 3 cm between a sign and its letters. Corners are rounded to 8 mm, so anything closer flickers.
+- **Draw a letter as one outline with a hole.** Made of several small pieces, a P turned into an F when the model was simplified for phones.
+- **A building on pillars needs `gates`.** With `open`, people walk through every wall and stand in an empty shell. Gates along the ways under it, listed in `WAYS`, leave the walls solid. On an open side they reach 0.9 m past the wall, and at a wall they end 0.35 m before it.
+- **Close every court and passage from all sides.** What only shows from one side is black or missing from the other. Walk through each passage both ways and look back.
+- **Windows close together get nearly the same tint,** and so light up together after dark. The council hall's curtain has a lit tint of its own, so its window glows as a whole.
+- **Read pictures back from `sharp` with only their width, height and channels.** Passing on everything it reports washed the colors out on phones.
+
+## The library and its square
+
+`site/scripts/art/oelde-buecherei.mjs` draws the Stadtbücherei and `oelde-buecherei-platz.mjs` the square around it. Run both again after the ground was made new. `extras/stadtbuecherei-oelde.json` takes two lamps off the map that the laser scan took for trees.
+
+- **Work in the grid of the house.** x runs along the front, y into the house, and z up from the average ground, all in meters. A photo from above turned the same way reads like a plan, and every window has round numbers. `oelde-buecherei-kit.mjs` turns the grid into the map.
+- **Set up the camera of each photo, then put the drawing beside it.** Six corners of the house are enough for the spot, direction and lens. The same camera then says where a lamp, a pot or a sunshade stands, from the spot where it touches the ground.
+- **Cut the holes for windows a millimeter off each other.** When three holes lie on one line, an edge of a triangle runs through the corner of the next hole, and the sky shines through as a dotted line.
+- **Things on a square stand on a slope.** The terrace falls 2 cm on every meter, so a table drawn at the height of the middle hung 8 cm in the air. Ask for the ground at each thing's own spot, and lay a drain cover as steep as the paving.
+- **Let paving go on below a curb.** Then no gap shows between its stones, and none at its corners.
+- **Paving in arcs needs an even number of rows in its picture.** Every second row is moved by half a stone, so with an odd number a seam of half stones runs through the square.
+- **Look at the file for phones by itself.** It can use pictures that the full one doesn't. The roof was white on phones until each file got the pictures of its own drawing.
+- **A lamp behind glass doesn't glow.** Glass is drawn solid, so give the glass cylinder itself the kind `LAMP`.
+- **Look for the trees of the laser scan before placing furniture.** One stands on the terrace, and a table was first drawn around its trunk.
+- **Give a model a file in `buildings/` when the map has no name for the house.** Without one, a tap on the library opened nothing.
+- **Two benches of OpenStreetMap are in the model,** so the same file in `extras/` clears them.
 
 ## St. Johannes, and other Gothic churches
 

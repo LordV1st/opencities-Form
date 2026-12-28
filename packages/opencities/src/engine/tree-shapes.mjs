@@ -2,8 +2,12 @@
 // Each tree there is three numbers: east and north in half meters, and its height in tenths of a meter plus 1000 for each step down this list.
 // So a file without shapes, as every place had at first, holds only the first one, and takes the same room. Three zeros are a gap where no tree stands.
 
+import { treeVariation } from "./scenery-format.mjs";
+
 /** Most of what tells two trees apart comes from their number in the list, and it starts over after so many: 0.137 for each of the three numbers of 1000 trees is a whole number. */
 export const LOOKS = 1000;
+/** How much wider or slimmer than others of its kind the tree at `i` in a list is drawn. Streamed trees go by where they stand, and the numbers are those of `sizeOf` in `tree-shaders.ts`. */
+export const girthOf = (list, i, streamed = false) => 0.85 + 0.4 * ((streamed ? Math.fround(treeVariation(list[i], list[i + 1]) * Math.fround(17.3)) : ((i * 0.137) % 1) * 17.3) % 1);
 
 /** `usual` is what the place's style says: round crowns, or `conifers`. Never move one, because the files count on the order. */
 export const SHAPES = ["usual", "round", "cone", "palm", "column", "slender", "spreading", "oval", "layered", "open", "red", "oak", "beech", "hardwood", "softwood", "poplar", "pine", "larch", "spruce"];

@@ -11,7 +11,7 @@ const live = follow("wetter", () => show()), now = () => (live.state.fresh ? liv
 const page = {
   id: "weather", get title() { return now() ? wordsOf(now()).title : "Wetter"; },
   body() {
-    if (!now()) return [make("p", "Zurzeit gibt es keine aktuellen Wetterdaten.")];
+    if (!now()) return [make("p", "Zurzeit gibt es keine aktuellen Wetterdaten. Die Karte zeigt so lange schönes Wetter.")];
     const { rows: list, stations } = wordsOf(now()), note = make("p", `${stations} Quelle: `, { className: "note" }), about = make("details");
     note.append(make("a", "Deutscher Wetterdienst", { href: "https://www.dwd.de/", target: "_blank", rel: "noopener" }), ", bearbeitet.");
     about.append(make("summary", "Daten und Genauigkeit"), $("about-weather").content.cloneNode(true));
@@ -28,7 +28,7 @@ const show = () => {
   button.disabled = !data;
   button.querySelector("use").setAttribute("href", `#${data ? symbolOf(data) : "i-cloud"}`);
   button.querySelector("span").textContent = data ? wordsOf(data).short : "Keine aktuellen Wetterdaten";
-  if (data) button.setAttribute("aria-label", `Wetter: ${wordsOf(data).rows.map((row) => row.join(" ")).join(", ")}. Einzelheiten zeigen`); else button.removeAttribute("aria-label");
+  if (data) button.setAttribute("aria-label", `Wetter: ${wordsOf(data).short}. Einzelheiten zeigen`); else button.removeAttribute("aria-label");
   sheet.fresh("weather");
 };
 

@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { aside } from "./aside.ts";
 import { type Ground, leanOf } from "./hills.ts";
+import { handOver, picture } from "./pictures.ts";
 import { sceneryStream, type Scenery } from "./scenery.ts";
 import { sharpGround, type SharpGround } from "./sharp-ground.ts";
 import { treeVariation } from "./scenery-format.mjs";
@@ -10,7 +11,7 @@ import type { treeKit } from "./trees.ts";
 export type { Scenery } from "./scenery.ts";
 
 /** Where a place's photos and trees are, and half the width of each photo in meters. Null means the place has no photos. */
-export type Extras = { /** Pines and firs instead of trees with round crowns. */ conifers?: boolean; /** The place's center, when it has a `christmas.json`. */ christmas?: [lat: number, lon: number]; /** Traffic drives on the left. */ left?: boolean; /** Tiny photos to show first, which opencities.dev makes for each place. */ first?: boolean; base: string; photos: [near: number, mid: number, far: number] | null; /** The middle of the near and the mid photo, in meters east and north of the center. */ spots?: { near?: [east: number, north: number]; mid?: [east: number, north: number] }; /** Where people look from on a map too wide for a phone to plant all of, as east and south. Without any, that is the center. */ focus?: [east: number, south: number][]; scenery?: Scenery; /** Much sharper photos of the ground, which load around the spot people look at. */ sharp?: SharpGround; /** Streets are painted over the sharp photos, from paving.json. */ paved?: boolean; /** Lays public traffic counts on the routes that cars follow. */ flows?: (routes: import("./routes.ts").Route[]) => import("./flows.ts").Flows; /** So are the lines between parked cars, from parking.json. */ parked?: boolean; /** The cars of the photo are taken off the lots, because parked-cars.json has shapes for them. */ cleared?: boolean };
+export type Extras = { /** The map draws only a part of its square, such as up to a border, and beyond that only the ground. */ wide?: boolean; /** Pines and firs instead of trees with round crowns. */ conifers?: boolean; /** The place's center, when it has a `christmas.json`. */ christmas?: [lat: number, lon: number]; /** Traffic drives on the left. */ left?: boolean; /** Tiny photos to show first, which opencities.dev makes for each place. */ first?: boolean; base: string; photos: [near: number, mid: number, far: number] | null; /** The middle of the near and the mid photo, in meters east and north of the center. */ spots?: { near?: [east: number, north: number]; mid?: [east: number, north: number] }; /** Where people look from on a map too wide for a phone to plant all of, as east and south. Without any, that is the center. */ focus?: [east: number, south: number][]; scenery?: Scenery; /** Much sharper photos of the ground, which load around the spot people look at. */ sharp?: SharpGround; /** Streets are painted over the sharp photos, from paving.json. */ paved?: boolean; /** Lays public traffic counts on the routes that cars follow. */ flows?: (routes: import("./routes.ts").Route[]) => import("./flows.ts").Flows; /** So are the lines between parked cars, from parking.json. */ parked?: boolean; /** The cars of the photo are taken off the lots, because parked-cars.json has shapes for them. */ cleared?: boolean };
 /** How far around the center shadows also fall on other buildings, in meters. */
 const SHADED = 1750;
 /** The same for the wider map that hilly cities use. */
@@ -154,22 +155,7 @@ export function treeShapes(conifers = false) {
   };
 }
 
-/** Loads a photo, unpacked away from the page's own work where the browser can. */
-export async function picture(url: string): Promise<THREE.Texture> {
-  if (!UNPACKS()) return new THREE.TextureLoader().loadAsync(url);
-  const t = new THREE.Texture<ImageBitmap>(await new THREE.ImageBitmapLoader().setOptions({ imageOrientation: "flipY", premultiplyAlpha: "none", colorSpaceConversion: "none" }).loadAsync(url));
-  t.flipY = false;
-  t.needsUpdate = true;
-  return t;
-}
-
 /** Photos, trees and shadows between buildings. The plain city shows first, and this fades in when it arrives. */
-/** Whether pictures can be unpacked away from the page's own work, right side up. Older versions of Safari and Firefox can't turn them. */
-const UNPACKS = () => {
-  const agent = navigator.userAgent, safari = /^((?!chrome|android).)*safari/i.test(agent) ? Number(/Version\/(\d+)/.exec(agent)?.[1] ?? 0) : Infinity, firefox = Number(/Firefox\/(\d+)/.exec(agent)?.[1] ?? Infinity);
-  return typeof createImageBitmap === "function" && safari >= 17 && firefox >= 98;
-};
-
 export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, christmas, first, scenery, sharp: finer, paved, parked, cleared, town = 1, open = 1e5 }: Extras & { town?: number; open?: number }, scene: THREE.Scene, blocks: () => THREE.BufferGeometry[], light: Uniforms, ground: Ground, hilly: boolean, shadowOf: Parameters<typeof treeKit>[0]["shadowOf"], scale: THREE.IUniform<number>, /** The ground with its finest heights and closed over streams, where a place has those. */ fine?: Ground) {
   const blank = new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1);
   blank.needsUpdate = true;
@@ -178,7 +164,7 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
   const uniforms: Uniforms = { uPhotoNear: { value: blank }, uPhotoMid: { value: blank }, uPhotoFar: { value: blank }, uPhoto: ready, uTown: { value: town }, uOpen: { value: open }, uWidth: { value: new THREE.Vector3(...(photos ?? [1, 2, 3])) }, uNearAt: { value: new THREE.Vector2(...(spots?.near ?? [0, 0])) }, uMidAt: { value: new THREE.Vector2(...(spots?.mid ?? [0, 0])) }, uSunMap: { value: blank }, uSunView: { value: new THREE.Matrix4() }, uShaded: shaded, ...(hilly && { uWideMap: { value: blank }, uWideView: { value: new THREE.Matrix4() } }) };
   const defines: Record<string, number> = { PHOTO: 1, ...(hilly && { HILLS: 1 }), ...(christmas && { FESTIVE: 1 }) };
   const owned: { dispose: () => void }[] = [blank], cells = new Set<Cell>();
-  let loaded = false, grown = false, wooded = false, gone = false, planted: Int16Array | null = null;
+  let loaded = false, grown = false, wooded = false, gone = false, known: Int16Array | null = null;
 
   const maps = new Map<string, THREE.WebGLRenderTarget>();
   let drawer: THREE.WebGLRenderer | null = null;
@@ -211,9 +197,7 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
     t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     if (gone || (tiny && sharp.has(name))) return t.dispose();
     if (!tiny) sharp.add(name);
-    renderer.initTexture(t);
-    // The graphics chip has it now, and the unpacked picture is large.
-    if (typeof ImageBitmap === "function" && t.image instanceof ImageBitmap) t.image.close();
+    handOver(renderer, t);
     if (before !== blank) before.dispose();
     owned.push(t);
     uniforms[own].value = t;
@@ -326,7 +310,11 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
     uniforms,
     defines,
     small,
-    trees: () => streaming ? streaming.trees() : planted,
+    trees: () => streaming ? streaming.trees() : grown ? known : null,
+    /** Where trees stand or are about to, for whoever only wants to know what is in the way. */
+    treesKnown: () => streaming ? streaming.trees() : known,
+    /** Brings the sharp tiles of another folder, and says whether the ground is still a blur. Null without sharp ground. */
+    swap: closer && { other: (folder: string | null) => closer.other(folder), rough: () => closer.rough() },
     /** How much of the sharp ground is there. */
     groundStatus: () => closer?.status() ?? null,
     /** Whether the ground itself shows the streets to someone who walks, as sharp as they need them. Only the ground of hills does. */
@@ -345,6 +333,7 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
       const ready = grove(renderer).catch(() => {});
       if (streaming) { void ready.then(() => { if (!gone) streaming.start(done); }); return; }
       const grow = async (all: Int16Array) => {
+        known = all;
         await ready;
         if (gone) return;
         // Warsaw has 178,000 trees, and planting them all at once froze a slow phone for 0.3 s.
@@ -356,7 +345,7 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
         const forested = kit !== null && !conifers && all.some((n, i) => i % 3 === 2 && shapeIn(n) >= OAK);
         await fill(forested ? "town" : undefined);
         if (gone) return;
-        planted = all; grown = true;
+        grown = true;
         done();
         if (!forested) return;
         // If the pictures don't come, the usual trees stand there.
@@ -379,6 +368,7 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
     },
     /** Gets the photos again after the graphics chip lost them. */
     again(renderer: THREE.WebGLRenderer, done: () => void) {
+      void kit?.again(renderer).then(done, () => {});
       if (streaming) { streaming.restore(); done(); }
       else if (loaded) { closer?.restore(); void Promise.all(photosFrom(renderer, bands)).then(done, () => {}); }
     },

@@ -4,6 +4,8 @@ These parts of the map are under other terms than the rest of the city data. See
 
 - **Oelde:** aerial photos of March 4 and 5, 2026, from the [digital orthophotos](https://www.bezreg-koeln.nrw.de/geobasis-nrw/produkte-und-dienste/luftbild-und-satellitenbildinformationen/aktuelle-luftbild-und-0) of Geobasis NRW, cropped, recolored and simplified, with paths from its [land register (ALKIS)](https://ckan.open.nrw.de/dataset/alkis-nw-grundrissdaten-geo-nrw) painted in and the edges of its streets, heights and roofs of buildings from its [3D building models (LoD2)](https://www.bezreg-koeln.nrw.de/geobasis-nrw/produkte-und-dienste/3d-gebaeudemodelle), simplified and colored after the photos, ground heights from its terrain model (DGM1), read through [Mapterhorn](https://mapterhorn.com/attribution/), and trees found in its [laser scan (3DM)](https://www.opengeodata.nrw.de/produkte/geobasis/hm/3dm_l_las/3dm_l_las/) and checked with its [surface model (nDOM50)](https://www.opengeodata.nrw.de/produkte/geobasis/hm/ndom50_tiff/ndom50_tiff/), all under the [Datenlizenz Deutschland Zero 2.0](https://www.govdata.de/dl-de/zero-2-0). Bus lines, stops and times come from the timetables of DELFI e.V. through [gtfs.de](https://gtfs.de/en/feeds/de_nv/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), cut to the map and evened out between stops, along lines from OpenStreetMap.
 - **Where lawns and other plants grow, for the ground close by:** the infrared photos of the same flight, layer `nw_dop_cir` of the [photo service](https://www.wms.nrw.de/geobasis/wms_nw_dop) of Geobasis NRW, Datenlizenz Deutschland Zero 2.0. The surfaces themselves are typical and come from scans that are free for any use (CC0): asphalt, paving stones and grass from [ambientCG](https://ambientcg.com), and gravel from [Poly Haven](https://polyhaven.com). Which street has which surface comes from OpenStreetMap, and where it doesn't say, from what is usual in Oelde.
+- **The land around the map:** a photo by Sentinel-2 of March 9, 2026, recolored to match the aerial photo. Contains modified Copernicus Sentinel data 2026, free and open under its [terms](https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice). Its heights come from [Terrain Tiles](https://github.com/tilezen/joerd/blob/master/docs/attribution.md), which for Europe were produced using Copernicus data and information funded by the European Union (EU-DEM).
+- **Old maps and photos:** the services [Uraufnahme](https://www.wms.nrw.de/geobasis/wms_nw_uraufnahme?SERVICE=WMS&REQUEST=GetCapabilities) (1836 to 1850), [Neuaufnahme](https://www.wms.nrw.de/geobasis/wms_nw_neuaufnahme?SERVICE=WMS&REQUEST=GetCapabilities) (1891 to 1912) and [historical photos](https://www.wms.nrw.de/geobasis/wms_nw_hist_dop?SERVICE=WMS&REQUEST=GetCapabilities) of Geobasis NRW, read on December 27, 2026. The maps and the photos from 1978 on are under Datenlizenz Deutschland Zero 2.0. The photo of 1962 is under Datenlizenz Deutschland Namensnennung 2.0 and needs the credit "Geobasis NRW, Hansa Luftbild AG (Urheber), Landesarchiv NRW (Eigentümer), Bestand RW 0230". The town center was flown on June 8, 1962, August 15, 1980, June 13, 1986, August 5, 1992, June 9, 2000, May 28, 2005, May 8, 2008, March 8, 2011, July 3, 2014, March 11, 2017, May 21, 2020, March 3, 2022, and June 29, 2024, as the layer `nw_hist_dop_info` says.
 - **Fields and wind turbines:** the fields and their crops come from the [Teilschläge](https://www.opengeodata.nrw.de/produkte/umwelt_klima/bodennutzung/landwirtschaft/) of Landwirtschaftskammer NRW, simplified, and the wind turbines from the [Marktstammdatenregister](https://www.marktstammdatenregister.de/MaStR/Einheit/Einheiten/OeffentlicheEinheitenuebersicht) of Bundesnetzagentur, with five places corrected after OpenStreetMap, both under the [Datenlizenz Deutschland Namensnennung 2.0](https://www.govdata.de/dl-de/by-2-0).
 - **Kinds of trees in the woods:** the [Baumartenklassifikation NRW](https://www.opengeodata.nrw.de/produkte/umwelt_klima/wald_forst/fernerkundung/) of Landesbetrieb Wald und Holz NRW, from satellite pictures of 2022 and 2023, compared with the aerial photo of March 2026, [Datenlizenz Deutschland Namensnennung 2.0](https://www.govdata.de/dl-de/by-2-0).
 - **Colors of walls, and the paving of the town center:** the [3D mesh](https://www.gis.nrw.de/geobasis/3D_mesh/SceneServer) of Geobasis NRW from May and June 2024, corrected for light and shadow, Datenlizenz Deutschland Zero 2.0.
@@ -23,7 +25,7 @@ Estimates are the hours of the town's counts except Am Landhagen, which follow t
 ## Beside the streets
 
 - **Lamps, benches, bins, letter boxes, bollards, signposts, boards, signs and the outlines of parking lots:** [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0, read on December 27, 2026. Signs at roundabouts and zebra crossings follow the rule that every one has them.
-- **Heights of 470 lamps, the lines between parked cars, and the 3,936 cars on parking lots:** measured in the aerial photo of Geobasis NRW, March 2026, Datenlizenz Deutschland Zero 2.0.
+- **Heights of 470 lamps, the lines between parked cars, and the 4,297 cars on parking lots:** measured in the aerial photo of Geobasis NRW, March 2026, Datenlizenz Deutschland Zero 2.0.
 - **The signpost at the exit of the A2, for traffic from the lanes toward Dortmund:** drawn by `site/scripts/art/oelde-wegweiser.mjs`. Its words, boards, mast, guard rail and marker post come from a photo that LordV1st took from the exit in December 2026, which isn't in this repository. Its spot is measured in the aerial photo of Geobasis NRW, March 2026. The back, the depth of the mast and the ends of the guard rail are estimates.
 
 Other estimates are the lamps in the list `usual`, the heights of the other lamps, and how everything looks.
@@ -64,6 +66,41 @@ The city's seven schools and two kindergartens are drawn by the scripts that `si
 - **The new house of Die Langstrümpfe:** its outline is in the aerial photo of March 2026. The front, the roof and the round path follow the draft by tab Architektur, as shown by [Die Glocke](https://www.die-glocke.de/kreis-warendorf/oelde/artikel/investor-ralf-haske-stellt-plaene-fuer-kita-neubau-vor-1758550810). That it opened there in September 2026 says [the city's app](https://www.oelde.app/news/aktuelles-der-stadt-oelde-/kita-die-langstruempfe-eroeffnet-am-neuen-standort-in-oelde).
 
 Estimates are what trees or shade hide from above, the exact shape of climbing frames and nets, benches and bins, and the garden of Die Sprösslinge, for which there is no open photo. The height of Die Langstrümpfe comes from its shadow, and its sides, back and garden are estimates. The `notes` of each file say more.
+
+## The sports ground in Lette
+
+The clubhouse, the stand and the four models named `sportpark-lette-*` are drawn by `site/scripts/art/oelde-sportpark-lette.mjs` and `oelde-sportpark-platz.mjs`. All pages were checked on December 27, 2026:
+
+- **Outlines, paving, painted lines, goals, hedges and masts:** measured in the aerial photo of Geobasis NRW, March 2026, 10 cm to a dot, Datenlizenz Deutschland Zero 2.0. The outlines of the two buildings come from [OpenStreetMap](https://www.openstreetmap.org/copyright), ODbL 1.0.
+- **Heights and roofs:** measured in the [3D mesh](https://www.gis.nrw.de/geobasis/3D_mesh/SceneServer) of Geobasis NRW, flights in May and June 2024, Datenlizenz Deutschland Zero 2.0.
+- **Walls, windows, doors, seats, fences and colors:** the photos on [the club's own page](https://www.vfb-lette.de/), which were only looked at. None of them are in this repository.
+- **What was built when:** the city on [the groundbreaking of June 2022](https://www.oelde.de/de/rathaus/veroeffentlichungen/pressemitteilungen/2019-2023/2022/juni-2022/spatenstich-in-lette/), and Die Glocke on [the opening of September 1, 2024](https://www.die-glocke.de/kreis-warendorf/oelde/artikel/lettes-treffpunkt-um-freunde-und-freude-zu-finden-1725204368).
+- **The solar plant on the clubhouse:** its size, its 232 modules and its start come from the Marktstammdatenregister, like all others.
+
+Estimates are the wall under the porch, the tables, planters and shrubs, the boards for the score, and the tennis lines, which have the sizes of the rules. The boards of the sponsors and the crest are plain, without names.
+
+## The town hall
+
+The three models named `rathaus-*` are drawn by `site/scripts/art/oelde-rathaus.mjs` and the files beside it. All pages were checked on December 27, 2026:
+
+- **Outlines:** [OpenStreetMap](https://www.openstreetmap.org/copyright), ODbL 1.0, with walls set straight after the 3D mesh.
+- **Heights, roofs and the ground:** the laser scan and the [3D mesh](https://www.gis.nrw.de/geobasis/3D_mesh/SceneServer) of Geobasis NRW, Datenlizenz Deutschland Zero 2.0.
+- **Paving, beds and the spots of the fountain, racks and lamps:** the aerial photos of Geobasis NRW, March 2026, Datenlizenz Deutschland Zero 2.0.
+- **Walls, windows, copper, doors, signs and the fountain:** the photos listed under `shapeSources` in `buildings/w323958644.json` and `buildings/w346630533.json`, which were only looked at and measured. Their licenses don't allow copies, so none is in this repository, and every picture on the models is drawn by code.
+- **The letters over the entrance:** outlines of the font [Fira Sans](https://github.com/mozilla/Fira), SIL Open Font License 1.1.
+
+Estimates are the rooms, blinds and plants behind the windows, the posters, the wording of small signs, each stone and shrub, the bicycles, and the sides that trees hide. The `notes` of each model name its own.
+
+## The library
+
+The Stadtbücherei and the square around it are drawn by `site/scripts/art/oelde-buecherei.mjs` and `oelde-buecherei-platz.mjs`. All pages were checked on December 27, 2026:
+
+- **Outline:** [OpenStreetMap](https://www.openstreetmap.org/copyright), ODbL 1.0.
+- **Roof, eaves and heights:** measured in the [3D mesh](https://www.gis.nrw.de/geobasis/3D_mesh/SceneServer) of Geobasis NRW, 2024, Datenlizenz Deutschland Zero 2.0.
+- **Where things stand on the square:** the aerial photos of Geobasis NRW, March 2026, 10 cm to a dot, Datenlizenz Deutschland Zero 2.0.
+- **Windows, moldings, porches, portal, steps, stones and street furniture:** measured in photos on [Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:Stadtb%C3%BCcherei_Oelde) by Ath (CC0), in three photos that LordV1st sent, and in the views of the [Architektur-Bildarchiv](https://www.architektur-bildarchiv.de/), which were only looked at. None of these photos are in this repository, and no person is drawn.
+
+Every surface, sign and picture is drawn by the scripts. The `notes` of each file say what is assumed.
 
 ## St. Johannes
 

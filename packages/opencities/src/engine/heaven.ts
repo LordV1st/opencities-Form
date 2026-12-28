@@ -122,6 +122,9 @@ const PALE: Record<Time, [number, number, number]> = { sunrise: [.35, .335, .36]
 /** The number that makes the clouds cover this much of the sky. It was measured: 0.2 covers 14 of 100 parts, 0.38 about half and 0.65 almost all. */
 export const shareOf = (clouds: Effects["clouds"], night: boolean) => clouds === null ? (night ? .26 : .38) : clouds < .01 ? 0 : Math.min(.78, Math.max(.08, .375 + .095 * Math.log(clouds / Math.max(.004, 1 - clouds))));
 
+/** How long one picture turns into the next while the clouds only drift, in seconds. */
+const DRIFT = 25;
+
 export function heaven(renderer: THREE.WebGLRenderer, sky: ReturnType<typeof skyUniforms>, still: boolean, wake: () => void) {
   const width = matchMedia("(pointer: coarse)").matches ? 1024 : 2048;
   const target = () => new THREE.WebGLRenderTarget(512, 128, {
@@ -196,7 +199,7 @@ export function heaven(renderer: THREE.WebGLRenderer, sky: ReturnType<typeof sky
     fade = .6;
   }
   return {
-    update(t: Time, dt: number, latitude: number, air: Pick<Effects, "clouds" | "glow" | "wind"> = { clouds: null, glow: 0, wind: null }) {
+    update(t: Time, dt: number, latitude: number, air: Pick<Effects, "clouds" | "glow" | "wind"> = { clouds: null, glow: 0, wind: null }, flow = dt) {
       if (!ready) return;
       equator(latitude, sky.uEquator.value);
       if (hour !== t) {
@@ -206,14 +209,16 @@ export function heaven(renderer: THREE.WebGLRenderer, sky: ReturnType<typeof sky
         ({ clouds: cover, glow } = air);
         first(t);
       }
+      const changed = air.clouds !== cover || air.glow !== glow;
       // The clouds have changed. Nobody sees the picture that is on its way, so it can start again.
-      if ((air.clouds !== cover || air.glow !== glow) && !sky.uBlend.value) {
+      if (changed && !sky.uBlend.value) {
         ({ clouds: cover, glow } = air);
         if (still) first(t);
         else { fill(t); rest = piece = 0; fade = 3; }
       }
       sky.uDrawn.value = still ? 1 : Math.min(1, sky.uDrawn.value + dt * 2);
-      if (still) return;
+      // Held still, only the first picture and new weather finish. The next one would just show the clouds farther on.
+      if (still || (!flow && fade === DRIFT && !changed)) return;
       // Up there the wind is faster than at the ground.
       const { wind } = air;
       if (wind) { moved.x -= wind[0] * 1.6 * dt; moved.y -= wind[1] * 1.6 * dt; } else { moved.x += 9 * dt; moved.y += 4 * dt; }
@@ -239,7 +244,7 @@ export function heaven(renderer: THREE.WebGLRenderer, sky: ReturnType<typeof sky
       sky.uDome.value = sky.uNextDome.value = front.texture;
       sky.uBlend.value = piece = 0;
       rest = 40;
-      fade = 25;
+      fade = DRIFT;
     },
     dispose() {
       closed = true;

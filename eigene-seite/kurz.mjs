@@ -32,7 +32,8 @@ const running = new Set(), run = (args, env = {}) => new Promise((done) => {
   const child = spawn(process.execPath, args, { cwd: root, env: { ...process.env, ...env } }), out = [];
   running.add(child);
   for (const s of [child.stdout, child.stderr]) s.on("data", (d) => out.push(d));
-  child.on("close", (code) => { running.delete(child); done({ code, text: Buffer.concat(out).toString("utf8").trim() }); });
+  // One that was stopped, such as for lack of memory, has no code.
+  child.on("close", (code) => { running.delete(child); done({ code: code ?? 1, text: Buffer.concat(out).toString("utf8").trim() }); });
 });
 process.on("exit", () => { for (const child of running) child.kill(); });
 const must = async (args) => { const { code, text } = await run(args); if (code) fail(`node ${args.join(" ")}\n${text}`); return text; };

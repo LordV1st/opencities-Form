@@ -215,7 +215,7 @@ export function includeCompleted(map, ids) {
 export const treeHeight = (e) => Math.min(30, Math.max(3, number(e.tags.height) ?? 6 + 5 * roll(e.id, 2)));
 
 /** `canopy` says whether a spot is under a treetop in the aerial photo. Without one, trees fill the mapped woods evenly. */
-export function buildScene({ center, reach, kind, map, hills = null, bridges = [], models = [], planted = [], dryTrees = false, measured = false, canopy = null, leafy = false, most = mostFor(reach), beyond = null, fame = {}, home, towers = false, more = [], looked = [], treeline = Infinity }) {
+export function buildScene({ center, reach, kind, map, hills = null, bridges = [], models = [], planted = [], dryTrees = false, measured = false, canopy = null, leafy = false, most = mostFor(reach), beyond = null, fame = {}, home, towers = false, more = [], looked = [], treeline = Infinity, share = 1 }) {
   const p = project(center), half = halfOf(reach), h = half * 2, far = reach * 2, known = knownBridges([...bridges, ...roadsOver(models)], p);
   const line = (g) => (g ?? []).filter(Boolean).map(p.to);
   // On a wide map people look from a few spots, given as [lat, lon], and not from the middle.
@@ -526,7 +526,7 @@ export function buildScene({ center, reach, kind, map, hills = null, bridges = [
     all.push(...mappedTrees.filter(([x, y]) => !seen.has(Math.floor(x / 8) * 100003 + Math.floor(y / 8))));
     const house = within(found.map((b) => b.ring)), street = onRoads([[roads, 2], [decks, 3]].flatMap(([list, step]) => list.filter(([w]) => w > 3).map(([w, ...l]) => [w, Array.from({ length: l.length / step }, (_, i) => l.slice(i * step, i * step + 2))])));
     const closed = ([x, y]) => [[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].some(([a, b]) => house([x + a, y + b])) || street([x, y]) || wetAt([x, y]);
-    return standing(all, { room: FOREST, closed, away: (q) => (eyes.length ? fromEyes(q) : Math.hypot(q[0], q[1]) / 2) });
+    return standing(all, { room: Math.round(FOREST * share), closed, away: (q) => (eyes.length ? fromEyes(q) : Math.hypot(q[0], q[1]) / 2) });
   };
   // A list of every treetop leaves no room for typical trees, and treetops that hang over a roof don't grow through it.
   if (measured) { const cells = new Map(), key = (x, y) => Math.floor(x / 100) * 1e5 + Math.floor(y / 100); for (const b of found) for (let x = Math.floor(b.box[0] / 100); x <= Math.floor(b.box[2] / 100); x++) for (let y = Math.floor(b.box[1] / 100); y <= Math.floor(b.box[3] / 100); y++) { const k = x * 1e5 + y; (cells.get(k) ?? cells.set(k, []).get(k)).push(b); } const open = ([x, y]) => !(cells.get(key(x, y)) ?? []).some((b) => x >= b.box[0] && x <= b.box[2] && y >= b.box[1] && y <= b.box[3] && inside([x, y], b.outer ?? b.ring)); mappedTrees.splice(0, mappedTrees.length, ...mappedTrees.filter(open)); }

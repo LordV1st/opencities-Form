@@ -16,6 +16,12 @@ const hex = (c) => `#${c.map((v) => round(max(0, min(255, v))).toString(16).padS
 export const tone = (c, k) => hex(rgb(c).map((v) => v * k));
 export { chances, rgb, smooth };
 
+/**
+ * Which rooms have light at night. The viewer draws lots with the tint of a lit picture, so windows close together share one of 64 tints that all look white.
+ * `spot` is on the state's grid.
+ */
+const lit = (look, [x, y, z]) => { if (look.kind !== 14) return undefined; const n = floor(hash(floor(x / 3.4), floor(y / 3.4), floor((z - 93) / 3.3)) * 64); return hex([n & 3, (n >> 2) & 3, n >> 4].map((v) => 255 - v)); };
+
 // ---- Where things are ----
 
 /** The spot that the grids count from, on the state's grid (UTM 32). */
@@ -64,9 +70,9 @@ export function pen(m, { phone = false, light = false } = {}) {
     const f = {
       long, at,
       /** A flat piece of any outline, given as [u, z] counterclockwise. */
-      sheet(look, ring, d = 0, { holes = [], uv, tint, shift } = {}) { const all = [ring, ...holes].flat(); for (const q of ShapeUtils.triangulateShape(ring.map((p) => new Vector2(...p)), holes.map((h) => h.map((p) => new Vector2(...p))))) { const [i, j, k] = q, [A, B, C] = [all[i], all[j], all[k]], turn = (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0]) > 0 ? [A, B, C] : [A, C, B]; tri(look, turn.map(([u, z]) => at(u, d, z)), { uv: turn.map(([u, z]) => (uv ? uv(u, z) : spotOn(look, u, z, shift))), tint }); } },
+      sheet(look, ring, d = 0, { holes = [], uv, shift, tint = lit(look, at(...ring[0].toSpliced(1, 0, d))) } = {}) { const all = [ring, ...holes].flat(); for (const q of ShapeUtils.triangulateShape(ring.map((p) => new Vector2(...p)), holes.map((h) => h.map((p) => new Vector2(...p))))) { const [i, j, k] = q, [A, B, C] = [all[i], all[j], all[k]], turn = (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0]) > 0 ? [A, B, C] : [A, C, B]; tri(look, turn.map(([u, z]) => at(u, d, z)), { uv: turn.map(([u, z]) => (uv ? uv(u, z) : spotOn(look, u, z, shift))), tint }); } },
       /** An upright rectangle. `part` is the piece of the picture it shows, as [left, top, right, bottom] from 0 to 1. */
-      pane(look, u0, u1, z0, z1, d = 0, { part, tint, shift } = {}) { const c = [[u0, z0], [u1, z0], [u1, z1], [u0, z1]]; quad(look, c.map(([u, z]) => at(u, d, z)), { tint, uv: part ? [[part[0], part[3]], [part[2], part[3]], [part[2], part[1]], [part[0], part[1]]].map((v) => v.map((x) => 0.001 + x * 0.998)) : c.map(([u, z]) => spotOn(look, u, z, shift)) }); },
+      pane(look, u0, u1, z0, z1, d = 0, { part, shift, tint = lit(look, at((u0 + u1) / 2, d, (z0 + z1) / 2)) } = {}) { const c = [[u0, z0], [u1, z0], [u1, z1], [u0, z1]]; quad(look, c.map(([u, z]) => at(u, d, z)), { tint, uv: part ? [[part[0], part[3]], [part[2], part[3]], [part[2], part[1]], [part[0], part[1]]].map((v) => v.map((x) => 0.001 + x * 0.998)) : c.map(([u, z]) => spotOn(look, u, z, shift)) }); },
       /** A wall with openings, each as [u0, u1, z0, z1]. It is cut into pieces, because soft shade is kept only at corners. */
       field(look, u0, u1, z0, z1, { holes = [], d = 0, step = 1.4, tint } = {}) {
         const inside = holes.filter((h) => h[1] > u0 && h[0] < u1 && h[3] > z0 && h[2] < z1), line = (a, b, more, by) => { const l = [...new Set([a, b, ...more.filter((v) => v > a && v < b)])].sort((p, q) => p - q); return plain ? l : l.flatMap((v, i) => { const next = l[i + 1]; if (next === undefined) return [v]; const n = max(1, round((next - v) / by)); return Array.from({ length: n }, (_, k) => v + ((next - v) * k) / n); }); };
@@ -98,11 +104,11 @@ export function pen(m, { phone = false, light = false } = {}) {
         const l = hypot(u1 - u0, z1 - z0), [a, b] = [((z1 - z0) / l) * (wide / 2), ((u1 - u0) / l) * (wide / 2)], c = [[u0 + a, z0 - b], [u1 + a, z1 - b], [u1 - a, z1 + b], [u0 - a, z0 + b]];
         f.solid(look, c, d0, d1, { tint });
       },
-      /** An outline [u, z], counterclockwise, that stands out from `d0` to `d1`. `edge` is the look of its sides. */
+      /** An outline [u, z], counterclockwise, that stands out from `d0` to `d1`. `edge` is the look of its sides. Without `front` it is an opening, and its sides are seen from within. */
       solid(look, ring, d0, d1, { holes = [], edge = look, tint, uv, front = true } = {}) {
         if (front) f.sheet(look, ring, d1, { holes, tint, uv });
         for (const r of [ring, ...holes]) {
-          const area = r.reduce((q, [x, y], i) => { const [v, w] = r[(i + 1) % r.length]; return q + x * w - v * y; }, 0), way = (area > 0) === (r === ring) ? r : [...r].reverse();
+          const area = r.reduce((q, [x, y], i) => { const [v, w] = r[(i + 1) % r.length]; return q + x * w - v * y; }, 0), way = (area > 0) === (r === ring && front) ? r : [...r].reverse();
           way.forEach((p, i) => {
             const q = way[(i + 1) % way.length], l = hypot(q[0] - p[0], q[1] - p[1]);
             quad(edge, [at(p[0], d1, p[1]), at(p[0], d0, p[1]), at(q[0], d0, q[1]), at(q[0], d1, q[1])], { tint, uv: [[0, d1], [0, d0], [l, d0], [l, d1]].map(([a, b]) => spotOn(edge, a, b)) });

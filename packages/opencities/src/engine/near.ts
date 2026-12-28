@@ -103,7 +103,8 @@ export function nearby(spots: Spot[], folder: string, host: Host, wake: () => vo
         // A picture with relief keeps its heights where others say how solid they are, so they must not darken its colors.
         const file = new Blob([image], { type: "image/webp" });
         sheet = new THREE.Texture(await createImageBitmap(file, { premultiplyAlpha: "none" }).catch(() => createImageBitmap(file)));
-        Object.assign(sheet, { flipY: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 8, needsUpdate: true });
+        // Eight samples along a slanted surface cost a phone a third of its picture up close, and there two look the same.
+        Object.assign(sheet, { flipY: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: host.small ? 2 : 8, needsUpdate: true });
       }
       const side = host.small ? 1024 : 2048, drawn = sheet.image as { width: number; height: number };
       // Corners, pictures with their smaller copies, and the landmark's own shadow.
@@ -124,6 +125,7 @@ export function nearby(spots: Spot[], folder: string, host: Host, wake: () => vo
       mesh.scale.setScalar(head.step);
       mesh.renderOrder = 10;
       mesh.updateMatrixWorld();
+      mesh.userData.house = true;
       host.scene.add(mesh);
       shown.set(spot.index, { spot, cost: costOf(spot), own: { mesh, shadow, sun: new THREE.Vector3() }, away() { host.swap(spot.index, false); host.scene.remove(mesh); for (const o of [g, material, sheet, blank, shadow]) o.dispose(); } });
       host.swap(spot.index, true);

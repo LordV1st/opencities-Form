@@ -1,0 +1,20 @@
+{
+  "note": "The old maps and photos of Oelde for `npm run past`. The site never loads this file. `fill` is a flight from about the same time, which covers what its year leaves out.",
+  "years": [
+    { "id": "1840", "map": "uraufnahme" },
+    { "id": "1900", "map": "neuaufnahme" },
+    { "id": "1962" },
+    { "id": "1980", "fill": 1978 },
+    { "id": "1986", "fill": 1984 },
+    { "id": "1992", "fill": 1990 },
+    { "id": "2000" },
+    { "id": "2005" },
+    { "id": "2008" },
+    { "id": "2011" },
+    { "id": "2014" },
+    { "id": "2017" },
+    { "id": "2020" },
+    { "id": "2022" },
+    { "id": "2024" }
+  ]
+}

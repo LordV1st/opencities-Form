@@ -45,7 +45,7 @@ export const BEDS = [
   { ring: [[97.8, 91.2], [97.8, 82.1], [100.8, 80.8], [104.8, 84.6], [104.4, 88], [101.8, 90.6]], many: 100, tall: 0.14 },
   { ring: [[43.8, 89.8], [48.3, 89.7], [57.8, 93.9], [58.7, 99.8], [55, 99.8], [49, 98], [45, 94]], many: 100, tall: 0.1 },
 ];
-/** Young trees that are held by three stakes, and the birches along Weitkampweg and in the south of the park. */
+/** Young trees that are held by three stakes. The trees themselves stand in extras/bewegungspark-oelde.json, so change both. */
 export const YOUNG = [[63, 83.6], [61.7, 87.7], [66.1, 86.4], [71, 78.6], [101.3, 87.4], [47.5, 59], [53.3, 60.3]];
 /** The surfaces with a shape of their own, which are drawn over the ground: the yellow parkour floor, and the pump track with the grass between and around its lanes. Each is an outline and its holes. */
 export const AREAS = [[DATA.areas.yellow], [PUMP.around]];

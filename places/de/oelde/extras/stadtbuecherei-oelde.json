@@ -1,0 +1,12 @@
+{
+  "id": "stadtbuecherei-oelde",
+  "name": "Stadtbücherei Oelde",
+  "by": "LordV1st",
+  "checked": "2026-12-27",
+  "notes": "The laser scan took two lamps for trees, and the tree beside the parking lot is a blue spruce. The model of the square draws both lamps and two benches of OpenStreetMap itself. All of them are in photos and in the state's aerial photo of March 2026.",
+  "trees": [{"at":[51.8237176,8.142789],"tall":8.6,"shape":"cone"}],
+  "clear": {
+    "trees": [[[51.8234888,8.1428463],[51.8234888,8.1428753],[51.8235068,8.1428753],[51.8235068,8.1428463]],[[51.823808,8.1435489],[51.823808,8.1435779],[51.823826,8.1435779],[51.823826,8.1435489]]],
+    "things": [[[51.823727,8.1429352],[51.823727,8.1429585],[51.8237414,8.1429585],[51.8237414,8.1429352]],[[51.8237171,8.1428916],[51.8237171,8.1429149],[51.8237315,8.1429149],[51.8237315,8.1428916]]]
+  }
+}

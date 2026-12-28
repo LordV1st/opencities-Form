@@ -41,7 +41,7 @@ const rooms = /* glsl */ `
       if (share < 100.0) {
         float open = 0.62 * (1.0 - share / 100.0) - 0.04 * sin(q.y * 1.7 + seed);
         if (off > open) { float fold = 0.5 + 0.5 * sin((off * 46.0 + sin(q.y * 1.3 + seed) * 0.8)); glow = 0.35; return vec3(0.5, 0.07, 0.055) * (0.45 + 0.6 * fold); }
-      } else if (off < 0.66 && at.y + ray.y * (0.14 / ray.z) < (share - 100.0) * 0.028) { float slat = fract(q.y / 0.05), fine = 1.0 - smoothstep(0.012, 0.035, px); glow = 0.5; return vec3(0.79, 0.77, 0.7) * mix(0.82, 0.62 + 0.4 * smoothstep(0.0, 0.7, slat), fine); }
+      } else if (off < 0.66 && q.y < (share - 100.0) * 0.028) { float slat = fract(q.y / 0.05), fine = 1.0 - smoothstep(0.012, 0.035, px); glow = 0.5; return vec3(0.79, 0.77, 0.7) * mix(0.82, 0.62 + 0.4 * smoothstep(0.0, 0.7, slat), fine); }
     }
     vec3 wall = (step(0.0, ray) * size - vec3(at, 0.0)) / (abs(ray) + 1e-5) * sign(ray + 1e-6);
     float t = min(wall.x, min(wall.y, wall.z)), fine = 1.0 - smoothstep(0.008, 0.026, px * 1.6);
@@ -50,7 +50,7 @@ const rooms = /* glsl */ `
     float row = 1.5 + 0.5 * hash(vec3(seed, 2.0, 7.0)), low = size.y - 1.62; bool found = false;
     if (kind < 2) for (int i = 0; i < 2; i++) {
       float d = (row + float(i) * 1.75) / ray.z; vec2 p = at + ray.xy * d; float side = p.x - 0.5 - 0.6 * float(i);
-      if (!found && d < t && p.y > low && side > 0.0 && side < 3.4) { found = true; t = d; q = vec3(p, row + float(i) * 1.75); c = p.y < low + 0.03 ? vec3(0.75, 0.7, 0.62) : spines(vec2(p.x, p.y - low + 0.03), seed + float(i), fine); }
+      if (!found && d < t && p.y > low && side > 0.0 && side < 3.4) { found = true; t = d; c = p.y < low + 0.03 ? vec3(0.75, 0.7, 0.62) : spines(vec2(p.x, p.y - low + 0.03), seed + float(i), fine); }
     }
     if (kind == 2) { // A desk with a screen.
       float d = 1.3 / ray.z; vec2 p = at + ray.xy * d; float x = p.x - size.x * 0.5;
@@ -63,7 +63,7 @@ const rooms = /* glsl */ `
     }
     if (!found) {
       if (t == wall.y) {
-        if (ray.y > 0.0) { float board = fract(q.x / 0.18); c = (kind < 2 ? vec3(0.42, 0.4, 0.37) : vec3(0.48, 0.35, 0.23)) * (kind < 2 ? 1.0 : 1.0 - 0.25 * step(board, 0.05) * fine); }
+        if (ray.y > 0.0) { c = kind < 2 ? vec3(0.42, 0.4, 0.37) : vec3(0.48, 0.35, 0.23) * (1.0 - 0.25 * step(fract(q.x / 0.18), 0.05) * fine); }
         else {
           c = vec3(0.86, 0.85, 0.81);
           // Two rows of long lamps on the ceiling.
@@ -138,7 +138,7 @@ export const nearFragment = /* glsl */ `
         if (cover < 0.05) discard;
       }
       paint *= c.rgb; rough = 0.5; lamp = 0.9;
-      if (vKind == 14) { rough = 0.06; shine = 0.3; vec3 room = floor(vNear * vec3(0.45, 0.28, 0.45) + n * 0.01); lamp = step(0.42, hash(room)) * (0.5 + 0.5 * hash(room + 7.0)); }
+      if (vKind == 14) { rough = 0.06; shine = 0.3; vec3 room = floor(vColor2.rgb * 255.0 + 0.5); lamp = step(0.42, hash(room)) * (0.5 + 0.5 * hash(room + 7.0)); }
       else if (vKind >= 12) {
         // The picture's alpha is how far each spot stands out, up to 5 cm. It bends the light, as joints, seams and the round heads of cobbles do.
         float close = (1.0 - blur) * (1.0 - smoothstep(0.02, 0.07, px));

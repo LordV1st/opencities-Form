@@ -140,29 +140,30 @@ export function turbinesOf({ file, ground, scene, uniforms, scale, dense, spot, 
     show(next: boolean) { asked = next; if (!asked && chosen) this.choose(null); if (still) uAsked.value = Number(asked); wake(); },
     get on() { return asked; },
     all: () => every.map((s) => facts(s.turbine)),
-    step(dt: number) {
-      uDense.value = dense(); time += dt;
+    /** `flow` is the time for what turns and blinks, 0 while the city is held still, and `dt` the time for what fades. */
+    step(dt: number, flow = dt) {
+      uDense.value = dense(); time += flow;
       // One second on, half a second off, one second on, one and a half off. Since 2025 most in Germany stay dark until an aircraft comes near, which the map doesn't know.
-      const beat = time % 4; uOn.value = dt === 0 || beat < 1 || (beat >= 1.5 && beat < 2.5) ? 1 : 0.06;
+      const beat = time % 4; uOn.value = flow === 0 || beat < 1 || (beat >= 1.5 && beat < 2.5) ? 1 : 0.06;
       lamps.visible = uniforms.uNight.value > 0.05;
       if (planned) { planned.uShow.value += Math.sign(Number(wanted) - planned.uShow.value) * Math.min(dt * 2.5, Math.abs(Number(wanted) - planned.uShow.value)); planned.whole.visible = planned.uShow.value > 0.01; }
       uAsked.value += Math.sign(Number(asked) - uAsked.value) * Math.min(dt * 3, Math.abs(Number(asked) - uAsked.value)); dots.points.visible = uAsked.value > 0.01;
       const moved = sun.distanceToSquared(uniforms.uSun.value) > 1e-6;
       if (moved) sun.copy(uniforms.uSun.value);
-      if (dt) face(YAW * dt);
+      if (flow) face(YAW * flow);
       const speed = wind && Math.hypot(...wind);
       for (const p of parks) {
         if (moved) p.lay(sun);
-        if (!dt || !p.whole.visible) continue;
-        for (const s of p.list) s.angle = (s.angle + dt * 2 * Math.PI * s.size.turns * (speed === null ? 1 : rotorPace(speed, s.turbine.hub))) % (2 * Math.PI);
+        if (!flow || !p.whole.visible) continue;
+        for (const s of p.list) s.angle = (s.angle + flow * 2 * Math.PI * s.size.turns * (speed === null ? 1 : rotorPace(speed, s.turbine.hub))) % (2 * Math.PI);
         p.swing();
       }
     },
     /** The turbine at a spot on the screen, in pixels from the top left, and how far away it is. */
-    under(px: number, py: number, camera: THREE.PerspectiveCamera, width: number, height: number, slack: number): { id: string; far: number; dot?: true } | null {
+    under(px: number, py: number, camera: THREE.PerspectiveCamera, width: number, height: number, slack: number): { id: string; far: number; /** What its dot stands for, when that is what is there. */ dot?: THREE.Vector3 } | null {
       // A dot lies over everything else, so a tap on it is meant for its turbine.
       const dot = dots.under(camera, [px, py, width, height]);
-      if (dot) return { id: every[dot.i].turbine.id, far: dot.far, dot: true };
+      if (dot) { const { turbine, x, y, z } = every[dot.i]; return { id: turbine.id, far: dot.far, dot: new THREE.Vector3(x, y + turbine.hub, z) }; }
       let best: { id: string; far: number } | null = null, near = 1;
       const per = height / (2 * Math.tan((camera.fov * Math.PI) / 360)), onScreen = (x: number, y: number, z: number) => { v.set(x, y, z).project(camera); return v.z > 1 ? null : [(v.x * 0.5 + 0.5) * width - px, (0.5 - v.y * 0.5) * height - py] as const; };
       for (const { turbine, size, x, y, z } of here()) {

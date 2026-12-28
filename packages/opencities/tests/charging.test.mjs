@@ -97,17 +97,19 @@ test("a post without a known make looks typical, and those that are alike share 
   assert.equal(lookOf({ points }).size, SIZE.slow); assert.equal(post({ model: "duo" }), post({ model: "duo", live: "A" })); assert.notEqual(post({ model: "duo" }), post({}));
 });
 
-const stand = () => {
+const stand = (wake = () => {}) => {
   const uniforms = { uSun: { value: new THREE.Vector3(-0.6, 0.6, 0.5).normalize() }, uNight: { value: 0 } }, spot = ([lat, lon]) => [(lon - center[1]) * 68800, -(lat - center[0]) * 111320];
-  return { spot, city: chargingOf({ file: read().file, ground: () => 7, scene: new THREE.Scene(), uniforms, dense: () => 1, spot, still: true, wake() {} }) };
+  return { spot, city: chargingOf({ file: read().file, ground: () => 7, scene: new THREE.Scene(), uniforms, dense: () => 1, spot, still: true, wake }) };
 };
 
 test("only posts near the eye are drawn, and a click finds one of them", () => {
-  const { city, spot } = stand(), [x, z] = spot([51.8268, 8.1423]);
-  city.step(0, new THREE.Vector3(x, 10, z + 3000)); assert.equal(city.status().drawn, 0);
+  let asked = 0;
+  const { city, spot } = stand(() => { asked++; }), [x, z] = spot([51.8268, 8.1423]);
+  city.step(0, new THREE.Vector3(x, 10, z + 3000)); assert.equal(city.status().drawn, 0); assert.equal(asked, 0);
   const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 5000);
   camera.position.set(x, 8, z - 5); camera.lookAt(x, 7.7, z); camera.updateMatrixWorld();
-  city.step(0, camera.position); assert.equal(city.status().drawn, 2);
+  city.step(0, camera.position); assert.equal(city.status().drawn, 1, "a frame shapes only one new make"); assert.equal(asked, 1, "and asks for the next one");
+  city.step(0, camera.position); assert.equal(city.status().drawn, 2); assert.equal(asked, 1);
   assert.equal(city.under(250, 250, camera, 500, 500, 3).id, "hall"); assert.equal(city.under(20, 250, camera, 500, 500, 3), null);
   assert.equal(city.choose("fast").state, "idle"); city.hear(new Map([["DEABE9", "free"], ["DEABE1", "busy"]]));
   assert.deepEqual(city.all().map((s) => s.state), ["busy", "free"]);

@@ -8,7 +8,7 @@ import { groundFrom } from "../../../packages/opencities/src/builder/bridges.mjs
 import { lightShape, packNear, sheetOf, soup } from "../../../packages/opencities/src/builder/detail.mjs";
 import { surfaceOf } from "../../../packages/opencities/src/builder/glb.mjs";
 import { putModel } from "../../../packages/opencities/src/builder/landmark.mjs";
-import { hillsIn } from "../../../packages/opencities/src/builder/relief.mjs";
+import { groundIn } from "../../../packages/opencities/src/builder/apart.mjs";
 import { checkModel, outlinesOf } from "../../../packages/opencities/src/check.mjs";
 import { groundOf } from "../../../packages/opencities/src/engine/hills.ts";
 import { writing } from "./road-letters.mjs";
@@ -17,7 +17,7 @@ import { shape } from "./tools.mjs";
 const { PI, cos, hypot, max, round, sin } = Math, ID = "wegweiser-a2-abfahrt";
 const folder = new URL("../../../places/de/oelde/", import.meta.url).pathname, read = (f) => JSON.parse(readFileSync(`${folder}${f}`, "utf8"));
 const place = read("place.json"), scene = read("scene.json"), CENTER = place.center, KY = 111320, KX = KY * cos((CENTER[0] * PI) / 180);
-const hills = hillsIn(folder), viewed = groundOf(hills), smooth = groundFrom(hills), ground = ([x, y]) => viewed(x, -y);
+const hills = groundIn(folder).drawn, viewed = groundOf(hills), smooth = groundFrom(hills), ground = ([x, y]) => viewed(x, -y);
 
 /* Where it stands. The road runs 19 degrees east of south here. `u` is meters along it to the right, as drivers at the exit see it, `d` meters from the boards toward them, and `h` the height above the ground. */
 const MIDDLE = [-779.4, -1933.4], ALONG = [sin((19 * PI) / 180), -cos((19 * PI) / 180)], AWAY = [-ALONG[1], ALONG[0]];

@@ -1,11 +1,12 @@
 // The page around the map: search, places, themes, hints, walking and sharing. It keeps nothing on the visitor's device and
 // asks no other site for anything, not even for live data. The privacy page says so, so keep it true.
 import { mountCity } from "opencities/engine";
-import { $, badge, farOf, icon, make, number } from "./bau.js";
-import { bars, buttons, items, rows, sheet, states, wide } from "./blatt.js";
+import { $, badge, beyondOf, farOf, hostOf, icon, inWords, make, mouse, number, refill } from "./bau.js";
+import { bars, buttons, items, rows, sheet, slider, states, wide } from "./blatt.js";
 import { LISTS } from "./listen.js";
+import { entriesOf, placesOf } from "./orte.js";
 import { SIGHTS } from "./ziele.js";
-import { search } from "./suche.js";
+import { plain, search } from "./suche.js";
 import { GROUPS, MENU, THEMES, fitting } from "./themen.js";
 import { weather } from "./wetterknopf.js";
 import { askCompass, canLocate, follow } from "./ortung.js";
@@ -13,11 +14,9 @@ import { hinweise as NOTES } from "../korrekturen.json";
 
 const WAYS = [["walk", "Gehen"], ["coupe", "Auto"], ["broom", "Besen"], ["balloons", "Ballons"], ["carpet", "Teppich"], ["duck", "Ente"], ["bird", "Großer Vogel"]];
 const LIGHTS = [["afternoon", "Tag"], ["sunset", "Abend"], ["night", "Nacht"]];
-/** Villages of Oelde that this map doesn't reach. */
-const OUTSIDE = ["Lette", "Sünninghausen"];
-// `bauen.mjs` puts the map's id, center and reach here.
-const { id: PLACE, center: CENTER, reach: REACH } = KARTE, WIDE = 111320 * Math.cos((CENTER[0] * Math.PI) / 180);
-const calm = matchMedia("(prefers-reduced-motion: reduce)").matches, mouse = matchMedia("(hover: hover) and (pointer: fine)").matches;
+// `bauen.mjs` puts the map's id, its center and what it draws here, in meters west, south, east and north.
+const { id: PLACE, center: CENTER } = KARTE, WIDE = 111320 * Math.cos((CENTER[0] * Math.PI) / 180);
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** Only something that people carry around needs to show where they are. */
 const carried = matchMedia("(pointer: coarse)").matches && canLocate();
 let city = null, me = null, flight = 0, light = 0, bound = null, names = {};
@@ -35,20 +34,23 @@ const loading = () => {
   slow = setTimeout(() => say("Oelde wird geladen … Mit langsamem Internet dauert es etwas länger.", { wait: true }), 9000);
 };
 let toasted = 0;
-const toast = (text, long = 3500) => { clearTimeout(toasted); $("toast").textContent = text; toasted = setTimeout(() => { $("toast").textContent = ""; }, long); };
+/** Longer texts stay longer. */
+const toast = (text) => { clearTimeout(toasted); $("toast").textContent = text; toasted = setTimeout(() => { $("toast").textContent = ""; }, Math.max(3500, text.length * 80)); };
 let hinted = 0;
-const hint = (text, long = 0) => { clearTimeout(hinted); $("hint").textContent = text ?? ""; $("hint").hidden = !text; if (long) hinted = setTimeout(hint, long); };
+const hint = (text, long = 0) => { clearTimeout(hinted); $("hint").textContent = text ?? ""; if (long) hinted = setTimeout(hint, long); };
+/** The map itself, for the keyboard. */
+const canvas = () => $("city").querySelector("canvas"), toMap = () => canvas()?.focus({ preventScroll: true });
 const canDraw = () => { try { const gl = document.createElement("canvas").getContext("webgl2"); gl?.getExtension("WEBGL_lose_context")?.loseContext(); return Boolean(gl); } catch { return false; } };
 
 // What stands there. Every card has the same shape: a name, a notice if something changed, rows of a label and a value, a note and a link.
-/** `theme` puts its sign on the card, `states` says what several things do right now, `bars` compares numbers by their length, `foot` is small print and `more` a row of buttons below, such as for the next one of its kind. A function in place of the words is asked again each time, for what changes while people read. */
+/** `theme` puts its sign on the card, `states` says what several things do right now, `bars` compares numbers by their length, `linked` is what the link says, `items` lists other things to open, `foot` is small print and `more` a row of buttons below, such as for the next one of its kind. A function in place of the words is asked again each time, for what changes while people read. */
 const inform = (words) => {
   const say = typeof words === "function" ? words : () => words, { name, theme } = say();
-  sheet.push({ id: "card", card: true, gone: () => city?.select(null), title: name, theme, tab: theme ? "themen" : "orte", body: () => { const { notice, what = "", states: now = [], rows: list = [], bars: many = [], link, foot, more = [] } = say(); return [
+  sheet.push({ id: "card", card: true, gone: () => city?.select(null), title: name, theme, tab: theme ? "themen" : "orte", body: () => { const { notice, what = "", states: now = [], rows: list = [], bars: many = [], link, linked, items: told = [], foot, more = [] } = say(); return [
     ...(notice || what ? [make("p", "", { className: "what" })].map((p) => { p.append(...(notice ? [make("strong", notice)] : []), what); return p; }) : []),
     ...(now.length ? [states(now)] : []), ...(list.length ? [rows(list)] : []), ...(many.length ? [bars(many)] : []),
-    ...(/^https?:/.test(link ?? "") ? [make("p", "", { className: "link" })].map((p) => { p.append(make("a", "Mehr dazu", { href: link, target: "_blank", rel: "noopener" })); return p; }) : []),
-    ...(foot ? [small(foot)] : []), ...(more.length ? [buttons(more)] : []),
+    ...(/^https?:/.test(link ?? "") ? [make("p", "", { className: "link" })].map((p) => { p.append(make("a", linked ?? `Mehr auf ${hostOf(link)}`, { href: link, target: "_blank", rel: "noopener" })); return p; }) : []),
+    ...(told.length ? [items(told)] : []), ...(foot ? [small(foot)] : []), ...(more.length ? [buttons(more)] : []),
   ]; } });
   hint();
 };
@@ -63,12 +65,12 @@ const picked = (it) => {
   const name = it && (it.edit?.name ?? it.facts?.name ?? it.business?.name ?? (it.edit && "Haus"));
   if (!name) return quiet();
   const sight = SIGHTS.find((s) => s.ids.includes(it.id)), [address, link, made] = names[it.id] ?? [], height = it.edit?.facts?.height;
-  inform({ name, what: sight?.line, link: sight?.link ?? link, rows: [...(address ? [["Adresse", address]] : []), ...(height ? [["Höhe", `${number(height.value, 1)} m`]] : []), ["Form", made ?? it.edit?.made ?? "vereinfacht"]] });
+  inform({ name, what: sight?.text ?? sight?.line, link: sight?.link ?? link, rows: [...(address ? [["Adresse", address]] : []), ...(height ? [["Höhe", `${number(height.value, 1)} m`]] : []), ["Form", made ?? it.edit?.made ?? "vereinfacht"]] });
 };
 
 // The themes. One at most is on, and it stays on while people look around, until they switch it off or choose another.
 const ready = new Set();
-let active = null;
+let active = null, /** Until the active theme lies on the map. */ laying = null;
 const ORTE = { id: "orte", tab: "orte", title: "Orte" }, THEMEN = { id: "themen", tab: "themen", title: "Themen" }, MEHR = { id: "mehr", tab: "mehr", title: "Mehr" };
 /** `still` leaves the view as it is, such as the one of a link. */
 const showTheme = (theme, still = false) => {
@@ -78,7 +80,7 @@ const showTheme = (theme, still = false) => {
     // Some themes fetch their numbers only now.
     const pose = still ? null : theme.over?.(city.gaze().goal);
     if (pose) { glide(pose); mark(-1); }
-    Promise.resolve(theme.on(city)).catch((error) => { console.error(error); if (active === theme) leaveTheme(); toast("Dieses Thema konnte nicht geladen werden. Bitte noch einmal versuchen."); });
+    laying = Promise.resolve(theme.on(city)).then(() => sheet.fresh(theme.id)).catch((error) => { console.error(error); if (active === theme) leaveTheme(); toast("Dieses Thema konnte nicht geladen werden. Bitte noch einmal versuchen."); });
   }
   sheet.open(THEMEN, panelOf(theme));
   showChips();
@@ -96,11 +98,11 @@ const goTo = ({ pose, choose }) => { glide(raised(pose)); mark(-1); choose(); };
 /** Flies to the next one of a theme and opens its card. */
 const nextOf = (theme, wanted) => goTo(theme.next(city, theme.mine && mine?.at ? (at) => apart(mine.at, at) : farFrom, wanted));
 /** Flies to something of a theme that people chose from a list, and opens its card. */
-const visitIn = (theme, id) => { showTheme(theme, true); if (active === theme) goTo(theme.visit(city, id)); };
+const visitIn = async (theme, id) => { showTheme(theme, true); await laying; if (active === theme) goTo(theme.visit(city, id)); };
 /** The page of a theme. It says the same things in the same order for every theme: what it is, choices, what the colors mean, and where the data comes from. */
 const panelOf = (theme) => ({ id: theme.id, tab: "themen", title: theme.name, theme, body: () => {
-  const { text, choices, swatches, legend = [], items: told = [], buttons: more = [], note } = theme.panel(city, { refresh: () => sheet.fresh(theme.id), next: (wanted) => nextOf(theme, wanted), visit: (id) => visitIn(theme, id) }), about = $(`about-${theme.id}`);
-  const list = make("ul", "", { className: "legend" });
+  const { slider: steps, text, choices, swatches, legend = [], items: told = [], buttons: own = [], note } = theme.panel(city, { refresh: () => { sheet.fresh(theme.id); if (theme.now) showChips(); }, next: (wanted) => nextOf(theme, wanted), visit: (id) => visitIn(theme, id) }), about = $(`about-${theme.id}`);
+  const more = [...(theme.next ? [{ name: theme.more, press: () => nextOf(theme) }] : []), ...own], list = make("ul", "", { className: "legend" });
   for (const { color, mark: sign, name, value, press, pressed } of legend) {
     const li = make("li"), row = press ? make("button", "", { onclick: press }) : li, dot = sign ?? make("i");
     dot.style.background = color;
@@ -109,18 +111,20 @@ const panelOf = (theme) => ({ id: theme.id, tab: "themen", title: theme.name, th
     list.append(li);
   }
   const times = make("div", "", { className: "swatches" });
-  for (const { color, name, title, press, pressed } of swatches ?? []) { const b = make(press ? "button" : "span", name, { onclick: press, title }), dot = make("i"); dot.style.background = color; b.prepend(dot); b.setAttribute("aria-label", title); if (press) b.setAttribute("aria-pressed", pressed); times.append(b); }
+  for (const { color, name, title, press, pressed } of swatches ?? []) { const b = make(press ? "button" : "span", name, { onclick: press, title }), dot = make("i"); dot.style.background = color; b.prepend(dot); if (press) b.setAttribute("aria-pressed", pressed); times.append(b); }
   const data = make("details");
   if (about) data.append(make("summary", "Daten und Genauigkeit"), about.content.cloneNode(true));
-  return [...(text ? [make("p", text)] : []), ...(choices ? [buttons(choices)] : []), ...(swatches ? [times] : []), ...(more.length ? [buttons(more)] : []), ...(legend.length ? [list] : []), ...(told.length ? [items(told)] : []), ...(note ? [small(note)] : []), ...(about ? [data] : [])];
+  return [...(steps ? slider(steps) : []), ...(text ? [make("p", text)] : []), ...(choices ? [buttons(choices)] : []), ...(swatches ? [times] : []), ...(more.length ? [buttons(more)] : []), ...(legend.length ? [list] : []), ...(told.length ? [items(told)] : []), ...(note ? [small(note)] : []), ...(about ? [data] : [])];
 } });
 /** Someone tapped something of a theme on the map, or let go of it. */
-const tapped = (theme) => async (found) => {
-  const thing = theme.find && found !== null ? await theme.find(found) : found;
+const tapped = async (theme, found, ...more) => {
+  const thing = theme.find && found !== null ? await theme.find(found, ...more) : found;
   if (!thing) { quiet(); return theme.closed?.(city); }
-  inform(() => { const { note, ...card } = theme.card(thing, city); return { ...card, what: note, theme, more: active === theme && theme.next ? [{ name: theme.more, press: () => nextOf(theme) }] : [] }; });
+  inform(() => { const { note, ...card } = theme.card(thing, city, { visit: (id) => visitIn(theme, id) }); return { ...card, what: note, theme, more: [...(theme.close ? [{ name: theme.close, press: () => goTo(theme.visit(city, thing.id)) }] : []), ...(active === theme && theme.next ? [{ name: theme.more, press: () => nextOf(theme) }] : [])] }; });
 };
-THEMEN.body = () => [make("p", "Das nächste Thema löst das vorige ab.", { className: "note" }), ...GROUPS.flatMap(([group, title]) => {
+/** What the map tells about taps. Several themes may hear the same, and then the one that is on answers. */
+const hears = Object.fromEntries(THEMES.filter((t) => t.taps).map((t) => [t.taps, (...told) => tapped(active?.taps === t.taps ? active : t, ...told)]));
+THEMEN.body = () => [make("p", "Es ist immer nur ein Thema eingeschaltet.", { className: "note" }), ...GROUPS.flatMap(([group, title]) => {
   const own = MENU.filter((t) => t.group === group), grid = make("div", "", { className: "tiles" });
   for (const theme of own) {
     const b = make("button", "", { onclick: () => (theme.soon ? toast(`„${theme.name}“ ist noch in Arbeit.`) : showTheme(theme)) }), words = make("span", theme.name), on = active === theme;
@@ -147,16 +151,18 @@ const showChips = () => {
   const chips = [];
   if (active) {
     const both = make("span", "", { className: "on" }), name = make("button", "", { onclick: () => (sheet.page?.id === active.id ? sheet.close() : sheet.open(THEMEN, panelOf(active))) }), off = make("button", "", { onclick: leaveTheme });
-    name.append(icon(active.icon), active.short);
+    name.append(icon(active.icon), active.now?.() ?? active.short);
     off.append(icon("i-close"));
     off.setAttribute("aria-label", `${active.name} ausschalten`);
     both.append(name, off);
     chips.push(both);
   }
   for (const theme of fits) if (theme !== active) { const b = make("button", "", { onclick: () => showTheme(theme) }); b.append(icon(theme.icon), theme.short); chips.push(b); }
-  $("chips").replaceChildren(...chips.slice(0, 3));
   // Only as many as fit in one row.
-  while ($("chips").childElementCount > 1 && $("chips").scrollWidth > $("over").clientWidth) $("chips").lastElementChild.remove();
+  refill($("chips"), () => {
+    $("chips").replaceChildren(...chips.slice(0, 3));
+    while ($("chips").childElementCount > 1 && $("chips").scrollWidth > $("over").clientWidth) $("chips").lastElementChild.remove();
+  }, canvas());
 };
 /** Looks what fits once the map has come to rest, not while it moves. */
 const judge = async () => {
@@ -193,8 +199,10 @@ const raised = (pose) => {
   const back = down * Math.sin(rise) + Math.min(distance * 0.6, (low - lift + down * Math.cos(rise)) / Math.tan(rise));
   return { ...pose, at: [lat - (Math.cos(way) * back) / 111320, lon - (Math.sin(way) * back) / WIDE], lift: low };
 };
-const glide = (pose, done) => {
+const glide = (asked, done) => {
   letGo();
+  // Whoever shares a view had the camera there by hand. A view of the page itself stays higher over the houses.
+  const pose = asked.free ? asked : city.settled(asked);
   const { at: [lat, lon], facing, distance, rise, lift } = pose, turn = ++flight, { cam, lift: high } = city.gaze();
   bound = { turn, pose };
   const from = { lat: cam.at[0], lon: cam.at[1], facing: (-cam.angle * 180) / Math.PI, d: Math.log(cam.distance), rise: cam.rise };
@@ -215,9 +223,9 @@ let sight = -1;
 const mark = (i) => { if (sight === i) return; sight = i; sheet.fresh("orte"); };
 /** Marks a sight in the list and says what it is. From its card people go on to the ones beside it. */
 const introduce = (i) => {
-  const { name, line, link } = SIGHTS[i], n = SIGHTS.length;
+  const { name, line, text = line, link } = SIGHTS[i], n = SIGHTS.length;
   mark(i);
-  inform({ name, what: line, link, more: [{ name: `‹ ${SIGHTS[(i + n - 1) % n].name}`, press: () => visit((i + n - 1) % n) }, { name: `${SIGHTS[(i + 1) % n].name} ›`, press: () => visit((i + 1) % n) }] });
+  inform({ name, what: text, link, more: [{ name: `‹ ${SIGHTS[(i + n - 1) % n].name}`, press: () => visit((i + n - 1) % n) }, { name: `${SIGHTS[(i + 1) % n].name} ›`, press: () => visit((i + 1) % n) }] });
 };
 const visit = (i) => { if (!city) return; clear(); glide(raised(poseOf(SIGHTS[i].camera))); introduce(i); };
 ORTE.body = () => {
@@ -227,28 +235,38 @@ ORTE.body = () => {
     const box = make("div", "", { className: "list two" });
     SIGHTS.forEach((s, i) => { if (s.group !== group) return; const b = make("button", s.name, { onclick: () => visit(i) }); b.append(make("small", s.line)); b.setAttribute("aria-pressed", i === sight); box.append(b); });
     return [make("h3", group), box];
-  }), make("h3", "Nach Art"), kinds];
+  }), make("h3", "Alle Orte nach Art"), kinds];
 };
 /** Everything of one kind, the nearest first. */
 const showList = async (list) => {
   let all;
   try { all = await wanted(); } catch { return toast("Die Liste konnte nicht geladen werden. Bitte noch einmal versuchen."); }
   const near = all.filter((p) => list.kinds.includes(p.kind)).map((p) => [city ? farFrom([p.lat, p.lon]) : 0, p]).sort((a, b) => a[0] - b[0]);
-  const box = () => { const l = make("div", "", { className: "list" }); for (const [far, p] of near.slice(0, 60)) { const b = make("button", p.name, { onclick: () => city && choose(p) }); b.append(make("small", [p.kind, city && farOf(far)].filter(Boolean).join(" · "))); l.append(b); } return l; };
+  const box = () => { const l = make("div", "", { className: "list" }); for (const [far, p] of near.slice(0, 60)) { const b = make("button", p.name, { onclick: () => city && choose(p) }); b.append(make("small", [p.label ?? p.kind, city && farOf(far)].filter(Boolean).join(" · "))); l.append(b); } return l; };
   sheet.push({ id: `liste-${list.id}`, tab: "orte", title: list.name, body: () => [make("p", near.length > 60 ? "Die 60 nächsten, von der Mitte der Karte aus." : "Das Nächste zuerst, von der Mitte der Karte aus.", { className: "note" }), box()] }, true);
 };
+/** The address for hints, if the build knows one. It stands near the top of the help. */
+const address = $("help").querySelector("[href^='mailto:']"), report = () => { $("help").showModal(); address.focus(); };
+/** Whether someone holds everything still that moves by itself. A device that asks for less motion does so anyway. */
+let frozen = false;
 MEHR.body = () => {
   const box = make("div", "", { className: "list" });
   const add = (name, line, press) => { const b = make("button", name, { onclick: press }); b.append(make("small", line)); box.append(b); return b; };
   add("Hilfe", "Bedienung, Standort und Genauigkeit", () => $("help").showModal()).id = "ask";
+  if (address) add("Fehler melden", "Wenn auf der Karte etwas nicht stimmt", report);
   add("Ansicht teilen", "Ein Link zu genau diesem Blick", share).id = "share";
+  if (!calm) {
+    const hold = add("Bewegung anhalten", "Autos und Wolken stehen still, Busse und Züge rücken nur jede halbe Minute weiter", () => { frozen = !frozen; city?.pause(frozen); sheet.fresh("mehr"); });
+    hold.id = "hold"; hold.setAttribute("aria-pressed", frozen);
+  }
   for (const [name, line, href] of [["Quellen", "Woher die Daten kommen", "./quellen"], ["Impressum", "Wer die Seite betreibt", "./impressum"], ["Datenschutz", "Ohne Cookies, ohne Anmeldung", "./datenschutz"]]) { const a = make("a", name, { href }); a.append(make("small", line)); box.append(a); }
   const made = make("p", "Ein privates Projekt, kein Angebot der Stadt Oelde. Die Karte ist gebaut mit ", { className: "note" });
   made.append(make("a", "OpenCities", { href: "https://opencities.dev", target: "_blank", rel: "noopener" }), ".");
-  return [box, made];
+  return [box, made, small(document.body.dataset.version)];
 };
 const TABS = [["t-orte", ORTE], ["t-themen", THEMEN], ["t-mehr", MEHR]];
-sheet.start(ORTE, (root) => { for (const [id, page] of TABS) { const open = root?.tab === page.tab; $(id).setAttribute("aria-expanded", open); } document.body.classList.toggle("reads", Boolean(root) && !wide.matches); });
+sheet.start(ORTE, (root) => { for (const [id, page] of TABS) { const open = root?.tab === page.tab; $(id).setAttribute("aria-expanded", open); } document.body.classList.toggle("reads", Boolean(root) && !wide.matches); }, () => [$("chips").querySelector(".on button"), canvas()]);
+$("skip").onclick = () => $("t-orte").focus();
 for (const [id, page] of TABS) $(id).onclick = () => { hint(); if (sheet.page === page && !wide.matches) sheet.close(); else sheet.open(page); };
 
 const taken = () => { flight++; hint(); };
@@ -261,21 +279,21 @@ const showMine = () => { const state = !mine ? "off" : !mine.at ? "seeks" : mine
 /** Tells the map what the phone knows by now. */
 const tell = () => city.here(mine && { at: mine.at, accuracy: mine.accuracy, facing: mine.facing ?? mine.course }, mine?.follows);
 const letGo = () => { if (mine) mine.arrive = null; if (!mine?.follows) return; mine.follows = false; tell(); showMine(); };
-const stopHere = (why) => { if (!mine) return; mine.stop?.(); clearTimeout(mine.wait); mine = null; tell(); hint(); showMine(); if (why) toast(why, 7000); };
+const stopHere = (why) => { if (!mine) return; mine.stop?.(); clearTimeout(mine.wait); mine = null; tell(); hint(); showMine(); if (why) toast(why); };
 /** Close enough to see the houses around, or as far away as the reading may be off, in meters. */
 const around = (accuracy) => Math.min(2500, Math.max(260, accuracy * 4));
 const goHere = () => {
-  const self = mine, { cam } = city.gaze(), again = self.shown, facing = self.facing ?? self.course ?? (-cam.angle * 180) / Math.PI, distance = again ? Math.min(900, cam.distance) : around(self.accuracy);
+  const self = mine, { cam } = city.gaze(), again = self.shown, facing = self.facing ?? self.course ?? (-cam.angle * 180) / Math.PI, distance = again ? Math.min(900, Math.max(60, cam.distance)) : around(self.accuracy);
   clear(); mark(-1);
   const arrive = () => {
     if (mine !== self) return;
     Object.assign(self, { follows: true, shown: true, arrive: null, chosen: again ? null : distance });
     bound = null;
     tell(); showMine();
-    if (self.facing !== null) return hint("Die Karte dreht sich mit. Verschieben löst sie.", 7000);
+    const explain = () => { if (self.follows) hint(self.facing !== null ? "Die Karte dreht sich mit. Zum freien Umsehen einfach verschieben." : self.compass ? "Dieses Gerät meldet keine Himmelsrichtung. Die Karte dreht sich nur beim Gehen." : "Ohne Zugriff auf Bewegung und Ausrichtung dreht sich die Karte nur beim Gehen.", 7000); };
     // The compass may need a moment longer than the first spot.
     clearTimeout(self.wait);
-    self.wait = setTimeout(() => { if (self.follows) hint(self.facing !== null ? "Die Karte dreht sich mit. Verschieben löst sie." : self.compass ? "Dieses Gerät meldet keine Himmelsrichtung. Die Karte dreht sich nur beim Gehen." : "Ohne Zugriff auf Bewegung und Ausrichtung dreht sich die Karte nur beim Gehen.", 7000); }, 2500);
+    if (self.facing !== null) explain(); else self.wait = setTimeout(explain, 2500);
   };
   glide({ at: self.at, facing, distance, rise: again ? cam.rise : 0.9, lift: 4 }, arrive);
   self.arrive = arrive;
@@ -283,7 +301,7 @@ const goHere = () => {
 /** A button that zooms or tilts works on the way to the spot too: the view is there at once, instead of stopping halfway. */
 const hurry = () => { if (mine?.arrive && bound?.turn === flight) { city.setCamera(bound.pose); mine.arrive(); } flight++; };
 /** How far outside the map a spot is, in meters, or below 0 on the map. */
-const beyond = ([lat, lon]) => Math.max(Math.abs(lat - CENTER[0]) * 111320, Math.abs(lon - CENTER[1]) * WIDE) - REACH;
+const beyond = beyondOf(KARTE);
 $("here").onclick = async () => {
   if (!city) return;
   if (mine?.at && !mine.follows) return goHere();
@@ -296,20 +314,20 @@ $("here").onclick = async () => {
   self.stop = follow({
     onSpot: ({ at, accuracy, course }) => {
       const past = beyond(at), first = !self.at;
-      if (past > accuracy) return stopHere("Dieser Standort liegt außerhalb der Karte. Sie reicht etwa sechs Kilometer um die Innenstadt.");
+      if (past > accuracy) return stopHere("Dieser Standort liegt außerhalb der Karte. Sie zeigt Oelde mit allen Ortsteilen.");
       // A rough first reading may lie outside although the person doesn't. The next one is better.
       if (past > 0) { if (first) hint("Der Standort ist noch zu ungenau …"); return; }
       Object.assign(self, { at, accuracy, course: course ?? self.course });
       tell(); showMine();
       if (first) {
         goHere();
-        setTimeout(() => { if (mine === self && self.accuracy > 400) toast(`Der Standort ist nur auf etwa ${number(self.accuracy / 1000, 1)} km genau. Mehr erlaubt „Genauer Standort“ in den Einstellungen des Geräts.`, 7000); }, 10_000);
+        setTimeout(() => { if (mine === self && self.accuracy > 400) toast(`Der Standort ist nur auf etwa ${number(self.accuracy / 1000, 1)} km genau. Genauer wird er mit „Genauer Standort“ in den Einstellungen des Geräts.`); }, 10_000);
       }
       // The first reading is often rough. Once a better one comes, the view comes closer, unless someone has zoomed.
       else if (self.follows && self.chosen && around(accuracy) < self.chosen / 1.5 && Math.abs(city.gaze().goal.distance / self.chosen - 1) < 0.02) { city.zoom(around(accuracy) / self.chosen); self.chosen = around(accuracy); }
     },
     onFacing: (facing) => { self.facing = facing; if (self.at) tell(); },
-    onError: (what) => stopHere(what === "denied" ? "Der Browser darf den Standort nicht nutzen. Die Hilfe sagt, wo sich das ändern lässt." : "Der Standort lässt sich gerade nicht bestimmen. Bitte noch einmal versuchen."),
+    onError: (what) => stopHere(what === "denied" ? "Der Browser darf den Standort nicht nutzen. Wie sich das ändern lässt, steht unter „Mehr“ in der Hilfe." : "Der Standort lässt sich gerade nicht bestimmen. Bitte noch einmal versuchen."),
   });
 };
 $("here").hidden = $("where").hidden = !carried;
@@ -324,6 +342,13 @@ $("city").addEventListener("pointerup", (e) => { if (touch.most === 1 && !wide.m
 $("city").addEventListener("pointerdown", taken);
 $("city").addEventListener("wheel", taken, { passive: true });
 $("city").addEventListener("keydown", (e) => { if (/^Arrow|^[+=-]$/.test(e.key)) taken(); if (/^Arrow/.test(e.key)) letGo(); });
+$("city").addEventListener("keydown", (e) => {
+  if (!city || e.target.tagName !== "CANVAS") return;
+  if (e.key === "Escape" && sheet.page?.card) sheet.close();
+  if (e.key !== "Enter" || e.repeat) return;
+  // What the view aims at stands in the ring that karte.css draws.
+  if (city.tap()) city.buses()?.enter(); else toast("Hier gibt es nichts zu öffnen.");
+});
 
 $("in").onclick = () => { hurry(); city?.zoom(0.7); };
 $("out").onclick = () => { hurry(); city?.zoom(1.4); };
@@ -335,33 +360,43 @@ $("light").onclick = () => { if (!city) return; light = (light + 1) % LIGHTS.len
 shine();
 
 // Search. It knows the themes, the sights and the kinds of places too, and not only names.
-const ENTRIES = [...THEMES.map((theme) => ({ name: theme.name, kind: "Thema", words: theme.words, theme })), ...SIGHTS.map((s, i) => ({ name: s.name, kind: "Ziel", i })), ...LISTS.map((list) => ({ name: list.name, kind: "Liste", words: list.kinds, list })), ...($("weather") ? [{ name: "Wetter", kind: "Jetzt", words: ["Wetterbericht", "Temperatur", "Regen", "Schnee"], open: weather.open }] : [])];
+const ENTRIES = [...entriesOf(THEMES), ...($("weather") ? [{ name: "Wetter", kind: "Jetzt", words: ["Wetterbericht", "Temperatur", "Regen", "Schnee"], open: weather.open }] : []), ...(address ? [{ name: "Fehler melden", kind: "Mehr", words: ["Kontakt", "E-Mail", "Hinweis"], open: report }] : [])];
+const SEEN = new Set(SIGHTS.map((s) => plain(s.name)));
 let list = null, hits = [], at = -1, /** What the search finds inside a theme, such as a route, by the theme's id. */ inside = {}, /** What the open list answers. */ answered = null;
-const wanted = () => (list ??= import("../orte.json").then(({ default: { orte } }) => orte.map(([name, kind, lat, lon, far]) => ({ name, kind, lat, lon, far })), (error) => { list = null; throw error; }));
+/** Asks the themes for what the search finds inside them. Some fetch it only now. The search doesn't wait for them, and looks again when they are here. */
+const delve = () => { for (const theme of THEMES) if (theme.entries && ready.has(theme.id) && !inside[theme.id]) { inside[theme.id] = []; Promise.resolve(theme.entries(city)).then((all) => { inside[theme.id] = all.map((e) => Object.assign(e, { theme })); if (answered !== null) again(); }, (error) => { console.warn(error); delete inside[theme.id]; }); } };
+const wanted = () => (list ??= import("../orte.json").then(({ default: { orte } }) => placesOf(orte), (error) => { list = null; throw error; }));
 const point = (i) => {
   at = i;
   [...$("hits").children].forEach((li, k) => { if (li.id) li.setAttribute("aria-selected", k === i); if (k === i) li.scrollIntoView({ block: "nearest" }); });
   if (i < 0) $("q").removeAttribute("aria-activedescendant"); else $("q").setAttribute("aria-activedescendant", `hit-${i}`);
 };
-const shut = () => { answered = null; $("hits").hidden = true; $("q").setAttribute("aria-expanded", "false"); point(-1); };
+const unfold = (open) => { $("hits").hidden = !open; $("q").setAttribute("aria-expanded", open); $("over").classList.toggle("seeks", open); };
+let counted = 0, /** How often people asked, so that late answers don't open the list again. */ asked = 0;
+const shut = () => { asked++; clearTimeout(counted); $("found").textContent = ""; answered = null; unfold(false); point(-1); };
 const look = async () => {
   const text = $("q").value;
   if (!text.trim()) { hits = []; city?.point(null); return shut(); }
   let all;
+  const turn = ++asked;
+  delve();
   try { all = await wanted(); } catch { return toast("Die Suche konnte nicht geladen werden. Bitte noch einmal versuchen."); }
-  if (text !== $("q").value) return;
+  if (turn !== asked || text !== $("q").value) return;
   // A sight stands for the entry of the same name.
-  hits = search([...ENTRIES, ...THEMES.flatMap((theme) => (theme.entries && ready.has(theme.id) ? (inside[theme.id] ??= theme.entries(city)).map((e) => Object.assign(e, { theme })) : [])), ...all.filter((p) => !SIGHTS.some((s) => s.name === p.name))], text, 8, (p) => (p.lat === undefined ? 0 : farFrom([p.lat, p.lon])));
-  const out = OUTSIDE.find((name) => search([{ name, kind: "Ort" }], text).length && text.trim().length > 2);
-  const rows = hits.map((h, i) => { const li = make("li", "", { id: `hit-${i}`, onclick: () => choose(h) }); li.setAttribute("role", "option"); if (h.theme) li.append(badge(h.theme)); li.append(make("b", h.name), make("span", h.kind)); return li; });
-  if (out) rows.push(make("li", `${out} liegt knapp außerhalb dieser Karte.`, { className: "none" }));
-  if (!rows.length) rows.push(make("li", "Nichts gefunden. Vielleicht hilft ein Teil des Namens.", { className: "none" }));
+  hits = search([...ENTRIES, ...THEMES.flatMap((theme) => inside[theme.id] ?? []), ...all.filter((p) => !SEEN.has((p.plain ??= plain(p.name))))], text, 8, (p) => (p.lat === undefined ? 0 : farFrom([p.lat, p.lon])));
+  const rows = hits.map((h, i) => { const li = make("li", "", { id: `hit-${i}`, onclick: () => choose(h) }); li.setAttribute("role", "option"); if (h.theme) li.append(badge(h.theme)); li.append(make("b", h.name), make("span", h.label ?? h.kind)); return li; });
+  const told = rows.length ? "" : "Nichts gefunden. Vielleicht hilft ein anderes Wort oder nur ein Teil des Namens.";
+  if (told) { const li = make("li", told, { className: "none" }); li.setAttribute("role", "option"); li.setAttribute("aria-disabled", true); rows.push(li); }
   $("hits").replaceChildren(...rows);
-  $("hits").hidden = false;
-  $("q").setAttribute("aria-expanded", "true");
+  unfold(true);
   point(hits.length ? 0 : -1);
   answered = text;
+  // Screen readers hear how much there is once people stop typing.
+  clearTimeout(counted);
+  counted = setTimeout(() => { $("found").textContent = told || `${hits.length} Treffer`; }, 800);
 };
+/** Looks once more, and keeps the line that people went to with the arrow keys. */
+const again = async () => { const kept = at > 0 ? hits[at] : null; await look(); const i = kept ? hits.indexOf(kept) : -1; if (i > 0 && answered !== null) point(i); };
 const choose = (h) => {
   if (h.open) { shut(); $("q").value = ""; $("q").blur(); return h.open(); }
   if (h.theme || h.list || h.i !== undefined) { shut(); if (h.inside) clear(); $("q").value = ""; $("q").blur(); return h.inside ? visitIn(h.theme, h.inside) : h.theme ? showTheme(h.theme) : h.list ? showList(h.list) : visit(h.i); }
@@ -370,19 +405,21 @@ const choose = (h) => {
   const halt = h.kind === "Haltestelle", note = NOTES.find((n) => n.name === h.name && n.kind === h.kind);
   city.point(halt ? null : [h.lat, h.lon], h.name);
   const pose = { at: [h.lat, h.lon], facing: 0, distance: h.far, rise: 0.75, lift: 5 };
-  glide(halt || /^Straße/.test(h.kind) ? pose : raised(pose), () => { if (!halt) return; const all = city.buses(), found = all?.stops.find((s) => s.name === h.name); if (found) all.open({ stop: found.stop }); });
+  glide(halt || /^Straße/.test(h.kind) ? pose : raised(pose), () => { if (!halt) return; const all = city.buses(), found = all?.stops.find((s) => s.name === h.name); if (!found) return; all.open({ stop: found.stop }); if ([document.body, canvas()].includes(document.activeElement)) all.enter(); });
   // The card of a stop hangs over the map, and a street has nothing to tell, so the map stays free.
-  if (note) warn(note); else if (halt || /^Straße/.test(h.kind)) { if (!wide.matches) sheet.close(); } else inform({ name: h.name, what: h.kind });
+  if (note) warn(note); else if (halt || /^Straße/.test(h.kind)) { if (!wide.matches) sheet.close(); toMap(); } else inform({ name: h.name, notice: h.until && `Nur noch bis ${inWords(h.until)}`, what: [h.label ?? h.kind, h.info].filter(Boolean).join(". ") });
 };
-$("q").addEventListener("focus", () => { hint(); wanted().catch(() => {}); if ($("q").value) { $("q").select(); look(); } });
+$("q").addEventListener("focus", () => { hint(); delve(); wanted().catch(() => {}); if ($("q").value) { $("q").select(); look(); } });
 $("q").addEventListener("input", look);
 $("q").addEventListener("keydown", (e) => {
-  if (e.key === "ArrowDown" || e.key === "ArrowUp") { if (!hits.length) return; e.preventDefault(); point((at + (e.key === "ArrowDown" ? 1 : hits.length - 1) + hits.length) % hits.length); }
-  else if (e.key === "Escape") { shut(); $("q").blur(); }
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") { if (!hits.length) return; e.preventDefault(); if (answered === null) look(); else point((at + (e.key === "ArrowDown" ? 1 : hits.length - 1) + hits.length) % hits.length); }
+  else if (e.key === "Escape" || e.key === "Tab") shut();
 });
 $("find").onsubmit = async (e) => { e.preventDefault(); if (answered !== $("q").value) await look(); if (hits.length) choose(hits[Math.max(0, at)]); };
 document.addEventListener("pointerdown", (e) => { if (!$("find").contains(e.target)) shut(); });
 
+/** How close people come to a bench, a sign or a charging station, in meters. */
+const NEAR = 2;
 // Links to a place or to a view, such as #burg-stromberg #blick=51.82550,8.14350,62,270,0.20,40
 // and #thema=wind. A view and a theme go together with "&".
 const linked = () => {
@@ -394,8 +431,8 @@ const linked = () => {
   const v = hash.match(/(?:^|&)blick=([^&]+)/)?.[1].split(",").map(Number);
   if (v?.length !== 6 || !v.every(Number.isFinite)) return theme ? { i: -1, theme } : null;
   const [lat, lon, facing, distance, rise, lift] = v;
-  if (Math.abs(lat - CENTER[0]) * 111320 > REACH + 500 || Math.abs(lon - CENTER[1]) * WIDE > REACH + 500) return theme ? { i: -1, theme } : null;
-  return { i: -1, theme, pose: { at: [lat, lon], facing, distance: Math.min(9000, Math.max(40, distance)), rise: Math.min(1.45, Math.max(0.07, rise)), lift: Math.min(80, Math.max(0, lift)) } };
+  if (beyond([lat, lon]) > 500) return theme ? { i: -1, theme } : null;
+  return { i: -1, theme, pose: { at: [lat, lon], facing, distance: Math.min(30_000, Math.max(NEAR, distance)), rise: Math.min(1.45, Math.max(0.07, rise)), lift: Math.min(300, Math.max(-80, lift)), free: true } };
 };
 /** A theme from a link may still be loading. It opens once it is there. */
 let awaited = null;
@@ -403,8 +440,9 @@ const openTheme = (theme) => { if (ready.has(theme.id)) showTheme(theme, true); 
 addEventListener("hashchange", () => { const to = linked(); if (!city || !to) return; if (me) leave(); if (to.i >= 0) visit(to.i); else { clear(); mark(-1); if (to.pose) glide(to.pose); if (to.theme) openTheme(to.theme); } });
 const share = async () => {
   if (!city) return;
-  const { goal, lift } = city.gaze(), still = bound?.turn === flight;
-  const hash = sight >= 0 && still && !active ? SIGHTS[sight].slug : `blick=${goal.at[0].toFixed(5)},${goal.at[1].toFixed(5)},${Math.round((((-goal.angle * 180) / Math.PI) % 360 + 360) % 360)},${Math.round(goal.distance)},${goal.rise.toFixed(2)},${Math.round(lift)}${active ? `&thema=${active.id}` : ""}`;
+  // Up close every hand's width counts.
+  const { goal, lift } = city.gaze(), still = bound?.turn === flight, fine = goal.distance < 100 ? 1 : 0;
+  const hash = sight >= 0 && still && !active ? SIGHTS[sight].slug : `blick=${goal.at.map((n) => n.toFixed(5 + fine)).join()},${Math.round((((-goal.angle * 180) / Math.PI) % 360 + 360) % 360)},${goal.distance.toFixed(fine)},${goal.rise.toFixed(2 + fine)},${lift.toFixed(fine)}${active ? `&thema=${active.id}` : ""}`;
   const url = `${location.origin}${location.pathname}#${hash}`;
   if (!mouse && navigator.share) { try { await navigator.share({ title: "Oelde erkunden", url }); return; } catch (error) { if (error.name === "AbortError") return; } }
   try { await navigator.clipboard.writeText(url); toast("Link zu dieser Ansicht kopiert"); } catch { prompt("Link zu dieser Ansicht:", url); }
@@ -434,43 +472,87 @@ $("go").onclick = async () => {
   hint(); clear(); if (!wide.matches) sheet.close();
   say("Die Straße wird geladen …", { wait: true });
   try {
-    const { goal } = city.gaze(), walker = await city.explore("./figur", "figur", goal.at, (-goal.angle * 180) / Math.PI);
+    const { goal } = city.gaze(), start = SIGHTS.find((s) => s.walk && farFrom(raised(poseOf(s.camera)).at) < 25)?.walk ?? goal.at, walker = await city.explore("./figur", "figur", start, (-goal.angle * 180) / Math.PI);
     if (!walker) throw new Error("No street here.");
     me = walker;
     const near = SIGHTS.map(({ at: [lat, lon] }) => [(lon - CENTER[1]) * WIDE - me.at.x, (CENTER[0] - lat) * 111320 - me.at.z]).sort((a, b) => Math.hypot(...a) - Math.hypot(...b))[0];
-    if (Math.hypot(...near) < 400) { const off = Math.atan2(-near[0], -near[1]) - me.facing(); me.look(-Math.atan2(Math.sin(off), Math.cos(off)) / 0.005, 0); }
+    if (Math.hypot(...near) < 400) { const off = Math.atan2(-near[0], -near[1]) - me.facing(); me.look(-Math.atan2(Math.sin(off), Math.cos(off)) * TURN, 0); }
     pressWay("walk");
-    me.watch((now) => { $("hover").setAttribute("aria-pressed", now.hovering); $("down").hidden = !now.high; });
+    me.watch((now) => { steers = now.driving && !now.hovering; $("hover").setAttribute("aria-pressed", now.hovering); $("down").hidden = !now.high; });
     roaming(true);
     say();
     hint(mouse ? "Mit den Pfeiltasten gehen, mit der Maus ziehen zum Umsehen, Leertaste zum Springen" : "Links steuern, rechts ziehen zum Umsehen", 9000);
-    if (mouse) $("walk").focus({ preventScroll: true });
+    $(mouse ? "walk" : "away").focus({ preventScroll: true });
   } catch (error) { console.error(error); say("Hier hat das Loslaufen nicht geklappt. Bitte an einer anderen Stelle versuchen."); setTimeout(() => say(), 3500); }
   $("go").disabled = $("here").disabled = false;
 };
-const leave = () => { me = null; city.leave(); roaming(false); mark(-1); hint(); };
+const leave = () => { me = null; city.leave(); roaming(false); mark(-1); hint(); $("go").focus({ preventScroll: true }); };
 $("away").onclick = leave;
 const pressWay = (way) => [...$("ways").children].forEach((b) => b.setAttribute("aria-pressed", b.dataset.way === way));
 WAYS.forEach(([way, name]) => {
   const b = make("button", name);
   b.dataset.way = way;
-  b.onclick = async () => { const before = $("ways").querySelector("[aria-pressed=true]")?.dataset.way ?? "walk"; pressWay(way); try { await me?.use(way, "red", "./drive/car.bin"); } catch (error) { console.error(error); pressWay(before); toast("Das ließ sich gerade nicht laden."); } };
+  b.onclick = async () => { const before = $("ways").querySelector("[aria-pressed=true]")?.dataset.way ?? "walk"; pressWay(way); try { await me?.use(way, "red", "./drive/car.bin"); } catch (error) { console.error(error); pressWay(before); toast(`„${name}“ konnte nicht geladen werden. Bitte noch einmal versuchen.`); } };
   $("ways").append(b);
 });
 $("jump").onclick = () => me?.jump();
 $("hover").onclick = () => me?.hover();
 $("down").onpointerdown = (e) => { $("down").setPointerCapture(e.pointerId); me?.dive(true); };
 $("down").onpointerup = $("down").onpointercancel = () => me?.dive(false);
+// The keyboard and screen readers only press it, so each time goes down a bit.
+$("down").onclick = (e) => { if (e.detail) return; me?.dive(true); setTimeout(() => me?.dive(false), 600); };
 
-let stick = null;
+/** Whether left and right turn a wheel, as in a car on the ground. */
+let steers = false;
+/** How many pixels of dragging turn the view by one radian. */
+const TURN = 200;
+/** Turns the view 30 degrees to the side, or a bit up or down, for whoever can't drag. The next one waits until it is done, so a key can be held down too. */
+let turning = false;
+const lookOver = (dx, dy) => {
+  if (turning) return;
+  turning = true;
+  const start = performance.now(), far = (TURN * Math.PI) / 6;
+  let done = 0;
+  const go = (now) => {
+    const t = Math.min(1, Math.max(0, now - start) / 300), next = calm ? 1 : t;
+    me?.look(dx * far * (next - done), dy * far * (next - done));
+    done = next;
+    if (t < 1) requestAnimationFrame(go); else turning = false;
+  };
+  requestAnimationFrame(go);
+};
+// The round pad: dragging steers, holding an arrow goes on, and a short tap on one goes a bit ahead or back, or looks to the side. In a car it drives a bit of a curve instead.
+const STEPS = { up: [0, 1], down: [0, -1], left: [-1, 0], right: [1, 0] };
+/** The finger on the pad and the arrow that it may be tapping, when the last one went up, and what comes a moment later. */
+let stick = null, lifted = 0, soon = 0;
 const lean = (e) => {
   const r = $("pad").getBoundingClientRect(), x = e.clientX - r.left - 64, y = e.clientY - r.top - 64, k = Math.min(1, 44 / (Math.hypot(x, y) || 1));
   $("pad").firstElementChild.style.transform = `translate(${x * k}px,${y * k}px)`;
   me?.push((x * k) / 44, (-y * k) / 44);
 };
-$("pad").onpointerdown = (e) => { hint(); stick = e.pointerId; $("pad").setPointerCapture(e.pointerId); lean(e); };
-$("pad").onpointermove = (e) => { if (e.pointerId === stick) lean(e); };
-$("pad").onpointerup = $("pad").onpointercancel = () => { stick = null; $("pad").firstElementChild.style.transform = ""; me?.push(0, 0); };
+const upright = () => { clearTimeout(soon); stick = null; $("pad").firstElementChild.style.transform = ""; me?.push(0, 0); };
+/** Whether an arrow turns the view instead of going there. */
+const looks = (way) => STEPS[way][0] !== 0 && !steers;
+/** Goes where an arrow points. From 0.92 on people run, which is too far for a tap. */
+const walk = (way) => { const [side, ahead] = STEPS[way]; me?.push(side * 0.9, (ahead || 1) * 0.9); };
+const step = (way) => { if (looks(way)) return lookOver(STEPS[way][0], 0); clearTimeout(soon); walk(way); soon = setTimeout(upright, 400); };
+/** The finger stays longer than a tap, or moves away, so it isn't one. */
+const drags = (e) => { clearTimeout(soon); stick.way = null; lean(e); };
+$("pad").onpointerdown = (e) => {
+  hint();
+  clearTimeout(soon);
+  const way = e.target.closest("button")?.dataset.way;
+  stick = { id: e.pointerId, x: e.clientX, y: e.clientY, way };
+  $("pad").setPointerCapture(e.pointerId);
+  if (!way) return lean(e);
+  if (!looks(way)) walk(way);
+  soon = setTimeout(drags, 250, e);
+};
+$("pad").onpointermove = (e) => { if (e.pointerId === stick?.id && (!stick.way || Math.hypot(e.clientX - stick.x, e.clientY - stick.y) > 10)) drags(e); };
+$("pad").onpointercancel = upright;
+$("pad").onpointerup = (e) => { if (e.pointerId !== stick?.id) return; const { way } = stick; upright(); lifted = e.timeStamp; if (way) step(way); };
+// The keyboard and some screen readers only click, without a finger before it. Others send a finger too, and then this click comes right after it.
+$("pad").onclick = (e) => { const way = e.target.closest("button")?.dataset.way; if (way && e.timeStamp - lifted > 100) step(way); };
 
 let drag = null;
 $("walk").tabIndex = -1;
@@ -479,9 +561,11 @@ $("walk").onpointermove = (e) => { if (drag?.id !== e.pointerId) return; const d
 $("walk").onpointerup = (e) => { if (drag?.id !== e.pointerId) return; const tap = drag.far < 8, r = $("walk").getBoundingClientRect(); drag = null; if (tap) city.tap(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2); };
 $("walk").onpointercancel = () => { drag = null; };
 const KEYS = { ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down", ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right", ShiftLeft: "fast", ShiftRight: "fast" };
+const LOOKS = { KeyQ: [-1, 0], KeyE: [1, 0], PageUp: [0, -1], PageDown: [0, 1] };
 addEventListener("keydown", (e) => {
   if (!me || $("help").open || e.metaKey || e.ctrlKey || e.altKey) return;
   if (KEYS[e.code]) { e.preventDefault(); hint(); me.held.add(KEYS[e.code]); if (KEYS[e.code] === "fast") me.dive(true); }
+  else if (LOOKS[e.code]) { e.preventDefault(); hint(); lookOver(...LOOKS[e.code]); }
   else if (e.code === "Space" && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); if (!e.repeat) me.jump(); }
   else if (e.code === "Escape") leave();
 });
@@ -491,28 +575,32 @@ addEventListener("blur", () => { me?.held.clear(); me?.dive(false); });
 // The start.
 const failed = (error) => {
   console.error(error);
-  say(navigator.onLine === false ? "Keine Verbindung zum Internet." : "Die Karte konnte nicht geladen werden. Bitte noch einmal versuchen.", { retry: true });
+  say(navigator.onLine === false ? "Keine Verbindung zum Internet. Sobald sie wieder da ist, bitte neu laden." : "Die Karte konnte nicht geladen werden. Bitte noch einmal versuchen.", { retry: true });
 };
 // Phones take the memory of a page back when it runs short.
 $("city").addEventListener("webglcontextlost", () => say("Dem Gerät ist der Speicher ausgegangen. Nach dem Neuladen geht es weiter.", { retry: true }), true);
 /** Part of the map has loaded, so its theme can be chosen. */
 const arrived = (layer) => { for (const t of THEMES) if (t.layer === layer) { ready.add(t.id); t.start?.(city, () => { sheet.fresh(t.id); sheet.fresh("card"); }); } sheet.fresh("themen"); if (awaited && ready.has(awaited.id)) { const theme = awaited; awaited = null; showTheme(theme, true); } };
-if (!canDraw()) say("Dieser Browser kann die 3D-Karte nicht zeigen. Bitte einen aktuellen Browser nutzen und dort die Hardwarebeschleunigung einschalten.");
+/** The parts of the city that have a name of their own on a view from far away. */
+const TEILE = [{ name: "Oelde", at: [51.82607, 8.1455], main: true }, { name: "Stromberg", at: [51.80321, 8.1957] }, { name: "Lette", at: [51.88318, 8.15931] }, { name: "Sünninghausen", at: [51.76925, 8.15125] }];
+if (!canDraw()) say("Dieser Browser kann die 3D-Karte nicht zeigen. Meist hilft ein aktueller Browser. Am Computer muss darin die Hardwarebeschleunigung eingeschaltet sein.");
 else {
   loading();
   const first = linked();
   mountCity("#city", {
-    place: PLACE, base: "places", label: "3D-Karte von Oelde. Pfeiltasten verschieben, mit Umschalt drehen und neigen, Plus und Minus zoomen.",
-    ownCredit: true, busNote: "Beispielfahrplan, keine Echtzeit", camera: first?.pose, onPick: picked, onStreet, ...Object.fromEntries(THEMES.filter((t) => t.taps).map((t) => [t.taps, tapped(t)])), onError: failed,
+    place: PLACE, base: "places", closest: NEAR, label: "3D-Karte von Oelde. Pfeiltasten verschieben, mit Umschalt drehen und neigen, Plus und Minus zoomen. Die Eingabetaste öffnet, was in der Mitte liegt.",
+    ownCredit: true, busNote: "Beispielfahrplan, keine Echtzeit", busClose: "Schließen", camera: first?.pose, onPick: picked, onStreet, ...hears, onError: failed,
     onBuses: () => arrived("buses"), onLayer: arrived,
     onReady: (view) => {
       city = window.oelde = view;
+      city.pause(frozen);
       say();
       arrived("city");
+      city.names(TEILE);
       if ($("weather")) weather.mount(city);
       $("poster").classList.add("gone");
       for (const b of [$("go"), $("q")]) b.disabled = false;
-      if (first?.i >= 0) { bound = { turn: flight, pose: first.pose }; introduce(first.i); }
+      if (first?.i >= 0) { const pose = city.settled(first.pose); bound = { turn: flight, pose }; city.setCamera(pose); introduce(first.i); }
       else { if (!first) mark(0); if (first?.theme) openTheme(first.theme); hint(mouse ? "Ziehen verschiebt die Karte, das Mausrad zoomt" : "Mit einem Finger verschieben, mit zwei Fingern drehen und zoomen"); }
       import("oelde:namen").then(({ default: all }) => { names = all; }, () => {});
     },

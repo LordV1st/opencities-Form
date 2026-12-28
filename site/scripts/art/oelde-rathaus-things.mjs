@@ -64,7 +64,7 @@ export function signpost(P, F, spot, turn, look, boards, { tall = 3.45, rows = 6
   const z = F.ground(spot), G = around(F, spot, turn), [w, h] = [0.68, 0.15];
   P.rod(G, { ...ZINC, color: "#c3c7c9" }, [[0, 0, z - 0.1], [0, 0, z + tall]], 0.038, { sides: P.plain ? 6 : 12 }); if (P.light) return;
   for (const [row, s, high] of boards) {
-    const [u0, u1] = s < 0 ? [-w - 0.03, -0.035] : [0.035, w + 0.03], [f, b] = [P.wall(G, [u0, -0.012], [u1, -0.012]), P.wall(G, [u1, 0.012], [u0, 0.012])], v = [row / rows, (row + 1) / rows];
+    const [u0, u1] = s < 0 ? [-w - 0.03, -0.035] : [0.035, w + 0.03], [f, b] = [P.wall(G, [u0, -0.016], [u1, -0.016]), P.wall(G, [u1, 0.016], [u0, 0.016])], v = [row / rows, (row + 1) / rows];
     f.pane(look, 0, u1 - u0, z + high, z + high + h, 0, { part: s < 0 ? [0, v[0], 0.5, v[1]] : [0.5, v[0], 1, v[1]] }); b.pane(look, 0, u1 - u0, z + high, z + high + h, 0, { part: s < 0 ? [0.5, v[0], 1, v[1]] : [0, v[0], 0.5, v[1]] });
     if (!P.phone) for (const e of [z + high, z + high + h]) f.box(ZINC, 0, u1 - u0, e - 0.006, e + 0.006, -0.026, 0.002, { skip: "lr" });
   }

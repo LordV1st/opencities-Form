@@ -103,6 +103,7 @@ export function carShape({ long, nose = 0, look, decks, bow }: Coach) {
 /** Builds the tracks, platforms and trains of a place. `rest` lets the page answer between the steps. */
 export async function buildRails(data: Rails, ground: Ground, skin: Skin, rest: () => Promise<void>) {
   const group = new THREE.Group(), squares = new Map<string, { bed: Corners; over: Corners }>(), disposable: { dispose(): void }[] = [];
+  group.matrixAutoUpdate = false;
   const squareAt = (p: Point) => { const key = `${Math.floor(p.x / SQUARE)},${Math.floor(p.z / SQUARE)}`; let s = squares.get(key); if (!s) squares.set(key, (s = { bed: new Corners(), over: new Corners() })); return s; };
   const box = (c: Corners, p: Point, dx: number, dz: number, along: number, over: number, low: number, high: number, kind: number) => {
     const at = (i: number, j: number, y: number): Point => ({ x: p.x + dx * i * along - dz * j * over, y, z: p.z + dz * i * along + dx * j * over }), round = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
@@ -297,8 +298,8 @@ export async function buildRails(data: Rails, ground: Ground, skin: Skin, rest: 
     update(dt: number) {
       if (!dt && (!data.timeZone || set)) return;
       clock += dt;
-      // A page that was out of sight, or that draws slowly, falls behind the real clock.
-      if (data.timeZone && !set && (!dt || Math.abs(clock - looked) > 5)) { const now = real(), late = Math.abs(now - clock) > (dt ? 4 : 30); if (late) clock = now; looked = clock; if (!dt && !late) return; }
+      // A page that was out of sight, or that draws slowly, falls behind the real clock. Once the city goes on after someone held it still, the trains catch up at once.
+      if (data.timeZone && !set && (!dt || Math.abs(clock - looked) > 5)) { const now = real(), late = Math.abs(now - clock) > (dt ? 4 : 30); if (late) clock = now; looked = dt ? clock : -Infinity; if (!dt && !late) return; }
       place();
     },
     /** Seconds since the timetable began. Films set it, so each take shows the same trains. */

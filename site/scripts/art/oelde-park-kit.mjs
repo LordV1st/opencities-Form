@@ -7,13 +7,13 @@ import { checkModel, lowestOf, outlinesOf } from "../../../packages/opencities/s
 import { groundFrom } from "../../../packages/opencities/src/builder/bridges.mjs";
 import { lightShape, packNear, sheetOf, soup } from "../../../packages/opencities/src/builder/detail.mjs";
 import { putModel } from "../../../packages/opencities/src/builder/landmark.mjs";
-import { hillsIn } from "../../../packages/opencities/src/builder/relief.mjs";
+import { groundIn } from "../../../packages/opencities/src/builder/apart.mjs";
 import { groundOf } from "../../../packages/opencities/src/engine/hills.ts";
 import { AREAS, CENTER, FLOORS, FOLDER, heights, KX, KY, mapOf, parkOf, SCENE, within } from "./oelde-park-data.mjs";
 import { mesh, noise } from "./sculpt.mjs";
 
 const { PI, abs, atan2, cos, floor, hypot, max, min, round, sin } = Math;
-const read = (f) => JSON.parse(readFileSync(f, "utf8")), hills = hillsIn(FOLDER), drawn = groundOf(hills), smooth = groundFrom(hills);
+const read = (f) => JSON.parse(readFileSync(f, "utf8")), hills = groundIn(FOLDER).drawn, drawn = groundOf(hills), smooth = groundFrom(hills);
 /** The ground as the viewer draws it, in meters above the map's zero. */
 export const ground = (x, y) => { const [e, n] = mapOf([x, y]); return drawn(e, -n); };
 
@@ -23,13 +23,13 @@ export const floorAt = (x, y) => max(heights(x, y), ground(x, y));
 export const stand = (x, y) => ([...AREAS, ...FLOORS].some((a) => within(a, [x, y])) ? floorAt(x, y) + 0.02 : ground(x, y));
 
 /** Surfaces, as in SURFACES in builder/detail.mjs. */
-export const STONE = 1, PAINT = 4, METAL = 5, DULL = 7, LAMP = 9, PICTURE = 11, ROOM = 15;
+export const STONE = 1, BRICK = 2, PAINT = 4, METAL = 5, DULL = 7, LAMP = 9, PICTURE = 11, ROOM = 15;
 const sub = (a, b) => a.map((v, i) => v - b[i]), cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a) => { const l = hypot(...a) || 1; return a.map((v) => v / l); };
 /** A new row of chances that is the same on every run. */
 export const chances = (seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
 // The small squares that the ground is drawn in, each as two triangles.
-const cell = (2 * hills.half) / (hills.across - 1) / (hills.fine?.across ?? 8), [OX, OY] = parkOf([-hills.half, hills.half]);
+export const cell = (2 * hills.half) / (hills.across - 1) / (hills.fine?.across ?? 8), [OX, OY] = parkOf([-hills.half, hills.half]);
 /** Cuts a flat outline to one side of a line. `f` is above 0 on the side that stays. */
 export const cut = (ring, f) => { const out = []; ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length], a = f(p), b = f(q); if (a >= 0) out.push(p); if (a >= 0 !== b >= 0) { const t = a / (a - b); out.push(p.map((v, j) => v + (q[j] - v) * t)); } }); return out; };
 /** Cuts a triangle into the pieces that lie in one square of a grid each, and in one of its two triangles. */
@@ -158,14 +158,19 @@ export async function putOnMap(id, o, pictures) {
   const { corners, faces } = await lightShape(plain.s), made = { id, name: o.name, building: o.building, by: "LordV1st", at: full.at, source: o.source, license: "ODbL-1.0", near: true, ...Object.fromEntries(["partly", "hollow", "replaces", "gates"].filter((k) => o[k]).map((k) => [k, o[k]])), ...((o.open ?? true) && { open: true }), notes: o.notes, corners, faces };
   const bad = checkModel(made, `${id}.json`, { center: place.center, reach: scene.reach, outlines, low: lowestOf(scene.hills) });
   if (bad.length) throw new Error(bad.join("\n"));
-  // Only the pictures that this model shows go into its file.
-  const pictured = (k) => k >= 10 && k !== ROOM, used = [...new Set(full.s.picture.filter((_, t) => pictured(full.s.kind[t])))], sheet = await sheetOfRepeats(await Promise.all(used.map((n) => pictures[n]())));
-  // On a phone, a picture on more triangles than this turns into a plain color, and then a tuft of grass would be a solid board.
-  if (!o.phone) for (const n of used) if (pictures[n].cutout && full.s.picture.filter((q, t) => q === n && full.s.kind[t] >= 10).length > 2400) throw new Error(`Picture ${n} of ${id} is on too many triangles for a phone.`);
-  const own = (s) => ({ ...s, picture: s.picture.map((n, t) => (s.kind[t] === ROOM ? n : max(0, used.indexOf(n)))) }), near = await packNear(own(full.s), { ...sheet, fine: o.fine, lean: o.phone, phone: !o.phone });
+  // Only the pictures that a drawing shows go into its file. The one for phones can show others than the full one.
+  const packed = async ({ s }, { wide, fine, room, small } = {}) => {
+    const shown = (_, t) => s.kind[t] >= 10 && s.kind[t] !== ROOM, all = s.picture.filter(shown), used = [...new Set(all)];
+    // On a phone, a picture on more triangles than this turns into a plain color, and then a tuft of grass would be a solid board.
+    if (small) for (const n of used) { const many = all.filter((q) => q === n).length; if (pictures[n].cutout && many > 2400) throw new Error(`Picture ${n} of ${id} is on ${many} triangles. A cutout can be on 2400.`); }
+    const { sheet, spots } = await sheetOfRepeats(await Promise.all(used.map((n) => pictures[n]())));
+    return packNear({ ...s, picture: s.picture.map((n, t) => (s.kind[t] === ROOM ? n : max(0, used.indexOf(n)))) }, { sheet: wide && sheet ? await sharp(sheet).resize({ width: wide, withoutEnlargement: true }).png().toBuffer() : sheet, spots, fine, room });
+  };
+  const near = await packed(full, { fine: o.fine, room: o.room, small: !o.phone });
   if (o.phone) {
-    const phone = model(o.spot); o.draw(phone, false, true);
-    const { full: small, faces: smallFaces } = await packNear(own(phone.s), { ...sheet, lean: true, wide: 1024, phone: false });
+    const phone = model(o.spot);
+    o.draw(phone, false, true);
+    const { full: small, faces: smallFaces } = await packed(phone, { wide: 1024, small: true });
     if (small.length > 580 * 1024 || smallFaces > 45000) throw new Error(`${id} is too large for a phone: ${smallFaces} triangles, ${round(small.length / 1024)} KB.`);
     Object.assign(near, { small, smallFaces });
   }

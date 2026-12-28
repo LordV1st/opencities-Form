@@ -24,7 +24,7 @@ type Host = {
 type Moving = { key: string; route: number; start: number; cell: number; /** Seconds behind the timetable, because something was in the way. */ late: number; rate: number; ride: Ride; way: Way; shape: Shape; kind: number; /** 0 is white, and the others count from 1 in `PAINTED`. */ paint: number; x: number; y: number; z: number; turn: number; pitch: number; show: number; size: number; blocks: Body[]; /** The steering, the brake lights, the doors and the indicators, and how far its wheels have turned. */ steer: number; brake: number; door: number; blink: number; roll: number; /** When it stands at each stop, in seconds after its start. */ stands: [come: number, go: number][] };
 
 export const LINE_COLORS = ["#e34948", "#2a78d6", "#1baa62", "#eda100", "#8a5bd6", "#e8569c", "#12a5a5", "#eb6834"];
-/** The color of a line on the map. Two lines can share one, so the number always stands beside it. */
+/** The color of a line on the map. Two lines can share one, so the number always stands beside it, in black, which is easy to read on all of them. */
 export const colorOf = (line: number) => LINE_COLORS[line % LINE_COLORS.length];
 const NEAR = 650, AGAIN = 90, HEIGHT = 0.14, CELLS = 24, KINDS = ["bus", "small", "van"] as const;
 /** Companies whose city buses wear colors of their own, which vehicle-shaders.ts paints. */
@@ -232,8 +232,8 @@ export function busesOf({ file, ground, scene, uniforms, defines = {}, small = f
   };
   const step = (dt: number, look: THREE.Vector3, distance: number, street: Street | null, eye = look) => {
     time.value += dt; clock += dt * speed;
-    // A tab that slept for a while catches up at once. For people who prefer less motion the buses stand still, and move on once half a minute has passed.
-    if (!set && (!dt || Math.abs(clock - looked) > 5)) { const now = shownAt(secondsIn(file.timeZone), service); if (Math.abs(now - clock) > (dt ? 4 : 30)) { clock = now; moving.clear(); } looked = clock; }
+    // A tab that slept for a while catches up at once. For people who prefer less motion the buses stand still, and move on once half a minute has passed. Whoever held the city still sees them catch up as soon as it goes on.
+    if (!set && (!dt || Math.abs(clock - looked) > 5)) { const now = shownAt(secondsIn(file.timeZone), service); if (Math.abs(now - clock) > (dt ? 4 : 30)) { clock = now; moving.clear(); } looked = dt ? clock : -Infinity; }
     if (clock > service[1]) clock = shownAt(clock, service);
     const live = tripsAt(file, clock), keys = new Set(live.map((t) => `${t.route}:${t.start}`)), all = cars();
     for (const t of live) {

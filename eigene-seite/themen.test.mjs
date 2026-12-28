@@ -6,6 +6,7 @@ import test from "node:test";
 globalThis.AUSBLICK = true;
 const { GROUPS, MENU, THEMES, fitting } = await import("./seite/themen.js");
 const { nearest } = await import("./seite/themen/naechste.js");
+const { LINE_COLORS } = await import("../packages/opencities/src/engine/buses.ts");
 const html = readFileSync(new URL("./seite/index.html", import.meta.url), "utf8");
 
 test("every theme has what the menu needs", () => {
@@ -24,9 +25,14 @@ test("every theme has what the menu needs", () => {
   }
 });
 
+/** How light a color is, as in the rules for accessible pages. */
+const light = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
 test("the white icon is easy to see on the color of its theme", () => {
-  const light = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
   for (const { id, color } of MENU) assert.ok(1.05 / (light(color) + 0.05) >= 4, `${id}: ${(1.05 / (light(color) + 0.05)).toFixed(1)}`);
+});
+
+test("the black number is easy to read on the color of its bus line", () => {
+  for (const color of LINE_COLORS) assert.ok((light(color) + 0.05) / 0.05 >= 4.5, color);
 });
 
 test("only themes that fit are suggested, in the order of the menu", () => {
@@ -46,6 +52,29 @@ test("whoever turns on what is only planned sees its color explained", () => {
     assert.match(panel(false, [built, ...plans]).text, /Weitere 2 sind geplant/);
     assert.deepEqual([false, true].map((planned) => panel(planned, [built, ...plans]).legend.length), [1, 2], id);
     assert.doesNotMatch(panel(false, [built]).text, /geplant/);
-    assert.equal(panel(false, [built]).buttons.length, 1);
+    assert.deepEqual([[built], [built, ...plans]].map((all) => panel(false, all).buttons.length), [0, 1]);
   }
+});
+
+test("the journey through time names every picture that the map has, and ends today", async () => {
+  const { stepsOf, zeit } = await import("./seite/themen/zeit.js"), { years } = JSON.parse(readFileSync(new URL("../places/de/oelde/past-years.json", import.meta.url), "utf8")), steps = stepsOf(years.map((y) => y.id));
+  assert.equal(steps.length, years.length + 1);
+  assert.deepEqual([steps[0].name, steps.at(-1).name, steps.at(-1).id], ["um 1840", "Heute", null]);
+  // A photo without its day has nothing to say but "Luftbild".
+  for (const { name, text } of steps) assert.ok(name && text && text !== "Luftbild", name);
+  // Where another year fills a hole, the panel says so.
+  const asked = [], city = { past: async (what) => { if (what) asked.push(what); return { years: years.map((y) => y.id) }; } };
+  await zeit.on(city);
+  assert.equal(zeit.now(), "um 1840");
+  for (const [i, { id, fill }] of years.entries()) {
+    zeit.panel(city, { refresh() {} }).slider.change(i);
+    const { note, slider } = zeit.panel(city, { refresh() {} });
+    assert.equal(slider.at, i);
+    if (fill) assert.ok(note.includes(fill), `${id} doesn't say that a part of it is from ${fill}`);
+  }
+  // Only the picture that people stop at is loaded.
+  await new Promise((r) => setTimeout(r, 400));
+  assert.deepEqual(asked, [{ year: years.at(-1).id }]);
+  zeit.off(city);
+  assert.deepEqual(asked.at(-1), { year: null, houses: false });
 });

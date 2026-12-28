@@ -75,7 +75,7 @@ export const fieldFragment = /* glsl */ `
   ${fog}
   ${photo}
   ${sunlight}
-  uniform vec3 uMain[${KINDS.length}], uOther[${KINDS.length}], uTop[${KINDS.length}], uRows[${KINDS.length}]; uniform float uTime, uStorm, uSway; uniform vec2 uBreeze; uniform sampler2D uEdges; uniform vec2 uEdgeMap;
+  uniform vec3 uMain[${KINDS.length}], uOther[${KINDS.length}], uTop[${KINDS.length}], uRows[${KINDS.length}]; uniform float uTime, uStorm, uSway; uniform vec2 uBreeze; uniform sampler2D uEdges; uniform vec4 uEdgeMap;
   ${shared}
   ${blossoms}
   // Kept small first: far from the center a graphics card has too few digits left, and the spots become stripes.
@@ -95,7 +95,7 @@ export const fieldFragment = /* glsl */ `
     vec4 grow = uGrow[vKind]; vec3 rows = uRows[vKind];
     vec2 at = vPos.xz, along = vOwn.yz, bent = mat2(0.8, 0.6, -0.6, 0.8) * at;
     float across = dot(at, vec2(-along.y, along.x)), down = dot(at, along), px = max(fwidth(across), 0.001), span = max(length(dFdx(at)), length(dFdy(at))), near = 1.0 - smoothstep(0.15, 0.7, span), mid = 1.0 - smoothstep(1.2, 4.0, span);
-    float edge = texture2D(uEdges, (at + uEdgeMap.y) / uEdgeMap.x).r * ${(INSIDE).toFixed(1)}, broad = soft(at / 43.0 + vOwn.x * 90.0) * 0.6 + soft(at / 13.0) * 0.4;
+    float edge = texture2D(uEdges, (at - uEdgeMap.xy) / uEdgeMap.zw).r * ${(INSIDE).toFixed(1)}, broad = soft(at / 43.0 + vOwn.x * 90.0) * 0.6 + soft(at / 13.0) * 0.4;
     // Near its edge a field is worked along that edge. Everywhere else it is worked along its rows.
     bool turns = edge < rows.z;
     float lie = turns ? edge : across, wide = turns ? span : px;

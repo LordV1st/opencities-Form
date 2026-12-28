@@ -1,6 +1,6 @@
 // Routes for cycling and walking: a line for each one in the panel, the card of a route or a numbered junction, and their
 // entries in the search. It works without the page, so it can be tested.
-import { number } from "../bau.js";
+import { number, upright } from "../bau.js";
 
 const km = (n, digits = 1) => `${number(n, digits)}\u00a0km`;
 const KINDS = [["bike", "Rad"], ["foot", "Wandern"]];
@@ -29,7 +29,7 @@ export const found = ({ routes, nodes }) => [
 let kind = "bike";
 export const tours = {
   id: "tours", name: "Rad und Wandern", short: "Touren", group: "unterwegs", icon: "i-tour", color: "#2e7d32",
-  line: "Routen und Knotenpunkte", words: ["Radwege", "Radtour", "Fahrrad", "Radweg", "Wanderwege", "Wanderweg", "Wandern", "Knotenpunkte", "Spaziergang"], layer: "trails", taps: "onTrail",
+  line: "Routen und Knotenpunkte", words: ["Radwege", "Radtouren", "Radfahren", "Fahrradtouren", "Fahrradwege", "Wanderwege", "Wanderweg", "Wandern", "Knotenpunkte", "Spaziergang"], layer: "trails", taps: "onTrail",
   on: (city) => city.trails({ show: kind }),
   off: (city) => city.trails({ show: null }),
   // People can go along a route on foot.
@@ -42,7 +42,7 @@ export const tours = {
     return {
       choices: KINDS.map(([key, name]) => ({ name, pressed: key === kind, press: () => { kind = key; city.trails({ show: kind, choose: null }); refresh(); } })),
       legend: routes.filter((t) => (kind === "foot") === (t.kind === "foot")).map((t) => ({ color: t.color, name: nameOf(t), value: km(t.km, t.whole ? 1 : 0), press: () => visit(t.id), pressed: t.id === chosen })),
-      note: kind === "bike" ? `Länge auf dieser Karte. Rote Schilder sind die ${nodes.length} Knotenpunkte.` : "Länge auf dieser Karte.",
+      note: `Die Längen gelten für diese Karte, viele Routen gehen weiter.${kind === "bike" ? ` Die roten Schilder sind die ${nodes.length} Knotenpunkte des Radnetzes.` : ""}`,
     };
   },
   card: (t, city) => card(t, city.trails().routes),
@@ -52,6 +52,6 @@ export const tours = {
     const { routes, nodes } = city.trails(), t = routes.find((r) => r.id === id), n = nodes.find((x) => x.ref === id);
     kind = t?.kind === "foot" ? "foot" : "bike";
     city.trails({ show: kind });
-    return { pose: n ? { at: n.at, facing: 0, distance: 420, rise: 0.8, lift: 5 } : { at: t.at, facing: 0, distance: Math.max(1200, t.across * (globalThis.innerWidth < globalThis.innerHeight ? 1.75 : 1.15)), rise: 1.05, lift: 5 }, choose: () => city.trails({ choose: id }) };
+    return { pose: n ? { at: n.at, facing: 0, distance: 420, rise: 0.8, lift: 5 } : { at: t.at, facing: 0, distance: Math.max(1200, t.across * (upright() ? 1.75 : 1.15)), rise: 1.05, lift: 5 }, choose: () => city.trails({ choose: id }) };
   },
 };
