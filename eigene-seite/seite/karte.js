@@ -2,7 +2,7 @@
 // asks no other site for anything, not even for live data. The privacy page says so, so keep it true.
 import { mountCity } from "opencities/engine";
 import { $, badge, beyondOf, farOf, hostOf, icon, inWords, make, mouse, number } from "./bau.js";
-import { bars, buttons, items, rows, sheet, states, wide } from "./blatt.js";
+import { bars, buttons, items, rows, sheet, slider, states, wide } from "./blatt.js";
 import { LISTS } from "./listen.js";
 import { placesOf } from "./orte.js";
 import { SIGHTS } from "./ziele.js";
@@ -98,7 +98,7 @@ const nextOf = (theme, wanted) => goTo(theme.next(city, theme.mine && mine?.at ?
 const visitIn = async (theme, id) => { showTheme(theme, true); await laying; if (active === theme) goTo(theme.visit(city, id)); };
 /** The page of a theme. It says the same things in the same order for every theme: what it is, choices, what the colors mean, and where the data comes from. */
 const panelOf = (theme) => ({ id: theme.id, tab: "themen", title: theme.name, theme, body: () => {
-  const { text, choices, swatches, legend = [], items: told = [], buttons: own = [], note } = theme.panel(city, { refresh: () => sheet.fresh(theme.id), next: (wanted) => nextOf(theme, wanted), visit: (id) => visitIn(theme, id) }), about = $(`about-${theme.id}`);
+  const { slider: steps, text, choices, swatches, legend = [], items: told = [], buttons: own = [], note } = theme.panel(city, { refresh: () => { sheet.fresh(theme.id); if (theme.now) showChips(); }, next: (wanted) => nextOf(theme, wanted), visit: (id) => visitIn(theme, id) }), about = $(`about-${theme.id}`);
   const more = [...(theme.next ? [{ name: theme.more, press: () => nextOf(theme) }] : []), ...own], list = make("ul", "", { className: "legend" });
   for (const { color, mark: sign, name, value, press, pressed } of legend) {
     const li = make("li"), row = press ? make("button", "", { onclick: press }) : li, dot = sign ?? make("i");
@@ -111,7 +111,7 @@ const panelOf = (theme) => ({ id: theme.id, tab: "themen", title: theme.name, th
   for (const { color, name, title, press, pressed } of swatches ?? []) { const b = make(press ? "button" : "span", name, { onclick: press, title }), dot = make("i"); dot.style.background = color; b.prepend(dot); b.setAttribute("aria-label", title); if (press) b.setAttribute("aria-pressed", pressed); times.append(b); }
   const data = make("details");
   if (about) data.append(make("summary", "Daten und Genauigkeit"), about.content.cloneNode(true));
-  return [...(text ? [make("p", text)] : []), ...(choices ? [buttons(choices)] : []), ...(swatches ? [times] : []), ...(more.length ? [buttons(more)] : []), ...(legend.length ? [list] : []), ...(told.length ? [items(told)] : []), ...(note ? [small(note)] : []), ...(about ? [data] : [])];
+  return [...(steps ? slider(steps) : []), ...(text ? [make("p", text)] : []), ...(choices ? [buttons(choices)] : []), ...(swatches ? [times] : []), ...(more.length ? [buttons(more)] : []), ...(legend.length ? [list] : []), ...(told.length ? [items(told)] : []), ...(note ? [small(note)] : []), ...(about ? [data] : [])];
 } });
 /** Someone tapped something of a theme on the map, or let go of it. */
 const tapped = async (theme, found, ...more) => {
@@ -148,7 +148,7 @@ const showChips = () => {
   const chips = [];
   if (active) {
     const both = make("span", "", { className: "on" }), name = make("button", "", { onclick: () => (sheet.page?.id === active.id ? sheet.close() : sheet.open(THEMEN, panelOf(active))) }), off = make("button", "", { onclick: leaveTheme });
-    name.append(icon(active.icon), active.short);
+    name.append(icon(active.icon), active.now?.() ?? active.short);
     off.append(icon("i-close"));
     off.setAttribute("aria-label", `${active.name} ausschalten`);
     both.append(name, off);

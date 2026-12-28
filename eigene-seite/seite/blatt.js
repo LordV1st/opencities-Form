@@ -14,7 +14,22 @@ let stack = [], out = false, home = null, /** The page that is on the screen. */
 /** On a phone the sheet grows upward when its live data arrives, and its top row goes along. Whoever was just about to tap the × or the way back, within this many milliseconds, still means that. */
 const LATE = 700;
 
-const put = (el, ...parts) => { const next = el.cloneNode(); next.append(...parts); if (next.innerHTML !== el.innerHTML) el.replaceChildren(...next.childNodes); };
+/** Puts new content in place of the old, if it is different. A slider stays the same one, so that it isn't lost under the finger that pulls it. */
+const put = (el, ...parts) => {
+  const next = el.cloneNode();
+  next.append(...parts);
+  if (next.innerHTML === el.innerHTML) return;
+  const [kept, fresh] = [el, next].map((box) => box.querySelector(":scope > .slider")), [now, then] = [kept, fresh].map((box) => box?.querySelector("input"));
+  if (!now || !then || now.max !== then.max) return el.replaceChildren(...next.childNodes);
+  const pressed = [...el.querySelectorAll("button")].indexOf(document.activeElement), rest = [...next.childNodes], at = rest.indexOf(fresh);
+  now.value = then.value;
+  now.setAttribute("aria-valuetext", then.getAttribute("aria-valuetext"));
+  for (const part of [...el.childNodes]) if (part !== kept) part.remove();
+  kept.before(...rest.slice(0, at));
+  kept.after(...rest.slice(at + 1));
+  // Whoever goes on by keyboard stays on the same button.
+  el.querySelectorAll("button")[pressed]?.focus({ preventScroll: true });
+};
 const draw = (focus) => {
   const page = stack.at(-1), seen = Boolean(page) && (out || wide.matches);
   $("sheet").hidden = !seen;
@@ -106,5 +121,19 @@ export const items = (list) => {
 };
 /** Numbers beside each other: a name, a bar as long as the number and the number itself. */
 export const bars = (list) => { const box = make("ul", "", { className: "bars" }), most = Math.max(...list.map((b) => b.value)); for (const { name, value, color } of list) { const li = make("li"), bar = make("b"); bar.style.cssText = `width:${(value / most) * 100}%;background:${color}`; li.append(make("span", name), bar, make("small", number(value))); box.append(li); } return box; };
+/** A slider over a few steps such as years, with a button on each side for the next one. Each step has a `name`, and `marks` name some of them below it, each with `at` and `name`. Answers the row with the name, and the slider itself. */
+export const slider = ({ label, steps, at, change, marks }) => {
+  const last = steps.length - 1, row = make("div", "", { className: "step" }), one = (to, name, sign) => { const b = make("button", sign, { onclick: () => change(to), disabled: to < 0 || to > last }); b.setAttribute("aria-label", name); return b; };
+  row.append(one(at - 1, "Früher", "‹"), make("b", steps[at].name), one(at + 1, "Später", "›"));
+  const box = make("div", "", { className: "slider" }), input = make("input", "", { type: "range", min: 0, max: last, step: 1 }), names = make("div");
+  const said = () => input.setAttribute("aria-valuetext", steps[input.value].name);
+  input.setAttribute("aria-label", label);
+  input.value = at; said();
+  input.oninput = () => { said(); change(Number(input.value)); };
+  names.setAttribute("aria-hidden", "true");
+  for (const { at: i, name } of marks) { const mark = make("span", name); mark.style.left = `${(i / last) * 100}%`; names.append(mark); }
+  box.append(input, names);
+  return [row, box];
+};
 /** A row of buttons of the same width. */
 export const buttons = (list) => { const box = make("div", "", { className: "pair" }); for (const { name, press, pressed, disabled = false } of list) { const b = make("button", name, { onclick: press, disabled }); if (pressed !== undefined) b.setAttribute("aria-pressed", pressed); box.append(b); } return box; };
