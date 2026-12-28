@@ -4,7 +4,7 @@ import { mountCity } from "opencities/engine";
 import { $, badge, farOf, icon, inWords, make, number } from "./bau.js";
 import { bars, buttons, items, rows, sheet, states, wide } from "./blatt.js";
 import { LISTS } from "./listen.js";
-import { placesOf } from "./orte.js";
+import { entriesOf, placesOf } from "./orte.js";
 import { SIGHTS } from "./ziele.js";
 import { plain, search } from "./suche.js";
 import { GROUPS, MENU, THEMES, fitting } from "./themen.js";
@@ -338,7 +338,7 @@ $("light").onclick = () => { if (!city) return; light = (light + 1) % LIGHTS.len
 shine();
 
 // Search. It knows the themes, the sights and the kinds of places too, and not only names.
-const ENTRIES = [...THEMES.map((theme) => ({ name: theme.name, kind: "Thema", words: theme.words, theme })), ...SIGHTS.map((s, i) => ({ name: s.name, kind: "Ziel", i })), ...LISTS.map((list) => ({ name: list.name, kind: "Liste", words: [...list.kinds, ...(list.words ?? [])], list })), ...($("weather") ? [{ name: "Wetter", kind: "Jetzt", words: ["Wetterbericht", "Temperatur", "Regen", "Schnee"], open: weather.open }] : [])];
+const ENTRIES = [...entriesOf(THEMES), ...($("weather") ? [{ name: "Wetter", kind: "Jetzt", words: ["Wetterbericht", "Temperatur", "Regen", "Schnee"], open: weather.open }] : [])];
 const SEEN = new Set(SIGHTS.map((s) => plain(s.name)));
 let list = null, hits = [], at = -1, /** What the search finds inside a theme, such as a route, by the theme's id. */ inside = {}, /** What the open list answers. */ answered = null;
 const wanted = () => (list ??= import("../orte.json").then(({ default: { orte } }) => placesOf(orte), (error) => { list = null; throw error; }));

@@ -98,6 +98,8 @@ const found = [];
 const add = (name, kind, at, far, more) => { if (at && inside(at) && !found.some((f) => same(f[0], name) && apart([f[2], f[3]], at) < 300)) found.push([name, kind, ...round(at), far, ...(more ? [more] : [])]); };
 /** Whether two names differ only in their spaces and signs, as in "Reit- und Fahrverein Vornholz e. V.". */
 const same = (a, b) => letters(a) === letters(b), letters = (name) => name.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+/** What it is and what it is called, unless the name says so already. */
+const titled = (title, name) => (letters(name).includes(letters(title).slice(0, 5)) ? name : `${title} ${name}`);
 const { shops } = json("street.json"), said = new Map();
 for (const [id, name = ""] of [...[...sites, ...things].map((e) => [idOf(e), e.tags.name]), ...shops.map((s) => [s.id, s.name]), ...Object.entries(json("facts.json")).map(([id, f]) => [id, f.name])]) said.set(id, [...(said.get(id) ?? []), name]);
 for (const { id, name } of [...listed, ...renamed]) if (!said.get(id)?.includes(name)) console.log(`The map no longer has ${name || "a place without a name"} (${id}). Take it out of korrekturen.json.`);
@@ -106,9 +108,9 @@ for (const p of places) add(p.tags.name, PLACES[p.tags.place], middle(p), p.tags
 // A place with a notice stays in the list, even once the map has dropped it. It comes first, so its own kind counts.
 for (const n of notes) add(n.name, n.kind, n.at, 190);
 for (const m of moved) add(m.now, m.kind, m.at, 190);
-// The map has the town hall without a name. People look for it all the same.
+// The map has the town hall without a name. People look for it all the same. It calls a station only by its town.
 for (const e of sites) {
-  const now = corrected(idOf(e), e.tags.name ?? `Rathaus ${near(middle(e))}`);
+  const now = corrected(idOf(e), e.tags.railway === "station" ? titled("Bahnhof", e.tags.name) : e.tags.name ?? `Rathaus ${near(middle(e))}`);
   if (now && !PRIVATE.includes(idOf(e)) && !moved.some((m) => m.building === idOf(e))) add(now.name, kindOf(PUBLIC, e.tags), middle(e), 190, now.until && { until: now.until });
 }
 // The map draws these without the name that stands on their signs.
@@ -167,7 +169,7 @@ const small = things.flatMap((e) => {
 const open = ({ e }) => /^(yes|permissive|designated|public)$/.test(e.tags.access ?? "");
 const nameless = [];
 for (const { e, at, kind, name, title, how, more } of small.sort((a, b) => Number(!a.name) - Number(!b.name) || Number(open(b)) - Number(open(a)))) {
-  if (name && how !== "brand" && !BARE.test(name)) { add(how === "front" && !letters(name).includes(letters(title).slice(0, 5)) ? `${title} ${name}` : name, kind, at, 130, more); continue; }
+  if (name && how !== "brand" && !BARE.test(name)) { add(how === "front" ? titled(title, name) : name, kind, at, 130, more); continue; }
   // Two of a kind side by side, such as the toilets for women and for men, are one place.
   if (found.some((f) => f[1] === kind && apart([f[2], f[3]], at) < 60)) continue;
   const names = spots(e, at).map((spot) => `${name || title} ${spot}`), free = names.find((n) => !found.some((f) => f[0] === n)) ?? names[0];
