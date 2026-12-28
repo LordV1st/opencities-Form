@@ -72,6 +72,6 @@ The Stadtbücherei and the square around it are drawn by `site/scripts/art/oelde
 - **Outline:** [OpenStreetMap](https://www.openstreetmap.org/copyright), ODbL 1.0.
 - **Roof, eaves and heights:** measured in the [3D mesh](https://www.gis.nrw.de/geobasis/3D_mesh/SceneServer) of Geobasis NRW, 2024, Datenlizenz Deutschland Zero 2.0.
 - **Where things stand on the square:** the aerial photos of Geobasis NRW, March 2026, 10 cm to a dot, Datenlizenz Deutschland Zero 2.0.
-- **Windows, moldings, porches, portal, steps, stones and street furniture:** measured in photos on [Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:Stadtb%C3%BCcherei_Oelde) (CC0), in three photos that LordV1st sent, and in the views of the [Architektur-Bildarchiv](https://www.architektur-bildarchiv.de/), which were only looked at. None of these photos are in this repository, and no person is drawn.
+- **Windows, moldings, porches, portal, steps, stones and street furniture:** measured in photos on [Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:Stadtb%C3%BCcherei_Oelde) by Ath (CC0), in three photos that LordV1st sent, and in the views of the [Architektur-Bildarchiv](https://www.architektur-bildarchiv.de/), which were only looked at. None of these photos are in this repository, and no person is drawn.
 
 Every surface, sign and picture is drawn by the scripts. The `notes` of each file say what is assumed.

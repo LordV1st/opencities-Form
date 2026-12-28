@@ -1,6 +1,6 @@
 // Draws the public library of Oelde, the town's old courthouse of 1831 on Geiststrasse, with every roof tile, glazing bar and molding.
 // Shape and heights come from the state's 3D mesh and the outline in OpenStreetMap. Windows, moldings, portal and roof are measured in photos:
-// "Oelde - Stadtbücherei - 1", "- 2" and "- Portal" by GeorgDerReisende on Wikimedia Commons (CC0), photos that LordV1st sent in December 2026, and views in the
+// "Oelde - Stadtbücherei - 1", "- 2" and "- Portal" by Ath on Wikimedia Commons (CC0), photos that LordV1st sent in December 2026, and views in the
 // Architektur-Bildarchiv, which were only used to measure. None of them is in this repository, and every picture on the model is drawn by this script.
 // The gable carried a printed collage in 2023 and 2024. It was made to last a few months, and so was the painted figure at the west corner that belongs to it. Both are left out.
 // Run with: node site/scripts/art/oelde-buecherei.mjs, again after the map's ground changes. The square in front is in oelde-buecherei-platz.mjs.
@@ -549,6 +549,6 @@ function far(w) {
 
 await putOnMap("stadtbuecherei-oelde", {
   name: "Stadtbücherei Oelde", building: "w162776232", open: false, spot: toPark([XE / 2, YE / 2]), source: "https://www.gis.nrw.de/geobasis/3D_mesh/SceneServer", phone: true, fine: 0.004,
-  notes: "Outline from OpenStreetMap. Roof, eaves and heights from the state's 3D mesh of NRW (2025). Windows, moldings, porches, portal and steps are measured in CC0 photos by GeorgDerReisende, three photos that LordV1st sent, and views in the Architektur-Bildarchiv, none of which are in this repository. Assumed: the west half of the north side, which trees hide in every photo, how the back door looks, the rooms behind the windows, the covers in them, and the small print on the signs. The printed collage of 2023 on the gable is left out, because it was made to last only a few months.",
+  notes: "Outline from OpenStreetMap. Roof, eaves and heights from the state's 3D mesh of NRW (2024). Windows, moldings, porches, portal and steps are measured in CC0 photos by Ath, three photos that LordV1st sent, and views in the Architektur-Bildarchiv, none of which are in this repository. Assumed: the west half of the north side, which trees hide in every photo, how the back door looks, the rooms behind the windows, the covers in them, and the small print on the signs. The printed collage of 2023 on the gable is left out, because it was made to last only a few months.",
   draw: (m, light, phone) => { const w = pen(m, phone); if (light) far(w); else house(w, !phone); },
 }, pictures);

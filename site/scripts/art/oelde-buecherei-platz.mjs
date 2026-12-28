@@ -332,7 +332,7 @@ function trees() {
 
 await putOnMap("stadtbuecherei-platz", {
   name: "Platz an der Stadtbücherei Oelde", open: true, spot: toPark([6, -5]), source: "https://www.bezreg-koeln.nrw.de/geobasis-nrw/produkte-und-dienste/luftbild-und-satellitenbildinformationen/aktuelle-luftbild-und-0", phone: true, fine: 0.004,
-  notes: "Positions from the aerial photo of March 2026. Heights and looks are measured in CC0 photos by GeorgDerReisende, three photos that LordV1st sent, and views in the Architektur-Bildarchiv, none of which are in this repository. Assumed: what the signpost says, the plan in the case, the exact branches of the trees, the plants, and where the café's sofas, tables and sunshades stand, which changes with the season. The step at the curb is lower than in reality, because the map's ground is smooth there.",
+  notes: "Positions from the aerial photo of March 2026. Heights and looks are measured in CC0 photos by Ath, three photos that LordV1st sent, and views in the Architektur-Bildarchiv, none of which are in this repository. Assumed: what the signpost says, the plan in the case, the exact branches of the trees, the plants, and where the café's sofas, tables and sunshades stand, which changes with the season. The step at the curb is lower than in reality, because the map's ground is smooth there.",
   draw,
 }, pictures);
 trees();
