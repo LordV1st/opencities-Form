@@ -438,7 +438,7 @@ $("go").onclick = async () => {
   hint(); clear(); if (!wide.matches) sheet.close();
   say("Die Straße wird geladen …", { wait: true });
   try {
-    const { goal } = city.gaze(), walker = await city.explore("./figur", "figur", goal.at, (-goal.angle * 180) / Math.PI);
+    const { goal } = city.gaze(), start = SIGHTS.find((s) => s.walk && farFrom(raised(poseOf(s.camera)).at) < 25)?.walk ?? goal.at, walker = await city.explore("./figur", "figur", start, (-goal.angle * 180) / Math.PI);
     if (!walker) throw new Error("No street here.");
     me = walker;
     const near = SIGHTS.map(({ at: [lat, lon] }) => [(lon - CENTER[1]) * WIDE - me.at.x, (CENTER[0] - lat) * 111320 - me.at.z]).sort((a, b) => Math.hypot(...a) - Math.hypot(...b))[0];
