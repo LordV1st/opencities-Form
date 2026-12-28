@@ -15,6 +15,8 @@
 //                                           Names behind it take only those, such as regen,nebel, and jetzt as the last one takes the real weather. GERAET=handy does it on a phone, and
 //                                           BLICK=51.8,8.1,0,900,0.2,20 looks from there
 //   node eigene-seite/pruefen.mjs tageszeit the slider for the time of day, at a quarter past twelve on a day in December, and GERAET=handy on a phone
+//   node eigene-seite/pruefen.mjs foto      takes photos of the map and in the street, on a computer, and with GERAET=handy or quer on a phone. The finished
+//                                           ones land beside the pictures of the page, and are compared with what the page showed
 //   node eigene-seite/pruefen.mjs zeit [1840,1962]  the old maps and photos, all of them if no year is named. GERAET=computer does it on a computer, and
 //                                           BLICK=51.8,8.1,0,900,1,20 looks from there
 //   node eigene-seite/pruefen.mjs baeume [folder]   only takes the same pictures of trees every time and counts what is drawn, to
@@ -42,9 +44,9 @@ import { serve } from "./zeigen.mjs";
 
 const { chromium } = (() => { const need = createRequire(import.meta.url); try { return need("playwright"); } catch { return need("playwright-core"); } })();
 const root = join(dirname(fileURLToPath(import.meta.url)), ".."), pictures = join(root, ".cache/eigene-seite/bilder"), what = process.argv[2] ?? "handy";
-const PORTS = { tageszeit: 5310 + (process.pid % 200), naeher: 6100 + (process.pid % 400), zeit: 5900 + (process.pid % 200), saeulen: 5600 + (process.pid % 300), wetter: 5510 + (process.pid % 200), tastatur: 4116 + (process.env.GERAET ? 1 : 0), standort: 4110, laden: 4109, anhalten: 4108, zoom: 4515 + (process.pid % 200), handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, tempo: 4314, baeume: 4115 + (process.pid % 200), blick: 4800 + (process.pid % 700) }, port = PORTS[what], home = `http://localhost:${port}`;
+const PORTS = { foto: 6500 + (process.pid % 400), tageszeit: 5310 + (process.pid % 200), naeher: 6100 + (process.pid % 400), zeit: 5900 + (process.pid % 200), saeulen: 5600 + (process.pid % 300), wetter: 5510 + (process.pid % 200), tastatur: 4116 + (process.env.GERAET ? 1 : 0), standort: 4110, laden: 4109, anhalten: 4108, zoom: 4515 + (process.pid % 200), handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, tempo: 4314, baeume: 4115 + (process.pid % 200), blick: 4800 + (process.pid % 700) }, port = PORTS[what], home = `http://localhost:${port}`;
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
-const SCREENS = { tageszeit: { viewport: { width: 1200, height: 750 } }, naeher: { viewport: { width: 600, height: 450 } }, zeit: PHONE, saeulen: { viewport: { width: 480, height: 560 } }, wetter: { viewport: { width: 1200, height: 750 } }, tastatur: { viewport: { width: 1000, height: 640 } }, standort: { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }, laden: PHONE, anhalten: { viewport: { width: 360, height: 480 }, hasTouch: true, isMobile: true }, zoom: PHONE, handy: PHONE, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } }, tempo: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }, blick: { viewport: { width: 1200, height: 750 } }, stelle: { viewport: { width: 480, height: 560 } } };
+const SCREENS = { foto: { viewport: { width: 1200, height: 750 } }, tageszeit: { viewport: { width: 1200, height: 750 } }, naeher: { viewport: { width: 600, height: 450 } }, zeit: PHONE, saeulen: { viewport: { width: 480, height: 560 } }, wetter: { viewport: { width: 1200, height: 750 } }, tastatur: { viewport: { width: 1000, height: 640 } }, standort: { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }, laden: PHONE, anhalten: { viewport: { width: 360, height: 480 }, hasTouch: true, isMobile: true }, zoom: PHONE, handy: PHONE, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } }, tempo: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }, blick: { viewport: { width: 1200, height: 750 } }, stelle: { viewport: { width: 480, height: 560 } } };
 mkdirSync(pictures, { recursive: true });
 const server = await serve(join(root, ".cache/eigene-seite", what === "tempo" ? "vergleich" : ["baeume", "zoom"].includes(what) && process.argv[3] ? process.argv[3] : process.env.SEITE ?? "oelde"), port), wrong = [];
 const browser = await chromium.launch({ ...(process.env.CHANNEL && { channel: process.env.CHANNEL }), args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
@@ -425,6 +427,111 @@ if (what === "anhalten") {
     expect(Math.abs(left.turned - 30) < 3 && Math.abs(right.turned + 30) < 3, `${name} on the arrows to the sides: ${JSON.stringify([left, right])}`);
   }
   await shot("pfeile");
+  await finish();
+}
+
+if (what === "foto") {
+  const device = process.env.GERAET ?? "computer", finger = device !== "computer", view = `#blick=${process.env.BLICK ?? "51.8262,8.1437,60,300,0.3,20"}`, name = (kind) => `${device}-${kind}`;
+  await page.goto(`${home}/${view}`);
+  await page.waitForFunction(() => window.oelde?.buses() && window.oelde.trains() && window.oelde.turbines(), null, { timeout: 240_000 });
+  await page.waitForFunction(() => window.oelde.groundStatus().waiting === 0, null, { timeout: 60_000 }).catch(() => console.log("The sharp ground is still on its way"));
+  await wait(8000);
+  const seen = (...ids) => page.evaluate((all) => all.filter((s) => { const el = document.querySelector(s); return el?.getClientRects().length && getComputedStyle(el).visibility === "visible"; }), ids);
+  const choose = (word) => page.evaluate((w) => [...document.querySelectorAll("#photo button, #page button, #shot button")].find((b) => b.textContent === w).click(), word);
+  /** On a phone, the light opens and closes with a button. Elsewhere it stays open. */
+  const adjust = () => device === "handy" && press("#adjust");
+  const frame = () => page.evaluate(() => { const { x, y, width, height } = document.querySelector("#frame").getBoundingClientRect(); return { x, y, width, height }; });
+  /** Presses the shutter and keeps the finished photo. Compared with the page it must show the same, without seams between its tiles. */
+  const take = async (kind) => {
+    // What lies over the frame isn't on the photo.
+    const clip = await frame(), began = performance.now(), cover = (how) => page.evaluate((v) => { for (const id of ["tools", "hint"]) document.getElementById(id).style.visibility = v; }, how);
+    await cover("hidden");
+    const shown = (await page.screenshot({ clip, timeout: 120_000 })).toString("base64");
+    await cover("");
+    await press("#shoot");
+    await page.waitForSelector("#shot[open]", { timeout: 200_000 });
+    const [file] = await Promise.all([page.waitForEvent("download"), choose("Herunterladen")]), path = join(pictures, `${what}-${name(kind)}.jpg`);
+    await file.saveAs(path);
+    const found = await page.evaluate(async (before) => {
+      const print = document.querySelector("#print"), old = Object.assign(new Image(), { src: `data:image/png;base64,${before}` });
+      await Promise.all([print.decode(), old.decode()]);
+      const w = 240, h = Math.round((w * print.naturalHeight) / print.naturalWidth), [a, b] = [old, print].map((image) => { const g = Object.assign(document.createElement("canvas"), { width: w, height: h }).getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(image, 0, 0, w, h); return g.getImageData(0, 0, w, h).data; });
+      let off = 0, most = 0;
+      for (let y = 0; y < h; y += 8) for (let x = 0; x < w; x += 8) { let sum = 0, n = 0; for (let j = y; j < Math.min(h, y + 8); j++) for (let i = x; i < Math.min(w, x + 8); i++) for (let c = 0; c < 3; c++) { sum += a[(j * w + i) * 4 + c] - b[(j * w + i) * 4 + c]; n++; } off += Math.abs(sum / n); most = Math.max(most, Math.abs(sum / n)); }
+      return { width: print.naturalWidth, height: print.naturalHeight, off: off / (Math.ceil(h / 8) * Math.ceil(w / 8)), most };
+    }, shown);
+    console.log(kind, JSON.stringify(found), `${(readFileSync(path).length / 1048576).toFixed(1)} MB in ${((performance.now() - began) / 1000).toFixed(0)} s, ${file.suggestedFilename()}`);
+    expect(Math.abs((found.width * found.height) / (3840 * 2160) - 1) < 0.01, `${kind}: the photo has ${found.width} x ${found.height} pixels`);
+    expect(Math.abs(found.width / found.height / (clip.width / clip.height) - 1) < 0.01, `${kind}: the photo has another shape than the frame`);
+    expect(found.off < 4 && found.most < 40, `${kind}: the photo shows something else than the page, by ${found.off.toFixed(1)} on average and ${found.most.toFixed(0)} at most`);
+    expect(/^oelde-\d{4}(-\d\d){5}\.jpg$/.test(file.suggestedFilename()), `The photo is called ${file.suggestedFilename()}`);
+    await shot(name(`${kind}-fertig`));
+    await choose("Noch ein Foto");
+    expect(!(await seen("#shot")).length, "The finished photo doesn't go away");
+  };
+  if (device === "handy") { await press("#look"); await shot(name("ansicht")); }
+  const light = await page.evaluate(() => document.querySelector("#light span").textContent), hidden = ["#menu", "#over", "#weather", "#light", "#here", "#photos"], own = ["#photo", "#frame", "#shoot", "#ready"];
+  await page.focus("#photos");
+  await press("#photos");
+  await page.waitForFunction(() => document.body.classList.contains("shoots"), null, { timeout: 30_000 });
+  expect(!(await seen(...hidden)).length, `In the photo mode these still show: ${await seen(...hidden)}`);
+  expect((await seen(...own)).length === own.length, `The photo mode shows only ${await seen(...own)}`);
+  expect(await page.evaluate(() => document.activeElement.id) === "shoot", "The keyboard doesn't start on the shutter");
+  await wait(1500);
+  await shot(name("voll"));
+  // A tap moves nothing into the picture.
+  const { x, y, width, height } = await frame();
+  if (finger) await page.touchscreen.tap(x + width / 2, y + height * 0.45); else await page.mouse.click(x + width / 2, y + height * 0.45);
+  await wait(1500);
+  expect(!(await seen("#sheet.card")).length, "A tap opens a card in the photo mode");
+  await adjust();
+  await choose("Bewegung anhalten");
+  await wait(2500);
+  await shot(name("licht"));
+  await adjust();
+  for (const [word, ratio] of device === "handy" ? [["Voll"], ["Hoch", 9 / 16]] : [["Quer", 16 / 9], ["Quadrat", 1]]) {
+    await choose(word);
+    const { width: w, height: h } = await frame();
+    expect(!ratio || Math.abs(w / h / ratio - 1) < 0.02, `${word}: the frame is ${w} x ${h}`);
+    await wait(500);
+    if (ratio) await shot(name(word.toLowerCase()));
+    await take(word.toLowerCase());
+  }
+  // The way out: first the light on a phone, then the photo mode, and the map is as it was.
+  await page.keyboard.press("Escape");
+  await wait(600);
+  expect(!(await seen(...own)).length && (await seen("#menu", "#over", "#weather")).length === 3, `After the photo mode these show: ${await seen(...own, "#menu", "#over", "#weather")}`);
+  expect(await page.evaluate(() => document.querySelector("#light span").textContent) === light, "The light is another one after the photo mode");
+  await press("#t-mehr");
+  expect(await page.getAttribute("#hold", "aria-pressed") === "false", "Everything still stands after the photo mode");
+  if (device === "handy") await press("#close");
+  await shot(name("danach"));
+  // In the street, with and without the figure.
+  await press("#go");
+  await onFoot();
+  await wait(5000);
+  await shot(name("fuss-vorher"));
+  await press("#snap");
+  await wait(1500);
+  await adjust();
+  await choose("Ohne Figur");
+  await choose("Bewegung anhalten");
+  await wait(3000);
+  await shot(name("fuss-licht"));
+  // The arrow keys move the slider, and not the person.
+  const stood = await walker(), time = () => page.evaluate(() => document.querySelector("#sheet input[type=range]").value), was = await time();
+  await page.focus("#sheet input[type=range]");
+  await page.keyboard.press("ArrowRight");
+  await wait(600);
+  const stands = await walker();
+  expect(await time() !== was && Math.hypot(stands.x - stood.x, stands.z - stood.z) < 0.1, `An arrow key on the slider moves the person by ${Math.hypot(stands.x - stood.x, stands.z - stood.z).toFixed(1)} m, and the time from ${was} to ${await time()}`);
+  await page.keyboard.press("ArrowLeft");
+  await adjust();
+  await take("fuss");
+  await page.keyboard.press("Escape");
+  await wait(600);
+  expect(await page.evaluate(() => document.body.classList.contains("roams") && !document.body.classList.contains("shoots")), "Escape in the photo mode ends the walk too");
+  await shot(name("fuss-danach"));
   await finish();
 }
 

@@ -668,6 +668,16 @@ People usually stay about 90 meters above the houses. A page that has small thin
 - **A page's own views stay higher over the houses,** as they were before. `settled` on the running city gives such a view for any pose, and `setCamera` takes every pose as it is, so a link that someone shared brings people exactly to where they were.
 - `node eigene-seite/pruefen.mjs naeher` looks at every charging station of Oelde on the way out and says where one is hidden.
 
+## Photos sharper than the screen
+
+`photo()` on the running city gives a picture of a part of the view with about 8 million pixels, on a small phone too. `eigene-seite/seite/foto.js` builds a photo mode on it.
+
+- **It draws tiles on the canvas that is there already,** and puts them together on a flat one. A larger buffer would need several times the graphics memory for a moment, which is how a phone loses its page.
+- **Each tile is larger than what is kept of it.** A light is drawn as one point, and vanishes with its middle at the edge of a picture. Whatever you add as a point, keep it within `edgeOf` in `photo.ts`. The spray of waterfalls and the glow of Christmas lights can be larger, and may be cut off between two tiles.
+- **What keeps its width on the screen takes `dense()` in `view.ts`,** and not the pixel ratio of the renderer, or it gets too thin on a photo.
+- **The credit is up to the page.** The canvas holds only the city, and pictures need their credit like the map does, see `ATTRIBUTION.md`.
+- `framing(true)` hides the names over the city and keeps taps from choosing anything meanwhile, and `eyes(true)` on the walker leaves out the person.
+
 ## Time of day
 
 - **All light comes from one set of values.** `engine/light.ts` holds the colors and sun position for each time, and every shader reads them. Don't write a sun direction or light color into a shader.
