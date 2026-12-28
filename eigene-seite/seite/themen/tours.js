@@ -42,7 +42,7 @@ export const tours = {
     return {
       choices: KINDS.map(([key, name]) => ({ name, pressed: key === kind, press: () => { kind = key; city.trails({ show: kind, choose: null }); refresh(); } })),
       legend: routes.filter((t) => (kind === "foot") === (t.kind === "foot")).map((t) => ({ color: t.color, name: nameOf(t), value: km(t.km, t.whole ? 1 : 0), press: () => visit(t.id), pressed: t.id === chosen })),
-      note: kind === "bike" ? `Länge auf dieser Karte. Rote Schilder sind die ${nodes.length} Knotenpunkte.` : "Länge auf dieser Karte.",
+      note: `Die Längen gelten für diese Karte, viele Routen gehen weiter.${kind === "bike" ? ` Die roten Schilder sind die ${nodes.length} Knotenpunkte des Radnetzes.` : ""}`,
     };
   },
   card: (t, city) => card(t, city.trails().routes),

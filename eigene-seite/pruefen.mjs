@@ -140,7 +140,7 @@ if (what === "laden") {
   await page.evaluate(() => { document.querySelector("#page details").open = true; window.kept = document.querySelector("#page"); });
   await wait(6000);
   expect(await page.evaluate(() => document.querySelector("#page details").open), "The text about the data folds up again when a new answer comes");
-  await named("Nächste freie");
+  await named("Nächste freie Säule");
   await wait(9000);
   await shot("frei");
   expect(/^Ladesäule /m.test(await card()) && /\bfrei\b/.test(await card()) && /Meldung/.test(await card()), `The next free station shows ${await card()}`);
@@ -159,7 +159,7 @@ if (what === "laden") {
   expect(/^Ladesäule Rathaus/m.test(await card()), `A tap on a charging station opens ${await card()}`);
   // When nobody answers, nothing old stays on the map.
   answer = { at: 0, now, next: 1, keep: 600, failed: true, data: null };
-  await until("Without an answer, the card doesn't say so", () => /keine aktuellen Daten/.test(document.querySelector("#page").innerText) && !/belegt/.test(document.querySelector("#page").innerText));
+  await until("Without an answer, the card doesn't say so", () => /lässt sich gerade nicht abrufen/.test(document.querySelector("#page").innerText) && !/belegt/.test(document.querySelector("#page").innerText));
   await shot("ohne-daten");
   await theme("Windräder");
   await wait(1500);

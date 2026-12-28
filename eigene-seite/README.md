@@ -121,11 +121,22 @@ Neue Informationen bekommen keinen eigenen Knopf, sondern eine Kachel unter „T
 | `entries(city)`, `visit(city, id)` | Freiwillig: was die Suche im Thema findet (`name`, `kind`, `inside`), und der Blick darauf. `visit` aus `panel` führt dorthin. `entries` darf Daten nachladen und gibt dann ein Promise zurück |
 | `find(i, all)` | Nur für Flächen (`city.areas`): was unter der angetippten Fläche steht. `all` sind alle Flächen an dieser Stelle, die oberste zuerst. Hat die Seite selbst eine Fläche gewählt, fehlt es |
 | `over(goal)`, `stays` | Freiwillig: ein besserer Blick beim Einschalten, und ob das Thema beim Loslaufen anbleibt |
-| `next(city, from, wanted)`, `more`, `mine` | Freiwillig: der Weg zum nächsten Windrad und die Beschriftung dafür. Mit `mine` zählt der Weg vom eigenen Standort, wenn er bekannt ist |
+| `next(city, from, wanted)`, `more`, `mine` | Freiwillig: der Weg zum nächsten Windrad und die Beschriftung des Knopfs dafür, der von selbst im Blatt und auf der Infokarte steht. Mit `mine` zählt der Weg vom eigenen Standort, wenn er bekannt ist |
 
 `node eigene-seite/bauen.mjs --ausblick` zeigt zusätzlich die Themen, die noch in Arbeit sind (`SOON` in `themen.js`). Für die öffentliche Seite bleibt das weg.
 
 `--ohne=a2` lässt die A2 ganz weg, und `--ohne=wetter` das Wetter: das Thema oder den Knopf, die Abfrage bei Cloudflare und die Nennung in Hilfe, Datenschutz und Quellen. Texte, die nur dazu gehören, stehen in den Dateien zwischen `<!--nur a2-->` und `<!--/nur-->`. Das geht nur mit Quellen, bei denen `optional` steht, weil sonst nichts auf der Karte sie braucht. Ein anderer Name bricht den Bau ab. Beides zusammen heißt `--ohne=a2,wetter`.
+
+## Texte auf der Karte
+
+Damit neue Themen klingen wie die alten:
+
+- **Erst der Nutzen, dann der Handgriff:** „Für Höhe, Leistung und Alter ein Windrad antippen.“ Das letzte Wort kommt als `TAP` aus `seite/bau.js`, denn am Computer heißt es „anklicken“.
+- **Knöpfe sagen, was kommt:** „Nächstes Windrad“, nicht „Eins ansehen“.
+- **Fehler sagen, was fehlt und was hilft:** „Dieses Thema konnte nicht geladen werden. Bitte noch einmal versuchen.“
+- **Ein Wort für eine Sache:** antippen, Karte, Thema, Standort, Live-Status, Beispielfahrplan, außer Betrieb.
+- **Anrede:** auf der Karte ohne „Sie“ und „du“, also „Bitte noch einmal versuchen.“ Impressum, Datenschutz und Quellen siezen.
+- **Geschätztes heißt geschätzt.** Einzelheiten dazu gehören unter „Daten und Genauigkeit“ und nicht in den ersten Satz.
 
 ## Grenzen
 

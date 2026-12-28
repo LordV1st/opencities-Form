@@ -1,4 +1,4 @@
-import { number } from "../bau.js";
+import { number, TAP } from "../bau.js";
 
 const SEASONS = [["spring", "Mai"], ["summer", "Juli"], [null, "Luftbild"]];
 const CROPS = { wheat: "Weizen", barley: "Gerste", rye: "Roggen und Triticale", oats: "Hafer", maize: "Mais", rape: "Raps", beet: "Rüben", potato: "Kartoffeln", bean: "Bohnen und Erbsen", ley: "Ackergras und Klee", meadow: "Wiesen und Weiden", flowers: "Blühflächen", fallow: "Brache und Randstreifen", vegetable: "Gemüse und Erdbeeren", asparagus: "Spargel", orchard: "Obstbäume", berries: "Beeren", nursery: "Baumschulen", firs: "Weihnachtsbäume", coppice: "Schnellwachsende Hölzer" };
@@ -14,8 +14,8 @@ export const felder = {
     for (const { kind, area, color } of crops) if (CROPS[kind]) sums.set(kind, { area: (sums.get(kind)?.area ?? 0) + area, color });
     return {
       choices: SEASONS.map(([key, name]) => ({ name, pressed: key === season, press: () => { city.fields(key); refresh(); } })),
-      legend: season ? [...sums].sort((a, b) => b[1].area - a[1].area).map(([kind, { area, color }]) => ({ color, name: CROPS[kind], value: `${number(area)} ha` })) : [],
-      note: `Gemeldet für ${year}. Feld antippen zeigt, was dort wächst.`,
+      legend: season ? [...sums].sort((a, b) => b[1].area - a[1].area).map(([kind, { area, color }]) => ({ color, name: CROPS[kind], value: area < 1 ? "unter 1 ha" : `${number(area)} ha` })) : [],
+      note: `Gemeldet für ${year}. Ein Feld ${TAP}, um zu sehen, was dort wächst und wie groß es ist.`,
     };
   },
   card(f) {
