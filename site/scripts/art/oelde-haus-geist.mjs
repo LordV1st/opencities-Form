@@ -294,7 +294,8 @@ function bridge(P) {
     const end = P.wall(T, [from, max(a[1], a[1] - s * thick)], [from, min(a[1], a[1] - s * thick)]); end.pane(L.violet, 0, thick, LOW, z(0) + high);
     for (const h of own) { const c = (h[0][0] + h[1][0]) / 2; soldiers(f, P, L.violet, arched(c, 2.7, LOW, 87.55, 88.9, m).slice(2), 0.36, 0.015, [c, 87.3]); }
   }
-  P.plate(T, L.setts, [[from, GATE - wide], [0.02, GATE - wide], [0.02, GATE + wide], [from, GATE + wide]], (x) => roadAt(x), { step: P.light ? undefined : 2 });
+  // One piece for each slab, because a phone would draw the whole bent road as one straight board.
+  for (let i = 0; i < n; i++) { const [x, y] = [cuts[i], i + 1 < n ? cuts[i + 1] : 0.02]; P.plate(T, L.setts, [[x, GATE - wide], [y, GATE - wide], [y, GATE + wide], [x, GATE + wide]], (x) => roadAt(x)); }
   // At the corner between the bridge and the gatehouse, a pier of rough stone carries a small landing.
   P.block(T, L.rubble, -2.1, 0, GATE - wide - thick - 0.95, GATE - wide - thick, LOW, 89.92, { cap: L.gray });
   // The vaults under the road.
