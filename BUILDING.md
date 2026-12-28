@@ -839,6 +839,7 @@ A phone unpacks a WebP before it draws it. A picture of 1024 x 1024 pixels then 
 - **Pack landmarks again after a change.** Each packed picture names the WebP it was made from. If that changed, `npm run check` says so and `prepare.mjs` leaves the old one out, so phones get the WebP until someone runs `npm run pack` again. It packs only what is new, about two landmarks in a second.
 - **The packer:** ARM's [astcenc](https://github.com/ARM-software/astc-encoder/releases). Put it on your `PATH`, or name it in `ASTCENC`. We used 5.7.1. The viewer needs no code to unpack anything: the levels are packed once more with zlib, which every browser reads.
 - **How finely:** colors in blocks of 6 x 6 pixels, and the trees' light, which is soft, in 8 x 8. Letters on signs stay sharp at 6 x 6.
+- **What is empty still has a color.** Leaves up close take their color from the tree's picture, and some reach past its edge. `astcenc -a` makes everything black there, so trees got black rims on phones, while computers looked right. `rough` in `builder/ktx2.mjs` gives each empty block one color instead, for 2 % more. After packing, compare a tree close by with `GERAET=handy`, before and after.
 - **What isn't worth it:** the sharp ground, because the browser paints streets on it and its files would grow to several times their size, the wide photo, which loads before the map opens, and small pictures such as bark. Computers rarely read ASTC and have more memory, so they keep the WebP.
 
 ### Loading squares as people move
