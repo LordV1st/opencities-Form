@@ -31,7 +31,7 @@
 //                                           does it on a computer
 //   node eigene-seite/pruefen.mjs mitfahren a ride in a train, in a bus and in a car on the motorway, from behind and out of the front, and how each ends.
 //                                           GERAET=computer does it on a computer
-//   node eigene-seite/pruefen.mjs figur [Gehen,Besen]    whoever roams the map: standing, from the front, running and jumping, and on everything there is to ride
+//   node eigene-seite/pruefen.mjs figur [walk,broom]    whoever roams the map: standing, from the front, running and jumping, and on everything there is to ride
 //                                           or fly with, on the ground and in the air. GERAET=computer does it on a computer
 //   node eigene-seite/pruefen.mjs tv        the TV mode: words, themes and light of some stops, a ride, the buttons, the keys and the way back. GERAET=handy or
 //                                           quer does it on a phone
@@ -111,6 +111,9 @@ const tap = (spot) => (what === "computer" || process.env.GERAET === "computer" 
 /** Pulls the slider like a finger does: it reports each step on the way. Says whether it is still the same one afterwards. */
 const pull = (to) => page.evaluate((n) => { const s = document.querySelector("#sheet input[type=range]"); for (let i = Number(s.value); i !== n;) { i += Math.sign(n - i); s.value = i; s.dispatchEvent(new Event("input", { bubbles: true })); } return s === document.querySelector("#sheet input[type=range]"); }, to);
 const onFoot = () => page.waitForFunction(() => document.body.classList.contains("roams"), null, { timeout: 280_000 });
+/** The names of all ways to get around, and a tap on one of them. A button whose way the viewer doesn't know goes back to the one before. */
+const allWays = () => page.evaluate(() => [...document.querySelectorAll("#ways button")].map((b) => b.dataset.way));
+const choose = async (way, ms) => { await press(`#ways [data-way=${way}]`); await wait(ms); expect(await page.evaluate((w) => document.querySelector("#ways [aria-pressed=true]")?.dataset.way === w, way), `"${way}" doesn't work while someone roams`); };
 /** How far one direction is from another, in degrees from -180 to 180. */
 const apart = (a, b) => ((((a - b) % 360) + 540) % 360) - 180;
 /** Where someone on foot is, and which way they look, in degrees counted toward the west. */
@@ -940,7 +943,7 @@ if (what === "blick") {
 }
 
 if (what === "figur") {
-  const device = process.env.GERAET ?? "handy", ways = () => page.evaluate(() => [...document.querySelectorAll("#ways button")].map((b) => b.textContent)), picture = (name) => shot(`${device}-${name.toLowerCase().replaceAll(" ", "-").replaceAll("ß", "ss")}`);
+  const device = process.env.GERAET ?? "handy", picture = (name) => shot(`${device}-${name}`);
   /** Goes ahead for a moment and takes the picture on the way. */
   const going = async (name) => { await page.evaluate(() => window.oelde.walker().push(0, 0.9)); await wait(1500); await picture(name); await page.evaluate(() => window.oelde.walker().push(0, 0)); await wait(1500); };
   /** Looks from another side, in degrees. */
@@ -950,17 +953,15 @@ if (what === "figur") {
   await press("#go");
   await onFoot();
   await wait(9000);
-  for (const way of process.argv[3]?.split(",") ?? await ways()) {
-    await page.evaluate((n) => [...document.querySelectorAll("#ways button")].find((b) => b.textContent === n).click(), way);
-    await wait(2500);
-    expect(await page.evaluate((n) => [...document.querySelectorAll("#ways button")].find((b) => b.textContent === n).getAttribute("aria-pressed") === "true", way), `${way} isn't chosen after a tap on it`);
+  for (const way of process.argv[3]?.split(",") ?? await allWays()) {
+    await choose(way, 2500);
     await picture(way);
-    for (const [side, much] of [["vorn", 160], ["seite", -75]]) { await around(much); await wait(700); await picture(`${way} ${side}`); }
+    for (const [side, much] of [["vorn", 160], ["seite", -75]]) { await around(much); await wait(700); await picture(`${way}-${side}`); }
     await around(-85);
-    await going(`${way} unterwegs`);
+    await going(`${way}-unterwegs`);
     await press("#hover");
     await wait(3500);
-    await picture(`${way} schwebt`);
+    await picture(`${way}-schwebt`);
     await press("#hover");
     await page.waitForFunction(() => document.querySelector("#hover").getAttribute("aria-pressed") === "false", null, { timeout: 60_000 });
     await wait(4000);
@@ -2282,12 +2283,8 @@ expect(await page.evaluate(() => { const r = document.querySelector("#shrink").g
 const place = await page.evaluate(() => { const r = document.querySelector("#small").getBoundingClientRect(); return [r.left + r.width * 0.3, r.top + r.height * 0.6]; });
 await tap(place);
 await page.waitForFunction((was) => !document.querySelector("#plan").classList.contains("large") && document.querySelector("#street").textContent !== was, stood, { timeout: 60_000 }).catch(() => wrong.push(`A tap on the large map leads nowhere, still "${stood}"`));
-// Every way to get around loads. A button whose way the viewer doesn't know goes back to the one before.
-for (const way of await page.evaluate(() => [...document.querySelectorAll("#ways button")].map((b) => b.dataset.way))) {
-  await press(`#ways [data-way=${way}]`);
-  await wait(1500);
-  expect(await page.evaluate((w) => document.querySelector("#ways [aria-pressed=true]")?.dataset.way === w, way), `"${way}" doesn't work while someone roams`);
-}
+// Every way to get around loads.
+for (const way of await allWays()) await choose(way, 1500);
 expect(await page.evaluate(() => ["#menu", "#chips", "#sheet", "#tools"].every((id) => !document.querySelector(id).offsetParent)), "The menu of the map stays while someone roams");
 const kept = await page.evaluate(async () => ({ cookies: document.cookie, local: localStorage.length, session: sessionStorage.length, databases: (await indexedDB.databases()).length }));
 expect(!kept.cookies && !kept.local && !kept.session && !kept.databases && !(await context.cookies()).length, `keeps something on the device: ${JSON.stringify(kept)}`);

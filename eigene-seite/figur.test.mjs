@@ -3,53 +3,50 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { Bone, Quaternion, Vector3 } from "three";
+import { Quaternion, Vector3 } from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { BONES, LEAP } from "../packages/opencities/src/engine/people-pose.ts";
+import { open } from "./rundum.mjs";
 
-const folder = join(import.meta.dirname, "figur");
-/** What a glTF Binary file describes, and a way to read its lists of numbers. */
-function read(name) {
-  const file = readFileSync(join(folder, name)), long = file.readUInt32LE(12), what = JSON.parse(file.subarray(20, 20 + long)), start = 28 + long;
-  const list = (i) => {
-    const { bufferView, componentType, count, type } = what.accessors[i], { byteOffset } = what.bufferViews[bufferView], wide = { SCALAR: 1, VEC3: 3, VEC4: 4 }[type], short = componentType === 5122;
-    return Array.from({ length: count }, (_, n) => Array.from({ length: wide }, (_, k) => { const at = start + byteOffset + (n * wide + k) * (short ? 2 : 4); return short ? file.readInt16LE(at) / 32767 : file.readFloatLE(at); }));
-  };
-  return { what, list };
+const file = (name) => readFileSync(join(import.meta.dirname, "figur", name)), FIGURES = ["figur.glb", "figur-klein.glb"], [IDLE, RUN, JUMP] = ["idle", "run", "jump"].map((c) => `clips/${c}.glb`);
+/** The bones of a clip as the viewer loads them, and a way to put them where they are at the n-th moment. */
+async function moving(name) {
+  const { scene, animations: [{ tracks }] } = await new GLTFLoader().parseAsync(new Uint8Array(file(name)).buffer, ""), bones = BONES.map((b) => scene.getObjectByName(b)), spot = new Vector3();
+  const pose = (n) => { for (const { name, values, times } of tracks) { const [bone, what] = name.split("."); scene.getObjectByName(bone)[what].fromArray(values, (n * values.length) / times.length); } scene.updateMatrixWorld(true); };
+  /** How high the left and the right one of a pair is. */
+  const heights = (bone) => ["Left", "Right"].map((s) => scene.getObjectByName(s + bone).getWorldPosition(spot).y);
+  return { bones, times: [...tracks[0].times], pose, heights };
 }
-/** The bones of a file as three.js would have them, and a way to put them where they are at the n-th moment. */
-function moving(name) {
-  const { what, list } = read(name), bones = what.nodes.map((n) => { const b = new Bone(); b.name = n.name; b.position.set(...n.translation); return b; }), [{ samplers, channels }] = what.animations;
-  what.nodes.forEach((n, i) => n.children?.forEach((c) => bones[i].add(bones[c])));
-  const lines = channels.map(({ sampler, target: { node, path } }) => ({ values: list(samplers[sampler].output), bone: bones[node], path })), times = list(samplers[0].input).flat();
-  return { bones, times, pose(n) { for (const { values, bone, path } of lines) (path === "rotation" ? bone.quaternion : bone.position).set(...values[n]); bones[0].updateMatrixWorld(true); }, height: (bone) => bones.find((b) => b.name === bone).getWorldPosition(new Vector3()).y };
-}
-const SIDES = ["Left", "Right"], FILES = ["figur.glb", "figur-klein.glb"], CLIPS = ["idle", "run", "jump"].map((c) => `clips/${c}.glb`);
 
-test("the figure has every bone that gear, rides and shadows look for", () => {
-  const wanted = ["Hips", "Spine", "Spine01", "Spine02", "Head", ...SIDES.flatMap((s) => ["Arm", "ForeArm", "Hand", "UpLeg", "Leg", "Foot", "ToeBase"].map((b) => s + b))];
-  const bonesOf = (name) => read(name).what.nodes.filter((n) => n.translation).map(({ name, translation, children }) => ({ name, translation, children }));
-  for (const name of FILES) for (const bone of wanted) assert(bonesOf(name).some((b) => b.name === bone), `${name} has no ${bone}`);
+test("the figure and its movements have the bones that gear, rides and shadows look for", () => {
+  const bones = (name) => open(file(name)).json.nodes.slice(0, BONES.length).map(({ name, translation, children }) => ({ name, translation, children }));
+  assert.deepEqual(bones(FIGURES[0]).map((b) => b.name), BONES);
   // A clip that was made for another figure would pull it out of shape.
-  for (const name of [...FILES, ...CLIPS]) assert.deepEqual(bonesOf(name), bonesOf(FILES[0]), `${name} was made for another figure`);
+  for (const name of [FIGURES[1], IDLE, RUN, JUMP]) assert.deepEqual(bones(name), bones(FIGURES[0]), `${name} was made for another figure`);
 });
 
-test("standing and running go on where they began", () => {
-  for (const name of CLIPS.slice(0, 2)) {
-    const { bones, times, pose } = moving(name), all = (n) => { pose(n); return bones.map((b) => ({ at: b.getWorldPosition(new Vector3()), turn: b.getWorldQuaternion(new Quaternion()) })); }, first = all(0), last = all(times.length - 1);
-    first.forEach((f, i) => { assert(f.at.distanceTo(last[i].at) < 0.002, `${name}: ${bones[i].name} jumps by ${f.at.distanceTo(last[i].at).toFixed(3)} m`); assert(f.turn.angleTo(last[i].turn) < 0.01, `${name}: ${bones[i].name} jerks`); });
+test("standing and running go on where they began", async () => {
+  for (const name of [IDLE, RUN]) {
+    const { bones, times, pose } = await moving(name), all = (n) => { pose(n); return bones.map((b) => ({ at: b.getWorldPosition(new Vector3()), turn: b.getWorldQuaternion(new Quaternion()) })); }, first = all(0), last = all(times.length - 1);
+    first.forEach(({ at, turn }, i) => assert(at.distanceTo(last[i].at) < 0.002 && turn.angleTo(last[i].turn) < 0.01, `${name}: ${BONES[i]} jumps when it starts over`));
   }
 });
 
-test("nobody sinks into the ground, and whoever stands has both feet on it", () => {
-  const toes = (m) => Math.min(...SIDES.map((s) => m.height(`${s}ToeBase`))), ankles = (m) => Math.min(...SIDES.map((s) => m.height(`${s}Foot`)));
-  for (const name of CLIPS) { const m = moving(name); m.times.forEach((t, n) => { m.pose(n); assert(toes(m) > -0.03 && ankles(m) > 0.03, `${name} at ${t.toFixed(2)} s: the toes are at ${toes(m).toFixed(3)} m and the ankles at ${ankles(m).toFixed(3)} m`); }); }
-  const idle = moving(CLIPS[0]);
-  idle.times.forEach((_, n) => { idle.pose(n); for (const s of SIDES) assert(idle.height(`${s}ToeBase`) < 0.03 && idle.height(`${s}Foot`) < 0.09, "Someone who stands lifts a foot"); });
-  // These are the moments that avatar.ts knows: off the ground, tucked, feet down and standing again.
-  const jump = moving(CLIPS[2]), at = (time) => { jump.pose(jump.times.findIndex((t) => Math.abs(t - time) < 0.001)); return toes(jump); };
-  assert.deepEqual([0.53, 0.83, 1.1, 1.85].map((t) => at(t) > 0.12), [false, true, false, false], "The jump leaves the ground or lands at another time than avatar.ts expects");
+test("nobody sinks into the ground, and whoever stands has both feet on it", async () => {
+  for (const name of [IDLE, RUN, JUMP]) {
+    const { times, pose, heights } = await moving(name);
+    times.forEach((t, n) => {
+      pose(n);
+      const toes = heights("ToeBase"), ankles = heights("Foot"), said = `${name} at ${t.toFixed(2)} s: toes at ${toes.map((y) => y.toFixed(3))} m, ankles at ${ankles.map((y) => y.toFixed(3))} m`;
+      assert(Math.min(...toes) > -0.03 && Math.min(...ankles) > 0.03, said);
+      if (name === IDLE) assert(Math.max(...toes) < 0.03 && Math.max(...ankles) < 0.09, said);
+    });
+  }
+  const { times, pose, heights } = await moving(JUMP), up = (time) => { pose(times.findIndex((t) => Math.abs(t - time) < 0.001)); return Math.min(...heights("ToeBase")) > 0.12; };
+  assert.deepEqual(Object.values(LEAP).map(up), [false, true, false, false], "The jump leaves the ground or lands at another time than the viewer expects");
 });
 
 test("the page uses the figures that are there", () => {
-  const [, folderName, large, small] = readFileSync(join(import.meta.dirname, "seite/karte.js"), "utf8").match(/city\.explore\("\.\/(\w+)", mouse \? "([\w-]+)" : "([\w-]+)"/);
-  for (const name of [large, small]) assert(existsSync(join(import.meta.dirname, folderName, `${name}.glb`)), `${name}.glb is missing`);
+  const [, ...names] = readFileSync(join(import.meta.dirname, "seite/karte.js"), "utf8").match(/city\.explore\("\.\/figur", mouse \? "([\w-]+)" : "([\w-]+)"/);
+  for (const name of names) assert(existsSync(join(import.meta.dirname, "figur", `${name}.glb`)), `${name}.glb is missing`);
 });

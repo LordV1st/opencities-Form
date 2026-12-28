@@ -9,13 +9,15 @@ const LIMBS: [from: number, to: number, wide: number][] = [[0, 0, 0.105], [1, 2,
 export const COLUMNS = NUMBERS / 4, SPOTS = COLUMNS + 5, WIDE = SPOTS + CASTS.length;
 /** How bright a top, trousers and hair are in the picture before they get their color, as in `site/scripts/art/people`. */
 export const EVEN = 0.62;
+/** What the shape hands on to the paint. */
+const passed = /* glsl */ `varying vec2 vUv; varying vec3 vOut; varying vec3 vWorld; varying vec3 vTint; varying float vCut; varying float vUp; varying float vShow; varying float vDist;`;
 const row = /* glsl */ `uniform sampler2D uPeople; vec4 of(float who, int column) { return texelFetch(uPeople, ivec2(column, int(who + 0.5)), 0); }`;
 
 /** `aAt` is a corner in tenths of a millimeter, and what it belongs to: 1 for a top, 2 for trousers and 3 for hair, plus 4 where the picture is cut out. Up to four joints hold it. */
 export const personVertex = /* glsl */ `
   ${row}
   attribute vec4 aAt; attribute vec4 aOut; attribute vec4 aJoints; attribute vec4 aHold; attribute float aWho;
-  varying vec2 vUv; varying vec3 vOut; varying vec3 vWorld; varying vec3 vTint; varying float vCut; varying float vUp; varying float vShow; varying float vDist;
+  ${passed}
   void main() {
     vec4 at = vec4(aAt.xyz / 10000.0, 1.0); vec3 n = aOut.xyz, p = vec3(0.0), o = vec3(0.0);
     for (int i = 0; i < 4; i++) {
@@ -34,7 +36,7 @@ export const personVertex = /* glsl */ `
 export const avatarVertex = /* glsl */ `
   #include <skinning_pars_vertex>
   uniform float uCut;
-  varying vec2 vUv; varying vec3 vOut; varying vec3 vWorld; varying vec3 vTint; varying float vCut; varying float vUp; varying float vShow; varying float vDist;
+  ${passed}
   void main() {
     vec3 transformed = position, objectNormal = normal;
     #include <skinbase_vertex>
@@ -47,7 +49,7 @@ export const personFragment = /* glsl */ `
   ${fog}
   ${sunlight}
   uniform sampler2D uSheet; uniform float uStorm;
-  varying vec2 vUv; varying vec3 vOut; varying vec3 vWorld; varying vec3 vTint; varying float vCut; varying float vUp; varying float vShow; varying float vDist;
+  ${passed}
   void main() {
     if (vShow < 0.99 && fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453) > vShow) discard;
     vec4 seen = texture2D(uSheet, vUv);
@@ -62,7 +64,7 @@ export const personFragment = /* glsl */ `
     vec3 light = uShade * mix(vec3(0.44, 0.45, 0.47), vec3(0.70, 0.73, 0.78), 0.5 + 0.5 * n.y) + uBeam * sun * 0.62 + uNight * vec3(0.17, 0.13, 0.08) * (0.6 + 0.4 * n.y);
     float edge = pow(1.0 - max(dot(n, eye), 0.0), 4.0);
     c = c * light * mix(0.74, 1.0, smoothstep(0.0, 0.5, vUp)) + uShade * edge * 0.05;
-    #ifndef AVATAR
+    #ifdef BANDS
     // The bands on work clothes throw light back to where it comes from.
     c += (1.0 - vCut) * step(seen.a, 0.75) * (uNight * vec3(0.42, 0.45, 0.47) + uGlare * 0.10 * sun) * max(dot(n, eye), 0.0);
     #endif
@@ -76,7 +78,8 @@ export const shadowVertex = /* glsl */ `
   uniform vec3 uSun; attribute float aWho; varying vec3 vWorld; varying float vDist; flat varying vec4 vSpot[${FOURS}];
   void main() {
     vec4 place = of(aWho, ${COLUMNS}), self = of(aWho, ${COLUMNS + 1}), p;
-    vec2 slant = -uSun.xz / max(uSun.y, 0.25), far = slant * 1.95 * self.x, way = length(far) > 0.01 ? normalize(far) : vec2(0.0, 1.0), side = vec2(way.y, -way.x);
+    // The head comes first and is the highest, also of someone in the air.
+    vec2 slant = -uSun.xz / max(uSun.y, 0.25), far = slant * (of(aWho, ${SPOTS}).y - place.y + 0.15), way = length(far) > 0.01 ? normalize(far) : vec2(0.0, 1.0), side = vec2(way.y, -way.x);
     vec2 at = place.xz + side * position.x * 0.9 + way * mix(-0.7, length(far) + 0.5, position.z);
     vWorld = vec3(at.x, place.y + 0.03, at.y);
     ${CASTS.map((_, i) => `p = of(aWho, ${SPOTS + i}); p.y -= place.y; ${packed(i * 3)} = p.x + slant.x * p.y; ${packed(i * 3 + 1)} = p.z + slant.y * p.y; ${packed(i * 3 + 2)} = p.y;`).join("\n    ")}

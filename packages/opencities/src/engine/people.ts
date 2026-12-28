@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { bodyOf, poseOf, type Act, type Figure } from "./people-pose.ts";
-import { CASTS, COLUMNS, EVEN, personFragment, personVertex, shadowFragment, shadowVertex, SPOTS, WIDE } from "./people-shaders.ts";
+import { CROWN, shadePaint, sheetFor } from "./people-shade.ts";
+import { CASTS, COLUMNS, EVEN, personFragment, personVertex, SPOTS, WIDE } from "./people-shaders.ts";
 import { bytesOf, handOver, picture } from "./pictures.ts";
 
 type Triple = readonly [number, number, number];
@@ -57,7 +58,7 @@ export function peopleOf({ FIGURES, BYTES, SHEETS }: People, { renderer, group, 
   let gone = false, many = 0, /** When that file can be asked for, by the clock of the page. */ soonest = 0, /** Whether a shape was made for this picture. One is enough, because each takes a phone some milliseconds. */ made = false, /** Whether another one waits for the next picture. */ more = false;
   const ask = () => { soonest = Infinity; close().then((file) => { if (!gone) { files[0] = bytesOf(file.BYTES); wake(); } }, () => { soonest = performance.now() + AGAIN; }); };
   const figures = FIGURES.map((f, i) => {
-    const paint = keep(new THREE.ShaderMaterial({ vertexShader: personVertex, fragmentShader: personFragment, defines, side: THREE.DoubleSide, uniforms: { ...mine, uSheet: { value: null as THREE.Texture | null } } }));
+    const paint = keep(new THREE.ShaderMaterial({ vertexShader: personVertex, fragmentShader: personFragment, defines: f.bands ? { ...defines, BANDS: 1 } : defines, side: THREE.DoubleSide, uniforms: { ...mine, uSheet: { value: null as THREE.Texture | null } } }));
     const starts = f.shapes.map((s, level) => { const file = Math.min(1, level), start = ends[file]; ends[file] += sizeOf(s); return start; }), shapes: (Drawn | null)[] = f.shapes.map(() => null);
     const ready = picture(SHEETS[i]).then((t) => {
       if (gone) return t.dispose();
@@ -79,8 +80,7 @@ export function peopleOf({ FIGURES, BYTES, SHEETS }: People, { renderer, group, 
     };
     return { body: bodyOf(f), ready, at };
   });
-  const quad = new THREE.InstancedBufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 0, 1, -1, 0, 1], 3)).setIndex([0, 1, 2, 0, 2, 3]) as THREE.InstancedBufferGeometry;
-  const shadows = add(quad, keep(new THREE.ShaderMaterial({ vertexShader: shadowVertex, fragmentShader: shadowFragment, defines, uniforms: mine, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 })), 10);
+  const shadows = add(sheetFor(new THREE.InstancedBufferGeometry()), keep(shadePaint(defines, mine)), 10);
   const put = ({ shape, list }: Drawn, row: number) => { list.array[shape.instanceCount++] = row; };
   return {
     /** When everybody's picture is here. */
@@ -100,8 +100,7 @@ export function peopleOf({ FIGURES, BYTES, SHEETS }: People, { renderer, group, 
       const seen = tall * (small ? 0.6 : 1), level = seen > PIXELS[0] ? 0 : seen > PIXELS[1] ? 1 : 2;
       put(f.at(level), row);
       if (p.shade === false || seen < SHADE) return;
-      // The first one is the head, whose middle is above its joint.
-      CASTS.forEach((j, i) => { const [x, y, z] = spots[j]; set(SPOTS + i, p.x + (x * cos + z * sin) * p.size, p.y + (y + (i ? 0 : 0.09)) * p.size, p.z + (z * cos - x * sin) * p.size); });
+      CASTS.forEach((j, i) => { const [x, y, z] = spots[j]; set(SPOTS + i, p.x + (x * cos + z * sin) * p.size, p.y + (y + (i ? 0 : CROWN)) * p.size, p.z + (z * cos - x * sin) * p.size); });
       put(shadows, row);
     },
     /** Shows everybody who was put in. */

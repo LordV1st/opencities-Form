@@ -5,7 +5,7 @@ import { addTraveler } from "../beside.ts";
 import type { buildLight } from "../light.ts";
 import { loadAvatar, type Seat } from "./avatar.ts";
 import { aboveHead, arrowOf, bubbleOf, fits, labelOf, NAME } from "./bubble.ts";
-import { isGear, isRide, type PaintName, type Way } from "./kit.ts";
+import { isGear, isRide, ME, type PaintName, type Way } from "./kit.ts";
 import { loadRide, type Ride } from "./rides/index.ts";
 import type { Skin } from "./streets.ts";
 import { apart, edgeOf, nearestOf, type Step, trackOf } from "./track.ts";
@@ -15,8 +15,6 @@ export type Other = Step & { way: Way; coat: PaintName };
 type Avatar = Awaited<ReturnType<typeof loadAvatar>>;
 /** Whoever takes people along: where they are, and the seats of what they ride. Without seats, as with flying gear, people fly beside them. */
 export type Host = { x: number; y: number; z: number; turn: number; air: boolean; speed: number; seats?: THREE.Object3D[]; /** How the people they take along sit. */ sit?: Seat };
-/** The person at this screen, as the one who takes others along. */
-export const ME = "me";
 /** `body` is what is seen of them, once it has loaded. */
 type One = { avatar: string; now: Other; track: ReturnType<typeof trackOf>; far: number; bubble: ReturnType<typeof bubbleOf>; label: ReturnType<typeof labelOf>; arrow: ReturnType<typeof arrowOf>; /** Whether they chose a name. */ named: boolean; body: Avatar | null; ride: Ride | null; /** What the ride is, or is becoming. */ riding: string; wanted: boolean; coming: boolean; grown: number; air: boolean; tries: number; /** Whose ride they are on, and in which seat. */ on: string | null; seat: number };
 
@@ -56,7 +54,7 @@ export function othersOf({ scene, light, skin, renderer, ground, folder, car }: 
     o.coming = true;
     queue = queue.then(async () => {
       if (!here(o)) return;
-      const made = await loadAvatar(folder, o.avatar, renderer, light, skin, shelf);
+      const made = await loadAvatar(folder, o.avatar, renderer, skin, shelf);
       if (!here(o)) return made.dispose();
       o.body = made;
       made.group.scale.setScalar(0.01);
@@ -188,7 +186,7 @@ export function othersOf({ scene, light, skin, renderer, ground, folder, car }: 
         }
         o.air = p.air;
         body.group.scale.setScalar(size);
-        body.step(dt);
+        body.step(dt, o.far);
         // Nobody blocks the view of someone standing in the same spot.
         const close = eye.distanceTo(head.set(p.x, p.y + 1.2, p.z)) < 1.2;
         if (close) body.group.visible = false;
@@ -205,7 +203,7 @@ export function othersOf({ scene, light, skin, renderer, ground, folder, car }: 
         const p = o.track.at(now);
         body.sit(null);
         body.group.position.set(p.x, p.y, p.z); body.group.rotation.set(0, p.turn, 0);
-        body.play("idle"); body.step(dt);
+        body.play("idle"); body.step(dt, o.far);
       }
       const taken = guest && all.get(guest.on);
       if (guest && taken) seated(guest.body, hostOf(taken, now), guest.seat, dt, high(hostOf(taken, now)));

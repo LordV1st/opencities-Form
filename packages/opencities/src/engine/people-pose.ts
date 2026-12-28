@@ -4,7 +4,7 @@ type Vec = readonly [x: number, y: number, z: number];
 /** A turn in space, as x, y, z and w. */
 type Turn = readonly [number, number, number, number];
 /** A figure as `site/scripts/art/people` writes it, in meters: x to its left, y up and z ahead. */
-export type Figure = { name: string; tall: number; /** Corners and numbers of the index of each shape, the most detailed first. */ shapes: readonly (readonly [corners: number, index: number])[]; joints: readonly Vec[]; /** How fast they like to walk, in meters a second, and colors of hair that suit them. */ pace?: number; hairs?: readonly string[]; child?: boolean };
+export type Figure = { name: string; tall: number; /** Corners and numbers of the index of each shape, the most detailed first. */ shapes: readonly (readonly [corners: number, index: number])[]; joints: readonly Vec[]; /** How fast they like to walk, in meters a second, and colors of hair that suit them. */ pace?: number; hairs?: readonly string[]; child?: boolean; /** Whether their clothes have silver bands. */ bands?: boolean };
 /** What a hand does: where its palm rests, which way its fingers point and its palm looks, and how much it does so, from 0 to 1. */
 export type Grip = { at: Vec; point?: Vec; palm?: Vec; much: number };
 export type Act = {
@@ -17,7 +17,12 @@ export type Act = {
 
 /** The joints, each after the one that carries it. */
 export const CARRIES = [-1, 0, 1, 2, 3, 4, 3, 6, 7, 8, 9, 3, 11, 12, 13, 14, 0, 16, 17, 18, 0, 20, 21, 22] as const;
-const [PELVIS, SPINE, , CHEST, NECK, HEAD] = [0, 1, 2, 3, 4, 5], ARM = [6, 11], LEG = [16, 20];
+export const [PELVIS, SPINE, , CHEST, NECK, HEAD] = [0, 1, 2, 3, 4, 5];
+const ARM = [6, 11], LEG = [16, 20];
+/** What avatars call the same joints. Their files, their gear and their shadows go by these names, and the spine counts from the top. */
+export const BONES = ["Hips", "Spine02", "Spine01", "Spine", "neck", "Head", ...["Left", "Right"].flatMap((s) => ["Shoulder", "Arm", "ForeArm", "Hand", "Fingers"].map((b) => s + b)), ...["Left", "Right"].flatMap((s) => ["UpLeg", "Leg", "Foot", "ToeBase"].map((b) => s + b))];
+/** Seconds into an avatar's jump: leaving the ground, tucked at the top, feet down, and standing again. */
+export const LEAP = { off: 0.53, top: 0.83, down: 1.1, up: 1.85 };
 /** How many numbers a posed figure needs: three rows of four for each joint. */
 export const NUMBERS = CARRIES.length * 12;
 /** Length of two steps, as a share of how tall someone is. */

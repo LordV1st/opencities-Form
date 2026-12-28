@@ -54,7 +54,7 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
   const motorDecks = deckPaths ? decks.filter((_, i) => !deckPaths[i] || deckPaths[i] === "lanes") : decks;
   let walk: number[][] | undefined;
   void file.then((f) => { walk = f?.paths?.walk; });
-  const skin = { defines: city.skin.defines, uniforms: { ...city.skin.uniforms, ...city.light } }, avatar = await loadAvatar(folder, name, renderer, city.light, skin);
+  const avatar = await loadAvatar(folder, name, renderer, city.skin);
   if (cancelled()) { avatar.dispose(); return null; }
   const ground = pavedOn(city.ground, floors), walls = worldOf(solids, ground, decks, roofsNear(street ? [] : city.pieces()), tunnels, pits, deckPaths), streetsNow = city.streets(), net = roadsOf(streetsNow), things = thingsOf(ground, net);
   /** Buildings, and also trees, posts and cars, and the platforms of a bus station. */
@@ -220,7 +220,7 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
   } else if (start.high !== undefined) aloft(start.high, start.facing);
   avatar.group.position.copy(at);
   addTraveler(city.scene, avatar.group, avatar.jets, lamp.group, bubble.sprite, label.sprite);
-  const streets = streetsOf(city.scene, roads, green, city.surface, city.skin, city.country, pits, city.rough, city.paved), posts = postsOf(city.scene, net, walls, skin.uniforms, city.spots, city.dim, left, things.stand, city.country, stands);
+  const streets = streetsOf(city.scene, roads, green, city.surface, city.skin, city.country, pits, city.rough, city.paved), posts = postsOf(city.scene, net, walls, city.skin.uniforms, city.spots, city.dim, left, things.stand, city.country, stands);
   const who: Body[] = [];
   let standing = 0;
   // Traffic follows the same lights that people see.
@@ -234,7 +234,7 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
       streets.paths(f.paths);
       posts.keepClear(roadsOf([...f.paths.cycles, ...f.paths.blue, ...f.paths.walk]));
     }
-    shops = shopsOf(city.scene, walls, net, f, spot, skin.uniforms, city.closeUp.small);
+    shops = shopsOf(city.scene, walls, net, f, spot, city.skin.uniforms, city.closeUp.small);
   });
   const caster = new THREE.Raycaster();
   const poseCar = (dt: number, floor: number, hovering: boolean, boost: boolean, wheel: number, pedaling = false) => {
@@ -371,7 +371,7 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
     /** Tells someone each time driving or hovering starts or stops. */
     watch(f: (d: Doing) => void) { tell = f; say(); },
     /** Another person is here, or has moved. `car` is the file of the car. */
-    meet(id: string, who: string, step: Other, car: string, name = "") { if (!closed()) (others ??= othersOf({ scene: city.scene, light: city.light, skin, renderer, ground: world.ground, folder, car })).set(id, who, step, name); },
+    meet(id: string, who: string, step: Other, car: string, name = "") { if (!closed()) (others ??= othersOf({ scene: city.scene, light: city.light, skin: city.skin, renderer, ground: world.ground, folder, car })).set(id, who, step, name); },
     /** They left. Without an id, everybody did. */
     part(id?: string) { if (id === undefined) others?.clear(); else others?.remove(id); },
     /** Someone got on another person's ride, or on this person's with `ME`, or off with null. */

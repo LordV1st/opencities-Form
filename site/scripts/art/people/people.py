@@ -36,7 +36,7 @@ SUITS = {
     "male_casualsuit02": ["trousers", "coat"], "female_elegantsuit01": ["trousers", "coat"],
 }
 #: Nobody here is a real person. `wear` lists MakeHuman's own clothes (CC0). `tall` is in meters.
-#: The viewer reads how fast passers like to walk, in meters a second, which colors of hair suit them, and who is a child. It also colors their tops, trousers and hair, except where `dyed` says how they are.
+#: The viewer reads how fast passers like to walk, in meters a second, which colors of hair suit them, who is a child, and whose clothes have silver bands. It also colors their tops, trousers and hair, except where `dyed` says how they are.
 PEOPLE = {
     "loader": dict(tall=1.80, gender=1, age=.68, muscle=.62, weight=.62, race=WHITE, skin="middleage_caucasian_male", eyes="blue", wear=["male_worksuit01", "shoes03"], hair="short04", crew={"trousers": ORANGE, "shirt": ORANGE, "sleeve": NAVY, "hair": (.36, .28, .20)}, cap=NAVY),
     "mate": dict(tall=1.77, gender=1, age=.52, muscle=.62, weight=.5, race={"african": .55, "caucasian": .45}, skin="young_african_male", eyes="brown", wear=["male_casualsuit05", "shoes03"], hair="short02", crew={"trousers": ORANGE, "coat": ORANGE, "shirt": NAVY, "hair": (.10, .085, .075)}),
@@ -629,7 +629,7 @@ def make(name):
         s["at"], s["normal"] = np.concatenate([np.round(s["at"] * 10000), s["role"][:, None]], 1), np.pad(np.round(s["normal"] * 127), ((0, 0), (0, 1)))
         data += b"".join(np.asarray(s[k]).astype(t).tobytes() for k, t in kinds_of_number.items())
     (ROOT / "made" / f"{name}.bin").write_bytes(data)
-    (ROOT / "made" / f"{name}.json").write_text(json.dumps({"name": name, **{k: p[k] for k in ("tall", "pace", "hairs", "child") if k in p}, "shapes": [[len(s["at"]), len(s["index"])] for s in shapes], "joints": [turned(J[n]) for n in NAMES]}))
+    (ROOT / "made" / f"{name}.json").write_text(json.dumps({"name": name, **{k: p[k] for k in ("tall", "pace", "hairs", "child") if k in p}, **({"bands": True} if "crew" in p else {}), "shapes": [[len(s["at"]), len(s["index"])] for s in shapes], "joints": [turned(J[n]) for n in NAMES]}))
     print(name, [(len(s["at"]), len(s["index"]) // 3) for s in shapes], f"{(face >= 0).mean():.0%} of the sheet", round(time.time() - began, 1), "s", flush=True)
 
 

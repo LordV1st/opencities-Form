@@ -13,6 +13,7 @@ The people in `packages/opencities/src/engine/people/`, and whoever roams Oelde'
 | File | What it does |
 | --- | --- |
 | `people.py` | Grows each person from the numbers in `PEOPLE`, dresses them, cuts away what clothes hide, lays skin and clothes on one picture with the light in their folds, and makes three shapes, from 6,400 triangles to 340 |
+| `made.mjs` | Reads what `people.py` made, for the two scripts that pack it |
 | `figure.mjs` | Packs `you` as the glTF files that `explore/avatar.ts` reads: the figure for computers and for phones, and how it stands, runs and jumps. Its bones have the names that every avatar has, so gear and rides fit it |
 | `moves.mjs` | How it runs and jumps, as angles of hips, knees, ankles and arms over time. Standing comes from `people-pose.ts`, as for the others |
 | `write.mjs` | Packs shapes and pictures into files the viewer can import, with the most detailed shapes in a file of their own, and the pictures in a size for computers and one for phones |

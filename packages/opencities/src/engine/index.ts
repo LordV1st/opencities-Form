@@ -7,7 +7,7 @@ export { KNOWN, howKnown, type Business, type BuildingEdit, type Checked, type E
 export type { ShopCard } from "./explore/shops.ts";
 export { isGear, isRide, PAINTS, SEATS, shared, SOLO, wayOf, WAYS } from "./explore/kit.ts";
 export type { PaintName, Way } from "./explore/kit.ts";
-export { ME } from "./explore/others.ts";
+export { ME } from "./explore/kit.ts";
 export { neighborsOf, regions, type Region, type Shown } from "./regions.ts";
 export type { Here } from "./here.ts";
 export type { Calendar } from "./seasons.ts";

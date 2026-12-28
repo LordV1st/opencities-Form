@@ -31,7 +31,7 @@ export type Design = {
 
 /** Something to ride that is made of simple shapes. The avatar's light falls on it, because the person sits on it in the open. */
 export function rideOf(renderer: THREE.WebGLRenderer, light: Light, d: Design) {
-  const group = new THREE.Group(), pivot = new THREE.Group(), root = new THREE.Group(), seats = [d.seat, ...(d.more ?? [])].map((at) => { const s = new THREE.Group(); s.position.set(...at); return s; }), seat = seats[0], jets = jetsOf(renderer, light, d.trail), MID = 0.6;
+  const group = new THREE.Group(), pivot = new THREE.Group(), root = new THREE.Group(), seats = [d.seat, ...(d.more ?? [])].map((at) => { const s = new THREE.Group(); s.position.set(...at); return s; }), seat = seats[0], jets = jetsOf(renderer, light.uNight, d.trail), MID = 0.6;
   // It rolls around its middle, not the road.
   root.position.y = -MID; pivot.rotation.order = "YXZ";
   root.add(d.body, ...seats); pivot.add(root);
