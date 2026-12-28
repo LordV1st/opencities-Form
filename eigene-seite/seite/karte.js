@@ -10,6 +10,9 @@ import { plain, search } from "./suche.js";
 import { GROUPS, MENU, THEMES, fitting } from "./themen.js";
 import { weather } from "./wetterknopf.js";
 import { askCompass, canLocate, follow } from "./ortung.js";
+import { above, around as over, closest } from "./blick.js";
+import { lightOver } from "./licht.js";
+import { guide } from "./unterwegs.js";
 import { hinweise as NOTES } from "../korrekturen.json";
 
 const WAYS = [["walk", "Gehen"], ["coupe", "Auto"], ["broom", "Besen"], ["balloons", "Ballons"], ["carpet", "Teppich"], ["duck", "Ente"], ["bird", "Großer Vogel"]];
@@ -19,19 +22,21 @@ const { id: PLACE, center: CENTER, box: BOX } = KARTE, WIDE = 111320 * Math.cos(
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches, mouse = matchMedia("(hover: hover) and (pointer: fine)").matches;
 /** Only something that people carry around needs to show where they are. */
 const carried = matchMedia("(pointer: coarse)").matches && canLocate();
-let city = null, me = null, flight = 0, light = 0, bound = null, names = {};
+let city = null, me = null, flight = 0, /** Which of the lights is on. The map opens in the one that Oelde has right now. */ light = LIGHTS.findIndex(([id]) => id === lightOver(CENTER, Date.now())), bound = null, names = {};
 
 // Messages.
 let slow = 0;
-const say = (text, { wait = false, retry = false } = {}) => {
+/** What this page is. On a phone nothing else says it. */
+const hello = () => { const p = make("p", "", { className: "hello" }); p.append(make("strong", "Oelde erkunden"), "Die Stadt als 3D-Karte, von oben und zu Fuß."); return p; };
+const say = (text, { wait = false, retry = false, first = false } = {}) => {
   clearTimeout(slow);
   $("msg").hidden = !text;
-  $("msg").replaceChildren(...(wait ? [make("span", "", { className: "wheel" })] : []), make("p", text ?? ""));
+  $("msg").replaceChildren(...(first ? [hello()] : []), ...(wait ? [make("span", "", { className: "wheel" })] : []), make("p", text ?? ""));
   if (retry) $("msg").append(make("button", "Neu laden", { className: "main", onclick: () => location.reload() }));
 };
 const loading = () => {
-  say("Oelde wird geladen …", { wait: true });
-  slow = setTimeout(() => say("Oelde wird geladen … Mit langsamem Internet dauert es etwas länger.", { wait: true }), 9000);
+  say("Oelde wird geladen …", { wait: true, first: true });
+  slow = setTimeout(() => say("Oelde wird geladen … Mit langsamem Internet dauert es etwas länger.", { wait: true, first: true }), 9000);
 };
 let toasted = 0;
 const toast = (text, long = 3500) => { clearTimeout(toasted); $("toast").textContent = text; toasted = setTimeout(() => { $("toast").textContent = ""; }, long); };
@@ -40,14 +45,14 @@ const hint = (text, long = 0) => { clearTimeout(hinted); $("hint").textContent =
 const canDraw = () => { try { const gl = document.createElement("canvas").getContext("webgl2"); gl?.getExtension("WEBGL_lose_context")?.loseContext(); return Boolean(gl); } catch { return false; } };
 
 // What stands there. Every card has the same shape: a name, a notice if something changed, rows of a label and a value, a note and a link.
-/** `theme` puts its sign on the card, `states` says what several things do right now, `bars` compares numbers by their length, `linked` is what the link says, `items` lists other things to open, `foot` is small print and `more` a row of buttons below, such as for the next one of its kind. A function in place of the words is asked again each time, for what changes while people read. */
+/** `theme` puts its sign on the card, `states` says what several things do right now, `bars` compares numbers by their length, `linked` is what the link says, `items` lists other things to open, `foot` is small print, `spot` is a place that people can share or walk to, and `more` a row of buttons below, such as for the next one of its kind. A function in place of the words is asked again each time, for what changes while people read. */
 const inform = (words) => {
   const say = typeof words === "function" ? words : () => words, { name, theme } = say();
-  sheet.push({ id: "card", card: true, gone: () => city?.select(null), title: name, theme, tab: theme ? "themen" : "orte", body: () => { const { notice, what = "", states: now = [], rows: list = [], bars: many = [], link, linked = "Mehr dazu", items: told = [], foot, more = [] } = say(); return [
+  sheet.push({ id: "card", card: true, gone: () => city?.select(null), title: name, theme, tab: theme ? "themen" : "orte", body: () => { const { notice, what = "", states: now = [], rows: list = [], bars: many = [], link, linked = "Mehr dazu", items: told = [], foot, spot, more = [] } = say(); return [
     ...(notice || what ? [make("p", "", { className: "what" })].map((p) => { p.append(...(notice ? [make("strong", notice)] : []), what); return p; }) : []),
     ...(now.length ? [states(now)] : []), ...(list.length ? [rows(list)] : []), ...(many.length ? [bars(many)] : []),
     ...(/^https?:/.test(link ?? "") ? [make("p", "", { className: "link" })].map((p) => { p.append(make("a", linked, { href: link, target: "_blank", rel: "noopener" })); return p; }) : []),
-    ...(told.length ? [items(told)] : []), ...(foot ? [small(foot)] : []), ...(more.length ? [buttons(more)] : []),
+    ...(told.length ? [items(told)] : []), ...(foot ? [small(foot)] : []), ...(spot ? [buttons([{ name: "Teilen", icon: "i-share", press: () => share(spot) }, { name: "Loslaufen", icon: "i-walk", press: () => setOut(spot) }])] : []), ...(more.length ? [buttons(more)] : []),
   ]; } });
   hint();
 };
@@ -59,29 +64,45 @@ const warn = ({ name, notice, text, source }) => inform({ name, notice, what: te
 const picked = (it) => {
   const note = it && NOTES.find((n) => n.building === it.id);
   if (note) return warn(note);
-  const name = it && (it.edit?.name ?? it.facts?.name ?? it.business?.name ?? (it.edit && "Haus"));
-  if (!name) return quiet();
-  const sight = SIGHTS.find((s) => s.ids.includes(it.id)), [address, link, made] = names[it.id] ?? [], height = it.edit?.facts?.height;
-  inform({ name, what: sight?.line, link: sight?.link ?? link, rows: [...(address ? [["Adresse", address]] : []), ...(height ? [["Höhe", `${number(height.value, 1)} m`]] : []), ["Form", made ?? it.edit?.made ?? "vereinfacht"]] });
+  if (!it) return quiet();
+  const known = it.edit?.name ?? it.facts?.name ?? it.business?.name, i = SIGHTS.findIndex((s) => s.ids.includes(it.id)), sight = SIGHTS[i], [address, link, made] = names[it.id] ?? [], height = it.edit?.facts?.height?.value;
+  // Most houses have no name, and who lives there is nobody's business. How high they are answers the tap all the same.
+  inform({
+    name: known ?? (it.edit ? "Haus" : "Gebäude"), what: sight?.line, link: sight?.link ?? link,
+    rows: [...(address ? [["Adresse", address]] : []), ...(height ? [["Höhe", `${number(height, 1)} m`]] : it.tall > 1.5 ? [["Höhe", `etwa ${number(it.tall)} m`]] : []), ["Form", made ?? it.edit?.made ?? "vereinfacht"]],
+    ...(known && { spot: { at: it.at ?? it.business.at, i } }),
+  });
 };
 
 // The themes. One at most is on, and it stays on while people look around, until they switch it off or choose another.
 const ready = new Set();
 let active = null, /** Until the active theme lies on the map. */ laying = null;
 const ORTE = { id: "orte", tab: "orte", title: "Orte" }, THEMEN = { id: "themen", tab: "themen", title: "Themen" }, MEHR = { id: "mehr", tab: "mehr", title: "Mehr" };
+/** How the map sits on the screen, for a view that has to show something whole. */
+const frame = () => { const { clientWidth: w, clientHeight: h } = $("city"); return { wide: w / h, up: w < 640 && w / h < 0.8 ? 54 : 38, free: wide.matches ? 0.8 : 0.45 }; };
+/** A view with those of the spots in it that are nearest to the middle of the map. */
+const nearView = (spots, least, many, from = farFrom) => { const near = closest(spots, from, many); return near.length ? over(near, frame(), least) : null; };
+/** The sheet of a theme is low, so its view rises only a little over it. */
+const LOW = 0.07;
+/** Where people looked before the view rose for a theme. Whoever goes straight on to the next one starts there again, so that the view doesn't wander off from theme to theme. */
+let rose = null;
 /** `still` leaves the view as it is, such as the one of a link. */
 const showTheme = (theme, still = false) => {
-  if (!city || !ready.has(theme.id)) return toast("Dieses Thema lädt noch. Bitte gleich noch einmal versuchen.");
+  if (!city || !(theme.list || ready.has(theme.id))) return toast("Dieses Thema lädt noch. Bitte gleich noch einmal versuchen.");
   if (active !== theme) {
     leaveTheme(); active = theme;
+    // Every theme shows itself: from the side, houses and trees hide most of what it lays on the map.
+    const goal = rose?.turn === flight ? rose.from : city.gaze().goal, from = (spot) => apart(goal.at, spot);
+    const pose = still ? null : theme.over(goal, city, { above: (least) => above(goal, least), near: (spots, least, many) => nearView(spots, least, many, from) });
+    if (pose) { glide(raised({ down: LOW, ...pose })); mark(-1); rose = { turn: flight, from: goal }; }
     // Some themes fetch their numbers only now.
-    const pose = still ? null : theme.over?.(city.gaze().goal);
-    if (pose) { glide(pose); mark(-1); }
     laying = Promise.resolve(theme.on(city)).then(() => sheet.fresh(theme.id)).catch((error) => { console.error(error); if (active === theme) leaveTheme(); toast("Dieses Thema konnte nicht geladen werden. Bitte noch einmal versuchen."); });
   }
-  sheet.open(THEMEN, panelOf(theme));
+  reopen(theme);
   showChips();
 };
+/** Opens the page of the theme that is on, or the list whose places are on the map. */
+const reopen = (theme) => sheet.open(...(theme.list ? [ORTE, theme.list] : [THEMEN, panelOf(theme)]));
 const leaveTheme = () => {
   if (!active) return;
   const theme = active;
@@ -97,7 +118,7 @@ const nextOf = (theme, wanted) => goTo(theme.next(city, theme.mine && mine?.at ?
 /** Flies to something of a theme that people chose from a list, and opens its card. */
 const visitIn = async (theme, id) => { showTheme(theme, true); await laying; if (active === theme) goTo(theme.visit(city, id)); };
 /** The page of a theme. It says the same things in the same order for every theme: what it is, choices, what the colors mean, and where the data comes from. */
-const panelOf = (theme) => ({ id: theme.id, tab: "themen", title: theme.name, theme, body: () => {
+const panelOf = (theme) => ({ id: theme.id, tab: "themen", title: theme.name, theme, low: true, body: () => {
   const { text, choices, swatches, legend = [], items: told = [], buttons: more = [], note } = theme.panel(city, { refresh: () => sheet.fresh(theme.id), next: (wanted) => nextOf(theme, wanted), visit: (id) => visitIn(theme, id) }), about = $(`about-${theme.id}`);
   const list = make("ul", "", { className: "legend" });
   for (const { color, mark: sign, name, value, press, pressed } of legend) {
@@ -121,7 +142,7 @@ const tapped = async (theme, found, ...more) => {
 };
 /** What the map tells about taps. Several themes may hear the same, and then the one that is on answers. */
 const hears = Object.fromEntries(THEMES.filter((t) => t.taps).map((t) => [t.taps, (...told) => tapped(active?.taps === t.taps ? active : t, ...told)]));
-THEMEN.body = () => [make("p", "Das nächste Thema löst das vorige ab.", { className: "note" }), ...GROUPS.flatMap(([group, title]) => {
+THEMEN.body = () => [make("p", "Es ist immer nur ein Thema eingeschaltet.", { className: "note" }), ...GROUPS.flatMap(([group, title]) => {
   const own = MENU.filter((t) => t.group === group), grid = make("div", "", { className: "tiles" });
   for (const theme of own) {
     const b = make("button", "", { onclick: () => (theme.soon ? toast(`„${theme.name}“ ist noch in Arbeit.`) : showTheme(theme)) }), words = make("span", theme.name), on = active === theme;
@@ -132,7 +153,7 @@ THEMEN.body = () => [make("p", "Das nächste Thema löst das vorige ab.", { clas
     grid.append(b);
   }
   return own.length ? [make("h3", title), grid] : [];
-}), ...(active ? [buttons([{ name: `${active.name} ausschalten`, press: leaveTheme }])] : [])];
+}), ...(active && !active.list ? [buttons([{ name: `${active.name} ausschalten`, press: leaveTheme }])] : [])];
 
 // The streets whose traffic was counted. Cars drive all the time, so a tap opens the numbers without a theme.
 const ROADS = { A: "Autobahn", B: "Bundesstraße", L: "Landesstraße", K: "Kreisstraße" }, about = (n) => `etwa ${number(n >= 1000 ? Math.round(n / 100) * 100 : Math.round(n / 10) * 10)}`;
@@ -147,10 +168,10 @@ let fits = [], judged = "", rested = "";
 const showChips = () => {
   const chips = [];
   if (active) {
-    const both = make("span", "", { className: "on" }), name = make("button", "", { onclick: () => (sheet.page?.id === active.id ? sheet.close() : sheet.open(THEMEN, panelOf(active))) }), off = make("button", "", { onclick: leaveTheme });
+    const both = make("span", "", { className: "on" }), name = make("button", "", { onclick: () => (sheet.page?.id === active.id ? sheet.close() : reopen(active)) }), off = make("button", "", { onclick: leaveTheme });
     name.append(icon(active.icon), active.short);
     off.append(icon("i-close"));
-    off.setAttribute("aria-label", `${active.name} ausschalten`);
+    off.setAttribute("aria-label", `${active.name} ${active.list ? "ausblenden" : "ausschalten"}`);
     both.append(name, off);
     chips.push(both);
   }
@@ -166,6 +187,8 @@ const judge = async () => {
   if (now === judged) return;
   if (now !== rested) { rested = now; return; }
   judged = now;
+  // The list names a place only while the map still shows it.
+  if (sight >= 0 && farFrom(SIGHTS[sight].at) > Math.max(150, distance * 0.6)) mark(-1);
   const places = await wanted().catch(() => []), reach = distance * 0.6 + 120, step = (distance * 0.5) / 111320;
   const view = {
     at, distance,
@@ -183,7 +206,7 @@ setInterval(judge, 700);
 addEventListener("resize", showChips);
 
 /** Closes what belongs to the spot people were looking at: its card, its name on the map and the word in the search. */
-const clear = () => { quiet(); $("q").value = ""; city.select(null); city.point(null); };
+const clear = () => { quiet(); $("q").value = ""; city.select(null); city.point(null); if (active?.list) aim(null); };
 
 // Glides from the current view to another. A drag on the map takes over.
 const HIGH = 40, poseOf = ([lat, lon, facing, distance, rise, lift = HIGH]) => ({ at: [lat, lon], facing, distance, rise, lift });
@@ -217,10 +240,12 @@ const mark = (i) => { if (sight === i) return; sight = i; sheet.fresh("orte"); }
 /** Marks a sight in the list and says what it is. From its card people go on to the ones beside it. */
 const introduce = (i) => {
   const { name, line, link } = SIGHTS[i], n = SIGHTS.length;
-  mark(i);
-  inform({ name, what: line, link, more: [{ name: `‹ ${SIGHTS[(i + n - 1) % n].name}`, press: () => visit((i + n - 1) % n) }, { name: `${SIGHTS[(i + 1) % n].name} ›`, press: () => visit((i + 1) % n) }] });
+  mark(i); sheet.base(ORTE);
+  inform({ name, what: line, link, spot: { at: SIGHTS[i].at, i }, more: [{ name: `‹ ${SIGHTS[(i + n - 1) % n].name}`, press: () => visit((i + n - 1) % n) }, { name: `${SIGHTS[(i + 1) % n].name} ›`, press: () => visit((i + 1) % n) }] });
 };
-const visit = (i) => { if (!city) return; clear(); glide(raised(poseOf(SIGHTS[i].camera))); introduce(i); };
+/** A phone held upright shows less from side to side, so some sights have a view of their own for it. */
+const cameraOf = ({ camera, tall = camera }) => raised(poseOf(wide.matches ? camera : tall));
+const visit = (i) => { if (!city) return; clear(); glide(cameraOf(SIGHTS[i])); introduce(i); };
 ORTE.body = () => {
   const kinds = make("div", "", { className: "kinds" });
   for (const list of LISTS) kinds.append(make("button", list.name, { onclick: () => showList(list) }));
@@ -230,19 +255,30 @@ ORTE.body = () => {
     return [make("h3", group), box];
   }), make("h3", "Nach Art"), kinds];
 };
-/** Everything of one kind, the nearest first. */
+/** Everything of one kind, the nearest first. On the map each has the number that it has in the list. It takes the place of a theme, so that nobody has to tell the two apart. */
 const showList = async (list) => {
   let all;
   try { all = await wanted(); } catch { return toast("Die Liste konnte nicht geladen werden. Bitte noch einmal versuchen."); }
-  const near = all.filter((p) => list.kinds.includes(p.kind)).map((p) => [city ? farFrom([p.lat, p.lon]) : 0, p]).sort((a, b) => a[0] - b[0]);
-  const box = () => { const l = make("div", "", { className: "list" }); for (const [far, p] of near.slice(0, 60)) { const b = make("button", p.name, { onclick: () => city && choose(p) }); b.append(make("small", [p.label ?? p.kind, city && farOf(far)].filter(Boolean).join(" · "))); l.append(b); } return l; };
-  sheet.push({ id: `liste-${list.id}`, tab: "orte", title: list.name, body: () => [make("p", near.length > 60 ? "Die 60 nächsten, von der Mitte der Karte aus." : "Das Nächste zuerst, von der Mitte der Karte aus.", { className: "note" }), box()] }, true);
+  const near = all.filter((p) => list.kinds.includes(p.kind)).map((p) => [city ? farFrom([p.lat, p.lon]) : 0, p]).sort((a, b) => a[0] - b[0]), shown = near.slice(0, 60).map(([, p]) => p);
+  const box = () => { const l = make("div", "", { className: "list many" }); for (const [i, [far, p]] of near.slice(0, 60).entries()) { const b = make("button", "", { onclick: () => city && choose(p) }); b.append(make("i", String(i + 1)), make("span", p.name), make("small", [p.label ?? p.kind, city && farOf(far)].filter(Boolean).join(" · "))); l.append(b); } return l; };
+  const page = { id: `liste-${list.id}`, tab: "orte", title: list.name, low: true, body: () => [make("p", near.length > 60 ? "Die 60 nächsten, von der Mitte der Karte aus." : "Das Nächste zuerst, von der Mitte der Karte aus.", { className: "note" }), box()] };
+  if (!city) return sheet.open(ORTE, page);
+  clear();
+  showTheme({
+    id: page.id, name: list.name, short: list.name, icon: "i-pin", list: page, places: shown,
+    on: () => aim(null), off: () => city.tour([]),
+    over: (goal, city, { near: view }) => view(shown.map((p) => [p.lat, p.lon]), 500),
+  });
 };
+/** Puts the places of the list on the map, with the name of one of them. */
+const aim = (place) => { const { places } = active; city.tour(places.map(({ name, lat, lon }, i) => ({ id: `ort-${i}`, name, at: [lat, lon], above: 9 })), [], places.includes(place) ? `ort-${places.indexOf(place)}` : null); };
+/** Someone tapped a number on the map. */
+const onStop = ({ id }) => { choose(active.places[Number(id.slice(4))]); return true; };
 MEHR.body = () => {
   const box = make("div", "", { className: "list" });
   const add = (name, line, press) => { const b = make("button", name, { onclick: press }); b.append(make("small", line)); box.append(b); return b; };
   add("Hilfe", "Bedienung, Standort und Genauigkeit", () => $("help").showModal()).id = "ask";
-  add("Ansicht teilen", "Ein Link zu genau diesem Blick", share).id = "share";
+  add("Ansicht teilen", "Ein Link zu genau diesem Blick", () => share()).id = "share";
   for (const [name, line, href] of [["Quellen", "Woher die Daten kommen", "./quellen"], ["Impressum", "Wer die Seite betreibt", "./impressum"], ["Datenschutz", "Ohne Cookies, ohne Anmeldung", "./datenschutz"]]) { const a = make("a", name, { href }); a.append(make("small", line)); box.append(a); }
   const made = make("p", "Ein privates Projekt, kein Angebot der Stadt Oelde. Die Karte ist gebaut mit ", { className: "note" });
   made.append(make("a", "OpenCities", { href: "https://opencities.dev", target: "_blank", rel: "noopener" }), ".");
@@ -372,12 +408,17 @@ const choose = (h) => {
   if (h.theme || h.list || h.i !== undefined) { shut(); if (h.inside) clear(); $("q").value = ""; $("q").blur(); return h.inside ? visitIn(h.theme, h.inside) : h.theme ? showTheme(h.theme) : h.list ? showList(h.list) : visit(h.i); }
   clear(); shut(); hint(); mark(-1);
   $("q").value = h.name; $("q").blur();
+  const numbered = active?.places?.includes(h);
+  if (numbered) aim(h);
   const halt = h.kind === "Haltestelle", note = NOTES.find((n) => n.name === h.name && n.kind === h.kind);
-  city.point(halt ? null : [h.lat, h.lon], h.name);
+  city.point(halt || numbered ? null : [h.lat, h.lon], h.name);
   const pose = { at: [h.lat, h.lon], facing: 0, distance: h.far, rise: 0.75, lift: 5 };
   glide(halt || /^Straße/.test(h.kind) ? pose : raised(pose), () => { if (!halt) return; const all = city.buses(), found = all?.stops.find((s) => s.name === h.name); if (found) all.open({ stop: found.stop }); });
   // The card of a stop hangs over the map, and a street has nothing to tell, so the map stays free.
-  if (note) warn(note); else if (halt || /^Straße/.test(h.kind)) { if (!wide.matches) sheet.close(); } else inform({ name: h.name, notice: h.until && `Nur noch bis ${inWords(h.until)}`, what: [h.label ?? h.kind, h.info].filter(Boolean).join(". ") });
+  if (!note && (halt || /^Straße/.test(h.kind))) { if (!wide.matches) sheet.close(); return; }
+  // What people searched for belongs to the places, even if a theme was open before.
+  sheet.base(ORTE);
+  if (note) warn(note); else inform({ name: h.name, spot: { at: pose.at, far: h.far, i: -1 }, notice: h.until && `Nur noch bis ${inWords(h.until)}`, what: [h.label ?? h.kind, h.info].filter(Boolean).join(". ") });
 };
 $("q").addEventListener("focus", () => { hint(); delve(); wanted().catch(() => {}); if ($("q").value) { $("q").select(); look(); } });
 $("q").addEventListener("input", look);
@@ -395,7 +436,7 @@ const linked = () => {
   // A link that was cut off in the middle of a sign, such as "%2", still opens the page.
   try { hash = decodeURIComponent(hash); } catch { return null; }
   const i = SIGHTS.findIndex((s) => s.slug === hash), theme = THEMES.find((t) => t.id === hash.match(/(?:^|&)thema=([^&]+)/)?.[1]);
-  if (i >= 0) return { i, pose: raised(poseOf(SIGHTS[i].camera)) };
+  if (i >= 0) return { i, pose: cameraOf(SIGHTS[i]) };
   const v = hash.match(/(?:^|&)blick=([^&]+)/)?.[1].split(",").map(Number);
   if (v?.length !== 6 || !v.every(Number.isFinite)) return theme ? { i: -1, theme } : null;
   const [lat, lon, facing, distance, rise, lift] = v;
@@ -406,10 +447,12 @@ const linked = () => {
 let awaited = null;
 const openTheme = (theme) => { if (ready.has(theme.id)) showTheme(theme, true); else awaited = theme; };
 addEventListener("hashchange", () => { const to = linked(); if (!city || !to) return; if (me) leave(); if (to.i >= 0) visit(to.i); else { clear(); mark(-1); if (to.pose) glide(to.pose); if (to.theme) openTheme(to.theme); } });
-const share = async () => {
+const seen = ({ at, facing, distance, rise, lift }) => `blick=${at[0].toFixed(5)},${at[1].toFixed(5)},${Math.round((facing % 360 + 360) % 360)},${Math.round(distance)},${rise.toFixed(2)},${Math.round(lift)}`;
+/** Shares what the map shows, or a place from its card, even if the map has moved on since. */
+const share = async (spot) => {
   if (!city) return;
-  const { goal, lift } = city.gaze(), still = bound?.turn === flight;
-  const hash = sight >= 0 && still && !active ? SIGHTS[sight].slug : `blick=${goal.at[0].toFixed(5)},${goal.at[1].toFixed(5)},${Math.round((((-goal.angle * 180) / Math.PI) % 360 + 360) % 360)},${Math.round(goal.distance)},${goal.rise.toFixed(2)},${Math.round(lift)}${active ? `&thema=${active.id}` : ""}`;
+  const { goal, lift } = city.gaze(), still = bound?.turn === flight, theme = active?.list ? null : active, i = spot ? spot.i : still && !theme ? sight : -1;
+  const hash = i >= 0 ? SIGHTS[i].slug : `${seen(spot && farFrom(spot.at) > goal.distance * 0.4 ? { at: spot.at, facing: 0, distance: spot.far ?? 190, rise: 0.75, lift: 5 } : { ...goal, facing: (-goal.angle * 180) / Math.PI, lift })}${theme ? `&thema=${theme.id}` : ""}`;
   const url = `${location.origin}${location.pathname}#${hash}`;
   if (!mouse && navigator.share) { try { await navigator.share({ title: "Oelde erkunden", url }); return; } catch (error) { if (error.name === "AbortError") return; } }
   try { await navigator.clipboard.writeText(url); toast("Link zu dieser Ansicht kopiert"); } catch { prompt("Link zu dieser Ansicht:", url); }
@@ -429,7 +472,9 @@ const roaming = (on) => {
   if (!active?.stays) leaveTheme();
   sheet.close();
 };
-$("go").onclick = async () => {
+/** Puts someone on the street in the middle of the map, or beside a place from its card. Then they look at that place. */
+const setOut = async (spot) => {
+  if ($("go").disabled) return;
   stopHere();
   // Whoever is still on the way to a sight starts there, not halfway.
   if (bound?.turn === flight) city.setCamera(bound.pose);
@@ -439,21 +484,23 @@ $("go").onclick = async () => {
   hint(); clear(); if (!wide.matches) sheet.close();
   say("Die Straße wird geladen …", { wait: true });
   try {
-    const { goal } = city.gaze(), walker = await city.explore("./figur", "figur", goal.at, (-goal.angle * 180) / Math.PI);
+    const { goal } = city.gaze(), walker = await city.explore("./figur", "figur", SIGHTS[spot?.i]?.walk ?? spot?.at ?? goal.at, (-goal.angle * 180) / Math.PI);
     if (!walker) throw new Error("No street here.");
     me = walker;
-    const near = SIGHTS.map(({ at: [lat, lon] }) => [(lon - CENTER[1]) * WIDE - me.at.x, (CENTER[0] - lat) * 111320 - me.at.z]).sort((a, b) => Math.hypot(...a) - Math.hypot(...b))[0];
+    const near = (spot ? [spot] : SIGHTS).map(({ at: [lat, lon] }) => [(lon - CENTER[1]) * WIDE - me.at.x, (CENTER[0] - lat) * 111320 - me.at.z]).sort((a, b) => Math.hypot(...a) - Math.hypot(...b))[0];
     if (Math.hypot(...near) < 400) { const off = Math.atan2(-near[0], -near[1]) - me.facing(); me.look(-Math.atan2(Math.sin(off), Math.cos(off)) / 0.005, 0); }
     pressWay("walk");
     me.watch((now) => { $("hover").setAttribute("aria-pressed", now.hovering); $("down").hidden = !now.high; });
     roaming(true);
+    void guide.start(city, me);
     say();
     hint(mouse ? "Mit den Pfeiltasten gehen, mit der Maus ziehen zum Umsehen, Leertaste zum Springen" : "Links steuern, rechts ziehen zum Umsehen", 9000);
     if (mouse) $("walk").focus({ preventScroll: true });
   } catch (error) { console.error(error); say("Hier hat das Loslaufen nicht geklappt. Bitte an einer anderen Stelle versuchen."); setTimeout(() => say(), 3500); }
   $("go").disabled = $("here").disabled = false;
 };
-const leave = () => { me = null; city.leave(); roaming(false); mark(-1); hint(); };
+$("go").onclick = () => setOut();
+const leave = () => { me = null; guide.stop(); city.leave(); roaming(false); mark(-1); hint(); };
 $("away").onclick = leave;
 const pressWay = (way) => [...$("ways").children].forEach((b) => b.setAttribute("aria-pressed", b.dataset.way === way));
 WAYS.forEach(([way, name]) => {
@@ -488,7 +535,7 @@ addEventListener("keydown", (e) => {
   if (!me || $("help").open || e.metaKey || e.ctrlKey || e.altKey) return;
   if (KEYS[e.code]) { e.preventDefault(); hint(); me.held.add(KEYS[e.code]); if (KEYS[e.code] === "fast") me.dive(true); }
   else if (e.code === "Space" && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); if (!e.repeat) me.jump(); }
-  else if (e.code === "Escape") leave();
+  else if (e.code === "Escape") { if (guide.large) guide.shrink(); else leave(); }
 });
 addEventListener("keyup", (e) => { if (me && KEYS[e.code]) { me.held.delete(KEYS[e.code]); if (KEYS[e.code] === "fast") me.dive(false); } });
 addEventListener("blur", () => { me?.held.clear(); me?.dive(false); });
@@ -510,7 +557,7 @@ else {
   const first = linked();
   mountCity("#city", {
     place: PLACE, base: "places", label: "3D-Karte von Oelde. Pfeiltasten verschieben, mit Umschalt drehen und neigen, Plus und Minus zoomen.",
-    ownCredit: true, busNote: "Beispielfahrplan, keine Echtzeit", camera: first?.pose, onPick: picked, onStreet, ...hears, onError: failed,
+    ownCredit: true, busNote: "Beispielfahrplan, keine Echtzeit", camera: first?.pose, onPick: picked, onStreet, onStop, stopsNear: true, ...hears, onError: failed,
     onBuses: () => arrived("buses"), onLayer: arrived,
     onReady: (view) => {
       city = window.oelde = view;
@@ -518,6 +565,8 @@ else {
       arrived("city");
       city.names(TEILE);
       if ($("weather")) weather.mount(city);
+      if (light) city.time(LIGHTS[light][0]);
+      if (LIGHTS[light][0] === "night") toast("In Oelde ist es gerade dunkel. „Ansicht“ schaltet das Licht um.", 7000);
       $("poster").classList.add("gone");
       for (const b of [$("go"), $("q")]) b.disabled = false;
       if (first?.i >= 0) { bound = { turn: flight, pose: first.pose }; introduce(first.i); }

@@ -15,7 +15,7 @@ export const grenze = {
   off: (city) => city.border({ on: false }),
   near: ({ distance }) => (distance > 7000 ? 0.9 : 0),
   // From close by nobody would see the line, so the view goes up until the whole city is in it.
-  over: ({ distance }) => (distance < 6000 ? whole() : null),
+  over: ({ distance }) => (distance < 6000 ? { ...whole(), down: 0 } : null),
   panel: (city, { visit }) => ({
     text: "Zur Stadt Oelde gehören auch Stromberg, Lette und Sünninghausen. Das Stadtgebiet ist rund 103 Quadratkilometer groß.",
     // Two rows, because four names don't fit beside each other.

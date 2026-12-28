@@ -12,7 +12,8 @@ button:focus-visible{border-radius:10px}
 button[aria-pressed=true],.main{background:var(--gold);color:var(--ink)}
 button:disabled{opacity:.55;cursor:default}
 svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.float{background:var(--brick);box-shadow:var(--shade)}
+/* What floats over the map is as light as the search. Red belongs to the menu alone. */
+.float{background:var(--cream);color:var(--ink);box-shadow:var(--shade)}
 
 
 #view{grid-area:view;position:relative;overflow:hidden}
@@ -51,17 +52,26 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 #chips .on button{background:none;box-shadow:none}
 #chips .on button+button{padding:0 10px 0 4px;margin-left:-6px}
 #away{position:absolute;left:10px;top:calc(10px + env(safe-area-inset-top));z-index:3}
+/* Whoever walks: the street they are on, and a small map in the corner that grows over the view. */
+#street{position:absolute;left:10px;top:calc(62px + env(safe-area-inset-top));z-index:2;max-width:calc(100% - 150px);margin:0;padding:5px 12px;border-radius:8px;background:#2a1310d9;font-size:15px;font-weight:600;line-height:1.25;overflow-wrap:anywhere;pointer-events:none}
+#plan{position:absolute;right:calc(10px + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top));z-index:3;width:118px;height:118px;border-radius:12px;box-shadow:0 0 0 3px var(--cream),var(--shade);overflow:hidden;background:#efece5}
+#small{display:block;width:100%;height:100%}
+#grow{position:absolute;inset:0;width:100%;height:100%;background:none;border-radius:12px}
+#grow:focus-visible{outline-offset:-6px}
+#plan.large{inset:0;z-index:7;width:auto;height:auto;border-radius:0;box-shadow:none}
+#shrink{position:absolute;right:calc(10px + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top))}
+#plan .tip{position:absolute;left:0;right:0;bottom:14px;width:fit-content;max-width:calc(100% - 20px);margin:0 auto;padding:9px 14px;border-radius:22px;background:#2a1310d9;font-size:15px;text-align:center;pointer-events:none}
 
 #tools{position:absolute;right:calc(10px + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top));display:grid;gap:8px;z-index:2}
-#tools button{display:grid;place-items:center;align-content:center;gap:1px;width:58px;height:52px;padding:0;font-size:12.5px;line-height:1.1;background:var(--brick);box-shadow:var(--shade)}
+#tools button{display:grid;place-items:center;align-content:center;gap:1px;width:58px;height:52px;padding:0;font-size:12.5px;line-height:1.1;background:var(--cream);color:var(--ink);box-shadow:var(--shade)}
 #looks{display:none;gap:8px}
 #tools.open #looks{display:grid}
-#look[aria-expanded=true]{background:var(--cream);color:var(--brick)}
+#tools #look[aria-expanded=true]{background:var(--gold)}
 #in,#out{height:46px!important}
 #here{font-size:12px!important}
-#here[data-state=follows]{background:var(--gold);color:var(--ink)}
+#tools #here[data-state=follows]{background:var(--gold)}
 #here[data-state=follows] svg{fill:currentColor}
-#here[data-state=free]{background:var(--cream);color:var(--brick)}
+#tools #here[data-state=free]{box-shadow:inset 0 0 0 3px var(--gold),var(--shade)}
 #here[data-state=seeks] svg{animation:seek 1.2s ease-in-out infinite alternate}
 @keyframes seek{to{opacity:.25}}
 
@@ -69,12 +79,14 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 #weather:disabled{opacity:.85}
 #weather:not([hidden])+#hint{bottom:66px}
 #hint{position:absolute;left:0;right:0;bottom:12px;margin:0 auto;width:fit-content;max-width:calc(100% - 20px);z-index:3;padding:9px 14px;border-radius:22px;background:#2a1310d9;font-size:15px;text-align:center;pointer-events:none}
-#credit{grid-area:credit;margin:0;padding:4px 10px;background:#4a1610;font-size:12px;line-height:1.45}
-#credit a{text-underline-offset:2px}
+#credit{grid-area:credit;margin:0;padding:0 10px;background:#4a1610;font-size:12px;line-height:1.45}
+#credit a{display:inline-block;padding:4px 0;text-underline-offset:2px}
 #credit .less{display:none}
 
 #msg,.stop{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);z-index:4;background:var(--brick);padding:16px 20px;border-radius:14px;text-align:center;width:max-content;max-width:86%;box-shadow:var(--shade)}
 #msg p{margin:0}
+#msg .hello{margin-bottom:14px}
+.hello strong{display:block;margin-bottom:2px;font-size:24px;line-height:1.2}
 #msg button{margin-top:12px}
 .wheel{display:block;width:30px;height:30px;margin:0 auto 10px;border-radius:50%;border:4px solid #fff6e640;border-top-color:var(--gold);animation:round 1s linear infinite}
 @keyframes round{to{transform:rotate(1turn)}}
@@ -104,10 +116,16 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 #sheet:not(.card){max-height:min(64%,calc(100% - 76px))}
 /* What a theme shows is on the map, so its sheet leaves more than half of it free. */
 #sheet.theme:not(.card){max-height:min(46%,calc(100% - 76px))}
-#top{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:4px 4px 0 16px;touch-action:none}
+/* It opens with its first lines, and people pull it up for the rest. */
+#sheet.low:not(.card){max-height:clamp(176px,30%,250px)}
+.low #page{overflow:hidden;touch-action:none;-webkit-mask-image:linear-gradient(#000 calc(100% - 30px),#0000);mask-image:linear-gradient(#000 calc(100% - 30px),#0000)}
+#pull svg{transition:transform .2s}
+#pull[aria-expanded=true] svg{transform:rotate(180deg)}
+#top{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;padding:4px 4px 0 16px;touch-action:none}
 #title{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;font-size:19px;line-height:1.2;overflow-wrap:anywhere;outline:none}
-#back,#close{background:none;color:var(--ink)}
-#close{grid-row:1;grid-column:2;padding:0;display:grid;place-items:center}
+#back,#close,#pull{background:none;color:var(--ink)}
+#close,#pull{grid-row:1;grid-column:3;padding:0;display:grid;place-items:center}
+#pull{grid-column:2}
 #back{grid-row:1;grid-column:1;justify-self:start;display:flex;align-items:center;gap:2px;margin-left:-12px;padding:0 10px 0 4px;color:var(--brick);font-size:15px}
 #back:not([hidden])~#title{grid-column:1/-1;min-height:34px;padding-bottom:2px}
 #page{padding:2px 16px 16px;overflow-y:auto;overscroll-behavior:contain}
@@ -136,6 +154,11 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .kinds{display:flex;flex-wrap:wrap;gap:8px}
 .pair{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
 .pair button{padding:4px 8px;font-size:15px;line-height:1.2}
+.pair svg{width:20px;height:20px;margin-right:6px;vertical-align:-4.5px}
+/* The number of each place, as on the map. */
+.many button{display:grid;grid-template-columns:30px minmax(0,1fr);column-gap:10px;align-items:center}
+.many i{grid-row:1/3;min-width:30px;height:30px;padding:0 4px;border-radius:15px;background:#f3c56b;color:#102638;font:700 14px/30px system-ui,sans-serif;text-align:center}
+.many small{grid-column:2}
 .legend{list-style:none;padding:0}
 .legend li,.legend button{display:flex;align-items:center;gap:10px;font-size:15px}
 .legend li{min-height:30px}
@@ -206,7 +229,7 @@ dd{margin:0}
   /* Beside "Schweben" and "Springen", never under them. */
   .roams #hint{bottom:12px;left:10px;right:132px;max-width:calc(100% - 142px)}
 }
-@media (min-width:900px){#looks{display:grid}#look{display:none!important}}
+@media (min-width:900px){#looks{display:grid}#look,#msg .hello{display:none!important}#plan:not(.large){width:200px;height:200px}#street{left:170px;top:calc(15px + env(safe-area-inset-top));max-width:calc(100% - 400px)}}
 @media (orientation:landscape) and (max-height:520px) and (min-width:560px){
   body{grid-template-columns:calc(258px + env(safe-area-inset-left)) minmax(0,1fr)}
   #head{display:none}
@@ -216,7 +239,8 @@ dd{margin:0}
   /* Beside the tools, which reach far down here. */
   #weather:not([hidden])+#hint{right:78px;max-width:calc(100% - 88px)}
   /* The left corner belongs to the thumb that steers. */
-  .roams #hint{bottom:auto;top:64px;right:10px;max-width:calc(100% - 20px)}
+  .roams #hint{bottom:auto;top:98px;right:138px;max-width:calc(100% - 148px)}
+  .pair svg{display:none}
   #tools.open{grid-template-columns:auto auto}
   #tools.open #looks{grid-row:1/5;grid-column:1;align-content:end}
 }
