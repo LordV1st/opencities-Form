@@ -93,17 +93,21 @@ export function band(P, f, u0, u1, z0, z1, list, { seed = 1, shut = SHUT.mixed }
 /** Windows `wide` across that repeat every `pitch` meters from `u`. */
 export const every = (u, pitch, wide, n) => Array.from({ length: n }, (_, i) => [u + i * pitch, u + i * pitch + wide]);
 
+/** Into how many pieces a wall `long` meters long is cut for phones. */
+const bays = (P, long) => (P.phone ? max(1, round(long / 3.8)) : 1);
+
 /**
  * A wall of exposed concrete with openings [u0, u1, z0, z1]. The upper `stain` meters are streaked by rain, and `joints` are the heights where one pour ends and the next begins.
  * `edge` is the height of its upper edge, or gives it along the wall when that slopes. Then `bends` lists where the slope changes.
  */
 export function concreteWall(P, f, u0, u1, z0, edge, { holes = [], stain = 0, joints = [], bends } = {}) {
   const wet = P.light ? 0 : stain, end = bends ? edge : () => edge, low = bends ? z0 : edge - wet;
-  if (!bends) f.field(L.wall, u0, u1, z0, low, { holes, step: 1.9 });
+  // Soft shade is kept only at corners, and `field` leaves a wall whole for phones. A corner inside another wing is dark, and would then darken a wall from end to end.
+  if (!bends) { const [across, up] = [bays(P, u1 - u0), bays(P, low - z0)], [du, dz] = [(u1 - u0) / across, (low - z0) / up]; for (let i = 0; i < across; i++) for (let j = 0; j < up; j++) f.field(L.wall, u0 + i * du, u0 + (i + 1) * du, z0 + j * dz, z0 + (j + 1) * dz, { holes, step: 1.9 }); }
   if (bends || wet) {
     const look = { ...L.stained, size: [4, wet] }, own = holes.filter((h) => h[3] > low), us = [...new Set([u0, u1, ...(bends ?? []), ...own.flatMap((h) => h.slice(0, 2))])].filter((u) => u >= u0 && u <= u1).sort((a, b) => a - b);
     for (let i = 0; i + 1 < us.length; i++) {
-      const [a, b] = [us[i], us[i + 1]], open = own.filter((h) => h[0] < b - 0.01 && h[1] > a + 0.01).sort((p, q) => p[2] - q[2]), tops = [end(a), end(b)], n = P.plain ? 1 : max(1, round((b - a) / 1.9));
+      const [a, b] = [us[i], us[i + 1]], open = own.filter((h) => h[0] < b - 0.01 && h[1] > a + 0.01).sort((p, q) => p[2] - q[2]), tops = [end(a), end(b)], n = P.plain ? bays(P, b - a) : max(1, round((b - a) / 1.9));
       // One piece between a lower and an upper line, each given by its heights at both ends.
       const piece = (rain, [c0, c1], [e0, e1]) => { for (let k = 0; k < n; k++) { const at = (t, p, q) => [a + (b - a) * t, p + (q - p) * t], [s, t] = [k / n, (k + 1) / n], four = [at(s, c0, c1), at(t, c0, c1), at(t, e0, e1), at(s, e0, e1)]; P.quad(rain ? look : L.wall, four.map(([u, z]) => f.at(u, 0, z)), { uv: four.map(([u, z]) => (rain ? [u / 4, min(0.998, max(0.002, (end(u) - z) / wet))] : [u / 2 + 40, 40 - z / 2])) }); } };
       let from = low;
