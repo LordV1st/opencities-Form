@@ -1,0 +1,16 @@
+{
+  "id": "garten-mit-carport",
+  "name": "Garten und Einfahrt",
+  "by": "LordV1st",
+  "at": [
+    51.818343,
+    8.127603
+  ],
+  "source": "https://www.bezreg-koeln.nrw.de/geobasis-nrw/produkte-und-dienste/luftbild-und-satellitenbildinformationen/aktuelle-luftbild-und-0",
+  "license": "ODbL-1.0",
+  "near": true,
+  "open": true,
+  "notes": "Paving, beds, hedges, fences and trees follow the state's aerial photo of March 2026 (Geobasis NRW). What they look like was measured in photos that aren't published, after working out where each was taken. It is drawn as in winter. Loose things, and plants that are wrapped against the frost, are left out. Every picture is drawn by code. Estimated: single branches, leaves and shrubs, and the fences behind the north hedge.",
+  "corners": [-148,-1,-70,231,0,3,0,21,0,-231,0,-3,231,-21,12,0,21,0,-231,-21,-3,0,21,0,226,-21,3,8,0,0,0,21,0,-8,0,0,8,-21,45,0,21,0,-9,-21,0,0,21,0,-216,-21,-48,0,21,0,-1,-21,49,0,21,0,-9,-21,0,0,21,0,231,-21,-130,8,0,0,0,13,0,-8,0,0,7,-13,74,0,13,0,-8,-13,0,0,13,0,69,-11,-20,8,0,0,0,24,0,-8,0,0,8,-24,70,0,24,0,-8,-24,0,0,24,0],
+  "faces": [["#55502f","plain",0,1,2,0,2,3,1,4,5,1,5,2,4,6,7,4,7,5,6,0,3,6,3,7,5,7,3,3,2,5,8,9,10,8,10,11,9,12,13,9,13,10,12,14,15,12,15,13,14,8,11,14,11,15,13,15,11,11,10,13,6,16,17,6,17,7,16,18,19,16,19,17,18,20,21,18,21,19,20,6,7,20,7,21,19,21,7,7,17,19],["#6d4429","plain",22,23,24,22,24,25,23,26,27,23,27,24,26,28,29,26,29,27,28,22,25,28,25,29,27,29,25,25,24,27],["#3f4f26","plain",30,31,32,30,32,33,31,34,35,31,35,32,34,36,37,34,37,35,36,30,33,36,33,37,35,37,33,33,32,35]]
+}

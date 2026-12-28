@@ -53,6 +53,11 @@ export function frame(x, y, turn) {
   f.ground = (p) => seaLevel(f.earth(p));
   return f;
 }
+/** The same for a corner on the state's grid (UTM 32). The parts far from the spot that the grids count from would drift by a hand's breadth, so the corner itself is read from the map. */
+export function frameAt(east, north, turn) {
+  const [e, n] = flat(east - HOME[0], north - HOME[1]).map((v, j) => v - O[j]), [a, b, c, d] = [X[0] - O[0], Y[0] - O[0], X[1] - O[1], Y[1] - O[1]].map((v) => v / 100), size = a * d - b * c;
+  return frame((e * d - n * b) / size, (n * a - e * c) / size, turn);
+}
 
 // ---- Drawing ----
 

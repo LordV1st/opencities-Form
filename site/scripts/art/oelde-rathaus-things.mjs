@@ -1,12 +1,12 @@
 // What stands and grows around the town hall of Oelde: lanterns, signposts, bicycles and their racks, benches, shrubs with leaves, and rough stones.
 // Each part takes the tools `P` from `pen` in oelde-rathaus-kit.mjs, a grid `F`, and a spot [x, y] on it. It stands on the map's own ground there, so other places in Oelde can use the parts too.
 import { chances, grid, rad, relief, rgb, tone } from "./oelde-rathaus-kit.mjs";
-import { cloud, EMPTY, fromSvg } from "./oelde-park-kit.mjs";
+import { cloud, EMPTY, fromSvg, hash } from "./oelde-park-kit.mjs";
 import { turned } from "./oelde-schulhof-kit.mjs";
 import { mesh, noise } from "./sculpt.mjs";
 import sharp from "sharp";
 
-const { PI, abs, atan2, cos, hypot, max, min, round, sin, sqrt } = Math;
+const { PI, abs, atan2, cos, floor, hypot, max, min, round, sin, sqrt } = Math;
 const IRON = { kind: 4, color: "#2f3236" }, ZINC = { kind: 5, color: "#a3a8aa" }, PANE = { kind: 9, color: "#e9ebe4" }, DARK = { kind: 7, color: "#232527" };
 /** A small grid of its own around a spot, turned by `turn` degrees. */
 export const around = (F, spot, turn = 0) => { const at = turned(...spot, turn); return (p) => F(at(p)); };
@@ -97,6 +97,22 @@ function leafy(P, F, look, core, out, { cards, size, k, tint = 0.24 }) {
     P.quad(look, P4.map(F), { uv: [[0.002, 0.998], [0.998, 0.998], [0.998, 0.002], [0.002, 0.002]], normals: [soft, soft, soft, soft], tint: tone("#ffffff", 1 - tint + c() * tint - 0.2 * (1 - h)) });
   }
 }
+/** `n` cards of leaves that stand out all over a shape. `pick` gives a point on it and the way it faces there. */
+export function leaves(P, F, look, n, size, c, pick) {
+  for (let i = 0; i < n; i++) {
+    const { at, n: d } = pick(i), s = size * (0.75 + c() * 0.5), roll = c() * 2 * PI, l = hypot(d[0], d[1]), side = l > 0.05 ? [-d[1] / l, d[0] / l, 0] : [1, 0, 0], up = [d[1] * side[2] - d[2] * side[1], d[2] * side[0] - d[0] * side[2], d[0] * side[1] - d[1] * side[0]], lean = (c() - 0.5) * 0.8;
+    const e = side.map((v, j) => v * cos(roll) + up[j] * sin(roll)), g = side.map((v, j) => up[j] * cos(roll) - v * sin(roll) + d[j] * lean), soft = [d[0], d[1], d[2] + 0.45];
+    P.quad(look, [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => F(at.map((o, j) => o + (e[j] * u + g[j] * v) * s * 0.5))), { uv: [[0.002, 0.998], [0.998, 0.998], [0.998, 0.002], [0.002, 0.002]], normals: [soft, soft, soft, soft], tint: tone("#ffffff", 0.72 + c() * 0.28) });
+  }
+}
+/** A clipped hedge between [x0, x1, y0, y1] with a solid `core`. Its top is even, and leaves with the look `leaf` stand out all over it, `many` on each square meter. */
+export function hedge(P, F, core, leaf, [x0, x1, y0, y1], tall, { k = 1, many = 13, size = 0.34 } = {}) {
+  const corners = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], z = min(...corners.map((p) => F.ground(p))), top = corners.reduce((s, p) => s + F.ground(p), 0) / 4 + tall;
+  P.block(F, core, x0, x1, y0, y1, z - 0.1, top);
+  if (P.plain) return;
+  const c = chances(k * 71 + 3), [w, d] = [x1 - x0, y1 - y0], faces = [[w * d, () => [x0 + c() * w, y0 + c() * d, top], [0, 0, 1]], [w * tall, () => [x0 + c() * w, y0, z + c() * (top - z)], [0, -1, 0]], [w * tall, () => [x0 + c() * w, y1, z + c() * (top - z)], [0, 1, 0]], [d * tall, () => [x0, y0 + c() * d, z + c() * (top - z)], [-1, 0, 0]], [d * tall, () => [x1, y0 + c() * d, z + c() * (top - z)], [1, 0, 0]]];
+  for (const [area, spot, n] of faces) leaves(P, F, leaf, round(area * many), size, c, () => ({ at: spot(), n }));
+}
 /** A shrub `tall` meters high with the radius `r`. */
 export function shrub(P, F, [x, y], r, tall, look, { k = 1 } = {}) {
   const z = F.ground([x, y]) - 0.05, bump = (a) => 1 + 0.13 * sin(a * 2 * PI * 2 + k) + 0.09 * sin(a * 2 * PI * 3 + k * 2.3);
@@ -136,6 +152,16 @@ export const boulder = (P, F, spot, [rx, ry], tall, look, { k = 1, turn = 0 } = 
 
 // ---- On the ground ----
 
+/** Small pieces that lie close together, such as gravel, bark or leaves: `n` across, `long` times as long as wide, with `gap` between them. */
+export const pieces = ({ colors, dark, n, long = 1, gap = 0.16, k = 5 }) => {
+  const rows = n * long, tones = colors.map(rgb), low = rgb(dark), wide = grid(64, (u, v) => cloud(u, v, 3, k, 3)), wrap = (i, m) => ((i % m) + m) % m;
+  return relief(256, 256, (u, v) => {
+    const [x, y] = [u * n, v * rows], [i, j] = [floor(x), floor(y)]; let d1 = 9, d2 = 9, own = 0;
+    for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) { const [p, q] = [wrap(a, n), wrap(b, rows)], d = hypot(x - a - 0.15 - 0.7 * hash(p, q, k), y - b - 0.15 - 0.7 * hash(p, q, k + 1)); if (d < d1) { d2 = d1; d1 = d; own = hash(p, q, k + 2); } else if (d < d2) d2 = d; }
+    const t = min(1, max(0, (d2 - d1) / gap)), c = tones[floor(own * tones.length)], shade = 0.86 + (hash(floor(own * 997), 3, k) - 0.5) * 0.3 + (wide(u, v) - 0.5) * 0.3 + (1 - d1) * 0.14;
+    return [...c.map((e, q) => low[q] + (e * shade - low[q]) * t), 0.15 + 0.75 * t * (1 - d1 * 0.5)];
+  });
+};
 /** Lays a surface over the map's own ground, or over the heights that `up` gives above the sea. */
 export function pave(P, F, look, ring, lift, { turn = 0, up, holes = [] } = {}) {
   const [o, e] = [F.park([0, 0]), F.park([1, 0])], base = (atan2(e[1] - o[1], e[0] - o[0]) * 180) / PI, back = up && backOf(F);

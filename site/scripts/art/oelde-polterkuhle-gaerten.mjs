@@ -31,7 +31,7 @@ function south(Y, light) {
 
 /** Along Astrid-Lindgren-Straße and Otfried-Preußler-Straße. */
 function north(Y, light) {
-  const { ball, bed, boards, bushes, hedge, island, stakes } = garden(Y, light);
+  const { ball, bed, boards, bushes, hedge, island } = garden(Y, light);
   { const q = at(4); bed(q, [[4.6, -0.5], [8.4, -0.5], [8.4, -3], [4.6, -3]], 1, LOOK.twigs, 5); bed(q, [[-1.8, -0.4], [2.6, -0.5], [2.6, -1.6], [-1.8, -1.6]], 0.45, LOOK.straw, 6, 2); hedge(q, [[-2.8, 0.5], [-2.8, 9.5]], 0.6, 1.2, BARE); }
   { // Low shrubs behind a fence of wire, and bushes toward the south
     const q = at(5); hedge(q, [[-0.4, -1.7], [13.6, -1.7]], 0.9, 0.55, BARE); if (!light) Y.fence([[-4.2, -2.75], [13.9, -2.75]].map(q), { high: 1.2, color: "#4a4f52" }); hedge(q, [[15, -2.4], [15, 0.9]], 1, 1.1); bed(q, [[-6.4, -2], [-1.2, -2], [-1.2, 8], [-5.4, 8]], 1.5, LOOK.twigs, 16, 3);
@@ -45,20 +45,15 @@ function north(Y, light) {
   { const q = at(9); boards(q, [[-10, -0.6], [-1.1, -0.6]], 1.85, "#52585d", { every: 2.2, high: 0.22 }); bed(q, [[-3.8, -1.7], [-0.2, -1], [4.6, -1], [4.6, -3.8], [-3.8, -3.8]], 1.15, LOOK.twigs, 11, 9); bed(q, [[6.8, -1.6], [9.6, -1.6], [9.6, -3.8], [6.8, -3.8]], 0.6, LOOK.straw, 5, 10); }
   { const q = at(10); boards(q, [[-8.9, -2.6], [-8.9, 2]], 1.9, ["#c9c8c2", "#e3bd1f", "#e3bd1f", "#c9c8c2"], { every: 1.15, high: 0 }); hedge(q, [[-8.2, -2], [6.4, -2]], 1, 1.95); bed(q, [[7, -2.7], [14, -2.7], [12.2, -0.6], [7, -0.6]], 0.6, LOOK.twigs, 9, 11); }
   { // Beds beside the way to the door, pale grass on the corner, and a beech hedge
-    const q = at(11); bed(q, [[0.1, -0.5], [7.4, -0.3], [5, -2.8], [0.1, -2.8]], 0.55, LOOK.twigs, 9, 12); bed(q, [[-7.6, -0.5], [-1.9, -0.5], [-1.9, -2.8], [-7.4, -3.4]], 0.5, LOOK.twigs, 8, 13); hedge(q, [[7.2, 2.2], [7.2, 13.2]], 1.1, 1.25, BEECH); if (!light) for (const p of [[6.1, 0.6], [6.6, 1.1], [7.1, 1.5]]) Y.tuft(q(p), 1.8, 1.7, { look: LOOK.straw, turn: p[0] * 50 });
+    const q = at(11); bed(q, [[0.1, -0.5], [7.4, -0.3], [5, -2.8], [0.1, -2.8]], 0.55, LOOK.twigs, 9, 12); bed(q, [[-7.6, -0.5], [-1.9, -0.5], [-1.9, -2.8], [-7.4, -3.4]], 0.5, LOOK.twigs, 8, 13); hedge(q, [[7.2, 2.2], [7.2, 10.6]], 1.1, 1.25, BEECH); if (!light) for (const p of [[6.1, 0.6], [6.6, 1.1], [7.1, 1.5]]) Y.tuft(q(p), 1.8, 1.7, { look: LOOK.straw, turn: p[0] * 50 });
   }
-  { // A hornbeam hedge and a bed beside the driveway, and across it rough stones under a round maple
-    const q = at(12); hedge(q, [[10.9, -11.5], [10.9, -1.2]], 0.9, 2); hedge(q, [[-7, -2.6], [1.6, -2.9]], 1.4, 1.5, BARE); bed(q, [[11.7, -1.6], [12.7, -1.6], [12.7, -6.6], [11.7, -6.6]], 0.6, LOOK.twigs, 5, 14); hedge(q, [[17.9, -13], [17.9, -1.5]], 0.8, 2.9);
-    if (!light) for (const [i, [x, y, r]] of [[16.6, -6.2, 0.45], [17, -5.6, 0.35], [17, -7.6, 0.5]].entries()) Y.boulder([LOOK.pale[0], "#c9b48c"], ...q([x, y]), r, 0.5, i);
-  }
-  stakes(turned(...TREES.find((t) => t.shape === "round").p), [[-0.4, -0.3], [0.4, -0.3], [0, 0.4]], 1.8);
   for (const { p, shape } of TREES) if (!shape) island(p);
 }
 
 const notes = (what) => `Where the hedges, fences and beds stand is read in the state's aerial photo of March 2026 (Geobasis NRW). Their heights and colors follow a private recording from the street in December 2026, which isn't published, and are right to about 30 cm. Estimated: ${what}.`;
 const MODELS = {
   sued: ["gaerten-zur-polterkuhle", { spot: [130, -30], draw: south, notes: notes("every single shrub, and the hedges behind the houses, which are left out") }],
-  nord: ["gaerten-otfried-preussler-strasse", { spot: [0, 95], draw: north, notes: notes("every single shrub, how the fence between two gardens goes on behind the houses, and the stakes and plants on the islands that the recording doesn't show up close") }],
+  nord: ["gaerten-otfried-preussler-strasse", { spot: [0, 95], draw: north, notes: notes("every single shrub, how the fence between two gardens goes on behind the houses, and the plants on the islands that the recording doesn't show up close") }],
 };
 const wanted = process.argv.slice(2);
 for (const [key, [id, o]] of Object.entries(MODELS)) if (!wanted.length || wanted.includes(key)) await putYard(id, { site: STREETS, name: "Hecken und Zäune", ...o });

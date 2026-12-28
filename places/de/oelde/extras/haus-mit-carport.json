@@ -1,0 +1,48 @@
+{
+  "id": "haus-mit-carport",
+  "name": "Garten und Einfahrt",
+  "by": "LordV1st",
+  "checked": "2026-12-28",
+  "notes": "The ground of the garden, which is level up to its fences. The map has a height every 2 meters there, so the edge toward the lower field ran through the lawn. `by` brings the average of the corners to 97.30 m above the sea, as in the middle of the garden.",
+  "ground": [
+    {
+      "outline": [
+        [
+          51.8182789,
+          8.1273838
+        ],
+        [
+          51.8184587,
+          8.1273804
+        ],
+        [
+          51.8184618,
+          8.1278186
+        ],
+        [
+          51.8183764,
+          8.1278202
+        ],
+        [
+          51.8183762,
+          8.127797
+        ],
+        [
+          51.8182189,
+          8.1277999
+        ],
+        [
+          51.8182185,
+          8.127736
+        ],
+        [
+          51.8182814,
+          8.1277349
+        ]
+      ],
+      "level": true,
+      "by": 0.24,
+      "over": 1.5
+    }
+  ]
+}

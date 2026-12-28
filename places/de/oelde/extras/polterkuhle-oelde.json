@@ -3,7 +3,7 @@
   "name": "Straßenrand an der Otfried-Preußler-Straße",
   "by": "LordV1st",
   "checked": "2026-12-28",
-  "notes": "The lamps on Otfried-Preußler-Straße are lamps on top of their posts, about 5 m high. That is measured in a private recording from the street in December 2026, which isn't published, and the length of two shadows in the state's aerial photo of March 2026 agrees. OpenStreetMap has four of them, and the map drew those as high lamps with an arm. The other two are placed after the recording, to about 1 m. The young trees stand on the small islands in the roadway that the aerial photo shows, and their height is estimated. The slender tree beside the beech hedge and the round one at the end of the street follow the recording.",
+  "notes": "The lamps on Otfried-Preußler-Straße are lamps on top of their posts, about 5 m high. That is measured in a private recording from the street in December 2026, which isn't published, and the length of two shadows in the state's aerial photo of March 2026 agrees. OpenStreetMap has four of them, and the map drew those as high lamps with an arm. The other two are placed after the recording, to about 1 m. The young trees stand on the small islands in the roadway that the aerial photo shows, and their height is estimated. The slender tree beside the beech hedge follows the recording.",
   "lamps": [
     {
       "at": [
@@ -132,14 +132,6 @@
       ],
       "tall": 5.4,
       "shape": "oval"
-    },
-    {
-      "at": [
-        51.8183143,
-        8.1278053
-      ],
-      "tall": 4,
-      "shape": "round"
     }
   ],
   "clear": {
