@@ -23,7 +23,7 @@ export const bplan = {
   async on(city) { on = true; await wanted(); if (on) await lay(city); },
   off(city) { on = false; void city.areas({ list: null }); },
   near: ({ within, distance }) => (distance > 250 && distance < 4000 ? within("Straße") / 30 : 0),
-  over: (goal, city, { above }) => above(1400),
+  over: ({ above }) => above(1400),
   panel(city, { refresh, visit }) {
     const own = plans.filter((p) => p.kind === kind), running = own.filter((p) => p.state === "running" && p.at), valid = own.filter((p) => p.state === "valid" && p.at), everywhere = own.find((p) => !p.at);
     const town = make("a", "Seite der Stadt", { href: `${PAGE}index`, target: "_blank", rel: "noopener" });

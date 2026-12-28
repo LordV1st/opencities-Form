@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { above, around, closest } from "./seite/blick.js";
 import { lightOver, sunOver } from "./seite/licht.js";
-import { named, streetAt } from "./seite/strasse.js";
+import { streetsOf } from "./seite/strasse.js";
 
 const OELDE = [51.8252, 8.1445], METERS = 111320, WIDE = METERS * Math.cos((OELDE[0] * Math.PI) / 180);
 const spot = (east, north) => [OELDE[0] + north / METERS, OELDE[1] + east / WIDE], from = (at) => Math.hypot((at[0] - OELDE[0]) * METERS, (at[1] - OELDE[1]) * WIDE);
@@ -44,14 +44,12 @@ test("the sun over Oelde stands where the almanac has it", () => {
   assert.equal(lightOver(OELDE, Date.UTC(2026, 5, 21, 18)), "afternoon");
 });
 
-test("someone on foot is on the street whose edge is nearest", () => {
+test("someone on foot is on the nearest street that has a name", () => {
   // The map's own lines: in half meters, the width first, and bridges with a height for each point.
   const facts = { roads: [[10, 0, 0, 400, 0], [4, 200, -40, 200, -160], [5, 0, 20, 400, 20]], decks: [[8, 0, 300, 9, 400, 300, 9]], road: (i) => [{ name: "Lange Straße" }, { name: "Gasse" }, {}][i], deck: () => ({ name: "Brücke" }) };
-  const streets = named(facts);
-  assert.deepEqual(streets.map((s) => s.name), ["Lange Straße", "Gasse", "Brücke"]);
-  assert.equal(streetAt(streets, { x: 50, z: -8 }), "Lange Straße");
-  assert.equal(streetAt(streets, { x: 104, z: 60 }), "Gasse");
-  assert.equal(streetAt(streets, { x: 90, z: -148 }), "Brücke");
-  assert.equal(streetAt(streets, { x: 50, z: -60 }), "");
-  assert.deepEqual(named(null), []);
+  const streetAt = streetsOf(facts);
+  assert.equal(streetAt({ x: 50, z: -8 }), "Lange Straße");
+  assert.equal(streetAt({ x: 104, z: 60 }), "Gasse");
+  assert.equal(streetAt({ x: 90, z: -148 }), "Brücke");
+  assert.equal(streetAt({ x: 50, z: -60 }), "");
 });

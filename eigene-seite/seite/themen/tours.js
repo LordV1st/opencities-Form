@@ -35,7 +35,7 @@ export const tours = {
   // People can go along a route on foot.
   stays: true,
   near: ({ count, distance }, city) => (distance > 500 ? count(city.trails().nodes, Math.max(600, distance * 0.45)) * 0.6 : 0),
-  over: (goal, city, { above }) => above(1500),
+  over: ({ above }) => above(1500),
   panel(city, { refresh, visit }) {
     const { routes, nodes, chosen } = city.trails();
     return {

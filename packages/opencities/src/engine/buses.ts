@@ -20,16 +20,14 @@ type Host = {
   file: BusFile; ground: Ground; scene: THREE.Scene; uniforms: Record<string, THREE.IUniform>; /** What the city's shadows need. */ defines?: Record<string, unknown>; small?: boolean; scale: THREE.IUniform<number>; dense: () => number;
   /** Roads on bridges, in half meters: width, then east, north and height of each point. */
   decks: number[][]; cars: () => { x: number; y: number; z: number }[];
-  /** The marks of the stops show only up close, or while the ways of lines are on the map. */
-  near?: boolean;
+  /** From how near the marks of the stops show, in meters. While the ways of lines are on the map, they always do. */
+  stopsFrom?: number;
 };
 type Moving = { key: string; route: number; start: number; cell: number; /** Seconds behind the timetable, because something was in the way. */ late: number; rate: number; ride: Ride; way: Way; shape: Shape; kind: number; /** 0 is white, and the others count from 1 in `PAINTED`. */ paint: number; x: number; y: number; z: number; turn: number; pitch: number; show: number; size: number; blocks: Body[]; /** The steering, the brake lights, the doors and the indicators, and how far its wheels have turned. */ steer: number; brake: number; door: number; blink: number; roll: number; /** When it stands at each stop, in seconds after its start. */ stands: [come: number, go: number][] };
 
 export const LINE_COLORS = ["#e34948", "#2a78d6", "#1baa62", "#eda100", "#8a5bd6", "#e8569c", "#12a5a5", "#eb6834"];
 /** The color of a line on the map. Two lines can share one, so the number always stands beside it, in black, which is easy to read on all of them. */
 export const colorOf = (line: number) => LINE_COLORS[line % LINE_COLORS.length];
-/** From how near the marks of the stops show without the ways of lines, in meters. */
-const CLOSE = 420;
 const NEAR = 650, AGAIN = 90, HEIGHT = 0.14, CELLS = 24, KINDS = ["bus", "small", "van"] as const;
 /** Companies whose city buses wear colors of their own, which vehicle-shaders.ts paints. */
 const PAINTED = [/Regionalverkehr Münsterland/];
@@ -44,7 +42,7 @@ function write(g: CanvasRenderingContext2D, text: string, x: number, y: number, 
   g.fillText(text, x, y, room);
 }
 
-export function busesOf({ file, ground, scene, uniforms, defines = {}, small = false, scale, dense, decks, cars, near: modest = false }: Host) {
+export function busesOf({ file, ground, scene, uniforms, defines = {}, small = false, scale, dense, decks, cars, stopsFrom = 1e6 }: Host) {
   const group = new THREE.Group(), { lines, stops, routes } = file, service = serviceOf(file);
   scene.add(group);
   const seat = new THREE.Object3D(), trash: { dispose(): void }[] = [], keep = <T extends { dispose(): void }>(t: T) => { trash.push(t); return t; };
@@ -298,7 +296,7 @@ export function busesOf({ file, ground, scene, uniforms, defines = {}, small = f
   const uWide = { value: 2 };
   let drawn: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>[] = [], picked = new Set<number>(), laid = "", /** The lines that show while no card is open. */ usual: number[] = [];
   /** How far from the camera the marks of the stops show. */
-  const marksTo = () => (modest && !drawn.length ? CLOSE : 1e6);
+  const marksTo = () => (drawn.length ? 1e6 : stopsFrom);
   const wipe = () => { for (const m of drawn) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); } drawn = []; };
   const showLines = (which = usual, only?: (route: number) => boolean) => {
     // Asking again for lines that are there already costs nothing.

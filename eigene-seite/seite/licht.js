@@ -1,5 +1,7 @@
 // Which light the map opens in: the one that Oelde has right now. Works without the page, so it can be tested.
 
+/** The lights of the map, each with its word on the button. */
+export const LIGHTS = [["afternoon", "Tag"], ["sunset", "Abend"], ["night", "Nacht"]];
 const RAD = Math.PI / 180;
 
 /** How high the sun stands over a spot, in degrees, and below 0 once it has set. Right to about half a degree. */

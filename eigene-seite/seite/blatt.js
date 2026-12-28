@@ -117,13 +117,14 @@ $("sheet").addEventListener("keydown", (e) => { if (e.key !== "Escape") return; 
 wide.addEventListener("change", () => { if (wide.matches) { if (!stack.length) stack = [home]; } else if (stack.length === 1 && stack[0] === home) { stack = []; out = false; } else out = stack.length > 0; draw(); });
 // A finger pulls the sheet up, by its top or, while it is low, by any part of it. By its top it goes down too, and in the end away.
 let from = null;
-$("sheet").addEventListener("pointerdown", (e) => { const top = $("top").contains(e.target); from = top ? (e.target.closest("button") ? null : { y: e.clientY, top }) : $("sheet").classList.contains("low") ? { y: e.clientY, top } : null; });
+$("sheet").addEventListener("pointerdown", (e) => { const top = $("top").contains(e.target); from = e.target.closest("input") ? null : top ? (e.target.closest("button") ? null : { y: e.clientY, top }) : $("sheet").classList.contains("low") ? { y: e.clientY, top } : null; });
 addEventListener("pointerup", (e) => {
   const far = from ? e.clientY - from.y : 0;
   if (far < -30) pull(true); else if (far > 45 && from.top && !wide.matches && !pull(false)) sheet.close();
   from = null;
 });
-$("page").addEventListener("focusin", (e) => { if (e.target.matches(":focus-visible")) pull(true); });
+/** Whoever comes by keyboard to something that the low sheet hides or fades out needs all of it. */
+$("page").addEventListener("focusin", (e) => { if (e.target.matches(":focus-visible") && e.target.getBoundingClientRect().bottom > $("page").getBoundingClientRect().bottom - 30) pull(true); });
 $("sheet").addEventListener("wheel", (e) => { if (e.deltaY > 0) pull(true); }, { passive: true });
 addEventListener("pointercancel", () => { from = null; });
 

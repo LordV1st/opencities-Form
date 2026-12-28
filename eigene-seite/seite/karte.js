@@ -11,12 +11,11 @@ import { GROUPS, MENU, THEMES, fitting } from "./themen.js";
 import { weather } from "./wetterknopf.js";
 import { askCompass, canLocate, follow } from "./ortung.js";
 import { above, around as over, closest } from "./blick.js";
-import { lightOver } from "./licht.js";
+import { LIGHTS, lightOver } from "./licht.js";
 import { guide } from "./unterwegs.js";
 import { hinweise as NOTES } from "../korrekturen.json";
 
 const WAYS = [["walk", "Gehen"], ["coupe", "Auto"], ["broom", "Besen"], ["balloons", "Ballons"], ["carpet", "Teppich"], ["duck", "Ente"], ["bird", "Großer Vogel"]];
-const LIGHTS = [["afternoon", "Tag"], ["sunset", "Abend"], ["night", "Nacht"]];
 // `bauen.mjs` puts the map's id, its center and what it draws here, in meters west, south, east and north.
 const { id: PLACE, center: CENTER } = KARTE, WIDE = 111320 * Math.cos((CENTER[0] * Math.PI) / 180);
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -27,11 +26,11 @@ let city = null, me = null, flight = 0, /** Which of the lights is on. The map o
 // Messages.
 let slow = 0;
 /** What this page is. On a phone nothing else says it. */
-const hello = () => { const p = make("p", "", { className: "hello" }); p.append(make("strong", "Oelde erkunden"), "Die Stadt als 3D-Karte, von oben und zu Fuß."); return p; };
+const hello = $("msg").querySelector(".hello");
 const say = (text, { wait = false, retry = false, first = false } = {}) => {
   clearTimeout(slow);
   $("msg").hidden = !text;
-  $("msg").replaceChildren(...(first ? [hello()] : []), ...(wait ? [make("span", "", { className: "wheel" })] : []), make("p", text ?? ""));
+  $("msg").replaceChildren(...(first ? [hello] : []), ...(wait ? [make("span", "", { className: "wheel" })] : []), make("p", text ?? ""));
   if (retry) $("msg").append(make("button", "Neu laden", { className: "main", onclick: () => location.reload() }));
 };
 const loading = () => {
@@ -48,14 +47,14 @@ const canvas = () => $("city").querySelector("canvas"), toMap = () => canvas()?.
 const canDraw = () => { try { const gl = document.createElement("canvas").getContext("webgl2"); gl?.getExtension("WEBGL_lose_context")?.loseContext(); return Boolean(gl); } catch { return false; } };
 
 // What stands there. Every card has the same shape: a name, a notice if something changed, rows of a label and a value, a note and a link.
-/** `theme` puts its sign on the card, `states` says what several things do right now, `bars` compares numbers by their length, `linked` is what the link says, `items` lists other things to open, `foot` is small print, `spot` is a place that people can share or walk to, and `more` a row of buttons below, such as for the next one of its kind. A function in place of the words is asked again each time, for what changes while people read. */
+/** `theme` puts its sign on the card, `states` says what several things do right now, `bars` compares numbers by their length, `linked` is what the link says, `items` lists other things to open, `foot` is small print, `spot` is a place that people can share or walk to, `beside` the buttons to the ones before and after it, and `more` a row of buttons below, such as for the next one of its kind. A function in place of the words is asked again each time, for what changes while people read. */
 const inform = (words) => {
   const say = typeof words === "function" ? words : () => words, { name, theme } = say();
   sheet.push({ id: "card", card: true, gone: () => city?.select(null), title: name, theme, tab: theme ? "themen" : "orte", body: () => { const { notice, what = "", states: now = [], rows: list = [], bars: many = [], link, linked, items: told = [], foot, spot, beside: [before, after] = [], more = [] } = say(); return [
     ...(notice || what ? [make("p", "", { className: "what" })].map((p) => { p.append(...(notice ? [make("strong", notice)] : []), what); return p; }) : []),
     ...(now.length ? [states(now)] : []), ...(list.length ? [rows(list)] : []), ...(many.length ? [bars(many)] : []),
     ...(/^https?:/.test(link ?? "") ? [make("p", "", { className: "link" })].map((p) => { p.append(make("a", linked ?? `Mehr auf ${hostOf(link)}`, { href: link, target: "_blank", rel: "noopener" })); return p; }) : []),
-    ...(told.length ? [items(told)] : []), ...(foot ? [small(foot)] : []), ...(spot ? [buttons([...(before ? [{ icon: "i-back", ...before }] : []), { name: "Teilen", icon: "i-share", press: () => share(spot) }, { name: "Loslaufen", icon: "i-walk", press: () => setOut(spot) }, ...(after ? [{ icon: "i-next", ...after }] : [])])] : []), ...(more.length ? [buttons(more)] : []),
+    ...(told.length ? [items(told)] : []), ...(foot ? [small(foot)] : []), ...(spot ? [buttons([before, { name: "Teilen", icon: "i-share", press: () => share(spot) }, { name: "Loslaufen", icon: "i-walk", press: () => setOut(spot) }, after].filter(Boolean))] : []), ...(more.length ? [buttons(more)] : []),
   ]; } });
   hint();
 };
@@ -81,30 +80,33 @@ const picked = (it) => {
 const ready = new Set();
 let active = null, /** Until the active theme lies on the map. */ laying = null;
 const ORTE = { id: "orte", tab: "orte", title: "Orte" }, THEMEN = { id: "themen", tab: "themen", title: "Themen" }, MEHR = { id: "mehr", tab: "mehr", title: "Mehr" };
-/** How the map sits on the screen, for a view that has to show something whole. */
-const frame = () => { const { clientWidth: w, clientHeight: h } = $("city"); return { wide: w / h, up: w < 640 && w / h < 0.8 ? 54 : 38, free: wide.matches ? 0.8 : 0.45 }; };
-/** A view with those of the spots in it that are nearest to the middle of the map. */
-const nearView = (spots, least, many, from = farFrom) => { const near = closest(spots, from, many); return near.length ? over(near, frame(), least) : null; };
-/** The sheet of a theme is low, so its view rises only a little over it. */
-const LOW = 0.07;
-/** Where people looked before the view rose for a theme. Whoever goes straight on to the next one starts there again, so that the view doesn't wander off from theme to theme. */
-let rose = null;
+/** How the map sits on the screen, for a view that has to show something whole. On a phone that is the part between the search and the open sheet, and `down` brings its middle there, as in `raised`: the camera looks at a spot that stands at 60 % of the height. */
+const frame = () => {
+  const { width: w, height: h, top } = $("city").getBoundingClientRect(), { fov } = city.gaze(), sees = { wide: w / h, up: fov };
+  if (wide.matches) return { ...sees, free: 0.8, down: 0 };
+  const high = ($("over").getBoundingClientRect().bottom - top) / h, low = 1 - ($("sheet").offsetHeight + 8) / h;
+  return { ...sees, free: low - high, down: (0.6 - (high + low) / 2) * 2 * Math.tan((fov * Math.PI) / 360) };
+};
+/** Where people look. After the view rose for a theme that is still where they looked before, so that it doesn't wander off when they go straight on to the next one. */
+const looksAt = () => (bound?.turn === flight && bound.from) || city.gaze().goal;
 /** `still` leaves the view as it is, such as the one of a link. */
 const showTheme = (theme, still = false) => {
   if (!city || !(theme.list || ready.has(theme.id))) return toast("Dieses Thema lädt noch. Bitte gleich noch einmal versuchen.");
-  if (active !== theme) {
+  const goal = looksAt(), anew = active !== theme;
+  if (anew) {
     leaveTheme(); active = theme;
     // Its colors are hard to tell apart in the dark, so it brings the day along unless someone chose another light.
     if (light && !chosen) lit(0);
-    // Every theme shows itself: from the side, houses and trees hide most of what it lays on the map.
-    const goal = rose?.turn === flight ? rose.from : city.gaze().goal, from = (spot) => apart(goal.at, spot);
-    const pose = still ? null : theme.over(goal, city, { above: (least) => above(goal, least), near: (spots, least, many) => nearView(spots, least, many, from) });
-    if (pose) { glide(raised({ down: LOW, ...pose })); mark(-1); rose = { turn: flight, from: goal }; }
     // Some themes fetch their numbers only now.
     laying = Promise.resolve(theme.on(city)).then(() => sheet.fresh(theme.id)).catch((error) => { console.error(error); if (active === theme) leaveTheme(); toast("Dieses Thema konnte nicht geladen werden. Bitte noch einmal versuchen."); });
   }
   reopen(theme);
   showChips();
+  if (!anew || still) return;
+  // Every theme shows itself: from the side, houses and trees hide most of what it lays on the map. How much room there is for it shows only now.
+  const room = frame(), near = (spots, least, many) => { const all = closest(spots, (spot) => apart(goal.at, spot), many); return all.length ? over(all, room, least) : null; };
+  const pose = theme.over({ ...goal, above: (least) => above(goal, least), near }, city);
+  if (pose) { glide(raised({ down: room.down, ...pose })); mark(-1); bound.from = goal; }
 };
 /** Opens the page of the theme that is on, or the list whose places are on the map. */
 const reopen = (theme) => sheet.open(...(theme.list ? [ORTE, theme.list] : [THEMEN, panelOf(theme)]));
@@ -210,7 +212,7 @@ setInterval(judge, 700);
 addEventListener("resize", showChips);
 
 /** Closes what belongs to the spot people were looking at: its card, its name on the map and the word in the search. */
-const clear = () => { quiet(); $("q").value = ""; city.select(null); city.point(null); if (active?.list) aim(null); };
+const clear = () => { quiet(); $("q").value = ""; city.select(null); city.point(null); if (active?.places) aim(-1); };
 
 // Glides from the current view to another. A drag on the map takes over.
 const HIGH = 40, poseOf = ([lat, lon, facing, distance, rise, lift = HIGH]) => ({ at: [lat, lon], facing, distance, rise, lift });
@@ -245,7 +247,7 @@ const mark = (i) => { if (sight === i) return; sight = i; sheet.fresh("orte"); }
 const introduce = (i) => {
   const { name, line, text = line, link } = SIGHTS[i], n = SIGHTS.length;
   mark(i); sheet.base(ORTE);
-  inform({ name, what: text, link, spot: { at: SIGHTS[i].at, i }, beside: [["Zurück", (i + n - 1) % n], ["Weiter", (i + 1) % n]].map(([way, k]) => ({ label: `${way}: ${SIGHTS[k].name}`, press: () => visit(k) })) });
+  inform({ name, what: text, link, spot: { at: SIGHTS[i].at, i }, beside: [["i-back", "Zurück", (i + n - 1) % n], ["i-next", "Weiter", (i + 1) % n]].map(([sign, way, k]) => ({ icon: sign, label: `${way}: ${SIGHTS[k].name}`, press: () => visit(k) })) });
 };
 /** A phone held upright shows less from side to side, so some sights have a view of their own for it. */
 const cameraOf = ({ camera, tall = camera }) => raised(poseOf(wide.matches ? camera : tall));
@@ -263,21 +265,21 @@ ORTE.body = () => {
 const showList = async (list) => {
   let all;
   try { all = await wanted(); } catch { return toast("Die Liste konnte nicht geladen werden. Bitte noch einmal versuchen."); }
-  const near = all.filter((p) => list.kinds.includes(p.kind)).map((p) => [city ? farFrom([p.lat, p.lon]) : 0, p]).sort((a, b) => a[0] - b[0]), shown = near.slice(0, 60).map(([, p]) => p);
-  const box = () => { const l = make("div", "", { className: "list many" }); for (const [i, [far, p]] of near.slice(0, 60).entries()) { const b = make("button", "", { onclick: () => city && choose(p) }); b.append(make("i", String(i + 1)), make("span", p.name), make("small", [p.label ?? p.kind, city && farOf(far)].filter(Boolean).join(" · "))); l.append(b); } return l; };
+  const from = city && looksAt().at, near = all.filter((p) => list.kinds.includes(p.kind)).map((p) => [from ? apart(from, [p.lat, p.lon]) : 0, p]).sort((a, b) => a[0] - b[0]), shown = near.slice(0, 60);
+  const box = () => { const l = make("div", "", { className: "list many" }); for (const [i, [far, p]] of shown.entries()) { const b = make("button", "", { onclick: () => city && choose(p) }); b.append(make("i", String(i + 1)), make("span", p.name), make("small", [p.label ?? p.kind, city && farOf(far)].filter(Boolean).join(" · "))); l.append(b); } return l; };
   const page = { id: `liste-${list.id}`, tab: "orte", title: list.name, low: true, body: () => [make("p", near.length > 60 ? "Die 60 nächsten, von der Mitte der Karte aus." : "Das Nächste zuerst, von der Mitte der Karte aus.", { className: "note" }), box()] };
   if (!city) return sheet.open(ORTE, page);
   clear();
   showTheme({
-    id: page.id, name: list.name, short: list.name, icon: "i-pin", list: page, places: shown,
-    on: () => aim(null), off: () => city.tour([]),
-    over: (goal, city, { near: view }) => view(shown.map((p) => [p.lat, p.lon]), 500),
+    id: page.id, name: list.name, short: list.name, icon: "i-pin", list: page, places: shown.map(([, p]) => p),
+    on: () => aim(-1), off: () => city.tour([]),
+    over: ({ near: view }) => view(shown.map(([, p]) => [p.lat, p.lon]), 500),
   });
 };
-/** Puts the places of the list on the map, with the name of one of them. */
-const aim = (place) => { const { places } = active; city.tour(places.map(({ name, lat, lon }, i) => ({ id: `ort-${i}`, name, at: [lat, lon], above: 9 })), [], places.includes(place) ? `ort-${places.indexOf(place)}` : null); };
+/** Puts the places of the list on the map, 9 meters over the ground, with the name of the n-th one or, for -1, of none. */
+const aim = (n) => city.tour(active.places.map((place, i) => ({ id: `ort-${i}`, place, name: place.name, at: [place.lat, place.lon] })), [], n < 0 ? null : `ort-${n}`, 9);
 /** Someone tapped a number on the map. */
-const onStop = ({ id }) => { choose(active.places[Number(id.slice(4))]); return true; };
+const onStop = ({ place }) => { choose(place); return true; };
 /** The address for hints, if the build knows one. It stands near the top of the help. */
 const address = $("help").querySelector("[href^='mailto:']"), report = () => { $("help").showModal(); address.focus(); };
 MEHR.body = () => {
@@ -430,10 +432,10 @@ const choose = (h) => {
   if (h.theme || h.list || h.i !== undefined) { shut(); if (h.inside) clear(); $("q").value = ""; $("q").blur(); return h.inside ? visitIn(h.theme, h.inside) : h.theme ? showTheme(h.theme) : h.list ? showList(h.list) : visit(h.i); }
   clear(); shut(); hint(); mark(-1);
   $("q").value = h.name; $("q").blur();
-  const numbered = active?.places?.includes(h);
-  if (numbered) aim(h);
+  const n = active?.places?.indexOf(h) ?? -1;
+  if (n >= 0) aim(n);
   const halt = h.kind === "Haltestelle", note = NOTES.find((n) => n.name === h.name && n.kind === h.kind);
-  city.point(halt || numbered ? null : [h.lat, h.lon], h.name);
+  city.point(halt || n >= 0 ? null : [h.lat, h.lon], h.name);
   const pose = { at: [h.lat, h.lon], facing: 0, distance: h.far, rise: 0.75, lift: 5 };
   glide(halt || /^Straße/.test(h.kind) ? pose : raised(pose), () => { if (!halt) return; const all = city.buses(), found = all?.stops.find((s) => s.name === h.name); if (!found) return; all.open({ stop: found.stop }); if ([document.body, canvas()].includes(document.activeElement)) all.enter(); });
   // The card of a stop hangs over the map, and a street has nothing to tell, so the map stays free.
@@ -581,7 +583,7 @@ else {
   const first = linked();
   mountCity("#city", {
     place: PLACE, base: "places", label: "3D-Karte von Oelde. Pfeiltasten verschieben, mit Umschalt drehen und neigen, Plus und Minus zoomen. Die Eingabetaste öffnet, was in der Mitte liegt.",
-    ownCredit: true, busNote: "Beispielfahrplan, keine Echtzeit", busClose: "Schließen", camera: first?.pose, onPick: picked, onStreet, onStop, stopsNear: true, ...hears, onError: failed,
+    ownCredit: true, busNote: "Beispielfahrplan, keine Echtzeit", busClose: "Schließen", camera: first?.pose, onPick: picked, onStreet, onStop, stopsFrom: 420, time: LIGHTS[light][0], ...hears, onError: failed,
     onBuses: () => arrived("buses"), onLayer: arrived,
     onReady: (view) => {
       city = window.oelde = view;
@@ -589,8 +591,8 @@ else {
       arrived("city");
       city.names(TEILE);
       if ($("weather")) weather.mount(city);
-      if (light) lit(light);
-      if (LIGHTS[light][0] === "night") toast(`In Oelde ist es gerade dunkel. „${$("look").getClientRects().length ? "Ansicht" : "Nacht"}“ schaltet das Licht um.`);
+      // A theme from a link brings the day along.
+      if (LIGHTS[light][0] === "night" && !first?.theme) toast(`In Oelde ist es gerade dunkel. „${$("look").getClientRects().length ? "Ansicht" : "Nacht"}“ schaltet das Licht um.`);
       $("poster").classList.add("gone");
       for (const b of [$("go"), $("q")]) b.disabled = false;
       if (first?.i >= 0) { bound = { turn: flight, pose: first.pose }; introduce(first.i); }

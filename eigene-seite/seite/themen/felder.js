@@ -10,7 +10,7 @@ export const felder = {
   on() {}, off() {},
   near: ({ sample, distance }, city) => (distance > 120 ? sample(city.fields().at) * 2 : 0),
   // There are none in town, so the view goes up until those around it are in the picture.
-  over: (goal, city, { above }) => above(3600),
+  over: ({ above }) => above(3600),
   panel(city, { refresh }) {
     const { year, crops, season } = city.fields(), sums = new Map();
     for (const { kind, area, color } of crops) if (CROPS[kind]) sums.set(kind, { area: (sums.get(kind)?.area ?? 0) + area, color });

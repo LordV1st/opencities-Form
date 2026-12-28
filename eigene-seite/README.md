@@ -98,7 +98,7 @@ Was sich laufend ändert, holt nicht der Browser beim Anbieter, sondern ein klei
 | `seite/wetter.js` | Macht aus den Messwerten von `live/wetter.js` das Wetter der Karte und die Wörter der Anzeige |
 | `seite/wetterknopf.js` | Der Knopf unten links auf der Karte und sein Blatt mit den Messwerten |
 | `seite/blick.js` | Rechnet aus, von wo die Karte auf ein Thema oder eine Liste schaut |
-| `seite/licht.js` | Tag, Abend oder Nacht nach dem Stand der Sonne über Oelde |
+| `seite/licht.js` | Die drei Lichter der Karte, und welches zum Stand der Sonne über Oelde passt |
 | `seite/unterwegs.js`, `strasse.js` | Zu Fuß: die kleine Karte und der Name der Straße |
 | `seite/ortung.js` | Liest Standort und Kompass des Handys. Beides bleibt auf dem Gerät |
 | `seite/impressum.html`, `datenschutz.html`, `quellen.html` | Die Texte. Angaben in doppelten Klammern füllt `bauen.mjs` |
@@ -129,7 +129,7 @@ Neue Informationen bekommen keinen eigenen Knopf, sondern eine Kachel unter „T
 | `find(i, all)` | Nur für Flächen (`city.areas`): was unter der angetippten Fläche steht. `all` sind alle Flächen an dieser Stelle, die oberste zuerst. Hat die Seite selbst eine Fläche gewählt, fehlt es |
 | `find(tap)` | Bei Dächern (`city.roofs`): was unter dem Angetippten steht. Darf ein Promise zurückgeben |
 | `panel` mit `slider`, `now()` | Freiwillig, für Themen mit Stufen: `slider` ist ein Regler mit `label`, `steps` (je ein `name`), `at`, `change` und `marks`, den Stufen, die darunter stehen (je `at` und `name`). `now()` gibt das Wort für den Knopf unter der Suche, solange das Thema an ist. Vorbild ist `zeit.js` |
-| `over(goal, city, { above, near })` | Der Blick beim Einschalten, damit das Thema gleich zu sehen ist: `above(1500)` steigt über derselben Stelle auf und schaut nach unten, `near(orte, 900)` zeigt die nächsten Orte zusammen. `null` lässt den Blick, wie er ist |
+| `over({ above, near, …Blick }, city)` | Der Blick beim Einschalten, damit das Thema gleich zu sehen ist: `above(1500)` steigt über derselben Stelle auf und schaut nach unten, `near(orte, 900)` zeigt die nächsten Orte zusammen. `null` lässt den Blick, wie er ist |
 | `stays` | Freiwillig: das Thema bleibt beim Loslaufen an |
 | `next(city, from, wanted)`, `more`, `mine` | Freiwillig: der Weg zum nächsten Windrad und die Beschriftung des Knopfs dafür, der von selbst im Blatt und auf der Infokarte steht. Mit `mine` zählt der Weg vom eigenen Standort, wenn er bekannt ist |
 

@@ -30,7 +30,7 @@ export const charge = {
   off(city) { on = false; city.charging({ on }); tune(); },
   closed() { open = null; tune(); },
   near: ({ count, distance }, city) => (distance < 2500 ? count(city.charging().all.map((s) => s.posts[0]), Math.max(200, distance * 0.5)) * 0.3 : 0),
-  over: (goal, city, { near }) => near(city.charging().all.map((s) => s.posts[0].at), 700),
+  over: ({ near }, city) => near(city.charging().all.map((s) => s.posts[0].at), 700),
   panel(city, { next }) {
     const { all } = city.charging(), points = all.reduce((sum, s) => sum + s.posts.reduce((n, p) => n + p.points.length, 0) + (s.loose?.length ?? 0), 0);
     return {
