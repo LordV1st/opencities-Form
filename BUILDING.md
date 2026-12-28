@@ -498,6 +498,17 @@ What we learned:
 - **Banks have two sides, and light has one.** Turn every normal up, or both banks look like they lie in shade.
 - **What is typical and not measured:** how fast water runs, waves, reeds, lily pads, stones, railings and how deep a lake is. A laser doesn't reach the bottom of a pond.
 
+## Water after heavy rain
+
+`npm run flood -- places/de/oelde` reads two maps of the Bundesamt für Kartographie und Geodäsie (BKG): how deep water stands after a rain that falls once in a hundred years, and after 90 mm in one hour. `city.flood({ level: 1 })` lets the water rise. It works for North Rhine-Westphalia so far. Other states have the same layers under their own two letters.
+
+- **They are maps to get a first idea.** Whoever shows them must say so, link the [disclaimer](https://sgx.geodatenzentrum.de/web_public/gdz/dokumentation/deu/starkregengefahrenhinweiskarte_haftungsausschluss.pdf) and credit the BKG. Never color a house by its danger, and never say that a dry spot is safe. A town's own map counts more.
+- **The model leaves houses out,** so the maps have no water below them. The command lets it run up to 4 m further, or a gap would show along each wall.
+- **The maps give classes, not depths,** and their ground is some years older than ours. So the command looks for a surface that is as level as water and still close to the class at each spot. In the beds of streams it trusts the maps hardly at all, because they count from the bottom.
+- **A tile has both rains as numbers in one picture,** without loss. A shade that is only a little wrong would be a wrong class. Between two pixels the viewer mixes the classes, and the lines between them stay smooth.
+- **The water has no shape of its own.** It is drawn as one more coat over the patches of the ground, lifted in the shader. When someone comes closer and the ground gets finer, so does the water.
+- Cars, buses and trains don't heed the water.
+
 ## Lamps, benches, signs and parking lots
 
 `npm run things -- places/de/oelde --extract map.osm.pbf` writes `street-things.json` and `parking.json`. `places/de/oelde` is the example: 1,710 lamps, 145 benches, 340 signs and 280 lots, with 554 painted lines in 75 rows. Only Germany so far, because the command draws German road signs. The viewer loads the files after the city, and `engine/street-things.ts` draws only what is within 260 meters of the spot people look at, and lamps within 520.

@@ -17,6 +17,8 @@ export type Hills = { /** The elevation that counts as 0, where it isn't the sea
 export type Beyond = Hills & { ring: number; /** It has no photo of its own. */ bare?: boolean; /** Fields and woods around a city, not mountains, so the map itself keeps the look of a city's ground. */ plain?: boolean };
 /** A raised road, or a bridge cable when it is under 2 meters wide: width, then east, north and up for each point, in half meters. */
 export type Deck = [width: number, ...line: number[]];
+/** Goes through everything that draws the ground with `material` right now. The patches of finer ground take it as a list, which `list` says, and they change when someone comes closer. */
+export const eachGround = (mesh: THREE.Object3D, material: THREE.Material, tell: (o: THREE.Mesh, list: boolean) => void) => mesh.traverse((o) => { if (!(o instanceof THREE.Mesh)) return; const list = Array.isArray(o.material); if ((list ? o.material[0] : o.material) === material) tell(o, list); });
 /** The ground's height in meters at a place in the scene. */
 export type Ground = (x: number, z: number) => number;
 

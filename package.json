@@ -27,6 +27,7 @@
     "landmark": "node packages/opencities/bin/opencities.mjs landmark",
     "border": "node packages/opencities/bin/opencities.mjs border",
     "ground": "node packages/opencities/bin/opencities.mjs ground",
+    "flood": "node packages/opencities/bin/opencities.mjs flood",
     "past": "node packages/opencities/bin/opencities.mjs past",
     "relief": "node packages/opencities/bin/opencities.mjs relief",
     "apart": "node packages/opencities/bin/opencities.mjs apart",

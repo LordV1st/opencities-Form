@@ -54,8 +54,6 @@
     { "building": "w346630601", "name": "Heimathaus Oelde", "kind": "Historisches Gebäude", "at": [51.82696, 8.14545], "source": "https://www.openstreetmap.org/way/346630601", "checked": "2026-12-28" },
     { "building": "w346629291", "name": "Altes Pastorat", "kind": "Historisches Gebäude", "at": [51.82542, 8.14125], "source": "https://www.openstreetmap.org/way/346629291", "checked": "2026-12-28" },
     { "building": "w550802289", "name": "Alte Vikarie", "kind": "Historisches Gebäude", "at": [51.80374, 8.20136], "words": ["Heimathaus Stromberg"], "source": "https://de.wikipedia.org/wiki/Liste_der_Baudenkmäler_in_Oelde", "checked": "2026-12-28" },
-    { "building": "w751516095", "name": "Pastorat Stromberg", "kind": "Historisches Gebäude", "at": [51.80045, 8.20286], "source": "https://de.wikipedia.org/wiki/Liste_der_Baudenkmäler_in_Oelde", "checked": "2026-12-28" },
-    { "building": "w751516088", "name": "Burgmannenhof", "kind": "Historisches Gebäude", "at": [51.80016, 8.20381], "source": "https://commons.wikimedia.org/wiki/File:Stromberg_-_Scheune_des_Burgmannenhofes.jpg", "checked": "2026-12-28" },
     { "building": "w1329033774", "name": "Vereinsheim des VfB Germania Lette", "kind": "Verein", "at": [51.88174, 8.15759], "source": "https://www.vfb-lette.de/", "checked": "2026-12-28" }
   ],
   "ohneDach": []

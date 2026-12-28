@@ -17,7 +17,7 @@ import { drawnIn } from "../packages/opencities/src/builder/drawn.mjs";
 import { drawnRoofs } from "../packages/opencities/src/builder/solar.mjs";
 import { helperBundle } from "../packages/opencities/src/helper-bundle.mjs";
 import { layRoofs, plantsOn } from "./daecher.mjs";
-import { discreet, isHome, streetsOf } from "./haeuser.mjs";
+import { discreet, FIRM, isHome, livedHouses, livedOf, streetsOf } from "./haeuser.mjs";
 import { added, besides, correct, moved, renamed, roofless } from "./korrigieren.mjs";
 import { SOURCES } from "./live/quellen.js";
 import { madeFrom, photographersOf, REBUILT, tappable } from "./nachgebaut.mjs";
@@ -55,7 +55,7 @@ const edits = json(join(from, "edits.json"));
 // A home that has no name but its address is only "Haus" on the page, as the privacy notice says.
 const streets = streetsOf(json(join(from, "road-facts.json"))), home = (id) => isHome(edits.buildings[id]?.name ?? "", streets);
 // The word for a rebuilt house also has to stand here for a 3D model, because a home is left out of `names` below.
-const drawn = new Set((json(join(from, "scene.json")).models ?? []).map((m) => m.id));
+const scene = json(join(from, "scene.json")), drawn = new Set((scene.models ?? []).map((m) => m.id));
 for (const name of ["edits.json", "edits-light.json"]) { const { businesses, ...e } = discreet(json(join(from, name)), streets, (id) => (drawn.has(id) ? REBUILT : madeFrom(edits.buildings[id] ?? {}))); writeFileSync(join(to, name), JSON.stringify({ ...e, businesses: businesses.map(({ by: _, ...b }) => b) })); }
 // The register's numbers lead to the names of owners, who are often private people. The page only has to tell the plants apart, so it gets plain numbers instead.
 for (const [name, list] of [["turbines.json", "turbines"], ["solar.json", "plants"]]) { const { moved, ...file } = json(join(from, name)); writeFileSync(join(to, name), JSON.stringify({ ...file, [list]: file[list].map((p, i) => ({ ...p, id: String(i + 1) })) })); }
@@ -80,14 +80,16 @@ mkdirSync(join(out, "drive"));
 cpSync(join(root, "site/public/drive/car.bin"), join(out, "drive/car.bin"));
 
 // Addresses and websites of buildings that have a name on the map, and which of them are 3D models. edits.json says the same for the other rebuilt ones. "2 Wibbeltstraße" is written the other way round here.
-const about = json(join(source, "about.json")).buildings;
-const names = Object.fromEntries([...new Set([...Object.keys(edits.buildings).filter((id) => !home(id)), ...Object.keys(facts).filter((id) => facts[id].name)])].flatMap((id) => {
+const about = json(join(source, "about.json")).buildings, list = json(join(here, "orte.json"));
+// A listed monument that people live in is left out, even if the map gives it a name. One that bears the name of a firm stays.
+const lived = livedHouses(scene, livedOf(json(join(here, "denkmale.json")), place.center)), firms = new Set(list.orte.filter(([, kind]) => FIRM.test(kind)).map(([name]) => name));
+const secret = (id) => lived.has(id) && ![edits.buildings[id]?.name, facts[id]?.name].some((name) => firms.has(name));
+const names = Object.fromEntries([...new Set([...Object.keys(edits.buildings).filter((id) => !home(id)), ...Object.keys(facts).filter((id) => facts[id].name)])].filter((id) => !secret(id)).flatMap((id) => {
   const address = about[id]?.address?.replace(/^(\d+\s?[a-z]?(?:(?:[-–]|, )\d+\s?[a-z]?)*) (.+)$/i, "$2 $1"), website = about[id]?.website ?? facts[id]?.website;
   const made = drawn.has(id) ? REBUILT : null;
   return address || website || made ? [[id, made ? [address ?? null, website ?? null, made] : website ? [address ?? null, website] : [address]]] : [];
 }));
 for (const a of added) names[a.model] = [a.address, null, a.made];
-const list = json(join(here, "orte.json"));
 
 // How much solar power each roof could give, laid on the roofs that the map has now. Only its theme loads the file.
 const potential = json(join(here, "dachsonne.json")), map = drawnRoofs(source);
@@ -151,6 +153,8 @@ const USED = {
   "Historische Karten": ["Geobasis NRW, Preußische Uraufnahme und Neuaufnahme", "Karten um 1840 und um 1900 in der Zeitreise, zugeschnitten und verkleinert"],
   "Historische Luftbilder 1962": ["Geobasis NRW, Hansa Luftbild AG (Urheber), Landesarchiv NRW (Eigentümer), Bestand RW 0230", "Luftbild von 1962 in der Zeitreise, zugeschnitten, verkleinert und an den Lücken eingefärbt"],
   "Historische Luftbilder ab 1978": ["Geobasis NRW, Historische Digitale Orthophotos", "Luftbilder von 1978 bis 2024 in der Zeitreise, zugeschnitten, verkleinert und an den Lücken aus dem nächsten Jahrgang ergänzt"],
+  "Starkregengefahren": ["© BKG (2026) dl-de/by-2-0, Hinweiskarte Starkregengefahren", "Wassertiefen bei Starkregen, auf zwei Meter vereinfacht und auf das Gelände der Karte gelegt. Hinter dem Link stehen die Datenquellen des Bundesamts für Kartographie und Geodäsie"],
+  "RADKLIM": ["Deutscher Wetterdienst, RADKLIM 2017.002 und KOSTRA-DWD-2020", "Regen vom 10. August 2015 alle fünf Minuten für zwei Quadratkilometer, und wie viel Regen in vier Stunden rechnerisch einmal in hundert Jahren fällt. Eigene Auswahl und Summen"],
   "Orthophotos": ["Geobasis NRW, Digitale Orthophotos, Flug im März 2026", "Luftbild am Boden, zugeschnitten und nachbearbeitet, und Linien auf Straßen und Parkplätzen. Daraus ist auch abgelesen, wo Solarmodule liegen, wie hoch viele Laternen sind und wo Autos parken"],
   "Copernicus Sentinel": ["Enthält veränderte Copernicus-Sentinel-Daten 2026", "Satellitenbild vom Umland außerhalb der Karte, Aufnahme vom 9. März 2026"],
   "ALKIS": ["Geobasis NRW, Liegenschaftskataster (ALKIS)", "Wege im Luftbild und Ränder der Straßen"],
@@ -236,7 +240,7 @@ writeFileSync(join(out, "_headers"), `/*
   Referrer-Policy: strict-origin-when-cross-origin
   X-Content-Type-Options: nosniff
 ${draft ? "  X-Robots-Tag: noindex\n" : ""}
-${["/app/*", `/${PLACE}/squares/*`, `/${PLACE}/ground/*`, `/${PLACE}/past/*`].map((p) => `${p}\n  Cache-Control: public, max-age=31536000, immutable\n`).join("\n")}`);
+${["/app/*", `/${PLACE}/squares/*`, `/${PLACE}/ground/*`, `/${PLACE}/past/*`, `/${PLACE}/flood/*`].map((p) => `${p}\n  Cache-Control: public, max-age=31536000, immutable\n`).join("\n")}`);
 
 // Cloudflare Pages takes 25 MiB a file, and 20,000 files with Wrangler. A zip dropped on its page may only hold 1,000.
 const all = [], walk = (folder) => { for (const e of readdirSync(folder, { withFileTypes: true })) { const f = join(folder, e.name); if (e.isDirectory()) walk(f); else all.push([relative(out, f), statSync(f).size]); } };

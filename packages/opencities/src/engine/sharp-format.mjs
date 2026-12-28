@@ -24,6 +24,9 @@ export function tilesAround({ x, z }, { size }, wide, before = null) {
   return { x: first(x, before?.x), z: first(z, before?.z) };
 }
 
+/** Where `n` stands in a row of `m` that starts again at its end. A window of tiles moves over the ground this way, and each tile keeps its place in the picture. @param {number} n @param {number} m */
+export const wrap = (n, m) => ((n % m) + m) % m;
+
 /** Several tiles in one file: how long each one is, and then all of them, row by row from the northwest. A tile of length 0 isn't there. @param {(Buffer | null)[]} tiles */
 export function packTiles(tiles) {
   const head = Buffer.alloc(4 + tiles.length * 4);
