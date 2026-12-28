@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { drawnIn } from "../packages/opencities/src/builder/drawn.mjs";
+import { lightnessOf } from "./hell.mjs";
 import { squaresOf, TIMES, titleOf } from "./seite/alter.js";
 
 const read = (f) => JSON.parse(readFileSync(new URL(f, import.meta.url), "utf8")), file = read("./baualter.json"), { center } = read("../places/de/oelde/place.json"), box = drawnIn(fileURLToPath(new URL("../places/de/oelde", import.meta.url)), read("../places/de/oelde/place.json")).box, map = { center, box }, squares = squaresOf(file, map);
@@ -37,6 +38,6 @@ test("in a tie, the time nearest to the middle gives the color, and the card nam
 });
 
 test("the colors only get lighter from old to new", () => {
-  const light = TIMES.map(({ color }) => [1, 3, 5].map((k) => { const c = parseInt(color.slice(k, k + 2), 16) / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; })).map(([r, g, b]) => Math.cbrt(0.2126 * r + 0.7152 * g + 0.0722 * b));
+  const light = TIMES.map(({ color }) => lightnessOf(color));
   light.slice(1).forEach((l, i) => assert.ok(l - light[i] > 0.05, `${TIMES[i].short} and ${TIMES[i + 1].short}: ${(l - light[i]).toFixed(3)}`));
 });
