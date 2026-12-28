@@ -2,9 +2,9 @@
 // Its outline and roof follow the state's 3D mesh, and its windows and shop follow a floor plan and photos that were only looked at and measured.
 import { chances } from "./oelde-rathaus-kit.mjs";
 import { arc, arched, headOf, L, office, pen, S } from "./oelde-brennerei-kit.mjs";
-import { outlined } from "./oelde-brennerei-pictures.mjs";
+import { BOTTLES, outlined } from "./oelde-brennerei-pictures.mjs";
 
-const { PI, abs, cos, floor, hypot, max, min, round, sin } = Math;
+const { PI, abs, cos, floor, hypot, max, round, sin } = Math;
 /** The hall's outer walls, its floor and its roof. */
 const [X0, X1, Y0, Y1] = [-11.45, -2.78, -25.95, -10.4], MID = (X0 + X1) / 2, FLOOR = 89.12, TOP = 100.32, PITCH = 0.965, OVER = 0.48;
 const roofAt = (x) => TOP - abs(x - MID) * PITCH;
@@ -25,7 +25,7 @@ function gable(P) {
   // The wall in pieces: beside the window, over it, and the peak with the round window.
   f.field(L.brick, 0, W, foot, z(6.5), { holes: [[c - w / 2, c + w / 2, foot, zt + 0.02]] });
   f.sheet(L.brick, [[door[2][0], zt + 0.02], [door.at(-1)[0], zt + 0.02], ...door.slice(2).reverse()]);
-  f.sheet(L.brick, [[0, z(6.5)], [W, z(6.5)], [W, eaves], [half, TOP - 0.14], [0, eaves]].filter((p, i, l) => i < 2 || p[1] > z(6.5) || l.length < 4), 0, { holes: [hole] });
+  f.sheet(L.brick, [[0, z(6.5)], [W, z(6.5)], [W, eaves], [half, TOP - 0.14], [0, eaves]], 0, { holes: [hole] });
   f.solid(L.brick, door, -0.42, 0, { front: false });
   // The middle stands out a little, up to the ledge. Two pillars carry it.
   const [a, b] = [1.39, 7.06], [l, r] = [c - w / 2, c + w / 2];
@@ -82,7 +82,7 @@ function gable(P) {
 }
 /** The iron letters over the arch. On a phone they are flat. */
 function letters(P, f, z) {
-  const write = (word, u, h, size, d, look = L.letters) => { const { letters: list, wide } = outlined("cook", word, size, P.phone ? 1 : 3); for (const { ring, holes } of list) { const at = (r) => r.map(([x, y]) => [u + x, h + y]); if (P.phone) f.sheet(look, at(ring), d + 0.05, { holes: holes.map(at) }); else f.solid(look, at(ring), d, d + 0.05, { holes: holes.map(at) }); } return wide; };
+  const write = (word, u, h, size, d) => { for (const { ring, holes } of outlined("cook", word, size, P.phone ? 1 : 3).letters) { const at = (r) => r.map(([x, y]) => [u + x, h + y]); if (P.phone) f.sheet(L.letters, at(ring), d + 0.05, { holes: holes.map(at) }); else f.solid(L.letters, at(ring), d, d + 0.05, { holes: holes.map(at) }); } };
   const size = 0.33, { wide } = outlined("cook", "Schwarze's Alte Brennerei", size); write("Schwarze's Alte Brennerei", 4.28 - wide / 2, z(6.44), size, 0.06);
   if (!P.phone) f.box(L.letters, 1.95, 6.62, z(6.345), z(6.375), 0.06, 0.09);
   // "SEIT" in plain bars, because the open font has no letter for it here, and the year.
@@ -115,20 +115,19 @@ function back(P) {
 }
 
 function roof(P) {
-  const up = (x) => roofAt(x), [y0, y1] = [Y0 - 0.52, Y1 + 0.52], [w, e] = [X0 - OVER, X1 + OVER];
+  const up = roofAt, [y0, y1] = [Y0 - 0.52, Y1 + 0.52], [w, e] = [X0 - OVER, X1 + OVER];
   P.slope(S, L.red, [[w, y0], [MID, y0], [MID, y1], [w, y1]], up, [-1, 0], { open: [1], step: 1.8 }); P.slope(S, L.red, [[MID, y0], [e, y0], [e, y1], [MID, y1]], up, [1, 0], { open: [3], step: 1.8 });
   P.ridge(S, [MID, y0, TOP + 0.02], [MID, y1, TOP + 0.02]); P.gutter(S, [w - 0.05, y0, up(w) - 0.1], [w - 0.05, y1, up(w) - 0.1]);
   if (P.light) return;
   if (!P.phone) for (let y = y0 + 0.6; y < y1; y += 0.88) { const f = P.wall(S, [w, y + 0.05], [w, y - 0.05]); f.box(L.paint, 0, 0.1, up(w) - 0.36, up(w) - 0.18, -0.5, 0.0, { skip: "tr" }); }
   // One small window in the roof.
-  const [x, y] = [-9.3, -20.6], G = (u, v, k) => S([x + u, y + v, up(x + u) + k]); P.quad(L.zinc, [G(-0.34, -0.3, 0.06), G(0.34, -0.3, 0.06), G(0.34, 0.3, 0.06), G(-0.34, 0.3, 0.06)]); P.quad(L.glass, [G(-0.26, -0.22, 0.075), G(0.26, -0.22, 0.075), G(0.26, 0.22, 0.075), G(-0.26, 0.22, 0.075)]);
+  P.pane(S, -9.64, -20.9, -8.96, -20.3, up);
 }
 
 // ---- The shop ----
 
-/** Bottles as solid shapes: [radius, height] from the foot up, and the colors of glass, label and cap. */
+/** Bottles as solid shapes: [radius, height] from the foot up. */
 const SHAPES = [[[0.037, 0], [0.037, 0.17], [0.014, 0.215], [0.013, 0.29]], [[0.043, 0], [0.043, 0.13], [0.03, 0.17], [0.014, 0.19], [0.014, 0.25]], [[0.034, 0], [0.034, 0.2], [0.016, 0.24], [0.013, 0.31]]];
-const DYES = [["#b86a24", "#f0dfb8", "#7d2a20"], ["#e4e2d6", "#c8372d", "#262523"], ["#2b231e", "#d8c07a", "#1c1a18"], ["#d3b83f", "#fbf6dc", "#b98f22"], ["#9b2f22", "#f6eee0", "#26211d"], ["#8fae4a", "#f7f7ea", "#4c6a24"], ["#c8d4d0", "#2f4a6d", "#b9bcc0"]];
 
 /** Shelves of oak up to the ceiling along both sides, bottles between strips of light, a counter of brass, and a glass wall with an arch behind it. */
 function shop(P) {
@@ -158,7 +157,7 @@ function shop(P) {
 
   // Lamps on long cords, and strips of light along the ceiling.
   for (const x of [a + 1.25, b - 1.25]) P.block(S, L.lamp, x - 0.03, x + 0.03, end, front, z(HIGH - 0.05), z(HIGH - 0.02), { under: L.lamp });
-  for (const [x, y, h] of P.phone ? [[mid - 1, -12.6, 3.3], [mid + 0.8, -13.2, 3]] : [[mid - 1.7, -12.3, 3.5], [mid - 0.9, -13.1, 3.1], [mid - 0.2, -12.5, 3.75], [mid + 0.5, -13.4, 3.2], [mid + 1.2, -12.8, 3.6], [mid + 1.9, -13.6, 3.25]]) { P.rod(S, L.black2, [[x, y, z(h)], [x, y, z(HIGH)]], 0.006, { sides: 3 }); P.turned(S, L.brass, [x, y], [[0, z(h - 0.015)], [0.075, z(h)], [0.03, z(h + 0.05)], [0.012, z(h + 0.1)]], { sides: P.phone ? 6 : 12 }); P.turned(S, L.lamp, [x, y], [[0, z(h - 0.07)], [0.034, z(h - 0.045)], [0.034, z(h - 0.02)], [0, z(h + 0.0)]], { sides: P.phone ? 5 : 10 }); }
+  for (const [x, y, h] of P.phone ? [[mid - 1, -12.6, 3.3], [mid + 0.8, -13.2, 3]] : [[mid - 1.7, -12.3, 3.5], [mid - 0.9, -13.1, 3.1], [mid - 0.2, -12.5, 3.75], [mid + 0.5, -13.4, 3.2], [mid + 1.2, -12.8, 3.6], [mid + 1.9, -13.6, 3.25]]) { P.rod(S, L.black2, [[x, y, z(h)], [x, y, z(HIGH)]], 0.006, { sides: 3 }); P.turned(S, L.brass, [x, y], [[0, z(h - 0.015)], [0.075, z(h)], [0.03, z(h + 0.05)], [0.012, z(h + 0.1)]], { sides: P.phone ? 6 : 12 }); P.turned(S, L.lamp, [x, y], [[0, z(h - 0.07)], [0.034, z(h - 0.045)], [0.034, z(h - 0.02)], [0, z(h)]], { sides: P.phone ? 5 : 10 }); }
 }
 /** One side of the shop: from the wall at `x`, shelves stand out in the direction `way`, from `y1` south to `y0`. */
 function shelf(P, x, way, y1, part, y0, { z, c, HIGH }) {
@@ -168,9 +167,9 @@ function shelf(P, x, way, y1, part, y0, { z, c, HIGH }) {
   f.pane(L.oak, 0, long, z(0.07), z(LOW), 0); f.pane(L.lamp, 0, long, z(0.02), z(0.06), -0.04);
   // Behind the glass wall nobody comes close, so a picture is enough there.
   const seen = part - 1.6; pane(L.shelves, y0, seen, LOW, UP, -0.02);
-  const rows = 10, step = (UP - LOW) / rows, bays = round((y1 - seen) / 1.02), wide = (y1 - seen) / bays;
+  const rows = 10, step = (UP - LOW) / rows, bays = round((y1 - seen) / 1.02), wide = (y1 - seen) / bays, [near, far] = [u(seen), u(y1)].sort((p, q) => p - q);
   pane(L.oak, seen, y1, LOW, UP, -deep + 0.01, { tint: "#ffe3b6" });
-  for (let j = 0; j <= rows; j++) { const h = LOW + j * step; f.box(L.oak, ...[u(seen), u(y1)].sort((p, q) => p - q), z(h) - 0.018, z(h) + 0.018, -deep + 0.01, 0, { skip: "" }); if (j) { const [p, q] = [u(seen), u(y1)].sort((i, k) => i - k); f.pane(L.lamp, p, q, z(h) - 0.034, z(h) - 0.018, -0.03); } if (j < rows) f.box(L.brass, ...[u(seen), u(y1)].sort((p, q) => p - q), z(h) + 0.095, z(h) + 0.105, -0.02, -0.01, { skip: "lr" }); }
+  for (let j = 0; j <= rows; j++) { const h = LOW + j * step; f.box(L.oak, near, far, z(h) - 0.018, z(h) + 0.018, -deep + 0.01, 0, { skip: "" }); if (j) f.pane(L.lamp, near, far, z(h) - 0.034, z(h) - 0.018, -0.03); if (j < rows) f.box(L.brass, near, far, z(h) + 0.095, z(h) + 0.105, -0.02, -0.01, { skip: "lr" }); }
   for (let i = 0; i <= bays; i++) {
     const y = y1 - i * wide, v = u(y); f.box(L.oak, v - 0.02, v + 0.02, z(LOW), z(UP), -deep + 0.01, 0.012, { skip: "tb" });
     // Above the shelves the boards bend toward the middle of the ceiling.
@@ -178,9 +177,9 @@ function shelf(P, x, way, y1, part, y0, { z, c, HIGH }) {
     for (let k = 0; k < n; k++) { const [p, q] = [list[k], list[k + 1]]; for (const s of [-1, 1]) { const four = [G(-deep, p[1], s), G(p[0], p[1], s), G(q[0], q[1], s), G(-deep, q[1], s)]; P.quad(L.oak, s * way > 0 ? four : four.reverse(), { uv: [[0, 0], [0.3, 0], [0.3, 0.1], [0, 0.1]] }); } const e = [G(p[0], p[1], -1), G(p[0], p[1], 1), G(q[0], q[1], 1), G(q[0], q[1], -1)]; P.quad(L.oak, way > 0 ? e : e.reverse(), { uv: [[0, 0], [0.03, 0], [0.03, 0.1], [0, 0.1]] }); }
     if (i === bays) break;
     for (let j = 0; j < rows; j++) {
-      const h = LOW + j * step + 0.018, close = i < 3 && j < 8, dye = DYES[floor(c() * DYES.length)], shape = SHAPES[floor(c() * SHAPES.length)];
-      if (close) for (let k = 0; k < 9; k++) { const yy = y - 0.09 - k * ((wide - 0.18) / 8), T = (look, l) => P.turned(S, look, [face - way * 0.1, yy], l.map(([r, q]) => [r, z(h + q)]), { sides: 6 }), top = shape.at(-1); T({ kind: 8, color: dye[0] }, shape); T({ kind: 4, color: dye[1] }, [[shape[0][0] + 0.002, 0.045], [shape[0][0] + 0.002, 0.125]]); T({ kind: 4, color: dye[2] }, [[top[0] + 0.004, top[1] - 0.05], [top[0] + 0.004, top[1]], [0, top[1]]]); }
-      else { const row = floor(c() * 8), half = floor(c() * 2) / 2; pane(L.rows, y - wide + 0.03, y - 0.03, LOW + j * step + 0.018, LOW + j * step + 0.018 + step * 0.78, -0.11, { part: [half, row / 8, half + 0.5, (row + 1) / 8] }); }
+      const h = LOW + j * step + 0.018, close = i < 3 && j < 8, dye = BOTTLES[floor(c() * BOTTLES.length)], shape = SHAPES[floor(c() * SHAPES.length)];
+      if (close) for (let k = 0; k < 9; k++) { const yy = y - 0.09 - k * ((wide - 0.18) / 8), T = (look, l) => P.turned(S, look, [face - way * 0.1, yy], l.map(([r, q]) => [r, z(h + q)]), { sides: 3, from: way * -90, sweep: 180 }), top = shape.at(-1); T({ kind: 8, color: dye[0] }, shape); T({ kind: 4, color: dye[1] }, [[shape[0][0] + 0.002, 0.045], [shape[0][0] + 0.002, 0.125]]); T({ kind: 4, color: dye[2] }, [[top[0] + 0.004, top[1] - 0.05], [top[0] + 0.004, top[1]], [0, top[1]]]); }
+      else { const row = floor(c() * 8), half = floor(c() * 2) / 2; pane(L.rows, y - wide + 0.03, y - 0.03, h, h + step * 0.78, -0.11, { part: [half, row / 8, half + 0.5, (row + 1) / 8] }); }
     }
   }
 }

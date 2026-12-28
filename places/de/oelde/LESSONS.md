@@ -188,3 +188,13 @@ The map began as a square of 6 km around the market square, and the villages of 
 - **Look for the trees of the laser scan before placing furniture.** One stands on the terrace, and a table was first drawn around its trunk.
 - **Give a model a file in `buildings/` when the map has no name for the house.** Without one, a tap on the library opened nothing.
 - **Two benches of OpenStreetMap are in the model,** so the same file in `extras/` clears them.
+
+## The Schwarze distillery
+
+`node site/scripts/art/oelde-brennerei.mjs` draws it as five models: `halle`, `brauhaus`, `villa`, `eckhaus` and `hof`. Name one of them to draw only that, and run them side by side to save time. `extras/brennerei-schwarze.json` clears a tree that is a silver tank beside the brewhouse.
+
+- **There are kits for the next house.** `pen` in `oelde-brennerei-kit.mjs` has windows with rooms behind them, tiled and flat roofs, ridges, gutters, railings, doors and gates that roll up. `oelde-rathaus-things.mjs` has lamps, bicycles, shrubs, paving that follows the ground, and drain covers.
+- **Give each sign a picture of its own.** A sheet with all signs went into every one of the five models. With one picture for each sign, and the viewer's own bricks on small pillars, the corner house became half as heavy on phones.
+- **Say `fine: 0.004` when signs stand 6 mm in front of a wall.** Without it, corners are rounded to 8 mm in the full file too.
+- **A bottle on a shelf needs only its front.** `turned` takes `from` and `sweep` for that. Half bottles and open ridge tiles saved a third of the triangles.
+- **Draw a house in scaffolding as it will be,** and say in `notes` which sides no photo shows.

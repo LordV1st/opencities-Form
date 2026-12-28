@@ -1,6 +1,6 @@
 // The southern and the eastern wing of the Schwarze distillery in Oelde, around its courtyard. Outlines, roofs and windows follow the state's 3D mesh and photos that were only looked at.
 import { chances } from "./oelde-rathaus-kit.mjs";
-import { E, L, office, pen, rect, T } from "./oelde-brennerei-kit.mjs";
+import { E, L, office, pen, rect, row, T } from "./oelde-brennerei-kit.mjs";
 
 const { max } = Math;
 /** The ridge of the southern wing, and the slopes to its south and north. */
@@ -9,8 +9,6 @@ const RIDGE = -20.06, HIGH = 100.55, tiled = (_, y) => HIGH - (RIDGE - y) * 0.85
 const EAST = 40.7, steep = (x) => HIGH - (x - EAST) * 0.747, gentle = (x) => HIGH - (EAST - x) * 0.13;
 
 export function wings(m, light, phone) { const P = pen(m, light, phone); south(P); east(P); blocks(P); }
-
-const row = (list, w, z0, z1, o) => list.map((u) => ({ u0: u - w / 2, u1: u + w / 2, z0, z1, ...o }));
 
 function south(P) {
   const c = chances(77), ends = [-2.2, 29.3, 44.2], look = { frame: L.frame, sill: L.sill, deep: 0.14 };
@@ -90,8 +88,8 @@ function east(P) {
 function blocks(P) {
   const c = chances(5), look = { frame: L.frame, sill: L.sill, deep: 0.14 }, foot = 88, floors = [[94.8, 97.05], [98.5, 100.65]];
   // Under the hipped roof. Its own walls show above the wings.
-  const hip = [[31, -4.9], [43.1, -4.9], [43.1, 2.5], [31, 2.5]], u = (y, from) => from - y;
-  P.walls(E, L.white, hip, 88.3, 104.7, { skip: [2], sides: { 3: [...row([-0.9, -2.9].map((y) => u(y, 2.5)), 1.1, 102.35, 103.4, { ...look, room: office(c) }), ...row([-0.9, -2.9].map((y) => u(y, 2.5)), 1.1, 98.6, 100, { ...look, room: office(c) }), ...row([-0.9, -2.9].map((y) => u(y, 2.5)), 1.1, 95.2, 96.55, { ...look, room: office(c) }), ...row([-1.9].map((y) => u(y, 2.5)), 1.5, 89.7, 91.6, { ...look, cols: 3, room: office(c) })] } });
+  const hip = [[31, -4.9], [43.1, -4.9], [43.1, 2.5], [31, 2.5]], axes = [3.4, 5.4];
+  P.walls(E, L.white, hip, 88.3, 104.7, { skip: [2], sides: { 3: [...row(axes, 1.1, 102.35, 103.4, { ...look, room: office(c) }), ...row(axes, 1.1, 98.6, 100, { ...look, room: office(c) }), ...row(axes, 1.1, 95.2, 96.55, { ...look, room: office(c) }), ...row([4.4], 1.5, 89.7, 91.6, { ...look, cols: 3, room: office(c) })] } });
   const [x0, x1, y0, y1] = [30.6, 43.5, -5.3, 2.7], mid = -1.3, top = 107.1, rise = (top - 104.55) / (mid - y0), up = (_, y) => top - Math.abs(y - mid) * rise, [r0, r1] = [34, 40.1], side = (x) => 104.55 + max(0, x < 37 ? (x - x0) * ((top - 104.55) / (r0 - x0)) : (x1 - x) * ((top - 104.55) / (x1 - r1)));
   P.slope(E, L.mossy, [[x0, y0], [x1, y0], [r1, mid], [r0, mid]], up, [0, -1], { open: [1, 2, 3] }); P.slope(E, L.mossy, [[x1, y1], [x0, y1], [r0, mid], [r1, mid]], up, [0, 1], { open: [1, 2, 3] }); P.slope(E, L.mossy, [[x1, y0], [x1, y1], [r1, mid]], side, [1, 0], { open: [1, 2] }); P.slope(E, L.mossy, [[x0, y1], [x0, y0], [r0, mid]], side, [-1, 0], { open: [1, 2] });
   P.ridge(E, [r0, mid, top], [r1, mid, top], { look: L.gravel }); for (const [p, q] of [[[x0, y0], r0], [[x0, y1], r0], [[x1, y0], r1], [[x1, y1], r1]]) P.ridge(E, [...p, 104.6], [q, mid, top], { look: L.gravel });

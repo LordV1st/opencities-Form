@@ -1,8 +1,7 @@
 // The front garden of the brick hall of the Schwarze distillery in Oelde, with its old copper stills between herbs and blocks of sandstone, and the paving of its courtyard.
 // The stills follow photos that were only looked at. The paving is an estimate, because the courtyard was a building site when the photos were taken.
 import { chances, frame } from "./oelde-rathaus-kit.mjs";
-import { pave } from "./oelde-rathaus-hof.mjs";
-import { hoop, shrub } from "./oelde-rathaus-things.mjs";
+import { gully, hoop, pave, shrub } from "./oelde-rathaus-things.mjs";
 import { arc, E, L, N, pen, S, T, W } from "./oelde-brennerei-kit.mjs";
 
 const { cos, floor, hypot, max, min, round, sin } = Math;
@@ -44,8 +43,8 @@ function block(P, [x, y], t, wide, deep, tall, c) {
 const STILLS = [["pot", -13.35, -15.05, 0.95], ["column", -13.2, -20.25, 0.4], ["kettle", -13.75, -22.4, 0.95], ["column", -13.2, -24.5, 0.42]];
 function stills(P) {
   for (const [kind, x, y, r] of STILLS) {
-    const z = S.ground([x, y]), sides = P.light ? 8 : P.phone ? 14 : 36, D = (look, list, o) => (P.light ? P.turned(S, L.tank, [x, y], list.map(([a, h]) => [a, z + h]), { sides }) : P.drum(S, look, [x, y], list.map(([a, h]) => [a, z + h]), { sides, ...o })), T2 = (look, list) => P.light || P.turned(S, look, [x, y], list.map(([a, h]) => [a, z + h]), { sides });
-    const band = (a, h, wide = 0.05) => T2(L.iron, [[a, h - wide / 2], [a + 0.025, h - wide / 2], [a + 0.025, h + wide / 2], [a, h + wide / 2]]), spout = (a, h, look = L.brass, long = 0.16) => { if (P.plain) return; const [p, q] = [cos(a), sin(a)]; P.rod(S, look, [[x + p * r * 0.8, y + q * r * 0.8, z + h], [x + p * (r + long), y + q * (r + long), z + h]], 0.035, { sides: 10 }); P.rod(S, look, [[x + p * (r + long - 0.03), y + q * (r + long - 0.03), z + h], [x + p * (r + long + 0.01), y + q * (r + long + 0.01), z + h]], 0.062, { sides: 12 }); };
+    const z = S.ground([x, y]), sides = P.light ? 8 : P.phone ? 14 : 36, D = (look, list) => (P.light ? P.turned(S, L.tank, [x, y], list.map(([a, h]) => [a, z + h]), { sides }) : P.drum(S, look, [x, y], list.map(([a, h]) => [a, z + h]), { sides })), T2 = (look, list) => P.light || P.turned(S, look, [x, y], list.map(([a, h]) => [a, z + h]), { sides });
+    const band = (a, h, wide = 0.05) => T2(L.iron, [[a, h - wide / 2], [a + 0.025, h - wide / 2], [a + 0.025, h + wide / 2], [a, h + wide / 2]]), spout = (a, h) => { if (P.plain) return; const [look, long] = [L.brass, 0.16], [p, q] = [cos(a), sin(a)]; P.rod(S, look, [[x + p * r * 0.8, y + q * r * 0.8, z + h], [x + p * (r + long), y + q * (r + long), z + h]], 0.035, { sides: 10 }); P.rod(S, look, [[x + p * (r + long - 0.03), y + q * (r + long - 0.03), z + h], [x + p * (r + long + 0.01), y + q * (r + long + 0.01), z + h]], 0.062, { sides: 12 }); };
     const rivets = (a, h, n) => { if (P.plain) return; for (let k = 0; k < n; k++) { const g = (k / n) * 2 * Math.PI; P.turned(S, L.tank, [x + a * cos(g), y + a * sin(g)], [[0.014, z + h - 0.012], [0.014, z + h + 0.012], [0, z + h + 0.014]], { sides: 5 }); } };
     if (kind === "pot") {
       // A drum of dark copper, and on it a pot whose neck bends over to the side.
@@ -68,6 +67,6 @@ function courtyard(P) {
   const from = (F, list) => list.map(YARD.from(F)), ring = [...from(W, [[0.3, -0.45], [12.6, -1.3], [13.6, 1.4], [15, 14.9]]), ...from(N, [[7.5, 16.85], [16.4, 16.85], [16.4, 17.8], [29.4, 17.8]]), ...from(E, [[30.4, 15.2], [30.4, 2.5], [30.9, -4.8], [30.9, -9.7]]), ...from(T, [[29.2, -13.5], [2.2, -13.5], [2.2, -10.8], [-2.5, -10.8]]), ...from(S, [[-3, -10.3], [-9.3, -10.3], [-9.4, -3.2], [-9.9, -1.2]])];
   pave(P, YARD, L.pavers, ring.toReversed(), 0.035);
   pave(P, N, L.pavers, [[20.7, 17.9], [26.4, 17.9], [26.4, 37.7], [20.7, 37.7]], 0.035);
-  // Drains, and the line of flat stones that leads to them.
-  for (const [x, y] of [[14, 2], [21, 4], [24, 10], [0.5, -7]]) { const z = YARD.ground([x, y]) + 0.045; P.block(YARD, L.iron, x - 0.24, x + 0.24, y - 0.24, y + 0.24, z - 0.1, z + 0.005); if (!P.phone) for (let i = 0; i < 6; i++) P.block(YARD, L.black2, x - 0.18, x + 0.18, y - 0.18 + i * 0.065, y - 0.15 + i * 0.065, z, z + 0.012, { sides: false }); }
+  // Drains.
+  for (const p of [[14, 2], [21, 4], [24, 10], [0.5, -7]]) gully(P, YARD, p, L.iron, L.black2);
 }

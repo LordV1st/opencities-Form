@@ -1,7 +1,7 @@
 // The white brewery of the Schwarze distillery in Oelde with its tower and chimney, the brick houses north of it, and the bridge with the name of the firm.
 // Shapes and heights follow the state's 3D mesh and photos that were only looked at. The house stood in scaffolding then, so the ground floor of its gable and its side toward the courtyard are estimates.
 import { chances } from "./oelde-rathaus-kit.mjs";
-import { arc, arched, headOf, L, N, office, pen, rect, S, W } from "./oelde-brennerei-kit.mjs";
+import { arc, headOf, L, N, office, pen, rect, row, S, W } from "./oelde-brennerei-kit.mjs";
 
 const { cos, max, min } = Math;
 /** The roof of the white house from west to east, as [x at the gable, x at the tower, height]. Its ridge and its eastern side run away from the street a little. */
@@ -13,7 +13,6 @@ const reach = (z, y) => { for (let i = 0; i < 6; i++) if (z <= PROFILE[i + 1][2]
 
 export function brewery(m, light, phone) { const P = pen(m, light, phone); house(P); tower(P); chimney(P); annex(P); bridge(P); }
 
-const row = (list, w, z0, z1, o) => list.map((u) => ({ u0: u - w / 2, u1: u + w / 2, z0, z1, ...o }));
 /** The curved outline of a dormer: [half its width, height above its foot] from the foot to the top. */
 const BELL = [[1.55, 0], [1.5, 0.22], [1.28, 0.6], [1.08, 1.05], [0.98, 1.6], [0.9, 1.95], [0.66, 2.35], [0.34, 2.6]], TALL = [[2, 0], [1.92, 0.3], [1.62, 0.95], [1.38, 1.75], [1.22, 2.6], [1.12, 3.3], [0.95, 3.85], [0.62, 4.25], [0.3, 4.42]];
 
@@ -21,10 +20,10 @@ function house(P) {
   const c = chances(1826), dark = { frame: L.anthracite, reveal: L.white, sill: L.sill, deep: 0.2 }, foot = 88.5, street = P.wall(W, [0, Y1], [0, Y0]), at = (y) => Y1 - y;
   // Toward the street, four groups of three tall windows.
   P.facade(street, L.white, 0, street.long, foot, 96.6, [20.24, 15.2, 9, 3.03].flatMap((y) => row([-1.1, 0, 1.1].map((d) => at(y) + d), 0.62, 90.1, 94.3, { ...dark, cols: 1, rows: [91.15, 92.2, 93.25], room: office(c, { share: 0 }) })));
-  if (!P.light) { street.box(L.base, 0, street.long, foot, 89.35, 0, 0.04, { skip: "lrb" }); street.sweep(L.trim, [[-0.1, 96.1], [at(17.25), 96.1]], [[0, 0], [0.05, 0.08], [0.2, 0.12], [0.36, 0.34], [0.4, 0.34]]); street.sweep(L.trim, [[at(13.35), 96.1], [street.long + 0.1, 96.1]], [[0, 0], [0.05, 0.08], [0.2, 0.12], [0.36, 0.34], [0.4, 0.34]]); }
+  if (!P.light) { street.box(L.base, 0, street.long, foot, 89.35, 0, 0.04, { skip: "lrb" }); for (const [u0, u1] of [[-0.1, at(17.25)], [at(13.35), street.long + 0.1]]) street.sweep(L.trim, [[u0, 96.1], [u1, 96.1]], [[0, 0], [0.05, 0.08], [0.2, 0.12], [0.36, 0.34], [0.4, 0.34]]); }
 
   // The gable toward the hall.
-  const [a, b] = [[0, Y0], [12.55, -1.2]], south = P.wall(W, a, b), tilt = south.long / 12.55, edge = [...PROFILE].map(([x, , z]) => [(max(0, min(12.55, x)) + 0) * tilt, z + 0.22]), windows = [...row([3.55, 6.2, 8.85], 1.0, 98.75, 100.4, { ...dark, rows: [99.85] }), ...row([6.2, 8.85], 1.0, 96.55, 98.05, { ...dark, rows: [97.55] }), ...row([6.2, 8.85], 1.0, 90.4, 94.5, { ...dark, rows: [91.4, 92.4, 93.45] })].map((q) => ({ ...q, room: office(c) })), eye = arc(6.05, 102.2, 1, 0, 360, P.plain ? 10 : 24).slice(0, -1).map(([u, z]) => [6.05 + (u - 6.05) * 0.62, 102.2 + (z - 102.2) * 0.36]);
+  const [a, b] = [[0, Y0], [12.55, -1.2]], south = P.wall(W, a, b), tilt = south.long / 12.55, edge = PROFILE.map(([x, , z]) => [max(0, min(12.55, x)) * tilt, z + 0.22]), windows = [...row([3.55, 6.2, 8.85], 1.0, 98.75, 100.4, { ...dark, rows: [99.85] }), ...row([6.2, 8.85], 1.0, 96.55, 98.05, { ...dark, rows: [97.55] }), ...row([6.2, 8.85], 1.0, 90.4, 94.5, { ...dark, rows: [91.4, 92.4, 93.45] })].map((q) => ({ ...q, room: office(c) })), eye = arc(6.05, 102.2, 1, 0, 360, P.plain ? 10 : 24).slice(0, -1).map(([u, z]) => [6.05 + (u - 6.05) * 0.62, 102.2 + (z - 102.2) * 0.36]);
   const doors = [10.35, 11.95, 88.85, 91.6], open = P.light ? [] : [...windows.map((q) => rect(q.u0, q.u1, q.z0, q.z1)).filter((r) => r[0][1] > 96), eye];
   south.field(L.white, 0, south.long, foot, 96.5, { holes: P.light ? [] : [...windows.filter((q) => q.z0 < 96).map((q) => [q.u0, q.u1, q.z0, q.z1]), doors] });
   south.sheet(L.white, [[0, 96.5], [south.long, 96.5], ...[...edge].reverse()], 0, { holes: open });
@@ -115,7 +114,7 @@ function annex(P) {
 function bridge(P) {
   const [x0, x1, y0, y1, z0, z1] = [-1.45, 1.25, -11.2, -0.1, 94.95, 97.75], west = P.wall(S, [x0, y1], [x0, y0]), far = P.wall(S, [x1, y0], [x1, y1]), long = y1 - y0, wide = 9.35, tall = (wide * 300) / 1024;
   west.pane(L.board, 0, long, z0, z1); far.pane(L.cream, 0, long, z0, z1);
-  P.sign(west, "bridge", (long - wide) / 2, (long + wide) / 2, z0 + 0.03, z0 + 0.03 + tall, P.light ? 0.04 : P.over + 0.004, P.light ? { ...L.signs, flat: "#cfc8ba" } : L.signs);
+  P.sign(west, "bridge", (long - wide) / 2, (long + wide) / 2, z0 + 0.03, z0 + 0.03 + tall, P.light ? 0.04 : P.over + 0.004, "#cfc8ba");
   P.flat(S, L.felt, rect(x0, x1, y0, y1), z1 + 0.06, { edge: L.bronze, tall: 0.16 });
   if (P.light) return;
   P.plate(S, L.concrete, rect(x0, x1, y0, y1), z0, { down: true });

@@ -1,6 +1,6 @@
 // The older part of the town hall of Oelde at Bahnhofstraße: a brick house with sandstone ornaments, a gable over its balcony, and its extension behind panes of blue-gray glass.
 // On every wall here, `u` is simply the courtyard grid's own number: y along the street front, and x with the sign that runs from left to right on the others.
-import { bricks, chances, pantiles, pen, room, rooms, sandstone, tone } from "./oelde-rathaus-kit.mjs";
+import { arc, arched, beside, bricks, chances, pantiles, pen, room, rooms, sandstone, tone } from "./oelde-rathaus-kit.mjs";
 import { B, pieces } from "./oelde-rathaus-neu.mjs";
 
 const { PI, abs, asin, cos, floor, hypot, max, min, round, sin, sqrt } = Math;
@@ -24,26 +24,14 @@ const L = {
   stone: { kind: 12, color: "#ffffff", picture: 4, size: [1.2, 1.2], flat: "#e2ccb2", under: 1, worn: "#a39c8e" }, pale: { kind: 12, color: "#ffffff", picture: 4, size: [1.2, 1.2], flat: "#ead7c0", under: 1, worn: "#a39c8e" }, red: { kind: 7, color: "#b0604a" }, white: { kind: 4, color: "#eeece7" }, iron: { kind: 5, color: "#6b6c66" }, dark: { kind: 7, color: "#16171a" }, slate: { kind: 3, color: "#5b6269" }, lead: { kind: 5, color: "#6f767c" }, gold: { kind: 6, color: "#c99a3f" }, zinc: { kind: 5, color: "#5a5e60" }, glass: { kind: 8, color: "#2b3a44" }, panel: { kind: 4, color: "#7f97a8" }, deep: { kind: 4, color: "#465660" }, steel: { kind: 5, color: "#b9bdbf" }, lilac: { kind: 1, color: "#a9a6b2" },
 };
 
-/** Points along an arc around [u, z] from angle `a0` to `a1`, in degrees counterclockwise from the right. */
-const arc = (u, z, r, a0, a1, n) => Array.from({ length: n + 1 }, (_, i) => { const a = ((a0 + ((a1 - a0) * i) / n) * PI) / 180; return [u + r * cos(a), z + r * sin(a)]; });
-/** An opening's outline, counterclockwise from its lower left corner. Its head is an arc that rises from `zs` to `zt`. */
-function outline(c, w, z0, zs, zt, n = 10) {
-  const h = zt - zs, half = w / 2;
-  if (h < 0.01) return [[c - half, z0], [c + half, z0], [c + half, zt], [c - half, zt]];
-  const r = (half * half + h * h) / (2 * h), a = (asin(min(1, half / r)) * 180) / PI, wide = h > half - 1e-6 ? 180 - a : a;
-  return [[c - half, z0], [c + half, z0], ...arc(c, zt - r, r, 90 - wide, 90 + wide, n)];
-}
-/** What a rectangle up to the arc's crown leaves over at both sides of the arc. */
-const over = (ring, top) => { const head = ring.slice(2); return [[head[0][0], top], [head.at(-1)[0], top], ...[...head].reverse()]; };
-
 /** A window with a white wooden frame in an opening. `cross` is the height of its crossbar, and `lights` how many it has side by side. */
 function sash(P, f, c, w, z0, zs, zt, { cross, lights = 2, view = 0, deep = 0.17, frame = 0.07, fan = false } = {}) {
-  const ring = outline(c, w, z0, zs, zt, P.plain ? 4 : 10), d = -deep;
+  const ring = arched(c, w, z0, zs, zt, P.plain ? 4 : 10), d = -deep;
   if (P.light) return f.sheet(L.glass, ring, -0.02);
   const [a, b, e, g] = room(view);
   f.sheet(L.rooms, ring, d - 0.03, { uv: (u, z) => [a + ((u - c + w / 2) / w) * (e - a), g - ((z - z0) / (zt - z0)) * (g - b)] });
   if (P.phone) { f.bar(L.white, [c, z0], [c, zt], 0.09, d - 0.02, d + 0.02); if (cross) f.bar(L.white, [c - w / 2, cross], [c + w / 2, cross], 0.1, d - 0.02, d + 0.03); return; }
-  const inner = outline(c, w - 2 * frame, z0 + frame, max(z0 + frame, zs - 0.01), zt - frame);
+  const inner = arched(c, w - 2 * frame, z0 + frame, max(z0 + frame, zs - 0.01), zt - frame);
   f.solid(L.white, ring, d - 0.04, d + 0.025, { holes: [inner] });
   const top = (u) => { const h = zt - zs; if (h < 0.01) return zt; const r = ((w / 2) ** 2 + h * h) / (2 * h); return zt - r + sqrt(max(0, r * r - (u - c) ** 2)); };
   const low = cross ?? zt;
@@ -79,7 +67,7 @@ const flower = (P, f, u, z, r, d = 0.03, look = L.pale) => { if (P.light) return
 function brickWall(P, f, look, u0, u1, z0, z1, openings, step = 1.5) {
   const rect = openings.map((r) => [min(...r.map((p) => p[0])), max(...r.map((p) => p[0])), r[0][1], max(...r.map((p) => p[1])) + 0.015]);
   f.field(look, u0, u1, z0, z1, { holes: rect, step });
-  openings.forEach((r, i) => { if (r.length > 4) f.sheet(look, over(r, rect[i][3])); if (!P.light) f.solid({ ...look, color: tone(look.color, 0.92) }, r, P.phone ? -0.2 : -0.145, 0, { front: false }); });
+  openings.forEach((r, i) => { if (r.length > 4) f.sheet(look, beside(r, rect[i][3])); if (!P.light) f.solid({ ...look, color: tone(look.color, 0.92) }, r, P.phone ? -0.2 : -0.145, 0, { front: false }); });
 }
 
 export function oldBuilding(m, light, phone) {
@@ -95,7 +83,7 @@ const GROUND = [95.1, 97.02, 97.17, 96.35], FIRST = [98.76, 100.68, 100.83, 100.
 
 /** The front toward the street. */
 function street(P, view, n) {
-  const f = P.wall(B, [EAST, 0], [EAST, 1]), open = (c, [z0, zs, zt]) => outline(c, WIDE, z0, zs, zt, n), cellar = AXES.map((c) => [[c - 0.38, 92.92], [c + 0.38, 92.92], [c + 0.38, 93.72], [c - 0.38, 93.72]]);
+  const f = P.wall(B, [EAST, 0], [EAST, 1]), open = (c, [z0, zs, zt]) => arched(c, WIDE, z0, zs, zt, n), cellar = AXES.map((c) => [[c - 0.38, 92.92], [c + 0.38, 92.92], [c + 0.38, 93.72], [c - 0.38, 93.72]]);
   const sides = [[SOUTH, G0], [G1, NORTH]];
   for (const [a, b] of sides) {
     const mine = AXES.filter((c) => c > a && c < b);
@@ -148,7 +136,7 @@ function stoneAxis(P, f, c) {
 function middle(P, view, n) {
   const f = P.wall(B, [EAST + 0.15, 0], [EAST + 0.15, 1]), M = -10.135, half = P.phone ? 5 : 12, arches = [[M, 1.32, 95.1, 96.3, 96.955], [-11.78, 0.5, 95.1, 96.3, 96.545], [-8.47, 0.54, 95.1, 96.3, 96.565]], doors = [[M, 1.08, 98.6, 101.05], [-11.81, 0.57, 98.6, 101.0], [-8.47, 0.54, 98.6, 101.0]], attic = [[-11.085, 0.83], [-9.17, 0.84]];
   const top = [[G0 + 0.24, 104.95], [G1 - 0.22, 104.95], [G1 - 0.22, 106.72], [-8.2, 106.72], [-9.33, 107.72], [-10.93, 107.72], [-12.05, 106.72], [G0 + 0.24, 106.72]];
-  brickWall(P, f, L.brick, G0, G1, 94.1, 104.95, [...arches.map(([c, w, a, b, e]) => outline(c, w, a, b, e, n)), ...doors.map(([c, w, a, b]) => outline(c, w, a, b, b)), ...attic.map(([c, w]) => outline(c, w, 102.86, 103.79, 104.2, n))]);
+  brickWall(P, f, L.brick, G0, G1, 94.1, 104.95, [...arches.map(([c, w, a, b, e]) => arched(c, w, a, b, e, n)), ...doors.map(([c, w, a, b]) => arched(c, w, a, b, b)), ...attic.map(([c, w]) => arched(c, w, 102.86, 103.79, 104.2, n))]);
   const eye = arc(M + 0.03, 106.15, 0.33, 0, 360, P.plain ? 8 : 20).slice(0, -1); f.sheet(L.brick, top, 0, { holes: [eye] }); f.sheet(L.glass, eye, -0.1); if (!P.light) { f.sweep(L.red, eye, [[-0.12, 0], [-0.12, 0.04], [0.02, 0.05], [0.02, -0.1]], { closed: true, round: true }); f.sweep(L.white, eye, [[0.02, -0.1], [0.02, -0.06], [0.07, -0.06], [0.07, -0.1]], { closed: true, round: true }); }
   f.field(L.plinth, G0 - 0.06, G1 + 0.06, FOOT, PLINTH, { d: 0.06 }); line(f, L.stone, G0 - 0.02, G1 + 0.02, 94.0, [[0, 0.06], [0, 0.1], [0.1, 0.1], [0.18, 0.02], [0.2, 0]]);
   for (const u of [G0, G1]) { const [p, q] = [EAST - 1.2, EAST + 0.15], s = u === G0 ? P.wall(B, [p, u], [q, u]) : P.wall(B, [q, u], [p, u]); s.field(L.brick, 0, s.long, 94, 102.7); s.field(L.plinth, u === G0 ? 0 : -0.06, s.long + (u === G0 ? 0.06 : 0), FOOT, PLINTH, { d: 0.06 }); s.box(L.stone, 0, s.long, 94, 94.1, 0, 0.1); }
@@ -239,11 +227,11 @@ function others(P, view, n) {
   ];
   walls.forEach(([f, a, b, axes, blind], i) => {
     const w = 1.0, look = i ? L.brick : L.back, open = axes.filter((c) => !blind.includes(c));
-    brickWall(P, f, look, a, b, 94.1, 102.2, open.flatMap((c) => [outline(c, w, 95.1, 97.02, 97.17, n), outline(c, w, 98.76, 100.68, 100.83, n)]));
+    brickWall(P, f, look, a, b, 94.1, 102.2, open.flatMap((c) => [arched(c, w, 95.1, 97.02, 97.17, n), arched(c, w, 98.76, 100.68, 100.83, n)]));
     f.field(L.plinth, a - 0.06, b + 0.06, FOOT, PLINTH, { d: 0.06 }); line(f, L.stone, a, b, 94.0, [[0, 0.06], [0, 0.1], [0.1, 0.1], [0.18, 0.02], [0.2, 0]], { ends: false });
     line(f, L.stone, a, b, 98.5, LEDGE, { ends: false }); line(f, L.pale, a, b, 102.1, CORNICE, { ends: false });
     for (const c of axes) for (const [z0, zs, zt, cross] of [GROUND, FIRST]) {
-      if (blind.includes(c)) { if (!P.light) f.solid({ ...look, color: "#d2bcb8" }, outline(c, w, z0, zs, zt, n), 0, 0.012); } else sash(P, f, c, w, z0, zs, zt, { cross, view: view() });
+      if (blind.includes(c)) { if (!P.light) f.solid({ ...look, color: "#d2bcb8" }, arched(c, w, z0, zs, zt, n), 0, 0.012); } else sash(P, f, c, w, z0, zs, zt, { cross, view: view() });
       if (!P.light) { brickArch(P, f, c, w, zs, zt); line(f, L.stone, c - 0.68, c + 0.68, z0 - 0.27, SILL); }
     }
   });
