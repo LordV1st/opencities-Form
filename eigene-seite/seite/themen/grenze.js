@@ -1,3 +1,5 @@
+import { upright } from "../bau.js";
+
 /** Where the parts of the city are. */
 const VIEWS = {
   stromberg: { at: [51.8015, 8.2035], facing: 0, distance: 2600, rise: 0.8, lift: 5 },
@@ -5,7 +7,7 @@ const VIEWS = {
   suenninghausen: { at: [51.7685, 8.1485], facing: 0, distance: 2200, rise: 0.8, lift: 5 },
 };
 /** The whole city. A phone held upright shows less from side to side, so there the view is from higher up. */
-const whole = () => (globalThis.innerWidth < globalThis.innerHeight ? { at: [51.827, 8.169], facing: 0, distance: 29_000, rise: 1.35, lift: 5 } : { at: [51.814, 8.167], facing: 0, distance: 27_000, rise: 1.2, lift: 5 });
+const whole = () => (upright() ? { at: [51.827, 8.169], facing: 0, distance: 29_000, rise: 1.35, lift: 5 } : { at: [51.814, 8.167], facing: 0, distance: 27_000, rise: 1.2, lift: 5 });
 
 /** The city's border as a line on the ground. */
 export const grenze = {

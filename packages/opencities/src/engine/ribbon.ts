@@ -32,17 +32,19 @@ export type Strip = { line: Point[]; side: Point[]; up: number[]; shift?: number
 const rgb = (hex: string) => new THREE.Color().setStyle(hex, THREE.LinearSRGBColorSpace).toArray();
 /** The shape of all these strips together. */
 export function shapeOf(strips: Strip[]) {
-  const xyz: number[] = [], across: number[] = [], place: number[] = [], color: number[] = [], edges: number[] = [], route: number[] = [], index: number[] = [];
+  // Each point of a line has a corner on either side, and two triangles to the point before. All plans of a town have 90,000 corners, and lists that grow would take a phone twice as long.
+  const points = strips.reduce((n, s) => n + s.line.length, 0), list = (n: number) => new Float32Array(points * 2 * n), xyz = list(3), across = list(2), place = list(3), color = list(3), edges = list(3), route = list(1), index = new (points * 2 < 65536 ? Uint16Array : Uint32Array)(Math.max(0, points - strips.length) * 6);
+  let o = 0, k = 0;
   for (const { line, side, up, shift, wide = 1, color: ink, edge = "#ffffff", of } of strips) {
-    const first = xyz.length / 3, c = rgb(ink), e = rgb(edge);
+    const c = rgb(ink), e = rgb(edge);
     line.forEach(([x, y], i) => {
-      for (const w of [-1, 1]) { xyz.push(x, up[i], -y); across.push(side[i][0], -side[i][1]); place.push(shift?.[i] ?? 0, w, wide); color.push(...c); edges.push(...e); route.push(of); }
-      if (i) { const o = first + i * 2; index.push(o - 2, o - 1, o, o - 1, o + 1, o); }
+      if (i) { index.set([o - 2, o - 1, o, o - 1, o + 1, o], k); k += 6; }
+      for (const w of [-1, 1]) { xyz.set([x, up[i], -y], o * 3); across.set([side[i][0], -side[i][1]], o * 2); place.set([shift?.[i] ?? 0, w, wide], o * 3); color.set(c, o * 3); edges.set(e, o * 3); route[o++] = of; }
     });
   }
   const shape = new THREE.BufferGeometry();
-  for (const [name, list, n] of [["position", xyz, 3], ["aSide", across, 2], ["aPlace", place, 3], ["aColor", color, 3], ["aEdge", edges, 3], ["aRoute", route, 1]] as const) shape.setAttribute(name, new THREE.Float32BufferAttribute(list, n));
-  return shape.setIndex(index);
+  for (const [name, from, n] of [["position", xyz, 3], ["aSide", across, 2], ["aPlace", place, 3], ["aColor", color, 3], ["aEdge", edges, 3], ["aRoute", route, 1]] as const) shape.setAttribute(name, new THREE.BufferAttribute(from, n));
+  return shape.setIndex(new THREE.BufferAttribute(index, 1));
 }
 /** What strips are drawn with, one after the other. Behind houses and trees they still show, but faintly. */
 export const inksOf = (uniforms: Record<string, THREE.IUniform>) => [[false, 0.3], [true, 0.95]].map(([depthTest, see]) => new THREE.ShaderMaterial({ vertexShader: trailVertex, fragmentShader: trailFragment, uniforms: { ...uniforms, uSee: { value: see } }, transparent: true, depthWrite: false, depthTest: Boolean(depthTest), side: THREE.DoubleSide }));

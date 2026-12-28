@@ -1,7 +1,7 @@
 // What the map of Oelde still says, although it is no longer true. The corrections stand in korrekturen.json.
 import { readFileSync } from "node:fs";
 
-export const { geschlossen: listed, umbenannt: renamed, umgezogen: moved, neu: added, hinweise: notes } = JSON.parse(readFileSync(new URL("./korrekturen.json", import.meta.url), "utf8"));
+export const { geschlossen: listed, umbenannt: renamed, umgezogen: moved, neu: added, hinweise: notes, ohneDach: roofless } = JSON.parse(readFileSync(new URL("./korrekturen.json", import.meta.url), "utf8"));
 /** Those that are gone for good. One with `until`, its last day, stays in the files, and the search and the signs take it down by themselves. */
 export const closed = listed.filter((c) => !c.until);
 

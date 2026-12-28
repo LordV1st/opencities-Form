@@ -1,4 +1,4 @@
-import { TAP, inWords, make } from "../bau.js";
+import { inWords, make, TAP, upright } from "../bau.js";
 import { cardOf, found, here, KINDS, kinOf, PAGE, plansOf, stateOf, stepOf } from "../plaene.js";
 
 /** Blue counts, orange is still being made. The two stay apart without color vision too, because orange is much lighter. What takes back a part of another plan only shows when people choose it. */
@@ -28,7 +28,7 @@ export const bplan = {
     const own = plans.filter((p) => p.kind === kind), running = own.filter((p) => p.state === "running" && p.at), valid = own.filter((p) => p.state === "valid" && p.at), everywhere = own.find((p) => !p.at);
     const town = make("a", "Seite der Stadt", { href: `${PAGE}index`, target: "_blank", rel: "noopener" });
     return {
-      text: kind === "b" ? `Ein Bebauungsplan legt fest, was auf einem Grundstück gebaut werden darf. Eine Fläche ${TAP} zeigt ihren Plan.` : "Der Flächennutzungsplan zeigt in groben Zügen, wofür die Stadt ihre Flächen vorsieht. Die Karte zeigt nur seine Änderungen, weil der Plan selbst nicht in den offenen Daten steht.",
+      text: kind === "b" ? `Ein Bebauungsplan legt fest, was auf einem Grundstück gebaut werden darf. Für Stand und Einzelheiten eines Plans seine Fläche ${TAP}.` : "Der Flächennutzungsplan zeigt in groben Zügen, wofür die Stadt ihre Flächen vorsieht. Die Karte zeigt nur seine Änderungen, weil der Plan selbst nicht in den offenen Daten steht.",
       choices: Object.entries(KINDS).map(([key, { short }]) => ({ name: short, pressed: key === kind, press: () => { if (key === kind) return; kind = key; city.select(null); void lay(city); refresh(); } })),
       legend: plans.length ? [{ color: LOOKS.valid.color, name: kind === "b" ? "in Kraft, mit Änderungen" : "wirksame Änderungen", value: String(valid.length) }, { color: LOOKS.running.color, name: "im Verfahren", value: String(running.length) }] : [],
       items: running.length ? [{ head: "Daran arbeitet die Stadt" }, ...running.map((p) => listed(p, visit))] : [],
@@ -47,7 +47,7 @@ export const bplan = {
   entries: async () => found(await wanted()),
   /** All of a plan, with a little around it. Its card is tall, so on a phone it stands higher than usual. */
   visit(city, id) {
-    const p = by(id), high = globalThis.innerWidth < globalThis.innerHeight;
+    const p = by(id), high = upright();
     if (p.kind !== kind) { kind = p.kind; void lay(city); }
     return { pose: { at: p.at, facing: 0, distance: Math.max(320, p.across * (high ? 2.6 : 1.7)), rise: 1.05, lift: 5, down: 0.45 }, choose: () => city.areas({ choose: areasOf(kind).owners.indexOf(p) }) };
   },

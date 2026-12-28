@@ -6,7 +6,7 @@ import { pairs } from "./facades.ts";
 import { tileOf } from "./grid.ts";
 import { type Deck, decksOf, type Ground, paintFlat } from "./hills.ts";
 import { buildLight, type Time } from "./light.ts";
-import { picture } from "./pictures.ts";
+import { bytesOf, picture } from "./pictures.ts";
 import { skyPictures } from "./sky.ts";
 import { type Part, partGeometry } from "./parts.ts";
 import { treeVariation } from "./scenery-format.mjs";
@@ -167,7 +167,7 @@ export function mountWorld(el: HTMLElement, { base = "/world", camera: start, on
       }
       const decks = tile.decks ?? [], every = [...decks, ...(tile.around ?? [])], posts = tile.posts ?? [];
       if (decks.length || posts.length) job(() => stand(decksOf(every.map(([w, , , ...line]) => [w, ...row(line, 0, 3)] as Deck), look.road, every.map((d) => d[1]), { ground, banks: every.flatMap((d, i) => (d[2] ? [i] : [])), posts: posts.map(([u, v, ...r]) => [east(u), north(v), ...r]) })(decks.map((_, i) => i)), tile.look, true, group));
-      const list = new Int16Array(Uint8Array.from(atob(tile.trees ?? ""), (c) => c.charCodeAt(0)).buffer);
+      const list = new Int16Array(bytesOf(tile.trees ?? "").buffer);
       if (list.length) job(() => {
         const count = list.length / 3, spots = new Float32Array(count * 4), feet = new Float32Array(count * 3);
         for (let i = 0; i < count; i++) {

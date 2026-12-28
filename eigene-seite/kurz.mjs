@@ -15,26 +15,39 @@ import { differencesOf, putTogether, sumOf, writeParcel } from "./vergleichen.mj
 const root = join(dirname(fileURLToPath(import.meta.url)), ".."), made = join(root, ".cache/eigene-seite"), start = performance.now();
 const option = (name) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3), flag = (name) => process.argv.includes(`--${name}`);
 const say = (text) => console.log(`${((performance.now() - start) / 1000).toFixed(0).padStart(4)} s  ${text}`), fail = (text) => { console.error(text); process.exit(1); };
-const from = option("alt")?.split(",").map((f) => resolve(f)) ?? fail("Say which version to compare with: node eigene-seite/kurz.mjs --alt=/path/oelde-seite.zip"), name = option("name") ?? "aenderung";
+const unknown = process.argv.slice(2).filter((a) => !/^--((alt|name|blick|ohne)=.*|ohne-bild|fertig)$/.test(a));
+if (unknown.length) fail(`${unknown.join(" ")} isn't something this command knows. It takes --alt=, --name=, --blick=, --ohne=, --ohne-bild and --fertig.`);
+const from = option("alt")?.split(",").filter(Boolean).map((f) => resolve(f)) ?? [], name = option("name") ?? "aenderung";
+if (!from.length) fail("Say which version to compare with: node eigene-seite/kurz.mjs --alt=/path/oelde-seite.zip");
 if (!/^[a-z0-9-]+$/.test(name)) fail("--name can have small letters, digits and dashes.");
 for (const f of from) if (!existsSync(f)) fail(`${f} doesn't exist.`);
 // Whatever this command writes over can't be what it compares with.
 const parcel = join(made, `paket-${name}`), zip = join(made, `oelde-${name}.zip`);
 if (from.includes(join(made, "oelde"))) fail(`${join(made, "oelde")} is the folder that is built again now. Copy it first, and compare with the copy.`);
 if ([parcel, zip].some((f) => from.includes(f))) fail(`The new package would take the place of ${name}, which it is compared with. Give it another name, such as --name=${name}-2`);
-/** Runs a command of the project and gives what it said. Several can run at once. */
-const run = (args, env = {}) => new Promise((done) => {
+// When something goes wrong below, no package of an earlier try may be left that looks like the new one.
+for (const f of [parcel, zip, `${zip}.sha256`]) rmSync(f, { recursive: true, force: true });
+/** Runs a command of the project and gives what it said. Several can run at once, and none goes on when this one stops. */
+const running = new Set(), run = (args, env = {}) => new Promise((done) => {
   const child = spawn(process.execPath, args, { cwd: root, env: { ...process.env, ...env } }), out = [];
+  running.add(child);
   for (const s of [child.stdout, child.stderr]) s.on("data", (d) => out.push(d));
-  child.on("close", (code) => done({ code, text: Buffer.concat(out).toString("utf8").trim() }));
+  // One that was stopped, such as for lack of memory, has no code.
+  child.on("close", (code) => { running.delete(child); done({ code: code ?? 1, text: Buffer.concat(out).toString("utf8").trim() }); });
 });
+process.on("exit", () => { for (const child of running) child.kill(); });
 const must = async (args) => { const { code, text } = await run(args); if (code) fail(`node ${args.join(" ")}\n${text}`); return text; };
 
 /** The version before, unpacked once and kept for the next time. */
 function unpacked(file, mark = "") {
   if (statSync(file).isDirectory()) return file;
   const { size, mtimeMs } = statSync(file), folder = join(made, `alt-${createHash("sha256").update(`${file} ${size} ${mtimeMs} ${mark}`).digest("hex").slice(0, 10)}`);
-  if (!existsSync(folder)) { rmSync(`${folder}-neu`, { recursive: true, force: true }); mkdirSync(`${folder}-neu`, { recursive: true }); execFileSync("unzip", ["-q", file, "-d", `${folder}-neu`]); renameSync(`${folder}-neu`, folder); }
+  if (existsSync(folder)) return folder;
+  const waiting = `${folder}-neu`;
+  rmSync(waiting, { recursive: true, force: true });
+  mkdirSync(waiting, { recursive: true });
+  try { execFileSync("unzip", ["-q", file, "-d", waiting], { stdio: "pipe" }); } catch { rmSync(waiting, { recursive: true }); fail(`${file} can't be unpacked. It has to be a zip file or a folder.`); }
+  renameSync(waiting, folder);
   return folder;
 }
 const build = (async () => {
@@ -43,8 +56,15 @@ const build = (async () => {
   say("Oelde ist gebaut.");
 })();
 let before = unpacked(from[0]);
+if (!existsSync(join(before, "places/de/oelde/scene.json"))) fail(`${from[0]} isn't a whole version of the page.${existsSync(join(before, "stand.json")) ? " It is a package of changes, so the version that it is for comes first: --alt=voll.zip,aenderung.zip" : ""}`);
 // Each version is kept under its own sum, so one that was put together from other files is never taken for it.
-for (const f of from.slice(1)) { const changes = unpacked(f), into = join(made, `alt-${JSON.parse(readFileSync(join(changes, "stand.json"), "utf8")).to.slice(0, 10)}`); if (!existsSync(into)) putTogether(before, changes, into); before = into; }
+for (const f of from.slice(1)) {
+  const changes = unpacked(f), stand = join(changes, "stand.json");
+  if (!existsSync(stand)) fail(`${f} isn't a package of changes that this command made.`);
+  const into = join(made, `alt-${JSON.parse(readFileSync(stand, "utf8")).to.slice(0, 10)}`);
+  if (!existsSync(into)) try { putTogether(before, changes, into); } catch (e) { fail(`${f}: ${e.message}`); }
+  before = into;
+}
 await build;
 
 const after = join(made, "oelde"), found = differencesOf(before, after), { files, steps, areas, full, notes } = found, [a, b] = files, same = [...b].filter(([f, sum]) => a.get(f) === sum).length + steps.renamed.length;
@@ -62,7 +82,6 @@ if (pictures.length) say(`Die Bilder liegen in ${join(made, "bilder")}.`);
 if (wrong.length) fail(`\n${wrong.join("\n\n")}`);
 
 const draft = /name="robots"|class="draft"/.test(readFileSync(join(after, "impressum.html"), "utf8"));
-for (const f of [parcel, zip]) rmSync(f, { recursive: true, force: true });
 mkdirSync(parcel, { recursive: true });
 writeParcel(after, parcel, found, { commit: execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim(), draft });
 execFileSync("zip", ["-q", "-r", "-X", zip, "."], { cwd: parcel });
@@ -70,4 +89,5 @@ writeFileSync(`${zip}.sha256`, `${createHash("sha256").update(readFileSync(zip))
 say(`${zip} (${(statSync(zip).size / 1048576).toFixed(1)} MB), von ${sumOf(a).slice(0, 16)} zu ${sumOf(b).slice(0, 16)}`);
 if (draft) say("Das ist ein ENTWURF, weil Angaben in betreiber.json fehlen. Er darf nicht öffentlich werden.");
 if (full.length) { console.log(`\nDer kurze Weg reicht hier NICHT. Vor dem Veröffentlichen ist die volle Prüfung nötig (README.md, „Prüfen“):\n- ${full.join("\n- ")}`); process.exit(2); }
-console.log("\nDer kurze Weg reicht: Das Programm ist gleich geblieben, und geändert haben sich nur die genannten Stellen.");
+if (!areas.length && !notes.length) console.log("\nEs hat sich NICHTS geändert. Ist die Datei gespeichert, und liegt sie im richtigen Ordner?");
+else console.log("\nDer kurze Weg reicht: Das Programm ist gleich geblieben, und geändert haben sich nur die genannten Stellen.");

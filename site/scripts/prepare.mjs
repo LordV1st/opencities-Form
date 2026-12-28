@@ -77,6 +77,10 @@ for (const { places } of spans) {
   if (!Array.isArray(places) || places.length !== 2 || places[0] === places[1] || (!preview && places.some((id) => !shaped.some((s) => s.id === id)))) throw new Error(`Invalid shared deck pair: ${places}`);
 }
 const touch = (a, b) => { const both = (a.reach + b.reach) / 111320; return Math.abs(a.center[0] - b.center[0]) < both && Math.abs(a.center[1] - b.center[1]) * Math.cos(a.center[0] * Math.PI / 180) < both; };
+/** What other maps need to know about a place that lies beside them. A border is sent only where another map is close enough to matter. */
+const infoOf = (id, { name, center, reach, preferred }) => ({ id, name, center, reach, ...(isLink(id) && { link: true, preferred }) });
+const borderOf = (id, folder, place) => (shaped.some((s) => s.id !== id && !isLink(s.id) && touch(s, place)) && existsSync(join(folder, "border.json")) ? json(join(folder, "border.json")).rings : undefined);
+const small = ({ id, name, center, reach, border, link, preferred }) => ({ id, name, center, reach, border, link, preferred });
 for (const [id, folder] of source) {
   // A place that is still being built has no place.json yet.
   if (!existsSync(join(folder, "place.json")) || (only && id !== only)) continue;
@@ -91,8 +95,8 @@ for (const [id, folder] of source) {
   const own = Object.keys(edits.buildings).length;
   for (const [name, made] of Object.entries(changed)) writeFileSync(join(target, name), made);
   // Draw and drive on the same road in both the squares and the whole-map fallback.
-  const raw = apart ? JSON.stringify(data) : readFileSync(join(folder, "scene.json")), scene = shareDecks(id, data, flatten(place.center), spans, zeroOf(data.hills, place)) ? JSON.stringify(data) : raw;
-  if (apart || scene !== raw) writeFileSync(join(target, "scene.json"), scene);
+  const other = shareDecks(id, data, flatten(place.center), spans, zeroOf(data.hills, place)) || apart, scene = other ? JSON.stringify(data) : readFileSync(join(folder, "scene.json"));
+  if (other) writeFileSync(join(target, "scene.json"), scene);
   const near = shaped.filter((s) => s.id !== id && s.buildings.length && touch(s, place)).flatMap((s) => s.buildings);
   if (near.length) {
     const here = new Set([...data.buildings.map((b) => b[0]), ...(data.parts ?? []).map((p) => p[9])]);
@@ -153,11 +157,10 @@ for (const [id, folder] of source) {
   // The building panel downloads one small piece of what is known, and never the whole file.
   mkdirSync(join(target, "about"), { recursive: true });
   piecesOf(folder).forEach((p, i) => writeFileSync(join(target, "about", `${i}.json`), JSON.stringify(p)));
-  const areaInfo = { id, name: place.name, center: place.center, reach: place.reach, ...(isLink(id) && { link: true, preferred: place.preferred }) };
+  const areaInfo = infoOf(id, place);
   if (preview) { areas.push({ ...areaInfo, spots: spots.length }); continue; }
-  // A border is sent only where another map is close enough to matter.
-  const border = join(folder, "border.json"), met = shaped.some((s) => s.id !== id && !isLink(s.id) && touch(s, place));
-  areas.push({ ...areaInfo, names: place.names, ...(place.walk && { start: place.walk.at }), ...(met && existsSync(border) && { border: json(border).rings }) });
+  const border = borderOf(id, folder, place);
+  areas.push({ ...areaInfo, names: place.names, ...(place.walk && { start: place.walk.at }), ...(border && { border }) });
   if (isLink(id)) continue;
   for (const who of place.maintainers ?? []) credit(who, place.id, "added");
   for (const kind of ["buildings", "bridges", "businesses"]) for (const x of read(kind)) {
@@ -171,10 +174,9 @@ for (const [id, folder] of source) {
 }
 const first = ["us/new-york", "us/chicago", "us/san-francisco", "us/washington", "us/scottsdale"], rank = (p) => { const i = first.indexOf(p.id); return i < 0 ? 99 : i; };
 if (only) {
-  // The places beside this one, as the loop above describes them. So one place needs none of the others to be prepared first.
-  const beside = source.filter(([id, folder]) => id !== only && existsSync(join(folder, "place.json"))).map(([id, folder]) => ({ id, folder, ...json(join(folder, "place.json")) })).filter((a) => touch(a, areas[0])), file = join(to, only, "place.json");
-  const borderOf = (a) => (shaped.some((s) => s.id !== a.id && !isLink(s.id) && touch(s, a)) && existsSync(join(a.folder, "border.json")) ? json(join(a.folder, "border.json")).rings : undefined);
-  if (beside.length) writeFileSync(file, JSON.stringify({ ...json(file), beside: beside.map(({ id, folder, name, center, reach, preferred }) => ({ id, name, center, reach, border: borderOf({ id, folder, center, reach }), ...(isLink(id) && { link: true, preferred }) })), border: areas[0].border, link: areas[0].link }));
+  // The places beside this one are read here, so one place needs none of the others to be prepared first.
+  const beside = source.filter(([id, folder]) => id !== only && existsSync(join(folder, "place.json"))).map(([id, folder]) => [id, folder, json(join(folder, "place.json"))]).filter(([, , place]) => touch(place, areas[0])), file = join(to, only, "place.json");
+  if (beside.length) writeFileSync(file, JSON.stringify({ ...json(file), beside: beside.map(([id, folder, place]) => small({ ...infoOf(id, place), border: borderOf(id, folder, place) })), border: areas[0].border, link: areas[0].link }));
 } else if (!preview) {
   list.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
   writeFileSync(join(to, "index.json"), JSON.stringify(list));
@@ -184,7 +186,7 @@ if (only) {
   for (const own of areas) {
     const beside = areas.filter((a) => a !== own && touch(a, own));
     if (!beside.length) continue;
-    const file = join(to, own.id, "place.json"), small = ({ id, name, center, reach, border, link, preferred }) => ({ id, name, center, reach, border, link, preferred });
+    const file = join(to, own.id, "place.json");
     writeFileSync(file, JSON.stringify({ ...json(file), beside: beside.map(small), border: own.border, link: own.link }));
   }
   writeFileSync(join(to, "credits.json"), JSON.stringify(Object.values(credits)));

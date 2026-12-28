@@ -153,6 +153,7 @@ OpenCities takes no side on which country a place belongs to. The same rule hold
 | `packages/opencities/src/builder/apart.mjs`, `extras.mjs`, `engine/fences.ts` | Places kept in parts: `apart.mjs` puts the models on the map when the site is built, `extras.mjs` the small things, and `fences.ts` lists the kinds of fences. `sceneIn` gives the whole map of any place, so use it instead of reading `scene.json` when you need the models too |
 | `packages/opencities/src/engine/overlay.ts` | Colored areas over the whole city, for a page that shows what holds for an area and not for one building, such as numbers from a census. The page gives the areas to `city.areas()` and hears taps in `onArea`, which names every area at that spot. Areas may lie over each other, the first in the list on top, and each can have a line around it. Loaded only when a page asks for it |
 | `packages/opencities/src/engine/ribbon.ts` | How a line with a width lies on uneven ground, for trails and for the lines around areas |
+| `packages/opencities/src/engine/roof-paint.ts` | Colors on single roofs, for a page that shows what holds for one roof, such as how much sun it gets. The page gives the pieces and their colors to `city.roofs()` and hears taps in `onRoof`. Loaded only when a page asks for it |
 | `packages/opencities/src/engine/trails.ts`, `trail-shaders.ts` | Routes for cycling and walking on the ground, side by side where they share a street, and the signs of numbered junctions. Loaded only in places with a `trails.json` |
 | `packages/opencities/src/engine/charging.ts`, `charging-*.ts` | Charging stations with lights that say free or taken. `charging-models.ts` holds the shape of each make, `charging-kit.ts` the parts they are made of, and `charging-shapes.ts` typical posts for the others. Loaded only in places with a `charging.json` |
 | `packages/opencities/src/engine/parked-cars.ts` | Parked cars, with the shapes of the cars in traffic. It also takes the photographed cars and their shadows off the sharp ground. Loaded only in places with a `parked-cars.json` |
@@ -341,7 +342,7 @@ Write `extras/<name>.json`, one file for each spot. Everything is in latitude an
 - **`credit`** lists sources that `sources` in `place.json` doesn't have yet, in the same form.
 - `find` lets people search for the spot on Oelde's own page. `eigene-seite/README.md` has the short way to check and pack such a small change.
 - Name your `sources`, or say in `notes` which photo or visit shows it. Add only what is really there.
-- Something bigger, such as a climbing frame, is a 3D model. In a place kept in parts, `npm run landmark` writes only the model's own files.
+- Something bigger, such as a climbing frame, is a 3D model. In a place kept in parts, `npm run landmark` leaves `scene.json` alone. It writes the model's own files, its source in `place.json` and its name in `facts.json`.
 
 ## Add a business
 

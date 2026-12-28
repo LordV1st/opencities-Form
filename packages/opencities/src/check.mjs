@@ -4,8 +4,8 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { extrasIn, sceneIn } from "./builder/apart.mjs";
-import { checkExtras } from "./builder/extras.mjs";
-import { area, inside, project } from "./builder/geo.mjs";
+import { THINGS } from "./builder/extras.mjs";
+import { area, away, inside, metersFrom, project } from "./builder/geo.mjs";
 import { KINDS as CROP_KINDS } from "./builder/fields.mjs";
 import { MIN_PEOPLE } from "./builder/places.mjs";
 import { BUSY } from "./builder/roads.mjs";
@@ -14,10 +14,12 @@ import { NORTHMOST } from "./engine/grid.ts";
 import { PARKED } from "./engine/parked-cars.ts";
 import { EDGES } from "./engine/pit.ts";
 import { LOOKS as POST_LOOKS, MAKES } from "./engine/charging-models.ts";
+import { FENCES } from "./engine/fences.ts";
 import { numbersOf } from "./engine/heights.ts";
 import { DEEPEST, middlesIn, stampOf } from "./engine/relief.ts";
 import { fingerprint } from "./engine/road-facts.ts";
 import { faceOf, SIGNS } from "./engine/street-signs.ts";
+import { SHAPES } from "./engine/tree-shapes.mjs";
 import { mended } from "./engine/water-shapes.ts";
 import { CLOSED } from "./sources.mjs";
 import { adviseOn, allChangedSince, baseOf, before, changedSince, checkContribution, citesWiki, OWNERS, placesTouched } from "./changed.mjs";
@@ -49,12 +51,6 @@ const link = (v, what) => {
 const day = (v) => (DAY.test(v ?? "") && !Number.isNaN(Date.parse(v)) && Date.parse(v) <= Date.now() + 864e5 ? null : "needs a \"checked\" date such as 2026-12-23, not in the future");
 const spot = (v) => Array.isArray(v) && v.length === 2 && v.every(Number.isFinite) && Math.abs(v[0]) <= 90 && Math.abs(v[1]) <= 180;
 const text = (v, most) => typeof v === "string" && v.trim().length > 0 && v.length <= most;
-
-/** How far a point is from an outline, or 0 inside it. */
-const away = (p, ring) => (inside(p, ring) ? 0 : Math.min(...ring.map((a, i) => {
-  const b = ring[(i + 1) % ring.length], dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1)));
-  return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
-})));
 
 export function checkBuilding(b, file, { center, outlines }) {
   const bad = [], say = (m) => m && bad.push(m);
@@ -143,6 +139,32 @@ export function checkBridge(b, file) {
 
 const MODEL = ["id", "name", "building", "by", "at", "source", "license", "partly", "hollow", "near", "replaces", "open", "road", "deck", "notes", "corners", "faces"];
 const OPEN = ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "CC0-1.0", "CC-BY-4.0", "ODbL-1.0"], KINDS = ["plain", "windows", "glass", "stone", "bands", "lit"];
+const EXTRAS = ["id", "name", "by", "checked", "sources", "notes", "credit", "find", "clear", "trees", "ground", "fences", ...THINGS];
+/** What is wrong with a file of extras, in words that say how to put it right. */
+export function checkExtras(x, file, { center, reach }) {
+  const bad = [], to = metersFrom(center);
+  const on = (at) => Array.isArray(at) && at.length === 2 && at.every(Number.isFinite) && to(at).every((v) => Math.abs(v) < reach), between = (v, a, b) => typeof v === "number" && v >= a && v <= b, ring = (r) => Array.isArray(r) && r.length > 2 && r.every(on);
+  const each = (name, list, wrong) => { if (list === undefined) return; if (!Array.isArray(list)) return void bad.push(`"${name}" must be a list`); list.forEach((t, i) => { const m = wrong(t ?? {}); if (m) bad.push(`"${name}" ${i + 1} ${m}`); }); };
+  if (`${x.id}.json` !== file) bad.push('"id" must match the name of the file');
+  for (const k of Object.keys(x)) if (!EXTRAS.includes(k)) bad.push(`"${k}" isn't something extras can have. They have ${EXTRAS.join(", ")}`);
+  if (!text(x.name, 80)) bad.push('needs a "name", so people know which spot it is');
+  if (!text(x.by, 39)) bad.push('needs "by", the GitHub username of whoever added it');
+  if (day(x.checked)) bad.push(day(x.checked));
+  if (x.sources !== undefined && !Array.isArray(x.sources)) bad.push('"sources" must be a list of links');
+  else for (const s of x.sources ?? []) if (link(s, "a source")) bad.push(link(s, "a source"));
+  if (!x.sources?.length && !text(x.notes, 1000)) bad.push('needs "sources" with links to pages that say so, or "notes" about the own photo or visit that shows it');
+  for (const k of THINGS) each(k, x[k], (t) => !on(t.at) ? 'needs "at" with a latitude and longitude on the map' : ["bins", "bollards"].includes(k) || between(t.facing, 0, 359) ? "" : 'needs "facing", the compass direction it looks at, from 0 to 359');
+  each("lamps", x.lamps, (t) => (t.tall === undefined || between(t.tall, 2.5, 16) ? "" : "can be 2.5 to 16 meters \"tall\""));
+  each("signs", x.signs, (t) => (!Array.isArray(t.plates) || !t.plates.length ? 'needs its "plates" from top to bottom, such as ["274-30"]' : t.plates.filter((p) => !text(p, 120) || !SIGNS[faceOf(p)[0]]).map((p) => `has the plate ${JSON.stringify(p)}, which can't be drawn yet. Add it to engine/street-signs.ts`).join(", ")));
+  each("fences", x.fences, (t) => (!Array.isArray(t.line) || t.line.length < 2 || !t.line.every(on) ? 'needs a "line" of two or more spots on the map' : t.kind !== undefined && !Object.hasOwn(FENCES, t.kind) ? `can be of these kinds: ${Object.keys(FENCES).join(", ")}` : t.tall !== undefined && !between(t.tall, 0.3, 6) ? 'can be 0.3 to 6 meters "tall"' : ""));
+  each("trees", x.trees, (t) => (!on(t.at) ? 'needs "at" with a latitude and longitude on the map' : !between(t.tall, 1, 60) ? 'needs to be 1 to 60 meters "tall"' : t.shape !== undefined && !SHAPES.includes(t.shape) ? `can have these shapes: ${SHAPES.join(", ")}` : t.near !== undefined && !between(t.near, 0, 10) ? 'can be 0 to 10 meters "near" the tree that stands there already' : ""));
+  each("ground", x.ground, (t) => (!ring(t.outline) ? 'needs an "outline" of three or more spots on the map' : !t.level && !t.by ? 'needs "by", how many meters it goes up, or "level" to make it flat' : (t.by !== undefined && !between(t.by, -10, 10)) || (t.over !== undefined && !between(t.over, 0.5, 30)) ? 'can go up or down 10 meters "by", "over" 0.5 to 30 meters' : ""));
+  for (const [k, list] of Object.entries(x.clear ?? {})) if (["trees", "things"].includes(k)) each(`clear.${k}`, list, (r) => (ring(r) ? "" : "needs an outline of three or more spots on the map")); else bad.push(`"clear" can only hold "trees" and "things"`);
+  each("credit", x.credit, (s) => (text(s.name, 200) && !link(s.url, "its url") && text(s.license, 100) && text(s.used, 400) && (s.german === undefined || (Array.isArray(s.german) && s.german.length === 2 && s.german.every((v) => text(v, 400)))) ? "" : 'needs "name", "url", "license" and "used", as in "sources" of place.json. "german" can add the name and the use in German'));
+  if (x.find && !(text(x.find.kind, 40) && on(x.find.at) && (x.find.far === undefined || between(x.find.far, 50, 2000)))) bad.push('"find" needs the "kind" of place, such as "Spielplatz", and "at". "far" can say from how many meters people look at it, 50 to 2000');
+  return bad;
+}
+
 /** The height of a map's lowest ground above its zero. A measured map counts from the sea, so an inland city's is far above it. */
 export function lowestOf(hills) {
   let at = 0, low = Infinity;

@@ -68,9 +68,9 @@ export function netOf(ways) {
   };
 }
 
-/** The parts of a line where a place draws more than the ground, with the end of each to within `STRIDE` meters. */
 const STRIDE = 10;
-export function onlyOn(line, on) {
+/** The parts of a line where a place draws more than the ground, with the end of each to within `STRIDE` meters. */
+function onlyOn(line, on) {
   const out = [];
   let run = [], last = null;
   for (const [i, p] of line.entries()) {

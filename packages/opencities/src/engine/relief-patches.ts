@@ -100,7 +100,7 @@ type Piece = { mesh: THREE.Mesh; box: THREE.Box3; patches: Patch[]; made: THREE.
 /** The ground in patches of half a kilometer: the ones near the view with every height, the others with the ground's own squares. Those are drawn together, up to 16 of them in a piece, because hundreds of patches would take a phone longer than all that lies on them. They start loose, so the map opens sooner, and those that are looked at get their squares first. Where a wide map draws nothing but the ground, larger pieces of `grid` are enough. */
 export function reliefPatches(relief: Relief, material: THREE.ShaderMaterial, small = false, grid?: ReturnType<typeof terrainGrid>, ground?: Ground) {
   const mesh = new THREE.Group(), shape = patchShaper(relief), last = relief.across - 1, phone = small ? 1 : 0;
-  const pieces: Piece[] = [], even: THREE.Mesh[] = [], fine = new Set<Patch>();
+  const pieces: Piece[] = [], even: THREE.Mesh[] = [], fine = new Map<Patch, Piece>();
   let closed = false, close = false, pending = 0, before = -Infinity, sorted: [number, number, number, number] | null = null;
   mesh.matrixAutoUpdate = false;
   const add = (geometry: THREE.BufferGeometry, paint: THREE.Material | THREE.Material[] = material) => {
@@ -111,7 +111,7 @@ export function reliefPatches(relief: Relief, material: THREE.ShaderMaterial, sm
     return one;
   };
   /** A ball around the box is a little wide, but three.js would look at every corner again to find a tighter one. */
-  const measured = (g: THREE.BufferGeometry) => { g.computeBoundingBox(); g.boundingSphere = g.boundingBox!.getBoundingSphere(new THREE.Sphere()); return g; };
+  const measured = (g: THREE.BufferGeometry, box?: THREE.Box3) => { if (box) g.boundingBox = box; else g.computeBoundingBox(); g.boundingSphere = g.boundingBox!.getBoundingSphere(new THREE.Sphere()); return g; };
   /** Draws all patches of a piece but those that have a shape of their own. */
   const share = ({ mesh: { geometry }, patches }: Piece) => {
     geometry.clearGroups();
@@ -133,7 +133,7 @@ export function reliefPatches(relief: Relief, material: THREE.ShaderMaterial, sm
       Object.assign(patches[i], { start, count: own.length });
       first += g.attributes.position.count; start += own.length;
     });
-    return measured(new THREE.BufferGeometry().setAttribute("position", position).setAttribute("normal", all("normal")).setIndex(new THREE.BufferAttribute(index, 1)));
+    return measured(new THREE.BufferGeometry().setAttribute("position", position).setAttribute("normal", all("normal")).setIndex(new THREE.BufferAttribute(index, 1)), patches.reduce((box, p) => box.union(p.box), new THREE.Box3()));
   };
   /** Whether nothing in or beside these squares is cut. */
   const uncut = ([x0, z0, x1, z1]: Box) => { for (let j = Math.max(0, z0 - 1); j <= Math.min(last - 1, z1); j++) for (let i = Math.max(0, x0 - 1); i <= Math.min(last - 1, x1); i++) if (relief.cuts[j * relief.across + i]) return false; return true; };
@@ -156,7 +156,7 @@ export function reliefPatches(relief: Relief, material: THREE.ShaderMaterial, sm
     pieces.push(piece);
   }
   const waiting = [...pieces], many = pieces.reduce((n, { patches }) => n + patches.length, 0), todo = () => waiting.reduce((n, { patches, made }) => n + patches.length - made.length, 0);
-  const meshes = () => [...pieces.map((p) => p.mesh), ...even, ...Array.from(fine, (p) => p.full!)];
+  const meshes = () => [...pieces.map((p) => p.mesh), ...even, ...Array.from(fine.keys(), (p) => p.full!)];
   const drop = (p: Patch) => { mesh.remove(p.full!); p.full!.geometry.dispose(); p.full = null; fine.delete(p); };
   return {
     mesh,
@@ -167,7 +167,7 @@ export function reliefPatches(relief: Relief, material: THREE.ShaderMaterial, sm
       // The ground that is looked at comes first, then what lies around the eye. A patch that is there stays a little longer.
       const near = !close ? [] : pieces.filter(({ box }) => away(box) <= reach + STAYS).flatMap((piece) => piece.patches.map((p) => ({ p, piece, d: away(p.box) - (p.full ? STAYS : 0) }))).filter(({ d }) => d <= reach).sort((a, b) => a.d - b.d).slice(0, MOST[phone]);
       const wanted = new Set(near.map(({ p }) => p)), changed = new Set<Piece>();
-      if (fine.size) for (const piece of pieces) for (const p of piece.patches) if (p.full && !wanted.has(p)) { drop(p); changed.add(piece); }
+      for (const [p, piece] of fine) if (!wanted.has(p)) { drop(p); changed.add(piece); }
       // While pictures come late, as when a phone opens the map, only one patch gets ready in each.
       const since = performance.now(), pause = before < 0 ? FIRST : since - before > LATE ? 0 : PAUSE;
       before = since;
@@ -175,7 +175,7 @@ export function reliefPatches(relief: Relief, material: THREE.ShaderMaterial, sm
       for (const { p, piece } of near) if (!p.full) {
         if (pending || performance.now() - since > PAUSE) { pending++; continue; }
         p.full = add(measured(shape(p.at, true)));
-        fine.add(p);
+        fine.set(p, piece);
         changed.add(piece);
       }
       changed.forEach(share);

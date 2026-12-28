@@ -1,6 +1,6 @@
 // What the yards and gardens of Oelde's schools and kindergartens are made of: sand and paint on the ground, benches, tables, fences, climbing frames, swings, slides, sails and seats of stone.
 // Everything is given in the grid of the site that the buildings are drawn in (oelde-schule-kit.mjs): [x, y] in meters, and a height above the ground of the map at that spot.
-import { chances, cloud, cut, DULL, fromSvg, ground, leaves, METAL, PAINT, painted, paving, PICTURE, putOnMap, STONE, wires, wood } from "./oelde-park-kit.mjs";
+import { cell, chances, cloud, cut, DULL, fromSvg, ground, leaves, METAL, PAINT, painted, paving, PICTURE, putOnMap, STONE, wires, wood } from "./oelde-park-kit.mjs";
 import { CENTER, inside, KX, KY, parkOf } from "./oelde-park-data.mjs";
 
 const { PI, abs, ceil, cos, hypot, max, min, round, sin } = Math;
@@ -14,30 +14,34 @@ const loose = (a, b, k, fine, wide = 0.5) => painted(256, 256, (u, v) => mix(rgb
 const foliage = (a, b, dark, k) => painted(256, 256, (u, v) => { const n = cloud(u, v, 10, k, 4), fine = cloud(u, v, 64, k + 9, 2); return mix(mix(rgb(a), rgb(b), n * 2.4 - 0.7), rgb(dark), 1.5 - fine * 2.6).map((c) => c + (fine - 0.5) * 60); });
 const words = (w, h, back, lines) => fromSvg(w, h, `<rect width="${w}" height="${h}" fill="${back}"/>${lines.map(([x, y, size, color, text, more = ""]) => `<text x="${x}" y="${y}" font-family="DejaVu Sans, Arial, sans-serif" font-weight="700" font-size="${size}" fill="${color}" ${more}>${text}</text>`).join("")}`);
 /** The pictures, by number. A model's file holds only those it shows. */
-const P = { wire: 0, sand: 1, chips: 2, log: 3, hedge: 4, slabs: 5, red: 6, ketteler: 7, clay: 8, grass: 9, strumpf: 10, asphalt: 11, setts: 12, paint: 13 };
+const P = { wire: 0, sand: 1, chips: 2, log: 3, hedge: 4, slabs: 5, red: 6, ketteler: 7, clay: 8, grass: 9, strumpf: 10, asphalt: 11, setts: 12, paint: 13, turf: 14, sedum: 15 };
 const pictures = {
   [P.wire]: Object.assign(wires(), { cutout: true }), [P.sand]: loose("#d9c8a2", "#c2ac82", 3, 48), [P.chips]: loose("#a9835a", "#6f5138", 11, 26, 0.3), [P.log]: wood("#b08a62", "#c7a47c", "#7a5a3e"), [P.asphalt]: loose("#969490", "#82807c", 23, 64, 0.4), [P.paint]: loose("#ffffff", "#e6e6e6", 51, 40, 0.3), [P.setts]: paving("#a9a7a0", "#8a8881", 12, 16, { spread: 30 }), [P.clay]: loose("#b9694a", "#a55b40", 41, 60, 0.4),
+  [P.turf]: loose("#4d7447", "#40643d", 61, 64, 0.3), [P.sedum]: loose("#7a6a45", "#59492f", 71, 30, 0.8),
   [P.hedge]: foliage("#4d6436", "#6d8449", "#2c3b22", 2), [P.slabs]: paving("#a7a5a0", "#7d7b76", 6, 10), [P.red]: paving("#a35f4b", "#7e4e40", 6, 12), [P.grass]: loose("#6f8a45", "#8a9c58", 19, 40, 0.5),
   [P.ketteler]: words(1024, 256, "#2f3a44", [[512, 118, 74, "#f2f2ee", "Von-Ketteler-", 'text-anchor="middle"'], [512, 208, 74, "#f2f2ee", "Grundschule", 'text-anchor="middle"']]), [P.strumpf]: words(1024, 160, "#574f4b", [[512, 118, 118, "#f4f2ee", "Langstrümpfe", 'text-anchor="middle"']]),
 };
 const pic = (n, usual, under = DULL, tint = "#ffffff") => [PICTURE, tint, n, usual, under];
 /** Surfaces and paints that the yards share. */
 export const LOOK = {
-  sand: pic(P.sand, "#cfbb93"), chips: pic(P.chips, "#8d6a49"), slabs: pic(P.slabs, "#9d9b96", STONE), red: pic(P.red, "#96604f", STONE), clay: pic(P.clay, "#b06247"), asphalt: pic(P.asphalt, "#8c8a86", STONE), setts: pic(P.setts, "#a19f98", STONE), grass: pic(P.grass, "#7c9250"), hedge: pic(P.hedge, "#56693c"), ketteler: pic(P.ketteler, "#2f3a44", PAINT), strumpf: pic(P.strumpf, "#574f4b", PAINT),
+  sand: pic(P.sand, "#cfbb93"), chips: pic(P.chips, "#8d6a49"), slabs: pic(P.slabs, "#9d9b96", STONE), red: pic(P.red, "#96604f", STONE), clay: pic(P.clay, "#b06247"), asphalt: pic(P.asphalt, "#8c8a86", STONE), setts: pic(P.setts, "#a19f98", STONE), grass: pic(P.grass, "#7c9250"), hedge: pic(P.hedge, "#56693c"), turf: pic(P.turf, "#466c42"), sedum: pic(P.sedum, "#6a5a3b"), ketteler: pic(P.ketteler, "#2f3a44", PAINT), strumpf: pic(P.strumpf, "#574f4b", PAINT),
   timber: pic(P.log, "#b7926a"), wood: [DULL, "#a9835c"], dark: [DULL, "#6b5442"], gray: [STONE, "#a9a7a1"], pale: [STONE, "#c9c4b8"], concrete: [STONE, "#b4b2ac"], curb: [STONE, "#94928d"], steel: [METAL, "#a7adb0"], zinc: [METAL, "#8f9598"], white: [PAINT, "#ecebe5"], green: [PAINT, "#2f6b45"], red_: [PAINT, "#b8332f"], blue: [PAINT, "#2c5f9e"], yellow: [PAINT, "#e4b62c"], rope: [DULL, "#8c2f2b"], line: [DULL, "#e9e8e2"], soil: [DULL, "#6f5b46"],
 };
 /** A plain color as a picture. Plain surfaces lose corners when a model is packed, and paint would sink into the floor under it. */
 const firm = (look) => (look[0] === PICTURE ? look : pic(P.paint, look[1], look[0], look[1]));
-const wire = (color) => pic(P.wire, color, METAL, color);
+/** Wire mesh or a net in one color. */
+export const wire = (color) => pic(P.wire, color, METAL, color);
 
+/** Corners along a part of a circle, from one angle to another in degrees. */
+export const arc = (x, y, r, from, to, n = 12) => Array.from({ length: n + 1 }, (_, i) => { const a = rad(from + ((to - from) * i) / n); return [x + r * cos(a), y + r * sin(a)]; });
 /** An outline around a spot with `n` corners. */
 export const disc = (x, y, r, n = 20, from = 0) => Array.from({ length: n }, (_, i) => { const a = rad(from + (i * 360) / n); return [x + r * cos(a), y + r * sin(a)]; });
 export const rect = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
 /** A small grid of its own around a spot, turned from the site's x axis toward its y axis, in degrees. */
 export const turned = (x, y, turn = 0) => { const c = cos(rad(turn)), s = sin(rad(turn)); return ([u, v, ...h]) => [x + u * c - v * s, y + u * s + v * c, ...h]; };
 
-/** The parts, for one model `m` on one site. */
-function yard(site, m) {
+/** The parts, for one model `m` on one site. `fine` is the size of the squares that everything on the ground is cut into. */
+function yard(site, m, fine) {
   const spot = (p) => { const [lat, lon] = site.earth(p); return parkOf([(lon - CENTER[1]) * KX, (lat - CENTER[0]) * KY]); }, [w, e, s, n] = [[-500, 0], [500, 0], [0, -500], [0, 500]].map(spot);
   const flat = ([x, y]) => [0, 1].map((j) => (w[j] + e[j]) / 2 + ((e[j] - w[j]) * x + (n[j] - s[j]) * y) / 1000), high = (p) => ground(...flat(p)), at = ([x, y, h = 0]) => [...flat([x, y]), high([x, y]) + h];
   // From the site's own level, which the buildings use, to the map's zero.
@@ -53,8 +57,8 @@ function yard(site, m) {
   });
   const Y = {
     m, at, high, flat, level, rod, box, row, zero,
-    area: (look, ring, lift = 0.03, { holes = [], ...o } = {}) => m.lay(firm(look), ring.map(flat), lift, { holes: holes.map((h) => h.map(flat)), size: 1.6, ...o }),
-    stripe: (look, list, wide = 0.1, lift = 0.055) => m.line(firm(look), list.map(flat), wide, lift, { size: 1.6 }),
+    area: (look, ring, lift = 0.03, { holes = [], ...o } = {}) => m.lay(firm(look), ring.map(flat), lift, { holes: holes.map((h) => h.map(flat)), size: 1.6, fine, ...o }),
+    stripe: (look, list, wide = 0.1, lift = 0.055) => m.line(firm(look), list.map(flat), wide, lift, { size: 1.6, fine }),
     ringed: (look, x, y, r, wide = 0.1, lift = 0.055, n = 28) => Y.area(look, disc(x, y, r + wide / 2, n), lift, { holes: [disc(x, y, r - wide / 2, n)] }),
     dots: (look, x, y, r, n, size = 0.22, lift = 0.055) => { for (const p of disc(x, y, r, n)) Y.area(look, disc(...p, size, 7), lift); },
     /** Sand or wood chips in a low edge. */
@@ -84,7 +88,16 @@ function yard(site, m) {
     racks: (x, y, turn, n, { step = 0.9, long = 0.8, tall = 0.8 } = {}) => { for (let i = 0; i < n; i++) { const q = turned(x, y, turn), u = (i - (n - 1) / 2) * step, e = long / 2; rod(LOOK.steel, [[u, -e, -0.1], [u, -e, tall - 0.12], [u, -e + 0.12, tall], [u, e - 0.12, tall], [u, e, tall - 0.12], [u, e, -0.1]].map(q), 0.024, { sides: 5, caps: false }); } },
     /** Welded wire mesh between posts. */
     fence: (list, { high: tall = 1.4, color = "#2f5e4a", every = 2.5, posts = true } = {}) => list.slice(1).forEach((b, i) => { for (const [k, [p, q]] of split(list[i], b, every).entries()) { const l = hypot(q[0] - p[0], q[1] - p[1]), [g, h] = [high(p), high(q)]; m.sheet(wire(color), flat(p), flat(q), [g + 0.04, h + 0.04], [g + tall, h + tall], [[0, 0], [l, 0], [l, tall], [0, tall]]); if (posts) { rod([METAL, color], [[...p, -0.1], [...p, tall + 0.05]], 0.03, { sides: 4 }); if (k === ceil(hypot(b[0] - list[i][0], b[1] - list[i][1]) / every) - 1) rod([METAL, color], [[...q, -0.1], [...q, tall + 0.05]], 0.03, { sides: 4 }); } } }),
-    goal: (x, y, turn, { wide = 3, tall = 2, deep = 1, look = LOOK.white } = {}) => { const q = turned(x, y, turn), e = wide / 2; rod(look, [[-e, 0, -0.1], [-e, 0, tall], [e, 0, tall], [e, 0, -0.1]].map(q), 0.05, { sides: 6 }); for (const u of [-e, e]) rod(LOOK.zinc, [[u, 0, tall], [u, deep, 0.05], [u, 0, 0.05]].map(q), 0.025, { sides: 5 }); rod(LOOK.zinc, [[-e, deep, 0.05], [e, deep, 0.05]].map(q), 0.025, { sides: 5 }); },
+    /** A goal. Its posts stand on the x axis of its own grid, and it reaches `deep` toward y, with `top` of that at full height. `net` is the color of its net. */
+    goal: (x, y, turn, { wide = 3, tall = 2, deep = 1, top = 0, look = LOOK.white, frame = LOOK.zinc, net, r = 0.05, sides = 6 } = {}) => {
+      const q = turned(x, y, turn), e = wide / 2, h = high([x, y]), A = (u, v, z) => [...flat(q([u, v])), h + z], n = ceil(wide / 2.5), w = wide / n, s = hypot(deep - top, tall);
+      rod(look, [[-e, 0, -0.1], [-e, 0, tall], [e, 0, tall], [e, 0, -0.1]].map(q), r, { sides });
+      for (const u of [-e, e]) rod(frame, [[u, 0, tall], ...(top ? [[u, top, tall]] : []), [u, deep, 0.05], [u, 0, 0.05]].map(q), 0.025, { sides: 5 });
+      rod(frame, [[-e, deep, 0.05], [e, deep, 0.05]].map(q), 0.025, { sides: 5 });
+      if (!net) return;
+      for (const u of [-e, e]) m.quad(wire(net), [A(u, 0, 0.05), A(u, deep, 0.05), A(u, top, tall), A(u, 0, tall)], { uv: [[0, 0], [deep, 0], [top, tall], [0, tall]], out: A(0, 0, 1) });
+      for (let i = 0; i < n; i++) { const a = i * w - e, b = a + w; m.quad(wire(net), [A(a, deep, 0.05), A(b, deep, 0.05), A(b, top, tall), A(a, top, tall)], { uv: [[0, 0], [w, 0], [w, s], [0, s]], out: A((a + b) / 2, 0, 1) }); if (top) m.quad(wire(net), [A(a, 0, tall), A(b, 0, tall), A(b, top, tall), A(a, top, tall)], { uv: [[0, 0], [w, 0], [w, top], [0, top]], out: A((a + b) / 2, 0, 1) }); }
+    },
     /** A basket on a pole. `turn` is the way the board looks. */
     basket: (x, y, turn, { reach = 1.2, tall = 3.05 } = {}) => { const q = turned(x, y, turn - 90); rod(LOOK.zinc, [[0, 0, -0.1], [0, 0, tall - 0.5], [0, reach, tall + 0.35]].map(q), 0.06, { sides: 7 }); box(LOOK.white, q, [-0.9, reach, tall - 0.15], [0.9, reach + 0.04, tall + 0.9]); box(LOOK.red_, q, [-0.3, reach + 0.04, tall + 0.05], [0.3, reach + 0.05, tall + 0.5]); rod(LOOK.red_, disc(0, reach + 0.32, 0.23, 9).concat([[0.23, reach + 0.32]]).map((p) => q([...p, tall])), 0.012, { sides: 4, caps: false }); },
     /** A frame of two crossed pairs of posts with a beam. `seats` hang from it, or one round net to lie in. */
@@ -167,8 +180,8 @@ function yard(site, m) {
 }
 const floorTo = (v, step) => Math.floor(v / step) * step;
 
-/** Puts a yard on the map. `draw(Y, light)` draws it on its site; with `light` only what can be seen from far away. */
-export async function putYard(id, { site, spot, name, notes, source = PHOTOS, open, draw }) {
+/** Puts a yard on the map. `draw(Y, light)` draws it on its site; with `light` only what can be seen from far away. Where the ground is flat, `squares` makes the squares it is cut into that many times larger, and the file smaller. */
+export async function putYard(id, { site, spot, name, notes, source = PHOTOS, open, squares = 1, draw }) {
   const [lat, lon] = site.earth(spot);
-  await putOnMap(id, { name, spot: parkOf([(lon - CENTER[1]) * KX, (lat - CENTER[0]) * KY]), source, notes, open, draw: (m, light, phone) => draw(yard(site, m), light, phone) }, pictures);
+  await putOnMap(id, { name, spot: parkOf([(lon - CENTER[1]) * KX, (lat - CENTER[0]) * KY]), source, notes, open, draw: (m, light, phone) => draw(yard(site, m, squares * cell), light, phone) }, pictures);
 }

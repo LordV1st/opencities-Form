@@ -9,11 +9,11 @@ import { THOMAS } from "./oelde-gymnasium.mjs";
 import { SPROSS } from "./oelde-kita-sproesslinge.mjs";
 import { LAMBERT } from "./oelde-lambertus-schule.mjs";
 import { OVERBERG } from "./oelde-overbergschule.mjs";
-import { disc, LOOK, putYard, rect, turned } from "./oelde-schulhof-kit.mjs";
+import { arc, disc, LOOK, putYard, rect, turned } from "./oelde-schulhof-kit.mjs";
 import { KETTELER } from "./oelde-von-ketteler-schule.mjs";
 
 const { PI, cos, sin } = Math;
-const dull = (c) => [4, c], arc = (x, y, r, a, b, n = 12) => Array.from({ length: n + 1 }, (_, i) => { const t = ((a + ((b - a) * i) / n) * PI) / 180; return [x + r * cos(t), y + r * sin(t)]; });
+const dull = (c) => [4, c];
 const DAYS = "Read in the state's aerial photos and 3D mesh of June 2024 (Geobasis NRW).";
 
 function overberg(Y, light) {

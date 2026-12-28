@@ -9,7 +9,8 @@ import { inside } from "./geo.mjs";
 import { placeModel, replacedBy } from "./models.mjs";
 import { hillsIn } from "./relief.mjs";
 
-const read = (folder, name) => JSON.parse(readFileSync(join(folder, name), "utf8"));
+/** Reads a file of a place. A slip in one that someone wrote by hand is easier to find with its name. */
+const read = (folder, name) => { const text = readFileSync(join(folder, name), "utf8"); try { return JSON.parse(text); } catch (e) { throw new Error(`${name} can't be read: ${e.message}`); } };
 const all = (folder, kind) => (existsSync(join(folder, kind)) ? readdirSync(join(folder, kind)).filter((f) => f.endsWith(".json")).sort().map((f) => read(folder, `${kind}/${f}`)) : []);
 /** Everything that someone added to single spots of a place. */
 export const extrasIn = (folder) => all(folder, "extras");

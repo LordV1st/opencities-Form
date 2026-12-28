@@ -4,7 +4,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { bareOf, groundIn, numberOf, plainSceneIn, sceneIn, takeApart, wholeOf } from "../src/builder/apart.mjs";
-import { checkExtras, groundWith, metersFrom, thingsWith, treesWith } from "../src/builder/extras.mjs";
+import { LOOKS } from "../src/engine/tree-shapes.mjs";
+import { groundWith, thingsWith, treesWith } from "../src/builder/extras.mjs";
+import { metersFrom } from "../src/builder/geo.mjs";
+import { checkExtras } from "../src/check.mjs";
 import { putModel } from "../src/builder/landmark.mjs";
 import { buildScene } from "../src/builder/scene.mjs";
 import { checkStreetThings, outlinesOf } from "../src/check.mjs";
@@ -89,12 +92,20 @@ test("extras come together with what the commands made", () => {
   takeApart(folder, said);
   const { files, place: { sources, apart } } = wholeOf(folder), made = JSON.parse(files["street-things.json"]), trees = new Int16Array(new Uint8Array(files["trees.bin"]).buffer);
   assert.deepEqual([made.signs, made.benches, made.lamps, made.fences], [[[100, 200, 270, "250", "1020-30"]], [[900, 0, 0, 1]], things.lamps, [[1, 18, 0, 0, 0, 250]]]);
-  assert.deepEqual([...trees], [0, -100, 90, 0, 20, 7070], "the tree inside the outline is gone, and the new one has its shape");
+  assert.deepEqual([...trees.subarray(0, 6)], [0, 0, 0, 0, -100, 90], "the tree inside the outline leaves a gap, and the other one keeps its number");
+  assert.deepEqual([...trees.subarray(6)].filter(Boolean), [20, 7070], "the new one has its shape");
   assert.deepEqual([sources.length, apart], [2, undefined]);
   assert.deepEqual(checkStreetThings({ ...made, source: "x", license: "y", read: "2026-12-27" }, { reach: 150, sources: [] }).filter((m) => /fence/.test(m)), []);
 });
 test("a tree that stands there already only gets the shape", () => {
   assert.deepEqual([...treesWith(Int16Array.from([20, 0, 120]), [{ trees: [{ at: earth(10.6, 0), tall: 5, shape: "oval" }] }], CENTER)], [20, 0, 7120]);
+});
+test("a tree looks the same whatever else is added or taken away", () => {
+  const town = Int16Array.from(Array.from({ length: 1500 }, (_, i) => [i, 300, 80]).flat()), add = (e, n) => ({ trees: [{ at: earth(e, n), tall: 5 }] }), clear = { clear: { trees: [square(100, 150, 20)] } };
+  const looks = (extras) => { const all = treesWith(town, extras, CENTER); return new Map(Array.from({ length: all.length / 3 }, (_, i) => [[...all.subarray(i * 3, i * 3 + 3)].join(), i % LOOKS]).filter(([t]) => t !== "0,0,0")); };
+  const alone = looks([add(-50, 10)]), before = looks([]), all = looks([clear, add(-50, -300), add(3, 4), add(-50, 10), add(-50, 10.5)]);
+  assert.equal(all.size, 1500 - 81 + 3);
+  for (const [t, look] of all) assert.equal(before.get(t) ?? alone.get(t) ?? look, look);
 });
 test("extras raise and level the ground, and only around their spot", () => {
   const slope = { ...hills, steps: hills.steps.map((_, i) => (i ? (i % 21 ? 5 : -100) : 100)) }, seen = groundOf(slope), mound = [{ ground: [{ outline: square(30, 40, 8), by: 1.5 }] }], made = groundWith(slope, mound, CENTER), up = groundOf(made);
@@ -119,7 +130,7 @@ test("every kind of fence can be drawn, and the check knows wrong extras", () =>
   for (const k of Object.keys(FENCES)) assert.ok(SHAPES[k], k);
   const about = { center: CENTER, reach: 150 }, good = { id: "a", name: "A", by: "someone", checked: "2026-12-27", notes: "Seen in an own photo.", signs: [{ at: earth(1, 1), facing: 0, plates: ["250"] }], bins: [{ at: earth(2, 2) }], fences: [{ line: [earth(0, 0), earth(5, 5)] }] };
   assert.deepEqual(checkExtras(good, "a.json", about), []);
-  for (const [change, words] of [[{ id: "b" }, /name of the file/], [{ notes: undefined }, /sources/], [{ sings: [] }, /isn't something/], [{ signs: [{ at: earth(1, 1), plates: ["250"] }] }, /facing/], [{ signs: [{ at: earth(1, 1), facing: 0, plates: ["999"] }] }, /can't be drawn yet/], [{ bins: [{ at: earth(900, 0) }] }, /on the map/], [{ fences: [{ line: [earth(0, 0), earth(5, 5)], kind: "gold" }] }, /kinds/], [{ trees: [{ at: earth(0, 0), tall: 6, shape: "blue" }] }, /shapes/], [{ ground: [{ outline: square(0, 0, 5) }] }, /"by"/], [{ clear: { houses: [] } }, /only hold/], [{ find: { kind: "Spielplatz" } }, /"find"/]]) assert.match(checkExtras({ ...good, ...change }, "a.json", about).join("\n"), words);
+  for (const [change, words] of [[{ id: "b" }, /name of the file/], [{ notes: undefined }, /sources/], [{ sources: ["https://www.google.com/maps/place/Oelde"] }, /can't be www\.google\.com/], [{ checked: "2099-01-01" }, /not in the future/], [{ name: "  " }, /"name"/], [{ sings: [] }, /isn't something/], [{ signs: [{ at: earth(1, 1), plates: ["250"] }] }, /facing/], [{ signs: [{ at: earth(1, 1), facing: 0, plates: ["999"] }] }, /can't be drawn yet/], [{ bins: [{ at: earth(900, 0) }] }, /on the map/], [{ fences: [{ line: [earth(0, 0), earth(5, 5)], kind: "gold" }] }, /kinds/], [{ trees: [{ at: earth(0, 0), tall: 6, shape: "blue" }] }, /shapes/], [{ ground: [{ outline: square(0, 0, 5) }] }, /"by"/], [{ clear: { houses: [] } }, /only hold/], [{ find: { kind: "Spielplatz" } }, /"find"/]]) assert.match(checkExtras({ ...good, ...change }, "a.json", about).join("\n"), words);
   assert.deepEqual(metersFrom(CENTER)(earth(12, -7)).map(Math.round), [12, -7]);
   assert.deepEqual(thingsWith({ signs: [] }, [], CENTER), { signs: [] });
 });
