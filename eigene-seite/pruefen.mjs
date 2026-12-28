@@ -309,7 +309,8 @@ if (what === "anhalten") {
     const was = await clocks(), before = await page.screenshot({ timeout: 120_000 });
     await wait(3000);
     const after = await page.screenshot({ timeout: 120_000 }), now = await clocks(), moves = { picture: !before.equals(after), buses: now[0] !== was[0], trains: now[1] !== was[1] };
-    if (tries > 1 && moves.picture) return is(should, text, tries - 1);
+    // While everything stands, buses and trains catch up with the clock every half minute, which may fall into these seconds.
+    if (tries > 1 && Object.values(moves).some(Boolean)) return is(should, text, tries - 1);
     expect(Object.values(moves).every((m) => m === should), `${text}: ${JSON.stringify(moves)}`);
   };
   /** Presses the button under "Mehr", and puts the sheet away again. */
