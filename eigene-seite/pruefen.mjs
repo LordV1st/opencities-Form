@@ -1082,6 +1082,7 @@ if (what === "muell") {
   // Another district has another tour. The slider and the list stay the same ones, and reach to the end of it.
   await page.waitForSelector("#page select");
   await page.evaluate(() => { window.kept = [...document.querySelectorAll("#page :is(select, input[type=range])")]; });
+  expect(await page.evaluate(() => { const all = [...document.querySelectorAll("#page .swatches button")]; return all.length === 4 && all.every((b) => b.offsetTop === all[0].offsetTop && b.scrollWidth <= b.offsetWidth); }), "The four bins don't fit beside each other");
   await page.selectOption("#page select", { index: 8 });
   await until(() => window.oelde.roundStatus()?.carts[0]?.district === 7, "After another district was chosen");
   await wait(2500);

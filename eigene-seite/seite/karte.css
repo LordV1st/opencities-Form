@@ -198,7 +198,7 @@ body:has(#toast:not(:empty)) #hint{opacity:0}
 .pair .slim{flex:none;width:44px;padding:0}
 /* A list and the buttons beside it share one row wherever they fit, because the low sheet of a phone has no room for a second. iPhones zoom into a list with letters smaller than 16 px. */
 .picks{display:flex;flex-wrap:wrap;gap:4px}
-.picks select{flex:1 1 119px;min-width:0;min-height:44px;padding:0 24px 0 8px;font:inherit;font-weight:600;text-overflow:ellipsis;color:var(--ink);background:#f3e3cb url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232a1310' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9.500l6 6 6-6'/%3E%3C/svg%3E") right 4px center/17px no-repeat;border:0;border-radius:10px;-webkit-appearance:none;appearance:none;cursor:pointer}
+.picks select{flex:1 1 119px;min-width:0;min-height:44px;padding:0 21px 0 8px;font:inherit;font-weight:600;text-overflow:ellipsis;color:var(--ink);background:#f3e3cb url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232a1310' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9.500l6 6 6-6'/%3E%3C/svg%3E") right 4px center/17px no-repeat;border:0;border-radius:10px;-webkit-appearance:none;appearance:none;cursor:pointer}
 .picks .pair{flex:1 1 185px;gap:3px}
 .picks button{display:grid;place-items:center;align-content:center;gap:1px;padding:0;font-size:12.5px;line-height:1.1}
 .picks svg{margin:0}
@@ -232,8 +232,11 @@ body:has(#toast:not(:empty)) #hint{opacity:0}
 .legend .ref{flex:none;min-width:46px;padding:2px 6px;border-radius:5px;color:#000;font-size:14px;text-align:center}
 .legend span{flex:1}
 .legend small{font-size:14px;color:#6b4a43;font-variant-numeric:tabular-nums}
-.swatches{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px}
+.swatches{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.swatches:has(>:last-child:nth-child(6)){grid-template-columns:repeat(3,1fr)}
+.swatches:has(>:nth-child(4):last-child){grid-template-columns:repeat(4,1fr)}
 .swatches>*{display:grid;align-content:center;justify-items:center;gap:4px;min-height:46px;padding:0;font-size:12.5px;line-height:1.1;font-weight:600;border-radius:8px;white-space:nowrap}
+.swatches:has(>:nth-child(6):last-child){grid-template-columns:repeat(6,1fr)}
 .swatches i{width:calc(100% - 12px);height:14px;border-radius:4px;border:1px solid #6b4a43}
 .states{list-style:none;padding:0}
 .states li{display:flex;align-items:center;gap:9px;padding:3px 0;font-size:15px;line-height:1.25}
@@ -350,7 +353,7 @@ dd{margin:0}
 @media (orientation:portrait) and (max-height:620px){#tools{gap:5px}#tools button{height:44px!important}#tools svg{width:20px;height:20px}#looks{gap:5px}}
 /* Where six colors or the columns of a table have no room beside each other. */
 @media (max-width:359px),(orientation:landscape) and (max-height:520px) and (min-width:560px){
-  .swatches:has(>:nth-child(6):last-child){grid-auto-flow:row;grid-template-columns:repeat(3,1fr)}
+  .swatches:has(>:nth-child(6):last-child){grid-template-columns:repeat(3,1fr)}
   .cross{white-space:normal}
   .cross i{display:none}
 }
