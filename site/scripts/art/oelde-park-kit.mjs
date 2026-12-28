@@ -158,15 +158,19 @@ export async function putOnMap(id, o, pictures) {
   const { corners, faces } = await lightShape(plain.s), made = { id, name: o.name, building: o.building, by: "LordV1st", at: full.at, source: o.source, license: "ODbL-1.0", near: true, ...Object.fromEntries(["partly", "hollow", "replaces", "gates"].filter((k) => o[k]).map((k) => [k, o[k]])), ...((o.open ?? true) && { open: true }), notes: o.notes, corners, faces };
   const bad = checkModel(made, `${id}.json`, { center: place.center, reach: scene.reach, outlines, low: lowestOf(scene.hills) });
   if (bad.length) throw new Error(bad.join("\n"));
-  // Only the pictures that this model shows go into its file.
-  const pictured = (k) => k >= 10 && k !== ROOM, used = [...new Set(full.s.picture.filter((_, t) => pictured(full.s.kind[t])))], sheet = await sheetOfRepeats(await Promise.all(used.map((n) => pictures[n]())));
-  // On a phone, a picture on more triangles than this turns into a plain color, and then a tuft of grass would be a solid board.
-  if (!o.phone) for (const n of used) if (pictures[n].cutout && full.s.picture.filter((q, t) => q === n && full.s.kind[t] >= 10).length > 2400) throw new Error(`Picture ${n} of ${id} is on too many triangles for a phone.`);
-  const own = (s) => ({ ...s, picture: s.picture.map((n, t) => (s.kind[t] === ROOM ? n : max(0, used.indexOf(n)))) }), near = await packNear(own(full.s), { ...sheet, fine: o.fine, room: o.room });
+  // Only the pictures that a drawing shows go into its file. The one for phones can show others than the full one.
+  const packed = async ({ s }, { wide, fine, room, small } = {}) => {
+    const shown = (_, t) => s.kind[t] >= 10 && s.kind[t] !== ROOM, all = s.picture.filter(shown), used = [...new Set(all)];
+    // On a phone, a picture on more triangles than this turns into a plain color, and then a tuft of grass would be a solid board.
+    if (small) for (const n of used) { const many = all.filter((q) => q === n).length; if (pictures[n].cutout && many > 2400) throw new Error(`Picture ${n} of ${id} is on ${many} triangles. A cutout can be on 2400.`); }
+    const { sheet, spots } = await sheetOfRepeats(await Promise.all(used.map((n) => pictures[n]())));
+    return packNear({ ...s, picture: s.picture.map((n, t) => (s.kind[t] === ROOM ? n : max(0, used.indexOf(n)))) }, { sheet: wide && sheet ? await sharp(sheet).resize({ width: wide, withoutEnlargement: true }).png().toBuffer() : sheet, spots, fine, room });
+  };
+  const near = await packed(full, { fine: o.fine, room: o.room, small: !o.phone });
   if (o.phone) {
     const phone = model(o.spot);
     o.draw(phone, false, true);
-    const { full: small, faces: smallFaces } = await packNear(own(phone.s), { ...sheet, sheet: await sharp(sheet.sheet).resize(1024).png().toBuffer() });
+    const { full: small, faces: smallFaces } = await packed(phone, { wide: 1024, small: true });
     if (small.length > 580 * 1024 || smallFaces > 45000) throw new Error(`${id} is too large for a phone: ${smallFaces} triangles, ${round(small.length / 1024)} KB.`);
     Object.assign(near, { small, smallFaces });
   }

@@ -90,3 +90,14 @@ The three models named `rathaus-*` are drawn by `site/scripts/art/oelde-rathaus.
 - **The letters over the entrance:** outlines of the font [Fira Sans](https://github.com/mozilla/Fira), SIL Open Font License 1.1.
 
 Estimates are the rooms, blinds and plants behind the windows, the posters, the wording of small signs, each stone and shrub, the bicycles, and the sides that trees hide. The `notes` of each model name its own.
+
+## The library
+
+The Stadtbücherei and the square around it are drawn by `site/scripts/art/oelde-buecherei.mjs` and `oelde-buecherei-platz.mjs`. All pages were checked on December 27, 2026:
+
+- **Outline:** [OpenStreetMap](https://www.openstreetmap.org/copyright), ODbL 1.0.
+- **Roof, eaves and heights:** measured in the [3D mesh](https://www.gis.nrw.de/geobasis/3D_mesh/SceneServer) of Geobasis NRW, 2024, Datenlizenz Deutschland Zero 2.0.
+- **Where things stand on the square:** the aerial photos of Geobasis NRW, March 2026, 10 cm to a dot, Datenlizenz Deutschland Zero 2.0.
+- **Windows, moldings, porches, portal, steps, stones and street furniture:** measured in photos on [Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:Stadtb%C3%BCcherei_Oelde) by Ath (CC0), in three photos that LordV1st sent, and in the views of the [Architektur-Bildarchiv](https://www.architektur-bildarchiv.de/), which were only looked at. None of these photos are in this repository, and no person is drawn.
+
+Every surface, sign and picture is drawn by the scripts. The `notes` of each file say what is assumed.
