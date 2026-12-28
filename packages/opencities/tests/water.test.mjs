@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { bankOf, crosses, falling, filled, paced, packed, sortOut, waterOf } from "../src/builder/water.mjs";
-import { checkWater } from "../src/check.mjs";
+import { checkWater, headOn } from "../src/check.mjs";
 import { groundOf } from "../src/engine/hills.ts";
 import { dug, mended, readWater, squared } from "../src/engine/water-shapes.ts";
 import { buildWater } from "../src/engine/water.ts";
@@ -52,19 +52,26 @@ test("what is written passes the check, and mistakes don't", () => {
   const up = file();
   up.streams[0].cuts[7 + 2] = 500;
   assert.match(checkWater(up, about)[0], /uphill/);
-  // The same brook once more, from the other side to where the first one ends.
-  const met = water();
-  met.streams.push({ ...met.streams[0], cut: met.streams[0].cut.map((c) => ({ ...c, at: [200 - c.at[0], 3] })) });
-  assert.match(checkWater(packed(met, flat), about)[0], /two parts of Test Brook run against each other/);
-  met.streams[1].name = "Another Brook";
-  assert.deepEqual(checkWater(packed(met, flat), about), []);
-  // Two arms of one brook may end in a third stream.
-  met.streams[1].name = "Test Brook";
-  met.streams.push({ kind: 1, ends: [0, 0], cut: Array.from({ length: 11 }, (_, i) => ({ ...cut(100, 18 - i * 0.01), at: [100, 23 - i * 4] })) });
-  assert.deepEqual(checkWater(packed(met, flat), about), []);
   const lost = file();
   lost.lakes[0].shore[0] = 90_000;
   assert.match(checkWater(lost, about)[0], /lake Test Pond/);
+});
+
+test("two parts of a stream that run against each other are found", () => {
+  const met = water(), found = () => headOn(packed(met, flat)), end = met.streams[0].cut.at(-1).at[0];
+  assert.deepEqual(found(), []);
+  // The same brook once more, from the other side to where the first one ends.
+  met.streams.push({ ...met.streams[0], cut: met.streams[0].cut.map((c) => ({ ...c, at: [2 * end - c.at[0], 3] })) });
+  assert.deepEqual(found(), ["Test Brook"]);
+  met.streams[1].name = "Another Brook";
+  assert.deepEqual(found(), []);
+  met.streams[1].name = "Test Brook";
+  // Two arms may end in a third stream, or in a pond.
+  met.streams.push({ kind: 1, ends: [0, 0], cut: Array.from({ length: 11 }, (_, i) => ({ ...cut(end, 18 - i * 0.01), at: [end, 23 - i * 4] })) });
+  assert.deepEqual(found(), []);
+  met.streams.pop();
+  met.lakes.push({ ...met.lakes[0], id: "w2", ring: square(end, 3, 4), high: square(end, 3, 4).map(() => 20), top: square(end, 3, 5), inner: [] });
+  assert.deepEqual(found(), []);
 });
 
 test("corners of the coarse ground that lie in a bed are lifted to its banks, but not on an island", () => {

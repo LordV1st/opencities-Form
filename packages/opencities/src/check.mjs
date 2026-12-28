@@ -26,7 +26,7 @@ import { DEEPEST, middlesIn, stampOf } from "./engine/relief.ts";
 import { fingerprint } from "./engine/road-facts.ts";
 import { faceOf, SIGNS } from "./engine/street-signs.ts";
 import { SHAPES } from "./engine/tree-shapes.mjs";
-import { mended } from "./engine/water-shapes.ts";
+import { beside, mended, undo, UNITS } from "./engine/water-shapes.ts";
 import { CLOSED } from "./sources.mjs";
 import { adviseOn, allChangedSince, baseOf, before, changedSince, checkContribution, citesWiki, OWNERS, placesTouched } from "./changed.mjs";
 
@@ -420,24 +420,23 @@ export function checkWater(w, { reach, across }) {
   const off = (l) => l.some(([x, y]) => Math.abs(x) > far || Math.abs(y) > far);
   const fill = w.fill.length ? rows(w.fill.filter((_, i) => i % 2 === 0), 1) : [];
   if (!fill || w.fill.length % 2 || fill.some(([k], i) => k < 0 || k >= across ** 2 || (i && k <= fill[i - 1][0]))) bad.push(`"fill" must name corners of the ground in order. ${again}`);
-  const lines = [];
   w.streams.forEach((s, i) => {
     const l = rows(s?.cuts, 7);
     if (!l || l.length < 2 || off(l) || ![0, 1, 2].includes(s.kind) || s.ends?.length !== 2) bad.push(`stream ${name(s, i)} needs a kind, two ends and cross sections on the map. ${again}`);
     else if (l.some((c, k) => k && c[2] > l[k - 1][2])) bad.push(`stream ${name(s, i)} flows uphill. ${again}`);
     else if (l.some(([, , , a, b, c, d]) => a <= 0 || b <= 0 || c < a || d < b)) bad.push(`stream ${name(s, i)} is wider than its banks. ${again}`);
-    lines.push(l ?? []);
-  });
-  // Two parts of one stream that end at the same spot, where no other takes their water, run against each other. Counted in decimeters.
-  const beside = ([x, y], [ax, ay], [bx, by]) => { const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(ax + dx * t - x, ay + dy * t - y); };
-  const mouths = Map.groupBy(lines.flatMap((l, i) => (w.streams[i]?.name && l.length ? [{ i, name: w.streams[i].name, at: l.at(-1) }] : [])), (m) => m.name);
-  for (const [stream, all] of mouths) all.forEach((m, k) => {
-    const met = all.slice(k + 1).find((o) => Math.hypot(o.at[0] - m.at[0], o.at[1] - m.at[1]) < 30);
-    if (met && !lines.some((l, i) => i !== m.i && i !== met.i && l.some((c, j) => j && beside(m.at, l[j - 1], c) < 60))) bad.push(`two parts of ${stream} run against each other. Say with "currents" in place.json which way it runs there, then run "npm run water" again`);
   });
   w.lakes.forEach((l, i) => { const ring = rows(l?.shore, 4); if (!ring || ring.length < 3 || off(ring) || !Number.isInteger(l.level) || !/^[wr]\d+$/.test(l.id ?? "") || l.islands?.some((r) => !rows(r, 2))) bad.push(`lake ${name(l, i)} needs its map id, a level and a shore on the map. ${again}`); });
   w.bridges.forEach((b, i) => { if (b?.length !== 7 || !b.every(Number.isInteger) || off([b]) || !(b[3] > 0) || ![0, 1, 2, 3, 4].includes(b[6])) bad.push(`bridge ${i + 1} needs a spot on the map, a size and a kind. ${again}`); });
   return bad;
+}
+
+/** Names each stream of `water.json` with two parts that run against each other: both end at the same spot, and neither a lake nor another stream takes their water. */
+export function headOn({ streams, lakes }) {
+  const lines = streams.map((s) => undo(s.cuts, UNITS)), shores = lakes.map((l) => undo(l.shore, [10, 10, 10, 10])), found = new Set();
+  const taken = ([x, y], ...own) => [...lines.filter((l) => !own.includes(l)), ...shores].some((l) => beside(l, x, y) < 6);
+  streams.forEach(({ name }, i) => { if (name) for (let j = 0; j < i; j++) { const a = lines[i], b = lines[j]; if (streams[j].name === name && Math.hypot(a.at(-1)[0] - b.at(-1)[0], a.at(-1)[1] - b.at(-1)[1]) < 3 && !taken(a.at(-1), a, b)) found.add(name); } });
+  return [...found];
 }
 
 const credited = (b, sources) => (sources.some((x) => x.name === b.source && x.license === b.license) ? [] : [`uses data from ${b.source ?? "a source it doesn't name"}, so credit it with the same name and license in "sources" in place.json`]);
@@ -906,6 +905,8 @@ export function checkChanges(folder, base, files, author) {
   if (author && !old && ![author, ...OWNERS].some((n) => place.maintainers?.some((m) => m.toLowerCase() === n.toLowerCase()))) bad.push(`place.json: "maintainers" must list ${author}, who opened the pull request, so the contributors page credits them`);
   for (const f of mine) if (/\/(buildings|bridges|businesses|models|extras)\/[^/]+\.json$/.test(f)) { const x = json(f); if (!x) continue; const was = before(base, f); if (citesWiki(x, was)) wiki.push(x.name ?? f); for (const m of checkContribution(x, was, { author, maintainers: place.maintainers })) bad.push(`${f.slice(path.length + 1)}: ${m}`); }
   const cited = wiki.length ? [`Wikipedia or Wikidata is a source for ${wiki.slice(0, 5).join(", ")}${wiki.length > 5 ? ` and ${wiki.length - 5} more` : ""}. That is fine, but if you know a better page, such as the building's own site, link that instead`] : [];
+  // A named ditch can really drain into a pipe from both sides, so this is only worth a look.
+  if (mine.includes(`${path}/water.json`)) for (const name of headOn(json(join(folder, "water.json")) ?? { streams: [], lakes: [] })) cited.push(`two parts of ${name} run against each other in water.json. If that is wrong, say with "currents" in place.json which way it runs there, and run "npm run water" again`);
   if (!mine.some((f) => /\/(place|scene|facts)\.json$/.test(f))) return { bad, look: cited, ideas: [] };
   const list = (kind) => (existsSync(join(folder, kind)) ? readdirSync(join(folder, kind)).filter((f) => f.endsWith(".json")).map((f) => json(join(folder, kind, f))).filter(Boolean) : []);
   const shaped = new Set([...list("buildings").map((b) => b.id), ...list("models").flatMap((m) => [...(m.building ? [m.building] : []), ...(m.replaces ?? [])])]);

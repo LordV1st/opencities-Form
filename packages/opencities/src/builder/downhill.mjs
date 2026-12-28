@@ -9,6 +9,8 @@ const WHOLE = 0.25, PART = 0.6;
 const KNOWN = 0.25;
 /** Fewer steps than this go with their neighbors, such as a pipe between two heights that don't fit. */
 const CLOSE = 4;
+/** How far a cut moves along its line to a spot where another line joins, in meters. The water runs out there, or in. */
+const JOINT = 12;
 
 /** Which end of a way a node is: 0 for its start, 1 for its end, or null in between. */
 const endOf = (way, i) => (i === 0 ? 0 : i === way.nodes.length - 1 ? 1 : null);
@@ -53,18 +55,16 @@ function steer(steps) {
   for (let i = steps.length - 1; i >= 0; i--) { steps[i].down = k === 0; k = back[i][k]; }
 }
 
-/** Lets a few steps that run apart from the others go with what comes before them, or after them at the start. */
+/** Lets a few steps that run apart from the others go with the longer run before them, or with the first one at the start. */
 function settle(steps) {
-  const runs = [];
+  const runs = [], long = (run) => run.length >= CLOSE || run.some((s) => s.sure !== undefined);
   for (const s of steps) if (runs.at(-1)?.[0].down === s.down) runs.at(-1).push(s); else runs.push([s]);
-  runs.forEach((run, i) => {
-    const near = runs[i - 1] ?? runs[i + 1];
-    if (near && run.length < CLOSE && run.every((s) => s.sure === undefined)) for (const s of run) s.down = near[0].down;
-  });
+  let { down } = (runs.find(long) ?? runs.reduce((a, b) => (b.length > a.length ? b : a)))[0];
+  for (const run of runs) if (long(run)) ({ down } = run[0]); else for (const s of run) s.down = down;
 }
 
-/** A way as one or more pieces that each run downhill. `parts` lists { to, wrong }: how far along the way a piece reaches, from 0 to 1, and whether the map has it the wrong way around. */
-function pieces(way, parts) {
+/** A way as one or more pieces that each run downhill. `parts` lists { to, wrong }: how far along the way a piece reaches, from 0 to 1, and whether the map has it the wrong way around. `joined` says whether other ways meet at a node. */
+function pieces(way, parts, joined) {
   const { geometry: g } = way, flat = metersFrom([g[0].lat, g[0].lon]), points = [];
   let long = 0;
   g.map(({ lat, lon }) => flat([lat, lon])).forEach(([x, y], i, all) => { if (i) long += Math.hypot(x - all[i - 1][0], y - all[i - 1][1]); points.push({ n: way.nodes[i], p: g[i], at: long }); });
@@ -73,7 +73,8 @@ function pieces(way, parts) {
     let end = points.at(-1);
     if (k < parts.length - 1) {
       const at = to * long, i = Math.max(1, points.findIndex((q) => q.at >= at)), a = points[i - 1], b = points[i], t = (at - a.at) / (b.at - a.at || 1);
-      end = { n: `${way.id}/${k}`, p: { lat: a.p.lat + (b.p.lat - a.p.lat) * t, lon: a.p.lon + (b.p.lon - a.p.lon) * t }, at };
+      const [joint] = points.slice(1, -1).filter((q) => q.at > from.at && Math.abs(q.at - at) < JOINT && joined(q.n)).sort((p, q) => Math.abs(p.at - at) - Math.abs(q.at - at));
+      end = joint ?? { n: `${way.id}/${k}`, p: { lat: a.p.lat + (b.p.lat - a.p.lat) * t, lon: a.p.lon + (b.p.lon - a.p.lon) * t }, at };
     }
     const all = [from, ...points.filter(({ at }) => at > from.at && at < end.at), end];
     if (wrong) all.reverse();
@@ -110,7 +111,7 @@ export function turnDownhill(ways, beds, currents = []) {
       parts.set(way, own.flatMap(({ to, down }, i) => (own[i + 1]?.down === down ? [] : [{ to, wrong: down !== along }])));
     }
   }
-  const found = ways.flatMap((w) => pieces(w, parts.get(w)));
+  const met = meetings(ways), found = ways.flatMap((w) => pieces(w, parts.get(w), (n) => met.get(n).length > 1));
   const stuck = [...meetings(found).values()].filter((all) => all.every(({ end }) => end !== null && end === all[0].end) && all.length > (all[0].end ? 1 : 2));
   return {
     ways: found, turned: ways.filter((w) => parts.get(w).every((p) => p.wrong)).length, parted: ways.filter((w) => parts.get(w).length > 1).length,

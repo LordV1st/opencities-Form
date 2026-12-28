@@ -57,8 +57,8 @@ const lefts = (line, loop = false) => line.map((_, i) => {
   return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l];
 });
 
-/** The heights on both sides of each point of a line, from the right to the left, up to `wide` times `FINE` meters away. */
-const across = (ground, line, wide) => { const n = lefts(line); return line.map(([x, y], i) => Array.from({ length: 2 * wide + 1 }, (_, k) => { const s = (k - wide) * FINE; return ground.at(x + n[i][0] * s, y + n[i][1] * s) ?? 0; })); };
+/** The heights on both sides of each point of a line, from the right to the left, up to `wide` times `FINE` meters away. Past the edge of the scan they are null, which counts as 0. */
+const across = (ground, line, wide) => { const n = lefts(line); return line.map(([x, y], i) => Array.from({ length: 2 * wide + 1 }, (_, k) => { const s = (k - wide) * FINE; return ground.at(x + n[i][0] * s, y + n[i][1] * s) ?? null; })); };
 
 /** The closest list that never rises, for water that flows downhill. */
 export function falling(l) {
@@ -427,7 +427,11 @@ export async function bedsOf(ways, center, ground) {
   for (const w of ways) {
     const line = under(w.tags) ? [] : paced(flat(w.geometry), STEP);
     if (line.length < 4) continue;
-    const dug = (await traced(ground, line)).cuts.map((h) => banksOf(h)).flatMap(({ low, deep }, i) => (deep >= SHALLOW ? [[i / (line.length - 1), low]] : []));
+    const dug = (await traced(ground, line)).cuts.flatMap((h, i) => {
+      if (h.includes(null)) return [];
+      const { low, deep } = banksOf(h);
+      return deep >= SHALLOW ? [[i / (line.length - 1), low]] : [];
+    });
     // Fewer are never drawn, and a single wrong one would count too much.
     if (dug.length > 3) { const high = calm(dug.map(([, h]) => h)); beds.set(w.id, dug.map(([at], i) => [at, high[i]])); }
   }

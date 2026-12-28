@@ -34,6 +34,14 @@ test("a line over a hill is cut at its top, and one through a dip runs in from b
   assert.equal(found.ways[2].nodes.at(-1), found.ways[3].nodes.at(-1));
 });
 
+test("a cut lies where another line joins, so the water finds its way out", () => {
+  const through = way(1, [0, 1, 2, 3, 4]), out = { ...way(2, [2, 9]), geometry: [{ lat: 0, lon: 2 / 1113.2 }, { lat: -0.002, lon: 2 / 1113.2 }] };
+  // The lowest spot seems to lie 5 m past the outlet.
+  const found = turnDownhill([through, out], new Map([...beds([through], (x) => 50 + Math.abs(x - 2.05)), [2, [[0, 50], [0.5, 49], [1, 48]]]]));
+  assert.deepEqual(found.ways.map((w) => w.nodes), [[0, 1, 2], [4, 3, 2], [2, 9]]);
+  assert.deepEqual(found.stuck, []);
+});
+
 test("one stream runs one way through all its lines and pipes, however each was drawn", () => {
   const lines = [way(1, [0, 1]), way(2, [2, 1], { tunnel: "culvert" }), way(3, [2, 3]), way(4, [4, 3])], open = lines.filter((w) => !w.tags.tunnel);
   assert.deepEqual(strandsOf(lines).map((s) => s.map(({ way: w, along }) => [w.id, along])), [[[1, true], [2, false], [3, true], [4, false]]]);
@@ -52,6 +60,8 @@ test("a stream keeps its name's way past a ditch that joins it", () => {
 test("a wrong height for a few meters turns nothing around", () => {
   const line = way(1, [0, 1, 2]);
   assert.deepEqual(runs(turnDownhill([line], new Map([[1, bed(line, (x) => (x > 0.9 && x < 1.1 ? 53 : 50 - x))]]))), [[0, 2]]);
+  const noisy = [50, 49, 50, 51, 50, 49, 48, 47, 46, 45, 44, 43, 42].map((h, i) => [i / 12, h]);
+  assert.deepEqual(runs(turnDownhill([line], new Map([[1, noisy]]))), [[0, 2]]);
 });
 
 test("place.json can say which way the water runs, and wins over the scan and the map", () => {
@@ -77,11 +87,12 @@ test("every spot where all the water runs in, and none runs out, is named", () =
 });
 
 test("the bed is read only where one is dug", async () => {
-  // A ditch 1.5 m deep that falls to the west and ends in a field after 200 m.
-  const line = way(1, [0, 4]), ground = { along: async () => {}, at: (x, y) => 50 + (x < 200 ? x / 100 - Math.max(0, 1.5 - Math.abs(y) * 0.75) : 0) };
+  // A ditch 1.5 m deep that falls to the west and ends in a field after 200 m. The scan has a hole beside its lower end.
+  const line = way(1, [0, 4]), ground = { along: async () => {}, at: (x, y) => (x < 20 && y > 3 ? null : 50 + (x < 200 ? x / 100 - Math.max(0, 1.5 - Math.abs(y) * 0.75) : 0)) };
   const own = (await bedsOf([line, way(2, [0, 4], { tunnel: "culvert" })], [0, 0], ground)).get(1);
   assert.ok(own.at(-1)[0] > 0.4 && own.at(-1)[0] < 0.6, `the ditch ends halfway, not at ${own.at(-1)[0]}`);
-  assert.ok(Math.abs(own[0][1] - 48.5) < 0.1 && own.at(-1)[1] > own[0][1] + 1.5);
+  assert.ok(own[0][0] > 0.04 && own.every(([, high]) => high > 48), "past the edge of the scan nothing is known, instead of a bed at height 0");
+  assert.ok(own.at(-1)[1] > own[0][1] + 1);
   const [stream] = sortOut([turnDownhill([line], new Map([[1, own]])).ways, [], []], [0, 0]).streams;
   assert.ok(stream.line[0][0] > stream.line.at(-1)[0], "the builder gets it from its source to its mouth");
 });
