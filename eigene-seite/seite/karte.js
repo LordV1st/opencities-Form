@@ -4,9 +4,9 @@ import { mountCity } from "opencities/engine";
 import { $, badge, beyondOf, farOf, hostOf, icon, inWords, make, mouse, number, refill } from "./bau.js";
 import { bars, buttons, details, gauge, items, picker, pour, rows, sheet, slider, states, table, wide } from "./blatt.js";
 import { LISTS } from "./listen.js";
-import { entriesOf, placesOf } from "./orte.js";
+import { entriesOf, isSight, placesOf } from "./orte.js";
 import { SIGHTS } from "./ziele.js";
-import { plain, search } from "./suche.js";
+import { search } from "./suche.js";
 import { answering, GROUPS, MENU, THEMES, fitting } from "./themen.js";
 import { weather } from "./wetterknopf.js";
 import { askCompass, canLocate, follow } from "./ortung.js";
@@ -448,7 +448,6 @@ $("photos").onclick = $("snap").onclick = snap;
 
 // Search. It knows the themes, the sights and the kinds of places too, and not only names.
 const ENTRIES = [...entriesOf(THEMES), { name: "Tageszeit", kind: "Licht", words: ["Uhrzeit", "Sonnenstand", "Sonnenaufgang", "Sonnenuntergang", "Schatten", "Abend", "Nacht"], open: weather.open }, ...($("about-weather") ? [{ name: "Wetter", kind: "Jetzt", words: ["Wetterbericht", "Temperatur", "Regen", "Schnee"], open: weather.open }] : []), { name: "Foto machen", kind: "Karte", words: ["Fotomodus", "Kamera", "Bild", "Screenshot", "Bildschirmfoto"], open: snap }, ...(address ? [{ name: "Fehler melden", kind: "Mehr", words: ["Kontakt", "E-Mail", "Hinweis"], open: report }] : [])];
-const SEEN = new Set(SIGHTS.map((s) => plain(s.name)));
 let list = null, hits = [], at = -1, /** What the search finds inside a theme, such as a route, by the theme's id. */ inside = {}, /** What the open list answers. */ answered = null;
 /** Asks the themes for what the search finds inside them. Some fetch it only now. The search doesn't wait for them, and looks again when they are here. */
 const delve = () => { for (const theme of THEMES) if (theme.entries && ready.has(theme.id) && !inside[theme.id]) { inside[theme.id] = []; Promise.resolve(theme.entries(city)).then((all) => { inside[theme.id] = all.map((e) => Object.assign(e, { theme })); if (answered !== null) again(); }, (error) => { console.warn(error); delete inside[theme.id]; }); } };
@@ -470,7 +469,7 @@ const look = async () => {
   try { all = await wanted(); } catch { return toast("Die Suche konnte nicht geladen werden. Bitte noch einmal versuchen."); }
   if (turn !== asked || text !== $("q").value) return;
   // A sight stands for the entry of the same name.
-  hits = search([...ENTRIES, ...THEMES.flatMap((theme) => inside[theme.id] ?? []), ...all.filter((p) => !SEEN.has((p.plain ??= plain(p.name))))], text, 8, (p) => (p.lat === undefined ? 0 : farFrom([p.lat, p.lon])));
+  hits = search([...ENTRIES, ...THEMES.flatMap((theme) => inside[theme.id] ?? []), ...all.filter((p) => !isSight(p))], text, 8, (p) => (p.lat === undefined ? 0 : farFrom([p.lat, p.lon])));
   const rows = hits.map((h, i) => { const li = make("li", "", { id: `hit-${i}`, onclick: () => choose(h) }); li.setAttribute("role", "option"); if (h.theme) li.append(badge(h.theme)); li.append(make("b", h.name), make("span", h.label ?? h.kind)); return li; });
   const none = rows.length ? "" : "Nichts gefunden. Vielleicht hilft ein anderes Wort oder nur ein Teil des Namens.";
   if (none) { const li = make("li", none, { className: "none" }); li.setAttribute("role", "option"); li.setAttribute("aria-disabled", true); rows.push(li); }
