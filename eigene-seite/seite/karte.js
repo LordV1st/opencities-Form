@@ -120,7 +120,7 @@ const panelOf = (theme) => ({ id: theme.id, tab: "themen", title: theme.name, th
 const tapped = async (theme, found, ...more) => {
   const thing = theme.find && found !== null ? await theme.find(found, ...more) : found;
   if (!thing) { quiet(); return theme.closed?.(city); }
-  inform(() => { const { note, ...card } = theme.card(thing, city, { visit: (id) => visitIn(theme, id) }); return { ...card, what: note, theme, more: active === theme && theme.next ? [{ name: theme.more, press: () => nextOf(theme) }] : [] }; });
+  inform(() => { const { note, ...card } = theme.card(thing, city, { visit: (id) => visitIn(theme, id) }); return { ...card, what: note, theme, more: [...(theme.close ? [{ name: theme.close, press: () => goTo(theme.visit(city, thing.id)) }] : []), ...(active === theme && theme.next ? [{ name: theme.more, press: () => nextOf(theme) }] : [])] }; });
 };
 /** What the map tells about taps. Several themes may hear the same, and then the one that is on answers. */
 const hears = Object.fromEntries(THEMES.filter((t) => t.taps).map((t) => [t.taps, (...told) => tapped(active?.taps === t.taps ? active : t, ...told)]));
@@ -199,8 +199,10 @@ const raised = (pose) => {
   const back = down * Math.sin(rise) + Math.min(distance * 0.6, (low - lift + down * Math.cos(rise)) / Math.tan(rise));
   return { ...pose, at: [lat - (Math.cos(way) * back) / 111320, lon - (Math.sin(way) * back) / WIDE], lift: low };
 };
-const glide = (pose, done) => {
+const glide = (asked, done) => {
   letGo();
+  // Whoever shares a view had the camera there by hand. A view of the page itself stays higher over the houses.
+  const pose = asked.free ? asked : city.settled(asked);
   const { at: [lat, lon], facing, distance, rise, lift } = pose, turn = ++flight, { cam, lift: high } = city.gaze();
   bound = { turn, pose };
   const from = { lat: cam.at[0], lon: cam.at[1], facing: (-cam.angle * 180) / Math.PI, d: Math.log(cam.distance), rise: cam.rise };
@@ -281,7 +283,7 @@ const stopHere = (why) => { if (!mine) return; mine.stop?.(); clearTimeout(mine.
 /** Close enough to see the houses around, or as far away as the reading may be off, in meters. */
 const around = (accuracy) => Math.min(2500, Math.max(260, accuracy * 4));
 const goHere = () => {
-  const self = mine, { cam } = city.gaze(), again = self.shown, facing = self.facing ?? self.course ?? (-cam.angle * 180) / Math.PI, distance = again ? Math.min(900, cam.distance) : around(self.accuracy);
+  const self = mine, { cam } = city.gaze(), again = self.shown, facing = self.facing ?? self.course ?? (-cam.angle * 180) / Math.PI, distance = again ? Math.min(900, Math.max(60, cam.distance)) : around(self.accuracy);
   clear(); mark(-1);
   const arrive = () => {
     if (mine !== self) return;
@@ -416,6 +418,8 @@ $("q").addEventListener("keydown", (e) => {
 $("find").onsubmit = async (e) => { e.preventDefault(); if (answered !== $("q").value) await look(); if (hits.length) choose(hits[Math.max(0, at)]); };
 document.addEventListener("pointerdown", (e) => { if (!$("find").contains(e.target)) shut(); });
 
+/** How close people come to a bench, a sign or a charging station, in meters. */
+const NEAR = 2;
 // Links to a place or to a view, such as #burg-stromberg #blick=51.82550,8.14350,62,270,0.20,40
 // and #thema=wind. A view and a theme go together with "&".
 const linked = () => {
@@ -428,7 +432,7 @@ const linked = () => {
   if (v?.length !== 6 || !v.every(Number.isFinite)) return theme ? { i: -1, theme } : null;
   const [lat, lon, facing, distance, rise, lift] = v;
   if (beyond([lat, lon]) > 500) return theme ? { i: -1, theme } : null;
-  return { i: -1, theme, pose: { at: [lat, lon], facing, distance: Math.min(30_000, Math.max(40, distance)), rise: Math.min(1.45, Math.max(0.07, rise)), lift: Math.min(80, Math.max(0, lift)) } };
+  return { i: -1, theme, pose: { at: [lat, lon], facing, distance: Math.min(30_000, Math.max(NEAR, distance)), rise: Math.min(1.45, Math.max(0.07, rise)), lift: Math.min(300, Math.max(-80, lift)), free: true } };
 };
 /** A theme from a link may still be loading. It opens once it is there. */
 let awaited = null;
@@ -436,8 +440,9 @@ const openTheme = (theme) => { if (ready.has(theme.id)) showTheme(theme, true); 
 addEventListener("hashchange", () => { const to = linked(); if (!city || !to) return; if (me) leave(); if (to.i >= 0) visit(to.i); else { clear(); mark(-1); if (to.pose) glide(to.pose); if (to.theme) openTheme(to.theme); } });
 const share = async () => {
   if (!city) return;
-  const { goal, lift } = city.gaze(), still = bound?.turn === flight;
-  const hash = sight >= 0 && still && !active ? SIGHTS[sight].slug : `blick=${goal.at[0].toFixed(5)},${goal.at[1].toFixed(5)},${Math.round((((-goal.angle * 180) / Math.PI) % 360 + 360) % 360)},${Math.round(goal.distance)},${goal.rise.toFixed(2)},${Math.round(lift)}${active ? `&thema=${active.id}` : ""}`;
+  // Up close every hand's width counts.
+  const { goal, lift } = city.gaze(), still = bound?.turn === flight, fine = goal.distance < 100 ? 1 : 0;
+  const hash = sight >= 0 && still && !active ? SIGHTS[sight].slug : `blick=${goal.at.map((n) => n.toFixed(5 + fine)).join()},${Math.round((((-goal.angle * 180) / Math.PI) % 360 + 360) % 360)},${goal.distance.toFixed(fine)},${goal.rise.toFixed(2 + fine)},${lift.toFixed(fine)}${active ? `&thema=${active.id}` : ""}`;
   const url = `${location.origin}${location.pathname}#${hash}`;
   if (!mouse && navigator.share) { try { await navigator.share({ title: "Oelde erkunden", url }); return; } catch (error) { if (error.name === "AbortError") return; } }
   try { await navigator.clipboard.writeText(url); toast("Link zu dieser Ansicht kopiert"); } catch { prompt("Link zu dieser Ansicht:", url); }
@@ -583,7 +588,7 @@ else {
   loading();
   const first = linked();
   mountCity("#city", {
-    place: PLACE, base: "places", label: "3D-Karte von Oelde. Pfeiltasten verschieben, mit Umschalt drehen und neigen, Plus und Minus zoomen. Die Eingabetaste öffnet, was in der Mitte liegt.",
+    place: PLACE, base: "places", closest: NEAR, label: "3D-Karte von Oelde. Pfeiltasten verschieben, mit Umschalt drehen und neigen, Plus und Minus zoomen. Die Eingabetaste öffnet, was in der Mitte liegt.",
     ownCredit: true, busNote: "Beispielfahrplan, keine Echtzeit", busClose: "Schließen", camera: first?.pose, onPick: picked, onStreet, ...hears, onError: failed,
     onBuses: () => arrived("buses"), onLayer: arrived,
     onReady: (view) => {
@@ -595,7 +600,7 @@ else {
       if ($("weather")) weather.mount(city);
       $("poster").classList.add("gone");
       for (const b of [$("go"), $("q")]) b.disabled = false;
-      if (first?.i >= 0) { bound = { turn: flight, pose: first.pose }; introduce(first.i); }
+      if (first?.i >= 0) { const pose = city.settled(first.pose); bound = { turn: flight, pose }; city.setCamera(pose); introduce(first.i); }
       else { if (!first) mark(0); if (first?.theme) openTheme(first.theme); hint(mouse ? "Ziehen verschiebt die Karte, das Mausrad zoomt" : "Mit einem Finger verschieben, mit zwei Fingern drehen und zoomen"); }
       import("oelde:namen").then(({ default: all }) => { names = all; }, () => {});
     },
