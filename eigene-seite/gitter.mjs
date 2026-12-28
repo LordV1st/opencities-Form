@@ -4,18 +4,15 @@ import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { europe } from "../packages/opencities/src/builder/copernicus.mjs";
-import { away, metersFrom } from "../packages/opencities/src/builder/geo.mjs";
+import { drawnIn } from "../packages/opencities/src/builder/drawn.mjs";
+import { inside, metersFrom } from "../packages/opencities/src/builder/geo.mjs";
 import { cornersOf } from "./seite/gitter.js";
 
-const here = dirname(fileURLToPath(import.meta.url)), place = (name) => JSON.parse(readFileSync(join(here, "../places/de/oelde", name), "utf8")), { rings } = place("border.json"), { center } = place("place.json"), meters = metersFrom(center);
-// The map draws everything this near its middle, and farther out only what lies in the city or this close to its border. The page leaves out what its map doesn't reach yet.
-const FULL = 6000, REACH = 9000, BESIDE = 500;
+const here = dirname(fileURLToPath(import.meta.url)), oelde = join(here, "../places/de/oelde"), json = (name) => JSON.parse(readFileSync(join(oelde, name), "utf8")), place = json("place.json"), { center, reach } = place, drawn = drawnIn(oelde, place);
 
 // The squares lie on the map of Europe for statistics, ETRS89-LAEA (EPSG:3035), which is turned by about 1.5 degrees here.
 const toEurope = ([lat, lon]) => europe(lat, lon);
-const flat = rings.map((ring) => ring.map(toEurope));
-/** How many meters a spot on that map lies outside the city, or 0 in it. */
-const outside = (spot) => Math.min(...flat.map((ring) => away(spot, ring)));
+const border = json("border.json").rings.map((ring) => ring.map(toEurope));
 /** Latitude and longitude of a spot on that map, by closing in on it. */
 const fromEurope = ([x, y]) => {
   let at = [...center];
@@ -35,7 +32,7 @@ const grid = { at: of((k) => o[k]), east: of((k) => (e[k] - w[k]) / (2 * N)), no
 /** Where a corner of the grid lies, as the page works it out. */
 export const corner = cornersOf(grid);
 
-/** Reads the squares of a census table that the map can show, from north to south: the lines `i` and `j` to the west and south of each, its `counts`, and whether its middle is `inCity`. `columns` are the names that must stand over the counts. */
+/** Reads the squares of a census table that the map draws, from north to south: the lines `i` and `j` to the west and south of each, its `counts`, and whether its middle is `inCity`. `columns` are the names that must stand over the counts. */
 export async function census(folder, name, columns) {
   const lines = createInterface({ input: createReadStream(join(folder, name), "utf8") }), squares = [];
   let head = null;
@@ -43,19 +40,18 @@ export async function census(folder, name, columns) {
     const parts = line.replace(/^\uFEFF/, "").trim().split(";");
     if (!head) { head = parts; if (columns.some((c, i) => head[i + 3] !== c)) throw new Error(`The columns changed: ${head.join(", ")}`); continue; }
     const x = Number(parts[1]), y = Number(parts[2]);
-    if (Math.abs(x - midX) > REACH * 1.1 || Math.abs(y - midY) > REACH * 1.1) continue;
-    const far = Math.max(...meters(fromEurope([x, y])).map(Math.abs)), out = outside([x, y]);
-    if (far > REACH || (far > FULL && out > BESIDE)) continue;
+    if (Math.abs(x - midX) > reach * 1.1 || Math.abs(y - midY) > reach * 1.1) continue;
+    if (!drawn.at(fromEurope([x, y]))) continue;
     const counts = parts.slice(3, 3 + columns.length).map((c) => (c === "–" ? 0 : Number(c)));
     if (!counts.every(Number.isInteger)) throw new Error(`Not a number: ${line}`);
-    squares.push({ i: (x - 50 - origin[0]) / 100, j: (y - 50 - origin[1]) / 100, inCity: !out, counts });
+    squares.push({ i: (x - 50 - origin[0]) / 100, j: (y - 50 - origin[1]) / 100, inCity: border.some((ring) => inside([x, y], ring)), counts });
   }
   return squares.sort((a, b) => b.j - a.j || a.i - b.i);
 }
 
 /** Writes a file of squares for the page, one square on each line, and says how far off the worst corner is. */
 export function save(name, about, cells) {
-  const worst = Math.max(...cells.map(([i, j]) => { const [a, b] = [spot(i, j), corner(i, j)].map(meters); return Math.hypot(a[0] - b[0], a[1] - b[1]); }));
+  const worst = Math.max(...cells.map(([i, j]) => { const [a, b] = [spot(i, j), corner(i, j)].map(metersFrom(center)); return Math.hypot(a[0] - b[0], a[1] - b[1]); }));
   if (worst > 0.5) throw new Error(`The grid is ${worst.toFixed(1)} m off.`);
   writeFileSync(join(here, name), JSON.stringify({ ...about, grid, cells: "CELLS" }, null, 1).replace('"CELLS"', `[\n${cells.map((c) => JSON.stringify(c)).join(",\n")}\n]`) + "\n");
   return worst;

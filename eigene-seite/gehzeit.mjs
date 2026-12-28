@@ -31,7 +31,7 @@ async function open({ name }) {
     if (!tiles.has(key)) tiles.set(key, getBytes(`${map}/tile/${lod.level}/${key}`, options).then(pixels));
     const at = ((down % SIDE) * SIDE + across % SIDE) * 4, [r, g, b, a] = (await tiles.get(key)).data.subarray(at, at + 4);
     // Where two colors meet, a pixel mixes them and says nothing.
-    return (a && colors.find((c) => Math.hypot(c[0] - r, c[1] - g, c[2] - b) < 4)?.[3]) ?? -1;
+    return (a ? colors.find((c) => Math.hypot(c[0] - r, c[1] - g, c[2] - b) < 4)?.[3] : null) ?? -1;
   };
   return { spanAt, by, edition: new Date(modified).toISOString().slice(0, 10) };
 }
