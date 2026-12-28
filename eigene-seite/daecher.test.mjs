@@ -6,6 +6,7 @@ import { toGrid } from "../packages/opencities/src/builder/nrw.mjs";
 import { roofsOf } from "../packages/opencities/src/engine/roof-planes.ts";
 import { layRoofs, plantsOn, readRoofs } from "./daecher.mjs";
 import { cut, partsOf } from "./dachseiten.mjs";
+import { lightnessOf } from "./hell.mjs";
 import { facingOf, MODULE, openRoofs, ringOf, roughly, YIELDS, yieldOf } from "./seite/dach.js";
 import { dach } from "./seite/themen/dach.js";
 
@@ -190,7 +191,7 @@ test("the file has every roof once and no hint at who lives there", () => {
 });
 
 test("the colors only get darker, from the most power to the least", () => {
-  const light = YIELDS.map(({ color }) => [1, 3, 5].map((k) => { const c = parseInt(color.slice(k, k + 2), 16) / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; })).map(([r, g, b]) => Math.cbrt(0.2126 * r + 0.7152 * g + 0.0722 * b));
+  const light = YIELDS.map(({ color }) => lightnessOf(color));
   light.slice(1).forEach((l, i) => assert.ok(light[i] - l > 0.05, `${YIELDS[i].label} and ${YIELDS[i + 1].label}`));
   assert.deepEqual([850, 849, 750, 650, 550, 10].map((year) => yieldOf({ year, kw: 1 })), [0, 1, 1, 2, 3, 4]);
 });

@@ -53,9 +53,9 @@ const browser = await chromium.launch({ ...(process.env.CHANNEL && { channel: pr
 const context = await browser.newContext({ ...SCREENS[process.env.GERAET ?? what], deviceScaleFactor: Number(process.env.SCHARF ?? (what === "zoom" ? 2 : 1)), locale: "de-DE", timezoneId: "Europe/Berlin",
   // Without movement, a new sky is there at once instead of after minutes, the camera is where it is going, and the keyboard gets its answers in time.
   ...(["wetter", "tageszeit", "tastatur", "naeher", "nah"].includes(what) && { reducedMotion: "reduce" }) }), page = await context.newPage();
-let loaded = 0, /** Whether anything asked for the file with the solar power of the roofs. */ roofs = false;
+let loaded = 0, /** Whether anything asked for the file with the solar power of the roofs. */ roofs = false, /** The same for the walks to the shops. */ walks = false;
 page.on("request", (r) => { if (!/^(blob|data):/.test(r.url()) && !r.url().startsWith(home)) wrong.push(`asks another site: ${r.url()}`); });
-page.on("request", (r) => { roofs ||= /\/daecher[^/]*\.json$/.test(r.url()); });
+page.on("request", (r) => { roofs ||= /\/daecher[^/]*\.json$/.test(r.url()); walks ||= /\/gehzeit-[^/]*\.js$/.test(r.url()); });
 page.on("response", (r) => { loaded += Number(r.headers()["content-length"] ?? 0); if (r.status() >= 400 && !r.url().endsWith("/gibt-es-nicht")) wrong.push(`${r.status()}: ${r.url()}`); });
 page.on("console", (m) => { if (m.type() === "error" && !/gibt-es-nicht|404/.test(m.text() + m.location().url)) wrong.push(`error: ${m.text()}`); });
 page.on("pageerror", (e) => wrong.push(`error: ${e.message}`));
@@ -361,6 +361,7 @@ if (what === "tastatur") {
   // Enter opens what stands in the ring in the middle of the map.
   await page.evaluate(() => window.oelde.setCamera({ at: [51.82193, 8.14285], facing: 0, distance: 200, rise: 1.4, lift: 0 }));
   await wait(2500);
+  expect(await page.evaluate(() => getComputedStyle(document.querySelector("#city"), "::after").content !== "none"), "The ring in the middle of the map is missing");
   await shot("ring");
   await key("Enter");
   await wait(1000);
@@ -825,7 +826,16 @@ expect(await page.textContent("#title") === "Innenstadt", "The search doesn't kn
 await page.fill("#q", "Lange Str");
 await page.waitForSelector("#hits li");
 await shot("suche");
+// Whoever typed with a phone's own keyboard gets no rings for the keys around the map, and whoever steers it with the keys does.
+const rings = async (should, when) => { await wait(300); expect(await page.evaluate(() => ["::before", "::after"].every((part) => getComputedStyle(document.querySelector("#city"), part).content !== "none")) === should, `${when}, the map ${should ? "doesn't show" : "still shows"} its rings for the keys`); };
+await page.locator("#q")[what === "computer" ? "click" : "tap"]();
+await page.waitForSelector("#hits li");
 await page.press("#q", "Enter");
+await rings(false, "After a search");
+await page.keyboard.press("ArrowLeft");
+await rings(true, "After an arrow key");
+await tap(what === "computer" ? [900, 300] : [200, 300]);
+await rings(false, "After a tap on the map");
 await wait(9000);
 await shot("strasse");
 // The hospital closed. People hear that from the search and from a tap on the building, and shops that closed are gone.
@@ -976,6 +986,22 @@ if (what !== "quer") {
   expect(/1970er Jahren/.test(await page.textContent("#page")), "The theme doesn't name the time someone chose");
   await press("#chips .on button + button");
   await areas(() => window.oelde.areaStatus().on === 0 && window.oelde.fields().season !== null, "The squares stay after their theme is off, or the crops don't come back");
+  // The walks: the file only comes with the theme, each goal has its own colors and its own share of people, and a tap opens all four walks.
+  expect(!walks, "The walks load before someone wants to see them");
+  await page.evaluate(() => window.oelde.setCamera({ at: [51.8225, 8.1535], facing: 0, distance: 420, rise: 1.2, lift: 0 }));
+  await theme("Wege zu Fuß");
+  await areas(() => window.oelde.areaStatus()?.on === 1 && /erreichen einen Supermarkt/.test(document.querySelector("#page").textContent), "The squares with the walks don't appear, or nobody hears how many people have a short one");
+  expect(await page.evaluate(() => [...document.querySelectorAll("#page .pair button")].every((b) => b.offsetHeight >= 44 && b.scrollWidth <= b.offsetWidth)), "The goals of the walks don't fit on their buttons");
+  await wait(5000);
+  await shot("wege");
+  await page.evaluate(() => [...document.querySelectorAll("#page .pair button")].find((b) => b.textContent === "Haltestelle").click());
+  await areas(() => /erreichen eine Haltestelle/.test(document.querySelector("#page").textContent) && /jeden Tag/.test(document.querySelector("#page").textContent), "The theme doesn't name the goal someone chose, or which stops count");
+  await page.evaluate(() => window.oelde.tap(0, 0));
+  await areas(() => document.querySelectorAll("#sheet.card .rows dd").length === 4 && [...document.querySelectorAll("#sheet.card .rows dd")].every((d) => /Minuten$/.test(d.textContent)), "A tap on a square doesn't say how long the four walks take");
+  await wait(2000);
+  await shot("wege-feld");
+  await press("#chips .on button + button");
+  await areas(() => window.oelde.areaStatus().on === 0, "The squares with the walks stay after their theme is off");
   // The land-use plans: where they lie over each other the newest opens and names the others, the list leads to one that the town works on, and the other kind has a button.
   await page.evaluate(() => window.oelde.setCamera({ at: [51.8372, 8.161], facing: 0, distance: 420, rise: 1.05, lift: 5 }));
   await theme("Bauleitpläne");
@@ -1002,6 +1028,31 @@ if (what !== "quer") {
   await shot("plan-liste");
   await press("#chips .on button + button");
   await areas(() => window.oelde.areaStatus().on === 0, "The land-use plans stay after their theme is off");
+  // The monuments: their light rises, a tap opens the church on the market, the old border wall has a button for its 14 pieces, one of them in two parts, and the search knows the last street pump.
+  await page.evaluate(() => window.oelde.setCamera({ at: [51.82568, 8.14418], facing: 0, distance: 420, rise: 1.05, lift: 5 }));
+  await theme("Denkmäler");
+  await areas(() => { const s = window.oelde.areaStatus(); return s?.on === 1 && s.dots > 100 && s.glow.risen === 1; }, "The monuments don't appear");
+  expect(await page.evaluate(() => [...document.querySelectorAll("#page button")].every((b) => b.offsetHeight >= 44 && b.scrollWidth <= b.offsetWidth)), "The buttons of the monuments don't fit");
+  await page.evaluate(() => window.oelde.setCamera({ at: [51.82568, 8.14418], facing: 0, distance: 220, rise: 1.05, lift: 5 }));
+  await wait(3000);
+  await shot("denkmaeler");
+  await page.evaluate(() => { for (let y = 0; y > -0.4 && !document.querySelector("#sheet.card:not([hidden])"); y -= 0.02) window.oelde.tap(0, y); });
+  await areas(() => document.querySelector("#sheet.card #title")?.textContent === "St. Johannes", "A tap on the church doesn't open its card");
+  expect(/Baudenkmal Nr. 8/.test(await page.textContent("#page")) && /Denkmalliste/.test(await page.textContent("#page")), "The card of a monument has the wrong words");
+  await shot("denkmal");
+  await press("#back");
+  await page.evaluate(() => [...document.querySelectorAll("#page button")].find((b) => b.textContent === "Landwehr").click());
+  await areas(() => window.oelde.areaStatus().areas === 15 && window.oelde.areaStatus().glow.risen === 1, "The old border wall doesn't stand alone");
+  await page.evaluate(() => [...document.querySelectorAll("#page button")].find((b) => b.textContent.startsWith("Landwehr im Sundern")).click());
+  await areas(() => /verboten/.test(document.querySelector("#sheet.card #page")?.textContent), "The card of the old border wall doesn't say that nobody may dig there");
+  await wait(5000);
+  await shot("landwehr");
+  await page.fill("#q", "Straßenpumpe Esting");
+  await page.waitForSelector("#hits li:first-child b");
+  await page.press("#q", "Enter");
+  await areas(() => document.querySelector("#sheet.card #title")?.textContent === "Straßenpumpe am Estinghauserhof" && window.oelde.areaStatus().areas > 150, "The search doesn't open a monument");
+  await press("#chips .on button + button");
+  await areas(() => window.oelde.areaStatus().on === 0, "The monuments stay after their theme is off");
   // The solar power of the roofs: its file only comes with the theme, a tap opens the card of the house, and one color shows alone.
   expect(!roofs, "The roofs load before someone wants to see them");
   await page.evaluate(() => { window.oelde.select(null); window.oelde.setCamera({ at: [51.8262, 8.1436], facing: 20, distance: 150, rise: 0.8, lift: 0 }); });
