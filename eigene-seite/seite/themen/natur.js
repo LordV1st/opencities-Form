@@ -44,7 +44,7 @@ export const natur = {
   find: (f) => wanted().then(() => f, () => null),
   card(f) {
     const known = code.fieldOf(file, f.kind), size = ["Größe", `${number(f.area, 1)} Hektar`];
-    if (!known) return { name: f.crop, rows: [size], foot: "Für diese Pflanze gibt es keine Beobachtungen. Die Karte zeigt sie so, wie es zur Jahreszeit üblich ist." };
+    if (!known) return { name: f.crop, rows: [size], foot: "Für diese Pflanze enthält der Kalender keine Termine. Die Karte zeigt sie so, wie es zur Jahreszeit üblich ist." };
     const said = (at, year) => `${year} ${at === null ? "nicht bekannt" : `am ${code.wordsOf(at)}`}`;
     return {
       name: f.crop, rows: [size, ...known.moments.map(([label, days]) => [label, days.map((at, i) => said(at, file.years[i])).join(", ")])],

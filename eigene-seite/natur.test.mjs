@@ -146,9 +146,9 @@ test("someone who leaves before the file is there gets no calendar", async () =>
   assert.deepEqual(asked, [null]);
 });
 
-test("a field's card names both years, and says so when nobody watched its crop", () => {
+test("a field's card names both years, and says so when the calendar has none for its crop", () => {
   const rape = natur.card({ crop: "Winterraps", kind: "rape", area: 3.2 });
   assert.deepEqual(rape.rows.slice(0, 3), [["Größe", "3,2 Hektar"], ["Blüte", told("rape.bloom")], ["Reife", told("rape.ripe")]]);
   assert.match(rape.foot, /^Die Termine gelten für Winterraps im Umkreis von 60 Kilometern, nicht für dieses Feld/);
-  assert.match(natur.card({ crop: "Spargel", kind: "asparagus", area: 1 }).foot, /keine Beobachtungen/);
+  assert.match(natur.card({ crop: "Spargel", kind: "asparagus", area: 1 }).foot, /enthält der Kalender keine Termine/);
 });
