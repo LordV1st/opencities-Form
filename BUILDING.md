@@ -512,6 +512,15 @@ What we learned:
 - **`drift` draws air that moves,** as wisps of noise along its way. How fast they go means nothing, so say that to people. Check which way a direction is meant: in some data it is where the wind comes from, and in other where it goes to. Cold air at night runs downhill, and the heights of the map show whether it does.
 - **Never put two different things into one scale.** How hot it feels in the sun and how warm the air is are both in degrees, and their difference means nothing.
 
+## Numbers as pillars
+
+`city.pillars({ list })` puts up one upright block for each number, and people can walk along them. `eigene-seite/seite/themen/klima.js` is the example: 145 years on a market square, each as tall and as red as it was warm.
+
+- **Say what the ground stands for.** Pillars that count from zero would all look the same, so those of the climate start at 6 degrees. Whoever leaves out a part like that must write it beside them. A fine line at every full meter lets people count.
+- **Put the tall ones behind the short ones,** as seen from the side the map opens with. In a ring, the order of the years does that by itself.
+- **Leave gaps.** Avatars walk through the pillars, but a row without gaps looks like a fence. The gap before each decade also helps to find a year.
+- **The camera needs room too.** On a phone the card covers more than half of the map, so the view has to look down more steeply and stay inside the ring. From farther away it stood in the crown of a tree.
+
 ## Water after heavy rain
 
 `npm run flood -- places/de/oelde` reads two maps of the Bundesamt für Kartographie und Geodäsie (BKG): how deep water stands after a rain that falls once in a hundred years, and after 90 mm in one hour. `city.flood({ level: 1 })` lets the water rise. It works for North Rhine-Westphalia so far. Other states have the same layers under their own two letters.
