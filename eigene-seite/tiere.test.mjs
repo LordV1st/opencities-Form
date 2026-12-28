@@ -36,19 +36,19 @@ test("the hedgehog has as many spines as its text says, and they stand on its sk
 
 for (const { id, name, model, note, scan, spots, sources } of all) {
   test(`${name}: every number stands on the model`, () => {
-    const corners = cornersOf(open(read(`./rundum/${model}.glb`))), size = Math.max(...corners.map((c) => c[1]));
-    for (const { name: part, at } of spots) {
+    const corners = cornersOf(open(read(`./rundum/${model}.glb`))), size = Math.max(...[0, 1, 2].map((k) => Math.max(...corners.map((c) => c[k])) - Math.min(...corners.map((c) => c[k]))));
+    for (const { name: part, at, wide } of spots) {
       const far = Math.min(...corners.map((c) => Math.hypot(...c.map((v, k) => v - at[k]))));
       assert.ok(far < size * 0.03, `${id}, ${part}: ${Math.round(far * 1000)} mm from the model`);
+      assert.ok(wide > size * 0.1 && wide < size * 1.3, `${id}, ${part}: ${wide} m around it, and the model is ${size.toFixed(3)} m long`);
     }
   });
   test(`${name}: every part is explained in a few words, and says who says so`, () => {
     assert.match(note, /geschätzt|gemessen/, "the note has to say what is estimated or measured");
-    for (const { name: part, text, from: [side, up], wide, by } of spots) {
+    for (const { name: part, text, from: [side, up], by } of spots) {
       assert.ok(text.length > 60 && text.length < 330, `${part}: ${text.length} letters`);
       assert.doesNotMatch(text, /\b(du|dein|Ihnen)\b|[a-zäöüß,] Sie\b/, `${part} speaks to people. Say what is, without "Sie" or "du"`);
       assert.ok(Math.abs(side) <= 180 && up >= -5 && up <= 68, `${part}: nobody can look from there`);
-      assert.ok(wide > 0.03 && wide < 2, `${part}: ${wide} m around it`);
       assert.ok(by.length && by.every((key) => sources[key]), `${part}: a source is missing in "sources"`);
     }
     if (scan) assert.match(scan.license, /^CC(0| BY 4\.0)$/);

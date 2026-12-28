@@ -42,7 +42,9 @@ def body(cell=0.0019):
     c.add(loft(BODY, TRUNK, 2.1))
     c.add(chain(NECK, 8), 0.030)
     for s, by in LEGS:
-        c.add(chain(leg(s, by)[:4]), 0.022)
+        # The feathers end above the bare part of the leg, a little wider than it.
+        rows = np.array(leg(s, by))
+        c.add(chain([*rows[:3].tolist(), (rows[2] + (rows[3] - rows[2]) * 0.55 + (0, 0, 0, 0.0008)).tolist(), (rows[2] + (rows[3] - rows[2]) * 0.68 - (0, 0, 0, 0.0040)).tolist()]), 0.022)
         # The bend of the folded wing, and the wing itself along the side.
         c.add(egg(BODY.at(0.315, 0.056 * s, 0.006), (0.050, 0.020, 0.040), BODY.turn()), 0.018)
         c.add(egg(BODY.at(0.175, 0.056 * s, 0.012), (0.165, 0.022, 0.050), BODY.turn() @ turned(0, 0, 7 * s)), 0.018)
@@ -53,7 +55,7 @@ def legs(cell=0.0009):
     c = Flesh((-0.10, -0.10, -0.001), (0.15, 0.10, 0.31), cell)
     for s, by in LEGS:
         rows = leg(s, by)
-        c.add(chain(rows[2:], 8))
+        c.add(chain([[*rows[2][:3], 0.0070], *rows[3:]], 8))
         c.add(egg((rows[4][0] - 0.0015, rows[4][1], rows[4][2]), (0.0092, 0.0078, 0.0150)), 0.004)
         for spots, claw in toes(s, by):
             c.add(chain(spots), 0.004)
@@ -117,10 +119,13 @@ def down(p, n):
     front = front * np.sign(-ahead[:, 0] + 1e-6)
     neck = mix(tones("#d9dbda"), tones(WHITE), smooth(-0.2, 0.6, front))
     neck = mix(neck, tones("#a9afb3"), 0.6 * smooth(0.1, -0.8, front) * smooth(0.95, 0.75, t))
-    # Two rows of dark streaks down the front of the neck.
-    size = np.linalg.norm(off, axis=1)
-    lane = np.abs(np.abs(off[:, 1]) - 0.30 * size - 0.0015)
-    dash = smooth(0.0038, 0.0018, lane) * smooth(-0.15, 0.30, np.sin(t * 95 + 2.6 * np.sign(off[:, 1])) + 0.4 * lock) * smooth(0.55, 0.75, front) * smooth(0.90, 0.80, t) * smooth(0.10, 0.18, t)
+    # Two rows of dark streaks down the front of the neck, each as long as a feather and pointed at both ends.
+    size, side = np.linalg.norm(off, axis=1), np.sign(off[:, 1])
+    fine = cloud(p[:, 0], p[:, 1], p[:, 2] * 0.25, 0.0022, 3)
+    lane = np.abs(np.abs(off[:, 1]) - 0.30 * size - 0.0015 + 0.0010 * cloud(p[:, 0] * 0, side * 0.1, t * 0.6, 0.012, 2))
+    turn = t * 12.5 + 0.41 * side + 0.30 * cloud(p[:, 0] * 0, side * 0.1, t * 0.6, 0.030, 2)
+    leaf = 1 - np.abs(turn - np.floor(turn) - 0.5) / 0.36 + 0.30 * fine
+    dash = smooth(0.0, 0.0010, 0.0038 * np.sqrt(np.maximum(leaf, 0)) - lane - 0.0004 + 0.0006 * fine) * smooth(0.55, 0.75, front) * smooth(0.90, 0.80, t) * smooth(0.10, 0.18, t)
     neck = mix(neck, tones(BLACK), 0.92 * dash)
     color = mix(color, neck, np.maximum(on, smooth(0.10, 0.22, t) * smooth(-0.3, 0.3, front)))
     way = mix(np.stack([np.full(N, -0.92), np.zeros(N), np.full(N, -0.42)], 1).astype(np.float32), -run, on)
@@ -140,8 +145,8 @@ def crown(p, n):
     c = tones(WHITE) * np.ones((len(p), 1), np.float32)
     # The black stripe begins above the eye and leads into the long feathers on the neck.
     stripe = smooth(0.0032, 0.0048, v - 0.0012 * rough + 0.05 * np.minimum(0.050 - s, 0) + 0.18 * np.maximum(0.03 - s, 0)) * smooth(0.0048, 0.0070, np.abs(u) + 0.10 * np.maximum(0.03 - s, 0) + 0.0005 * rough) * smooth(0.075, 0.066, s)
-    c = mix(c, tones(BLACK), stripe)
     c = mix(c, tones("#dcdedd"), 0.6 * smooth(0.004, -0.012, s))
+    c = mix(c, tones(BLACK), stripe)
     bill = smooth(0.0, 0.004, s - 0.078 + 0.9 * np.maximum(np.abs(v) - 0.004, 0) + 0.0006 * rough)
     streak = cloud(s * 0.15, u, v, 0.0022, 6)
     horn = mix(tones("#b98f3e"), tones("#6d5a35"), smooth(0.0000, 0.0060, v + 0.0008 * streak)) * (1 + 0.12 * streak)[:, None]
@@ -239,11 +244,12 @@ def plumes(ob):
 def threads(rng):
     """The long feathers on the head and the breast, as thin as threads."""
     crest, breast = [], []
-    for s in (-1, 1):
-        for i in range(9):
+    # Three of the feathers on the head are much longer than the others.
+    for s, long in ((-1, (0.165,)), (1, (0.175, 0.150))):
+        for i in range(5):
             q = np.array(HEAD.at(rng.uniform(-0.004, 0.014), s * rng.uniform(0.006, 0.012), rng.uniform(0.006, 0.011)))
             way = unit(-HEAD.d + HEAD.side * s * rng.uniform(0.02, 0.10) - HEAD.up * rng.uniform(0.18, 0.30))
-            crest.append((q, way, rng.uniform(0.045, 0.080) if i > 1 else (0.165, 0.150)[i], 0.0011, np.array((0, 0, -0.75))))
+            crest.append((q, way, long[i] if i < len(long) else rng.uniform(0.040, 0.065), 0.0016 if i < len(long) else 0.0010, np.array((0, 0, -0.75))))
     spots = path([r[:3] for r in NECK], [r[3] for r in NECK], 10)
     for i in range(50):
         q, r = spots[int(rng.uniform(4, 20))]
@@ -252,7 +258,7 @@ def threads(rng):
         breast.append((q, unit((0.22, 0.30 * np.sin(a), -1.0) + rng.normal(0, 0.05, 3)), rng.uniform(0.055, 0.115), 0.0009, np.array((-0.55, 0, -0.2))))
     dark = lambda u, v: tones(BLACK) * np.ones((len(u), 1), np.float32)
     light = lambda u, v: mix(tones(WHITE), tones("#c3c8cb"), smooth(0.5, 0.9, u))
-    return [hairs("schopf", crest, dark, 0.5), hairs("brustfedern", breast, light, 0.75)]
+    return [hairs("schopf", crest, dark, 0.5, rings=np.linspace(0, 1, 13)), hairs("brustfedern", breast, light, 0.75)]
 
 
 def fine(p):

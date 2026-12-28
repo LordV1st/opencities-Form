@@ -64,6 +64,244 @@
         "sinne": { "name": "Wildlife Online: Sinne", "link": "https://www.wildlifeonline.me.uk/animals/article/european-hedgehog-senses" },
         "selbst": { "name": "Wildlife Online: Schaum auf den Stacheln", "link": "https://www.wildlifeonline.me.uk/animals/article/european-hedgehog-behaviour-self-anointing" }
       }
+    },
+    {
+      "id": "eichhoernchen",
+      "name": "Eichhörnchen",
+      "latin": "Sciurus vulgaris",
+      "model": "eichhoernchen",
+      "note": "Nach Beschreibungen und Maßen nachgebaut, kein Scan eines echten Tiers. Haltung, Fellfarbe und die genaue Form sind geschätzt.",
+      "facts": [["Länge", "20 bis 25 Zentimeter, dazu der Schwanz"], ["Gewicht", "200 bis 400 Gramm"], ["Nahrung", "Samen, Nüsse, Knospen, Pilze"], ["Junge", "ein bis sechs, nach 38 Tagen"], ["Modell", "nachgebaut"]],
+      "spots": [
+        { "name": "Schwanz", "at": [-0.0484, 0.1801, -0.0277], "from": [20, 6], "wide": 0.2, "by": ["ww", "dws"], "text": "Er ist fast so lang wie der Körper. Beim Klettern hält er das Gleichgewicht, bei weiten Sprüngen steuert er. Im Nest wärmt er wie eine Decke. Bei Gefahr sträuben sich die Haare, und das Eichhörnchen schlägt ihn hin und her." },
+        { "name": "Ohrpinsel", "at": [0.0222, 0.2167, 0.0355], "from": [30, 6], "wide": 0.09, "by": ["wiki", "ww"], "text": "Die Haarbüschel auf den Ohren wachsen vom Sommer bis in den Winter und werden bis zu 3,5 Zentimeter lang. Im Sommer sind sie klein oder fehlen ganz. Solche Pinsel hat unter den heimischen Wildtieren sonst nur der Luchs." },
+        { "name": "Zähne", "at": [0.0669, 0.1713, 0.0379], "from": [50, 2], "wide": 0.06, "by": ["ww"], "text": "Mit den Schneidezähnen nagt es eine Rille in die Nussschale. Ist ein Loch da, setzt es die unteren Zähne hinein und sprengt die Schale mit einem Ruck des Kopfes. Junge Tiere müssen das erst üben." },
+        { "name": "Nase", "at": [0.0698, 0.1777, 0.0381], "from": [62, 4], "wide": 0.045, "by": ["dws"], "text": "Im Herbst vergräbt das Eichhörnchen Nüsse und Samen an vielen Stellen. Im Winter findet es sie mit der Nase und seinem Ortssinn wieder, aber nicht alle. Aus manchen vergessenen Samen keimen im Frühjahr neue Pflanzen." },
+        { "name": "Hände", "at": [0.0615, 0.1461, 0.0629], "from": [28, 8], "wide": 0.055, "by": ["wiki", "ww"], "text": "An jeder Vorderpfote sitzen vier lange, sehr bewegliche Finger mit gebogenen Krallen. Vom Daumen ist nur ein winziger Rest geblieben. So hält es Nüsse und Zapfen sicher fest." },
+        { "name": "Heller Bauch", "at": [0.0334, 0.0955, 0.0293], "from": [40, 4], "wide": 0.12, "by": ["dws", "wiki"], "text": "Das Fell reicht von Hellrot bis Schwarzbraun, der Bauch bleibt immer weiß oder cremefarben. In Nadelwäldern höherer Lagen sind die Tiere oft dunkler. Männchen und Weibchen sehen gleich aus." },
+        { "name": "Fell", "at": [-0.0177, 0.1344, 0.0037], "from": [-75, 10], "wide": 0.14, "by": ["wiki"], "text": "Zweimal im Jahr wechselt es das Fell. Das Winterfell ist viel dichter und oft dunkler oder grauer, dann sind sogar die Fußsohlen behaart. Am Schwanz und an den Ohren wechseln die Haare nur einmal im Jahr." },
+        { "name": "Hinterbeine", "at": [-0.0004, 0.0835, 0.0602], "from": [6, 6], "wide": 0.13, "by": ["dws", "wiki"], "text": "Sie sind lang und sehr kräftig. Vier bis fünf Meter weit springt ein Eichhörnchen damit von Baum zu Baum. Beim Sitzen liegen die Füße ganz auf, das gibt Halt." },
+        { "name": "Krallen", "at": [0.0147, 0.0404, 0.0698], "from": [24, 22], "wide": 0.06, "by": ["wiki"], "text": "Mit den langen, gebogenen Krallen hält es sich auch an glatten Stämmen. Klettert es kopfüber hinunter, dreht es die Hinterpfoten nach außen und hinten." }
+      ],
+      "sources": {
+        "dws": { "name": "Deutsche Wildtier Stiftung", "link": "https://www.deutschewildtierstiftung.de/wildtiere/eichhoernchen" },
+        "ww": { "name": "Waldwissen", "link": "https://www.waldwissen.net/de/lebensraum-wald/tiere-im-wald/saeugetiere/kobolde-im-wald" },
+        "wiki": { "name": "Wikipedia", "link": "https://de.wikipedia.org/wiki/Eurasisches_Eichhörnchen" }
+      }
+    },
+    {
+      "id": "kohlmeise",
+      "name": "Kohlmeise",
+      "latin": "Parus major",
+      "model": "kohlmeise",
+      "note": "Scan eines ausgestopften Vogels aus einem Museum in Schottland, nicht aus Oelde. Schwanz, Augen und Füße sind ausgebessert, der Ast ist nachgebaut. Größe und Farben sind geschätzt.",
+      "scan": { "name": "The Watt Institution", "link": "https://sketchfab.com/3d-models/great-tit-4198c027860544d2bf84989b3106cef8", "license": "CC BY 4.0" },
+      "look": 0.085,
+      "facts": [["Länge", "13 bis 15 Zentimeter"], ["Gewicht", "14 bis 22 Gramm"], ["Im Sommer", "Insekten und Raupen"], ["Im Winter", "Samen, oft am Futterhaus"], ["Modell", "Scan aus einem Museum"]],
+      "spots": [
+        { "name": "Weiße Wangen", "at": [-0.0365, 0.0925, -0.0269], "from": [0, 6], "wide": 0.05, "by": ["wiki"], "text": "Kopf und Kehle glänzen blauschwarz, die Wangen sind rein weiß. Will eine Kohlmeise andere beeindrucken, hebt sie den Kopf und dreht ihn hin und her. So sind die weißen Felder gut zu sehen." },
+        { "name": "Schnabel", "at": [-0.0533, 0.0875, -0.0249], "from": [-16, 6], "wide": 0.04, "by": ["wiki", "nabu"], "text": "Für einen so kleinen Vogel ist er kräftig. Im Sommer fängt die Meise damit vor allem Insekten und ihre Larven. Im Winter frisst sie mehr Samen und Nüsse." },
+        { "name": "Schwarzes Band", "at": [-0.0517, 0.0724, -0.0317], "from": [-82, 2], "wide": 0.07, "by": ["wiki"], "text": "Es läuft von der Kehle über den gelben Bauch. Beim Männchen ist es breit und endet zwischen den Beinen in einem tiefschwarzen Fleck. Beim Weibchen ist es schmaler und matter. Daran lassen sich beide unterscheiden." },
+        { "name": "Gelber Bauch", "at": [-0.0456, 0.073, -0.0161], "from": [-20, 2], "wide": 0.07, "by": ["nabu", "wiki"], "text": "Die Seiten sind leuchtend gelb. Die Kohlmeise ist die größte Meise Europas und wirkt neben der Blaumeise deutlich plumper. Beide kommen oft in die Gärten." },
+        { "name": "Grüner Rücken", "at": [-0.0092, 0.0909, -0.0151], "from": [10, 50], "wide": 0.08, "by": ["wiki"], "text": "Nacken und Rücken sind moosgrün bis olivgrün, die Flügel blaugrau mit einer weißen Binde. Junge Meisen sind viel blasser, ihre Wangen sind gelblich." },
+        { "name": "Füße", "at": [-0.0099, 0.0446, 0.0052], "from": [12, 8], "wide": 0.05, "by": ["wiki"], "text": "Größere Bissen trägt die Meise auf einen Zweig, hält sie mit den Füßen fest und pickt sie in Stücke. Früher hieß sie deshalb auch Pickmeise." },
+        { "name": "Schwanz", "at": [0.0554, 0.0736, 0.0088], "from": [40, 36], "wide": 0.08, "by": ["wiki"], "text": "Die äußersten Federn haben weiße Kanten, die im Flug auffallen. Wird ein brütendes Weibchen in der Höhle gestört, spreizt es den Schwanz, schlägt mit den Flügeln und zischt." }
+      ],
+      "sources": {
+        "nabu": { "name": "NABU", "link": "https://www.nabu.de/natur-und-artenwissen/voegel/vogelportraets/kohlmeise" },
+        "wiki": { "name": "Wikipedia", "link": "https://de.wikipedia.org/wiki/Kohlmeise" }
+      }
+    },
+    {
+      "id": "rotkehlchen",
+      "name": "Rotkehlchen",
+      "latin": "Erithacus rubecula",
+      "model": "rotkehlchen",
+      "note": "Modell von Nestaeric, von Hand gebaut und hier überarbeitet, kein Scan eines echten Tiers. Haltung, Farben und Größe sind geschätzt.",
+      "scan": { "name": "Nestaeric", "link": "https://sketchfab.com/3d-models/eurasian-robin-free-download-1fe1c2ba2c854eaca7703cce3c296b57", "license": "CC BY 4.0" },
+      "look": 0.09,
+      "facts": [["Länge", "etwa 14 Zentimeter"], ["Gewicht", "15 bis 18 Gramm"], ["Nahrung", "Insekten, Spinnen, Würmer, Schnecken"], ["Gesang", "fast das ganze Jahr"], ["Modell", "nachgebaut"]],
+      "spots": [
+        { "name": "Rote Brust", "at": [-0.0101, 0.084, 0.0164], "from": [6, 2], "wide": 0.08, "by": ["wiki", "nabu"], "text": "Kehle, Stirn und Brust sind orangerot, bei Männchen und Weibchen gleich. Damit droht der Vogel in seinem Revier: Er plustert sich auf und zeigt dem Gegner das Rot. Jungen Rotkehlchen fehlt es, ihre Brust ist braun geschuppt." },
+        { "name": "Kehle", "at": [-0.0066, 0.097, 0.0179], "from": [0, 0], "wide": 0.06, "by": ["wiki"], "text": "Der Gesang besteht aus immer neuen Teilen, 275 wurden gezählt. Er beginnt etwa eine Stunde vor Sonnenaufgang und ist noch nach Sonnenuntergang zu hören. Im Winter verteidigt auch das Weibchen sein eigenes Revier mit Gesang." },
+        { "name": "Augen", "at": [0.0033, 0.1102, 0.0122], "from": [35, 4], "wide": 0.045, "by": ["wiki"], "text": "Rotkehlchen sind auch in der Dämmerung unterwegs, von etwa einer Stunde vor Sonnenaufgang bis eine Stunde nach Sonnenuntergang. Manche sind sogar nachts wach." },
+        { "name": "Sinn für den Norden", "at": [0.0048, 0.116, 0.0073], "from": [60, 22], "wide": 0.055, "by": ["wiki"], "text": "Rotkehlchen spüren das Magnetfeld der Erde und finden damit nachts ihren Weg. Ein Frankfurter Forscher wies das in den 1970er-Jahren an ihnen nach. Seither ist dieser Sinn auch von anderen Zugvögeln bekannt." },
+        { "name": "Schnabel", "at": [-0.0077, 0.1082, 0.0212], "from": [8, 4], "wide": 0.045, "by": ["wiki"], "text": "Mit dem Schnabel dreht es Laub um und pickt Insekten, Spinnen und Würmer auf. An den Schnabelwinkeln sitzen drei bis vier Borsten. Harte Teile der Beute würgt es als kleine Ballen wieder hervor." },
+        { "name": "Beine", "at": [0.0167, 0.0438, 0.0004], "from": [14, 4], "wide": 0.07, "by": ["wiki", "nabu"], "text": "Auf den langen, dünnen Beinen hüpft es in kleinen Sprüngen über den Boden. Gräbt jemand im Garten ein Beet um, kommt es oft bis auf einen halben Meter heran und sucht in der frischen Erde nach Futter." },
+        { "name": "Brauner Rücken", "at": [0.0242, 0.0872, -0.0173], "from": [88, 10], "wide": 0.09, "by": ["nabu", "wiki"], "text": "Rücken, Hinterkopf und Schwanz sind braun, der Bauch ist hell. Aufgeplustert wirkt das Rotkehlchen viel runder, als es ist." }
+      ],
+      "sources": {
+        "nabu": { "name": "NABU", "link": "https://www.nabu.de/natur-und-artenwissen/voegel/vogelportraets/rotkehlchen" },
+        "wiki": { "name": "Wikipedia", "link": "https://de.wikipedia.org/wiki/Rotkehlchen" }
+      }
+    },
+    {
+      "id": "star",
+      "name": "Star",
+      "latin": "Sturnus vulgaris",
+      "model": "star",
+      "note": "Scan eines ausgestopften Vogels aus einem Museum in Polen, nicht aus Oelde. Löcher und Augen sind ausgebessert. Größe und Farben sind geschätzt.",
+      "scan": { "name": "Virtual Museums of Małopolska", "link": "https://sketchfab.com/3d-models/starling-2aefae6ec2e84abe83d4710c47515c85", "license": "CC0" },
+      "look": 0.2,
+      "facts": [["Länge", "19 bis 22 Zentimeter"], ["Gewicht", "etwa 75 bis 80 Gramm"], ["Nahrung", "Insekten und Obst"], ["Bestand", "in Deutschland gefährdet"], ["Modell", "Scan aus einem Museum"]],
+      "spots": [
+        { "name": "Perlen", "at": [0.0287, 0.2232, 0.0248], "from": [24, 4], "wide": 0.11, "by": ["wiki"], "text": "Außerhalb der Brutzeit haben die dunklen Federn helle Spitzen. So gepunktet heißt er auch Perlstar. Im Frühjahr sind die Spitzen abgenutzt, dann hat er kaum noch Punkte und glänzt schwarz." },
+        { "name": "Glanz", "at": [-0.0175, 0.1788, 0.0329], "from": [20, 2], "wide": 0.11, "by": ["wiki"], "text": "Die Federn schimmern je nach Licht grün oder purpurn wie Metall. Jungen Staren fehlt dieser Glanz, sie sind erdbraun." },
+        { "name": "Schnabel", "at": [0.0697, 0.2854, 0.0289], "from": [-4, 4], "wide": 0.07, "by": ["adw", "wiki", "oe"], "text": "Der Star sticht ihn in den Boden oder in eine Frucht und spreizt ihn dann auf. So kommt er an Futter unter einer festen Haut. Zur Brutzeit ist der Schnabel gelb, sonst dunkel." },
+        { "name": "Kehle", "at": [0.0505, 0.2759, 0.0209], "from": [6, -2], "wide": 0.08, "by": ["wiki"], "text": "Stare ahmen nach, was sie hören: andere Vögel, bellende Hunde, Rasenmäher und sogar Klingeltöne. Beim Singen sträuben sie die Federn und flattern mit den Flügeln." },
+        { "name": "Augen", "at": [0.043, 0.2849, 0.0205], "from": [4, 4], "wide": 0.05, "by": ["oe"], "text": "Im Schwarm achtet jeder Star auf bis zu sieben Nachbarn und hält zu ihnen den gleichen Abstand. So bewegt sich der ganze Schwarm wie eine Welle. Der Schwarm schützt sie vor Greifvögeln." },
+        { "name": "Flügel", "at": [-0.0201, 0.2092, 0.0417], "from": [8, 14], "wide": 0.12, "by": ["wiki"], "text": "Im Flug wirken sie spitz und dreieckig. Die Federn sind schwarzbraun mit hellen Säumen, die inneren schimmern breit metallisch." },
+        { "name": "Kurzer Schwanz", "at": [-0.0886, 0.1458, 0.0433], "from": [2, 6], "wide": 0.1, "by": ["wiki"], "text": "Der Star ist etwas kleiner als die Amsel, und sein Schwanz ist deutlich kürzer. Daran lassen sich die beiden gut unterscheiden." }
+      ],
+      "sources": {
+        "wiki": { "name": "Wikipedia", "link": "https://de.wikipedia.org/wiki/Star_(Art)" },
+        "adw": { "name": "Animal Diversity Web", "link": "https://animaldiversity.org/accounts/Sturnus_vulgaris/" },
+        "oe": { "name": "Naturschutzbund Österreich", "link": "https://naturschutzbund.at/vogel-leser/items/id-2018-star.html" }
+      }
+    },
+    {
+      "id": "turmfalke",
+      "name": "Turmfalke",
+      "latin": "Falco tinnunculus",
+      "model": "turmfalke",
+      "note": "Nach Beschreibungen und Maßen nachgebaut, kein Scan eines echten Tiers. Es zeigt ein Männchen. Haltung, Federn und Farben sind geschätzt.",
+      "look": 0.26,
+      "facts": [["Länge", "31 bis 37 Zentimeter"], ["Gewicht", "Männchen etwa 200 Gramm, Weibchen schwerer"], ["Nahrung", "Wühlmäuse und andere Kleintiere"], ["Nest", "Bäume, Kirchtürme, Gebäude"], ["Modell", "nachgebaut"]],
+      "spots": [
+        { "name": "Grauer Kopf", "at": [0.0506, 0.3583, 0.0461], "from": [48, 14], "wide": 0.09, "by": ["nabu", "wiki"], "text": "Daran ist das Männchen zu erkennen. Beim Weibchen ist der Kopf braun, und Rücken und Schwanz sind quer gestreift." },
+        { "name": "Augen", "at": [0.0614, 0.3479, 0.0449], "from": [70, 2], "wide": 0.05, "by": ["nabu", "wiki"], "text": "Turmfalken sehen auch ultraviolettes Licht. Damit erkennen sie die Urinspuren von Wühlmäusen und suchen dort, wo es viel Beute gibt." },
+        { "name": "Dunkler Streif", "at": [0.057, 0.3353, 0.0423], "from": [50, -2], "wide": 0.06, "by": ["wiki"], "text": "Unter dem Auge läuft bei Männchen und Weibchen ein dunkler Streif nach unten. Der Ring um das Auge ist bei ausgewachsenen Falken gelb, bei jungen bläulich bis grünlich." },
+        { "name": "Schnabel", "at": [0.0518, 0.3402, 0.0648], "from": [26, 4], "wide": 0.045, "by": ["wiki"], "text": "Der Falke packt seine Beute mit den Füßen und tötet sie mit einem Biss in den Nacken. Die Haut am Ansatz des Schnabels ist gelb." },
+        { "name": "Rücken", "at": [-0.0049, 0.3035, 0.02], "from": [-76, 16], "wide": 0.15, "by": ["nabu", "wiki"], "text": "Beim Männchen ist er rostbraun mit schwarzen Flecken, viele davon in Form einer Raute. Junge Falken sehen zuerst aus wie die Weibchen." },
+        { "name": "Flügel", "at": [-0.0509, 0.2012, -0.0036], "from": [-84, 6], "wide": 0.2, "by": ["wiki"], "text": "Mit schnellen Schlägen steht der Falke in 10 bis 20 Metern Höhe an einer Stelle in der Luft und sucht den Boden ab. Das heißt Rütteln. Es kostet viel Kraft. Im Winter lauert er lieber auf einem Pfahl." },
+        { "name": "Schwanz", "at": [-0.0558, 0.06, -0.0598], "from": [-100, 4], "wide": 0.16, "by": ["nabu", "wiki"], "text": "Beim Rütteln ist er breit gefächert und etwas nach unten geknickt. Beim Männchen ist er grau mit einem schwarzen Band und weißem Rand." },
+        { "name": "Fänge", "at": [0.0127, 0.1545, 0.0331], "from": [50, 10], "wide": 0.09, "by": ["wiki"], "text": "So heißen die Füße eines Greifvogels. Sie sind sattgelb mit schwarzen Krallen. Jeden Tag braucht ein Falke etwa ein Viertel seines Gewichts an Futter." }
+      ],
+      "sources": {
+        "nabu": { "name": "NABU", "link": "https://www.nabu.de/natur-und-artenwissen/voegel/vogelportraets/turmfalke" },
+        "wiki": { "name": "Wikipedia", "link": "https://de.wikipedia.org/wiki/Turmfalke" }
+      }
+    },
+    {
+      "id": "schleiereule",
+      "name": "Schleiereule",
+      "latin": "Tyto alba",
+      "model": "schleiereule",
+      "note": "Scan eines ausgestopften Vogels aus einem Museum in Polen, nicht aus Oelde. Augen und Löcher sind ausgebessert. Größe und Farben sind geschätzt.",
+      "scan": { "name": "Virtual Museums of Małopolska", "link": "https://sketchfab.com/3d-models/barn-owl-0e65de5934db4f0eae02835ba7227dcc", "license": "CC0" },
+      "look": 0.42,
+      "facts": [["Länge", "33 bis 39 Zentimeter"], ["Gewicht", "300 bis 400 Gramm"], ["Nahrung", "vor allem Mäuse"], ["Nest", "alte Scheunen und Kirchtürme"], ["Modell", "Scan aus einem Museum"]],
+      "spots": [
+        { "name": "Schleier", "at": [0.1192, 0.4649, 0.0147], "from": [26, 4], "wide": 0.17, "by": ["trust", "wiki"], "text": "Das herzförmige Gesicht wirkt wie eine große Ohrmuschel. Die Federn am Rand fangen leise Geräusche ein und lenken sie zu den Ohren." },
+        { "name": "Ohren", "at": [0.1284, 0.496, 0.0081], "from": [44, 6], "wide": 0.11, "by": ["trust"], "text": "Sie liegen verborgen gleich hinter den Augen. Eines sitzt höher als das andere. So hört die Eule, ob ein Geräusch von oben oder von unten kommt, und fängt eine Maus auch in völliger Dunkelheit." },
+        { "name": "Augen", "at": [0.1019, 0.4999, 0.028], "from": [24, 2], "wide": 0.1, "by": ["eyes", "wiki"], "text": "Sie sind schwarz und für eine Eule eher klein. Trotzdem sind sie etwa doppelt so empfindlich für Licht wie die Augen eines Menschen. Auch am hellen Tag sieht die Eule gut." },
+        { "name": "Leise Flügel", "at": [-0.0476, 0.3988, -0.1049], "from": [-80, 10], "wide": 0.26, "by": ["eyes", "nabu"], "text": "Die Federn sind samtig weich. An der vordersten Schwungfeder sitzt eine Reihe winziger Häkchen, sie dämpfen das Rauschen der Luft. So fliegt die Eule fast lautlos und hört dabei ihre Beute." },
+        { "name": "Rücken", "at": [0.049, 0.4494, -0.1289], "from": [170, 18], "wide": 0.22, "by": ["eyes", "wiki"], "text": "Oben ist sie goldbraun und grau mit feinen hellen Punkten, das tarnt sie. Ihre Federn halten Wasser schlecht ab. Bei Regen jagt sie deshalb möglichst nicht." },
+        { "name": "Bauch", "at": [0.0814, 0.3916, 0.014], "from": [18, 0], "wide": 0.2, "by": ["wiki", "eyes"], "text": "In Mitteleuropa ist er meist gelblich braun, in West- und Südeuropa weiß. Von unten fällt ein heller Bauch vor dem Himmel wohl weniger auf." },
+        { "name": "Lange Beine", "at": [0.0272, 0.2887, -0.0802], "from": [4, 2], "wide": 0.16, "by": ["eyes"], "text": "Für eine Eule sind sie auffallend lang, die Zehen und Krallen auch. So erreicht sie Mäuse tief unten im hohen Gras." }
+      ],
+      "sources": {
+        "trust": { "name": "Barn Owl Trust, Gehör", "link": "https://www.barnowltrust.org.uk/barn-owl-facts/barn-owl-hearing/" },
+        "eyes": { "name": "Barn Owl Trust, Körperbau", "link": "https://www.barnowltrust.org.uk/barn-owl-facts/barn-owl-adaptations/" },
+        "nabu": { "name": "NABU", "link": "https://www.nabu.de/natur-und-artenwissen/voegel/vogelportraets/schleiereule" },
+        "wiki": { "name": "Wikipedia", "link": "https://de.wikipedia.org/wiki/Schleiereule" }
+      }
+    },
+    {
+      "id": "graureiher",
+      "name": "Graureiher",
+      "latin": "Ardea cinerea",
+      "model": "graureiher",
+      "note": "Nach Beschreibungen und Maßen nachgebaut, kein Scan eines echten Tiers. Haltung, Federn und Farben sind geschätzt.",
+      "look": 0.6,
+      "facts": [["Länge", "84 bis 102 Zentimeter"], ["Gewicht", "1 bis 2 Kilogramm"], ["Spannweite", "bis etwa 1,90 Meter"], ["Nahrung", "Fische, Frösche, Mäuse"], ["Modell", "nachgebaut"]],
+      "spots": [
+        { "name": "Schnabel", "at": [0.1899, 0.8452, 0.1117], "from": [10, 2], "wide": 0.24, "by": ["park", "wiki"], "text": "Er ist lang und spitz wie ein Dolch. Damit packt der Reiher Fische bis 30 Zentimeter Länge und verschluckt sie im Ganzen. Er geht langsam durchs flache Wasser, steht still und stößt dann blitzschnell zu." },
+        { "name": "Hals", "at": [0.1093, 0.6888, 0.1062], "from": [14, 2], "wide": 0.42, "by": ["berlin", "park", "nabu"], "text": "Zum Zustoßen biegt der Reiher ihn wie ein S zurück und schnellt ihn nach vorn. Auch im Flug zieht er ihn ein. Kranich und Storch fliegen dagegen mit gestrecktem Hals." },
+        { "name": "Schopf", "at": [0.0792, 0.855, 0.0708], "from": [-24, 12], "wide": 0.18, "by": ["wiki"], "text": "Drei lange schwarze Federn hängen am Hinterkopf. Der schwarze Streifen davor beginnt über dem Auge. Stirn und Scheitel sind weiß." },
+        { "name": "Dunkle Flecken", "at": [0.1552, 0.6501, 0.1222], "from": [44, 2], "wide": 0.24, "by": ["wiki", "nabu"], "text": "Vorn am weißen Hals laufen Reihen schwarzer Flecken hinab. Männchen und Weibchen sehen gleich aus, die Männchen sind nur etwas größer." },
+        { "name": "Puder", "at": [0.1469, 0.484, 0.1323], "from": [42, 2], "wide": 0.26, "by": ["wiki", "berlin"], "text": "Unter den Brustfedern wachsen besondere Federn, die zu fettigem Puder zerfallen. Der Reiher reibt den Kopf daran und verteilt den Puder im Gefieder. Das schützt ihn vor Nässe." },
+        { "name": "Rücken und Flügel", "at": [-0.0442, 0.523, -0.0138], "from": [-130, 28], "wide": 0.5, "by": ["wiki", "berlin"], "text": "Der Rücken ist aschgrau mit hellen Bändern, die großen Schwungfedern sind schwarz. Mit langsamen Schlägen trägt ihn eine Spannweite von bis zu 1,90 Metern." },
+        { "name": "Lange Beine", "at": [0.0153, 0.1719, -0.0265], "from": [24, 2], "wide": 0.36, "by": ["park", "nabu"], "text": "Auf ihnen geht der Reiher langsam durch flaches Wasser. Auch auf Wiesen und Äckern geht er auf die Jagd. Zum Brüten zieht er mit vielen anderen in hohe Bäume." },
+        { "name": "Zehen", "at": [0.0911, 0.0078, 0.0188], "from": [30, 26], "wide": 0.2, "by": ["wiki"], "text": "Drei lange Zehen spreizen sich weit nach vorn. Sie verteilen das Gewicht, so sinkt der Reiher im weichen Schlamm nicht ein." }
+      ],
+      "sources": {
+        "nabu": { "name": "NABU", "link": "https://www.nabu.de/natur-und-artenwissen/voegel/vogelportraets/graureiher" },
+        "park": { "name": "Nationalpark Berchtesgaden", "link": "https://www.berchtesgaden.de/nationalpark/tiere/der-graureiher" },
+        "berlin": { "name": "Bezirksamt Friedrichshain-Kreuzberg", "link": "https://www.berlin.de/ba-friedrichshain-kreuzberg/aktuelles/bezirksticker/2021/tier-des-monats-oktober-graureiher-1142298.php" },
+        "wiki": { "name": "Wikipedia", "link": "https://de.wikipedia.org/wiki/Graureiher" }
+      }
+    },
+    {
+      "id": "hirschkaefer",
+      "name": "Hirschkäfer",
+      "latin": "Lucanus cervus",
+      "model": "hirschkaefer",
+      "note": "Scan eines Käfers aus einem Museum in den USA, nicht aus Oelde. Die Beine unter den Knien und das Holz sind nachgebaut. Größe und Farben sind geschätzt.",
+      "scan": { "name": "Yale Peabody Museum", "link": "https://sketchfab.com/3d-models/ypm-ent626276-coleoptera-lucanus-cervus-6a1f1940e235484d86284b6e75b84edb", "license": "CC BY 4.0" },
+      "look": [-0.003, 0.024, 0.003],
+      "facts": [["Länge", "Männchen 3,5 bis 8 Zentimeter, selten 9"], ["Zu sehen", "Mitte Juni bis Ende Juli, abends"], ["Nahrung", "Baumsaft"], ["Bestand", "stark gefährdet"], ["Modell", "Scan aus einem Museum"]],
+      "spots": [
+        { "name": "Geweih", "at": [-0.0156, 0.0283, 0.0133], "from": [30, 14], "wide": 0.034, "by": ["nabu", "wiki"], "text": "Das Geweih ist in Wahrheit der Oberkiefer, und nur die Männchen haben es. Bei großen Käfern ist es rund drei Zentimeter lang. Fressen können sie damit nicht." },
+        { "name": "Kampf", "at": [-0.0175, 0.0218, 0.0267], "from": [-28, 24], "wide": 0.036, "by": ["wiki", "nabu"], "text": "Treffen sich zwei Männchen, packen sie einander mit dem Geweih und versuchen, den Gegner vom Ast zu werfen. Der Sieger hält mit seinem Geweih das Weibchen fest, damit es nicht wegläuft." },
+        { "name": "Pinsel", "at": [-0.0092, 0.0235, 0.0147], "from": [34, 6], "wide": 0.018, "by": ["nabu"], "text": "Unterkiefer und Unterlippe bilden einen kleinen gelben Pinsel. Damit leckt der Käfer Saft aus Wunden an Bäumen. Die Weibchen haben kurze, kräftige Kiefer und können solche Wunden selbst aufbeißen." },
+        { "name": "Fühler", "at": [0.0015, 0.0227, 0.0095], "from": [56, 30], "wide": 0.02, "by": ["wiki"], "text": "Sie enden in einer Keule aus kleinen Blättchen. Die Weibchen locken die Männchen mit Duftstoffen an." },
+        { "name": "Halsschild", "at": [-0.0003, 0.0303, 0.0052], "from": [52, 42], "wide": 0.03, "by": ["nabu", "wiki"], "text": "Den größten Teil seines Lebens verbringt der Käfer als Larve im morschen Holz unter der Erde, meist drei bis acht Jahre. Die Larve wird länger als der fertige Käfer. Der lebt über der Erde nur wenige Wochen." },
+        { "name": "Flügeldecken", "at": [0.011, 0.0273, -0.0099], "from": [62, 40], "wide": 0.046, "by": ["wiki", "nabu"], "text": "Unter den rotbraunen Decken liegen die Flügel. An lauen Abenden schwärmen Hirschkäfer mit lautem Brummen durch den Wald, am liebsten bei alten Eichen." },
+        { "name": "Goldene Härchen", "at": [-0.0053, 0.0202, -0.0002], "from": [-58, 6], "wide": 0.016, "by": ["wiki"], "text": "Vorn an den Schenkeln der Vorderbeine leuchtet ein gelber Fleck aus vielen dichten Härchen. Solche Härchen sitzen auch zwischen Kopf, Brust und Hinterleib." }
+      ],
+      "sources": {
+        "nabu": { "name": "NABU", "link": "https://www.nabu.de/natur-und-artenwissen/insekten/insektenportraets/brummender-geweihtraeger-mit-vorliebe-fuer-eichensaft" },
+        "wiki": { "name": "Wikipedia", "link": "https://de.wikipedia.org/wiki/Hirschkäfer" }
+      }
+    },
+    {
+      "id": "tagpfauenauge",
+      "name": "Tagpfauenauge",
+      "latin": "Aglais io",
+      "model": "tagpfauenauge",
+      "note": "Die Flügel stammen aus dem Scan eines Falters aus einem Museum in Schottland, nicht aus Oelde. Körper, Fühler, Beine und die Distel sind nachgebaut. Größe und Farben sind geschätzt.",
+      "scan": { "name": "The Watt Institution", "link": "https://sketchfab.com/3d-models/inachis-io-peacock-butterfly-aa8082f3408c470093afaa8372db6787", "license": "CC BY 4.0" },
+      "look": [0.02, 0.072, 0.038],
+      "facts": [["Spannweite", "50 bis 55 Millimeter"], ["Zu sehen", "März bis Oktober"], ["Nahrung", "Nektar, die Raupen Brennnesseln"], ["Alter", "bis zu elf Monate"], ["Modell", "Flügel als Scan aus einem Museum"]],
+      "spots": [
+        { "name": "Augenflecke", "at": [0.0388, 0.0796, 0.0343], "from": [22, 22], "wide": 0.03, "by": ["mpg", "wiki"], "text": "Auf jedem Flügel sitzt ein Fleck, der aussieht wie ein großes Auge. Er schreckt Vögel ab. In Versuchen wirkten Ringe mit der Mitte genau im Zentrum am besten, denn sie scheinen den Angreifer von jeder Seite anzusehen." },
+        { "name": "Hinterflügel", "at": [0.0349, 0.0658, 0.0422], "from": [10, 24], "wide": 0.03, "by": ["wiki"], "text": "Auch die Hinterflügel tragen Augen, blau und schwarz auf hellem Grund. Klappt der Falter die Flügel plötzlich auf, erscheinen vier Augen auf einmal." },
+        { "name": "Zischen", "at": [0.0243, 0.0725, 0.038], "from": [8, 30], "wide": 0.036, "by": ["wiki"], "text": "Bei Gefahr klappt der Falter die Flügel ruckartig auseinander, dabei entsteht ein zischendes Geräusch. Vögel erschrecken vor den Augen, Mäuse vor dem Zischen." },
+        { "name": "Dunkle Unterseite", "at": [0.0122, 0.0764, 0.047], "from": [-58, 4], "wide": 0.05, "by": ["wiki", "lexikon"], "text": "Von unten sind die Flügel fast schwarz und fein gemustert. Zusammengeklappt sieht der Falter aus wie ein dürres Blatt." },
+        { "name": "Fühler", "at": [0.0234, 0.0888, 0.0292], "from": [52, 10], "wide": 0.026, "by": ["wiki"], "text": "Mit den Fühlern riecht der Falter, welche Blüten Nektar haben, zum Beispiel Disteln und Sommerflieder. Er lernt dabei, welcher Duft sich lohnt." },
+        { "name": "Körper", "at": [0.0202, 0.0742, 0.0386], "from": [4, 32], "wide": 0.03, "by": ["wiki", "lexikon"], "text": "Das Tagpfauenauge überwintert als fertiger Falter, in Höhlen, Kellern oder Scheunen. Darum fliegt es schon im März als einer der ersten Schmetterlinge." },
+        { "name": "Hinterleib", "at": [0.0236, 0.0647, 0.0444], "from": [14, 26], "wide": 0.026, "by": ["wiki"], "text": "Das Weibchen legt 50 bis 200 Eier unter die Blätter von Brennnesseln. Davon leben die schwarzen, dornigen Raupen fast allein. Wo Brennnesseln stehen bleiben, hilft das dem Falter." }
+      ],
+      "sources": {
+        "mpg": { "name": "Max-Planck-Gesellschaft", "link": "https://www.mpg.de/19376368/1018-choe-der-mona-lisa-effekt-155371-x" },
+        "lexikon": { "name": "Spektrum, Lexikon der Biologie", "link": "https://www.spektrum.de/lexikon/biologie/tagpfauenauge/65270" },
+        "wiki": { "name": "Wikipedia", "link": "https://de.wikipedia.org/wiki/Tagpfauenauge" }
+      }
+    },
+    {
+      "id": "hornisse",
+      "name": "Hornisse",
+      "latin": "Vespa crabro",
+      "model": "hornisse",
+      "note": "Nach Beschreibungen und Maßen nachgebaut, kein Scan eines echten Tiers. Es zeigt eine Arbeiterin auf einem Stück Apfel. Haltung, Zeichnung und Farben sind geschätzt.",
+      "look": [0.001, 0.022, 0.0],
+      "facts": [["Länge", "Arbeiterin 18 bis 25 Millimeter, Königin bis 35"], ["Volk", "bis zu 1.700 Tiere"], ["Nahrung", "Baumsaft, Nektar, für die Larven Insekten"], ["Schutz", "besonders geschützt"], ["Modell", "nachgebaut"]],
+      "spots": [
+        { "name": "Punktaugen", "at": [0.0064, 0.0253, 0.0028], "from": [62, 40], "wide": 0.009, "by": ["ww"], "text": "Zwischen den beiden großen Augen sitzen drei kleine. Scharf sehen sie nicht, aber sie messen die Helligkeit und halten den Horizont im Blick. Bei einem Windstoß findet die Hornisse damit sofort zurück auf ihren Kurs." },
+        { "name": "Kiefer", "at": [0.0063, 0.02, 0.0048], "from": [52, 8], "wide": 0.01, "by": ["ww"], "text": "Mit den kräftigen Kiefern nagt sie Fasern von morschem Holz, mischt sie mit Speichel und baut daraus ein Nest wie aus Papier. Es wächst von oben nach unten und wird bis zu 60 Zentimeter hoch." },
+        { "name": "Fühler", "at": [0.0075, 0.0239, 0.0021], "from": [58, 20], "wide": 0.013, "by": ["nrw", "ww"], "text": "Bei Arbeiterinnen und Königinnen haben sie 12 Glieder, bei den Männchen 13. Hornissen erkennen den Geruch ihres eigenen Volkes und finden damit gute Stellen für Holz wieder." },
+        { "name": "Rote Farbe", "at": [0.0013, 0.0247, -0.0008], "from": [120, 48], "wide": 0.014, "by": ["wiki", "ww"], "text": "Kopf und Brust sind rotbraun und schwarz, auch der Anfang des Hinterleibs ist rot. Daran und an ihrer Größe ist sie von anderen Wespen zu unterscheiden." },
+        { "name": "Flügel", "at": [-0.0118, 0.0254, 0.0], "from": [24, 52], "wide": 0.026, "by": ["ww", "koeln"], "text": "Hornissen gehören zu den Faltenwespen. In Ruhe falten sie die Vorderflügel der Länge nach. Sie fliegen auch nachts und kommen dann oft zum Licht. Ist die Lampe aus, finden sie meist von selbst wieder hinaus." },
+        { "name": "Stachel", "at": [-0.0155, 0.0192, -0.0066], "from": [-70, 14], "wide": 0.014, "by": ["ww", "koeln", "wiki"], "text": "Nur Weibchen haben einen, er ist etwa 3,5 Millimeter lang und liegt verborgen im Hinterleib. Ein Stich ist nicht gefährlicher als der einer Biene oder Wespe, außer bei einer Allergie. Fern vom Nest fliehen Hornissen lieber." },
+        { "name": "Saft und Obst", "at": [0.0116, 0.0078, 0.0012], "from": [40, 20], "wide": 0.024, "by": ["ww", "koeln"], "text": "Erwachsene Hornissen leben von Baumsaft, Nektar und manchmal Fallobst. Die Larven brauchen Fleisch. Für sie fängt ein Volk jeden Tag bis zu 500 Gramm Insekten, darunter viele Fliegen und andere Wespen." }
+      ],
+      "sources": {
+        "ww": { "name": "Waldwissen", "link": "https://www.waldwissen.net/de/lebensraum-wald/tiere-im-wald/insekten-wirbellose/europaeische-hornisse-vespa-crabro" },
+        "koeln": { "name": "Stadt Köln", "link": "https://www.stadt-koeln.de/leben-in-koeln/klima-umwelt-tiere/naturschutz-landschaftsschutz/hornissen" },
+        "nrw": { "name": "Natur in NRW", "link": "https://natur-in-nrw.de/HTML/Tiere/Insekten/Hautfluegler/Vespidae/TSI-809.html" },
+        "wiki": { "name": "Wikipedia", "link": "https://de.wikipedia.org/wiki/Hornisse" }
+      }
     }
   ]
 }

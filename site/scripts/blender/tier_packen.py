@@ -133,11 +133,34 @@ def material(name, rough):
     return m, body
 
 
+def flat(ob, margin):
+    """Lays the skin of a part out flat. Where an arm hangs before a chest and both face the same way, they would land on each other and share their colors, so such spots get a place of their own."""
+    unwrap(ob, margin)
+    only([ob], ob)
+    bpy.context.scene.tool_settings.use_uv_select_sync = True
+    for _ in range(4):
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.mesh.select_mode(type="FACE")
+        bpy.ops.mesh.select_all(action="DESELECT")
+        bpy.ops.uv.select_overlap()
+        bpy.ops.object.mode_set(mode="OBJECT")
+        twice = int(numbers(ob.data.polygons, "select", 1, bool).sum())
+        if not twice:
+            break
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=margin, area_weight=0.0, correct_aspect=True, scale_to_bounds=False)
+        bpy.ops.mesh.select_all(action="SELECT")
+        bpy.ops.uv.average_islands_scale()
+        bpy.ops.uv.pack_islands(margin=margin, rotate=True)
+        bpy.ops.object.mode_set(mode="OBJECT")
+    bpy.context.scene.tool_settings.use_uv_select_sync = False
+
+
 def dressed(high, budget, size, name, paint, rough, shade=0.55, reach=0.003, fine=None, grit=0.0004):
     """A light copy of a finely modeled part. `paint(p, n)` gives the color of every spot, and with hair also its length and way."""
     low = light(high, budget, fine, grit)
     low.name = name
-    unwrap(low, 0.005)
+    flat(low, 0.005)
     if not high.data.materials:
         high.data.materials.append(material(f"{name}-plain", 1)[0])
     mat, body = material(name, rough)
@@ -189,29 +212,32 @@ def cutout(name, full, rough, clear=False):
     return m
 
 
-def hairs(name, starts, paint, rough, across=64):
-    """Single hairs that stand on their own, such as those of a tuft: each a row of [spot, way, length, thickness, bend]. They bend toward `bend` as they grow. `paint(u, v)` gives the color: `u` is another number for each hair, and `v` runs from its root to its tip, both from 0 to 1."""
+def hairs(name, starts, paint, rough, across=64, rings=(0, 0.4, 0.75, 1)):
+    """Single hairs that stand on their own, such as those of a tuft: each a row of [spot, way, length, thickness, bend]. They bend toward `bend` as they grow. `paint(u, v)` gives the color: `u` is another number for each hair, and `v` runs from its root to its tip, both from 0 to 1. `rings` says where along it there are corners. Long ones need more, or they have kinks."""
     spots, ways, long, thick, bends = (np.array(w, np.float32) for w in zip(*starts))
-    N, rings = len(spots), np.array((0, 0.4, 0.75, 1), np.float32)
+    N, rings = len(spots), np.array(rings, np.float32)
+    last = len(rings) - 1
+    each = 3 * last + 1
     side = np.cross(ways, bends + (0.013, 0.007, 0.011))
     side /= np.linalg.norm(side, axis=1, keepdims=True)
     other = np.cross(ways, side)
-    co = np.empty((N, 10, 3), np.float32)
+    co = np.empty((N, each, 3), np.float32)
     for k, t in enumerate(rings):
         mid = spots + (ways * t + bends * 0.35 * t * t) * long[:, None]
-        for j in range(3 if k < 3 else 1):
+        for j in range(3 if k < last else 1):
             a = 2 * np.pi * j / 3
-            co[:, 3 * k + j] = mid + (side * np.cos(a) + other * np.sin(a)) * (thick * (1 - 0.45 * t))[:, None] * (k < 3)
-    one = [(3 * k + j, 3 * k + (j + 1) % 3, 3 * k + 3 + (j + 1) % 3, 3 * k + 3 + j) for k in range(2) for j in range(3)]
-    faces = [tuple(10 * i + q for q in f) for i in range(N) for f in (*one, (6, 7, 9), (7, 8, 9), (8, 6, 9))]
+            co[:, 3 * k + j] = mid + (side * np.cos(a) + other * np.sin(a)) * (thick * (1 - 0.45 * t))[:, None] * (k < last)
+    one = [(3 * k + j, 3 * k + (j + 1) % 3, 3 * k + 3 + (j + 1) % 3, 3 * k + 3 + j) for k in range(last - 1) for j in range(3)]
+    end = each - 4
+    faces = [tuple(each * i + q for q in f) for i in range(N) for f in (*one, (end, end + 1, end + 3), (end + 1, end + 2, end + 3), (end + 2, end, end + 3))]
     me = bpy.data.meshes.new(name)
     me.from_pydata(co.reshape(-1, 3), [], faces)
     ob = bpy.data.objects.new(name, me)
     bpy.context.scene.collection.objects.link(ob)
     v = numbers(me.loops, "vertex_index", 1, np.int32).reshape(-1)
     tone = np.random.default_rng(N).random(N).astype(np.float32)
-    along = np.repeat(rings, 3)[:10]
-    me.uv_layers.new(name="UVMap").data.foreach_set("uv", np.stack([0.02 + 0.96 * tone[v // 10], 0.02 + 0.96 * along[v % 10]], 1).ravel())
+    along = np.repeat(rings, 3)[:each]
+    me.uv_layers.new(name="UVMap").data.foreach_set("uv", np.stack([0.02 + 0.96 * tone[v // each], 0.02 + 0.96 * along[v % each]], 1).ravel())
     me.shade_smooth()
     m, body = material(name, rough)
     gy, gx = np.mgrid[0:across, 0:across]

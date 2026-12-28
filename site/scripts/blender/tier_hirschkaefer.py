@@ -50,7 +50,7 @@ def wood():
     """The log, and how high its bark is over a spot."""
     from mathutils import Vector
     from mathutils.bvhtree import BVHTree
-    log = branch([[[-0.052, 0.006, -0.0200, 0.0300], [-0.020, 0.002, -0.0195, 0.0310], [0.014, -0.002, -0.0195, 0.0300], [0.050, -0.005, -0.0200, 0.0290]]], 24000, 2048, 5, 0.0007, 0.55, 0.0016, "#6f5d4b", 0.5, 0.12, (0.046, 0.0088))
+    log = branch([[[-0.040, 0.004, -0.0150, 0.0250], [-0.016, 0.001, -0.0145, 0.0258], [0.010, -0.002, -0.0145, 0.0250], [0.034, -0.004, -0.0150, 0.0240]]], 24000, 2048, 5, 0.0007, 0.55, 0.0016, "#6f5d4b", 0.5, 0.12, (0.046, 0.0088))
     tree = BVHTree.FromPolygons([v.co[:] for v in log.data.vertices], [p.vertices[:] for p in log.data.polygons])
     return log, lambda x, y: tree.ray_cast(Vector((float(x), float(y), 0.1)), Vector((0, 0, -1)))[0].z
 

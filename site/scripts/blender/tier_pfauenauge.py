@@ -14,7 +14,7 @@ import numpy as np
 from mathutils import Matrix, Vector
 from scipy.ndimage import binary_closing, binary_opening, distance_transform_edt, gaussian_filter, label, median_filter
 
-from tier_kit import Flesh, Frame, chain, loft, mix, near, tones, unit
+from tier_kit import Flesh, Frame, chain, loft, mix, tones, unit
 from denkmal_kit import cloud, dress, egg, empty, path, smooth
 from tier_packen import bake, ball, cutout, dressed, hairs, material, moved, numbers, save
 from tier_scan import scanned
@@ -175,10 +175,25 @@ def coat(p, n):
     x, y, z = p.T
     c = mix(tones("#2e211a"), tones("#5d3f28"), smooth(-0.002, 0.004, x) * smooth(-0.3, 0.7, n[:, 2]))
     c = mix(c, tones("#1c1512"), smooth(0.0, -0.8, n[:, 2]))
-    long = np.interp(x, [-0.0155, -0.0120, -0.0050, -0.0010, 0.0045, 0.0060, 0.0072, 0.0100], [0.0008, 0.0010, 0.0013, 0.0020, 0.0019, 0.0011, 0.0006, 0.0005]).astype(np.float32)
+    return c
+
+
+def fleece(ob, N=5200):
+    """The long soft hairs of the breast, and shorter ones on the head and the rear. They start at corners of the skin and lie to the back."""
+    rng = np.random.default_rng(9)
+    p, n = numbers(ob.data.vertices, "co", 3), numbers(ob.data.vertices, "normal", 3)
+    x = p[:, 0]
+    long = np.interp(x, [-0.0155, -0.0120, -0.0050, -0.0010, 0.0045, 0.0060, 0.0072, 0.0100], [0.0006, 0.0007, 0.0010, 0.0021, 0.0019, 0.0011, 0.0006, 0.0004])
+    often = np.interp(x, [-0.0160, -0.0060, -0.0010, 0.0050, 0.0072, 0.0100], [0.5, 0.6, 1.6, 1.6, 0.9, 0.4])
     for e, _ in EYES:
-        long = long * (1 - near(p, e, (0.0011, 0.0009, 0.0011)))
-    return c, long, np.tile(np.array((-1.0, 0, 0.12), np.float32), (len(p), 1))
+        often = often * (np.linalg.norm((p - np.array(e)) / (0.0011, 0.0009, 0.0011), axis=1) > 1)
+    i = rng.choice(len(p), N, replace=False, p=often / often.sum())
+    way = n[i] * np.where(x[i] > -0.003, 0.75, 0.35)[:, None] + (-0.75, 0, 0) + rng.normal(0, 0.22, (N, 3))
+    way /= np.linalg.norm(way, axis=1, keepdims=True)
+    size, breast = long[i] * (0.6 + 0.7 * rng.random(N)), x[i] > -0.0022
+    rows = [(p[k] - n[k] * 0.00003, way[j], size[j], 0.000028, (-0.5, 0, -0.1)) for j, k in enumerate(i)]
+    return [hairs("pelz-brust", [r for r, on in zip(rows, breast) if on], lambda u, v: mix(mix(tones("#4a3020"), tones("#7a4f2c"), u), tones("#b98a52"), 0.55 * smooth(0.45, 1.0, v)), 0.7),
+            hairs("pelz-hinten", [r for r, on in zip(rows, breast) if not on], lambda u, v: mix(mix(tones("#241a14"), tones("#3d2b1e"), u), tones("#6e5238"), 0.5 * smooth(0.5, 1.0, v)), 0.7)]
 
 
 FEELERS = [[[0.0074, 0.0006 * s, 0.0010, 0.00016], [0.0115, 0.0034 * s, 0.0040, 0.00012], [0.0165, 0.0068 * s, 0.0062, 0.00012], [0.0190, 0.0085 * s, 0.0068, 0.00016], [0.0203, 0.0094 * s, 0.0070, 0.00036], [0.0212, 0.0100 * s, 0.0071, 0.00028]] for s in (-1, 1)]
@@ -251,18 +266,15 @@ def build(file, out):
     empty()
     masks, above, below, away = wings(file)
     parts = [spread("fluegel-oben", masks, away, above, False), spread("fluegel-unten", masks, away, below, True)]
-    parts.append(dressed(body().mesh("body", 1), 7000, 512, "fell", coat, 0.85, reach=0.0003, grit=0.00002))
+    skin = body().mesh("body", 1)
+    parts += fleece(skin)
+    parts.append(dressed(skin, 7000, 512, "leib", coat, 0.85, reach=0.0003, grit=0.00002))
     parts.append(dressed(limbs().mesh("limbs", 1), 7000, 512, "beine", horn, 0.6, 0.2, 0.0002, grit=0.00002))
     parts += [ball(f"auge-{i}", at, Frame(at, tuple(np.array(at) + way)).turn(), 0.00085, lambda u, v: mix(tones("#2a1a12"), tones("#0e0906"), smooth(0.2, 0.9, np.hypot(u, v))), 64) for i, (at, way) in enumerate(EYES)]
     moved(parts, (0.001, 0, TOP))
     parts += thistle(np.random.default_rng(6))
     for ob in parts:
         ob.data.transform(leaning())
-        fur = ob.data.attributes.get("_FUR")
-        if fur:
-            f = numbers(fur.data, "color", 4)
-            f[:, :3] = f[:, :3] @ np.array(leaning().to_3x3(), np.float32).T
-            fur.data.foreach_set("color", f.ravel())
     moved(parts, (-0.010, 0, 0.003))
     save(out, parts, 118)
 

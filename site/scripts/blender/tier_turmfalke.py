@@ -219,17 +219,18 @@ def plumes(ob):
             q, n = around(0.006 + 0.010 * row, np.radians(-90 + 17 * k + 8 * (row % 2)))
             if q is not None:
                 c.lay(q, aim * 0.8 + back * 0.3, 0.032 - 0.001 * row, 0.013, 2, 0.02, 0.0010, 0.5)
-    # Breast and belly, from the tail up to the neck: rows that lie over each other, with drops that get smaller toward the throat.
-    for row in range(22):
-        at = np.interp(row, [0, 12, 21], [0.022, 0.118, 0.160])
-        size = np.interp(row, [0, 6, 13, 21], [0.021, 0.0185, 0.0135, 0.0100])
+    # Breast and belly, from the tail up to the neck and from wing to wing: rows that lie over each other, with drops that get smaller toward the throat.
+    for row in range(27):
+        at = np.interp(row, [0, 12, 26], [0.022, 0.118, 0.180])
+        size = np.interp(row, [0, 6, 13, 26], [0.021, 0.0185, 0.0135, 0.0090])
         step = np.degrees(size * 0.44 / 0.036)
-        for a in np.arange(-90 - 5 * step, -90 + 5.01 * step, step):
-            a += rng.uniform(-2, 2) + (row % 2) * step / 2
+        many = round(np.interp(row, [0, 5, 10, 20, 26], [70, 80, 105, 105, 100]) / step)
+        for k in range(-many, many + 1):
+            a = -90 + k * step + rng.uniform(-2, 2) + (row % 2) * step / 2
             q, n = around(at + rng.uniform(-0.001, 0.001), np.radians(a))
             if q is None or q[2] < 0.052 and q[0] > -0.02:
                 continue
-            drop = rng.random() < np.interp(row, [0, 3, 13, 18], [0.1, 0.60, 0.45, 0.0])
+            drop = rng.random() < np.interp(row, [0, 3, 13, 20, 24], [0.1, 0.60, 0.50, 0.35, 0.0])
             c.lay(q, back, size * rng.uniform(0.92, 1.08), size * 0.62, 3 if drop else 2, 0.055, 0.0007)
     # The wings.
     for s in (-1, 1):

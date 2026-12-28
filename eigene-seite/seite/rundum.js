@@ -41,6 +41,11 @@ function turntable(box, model, name, calm, look, seen) {
   // The model stands on z = 0 in Blender, so its ground is at 0 here too, whatever lies below it.
   const size = new Box3().setFromObject(model), { center, radius } = size.getBoundingSphere(new Sphere()), tall = size.max.y - max(0, size.min.y), wide = max(size.max.x - size.min.x, size.max.z - size.min.z), middle = new Vector3(0, size.max.y - tall / 2, 0);
   model.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
+  // The ground reaches a little farther than whatever lies on it, such as a log.
+  let reach = radius * 0.62;
+  model.traverse(({ isMesh, geometry, matrixWorld }) => {
+    for (let i = isMesh ? geometry.attributes.position.count : 0, spot = new Vector3(); i-- > 0;) if (spot.fromBufferAttribute(geometry.attributes.position, i).applyMatrix4(matrixWorld).y < radius * 0.02) reach = max(reach, 1.08 * Math.hypot(spot.x, spot.z));
+  });
   // Phones get fewer layers of hair.
   const hair = grow(model, matchMedia("(pointer: coarse)").matches ? 12 : 22);
   // The light stays where the viewer is, as if the model stood on a turntable. So its back isn't dark either.
@@ -51,7 +56,7 @@ function turntable(box, model, name, calm, look, seen) {
   Object.assign(sun.shadow.camera, { left: -radius, right: radius, top: radius, bottom: -radius, near: radius * 0.1, far: radius * 4 });
   sun.shadow.radius = 3;
   sun.shadow.normalBias = radius * 0.004;
-  const floor = new Mesh(new CircleGeometry(radius * 0.62, 72).rotateX(-PI / 2), new ShadowMaterial({ opacity: 0.28 })), disc = new Mesh(new CircleGeometry(radius * 0.62, 72).rotateX(-PI / 2), new MeshStandardMaterial({ color: "#a8946c", roughness: 1 }));
+  const ground = new CircleGeometry(reach, 72).rotateX(-PI / 2), floor = new Mesh(ground, new ShadowMaterial({ opacity: 0.28 })), disc = new Mesh(ground, new MeshStandardMaterial({ color: "#a8946c", roughness: 1 }));
   floor.position.y = radius * 0.001; disc.position.y = radius * 0.0005;
   floor.receiveShadow = disc.receiveShadow = true;
   scene.add(model, sun, sun.target, disc, floor);
