@@ -13,6 +13,8 @@ export type GearName = (typeof GEAR)[number] | SoloName;
 export type Worn = GearName | "jetpack";
 /** How many people fit, with whoever drives. Everything that can be chosen takes someone along. */
 export const SEATS = { coupe: 4, bike: 2, carpet: 2, duck: 2, tub: 2, cloud: 2 } as const;
+/** The person at this screen, as the one who takes others along. */
+export const ME = "me";
 /** Whether others can come along on it. */
 export const shared = (way: unknown): way is keyof typeof SEATS => typeof way === "string" && Object.hasOwn(SEATS, way);
 /** Every way to get around, in one list. */

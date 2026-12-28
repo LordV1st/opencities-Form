@@ -55,7 +55,8 @@ export function hedgesOf({ hedges, bushes, ground, group, uniforms, defines, sma
     skin.renderOrder = 11; shadow.renderOrder = 6.1; group.add(skin, shadow);
     // A shadow reaches as far as the shader lays it, which is more than eight times the height of the hedge.
     const { center, radius } = g.boundingSphere!; Object.assign(shadow, { boundingSphere: new THREE.Sphere(center, radius + 8.4 * Math.max(...p.things.map((t) => t.tall + ("foot" in t ? t.foot : 0)))) });
-    p.made = { skin, shadow, shoots: shootsOn(shell, kind, best.many, chanceOf(Math.round(p.x * 7 + p.z * 13) + p.kind)) };
+    // Long shoots cover more of the skin, so fewer of them are enough.
+    p.made = { skin, shadow, shoots: shootsOn(shell, kind, best.many * Math.min(1, (0.26 / kind.shoot) ** 2), chanceOf(Math.round(p.x * 7 + p.z * 13) + p.kind)) };
   };
   const drop = (p: Patch) => { if (!p.made) return; p.made.skin.geometry.dispose(); group.remove(p.made.skin, p.made.shadow); p.made = undefined; };
 

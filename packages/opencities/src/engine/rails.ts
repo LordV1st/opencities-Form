@@ -2,7 +2,8 @@ import * as THREE from "three";
 import type { Ground } from "./hills.ts";
 import { railFragment, railVertex, trainFragment, trainVertex, wireFragment, wireVertex } from "./rail-shaders.ts";
 import { buildThings, pacer, soften, type Things } from "./rail-parts.ts";
-import { secondsIn, shownAt } from "./bus-times.ts";
+import type { Boarded } from "./aboard.ts";
+import { secondsIn, shownAt, until } from "./bus-times.ts";
 import { timeline, type Way } from "./timetable.ts";
 
 /** One car of a train. `long` is its length in meters. `paint` is the color of its sides, of the band over its windows, of its lowest part and of its roof. Its `doors` can have a color of their own, and a line of the color `low` can run along its bottom. The front of a car with a `nose` narrows over that many meters, and can have a color of its own, `front`. */
@@ -46,6 +47,8 @@ const GAP = 0.6, HALF = 1.9, SQUARE = 2400;
 const CLOSE = 420;
 /** How high the wire hangs over the rails, in meters. */
 const CONTACT = 5.5;
+/** Whoever gets in does so this many seconds before the train leaves, while its doors are open. */
+const EARLY = 14;
 /** The points of a packed line, as [x, up, z] in the scene. */
 export function lineOf(line: number[], from = 0): Point[] {
   const out: Point[] = [];
@@ -263,7 +266,7 @@ export async function buildRails(data: Rails, ground: Ground, skin: Skin, rest: 
     for (const m of Object.values(close)) m.clear();
     // Only the cars that are out right now are handed to the graphics card. Most of a day's trains aren't.
     for (const r of running) {
-      const t = (((clock - r.start) % r.round) + r.round) % r.round, away = t > r.time.total, front = away ? 0 : r.time.at(t), doors = away ? 0 : r.time.doors(t);
+      const t = until(clock, r.start, r.round), away = t > r.time.total, front = away ? 0 : r.time.at(t), doors = away ? 0 : r.time.doors(t);
       r.cars.forEach((car, i) => {
         const s = front - car.behind, reach = car.long * 0.34;
         if (away || s - car.long / 2 < -0.7 || s + car.long / 2 > r.way.long + 0.7 || r.way.hidden.some(([a, b]) => s - car.long / 2 > a + 4 && s + car.long / 2 < b - 4)) return;
@@ -290,6 +293,8 @@ export async function buildRails(data: Rails, ground: Ground, skin: Skin, rest: 
     for (const [kind, mesh] of Object.entries(meshes)) { mesh.count = next[kind] ?? 0; mesh.visible = mesh.count > 0; mesh.instanceMatrix.needsUpdate = true; }
     for (const m of Object.values(close)) m.done();
   };
+  /** The stop of a way that is closest to a spot, and how far away that is. */
+  const stopNear = (way: Running["way"], x: number, z: number) => way.stops.map(([at], stop) => { const p = spot(way, at, fore); return { stop, far: Math.hypot(p.x - x, p.z - z) }; }).reduce((a, b) => (b.far < a.far ? b : a), { stop: -1, far: Infinity });
   place();
   return {
     group,
@@ -304,6 +309,32 @@ export async function buildRails(data: Rails, ground: Ground, skin: Skin, rest: 
     },
     /** Seconds since the timetable began. Films set it, so each take shows the same trains. */
     clock: (to?: number) => { if (to !== undefined) { clock = to; set = true; place(); } return clock; },
+    /** The next train of each route from the stop closest to a spot, if one is at most `reach` meters away: its trip, where it goes, and when it leaves there, by the clock of the timetable. */
+    leaving(x: number, z: number, reach: number) {
+      const now = data.timeZone ? secondsIn(data.timeZone) : clock, soonest = (a: { at: number }, b: { at: number }) => until(a.at, now, data.period) - until(b.at, now, data.period);
+      return ways.flatMap((way, route) => {
+        const { stop, far } = stopNear(way, x, z);
+        if (far > reach) return [];
+        return data.trips.flatMap(([r, name, start]) => { const its = r === route && running.find((q) => q.way === way && q.start === start); return its ? [{ trip: `${route}:${start}`, name, at: start + its.time.leaves[stop] }] : []; }).sort(soonest).slice(0, 1);
+      }).sort(soonest);
+    },
+    /** Lets someone get into the train of a trip at its stop closest to a spot. For that, all trains go to that moment of the timetable, and `leave` brings them back to the real one. */
+    board(trip: string, x: number, z: number): Boarded | null {
+      const [route, start] = trip.split(":").map(Number), r = running.find((q) => q.way === ways[route] && q.start === start), { stop } = r ? stopNear(r.way, x, z) : { stop: -1 };
+      if (!r || stop < 0) return null;
+      clock = start + r.time.leaves[stop] - EARLY; set = true;
+      place();
+      const [{ long }] = r.cars, { long: end } = r.way, a = new THREE.Vector3(), b = new THREE.Vector3();
+      return {
+        seat(ahead = 0) {
+          const front = r.time.at(until(clock + ahead, start, r.round));
+          if (front < long || front > end) return null;
+          spot(r.way, front - long * 0.16, a); spot(r.way, front - long * 0.84, b);
+          return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2, heading: Math.atan2(a.x - b.x, b.z - a.z), slope: Math.atan2(a.y - b.y, Math.hypot(a.x - b.x, a.z - b.z)), front: long / 2, eyes: 2.75 };
+        },
+        leave() { if (data.timeZone) { clock = real(); set = false; } place(); },
+      };
+    },
     /** Leaves out what is too small to see from far away. */
     follow(distance: number, eye?: THREE.Vector3) { posts.visible = wire.visible = distance < 1600; if (eye) { beside?.follow(eye); if (!from || from.distanceTo(eye) > 10) { (from ??= new THREE.Vector3()).copy(eye); place(); } } },
     /** What casts a shadow besides the buildings. */

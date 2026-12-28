@@ -1,0 +1,15 @@
+{
+  "id": "wegekreuz-ennigerloher-strasse",
+  "name": "Hecke am Wegekreuz an der Ennigerloher Straße",
+  "by": "LordV1st",
+  "checked": "2026-12-28",
+  "notes": "Seen in a photo by Ath (CC0) on Wikimedia Commons: a tall clipped hedge behind the cross and two hydrangeas in front of it. The sizes, and that the hedge is of yew, are estimated.",
+  "hedges": [
+    {"line": [ [51.82347, 8.1104431], [51.8234467, 8.1104539], [51.8234284, 8.1103505] ], "kind": "yew", "tall": 2, "wide": 0.9}
+  ],
+  "bushes": [
+    {"at": [51.8234585, 8.1104152], "kind": "privet", "tall": 0.75, "wide": 0.95},
+    {"at": [51.8234521, 8.1103841], "kind": "privet", "tall": 1, "wide": 0.95}
+  ],
+  "clear": {"trees": [ [ [51.823434, 8.1104719], [51.8234117, 8.1103462], [51.8234722, 8.1103181], [51.8234944, 8.1104439] ] ]}
+}

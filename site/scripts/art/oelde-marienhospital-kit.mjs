@@ -11,9 +11,9 @@ export const H = frame(18.65, -666.77, 3.85);
 // ---- Surfaces ----
 
 /** Exposed concrete: small stones in light cement, and the marks of the formwork every half meter. `stain` lets the rain of fifty years run down from its upper edge. */
-export const concrete = ({ stain = 0, k = 7 } = {}) => {
+export const concrete = ({ stain = 0, k = 7, px = 512 } = {}) => {
   const fine = grid(256, (u, v) => cloud(u, v, 90, k, 2)), wide = grid(128, (u, v) => cloud(u, v, 5, k + 5, 4)), run = grid(256, (u, v) => cloud(u, v * 0.05, 46, k + 11, 3)), broad = grid(128, (u, v) => cloud(u, v * 0.1, 9, k + 17, 3));
-  return relief(512, 512, (u, v) => {
+  return relief(px, px, (u, v) => {
     const grain = fine((u * 2) % 1, (v * 2) % 1) - 0.5, half = (u * 4) % 1, joint = min(half, 1 - half) < 0.012 ? 1 : 0, pebble = smooth(0.62, 0.74, fine((v * 2 + 0.3) % 1, (u * 2 + 0.6) % 1)), worn = stain * (0.62 * (1 - smooth(0.05, 0.62, v)) + max(0, min(1, (run(u, v) - 0.4) * 1.9 + (broad(u, v) - 0.45) * 1.5)) * 0.55 * (1 - smooth(0.2 + broad(u, 0.5) * 0.7, 1.02, v)));
     return [...rgb("#dddbd5").map((c, i) => (c + grain * 38 + (wide(u, v) - 0.5) * 16 - pebble * 32 - joint * 24) * (1 - worn * [0.42, 0.425, 0.43][i])), 0.62 + grain * 0.5 + pebble * 0.2 - joint * 0.45];
   });

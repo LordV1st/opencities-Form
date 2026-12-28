@@ -1,0 +1,17 @@
+{
+  "id": "wegekreuz-wiedenbruecker-strasse",
+  "name": "Beet am Wegekreuz an der Wiedenbrücker Straße",
+  "by": "LordV1st",
+  "checked": "2026-12-28",
+  "notes": "Seen in photos by Ath (CC0) on Wikimedia Commons: low shrubs around the cross, and a low fence of wood behind it. The kinds and sizes are estimated.",
+  "fences": [
+    {"line": [ [51.8358574, 8.200293], [51.8358668, 8.2003641] ], "kind": "rails", "tall": 0.6}
+  ],
+  "bushes": [
+    {"at": [51.8358398, 8.2003125], "kind": "privet", "tall": 0.8, "wide": 1.3},
+    {"at": [51.8358388, 8.2003262], "kind": "privet", "tall": 0.6, "wide": 1},
+    {"at": [51.835845, 8.2003449], "kind": "honeysuckle", "tall": 0.7, "wide": 1.2},
+    {"at": [51.8358496, 8.2003032], "kind": "honeysuckle", "tall": 0.8, "wide": 1.2}
+  ],
+  "clear": {"trees": [ [ [51.8358609, 8.2002844], [51.8358702, 8.2003555], [51.8358263, 8.2003706], [51.835817, 8.2002995] ] ]}
+}

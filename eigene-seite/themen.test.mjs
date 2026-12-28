@@ -6,6 +6,8 @@ import test, { mock } from "node:test";
 globalThis.AUSBLICK = true;
 const { GROUPS, MENU, THEMES, answering, fitting } = await import("./seite/themen.js");
 const { nearest } = await import("./seite/themen/naechste.js");
+const { entriesOf } = await import("./seite/orte.js");
+const { search } = await import("./seite/suche.js");
 const { LINE_COLORS } = await import("../packages/opencities/src/engine/buses.ts");
 const html = readFileSync(new URL("./seite/index.html", import.meta.url), "utf8");
 
@@ -28,6 +30,11 @@ test("every theme has what the menu needs", () => {
 
 /** How light a color is, as in the rules for accessible pages. */
 const light = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
+test("whoever searches for the short name of a theme gets no other theme first", () => {
+  const list = entriesOf(THEMES).filter((entry) => entry.theme);
+  for (const theme of THEMES) { const [first] = search(list, theme.short); assert.ok(!first || first.theme === theme, `${theme.short} leads to ${first?.name}`); }
+});
+
 test("the white icon is easy to see on the color of its theme", () => {
   for (const { id, color } of MENU) assert.ok(1.05 / (light(color) + 0.05) >= 4, `${id}: ${(1.05 / (light(color) + 0.05)).toFixed(1)}`);
 });

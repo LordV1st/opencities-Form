@@ -115,7 +115,7 @@ export async function loadCar(url: string, renderer: THREE.WebGLRenderer, light:
   let env = surroundings(renderer, light), seen = "", since = 0, spin = 0, left = 0, lean = 0, nose = 0, dip = 0, burst = 0, was = 0;
   const look = () => light.uMid.value.getHexString() + light.uDisc.value.x.toFixed(1);
   seen = look();
-  const { root, wheels, tail, materials } = coupe(parts, env, color), group = new THREE.Group(), pivot = new THREE.Group(), jets = jetsOf(renderer, light);
+  const { root, wheels, tail, materials } = coupe(parts, env, color), group = new THREE.Group(), pivot = new THREE.Group(), jets = jetsOf(renderer, light.uNight);
   // Rolls turn around the middle of the car, not its wheels.
   pivot.position.y = 0.62; root.position.y = -0.62; pivot.rotation.order = "YXZ";
   pivot.add(root);

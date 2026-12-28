@@ -4,12 +4,16 @@ import { colorOf, type Buses, type What } from "./buses.ts";
 const node = (tag: string, css: string, text = "") => { const n = document.createElement(tag); n.style.cssText = css; n.textContent = text; return n; };
 const chipCss = (line: number, on = true) => `display:inline-block;min-width:38px;box-sizing:border-box;padding:2px 6px;border-radius:5px;border:0;background:${on ? colorOf(line) : "#c9cfd2"};color:#000;font:700 13px/1.35 system-ui,sans-serif;text-align:center`;
 
+/** What a page does when someone wants to ride in the bus of the card. `trip` is what `board` on the running city takes. */
+export type BusRide = { name: string; press: (trip: string) => void };
+
 /**
  * The small card over a stop or a bus: what leaves next, or where it goes. It holds only names, numbers and times, so it
  * needs no translation. Tapping a line's number shows only the way of that line. `note` is a line of the page's own words at the
- * bottom, such as that these times aren't live, and `shut` what screen readers call its ×.
+ * bottom, such as that these times aren't live, and `shut` what screen readers call its ×. With `aboard`, the card
+ * of a bus has a button with that name to ride in it.
  */
-export function busCard(box: HTMLElement, buses: Buses, wake: () => void, gone: () => void, note = "", shut = "×") {
+export function busCard(box: HTMLElement, buses: Buses, wake: () => void, gone: () => void, note = "", shut = "×", aboard?: BusRide & { /** Whether they could get in, which nobody can who walks. */ free: () => boolean }) {
   const { file } = buses, card = node("div", "position:absolute;left:0;top:0;width:264px;max-width:calc(100% - 16px);box-sizing:border-box;padding:10px 12px 8px;border-radius:12px;background:rgba(255,255,255,.96);color:#17211c;font:500 13px/1.4 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.32);visibility:hidden;z-index:3;user-select:none;-webkit-user-select:none;outline:none");
   card.setAttribute("role", "dialog");
   card.tabIndex = -1;
@@ -55,6 +59,7 @@ export function busCard(box: HTMLElement, buses: Buses, wake: () => void, gone: 
     r.append(node("span", "flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap", text), node("span", "flex:none;font-variant-numeric:tabular-nums;font-weight:700", time));
     return r;
   };
+  const ride = (trip: string) => { const b = node("button", "display:block;width:100%;min-height:44px;margin-top:8px;padding:4px 10px;border:0;border-radius:10px;background:#17211c;color:#fff;font:700 15px/1.2 system-ui,sans-serif;cursor:pointer", aboard!.name); b.addEventListener("click", () => { close(); aboard!.press(trip); }); return b; };
   const foot = (text: string) => { const f = node("div", "margin-top:6px;padding-top:5px;border-top:1px solid #e2e6e4;color:#66716c;font-size:11px", text); if (note) f.append(node("div", "margin-top:2px;color:#17211c;font-size:12px", note)); return f; };
   const fill = () => {
     if (!what) return;
@@ -63,7 +68,7 @@ export function busCard(box: HTMLElement, buses: Buses, wake: () => void, gone: 
     if ("bus" in what) {
       if (!trip) return close();
       const r = file.routes[trip.route], left = r.calls.filter(([, , , go]) => trip.start + go + trip.late > now), line = file.lines[r.line];
-      put(head(r.to, node("span", chipCss(r.line), line.ref)), ...left.slice(0, 5).map(([s, , , go, due]) => row(null, file.stops[s].name, clockOf(trip.start + (due >= 0 ? due : go)))), foot([line.by?.split(";")[0], day].filter(Boolean).join(" · ")));
+      put(head(r.to, node("span", chipCss(r.line), line.ref)), ...left.slice(0, 5).map(([s, , , go, due]) => row(null, file.stops[s].name, clockOf(trip.start + (due >= 0 ? due : go)))), ...(aboard?.free() ? [ride(what.bus)] : []), foot([line.by?.split(";")[0], day].filter(Boolean).join(" · ")));
     } else {
       const here = buses.together(what.stop), s = file.stops[what.stop], next = here.flatMap((i) => departuresAt(file, i, now, 5000).map((d) => ({ ...d, letter: file.stops[i].letter }))).filter((d) => only === null || d.line === only), wait = (t: number) => until(t, Math.floor(now / 60) * 60);
       const chips = node("div", "display:flex;flex-wrap:wrap;gap:4px;margin:2px 0 6px");

@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { signFragment, signVertex } from "./trail-shaders.ts";
-import { far, finer, inksOf, shapeOf, sidesOf, unevenOn, type Point } from "./ribbon.ts";
+import { aimAt, far, finer, heightsOf, inksOf, pointsOf, shapeOf, sidesOf, unevenOn, type Point } from "./ribbon.ts";
 import { roadHeight } from "./road-height.ts";
 import type { Ground } from "./hills.ts";
 
@@ -27,8 +27,6 @@ export type Strand = { route: number; way: number; line: Point[]; side: Point[];
 const COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"];
 /** The ways without a name are thin and white, with a dark edge. */
 const PLAIN = "#ffffff", /** Meters over which a route moves over when another one joins it. */ EASE = 40, THIN = 0.62;
-
-const pointsOf = (d: number[]) => { const out: Point[] = []; let x = 0, y = 0; for (let i = 0; i < d.length; i += 2) out.push([(x += d[i]) / 10, (y += d[i + 1]) / 10]); return out; };
 
 /** The strands of one kind. Routes on the same way lie side by side in the order of the file, and a street of the net is only drawn where no route with a name runs. `uneven` says that the ground between two points isn't straight, so that a strand gets more points there and never dips into the street. */
 export function strandsOf({ routes, ways }: Pick<TrailFile, "routes" | "ways">, kind: TrailKind, uneven: (a: Point, b: Point) => boolean = () => false): Strand[] {
@@ -67,7 +65,7 @@ export function strandsOf({ routes, ways }: Pick<TrailFile, "routes" | "ways">, 
 
 /** The signposted routes of a place. Nothing shows until someone asks for the ones to cycle or the ones to walk. */
 export function trailsOf({ file, ground, decks, scene, uniforms: { uFar }, scale, dense, spot, from, still, wake }: Host) {
-  const group = new THREE.Group(), trash: { dispose(): void }[] = [], keep = <T extends { dispose(): void }>(t: T) => { trash.push(t); return t; }, v = new THREE.Vector3();
+  const group = new THREE.Group(), trash: { dispose(): void }[] = [], keep = <T extends { dispose(): void }>(t: T) => { trash.push(t); return t; };
   scene.add(group);
   const { routes, nodes } = file, road = roadHeight(ground, decks), turn = { bike: 0, foot: 0 };
   const colors = routes.map((r) => (r.kind === "net" ? PLAIN : COLORS[turn[r.kind]++ % COLORS.length]));
@@ -80,7 +78,7 @@ export function trailsOf({ file, ground, decks, scene, uniforms: { uFar }, scale
     const had = layers.get(kind);
     if (had) return had;
     const strands = strandsOf(file, kind, unevenOn(ground)), known = new Map<number, number[]>(), uShow = { value: 0 };
-    const heights = strands.map(({ way, line, side }) => known.get(way) ?? known.set(way, line.map(([x, y], i) => { const [a, b] = side[i], l = Math.hypot(a, b) || 1; return road(x, -y, -b / l, -a / l); })).get(way)!);
+    const heights = strands.map(({ way, line, side }) => known.get(way) ?? known.set(way, heightsOf(line, side, road)).get(way)!);
     const shape = keep(shapeOf(strands.map(({ route, line, side, shift }, s) => { const plain = routes[route].kind === "net"; return { line, side, shift, up: heights[s], color: colors[route], ...(plain && { edge: "#33424c", wide: THIN }), of: route }; })));
     const meshes = inksOf({ uFar, uScale: scale, uDense, uWide, uLeast, uLift, uChosen, uShow }).map((ink, i) => {
       const mesh = new THREE.Mesh(shape, keep(ink));
@@ -154,23 +152,12 @@ export function trailsOf({ file, ground, decks, scene, uniforms: { uFar }, scale
     /** The route or junction at a spot on the screen, in pixels from the top left, and how far away it is. `id` fits `choose`. */
     under(px: number, py: number, camera: THREE.PerspectiveCamera, width: number, height: number, slack: number): { id: string; far: number; way?: number; sign?: true } | null {
       if (!kind) return null;
-      const seen = (x: number, y: number, z: number): [x: number, y: number, far: number] | null => { v.set(x, y, z); const away = v.distanceTo(camera.position); v.project(camera); return v.z > 1 ? null : [(v.x * 0.5 + 0.5) * width - px, (0.5 - v.y * 0.5) * height - py, away]; };
+      const aim = aimAt(px, py, camera, width, height);
       let best: { id: string; far: number; way?: number; sign?: true } | null = null, near = 1;
-      if (kind === "bike") stand.forEach((p, i) => { const s = seen(p.x, p.y, p.z), off = s && s[2] < uNear.value ? Math.hypot(s[0], s[1]) / (16 + slack) : 1; if (off < near) { near = off; best = { id: nodes[i].ref, far: s![2], sign: true }; } });
+      if (kind === "bike") stand.forEach((p, i) => { const s = aim.spot(p.x, p.y, p.z), off = s && s[2] < uNear.value ? Math.hypot(s[0], s[1]) / (16 + slack) : 1; if (off < near) { near = off; best = { id: nodes[i].ref, far: s![2], sign: true }; } });
       if (best) return best;
-      const per = height / (2 * Math.tan((camera.fov * Math.PI) / 360)), { strands, heights } = layerOf(kind);
-      strands.forEach(({ route, way, line, side, shift }, n) => {
-        let last: [number, number, number] | null = null;
-        for (let i = 0; i < line.length; i++) {
-          const x = line[i][0], y = heights[n][i] + uLift.value, z = -line[i][1], away = v.set(x, y, z).distanceTo(camera.position), over = shift[i] * Math.max(uLeast.value, (uWide.value * away) / per) * 2.05;
-          const now = seen(x + side[i][0] * over, y, z - side[i][1] * over);
-          if (now && last) {
-            const dx = now[0] - last[0], dy = now[1] - last[1], t = Math.min(1, Math.max(0, -(last[0] * dx + last[1] * dy) / (dx * dx + dy * dy || 1))), off = Math.hypot(last[0] + dx * t, last[1] + dy * t) / (Math.max(uWide.value, (uLeast.value * per) / away) + slack);
-            if (off < near) { near = off; best = { id: routes[route].id, far: last[2] + (now[2] - last[2]) * t, way }; }
-          }
-          last = now;
-        }
-      });
+      const { strands, heights } = layerOf(kind);
+      strands.forEach(({ route, way, ...strand }, n) => { const hit = aim.strip({ ...strand, up: heights[n] }, { uWide, uLeast, uLift }, slack); if (hit && hit.off < near) { near = hit.off; best = { id: routes[route].id, far: hit.far, way }; } });
       return best;
     },
     /** For tests and pictures. */

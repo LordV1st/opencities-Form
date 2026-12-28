@@ -335,6 +335,18 @@
       "used": "Colors of walls, the paving of the town center, and the shapes of the schools and the town hall"
     },
     {
+      "name": "Photographers at Wikimedia Commons",
+      "license": "Various open licenses",
+      "url": "https://commons.wikimedia.org/wiki/",
+      "used": "Photos of the listed monuments, only looked at to build them. SOURCES.md names who took them"
+    },
+    {
+      "name": "Kreis Warendorf, Schrägluftbilder 2019",
+      "license": "Datenlizenz Deutschland Namensnennung 2.0, as the terms of the portal say",
+      "url": "https://geoportal.kreis-warendorf.de/",
+      "used": "Heights and roofs of three churches, a chapel, a windmill, a castle wall and Haus Geist, and the shapes of three more buildings, measured in the photos and in the 3D mesh made from them"
+    },
+    {
       "name": "Terrain Tiles (Mapzen, hosted by AWS)",
       "license": "Various open licenses",
       "url": "https://github.com/tilezen/joerd/blob/master/docs/attribution.md",

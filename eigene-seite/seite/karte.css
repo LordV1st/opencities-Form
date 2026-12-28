@@ -136,8 +136,14 @@ body:has(#sheet.low:not([hidden])) #hint{top:calc(118px + env(safe-area-inset-to
 .roams:not(.shoots) #sheet{display:none}
 /* The photo mode: what is around the frame gets darker, and below it are the shapes, the shutter and the way to the light. On a phone the credit stands in the frame meanwhile. */
 .shoots :is(#menu,#ways,#skip,#credit,#here,#light,#photos){display:none}
-.shoots :is(#over,#leave,#street,#plan,#weather,#pad,#moves){visibility:hidden}
-.shoots #city::after{display:none}
+/* What someone rides in, with the way out. It floats over the lower edge of the map. */
+#ride{position:absolute;left:0;right:0;bottom:12px;z-index:3;width:fit-content;max-width:calc(100% - 20px);margin:0 auto;padding:10px 12px;border-radius:14px;background:var(--cream);color:var(--ink);box-shadow:var(--shade)}
+#ride p{margin:0 0 8px;line-height:1.3}
+#ride small{display:block;color:#6b4a43}
+#ride button{flex:1 1 auto;padding:4px 14px;white-space:nowrap}
+#ride:not([hidden])~:is(#weather,#hint){visibility:hidden}
+.shoots :is(#over,#leave,#street,#plan,#weather,#pad,#moves,#ride){visibility:hidden}
+.shoots #city::after,.skies #city::after{display:none}
 .shoots #hint{top:calc(10px + env(safe-area-inset-top));bottom:auto!important;left:10px;right:78px;max-width:calc(100% - 88px)}
 #frame{position:absolute;z-index:1;box-shadow:0 0 0 2px #fffc,0 0 0 200vmax #1c0c09a6;pointer-events:none}
 #frame canvas{display:block;width:100%;height:100%}
@@ -149,10 +155,53 @@ body:has(#sheet.low:not([hidden])) #hint{top:calc(118px + env(safe-area-inset-to
 #shoot{width:62px;height:62px;border-radius:50%;background:#fff;box-shadow:inset 0 0 0 4px var(--brick),0 0 0 4px #fff;margin:4px;padding:0;overflow:hidden}
 #shoot span{font-size:0}
 #shoot[aria-busy=true]{background:var(--gold)}
+/* The phone held up to the sky: a ring in the middle, and an arrow around it to the next aircraft. The words below always take the same room, so that the ring stays where it is. */
+.skies :is(#menu,#ways,#skip,#over,#tools,#weather,#sheet,#ride){display:none}
+/* A finger that pushes the sky may land on the name of an aircraft. */
+.skies #city button{pointer-events:none}
+.skies #hint{top:calc(10px + env(safe-area-inset-top));bottom:auto!important}
+#ring{position:absolute;z-index:1;left:50%;top:50%;width:96px;height:96px;margin:-48px;border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 2px #1c0c0980,inset 0 0 0 2px #1c0c0980;pointer-events:none}
+/* Open above, where the name of the aircraft hangs. */
+#ring.hit{border-color:var(--gold);-webkit-mask-image:conic-gradient(from 62deg,#000 236deg,transparent 0);mask-image:conic-gradient(from 62deg,#000 236deg,transparent 0)}
+#ring svg{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px;stroke:var(--gold);stroke-width:3.5;filter:drop-shadow(0 0 2px #1c0c09) drop-shadow(0 0 2px #1c0c09);transform:rotate(var(--to,0deg)) translateY(-78px);will-change:transform}
+#ring:not(.lost) svg{display:none}
+#sky{grid-area:menu;z-index:5;padding:12px 14px max(12px,env(safe-area-inset-bottom));background:var(--brick)}
+#sky :is(h2,p){margin:2px 0 0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#sky h2{font-size:min(20px,5.1vw);line-height:1.25;min-height:25px}
+#sky p{min-height:23px}
+/* A line alone may take the room of both, such as why there is no aircraft. */
+#sky p:has(+p:empty){min-height:48px;white-space:normal}
+#sky p+p:empty{display:none}
+#sky small{display:block;margin:4px 0 10px;font-size:12px}
 #shot{width:min(860px,calc(100vw - 24px))}
 #print{display:block;max-width:100%;max-height:calc(100dvh - 240px);margin:8px auto 12px;border-radius:8px;box-shadow:var(--shade)}
 #does{flex-wrap:wrap;margin-top:14px}
 #does button{flex:1 1 auto;padding:4px 16px}
+/* The TV mode: all of the screen belongs to the map, and only the credit stays below it. Its words are for people who stand some meters away. */
+.watches{grid-template:"view" minmax(0,1fr) "credit" auto/minmax(0,1fr)!important}
+.watches #credit .more{display:none}
+.watches #credit .less{display:inline}
+.watches :is(#head,#menu,#over,#tools,#sheet,#skip,#weather,#hint){display:none!important}
+#tv{grid-area:view;position:relative;z-index:4;overflow:hidden;touch-action:none;cursor:none}
+#tv.awake{cursor:auto}
+#brand{position:absolute;left:calc(3vmin + env(safe-area-inset-left));top:calc(3vmin + env(safe-area-inset-top));margin:0;padding:.45em .8em;border-radius:12px;background:var(--brick);font-size:clamp(13px,1.9vmin,30px);line-height:1.25;box-shadow:var(--shade)}
+#brand strong{display:block;font-size:1.35em}
+#tells{position:absolute;left:calc(3vmin + env(safe-area-inset-left));bottom:3vmin;width:fit-content;max-width:min(calc(100% - 6vmin),34em);padding:.8em 1.1em;border-radius:16px;background:var(--cream);color:var(--ink);font-size:clamp(15px,2.5vmin,42px);line-height:1.35;box-shadow:var(--shade);opacity:0;transform:translateY(12px);transition:opacity .6s,transform .6s}
+.tells #tells{opacity:1;transform:none}
+#tells>*{margin:0}
+#tells h2{font-size:2em;line-height:1.12;overflow-wrap:anywhere}
+#tells h2+p{margin-top:.25em}
+#tells .kind{display:flex;align-items:center;gap:.5em;margin-bottom:.35em;font-weight:600;color:#6b4a43}
+#tells small{display:block;margin-top:.5em;font-size:max(12px,.62em);color:#6b4a43}
+#tells ul{display:flex;flex-wrap:wrap;gap:.3em 1.1em;margin-top:.6em;padding:0;list-style:none;font-size:.85em;font-variant-numeric:tabular-nums}
+#tells li{display:flex;align-items:center;gap:.4em}
+#tells li i{width:1.1em;height:1.1em;border-radius:4px;border:1px solid #6b4a43}
+#remote{position:absolute;right:calc(3vmin + env(safe-area-inset-right));top:calc(3vmin + env(safe-area-inset-top));display:flex;gap:6px;opacity:0;transition:opacity .3s}
+.awake #remote{opacity:1}
+#remote button{display:flex;align-items:center;gap:6px;padding:0 10px;background:var(--cream);color:var(--ink);box-shadow:var(--shade)}
+#remote button:last-child{padding:0 14px 0 10px}
+@media (max-width:559px){#remote{top:auto;bottom:3vmin;left:3vmin;right:3vmin}#remote button{flex:1;justify-content:center}#tells{transition:bottom .3s,opacity .6s,transform .6s}.awake #tells{bottom:calc(3vmin + 54px)}}
+@media (prefers-reduced-motion:reduce){#tells,#remote{transition:none}}
 /* A monument on its own, to turn around. */
 #round{width:min(760px,calc(100vw - 24px))}
 #round .sheet{display:flex;flex-direction:column;box-sizing:border-box;height:min(860px,calc(100dvh - 24px))}
@@ -206,6 +255,9 @@ body:has(#sheet.low:not([hidden])) #hint{top:calc(118px + env(safe-area-inset-to
 #sheet.low:not(.card){max-height:clamp(176px,33%,264px)}
 /* A theme that tells a story takes more, and always the same, so that the map above it stays where it is. */
 #sheet.low.roomy:not(.card){height:clamp(176px,46%,350px);max-height:none}
+/* A card leaves the map even more room: its first sentence is enough. */
+#sheet{--low:186px}
+#sheet.low.card{max-height:var(--low)}
 .low #page{overflow:hidden;touch-action:none;-webkit-mask-image:linear-gradient(#000 calc(100% - 30px),#0000);mask-image:linear-gradient(#000 calc(100% - 30px),#0000)}
 #pull svg{transition:transform .2s}
 #pull[aria-expanded=true] svg{transform:rotate(180deg)}
@@ -245,9 +297,11 @@ body:has(#sheet.low:not([hidden])) #hint{top:calc(118px + env(safe-area-inset-to
 .pair button{flex:1 1 0;padding:4px 8px;font-size:15px;line-height:1.2}
 .pair svg{width:20px;height:20px;margin-right:6px;vertical-align:-4.5px}
 .pair .slim{flex:none;width:44px;padding:0}
+.pair.wrap{flex-wrap:wrap}
+.pair.wrap button{flex-basis:40%}
 /* A list and the buttons beside it share one row wherever they fit, because the low sheet of a phone has no room for a second. iPhones zoom into a list with letters smaller than 16 px. */
 .picks{display:flex;flex-wrap:wrap;gap:4px}
-.picks select{flex:1 1 119px;min-width:0;min-height:44px;padding:0 21px 0 8px;font:inherit;font-weight:600;color:var(--ink);background:#f3e3cb url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232a1310' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9.500l6 6 6-6'/%3E%3C/svg%3E") right 4px center/17px no-repeat;border:0;border-radius:10px;-webkit-appearance:none;appearance:none;cursor:pointer}
+.picks select{flex:1 1 119px;min-width:0;min-height:44px;padding:0 21px 0 8px;font:inherit;font-weight:600;text-overflow:ellipsis;color:var(--ink);background:#f3e3cb url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232a1310' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9.500l6 6 6-6'/%3E%3C/svg%3E") right 4px center/17px no-repeat;border:0;border-radius:10px;-webkit-appearance:none;appearance:none;cursor:pointer}
 .picks .pair{flex:1 1 185px;gap:3px}
 .picks button{display:grid;place-items:center;align-content:center;gap:1px;padding:0;font-size:12.5px;line-height:1.1}
 .picks svg{margin:0}
@@ -276,7 +330,7 @@ body:has(#sheet.low:not([hidden])) #hint{top:calc(118px + env(safe-area-inset-to
 .slider .last{transform:translateX(calc(-100% + 15px))}
 .legend{list-style:none;padding:0}
 .legend li,.legend button{display:flex;align-items:center;gap:10px;font-size:15px}
-.legend li{min-height:30px}
+.legend li{min-height:30px;padding:3px 0}
 .legend button{width:calc(100% + 16px);padding:0 8px;margin:0 -8px;font-weight:400;text-align:left;background:none!important}
 .legend button[aria-pressed=true]{background:var(--gold)!important}
 .legend i{flex:none;width:18px;height:18px;border-radius:5px;border:1px solid #6b4a43}
@@ -285,6 +339,7 @@ body:has(#sheet.low:not([hidden])) #hint{top:calc(118px + env(safe-area-inset-to
 .legend small{font-size:14px;color:#6b4a43;font-variant-numeric:tabular-nums}
 .swatches{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
 .swatches:has(>:last-child:nth-child(6)){grid-template-columns:repeat(3,1fr)}
+.swatches:has(>:nth-child(4):last-child){grid-template-columns:repeat(4,1fr)}
 .swatches>*{display:grid;align-content:center;justify-items:center;gap:4px;min-height:46px;padding:0;font-size:12.5px;line-height:1.1;font-weight:600;border-radius:8px;white-space:nowrap}
 .swatches:has(>:nth-child(6):last-child){grid-template-columns:repeat(6,1fr)}
 .swatches i{width:calc(100% - 12px);height:14px;border-radius:4px;border:1px solid #6b4a43}
@@ -305,6 +360,20 @@ body:has(#sheet.low:not([hidden])) #hint{top:calc(118px + env(safe-area-inset-to
 .bars li{display:grid;grid-template-columns:92px 1fr 26px;align-items:center;gap:8px;white-space:nowrap;font-size:14.5px;line-height:1.55}
 .bars b{height:12px;border-radius:0 4px 4px 0;box-shadow:inset 0 0 0 1px #6b4a43}
 .bars small{font-size:14px;text-align:right;font-variant-numeric:tabular-nums}
+/* Bars that go up and down from one line, with a number at the end of each. */
+.swings figcaption{font-size:14px;color:#6b4a43}
+.swings ul{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2px;margin:4px 0 0;padding:0;list-style:none;text-align:center}
+.swings li{position:relative;min-width:0}
+.swings div{position:relative;height:calc(var(--up) + var(--down) + 34px)}
+.swings div::before{content:"";position:absolute;left:-1px;right:-1px;top:calc(var(--up) + 17px);border-top:1px solid #6b4a43}
+.swings b,.swings small{position:absolute}
+.swings b{left:15%;right:15%;height:var(--far);box-shadow:inset 0 0 0 1px #6b4a43}
+.swings .above b{bottom:calc(var(--down) + 17px);border-radius:3px 3px 0 0}
+.swings .below b{top:calc(var(--up) + 17px);border-radius:0 0 3px 3px}
+.swings small{left:0;right:0;font-size:12px;line-height:16px;letter-spacing:-.02em;white-space:nowrap;font-variant-numeric:tabular-nums}
+.swings .above small{bottom:calc(var(--down) + 17px + var(--far))}
+.swings .below small{top:calc(var(--up) + 18px + var(--far))}
+.swings i{display:block;font-size:13px;font-style:normal;color:#6b4a43}
 .cross{width:100%;border-collapse:collapse;font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .cross caption{padding-bottom:4px;font-size:14px;text-align:left;color:#6b4a43}
 .cross :is(th,td){padding:6px 0 6px 4px;text-align:left;font-weight:600}
@@ -363,7 +432,7 @@ dd{margin:0}
 
 
 /* Where the sheet fills the place it gets. */
-@media (min-width:900px),(orientation:landscape) and (max-height:520px) and (min-width:560px),(max-width:559px) and (max-height:420px){#sheet,#sheet:not(.card),#sheet.low:not(.card){align-self:stretch;width:100%;max-width:none;height:auto;max-height:none;margin:0;border-radius:0}}
+@media (min-width:900px),(orientation:landscape) and (max-height:520px) and (min-width:560px),(max-width:559px) and (max-height:420px){#sheet,#sheet:not(.card),#sheet.low:not(.card),#sheet.low.card{align-self:stretch;width:100%;max-width:none;height:auto;max-height:none;margin:0;border-radius:0}}
 /* A computer, and a phone held sideways: the menu and the sheet stand beside the map. */
 @media (min-width:900px),(orientation:landscape) and (max-height:520px) and (min-width:560px){
   body{grid-template:"head view" auto "menu view" auto "sheet view" minmax(0,1fr) "sheet credit" auto/var(--side) minmax(0,1fr);--side:340px}
@@ -377,7 +446,10 @@ dd{margin:0}
   #shoot[aria-busy=true]{opacity:.55}
   .shoots #credit{display:block}
   #sheet{grid-area:sheet;box-shadow:none}
-  .roams{background:var(--brick)}
+  :is(.roams,.skies){background:var(--brick)}
+  /* Beside the map, the words may take more lines without moving the ring. */
+  #sky :is(h2,p){white-space:normal}
+  #sky h2{font-size:20px}
   .tiles{grid-template-columns:1fr}
   #top{padding-top:8px;touch-action:auto}
   #over{gap:10px}
@@ -430,7 +502,7 @@ dd{margin:0}
   #tools.open #looks{display:flex;gap:4px}
 }
 /* With its own colors, Windows would take away those that mean something. */
-@media (forced-colors:active){.badge,.legend i,.legend .ref,.swatches i,.items i,.bars b,.cross i{forced-color-adjust:none}button[aria-pressed=true],#hits li[aria-selected=true]{outline:3px solid Highlight}}
+@media (forced-colors:active){.badge,.legend i,.legend .ref,.swatches i,.items i,.bars b,.swings b,.cross i,#tells i{forced-color-adjust:none}button[aria-pressed=true],#hits li[aria-selected=true]{outline:3px solid Highlight}}
 /* The help shows only what this device has. */
 @media not all and (any-pointer:coarse){.touch{display:none}}
 @media not all and (any-hover:hover){.mouse{display:none}}

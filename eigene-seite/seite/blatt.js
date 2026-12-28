@@ -16,28 +16,30 @@ let stack = [], out = false, home = null, /** The page that is on the screen. */
 /** On a phone the sheet grows upward when its live data arrives, and its top row goes along. Whoever was just about to tap the × or the way back, within this many milliseconds, still means that. */
 const LATE = 700;
 
-/** Puts what stands around a new part around the old one, which never leaves the page. */
-const around = (kept, fresh) => {
-  const all = [...fresh.parentNode.childNodes], at = all.indexOf(fresh);
-  for (const part of [...kept.parentNode.childNodes]) if (part !== kept) part.remove();
-  kept.before(...all.slice(0, at));
-  kept.after(...all.slice(at + 1));
+/** Puts the new parts in place of the old, around those that stay and never leave the page. `stays` holds pairs of an old part and the new one that it stands in for, in the order of the page. */
+const around = (old, fresh, stays) => {
+  for (const part of [...old.childNodes]) if (!stays.some(([kept]) => kept === part)) part.remove();
+  let next = old.firstChild;
+  for (const part of [...fresh.childNodes]) { const kept = stays.find(([, it]) => it === part)?.[0]; if (kept) next = kept.nextSibling; else old.insertBefore(part, next); }
 };
-/** Puts new content in place of the old, if it is different. A slider or a list to choose from stays the same one, so that it isn't lost under the finger that pulls it, and doesn't close while people choose. */
+/** Puts new content in place of the old, if it is different. A slider and a list to choose from stay the same ones, so that they aren't lost under the finger that pulls them, and don't close while people choose. What they call when someone changes them stays the first one too, so it has to look up what holds by then. */
 const put = (el, ...parts) => {
   const next = el.cloneNode();
   next.append(...parts);
   if (next.innerHTML === el.innerHTML) return;
   refill(el, () => {
-    const [kept, fresh] = [el, next].map((box) => box.querySelector(":scope > :is(.slider, .picks)")), [now, then] = [kept, fresh].map((box) => box?.querySelector("input, select"));
-    // `max` tells sliders apart, and `length` lists.
-    if (!now || !then || now.max !== then.max || now.length !== then.length) return el.replaceChildren(...next.childNodes);
-    if (now.value !== then.value) now.value = then.value;
-    for (const { name, value } of then.attributes) if (name !== "style" && now.getAttribute(name) !== value) now.setAttribute(name, value);
-    // The page's own rules in _headers block a style that comes as an attribute, and the slider would lose its colors.
-    if (now.style.cssText !== then.style.cssText) now.style.cssText = then.style.cssText;
-    around(now, then);
-    around(kept, fresh);
+    const stays = [".slider", ".picks"].flatMap((kind) => {
+      const [kept, fresh] = [el, next].map((box) => box.querySelector(`:scope > ${kind}`)), [now, then] = [kept, fresh].map((box) => box?.querySelector("input, select"));
+      // `max` tells sliders apart, and `length` lists.
+      if (!now || !then || now.max !== then.max || now.length !== then.length) return [];
+      if (now.value !== then.value) now.value = then.value;
+      for (const { name, value } of then.attributes) if (name !== "style" && now.getAttribute(name) !== value) now.setAttribute(name, value);
+      // The page's own rules in _headers block a style that comes as an attribute, and the slider would lose its colors.
+      if (now.style.cssText !== then.style.cssText) now.style.cssText = then.style.cssText;
+      around(now.parentNode, then.parentNode, [[now, then]]);
+      return [[kept, fresh]];
+    });
+    around(el, next, stays);
   }, $("title"));
 };
 /** Whoever was in the sheet with the keyboard goes back to where they came from. It waits a moment, because another card often takes the place of the one that went. */
@@ -114,6 +116,8 @@ export const sheet = {
   },
   /** Takes a page out, wherever it is. */
   remove(id) { if (!stack.some((p) => p.id === id)) return; stack = stack.filter((p) => p.id !== id); if (wide.matches && !stack.length) stack = [home]; if (!stack.length) out = false; draw(); },
+  /** On a phone: leaves only the first lines of the open page, so that the map has room for what it is about. People pull it up again. */
+  lower() { const { page } = sheet; if (!page || wide.matches) return; keep(); Object.assign(page, { low: true, tall: false, scroll: 0 }); draw(); if ($("page").contains(document.activeElement)) $("title").focus({ preventScroll: true }); },
   /** Fills the page anew if it is open, and a page that shows the same things. `top` brings its first line back, for a page that says something else now. */
   fresh(id, { top = false } = {}) { const page = stack.at(-1); if (page && (page.id === id || page.shows?.includes(id))) { keep(); if (top) page.scroll = 0; draw(); } },
 };
@@ -159,12 +163,28 @@ export const items = (list) => {
 };
 /** Numbers beside each other: a name, a bar as long as the number and the number itself. */
 export const bars = (list) => { const box = make("ul", "", { className: "bars" }), most = Math.max(...list.map((b) => b.value)); for (const { name, value, color } of list) { const li = make("li"), bar = make("b"); bar.style.cssText = `width:${(value / most) * 100}%;background:${color}`; li.append(make("span", name), bar, make("small", number(value))); box.append(li); } return box; };
-/** Numbers for things in two directions: `head` names the columns, and each line has a name and a cell for each column, with a `color` and a `label`, or nothing where nobody knows. */
+/** How much room the bars of `swings` have, up and down together, in pixels. */
+const BARS = 72;
+/** How far each of a few things beside each other lies above or below what is usual, such as the months of a year: a bar that goes up or down from a line, with its `color`, a `label` at its end and a letter, its `name`. The bars never seem larger than for a range of `least`. `says` tells all of it to people who hear the page. */
+export const swings = ({ caption, least = 0, list }) => {
+  const box = make("figure", "", { className: "swings" }), row = make("ul"), up = Math.max(...list.map((b) => b.value), 0), down = Math.max(...list.map((b) => -b.value), 0), each = BARS / (Math.max(up + down, least) || 1);
+  row.style.setProperty("--up", `${up * each}px`); row.style.setProperty("--down", `${down * each}px`);
+  for (const { name, value, label, color, says } of list) {
+    const li = make("li"), bar = make("div", "", { className: value < 0 ? "below" : "above" }), body = make("b"), letter = make("i", name);
+    bar.style.setProperty("--far", `${Math.abs(value) * each}px`); body.style.backgroundColor = color;
+    bar.append(body, make("small", label));
+    for (const it of [bar, letter]) it.setAttribute("aria-hidden", "true");
+    li.append(bar, letter, make("span", says, { className: "vh" })); row.append(li);
+  }
+  box.append(make("figcaption", caption), row);
+  return box;
+};
+/** Numbers for things in two directions: `head` names the columns, and each line has a name and a cell for each column, with a `label` and maybe a `color`, or nothing where nobody knows. */
 export const table = ({ caption, head, lines }) => {
   const box = make("table", "", { className: "cross" }), row = (...cells) => box.insertRow().append(...cells);
   box.append(make("caption", caption));
   row(make("td"), ...head.map((name) => make("th", name, { scope: "col" })));
-  for (const { name, cells } of lines) row(make("th", name, { scope: "row" }), ...cells.map((it) => { if (!it) return make("td", "–"); const cell = make("td", it.label), dot = make("i"); dot.style.background = it.color; cell.prepend(dot); return cell; }));
+  for (const { name, cells } of lines) row(make("th", name, { scope: "row" }), ...cells.map((it) => { if (!it) return make("td", "–"); const cell = make("td", it.label); if (it.color) { const dot = make("i"); dot.style.background = it.color; cell.prepend(dot); } return cell; }));
   return box;
 };
 /** What stands behind the numbers, folded away: the words of some templates of the page. */
@@ -212,5 +232,5 @@ export const slider = ({ label, steps, at, shown = steps[at].name, change, marks
 };
 /** One of several names to choose from, for more than fit beside each other. `at` is the place of the one that is chosen. */
 export const picker = ({ label, names, at, change }) => { const box = make("select", "", { onchange: () => change(box.selectedIndex) }); box.setAttribute("aria-label", label); box.append(...names.map((name) => make("option", name))); box.selectedIndex = box.dataset.at = at; return box; };
-/** A row of buttons of the same width. One without a name is only as wide as its icon, and `label` says what it does. */
-export const buttons = (list) => { const box = make("div", "", { className: "pair" }); for (const { name, label, icon: sign, press, pressed, disabled = false } of list) { const b = make("button", name, { onclick: press, disabled }); if (sign) b.prepend(icon(sign)); if (label) { b.title = label; b.setAttribute("aria-label", label); b.className = "slim"; } if (pressed !== undefined) b.setAttribute("aria-pressed", pressed); box.append(b); } return box; };
+/** A row of buttons of the same width, or with `wrap` two in each row once there are more. One without a name is only as wide as its icon, and `label` says what it does. */
+export const buttons = (list, wrap = false) => { const box = make("div", "", { className: wrap && list.length > 2 ? "pair wrap" : "pair" }); for (const { name, label, icon: sign, press, pressed, disabled = false } of list) { const b = make("button", name, { onclick: press, disabled }); if (sign) b.prepend(icon(sign)); if (label) { b.title = label; b.setAttribute("aria-label", label); b.className = "slim"; } if (pressed !== undefined) b.setAttribute("aria-pressed", pressed); box.append(b); } return box; };

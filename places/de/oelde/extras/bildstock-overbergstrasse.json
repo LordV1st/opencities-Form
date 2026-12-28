@@ -1,0 +1,17 @@
+{
+  "id": "bildstock-overbergstrasse",
+  "name": "Bäume und Sträucher am Bildstock an der Overbergstraße",
+  "by": "LordV1st",
+  "checked": "2026-12-28",
+  "notes": "Seen in photos by Ath (CC0) on Wikimedia Commons: two lime trees stand close behind the wall, with shrubs between them. The kinds and sizes are estimated.",
+  "bushes": [
+    {"at": [51.8234545, 8.1405152], "kind": "privet", "tall": 0.9, "wide": 1.2},
+    {"at": [51.8234554, 8.1405312], "kind": "privet", "tall": 0.8, "wide": 1.1},
+    {"at": [51.8234588, 8.1405627], "kind": "privet", "tall": 0.8, "wide": 1.1},
+    {"at": [51.8234614, 8.1405782], "kind": "privet", "tall": 0.9, "wide": 1.2}
+  ],
+  "trees": [
+    {"at": [51.8234638, 8.140517], "tall": 12, "shape": "round"},
+    {"at": [51.8234702, 8.1405757], "tall": 12, "shape": "round"}
+  ]
+}

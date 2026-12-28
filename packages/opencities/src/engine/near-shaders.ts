@@ -16,7 +16,7 @@ export const nearVertex = /* glsl */ `
 
 /**
  * A room behind a window, found by following the look through the glass to the first thing it meets. So shelves, lamps and curtains move against each other as people walk past, without a single triangle.
- * `at` is where the glass is in the room, in meters from its left wall and its ceiling, and `ray` points right, down and in. `kind` is the room: 0 a library with books, 1 the same with red curtains, 2 an office with blinds, 3 an attic, 4 a hall with stairs.
+ * `at` is where the glass is in the room, in meters from its left wall and its ceiling, and `ray` points right, down and in. `kind` is the room: 0 a library with books, 1 the same with red curtains, 2 an office with blinds, 3 an attic, 4 a hall with stairs, 5 a gym.
  * `own` comes from the model: where the middle of the window is, how far curtains or a blind are closed, and a number that makes each room different.
  */
 const rooms = /* glsl */ `
@@ -34,7 +34,7 @@ const rooms = /* glsl */ `
   vec3 roomBehind(vec2 at, vec3 ray, int kind, vec3 own, float px, out float glow) {
     float seed = own.b * 255.0, share = own.g * 255.0, middle = own.r * 12.75; glow = 0.0;
     ray.z = max(ray.z, 0.02);
-    vec3 size = kind == 3 ? vec3(6.0, 2.7, 4.2) : kind == 4 ? vec3(4.8, 4.6, 6.5) : vec3(5.4, 3.35, 5.6);
+    vec3 size = kind == 3 ? vec3(6.0, 2.7, 4.2) : kind == 4 ? vec3(4.8, 4.6, 6.5) : kind == 5 ? vec3(9.0, 3.35, 8.0) : vec3(5.4, 3.35, 5.6);
     // Curtains and blinds hang right behind the glass.
     if (share > 0.5) {
       vec2 q = at + ray.xy * (0.14 / ray.z); float off = abs(q.x - middle);
@@ -61,14 +61,20 @@ const rooms = /* glsl */ `
       float d = 3.2 / ray.z; vec2 p = at + ray.xy * d; float up = size.y - p.y, climb = (p.x - 0.9) * 0.62;
       if (d < t && p.x > 0.9 && p.x < 4.4) { float stepped = floor((p.x - 0.9) / 0.28 + 1.0) * 0.174; if (up < stepped) { found = true; t = d; c = vec3(0.5, 0.38, 0.27) * (up > stepped - 0.03 ? 1.4 : 0.8); } else if (abs(up - climb - 1.05) < 0.03 || (up < climb + 1.05 && abs(fract((p.x - 0.9) / 0.14) - 0.5) < 0.09)) { found = true; t = d; c = vec3(0.32, 0.22, 0.15); } }
     }
+    if (kind == 5) for (int i = 0; i < 2; i++) { // Two rows of machines: a frame with a bar across its top, a stack of weights, and a padded seat with a back.
+      float d = (1.5 + 2.2 * float(i)) / ray.z; vec2 p = at + ray.xy * d; float one = hash(vec3(floor(p.x / 1.7), float(i), seed)), x = fract(p.x / 1.7) * 1.7 - 0.85, up = size.y - p.y, tall = 1.5 + 0.65 * one;
+      if (found || d > t || one > 0.86 || up > tall) continue;
+      bool steel = abs(abs(x) - 0.42) < 0.035 || (abs(x) < 0.45 && up > tall - 0.08) || (abs(x) < 0.5 && up < 0.07), stack = abs(x - 0.27) < 0.11 && up < 0.62 + 0.4 * one, pad = (abs(x + 0.12) < 0.2 && abs(up - 0.5) < 0.05) || (abs(x + 0.27) < 0.06 && up > 0.5 && up < 1.2);
+      if (steel || stack || pad) { found = true; t = d; c = pad ? vec3(0.1, 0.1, 0.11) + step(0.6, one) * vec3(0.45, 0.08, 0.03) : steel ? vec3(0.3, 0.31, 0.33) : vec3(0.12, 0.125, 0.135) * (1.0 + 0.7 * step(fract(up / 0.06), 0.16) * fine); }
+    }
     if (!found) {
       if (t == wall.y) {
-        if (ray.y > 0.0) { c = kind < 2 ? vec3(0.42, 0.4, 0.37) : vec3(0.48, 0.35, 0.23) * (1.0 - 0.25 * step(fract(q.x / 0.18), 0.05) * fine); }
+        if (ray.y > 0.0) { c = kind == 5 ? vec3(0.17, 0.175, 0.185) : kind < 2 ? vec3(0.42, 0.4, 0.37) : vec3(0.48, 0.35, 0.23) * (1.0 - 0.25 * step(fract(q.x / 0.18), 0.05) * fine); }
         else {
           c = vec3(0.86, 0.85, 0.81);
           // Two rows of long lamps on the ceiling.
           vec2 lamp = vec2(abs(fract(q.x / 2.2) - 0.5) * 2.2, abs(fract(q.z / 1.9) - 0.5) * 1.9);
-          if (kind == 3) c = vec3(0.4, 0.3, 0.21) * (0.7 + 0.5 * step(0.14, fract(q.x / 0.8))); else if (kind < 3 && lamp.x < 0.08 && lamp.y < 0.6) { glow = 1.0; return vec3(1.0, 0.98, 0.92); }
+          if (kind == 3) c = vec3(0.4, 0.3, 0.21) * (0.7 + 0.5 * step(0.14, fract(q.x / 0.8))); else if ((kind < 3 || kind == 5) && lamp.x < 0.08 && lamp.y < 0.6) { glow = 1.0; return vec3(1.0, 0.98, 0.92); }
         }
       } else {
         vec2 p = t == wall.x ? vec2(q.z, q.y) : q.xy; float high = size.y - p.y;
@@ -76,6 +82,7 @@ const rooms = /* glsl */ `
         if (kind < 2 && high < 2.25) c = spines(vec2(p.x, p.y - size.y + 2.25), seed + (t == wall.x ? 21.0 : 33.0), fine);
         else if (kind == 2 && high < 2.0 && t == wall.z) c = spines(vec2(p.x, p.y - size.y + 2.0), seed + 41.0, fine);
         else if (kind == 3 && high < 1.1 + 0.4 * hash(vec3(floor(p.x / 0.6), seed, 1.0))) c = vec3(0.5, 0.39, 0.27) * (0.6 + 0.5 * hash(vec3(floor(p.x / 0.6), floor(high / 0.35), seed)));
+        else if (kind == 5) c = mix(vec3(0.21, 0.205, 0.2), vec3(0.33, 0.33, 0.32), step(0.4, high) * step(high, 2.4) * step(0.03, fract(p.x / 1.5))); // Mirrors along the walls.
         else if (kind != 3 && t == wall.z && abs(high - 1.85) < 0.35 && abs(p.x - size.x * 0.6) < 0.3) c = mix(vec3(0.2, 0.34, 0.45), vec3(0.75, 0.55, 0.3), hash(vec3(seed, floor(p.x * 5.0), floor(high * 5.0))));
       }
     }

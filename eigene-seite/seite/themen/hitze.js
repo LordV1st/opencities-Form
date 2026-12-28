@@ -1,4 +1,4 @@
-import { number, TAP } from "../bau.js";
+import { calm, number, TAP } from "../bau.js";
 import { classOf, COOL, DATE, DAYS, heatOf, MARKET, SCALES, TIMES } from "../hitze.js";
 import { clock } from "../laden.js";
 import { PAUSE } from "../licht.js";
@@ -20,7 +20,7 @@ const shine = (when) => page.sky({ when, air: { clouds: 0 }, name: `${DATE} · $
 const turn = (from) => {
   halt();
   const { when } = TIMES[time];
-  if (from === undefined || globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return shine(when);
+  if (from === undefined || calm()) return shine(when);
   // The clock only goes forward, so it may have to end on another day. The sun is the same there.
   const ends = when < from ? when + 24 * 2 * HALF : when;
   // A slow phone skips steps, so that the way takes equally long everywhere.
@@ -31,7 +31,7 @@ const turn = (from) => {
 /** How hot a summer day feels and how far the night cools the town, from the climate model of the state. It holds for fields of 25 meters and never for a single house. */
 export const hitze = {
   id: "hitze", name: "Hitzetag", short: "Hitzetag", group: "energie", icon: "i-heat", color: "#b0213f",
-  line: "Wo es heiß wird und wo kühl bleibt", words: ["Hitze", "Sommertag", "Sommer", "Klima", "Klimaanalyse", "Temperatur", "Schatten", "Abkühlung", "Kühle Orte", "Kaltluft", "Tropennacht", "Wärme"], layer: "city", taps: "onWash",
+  line: "Wo es heiß wird und wo kühl bleibt", words: ["Hitze", "Sommertag", "Sommer", "Klimaanalyse", "Temperatur", "Schatten", "Abkühlung", "Kühle Orte", "Kaltluft", "Tropennacht", "Wärme"], layer: "city", taps: "onWash",
   async on(city) { on = true; await lay(city); if (on) turn(); },
   off(city) { on = false; time = day = 0; heat = null; halt(); void city.wash({ picture: null }); },
   // People look for shade in parks and at playgrounds.

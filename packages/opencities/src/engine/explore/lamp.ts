@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { buildLight } from "../light.ts";
 
-/** The light on people and what they ride. The city has its own. There is one for everybody, because every light falls on everything around it. */
+/** The light on what people ride and wear. The city and the people have their own. There is one for everybody, because every light falls on everything around it. */
 export function lampOf(light: ReturnType<typeof buildLight>["uniforms"]) {
   const group = new THREE.Group(), sky = new THREE.HemisphereLight(), sun = new THREE.DirectionalLight();
   group.add(sky, sun, sun.target);

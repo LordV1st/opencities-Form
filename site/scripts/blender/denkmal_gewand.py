@@ -12,14 +12,17 @@ import denkmal_kit as kit
 class Person:
     """Someone who stands, kneels or sits in a lump of clay. `lean` bows the upper body forward, and `sway` to the left, in heights at the head."""
 
-    def __init__(self, clay, x, y, z, high, turn=0.0, lean=0.0, sway=0.0, foot=0.0):
-        self.c, self.at, self.high, self.lean, self.sway, self.foot = clay, np.array((x, y, z), float), high, lean, sway, foot
+    def __init__(self, clay, x, y, z, high, turn=0.0, lean=0.0, sway=0.0, flat=1.0):
+        self.c, self.at, self.high, self.lean, self.sway, self.drop = clay, np.array((x, y, z), float), high, lean, sway, 0.0
         a = math.radians(turn)
-        self.m = np.array(((math.cos(a), -math.sin(a), 0), (math.sin(a), math.cos(a), 0), (0, 0, 1)))
+        # In a relief, people are only a part as deep as they are.
+        self.m = np.diag((1.0, flat, 1.0)) @ np.array(((math.cos(a), -math.sin(a), 0), (math.sin(a), math.cos(a), 0), (0, 0, 1)))
 
     def p(self, x, y, z):
         """A spot on the person in the frame of the clay. x is to the viewer's right, -y ahead, z up."""
-        up = max(0.0, z - self.foot - 0.35) / 0.65
+        up = max(0.0, z - 0.35) / 0.65
+        # Someone who kneels or sits keeps the upper body, and only comes closer to the ground.
+        z -= self.drop * min(1.0, max(0.0, (z - 0.35) / 0.15))
         return tuple(self.at + self.m @ (np.array((x + self.sway * up ** 1.3, y - self.lean * up ** 1.3, z - 0.35 * self.lean ** 2 * up)) * self.high))
 
     def run(self, points, radii, k=0.012, away=False, n=6):
@@ -31,7 +34,7 @@ class Person:
         self.c.add(kit.egg(self.p(*at), tuple(v * self.high for v in r), t), k * self.high, away)
         return self
 
-    def robe(self, waist=0.60, hem=0.0, wide=0.150, folds=9, seed=1, chest=0.105, belt=False, deep=0.012, spread=160):
+    def robe(self, waist=0.60, hem=0.0, wide=0.150, folds=9, seed=1, belt=False, deep=0.012, spread=160):
         """The body in a robe that falls to the ground, with its folds."""
         rng = np.random.default_rng(seed)
         for s in (-1, 1):
@@ -50,6 +53,31 @@ class Person:
             self.run([(x * 0.7, -0.070, 0.775), (x * 0.95, -0.082, 0.70), (x * 1.05, -0.080, waist + 0.02)], [0.004, 0.007, 0.004], 0.010)
         return self
 
+    def chest(self, belt=False):
+        """The upper body alone, for someone who doesn't stand."""
+        for s in (-1, 1):
+            self.run([(s * 0.050, 0.010, 0.53), (s * 0.048, 0.004, 0.62), (s * 0.052, 0.0, 0.74), (s * 0.060, 0.006, 0.795)], [0.082, 0.070, 0.070, 0.050], 0.03)
+            self.run([(s * 0.050, -0.066, 0.775), (s * 0.058, -0.078, 0.69), (s * 0.040, -0.074, 0.60)], [0.004, 0.007, 0.004], 0.010)
+        self.run([(-0.105, 0.010, 0.800), (0, 0.004, 0.822), (0.105, 0.010, 0.800)], [0.040, 0.044, 0.040], 0.03)
+        if belt:
+            self.run([(math.sin(a) * 0.122, 0.008 - math.cos(a) * 0.085, 0.60) for a in np.linspace(-1.6, 1.6, 7)], [0.010] * 7, 0.004)
+        return self
+
+    def sit(self, seat=0.28, ahead=0.20, apart=0.075, folds=6, seed=1, feet=0.0):
+        """On something `seat` high, in a long robe. The knees reach `ahead`, and the feet stand at `feet`."""
+        self.drop, rng = 0.52 - seat, np.random.default_rng(seed)
+        self.chest()
+        for s in (-1, 1):
+            self.run([(s * 0.055, 0.0, 0.53), (s * apart, -ahead, 0.35 + (seat - 0.28)), (s * apart * 0.95, -ahead - 0.015, feet + 0.03)], [0.080, 0.060, 0.050], 0.02)
+        self.run([(0, -0.05, seat), (0, -ahead + 0.03, seat - 0.02), (0, -ahead + 0.02, feet + 0.03)], [0.06, 0.055, 0.055], 0.03)
+        for i in range(3):
+            z = seat + 0.02 - 0.075 * i
+            self.run([(-apart, -ahead - 0.045, z), (0, -ahead - 0.02, z - 0.055), (apart, -ahead - 0.045, z)], [0.008, 0.011, 0.008], 0.010)
+        for i in range(folds):
+            x = (-1 + 2 * (i + 0.5) / folds) * (apart + 0.055)
+            self.run([(x * 0.9, -ahead - 0.035, seat - 0.02 - 0.03 * rng.random()), (x, -ahead - 0.055, seat * 0.5), (x * 1.15, -ahead - 0.060, feet + 0.012)], [0.005, 0.011, 0.014], 0.012)
+        return self
+
     def arm(self, side, hand, elbow=None, cuff=0.030, bare=False, sleeve=0.036):
         """One arm: `side` is -1 for the one at the viewer's left, and `hand` is where it reaches."""
         a, h = np.array((side * 0.112, 0.008, 0.785)), np.array(hand, float)
@@ -65,7 +93,7 @@ class Person:
         self.egg(h + (h - w) * 0.35, (0.014, 0.014, 0.018), 0.008)
         return self
 
-    def head(self, nod=0.0, turn=0.0, tilt=0.0, hair="short", beard=False, veil=False, crown=False, helmet=False, halo=False, scale=1.0, at=None):
+    def head(self, nod=0.0, turn=0.0, tilt=0.0, hair="short", beard=False, veil=False, crown=False, helmet=False, scale=1.0, at=None):
         """The head on its neck. `nod` looks down, `turn` to the viewer's left, and `tilt` sinks to the side, in degrees."""
         t = kit.turned(0, tilt, 0) @ kit.turned(0, 0, turn) @ kit.turned(nod, 0, 0)
         o = np.array(at if at is not None else (0, -0.012, 0.925)) + np.array((math.sin(math.radians(tilt)) * 0.03, -math.sin(math.radians(nod)) * 0.03, 0))
@@ -110,28 +138,61 @@ class Person:
             ball((0, 0.004, 0.030), (0.057, 0.062, 0.050), 0.003)
             self.run([q(0, -0.058, 0.062), q(0, -0.02, 0.092), q(0, 0.045, 0.080), q(0, 0.070, 0.020)], [0.010, 0.013, 0.013, 0.010], 0.004)
             self.run([q(math.sin(a) * 0.060, 0.004 - math.cos(a) * 0.066, 0.020) for a in np.linspace(-1.7, 1.7, 9)], [0.007] * 9, 0.002)
-        if halo:
-            for a in np.linspace(0, 2 * math.pi, 25)[:-1]:
-                self.run([q(math.cos(a) * 0.085, 0.045, 0.012 + math.sin(a) * 0.085), q(math.cos(a + 0.27) * 0.085, 0.045, 0.012 + math.sin(a + 0.27) * 0.085)], [0.006, 0.006], 0.001, n=1)
         return self
 
-    def cloak(self, side=0, low=0.12, seed=3):
-        """A cloak over the shoulders that falls down the back, and with `side` also across the front."""
+    def cloak(self, side=0, low=0.12, wide=0.130):
+        """A cloak over the shoulders that falls down the back, and with `side` also across the front. `wide` is half its width at the hem."""
         for s in (-1, 1):
-            self.run([(s * 0.085, 0.020, 0.812), (s * 0.128, 0.045, 0.66), (s * 0.135, 0.055, 0.40), (s * 0.130, 0.060, low)], [0.030, 0.034, 0.038, 0.042], 0.02)
-        self.run([(0, 0.040, 0.82), (0, 0.070, 0.6), (0, 0.080, low)], [0.050, 0.070, 0.085], 0.03)
+            self.run([(s * 0.085, 0.020, 0.812), (s * 0.125, 0.042, 0.66), (s * (0.075 + wide * 0.4), 0.050, 0.40), (s * wide, 0.050, low)], [0.030, 0.032, 0.034, 0.036], 0.02)
+        self.run([(0, 0.040, 0.82), (0, 0.062, 0.6), (0, 0.060, low)], [0.050, 0.064, 0.045 + wide * 0.3], 0.03)
         if side:
             for i in range(4):
                 self.run([(-side * 0.090, -0.050 - 0.004 * i, 0.790 - 0.03 * i), (0.0, -0.092, 0.660 - 0.055 * i), (side * 0.110, -0.070, 0.560 - 0.045 * i)], [0.008, 0.011, 0.008], 0.010)
         return self
 
-    def feet(self, ahead=0.10, bare=True):
-        for s in (-1, 1):
-            self.run([(s * 0.045, -0.05, 0.022), (s * 0.055, -ahead - 0.03, 0.014)], [0.022, 0.014], 0.006)
-        return self
-
-
 def rough(clay, lo, hi, much=0.0012, size=0.02, seed=5):
     """The marks of the chisel and of the weather."""
     clay.press(lo, hi, lambda x, y, z: much * kit.cloud(x, y, z, size, seed) + much * 0.6 * kit.cloud(x, y, z, size * 0.3, seed + 1))
+    return clay
+
+
+def dead(clay, head, hip, feet, high, arm=None, cloth=True, up=(0, 0, 1)):
+    """A dead man who lies on his back with his `head`, `hip` and `feet` at these spots. `arm` is where the hand in front hangs."""
+    head, hip, feet = (np.array(v, float) for v in (head, hip, feet))
+    a, front = (head - hip) / np.linalg.norm(head - hip), np.array((0, -1.0, 0))
+    up = np.array(up, float)
+    run = lambda pts, radii, k=0.010, n=6: clay.run([tuple(p) for p in pts], [r * high for r in radii], k * high, n)
+    egg = lambda at, r, k=0.006, away=False: clay.add(kit.egg(tuple(at), tuple(v * high for v in r)), k * high, away)
+    chest, neck = hip + a * 0.24 * high, hip + a * 0.33 * high
+    for s in (-1, 1):
+        run([hip + front * s * 0.040 * high, chest + front * s * 0.050 * high + up * 0.012 * high, neck + front * s * 0.055 * high], [0.062, 0.070, 0.045], 0.02)
+    for i in range(3):
+        run([hip + a * (0.13 + 0.035 * i) * high + front * 0.105 * high, hip + a * (0.15 + 0.035 * i) * high + front * 0.08 * high + up * 0.06 * high], [0.004, 0.005], 0.004)
+    run([neck, head], [0.032, 0.030])
+    egg(head, (0.056, 0.048, 0.048)); egg(head + up * 0.040 * high + a * 0.002 * high, (0.008, 0.007, 0.014)); egg(head - a * 0.045 * high + up * 0.012 * high, (0.028, 0.022, 0.024), 0.008)
+    for i in range(6):
+        run([head + a * 0.030 * high + front * (0.040 - 0.016 * i) * high, head + a * (0.055 - 0.004 * i) * high + front * (0.045 - 0.018 * i) * high - up * 0.045 * high, head + a * 0.03 * high + front * (0.03 - 0.014 * i) * high - up * 0.10 * high], [0.013, 0.014, 0.007], 0.006)
+    for s in (-1, 1):
+        o = front * s * 0.048 * high
+        knee = (hip + feet) / 2 + o + up * (0.055 if s > 0 else 0.030) * high
+        run([hip + o * 0.9, knee, feet + o * 0.6], [0.060, 0.042, 0.024], 0.012)
+        run([feet + o * 0.6, feet + o * 0.6 + up * 0.055 * high - a * 0.02 * high], [0.022, 0.013], 0.006)
+    shoulder = neck + front * 0.105 * high
+    hand = np.array(arm, float) if arm is not None else hip + front * 0.12 * high + up * 0.02 * high
+    elbow = (shoulder + hand) / 2 + front * 0.03 * high - up * 0.02 * high
+    run([shoulder, elbow, hand], [0.030, 0.024, 0.015], 0.012)
+    egg(hand + (hand - elbow) * 0.12, (0.018, 0.016, 0.018), 0.008)
+    if cloth:
+        for i in range(6):
+            t = -0.06 + 0.035 * i
+            run([hip + a * t * high + front * 0.095 * high - up * 0.02 * high, hip + a * (t - 0.02) * high + front * 0.03 * high + up * 0.066 * high, hip + a * (t - 0.01) * high - front * 0.07 * high + up * 0.03 * high], [0.010, 0.013, 0.010], 0.010)
+    return clay
+
+
+def bird(clay, x, y, z, long, side=1, up=0.0):
+    """A small bird that looks to the side `side`, with its wings folded or, with `up`, spread."""
+    clay.add(kit.egg((x, y, z), (long * 0.42, long * 0.22, long * 0.22)), 0.002).add(kit.egg((x + side * long * 0.42, y, z + long * 0.18), (long * 0.15, long * 0.14, long * 0.14)), long * 0.1)
+    clay.add(kit.limb((x + side * long * 0.52, y, z + long * 0.18), (x + side * long * 0.68, y, z + long * 0.14), long * 0.05, long * 0.02), 0.001).add(kit.limb((x - side * long * 0.35, y, z), (x - side * long * 0.8, y, z - long * 0.1), long * 0.12, long * 0.05), long * 0.1)
+    if up:
+        clay.add(kit.limb((x, y, z + long * 0.1), (x - side * long * 0.45, y, z + long * 0.7), long * 0.14, long * 0.04), long * 0.08)
     return clay

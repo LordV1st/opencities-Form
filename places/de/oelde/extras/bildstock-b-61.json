@@ -1,0 +1,13 @@
+{
+  "id": "bildstock-b-61",
+  "name": "Sträucher am Bildstock an der B 61",
+  "by": "LordV1st",
+  "checked": "2026-12-28",
+  "notes": "Seen in photos by Ath (CC0) on Wikimedia Commons: low shrubs grow around the foot of the shrine. Their kind and sizes are estimated.",
+  "bushes": [
+    {"at": [51.8039283, 8.2175505], "kind": "honeysuckle", "tall": 1, "wide": 1.1},
+    {"at": [51.8039332, 8.2175607], "kind": "honeysuckle", "tall": 0.9, "wide": 1.1},
+    {"at": [51.8039305, 8.2175193], "kind": "honeysuckle", "tall": 0.6, "wide": 0.9}
+  ],
+  "clear": {"trees": [ [ [51.803953, 8.2174997], [51.803953, 8.2175723], [51.8039081, 8.2175723], [51.8039081, 8.2174997] ] ]}
+}

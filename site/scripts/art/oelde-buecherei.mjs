@@ -241,7 +241,7 @@ function gutters(w, fine) {
   for (const e of Object.values(ends)) { const x = e.x + e.way * 0.08, y = e.y1, s = -e.way; w.tube(PATINA, curve([[x, y - 0.1, e.z - 0.04], [x, y + 0.1, e.z - 0.2], [x + s * 0.05, y + 0.42, e.z - 0.36], [x + s * 0.3, y + 0.5, roofZ(y + 0.5) + 0.12]], fine ? 4 : 2), 0.055, { sides: fine ? 9 : 5 }); }
 }
 
-/** The faces of the roof: `at(u, v, h)` is a spot `u` along the eaves, `v` up the slope and `h` above it, and `shown` says how far a spot is inside its edges. */
+/** The faces of the roof: `at(u, v, h)` is a spot `u` along the eaves, `v` up the slope and `h` above it, and `shown` says how far a spot is inside its edges. It names each edge by itself: a strip can lie inside in its middle and have both of its ends outside, and then `trim` needs a straight line to cut at. */
 function slopes() {
   const list = [], along = (line, way) => {
     const runs = line.slice(1).map((b, i) => { const a = line[i], l = hypot(b[0] - a[0], b[1] - a[1]); return { a, l, t: [(b[0] - a[0]) / l, (b[1] - a[1]) / l] }; }), [first, second] = runs, n = runs.map(({ t }) => [-abs(t[1]) * way, abs(t[0])]);
@@ -249,9 +249,8 @@ function slopes() {
     const spot = (v) => { const k = max(0, min(1, (v - first.l + 0.45) / 0.9)), r = v < first.l ? first : second, d = v < first.l ? v : v - first.l; return { p: [r.a[0] + r.t[0] * d, r.a[1] + r.t[1] * d + 0.045 * k * (1 - k) * 4], n: unit([n[0][0] * (1 - k) + n[1][0] * k, n[0][1] * (1 - k) + n[1][1] * k]) }; };
     return { long: first.l + second.l, spot };
   };
-  const between = (x) => min(hipZ(ends.east, x), hipZ(ends.west, x));
-  for (const [line, way] of [[FRONT, 1], [BACK, -1]]) { const { long, spot } = along(line, way); list.push({ long, from: way > 0 ? -0.2 : -XE - 0.17, to: way > 0 ? XE + 0.17 : 0.2, u: [way, 0, 0], at: (u, v, h) => { const { p, n } = spot(v); return [way * u, p[0] + n[0] * h, p[1] + n[1] * h]; }, up: (v) => { const { n } = spot(v); return [0, n[0], n[1]]; }, shown: [(p) => between(p[0]) - roofZ(way > 0 ? min(p[1], RIDGE[0]) : max(p[1], RIDGE[0]))] }); }
-  for (const e of Object.values(ends)) { const l = hypot(1, e.rise), long = (abs(e.x - e.top) * l), n = [e.rise / l, 1 / l]; list.push({ long, from: e.way > 0 ? e.y0 : -e.y1, to: e.way > 0 ? e.y1 : -e.y0, u: [0, e.way, 0], at: (u, v, h) => [e.x + e.way * (-v / l + n[0] * h), e.way * u, e.z + (v * e.rise) / l + n[1] * h], up: () => [e.way * n[0], 0, n[1]], shown: [(p) => roofZ(p[1]) - hipZ(e, p[0])] }); }
+  for (const [line, way] of [[FRONT, 1], [BACK, -1]]) { const { long, spot } = along(line, way); list.push({ long, from: way > 0 ? -0.2 : -XE - 0.17, to: way > 0 ? XE + 0.17 : 0.2, u: [way, 0, 0], at: (u, v, h) => { const { p, n } = spot(v); return [way * u, p[0] + n[0] * h, p[1] + n[1] * h]; }, up: (v) => { const { n } = spot(v); return [0, n[0], n[1]]; }, shown: Object.values(ends).map((e) => (p) => hipZ(e, p[0]) - roofZ(way > 0 ? min(p[1], RIDGE[0]) : max(p[1], RIDGE[0]))) }); }
+  for (const e of Object.values(ends)) { const l = hypot(1, e.rise), long = (abs(e.x - e.top) * l), n = [e.rise / l, 1 / l]; list.push({ long, from: e.way > 0 ? e.y0 : -e.y1, to: e.way > 0 ? e.y1 : -e.y0, u: [0, e.way, 0], at: (u, v, h) => [e.x + e.way * (-v / l + n[0] * h), e.way * u, e.z + (v * e.rise) / l + n[1] * h], up: () => [e.way * n[0], 0, n[1]], shown: [FRONT, BACK].map((line) => (p) => heightOf(line, p[1]) - hipZ(e, p[0])) }); }
   return list;
 }
 /** One clay pantile across, from its roll to its trough: how far, how high, and how steep it is there. */

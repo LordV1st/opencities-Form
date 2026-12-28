@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import { alongAt, departuresAt, rideOf, secondsIn, serviceOf, shownAt, spotAt, tripsAt, wayOf, type BusFile, type Ride, type Way } from "./bus-times.ts";
+import type { Boarded } from "./aboard.ts";
+import { alongAt, departuresAt, leavingAt, rideOf, secondsIn, serviceOf, shownAt, spotAt, tripsAt, wayOf, type BusFile, type Ride, type Trip, type Way } from "./bus-times.ts";
 import { lineFragment, lineVertex, markFragment, markVertex, paneFragment, standFragment, standVertex } from "./bus-shaders.ts";
 import { benchShape, binShape, BODIES, onlyBusesShape, platformShape, poleShape, shelterShape, type Body as Shape } from "./bus-shapes.ts";
 import { yardOf } from "./bus-yard.ts";
@@ -15,7 +16,7 @@ export type BusBlock = { x: number; y: number; z: number; sin: number; cos: numb
 export type What = { stop: number } | { bus: string };
 export type Signal = { x: number; z: number; turn: number; first: boolean };
 /** Someone roaming, whom buses brake for, and the traffic lights around them. */
-export type Street = { at: { x: number; y: number; z: number }; signals: Signal[]; round: number };
+export type Street = { at: { x: number; y: number; z: number }; signals: Signal[]; round: number; /** They look out of something that drives, so no bus brakes for them. */ inside?: boolean };
 type Host = {
   file: BusFile; ground: Ground; scene: THREE.Scene; uniforms: Record<string, THREE.IUniform>; /** What the city's shadows need. */ defines?: Record<string, unknown>; small?: boolean; scale: THREE.IUniform<number>; dense: () => number;
   /** Roads on bridges, in half meters: width, then east, north and height of each point. */
@@ -28,7 +29,7 @@ type Moving = { key: string; route: number; start: number; cell: number; /** Sec
 export const LINE_COLORS = ["#e34948", "#2a78d6", "#1baa62", "#eda100", "#8a5bd6", "#e8569c", "#12a5a5", "#eb6834"];
 /** The color of a line on the map. Two lines can share one, so the number always stands beside it, in black, which is easy to read on all of them. */
 export const colorOf = (line: number) => LINE_COLORS[line % LINE_COLORS.length];
-const NEAR = 650, AGAIN = 90, HEIGHT = 0.14, CELLS = 24, KINDS = ["bus", "small", "van"] as const;
+const NEAR = 650, AGAIN = 90, /** Whoever gets in does so this many seconds before the bus leaves, while its doors are open. */ EARLY = 12, HEIGHT = 0.14, CELLS = 24, KINDS = ["bus", "small", "van"] as const;
 /** Companies whose city buses wear colors of their own, which vehicle-shaders.ts paints. */
 const PAINTED = [/Regionalverkehr Münsterland/];
 const FONT = "\"Arial Narrow\", \"Roboto Condensed\", system-ui, sans-serif";
@@ -211,10 +212,14 @@ export function busesOf({ file, ground, scene, uniforms, defines = {}, small = f
   let clock = shownAt(secondsIn(file.timeZone), service), looked = -Infinity, set = false, speed = 1;
   const road = roadHeight(ground, decks);
   const bodies: Body[] = [], blocks: BusBlock[] = [];
-  /** Seats a bus on its way: the axles stay on the line, so the back cuts the corner a little, as it really does. */
+  /** Where a bus is on its way: the axles stay on the line, so the back cuts the corner a little, as it really does. */
+  const seatOn = ({ way, shape: { axles: [a, b], long } }: Moving, s: number) => {
+    const [px, py] = spotAt(way, s - a), [qx, qy] = spotAt(way, s - b), dx = px - qx, dz = -(py - qy), l = Math.hypot(dx, dz) || 1, fx = dx / l, fz = dz / l, up = road(px, -py, fx, fz), down = road(qx, -qy, fx, fz), t = (long / 2 - a) / (b - a);
+    return { x: px - fx * (long / 2 - a), y: up + (down - up) * t, z: -py - fz * (long / 2 - a), fx, fz, pitch: -Math.atan2(up - down, b - a) };
+  };
   const steer = (m: Moving, s: number) => {
-    const { axles: [a, b], long } = m.shape, [px, py] = spotAt(m.way, s - a), [qx, qy] = spotAt(m.way, s - b), dx = px - qx, dz = -(py - qy), l = Math.hypot(dx, dz) || 1, fx = dx / l, fz = dz / l, up = road(px, -py, fx, fz), down = road(qx, -qy, fx, fz), t = (long / 2 - a) / (b - a);
-    m.x = px - fx * (long / 2 - a); m.z = -py - fz * (long / 2 - a); m.y = up + (down - up) * t; m.turn = Math.atan2(fx, fz); m.pitch = -Math.atan2(up - down, b - a); m.roll = (s / m.shape.wheel) % (Math.PI * 2);
+    const { x, y, z, fx, fz, pitch } = seatOn(m, s), [a] = m.shape.axles;
+    m.x = x; m.y = y; m.z = z; m.turn = Math.atan2(fx, fz); m.pitch = pitch; m.roll = (s / m.shape.wheel) % (Math.PI * 2);
     // The front wheels point along the way where they are.
     const [ux, uy] = spotAt(m.way, s - a - 1.2), [vx, vy] = spotAt(m.way, s - a + 1.2), wx = vx - ux, wz = -(vy - uy), bend = Math.atan2(wx * fz - wz * fx, wx * fx + wz * fz);
     m.steer += (Math.max(-0.7, Math.min(0.7, bend * 1.15)) - m.steer) * 0.25;
@@ -232,18 +237,20 @@ export function busesOf({ file, ground, scene, uniforms, defines = {}, small = f
     const slows = v < 0.15 || v < before - 0.2 || m.rate < 0.6;
     if (dt > 0) m.brake = Math.min(1, Math.max(0, m.brake + (slows ? 8 : -5) * dt));
   };
+  const keyOf = (t: Trip) => `${t.route}:${t.start}`;
+  /** Puts the bus of a trip on the street. */
+  const setOut = (t: Trip) => {
+    const key = keyOf(t), r = routes[t.route], line = lines[r.line], kind = KINDS.indexOf(line.kind), m: Moving = { key, ...t, cell: cellOf[t.route], late: 0, rate: 1, ride: rideTo(t.route), way: wayTo(r.path), shape: BODIES[KINDS[kind]], kind, paint: kind === 0 ? PAINTED.findIndex((p) => p.test(line.by ?? "")) + 1 : 0, x: 0, y: 0, z: 0, turn: 0, pitch: 0, show: 1, size: 1, blocks: [], steer: 0, brake: 0, door: 0, blink: 0, roll: 0, stands: r.calls.map(([, , come, go]) => [come, go]) };
+    moving.set(key, m);
+    return m;
+  };
   const step = (dt: number, look: THREE.Vector3, distance: number, street: Street | null, eye = look) => {
     time.value += dt; clock += dt * speed;
     // A tab that slept for a while catches up at once. For people who prefer less motion the buses stand still, and move on once half a minute has passed. Whoever held the city still sees them catch up as soon as it goes on.
     if (!set && (!dt || Math.abs(clock - looked) > 5)) { const now = shownAt(secondsIn(file.timeZone), service); if (Math.abs(now - clock) > (dt ? 4 : 30)) { clock = now; moving.clear(); } looked = dt ? clock : -Infinity; }
     if (clock > service[1]) clock = shownAt(clock, service);
-    const live = tripsAt(file, clock), keys = new Set(live.map((t) => `${t.route}:${t.start}`)), all = cars();
-    for (const t of live) {
-      const key = `${t.route}:${t.start}`;
-      if (moving.has(key)) continue;
-      const r = routes[t.route], line = lines[r.line], kind = KINDS.indexOf(line.kind);
-      moving.set(key, { key, ...t, cell: cellOf[t.route], late: 0, rate: 1, ride: rideTo(t.route), way: wayTo(r.path), shape: BODIES[KINDS[kind]], kind, paint: kind === 0 ? PAINTED.findIndex((p) => p.test(line.by ?? "")) + 1 : 0, x: 0, y: 0, z: 0, turn: 0, pitch: 0, show: 1, size: 1, blocks: [], steer: 0, brake: 0, door: 0, blink: 0, roll: 0, stands: r.calls.map(([, , come, go]) => [come, go]) });
-    }
+    const live = tripsAt(file, clock), keys = new Set(live.map(keyOf)), all = cars();
+    for (const t of live) if (!moving.has(keyOf(t))) setOut(t);
     for (const m of moving.values()) if (!keys.has(m.key) && !(m.late > 0.5 && clock - m.start - m.late < routes[m.route].long && clock >= m.start)) moving.delete(m.key);
     // From above, buses are larger than life, like the cars, but never so large that they touch in the station.
     const far = street ? 1 : 1 + Math.min(1, Math.max(0, (distance - 90) / 700)) + 0.4 * Math.min(1, Math.max(0, (distance - 800) / 1700));
@@ -252,7 +259,7 @@ export function busesOf({ file, ground, scene, uniforms, defines = {}, small = f
       let goal = m.late > 0.4 ? 1.25 : 1;
       if (dt > 0 && v > 0.3 && m.x && m.late < 45) {
         const half = m.shape.long / 2, hx = m.x + sin * (half - 2.2), hz = m.z + cos * (half - 2.2);
-        const who: Body[] = street ? [{ ...street.at, r: 0.4 }] : [];
+        const who: Body[] = street && !street.inside ? [{ ...street.at, r: 0.4 }] : [];
         for (const c of all) if (Math.abs(c.x - hx) < 45 && Math.abs(c.z - hz) < 45) who.push({ x: c.x, y: c.y, z: c.z, r: 1 });
         for (const o of moving.values()) if (o !== m) who.push(...o.blocks);
         let free = clearAhead(who, hx, m.y, hz, sin, cos);
@@ -320,6 +327,8 @@ export function busesOf({ file, ground, scene, uniforms, defines = {}, small = f
     drawn = [look(false, 0.35), look(true, 0.95)].map((m, i) => { const mesh = new THREE.Mesh(geometry, m); mesh.frustumCulled = false; mesh.renderOrder = 24 + i; group.add(mesh); return mesh; });
   };
 
+  const farFrom = (stop: number, { x, z }: { x: number; z: number }) => { const [sx, sz] = at(stops[stop].at); return Math.hypot(sx - x, sz - z); };
+  const stopsNear = (x: number, z: number, reach: number) => new Set(stops.flatMap((_, i) => (farFrom(i, { x, z }) <= reach ? [i] : [])));
   const spot = new THREE.Vector3();
   return {
     file, step, showLines, solid,
@@ -355,6 +364,27 @@ export function busesOf({ file, ground, scene, uniforms, defines = {}, small = f
     },
     /** Which trip a bus is on, and how late it runs. */
     trip(key: string) { const m = moving.get(key); return m ? { route: m.route, start: m.start, late: m.late } : null; },
+    /** The next bus of each line from the stops around a spot: its trip, its line, where it goes, and the minute that the timetable prints. */
+    leaving(x: number, z: number, reach: number) { return leavingAt(file, stopsNear(x, z, reach), secondsIn(file.timeZone)).map(({ trip, line, to, at }) => ({ trip, line: lines[line].ref, color: colorOf(line), to, at })); },
+    /** Lets someone get into the bus of a trip at its stop closest to a spot. For that, all buses go to that moment of the timetable, and `leave` brings them back to the real one. A bus that is on its way right now takes them where it is, when there is no spot. */
+    board(trip: string, from?: { x: number; z: number }): Boarded | null {
+      const [route, start] = trip.split(":").map(Number), r = routes[route];
+      if (!r?.starts.includes(start)) return null;
+      if (from) {
+        const [stop] = r.calls.filter(([, , , , due]) => due >= 0).sort((a, b) => farFrom(a[0], from) - farFrom(b[0], from));
+        if (!stop) return null;
+        clock = start + Math.max(1, stop[3] - EARLY); set = true; speed = 1; moving.clear();
+      }
+      return {
+        seat(ahead = 0) {
+          const m = moving.get(trip) ?? setOut({ route, start }), now = clock + ahead * m.rate - start - m.late;
+          if (now < 0 || now > r.long - 1.5) return null;
+          const { x, y, z, fx, fz, pitch } = seatOn(m, alongAt(m.ride, now));
+          return { x, y, z, heading: Math.atan2(fx, -fz), slope: -pitch, front: m.shape.long / 2, eyes: 2 };
+        },
+        leave() { if (from) { set = false; looked = -Infinity; } },
+      };
+    },
     /** Every line with its color on the map and where its buses go. */
     lines: () => lines.map(({ ref }, i) => ({ ref, color: colorOf(i), to: [...new Set(routes.filter((r) => r.line === i).map((r) => r.to))] })),
     /** All platforms of the station that a stop belongs to, or the stop alone. */

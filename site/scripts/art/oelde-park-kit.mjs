@@ -155,7 +155,7 @@ export async function putOnMap(id, o, pictures) {
   const [full, plain] = [model(o.spot), model(o.spot)], scene = read(SCENE), place = read(`${FOLDER}place.json`), outlines = outlinesOf(scene);
   o.draw(full, false); o.draw(plain, true);
   outlines.set(o.building, []);
-  const { corners, faces } = await lightShape(plain.s), made = { id, name: o.name, building: o.building, by: "LordV1st", at: full.at, source: o.source, license: "ODbL-1.0", near: true, ...Object.fromEntries(["partly", "hollow", "replaces", "gates"].filter((k) => o[k]).map((k) => [k, o[k]])), ...((o.open ?? true) && { open: true }), notes: o.notes, corners, faces };
+  const { corners, faces } = await lightShape(plain.s), made = { id, name: o.name, building: o.building, by: "LordV1st", at: full.at, source: o.source, license: "ODbL-1.0", near: true, ...Object.fromEntries(["partly", "hollow", "replaces", "gates", "deck"].filter((k) => o[k]).map((k) => [k, o[k]])), ...((o.open ?? true) && { open: true }), notes: o.notes, corners, faces };
   const bad = checkModel(made, `${id}.json`, { center: place.center, reach: scene.reach, outlines, low: lowestOf(scene.hills) });
   if (bad.length) throw new Error(bad.join("\n"));
   // Only the pictures that a drawing shows go into its file. The one for phones can show others than the full one.
@@ -190,6 +190,12 @@ export const painted = (w, h, f) => async () => { const raw = Buffer.alloc(w * h
 export const fromSvg = (w, h, svg) => async () => ({ w, h, data: await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${svg}</svg>`)).png().toBuffer() });
 /** How solid the empty parts of a cutout are, out of 255. The viewer leaves out anything this thin, but with nothing at all a browser forgets the color there, and every edge turns black. */
 export const EMPTY = 10;
+/** A picture with a clear ground, whose edges blend toward `color`. */
+export const clear = (w, h, color, inner) => Object.assign(fromSvg(w, h, `<rect width="${w}" height="${h}" fill="${color}" fill-opacity="${EMPTY / 255}"/>${inner}`), { cutout: true });
+/** A picture on something with light in it or on it, which after dark is this many times as bright as its own paint. */
+export const shines = (picture, shine) => Object.assign(picture, { shine });
+/** A word exactly `wide` across and `tall` high from its left lower end at `x`, `y`. Its letters are `own` wide at 100 pixels, because the program that draws the pictures passes over `textLength`. */
+export const word = (text, own, x, y, wide, tall, look) => `<text transform="translate(${x} ${y}) scale(${wide / own} ${tall / 73})" font-size="100" ${look}>${text}</text>`;
 /** Paving stones in rows, each row moved by half a stone. */
 export const paving = (color, joint, across, rows, { gap = 0.05, moss = 0.4, spread = 22 } = {}) => painted(512, 512, (u, v) => {
   const r = floor(v * rows), q = u * across + (r % 2) * 0.5, i = floor(q) % across, fx = q - floor(q), fy = v * rows - r, near = min(min(fx, 1 - fx) * (rows / across), min(fy, 1 - fy)), one = (hash(i, r, 2) - 0.5) * spread, grain = (cloud(u, v, 32, 5, 3) - 0.5) * 46, stone = rgb(color).map((c) => c + one + grain);

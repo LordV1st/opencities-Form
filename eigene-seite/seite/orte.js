@@ -2,11 +2,15 @@
 
 import { dayOf } from "./bau.js";
 import { LISTS } from "./listen.js";
-import { PLAIN } from "./suche.js";
+import { PLAIN, plain } from "./suche.js";
 import { SIGHTS } from "./ziele.js";
 
-/** The themes, sights and lists for the search, with the other words that find them. For a sight those are the line below its name. */
-export const entriesOf = (themes) => [...themes.map((theme) => ({ name: theme.name, kind: "Thema", words: theme.words, theme })), ...SIGHTS.map((s, i) => ({ name: s.name, kind: "Ziel", words: [s.line], i })), ...LISTS.map((list) => ({ name: list.name, kind: "Liste", words: [...list.kinds, ...(list.words ?? [])], list }))];
+/** The themes, sights and lists for the search, with the other words that find them. For a sight the line below its name is one too. */
+export const entriesOf = (themes) => [...themes.map((theme) => ({ name: theme.name, kind: "Thema", words: theme.words, theme })), ...SIGHTS.map((s, i) => ({ name: s.name, kind: "Ziel", words: [s.line, ...(s.words ?? [])], i })), ...LISTS.map((list) => ({ name: list.name, kind: "Liste", words: [...list.kinds, ...(list.words ?? [])], list }))];
+
+const SEEN = new Set(SIGHTS.flatMap((s) => [s.name, ...(s.words ?? [])]).map(plain));
+/** Whether a place is one of the sights, which the search already knows. */
+export const isSight = (p) => SEEN.has((p.plain ??= plain(p.name)));
 
 /** How far from its middle a town goes at most, in meters. What lies farther out belongs to none, such as the motorway stop at Aurea. */
 const TOWNS = { Stadt: 3500, Ort: 2000 };

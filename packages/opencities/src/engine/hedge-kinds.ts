@@ -32,4 +32,10 @@ export const HEDGES: Record<string, HedgeKind> = {
   thuja: { leaf: { outline: "scale", long: 0.09, wide: 0.7 }, colors: ["#4f5a37", "#454f32", "#5a633e", "#55583a"], inside: "#202418", wood: "#594738", bare: 0, rough: 0.03, shoot: 0.17, stray: 0.03, plant: 0.55, fold: 0.06 },
   /** Böschungsmyrte, a low honeysuckle that covers the islands in many streets */
   honeysuckle: { leaf: { outline: "lance", long: 0.03, wide: 0.46 }, colors: ["#7d8c45", "#6f7f3e", "#8d9a50", "#66753b"], inside: "#2a301b", wood: "#6d5b45", bare: 0.1, rough: 0.05, shoot: 0.2, stray: 0.09, plant: 0.4, fold: 0.03 },
+  /** Zwergmispel, which lies low over banks and beds, with some of its leaves turned red */
+  cotoneaster: { leaf: { outline: "round", long: 0.024, wide: 0.66 }, colors: ["#50522f", "#434429", "#5a543a", "#4a4a30", "#613f2e"], inside: "#231f17", wood: "#5b4a3d", bare: 0.45, rough: 0.12, shoot: 0.3, stray: 0.16, plant: 0.8, fold: 0.03 },
+  /** Spierstrauch, with thin red twigs and its last yellow leaves */
+  spirea: { leaf: { outline: "oval", long: 0.032, wide: 0.5 }, colors: ["#8b8746", "#969050", "#80723f", "#70603f", "#7b8145"], inside: "#302a1e", wood: "#73594a", bare: 0.7, rough: 0.12, shoot: 0.38, stray: 0.2, plant: 0.8, fold: 0.03 },
+  /** Weißdorn, a thicket of bare twigs along roads, with red berries */
+  hawthorn: { leaf: { outline: "round", long: 0.026, wide: 0.8 }, colors: ["#544a38", "#4a4030", "#5e5340", "#5a5a3c", "#6e3a2c"], inside: "#221d17", wood: "#574b40", bare: 0.85, rough: 0.2, shoot: 0.5, stray: 0.3, plant: 1.2, fold: 0.03 },
 };

@@ -40,7 +40,15 @@ export function groundOf(hills?: Hills): Ground {
 }
 
 /** The highest ground on the map, in meters. */
-export const highestOf = (hills?: Hills) => hills ? heightsOf(hills).reduce((a, b) => (b > a ? b : a), 0) : 0;
+export function highestOf(hills?: Hills) {
+  if (!hills) return 0;
+  const up = heightsOf(hills);
+  let top = peaks.get(up);
+  if (top === undefined) { top = 0; for (const h of up) if (h > top) top = h; peaks.set(up, top); }
+  return top;
+}
+/** Some maps have more than a million heights, so nobody goes through them twice. */
+const peaks = new WeakMap<Float32Array, number>();
 
 const kept = new WeakMap<Hills, Float32Array>();
 function heightsOf(hills: Hills) {
@@ -133,6 +141,8 @@ export function buildHills(hills: Hills, paint: Paint, uniforms: Record<string, 
     beaches: hasSand(paint) ? { uPaint: map, uHalf: material.uniforms.uHalf, uSandColor: material.uniforms.uSandColor } : null,
     /** What the ground is painted with. The banks of streams wear it too. */
     material,
+    /** The floors and walls where the ground is cut open, if it is anywhere. */
+    below,
     follow: patches?.follow,
     /** Whether finer ground is still to come. */
     growing: () => Boolean(patches?.status().pending),

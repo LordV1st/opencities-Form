@@ -2,7 +2,7 @@
 // The grid starts at the northern corner of the house. x runs along the entrance front, from left to right for whoever stands before it, y runs into the house, and heights are meters above ZERO.
 // The plan comes from the state's aerial photo. Heights, windows and small parts come from photos whose cameras were worked out from the corners of the house. They were only looked at and measured: every picture is drawn by the code below.
 import { arc, bricks, chances, frame, grid, relief, rgb, smooth } from "./oelde-rathaus-kit.mjs";
-import { cloud, EMPTY, fromSvg, painted } from "./oelde-park-kit.mjs";
+import { clear, cloud, fromSvg, painted, shines } from "./oelde-park-kit.mjs";
 import { concrete, gravel, long, painting } from "./oelde-marienhospital-kit.mjs";
 
 const { cos, max, PI } = Math;
@@ -21,10 +21,12 @@ const DYE = { red: "#e04a65", lime: "#86da4a", dot: "#80373f", wine: "#7f3139" }
 const LETTERS = {
   S: ["M48 21C43 12 36 8 28 8C16 8 9 16 9 27C9 40 18 44 29 49C41 54 49 59 49 72C49 84 40 92 28 92C18 92 10 88 6 78", 56], T: ["M2 8.5H58M30 8.5V100", 60], A: ["M5 100L41 5L77 100M19 70H63", 82], D: ["M12 8.5H28C52 8.5 66 26 66 50C66 74 52 91.5 28 91.5H12Z", 74], W: ["M5 0L33 93L56 20L79 93L107 0", 112],
   E: ["M50 8.5H12V91.5H50M12 49H46", 54], R: ["M12 100V8.5H30C45 8.5 52 17 52 29C52 42 44 50 30 50H12M32 50L56 100", 61], K: ["M12 0V100M60 0L13 57M30 38L62 100", 65], O: ["M50 8.5A41.5 41.5 0 1 1 49.9 8.5Z", 100], M: ["M9 100L17 8L47 72L77 8L85 100", 94], Ü: ["M11 0V58C11 80 20 91.5 37 91.5C54 91.5 63 80 63 58V0M24 -21V-10M50 -21V-10", 74], N: ["M12 100V5L68 95V0", 80], L: ["M12 0V91.5H48", 50],
+  U: ["M11 0V58C11 80 20 91.5 37 91.5C54 91.5 63 80 63 58V0", 74], F: ["M50 8.5H12V100M12 50H46", 54], I: ["M12 0V100", 24], " ": ["", 18],
 };
-const spell = (word, x, y, wide, high, color) => {
-  let at = 0; const parts = [...word].map((c) => { const part = `<path d="${LETTERS[c][0]}" transform="translate(${at})"/>`; at += LETTERS[c][1] + 9; return part; });
-  return `<g transform="translate(${x} ${y}) scale(${wide / (at - 9)} ${high / 100})" fill="none" stroke="${color}" stroke-width="16.5" stroke-linejoin="miter" stroke-miterlimit="6">${parts.join("")}</g>`;
+/** A word in capital letters, `wide` across, whose upper left corner is at `x`, `y`. `bold` is how thick its strokes are, in hundredths of its height. */
+export const spell = (word, x, y, wide, high, color, bold = 16.5) => {
+  const gap = bold - 7.5; let at = 0; const parts = [...word].map((c) => { const part = `<path d="${LETTERS[c][0]}" transform="translate(${at})"/>`; at += LETTERS[c][1] + gap; return part; });
+  return `<g transform="translate(${x} ${y}) scale(${wide / (at - gap)} ${high / 100})" fill="none" stroke="${color}" stroke-width="${bold}" stroke-linejoin="miter" stroke-miterlimit="6">${parts.join("")}</g>`;
 };
 /** The two large letters S and O as thick strokes in two colors, each a list of points to the right of and below their upper left corner, in centimeters on the front of the house. `n` is how many steps a bow has. */
 export const strokes = (n) => [["red", [...arc(28.5, 28.5, 18, -180, -90, n), [66.5, 10.5]]], ["lime", [...arc(28.5, 28.5, 18, -180, -270, n), ...arc(56, 65, 18.5, -90, 90, n), [13.5, 83.5]]], ["red", arc(132.6, 46.5, 36.3, -73, 172, n * 2)], ["lime", arc(132.6, 46.5, 36.3, -188, -73, n)]];
@@ -39,14 +41,12 @@ const sign = (x, y, wide, one) => `<g transform="translate(${x} ${y}) scale(${wi
 
 // ---- Surfaces ----
 
-/** A picture with a clear ground, whose edges blend toward `color`. */
-export const clear = (w, h, color, inner) => Object.assign(fromSvg(w, h, `<rect width="${w}" height="${h}" fill="${color}" fill-opacity="${EMPTY / 255}"/>${inner}`), { cutout: true });
 /** Long slim bricks in light gray, a few of them bluish, brownish or yellow, in dark joints that lie back. A row is 16 pixels high: with any other number its smaller copies show stripes from afar. */
 const brick = () => bricks({ w: 1024, h: 1024, across: 16, rows: 64, tones: ["#eeede2", "#e8e8dc", "#f3f1e4", "#dfe0d5", "#e5e1d6", "#d7d8cd", "#d2d1c9", "#ded6cc", "#c5c4ba", "#e8dcc0", "#b7b5ab"], joint: "#74736a", gap: 0.18, pits: 0.25, k: 12 });
-/** Concrete steps that stand in the rain: green and brown where the water stays. */
-const steps = () => { const fine = grid(256, (u, v) => cloud(u, v, 80, 3, 2)), wide = grid(128, (u, v) => cloud(u, v * 0.6, 6, 9, 4)), run = grid(256, (u, v) => cloud(u, v * 0.2, 30, 15, 3)); return relief(512, 512, (u, v) => { const green = smooth(0.35, 0.75, wide(u, v) * 0.6 + run(u, v) * 0.45), g = fine((u * 2) % 1, (v * 2) % 1) - 0.5; return [...rgb("#b3afa4").map((c, i) => c * (1 - green * [0.4, 0.33, 0.52][i]) + g * 40), 0.6 + g * 0.6]; }); };
+/** Concrete steps that stand in the rain: green and brown where the water stays, more or less of it with `green`. */
+export const steps = ({ base = "#b3afa4", green: much = 1 } = {}) => { const fine = grid(256, (u, v) => cloud(u, v, 80, 3, 2)), wide = grid(128, (u, v) => cloud(u, v * 0.6, 6, 9, 4)), run = grid(256, (u, v) => cloud(u, v * 0.2, 30, 15, 3)); return relief(512, 512, (u, v) => { const green = much * smooth(0.35, 0.75, wide(u, v) * 0.6 + run(u, v) * 0.45), g = fine((u * 2) % 1, (v * 2) % 1) - 0.5; return [...rgb(base).map((c, i) => c * (1 - green * [0.4, 0.33, 0.52][i]) + g * 40), 0.6 + g * 0.6]; }); };
 /** One solar module: two halves of dark cells in a thin frame. */
-const module = () => fromSvg(128, 224, `<rect width="128" height="224" fill="#8d949b"/><rect x="3" y="3" width="122" height="218" fill="#1c2738"/>${Array.from({ length: 7 }, (_, i) => `<path d="M${3 + (i * 122) / 6} 3V221" stroke="#33415a" stroke-width="1.6"/>`).join("")}${Array.from({ length: 21 }, (_, i) => `<path d="M3 ${3 + (i * 218) / 20}H125" stroke="#2b384f" stroke-width="1.2"/>`).join("")}<rect x="3" y="109" width="122" height="6" fill="#5d6a80"/>`);
+export const module = () => fromSvg(128, 224, `<rect width="128" height="224" fill="#8d949b"/><rect x="3" y="3" width="122" height="218" fill="#1c2738"/>${Array.from({ length: 7 }, (_, i) => `<path d="M${3 + (i * 122) / 6} 3V221" stroke="#33415a" stroke-width="1.6"/>`).join("")}${Array.from({ length: 21 }, (_, i) => `<path d="M3 ${3 + (i * 218) / 20}H125" stroke="#2b384f" stroke-width="1.2"/>`).join("")}<rect x="3" y="109" width="122" height="6" fill="#5d6a80"/>`);
 // The pattern of the company's design: a lime field, a red band and the clear ground, whose rows reach into each other like fingers with round ends. Rows with red fingers and rows between them take turns, from the top.
 // Numbers are hundredths of the width. A red row is a list of [from, to], the longest first. A row between them has lime up to `lime`, ground from `ground` on, and maybe a dot of lime.
 const BOARD = [
@@ -77,8 +77,6 @@ const foil = () => fromSvg(256, 512, `<rect width="256" height="512" fill="#dfea
 const notes = () => fromSvg(256, 128, `<rect width="256" height="128" fill="#f2f3f0"/><rect x="3" y="3" width="74" height="122" fill="#f6f6f4" stroke="#b5402f" stroke-width="6"/><path d="M28 18V110M52 18V110M28 34H52M28 52H52M28 70H52M28 88H52" stroke="#23262a" stroke-width="6"/><rect x="80" width="48" height="64" fill="#f4f4f1"/>${[14, 22, 30, 38, 46].map((y) => `<path d="M86 ${y}h${22 + (y % 13)}" stroke="#9a9fa2" stroke-width="3"/>`).join("")}<rect x="128" width="128" height="128" fill="#e9efec"/><text x="192" y="58" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="22" font-weight="700" fill="#80373f">SO NAH.</text><path d="M128 126H256" stroke="#c9d1cd" stroke-width="4"/>`);
 export const NOTE = { ladder: [0, 0, 80 / 256, 1], paper: [80 / 256, 0, 0.5, 0.5], cube: [0.5, 0, 1, 1] };
 
-/** A picture on something with light in it, which after dark is this many times as bright as its own paint. */
-const shines = (picture, shine) => Object.assign(picture, { shine });
 export const PICTURES = [
   brick(), painting(), concrete({ stain: 0.35, k: 19 }), steps(), gravel(), module(),
   shines(clear(1024, 192, DYE.wine, `<g transform="translate(4 4) scale(2.64) translate(0 -64)">${name(DYE.wine)}</g>`), 2), clear(256, 82, "#e9ecec", sign(1, 0, 254, "#e9ecec")), foil(), notes(), shines(painted(16, 16, () => [255, 255, 255, 255]), 1.15),

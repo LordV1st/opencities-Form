@@ -1,4 +1,4 @@
-// Makes a monument from Blender small enough for phones, for the view that people can turn around. See "Denkmäler rundum" in README.md.
+// Makes a monument from Blender small enough for phones, for the view that people can turn around. README.md says more.
 //   node eigene-seite/rundum.mjs kruzifix-haus-geist-weg-rundum.glb kruzifix-haus-geist-weg
 // It writes eigene-seite/rundum/<name>.glb. rundum.json says which monument it belongs to, and what is estimated.
 import { readFileSync, writeFileSync } from "node:fs";
@@ -53,37 +53,34 @@ export async function pack(file) {
     // A part that stands there again and again, such as a spine, comes once, with a place, a turn and a size for each.
     const often = n.extensions?.EXT_mesh_gpu_instancing?.attributes;
     if (n.translation || n.rotation || n.scale || n.matrix) throw new Error(`${n.name} stands in a frame of its own. Apply it in Blender first, as denkmal_packen.py does.`);
-    const boxes = [], primitives = json.meshes[n.mesh].primitives.map((p) => {
-      const [position, normal, uv] = ["POSITION", "NORMAL", "TEXCOORD_0"].map((k) => numbers(from, p.attributes[k])), index = Uint32Array.from(numbers(from, p.indices)), [to, count] = MeshoptEncoder.reorderMesh(index, true, true);
-      if (count > 65535) throw new Error(`${n.name} has ${count} corners, and a phone reads at most 65,535 in one piece.`);
-      triangles += index.length / 3;
-      const low = [0, 1, 2].map((k) => position.reduce((m, v, i) => (i % 3 === k ? Math.min(m, v) : m), Infinity)), high = [0, 1, 2].map((k) => position.reduce((m, v, i) => (i % 3 === k ? Math.max(m, v) : m), -Infinity)), wide = Math.max(...high.map((h, k) => h - low[k]));
-      boxes.push({ low, wide });
-      const P = new Uint16Array(count * 4), N = new Int8Array(count * 4), T = new Uint16Array(count * 2);
-      to.forEach((j, i) => {
-        if (j === 0xffffffff) return;
-        for (let k = 0; k < 3; k++) { P[j * 4 + k] = Math.round(((position[i * 3 + k] - low[k]) / wide) * 65535); N[j * 4 + k] = Math.round(normal[i * 3 + k] * 127); }
-        for (let k = 0; k < 2; k++) T[j * 2 + k] = Math.round(Math.min(1, Math.max(0, uv[i * 2 + k])) * 65535);
-      });
-      const add = (data, stride, type, componentType, more = {}) => { accessors.push({ bufferView: packed(data, count, stride, "ATTRIBUTES", 34962), componentType, count, type, normalized: true, ...more }); return accessors.length - 1; };
-      const fur = p.attributes._FUR !== undefined && numbers(from, p.attributes._FUR), attributes = { POSITION: add(P, 8, "VEC3", 5123, { min: [0, 0, 0], max: high.map((h, k) => Math.round(((h - low[k]) / wide) * 65535)) }), NORMAL: add(N, 4, "VEC3", 5120), TEXCOORD_0: add(T, 4, "VEC2", 5123) };
-      // An animal's hair: the way it lies, and how long it is.
-      if (fur) {
-        const F = new Int8Array(count * 4);
-        to.forEach((j, i) => { if (j !== 0xffffffff) for (let k = 0; k < 4; k++) F[j * 4 + k] = Math.round(fur[i * 4 + k] * 127); });
-        attributes._FUR = add(F, 4, "VEC4", 5120);
-      }
-      accessors.push({ bufferView: packed(Uint16Array.from(index), index.length, 2, "TRIANGLES", 34963), componentType: 5123, count: index.length, type: "SCALAR" });
-      return { attributes, indices: accessors.length - 1, material: p.material };
+    const [p, second] = json.meshes[n.mesh].primitives;
+    if (second) throw new Error(`${n.name} has more than one material.`);
+    const [position, normal, uv] = ["POSITION", "NORMAL", "TEXCOORD_0"].map((k) => numbers(from, p.attributes[k])), index = Uint32Array.from(numbers(from, p.indices)), [to, count] = MeshoptEncoder.reorderMesh(index, true, true);
+    if (count > 65535) throw new Error(`${n.name} has ${count} corners, and a phone reads at most 65,535 in one piece.`);
+    triangles += index.length / 3;
+    const low = Array(3).fill(Infinity), high = Array(3).fill(-Infinity);
+    position.forEach((v, i) => { low[i % 3] = Math.min(low[i % 3], v); high[i % 3] = Math.max(high[i % 3], v); });
+    const wide = Math.max(...high.map((h, k) => h - low[k]));
+    const P = new Uint16Array(count * 4), N = new Int8Array(count * 4), T = new Uint16Array(count * 2);
+    to.forEach((j, i) => {
+      if (j === 0xffffffff) return;
+      for (let k = 0; k < 3; k++) { P[j * 4 + k] = Math.round(((position[i * 3 + k] - low[k]) / wide) * 65535); N[j * 4 + k] = Math.round(normal[i * 3 + k] * 127); }
+      for (let k = 0; k < 2; k++) T[j * 2 + k] = Math.round(Math.min(1, Math.max(0, uv[i * 2 + k])) * 65535);
     });
-    if (boxes.length > 1) throw new Error(`${n.name} has more than one material.`);
-    if (often) {
-      nodes.push({ mesh: nodes.length, name: n.name, extensions: { EXT_mesh_gpu_instancing: { attributes: places(...["TRANSLATION", "ROTATION", "SCALE"].map((k) => numbers(from, often[k])), boxes[0]) } } });
-      triangles += (primitives.reduce((sum, p) => sum + accessors[p.indices].count / 3, 0)) * (from.json.accessors[often.SCALE].count - 1);
-      return { primitives };
+    const add = (data, stride, type, componentType, more = {}) => { accessors.push({ bufferView: packed(data, count, stride, "ATTRIBUTES", 34962), componentType, count, type, normalized: true, ...more }); return accessors.length - 1; };
+    const attributes = { POSITION: add(P, 8, "VEC3", 5123, { min: [0, 0, 0], max: high.map((h, k) => Math.round(((h - low[k]) / wide) * 65535)) }), NORMAL: add(N, 4, "VEC3", 5120), TEXCOORD_0: add(T, 4, "VEC2", 5123) };
+    // An animal's hair: the way it lies, and how long it is.
+    if (p.attributes._FUR !== undefined) {
+      const fur = numbers(from, p.attributes._FUR), F = new Int8Array(count * 4);
+      to.forEach((j, i) => { if (j !== 0xffffffff) for (let k = 0; k < 4; k++) F[j * 4 + k] = Math.round(fur[i * 4 + k] * 127); });
+      attributes._FUR = add(F, 4, "VEC4", 5120);
     }
-    nodes.push({ mesh: nodes.length, ...(primitives[0].attributes._FUR !== undefined && { name: n.name }), translation: boxes[0].low, scale: Array(3).fill(boxes[0].wide) });
-    return { primitives };
+    accessors.push({ bufferView: packed(Uint16Array.from(index), index.length, 2, "TRIANGLES", 34963), componentType: 5123, count: index.length, type: "SCALAR" });
+    if (often) {
+      nodes.push({ mesh: nodes.length, name: n.name, extensions: { EXT_mesh_gpu_instancing: { attributes: places(...["TRANSLATION", "ROTATION", "SCALE"].map((k) => numbers(from, often[k])), { low, wide }) } } });
+      triangles += (index.length / 3) * (from.json.accessors[often.SCALE].count - 1);
+    } else nodes.push({ mesh: nodes.length, ...(attributes._FUR !== undefined && { name: n.name }), translation: low, scale: Array(3).fill(wide) });
+    return { primitives: [{ attributes, indices: accessors.length - 1, material: p.material }] };
   });
   const textures = [], seen = new Map(), picture = async ({ index }, kind) => {
     // Several materials can share a picture.

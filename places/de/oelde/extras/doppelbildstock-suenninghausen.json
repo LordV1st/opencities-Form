@@ -1,0 +1,14 @@
+{
+  "id": "doppelbildstock-suenninghausen",
+  "name": "Sträucher am Doppelbildstock in Sünninghausen",
+  "by": "LordV1st",
+  "checked": "2026-12-28",
+  "notes": "Seen in a photo by Ath (CC0) on Wikimedia Commons: ivy at the foot of the stone, and tall shrubs behind it. The kinds and sizes are estimated.",
+  "bushes": [
+    {"at": [51.7697254, 8.1471715], "kind": "ivy", "tall": 0.45, "wide": 0.8},
+    {"at": [51.7697372, 8.1471636], "kind": "hornbeam", "tall": 2.4, "wide": 1.5},
+    {"at": [51.7697408, 8.147185], "kind": "hornbeam", "tall": 2.7, "wide": 1.6},
+    {"at": [51.769738, 8.1472028], "kind": "hornbeam", "tall": 2.3, "wide": 1.4}
+  ],
+  "clear": {"trees": [ [ [51.7697334, 8.1471596], [51.7697353, 8.1472031], [51.7697031, 8.1472068], [51.7697012, 8.1471633] ] ]}
+}

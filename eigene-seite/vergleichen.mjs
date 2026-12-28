@@ -106,7 +106,7 @@ function spotsOf(before, after, changed) {
     },
     "street-things.json"() {
       const [a, b] = both("street-things.json");
-      for (const k of keysOf(a, b)) if (same(a[k], b[k])) continue; else if (Array.isArray(b[k] ?? a[k]) && !["source", "skip"].includes(k)) add(k === "fences" ? "Zaun" : ["hedges", "bushes"].includes(k) ? "Hecke" : k === "signs" ? "Schild" : "Straßenrand", either(a[k], b[k]).flatMap((r) => (HEADS[k] ? pairs(r.slice(HEADS[k])) : [r.slice(0, 2)]).map((p) => p.map((v) => v / 10)))); else if (k !== "read") anywhere.push(`street-things.json: ${k}`);
+      for (const k of keysOf(a, b)) if (same(a[k], b[k])) continue; else if (Array.isArray(b[k] ?? a[k]) && !["source", "skip"].includes(k)) add(k === "fences" ? "Zaun" : ["hedges", "shrubs", "bushes"].includes(k) ? "Hecke" : k === "signs" ? "Schild" : "Straßenrand", either(a[k], b[k]).flatMap((r) => (HEADS[k] ? pairs(r.slice(HEADS[k])) : [r.slice(0, 2)]).map((p) => p.map((v) => v / 10)))); else if (k !== "read") anywhere.push(`street-things.json: ${k}`);
     },
     "edits.json"() {
       const [a, b] = both("edits.json");
@@ -129,6 +129,9 @@ function spotsOf(before, after, changed) {
     else if (!READERS[base]) anywhere.push(name);
     else if (!done.has(base)) { done.add(base); READERS[base](); }
   }
+  // Where the ground is cut open is written only into the first file of the map. A cut is told by its edge and the heights of its floor.
+  const [cuts, others] = [[before, was], [after, now]].map(([folder, { squares: s }]) => load(folder, `${PLACE}squares/${s?.made}/base.json`)?.hills?.pits ?? []);
+  add("Boden", either(cuts, others).flatMap(({ edge }) => edge.map(([x, z]) => [x, -z])));
   // A square of the map may only change where something in it did.
   const boxes = new Map([was, now].flatMap((p) => (p.squares?.spots ?? []).map((s) => [s.key, s.box.map((v) => v / 2)])));
   for (const name of squares) {

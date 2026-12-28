@@ -1,0 +1,158 @@
+import * as THREE from "three";
+import type { Ground } from "./hills.ts";
+import { inlayFragment, inlayVertex, pillarFragment, pillarShadowFragment, pillarShadowVertex, pillarVertex } from "./pillar-shaders.ts";
+import { DEEP, NOMINAL, pillarShape, wordsOf } from "./pillar-shapes.ts";
+
+/** A plate of colored glass on the front and the back of a pillar, with a few letters at its left end and a few at its right. */
+export type Layer = { color: string; name?: string; value?: string };
+/** An upright block that says something by its height and its color, such as how warm a year was, and more up close. All sizes are in meters. */
+export type Pillar = {
+  id: string; at: [lat: number, lon: number]; /** The compass direction in degrees that its front looks at. The back looks the same. */ facing: number;
+  /** Less than half a meter leaves no room for the plate with the number. */ tall: number; wide: number; /** Such as "#2171b5". */ color: string;
+  /** A whole number that stands on its plate, such as a year. At most four digits. */ number?: number; /** A few letters below the number, such as "7,6 °C". */ text?: string; /** A few more at the foot of its plate, such as "636 mm". */ below?: string;
+  /** What to write over it while it is marked. */ name?: string;
+  /** Glass plates that share its height, from the bottom to the top, such as the months of a year. All pillars have as many. From far away it only has its own color. */ layers?: Layer[];
+  /** Golden studs below the text, one for each thing that they count. There is room for 30. */ dots?: number;
+  /** How deep the water is in the glass tube beside it, up to 1.2, such as the rain of a year. Without it there is no tube. */ water?: number;
+  /** How thick the snow on its top is. */ snow?: number;
+  /** Framed in brass instead of steel, for the few that stand out. */ brass?: boolean;
+};
+/** A word that lies on the ground, inlaid in brass. `up` is the compass direction in degrees that the top of its letters points to, and `tall` how tall they are, in meters. */
+export type Inlay = { text: string; at: [lat: number, lon: number]; up: number; tall: number };
+export type Pillars = ReturnType<typeof pillarsOf>;
+type Host = {
+  list: Pillar[]; inlays?: Inlay[]; ground: Ground; scene: THREE.Scene; uniforms: Record<string, THREE.IUniform>; defines?: Record<string, unknown>;
+  /** From latitude and longitude to meters east and south of the middle of the map. */
+  spot: (at: [lat: number, lon: number]) => [x: number, z: number];
+  still: boolean; wake: () => void;
+};
+
+/** How long all of them take to rise and to sink again, in seconds, and which part of that a single one takes. */
+const RISE = 3.2, SINK = 0.7, ONE = 0.22;
+/** How much wider the marked one is than the others, how far it steps forward, in meters, and how long that takes, in seconds. */
+const MARKED = 1.7, FORWARD = 0.42, STEP = 0.35;
+
+/** How much of a pillar is out of the ground, from 0 to 1, when the whole row has come `far`. They follow each other in the order of the list. */
+export const risen = (far: number, i: number, many: number) => { const from = many > 1 ? (i / (many - 1)) * (1 - ONE) : 0; return THREE.MathUtils.smoothstep(far, from, from + ONE); };
+
+/** The digits from 0 to 9 beside each other, white on black. */
+function digits() {
+  const canvas = typeof document === "undefined" ? null : Object.assign(document.createElement("canvas"), { width: 640, height: 96 }), g = canvas?.getContext("2d");
+  if (!canvas || !g) return new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
+  g.fillRect(0, 0, 640, 96);
+  g.fillStyle = "#fff"; g.textAlign = "center"; g.font = '700 96px "Avenir Next", "Segoe UI", Roboto, Arial, sans-serif';
+  for (let i = 0; i < 10; i++) g.fillText(String(i), i * 64 + 32, 83, 60);
+  return Object.assign(new THREE.CanvasTexture(canvas), { anisotropy: 4 });
+}
+
+/** What each pillar has on its layers: a line of colors, and where their words stand on the picture. */
+function layersOf(list: Pillar[], { cell }: ReturnType<typeof wordsOf>) {
+  const many = Math.max(0, ...list.map((p) => p.layers?.length ?? 0)), color = new THREE.Color(), wide = Math.max(1, many * 2), data = new Float32Array(wide * list.length * 4);
+  list.forEach(({ layers = [] }, row) => layers.forEach(({ color: paint, name, value }, i) => { const at = (row * wide + i * 2) * 4; color.setStyle(paint, THREE.LinearSRGBColorSpace).toArray(data, at); data[at + 3] = cell(name, "left"); data[at + 4] = cell(value, "right"); }));
+  return { many, texture: Object.assign(new THREE.DataTexture(data, wide, list.length, THREE.RGBAFormat, THREE.FloatType), { needsUpdate: true }) };
+}
+/** The words on the ground, as pieces that follow its slope. */
+function inlaid({ inlays = [], ground, spot, uniforms, defines = {} }: Host, uShown: THREE.IUniform<number>) {
+  const words = wordsOf([256, 88]), cells = inlays.map((w) => words.cell(w.text)), { texture, aspect, grid, again } = words.picture(), position: number[] = [], uv: number[] = [], index: number[] = [], [COLS, ROWS] = [8, 3], { x: cols, y: rows } = grid;
+  for (const [i, { at, up, tall }] of inlays.entries()) {
+    // Capitals and digits are a little more than half as tall as their cell.
+    const [x, z] = spot(at), high = tall / 0.58, wide = high * aspect, a = (up * Math.PI) / 180, cell = cells[i], first = position.length / 3;
+    for (let r = 0; r <= ROWS; r++) for (let c = 0; c <= COLS; c++) {
+      const right = (c / COLS - 0.5) * wide, ahead = (r / ROWS - 0.5) * high, px = x + Math.cos(a) * right + Math.sin(a) * ahead, pz = z + Math.sin(a) * right - Math.cos(a) * ahead;
+      position.push(px, ground(px, pz) + 0.03, pz); uv.push(((cell % cols) + c / COLS) / cols, (Math.floor(cell / cols) + 1 - r / ROWS) / rows);
+      if (r < ROWS && c < COLS) { const k = first + r * (COLS + 1) + c; index.push(k, k + 1, k + COLS + 2, k, k + COLS + 2, k + COLS + 1); }
+    }
+  }
+  const shape = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(position, 3)).setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)).setIndex(index);
+  const mesh = Object.assign(new THREE.Mesh(shape, new THREE.ShaderMaterial({ defines, vertexShader: inlayVertex, fragmentShader: inlayFragment, uniforms: { ...uniforms, uWords: { value: texture }, uShown }, transparent: true, depthWrite: false })), { renderOrder: 6.05, frustumCulled: false });
+  return { mesh, again, dispose() { mesh.removeFromParent(); shape.dispose(); mesh.material.dispose(); texture.dispose(); } };
+}
+
+/** Pillars in the city, for a page that compares things by their height and color. They rise out of the ground one after another. */
+export function pillarsOf(host: Host) {
+  const { list, ground, scene, uniforms, defines = {}, spot, still, wake } = host;
+  const many = list.length, words = wordsOf(), layers = layersOf(list, words), number = digits(), color = new THREE.Color();
+  const shape = pillarShape(), attribute = (name: string, size: number) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(many * size), size); shape.setAttribute(name, a); return a; };
+  shape.instanceCount = many;
+  const seats = attribute("aSeat", 3), turns = attribute("aTurn", 2), sizes = attribute("aSize", 4), colors = attribute("aColor", 3), says = attribute("aSays", 4), more = attribute("aMore", 4);
+  // The plinth goes on below the ground, so a slope leaves no gap.
+  const feet = list.map(({ at, facing }) => { const [x, z] = spot(at); return { x, z, y: ground(x, z), turn: Math.PI - (facing * Math.PI) / 180 }; });
+  list.forEach((p, i) => {
+    turns.setXY(i, Math.sin(feet[i].turn), Math.cos(feet[i].turn)); color.setStyle(p.color, THREE.LinearSRGBColorSpace).toArray(colors.array, i * 3);
+    says.setXYZW(i, p.number ?? -1, words.cell(p.text), words.cell(p.below), p.dots ?? 0); more.setXYZW(i, p.water ?? 0, p.snow ?? 0, p.brass ? 1 : 0, i);
+  });
+  const { texture, grid, aspect, again } = words.picture();
+  const solid = new THREE.ShaderMaterial({ defines, vertexShader: pillarVertex, fragmentShader: pillarFragment, uniforms: { ...uniforms, uDigits: { value: number }, uWords: { value: texture }, uGrid: { value: new THREE.Vector3(grid.x, grid.y, aspect) }, uLayers: { value: layers.texture }, uMany: { value: layers.many } } });
+  // The stencil is the one of the other shadows, so ground that lies in two of them isn't darker.
+  const dark = new THREE.ShaderMaterial({ vertexShader: pillarShadowVertex, fragmentShader: pillarShadowFragment, uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp });
+  // Plain blocks of the same size cast the shadows, and a tap finds them.
+  const mesh = new THREE.Mesh(shape, solid), plain = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), blocks = new THREE.InstancedMesh(plain, dark, many), seat = new THREE.Object3D();
+  mesh.renderOrder = 11; blocks.renderOrder = 6.1;
+  mesh.frustumCulled = blocks.frustumCulled = false;
+  const shown = { value: 0 }, written = host.inlays?.length ? inlaid(host, shown) : null;
+  scene.add(mesh, blocks, ...(written ? [written.mesh] : []));
+
+  let marked = -1, /** The one that someone tapped. */ chosen: string | null = null, up = true, /** How far the row has come, from 0 to 1. */ far = 0;
+  /** How far each has stepped forward, from 0 to 1. */
+  const out = list.map(() => 0), outOf = (i: number) => (up ? risen(far, i, many) : far);
+  const place = () => {
+    list.forEach((p, i) => {
+      const ahead = THREE.MathUtils.smoothstep(out[i], 0, 1), wide = p.wide * (1 + (MARKED - 1) * ahead), { x, y, z, turn } = feet[i];
+      seat.position.set(x + Math.sin(turn) * FORWARD * ahead, y, z + Math.cos(turn) * FORWARD * ahead); seat.position.toArray(seats.array, i * 3); sizes.setXYZW(i, wide / NOMINAL, p.tall, outOf(i), ahead);
+      seat.rotation.set(0, turn, 0); seat.scale.set(wide, Math.max(0.001, p.tall * outOf(i)), (wide / NOMINAL) * DEEP); seat.updateMatrix();
+      blocks.setMatrixAt(i, seat.matrix);
+    });
+    shown.value = up ? THREE.MathUtils.smoothstep(far, 0, 0.6) : far;
+    blocks.instanceMatrix.needsUpdate = seats.needsUpdate = sizes.needsUpdate = true;
+    // A tap asks for it, and it grew.
+    blocks.boundingSphere = null;
+  };
+  /** Moves the marked one forward and the others back. It gives false when all are where they belong. */
+  const settle = (dt: number) => { let moved = false; out.forEach((was, i) => { const to = i === marked ? 1 : 0; if (was === to) return; out[i] = still ? to : to ? Math.min(1, was + dt / STEP) : Math.max(0, was - dt / STEP); moved = true; }); return moved; };
+  place();
+  const v = new THREE.Vector3(), mark = (id: string | null) => { marked = list.findIndex((p) => p.id === id); wake(); };
+  return {
+    /** Where they stand, in the scene's meters. */
+    feet,
+    get chosen() { return chosen; },
+    /** Makes one stand out, or none. */
+    mark,
+    /** Marks the one that someone tapped, by its id, and gives its id. With null it is let go, but still stands out. */
+    choose<T extends string | null>(id: T): T { chosen = id; if (id !== null) mark(id); return id; },
+    /** The middle of the chosen one. */
+    get middle() { const i = list.findIndex((p) => p.id === chosen); return i < 0 ? null : new THREE.Vector3(feet[i].x, feet[i].y + list[i].tall / 2, feet[i].z); },
+    /** What stands over the marked one, and where: right above its top, also while it rises. */
+    get title() { const p = up ? list[marked] : undefined; return p?.name ? { name: p.name, at: v.set(feet[marked].x, feet[marked].y + p.tall * outOf(marked) + (p.snow ?? 0) + 0.3, feet[marked].z) } : null; },
+    /** Lets them sink into the ground. */
+    sink() { up = false; wake(); },
+    /** It gives false once the last one is gone, and then nothing of this is needed. */
+    step(dt: number) {
+      const to = up ? 1 : 0, moved = settle(dt);
+      if (far !== to) far = still ? to : up ? Math.min(1, far + dt / RISE) : Math.max(0, far - dt / SINK); else if (!moved) return up || far > 0;
+      place(); wake();
+      return up || far > 0;
+    },
+    /** The pillar at a spot on the screen, in pixels from the top left, and how far away it is. One that a tap misses by less than `slack` pixels counts too, unless it hits another. */
+    under(px: number, py: number, camera: THREE.PerspectiveCamera, width: number, height: number, slack: number): { id: string; far: number } | null {
+      if (!up) return null;
+      const caster = new THREE.Raycaster(), per = height / (2 * Math.tan((camera.fov * Math.PI) / 360));
+      caster.setFromCamera(new THREE.Vector2((px / width) * 2 - 1, 1 - (py / height) * 2), camera);
+      const [hit] = caster.intersectObject(blocks, false);
+      if (hit) return { id: list[hit.instanceId!].id, far: hit.distance };
+      let close: { id: string; far: number } | null = null, near = 1;
+      const seen = (x: number, y: number, z: number) => { v.set(x, y, z).project(camera); return v.z > 1 ? null : [(v.x * 0.5 + 0.5) * width - px, (0.5 - v.y * 0.5) * height - py] as const; };
+      list.forEach(({ id, tall, wide }, i) => {
+        const { x, y, z } = feet[i], top = seen(x, y + tall, z), foot = seen(x, y, z), away = camera.position.distanceTo(v.set(x, y + tall / 2, z));
+        if (!top || !foot) return;
+        const dx = foot[0] - top[0], dy = foot[1] - top[1], t = Math.min(1, Math.max(0, -(top[0] * dx + top[1] * dy) / (dx * dx + dy * dy || 1))), off = Math.hypot(top[0] + dx * t, top[1] + dy * t) / ((wide / 2) * (per / away) + slack);
+        if (off < near) { near = off; close = { id, far: away }; }
+      });
+      return close;
+    },
+    /** For pictures and tests: how far they have risen, and where each stands. */
+    status: () => ({ marked: list[marked]?.id ?? null, risen: far, all: list.map(({ id, tall }, i) => ({ id, tall, ...feet[i] })) }),
+    /** Draws the words again after the graphics chip lost them, because their canvases are empty by then. */
+    again() { again(); written?.again(); },
+    dispose() { mesh.removeFromParent(); blocks.removeFromParent(); for (const it of [blocks, shape, plain, solid, dark, number, texture, layers.texture, written]) it?.dispose(); },
+  };
+}

@@ -14,7 +14,7 @@ const page = (more = {}, made = "aaaaaaaaaaaa") => ({
   [`${PLACE}/place.json`]: { center: [51.8, 8.1], reach: 500, sources: [], squares: { made, spots: [{ key: "16_1_1", box: [0, 0, 400, 400] }] } },
   [`${PLACE}/scene.json`]: { parts: [part("w1", 100, 100), part("w2", -800, 0)], hills: { half: 160, across: 3, low: 60, steps: [100, 0, 0, 0, 0, 0, 0, 0, 0] } },
   [`${PLACE}/trees.bin`]: trees(100, 100, 80), [`${PLACE}/street-things.json`]: { read: "2027-01-01", signs: [[10, 20, 0, "250"]] }, [`${PLACE}/rails.json`]: { tracks: [1] },
-  [`${PLACE}/squares/${made}/16_1_1.json`]: "houses", [`${PLACE}/squares/${made}/base.json`]: "ground", ...more,
+  [`${PLACE}/squares/${made}/16_1_1.json`]: "houses", [`${PLACE}/squares/${made}/base.json`]: { hills: {} }, ...more,
 });
 const folder = (files) => { const into = mkdtempSync(join(tmpdir(), "seite-")); for (const [f, text] of Object.entries(files)) if (text !== null) { mkdirSync(dirname(join(into, f)), { recursive: true }); writeFileSync(join(into, f), typeof text === "string" || Buffer.isBuffer(text) ? text : JSON.stringify(text)); } return into; };
 const changes = (more, made) => differencesOf(folder(page()), folder(page(more, made)));
@@ -51,6 +51,14 @@ test("a house and the ground are found where they are", () => {
   const plain = changes({ [`${PLACE}/scene.json`]: { ...scene, buildings: [["w9", 26, 200, 200, 220, 200, 220, 220]] } });
   assert.deepEqual([plain.full, plain.areas.map((a) => a.what)], [[], [{ Haus: 3 }]], "a plain block begins with its height");
   assert.equal(areasOf([{ at: [0, 0], what: "a" }, { at: [300, 0], what: "b" }, { at: [150, 0], what: "c" }], 160).length, 1, "a spot between two joins them");
+});
+test("a place where the ground is cut open is found where it is", () => {
+  const base = `${PLACE}/squares/aaaaaaaaaaaa/base.json`, pit = (up) => ({ hills: { pits: [{ edge: [[100, -50], [104, -50], [104, -46]], floor: [[[100, -50, up], [104, -50, up], [104, -46, up]]] }] } });
+  assert.deepEqual([changes({ [base]: pit(1) }).full, changes({ [base]: pit(1) }).areas.map((a) => a.what)], [[], [{ Boden: 3 }]]);
+  const found = differencesOf(folder(page({ [base]: pit(1) })), folder(page({ [base]: pit(2) })));
+  assert.deepEqual(found.areas.map((a) => a.what), [{ Boden: 6 }], "a floor at another height, as it was and as it is");
+  assert.ok(Math.abs((found.areas[0].at[0] - 51.8) * 111320 - 48) < 1, "in meters, and south is down");
+  assert.deepEqual(differencesOf(folder(page({ [base]: pit(1) })), folder(page({ [base]: pit(1) }))).areas, []);
 });
 test("a landmark whose picture is packed anew is found where it stands", () => {
   const scene = { ...page()[`${PLACE}/scene.json`], models: [{ name: "rathaus", near: [1000, 2000] }] }, place = page()[`${PLACE}/place.json`], old = { [`${PLACE}/scene.json`]: scene, [`${PLACE}/near/rathaus-small.bin`]: "a", [`${PLACE}/near/rathaus.bin`]: "a" };

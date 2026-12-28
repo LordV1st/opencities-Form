@@ -181,13 +181,14 @@ function build(under: Shape, over: Shape, land: Ground, b: Bridge, low: number) 
   }
   for (const side of [-b.half, b.half]) {
     const l = lineOf(b, land, side, 2);
+    for (let i = 1; i < l.length; i++) beam(under, l[i - 1], l[i], 0.06, -thick, -0.01, own);
+    // A landmark brings its own rails and posts.
+    if (landmark) continue;
     for (let i = 1; i < l.length; i++) {
-      beam(under, l[i - 1], l[i], 0.06, -thick, -0.01, own);
-      if (landmark) continue;
       beam(over, l[i - 1], l[i], 0.09, -0.02, 0.07, own);
       for (const y of b.kind ? [0.5, 1] : [0.55, 1]) beam(over, l[i - 1], l[i], wood ? 0.05 : 0.025, y - (wood ? 0.09 : 0.05), y, wood ? WOOD : STEEL);
     }
-    if (!landmark) for (const p of l) beam(over, p.clone().add(new THREE.Vector3(-b.ux * 0.04, 0, -b.uz * 0.04)), p.clone().add(new THREE.Vector3(b.ux * 0.04, 0, b.uz * 0.04)), 0.04, 0, 1.02, wood ? WOOD : STEEL);
+    for (const p of l) beam(over, p.clone().add(new THREE.Vector3(-b.ux * 0.04, 0, -b.uz * 0.04)), p.clone().add(new THREE.Vector3(b.ux * 0.04, 0, b.uz * 0.04)), 0.04, 0, 1.02, wood ? WOOD : STEEL);
     // Posts in the water carry a long footbridge.
     if (long > 9) lineOf(b, land, side * 0.8, 4.5).slice(1, -1).forEach((p) => beam(under, p.clone().add(new THREE.Vector3(-b.ux * 0.1, 0, -b.uz * 0.1)), p.clone().add(new THREE.Vector3(b.ux * 0.1, 0, b.uz * 0.1)), 0.1, low - p.y - 1, -0.1, own));
   }

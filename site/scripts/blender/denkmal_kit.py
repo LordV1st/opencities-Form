@@ -450,6 +450,36 @@ def stone(name, tones, moss=None, lichen=None, grain=0.0016, rough=0.92, stain="
     return n.done(color, rough, 0.0, ((lumps, grain * 2), (spots, grain), (fine, grain * 0.5)))
 
 
+def masonry(name, tones, joint, size=(0.25, 0.083), gap=0.011, deep=0.004, dirt="#3a2f28", soot=0.45, shift=0.5, rough=0.88, on_map=None, burnt=0.22):
+    """Bricks, tiles or slates in rows, laid along every wall and every slope by themselves. `size` is one of them with its joint, `burnt` the part that has the third tone, and `on_map` the surface and color that the map draws instead."""
+    n = Nodes(name)
+    g = n.t.nodes.new("ShaderNodeNewGeometry")
+    at, normal = g.outputs["Position"], g.outputs["True Normal"]
+    v = lambda op, a, b, out=0: n.make("ShaderNodeVectorMath", out=out, set={"operation": op}, _0=a, _1=b)
+    # Along the wall, then up it. On a level surface the first one is east.
+    along = n.make("ShaderNodeVectorMath", set={"operation": "NORMALIZE"}, _0=v("ADD", v("CROSS_PRODUCT", (0, 0, 1), normal), (0.0001, 0, 0)))
+    up = v("CROSS_PRODUCT", normal, along)
+    spot = n.make("ShaderNodeCombineXYZ", X=v("DOT_PRODUCT", at, along, 1), Y=v("DOT_PRODUCT", at, up, 1), Z=0.0)
+    t = n.t.nodes.new("ShaderNodeTexBrick")
+    n.t.links.new(spot, t.inputs["Vector"])
+    t.offset, t.squash = shift, 1.0
+    for key, value in (("Color1", (0, 0, 0, 1)), ("Color2", (1, 1, 1, 1)), ("Mortar", (0.5, 0.5, 0.5, 1)), ("Scale", 1.0), ("Mortar Size", gap / 2), ("Mortar Smooth", 0.2), ("Bias", 0.0), ("Brick Width", size[0]), ("Row Height", size[1])):
+        t.inputs[key].default_value = value
+    own = n.own()
+    lumps, fine, big = n.noise(own, 7, 5), n.noise(own, 120, 4, 0.7), n.noise(own, 1.6, 4)
+    # Each brick has a number of its own from 0 to 1, and with it a tone.
+    each = n.ramp(t.outputs["Color"], (burnt, 0.0), (1.0, 1.0))
+    color = n.mix(n.ramp(t.outputs["Color"], (burnt * 0.75, 1.0), (burnt * 1.15, 0.0)), n.mix(each, tones[0], tones[1]), tones[2])
+    color = n.mix(n.math("MULTIPLY", n.ramp(lumps, (0.4, 0.0), (0.7, 1.0)), 0.35), color, tones[2])
+    color = n.mix(t.outputs["Fac"], color, joint)
+    color = n.mix(n.math("MULTIPLY", n.ramp(big, (0.48, 0.0), (0.75, 1.0)), soot * 0.6), color, dirt)
+    color = n.mix(n.math("MULTIPLY", n.ramp(n.crevice(0.08), (0.2, 0.0), (0.8, 1.0)), soot), color, dirt)
+    mat = n.done(color, rough, 0.0, ((n.math("SUBTRACT", 1.0, t.outputs["Fac"]), deep), (fine, 0.0006)))
+    if on_map:
+        mat["map"] = on_map
+    return mat
+
+
 def plain(name, base, rough=0.5, metallic=0.0):
     n = Nodes(name)
     lumps = n.noise(n.own(), 40, 4)
@@ -460,6 +490,10 @@ def dress(ob, mat):
     ob.data.materials.clear()
     ob.data.materials.append(mat)
     return ob
+
+
+at = lambda x=0.0, y=0.0, z=0.0: Matrix.Translation((x, y, z))
+D = lambda look, *parts: [dress(p, look) for p in parts]
 
 
 def tint(ob, color):
@@ -476,6 +510,72 @@ def tint(ob, color):
 
 def rgb(color):
     return np.array([int(color[i:i + 2], 16) / 255 for i in (1, 3, 5)], np.float32)
+
+
+# ---- Shapes that several monuments share ----
+
+def pointed(cx, z0, w, spring, rise, n=9):
+    """The outline of a pointed arch, against the clock from its lower right corner."""
+    r = (w * w + rise * rise) / (2 * w)
+    a = math.asin(min(1, rise / r))
+    right = [(cx + w - r + r * math.cos(a * i / n), spring + r * math.sin(a * i / n)) for i in range(n + 1)]
+    return [(cx + w, z0), *right, *[(2 * cx - x, z) for x, z in right[::-1][1:]], (cx - w, z0)]
+
+
+def keyhole(outer, hole):
+    """One outline with an opening in it: a way leads from the nearest corner of `outer` to `hole` and back."""
+    i, j = min(((a, b) for a in range(len(outer)) for b in range(len(hole))), key=lambda t: math.dist(outer[t[0]], hole[t[1]]))
+    around = [*hole[j:], *hole[: j + 1]]
+    turns = lambda p: sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(p, [*p[1:], p[0]]))
+    if turns(outer) * turns(hole) > 0:
+        around = around[::-1]
+    return [*outer[: i + 1], *around, *outer[i:]]
+
+
+def apse(hw, z0, spring, rise, deep, look, y=0.0, n=12, rings=9, name="niche"):
+    """The inside of a niche with a round back, seen from the front, whose mouth is an arch."""
+    bm, rows, mouth = bmesh.new(), [], pointed(0, z0, hw, spring, rise, n)
+    for j in range(rings):
+        t = math.pi / 2 * j / (rings - 1)
+        s = max(0.02, math.cos(t))
+        rows.append([bm.verts.new((x * s, y + deep * math.sin(t), spring + (z - spring) * s if z > spring else z)) for x, z in mouth])
+    for a, b in zip(rows, rows[1:]):
+        for i in range(len(mouth) - 1):
+            bm.faces.new((a[i], a[i + 1], b[i + 1], b[i]))
+    return dress(link(name, bm, soft=True), look)
+
+
+STROKES = {
+    "H": [[(0, 0), (0, 1)], [(0.6, 0), (0.6, 1)], [(0, 0.5), (0.6, 0.5)]], "E": [[(0.55, 1), (0, 1), (0, 0), (0.55, 0)], [(0, 0.52), (0.45, 0.52)]], "D": [[(0, 0), (0, 1)], [(0, 1), (0.42, 0.9), (0.6, 0.5), (0.42, 0.1), (0, 0)]],
+    "W": [[(0, 1), (0.18, 0)], [(0.18, 0), (0.35, 0.8)], [(0.35, 0.8), (0.52, 0)], [(0.52, 0), (0.7, 1)]], "L": [[(0, 1), (0, 0), (0.5, 0)]], "S": [[(0.55, 0.88), (0.3, 1), (0.03, 0.8), (0.3, 0.52), (0.57, 0.25), (0.3, 0), (0, 0.12)]], "C": [[(0.6, 0.85), (0.3, 1), (0, 0.5), (0.3, 0), (0.6, 0.15)]],
+    "G": [[(0.6, 0.85), (0.3, 1), (0, 0.5), (0.3, 0), (0.6, 0.15), (0.6, 0.45), (0.35, 0.45)]], "T": [[(0.3, 0), (0.3, 1)], [(0, 1), (0.6, 1)]], "B": [[(0, 0), (0, 1)], [(0, 1), (0.45, 0.95), (0.45, 0.58), (0, 0.52)], [(0, 0.52), (0.58, 0.45), (0.55, 0.05), (0, 0)]],
+    "M": [[(0, 0), (0, 1)], [(0, 1), (0.33, 0.35)], [(0.33, 0.35), (0.66, 1)], [(0.66, 1), (0.66, 0)]], "V": [[(0, 1), (0.3, 0)], [(0.3, 0), (0.6, 1)]], "X": [[(0, 0), (0.6, 1)], [(0, 1), (0.6, 0)]], "A": [[(0, 0), (0.3, 1)], [(0.3, 1), (0.6, 0)], [(0.12, 0.38), (0.48, 0.38)]], "O": [[(0.3, 1), (0, 0.5), (0.3, 0), (0.6, 0.5), (0.3, 1)]], "U": [[(0, 1), (0, 0.3), (0.3, 0), (0.6, 0.3), (0.6, 1)]], "Z": [[(0, 1), (0.6, 1)], [(0.6, 1), (0, 0)], [(0, 0), (0.6, 0)]], "K": [[(0, 0), (0, 1)], [(0.55, 1), (0, 0.45)], [(0.18, 0.6), (0.6, 0)]], "F": [[(0, 0), (0, 1)], [(0, 1), (0.55, 1)], [(0, 0.52), (0.45, 0.52)]], "P": [[(0, 0), (0, 1)], [(0, 1), (0.5, 0.95), (0.5, 0.5), (0, 0.45)]],
+    "0": [[(0.3, 1), (0, 0.5), (0.3, 0), (0.6, 0.5), (0.3, 1)]], "1": [[(0.3, 0), (0.3, 1)], [(0.3, 1), (0.12, 0.8)]], "7": [[(0, 1), (0.6, 1)], [(0.6, 1), (0.2, 0)]], "3": [[(0.02, 0.9), (0.3, 1), (0.52, 0.76), (0.25, 0.53), (0.58, 0.26), (0.3, 0), (0, 0.1)]], "8": [[(0.3, 0.53), (0.05, 0.77), (0.3, 1), (0.55, 0.77), (0.3, 0.53), (0, 0.25), (0.3, 0), (0.6, 0.25), (0.3, 0.53)]], "6": [[(0.52, 0.95), (0.1, 0.55), (0.05, 0.2), (0.3, 0), (0.58, 0.25), (0.3, 0.5), (0.07, 0.3)]], "9": [[(0.08, 0.05), (0.5, 0.45), (0.55, 0.8), (0.3, 1), (0.02, 0.75), (0.3, 0.5), (0.53, 0.7)]], "4": [[(0.45, 0), (0.45, 1)], [(0.45, 1), (0, 0.3)], [(0, 0.3), (0.62, 0.3)]],
+    "I": [[(0.3, 0), (0.3, 1)]], "N": [[(0, 0), (0, 1)], [(0, 1), (0.62, 0)], [(0.62, 0), (0.62, 1)]],
+    "R": [[(0, 0), (0, 1)], [(0, 1), (0.4, 0.96), (0.56, 0.76), (0.4, 0.55), (0, 0.52)], [(0.25, 0.52), (0.6, 0)]], "J": [[(0.45, 1), (0.45, 0.2), (0.2, 0), (0, 0.15)]],
+}
+
+
+def letters(word, x, y, z, high, look, thick=0.0016):
+    """A short word from strokes, centered on `x`, with its foot at `z`."""
+    parts, wide = [], high * 0.86
+    for i, c in enumerate(word):
+        for line in STROKES.get(c, []):
+            u = x + (i - len(word) / 2) * wide + 0.1 * high
+            parts.append(dress(rod("letter", [(u + a * high, y, z + b * high) for a, b in line], thick, 6, 5 if len(line) > 3 else 1), look))
+    return parts
+
+
+def lines(rows, wide, y, top, step, look, high=0.018):
+    """Rows of writing that nobody can read: names of private people stay out of the map."""
+    parts, rng = [], np.random.default_rng(3)
+    for i in range(rows):
+        x, end = -wide / 2 * (0.75 + 0.25 * rng.random()), wide / 2 * (0.75 + 0.25 * rng.random())
+        while x < end - 0.02:
+            w = min(end - x, high * (1.2 + 3 * rng.random()))
+            parts.append(dress(block("line", x, x + w, y, y + 0.002, top - i * step - high, top - i * step, 0.0005), look))
+            x += w + high * 0.8
+    return parts
 
 
 # ---- The stage ----
