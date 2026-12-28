@@ -29,7 +29,7 @@ const send = (city, where) => { page.land(); city.shaft({ ...where, middle: page
 const go = (city, depth) => send(city, { depth: Math.min(depth, bore.deep) });
 
 /** What hangs in the wall where the cabin stands, by the names of its scans. */
-const around = () => bore.finds.find((s) => Math.abs(s.at - ride.depth) < 0.6)?.items ?? [];
+const around = () => bore?.finds.find((s) => Math.abs(s.at - ride.depth) < 0.6)?.items ?? [];
 /** Puts a find into people's hands: a window with the scan alone, and what it is. */
 const hold = ({ model, turn = [0, 0, 0] }) => {
   const { name, facts, why, by, license, link } = story.FINDS[model], from = make("a", by, { href: link, target: "_blank", rel: "noopener" });
@@ -86,7 +86,7 @@ export const tiefe = {
   },
   /** Someone tapped a find in the wall. */
   grab(model) { const find = around().find((f) => f.model === model); if (find) hold(find); },
-  onPhoto: () => ({ theme: `Fahrstuhl in die Tiefe, ${place().shown}`, credit: "Schacht und Fahrstuhl sind erfunden. Schichten: © Geowissenschaftliche Daten: Bohrungen NRW @ Geologischer Dienst NRW, 2026" }),
+  onPhoto: () => ({ theme: `Fahrstuhl in die Tiefe, ${place().shown}`, credit: `Schacht und Fahrstuhl sind erfunden. ${around().map(({ model }) => story.FINDS[model]).map(({ short, by, license }) => `${short}: ${by}, ${license}. `).join("")}Schichten: © Geowissenschaftliche Daten: Bohrungen NRW @ Geologischer Dienst NRW, 2026` }),
   panel(city, helpers) {
     page = helpers;
     if (!bore) return { text: "Der Boden öffnet sich gleich …" };

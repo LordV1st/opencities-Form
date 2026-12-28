@@ -415,12 +415,12 @@ $("here").onclick = async () => {
 $("here").hidden = $("where").hidden = !carried;
 showMine();
 /** Fingers that push or turn the map take it away from the spot. Zooming and tilting don't. */
-const touch = { down: new Set(), most: 0, x: 0, y: 0, angle: 0 };
-$("city").addEventListener("pointerdown", (e) => { if (e.target.tagName !== "CANVAS") return; if (!touch.down.size) Object.assign(touch, { most: 0, x: e.clientX, y: e.clientY, angle: city?.gaze().goal.angle }); touch.down.add(e.pointerId); touch.most = Math.max(touch.most, touch.down.size); });
+const touch = { down: new Set(), most: 0, /** This one took a find in the shaft into the hands. */ held: false, x: 0, y: 0, angle: 0 };
+$("city").addEventListener("pointerdown", (e) => { if (e.target.tagName !== "CANVAS") return; if (!touch.down.size) Object.assign(touch, { most: 0, held: false, x: e.clientX, y: e.clientY, angle: city?.gaze().goal.angle }); touch.down.add(e.pointerId); touch.most = Math.max(touch.most, touch.down.size); });
 $("city").addEventListener("pointermove", (e) => { if (touch.most === 1 && touch.down.has(e.pointerId) && Math.hypot(e.clientX - touch.x, e.clientY - touch.y) > 10) letGo(); });
 for (const name of ["pointerup", "pointercancel"]) $("city").addEventListener(name, (e) => { if (touch.down.delete(e.pointerId) && touch.most > 1 && !touch.down.size && mine?.follows && Math.abs(city.gaze().goal.angle - touch.angle) > 0.35) letGo(); });
-// A tap on the map frees it on a phone, unless it opened a card. A theme stays on, and its button below the search opens its page again.
-$("city").addEventListener("pointerup", (e) => { if (touch.most === 1 && !wide.matches && Math.hypot(e.clientX - touch.x, e.clientY - touch.y) < 10) setTimeout(async () => { const { page } = sheet, mine = answer; if (!page || page.card) return; await mine?.catch(() => {}); if (mine === answer && sheet.page === page) sheet.close(); }, 80); });
+// A tap on the map frees it on a phone, unless it opened a card or a window. A theme stays on, and its button below the search opens its page again.
+$("city").addEventListener("pointerup", (e) => { if (touch.most === 1 && !touch.held && !wide.matches && Math.hypot(e.clientX - touch.x, e.clientY - touch.y) < 10) setTimeout(async () => { const { page } = sheet, mine = answer; if (!page || page.card) return; await mine?.catch(() => {}); if (mine === answer && sheet.page === page) sheet.close(); }, 80); });
 $("city").addEventListener("pointerdown", taken);
 $("city").addEventListener("wheel", taken, { passive: true });
 $("city").addEventListener("keydown", (e) => { if (/^Arrow|^[+=-]$/.test(e.key)) taken(); if (/^Arrow/.test(e.key)) letGo(); });
@@ -702,7 +702,7 @@ else {
   const first = linked();
   mountCity("#city", {
     place: PLACE, base: "places", closest: NEAR, label: "3D-Karte von Oelde. Pfeiltasten verschieben, mit Umschalt drehen und neigen, Plus und Minus zoomen. Die Eingabetaste öffnet, was in der Mitte liegt.",
-    ownCredit: true, busNote: "Beispielfahrplan, keine Echtzeit", busClose: "Schließen", camera: first?.pose, onPick: picked, onStreet, onStop, stopsWithLines: true, time: daytime.sun, ...hears, onShaft: (ride) => active?.moved?.(ride), onFind: (find) => active?.grab?.(find), onError: failed,
+    ownCredit: true, busNote: "Beispielfahrplan, keine Echtzeit", busClose: "Schließen", camera: first?.pose, onPick: picked, onStreet, onStop, stopsWithLines: true, time: daytime.sun, ...hears, onShaft: (ride) => active?.moved?.(ride), onFind: (find) => { touch.held = true; active?.grab?.(find); }, onError: failed,
     onBuses: () => arrived("buses"), onLayer: arrived,
     onReady: (view) => {
       city = window.oelde = view;

@@ -915,7 +915,7 @@ if (what === "regen") {
 
 if (what === "tiefe") {
   const device = `${process.env.GERAET ?? "handy"}${process.env.FAHRT ? "-fahrt" : ""}`, asked = [], shaft = () => page.evaluate(async () => { const s = await window.oelde.shaft(); return s && { depth: s.depth, inside: s.inside, riding: s.riding }; });
-  page.on("request", (r) => { if (/bore\.json|\/tiefe-/.test(r.url())) asked.push(r.url()); });
+  page.on("request", (r) => { if (/bore\.json|\/(tiefe|globus|descent|shaft)-|\/shaft\//.test(r.url())) asked.push(r.url()); });
   const until = async (ok, text) => { let now; for (let i = 0; i < 300; i++) { now = await shaft(); if (ok(now)) return; await wait(200); } wrong.push(`${text}: ${JSON.stringify(now)}`); };
   const button = () => page.evaluate(() => document.querySelector("#gauge button").getAttribute("aria-label")), push = () => page.evaluate(() => document.querySelector("#gauge button").click());
   /** Whether the words stand beside the button and not below it, and on a phone the whole text above the end of the low sheet. */
@@ -924,6 +924,17 @@ if (what === "tiefe") {
     return [...["strong", "div > span"].flatMap((s) => { const r = ends(document.querySelector(`#gauge ${s}`)); return r.right > b.left - 2 && r.bottom > b.top + 3 && r.top < b.bottom - 3 ? [`"${document.querySelector(`#gauge ${s}`).textContent}" runs into the button`] : []; }), ...(ends(document.querySelector("#page > p")).bottom > sheet.bottom - 8 ? ["the text ends below the sheet"] : [])];
   });
   const open = async () => { await theme("Fahrstuhl in die Tiefe"); await page.waitForSelector("#gauge", { timeout: 60_000 }); };
+  /** Presses a button of the open sheet by its name. */
+  const choose = (name) => page.evaluate((n) => { const b = [...document.querySelectorAll("#page button")].find((b) => b.textContent.trim().startsWith(n)); b?.click(); return Boolean(b); }, name);
+  /** Waits for the window that holds a find or the globe, takes its picture and closes it again. */
+  const inWindow = async (title, says, name) => {
+    const there = await page.waitForFunction(([t, s]) => { const w = document.querySelector("#round"); return w.open && document.querySelector("#round-h").textContent === t && w.innerText.includes(s) && document.querySelector("#round-stage canvas"); }, [title, says], { timeout: 60_000 }).then(() => true, () => false);
+    expect(there, `The window "${title}" doesn't say "${says}" but ${JSON.stringify(await page.evaluate(() => document.querySelector("#round").innerText))}`);
+    await wait(2500);
+    await shot(`${device}-${name}`);
+    await press("#round-shut");
+    await page.waitForFunction(() => !document.querySelector("#round").open, null, { timeout: 10_000 }).catch(() => wrong.push(`The window "${title}" stays open`));
+  };
   await page.goto(home);
   await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
   await wait(1500);
@@ -957,7 +968,7 @@ if (what === "tiefe") {
       const { depth } = await shaft(), name = await page.evaluate(() => document.querySelector("#gauge strong").textContent);
       for (const bad of await fits()) wrong.push(`At ${depth} m ${bad}`);
       seen.push(depth);
-      if ([905, 1163, 1605, 1734.6].includes(depth)) await shot(`${device}-${Math.round(depth)}-${name.toLowerCase().replace(/[^a-zäöü]+/g, "-")}`);
+      if ([905, 1161.7, 1605, 1734.6].includes(depth)) await shot(`${device}-${Math.round(depth)}-${name.toLowerCase().replace(/[^a-zäöü]+/g, "-")}`);
     }
     expect(seen.length === 14 && seen.at(-1) === 1734.6, `The stops are ${seen.join(", ")}`);
     await push();
@@ -965,10 +976,27 @@ if (what === "tiefe") {
   }
   expect(await pull(600), "The slider is made anew under the finger");
   await until((s) => Math.abs(s.depth - 600) < 0.5 && s.inside, "The slider doesn't take the cabin along");
-  // Rock isn't a house: a tap down there opens nothing.
-  await tap([page.viewportSize().width * (device.startsWith("computer") ? 0.7 : 0.5), 260]);
+  // Rock isn't a house: a tap down there opens nothing. A tap on the ammonite in its middle does.
+  const [left, middle] = device.startsWith("computer") ? [470, [(await page.evaluate(() => document.querySelector("#sheet").getBoundingClientRect().right) + page.viewportSize().width) / 2, page.viewportSize().height / 2]] : [36, [195, 250]];
+  await wait(5000);
+  await shot(`${device}-600`);
+  await tap([left, 340]);
   await wait(500);
-  expect(await page.evaluate(() => document.querySelector("#title").textContent === "Fahrstuhl in die Tiefe"), "A tap on the rock opens something else");
+  expect(await page.evaluate(() => document.querySelector("#title").textContent === "Fahrstuhl in die Tiefe" && !document.querySelector("#round").open), "A tap on the rock opens something else");
+  // On a phone that tap frees the view, like any tap on the map.
+  if (await page.evaluate(() => document.querySelector("#sheet").hidden)) await press("#chips .on button");
+  await tap(middle);
+  await inWindow("Ammonit Hoplites dentatus", "Troyes", "ammonit");
+  expect(await page.evaluate(() => !document.querySelector("#sheet").hidden), "A tap on a find puts the sheet away");
+  expect(await choose("Wo lag Oelde damals?"), "The button to the globe is missing");
+  await inWindow("Wo lag Oelde damals?", "Kreidezeit", "globus");
+  expect(await choose("Alle Schichten"), "The button to all layers is missing");
+  await wait(500);
+  await shot(`${device}-schichten`);
+  expect(await page.evaluate(() => document.querySelector("#title").textContent === "Alle 70 Schichten" && document.querySelectorAll("#page .items button").length === 70), "The list doesn't hold all 70 layers");
+  expect(await choose("Schieferton, gebändert"), "The list lacks a layer of the record");
+  await until((s) => s.depth > 1500 && !s.riding, "A layer in the list doesn't take the cabin along");
+  expect(await page.evaluate(() => document.querySelector("#title").textContent === "Fahrstuhl in die Tiefe" && !document.querySelector("#sheet").hidden), "After choosing a layer the sheet doesn't come back");
   // Whoever goes to a place leaves the shaft.
   await press("#t-orte");
   await page.evaluate(() => [...document.querySelectorAll("#page .list button")][0].click());
