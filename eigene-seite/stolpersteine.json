@@ -1,0 +1,155 @@
+{
+  "about": "Die 53 Stolpersteine in Oelde und Stromberg, von Hand nach Fotos der Steine geschrieben. Es zählt, was auf dem Stein steht, auch wo Listen im Netz etwas anderes sagen. Alle Längen sind Millimeter von der Mitte der Gruppe aus, nach rechts und nach unten, so wie jemand sie liest, der vor dem Haus steht. facing ist die Himmelsrichtung, in die er dabei schaut. Was die Felder bedeuten, steht in engine/stone-shapes.ts.",
+  "source": "https://de.wikipedia.org/wiki/Liste_der_Stolpersteine_in_Oelde",
+  "read": "2026-12-28",
+  "laid": "2011-12-07",
+  "begins": "HIER WOHNTE",
+  "places": [
+    { "id": "eickhoff", "street": "Eickhoff", "town": "Oelde", "groups": [
+      { "at": [51.82643, 8.145544], "facing": 133, "brass": "#c1905b", "patina": 0.5,
+        "stones": [
+          { "at": [-71, -146], "name": ["JULIUS FRITZLER"], "then": ["JG. 1890", "FLUCHT 1939", "ARGENTINIEN", "ÜBERLEBT"] },
+          { "at": [35, -146], "name": ["ROSA FRITZLER"], "then": ["GEB. DALTROP", "JG. 1900", "FLUCHT 1939", "ARGENTINIEN", "ÜBERLEBT"] },
+          { "at": [-184, -43], "name": ["MARTIN FRITZLER"], "then": ["JG. 1925", "FLUCHT 1939", "ARGENTINIEN", "ÜBERLEBT"] },
+          { "at": [-72, -42], "name": ["LORE FRITZLER"], "then": ["JG. 1927", "FLUCHT 1939", "ARGENTINIEN", "ÜBERLEBT"] },
+          { "at": [35, -42], "name": ["GEORG FRITZLER"], "then": ["JG. 1929", "FLUCHT 1939", "ARGENTINIEN", "ÜBERLEBT"] },
+          { "at": [146, -39], "name": ["WALTER FRITZLER"], "then": ["JG. 1931", "FLUCHT 1939", "ARGENTINIEN", "ÜBERLEBT"] },
+          { "at": [-119, 148], "name": ["KLARA DALTROP"], "then": ["JG. 1897", "FLUCHT 1939", "ARGENTINIEN", "ÜBERLEBT"] },
+          { "at": [-7, 148], "name": ["HENRIETTE DALTROP"], "then": ["GEB. SACHS", "JG. 1869", "FLUCHT 1939", "ARGENTINIEN", "ÜBERLEBT"] },
+          { "at": [102, 144], "name": ["ANNA DALTROP"], "then": ["JG. 1904", "FLUCHT 1939", "ARGENTINIEN", "ÜBERLEBT"] }
+        ],
+        "set": {"hole": [-248, -204, 248, 204], "joint": "moss", "cobbles": {"kind": "cobble", "tones": ["#5c4c50", "#68504f", "#53484f", "#71574c"], "stones": [[-212, -173, 46, 46], [-215, -120, 44, 32], [-154, -154, 55, 81], [126, -135, 64, 75], [194, -135, 52, 67], [220, -67, 32, 38], [220, -4, 32, 52], [-212, 35, 61, 49], [-151, 49, 49, 73], [-71, 54, 75, 64], [17, 52, 70, 64], [106, 58, 73, 61], [202, 68, 81, 70], [-209, 102, 58, 58], [-210, 173, 58, 67], [200, 155, 73, 67]]}},
+        "paving": [{"kind": "concrete", "pattern": "mixed", "size": [160, 160], "tones": ["#725855", "#7b635f", "#685250"], "joint": "moss"}],
+        "weeds": [[-190, -262, 9], [118, -244, 13], [212, -180, 10], [-300, -240, 6], [20, -262, 7], [240, -262, 6]]
+      }
+    ] },
+    { "id": "lange-strasse-a", "street": "Lange Straße", "town": "Oelde", "groups": [
+      { "at": [51.824874, 8.144079], "facing": 83, "brass": "#be9a5e", "patina": 0.25,
+        "stones": [
+          { "at": [-52, -52], "name": ["ERICH WEINBERG"], "then": ["JG. 1902", "FLUCHT 1938", "USA", "ÜBERLEBT"] },
+          { "at": [52, -52], "name": ["WILLY WEINBERG"], "then": ["JG. 1911", "FLUCHT 1938", "HOLLAND", "ÜBERLEBT"] },
+          { "at": [-52, 52], "name": ["JOSEF WEINBERG"], "then": ["JG. 1907", "FLUCHT 1938", "USA", "ÜBERLEBT"] },
+          { "at": [52, 52], "name": ["HILDEGARD", "WEINBERG"], "then": ["GEB. BERNSTEIN", "JG. 1911", "FLUCHT 1938", "USA", "ÜBERLEBT"] }
+        ],
+        "set": {"joint": "sand"},
+        "paving": [{"kind": "clinker", "pattern": "herringbone", "size": [208, 104], "tones": ["#7b4c46", "#704c48", "#85564a", "#654a4a"], "joint": "sand"}]
+      }
+    ] },
+    { "id": "lange-strasse-b", "street": "Lange Straße", "town": "Oelde", "groups": [
+      { "at": [51.823214, 8.144383], "facing": 79, "brass": "#bf9d63", "patina": 0.4,
+        "stones": [
+          { "at": [-208, -104], "name": ["JENNY WOLF"], "then": ["JG. 1867", "DEPORTIERT 1942", "THERESIENSTADT", "ERMORDET 25.11.1942"] },
+          { "at": [-208, 0], "name": ["LUCIE LEVY"], "then": ["GEB. HOPE", "JG. 1896", "DEPORTIERT 1941", "ERMORDET IN", "THERESIENSTADT"] },
+          { "at": [0, 0], "name": ["HUGO HOFFMANN"], "then": ["JG. 1888", "EINGEWIESEN", "HEILANSTALT", "NIEDERMARSBERG", "SCHICKSAL UNBEKANNT"] },
+          { "at": [104, 0], "name": ["EMMY HOFFMANN"], "then": ["GEB. LÖWENSTEIN", "JG. 1892", "DEPORTIERT 1941", "RIGA", "ERMORDET 3.8.1944"] },
+          { "at": [0, 104], "name": ["CHARLOTTE", "HOFFMANN"], "then": ["JG. 1921", "FLUCHT 1939", "ENGLAND", "ÜBERLEBT"] },
+          { "at": [104, 104], "name": ["MARGRET", "HOFFMANN"], "then": ["JG. 1924", "DEPORTIERT 1941", "RIGA", "ÜBERLEBT"] },
+          { "at": [208, 104], "name": ["HANS-JOACHIM", "HOFFMANN"], "then": ["JG. 1926", "DEPORTIERT 1941", "RIGA", "ÜBERLEBT"] }
+        ],
+        "set": {"joint": "sand"},
+        "paving": [{"kind": "clinker", "pattern": "upright", "size": [208, 104], "tones": ["#93513f", "#704e4d", "#874b3f", "#644f52", "#795550"], "joint": "sand"}]
+      }
+    ] },
+    { "id": "lindenstrasse", "street": "Lindenstraße", "town": "Oelde", "groups": [
+      { "at": [51.828756, 8.148409], "facing": 324, "brass": "#b08e5b", "patina": 0.65,
+        "stones": [
+          { "at": [0, 0], "name": ["SOPHIA ASCHENBERG"], "then": ["JG. 1866", "GEDEMÜTIGT/ENTRECHTET", "FLUCHT IN DEN TOD", "13.1.1939"] }
+        ],
+        "set": {"hole": [-172, -152, 172, 152], "joint": "mortar", "cobbles": {"kind": "granite", "tones": ["#a9a9aa", "#b5b4b2", "#9c9d9f"], "stones": [[-122, -96, 86, 74], [-124, 4, 80, 92], [-120, 102, 84, 78], [122, -98, 84, 76], [124, 0, 82, 88], [120, 100, 86, 80], [-30, -112, 78, 62], [46, -112, 60, 60], [-26, 112, 84, 60], [45, 114, 54, 58]]}},
+        "paving": [{"kind": "cobble", "pattern": "setts", "size": [92, 86], "tones": ["#72574c", "#69524d", "#7c6353", "#5d4c4b"], "joint": "sand"}]
+      }
+    ] },
+    { "id": "ruggestrasse-a", "street": "Ruggestraße", "town": "Oelde", "groups": [
+      { "at": [51.826501, 8.143827], "facing": 169, "brass": "#ba965d", "patina": 0.45,
+        "stones": [
+          { "at": [0, -58], "name": ["ELSE SCHREIBER"], "then": ["JG. 1897", "DEPORTIERT", "ERMORDET IN", "AUSCHWITZ"] },
+          { "at": [0, 58], "name": ["LEO SCHREIBER"], "then": ["JG. 1897", "FLUCHT 1938", "FRANKREICH", "ÜBERLEBT"] }
+        ],
+        "set": {"hole": [-66, -122, 142, 122], "joint": "mortar", "cobbles": {"kind": "cobble", "tones": ["#5a403d", "#4e3a3b", "#674a45"], "stones": [[98, -82, 74, 66], [96, -6, 78, 70], [98, 76, 74, 74]]}},
+        "paving": [{"kind": "concrete", "pattern": "half", "size": [240, 160], "tones": ["#7e5650", "#875d55", "#74504b"], "joint": "moss"}],
+        "weeds": [[-60, -118, 6]]
+      }
+    ] },
+    { "id": "ruggestrasse-b", "street": "Ruggestraße", "town": "Oelde", "groups": [
+      { "at": [51.826807, 8.144127], "facing": 276, "brass": "#c19c60", "patina": 0.55,
+        "stones": [
+          { "at": [-55, -54], "name": ["MAX HOPE"], "then": ["JG. 1874", "FLUCHT 1937", "USA", "ÜBERLEBT"] },
+          { "at": [55, -54], "name": ["NATHALIE HOPE"], "then": ["GEB. SONDHEIMER", "JG. 1875", "FLUCHT 1937", "USA", "ÜBERLEBT"] },
+          { "at": [-55, 54], "name": ["HANS HOPE"], "then": ["JG. 1905", "FLUCHT 1937", "USA", "ÜBERLEBT"] },
+          { "at": [55, 54], "name": ["HILDE HOPE"], "then": ["JG. 1907", "FLUCHT 1937", "USA", "ÜBERLEBT"] }
+        ],
+        "set": {"hole": [-192, -116, 192, 116], "joint": "mortar", "cobbles": {"kind": "cobble", "tones": ["#594243", "#674b48", "#4e3e42"], "stones": [[-150, -74, 74, 72], [-148, 2, 76, 66], [-149, 76, 74, 72], [150, -72, 74, 68], [149, 4, 72, 72], [151, 78, 72, 66]]}},
+        "paving": [{"kind": "concrete", "pattern": "half", "size": [240, 160], "tones": ["#745856", "#7d6360", "#6b5252"], "joint": "moss"}],
+        "weeds": [[92, -118, 5]]
+      }
+    ] },
+    { "id": "trippenhof", "street": "Trippenhof", "town": "Oelde", "groups": [
+      { "at": [51.826279, 8.144246], "facing": 96, "brass": "#ba9859", "patina": 0.4,
+        "stones": [
+          { "at": [2, -114], "name": ["JENNY HOPE"], "then": ["GEB. BAUM", "JG. 1879", "FLUCHT 1938", "USA", "ÜBERLEBT"] },
+          { "at": [-55, -4], "name": ["GERTRUD HOPE"], "then": ["JG. 1905", "FLUCHT 1938", "USA", "ÜBERLEBT"] },
+          { "at": [57, -4], "name": ["FRITZ HOPE"], "then": ["JG. 1906", "FLUCHT 1935", "ARGENTINIEN", "ÜBERLEBT"] },
+          { "at": [-54, 107], "name": ["ELSE HOPE"], "then": ["JG. 1910", "FLUCHT 1937", "USA", "ÜBERLEBT"] },
+          { "at": [59, 106], "name": ["ANNY HOPE"], "then": ["JG. 1912", "FLUCHT 1934", "USA", "ÜBERLEBT"] }
+        ],
+        "set": {"hole": [-158, -170, 158, 172], "joint": "mortar", "cobbles": {"kind": "cobble", "tones": ["#584247", "#684b47", "#504046"], "stones": [[-138, -99, 31, 69], [-108, -152, 75, 31], [-86, -98, 58, 66, "#a3683a"], [105, -144, 77, 55], [102, -84, 71, 55], [-134, -20, 38, 66], [-142, 56, 37, 64], [-135, 133, 35, 62], [131, -12, 40, 58], [134, 60, 38, 66], [137, 130, 38, 58]]}},
+        "paving": [{"kind": "concrete", "pattern": "half", "size": [240, 160], "tones": ["#7a5550", "#70504e", "#845e57"], "joint": "moss"}],
+        "weeds": [[88, -184, 5]]
+      }
+    ] },
+    { "id": "wallstrasse", "street": "Wallstraße", "town": "Oelde", "groups": [
+      { "at": [51.82701, 8.140956], "facing": 21, "brass": "#b48d5a", "patina": 0.6,
+        "stones": [
+          { "at": [-52, -109], "name": ["ADOLF LÖWENSTEIN"], "then": ["JG. 1880", "DEPORTIERT 1941", "RIGA", "ERMORDET 31.10.1943"] },
+          { "at": [54, -107], "name": ["LILLY LÖWENSTEIN"], "then": ["GEB. SCHREIBER", "JG. 1895", "DEPORTIERT 1941", "TOT IN", "RIGA"] },
+          { "at": [-53, -9], "name": ["JOACHIM ISRAEL", "LAUMANN"], "then": ["JG. 1913", "DEPORTIERT 1941", "TOT IN", "RIGA"] },
+          { "at": [51, -6], "name": ["ELLEN LAUMANN"], "then": ["GEB. LÖWENSTEIN", "JG. 1913", "DEPORTIERT 1941", "RIGA", "ÜBERLEBT"] },
+          { "at": [-118, 111], "name": ["KURT SCHREIBER"], "then": ["JG. 1904", "FLUCHT 1933", "USA", "ÜBERLEBT"] },
+          { "at": [-6, 110], "name": ["SELMA SCHREIBER"], "then": ["GEB. STERN", "JG. 1878", "DEPORTIERT", "RIGA", "ERMORDET 25.3.1942"] },
+          { "at": [102, 117], "name": ["ERNST SCHREIBER"], "then": ["JG. 1909", "FLUCHT 1933", "FRANKREICH", "ÜBERLEBT"] }
+        ],
+        "set": {"hole": [-178, -168, 168, 176], "joint": "soil", "cobbles": {"kind": "granite", "tones": ["#b3b4b5", "#c0c0be", "#a5a6a8"], "stones": [[-132, -126, 53, 59], [-139, -46, 51, 69], [-143, 26, 50, 53], [132, -115, 45, 67], [130, -42, 43, 62], [126, 29, 46, 59]]}},
+        "paving": [{"kind": "asphalt", "pattern": "none", "tones": ["#625f5c"]}], "reach": [760, 850],
+        "weeds": [[-40, 50, 4], [-8, 51, 5], [44, 50, 6], [54, 118, 5], [118, -80, 4], [56, 172, 5], [-105, 172, 4]]
+      },
+      { "at": [51.827007, 8.140978], "facing": 21, "brass": "#b58f5b", "patina": 0.55,
+        "stones": [
+          { "at": [-54, -109], "name": ["LOUIS STEINBERG"], "then": ["JG. 1882", "DEPORTIERT 1941", "RIGA", "???"] },
+          { "at": [56, -109], "name": ["MINNA STEINBERG"], "then": ["GEB. JOSEFS", "JG. 1880", "DEPORTIERT 1941", "RIGA", "???"] },
+          { "at": [-115, -1], "name": ["WILLI STEINBERG"], "then": ["JG. 1906", "DEPORTIERT 1941", "RIGA", "STUTTHOF", "???"] },
+          { "at": [-5, -2], "name": ["ELSE STEINBERG"], "then": ["GEB. VOSS", "JG. 1908", "DEPORTIERT 1941", "RIGA", "ERMORDET 1945 IN", "STUTTHOF"] },
+          { "at": [106, -2], "name": ["RUDOLF STEINBERG"], "then": ["JG. 1913", "FLUCHT 1938", "USA", "ÜBERLEBT"] },
+          { "at": [-60, 109], "name": ["ERNA STEINBERG"], "then": ["JG. 1909", "FLUCHT 1936", "USA", "ÜBERLEBT"] },
+          { "at": [56, 110], "name": ["IRMGARD STEINBERG"], "then": ["JG. 1915", "FLUCHT 1938", "ARGENTINIEN", "ÜBERLEBT"] }
+        ],
+        "set": {"hole": [-172, -166, 170, 168], "joint": "soil", "cobbles": {"kind": "granite", "tones": ["#b3b4b5", "#c0c0be", "#a5a6a8"], "stones": [[-136, -138, 58, 50], [-136, -80, 53, 48], [132, -130, 43, 53], [134, -76, 46, 41], [-140, 85, 50, 58], [-149, 140, 48, 41], [140, 77, 48, 50], [140, 139, 50, 50]]}},
+        "paving": [{"kind": "asphalt", "pattern": "none", "tones": ["#625f5c"]}], "reach": [760, 850],
+        "weeds": [[-60, -170, 4], [130, -118, 3], [20, 60, 3], [-130, 172, 4]]
+      }
+    ] },
+    { "id": "daudenstrasse-a", "street": "Daudenstraße", "town": "Stromberg", "groups": [
+      { "at": [51.801503, 8.203819], "facing": 166, "brass": "#c5a069", "patina": 0.3,
+        "stones": [
+          { "at": [-6, -122], "name": ["JEANETTE", "SILBERBERG"], "then": ["JG. 1853", "FLUCHT 1939", "ARGENTINIEN", "ÜBERLEBT"] },
+          { "at": [-58, -6], "name": ["DAVID SILBERBERG"], "then": ["JG. 1879", "FLUCHT 1939", "ARGENTINIEN", "ÜBERLEBT"] },
+          { "at": [56, -8], "name": ["ELMA SILBERBERG"], "then": ["GEB. EDLER", "JG. 1884", "FLUCHT 1939", "ARGENTINIEN", "ÜBERLEBT"] },
+          { "at": [-60, 108], "name": ["MAX SILBERBERG"], "then": ["JG. 1909", "FLUCHT 1938", "ARGENTINIEN", "ÜBERLEBT"] },
+          { "at": [58, 106], "name": ["HILDE SILBERBERG"], "then": ["JG. 1910", "FLUCHT 1937", "ARGENTINIEN", "ÜBERLEBT"] }
+        ],
+        "set": {"hole": [-176, -180, 162, 228], "joint": "soil", "cobbles": {"kind": "cobble", "tones": ["#4b3c40", "#564440", "#443a40", "#674e41"], "stones": [[-124, -122, 88, 108], [108, -128, 92, 100], [-142, -16, 68, 76], [-142, 70, 64, 72], [136, -34, 36, 68], [136, 32, 36, 56], [136, 96, 40, 56], [-148, 174, 56, 92], [-68, 194, 84, 52], [32, 196, 84, 52], [122, 190, 76, 56]]}},
+        "paving": [{"until": -180, "kind": "cobble", "pattern": "setts", "size": [112, 98], "tones": ["#493b3e", "#524240", "#42383e", "#5d4742"], "joint": "soil"}, {"kind": "sandstone", "pattern": "half", "size": [338, 272], "tones": ["#b19c7d", "#b9a688", "#a69377"], "joint": "soil"}]
+      }
+    ] },
+    { "id": "daudenstrasse-b", "street": "Daudenstraße", "town": "Stromberg", "groups": [
+      { "at": [51.801146, 8.205803], "facing": 222, "brass": "#c29866", "patina": 0.35,
+        "stones": [
+          { "at": [-54, 0], "name": ["ISAAK LOE"], "then": ["JG. 1880", "DEPORTIERT 1942", "THERESIENSTADT", "ERMORDET"] },
+          { "at": [54, 0], "name": ["SIEGFRIED LOE"], "then": ["JG. 1905", "FLUCHT 1936", "HOLLAND", "INTERNIERT", "DEPORTIERT", "AUSCHWITZ", "ERMORDET 18.8.1942"] }
+        ],
+        "set": {"hole": [-110, -53, 110, 53], "joint": "moss"},
+        "paving": [{"kind": "concrete", "pattern": "half", "size": [220, 107], "tones": ["#777879", "#828384", "#6c6d6f"], "joint": "moss"}],
+        "weeds": [[-104, 50, 3], [96, -52, 3]]
+      }
+    ] }
+  ]
+}

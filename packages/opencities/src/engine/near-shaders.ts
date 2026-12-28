@@ -84,6 +84,15 @@ const rooms = /* glsl */ `
   }
 `;
 
+/** Soft noise from 0 to 1 in three directions, with one spot in each unit, for the fragment shaders that draw something up close. */
+export const noise3 = /* glsl */ `
+  float hash(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
+  float noise(vec3 p) {
+    vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+  }
+`;
+
 /** 0 stone blocks, 1 smooth stone, 2 brick, 3 slate and lead, 4 paint, 5 metal, 6 gold, 7 dull things, 8 glass, 9 lamps, 10 a picture that is lit after dark, 11 any other picture, 12 a picture with relief, 13 the same on sheet metal, 14 a picture behind a pane of glass, such as a window with its curtains, 15 a window with a real room behind it. */
 export const nearFragment = /* glsl */ `
   ${fog}
@@ -92,11 +101,7 @@ export const nearFragment = /* glsl */ `
   uniform sampler2D uSheet; uniform sampler2D uOwnMap; uniform mat4 uOwnView; uniform float uOwnCell; uniform float uFoot;
   varying vec3 vPos; varying vec3 vNear; varying vec3 vNormal2; varying vec4 vColor2; varying vec2 vPicture; varying float vDist; flat varying int vKind; flat varying int vSpot;
   uniform vec4 uSpots[16]; uniform float uShine[16];
-  float hash(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
-  float noise(vec3 p) {
-    vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
-  }
+  ${noise3}
   ${rooms}
   float own(vec3 p, vec3 n) {
     vec3 s = (uOwnView * vec4(p + n * uOwnCell * 1.6, 1.0)).xyz * 0.5 + 0.5;

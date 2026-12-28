@@ -48,10 +48,10 @@ addEventListener("keydown", (e) => { if (e.key === "Tab" || (e.target !== $("q")
 const canDraw = () => { try { const gl = document.createElement("canvas").getContext("webgl2"); gl?.getExtension("WEBGL_lose_context")?.loseContext(); return Boolean(gl); } catch { return false; } };
 
 // What stands there. Every card has the same shape: a name, a notice if something changed, rows of a label and a value, a note and a link.
-/** `theme` puts its sign on the card, `states` says what several things do right now, `bars` compares numbers by their length, `table` crosses them, `linked` is what the link says, `items` lists other things to open, `foot` is small print, `spot` is a place that people can share or walk to, `beside` the buttons to the ones before and after it, and `more` a row of buttons below, such as for the next one of its kind. A function in place of the words is asked again each time, for what changes while people read. */
+/** `theme` puts its sign on the card, `states` says what several things do right now, `bars` compares numbers by their length, `table` crosses them, `linked` is what the link says, `items` lists other things to open, `foot` is small print, `spot` is a place that people can share or walk to, `beside` the buttons to the ones before and after it, `more` a row of buttons below, such as for the next one of its kind, and `low` keeps a card that is long low on a phone, so that people see what it is about. A function in place of the words is asked again each time, for what changes while people read. */
 const inform = (words) => {
-  const say = typeof words === "function" ? words : () => words, { name, theme } = say();
-  sheet.push({ id: "card", card: true, gone: () => city?.select(null), title: name, theme, tab: theme ? "themen" : "orte", body: () => { const { notice, what = "", states: now = [], rows: list = [], bars: many = [], table: crossed, link, linked, items: told = [], foot, spot, beside: [before, after] = [], more = [] } = say(); return [
+  const say = typeof words === "function" ? words : () => words, { name, theme, low } = say();
+  sheet.push({ id: "card", card: true, low, gone: () => city?.select(null), title: name, theme, tab: theme ? "themen" : "orte", body: () => { const { notice, what = "", states: now = [], rows: list = [], bars: many = [], table: crossed, link, linked, items: told = [], foot, spot, beside: [before, after] = [], more = [] } = say(); return [
     ...(notice || what ? [make("p", "", { className: "what" })].map((p) => { p.append(...(notice ? [make("strong", notice)] : []), what); return p; }) : []),
     ...(now.length ? [states(now)] : []), ...(list.length ? [rows(list)] : []), ...(many.length ? [bars(many)] : []), ...(crossed ? [table(crossed)] : []),
     ...(/^https?:/.test(link ?? "") ? [make("p", "", { className: "link" })].map((p) => { p.append(make("a", linked ?? `Mehr auf ${hostOf(link)}`, { href: link, target: "_blank", rel: "noopener" })); return p; }) : []),
@@ -102,7 +102,7 @@ const showTheme = (theme, still = false) => {
   if (!city || !(theme.list || ready.has(theme.id))) return toast("Dieses Thema lädt noch. Bitte gleich noch einmal versuchen.");
   const goal = looksAt(), anew = active !== theme;
   if (anew) {
-    leaveTheme(); active = theme;
+    leaveTheme(); active = theme; city.closest(theme.closest ?? NEAR);
     // Its colors are hard to tell apart in the dark.
     daytime.brighten();
     // Some themes fetch their numbers only now.
@@ -127,7 +127,7 @@ const leaveTheme = () => {
   if (!active) return;
   const theme = active;
   active = null;
-  city.select(null); theme.off(city);
+  city.select(null); theme.off(city); city.closest(NEAR);
   if (daytime.lent) sky(null);
   sheet.remove(theme.id);
   sheet.fresh("themen");
@@ -514,7 +514,7 @@ $("q").addEventListener("keydown", (e) => {
 $("find").onsubmit = async (e) => { e.preventDefault(); if (answered !== $("q").value) await look(); if (hits.length) choose(hits[Math.max(0, at)]); };
 document.addEventListener("pointerdown", (e) => { if (!$("find").contains(e.target)) shut(); });
 
-/** How close people come to a bench, a sign or a charging station, in meters. */
+/** How close people come to a bench, a sign or a charging station, in meters. A theme with something smaller says so in `closest`. */
 const NEAR = 2;
 // Links to a place or to a view, such as #burg-stromberg #blick=51.82550,8.14350,62,270,0.20,40
 // and #thema=wind. A view and a theme go together with "&".
@@ -528,7 +528,7 @@ const linked = () => {
   if (v?.length !== 6 || !v.every(Number.isFinite)) return theme ? { i: -1, theme } : null;
   const [lat, lon, facing, distance, rise, lift] = v;
   if (beyond([lat, lon]) > 500) return theme ? { i: -1, theme } : null;
-  return { i: -1, theme, pose: { at: [lat, lon], facing, distance: Math.min(30_000, Math.max(NEAR, distance)), rise: Math.min(1.45, Math.max(0.07, rise)), lift: Math.min(300, Math.max(-80, lift)), free: true } };
+  return { i: -1, theme, pose: { at: [lat, lon], facing, distance: Math.min(30_000, Math.max(theme?.closest ?? NEAR, distance)), rise: Math.min(1.45, Math.max(0.07, rise)), lift: Math.min(300, Math.max(-80, lift)), free: true } };
 };
 /** A theme from a link may still be loading. It opens once it is there. */
 let awaited = null;

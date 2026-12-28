@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import type { Ground } from "./hills.ts";
 import { HEDGES, type HedgeKind } from "./hedge-kinds.ts";
-import { chanceOf, matOf, shootsOf } from "./hedge-pictures.ts";
+import { chanceOf } from "./chance.ts";
+import { matOf, shootsOf } from "./hedge-pictures.ts";
 import { hedgeFragment, hedgeShadowFragment, hedgeShadowVertex, hedgeVertex, shootFragment, shootVertex } from "./hedge-shaders.ts";
 import { type Bush, bushShell, type Hedge, hedgeShell, SHOOT_NUMBERS, type Shell, shootsOn } from "./hedge-shapes.ts";
 

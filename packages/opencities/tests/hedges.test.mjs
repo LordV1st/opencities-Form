@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { HEDGES } from "../src/engine/hedge-kinds.ts";
 import { bumps, bushShell, hedgeShell, SHOOT_NUMBERS, shootsOn } from "../src/engine/hedge-shapes.ts";
-import { chanceOf } from "../src/engine/hedge-pictures.ts";
+import { chanceOf } from "../src/engine/chance.ts";
 import { LAMPS, lampBy } from "../src/engine/lamp-kinds.ts";
 import { PART, SHAPES } from "../src/engine/street-thing-shapes.ts";
 

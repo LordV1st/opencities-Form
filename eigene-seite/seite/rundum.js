@@ -4,8 +4,6 @@
 import { Box3, CircleGeometry, Color, DirectionalLight, Mesh, MeshStandardMaterial, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, PMREMGenerator, Scene, ShadowMaterial, Sphere, Vector3, WebGLRenderer } from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import models from "oelde:rundum";
 import { $ } from "./bau.js";
 import { buttons } from "./blatt.js";
@@ -17,8 +15,16 @@ const TURN = (2 * PI) / 24;
 /** Everything on the stage while a monument is shown, or null. */
 let shown = null;
 
-/** Sets a model on the stage and gives back what the buttons do. `look` is how high the most worthwhile part of it is, in meters. */
-function stage(box, model, calm, look) {
+/** Fetches a model from rundum/, and what reads such files, which something that is built here doesn't need. */
+async function fetched(called) {
+  const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([import("three/examples/jsm/loaders/GLTFLoader.js"), import("three/examples/jsm/libs/meshopt_decoder.module.js")]);
+  return (await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(models[called])).scene;
+}
+
+/** Sets a model on the stage and gives back what the buttons do. `look` is how high the most worthwhile part of it is, in meters, and `from` the direction of the first view, as [right, up, toward the viewer]. */
+function stage(box, model, calm, look, from = [0.32, 0.1, 1]) {
+  // What is seen from above needs room for its corners when it turns.
+  const lies = from[1] > 0.5;
   const renderer = new WebGLRenderer({ antialias: true, alpha: true }), scene = new Scene(), camera = new PerspectiveCamera(30, 1), canvas = renderer.domElement;
   renderer.toneMapping = NeutralToneMapping;
   renderer.shadowMap.enabled = true;
@@ -38,7 +44,7 @@ function stage(box, model, calm, look) {
   Object.assign(sun.shadow.camera, { left: -radius, right: radius, top: radius, bottom: -radius, near: radius * 0.1, far: radius * 4 });
   sun.shadow.radius = 3;
   sun.shadow.normalBias = radius * 0.004;
-  const floor = new Mesh(new CircleGeometry(radius * 0.62, 72).rotateX(-PI / 2), new ShadowMaterial({ opacity: 0.28 })), disc = new Mesh(new CircleGeometry(radius * 0.62, 72).rotateX(-PI / 2), new MeshStandardMaterial({ color: "#a8946c", roughness: 1 }));
+  const base = radius * (lies ? 1.15 : 0.62), floor = new Mesh(new CircleGeometry(base, 72).rotateX(-PI / 2), new ShadowMaterial({ opacity: 0.28 })), disc = new Mesh(new CircleGeometry(base, 72).rotateX(-PI / 2), new MeshStandardMaterial({ color: "#a8946c", roughness: 1 }));
   floor.position.y = radius * 0.001; disc.position.y = radius * 0.0005;
   floor.receiveShadow = disc.receiveShadow = true;
   scene.add(model, sun, sun.target, disc, floor);
@@ -85,11 +91,11 @@ function stage(box, model, calm, look) {
     renderer.setPixelRatio(min(devicePixelRatio, 2));
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
-    whole = max(tall / 2 / half, wide / 2 / half / camera.aspect) * 1.18;
+    whole = ((lies ? radius / min(1, camera.aspect) : max(tall / 2, wide / 2 / camera.aspect)) / half) * 1.18;
     steer.minDistance = whole * 0.12; steer.maxDistance = whole * 1.5;
     camera.near = whole * 0.02; camera.far = whole * 4;
     camera.updateProjectionMatrix();
-    if (fresh) { camera.position.set(0.32, 0.1, 1).setLength(whole).add(middle); fresh = false; }
+    if (fresh) { camera.position.set(...from).setLength(whole).add(middle); fresh = false; }
     draw(performance.now());
   };
   const watch = new ResizeObserver(fit);
@@ -103,14 +109,14 @@ function stage(box, model, calm, look) {
     lift(by) { const up = by * steer.getDistance(); steer.target.y += up; camera.position.y += up; wake(); },
     end() {
       cancelAnimationFrame(frame); watch.disconnect(); steer.dispose(); around.dispose(); sun.shadow.dispose();
-      scene.traverse((o) => { if (!o.isMesh) return; o.geometry.dispose(); for (const part of [o.material.map, o.material.normalMap, o.material]) part?.dispose(); });
+      scene.traverse((o) => { if (!o.isMesh) return; o.geometry.dispose(); for (const part of [...Object.values(o.material).filter((v) => v?.isTexture), o.material]) part.dispose(); });
       renderer.dispose(); renderer.forceContextLoss(); canvas.remove();
     },
   };
 }
 
-/** Opens the window with a 3D model. `name` stands above it, `model` is its name in rundum/, `note` says what is estimated, `look` is how high its most worthwhile part is, in meters, `city` is the map behind it, and `calm` is true for people who want nothing to move by itself. */
-export async function lookAround({ name, model: called, note, look, city, calm = false }) {
+/** Opens the window with a 3D model. `name` stands above it, `model` is its name in rundum/, or `make` builds it, `from` is the direction of the first view, `turns` is false for something that has to be read and shouldn't turn by itself, `note` says what is estimated, `look` is how high its most worthwhile part is, in meters, `city` is the map behind it, and `calm` is true for people who want nothing to move by itself. */
+export async function lookAround({ name, model: called, make = () => fetched(called), from, turns = true, note, look, city, calm = false }) {
   if (shown) return;
   const mine = shown = { play: null }, box = $("round-stage"), dialog = $("round");
   $("round-h").textContent = name;
@@ -121,7 +127,7 @@ export async function lookAround({ name, model: called, note, look, city, calm =
   dialog.addEventListener("close", () => { mine.play?.end(); shown = null; city.rest(false); $("round-does").replaceChildren(); }, { once: true });
   dialog.showModal();
   let model;
-  try { ({ scene: model } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(models[called])); } catch (error) {
+  try { model = await make(); } catch (error) {
     console.error(error);
     if (shown === mine) $("round-told").textContent = "Das Modell konnte nicht geladen werden. Bitte das Fenster schließen und noch einmal öffnen.";
     return;
@@ -129,7 +135,7 @@ export async function lookAround({ name, model: called, note, look, city, calm =
   // Someone may have closed the window meanwhile.
   if (shown !== mine) return;
   $("round-told").textContent = "Ziehen dreht das Modell. Zwei Finger oder das Mausrad holen es näher heran.";
-  const play = mine.play = stage(box, model, calm, look), { canvas } = play;
+  const play = mine.play = stage(box, model, calm, look, from), { canvas } = play;
   canvas.tabIndex = 0;
   canvas.setAttribute("role", "img");
   canvas.setAttribute("aria-label", `${name} als 3D-Modell. Die Pfeiltasten links und rechts drehen es, hoch und runter wandert der Blick, Plus und Minus gehen näher heran und weiter weg.`);
@@ -140,10 +146,10 @@ export async function lookAround({ name, model: called, note, look, city, calm =
     { label: "Nach rechts drehen", icon: "i-next", press: () => play.step(STEP) },
     { label: "Weiter weg", icon: "i-minus", press: () => play.zoom(1.35) },
     { label: "Näher heran", icon: "i-plus", press: () => play.zoom(0.74) },
-  ]), turns = row.children[1];
-  play.hear((on) => turns.setAttribute("aria-pressed", on));
+  ]), spins = row.children[1];
+  play.hear((on) => spins.setAttribute("aria-pressed", on));
   $("round-does").replaceChildren(...row.children);
-  play.turn(!calm);
+  play.turn(turns && !calm);
 }
 $("round-shut").onclick = () => $("round").close();
 $("round").onclick = (e) => { if (e.target === $("round")) $("round").close(); };

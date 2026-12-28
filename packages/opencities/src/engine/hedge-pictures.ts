@@ -1,3 +1,4 @@
+import { chanceOf } from "./chance.ts";
 import type { HedgeKind } from "./hedge-kinds.ts";
 
 /** Meters that the picture of a hedge's leaves covers before it repeats. */
@@ -8,8 +9,6 @@ export const SHOOTS = 2;
 type Pen = CanvasRenderingContext2D;
 type Chance = () => number;
 const { PI, abs, ceil, cos, floor, max, min, round, sin } = Math;
-/** Numbers that look like chance, and are the same every time. */
-export function chanceOf(seed: number): Chance { let s = (seed * 2654435761) >>> 0 || 1; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const canvasOf = (size: number) => { const c = document.createElement("canvas"); c.width = c.height = size; return c; };
 /** How many leaves are placed before the page gets a turn again. A phone needs a few milliseconds for them. */
 const AT_ONCE = 600;
