@@ -230,7 +230,7 @@
       "name": "OpenStreetMap contributors",
       "license": "ODbL-1.0",
       "url": "https://www.openstreetmap.org/copyright",
-      "used": "Buildings, streets, water, parks, and the lamps, benches, signs and parking lots beside the streets"
+      "used": "Buildings, streets, water, parks, power lines, and the lamps, benches, signs and parking lots beside the streets"
     },
     {
       "name": "Geobasis NRW, Digitales Geländemodell (DGM1), through Mapterhorn",
@@ -248,7 +248,7 @@
       "name": "Geobasis NRW, 3D-Messdaten Laserscanning and normalisiertes Digitales Oberflächenmodell (nDOM50)",
       "license": "Datenlizenz Deutschland Zero 2.0",
       "url": "https://www.opengeodata.nrw.de/produkte/geobasis/hm/3dm_l_las/3dm_l_las/",
-      "used": "Positions and heights of trees"
+      "used": "Positions and heights of trees, and the shapes of pylons and power lines"
     },
     {
       "name": "Geobasis NRW, Digitale Orthophotos (DOP)",
@@ -357,6 +357,18 @@
       "license": "Datenlizenz Deutschland Zero 2.0",
       "url": "https://www.wms.nrw.de/geobasis/wms_nw_hist_dop?SERVICE=WMS&REQUEST=GetCapabilities",
       "used": "Old photos from 1978 to 2024"
+    },
+    {
+      "name": "© BKG (2026) dl-de/by-2-0, Hinweiskarte Starkregengefahren",
+      "license": "Datenlizenz Deutschland Namensnennung 2.0",
+      "url": "https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_hwk_srg.pdf",
+      "used": "How deep water would stand after heavy rain, simplified and laid on the ground of this map"
+    },
+    {
+      "name": "Deutscher Wetterdienst, RADKLIM 2017.002 and KOSTRA-DWD-2020",
+      "license": "CC-BY-4.0",
+      "url": "https://opendata.dwd.de/climate_environment/CDC/grids_germany/5_minutes/radolan/reproc/2017_002/",
+      "used": "The rain of August 10, 2015, and how much falls once in a hundred years"
     }
   ],
   "pits": [

@@ -498,6 +498,17 @@ What we learned:
 - **Banks have two sides, and light has one.** Turn every normal up, or both banks look like they lie in shade.
 - **What is typical and not measured:** how fast water runs, waves, reeds, lily pads, stones, railings and how deep a lake is. A laser doesn't reach the bottom of a pond.
 
+## Water after heavy rain
+
+`npm run flood -- places/de/oelde` reads two maps of the Bundesamt für Kartographie und Geodäsie (BKG): how deep water stands after a rain that falls once in a hundred years, and after 90 mm in one hour. `city.flood({ level: 1 })` lets the water rise. It works for North Rhine-Westphalia so far. Other states have the same layers under their own two letters.
+
+- **They are maps to get a first idea.** Whoever shows them must say so, link the [disclaimer](https://sgx.geodatenzentrum.de/web_public/gdz/dokumentation/deu/starkregengefahrenhinweiskarte_haftungsausschluss.pdf) and credit the BKG. Never color a house by its danger, and never say that a dry spot is safe. A town's own map counts more.
+- **The model leaves houses out,** so the maps have no water below them. The command lets it run up to 4 m further, or a gap would show along each wall.
+- **The maps give classes, not depths,** and their ground is some years older than ours. So the command looks for a surface that is as level as water and still close to the class at each spot. In the beds of streams it trusts the maps hardly at all, because they count from the bottom.
+- **A tile has both rains as numbers in one picture,** without loss. A shade that is only a little wrong would be a wrong class. Between two pixels the viewer mixes the classes, and the lines between them stay smooth.
+- **The water has no shape of its own.** It is drawn as one more coat over the patches of the ground, lifted in the shader. When someone comes closer and the ground gets finer, so does the water.
+- Cars, buses and trains don't heed the water.
+
 ## Lamps, benches, signs and parking lots
 
 `npm run things -- places/de/oelde --extract map.osm.pbf` writes `street-things.json` and `parking.json`. `places/de/oelde` is the example: 1,710 lamps, 145 benches, 340 signs and 280 lots, with 554 painted lines in 75 rows. Only Germany so far, because the command draws German road signs. The viewer loads the files after the city, and `engine/street-things.ts` draws only what is within 260 meters of the spot people look at, and lamps within 520.
@@ -579,6 +590,21 @@ What we learned:
 - **Thin things far away flicker.** The shader keeps blades and towers at least about a pixel wide.
 - **From far away nobody can find or tap a turbine.** So a dot stands over each one while someone looks at them, lighter for planned ones and golden for the chosen one. `engine/dots.ts` draws the same dots for solar plants, in one draw call, and finds the one under a tap.
 - **What is estimated:** the shapes of the house, blades and tower, the red marks, the wind from the west-southwest and the speed. The red lights blink all night on the map. In Germany most have had to stay dark since 2025 until an aircraft comes near.
+
+## Power lines
+
+`npm run power` writes `power.json` from two things: `power-scan.json`, with the pylons and wires that someone measured in a public laser scan, and OpenStreetMap, which knows whose lines they are, where they go and what number each pylon has. `places/de/oelde` is the example: 118 pylons of 14 kinds with 115 spans, up to 56 meters tall. `city.power({ on: true })` colors the lines by their voltage and puts a dot over each pylon.
+
+What we learned:
+
+- **A laser scan sees every wire.** Pylons and wires are in the points that are neither ground nor building nor plant, usually class 1, 17 or 20. Take them from a strip of 25 meters to each side of a line from OpenStreetMap, which has the spot of every pylon to within a meter or two.
+- **Pylons come in kinds.** Lay the points of all pylons over each other, turned along their line and with their lowest arm at the same height. Those of one kind then differ by about 5 cm, and only in how far the lowest arm is above the ground. So `types` holds each kind once: the width of the shaft at a few heights, its arms, and where each wire is held. Heights in `power.json` count from the sea, so they stay right when `npm run measure` moves the map's zero, and the legs go down to the ground by themselves.
+- **A wire hangs in a parabola.** Fit one for each span, `sag` is how far it hangs through in the middle. All wires of a span share it except the one at the top, which is pulled tighter. Where the scan has too few points, take what is usual on that line: about 0.00035 times the square of the span in meters. The wires drawn in Oelde lie 12 cm beside the points in the middle, and nine of ten within 32 cm.
+- **Pylons that pull have their insulators along the wire** and a loop under the arm, and the ones between them have hanging ones. Both can be told apart in the scan: a hanging wire is 2 to 4 meters below its arm.
+- **Trees can be pylons.** The scan of a pylon or a wire looks like a twig, so 115 trees in Oelde stood in a pylon or were as tall as a wire. They stay in `trees.bin`, and `wholeOf` leaves them out when the site is built, so a new scan of the trees needs no second step. Each leaves a gap, because a tree's number decides how it looks.
+- **Thin things far away flicker.** The shaders keep bars and wires a pixel wide and make them see-through instead of thinner. From far away a pylon has a third of its bars, and only what is close has insulators, loops and the four wires that carry 380 kilovolts together.
+- **The other answers of OpenStreetMap:** `voltage` can hold several numbers, a line of the railway has `frequency=16.7`, and the relations with `route=power` know the towns that a line connects. Leave out operators that are private people, and lines below 60 kilovolts, which the scan doesn't see well.
+- **What is estimated:** the color of the steel, the bars between the corners, and how insulators look. How far a wire hangs through changes with the weather and the current, so it is only right for the day of the scan.
 
 ## Solar panels
 

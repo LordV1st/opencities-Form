@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fileOf, frameOf, SHAPES, sign, wordsOf } from "./seite/bild.js";
 import { setTimeout as wait } from "node:timers/promises";
+import { regen } from "./seite/themen/regen.js";
 import { zeit } from "./seite/themen/zeit.js";
 
 test("the frame has its shape, fits into the map and stands in its middle", () => {
@@ -53,6 +54,22 @@ test("only the photo of 1962 needs a credit of its own", async (t) => {
   assert.deepEqual(await pull(3), { theme: "Heute", credit: undefined });
   zeit.off(city);
   assert.equal(wordsOf({ host: "x", credit: "" }).credits.length, 3);
+});
+
+test("a photo of the water of heavy rain says what it is, and whose", async () => {
+  const city = { flood: async () => ({}) }, helpers = { refresh() {}, sky() {}, pour() {} }, press = (name) => regen.panel(city, helpers).buttons.find((b) => b.name.startsWith(name)).press();
+  await regen.on(city);
+  const water = regen.onPhoto(), { slider } = regen.panel(city, helpers);
+  assert.match(water.theme, /^Starkregen, Jahrhundertregen$/);
+  assert.match(water.credit, /© BKG \(\d{4}\) dl-de\/by-2-0.*Orientierung/);
+  // Dry ground is the map as always.
+  slider.change(0);
+  assert.deepEqual(regen.onPhoto(), {});
+  press("10. August");
+  assert.match(regen.onPhoto().theme, /^10\. August 2015, 19:50 Uhr$/);
+  assert.match(regen.onPhoto().credit, /Deutscher Wetterdienst/);
+  press("Zurück");
+  regen.off(city);
 });
 
 test("a photo is called by the time in Oelde", () => assert.equal(fileOf(Date.parse("2026-12-28T10:05:54Z")), "oelde-2026-12-28-11-05-54.jpg"));

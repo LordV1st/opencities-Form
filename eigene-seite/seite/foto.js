@@ -9,18 +9,19 @@ import { weather } from "./wetterknopf.js";
 /** How many pixels a photo gets on a device that has no room for the usual size. */
 const SMALLER = 2_400_000;
 /** What the page gave when the mode was opened, or null while it is off. */
-let page = null, shape = SHAPES[0], part = null, /** Where the keyboard was. */ came = null, /** Whether the city was held still before. */ held = false, /** Whether the person who walks is left out. */ alone = false, busy = false;
+let page = null, shape = SHAPES[0], part = null, /** Where the keyboard was. */ came = null, /** Whether the city was held still before. */ held = false, /** Whether the person who walks is left out. */ alone = false, busy = false, /** The words on the frame, and what looks whether they still hold. */ said = "", watch = 0;
 
 /** What stands on the picture: where the map comes from, and what lies on it right now. */
 const words = () => { const { theme } = page; return wordsOf({ host: location.host, ...(theme && !theme.list ? theme.onPhoto?.() ?? { theme: theme.now?.() ?? theme.name } : {}) }); };
 /** The same words on the frame. */
-const paper = $("frame").firstElementChild;
+const paper = $("frame").firstElementChild, spoken = () => JSON.stringify(words());
 const place = () => {
   if (!page) return;
   const { width, height } = $("city").getBoundingClientRect(), dense = Math.min(devicePixelRatio, 2);
   part = frameOf(shape, Math.round(width), Math.round(height));
   Object.assign($("frame").style, { left: `${part.x}px`, top: `${part.y}px`, width: `${part.width}px`, height: `${part.height}px` });
   Object.assign(paper, { width: part.width * dense, height: part.height * dense });
+  said = spoken();
   sign(paper.getContext("2d"), paper.width, paper.height, words());
 };
 const shapes = () => refill($("shapes"), () => $("shapes").replaceChildren(...buttons(SHAPES.map((one) => ({ name: one.name, pressed: one === shape, press: () => { shape = one; shapes(); place(); } }))).children));
@@ -89,6 +90,7 @@ const stop = () => {
   if (alone) me.eyes(false);
   if (page.held !== held) hold(held);
   city.framing(false);
+  clearInterval(watch);
   page = null; alone = false;
   paper.width = paper.height = 0;
   $("photo").hidden = $("frame").hidden = true;
@@ -122,6 +124,8 @@ export const fotos = {
     document.body.classList.add("shoots");
     $("photo").hidden = $("frame").hidden = false;
     arrange(); shapes(); place();
+    // An old map may still be loading, and the evening of a cloudburst goes on.
+    watch = setInterval(() => { if (spoken() !== said) place(); }, 500);
     hint(page.me ? "Zum Umsehen ziehen, dann auslösen" : "Karte zurechtrücken, Format und Licht wählen, dann auslösen", 7000);
     $("shoot").focus({ preventScroll: true });
   },

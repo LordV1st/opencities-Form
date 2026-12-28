@@ -19,7 +19,7 @@ const time = () => {
   return slider({ label: "Uhrzeit", steps: STEPS, at: minutes / STEP, shown: `${timeOf(minutes)} Uhr`, change: (to) => daytime.choose(to * STEP), marks: [{ at: (rise + set) / 2 / STEP, name: `Sonne von ${timeOf(rise)} bis ${timeOf(set)} Uhr` }], track: skyOf(day) });
 };
 /** The slider, and the choices for the light below it. */
-const light = () => [...time(), buttons([{ name: "Jetzt", pressed: daytime.live, press: () => daytime.choose(null) }, ...(now() ? [{ name: "Schönes Wetter", pressed: fair, press: () => { fair = !fair; blow(); } }] : [])])];
+const light = () => [...time(), buttons([{ name: "Jetzt", pressed: daytime.live, press: () => daytime.choose(null) }, ...(now() ? [{ name: "Schönes Wetter", pressed: fair, press: () => { daytime.lent?.taken(); fair = !fair; blow(); } }] : [])])];
 const measured = (data) => {
   const { title, rows: list, stations } = wordsOf(data), note = make("p", `${stations} Quelle: `, { className: "note" });
   note.append(make("a", "Deutscher Wetterdienst", { href: "https://www.dwd.de/", target: "_blank", rel: "noopener" }), ", bearbeitet.");
@@ -35,23 +35,25 @@ const page = {
 /** Fills the button and the page anew. */
 const show = () => {
   if (!city) return;
-  const data = now(), button = $("weather"), air = data ? wordsOf(data).short : live.state.failed && "Keine aktuellen Wetterdaten";
+  const data = now(), { lent } = daytime, button = $("weather"), air = data ? wordsOf(data).short : live.state.failed && "Keine aktuellen Wetterdaten";
   // Another time than now belongs on the button, or nobody would know why it is dark at noon. Until there is weather, the time is all there is to say.
-  const words = [air, !(air && daytime.live) && `${timeOf(daytime.minutes)} Uhr`].filter(Boolean).join(" · ");
+  const words = lent?.name ?? [air, !(air && daytime.live) && `${timeOf(daytime.minutes)} Uhr`].filter(Boolean).join(" · ");
   button.hidden = walks;
-  button.querySelector("use").setAttribute("href", `#${data ? symbolOf(data) : air ? "i-cloud" : "i-light"}`);
+  button.querySelector("use").setAttribute("href", `#${lent ? lent.icon : data ? symbolOf(data) : air ? "i-cloud" : "i-light"}`);
   button.querySelector("span").textContent = words;
   button.setAttribute("aria-label", `${words}. ${page.title} einstellen`);
   sheet.fresh("weather");
 };
 /** Brings the weather to the map. The answer may come before the map. */
-const blow = () => { if (!city) return; const data = now(); city.weather(data && !fair ? airOf(data) : null); show(); };
+const blow = () => { if (!city) return; const data = now(), { lent } = daytime; city.weather(lent ? lent.air : data && !fair ? airOf(data) : null); show(); };
 
 export const weather = {
   /** Asks while the map still loads, so that it opens in the right weather. */
   start() { if (MEASURED) live.start(); },
   /** The map is there. */
   mount(map) { city = map; blow(); },
+  /** Another day has come, or the one that was lent is over. */
+  blow,
   /** The time on the map is another one. */
   show,
   /** The same slider and choices, for the photo mode. */

@@ -2,7 +2,7 @@ import * as THREE from "three";
 import type { Parking } from "./parking.ts";
 import type { Paving } from "./paving.ts";
 import { FLOORS } from "./floors/kinds.mjs";
-import { GREEN, SHARP_TILE, tilesAround } from "./sharp-format.mjs";
+import { GREEN, SHARP_TILE, tilesAround, wrap } from "./sharp-format.mjs";
 
 type Point = { x: number; z: number };
 /** What the ground is made of is drawn this fine, in meters for each pixel, in square pieces of this many pixels. */
@@ -15,7 +15,7 @@ const CLOSE = 110;
 export const LEAFY = 70;
 /** The longest that drawing may hold up a picture, in milliseconds. */
 const BUDGET = 5;
-const STEP = FLOOR_PIXEL * FLOOR_TILE, wrap = (n: number, m: number) => ((n % m) + m) % m;
+const STEP = FLOOR_PIXEL * FLOOR_TILE;
 /** How many pieces fit along a tile of `GREEN`, how many of its pixels one piece is wide, how many tiles are kept, and how often to ask for one that didn't come. */
 const PIECES = Math.round((GREEN.size * GREEN.side) / STEP), LEAVES = STEP / GREEN.size, KEPT = 9, TIMES = 3;
 
