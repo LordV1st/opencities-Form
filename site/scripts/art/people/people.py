@@ -13,8 +13,8 @@ from PIL import Image, ImageFilter
 
 ROOT = Path(os.environ.get("PEOPLE", "/tmp/people-made"))
 MPFB = "bl_ext.user_default.mpfb"
+#: How wide the picture of someone is, and the triangles of each shape, from the closest to the farthest. Whoever is always close has their own numbers in `PEOPLE`.
 SIDE = 1024
-#: Triangles of each shape, from the closest to the farthest.
 FACES = (6400, 1500, 340)
 #: The joints that a figure keeps, each after the one that carries it. The fingers of a hand move as one.
 JOINTS = [("pelvis", None), ("spine_01", "pelvis"), ("spine_02", "spine_01"), ("spine_03", "spine_02"), ("neck_01", "spine_03"), ("head", "neck_01")]
@@ -36,7 +36,7 @@ SUITS = {
     "male_casualsuit02": ["trousers", "coat"], "female_elegantsuit01": ["trousers", "coat"],
 }
 #: Nobody here is a real person. `wear` lists MakeHuman's own clothes (CC0). `tall` is in meters.
-#: The viewer reads how fast passers like to walk, in meters a second, which colors of hair suit them, and who is a child.
+#: The viewer reads how fast passers like to walk, in meters a second, which colors of hair suit them, and who is a child. It also colors their tops, trousers and hair, except where `dyed` says how they are.
 PEOPLE = {
     "loader": dict(tall=1.80, gender=1, age=.68, muscle=.62, weight=.62, race=WHITE, skin="middleage_caucasian_male", eyes="blue", wear=["male_worksuit01", "shoes03"], hair="short04", crew={"trousers": ORANGE, "shirt": ORANGE, "sleeve": NAVY, "hair": (.36, .28, .20)}, cap=NAVY),
     "mate": dict(tall=1.77, gender=1, age=.52, muscle=.62, weight=.5, race={"african": .55, "caucasian": .45}, skin="young_african_male", eyes="brown", wear=["male_casualsuit05", "shoes03"], hair="short02", crew={"trousers": ORANGE, "coat": ORANGE, "shirt": NAVY, "hair": (.10, .085, .075)}),
@@ -46,6 +46,8 @@ PEOPLE = {
     "willi": dict(tall=1.74, gender=1, age=.84, muscle=.45, weight=.62, race=WHITE, skin="old_caucasian_male", eyes="lightblue", wear=["male_casualsuit05", "shoes01", "jujube_newsboy_cap"], hat=(.33, .30, .26), pace=1.08),
     "jan": dict(tall=1.83, gender=1, age=.5, muscle=.58, weight=.5, race=WHITE, skin="young_caucasian_male", eyes="blue", wear=["male_casualsuit02", "shoes04"], hair="short02", pace=1.3, hairs=["#5e4630", "#2b2320", "#a07c4f"]),
     "mia": dict(tall=1.36, gender=0, age=.2, muscle=.5, weight=.5, race=WHITE, skin="young_caucasian_female", eyes="brownlight", wear=["male_casualsuit02", "shoes04"], hair="long01", pace=1.02, child=True, hairs=["#b08a55", "#7a5636", "#4a3527"]),
+    # Whoever roams the map, seen from close behind all the time. `figure.mjs` packs them.
+    "you": dict(tall=1.76, gender=1, age=.48, muscle=.55, weight=.48, race=WHITE, skin="young_caucasian_male", eyes="brownlight", wear=["male_casualsuit05", "shoes01"], hair="short02", dyed={"coat": (.62, .11, .09), "shirt": (.86, .85, .81), "trousers": (.17, .24, .37), "hair": (.27, .18, .12)}, side=2048, faces=(16000,)),
 }
 
 
@@ -306,12 +308,12 @@ def lay(o, keen):
     bpy.ops.object.mode_set(mode="OBJECT")
 
 
-def spread(uv, *values):
+def spread(side, uv, *values):
     """Draws faces on the sheet: for every pixel, the values of the three corners mixed, and the number of the face or -1."""
-    face = np.full((SIDE, SIDE), -1)
-    out = [np.zeros((SIDE, SIDE, x.shape[-1])) for x in values]
-    for i, t in enumerate(uv * SIDE):
-        (x0, y0), (x1, y1) = np.floor(t.min(0) - 1.5).astype(int).clip(0), np.ceil(t.max(0) + 1.5).astype(int).clip(0, SIDE - 1)
+    face = np.full((side, side), -1)
+    out = [np.zeros((side, side, x.shape[-1])) for x in values]
+    for i, t in enumerate(uv * side):
+        (x0, y0), (x1, y1) = np.floor(t.min(0) - 1.5).astype(int).clip(0), np.ceil(t.max(0) + 1.5).astype(int).clip(0, side - 1)
         gx, gy = np.meshgrid(np.arange(x0, x1 + 1) + .5, np.arange(y0, y1 + 1) + .5)
         (ax, ay), (bx, by), (cx, cy) = t
         d = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy)
@@ -395,15 +397,15 @@ def paint(p, face, own, at, normal_up, kinds, pictures, J):
         """The folds of the cloth in another color."""
         if mask.any():
             rgb[mask] = np.asarray(color) * np.clip((lum[mask] / max(.02, np.median(lum[mask]))) ** much, low, high)[:, None]
-    crew = p.get("crew")
+    crew, dyed = p.get("crew"), p.get("dyed", {})
     for k in ("coat", "trousers", "shirt"):
         # A top, trousers and hair without a color of their own get it in the viewer.
         # Work clothes are of one color, not washed out like jeans.
         if crew and k in crew:
             dye(kind == k, crew[k], .78, 1.08, .5)
         else:
-            dye(kind == k, (.74, .73, .70) if k == "shirt" else (.62,) * 3)
-    dye(kind == "hair", (crew or {}).get("hair", (.62,) * 3), .35, 1.5)
+            dye(kind == k, dyed.get(k, (.74, .73, .70) if k == "shirt" else (.62,) * 3))
+    dye(kind == "hair", (crew or dyed).get("hair", (.62,) * 3), .35, 1.5)
     dye(kind == "button", (.30, .30, .31))
     if "cap" in p:
         rgb[kind == "cap"] = p["cap"]
@@ -423,12 +425,12 @@ def paint(p, face, own, at, normal_up, kinds, pictures, J):
         mine = which == n
         if bumps is not None and mine.any():
             rgb[mine] *= np.clip(1 + .55 * normal_up(bumps, uv[mine], face[on][mine]), .6, 1.35)[:, None]
-    sheet = np.zeros((SIDE, SIDE, 4), np.float32)
+    sheet = np.zeros((*face.shape, 4), np.float32)
     sheet[on] = np.concatenate([rgb, alpha[:, None]], 1)
     return sheet
 
 
-def shade(o, skip):
+def shade(o, skip, side):
     """How much of the sky each spot of the sheet sees, with everything of the kinds in `skip` out of the way."""
     copy = o.copy()
     copy.data = o.data.copy()
@@ -438,7 +440,7 @@ def shade(o, skip):
     bmesh.ops.delete(b, geom=[f for f in b.faces if copy.data.materials[f.material_index].name.split("|")[1] in skip], context="FACES")
     b.to_mesh(copy.data)
     b.free()
-    image = bpy.data.images.new("shade", SIDE, SIDE, float_buffer=True)
+    image = bpy.data.images.new("shade", side, side, float_buffer=True)
     copy.data.materials.clear()
     m = bpy.data.materials.new("shade")
     m.use_nodes = True
@@ -460,10 +462,10 @@ def shade(o, skip):
     copy.select_set(True)
     bpy.context.view_layer.objects.active = copy
     bpy.ops.object.bake(type="AO", use_clear=True)
-    out = np.empty(SIDE * SIDE * 4, np.float32)
+    out = np.empty(side * side * 4, np.float32)
     image.pixels.foreach_get(out)
     bpy.data.objects.remove(copy)
-    return out.reshape(SIDE, SIDE, 4)[..., 0]
+    return out.reshape(side, side, 4)[..., 0]
 
 
 def lean(v, tri, own):
@@ -550,7 +552,7 @@ def joined(name, p):
         todo.append((f, sum(SHARES[k] for k in names)))
     total = sum(x for _, x in todo)
     for f, share in todo:
-        thin(f, int(FACES[0] * share / total))
+        thin(f, int(p["faces"][0] * share / total))
     for x in list(bpy.context.selected_objects):
         x.select_set(False)
     for f, _ in todo:
@@ -605,20 +607,20 @@ def shape_of(o, scale):
 
 
 def make(name):
-    began, p = time.time(), dict(PEOPLE[name])
+    began, p = time.time(), {"side": SIDE, "faces": FACES, **PEOPLE[name]}
     whole, pictures, J = joined(name, p)
     v, tri, _, layer = read(whole)
     kinds, which = faces_of(whole)
-    face, own, at = spread(layer["sheet"], layer["own"], v[tri])
+    face, own, at = spread(p["side"], layer["sheet"], layer["own"], v[tri])
     sheet = paint(p, face, own, at, lean(v, tri, layer["own"]), kinds, (pictures, which), J)
-    dark = shade(whole, {"hair", "brows"})
+    dark = shade(whole, {"hair", "brows"}, p["side"])
     on = (face >= 0) & ~np.isin(kinds[face], ["hair", "brows", "eyes"])
     sheet[on, :3] *= (.42 + .58 * np.clip(dark[on], 0, 1) ** 1.1)[:, None]
     sheet = bleed(sheet, face >= 0)
     Image.fromarray((np.clip(sheet[::-1], 0, 1) * 255).round().astype(np.uint8)).save(ROOT / "made" / f"{name}.png", compress_level=1)
     scale = p["tall"] / p["raw"]
     shapes = [shape_of(whole, scale)]
-    for faces in FACES[1:]:
+    for faces in p["faces"][1:]:
         shapes.append(shape_of(thin(whole, faces), scale))
     turned = lambda x: [round(float(q) * scale, 4) for q in (x[0], x[2], -x[1])]
     kinds_of_number = dict(at="<i2", normal="i1", uv="<u2", bones="u1", weights="u1", index="<u2")

@@ -5,6 +5,9 @@ import { gearOf } from "./gear/index.ts";
 import type { Worn } from "./kit.ts";
 import { poseOf } from "./gear/pose.ts";
 import { jetsOf } from "./jets.ts";
+import { shadeOf } from "./shade.ts";
+import type { Skin } from "./streets.ts";
+import { avatarVertex, personFragment } from "../people-shaders.ts";
 
 export type Clip = "idle" | "run" | "jump";
 const CLIPS: Clip[] = ["idle", "run", "jump"];
@@ -22,24 +25,25 @@ function wear(outfit: THREE.Object3D, head: THREE.Object3D) {
   face.bind(new THREE.Skeleton(face.skeleton.bones.map((b) => bones.get(b.name)!), face.skeleton.boneInverses), face.bindMatrix);
 }
 
-/** A person, about 1.7 meters tall. Every avatar has the same skeleton, so one set of movements fits all of them. A name such as "a+astronaut" puts person "a" in another outfit. The light on them comes from `lampOf`. `shelf` holds files that several people share. */
-export async function loadAvatar(folder: string, name: string, renderer: THREE.WebGLRenderer, lights: Light, shelf?: { get(url: string): Promise<{ scene: THREE.Object3D; animations: THREE.AnimationClip[] }> }) {
+/** A person, about 1.7 meters tall. Every avatar has the same skeleton, so one set of movements fits all of them. A name such as "a+astronaut" puts person "a" in another outfit. They get the same light as the other people on the map, from `skin`, and what they ride or wear gets it from `lampOf`. `shelf` holds files that several people share. */
+export async function loadAvatar(folder: string, name: string, renderer: THREE.WebGLRenderer, lights: Light, skin: Skin, shelf?: { get(url: string): Promise<{ scene: THREE.Object3D; animations: THREE.AnimationClip[] }> }) {
   const loader = new GLTFLoader(), read = (url: string) => shelf?.get(url) ?? loader.loadAsync(url), [person, outfit] = name.split("+");
   const [{ scene: body }, head, ...clips] = await Promise.all([read(`${folder}/${outfit ? `outfits/${outfit}` : person}.glb`), outfit ? read(`${folder}/heads/${person}.glb`) : null, ...CLIPS.map((c) => read(`${folder}/clips/${c}.glb`))]);
   if (head) wear(body, head.scene);
-  const group = new THREE.Group(), skins: THREE.MeshLambertMaterial[] = [], owned: { dispose: () => void }[] = [];
+  const group = new THREE.Group(), owned: { dispose: () => void }[] = [];
   body.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
     const old = o.material as THREE.MeshStandardMaterial;
     // The city works in screen colors, so the picture is used as it is.
-    if (old.map) { old.map.colorSpace = THREE.NoColorSpace; old.map.needsUpdate = true; if (!shelf) owned.push(old.map); }
-    skins.push(o.material = new THREE.MeshLambertMaterial({ map: old.map }));
+    if (old.map) { old.map.colorSpace = THREE.NoColorSpace; old.map.anisotropy = 4; old.map.needsUpdate = true; if (!shelf) owned.push(old.map); }
+    // Hair can be cut out of its picture, and a jacket seen from inside.
+    o.material = new THREE.ShaderMaterial({ vertexShader: avatarVertex, fragmentShader: personFragment, defines: { ...skin.defines, AVATAR: 1 }, uniforms: { ...skin.uniforms, uSheet: { value: old.map }, uCut: { value: old.alphaTest > 0 ? 1 : 0 } }, side: old.side });
     o.frustumCulled = false;
     o.renderOrder = 12;
     owned.push(o.material);
     if (!shelf) { owned.push(o.geometry); old.dispose(); }
   });
-  const dot = new THREE.Mesh(new THREE.CircleGeometry(0.42, 24).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ vertexShader: "varying vec2 v; void main() { v = position.xz / 0.42; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }", fragmentShader: "varying vec2 v; void main() { gl_FragColor = vec4(0.05, 0.06, 0.1, 0.5 * smoothstep(1.0, 0.1, length(v))); }", transparent: true, depthWrite: false }));
+  const dot = new THREE.Mesh(new THREE.CircleGeometry(0.42, 24).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: { uShow: { value: 1 } }, vertexShader: "varying vec2 v; void main() { v = position.xz / 0.42; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }", fragmentShader: "varying vec2 v; uniform float uShow; void main() { gl_FragColor = vec4(0.05, 0.06, 0.1, 0.5 * uShow * smoothstep(1.0, 0.1, length(v))); }", transparent: true, depthWrite: false }));
   dot.position.y = 0.04;
   dot.renderOrder = 11;
   owned.push(dot.geometry, dot.material);
@@ -57,7 +61,8 @@ export async function loadAvatar(folder: string, name: string, renderer: THREE.W
   middle.add(body);
   // Leaning into a turn comes after leaning forward.
   middle.rotation.order = "ZXY";
-  group.add(middle, dot);
+  const shade = shadeOf(body, skin);
+  group.add(middle, dot, shade.mesh);
   const mixer = new THREE.AnimationMixer(body), actions = Object.fromEntries(CLIPS.map((c, i) => [c, mixer.clipAction(clips[i].animations[0])])) as Record<Clip, THREE.AnimationAction>;
   let now: Clip = "idle", landing = 0, left = 0, open = 0, tilt = 0, hovering = false, wearing = false, worn = 0, power = 0, burn = 0, nose = 0, tip = 0, lean = 0, bend = 0, bent = 0, seat: Seat | null = null, owed = 0, up = 0, pace = 0;
   actions.idle.play();
@@ -122,8 +127,6 @@ export async function loadAvatar(folder: string, name: string, renderer: THREE.W
     hover(on: boolean, pack: boolean, turn: number, ahead: number, push: number) { hovering = on; wearing = pack; lean = turn; nose = ahead; power = push; },
     /** Sits down on something to ride, or stands up again with null. Whoever carries them moves the whole group. */
     sit(how: Seat | null) { seat = how; dot.visible = !how; if (how) { left = 0; change("idle"); } },
-    /** Makes the person brighter, where the light is meant for something else. */
-    bright(by: number) { for (const m of skins) m.color.setScalar(by); },
     /** A somersault. Quick jumps add up to more turns. */
     flip() { left += Math.PI * 2; },
     step(dt: number) {
@@ -152,13 +155,17 @@ export async function loadAvatar(folder: string, name: string, renderer: THREE.W
       // Only the way someone sits now is laid over, so the others let the movement through.
       for (const [how, s] of Object.entries(seats).reverse()) s.after(how === seat ? 1 : 0);
       if (typeof seat === "function") seat(body, group);
+      // Close to the ground their shadow has their shape. High up it is only a spot that shows where they are.
+      const high = 0.04 - dot.position.y, shape = seat ? 0 : Math.max(0, 1 - high / 2.5);
+      shade.lay(group.position, group.position.y - high, group.scale.x, shape);
+      dot.material.uniforms.uShow.value = 1 - shape;
       jets.follow(group.position, dt);
       // Slow trails, such as wisps and feathers, come less than once a step.
       owed = burn > 0.15 && worn > 0.5 && !seat ? owed + trail.many * (burn > 0.8 ? 2 : 1) : 0;
       for (; owed >= 1; owed--) jetpack.nozzles((at, way) => jets.puff(at, way, trail.big, trail.fast));
       jets.step(dt, group.position, 0.04 - dot.position.y);
     },
-    dispose() { mixer.stopAllAction(); group.removeFromParent(); body.traverse((o) => { if (o instanceof THREE.SkinnedMesh) o.skeleton.dispose(); }); jetpack.dispose(); jets.dispose(); owned.forEach((o) => o.dispose()); },
+    dispose() { mixer.stopAllAction(); group.removeFromParent(); body.traverse((o) => { if (o instanceof THREE.SkinnedMesh) o.skeleton.dispose(); }); jetpack.dispose(); jets.dispose(); shade.dispose(); owned.forEach((o) => o.dispose()); },
   };
 }
 

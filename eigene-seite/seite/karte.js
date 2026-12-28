@@ -612,7 +612,7 @@ const setOut = async (spot) => {
   say("Die Straße wird geladen …", { wait: true });
   try {
     guide.names(city);
-    const { goal } = city.gaze(), from = spot ? SIGHTS[spot.i] : SIGHTS.find((s) => s.walk && farFrom(cameraOf(s).at) < 25), walker = await city.explore("./figur", "figur", from?.walk ?? spot?.at ?? goal.at, facingOf(goal));
+    const { goal } = city.gaze(), from = spot ? SIGHTS[spot.i] : SIGHTS.find((s) => s.walk && farFrom(cameraOf(s).at) < 25), walker = await city.explore("./figur", mouse ? "figur" : "figur-klein", from?.walk ?? spot?.at ?? goal.at, facingOf(goal));
     if (!walker) throw new Error("No street here.");
     me = walker;
     const near = (spot ? [spot] : SIGHTS).map(({ at: [lat, lon] }) => [(lon - CENTER[1]) * WIDE - me.at.x, (CENTER[0] - lat) * 111320 - me.at.z]).sort((a, b) => Math.hypot(...a) - Math.hypot(...b))[0];

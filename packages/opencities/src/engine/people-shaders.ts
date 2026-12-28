@@ -30,6 +30,19 @@ export const personVertex = /* glsl */ `
     vUv = uv; vCut = step(3.5, aAt.w); vUp = p.y; vShow = self.y; vOut = turn * o; vWorld = place.xyz + turn * p * self.x;
     vec4 mv = viewMatrix * vec4(vWorld, 1.0); vDist = -mv.z; gl_Position = projectionMatrix * mv;
   }`;
+/** The same for an avatar, whose bones three.js moves. It wears its own colors. */
+export const avatarVertex = /* glsl */ `
+  #include <skinning_pars_vertex>
+  uniform float uCut;
+  varying vec2 vUv; varying vec3 vOut; varying vec3 vWorld; varying vec3 vTint; varying float vCut; varying float vUp; varying float vShow; varying float vDist;
+  void main() {
+    vec3 transformed = position, objectNormal = normal;
+    #include <skinbase_vertex>
+    #include <skinnormal_vertex>
+    #include <skinning_vertex>
+    vTint = vec3(1.0); vUv = uv; vCut = uCut; vUp = transformed.y; vShow = 1.0; vOut = mat3(modelMatrix) * objectNormal; vWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;
+    vec4 mv = viewMatrix * vec4(vWorld, 1.0); vDist = -mv.z; gl_Position = projectionMatrix * mv;
+  }`;
 export const personFragment = /* glsl */ `
   ${fog}
   ${sunlight}
@@ -47,10 +60,12 @@ export const personFragment = /* glsl */ `
     if (sun > 0.0) sun *= reached(vWorld, n);
     #endif
     vec3 light = uShade * mix(vec3(0.44, 0.45, 0.47), vec3(0.70, 0.73, 0.78), 0.5 + 0.5 * n.y) + uBeam * sun * 0.62 + uNight * vec3(0.17, 0.13, 0.08) * (0.6 + 0.4 * n.y);
-    float edge = pow(1.0 - max(dot(n, eye), 0.0), 4.0), silver = (1.0 - vCut) * step(seen.a, 0.75);
+    float edge = pow(1.0 - max(dot(n, eye), 0.0), 4.0);
     c = c * light * mix(0.74, 1.0, smoothstep(0.0, 0.5, vUp)) + uShade * edge * 0.05;
+    #ifndef AVATAR
     // The bands on work clothes throw light back to where it comes from.
-    c += silver * (uNight * vec3(0.42, 0.45, 0.47) + uGlare * 0.10 * sun) * max(dot(n, eye), 0.0);
+    c += (1.0 - vCut) * step(seen.a, 0.75) * (uNight * vec3(0.42, 0.45, 0.47) + uGlare * 0.10 * sun) * max(dot(n, eye), 0.0);
+    #endif
     gl_FragColor = vec4(haze(c, vDist), 1.0);
   }`;
 
