@@ -495,6 +495,8 @@ if (what === "anhalten") {
 
 if (what === "foto") {
   const device = process.env.GERAET ?? "computer", finger = device !== "computer", view = `#blick=${process.env.BLICK ?? "51.8262,8.1437,60,300,0.3,20"}`, name = (kind) => `${device}-${kind}`;
+  let paved = false;
+  page.on("requestfinished", (r) => { paved ||= /\/app\/(small|large)-/.test(r.url()); });
   await page.goto(`${home}/${view}`);
   await page.waitForFunction(() => window.oelde?.buses() && window.oelde.trains() && window.oelde.turbines(), null, { timeout: 240_000 });
   await page.waitForFunction(() => window.oelde.groundStatus().waiting === 0, null, { timeout: 60_000 }).catch(() => console.log("The sharp ground is still on its way"));
@@ -573,7 +575,7 @@ if (what === "foto") {
   await press("#go");
   await onFoot();
   // The paving stones come only now. If they came after the page's picture and before the photo, the two would differ.
-  await page.waitForFunction(() => performance.getEntriesByType("resource").some((r) => /\/app\/(small|large)-/.test(r.name) && r.responseEnd), null, { timeout: 120_000 });
+  for (let i = 0; i < 600 && !paved; i++) await wait(200);
   await wait(5000);
   await shot(name("fuss-vorher"));
   await press("#snap");
