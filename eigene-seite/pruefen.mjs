@@ -50,13 +50,8 @@ const server = await serve(join(root, ".cache/eigene-seite", what === "tempo" ? 
 const browser = await chromium.launch({ ...(process.env.CHANNEL && { channel: process.env.CHANNEL }), args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 const context = await browser.newContext({ ...SCREENS[process.env.GERAET ?? what], deviceScaleFactor: Number(process.env.SCHARF ?? (what === "zoom" ? 2 : 1)), locale: "de-DE", timezoneId: "Europe/Berlin",
   // Without movement, a new sky is there at once instead of after minutes, the camera is where it is going, and the keyboard gets its answers in time.
-<<<<<<< HEAD
-  ...(["wetter", "tastatur", "naeher"].includes(what) && { reducedMotion: "reduce" }) }), page = await context.newPage();
-let loaded = 0, /** Whether anything asked for the file with the solar power of the roofs. */ roofs = false, /** The same for the walks to the shops. */ walks = false;
-=======
   ...(["wetter", "tageszeit", "tastatur", "naeher"].includes(what) && { reducedMotion: "reduce" }) }), page = await context.newPage();
-let loaded = 0, /** Whether anything asked for the file with the solar power of the roofs. */ roofs = false;
->>>>>>> origin/claude/project-thread-yqdv6o
+let loaded = 0, /** Whether anything asked for the file with the solar power of the roofs. */ roofs = false, /** The same for the walks to the shops. */ walks = false;
 page.on("request", (r) => { if (!/^(blob|data):/.test(r.url()) && !r.url().startsWith(home)) wrong.push(`asks another site: ${r.url()}`); });
 page.on("request", (r) => { roofs ||= /\/daecher[^/]*\.json$/.test(r.url()); walks ||= /\/gehzeit-[^/]*\.js$/.test(r.url()); });
 page.on("response", (r) => { loaded += Number(r.headers()["content-length"] ?? 0); if (r.status() >= 400 && !r.url().endsWith("/gibt-es-nicht")) wrong.push(`${r.status()}: ${r.url()}`); });
