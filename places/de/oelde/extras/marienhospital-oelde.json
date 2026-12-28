@@ -1,0 +1,89 @@
+{
+  "id": "marienhospital-oelde",
+  "name": "Marienhospital Oelde",
+  "by": "LordV1st",
+  "checked": "2026-12-28",
+  "notes": "The laser scan took the old bell turret and a shrub in the garden for trees, and the model marienhospital-platz draws both. The three trees along the southern wing are slender hornbeams, and the maples on the island of the drive and on the western side have dark red leaves. All of it was seen in photos and in the state's aerial photo of March 2026.",
+  "trees": [
+    {
+      "at": [
+        51.8216293,
+        8.1427079
+      ],
+      "tall": 5.2,
+      "shape": "column"
+    },
+    {
+      "at": [
+        51.8217057,
+        8.1427011
+      ],
+      "tall": 4.8,
+      "shape": "column"
+    },
+    {
+      "at": [
+        51.8216655,
+        8.1427091
+      ],
+      "tall": 5.7,
+      "shape": "column"
+    },
+    {
+      "at": [
+        51.8216832,
+        8.1431814
+      ],
+      "tall": 10.3,
+      "shape": "red"
+    },
+    {
+      "at": [
+        51.8221504,
+        8.1422804
+      ],
+      "tall": 5.7,
+      "shape": "red"
+    }
+  ],
+  "clear": {
+    "trees": [
+      [
+        [
+          51.8217619,
+          8.1424304
+        ],
+        [
+          51.8217636,
+          8.1424652
+        ],
+        [
+          51.8217851,
+          8.1424624
+        ],
+        [
+          51.8217834,
+          8.1424277
+        ]
+      ],
+      [
+        [
+          51.8216001,
+          8.1429765
+        ],
+        [
+          51.8216018,
+          8.1430113
+        ],
+        [
+          51.8216233,
+          8.1430085
+        ],
+        [
+          51.8216216,
+          8.1429738
+        ]
+      ]
+    ]
+  }
+}

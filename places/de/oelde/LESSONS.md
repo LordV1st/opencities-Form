@@ -188,3 +188,13 @@ The map began as a square of 6 km around the market square, and the villages of 
 - **Look for the trees of the laser scan before placing furniture.** One stands on the terrace, and a table was first drawn around its trunk.
 - **Give a model a file in `buildings/` when the map has no name for the house.** Without one, a tap on the library opened nothing.
 - **Two benches of OpenStreetMap are in the model,** so the same file in `extras/` clears them.
+
+## The Marienhospital
+
+`node site/scripts/art/oelde-marienhospital.mjs haus` draws the building and `platz` the square, the drive and the garden. They can run at the same time, and need to only after the ground was made new. `extras/marienhospital-oelde.json` changes five trees and takes two off the map that the laser scan took for trees, one of them the old bell turret.
+
+- **Read a whole building from a few photos with solved cameras.** Two photos of the same corner give its spot in the grid and its height. The drawing then lay within a few dots of every photo, and nine views were enough for a building with twelve roofs.
+- **White metal along the roofs is dull.** Drawn as paint, it mirrors the sky from above, and every edge turned light blue.
+- **Compare the colors on the map and not in a preview.** Exposed concrete had to be 8 percent darker than the white parapets, and the paving much lighter than in the photos, before they fitted what the map draws around them.
+- **Lay paving over the shade in the aerial photo.** In March the building throws its shade over half of its own square.
+- **A word on a wall is a picture with holes.** It needs `part`, or it repeats like bricks. Check that no window stands behind it: the lowest row on the northern side ends where the letters begin.
