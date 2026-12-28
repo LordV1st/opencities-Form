@@ -131,7 +131,8 @@ addEventListener("keydown", (e) => {
 
 const end = () => {
   if (!page) return;
-  const { city, hold: still, done, rest } = page;
+  // On the way between two stops the view is high up. It flies on to the next one, so that people stand in front of something.
+  const { city, hold: still, done, rest } = page, there = flies ? viewsOf(stop, upright())[0] : null;
   if (page.held !== held) still(held);
   leave();
   page.wear(null); page.sky(null);
@@ -143,13 +144,13 @@ const end = () => {
   $("tv").hidden = true;
   $("tv").classList.remove("awake");
   document.body.classList.remove("watches");
-  done();
+  done(there);
   focusOn([came, ...rest()]);
 };
 
 export const tv = {
   get on() { return Boolean(page); },
-  /** Opens the TV mode. `themes` are all of the page, `fits` says whether the map can show a stop yet, `wear` lays a theme on it and `sky` a light, `held` and `hold` tell and change whether the city stands still, `still` that it does so anyway, `alone` that nobody may be there to press a button, `done` hears when the mode ends, and `rest` says where the keyboard goes then if it can't go back to where it was. */
+  /** Opens the TV mode. `themes` are all of the page, `fits` says whether the map can show a stop yet, `wear` lays a theme on it and `sky` a light, `held` and `hold` tell and change whether the city stands still, `still` that it does so anyway, `alone` that nobody may be there to press a button, `done` hears when the mode ends, and where the view was going to if it was on its way, and `rest` says where the keyboard goes then if it can't go back to where it was. */
   start(given) {
     page = given;
     held = page.held;
@@ -165,5 +166,6 @@ export const tv = {
     last = performance.now();
     requestAnimationFrame(frame);
   },
-  stop: end,
+  /** For a page that shows something else now. The view stays where it is. */
+  stop() { flies = false; end(); },
 };

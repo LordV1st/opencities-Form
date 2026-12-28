@@ -20,6 +20,12 @@ test("each bus says where it goes, and the one that comes back that it drives a 
   const names = buses.routes.map((r) => ridesOf(city({ buses: [{ trip: "0:0", line: buses.lines[r.line].ref, to: r.to, at: 0, color: "#fff" }] }))[0].name);
   assert.ok(names.includes("471, eine Runde durch Oelde") && !names.some((n) => /nach Oelde, Bahnhof$|HC-|undefined/.test(n)), names.join("\n"));
 });
+test("the bar says how long a train or a bus still stands, as the map does it", () => {
+  const early = (file) => Number(/EARLY = (\d+)/.exec(readFileSync(new URL(`../packages/opencities/src/engine/${file}.ts`, import.meta.url), "utf8"))[1]);
+  const [train, bus, car] = ridesOf(city({ trains: [{ trip: "0:60", name: "RE 6 Minden(Westf)", at: 60 }], buses: [{ trip: "0:0", line: "1", to: "Lette", at: 0, color: "#fff" }], cars: [{ route: 42, heading: 68 }] }));
+  assert.deepEqual([train.waits, bus.waits, car.waits], [early("rails"), early("buses"), undefined]);
+  assert.equal(busNow(city({}), "7:3600").waits, 0);
+});
 test("times are those of a clock, also after midnight", () => {
   const at = (s) => ridesOf(city({ buses: [{ trip: "0:0", line: "1", to: "Lette", at: s, color: "#fff" }] }))[0].line;
   assert.equal(at(5 * 3600 + 24 * 60), "Abfahrt 05:24 Uhr");

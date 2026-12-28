@@ -520,7 +520,7 @@ const watch = async (alone = false) => {
   if (me || busy() || $("go").disabled) return;
   stopHere(); clear(); leaveTheme(); mark(-1); flight++;
   if (!wide.matches) sheet.close();
-  tv.start({ city, themes: THEMES, fits: ({ theme, ride }) => (!theme || ready.has(theme)) && !(ride && calm), wear, sky, alone, still: calm, get held() { return frozen; }, hold: freeze, done: () => { showChips(); expected(); }, rest: () => [$("t-mehr")] });
+  tv.start({ city, themes: THEMES, fits: ({ theme, ride }) => (!theme || ready.has(theme)) && !(ride && calm), wear, sky, alone, still: calm, get held() { return frozen; }, hold: freeze, done: (there) => { showChips(); expected(); if (there) glide(there); }, rest: () => [$("t-mehr")] });
 };
 /** Whether something fills the screen that has its own keys. */
 const busy = () => fotos?.on || tv?.on || skies?.on;

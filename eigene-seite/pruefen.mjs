@@ -74,7 +74,7 @@ import { closed as gone, moved, renamed } from "./korrigieren.mjs";
 import { cornersOf } from "./seite/gitter.js";
 import { minutesAt, STEP, sunAt, wordOf } from "./seite/licht.js";
 import { wordsOf } from "./seite/natur.js";
-import { PROGRAM } from "./seite/programm.js";
+import { PROGRAM, viewsOf } from "./seite/programm.js";
 import { SIGHTS } from "./seite/ziele.js";
 import { serve } from "./zeigen.mjs";
 
@@ -1589,8 +1589,10 @@ if (what === "mitfahren") {
   expect(/Zug ab Bahnhof Oelde[^]*Abfahrt \d\d:\d\d Uhr[^]*Bus ab Bahnhof Oelde[^]*Abfahrt \d\d:\d\d Uhr[^]*Auto auf der A2[^]*Hannover[^]*Dortmund[^]*Echtzeit gibt es hier nicht/.test(list) && !/undefined|null|NaN|HC-/.test(list), `The list says ${list}`);
   await shot(`${device}-liste`);
   await into("^RE 6");
+  expect(/Gleich geht es los/.test(await bar()), `Nobody knows that the train is about to leave: ${await bar()}`);
   await wait(1500);
   await shot(`${device}-zug`);
+  await until(() => /Beispielfahrplan/.test(document.querySelector("#ride").textContent), "The train is always about to leave");
   // Some way down the line. The view goes along, also while people look out of the front.
   const from = await goal();
   await page.evaluate(() => { const { oelde } = window; oelde.trains(oelde.trains().clock + 60); });
@@ -1701,11 +1703,16 @@ if (what === "tv") {
   await shot(`${device}-angehalten`);
   await key(" ");
   await until((was) => JSON.stringify(window.oelde.gaze().goal) !== was, "The TV mode doesn't go on", held);
+  // Whoever ends it on the way to the next stop still gets there, instead of standing high up somewhere in between.
+  const ahead = viewsOf(PROGRAM[PROGRAM.findIndex((s) => s.name === "Axtbach-Arena") + 1], device === "handy")[0];
+  await key("ArrowRight");
+  await wait(700);
   await key("Escape");
   await until(() => !document.body.classList.contains("watches") && document.querySelector("#tv").hidden, "Escape doesn't end the TV mode");
   await wait(1500);
   expect((await sky()) === light, `The light stays that of the TV mode: ${await sky()} instead of ${light}`);
   expect(await page.evaluate(() => !document.querySelector("#chips .on") && document.activeElement !== document.body && document.querySelector("#menu").getClientRects().length > 0), "After the TV mode a theme stays on, the menu is missing or the keyboard has lost its place");
+  await until(({ at, distance }) => { const { goal } = window.oelde.gaze(); return Math.hypot((goal.at[0] - at[0]) * 111320, (goal.at[1] - at[1]) * 68800) < 60 && Math.abs(goal.distance - distance) < distance / 4; }, "After the TV mode the view hangs between two stops", ahead);
   await shot(`${device}-danach`);
   // A screen on a wall opens it with the address alone. A small one is quicker here.
   await page.setViewportSize({ width: 320, height: 240 });

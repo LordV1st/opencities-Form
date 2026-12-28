@@ -10,9 +10,10 @@ const REACH = 150, /** So many buses are enough of a choice, out of one for each
 export const A2 = [51.8142, 8.1528];
 /** On the motorway, the nearest towns that its signs name. */
 const TOWNS = { east: "Hannover", west: "Dortmund" };
+/** `waits` is how many seconds it still stands at the stop when someone gets in, as `EARLY` in the engine's `rails.ts` and `buses.ts` says. */
 const KINDS = {
-  train: { color: "#9b1c31", over: "Der Zug hat den Rand der Karte erreicht.", foot: "Beispielfahrplan, keine Echtzeit" },
-  bus: { over: "Hier endet die Fahrt.", foot: "Beispielfahrplan, keine Echtzeit" },
+  train: { color: "#9b1c31", over: "Der Zug hat den Rand der Karte erreicht.", foot: "Beispielfahrplan, keine Echtzeit", waits: 14 },
+  bus: { over: "Hier endet die Fahrt.", foot: "Beispielfahrplan, keine Echtzeit", waits: 12 },
   car: { color: "#1d4fa0", over: "Das Auto hat den Rand der Karte erreicht." },
 };
 
@@ -35,6 +36,6 @@ export const ridesOf = (city) => {
   ];
 };
 /** The bus that someone tapped, which is out right now and doesn't wait at the station. */
-export const busNow = (city, trip) => { const { line, to } = city.buses().buses.find((b) => b.key === trip) ?? {}; return line ? ride("bus", trip, { name: `${line} nach ${tidy(to)}`, short: `Bus ${line}`, line: "Unterwegs", now: true }) : null; };
+export const busNow = (city, trip) => { const { line, to } = city.buses().buses.find((b) => b.key === trip) ?? {}; return line ? ride("bus", trip, { name: `${line} nach ${tidy(to)}`, short: `Bus ${line}`, line: "Unterwegs", now: true, waits: 0 }) : null; };
 /** Gets into one of them. The answer says from where to look at it, and lets people ride along. It is null if that isn't possible, such as without a connection, because the code for it only comes with the first ride. */
 export const board = (city, { kind, what, now }, ended) => city.board(what, now ? undefined : kind === "car" ? A2 : BAHNHOF, ended).catch((error) => { console.error(error); return null; });

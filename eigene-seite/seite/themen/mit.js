@@ -8,9 +8,9 @@ const HEADS = { train: "Zug ab Bahnhof Oelde", bus: "Bus ab Bahnhof Oelde", car:
 const bar = () => {
   $("ride").hidden = !trip;
   if (!trip) return;
-  const { name, line, foot, map } = trip, look = make("button", "Blick nach vorn", { onclick: () => { map.ride(!map.front); bar(); } }), out = make("button", "Aussteigen", { onclick: leave });
+  const { name, line, foot, map, soon } = trip, look = make("button", "Blick nach vorn", { onclick: () => { map.ride(!map.front); bar(); } }), out = make("button", "Aussteigen", { onclick: leave });
   look.setAttribute("aria-pressed", map.front);
-  $("ride").firstElementChild.replaceChildren(make("b", name), make("small", [line, foot].filter(Boolean).join(" · ")));
+  $("ride").firstElementChild.replaceChildren(make("b", name), make("small", [line, soon ? "Gleich geht es los" : foot].filter(Boolean).join(" · ")));
   refill($("ride").lastElementChild, () => $("ride").lastElementChild.replaceChildren(look, out));
 };
 const tell = () => { bar(); page?.refresh(); };
@@ -21,7 +21,14 @@ const start = async (city, to) => {
   const map = await board(city, to, (over) => { if (trip?.map !== map) return; trip = null; tell(); if (over) page?.toast(to.over); });
   // A car doesn't wait until the view is there, so the view asks each time where it is by then.
   if (!map && mine === turn) page?.toast("Das Einsteigen hat nicht geklappt. Bitte noch einmal versuchen.");
-  return map && { pose: map.pose, landed: (there) => { if (mine !== turn || !there || !map.ride()) return map.leave(); trip = { ...to, map }; tell(); } };
+  // A train or a bus stands with open doors first, so the bar says that it is about to leave.
+  const leaves = to.waits && performance.now() + to.waits * 1000;
+  return map && { pose: map.pose, landed: (there) => {
+    if (mine !== turn || !there || !map.ride()) return map.leave();
+    const own = trip = { ...to, map, soon: leaves > performance.now() };
+    tell();
+    if (own.soon) setTimeout(() => { own.soon = false; if (trip === own) bar(); }, leaves - performance.now());
+  } };
 };
 
 /** A ride in a train or a bus by the timetable, or in one of the cars on the motorway. */
