@@ -1,6 +1,6 @@
 // The grid of St. Johannes in Oelde, and its stones, tiles, panes and doors: every picture and every surface that the model shows.
-import { boards, bricks, frame, pantiles, relief, smooth } from "./oelde-rathaus-kit.mjs";
-import { fromSvg, hash, mix } from "./oelde-park-kit.mjs";
+import { boards, bricks, frame, pantiles, smooth } from "./oelde-rathaus-kit.mjs";
+import { fromSvg, hash, mix, painted } from "./oelde-park-kit.mjs";
 import { quoined, stones } from "./oelde-gotik-kit.mjs";
 
 const { PI, abs, cos, floor, min, sin } = Math;
@@ -28,12 +28,12 @@ const portalGlass = fromSvg(512, 972, (() => {
   return out.join("");
 })());
 /** Small panes in lead with iron bars, a little uneven, as in most of the church's windows. One copy covers 0.6 by 1.2 meters. */
-const leaded = relief(256, 512, (u, v) => { const x = u * 3, y = v * 8, i = floor(x), j = floor(y), e = min(min(x - i, i + 1 - x) * 0.2, min(y - j, j + 1 - y) * 0.15), lead = smooth(0.009, 0.004, e), bar = v < 0.018 || v > 0.982, own = hash(i, j, 6); return bar ? [88, 84, 78, 1] : [...mix([60 + own * 34, 70 + own * 34, 80 + own * 30], [38, 38, 38], lead), 0.4 + lead * 0.4]; });
+const leaded = painted(256, 512, (u, v) => { const x = u * 3, y = v * 8, i = floor(x), j = floor(y), e = min(min(x - i, i + 1 - x) * 0.2, min(y - j, j + 1 - y) * 0.15), lead = smooth(0.009, 0.004, e), bar = v < 0.018 || v > 0.982, own = hash(i, j, 6); return bar ? [88, 84, 78] : mix([60 + own * 34, 70 + own * 34, 80 + own * 30], [38, 38, 38], lead); });
 /** Stained glass as seen from outside: dark by day, with strips of lead and iron bars, and colors that only show when light falls through. One copy covers 0.9 by 1.8 meters. */
-const stained = relief(384, 768, (u, v) => {
+const stained = painted(384, 768, (u, v) => {
   const row = floor(v * 14), x = u * 7 + (hash(row, 3) - 0.5) * 0.9, i = floor(x), fx = x - i, fy = v * 14 - row, slant = (hash(i, row, 2) - 0.5) * 0.5, e = min(min(fx, 1 - fx) * 0.128, min(fy, 1 - fy) * 0.128, abs(fx - 0.5 - slant * (fy - 0.5) * 2) * 0.128 + (hash(i, row, 9) < 0.55 ? 1 : 0));
   const lead = smooth(0.0065, 0.003, e), own = hash(i * 2 + (fx > 0.5 ? 1 : 0), row, 5), base = own < 0.3 ? [38, 58, 92] : own < 0.45 ? [92, 40, 42] : own < 0.6 ? [96, 82, 48] : own < 0.72 ? [44, 76, 62] : [84, 92, 98], bar = v < 0.012 || v > 0.988 || abs(v - 0.5) < 0.007;
-  return bar ? [138, 136, 128, 1] : [...mix(mix(base, [58, 66, 76], 0.45), [30, 30, 32], lead), 0.4 + lead * 0.4];
+  return bar ? [138, 136, 128] : mix(mix(base, [58, 66, 76], 0.45), [30, 30, 32], lead);
 });
 /** The dial: black, with golden marks for the hours and dots for the minutes. */
 const dial = fromSvg(512, 512, `<rect width="512" height="512" fill="#14161b"/>${Array.from({ length: 60 }, (_, i) => { const a = (i * PI) / 30, [s, c] = [sin(a), -cos(a)], at = (r) => `${(256 + s * r).toFixed(1)} ${(256 + c * r).toFixed(1)}`; return i % 5 ? `<circle cx="${(256 + s * 243).toFixed(1)}" cy="${(256 + c * 243).toFixed(1)}" r="4.6" fill="#e0c784"/>` : `<path d="M${at(168)}L${at(250)}" stroke="#e6cd8a" stroke-width="${i % 15 ? 19 : 24}"/>`; }).join("")}`);

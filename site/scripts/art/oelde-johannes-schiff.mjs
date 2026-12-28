@@ -12,8 +12,8 @@ const EAVES = 102, RIDGE = { y: 2.8, z: 112.65 }, WEST = -14.9, EAST = 30, MIDDL
 const northAt = (x) => 13.75 + (x - WEST) * 0.0073, southAt = (x) => -8.08 + (x - WEST) * 0.0147;
 /** The height of the nave's roof over a spot. Its eaves are level, and lie 0.3 m outside the walls. The southern wing goes on below them, less steeply. */
 const roofAt = (x, y) => {
-  const eave = (y > RIDGE.y ? northAt(x) : southAt(x)) + (y > RIDGE.y ? 0.3 : -0.3), z = RIDGE.z - ((y - RIDGE.y) / (eave - RIDGE.y)) * (RIDGE.z - EAVES);
-  return y < eave && x > WING - 0.5 ? EAVES - (eave - y) * 0.62 : z;
+  const north = y > RIDGE.y, eave = north ? northAt(x) + 0.3 : southAt(x) - 0.3, z = RIDGE.z - ((y - RIDGE.y) / (eave - RIDGE.y)) * (RIDGE.z - EAVES);
+  return !north && y < eave && x > WING - 0.5 ? EAVES - (eave - y) * 0.62 : z;
 };
 const RIDGE_TILE = { kind: 3, color: "#4b4d51" }, GUTTER = { kind: 5, color: "#3b3e41" }, CONCRETE = { kind: 4, color: "#d9d2c4" }, TIMBER = { kind: 7, color: "#5b3a2b" }, WOOD = { kind: 7, color: L.door.flat };
 
@@ -96,7 +96,7 @@ function walls(P) {
     }
     for (const { door, ...w } of arches) { if (!door) { tall(P, f, w); continue; } tall(P, f, { ...w, door: 92.05, inside: 0.5, deep: 0.75 }); doorway(P, f, w.c, w.w - 0.5, 91.85, -0.75); }
     // A small cornice carries the gutter.
-    if (!P.light) f.sweep(L.ochre, [[0, top], [f.long, top]], [[-0.2, 0], [-0.16, 0.08], [-0.05, 0.12], [0, 0.2], [0.14, 0.22]], { ends: false });
+    if (!P.light) f.sweep(L.ochre, [[0, top], [f.long, top]], [[-0.2, 0], [-0.16, 0.08], [-0.05, 0.12], [0, 0.2], [0.09, 0.22]], { ends: false });
     for (const [x, wide] of piers) pier(P, f, at(x), wide, deep, x > SEAM + 1);
     for (const x of pipes) pipe(P, [[0.3, 101.85], [0.26, 101.6], [0.09, 101.2], [0.09, 88.7]].map(([d, z]) => [...out(x, d), z]));
   }
@@ -166,8 +166,8 @@ function wing(P) {
 function honeycomb(P, f, u0, z0, w, h, n, rows, { deep = 0.24, glazed, skip = () => false }) {
   const rib = 0.045, pane = { kind: 8, color: "#3f4a54" }, shade = { ...CONCRETE, color: tone(CONCRETE.color, 0.9) };
   if (P.phone) { f.pane(CONCRETE, u0, u0 + n * w, z0, z0 + rows * h, 0); for (let i = 0; i < n; i++) for (let j = 0; j < rows; j++) if (!skip(i, j)) f.pane(glazed(i, j) ? pane : { ...CONCRETE, color: tone(CONCRETE.color, 0.72) }, u0 + i * w + rib, u0 + (i + 1) * w - rib, z0 + j * h + rib, z0 + (j + 1) * h - rib, 0.018); return; }
-  for (let i = 0; i <= n; i++) f.pane(CONCRETE, u0 + i * w - (i ? rib : 0), u0 + i * w + (i < n ? rib : 0), z0, z0 + rows * h, 0);
-  for (let j = 0; j <= rows; j++) for (let i = 0; i < n; i++) f.pane(CONCRETE, u0 + i * w + rib, u0 + (i + 1) * w - rib, z0 + j * h - (j ? rib : 0), z0 + j * h + (j < rows ? rib : 0), 0);
+  // The front of the ribs. Each box has its own half of the ribs around it, so there are none where boxes are left out.
+  for (let i = 0; i < n; i++) for (let j = 0; j < rows; j++) if (!skip(i, j)) f.ring(CONCRETE, u0 + i * w, u0 + (i + 1) * w, z0 + j * h, z0 + (j + 1) * h, rib, 0, 0, { skip: "lrtb" });
   for (let i = 0; i < n; i++) for (let j = 0; j < rows; j++) { if (skip(i, j)) continue; const q = [u0 + i * w + rib, u0 + (i + 1) * w - rib, z0 + j * h + rib, z0 + (j + 1) * h - rib]; f.reveal(shade, ...q, 0, deep); f.pane(glazed(i, j) ? pane : shade, ...q, -deep); if (glazed(i, j) === 2) f.ring({ kind: 7, color: "#a98a60" }, ...q, 0.05, -deep, -deep + 0.05, { skip: "" }); }
 }
 
@@ -255,7 +255,7 @@ function passage(P) {
   P.block(J, L.lead, EAST, x + 0.18, y0, y1, zt, 92.2, { cap: { kind: 7, color: "#6d6b66" }, under: L.lead }); f.field(L.plaster, 0, f.long, LOW, z0);
   if (P.light) { f.field(CONCRETE, 0, f.long, z0, zt); return f.pane(WOOD, 4 * w, 6 * w, z0, z0 + 4 * h, 0.02); }
   honeycomb(P, f, 0, z0, w, h, n, 5, { skip: (i, j) => i > 3 && i < 6 && j < 4, glazed: (i, j) => (panes.has(`${i},${j}`) ? 2 : 0) });
-  f.pane({ ...L.door, color: "#e0a98c" }, 4 * w + 0.02, 6 * w - 0.02, z0, z0 + 4 * h - 0.02, P.phone ? 0.02 : -0.08); if (!P.phone) { f.reveal(TIMBER, 4 * w + 0.02, 6 * w - 0.02, z0, z0 + 4 * h - 0.02, 0.01, 0.1); f.box(L.zinc, 4 * w + 0.12, 4 * w + 0.16, 90.3, 90.5, -0.08, -0.02); }
+  f.pane({ ...L.door, color: "#e0a98c" }, 4 * w, 6 * w, z0, z0 + 4 * h, P.phone ? 0.02 : -0.08); if (!P.phone) { f.reveal(TIMBER, 4 * w, 6 * w, z0, z0 + 4 * h, 0.01, 0.1); f.box(L.zinc, 4 * w + 0.12, 4 * w + 0.16, 90.3, 90.5, -0.08, -0.02); }
   for (let i = 0; i < 3; i++) f.box(L.cap, 4 * w - 0.15, 6 * w + 0.15, 88.6 + (i ? 0.25 + (i - 1) * 0.17 : 0), 89.35 - (2 - i) * 0.17, 0, 0.45 + (2 - i) * 0.3);
   if (!P.phone) P.rod(J, L.zinc, [[x + 1.05, y0 + 4 * w - 0.2, 88.9], [x + 1.05, y0 + 4 * w - 0.2, 89.9], [x + 0.1, y0 + 4 * w - 0.2, 90.3]], 0.022, { sides: 6 });
 }
