@@ -29,6 +29,8 @@ export const natur = {
   over: ({ above }) => above(2200),
   /** The day on the button below the search. */
   now: () => (file ? `${code.wordsOf(day)} ${file.years[y]}` : null),
+  /** What a photo says about itself. Only trees and fields follow the calendar, so nobody should take it for a photo from 1976. */
+  onPhoto: () => (file ? { theme: `Bäume und Felder wie am ${natur.now()}`, credit: "Termine: Deutscher Wetterdienst, bearbeitet" } : {}),
   panel(city, { refresh }) {
     if (!file) return { text: "Der Kalender wird geladen …" };
     const go = (to) => { day = to; void show(city); refresh(); }, { before, next } = code.around(years[y].signs, day, 3), lead = code.leadOf(file, day), [then, now] = file.years, [, until] = file.spans[0], [old, late] = file.signs["hazel.bloom"].slice(2);

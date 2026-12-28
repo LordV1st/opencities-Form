@@ -122,6 +122,8 @@ test("the theme opens in April, follows the slider and the years, and takes ever
   choices[0].press();
   assert.deepEqual([natur.now(), asked.at(-1).crops.rape.bloom, drawn], ["25. April 1976", file.signs["rape.bloom"][0], 1]);
   assert.deepEqual(panel().slider.sides.map((c) => c.pressed), [true, false]);
+  // Today's houses stand on a photo, so its words name only what follows the calendar.
+  assert.deepEqual(natur.onPhoto(), { theme: "Bäume und Felder wie am 25. April 1976", credit: "Termine: Deutscher Wetterdienst, bearbeitet" });
   // Whoever chooses a sign gets to its day.
   const next = items.findIndex((s) => s.head === "Als Nächstes"), later = panel().items.slice(panel().items.findIndex((s) => s.head === "Als Nächstes") + 1);
   assert.ok(next > 0 && later.length === 3 && later.every((s) => /^\d+\. \S+, 2026 (am |nicht bekannt)/.test(s.line)));
