@@ -133,3 +133,14 @@ The five models named `brennerei-*` are drawn by `site/scripts/art/oelde-brenner
 - **The black letters on the walls:** outlines of the fonts [UnifrakturMaguntia and UnifrakturCook](https://unifraktur.sourceforge.net/), Copyright (c) 2010 j. 'mach' wust and (c) 2009 Peter Wiegel, SIL Open Font License 1.1.
 
 Estimates are the paving of the courtyard and the sides of the brewhouse and the corner house toward it, which were a building site in the photos, the rooms behind most windows, the bottles, the plants, and the wording of small signs. The company's mark shows a head. The models show a still in its place, because no people are drawn. The `notes` of each model name its own.
+
+## Twelve homes between Zur Polterkuhle and Otfried-Preußler-Straße
+
+Twelve ordinary homes with six garages are drawn by `site/scripts/art/oelde-polterkuhle.mjs`, and the hedges, fences and beds in front of them by `oelde-polterkuhle-gaerten.mjs`. Lamps and young trees are in `extras/polterkuhle-oelde.json`. All of it was checked on December 28, 2026:
+
+- **Outlines:** [OpenStreetMap](https://www.openstreetmap.org/copyright), ODbL 1.0.
+- **Heights and roofs:** the [3D buildings (LoD2)](https://www.bezreg-koeln.nrw.de/geobasis-nrw/produkte-und-dienste/3d-gebaeudemodelle) of Geobasis NRW, Datenlizenz Deutschland Zero 2.0.
+- **Chimneys, roof windows, solar panels, hedges and the islands in the roadway:** the aerial photo of Geobasis NRW, March 2026, 10 cm to a dot, Datenlizenz Deutschland Zero 2.0.
+- **Walls, windows, doors, colors and fences:** a private recording from the street, December 2026. It was only looked at and measured. It isn't published, and nothing of it is in this repository.
+
+Estimates are every wall that can't be seen from the street, what cars and hedges hide, and each single shrub. The `notes` of each building name its own. These are private homes: they are only called "Haus", and house numbers, cars, decorations and what people left outside are left out.

@@ -23,10 +23,11 @@ import * as daudenstrasse from "./oelde-stromberg-daudenstrasse.mjs";
 import * as burg from "./oelde-stromberg-burg.mjs";
 import * as langestrasse from "./oelde-langestrasse.mjs";
 import * as markt from "./oelde-markt.mjs";
+import * as polterkuhle from "./oelde-polterkuhle.mjs";
 import { SCHOOLS } from "./oelde-schulen.mjs";
 import { tribuene, vereinsheim } from "./oelde-sportpark-lette.mjs";
 
-const OUT = new URL("../../../places/de/oelde/buildings", import.meta.url).pathname, ALL = { stadtkirche, alte_post, st_joseph, vornholz, bahnhof: () => [bahnhof(), wartehaus()], ...markt, ...bahnhofstrasse, ...geiststrasse, ...geiststrasseSued, ...langestrasse, ...geiststrasseAussen, ...langestrasseSued, ...estinghauserhof, ...ruggestrasse, ...eickhoff, ...ennigerloher, ...nordstadt, ...warendorfer, ...daudenstrasse, ...burg, ...SCHOOLS, sportpark_vereinsheim: vereinsheim, sportpark_tribuene: tribuene }, only = process.argv.slice(2);
+const OUT = new URL("../../../places/de/oelde/buildings", import.meta.url).pathname, ALL = { stadtkirche, alte_post, st_joseph, vornholz, bahnhof: () => [bahnhof(), wartehaus()], ...markt, ...bahnhofstrasse, ...geiststrasse, ...geiststrasseSued, ...langestrasse, ...geiststrasseAussen, ...langestrasseSued, ...estinghauserhof, ...ruggestrasse, ...eickhoff, ...ennigerloher, ...nordstadt, ...warendorfer, ...daudenstrasse, ...burg, ...polterkuhle, ...SCHOOLS, sportpark_vereinsheim: vereinsheim, sportpark_tribuene: tribuene }, only = process.argv.slice(2);
 for (const name of only) if (!ALL[name]) throw new Error(`"${name}" is not one of ${Object.keys(ALL).join(", ")}`);
 mkdirSync(OUT, { recursive: true });
 for (const [name, draw] of Object.entries(ALL)) {

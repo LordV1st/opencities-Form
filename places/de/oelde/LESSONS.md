@@ -219,3 +219,15 @@ The map began as a square of 6 km around the market square, and the villages of 
 - **Draw a house in scaffolding as it will be,** and say in `notes` which sides no photo shows.
 - **Give a gate to every model whose outline covers it.** A model's outline has no dents, so the one around the hall and its wings also covers the bridge with the sign. Only the bridge's own model had `gates` at first, and people stopped at a wall that nobody could see. Walk through each way once, from both sides.
 - **Add up what a group of models takes on a phone.** The five needed 45.2 MB of its 45 MB, so whoever came from the other street saw the courtyard and the stills without detail. `phone: 640` makes the sheet of pictures 640 pixels wide there instead of 1024, which saved 3.7 MB. Then open the page in the size of a phone, come from each side, and look at all of them.
+
+## Ordinary homes from a drive past them
+
+`node site/scripts/art/oelde.mjs polterkuhle_1` draws one of the twelve homes between Zur Polterkuhle and Otfried-Preußler-Straße, up to `polterkuhle_12`, and `polterkuhle_2_garage` the garage of the second. `oelde-polterkuhle-gaerten.mjs` draws the hedges and fences in front of them. Run it again after the ground was made new.
+
+- **`oelde-siedlung.mjs` is the kit for the next street.** It has flush windows with or without their shutters down, front doors, pyramid roofs with wide eaves, solar panels in rows and flat garages. `oelde-polterkuhle-plan.mjs` holds each house's grid, which its garden uses too.
+- **Work out the camera of each still from the state's 3D building.** Six corners of eaves, ridge and walls are enough, although the car moves and the still is blurred. Windows were then right to about 20 cm, and the same camera put on the map shows at once what is off.
+- **A drive shows two walls of a house at most.** The aerial photo has the whole roof. Leave the other walls plain and say so in `notes`.
+- **Tiles are drawn on every slope that rises by more than 0.7 m.** `panels` cuts solar panels into pieces that rise less, or they would look like tiles.
+- **The board along a sloping roof edge goes in steps.** Steps of 10 cm show from the sidewalk under wide eaves, and 5 cm don't.
+- **Buildings cost nothing before the map opens, and gardens little.** Shapes made of sections load with their square. A light model with only the tall hedges is enough from far away.
+- **Never write down who lives where.** Such a home is called "Haus", in the project too.
