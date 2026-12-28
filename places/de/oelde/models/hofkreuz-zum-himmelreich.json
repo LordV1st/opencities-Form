@@ -1,0 +1,15 @@
+{
+  "id": "hofkreuz-zum-himmelreich",
+  "name": "Hofkreuz Zum Himmelreich",
+  "by": "LordV1st",
+  "at": [
+    51.861791,
+    8.148769
+  ],
+  "source": "https://commons.wikimedia.org/wiki/Category:Cultural_heritage_monuments_in_Oelde",
+  "license": "ODbL-1.0",
+  "near": true,
+  "notes": "Built in Blender after photos by Ath (CC0) on Wikimedia Commons. All sizes are estimated from the photos. The names of private people on it are only hinted at.",
+  "corners": [-4,0,-3,8,0,0,0,9,0,-8,0,0,0,-9,6,8,0,0,0,9,0,-8,0,0,3,0,-4,2,0,0,0,21,0,-2,0,0,0,-21,2,2,0,0,0,21,0,-2,0,0,-5,-7,-1,12,0,-2,0,2,0,-12,0,2,0,-2,2,12,0,-2,0,2,0,-12,0,2],
+  "faces": [["#b5ab98","plain",0,1,2,4,6,5,0,2,3,4,7,6,1,5,6,1,6,2,2,6,7,2,7,3,3,7,4,3,4,0],["#c2b9a6","plain",8,9,10,12,14,13,8,10,11,12,15,14,9,13,14,9,14,10,10,14,15,10,15,11,11,15,12,11,12,8],["#c2b9a6","plain",16,17,18,20,22,21,16,18,19,20,23,22,17,21,22,17,22,18,18,22,23,18,23,19,19,23,20,19,20,16]]
+}

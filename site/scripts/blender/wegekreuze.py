@@ -2,16 +2,15 @@
 import math
 
 import numpy as np
-from mathutils import Matrix, Vector
+from mathutils import Matrix
 
 import denkmal_figur as figur
 import denkmal_kit as kit
 from bauen import monument
+from denkmal_gruppe import Figure
 from denkmal_gewand import Person, rough
-from kleine_schaetze import at, chamfered, flowers, gable_roof, lantern, letters, lines
-
-D = lambda look, *parts: [kit.dress(p, look) for p in parts]
-
+from denkmal_kit import D, at, letters, lines, pointed
+from kleine_schaetze import chamfered, flowers, gable_roof, lantern
 
 def wooden(post, beam, arm, high, top, out, eave, deep, dark, sheet, foot=0.0, waves=0, board=0.09, edge=None, thick=0.12, beam_high=0.12):
     """A plain wooden cross under a gabled roof. `post` is half its width, `beam` the height of its arms, `arm` how far they reach."""
@@ -32,15 +31,15 @@ def scroll(x, y, z, wide, high, look, word="INRI", ink=None, two=False):
     return parts + letters(word, x, y - 0.0135, z - high * 0.25, high * 0.5, ink, 0.002)
 
 
-@monument("wegekreuz-stromberger-strasse", 1.4)
+@monument("wegekreuz-stromberger-strasse", 1.75)
 def nr21():
-    """After a photo by Ath (CC0)."""
+    """After a photo by Ath (CC0). A laurel hides its foot, so its height is estimated."""
     dark = kit.wood("dark brown wood", "#2c1d15", "#432d20", worn="#6d5a49", age=0.25, rough=0.6)
     sheet = kit.metal("dark sheet", "#3e3a36", "#4b4641", "#5d5750", 0.6, 0.4)
-    parts = wooden(0.065, 1.98, 0.46, 2.42, 2.56, 0.74, 1.80, 0.40, dark, sheet, waves=5, board=0.085)
-    parts += kit.moved(figur.corpus(figur.in_one("brown figure", "#5d3f2a", "#21150e", 0.5, 0.45), ribs=0.6), 0, 0, 1.27, 0, 0.98)
-    parts += scroll(0, -0.002, 2.20, 0.13, 0.075, dark, ink=kit.plain("pale letters", "#c9b48b", 0.6))
-    parts += D(kit.wood("board", "#3a281d", "#553b2a"), kit.block("board", -0.16, 0.16, -0.022, 0, 0.93, 1.09, 0.004)) + lines(3, 0.25, -0.0235, 1.065, 0.045, kit.plain("pale writing", "#c9b48b", 0.7), 0.018)
+    parts = wooden(0.070, 2.58, 0.545, 3.18, 3.30, 0.81, 2.40, 0.36, dark, sheet, waves=9, board=0.13, beam_high=0.17)
+    parts += D(dark, *[kit.rod("rail", [(s * 0.015, -0.19, 3.235), (s * 0.80, -0.19, 2.37)], 0.030, 4) for s in (-1, 1)])
+    parts += kit.moved(figur.corpus(figur.in_one("brown figure", "#5d3f2a", "#21150e", 0.5, 0.45), ribs=0.6), 0, 0, 1.65, 0, 1.27)
+    parts += scroll(0, -0.002, 2.84, 0.23, 0.095, dark, ink=kit.plain("dark letters", "#120d0a", 0.8))
     iron = kit.metal("foot iron", "#3a3a3a", "#4a4845", "#5c5751", 0.6, 0.5)
     parts += D(iron, *[kit.block("iron", s * 0.068 - 0.003, s * 0.068 + 0.003, 0.03, 0.09, -0.05, 0.42, 0.001) for s in (-1, 1)])
     return parts
@@ -57,8 +56,8 @@ def nr24():
     parts += kit.moved(figur.corpus(figur.in_one("dark figure", "#4a3226", "#140d0a", 0.35, 0.40), ribs=1.0), 0, 0, 1.47, 0, 1.12)
     parts += D(kit.wood("title", "#4a2f20", "#66432e"), kit.block("title", -0.075, 0.075, -0.022, 0, 2.50, 2.66, 0.004))
     cut = kit.plain("cut letters", "#4d4a42", 0.95)
-    for word, z in (("HERR", 0.47), ("DEIN WILLE", 0.33), ("GESCHEHE", 0.19)):
-        parts += letters(word, 0, -0.252 - (0.62 - z) * 0.013, z, 0.085, cut, 0.0055)
+    for word, z in (("HERR", 0.515), ("DEIN WILLE", 0.425), ("GESCHEHE", 0.335)):
+        parts += letters(word, 0, -0.252 - (0.62 - z) * 0.013, z, 0.062, cut, 0.0045)
     bowl = kit.stone("clay bowl", ["#9b5f3f", "#b0714e", "#7f4a30"], grain=0.001, soot=0.4)
     parts += kit.moved(D(bowl, kit.lathe("bowl", [[0.09, 0], [0.10, 0.012], [0.165, 0.10], [0.175, 0.105], [0.175, 0.125], [0.155, 0.125]], (0, 0, 0), 32)) + flowers(-0.12, 0.12, -0.12, 0.12, 0.11, 0.15, ("#c22b45", "#e9dfe2"), 46, 2), -0.34, -0.46)
     parts += D(stone, kit.block("small stone", -0.06, 0.08, -0.56, -0.42, -0.05, 0.10, 0.01)) + lantern(0.01, -0.49, 0.10, 1.0, "#d8d4c6")
@@ -97,7 +96,6 @@ def nr30():
     # The part with the small glazed niche.
     n, r = 16, 0.105
     arch = [(r * math.cos(math.pi * i / n), 1.66 + r * math.sin(math.pi * i / n)) for i in range(n + 1)]
-    front = [(-0.24, 1.38), (-0.105, 1.45)]
     shape = [(-0.24, 1.38), (0.24, 1.38), (0.22, 1.86), (-0.22, 1.86)]
     parts += D(cast, kit.board("niche back", shape, 0.26, at(0, -0.09), 0.004))
     for s in (-1, 1):
@@ -125,7 +123,6 @@ def nr74():
     parts = D(foot, kit.stack("step", [(0.86, 0.70, -0.15), (0.86, 0.70, 0.57), (0.80, 0.64, 0.66), (0.78, 0.62, 0.66), (0.78, 0.62, 0.76), (0.60, 0.46, 0.90)], 0.006))
     parts += D(pale, kit.stack("base", [(0.53, 0.40, 0.80), (0.53, 0.40, 0.97), (0.475, 0.345, 1.07), (0.465, 0.335, 1.09), (0.460, 0.330, 1.24), (0.435, 0.305, 1.30), (0.405, 0.28, 2.05), (0.42, 0.295, 2.08), (0.425, 0.30, 2.13), (0.515, 0.39, 2.15), (0.52, 0.395, 2.20), (0.24, 0.20, 2.27), (0.215, 0.175, 2.28), (0.205, 0.165, 2.39), (0.175, 0.14, 2.42), (0.165, 0.13, 2.46), (0.13, 0.11, 2.50)], 0.004))
     n, w, z0, z1 = 20, 0.27, 1.36, 1.78
-    lean = lambda x, z: (x, z)
     arch = [(w, z0), *[(w * math.cos(math.pi * i / n), z1 + 0.20 * math.sin(math.pi * i / n)) for i in range(n + 1)], (-w, z0)]
     inner = [(x * 0.87, z0 + 0.03 + (z - z0) * 0.92) for x, z in arch]
     tip = lambda dy: Matrix.Translation((0, -0.303 + dy, 1.30)) @ Matrix.Rotation(-0.0333, 4, "X") @ Matrix.Translation((0, 0, -1.30))
@@ -152,14 +149,6 @@ def nr77():
     parts += D(kit.wood("plate", "#3a3029", "#54483d"), kit.block("plate", -0.055, 0.055, -0.085, -0.073, 0.64, 0.80, 0.002)) + lines(3, 0.085, -0.0865, 0.785, 0.045, kit.plain("carved", "#a89d8b", 0.8), 0.022)
     glass = kit.plain("glass bowl", "#9dbfc4", 0.2)
     return parts + kit.moved(D(glass, kit.stack("bowl", [(0.10, 0.07, 0.0), (0.13, 0.09, 0.11)], 0.01)) + flowers(-0.12, 0.12, -0.08, 0.08, 0.10, 0.17, ("#d84f7c", "#e58aa6"), 44, 5), 0.06, -0.24, 0.10)
-
-
-def pointed(cx, z0, w, spring, rise, n=9):
-    """The outline of a pointed arch, against the clock from its lower right corner."""
-    r = (w * w + rise * rise) / (2 * w)
-    a = math.asin(min(1, rise / r))
-    right = [(cx + w - r + r * math.cos(a * i / n), spring + r * math.sin(a * i / n)) for i in range(n + 1)]
-    return [(cx + w, z0), *right, *[(2 * cx - x, z) for x, z in right[::-1][1:]], (cx - w, z0)]
 
 
 @monument("hofkreuz-zum-himmelreich", 1.9)
@@ -196,16 +185,14 @@ def nr36():
     parts += kit.moved(D(sand, kit.lathe("foot", [[0.19, 0.78], [0.19, 0.86], [0.175, 0.875], [0.175, 0.93]], (0, 0, 0), 8)), turn=22.5)
     c = kit.Clay((-0.26, -0.24, 0.90), (0.26, 0.22, 2.42), 0.0036)
     c.add(kit.egg((0, 0, 0.985), (0.165, 0.150, 0.085)))
-    c.run([(-0.215, -0.03, 1.115), (-0.185, -0.075, 1.03), (-0.08, -0.125, 0.985), (0.07, -0.13, 0.985), (0.18, -0.075, 1.02), (0.205, -0.03, 1.09)], [0.006, 0.022, 0.030, 0.030, 0.022, 0.006], 0.004)
+    c.run([(-0.225, -0.06, 1.175), (-0.215, -0.085, 1.07), (-0.11, -0.130, 0.975), (0.09, -0.135, 0.975), (0.205, -0.085, 1.06), (0.215, -0.06, 1.155)], [0.006, 0.026, 0.036, 0.036, 0.026, 0.006], 0.004)
     c.run([(-0.13, -0.10, 1.05), (-0.05, -0.155, 1.035), (0.03, -0.16, 1.00), (0.10, -0.135, 0.97), (0.14, -0.10, 0.99)], [0.013, 0.018, 0.017, 0.013, 0.007], 0.003).add(kit.egg((-0.135, -0.105, 1.055), (0.026, 0.020, 0.015)), 0.004)
-    m = Person(c, 0, 0, 1.03, 1.335, 0, sway=0.012)
-    m.robe(waist=0.62, wide=0.115, folds=11, seed=4, deep=0.011).cloak(1, low=0.08).feet(0.075)
-    for i in range(5):
-        m.run([(-0.105 + 0.012 * i, -0.060, 0.62 - 0.03 * i), (-0.02 + 0.02 * i, -0.112, 0.40 - 0.03 * i), (0.075 + 0.006 * i, -0.085, 0.10 + 0.01 * i)], [0.007, 0.012, 0.008], 0.010)
-    m.arm(-1, (0.050, -0.112, 0.735), (-0.145, -0.035, 0.665), sleeve=0.040).arm(1, (-0.035, -0.118, 0.760), (0.145, -0.030, 0.665), sleeve=0.040)
-    for i in range(4):
-        m.run([(0.045 + 0.004 * i, -0.118, 0.742 - 0.009 * i), (0.085, -0.112, 0.752 - 0.010 * i)], [0.0055, 0.0035], 0.002).run([(-0.030, -0.124, 0.765 - 0.009 * i), (-0.070, -0.114, 0.775 - 0.010 * i)], [0.0055, 0.0035], 0.002)
-    m.head(hair="long", nod=12, tilt=-4)
+    own = kit.Clay((-0.26, -0.24, 0.90), (0.26, 0.22, 2.42), 0.0036)
+    m = Figure(own, 0, 0, 1.03, 1.335, 0, sway=0.012, seed=6)
+    m.robe(wide=0.100).cloak(1, low=0.08, wide=0.085)
+    m.arm(-1, (0.045, -0.106, 0.735), (-0.135, -0.030, 0.655), wide=True, fingers=(1, 0, 0.35)).arm(1, (-0.035, -0.116, 0.755), (0.135, -0.025, 0.655), wide=True, fingers=(-1, 0, 0.35))
+    m.head(hair="long", nod=12, tilt=-6)
+    c.f = np.minimum(c.f, own.f)
     rough(c, (-0.26, -0.24, 0.90), (0.26, 0.22, 2.42), 0.0010)
     return parts + D(sand, c.mesh("Mary", 1))
 
@@ -213,7 +200,7 @@ def nr36():
 @monument("strassenpumpe-muensterstrasse", 1.15)
 def nr72():
     """After photos on Wikimedia Commons (CC0): the pump stands in the gap of a rendered wall. Heights estimated from the stones beside it."""
-    oak = kit.wood("brown oak", "#5d3f26", "#7d5836", worn="#a58a68", age=0.45, rough=0.7)
+    oak = kit.wood("brown oak", "#5f4630", "#7f6143", worn="#a8916f", age=0.5, rough=0.75)
     iron, steel = kit.metal("black iron", "#26282a", "#33363a", "#44484c", 0.45, 0.6), kit.metal("steel edge", "#8f9293", "#a3a6a7", "#b7babb", 0.35, 0.8)
     n = 18
     head = [(0.15 * math.cos(math.pi * i / n), 2.15 + 0.15 * math.sin(math.pi * i / n)) for i in range(n + 1)]
@@ -257,15 +244,14 @@ def nr72():
 @monument("hoehenmarke-kreuzkirche", 0.20)
 def nr84():
     """After a photo by Ath (CC0): 13 cm wide, says the register. The piece of wall behind it is only for the view that turns."""
-    rust = kit.metal("rusty iron", "#4a2f22", "#68412c", "#7d5238", 0.85, 0.35)
-    parts = kit.moved(D(rust, kit.lathe("disc", [[0.065, 0], [0.065, 0.008], [0.061, 0.011], [0.055, 0.011], [0.053, 0.008], [0.034, 0.008], [0.032, 0.011], [0.028, 0.012], [0.026, 0.009], [0.001, 0.009]], (0, 0, 0), 64), kit.lathe("bolt", [[0.013, 0.008], [0.013, 0.026], [0.009, 0.032], [0.001, 0.034]], (0, 0, 0), 32)))
-    words = [("KÖNIGL", 200, 110), ("PREUSS", 100, 20), ("LANDES", 345, 270), ("AUFNAHME", 262, 212)]
+    rust = kit.metal("rusty iron", "#4b3b36", "#5f4b44", "#76605a", 0.85, 0.35)
+    parts = kit.moved(D(rust, kit.lathe("disc", [[0.065, 0], [0.065, 0.008], [0.061, 0.011], [0.055, 0.011], [0.043, 0.0105], [0.040, 0.005], [0.001, 0.005]], (0, 0, 0), 64), kit.lathe("plate", [[0.0265, 0.003], [0.0265, 0.0085], [0.0255, 0.0095], [0.001, 0.0095]], (0, 0, 0), 40), *[kit.lathe("screw", [[0.0032, 0.008], [0.0032, 0.0115], [0.0015, 0.012], [0.0015, 0.0105], [0.0003, 0.0105]], (0, y, 0), 12) for y in (0.0205, -0.0205)]))
     ring = "KONIGL PREUSS LANDES AUFNAHME "
     for i, ch in enumerate(ring):
         for p in letters(ch, 0, 0, 0, 0.0105, rust, 0.0011):
             a = -2 * math.pi * i / len(ring)
             # Upright letters are laid flat on the disc and turned to their place on the ring.
-            p.matrix_world = Matrix.Rotation(a, 4, "Z") @ Matrix.Translation((0, 0.0385, 0.0086)) @ Matrix.Rotation(-math.pi / 2, 4, "X") @ p.matrix_world
+            p.matrix_world = Matrix.Rotation(a, 4, "Z") @ Matrix.Translation((0, 0.0440, 0.0106)) @ Matrix.Rotation(-math.pi / 2, 4, "X") @ p.matrix_world
             parts.append(p)
     up = Matrix.Translation((0, 0, 0.20)) @ Matrix.Rotation(math.pi / 2, 4, "X")
     for p in parts:
@@ -279,22 +265,20 @@ def nr84():
 def nr94():
     """After a photo by Ath (CC0): 3.3 m wide as measured on the map, and about 0.95 m tall."""
     gray, pale = kit.stone("gray basalt lava", ["#5b5955", "#6c6964", "#494743"], moss="#6b6b4b", grain=0.0045, soot=0.4), kit.stone("pale stone", ["#b3ab9b", "#c5beaf", "#9a9282"], moss="#7b7c5a", grain=0.004, soot=0.5, stain="#4f7d72")
-    bronze = kit.metal("green bronze", "#3f756b", "#5b978b", "#86b5a8", 0.7, 0.3)
+    bronze = kit.metal("green bronze", "#44706a", "#639389", "#93b8ad", 0.75, 0.25)
     parts = D(pale, kit.lathe("wall", [[1.60, -0.15], [1.60, 0.42], [1.30, 0.42]], (0, 0, 0), 96)) + D(gray, kit.lathe("coping", [[1.58, 0.66], [1.66, 0.67], [1.67, 0.86], [1.63, 0.92], [1.36, 0.95], [1.33, 0.92], [1.30, 0.70]], (0, 0, 0), 96))
-    # The band of cast bronze, whose ridges run into each other like waves.
-    import bmesh
-    bm, rows, nu, nz = bmesh.new(), [], 720, 26
-    a, z = np.meshgrid(np.linspace(0, 2 * np.pi, nu, endpoint=False), np.linspace(0, 1, nz), indexing="ij")
-    x, y = np.cos(a) * 1.6, np.sin(a) * 1.6
-    lumps = 1 - np.abs(kit.cloud(x + 0.12 * z, y, z * 0.26, 0.105, 2)) * 1.9
-    fine = 1 - np.abs(kit.cloud(x, y, z * 0.24, 0.055, 9)) * 1.6
-    r = 1.603 + 0.034 * np.clip(lumps, 0, 1) ** 2 + 0.012 * np.clip(fine, 0, 1)
-    for i in range(nu):
-        rows.append([bm.verts.new((math.cos(a[i, j]) * r[i, j], math.sin(a[i, j]) * r[i, j], 0.42 + 0.245 * z[i, j])) for j in range(nz)])
-    for i in range(nu):
-        for j in range(nz - 1):
-            bm.faces.new((rows[i][j], rows[(i + 1) % nu][j], rows[(i + 1) % nu][j + 1], rows[i][j + 1]))
-    parts += D(bronze, kit.link("frieze", bm, soft=True))
+    # The band of cast bronze, with ridges that bend and cross like writing.
+    lo, hi, rng = (-1.74, -1.74, 0.41), (1.74, 1.74, 0.675), np.random.default_rng(11)
+    c = kit.Clay(lo, hi, 0.008)
+    c.add((lambda x, y, z: np.maximum(np.maximum(np.hypot(x, y) - 1.605, 1.52 - np.hypot(x, y)), np.abs(z - 0.5425) - 0.122), lo, hi))
+    n = 92
+    for i in range(n):
+        a, h, bend = 2 * math.pi * (i + rng.uniform(-0.35, 0.35)) / n, rng.uniform(0.6, 1.0), rng.uniform(-0.05, 0.07)
+        q = lambda d, z, r: ((1.612 + r) * math.cos(a + d), (1.612 + r) * math.sin(a + d), 0.5425 + z)
+        c.run([q(-0.055, -0.10 * h, 0.0), q(-0.012 + bend, -0.055, 0.022), q(0.020 - bend, 0.045, 0.026), q(0.062, 0.095 * h, 0.004)], [0.007, 0.017, 0.016, 0.007], 0.014)
+        if i % 3 == 0:
+            c.run([q(0.0, 0.02, 0.01), q(0.035, -0.045, 0.024), q(0.075, -0.085, 0.004)], [0.008, 0.013, 0.006], 0.010)
+    parts += D(bronze, rough(c, lo, hi, 0.0025, 0.05).mesh("frieze", 1))
     # Three stepped blocks hold it.
     for turn in (35, 155, 275):
         block = kit.board("block", [(1.52, -0.15), (1.86, -0.15), (1.95, 0.50), (1.70, 0.97), (1.40, 0.985), (1.40, 0.90), (1.56, 0.86)], 0.46, at(0, -0.23), 0.012)
@@ -325,6 +309,8 @@ def nr31():
     c.add(kit.egg((0.0, -0.085, 0.76), (0.062, 0.030, 0.19)), 0.03).add(kit.egg((0.005, -0.090, 1.0), (0.036, 0.028, 0.045)), 0.02).add(kit.limb((-0.10, -0.085, 0.90), (0.10, -0.085, 0.91), 0.022, 0.020), 0.02)
     c.add(kit.egg((0.03, 0.085, 0.72), (0.07, 0.032, 0.13)), 0.03).add(kit.egg((-0.02, 0.092, 0.92), (0.034, 0.026, 0.042)), 0.02)
     lo, hi = (-0.42, -0.22, -0.14), (0.42, 0.22, 1.42)
-    c.press(lo, hi, lambda x, y, z: 0.012 * kit.cloud(x, y, z, 0.11, 4) + 0.007 * kit.cloud(x, y, z, 0.04, 5) + 0.004 * np.clip(kit.cloud(x, y, z, 0.018, 6), 0, 1))
-    worn = kit.stone("worn sandstone", ["#6f7059", "#83826a", "#8c6a53"], moss="#5f6d3c", lichen="#a3a288", grain=0.003, soot=0.6, stain="#3d3f30")
+    c.press(lo, hi, lambda x, y, z: 0.012 * kit.cloud(x, y, z * 0.35, 0.09, 4) + 0.009 * np.abs(kit.cloud(x, y, z * 0.22, 0.035, 5)) + 0.004 * np.clip(kit.cloud(x, y, z, 0.018, 6), 0, 1))
+    # One edge has broken away more than the other.
+    c.press(lo, hi, lambda x, y, z: 0.050 * np.clip((-x - 0.14) / 0.12, 0, 1) * np.clip(0.35 + kit.cloud(x * 0.3, y * 0.5, z, 0.10, 8), 0, 1) * np.clip((z - 0.16) / 0.1, 0, 1))
+    worn = kit.stone("worn sandstone", ["#7d8870", "#97a18a", "#85684e"], moss="#6b7d45", lichen="#b4bba6", grain=0.003, soot=0.55, stain="#46503a")
     return D(worn, c.mesh("slab", 1))

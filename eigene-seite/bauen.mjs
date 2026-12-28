@@ -20,7 +20,7 @@ import { layRoofs, plantsOn } from "./daecher.mjs";
 import { discreet, FIRM, isHome, livedHouses, livedOf, streetsOf } from "./haeuser.mjs";
 import { added, besides, correct, moved, renamed, roofless } from "./korrigieren.mjs";
 import { SOURCES } from "./live/quellen.js";
-import { madeFrom, photographersOf, REBUILT, tappable } from "./nachgebaut.mjs";
+import { madeFrom, MONUMENT_PHOTOGRAPHERS, photographersOf, REBUILT, tappable } from "./nachgebaut.mjs";
 import { inWords, monthOf, number, together } from "./seite/bau.js";
 import { EACH } from "./seite/einwohner.js";
 import { GROUND } from "./seite/klima.js";
@@ -160,7 +160,8 @@ const USED = {
   "nDOM50": ["Geobasis NRW, 3D-Messdaten und Oberflächenmodell (nDOM50)", "Standorte und Höhen der Bäume, dazu Form und Höhe der Hochspannungsmasten und der Verlauf ihrer Seile"],
   "Baumartenklassifikation": ["Landesbetrieb Wald und Holz Nordrhein-Westfalen, Baumartenklassifikation NRW", "Baumarten in Wäldern und vielen Hecken, vom Land aus Satellitenbildern von 2022 und 2023 berechnet, in neun Gruppen und Quadraten von zehn Metern. Kiefern und Fichten sind mit dem Luftbild vom März 2026 abgeglichen"],
   "3D-Mesh": ["Geobasis NRW, 3D-Mesh, Flüge im Mai und Juni 2024", "Farben der Hauswände, Boden der Innenstadt sowie Formen und Höhen der Schulen, nachbearbeitet"],
-  "Schrägluftbilder": ["Kreis Warendorf, Schrägluftbilder von 2019", "Form, Höhe und Wände von drei Gebäuden, gemessen in den Bildern und im 3D-Mesh daraus und nach dem Luftbild vom März 2026 gefärbt. Die Bilder selbst zeigt die Karte nicht"],
+  "Wikimedia Commons": ["Wikimedia Commons", "Fotos als Vorlage für die nachgebauten Denkmäler. Die Namen der Fotografen stehen weiter unten"],
+  "Schrägluftbilder": ["Kreis Warendorf, Schrägluftbilder von 2019 und das 3D-Mesh daraus", "Höhen und Dachformen von drei Kirchen, der Kapelle St. Georg, der Windmühle in Lette, der Burgmauer in Stromberg, von Haus Geist und drei weiteren Gebäuden, zusammen mit Fotos und dem Luftbild vom März 2026. Weder die Bilder noch das Mesh zeigt die Karte selbst"],
   "bDOM50": ["Geobasis NRW, bildbasiertes Oberflächenmodell (bDOM50), Flug im März 2026", "Formen und Höhen im Bewegungspark, ergänzt nach dem Luftbild und eigenen Fotos"],
   "Historische Karten": ["Geobasis NRW, Preußische Uraufnahme und Neuaufnahme", "Karten um 1840 und um 1900 in der Zeitreise, zugeschnitten und verkleinert"],
   "Historische Luftbilder 1962": ["Geobasis NRW, Hansa Luftbild AG (Urheber), Landesarchiv NRW (Eigentümer), Bestand RW 0230", "Luftbild von 1962 in der Zeitreise, zugeschnitten, verkleinert und an den Lücken eingefärbt"],
@@ -184,7 +185,7 @@ const USED = {
   "MobiData BW": ["MobiData BW, OCPDB, mit Daten von Eco-Movement und EnBW", "Live-Status der Ladesäulen, auf Oelde zugeschnitten"],
   "DELFI": ["DELFI e. V., Fahrpläne über gtfs.de", "Buslinien, Haltestellen und Zeiten sowie die Zeiten der Züge, auf Oelde zugeschnitten"],
 };
-const LICENSES = { "Copernicus Sentinel data terms (free, full and open)": link("https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice", "Nutzungsbedingungen für Copernicus-Sentinel-Daten"), "ODbL-1.0": link("https://opendatacommons.org/licenses/odbl/1-0/", "ODbL 1.0"), "Datenlizenz Deutschland Namensnennung 2.0": link("https://www.govdata.de/dl-de/by-2-0", "Datenlizenz Deutschland Namensnennung 2.0"), "Datenlizenz Deutschland Zero 2.0": link("https://www.govdata.de/dl-de/zero-2-0", "Datenlizenz Deutschland Zero 2.0"), "CC-BY-4.0": link("https://creativecommons.org/licenses/by/4.0/deed.de", "CC BY 4.0"), "CC-BY-SA-4.0": link("https://creativecommons.org/licenses/by-sa/4.0/deed.de", "CC BY-SA 4.0"), "CC-BY-SA-3.0": link("https://creativecommons.org/licenses/by-sa/3.0/deed.de", "CC BY-SA 3.0"), "CC-BY-3.0": link("https://creativecommons.org/licenses/by/3.0/deed.de", "CC BY 3.0"), "CC0-1.0": link("https://creativecommons.org/publicdomain/zero/1.0/deed.de", "CC0 1.0"), "LAL-1.3": link("https://artlibre.org/licence/lal/de/", "Lizenz Freie Kunst"), "GeoNutzV": link("https://www.gesetze-im-internet.de/geonutzv/", "GeoNutzV, laut Eintrag in der Mobilithek"), "Various open licenses": "verschiedene offene Lizenzen" };
+const LICENSES = { "Copernicus Sentinel data terms (free, full and open)": link("https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice", "Nutzungsbedingungen für Copernicus-Sentinel-Daten"), "ODbL-1.0": link("https://opendatacommons.org/licenses/odbl/1-0/", "ODbL 1.0"), "Datenlizenz Deutschland Namensnennung 2.0": link("https://www.govdata.de/dl-de/by-2-0", "Datenlizenz Deutschland Namensnennung 2.0"), "Datenlizenz Deutschland Zero 2.0": link("https://www.govdata.de/dl-de/zero-2-0", "Datenlizenz Deutschland Zero 2.0"), "CC-BY-4.0": link("https://creativecommons.org/licenses/by/4.0/deed.de", "CC BY 4.0"), "CC-BY-SA-4.0": link("https://creativecommons.org/licenses/by-sa/4.0/deed.de", "CC BY-SA 4.0"), "CC-BY-SA-3.0": link("https://creativecommons.org/licenses/by-sa/3.0/deed.de", "CC BY-SA 3.0"), "CC-BY-3.0": link("https://creativecommons.org/licenses/by/3.0/deed.de", "CC BY 3.0"), "CC0-1.0": link("https://creativecommons.org/publicdomain/zero/1.0/deed.de", "CC0 1.0"), "LAL-1.3": link("https://artlibre.org/licence/lal/de/", "Lizenz Freie Kunst"), "GeoNutzV": link("https://www.gesetze-im-internet.de/geonutzv/", "GeoNutzV, laut Eintrag in der Mobilithek"), "Public domain": "gemeinfrei", "Various open licenses": "verschiedene offene Lizenzen" };
 const licensed = (license) => `Lizenz: ${LICENSES[license] ?? fail(`Describe this license in LICENSES: ${license}`)}`;
 const credit = ({ name, url, used, license }) => `<li>${link(url, name)}: ${used}. ${licensed(license)}</li>`;
 // Who made the scans of the finds in the shaft. The page writes their licenses in words that everybody understands.
@@ -218,7 +219,7 @@ sources.push(`<li>${link(zoning.url, zoning.source)}: Umrisse, Namen, Stand und 
 const monuments = json(join(here, "denkmale.json"));
 sources.push(`<li>${link("https://www.geoportal.nrw/", monuments.source)}: Umrisse, Beschreibungen und Daten der Denkmäler, abgerufen am ${inWords(monuments.read)}. Daten verändert: Texte kurz und neu geschrieben, Bodendenkmäler vergröbert, Anschriften von Wohnhäusern weggelassen. Lizenz: ${LICENSES["Datenlizenz Deutschland Zero 2.0"]}</li>`);
 // The photos' licenses ask for the names of those who took them. They stand here once, and not at each building.
-const { credits, unknown } = photographersOf([...Object.values(edits.buildings), ...added].flatMap((b) => b.shapeSources ?? []));
+const { credits, unknown } = photographersOf([...Object.values(edits.buildings), ...added].flatMap((b) => b.shapeSources ?? []), MONUMENT_PHOTOGRAPHERS);
 if (unknown.length) fail(`Look up at Wikimedia Commons who took these photos, and add them to PHOTOGRAPHERS in nachgebaut.mjs: ${unknown.join("; ")}`);
 const photographers = Object.entries(credits).map(([license, people]) => `<li>${[...people].map(safe).join(", ")}. ${licensed(license)}</li>`);
 

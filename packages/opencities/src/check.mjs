@@ -4,7 +4,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { extrasIn, sceneIn } from "./builder/apart.mjs";
-import { HEADS, LINES, THINGS, thingsWith, waterWith } from "./builder/extras.mjs";
+import { fieldsWith, HEADS, LINES, THINGS, thingsWith, waterWith } from "./builder/extras.mjs";
 import { area, away, inside, metersFrom, project } from "./builder/geo.mjs";
 import { KINDS as CROP_KINDS } from "./builder/fields.mjs";
 import { stampFor } from "./builder/flood.mjs";
@@ -173,7 +173,7 @@ export function checkExtras(x, file, { center, reach }) {
   each("ground", x.ground, (t) => (!ring(t.outline) ? 'needs an "outline" of three or more spots on the map' : !t.level && !t.by ? 'needs "by", how many meters it goes up, or "level" to make it flat' : (t.by !== undefined && !between(t.by, -10, 10)) || (t.over !== undefined && !between(t.over, 0.5, 30)) ? 'can go up or down 10 meters "by", "over" 0.5 to 30 meters' : ""));
   const pair = (v, a, b) => Array.isArray(v) && v.length === 2 && v.every((n) => between(n, a, b));
   each("mouths", x.mouths, (t) => (!Array.isArray(t.cuts) || t.cuts.length < 2 || !t.cuts.every((c) => on(c?.at)) ? 'needs two or more "cuts" down to the pipe, each "at" a latitude and longitude on the map' : !t.cuts.every((c) => between(c.level, -500, 9000) && pair(c.feet, -500, 9000)) ? 'needs the "level" of the water in each cut, and its "feet", how high the ground at the foot of the left and the right wall is, in meters above the map\'s zero' : !t.cuts.every((c) => pair(c.water, 0.1, 100) && pair(c.banks, 0.1, 100) && c.banks.every((b, i) => b >= c.water[i])) ? 'needs in each cut how far the "water" and the "banks" reach to the left and right, and the banks can\'t be narrower than the water' : ""));
-  for (const [k, list] of Object.entries(x.clear ?? {})) if (["trees", "things"].includes(k)) each(`clear.${k}`, list, (r) => (ring(r) ? "" : "needs an outline of three or more spots on the map")); else bad.push(`"clear" can only hold "trees" and "things"`);
+  for (const [k, list] of Object.entries(x.clear ?? {})) if (["trees", "things", "crops"].includes(k)) each(`clear.${k}`, list, (r) => (ring(r) ? "" : "needs an outline of three or more spots on the map")); else bad.push(`"clear" can only hold "trees", "things" and "crops"`);
   each("credit", x.credit, (s) => (text(s.name, 200) && !link(s.url, "its url") && text(s.license, 100) && text(s.used, 400) && (s.german === undefined || (Array.isArray(s.german) && s.german.length === 2 && s.german.every((v) => text(v, 400)))) ? "" : 'needs "name", "url", "license" and "used", as in "sources" of place.json. "german" can add the name and the use in German'));
   if (x.find && !(text(x.find.kind, 40) && on(x.find.at) && (x.find.far === undefined || between(x.find.far, 50, 2000)))) bad.push('"find" needs the "kind" of place, such as "Spielplatz", and "at". "far" can say from how many meters people look at it, 50 to 2000');
   return bad;
@@ -845,7 +845,7 @@ export function checkPlace(folder) {
   try { place = read("place.json"); scene = sceneIn(folder); if (existsSync(join(folder, "facts.json"))) read("facts.json"); } catch (e) { return { bad: [`${folder}: ${e.message}`], look, edits: 0 }; }
   size += downloadOf("scene.json", place.apart ? JSON.stringify(scene) : readFileSync(join(folder, "scene.json")));
   if (size > DOWNLOAD) say("size", `opening this place downloads ${(size / MB).toFixed(1)} MB, over the ${DOWNLOAD / MB} MB limit`);
-  const detailed = existsSync(join(folder, "models")) ? readdirSync(join(folder, "models")).filter((f) => f.endsWith(".json")).map((f) => read(`models/${f}`)).filter((m) => m.near).map((m) => m.id) : [], files = existsSync(join(folder, "near")) ? readdirSync(join(folder, "near")).filter((f) => f !== ".DS_Store") : [];
+  const models = existsSync(join(folder, "models")) ? readdirSync(join(folder, "models")).filter((f) => f.endsWith(".json")).map((f) => read(`models/${f}`)) : [], detailed = models.filter((m) => m.near).map((m) => m.id), files = existsSync(join(folder, "near")) ? readdirSync(join(folder, "near")).filter((f) => f !== ".DS_Store") : [];
   for (const m of checkNear(detailed, files, (f) => readFileSync(join(folder, "near", f)))) say("near", m);
   try {
     const { files: packed, old } = packedLandmarks(folder);
@@ -916,8 +916,10 @@ export function checkPlace(folder) {
       if (!f.endsWith(".json")) { say(`extras/${f}`, "must be a .json file"); continue; }
       try { for (const m of checkExtras(read(`extras/${f}`), f, about)) say(`extras/${f}`, m); } catch (e) { say(`extras/${f}`, `can't be read: ${e.message}`); }
     }
-    if (extras.some((x) => x.mouths)) try { waterWith(read("water.json"), extras, place.center); } catch (e) { say("extras", e.message); }
   }
+  const bridges = models.filter((m) => m.deck);
+  if (place.apart && (bridges.length || extras.some((x) => x.mouths))) try { waterWith(read("water.json"), extras, place.center, bridges); } catch (e) { say("water.json", e.message); }
+  if (extras.some((x) => x.clear?.crops)) try { fieldsWith(read("fields.json"), extras, place.center); } catch (e) { say("fields.json", e.message); }
   return { bad, look, edits };
 }
 

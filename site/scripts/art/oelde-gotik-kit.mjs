@@ -68,12 +68,12 @@ export function mold(P, f, look, arch, profile, { n = P.phone ? 4 : 9, every = P
     far += long;
   }
 }
-/** A wall with pointed openings. It is cut into pieces around them, because soft shade is kept only at corners. */
-export function pierced(P, f, look, u0, u1, z0, z1, arches, { step = 1.5, n = P.plain ? 4 : 8 } = {}) {
+/** A wall with pointed openings. It is cut into pieces around them, because soft shade is kept only at corners. `square` are more openings, as [u0, u1, z0, z1], and `d` is how far the wall stands out. */
+export function pierced(P, f, look, u0, u1, z0, z1, arches, { step = 1.5, n = P.plain ? 4 : 8, square = [], d = 0 } = {}) {
   const holes = arches.map((a) => [a.c - a.w, a.c + a.w, a.z0, a.zt]), cuts = [u0, ...(P.phone ? holes.flatMap((h) => h.slice(0, 2)).sort((a, b) => a - b) : []), u1];
   // A phone gets one piece between two openings. It must end at them, where light falls on it: a corner behind a buttress would make all of it dark.
-  for (let i = 0; i + 1 < cuts.length; i++) f.field(look, cuts[i], cuts[i + 1], z0, z1, { step, holes });
-  for (const a of arches) { const e = a.edge(0, n, { low: a.zs }).map((q) => q.p); for (const [half, corner] of [[e.slice(0, n + 1), [a.c - a.w, a.zt]], [e.slice(n + 1), [a.c + a.w, a.zt]]]) f.sheet(look, [...half, corner]); }
+  for (let i = 0; i + 1 < cuts.length; i++) f.field(look, cuts[i], cuts[i + 1], z0, z1, { step, d, holes: [...holes, ...square] });
+  for (const a of arches) { const e = a.edge(0, n, { low: a.zs }).map((q) => q.p); for (const [half, corner] of [[e.slice(0, n + 1), [a.c - a.w, a.zt]], [e.slice(n + 1), [a.c + a.w, a.zt]]]) f.sheet(look, [...half, corner], d); }
 }
 /** A hollow in a wall, `deep` meters into it from the depth `d`. `back` is the tint of its back. */
 export function recess(P, f, look, ring, deep, { d = 0, tint, back = tint } = {}) { f.sheet(look, ring, d - deep, { tint: back }); f.solid(look, ring, d, d - deep, { front: false, tint }); }

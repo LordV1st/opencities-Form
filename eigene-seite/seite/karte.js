@@ -181,6 +181,9 @@ const lookAround = (what) => view3d(async () => (await import("./rundum.js")).lo
 /** The globe, with Oelde where it was that many million years ago. */
 const openGlobe = (ago) => view3d(async () => (await import("./globus.js")).openGlobe, { ago });
 /** What a theme finds out about the last tap, or null where it knows right away. */
+}
+};
+/** What a theme finds out about the last tap, or null where it knows right away. */
 let answer = null;
 /** Someone tapped something of a theme on the map, or let go of it. */
 const tapped = async (theme, found, ...more) => {

@@ -1,12 +1,12 @@
 """Turns the pieces of a monument into light files: few triangles, and pictures that keep the color, the shade and the fine shapes of the full model.
 
 `pack` writes two files for each monument: <name>-rundum.glb for the view that people turn around, and <name>-karte.glb for the map.
-Afterwards `node eigene-seite/rundum.mjs` makes the first one small, and `npm run landmark` puts the second one on the map.
+Afterwards `node eigene-seite/rundum.mjs` makes the first one small, and `node site/scripts/art/oelde-denkmaeler.mjs` puts the second one on the map.
 """
 import bpy
 import numpy as np
 
-from denkmal_kit import joined
+from denkmal_kit import dress, joined, linear
 
 
 def triangles(ob):
@@ -45,15 +45,20 @@ def unwrap(ob, margin):
     bpy.ops.mesh.select_all(action="SELECT")
     bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=margin, area_weight=0.0, correct_aspect=True, scale_to_bounds=False)
     bpy.ops.uv.select_all(action="SELECT")
-    bpy.ops.uv.pack_islands(margin=margin, rotate=True)
+    bpy.ops.uv.pack_islands(margin=margin, rotate=True, shape_method="AABB" if len(ob.data.polygons) > 3000 else "CONCAVE")
     bpy.ops.object.mode_set(mode="OBJECT")
+
+
+def looks(mat):
+    """The part of a material that says how its surface looks."""
+    return next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
 
 
 def glow(mats, on):
     """Shows only the plain color of the materials, or their real look again."""
     for m in mats:
         t = m.node_tree
-        out, body = (next(n for n in t.nodes if n.type == k) for k in ("OUTPUT_MATERIAL", "BSDF_PRINCIPLED"))
+        out, body = next(n for n in t.nodes if n.type == "OUTPUT_MATERIAL"), looks(m)
         lamp = next((n for n in t.nodes if n.type == "EMISSION"), None) or t.nodes.new("ShaderNodeEmission")
         src = body.inputs["Base Color"]
         if src.is_linked:
@@ -73,9 +78,8 @@ def baked(low, high, size, name, reach, normals=True, shade=0.6):
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
     t = mat.node_tree
-    body = next(n for n in t.nodes if n.type == "BSDF_PRINCIPLED")
-    low.data.materials.clear()
-    low.data.materials.append(mat)
+    body = looks(mat)
+    dress(low, mat)
     only([*high, low], low)
     images = {}
     mats = {m for o in high for m in o.data.materials}
@@ -90,7 +94,6 @@ def baked(low, high, size, name, reach, normals=True, shade=0.6):
         glow(mats, kind == "EMIT")
         bpy.ops.object.bake(type=kind)
         images[kind] = (im, node)
-    glow(mats, False)
     # The shade of roofs and folds goes into the color, so that a phone needs no light for it.
     color, ao = (np.empty(size * size * 4, np.float32) for _ in range(2))
     images["EMIT"][0].pixels.foreach_get(color)
@@ -127,24 +130,41 @@ def write(file, obs):
     bpy.ops.export_scene.gltf(filepath=file, export_format="GLB", use_selection=True, export_image_format="AUTO", export_yup=True, export_apply=True, export_animations=False, export_skins=False, export_morph=False, export_extras=False)
 
 
-def pack(folder, name, groups, rough, sizes=(1536, 1024), budgets=(34000, 22000), map_budget=9000, map_size=1024):
-    """`groups` are lists of pieces that share a picture: first the figure, then the rest. `rough` is how rough each group looks."""
+def pack(folder, name, groups, rough, sizes=(1536, 1024), budgets=(34000, 22000), map_budget=9000, map_size=1024, turning=True):
+    """`groups` are lists of pieces that share a picture: first the figure, then the rest. `rough` is how rough each group looks. Without `turning` it makes only the file for the map."""
     said, lows = {}, []
-    for i, parts in enumerate(groups):
+    for i, parts in enumerate(groups if turning else []):
         low = joined(f"{name}-{i}", fewer(parts, budgets[i]))
         unwrap(low, 0.003)
         mat = baked(low, parts, sizes[i], f"{name}-{i}", 0.004)
-        next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Roughness"].default_value = rough[i]
+        looks(mat).inputs["Roughness"].default_value = rough[i]
+        # A finished copy lies exactly on its original, and would shade it black in the next picture.
+        low.hide_render = True
         lows.append(low)
         said[low.name] = triangles(low)
-    write(f"{folder}/{name}-rundum.glb", lows)
-    every = [p for g in groups for p in g]
-    one = joined(f"{name}-karte", fewer(every, map_budget))
+    if lows:
+        write(f"{folder}/{name}-rundum.glb", lows)
+    # What only the turning view needs, such as a piece of the wall behind, stays off the map.
+    every = [p for g in groups for p in g if not p.name.startswith("rundum")]
+    # Walls and roofs that the map's own shader draws keep one plain color, and stay sharp from any distance.
+    drawn = [p for p in every if p.data.materials[0].get("map")]
+    seen = [p for p in every if p not in drawn]
+    flat = []
+    for kind in sorted({p.data.materials[0].name for p in drawn}):
+        own = [p for p in drawn if p.data.materials[0].name == kind]
+        ob, (look, color) = joined(f"{name}-{kind}", fewer(own, map_budget)), own[0].data.materials[0]["map"].split()
+        mat = bpy.data.materials.new(look)
+        mat.use_nodes = True
+        looks(mat).inputs["Base Color"].default_value = linear(color)
+        dress(ob, mat)
+        ob.hide_render = True
+        flat.append(ob)
+    one = joined(f"{name}-karte", fewer(seen, map_budget))
     unwrap(one, 0.004)
-    baked(one, every, map_size, "picture", 0.016, normals=False, shade=0.7)
-    said[one.name] = triangles(one)
-    write(f"{folder}/{name}-karte.glb", [one])
-    for o in (*lows, one):
+    baked(one, seen, map_size, "picture", 0.008, normals=False, shade=0.55)
+    said[one.name] = triangles(one) + sum(triangles(o) for o in flat)
+    write(f"{folder}/{name}-karte.glb", [one, *flat])
+    for o in (*lows, *flat, one):
         o.hide_render = True
         o.hide_set(True)
     return said

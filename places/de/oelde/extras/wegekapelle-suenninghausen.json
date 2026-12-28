@@ -1,0 +1,12 @@
+{
+  "id": "wegekapelle-suenninghausen",
+  "name": "Bäume an der Wegekapelle in Sünninghausen",
+  "by": "LordV1st",
+  "checked": "2026-12-28",
+  "notes": "Seen in photos by Ath (CC0) on Wikimedia Commons: two old trees with thick trunks stand beside the chapel. How tall they are and their exact spots are estimated.",
+  "trees": [
+    {"at": [51.7684237, 8.1546646], "tall": 20, "shape": "hardwood"},
+    {"at": [51.7684479, 8.1545978], "tall": 20, "shape": "hardwood"}
+  ],
+  "clear": {"trees": [ [ [51.7684507, 8.1546224], [51.76848, 8.1546445], [51.7684573, 8.1547236], [51.768428, 8.1547015] ] ]}
+}
