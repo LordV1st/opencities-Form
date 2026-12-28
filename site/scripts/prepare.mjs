@@ -10,6 +10,7 @@ import { area, project } from "../../packages/opencities/src/builder/geo.mjs";
 import { placeLandmarks } from "../../packages/opencities/src/builder/tour.mjs";
 import { piecesOf } from "../../packages/opencities/src/builder/about.mjs";
 import { wholeOf } from "../../packages/opencities/src/builder/apart.mjs";
+import { helperBundle } from "../../packages/opencities/src/helper-bundle.mjs";
 import { keep } from "../../packages/opencities/src/kept.mjs";
 import { zeroOf } from "../../packages/opencities/src/engine/sea.mjs";
 import { STREAMED } from "../../packages/opencities/src/streamed.mjs";
@@ -202,7 +203,7 @@ if (!preview) rmSync(join(output, "viewer"), { recursive: true, force: true });
 // Every built file carries the license notice, so it stays with copies.
 const banner = { js: `/*! OpenCities, https://opencities.dev | MIT License, (c) 2026 William Zhu and OpenCities contributors: https://github.com/william-wei-zhu/opencities/blob/main/LICENSE | City data: ODbL, visible credit required: https://github.com/william-wei-zhu/opencities/blob/main/ATTRIBUTION.md */` };
 const entryPoints = { opencities: join(root, "packages/opencities/src/engine/index.ts"), ...(preview && { trip: join(example, "trip.mjs") }) };
-await build({ entryPoints, bundle: true, splitting: true, minify: true, format: "esm", target: "es2022", outdir: output, chunkNames: "viewer/[name]-[hash]", banner, logLevel: "warning" });
+await build({ entryPoints, bundle: true, splitting: true, minify: true, format: "esm", target: "es2022", outdir: output, chunkNames: "viewer/[name]-[hash]", assetNames: "viewer/[name]-[hash]", plugins: [helperBundle], banner, logLevel: "warning" });
 if (preview) {
   // A 502 on a static dependency otherwise strands the car before Retry exists.
   // Bundle the driving example independently. Its map squares still stream.

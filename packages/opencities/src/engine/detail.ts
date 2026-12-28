@@ -10,6 +10,8 @@ import { treeFragment, treeShadowVertex, treeVertex } from "./shaders.ts";
 import type { treeKit } from "./trees.ts";
 export type { Scenery } from "./scenery.ts";
 
+/** Whether to draw less, as on a phone. */
+export const onPhone = () => matchMedia("(pointer: coarse)").matches || innerWidth < 700;
 /** Where a place's photos and trees are, and half the width of each photo in meters. Null means the place has no photos. */
 export type Extras = { /** The map draws only a part of its square, such as up to a border, and beyond that only the ground. */ wide?: boolean; /** Pines and firs instead of trees with round crowns. */ conifers?: boolean; /** The place's center, when it has a `christmas.json`. */ christmas?: [lat: number, lon: number]; /** Traffic drives on the left. */ left?: boolean; /** Tiny photos to show first, which opencities.dev makes for each place. */ first?: boolean; base: string; photos: [near: number, mid: number, far: number] | null; /** The middle of the near and the mid photo, in meters east and north of the center. */ spots?: { near?: [east: number, north: number]; mid?: [east: number, north: number] }; /** Where people look from on a map too wide for a phone to plant all of, as east and south. Without any, that is the center. */ focus?: [east: number, south: number][]; scenery?: Scenery; /** Much sharper photos of the ground, which load around the spot people look at. */ sharp?: SharpGround; /** Streets are painted over the sharp photos, from paving.json. */ paved?: boolean; /** Lays public traffic counts on the routes that cars follow. */ flows?: (routes: import("./routes.ts").Route[]) => import("./flows.ts").Flows; /** So are the lines between parked cars, from parking.json. */ parked?: boolean; /** The cars of the photo are taken off the lots, because parked-cars.json has shapes for them. */ cleared?: boolean };
 /** How far around the center shadows also fall on other buildings, in meters. */
@@ -159,7 +161,7 @@ export function treeShapes(conifers = false) {
 export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, christmas, first, scenery, sharp: finer, paved, parked, cleared, town = 1, open = 1e5 }: Extras & { town?: number; open?: number }, scene: THREE.Scene, blocks: () => THREE.BufferGeometry[], light: Uniforms, ground: Ground, hilly: boolean, shadowOf: Parameters<typeof treeKit>[0]["shadowOf"], scale: THREE.IUniform<number>, /** The ground with its finest heights and closed over streams, where a place has those. */ fine?: Ground) {
   const blank = new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1);
   blank.needsUpdate = true;
-  const small = matchMedia("(pointer: coarse)").matches || innerWidth < 700;
+  const small = onPhone();
   const ready = { value: 0 }, shaded = { value: 0 }, trees = { value: 0 }, woods = { value: 0 };
   const uniforms: Uniforms = { uPhotoNear: { value: blank }, uPhotoMid: { value: blank }, uPhotoFar: { value: blank }, uPhoto: ready, uTown: { value: town }, uOpen: { value: open }, uWidth: { value: new THREE.Vector3(...(photos ?? [1, 2, 3])) }, uNearAt: { value: new THREE.Vector2(...(spots?.near ?? [0, 0])) }, uMidAt: { value: new THREE.Vector2(...(spots?.mid ?? [0, 0])) }, uSunMap: { value: blank }, uSunView: { value: new THREE.Matrix4() }, uShaded: shaded, ...(hilly && { uWideMap: { value: blank }, uWideView: { value: new THREE.Matrix4() } }) };
   const defines: Record<string, number> = { PHOTO: 1, ...(hilly && { HILLS: 1 }), ...(christmas && { FESTIVE: 1 }) };
@@ -168,6 +170,9 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
 
   const maps = new Map<string, THREE.WebGLRenderTarget>();
   let drawer: THREE.WebGLRenderer | null = null;
+  /** Kept for the next time, because the sun moves on several times a second while someone pulls it. */
+  const dark = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+  owned.push(dark);
   /** Draws every building from the sun's side. Nothing else moves, so this runs again only when the time of day changes. */
   const castShadows = (renderer: THREE.WebGLRenderer, reach: number, mapName: string, viewName: string) => {
     const size = Math.min(small ? 2048 : 4096, renderer.capabilities.maxTextureSize), back = reach * 2;
@@ -176,14 +181,12 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
     camera.position.copy(light.uSun.value).multiplyScalar(back);
     camera.lookAt(0, 0, 0);
     camera.updateMatrixWorld();
-    const plain = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
-    for (const g of [...blocks(), ...besides]) { const m = new THREE.Mesh(g, plain); m.frustumCulled = false; only.add(m); }
+    for (const g of [...blocks(), ...besides]) { const m = new THREE.Mesh(g, dark); m.frustumCulled = false; only.add(m); }
     const before = renderer.getRenderTarget();
     renderer.setRenderTarget(target);
     renderer.clear();
     aside(renderer, () => renderer.render(only, camera));
     renderer.setRenderTarget(before);
-    plain.dispose();
     uniforms[mapName].value = target.depthTexture;
     uniforms[viewName].value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     shaded.value = 1;

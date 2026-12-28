@@ -7,11 +7,13 @@ import { sceneryPlan } from "./scenery-plan.ts";
 import { demandFor, prepareDemand } from "./demand.ts";
 import { stream, type Mounted } from "./tiles.ts";
 import { zeroOf } from "./sea.mjs";
-import { squaresFrom, unpack } from "./pack.ts";
+import { onPhone } from "./detail.ts";
+import { type Packed, squaresFrom, unpack, withHeights } from "./pack.ts";
 import { bringIn, cut, listed, turnOf, type Rows, type Spot, type Squares } from "./squares.ts";
+import type { Ask } from "./helper.ts";
 import type { Part } from "./parts.ts";
 import { applyEdits, type Business, type Edits, type Facts, flatten, howKnown, type Landmark, type Place, type Sight } from "./data.ts";
-import type { Time } from "./light.ts";
+import type { Daylight } from "./light.ts";
 import { apart, blocksOf, clearFor, holds, pick, seenOf, shell, type Solid, solidsOf } from "./pick.ts";
 import { type Car, drivesLeft } from "./traffic.ts";
 import { STYLES } from "./styles.ts";
@@ -64,7 +66,7 @@ export type Options = {
   /** Marks the bus stops only while `busLines` shows the ways of lines, instead of always. */
   stopsWithLines?: boolean;
   /** The light it opens in, instead of the afternoon. */
-  time?: Time;
+  time?: Daylight;
   /** What screen readers call the × of that card. */
   busClose?: string;
   /** The page names the sources of the map itself, where people see them, so the map leaves out its own line. The licenses require one of the two. */
@@ -130,7 +132,8 @@ export function mountCity(target: string | HTMLElement, options: Options) {
     if (life.signal.aborted) return view.remove();
     stop = view.remove;
     options.onReady?.(view);
-  }, (e: Error) => { if (!life.signal.aborted) options.onError?.(e); });
+    // Whatever still loads or works for this map stops, such as its helper.
+  }, (e: Error) => { if (life.signal.aborted) return; life.abort(); options.onError?.(e); });
   return () => { life.abort(); stop(); };
 }
 
@@ -200,10 +203,10 @@ export function landingChecks(resolve: () => void) {
 async function start(el: HTMLElement, { place: id, base = "https://opencities.dev/places", label, onPick, onStop, onTileError, streamBuildings, requireSquares, camera: initialPose, closest, onEdge, onBuses, onLayer, onField, onTurbine, onPylon, onSolar, onStreet, onArea, onRoof, onTrail, onCharging, onRoad, season, stopsWithLines, time, busNote, busClose, ownCredit }: Options, life: AbortController) {
   const gone = () => life.signal.aborted;
   const folder = `${base}/${id}`;
-  const get = async <T>(name: string, fallback?: T, request?: RequestInit, at = folder): Promise<T> => {
+  const get = async <T>(name: string, fallback?: T, request?: RequestInit, at = folder, read = (r: Response): Promise<T> => r.json()): Promise<T> => {
     const r = await fetch(`${at}/${name}`, { signal: life.signal, ...request });
     if (!r.ok) { if (fallback !== undefined) return fallback; throw new Error(`${id} could not be loaded (${r.status}).`); }
-    return r.json() as Promise<T>;
+    return read(r);
   };
   let borderOn = false, borderLoading: Promise<void> | null = null;
   /** The areas that the page wants over the city, also while their code still loads. */
@@ -250,8 +253,19 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   let streetsAsked: Promise<ReturnType<typeof import("./road-facts.ts").roadFactsOf>> | null = null;
   // Only a missing file means that there is nothing to know. Anything else may work next time.
   const readStreets = async () => { const [{ roadFactsOf }, r] = await Promise.all([import("./road-facts.ts"), fetch(`${files}/road-facts.json`, { signal: life.signal })]); if (!r.ok && r.status !== 404) throw new Error(`road-facts.json could not be loaded (${r.status}).`); return roadFactsOf(r.ok ? await r.json() : null, data); };
+  // Finer ground and its houses take a phone seconds to work out. A helper does that beside the page, so the page keeps answering. Without one, the page does it.
+  const helperHere = place.finer && plan && !plan.stream ? import("./helper.ts").then(({ helperOf }) => helperOf(life.signal)).catch(() => null) : null;
+  let grounded = (_: Ask | null) => {};
+  /** How to ask the helper for houses, or null when the page has to make them. They stand on the ground, so they wait for it. */
+  const asking = new Promise<Ask | null>((r) => { grounded = r; });
+  /** Reads a square, and has the helper make its houses from the same text. */
+  const readBoth = async (file: string, key: string) => {
+    const text = await get(`${within}/${file}.json`, undefined, undefined, files, (r) => r.text()), rows = JSON.parse(text) as Rows, [spot, small] = key.split("-");
+    rows.made = asking.then((ask) => ask && ask(small ? "small" : "square", spot, text));
+    return rows;
+  };
   // The files of the first view are asked for along with the streets and the ground, not after them.
-  const early = new Map<string, Promise<Rows>>(), square = squaresFrom(plan?.spots ?? [], (name) => large<Rows>(`${within}/${name}.json`));
+  const early = new Map<string, Promise<Rows>>(), square = squaresFrom(plan?.spots ?? [], helperHere ? readBoth : (name) => large<Rows>(`${within}/${name}.json`));
   if (plan && !plan.stream) for (const { key } of plan.spots.filter((s) => turnOf(s, eyeOf(initialPose ? viewOf(place, initialPose) : homeOf(place), Math.max(1, el.clientWidth), Math.max(1, el.clientHeight))) < 0)) { const file = square(key); file.catch(() => {}); early.set(key, file); }
   let local: Promise<ReturnType<typeof cut>> | null = null;
   /** The whole map in one file, cut here when squares are unavailable. */
@@ -273,7 +287,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     early.clear();
     return all.base;
   };
-  const data = plan ? await large<SceneData>(`${within}/${plan.packed ? "base-packed" : "base"}.json`, undefined, plan.stream ? { integrity: plan.baseIntegrity } : undefined).then(unpack).then((data) => {
+  const data: Packed<SceneData> = plan ? await large<Packed<SceneData>>(`${within}/${plan.packed ? "base-packed" : "base"}.json`, undefined, plan.stream ? { integrity: plan.baseIntegrity } : undefined).then((packed) => unpack(packed, Boolean(helperHere))).then((data) => {
     if (plan.stream && (!data || data.reach !== place.reach || !["buildings", "stadiums", "roads", "green", "water", "land", "piers", "islands"].every((k) => Array.isArray(data[k as keyof SceneData])))) throw new Error("This map's base is invalid.");
     return data;
   }).catch((error) => {
@@ -281,6 +295,14 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     return useLocal();
   }) : await useLocal(), edits = await editsHere;
   life.signal.throwIfAborted();
+  const style = STYLES[place.style] ?? STYLES.city;
+  /** The ground from the helper, or null when the page has to make it. Then the page needs the heights, which are still packed. */
+  const beside = Promise.all([helperHere, waterHere, reliefHere]).then(([helper, water, relief]) => {
+    const { hills, heights, decks = [], joinedFrom } = data;
+    if (helper && hills && relief) return helper.start({ hills, heights, relief, water: water && water.file, decks, small: onPhone(), glass: style.glass, joinedFrom });
+    helper?.end();
+    return null;
+  }).catch(() => null).then((b) => { if (!b && data.hills) data.hills = withHeights(data.hills, data.heights); data.heights = undefined; grounded(b && b.ask); return b; });
   const parkSights: Record<string, Sight> = (await sightsHere).sights;
   /** Lets the page answer before the next piece of work. */
   const breath = () => new Promise<void>((r) => setTimeout(r, 0));
@@ -341,10 +363,11 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   const from = (a: [number, number]): [number, number] => { const [x, y] = flatten(place.center)(a); return [x / 2, y / 2]; }, { near, mid } = place.photoSpots ?? {};
   const taken = { ...(near && { near: from(near) }), ...(mid && { mid: from(mid) }) }, looked = [near, mid, place.view?.at, place.walk?.at].flatMap((a) => (a ? [from(a)] : [])).map(([x, y]): [number, number] => [x, -y]);
   const counts = await countsHere;
-  const extras = { wide: Boolean(place.bounds), base: files, photos: place.photos, spots: taken, ...(place.photoSpots && looked.length && { focus: looked }), left: drivesLeft(place.id), ...(place.merry && { christmas: place.center }), first: Boolean(plan), stream: streaming, scenery: streaming ? sceneryPlan(plan?.scenery, Boolean(place.photos)) : undefined, sharp: place.ground, paved: Boolean(place.paving), parked: Boolean(place.parking), cleared: Boolean(place.cars), water: await waterHere, ...(counts && { flows: (routes: import("./routes.ts").Route[]) => counts.code.flowsOf(counts.file, routes, counts.find) }), relief: await reliefHere };
-  const city = await buildCity(data, STYLES[place.style] ?? STYLES.city, extras, breath).catch((error) => {
+  const extras = { wide: Boolean(place.bounds), base: files, photos: place.photos, spots: taken, ...(place.photoSpots && looked.length && { focus: looked }), left: drivesLeft(place.id), ...(place.merry && { christmas: place.center }), first: Boolean(plan), stream: streaming, scenery: streaming ? sceneryPlan(plan?.scenery, Boolean(place.photos)) : undefined, sharp: place.ground, paved: Boolean(place.paving), parked: Boolean(place.parking), cleared: Boolean(place.cars), water: await waterHere, ...(counts && { flows: (routes: import("./routes.ts").Route[]) => counts.code.flowsOf(counts.file, routes, counts.find) }), relief: await reliefHere, beside };
+  const city = await buildCity(data, style, extras, breath).catch((error) => {
     disposeRenderer(); throw error;
   });
+  await breath();
   if (gone()) { city.dispose(); disposeRenderer(); life.signal.throwIfAborted(); }
   // At once, so that nobody sees the afternoon turn into night.
   if (time) { city.setTime(time); city.settle(1); }
@@ -1742,8 +1765,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     },
     /** Tints every building by how much is known about it. */
     needsHelp(show: boolean) { city.setHelp(show); next?.setHelp(show); wake(); },
-    /** Moves the sun, or brings out the moon and the city's lights. Places open in the afternoon. */
-    time(t: Time) { city.setTime(t); next?.setTime(t); wake(); },
+    /** Moves the sun, or brings out the moon and the city's lights. Places open in the afternoon. Besides the lights with a name it takes the place of the sun at any moment, such as `{ up: 14, toward: 180 }` for noon in winter. */
+    time(t: Daylight) { city.setTime(t); next?.setTime(t); wake(); },
     /** Shows the fields in spring or in summer, or with null only the photo of the ground. It gives what grows on the map and the season that shows, or null where there are no fields. */
     fields(next?: import("./fields.ts").Season | null) { if (!fields) return null; if (next !== undefined) { grown = next; dress(); } return { ...fields.crops(), season: fields.season, status: fields.status(), at: (at: [lat: number, lon: number]) => { const f = fields!.at(...spotOf(at)); return f && fields!.facts(f); } }; },
     /** The wind turbines, the oldest first and the planned ones last. `on` puts a dot over each one, `planned` shows the ones that aren't built yet, and `choose` takes a number from the register. It gives null where there are none. */

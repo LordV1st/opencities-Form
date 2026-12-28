@@ -1,25 +1,27 @@
 import * as THREE from "three";
 import { trafficOf } from "./cars.ts";
 import { joined, type Road } from "./traffic.ts";
-import { buildLight, type Time } from "./light.ts";
+import { buildLight, type Daylight } from "./light.ts";
 import { skyPictures } from "./sky.ts";
-import { BAY, facadeOf, pairs, rollOf } from "./facades.ts";
-import { bounds, compact, cornersOf, letGo } from "./corners.ts";
+import { pairs } from "./facades.ts";
+import { compactOf, letGo } from "./corners.ts";
 import { CONTRIBUTED, flatten } from "./data.ts";
+import { buildingGeometry, type Defines, fieldOf, type House, housesOn, isBowl, piecesOn } from "./houses.ts";
 import { type Part, partGeometry } from "./parts.ts";
 import { buildDetail, type Extras } from "./detail.ts";
 import type { Piece } from "./explore/roofs.ts";
-import { numbersOf, type Rows, type Spot } from "./squares.ts";
-import { type Model, modelGeometry } from "./models.ts";
+import type { Rows, Spot } from "./squares.ts";
+import type { Model } from "./models.ts";
 import { effectsOf, type Weather } from "./air.ts";
 import { type Beam3, landmarkGeometry, type Taper } from "./landmarks.ts";
 import { buildFalls, type Fall } from "./falls.ts";
 import type { buildRails, Rails } from "./rails.ts";
-import { type Beyond, buildBeyond, buildHills, type Deck, type DeckPaths, decksOf, footing, type Ground, groundOf, type Hills, liningOf } from "./hills.ts";
+import { type Beyond, buildBeyond, buildHills, type Deck, type DeckPaths, decksOf, type Ground, groundOf, type Hills, liningOf, type Paint } from "./hills.ts";
+import type { Beside } from "./helper.ts";
 import { sandOnIslands } from "./islets.ts";
-import { cutsOf, type ReliefFile, reliefOf, settle } from "./relief.ts";
+import { gridOf, type ReliefFile, reliefFrom, reliefOf, settle } from "./relief.ts";
 import type { WaterFile } from "./water.ts";
-import { buildingFragment, buildingVertex, FACADE, fallFragment, fallVertex, flatFragment, flatVertex, LIGHT, lightFragment, lightVertex, type Look, shadowFragment, shadowVertex, skyFragment, skyVertex } from "./shaders.ts";
+import { buildingFragment, buildingVertex, fallFragment, fallVertex, flatFragment, flatVertex, LIGHT, lightFragment, lightVertex, type Look, shadowFragment, shadowVertex, skyFragment, skyVertex } from "./shaders.ts";
 
 /** Bare soil, young crops and lush ones. */
 const FIELDS = ["#8a7a5c", "#8b9a55", "#5d8a3a"];
@@ -79,107 +81,7 @@ export type SceneData = {
   inland?: boolean;
 };
 
-const UP = [0, 1, 0];
-const isBowl = ([height]: number[]) => height > 15;
-const fieldOf = (ring: THREE.Vector2[]) => {
-  const middle = ring.reduce((m, p) => m.add(p), new THREE.Vector2()).divideScalar(ring.length);
-  return ring.map((p) => p.clone().lerp(middle, 0.4));
-};
-
-const holds = (ring: THREE.Vector2[], x: number, y: number) => {
-  let inside = false;
-  ring.forEach((a, i) => { const b = ring[(i + 1) % ring.length]; if (a.y > y !== b.y > y && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) inside = !inside; });
-  return inside;
-};
-/** Small rooftop units are drawn only this close to the center, in meters. */
-const UNITS_WITHIN = 1600;
-
-export type Known = (id: string | 0) => number;
-
-export function buildingGeometry(data: Pick<SceneData, "buildings" | "stadiums" | "gone" | "joinedFrom">, ground: Ground, known: Known, glass?: number, numbers = numbersOf(data.buildings.length, data.gone), localRoofs = false) {
-  let foot = 0;
-  const all = cornersOf({ position: 3, normal: 3, aWall: 2, aBuild: 4 });
-  type About = readonly [seed: number, kind: number, facade: number, height: number];
-  const put = (x: number, y: number, z: number, n: readonly number[], u: number, v: number, about: About, back?: number) => all.put(x, y + foot, z, n[0], n[1], n[2], u, v, about, undefined, back);
-  /** An upright wall between two corners, as two triangles. */
-  const wall = (ax: number, az: number, bx: number, bz: number, low: number, high: number, nx: number, nz: number, from: number, to: number, down: number, up: number, about: About) => {
-    low += foot;
-    high += foot;
-    const first = all.put(ax, low, az, nx, 0, nz, from, down, about);
-    all.put(bx, low, bz, nx, 0, nz, to, down, about);
-    const across = all.put(bx, high, bz, nx, 0, nz, to, up, about);
-    all.again(first);
-    all.again(across);
-    all.put(ax, high, az, nx, 0, nz, from, up, about);
-  };
-  /** A box on a roof, turned to line up with the building. */
-  const box = (cx: number, cy: number, along: THREE.Vector2, long: number, deep: number, from: number, high: number, about: About) => {
-    const corner = (i: number, j: number) => [cx + (along.x * i * long - along.y * j * deep) / 2, cy + (along.y * i * long + along.x * j * deep) / 2];
-    const c = [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)];
-    c.forEach((a, i) => {
-      const b = c[(i + 1) % 4], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      wall(a[0], -a[1], b[0], -b[1], from, from + high, (b[1] - a[1]) / len, (b[0] - a[0]) / len, 0, len, 0, high, about);
-    });
-    for (const i of [0, 1, 2, 0, 2, 3]) put(c[i][0], from + high, -c[i][1], [0, 1, 0], 0, -1, about);
-  };
-  data.buildings.forEach(([id, height, ...flat], nth) => {
-    const index = numbers[nth];
-    const ring = pairs(flat);
-    const under = footing(ground, ring), h = height / 2 + under.rise;
-    foot = under.foot;
-    const k = known(id);
-    const s = (index * 7.31) % 97;
-    const facade = facadeOf(height / 2, rollOf(index, 1), glass), about = [s, k, facade, h] as const;
-    // Each long wall holds a whole number of windows. Short pieces of a curve share them.
-    let bays = 0;
-    ring.forEach((a, i) => {
-      const b = ring[(i + 1) % ring.length];
-      const len = a.distanceTo(b);
-      const whole = len > BAY[facade] * 1.5, from = whole ? Math.ceil(bays) : bays;
-      const to = from + (whole ? Math.round(len / BAY[facade]) : len / BAY[facade]);
-      wall(a.x, -a.y, b.x, -b.y, 0, h, (b.y - a.y) / len, (b.x - a.x) / len, from, to, 0, h, about);
-      bays = to;
-    });
-    // Most flat roofs sit a little below the top of the wall.
-    const deck = h > 7 ? h - 1 : h;
-    all.cover(THREE.ShapeUtils.triangulateShape(ring, []), (i) => put(ring[i].x, deck, -ring[i].y, UP, 0, -1, about, ring.length));
-
-    // Lift housings and air handlers, sized to the roof and kept inside its edge.
-    const area = Math.abs(THREE.ShapeUtils.area(ring));
-    if (h <= 7 || area < 260 || index >= (data.joinedFrom ?? Infinity)) return;
-    let along = new THREE.Vector2(1, 0), longest = 0;
-    ring.forEach((a, i) => { const d = ring[(i + 1) % ring.length].clone().sub(a); if (d.length() > longest) { longest = d.length(); along = d.normalize(); } });
-    const xs = ring.map((p) => p.x), ys = ring.map((p) => p.y), left = Math.min(...xs), low = Math.min(...ys), wide = Math.max(...xs) - left, deep = Math.max(...ys) - low;
-    const fits = (x: number, y: number, a: number, b: number) => [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 0], [0, 1], [0, -1], [1, 0], [-1, 0]].every(([i, j]) => holds(ring, x + (along.x * i * a - along.y * j * b) / 2, y + (along.y * i * a + along.x * j * b) / 2));
-    const plant = [s, k, FACADE.plant, h] as const;
-    const size = Math.sqrt(area), cx = ring.reduce((n, p) => n + p.x, 0) / ring.length, cy = ring.reduce((n, p) => n + p.y, 0) / ring.length;
-    const main = [Math.min(34, size * (0.34 + 0.2 * rollOf(index, 2))), Math.min(20, size * (0.2 + 0.14 * rollOf(index, 3)))];
-    const housed = fits(cx, cy, main[0] + 3, main[1] + 3);
-    if (housed) box(cx, cy, along, main[0], main[1], deck, h > 60 ? 5.5 : 3.6, plant);
-    if (!localRoofs && Math.hypot(cx, cy) > UNITS_WITHIN) return;
-    const units = Math.min(9, Math.round(area / 260));
-    for (let i = 0; i < units; i++) {
-      const x = left + wide * rollOf(index, 10 + i), y = low + deep * rollOf(index, 30 + i), a = 2.4 + 3 * rollOf(index, 50 + i), b = 2 + 1.6 * rollOf(index, 70 + i);
-      if (fits(x, y, a + 2.4, b + 2.4) && !(housed && Math.hypot(x - cx, y - cy) < (main[0] + a) / 2 + 1)) box(x, y, along, a, b, deck, 1.3 + rollOf(index, 90 + i), plant);
-    }
-  });
-  // Stands: an outside wall, then seating that slopes down to the field.
-  for (const [tall, ...flat] of data.stadiums.filter(isBowl)) {
-    const ring = pairs(flat), under = footing(ground, ring), height = tall + under.rise;
-    foot = under.foot;
-    const inner = fieldOf(ring);
-    ring.forEach((a, i) => {
-      const j = (i + 1) % ring.length;
-      const b = ring[j], len = a.distanceTo(b);
-      if (len < 0.01) return;
-      const out = [(b.y - a.y) / len, 0, (b.x - a.x) / len];
-      const slope = [-out[0] * 0.4, 0.9, -out[2] * 0.4];
-      for (const [p, y, u] of [[a, 0, 0], [b, 0, len], [b, height, len], [a, 0, 0], [b, height, len], [a, height, 0]] as const) put(p.x, y, -p.y, out, u / BAY[FACADE.piers], y, [11, 0, FACADE.piers, height]);
-      for (const [p, y] of [[a, height], [b, height], [inner[j], 2 + under.rise], [a, height], [inner[j], 2 + under.rise], [inner[i], 2 + under.rise]] as const) put(p.x, y, -p.y, slope, 0, -1, [11, 0, FACADE.piers, height]);
-    });
-  }
-  return all.done();
-}
+export { buildingGeometry };
 
 export function flatGeometry(rings: THREE.Vector2[][]) {
   const position: number[] = [];
@@ -225,13 +127,31 @@ function lights(count: number, scale: THREE.IUniform<number>, level: THREE.IUnif
   return p;
 }
 
+const farmsOf = ({ fields = [] }: SceneData) => FIELDS.map((color, k) => ({ color, rings: fields.filter(([shade]) => shade === k).map(([, ...r]) => r) })).filter(({ rings }) => rings.length);
+/** The flat layers that hills wear until their photos arrive, in the order they are painted. With `beds`, the water has its own shapes. */
+async function layersOf(data: SceneData, look: Look, beds: boolean, rest: () => Promise<void>) {
+  let since = performance.now();
+  const pause = () => (performance.now() - since > 25 ? rest().then(() => { since = performance.now(); }) : undefined);
+  const layer = async (rings: number[][], color: string, over = false) => ({ geometry: await flatInSteps(rings, pause), color, ...(over && { over }) });
+  const shores = async (rings: number[][] = []) => (rings.length ? [await layer(rings, LIGHT.sand, true)] : []);
+  const paint: Paint = [await layer(data.land, look.ground), await layer(data.green, look.green, true)];
+  for (const { rings, color } of farmsOf(data)) paint.push(await layer(rings, color, true));
+  paint.push(...await shores(data.sand), await layer(beds ? [] : data.water, LIGHT.water), await layer(data.islands, look.green), ...await shores(sandOnIslands(data.sand, data.islands)), await layer(data.piers, look.ground), { geometry: roadGeometry(data.roads), color: look.road, over: true }, await layer(data.stadiums.map(([, ...r]) => r), "#5f8746", true));
+  return paint;
+}
+
 /** The ground, the sky, the streets and the traffic. Buildings, landmarks and raised roads come after, a square at a time. `rest` lets the page answer between the longer steps. */
-export async function buildCity(data: SceneData, look: Look, extras: Extras & { stream?: boolean; /** The beds of streams and the shores of lakes, from water.json, with the code that draws them. */ water?: { file: WaterFile; code: typeof import("./water.ts") } | null; /** Finer heights for the ground, from relief.json. */ relief?: ReliefFile | null }, rest: () => Promise<void>) {
-  if (extras.water && data.hills) data = { ...data, hills: extras.water.code.mended(data.hills, extras.water.file) };
-  // It counts from the ground without those holes, so it comes after them.
-  if (extras.relief && data.hills) data = { ...data, hills: { ...data.hills, relief: (await reliefOf(data.hills, extras.relief, rest)) ?? undefined } };
-  // Its text is large, and nothing reads it again.
-  extras.relief = null;
+export async function buildCity(data: SceneData, look: Look, extras: Extras & { stream?: boolean; /** The beds of streams and the shores of lakes, from water.json, with the code that draws them. */ water?: { file: WaterFile; code: typeof import("./water.ts") } | null; /** Finer heights for the ground, from relief.json. */ relief?: ReliefFile | null; /** What the page's helper made of the ground. */ beside?: Promise<Beside | null> | null }, rest: () => Promise<void>) {
+  // These don't need to know how high the ground is, so the page makes them while the helper works that out.
+  const paint = data.hills && (await layersOf(data, look, Boolean(extras.water && !extras.stream), rest)), beside = await extras.beside;
+  if (beside && data.hills) data = { ...data, hills: { ...data.hills, relief: reliefFrom(beside.land.relief) } };
+  else {
+    if (extras.water && data.hills) data = { ...data, hills: extras.water.code.mended(data.hills, extras.water.file) };
+    // It counts from the ground without those holes, so it comes after them.
+    if (extras.relief && data.hills) data = { ...data, hills: { ...data.hills, relief: (await reliefOf(data.hills, extras.relief, rest)) ?? undefined } };
+  }
+  // These are large, and nothing reads them again.
+  extras.relief = extras.beside = null;
   if (data.hills?.relief) settle(data.decks ?? [], data.hills.relief.ground);
   const scene = new THREE.Scene();
   // A scene or a group that works its own place out again makes everything in it do the same, in every frame. So those that never move don't.
@@ -308,23 +228,13 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
   const shore = coastal ? flat(flatGeometry(data.land.map(pairs)), look.ground, 1) : null;
   await rest();
   let hills: ReturnType<typeof buildHills> | null = null, water: import("./water.ts").WaterView | null = null;
-  const farms = FIELDS.map((color, k) => ({ color, rings: (data.fields ?? []).filter(([shade]) => shade === k).map(([, ...r]) => r) })).filter(({ rings }) => rings.length);
-  if (data.hills) {
-    let since = performance.now();
-    const pause = () => (performance.now() - since > 25 ? rest().then(() => { since = performance.now(); }) : undefined);
-    const layer = async (rings: number[][], color: string, over = false) => ({ geometry: await flatInSteps(rings, pause), color, ...(over && { over }) });
-    const shores = async (rings: number[][] = []) => (rings.length ? [await layer(rings, LIGHT.sand, true)] : []);
-    const paint = [await layer(data.land, look.ground), await layer(data.green, look.green, true)];
-    for (const { rings, color } of farms) paint.push(await layer(rings, color, true));
-    paint.push(...await shores(data.sand), await layer(wet ? [] : data.water, LIGHT.water), await layer(data.islands, look.green), ...await shores(sandOnIslands(data.sand, data.islands)), await layer(data.piers, look.ground), { geometry: roadGeometry(data.roads), color: look.road, over: true }, await layer(data.stadiums.map(([, ...r]) => r), "#5f8746", true));
-    // The layers and the ground each take a while on a phone, so the page gets a moment between them.
-    await rest();
-    hills = buildHills(data.hills, paint, { ...sun, ...extra.uniforms, uRoadColor: { value: new THREE.Color(look.road) } }, Boolean(data.beyond && !data.beyond.plain), Boolean(look.country), extras.stream, look.rock, detail.small, extras.wide);
+  if (data.hills && paint) {
+    hills = buildHills(data.hills, paint, { ...sun, ...extra.uniforms, uRoadColor: { value: new THREE.Color(look.road) } }, Boolean(data.beyond && !data.beyond.plain), Boolean(look.country), extras.stream, look.rock, detail.small, extras.wide, await beside?.laid, beside?.ask);
     hills.mesh.userData.stays = true;
     scene.add(hills.mesh);
     if (wet) {
       const { material } = hills;
-      water = wet.code.buildWater({ file: wet.file, land, grid: { from: -data.hills.half, size: (2 * data.hills.half) / (data.hills.across - 1), cuts: cutsOf(data.hills.relief) }, decks, uniforms: { ...sun, ...extra.uniforms }, defines: extra.defines, paint: () => material, small: detail.small, time });
+      water = wet.code.buildWater({ file: wet.file, help: beside?.land.water && { ask: beside.ask, water: beside.land.water, squares: beside.land.squares }, land, grid: gridOf(data.hills), decks, uniforms: { ...sun, ...extra.uniforms }, defines: extra.defines, paint: () => material, small: detail.small, time });
       ground = water.ground;
       scene.add(water.group);
     }
@@ -334,7 +244,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
   }
   if (!data.hills || data.hills.level) {
     flat(flatGeometry(data.green.map(pairs)), look.green, 2);
-    for (const { rings, color } of farms) flat(flatGeometry(rings.map(pairs)), color, 2.5);
+    for (const { rings, color } of farmsOf(data)) flat(flatGeometry(rings.map(pairs)), color, 2.5);
     if (data.sand?.length) flat(flatGeometry(data.sand.map(pairs)), LIGHT.sand, 2.6);
     await rest();
     if (data.water.length) flat(flatGeometry(data.water.map(pairs)), LIGHT.water, 3, 1);
@@ -354,17 +264,15 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
 
   const colors = (list: string[]) => ({ value: list.map((c) => new THREE.Color(c)) });
   const lit = { ...light.uniforms, uFar, uSnow: snow, uWet: rainy, uStorm: storm, uTone: tones, uHelp: helping, uWalls: colors(look.walls), uRoofs: colors(look.roofs) };
-  type Defines = { PAINT?: number; MODEL?: number };
   const paintOf = (defines: Defines, show = { value: 1 }) => new THREE.ShaderMaterial({ defines: { ...defines, ...extra.defines }, vertexShader: buildingVertex, fragmentShader: buildingFragment, uniforms: { ...lit, ...extra.uniforms, uShow: show }, side: THREE.DoubleSide, transparent: show.value < 1 });
   const skins = new Map<string, THREE.ShaderMaterial>(), paintFor = (defines: Defines) => { const key = Object.keys(defines).join(), p = skins.get(key) ?? paintOf(defines); skins.set(key, p); return p; };
   /** Squares that just arrived, on their way to fully visible. */
   const arriving = new Set<Standing>();
-  const compactOf = (g: THREE.BufferGeometry) => compact(bounds(g));
-  const makeStanding = (make: Standing["make"], defines: Defines, fresh: boolean, measure: boolean, model?: number): Standing => {
-    const geometry = make();
+  const makeStanding = ({ make, defines, model }: House, fresh: boolean, measure: boolean, /** The same shape as `make` and `compactOf` give, if the helper made it. */ made?: THREE.BufferGeometry): Standing => {
+    const geometry = made ?? make();
     let fade: THREE.ShaderMaterial | undefined;
     try {
-      compactOf(geometry);
+      if (!made) compactOf(geometry);
       const bytes = measure ? (geometry.index?.array.byteLength ?? 0)
         + Object.values(geometry.attributes).reduce((total, a) => total + a.array.byteLength, 0) : 0;
       letGo(geometry);
@@ -409,10 +317,11 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     own.shadow?.material.dispose();
     if (own.arrival) own.solid.material.dispose();
   };
-  const stand = (make: Standing["make"], defines: Defines, fresh = false, model?: number) => {
-    const own = makeStanding(make, defines, fresh, false, model);
+  const stand = (house: House, fresh = false, made?: THREE.BufferGeometry) => {
+    const own = makeStanding(house, fresh, false, made);
     try {
       putUp([own]);
+      if (castTo.y) spread(own);
       return own;
     } catch (error) {
       takeDown(own);
@@ -437,29 +346,17 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
   };
   const deckShapes = decks.length ? decksOf(decks, look.road, data.deckColors, { ground, banks: data.banks ?? (data.posts && []), posts: data.posts, paths: data.deckPaths }) : null;
 
-  /** A square full of detailed houses is built a few houses at a time, so a slow phone doesn't freeze. A house stays whole, because its sections share its footing. */
-  const inTurn = (parts: Part[]) => {
-    const out: Part[][] = [];
-    for (let from = 0, to = 0; from < parts.length; from = to) {
-      to = Math.min(from + 1500, parts.length);
-      while (to < parts.length && parts[to][8] === parts[to - 1][8]) to++;
-      out.push(parts.slice(from, to));
-    }
-    return out;
-  };
-  const squareSteps = (spot: Spot, rows: Rows, put: (make: Standing["make"], defines: Defines, model?: number) => void) => {
-    const { b, p, t, m = [], x = [], k = {} } = rows;
+  const town = { ground, glass: look.glass, joinedFrom: data.joinedFrom, stream: extras.stream };
+  /** What to build on a square: its houses and its raised roads. */
+  const planOf = (spot: Spot, rows: Rows): House[] => {
     if (extras.christmas && !homes.includes(rows)) homes.push(rows);
-    const known = (id: string | 0) => k[id] ?? 0;
-    const steps: (() => void)[] = [], step = (make: Standing["make"], defines: Defines, model?: number) => steps.push(() => put(make, defines, model));
-    const own = { ...data, stadiums: [], buildings: b.map(([, ...rest]) => rest as SceneData["buildings"][number]) }, numbers = b.map(([n]) => n), heavy = new Set(x.map(([group]) => group)), sections = [...p.filter((r) => !heavy.has(r[8])), ...t];
-    if (b.length) step(() => buildingGeometry(own, ground, known, look.glass, numbers, extras.stream), {});
-    for (const some of inTurn(sections)) step(() => partGeometry(some, known, ground, look.glass), { PAINT: 1 });
-    // These stand alone, so their detailed version can take their place.
-    for (const group of heavy) { const simple = p.filter((r) => r[8] === group); step(() => partGeometry(simple, known, ground, look.glass), { PAINT: 1 }, group); }
-    if (deckShapes && (spot.d || spot.o)) step(() => deckShapes(spot.d ?? [], spot.o ?? []), { PAINT: 1 });
-    for (const [index, model] of m) step(() => modelGeometry([model], known, [index]), { PAINT: 1, MODEL: 1 }, index);
-    return steps;
+    return [...housesOn(rows, town), ...(deckShapes && (spot.d || spot.o) ? [{ make: () => deckShapes(spot.d ?? [], spot.o ?? []), defines: { PAINT: 1 } }] : [])];
+  };
+  /** Steps that put up these houses, a shape in each. The helper's shapes come in the same order, and can stand only once. */
+  const putting = (houses: House[], rows: Rows, fresh: boolean) => {
+    const { made } = rows;
+    rows.made = undefined;
+    return houses.map((house, nth) => (made ? async () => { const shapes = await made; if (!closed) stand(house, fresh, shapes?.[nth]); } : () => void stand(house, fresh)));
   };
 
   // Stadiums: an open bowl, a field and floodlights.
@@ -533,6 +430,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
 
   // Traffic on the main roads, and on the motorways up to the edge of the map. Where vehicles were counted, all main roads have as many as they really do.
   const busy = (r: Road) => r[0] >= 9 && Math.hypot(r[1], r[2]) < 5000, single = new Set(data.oneWay?.roads), singleDecks = new Set(data.oneWay?.decks), main = (which: (r: Road) => boolean, one: boolean) => joined(data.roads.filter((r, i) => which(r) && single.has(i) === one), one), far = (r: Road) => r[0] >= (extras.flows ? 9 : 15) && !busy(r);
+  await rest();
   const both = main(busy, false), oneWay = main(busy, true), streets = [...both, ...oneWay], beyond = main(far, true);
   const traffic = trafficOf({ streets, further: [...main(far, false), ...beyond], decks: decks.filter((_, i) => (data.deckPaths?.[i] ?? "lanes") === "lanes"), oneWay: data.oneWay && new Set<readonly number[]>([...oneWay, ...beyond, ...decks.filter((_, i) => singleDecks.has(i))]), ground: land, left: Boolean(extras.left), scene, scale, uniforms: { ...light.uniforms, ...extra.uniforms, ...sun }, defines: extra.defines, small: detail.small, flows: extras.flows });
   let real = false, random = 7;
@@ -636,8 +534,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
       swap(index: number, detailed: boolean) { if (closed) return; if (detailed) hidden.add(index); else hidden.delete(index); const m = landmarks.get(index); if (m) m.visible = !detailed; },
       /** Puts up all sections of a building in place of its simple version. The shadows follow with `shade`. */
       sections(index: number, parts: Part[], known: number) {
-        const own = stand(() => partGeometry(parts, () => known, ground, look.glass), { PAINT: 1 }), plain = [...standing].filter((s) => s.model === index);
-        if (castTo.y) spread(own);
+        const own = stand({ make: () => partGeometry(parts, () => known, ground, look.glass), defines: { PAINT: 1 } }), plain = [...standing].filter((s) => s.model === index);
         this.swap(index, true);
         for (const s of plain) if (s.shadow) s.shadow.visible = false;
         return () => { if (closed) return; takeDown(own); this.swap(index, false); for (const s of plain) if (s.shadow) s.shadow.visible = true; };
@@ -699,21 +596,14 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     /** Steps that build what doesn't belong to a square: open stadiums, and towers measured in a laser scan. */
     first(): (() => void)[] {
       return [
-        ...(data.stadiums.some(isBowl) ? [() => void stand(() => buildingGeometry({ stadiums: data.stadiums, buildings: [] }, ground, () => 0, look.glass), {})] : []),
-        ...(data.tapers || data.beams ? [() => void stand(() => landmarkGeometry(data.tapers ?? [], data.beams ?? [], ground), { PAINT: 1 })] : []),
+        ...(data.stadiums.some(isBowl) ? [() => void stand({ make: () => buildingGeometry({ stadiums: data.stadiums, buildings: [] }, ground, () => 0, look.glass), defines: {} })] : []),
+        ...(data.tapers || data.beams ? [() => void stand({ make: () => landmarkGeometry(data.tapers ?? [], data.beams ?? [], ground), defines: { PAINT: 1 } })] : []),
       ];
     },
     /** Steps that build one square. Each is short, so the page can answer in between. */
-    square(spot: Spot, rows: Rows, fresh: boolean) {
-      return squareSteps(spot, rows, (make, defines, model) => {
-        const own = stand(make, defines, fresh, model);
-        if (castTo.y) spread(own);
-      });
-    },
+    square: (spot: Spot, rows: Rows, fresh: boolean) => putting(planOf(spot, rows), rows, fresh),
     /** Steps that add a square's small pieces to what `square` built. */
-    small(rows: Rows, small: Rows, fresh: boolean) {
-      return inTurn(small.p).map((some) => { const own = new Set(some.map((p) => p[8])), beside = rows.p.filter((p) => own.has(p[8])); return () => { const added = stand(() => partGeometry(some, (id) => rows.k?.[id] ?? 0, ground, look.glass, beside), { PAINT: 1 }, fresh); if (castTo.y) spread(added); }; });
-    },
+    small: (rows: Rows, small: Rows, fresh: boolean) => putting(piecesOn(rows, small, town), small, fresh),
     /** Mounts all of one square together and lets the caller release it again. */
     mountSquare(spot: Spot, rows: Rows, fresh: boolean) {
       if (closed) throw new Error("The city is closed");
@@ -723,7 +613,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
         for (const own of pieces.splice(0)) takeDown(own);
       };
       try {
-        for (const step of squareSteps(spot, rows, (make, defines, model) => pieces.push(makeStanding(make, defines, fresh, true, model)))) step();
+        for (const house of planOf(spot, rows)) pieces.push(makeStanding(house, fresh, true));
         if (castTo.y) for (const own of pieces) spread(own);
         putUp(pieces);
         mounted.add(dispose);
@@ -751,9 +641,8 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     setHelp(on: boolean) {
       help = on ? 1 : 0;
     },
-    setTime(t: Time) {
-      light.set(t);
-      pictures.set(t);
+    setTime(t: Daylight) {
+      pictures.set(light.set(t));
     },
     setWeather(w: Weather) {
       weather = effectsOf(w);
