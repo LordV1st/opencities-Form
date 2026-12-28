@@ -1296,9 +1296,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   const meantAt = (px: number, py: number) => {
     const dot = dotAt(px, py);
     if (dot) return dot;
-    const off = (spot?: THREE.Vector3 | null) => (spot ? camera.position.distanceTo(spot) : Infinity), seen = seenAt(px, py);
-    const [tall] = olden?.year ? [] : [turbines, power].map((layer) => layer?.under(px, py, camera, width, height, 12)?.spot).sort((a, b) => off(a) - off(b));
-    return tall && off(seen) > off(tall) * 1.5 ? tall : seen;
+    const seen = seenAt(px, py), [first, second] = olden?.year ? [] : [turbines, power].map((layer) => layer?.under(px, py, camera, width, height, 12)), tall = ((first?.off ?? 1) < (second?.off ?? 1) ? first : second)?.spot;
+    return tall && (!seen || camera.position.distanceTo(seen) > camera.position.distanceTo(tall) * 1.5) ? tall : seen;
   };
   /** The houses around a spot and all trees, as far as they are drawn. */
   const standing = ({ x, z }: THREE.Vector3): { walls: Solid[]; trees: Int16Array | null; streamed?: boolean } => (bare() ? { walls: [], trees: null } : { walls: wallsNear(x, z), trees: city.treesKnown(), streamed: streaming });

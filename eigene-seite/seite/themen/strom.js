@@ -33,7 +33,7 @@ export const strom = {
   /** The arms of a pylon with its insulators, a little from the side of its wires and with the sun behind whoever looks. On a phone they have to fit above its card. */
   visit(city, id) {
     const { at, turn, head: { high, tall, wide } } = city.power().all.find((p) => p.id === id), north = (deg) => Math.cos((deg * Math.PI) / 180);
-    const look = upright() ? { distance: Math.min(88, 6 + Math.max(wide * 3, tall * 2.8)), down: 0.3 } : { distance: 6 + Math.max(wide * 1.6, tall * 1.5) };
+    const look = upright() ? { distance: Math.min(88, 6 + Math.max(wide * 3, tall * 2.8)), down: 0.33 } : { distance: 6 + Math.max(wide * 1.6, tall * 1.5) };
     return { pose: { at, facing: [35, 145, 215, 325].map((side) => (turn + side) % 360).sort((a, b) => north(b) - north(a))[0], rise: 0.12, lift: city.knoll(at) + high, ...look }, choose: () => city.power({ choose: id }) };
   },
   /** From one pylon to the nearest that hasn't been shown yet, seen from beside its line. On a phone it has to fit above its card. */
