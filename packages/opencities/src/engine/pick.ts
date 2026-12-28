@@ -58,12 +58,16 @@ export function solidsOf(data: SceneData & Ridges, ground: Ground, all = false):
   return out;
 }
 
+/** An upright block over an outline. */
+export function blockOf(id: string, ring: THREE.Vector2[], low: number, high: number): Solid {
+  const box = new THREE.Box3();
+  for (const p of ring) for (const y of [low, high]) box.expandByPoint(new THREE.Vector3(p.x, y, -p.y));
+  return { id, ring, low, high, box };
+}
 /** The blocks of landmarks that aren't buildings, such as bridges. `flat` turns a latitude and longitude into half meters from the center. */
 export const blocksOf = (landmarks: Pick<Landmark, "id" | "shape">[] = [], flat: (at: [number, number]) => number[]): Solid[] => landmarks.flatMap(({ id, shape = [] }) => shape.map(({ ends, width, low, high }) => {
   const [a, b] = ends.map((e) => { const [x, y] = flat(e); return new THREE.Vector2(x / 2, y / 2); }), side = b.clone().sub(a).normalize().rotateAround(new THREE.Vector2(), Math.PI / 2).multiplyScalar(width / 2);
-  const ring = [a.clone().sub(side), b.clone().sub(side), b.clone().add(side), a.clone().add(side)], box = new THREE.Box3();
-  for (const p of ring) for (const y of [low, high]) box.expandByPoint(new THREE.Vector3(p.x, y, -p.y));
-  return { id, ring, low, high, box, open: true };
+  return { ...blockOf(id, [a.clone().sub(side), b.clone().sub(side), b.clone().add(side), a.clone().add(side)], low, high), open: true };
 }));
 /** Whether a spot on the ground, as x and y, is inside an outline. */
 export const holds = (ring: THREE.Vector2[], x: number, y: number) => ring.reduce((inside, a, i) => { const b = ring[(i + 1) % ring.length]; return a.y > y !== b.y > y && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x ? !inside : inside; }, false);
@@ -72,7 +76,7 @@ export const holds = (ring: THREE.Vector2[], x: number, y: number) => ring.reduc
 export const apart = (ring: { x: number; y: number }[], x: number, y: number) => holds(ring as THREE.Vector2[], x, y) ? 0 : Math.min(...ring.map((a, i) => { const b = ring[(i + 1) % ring.length], dx = b.x - a.x, dy = b.y - a.y, k = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(a.x + dx * k - x, a.y + dy * k - y); }));
 
 /** The first building a ray meets, and how far away. */
-function first(ray: THREE.Ray, solids: Solid[]): [far: number, solid: Solid | null] {
+export function first(ray: THREE.Ray, solids: Solid[]): [far: number, solid: Solid | null] {
   let best: Solid | null = null, near = Infinity;
   const hit = new THREE.Vector3(), { origin: o, direction: d } = ray;
   for (const s of solids) {

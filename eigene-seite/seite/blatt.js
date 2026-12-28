@@ -16,28 +16,30 @@ let stack = [], out = false, home = null, /** The page that is on the screen. */
 /** On a phone the sheet grows upward when its live data arrives, and its top row goes along. Whoever was just about to tap the × or the way back, within this many milliseconds, still means that. */
 const LATE = 700;
 
-/** Puts what stands around a new part around the old one, which never leaves the page. */
-const around = (kept, fresh) => {
-  const all = [...fresh.parentNode.childNodes], at = all.indexOf(fresh);
-  for (const part of [...kept.parentNode.childNodes]) if (part !== kept) part.remove();
-  kept.before(...all.slice(0, at));
-  kept.after(...all.slice(at + 1));
+/** Puts the new parts in place of the old, around those that stay and never leave the page. `stays` holds pairs of an old part and the new one that it stands in for, in the order of the page. */
+const around = (old, fresh, stays) => {
+  for (const part of [...old.childNodes]) if (!stays.some(([kept]) => kept === part)) part.remove();
+  let next = old.firstChild;
+  for (const part of [...fresh.childNodes]) { const kept = stays.find(([, it]) => it === part)?.[0]; if (kept) next = kept.nextSibling; else old.insertBefore(part, next); }
 };
-/** Puts new content in place of the old, if it is different. A slider or a list to choose from stays the same one, so that it isn't lost under the finger that pulls it, and doesn't close while people choose. */
+/** Puts new content in place of the old, if it is different. A slider and a list to choose from stay the same ones, so that they aren't lost under the finger that pulls them, and don't close while people choose. What they call when someone changes them stays the first one too, so it has to look up what holds by then. */
 const put = (el, ...parts) => {
   const next = el.cloneNode();
   next.append(...parts);
   if (next.innerHTML === el.innerHTML) return;
   refill(el, () => {
-    const [kept, fresh] = [el, next].map((box) => box.querySelector(":scope > :is(.slider, .picks)")), [now, then] = [kept, fresh].map((box) => box?.querySelector("input, select"));
-    // `max` tells sliders apart, and `length` lists.
-    if (!now || !then || now.max !== then.max || now.length !== then.length) return el.replaceChildren(...next.childNodes);
-    if (now.value !== then.value) now.value = then.value;
-    for (const { name, value } of then.attributes) if (name !== "style" && now.getAttribute(name) !== value) now.setAttribute(name, value);
-    // The page's own rules in _headers block a style that comes as an attribute, and the slider would lose its colors.
-    if (now.style.cssText !== then.style.cssText) now.style.cssText = then.style.cssText;
-    around(now, then);
-    around(kept, fresh);
+    const stays = [".slider", ".picks"].flatMap((kind) => {
+      const [kept, fresh] = [el, next].map((box) => box.querySelector(`:scope > ${kind}`)), [now, then] = [kept, fresh].map((box) => box?.querySelector("input, select"));
+      // `max` tells sliders apart, and `length` lists.
+      if (!now || !then || now.max !== then.max || now.length !== then.length) return [];
+      if (now.value !== then.value) now.value = then.value;
+      for (const { name, value } of then.attributes) if (name !== "style" && now.getAttribute(name) !== value) now.setAttribute(name, value);
+      // The page's own rules in _headers block a style that comes as an attribute, and the slider would lose its colors.
+      if (now.style.cssText !== then.style.cssText) now.style.cssText = then.style.cssText;
+      around(now.parentNode, then.parentNode, [[now, then]]);
+      return [[kept, fresh]];
+    });
+    around(el, next, stays);
   }, $("title"));
 };
 /** Whoever was in the sheet with the keyboard goes back to where they came from. It waits a moment, because another card often takes the place of the one that went. */
@@ -52,6 +54,7 @@ const draw = (focus) => {
   $("sheet").classList.toggle("card", Boolean(page?.card));
   const low = Boolean(page?.low) && !wide.matches;
   $("sheet").classList.toggle("low", low && !page.tall);
+  $("sheet").classList.toggle("roomy", Boolean(page?.roomy));
   $("pull").hidden = !low;
   $("pull").setAttribute("aria-expanded", Boolean(page?.tall));
   if (page) {
@@ -158,33 +161,41 @@ export const items = (list) => {
 };
 /** Numbers beside each other: a name, a bar as long as the number and the number itself. */
 export const bars = (list) => { const box = make("ul", "", { className: "bars" }), most = Math.max(...list.map((b) => b.value)); for (const { name, value, color } of list) { const li = make("li"), bar = make("b"); bar.style.cssText = `width:${(value / most) * 100}%;background:${color}`; li.append(make("span", name), bar, make("small", number(value))); box.append(li); } return box; };
-/** Numbers for things in two directions: `head` names the columns, and each line has a name and a cell for each column, with a `color` and a `label`, or nothing where nobody knows. */
+/** Numbers for things in two directions: `head` names the columns, and each line has a name and a cell for each column, with a `label` and maybe a `color`, or nothing where nobody knows. */
 export const table = ({ caption, head, lines }) => {
   const box = make("table", "", { className: "cross" }), row = (...cells) => box.insertRow().append(...cells);
   box.append(make("caption", caption));
   row(make("td"), ...head.map((name) => make("th", name, { scope: "col" })));
-  for (const { name, cells } of lines) row(make("th", name, { scope: "row" }), ...cells.map((it) => { if (!it) return make("td", "–"); const cell = make("td", it.label), dot = make("i"); dot.style.background = it.color; cell.prepend(dot); return cell; }));
+  for (const { name, cells } of lines) row(make("th", name, { scope: "row" }), ...cells.map((it) => { if (!it) return make("td", "–"); const cell = make("td", it.label); if (it.color) { const dot = make("i"); dot.style.background = it.color; cell.prepend(dot); } return cell; }));
   return box;
 };
 /** What stands behind the numbers, folded away: the words of some templates of the page. */
 export const details = (...templates) => { const box = make("details"); box.append(make("summary", "Daten und Genauigkeit"), ...templates.map((t) => t.content.cloneNode(true))); return box; };
-/** Glasses side by side that fill up, such as with rain. `shown` is the large text beside them and `title` the small one, `columns` have a `name` and a `value` in millimeters, `most` is what fits into a glass, `line` is a value to compare them with (`at` and `name`), and `button` stands beside the text (`label`, `icon`, `press`). */
-export const gauge = ({ title, shown, columns, most, line, button }) => {
+/** Glasses side by side that fill up, such as with rain. `shown` is the large text beside them and `title` the small one, `foot` a third one below them, `columns` have a `name` and a `value`, `unit` is what those are in, `most` is what fits into a glass, `tint` is their color if it isn't water, `line` is a value to compare them with (`at` and `name`), and `button` stands beside the text (`label`, `icon`, `press`). */
+export const gauge = ({ title, shown, foot, columns, unit = "mm", most, tint, line, button }) => {
   const box = make("div", "", { className: "gauge", id: "gauge" }), glasses = make("ul"), said = make("div"), limit = make("p");
   for (const { name } of columns) { const li = make("li"), glass = make("i"); glass.append(make("b")); li.append(glass, make("span", name), make("small")); glasses.append(li); }
-  limit.append(make("b", `${number(line.at)} mm`), ` ${line.name}`);
+  limit.append(make("b", `${number(line.at)} ${unit}`), ` ${line.name}`);
   box.style.setProperty("--line", line.at / most);
-  said.append(make("strong", shown), make("span", title), buttons([button]), limit);
+  if (tint) box.style.setProperty("--tint", tint);
+  said.append(make("strong", shown), make("span", title), buttons([button]), limit, ...(foot ? [make("b")] : []));
   box.append(glasses, said);
-  fill(box, { shown, columns, most });
+  fill(box, { shown, foot, columns, unit, most });
   return box;
 };
-const fill = (box, { shown, columns, most }) => {
+const fill = (box, { shown, foot, columns, unit = "mm", most }) => {
   box.querySelector("strong").textContent = shown;
-  [...box.querySelectorAll("li")].forEach((li, i) => { li.querySelector("b").style.height = `${((columns[i].value / most) * 100).toFixed(1)}%`; li.querySelector("small").textContent = `${number(columns[i].value)} mm`; });
+  if (foot) box.querySelector("div>b").textContent = foot;
+  [...box.querySelectorAll("li")].forEach((li, i) => { li.querySelector("b").style.height = `${((columns[i].value / most) * 100).toFixed(1)}%`; li.querySelector("small").textContent = `${number(columns[i].value)} ${unit}`; });
 };
-/** Fills the glasses on the page, if they are to be seen. They stay the same ones, so that the water in them rises softly. */
-export const pour = (now) => { const box = $("gauge"); if (box) fill(box, now); };
+/** Fills the glasses on the page, if they are to be seen. They stay the same ones, so that the water in them rises softly. `to` moves the slider above them too, with its `at` and what is `shown`, and `note` is what the small print below the glasses then says. */
+export const pour = (now, to, note) => {
+  const box = $("gauge"), input = to && $("page").querySelector(".slider input");
+  if (box) fill(box, now);
+  if (input) { input.value = to.at; input.setAttribute("aria-valuetext", to.shown); $("page").querySelector(".step b").textContent = to.shown; }
+  const foot = box && note && $("page").querySelector(":scope > .note");
+  if (foot && foot.textContent !== note) foot.textContent = note;
+};
 /** A slider over steps such as years, with a button on each side for the next one. Each step has a `name`, and `marks` name some of them below it, each with `at` and `name`. `at` can lie between two of them, as a time does that isn't on the quarter hour. `shown` stands above it instead of the name of its step, and `track` colors what it runs on, with `at` and `color` like `marks`. Two `sides`, like those of `buttons`, take the place of the buttons for the next step where a single step says little, such as a day. Answers the row with the name, and the slider itself. */
 export const slider = ({ label, steps, at, shown = steps[at].name, change, marks, track, ways = ["Früher", "Später"], sides }) => {
   const last = steps.length - 1, row = make("div", "", { className: "step" }), one = (to, name, sign) => { const b = make("button", sign, { onclick: () => change(to), disabled: to < 0 || to > last }); b.setAttribute("aria-label", name); return b; };

@@ -513,6 +513,60 @@ What we learned:
 - **`drift` draws air that moves,** as wisps of noise along its way. How fast they go means nothing, so say that to people. Check which way a direction is meant: in some data it is where the wind comes from, and in other where it goes to. Cold air at night runs downhill, and the heights of the map show whether it does.
 - **Never put two different things into one scale.** How hot it feels in the sun and how warm the air is are both in degrees, and their difference means nothing.
 
+## Numbers as pillars
+
+`city.pillars({ list })` puts up one upright block for each number, and people can walk along them. `eigene-seite/seite/themen/klima.js` is the example: 145 years on a market square, each as tall and as red as it was warm.
+
+- **Say what the ground stands for.** Pillars that count from zero would all look the same, so those of the climate start at 6 degrees. Whoever leaves out a part like that must write it beside them. A fine line at every full meter lets people count.
+- **Put the tall ones behind the short ones,** as seen from the side the map opens with. In a ring, the order of the years does that by itself.
+- **Leave gaps.** Avatars walk through the pillars, but a row without gaps looks like a fence. The gap before each decade also helps to find a year.
+- **The camera needs room too.** On a phone the card covers more than half of the map, so the view has to look down more steeply and stay inside the ring. From farther away it stood in the crown of a tree.
+
+## Dustcarts on their tours
+
+`city.rounds({ show, play: true })` lets dustcarts drive through the districts of a waste calendar and empty bin after bin. `eigene-seite/seite/themen/muell.js` is the example, and `eigene-seite/muell.mjs` makes its file from a calendar, the streets and the addresses of a town.
+
+- **Nobody publishes the real tours.** So the script looks for a short way through each district, and the page must say that the tours are made up and never name a time of day. The dates are facts from the calendar. Its pictures and texts belong to the town.
+- **A plan comes first, and drawing second.** `planOf` works out every halt and every job of the crew, in up to a tenth of a second for a district. After that any moment can be looked up, so a slider jumps anywhere at once.
+- **The clock depends on how far away people are.** Close by it runs as in life, or the crew would race. From above a whole tour of four hours takes 90 seconds. So nobody has to choose a speed.
+- **A bin turns around the comb of the lift.** The vehicle shader only turns a shape around its own foot, so `turned` in `rounds.ts` moves the foot along.
+- **The crew's hands and feet are at real spots:** on the handle of the bin, on the buttons beside the lift, on the rail and the step while they ride. `dustcart-shapes.ts` draws those things and says where they are, `round-crew.ts` plans who walks where and when, and `people-pose.ts` finds the arms and legs. How long a walk takes comes from its length, and the second worker waits while the first one would be in the way.
+- **A street changes its color where the cart has passed,** in the shader, from a time that is kept at each point of its line. The shape is made only once.
+- **Leave out house numbers.** The file has a bin for each address, but only how far along the street it stands.
+
+## People
+
+The crew of the dustcarts and the people who walk through Oelde's pedestrian street are made with [MakeHuman](https://static.makehumancommunity.org), a free program for human figures. `site/scripts/art/people/README.md` says how to make them again or add someone.
+
+- **What comes out is free, the program isn't part of it.** MakeHuman is under the AGPL, but its shapes, skins, hair and clothes are CC0. We keep only those, and read the license of each pack before using it. No logos, and nobody modeled after a real person.
+- **Few figures, many people.** Two workers and six others share one skeleton. Clothes and hair take another color for each person, in the shader, and everybody has a size and a stride of their own.
+- **Three shapes each,** with 6,400, 1,500 and 340 triangles, chosen by how tall someone is on the screen. Whoever is under 3 pixels isn't drawn. The first one is in a file of its own, because it is two thirds of the data and only needed within a few steps.
+- **Poses are worked out, not played back.** `poseOf` starts at the feet and hands and finds the joints between them. So a foot stays where it is while the body moves over it, at any speed, and a hand holds what it should. It takes a hundredth of a millisecond for each person.
+- **One table holds all poses,** a picture of numbers with a row for each person. So all people of one shape are one drawing call.
+- **Shadows on the ground** are drawn as rounded bars from joint to joint. The corners of a shadow read the joints once, and not every pixel, because someone close by covers a large part of the screen. Trees and houses still shade people, but people don't shade walls.
+- **Passers are made up, so say so.** `strolls.json` has only lines, from shop to shop or in and out where a street leaves the square. `npm run strolls` looks for them around walls, fences, hedges, trees, benches and lamps, with room for two people on each side. Who walks when is worked out from the clock. At night and in a storm few are out. They step aside for a visitor on foot and for a dustcart, as far as `room` in the file says that no wall or fence is near, and wait where there is none. Whoever would walk through the pillars of a theme is gone while those stand.
+- **They load within 420 m of such a street,** 0.9 MB on a computer and 0.5 MB on a phone, and another 0.4 MB when someone comes within a few steps. The crew takes about a third of that, and loads when someone is close to a cart. `crowd.ts` does the waiting, and the city goes on without them until then.
+
+## Riding along in a train, a bus or a car
+
+`city.rides([lat, lon], 150)` lists what leaves near a spot: the next train of each route, the next bus of each line and the motorways that pass it. `await city.board({ train: trip }, [lat, lon], ended)` gets a seat in one of them. The page flies to `pose()` and then calls `ride()`, or `ride(true)` to look out of the front. `eigene-seite/seite/themen/mit.js` is the example, and `eigene-seite/seite/tv.js` rides along without anybody touching the map.
+
+- **A vehicle only says where its seat is.** `seat()` in `rails.ts`, `buses.ts` and `cars.ts` gives a middle, a direction, a slope and how far forward and how high the driver's eyes are. `aboard.ts` turns that into a view and loads with the first ride. A new kind of vehicle needs nothing else. Only the dustcarts of `rounds.ts` still have a ride of their own, because it goes together with the slider of their tour.
+- **The camera moves with the seat, not after it.** A camera that follows with a delay swings behind a train at 160 km/h, and the lane lines flicker. So the draw loop shifts it by the same step as the vehicle, and only turning and zooming are soft.
+- **Trains and buses set their clock to a few seconds before they leave,** so that nobody waits for hours. The page must say that this is a timetable of one day and not live. A while after someone got off, the clock is that of the wall again.
+- **A car keeps its place in the traffic.** Someone gets into one of those that are out already, some kilometers before the spot, and it brakes and changes nothing for them. At night, when few are out, one that waits for the day sets out.
+- **Whoever moves the map by hand turns their head,** and stays in. The ride ends with `leave()`, when the page moves the view, or at the edge of the map. `ended(true)` tells the last case from the others, so a page can say so.
+
+## Aircraft in the sky
+
+`city.planes({ list })` shows aircraft that a page knows of, such as those that antennas hear right now, and `onPlane` hears taps on them. The viewer asks nobody for them itself. `eigene-seite/live/flug.js` and `eigene-seite/seite/themen/flug.js` are the example. Nothing of it loads before a page asks for it.
+
+- **Between two messages they fly straight on.** Each has a spot, a direction, a speed and `since`, the moment when it was there. After a new message it glides to where it should be. Without news it stops after two minutes.
+- **On the map they fly at a fifth of their height.** An airliner at 11 km would be far over the picture. Over people who walk or fly themselves, it is where it really is.
+- **They are drawn larger than they are,** and so is what a tap may miss. An airliner 15 km away would be two pixels long. A line down to the ground shows which spot it is over.
+- **They lie far outside the map,** so their shader pulls them in front of the end of what the camera sees.
+- **Check who gives the data and to whom.** Many networks allow it only for research or for private use. Leave out names and destinations of private aircraft, of the police and of rescue helicopters, and what asked not to be shown.
+
 ## Water after heavy rain
 
 `npm run flood -- places/de/oelde` reads two maps of the Bundesamt für Kartographie und Geodäsie (BKG): how deep water stands after a rain that falls once in a hundred years, and after 90 mm in one hour. `city.flood({ level: 1 })` lets the water rise. It works for North Rhine-Westphalia so far. Other states have the same layers under their own two letters.
@@ -523,6 +577,23 @@ What we learned:
 - **A tile has both rains as numbers in one picture,** without loss. A shade that is only a little wrong would be a wrong class. Between two pixels the viewer mixes the classes, and the lines between them stay smooth.
 - **The water has no shape of its own.** It is drawn as one more coat over the patches of the ground, lifted in the shader. When someone comes closer and the ground gets finer, so does the water.
 - Cars, buses and trains don't heed the water.
+
+## A lift into the ground
+
+`city.shaft({ on: true })` opens the ground over the deepest public borehole of a place, `depth` sends a cabin down into it, and `ride` takes it from stop to stop. It needs a `bore.json`, so far only in Oelde, which `node site/scripts/art/oelde-bore.mjs` makes from the record at the geological survey. What the page tells about each layer is in `eigene-seite/seite/tiefe.js`.
+
+- **Only one borehole, and only a public one.** Most of them belong to a private plot. Never show those, and never lead people to the spot of the public one, because it is on somebody's land too.
+- **Everything that isn't in the record says so.** The layers, their depth and their rock are real. The shaft, the finds and how much the strata lean between two measurements are not. Temperatures come from a model, and nothing there may sound like advice for a plot.
+- **The hole doesn't cut the map.** A box around it marks its pixels in the stencil, also where the camera is inside the box, then they are wiped, and the shaft is drawn into them. So it works on any ground, with water, fields and streets on it. Only trees stand higher than the box, so they sink into the ground first (`sink` in `trees.ts`).
+- **The tower throws a flat shadow,** once for each flat thing below it: the ground, the rim and the two open doors. The big shadow map of the city is too coarse for its thin bars.
+- **Below the ground is a room of its own.** `engine/inside/` draws it with the same renderer instead of the city, never beside it: scanned rock and finds, lamps that cast shadows, a picture with more range than the screen, glow around lamps and a film's curve for the colors. The map stays as it is, and pays nothing. `room.ts` knows nothing about shafts, so a tour through a building can start from it. `descent.ts` is the first room, and shows what one has to do: load what is near, throw away what is far, and answer the page.
+- **The change from the map to the room is a flight.** The view goes into the cabin and waits there until the room is loaded. A copy of the last picture then fades over the first one. Up works the same way round, and with less motion there is no flight.
+- **The wall is one scan for each kind of rock,** and the color of the layer tints it. Beds, their lean and the gap between the ages are worked out for each dot, so an edge is sharp at any distance. Three scans are loaded at a time. Files for phones have half the size, and end in `-small`.
+- **Finds are scans of real pieces from somewhere else.** Say so beside each one, with its place, age, size, maker and license: `FINDS` in `tiefe.js`. Leave out what the maker doesn't say. If the record doesn't name a find, say that too.
+- **A new find** needs a scan under an open license, a line in `site/scripts/blender/shaft/finds.json`, its two files from `scan.py` and `small.py` there, its stop in `oelde-bore.mjs` and its words in `tiefe.js`. A new stop alone needs only a line in `tiefe.js`. The tests name what is missing.
+- **On its own in people's hands:** `scan` in the answer of `city.shaft()` is the address of a find's file, so a page can show it on a turntable, as `lookAround` in `eigene-seite/seite/rundum.js` does. `eigene-seite/seite/buehne.js` holds the stage that every such window shares. A tap on a find goes to `onFind`.
+- **Draw only what changed.** The shadows of the room's lamps are drawn again only when the cabin, the view or a new thing near them moves, because they cost as much as the picture itself. Only the finds in sight and the next ones each way are in memory. Whoever draws slowly gets fewer pixels, never a slower ride.
+- **Look in a small window without a graphics card.** The room takes a second for each picture there. That says nothing about real devices.
 
 ## Lamps, benches, signs and parking lots
 
@@ -841,6 +912,7 @@ A phone unpacks a WebP before it draws it. A picture of 1024 x 1024 pixels then 
 - **Pack landmarks again after a change.** Each packed picture names the WebP it was made from. If that changed, `npm run check` says so and `prepare.mjs` leaves the old one out, so phones get the WebP until someone runs `npm run pack` again. It packs only what is new, about two landmarks in a second.
 - **The packer:** ARM's [astcenc](https://github.com/ARM-software/astc-encoder/releases). Put it on your `PATH`, or name it in `ASTCENC`. We used 5.7.1. The viewer needs no code to unpack anything: the levels are packed once more with zlib, which every browser reads.
 - **How finely:** colors in blocks of 6 x 6 pixels, and the trees' light, which is soft, in 8 x 8. Letters on signs stay sharp at 6 x 6.
+- **What is empty still has a color.** Leaves up close take their color from the tree's picture, and some reach past its edge. `astcenc -a` makes everything black there, so trees got black rims on phones, while computers looked right. `rough` in `builder/ktx2.mjs` gives each empty block one color instead, for 2 % more. After packing, compare a tree close by with `GERAET=handy`, before and after.
 - **What isn't worth it:** the sharp ground, because the browser paints streets on it and its files would grow to several times their size, the wide photo, which loads before the map opens, and small pictures such as bark. Computers rarely read ASTC and have more memory, so they keep the WebP.
 
 ### Loading squares as people move

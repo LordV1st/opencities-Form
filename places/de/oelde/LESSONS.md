@@ -8,8 +8,6 @@
   - **Take a roof's color from its sunny side, and its brightness from all of it.** The photo is from March, when half of each roof lies in blue shade. `roofColor` picks a calm shade of clay, brown or gray, in small steps, so neighbors differ as they do in the photo. A flat roof over 120 m² gets no color, and shows the photo itself.
   - **Compare the ground that the new shapes cover with the old outlines.** Small houses in a long row fell through the samples, and the survey has no new wings. `addRoofs` samples every 4 m and closes a gap up to the lowest gutter.
   - **Heights count from the lowest ground beside a building.** In a flat town that is within 10 cm of the average for half of the buildings, but a mill beside a stream read 1 m too high.
-  - **Compare landmarks shaped from photos.** Most agreed within 1 m, but a gatehouse was 1.6 m too low, and a glass house 2.4 m.
-  - **[EUBUCCO](https://doi.org/10.5281/zenodo.7225259) is no substitute here.** Its v0.1 has walls only up to the gutter, and the heights of v0.2 are estimates. So are those in the vector tiles of basemap.de, always a multiple of 3 m.
   - **Its laser scan holds every tree, though nothing in it is marked as one.** `builder/nrw-trees.mjs` looks for spots where a pulse came back several times, which twigs do and roofs don't, and takes each highest point as a treetop. Oelde's map has about 434,000 trees from 3 m up, where OpenStreetMap had 1,297.
     - **Ask a second survey.** To the laser, a wire frame over a field looked like 800 trees. The state's height model from summer photos (nDOM50) has nothing there, so `isTree` wants both to agree.
     - **Pylons and masts pass both.** `withoutMasts` drops anything over 25 m with nothing half as tall around it. Around Oelde that was 116 of them, and 57 stood at a pylon, mast or power line on the map.
@@ -64,7 +62,6 @@ The map began as a square of 6 km around the market square, and the villages of 
 
 - **The order of all scripts that touch the ground:** `oelde-line-ground.mjs`, `oelde-park-ground.mjs`, `npm run water`, `npm run relief`, and then `oelde-park.mjs`, `oelde-stall.mjs`, `npm run solar`, `oelde-weitkampweg.mjs` and `oelde-wegweiser.mjs`. After merging a branch that changed the ground in `scene.json` or `water.json`, `npm run check` says whether `relief.json` still fits. The models themselves go on the map when the site is built, so a merge that leaves the ground alone needs none of these.
 - **What it shows:** the ramps over the A2 and its cuttings, earth walls beside the roads, and the quarry. The fields around the town are nearly flat, so little changes there.
-- **The largest differences that are left** are underpasses, where the scan sees the bridge, and slopes steeper than the 2 m between two heights.
 
 ## The railway
 
@@ -193,6 +190,15 @@ The map began as a square of 6 km around the market square, and the villages of 
 - **`site/scripts/art/oelde-gotik-kit.mjs` has the parts:** pointed arches and their tracery, moldings that follow an arch, buttresses with sloping caps, ledges, pinnacles, crockets, finials, and stones of several sizes as pictures. Everything is in the church's own grid, in meters, with heights above the sea.
 - **The mesh cuts the tips off roofs.** The ridge of the choir was half a meter too low in it.
 - **Draw a church as one model.** As two, the tower and the nave took half as much memory again on a phone, each with its own pictures of the same stone.
+
+## The listed monuments
+
+Small ones are built in Blender, see `site/scripts/blender/README.md`. `oelde-kirchen-kit.mjs` has the parts of village churches, chapels and old walls.
+
+- **Holes in a wall must not touch each other or its edge.** The triangles then fill one of them in: half the windows of two churches were walled up. `sheet` now says so.
+- **A phone draws a `plate` in one piece.** Cut a bent road into pieces yourself, or the ground comes through its middle.
+- **Keep raised ground 10 cm under the floor of a model.** The ground has a height only every 2 m.
+- **A `deck` in a model takes the map's own rails off a small bridge** that it draws, and people still walk over it.
 
 ## The Marienhospital
 

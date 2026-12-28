@@ -1,0 +1,13 @@
+{
+  "id": "bildstock-stromberger-strasse",
+  "name": "Sträucher am Bildstock an der Stromberger Straße",
+  "by": "LordV1st",
+  "checked": "2026-12-28",
+  "notes": "Seen in photos by Ath (CC0) on Wikimedia Commons: tall shrubs stand some steps behind the shrine. The kinds and sizes are estimated.",
+  "bushes": [
+    {"at": [51.8179344, 8.1528736], "kind": "hornbeam", "tall": 2.5, "wide": 2.2},
+    {"at": [51.8179673, 8.1528215], "kind": "hornbeam", "tall": 2.3, "wide": 2},
+    {"at": [51.8179553, 8.1528582], "kind": "hornbeam", "tall": 2.6, "wide": 2.2}
+  ],
+  "clear": {"trees": [ [ [51.817954, 8.1528223], [51.8179367, 8.1528557], [51.8179057, 8.1528137], [51.817923, 8.1527803] ] ]}
+}

@@ -49,10 +49,10 @@ function paced(spots: number[], limit: number[], most: number, from: boolean, to
 }
 
 const legOf = (from: number, to: number) => { const n = Math.max(1, Math.ceil((to - from) / STEP)); return Array.from({ length: n + 1 }, (_, k) => from + ((to - from) * k) / n); };
-/** The seconds a bus needs at least from one spot on its way to another. */
-export function needed(way: Way, from: number, to: number, fromStop: boolean, toStop: boolean) {
+/** The seconds a bus needs at least from one spot on its way to another, never faster than `most` meters a second. */
+export function needed(way: Way, from: number, to: number, fromStop: boolean, toStop: boolean, most = 21) {
   const spots = legOf(from, to);
-  return paced(spots, limits(way, spots), 21, fromStop, toStop)[spots.length - 1];
+  return paced(spots, limits(way, spots), most, fromStop, toStop)[spots.length - 1];
 }
 
 export type Ride = { /** Seconds after the start. */ t: Float32Array; /** Meters along the way. */ s: Float32Array };
@@ -60,7 +60,7 @@ export type Ride = { /** Seconds after the start. */ t: Float32Array; /** Meters
  * How one trip moves: it speeds up after each stop, slows down for bends and for the next stop, and drives between them
  * just fast enough to be on time.
  */
-export function rideOf(route: BusRoute, way: Way): Ride {
+export function rideOf(route: Pick<BusRoute, "calls" | "long">, way: Way): Ride {
   const t: number[] = [], s: number[] = [], add = (at: number, spot: number) => { if (t.length && at <= t[t.length - 1]) at = t[t.length - 1] + 0.01; t.push(at); s.push(spot); };
   const legs: { at: number; come: number; go: number; stands: boolean }[] = route.calls.map(([, at, come, go]) => ({ at, come, go, stands: true }));
   if (!legs.length || (legs[0].at > 0.5 && legs[0].come > 0)) legs.unshift({ at: 0, come: 0, go: 0, stands: false });
@@ -70,7 +70,7 @@ export function rideOf(route: BusRoute, way: Way): Ride {
     if (a) {
       const spots = legOf(a.at, b.at), n = spots.length - 1, limit = limits(way, spots), need = Math.max(0.5, b.come - a.go);
       let low = 5, high = FASTEST, times = paced(spots, limit, high, a.stands, b.stands);
-      if (times[n] < need) {
+      if (times[n] < need - 1e-3) {
         for (let k = 0; k < 12; k++) { const mid = (low + high) / 2; if (paced(spots, limit, mid, a.stands, b.stands)[n] > need) low = mid; else high = mid; }
         times = paced(spots, limit, high, a.stands, b.stands);
       }
@@ -98,8 +98,8 @@ export function secondsIn(timeZone: string, now = new Date()) {
   return h * 3600 + m * 60 + s + now.getMilliseconds() / 1000;
 }
 const DAY = 86400;
-/** Seconds from one moment to the next time that the clock shows another. */
-export const until = (at: number, now: number) => (((at - now) % DAY) + DAY) % DAY;
+/** Seconds from one moment to the next time that the clock shows another. A timetable can start over sooner than after a `day`. */
+export const until = (at: number, now: number, day = DAY) => (((at - now) % day) + day) % day;
 /** The first and last moment that a bus is on this map. */
 export const serviceOf = (file: BusFile): [number, number] => file.routes.reduce(([a, b], r) => [Math.min(a, r.starts[0]), Math.max(b, r.starts[r.starts.length - 1] + r.long)], [Infinity, -Infinity]);
 /** The moment of the timetable to show. When no bus runs, it is the one twelve hours away, where the hands of a clock look the same. */
@@ -116,12 +116,14 @@ export function tripsAt(file: BusFile, t: number) {
   file.routes.forEach((r, route) => { for (const start of r.starts) if (t >= start && t <= start + r.long) out.push({ route, start }); });
   return out;
 }
-export type Departure = { line: number; to: string; at: number };
+export type Departure = { trip: string; line: number; to: string; at: number };
 /** The next buses that people can get on at a stop. The day starts over at its end. */
 export function departuresAt(file: BusFile, stop: number, t: number, most: number): Departure[] {
   const all: Departure[] = [];
-  for (const r of file.routes) for (const [at, , , , due] of r.calls) if (at === stop && due >= 0) for (const start of r.starts) all.push({ line: r.line, to: r.to, at: start + due });
+  file.routes.forEach((r, route) => { for (const [at, , , , due] of r.calls) if (at === stop && due >= 0) for (const start of r.starts) all.push({ trip: `${route}:${start}`, line: r.line, to: r.to, at: start + due }); });
   return all.sort((a, b) => until(a.at, t) - until(b.at, t) || a.line - b.line).filter((d, i, l) => !l.slice(0, i).some((o) => o.line === d.line && o.to === d.to && o.at === d.at)).slice(0, most);
 }
+/** The next bus of each line that people can get on at one of these stops, what leaves first at the top: its trip, where it goes, and the minute that the timetable prints. */
+export const leavingAt = (file: BusFile, stops: ReadonlySet<number>, t: number) => [...stops].flatMap((stop) => departuresAt(file, stop, t, Infinity)).sort((a, b) => until(a.at, t) - until(b.at, t)).filter((d, i, l) => l.findIndex((o) => o.line === d.line) === i);
 /** A time as the timetable prints it. */
 export const clockOf = (t: number) => { const m = Math.floor(until(t, 0) / 60); return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; };

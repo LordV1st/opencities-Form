@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { groundFrom } from "./bridges.mjs";
 import { groundOf } from "../engine/hills.ts";
 import { zeroOf } from "../engine/sea.mjs";
-import { groundWith, LINES, NOTHING, THINGS, thingsWith, treesWith, waterWith } from "./extras.mjs";
+import { fieldsWith, groundWith, LINES, NOTHING, THINGS, thingsWith, treesWith, waterWith } from "./extras.mjs";
 import { inside } from "./geo.mjs";
 import { placeModel, replacedBy } from "./models.mjs";
 import { withoutEchoes } from "./power.mjs";
@@ -73,7 +73,9 @@ export function wholeOf(folder) {
   if (credits.length) place.sources = [...place.sources, ...credits];
   if (extras.some((x) => x.pits)) place.pits = pitsOf(place, extras);
   if (extras.some((x) => x.clear?.things || [...THINGS, ...LINES].some((k) => x[k]))) files["street-things.json"] = JSON.stringify(thingsWith(existsSync(join(folder, "street-things.json")) ? read(folder, "street-things.json") : NOTHING, extras, place.center));
-  if (extras.some((x) => x.mouths)) files["water.json"] = JSON.stringify(waterWith(read(folder, "water.json"), extras, place.center));
+  if (extras.some((x) => x.clear?.crops)) files["fields.json"] = JSON.stringify(fieldsWith(read(folder, "fields.json"), extras, place.center));
+  const drawn = all(folder, "models").filter((m) => m.deck);
+  if (drawn.length || extras.some((x) => x.mouths)) files["water.json"] = JSON.stringify(waterWith(read(folder, "water.json"), extras, place.center, drawn));
   return { place, scene, files, apart: true };
 }
 /** Changes a place to one that is kept in parts, or tidies one after a merge brought its models back into `scene.json`. */

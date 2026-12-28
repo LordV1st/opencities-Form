@@ -557,6 +557,8 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     /** Where each car is while someone roams, and which way it goes. */
     cars: traffic.solid,
     trafficState: traffic.cars,
+    /** The motorways that pass a spot, and a seat in one of their cars. */
+    motorways: traffic.motorways, boardCar: traffic.board,
     /** The time of day of the traffic, where it follows public counts. */
     trafficClock: traffic.clock,
     /** Match the last picture of this map, including which cars can be bumped into. */
@@ -567,6 +569,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     streamTrees: Boolean(extras.scenery),
     treeStatus: detail.treeStatus,
     year: detail.year,
+    sink: detail.sink,
     warmYear: detail.warmYear,
     treesReady: detail.treesReady,
     treesFailed: detail.treesFailed,

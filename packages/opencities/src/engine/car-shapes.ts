@@ -6,6 +6,8 @@ export type Model = {
   long: number; wide: number; tall: number;
   /** How far in front of its middle the front axle is, and how far the back one is behind it. */
   axles: [front: number, back: number]; wheel: number;
+  /** Where its red lamps glow at night, if that isn't the usual spot at its very end: to the side, up and back from its middle. */
+  tail?: [side: number, up: number, back: number];
   /** Where the people sit, for the view through the windows: half the cabin's width, the lower and upper edge of the windows, and the back and front end of the glass. */
   room: { half: number; low: number; high: number; back: number; front: number; /** Where the first row of seats stands, how far apart the rows are, and how many there are. */ seats: [first: number, apart: number, rows: number] };
   shape(detail: 0 | 1 | 2): Coachwork;

@@ -1,0 +1,16 @@
+[
+  {"id": "flint", "uid": "bf05f40126b143fc93732c48b0d0a748", "faces": 45000},
+  {"id": "quarry", "uid": "3e04f0b053b1442fb11f3bcb6c152637", "faces": 90000},
+  {"id": "ammonite", "uid": "b2feb4738420453a81a012fca70efe7c", "faces": 45000},
+  {"id": "inoceramus", "uid": "6bede74b83e34884bb7ebeeb0c14cf5b", "faces": 40000},
+  {"id": "fern", "uid": "26162cd18f6747c69d3353aae7274c2f", "faces": 40000},
+  {"id": "bark", "uid": "93d8fa089bc748f18fc7ea543475cd80", "faces": 35000},
+  {"id": "pyrite", "uid": "41ec3f43cbc34843a5a55621a5faf8f8", "faces": 35000, "rough": 0.3, "metal": 0.9},
+  {"id": "coal", "uid": "aee82ed37c66484684afa891e3cab831", "faces": 35000, "rough": 0.45},
+  {"id": "sphalerite", "uid": "22e7da6b9aea43ebb2437a9fb463b5cf", "faces": 30000, "rough": 0.35},
+  {"id": "calcite", "uid": "c8484fd6e4ba483b844e843be31971fd", "faces": 40000, "rough": 0.4},
+  {"id": "goniatite", "uid": "b2e82f13ac304060b5296cbcd60b7e01", "faces": 45000, "rough": 0.5},
+  {"id": "cores", "uid": "a73ec61c977847f294deae7d6802522f", "faces": 60000, "crop": [[-0.405, -1, -0.21], [0.42, 1, 0.225]]},
+  {"id": "trilobite", "uid": "25a7c343e9544d0688a40921c0694b4d", "faces": 45000, "rough": 0.55, "paint": [0.17, 0.135, 0.105]},
+  {"id": "quartzite", "uid": "824925fe803049bf83ec8e69ac6de1a5", "faces": 40000}
+]

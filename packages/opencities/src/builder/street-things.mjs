@@ -4,7 +4,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { drawnIn } from "./drawn.mjs";
-import { boxOf, inside, METERS } from "./geo.mjs";
+import { boxOf, homesIn, inside, METERS } from "./geo.mjs";
 import { readExtract } from "./extract.mjs";
 import { faceOf, SIGNS } from "../engine/street-signs.ts";
 import { deltas, together } from "./paving.mjs";
@@ -210,11 +210,10 @@ export async function addStreetThings(folder, say, { extract }) {
   const maps = extract.split(",").map((file) => readExtract(file, QUESTIONS, box)), [ways, spots, lots] = QUESTIONS.map((_, i) => together(maps.map((m) => m[i])));
   const lineOf = (w) => { const kept = w.geometry.map((p, i) => [p, w.nodes?.[i]]).filter(([p]) => p); return { id: w.id, tags: w.tags, line: kept.map(([p]) => xy(p)), nodes: kept.map(([, n]) => n) }; };
   const paving = read("paving.json"), scene = read("scene.json"), old = read("street-things.json"), parked = read("parking.json"), undo = (d) => { let x = 0, y = 0; const l = []; for (let i = 0; i < d.length; i += 2) l.push([(x += d[i]) / 10, (y += d[i + 1]) / 10]); return l; };
-  const ring = (c) => { const l = []; for (let i = 0; i + 1 < c.length; i += 2) l.push([c[i] / 2, c[i + 1] / 2]); return l; };
   const nodes = spots.map((n) => ({ id: n.id, tags: n.tags, at: xy(n) })).filter((n) => near(n.at)), skip = old?.skip ?? {};
   const got = thingsOf({
     roads: ways.map(lineOf).filter((r) => r.line.length > 1), nodes, skip, towns: townsIn(place.center),
-    homes: [...scene.parts.map((p) => [p, p.findIndex((v) => typeof v === "string" && /^[wr]\d/.test(v))]).filter(([, i]) => i > 0).map(([p, i]) => ring(p.slice(i + 1))), ...scene.buildings.map((b) => ring(b.slice(2)))],
+    homes: homesIn(scene),
     widths: (paving?.lines ?? []).filter(([kind]) => kind > 1).map(([, wide, ...d]) => ({ wide: wide / 10, line: undo(d) })),
     zebras: (paving?.marks ?? []).filter(([wide]) => wide === 400).map(([, , , ...d]) => undo(d)),
     stops: (read("buses.json")?.stops ?? []).map((s) => ({ ...s, at: s.at.map((v) => v / 10) })), heights: read("lamp-heights.json")?.heights ?? {},

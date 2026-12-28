@@ -19,7 +19,7 @@ export const vehicleVertex = /* glsl */ `
           float pivot = sign(p.x) * aMove.z, a = p.x - pivot; c = cos(aDrive.y); s = sin(aDrive.y);
           p.x = pivot + a * c + q.y * s; q.y = q.y * c - a * s; n.xz = vec2(n.x * c + n.z * s, n.z * c - n.x * s);
         }
-        p.yz = q + aMove.yx; vSpin = 1.0;
+        p.yz = q + aMove.yx; vSpin = step(0.0, aMove.z); // A lid doesn't spin, so snow stays on it.
       } else if (aMove.y < -0.5) {
         // A door comes out first, and then slides away.
         p.x -= aMove.z * smoothstep(0.0, 0.3, aDrive.w); p.z += aMove.x * smoothstep(0.2, 1.0, aDrive.w);
@@ -30,7 +30,7 @@ export const vehicleVertex = /* glsl */ `
     vEye = transpose(mat3(instanceMatrix)) * (cameraPosition - instanceMatrix[3].xyz) / (size * size);
     vec4 mv = modelViewMatrix * world; vDist = -mv.z; gl_Position = projectionMatrix * mv;
     // Windows, lamps and seams lie on the body like stickers, so they win from a few centimeters behind it.
-    float lift = vMade == ${MADE.paint}.0 || vMade == ${MADE.rubber}.0 || vMade == ${MADE.hollow}.0 ? 0.0 : vMade == ${MADE.glass}.0 ? 0.018 : vMade == ${MADE.open}.0 ? 0.014 : vMade == ${MADE.plain}.0 || vMade == ${MADE.rim}.0 || vMade == ${MADE.metal}.0 || vMade == ${MADE.lens}.0 ? 0.012 : 0.024;
+    float lift = vMade == ${MADE.paint}.0 || vMade == ${MADE.coat}.0 || vMade == ${MADE.rubber}.0 || vMade == ${MADE.hollow}.0 ? 0.0 : vMade == ${MADE.glass}.0 ? 0.018 : vMade == ${MADE.open}.0 ? 0.014 : vMade == ${MADE.plain}.0 || vMade == ${MADE.rim}.0 || vMade == ${MADE.metal}.0 || vMade == ${MADE.lens}.0 ? 0.012 : 0.024;
     vec4 up = projectionMatrix * vec4(mv.xyz * (1.0 - lift * size / max(0.5, length(mv.xyz))), 1.0);
     gl_Position.z = up.z / up.w * gl_Position.w;
   }`;
@@ -92,12 +92,12 @@ export const vehicleFragment = /* glsl */ `
     light *= mix(0.62, 1.0, smoothstep(0.0, 0.75, vAt.y));
     vec3 r = reflect(-eye, n); float facing = max(dot(n, eye), 0.0), edge = pow(1.0 - facing, 5.0), spark = pow(max(dot(r, uDisc), 0.0), 220.0) * step(0.001, sun);
     bool blinks = uBlink > 0.5 && (vSelf.z > 1.5 || (vSelf.z > 0.5 && vAt.x > 0.0) || (vSelf.z < -0.5 && vAt.x < 0.0));
-    if (${is("paint")}) {
+    if (${is("paint", "coat")}) {
       #ifdef WORDS
       // Red from the front to the middle, cut at a slant, as on the buses of this region.
       if (vTint.y > 0.5 && vAt.y < 2.68 && vAt.z > 1.35 - (vAt.y - 0.4) * 0.75) c *= vec3(0.80, 0.09, 0.11);
       #else
-      c *= vTint;
+      if (${is("paint")}) c *= vTint;
       #endif
       // Clear coat over the paint, with some dust along the bottom.
       c = mix(c, vec3(0.36, 0.34, 0.31), 0.22 * (0.4 + hash(3.0)) * (1.0 - smoothstep(0.2, 0.75, vAt.y)));
@@ -122,7 +122,7 @@ export const vehicleFragment = /* glsl */ `
       #endif
     } else if (${is("plate", "white")}) c = c * light + uNight * vec3(0.10, 0.10, 0.09);
     if (${is("lens")}) { float coat = 0.06 + 0.8 * edge; c = c * light * (1.0 - coat) + around(r, 0.02) * coat + uGlare * spark; }
-    else if (!(${is("paint", "glass", "open", "metal", "rim", "display", "plate", "white")})) c *= light;
+    else if (!(${is("paint", "coat", "glass", "open", "metal", "rim", "display", "plate", "white")})) c *= light;
     c = max(c, vec3(0.0)) + glow;
     if (vSpin < 0.5) c = mix(c, vec3(0.90, 0.92, 0.95) * light, uSnow * 0.75 * smoothstep(0.62, 0.92, n.y));
     gl_FragColor = vec4(haze(c, vDist), 1.0);
@@ -170,16 +170,17 @@ export const beamFragment = /* glsl */ `
     gl_FragColor = vec4(vec3(1.0, 0.93, 0.78) * uNight * 0.36 * vShow * one * smoothstep(0.0, 0.14, far) * pow(1.0 - far, 1.7) * (1.0 - smoothstep(uFar * 0.25, uFar * 0.8, vDist)), 1.0);
   }`;
 
-/** The glow around the lamps after dark, seen from the side they shine to. `position` is the corner of a glow, and `aLamp` says which lamp: left or right, front or back. `aBox` is half the width and length of the vehicle, its height (below zero when it has no lamps in front), and how much of it shows, plus 2 when it brakes. */
+/** The glow around the lamps after dark, seen from the side they shine to. `position` is the corner of a glow, and `aLamp` says which lamp: left or right, front or back. `aBox` is half the width and length of the vehicle, 0 when it has no lamps in front, and how much of it shows, plus 2 when it brakes. `aTail` is where its red lamps are: to the side, up and back. */
 export const glowVertex = /* glsl */ `
-  uniform float uNight, uFar; attribute vec4 aBox; attribute vec2 aLamp; varying vec2 vUv; varying vec3 vGlow;
+  uniform float uNight, uFar; attribute vec4 aBox; attribute vec3 aTail; attribute vec2 aLamp; varying vec2 vUv; varying vec3 vGlow;
   void main() {
-    float front = step(0.0, aLamp.y), brakes = step(1.5, aBox.w), big = step(2.2, abs(aBox.z)), size = mix(0.34 + 0.16 * brakes, 0.5, front);
-    vec4 world = instanceMatrix * vec4(aLamp.x * aBox.x * 0.76, mix(mix(0.86, 1.05, big), 0.70, front), aLamp.y * (aBox.y + 0.04), 1.0), mv = modelViewMatrix * world;
+    float front = step(0.0, aLamp.y), brakes = step(1.5, aBox.w), size = mix(0.34 + 0.16 * brakes, 0.5, front);
+    vec3 lamp = mix(aTail, vec3(aBox.x * 0.76, 0.70, aBox.y), front);
+    vec4 world = instanceMatrix * vec4(aLamp.x * lamp.x, lamp.y, aLamp.y * (lamp.z + 0.04), 1.0), mv = modelViewMatrix * world;
     vec3 way = normalize((modelViewMatrix * vec4(normalize(instanceMatrix[2].xyz) * aLamp.y, 0.0)).xyz);
     float dist = length(mv.xyz), seen = smoothstep(0.05, 0.85, dot(way, -mv.xyz / dist)) * (1.0 - smoothstep(uFar * 0.45, uFar * 0.9, dist));
     vUv = position.xy;
-    vGlow = mix(vec3(1.0, 0.08, 0.05) * (0.45 + 0.55 * brakes), vec3(1.0, 0.94, 0.82) * 0.85, front) * seen * min(1.0, aBox.w - 2.0 * brakes) * uNight * (1.0 - front * step(aBox.z, 0.0));
+    vGlow = mix(vec3(1.0, 0.08, 0.05) * (0.45 + 0.55 * brakes), vec3(1.0, 0.94, 0.82) * 0.85, front) * seen * min(1.0, aBox.w - 2.0 * brakes) * uNight * (1.0 - front * step(aBox.z, 0.5));
     // From far away it stays a dot.
     mv.xyz += vec3(position.xy * max(size, dist * 0.0021), 0.0) - mv.xyz / dist * 0.3;
     gl_Position = projectionMatrix * mv;

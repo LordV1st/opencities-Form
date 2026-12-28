@@ -2,7 +2,7 @@
 //   node eigene-seite/bauen.mjs            a draft, with gaps marked where the operator's details are missing
 //   node eigene-seite/bauen.mjs --fertig   for the public page. It stops when a detail is missing
 //   node eigene-seite/bauen.mjs --ausblick a preview that also lists the themes that are still being made
-//   node eigene-seite/bauen.mjs --ohne=a2  leaves out live data and what shows it, here the A2. Also "wetter". Goes together with the others
+//   node eigene-seite/bauen.mjs --ohne=a2  leaves out live data and what shows it, here the A2. Also "wetter" and "flug". Goes together with the others
 //   node eigene-seite/bauen.mjs --ordner   only the folder and no zip, which is faster. Goes together with the others
 // Run `npm run prepare-data -w site` first, whenever something in places/de/oelde changed.
 import { execFileSync } from "node:child_process";
@@ -20,9 +20,12 @@ import { layRoofs, plantsOn } from "./daecher.mjs";
 import { discreet, FIRM, isHome, livedHouses, livedOf, streetsOf } from "./haeuser.mjs";
 import { added, besides, correct, moved, renamed, roofless } from "./korrigieren.mjs";
 import { SOURCES } from "./live/quellen.js";
-import { madeFrom, photographersOf, REBUILT, tappable } from "./nachgebaut.mjs";
-import { inWords, monthOf, number } from "./seite/bau.js";
+import { madeFrom, MONUMENT_PHOTOGRAPHERS, photographersOf, REBUILT, tappable } from "./nachgebaut.mjs";
+import { inWords, monthOf, number, together } from "./seite/bau.js";
+import { EACH } from "./seite/einwohner.js";
+import { GROUND } from "./seite/klima.js";
 import { wordsOf } from "./seite/natur.js";
+import { FINDS } from "./seite/tiefe.js";
 
 const here = dirname(fileURLToPath(import.meta.url)), root = join(here, ".."), made = join(root, ".cache/eigene-seite"), out = join(made, "oelde"), final = process.argv.includes("--fertig");
 /** What this page does without, by the names in live/quellen.js. */
@@ -45,6 +48,8 @@ if (!place.ground) fail("The sharp ground is missing. Unpack its tiles into .cac
 
 // Without them the page would lose the theme and nobody would notice.
 if (final && !place.past) fail("The old maps and photos are missing. Unpack their tiles into .cache/past, then run: npm run prepare-data -w site");
+// Nothing goes public that its owner may not have licensed.
+if (final) for (const { name, unconfirmed } of place.sources) if (unconfirmed) fail(`"${name}" can't go public yet. ${unconfirmed}. Once it is confirmed, take "unconfirmed" out of that source in place.json. SOURCES.md says what was made from it`);
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(to, { recursive: true });
@@ -98,14 +103,18 @@ const { file: roofs, lost, missed } = layRoofs({ file: potential, center: place.
 if (missed.length) fail(`"ohneDach" in korrekturen.json names spots where the state's file has no roof, so nothing was taken out there: ${missed.map((at) => at.join(", ")).join("; ")}. Put each one in the middle of a colored roof, or take it out.`);
 console.log(`Solar potential: ${roofs.pieces.filter((p) => p.length).length} roofs in ${roofs.pieces.flat().length} pieces. ${lost} are too small for a color or have no roof on the map.`);
 
+const rounds = readdirSync(join(here, "rundum")).filter((f) => f.endsWith(".glb")).map((f) => f.slice(0, -4));
+
 // The viewer and the page, in files that are named after what is in them.
 const { metafile } = await build({
-  entryPoints: { karte: join(here, "seite/karte.js") }, bundle: true, splitting: true, minify: true, format: "esm", target: "es2022", metafile: true, logLevel: "warning",
+  entryPoints: { karte: join(here, "seite/karte.js") }, bundle: true, splitting: true, loader: { ".glb": "file", ".webp": "file" }, minify: true, format: "esm", target: "es2022", metafile: true, logLevel: "warning",
   define: { KARTE: JSON.stringify({ id: place.id, center: place.center, box: drawnIn(source, place)?.box ?? [-place.reach, -place.reach, place.reach, place.reach] }), AUSBLICK: String(process.argv.includes("--ausblick")), OHNE: JSON.stringify(without) },
   outdir: out, entryNames: "app/[name]-[hash]", chunkNames: "app/[name]-[hash]", assetNames: "app/[name]-[hash]", absWorkingDir: root,
   plugins: [helperBundle, { name: "oelde", setup(b) {
     b.onResolve({ filter: /^oelde:/ }, (a) => ({ path: `${a.path.slice(6)}.json`, namespace: "oelde" }));
     b.onLoad({ filter: /^namen/, namespace: "oelde" }, () => ({ contents: JSON.stringify(names), loader: "json" }));
+    // The models that people can turn around: the address of each .glb in rundum/ by its name.
+    b.onLoad({ filter: /^rundum/, namespace: "oelde" }, () => ({ contents: `${rounds.map((name, i) => `import m${i} from ${JSON.stringify(`./rundum/${name}.glb`)};`).join("\n")}\nexport default { ${rounds.map((name, i) => `${JSON.stringify(name)}: new URL(m${i}, import.meta.url).href`).join(", ")} };`, resolveDir: here, loader: "js" }));
     b.onLoad({ filter: /^daecher/, namespace: "oelde" }, () => ({ contents: JSON.stringify(roofs), loader: "file" }));
     b.onLoad({ filter: /[\\/]eigene-seite[\\/]orte\.json$/ }, () => ({ contents: JSON.stringify({ ...list, orte: [...list.orte, ...besides(extras)] }), loader: "json" }));
   } }],
@@ -151,11 +160,18 @@ const USED = {
   "nDOM50": ["Geobasis NRW, 3D-Messdaten und Oberflächenmodell (nDOM50)", "Standorte und Höhen der Bäume, dazu Form und Höhe der Hochspannungsmasten und der Verlauf ihrer Seile"],
   "Baumartenklassifikation": ["Landesbetrieb Wald und Holz Nordrhein-Westfalen, Baumartenklassifikation NRW", "Baumarten in Wäldern und vielen Hecken, vom Land aus Satellitenbildern von 2022 und 2023 berechnet, in neun Gruppen und Quadraten von zehn Metern. Kiefern und Fichten sind mit dem Luftbild vom März 2026 abgeglichen"],
   "3D-Mesh": ["Geobasis NRW, 3D-Mesh, Flüge im Mai und Juni 2024", "Farben der Hauswände, Boden der Innenstadt sowie Formen und Höhen der Schulen, nachbearbeitet"],
+  "Wikimedia Commons": ["Wikimedia Commons", "Fotos als Vorlage für die nachgebauten Denkmäler. Die Namen der Fotografen stehen weiter unten"],
+  "Schrägluftbilder": ["Kreis Warendorf, Schrägluftbilder von 2019 und das 3D-Mesh daraus", "Höhen und Dachformen von drei Kirchen, der Kapelle St. Georg, der Windmühle in Lette, der Burgmauer in Stromberg, von Haus Geist und drei weiteren Gebäuden, zusammen mit Fotos und dem Luftbild vom März 2026. Weder die Bilder noch das Mesh zeigt die Karte selbst"],
   "bDOM50": ["Geobasis NRW, bildbasiertes Oberflächenmodell (bDOM50), Flug im März 2026", "Formen und Höhen im Bewegungspark, ergänzt nach dem Luftbild und eigenen Fotos"],
   "Historische Karten": ["Geobasis NRW, Preußische Uraufnahme und Neuaufnahme", "Karten um 1840 und um 1900 in der Zeitreise, zugeschnitten und verkleinert"],
   "Historische Luftbilder 1962": ["Geobasis NRW, Hansa Luftbild AG (Urheber), Landesarchiv NRW (Eigentümer), Bestand RW 0230", "Luftbild von 1962 in der Zeitreise, zugeschnitten, verkleinert und an den Lücken eingefärbt"],
   "Historische Luftbilder ab 1978": ["Geobasis NRW, Historische Digitale Orthophotos", "Luftbilder von 1978 bis 2024 in der Zeitreise, zugeschnitten, verkleinert und an den Lücken aus dem nächsten Jahrgang ergänzt"],
   "Starkregengefahren": ["© BKG (2026) dl-de/by-2-0, Hinweiskarte Starkregengefahren", "Wassertiefen bei Starkregen, auf zwei Meter vereinfacht und auf das Gelände der Karte gelegt. Hinter dem Link stehen die Datenquellen des Bundesamts für Kartographie und Geodäsie"],
+  "Bohrungen NRW": ["© Geowissenschaftliche Daten: Bohrungen NRW @ Geologischer Dienst NRW, 2026", "Schichten der Bohrung 44356 von 1938 im Fahrstuhl in die Tiefe. Daten verändert: Farben und Muster typisch gewählt, Neigung der Schichten zwischen den genannten Tiefen angenommen"],
+  "ISGK50": ["ISGK50 @Geologischer Dienst NRW, 28.12.2026", "Name und Alter der obersten Kreideschichten an der Bohrung, aus der Geologischen Karte 1 : 50.000"],
+  "Geothermie": ["Auszug aus dem Fachinformationssystem Geothermie von Nordrhein-Westfalen; – Hrsg.: Geologischer Dienst NRW; Krefeld, 28.12.2026", "Temperatur im Untergrund an der Bohrung, aus einem Modell für drei Tiefen, dazwischen gerechnet"],
+  "Poly Haven": ["Poly Haven", "Scans von Gestein, Metall und Holz für die Wände und den Korb beim Fahrstuhl in die Tiefe. Das Gestein stammt nicht aus Oelde"],
+  "Sketchfab": ["Museen, Hochschulen und andere, veröffentlicht bei Sketchfab", "Scans der Funde beim Fahrstuhl in die Tiefe, verkleinert. Namen und Lizenz jedes Fundes stehen weiter unten"],
   "RADKLIM": ["Deutscher Wetterdienst, RADKLIM 2017.002 und KOSTRA-DWD-2020", "Regen vom 10. August 2015 alle fünf Minuten für zwei Quadratkilometer, und wie viel Regen in vier Stunden rechnerisch einmal in hundert Jahren fällt. Eigene Auswahl und Summen"],
   "Orthophotos": ["Geobasis NRW, Digitale Orthophotos, Flug im März 2026", "Luftbild am Boden, zugeschnitten und nachbearbeitet, und Linien auf Straßen und Parkplätzen. Daraus ist auch abgelesen, wo Solarmodule liegen, wie hoch viele Laternen sind und wo Autos parken"],
   "Copernicus Sentinel": ["Enthält veränderte Copernicus-Sentinel-Daten 2026", "Satellitenbild vom Umland außerhalb der Karte, Aufnahme vom 9. März 2026"],
@@ -169,9 +185,11 @@ const USED = {
   "MobiData BW": ["MobiData BW, OCPDB, mit Daten von Eco-Movement und EnBW", "Live-Status der Ladesäulen, auf Oelde zugeschnitten"],
   "DELFI": ["DELFI e. V., Fahrpläne über gtfs.de", "Buslinien, Haltestellen und Zeiten sowie die Zeiten der Züge, auf Oelde zugeschnitten"],
 };
-const LICENSES = { "Copernicus Sentinel data terms (free, full and open)": link("https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice", "Nutzungsbedingungen für Copernicus-Sentinel-Daten"), "ODbL-1.0": link("https://opendatacommons.org/licenses/odbl/1-0/", "ODbL 1.0"), "Datenlizenz Deutschland Namensnennung 2.0": link("https://www.govdata.de/dl-de/by-2-0", "Datenlizenz Deutschland Namensnennung 2.0"), "Datenlizenz Deutschland Zero 2.0": link("https://www.govdata.de/dl-de/zero-2-0", "Datenlizenz Deutschland Zero 2.0"), "CC-BY-4.0": link("https://creativecommons.org/licenses/by/4.0/deed.de", "CC BY 4.0"), "CC-BY-SA-4.0": link("https://creativecommons.org/licenses/by-sa/4.0/deed.de", "CC BY-SA 4.0"), "CC-BY-SA-3.0": link("https://creativecommons.org/licenses/by-sa/3.0/deed.de", "CC BY-SA 3.0"), "CC-BY-3.0": link("https://creativecommons.org/licenses/by/3.0/deed.de", "CC BY 3.0"), "CC0-1.0": link("https://creativecommons.org/publicdomain/zero/1.0/deed.de", "CC0 1.0"), "LAL-1.3": link("https://artlibre.org/licence/lal/de/", "Lizenz Freie Kunst"), "GeoNutzV": link("https://www.gesetze-im-internet.de/geonutzv/", "GeoNutzV, laut Eintrag in der Mobilithek"), "Various open licenses": "verschiedene offene Lizenzen" };
+const LICENSES = { "Copernicus Sentinel data terms (free, full and open)": link("https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice", "Nutzungsbedingungen für Copernicus-Sentinel-Daten"), "ODbL-1.0": link("https://opendatacommons.org/licenses/odbl/1-0/", "ODbL 1.0"), "Datenlizenz Deutschland Namensnennung 2.0": link("https://www.govdata.de/dl-de/by-2-0", "Datenlizenz Deutschland Namensnennung 2.0"), "Datenlizenz Deutschland Namensnennung 2.0, as the terms of the portal say": `${link("https://www.govdata.de/dl-de/by-2-0", "Datenlizenz Deutschland Namensnennung 2.0")} nach den ${link("https://geoportal.kreis-warendorf.de/extra/nutzungsbedingungen", "Nutzungsbedingungen des Geoportals")}`, "Datenlizenz Deutschland Zero 2.0": link("https://www.govdata.de/dl-de/zero-2-0", "Datenlizenz Deutschland Zero 2.0"), "CC-BY-4.0": link("https://creativecommons.org/licenses/by/4.0/deed.de", "CC BY 4.0"), "CC-BY-SA-4.0": link("https://creativecommons.org/licenses/by-sa/4.0/deed.de", "CC BY-SA 4.0"), "CC-BY-SA-3.0": link("https://creativecommons.org/licenses/by-sa/3.0/deed.de", "CC BY-SA 3.0"), "CC-BY-3.0": link("https://creativecommons.org/licenses/by/3.0/deed.de", "CC BY 3.0"), "CC0-1.0": link("https://creativecommons.org/publicdomain/zero/1.0/deed.de", "CC0 1.0"), "LAL-1.3": link("https://artlibre.org/licence/lal/de/", "Lizenz Freie Kunst"), "GeoNutzV": link("https://www.gesetze-im-internet.de/geonutzv/", "GeoNutzV, laut Eintrag in der Mobilithek"), "Public domain": "gemeinfrei", "Various open licenses": "verschiedene offene Lizenzen" };
 const licensed = (license) => `Lizenz: ${LICENSES[license] ?? fail(`Describe this license in LICENSES: ${license}`)}`;
 const credit = ({ name, url, used, license }) => `<li>${link(url, name)}: ${used}. ${licensed(license)}</li>`;
+// Who made the scans of the finds in the shaft. The page writes their licenses in words that everybody understands.
+const finds = Object.values(FINDS).map(({ name, by, license, link: from }) => `<li>${link(from, name)}: ${safe(by)}. ${licensed({ "CC BY 4.0": "CC-BY-4.0", gemeinfrei: "CC0-1.0" }[license] ?? license)}</li>`);
 const german = new Map(extras.flatMap((x) => x.credit ?? []).filter((s) => s.german).map((s) => [s.name, s.german]));
 const sources = place.sources.map((s) => {
   const [name, used] = german.get(s.name) ?? Object.entries(USED).find(([key]) => s.name.includes(key))?.[1] ?? fail(`Describe this source in USED, or in "german" beside its "credit" in extras: ${s.name}`);
@@ -182,6 +200,8 @@ for (const source of live) if (source.credit) sources.push(credit(source.credit)
 if (Object.values(about).some((b) => b.website)) sources.push(`<li>${link("https://www.wikidata.org/wiki/Wikidata:Licensing", "Wikidata")}: Internetseiten einzelner Gebäude. ${licensed("CC0-1.0")}</li>`);
 const census = json(join(here, "baualter.json"));
 sources.push(`<li>${link("https://www.destatis.de/DE/Themen/Gesellschaft-Umwelt/Bevoelkerung/Zensus2022/_inhalt.html", `© ${census.source}, 2025`)}: Alter der Wohnhäuser in Feldern von 100 mal 100 Metern, Stand ${inWords(census.counted)}. Daten verändert: auf Oelde zugeschnitten, die Jahre ab 2010 zusammengefasst und je Feld die häufigste Zeit als Farbe gezeigt. Lizenz: ${LICENSES["Datenlizenz Deutschland Namensnennung 2.0"]}</li>`);
+const living = json(join(here, "einwohner.json"));
+sources.push(credit({ name: `© ${living.source}, 2025`, url: "https://www.destatis.de/DE/Themen/Gesellschaft-Umwelt/Bevoelkerung/Zensus2022/_inhalt.html", license: "Datenlizenz Deutschland Namensnennung 2.0", used: `Zahl der Menschen, die in Feldern von 100 mal 100 Metern wohnen, Stand ${inWords(living.counted)}. Daten verändert: auf Oelde zugeschnitten und Felder mit höchstens ${living.few} Menschen zu einer Stufe zusammengefasst` }));
 sources.push(`<li>${link("https://www.opengeodata.nrw.de/produkte/umwelt_klima/energie/solarkataster/photovoltaik/", potential.source)}, Stand ${monthOf(`${potential.edition}-01`)}: Wie viel Solarstrom einzelne Dächer liefern könnten, berechnet aus einem Laserscan von ${potential.scanned}. Daten verändert: Umrisse vereinfacht und auf die Dächer dieser Karte gelegt, Zahlen gerundet, Nummern der Gebäude weggelassen. Lizenz: ${LICENSES["Datenlizenz Deutschland Zero 2.0"]}</li>`);
 const nature = json(join(here, "naturkalender.json")), [, , hazelThen, hazelNow] = nature.signs["hazel.bloom"];
 sources.push(`<li>${link("https://opendata.dwd.de/climate_environment/CDC/observations_germany/phenology/annual_reporters/", nature.source)}: Wann Pflanzen ${nature.years.join(" und ")} blühten, grün wurden und geerntet wurden, abgerufen am ${inWords(nature.read)}. Daten verändert: Orte im Umkreis von ${nature.reach} km ausgewählt, die Mitte ihrer Termine und Mittelwerte über viele Jahre berechnet. ${licensed(nature.license)}</li>`);
@@ -189,12 +209,17 @@ const ways = json(join(here, "wege.json")), waysFrom = [...new Set(ways.editions
 sources.push(`<li>${link(ways.url, ways.source)}, Stand ${waysFrom}: Wie lange der Weg zu Supermarkt, Apotheke, Drogerie, Hausarzt und Haltestelle in Feldern von 100 mal 100 Metern dauert, zu Fuß, mit dem Rad, mit Bus oder Bahn und mit dem Auto. Daten verändert: auf Oelde zugeschnitten, aus den Farben der Karten gelesen, je Feld die Zeit des größeren Teils gezeigt und mit den Einwohnern aus dem Zensus 2022 (© Statistische Ämter des Bundes und der Länder, 2025) zu Anteilen verrechnet. Lizenz: ${LICENSES["Datenlizenz Deutschland Namensnennung 2.0"]}</li>`);
 const heat = json(join(here, "hitze.json"));
 sources.push(`<li>${link(heat.url, heat.source)}, abgerufen am ${inWords(heat.read)}: Gefühlte Temperatur am Nachmittag, Temperatur der Luft am frühen Morgen und Strom der kühlen Luft an zwei Sommertagen, mit einem Modell berechnet. Daten verändert: auf Oelde zugeschnitten und gerundet, beim Strom der Luft vereinfacht. ${licensed(heat.license)}</li>`);
+const climate = json(join(here, "klima.json"));
+sources.push(`<li>${link(climate.url, climate.source)}, abgerufen am ${inWords(climate.read)}: Jahresmittel der Temperatur, Regen, heiße Tage, Frosttage und Tage mit Schnee von ${climate.first} bis ${climate.last}. Daten verändert: auf Oelde zugeschnitten und über das Stadtgebiet gemittelt. ${licensed(climate.license)}</li>`);
+// Its own words and pictures stay with the town. Only the dates and which street belongs to which district are taken from it.
+const waste = json(join(here, "muell.json"));
+sources.push(`<li>${link(waste.source, `Stadt Oelde, Entsorgungskalender ${waste.year}`)}, gelesen am ${inWords(waste.read)}: An welchen Tagen welche Tonne geleert wird und welche Straße zu welchem Bezirk gehört. Übernommen sind nur diese Angaben. Die Fahrten der Müllwagen sind daraus und aus den Straßen von OpenStreetMap selbst berechnet und keine Angaben der Stadt.</li>`);
 const zoning = json(join(here, "plaene.json"));
 sources.push(`<li>${link(zoning.url, zoning.source)}: Umrisse, Namen, Stand und Daten der Bebauungspläne und der Änderungen des Flächennutzungsplans, abgerufen am ${inWords(zoning.read)}. Daten verändert: Schreibweise der Namen vereinheitlicht, aufgegebene Verfahren weggelassen, Flächen berechnet. Lizenz: ${LICENSES["Datenlizenz Deutschland Namensnennung 2.0"]}</li>`);
 const monuments = json(join(here, "denkmale.json"));
 sources.push(`<li>${link("https://www.geoportal.nrw/", monuments.source)}: Umrisse, Beschreibungen und Daten der Denkmäler, abgerufen am ${inWords(monuments.read)}. Daten verändert: Texte kurz und neu geschrieben, Bodendenkmäler vergröbert, Anschriften von Wohnhäusern weggelassen. Lizenz: ${LICENSES["Datenlizenz Deutschland Zero 2.0"]}</li>`);
 // The photos' licenses ask for the names of those who took them. They stand here once, and not at each building.
-const { credits, unknown } = photographersOf([...Object.values(edits.buildings), ...added].flatMap((b) => b.shapeSources ?? []));
+const { credits, unknown } = photographersOf([...Object.values(edits.buildings), ...added].flatMap((b) => b.shapeSources ?? []), MONUMENT_PHOTOGRAPHERS);
 if (unknown.length) fail(`Look up at Wikimedia Commons who took these photos, and add them to PHOTOGRAPHERS in nachgebaut.mjs: ${unknown.join("; ")}`);
 const photographers = Object.entries(credits).map(([license, people]) => `<li>${[...people].map(safe).join(", ")}. ${licensed(license)}</li>`);
 
@@ -209,9 +234,9 @@ const fill = {
   DSB: who.datenschutzbeauftragte ? `<p>Datenschutzbeauftragte Stelle: ${safe(who.datenschutzbeauftragte)}</p>` : "",
   GRUNDLAGE: LAW[who.betreiberart] ?? "Anbieter", POSTFACH: `<p>${MAILBOX}</p>`,
   HINWEIS: KINDS[who.betreiberart] ?? need("betreiberart", "Wer die Seite betreibt: privat, Verein oder Stadt Oelde"),
-  FAHRPLANTAG: day, DACHSTAND: monthOf(`${potential.edition}-01`), DACHSCAN: String(potential.scanned), FELDERJAHR: String(json(join(from, "fields.json")).year), WINDSTAND: asked, SOLARSTAND: inWords(solar.read), ZAEHLJAHR: String(counted.year), GUTACHTEN: counted.town, LADESTAND: inWords(charging.edition), PLANSTAND: inWords(zoning.read), DENKMALSTAND: inWords(monuments.read), WEGESTAND: waysFrom, WEGESEITE: ways.url, NATURSTAND: inWords(nature.read), NATURUMKREIS: String(nature.reach), NATURHOEHE: String(nature.highest), NATURMINDESTENS: String(nature.few), NATURORTE1976: String(nature.stations[0]), NATURORTE2026: String(nature.stations[1]), HASELALT: wordsOf(hazelThen), HASELNEU: wordsOf(hazelNow), HITZETYPISCH: number(heat.evening[0], 1), HITZEEXTREM: number(heat.evening[1], 1), HITZEQUELLE: safe(heat.source), GRENZSTAND: inWords(json(join(source, "border.json")).checked), LUFTBILDTAG: inWords(solar.photo.flown), LATERNEN: things.lamps.length.toLocaleString("de-DE"), TYPISCH: `etwa ${(Math.round(things.usual.length / 50) * 50).toLocaleString("de-DE")}`, DINGESTAND: inWords(things.read), GEPARKT: json(join(from, "parked-cars.json")).cars.length.toLocaleString("de-DE"), STAND: new Intl.DateTimeFormat("de-DE", { dateStyle: "long", timeZone: "Europe/Berlin" }).format(new Date()),
+  FAHRPLANTAG: day, DACHSTAND: monthOf(`${potential.edition}-01`), DACHSCAN: String(potential.scanned), FELDERJAHR: String(json(join(from, "fields.json")).year), WINDSTAND: asked, SOLARSTAND: inWords(solar.read), ZAEHLJAHR: String(counted.year), GUTACHTEN: counted.town, LADESTAND: inWords(charging.edition), PLANSTAND: inWords(zoning.read), DENKMALSTAND: inWords(monuments.read), WENIGE: String(living.few), SAEULENMETER: number(EACH, 1), WEGESTAND: waysFrom, WEGESEITE: ways.url, MUELLSEITE: waste.source, MUELLJAHR: String(waste.year), MUELLSTAND: inWords(waste.read), MUELLFEHLT: together(waste.missing), SCHADSTOFFE: together(waste.toxic.map((d) => new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${d}T12:00:00Z`)))), NATURSTAND: inWords(nature.read), NATURUMKREIS: String(nature.reach), NATURHOEHE: String(nature.highest), NATURMINDESTENS: String(nature.few), NATURORTE1976: String(nature.stations[0]), NATURORTE2026: String(nature.stations[1]), HASELALT: wordsOf(hazelThen), HASELNEU: wordsOf(hazelNow), HITZETYPISCH: number(heat.evening[0], 1), HITZEEXTREM: number(heat.evening[1], 1), HITZEQUELLE: safe(heat.source), KLIMAFELDER: String(climate.squares), KLIMABODEN: String(GROUND), KLIMASEITE: climate.url, KLIMAQUELLE: safe(climate.source), KLIMASTAND: inWords(climate.read), GRENZSTAND: inWords(json(join(source, "border.json")).checked), LUFTBILDTAG: inWords(solar.photo.flown), LATERNEN: things.lamps.length.toLocaleString("de-DE"), TYPISCH: `etwa ${(Math.round(things.usual.length / 50) * 50).toLocaleString("de-DE")}`, DINGESTAND: inWords(things.read), GEPARKT: json(join(from, "parked-cars.json")).cars.length.toLocaleString("de-DE"), STAND: new Intl.DateTimeFormat("de-DE", { dateStyle: "long", timeZone: "Europe/Berlin" }).format(new Date()),
   STROMSTAND: inWords(power.read), STROMFLUG: power.flown.map(({ on, where }) => `${where ? `${{ northeast: "im Nordosten" }[where] ?? need(where, "Himmelsrichtung auf Deutsch")} ` : ""}${on.length > 7 ? `am ${inWords(on)}` : `im ${monthOf(`${on}-01`)}`}`).join(", "),
-  LIVE: asks, DATEN: sources.join("\n"), FOTOGRAFEN: photographers.join("\n"),
+  LIVE: asks, DATEN: sources.join("\n"), FOTOGRAFEN: photographers.join("\n"), FUNDE: finds.join("\n"),
   MELDEN: who.email ? `<h3>Etwas stimmt nicht?</h3><p>Hinweise sind willkommen: ${mail()}</p>` : "",
   VERSION: safe(built), KARTE_JS: short(entry), KARTE_CSS: styled("karte"), TEXT_CSS: styled("text"),
 };

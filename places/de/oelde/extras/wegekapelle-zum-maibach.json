@@ -1,0 +1,16 @@
+{
+  "id": "wegekapelle-zum-maibach",
+  "name": "Zaun und Sträucher an der Wegekapelle Zum Maibach",
+  "by": "LordV1st",
+  "checked": "2026-12-28",
+  "notes": "Seen in photos by Ath (CC0) on Wikimedia Commons: a low fence of boards beside the chapel, and shrubs on its other side. The kinds and sizes are estimated.",
+  "fences": [
+    {"line": [ [51.8668119, 8.1743333], [51.8668119, 8.174377] ], "kind": "boards", "tall": 1.1}
+  ],
+  "bushes": [
+    {"at": [51.8668038, 8.1742876], "kind": "hornbeam", "tall": 2.4, "wide": 1.4},
+    {"at": [51.8668146, 8.1742825], "kind": "hornbeam", "tall": 3, "wide": 1.8},
+    {"at": [51.8667948, 8.1742883], "kind": "privet", "tall": 0.8, "wide": 1}
+  ],
+  "clear": {"trees": [ [ [51.86682, 8.1742897], [51.86682, 8.1743363], [51.8667751, 8.1743363], [51.8667751, 8.1742897] ] ]}
+}

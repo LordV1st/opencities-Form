@@ -335,6 +335,18 @@
       "used": "Colors of walls, the paving of the town center, and the shapes of the schools and the town hall"
     },
     {
+      "name": "Photographers at Wikimedia Commons",
+      "license": "Various open licenses",
+      "url": "https://commons.wikimedia.org/wiki/",
+      "used": "Photos of the listed monuments, only looked at to build them. SOURCES.md names who took them"
+    },
+    {
+      "name": "Kreis Warendorf, Schrägluftbilder 2019",
+      "license": "Datenlizenz Deutschland Namensnennung 2.0, as the terms of the portal say",
+      "url": "https://geoportal.kreis-warendorf.de/",
+      "used": "Heights and roofs of three churches, a chapel, a windmill, a castle wall and Haus Geist, and the shapes of three more buildings, measured in the photos and in the 3D mesh made from them"
+    },
+    {
       "name": "Terrain Tiles (Mapzen, hosted by AWS)",
       "license": "Various open licenses",
       "url": "https://github.com/tilezen/joerd/blob/master/docs/attribution.md",
@@ -369,6 +381,36 @@
       "license": "Datenlizenz Deutschland Namensnennung 2.0",
       "url": "https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_hwk_srg.pdf",
       "used": "How deep water would stand after heavy rain, simplified and laid on the ground of this map"
+    },
+    {
+      "name": "© Geowissenschaftliche Daten: Bohrungen NRW @ Geologischer Dienst NRW, 2026",
+      "license": "Datenlizenz Deutschland Namensnennung 2.0",
+      "url": "https://www.bohrungen.nrw.de/?bnum=44356",
+      "used": "The layers of the public borehole 44356 of 1938, for the lift into the ground"
+    },
+    {
+      "name": "ISGK50 @Geologischer Dienst NRW, 28.12.2026",
+      "license": "Datenlizenz Deutschland Namensnennung 2.0",
+      "url": "https://www.wms.nrw.de/gd/gk50?service=WMS&version=1.3.0&Request=GetCapabilities",
+      "used": "Name and age of the uppermost chalk at the borehole"
+    },
+    {
+      "name": "Auszug aus dem Fachinformationssystem Geothermie von Nordrhein-Westfalen; – Hrsg.: Geologischer Dienst NRW; Krefeld, 28.12.2026",
+      "license": "Datenlizenz Deutschland Namensnennung 2.0",
+      "url": "https://www.geothermie.nrw.de/",
+      "used": "Temperatures below the ground at the borehole, from a model"
+    },
+    {
+      "name": "Poly Haven, scans of rock, metal and wood",
+      "license": "CC0-1.0",
+      "url": "https://polyhaven.com",
+      "used": "The walls of the shaft, and the metal and wood of its cabin"
+    },
+    {
+      "name": "Sketchfab, scans of fossils, minerals and rocks by their makers, named in SOURCES.md",
+      "license": "CC-BY-4.0",
+      "url": "https://sketchfab.com",
+      "used": "The finds in the wall of the shaft, made lighter. Five of them are free for any use (CC0-1.0)"
     },
     {
       "name": "Deutscher Wetterdienst, RADKLIM 2017.002 and KOSTRA-DWD-2020",

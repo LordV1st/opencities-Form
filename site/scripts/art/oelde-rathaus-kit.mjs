@@ -18,6 +18,13 @@ export { chances, rgb, smooth };
 
 // ---- Shapes on a wall ----
 
+/** The triangles that fill an outline around its holes, as numbers of their corners. Holes that touch each other or the edge, and an outline that crosses itself, would be filled in or left open, so this says where. */
+function filled(ring, holes) {
+  const sets = [ring, ...holes].map((r) => r.map((p) => new Vector2(...p))), all = sets.flat(), triangles = ShapeUtils.triangulateShape(sets[0], sets.slice(1)), size = (r) => abs(ShapeUtils.area(r));
+  const drawn = triangles.reduce((t, q) => t + size(q.map((i) => all[i])), 0), wanted = sets.slice(1).reduce((t, h) => t - size(h), size(sets[0]));
+  if (abs(drawn - wanted) > 0.02 + wanted * 0.01) console.warn(`! A piece of wall that begins at ${ring[0].map((v) => v.toFixed(2)).join(", ")} fills ${drawn.toFixed(2)} instead of ${wanted.toFixed(2)} square meters. Do its holes touch, or does its outline cross itself?`);
+  return triangles;
+}
 /** Points along an arc around [u, z] from one angle to another, in degrees counterclockwise from the right. */
 export const arc = (u, z, r, from, to, n) => Array.from({ length: n + 1 }, (_, i) => { const a = ((from + ((to - from) * i) / n) * PI) / 180; return [u + r * cos(a), z + r * sin(a)]; });
 /** An opening `w` wide around `c` whose head is an arc from the height `zs` up to `zt`, counterclockwise from its lower left corner. */
@@ -92,8 +99,8 @@ export function pen(m, { phone = false, light = false } = {}) {
     const long = hypot(b[0] - a[0], b[1] - a[1]), t = [(b[0] - a[0]) / long, (b[1] - a[1]) / long], at = (u, d, z) => F([a[0] + t[0] * u + t[1] * d, a[1] + t[1] * u - t[0] * d, z]);
     const f = {
       long, at,
-      /** A flat piece of any outline, given as [u, z] counterclockwise. */
-      sheet(look, ring, d = 0, { holes = [], uv, shift, tint = lit(look, at(...ring[0].toSpliced(1, 0, d))) } = {}) { const all = [ring, ...holes].flat(); for (const q of ShapeUtils.triangulateShape(ring.map((p) => new Vector2(...p)), holes.map((h) => h.map((p) => new Vector2(...p))))) { const [i, j, k] = q, [A, B, C] = [all[i], all[j], all[k]], turn = (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0]) > 0 ? [A, B, C] : [A, C, B]; tri(look, turn.map(([u, z]) => at(u, d, z)), { uv: turn.map(([u, z]) => (uv ? uv(u, z) : spotOn(look, u, z, shift))), tint }); } },
+      /** A flat piece of any outline, given as [u, z] counterclockwise. Its `holes` must not touch each other or the edge. */
+      sheet(look, ring, d = 0, { holes = [], uv, shift, tint = lit(look, at(...ring[0].toSpliced(1, 0, d))) } = {}) { const all = [ring, ...holes].flat(); for (const q of filled(ring, holes)) { const [i, j, k] = q, [A, B, C] = [all[i], all[j], all[k]], turn = (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0]) > 0 ? [A, B, C] : [A, C, B]; tri(look, turn.map(([u, z]) => at(u, d, z)), { uv: turn.map(([u, z]) => (uv ? uv(u, z) : spotOn(look, u, z, shift))), tint }); } },
       /** An upright rectangle. `part` is the piece of the picture it shows, as [left, top, right, bottom] from 0 to 1. */
       pane(look, u0, u1, z0, z1, d = 0, { part, shift, tint = lit(look, at((u0 + u1) / 2, d, (z0 + z1) / 2)) } = {}) { const c = [[u0, z0], [u1, z0], [u1, z1], [u0, z1]]; quad(look, c.map(([u, z]) => at(u, d, z)), { tint, uv: part ? [[part[0], part[3]], [part[2], part[3]], [part[2], part[1]], [part[0], part[1]]].map((v) => v.map((x) => 0.001 + x * 0.998)) : c.map(([u, z]) => spotOn(look, u, z, shift)) }); },
       /** A wall with openings, each as [u0, u1, z0, z1]. It is cut into pieces, because soft shade is kept only at corners. */
