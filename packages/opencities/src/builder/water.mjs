@@ -90,8 +90,8 @@ export function bankOf(up, step = FINE, gentle = GENTLE) {
   return at * step;
 }
 
-/** Where road segments are, for finding the ones that cross or come close. */
-function gridOf(items, spanOf, cell = 40) {
+/** Where things are, such as road segments, for finding the ones that cross or come close. */
+export function gridOf(items, spanOf, cell = 40) {
   const cells = new Map(), each = ([a, b, c, d], on) => { for (let x = Math.floor(a / cell); x <= Math.floor(c / cell); x++) for (let y = Math.floor(b / cell); y <= Math.floor(d / cell); y++) on(`${x},${y}`); };
   for (const s of items) each(spanOf(s), (k) => { const l = cells.get(k); if (l) l.push(s); else cells.set(k, [s]); });
   return (box) => { const found = new Set(); each(box, (k) => { for (const s of cells.get(k) ?? []) found.add(s); }); return found; };

@@ -1,4 +1,4 @@
-// Reads how much solar power the roofs of Oelde could give, from the state's register of roofs, and writes dachsonne.json. `bauen.mjs` lays them on the roofs of the map.
+// Reads how much solar power the roofs of Oelde could give, from the state's register of roofs, and writes dachsonne.json. `bauen.mjs` colors the roofs of the map with it.
 //   node eigene-seite/dachsonne.mjs <folder with the .shp and .dbf of the file for Oelde, 05570028>
 // The folder comes from Solarkataster-Potentiale-Photovoltaik_05570028_Oelde_EPSG25832_Shape.zip at https://www.opengeodata.nrw.de/produkte/umwelt_klima/energie/solarkataster/photovoltaik/
 // The state's server refuses connections from many data centers, so load it at home.
@@ -14,4 +14,4 @@ const { center } = JSON.parse(readFileSync(join(here, "../places/de/oelde/place.
 const houses = readRoofs(open(".shp"), open(".dbf"), center), roofs = houses.flat();
 const file = { source: "Landesamt für Natur, Umwelt und Klima Nordrhein-Westfalen, Solarkataster NRW, Potenziale Photovoltaik", license: "dl-de/zero-2-0", edition: "2024-09", scanned: 2019, center, houses: "HOUSES" };
 writeFileSync(join(here, "dachsonne.json"), JSON.stringify(file, null, 1).replace('"HOUSES"', `[\n${houses.map((h) => JSON.stringify(h)).join(",\n")}\n]`) + "\n");
-console.log(`${roofs.length} roofs on ${houses.length} houses, ${roofs.reduce((n, r) => n + r.slice(6).reduce((k, ring) => k + ring.length / 2, 0), 0)} corners.`);
+console.log(`${roofs.length} roofs on ${houses.length} houses, ${roofs.reduce((n, r) => n + r.slice(5).reduce((k, ring) => k + ring.length / 2, 0), 0)} corners.`);

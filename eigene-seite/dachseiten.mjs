@@ -13,15 +13,19 @@ const BARE = 0.7;
 // `area` counts in half meters.
 export const size = (ring) => area(ring) * 4;
 
-/** Which cells of a grid have their middle inside the outlines, row by row: 1 or 0. */
-export function filled(rings, x0, y0, cell, wide, high) {
-  const on = new Uint8Array(wide * high), cuts = Array.from({ length: high }, () => []);
+const total = (list) => list.reduce((a, b) => a + b, 0);
+/** How mixed the colors of a part are, from how much of each is in it: 0 for a single one. */
+const mixed = (list) => { const n = total(list); return n && n - list.reduce((sum, v) => sum + v * v, 0) / n; };
+
+/** Marks the cells of a grid that have their middle inside the outlines, row by row. */
+function fill(on, mark, rings, x0, y0, cell, wide, high) {
+  const cuts = Array.from({ length: high }, () => []);
   // Every line crosses some rows, and the cells between each pair of crossings in a row are inside.
   for (const r of rings) r.forEach(([ax, ay], i) => {
     const [bx, by] = r[(i + 1) % r.length], [low, top] = ay < by ? [ay, by] : [by, ay];
     for (let j = Math.max(0, Math.ceil((low - y0) / cell - 0.5)); j < high && y0 + (j + 0.5) * cell < top; j++) cuts[j].push(ax + ((bx - ax) * (y0 + (j + 0.5) * cell - ay)) / (by - ay));
   });
-  cuts.forEach((row, j) => { row.sort((a, b) => a - b); for (let k = 0; k + 1 < row.length; k += 2) for (let i = Math.max(0, Math.ceil((row[k] - x0) / cell - 0.5)); i < wide && x0 + (i + 0.5) * cell < row[k + 1]; i++) on[j * wide + i] = 1; });
+  cuts.forEach((row, j) => { row.sort((a, b) => a - b); for (let k = 0; k + 1 < row.length; k += 2) for (let i = Math.max(0, Math.ceil((row[k] - x0) / cell - 0.5)); i < wide && x0 + (i + 0.5) * cell < row[k + 1]; i++) on[j * wide + i] = mark; });
   return on;
 }
 
@@ -54,7 +58,8 @@ const halves = (rings, at, way) => rings.map((r) => cut(r, at, way)).reduce(([a,
 
 /** The parts of one side of a roof that get a color. `roofs` are those of the register over it, each with its `kind`, which stands for its house and color, and its `rings`, and `seen` says whether this side is what one sees from above at a spot. Each part has its `rings`, the `kind` of its color, and how many square meters of each roof with that kind are in it. */
 export function partsOf({ ring, side, east, north }, roofs, seen) {
-  let points = ring.map(({ x, y }) => [x, y]), whole = [points];
+  const points = ring.map(({ x, y }) => [x, y]);
+  let whole = [points];
   if (side) {
     const s = side.map(({ x, y }) => [x, y]), round = size(s) < 0 ? s.reverse() : s;
     round.forEach((a, i) => { const b = round[(i + 1) % round.length], long = Math.hypot(b[0] - a[0], b[1] - a[1]); if (long > 0.01) [whole] = halves(whole, a, [(b[0] - a[0]) / long, (b[1] - a[1]) / long]); });
@@ -67,10 +72,9 @@ export function partsOf({ ring, side, east, north }, roofs, seen) {
   whole = turned(whole);
   const [x0, y0, x1, y1] = boxOf(whole.flat()), big = whole.reduce((sum, r) => sum + Math.abs(size(r)), 0), cell = big > HALL ? CELL * 2 : CELL, one = cell * cell, wide = Math.ceil((x1 - x0) / cell), high = Math.ceil((y1 - y0) / cell);
   /** Which roof is over each cell: -1 for none, and -2 where this side of the roof isn't seen. */
-  const over = new Int32Array(wide * high).fill(-1), here = filled(whole, x0, y0, cell, wide, high);
-  let some = false;
-  roofs.forEach(({ rings }, k) => filled(turned(rings), x0, y0, cell, wide, high).forEach((on, at) => { if (on && here[at]) { over[at] = k; some = true; } }));
-  if (!some) return [];
+  const over = new Int32Array(wide * high).fill(-1), here = fill(new Uint8Array(wide * high), 1, whole, x0, y0, cell, wide, high);
+  roofs.forEach(({ rings }, k) => fill(over, k, turned(rings), x0, y0, cell, wide, high));
+  if (!over.some((k, at) => k >= 0 && here[at])) return [];
   here.forEach((on, at) => { const x = x0 + ((at % wide) + 0.5) * cell, y = y0 + (Math.floor(at / wide) + 0.5) * cell; if (!on || !seen(x * c - y * s, x * s + y * c)) over[at] = -2; });
   const kinds = [...new Set(roofs.map((r) => r.kind))], last = kinds.length, kindOf = roofs.map((r) => kinds.indexOf(r.kind)), weight = kinds.map(() => one).concat(one * BARE), worth = Math.max(WORTH, big * SHARE);
 
@@ -78,14 +82,13 @@ export function partsOf({ ring, side, east, north }, roofs, seen) {
   const plan = (i0, j0, i1, j1) => {
     const columns = Array.from({ length: i1 - i0 }, () => new Float64Array(last + 1)), rows = Array.from({ length: j1 - j0 }, () => new Float64Array(last + 1)), all = new Float64Array(last + 1);
     for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) { const k = over[j * wide + i]; if (k === -2) continue; const kind = k < 0 ? last : kindOf[k]; columns[i - i0][kind] += weight[kind]; rows[j - j0][kind] += weight[kind]; all[kind] += weight[kind]; }
-    const sum = all.reduce((a, b) => a + b, 0), most = sum ? all.indexOf(Math.max(...all)) : last, leaf = { kind: most, wrong: sum - all[most], cuts: 0, box: [i0, j0, i1, j1] };
+    const sum = total(all), most = sum ? all.indexOf(Math.max(...all)) : last, leaf = { kind: most, wrong: sum - all[most], cuts: 0, box: [i0, j0, i1, j1] };
     if (leaf.wrong < worth) return leaf;
     let best = null, least = Infinity;
-    const mixed = (a) => { const n = a.reduce((x, y) => x + y, 0); return n && n - a.reduce((x, y) => x + y * y, 0) / n; };
     for (const [lines, across] of [[columns, true], [rows, false]]) {
       const before = new Float64Array(last + 1), after = all.slice();
       lines.forEach((line, k) => {
-        if (k * cell >= NARROW && (lines.length - k) * cell >= NARROW && before.reduce((a, b) => a + b, 0) >= LEAST && after.reduce((a, b) => a + b, 0) >= LEAST) { const m = mixed(before) + mixed(after); if (m < least - 1e-9) [least, best] = [m, { across, k }]; }
+        if (k * cell >= NARROW && (lines.length - k) * cell >= NARROW && total(before) >= LEAST && total(after) >= LEAST) { const m = mixed(before) + mixed(after); if (m < least - 1e-9) [least, best] = [m, { across, k }]; }
         line.forEach((v, kind) => { before[kind] += v; after[kind] -= v; });
       });
     }

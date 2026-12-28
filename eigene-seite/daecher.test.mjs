@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { toGrid } from "../packages/opencities/src/builder/nrw.mjs";
 import { roofsOf } from "../packages/opencities/src/engine/roof-planes.ts";
-import { calm, layRoofs, plantsOn, readRoofs } from "./daecher.mjs";
+import { layRoofs, plantsOn, readRoofs } from "./daecher.mjs";
 import { cut, partsOf } from "./dachseiten.mjs";
 import { facingOf, MODULE, openRoofs, ringOf, roughly, YIELDS, yieldOf } from "./seite/dach.js";
 import { dach } from "./seite/themen/dach.js";
@@ -47,25 +47,16 @@ const tap = (roof, building = null) => ({ roof, building });
 test("the state's file becomes houses with their roofs, without the numbers of the land register", () => {
   const { houses } = fileOf(HOUSES);
   assert.deepEqual(houses.map((h) => h.length), [2, 1]);
-  const [direction, slope, big, modules, kw, year] = houses[0][0];
-  assert.deepEqual([direction, slope, modules, kw, year], [180, 45, 20, 8.7, 8000]);
+  const [direction, slope, big, modules, year] = houses[0][0];
+  assert.deepEqual([direction, slope, modules, year], [180, 45, 20, 8000]);
   assert.ok(Math.abs(big - 50 * Math.SQRT2) < 1, `${big} m² along the slope`);
   assert.equal(houses[1][0][0], -1, "a flat roof faces nowhere");
   assert.doesNotMatch(JSON.stringify(houses), /SECRET/);
 });
 
-test("a number that is missing in the state's file is not taken as nothing", () => {
-  assert.throws(() => fileOf([{ ...HOUSES[0], str: "****" }]), /str isn't a number in row 1/);
-});
-
-test("the noise in the state's outlines goes, but the size stays", () => {
-  const jagged = [[0, 0], [10, 0], [10, 4], [9.5, 4], [9.5, 4.5], [10, 4.5], [10, 10], [5, 10], [5, 9], [4.5, 9], [4.5, 10], [0, 10]], chimney = box(3, 3, 3.5, 3.5).reverse();
-  const smooth = calm([jagged, chimney]);
-  assert.equal(smooth.length, 1, "a hole of one cell is filled");
-  assert.ok(Math.abs(area(smooth[0]) - 100) < 3, `${area(smooth[0])} m²`);
-  const [ring, hole] = calm([box(0, 0, 12, 12), box(4, 4, 8, 8).reverse()]);
-  assert.ok(area(ring) > 140 && Math.abs(area(hole) - 16) < 2, "a wide hole stays");
-  assert.equal(area(calm([box(0, 0, 8, 0.5)])[0]), 4, "a roof that is only a thin strip doesn't vanish");
+test("the state's file has to say what the page expects", () => {
+  assert.throws(() => fileOf([{ ...HOUSES[0], str: "****" }]), /str isn't a number in row 1/, "a missing number is not taken as nothing");
+  assert.throws(() => fileOf([{ ...HOUSES[0], kw: 8 }]), /Row 1 reckons with other modules/);
 });
 
 test("an outline is cut along a line, also where the line crosses it more than once", () => {
@@ -109,15 +100,13 @@ test("what the build packs is what the page opens", () => {
   assert.deepEqual(roofs.houses, [0, 0, 1]);
   assert.deepEqual(roofs.kinds, [0, 4, 0]);
   assert.deepEqual(roofs.pieces.map((p) => p.roof), [0, 1, 2]);
-  // Two modules have 0.87 kW, which the file rounds to 0.9.
-  assert.deepEqual(openRoofs({ houses: [1], facts: [[190, 41, 13, 2, 0.9, 663]], pieces: [[]], plants: {} }).kinds, [1]);
   for (const p of roofs.pieces) for (const ring of p.rings) for (let i = 0; i < ring.length; i += 2) {
     const [x, y] = [ring[i], ring[i + 1]];
     assert.ok(Math.abs(p.up + p.east * x + p.north * y - (x > 30 ? 4 : 10 - Math.abs(y - 5))) < 0.02, `${x}, ${y}`);
   }
   const { size, ...first } = roofs.cardOf(tap(0)).roof;
   assert.deepEqual(first, { direction: 180, slope: 45, modules: 20, kw: 8.7, year: 8000 });
-  assert.deepEqual(roofs.cardOf(tap(1)).roofs.map((r) => r.kw), [8.7, 7.8]);
+  assert.deepEqual(roofs.cardOf(tap(1)).roofs.map((r) => r.modules), [20, 18]);
 });
 
 test("the card takes the name and the plants of the building that someone tapped", () => {
@@ -172,11 +161,10 @@ test("the plants of a building count together, once each, and those that are onl
 
 test("the file has every roof once and no hint at who lives there", () => {
   const file = JSON.parse(read("./dachsonne.json")), roofs = file.houses.flat();
-  assert.ok(roofs.length > 38_000, `${roofs.length}`);
-  for (const [direction, slope, size, modules, kw, year, ...rings] of roofs) {
+  assert.ok(roofs.length > 38_500, `${roofs.length}`);
+  for (const [direction, slope, size, modules, year, ...rings] of roofs) {
     assert.ok(direction >= -1 && direction < 360 && slope >= 0 && slope < 90 && size > 0 && modules > 0 && rings.length > 0);
-    assert.ok(year / kw > 300 && year / kw < 1200, `${year / kw}`);
-    assert.ok(Math.abs(kw - modules * MODULE) < 0.2, `${modules} modules have ${kw} kW`);
+    assert.ok(year / (modules * MODULE) > 300 && year / (modules * MODULE) < 1200, `${modules} modules give ${year} kWh`);
   }
   assert.doesNotMatch(read("./dachsonne.json"), /DENW/);
 });
