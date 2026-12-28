@@ -14,6 +14,7 @@ export const bus = {
   on: (city) => city.busLines(shown === true ? true : [shown]),
   off: (city) => { shown = true; city.busLines(false); },
   near: ({ within }) => within("Haltestelle") / 2,
+  over: ({ above }) => above(1500),
   panel(city, { refresh }) {
     const choose = (ref) => { shown = shown === ref ? true : ref; bus.on(city); refresh(); };
     return {

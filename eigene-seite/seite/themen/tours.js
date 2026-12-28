@@ -35,8 +35,7 @@ export const tours = {
   // People can go along a route on foot.
   stays: true,
   near: ({ count, distance }, city) => (distance > 500 ? count(city.trails().nodes, Math.max(600, distance * 0.45)) * 0.6 : 0),
-  /** Houses hide the ground from the side, so the view rises over the same spot. */
-  over: ({ at, distance, rise, angle }) => (rise < 0.8 ? { at, facing: (-angle * 180) / Math.PI, distance: Math.max(1500, distance), rise: 0.95, lift: 5 } : null),
+  over: ({ above }) => above(1500),
   panel(city, { refresh, visit }) {
     const { routes, nodes, chosen } = city.trails();
     return {

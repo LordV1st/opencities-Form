@@ -98,6 +98,9 @@ Was sich laufend ändert, holt nicht der Browser beim Anbieter, sondern ein klei
 | `live/` | Das Programm bei Cloudflare und seine Quellen, siehe „Live-Daten“ |
 | `seite/wetter.js` | Macht aus den Messwerten von `live/wetter.js` das Wetter der Karte und die Wörter der Anzeige |
 | `seite/wetterknopf.js` | Der Knopf unten links auf der Karte und sein Blatt mit den Messwerten |
+| `seite/blick.js` | Rechnet aus, von wo die Karte auf ein Thema oder eine Liste schaut |
+| `seite/licht.js` | Die drei Lichter der Karte, und welches zum Stand der Sonne über Oelde passt |
+| `seite/unterwegs.js`, `strasse.js` | Zu Fuß: die kleine Karte und der Name der Straße |
 | `seite/ortung.js` | Liest Standort und Kompass des Handys. Beides bleibt auf dem Gerät |
 | `seite/impressum.html`, `datenschutz.html`, `quellen.html` | Die Texte. Angaben in doppelten Klammern füllt `bauen.mjs` |
 | `figur/` | Die Figur zum Laufen. Sie ist selbst gemacht, weil die Figuren von opencities.dev nicht weiterverwendet werden dürfen |
@@ -112,7 +115,7 @@ Neue Informationen bekommen keinen eigenen Knopf, sondern eine Kachel unter „T
 
 | Feld | Bedeutung |
 | --- | --- |
-| `id`, `name`, `short`, `line` | `id` steht auch im Link `#thema=wind`. `short` hat höchstens acht Zeichen und steht auf dem Knopf unter der Suche, `line` in der Kachel am Computer |
+| `id`, `name`, `short`, `line` | `id` steht auch im Link `#thema=wind`. `short` hat höchstens zehn Zeichen und steht auf dem Knopf unter der Suche, `line` in der Kachel am Computer |
 | `group`, `icon`, `color` | Gruppe aus `GROUPS`, Symbol und Farbe der Kachel. Ein weißes Symbol muss darauf gut zu sehen sein |
 | `words` | Andere Wörter, unter denen die Suche das Thema findet |
 | `layer` | Der Teil der Karte, der dafür geladen sein muss, wie ihn `onLayer` nennt, oder `city`, wenn die Karte selbst reicht |
@@ -127,10 +130,13 @@ Neue Informationen bekommen keinen eigenen Knopf, sondern eine Kachel unter „T
 | `find(i, all)` | Nur für Flächen (`city.areas`): was unter der angetippten Fläche steht. `all` sind alle Flächen an dieser Stelle, die oberste zuerst. Hat die Seite selbst eine Fläche gewählt, fehlt es |
 | `find(tap)` | Bei Dächern (`city.roofs`): was unter dem Angetippten steht. Darf ein Promise zurückgeben |
 | `panel` mit `slider`, `now()` | Freiwillig, für Themen mit Stufen: `slider` ist ein Regler mit `label`, `steps` (je ein `name`), `at`, `change` und `marks`, den Stufen, die darunter stehen (je `at` und `name`). `now()` gibt das Wort für den Knopf unter der Suche, solange das Thema an ist. Vorbild ist `zeit.js` |
-| `over(goal)`, `stays` | Freiwillig: ein besserer Blick beim Einschalten, und ob das Thema beim Loslaufen anbleibt |
+| `over({ above, near, …Blick }, city)` | Der Blick beim Einschalten, damit das Thema gleich zu sehen ist: `above(1500)` steigt über derselben Stelle auf und schaut nach unten, `near(orte, 900)` zeigt die nächsten Orte zusammen. `null` lässt den Blick, wie er ist |
+| `stays` | Freiwillig: das Thema bleibt beim Loslaufen an |
 | `next(city, from, wanted)`, `more`, `mine` | Freiwillig: der Weg zum nächsten Windrad und die Beschriftung des Knopfs dafür, der von selbst im Blatt und auf der Infokarte steht. Mit `mine` zählt der Weg vom eigenen Standort, wenn er bekannt ist |
 
 `node eigene-seite/bauen.mjs --ausblick` zeigt zusätzlich die Themen, die noch in Arbeit sind (`SOON` in `themen.js`). Für die öffentliche Seite bleibt das weg.
+
+Am Handy öffnet das Blatt eines Themas nur mit seinen ersten Zeilen, damit die Karte zu sehen bleibt. Das Wichtigste gehört deshalb an den Anfang. Der Pfeil oder ein Wischen zieht es auf. Eine Liste aus „Orte“ verhält sich wie ein Thema: Sie löst das vorige ab, und ihre Orte stehen mit Nummern auf der Karte.
 
 `--ohne=a2` lässt die A2 ganz weg, und `--ohne=wetter` das Wetter: das Thema oder den Knopf, die Abfrage bei Cloudflare und die Nennung in Hilfe, Datenschutz und Quellen. Texte, die nur dazu gehören, stehen in den Dateien zwischen `<!--nur a2-->` und `<!--/nur-->`. Das geht nur mit Quellen, bei denen `optional` steht, weil sonst nichts auf der Karte sie braucht. Ein anderer Name bricht den Bau ab. Beides zusammen heißt `--ohne=a2,wetter`.
 
@@ -151,7 +157,7 @@ Damit neue Themen klingen wie die alten:
 - Cloudflare empfiehlt für neue Seiten inzwischen „Workers Static Assets“. Pages läuft weiter und ist für eine Zip-Datei der einfachere Weg.
 - Die Busse fahren jeden Tag nach demselben Beispieltag. Das steht beim Thema „Busse und Bahn“, im Impressum und auf jeder Haltestellenkarte.
 - Das Solarpotenzial ist eine Rechnung des Landes und keine Beratung. Das steht im Thema, auf jeder Infokarte und unter „Daten und Genauigkeit“ und muss dort bleiben. Die Seite nennt ein Dach nie „geeignet“ oder „ungeeignet“. Die Flächen liegen auf den vereinfachten Dächern der Karte. Modelle wie die Stadtkirche haben eigene Dächer, dort liegt die Farbe auf dem einfachen Dach darunter und kann verdeckt sein. Die Daten lädt die Karte erst mit dem Thema (etwa 1 MB).
-- Das Wetter kommt von Stationen in 6 bis 33 km Entfernung und ist bis zu einer Stunde alt. Eine Station in Oelde gibt es nicht. Nach 75 Minuten ohne neue Meldung steht dort „Keine aktuellen Wetterdaten“, und die Karte zeigt wieder den üblichen Himmel. Tag, Abend und Nacht folgen dem Knopf und nicht der Uhr. `node eigene-seite/pruefen.mjs wetter` zeigt die Karte in jedem Wetter mit erfundenen Werten.
+- Das Wetter kommt von Stationen in 6 bis 33 km Entfernung und ist bis zu einer Stunde alt. Eine Station in Oelde gibt es nicht. Nach 75 Minuten ohne neue Meldung steht dort „Keine aktuellen Wetterdaten“, und die Karte zeigt wieder den üblichen Himmel. Die Karte öffnet im Licht der Uhrzeit. Danach folgen Tag, Abend und Nacht dem Knopf, und ein Thema oder eine Liste schaltet auf Tag, solange niemand den Knopf benutzt hat. `node eigene-seite/pruefen.mjs wetter` zeigt die Karte in jedem Wetter mit erfundenen Werten.
 - Die Zeitreise lädt ihre Bilder erst beim Einschalten, je Jahr und Ausschnitt etwa 0,3 bis 2 MB. Welche Jahre es gibt, steht in `places/de/oelde/past-years.json`, was die Seite dazu sagt, in `seite/themen/zeit.js`. Kommt ein Jahr dazu, gehören Tag des Flugs und Lücken dort hinein. Das Luftbild von 1962 verlangt eine eigene Nennung, die am Thema und auf der Quellenseite steht.
 - Der Knopf „Standort“ erscheint nur auf Geräten, die man mit dem Finger bedient, und braucht eine Adresse mit `https`. `_headers` erlaubt die Ortung nur der Seite selbst. iPhones fragen zusätzlich nach „Bewegung und Ausrichtung“, sonst dreht sich die Karte nur beim Gehen.
 - Der Kompass zeigt nach magnetisch Nord. `ortung.js` rechnet 3,7 Grad dazu (World Magnetic Model 2025 für Oelde Anfang 2027). Der Wert wächst um etwa 0,15 Grad im Jahr.

@@ -83,6 +83,7 @@ export const a2 = {
   // What is reported stays on the road for whoever drives there.
   stays: true,
   near: ({ count, distance }) => (distance > 60 && distance < 5000 && count(ALONG, Math.max(350, distance * 0.35)) ? 0.55 : 0),
+  over: ({ near }) => near(here.length ? here.map((m) => m.at) : ALONG.map((a) => a.at), 1500, 5),
   panel(city, { visit }) {
     const { loading, fresh, data, at } = live.state;
     if (!fresh || !data) return { text: loading ? "Meldungen werden geladen …" : "Die Meldungen zur A2 lassen sich gerade nicht abrufen.", buttons: loading ? [] : [{ name: "Noch einmal versuchen", press: () => live.again() }] };

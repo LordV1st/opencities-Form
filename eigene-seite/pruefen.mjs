@@ -36,6 +36,7 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { closed as gone, moved, renamed } from "./korrigieren.mjs";
+import { LIGHTS, lightOver } from "./seite/licht.js";
 import { serve } from "./zeigen.mjs";
 
 const { chromium } = (() => { const need = createRequire(import.meta.url); try { return need("playwright"); } catch { return need("playwright-core"); } })();
@@ -55,9 +56,13 @@ page.on("request", (r) => { roofs ||= /\/daecher[^/]*\.json$/.test(r.url()); });
 page.on("response", (r) => { loaded += Number(r.headers()["content-length"] ?? 0); if (r.status() >= 400 && !r.url().endsWith("/gibt-es-nicht")) wrong.push(`${r.status()}: ${r.url()}`); });
 page.on("console", (m) => { if (m.type() === "error" && !/gibt-es-nicht|404/.test(m.text() + m.location().url)) wrong.push(`error: ${m.text()}`); });
 page.on("pageerror", (e) => wrong.push(`error: ${e.message}`));
+// The map opens in the light that Oelde has right now. By day the pictures are alike, so every run goes on in it.
+await page.addInitScript((day) => { const look = setInterval(() => { const light = document.querySelector("#light span"); if (!window.oelde || !light) return; clearInterval(look); window.opened = light.textContent; while (light.textContent !== day) light.parentElement.click(); }, 20); }, LIGHTS[0][1]);
 const shot = async (name) => { await page.screenshot({ path: join(pictures, `${what}-${name}.png`), timeout: 120_000 }); console.log(`${((performance.now() - start) / 1000).toFixed(0)} s: ${name}, ${(loaded / 1048576).toFixed(1)} MB so far`); };
 const start = performance.now(), wait = (ms) => page.waitForTimeout(ms), expect = (ok, text) => { if (!ok) wrong.push(text); };
 const press = (id) => page.evaluate((s) => document.querySelector(s).click(), id);
+/** Taps a spot on the screen, or clicks it with the mouse. */
+const tap = (spot) => (what === "computer" ? page.mouse.click(...spot) : page.touchscreen.tap(...spot));
 const onFoot = () => page.waitForFunction(() => document.body.classList.contains("roams"), null, { timeout: 280_000 });
 /** How far one direction is from another, in degrees from -180 to 180. */
 const apart = (a, b) => ((((a - b) % 360) + 540) % 360) - 180;
@@ -165,11 +170,11 @@ if (what === "laden") {
   await wait(9000);
   await shot("rathaus");
   expect(/^Ladesäule Rathaus/m.test(await card()) && /belegt/.test(await card()), `The charging station at the town hall shows ${await card()}`);
-  // Someone taps the post itself, after closing its card.
+  // Someone taps the post itself, after closing its card. The houses behind it stand higher on the screen and open first.
   await press("#close");
   await wait(3000);
   expect(!(await card()) && !(await page.evaluate(() => window.oelde.charging().chosen)), "The card of a charging station comes back after someone closed it");
-  await page.evaluate(() => { for (let y = 0.15; y < 0.75 && document.querySelector("#sheet").hidden; y += 0.02) window.oelde.tap(0, 1 - 2 * y); });
+  await page.evaluate(() => { for (let y = 0.15; y < 0.75 && (document.querySelector("#sheet").hidden || !/^Ladesäule/.test(document.querySelector("#title").textContent)); y += 0.02) window.oelde.tap(0, 1 - 2 * y); });
   await wait(1000);
   expect(/^Ladesäule Rathaus/m.test(await card()), `A tap on a charging station opens ${await card()}`);
   // When nobody answers, nothing old stays on the map.
@@ -296,13 +301,15 @@ if (what === "anhalten") {
   // Along the main street from low above it, with cars, buses and the sky.
   await page.goto(`${home}/#blick=51.8262,8.1437,60,300,0.12,30`);
   await page.waitForFunction(() => window.oelde?.buses() && window.oelde.trains() && window.oelde.turbines(), null, { timeout: 240_000 });
+  await page.waitForFunction(() => window.oelde.groundStatus().waiting === 0, null, { timeout: 120_000 });
   await wait(12_000);
   const clocks = () => page.evaluate(() => [window.oelde.buses().clock, window.oelde.trains().clock]);
-  /** Looks whether the picture changes within some seconds, and whether buses and trains go on. */
-  const is = async (should, text) => {
+  /** Looks whether the picture changes within some seconds, and whether buses and trains go on. A slow computer still lays the last trees and streets for a while, so a picture that should stand has a few tries. Cars and clouds never pass one. */
+  const is = async (should, text, tries = should ? 1 : 10) => {
     const was = await clocks(), before = await page.screenshot({ timeout: 120_000 });
     await wait(3000);
     const after = await page.screenshot({ timeout: 120_000 }), now = await clocks(), moves = { picture: !before.equals(after), buses: now[0] !== was[0], trains: now[1] !== was[1] };
+    if (tries > 1 && moves.picture) return is(should, text, tries - 1);
     expect(Object.values(moves).every((m) => m === should), `${text}: ${JSON.stringify(moves)}`);
   };
   /** Presses the button under "Mehr", and puts the sheet away again. */
@@ -663,6 +670,8 @@ await shot("laden");
 await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
 await wait(6000);
 await shot("start");
+const hour = Object.fromEntries(LIGHTS)[lightOver(await page.evaluate(() => window.oelde.place.center), Date.now())];
+expect(await page.evaluate(() => window.opened) === hour, `The map opens in the light of "${await page.evaluate(() => window.opened)}" instead of "${hour}"`);
 const small = await page.evaluate(() => [...document.querySelectorAll("button, #page a")].filter((b) => b.offsetParent && (b.offsetHeight < 44 || b.offsetWidth < 44)).map((b) => b.id || b.textContent));
 expect(!small.length, `too small for a finger: ${small.join(", ")}`);
 expect(await page.evaluate(() => [...document.querySelectorAll("#credit a")].filter((a) => a.offsetParent).every((a) => { const r = a.getBoundingClientRect(); return r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth; })), "The imprint, the privacy page or the sources are out of sight");
@@ -734,7 +743,7 @@ for (const [text, kind, picture] of [["Tankstelle", "Tankstelle", "tankstelle"],
 for (const { building, now } of moved) {
   await page.evaluate((id) => window.oelde.select(id), building);
   await wait(2000);
-  expect(await page.evaluate(() => !document.querySelector("#sheet.card:not([hidden])")), `The house that ${now} left still has its name`);
+  expect(await page.evaluate(() => { const card = document.querySelector("#sheet.card:not([hidden])"); return !card || (["Haus", "Gebäude"].includes(card.querySelector("#title").textContent) && !/Adresse/.test(card.textContent)); }), `The house that ${now} left still has its name`);
   await page.fill("#q", now);
   await page.waitForSelector("#hits li");
   await page.press("#q", "Enter");
@@ -749,6 +758,9 @@ await page.evaluate(() => { location.hash = "burg-stromberg"; });
 await wait(12000);
 await shot("stromberg");
 expect(await page.textContent("#title") === "Burg Stromberg", "The link to Burg Stromberg does not open its card");
+await press("#page [aria-label^='Weiter: ']");
+await wait(1000);
+expect(await page.textContent("#title") === "Kreuzkirche" && await page.textContent("#back span") === "Orte", "The card of a sight doesn't lead to the next one, or back to the places");
 await page.evaluate(() => { location.hash = "alte-post"; });
 await wait(8000);
 const [near, still] = await page.evaluate(() => { const far = () => Math.round(window.oelde.gaze().goal.distance), before = far(); document.querySelector("#turn").click(); return [before, far()]; });
@@ -766,7 +778,19 @@ if (what !== "quer") {
   await wait(12000);
   await shot("haltestelle");
   // The lines someone switched on are there again after the card of a stop closes.
+  await page.evaluate(() => window.oelde.setCamera({ at: [51.8255, 8.1435], facing: 62, distance: 270, rise: 0.2 }));
   await theme("Busse und Bahn");
+  // On a phone the map keeps most of the screen, the view rises over what the theme shows, and people pull the sheet up for the rest.
+  const share = () => page.evaluate(() => document.querySelector("#sheet").offsetHeight / document.querySelector("#view").offsetHeight), before = await share();
+  await page.waitForFunction(() => window.oelde.gaze().goal.rise > 0.9 && window.oelde.gaze().goal.distance > 1400, null, { timeout: 30_000 }).catch(() => wrong.push("The view doesn't rise over a theme"));
+  if (what === "handy") {
+    expect(before < 0.4, `The sheet of a theme takes ${Math.round(before * 100)} % of the map`);
+    await shot("thema-busse");
+    await press("#pull");
+    expect(await share() > before + 0.1 && await page.getAttribute("#pull", "aria-expanded") === "true", "The sheet of a theme doesn't open all the way");
+    await press("#pull");
+    expect(Math.abs(await share() - before) < 0.02, "The sheet of a theme doesn't go down again");
+  } else expect(await page.evaluate(() => document.querySelector("#pull").hidden), "The sheet beside the map has a button to pull it up");
   expect(await page.locator("#page .legend button").count() > 10, "The theme of the buses lists no lines");
   await page.evaluate(() => { const all = window.oelde.buses(); all.open({ stop: all.stops[0].stop }); });
   await wait(1500);
@@ -871,7 +895,7 @@ if (what !== "quer") {
   await page.evaluate(() => { const { nodes } = window.oelde.trails(); window.oelde.setCamera({ at: nodes.find((n) => n.ref === "73").at, facing: 0, distance: 900, rise: 1, lift: 6 }); if (matchMedia("(max-width:899px)").matches) document.querySelector("#close").click(); });
   await wait(3000);
   const sign = await page.evaluate(() => { const { left, top, width, height } = document.querySelector("canvas").getBoundingClientRect(); return [left + width / 2, top + height * 0.6]; });
-  if (what === "computer") await page.mouse.click(...sign); else await page.touchscreen.tap(...sign);
+  await tap(sign);
   await wait(1500);
   await shot("knotenpunkt");
   expect(await page.evaluate(() => document.querySelector("#sheet.card:not([hidden]) #title")?.textContent === "Knotenpunkt 73" && window.oelde.trails().chosen === "73"), "A tap on the sign of a junction does not open its card");
@@ -894,7 +918,7 @@ if (what !== "quer") {
       await page.evaluate(() => Promise.all(document.querySelector("#sheet").getAnimations().map((a) => a.finished)));
       const spot = await page.evaluate((s) => { const r = document.querySelector(s)?.getBoundingClientRect(); return r?.width ? [r.left + r.width / 2, r.top + r.height / 2] : null; }, id);
       if (!spot) { wrong.push(`${id} is missing for ${name}`); continue; }
-      if (what === "computer") await page.mouse.click(...spot); else await page.touchscreen.tap(...spot);
+      await tap(spot);
       await page.waitForFunction(done, null, { timeout: 8000 }).catch(() => wrong.push(`${text} ${name}`));
     }
   }
@@ -942,7 +966,7 @@ if (what !== "quer") {
   expect(await page.evaluate(() => !document.querySelector("#sheet.card:not([hidden])")), "The card of a wind turbine stays after someone let go of it");
   // The view aims a little below the middle of the map.
   const spot = await page.evaluate(() => { const { left, top, width, height } = document.querySelector("canvas").getBoundingClientRect(); return [left + width / 2, top + height * 0.6]; });
-  if (what === "computer") await page.mouse.click(...spot); else await page.touchscreen.tap(...spot);
+  await tap(spot);
   await wait(1500);
   await shot("windpunkt");
   expect(await page.evaluate(() => /^Windrad /.test(document.querySelector("#sheet.card:not([hidden]) #title")?.textContent)), "A tap on the dot of a wind turbine does not open its card");
@@ -988,15 +1012,37 @@ if (what !== "quer") {
   expect(await page.textContent("#hits li b") === "Solaranlagen", "The search doesn't know another word for a theme");
   await page.press("#q", "Escape");
   await press("#chips .on button + button");
-  // Everything of one kind, the nearest first.
+  // Everything of one kind, the nearest first. From a solar plant far out in the fields, the numbers of the town would lie on top of each other.
+  await page.evaluate(() => window.oelde.setCamera({ at: [51.8255, 8.1435], facing: 62, distance: 270, rise: 0.2 }));
   await press("#t-orte");
   await page.evaluate(() => [...document.querySelectorAll("#page .kinds button")].find((b) => b.textContent === "Apotheken").click());
   await page.waitForFunction(() => document.querySelector("#title").textContent === "Apotheken");
-  expect(await page.locator("#page .list button").count() > 3, "The list of pharmacies is empty");
+  const listed = await page.locator("#page .list button").count(), pins = () => page.evaluate(() => [...document.querySelectorAll("#city button")].filter((b) => /^\d+/.test(b.textContent)).length);
+  expect(listed > 3, "The list of pharmacies is empty");
+  expect(await pins() === listed, `The map shows ${await pins()} of ${listed} pharmacies`);
+  await wait(3000);
+  await shot("apotheken");
+  // The nearest ones stand between the search and the sheet, and none of them under either.
+  const free = await page.evaluate(() => { const box = (s) => document.querySelector(s).getBoundingClientRect(), beside = box("#sheet").width < innerWidth * 0.6; return { top: box("#over").bottom, bottom: beside ? innerHeight : box("#sheet").top, first: [...document.querySelectorAll("#city button")].filter((b) => /^[123]$/.test(b.textContent)).map((b) => b.getBoundingClientRect()).map((r) => [r.top, r.bottom]) }; });
+  expect(free.first.length === 3 && free.first.every(([top, bottom]) => top > free.top - 20 && bottom < free.bottom + 4), `The nearest pharmacies aren't all to be seen: ${JSON.stringify(free)}`);
   await press("#page .list button");
   await wait(4000);
   await shot("apotheke");
   expect(await page.evaluate(() => document.querySelector("#sheet").classList.contains("card") && document.querySelector("#back span").textContent === "Apotheken"), "A place from a list opens no card with the way back");
+  // A tap on a number opens the same card as the list, and the × of the list takes the numbers off the map. The second one stands south of the first, so with the south up the sheet doesn't cover it.
+  const second = await page.evaluate(() => { window.oelde.setCamera({ at: window.oelde.gaze().goal.at, facing: 180, distance: 2600, rise: 1.1, lift: 0 }); document.querySelector("#back").click(); return document.querySelector("#page .list button:nth-child(2) span").textContent; });
+  await wait(4000);
+  const pin = await page.evaluate(() => { const r = [...document.querySelectorAll("#city button")].find((b) => /^2/.test(b.textContent) && b.style.visibility !== "hidden")?.getBoundingClientRect(); return r && [r.left + r.width / 2, r.top + r.height / 2]; });
+  if (!pin) wrong.push("The second pharmacy has no number on the map");
+  else {
+    await tap(pin);
+    await page.waitForFunction((n) => document.querySelector("#sheet.card:not([hidden]) #title")?.textContent === n, second, { timeout: 10_000 }).catch(() => wrong.push(`A tap on the number of ${second} doesn't open its card`));
+  }
+  await press("#chips .on button + button");
+  expect(await pins() === 0 && !(await page.locator("#chips .on").count()), "The numbers stay on the map after their list is off");
+  // A house without a name answers too, without saying whose it is.
+  const plain = await page.evaluate(async () => { const known = await (await fetch("./places/de/oelde/facts.json")).json(); return Object.entries(known).find(([id, f]) => /^w/.test(id) && !f.name && !f.wikidata)?.[0]; });
+  if (plain) { await page.evaluate((id) => window.oelde.select(id), plain); await wait(1500); expect(await page.evaluate(() => /^(Haus|Gebäude)$/.test(document.querySelector("#sheet.card:not([hidden]) #title")?.textContent) && !/Adresse|Teilen/.test(document.querySelector("#page").textContent)), `The house ${plain} doesn't answer a tap, or says too much`); }
 }
 await page.evaluate(() => { location.hash = "innenstadt"; });
 await wait(8000);
@@ -1004,6 +1050,16 @@ await press("#go");
 await onFoot();
 await wait(3000);
 await shot("zu-fuss");
+// Whoever walks sees their street and a small map, which grows and takes them somewhere else.
+await page.waitForFunction(() => !document.querySelector("#plan").hidden && document.querySelector("#street").textContent, null, { timeout: 60_000 }).catch(() => wrong.push("Nobody on foot sees where they are"));
+const stood = await page.textContent("#street");
+await press("#grow");
+await wait(1500);
+await shot("karte-zu-fuss");
+expect(await page.evaluate(() => { const r = document.querySelector("#shrink").getBoundingClientRect(); return r.height >= 44 && document.querySelector("#small").offsetWidth > innerWidth * 0.6; }), "The small map doesn't grow, or has no way back");
+const place = await page.evaluate(() => { const r = document.querySelector("#small").getBoundingClientRect(); return [r.left + r.width * 0.3, r.top + r.height * 0.6]; });
+await tap(place);
+await page.waitForFunction((was) => !document.querySelector("#plan").classList.contains("large") && document.querySelector("#street").textContent !== was, stood, { timeout: 60_000 }).catch(() => wrong.push(`A tap on the large map leads nowhere, still "${stood}"`));
 // Every way to get around loads. A button whose way the viewer doesn't know goes back to the one before.
 for (const way of await page.evaluate(() => [...document.querySelectorAll("#ways button")].map((b) => b.dataset.way))) {
   await press(`#ways [data-way=${way}]`);

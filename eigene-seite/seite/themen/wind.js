@@ -8,6 +8,7 @@ export const wind = {
   on: (city) => city.turbines({ on: true }),
   off: (city) => city.turbines({ on: false }),
   near: ({ count, distance }, city) => (distance > 250 ? count(city.turbines().all.filter((t) => t.since), Math.max(700, distance * 0.8)) : 0),
+  over: ({ near }, city) => near(city.turbines().all.filter((t) => t.since).map((t) => t.at), 1500, 5),
   panel(city, { refresh }) {
     const { all, planned } = city.turbines(), built = all.filter((t) => t.since), power = built.reduce((sum, t) => sum + t.kw, 0), coming = all.length - built.length;
     return {

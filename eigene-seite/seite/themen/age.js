@@ -22,6 +22,7 @@ export const age = {
   },
   off(city) { on = false; era = null; void city.areas({ list: null }); if (grew) city.fields(grew); grew = null; },
   near: ({ within, distance }) => (distance > 300 && distance < 5000 ? within("Straße") / 24 : 0),
+  over: ({ above }) => above(1700),
   panel: (city, { refresh }) => ({
     text: era === null ? "Die Farbe zeigt für Felder von 100 mal 100 Metern, aus welcher Zeit die meisten Wohnhäuser sind. Über das einzelne Haus sagt sie nichts." : `Zu sehen sind nur Felder, in denen die meisten Wohnhäuser ${TIMES[era].from} sind. Dieselbe Farbe noch einmal ${TAP}, um alle Zeiten zu sehen.`,
     swatches: [

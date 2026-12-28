@@ -38,7 +38,7 @@ export function wordsOf(data) {
   const way = wind >= 1 && direction !== null ? ` aus ${wayOf(direction)}` : "";
   const places = [["Temperatur", from.temperature], ["Niederschlag", from.fall], ["Wind", from.wind], ["Himmel", from.clouds]].filter(([, s]) => s), names = [...new Set(places.map(([, s]) => s.name))];
   return {
-    short: [degrees, blows].filter(Boolean).join(", "),
+    short: [degrees, blows && (wind < 1 ? blows : `Wind ${blows}`)].filter(Boolean).join(", "),
     title: `Wetter um ${clock(data.at)} Uhr`,
     rows: [["Temperatur", `${number(temperature, 1)} °C`], ["Himmel", sky], ["Niederschlag", fall], ["Wind", blows && `${blows}${way}${gusts > wind + 5 ? `, Böen ${number(gusts)}` : ""}`], ["Luftfeuchte", humidity === null ? null : `${number(humidity)} %`], ["Sicht", sight !== null && sight < 5000 ? (sight < 1000 ? `${number(Math.round(sight / 50) * 50)} m` : `${number(sight / 1000, 1)} km`) : null]].filter(([, v]) => v),
     stations: `Gemessen in ${names.map((name) => { const mine = places.filter(([, s]) => s.name === name); return `${name} (${mine.map(([what]) => what).join(", ")}, ${mine[0][1].far} km)`; }).join(" und ").replace(/ und (?=.* und )/g, ", ")}.`,

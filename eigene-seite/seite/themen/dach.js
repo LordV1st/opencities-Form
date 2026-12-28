@@ -15,6 +15,8 @@ export const dach = {
   // The list takes a lot of memory. Browsers keep the file, so it is soon back.
   off(city) { on = false; only = roofs = null; void city.roofs(null); },
   near: ({ within, distance }) => (distance > 60 && distance < 1500 ? within("Straße") / 12 : 0),
+  // People ask for their own roof, so the view stays close to the one they had.
+  over: ({ above }) => above(300),
   panel: (city, { refresh }) => ({
     text: only === null ? "Die Farbe zeigt, wie viel Strom ein Kilowatt Solarmodule auf einem Dach im Jahr liefern könnte. Nach Süden ist es mehr, nach Norden und im Schatten weniger." : `Zu sehen sind nur Dächer, auf denen ein Kilowatt Module im Jahr ${YIELDS[only].name} Kilowattstunden liefern könnte. Dieselbe Farbe noch einmal ${TAP}, um alle Dächer zu sehen.`,
     swatches: YIELDS.map(({ label, name, color }, k) => ({ color, name: label, title: `${name} Kilowattstunden im Jahr je Kilowatt`, pressed: only === k, press: () => { only = only === k ? null : k; void lay(city); refresh(); } })),

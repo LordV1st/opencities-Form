@@ -1,0 +1,57 @@
+// node --test eigene-seite/blick.test.mjs
+import assert from "node:assert/strict";
+import test from "node:test";
+import { above, around, closest } from "./seite/blick.js";
+import { lightOver, sunOver } from "./seite/licht.js";
+import { streetsOf } from "./seite/strasse.js";
+
+const OELDE = [51.8252, 8.1445], METERS = 111320, WIDE = METERS * Math.cos((OELDE[0] * Math.PI) / 180);
+const spot = (east, north) => [OELDE[0] + north / METERS, OELDE[1] + east / WIDE], from = (at) => Math.hypot((at[0] - OELDE[0]) * METERS, (at[1] - OELDE[1]) * WIDE);
+
+test("a view from the side rises over the same spot, and one from above stays", () => {
+  const goal = { at: OELDE, distance: 270, rise: 0.2, angle: -Math.PI / 2 };
+  assert.deepEqual(above(goal, 1500), { at: OELDE, facing: 90, distance: 1500, rise: 0.95, lift: 5 });
+  assert.equal(above({ ...goal, distance: 4000 }, 1500).distance, 4000);
+  assert.equal(above({ ...goal, distance: 420, rise: 1.2 }, 1500), null);
+  assert.deepEqual(above({ ...goal, rise: 1.2 }, 1500), { at: OELDE, facing: 90, distance: 1500, rise: 1.2, lift: 5 });
+  assert.equal(above({ ...goal, distance: 29_000, rise: 1.2 }, 1500).distance, 4500);
+});
+
+test("the nearest spots belong together, without the one that lies far out", () => {
+  const near = [spot(200, 0), spot(0, 300), spot(-400, 0), spot(0, -700)], out = spot(9000, 0);
+  assert.deepEqual(closest([out, ...near], from), near);
+  assert.deepEqual(closest([out, ...near], from, 2), near.slice(0, 2));
+  // Out in the fields the nearest ones are far away too.
+  assert.deepEqual(closest([out], from), [out]);
+  assert.deepEqual(closest([], from), []);
+});
+
+test("all the spots fit into the part of the map that nothing covers", () => {
+  const spots = [spot(-900, 0), spot(900, 0), spot(0, 700), spot(0, -700)], tall = { wide: 0.55, up: 54, free: 0.45 }, view = around(spots, tall);
+  assert.ok(from(view.at) < 1);
+  const half = view.distance * Math.tan((tall.up * Math.PI) / 360);
+  assert.ok(half * tall.wide > 900 && half * tall.free > 700 * Math.sin(view.rise));
+  assert.ok(around(spots, { wide: 1.6, up: 38, free: 0.8 }).distance < view.distance);
+  assert.equal(around([OELDE], tall, 700).distance, 700);
+});
+
+test("the sun over Oelde stands where the almanac has it", () => {
+  // Solar noon at the solstices: 90° minus the latitude, plus and minus 23.4°.
+  assert.ok(Math.abs(sunOver(OELDE, Date.UTC(2026, 5, 21, 11, 29)) - 61.6) < 0.5);
+  assert.ok(Math.abs(sunOver(OELDE, Date.UTC(2026, 11, 21, 11, 26)) - 14.7) < 0.5);
+  assert.equal(lightOver(OELDE, Date.UTC(2026, 11, 28, 11)), "afternoon");
+  // Sunset is at 16:22 on that day.
+  assert.equal(lightOver(OELDE, Date.UTC(2026, 11, 28, 15, 25)), "sunset");
+  assert.equal(lightOver(OELDE, Date.UTC(2026, 11, 28, 0)), "night");
+  assert.equal(lightOver(OELDE, Date.UTC(2026, 5, 21, 18)), "afternoon");
+});
+
+test("someone on foot is on the nearest street that has a name", () => {
+  // The map's own lines: in half meters, the width first, and bridges with a height for each point.
+  const facts = { roads: [[10, 0, 0, 400, 0], [4, 200, -40, 200, -160], [5, 0, 20, 400, 20]], decks: [[8, 0, 300, 9, 400, 300, 9]], road: (i) => [{ name: "Lange Straße" }, { name: "Gasse" }, {}][i], deck: () => ({ name: "Brücke" }) };
+  const streetAt = streetsOf(facts);
+  assert.equal(streetAt({ x: 50, z: -8 }), "Lange Straße");
+  assert.equal(streetAt({ x: 104, z: 60 }), "Gasse");
+  assert.equal(streetAt({ x: 90, z: -148 }), "Brücke");
+  assert.equal(streetAt({ x: 50, z: -60 }), "");
+});

@@ -33,10 +33,10 @@ test("an old report or one without a temperature counts as none", () => {
 
 test("the words name the time of the measurement, in Oelde's time", () => {
   const w = wordsOf(now());
-  assert.equal(w.short, "5 °C, 15 km/h"); assert.equal(w.title, "Wetter um 18:00 Uhr");
+  assert.equal(w.short, "5 °C, Wind 15 km/h"); assert.equal(w.title, "Wetter um 18:00 Uhr");
   assert.deepEqual(w.rows, [["Temperatur", "5,4 °C"], ["Himmel", "bedeckt"], ["Niederschlag", "keiner"], ["Wind", "15 km/h aus Südwest, Böen 22"], ["Luftfeuchte", "82 %"]]);
   assert.equal(w.stations, "Gemessen in Ennigerloh-Ostenfelde (Temperatur, Niederschlag, 6 km), Gütersloh (Wind, 16 km) und Werl (Himmel, 33 km).");
-  assert.equal(wordsOf(now({ temperature: -0.3 })).short, "0 °C, 15 km/h"); assert.equal(wordsOf(now({ temperature: -3.6 })).short, "−4 °C, 15 km/h");
+  assert.equal(wordsOf(now({ temperature: -0.3 })).short, "0 °C, Wind 15 km/h"); assert.equal(wordsOf(now({ temperature: -3.6 })).short, "−4 °C, Wind 15 km/h");
   assert.match(wordsOf(now({ visibility: 430, condition: "fog" })).rows.join(), /Himmel,neblig.*Sicht,450 m/);
 });
 

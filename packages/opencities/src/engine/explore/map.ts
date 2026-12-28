@@ -23,19 +23,21 @@ export function smallMap(canvas: HTMLCanvasElement, data: SceneData, solids: Sol
   const all = (list?: number[][]) => (list ?? []).map((l) => shape(l));
   const land = data.land.length && !data.inland ? all(data.land) : null, areas: [Shape[], string][] = [[all(data.green), INK.green], [all(data.sand), INK.sand], [all(data.water), INK.sea], [all(data.islands), INK.green], [all(sandOnIslands(data.sand, data.islands)), INK.sand], [all(data.piers), INK.land]];
   const roads = [...data.roads.map(([w, ...l]) => shape(l, w)), ...(data.decks ?? []).filter(([w]) => w >= 4).map(([w, ...l]) => shape(l, w, 3))].sort((a, b) => a.width - b.width);
-  let current: Solid[] | null = null, walls: Shape[] = [];
-  let names: { name: string; x: number; y: number; rank: number }[] = [];
+  let current: Solid[] = [];
+  let names: { name: string; x: number; y: number; rank: number }[] | null = null;
   const changed = () => {
     const source = typeof solids === "function" ? solids() : solids;
     if (source === current) return false;
     current = source;
-    walls = source.map((s) => shape(s.ring.flatMap((p) => [p.x * 2, p.y * 2])));
-    // The best-known and tallest buildings get their names first.
-    const tops = new Map<string, Solid>(), feet = new Map<string, number>();
-    for (const s of source) feet.set(s.id, Math.min(feet.get(s.id) ?? Infinity, s.low));
-    for (const s of source) if (s.id && (tops.get(s.id)?.high ?? -Infinity) < s.high) tops.set(s.id, s);
-    names = [...tops.values()].flatMap((s) => { const { name, known } = nameOf(s.id); return name ? [{ name, x: (s.box.min.x + s.box.max.x) / 2, y: (s.box.min.z + s.box.max.z) / 2, rank: s.high - feet.get(s.id)! + (known ? 120 : 0) }] : []; }).sort((a, b) => b.rank - a.rank);
+    names = null;
     return true;
+  };
+  /** The best-known and tallest buildings get their names first. Only the large map asks for them. */
+  const named = () => {
+    const tops = new Map<string, Solid>(), feet = new Map<string, number>();
+    for (const s of current) feet.set(s.id, Math.min(feet.get(s.id) ?? Infinity, s.low));
+    for (const s of current) if (s.id && (tops.get(s.id)?.high ?? -Infinity) < s.high) tops.set(s.id, s);
+    return [...tops.values()].flatMap((s) => { const { name, known } = nameOf(s.id); return name ? [{ name, x: (s.box.min.x + s.box.max.x) / 2, y: (s.box.min.z + s.box.max.z) / 2, rank: s.high - feet.get(s.id)! + (known ? 120 : 0) }] : []; }).sort((a, b) => b.rank - a.rank);
   };
 
   const picture = document.createElement("canvas"), pen = picture.getContext("2d")!, out = canvas.getContext("2d")!;
@@ -58,7 +60,8 @@ export function smallMap(canvas: HTMLCanvasElement, data: SceneData, solids: Sol
       pen.strokeStyle = edge ? INK.edge : per < 5 ? INK.road : "#fffdf8";
       for (const r of shown) { pen.lineWidth = Math.max(r.width, per * (per < 5 ? 1.6 : 0.8)) + (edge ? per * 1.6 : 0); pen.beginPath(); trace(r); pen.stroke(); }
     }
-    if (per < 6) fill(walls, INK.wall);
+    // A city has tens of thousands of walls, so only those in the picture get a shape.
+    if (per < 6) fill(current.filter(({ box: { min, max } }) => max.x > x0 && min.x < x1 && max.z > y0 && min.z < y1).map((s) => shape(s.ring.flatMap((p) => [p.x * 2, p.y * 2]))), INK.wall);
     drawn = { x: cx, y: cy, per, w, h };
   };
   const draw = (now: number) => {
@@ -121,7 +124,7 @@ export function smallMap(canvas: HTMLCanvasElement, data: SceneData, solids: Sol
     const used: [number, number, number][] = [[w / 2 + (person.at.x - cx) / per, h / 2 + (person.at.z - cy) / per, 12]];
     out.font = "600 13px system-ui, sans-serif"; out.textAlign = "center"; out.lineWidth = 3.5; out.lineJoin = "round"; out.strokeStyle = "rgba(255,255,255,.92)"; out.fillStyle = INK.text;
     for (const c of chips) used.push([c.x, c.y, c.half]);
-    for (const n of names) {
+    for (const n of (names ??= named())) {
       if (used.length >= Math.min(26, (w * h) / 16000)) break;
       const x = w / 2 + (n.x - cx) / per, y = h / 2 + (n.y - cy) / per;
       if (x < 0 || x > w || y < 20 || y > h - 10) continue;

@@ -1,10 +1,11 @@
 // The one sheet of the page. On a phone it comes up over the map, on a computer it is the list beside it. Whatever there
 // is to read opens here, so there is never more than one card, and it is always in the same spot.
 //
-// A page of the sheet is { id, tab, title, theme, card, gone, body }: `tab` is the button of the menu it belongs to, `theme`
+// A page of the sheet is { id, tab, title, theme, card, low, gone, body }: `tab` is the button of the menu it belongs to, `theme`
 // gives it a colored sign, `card` marks what belongs to something on the map, `gone` lets go of that once people close the
-// card, and `body` makes its content anew each time.
-import { $, badge, make, number, refill } from "./bau.js";
+// card, and `body` makes its content anew each time. `low` is for what people read together with the map: on a phone it
+// opens only as high as its first lines, and `tall` is true once someone pulled it up.
+import { $, badge, icon, make, number, refill } from "./bau.js";
 
 /** The same widths as in karte.css. */
 export const wide = matchMedia("(min-width:900px),(orientation:landscape) and (max-height:520px) and (min-width:560px)");
@@ -40,7 +41,10 @@ const draw = (focus) => {
   if (seen && !inside && (focus || $("sheet").hidden)) came = at === document.body ? null : at;
   $("sheet").hidden = !seen;
   $("sheet").classList.toggle("card", Boolean(page?.card));
-  $("sheet").classList.toggle("theme", Boolean(page?.theme));
+  const low = Boolean(page?.low) && !wide.matches;
+  $("sheet").classList.toggle("low", low && !page.tall);
+  $("pull").hidden = !low;
+  $("pull").setAttribute("aria-expanded", Boolean(page?.tall));
   if (page) {
     const before = stack.at(-2);
     $("back").hidden = !before;
@@ -83,6 +87,8 @@ export const sheet = {
     out = true;
     draw(focus);
   },
+  /** Puts the open pages back to one of the menu, for something that belongs there and not to what was open before. */
+  base(page) { if (stack[0] === page) return; const free = swap([page]); free(); },
   back() { if (stack.length < 2) return; const free = swap(stack.slice(0, -1)); draw(true); free(); },
   close() { const free = swap(wide.matches ? [home] : []); out = false; draw(); free(); },
   /** Something on the map is no longer chosen, so its card goes. On a phone the map is free again, and the page below waits. */
@@ -103,6 +109,9 @@ export const sheet = {
 
 $("back").onclick = () => sheet.back();
 $("close").onclick = () => sheet.close();
+/** On a phone: pulls the sheet up to read all of it, or down again to its first lines, because nobody can scroll in the low one. */
+const pull = (tall) => { const page = sheet.page; if (!page?.low || wide.matches || Boolean(page.tall) === tall) return false; page.tall = tall; page.scroll = tall ? $("page").scrollTop : 0; draw(); was = null; return true; };
+$("pull").onclick = () => pull(!sheet.page?.tall);
 $("sheet").addEventListener("click", (e) => {
   const meant = was && e.timeStamp < was.until && was.row.find(([, r]) => e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom)?.[0];
   if (!meant) return;
@@ -110,10 +119,17 @@ $("sheet").addEventListener("click", (e) => {
 }, true);
 $("sheet").addEventListener("keydown", (e) => { if (e.key !== "Escape") return; if (stack.length > 1) sheet.back(); else sheet.close(); });
 wide.addEventListener("change", () => { if (wide.matches) { if (!stack.length) stack = [home]; } else if (stack.length === 1 && stack[0] === home) { stack = []; out = false; } else out = stack.length > 0; draw(); });
-// A finger that pulls the top of the sheet down puts it away.
+// A finger pulls the sheet up, by its top or, while it is low, by any part of it. By its top it goes down too, and in the end away.
 let from = null;
-$("top").addEventListener("pointerdown", (e) => { from = e.target.closest("button") ? null : e.clientY; });
-addEventListener("pointerup", (e) => { if (from !== null && e.clientY - from > 45 && !wide.matches) sheet.close(); from = null; });
+$("sheet").addEventListener("pointerdown", (e) => { const top = $("top").contains(e.target); from = e.target.closest("input") ? null : top ? (e.target.closest("button") ? null : { y: e.clientY, top }) : $("sheet").classList.contains("low") ? { y: e.clientY, top } : null; });
+addEventListener("pointerup", (e) => {
+  const far = from ? e.clientY - from.y : 0;
+  if (far < -30) pull(true); else if (far > 45 && from.top && !wide.matches && !pull(false)) sheet.close();
+  from = null;
+});
+/** Whoever comes by keyboard to something that the low sheet hides or fades out needs all of it. */
+$("page").addEventListener("focusin", (e) => { if (e.target.matches(":focus-visible") && e.target.getBoundingClientRect().bottom > $("page").getBoundingClientRect().bottom - 30) pull(true); });
+$("sheet").addEventListener("wheel", (e) => { if (e.deltaY > 0) pull(true); }, { passive: true });
 addEventListener("pointercancel", () => { from = null; });
 
 /** What a card says, one under the other: a label and its value. */
@@ -146,5 +162,5 @@ export const slider = ({ label, steps, at, change, marks }) => {
   box.append(input, names);
   return [row, box];
 };
-/** A row of buttons of the same width. */
-export const buttons = (list) => { const box = make("div", "", { className: "pair" }); for (const { name, press, pressed, disabled = false } of list) { const b = make("button", name, { onclick: press, disabled }); if (pressed !== undefined) b.setAttribute("aria-pressed", pressed); box.append(b); } return box; };
+/** A row of buttons of the same width. One without a name is only as wide as its icon, and `label` says what it does. */
+export const buttons = (list) => { const box = make("div", "", { className: "pair" }); for (const { name, label, icon: sign, press, pressed, disabled = false } of list) { const b = make("button", name, { onclick: press, disabled }); if (sign) b.prepend(icon(sign)); if (label) { b.title = label; b.setAttribute("aria-label", label); b.className = "slim"; } if (pressed !== undefined) b.setAttribute("aria-pressed", pressed); box.append(b); } return box; };

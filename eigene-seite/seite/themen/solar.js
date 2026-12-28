@@ -8,6 +8,7 @@ export const solar = {
   on: (city) => city.solar({ on: true }),
   off: (city) => city.solar({ on: false }),
   near: ({ count, distance }, city) => count(city.solar().all.filter((p) => p.since), distance * 0.6 + 80) / 2,
+  over: ({ near }, city) => near(city.solar().all.filter((p) => p.since).map((p) => p.at), 900),
   panel(city, { refresh }) {
     const { all, planned } = city.solar(), built = all.filter((p) => p.since), ground = built.filter((p) => p.ground).length, coming = all.length - built.length;
     return {

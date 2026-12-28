@@ -20,6 +20,8 @@ type Host = {
   file: BusFile; ground: Ground; scene: THREE.Scene; uniforms: Record<string, THREE.IUniform>; /** What the city's shadows need. */ defines?: Record<string, unknown>; small?: boolean; scale: THREE.IUniform<number>; dense: () => number;
   /** Roads on bridges, in half meters: width, then east, north and height of each point. */
   decks: number[][]; cars: () => { x: number; y: number; z: number }[];
+  /** From how near the marks of the stops show, in meters. While the ways of lines are on the map, they always do. */
+  stopsFrom?: number;
 };
 type Moving = { key: string; route: number; start: number; cell: number; /** Seconds behind the timetable, because something was in the way. */ late: number; rate: number; ride: Ride; way: Way; shape: Shape; kind: number; /** 0 is white, and the others count from 1 in `PAINTED`. */ paint: number; x: number; y: number; z: number; turn: number; pitch: number; show: number; size: number; blocks: Body[]; /** The steering, the brake lights, the doors and the indicators, and how far its wheels have turned. */ steer: number; brake: number; door: number; blink: number; roll: number; /** When it stands at each stop, in seconds after its start. */ stands: [come: number, go: number][] };
 
@@ -40,7 +42,7 @@ function write(g: CanvasRenderingContext2D, text: string, x: number, y: number, 
   g.fillText(text, x, y, room);
 }
 
-export function busesOf({ file, ground, scene, uniforms, defines = {}, small = false, scale, dense, decks, cars }: Host) {
+export function busesOf({ file, ground, scene, uniforms, defines = {}, small = false, scale, dense, decks, cars, stopsFrom = 1e6 }: Host) {
   const group = new THREE.Group(), { lines, stops, routes } = file, service = serviceOf(file);
   scene.add(group);
   const seat = new THREE.Object3D(), trash: { dispose(): void }[] = [], keep = <T extends { dispose(): void }>(t: T) => { trash.push(t); return t; };
@@ -192,10 +194,10 @@ export function busesOf({ file, ground, scene, uniforms, defines = {}, small = f
 
   // The marks on the map. The bus station gets one large mark for all its platforms.
   const station = stops.map((s, i) => ({ s, i })).filter(({ s }) => s.letter), stationAt = station.map(({ s }) => at(s.at)), marks = [...stops.map((s, i) => ({ s, i })).filter(({ s }) => !s.letter).map(({ s, i }) => ({ stop: i, at: at(s.at), big: 0 })), ...(station.length ? [{ stop: station[0].i, at: middle(stationAt), big: 1 }] : [])];
-  const points = keep(new THREE.BufferGeometry()), show = { value: 1 }, uDense = { value: 1 };
+  const points = keep(new THREE.BufferGeometry()), show = { value: 1 }, uDense = { value: 1 }, uReach = { value: 0 };
   points.setAttribute("position", new THREE.Float32BufferAttribute(marks.flatMap(({ at: [x, z] }) => [x, ground(x, z) + 5, z]), 3));
   points.setAttribute("aBig", new THREE.Float32BufferAttribute(marks.map((m) => m.big), 1));
-  const dots = new THREE.Points(points, keep(new THREE.ShaderMaterial({ vertexShader: markVertex, fragmentShader: markFragment, uniforms: { uDense, uShow: show }, transparent: true, depthWrite: false, depthTest: false })));
+  const dots = new THREE.Points(points, keep(new THREE.ShaderMaterial({ vertexShader: markVertex, fragmentShader: markFragment, uniforms: { uDense, uReach, uShow: show }, transparent: true, depthWrite: false, depthTest: false })));
   dots.frustumCulled = false; dots.renderOrder = 26;
   group.add(dots);
 
@@ -284,6 +286,7 @@ export function busesOf({ file, ground, scene, uniforms, defines = {}, small = f
     for (const c of standing) c.mesh.visible = Boolean(small);
     if (small) stand(focus.x, focus.z, close);
     uDense.value = dense(); show.value = street ? 0 : Math.min(1, Math.max(0, (distance - 110) / 60));
+    uReach.value = marksTo();
     uWide.value = street ? 0 : picked.size > 3 ? 1.7 : 2.4;
     // True when a shape was made just now, which shows in the next picture.
     return fresh;
@@ -292,6 +295,8 @@ export function busesOf({ file, ground, scene, uniforms, defines = {}, small = f
   // The way of a line, laid over the map.
   const uWide = { value: 2 };
   let drawn: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>[] = [], picked = new Set<number>(), laid = "", /** The lines that show while no card is open. */ usual: number[] = [];
+  /** How far from the camera the marks of the stops show. */
+  const marksTo = () => (drawn.length ? 1e6 : stopsFrom);
   const wipe = () => { for (const m of drawn) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); } drawn = []; };
   const showLines = (which = usual, only?: (route: number) => boolean) => {
     // Asking again for lines that are there already costs nothing.
@@ -341,7 +346,7 @@ export function busesOf({ file, ground, scene, uniforms, defines = {}, small = f
       };
       for (const m of moving.values()) if (!street || Math.hypot(m.x - camera.position.x, m.z - camera.position.z) < 160) tryAt(m.x, m.y + 1.6 * m.size, m.z, m.shape.long * 0.4 * m.size, 6, { bus: m.key });
       if (street) { for (const p of poles) if (Math.hypot(p.x - camera.position.x, p.z - camera.position.z) < 60) tryAt(p.x, ground(p.x, p.z) + 2.2, p.z, 0.6, 8, { stop: p.stop }); }
-      else for (const m of marks) if (camera.position.distanceTo(spot.set(m.at[0], ground(...m.at), m.at[1])) < 3400 + 2200 * m.big) tryAt(m.at[0], ground(...m.at) + 5, m.at[1], 1, m.big ? 15 : 10, { stop: m.stop });
+      else for (const m of marks) if (camera.position.distanceTo(spot.set(m.at[0], ground(...m.at), m.at[1])) < Math.min(marksTo(), 3400 + 2200 * m.big)) tryAt(m.at[0], ground(...m.at) + 5, m.at[1], 1, m.big ? 15 : 10, { stop: m.stop });
       return best;
     },
     /** Where a stop's or a bus's card belongs. A bus that has gone gives null. */
