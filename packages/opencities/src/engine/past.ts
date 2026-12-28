@@ -3,6 +3,7 @@ import { eachGround } from "./hills.ts";
 import { handOver, picture } from "./pictures.ts";
 import { fog, terrainVertex } from "./shaders.ts";
 import { sharpShader } from "./sharp-shader.ts";
+import { veilOver } from "./veil.ts";
 
 /** Old maps and photos of a place: the folder they are in, the names of its years from the oldest on, and how far each year's picture of the whole map reaches from the center, in meters. The site adds this to `place.json` when a place has a `past` folder. */
 export type Past = { made: string; years: string[]; reach: number };
@@ -91,21 +92,3 @@ export function pastOf({ scene, terrain: { mesh, material }, other, rough, small
 
 /** How long the old view stays while the new tiles are on their way, in milliseconds. After that they turn sharp in plain sight. */
 const PATIENCE = 2500;
-
-/** A still copy of the view, which lies over the map while the ground below it changes. */
-function veilOver(view: HTMLCanvasElement) {
-  const copy = document.createElement("canvas"), since = performance.now();
-  Object.assign(copy, { width: view.width, height: view.height });
-  copy.getContext("2d")?.drawImage(view, 0, 0);
-  copy.setAttribute("aria-hidden", "true");
-  Object.assign(copy.style, { position: "absolute", inset: "0", width: "100%", height: "100%", pointerEvents: "none" });
-  view.after(copy);
-  // An empty canvas gives its memory back right away.
-  const remove = () => { copy.remove(); copy.width = 0; };
-  return {
-    /** How long it has been there, in milliseconds. */
-    age: () => performance.now() - since,
-    lift(time: number) { copy.animate([{ opacity: 1 }, { opacity: 0 }], { duration: time, easing: "ease-out", fill: "forwards" }).finished.then(remove, remove); },
-    remove,
-  };
-}

@@ -1,0 +1,14 @@
+{
+  "id": "kriegerehrenmal-oelde",
+  "name": "Sträucher am Kriegerehrenmal",
+  "by": "LordV1st",
+  "checked": "2026-12-28",
+  "notes": "Seen in photos by Ath (CC0) on Wikimedia Commons: evergreen shrubs behind the memorial and at its left side. The kinds and sizes are estimated.",
+  "bushes": [
+    {"at": [51.8232469, 8.1424841], "kind": "privet", "tall": 1.8, "wide": 2},
+    {"at": [51.8232317, 8.1425602], "kind": "privet", "tall": 2.2, "wide": 2.2},
+    {"at": [51.8232304, 8.1424682], "kind": "privet", "tall": 1.4, "wide": 1.8},
+    {"at": [51.8232447, 8.1425276], "kind": "privet", "tall": 1.6, "wide": 2}
+  ],
+  "clear": {"trees": [ [ [51.8232545, 8.1424839], [51.8232361, 8.1425659], [51.823177, 8.1425311], [51.8231955, 8.1424491] ] ]}
+}

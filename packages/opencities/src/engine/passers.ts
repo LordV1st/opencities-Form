@@ -12,6 +12,7 @@ export type StrollsFile = { source: string; license: string; read: string; ways:
 export type Passers = ReturnType<typeof passersOf>;
 type Host = Omit<PeopleHost, "group" | "most"> & { file: StrollsFile; scene: THREE.Scene; ground: Ground };
 type Triple = [number, number, number];
+type Stands = readonly { x: number; z: number }[] | null;
 /** Those who take a way together, one beside the other, and how: when they set out, how fast they walk, how long they stay inside, and from which share of the usual crowd on they are out. */
 export type Party = { way: Way; /** Meters of free ground to each side of every piece of the way. */ room: number[]; who: { figure: number; beside: number; size: number; seed: number; child: boolean; top: Triple; legs: Triple; hair?: Triple }[]; starts: number; speed: number; stays: number; rank: number };
 
@@ -25,6 +26,8 @@ const RIGHT = 0.3, APART = 0.62, HALF = 0.25;
 export const NEEDS = RIGHT + APART + HALF;
 /** Meters over which someone turns up at a door, and over which their direction is taken. */
 const DOOR = 0.9, AHEAD = 0.7;
+/** Seconds that people take to go when a page puts something up in their way. */
+const FADES = 0.6;
 /** Meters ahead from which they step aside for someone in their way, how far away they stay from the edge of that one, how close they come before they wait, and how much shorter the other side must be for them to change their mind. */
 const SEES = 3, ROOM = 0.5, WAITS = 0.8, TURNS = 0.5;
 /** Meters a second at which they step aside at most, and how far to both sides they look for walls. */
@@ -70,17 +73,22 @@ export function asideOf(many: number, others: readonly (readonly [ahead: number,
   return { by: by + now * flow, drift: now, side, pace: max(0, min(1, pace + (blocked ? -4 : 2) * flow)) };
 }
 
+/** Which ways lead through something that a page put up in the street, so that people would walk through it. */
+export const barred = (ways: readonly Way[], stands: readonly { x: number; z: number }[]) => ways.map((w) => stands.some(({ x, z }) => { for (let i = 1; i < w.x.length; i++) { const ax = w.x[i - 1], ay = w.y[i - 1], dx = w.x[i] - ax, dy = w.y[i] - ay, t = max(0, min(1, ((x - ax) * dx + (-z - ay) * dy) / (dx * dx + dy * dy || 1))); if (Math.hypot(ax + dx * t - x, ay + dy * t + z) < NEEDS) return true; } return false; }));
+
 /** People who stroll through the pedestrian streets. They are made up, and their shapes come only when someone looks at such a street from close by. */
 export function passersOf({ file, scene, ground, ...host }: Host) {
-  const group = new THREE.Group(), ways = file.ways.map(wayOf), { uNight, uStorm } = host.uniforms, /** Who goes out at all right now. That is settled while they are inside. */ out: boolean[] = [], steps: Step[] = [], /** Seconds that each party has waited for others. */ waited = ways.map(() => 0);
+  const group = new THREE.Group(), ways = file.ways.map(wayOf), { uNight, uStorm } = host.uniforms, /** Who goes out at all right now. That is settled while they are inside. */ out: boolean[] = [], steps: Step[] = [], /** Seconds that each party has waited for others. */ waited = ways.map(() => 0), /** How much of each party shows. Those in the way of what a page put up are gone until it is away again. */ there = ways.map(() => 1);
   const boxes = ways.map(({ x, y }) => { const high = Array.from(x, (e, i) => ground(e, -y[i])); return new THREE.Box3(new THREE.Vector3(min(...x), min(...high), -max(...y)), new THREE.Vector3(max(...x), max(...high), -min(...y))); });
   const later = crowdLater({ shapes: () => import("./people/passers.ts"), close: () => import("./people/passers-close.ts"), sheets: () => (host.small ? import("./people/passers-small.ts") : import("./people/passers-large.ts")) }, { ...host, group, most: ways.length * 2 });
-  let clock = 0, parties: Party[] | null = null;
+  let clock = 0, parties: Party[] | null = null, /** What stood in the street last time, and the ways that it bars. */ stood: Stands = null, bars: boolean[] = [];
   scene.add(group);
   return {
-    /** Moves everybody on by `flow` seconds, seen from `eye` toward `look`. They step aside for `others` in the street. */
-    step(flow: number, eye: THREE.Vector3, look: THREE.Vector3, others: readonly Body[]) {
+    /** Moves everybody on by `flow` seconds, seen from `eye` toward `look`. They step aside for `others` in the street, and nobody takes a way that leads through `stands`. */
+    step(flow: number, eye: THREE.Vector3, look: THREE.Vector3, others: readonly Body[], stands: Stands) {
       clock += flow;
+      if (stands !== stood) { stood = stands; bars = stands ? barred(ways, stands) : []; }
+      there.forEach((n, i) => { there[i] = max(0, min(1, n + (bars[i] ? -1 : 1) * (flow ? flow / FADES : 1))); });
       const away = boxes.map((b) => b.distanceToPoint(eye)), near = min(...away), { crowd } = later;
       group.visible = near < FAR;
       if (near < LOADS) later.call();
@@ -92,7 +100,7 @@ export function passersOf({ file, scene, ground, ...host }: Host) {
       parties.forEach((p, i) => {
         const now = partyAt(p, clock - waited[i]);
         if (!now) { out[i] = p.rank < usual; steps[i] = STRAIGHT; return; }
-        if (!(out[i] ??= p.rank < usual) || away[i] > FAR) return;
+        if (!(out[i] ??= p.rank < usual) || away[i] > FAR || !there[i]) return;
         const c = cos(now.turn), s = sin(now.turn), y = ground(now.x, now.z);
         const { by, drift, pace } = (steps[i] = asideOf(p.who.length, others.filter((o) => abs(o.y - y) < 2.5).map((o) => { const dx = o.x - now.x, dz = o.z - now.z; return [dx * s + dz * c, dz * s - dx * c, o.r]; }), now.free, steps[i] ?? STRAIGHT, flow));
         waited[i] += (1 - pace) * flow;
@@ -101,7 +109,7 @@ export function passersOf({ file, scene, ground, ...host }: Host) {
         p.who.forEach(({ figure, beside, size, seed, child, top, legs, hair }, k) => {
           // To the right of someone who looks along z is -x. Two people turn to each other now and then.
           const x = now.x - c * (beside + by), z = now.z + s * (beside + by), talks = p.who.length > 1 ? 0.55 * max(0, sin(clock * 0.23 + p.starts * 40 + k * 1.3)) * (k ? 1 : -1) : 0.3 * sin(clock * 0.31 + seed * 30) ** 3;
-          crowd.put({ who: figure, x, y: ground(x, z), z, turn, size, show: now.show, gone: now.gone / size, walk: pace, look: [talks, child && talks ? 0.2 : 0], time: clock, seed, top, legs, hair });
+          crowd.put({ who: figure, x, y: ground(x, z), z, turn, size, show: now.show * there[i], gone: now.gone / size, walk: pace, look: [talks, child && talks ? 0.2 : 0], time: clock, seed, top, legs, hair });
         });
       });
       crowd.end();

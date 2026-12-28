@@ -88,6 +88,8 @@ const frame = () => {
   const high = ($("over").getBoundingClientRect().bottom - top) / h, low = 1 - ($("sheet").offsetHeight + 8) / h;
   return { ...sees, free: low - high, down: (0.6 - (high + low) / 2) * 2 * Math.tan((fov * Math.PI) / 360) };
 };
+/** Where the middle of what nothing covers is, from the top of the map, as a share of its height. */
+const middle = () => { if (wide.matches) return 0.5; const { height: h, top } = $("city").getBoundingClientRect(); return (($("over").getBoundingClientRect().bottom - top) / h + 1 - ($("sheet").offsetHeight + 8) / h) / 2; };
 /** From so high that all of the city is in sight, nobody looks at one spot, so it is the middle of the town. */
 const inTown = (goal) => (goal.distance > 15_000 ? { ...goal, at: CENTER } : goal);
 /** Where people look. After the view rose for a theme that is still where they looked before, so that it doesn't wander off when they go straight on to the next one. Once the view has moved on from where it landed, such as to a house opened with the keyboard, that counts. */
@@ -121,6 +123,8 @@ const overlook = (theme, goal) => {
   const to = pose ? raised({ down: room.down, ...pose }) : goal === bound?.from ? { ...goal, facing: facingOf(goal) } : null;
   if (to) { glide(to, () => { bound.landed = city.gaze().goal; }); mark(-1); bound.from = { lift, ...goal }; }
 };
+/** Aims at a theme once more, as soon as it knows what it could only guess before. Whoever moved the map since then keeps their view. */
+const relook = (theme) => { if (active === theme && bound?.turn === flight && bound.from) overlook(theme, bound.from); };
 /** Opens the page of the theme that is on, or the list whose places are on the map. */
 const reopen = (theme) => sheet.open(...(theme.list ? [ORTE, theme.list] : [THEMEN, panelOf(theme)]));
 const leaveTheme = () => {
@@ -153,9 +157,9 @@ const visitIn = async (theme, id) => { showTheme(theme, true); await laying; if 
 /** Lets a theme show the light and the weather of another day, or gives them back with null. */
 const sky = (day) => { daytime.lend(day); weather.blow(); };
 /** The page of a theme. It says the same things in the same order for every theme: what it is, choices, what the colors mean, and where the data comes from. */
-const panelOf = (theme) => ({ id: theme.id, tab: "themen", title: theme.name, theme, low: true, body: () => {
-  const { slider: steps, gauge: glasses, text, pick, choices, swatches, legend = [], items: told = [], buttons: own = [], note } = theme.panel(city, { refresh: (how) => { sheet.fresh(theme.id, how); if (theme.now) showChips(); }, next: (wanted) => nextOf(theme, wanted), visit: (id) => visitIn(theme, id), look: () => overlook(theme, looksAt()), sky, pour }), about = $(`about-${theme.id}`);
-  const more = [...(theme.next ? [{ name: theme.more, press: () => nextOf(theme) }] : []), ...own], list = make("ul", "", { className: "legend" });
+const panelOf = (theme) => ({ id: theme.id, tab: "themen", title: theme.name, theme, low: true, roomy: theme.roomy, body: () => {
+  const { slider: steps, gauge: glasses, text, pick, choices, swatches, legend = [], items: told = [], buttons: own = [], none, note } = theme.panel(city, { refresh: (how) => { sheet.fresh(theme.id, how); if (theme.now) showChips(); }, next: (wanted) => nextOf(theme, wanted), visit: (id) => visitIn(theme, id), look: () => overlook(theme, looksAt()), sky, pour, middle, land, toast, hint: (text) => hint(text, 7000), lookAround, globe: (ago) => openGlobe(ago), open: ({ note: words, items: list, ...page }) => sheet.push({ tab: "themen", theme, ...page, body: () => [small(words), items(list())] }), back: () => sheet.back() }), about = $(`about-${theme.id}`);
+  const more = [...(theme.next && !none ? [{ name: theme.more, press: () => nextOf(theme) }] : []), ...own], list = make("ul", "", { className: "legend" });
   for (const { color, mark: sign, name, value, press, pressed } of legend) {
     const li = make("li"), row = press ? make("button", "", { onclick: press }) : li, dot = sign ?? make("i");
     dot.style.background = color;
@@ -167,8 +171,15 @@ const panelOf = (theme) => ({ id: theme.id, tab: "themen", title: theme.name, th
   const times = make("div", "", { className: "swatches" }), picks = make("div", "", { className: "picks" }), chosen = choices ? [buttons(choices)] : [];
   if (pick) picks.append(picker(pick), ...chosen);
   for (const { color, name, title, press, pressed } of swatches ?? []) { const b = make(press ? "button" : "span", name, { onclick: press, title }), dot = make("i"); dot.style.background = color; b.prepend(dot); if (press) b.setAttribute("aria-pressed", pressed); times.append(b); }
-  return [...(steps ? slider(steps) : []), ...(glasses ? [gauge(glasses)] : []), ...(text ? [make("p", text)] : []), ...(pick ? [picks] : chosen), ...(swatches ? [times] : []), ...(more.length ? [buttons(more)] : []), ...(legend.length ? [list] : []), ...(told.length ? [items(told)] : []), ...(note ? [small(note)] : []), ...(about ? [details(about)] : [])];
+  const pulls = steps ? slider(steps) : [], says = [...(glasses ? [gauge(glasses)] : []), ...(text ? [make("p", text)] : [])];
+  return [...(steps?.below ? [...says, ...pulls] : [...pulls, ...says]), ...(pick ? [picks] : chosen), ...(swatches ? [times] : []), ...(more.length ? [buttons(more)] : []), ...(legend.length ? [list] : []), ...(told.length ? [items(told)] : []), ...(note ? [small(note)] : []), ...(about ? [details(about)] : [])];
 } });
+/** Opens a window with something in 3D on its own, and says so when it can't be loaded. An open window says by itself what is wrong. */
+const view3d = async (load, what) => { try { await (await load())({ ...what, city, calm: calm || frozen }); } catch (error) { console.error(error); if (!$("round").open) toast("Die Ansicht konnte nicht geladen werden. Bitte noch einmal versuchen."); } };
+/** A 3D model to turn around. rundum.js says what it needs. */
+const lookAround = (what) => view3d(async () => (await import("./rundum.js")).lookAround, what);
+/** The globe, with Oelde where it was that many million years ago. */
+const openGlobe = (ago) => view3d(async () => (await import("./globus.js")).openGlobe, { ago });
 /** What a theme finds out about the last tap, or null where it knows right away. */
 let answer = null;
 /** Someone tapped something of a theme on the map, or let go of it. */
@@ -177,7 +188,9 @@ const tapped = async (theme, found, ...more) => {
   // Someone has tapped elsewhere since.
   if (mine !== answer) return;
   if (!thing) { quiet(); return theme.closed?.(city); }
-  inform(() => { const { note, more = [], ...card } = theme.card(thing, city, { visit: (id) => visitIn(theme, id) }); return { ...card, what: note, theme, more: [...more, ...(theme.close ? [{ name: theme.close(thing), press: () => goTo(theme.visit(city, thing.id)) }] : []), ...(active === theme && theme.next ? [{ name: theme.more, press: () => nextOf(theme) }] : [])] }; });
+  // The button below the search may name what they tapped, such as a year.
+  if (active === theme && theme.now) showChips();
+  inform(() => { const { note, more = [], ...card } = theme.card(thing, city, { visit: (id) => visitIn(theme, id), lookAround }); return { ...card, what: note, theme, more: [...more, ...(theme.close ? [{ name: theme.close(thing), press: () => goTo(theme.visit(city, thing.id)) }] : []), ...(active === theme && theme.next ? [{ name: theme.more, press: () => nextOf(theme) }] : [])] }; });
 };
 /** What the map tells about taps, and who answers. */
 const hears = Object.fromEntries(THEMES.filter((t) => t.taps).map(({ taps }) => [taps, (...told) => tapped(answering(taps, active), ...told)]));
@@ -258,6 +271,8 @@ const raised = (pose) => {
   const back = down * Math.sin(rise) + Math.min(distance * 0.6, (low - lift + down * Math.cos(rise)) / Math.tan(rise));
   return { ...pose, at: [lat - (Math.cos(way) * back) / 111320, lon - (Math.sin(way) * back) / WIDE], lift: low };
 };
+/** Ends a flight where it was going to, before something else takes the view along. */
+const land = () => { if (bound?.turn === flight) city.setCamera(bound.pose); flight++; };
 /** Flies there, and says when it has landed, or that someone moved the view on the way. */
 const glide = (asked, done, cut) => {
   letGo();
@@ -408,12 +423,12 @@ $("here").onclick = async () => {
 $("here").hidden = $("where").hidden = !carried;
 showMine();
 /** Fingers that push or turn the map take it away from the spot. Zooming and tilting don't. */
-const touch = { down: new Set(), most: 0, x: 0, y: 0, angle: 0 };
-$("city").addEventListener("pointerdown", (e) => { if (e.target.tagName !== "CANVAS") return; if (!touch.down.size) Object.assign(touch, { most: 0, x: e.clientX, y: e.clientY, angle: city?.gaze().goal.angle }); touch.down.add(e.pointerId); touch.most = Math.max(touch.most, touch.down.size); });
+const touch = { down: new Set(), most: 0, /** This one took a find in the shaft into the hands. */ held: false, x: 0, y: 0, angle: 0 };
+$("city").addEventListener("pointerdown", (e) => { if (e.target.tagName !== "CANVAS") return; if (!touch.down.size) Object.assign(touch, { most: 0, held: false, x: e.clientX, y: e.clientY, angle: city?.gaze().goal.angle }); touch.down.add(e.pointerId); touch.most = Math.max(touch.most, touch.down.size); });
 $("city").addEventListener("pointermove", (e) => { if (touch.most === 1 && touch.down.has(e.pointerId) && Math.hypot(e.clientX - touch.x, e.clientY - touch.y) > 10) letGo(); });
 for (const name of ["pointerup", "pointercancel"]) $("city").addEventListener(name, (e) => { if (touch.down.delete(e.pointerId) && touch.most > 1 && !touch.down.size && mine?.follows && Math.abs(city.gaze().goal.angle - touch.angle) > 0.35) letGo(); });
-// A tap on the map frees it on a phone, unless it opened a card. A theme stays on, and its button below the search opens its page again.
-$("city").addEventListener("pointerup", (e) => { if (touch.most === 1 && !wide.matches && Math.hypot(e.clientX - touch.x, e.clientY - touch.y) < 10) setTimeout(async () => { const { page } = sheet, mine = answer; if (!page || page.card) return; await mine?.catch(() => {}); if (mine === answer && sheet.page === page) sheet.close(); }, 80); });
+// A tap on the map frees it on a phone, unless it opened a card or a window. A theme stays on, and its button below the search opens its page again.
+$("city").addEventListener("pointerup", (e) => { if (touch.most === 1 && !touch.held && !wide.matches && Math.hypot(e.clientX - touch.x, e.clientY - touch.y) < 10) setTimeout(async () => { const { page } = sheet, mine = answer; if (!page || page.card) return; await mine?.catch(() => {}); if (mine === answer && sheet.page === page) sheet.close(); }, 80); });
 $("city").addEventListener("pointerdown", taken);
 $("city").addEventListener("wheel", taken, { passive: true });
 $("city").addEventListener("keydown", (e) => { if (/^Arrow|^[+=-]$/.test(e.key)) taken(); if (/^Arrow/.test(e.key)) letGo(); });
@@ -565,8 +580,7 @@ const setOut = async (spot) => {
   if ($("go").disabled) return;
   stopHere();
   // Whoever is still on the way to a sight starts there, not halfway.
-  if (bound?.turn === flight) city.setCamera(bound.pose);
-  flight++;
+  land();
   // None of them works while the street loads, or the map would pull away someone who is about to walk.
   $("go").disabled = $("here").disabled = $("photos").disabled = true;
   hint(); clear(); if (!wide.matches) sheet.close();
@@ -684,7 +698,7 @@ const failed = (error) => {
 // Phones take the memory of a page back when it runs short.
 $("city").addEventListener("webglcontextlost", () => say("Dem Gerät ist der Speicher ausgegangen. Nach dem Neuladen geht es weiter.", { retry: true }), true);
 /** Part of the map has loaded, so its theme can be chosen. */
-const arrived = (layer) => { for (const t of THEMES) if (t.layer === layer) { ready.add(t.id); t.start?.(city, () => { sheet.fresh(t.id); sheet.fresh("card"); }); } sheet.fresh("themen"); expected(); };
+const arrived = (layer) => { for (const t of THEMES) if (t.layer === layer) { ready.add(t.id); t.start?.(city, () => { sheet.fresh(t.id); sheet.fresh("card"); }, () => relook(t)); } sheet.fresh("themen"); expected(); };
 /** Shows the theme of the link, once it is there and nobody frames a photo. */
 const expected = () => { if (!awaited || !ready.has(awaited.id) || fotos?.on) return; const theme = awaited; awaited = null; showTheme(theme, true); };
 /** The parts of the city that have a name of their own on a view from far away. */
@@ -695,7 +709,7 @@ else {
   const first = linked();
   mountCity("#city", {
     place: PLACE, base: "places", closest: NEAR, label: "3D-Karte von Oelde. Pfeiltasten verschieben, mit Umschalt drehen und neigen, Plus und Minus zoomen. Die Eingabetaste öffnet, was in der Mitte liegt.",
-    ownCredit: true, busNote: "Beispielfahrplan, keine Echtzeit", busClose: "Schließen", camera: first?.pose, onPick: picked, onStreet, onStop, stopsWithLines: true, time: daytime.sun, ...hears, onError: failed,
+    ownCredit: true, busNote: "Beispielfahrplan, keine Echtzeit", busClose: "Schließen", camera: first?.pose, onPick: picked, onStreet, onStop, stopsWithLines: true, time: daytime.sun, ...hears, onShaft: (ride) => active?.moved?.(ride), onFind: (find) => { touch.held = true; active?.grab?.(find); }, onError: failed,
     onBuses: () => arrived("buses"), onLayer: arrived,
     onReady: (view) => {
       city = window.oelde = view;

@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { checkStrolls } from "../src/check.mjs";
 import { roomAlong, roomOf, strollsOf, waysOut } from "../src/builder/strolls.mjs";
 import { wayOf } from "../src/engine/bus-times.ts";
-import { asideOf, partiesOf, partyAt, STRAIGHT } from "../src/engine/passers.ts";
+import { asideOf, barred, partiesOf, partyAt, STRAIGHT } from "../src/engine/passers.ts";
 import { bodyOf, CARRIES, NUMBERS, poseOf } from "../src/engine/people-pose.ts";
 import { bytesOf } from "../src/engine/pictures.ts";
 import { shapeOf, sizeOf } from "../src/engine/people.ts";
@@ -118,6 +118,12 @@ test("passers wait instead of walking into a wall, and use the side that has roo
   // The side that they chose ends at a wall, so they take the other one.
   const tight = meet({ many: 1, r: 0.3, spot: () => [6, 0.2], free: (gone) => (gone > 3.2 ? 1.2 : 4) });
   assert.ok(tight.near > 0.35 && tight.wide[1] < 1 && tight.wide[0] < -0.5 && tight.gone > 14, JSON.stringify(tight));
+});
+
+test("nobody walks through what a page puts up in the street", () => {
+  const across = wayOf([0, 0, 100, 0, 100, 100]), beside = wayOf([0, 50, 100, 0]);
+  assert.deepEqual(barred([across, beside], [{ x: 10.5, z: -8 }]), [true, false]);
+  assert.deepEqual(barred([across, beside], [{ x: 5, z: -2.5 }]), [false, false]);
 });
 
 test("ways lead around walls and things, and stay on the square", () => {
