@@ -86,7 +86,7 @@ function sideWing(P) {
   if (!P.light) {
     const e = walls[1]; e.solid(L.tan, rect(...recess), -1.1, 0, { front: false }); P.door(P.wall(N, [x2 - 1.1, s], [x2 - 1.1, n]), recess[0] + 0.5, recess[1] - 0.5, 89.35, 91.6, { look: L.frame, glass: 90.1, deep: 0.02 }); P.wall(N, [x2 - 1.1, s], [x2 - 1.1, n]).field(L.tan, recess[0], recess[1], recess[2], recess[3], { holes: [[recess[0] + 0.5, recess[1] - 0.5, 89.35, 91.6]] });
     for (let i = 0; i < 3; i++) e.box(L.concrete, recess[0], recess[1], recess[2] - 0.3, recess[2] + 0.13 * (3 - i), -1.1, -0.35 * (2 - i) + 0.1, { skip: "lrb" }); P.door(e, ...door, { look: L.frame, deep: 0.1, reveal: L.tan });
-    for (const w of walls.slice(0, 3)) { w.box(L.base, 0, w.long, foot, 89.4, 0, 0.05, { skip: "lrb" }); w.box(L.trim, -0.2, w.long + 0.2, 92.95, 93.2, 0, 0.22); }
+    for (const w of walls.slice(0, 3)) { for (const [u0, u1] of w === e ? [[0, door[0]], [door[1], recess[0]], [recess[1], e.long]] : [[0, w.long]]) w.box(L.base, u0, u1, foot, 89.4, 0, 0.05, { skip: "b" }); w.box(L.trim, -0.2, w.long + 0.2, 92.95, 93.2, 0, 0.22); }
     P.sign(walls[2], "notice", 0.5, 0.85, 90.9, 91.4, 0.02); P.pipe(N, [[x2 + 0.06, n - 0.3, 93.1], [x2 + 0.06, n - 0.3, 88.8]], { look: L.bronze }); e.bar(L.steel, [0.3, 89.7], [1, 90.2], 0.04, 0.1, 0.14);
   }
   // Tiled slopes on the outside, and a flat roof lower down in the middle.
@@ -121,11 +121,12 @@ function cornerHouse(P) {
       if (!P.phone && f === north && i < 4) { const o = arc(0, 0, 1, 0, 360, 16).slice(0, -1).map(([x, y]) => [u + x * 0.42, 100.85 + y * 0.2]); f.solid(pink, o, 0.1, 0.14); }
     });
     // Ledges that run around the corner of the house, with a row of blocks under two of them.
-    const ledge = (look, z0, z1, d, skip = "lr") => f.box(look, f === west ? -d : 0, f === north ? f.long + d : f.long, z0, z1, 0, d, { skip });
+    const ledge = (look, z0, z1, d) => f.box(look, f === west ? -d : 0, f === north ? f.long + d : f.long, z0, z1, 0, d, { skip: "lr" });
     ledge(L.trim, 100.3, 101.35, 0.1); ledge(L.trim, 101.35, 101.5, 0.18); ledge(L.trim, 102.1, top, 0.32); for (let u = 0.2; u < f.long - 0.2; u += P.phone ? 1.26 : 0.63) f.box(L.trim, u, u + 0.2, 101.62, 102.1, 0, 0.2, { skip: "t" });
     ledge(L.trim, 93.12, 93.3, 0.16); if (!P.phone) for (let u = 0.12; u < f.long - 0.1; u += 0.24) f.box(L.trim, u, u + 0.13, 92.95, 93.12, 0, 0.09, { skip: "t" });
     // The stone-like ground floor, and purple strips of film in its windows.
-    ledge(L.base, foot, 90.05, 0.09, "lrb"); ledge(pink, 90.05, 90.2, 0.12);
+    // Both stop at the pillars of the door.
+    for (const [u0, u1] of door ? [[-0.12, door[0] - 0.1], [door[1] + 0.1, f.long]] : [[0, f.long + 0.12]]) { f.box(L.base, u0, u1, foot, 90.05, 0, 0.09, { skip: "lrb" }); f.box(pink, u0, u1, 90.05, 90.2, 0, 0.12, { skip: "lr" }); }
     for (const q of list.filter((q) => q.z0 === ROWS[0][0])) { P.sign(f, "film", q.u0 + 0.07, q.u1 - 0.07, q.z0 + 0.07, q.z0 + 0.45, -0.14 + P.over); f.box(L.base, q.u0 - 0.06, q.u1 + 0.06, q.z0 - 0.1, q.z0, 0, 0.12); if (!P.phone) { f.pane(L.black2, q.u0 + 0.35, q.u1 - 0.35, 89.3, 89.7, 0.09 + P.over); } }
     if (!P.phone) for (let z = 90.55; z < 92.9; z += 0.42) { let u = 0; for (const [a, b] of [...list.filter((q) => q.z0 === ROWS[0][0]).map((q) => [q.u0, q.u1]), ...(door ? [[0, 3.3], [door[0] - 0.3, door[1] + 0.3]] : []), [f.long, f.long]].sort((p, q) => p[0] - q[0])) { if (a > u + 0.1) f.pane(L.groove, u, a, z, z + 0.022, P.over); u = b; } }
     if (door) { P.door(f, ...door, { look: L.frame, glass: 89.9, over: 0.45, room: { kind: 4, seed: 41 } }); f.box(L.trim, door[0] - 0.35, door[1] + 0.35, 91.95, 92.3, 0, 0.55); f.box(L.concrete, door[0] - 0.2, door[1] + 0.2, foot, 89.13, 0, 0.5, { skip: "b" }); for (const u of [door[0] - 0.22, door[1] + 0.22]) f.box(L.base, u - 0.16, u + 0.16, foot, 91.95, 0, 0.14, { skip: "b" }); P.sign(f, "film", door[1] + 0.02, door[1] + 0.42, 90.6, 91, 0.15 + P.over); }
@@ -142,7 +143,7 @@ function cornerHouse(P) {
 }
 /** The small bay at the corner, with a slate roof. */
 function bay(P, w, n, c) {
-  const ring = [[w, n - 3.35], [w, n + 0.02], [w - 0.75, n + 0.02], [w - 1.35, n - 0.75], [w - 1.35, n - 2.6], [w - 0.75, n - 3.35]].toReversed(), glass = { frame: L.frame, reveal: L.trim, deep: 0.1, cols: 1 }, z = 92.95, tip = [w, n - 1.65, 94.15];
+  const ring = [[w, n - 3.35], [w, n + 0.02], [w - 0.75, n + 0.02], [w - 1.35, n - 0.75], [w - 1.35, n - 2.6], [w - 0.75, n - 3.35]], glass = { frame: L.frame, reveal: L.trim, deep: 0.1, cols: 1 }, z = 92.95, tip = [w, n - 1.65, 94.15];
   ring.forEach((a, i) => { const b = ring[(i + 1) % ring.length]; if (a[0] === w && b[0] === w) return; const f = P.wall(N, a, b), u = f.long / 2; P.facade(f, L.mauve, 0, f.long, 88.6, z, f.long > 0.9 ? row([u], min(0.95, f.long - 0.35), 90.75, 92.5, { ...glass, rows: [92.05], room: office(c) }) : []); if (!P.light) { if (f.long > 0.9) P.sign(f, "film", u - min(0.95, f.long - 0.35) / 2 + 0.06, u + min(0.95, f.long - 0.35) / 2 - 0.06, 90.82, 91.15, -0.1 + P.over); f.box(L.base, 0, f.long, 88.6, 90.05, 0, 0.07, { skip: "lrb" }); f.box(L.trim, 0, f.long, z - 0.12, z + 0.06, 0, 0.12); } const out = ([x, y]) => [x === w ? w : x - 0.22, y + (y > n - 0.5 ? 0.2 : y < n - 3 ? -0.2 : 0), z + 0.06]; P.tri(L.slate, [N(out(a)), N(out(b)), N(tip)]); if (!P.light) P.rod(N, L.zinc, [out(a), out(b)], 0.045, { sides: 5 }); });
 }
 
@@ -161,8 +162,10 @@ function longWing(P) {
   const east = P.wall(N, [e, s], [e, n]), y = (q) => q - s;
   // The windows of the eastern side lie toward its southern end.
   P.facade(east, L.white, 0, east.long, foot, 101, [29.6, 32.55, 35.2].flatMap((q) => [[96.3, 97.95], [99.15, 100.45]].flatMap(([a, b]) => row([y(q)], 1.35, a, b, { ...glass, room: office(c) }))));
-  P.wall(N, [w, s], [e, s]).pane(L.white, 0, e - w, 99, 102.9); const north = P.wall(N, [e, n], [w, n]); north.pane(L.white, 0, e - w, foot, 101);
-  P.slope(N, L.bright, [[w - 0.35, s], [40.8, s], [40.8, n], [w - 0.35, n]], up, [-1, 0], { open: [1], edge: L.zinc, step: 4 }); const drop = (x) => 104.25 - (x - 40.8) * 1.28; P.slope(N, L.gravelly, [[40.8, s], [e + 0.35, s], [e + 0.35, n], [40.8, n]], drop, [1, 0], { open: [3], edge: L.zinc });
+  // Both ends reach up to the ridge.
+  const drop = (x) => 104.25 - (x - 40.8) * 1.28, end = (z) => [[w, z], [e, z], [e, drop(e) - 0.1], [40.8, up(40.8) - 0.1], [w, up(w) - 0.1]];
+  P.wall(N, [w, s], [e, s]).sheet(L.white, end(99).map(([x, z]) => [x - w, z])); P.wall(N, [e, n], [w, n]).sheet(L.white, end(foot).map(([x, z]) => [e - x, z]).toReversed());
+  P.slope(N, L.bright, [[w - 0.35, s], [40.8, s], [40.8, n], [w - 0.35, n]], up, [-1, 0], { open: [1], edge: L.zinc, step: 4 }); P.slope(N, L.gravelly, [[40.8, s], [e + 0.35, s], [e + 0.35, n], [40.8, n]], drop, [1, 0], { open: [3], edge: L.zinc });
   if (P.light) return;
   P.gutter(N, [w - 0.42, s, 102.8], [w - 0.42, n - 0.6, 102.8]); P.gutter(N, [e + 0.42, s, 101.35], [e + 0.42, n, 101.35]); for (const q of [s + 0.4, n - 0.5]) P.pipe(N, [[e + 0.42, q, 101.3], [e + 0.1, q, 100.7], [e + 0.1, q, 88.7]]);
   P.pane(N, 32.2, 32.4, 33.7, 34, up, { look: L.paint, glass: L.dome, tall: 0.35 }); P.block(N, L.zinc, 40.4, 42.2, 33.2, 34.6, 103, 104.9);
