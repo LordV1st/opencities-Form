@@ -15,8 +15,24 @@ const ROCKS = { S: ["soil", "#8d7450"], MEZ: ["marl", "#97958b"], TMZ: ["marl", 
 const DIPS = [[0, 0], [475, 0], [792.9, 6.5], [1160.1, 6.5], [1160.1, 30], [1180.3, 30], [1577.6, 10], [1734.6, 10]];
 /** Where younger rock lies on worn down older rock. */
 const GAP = 1160.1;
-/** What the record names at a depth, or what is typical for it, in the order of the way down. */
-const FINDS = [[2.5, "boulder"], [905, "inoceramus"], [1240, "plant"], [1470, "pyrite"], [1532, "coal"], [1585, "ore"], [1605, "goniatite"], [1644, "clam"]];
+/** The compass direction toward which they fall: north by northwest, toward the middle of the Münsterland basin for the young ones. It is a guess for all of them. */
+const TOWARD = 338;
+/** Scans of real stones and fossils, at depths where the record names something like them or where rock of that age lies. None of them is from this borehole. The page says where each is from, in `eigene-seite/seite/tiefe.js`. `wide` is how large it is shown, in meters. */
+const FINDS = [
+  { at: 2.5, items: [{ model: "flint", wide: 0.75, turn: [0, 262, 0] }] },
+  { at: 110, items: [{ model: "quarry", wide: 1.55 }] },
+  { at: 600, items: [{ model: "ammonite", wide: 0.85, turn: [0, 262, 0] }] },
+  { at: 905, items: [{ model: "inoceramus", wide: 0.8, turn: [0, 190, 0] }] },
+  { at: 1161.7, items: [], facing: 248 },
+  { at: 1240, items: [{ model: "fern", wide: 0.62, x: -0.42 }, { model: "bark", wide: 0.72, x: 0.42 }] },
+  { at: 1470, items: [{ model: "pyrite", wide: 0.78, turn: [0, 12, 0] }] },
+  { at: 1532, items: [{ model: "coal", wide: 0.8, turn: [-8, 14, 0] }] },
+  { at: 1585, items: [{ model: "sphalerite", wide: 0.66, turn: [30, 0, 0], x: -0.42 }, { model: "calcite", wide: 0.66, turn: [45, 0, 0], x: 0.42 }] },
+  { at: 1605, items: [{ model: "goniatite", wide: 0.85, turn: [0, 196, 0] }] },
+  { at: 1644, items: [{ model: "cores", wide: 1.5, turn: [-12, 0, 0] }] },
+  { at: 1706, items: [{ model: "trilobite", wide: 0.8, turn: [0, 205, 0] }] },
+  { at: 1734.6, items: [{ model: "quartzite", wide: 0.8 }] },
+];
 /** The state's model of the temperatures at this spot: degrees at three depths, and an average year at the top, which is assumed. */
 const HEAT = [[0, 10], [921, 37.6], [1559, 56.8], [1990, 69.7]];
 
@@ -40,8 +56,9 @@ for (const l of layers) { if (l.from !== deep) throw new Error(`Nothing between 
 const bore = {
   // The record gives its spot in meters of UTM zone 32. This is the same in degrees.
   at: [51.835094, 8.169825], year: Number(one(record, "drillingDate").slice(0, 4)), deep,
-  heat: HEAT, gap: GAP, dips: DIPS,
-  layers: layers.map(({ to, kind, color, text }) => [to, kind, color, text]),
+  heat: HEAT, gap: GAP, dips: DIPS, toward: TOWARD,
+  // Thin beds show where the record speaks of them, and seams where it names coal.
+  layers: layers.map(({ to, kind, color, text }) => [to, kind, color, text, ...(/Kohle/.test(text) ? [2] : /gebändert|geschichtet|plattig|gebankt/.test(text) ? [1] : [])]),
   finds: FINDS,
 };
 writeFileSync(`${FOLDER}bore.json`, `${JSON.stringify(bore)}\n`);

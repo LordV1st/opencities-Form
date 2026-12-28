@@ -26,8 +26,8 @@ import { FLOOD_SIZE, FLOOD_TILE } from "./engine/flood-format.mjs";
 import { DEEPEST, middlesIn, stampOf } from "./engine/relief.ts";
 import { fingerprint } from "./engine/road-facts.ts";
 import { faceOf, SIGNS } from "./engine/street-signs.ts";
-import { ROCKS } from "./engine/rocks/kinds.mjs";
-import { FINDS, HALF } from "./engine/shaft-shapes.ts";
+import { filesOf, SCANS } from "./engine/inside/bore.ts";
+import { HALF } from "./engine/shaft-shapes.ts";
 import { SHAPES } from "./engine/tree-shapes.mjs";
 import { mended } from "./engine/water-shapes.ts";
 import { CLOSED } from "./sources.mjs";
@@ -534,18 +534,22 @@ export function checkFlood({ reach, tiles, read, ground }, { reach: own, sources
     ...(sources.some((s) => /BKG/.test(s.name)) ? [] : ['"sources" in place.json must credit the BKG, whose maps these are']),
   ];
 }
-/** `bore.json` is the record of one deep public borehole. `about` is the place, where the shaft needs room. */
-export function checkBore({ at, year, deep, heat, gap, dips, layers, finds }, { center, reach }) {
+/** `bore.json` is the record of one deep public borehole. The shaft needs room in the place, and its scans of rock and finds in `shaft/`, whose names are in `names`. */
+export function checkBore({ at, year, deep, heat, gap, dips, toward, layers, finds }, { center, reach }, names) {
   const deeper = (list, least) => Array.isArray(list) && list.length >= least && list.every((v, i) => Array.isArray(v) && Number.isFinite(v[0]) && v[0] >= 0 && (!i || v[0] >= list[i - 1][0]));
   if (!spot(at) || !(deep > 0) || !deeper(layers, 1)) return ['needs where the borehole is, how "deep" it goes, and its "layers" from the top down'];
-  const [x, y] = metersFrom(center)(at), kinds = [...Object.keys(ROCKS), "lost"], turns = dips?.filter?.(([d]) => d === gap).length;
+  const [x, y] = metersFrom(center)(at), kinds = [...Object.keys(SCANS), "lost"], turns = dips?.filter?.(([d]) => d === gap).length, real = Number.isFinite;
+  const stands = Array.isArray(finds) && finds.every((s, i) => s?.at >= (finds[i - 1]?.at ?? 0) && s.at <= deep && (s.facing === undefined || real(s.facing)) && Array.isArray(s.items) && s.items.every((f) => NAME.test(f?.model ?? "") && f.wide > 0 && f.wide <= 2 && (f.x === undefined || real(f.x)) && (f.turn === undefined || (f.turn?.length === 3 && f.turn.every(real)))));
+  const lost = stands && layers.every(([, kind]) => kinds.includes(kind)) ? filesOf({ layers, finds }).filter((f) => !names.includes(f)) : [], odd = stands && !lost.length ? names.filter((f) => f !== ".DS_Store" && !filesOf({ layers, finds }).includes(f)) : [];
   return [
     ...(Math.max(Math.abs(x), Math.abs(y)) + 2 * HALF > reach ? ["is off the map"] : []), ...(Number.isInteger(year) && year > 1800 && year <= new Date().getFullYear() ? [] : ['needs the "year" when it was drilled']),
     ...layers.flatMap(([to, kind, color, words], i) => (kinds.includes(kind) && HEX.test(color ?? "") && text(words, 300) && to > (layers[i - 1]?.[0] ?? 0) ? [] : [`layer ${i + 1} needs its end, one of the kinds ${kinds.join(", ")}, a color, and what the record says`])),
     ...(layers.at(-1)[0] === deep ? [] : ["its last layer must end where the borehole does"]), ...(layers.some(([to]) => to === gap) ? [] : ['"gap" must be the end of a layer']),
     ...(deeper(heat, 2) && heat[0][0] === 0 && heat.at(-1)[0] >= deep && heat.every(([, v]) => Number.isFinite(v)) ? [] : ['"heat" needs the temperature from the top to the bottom']),
     ...(deeper(dips, 2) && turns === 2 && dips.every(([, v]) => v >= 0 && v < 60) ? [] : ['"dips" needs how steeply the strata lie, with "gap" twice']),
-    ...(deeper(finds, 0) && finds.every(([d, what]) => d <= deep && FINDS.includes(what)) ? [] : [`"finds" can only be ${FINDS.join(", ")}, from the top down`]),
+    ...(real(toward) ? [] : ['"toward" needs the direction in which the strata go down']),
+    ...(stands ? [] : ['"finds" needs a list of stops from the top down, each with "at" and its "items", and each of those with the name of its "model" and how "wide" it is shown']),
+    ...(lost.length ? [`${lost.length} files are missing in shaft/, such as ${lost[0]}`] : []), ...(odd.length ? [`shaft/ holds files that nothing uses, such as ${odd[0]}`] : []),
   ];
 }
 /** `turbines.json` holds the wind turbines of a place, built and planned, from an official register. */
@@ -807,7 +811,7 @@ export function checkPlace(folder) {
   const bad = [], look = [], say = (where, m) => bad.push(`${where}: ${m}`), read = (f) => JSON.parse(readFileSync(join(folder, f), "utf8"));
   let place, scene, size = 0;
   for (const f of readdirSync(folder)) {
-    if (f === "buildings" || f === "businesses" || f === "bridges" || f === "models" || f === "near" || f === "extras" || f === "flood" || f === ".DS_Store") continue;
+    if (f === "buildings" || f === "businesses" || f === "bridges" || f === "models" || f === "near" || f === "extras" || f === "flood" || f === "shaft" || f === ".DS_Store") continue;
     // Written for people, and never downloaded by the site.
     if (NOTES.test(f)) { if (statSync(join(folder, f)).size > 40_000) say(f, "is over 40 KB. Keep only what the next person needs"); continue; }
     if (!FILES.test(f)) say(f, "isn't a file we use. Places hold data only, never code");
@@ -852,7 +856,7 @@ export function checkPlace(folder) {
   const kept = place.apart ? read("scene.json") : scene, made = kept.hills;
   // A bridge isn't a building, but its facts are kept like one's.
   for (const l of shapes) { if (drawn.has(l.id)) say("place.json", `landmark ${l.name} is already a building on this map, so it needs no "shape"`); else about.outlines.set(l.id, []); if (!read("facts.json")[l.id]?.name) say("facts.json", `needs an entry with the "name" of ${l.name}, ${l.id}, because it has a "shape"`); }
-  for (const [f, test] of [["street.json", checkStreet], ["road-facts.json", (file) => checkRoadFacts(file, scene)], ["about.json", checkAbout], ["sights.json", checkSights], ["border.json", checkBorder], ["christmas.json", checkChristmas], ["rails.json", checkRails], ["buses.json", checkBuses], ["fields.json", checkFields], ["turbines.json", checkTurbines], ["power.json", checkPower], ["traffic.json", checkTraffic], ["trails.json", checkTrails], ["water.json", (w) => checkWater(w, { reach: scene.reach, across: scene.hills?.across })], ["relief.json", (r) => checkRelief(r, made && existsSync(join(folder, "water.json")) ? mended(made, read("water.json")) : made)], ["walls.json", checkWalls], ["solar.json", checkSolar], ["street-things.json", (b) => checkStreetThings(place.apart ? thingsWith(b, extrasIn(folder), place.center) : b, about)], ["parking.json", checkParking], ["charging.json", checkCharging], ["parked-cars.json", checkParkedCars], ["past-years.json", checkPastYears], ["flood.json", (f) => checkFlood(f, about, existsSync(join(folder, "flood")) ? readdirSync(join(folder, "flood")) : [], stampFor(folder, made))], ["bore.json", checkBore]]) if (existsSync(join(folder, f))) try { for (const m of test(read(f), about, scene).slice(0, 20)) say(f, m); } catch (e) { say(f, `can't be read: ${e.message}`); }
+  for (const [f, test] of [["street.json", checkStreet], ["road-facts.json", (file) => checkRoadFacts(file, scene)], ["about.json", checkAbout], ["sights.json", checkSights], ["border.json", checkBorder], ["christmas.json", checkChristmas], ["rails.json", checkRails], ["buses.json", checkBuses], ["fields.json", checkFields], ["turbines.json", checkTurbines], ["power.json", checkPower], ["traffic.json", checkTraffic], ["trails.json", checkTrails], ["water.json", (w) => checkWater(w, { reach: scene.reach, across: scene.hills?.across })], ["relief.json", (r) => checkRelief(r, made && existsSync(join(folder, "water.json")) ? mended(made, read("water.json")) : made)], ["walls.json", checkWalls], ["solar.json", checkSolar], ["street-things.json", (b) => checkStreetThings(place.apart ? thingsWith(b, extrasIn(folder), place.center) : b, about)], ["parking.json", checkParking], ["charging.json", checkCharging], ["parked-cars.json", checkParkedCars], ["past-years.json", checkPastYears], ["flood.json", (f) => checkFlood(f, about, existsSync(join(folder, "flood")) ? readdirSync(join(folder, "flood")) : [], stampFor(folder, made))], ["bore.json", (b) => checkBore(b, about, existsSync(join(folder, "shaft")) ? readdirSync(join(folder, "shaft")) : [])]]) if (existsSync(join(folder, f))) try { for (const m of test(read(f), about, scene).slice(0, 20)) say(f, m); } catch (e) { say(f, `can't be read: ${e.message}`); }
   const shaped = existsSync(join(folder, "buildings")) ? readdirSync(join(folder, "buildings")).filter((f) => f.endsWith(".json")).flatMap((f) => { try { const b = read(`buildings/${f}`); return b.sections?.length ? [b.id] : []; } catch { return []; } }) : [];
   let sights = [];
   try { sights = Object.keys(read("sights.json").sights); } catch { /* a city has none */ }

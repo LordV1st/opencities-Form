@@ -11,7 +11,7 @@ export const PARTS = [
   { from: 400, stop: 600, name: "Meeresschlamm", age: "vor rund 85 Mio. Jahren", text: "Noch immer derselbe Meeresboden. Bis hierher passen fast 14 Kirchtürme von St. Johannes übereinander." },
   { from: 792.9, stop: 905, name: "Muscheln", age: "vor rund 90 Mio. Jahren", text: "Hier steckten Inoceramen im Bohrkern, Muscheln mit dicken runden Falten. Sie lebten am Meeresgrund und sind gegen Ende der Kreidezeit ausgestorben." },
   { from: 1022, stop: 1158, name: "Grünsand", age: "vor rund 100 Mio. Jahren", text: "Sandstein mit dem grünen Mineral Glaukonit, das im Meer entsteht. Damals überflutete das Meer hier das Land." },
-  { from: 1160.1, stop: 1163, name: "Die große Lücke", age: "200 Mio. Jahre fehlen", text: "An der dunklen Kante fehlen mehr als 200 Millionen Jahre. Die älteren Schichten wurden schräg gestellt und abgetragen, bevor das Meer kam." },
+  { from: 1160.1, stop: 1161.7, name: "Die große Lücke", age: "200 Mio. Jahre fehlen", text: "An der dunklen Kante fehlen mehr als 200 Millionen Jahre. Die älteren Schichten wurden schräg gestellt und abgetragen, bevor das Meer kam." },
   { from: 1180.3, stop: 1240, name: "Pflanzen", age: "vor rund 320 Mio. Jahren", text: "Im Schiefer liegen Reste von Pflanzen aus der Karbonzeit. Sie wuchsen lange vor den ersten Dinosauriern." },
   { from: 1436.2, stop: 1470, name: "Katzengold", age: "vor rund 325 Mio. Jahren", text: "Im harten Sandstein, der Grauwacke, steckt Pyrit. Er glänzt wie Gold, besteht aber aus Eisen und Schwefel." },
   { from: 1518, stop: 1532, name: "Kohle", age: "vor rund 325 Mio. Jahren", text: "„Teilweise Kohle“ steht im Bohrbericht, und zwar nur an dieser Stelle, zwischen 1.518 und 1.547 Metern." },

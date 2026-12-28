@@ -4,7 +4,7 @@ import { lazy, number, upright } from "../bau.js";
 /** Where the borehole is. The page needs to know it before the map has loaded its layers. */
 const AT = [51.835094, 8.169825], [KY, KX] = [111320, 68790];
 /** The corners of what has to be in sight: the hole, its open doors and the tower. */
-const AROUND = [[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([n, e]) => [AT[0] + (n * 34) / KY, AT[1] + (e * 30) / KX]);
+const AROUND = [[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([n, e]) => [AT[0] + (n * 16) / KY, AT[1] + (e * 15) / KX]);
 /** Below the slider, by the depth in meters. */
 const MARKS = [[0, "Heute"], [580, "Kreidezeit"], [1410, "Karbon"], [1735, "Devon"]].map(([at, name]) => ({ at, name }));
 /** Body heat, in degrees, and the end of the thermometer. Its line then runs below the words, as with the rain. */
@@ -51,7 +51,7 @@ export const tiefe = {
   off(city) { asked++; bore = null; void city.shaft({ on: false }).catch(() => {}); },
   near: ({ count, distance }) => (distance < 2500 && count([{ at: AT }], 900) ? 0.7 : 0),
   /** From the side without trees, so that people see the tower and look into the hole. */
-  over: ({ near }) => ({ ...near(AROUND, 95, 4, upright() ? 0.95 : 0.66), at: AT, facing: 205, lift: 3 }),
+  over: ({ near }) => ({ ...near(AROUND, 45, 4, upright() ? 0.8 : 0.5), at: AT, facing: 205, lift: 3 }),
   /** The cabin has moved. While it goes on only the numbers change, and the words with the next layer. */
   moved(now) {
     const far = Math.abs(now.depth - ride.depth);
