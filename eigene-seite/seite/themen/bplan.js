@@ -1,14 +1,14 @@
-import { inWords, make, TAP, upright } from "../bau.js";
+import { inWords, lazy, make, TAP, upright } from "../bau.js";
 import { cardOf, found, here, KINDS, kinOf, PAGE, plansOf, stateOf, stepOf } from "../plaene.js";
 
 /** Blue counts, orange is still being made. The two stay apart without color vision too, because orange is much lighter. What takes back a part of another plan only shows when people choose it. */
 const LOOKS = { valid: { color: "#2f6fd6", much: 0.26, line: "#174a9c" }, running: { color: "#ff9a1f", much: 0.62, line: "#a34700" }, repeal: { color: "#2f6fd6", much: 0, line: "#174a9c" } };
-let file = null, /** All plans on this map, once they are here. */ plans = [], on = false, kind = "b", read = "";
+let /** All plans on this map, once they are here. */ plans = [], on = false, kind = "b", read = "";
 /** What lies on the map for each kind: one area for each part of a plan, and the plan it belongs to. */
 const laid = {};
 const areasOf = (kind) => (laid[kind] ??= ((parts) => ({ owners: parts.map(([p]) => p), list: parts.map(([p, ring]) => ({ ring, ...LOOKS[p.state], of: p.id })) }))(plans.flatMap((p) => (p.kind === kind ? p.rings.map((ring) => [p, ring]) : []))));
 // `bauen.mjs` puts the map's center and what it draws into KARTE.
-const wanted = () => (file ??= import("../../plaene.json").then(({ default: all }) => { read = all.read; return (plans = plansOf(all, KARTE)); }, (error) => { file = null; throw error; }));
+const wanted = lazy(() => import("../../plaene.json").then(({ default: all }) => { read = all.read; return (plans = plansOf(all, KARTE)); }));
 /** Before the plans are here there is nothing to lay, and `on` does it then. */
 const lay = async (city) => { if (plans.length) await city.areas({ list: areasOf(kind).list, choose: null }); };
 const by = (id) => plans.find((p) => p.id === id);
