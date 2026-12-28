@@ -824,7 +824,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   /** Someone who is close can turn and drag the view anywhere, but never into the ground or into a house. */
   const stayOut = () => {
     if (!closest || person || vehicle) return;
-    const now = stance(), v = lifted(now, lowest(now)), near = v.distance < NEAREST ? wallsNear(v.x, v.z) : [];
+    const now = stance(), v = lifted(now, lowest(now)), near = v.distance < NEAREST && !bare() ? wallsNear(v.x, v.z) : [];
     const free = (u: Stance) => { const eye = eyeAt(u); return !near.some((s) => !s.open && eye.y > s.low && eye.y < topOf(s) && holds(s.ring, eye.x, -eye.z)); };
     // Over a low roof it is enough to look down more steeply. Over a tall house the camera also has to be farther away.
     const ways = function* () { for (const by of [1, 1.5, 2.2, 3.3, 5, 7.5, 11]) for (let rise = v.rise; rise < Math.max(1.25, v.rise + 0.01); rise += 0.05) yield { ...v, rise, distance: v.distance * by }; };
@@ -924,11 +924,10 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     looking = false;
     closeUp();
   };
+  /** Runs `show`, which draws the city, or the land of another year. */
+  const inYear = (show: () => void) => { if (olden) olden.draw(show); else show(); };
   /** Draws the city as the camera sees it right now, or the land of another year. */
-  const paint = () => {
-    const show = () => (next ? next.render(city.scene, camera, look, person || vehicle?.frame ? 60 : cam.distance, city.far.value, city.scale.value) : renderer.render(city.scene, camera));
-    if (olden) olden.draw(show); else show();
-  };
+  const paint = () => inYear(() => (next ? next.render(city.scene, camera, look, person || vehicle?.frame ? 60 : cam.distance, city.far.value, city.scale.value) : renderer.render(city.scene, camera)));
   const draw = (now: number) => {
     frame = 0;
     const elapsed = now - before, dt = Math.max(0, Math.min(0.05, elapsed / 1000 || 0)), follow = still ? 1 : Math.min(1, dt * 9);
@@ -1239,15 +1238,17 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     if (was !== null) framed = { ...framed!, aloft: framed!.aloft + over() - was };
   };
   const probe = closest ? probeOf() : null;
+  /** The closest spot that people see at a pixel of the view, or null for the sky. */
+  const seenAt = (px: number, py: number) => { let seen = null as THREE.Vector3 | null; inYear(() => { seen = probe!.at(renderer, city.scene, camera, px, py, width, height); }); return seen; };
   /** The middle of the post of the charging station whose card is open. */
   const postOf = () => (charging?.chosen ? charging.middle(charging.chosen, look) : null);
   /** What the dot at a spot on the screen stands for. It lies over everything else, so people mean that and not what is behind it. */
   const dotAt = (px: number, py: number) => [charging?.under(px, py, camera, width, height, 0), turbines?.under(px, py, camera, width, height, 0), solar?.under(rayAt((px / width) * 2 - 1, 1 - (py / height) * 2), 0, camera, [px, py, width, height])].find((what) => what?.dot)?.dot ?? null;
   const closer = closest ? closerOf({
     closest, get farthest() { return widest; }, up, ground: groundAt, stance, go: (to) => { goTo(to); nudge(); },
-    found: ([px, py] = [width / 2, height * 0.6]) => dotAt(px, py) ?? probe!.at(renderer, city.scene, camera, px, py, width, height),
+    found: ([px, py] = [width / 2, height * 0.6]) => dotAt(px, py) ?? seenAt(px, py),
     chosen: () => { const post = postOf(), v = post?.clone().project(camera); return v && v.z < 1 && Math.abs(v.x) < 0.85 && Math.abs(v.y) < 0.85 ? post : null; },
-    things: ({ x, z }) => ({ walls: wallsNear(x, z), trees: city.treesKnown() }),
+    things: ({ x, z }) => (bare() ? { walls: [], trees: null } : { walls: wallsNear(x, z), trees: city.treesKnown() }),
   }) : null;
   /** Goes `by` times as far away, toward or away from a spot on the screen, in pixels. The bus and the person that the view follows stay in its middle. */
   const zoomBy = (by: number, at?: [px: number, py: number], twist = 0) => {
@@ -1784,7 +1785,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     trails(next: { show?: import("./trails.ts").TrailKind | null; choose?: string | null } = {}) { if (!trails) return null; const had = trails.chosen; if (next.show !== undefined) trails.show(next.show); if (next.choose === null) trails.choose(null); if (had && !trails.chosen) onTrail?.(null); if (next.choose) { letGo(); onTrail?.(trails.choose(next.choose)); } return { on: trails.on, chosen: trails.chosen, ...trails.all(), status: trails.status }; },
     /** For tests: where a spot `high` meters above the ground is on the screen, from -1 to 1 each way, and how many meters in front of it something else is drawn. Only with `closest`. */
     inFront(x: number, z: number, high: number) {
-      const spot = new THREE.Vector3(x, groundAt(x, z) + high, z), v = spot.clone().project(camera), first = probe && v.z < 1 && probe.at(renderer, city.scene, camera, (v.x * 0.5 + 0.5) * width, (0.5 - v.y * 0.5) * height, width, height);
+      const spot = new THREE.Vector3(x, groundAt(x, z) + high, z), v = spot.clone().project(camera), first = probe && v.z < 1 && seenAt((v.x * 0.5 + 0.5) * width, (0.5 - v.y * 0.5) * height);
       return { x: v.x, y: v.y, away: camera.position.distanceTo(spot), hidden: first ? Math.max(0, camera.position.distanceTo(spot) - camera.position.distanceTo(first)) : 0 };
     },
     /** The charging stations. `on` puts a dot over each one, `states` is what each charging point last said, by its number, or null without live data, and `choose` takes the id of a station. It gives null where there are none. */
