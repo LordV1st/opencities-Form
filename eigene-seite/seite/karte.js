@@ -62,7 +62,7 @@ const picked = (it) => {
   const name = it && (it.edit?.name ?? it.facts?.name ?? it.business?.name ?? (it.edit && "Haus"));
   if (!name) return quiet();
   const sight = SIGHTS.find((s) => s.ids.includes(it.id)), [address, link, made] = names[it.id] ?? [], height = it.edit?.facts?.height;
-  inform({ name, what: sight?.line, link: sight?.link ?? link, rows: [...(address ? [["Adresse", address]] : []), ...(height ? [["Höhe", `${number(height.value, 1)} m`]] : []), ["Form", made ?? it.edit?.made ?? "vereinfacht"]] });
+  inform({ name, what: sight?.text ?? sight?.line, link: sight?.link ?? link, rows: [...(address ? [["Adresse", address]] : []), ...(height ? [["Höhe", `${number(height.value, 1)} m`]] : []), ["Form", made ?? it.edit?.made ?? "vereinfacht"]] });
 };
 
 // The themes. One at most is on, and it stays on while people look around, until they switch it off or choose another.
@@ -216,9 +216,9 @@ let sight = -1;
 const mark = (i) => { if (sight === i) return; sight = i; sheet.fresh("orte"); };
 /** Marks a sight in the list and says what it is. From its card people go on to the ones beside it. */
 const introduce = (i) => {
-  const { name, line, link } = SIGHTS[i], n = SIGHTS.length;
+  const { name, line, text = line, link } = SIGHTS[i], n = SIGHTS.length;
   mark(i);
-  inform({ name, what: line, link, more: [{ name: `‹ ${SIGHTS[(i + n - 1) % n].name}`, press: () => visit((i + n - 1) % n) }, { name: `${SIGHTS[(i + 1) % n].name} ›`, press: () => visit((i + 1) % n) }] });
+  inform({ name, what: text, link, more: [{ name: `‹ ${SIGHTS[(i + n - 1) % n].name}`, press: () => visit((i + n - 1) % n) }, { name: `${SIGHTS[(i + 1) % n].name} ›`, press: () => visit((i + 1) % n) }] });
 };
 const visit = (i) => { if (!city) return; clear(); glide(raised(poseOf(SIGHTS[i].camera))); introduce(i); };
 ORTE.body = () => {

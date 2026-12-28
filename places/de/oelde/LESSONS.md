@@ -126,7 +126,7 @@ The map began as a square of 6 km around the market square, and the villages of 
 - **Look below the shade of tall walls.** There the photo is dark blue and looks like water between two houses. Paving over it helps here too.
 - **A covered way between two houses may belong to neither.** `npm run check` refuses parts more than 15 m from the outline, so each house draws the half beside it.
 - **Look into every court.** `wall(p, q)` faces to the right of its direction, so the walls of a court run the other way around than those outside. Drawn the wrong way, its windows lay inside the wall and flickered.
-- **Keep 2 cm between layers on the ground.** Soil only 5 mm above the paving sank in on the finer ground of `relief.json`, where the squares are smaller.
+- **Keep more than 3 cm between layers on the ground, and 5 cm under painted lines.** The file for phones rounds heights to 3 cm. Soil 5 mm above the paving sank in, and lines 2 cm above a pitch broke into dashes from far away.
 - **Trees on a roof are often its edge.** The laser scan took a white parapet for three trees. `clearTrees` in `oelde-schulhof-kit.mjs` takes them out, and has to run again after the trees are read again.
 - **A new house can be on the map before OpenStreetMap has it.** Die Langstrümpfe is a model without a `building`, so a click opens no page yet. Its garden is a model of its own: people then walk through the garden but not through the walls, and a click on the lawn isn't a click on the house. When the map has the house, add its id.
 - **`oelde-schulhof-kit.mjs` has parts for other yards:** painted games, sand, climbing towers, nets, slides, swings, seesaws, sails, goals, baskets, tables, bicycle stands, steps and hedges.
@@ -148,3 +148,15 @@ The map began as a square of 6 km around the market square, and the villages of 
 - **A new model gets its number from its name,** and only the first 26 keep the numbers they had, in `apart` in `place.json`. The number picks the shade of walls, so a new house no longer repaints its neighbors.
 - **How a tree looks depends on its number in `trees.bin`.** Taking three trees out of the list repainted three quarters of the town's trees. So `clear` in `extras/` leaves gaps there, and a script that changes the file should put zeros in place of a tree instead of cutting it out.
 - **Things that scripts did to `trees.bin` belong in `extras/`,** such as young trees that the laser scan is too old for. `npm run new` and `npm run woods` write that file again, and then nobody has to remember the scripts.
+
+## The sports ground in Lette
+
+`site/scripts/art/oelde-sportpark-lette.mjs` draws the clubhouse and the stand of the Letter Sportpark, and `oelde-sportpark-platz.mjs` the pitch, the tennis courts, the hut and the terrace.
+
+- **Run them in this order,** and again after the ground changes: `oelde.mjs sportpark_vereinsheim sportpark_tribuene`, `oelde-sportpark-platz.mjs`, and then `npm run solar`, because the clubhouse carries 232 modules.
+- **Use one grid for the whole site.** Pitch, stand, clubhouse and courts all stand in line, so one grid that follows the pitch turns almost every number into a round one.
+- **Measure a mast by its shadow.** The floodlights are too thin for the 3D mesh. Their shadows in the aerial photo, compared with the shadow of a roof whose height is known, gave 15.3 m, and a photo agreed.
+- **Lay the modules after the roof is right.** `npm run solar` had put them on the old, simple roof. The register knows how many there are, so count them: the strips in `solar-areas.json` now give exactly 232.
+- **Cut flat ground into larger squares.** The map is flat under the pitch in squares of 8 m, so `squares: 4` in `putYard` made its file a third smaller, and on phones the turf kept its picture. Check first that the ground is flat there: under the tennis courts it isn't.
+- **Look at a detailed house from far away too.** Above 5,000 triangles the site joins small pieces, and the fine steps of the white gable became large ones. With fewer, wider strips the clubhouse stays whole, and `trim` lays smooth boards over them up close.
+- **Give a pitch no id of its own.** A model with an id is solid up to its highest point, so people could neither walk on the pitch nor tap the stand behind its floodlights. Only the hut has one, in `eigene-seite/korrekturen.json`.

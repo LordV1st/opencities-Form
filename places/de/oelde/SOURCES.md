@@ -65,3 +65,15 @@ The city's seven schools and two kindergartens are drawn by the scripts that `si
 - **The new house of Die Langstrümpfe:** its outline is in the aerial photo of March 2026. The front, the roof and the round path follow the draft by tab Architektur, as shown by [Die Glocke](https://www.die-glocke.de/kreis-warendorf/oelde/artikel/investor-ralf-haske-stellt-plaene-fuer-kita-neubau-vor-1758550810). That it opened there in September 2026 says [the city's app](https://www.oelde.app/news/aktuelles-der-stadt-oelde-/kita-die-langstruempfe-eroeffnet-am-neuen-standort-in-oelde).
 
 Estimates are what trees or shade hide from above, the exact shape of climbing frames and nets, benches and bins, and the garden of Die Sprösslinge, for which there is no open photo. The height of Die Langstrümpfe comes from its shadow, and its sides, back and garden are estimates. The `notes` of each file say more.
+
+## The sports ground in Lette
+
+The clubhouse, the stand and the four models named `sportpark-lette-*` are drawn by `site/scripts/art/oelde-sportpark-lette.mjs` and `oelde-sportpark-platz.mjs`. All pages were checked on December 27, 2026:
+
+- **Outlines, paving, painted lines, goals, hedges and masts:** measured in the aerial photo of Geobasis NRW, March 2026, 10 cm to a dot, Datenlizenz Deutschland Zero 2.0. The outlines of the two buildings come from [OpenStreetMap](https://www.openstreetmap.org/copyright), ODbL 1.0.
+- **Heights and roofs:** measured in the [3D mesh](https://www.gis.nrw.de/geobasis/3D_mesh/SceneServer) of Geobasis NRW, flights in May and June 2024, Datenlizenz Deutschland Zero 2.0.
+- **Walls, windows, doors, seats, fences and colors:** the photos on [the club's own page](https://www.vfb-lette.de/), which were only looked at. None of them are in this repository.
+- **What was built when:** the city on [the groundbreaking of June 2022](https://www.oelde.de/de/rathaus/veroeffentlichungen/pressemitteilungen/2019-2023/2022/juni-2022/spatenstich-in-lette/), and Die Glocke on [the opening of September 1, 2024](https://www.die-glocke.de/kreis-warendorf/oelde/artikel/lettes-treffpunkt-um-freunde-und-freude-zu-finden-1725204368).
+- **The solar plant on the clubhouse:** its size, its 232 modules and its start come from the Marktstammdatenregister, like all others.
+
+Estimates are the wall under the porch, the tables, planters and shrubs, the boards for the score, and the tennis lines, which have the sizes of the rules. The boards of the sponsors and the crest are plain, without names.
