@@ -165,10 +165,27 @@ export const table = ({ caption, head, lines }) => {
 };
 /** What stands behind the numbers, folded away: the words of some templates of the page. */
 export const details = (...templates) => { const box = make("details"); box.append(make("summary", "Daten und Genauigkeit"), ...templates.map((t) => t.content.cloneNode(true))); return box; };
+/** Glasses side by side that fill up, such as with rain. `shown` is the large text beside them and `title` the small one, `columns` have a `name` and a `value` in millimeters, `most` is what fits into a glass, `line` is a value to compare them with (`at` and `name`), and `button` stands beside the text (`label`, `icon`, `press`). */
+export const gauge = ({ title, shown, columns, most, line, button }) => {
+  const box = make("div", "", { className: "gauge", id: "gauge" }), glasses = make("ul"), said = make("div"), limit = make("p");
+  for (const { name } of columns) { const li = make("li"), glass = make("i"); glass.append(make("b")); li.append(glass, make("span", name), make("small")); glasses.append(li); }
+  limit.append(make("b", `${number(line.at)} mm`), ` ${line.name}`);
+  box.style.setProperty("--line", line.at / most);
+  said.append(make("strong", shown), make("span", title), buttons([button]), limit);
+  box.append(glasses, said);
+  fill(box, { shown, columns, most });
+  return box;
+};
+const fill = (box, { shown, columns, most }) => {
+  box.querySelector("strong").textContent = shown;
+  [...box.querySelectorAll("li")].forEach((li, i) => { li.querySelector("b").style.height = `${((columns[i].value / most) * 100).toFixed(1)}%`; li.querySelector("small").textContent = `${number(columns[i].value)} mm`; });
+};
+/** Fills the glasses on the page, if they are to be seen. They stay the same ones, so that the water in them rises softly. */
+export const pour = (now) => { const box = $("gauge"); if (box) fill(box, now); };
 /** A slider over steps such as years, with a button on each side for the next one. Each step has a `name`, and `marks` name some of them below it, each with `at` and `name`. `at` can lie between two of them, as a time does that isn't on the quarter hour. `shown` stands above it instead of the name of its step, and `track` colors what it runs on, with `at` and `color` like `marks`. Answers the row with the name, and the slider itself. */
-export const slider = ({ label, steps, at, shown = steps[at].name, change, marks, track }) => {
+export const slider = ({ label, steps, at, shown = steps[at].name, change, marks, track, ways = ["Früher", "Später"] }) => {
   const last = steps.length - 1, row = make("div", "", { className: "step" }), one = (to, name, sign) => { const b = make("button", sign, { onclick: () => change(to), disabled: to < 0 || to > last }); b.setAttribute("aria-label", name); return b; };
-  row.append(one(Math.ceil(at) - 1, "Früher", "‹"), make("b", shown), one(Math.floor(at) + 1, "Später", "›"));
+  row.append(one(Math.ceil(at) - 1, ways[0], "‹"), make("b", shown), one(Math.floor(at) + 1, ways[1], "›"));
   const box = make("div", "", { className: "slider" }), input = make("input", "", { type: "range", min: 0, max: last, step: 1 }), names = make("div");
   input.setAttribute("aria-label", label);
   input.value = Math.min(last, Math.round(at)); input.setAttribute("aria-valuetext", shown);

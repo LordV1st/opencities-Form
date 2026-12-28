@@ -2,9 +2,12 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
+import { sceneIn } from "../packages/opencities/src/builder/apart.mjs";
+import { away, metersFrom } from "../packages/opencities/src/builder/geo.mjs";
 import { isGear, isRide } from "../packages/opencities/src/engine/explore/kit.ts";
 import { besides, closed, correct, listed, moved, notes, renamed, sought } from "./korrigieren.mjs";
-import { isHome, streetsOf } from "./haeuser.mjs";
+import { FIRM, isHome, livedHouses, livedOf, streetsOf } from "./haeuser.mjs";
 import { dayOf, inWords } from "./seite/bau.js";
 import { LISTS } from "./seite/listen.js";
 import { entriesOf, placesOf } from "./seite/orte.js";
@@ -144,11 +147,22 @@ test("no private homes and no house numbers are in the list", () => {
   for (const [name, kind] of orte) if (/^(Parkplatz|Spielplatz|Briefkasten|Toilette|Fahrradständer|Altglas|Altkleider|Wertstoffe|Denkmal|Kunstwerk|Waschanlage)$/.test(kind)) assert.doesNotMatch(name, /\d/, name);
 });
 
+const { center } = json("place.json"), lived = livedOf(JSON.parse(readFileSync(new URL("./denkmale.json", import.meta.url), "utf8")), center);
+/** The number of the listed monument with homes that a spot lies in, or a step beside it. */
+const livedIn = (at) => { const spot = metersFrom(center)(at); return lived.find(({ ring }) => away(spot, ring) < 4)?.id; };
+
+test("the search finds no listed monument that people live in, as the privacy notice says", () => {
+  assert.equal(livedIn([51.80045, 8.20286]), "95");
+  const spots = [...all.map((p) => [p.name, p.kind, [p.lat, p.lon]]), ...SIGHTS.map((s) => [s.name, "Sehenswürdigkeit", s.at])];
+  assert.ok(spots.every(([, , at]) => at.every(Number.isFinite)));
+  assert.deepEqual(spots.filter(([, kind, at]) => livedIn(at) && !FIRM.test(kind)).map(([name, kind, at]) => `${name} (${kind}) stands in monument ${livedIn(at)}`), []);
+});
+
 /** Rebuilt buildings that nobody looks for: what their names say is only what they are, or which part of something else. */
 const UNASKED = /^(Halle|Gewerbehalle|Nebengebäude|Wartehaus|Tribüne)/;
 
 test("every rebuilt building with a name of its own is found by that name", () => {
-  const streets = streetsOf(json("road-facts.json")), entries = [...entriesOf([]), ...all], names = new Set(every("buildings/").flatMap(({ name }) => (name && !isHome(name, streets) ? [name.split(",")[0]] : [])));
+  const streets = streetsOf(json("road-facts.json")), entries = [...entriesOf([]), ...all], homes = livedHouses(sceneIn(fileURLToPath(oelde)), lived), names = new Set(every("buildings/").flatMap(({ id, name }) => (name && !isHome(name, streets) && !homes.has(id) ? [name.split(",")[0]] : [])));
   assert.ok(names.size > 20);
   assert.deepEqual([...names].filter((n) => !UNASKED.test(n) && !search(entries, n).length), [], "Name them in \"gesucht\" in korrekturen.json, with their kind and where they are");
   for (const { building, name, source, checked } of sought) {

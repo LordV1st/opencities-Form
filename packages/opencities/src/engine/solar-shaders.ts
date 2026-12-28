@@ -87,14 +87,14 @@ export const panelFragment = /* glsl */ `
       lit += uGlare * glass * (1.0 - uStorm) * (0.9 * pow(max(dot(r, uDisc), 0.0), 260.0) + 0.10 * pow(max(dot(r, uDisc), 0.0), 18.0));
     }
     if (!back) lit = mix(lit, vec3(0.92, 0.94, 0.97) * light, uSnow * 0.75 * smoothstep(0.5, 0.8, n.y));
-    // With the layer open they stand out, and the chosen plant is golden.
-    float shown = back ? 0.4 : 1.0, plain = 0.4 + 0.6 * inside;
+    // With the layer open they stand out, and the chosen plant is golden. From close by, people see their real colors.
+    float away = smoothstep(25.0, 110.0, vDist), shown = (back ? 0.4 : 1.0) * away, plain = 0.4 + 0.6 * inside;
     lit = mix(lit, vec3(0.10, 0.50, 0.98) * (0.45 + 0.55 * light), shown * uOn * (0.22 + 0.36 * smoothstep(120.0, 900.0, vDist)) * plain);
     lit = mix(lit, vec3(1.0, 0.78, 0.20) * (0.5 + 0.5 * light), shown * step(0.5, vLook.z) * (0.52 + 0.33 * smoothstep(60.0, 500.0, vDist)) * plain);
     float see = uShow;
     #ifdef GHOST
       lit = mix(vec3(0.25, 0.62, 0.98) * (1.0 - 0.45 * uNight), lit, 0.18);
-      if (vLook.z > 0.5) lit = mix(lit, vec3(1.0, 0.84, 0.34), 0.6);
+      lit = mix(lit, vec3(1.0, 0.84, 0.34), step(0.5, vLook.z) * 0.6 * away);
       see *= 0.62 + 0.3 * (1.0 - inside);
     #endif
     gl_FragColor = vec4(haze(lit, vDist), see);

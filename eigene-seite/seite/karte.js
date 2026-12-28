@@ -2,7 +2,7 @@
 // asks no other site for anything, not even for live data. The privacy page says so, so keep it true.
 import { mountCity } from "opencities/engine";
 import { $, badge, beyondOf, farOf, hostOf, icon, inWords, make, mouse, number, refill } from "./bau.js";
-import { bars, buttons, details, items, picker, rows, sheet, slider, states, table, wide } from "./blatt.js";
+import { bars, buttons, details, gauge, items, picker, pour, rows, sheet, slider, states, table, wide } from "./blatt.js";
 import { LISTS } from "./listen.js";
 import { entriesOf, placesOf } from "./orte.js";
 import { SIGHTS } from "./ziele.js";
@@ -128,18 +128,30 @@ const leaveTheme = () => {
   const theme = active;
   active = null;
   city.select(null); theme.off(city);
+  if (daytime.lent) sky(null);
   sheet.remove(theme.id);
   sheet.fresh("themen");
   showChips();
 };
-const goTo = ({ pose, choose }) => { glide(raised(pose)); mark(-1); choose(); };
+const goTo = ({ pose, choose }) => {
+  const free = city.clear(pose), goal = () => JSON.stringify(city.gaze().goal);
+  // Houses and trees around a far spot only load on the way there. So a moment later the view may have to go around them, unless people have moved it by then.
+  glide(raised(free), () => { const turn = flight, landed = goal(); setTimeout(() => {
+    if (turn !== flight || me || goal() !== landed) return;
+    const { facing, rise } = city.clear(pose);
+    if (facing !== free.facing || rise !== free.rise) glide(raised({ ...pose, facing, rise }));
+  }, 800); });
+  mark(-1); choose();
+};
 /** Flies to the next one of a theme and opens its card. */
 const nextOf = (theme, wanted) => goTo(theme.next(city, theme.mine && mine?.at ? (at) => apart(mine.at, at) : farFrom, wanted));
 /** Flies to something of a theme that people chose from a list, and opens its card. */
 const visitIn = async (theme, id) => { showTheme(theme, true); await laying; if (active === theme) goTo(theme.visit(city, id)); };
+/** Lets a theme show the light and the weather of another day, or gives them back with null. */
+const sky = (day) => { daytime.lend(day); weather.blow(); };
 /** The page of a theme. It says the same things in the same order for every theme: what it is, choices, what the colors mean, and where the data comes from. */
 const panelOf = (theme) => ({ id: theme.id, tab: "themen", title: theme.name, theme, low: true, body: () => {
-  const { slider: steps, text, pick, choices, swatches, legend = [], items: told = [], buttons: own = [], note } = theme.panel(city, { refresh: () => { sheet.fresh(theme.id); if (theme.now) showChips(); }, next: (wanted) => nextOf(theme, wanted), visit: (id) => visitIn(theme, id), look: () => overlook(theme, looksAt()) }), about = $(`about-${theme.id}`);
+  const { slider: steps, gauge: glasses, text, pick, choices, swatches, legend = [], items: told = [], buttons: own = [], note } = theme.panel(city, { refresh: () => { sheet.fresh(theme.id); if (theme.now) showChips(); }, next: (wanted) => nextOf(theme, wanted), visit: (id) => visitIn(theme, id), look: () => overlook(theme, looksAt()), sky, pour }), about = $(`about-${theme.id}`);
   const more = [...(theme.next ? [{ name: theme.more, press: () => nextOf(theme) }] : []), ...own], list = make("ul", "", { className: "legend" });
   for (const { color, mark: sign, name, value, press, pressed } of legend) {
     const li = make("li"), row = press ? make("button", "", { onclick: press }) : li, dot = sign ?? make("i");
@@ -152,13 +164,17 @@ const panelOf = (theme) => ({ id: theme.id, tab: "themen", title: theme.name, th
   const times = make("div", "", { className: "swatches" }), picks = make("div", "", { className: "picks" }), chosen = choices ? [buttons(choices)] : [];
   if (pick) picks.append(picker(pick), ...chosen);
   for (const { color, name, title, press, pressed } of swatches ?? []) { const b = make(press ? "button" : "span", name, { onclick: press, title }), dot = make("i"); dot.style.background = color; b.prepend(dot); if (press) b.setAttribute("aria-pressed", pressed); times.append(b); }
-  return [...(steps ? slider(steps) : []), ...(text ? [make("p", text)] : []), ...(pick ? [picks] : chosen), ...(swatches ? [times] : []), ...(more.length ? [buttons(more)] : []), ...(legend.length ? [list] : []), ...(told.length ? [items(told)] : []), ...(note ? [small(note)] : []), ...(about ? [details(about)] : [])];
+  return [...(steps ? slider(steps) : []), ...(glasses ? [gauge(glasses)] : []), ...(text ? [make("p", text)] : []), ...(pick ? [picks] : chosen), ...(swatches ? [times] : []), ...(more.length ? [buttons(more)] : []), ...(legend.length ? [list] : []), ...(told.length ? [items(told)] : []), ...(note ? [small(note)] : []), ...(about ? [details(about)] : [])];
 } });
+/** What a theme finds out about the last tap, or null where it knows right away. */
+let answer = null;
 /** Someone tapped something of a theme on the map, or let go of it. */
 const tapped = async (theme, found, ...more) => {
-  const thing = theme.find && found !== null ? await theme.find(found, ...more) : found;
+  const mine = answer = theme.find && found !== null ? (async () => theme.find(found, ...more))() : null, thing = mine ? await mine : found;
+  // Someone has tapped elsewhere since.
+  if (mine !== answer) return;
   if (!thing) { quiet(); return theme.closed?.(city); }
-  inform(() => { const { note, ...card } = theme.card(thing, city, { visit: (id) => visitIn(theme, id) }); return { ...card, what: note, theme, more: [...(theme.close ? [{ name: theme.close, press: () => goTo(theme.visit(city, thing.id)) }] : []), ...(active === theme && theme.next ? [{ name: theme.more, press: () => nextOf(theme) }] : [])] }; });
+  inform(() => { const { note, ...card } = theme.card(thing, city, { visit: (id) => visitIn(theme, id) }); return { ...card, what: note, theme, more: [...(theme.close ? [{ name: theme.close(thing), press: () => goTo(theme.visit(city, thing.id)) }] : []), ...(active === theme && theme.next ? [{ name: theme.more, press: () => nextOf(theme) }] : [])] }; });
 };
 /** What the map tells about taps. Several themes may hear the same, and then the one that is on answers. */
 const hears = Object.fromEntries(THEMES.filter((t) => t.taps).map((t) => [t.taps, (...told) => tapped(active?.taps === t.taps ? active : t, ...told)]));
@@ -391,7 +407,7 @@ $("city").addEventListener("pointerdown", (e) => { if (e.target.tagName !== "CAN
 $("city").addEventListener("pointermove", (e) => { if (touch.most === 1 && touch.down.has(e.pointerId) && Math.hypot(e.clientX - touch.x, e.clientY - touch.y) > 10) letGo(); });
 for (const name of ["pointerup", "pointercancel"]) $("city").addEventListener(name, (e) => { if (touch.down.delete(e.pointerId) && touch.most > 1 && !touch.down.size && mine?.follows && Math.abs(city.gaze().goal.angle - touch.angle) > 0.35) letGo(); });
 // A tap on the map frees it on a phone, unless it opened a card. A theme stays on, and its button below the search opens its page again.
-$("city").addEventListener("pointerup", (e) => { if (touch.most === 1 && !wide.matches && Math.hypot(e.clientX - touch.x, e.clientY - touch.y) < 10) setTimeout(() => { if (sheet.page && !sheet.page.card) sheet.close(); }, 80); });
+$("city").addEventListener("pointerup", (e) => { if (touch.most === 1 && !wide.matches && Math.hypot(e.clientX - touch.x, e.clientY - touch.y) < 10) setTimeout(async () => { const { page } = sheet, mine = answer; if (!page || page.card) return; await mine?.catch(() => {}); if (mine === answer && sheet.page === page) sheet.close(); }, 80); });
 $("city").addEventListener("pointerdown", taken);
 $("city").addEventListener("wheel", taken, { passive: true });
 $("city").addEventListener("keydown", (e) => { if (/^Arrow|^[+=-]$/.test(e.key)) taken(); if (/^Arrow/.test(e.key)) letGo(); });

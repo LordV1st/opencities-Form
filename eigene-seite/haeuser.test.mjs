@@ -2,7 +2,9 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
-import { discreet, isAddress, isHome, streetsOf } from "./haeuser.mjs";
+import { fileURLToPath } from "node:url";
+import { sceneIn } from "../packages/opencities/src/builder/apart.mjs";
+import { discreet, isAddress, isHome, livedHouses, livedOf, streetsOf } from "./haeuser.mjs";
 
 const place = new URL("../places/de/oelde/", import.meta.url), json = (f) => JSON.parse(readFileSync(new URL(f, place), "utf8")), streets = streetsOf(json("road-facts.json"));
 const buildings = readdirSync(new URL("buildings/", place)).map((f) => json(`buildings/${f}`));
@@ -27,4 +29,16 @@ test("no rebuilt house keeps an address in what the page loads", () => {
 test("the page learns that a home was rebuilt, and not from which pictures", () => {
   const [home, other] = [{ name: "Geiststraße 3", shapeSources: ["https://example.org/Geiststraße"] }, { name: "Alte Vikarie" }], page = discreet({ buildings: { w1: home, w2: other } }, streets, (id) => (id === "w1" ? "nachgebaut" : null));
   assert.deepEqual(page.buildings, { w1: { made: "nachgebaut" }, w2: { name: "Alte Vikarie" } });
+});
+
+test("the houses of listed monuments that people live in are known by their map ids", () => {
+  const lived = livedHouses(sceneIn(fileURLToPath(place)), livedOf(JSON.parse(readFileSync(new URL("./denkmale.json", import.meta.url), "utf8")), json("place.json").center));
+  // These four have a name on the map, so the page showed their address: two in Stromberg, a mill in Lette and a forester's house.
+  for (const id of ["w751516095", "w751516088", "w61595211", "w64830052"]) assert.ok(lived.has(id), id);
+  // The church on the market and the distillery in the middle of the town.
+  for (const id of ["w37421696", "w346627684"]) assert.ok(!lived.has(id), id);
+  assert.ok(lived.size > 60 && lived.size < 160, String(lived.size));
+  // A 3D model takes the place of its house on the map. Its corners are in decimeters, and those of a house in half meters.
+  const yard = [{ id: "1", ring: [[0, 0], [20, 0], [20, 20], [0, 20]] }], model = (id, east) => ({ id, corners: [east, 0, 50, 100, 0, 0, 0, 0, 100] });
+  assert.deepEqual([...livedHouses({ buildings: [["w1", 9, 100, 100, 120, 100, 120, 120]], models: [model("w2", 50), model("w3", 450)] }, yard)], ["w2"]);
 });
