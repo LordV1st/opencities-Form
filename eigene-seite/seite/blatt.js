@@ -149,19 +149,22 @@ export const items = (list) => {
 };
 /** Numbers beside each other: a name, a bar as long as the number and the number itself. */
 export const bars = (list) => { const box = make("ul", "", { className: "bars" }), most = Math.max(...list.map((b) => b.value)); for (const { name, value, color } of list) { const li = make("li"), bar = make("b"); bar.style.cssText = `width:${(value / most) * 100}%;background:${color}`; li.append(make("span", name), bar, make("small", number(value))); box.append(li); } return box; };
-/** A slider over a few steps such as years, with a button on each side for the next one. Each step has a `name`, and `marks` name some of them below it, each with `at` and `name`. Answers the row with the name, and the slider itself. */
-export const slider = ({ label, steps, at, change, marks }) => {
+/** What stands behind the numbers, folded away: the words of some templates of the page. */
+export const details = (...templates) => { const box = make("details"); box.append(make("summary", "Daten und Genauigkeit"), ...templates.map((t) => t.content.cloneNode(true))); return box; };
+/** A slider over steps such as years, with a button on each side for the next one. Each step has a `name`, and `marks` name some of them below it, each with `at` and `name`. `at` can lie between two of them, as a time does that isn't on the quarter hour. `shown` stands above it instead of the name of its step, and `track` colors what it runs on, with `at` and `color` like `marks`. Answers the row with the name, and the slider itself. */
+export const slider = ({ label, steps, at, shown = steps[at].name, change, marks, track }) => {
   const last = steps.length - 1, row = make("div", "", { className: "step" }), one = (to, name, sign) => { const b = make("button", sign, { onclick: () => change(to), disabled: to < 0 || to > last }); b.setAttribute("aria-label", name); return b; };
-  row.append(one(at - 1, "Früher", "‹"), make("b", steps[at].name), one(at + 1, "Später", "›"));
+  row.append(one(Math.ceil(at) - 1, "Früher", "‹"), make("b", shown), one(Math.floor(at) + 1, "Später", "›"));
   const box = make("div", "", { className: "slider" }), input = make("input", "", { type: "range", min: 0, max: last, step: 1 }), names = make("div");
-  const said = () => input.setAttribute("aria-valuetext", steps[input.value].name);
   input.setAttribute("aria-label", label);
-  input.value = at; said();
-  input.oninput = () => { said(); change(Number(input.value)); };
+  input.value = Math.min(last, Math.round(at)); input.setAttribute("aria-valuetext", shown);
+  // The middle of the thumb never reaches the ends of the track, so its colors keep the same distance from them.
+  if (track) input.style.setProperty("--track", `linear-gradient(90deg,${track.map(({ at: i, color }) => `${color} calc(15px + (100% - 30px)*${(i / last).toFixed(3)})`)})`);
+  input.oninput = () => { input.setAttribute("aria-valuetext", steps[input.value].name); change(Number(input.value)); };
   names.setAttribute("aria-hidden", "true");
-  for (const { at: i, name } of marks) { const mark = make("span", name); mark.style.left = `${(i / last) * 100}%`; names.append(mark); }
+  for (const { at: i, name } of marks) { const mark = make("span", name); mark.style.left = `${(i / last) * 100}%`; mark.className = i === 0 ? "first" : i === last ? "last" : ""; names.append(mark); }
   box.append(input, names);
   return [row, box];
 };
 /** A row of buttons of the same width. One without a name is only as wide as its icon, and `label` says what it does. */
-export const buttons = (list) => { const box = make("div", "", { className: "pair" }); for (const { name, label, icon: sign, press, pressed, disabled = false } of list) { const b = make("button", name, { onclick: press, disabled }); if (sign) b.prepend(icon(sign)); if (label) { b.title = label; b.setAttribute("aria-label", label); b.className = "slim"; } if (pressed !== undefined) b.setAttribute("aria-pressed", pressed); box.append(b); } return box; };
+export const buttons = (list, className = "pair") => { const box = make("div", "", { className }); for (const { name, label, icon: sign, press, pressed, disabled = false } of list) { const b = make("button", name, { onclick: press, disabled }); if (sign) b.prepend(icon(sign)); if (label) { b.title = label; b.setAttribute("aria-label", label); b.className = "slim"; } if (pressed !== undefined) b.setAttribute("aria-pressed", pressed); box.append(b); } return box; };

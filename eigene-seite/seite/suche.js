@@ -51,7 +51,7 @@ const kindFit = (entry, asked) => (asked.length > 2 && !PLAIN.test(entry.kind) ?
 const meant = (list, text, most, off) => {
   const [, what, to, where] = text.match(/^(.+?) (?:(nach|zum|zur)|in|im|am|beim?) (.+)$/) ?? [];
   if (!what) return [];
-  return to ? [...search(list, what, most, off).filter((entry) => entry.kind === "Thema"), ...search(list, where, most, off)] : search(list, `${what} ${where}`, most, off);
+  return to ? [...(/^(fuss|lauf)?wege?$/.test(what) ? [] : search(list, what, most, off).filter((entry) => entry.kind === "Thema")), ...search(list, where, most, off)] : search(list, `${what} ${where}`, most, off);
 };
 
 /** `off` says how far away an entry is, in meters. It sorts what fits by its kind, such as every "Apotheke", or by the first word of its name, such as every "Ladesäule", and streets that begin alike. */

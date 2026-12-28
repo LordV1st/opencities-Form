@@ -50,6 +50,7 @@
   <symbol id="i-plan" viewBox="0 0 24 24"><path d="M4 5.500l5.300-2 5.400 2 5.300-2v15l-5.300 2-5.400-2-5.300 2zM4 12l7 1.500 3.700-3.500 5.300 1M11 13.500l-1.700 5"/></symbol>
   <symbol id="i-roof" viewBox="0 0 24 24"><path d="M2.500 13.500L9 5.500h12.500l-6.500 8zM6 13.500V20h12v-9.500M9.500 13.500L15.800 5.500M5.700 9.500h12.500"/></symbol>
   <symbol id="i-past" viewBox="0 0 24 24"><path d="M4.600 9.500a8 8 0 1 1-.6 3.500M4 4.500v5h5M12 8v4.500l3 1.800"/></symbol>
+  <symbol id="i-basket" viewBox="0 0 24 24"><path d="M3.500 10h17l-1.800 9.500H5.300zM8 10l3-6M16 10l-3-6M9.500 13.500v2.700M14.500 13.500v2.700"/></symbol>
   <symbol id="i-house" viewBox="0 0 24 24"><path d="M4 11.500L12 4.500l8 7M6 10v9.500h12V10M10 19.500V14h4v5.500"/></symbol>
 </defs></svg>
 
@@ -90,7 +91,7 @@
     </div>
   </div>
 
-  <!--nur wetter--><button id="weather" class="float" aria-controls="sheet" hidden><svg><use/></svg><span></span></button><!--/nur-->
+  <button id="weather" class="float" aria-controls="sheet" hidden><svg><use/></svg><span></span></button>
   <p id="hint" role="status"></p>
   <div id="pad" role="group" aria-label="Gehen und umsehen" hidden><i></i>
     <button data-way="up" aria-label="Vorwärts"><svg><use href="#i-back"/></svg></button>
@@ -121,13 +122,13 @@
   <div id="page"></div>
 </section>
 
-<footer id="credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap-Mitwirkende</a> · Geobasis NRW<span class="less"> u. a.</span><span class="more"> · LANUK NRW · LWK NRW · Wald und Holz NRW · Straßen.NRW · BNetzA · DELFI e. V.<!--nur wetter--> · DWD<!--/nur--> · Zensus 2022 · Stadt Oelde · MobiData BW<!--nur a2--> · Autobahn GmbH<!--/nur--> · <a href="https://opencities.dev" target="_blank" rel="noopener">OpenCities</a></span> · <a href="./quellen">Alle Quellen</a> · <a href="./impressum">Impressum</a> · <a href="./datenschutz">Datenschutz</a></footer>
+<footer id="credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap-Mitwirkende</a> · Geobasis NRW<span class="less"> u. a.</span><span class="more"> · LANUK NRW · LWK NRW · Wald und Holz NRW · Straßen.NRW · BNetzA · DELFI e. V.<!--nur wetter--> · DWD<!--/nur--> · Zensus 2022 · IT.NRW · Stadt Oelde · MobiData BW<!--nur a2--> · Autobahn GmbH<!--/nur--> · <a href="https://opencities.dev" target="_blank" rel="noopener">OpenCities</a></span> · <a href="./quellen">Alle Quellen</a> · <a href="./impressum">Impressum</a> · <a href="./datenschutz">Datenschutz</a></footer>
 
 <dialog id="help" aria-labelledby="help-h">
   <div class="sheet">
     <button id="shut" aria-label="Hilfe schließen">×</button>
     <h2 id="help-h">So geht’s</h2>
-    <p>Unten im Menü, am Computer links, stehen „Orte“ und „Themen“. Die Suche findet Straßen, Geschäfte, Praxen, Haltestellen und Themen, auch nach Art und Ort, etwa „Zahnarzt Stromberg“ oder „Spielplatz“. „Ansicht“ dreht und neigt die Karte und wechselt zwischen Tag, Abend und Nacht. Unter „Mehr“ lassen sich Autos, Busse, Züge und Wolken anhalten.</p>
+    <p>Unten im Menü, am Computer links, stehen „Orte“ und „Themen“. Die Suche findet Straßen, Geschäfte, Praxen, Haltestellen und Themen, auch nach Art und Ort, etwa „Zahnarzt Stromberg“ oder „Spielplatz“. „Ansicht“ dreht und neigt die Karte und wechselt zwischen Tag, Abend und Nacht. Jede andere Uhrzeit stellt der Regler ein, den der Knopf unten links auf der Karte öffnet. Unter „Mehr“ lassen sich Autos, Busse, Züge und Wolken anhalten.</p>
     {{MELDEN}}
     <div class="cols">
       <section class="touch"><h3>Mit dem Finger</h3>
@@ -161,6 +162,11 @@
   <p>Jedes farbige Feld ist 100 mal 100 Meter groß und zeigt, aus welcher Zeit dort die meisten Häuser mit Wohnungen sind. Über das einzelne Haus sagt die Farbe nichts.</p>
   <p>Die Zahlen stammen aus dem Zensus 2022 der Statistischen Ämter des Bundes und der Länder, Stichtag 15. Mai 2022. Was danach gebaut wurde, fehlt, ebenso Häuser ohne Wohnung. Bei Umbauten gilt das ursprüngliche Baujahr. Damit niemand auf einzelne Häuser schließen kann, haben die Ämter kleine Zahlen leicht verändert. Deshalb passt die Summe nicht immer, und in grauen Feldern ist kein Alter angegeben.</p>
 </template>
+<template id="about-gehzeit">
+  <p>Berechnet hat die Wege das <a href="{{WEGESEITE}}" target="_blank" rel="noopener">Statistische Landesamt</a> (IT.NRW), über die Straßen und Wege aus OpenStreetMap. Farbig ist jedes Feld von 100 mal 100 Metern, in dem laut Zensus 2022 jemand wohnt. Über das einzelne Haus sagt die Farbe nichts. Teilt sich ein Feld, zählt der größere Teil.</p>
+  <p>Die Karten sind vom {{WEGESTAND}}. Was seitdem geöffnet oder geschlossen hat, fehlt, und kleine Dorfläden sind nicht immer dabei. Bei den Haltestellen zählen nur solche, an denen an jedem Tag der Woche etwas fährt. Eine Haltestelle nur für den Schulbus ändert die Farbe also nicht.</p>
+  <p>Wie viele von 100 Menschen es betrifft, ist aus den Einwohnern der Felder in Oelde berechnet, Stand Mai 2022. In der Tabelle des Landes stehen etwas höhere Zahlen, weil dort die Menschen in sehr kleinen Feldern fehlen, oft auf abgelegenen Höfen.</p>
+</template>
 <template id="about-bplan">
   <p>Umrisse, Nummern und Daten der Pläne sind offene Daten der <a href="https://www.o-sp.de/oelde/opendata" target="_blank" rel="noopener">Stadt Oelde</a>, hier mit Stand vom {{PLANSTAND}}. Diese Karte zeigt nur, wo ein Plan gilt. Was er erlaubt, steht in seiner Zeichnung und seinem Text, und die liegen auf der Seite der Stadt.</p>
   <p>Viele Pläne sind Jahrzehnte alt, und die meisten Umrisse sind von der Grundkarte im Maßstab 1:5000 abgezeichnet. An einer Grundstücksgrenze können sie deshalb einige Meter danebenliegen. Zu wenigen Plänen fehlt der Umriss, etwa zu Nr. 64 „Pott’s Brauerei“ und zum Flächennutzungsplan selbst. Verfahren, die die Stadt aufgegeben hat, sind weggelassen. Wo kein Bebauungsplan liegt, gelten andere Regeln, und auch dort darf nicht jeder bauen, was er will.</p>
@@ -193,8 +199,11 @@
   <p>Zu sehen ist, was die Autobahn GmbH des Bundes gerade meldet: Baustellen, Sperrungen und Staus auf der Autobahn bei Oelde, dazu Meldungen im Umkreis von etwa 40 Kilometern. Sie sind meist einige Minuten alt. Kommt länger als eine Viertelstunde keine Antwort, verschwinden sie von der Karte.</p>
   <p>Lage, Länge, freie Fahrstreifen, Tempo und Zeitverlust stehen in den Meldungen. Baken, Schilder und gelbe Linien sind so aufgestellt, wie es an Baustellen üblich ist, und nicht vermessen. Die Autos sind ausgedacht, halten sich aber an die Meldungen: Sie bremsen vor Baustellen und Staus und wechseln von gesperrten Fahrstreifen auf freie. Führt eine Baustelle den Verkehr auf die Gegenfahrbahn, zeigt die Karte das nur als Text. Verkehrsfunk und Navigation ersetzt die Karte nicht.</p>
 </template><!--/nur-->
+<template id="about-time">
+  <p>Der Regler stellt nur das Licht ein. Die Sonne steht dann dort, wo sie heute um diese Uhrzeit über Oelde steht, berechnet auf etwa ein halbes Grad. Bei tiefer Sonne sind die Schatten auf der Karte kürzer als in Wirklichkeit, damit die Straßen zu erkennen bleiben. Wann die Laternen angehen, ist angenommen, und der Mond steht immer an derselben Stelle. Wetter, Busse, Züge und Autos richten sich nicht nach dem Regler.</p>
+</template>
 <!--nur wetter--><template id="about-weather">
-  <p>Wolken, Regen, Schnee und Wind auf der Karte folgen den letzten Messwerten des <a href="https://www.dwd.de/" target="_blank" rel="noopener">Deutschen Wetterdienstes</a>. Die Stationen melden sich jede halbe Stunde. In Oelde selbst steht keine, deshalb kommen die Werte aus der Umgebung, und ein Schauer kann hier fehlen oder dort schon vorbei sein. Wie viel vom Himmel bedeckt ist, wird gemessen, die Form der Wolken nicht. Nebel ist abgeschwächt, damit die Stadt zu sehen bleibt. Weiß wird der Boden, wenn es bei Frost schneit, denn wo wirklich Schnee liegt, meldet keine Station. Tag, Abend und Nacht stellt weiter der Knopf unter „Ansicht“ ein. Für Warnungen bitte die <a href="https://www.dwd.de/DE/wetter/warnungen/warnWetter_node.html" target="_blank" rel="noopener">Seite des Wetterdienstes</a> nutzen.</p>
+  <p>Wolken, Regen, Schnee und Wind auf der Karte folgen den letzten Messwerten des <a href="https://www.dwd.de/" target="_blank" rel="noopener">Deutschen Wetterdienstes</a>. Die Stationen melden sich jede halbe Stunde. In Oelde selbst steht keine, deshalb kommen die Werte aus der Umgebung, und ein Schauer kann hier fehlen oder dort schon vorbei sein. Wie viel vom Himmel bedeckt ist, wird gemessen, die Form der Wolken nicht. Nebel ist abgeschwächt, damit die Stadt zu sehen bleibt. Weiß wird der Boden, wenn es bei Frost schneit, denn wo wirklich Schnee liegt, meldet keine Station. Für Warnungen bitte die <a href="https://www.dwd.de/DE/wetter/warnungen/warnWetter_node.html" target="_blank" rel="noopener">Seite des Wetterdienstes</a> nutzen.</p>
 </template><!--/nur-->
 <template id="about-grenze">
     <p>Die Linie stammt aus OpenStreetMap, hier mit Stand vom {{GRENZSTAND}}. Sie ist leicht vereinfacht und nicht amtlich vermessen. Wo ein Grundstück liegt, sagt nur das Liegenschaftskataster. Hinter der Grenze zeigt die Karte noch 500 Meter mit Häusern und Bäumen, danach nur Gelände und Luftbild.</p>
