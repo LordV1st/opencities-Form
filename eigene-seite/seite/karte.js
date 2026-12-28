@@ -40,6 +40,11 @@ let hinted = 0;
 const hint = (text, long = 0) => { clearTimeout(hinted); $("hint").textContent = text ?? ""; if (long) hinted = setTimeout(hint, long); };
 /** The map itself, for the keyboard. */
 const canvas = () => $("city").querySelector("canvas"), toMap = () => canvas()?.focus({ preventScroll: true });
+// A browser takes the Enter of a phone's own keyboard for steering with the keys. After a search the map then had its two rings, and no touch
+// took them away. So the rings go with every touch and click, and come back with the first key outside of the search.
+const pointed = (on) => document.documentElement.classList.toggle("pointed", on);
+addEventListener("pointerdown", () => pointed(true), true);
+addEventListener("keydown", (e) => { if (e.key === "Tab" || (e.target !== $("q") && !e.repeat)) pointed(false); }, true);
 const canDraw = () => { try { const gl = document.createElement("canvas").getContext("webgl2"); gl?.getExtension("WEBGL_lose_context")?.loseContext(); return Boolean(gl); } catch { return false; } };
 
 // What stands there. Every card has the same shape: a name, a notice if something changed, rows of a label and a value, a note and a link.
@@ -142,7 +147,7 @@ const panelOf = (theme) => ({ id: theme.id, tab: "themen", title: theme.name, th
   }
   const times = make("div", "", { className: "swatches" });
   for (const { color, name, title, press, pressed } of swatches ?? []) { const b = make(press ? "button" : "span", name, { onclick: press, title }), dot = make("i"); dot.style.background = color; b.prepend(dot); if (press) b.setAttribute("aria-pressed", pressed); times.append(b); }
-  return [...(steps ? slider(steps) : []), ...(text ? [make("p", text)] : []), ...(choices ? [buttons(choices)] : []), ...(swatches ? [times] : []), ...(more.length ? [buttons(more)] : []), ...(legend.length ? [list] : []), ...(told.length ? [items(told)] : []), ...(note ? [small(note)] : []), ...(about ? [details(about)] : [])];
+  return [...(steps ? slider(steps) : []), ...(text ? [make("p", text)] : []), ...(choices ? [buttons(choices, choices.length > 3 ? "pair four" : "pair")] : []), ...(swatches ? [times] : []), ...(more.length ? [buttons(more)] : []), ...(legend.length ? [list] : []), ...(told.length ? [items(told)] : []), ...(note ? [small(note)] : []), ...(about ? [details(about)] : [])];
 } });
 /** Someone tapped something of a theme on the map, or let go of it. */
 const tapped = async (theme, found, ...more) => {
