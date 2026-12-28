@@ -1,5 +1,5 @@
 import { $, calm, make, refill } from "../bau.js";
-import { BAHNHOF, board, busNow, ridesOf } from "../fahrten.js";
+import { BAHNHOF, board, ridesOf } from "../fahrten.js";
 
 let /** What someone rides in, with the map's side of it as `map`, or null. */ trip = null, /** Counts the ways to a ride. */ turn = 0, page = null;
 const HEADS = { train: "Zug ab Bahnhof Oelde", bus: "Bus ab Bahnhof Oelde", car: "Auto auf der A2" };
@@ -20,6 +20,7 @@ const start = async (city, to) => {
   leave();
   const map = await board(city, to, (over) => { if (trip?.map !== map) return; trip = null; tell(); if (over) page?.toast(to.over); });
   // A car doesn't wait until the view is there, so the view asks each time where it is by then.
+  if (!map && mine === turn) page?.toast("Das Einsteigen hat nicht geklappt. Bitte noch einmal versuchen.");
   return map && { pose: map.pose, landed: (there) => { if (mine !== turn || !there || !map.ride()) return map.leave(); trip = { ...to, map }; tell(); } };
 };
 
@@ -37,10 +38,10 @@ export const mit = {
     const all = ridesOf(city), still = calm();
     return {
       text: trip ? `${trip.name}. Ziehen dreht den Blick.` : "Einsteigen und mitfahren, von hinten gesehen oder mit Blick nach vorn.",
-      items: Object.entries(HEADS).flatMap(([kind, head]) => { const own = all.filter((r) => r.kind === kind); return own.length ? [{ head }, ...own.map(({ id, name, line, color }) => ({ name, line, color, press: still ? null : () => helpers.visit(id) }))] : []; }),
+      items: Object.entries(HEADS).flatMap(([kind, head]) => { const own = all.filter((r) => r.kind === kind); return own.length ? [{ head }, ...own.map((r) => ({ name: r.name, line: r.line, color: r.color, press: still ? null : () => helpers.visit(r) }))] : []; }),
       note: `${still ? "Dieses Gerät ist auf weniger Bewegung eingestellt. Darum fährt hier nichts. " : ""}Wer einsteigt, springt zur Abfahrt im Beispielfahrplan. Echtzeit gibt es hier nicht, und der Verkehr auf der A2 ist simuliert.`,
     };
   },
-  /** `id` is one from the list, or "jetzt|" and the trip of a bus that is out right now. */
-  async visit(city, id) { const to = id.startsWith("jetzt|") ? busNow(city, id.slice(6)) : ridesOf(city).find((r) => r.id === id); return (to && (await start(city, to))) ?? { pose: mit.over() }; },
+  /** `to` is one from the list, which may have left since then, or a bus that is out right now, from `busNow`. */
+  visit: start,
 };

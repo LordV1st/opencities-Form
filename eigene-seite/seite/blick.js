@@ -15,14 +15,17 @@ export const above = ({ at, distance, rise, angle }, least) => (rise < 0.8 || di
 
 /** The way from one view to another. `far` is how many meters lie between them, and `at` is the view after a share of the way, from 0 to 1. It sets out and lands softly, turns the short way round, and rises in between, so that people see where it goes. Something that drives is elsewhere by the time the view gets there, so `to` can also be a function that says each time where it is. */
 export function wayTo(from, to) {
-  if (typeof to === "function") return { far: wayTo(from, to()).far, at: (share) => wayTo(from, to()).at(share) };
-  const wide = METERS * Math.cos((from.at[0] * Math.PI) / 180), swing = ((to.facing - from.facing + 540) % 360 + 360) % 360 - 180, close = Math.log(from.distance), end = Math.log(to.distance);
-  const far = Math.hypot((to.at[0] - from.at[0]) * METERS, (to.at[1] - from.at[1]) * wide), up = Math.max(0, Math.log(Math.max(far * 0.5, 1)) - Math.max(close, end));
+  const goal = typeof to === "function" ? to : () => to, wide = METERS * Math.cos((from.at[0] * Math.PI) / 180);
+  /** How far the view turns on the way. If the other one turns meanwhile, it goes on to the same side, and never whips round to the other. */
+  let swing = 0;
+  const far = ({ at }) => Math.hypot((at[0] - from.at[0]) * METERS, (at[1] - from.at[1]) * wide);
   return {
-    far,
+    far: far(goal()),
     at(share) {
+      const now = goal(), close = Math.log(from.distance), end = Math.log(now.distance), up = Math.max(0, Math.log(Math.max(far(now) * 0.5, 1)) - Math.max(close, end));
+      swing += (((now.facing - from.facing - swing + 540) % 360) + 360) % 360 - 180;
       const k = share * share * (3 - 2 * share), arc = Math.sin(Math.PI * k), between = (a, b) => a + (b - a) * k;
-      return { at: [0, 1].map((i) => between(from.at[i], to.at[i])), facing: from.facing + swing * k, distance: Math.exp(between(close, end) + up * arc), rise: between(from.rise, to.rise) + arc * Math.min(0.35, up * 0.2), lift: between(from.lift, to.lift) };
+      return { at: [0, 1].map((i) => between(from.at[i], now.at[i])), facing: from.facing + swing * k, distance: Math.exp(between(close, end) + up * arc), rise: between(from.rise, now.rise) + arc * Math.min(0.35, up * 0.2), lift: between(from.lift, now.lift) };
     },
   };
 }

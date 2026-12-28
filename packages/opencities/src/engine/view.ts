@@ -729,8 +729,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   /** `tapped` says that someone clicked it on the map. It stays true when a slow part of the map delays the answer. */
   const select = (b: string | null, fly = false, tapped = false) => {
     if (gone()) return;
-    // The card of a bus closes, and the view no longer stays with it.
-    if (b) { busInfo?.close(); ride = null; }
+    // The card of a bus closes, and the view no longer stays with it. Whoever rides along gets off only if the view flies to the building.
+    if (b) { busInfo?.close(); if (!aboard || fly) ride = null; }
     for (const [layer, tell] of [[fields, onField], [turbines, onTurbine], [power, onPylon], [solar, onSolar], [streets, onStreet], [trails, onTrail], [rounds, onRound], [charging, onCharging], [road, onRoad], [overlay, onArea], [flood, onFlood], [wash, onWash], [roofPaint, onRoof]] as const) if (layer && layer.chosen !== null) { layer.choose(null); tell?.(null); }
     roadPick = null;
     wanted = b;
@@ -794,10 +794,10 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     } else onPick?.(null, { tapped });
     wake();
   };
-  /** Lets go of whatever has a card right now, on the way to something else. */
-  const letGo = (stay = false) => { busInfo?.close(); if (!stay) ride = null; select(null); };
+  /** Lets go of whatever has a card right now, on the way to something else. A ride goes on until the view moves elsewhere. */
+  const letGo = () => { busInfo?.close(); if (!aboard) ride = null; select(null); };
   /** What a click on something does: a stop of the tour can start a flight there, and anything else opens its page. */
-  const choose = (id: string | null) => { const stop = id && marks.find((m) => m.id === id || m.also?.includes(id)); if (!stop || !onStop?.(stop)) select(id, !person && !follows, true); };
+  const choose = (id: string | null) => { const stop = id && marks.find((m) => m.id === id || m.also?.includes(id)); if (!stop || !onStop?.(stop)) select(id, !person && !follows && !aboard, true); };
   let marks: Landmark[] = [], seenMarks = new Set<string>(), aimed: string | null = null, /** How far over the ground the pins of a page's own spots stand, or null for a tour. */ own: number | null = null;
   const pins = new Map<string, Tag>();
   /** Puts a pin over each stop of the tour. A peak or a waterfall already has its name on the map, so its number joins that. */
@@ -1654,7 +1654,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     if (!file || gone()) return;
     buses = busesOf({ file, ground: city.surface, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, defines: city.skin.defines, small: city.closeUp.small, scale: city.scale, dense, decks: data.decks ?? [], cars: () => city.cars, stopsWithLines });
     city.share(buses.bodies);
-    busInfo = busCard(box, buses, wake, () => { if (!aboard) ride = null; }, busNote, busClose, busRide);
+    busInfo = busCard(box, buses, wake, () => { if (!aboard) ride = null; }, busNote, busClose, busRide && { ...busRide, free: () => !person });
     // Nothing draws by itself for people who prefer less motion, but the times go on.
     if (still) minutes ??= setInterval(wake, 60_000);
     wake();
@@ -1766,7 +1766,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       return hit !== null || chooseGround(x, y, 6);
     },
     /** While someone frames a photo, no names stand over the city, taps choose nothing, and what was chosen is let go. */
-    framing(on: boolean) { framing = on; if (on) letGo(aboard !== null); wake(); },
+    framing(on: boolean) { framing = on; if (on) letGo(); wake(); },
     /**
      * Takes a photo of a part of the view, in pixels of the page, as the city stands right now. It has about `pixels` pixels, however small the screen is, and comes as a canvas, so a page can write on it. The city's data needs its credit there too, see ATTRIBUTION.md.
      * Names, pins and cards aren't on it. Nor is the glow of Christmas lights, which works on the finished picture of the screen.

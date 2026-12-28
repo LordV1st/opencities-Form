@@ -64,7 +64,7 @@ const { chromium } = (() => { const need = createRequire(import.meta.url); try {
 const root = join(dirname(fileURLToPath(import.meta.url)), ".."), pictures = join(root, ".cache/eigene-seite/bilder"), what = process.argv[2] ?? "handy";
 const PORTS = { mitfahren: 9100 + (process.pid % 90), tv: 9200 + (process.pid % 90), muell: 9900 + (process.pid % 90), messen: 8000 + (process.pid % 1900), hitze: 7900 + (process.pid % 90), foto: 6900 + (process.pid % 100), nah: 7000 + (process.pid % 300), regen: 7300 + (process.pid % 200), tageszeit: 5310 + (process.pid % 200), naeher: 6100 + (process.pid % 400), zeit: 5900 + (process.pid % 200), saeulen: 5600 + (process.pid % 300), wetter: 5510 + (process.pid % 200), strom: 6600 + (process.pid % 200), tastatur: 4116 + (process.env.GERAET ? 1 : 0), standort: 4110, laden: 4109, anhalten: 4108, zoom: 4515 + (process.pid % 200), handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, tempo: 4314, baeume: 4115 + (process.pid % 200), blick: 4800 + (process.pid % 700) }, port = PORTS[what], home = `http://localhost:${port}`;
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
-const SCREENS = { mitfahren: PHONE, tv: { viewport: { width: 1280, height: 720 } }, muell: PHONE, messen: PHONE, hitze: PHONE, foto: { viewport: { width: 1200, height: 750 } }, nah: PHONE, tageszeit: { viewport: { width: 1200, height: 750 } }, naeher: { viewport: { width: 600, height: 450 } }, zeit: PHONE, regen: PHONE, saeulen: { viewport: { width: 480, height: 560 } }, wetter: { viewport: { width: 1200, height: 750 } }, tastatur: { viewport: { width: 1000, height: 640 } }, standort: { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }, laden: PHONE, strom: PHONE, anhalten: { viewport: { width: 360, height: 480 }, hasTouch: true, isMobile: true }, zoom: PHONE, handy: PHONE, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } }, tempo: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }, blick: { viewport: { width: 1200, height: 750 } }, stelle: { viewport: { width: 480, height: 560 } } };
+const SCREENS = { mitfahren: PHONE, tv: { viewport: { width: 800, height: 450 } }, muell: PHONE, messen: PHONE, hitze: PHONE, foto: { viewport: { width: 1200, height: 750 } }, nah: PHONE, tageszeit: { viewport: { width: 1200, height: 750 } }, naeher: { viewport: { width: 600, height: 450 } }, zeit: PHONE, regen: PHONE, saeulen: { viewport: { width: 480, height: 560 } }, wetter: { viewport: { width: 1200, height: 750 } }, tastatur: { viewport: { width: 1000, height: 640 } }, standort: { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }, laden: PHONE, strom: PHONE, anhalten: { viewport: { width: 360, height: 480 }, hasTouch: true, isMobile: true }, zoom: PHONE, handy: PHONE, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } }, tempo: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }, blick: { viewport: { width: 1200, height: 750 } }, stelle: { viewport: { width: 480, height: 560 } } };
 mkdirSync(pictures, { recursive: true });
 const server = await serve(join(root, ".cache/eigene-seite", what === "tempo" ? "vergleich" : ["baeume", "zoom", "messen"].includes(what) && process.argv[3] ? process.argv[3] : process.env.SEITE ?? "oelde"), port), wrong = [];
 const browser = await chromium.launch({ ...(process.env.CHANNEL && { channel: process.env.CHANNEL }), args: process.env.GRAFIK ? [`--use-angle=${process.env.GRAFIK}`, "--enable-gpu", "--ignore-gpu-blocklist"] : ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
@@ -1152,10 +1152,19 @@ if (what === "mitfahren") {
   expect(await page.evaluate(() => document.querySelector("#ride [aria-pressed=true]")?.textContent === "Blick nach vorn"), "Nobody sees that they look out of the front");
   await wait(1500);
   await shot(`${device}-zug-vorn`);
-  // Looking around isn't getting off, and neither is a tap.
+  // Looking around isn't getting off.
   await page.evaluate(() => { const c = document.querySelector("#city canvas"), go = (type, x) => c.dispatchEvent(new PointerEvent(type, { pointerId: 7, pointerType: "touch", isPrimary: true, bubbles: true, buttons: 1, clientX: x, clientY: 300 })); c.setPointerCapture = () => {}; go("pointerdown", 200); for (let i = 1; i <= 5; i++) go("pointermove", 200 + i * 12); go("pointerup", 260); });
   await wait(600);
   expect(/^RE 6/.test(await bar()), "Whoever looks around gets off the train");
+  // Neither is a look at a house beside the track, nor closing its card again.
+  await button("Blick nach vorn");
+  await page.evaluate(() => { for (let y = 0.5; y > -0.7; y -= 0.1) for (const x of [-0.7, -0.4, 0.4, 0.7]) if (window.oelde.tap(x, y)) return; });
+  await wait(1500);
+  const card = await page.evaluate(() => document.querySelector("#sheet.card:not([hidden]) #title")?.textContent);
+  expect(card && /^RE 6/.test(await bar()), `Whoever looks at ${card ?? "nothing"} gets off the train`);
+  await press("#close");
+  await wait(1000);
+  expect(/^RE 6/.test(await bar()), "Whoever closes a card gets off the train");
   // Another one from the list, without getting off first.
   await into("^A2 Richtung Hannover");
   const car = await goal();
@@ -1235,7 +1244,8 @@ if (what === "tv") {
   expect((await sky()) === light, `The light stays that of the TV mode: ${await sky()} instead of ${light}`);
   expect(await page.evaluate(() => !document.querySelector("#chips .on") && document.activeElement !== document.body && document.querySelector("#menu").getClientRects().length > 0), "After the TV mode a theme stays on, the menu is missing or the keyboard has lost its place");
   await shot(`${device}-danach`);
-  // A screen on a wall opens it with the address alone.
+  // A screen on a wall opens it with the address alone. A small one is quicker here.
+  await page.setViewportSize({ width: 320, height: 240 });
   await page.goto("about:blank");
   await page.goto(`${home}/#tv`);
   await until(() => document.body.classList.contains("watches"), "The address of the TV mode doesn't open it");

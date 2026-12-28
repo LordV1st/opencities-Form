@@ -13,7 +13,7 @@ export type BusRide = { name: string; press: (trip: string) => void };
  * bottom, such as that these times aren't live, and `shut` what screen readers call its ×. With `aboard`, the card
  * of a bus has a button with that name to ride in it.
  */
-export function busCard(box: HTMLElement, buses: Buses, wake: () => void, gone: () => void, note = "", shut = "×", aboard?: BusRide) {
+export function busCard(box: HTMLElement, buses: Buses, wake: () => void, gone: () => void, note = "", shut = "×", aboard?: BusRide & { /** Whether they could get in, which nobody can who walks. */ free: () => boolean }) {
   const { file } = buses, card = node("div", "position:absolute;left:0;top:0;width:264px;max-width:calc(100% - 16px);box-sizing:border-box;padding:10px 12px 8px;border-radius:12px;background:rgba(255,255,255,.96);color:#17211c;font:500 13px/1.4 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.32);visibility:hidden;z-index:3;user-select:none;-webkit-user-select:none;outline:none");
   card.setAttribute("role", "dialog");
   card.tabIndex = -1;
@@ -68,7 +68,7 @@ export function busCard(box: HTMLElement, buses: Buses, wake: () => void, gone: 
     if ("bus" in what) {
       if (!trip) return close();
       const r = file.routes[trip.route], left = r.calls.filter(([, , , go]) => trip.start + go + trip.late > now), line = file.lines[r.line];
-      put(head(r.to, node("span", chipCss(r.line), line.ref)), ...left.slice(0, 5).map(([s, , , go, due]) => row(null, file.stops[s].name, clockOf(trip.start + (due >= 0 ? due : go)))), ...(aboard ? [ride(what.bus)] : []), foot([line.by?.split(";")[0], day].filter(Boolean).join(" · ")));
+      put(head(r.to, node("span", chipCss(r.line), line.ref)), ...left.slice(0, 5).map(([s, , , go, due]) => row(null, file.stops[s].name, clockOf(trip.start + (due >= 0 ? due : go)))), ...(aboard?.free() ? [ride(what.bus)] : []), foot([line.by?.split(";")[0], day].filter(Boolean).join(" · ")));
     } else {
       const here = buses.together(what.stop), s = file.stops[what.stop], next = here.flatMap((i) => departuresAt(file, i, now, 5000).map((d) => ({ ...d, letter: file.stops[i].letter }))).filter((d) => only === null || d.line === only), wait = (t: number) => until(t, Math.floor(now / 60) * 60);
       const chips = node("div", "display:flex;flex-wrap:wrap;gap:4px;margin:2px 0 6px");

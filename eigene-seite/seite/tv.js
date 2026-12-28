@@ -1,7 +1,7 @@
 // The TV mode: the map flies through Oelde by itself, stops where there is something to see and switches themes on. It is made
 // for a screen in the town hall or at a fair, and for whoever would rather watch. The page loads it when someone asks for it.
 // What it shows, and in which order, is in programm.js.
-import { $, badge, focusOn, make, refill, upright } from "./bau.js";
+import { $, badge, focusOn, loadAgain, make, refill, upright } from "./bau.js";
 import { buttons } from "./blatt.js";
 import { facingOf, wayTo } from "./blick.js";
 import { board, ridesOf } from "./fahrten.js";
@@ -51,7 +51,8 @@ const getIn = async () => {
   if (!map) return;
   if (!page || stop !== mine || !flies) return map.leave();
   trip = { ...to, map };
-  set(here(), () => page.city.settled(map.pose()));
+  // On a phone it drives low in the picture, above the bar of its ride. Here the words stand there, so it drives in the middle.
+  set(here(), () => { const pose = map.pose(); return page.city.settled({ ...pose, lift: pose.lift - pose.distance * 0.15 }); });
 };
 /** Goes to a stop of the program, or to the next one in this direction that the map can show. */
 const go = (to, step = 1) => {
@@ -102,7 +103,7 @@ const frame = (now) => {
 /** Someone wants to see the next stop, or the one before. */
 const skip = (step) => { moves = paused; go(at + step, step); };
 /** After hours without anybody, the page starts anew between two rounds. Only a screen that opened with the TV mode does, and only while the page can be reached. */
-const renew = () => { if (page.alone && performance.now() > FRESH && !document.fullscreenElement) fetch(location.pathname, { method: "HEAD", cache: "no-store" }).then((answer) => { if (answer.ok) location.reload(); }, () => {}); };
+const renew = () => { if (page.alone && performance.now() > FRESH && !document.fullscreenElement) void loadAgain(); };
 
 const stayOn = () => { if (page && !document.hidden) navigator.wakeLock?.request("screen").then((got) => { if (page) lock = got; else void got.release(); }, () => {}); };
 document.addEventListener("visibilitychange", stayOn);

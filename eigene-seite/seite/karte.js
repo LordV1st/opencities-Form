@@ -1,7 +1,7 @@
 // The page around the map: search, places, themes, hints, walking and sharing. It keeps nothing on the visitor's device and
 // asks no other site for anything, not even for live data. The privacy page says so, so keep it true.
 import { mountCity } from "opencities/engine";
-import { $, badge, beyondOf, farOf, hostOf, icon, inWords, make, mouse, number, refill } from "./bau.js";
+import { $, badge, beyondOf, farOf, hostOf, icon, inWords, loadAgain, make, mouse, number, refill } from "./bau.js";
 import { bars, buttons, details, gauge, items, picker, pour, rows, sheet, slider, states, table, wide } from "./blatt.js";
 import { LISTS } from "./listen.js";
 import { entriesOf, placesOf } from "./orte.js";
@@ -9,6 +9,7 @@ import { SIGHTS } from "./ziele.js";
 import { plain, search } from "./suche.js";
 import { answering, GROUPS, MENU, THEMES, fitting } from "./themen.js";
 import { mit } from "./themen/mit.js";
+import { busNow } from "./fahrten.js";
 import { weather } from "./wetterknopf.js";
 import { askCompass, canLocate, follow } from "./ortung.js";
 import { above, around as over, closest, facingOf, poseOf, viewOf, wayTo } from "./blick.js";
@@ -32,8 +33,11 @@ const say = (text, { wait = false, retry = false } = {}) => {
   $("msg").replaceChildren(...(wait ? [make("span", "", { className: "wheel" })] : []), make("p", text ?? ""));
   if (retry) $("msg").append(make("button", "Neu laden", { className: "main", onclick: () => location.reload() }));
   // On a screen in a hall nobody presses it.
-  if (retry && location.hash === "#tv") setTimeout(() => location.reload(), 60_000);
+  if (retry && location.hash === "#tv") keepTrying();
 };
+let trying = 0;
+/** Loads the page again as soon as that works, for a screen that nobody looks after. */
+const keepTrying = () => { trying ||= setInterval(loadAgain, 60_000); };
 /** The page comes with the first message, and says what it is, because on a phone nothing else does. */
 const loading = () => { slow = setTimeout(() => { $("msg").lastElementChild.textContent = "Oelde wird geladen … Mit langsamem Internet dauert es etwas länger."; }, 9000); };
 let toasted = 0;
@@ -157,7 +161,7 @@ const goTo = ({ pose, choose, landed: then }) => {
 /** Flies to the next one of a theme and opens its card. */
 const nextOf = (theme, wanted) => goTo(theme.next(city, theme.mine && mine?.at ? (at) => apart(mine.at, at) : farFrom, wanted));
 /** Flies to something of a theme that people chose from a list, and opens its card. */
-const visitIn = async (theme, id) => { showTheme(theme, true); await laying; if (active !== theme) return; const to = await theme.visit(city, id); if (active === theme) goTo(to); };
+const visitIn = async (theme, id) => { showTheme(theme, true); await laying; if (active !== theme) return; const to = await theme.visit(city, id); if (to && active === theme) goTo(to); };
 /** Lets a theme show the light and the weather of another day, or gives them back with null. */
 const sky = (day) => { daytime.lend(day); weather.blow(); };
 /** The page of a theme. It says the same things in the same order for every theme: what it is, choices, what the colors mean, and where the data comes from. */
@@ -276,7 +280,10 @@ const glide = (asked, done, cut) => {
     if (turn !== flight || me) return cut?.();
     const t = long ? Math.min(1, Math.max(0, (now - start) / long)) : 1;
     city.setCamera(way.at(t));
-    if (t < 1) requestAnimationFrame(step); else done?.();
+    if (t < 1) return void requestAnimationFrame(step);
+    // It drives on, so the view doesn't stay there.
+    if (typeof asked === "function") bound = null;
+    done?.();
   };
   requestAnimationFrame(step);
 };
@@ -458,7 +465,7 @@ $("photos").onclick = $("snap").onclick = snap;
 let tv = null;
 const watch = async (alone = false) => {
   if (!city || me || busy() || $("go").disabled) return;
-  try { ({ tv } = await import("./tv.js")); } catch (error) { console.error(error); return toast("Der TV-Modus konnte nicht geladen werden. Bitte noch einmal versuchen."); }
+  try { ({ tv } = await import("./tv.js")); } catch (error) { console.error(error); if (alone) keepTrying(); return toast("Der TV-Modus konnte nicht geladen werden. Bitte noch einmal versuchen."); }
   if (me || busy() || $("go").disabled) return;
   stopHere(); clear(); leaveTheme(); mark(-1); flight++;
   if (!wide.matches) sheet.close();
@@ -703,7 +710,7 @@ const failed = (error) => {
 // Phones take the memory of a page back when it runs short.
 $("city").addEventListener("webglcontextlost", () => say("Dem Gerät ist der Speicher ausgegangen. Nach dem Neuladen geht es weiter.", { retry: true }), true);
 /** Part of the map has loaded, so its theme can be chosen. */
-const arrived = (layer) => { for (const t of THEMES) if (t.layer === layer) { ready.add(t.id); t.start?.(city, () => { sheet.fresh(t.id); sheet.fresh("card"); }); } sheet.fresh("themen"); expected(); };
+const arrived = (layer) => { for (const t of THEMES) if (t.layer === layer) { ready.add(t.id); t.start?.(city, () => { sheet.fresh(t.id); sheet.fresh("card"); }); } if (layer === "buses") sheet.fresh(mit.id); sheet.fresh("themen"); expected(); };
 /** Shows the theme of the link, once it is there and nobody frames a photo or watches the TV mode. */
 const expected = () => { if (!awaited || !ready.has(awaited.id) || busy()) return; const theme = awaited; awaited = null; showTheme(theme, true); };
 /** The parts of the city that have a name of their own on a view from far away. */
@@ -714,7 +721,7 @@ else {
   const first = linked();
   mountCity("#city", {
     place: PLACE, base: "places", closest: NEAR, label: "3D-Karte von Oelde. Pfeiltasten verschieben, mit Umschalt drehen und neigen, Plus und Minus zoomen. Die Eingabetaste öffnet, was in der Mitte liegt.",
-    ownCredit: true, busNote: "Beispielfahrplan, keine Echtzeit", busClose: "Schließen", busRide: { name: "Mitfahren", press: (trip) => void visitIn(mit, `jetzt|${trip}`) }, camera: first?.pose, onPick: picked, onStreet, onStop, stopsWithLines: true, time: daytime.sun, ...hears, onError: failed,
+    ownCredit: true, busNote: "Beispielfahrplan, keine Echtzeit", busClose: "Schließen", busRide: calm ? undefined : { name: "Mitfahren", press: (trip) => { const bus = busNow(city, trip); if (bus) void visitIn(mit, bus); } }, camera: first?.pose, onPick: picked, onStreet, onStop, stopsWithLines: true, time: daytime.sun, ...hears, onError: failed,
     onBuses: () => arrived("buses"), onLayer: arrived,
     onReady: (view) => {
       city = window.oelde = view;

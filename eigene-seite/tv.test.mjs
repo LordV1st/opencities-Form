@@ -60,6 +60,12 @@ test("a way sets out and arrives softly, turns the short way round and rises whe
   // Next door, it stays low.
   assert.ok(wayTo(from, { ...from, at: [51.8203, 8.14] }).at(0.5).distance < 101);
   assert.ok(at(0.01).at[0] - 51.82 < 0.03 * 0.001);
+  // Something that drives is followed, and when it turns on, the view doesn't whip round to the other side.
+  const ahead = { ...from, facing: 0 }, bus = { ...from, facing: 179 }, after = wayTo(ahead, () => bus);
+  near(after.at(0.5).facing, 89.5, 1e-9, "half of the turn");
+  bus.facing = 181;
+  near(after.at(0.5).facing, 90.5, 1e-9, "half of the longer turn");
+  near(after.at(1).facing, 181, 1e-9, "the whole turn");
 });
 
 test("a flight takes longer the farther it goes, but never long", () => {

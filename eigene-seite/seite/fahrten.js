@@ -23,8 +23,8 @@ const nameOf = (line, to) => (to === "Oelde, Bahnhof" ? `${line}, eine Runde dur
 /** "Hamm(Westf)Hbf" and "HC-Clarholz, Bahnhof" are written for a computer. */
 const tidy = (to) => to.replace(/^HC-/, "").replace(/\s*\(/g, " (").replace(/\)(?=\w)/g, ") ").trim();
 
-/** One thing to ride in. `what` is how the map calls it, and `id` how the page does. */
-const ride = (kind, own, more) => ({ kind, id: `${kind}|${own}`, what: { [kind]: own }, ...KINDS[kind], ...more });
+/** One thing to ride in. `what` is how the map calls it. */
+const ride = (kind, own, more) => ({ kind, what: { [kind]: own }, ...KINDS[kind], ...more });
 /** All that people can get into, with what leaves first at the top of its kind. */
 export const ridesOf = (city) => {
   const { trains, buses } = city.rides(BAHNHOF, REACH), { cars } = city.rides(A2, REACH);
@@ -36,5 +36,5 @@ export const ridesOf = (city) => {
 };
 /** The bus that someone tapped, which is out right now and doesn't wait at the station. */
 export const busNow = (city, trip) => { const { line, to } = city.buses().buses.find((b) => b.key === trip) ?? {}; return line ? ride("bus", trip, { name: `${line} nach ${tidy(to)}`, short: `Bus ${line}`, line: "Unterwegs", now: true }) : null; };
-/** Gets into one of them. The answer says from where to look at it, and lets people ride along. */
-export const board = (city, { kind, what, now }, ended) => city.board(what, now ? undefined : kind === "car" ? A2 : BAHNHOF, ended);
+/** Gets into one of them. The answer says from where to look at it, and lets people ride along. It is null if that isn't possible, such as without a connection, because the code for it only comes with the first ride. */
+export const board = (city, { kind, what, now }, ended) => city.board(what, now ? undefined : kind === "car" ? A2 : BAHNHOF, ended).catch((error) => { console.error(error); return null; });
