@@ -63,7 +63,7 @@ export const muell = {
         sides: [at.playing ? { label: "Anhalten", icon: "i-pause", press: () => void city.rounds({ play: false }).then(() => page.refresh()) } : { label: over ? "Noch einmal" : "Abspielen", icon: over ? "i-turn" : "i-play", disabled: calm(), press: () => void play(city, start) }, { label: "Zurück zum Start", icon: "i-back", disabled: !at.at, press: () => void city.rounds({ at: 0 }).then(() => page.refresh()) }],
       },
       text: `${date ? `${wholeDay(date.date)}: ${BINS[bin].name} in ${names.length > 1 ? `den Bezirken ${together(names)}` : `Bezirk ${names[0]}`}, ${number(all)} Tonnen.` : `Der Kalender ${file.year} nennt für ${BINS[bin].name} keinen Termin mehr.`} Die Fahrt ist simuliert.`,
-      pick: { label: "Bezirk", names: ["Alle Bezirke", ...PARTS.map(({ where }, d) => `${called(d)} · ${where}`)], at: district === null ? 0 : district + 1, change: (to) => choose({ district: to ? to - 1 : null }) },
+      pick: { label: "Bezirk", names: ["Alle Bezirke", ...PARTS.map(({ where }, d) => `${DISTRICTS[d]} · ${where}`)], at: district === null ? 0 : district + 1, change: (to) => choose({ district: to ? to - 1 : null }) },
       swatches: Object.entries(BINS).map(([key, { name, short, color }]) => ({ name: short, title: name, color, pressed: key === bin, press: () => { if (key !== bin) choose({ bin: key }); } })),
       buttons: [{ name: "Mitfahren", icon: "i-dustcart", press: () => helpers.visit(`*${closest(city).district}`) }, { name: "Nächster Termin", disabled: dates().length < 2, press: () => choose({ later: (later + 1) % dates().length }) }],
       items: district === null
