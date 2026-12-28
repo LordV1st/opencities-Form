@@ -1279,12 +1279,12 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   /** The middle of what someone chose: the post of a charging station, the house of a wind turbine or some modules of a solar plant. */
   const chosenSpot = () => (charging?.chosen ? charging.middle(charging.chosen, look) : turbines?.middle(camera.position) ?? solar?.middle ?? null);
   /** What the dot at a spot on the screen stands for. It lies over everything else, so people mean that and not what is behind it. */
-  const dotAt = (px: number, py: number) => [charging?.under(px, py, camera, width, height, 0), turbines?.under(px, py, camera, width, height, 0), solar?.under(rayAt((px / width) * 2 - 1, 1 - (py / height) * 2), 0, camera, [px, py, width, height])].find((what) => what?.dot)?.dot ?? null;
+  const dotAt = (px: number, py: number) => olden?.year ? null : [charging?.under(px, py, camera, width, height, 0), turbines?.under(px, py, camera, width, height, 0), solar?.under(rayAt((px / width) * 2 - 1, 1 - (py / height) * 2), 0, camera, [px, py, width, height])].find((what) => what?.dot)?.dot ?? null;
   /** What people mean at a spot on the screen. A tower and its blades are so thin that a finger easily ends up beside them, and what is there may be kilometers farther away. */
   const meantAt = (px: number, py: number) => {
     const dot = dotAt(px, py);
     if (dot) return dot;
-    const seen = seenAt(px, py), tower = turbines?.under(px, py, camera, width, height, 12)?.spot;
+    const seen = seenAt(px, py), tower = olden?.year ? null : turbines?.under(px, py, camera, width, height, 12)?.spot;
     return tower && (!seen || camera.position.distanceTo(seen) > camera.position.distanceTo(tower) * 1.5) ? tower : seen;
   };
   /** The houses around a spot and all trees, as far as they are drawn. */

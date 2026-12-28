@@ -124,7 +124,16 @@ const leaveTheme = () => {
   sheet.fresh("themen");
   showChips();
 };
-const goTo = ({ pose, choose }) => { glide(raised(city.clear(pose))); mark(-1); choose(); };
+const goTo = ({ pose, choose }) => {
+  const free = city.clear(pose), goal = () => JSON.stringify(city.gaze().goal);
+  // Houses and trees around a far spot only load on the way there. So a moment later the view may have to go around them, unless people have moved it by then.
+  glide(raised(free), () => { const turn = flight, landed = goal(); setTimeout(() => {
+    if (turn !== flight || me || goal() !== landed) return;
+    const { facing, rise } = city.clear(pose);
+    if (facing !== free.facing || rise !== free.rise) glide(raised({ ...pose, facing, rise }));
+  }, 800); });
+  mark(-1); choose();
+};
 /** Flies to the next one of a theme and opens its card. */
 const nextOf = (theme, wanted) => goTo(theme.next(city, theme.mine && mine?.at ? (at) => apart(mine.at, at) : farFrom, wanted));
 /** Flies to something of a theme that people chose from a list, and opens its card. */
