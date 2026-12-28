@@ -1,10 +1,10 @@
-import { TAP } from "../bau.js";
+import { lazy, TAP } from "../bau.js";
 import { fieldsOf } from "../gitter.js";
 import { GOALS, placeOf, sentenceOf, SPANS, WAYS } from "../wege.js";
 
-let file = null, /** How many people take how long, for each goal and way, once the file is here. */ people = null, /** The places in GOALS and WAYS of what the map shows. */ goal = 0, way = 0, on = false;
+let /** How many people take how long, for each goal and way, once the file is here. */ people = null, /** The places in GOALS and WAYS of what the map shows. */ goal = 0, way = 0, on = false;
 // `bauen.mjs` puts the map's center and what it draws into KARTE.
-const wanted = () => (file ??= import("../../wege.json").then(({ default: all }) => { people = all.people; return fieldsOf(all, KARTE); }, (error) => { file = null; throw error; }));
+const wanted = lazy(() => import("../../wege.json").then(({ default: file }) => { people = file.people; return fieldsOf(file, KARTE); }));
 const lay = async (city) => { const fields = await wanted(), at = placeOf(goal, way); if (on) await city.areas({ list: fields.map(({ ring, values }) => ({ ring, color: SPANS[values[at]].color, much: 0.66 })), choose: null }); };
 
 /** How long people take to what they need every day, in squares of 100 meters. A color holds for the square and never for a single house. */
