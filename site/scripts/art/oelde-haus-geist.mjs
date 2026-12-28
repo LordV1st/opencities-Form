@@ -304,10 +304,12 @@ function bridge(P) {
 
 const source = "https://commons.wikimedia.org/wiki/Category:Haus_Geist", spot = (F, p) => { const [lat, lon] = F.earth(p); return [lat, lon].map((v) => Number(v.toFixed(6))); };
 const seen = "Drawn by code after photos on Wikimedia Commons by Ath (CC0) and Wik FGK (CC BY-SA 4.0) and a public 3D mesh of 2019 that were only looked at and measured. No picture of a real wall is used.";
+// The outline of the wall around the moat covers the gatehouse too, so both need the way through. It begins well outside of either outline.
+const gates = [{ width: 2.4, height: 3.4, ends: [spot(T, [-2.6, GATE]), spot(T, [DEEP + 1.2, 11.2])] }];
 const only = process.argv[2];
 if (!only || only === "haus") await putOnMap("haus-geist", {
   name: "Haus Geist", building: "w57132333", replaces: ["w925299028", "w925299029"], source, spot: G.park([0, 8]), phone: true, open: false,
-  gates: [{ width: 2.4, height: 3.4, ends: [spot(T, [-1.3, GATE]), spot(T, [DEEP + 1.2, 11.2])] }],
+  gates,
   draw: (m, light, phone) => { const P = pen(m, { light, phone }); manor(P); gatehouse(P); annex(P); },
   notes: `${seen} The southern front, the gate and its portal are close to the photos. The northern and eastern walls follow the mesh, which shows where their windows are. Estimated: the gable in the east, the walls of the gatehouse toward the courtyard, the low house beside it, and what is under the gate.`,
 }, PICTURES);
@@ -317,7 +319,7 @@ if (!only || only === "bruecke") await putOnMap("haus-geist-bruecke", {
   notes: `${seen} The parapets, the slabs on them and the round arches follow a photo from the west. Estimated: that there are four arches, how far apart they stand, and how the road drops toward the farm.`,
 }, PICTURES);
 if (!only || only === "mauer") await putOnMap("haus-geist-mauer", {
-  name: "Mauer am Wassergraben", source, spot: G.park([-7, -28]), phone: true, open: false,
+  name: "Mauer am Wassergraben", source, spot: G.park([-7, -28]), phone: true, open: false, gates,
   draw: (m, light, phone) => { const P = pen(m, { light, phone }); moat(P); garden(P); },
   notes: `${seen} The round bastion and the southern wall follow the mesh, and their stones, posts and stairs two photos from the south. Estimated: the wall behind the bushes in the west, where the wall ends in the east, and the spot of the garden gate with its two pillars, which only the distant photo shows.`,
 }, PICTURES);
