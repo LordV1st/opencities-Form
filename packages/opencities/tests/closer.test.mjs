@@ -78,9 +78,9 @@ test("the way out is free, and no steeper or farther around than it has to be", 
 
 const spotNow = (spot) => (typeof spot === "function" ? spot() : spot)?.clone() ?? null;
 /** A map that only knows its view. What it finds can change, as a function. */
-const mapOf = (start, { solids = [], found = null, chosen = null } = {}) => {
+const mapOf = (start, { solids = [], found = null, chosen = null, closest = 2 } = {}) => {
   let now = { ...start };
-  const asked = [], map = { closest: 2, farthest: 9000, up: 40, ground: flat, stance: () => ({ ...now }), go: (to) => { now = { ...to }; }, found: (at) => { asked.push(at); return spotNow(found); }, chosen: () => spotNow(chosen), things: () => ({ walls: solids, trees: null }) };
+  const asked = [], map = { closest, farthest: 9000, up: 40, ground: flat, stance: () => ({ ...now }), go: (to) => { now = { ...to, distance: Math.max(0.5, to.distance) }; }, found: (at) => { asked.push(at); return spotNow(found); }, chosen: () => spotNow(chosen), things: () => ({ walls: solids, trees: null }) };
   return { asked, zoom: closerOf(map), get now() { return now; }, move: (to) => { now = { ...now, ...to }; } };
 };
 
@@ -92,6 +92,16 @@ test("zooming in ends 2 meters from what people point at, and out again it is st
   for (let i = 0; i < 30; i++) m.zoom.zoom(1.25);
   onScreen(m.now, spot).forEach((n) => assert.ok(Math.abs(n) < 1));
   assert.ok(m.now.distance > 250 && m.now.y > 5);
+});
+
+test("people can read what lies on the ground, where a page lets them come half a meter close", () => {
+  const spot = vec(0, 0.04, 0);
+  for (const distance of [0.5, 1.4, 6]) {
+    const m = mapOf({ x: 0, y: 0.04, z: 0, angle: 1, rise: 1.25, distance }, { chosen: spot, closest: 0.5 });
+    let last = Infinity;
+    for (let i = 0; i < 20; i++) { m.zoom.zoom(0.8); const far = eyeOf(m.now).distanceTo(spot); assert.ok(far <= Math.max(last, 0.58), `${far} m after ${last} m`); last = far; }
+    near(last, 0.5, 0.08);
+  }
 });
 
 test("moving away from a charging station goes around the house in between, and back the same way", () => {

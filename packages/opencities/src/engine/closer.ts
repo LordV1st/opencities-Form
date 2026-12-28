@@ -183,7 +183,8 @@ export function closerOf(map: Map) {
         }
       }
       if (leaving) for (const side of [leaving.from, leaving.to]) side.angle += twist;
-      const to = around(now, spot, k, leaving ? sideAt(leaving, away * k) : { angle: now.angle + twist, rise: now.rise }, (x, z) => { const low = map.ground(x, z); return [low + 0.3, Math.max(low + map.up, spot.y + 1)]; });
+      // It looks a little above the ground, unless people may come so close that what lies there fills the view.
+      const to = around(now, spot, k, leaving ? sideAt(leaving, away * k) : { angle: now.angle + twist, rise: now.rise }, (x, z) => { const low = map.ground(x, z); return [low + Math.min(0.3, map.closest * 0.15), Math.max(low + map.up, spot.y + 1)]; });
       // Farther out, the view looks as high as it does elsewhere.
       if (k > 1 && to.distance > 250) to.y += (map.ground(to.x, to.z) + map.up - to.y) * (1 - Math.max(250, now.distance) / to.distance);
       map.go(to);

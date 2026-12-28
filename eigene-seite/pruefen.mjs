@@ -1364,6 +1364,33 @@ if (what !== "quer") {
   await areas(() => document.querySelector("#sheet.card #title")?.textContent === "Straßenpumpe am Estinghauserhof" && window.oelde.areaStatus().areas > 150, "The search doesn't open a monument");
   await press("#chips .on button + button");
   await areas(() => window.oelde.areaStatus().on === 0, "The monuments stay after their theme is off");
+  // The memorial stones: from far away there are only their dots, a place opens from the list with its stones in the paving, a tap reads one of them, and it can be turned around.
+  const paved = (id) => areas((id) => window.oelde.stoneStatus()?.drawn.some((g) => g.id === id && g.show === 1), `The stones at ${id} don't appear`, id);
+  await theme("Stolpersteine");
+  await areas(() => { const s = window.oelde.stoneStatus(); return s?.on === 1 && s.places === 10 && s.stones === 53; }, "The dots of the memorial stones don't appear");
+  expect(await page.evaluate(() => [...document.querySelectorAll("#page button")].every((b) => b.offsetHeight >= 44 && b.scrollWidth <= b.offsetWidth)), "The buttons of the memorial stones don't fit");
+  await shot("stolpersteine");
+  await page.evaluate(() => [...document.querySelectorAll("#page button")].find((b) => b.textContent.startsWith("Trippenhof")).click());
+  await paved("trippenhof");
+  await wait(3000);
+  await shot("stolpersteine-trippenhof");
+  await page.evaluate(() => [...document.querySelectorAll("#page button")].find((b) => b.textContent.startsWith("Jenny Hope")).click());
+  await areas(() => document.querySelector("#sheet.card .plate")?.textContent === "HIER WOHNTE\nJENNY HOPE\nGEB. BAUM\nJG. 1879\nFLUCHT 1938\nUSA\nÜBERLEBT", "The card doesn't say what is on the stone");
+  await wait(2500);
+  await shot("stolperstein");
+  const [reads, closer] = await page.evaluate(async () => { const far = () => window.oelde.gaze().cam.distance, was = far(); window.oelde.zoom(0.7); await new Promise((done) => setTimeout(done, 1500)); return [was, far()]; });
+  expect(reads < 0.7 && closer <= reads + 0.02, `Zooming in on a memorial stone goes from ${reads} to ${closer} m`);
+  await page.evaluate(() => [...document.querySelectorAll("#page button")].find((b) => b.textContent === "Stein ansehen").click());
+  await areas(() => document.querySelector("#round[open] canvas") && document.querySelector("#round-does button"), "The memorial stone doesn't open to turn around");
+  await wait(1500);
+  await shot("stolperstein-rundum");
+  await page.evaluate(() => document.querySelector("#round-shut").click());
+  await page.fill("#q", "Erna Steinberg");
+  await page.waitForSelector("#hits li:first-child b");
+  await page.press("#q", "Enter");
+  await areas(() => document.querySelector("#sheet.card #title")?.textContent === "Erna Steinberg", "The search doesn't open a memorial stone");
+  await press("#chips .on button + button");
+  await areas(() => window.oelde.stoneStatus() === null, "The memorial stones stay after their theme is off");
   // The solar power of the roofs: its file only comes with the theme, a tap opens the card of the house, and one color shows alone.
   expect(!roofs, "The roofs load before someone wants to see them");
   await page.evaluate(() => { window.oelde.select(null); window.oelde.setCamera({ at: [51.8262, 8.1436], facing: 20, distance: 150, rise: 0.8, lift: 0 }); });

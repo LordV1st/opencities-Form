@@ -39,6 +39,7 @@ export function stonesOf({ list, ground, scene, uniforms, defines, small, dense,
   const known = new Map<string, { place: number; middle: THREE.Vector3; g?: Group; at?: [x: number, y: number] }>(places.map((middle, place) => [list.places[place].id, { place, middle }]));
   for (const g of groups) for (const { id, at } of g.group.stones) known.set(id, { place: known.get(g.id)!.place, middle: new THREE.Vector3(at[0] / 1000, 0, at[1] / 1000).applyMatrix4(g.matrix), g, at });
   const dots = dotsOf({ dots: places.map((at): Dot => ({ at: at.clone().add(new THREE.Vector3(0, 1.2, 0)), wide: 17, planned: false, ink: list.ink })), from: [11, 22], dense: uDense, asked: uAsked, show: { value: 0 } });
+  dots.points.visible = true;
   scene.add(dots.points);
 
   const draw = (g: Group) => {
@@ -96,7 +97,7 @@ export function stonesOf({ list, ground, scene, uniforms, defines, small, dense,
       return best;
     },
     /** For pictures and tests: what is drawn right now. */
-    status: () => ({ places: list.places.length, stones: groups.reduce((n, g) => n + g.group.stones.length, 0), drawn: groups.filter((g) => g.mesh).map((g) => ({ id: g.id, triangles: g.mesh!.geometry.index!.count / 3, show: g.mesh!.material.uniforms.uShow.value as number })) }),
+    status: () => ({ on: dots.points.visible ? uAsked.value : 0, places: list.places.length, stones: groups.reduce((n, g) => n + g.group.stones.length, 0), drawn: groups.filter((g) => g.mesh).map((g) => ({ id: g.id, triangles: g.mesh!.geometry.index!.count / 3, show: g.mesh!.material.uniforms.uShow.value as number })) }),
     dispose() { groups.forEach((g) => { drop(g); g.paint?.dispose(); }); dots.points.removeFromParent(); dots.dispose(); },
   };
 }
