@@ -12,7 +12,7 @@ test("a view from the side rises over the same spot, and one from above stays", 
   const goal = { at: OELDE, distance: 270, rise: 0.2, angle: -Math.PI / 2 };
   assert.deepEqual(above(goal, 1500), { at: OELDE, facing: 90, distance: 1500, rise: 0.95, lift: 5 });
   assert.equal(above({ ...goal, distance: 4000 }, 1500).distance, 4000);
-  assert.equal(above({ ...goal, distance: 1000, rise: 1.2 }, 1500), null);
+  assert.equal(above({ ...goal, distance: 420, rise: 1.2 }, 1500), null);
   assert.deepEqual(above({ ...goal, rise: 1.2 }, 1500), { at: OELDE, facing: 90, distance: 1500, rise: 1.2, lift: 5 });
   assert.equal(above({ ...goal, distance: 29_000, rise: 1.2 }, 1500).distance, 4500);
 });
