@@ -22,11 +22,11 @@ export function modelOf(maker, type) {
   return own.toLowerCase().startsWith(by.toLowerCase()) ? own : `${by} ${own}`.trim();
 }
 
-/** The register's turbines as `turbines.json` holds them, the oldest first. `moved` gives the right spot of a turbine that the register has in the wrong place. */
+/** The register's turbines as `turbines.json` holds them, the oldest first. `moved` gives the right spot, hub or rotor of a turbine that the register has wrong. */
 export function turbinesOf(units, moved, [lat0, lon0], reach) {
   const wide = METERS * Math.cos((lat0 * Math.PI) / 180), out = [];
   for (const u of units) {
-    const built = u.BetriebsStatusName === "In Betrieb", at = moved[u.MaStRNummer]?.at ?? [u.Breitengrad, u.Laengengrad], hub = u.NabenhoeheWindenergieanlage, rotor = u.RotordurchmesserWindenergieanlage;
+    const built = u.BetriebsStatusName === "In Betrieb", { at = [u.Breitengrad, u.Laengengrad], hub = u.NabenhoeheWindenergieanlage, rotor = u.RotordurchmesserWindenergieanlage } = moved[u.MaStRNummer] ?? {};
     // A toy on a roof, or an entry without its size, can't be drawn.
     if ((!built && u.BetriebsStatusName !== "In Planung") || !(at[0] && at[1]) || !(hub >= 20) || !(rotor >= 10)) continue;
     if (Math.max(Math.abs(at[0] - lat0) * METERS, Math.abs(at[1] - lon0) * wide) > reach) continue;

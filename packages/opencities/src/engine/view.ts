@@ -983,7 +983,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     const roams = Boolean(person || vehicle?.frame), eye = camera.position, away = roams ? Math.max(0, eye.y - city.ground(eye.x, eye.z)) : cam.distance;
     const spotNear = (share: number, full: number) => { const k = roams ? 1 : share * Math.min(1, full / Math.max(1, cam.distance)); return [look.x + (eye.x - look.x) * k, look.z + (eye.z - look.z) * k] as const; };
     if (fields?.step(flow, ...spotNear(0.35, 260), away)) wake();
-    turbines?.step(still ? 0 : dt, flow);
+    turbines?.step(still ? 0 : dt, flow, camera.position);
     things?.step(...spotNear(0.3, 300), away, camera, height);
     if (parked?.step(camera)) wake();
     solar?.step(still ? 0 : dt, camera.position);

@@ -3,7 +3,9 @@ import { test } from "node:test";
 import * as THREE from "three";
 import { modelOf, turbinesOf as listOf } from "../src/builder/turbines.mjs";
 import { checkTurbines } from "../src/check.mjs";
-import { bladeShape, boxShape, capShape, dropShape, sizesOf, towerShape } from "../src/engine/turbine-shapes.ts";
+import { MAKES } from "../src/engine/turbine-makes.ts";
+import { houseShape, rotorShape, towerShape as closeTower } from "../src/engine/turbine-models.ts";
+import { bladeShape, boxShape, capShape, dropShape, latticeShape, radiusAt, sizesOf, towerShape } from "../src/engine/turbine-shapes.ts";
 import { turbinesOf } from "../src/engine/turbines.ts";
 
 const center = [51.8256, 8.1443];
@@ -29,6 +31,12 @@ test("the register becomes a list without names of people", () => {
   assert.doesNotMatch(JSON.stringify(turbines), /Muster/);
 });
 
+test("a hub and a rotor that the register has wrong are put right, and the check asks why", () => {
+  const right = { SEE1: { hub: 70, rotor: 60, why: "Swapped", source: "https://example.org/sheet", checked: "2026-12-28" } }, [t] = listOf([unit("SEE1", { NabenhoeheWindenergieanlage: 62, RotordurchmesserWindenergieanlage: 70 })], right, center, 6000), f = { ...file(), moved: right, turbines: [t] };
+  assert.deepEqual([t.at, t.hub, t.rotor], [[51.83, 8.15], 70, 60]); assert.deepEqual(checkTurbines(f, about), []);
+  for (const wrong of [{ hub: "70" }, { hub: undefined, rotor: undefined }, { rotor: -1 }]) assert.match(checkTurbines({ ...f, moved: { SEE1: { ...right.SEE1, ...wrong } } }, about)[0], /"moved"/);
+});
+
 test("a turbine without a type or a maker still stands on the map", () => {
   const [t] = listOf([unit("SEE7", { HerstellerWindenergieanlageBezeichnung: null, Typenbezeichnung: null })], {}, center, 6000), f = { ...file(), moved: {}, turbines: [t] };
   assert.ok(!("model" in t)); assert.deepEqual(checkTurbines(f, about), []); assert.equal(sizesOf(t).drop, false);
@@ -46,6 +54,31 @@ test("every part has its measured size", () => {
   for (const t of file().turbines) { const s = sizesOf(t); assert.ok(s.ahead > s.neck + 0.8, "the blades pass in front of the tower"); assert.ok(s.foot > s.neck); }
 });
 
+const measured = (g) => { g.computeBoundingBox(); return g.boundingBox; };
+/** One turbine of every type that has its own shape, and two that have none, built and tall enough to warn pilots or not. */
+const types = [...Object.entries(MAKES).map(([model, make]) => ({ model, hub: /N1[46]|V172|GE|E-1/.test(model) ? 164 : 74, rotor: Number(model.match(/-(1\d\d)$/)?.[1] ?? model.match(/[NV-](\d{2,3})(?!\d)/)?.[1] ?? 60), make })), { model: "Enercon E-70 E4", hub: 98, rotor: 71 }, { hub: 100, rotor: 90 }];
+
+test("every type is as large up close as from far away", () => {
+  for (const t of types) {
+    const size = sizesOf(t), name = t.model ?? "without a type", house = measured(houseShape(t.model ?? "", size)), rotor = measured(rotorShape(t.model ?? "", size)), tower = measured(closeTower(t.model ?? "", size, t.hub));
+    assert.ok(Math.abs(rotor.max.y - t.rotor / 2) < 0.02, `${name}: a blade ends where its rotor does`);
+    assert.ok(rotor.min.y > -t.rotor / 2 && rotor.max.z < size.nose + 2.5, `${name}: nothing stands in front of its nose`);
+    assert.ok(house.min.z > size.back - 1 && house.max.z <= size.front + 0.7, `${name}: its house is as long as in the list`);
+    assert.ok(Math.abs(house.max.x - size.wide / 2) < 0.75 && house.max.y < size.high + 6, `${name}: and as wide`);
+    assert.ok(tower.max.y < t.hub && tower.max.y > t.hub + size.low - 0.6 && tower.min.y < 0, `${name}: its tower reaches from the ground into the house`);
+    assert.ok(size.ahead - 0.024 * size.blade > size.neck, `${name}: its blades pass in front of the tower`);
+  }
+});
+
+test("a tower gets thinner all the way up", () => {
+  for (const t of types) { const size = sizesOf(t); let last = Infinity; for (let y = 0; y <= t.hub; y += 2) { const r = radiusAt(size, t.hub, y); assert.ok(r <= last + 1e-9 && r > 0.5, `${t.model} at ${y} m`); last = r; } assert.ok(Math.abs(radiusAt(size, t.hub, 0) - size.foot) < 1e-9); }
+});
+
+test("a tower of struts stands on four legs", () => {
+  const { foot, neck } = sizesOf({ model: "Nordex N43", hub: 78, rotor: 43 }), box = measured(latticeShape(foot, neck, 76));
+  assert.ok(Math.abs(box.max.x - foot) < 0.3 && Math.abs(box.max.y - 76) < 0.2, "as wide as in the aerial photo");
+});
+
 const stand = (still = false) => {
   const uniforms = { uSun: { value: new THREE.Vector3(-0.6, 0.6, 0.5).normalize() }, uNight: { value: 0 } }, spot = ([lat, lon]) => [(lon - center[1]) * 68800, -(lat - center[0]) * 111320];
   return turbinesOf({ file: file(), ground: (x) => x * 0.01, scene: new THREE.Scene(), uniforms, scale: { value: 900 }, dense: () => 1, spot, still, wake() {} });
@@ -56,6 +89,13 @@ test("rotors turn, small ones faster, and stand still for people who prefer less
   assert.ok(after[0].angle > before[0].angle);
   assert.ok(sizesOf({ hub: 60, rotor: 46, model: "" }).turns > 2 * sizesOf({ hub: 164, rotor: 163, model: "" }).turns);
   t.step(0); assert.deepEqual(t.status(), after);
+});
+
+test("up close a turbine shows every part, one new type in a frame, and its plain shape from far away", () => {
+  const t = stand(true), [a, , plan] = t.status(), near = (p) => t.step(0, 0, new THREE.Vector3(p.x, p.y + 20, p.z + 300)), close = () => t.status().filter((s) => s.close).map((s) => s.id);
+  assert.deepEqual(close(), []); near(a); assert.ok(close().includes("SEE1"));
+  near(plan); assert.ok(!close().includes("SEE2"), "one that is only planned waits until someone asks"); t.plan(true); t.step(1, 0); near(plan); assert.ok(close().includes("SEE2"));
+  t.step(0, 0, new THREE.Vector3(0, 9000, 0)); assert.deepEqual(close(), []); t.dispose();
 });
 
 test("planned turbines show only when someone asks", () => {

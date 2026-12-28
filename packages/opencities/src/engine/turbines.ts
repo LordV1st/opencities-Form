@@ -1,9 +1,11 @@
 import * as THREE from "three";
 import { type Effects, rotorPace } from "./air.ts";
-import { bladeShape, boxShape, capShape, dropShape, sizesOf, towerShape, type Turbine, type TurbineFile } from "./turbine-shapes.ts";
-import { lampFragment, lampVertex, turbineFragment, turbineShadowFragment, turbineShadowVertex, turbineVertex } from "./turbine-shaders.ts";
+import { BLADE_WIDE, bladeShape, boxShape, capShape, dropShape, latticeShape, radiusAt, type Size, sizesOf, towerShape, type Turbine, type TurbineFile } from "./turbine-shapes.ts";
+import { houseShape, rotorShape, towerShape as closeTowerShape, wordSheet } from "./turbine-models.ts";
+import { closeFragment, closeVertex, lampFragment, lampVertex, turbineFragment, turbineShadowFragment, turbineShadowVertex, turbineVertex } from "./turbine-shaders.ts";
 import { dotsOf } from "./dots.ts";
 import type { Ground } from "./hills.ts";
+import { SOFT_EDGES } from "./lettering.ts";
 
 export type { Turbine, TurbineFile } from "./turbine-shapes.ts";
 /** A turbine that someone asks about. `tip` is the highest point its blades reach, in meters. */
@@ -15,12 +17,14 @@ type Host = {
   spot: (at: [lat: number, lon: number]) => [x: number, z: number];
   still: boolean; wake: () => void;
 };
-type Standing = { turbine: Turbine; size: ReturnType<typeof sizesOf>; x: number; y: number; z: number; angle: number; /** The middle of its blades, turned into the wind. */ front: THREE.Matrix4 };
+type Standing = { turbine: Turbine; size: Size; x: number; y: number; z: number; angle: number; /** The middle of its house over the tower, turned into the wind. */ house: THREE.Matrix4; /** The middle of its blades, which look up a little. */ front: THREE.Matrix4; /** Someone is close enough to see it as its maker built it. */ close: boolean };
 
 /** Unless someone knows better, the wind comes from the west-southwest, as on most days in Central Europe. */
 const WIND = (240 * Math.PI) / 180, TILT = 0.07;
 /** How fast a turbine turns into the wind, in radians a second. Real ones take minutes. */
 const YAW = 0.12;
+/** From here on a turbine shows every part, in meters. It goes back to its plain shape a little farther away. */
+const CLOSE = 1000;
 
 /** How wide the dot of a turbine is on the screen, in pixels, as for a solar plant of the same power. */
 const dotOf = (kw: number) => Math.min(26, 9 + Math.sqrt(kw) * 0.26);
@@ -29,34 +33,36 @@ const dotOf = (kw: number) => Math.min(26, 9 + Math.sqrt(kw) * 0.26);
 export function turbinesOf({ file, ground, scene, uniforms, scale, dense, spot, still, wake }: Host) {
   const group = new THREE.Group(), trash: { dispose(): void }[] = [], keep = <T extends { dispose(): void }>(t: T) => { trash.push(t); return t; };
   scene.add(group);
-  const uDense = { value: 1 }, uOn = { value: 1 }, seat = new THREE.Object3D(), m = new THREE.Matrix4(), v = new THREE.Vector3();
+  const uDense = { value: 1 }, uOn = { value: 1 }, m = new THREE.Matrix4(), v = new THREE.Vector3(), leaned = new THREE.Matrix4().makeRotationX(-TILT);
   /** Where the wind comes from, where the turbines face by now, and the wind that someone measured. */
   let from = WIND, facing = WIND, wind: Effects["wind"] = null;
-  const turnInto = (s: { x: number; y: number; z: number; turbine: Turbine; size: ReturnType<typeof sizesOf>; front: THREE.Matrix4 }) => {
-    seat.position.set(s.x, s.y + s.turbine.hub, s.z); seat.rotation.set(-TILT, Math.atan2(Math.sin(facing), -Math.cos(facing)), 0, "YXZ"); seat.scale.setScalar(1); seat.updateMatrix();
-    s.front.copy(seat.matrix).multiply(m.makeTranslation(0, 0, s.size.ahead));
+  const turnInto = (s: Pick<Standing, "x" | "y" | "z" | "turbine" | "size" | "house" | "front">) => {
+    s.house.makeRotationY(Math.atan2(Math.sin(facing), -Math.cos(facing))).setPosition(s.x, s.y + s.turbine.hub, s.z);
+    s.front.copy(s.house).multiply(m.makeTranslation(0, 0, s.size.ahead)).multiply(leaned);
   };
   const shapes = { tower: keep(towerShape()), blade: keep(bladeShape()), box: keep(boxShape()), cap: keep(capShape()), drop: keep(dropShape()) };
 
   const every: Standing[] = file.turbines.map((turbine, i) => {
     const [x, z] = spot(turbine.at), size = sizesOf(turbine), y = Math.min(ground(x, z), ...[0, 1, 2, 3].map((k) => ground(x + Math.cos((k * Math.PI) / 2) * size.foot, z + Math.sin((k * Math.PI) / 2) * size.foot)));
-    const s = { turbine, size, x, y, z, angle: (i * 2.399) % (2 * Math.PI), front: new THREE.Matrix4() };
+    const s = { turbine, size, x, y, z, angle: (i * 2.399) % (2 * Math.PI), house: new THREE.Matrix4(), front: new THREE.Matrix4(), close: false };
     turnInto(s);
     return s;
   });
 
+  // The shadows leave out what a turbine itself covers, so its foot never lies in its own.
+  const words = keep(wordSheet()), covers = { stencilWrite: true, stencilRef: 1, stencilZPass: THREE.ReplaceStencilOp };
   /** All parts of some turbines, with their shadows. */
   const park = (list: Standing[], planned: boolean) => {
-    const uShow = { value: planned ? 0 : 1 }, whole = new THREE.Group(), paint = { ...uniforms, uScale: scale, uDense, uShow }, looks: THREE.InstancedBufferAttribute[] = [], leans: { foot: THREE.InstancedBufferAttribute; lean: THREE.InstancedBufferAttribute; of: Standing[] }[] = [];
+    const uShow = { value: planned ? 0 : 1 }, whole = new THREE.Group(), paint = { ...uniforms, uScale: scale, uDense, uShow }, looks: THREE.InstancedBufferAttribute[] = [], leans: { foot: THREE.InstancedBufferAttribute; lean: THREE.InstancedBufferAttribute; of: Standing[]; bars: boolean }[] = [];
     whole.visible = !planned;
     group.add(whole);
     const part = (shape: THREE.BufferGeometry, of: Standing[], defines: Record<string, number>) => {
       const g = keep(shape.clone()), own = (name: string, n: number, fill: (s: Standing) => number[]) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(of.flatMap(fill)), n); g.setAttribute(name, a); return a; };
-      const look = own("aLook", 4, ({ size, turbine }) => [size.drop ? 1 : 0, size.warns, 0, turbine.hub]);
+      const look = own("aLook", 4, ({ size, turbine }) => [Number(defines.TOWER ? size.green : size.red), size.warns, 0, turbine.hub]);
       looks.push(look); look.setUsage(THREE.DynamicDrawUsage);
-      if (defines.TOWER) own("aSize", 4, ({ size, turbine }) => [size.foot, size.neck, turbine.hub, size.concrete ? 1 : 0]);
-      leans.push({ foot: own("aFoot", 3, ({ x, y, z }) => [x, y, z]), lean: own("aLean", 2, () => [0, 0]), of });
-      const solid = new THREE.InstancedMesh(g, keep(new THREE.ShaderMaterial({ defines: { ...defines, ...(planned && { GHOST: 1 }) }, vertexShader: turbineVertex, fragmentShader: turbineFragment, uniforms: paint, transparent: planned, side: THREE.DoubleSide })), of.length);
+      if (defines.TOWER) { own("aSize", 4, ({ size, turbine }) => [size.foot, size.neck, turbine.hub, size.flare]); own("aBase", 3, ({ size }) => [size.share, size.waist, size.skin]); }
+      leans.push({ foot: own("aFoot", 3, ({ x, y, z }) => [x, y, z]), lean: own("aLean", 2, () => [0, 0]), of, bars: Boolean(defines.BARS) });
+      const solid = new THREE.InstancedMesh(g, keep(new THREE.ShaderMaterial({ defines: { ...defines, ...(planned && { GHOST: "0.25" }) }, vertexShader: turbineVertex, fragmentShader: turbineFragment, uniforms: paint, transparent: planned, side: THREE.DoubleSide, ...covers })), of.length);
       // The stencil is the one of the other shadows, so ground that lies in two of them isn't darker.
       const shadow = new THREE.InstancedMesh(g, keep(new THREE.ShaderMaterial({ defines, vertexShader: turbineShadowVertex, fragmentShader: turbineShadowFragment, uniforms: paint, transparent: true, depthWrite: false, side: THREE.DoubleSide, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp })), of.length);
       shadow.instanceMatrix = solid.instanceMatrix;
@@ -65,26 +71,68 @@ export function turbinesOf({ file, ground, scene, uniforms, scale, dense, spot, 
       return solid;
     };
     const each = (mesh: THREE.InstancedMesh, of: Standing[], at: (s: Standing) => THREE.Matrix4) => { of.forEach((s, i) => mesh.setMatrixAt(i, at(s))); mesh.instanceMatrix.needsUpdate = true; };
-    const boxes = list.filter((s) => !s.size.drop), drops = list.filter((s) => s.size.drop), sized = (x: number, y: number, z: number) => new THREE.Matrix4().makeScale(x, y, z);
-    each(part(shapes.tower, list, { TOWER: 1 }), list, ({ x, y, z }) => m.makeTranslation(x, y, z));
-    const house = boxes.length ? part(shapes.box, boxes, { HOUSE: 1 }) : null, cap = boxes.length ? part(shapes.cap, boxes, {}) : null, drop = drops.length ? part(shapes.drop, drops, {}) : null;
-    /** Everything on top of the towers, facing the wind. */
+    const boxes = list.filter((s) => !s.size.drop), drops = list.filter((s) => s.size.drop), pipes = list.filter((s) => !s.size.lattice), sized = (x: number, y: number, z: number) => new THREE.Matrix4().makeScale(x, y, z), moved = (y: number, z: number) => new THREE.Matrix4().makeTranslation(0, y, z), standing = ({ x, y, z }: Standing) => m.makeTranslation(x, y, z);
+    if (pipes.length) each(part(shapes.tower, pipes, { TOWER: 1 }), pipes, standing);
+    // Every tower of struts has its own shape, which is the same from close and from far away.
+    for (const s of list) if (s.size.lattice) { const shape = latticeShape(s.size.foot, s.size.neck, s.turbine.hub + s.size.low - 1.05); each(part(shape, [s], { BARS: 1 }), [s], standing); shape.dispose(); }
+    const house = boxes.length ? part(shapes.box, boxes, { HOUSE: 1 }) : null, cap = boxes.length ? part(shapes.cap, boxes, {}) : null, drop = drops.length ? part(shapes.drop, drops, { DROP: 1 }) : null;
+    /** Everything on top of the towers, facing the wind. The plain shapes are stretched to the size of each type. */
     const turn = () => {
-      if (house) each(house, boxes, ({ front, size }) => m.copy(front).multiply(new THREE.Matrix4().makeTranslation(0, 0, -size.ahead)).multiply(sized(size.high, size.high, size.long)));
-      if (cap) each(cap, boxes, ({ front, size }) => m.copy(front).multiply(sized(size.cap, size.cap, size.cap)));
-      if (drop) each(drop, drops, ({ front, size }) => m.copy(front).multiply(new THREE.Matrix4().makeTranslation(0, 0, -size.ahead)).multiply(sized(size.head, size.head, size.head)));
+      if (house) each(house, boxes, ({ house: at, size: { back, front, wide, low, high } }) => m.copy(at).multiply(moved((low + high) / 2, front - 0.281 * (front - back))).multiply(sized(wide, high - low, front - back)));
+      if (cap) each(cap, boxes, ({ front, size }) => m.copy(front).multiply(sized(size.thick, size.thick, size.nose / 1.1)));
+      if (drop) each(drop, drops, ({ house: at, size: { back, front, thick } }) => { const long = (front - back) / 3.5; return m.copy(at).multiply(moved(0, back + 1.55 * long)).multiply(sized(thick, thick, long)); });
     };
     turn();
     const threes = list.flatMap((s) => [s, s, s]), blades = part(shapes.blade, threes, { BLADES: 1 });
     blades.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     const turned = new THREE.Matrix4(), swing = () => {
       // Seen from the wind, every rotor turns clockwise.
-      list.forEach(({ front, size, angle }, i) => { for (let k = 0; k < 3; k++) blades.setMatrixAt(i * 3 + k, m.copy(front).multiply(turned.makeRotationZ(-angle - (k * 2 * Math.PI) / 3)).multiply(turned.makeScale(size.wide, size.blade, size.wide))); });
+      list.forEach(({ front, size, angle }, i) => { for (let k = 0; k < 3; k++) blades.setMatrixAt(i * 3 + k, m.copy(front).multiply(turned.makeRotationZ(-angle - (k * 2 * Math.PI) / 3)).multiply(turned.makeScale(size.chord / BLADE_WIDE, size.blade, size.chord / BLADE_WIDE))); });
       blades.instanceMatrix.needsUpdate = true;
     };
     swing();
+
+    // Turbines of one type and height share their detailed shapes.
+    const paper = { ...paint, uWords: { value: words }, uOn }, near = keep(new THREE.ShaderMaterial({ vertexShader: closeVertex, fragmentShader: closeFragment, uniforms: paper, side: THREE.DoubleSide, ...covers, ...(planned ? { transparent: true, defines: { GHOST: "0.45" } } : SOFT_EDGES) }));
+    const keyOf = ({ turbine: { model, hub, rotor } }: Standing) => [model, hub, rotor].join();
+    const sets = [...new Set(list.map(keyOf))].map((key) => ({ of: list.filter((s) => keyOf(s) === key), made: null as ReturnType<typeof madeOf> | null }));
+    const madeOf = (of: Standing[]) => {
+      const { turbine: { model = "", hub }, size } = of[0], look = new THREE.InstancedBufferAttribute(new Float32Array(of.length * 4), 4);
+      const [tower, house, rotor] = [closeTowerShape(model, size, hub), houseShape(model, size), rotorShape(model, size)].map((shape) => {
+        const mesh = keep(new THREE.InstancedMesh(keep(shape).setAttribute("aLook", look), near, of.length));
+        mesh.renderOrder = planned ? 12 : 11; mesh.frustumCulled = false; whole.add(mesh);
+        return mesh;
+      });
+      rotor.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      return { tower, house, rotor, look };
+    };
+    /** Puts the detailed shapes where someone is close, in place of the plain ones. */
+    const seat = () => {
+      for (const { of, made } of sets) if (made) {
+        const here = of.filter((s) => s.close), { tower, house, rotor, look } = made;
+        here.forEach((s, i) => { tower.setMatrixAt(i, standing(s)); house.setMatrixAt(i, s.house); look.setXYZW(i, 0, s.size.warns, Number(s.turbine === chosen), s.turbine.hub); });
+        for (const mesh of [tower, house, rotor]) { mesh.count = here.length; mesh.visible = here.length > 0; }
+        tower.instanceMatrix.needsUpdate = house.instanceMatrix.needsUpdate = look.needsUpdate = true;
+      }
+      for (const [i, look] of looks.entries()) { leans[i].of.forEach((s, k) => look.setZ(k, s.close && !leans[i].bars ? 2 : Number(s.turbine === chosen))); look.needsUpdate = true; }
+      spin();
+    };
+    const spin = () => { for (const { of, made } of sets) if (made?.rotor.visible) { of.filter((s) => s.close).forEach((s, i) => made.rotor.setMatrixAt(i, m.copy(s.front).multiply(turned.makeRotationZ(-s.angle)))); made.rotor.instanceMatrix.needsUpdate = true; } };
     return {
-      list, whole, uShow, swing, turn,
+      list, whole, uShow, seat,
+      swing() { swing(); spin(); },
+      turn() { turn(); seat(); },
+      /** Shapes and shows the turbines close to the eye. At most one new type is shaped in a frame, because all of them at once would hold up a phone. Says whether one is still missing. */
+      come(eye: THREE.Vector3) {
+        let shaped = false, later = false, changed = false;
+        for (const set of sets) for (const s of set.of) {
+          const far = Math.hypot(eye.x - s.x, eye.z - s.z, eye.y - Math.min(s.y + s.turbine.hub, Math.max(s.y, eye.y))), close = whole.visible && far < CLOSE * (s.close ? 1.08 : 1);
+          if (close && !set.made) { if (shaped) { later = true; continue; } shaped = true; set.made = madeOf(set.of); }
+          if (close !== s.close) { s.close = close; changed = true; }
+        }
+        if (changed) seat();
+        return later;
+      },
       /** Lays the shadows on the ground where the sun puts them now. */
       lay(sun: THREE.Vector3) {
         const flat = Math.max(0.08, sun.y);
@@ -96,14 +144,15 @@ export function turbinesOf({ file, ground, scene, uniforms, scale, dense, spot, 
           lean.needsUpdate = true;
         }
       },
-      mark(chosen: Turbine | null) { for (const [i, look] of looks.entries()) { leans[i].of.forEach((s, k) => look.setZ(k, s.turbine === chosen ? 1 : 0)); look.needsUpdate = true; } },
     };
   };
   const built = park(every.filter((s) => s.turbine.since), false), plan = every.filter((s) => !s.turbine.since), planned = plan.length ? park(plan, true) : null, parks = planned ? [built, planned] : [built];
 
-  // Two red lights on the house, and more halfway up a very tall tower.
-  const lit = built.list.filter((s) => s.size.warns).flatMap(({ x, y, z, turbine, size }) => { const top = y + turbine.hub + (size.drop ? size.head : size.high * 0.5) + 1, r = size.foot + 0.3; return [[x, top, z], ...(size.warns > 1 ? [0, 1, 2, 3].map((k) => [x + Math.cos((k * Math.PI) / 2) * r, y + turbine.hub * 0.52, z + Math.sin((k * Math.PI) / 2) * r]) : [])]; });
-  const lamps = new THREE.Points(keep(new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(lit.flat(), 3))), keep(new THREE.ShaderMaterial({ vertexShader: lampVertex, fragmentShader: lampFragment, uniforms: { ...uniforms, uScale: scale, uDense, uOn }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })));
+  // Two red lights on the house, and more halfway up a very tall tower. Those on the house turn with it.
+  const warning = built.list.filter((s) => s.size.warns), glows = new THREE.Float32BufferAttribute(warning.flatMap(({ x, y, z, turbine: { hub }, size }) => { const r = radiusAt(size, hub, hub * 0.52) + 0.3; return [0, 0, 0, 0, 0, 0, ...(size.warns > 1 ? [0, 1, 2, 3].flatMap((k) => [x + Math.cos((k * Math.PI) / 2) * r, y + hub * 0.52, z + Math.sin((k * Math.PI) / 2) * r]) : [])]; }), 3);
+  const light = () => { let i = 0; for (const { house, size: { lamps: [beside, up, z], warns } } of warning) { for (const side of [-1, 1]) { v.set(side * beside, up + 0.25, z).applyMatrix4(house); glows.setXYZ(i++, v.x, v.y, v.z); } if (warns > 1) i += 4; } glows.needsUpdate = true; };
+  light();
+  const lamps = new THREE.Points(keep(new THREE.BufferGeometry().setAttribute("position", glows)), keep(new THREE.ShaderMaterial({ vertexShader: lampVertex, fragmentShader: lampFragment, uniforms: { ...uniforms, uScale: scale, uDense, uOn }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })));
   lamps.frustumCulled = false; lamps.renderOrder = 23;
   group.add(lamps);
 
@@ -120,11 +169,12 @@ export function turbinesOf({ file, ground, scene, uniforms, scale, dense, spot, 
     facing += Math.sign(left) * Math.min(most, Math.abs(left));
     every.forEach(turnInto);
     for (const p of parks) { p.turn(); p.swing(); }
+    light();
   };
   const facts = (t: Turbine): TurbineFacts => ({ ...t, tip: t.hub + t.rotor / 2 });
   return {
     get chosen() { return chosen; },
-    choose(id: string | null) { chosen = every.find((s) => s.turbine.id === id)?.turbine ?? null; for (const p of parks) p.mark(chosen); dots.choose(every.findIndex((s) => s.turbine === chosen)); if (chosen && !chosen.since) this.plan(true); wake(); return chosen && facts(chosen); },
+    choose(id: string | null) { chosen = every.find((s) => s.turbine.id === id)?.turbine ?? null; for (const p of parks) p.seat(); dots.choose(every.findIndex((s) => s.turbine === chosen)); if (chosen && !chosen.since) this.plan(true); wake(); return chosen && facts(chosen); },
     /** Shows or hides the turbines that aren't built yet. */
     plan(show: boolean) { wanted = show && Boolean(planned); if (still && planned) planned.uShow.value = Number(wanted); if (!wanted && chosen && !chosen.since) this.choose(null); wake(); },
     get planned() { return wanted; },
@@ -140,8 +190,8 @@ export function turbinesOf({ file, ground, scene, uniforms, scale, dense, spot, 
     show(next: boolean) { asked = next; if (!asked && chosen) this.choose(null); if (still) uAsked.value = Number(asked); wake(); },
     get on() { return asked; },
     all: () => every.map((s) => facts(s.turbine)),
-    /** `flow` is the time for what turns and blinks, 0 while the city is held still, and `dt` the time for what fades. */
-    step(dt: number, flow = dt) {
+    /** `flow` is the time for what turns and blinks, 0 while the city is held still, and `dt` the time for what fades. `eye` is where someone looks from. */
+    step(dt: number, flow = dt, eye?: THREE.Vector3) {
       uDense.value = dense(); time += flow;
       // One second on, half a second off, one second on, one and a half off. Since 2025 most in Germany stay dark until an aircraft comes near, which the map doesn't know.
       const beat = time % 4; uOn.value = flow === 0 || beat < 1 || (beat >= 1.5 && beat < 2.5) ? 1 : 0.06;
@@ -151,6 +201,7 @@ export function turbinesOf({ file, ground, scene, uniforms, scale, dense, spot, 
       const moved = sun.distanceToSquared(uniforms.uSun.value) > 1e-6;
       if (moved) sun.copy(uniforms.uSun.value);
       if (flow) face(YAW * flow);
+      if (eye) for (const p of parks) if (p.come(eye)) wake();
       const speed = wind && Math.hypot(...wind);
       for (const p of parks) {
         if (moved) p.lay(sun);
@@ -176,8 +227,8 @@ export function turbinesOf({ file, ground, scene, uniforms, scale, dense, spot, 
       }
       return best;
     },
-    /** For pictures and tests: how fast a rotor turns, and where each one stands. */
-    status: () => every.map(({ turbine, x, y, z, angle }) => ({ id: turbine.id, x, y, z, angle })),
+    /** For pictures and tests: how fast a rotor turns, where each one stands, and whether it shows every part. */
+    status: () => every.map(({ turbine, x, y, z, angle, close }) => ({ id: turbine.id, x, y, z, angle, close })),
     dispose() { group.removeFromParent(); for (const t of trash) t.dispose(); },
   };
 }
