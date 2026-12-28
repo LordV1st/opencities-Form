@@ -9,10 +9,10 @@ import sharp from "sharp";
 
 const SIZES = { baseColorTexture: 1536, normalTexture: 1024 }, QUALITY = { baseColorTexture: 82, normalTexture: 86 };
 
-/** Reads the parts of a .glb file. `view` gives the bytes of one of its pieces. */
+/** Reads the parts of a .glb file. `view` gives the bytes of one of its pieces, and `rest` holds all of them. */
 export function open(file) {
   const long = file.readUInt32LE(12), json = JSON.parse(file.toString("utf8", 20, 20 + long)), rest = file.subarray(28 + long);
-  return { json, view: (i) => { const { byteOffset = 0, byteLength } = json.bufferViews[i]; return rest.subarray(byteOffset, byteOffset + byteLength); } };
+  return { json, rest, view: (i) => { const { byteOffset = 0, byteLength } = json.bufferViews[i]; return rest.subarray(byteOffset, byteOffset + byteLength); } };
 }
 /** Numbers of a mesh, one after another. */
 const numbers = ({ json, view }, i) => { const { bufferView, componentType, count, type } = json.accessors[i], Kind = { 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }[componentType], bytes = view(bufferView); return new Kind(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + count * { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[type] * Kind.BYTES_PER_ELEMENT)); };

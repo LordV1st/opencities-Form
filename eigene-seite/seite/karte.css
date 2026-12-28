@@ -166,6 +166,11 @@ body:has(#sheet.low:not([hidden])) #hint{top:calc(118px + env(safe-area-inset-to
 #round-stage.space{background:radial-gradient(ellipse at 50% 45%,#1b2a40,#0a111d 70%)}
 #round-stage .where{position:absolute;left:0;top:0;padding:2px 8px;border-radius:10px;background:#2a1310d9;color:#fff;font-size:14px;font-weight:600;pointer-events:none}
 #round-more:empty,#round-facts:empty{display:none}
+/* Numbers on a model that say what its parts are for. The chosen one is an open ring, so that it doesn't cover what it explains. */
+.pins button{position:absolute;left:0;top:0;width:28px;height:28px;min-width:0;min-height:0;margin:-14px;padding:0;border-radius:50%;font-size:14px;line-height:28px;background:var(--cream);color:var(--ink);box-shadow:0 0 0 2px var(--brick),var(--shade);transition:opacity .2s}
+.pins button::after{content:"";position:absolute;inset:-8px;border-radius:50%}
+.pins button[aria-pressed=true]{width:60px;height:60px;margin:-30px;font-size:0;background:none;box-shadow:0 0 0 3px var(--gold),0 0 0 5px var(--ink),inset 0 0 0 2px var(--ink);pointer-events:none}
+.pins .off{opacity:0;pointer-events:none}
 #round-more{margin-bottom:8px}
 #round-facts{margin-top:8px}
 #round .sheet p{margin-top:8px}
@@ -251,6 +256,8 @@ body:has(#sheet.low:not([hidden])) #hint{top:calc(118px + env(safe-area-inset-to
 .step{display:grid;grid-template-columns:auto 1fr auto;align-items:center}
 .step b{text-align:center;font-size:24px;line-height:1.2;font-variant-numeric:tabular-nums}
 .step button{font-size:22px;line-height:1;padding:0 0 3px}
+.step .slim{display:grid;place-items:center;padding:0}
+.flip svg{transform:scaleX(-1)}
 .step button[aria-pressed]{padding:0 12px;font-size:16px}
 .step button:disabled{opacity:.35;cursor:default}
 #page>.slider{margin-top:4px}

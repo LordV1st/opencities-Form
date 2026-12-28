@@ -1,0 +1,36 @@
+{
+  "read": "2026-12-28",
+  "all": [
+    {
+      "id": "reh",
+      "name": "Rehbock",
+      "latin": "Capreolus capreolus",
+      "model": "reh",
+      "note": "In Blender nach Beschreibungen und Maßen gebaut, kein Scan eines echten Tiers. Haltung, Muskeln und die genaue Form des Geweihs sind geschätzt.",
+      "facts": [["Schulterhöhe", "60 bis 75 Zentimeter"], ["Gewicht", "etwa 20 bis 30 Kilogramm"], ["Paarungszeit", "Juli und August"], ["Kitze", "meist zwei, im Mai oder Juni"]],
+      "spots": [
+        { "name": "Geweih", "at": [0.347, 1.008, 0.251], "from": [40, 6], "wide": 0.4, "by": ["wildtier", "djv", "ima"], "text": "Nur der Bock trägt eins, und es ist aus Knochen. Im Herbst wirft er es ab. Bis zum Frühjahr wächst ein neues, versorgt von einer behaarten Haut, dem Bast. Den reibt er dann an Zweigen und jungen Bäumen ab. Mit dem Geweih verteidigt er sein Revier. Jäger nennen es Gehörn." },
+        { "name": "Rosen und Perlen", "at": [0.341, 0.94, 0.238], "from": [22, 8], "wide": 0.17, "by": ["waidwissen", "bds", "animals"], "text": "Jede Stange sitzt auf einem Zapfen des Stirnbeins, der das ganze Leben bleibt. Der raue Ring darüber heißt Rose, die Knötchen heißen Perlen. Wirft der Bock das Geweih ab, löst es sich hier, und auf dem Zapfen wächst das nächste." },
+        { "name": "Duftdrüsen an der Stirn", "at": [0.362, 0.914, 0.214], "from": [66, 24], "wide": 0.22, "by": ["waidwissen", "wildtier"], "text": "Zwischen den Stangen sitzen beim Bock Duftdrüsen. Reibt er Geweih und Stirn an einem Stämmchen, bleibt sein Geruch dort hängen. So wissen andere Böcke, wo sein Revier beginnt." },
+        { "name": "Ohren", "at": [0.312, 0.969, 0.279], "from": [48, 6], "wide": 0.3, "by": ["adw", "wildtier", "ima"], "text": "Die Ohren sind 12 bis 14 Zentimeter lang. Rehe hören ausgezeichnet und bemerken selbst leise Geräusche schon von Weitem. Jäger nennen die Ohren Lauscher." },
+        { "name": "Augen", "at": [0.353, 0.873, 0.256], "from": [2, 6], "wide": 0.2, "by": ["wildtier", "djv"], "text": "Die Augen sitzen seitlich am Kopf. So überblickt das Reh viel auf einmal und bemerkt jede Bewegung. Räumlich sieht es dafür weniger gut." },
+        { "name": "Nase und Maul", "at": [0.462, 0.807, 0.25], "from": [48, 2], "wide": 0.2, "by": ["ima", "wildtier"], "text": "Gerüche sind für Rehe die wichtigsten Signale. Einen Feind riechen sie über mehrere Hundert Meter. Vorn im Oberkiefer haben sie keine Schneidezähne, sondern eine harte Platte. Damit zupfen sie Kräuter und Knospen ab, acht bis zwölf Mahlzeiten am Tag." },
+        { "name": "Fell", "at": [-0.038, 0.58, 0.089], "from": [-28, 6], "wide": 0.36, "by": ["wildtier", "djv", "bds"], "text": "Das Modell trägt das rotbraune Sommerfell. Im September und Oktober wächst das dickere, graubraune Winterfell, zwischen April und Juni wechselt das Reh zurück. Jäger nennen das Fell Decke." },
+        { "name": "Rücken und Beine", "at": [-0.139, 0.69, -0.098], "from": [-35, 3], "wide": 1.35, "by": ["djv", "wildtier", "nabu"], "text": "Hinten ist das Reh höher als vorn, Kopf und Brust sind schmal. Mit dieser Keilform schlüpft es durch dichtes Gebüsch. Auf der Flucht tragen es die langen Hinterbeine mit weiten Sätzen in die nächste Deckung." },
+        { "name": "Spiegel", "at": [-0.283, 0.585, -0.198], "from": [-108, 4], "wide": 0.42, "by": ["wildtier", "bds", "adw"], "text": "So heißt der helle Fleck am Hinterteil. Beim Bock hat er die Form einer Niere, beim weiblichen Reh die eines Herzens. Im Winter ist er weißer und deutlicher als im Sommer. Einen sichtbaren Schwanz hat das Reh nicht." },
+        { "name": "Duftdrüse am Hinterbein", "at": [-0.275, 0.219, -0.112], "from": [-48, 6], "wide": 0.3, "by": ["waidwissen", "adw"], "text": "Das dunkle Haarbüschel unter dem Fersengelenk heißt Laufbürste. Darunter liegt eine Duftdrüse. Ihr Geruch bleibt an der Fährte zurück." },
+        { "name": "Hufe", "at": [0.129, 0.022, 0.167], "from": [22, 14], "wide": 0.18, "by": ["ima", "waidwissen", "bds", "wildtier", "adw"], "text": "Das Reh ist ein Paarhufer und läuft auf zwei Zehen. Dahinter sitzen zwei kleinere. Der Abdruck sieht aus wie ein Herz und ist 4 bis 5 Zentimeter lang. Zwischen den Hufen liegen weitere Duftdrüsen. Jäger nennen die Hufe Schalen." }
+      ],
+      "sources": {
+        "djv": { "name": "Deutscher Jagdverband", "link": "https://www.jagdverband.de/zahlen-fakten/tiersteckbriefe/reh-capreolus-capreolus" },
+        "ima": { "name": "i.m.a-Lehrermagazin", "link": "https://www.jagdverband.de/sites/default/files/Unterrichtsbaustein%20Rehwild%20i.m.a..pdf" },
+        "wildtier": { "name": "Wildtier Schweiz", "link": "https://gemeinde-silvaplana.ch/assets/forst/infotafeln/lebensraum/faktenblatter/kurzportraits-wildtiere/reh---kurzportrait.pdf" },
+        "nabu": { "name": "NABU", "link": "https://www.nabu.de/natur-und-artenwissen/saeugetiere/portraets-saeugetiere/das-reh-im-portraet" },
+        "bds": { "name": "British Deer Society", "link": "https://bds.org.uk/wp-content/uploads/2024/07/Roe_Leaflet_web.pdf" },
+        "adw": { "name": "Animal Diversity Web", "link": "https://animaldiversity.org/accounts/Capreolus_capreolus/" },
+        "waidwissen": { "name": "Waidwissen", "link": "https://waidwissen.com/rehwild" },
+        "animals": { "name": "Fachzeitschrift Animals", "link": "https://doi.org/10.3390/ani16193092" }
+      }
+    }
+  ]
+}

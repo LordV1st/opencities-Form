@@ -243,7 +243,7 @@ def coat(p, n):
             long = mix(long, 0.010, tuft)
         color[:] = mix(color, tones("#8d6644"), 0.45 * smooth(0.10, 0.05, z) * near(p, q[8, :3], (0.05, 0.03, 0.06)))
     # The patch on the rump, shaped like a kidney, with longer hair that stands out.
-    patch = smooth(1.15, 0.85, np.sqrt((y / 0.060) ** 2 + ((z - 0.572 - 6.0 * y ** 2) / 0.056) ** 2)) * smooth(-0.30, -0.325, x) * smooth(-0.05, 0.3, -n[:, 0])
+    patch = smooth(1.15, 0.85, np.sqrt((y / 0.066) ** 2 + ((z - 0.566 - 7.5 * y ** 2) / 0.041) ** 2)) * smooth(-0.30, -0.325, x) * smooth(-0.05, 0.3, -n[:, 0])
     color[:] = mix(color, tones(PATCH), patch)
     long = mix(long, 0.021, patch)
     way[:] = mix(way, np.stack([np.full(N, -0.6), np.sign(y) * 0.45, np.full(N, -0.55)], 1), patch)

@@ -1,6 +1,6 @@
 // A 3D model on its own, such as a listed monument or a fossil, to turn around and look at from all sides. This file and the model load only when
 // someone opens it. When people close it, everything it needed is given back.
-import { Box3, CircleGeometry, Color, DirectionalLight, Group, Mesh, MeshStandardMaterial, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, PMREMGenerator, Scene, ShadowMaterial, Sphere, Vector3 } from "three";
+import { Box3, CircleGeometry, Color, DirectionalLight, Group, Mesh, MeshStandardMaterial, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, PMREMGenerator, Scene, ShadowMaterial, Sphere, Spherical, Vector3 } from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -9,10 +9,13 @@ import { buttons } from "./blatt.js";
 import { stageIn } from "./buehne.js";
 import { grow } from "./fell.js";
 import { openWindow } from "./fenster.js";
+import { explain } from "./punkte.js";
 
-const { abs, PI, log, max, min } = Math, STEP = PI / 6, UP = new Vector3(0, 1, 0);
+const { abs, atan2, cos, PI, log, max, min, sin } = Math, STEP = PI / 6, UP = new Vector3(0, 1, 0);
 /** One turn takes 24 seconds. */
 const TURN = (2 * PI) / 24;
+/** How many seconds the way to another spot takes. */
+const FLIGHT = 1.4;
 
 /** Turns a model and sets it on the ground, in the middle. */
 const standing = (model, turn) => {
@@ -22,8 +25,8 @@ const standing = (model, turn) => {
   return new Group().add(model);
 };
 
-/** Sets a model on the stage and gives back what the buttons do. `name` is what it shows, and `look` how high the most worthwhile part of it is, in meters. */
-function turntable(box, model, name, calm, look) {
+/** Sets a model on the stage and gives back what the buttons do. `name` is what it shows, and `look` how high the most worthwhile part of it is, in meters. `seen` hears about the camera before each picture. */
+function turntable(box, model, name, calm, look, seen) {
   const scene = new Scene(), camera = new PerspectiveCamera(30, 1), { renderer, steer, wake, end } = stageIn(box, {
     scene, camera, calm, fit, draw, says: `${name} als 3D-Modell. Die Pfeiltasten links und rechts drehen es, hoch und runter wandert der Blick, Plus und Minus gehen näher heran und weiter weg.`,
     keys: { ArrowLeft: () => step(-STEP / 2), ArrowRight: () => step(STEP / 2), ArrowUp: () => lift(0.04), ArrowDown: () => lift(-0.04), "+": () => closer(0.8), "-": () => closer(1.25) },
@@ -59,8 +62,8 @@ function turntable(box, model, name, calm, look) {
   steer.maxPolarAngle = PI * 0.53;
   steer.minPolarAngle = PI * 0.12;
   // A height alone lies over the middle.
-  const worth = Array.isArray(look) ? new Vector3(...look) : new Vector3(0, look ?? middle.y, 0);
-  let whole = 1, turning = false, /** What a button still has to turn, and how much closer it still has to come. */ left = 0, nearer = 1;
+  const best = Array.isArray(look) ? look : [0, look ?? middle.y, 0], worth = new Vector3(...best);
+  let whole = 1, turning = false, /** What a button still has to turn, and how much closer it still has to come. */ left = 0, nearer = 1, /** The way to another spot, while it lasts. */ flight = null;
   const spin = (angle) => { camera.position.sub(steer.target).applyAxisAngle(UP, angle).add(steer.target); };
   const zoom = (by) => {
     const way = camera.position.clone().sub(steer.target);
@@ -69,20 +72,32 @@ function turntable(box, model, name, calm, look) {
   };
   /** The closer people are, the farther from its middle they can look, so that the model never gets lost. */
   const keep = () => {
-    const free = max(0, 1 - steer.getDistance() / whole), within = (v, most) => min(most, max(-most, v)), { x, y, z } = steer.target;
+    const free = min(1, max(0, 2 - (2 * steer.getDistance()) / whole)), within = (v, most) => min(most, max(-most, v)), { x, y, z } = steer.target;
     steer.target.set(within(x, (wide / 2) * free), middle.y + within(y - middle.y, (tall / 2) * free), within(z, (wide / 2) * free));
     camera.position.x += steer.target.x - x; camera.position.y += steer.target.y - y; camera.position.z += steer.target.z - z;
   };
+  /** Goes on along the way to another spot. Between two spots it swings out, so that nobody ends up inside the model. */
+  const fly = (dt) => {
+    const { from, start, around, up, far, at } = flight, t = flight.t = calm ? 1 : min(1, flight.t + dt / FLIGHT), part = t * t * (3 - 2 * t), way = new Spherical();
+    way.set(from.radius * (far / from.radius) ** part + start.distanceTo(at) * sin(PI * part), from.phi + (up - from.phi) * part, from.theta + around * part);
+    // While it turns by itself, it goes on turning.
+    if (turning) way.theta = steer.getAzimuthalAngle();
+    steer.target.lerpVectors(start, at, part);
+    camera.position.setFromSpherical(way).add(steer.target);
+    if (t === 1) flight = null;
+  };
   function draw(dt) {
+    if (flight) fly(dt);
     if (turning) spin(TURN * dt);
     if (left) { const part = calm || abs(left) < 0.004 ? left : left * min(1, dt * 7); spin(part); left -= part; }
     if (nearer !== 1) { const part = calm || abs(log(nearer)) < 0.004 ? nearer : nearer ** min(1, dt * 7); zoom(part); nearer /= part; }
     const moved = steer.update();
     keep(); sunny();
-    return turning || left || nearer !== 1 || moved;
+    seen?.(camera);
+    return turning || left || nearer !== 1 || moved || Boolean(flight);
   }
   // Nobody should have to follow a model that turns under their finger.
-  steer.addEventListener("start", () => turn(false));
+  steer.addEventListener("start", () => { turn(false); flight = null; });
   const said = [], turn = (on) => { if (turning === on) return; turning = on; for (const tell of said) tell(on); wake(); };
   function fit(shape, first) {
     whole = max(tall / 2 / half, wide / 2 / half / shape) * 1.18;
@@ -90,29 +105,40 @@ function turntable(box, model, name, calm, look) {
     camera.near = whole * 0.02; camera.far = whole * 4;
     if (first) camera.position.set(0.32, 0.1, 1).setLength(whole).add(middle);
   }
-  const step = (angle) => { turn(false); left += angle; wake(); }, closer = (by) => { nearer *= by; wake(); };
+  const step = (angle) => { turn(false); flight = null; left += angle; wake(); }, closer = (by) => { flight = null; nearer *= by; wake(); };
+  /** Goes to a spot of punkte.js, so that `wide` meters around it fill the picture, or back to the whole model. */
+  const aim = ({ at, from: [side, up], wide: across } = { from: [0, 6] }) => {
+    const from = new Spherical().setFromVector3(camera.position.clone().sub(steer.target)), turned = (side * PI) / 180 - from.theta;
+    if (at) turn(false);
+    worth.set(...(at ?? best));
+    left = 0; nearer = 1;
+    flight = { t: 0, from, start: steer.target.clone(), at: at ? worth.clone() : middle, around: at ? atan2(sin(turned), cos(turned)) : 0, up: PI / 2 - (up * PI) / 180, far: at ? max(steer.minDistance, across / 2 / half / min(1, camera.aspect)) : whole };
+    wake();
+  };
   /** Looks at another height, for whoever came close with the keyboard. */
-  const lift = (by) => { const up = by * steer.getDistance(); steer.target.y += up; camera.position.y += up; wake(); };
-  return { turn, step, closer, get turning() { return turning; }, hear: (tell) => said.push(tell), end: () => end(around, sun.shadow, ...hair) };
+  const lift = (by) => { flight = null; const up = by * steer.getDistance(); steer.target.y += up; camera.position.y += up; wake(); };
+  return { turn, step, closer, aim, get turning() { return turning; }, hear: (tell) => said.push(tell), end: () => end(around, sun.shadow, ...hair) };
 }
 
-/** Opens the window with a 3D model. `model` is its name in rundum/, or `file` the address of any .glb, which `turn` sets upright, in degrees around x, y and z. `look` is how high its most worthwhile part is, in meters, and `calm` is true for people who want nothing to move by itself. fenster.js says what the rest is. */
-export async function lookAround({ model: called, file, turn, look, calm = false, ...said }) {
+/** Opens the window with a 3D model. `model` is its name in rundum/, or `file` the address of any .glb, which `turn` sets upright, in degrees around x, y and z. `look` is how high its most worthwhile part is, in meters, `calm` is true for people who want nothing to move by itself, and `spots` are what punkte.js explains on the model. fenster.js says what the rest is. */
+export async function lookAround({ model: called, file, turn, look, spots, calm = false, ...said }) {
   const { name } = said, frame = openWindow({ ...said, told: "Das Modell wird geladen …" });
   if (!frame) return;
   const made = await frame.load("Das Modell", new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(file ?? models[called]));
   if (!made) return;
   frame.tell("Ziehen dreht das Modell. Zwei Finger oder das Mausrad holen es näher heran.");
-  const play = turntable(frame.box, turn ? standing(made.scene, turn) : made.scene, name, calm, look);
+  const told = spots && explain(frame, spots, (spot) => play.aim(spot)), play = turntable(frame.box, turn ? standing(made.scene, turn) : made.scene, name, calm, look, told?.place);
   frame.shut = play.end;
   const row = buttons([
-    { label: "Nach links drehen", icon: "i-back", press: () => play.step(-STEP) },
+    { label: "Nach links drehen", icon: "i-turn", press: () => play.step(-STEP) },
     { name: "Drehen", press: () => play.turn(!play.turning), pressed: false },
-    { label: "Nach rechts drehen", icon: "i-next", press: () => play.step(STEP) },
+    { label: "Nach rechts drehen", icon: "i-turn", press: () => play.step(STEP) },
     { label: "Weiter weg", icon: "i-minus", press: () => play.closer(1.35) },
     { label: "Näher heran", icon: "i-plus", press: () => play.closer(0.74) },
   ]), turns = row.children[1];
-  play.hear((on) => turns.setAttribute("aria-pressed", on));
+  play.hear((on) => { turns.setAttribute("aria-pressed", on); if (on) told?.rest(); });
+  // The sign for turning to the right, the other way round.
+  row.firstChild.classList.add("flip");
   frame.does.replaceChildren(...row.children);
   play.turn(!calm);
 }
