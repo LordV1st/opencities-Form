@@ -1,11 +1,14 @@
 """Builds monuments one after another inside a running Blender, without blocking whoever asked for it.
 
     import bauen
+    bauen.fresh("/path/to/folder")
     bauen.start("/path/to/folder", ["nr20", "nr22"])
 
 Each one gets three pictures, a .blend file and the two .glb files of denkmal_packen. `steps` may name fewer: "pictures" for a first look, "pack" for both files, or "map" for the one on the map. What is done stands in <folder>/bauen.log.
 """
 import importlib
+import pathlib
+import sys
 import time
 import traceback
 
@@ -72,14 +75,14 @@ def start(folder, keys, steps=("pictures", "pack")):
         bpy.app.timers.register(one, first_interval=0.5)
 
 
-def fresh(folder, modules):
-    """Reads our files again after a change."""
-    import sys
+def fresh(folder):
+    """Reads our files in `folder` again after a change."""
     sys.dont_write_bytecode = True
     if folder not in sys.path:
         sys.path.insert(0, folder)
-    for m in ("denkmal_kit", "denkmal_figur", "denkmal_packen", *modules):
+    ours = [file.stem for file in pathlib.Path(folder).glob("*.py") if file.stem != "bauen"]
+    for m in ours:
         sys.modules.pop(m, None)
     FILES.clear()
-    for m in modules:
+    for m in ours:
         importlib.import_module(m)

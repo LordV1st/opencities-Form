@@ -166,11 +166,11 @@ const panelOf = (theme) => ({ id: theme.id, tab: "themen", title: theme.name, th
   for (const { color, name, title, press, pressed } of swatches ?? []) { const b = make(press ? "button" : "span", name, { onclick: press, title }), dot = make("i"); dot.style.background = color; b.prepend(dot); if (press) b.setAttribute("aria-pressed", pressed); times.append(b); }
   return [...(steps ? slider(steps) : []), ...(glasses ? [gauge(glasses)] : []), ...(text ? [make("p", text)] : []), ...(pick ? [picks] : chosen), ...(swatches ? [times] : []), ...(more.length ? [buttons(more)] : []), ...(legend.length ? [list] : []), ...(told.length ? [items(told)] : []), ...(note ? [small(note)] : []), ...(about ? [details(about)] : [])];
 } });
-/** What a theme finds out about the last tap, or null where it knows right away. */
 /** Opens a window with a 3D model on its own, to turn around. rundum.js says what it needs. */
 const lookAround = async (what) => {
   try { await (await import("./rundum.js")).lookAround({ ...what, city, calm: calm || frozen }); } catch (error) { console.error(error); toast("Die Ansicht konnte nicht geladen werden. Bitte noch einmal versuchen."); }
 };
+/** What a theme finds out about the last tap, or null where it knows right away. */
 let answer = null;
 /** Someone tapped something of a theme on the map, or let go of it. */
 const tapped = async (theme, found, ...more) => {

@@ -6,12 +6,11 @@ import numpy as np
 import denkmal_figur as figur
 import denkmal_kit as kit
 from bauen import monument
-from bildstoecke import apse, keyhole
 from denkmal_gewand import dead
 from denkmal_gruppe import Figure
-from kapellen import D, arch_brick, bricks, chapel, hipped, ring, slates, slope, tiles
-from kleine_schaetze import at, flowers, lines
-from wegekreuze import pointed
+from denkmal_kit import D, apse, at, keyhole, lines, pointed
+from kapellen import arch_brick, bricks, chapel, hipped, ring, slates, slope, tiles
+from kleine_schaetze import flowers
 
 
 @monument("wegekapelle-suenninghausen", 2.0, 9.6)
@@ -30,7 +29,7 @@ def nr33():
     parts += D(white, *[kit.block("pilaster", *sorted((s * 0.94, s * (hw + 0.005))), -0.035, 0.02, 0.0, eaves, 0.004) for s in (-1, 1)])
     parts += D(foot, *[kit.block("foot", *sorted((s * 0.73, s * (hw + 0.02))), -0.05, 0.36, -0.12, 0.09, 0.006) for s in (-1, 1)])
     for s in (-1, 1):
-        parts += slope((s * 1.00, eaves), (s * 0.15, ridge), 0, 0.075, -0.05, 0.40, gray)
+        parts += slope((s * 1.00, eaves), (s * 0.15, ridge), 0.075, -0.05, 0.40, gray)
         parts += D(gray, kit.block("shoulder", *sorted((s * 0.92, s * (hw + 0.05))), -0.06, 0.41, eaves, eaves + 0.075, 0.006))
     parts += D(gray, kit.block("top", -0.19, 0.19, -0.05, 0.40, ridge + 0.21, ridge + 0.29, 0.006), kit.rod("cross", [(0, 0.17, ridge + 0.28), (0, 0.17, ridge + 0.56)], 0.014, 6), kit.rod("cross", [(-0.09, 0.17, ridge + 0.46), (0.09, 0.17, ridge + 0.46)], 0.013, 6))
     # The small niche over the arch, and blind arches that climb with the gable.

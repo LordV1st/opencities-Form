@@ -2,7 +2,7 @@
 //   node site/scripts/art/oelde-haus-geist.mjs
 // The walls follow photos and a 3D mesh that were only looked at and measured: every picture on them is drawn by code.
 import { stones } from "./oelde-gotik-kit.mjs";
-import { dormer, eave, facet, slates } from "./oelde-kirchen-kit.mjs";
+import { dormer, eave, facet, slates, textured } from "./oelde-kirchen-kit.mjs";
 import { cloud, fromSvg, hash, putOnMap } from "./oelde-park-kit.mjs";
 import { arched, boards, bricks, frameOn, pantiles, pavers, pen, rad, relief, rgb, sandstone, spotOn } from "./oelde-rathaus-kit.mjs";
 
@@ -11,7 +11,7 @@ const { abs, cos, hypot, max, min, PI, round, sin } = Math;
 const G = frameOn(438150, 5743181, 4.2);
 /** The gatehouse's grid: x runs through the gate into the courtyard, and y along its front to the north. */
 const T = frameOn(438123.46, 5743172.43, 5.8);
-const LOW = 87, WATER = 87.6, YARD = 90.05, EAVE = 101.4, ROAD = 90;
+const LOW = 87, YARD = 90.05, EAVE = 101.4, ROAD = 90;
 /** The windows of the manor's three floors: the lower and the upper edge of their stone frames. */
 const UP = [97.6, 100.45], MID = [93.5, 96.35], BASE = [91, 92.3];
 
@@ -28,11 +28,10 @@ const PICTURES = [
   sandstone({ base: "#cfc6b2", k: 12 }), slates({ tones: ["#545a64", "#50565f", "#585e67", "#4d535c", "#5b6069"], lichen: 0.08, k: 27 }), pantiles({ tones: ["#bd6a50", "#b8654b", "#c27056", "#b36049", "#c5765c"], k: 19, patches: 18 }), sash,
   boards({ colors: ["#4d4239", "#3f362f", "#302924"], n: 6, k: 37, groove: 0.04 }), bossed, pavers({ colors: ["#8f897f", "#7e7970", "#a09a8e", "#746f68", "#96897a"], joint: "#5d584f", across: 9, rows: 9, gap: 0.07, k: 23 }), arms, pantiles({ tones: ["#6a655e", "#5f5b55", "#746d64", "#57534e", "#7a6a5e"], k: 29 }),
 ];
-const P12 = (picture, size, flat, under, more) => ({ kind: 12, color: "#ffffff", picture, size, flat, under, ...more });
 const L = {
-  brick: P12(0, [2.96, 2.46], "#9d6450", 2), dark: P12(0, [2.96, 2.46], "#7c5145", 2, { color: "#cbb9b2" }), old: P12(1, [2.7, 2.3], "#a56a54", 2), violet: P12(0, [2.6, 2.3], "#8a6e69", 2, { color: "#d8d2d8" }), rubble: P12(2, [4, 2.5], "#b6af9c", 1),
-  frame: P12(3, [1.6, 1.6], "#cfc6b2", 1), sand: P12(3, [1.6, 1.6], "#b89a66", 1, { color: "#e2c08a" }), gray: P12(3, [1.6, 1.6], "#a9a797", 1, { color: "#cfd0c4" }), slate: P12(4, [2.2, 2.3], "#585e67", 3), tile: P12(5, [1.75, 2.05], "#bd674c", 9), shade: P12(11, [1.75, 2.05], "#67605b", 9),
-  sash: { kind: 11, color: "#ffffff", picture: 6, flat: "#8b949b", under: 8 }, wood: P12(7, [0.9, 2.4], "#43392f", 7), beam: P12(7, [0.9, 2.4], "#7b736a", 7, { color: "#f0e8de" }), bossed: P12(8, [0.9, 0.42], "#a08f6c", 1), bossedGray: P12(8, [0.9, 0.42], "#9a937f", 1, { color: "#e2e2de" }), setts: P12(9, [1.1, 1.1], "#8a847a", 1), arms: P12(10, undefined, "#bfb8a6", 1),
+  brick: textured(0, [2.96, 2.46], "#9d6450", 2), dark: textured(0, [2.96, 2.46], "#7c5145", 2, { color: "#cbb9b2" }), old: textured(1, [2.7, 2.3], "#a56a54", 2), violet: textured(0, [2.6, 2.3], "#8a6e69", 2, { color: "#d8d2d8" }), rubble: textured(2, [4, 2.5], "#b6af9c", 1),
+  frame: textured(3, [1.6, 1.6], "#cfc6b2", 1), sand: textured(3, [1.6, 1.6], "#b89a66", 1, { color: "#e2c08a" }), gray: textured(3, [1.6, 1.6], "#a9a797", 1, { color: "#cfd0c4" }), slate: textured(4, [2.2, 2.3], "#585e67", 3), tile: textured(5, [1.75, 2.05], "#bd674c", 9), shade: textured(11, [1.75, 2.05], "#67605b", 9),
+  sash: { kind: 11, color: "#ffffff", picture: 6, flat: "#8b949b", under: 8 }, wood: textured(7, [0.9, 2.4], "#43392f", 7), beam: textured(7, [0.9, 2.4], "#7b736a", 7, { color: "#f0e8de" }), bossed: textured(8, [0.9, 0.42], "#a08f6c", 1), bossedGray: textured(8, [0.9, 0.42], "#9a937f", 1, { color: "#e2e2de" }), setts: textured(9, [1.1, 1.1], "#8a847a", 1), arms: textured(10, undefined, "#bfb8a6", 1),
   green: { kind: 0, color: "#4a5636" }, white: { kind: 4, color: "#eeece4" }, cornice: { kind: 4, color: "#dfdacd" }, zinc: { kind: 5, color: "#5a5e62" }, lead: { kind: 3, color: "#73807c" }, iron: { kind: 5, color: "#26282a" }, soffit: { kind: 7, color: "#5a5148" }, black: { kind: 7, color: "#1c1816" }, plaque: { kind: 4, color: "#e8e8e4" }, sheet: { kind: 3, color: "#a5a7a6" },
 };
 
@@ -89,7 +88,7 @@ function manor(P) {
   // The cornice, the gutters and smooth strips of stone at the corners toward the courtyard.
   for (const [f, a, b] of [[S, -0.3, S.long], [S2, -0.3, S2.long + 0.3], [E, -0.3, E.long + 0.3], [N, -0.3, N.long + 0.3], [W0, -0.3, W0.long + 0.3], [W, 0, W.long + 0.3]]) { if (P.light) { f.box(L.cornice, a, b, 101, 101.35, 0, 0.3, { skip: "lr" }); continue; } f.box(L.cornice, a, b, 101.14, 101.36, 0, 0.3); f.box(L.cornice, a + 0.18, b - (b > f.long ? 0.18 : 0), 100.98, 101.14, 0, 0.12); }
   const strip = (f, a, b) => f.box(L.frame, a, b, 88.6, 100.98, 0, 0.06, { skip: "tb" }); if (!P.light) { strip(S, 0, 0.5); strip(S2, -0.06, 0.48); strip(S2, S2.long - 0.48, S2.long + 0.06); strip(W, W.long - 0.48, W.long + 0.06); strip(E, -0.06, 0.4); }
-  const O = 0.5, o = outline(-O), inner = [1], board = L.soffit, zinc = L.iron;
+  const O = 0.5, o = outline(-O), board = L.soffit, zinc = L.iron;
   for (let i = 0; i < 6; i++) { const [a, b] = [o[i], o[(i + 1) % 6]]; eave(P, G, { board, zinc }, a, b, EAVE, O, { high: 0.1, low: 90.2, pipes: { 0: [0.985], 2: [0.93], 4: [0.03, 0.97] }[i] ?? [] }); }
   if (!P.light && !P.phone) for (const x of [-4.45, -1.5, 4.5]) S.box(L.brick, x - X0 - 0.06, x - X0 + 0.06, 92.4, 100.7, 0, 0.035, { skip: "tb" });
 
@@ -145,7 +144,7 @@ function portal(P, f, c) {
   if (P.light) { f.pane(L.black, c - HALF, c + HALF, ROAD, LINTEL, 0.02); f.sheet(L.sand, bow(1.45, 1.4), 0.03); for (const s of [-1, 1]) f.box(L.bossed, c + s * 1.67 - 0.4, c + s * 1.67 + 0.4, 89, 95, 0, 0.2, { skip: "tb" }); return; }
   f.sheet(L.sand, inner, -0.12); f.box(L.sand, c - 1.3, c + 1.3, LINTEL - 0.01, LINTEL + 0.02, -0.5, -0.1);
   for (let i = 0; i < n; i++) { const q = [inner[i], outer[i], outer[i + 1], inner[i + 1]], uv = (p) => spotOn(L.sand, ...p); P.quad(L.sand, q.map(([u, h]) => f.at(u, 0.09, h)), { uv: q.map(uv) }); for (const [ring, d, way] of [[inner, -0.12, 1], [outer, 0, -1]]) { const e = [f.at(ring[i][0], 0.09, ring[i][1]), f.at(ring[i + 1][0], 0.09, ring[i + 1][1]), f.at(ring[i + 1][0], d, ring[i + 1][1]), f.at(ring[i][0], d, ring[i][1])]; P.quad(L.sand, way > 0 ? e : e.reverse(), { uv: [[0, 0], [0.15, 0], [0.15, 0.2], [0, 0.2]].map((v) => spotOn(L.sand, ...v)) }); } }
-  if (!P.phone) for (const [a, r0, w0, w1, h0, h1, d] of [...[24, 52, 78, 102, 128, 156].map((a) => [a, 1, 1.3, 1.48, 1.02, 1.44, 0.094]), ...[31, 56, 79, 98, 119, 143].map((a) => [a, 0.02, 0.1, 1.28, 0.1, 1, -0.116])]) f.bar({ kind: 4, color: "#d9d0bb" }, [c + w0 * cos(rad(a)), LINTEL + h0 * sin(rad(a))], [c + w1 * cos(rad(a)), LINTEL + h1 * sin(rad(a))], 0.018, d - 0.02, d);
+  if (!P.phone) for (const [a, w0, w1, h0, h1, d] of [...[24, 52, 78, 102, 128, 156].map((a) => [a, 1.3, 1.48, 1.02, 1.44, 0.094]), ...[31, 56, 79, 98, 119, 143].map((a) => [a, 0.1, 1.28, 0.1, 1, -0.116])]) f.bar({ kind: 4, color: "#d9d0bb" }, [c + w0 * cos(rad(a)), LINTEL + h0 * sin(rad(a))], [c + w1 * cos(rad(a)), LINTEL + h1 * sin(rad(a))], 0.018, d - 0.02, d);
   f.solid(L.gray, [[c - 0.12, LINTEL + 0.93], [c + 0.12, LINTEL + 0.93], [c + 0.17, LINTEL + 1.44], [c - 0.17, LINTEL + 1.44]], 0, 0.2); if (!P.phone) { f.boss(L.gray, [c, LINTEL + 1.17], [[0.12, 0.2], [0.1, 0.25], [0.05, 0.28], [0, 0.285]], { sides: 12 }); for (const s of [-1, 1]) f.boss(L.black, [c + s * 0.045, LINTEL + 1.2], [[0.018, 0.262], [0, 0.275]], { sides: 6 }); }
   // On each side a pillar of brick with bands of carved stone, and on top of it a figure.
   const bands = [[757, 805], [855, 915], [980, 1050], [1115, 1200], [1270, 1345]].map(([a, b]) => [z(b), z(a)]);
@@ -214,7 +213,7 @@ function gatehouse(P) {
     const looks = { board: L.soffit, zinc: L.zinc }, z = (x) => edgeAt(x) - 0.02; eave(P, T, looks, [-1.1, yn], [-1.1, 8.75], z(-1.1), 1.1, { high: 0.12 }); eave(P, T, looks, [-0.45, 8.75], [-0.45, ys], z(-0.45), 0.45, { high: 0.12 }); eave(P, T, looks, [other(-1.5), ys], [other(-1.5), 3.95], z(-1.5), 0.45, { high: 0.12 }); eave(P, T, looks, [other(-0.45), 3.95], [other(-0.45), yn], z(-0.45), 0.45, { high: 0.12 }); eave(P, T, looks, [x1, ys], [other(x1), ys], cut - 0.02, 0.35, { high: 0.1 }); eave(P, T, looks, [other(x1), yn], [x1, yn], cut - 0.02, 0.32, { high: 0.1 });
     // Boards along the slanting edges, and the undersides of the lower parts.
     for (const [f, d, lo, hi, w] of [[S, 0.35, -0.45, -1.5, 0], [N, 0.32, -0.45, -1.1, DEEP]]) { const u = (x) => (w ? w - x : x); for (const [a, b] of [[lo, x1], [other(f === S ? hi : lo), other(x1)], ...(f === N ? [[hi, x1]] : [])]) { const [p, q] = [[u(a), edgeAt(a) - 0.1], [u(b), edgeAt(b) - 0.1]]; f.bar(L.beam, p[0] < q[0] ? p : q, p[0] < q[0] ? q : p, 0.17, d - 0.07, d); const s = [[p[0], 0, p[1]], [q[0], 0, q[1]], [q[0], d, q[1]], [p[0], d, p[1]]].map(([m, e, h]) => f.at(m, e, h)); P.quad(L.soffit, p[0] < q[0] ? s : s.reverse()); } }
-    for (const [x, xi, y, way] of [[-1.1, -0.45, 8.75, 1], [other(-1.5), other(-0.45), 3.95, -1]]) { const q = [[x, y, edgeAt(x)], [xi, y, edgeAt(xi)], [xi, y, edgeAt(xi) - 0.14], [x, y, edgeAt(x) - 0.14]].map(T); P.quad(L.soffit, q); P.quad(L.soffit, [...q].reverse()); void way; }
+    for (const [x, xi, y] of [[-1.1, -0.45, 8.75], [other(-1.5), other(-0.45), 3.95]]) { const q = [[x, y, edgeAt(x)], [xi, y, edgeAt(xi)], [xi, y, edgeAt(xi) - 0.14], [x, y, edgeAt(x) - 0.14]].map(T); P.quad(L.soffit, q); P.quad(L.soffit, [...q].reverse()); }
   }
   P.block(T, L.violet, 5.85, 6.8, 4.55, 5.5, 102, 104.55, { cap: L.violet }); if (!P.light) P.block(T, L.lead, 5.75, 6.9, 4.45, 5.6, 102, edgeAt(5.85) + 0.12, { cap: L.lead });
 }
@@ -223,7 +222,7 @@ function gatehouse(P) {
 function niches(P, f, list) { for (const c of list) { const hole = arched(c, 0.55, 88.3, 89.4, 89.62, 8); f.sheet(L.brick, hole, 0.03); soldiers(f, P, L.old, hole.slice(2), 0.3, 0.035, [c, 89.2]); for (const s of [-1, 1]) f.box(L.sand, c + s * 0.4 - 0.1, c + s * 0.4 + 0.1, 88.3, 89.35, 0, 0.05, { skip: "b" }); } }
 /** The low house beside the gatehouse, under a roof of gray tiles. */
 function annex(P) {
-  const w = 9.2, y = -6, z = 92.9, o = 0.38, top = [4.6, -1.5, 96.45], wall = 0.0, W = P.wall(T, [0, 0], [0, y]), S = P.wall(T, [0, y], [w, y]), E = P.wall(T, [w, y], [w, 0]), eaves = z + 0.1;
+  const w = 9.2, y = -6, z = 92.9, o = 0.38, top = [4.6, -1.5, 96.45], W = P.wall(T, [0, 0], [0, y]), S = P.wall(T, [0, y], [w, y]), E = P.wall(T, [w, y], [w, 0]), eaves = z + 0.1;
   for (const f of [W, S, E]) f.field(L.dark, 0, f.long, f === W ? 90.6 : LOW, eaves + 0.12); W.pane(L.rubble, 0, 6, LOW, 89.95, 0.02); W.pane(L.old, 0, 6, 89.95, 90.6, 0.02);
   if (!P.light) { niches(P, W, [1.6, 4.3]); W.box(L.sand, 0, 6, 90.56, 90.7, 0, 0.09); W.box(L.white, 2.8, 3.5, 91.75, 92.4, 0, 0.03); for (const u of [2.86, 3.18]) W.pane({ kind: 8, color: "#3d4a54" }, u, u + 0.26, 91.81, 92.34, 0.05); E.box(L.wood, 1.2, 2.3, YARD, 92.35, 0, 0.04); E.ring(L.beam, 1.1, 2.4, YARD, 92.45, 0.1, 0, 0.07); E.box(L.white, 3.6, 4.6, 91.3, 92.3, 0, 0.03); E.pane(L.sash, 3.66, 4.54, 91.36, 92.24, 0.05, { part: [0, 0, 1, 0.52] }); }
   const a = [-o, 0, z], b = [-o, y - o, z], c = [w + o, y - o, z], d = [w + o, 0, z], m = [4.6, 0, 96.45], F = (...q) => facet(P, T, L.shade, q); F(a, b, top, m); F(b, c, top); F(c, d, m, top);
@@ -283,7 +282,7 @@ function bridge(P) {
   const { from, wide, thick, arches } = BRIDGE, n = P.light ? 2 : P.phone ? 6 : 14, cuts = Array.from({ length: n + 1 }, (_, i) => from - (from * i) / n), m = P.phone ? 6 : 12, holes = arches.map((c) => arched(c - from, 2.7, LOW, 87.55, 88.9, m)), z = (u) => roadAt(from + u), high = 0.86;
   for (const s of [-1, 1]) {
     const [a, b] = [[from, GATE + s * (wide + thick)], [-0.05, GATE + s * (wide + thick)]], f = s < 0 ? P.wall(T, a, b) : P.wall(T, b, a), l = f.long, way = (u) => (s < 0 ? u : l - u), upper = cuts.map((x) => [way(x - from), z(x - from) + high]), ring = [[0, LOW], [l, LOW], ...(s < 0 ? [...upper].reverse() : upper)], own = holes.map((h) => (s < 0 ? h : h.map(([u, v]) => [l - u, v]).reverse()));
-    f.sheet(L.violet, ring, 0, { holes: P.light ? [] : own.map((h) => h) }); if (P.light) { for (const h of own) f.sheet(L.black, h.filter((_, i) => i < 2 || i % 3 === 2), 0.03); }
+    f.sheet(L.violet, ring, 0, { holes: P.light ? [] : own }); if (P.light) { for (const h of own) f.sheet(L.black, h.filter((_, i) => i < 2 || i % 3 === 2), 0.03); }
     const inner = s < 0 ? P.wall(T, [b[0], b[1] + thick], [a[0], a[1] + thick]) : P.wall(T, [a[0], a[1] - thick], [b[0], b[1] - thick]);
     for (let i = 0; i < n; i++) {
       const [x, y] = [cuts[i], cuts[i + 1]], [p, q] = [x, y].map((v) => (s < 0 ? inner.long - (v - from) : v - from)), [zx, zy] = [z(x - from), z(y - from)], c = [[p, zx - 0.1], [q, zy - 0.1], [q, zy + high], [p, zx + high]]; inner.sheet(L.violet, s < 0 ? [c[1], c[0], c[3], c[2]] : c);
@@ -302,7 +301,6 @@ function bridge(P) {
   if (!P.light) for (const c of arches) { const h = arched(c, 2.7, LOW, 87.55, 88.9, m), y = wide + thick; for (let i = 1; i < h.length; i++) { const [p, q] = [h[i], h[(i + 1) % h.length]]; P.quad(L.violet, [T([p[0], GATE + y, p[1]]), T([p[0], GATE - y, p[1]]), T([q[0], GATE - y, q[1]]), T([q[0], GATE + y, q[1]])].reverse(), { uv: [[0, i * 0.4], [4.7, i * 0.4], [4.7, i * 0.4 + 0.4], [0, i * 0.4 + 0.4]].map((v) => spotOn(L.violet, ...v)) }); } }
 }
 
-export { BASTION, BRIDGE, G, GATE, ROAD, T };
 
 const source = "https://commons.wikimedia.org/wiki/Category:Haus_Geist", spot = (F, p) => { const [lat, lon] = F.earth(p); return [lat, lon].map((v) => Number(v.toFixed(6))); };
 const seen = "Drawn by code after photos on Wikimedia Commons by Ath (CC0) and Wik FGK (CC BY-SA 4.0) and a public 3D mesh of 2019 that were only looked at and measured. No picture of a real wall is used.";

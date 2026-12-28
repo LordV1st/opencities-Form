@@ -159,10 +159,10 @@ test("a tree or a fence with a slip in it is refused", () => {
 /** A brook that runs east for 60 m into a pipe, 1 m below flat ground, and how it ends between walls instead. */
 const brook = () => ({ across: 21, fill: [], streams: [{ name: "Far Brook", kind: 1, ends: [0, 0], cuts: steps([[-60, 90, 9, 1, 1, 3, 3], [60, 90, 9, 1, 1, 3, 3]], UNITS) }, { name: "Brook", kind: 1, ends: [0, 1], cuts: steps([[-60, 0, 9, 1, 1, 4, 4], [-30, 0, 8.9, 1, 1, 4, 4], [-15, 0, 8.8, 1, 1, 4, 4], [0, 0, 8.7, 1, 1, 4, 4]], UNITS) }], lakes: [], bridges: [] });
 test("a bridge that a 3D model draws loses its own rails, and the ones around it keep theirs", () => {
-  const file = { streams: [], bridges: [[0, 0, 90, 19, 50, 50, 0], [400, 0, 90, 9, 30, 30, 2]] }, clear = (ring) => ({ id: "castle", clear: { rails: [ring] } });
-  assert.deepEqual(waterWith(file, [clear(square(0, 0, 5))], CENTER).bridges, [[0, 0, 90, 19, 50, 50, 4], file.bridges[1]]);
+  const file = { streams: [], bridges: [[0, 0, 90, 19, 50, 50, 0], [400, 0, 90, 9, 30, 30, 2]] }, drawn = (x) => [{ id: "castle-bridge", deck: { width: 4, ends: [earth(x, -5), earth(x, 5)] } }];
+  assert.deepEqual(waterWith(file, [], CENTER, drawn(0)).bridges, [[0, 0, 90, 19, 50, 50, 4], file.bridges[1]]);
   assert.deepEqual(waterWith(file, [{ id: "plain" }], CENTER), file);
-  assert.deepEqual(checkExtras({ ...clear(square(0, 0, 5)), name: "Castle", by: "someone", checked: "2026-12-28", notes: "A photo." }, "castle.json", { center: CENTER, reach: 150 }), []);
+  assert.throws(() => waterWith(file, [], CENTER, drawn(20)), /models\/castle-bridge\.json/);
 });
 const mouth = (more) => ({ id: "wall", mouths: [{ cuts: [{ at: earth(-16, 0), level: 8.8, water: [1, 1.2], banks: [3, 3.4], feet: [9.6, 9.5] }, { at: earth(-8, 1), level: 8.9, water: [0.8, 0.8], banks: [1.5, 1.6], feet: [9.2, 9.1], ...more }] }] });
 test("a stream ends between walls, at a pipe that a landmark draws", () => {

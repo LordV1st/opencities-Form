@@ -6,34 +6,8 @@ from mathutils import Matrix
 
 import denkmal_kit as kit
 from bauen import monument
-from denkmal_gewand import Person, bird, dead, rough
-from kleine_schaetze import at, letters, lines
-from wegekreuze import D, pointed
-
-
-def keyhole(outer, hole):
-    """One outline with an opening in it: a way leads from the nearest corner of `outer` to `hole` and back."""
-    i, j = min(((a, b) for a in range(len(outer)) for b in range(len(hole))), key=lambda t: math.dist(outer[t[0]], hole[t[1]]))
-    around = [*hole[j:], *hole[: j + 1]]
-    turns = lambda p: sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(p, [*p[1:], p[0]]))
-    if turns(outer) * turns(hole) > 0:
-        around = around[::-1]
-    return [*outer[: i + 1], *around, *outer[i:]]
-
-
-def apse(hw, z0, spring, rise, deep, look, y=0.0, n=12, rings=9, name="niche"):
-    """The inside of a niche with a round back, seen from the front, whose mouth is an arch."""
-    import bmesh
-    bm, rows, mouth = bmesh.new(), [], pointed(0, z0, hw, spring, rise, n)
-    for j in range(rings):
-        t = math.pi / 2 * j / (rings - 1)
-        s = max(0.02, math.cos(t))
-        rows.append([bm.verts.new((x * s, y + deep * math.sin(t), spring + (z - spring) * s if z > spring else z)) for x, z in mouth])
-    for a, b in zip(rows, rows[1:]):
-        for i in range(len(mouth) - 1):
-            bm.faces.new((a[i], a[i + 1], b[i + 1], b[i]))
-    ob = kit.link(name, bm, soft=True)
-    return kit.dress(ob, look)
+from denkmal_gewand import Person, bird, rough
+from denkmal_kit import D, apse, at, keyhole, letters, lines, pointed
 
 
 def cherub(c, x, y, z, r, wings=True):
@@ -59,7 +33,7 @@ def nr15():
     mossy = kit.stone("mossy ledge", ["#a5875c", "#b89b6e", "#8c6f49"], moss="#6c7340", lichen="#777d52", grain=0.0030, soot=0.8, stain="#4f4a30")
     sheet = kit.metal("sheet", "#4f5456", "#5c6163", "#6c7173", 0.5, 0.5)
     parts = D(render, kit.stack("foot", [(0.80, 0.36, -0.10), (0.785, 0.345, 0.30), (0.755, 0.315, 0.35)], 0.010))
-    n, top = 18, lambda w, low, high: [(w * (1 - 2 * i / 18), high - (high - low) * (1 - 2 * i / 18) ** 2) for i in range(19)]
+    top = lambda w, low, high: [(w * (1 - 2 * i / 18), high - (high - low) * (1 - 2 * i / 18) ** 2) for i in range(19)]
     outer = [(-0.70, 0.34), (0.70, 0.34), *top(0.70, 1.86, 2.10)]
     parts += D(gray, kit.board("front", keyhole(outer, pointed(0, 0.42, 0.46, 1.47, 0.46, 14)), 0.10, at(0, -0.29), 0.0))
     parts += D(gray, kit.board("body", outer, 0.30, at(0, -0.01), 0.004))
@@ -152,7 +126,6 @@ def nr27():
         parts += D(iron, roof, foot)
     # The iron door, whose flat bars cross.
     W, H, y = 0.300, 0.94, -0.375
-    X = lambda x: x
     parts += D(iron, kit.board("door", keyhole([(-W - 0.035, z0 + 0.005), (W + 0.035, z0 + 0.005), (W + 0.035, z0 + H + 0.03), (-W - 0.035, z0 + H + 0.03)], [(-W + 0.03, z0 + 0.07), (W - 0.03, z0 + 0.07), (W - 0.03, z0 + H - 0.03), (-W + 0.03, z0 + H - 0.03)]), 0.016, at(0, y), 0.0))
     step, k = 0.125, 1.25
     for s, dy in ((-1, 0.004), (1, 0.010)):
@@ -369,7 +342,6 @@ def nr26():
             m.run([(x + s * 0.045, -0.05 - 0.04 * i, 0.47 - 0.02 * i), (x + s * 0.01, -0.09 - 0.045 * i, 0.50 - 0.035 * i), (x - s * 0.04, -0.06 - 0.04 * i, 0.47 - 0.03 * i)], [0.006, 0.009, 0.006], 0.008)
     m.arm(-1, (-0.095, -0.205, 0.560), (-0.165, -0.070, 0.610), sleeve=0.036, cuff=0.030).arm(1, (0.205, -0.055, 0.430), (0.180, 0.0, 0.600), sleeve=0.036, cuff=0.030)
     m.head(nod=-14, tilt=12, beard=True)
-    k = kit.turned(-14, 12, 0)
     m.egg((0.012, -0.005, 0.985), (0.060, 0.062, 0.030), 0.004).egg((0.014, -0.060, 0.968), (0.040, 0.030, 0.007), 0.004)
     a, z = np.array(m.p(-0.18, -0.325, 0.050)), np.array(m.p(0.03, -0.115, 0.925))
     g = lambda t, d=0.0: tuple(a + (z - a) * t + np.array((0, 0, d)))

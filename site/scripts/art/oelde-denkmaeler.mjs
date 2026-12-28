@@ -20,7 +20,7 @@ function lightOf(blocks, turn, by) {
   const corners = [], faces = [], a = (turn * PI) / 180, put = ([x, y, z]) => corners.push([x * cos(a) + y * sin(a) + by[0], z + by[1], y * cos(a) - x * sin(a) - by[2]].map((v) => round(v * 10))) - 1;
   for (const [color, l, r, f, b, low, high, eaves = high] of blocks) {
     // Seen from the front: left is west and the front is south, and `put` turns them.
-    const [p, q] = [[f, 1], [b, -1]].map(([y]) => [[l, y, low], [r, y, low], [r, y, eaves], ...(eaves < high ? [[(l + r) / 2, y, high]] : []), [l, y, eaves]].map(put)), n = p.length, own = [];
+    const [p, q] = [f, b].map((y) => [[l, y, low], [r, y, low], [r, y, eaves], ...(eaves < high ? [[(l + r) / 2, y, high]] : []), [l, y, eaves]].map(put)), n = p.length, own = [];
     for (let i = 1; i + 1 < n; i++) own.push(p[0], p[i], p[i + 1], q[0], q[i + 1], q[i]);
     for (let i = 1; i < n; i++) { const j = (i + 1) % n; own.push(p[i], q[i], q[j], p[i], q[j], p[j]); }
     faces.push([color, "plain", ...own]);
@@ -30,14 +30,14 @@ function lightOf(blocks, turn, by) {
 
 const [folder, ...only] = process.argv.slice(2);
 if (!folder) { console.error("Name the folder with the .glb files from Blender."); process.exit(1); }
-for (const { id, name, at: [lat, lon], faces, light, notes, source, license = "ODbL-1.0", open, up = 0 } of MONUMENTS) {
+for (const { id, name, at: [lat, lon], faces, light, notes, source, up = 0 } of MONUMENTS) {
   if (only.length && !only.includes(id)) continue;
   const file = join(folder, `${id}-karte.glb`);
   if (!existsSync(file)) { console.log(`${id}: no ${file}, so it stays as it is.`); continue; }
   const { soup, sheet, spots } = await readGlb(readFileSync(file)), spot = parkOf([(lon - CENTER[1]) * KX, (lat - CENTER[0]) * KY]), { at, foot } = model(spot), [x0, y0] = parkOf([(at[1] - CENTER[1]) * KX, (at[0] - CENTER[0]) * KY]);
   // It stands on the lowest ground around its foot, or a corner would float.
   const feet = soup.position.reduce((r, _, i, p) => (i % 3 === 0 && p[i + 1] < 0.1 ? max(r, hypot(p[i], p[i + 2])) : r), 0.1), low = min(...Array.from({ length: 12 }, (_, i) => ground(spot[0] + feet * 0.8 * cos((i * PI) / 6), spot[1] + feet * 0.8 * sin((i * PI) / 6))), ground(...spot));
-  const turn = faces - 180, by = [spot[0] - x0, low - foot + up, spot[1] - y0], made = { id, name, by: "LordV1st", at, source, license, near: true, ...(open && { open: true }), notes, ...lightOf(light, turn, by) };
+  const turn = faces - 180, by = [spot[0] - x0, low - foot + up, spot[1] - y0], made = { id, name, by: "LordV1st", at, source, license: "ODbL-1.0", near: true, notes, ...lightOf(light, turn, by) };
   const bad = checkModel(made, `${id}.json`, { center: place.center, reach: scene.reach, outlines: new Map(), low: lowestOf(scene.hills) });
   if (bad.length) throw new Error(bad.join("\n"));
   const near = await packNear(moved(soup, { turn, by }), { sheet: await sharp(sheet).png().toBuffer(), spots, thin: true, fine: 0.004 });

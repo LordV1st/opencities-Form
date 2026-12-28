@@ -79,9 +79,9 @@ const CLOSE = 15;
 /**
  * The file `water.json` with the streams that run into a pipe between walls which a 3D model draws. Each of `mouths` holds the last cuts of one, from the
  * open bed to the pipe. They take the place of what the map has there, and the viewer draws nothing of its own at the end, neither a plain wall around the pipe nor a slope of earth.
- * A small bridge inside an outline of `clear.rails` loses its own rails and posts, because a 3D model draws the bridge. The ground on it stays, so people can walk there.
+ * `drawn` are the models with a `deck`, which draw a small bridge themselves. It loses its own rails and posts, and the ground on it stays, so people can walk there.
  */
-export function waterWith(file, extras, center) {
+export function waterWith(file, extras, center, drawn = []) {
   const to = metersFrom(center), streams = [...file.streams], lines = streams.map((s) => undo(s.cuts, UNITS));
   for (const { id, mouths = [] } of extras) for (const { cuts } of mouths) {
     const rows = cuts.map(({ at, level, water, banks }) => [...to(at), level, ...water, ...banks]), [first, last] = [rows[0], rows.at(-1)];
@@ -95,8 +95,14 @@ export function waterWith(file, extras, center) {
     rows.forEach((r, i) => { r[2] = Math.min(r[2], (rows[i - 1] ?? kept.at(-1) ?? r)[2]); });
     streams[k] = { ...streams[k], ends: [streams[k].ends[0], 2], cuts: steps([...kept, ...rows], UNITS), feet: cuts.map(({ feet }) => feet.map((h) => Math.round(h * 100))) };
   }
-  const bare = extras.flatMap((x) => x.clear?.rails ?? []).map((ring) => ring.map((p) => to(p).map((v) => v * 10)));
-  return { ...file, streams, ...(bare.length && { bridges: file.bridges.map((b) => (bare.some((r) => inside(b, r)) ? [...b.slice(0, 6), OWN] : b)) }) };
+  let { bridges } = file;
+  for (const { id, deck: { width, ends } } of drawn) {
+    const [a, b] = ends.map((p) => to(p)), long = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / long, uy = (b[1] - a[1]) / long;
+    const on = ([x, y]) => { const e = x / 10 - a[0], n = y / 10 - a[1], t = e * ux + n * uy; return t > 0 && t < long && Math.abs(e * uy - n * ux) < width / 2; };
+    if (!bridges.some(on)) throw new Error(`No small bridge of water.json lies under the deck in models/${id}.json.`);
+    bridges = bridges.map((q) => (on(q) ? [...q.slice(0, 6), OWN] : q));
+  }
+  return { ...file, streams, bridges };
 }
 
 /**

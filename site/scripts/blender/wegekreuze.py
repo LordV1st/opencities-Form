@@ -2,17 +2,15 @@
 import math
 
 import numpy as np
-from mathutils import Matrix, Vector
+from mathutils import Matrix
 
 import denkmal_figur as figur
 import denkmal_kit as kit
 from bauen import monument
 from denkmal_gruppe import Figure
 from denkmal_gewand import Person, rough
-from kleine_schaetze import at, chamfered, flowers, gable_roof, lantern, letters, lines
-
-D = lambda look, *parts: [kit.dress(p, look) for p in parts]
-
+from denkmal_kit import D, at, letters, lines, pointed
+from kleine_schaetze import chamfered, flowers, gable_roof, lantern
 
 def wooden(post, beam, arm, high, top, out, eave, deep, dark, sheet, foot=0.0, waves=0, board=0.09, edge=None, thick=0.12, beam_high=0.12):
     """A plain wooden cross under a gabled roof. `post` is half its width, `beam` the height of its arms, `arm` how far they reach."""
@@ -98,7 +96,6 @@ def nr30():
     # The part with the small glazed niche.
     n, r = 16, 0.105
     arch = [(r * math.cos(math.pi * i / n), 1.66 + r * math.sin(math.pi * i / n)) for i in range(n + 1)]
-    front = [(-0.24, 1.38), (-0.105, 1.45)]
     shape = [(-0.24, 1.38), (0.24, 1.38), (0.22, 1.86), (-0.22, 1.86)]
     parts += D(cast, kit.board("niche back", shape, 0.26, at(0, -0.09), 0.004))
     for s in (-1, 1):
@@ -126,7 +123,6 @@ def nr74():
     parts = D(foot, kit.stack("step", [(0.86, 0.70, -0.15), (0.86, 0.70, 0.57), (0.80, 0.64, 0.66), (0.78, 0.62, 0.66), (0.78, 0.62, 0.76), (0.60, 0.46, 0.90)], 0.006))
     parts += D(pale, kit.stack("base", [(0.53, 0.40, 0.80), (0.53, 0.40, 0.97), (0.475, 0.345, 1.07), (0.465, 0.335, 1.09), (0.460, 0.330, 1.24), (0.435, 0.305, 1.30), (0.405, 0.28, 2.05), (0.42, 0.295, 2.08), (0.425, 0.30, 2.13), (0.515, 0.39, 2.15), (0.52, 0.395, 2.20), (0.24, 0.20, 2.27), (0.215, 0.175, 2.28), (0.205, 0.165, 2.39), (0.175, 0.14, 2.42), (0.165, 0.13, 2.46), (0.13, 0.11, 2.50)], 0.004))
     n, w, z0, z1 = 20, 0.27, 1.36, 1.78
-    lean = lambda x, z: (x, z)
     arch = [(w, z0), *[(w * math.cos(math.pi * i / n), z1 + 0.20 * math.sin(math.pi * i / n)) for i in range(n + 1)], (-w, z0)]
     inner = [(x * 0.87, z0 + 0.03 + (z - z0) * 0.92) for x, z in arch]
     tip = lambda dy: Matrix.Translation((0, -0.303 + dy, 1.30)) @ Matrix.Rotation(-0.0333, 4, "X") @ Matrix.Translation((0, 0, -1.30))
@@ -153,14 +149,6 @@ def nr77():
     parts += D(kit.wood("plate", "#3a3029", "#54483d"), kit.block("plate", -0.055, 0.055, -0.085, -0.073, 0.64, 0.80, 0.002)) + lines(3, 0.085, -0.0865, 0.785, 0.045, kit.plain("carved", "#a89d8b", 0.8), 0.022)
     glass = kit.plain("glass bowl", "#9dbfc4", 0.2)
     return parts + kit.moved(D(glass, kit.stack("bowl", [(0.10, 0.07, 0.0), (0.13, 0.09, 0.11)], 0.01)) + flowers(-0.12, 0.12, -0.08, 0.08, 0.10, 0.17, ("#d84f7c", "#e58aa6"), 44, 5), 0.06, -0.24, 0.10)
-
-
-def pointed(cx, z0, w, spring, rise, n=9):
-    """The outline of a pointed arch, against the clock from its lower right corner."""
-    r = (w * w + rise * rise) / (2 * w)
-    a = math.asin(min(1, rise / r))
-    right = [(cx + w - r + r * math.cos(a * i / n), spring + r * math.sin(a * i / n)) for i in range(n + 1)]
-    return [(cx + w, z0), *right, *[(2 * cx - x, z) for x, z in right[::-1][1:]], (cx - w, z0)]
 
 
 @monument("hofkreuz-zum-himmelreich", 1.9)

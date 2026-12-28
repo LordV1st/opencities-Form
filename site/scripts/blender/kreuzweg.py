@@ -11,12 +11,11 @@ from mathutils import Matrix
 import denkmal_figur as figur
 import denkmal_kit as kit
 from bauen import monument
-from bildstoecke import apse
 from denkmal_gewand import dead
 from denkmal_gruppe import Group, drape, fallen, tree
-from kapellen import D, arch_brick, bricks, buttress, chapel, gate, grille, iron_cross, ring, slates, stone_cross, tiles
-from kleine_schaetze import at, flowers, lantern, letters
-from wegekreuze import pointed
+from denkmal_kit import D, apse, at, letters, pointed
+from kapellen import arch_brick, bricks, buttress, chapel, gate, grille, iron_cross, ring, slates, stone_cross, tiles
+from kleine_schaetze import flowers, lantern
 
 
 def cream():
@@ -296,7 +295,7 @@ def people14():
 
 # ---- The chapels ----
 
-RED, WARM = ("#83443a", "#99574a", "#5a3532"), ("#7c4738", "#9c5f4c", "#453338")
+WARM = ("#7c4738", "#9c5f4c", "#453338")
 BACK = lambda hw, y0, deep: [(-hw * 0.985, y0 + deep * 0.55), (-hw * 0.5, y0 + deep), (hw * 0.5, y0 + deep), (hw * 0.985, y0 + deep * 0.55)]
 
 

@@ -3,7 +3,7 @@
 import { light as cusped, foil, mold, pointed, recess, standing } from "./oelde-gotik-kit.mjs";
 import { chances, grid, rad, relief, rgb, smooth, spotOn } from "./oelde-rathaus-kit.mjs";
 import { cloud, fromSvg, hash, mix } from "./oelde-park-kit.mjs";
-import { cross, plus, sub, unit } from "./tools.mjs";
+import { cross, dot, plus, sub, unit } from "./tools.mjs";
 
 const { PI, abs, cos, floor, hypot, max, min, round, sin } = Math;
 
@@ -113,10 +113,12 @@ export function bands(P, f, look, u0, u1, heights, high, holes = [], out = 0.02)
 
 /** One flat side of a roof or a spire, with three or four corners that run counterclockwise for whoever looks at it. Its picture lies level, whatever way the side is turned. */
 export function facet(P, F, look, corners, { step = 3 } = {}) {
-  const [a, b, c, d] = corners.length === 4 ? corners : [...corners, corners[2]], n0 = unit(cross(sub(corners[1], corners[0]), sub(corners.at(-1), corners[0]))), level = hypot(n0[0], n0[1]) > 1e-3 ? unit([-n0[1], n0[0], 0]) : [1, 0, 0], up = cross(n0, level), dot = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
+  const [a, b, c, d] = corners.length === 4 ? corners : [...corners, corners[2]], n0 = unit(cross(sub(corners[1], corners[0]), sub(corners.at(-1), corners[0]))), level = hypot(n0[0], n0[1]) > 1e-3 ? unit([-n0[1], n0[0], 0]) : [1, 0, 0], up = cross(n0, level);
   const n = P.plain ? 1 : max(1, round(max(hypot(...sub(b, a)), hypot(...sub(c, d))) / step)), m = P.plain ? 1 : max(1, round(max(hypot(...sub(d, a)), hypot(...sub(c, b))) / step)), at = (i, j) => { const [p, q] = [plus(a, sub(b, a), i / n), plus(d, sub(c, d), i / n)]; return plus(p, sub(q, p), j / m); };
   for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const four = [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)]; P.quad(look, four.map(F), { uv: four.map((p) => spotOn(look, dot(p, level), dot(p, up))) }); }
 }
+/** What a surface looks like that shows a picture: which one, how many meters it covers, and its plain color and material from far away. */
+export const textured = (picture, size, flat, under, more) => ({ kind: 12, color: "#ffffff", picture, size, flat, under, ...more });
 /** The edge of a roof above a wall, from `a` to `b` as someone outside sees it: a board, its underside back to the wall `deep` meters behind it, and a gutter with `pipes` down to the ground at some shares of its length. */
 export function eave(P, F, { board, zinc }, [ax, ay], [bx, by], z, deep, { high = 0.2, gutter = true, pipes = [], low = z - 5 } = {}) {
   const f = P.wall(F, [ax, ay], [bx, by]), l = f.long;
@@ -126,6 +128,11 @@ export function eave(P, F, { board, zinc }, [ax, ay], [bx, by], z, deep, { high 
   if (!gutter) return;
   P.rod(([u, d, h]) => f.at(u, d, h), zinc, [[-0.05, 0.07, z - 0.07], [l + 0.05, 0.07, z - 0.07]], 0.075, { sides: P.phone ? 5 : 8 });
   for (const t of pipes) P.rod(([u, d, h]) => f.at(u, d, h), zinc, [[t * l, 0.05, z - 0.1], [t * l, 0.02, z - 0.35], [t * l, -deep + 0.09, z - 0.75], [t * l, -deep + 0.09, low]], 0.05, { sides: P.phone ? 4 : 7 });
+}
+/** The eaves around a square tower like the one of `helm`. `pipes` lead down on its south side. */
+export function eavesAround(P, F, looks, [x, y], half, z, deep, { pipes, ...rest } = {}) {
+  const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [x + a * half, y + b * half]);
+  corners.forEach((a, i) => eave(P, F, looks, a, corners[(i + 1) % 4], z, deep, { ...rest, ...(i === 0 && { pipes }) }));
 }
 /** A pointed roof on a square tower: a flat skirt that turns into a steep spire with eight sides. `half` is half the skirt's width at the height `z0`. The spire starts at `z1`, where its sides are `r` meters from the middle, and ends at `z2`. */
 export function helm(P, F, look, [x, y], { half, z0, z1, z2, r, cap }) {

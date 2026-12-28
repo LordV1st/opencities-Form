@@ -9,9 +9,7 @@ import numpy as np
 from mathutils import Matrix
 
 import denkmal_kit as kit
-from bildstoecke import apse, keyhole
-from kleine_schaetze import at, letters
-from wegekreuze import D, pointed
+from denkmal_kit import D, apse, at, keyhole, letters, pointed
 
 
 def faded(color, gray=0.24, dark=0.90):
@@ -79,13 +77,13 @@ def ring(w, spring, rise, out, y, thick, look, joint, brick=0.078, key=0.0):
     return parts
 
 
-def slope(shape_from, shape_to, wide, thick, y0, y1, look, name="coping", lift=0.0):
+def slope(shape_from, shape_to, thick, y0, y1, look):
     """A long flat stone along the slope of a gable, from the point `shape_from` = (x, z) up to `shape_to`."""
     (xa, za), (xb, zb) = shape_from, shape_to
     long, a = math.hypot(xb - xa, zb - za), math.atan2(zb - za, xb - xa)
     m = Matrix.Translation((xa, y0, za)) @ Matrix.Rotation(-a, 4, "Y")
     up = 1 if xb > xa else -1
-    return D(look, kit.board(name, [(0, up * lift), (long, up * lift), (long, up * (lift + thick)), (0, up * (lift + thick))], y1 - y0, m, 0.004))
+    return D(look, kit.board("coping", [(0, 0), (long, 0), (long, up * thick), (0, up * thick)], y1 - y0, m, 0.004))
 
 
 def saddle(hw, eaves, ridge, y0, y1, look, out=0.10, thick=0.06):
@@ -189,13 +187,13 @@ def grille(w, z0, high, y, look, bars=13, tips=True, row=True):
     return parts
 
 
-def chapel(hw, eaves, ridge, arch, deep=1.5, wall=None, stone=None, white=None, gable="coped", steps=4, coping=0.07, thick=0.34, niche=None, table=None, table_look=None, table_top=None, bar=0.23, key=None, key_look=None, foot=0.14, roof=None, base=None, piers=None, columns=None, sill=None, kneelers=False, front_step=None, narrow=None):
+def chapel(hw, eaves, ridge, arch, deep=1.5, wall=None, stone=None, white=None, gable="coped", steps=4, coping=0.07, niche=None, table=None, table_look=None, table_top=None, bar=0.23, key=None, foot=0.14, roof=None, base=None, piers=None, columns=None, sill=None, kneelers=False, front_step=None):
     """The whole chapel without its figures.
 
     `arch` is (half the width, floor, where the curve begins, its rise). `gable` is "coped" (a slope with stones on it), "steps" or "roof" (the roof reaches over it).
     `niche` is how deep the white room is, and `table` how high its shelf stands over the ground. `base` gives the corners of a back with many sides, and `columns` the half width at which two columns stand.
     """
-    w, z0, spring, rise = arch
+    thick, (w, z0, spring, rise) = 0.34, arch
     joint = kit.stone("mortar", ["#b5a893", "#c4b8a4", "#a29580"], grain=0.001, soot=0.4)
     wall, stone, white = wall or bricks(), stone or kit.stone("pale stone", ["#b0aa9b", "#c0baac", "#9b9586"], moss="#72754f", grain=0.0016, soot=0.55, stain="#57544a"), white or kit.stone("white lime", ["#dedfdd", "#d3d5d4", "#e9eae8"], grain=0.0008, soot=0.25, stain="#a9aaa2")
     if gable == "steps":
@@ -213,7 +211,7 @@ def chapel(hw, eaves, ridge, arch, deep=1.5, wall=None, stone=None, white=None, 
     room = niche or deep - 0.25
     reveal = pointed(0, z0, w + 0.001, spring, rise, 14)
     bm, rows = bmesh.new(), []
-    for y in (0.02 if narrow is None else narrow, thick + 0.01):
+    for y in (0.02, thick + 0.01):
         rows.append([bm.verts.new((x, y, z)) for x, z in reveal])
     for i in range(len(reveal) - 1):
         bm.faces.new((rows[0][i], rows[0][i + 1], rows[1][i + 1], rows[1][i]))
@@ -229,14 +227,14 @@ def chapel(hw, eaves, ridge, arch, deep=1.5, wall=None, stone=None, white=None, 
         m, r = ends(w, rise)
         top = spring + math.sqrt(max(0, (r + bar) ** 2 - m * m))
         low = spring + rise
-        parts += D(key_look or stone, kit.board("keystone", [(-0.062, low - 0.02), (0.062, low - 0.02), (0.115, top + 0.04), (-0.115, top + 0.04)], 0.07, at(0, -0.04), 0.004))
+        parts += D(stone, kit.board("keystone", [(-0.062, low - 0.02), (0.062, low - 0.02), (0.115, top + 0.04), (-0.115, top + 0.04)], 0.07, at(0, -0.04), 0.004))
         parts += letters(key, 0, -0.0415, low + (top - low) * 0.32, 0.075, kit.plain("numeral", "#6e675a", 0.8), 0.004)
     # Stones on the gable, or a roof that covers it.
     back = deep + thick
     if gable == "coped":
         k = (ridge - eaves) / hw
         for s in (-1, 1):
-            parts += slope((s * (hw + 0.05), eaves - 0.05 * k), (0, ridge), 0, coping, -0.05, thick + 0.03, stone)
+            parts += slope((s * (hw + 0.05), eaves - 0.05 * k), (0, ridge), coping, -0.05, thick + 0.03, stone)
             if kneelers:
                 a, b = sorted((s * (hw - 0.13), s * (hw + 0.10)))
                 parts += D(stone, kit.block("kneeler", a, b, -0.06, thick + 0.03, eaves - 0.24, eaves + 0.05, 0.012))

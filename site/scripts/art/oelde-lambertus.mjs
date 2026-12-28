@@ -1,7 +1,7 @@
 // Draws the church of St. Lambertus in Stromberg near Oelde, and puts it on the map as a detailed model. Run it from the main folder:
 //   node site/scripts/art/oelde-lambertus.mjs
 // The walls follow photos and a 3D mesh that were only looked at and measured: every picture on them is drawn by code.
-import { cock, dormer, eave, facet, helm, ironCross, lancet, limewash, panes, slates, zigzag } from "./oelde-kirchen-kit.mjs";
+import { cock, dormer, eave, eavesAround, facet, helm, ironCross, lancet, limewash, panes, slates, textured, zigzag } from "./oelde-kirchen-kit.mjs";
 import { buttress, mold, pierced, pointed, standing } from "./oelde-gotik-kit.mjs";
 import { fromSvg, putOnMap } from "./oelde-park-kit.mjs";
 import { bricks, frameOn, pen, sandstone, slats } from "./oelde-rathaus-kit.mjs";
@@ -18,9 +18,9 @@ const PICTURES = [
   bricks({ w: 512, h: 512, across: 8, rows: 26, tones: ["#a4604f", "#985645", "#ae6a57", "#8b4f41", "#a66553"], joint: "#c4b4a2", k: 61 }), zigzag({ colors: ["#3f2a24", "#372420", "#48312a"], turns: 2, k: 33 }), slats({ color: "#3b3833", n: 7 }),
 ];
 const L = {
-  white: { kind: 12, color: "#ffffff", picture: 0, size: [4, 4], flat: "#e4e0d6", under: 4 }, slate: { kind: 12, color: "#ffffff", picture: 1, size: [2, 2.1], flat: "#53585f", under: 3 }, ochre: { kind: 12, color: "#ffffff", picture: 2, size: [1.6, 1.6], flat: "#b3a078", under: 1 }, green: { kind: 12, color: "#ffffff", picture: 3, size: [1.6, 1.6], flat: "#8d9079", under: 1 },
-  glass: { kind: 11, color: "#ffffff", picture: 4, size: [0.8, 1.6], flat: "#404a55", under: 8 }, dial: { kind: 11, color: "#ffffff", picture: 5, flat: "#d9d8d2", under: 4 }, brick: { kind: 12, color: "#ffffff", picture: 6, size: [2.1, 2.08], flat: "#a0604f", under: 2 }, door: { kind: 12, color: "#ffffff", picture: 7, flat: "#3f2a24", under: 7 }, louver: { kind: 12, color: "#ffffff", picture: 8, size: [1.4, 0.7], flat: "#2f2c28", under: 7 },
-  timber: { kind: 7, color: "#6a625a" }, board: { kind: 7, color: "#3c3a38" }, zinc: { kind: 5, color: "#767b7f" }, iron: { kind: 5, color: "#2e3134" }, black: { kind: 7, color: "#1b1c1e" }, gold: { kind: 6, color: "#dcb95e" }, oak: { kind: 7, color: "#9a7144" }, lead: { kind: 3, color: "#878d93" }, flat: { kind: 7, color: "#6d6f70" }, paint: { kind: 4, color: "#e7e5df" }, stone: { kind: 1, color: "#a39a80" },
+  white: textured(0, [4, 4], "#e4e0d6", 4), slate: textured(1, [2, 2.1], "#53585f", 3), ochre: textured(2, [1.6, 1.6], "#b3a078", 1), green: textured(3, [1.6, 1.6], "#8d9079", 1),
+  glass: { kind: 11, color: "#ffffff", picture: 4, size: [0.8, 1.6], flat: "#404a55", under: 8 }, dial: { kind: 11, color: "#ffffff", picture: 5, flat: "#d9d8d2", under: 4 }, brick: textured(6, [2.1, 2.08], "#a0604f", 2), door: textured(7, undefined, "#3f2a24", 7), louver: textured(8, [1.4, 0.7], "#2f2c28", 7),
+  timber: { kind: 7, color: "#6a625a" }, board: { kind: 7, color: "#3c3a38" }, zinc: { kind: 5, color: "#767b7f" }, iron: { kind: 5, color: "#2e3134" }, black: { kind: 7, color: "#1b1c1e" }, gold: { kind: 6, color: "#dcb95e" }, oak: { kind: 7, color: "#9a7144" }, lead: { kind: 3, color: "#878d93" }, flat: { kind: 7, color: "#6d6f70" }, paint: { kind: 4, color: "#e7e5df" },
 };
 const LANCET = { trim: L.ochre, glass: L.glass, bar: L.iron, ring: L.ochre }, PIER = { quoin: L.white, wall: L.white, stone: L.slate };
 /** A buttress with a steep cap of slate and a small step of slate lower down. */
@@ -31,7 +31,7 @@ function doorway(P, f, u0, u1, z0, z1, look, { frame = 0.22, deep = 0.25, part =
   f.reveal(L.ochre, u0, u1, z0, z1, 0, deep); f.pane(look, u0, u1, z0, z1, 0.01 - deep, { part }); if (frame) f.ring(L.ochre, u0 - frame, u1 + frame, z0, z1 + frame, frame, -0.01, 0.025, { skip: "b" });
 }
 /** A wall with pointed windows and square openings. */
-const wall = (P, f, look, u0, u1, z0, z1, arches, holes = []) => pierced(P, { ...f, field: (l, a, b, c, d, o) => f.field(l, a, b, c, d, { ...o, holes: [...(o.holes ?? []), ...(P.light ? [] : holes)] }) }, look, u0, u1, z0, z1, P.light ? [] : arches);
+const wall = (P, f, look, u0, u1, z0, z1, arches, holes = []) => pierced(P, f, look, u0, u1, z0, z1, P.light ? [] : arches, { square: P.light ? [] : holes });
 
 /** The tower: plain white walls with slits, a clock on the south, and a pointed roof with small dormers. */
 function tower(P) {
@@ -47,7 +47,7 @@ function tower(P) {
   const r = 0.82, u = 4.3, z = 128.6; if (P.light) S.pane(L.dial, u - r, u + r, z - r, z + r, 0.03, { part: [0, 0, 1, 1] }); else { S.box(L.black, u - r - 0.02, u + r + 0.02, z - r - 0.02, z + r + 0.02, 0, 0.05); S.pane(L.dial, u - r, u + r, z - r, z + r, 0.07, { part: [0, 0, 1, 1] }); }
   const half = 4.42, up = (133.6 - TOP) / (half - 2.45);
   helm(P, B, L.slate, [x, y], { half, z0: TOP, z1: 133.6, z2: 141.3, r: 2.45, cap: L.lead });
-  for (const [a, b] of [[[-1, -1], [1, -1]], [[1, -1], [1, 1]], [[1, 1], [-1, 1]], [[-1, 1], [-1, -1]]]) eave(P, B, L, [x + a[0] * half, y + a[1] * half], [x + b[0] * half, y + b[1] * half], TOP + 0.02, 0.35, { high: 0.14, pipes: a[1] < 0 && b[1] < 0 ? [0.86] : [], low: GROUND });
+  eavesAround(P, B, L, [x, y], half, TOP + 0.02, 0.35, { high: 0.14, pipes: [0.86], low: GROUND });
   for (const deg of [180, 270]) { const a = (deg * Math.PI) / 180, k = 3.75; dormer(P, B, { front: L.louver, slate: L.slate, edge: L.board }, [x + Math.cos(a) * k, y + Math.sin(a) * k, TOP + (half - k) * up], deg, { w: 0.62, h: 0.62, tip: 0.5, rise: up }); }
   dormer(P, B, { front: L.louver, slate: L.slate, edge: L.board }, [x, y + 4, TOP + (half - 4) * up], 90, { w: 1.6, h: 1.5, tip: 0.5, rise: up }); dormer(P, B, { front: L.louver, slate: L.slate, edge: L.lead }, [x + 1.75, y, 136.3], 0, { w: 0.6, h: 0.75, tip: 0.5, rise: 3.1 });
   P.turned(B, L.lead, [x, y], [[0.2, 140.7], [0.1, 141.2], [0.05, 141.5]], { sides: 8 }); ironCross(P, B, { iron: L.iron }, [x, y], 141.55, 1.75, { r: 0.14 }); cock(P, B, L.gold, [x, y], 143.3, { turn: 200 });
@@ -70,7 +70,7 @@ function nave(P) {
   const [x0, x1] = [w - 0.2, e + 0.25]; facet(P, B, L.slate, [[x0, s - o, EAVE], [x1, s - o, EAVE], [x1, MID, RIDGE], [x0, MID, RIDGE]]); facet(P, B, L.slate, [[x1, n + o, EAVE], [x0, n + o, EAVE], [x0, MID, RIDGE], [x1, MID, RIDGE]]);
   if (!P.light) P.rod(B, L.lead, [[x0, MID, RIDGE + 0.02], [x1, MID, RIDGE + 0.02]], 0.07, { sides: 6 });
   const W = P.wall(B, [w, n], [w, s]), E = P.wall(B, [e, s], [e, n]), l = n - s, c = MID - s, under = 0.12;
-  W.sheet(L.white, [[0, LOW], [l, LOW], [l, top(s) - under], [c, RIDGE - under], [0, top(n) - under]].slice()); const from = 125.05, side = [[0.95, 5.6], [l - 0.95 - 0, 0]];
+  W.sheet(L.white, [[0, LOW], [l, LOW], [l, top(s) - under], [c, RIDGE - under], [0, top(n) - under]]); const from = 125.05;
   const eyes = [1.95, l - 1.95].map((u) => pointed(u, 0.62, 118.6, 121.9, 123.1)); wall(P, E, L.white, 0, l, LOW, from - 0.5, eyes); for (const a of eyes) lancet(P, E, LANCET, a, { deep: 0.4, rim: 0.12, foils: 4, sill: 0.25 });
   const at = (z) => (RIDGE - under - z) / rise; E.sheet(L.white, [[0, from - 0.5], [l, from - 0.5], [c + at(from), from], [c - at(from), from]]); E.sheet(L.brick, [[c - at(from), from], [c + at(from), from], [c, RIDGE - under]], 0.02);
   if (!P.light) {
@@ -106,7 +106,7 @@ function choir(P) {
 
 /** The low sacristy on the north, joined to the church by a passage with a flat roof. */
 function sacristy(P) {
-  const [x0, x1, y0, y1] = [2.5, 8.75, 13.8, 19.9], EAVE = 117.85, o = 0.4, z = GROUND + 0.02, E = P.wall(B, [x1, y0], [x1, y1]), strip = [0.6, 5.5, 116.75, 117.4], gate = [0.35, 1.3, z, z + 2.1];
+  const [x0, x1, y0, y1] = [2.5, 8.75, 13.8, 19.9], EAVE = 117.85, o = 0.4, z = GROUND + 0.02, E = P.wall(B, [x1, y0], [x1, y1]), gate = [0.35, 1.3, z, z + 2.1];
   wall(P, E, L.white, 0, E.long, LOW, EAVE, [], P.light ? [] : [[2, 5.75, 116.65, 117.4], gate]); doorway(P, E, ...gate, L.door, { frame: 0, deep: 0.12 });
   for (const [a, b] of [[[x0, y0], [x1, y0]], [[x1, y1], [x0, y1]], [[x0, y1], [x0, y0]]]) { const f = P.wall(B, a, b); f.field(L.white, 0, f.long, LOW, EAVE); }
   if (!P.light) { E.reveal(L.paint, 2, 5.75, 116.65, 117.4, 0, 0.15); E.pane(L.glass, 2, 5.75, 116.65, 117.4, -0.14); E.ring(L.paint, 1.94, 5.81, 116.59, 117.46, 0.07, 0, 0.04, { skip: "" }); for (const u of [3.25, 4.5]) E.box(L.paint, u - 0.05, u + 0.05, 116.65, 117.4, -0.14, 0.03, { skip: "tb" }); if (!P.phone) for (let u = 2.12; u < 5.7; u += 0.125) E.box(L.black, u - 0.009, u + 0.009, 116.72, 117.33, -0.05, -0.035, { skip: "tb" }); }

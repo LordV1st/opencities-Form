@@ -1,7 +1,7 @@
 // Draws the church of St. Vitus in Sünninghausen near Oelde, and puts it on the map as a detailed model. Run it from the main folder:
 //   node site/scripts/art/oelde-vitus-suenninghausen.mjs
 // The walls follow photos and a 3D mesh that were only looked at and measured: every picture on them is drawn by code.
-import { clock, cock, coping, dialFace, eave, facet, helm, ironCross, lancet, panes, saint, slates } from "./oelde-kirchen-kit.mjs";
+import { clock, cock, coping, dialFace, eave, eavesAround, facet, helm, ironCross, lancet, panes, saint, slates, textured } from "./oelde-kirchen-kit.mjs";
 import { buttress, gablet, ledge, mold, pierced, pointed, stones } from "./oelde-gotik-kit.mjs";
 import { putOnMap } from "./oelde-park-kit.mjs";
 import { bricks, copper, frameOn, pen, sandstone, slats } from "./oelde-rathaus-kit.mjs";
@@ -16,10 +16,10 @@ const PICTURES = [
   copper({ base: "#6fae98", light: "#93cbb5", dark: "#3f7a6a" }), stones(512, 512, { W: 2.4, H: 1.2, high: [0.38, 0.42], long: [0.5, 1], tones: ["#b7aa90", "#a89a80", "#c2b69d", "#9c9079"], joint: "#8f866f", gap: 0.014, rough: 0.7, k: 23 }),
 ];
 const L = {
-  brick: { kind: 12, color: "#ffffff", picture: 0, size: [2.6, 2.56], flat: "#654738", under: 2 }, edge: { kind: 12, color: "#d8c8c4", picture: 0, size: [2.56, 2.6], flat: "#6b4437", under: 2 },
-  stone: { kind: 12, color: "#ffffff", picture: 1, size: [1.6, 1.6], flat: "#b59765", under: 1, worn: "#a7a38c" }, moss: { kind: 12, color: "#b9b89c", picture: 1, size: [1.6, 1.6], flat: "#837247", under: 1 }, base: { kind: 12, color: "#ffffff", picture: 7, size: [2.4, 1.2], flat: "#aea188", under: 0 },
-  slate: { kind: 12, color: "#ffffff", picture: 2, size: [2, 2.1], flat: "#4b4c4f", under: 3 }, cap: { kind: 3, color: "#3f4043" }, dial: { kind: 11, color: "#ffffff", picture: 3, flat: "#25231f", under: 4 },
-  glass: { kind: 11, color: "#ffffff", picture: 4, size: [0.6, 1.2], flat: "#434b50", under: 8 }, louver: { kind: 12, color: "#ffffff", picture: 5, size: [2, 1.2], flat: "#262321", under: 7 }, copper: { kind: 12, color: "#ffffff", picture: 6, size: [1.2, 2.4], flat: "#6aa993", under: 5 },
+  brick: textured(0, [2.6, 2.56], "#654738", 2), edge: textured(0, [2.56, 2.6], "#6b4437", 2, { color: "#d8c8c4" }),
+  stone: textured(1, [1.6, 1.6], "#b59765", 1, { worn: "#a7a38c" }), moss: textured(1, [1.6, 1.6], "#837247", 1, { color: "#b9b89c" }), base: textured(7, [2.4, 1.2], "#aea188", 0),
+  slate: textured(2, [2, 2.1], "#4b4c4f", 3), cap: { kind: 3, color: "#3f4043" }, dial: { kind: 11, color: "#ffffff", picture: 3, flat: "#25231f", under: 4 },
+  glass: { kind: 11, color: "#ffffff", picture: 4, size: [0.6, 1.2], flat: "#434b50", under: 8 }, louver: textured(5, [2, 1.2], "#262321", 7), copper: textured(6, [1.2, 2.4], "#6aa993", 5),
   cream: { kind: 4, color: "#d8cba8" }, statue: { kind: 1, color: "#d9cfb8" }, gold: { kind: 6, color: "#dcb95e" }, black: { kind: 7, color: "#17181b" }, iron: { kind: 5, color: "#33363a" }, zinc: { kind: 5, color: "#5f8478" }, board: { kind: 7, color: "#3a332d" }, patina: { kind: 5, color: "#4f8474" }, flat: { kind: 7, color: "#6d6c68" },
 };
 const LANCET = { trim: L.stone, glass: L.glass, bar: L.iron, ring: L.edge }, PIER = { quoin: L.brick, wall: L.brick, stone: L.moss };
@@ -74,7 +74,7 @@ function tower(P) {
 
   const [x, y] = [(w + e) / 2, (s + n) / 2], half = long / 2 + 0.38;
   helm(P, S, L.slate, [x, y], { half, z0: 162.25, z1: 164.8, z2: 177, r: 2.12, cap: L.cap });
-  for (const [a, b] of [[[-1, -1], [1, -1]], [[1, -1], [1, 1]], [[1, 1], [-1, 1]], [[-1, 1], [-1, -1]]]) eave(P, S, L, [x + a[0] * half, y + a[1] * half], [x + b[0] * half, y + b[1] * half], 162.27, 0.38, { high: 0.1, gutter: false });
+  eavesAround(P, S, L, [x, y], half, 162.27, 0.38, { high: 0.1, gutter: false });
   P.turned(S, L.patina, [x, y], [[0.16, 176.5], [0.11, 176.95], [0.09, 177.2]], { sides: 8 }); ironCross(P, S, { iron: L.iron, ball: L.patina }, [x, y], 177.45, 2.1, { r: 0.33 });
   cock(P, S, L.gold, [x, y], 179.55, { turn: 20 });
 }
@@ -84,7 +84,7 @@ function nave(P) {
   const [w, e, s, n] = [-10.85, 9.7, -2.95, 8.85], EAVE = 148.1, RIDGE = 154.1, bay = (e - w) / 5, over = 0.32, long = e - w;
   const side = (a, b, north) => {
     const f = P.wall(S, a, b), door = north ? 4.5 : -1, arches = Array.from({ length: 5 }, (_, i) => pointed((i + 0.5) * bay, 0.76, i + 0.5 === door ? 141.05 : 140.75, 145.25, 146.7)), hole = north ? [[door * bay - 0.56, door * bay + 0.56, GROUND, GROUND + 2.5]] : [];
-    pierced(P, { ...f, field: (l, u0, u1, z0, z1, o) => f.field(l, u0, u1, z0, z1, { ...o, holes: [...(o.holes ?? []), ...(P.light ? [] : hole)] }) }, L.brick, 0, long, LOW, EAVE, P.light ? [] : arches);
+    pierced(P, f, L.brick, 0, long, LOW, EAVE, P.light ? [] : arches, { square: P.light ? [] : hole });
     for (const a of arches) lancet(P, f, LANCET, a, { lights: 3, foils: 6, deep: 0.32 });
     for (let i = 0; i <= 5; i++) { const u = min(max(i * bay, 0.4), long - 0.4); pier(P, f, u - 0.4, u + 0.4, [{ z: 139.95, d: 1.15 }, { z: 143.8, d: 0.9 }, { z: 146.6, d: 0.6 }]); }
     for (let i = 0; i < 5; i++) { const [u0, u1] = [i * bay + 0.4, (i + 1) * bay - 0.4]; if (i + 0.5 === door) { foot(P, f, u0, door * bay - 0.85, 139.95); foot(P, f, door * bay + 0.85, u1, 139.95); } else foot(P, f, u0, u1, 139.95); }

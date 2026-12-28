@@ -195,10 +195,10 @@ The map began as a square of 6 km around the market square, and the villages of 
 
 Small ones are built in Blender, see `site/scripts/blender/README.md`. `oelde-kirchen-kit.mjs` has the parts of village churches, chapels and old walls.
 
-- **Holes in a wall must not touch each other or its edge.** The triangles then fill one of them in: half the windows of two churches were walled up, and only a picture showed it.
+- **Holes in a wall must not touch each other or its edge.** The triangles then fill one of them in: half the windows of two churches were walled up. `sheet` now says so.
 - **A phone draws a `plate` in one piece.** Cut a bent road into pieces yourself, or the ground comes through its middle.
 - **Keep raised ground 10 cm under the floor of a model.** The ground has a height only every 2 m.
-- **`clear.rails` in `extras/` takes the map's own rails off a bridge** that a model draws, and people still walk over it.
+- **A `deck` in a model takes the map's own rails off a small bridge** that it draws, and people still walk over it.
 
 ## The Marienhospital
 

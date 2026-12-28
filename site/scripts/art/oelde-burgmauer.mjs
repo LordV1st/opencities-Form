@@ -1,11 +1,11 @@
 // Draws the southern wall of the castle of Stromberg near Oelde, and puts it on the map as a detailed model. Run it from the main folder:
 //   node site/scripts/art/oelde-burgmauer.mjs
 // The wall follows photos and a 3D mesh that were only looked at and measured: every picture on it is drawn by code.
-import { putOnMap } from "./oelde-park-kit.mjs";
-import { cloud, hash } from "./oelde-park-kit.mjs";
+import { cloud, hash, putOnMap } from "./oelde-park-kit.mjs";
 import { stones } from "./oelde-gotik-kit.mjs";
 import { chances, frameOn, pen, relief, rgb, spotOn } from "./oelde-rathaus-kit.mjs";
-import { unit } from "./tools.mjs";
+import { textured } from "./oelde-kirchen-kit.mjs";
+import { along, unit } from "./tools.mjs";
 
 const { hypot, max, min, round } = Math;
 /** The wall's grid: x runs along it to the northeast, and the path lies on the side of the negative y. */
@@ -24,9 +24,7 @@ const PICTURES = [
   stones(1024, 640, { W: 4, H: 2.5, high: [0.045, 0.14], long: [0.12, 0.55], tones: ["#b3afa4", "#a5a196", "#bfbbae", "#98948b", "#aaa594", "#8c8880", "#b4a88e", "#a58e6f"], joint: "#77726a", gap: 0.013, rough: 1.5, spread: 0.26, common: 1.7, wave: 0.034, k: 83 }),
   relief(256, 256, (u, v) => { const a = cloud(u, v, 70, 13, 2), b = cloud(u, v, 26, 17, 3); return [...rgb("#7d7568").map((q) => q * (0.62 + a * 0.5 + b * 0.25)), 0.25 + a * 0.6]; }), meadow,
 ];
-const L = { stone: { kind: 12, color: "#ffffff", picture: 0, size: [4, 2.5], flat: "#aaa69a", under: 1 }, cope: { kind: 12, color: "#ffffff", picture: 1, size: [1, 1], flat: "#767066", under: 1 }, earth: { kind: 12, color: "#ffffff", picture: 2, size: [2.4, 2.4], flat: "#656842", under: 0 } };
-
-const between = (list, x) => { if (x <= list[0][0]) return list[0][1]; for (let i = 1; i < list.length; i++) if (x <= list[i][0]) { const [[a, p], [b, q]] = [list[i - 1], list[i]]; return p + ((q - p) * (x - a)) / (b - a); } return list.at(-1)[1]; };
+const L = { stone: textured(0, [4, 2.5], "#aaa69a", 1), cope: textured(1, [1, 1], "#767066", 1), earth: textured(2, [2.4, 2.4], "#656842", 0) };
 
 /** One part of the wall: where a spot of its face lies, and how long it is. */
 function part({ line, tops, lean }) {
@@ -38,7 +36,7 @@ function part({ line, tops, lean }) {
     const other = a < blend ? near(i - 1) : b < blend ? near(i + 1) : out(way), much = 0.5 * (1 - min(a, b, blend) / blend), own = out(way);
     return { spot: [p[0] + way[0] * a, p[1] + way[1] * a], out: unit([own[0] * (1 - much) + other[0] * much, own[1] * (1 - much) + other[1] * much]) };
   };
-  const top = (s) => between(tops, at(s).spot[0]);
+  const top = (s) => along(tops, at(s).spot[0]);
   /** From [along the wall, into it, height] to the wall's grid. The face leans back, and a little more near the ground. */
   const F = ([s, y, z]) => { const { spot, out } = at(max(0, min(far, s))), high = top(s), t = max(0, (high - z) / 4.5), d = lean * t * (0.7 + 0.3 * t) - y; return B([spot[0] + out[0] * d, spot[1] + out[1] * d, z]); };
   return { F, at, top, far, corners: legs.slice(1).map((l) => l.from) };
@@ -63,7 +61,7 @@ function above(P, w, back) {
   if (P.light) return;
   // Behind the wall the map's own ground still slopes, because it has a height only every 2 m.
   const [x0, x1] = [w.at(0).spot[0], w.at(w.far).spot[0]], m = max(1, round((x1 - x0) / (P.phone ? 4 : 2))), X = (i) => x0 + ((x1 - x0) * i) / m, inner = (x) => { let y = 0; for (let s = 0; s <= w.far; s += 0.25) { const { spot } = w.at(s); if (Math.abs(spot[0] - x) < 0.6) y = max(y, spot[1]); } return y + 0.42; }, depths = [0, 0.35, 0.7, 1];
-  const G = (x, t) => { const y0 = min(inner(max(x0 + 0.6, min(x1 - 0.6, x))), back - 1), y = y0 + (back - y0) * t, high = between(PARTS.find((p) => w === p.made).tops, x) - 0.32, end = B.ground([x, back]) + 0.03; return [x, y, max(B.ground([x, y]) + 0.03, high + (end - high) * t * t)]; };
+  const G = (x, t) => { const y0 = min(inner(max(x0 + 0.6, min(x1 - 0.6, x))), back - 1), y = y0 + (back - y0) * t, high = along(PARTS.find((p) => w === p.made).tops, x) - 0.32, end = B.ground([x, back]) + 0.03; return [x, y, max(B.ground([x, y]) + 0.03, high + (end - high) * t * t)]; };
   for (let i = 0; i < m; i++) for (let j = 0; j + 1 < depths.length; j++) { const four = [G(X(i), depths[j]), G(X(i + 1), depths[j]), G(X(i + 1), depths[j + 1]), G(X(i), depths[j + 1])]; P.quad(L.earth, four.map(B), { uv: four.map(([x, y]) => spotOn(L.earth, x, y)) }); }
 }
 /** Courses of larger stones that carry the wall, each a little wider than the one above it. */

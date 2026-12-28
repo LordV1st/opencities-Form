@@ -1,12 +1,12 @@
 // Draws the old windmill in Lette near Oelde, and puts it on the map as a detailed model. Run it from the main folder:
 //   node site/scripts/art/oelde-windmuehle-lette.mjs
 // The walls follow a photo and a 3D mesh that were only looked at and measured: every picture on them is drawn by code.
-import { facet } from "./oelde-kirchen-kit.mjs";
+import { facet, textured } from "./oelde-kirchen-kit.mjs";
 import { fromSvg, putOnMap } from "./oelde-park-kit.mjs";
 import { arched, beside, boards, bricks, frameOn, pantiles, pen, rad, spotOn } from "./oelde-rathaus-kit.mjs";
 import { sub } from "./tools.mjs";
 
-const { abs, ceil, cos, max, min, PI, round, sin, sqrt } = Math;
+const { ceil, cos, max, min, PI, sin, sqrt } = Math;
 /** The mill's grid: x runs out of the gate to the southwest, and 90 degrees is on the right of someone who looks at the gate. */
 const M = frameOn(441689.75, 5746326, 236);
 /** The house beside it, with eight sides. */
@@ -23,9 +23,9 @@ const PICTURES = [
   boards({ colors: ["#965522", "#81481c", "#643614"], n: 6, k: 21, groove: 0.05 }), boards({ colors: ["#51423a", "#443731", "#352b27"], n: 4, k: 31, groove: 0.03 }), cross, millstone, pantiles({ tones: ["#c17a5a", "#b87152", "#c98463", "#b16a4d"], k: 15 }),
 ];
 const L = {
-  brick: { kind: 12, color: "#ffffff", picture: 0, size: [2.96, 2.46], flat: "#5b463c", under: 2 }, dark: { kind: 12, color: "#c9c0bb", picture: 0, size: [2.96, 2.46], flat: "#4b3b34", under: 2 }, edge: { kind: 12, color: "#ffffff", picture: 1, size: [1.05, 1.85], flat: "#6b483c", under: 2 },
-  gate: { kind: 12, color: "#ffffff", picture: 2, size: [1.25, 2.5], flat: "#95551f", under: 7 }, wood: { kind: 12, color: "#ffffff", picture: 3, size: [0.6, 2.4], flat: "#483a33", under: 7 }, gray: { kind: 12, color: "#d8cfc8", picture: 3, size: [0.6, 2.4], flat: "#5d5049", under: 7 },
-  pane: { kind: 11, color: "#ffffff", picture: 4, flat: "#8a8f92", under: 8 }, disc: { kind: 12, color: "#ffffff", picture: 5, flat: "#aa9e8d", under: 1 }, tile: { kind: 12, color: "#ffffff", picture: 6, size: [1.8, 1.9], flat: "#bb7556", under: 9 },
+  brick: textured(0, [2.96, 2.46], "#5b463c", 2), dark: textured(0, [2.96, 2.46], "#4b3b34", 2, { color: "#c9c0bb" }), edge: textured(1, [1.05, 1.85], "#6b483c", 2),
+  gate: textured(2, [1.25, 2.5], "#95551f", 7), wood: textured(3, [0.6, 2.4], "#483a33", 7), gray: textured(3, [0.6, 2.4], "#5d5049", 7, { color: "#d8cfc8" }),
+  pane: { kind: 11, color: "#ffffff", picture: 4, flat: "#8a8f92", under: 8 }, disc: textured(5, undefined, "#aa9e8d", 1), tile: textured(6, [1.8, 1.9], "#bb7556", 9),
   cap: { kind: 3, color: "#35302e" }, ridge: { kind: 3, color: "#45403d" }, iron: { kind: 5, color: "#1f1e1e" }, white: { kind: 4, color: "#e6e4de" }, glass: { kind: 8, color: "#38424b" }, stone: { kind: 1, color: "#cfc8ba" }, rim: { kind: 1, color: "#9c907f" }, zinc: { kind: 5, color: "#7c7f80" },
 };
 /** The spot `r` meters from the middle toward an angle of the mill's grid. */

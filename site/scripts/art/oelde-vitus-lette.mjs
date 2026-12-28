@@ -1,7 +1,7 @@
 // Draws the church of St. Vitus in Lette near Oelde with its courtyard, and puts it on the map as a detailed model. Run it from the main folder:
 //   node site/scripts/art/oelde-vitus-lette.mjs
 // The walls follow photos and a 3D mesh that were only looked at and measured: every picture on them is drawn by code.
-import { arch, bands, clock, dialFace, dormer, eave, facet, frieze, helm, ironCross, oculus, panes, portal, portalOf, slates, twin, window, zigzag } from "./oelde-kirchen-kit.mjs";
+import { arch, bands, clock, dialFace, dormer, eave, eavesAround, facet, frieze, helm, ironCross, oculus, panes, portal, portalOf, slates, textured, twin, window, zigzag } from "./oelde-kirchen-kit.mjs";
 import { course, ledge, pierced, stones } from "./oelde-gotik-kit.mjs";
 import { putOnMap } from "./oelde-park-kit.mjs";
 import { bricks, frameOn, pen, sandstone, slats } from "./oelde-rathaus-kit.mjs";
@@ -19,15 +19,15 @@ const PICTURES = [
   dialFace, zigzag({ colors: ["#7d4527", "#743e22", "#86502f"], turns: 4 }), zigzag({ colors: ["#4b2722", "#43221e", "#54302a"], turns: 4, k: 29 }), panes(), slats({ color: "#5b5148", n: 8 }), slats({ color: "#e4e4de", n: 8 }), panes({ base: [70, 80, 88], across: 4, rows: 6, lead: "#e6e6e0", k: 3 }),
 ];
 const L = {
-  pale: { kind: 12, color: "#ffffff", picture: 0, size: [3.2, 3.2], flat: "#c9bc9c", under: 0 }, old: { kind: 12, color: "#ffffff", picture: 1, size: [3.2, 3.2], flat: "#bfaf8d", under: 0 }, brown: { kind: 12, color: "#ffffff", picture: 2, size: [3.2, 3.2], flat: "#a48460", under: 0 },
-  ochre: { kind: 12, color: "#ffffff", picture: 3, size: [1.6, 1.6], flat: "#c39c69", under: 1, worn: "#cfc5b4" }, weathered: { kind: 12, color: "#a99f98", picture: 3, size: [1.6, 1.6], flat: "#816c50", under: 1 }, light: { kind: 12, color: "#f6f8ff", picture: 0, size: [6.4, 6.4], flat: "#cdc5b0", under: 1 },
+  pale: textured(0, [3.2, 3.2], "#c9bc9c", 0), old: textured(1, [3.2, 3.2], "#bfaf8d", 0), brown: textured(2, [3.2, 3.2], "#a48460", 0),
+  ochre: textured(3, [1.6, 1.6], "#c39c69", 1, { worn: "#cfc5b4" }), weathered: textured(3, [1.6, 1.6], "#816c50", 1, { color: "#a99f98" }), light: textured(0, [6.4, 6.4], "#cdc5b0", 1, { color: "#f6f8ff" }),
   smooth: { kind: 1, color: "#cfc3a6" }, carved: { kind: 1, color: "#b98f5c" }, pale_: { kind: 1, color: "#cbbf9f" }, band: { kind: 1, color: "#c3b7a2" },
-  slate: { kind: 12, color: "#ffffff", picture: 4, size: [2, 2.1], flat: "#5a5b60", under: 3 }, cap: { kind: 3, color: "#4b4c51" }, brick: { kind: 12, color: "#ffffff", picture: 5, size: [2.1, 2.08], flat: "#8c5b48", under: 2 },
-  dial: { kind: 11, color: "#ffffff", picture: 6, flat: "#25231f", under: 4 }, door: { kind: 12, color: "#ffffff", picture: 7, flat: "#6c3d23", under: 7 }, gate: { kind: 12, color: "#ffffff", picture: 8, flat: "#43241f", under: 7 },
-  glass: { kind: 11, color: "#ffffff", picture: 9, size: [0.6, 1.2], flat: "#3b444c", under: 8 }, louver: { kind: 12, color: "#ffffff", picture: 10, size: [1, 0.8], flat: "#3f3933", under: 7 }, blind: { kind: 12, color: "#ffffff", picture: 11, size: [3, 1.6], flat: "#c4c5c0", under: 4 }, grid: { kind: 11, color: "#ffffff", picture: 12, size: [1.2, 2.4], flat: "#8b9296", under: 8 },
+  slate: textured(4, [2, 2.1], "#5a5b60", 3), cap: { kind: 3, color: "#4b4c51" }, brick: textured(5, [2.1, 2.08], "#8c5b48", 2),
+  dial: { kind: 11, color: "#ffffff", picture: 6, flat: "#25231f", under: 4 }, door: textured(7, undefined, "#6c3d23", 7), gate: textured(8, undefined, "#43241f", 7),
+  glass: { kind: 11, color: "#ffffff", picture: 9, size: [0.6, 1.2], flat: "#3b444c", under: 8 }, louver: textured(10, [1, 0.8], "#3f3933", 7), blind: textured(11, [3, 1.6], "#c4c5c0", 4), grid: { kind: 11, color: "#ffffff", picture: 12, size: [1.2, 2.4], flat: "#8b9296", under: 8 },
   gold: { kind: 6, color: "#dcb95e" }, black: { kind: 7, color: "#17181b" }, iron: { kind: 5, color: "#2e3032" }, zinc: { kind: 5, color: "#6b7073" }, board: { kind: 7, color: "#4a443d" }, white: { kind: 4, color: "#e6e4dc" }, dark: { kind: 7, color: "#3a2a22" }, see: { kind: 8, color: "#3c474b" }, wood: { kind: 7, color: "#a8794c" }, green: { kind: 5, color: "#2f4437" },
 };
-const OPEN = { trim: L.weathered, pane: L.glass }, RIM = { trim: L.light, glass: L.glass, bar: L.black, zinc: L.zinc, board: L.board };
+const RIM = { trim: L.light, glass: L.glass, bar: L.black, zinc: L.zinc, board: L.board };
 
 /** The tower: a lower part with the portal, and above a ledge two rows of twin windows between flat strips, under a slate spire. */
 function tower(P) {
@@ -50,7 +50,7 @@ function tower(P) {
         const rows = [arch(a.c, 0.5, 91.35, 93.72), ...(i === 1 ? [] : [arch(a.c, 0.5, 85.65, 87.85)])];
         f.solid(L.pale, a.ring(0, P.phone ? 4 : 8), 0, -0.1, { front: false });
         // The back of a hollow is a wall of its own, cut where the arch begins.
-        pierced(P, { ...f, field: (look, u0, u1, z0, z1, q) => f.field(look, u0, u1, z0, z1, { ...q, d: -0.1 }), sheet: (look, r) => f.sheet(look, r, -0.1) }, L.pale, a.c - a.w, a.c + a.w, 84.25, a.zs, rows.map((r) => (r.zt > a.zs ? arch(r.c, r.w, r.z0, r.zt) : r)));
+        pierced(P, f, L.pale, a.c - a.w, a.c + a.w, 84.25, a.zs, rows.map((r) => (r.zt > a.zs ? arch(r.c, r.w, r.z0, r.zt) : r)), { d: -0.1 });
         f.sheet(L.pale, a.ring(0, P.phone ? 4 : 8, a.zs), -0.1, { holes: [] });
         rows.forEach((r, j) => twin(P, f, { trim: L.weathered, pane: j ? L.glass : L.louver }, r, { d: -0.1 }));
         frieze(P, f, L.weathered, a.c - a.w, a.c + a.w, 89.45, 89.95, 5, { d: -0.1, out: 0.08, back: L.ochre }); ledge(P, f, L.weathered, a.c - a.w, a.c + a.w, 90.05, 0.1, { high: 0.06, face: 0.04 });
@@ -62,7 +62,7 @@ function tower(P) {
   });
   const [x, y] = [(w0 + e0) / 2, (s0 + n0) / 2], half = long / 2 + 0.36;
   helm(P, F, L.slate, [x, y], { half, z0: 95.35, z1: 98.2, z2: 111.3, r: 2.35, cap: L.cap });
-  for (const [a, b] of [[[-1, -1], [1, -1]], [[1, -1], [1, 1]], [[1, 1], [-1, 1]], [[-1, 1], [-1, -1]]]) eave(P, F, L, [x + a[0] * half, y + a[1] * half], [x + b[0] * half, y + b[1] * half], 95.36, 0.38, { high: 0.1, gutter: false });
+  eavesAround(P, F, L, [x, y], half, 95.36, 0.38, { high: 0.1, gutter: false });
   P.turned(F, L.zinc, [x, y], [[0.16, 111], [0.12, 111.35], [0.05, 111.5]], { sides: 8 }); ironCross(P, F, { iron: L.iron }, [x, y], 111.55, 2, { turn: 90 });
   if (!P.light) { const f = P.wall(F, [x - half, y + 0.3], [x - half, y - 0.3]); f.box(L.zinc, 0.3, 0.75, 96.75, 97.35, -1.9, -1.35); }
 }
@@ -77,7 +77,7 @@ function nave(P) {
     const [a, b] = [eyes[0] - 1.3, eyes[1] + 1.3], n = P.phone ? 12 : 28, round = eyes.map((c) => Array.from({ length: n }, (_, i) => [c + 0.82 * Math.cos((i / n) * 2 * Math.PI), 76.5 + 0.82 * Math.sin((i / n) * 2 * Math.PI)]));
     S.sheet(L.old, [[a, 75.4], [b, 75.4], [b, 77.6], [a, 77.6]], 0, { holes: round });
     S.field(L.old, 0, a, 75.4, 77.6); S.field(L.old, b, door.c - 1.6, 75.4, 77.6); S.field(L.old, 0, door.c - 1.6, LOW, 75.4);
-    pierced(P, S, L.old, 0, door.c - 1.6, 77.6, wallTop, [windows[0]]); pierced(P, S, L.old, door.c - 1.6, S.long, 78.6, wallTop, [windows[1]]); S.field(L.old, door.c + 1.6, S.long, LOW, 78.6); S.field(L.old, door.c - 1.6, door.c - 1.6, 77.6, 78.6);
+    pierced(P, S, L.old, 0, door.c - 1.6, 77.6, wallTop, [windows[0]]); pierced(P, S, L.old, door.c - 1.6, S.long, 78.6, wallTop, [windows[1]]); S.field(L.old, door.c + 1.6, S.long, LOW, 78.6);
     // The portal sits in a block that stands out from the wall.
     const D = P.wall(F, [door.c - 1.6 - 11.9, 2.75], [door.c + 1.6 - 11.9, 2.75]), own = { ...door, c: 1.6 }; pierced(P, D, L.light, 0, 3.2, LOW, 78.5, [portalOf(own)]);
     portal(P, D, { trim: L.ochre, stone: L.pale_, door: L.door, iron: L.iron, carved: L.pale_ }, own);
@@ -116,7 +116,7 @@ function nave(P) {
 function hall(P) {
   const [w, e, s, n] = [3.6, 24.6, -16.8, 18.5], TOP = 83.1, heights = [76.8, 77.5, 78.5, 79.4, 80.3, 81.4, 82.4], big = (c) => arch(c, 0.95, 79.35, 82.05);
   const wall = (a, b, arches, { more = [], from = LOW } = {}) => {
-    const f = P.wall(H, a, b), real = P.light ? [] : arches; pierced(P, { ...f, field: (look, u0, u1, z0, z1, q) => f.field(look, u0, u1, z0, z1, { ...q, holes: [...(q.holes ?? []), ...(P.light ? [] : more)] }) }, L.brick, 0, f.long, from, TOP, real);
+    const f = P.wall(H, a, b), real = P.light ? [] : arches; pierced(P, f, L.brick, 0, f.long, from, TOP, real, { square: P.light ? [] : more });
     bands(P, f, L.band, 0, f.long, heights.filter((z) => z > from), 0.13, [...arches.map((a) => [a.c - a.w - 0.2, a.c + a.w + 0.2, a.z0 - 0.15, a.zt + 0.2]), ...more]);
     for (const a of arches) window(P, f, { trim: L.band, glass: L.grid, bar: L.white }, a, { frame: 0.2, deep: 0.25, bars: [4, 6] });
     for (const [a, b, z0, z1] of more) { if (P.light) { f.pane(L.grid, a, b, z0, z1, 0.02); continue; } f.reveal(L.brick, a, b, z0, z1, 0, 0.18); f.pane(L.grid, a, b, z0, z1, -0.17, { part: [0, 0, 1, 1] }); f.ring(L.band, a - 0.12, b + 0.12, z0 - 0.12, z1 + 0.12, 0.12, 0, 0.03, { skip: "" }); }

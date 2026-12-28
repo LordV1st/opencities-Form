@@ -157,6 +157,7 @@ const USED = {
   "nDOM50": ["Geobasis NRW, 3D-Messdaten und Oberflächenmodell (nDOM50)", "Standorte und Höhen der Bäume, dazu Form und Höhe der Hochspannungsmasten und der Verlauf ihrer Seile"],
   "Baumartenklassifikation": ["Landesbetrieb Wald und Holz Nordrhein-Westfalen, Baumartenklassifikation NRW", "Baumarten in Wäldern und vielen Hecken, vom Land aus Satellitenbildern von 2022 und 2023 berechnet, in neun Gruppen und Quadraten von zehn Metern. Kiefern und Fichten sind mit dem Luftbild vom März 2026 abgeglichen"],
   "3D-Mesh": ["Geobasis NRW, 3D-Mesh, Flüge im Mai und Juni 2024", "Farben der Hauswände, Boden der Innenstadt sowie Formen und Höhen der Schulen, nachbearbeitet"],
+  "Wikimedia Commons": ["Wikimedia Commons", "Fotos als Vorlage für die nachgebauten Denkmäler. Die Namen der Fotografen stehen weiter unten"],
   "Schrägluftbilder": ["Kreis Warendorf, 3D-Mesh aus Schrägluftbildern von 2019", "Höhen und Dachformen von drei Kirchen, der Kapelle St. Georg, der Windmühle in Lette, der Burgmauer in Stromberg und von Haus Geist, zusammen mit Fotos und dem Luftbild vom März 2026. Das Mesh selbst zeigt die Karte nicht"],
   "bDOM50": ["Geobasis NRW, bildbasiertes Oberflächenmodell (bDOM50), Flug im März 2026", "Formen und Höhen im Bewegungspark, ergänzt nach dem Luftbild und eigenen Fotos"],
   "Historische Karten": ["Geobasis NRW, Preußische Uraufnahme und Neuaufnahme", "Karten um 1840 und um 1900 in der Zeitreise, zugeschnitten und verkleinert"],
