@@ -22,6 +22,7 @@ import { added, besides, correct, moved, renamed, roofless } from "./korrigieren
 import { SOURCES } from "./live/quellen.js";
 import { madeFrom, photographersOf, REBUILT, tappable } from "./nachgebaut.mjs";
 import { inWords, monthOf, number } from "./seite/bau.js";
+import { FEW } from "./seite/einwohner.js";
 import { wordsOf } from "./seite/natur.js";
 
 const here = dirname(fileURLToPath(import.meta.url)), root = join(here, ".."), made = join(root, ".cache/eigene-seite"), out = join(made, "oelde"), final = process.argv.includes("--fertig");
@@ -182,6 +183,8 @@ for (const source of live) if (source.credit) sources.push(credit(source.credit)
 if (Object.values(about).some((b) => b.website)) sources.push(`<li>${link("https://www.wikidata.org/wiki/Wikidata:Licensing", "Wikidata")}: Internetseiten einzelner Gebäude. ${licensed("CC0-1.0")}</li>`);
 const census = json(join(here, "baualter.json"));
 sources.push(`<li>${link("https://www.destatis.de/DE/Themen/Gesellschaft-Umwelt/Bevoelkerung/Zensus2022/_inhalt.html", `© ${census.source}, 2025`)}: Alter der Wohnhäuser in Feldern von 100 mal 100 Metern, Stand ${inWords(census.counted)}. Daten verändert: auf Oelde zugeschnitten, die Jahre ab 2010 zusammengefasst und je Feld die häufigste Zeit als Farbe gezeigt. Lizenz: ${LICENSES["Datenlizenz Deutschland Namensnennung 2.0"]}</li>`);
+const living = json(join(here, "einwohner.json"));
+sources.push(`<li>${link("https://www.destatis.de/DE/Themen/Gesellschaft-Umwelt/Bevoelkerung/Zensus2022/_inhalt.html", `© ${living.source}, 2025`)}: Zahl der Menschen, die in Feldern von 100 mal 100 Metern wohnen, Stand ${inWords(living.counted)}. Daten verändert: auf Oelde zugeschnitten und Felder mit höchstens ${FEW} Menschen zu einer Stufe zusammengefasst. Lizenz: ${LICENSES["Datenlizenz Deutschland Namensnennung 2.0"]}</li>`);
 sources.push(`<li>${link("https://www.opengeodata.nrw.de/produkte/umwelt_klima/energie/solarkataster/photovoltaik/", potential.source)}, Stand ${monthOf(`${potential.edition}-01`)}: Wie viel Solarstrom einzelne Dächer liefern könnten, berechnet aus einem Laserscan von ${potential.scanned}. Daten verändert: Umrisse vereinfacht und auf die Dächer dieser Karte gelegt, Zahlen gerundet, Nummern der Gebäude weggelassen. Lizenz: ${LICENSES["Datenlizenz Deutschland Zero 2.0"]}</li>`);
 const nature = json(join(here, "naturkalender.json")), [, , hazelThen, hazelNow] = nature.signs["hazel.bloom"];
 sources.push(`<li>${link("https://opendata.dwd.de/climate_environment/CDC/observations_germany/phenology/annual_reporters/", nature.source)}: Wann Pflanzen ${nature.years.join(" und ")} blühten, grün wurden und geerntet wurden, abgerufen am ${inWords(nature.read)}. Daten verändert: Orte im Umkreis von ${nature.reach} km ausgewählt, die Mitte ihrer Termine und Mittelwerte über viele Jahre berechnet. ${licensed(nature.license)}</li>`);

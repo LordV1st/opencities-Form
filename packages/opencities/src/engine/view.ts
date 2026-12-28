@@ -600,8 +600,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     fields.show(next);
     if (had && !fields.chosen) onField?.(null);
   };
-  /** What people see at a spot on the screen, in pixels: the ground, or a house in front of it. */
-  const spotUnder = (px: number, py: number) => { const ray = rayAt((px / width) * 2 - 1, 1 - (py / height) * 2), below = groundUnder(ray), far = clearFor(ray, everySolid()); return far < (below?.far ?? Infinity) ? ray.at(far, new THREE.Vector3()) : below; };
+  /** What people see at a spot on the screen, in pixels, and how far away it is: the ground, or a house in front of it. */
+  const spotUnder = (px: number, py: number) => { const ray = rayAt((px / width) * 2 - 1, 1 - (py / height) * 2), below = groundUnder(ray), far = clearFor(ray, everySolid()); if (far >= (below?.far ?? Infinity)) return below; const { x, z } = ray.at(far, new THREE.Vector3()); return { x, z, far }; };
   /** While a page has colors over the whole land, a tap asks for the spot. */
   const chooseWash = (px: number, py: number) => {
     if (!wash?.on) return false;
@@ -610,10 +610,11 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     if (p) { const at = latLon(p.x, p.z); wash.choose(at); onWash?.(at); }
     return true;
   };
-  /** While a page has areas over the city, a tap asks for the area whose color people see there, on the ground or on a house. */
+  /** While a page has areas over the city, a tap asks for the area whose color people see there, on the ground, on a house or on its column. */
   const chooseArea = (px: number, py: number) => {
     if (!overlay?.on) return false;
-    const dot = overlay.under(px, py, camera, width, height), p = dot ? null : spotUnder(px, py), all = dot ? [dot.area] : p ? overlay.at(p.x, p.z) : [], area = all[0] ?? null;
+    const dot = overlay.under(px, py, camera, width, height), p = dot ? null : spotUnder(px, py), column = dot ? null : overlay.column(rayAt((px / width) * 2 - 1, 1 - (py / height) * 2), p?.far ?? Infinity);
+    const all = dot ? [dot.area] : column !== null ? [column] : p ? overlay.at(p.x, p.z) : [], area = all[0] ?? null;
     select(null);
     overlay.choose(area);
     onArea?.(area, all);
