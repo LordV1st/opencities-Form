@@ -158,12 +158,12 @@ export const items = (list) => {
 };
 /** Numbers beside each other: a name, a bar as long as the number and the number itself. */
 export const bars = (list) => { const box = make("ul", "", { className: "bars" }), most = Math.max(...list.map((b) => b.value)); for (const { name, value, color } of list) { const li = make("li"), bar = make("b"); bar.style.cssText = `width:${(value / most) * 100}%;background:${color}`; li.append(make("span", name), bar, make("small", number(value))); box.append(li); } return box; };
-/** Numbers for things in two directions: `head` names the columns, and each line has a name and a cell for each column, with a `color` and a `label`, or nothing where nobody knows. */
+/** Numbers for things in two directions: `head` names the columns, and each line has a name and a cell for each column, with a `label` and maybe a `color`, or nothing where nobody knows. */
 export const table = ({ caption, head, lines }) => {
   const box = make("table", "", { className: "cross" }), row = (...cells) => box.insertRow().append(...cells);
   box.append(make("caption", caption));
   row(make("td"), ...head.map((name) => make("th", name, { scope: "col" })));
-  for (const { name, cells } of lines) row(make("th", name, { scope: "row" }), ...cells.map((it) => { if (!it) return make("td", "–"); const cell = make("td", it.label), dot = make("i"); dot.style.background = it.color; cell.prepend(dot); return cell; }));
+  for (const { name, cells } of lines) row(make("th", name, { scope: "row" }), ...cells.map((it) => { if (!it) return make("td", "–"); const cell = make("td", it.label); if (it.color) { const dot = make("i"); dot.style.background = it.color; cell.prepend(dot); } return cell; }));
   return box;
 };
 /** What stands behind the numbers, folded away: the words of some templates of the page. */
