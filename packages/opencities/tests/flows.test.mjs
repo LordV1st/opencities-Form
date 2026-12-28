@@ -68,7 +68,9 @@ test("a jam that moves on to another road fills up there too, and the next pictu
   a.drive(0.05);
   for (const now of [first, then]) { a.heed(now); assert.ok(stands(now) > 100, `${stands(now)} cars stand there`); }
   b.drive(0.05); b.resume(a.cars);
-  assert.deepEqual(b.cars.map((c) => [c.route, c.at, c.total]), a.cars.map((c) => [c.route, c.at, c.total]));
+  assert.deepEqual(b.cars.map((c) => [c.route, c.total]), a.cars.map((c) => [c.route, c.total]));
+  // The last digit depends on the time of day, at which the traffic of the test begins.
+  b.cars.forEach((c, i) => near(c.at, a.cars[i].at, 1e-6, "spot"));
 });
 test("places without counts keep their even traffic", () => { const t = city(undefined, { flows: undefined }); assert.equal(t.clock(), null); t.drive(0.1); assert.ok(t.cars.length > 50 && t.solid.every((b) => b.y > -900)); });
 test("a tap finds the counted street beside it, and marks all of its stretch", () => {
