@@ -54,7 +54,7 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
   const motorDecks = deckPaths ? decks.filter((_, i) => !deckPaths[i] || deckPaths[i] === "lanes") : decks;
   let walk: number[][] | undefined;
   void file.then((f) => { walk = f?.paths?.walk; });
-  const avatar = await loadAvatar(folder, name, renderer, city.light);
+  const avatar = await loadAvatar(folder, name, renderer, city.skin);
   if (cancelled()) { avatar.dispose(); return null; }
   const ground = pavedOn(city.ground, floors), walls = worldOf(solids, ground, decks, roofsNear(street ? [] : city.pieces()), tunnels, pits, deckPaths), streetsNow = city.streets(), net = roadsOf(streetsNow), things = thingsOf(ground, net);
   /** Buildings, and also trees, posts and cars, and the platforms of a bus station. */
@@ -220,7 +220,7 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
   } else if (start.high !== undefined) aloft(start.high, start.facing);
   avatar.group.position.copy(at);
   addTraveler(city.scene, avatar.group, avatar.jets, lamp.group, bubble.sprite, label.sprite);
-  const streets = streetsOf(city.scene, roads, green, city.surface, city.skin, city.country, pits, city.rough, city.paved), surface = { ...city.skin.uniforms, ...city.light }, posts = postsOf(city.scene, net, walls, surface, city.spots, city.dim, left, things.stand, city.country, stands);
+  const streets = streetsOf(city.scene, roads, green, city.surface, city.skin, city.country, pits, city.rough, city.paved), posts = postsOf(city.scene, net, walls, city.skin.uniforms, city.spots, city.dim, left, things.stand, city.country, stands);
   const who: Body[] = [];
   let standing = 0;
   // Traffic follows the same lights that people see.
@@ -234,7 +234,7 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
       streets.paths(f.paths);
       posts.keepClear(roadsOf([...f.paths.cycles, ...f.paths.blue, ...f.paths.walk]));
     }
-    shops = shopsOf(city.scene, walls, net, f, spot, surface, city.closeUp.small);
+    shops = shopsOf(city.scene, walls, net, f, spot, city.skin.uniforms, city.closeUp.small);
   });
   const caster = new THREE.Raycaster();
   const poseCar = (dt: number, floor: number, hovering: boolean, boost: boolean, wheel: number, pedaling = false) => {
@@ -276,7 +276,7 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
   const poseAvatar = (dt: number) => {
     if (driving && car!.seat) { car!.seat.getWorldPosition(avatar.group.position); car!.seat.getWorldQuaternion(avatar.group.quaternion); }
     else { avatar.group.position.copy(at); avatar.group.rotation.set(0, turn, 0); }
-    avatar.step(dt);
+    avatar.step(dt, (x, z) => world.floor(x, at.y, z));
   };
 
   return {
@@ -371,7 +371,7 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
     /** Tells someone each time driving or hovering starts or stops. */
     watch(f: (d: Doing) => void) { tell = f; say(); },
     /** Another person is here, or has moved. `car` is the file of the car. */
-    meet(id: string, who: string, step: Other, car: string, name = "") { if (!closed()) (others ??= othersOf({ scene: city.scene, light: city.light, renderer, ground: world.ground, folder, car })).set(id, who, step, name); },
+    meet(id: string, who: string, step: Other, car: string, name = "") { if (!closed()) (others ??= othersOf({ scene: city.scene, light: city.light, skin: city.skin, renderer, ground: world.ground, folder, car })).set(id, who, step, name); },
     /** They left. Without an id, everybody did. */
     part(id?: string) { if (id === undefined) others?.clear(); else others?.remove(id); },
     /** Someone got on another person's ride, or on this person's with `ME`, or off with null. */
@@ -549,11 +549,10 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
       posts.follow(at.x, at.z, flow);
       shops?.follow(renderer, at.x, at.z, street ? contact : undefined);
       lens = camera;
-      const coupe = driving && !car!.seat;
-      lamp.step(coupe);
+      lamp.step(driving && !car!.seat);
       if (roam) {
         unseen();
-        others?.step(dt, at, camera, 1);
+        others?.step(dt, at, camera);
         return aim.set(at.x, at.y + 1.5, at.z);
       }
 
@@ -573,7 +572,7 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
         aim.add(eye.set(-Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(5));
         // A wall can be right in front of their eyes, however high up they are.
         focus(camera, world.near(at.x, at.z, 4).length ? 0.25 : Math.min(2, Math.max(0.25, (at.y - floor) * 0.3)));
-        others?.step(dt, at, camera, 1, mine, guest);
+        others?.step(dt, at, camera, mine, guest);
         return aim;
       }
       close += (Number(hovering) - close) * Math.min(1, dt * 2);
@@ -613,7 +612,7 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
       camera.position.copy(eye);
       // High up nothing is close, and distant buildings would flicker.
       focus(camera, near);
-      others?.step(dt, at, camera, coupe ? 1.7 : 1, mine, guest);
+      others?.step(dt, at, camera, mine, guest);
       head.set(at.x, at.y + aboveHead(now), at.z);
       head.y += label.step(head, eye, away > 1.5, fits(camera));
       bubble.step(dt, head, eye);

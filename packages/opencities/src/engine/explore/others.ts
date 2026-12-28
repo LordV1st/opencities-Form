@@ -5,8 +5,9 @@ import { addTraveler } from "../beside.ts";
 import type { buildLight } from "../light.ts";
 import { loadAvatar, type Seat } from "./avatar.ts";
 import { aboveHead, arrowOf, bubbleOf, fits, labelOf, NAME } from "./bubble.ts";
-import { isGear, isRide, type PaintName, type Way } from "./kit.ts";
+import { isGear, isRide, ME, type PaintName, type Way } from "./kit.ts";
 import { loadRide, type Ride } from "./rides/index.ts";
+import type { Skin } from "./streets.ts";
 import { apart, edgeOf, nearestOf, type Step, trackOf } from "./track.ts";
 
 /** Another person in the city, in the scene's meters. */
@@ -14,8 +15,6 @@ export type Other = Step & { way: Way; coat: PaintName };
 type Avatar = Awaited<ReturnType<typeof loadAvatar>>;
 /** Whoever takes people along: where they are, and the seats of what they ride. Without seats, as with flying gear, people fly beside them. */
 export type Host = { x: number; y: number; z: number; turn: number; air: boolean; speed: number; seats?: THREE.Object3D[]; /** How the people they take along sit. */ sit?: Seat };
-/** The person at this screen, as the one who takes others along. */
-export const ME = "me";
 /** `body` is what is seen of them, once it has loaded. */
 type One = { avatar: string; now: Other; track: ReturnType<typeof trackOf>; far: number; bubble: ReturnType<typeof bubbleOf>; label: ReturnType<typeof labelOf>; arrow: ReturnType<typeof arrowOf>; /** Whether they chose a name. */ named: boolean; body: Avatar | null; ride: Ride | null; /** What the ride is, or is becoming. */ riding: string; wanted: boolean; coming: boolean; grown: number; air: boolean; tries: number; /** Whose ride they are on, and in which seat. */ on: string | null; seat: number };
 
@@ -43,7 +42,7 @@ export function shelfOf() {
 }
 
 /** The other people who are here right now. They walk through each other and through you. */
-export function othersOf({ scene, light, renderer, ground, folder, car }: { scene: THREE.Scene; light: ReturnType<typeof buildLight>["uniforms"]; renderer: THREE.WebGLRenderer; ground: (x: number, z: number) => number; /** Where the avatars are, and the car's file. */ folder: string; car: string }) {
+export function othersOf({ scene, light, skin, renderer, ground, folder, car }: { scene: THREE.Scene; light: ReturnType<typeof buildLight>["uniforms"]; skin: Skin; renderer: THREE.WebGLRenderer; ground: (x: number, z: number) => number; /** Where the avatars are, and the car's file. */ folder: string; car: string }) {
   const all = new Map<string, One>(), shelf = shelfOf(), head = new THREE.Vector3();
   let gone = false, since = 1;
   const strip = (o: One) => { o.wanted = false; o.body?.dispose(); o.body = null; o.ride?.dispose(); o.ride = null; o.riding = ""; o.grown = 0; };
@@ -55,7 +54,7 @@ export function othersOf({ scene, light, renderer, ground, folder, car }: { scen
     o.coming = true;
     queue = queue.then(async () => {
       if (!here(o)) return;
-      const made = await loadAvatar(folder, o.avatar, renderer, light, shelf);
+      const made = await loadAvatar(folder, o.avatar, renderer, skin, shelf);
       if (!here(o)) return made.dispose();
       o.body = made;
       made.group.scale.setScalar(0.01);
@@ -95,7 +94,7 @@ export function othersOf({ scene, light, renderer, ground, folder, car }: { scen
       body.hover(h.air, h.air, 0, Math.min(1, h.speed / 85), h.air ? 0.7 : 0);
       if (h.air) body.fly(0, high); else body.play(h.speed > 0.6 ? "run" : "idle", h.speed > 30 ? 1.8 : 1.1);
     }
-    body.step(dt);
+    body.step(dt, ground);
   };
   /** Names over everybody in view, however far, and arrows toward the nearest people out of view. */
   const local = new THREE.Vector3(), spot = new THREE.Vector3();
@@ -147,8 +146,8 @@ export function othersOf({ scene, light, renderer, ground, folder, car }: { scen
     say(id: string, emoji: string) { const o = all.get(id); o?.bubble.say(emoji); },
     remove(id: string) { const o = all.get(id); if (!o) return; all.delete(id); strip(o); o.bubble.dispose(); o.label.dispose(); o.arrow.dispose(); },
     clear() { for (const id of [...all.keys()]) this.remove(id); },
-    /** `me` is where the person at this screen is, and `boost` makes up for the light when they are in the car. `mine` is what they take others along on, and `guest` is their own body while someone takes them along. */
-    step(dt: number, me: THREE.Vector3, camera: THREE.PerspectiveCamera, boost: number, mine: Host | null = null, guest: { body: Avatar; on: string; seat: number } | null = null, now = performance.now() / 1000) {
+    /** `me` is where the person at this screen is. `mine` is what they take others along on, and `guest` is their own body while someone takes them along. */
+    step(dt: number, me: THREE.Vector3, camera: THREE.PerspectiveCamera, mine: Host | null = null, guest: { body: Avatar; on: string; seat: number } | null = null, now = performance.now() / 1000) {
       if (!all.size) return;
       const eye = camera.position;
       since += dt;
@@ -187,8 +186,7 @@ export function othersOf({ scene, light, renderer, ground, folder, car }: { scen
         }
         o.air = p.air;
         body.group.scale.setScalar(size);
-        body.bright(boost);
-        body.step(dt);
+        body.step(dt, ground, o.far);
         // Nobody blocks the view of someone standing in the same spot.
         const close = eye.distanceTo(head.set(p.x, p.y + 1.2, p.z)) < 1.2;
         if (close) body.group.visible = false;
@@ -199,14 +197,13 @@ export function othersOf({ scene, light, renderer, ground, folder, car }: { scen
         const body = o.body!, driver = o.on === ME ? null : all.get(o.on!), h = o.on === ME ? mine : driver?.body ? hostOf(driver, now) : null;
         o.grown = Math.min(1, o.grown + dt * 4);
         body.group.scale.setScalar(Math.max(0.01, o.grown));
-        body.bright(boost);
         body.group.visible = true;
         if (h) { seated(body, h, o.seat, dt, high(h)); continue; }
         // Whoever takes them along isn't drawn, so they are where they say they are.
         const p = o.track.at(now);
         body.sit(null);
         body.group.position.set(p.x, p.y, p.z); body.group.rotation.set(0, p.turn, 0);
-        body.play("idle"); body.step(dt);
+        body.play("idle"); body.step(dt, ground, o.far);
       }
       const taken = guest && all.get(guest.on);
       if (guest && taken) seated(guest.body, hostOf(taken, now), guest.seat, dt, high(hostOf(taken, now)));

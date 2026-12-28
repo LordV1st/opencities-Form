@@ -141,7 +141,7 @@ Was sich laufend ändert, holt nicht der Browser beim Anbieter, sondern ein klei
 | `seite/ortung.js` | Liest Standort, Kompass und Neigung des Handys. Alles bleibt auf dem Gerät |
 | `seite/himmel.js`, `peilen.js` | Handy zum Himmel halten: Die Karte schaut, wohin das Handy zeigt, und nennt das Flugzeug dort. `peilen.js` rechnet nur. Beides lädt erst, wenn es jemand öffnet |
 | `seite/impressum.html`, `datenschutz.html`, `quellen.html` | Die Texte. Angaben in doppelten Klammern füllt `bauen.mjs` |
-| `figur/` | Die Figur zum Laufen. Sie ist selbst gemacht, weil die Figuren von opencities.dev nicht weiterverwendet werden dürfen |
+| `figur/` | Die Figur zum Laufen, für Computer und als `figur-klein.glb` mit kleinerem Bild für Handys, und wie sie steht, läuft und springt. Sie ist selbst gemacht, weil die Figuren von opencities.dev nicht weiterverwendet werden dürfen: mit MakeHuman, wie die Passanten. Neu machen steht in `site/scripts/art/people/README.md`, ansehen geht mit `node eigene-seite/pruefen.mjs figur` |
 
 ## TV-Modus
 
