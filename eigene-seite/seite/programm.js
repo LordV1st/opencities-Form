@@ -27,6 +27,7 @@ const STOPS = [
   { sight: "axtbach-arena", view: [51.8277, 8.1562, 20, 95, 0.35, 6] },
   { theme: "tours", name: "Rad und Wandern", line: "Radrouten und die Knotenpunkte des Radnetzes", view: [51.826, 8.15, 0, 3600, 1, 5], sweep: 18 },
   { sight: "klipp-klapp", view: [51.81846, 8.143326, 62, 75, 0.6, 2], sweep: 28 },
+  { theme: "einwohner", name: "Wo Oelde wohnt", line: "Je höher die Säule, desto mehr Menschen wohnen in diesem Feld von 100 mal 100 Metern", view: [51.8242, 8.139, 30, 4300, 0.62, 5], tall: [51.824, 8.145, 30, 5200, 0.7, 5], sweep: 24, long: 16 },
   { sight: "potts-brauerei", view: [51.8112, 8.1329, 308, 150, 0.36, 8] },
   { theme: "mit", ride: "car", front: 0.5, name: "Autobahn A2", line: "Zwischen Dortmund und Hannover", view: [51.8045, 8.135, 60, 420, 0.4, 5], long: 32 },
   { theme: "natur", name: "Naturkalender", line: "So blühten, grünten und reiften Bäume und Felder rund um Oelde", view: [51.812, 8.17, 60, 1500, 0.42, 10], sweep: 30, long: 24, pull: { from: 95, to: 320, by: 5 } },
@@ -38,6 +39,7 @@ const STOPS = [
   { sight: "haus-vornholz", view: [51.86853, 8.08543, 262, 120, 0.42, 6] },
   { sight: "lette", view: [51.88485, 8.1586, 20, 150, 0.38, 6] },
   { theme: "age", name: "Alter der Häuser", line: "Aus welcher Zeit die meisten Häuser sind, je Feld von 100 mal 100 Metern", view: [51.826, 8.144, 10, 3000, 0.85, 5], sweep: 24, long: 16 },
+  { theme: "klima", name: "Klima seit 1881", line: "Eine Stele für jedes Jahr, blau war kühl und rot warm", view: [51.82555, 8.14324, 335, 64, 0.8, 2], tall: [51.82558, 8.14336, 335, 78, 0.85, 2], sweep: 30, long: 26, pull: { from: 0, to: 144, by: 4 } },
   { name: "Ein Abend am Marktplatz", line: "St. Johannes und die Häuser der Innenstadt", view: [51.8256, 8.1435, 150, 90, 0.26, 16], sweep: -50, long: 18, clock: [20, 22.75] },
 ];
 
