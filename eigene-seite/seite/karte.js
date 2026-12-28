@@ -121,6 +121,8 @@ const overlook = (theme, goal) => {
   const to = pose ? raised({ down: room.down, ...pose }) : goal === bound?.from ? { ...goal, facing: facingOf(goal) } : null;
   if (to) { glide(to, () => { bound.landed = city.gaze().goal; }); mark(-1); bound.from = { lift, ...goal }; }
 };
+/** Aims at a theme once more, as soon as it knows what it could only guess before. Whoever moved the map since then keeps their view. */
+const relook = (theme) => { if (active === theme && bound?.turn === flight && bound.from) overlook(theme, bound.from); };
 /** Opens the page of the theme that is on, or the list whose places are on the map. */
 const reopen = (theme) => sheet.open(...(theme.list ? [ORTE, theme.list] : [THEMEN, panelOf(theme)]));
 const leaveTheme = () => {
@@ -681,7 +683,7 @@ const failed = (error) => {
 // Phones take the memory of a page back when it runs short.
 $("city").addEventListener("webglcontextlost", () => say("Dem Gerät ist der Speicher ausgegangen. Nach dem Neuladen geht es weiter.", { retry: true }), true);
 /** Part of the map has loaded, so its theme can be chosen. */
-const arrived = (layer) => { for (const t of THEMES) if (t.layer === layer) { ready.add(t.id); t.start?.(city, () => { sheet.fresh(t.id); sheet.fresh("card"); }); } sheet.fresh("themen"); expected(); };
+const arrived = (layer) => { for (const t of THEMES) if (t.layer === layer) { ready.add(t.id); t.start?.(city, () => { sheet.fresh(t.id); sheet.fresh("card"); }, () => relook(t)); } sheet.fresh("themen"); expected(); };
 /** Shows the theme of the link, once it is there and nobody frames a photo. */
 const expected = () => { if (!awaited || !ready.has(awaited.id) || fotos?.on) return; const theme = awaited; awaited = null; showTheme(theme, true); };
 /** The parts of the city that have a name of their own on a view from far away. */

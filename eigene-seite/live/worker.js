@@ -11,9 +11,9 @@ const PAUSE = 60_000;
 /** How long one question to a provider may take at most, with all its parts. Milliseconds. */
 const ASKING = 20_000;
 
-/** Asks a provider. Every question is the same for all visitors, and none of their headers go along. */
-const asker = (ask) => async (url, { as = "json" } = {}) => {
-  const answer = await ask(url, { headers: { "User-Agent": AGENT }, signal: AbortSignal.timeout(8000) });
+/** Asks a provider. Every question is the same for all visitors, and none of their headers go along. `key` is a header and the name of what the operator stored for it at Cloudflare, and without that the question goes out without a key. No source ever holds one. `patience` says how long to wait, in milliseconds. */
+const asker = (ask, env) => async (url, { as = "json", key: [header, name] = [], patience = 8000 } = {}) => {
+  const answer = await ask(url, { headers: { "User-Agent": AGENT, ...(env[name] && { [header]: env[name] }) }, signal: AbortSignal.timeout(patience) });
   if (!answer.ok) { await answer.body?.cancel(); throw new Error(`${answer.status} from ${new URL(url).host}`); }
   return answer[as]();
 };
@@ -23,8 +23,9 @@ const reply = (body, status = 200) => new Response(JSON.stringify(body), { statu
  * Answers one request for live data. `keep` holds the last answer of each source: `match` and `put`, as Cloudflare's cache has them.
  * The answer has the time `at` which the provider was asked, the time `now`, and how many seconds until it is worth asking again.
  * When a provider has no answer, the last one goes out again with `failed` and its old time, and the page decides how old is too old.
+ * `env` holds what the operator stored at Cloudflare, such as a key.
  */
-export async function answer(request, { sources = SOURCES, keep, ask = fetch, now = Date.now(), later = () => {} }) {
+export async function answer(request, { sources = SOURCES, keep, env = {}, ask = fetch, now = Date.now(), later = () => {} }) {
   const url = new URL(request.url), name = url.pathname.replace(/^\/live\//, ""), source = Object.hasOwn(sources, name) ? sources[name] : null;
   if (!source) return reply({ error: "Unknown" }, 404);
   if (request.method !== "GET") return reply({ error: "Only GET" }, 405);
@@ -38,7 +39,7 @@ export async function answer(request, { sources = SOURCES, keep, ask = fetch, no
   // Whoever comes while the provider thinks about it gets the last answer again, so that not everyone asks at once.
   if (last) await store({ ...last, next: now + ASKING });
   let made;
-  try { made = { at: now, next: now + source.every * 1000, failed: false, data: await source.load(asker(ask), now) }; }
+  try { made = { at: now, next: now + source.every * 1000, failed: false, data: await source.load(asker(ask, env), now, last?.data) }; }
   catch (error) { console.warn(`${name}: ${error.message}`); made = { at: last?.at ?? 0, next: now + Math.min(PAUSE, source.every * 1000), failed: true, data: last?.data ?? null }; }
   later(store(made));
   return give(made);
@@ -47,6 +48,6 @@ export async function answer(request, { sources = SOURCES, keep, ask = fetch, no
 export default {
   async fetch(request, env, context) {
     if (!new URL(request.url).pathname.startsWith("/live/")) return env.ASSETS.fetch(request);
-    return answer(request, { keep: caches.default, later: (work) => context.waitUntil(work) });
+    return answer(request, { env, keep: caches.default, later: (work) => context.waitUntil(work) });
   },
 };
