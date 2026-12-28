@@ -171,6 +171,9 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
   const maps = new Map<string, THREE.WebGLRenderTarget>();
   let drawer: THREE.WebGLRenderer | null = null;
   /** Draws every building from the sun's side. Nothing else moves, so this runs again only when the time of day changes. */
+  /** Kept for the next time, because the sun moves on several times a second while someone pulls it. */
+  const dark = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+  owned.push(dark);
   const castShadows = (renderer: THREE.WebGLRenderer, reach: number, mapName: string, viewName: string) => {
     const size = Math.min(small ? 2048 : 4096, renderer.capabilities.maxTextureSize), back = reach * 2;
     const target = maps.get(mapName) ?? new THREE.WebGLRenderTarget(size, size, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: new THREE.DepthTexture(size, size, THREE.UnsignedIntType) });
@@ -178,14 +181,12 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
     camera.position.copy(light.uSun.value).multiplyScalar(back);
     camera.lookAt(0, 0, 0);
     camera.updateMatrixWorld();
-    const plain = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
-    for (const g of [...blocks(), ...besides]) { const m = new THREE.Mesh(g, plain); m.frustumCulled = false; only.add(m); }
+    for (const g of [...blocks(), ...besides]) { const m = new THREE.Mesh(g, dark); m.frustumCulled = false; only.add(m); }
     const before = renderer.getRenderTarget();
     renderer.setRenderTarget(target);
     renderer.clear();
     aside(renderer, () => renderer.render(only, camera));
     renderer.setRenderTarget(before);
-    plain.dispose();
     uniforms[mapName].value = target.depthTexture;
     uniforms[viewName].value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     shaded.value = 1;

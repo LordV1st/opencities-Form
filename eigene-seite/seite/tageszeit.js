@@ -1,0 +1,40 @@
+// What time it is on the map. It opens with the one that Oelde has right now and goes along with the clock, until someone
+// chooses another. Then the sun stands where it stands over Oelde at that time today.
+import { dayOver, minutesAt, momentOf, sunAt, wordOf } from "./licht.js";
+
+const { center: CENTER } = KARTE;
+/** What the button switches through. */
+const LIGHTS = ["Tag", "Abend", "Nacht"];
+/** With each new sun the map draws all shadows and the sky again. Someone who pulls the slider gets one this often, in milliseconds. */
+const PAUSE = 150;
+let city = null, /** The moment that counts as right now. It stands still while someone holds the map still. */ now = Date.now(), /** Minutes since midnight, or null for right now. */ minutes = null, /** Whether someone chose the time, and not a theme. */ chosen = false, tell = () => {}, today = null, /** Whether the map just got a sun, and whether another one waits. */ resting = false, waits = false;
+const sun = () => sunAt(CENTER, minutes === null ? now : momentOf(minutes, now));
+const shine = () => {
+  waits = resting;
+  if (resting) return;
+  city.time(sun());
+  resting = true;
+  setTimeout(() => { resting = false; if (waits) shine(); }, PAUSE);
+};
+const go = (to) => { minutes = to; shine(); tell(); };
+
+export const daytime = {
+  /** The map is there. `onChange` hears when the time changes. */
+  mount(map, onChange) { city = map; tell = onChange; tell(); },
+  /** The time on the map, in minutes since midnight, and whether that is the time right now. */
+  get minutes() { return minutes ?? minutesAt(now); },
+  get live() { return minutes === null; },
+  /** Where the sun stands then, the word for its light, and the one that the button switches to next. */
+  get sun() { return sun(); },
+  get word() { return wordOf(sun()); },
+  get next() { return LIGHTS[(LIGHTS.indexOf(this.word) + 1) % LIGHTS.length]; },
+  /** When the sun rises and sets today, and a time for each light. */
+  get day() { const from = momentOf(0, now); if (today?.from !== from) today = { from, ...dayOver(CENTER, from) }; return today; },
+  /** Someone wants to see this time, or null for right now. */
+  choose(to) { if (!city) return; chosen = true; now = Date.now(); go(to); },
+  turn() { this.choose(this.day[this.next]); },
+  /** A theme brings the day along, unless someone chose the time. */
+  brighten() { if (!chosen && this.word !== "Tag") go(this.day.Tag); },
+  /** The clock went on. */
+  tick() { now = Date.now(); if (city && minutes === null) go(null); },
+};

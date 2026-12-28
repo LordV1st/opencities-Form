@@ -9,7 +9,8 @@ export const statesOf = (reports) => new Map([...reports].filter(([, r]) => !r.o
 
 const WORDS = { free: "frei", busy: "belegt", off: "außer Betrieb" };
 const zone = { timeZone: "Europe/Berlin" };
-export const clock = (t) => new Intl.DateTimeFormat("de-DE", { ...zone, hour: "2-digit", minute: "2-digit" }).format(t);
+const CLOCK = new Intl.DateTimeFormat("de-DE", { ...zone, hour: "2-digit", minute: "2-digit" });
+export const clock = (t) => CLOCK.format(t);
 /** "von 16:24 Uhr", "von gestern, 17:29 Uhr" or "vom 23. Dezember". */
 export function age(t, now = Date.now()) {
   if (dayOf(t) === dayOf(now)) return `von ${clock(t)} Uhr`;
