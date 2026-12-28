@@ -103,9 +103,11 @@ for (const { p, key, number } of spots) {
 // Which district a piece of street belongs to: where most of its houses do. One without houses goes with the closest piece of the same street.
 const most = (stops) => { const n = new Map(); for (const s of stops) n.set(s.district, (n.get(s.district) ?? 0) + 1); return [...n].sort((a, b) => b[1] - a[1])[0]?.[0]; };
 const mid = (l) => l.line[l.line.length >> 1];
-for (const l of links) if (l.stops.length) l.district = most(l.stops);
+/** The bins that say so. Farms from elsewhere put theirs here too, but where the calendar names the street itself, its word counts. */
+const ownOf = (l) => (rules.has(l.key) ? l.stops.filter((s) => rules.get(l.key).some((r) => r.district === s.district)) : l.stops);
+for (const l of links) l.district = most(ownOf(l));
 for (const l of named) if (l.district === undefined && inTown(mid(l))) {
-  const with_ = byName.get(l.key).filter((o) => o.stops.length), list = rules.get(l.key);
+  const with_ = byName.get(l.key).filter((o) => ownOf(o).length), list = rules.get(l.key);
   l.district = with_.length ? with_.sort((a, b) => Math.hypot(mid(a)[0] - mid(l)[0], mid(a)[1] - mid(l)[1]) - Math.hypot(mid(b)[0] - mid(l)[0], mid(b)[1] - mid(l)[1]))[0].district : list[0].district;
   // The calendar has a street that the map has no houses on, so the dustcart passes all of it.
   if (!with_.length && l.open) l.bare = true;

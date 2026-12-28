@@ -1027,6 +1027,13 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       // Fingers on the map hold it still.
       if (follows && !person && !fingers.size) Object.assign(goal, { x: mark.now.x, z: mark.now.z }, mark.now.facing !== null && { angle: goal.angle + swing(goal.angle, -mark.now.facing) });
     }
+    if (person || vehicle?.frame) ride = null;
+    const seat = ride?.at();
+    if (seat) {
+      Object.assign(goal, { x: seat.x, z: seat.z });
+      // The view stays behind a cart around every corner, and whoever turns it keeps the side that they chose.
+      if (seat.turn !== undefined) { goal.angle -= swing(ride!.way ?? seat.turn, seat.turn); ride!.way = seat.turn; }
+    }
     for (const k of ["angle", "rise", "distance", "x", "z"] as const) cam[k] += (goal[k] - cam[k]) * follow;
     if (!closest && framed && goal.distance > framed.distance * 1.4) framed = null;
     // On a hill the spot of the person with the phone is higher or lower than the ground around it, and it should stay in the middle.
@@ -1074,7 +1081,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     if (wash && !wash.step(dt, flow, away)) { wash.dispose(); wash = null; }
     if (roofPaint?.step(still ? 0 : dt, look.x, look.z)) wake();
     trails?.step(still ? 0 : dt, cam.distance, roams);
-    if (rounds && !rounds.step(dt, flow, camera.position, look, cam.distance, roams)) { rounds.dispose(); rounds = null; }
+    if (rounds && !rounds.step(dt, flow, camera.position, look, away, roams)) { rounds.dispose(); rounds = null; }
     road?.step(flow, camera.position, Boolean(person || vehicle));
     charging?.step(still ? 0 : dt, camera.position);
     if (buses) {
@@ -1089,13 +1096,6 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
           busInfo!.follow((v.x * 0.5 + 0.5) * width, (0.5 - v.y * 0.5) * height, v.z < 1, width, height);
         }
       }
-    }
-    if (roams) ride = null;
-    const seat = ride?.at();
-    if (seat) {
-      Object.assign(goal, { x: seat.x, z: seat.z });
-      // The view stays behind a cart around every corner, and whoever turns it keeps the side that they chose.
-      if (seat.turn !== undefined) { goal.angle -= swing(ride!.way ?? seat.turn, seat.turn); ride!.way = seat.turn; }
     }
     city.pictures.update(renderer, dt, place.center[0], still, wake, flow);
     // Other traffic still moves, but not through the car that the view follows.
@@ -2002,7 +2002,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       const at = rounds?.meets(district, along) ?? null, to = at === null ? null : rounds!.cart(district, at);
       return to && { at: at!, pose: { at: latLon(to.x, to.z), facing: ((to.turn - BEHIND.beside) * 180) / Math.PI, distance: BEHIND.distance, rise: BEHIND.rise, lift: 3 } };
     },
-    roundStatus: () => rounds?.status() ?? null,
+    /** How far the tours of `rounds` are, and for each cart where it is and how many of its bins are empty. */
+    roundStatus() { const now = rounds?.status(); return now ? { ...now, carts: now.carts.map((c) => ({ ...c, at: latLon(...c.at) })) } : null; },
     /** For tests: where a spot `high` meters above the ground is on the screen, from -1 to 1 each way, and how many meters in front of it something else is drawn. Only with `closest`. */
     inFront(x: number, z: number, high: number) {
       const spot = new THREE.Vector3(x, groundAt(x, z) + high, z), v = spot.clone().project(camera), first = probe && v.z < 1 && seenAt((v.x * 0.5 + 0.5) * width, (0.5 - v.y * 0.5) * height);

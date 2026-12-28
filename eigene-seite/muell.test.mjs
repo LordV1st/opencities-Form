@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { planOf, streetsOf } from "../packages/opencities/src/engine/round-plan.ts";
 import { BINS, covers, datesOf, day, DISTRICTS, PARTS, rulesOf, soon, wholeDay } from "./seite/muell.js";
+import { plain } from "./seite/suche.js";
 import { muell } from "./seite/themen/muell.js";
 
 const read = (name) => JSON.parse(readFileSync(new URL(name, import.meta.url), "utf8")), file = read("./muell.json"), tours = read("./muell-fahrten.json"), calendar = read("./muell-kalender.json"), KEYS = Object.keys(BINS), START = `${file.year}-01-01`;
@@ -41,6 +42,10 @@ test("nearly every street of the calendar is on the map, and a divided one names
   assert.ok(places.length + file.missing.length > names.size * 0.97, `${places.length} of ${names.size}`);
   assert.ok(file.missing.length < 6, `Not on the map: ${file.missing}`);
   for (const [name, x, y, long, ...districts] of places) assert.ok(name && districts.length && districts.every((d) => DISTRICTS[d]) && long >= 0 && [x, y].every((m) => Math.abs(m) < 12_000), name);
+  // A farm from elsewhere that puts its bins on a street never changes the district that the calendar gives to it.
+  const listed = new Map();
+  for (const [district, name] of calendar.streets) listed.set(plain(name), [...(listed.get(plain(name)) ?? []), DISTRICTS.indexOf(district)]);
+  for (const [name, , , , ...districts] of places) for (const d of districts) assert.ok((listed.get(plain(name)) ?? [d]).includes(d), `${name} isn't in district ${DISTRICTS[d]}`);
   assert.deepEqual(rulesOf(file, "Lange Straße").map(({ district, numbers }) => [DISTRICTS[district], numbers]), [["2", "1–31"], ["3", "32–57"]]);
   assert.deepEqual(rulesOf(file, "Geisbergstraße").map(({ numbers }) => numbers), ["", "ab 15, nur ungerade", "ab 6, nur gerade"]);
   assert.deepEqual(rulesOf(file, "Marktplatz"), []);

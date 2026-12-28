@@ -1,7 +1,7 @@
 import { dayOf, lazy, number, spanOf, TAP, together, upright } from "../bau.js";
 import { BINS, datesOf, DISTRICTS, PARTS, rulesOf, soon, wholeDay } from "../muell.js";
 
-let /** The calendar with its streets, and the tours, once they are here. */ file = null, tours = null, streets = [], on = false, /** The place of a district in DISTRICTS, or null for all. */ district = null, bin = "rest", /** How many dates further than the next one. */ later = 0, /** What looks at the tours while they go on. */ timer = 0, page = null;
+let /** The calendar with its streets, and the tours, once they are here. */ file = null, tours = null, streets = [], on = false, /** The place of a district in DISTRICTS, or null for all. */ district = null, bin = "rest", /** How many dates further than the next one. */ later = 0, /** What looks at the tours while they go on. */ timer = 0, /** Counts the flights to a cart. */ flights = 0, page = null;
 // `bauen.mjs` puts the map's center into KARTE.
 const wanted = lazy(() => import("../../muell.json", { with: { type: "json" } }).then(({ default: it }) => { file = it; const [lat, lon] = KARTE.center; streets = file.places.map(([name, x, y, long, ...districts]) => ({ name, districts, long, at: [lat + y / 111320, lon + x / (111320 * Math.cos((lat * Math.PI) / 180))] })); }));
 /** The tours are ten times as large, so whoever only searches never loads them. */
@@ -58,7 +58,8 @@ export const muell = {
     return {
       slider: {
         label: "Verlauf der Fahrt", steps: STEPS, at: (at.at / at.long) * 100, shown: `${Math.floor((done / all) * 100)} % geleert`, marks: [{ at: 0, name: "Start" }, { at: 100, name: "Ende" }],
-        change: (to) => { void city.rounds({ at: (to / 100) * at.long }).then(() => page.refresh()); },
+        // The slider stays the same one when other tours show, which take another time.
+        change: (to) => { void city.rounds({ at: (to / 100) * (city.roundStatus()?.long ?? 0) }).then(() => page.refresh()); },
         sides: [at.playing ? { label: "Anhalten", icon: "i-pause", press: () => void city.rounds({ play: false }).then(() => page.refresh()) } : { label: over ? "Noch einmal" : "Abspielen", icon: over ? "i-turn" : "i-play", disabled: calm(), press: () => void play(city, start) }, { label: "Zurück zum Start", icon: "i-back", disabled: !at.at, press: () => void city.rounds({ at: 0 }).then(() => page.refresh()) }],
       },
       text: `${date ? `${wholeDay(date.date)}: ${BINS[bin].name} in ${names.length > 1 ? `den Bezirken ${together(names)}` : `Bezirk ${names[0]}`}, ${number(all)} Tonnen.` : `Der Kalender ${file.year} nennt für ${BINS[bin].name} keinen Termin mehr.`} Die Fahrt ist simuliert.`,
@@ -91,7 +92,7 @@ export const muell = {
     // Not every district has its turn on the day that shows. Then its own next one does.
     if (ride ? !out().includes(d) : district !== d) await show(city, { district: d });
     const met = ride && city.meetRound(d, street || undefined);
-    if (met) { await city.rounds({ at: met.at, play: false }); return { pose: met.pose, landed: () => void play(city, { ride: d }) }; }
+    if (met) { const mine = ++flights; await city.rounds({ at: met.at, play: false }); return { pose: met.pose, landed: (there) => { if (mine === flights) void play(city, there ? { ride: d } : {}); } }; }
     if (!own) return { pose: this.over({}) };
     return { pose: { at: own.at, facing: 0, distance: Math.min(1400, Math.max(320, own.long * 1.3)), rise: 0.95, lift: 5 }, choose: () => void city.rounds({ choose: { street, district: d } }) };
   },
