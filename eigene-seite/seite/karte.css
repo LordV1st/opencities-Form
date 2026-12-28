@@ -134,7 +134,13 @@ body:has(#toast:not(:empty)) #hint{opacity:0}
 .roams:not(.shoots) #sheet{display:none}
 /* The photo mode: what is around the frame gets darker, and below it are the shapes, the shutter and the way to the light. On a phone the credit stands in the frame meanwhile. */
 .shoots :is(#menu,#ways,#skip,#credit,#here,#light,#photos){display:none}
-.shoots :is(#over,#leave,#street,#plan,#weather,#pad,#moves){visibility:hidden}
+/* What someone rides in, with the way out. It floats over the lower edge of the map. */
+#ride{position:absolute;left:0;right:0;bottom:12px;z-index:3;width:fit-content;max-width:calc(100% - 20px);margin:0 auto;padding:10px 12px;border-radius:14px;background:var(--cream);color:var(--ink);box-shadow:var(--shade)}
+#ride p{margin:0 0 8px;line-height:1.3}
+#ride small{display:block;color:#6b4a43}
+#ride button{flex:1 1 auto;padding:4px 14px;white-space:nowrap}
+#ride:not([hidden])~:is(#weather,#hint){visibility:hidden}
+.shoots :is(#over,#leave,#street,#plan,#weather,#pad,#moves,#ride){visibility:hidden}
 .shoots #city::after{display:none}
 .shoots #hint{top:calc(10px + env(safe-area-inset-top));bottom:auto!important;left:10px;right:78px;max-width:calc(100% - 88px)}
 #frame{position:absolute;z-index:1;box-shadow:0 0 0 2px #fffc,0 0 0 200vmax #1c0c09a6;pointer-events:none}
@@ -151,6 +157,31 @@ body:has(#toast:not(:empty)) #hint{opacity:0}
 #print{display:block;max-width:100%;max-height:calc(100dvh - 240px);margin:8px auto 12px;border-radius:8px;box-shadow:var(--shade)}
 #does{flex-wrap:wrap;margin-top:14px}
 #does button{flex:1 1 auto;padding:4px 16px}
+/* The TV mode: all of the screen belongs to the map, and only the credit stays below it. Its words are for people who stand some meters away. */
+.watches{grid-template:"view" minmax(0,1fr) "credit" auto/minmax(0,1fr)!important}
+.watches #credit .more{display:none}
+.watches #credit .less{display:inline}
+.watches :is(#head,#menu,#over,#tools,#sheet,#skip,#weather,#hint,#ride){display:none!important}
+#tv{grid-area:view;position:relative;z-index:4;overflow:hidden;touch-action:none;cursor:none}
+#tv.awake{cursor:auto}
+#brand{position:absolute;left:calc(3vmin + env(safe-area-inset-left));top:calc(3vmin + env(safe-area-inset-top));margin:0;padding:.45em .8em;border-radius:12px;background:var(--brick);font-size:clamp(13px,1.9vmin,30px);line-height:1.25;box-shadow:var(--shade)}
+#brand strong{display:block;font-size:1.35em}
+#tells{position:absolute;left:calc(3vmin + env(safe-area-inset-left));bottom:3vmin;width:fit-content;max-width:min(calc(100% - 6vmin),34em);padding:.8em 1.1em;border-radius:16px;background:var(--cream);color:var(--ink);font-size:clamp(15px,2.5vmin,42px);line-height:1.35;box-shadow:var(--shade);opacity:0;transform:translateY(12px);transition:opacity .6s,transform .6s}
+.tells #tells{opacity:1;transform:none}
+#tells>*{margin:0}
+#tells h2{font-size:2em;line-height:1.12;overflow-wrap:anywhere}
+#tells h2+p{margin-top:.25em}
+#tells .kind{display:flex;align-items:center;gap:.5em;margin-bottom:.35em;font-weight:600;color:#6b4a43}
+#tells small{display:block;margin-top:.5em;font-size:max(12px,.62em);color:#6b4a43}
+#tells ul{display:flex;flex-wrap:wrap;gap:.3em 1.1em;margin-top:.6em;padding:0;list-style:none;font-size:.85em;font-variant-numeric:tabular-nums}
+#tells li{display:flex;align-items:center;gap:.4em}
+#tells li i{width:1.1em;height:1.1em;border-radius:4px;border:1px solid #6b4a43}
+#remote{position:absolute;right:calc(3vmin + env(safe-area-inset-right));top:calc(3vmin + env(safe-area-inset-top));display:flex;gap:6px;opacity:0;transition:opacity .3s}
+.awake #remote{opacity:1}
+#remote button{display:flex;align-items:center;gap:6px;padding:0 10px;background:var(--cream);color:var(--ink);box-shadow:var(--shade)}
+#remote button:last-child{padding:0 14px 0 10px}
+@media (max-width:559px){#remote{top:auto;bottom:3vmin;left:3vmin;right:3vmin}#remote button{flex:1;justify-content:center}#tells{transition:bottom .3s,opacity .6s,transform .6s}.awake #tells{bottom:calc(3vmin + 54px)}}
+@media (prefers-reduced-motion:reduce){#tells,#remote{transition:none}}
 
 /* The sheet. */
 #sheet{grid-area:view;align-self:end;justify-self:center;z-index:6;display:flex;flex-direction:column;width:calc(100% - 16px);max-width:520px;max-height:calc(100% - 76px);margin:0 8px 8px;background:var(--cream);color:var(--ink);border-radius:16px;box-shadow:0 3px 18px #0006;overflow:hidden}
@@ -371,7 +402,7 @@ dd{margin:0}
   #tools.open #looks{display:flex;gap:4px}
 }
 /* With its own colors, Windows would take away those that mean something. */
-@media (forced-colors:active){.badge,.legend i,.legend .ref,.swatches i,.items i,.bars b,.cross i{forced-color-adjust:none}button[aria-pressed=true],#hits li[aria-selected=true]{outline:3px solid Highlight}}
+@media (forced-colors:active){.badge,.legend i,.legend .ref,.swatches i,.items i,.bars b,.cross i,#tells i{forced-color-adjust:none}button[aria-pressed=true],#hits li[aria-selected=true]{outline:3px solid Highlight}}
 /* The help shows only what this device has. */
 @media not all and (any-pointer:coarse){.touch{display:none}}
 @media not all and (any-hover:hover){.mouse{display:none}}

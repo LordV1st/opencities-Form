@@ -24,6 +24,10 @@
 //   node eigene-seite/pruefen.mjs hitze     a hot summer day at both times of the day, taps on the map and a cool place. GERAET=computer does it on a computer
 //   node eigene-seite/pruefen.mjs muell     the tours of the dustcarts: the search, another district, a ride along, and one that is broken off. GERAET=computer
 //                                           does it on a computer
+//   node eigene-seite/pruefen.mjs mitfahren a ride in a train, in a bus and in a car on the motorway, from behind and out of the front, and how each ends.
+//                                           GERAET=computer does it on a computer
+//   node eigene-seite/pruefen.mjs tv        the TV mode: words, themes and light of some stops, a ride, the buttons, the keys and the way back. GERAET=handy or
+//                                           quer does it on a phone
 //   node eigene-seite/pruefen.mjs baeume [folder]   only takes the same pictures of trees every time and counts what is drawn, to
 //                                           compare two versions. The folder is a finished page, if not the newest one
 //   node eigene-seite/pruefen.mjs messen [folder] [polterkuhle,wald]   how fast a finished page opens and moves, to compare two versions: what it loads, how long it
@@ -58,9 +62,9 @@ import { serve } from "./zeigen.mjs";
 
 const { chromium } = (() => { const need = createRequire(import.meta.url); try { return need("playwright"); } catch { return need("playwright-core"); } })();
 const root = join(dirname(fileURLToPath(import.meta.url)), ".."), pictures = join(root, ".cache/eigene-seite/bilder"), what = process.argv[2] ?? "handy";
-const PORTS = { muell: 9900 + (process.pid % 90), messen: 8000 + (process.pid % 1900), hitze: 7900 + (process.pid % 90), foto: 6900 + (process.pid % 100), nah: 7000 + (process.pid % 300), regen: 7300 + (process.pid % 200), tageszeit: 5310 + (process.pid % 200), naeher: 6100 + (process.pid % 400), zeit: 5900 + (process.pid % 200), saeulen: 5600 + (process.pid % 300), wetter: 5510 + (process.pid % 200), strom: 6600 + (process.pid % 200), tastatur: 4116 + (process.env.GERAET ? 1 : 0), standort: 4110, laden: 4109, anhalten: 4108, zoom: 4515 + (process.pid % 200), handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, tempo: 4314, baeume: 4115 + (process.pid % 200), blick: 4800 + (process.pid % 700) }, port = PORTS[what], home = `http://localhost:${port}`;
+const PORTS = { mitfahren: 9100 + (process.pid % 90), tv: 9200 + (process.pid % 90), muell: 9900 + (process.pid % 90), messen: 8000 + (process.pid % 1900), hitze: 7900 + (process.pid % 90), foto: 6900 + (process.pid % 100), nah: 7000 + (process.pid % 300), regen: 7300 + (process.pid % 200), tageszeit: 5310 + (process.pid % 200), naeher: 6100 + (process.pid % 400), zeit: 5900 + (process.pid % 200), saeulen: 5600 + (process.pid % 300), wetter: 5510 + (process.pid % 200), strom: 6600 + (process.pid % 200), tastatur: 4116 + (process.env.GERAET ? 1 : 0), standort: 4110, laden: 4109, anhalten: 4108, zoom: 4515 + (process.pid % 200), handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, tempo: 4314, baeume: 4115 + (process.pid % 200), blick: 4800 + (process.pid % 700) }, port = PORTS[what], home = `http://localhost:${port}`;
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
-const SCREENS = { muell: PHONE, messen: PHONE, hitze: PHONE, foto: { viewport: { width: 1200, height: 750 } }, nah: PHONE, tageszeit: { viewport: { width: 1200, height: 750 } }, naeher: { viewport: { width: 600, height: 450 } }, zeit: PHONE, regen: PHONE, saeulen: { viewport: { width: 480, height: 560 } }, wetter: { viewport: { width: 1200, height: 750 } }, tastatur: { viewport: { width: 1000, height: 640 } }, standort: { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }, laden: PHONE, strom: PHONE, anhalten: { viewport: { width: 360, height: 480 }, hasTouch: true, isMobile: true }, zoom: PHONE, handy: PHONE, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } }, tempo: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }, blick: { viewport: { width: 1200, height: 750 } }, stelle: { viewport: { width: 480, height: 560 } } };
+const SCREENS = { mitfahren: PHONE, tv: { viewport: { width: 1280, height: 720 } }, muell: PHONE, messen: PHONE, hitze: PHONE, foto: { viewport: { width: 1200, height: 750 } }, nah: PHONE, tageszeit: { viewport: { width: 1200, height: 750 } }, naeher: { viewport: { width: 600, height: 450 } }, zeit: PHONE, regen: PHONE, saeulen: { viewport: { width: 480, height: 560 } }, wetter: { viewport: { width: 1200, height: 750 } }, tastatur: { viewport: { width: 1000, height: 640 } }, standort: { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }, laden: PHONE, strom: PHONE, anhalten: { viewport: { width: 360, height: 480 }, hasTouch: true, isMobile: true }, zoom: PHONE, handy: PHONE, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } }, tempo: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }, blick: { viewport: { width: 1200, height: 750 } }, stelle: { viewport: { width: 480, height: 560 } } };
 mkdirSync(pictures, { recursive: true });
 const server = await serve(join(root, ".cache/eigene-seite", what === "tempo" ? "vergleich" : ["baeume", "zoom", "messen"].includes(what) && process.argv[3] ? process.argv[3] : process.env.SEITE ?? "oelde"), port), wrong = [];
 const browser = await chromium.launch({ ...(process.env.CHANNEL && { channel: process.env.CHANNEL }), args: process.env.GRAFIK ? [`--use-angle=${process.env.GRAFIK}`, "--enable-gpu", "--ignore-gpu-blocklist"] : ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
@@ -1104,6 +1108,129 @@ if (what === "muell") {
   await until(() => window.oelde.roundStatus()?.playing, "After a flight to a cart was broken off");
   await page.evaluate(() => document.querySelector("#chips [aria-label='Müllabfuhr ausschalten']").click());
   await until(() => !window.oelde.roundStatus(), "After the theme was switched off");
+  await finish();
+}
+
+if (what === "mitfahren") {
+  const device = process.env.GERAET ?? "handy", asked = [], bar = () => page.evaluate(() => (document.querySelector("#ride").hidden ? "" : document.querySelector("#ride").innerText)), goal = () => page.evaluate(() => window.oelde.gaze().goal);
+  page.on("request", (r) => { if (/\/aboard-[^/]*\.js$/.test(r.url())) asked.push(r.url()); });
+  const until = (test, text, given) => page.waitForFunction(test, given, { timeout: 90_000, polling: 200 }).then(() => true, async () => { wrong.push(`${text}. The bar says ${JSON.stringify(await bar())}`); });
+  const button = (name) => page.evaluate((n) => [...document.querySelectorAll("#ride button")].find((b) => b.textContent === n).click(), name);
+  /** Gets into the first ride of the list whose words fit. On a phone the list is closed after the first one. */
+  const into = async (fits) => {
+    await page.evaluate(() => { if (document.querySelector("#sheet").hidden) document.querySelector("#chips .on button").click(); });
+    await page.evaluate((f) => [...document.querySelectorAll("#page .items button")].find((b) => new RegExp(f).test(b.textContent)).click(), fits);
+    await until((f) => !document.querySelector("#ride").hidden && new RegExp(f).test(document.querySelector("#ride").textContent), `Nobody gets into ${fits}`, fits);
+    expect(device === "computer" || !(await words()), `On a phone the sheet lies over the ride in ${fits}`);
+  };
+  await page.goto(home);
+  await page.waitForFunction(() => window.oelde?.trains() && window.oelde.buses(), null, { timeout: 240_000 });
+  expect(!asked.length, "The rides load before anybody asks for them");
+  await theme("Mitfahren");
+  await wait(3500);
+  const list = await words();
+  expect(/Zug ab Bahnhof Oelde[^]*Abfahrt \d+:\d\d Uhr[^]*Bus ab Bahnhof Oelde[^]*Abfahrt \d+:\d\d Uhr[^]*Auto auf der A2[^]*Hannover[^]*Dortmund[^]*Echtzeit gibt es hier nicht/.test(list) && !/undefined|null|NaN|HC-/.test(list), `The list says ${list}`);
+  await shot(`${device}-liste`);
+  await into("^RE 6");
+  await wait(1500);
+  await shot(`${device}-zug`);
+  // Some way down the line. The view goes along, also while people look out of the front.
+  const from = await goal();
+  await page.evaluate(() => { const { oelde } = window; oelde.trains(oelde.trains().clock + 60); });
+  await wait(1500);
+  const to = await goal(), far = Math.hypot((to.at[0] - from.at[0]) * 111320, (to.at[1] - from.at[1]) * 68800);
+  expect(far > 400, `A minute after it left, the train is only ${far.toFixed(0)} m away`);
+  await button("Blick nach vorn");
+  expect(await page.evaluate(() => document.querySelector("#ride [aria-pressed=true]")?.textContent === "Blick nach vorn"), "Nobody sees that they look out of the front");
+  await wait(1500);
+  await shot(`${device}-zug-vorn`);
+  // Looking around isn't getting off, and neither is a tap.
+  await page.evaluate(() => { const c = document.querySelector("#city canvas"), go = (type, x) => c.dispatchEvent(new PointerEvent(type, { pointerId: 7, pointerType: "touch", isPrimary: true, bubbles: true, buttons: 1, clientX: x, clientY: 300 })); c.setPointerCapture = () => {}; go("pointerdown", 200); for (let i = 1; i <= 5; i++) go("pointermove", 200 + i * 12); go("pointerup", 260); });
+  await wait(600);
+  expect(/^RE 6/.test(await bar()), "Whoever looks around gets off the train");
+  // Another one from the list, without getting off first.
+  await into("^A2 Richtung Hannover");
+  const car = await goal();
+  await until((at) => { const now = window.oelde.gaze().goal.at; return Math.hypot((now[0] - at[0]) * 111320, (now[1] - at[1]) * 68800) > 25; }, "The car on the motorway doesn't move", car.at);
+  await shot(`${device}-auto`);
+  await button("Blick nach vorn");
+  await wait(1500);
+  await shot(`${device}-auto-vorn`);
+  await button("Aussteigen");
+  expect(!(await bar()) && (await page.evaluate(() => document.querySelector("#chips .on").textContent === "Mitfahren")), "Nobody can get off");
+  // A ride that is over says so. The bus is at its last stop by then.
+  await into("^\\S+ nach|eine Runde");
+  await page.evaluate(() => { const { oelde } = window; oelde.buses(oelde.buses().clock + 3 * 3600); });
+  await until(() => document.querySelector("#ride").hidden && /endet die Fahrt|Rand der Karte/.test(document.querySelector("#toast").textContent), "Nobody hears that the ride is over");
+  // A bus that is on its way has a button on its card. Whoever held the map still wants to see things move then.
+  await press("#t-mehr");
+  await page.evaluate(() => [...document.querySelectorAll("#page button")].find((b) => b.textContent.startsWith("Bewegung anhalten")).click());
+  await page.evaluate(async () => { const { oelde } = window; for (let t = 7 * 3600; !oelde.buses().buses.length && t < 20 * 3600; t += 300) { oelde.buses(t); await new Promise((done) => setTimeout(done, 150)); } oelde.buses().open({ bus: oelde.buses().buses[0].key }); });
+  await page.waitForSelector("#city [role=dialog] button", { timeout: 30_000 }).catch(() => {});
+  await wait(1500);
+  await shot(`${device}-buskarte`);
+  await page.evaluate(() => [...document.querySelectorAll("#city [role=dialog] button")].find((b) => b.textContent === "Mitfahren")?.click());
+  if (await until(() => /Unterwegs/.test(document.querySelector("#ride:not([hidden])")?.textContent), "The card of a bus takes nobody along")) await shot(`${device}-bus`);
+  expect(await page.evaluate(() => { document.querySelector("#t-mehr").click(); return [...document.querySelectorAll("#page button")].some((b) => b.textContent.startsWith("Bewegung anhalten")); }), "Everything stands still during a ride");
+  await page.evaluate(() => document.querySelector("#chips [aria-label='Mitfahren ausschalten']").click());
+  await until(() => document.querySelector("#ride").hidden, "The ride goes on without its theme");
+  await finish();
+}
+
+if (what === "tv") {
+  const device = process.env.GERAET ?? "computer", said = () => page.evaluate(() => (document.querySelector("#tv").classList.contains("tells") ? document.querySelector("#tells").innerText : "")), key = (name) => page.keyboard.press(name);
+  const until = (test, text, given) => page.waitForFunction(test, given, { timeout: 120_000, polling: 200 }).catch(async () => wrong.push(`${text}. The words are ${JSON.stringify(await said())}`));
+  /** Waits for the words of a stop. */
+  const stop = (name) => until((n) => document.querySelector("#tv.tells #tells")?.innerText.includes(n), `The stop ${name} doesn't come`, name);
+  const asked = [];
+  page.on("request", (r) => { if (/\/tv-[^/]*\.js$/.test(r.url())) asked.push(r.url()); });
+  await page.goto(home);
+  await page.waitForFunction(() => window.oelde?.trains() && window.oelde.buses(), null, { timeout: 240_000 });
+  expect(!asked.length, "The TV mode loads before anybody asks for it");
+  const light = await sky();
+  await press("#t-mehr");
+  await page.evaluate(() => [...document.querySelectorAll("#page button")].find((b) => /^TV-Modus/.test(b.textContent)).click());
+  await until(() => document.body.classList.contains("watches"), "The TV mode doesn't open");
+  expect(asked.length, "The file of the TV mode has another name now, so nothing says any more that it loads too early");
+  await stop("Oelde");
+  await wait(1500);
+  expect(await page.evaluate(() => ["#head", "#menu", "#over", "#tools", "#sheet"].every((s) => !document.querySelector(s).getClientRects().length) && document.querySelector("#credit").getClientRects().length > 0), "Something lies over the TV mode, or the credit is missing");
+  await shot(`${device}-anfang`);
+  // The keys go from stop to stop. The time travel says which year it shows, and no slider of it stays behind.
+  await key("ArrowRight"); await key("ArrowRight");
+  await stop("1840");
+  await wait(3000);
+  await shot(`${device}-zeitreise`);
+  await key("ArrowLeft");
+  await until(() => !window.oelde.past?.()?.year && !/Zeitreise/.test(document.querySelector("#tells").innerText), "The old map stays");
+  for (let i = 0; i < 5; i++) await key("ArrowRight");
+  await until(() => /^Mitfahren/.test(document.querySelector("#tv.tells #tells")?.innerText) && /(RE|RB) \d+ nach/.test(document.querySelector("#tells").innerText), "The train doesn't come");
+  await shot(`${device}-zug`);
+  const at = await page.evaluate(() => window.oelde.gaze().goal.at);
+  await page.evaluate(() => { const { oelde } = window; oelde.trains(oelde.trains().clock + 50); });
+  await wait(1500);
+  expect(await page.evaluate((from) => Math.hypot((window.oelde.gaze().goal.at[0] - from[0]) * 111320, (window.oelde.gaze().goal.at[1] - from[1]) * 68800) > 200, at), "The view doesn't go along with the train");
+  await shot(`${device}-fahrt`);
+  // Held still, nothing moves, and the buttons stay in sight.
+  await key("ArrowRight");
+  await stop("Axtbach-Arena");
+  await key(" ");
+  const held = await page.evaluate(() => JSON.stringify(window.oelde.gaze().goal));
+  await wait(6000);
+  expect(await page.evaluate((was) => JSON.stringify(window.oelde.gaze().goal) === was && document.querySelector("#tv").classList.contains("awake") && document.querySelector("#remote [aria-label=Weiter]"), held), "The TV mode doesn't stand still, or its buttons go");
+  await shot(`${device}-angehalten`);
+  await key(" ");
+  await until((was) => JSON.stringify(window.oelde.gaze().goal) !== was, "The TV mode doesn't go on", held);
+  await key("Escape");
+  await until(() => !document.body.classList.contains("watches") && document.querySelector("#tv").hidden, "Escape doesn't end the TV mode");
+  await wait(1500);
+  expect((await sky()) === light, `The light stays that of the TV mode: ${await sky()} instead of ${light}`);
+  expect(await page.evaluate(() => !document.querySelector("#chips .on") && document.activeElement !== document.body && document.querySelector("#menu").getClientRects().length > 0), "After the TV mode a theme stays on, the menu is missing or the keyboard has lost its place");
+  await shot(`${device}-danach`);
+  // A screen on a wall opens it with the address alone.
+  await page.goto("about:blank");
+  await page.goto(`${home}/#tv`);
+  await until(() => document.body.classList.contains("watches"), "The address of the TV mode doesn't open it");
   await finish();
 }
 

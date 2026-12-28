@@ -523,6 +523,16 @@ What we learned:
 - **A street changes its color where the cart has passed,** in the shader, from a time that is kept at each point of its line. The shape is made only once.
 - **Leave out house numbers.** The file has a bin for each address, but only how far along the street it stands.
 
+## Riding along in a train, a bus or a car
+
+`city.rides([lat, lon], 150)` lists what leaves near a spot: the next train of each route, the next bus of each line and the motorways. `await city.board({ train: trip }, [lat, lon], ended)` gets a seat in one of them. The page flies to `pose()` and then calls `ride()`, or `ride(true)` to look out of the front. `eigene-seite/seite/themen/mit.js` is the example, and `eigene-seite/seite/tv.js` rides along without anybody touching the map.
+
+- **A vehicle only says where its seat is.** `seat()` in `rails.ts`, `buses.ts` and `cars.ts` gives a middle, a direction, a slope and how far forward and how high the driver's eyes are. `aboard.ts` turns that into a view and loads with the first ride. A new kind of vehicle needs nothing else.
+- **The camera moves with the seat, not after it.** A camera that follows with a delay swings behind a train at 160 km/h, and the lane lines flicker. So the draw loop shifts it by the same step as the vehicle, and only turning and zooming are soft.
+- **Trains and buses set their clock to a few seconds before they leave,** so that nobody waits for hours. The page must say that this is a timetable of one day and not live. A while after someone got off, the clock is that of the wall again.
+- **A car keeps its place in the traffic.** Someone gets into one of those that are out already, some kilometers before the spot, and it brakes and changes nothing for them. At night, when few are out, one that waits for the day sets out.
+- **Whoever moves the map by hand turns their head,** and stays in. The ride ends with `leave()`, when the page moves the view, or at the edge of the map. `ended(true)` tells the last case from the others, so a page can say so.
+
 ## Water after heavy rain
 
 `npm run flood -- places/de/oelde` reads two maps of the Bundesamt für Kartographie und Geodäsie (BKG): how deep water stands after a rain that falls once in a hundred years, and after 90 mm in one hour. `city.flood({ level: 1 })` lets the water rise. It works for North Rhine-Westphalia so far. Other states have the same layers under their own two letters.

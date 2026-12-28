@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type { Boarded } from "./aboard.ts";
 import { CARS, type Model } from "./car-shapes.ts";
 import { fleetOf, type Pose } from "./fleet.ts";
 import type { Flows } from "./flows.ts";
@@ -13,6 +14,8 @@ import { TRUCKS } from "./truck-shapes.ts";
 export type CarBlock = { x: number; y: number; z: number; sin: number; cos: number; /** Half its width and length, and its height. */ wide: number; long: number; tall: number };
 type Host = { streets: Road[]; /** The motorways further out, which are seen from far away. */ further: Road[]; decks: number[][]; /** Those of them whose traffic all goes the way the line runs, where the map says that. */ oneWay?: ReadonlySet<readonly number[]>; ground: Ground; left: boolean; scene: THREE.Scene; uniforms: Record<string, THREE.IUniform>; /** How large one meter is on the screen from one meter away. */ scale: THREE.IUniform<number>; defines: Record<string, unknown>; small: boolean; /** Lays public traffic counts on the routes, in places that have them. */ flows?: (routes: Route[]) => Flows };
 
+/** How far before the spot of `motorways` someone gets into a car, how long a motorway has to be for that, and how close it passes, all in meters. */
+const BEFORE = 3000, LONG = 5000, PASSES = 3000;
 const KINDS = ["small", "compact", "estate", "sedan", "suv", "family", "van", "lorry", "tractor", "trailer"] as const, MODELS: Model[] = [...KINDS.slice(0, 7).map((k) => CARS[k as keyof typeof CARS]), TRUCKS.lorry, TRUCKS.tractor, TRUCKS.trailer], TRACTOR = 8, TRAILER = 9;
 /** How often each kind is seen: in town, and on a motorway. */
 const SHARES = { town: [15, 26, 15, 9, 17, 8, 7, 2.4, 0.6], fast: [6, 20, 18, 14, 15, 5, 7, 4, 11] };
@@ -65,6 +68,7 @@ export function trafficOf({ streets, further, decks, oneWay, ground, left, scene
   let rules: Rules | null = null, /** All vehicles that are on the street right now. */ seen: Car[] = cars, lanes = lanesOf(cars), others: Body[][] = [], real = false, distance = 1000, everywhere = false, chased: { x: number; y: number; z: number } | null = null, slows: Slows = new Map(), clock = 0, strays = false;
   /** How fast cars may go that wait for a gap, or let someone in. */
   const waits = new Map<Car, number>(), waiting = new Set(spare);
+  let /** The car that someone rides in. It stays on the street until they get out. */ taken: Car | null = null;
   const eye = new THREE.Vector3(0, 1000, 0), look = new THREE.Vector3();
   /** Where each vehicle is, for people who bump into it. The trailers come after all others. */
   const solid: CarBlock[] = [...looks.map((l) => l.kind), ...looks.flatMap((l) => (l.kind === TRACTOR ? [TRAILER] : []))].map((kind) => ({ x: 0, y: -999, z: 0, sin: 0, cos: 1, wide: MODELS[kind].wide, long: MODELS[kind].long / 2, tall: MODELS[kind].tall }));
@@ -89,7 +93,7 @@ export function trafficOf({ streets, further, decks, oneWay, ground, left, scene
     const anew = flows.step(dt);
     let changed = anew;
     cars.forEach((c, i) => {
-      const { kind, rank } = places[i], want = rank < flows.share(c.route, c.at, kind) || jammed(slows, c);
+      const { kind, rank } = places[i], want = c === taken || rank < flows.share(c.route, c.at, kind) || jammed(slows, c);
       if (anew) { c.seen = want; c.show = Number(want); return; }
       if (want !== c.seen) { on(routes[c.route], c.at, 0, t); if (Math.hypot(t.x - eye.x, -t.y - eye.z, high(t) - eye.y) > AWAY && (!want || free(c))) { c.seen = want; changed = true; } }
       c.show = Math.max(0, Math.min(1, (c.show ?? 0) + (c.seen ? dt : -dt) / FADE));
@@ -104,6 +108,8 @@ export function trafficOf({ streets, further, decks, oneWay, ground, left, scene
       const way = Math.sign(c.speed); c.now = Math.min(Math.abs(c.speed), allowed(c, i)); c.at = (((c.at + way * c.now * dt) % c.total) + c.total) % c.total;
     });
   };
+  /** How far to the right of the line a car drives. */
+  const besideOf = (c: Car, i: number, size: number) => { const r = routes[c.route], lane = r.lanes[c.lane ?? 0] + (c.shift ?? 0); return Math.sign(c.speed) * (left ? -1 : 1) * (r.way ? lane : Math.max(lane, r.lanes.length > 1 ? 0 : MODELS[looks[i].kind].wide * size + 0.15)); };
   const drive = (dt: number) => {
     sort(dt);
     const size = sizeNow(), who = [...others.flat(), ...(rules?.who ?? [])];
@@ -114,7 +120,7 @@ export function trafficOf({ streets, further, decks, oneWay, ground, left, scene
     cars.forEach((c, i) => {
       const { kind, tint, load, seed } = looks[i];
       if (flows && !c.show) { solid[i].y = -999; if (kind === TRACTOR) solid[trailerOf[i]].y = -999; return; }
-      const m = MODELS[kind], r = routes[c.route], way = Math.sign(c.speed), [fore, aft] = m.axles, lane = r.lanes[c.lane ?? 0] + (c.shift ?? 0), news = slows.get(c.route), side = way * (left ? -1 : 1) * (r.way ? lane : Math.max(lane, r.lanes.length > 1 ? 0 : m.wide * size + 0.15));
+      const m = MODELS[kind], r = routes[c.route], way = Math.sign(c.speed), [fore, aft] = m.axles, news = slows.get(c.route), side = besideOf(c, i, size);
       on(r, c.at + way * fore * size, side, a); on(r, c.at - way * aft * size, side, b);
       const fh = high(a), bh = high(b), [sin, cos] = lay(a.x, a.y, fh, b.x, b.y, bh, fore * size, (fore + aft) * size), block = solid[i];
       block.x = pose.x; block.y = pose.y; block.z = pose.z; block.sin = sin; block.cos = cos;
@@ -136,8 +142,34 @@ export function trafficOf({ streets, further, decks, oneWay, ground, left, scene
     });
     return fleet.end();
   };
+  /** How far along a route the spot is that is closest to another one, and how far away that is. */
+  const passes = (r: Route, x: number, z: number) => { let best = { at: 0, far: Infinity }; for (let s = 0; s <= r.total; s += 50) { on(r, s, 0, t); const far = Math.hypot(t.x - x, -t.y - z); if (far < best.far) best = { at: s, far }; } return best; };
   return {
     routes, cars, solid, drive,
+    /** The motorways that pass a spot, each with the way its cars go there, as a compass direction in degrees. */
+    motorways: (x: number, z: number) => routes.flatMap((r, route) => { if (!fast(r) || !r.way || r.total < LONG) return []; const { at, far } = passes(r, x, z); if (far > PASSES) return []; on(r, at, 0, t); return [{ route, heading: ((Math.atan2(t.dx * r.way, t.dy * r.way) * 180) / Math.PI + 360) % 360 }]; }),
+    /** Lets someone get into a car on a motorway, some kilometers before it passes a spot. */
+    board(route: number, x: number, z: number): Boarded | null {
+      const r = routes[route];
+      if (!r) return null;
+      const from = Math.max(60, Math.min(r.total - 60, passes(r, x, z).at - r.way * BEFORE)), off = (c: Car) => Math.abs(c.at - from), its = cars.filter((c, i) => c.route === route && looks[i].kind < 6 && !waiting.has(c) && c.home === undefined), out = its.filter((c) => c.seen !== false && off(c) < BEFORE);
+      const mine = (out.length ? out : its).reduce<Car | null>((a, b) => (a && off(a) <= off(b) ? a : b), null), i = cars.indexOf(mine!), way = Math.sign(mine?.speed ?? 1);
+      if (!mine) return null;
+      taken = mine;
+      // At night there may be none around. Then one of those that wait for the day sets out.
+      if (!out.length) { mine.at = from; for (let k = 0; k < 40 && !free(mine); k++) mine.at += way * 30; mine.seen = true; mine.show = 1; if (flows) { seen = cars.filter((c) => c.seen); lanes = lanesOf(seen); } }
+      const { axles: [fore, aft], long } = MODELS[looks[i].kind], p: Spot = { ...a }, q: Spot = { ...a };
+      return {
+        seat(ahead = 0) {
+          const s = mine.at + way * mine.now * ahead, side = besideOf(mine, i, 1);
+          if (taken !== mine || (way > 0 ? r.total - s : s) < 14) return null;
+          on(r, s + way * fore, side, p); on(r, s - way * aft, side, q);
+          const ph = high(p), qh = high(q), k = fore / (fore + aft);
+          return { x: p.x + (q.x - p.x) * k, y: ph + (qh - ph) * k, z: -(p.y + (q.y - p.y) * k), heading: Math.atan2(p.x - q.x, p.y - q.y), slope: Math.atan2(ph - qh, fore + aft), front: long / 2, eyes: 1.25 };
+        },
+        leave() { if (taken === mine) taken = null; },
+      };
+    },
     /** Where people look from. */
     follow(from: THREE.Vector3, to: THREE.Vector3, far: number, around = false) { eye.copy(from); look.copy(to); distance = far; everywhere = around; },
     /** Draws things at their real size, for someone standing in the street. */

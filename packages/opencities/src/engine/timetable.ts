@@ -17,11 +17,13 @@ export function timeline(way: Way, train: number, speed: number) {
     legs.push({ from: at, start: clock, long, top, up, down, time });
     at = to; clock += time; standing = stops;
   };
-  const stands: { from: number; to: number; side: number }[] = [];
-  for (const [stop, wait, side = 0] of way.stops) { run(Math.min(stop + train / 2, way.long), true); if (side) stands.push({ from: clock + 1, to: clock + wait - 2, side }); clock += wait; }
+  const stands: { from: number; to: number; side: number }[] = [], leaves: number[] = [];
+  for (const [stop, wait, side = 0] of way.stops) { run(Math.min(stop + train / 2, way.long), true); if (side) stands.push({ from: clock + 1, to: clock + wait - 2, side }); clock += wait; leaves.push(clock); }
   if (last > at) run(last, Boolean(way.ends));
   return {
     total: clock,
+    /** When it leaves each stop. */
+    leaves,
     /** How far the doors are open: 1 for all of those on the left, -1 for all on the right, and 0 while they are closed. */
     doors(t: number) { const s = stands.find((q) => t > q.from && t < q.to); return s ? s.side * Math.min(1, (t - s.from) / DOORS, (s.to - t) / DOORS) : 0; },
     at(t: number) {

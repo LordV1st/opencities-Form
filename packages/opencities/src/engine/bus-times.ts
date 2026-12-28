@@ -98,8 +98,8 @@ export function secondsIn(timeZone: string, now = new Date()) {
   return h * 3600 + m * 60 + s + now.getMilliseconds() / 1000;
 }
 const DAY = 86400;
-/** Seconds from one moment to the next time that the clock shows another. */
-export const until = (at: number, now: number) => (((at - now) % DAY) + DAY) % DAY;
+/** Seconds from one moment to the next time that the clock shows another. A timetable can start over sooner than after a `day`. */
+export const until = (at: number, now: number, day = DAY) => (((at - now) % day) + day) % day;
 /** The first and last moment that a bus is on this map. */
 export const serviceOf = (file: BusFile): [number, number] => file.routes.reduce(([a, b], r) => [Math.min(a, r.starts[0]), Math.max(b, r.starts[r.starts.length - 1] + r.long)], [Infinity, -Infinity]);
 /** The moment of the timetable to show. When no bus runs, it is the one twelve hours away, where the hands of a clock look the same. */
@@ -122,6 +122,12 @@ export function departuresAt(file: BusFile, stop: number, t: number, most: numbe
   const all: Departure[] = [];
   for (const r of file.routes) for (const [at, , , , due] of r.calls) if (at === stop && due >= 0) for (const start of r.starts) all.push({ line: r.line, to: r.to, at: start + due });
   return all.sort((a, b) => until(a.at, t) - until(b.at, t) || a.line - b.line).filter((d, i, l) => !l.slice(0, i).some((o) => o.line === d.line && o.to === d.to && o.at === d.at)).slice(0, most);
+}
+/** The next bus of each line that people can get on at one of these stops, what leaves first at the top: its trip, where it goes, and the minute that the timetable prints. */
+export function leavingAt(file: BusFile, stops: ReadonlySet<number>, t: number) {
+  const next = new Map<number, { trip: string; line: number; to: string; at: number }>();
+  file.routes.forEach((r, route) => { for (const [stop, , , , due] of r.calls) if (due >= 0 && stops.has(stop)) for (const start of r.starts) { const had = next.get(r.line), at = start + due; if (!had || until(at, t) < until(had.at, t)) next.set(r.line, { trip: `${route}:${start}`, line: r.line, to: r.to, at }); } });
+  return [...next.values()].sort((a, b) => until(a.at, t) - until(b.at, t));
 }
 /** A time as the timetable prints it. */
 export const clockOf = (t: number) => { const m = Math.floor(until(t, 0) / 60); return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; };
