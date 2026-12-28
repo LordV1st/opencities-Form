@@ -1,0 +1,11 @@
+{
+  "id": "wegekreuz-gresshoffweg",
+  "name": "Zaun am Wegekreuz am Gresshoffweg",
+  "by": "LordV1st",
+  "checked": "2026-12-28",
+  "notes": "Seen in photos by Ath (CC0) on Wikimedia Commons: a white fence of three rails behind the cross. How far it goes on is estimated.",
+  "fences": [
+    {"line": [ [51.7913014, 8.1224496], [51.7912714, 8.1223456], [51.7912958, 8.1223271] ], "kind": "whiteRails", "tall": 1.1}
+  ],
+  "clear": {"trees": [ [ [51.791281, 8.1224169], [51.7912583, 8.1223378], [51.791303, 8.1223041], [51.7913258, 8.1223831] ] ]}
+}

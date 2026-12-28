@@ -1,0 +1,17 @@
+{
+  "id": "wegekreuz-forthbachweg",
+  "name": "Zaun und Sträucher am Wegekreuz am Forthbachweg",
+  "by": "LordV1st",
+  "checked": "2026-12-28",
+  "notes": "Seen in a photo by Ath (CC0) on Wikimedia Commons: a white fence of rails behind the cross, and evergreen shrubs on both sides. The kinds and sizes are estimated.",
+  "fences": [
+    {"line": [ [51.7775873, 8.1538731], [51.7775848, 8.1537569] ], "kind": "whiteRails", "tall": 1.2}
+  ],
+  "bushes": [
+    {"at": [51.7776054, 8.1538357], "kind": "yew", "tall": 2.4, "wide": 1.2},
+    {"at": [51.7776092, 8.1538486], "kind": "yew", "tall": 1.9, "wide": 1.3},
+    {"at": [51.7776045, 8.1537951], "kind": "yew", "tall": 1.3, "wide": 1},
+    {"at": [51.7776079, 8.1537861], "kind": "honeysuckle", "tall": 1.7, "wide": 1.3}
+  ],
+  "clear": {"trees": [ [ [51.7775888, 8.1538585], [51.7775869, 8.1537713], [51.777639, 8.1537684], [51.7776409, 8.1538555] ] ]}
+}

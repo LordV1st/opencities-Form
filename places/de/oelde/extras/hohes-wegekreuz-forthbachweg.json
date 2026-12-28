@@ -1,0 +1,16 @@
+{
+  "id": "hohes-wegekreuz-forthbachweg",
+  "name": "Lebensbäume am Hohen Wegekreuz am Forthbachweg",
+  "by": "LordV1st",
+  "checked": "2026-12-28",
+  "notes": "Seen in a photo by Ath (CC0) on Wikimedia Commons: tall evergreens stand close behind the cross, and low shrubs in front of it. The kinds and sizes are estimated.",
+  "bushes": [
+    {"at": [51.7771036, 8.1593015], "kind": "thuja", "tall": 4, "wide": 1.1},
+    {"at": [51.7771035, 8.1593166], "kind": "thuja", "tall": 4.3, "wide": 1.1},
+    {"at": [51.7770998, 8.1593315], "kind": "thuja", "tall": 4.1, "wide": 1.1},
+    {"at": [51.7770946, 8.1593441], "kind": "thuja", "tall": 3.8, "wide": 1.1},
+    {"at": [51.7770842, 8.1592972], "kind": "yew", "tall": 0.6, "wide": 0.9},
+    {"at": [51.7770788, 8.1593234], "kind": "yew", "tall": 0.65, "wide": 0.9}
+  ],
+  "clear": {"trees": [ [ [51.7771042, 8.1592835], [51.777091, 8.159353], [51.7770481, 8.1593318], [51.7770612, 8.1592623] ] ]}
+}

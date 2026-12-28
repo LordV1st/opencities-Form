@@ -450,6 +450,36 @@ def stone(name, tones, moss=None, lichen=None, grain=0.0016, rough=0.92, stain="
     return n.done(color, rough, 0.0, ((lumps, grain * 2), (spots, grain), (fine, grain * 0.5)))
 
 
+def masonry(name, tones, joint, size=(0.25, 0.083), gap=0.011, deep=0.004, dirt="#3a2f28", soot=0.45, shift=0.5, rough=0.88, on_map=None, burnt=0.22):
+    """Bricks, tiles or slates in rows, laid along every wall and every slope by themselves. `size` is one of them with its joint, `burnt` the part that has the third tone, and `on_map` the surface and color that the map draws instead."""
+    n = Nodes(name)
+    g = n.t.nodes.new("ShaderNodeNewGeometry")
+    at, normal = g.outputs["Position"], g.outputs["True Normal"]
+    v = lambda op, a, b, out=0: n.make("ShaderNodeVectorMath", out=out, set={"operation": op}, _0=a, _1=b)
+    # Along the wall, then up it. On a level surface the first one is east.
+    along = n.make("ShaderNodeVectorMath", set={"operation": "NORMALIZE"}, _0=v("ADD", v("CROSS_PRODUCT", (0, 0, 1), normal), (0.0001, 0, 0)))
+    up = v("CROSS_PRODUCT", normal, along)
+    spot = n.make("ShaderNodeCombineXYZ", X=v("DOT_PRODUCT", at, along, 1), Y=v("DOT_PRODUCT", at, up, 1), Z=0.0)
+    t = n.t.nodes.new("ShaderNodeTexBrick")
+    n.t.links.new(spot, t.inputs["Vector"])
+    t.offset, t.squash = shift, 1.0
+    for key, value in (("Color1", (0, 0, 0, 1)), ("Color2", (1, 1, 1, 1)), ("Mortar", (0.5, 0.5, 0.5, 1)), ("Scale", 1.0), ("Mortar Size", gap / 2), ("Mortar Smooth", 0.2), ("Bias", 0.0), ("Brick Width", size[0]), ("Row Height", size[1])):
+        t.inputs[key].default_value = value
+    own = n.own()
+    lumps, fine, big = n.noise(own, 7, 5), n.noise(own, 120, 4, 0.7), n.noise(own, 1.6, 4)
+    # Each brick has a number of its own from 0 to 1, and with it a tone.
+    each = n.ramp(t.outputs["Color"], (burnt, 0.0), (1.0, 1.0))
+    color = n.mix(n.ramp(t.outputs["Color"], (burnt * 0.75, 1.0), (burnt * 1.15, 0.0)), n.mix(each, tones[0], tones[1]), tones[2])
+    color = n.mix(n.math("MULTIPLY", n.ramp(lumps, (0.4, 0.0), (0.7, 1.0)), 0.35), color, tones[2])
+    color = n.mix(t.outputs["Fac"], color, joint)
+    color = n.mix(n.math("MULTIPLY", n.ramp(big, (0.48, 0.0), (0.75, 1.0)), soot * 0.6), color, dirt)
+    color = n.mix(n.math("MULTIPLY", n.ramp(n.crevice(0.08), (0.2, 0.0), (0.8, 1.0)), soot), color, dirt)
+    mat = n.done(color, rough, 0.0, ((n.math("SUBTRACT", 1.0, t.outputs["Fac"]), deep), (fine, 0.0006)))
+    if on_map:
+        mat["map"] = on_map
+    return mat
+
+
 def plain(name, base, rough=0.5, metallic=0.0):
     n = Nodes(name)
     lumps = n.noise(n.own(), 40, 4)

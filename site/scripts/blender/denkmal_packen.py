@@ -6,7 +6,7 @@ Afterwards `node eigene-seite/rundum.mjs` makes the first one small, and `npm ru
 import bpy
 import numpy as np
 
-from denkmal_kit import joined
+from denkmal_kit import joined, linear
 
 
 def triangles(ob):
@@ -127,24 +127,42 @@ def write(file, obs):
     bpy.ops.export_scene.gltf(filepath=file, export_format="GLB", use_selection=True, export_image_format="AUTO", export_yup=True, export_apply=True, export_animations=False, export_skins=False, export_morph=False, export_extras=False)
 
 
-def pack(folder, name, groups, rough, sizes=(1536, 1024), budgets=(34000, 22000), map_budget=9000, map_size=1024):
-    """`groups` are lists of pieces that share a picture: first the figure, then the rest. `rough` is how rough each group looks."""
+def pack(folder, name, groups, rough, sizes=(1536, 1024), budgets=(34000, 22000), map_budget=9000, map_size=1024, turning=True):
+    """`groups` are lists of pieces that share a picture: first the figure, then the rest. `rough` is how rough each group looks. Without `turning` it makes only the file for the map."""
     said, lows = {}, []
-    for i, parts in enumerate(groups):
+    for i, parts in enumerate(groups if turning else []):
         low = joined(f"{name}-{i}", fewer(parts, budgets[i]))
         unwrap(low, 0.003)
         mat = baked(low, parts, sizes[i], f"{name}-{i}", 0.004)
         next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Roughness"].default_value = rough[i]
+        # A finished copy lies exactly on its original, and would shade it black in the next picture.
+        low.hide_render = True
         lows.append(low)
         said[low.name] = triangles(low)
-    write(f"{folder}/{name}-rundum.glb", lows)
-    every = [p for g in groups for p in g]
-    one = joined(f"{name}-karte", fewer(every, map_budget))
+    if lows:
+        write(f"{folder}/{name}-rundum.glb", lows)
+    # What only the turning view needs, such as a piece of the wall behind, stays off the map.
+    every = [p for g in groups for p in g if not p.name.startswith("rundum")]
+    # Walls and roofs that the map's own shader draws keep one plain color, and stay sharp from any distance.
+    drawn = [p for p in every if p.data.materials[0].get("map")]
+    seen = [p for p in every if p not in drawn]
+    flat = []
+    for kind in sorted({p.data.materials[0].name for p in drawn}):
+        own = [p for p in drawn if p.data.materials[0].name == kind]
+        ob, (look, color) = joined(f"{name}-{kind}", fewer(own, map_budget)), own[0].data.materials[0]["map"].split()
+        mat = bpy.data.materials.new(look)
+        mat.use_nodes = True
+        next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"].default_value = linear(color)
+        ob.data.materials.clear()
+        ob.data.materials.append(mat)
+        ob.hide_render = True
+        flat.append(ob)
+    one = joined(f"{name}-karte", fewer(seen, map_budget))
     unwrap(one, 0.004)
-    baked(one, every, map_size, "picture", 0.016, normals=False, shade=0.7)
-    said[one.name] = triangles(one)
-    write(f"{folder}/{name}-karte.glb", [one])
-    for o in (*lows, one):
+    baked(one, seen, map_size, "picture", 0.008, normals=False, shade=0.55)
+    said[one.name] = triangles(one) + sum(triangles(o) for o in flat)
+    write(f"{folder}/{name}-karte.glb", [one, *flat])
+    for o in (*lows, *flat, one):
         o.hide_render = True
         o.hide_set(True)
     return said
