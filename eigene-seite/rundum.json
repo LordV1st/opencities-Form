@@ -1,3 +1,24 @@
 {
-  "16": { "model": "kruzifix-haus-geist-weg", "look": 1.45, "note": "In Blender nach einem Foto vom Dezember 2026 gebaut. Rückseite, Seiten und Tiefe sind geschätzt." }
+  "14": { "model": "gedaechtniskapelle-lueringsweg", "look": 1.45, "note": "In Blender nach einem Foto gebaut. Maße, Seiten und Rückseite sind geschätzt. Namen sind nur angedeutet." },
+  "15": { "model": "bildstock-overbergstrasse", "look": 1, "note": "In Blender nach Fotos gebaut. Alle Maße sind geschätzt." },
+  "16": { "model": "kruzifix-haus-geist-weg", "look": 1.45, "note": "In Blender nach einem Foto vom Dezember 2026 gebaut. Rückseite, Seiten und Tiefe sind geschätzt." },
+  "20": { "model": "wegekreuz-ennigerloher-strasse", "look": 1.9, "note": "In Blender nach einem Foto gebaut. Maße, Seiten und Rückseite sind geschätzt." },
+  "21": { "model": "wegekreuz-stromberger-strasse", "look": 1.75, "note": "In Blender nach einem Foto gebaut. Maße, Seiten und Rückseite sind geschätzt." },
+  "22": { "model": "wegekreuz-gresshoffweg", "look": 1.9, "note": "In Blender nach Fotos gebaut. Alle Maße sind geschätzt. Namen sind nur angedeutet." },
+  "24": { "model": "wegekreuz-rhedaer-strasse", "look": 1.5, "note": "In Blender nach Fotos gebaut. Alle Maße sind geschätzt." },
+  "26": { "model": "kriegerehrenmal-oelde", "look": 2.3, "note": "In Blender nach Fotos gebaut. Alle Maße sind geschätzt. Die Namen der Gefallenen sind nur angedeutet." },
+  "27": { "model": "bildstock-stromberger-strasse", "look": 1.2, "note": "In Blender nach Fotos gebaut. Maße und Rückseite sind geschätzt." },
+  "28": { "model": "wegekreuz-forthbachweg", "look": 1.4, "note": "In Blender nach einem Foto gebaut. Maße, Seiten und Rückseite sind geschätzt." },
+  "30": { "model": "hohes-wegekreuz-forthbachweg", "look": 2.4, "note": "In Blender nach einem Foto gebaut. Maße, Seiten und Rückseite sind geschätzt. Die Inschrift ist nur angedeutet." },
+  "31": { "model": "doppelbildstock-suenninghausen", "look": 0.7, "note": "In Blender nach einem Foto gebaut. Es zeigt eine Seite. Maße und die andere Seite sind geschätzt." },
+  "35": { "model": "bildstock-b-61", "look": 1.2, "note": "In Blender nach Fotos gebaut. Maße und Rückseite sind geschätzt." },
+  "36": { "model": "marienstatue-lette", "look": 1.55, "note": "In Blender nach einem Foto gebaut. Maße, Seiten und Rückseite sind geschätzt." },
+  "39": { "model": "doppelbildstock-ernstingweg", "look": 1.25, "note": "In Blender nach Fotos gebaut. Alle Maße sind geschätzt." },
+  "71": { "model": "strassenpumpe-estinghauserhof", "look": 1, "note": "In Blender nach Fotos gebaut. Alle Maße sind geschätzt." },
+  "72": { "model": "strassenpumpe-muensterstrasse", "look": 1.15, "note": "In Blender nach Fotos gebaut. Alle Maße sind geschätzt. Namen auf der Tafel sind nur angedeutet." },
+  "74": { "model": "wegekreuz-bergelerweg", "look": 2.6, "note": "In Blender nach einem Foto gebaut. Maße, Seiten und Rückseite sind geschätzt. Namen sind nur angedeutet." },
+  "77": { "model": "wegekreuz-wiedenbruecker-strasse", "look": 1.3, "note": "In Blender nach Fotos gebaut. Alle Maße sind geschätzt." },
+  "84": { "model": "hoehenmarke-kreuzkirche", "look": 0.2, "note": "In Blender nach einem Foto gebaut. Der Durchmesser von 13 cm ist bekannt, die Tiefe ist geschätzt." },
+  "94": { "model": "burgbrunnen-stromberg", "look": 0.45, "note": "In Blender nach einem Foto gebaut. Die Breite ist auf der Karte gemessen. Höhe und Rückseite sind geschätzt." },
+  "139": { "model": "hofkreuz-zum-himmelreich", "look": 1.9, "note": "In Blender nach Fotos gebaut. Alle Maße sind geschätzt. Namen sind nur angedeutet." }
 }

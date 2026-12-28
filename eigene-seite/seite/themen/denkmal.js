@@ -1,4 +1,4 @@
-import { inWords, lazy, upright } from "../bau.js";
+import { beyondOf, inWords, lazy, spanOf, upright } from "../bau.js";
 import { cardOf, CHOICES, found, lineOf, LOOKS, monumentsOf, open, poseOf } from "../denkmale.js";
 import { nearest } from "./naechste.js";
 
@@ -10,6 +10,8 @@ const laid = {}, areas = () => (laid[kind] ??= shown().flatMap((m) => m.rings.ma
 const wanted = lazy(() => Promise.all([import("../../denkmale.json"), import("../../rundum.json")]).then(([{ default: file }, { default: models }]) => { rounds = models; read = file.read; return (all = monumentsOf(file, KARTE)); }));
 /** Which monuments people can turn around on their own: the model of each, by its number. */
 let rounds = {};
+/** The station of a Way of the Cross that belongs to the area around `at`. The official areas lie up to 90 m beside them, and one has none, because that old station is empty today. */
+const stationAt = (stations, at) => { const off = beyondOf({ center: at, box: [0, 0, 0, 0] }); return stations.filter((s) => off(s.at) < 120).sort((a, b) => off(a.at) - off(b.at))[0]; };
 const lay = async (city) => { if (all.length) await city.areas({ list: areas(), choose: null }); };
 const line = (m, visit) => ({ color: LOOKS[m.group].color, name: m.name, line: lineOf(m), press: () => visit(m.id) });
 
@@ -37,8 +39,18 @@ export const denkmal = {
     };
   },
   /** The map says which areas lie at the spot that people tapped. One that they chose from a list comes alone. */
-  find(i, list = [i]) { const [m, ...beside] = new Set(list.map((k) => all[areas()[k].of])); return { m, beside }; },
-  card: ({ m, beside }, city, { visit, lookAround }) => ({ ...cardOf(m), more: rounds[m.id] ? [{ name: "Rundum ansehen", icon: "i-turn", press: () => lookAround({ name: m.name, ...rounds[m.id] }) }] : [], items: beside.length ? [{ head: "Hier liegt auch" }, ...beside.map((x) => line(x, visit))] : [] }),
+  find(i, list = [i]) { const [m, ...beside] = new Set(list.map((k) => all[areas()[k].of])); return { m, beside, at: spanOf(areas()[i].ring).at }; },
+  card({ m, beside, at }, city, { visit, lookAround }) {
+    const { stations = [], ...round } = rounds[m.id] ?? {}, open = ({ name, ...one }) => lookAround({ ...round, ...one, name }), here = stationAt(stations, at);
+    const more = stations.length ? here && { name: `Station ${stations.indexOf(here) + 1} rundum ansehen`, of: here } : round.model && { name: "Rundum ansehen", of: { name: m.name } };
+    return {
+      ...cardOf(m), more: more ? [{ name: more.name, icon: "i-turn", press: () => open(more.of) }] : [],
+      items: [
+        ...(stations.length ? [{ head: "Die Stationen rundum ansehen" }, ...stations.map((s, i) => ({ color: LOOKS[m.group].color, name: `Station ${i + 1}`, line: s.name, press: () => open(s) }))] : []),
+        ...(beside.length ? [{ head: "Hier liegt auch" }, ...beside.map((x) => line(x, visit))] : []),
+      ],
+    };
+  },
   entries: async () => found(await wanted()),
   visit(city, id) {
     const m = by(id);
