@@ -297,8 +297,8 @@ dt{font-weight:600;margin-top:7px}
 dd{margin:0}
 #shut{position:sticky;float:right;top:8px;margin:-8px -10px 0 0;background:var(--cream);color:var(--ink);font-size:26px;padding:0}
 /* It stands above the weather, which stands above the credit and, on a phone, the menu. `--side` is how wide the sheet beside the map is. */
-#toast{position:fixed;left:calc(50% + var(--side,0px)/2);bottom:calc(184px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9;padding:10px 16px;border-radius:22px;background:#2a1310e6;transition:opacity .25s;width:max-content;max-width:min(420px,calc(100% - var(--side,0px) - 20px))}
-#toast:empty{opacity:0;pointer-events:none}
+#toast{position:fixed;pointer-events:none;left:calc(50% + var(--side,0px)/2);bottom:calc(184px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9;padding:10px 16px;border-radius:22px;background:#2a1310e6;transition:opacity .25s;width:max-content;max-width:min(420px,calc(100% - var(--side,0px) - 20px))}
+#toast:empty{opacity:0}
 
 
 /* Where the sheet fills the place it gets. */
