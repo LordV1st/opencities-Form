@@ -4,7 +4,7 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { groundFrom } from "./bridges.mjs";
-import { groundWith, NOTHING, THINGS, thingsWith, treesWith } from "./extras.mjs";
+import { groundWith, NOTHING, THINGS, thingsWith, treesWith, waterWith } from "./extras.mjs";
 import { inside } from "./geo.mjs";
 import { placeModel, replacedBy } from "./models.mjs";
 import { hillsIn } from "./relief.mjs";
@@ -58,6 +58,7 @@ export function wholeOf(folder) {
   if (credits.length) place.sources = [...place.sources, ...credits];
   if (extras.some((x) => x.clear?.things || x.fences || THINGS.some((k) => x[k]))) files["street-things.json"] = JSON.stringify(thingsWith(existsSync(join(folder, "street-things.json")) ? read(folder, "street-things.json") : NOTHING, extras, place.center));
   if (extras.some((x) => x.clear?.trees || x.trees)) { const { buffer, byteOffset, length } = readFileSync(join(folder, "trees.bin")); files["trees.bin"] = Buffer.from(treesWith(new Int16Array(buffer.slice(byteOffset, byteOffset + length)), extras, place.center).buffer); }
+  if (extras.some((x) => x.mouths)) files["water.json"] = JSON.stringify(waterWith(read(folder, "water.json"), extras, place.center));
   return { place, scene: sceneIn(folder, extras), files, apart: true };
 }
 /** Changes a place to one that is kept in parts, or tidies one after a merge brought its models back into `scene.json`. */

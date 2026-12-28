@@ -1,0 +1,21 @@
+{
+  "id": "wehr-kuettelbecke",
+  "name": "Wehr Küttelbecke mit Pegelmesser",
+  "by": "LordV1st",
+  "checked": "2026-12-28",
+  "sources": ["https://www.oelde.de/de/rathaus/stadtentwicklung/aktuelle-projekte/schutz-vor-hochwasser-und-starkregen/hochwasserschutz-auszug-ppp-praesentation-hochwasser-09-23-finale-version-22.11.2023.pdf?cid=2dr4"],
+  "notes": "The city calls the basin Hochwasserschutzbecken Küttelbecke I. The laser scan smooths the wall away, so the dam is raised to the top of it, and the ground at the ends of its wings lowered. The heights of the banks between the wings and of the water are measured in a photo by LordV1st of December 2026, after rain.",
+  "ground": [
+    { "outline": [[51.8138061, 8.1198952], [51.8137827, 8.1198952], [51.8137827, 8.1199301]], "by": 0.62, "over": 2.5 },
+    { "outline": [[51.8138222, 8.119872], [51.8138016, 8.1198385], [51.8138016, 8.119872]], "by": -0.35, "over": 1.2 },
+    { "outline": [[51.8137504, 8.1198676], [51.8137504, 8.1198996], [51.8137477, 8.1198996], [51.8137477, 8.1198676]], "by": -0.5, "over": 2.4 }
+  ],
+  "mouths": [{ "cuts": [
+    { "at": [51.8137782, 8.1198574], "level": 31.76, "water": [1.05, 0.85], "banks": [2, 1.9], "feet": [32.6, 32.7] },
+    { "at": [51.8137833, 8.1198776], "level": 31.7, "water": [0.85, 0.85], "banks": [3.05, 3.12], "feet": [32.57, 32.75] },
+    { "at": [51.8137863, 8.1198894], "level": 31.66, "water": [0.75, 0.85], "banks": [2.28, 2.31], "feet": [32.36, 32.5] },
+    { "at": [51.8137887, 8.1198979], "level": 31.63, "water": [0.65, 0.9], "banks": [1.7, 1.73], "feet": [32.07, 32.1] },
+    { "at": [51.8137905, 8.1199046], "level": 31.62, "water": [0.6, 0.95], "banks": [1.25, 1.28], "feet": [31.9, 31.95] }
+  ] }],
+  "find": { "kind": "Hochwasserschutzbecken", "at": [51.8137898, 8.1199031], "far": 50 }
+}

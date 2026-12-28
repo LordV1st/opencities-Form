@@ -6,8 +6,8 @@ export type WaterFile = {
   across: number;
   /** Corners of the ground that lie in a bed or a lake, with the height they should have: how many corners further, then decimeters. */
   fill: number[];
-  /** Open stretches of streams, downhill. `kind` is 0 for a ditch, 1 for a stream and 2 for a river. `ends` says how each end looks: 0 runs out, 1 comes from a pipe, 2 joins other water. Each cut is a place, the water's height, half its width to the left and right, and how far the banks reach on both sides. */
-  streams: { name?: string; kind: number; ends: number[]; cuts: number[] }[];
+  /** Open stretches of streams, downhill. `kind` is 0 for a ditch, 1 for a stream and 2 for a river. `ends` says how each end looks: 0 runs out, 1 comes from a pipe, 2 joins other water or a pipe that a landmark draws. Each cut is a place, the water's height, half its width to the left and right, and how far the banks reach on both sides. Where walls stand on both sides of the last cuts, `feet` says how high the ground at their foot is, left and right of each. */
+  streams: { name?: string; kind: number; ends: number[]; cuts: number[]; feet?: number[] }[];
   /** Ponds and lakes: the shore, and from each of its points the way to the top of the bank. */
   lakes: { id: string; name?: string; basin?: true; level: number; color?: number[]; shore: number[]; islands?: number[][] }[];
   /** What carries the ground over the water: a place, a compass-free angle in degrees, half the width, how far it reaches back and ahead, and what it is: 0 a road, 1 a footbridge, 2 a wooden one, 3 a dam, 4 a road whose railings a landmark draws. */
@@ -15,7 +15,9 @@ export type WaterFile = {
 };
 /** A cross section of a stream in meters, east and south of the center. `nx` and `nz` point to its left. */
 export type Cut = { x: number; z: number; level: number; wl: number; wr: number; tl: number; tr: number; nx: number; nz: number; /** How far along the stream. */ s: number };
-export type Stream = { name?: string; kind: number; ends: number[]; cuts: Cut[] };
+/** Walls stand on both sides of a stream from the cut `from` to its end. `feet` is how high the ground at their foot is at each of these cuts. Any other bank ends at the ground. */
+export type Walls = { from: number; feet: [left: number, right: number][] };
+export type Stream = { name?: string; kind: number; ends: number[]; cuts: Cut[]; walls?: Walls };
 export type Spot = [x: number, z: number];
 export type Lake = { id: string; name?: string; basin: boolean; level: number; color: number[] | null; shore: Spot[]; top: Spot[]; islands: Spot[][]; box: [number, number, number, number]; size: number };
 export type Bridge = { x: number; z: number; /** Along the road. */ ux: number; uz: number; half: number; back: number; ahead: number; kind: number };
@@ -28,7 +30,8 @@ export const DEEP = [0.16, 0.32, 0.7];
 /** The lowest a lake lies below its bank, in meters. */
 const FREE = 0.18;
 
-const undo = (flat: number[], units: number[]): number[][] => { const at = units.map(() => 0), out: number[][] = []; for (let i = 0; i + units.length <= flat.length; i += units.length) out.push(units.map((u, k) => (at[k] += flat[i + k]) / u)); return out; };
+/** Rows of numbers, from a list in which each row is the change from the one before it. */
+export const undo = (flat: number[], units: number[]): number[][] => { const at = units.map(() => 0), out: number[][] = []; for (let i = 0; i + units.length <= flat.length; i += units.length) out.push(units.map((u, k) => (at[k] += flat[i + k]) / u)); return out; };
 export const boxOf = (ring: Spot[]): [number, number, number, number] => { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (const [x, z] of ring) { a = Math.min(a, x); b = Math.min(b, z); c = Math.max(c, x); d = Math.max(d, z); } return [a, b, c, d]; };
 export const holds = (ring: Spot[], x: number, z: number) => { let is = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [ax, az] = ring[i], [bx, bz] = ring[j]; if (az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax) is = !is; } return is; };
 /** How far a spot is from an outline. */
@@ -58,10 +61,13 @@ export function mended<T extends Hills | undefined>(hills: T, file: Pick<WaterFi
 
 /** Turns the file into meters. `land` is the mended ground, which the water always stays below. */
 export function readWater(file: WaterFile, land: Ground): Water {
-  const streams = file.streams.map(({ name, kind, ends, cuts }): Stream => {
-    const rows = undo(cuts, [10, 10, 100, 10, 10, 10, 10]), line: Cut[] = [];
+  const streams = file.streams.map(({ name, kind, ends, cuts, feet }): Stream => {
+    const rows = undo(cuts, [10, 10, 100, 10, 10, 10, 10]), line: Cut[] = [], open = rows.length - (feet?.length ?? 0) / 2;
+    let walls: Walls | undefined;
+    // Between walls, the two heights of their feet come last.
+    feet?.forEach((h, i) => rows[open + (i >> 1)].push(h / 100));
     rows.forEach((r, i) => {
-      const put = (v: number[]) => line.push({ x: v[0], z: -v[1], level: v[2], wl: v[3], wr: v[4], tl: v[5], tr: v[6], nx: 0, nz: 0, s: 0 });
+      const put = (v: number[]) => { if (v.length > 7) (walls ??= { from: line.length, feet: [] }).feet.push([v[7], v[8]]); line.push({ x: v[0], z: -v[1], level: v[2], wl: v[3], wr: v[4], tl: v[5], tr: v[6], nx: 0, nz: 0, s: 0 }); };
       if (i) { const p = rows[i - 1], n = Math.ceil(Math.hypot(r[0] - p[0], r[1] - p[1]) / PIECE); for (let k = 1; k < n; k++) put(p.map((v, j) => v + ((r[j] - v) * k) / n)); }
       put(r);
     });
@@ -74,7 +80,7 @@ export function readWater(file: WaterFile, land: Ground): Water {
     });
     // And it never flows uphill.
     for (let i = 1; i < line.length; i++) line[i].level = Math.min(line[i].level, line[i - 1].level);
-    return { name, kind, ends, cuts: line };
+    return { name, kind, ends, cuts: line, ...(walls && { walls }) };
   });
   const lakes = file.lakes.map(({ id, name, basin, level, color, shore, islands = [] }): Lake => {
     const rows = undo(shore, [10, 10, 10, 10]), ring = rows.map(([x, y]): Spot => [x, -y]), top = rows.map(([x, y, a, b]): Spot => [x + a, -y - b]);
@@ -101,6 +107,9 @@ export const waterFrom = ({ streams, lakes, ...rest }: ReturnType<typeof sentWat
   lakes: lakes.map(({ rings, ...l }) => { const [shore, top, ...islands] = rings.map((n) => Array.from({ length: n.length / 2 }, (_, i): Spot => [n[i * 2], n[i * 2 + 1]])); return { ...l, shore, top, islands }; }),
 });
 
+/** How high the foot of the wall beside a cut is, where there is a wall. */
+export const footOf = (walls: Walls | undefined, cut: number, left: boolean) => walls?.feet[cut - walls.from]?.[left ? 0 : 1];
+
 /** How high the ground is beside the middle of a stream: the bed, the slope and the bank. `d` counts to the left. */
 export function profile(kind: number, level: number, wide: number, top: number, high: number, d: number) {
   if (d <= wide) return level - DEEP[kind] * (1 - (d / wide) ** 2);
@@ -117,14 +126,15 @@ export function dug(land: Ground, { streams, lakes, bridges }: Water): Ground {
   // Bridges come first: whoever stands on one is not in the water.
   const over = new Map<number, Bridge[]>();
   for (const b of bridges) { const r = Math.max(b.back, b.ahead) + b.half; for (let i = Math.floor((b.x - r) / CELL); i <= Math.floor((b.x + r) / CELL); i++) for (let j = Math.floor((b.z - r) / CELL); j <= Math.floor((b.z + r) / CELL); j++) { const l = over.get(key(i, j)); if (l) l.push(b); else over.set(key(i, j), [b]); } }
-  for (const { kind, cuts } of streams) for (let i = 0; i + 1 < cuts.length; i++) {
+  for (const { kind, cuts, walls } of streams) for (let i = 0; i + 1 < cuts.length; i++) {
     const a = cuts[i], b = cuts[i + 1], dx = b.x - a.x, dz = b.z - a.z, long = dx * dx + dz * dz || 1, r = Math.max(a.tl, a.tr, b.tl, b.tr);
     put(Math.min(a.x, b.x) - r, Math.min(a.z, b.z) - r, Math.max(a.x, b.x) + r, Math.max(a.z, b.z) + r, () => {
       const t = ((px - a.x) * dx + (pz - a.z) * dz) / long;
       if (t < (i ? -0.12 : 0) || t > (i + 2 < cuts.length ? 1.12 : 1)) return Infinity;
       const u = Math.max(0, Math.min(1, t)), mix = (p: number, q: number) => p + (q - p) * u, d = (px - a.x - dx * u) * mix(a.nx, b.nx) + (pz - a.z - dz * u) * mix(a.nz, b.nz), left = d >= 0, top = left ? mix(a.tl, b.tl) : mix(a.tr, b.tr);
       if (Math.abs(d) >= top) return Infinity;
-      return profile(kind, mix(a.level, b.level), left ? mix(a.wl, b.wl) : mix(a.wr, b.wr), top, land(px, pz), Math.abs(d));
+      const high = (k: number) => footOf(walls, k, left) ?? land(px, pz);
+      return profile(kind, mix(a.level, b.level), left ? mix(a.wl, b.wl) : mix(a.wr, b.wr), top, walls ? mix(high(i), high(i + 1)) : land(px, pz), Math.abs(d));
     });
   }
   for (const l of lakes) put(...l.box, () => {

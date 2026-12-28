@@ -88,12 +88,12 @@ export function pen(m, { phone = false, light = false } = {}) {
       /** An upright rectangle. `part` is the piece of the picture it shows, as [left, top, right, bottom] from 0 to 1. */
       pane(look, u0, u1, z0, z1, d = 0, { part, shift, tint = lit(look, at((u0 + u1) / 2, d, (z0 + z1) / 2)) } = {}) { const c = [[u0, z0], [u1, z0], [u1, z1], [u0, z1]]; quad(look, c.map(([u, z]) => at(u, d, z)), { tint, uv: part ? [[part[0], part[3]], [part[2], part[3]], [part[2], part[1]], [part[0], part[1]]].map((v) => v.map((x) => 0.001 + x * 0.998)) : c.map(([u, z]) => spotOn(look, u, z, shift)) }); },
       /** A wall with openings, each as [u0, u1, z0, z1]. It is cut into pieces, because soft shade is kept only at corners. */
-      field(look, u0, u1, z0, z1, { holes = [], d = 0, step = 1.4, tint } = {}) {
+      field(look, u0, u1, z0, z1, { holes = [], d = 0, step = 1.4, tint, shift } = {}) {
         const inside = holes.filter((h) => h[1] > u0 && h[0] < u1 && h[3] > z0 && h[2] < z1), line = (a, b, more, by) => { const l = [...new Set([a, b, ...more.filter((v) => v > a && v < b)])].sort((p, q) => p - q); return plain ? l : l.flatMap((v, i) => { const next = l[i + 1]; if (next === undefined) return [v]; const n = max(1, round((next - v) / by)); return Array.from({ length: n }, (_, k) => v + ((next - v) * k) / n); }); };
         const us = line(u0, u1, inside.flatMap((h) => h.slice(0, 2)), step), zs = line(z0, z1, inside.flatMap((h) => h.slice(2)), step);
         for (let j = 0; j + 1 < zs.length; j++) {
           const z = (zs[j] + zs[j + 1]) / 2, open = (i) => inside.some((h) => (us[i] + us[i + 1]) / 2 > h[0] && (us[i] + us[i + 1]) / 2 < h[1] && z > h[2] && z < h[3]);
-          for (let i = 0; i + 1 < us.length; i++) { if (open(i)) continue; let e = i; if (plain) while (e + 2 < us.length && !open(e + 1)) e++; f.pane(look, us[i], us[e + 1], zs[j], zs[j + 1], d, { tint }); i = e; }
+          for (let i = 0; i + 1 < us.length; i++) { if (open(i)) continue; let e = i; if (plain) while (e + 2 < us.length && !open(e + 1)) e++; f.pane(look, us[i], us[e + 1], zs[j], zs[j + 1], d, { tint, shift }); i = e; }
         }
       },
       /** A box from depth `d0` to `d1`. `skip` leaves out sides that nobody sees: l, r, t, b and f. */

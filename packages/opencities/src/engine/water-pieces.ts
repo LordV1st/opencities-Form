@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { Deck, Ground } from "./hills.ts";
 import { tallOf } from "./tree-shapes.mjs";
-import { beside, type Bridge, type Cut, holds, ISLE, type Lake, profile, squared, type Spot, type Stream, type Water } from "./water-shapes.ts";
+import { beside, type Bridge, type Cut, footOf, holds, ISLE, type Lake, profile, squared, type Spot, type Stream, type Water } from "./water-shapes.ts";
 
 /** Meters along the squares it is drawn in: the water itself, and the banks, ditches and plants, which are small and only drawn close by. */
 export const WIDE = 2000;
@@ -49,31 +49,32 @@ const inward = (ring: Spot[], i: number): Spot => { const [a, b] = ring[(i || ri
 const turning = (ring: Spot[]) => Math.sign(ring.reduce((s, [x, z], i) => { const [a, b] = ring[(i + 1) % ring.length]; return s + x * b - a * z; }, 0)) || 1;
 const fan = (ring: Spot[]) => (ring.length === 4 ? [[0, 1, 2], [0, 2, 3]] : THREE.ShapeUtils.triangulateShape(ring.map(([x, z]) => new THREE.Vector2(x, z)), []));
 
-/** The opening in the ground over some pieces of a stream, from bank to bank. */
-function openStream(out: Shape, land: Ground, cuts: Cut[], from: number, to: number) {
+/** The opening in the ground over some pieces of a stream, from bank to bank. Before a headwall the ground rises between the banks too, so there it has points on the way across. A flat one would leave the ground's tips standing. */
+function openStream(out: Shape, land: Ground, { cuts, walls }: Stream, from: number, to: number) {
+  const n = walls ? 12 : 1;
   for (let i = from; i <= to; i++) {
     const c = cuts[i], k = out.count;
-    for (const d of [c.tl, -c.tr]) { const x = c.x + c.nx * d, z = c.z + c.nz * d; out.add({ position: [x, land(x, z), z] }); }
-    if (i > from) out.index.push(k - 2, k, k - 1, k - 1, k, k + 1);
+    for (let s = 0; s <= n; s++) { const d = c.tl - ((c.tl + c.tr) * s) / n, x = c.x + c.nx * d, z = c.z + c.nz * d; out.add({ position: [x, land(x, z), z] }); }
+    if (i > from) for (let s = 0; s < n; s++) out.index.push(k - n - 1 + s, k + s, k - n + s, k - n + s, k + s, k + s + 1);
   }
 }
 
 /** The bed and both banks. */
-function digStream(out: Shape, land: Ground, ground: Ground, { kind, cuts, ends }: Stream, from: number, to: number) {
+function digStream(out: Shape, land: Ground, ground: Ground, { kind, cuts, ends, walls }: Stream, from: number, to: number) {
   const plain = kind === 0, across: ((c: Cut) => [number, number])[] = [(c) => [c.tl, 0], ...(plain ? [] : [(c: Cut): [number, number] => [c.wl + (c.tl - c.wl) * 0.5, 0.3]]), (c) => [c.wl, 0.9], ...(plain ? [] : [(c: Cut): [number, number] => [c.wl * 0.5, 1]]), () => [0, 1], ...(plain ? [] : [(c: Cut): [number, number] => [-c.wr * 0.5, 1]]), (c) => [-c.wr, 0.9], ...(plain ? [] : [(c: Cut): [number, number] => [-c.wr - (c.tr - c.wr) * 0.5, 0.3]]), (c) => [-c.tr, 0]];
-  const n = across.length, spot = (c: Cut, d: number, wet: number) => {
-    const x = c.x + c.nx * d, z = c.z + c.nz * d, left = d >= 0, high = land(x, z), own = wet === 0 ? high : profile(kind, c.level, left ? c.wl : c.wr, left ? c.tl : c.tr, high, Math.abs(d));
+  const n = across.length, spot = (i: number, d: number, wet: number) => {
+    const c = cuts[i], x = c.x + c.nx * d, z = c.z + c.nz * d, left = d >= 0, high = footOf(walls, i, left) ?? land(x, z), own = wet === 0 ? high : profile(kind, c.level, left ? c.wl : c.wr, left ? c.tl : c.tr, high, Math.abs(d));
     // Where two streams meet, the lower bed counts.
     return { position: [x, Math.min(own, ground(x, z)) - (wet === 0.9 ? 0.02 : 0), z], aWet: [wet] };
   };
   for (let i = from; i <= to; i++) {
     const c = cuts[i], row = across.map((at) => at(c)), k = out.count;
-    for (const [d, wet] of row) out.add(spot(c, d, wet));
+    for (const [d, wet] of row) out.add(spot(i, d, wet));
     if (i > from) for (let s = 0; s + 1 < n; s++) out.index.push(k - n + s, k + s, k - n + s + 1, k - n + s + 1, k + s, k + s + 1);
     // Where a stream comes out of a pipe or runs out, its bed ends at a slope of earth.
     for (const end of [0, 1]) if (i === (end ? cuts.length - 1 : 0) && ends[end] !== 2) {
       const side = end ? 1 : -1, back = out.count, tx = c.nz * -side, tz = c.nx * side;
-      for (const [d, wet] of row) { const p = spot(c, d, wet).position, x = p[0] + tx * 0.05, z = p[2] + tz * 0.05; out.add({ position: [x, land(x, z), z], aWet: [0.1] }); }
+      for (const [d, wet] of row) { const p = spot(i, d, wet).position, x = p[0] + tx * 0.05, z = p[2] + tz * 0.05; out.add({ position: [x, land(x, z), z], aWet: [0.1] }); }
       for (let s = 0; s + 1 < n; s++) out.index.push(...(end ? [k + s, back + s, k + s + 1, k + s + 1, back + s, back + s + 1] : [back + s, k + s, back + s + 1, back + s + 1, k + s, k + s + 1]));
     }
   }
@@ -217,7 +218,8 @@ function sow(ground: Ground, lakes: { lake: Lake; from: number; to: number }[], 
       }
     }
   }
-  for (const { stream: { cuts, kind }, from, to } of runs) if (kind) for (let i = from; i < to; i++) {
+  // Nothing grows between walls.
+  for (const { stream: { cuts, kind, walls }, from, to } of runs) if (kind) for (let i = from; i < Math.min(to, walls?.from ?? to); i++) {
     const a = cuts[i], b = cuts[i + 1], long = b.s - a.s, steep = (a.level - b.level) / Math.max(1, long);
     for (let d = 0; d < long; d += thin ? 1.6 : 0.8) for (const side of [1, -1]) {
       const t = d / long, r = luck(a.x + d, a.z, side), wide = side > 0 ? a.wl + (b.wl - a.wl) * t : a.wr + (b.wr - a.wr) * t, cx = a.x + (b.x - a.x) * t, cz = a.z + (b.z - a.z) * t, at = (f: number): Spot => [cx + a.nx * side * f, cz + a.nz * side * f];
@@ -277,7 +279,7 @@ export function waterPieces({ water: { streams, lakes, bridges: every }, land, g
   const sheet = (shape: THREE.BufferGeometry | null, ...coats: Sheet["coats"]): Sheet[] => (shape ? [{ shape, coats }] : []);
   const lay = (runs: Run[], lakes: Lake[], bridges: Bridge[]) => {
     const mark = opened(), keep = opened(), surface = shape(SURFACE);
-    for (const { stream, from, to } of runs) { openStream(mark, land, stream.cuts, from, to); fillStream(surface, land, stream, from, to); }
+    for (const { stream, from, to } of runs) { openStream(mark, land, stream, from, to); fillStream(surface, land, stream, from, to); }
     for (const l of lakes) { openLake(mark, land, l, own); closeIslands(keep, land, l); fillLake(surface, land, l); }
     for (const b of bridges) closeBridge(keep, land, b);
     return [...sheet(mark.done(), ["mark", 0.1], ["far", 0.3]), ...sheet(keep.done(), ["keep", 0.2]), ...sheet(surface.done(), ["surface", 0.6])];

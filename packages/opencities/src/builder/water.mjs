@@ -384,7 +384,7 @@ export async function colorOf(folder, { ring, size }) {
 }
 
 /** Writes each list of numbers as the change from the row before it, which keeps the file small. */
-const steps = (rows, units) => { const before = units.map(() => 0); return rows.flatMap((r) => r.map((v, k) => { const d = Math.round(v * units[k]), s = d - before[k]; before[k] = d; return s; })); };
+export const steps = (rows, units) => { const before = units.map(() => 0); return rows.flatMap((r) => r.map((v, k) => { const d = Math.round(v * units[k]), s = d - before[k]; before[k] = d; return s; })); };
 
 /** What `npm run water` writes. Meters become decimeters, and heights centimeters above the map's zero. */
 export function packed(water, hills) {
