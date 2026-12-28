@@ -27,6 +27,8 @@ export const timeOf = (minutes) => [Math.floor(minutes / 60), minutes % 60].map(
 
 /** How far apart the times are that the slider stops at, in minutes. */
 export const STEP = 15;
+/** With each new sun the map draws all shadows and the sky again. So while the time runs or someone pulls the slider, it gets one this often, in milliseconds. */
+export const PAUSE = 150;
 /** The day of `now` over a spot, in minutes since midnight: when the sun rises and sets, and a good time for each light that the button switches to. */
 export function dayOver(at, now) {
   const midnight = momentOf(0, now), high = Array.from({ length: 1440 }, (_, m) => sunAt(at, midnight + m * MINUTE).up), noon = high.indexOf(Math.max(...high));

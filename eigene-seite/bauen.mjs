@@ -21,7 +21,7 @@ import { discreet, FIRM, isHome, livedHouses, livedOf, streetsOf } from "./haeus
 import { added, besides, correct, moved, renamed, roofless } from "./korrigieren.mjs";
 import { SOURCES } from "./live/quellen.js";
 import { madeFrom, photographersOf, REBUILT, tappable } from "./nachgebaut.mjs";
-import { inWords, monthOf } from "./seite/bau.js";
+import { inWords, monthOf, number } from "./seite/bau.js";
 import { wordsOf } from "./seite/natur.js";
 
 const here = dirname(fileURLToPath(import.meta.url)), root = join(here, ".."), made = join(root, ".cache/eigene-seite"), out = join(made, "oelde"), final = process.argv.includes("--fertig");
@@ -98,14 +98,18 @@ const { file: roofs, lost, missed } = layRoofs({ file: potential, center: place.
 if (missed.length) fail(`"ohneDach" in korrekturen.json names spots where the state's file has no roof, so nothing was taken out there: ${missed.map((at) => at.join(", ")).join("; ")}. Put each one in the middle of a colored roof, or take it out.`);
 console.log(`Solar potential: ${roofs.pieces.filter((p) => p.length).length} roofs in ${roofs.pieces.flat().length} pieces. ${lost} are too small for a color or have no roof on the map.`);
 
+const rounds = readdirSync(join(here, "rundum")).filter((f) => f.endsWith(".glb")).map((f) => f.slice(0, -4));
+
 // The viewer and the page, in files that are named after what is in them.
 const { metafile } = await build({
-  entryPoints: { karte: join(here, "seite/karte.js") }, bundle: true, splitting: true, minify: true, format: "esm", target: "es2022", metafile: true, logLevel: "warning",
+  entryPoints: { karte: join(here, "seite/karte.js") }, bundle: true, splitting: true, loader: { ".glb": "file" }, minify: true, format: "esm", target: "es2022", metafile: true, logLevel: "warning",
   define: { KARTE: JSON.stringify({ id: place.id, center: place.center, box: drawnIn(source, place)?.box ?? [-place.reach, -place.reach, place.reach, place.reach] }), AUSBLICK: String(process.argv.includes("--ausblick")), OHNE: JSON.stringify(without) },
   outdir: out, entryNames: "app/[name]-[hash]", chunkNames: "app/[name]-[hash]", assetNames: "app/[name]-[hash]", absWorkingDir: root,
   plugins: [helperBundle, { name: "oelde", setup(b) {
     b.onResolve({ filter: /^oelde:/ }, (a) => ({ path: `${a.path.slice(6)}.json`, namespace: "oelde" }));
     b.onLoad({ filter: /^namen/, namespace: "oelde" }, () => ({ contents: JSON.stringify(names), loader: "json" }));
+    // The models that people can turn around: the address of each .glb in rundum/ by its name.
+    b.onLoad({ filter: /^rundum/, namespace: "oelde" }, () => ({ contents: `${rounds.map((name, i) => `import m${i} from ${JSON.stringify(`./rundum/${name}.glb`)};`).join("\n")}\nexport default { ${rounds.map((name, i) => `${JSON.stringify(name)}: new URL(m${i}, import.meta.url).href`).join(", ")} };`, resolveDir: here, loader: "js" }));
     b.onLoad({ filter: /^daecher/, namespace: "oelde" }, () => ({ contents: JSON.stringify(roofs), loader: "file" }));
     b.onLoad({ filter: /[\\/]eigene-seite[\\/]orte\.json$/ }, () => ({ contents: JSON.stringify({ ...list, orte: [...list.orte, ...besides(extras)] }), loader: "json" }));
   } }],
@@ -146,6 +150,7 @@ const USED = {
   "OpenStreetMap contributors": ["OpenStreetMap-Mitwirkende", "Gebäude, Straßen, Gleise, Signale, Hochspannungsleitungen, Gewässer, Parks, Namen und Haltestellen, dazu Laternen, Bänke, Schilder und Parkplätze, der Pflaumenwanderweg und der Rundweg Geisterholz"],
   "Terrain Tiles": ["Terrain Tiles (Mapzen, bereitgestellt über AWS)", "Hügel außerhalb der Karte. Für Europa erstellt mit Daten und Informationen von Copernicus, finanziert von der Europäischen Union (EU-DEM)"],
   "DGM1": ["Geobasis NRW, Digitales Geländemodell (DGM1), über Mapterhorn", "Geländehöhen, dazu Betten, Ufer und Wasserstände der Bäche, Teiche und Seen"],
+  "GSK3E": ["Landesamt für Natur, Umwelt und Klima NRW, Gewässerstationierungskarte (GSK3E)", "Fließrichtung an fünf Stellen, an denen das Bett dafür zu eben ist"],
   "LoD2": ["Geobasis NRW, 3D-Gebäudemodelle (LoD2)", "Gebäudehöhen und Dachformen, vereinfacht und nach dem Luftbild gefärbt"],
   "nDOM50": ["Geobasis NRW, 3D-Messdaten und Oberflächenmodell (nDOM50)", "Standorte und Höhen der Bäume, dazu Form und Höhe der Hochspannungsmasten und der Verlauf ihrer Seile"],
   "Baumartenklassifikation": ["Landesbetrieb Wald und Holz Nordrhein-Westfalen, Baumartenklassifikation NRW", "Baumarten in Wäldern und vielen Hecken, vom Land aus Satellitenbildern von 2022 und 2023 berechnet, in neun Gruppen und Quadraten von zehn Metern. Kiefern und Fichten sind mit dem Luftbild vom März 2026 abgeglichen"],
@@ -189,6 +194,8 @@ const nature = json(join(here, "naturkalender.json")), [, , hazelThen, hazelNow]
 sources.push(`<li>${link("https://opendata.dwd.de/climate_environment/CDC/observations_germany/phenology/annual_reporters/", nature.source)}: Wann Pflanzen ${nature.years.join(" und ")} blühten, grün wurden und geerntet wurden, abgerufen am ${inWords(nature.read)}. Daten verändert: Orte im Umkreis von ${nature.reach} km ausgewählt, die Mitte ihrer Termine und Mittelwerte über viele Jahre berechnet. ${licensed(nature.license)}</li>`);
 const ways = json(join(here, "wege.json")), waysFrom = [...new Set(ways.editions)].map(inWords).join(" bis ");
 sources.push(`<li>${link(ways.url, ways.source)}, Stand ${waysFrom}: Wie lange der Weg zu Supermarkt, Apotheke, Drogerie, Hausarzt und Haltestelle in Feldern von 100 mal 100 Metern dauert, zu Fuß, mit dem Rad, mit Bus oder Bahn und mit dem Auto. Daten verändert: auf Oelde zugeschnitten, aus den Farben der Karten gelesen, je Feld die Zeit des größeren Teils gezeigt und mit den Einwohnern aus dem Zensus 2022 (© Statistische Ämter des Bundes und der Länder, 2025) zu Anteilen verrechnet. Lizenz: ${LICENSES["Datenlizenz Deutschland Namensnennung 2.0"]}</li>`);
+const heat = json(join(here, "hitze.json"));
+sources.push(`<li>${link(heat.url, heat.source)}, abgerufen am ${inWords(heat.read)}: Gefühlte Temperatur am Nachmittag, Temperatur der Luft am frühen Morgen und Strom der kühlen Luft an zwei Sommertagen, mit einem Modell berechnet. Daten verändert: auf Oelde zugeschnitten und gerundet, beim Strom der Luft vereinfacht. ${licensed(heat.license)}</li>`);
 const zoning = json(join(here, "plaene.json"));
 sources.push(`<li>${link(zoning.url, zoning.source)}: Umrisse, Namen, Stand und Daten der Bebauungspläne und der Änderungen des Flächennutzungsplans, abgerufen am ${inWords(zoning.read)}. Daten verändert: Schreibweise der Namen vereinheitlicht, aufgegebene Verfahren weggelassen, Flächen berechnet. Lizenz: ${LICENSES["Datenlizenz Deutschland Namensnennung 2.0"]}</li>`);
 const monuments = json(join(here, "denkmale.json"));
@@ -209,7 +216,7 @@ const fill = {
   DSB: who.datenschutzbeauftragte ? `<p>Datenschutzbeauftragte Stelle: ${safe(who.datenschutzbeauftragte)}</p>` : "",
   GRUNDLAGE: LAW[who.betreiberart] ?? "Anbieter", POSTFACH: `<p>${MAILBOX}</p>`,
   HINWEIS: KINDS[who.betreiberart] ?? need("betreiberart", "Wer die Seite betreibt: privat, Verein oder Stadt Oelde"),
-  FAHRPLANTAG: day, DACHSTAND: monthOf(`${potential.edition}-01`), DACHSCAN: String(potential.scanned), FELDERJAHR: String(json(join(from, "fields.json")).year), WINDSTAND: asked, SOLARSTAND: inWords(solar.read), ZAEHLJAHR: String(counted.year), GUTACHTEN: counted.town, LADESTAND: inWords(charging.edition), PLANSTAND: inWords(zoning.read), DENKMALSTAND: inWords(monuments.read), WEGESTAND: waysFrom, WEGESEITE: ways.url, NATURSTAND: inWords(nature.read), NATURUMKREIS: String(nature.reach), NATURHOEHE: String(nature.highest), NATURMINDESTENS: String(nature.few), NATURORTE1976: String(nature.stations[0]), NATURORTE2026: String(nature.stations[1]), HASELALT: wordsOf(hazelThen), HASELNEU: wordsOf(hazelNow), GRENZSTAND: inWords(json(join(source, "border.json")).checked), LUFTBILDTAG: inWords(solar.photo.flown), LATERNEN: things.lamps.length.toLocaleString("de-DE"), TYPISCH: `etwa ${(Math.round(things.usual.length / 50) * 50).toLocaleString("de-DE")}`, DINGESTAND: inWords(things.read), GEPARKT: json(join(from, "parked-cars.json")).cars.length.toLocaleString("de-DE"), STAND: new Intl.DateTimeFormat("de-DE", { dateStyle: "long", timeZone: "Europe/Berlin" }).format(new Date()),
+  FAHRPLANTAG: day, DACHSTAND: monthOf(`${potential.edition}-01`), DACHSCAN: String(potential.scanned), FELDERJAHR: String(json(join(from, "fields.json")).year), WINDSTAND: asked, SOLARSTAND: inWords(solar.read), ZAEHLJAHR: String(counted.year), GUTACHTEN: counted.town, LADESTAND: inWords(charging.edition), PLANSTAND: inWords(zoning.read), DENKMALSTAND: inWords(monuments.read), WEGESTAND: waysFrom, WEGESEITE: ways.url, NATURSTAND: inWords(nature.read), NATURUMKREIS: String(nature.reach), NATURHOEHE: String(nature.highest), NATURMINDESTENS: String(nature.few), NATURORTE1976: String(nature.stations[0]), NATURORTE2026: String(nature.stations[1]), HASELALT: wordsOf(hazelThen), HASELNEU: wordsOf(hazelNow), HITZETYPISCH: number(heat.evening[0], 1), HITZEEXTREM: number(heat.evening[1], 1), HITZEQUELLE: safe(heat.source), GRENZSTAND: inWords(json(join(source, "border.json")).checked), LUFTBILDTAG: inWords(solar.photo.flown), LATERNEN: things.lamps.length.toLocaleString("de-DE"), TYPISCH: `etwa ${(Math.round(things.usual.length / 50) * 50).toLocaleString("de-DE")}`, DINGESTAND: inWords(things.read), GEPARKT: json(join(from, "parked-cars.json")).cars.length.toLocaleString("de-DE"), STAND: new Intl.DateTimeFormat("de-DE", { dateStyle: "long", timeZone: "Europe/Berlin" }).format(new Date()),
   STROMSTAND: inWords(power.read), STROMFLUG: power.flown.map(({ on, where }) => `${where ? `${{ northeast: "im Nordosten" }[where] ?? need(where, "Himmelsrichtung auf Deutsch")} ` : ""}${on.length > 7 ? `am ${inWords(on)}` : `im ${monthOf(`${on}-01`)}`}`).join(", "),
   LIVE: asks, DATEN: sources.join("\n"), FOTOGRAFEN: photographers.join("\n"),
   MELDEN: who.email ? `<h3>Etwas stimmt nicht?</h3><p>Hinweise sind willkommen: ${mail()}</p>` : "",

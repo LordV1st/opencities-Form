@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { bankOf, crosses, falling, filled, paced, packed, sortOut, waterOf } from "../src/builder/water.mjs";
-import { checkWater } from "../src/check.mjs";
+import { checkWater, headOn } from "../src/check.mjs";
 import { groundOf } from "../src/engine/hills.ts";
 import { dug, mended, readWater, squared } from "../src/engine/water-shapes.ts";
 import { buildWater } from "../src/engine/water.ts";
+import { currentOf } from "../src/engine/water-pieces.ts";
+import { surfaceFragment } from "../src/engine/water-shaders.ts";
 import { ShaderMaterial, Vector3 } from "three";
 
 /** Flat ground 20 m high and 1,280 m wide, with a height every 16 m. */
@@ -53,6 +55,23 @@ test("what is written passes the check, and mistakes don't", () => {
   const lost = file();
   lost.lakes[0].shore[0] = 90_000;
   assert.match(checkWater(lost, about)[0], /lake Test Pond/);
+});
+
+test("two parts of a stream that run against each other are found", () => {
+  const met = water(), found = () => headOn(packed(met, flat)), end = met.streams[0].cut.at(-1).at[0];
+  assert.deepEqual(found(), []);
+  // The same brook once more, from the other side to where the first one ends.
+  met.streams.push({ ...met.streams[0], cut: met.streams[0].cut.map((c) => ({ ...c, at: [2 * end - c.at[0], 3] })) });
+  assert.deepEqual(found(), ["Test Brook"]);
+  met.streams[1].name = "Another Brook";
+  assert.deepEqual(found(), []);
+  met.streams[1].name = "Test Brook";
+  // Two arms may end in a third stream, or in a pond.
+  met.streams.push({ kind: 1, ends: [0, 0], cut: Array.from({ length: 11 }, (_, i) => ({ ...cut(end, 18 - i * 0.01), at: [end, 23 - i * 4] })) });
+  assert.deepEqual(found(), []);
+  met.streams.pop();
+  met.lakes.push({ ...met.lakes[0], id: "w2", ring: square(end, 3, 4), high: square(end, 3, 4).map(() => 20), top: square(end, 3, 5), inner: [] });
+  assert.deepEqual(found(), []);
 });
 
 test("corners of the coarse ground that lie in a bed are lifted to its banks, but not on an island", () => {
@@ -130,6 +149,21 @@ test("the water is made a little at a time, and banks only close by", () => {
   assert.equal(w.group.children.length, before + 1, "one of the two trees stands on the shore");
   w.dispose();
   assert.equal(w.group.children.length, 0);
+});
+
+test("waves run down a stream for as long as anyone looks, also where it gets faster", () => {
+  // Level for 100 m, then steep, then level again.
+  const cuts = Array.from({ length: 76 }, (_, i) => ({ s: i * 4, level: 20 - Math.max(0, Math.min(25, i - 25)) * 0.12 })), { speed, waves, pace } = currentOf({ kind: 1, cuts });
+  assert.ok(speed[37] > 3 * speed[5], "it runs faster down the slope");
+  assert.ok(pace > speed[5] && pace < speed[37]);
+  waves.forEach((v, i) => assert.ok(!i || v > waves[i - 1], "each spot lies farther along the waves than the one before it"));
+  // A wave is where `waves` less the pace times the time stays the same, so it passes at the pace, times how long the waves are there.
+  const passes = (i) => (pace * 4) / (waves[i + 1] - waves[i]);
+  assert.ok(passes(37) > 2 * passes(5), "the waves run faster down the slope too");
+  // With each spot's own speed they turned back after about a minute.
+  assert.match(surfaceFragment, /gone = uTime \* vWay\.z;/);
+  for (const line of surfaceFragment.split(/;|\n/).filter((l) => /uTime/.test(l))) assert.doesNotMatch(line, /vFlow\.z/);
+  near(currentOf({ kind: 0, cuts: cuts.slice(0, 2) }).waves[1], 4, 1e-9);
 });
 
 test("an outline follows the finer squares of the ground, and none of it is lost", () => {

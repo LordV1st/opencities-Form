@@ -29,7 +29,7 @@ import { faceOf, SIGNS } from "./engine/street-signs.ts";
 import { filesOf, SCANS } from "./engine/inside/bore.ts";
 import { HALF } from "./engine/shaft-shapes.ts";
 import { SHAPES } from "./engine/tree-shapes.mjs";
-import { mended } from "./engine/water-shapes.ts";
+import { beside, mended, undo, UNITS } from "./engine/water-shapes.ts";
 import { CLOSED } from "./sources.mjs";
 import { adviseOn, allChangedSince, baseOf, before, changedSince, checkContribution, citesWiki, OWNERS, placesTouched } from "./changed.mjs";
 
@@ -434,6 +434,14 @@ export function checkWater(w, { reach, across }) {
   return bad;
 }
 
+/** Names each stream of `water.json` with two parts that run against each other: both end at the same spot, and neither a lake nor another stream takes their water. */
+export function headOn({ streams, lakes }) {
+  const lines = streams.map((s) => undo(s.cuts, UNITS)), shores = lakes.map((l) => undo(l.shore, [10, 10, 10, 10])), found = new Set();
+  const taken = ([x, y], ...own) => [...lines.filter((l) => !own.includes(l)), ...shores].some((l) => beside(l, x, y) < 6);
+  streams.forEach(({ name }, i) => { if (name) for (let j = 0; j < i; j++) { const a = lines[i], b = lines[j]; if (streams[j].name === name && Math.hypot(a.at(-1)[0] - b.at(-1)[0], a.at(-1)[1] - b.at(-1)[1]) < 3 && !taken(a.at(-1), a, b)) found.add(name); } });
+  return [...found];
+}
+
 const credited = (b, sources) => (sources.some((x) => x.name === b.source && x.license === b.license) ? [] : [`uses data from ${b.source ?? "a source it doesn't name"}, so credit it with the same name and license in "sources" in place.json`]);
 
 /** `street-things.json` holds the lamps, benches and signs beside the streets, in tenths of a meter from the center. */
@@ -718,6 +726,20 @@ export function checkDraws({ draws, borderLine, reach }, border) {
   if ((draws || borderLine) && !border) bad.push(`${draws ? '"draws"' : '"borderLine"'} needs the city's border in border.json. Run "npm run border" for this place`);
   return bad;
 }
+/** `currents` in place.json says which way the water of a stream runs where neither the map nor the laser scan gets it right. `npm run water` reads it. */
+export function checkCurrents(currents) {
+  if (!Array.isArray(currents)) return ['"currents" must be a list'];
+  return currents.flatMap((c) => {
+    const wrong = [
+      /^w\d+$/.test(c?.id ?? "") ? null : 'needs the "id" of a stream on OpenStreetMap, such as w123456',
+      c?.toward >= 0 && c.toward < 360 ? null : 'needs "toward", the compass direction in which the water runs, from 0 to 359',
+      text(c?.why, 300) ? null : 'needs "why", in at most 300 letters',
+      link(c?.source, "source"),
+      day(c?.checked),
+    ];
+    return wrong.filter(Boolean).map((m) => `the stream ${c?.id} in "currents": ${m}`);
+  });
+}
 /** `border.json` holds the city's real border, where roaming changes to the next city. */
 export function checkBorder({ source, checked, rings }, { center, reach }) {
   const bad = [];
@@ -851,6 +873,7 @@ export function checkPlace(folder) {
   if (place.pits) { if (!scene.hills) say("place.json", "has \"pits\", which need a map with hills"); else for (const m of checkPits(place.pits, { center: place.center, reach: scene.reach })) say("place.json", m); }
   for (const m of checkWild(scene)) say("scene.json", m);
   for (const m of checkDraws(place, existsSync(join(folder, "border.json")))) say("place.json", m);
+  if (place.currents) for (const m of checkCurrents(place.currents)) say("place.json", m);
   const about = { center: place.center, reach: scene.reach, sources: place.sources, outlines: outlinesOf(scene), low: lowestOf(scene.hills) }, drawn = new Set(about.outlines.keys()), shapes = (Array.isArray(place.landmarks) ? place.landmarks : []).filter((l) => l?.shape && !checkBlocks(l.shape));
   // The finer heights count from the ground before extras changed it.
   const kept = place.apart ? read("scene.json") : scene, made = kept.hills;
@@ -908,6 +931,8 @@ export function checkChanges(folder, base, files, author) {
   if (author && !old && ![author, ...OWNERS].some((n) => place.maintainers?.some((m) => m.toLowerCase() === n.toLowerCase()))) bad.push(`place.json: "maintainers" must list ${author}, who opened the pull request, so the contributors page credits them`);
   for (const f of mine) if (/\/(buildings|bridges|businesses|models|extras)\/[^/]+\.json$/.test(f)) { const x = json(f); if (!x) continue; const was = before(base, f); if (citesWiki(x, was)) wiki.push(x.name ?? f); for (const m of checkContribution(x, was, { author, maintainers: place.maintainers })) bad.push(`${f.slice(path.length + 1)}: ${m}`); }
   const cited = wiki.length ? [`Wikipedia or Wikidata is a source for ${wiki.slice(0, 5).join(", ")}${wiki.length > 5 ? ` and ${wiki.length - 5} more` : ""}. That is fine, but if you know a better page, such as the building's own site, link that instead`] : [];
+  // A named ditch can really drain into a pipe from both sides, so this is only worth a look.
+  if (mine.includes(`${path}/water.json`)) for (const name of headOn(json(join(folder, "water.json")) ?? { streams: [], lakes: [] })) cited.push(`two parts of ${name} run against each other in water.json. If that is wrong, say with "currents" in place.json which way it runs there, and run "npm run water" again`);
   if (!mine.some((f) => /\/(place|scene|facts)\.json$/.test(f))) return { bad, look: cited, ideas: [] };
   const list = (kind) => (existsSync(join(folder, kind)) ? readdirSync(join(folder, kind)).filter((f) => f.endsWith(".json")).map((f) => json(join(folder, kind, f))).filter(Boolean) : []);
   const shaped = new Set([...list("buildings").map((b) => b.id), ...list("models").flatMap((m) => [...(m.building ? [m.building] : []), ...(m.replaces ?? [])])]);
