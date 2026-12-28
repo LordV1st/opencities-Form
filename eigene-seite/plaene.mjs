@@ -7,11 +7,10 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { area, boxOf, inside, METERS } from "../packages/opencities/src/builder/geo.mjs";
 import { getJson } from "../packages/opencities/src/builder/net.mjs";
+import { stepsOf } from "./seite/bau.js";
 
 const SERVICE = "https://geodata.o-sp.de/service/oelde.cgi", ASK = { SERVICE: "WFS", VERSION: "1.1.0", REQUEST: "GetFeature", TYPENAME: "LU.SpatialPlan", SRSNAME: "EPSG:4326", OUTPUTFORMAT: "application/json; subtype=geojson" };
 const here = dirname(fileURLToPath(import.meta.url)), { center } = JSON.parse(readFileSync(join(here, "../places/de/oelde/place.json"), "utf8"));
-/** Corners are whole millionths of a degree from the middle of the map, about a hand's width. */
-const FINE = 1e6;
 /** A plan this large, in hectares, is a rule for the whole town and not an area on a map, so it gets no outline. */
 const EVERYWHERE = 2000;
 
@@ -36,13 +35,8 @@ export function stateOf({ name, vschrittaktuell: step, stand, rechtskraft_datum:
 /** The size of an outline in hectares. */
 // `area` counts in half meters, and these corners are in degrees.
 const hectares = (ring) => (Math.abs(area(ring)) * 4 * METERS ** 2 * Math.cos((center[0] * Math.PI) / 180)) / 1e4;
-/** One outline as steps from corner to corner, north and east in turn. */
-const steps = (ring) => {
-  const out = [];
-  let [a, b] = [0, 0];
-  for (const [lon, lat] of ring.slice(0, -1)) { const n = Math.round((lat - center[0]) * FINE), e = Math.round((lon - center[1]) * FINE); if (out.length && n === a && e === b) continue; out.push(n - a, e - b); [a, b] = [n, e]; }
-  return out;
-};
+/** One outline as steps from corner to corner. The service puts the longitude first. */
+const steps = (ring) => stepsOf(ring.map(([lon, lat]) => [lat, lon]), center);
 
 /** Which share of the ground of two plans belongs to both, from 0 to 1, by looking at a grid of spots. */
 function alike(a, b) {

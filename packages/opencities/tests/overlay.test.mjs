@@ -114,3 +114,32 @@ test("areas with a line lie over each other, and choosing one marks all of its p
   sheet.dispose();
   assert.equal(scene.children.length, 0);
 });
+
+test("light rises from the outline and a dot stands over what is small, until the areas are gone", () => {
+  const scene = new THREE.Scene(), sheet = overlayOf({ ground: () => 50, surface: () => 50, scene, uniforms, scale: { value: 800 }, dense: () => 1, spot: ([lat, lon]) => [lon, -lat], still: false, wake: () => {} });
+  const list = [{ ring: square(0, 0, 20), color: "#ff5a1f", much: 0.4, line: "#c23a00", glow: 30, dot: 12, of: 4 }, { ring: square(0, 900, 20), color: "#5f7386", much: 0.4, line: "#3f5060" }, { ring: square(0, 300, 400), color: "#ff5a1f", much: 0.4, line: "#c23a00", dot: 12 }];
+  sheet.show(list);
+  assert.equal(sheet.status().dots, 2);
+  assert.ok(sheet.status().glow.corners >= 10, "two corners at each point of the outline");
+  sheet.step(0.05, 0);
+  const risen = sheet.status().glow.risen;
+  assert.ok(risen > 0 && risen < 0.1);
+  for (let i = 0; i < 100; i++) sheet.step(0.05, 0.05);
+  assert.equal(sheet.status().glow.risen, 1);
+  // From above and south, 1,000 meters away: the small one shows its dot, and the large one doesn't need its own yet.
+  const camera = new THREE.PerspectiveCamera(40, 1, 1, 1e4), over = (x) => { camera.position.set(x, 1080, 0); camera.lookAt(x, 0, -10); camera.updateMatrixWorld(); return sheet.under(500, 500, camera, 1000, 1000)?.area ?? null; };
+  assert.equal(over(10), 0);
+  assert.equal(over(500), null);
+  sheet.choose(0);
+  assert.equal(sheet.chosen, 0);
+  const golden = () => { const { array } = scene.children.at(-1).geometry.getAttribute("aDot"); return [array[1], array[5]]; };
+  assert.deepEqual(golden(), [1, 0]);
+  // The same areas rise again when they come back.
+  sheet.show(null);
+  for (let i = 0; i < 20; i++) sheet.step(0.05, 0);
+  assert.equal(over(10), null);
+  sheet.show(list);
+  assert.equal(sheet.status().glow.risen, 0);
+  sheet.dispose();
+  assert.equal(scene.children.length, 0);
+});

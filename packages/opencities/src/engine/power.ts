@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { BLUE, dotsOf } from "./dots.ts";
+import { dotsOf } from "./dots.ts";
 import type { Ground } from "./hills.ts";
 import { barsOf, bundled, hanging, hooksOf, kindOf, type LineKind, type PowerFile, type PowerLine, type Pylon, pullOf, pulls, type PylonType, thickOf, wiresOf } from "./power-shapes.ts";
 import { barFragment, barShadowFragment, barShadowVertex, barVertex, routeFragment, routeVertex, wireFragment, wireVertex } from "./power-shaders.ts";
@@ -18,7 +18,7 @@ type Host = {
 };
 
 /** One color for each kind of line. The shaders know a kind by its place here. */
-const PAINTS: [LineKind, [number, number, number]][] = [["long", [0.80, 0.09, 0.33]], ["region", BLUE], ["rail", [0.93, 0.50, 0.02]]];
+const PAINTS: [LineKind, string][] = [["long", "#cc1754"], ["region", "#126be6"], ["rail", "#ed8005"]];
 const paintOf = (kind: LineKind) => PAINTS.findIndex(([k]) => k === kind);
 /** Within this many meters a pylon has every bar, a wire its insulators, and a pylon its shadow. */
 const FINE = 750, CLOSE = 520, SHADE = 1600;
@@ -42,7 +42,7 @@ type Cord = [from: number[], to: number[], sag: number, start: number, end: numb
 export function powerOf({ file, low, ground, scene, uniforms, scale, dense, spot, still, wake }: Host) {
   const group = new THREE.Group(), trash: { dispose(): void }[] = [], keep = <T extends { dispose(): void }>(t: T) => { trash.push(t); return t; }, v = new THREE.Vector3();
   scene.add(group);
-  const uDense = { value: 1 }, uAsked = { value: 0 }, paint = { ...uniforms, uScale: scale, uDense, uAsked, uReach: { value: SHADE }, uPaints: { value: PAINTS.map(([, c]) => new THREE.Vector3(...c)) } };
+  const uDense = { value: 1 }, uAsked = { value: 0 }, paint = { ...uniforms, uScale: scale, uDense, uAsked, uReach: { value: SHADE }, uPaints: { value: PAINTS.map(([, c]) => new THREE.Color().setStyle(c, THREE.LinearSRGBColorSpace)) } };
 
   const all: Standing[] = file.pylons.map((pylon) => {
     const [x, z] = spot(pylon.at), y = pylon.arm - low, type = file.types[pylon.type], t = (pylon.turn * Math.PI) / 180;
@@ -139,7 +139,7 @@ export function powerOf({ file, low, ground, scene, uniforms, scale, dense, spot
   const route = cords(keep(new THREE.ShaderMaterial({ vertexShader: routeVertex, fragmentShader: routeFragment, uniforms: paint, transparent: true, depthWrite: false, side: THREE.DoubleSide })), spans.length, 21);
   route.lay(spans.map((s) => [s.from, s.to, s.sag, 0, 1, 1, s.paint, 0]));
   route.mesh.visible = false;
-  const dots = keep(dotsOf({ dots: every.map((s) => ({ at: new THREE.Vector3(s.x, s.foot + (s.pylon.tall ?? 0) + 5, s.z), wide: s.paint ? 9 : 11, planned: false, paint: PAINTS[s.paint][1] })), from: [450, 900], dense: uDense, asked: uAsked, show: { value: 1 } }));
+  const dots = keep(dotsOf({ dots: every.map((s) => ({ at: new THREE.Vector3(s.x, s.foot + (s.pylon.tall ?? 0) + 5, s.z), wide: s.paint ? 9 : 11, planned: false, ink: PAINTS[s.paint][1] })), from: [450, 900], dense: uDense, asked: uAsked, show: { value: 1 } }));
   group.add(dots.points);
 
   const eye = new THREE.Vector3(Infinity, 0, 0), sun = new THREE.Vector3(), farFrom = (s: Standing, p: THREE.Vector3) => Math.hypot(s.x - p.x, s.y - p.y, s.z - p.z);
@@ -152,7 +152,7 @@ export function powerOf({ file, low, ground, scene, uniforms, scale, dense, spot
     near = now;
     fineCords.lay([...spans.flatMap((s, k) => (now.includes(s.a) || now.includes(s.b) ? extras[k] : [])), ...loops.flatMap(({ at, cord }) => (now.includes(at) ? [cord] : []))]);
   };
-  const lines: Line[] = file.lines.map((line) => { const kind = kindOf(line); return { ...line, kind, color: `#${new THREE.Color(...PAINTS[paintOf(kind)][1]).getHexString(THREE.LinearSRGBColorSpace)}`, long: spans.reduce((sum, s) => sum + (s.line === line ? s.long : 0), 0) }; });
+  const lines: Line[] = file.lines.map((line) => { const kind = kindOf(line); return { ...line, kind, color: PAINTS[paintOf(kind)][1], long: spans.reduce((sum, s) => sum + (s.line === line ? s.long : 0), 0) }; });
   const told = every.map((s): PylonFacts => ({
     ...s.pylon, lines: s.pylon.lines.map((l) => lines[l]), pulls: pulls(s.type),
     next: spans.flatMap(({ a, b, long }) => (a.host === s ? [{ id: b.host.pylon.id, far: long }] : b.host === s ? [{ id: a.host.pylon.id, far: long }] : [])),

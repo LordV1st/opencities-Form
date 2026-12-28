@@ -1,5 +1,5 @@
 // The land-use plans of Oelde, from the town's open data, and the words for them. It works without the page, so it can be tested.
-import { beyondOf, inWords, number } from "./bau.js";
+import { beyondOf, inWords, number, ringOf, spanOf } from "./bau.js";
 
 export const PAGE = "https://www.o-sp.de/oelde/";
 /** What the button of each kind says, and how the town says that one of them counts. */
@@ -27,15 +27,13 @@ const sizeOf = (hectares) => (hectares < 1 ? `etwa ${number(hectares * 1e4)} m²
 
 /** Reads plaene.json for a map: only what lies in its `box`, in meters west, south, east and north of the center, in the order in which plans count where they lie over each other. What the town still works on comes first, and what takes back a part of another plan last. */
 export function plansOf({ plans }, { center, box }) {
-  const beyond = beyondOf({ center, box }), wide = 111320 * Math.cos((center[0] * Math.PI) / 180), order = { running: 0, valid: 1, repeal: 2 };
+  const beyond = beyondOf({ center, box }), order = { running: 0, valid: 1, repeal: 2 };
   return plans.flatMap(({ rings = [], ...plan }) => {
     plan.parts = rings.length;
-    const drawn = rings.map((steps) => { const ring = []; let [n, e] = [0, 0]; for (let i = 0; i < steps.length; i += 2) ring.push([center[0] + (n += steps[i]) / 1e6, center[1] + (e += steps[i + 1]) / 1e6]); return ring; })
-      .filter((ring) => ring.every((at) => beyond(at) <= BEYOND));
+    const drawn = rings.map((steps) => ringOf(steps, center)).filter((ring) => ring.every((at) => beyond(at) <= BEYOND));
     // Without an outline, a plan holds for the whole town.
     if (!drawn.length) return rings.length ? [] : [{ ...plan, title: titleOf(plan), rings }];
-    const boxOf = (points) => { const [s, n, w, e] = [[0, Math.min], [0, Math.max], [1, Math.min], [1, Math.max]].map(([k, pick]) => points.reduce((m, p) => pick(m, p[k]), points[0][k])); return { at: [(s + n) / 2, (w + e) / 2], across: Math.max((n - s) * 111320, (e - w) * wide) }; };
-    const whole = boxOf(drawn.flat()), seen = whole.across > SCATTERED ? drawn.map(boxOf).reduce((a, b) => (b.across > a.across ? b : a)) : whole;
+    const whole = spanOf(drawn.flat()), seen = whole.across > SCATTERED ? drawn.map(spanOf).reduce((a, b) => (b.across > a.across ? b : a)) : whole;
     return [{ ...plan, title: titleOf(plan), rings: drawn, ...seen }];
   }).sort((a, b) => order[a.state] - order[b.state] || younger(a, b));
 }
