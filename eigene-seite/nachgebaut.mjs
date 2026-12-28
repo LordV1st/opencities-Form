@@ -16,9 +16,9 @@ const PHOTOGRAPHERS = [
   ["smial", "LAL-1.3", /^Stromberg Speicher Daudenstraße IMGP\d+ smial wp$/],
   ["Ath", "CC0-1.0", /^(Oelde|Ostenfelde|Stromberg) - /],
 ];
-/** Who took the photos that people looked at for the monuments of rundum.json and for the churches, the chapel, the windmill, the castle wall and Haus Geist, by license. `notes` of each model in places/de/oelde/models says who took which. */
+/** Who took the photos that people looked at for the monuments of rundum.json, by license. `notes` of each model in places/de/oelde/models says who took which. */
 export const MONUMENT_PHOTOGRAPHERS = {
-  "CC0-1.0": ["Ath", "Creosoph"], "CC-BY-SA-4.0": ["GeorgDerReisende", "Michael Schmalenstroer", "W.Strickling", "Wik FGK"], "CC-BY-SA-3.0": ["Andreas Vogel", "Kateer"], "LAL-1.3": ["smial"], "Public domain": ["Chris06"],
+  "CC0-1.0": ["Ath", "Creosoph"], "CC-BY-SA-4.0": ["GeorgDerReisende", "W.Strickling"],
 };
 /** Who took the photos among these addresses, together with those `known` already, by license, and the titles that PHOTOGRAPHERS doesn't know yet. */
 export const photographersOf = (urls, known = {}) => {

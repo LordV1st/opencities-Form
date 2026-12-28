@@ -174,6 +174,8 @@ Estimates are every wall that can't be seen from the street, what cars and hedge
 
 ## Three buildings after the district's oblique photos
 
+**Not on the map yet:** the district hasn't said whether its license includes the oblique photos of 2019 and their mesh. So these buildings are left out by the commit "Leave out what the district has not confirmed". Revert it once the district agrees.
+
 The Jugendamt beside the town hall, the shops on Ruggestraße and the hall beside the Kreuzkirche in Stromberg are drawn by `site/scripts/art/oelde-schraegbilder.mjs`. Nobody published a free photo that shows them well. All of it was checked on December 28, 2026:
 
 - **Outlines:** [OpenStreetMap](https://www.openstreetmap.org/copyright), ODbL 1.0.
@@ -183,6 +185,8 @@ The Jugendamt beside the town hall, the shops on Ruggestraße and the hall besid
 Estimates are the shop windows under the canopy, how windows are divided, the door of the Jugendamt and its canopy, the posts of the pergola and of the roofed way, and the walls of the small wing between hall and church. The `notes` of each building name its own.
 
 ## The listed monuments
+
+**Not on the map yet:** the district hasn't said whether its license includes the oblique photos of 2019 and their mesh. So the seven large ones are left out by the commit "Leave out what the district has not confirmed". Revert it once the district agrees.
 
 24 small monuments and the 14 stations of the Großer Kreuzweg were built in Blender with the scripts in `site/scripts/blender/` and put on the map by `site/scripts/art/oelde-denkmaeler.mjs`. St. Vitus in Lette, St. Vitus in Sünninghausen, St. Lambertus and the Kapelle St. Georg in Stromberg, the castle wall there, the windmill in Lette and Haus Geist are drawn by scripts of their own in `site/scripts/art/`. All pages were checked on December 28, 2026:
 
