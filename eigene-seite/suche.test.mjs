@@ -2,11 +2,11 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
-import { away, metersFrom } from "../packages/opencities/src/builder/geo.mjs";
+import { metersFrom } from "../packages/opencities/src/builder/geo.mjs";
 import { isGear, isRide } from "../packages/opencities/src/engine/explore/kit.ts";
 import { besides, closed, correct, listed, moved, notes, renamed, sought } from "./korrigieren.mjs";
-import { isHome, streetsOf } from "./haeuser.mjs";
-import { dayOf, inWords, ringOf } from "./seite/bau.js";
+import { FIRM, isHome, livedAt, livedOf, streetsOf } from "./haeuser.mjs";
+import { dayOf, inWords } from "./seite/bau.js";
 import { LISTS } from "./seite/listen.js";
 import { entriesOf, placesOf } from "./seite/orte.js";
 import { PLAIN, search } from "./seite/suche.js";
@@ -145,12 +145,7 @@ test("no private homes and no house numbers are in the list", () => {
   for (const [name, kind] of orte) if (/^(Parkplatz|Spielplatz|Briefkasten|Toilette|Fahrradständer|Altglas|Altkleider|Wertstoffe|Denkmal|Kunstwerk|Waschanlage)$/.test(kind)) assert.doesNotMatch(name, /\d/, name);
 });
 
-const { center } = json("place.json"), flat = metersFrom(center), monuments = JSON.parse(readFileSync(new URL("./denkmale.json", import.meta.url), "utf8")).all;
-const lived = monuments.filter((m) => m.home).flatMap((m) => m.rings.map((ring) => [m.id, ringOf(ring, center).map(flat)]));
-/** The number of the listed monument that people live in at this spot, or a step beside it. */
-const livedIn = (at) => lived.find(([, ring]) => away(flat(at), ring) < 4)?.[0];
-/** Firms that anybody may visit. They are found in such a house too, as everywhere else. */
-const FIRM = /^(Apotheke|Brennerei|Café|Fleischerei|Gaststätte|Geschäft|Kanzlei|Restaurant|Versicherung)$/;
+const { center } = json("place.json"), lived = livedOf(JSON.parse(readFileSync(new URL("./denkmale.json", import.meta.url), "utf8")), center), livedIn = (at) => livedAt(lived, metersFrom(center)(at));
 
 test("the search finds no listed monument that people live in, as the privacy notice says", () => {
   assert.equal(livedIn([51.80045, 8.20286]), "95");
