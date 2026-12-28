@@ -51,8 +51,8 @@ const getIn = async () => {
   if (!map) return;
   if (!page || stop !== mine || !flies) return map.leave();
   trip = { ...to, map };
-  // On a phone it drives low in the picture, above the bar of its ride. Here the words stand there, so it drives in the middle.
-  set(here(), () => { const pose = map.pose(); return page.city.settled({ ...pose, lift: pose.lift - pose.distance * 0.15 }); });
+  // The words stand at the lower left, where the end of a train would be. So it drives higher up, and the view may look at it from its other side.
+  set(here(), () => { const pose = map.pose(); return page.city.settled({ ...pose, facing: pose.facing + (stop.turn ?? 0), lift: pose.lift - pose.distance * 0.15 }); });
 };
 /** Goes to a stop of the program, or to the next one in this direction that the map can show. */
 const go = (to, step = 1) => {

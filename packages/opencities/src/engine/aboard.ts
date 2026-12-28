@@ -10,7 +10,7 @@ export type Boarded = { seat(ahead?: number): Seat | null; leave(): void };
 export type Wish = { train: string } | { bus: string } | { car: number };
 
 /** From where people see what they ride in, while they don't look out of its front: how far away, how far down they look, and how far beside its back they are, in radians. A page can come this close to the ground. */
-export const BEHIND = { train: { distance: 62, rise: 0.3, beside: 0.42 }, bus: { distance: 27, rise: 0.42, beside: 0.42 }, car: { distance: 17, rise: 0.3, beside: 0.34 } };
+export const BEHIND = { train: { distance: 62, rise: 0.3, beside: 0.42 }, bus: { distance: 27, rise: 0.46, beside: 0.1 }, car: { distance: 17, rise: 0.3, beside: 0.34 } };
 /** Someone in the vehicle can look around this far to each side, and up and down. */
 const AROUND = 2.6, UP = 0.5;
 

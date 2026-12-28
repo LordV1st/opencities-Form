@@ -5,7 +5,7 @@
 // another one for a screen higher than wide. While the map stays there, the view turns by `sweep` degrees and comes `closer`, as
 // a share of its distance. `long` is how many seconds it stays. `theme` lies on the map meanwhile, and `pull` names the steps
 // of its slider that follow each other. `ride` gets into the next "train", "bus" or "car" instead, and after the share `front` of
-// the time people look out of its front. Then `view` only shows if none is there. `clock` is the time of the light, or two
+// the time people look out of its front. `turn` moves the view behind it to its other side, in degrees. Then `view` only shows if none is there. `clock` is the time of the light, or two
 // that it runs between. All other stops share the day out between them.
 import { poseOf } from "./blick.js";
 import { STEP } from "./licht.js";
@@ -23,7 +23,7 @@ const STOPS = [
   { sight: "stadtkirche", view: [51.82468, 8.1443, 46, 62, 0.42, 12] },
   { name: "Rathaus", line: "Neubau und Altbau", view: [51.8274, 8.14256, 200, 110, 0.45, 8] },
   { sight: "alte-post", view: [51.82806, 8.14269, 215, 62, 0.4, 8] },
-  { theme: "mit", ride: "train", front: 0.45, name: "Bahnhof", line: "Züge nach Hamm, Bielefeld, Minden und Köln", view: [51.8291, 8.1423, 20, 260, 0.4, 5], long: 45 },
+  { theme: "mit", ride: "train", front: 0.45, turn: 48, name: "Bahnhof", line: "Züge nach Hamm, Bielefeld, Minden und Köln", view: [51.8291, 8.1423, 20, 260, 0.4, 5], long: 45 },
   { sight: "axtbach-arena", view: [51.8277, 8.1562, 20, 95, 0.35, 6] },
   { theme: "tours", name: "Rad und Wandern", line: "Radrouten und die Knotenpunkte des Radnetzes", view: [51.826, 8.15, 0, 3600, 1, 5], sweep: 18 },
   { sight: "klipp-klapp", view: [51.81846, 8.143326, 62, 75, 0.6, 2], sweep: 28 },
