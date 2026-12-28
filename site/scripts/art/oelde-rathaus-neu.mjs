@@ -471,3 +471,15 @@ function under(P) {
   const w = wall(A, [3.5, 19.3], [3.5, 7.5]); brick(w, 0, 5.8); brick(w, 7.9, 11.8); glazing(P, w, 5.8, 7.9, floor0, Z, [[5.86, 6.85, { door: 1, view: 7 }], [6.85, 7.84, { door: 1, view: 0 }]], { d: -0.25, over: 0.66 });
   brick(wall(A, [11, 16.8], [3.5, 16.8]));
 }
+
+/** Where people walk under the building: from one spot to another, this wide. The rest of it stops them. On an open side a way reaches past the walls, and at a wall it ends where people stop. */
+export const WAYS = [
+  // Under the council hall, before its glass and west of the brick wall, and under the wing toward the courtyard.
+  [A, [-0.9, 3.3], [17.6, 3.3], 8.4], [A, [1.3, -0.9], [1.3, 17.6], 4.4], [C, [0, 0.85], [END + 0.9, 0.85], 7.5], [C, [16.25, 0], [16.25, NW + 0.9], 5.3],
+  // Before the entrance, on both sides of its lobby.
+  [B, [-0.9, 0.05], [26, 0.05], 1.9], [B, [3.7, 0], [3.7, 2.2], 2.5], [B, [9.2, 0.85], [26, 0.85], 3.5],
+  // From there past the brick pier to the gateway, and through that to Bahnhofstraße.
+  [B, [22.8, -0.9], [22.8, 14.1], 4.4], [B, [21, 9.5], [42.8, 9.5], 9.1],
+  // Under the link of copper to the old building.
+  [B, [32.4, 2.9], [37.8, 2.9], 3.4],
+].map(([F, a, b, width]) => ({ width, height: 2.9, ends: [F.earth(a), F.earth(b)] }));

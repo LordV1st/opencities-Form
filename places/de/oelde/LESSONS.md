@@ -124,3 +124,15 @@
 - **The state's 3D model gives the floor of a house as its lowest ground, which can be a cellar stair.** At Poststraße 6 that was 0.7 m too low. The photo showed it.
 - **Stand where the photographer stood.** Once the spot, direction and lens of a photo are worked out from a few corners of the house, a picture of the finished map from there fits beside the photo, and every wrong height or window shows. It also shows if the spot is right: the eye came out 1.5 to 2 m above the street almost every time.
 - **Check in a new aerial photo that a house still stands.** Three houses from photos of 2021 were gone in 2024.
+
+## The town hall
+
+`node site/scripts/art/oelde-rathaus.mjs` draws it as three models, `neubau`, `altbau` and `hof`. Name one of them to draw only that, and run them side by side to save time.
+
+- **Few models that share their pictures are lighter than many.** Every model that is open keeps its own copy of its pictures in memory. Three models instead of five halved what a phone loads.
+- **Keep 1.6 cm between surfaces that lie on each other,** and 3 cm between a sign and its letters. Corners are rounded to 8 mm, so anything closer flickers.
+- **Draw a letter as one outline with a hole.** Made of several small pieces, a P turned into an F when the model was simplified for phones.
+- **A building on pillars needs `gates`.** With `open`, people walk through every wall and stand in an empty shell. Gates along the ways under it, listed in `WAYS`, leave the walls solid. On an open side they reach 0.9 m past the wall, and at a wall they end 0.35 m before it.
+- **Close every court and passage from all sides.** What only shows from one side is black or missing from the other. Walk through each passage both ways and look back.
+- **Windows close together get nearly the same tint,** and so light up together after dark. The council hall's curtain has a lit tint of its own, so its window glows as a whole.
+- **Read pictures back from `sharp` with only their width, height and channels.** Passing on everything it reports washed the colors out on phones.

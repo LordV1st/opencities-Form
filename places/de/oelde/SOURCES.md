@@ -64,3 +64,15 @@ The city's seven schools and two kindergartens are drawn by the scripts that `si
 - **The new house of Die Langstrümpfe:** its outline is in the aerial photo of March 2026. The front, the roof and the round path follow the draft by tab Architektur, as shown by [Die Glocke](https://www.die-glocke.de/kreis-warendorf/oelde/artikel/investor-ralf-haske-stellt-plaene-fuer-kita-neubau-vor-1758550810). That it opened there in September 2026 says [the city's app](https://www.oelde.app/news/aktuelles-der-stadt-oelde-/kita-die-langstruempfe-eroeffnet-am-neuen-standort-in-oelde).
 
 Estimates are what trees or shade hide from above, the exact shape of climbing frames and nets, benches and bins, and the garden of Die Sprösslinge, for which there is no open photo. The height of Die Langstrümpfe comes from its shadow, and its sides, back and garden are estimates. The `notes` of each file say more.
+
+## The town hall
+
+The three models named `rathaus-*` are drawn by `site/scripts/art/oelde-rathaus.mjs` and the files beside it. All pages were checked on December 27, 2026:
+
+- **Outlines:** [OpenStreetMap](https://www.openstreetmap.org/copyright), ODbL 1.0, with walls set straight after the 3D mesh.
+- **Heights, roofs and the ground:** the laser scan and the [3D mesh](https://www.gis.nrw.de/geobasis/3D_mesh/SceneServer) of Geobasis NRW, Datenlizenz Deutschland Zero 2.0.
+- **Paving, beds and the spots of the fountain, racks and lamps:** the aerial photos of Geobasis NRW, March 2026, Datenlizenz Deutschland Zero 2.0.
+- **Walls, windows, copper, doors, signs and the fountain:** the photos listed under `shapeSources` in `buildings/w323958644.json` and `buildings/w346630533.json`, which were only looked at and measured. Their licenses don't allow copies, so none is in this repository, and every picture on the models is drawn by code.
+- **The letters over the entrance:** outlines of the font [Fira Sans](https://github.com/mozilla/Fira), SIL Open Font License 1.1.
+
+Estimates are the rooms, blinds and plants behind the windows, the posters, the wording of small signs, each stone and shrub, the bicycles, and the sides that trees hide. The `notes` of each model name its own.
