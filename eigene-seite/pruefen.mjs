@@ -962,10 +962,10 @@ if (what !== "quer") {
   await shot("wege");
   await named("Auto");
   await said("Alle erreichen einen Supermarkt in 10 Minuten mit dem Auto");
-  await page.focus("#page select");
+  await page.evaluate(() => { window.list = document.querySelector("#page select"); window.list.focus(); });
   await page.selectOption("#page select", "Haltestelle");
   await said("erreichen eine Haltestelle in 10 Minuten zu Fuß");
-  expect(await page.evaluate(() => document.activeElement.matches("#page select") && [...document.querySelectorAll("#page .picks button")].map((b) => b.disabled).join() === "false,false,true,true"), "Whoever chose a stop loses the list, or can choose a way that nobody counted");
+  expect(await page.evaluate(() => document.activeElement === window.list && window.list.isConnected && [...document.querySelectorAll("#page .picks button")].map((b) => b.disabled).join() === "false,false,true,true"), "Whoever chose a stop loses the list, or can choose a way that nobody counted");
   await page.selectOption("#page select", "Hausarzt");
   await named("Rad");
   await said("erreichen eine Hausarztpraxis in 10 Minuten mit dem Rad");

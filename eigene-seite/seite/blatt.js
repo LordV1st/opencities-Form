@@ -15,20 +15,26 @@ let stack = [], out = false, home = null, /** The page that is on the screen. */
 /** On a phone the sheet grows upward when its live data arrives, and its top row goes along. Whoever was just about to tap the × or the way back, within this many milliseconds, still means that. */
 const LATE = 700;
 
-/** Puts new content in place of the old, if it is different. A slider stays the same one, so that it isn't lost under the finger that pulls it. */
+/** Puts what stands around a new part around the old one, which never leaves the page. */
+const around = (kept, fresh) => {
+  const all = [...fresh.parentNode.childNodes], at = all.indexOf(fresh);
+  for (const part of [...kept.parentNode.childNodes]) if (part !== kept) part.remove();
+  kept.before(...all.slice(0, at));
+  kept.after(...all.slice(at + 1));
+};
+/** Puts new content in place of the old, if it is different. A slider or a list to choose from stays the same one, so that it isn't lost under the finger that pulls it, and doesn't close while people choose. */
 const put = (el, ...parts) => {
   const next = el.cloneNode();
   next.append(...parts);
   if (next.innerHTML === el.innerHTML) return;
   refill(el, () => {
-    const [kept, fresh] = [el, next].map((box) => box.querySelector(":scope > .slider")), [now, then] = [kept, fresh].map((box) => box?.querySelector("input"));
-    if (!now || !then || now.max !== then.max) return el.replaceChildren(...next.childNodes);
-    const all = [...next.childNodes], at = all.indexOf(fresh);
-    now.value = then.value;
-    now.setAttribute("aria-valuetext", then.getAttribute("aria-valuetext"));
-    for (const part of [...el.childNodes]) if (part !== kept) part.remove();
-    kept.before(...all.slice(0, at));
-    kept.after(...all.slice(at + 1));
+    const [kept, fresh] = [el, next].map((box) => box.querySelector(":scope > :is(.slider, .picks)")), [now, then] = [kept, fresh].map((box) => box?.querySelector("input, select"));
+    // `max` tells sliders apart, and `length` lists.
+    if (!now || !then || now.max !== then.max || now.length !== then.length) return el.replaceChildren(...next.childNodes);
+    if (now.value !== then.value) now.value = then.value;
+    for (const { name, value } of then.attributes) if (now.getAttribute(name) !== value) now.setAttribute(name, value);
+    around(now, then);
+    around(kept, fresh);
   }, $("title"));
 };
 /** Whoever was in the sheet with the keyboard goes back to where they came from. It waits a moment, because another card often takes the place of the one that went. */
@@ -122,7 +128,7 @@ $("sheet").addEventListener("keydown", (e) => { if (e.key !== "Escape") return; 
 wide.addEventListener("change", () => { if (wide.matches) { if (!stack.length) stack = [home]; } else if (stack.length === 1 && stack[0] === home) { stack = []; out = false; } else out = stack.length > 0; draw(); });
 // A finger pulls the sheet up, by its top or, while it is low, by any part of it. By its top it goes down too, and in the end away.
 let from = null;
-$("sheet").addEventListener("pointerdown", (e) => { const top = $("top").contains(e.target); from = e.target.closest("input") ? null : top ? (e.target.closest("button") ? null : { y: e.clientY, top }) : $("sheet").classList.contains("low") ? { y: e.clientY, top } : null; });
+$("sheet").addEventListener("pointerdown", (e) => { const top = $("top").contains(e.target); from = e.target.closest("input, select") ? null : top ? (e.target.closest("button") ? null : { y: e.clientY, top }) : $("sheet").classList.contains("low") ? { y: e.clientY, top } : null; });
 addEventListener("pointerup", (e) => {
   const far = from ? e.clientY - from.y : 0;
   if (far < -30) pull(true); else if (far > 45 && from.top && !wide.matches && !pull(false)) sheet.close();
@@ -175,6 +181,6 @@ export const slider = ({ label, steps, at, shown = steps[at].name, change, marks
   return [row, box];
 };
 /** One of several names to choose from, for more than fit beside each other. `at` is the place of the one that is chosen. */
-export const picker = ({ label, names, at, change }) => { const box = make("select", "", { onchange: () => change(box.selectedIndex) }); box.setAttribute("aria-label", label); box.append(...names.map((name, i) => make("option", name, { defaultSelected: i === at }))); return box; };
+export const picker = ({ label, names, at, change }) => { const box = make("select", "", { onchange: () => change(box.selectedIndex) }); box.setAttribute("aria-label", label); box.append(...names.map((name) => make("option", name))); box.selectedIndex = box.dataset.at = at; return box; };
 /** A row of buttons of the same width. One without a name is only as wide as its icon, and `label` says what it does. */
 export const buttons = (list) => { const box = make("div", "", { className: "pair" }); for (const { name, label, icon: sign, press, pressed, disabled = false } of list) { const b = make("button", name, { onclick: press, disabled }); if (sign) b.prepend(icon(sign)); if (label) { b.title = label; b.setAttribute("aria-label", label); b.className = "slim"; } if (pressed !== undefined) b.setAttribute("aria-pressed", pressed); box.append(b); } return box; };
