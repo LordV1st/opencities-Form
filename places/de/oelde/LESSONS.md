@@ -256,7 +256,3 @@ The map began as a square of 6 km around the market square, and the villages of 
 - **Three lines meet here.** The tall one of Amprion and Westnetz carries 380 and 110 kilovolts, the railway has its own, and Westnetz has a third in the west. The branch to the town begins at two extra arms on a pylon of the tall line. They are a pylon of their own in `power.json`, with `on` for the shaft they are fixed to.
 - **Short spans at the railway's substation are slack.** Their wires hang four times deeper than usual for that length, and they don't lead to the same place at both ends, so `spans` names the pairs.
 - **The tall line has a wire through the middle of its shafts,** a few meters under the lowest arm or over it. The scan shows it on every span, and nothing we read says what it is for.
-
-## The padel hall
-
-- `node site/scripts/art/oelde-padelhalle.mjs` makes `halle`, `hof` and `mauer`. After a change to the roof, run `npm run solar`. A lamp or mast that moves must also move in `extras/padelhalle-oelde.json`.

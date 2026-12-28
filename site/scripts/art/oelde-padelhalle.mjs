@@ -1,6 +1,7 @@
 // Draws the padel hall of the Motions Racket Club in Oelde with its yard, and puts it on the map as detailed models. Run it from the main folder:
 //   node site/scripts/art/oelde-padelhalle.mjs           all of it
 //   node site/scripts/art/oelde-padelhalle.mjs halle     only one model, as named in MODELS below
+// After a change to the roof, `npm run solar -- places/de/oelde` lays its solar panels again.
 import { putOnMap } from "./oelde-park-kit.mjs";
 import { hall } from "./oelde-padelhalle-halle.mjs";
 import { DOORS, GROUND, SOLID, solid, yard } from "./oelde-padelhalle-hof.mjs";
