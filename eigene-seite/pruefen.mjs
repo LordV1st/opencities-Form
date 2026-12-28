@@ -900,7 +900,8 @@ if (what !== "quer") {
   }
   // The city's border, and the button that goes up until all of it is in view.
   await theme("Stadtgrenze");
-  await page.locator("#page button", { hasText: "Ganze Stadt" }).click();
+  // Without a graphics card, the first picture of the whole city takes a while on a large screen, and the click waits for it.
+  await page.locator("#page button", { hasText: "Ganze Stadt" }).click({ timeout: 120_000 });
   await wait(8000);
   await shot("grenze");
   expect(await page.evaluate(async () => (await window.oelde.border()).on && window.oelde.gaze().goal.distance > 26_000), "The city's border doesn't show as a whole");
