@@ -15,12 +15,13 @@ const cornersIn = ({ spots, index, feet, outs, uvs }, name) => {
 };
 
 test("every hedge is a closed skin of the size it should have", () => {
-  for (const [name, kind] of kinds) {
-    const shell = hedgeShell({ ...bend, kind: 0 }, kind, () => 0), tops = shell.spots.filter((_, i) => i % 3 === 1), long = Math.hypot(9, 1) + Math.hypot(1, 7);
+  for (const [name, kind] of kinds) for (const loose of [false, true]) {
+    const shell = hedgeShell({ ...bend, kind: 0, loose }, kind, () => 0), tops = shell.spots.filter((_, i) => i % 3 === 1), long = Math.hypot(9, 1) + Math.hypot(1, 7);
     cornersIn(shell, name);
-    assert.ok(Math.abs(Math.max(...tops) - 1.6) < 0.12, `${name} is ${Math.max(...tops)} m tall`);
+    // What nobody clips is a mound, whose height goes up and down.
+    assert.ok(Math.abs(Math.max(...tops) - 1.6) < (loose ? 0.8 : 0.12), `${name} is ${Math.max(...tops)} m tall`);
     // It reaches 25 cm into the ground, and that part is open below, as nobody sees it.
-    assert.ok(holds(shell) > 0.7 * 0.8 * 1.6 * long && holds(shell) < 1.35 * 0.8 * 1.85 * long, `${name} holds ${holds(shell)}`);
+    assert.ok(holds(shell) > (loose ? 0.5 : 0.7) * 0.8 * 1.6 * long && holds(shell) < 1.35 * 0.8 * 1.85 * long, `${name} holds ${holds(shell)}`);
     assert.ok(shell.index.length / 3 / long < 200, `${name} takes ${shell.index.length / 3 / long} triangles for each meter`);
   }
 });
@@ -29,6 +30,12 @@ test("a hedge goes down a slope without a step", () => {
   feet.forEach((f, i) => { const x = Math.round(spots[i * 3] * 5) / 5; assert.ok(Math.abs(f - slope(spots[i * 3], 0)) < 0.03); top.set(x, Math.max(top.get(x) ?? 0, spots[i * 3 + 1])); });
   const heights = [...top].sort(([a], [b]) => a - b).filter(([x]) => x > 0.5 && x < 39.5).map(([x, y]) => y - slope(x, 0));
   assert.ok(heights.length > 60 && heights.every((h) => Math.abs(h - 1.6) < 0.1), `${Math.min(...heights)} to ${Math.max(...heights)}`);
+});
+test("shrubs that nobody clips follow a bank to both sides, and end low", () => {
+  const { spots, feet } = hedgeShell({ kind: 0, wide: 3.6, tall: 0.8, loose: true, line: [[0, 0], [30, 0]] }, HEDGES.cotoneaster, (x, z) => 80 + 0.4 * z);
+  feet.forEach((f, i) => assert.ok(Math.abs(f - (80 + 0.4 * spots[i * 3 + 2])) < 0.4, `${f} at ${spots[i * 3 + 2]}`));
+  const over = (from, to) => Math.max(...feet.flatMap((f, i) => (spots[i * 3] > from && spots[i * 3] < to ? spots[i * 3 + 1] - f : [])));
+  assert.ok(over(10, 20) > 0.7 && over(-1, 0.3) < 0.6, `${over(10, 20)} in the middle and ${over(-1, 0.3)} at its end`);
 });
 test("a spot that comes twice in a line, or a line that turns right back, leaves no hole", () => {
   const made = (line) => hedgeShell({ kind: 0, wide: 0.8, tall: 1.6, line }, HEDGES.beech, slope);

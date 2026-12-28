@@ -29,7 +29,7 @@ export const THINGS = Object.keys(ROWS);
 /** The same for what stands along a line, without the line. */
 const LONG = {
   fences: ({ kind = "wires", tall = 1.2 }) => [numberOf(FENCES, kind), Math.round(tall * 10)],
-  hedges: ({ kind = "beech", tall = 1.5, wide = 0.8 }) => [numberOf(HEDGES, kind), ...tenths([tall, wide])],
+  hedges: ({ kind = "beech", tall = 1.5, wide = 0.8, loose }) => [numberOf(HEDGES, kind), ...tenths([tall, wide]), loose ? 1 : 0],
 };
 /** How many numbers each of them has before its line. */
 export const HEADS = Object.fromEntries(Object.entries(LONG).map(([k, row]) => [k, row({}).length]));
@@ -106,8 +106,8 @@ export function groundWith(hills, extras, center, drawn = hills) {
   if (fine && fine.across !== PARTS) throw new Error(`Extras can't change the ground here, because its fine squares have ${fine.across} heights along a side and not ${PARTS}.`);
   let up = groundOf(drawn);
   for (const { outline, by = 0, level, over = 2 } of patches) {
-    const ring = outline.map(to), was = up, middle = level ? ring.reduce((s, [x, y]) => s + was(x, -y), 0) / ring.length : 0, [x0, y0, x1, y1] = boxOf(ring);
-    up = (x, z) => { const h = was(x, z), off = Math.min(1, away([x, -z], ring) / over), much = 1 - off * off * (3 - 2 * off); return off < 1 ? h + ((level ? middle - h : 0) + by) * much : h; };
+    const ring = outline.map(to), was = up, flat = level === true ? ring.reduce((s, [x, y]) => s + was(x, -y), 0) / ring.length : level, [x0, y0, x1, y1] = boxOf(ring);
+    up = (x, z) => { const h = was(x, z), off = Math.min(1, away([x, -z], ring) / over), much = 1 - off * off * (3 - 2 * off); return off < 1 ? h + ((Number.isFinite(flat) ? flat - h : 0) + by) * much : h; };
     // A square takes its east and south side from its neighbors, so the ones to the west and north of a change get their own heights too.
     const [p0, p1] = [x0 - over, x1 + over].map((x) => (x + half) / step), [q0, q1] = [-y1 - over, -y0 + over].map((z) => (z + half) / step);
     for (let j = Math.floor(q0 / PARTS) - 1; j <= Math.floor(q1 / PARTS); j++) for (let i = Math.floor(p0 / PARTS) - 1; i <= Math.floor(p1 / PARTS); i++) if (i >= 0 && j >= 0 && i < across - 1 && j < across - 1) touched.add(j * across + i);

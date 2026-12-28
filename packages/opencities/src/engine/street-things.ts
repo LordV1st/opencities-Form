@@ -16,8 +16,8 @@ export type StreetThingsFile = {
   guides: [number, number, bikes: number, ...ways: number[]][]; boards: [...At, name: string][]; signs: [...At, ...plates: string[]][]; signals: [number, number][];
   /** Fences that someone added by hand: the place of their kind in `FENCES`, how tall they are in tenths of a meter, and their line. */
   fences?: [kind: number, tall: number, ...line: number[]][];
-  /** Hedges and round bushes: the place of their kind in `HEDGES`, and their size in tenths of a meter. `foot` is how far the leaves of a bush start above the ground. */
-  hedges?: [kind: number, tall: number, wide: number, ...line: number[]][]; bushes?: [east: number, north: number, kind: number, tall: number, wide: number, foot: number][];
+  /** Hedges and round bushes: the place of their kind in `HEDGES`, and their size in tenths of a meter. `loose` is 1 for shrubs that nobody clips. `foot` is how far the leaves of a bush start above the ground. */
+  hedges?: [kind: number, tall: number, wide: number, loose: number, ...line: number[]][]; bushes?: [east: number, north: number, kind: number, tall: number, wide: number, foot: number][];
 };
 type Host = { file: StreetThingsFile; ground: Ground; scene: THREE.Scene; uniforms: Record<string, THREE.IUniform>; defines: Record<string, unknown>; small: boolean; dense: () => number; wake: () => void };
 export type StreetThings = ReturnType<typeof streetThingsOf>;
@@ -89,7 +89,7 @@ export function streetThingsOf({ file, ground, scene, uniforms, defines: known, 
   }
 
   // People can't walk through a hedge. Its leaves are drawn by a part of their own, which only places with hedges load.
-  const hedges = (file.hedges ?? []).map(([kind, tall, wide, ...line]): Hedge => ({ kind, tall: tall / 10, wide: wide / 10, line: spotsOf(line) }));
+  const hedges = (file.hedges ?? []).map(([kind, tall, wide, loose, ...line]): Hedge => ({ kind, tall: tall / 10, wide: wide / 10, loose: loose === 1, line: spotsOf(line) }));
   const bushes = (file.bushes ?? []).map(([e, n, kind, tall, wide, foot]): Bush => { const [x, z] = at(e, n); return { x, z, kind, tall: tall / 10, wide: wide / 10, foot: foot / 10 }; });
   for (const { line, wide, tall } of hedges) for (let i = 1; i < line.length; i++) { const [[ax, az], [bx, bz]] = [line[i - 1], line[i]], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / (wide * 0.6))); for (let k = 0; k <= n; k++) solid.push({ x: ax + ((bx - ax) * k) / n, z: az + ((bz - az) * k) / n, r: wide / 2, tall }); }
   // Under leaves that start above people's heads, only the stem is in the way. The shape of a stem is a meter high, so a shorter one is pressed down.

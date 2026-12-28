@@ -3,7 +3,7 @@ import { trianglesOf } from "./engine/heavy.ts";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { gunzipSync, gzipSync } from "node:zlib";
-import { extrasIn, sceneIn } from "./builder/apart.mjs";
+import { extrasIn, pitsOf, sceneIn } from "./builder/apart.mjs";
 import { HEADS, LINES, THINGS, thingsWith, waterWith } from "./builder/extras.mjs";
 import { area, away, inside, metersFrom, project } from "./builder/geo.mjs";
 import { KINDS as CROP_KINDS } from "./builder/fields.mjs";
@@ -147,7 +147,7 @@ export function checkBridge(b, file) {
 
 const MODEL = ["id", "name", "building", "by", "at", "source", "license", "partly", "hollow", "near", "replaces", "open", "road", "deck", "notes", "corners", "faces"];
 const OPEN = ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "CC0-1.0", "CC-BY-4.0", "ODbL-1.0"], KINDS = ["plain", "windows", "glass", "stone", "bands", "lit"];
-const EXTRAS = ["id", "name", "by", "checked", "sources", "notes", "credit", "find", "clear", "trees", "ground", "mouths", ...LINES, ...THINGS];
+const EXTRAS = ["id", "name", "by", "checked", "sources", "notes", "credit", "find", "clear", "trees", "ground", "pits", "mouths", ...LINES, ...THINGS];
 /** What is wrong with a file of extras, in words that say how to put it right. */
 export function checkExtras(x, file, { center, reach }) {
   const bad = [], to = metersFrom(center);
@@ -166,9 +166,9 @@ export function checkExtras(x, file, { center, reach }) {
   each("lamps", x.lamps, (t) => kindOf(LAMPS, t.kind) || sized(t, { tall: [2.5, 16], near: [0, 30] }) || (t.drawn === undefined || (t.drawn === true && !t.in) ? "" : 'can only have "drawn": true, and only with "at"'));
   each("bushes", x.bushes, (t) => kindOf(HEDGES, t.kind) || sized(t, { tall: [0.2, 8], wide: [0.2, 8], foot: [0, 4] }));
   each("signs", x.signs, (t) => (!Array.isArray(t.plates) || !t.plates.length ? 'needs its "plates" from top to bottom, such as ["274-30"]' : t.plates.filter((p) => !text(p, 120) || !SIGNS[faceOf(p)[0]]).map((p) => `has the plate ${JSON.stringify(p)}, which can't be drawn yet. Add it to engine/street-signs.ts`).join(", ")));
-  for (const [k, kinds, sizes] of [["fences", FENCES, { tall: [0.3, 6] }], ["hedges", HEDGES, { tall: [0.2, 8], wide: [0.2, 4] }]]) each(k, x[k], (t) => (!Array.isArray(t.line) || t.line.length < 2 || !t.line.every(on) ? 'needs a "line" of two or more spots on the map' : kindOf(kinds, t.kind) || sized(t, sizes)));
+  for (const [k, kinds, sizes] of [["fences", FENCES, { tall: [0.3, 6] }], ["hedges", HEDGES, { tall: [0.2, 8], wide: [0.2, 4] }]]) each(k, x[k], (t) => (!Array.isArray(t.line) || t.line.length < 2 || !t.line.every(on) ? 'needs a "line" of two or more spots on the map' : kindOf(kinds, t.kind) || sized(t, sizes) || (t.loose === undefined || (k === "hedges" && t.loose === true) ? "" : 'can only have "loose": true, and only a hedge')));
   each("trees", x.trees, (t) => (!on(t.at) ? 'needs "at" with a latitude and longitude on the map' : !between(t.tall, 1, 60) ? 'needs to be 1 to 60 meters "tall"' : t.shape !== undefined && !SHAPES.includes(t.shape) ? `can have these shapes: ${SHAPES.join(", ")}` : t.near !== undefined && !between(t.near, 0, 10) ? 'can be 0 to 10 meters "near" the tree that stands there already' : ""));
-  each("ground", x.ground, (t) => (!ring(t.outline) ? 'needs an "outline" of three or more spots on the map' : !t.level && !t.by ? 'needs "by", how many meters it goes up, or "level" to make it flat' : (t.by !== undefined && !between(t.by, -10, 10)) || (t.over !== undefined && !between(t.over, 0.5, 30)) ? 'can go up or down 10 meters "by", "over" 0.5 to 30 meters' : ""));
+  each("ground", x.ground, (t) => (!ring(t.outline) ? 'needs an "outline" of three or more spots on the map' : !t.level && t.level !== 0 && !t.by ? 'needs "by", how many meters it goes up, or "level" to make it flat' : t.level !== undefined && t.level !== true && !between(t.level, -500, 9000) ? 'can have "level": true, or how many meters above the map\'s zero it is' : (t.by !== undefined && !between(t.by, -10, 10)) || (t.over !== undefined && !between(t.over, 0.5, 30)) ? 'can go up or down 10 meters "by", "over" 0.5 to 30 meters' : ""));
   const pair = (v, a, b) => Array.isArray(v) && v.length === 2 && v.every((n) => between(n, a, b));
   each("mouths", x.mouths, (t) => (!Array.isArray(t.cuts) || t.cuts.length < 2 || !t.cuts.every((c) => on(c?.at)) ? 'needs two or more "cuts" down to the pipe, each "at" a latitude and longitude on the map' : !t.cuts.every((c) => between(c.level, -500, 9000) && pair(c.feet, -500, 9000)) ? 'needs the "level" of the water in each cut, and its "feet", how high the ground at the foot of the left and the right wall is, in meters above the map\'s zero' : !t.cuts.every((c) => pair(c.water, 0.1, 100) && pair(c.banks, 0.1, 100) && c.banks.every((b, i) => b >= c.water[i])) ? 'needs in each cut how far the "water" and the "banks" reach to the left and right, and the banks can\'t be narrower than the water' : ""));
   for (const [k, list] of Object.entries(x.clear ?? {})) if (["trees", "things"].includes(k)) each(`clear.${k}`, list, (r) => (ring(r) ? "" : "needs an outline of three or more spots on the map")); else bad.push(`"clear" can only hold "trees" and "things"`);
@@ -897,6 +897,8 @@ export function checkPlace(folder) {
       try { for (const m of checkExtras(read(`extras/${f}`), f, about)) say(`extras/${f}`, m); } catch (e) { say(`extras/${f}`, `can't be read: ${e.message}`); }
     }
     if (extras.some((x) => x.mouths)) try { waterWith(read("water.json"), extras, place.center); } catch (e) { say("extras", e.message); }
+    // They share the limit of corners with those of place.json.
+    if (extras.some((x) => x.pits)) for (const m of scene.hills ? checkPits(pitsOf(place, extras), about) : ['have "pits", which need a map with hills']) say("extras", m);
   }
   return { bad, look, edits };
 }

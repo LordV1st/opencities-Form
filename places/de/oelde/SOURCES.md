@@ -159,6 +159,17 @@ The house at Albert-Einstein-Straße 14 and its yard are drawn by `site/scripts/
 
 Estimates are the side toward the garden, whose windows follow the 3D mesh, the rooms, what is under the shelter's roof, the back of the sign, the tables, the shrubs in the garden and the small print on signs. The `notes` of both models name them.
 
+## Workout Fitness, Wellness & Spa
+
+The gym at Albert-Einstein-Straße 1 with its terrace, stairs and parking lot is drawn by `site/scripts/art/oelde-workout.mjs` and the files beside it. All of it was checked on December 28, 2026:
+
+- **Outline:** [OpenStreetMap](https://www.openstreetmap.org/way/884651787), ODbL 1.0, with walls set straight after the aerial photo.
+- **The plan, the roof, and where things stand and grow:** the aerial photo of Geobasis NRW, March 2026, 10 cm to a dot, Datenlizenz Deutschland Zero 2.0. The parking lot was still being paved then, so its edges and bays also follow the photos.
+- **Heights:** the height models of Geobasis NRW, Datenlizenz Deutschland Zero 2.0, and photos whose cameras were worked out.
+- **Walls, windows, signs, the railing, lamps and shrubs:** ten photos that LordV1st took in December 2026. They were only looked at and measured. None of them is in this repository, and every surface and sign is drawn by the scripts.
+
+Estimates are the rooms behind the windows, the first window of the hall behind the conifer, how far the solar panels are tilted, which signs shine at night, some of the bays, and the kinds of the shrubs. The `notes` of both models and of `extras/workout-fitness-oelde.json` name them.
+
 ## Twelve homes between Zur Polterkuhle and Otfried-Preußler-Straße
 
 Twelve ordinary homes with six garages are drawn by `site/scripts/art/oelde-polterkuhle.mjs`, and the fences, walls and beds in front of them by `oelde-polterkuhle-gaerten.mjs`. Lamps and young trees are in `extras/polterkuhle-oelde.json`, and hedges in the three files `extras/hecken-*.json`. All of it was checked on December 28, 2026:
