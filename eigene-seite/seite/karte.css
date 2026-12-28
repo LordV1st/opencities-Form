@@ -229,14 +229,14 @@ body:has(#toast:not(:empty)) #hint{opacity:0}
 .bars b{height:12px;border-radius:0 4px 4px 0;box-shadow:inset 0 0 0 1px #6b4a43}
 .bars small{font-size:14px;text-align:right;font-variant-numeric:tabular-nums}
 /* Two glasses for rain, and a line across them at the value to compare them with. */
-.gauge{--high:88px;display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:start}
-.gauge ul{position:relative;display:flex;gap:8px;margin:0;padding:0;list-style:none}
-.gauge li{display:grid;justify-items:center;width:68px;font-size:13px;line-height:1.3;white-space:nowrap}
+.gauge{--high:88px;display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:start}
+.gauge ul{position:relative;display:flex;gap:12px;margin:0;padding:0;list-style:none}
+.gauge li{display:grid;justify-items:center;width:72px;font-size:13px;line-height:1.3;white-space:nowrap}
 .gauge li i{position:relative;width:38px;height:var(--high);overflow:hidden;border:2px solid #6b4a43;border-top:0;border-radius:0 0 8px 8px;background:#fff}
 .gauge li b{position:absolute;inset:auto 0 0;background:#2b5fb3;transition:height .8s linear}
 .gauge li small{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
 .gauge ul::after,.gauge p{position:absolute;top:calc(var(--high)*(1 - var(--line)));border-top:2px dashed var(--brick)}
-.gauge ul::after{content:"";left:8px;right:-12px}
+.gauge ul::after{content:"";left:8px;right:-14px}
 .gauge>div{position:relative;height:var(--high)}
 .gauge .pair{position:absolute;top:-4px;right:0}
 .gauge strong{font-size:22px;line-height:1.1;font-variant-numeric:tabular-nums;color:inherit!important}
