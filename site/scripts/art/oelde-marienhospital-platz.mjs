@@ -1,9 +1,9 @@
 // What stands and grows around the Marienhospital in Oelde: the square with the old bell turret, bollards, the barrier of the parking lot, the ticket machine, and the garden with the main entrance's drive on the east side.
 // Everything is on the grid of oelde-marienhospital-kit.mjs and stands on the map's own ground. Spots come from the state's aerial photo of March 2026 and from photos whose cameras were worked out.
-import { grid, pavers, pen, relief, rgb } from "./oelde-rathaus-kit.mjs";
-import { cloud, hash } from "./oelde-park-kit.mjs";
-import { chances, H, hypot, L as BASE, ledge, max, min, PI, PICTURES as SHARED, SIGN, sin, tone } from "./oelde-marienhospital-kit.mjs";
-import { around, boulder, discLamp, evergreen, hoop, rough, twigs } from "./oelde-rathaus-things.mjs";
+import { grid, pavers, pen, relief, rgb, smooth } from "./oelde-rathaus-kit.mjs";
+import { cloud, fromSvg, hash } from "./oelde-park-kit.mjs";
+import { chances, H, hypot, L as BASE, ledge, max, min, PI, PICTURES as SHARED, sin, tone } from "./oelde-marienhospital-kit.mjs";
+import { around, boulder, discLamp, evergreen, hoop, twigs } from "./oelde-rathaus-things.mjs";
 
 const { atan2, cos, floor } = Math;
 
@@ -19,8 +19,22 @@ const pieces = ({ colors, dark, n, long = 1, gap = 0.16, k = 5 }) => {
     return [...c.map((e, q) => low[q] + (e * shade - low[q]) * t), 0.15 + 0.75 * t * (1 - d1 * 0.5)];
   });
 };
+/** The signs. The words are those that stand on the real ones. None of them names a doctor. */
+const signs = () => {
+  const text = (x, y, size, words, color, more = "") => `<text x="${x}" y="${y}" font-family="DejaVu Sans, sans-serif" font-size="${size}" fill="${color}" ${more}>${words}</text>`, mark = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})" fill="none" stroke="#8cc63e" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"><path d="M8 72V16q0-8 14-2l16 14l16-14q14-6 14 2v56"/><path d="M92 10v62M92 42h34M126 10v62"/></g>`;
+  return fromSvg(800, 512, `<rect width="800" height="512" fill="#f3f4f1"/>
+  <g><rect width="512" height="300" fill="#f4f5f2"/>${mark(38, 40, 1.35)}${["Marien-", "Hospital", "Oelde"].map((w, i) => text(258, 82 + i * 46, 44, w, "#24407c", 'font-weight="700"')).join("")}<path d="M40 226h300M40 246h240" stroke="#8b97ad" stroke-width="9"/></g>
+  <g transform="translate(512)"><rect width="128" height="512" fill="#eef0ec"/><rect y="256" width="128" height="256" fill="#8cc63e"/>${mark(22, 30, 0.62)}${[120, 146, 172, 198].map((y) => `<path d="M20 ${y}h${70 + (y % 23)}" stroke="#5d6b85" stroke-width="8"/>`).join("")}</g>
+  <g transform="translate(640)"><rect width="160" height="420" fill="#eceeed"/><rect width="60" height="420" fill="#2465b0"/><rect x="8" y="30" width="44" height="34" fill="#f3d24a"/><path d="M12 90h36M12 104h30M12 118h34" stroke="#fff" stroke-width="6"/><circle cx="30" cy="180" r="18" fill="#e8eef4"/><rect x="8" y="236" width="44" height="60" fill="#dfe8f2"/><rect x="80" y="40" width="58" height="42" fill="#27323a"/><rect x="84" y="110" width="50" height="60" fill="#c3c9cb"/>${[0, 1, 2].flatMap((a) => [0, 1, 2].map((b) => `<rect x="${89 + a * 15}" y="${116 + b * 17}" width="10" height="11" fill="#5d666a"/>`)).join("")}<rect x="92" y="216" width="40" height="8" fill="#22282b"/><rect x="86" y="300" width="50" height="34" fill="#22282b"/></g>
+  <g transform="translate(0 320)"><rect width="224" height="80" fill="#c9cbca"/><path d="M14 40h90" stroke="#5e6467" stroke-width="9"/><path d="M130 40h80" stroke="#d1772f" stroke-width="9"/></g>`);
+};
+const on = (x, y, w, h) => [x / 800, y / 512, (x + w) / 800, (y + h) / 512];
+/** Where each sign is on their picture. */
+const SIGN = { house: on(0, 0, 512, 300), stele: on(512, 0, 128, 512), tickets: on(640, 0, 160, 420), plate: on(0, 320, 224, 80) };
+/** Slates laid in rows that overlap. */
+const slates = () => { const fine = grid(128, (u, v) => cloud(u, v, 40, 3, 2)); return relief(256, 256, (u, v) => { const r = Math.floor(v * 10), x = u * 8 + (r % 2) * 0.5, f = x % 1, g = (v * 10) % 1, own = sin((Math.floor(x) % 8) * 37.7 + r * 91.3) * 0.5 + 0.5, edge = min(smooth(0, 0.08, f), smooth(1, 0.9, g)); return [...rgb("#8d8376").map((c) => c * (0.72 + own * 0.4) * (0.55 + 0.45 * edge) + (fine(u, v) - 0.5) * 30), 0.2 + g * 0.6 * edge]; }); };
 export const OUTSIDE = [
-  SHARED[2], SHARED[7], SHARED[8],
+  SHARED[2], signs(), slates(),
   pieces({ colors: ["#f1ede2", "#e6dfd0", "#f7f4ec", "#d9d2c4", "#ece2cf"], dark: "#8f8778", n: 22, k: 5 }),
   pieces({ colors: ["#6b4a36", "#7d5a43", "#563a2b", "#8a6a52", "#4a3226"], dark: "#2a1d16", n: 9, long: 3, gap: 0.22, k: 15 }),
   pieces({ colors: ["#5a772f", "#678537", "#4c682a", "#728f3b", "#587231"], dark: "#2c3d1b", n: 20, gap: 0.42, k: 25 }),
@@ -28,12 +42,11 @@ export const OUTSIDE = [
   twigs({ tones: ["#5f8233", "#6f9340", "#4f6f2b", "#82a34a"], dark: "#33491e", count: 230, long: 26 }),
   twigs({ tones: ["#3f5f2c", "#4d7034", "#345024", "#5d8040"], dark: "#22361a", count: 260, long: 22, k: 9 }),
   twigs({ tones: ["#a6a834", "#bdb93f", "#8c962f", "#cbc552"], dark: "#5c6321", count: 300, long: 22, thin: 0.3, k: 14 }),
-  rough({ base: "#97938d", light: "#c6c4bd", dark: "#6f6c69" }),
 ];
 const textured = (picture, size, flat, under = 7) => ({ kind: 12, color: "#ffffff", picture, size, flat, under }), foliage = (picture, flat) => ({ kind: 11, color: "#ffffff", picture, flat, under: 7 }), paint = (color) => ({ kind: 4, color });
 const L = {
-  white: { ...BASE.white, picture: 0 }, signs: { ...BASE.signs, picture: 1 }, slates: { ...BASE.slates, picture: 2 },
-  gravel: textured(3, [1.1, 1.1], "#e3ddd0"), bark: textured(4, [1.2, 1.2], "#5f4434"), hedge: textured(5, [0.7, 0.7], "#566f2f"), paving: textured(6, [2.4, 1.6], "#b3aba1", 1), rock: textured(10, [1.2, 1.2], "#8f8b85", 1),
+  white: { ...BASE.white, picture: 0 }, signs: { kind: 11, color: "#ffffff", picture: 1, flat: "#e6e8e4", under: 4 }, slates: textured(2, [1, 0.9], "#776e63", 3),
+  gravel: textured(3, [1.1, 1.1], "#e3ddd0"), bark: textured(4, [1.2, 1.2], "#5f4434"), hedge: textured(5, [0.7, 0.7], "#566f2f"), paving: textured(6, [2.4, 1.6], "#b3aba1", 1), rock: { kind: 1, color: "#8f8b85" },
   fresh: foliage(7, "#5f8133"), green: foliage(8, "#41602d"), gold: foliage(9, "#a3a637"),
   /** How a shrub's own green shades the picture of leaves on its core. */
   shades: { fresh: "#ffffff", green: "#b4c0a4", gold: "#fff4b0" },
@@ -44,18 +57,18 @@ const L = {
 // ---- Parts ----
 
 /** Lays a surface over the map's own ground, a little above it. */
-function pave(P, look, ring, lift, turn = 0) {
+function pave(P, look, ring, lift) {
   const [o, e] = [H.park([0, 0]), H.park([1, 0])];
-  P.m.lay([look.kind, look.color, look.picture, look.flat, look.under], ring.map(H.park), lift, { size: look.size, turn: (atan2(e[1] - o[1], e[0] - o[0]) * 180) / PI + turn, smooth: true });
+  P.m.lay([look.kind, look.color, look.picture, look.flat, look.under], ring.map(H.park), lift, { size: look.size, turn: (atan2(e[1] - o[1], e[0] - o[0]) * 180) / PI, smooth: true });
 }
 /** A low curb along a line of points. */
-const curb = (P, list, { wide = 0.12, high = 0.1 } = {}) => list.slice(1).forEach((b, i) => { const a = list[i], n = max(1, Math.round(hypot(b[0] - a[0], b[1] - a[1]) / 2.5)), at = (t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; for (let k = 0; k < n; k++) { const [p, q] = [at(k / n), at((k + 1) / n)], f = P.wall(H, p, q), z = [H.ground(p), H.ground(q)]; f.solid(L.curb, [[0, z[0] - 0.1], [f.long, z[1] - 0.1], [f.long, z[1] + high], [0, z[0] + high]], -wide / 2, wide / 2); } });
+const curb = (P, list, { high = 0.1 } = {}) => list.slice(1).forEach((b, i) => { const a = list[i], n = max(1, Math.round(hypot(b[0] - a[0], b[1] - a[1]) / 2.5)), at = (t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; for (let k = 0; k < n; k++) { const [p, q] = [at(k / n), at((k + 1) / n)], f = P.wall(H, p, q), z = [H.ground(p), H.ground(q)]; f.solid(L.curb, [[0, z[0] - 0.1], [f.long, z[1] - 0.1], [f.long, z[1] + high], [0, z[0] + high]], -0.06, 0.06); } });
 /** Leaves that stand out all over a shape. `pick` gives a point on it and the way it faces there. */
-function leaves(P, look, n, size, c, pick, { tint = 0.28 } = {}) {
+function leaves(P, look, n, size, c, pick) {
   for (let i = 0; i < n; i++) {
     const { at, n: d } = pick(i), s = size * (0.75 + c() * 0.5), roll = c() * 2 * PI, l = hypot(d[0], d[1]), side = l > 0.05 ? [-d[1] / l, d[0] / l, 0] : [1, 0, 0], up = [d[1] * side[2] - d[2] * side[1], d[2] * side[0] - d[0] * side[2], d[0] * side[1] - d[1] * side[0]], lean = (c() - 0.5) * 0.8;
     const e = side.map((v, j) => v * cos(roll) + up[j] * sin(roll)), g = side.map((v, j) => up[j] * cos(roll) - v * sin(roll) + d[j] * lean), soft = [d[0], d[1], d[2] + 0.45];
-    P.quad(look, [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => H(at.map((o, j) => o + (e[j] * u + g[j] * v) * s * 0.5))), { uv: [[0.002, 0.998], [0.998, 0.998], [0.998, 0.002], [0.002, 0.002]], normals: [soft, soft, soft, soft], tint: tone("#ffffff", 1 - tint + c() * tint) });
+    P.quad(look, [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => H(at.map((o, j) => o + (e[j] * u + g[j] * v) * s * 0.5))), { uv: [[0.002, 0.998], [0.998, 0.998], [0.998, 0.002], [0.002, 0.002]], normals: [soft, soft, soft, soft], tint: tone("#ffffff", 0.72 + c() * 0.28) });
   }
 }
 /** A clipped hedge. Its top is even, and leaves stand out all over it. */
@@ -82,15 +95,15 @@ function trough(P, [x0, x1, y0, y1], tall) {
   ledge(P, H, L.white, [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], [[-0.06, top - 0.36], [0, top - 0.36], [0, top - 0.05], [-0.05, top], [-0.3, top]], { closed: true }); P.plate(H, L.white, [[x0 + 0.2, y0 + 0.2], [x1 - 0.2, y0 + 0.2], [x1 - 0.2, y1 - 0.2], [x0 + 0.2, y1 - 0.2]], top - 0.001);
 }
 /** A bench with a back of brown slats between two frames of dark steel. It faces along `turn`, which is 0 for south. */
-function bench(P, spot, turn = 0, long = 1.85) {
+function bench(P, spot, turn = 0) {
   if (P.light) return;
-  const z = H.ground(spot), G = around(H, spot, turn), e = long / 2;
+  const z = H.ground(spot), G = around(H, spot, turn), e = 0.925;
   for (const s of [-1, 1]) { P.block(G, L.post, s * e - 0.03, s * e + 0.03, -0.27, -0.21, z - 0.05, z + 0.62); P.block(G, L.post, s * e - 0.03, s * e + 0.03, 0.2, 0.26, z - 0.05, z + 0.86); P.block(G, L.post, s * e - 0.03, s * e + 0.03, -0.27, 0.26, z + 0.6, z + 0.64, { under: L.post }); P.block(G, L.post, s * e - 0.03, s * e + 0.03, -0.21, 0.2, z + 0.36, z + 0.4, { under: L.post }); }
   for (let i = 0; i < 4; i++) P.block(G, L.slats, -e, e, -0.23 + i * 0.11, -0.135 + i * 0.11, z + 0.41, z + 0.45, { under: L.slats, tint: tone(L.slats.color, 0.92 + (i % 2) * 0.12) });
   for (let i = 0; i < 3; i++) P.block(G, L.slats, -e, e, 0.19 + i * 0.012, 0.23 + i * 0.012, z + 0.53 + i * 0.12, z + 0.63 + i * 0.12, { under: L.slats });
 }
 /** A round bollard of dark steel. */
-const bollard = (P, spot, tall = 0.92) => { if (P.light) return; const z = H.ground(spot); P.turned(H, L.post, spot, [[0.05, z - 0.1], [0.05, z + tall - 0.12], [0.044, z + tall - 0.12], [0.044, z + tall - 0.1], [0.05, z + tall - 0.1], [0.05, z + tall - 0.01], [0.035, z + tall], [0, z + tall]], { sides: P.phone ? 6 : 14 }); };
+const bollard = (P, spot, tall = 0.92) => { if (P.light) return; const z = H.ground(spot); P.turned(H, L.post, spot, P.phone ? [[0.05, z - 0.1], [0.05, z + tall], [0, z + tall]] : [[0.05, z - 0.1], [0.05, z + tall - 0.12], [0.044, z + tall - 0.12], [0.044, z + tall - 0.1], [0.05, z + tall - 0.1], [0.05, z + tall], [0, z + tall]], { sides: P.phone ? 6 : 10 }); };
 /** A lamp with a white mushroom for a head. */
 function mushroom(P, spot, tall = 2.75) {
   if (P.light) return;
@@ -126,14 +139,14 @@ function turret(P, spot) {
 
 /** The barrier between the two lanes of the parking lot. Both arms are down. */
 function barrier(P) {
-  const z = H.ground([-20.2, -0.5]) - 0.05, column = ([x0, x1, y0, y1], tall, look = L.machine) => P.block(H, look, x0, x1, y0, y1, z, z + tall);
+  const z = H.ground([-20.2, -0.5]) - 0.05, column = ([x0, x1, y0, y1], tall) => P.block(H, L.machine, x0, x1, y0, y1, z, z + tall);
   P.block(H, L.curb, -21.0, -19.55, -2.6, 2.6, z - 0.2, z + 0.12, { cap: L.curb });
   column([-20.45, -20.02, -0.72, -0.3], 1.28); column([-20.5, -20.05, 1.2, 1.62], 1.24);
   if (P.light) return;
-  column([-20.42, -20.08, -2.3, -2.0], 1.35, L.machine); P.wall(H, [-20.42, -2.3], [-20.08, -2.3]).pane(L.glass, 0.05, 0.29, z + 0.95, z + 1.2, 0.02);
+  column([-20.42, -20.08, -2.3, -2.0], 1.35); P.wall(H, [-20.42, -2.3], [-20.08, -2.3]).pane(L.glass, 0.05, 0.29, z + 0.95, z + 1.2, 0.02);
   for (const y of [-1.2, 0.9]) bollard(P, [-19.8, y], 1.05); bollard(P, [-20.75, 0.4], 1.05);
-  for (const [y, from, to] of [[-0.51, -20.1, -17.75], [1.41, -20.4, -23.3]]) {
-    const way = to > from ? 1 : -1, f = way > 0 ? P.wall(H, [from, y - 0.05], [to, y - 0.05]) : P.wall(H, [to, y - 0.05], [from, y - 0.05]), n = 5, g = f.long / n;
+  for (const [y, x0, x1] of [[-0.51, -20.1, -17.75], [1.41, -23.3, -20.4]]) {
+    const f = P.wall(H, [x0, y - 0.05], [x1, y - 0.05]), n = 5, g = f.long / n;
     f.box(L.arm, 0, f.long, z + 0.86, z + 0.97, -0.05, 0); for (let i = 0; i < n; i++) f.box(L.stripe, i * g + g * 0.32, i * g + g * 0.68, z + 0.855, z + 0.975, -0.056, 0.016, { skip: "lr" });
   }
 }
@@ -237,6 +250,6 @@ function terrace(P) {
   for (let y = 31.1; y < 33.7; y += 0.6) hoop(P, H, [38.8, y], 0);
 }
 export function outside(m, light, phone) {
-  const P = Object.assign(pen(m, { phone, light }), { m });
+  const P = pen(m, { phone, light });
   square(P); garden(P);
 }

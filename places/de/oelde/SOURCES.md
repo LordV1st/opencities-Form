@@ -110,6 +110,5 @@ The hospital and what stands around it are drawn by `site/scripts/art/oelde-mari
 - **Heights:** the [3D buildings (LoD2)](https://www.bezreg-koeln.nrw.de/geobasis-nrw/produkte-und-dienste/3d-gebaeudemodelle) of Geobasis NRW, Datenlizenz Deutschland Zero 2.0, and photos whose cameras were worked out.
 - **Where things stand and grow:** the aerial photo of Geobasis NRW, March 2026, 10 cm to a dot, Datenlizenz Deutschland Zero 2.0.
 - **Windows, joints, balconies, stairs, signs and plants:** 13 views in the [Architektur-Bildarchiv](https://www.architektur-bildarchiv.de/), which were only looked at and measured. They are not free, so none is in this repository, and every surface and sign is drawn by the scripts.
-- **That the hospital closed on December 23, 2026,** and that the practices stay: the hospital's [own site](https://www.marienhospital-oelde.de/mh/index.php).
 
 Estimates are the northern side of the eastern building, the side of the tower that no photo shows, the rooms, the position of each shutter, the antennas, each shrub, and the small print on signs. The `notes` of both models name them.

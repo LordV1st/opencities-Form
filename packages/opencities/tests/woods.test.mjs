@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { deflateRawSync } from "node:zlib";
-import { BEECH, CONE, HARDWOOD, LARCH, OAK, PINE, plain, SHAPES, SOFTWOOD, SPRUCE, USUAL } from "../src/engine/tree-shapes.mjs";
+import { BEECH, CONE, HARDWOOD, LARCH, OAK, PINE, plain, RED, SHAPES, SOFTWOOD, SPRUCE, USUAL } from "../src/engine/tree-shapes.mjs";
 import { kindOf, PICTURED } from "../src/engine/trees.ts";
 import { cutWoods, greenAt, needles, woodAt } from "../src/builder/woods.mjs";
 
@@ -78,4 +78,9 @@ test("every kind of tree in a wood has a picture, and a drawn shape that stands 
   assert.deepEqual(kindOf(BEECH, 20, 0.5), [1, 0]);
   // A small tree looks young, but a small spruce still looks like a spruce.
   assert.deepEqual([kindOf(BEECH, 3, 0.5), kindOf(SPRUCE, 3, 0.5)], [[0, 3], [1, 5]]);
+});
+
+test("a tree with dark red leaves is red at every height, and only where broad leaves have pictures", () => {
+  assert.ok(PICTURED.broadleaf.includes(RED) && !PICTURED.conifers.includes(RED));
+  for (const tall of [3, 20]) assert.deepEqual(kindOf(RED, tall, 0.5), [0, 4]);
 });
