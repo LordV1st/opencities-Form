@@ -1,17 +1,39 @@
-// Which light the map opens in: the one that Oelde has right now. Works without the page, so it can be tested.
+// Where the sun stands over Oelde, and which light that is. Works without the page, so it can be tested.
+import { clock } from "./laden.js";
 
-/** The lights of the map, each with its word on the button. */
-export const LIGHTS = [["afternoon", "Tag"], ["sunset", "Abend"], ["night", "Nacht"]];
-const RAD = Math.PI / 180;
+const RAD = Math.PI / 180, MINUTE = 60_000;
 
-/** How high the sun stands over a spot, in degrees, and below 0 once it has set. Right to about half a degree. */
-export function sunOver([lat, lon], when) {
+/** Where the sun stands over a spot, in degrees: how high, which is below 0 once it has set, and in which direction of the compass. Right to about half a degree. */
+export function sunAt([lat, lon], when) {
   const days = when / 86_400_000 - 10957.5, mean = (280.46 + 0.9856474 * days) * RAD, turn = (357.528 + 0.9856003 * days) * RAD;
   const long = mean + (1.915 * Math.sin(turn) + 0.02 * Math.sin(2 * turn)) * RAD, tilt = 23.439 * RAD;
   const up = Math.asin(Math.sin(tilt) * Math.sin(long)), east = Math.atan2(Math.cos(tilt) * Math.sin(long), Math.cos(long));
-  const hour = (280.46062 + 360.98564737 * days + lon) * RAD - east;
-  return Math.asin(Math.sin(lat * RAD) * Math.sin(up) + Math.cos(lat * RAD) * Math.cos(up) * Math.cos(hour)) / RAD;
+  const hour = (280.46062 + 360.98564737 * days + lon) * RAD - east, north = lat * RAD;
+  return {
+    up: Math.asin(Math.sin(north) * Math.sin(up) + Math.cos(north) * Math.cos(up) * Math.cos(hour)) / RAD,
+    toward: (Math.atan2(-Math.cos(up) * Math.sin(hour), Math.sin(up) * Math.cos(north) - Math.cos(up) * Math.cos(hour) * Math.sin(north)) / RAD + 360) % 360,
+  };
 }
 
-/** Day, evening or night, by the words of the map. The evening light also stands for the morning, and ends when streets need their lamps. */
-export const lightOver = (at, when) => { const high = sunOver(at, when); return high > 6 ? "afternoon" : high > -5 ? "sunset" : "night"; };
+/** The word for the light under this sun. */
+export const wordOf = ({ up, toward }) => (up > 6 ? "Tag" : up < -5 ? "Nacht" : toward < 180 ? "Morgen" : "Abend");
+
+/** What the clocks in Oelde show, in minutes since midnight, wherever the visitor's own clock is. */
+export const minutesAt = (when) => { const [h, m] = clock(when).split(":").map(Number); return h * 60 + m; };
+/** When the clocks in Oelde show so many minutes since midnight, on the day of `now`. On the two days a year when they are changed, it is an hour off for times before that. */
+export const momentOf = (minutes, now) => (Math.floor(now / MINUTE) + minutes - minutesAt(now)) * MINUTE;
+/** Minutes since midnight as a time, such as "08:05". */
+export const timeOf = (minutes) => [Math.floor(minutes / 60), minutes % 60].map((n) => String(n).padStart(2, "0")).join(":");
+
+/** How far apart the times are that the slider stops at, in minutes. */
+export const STEP = 15;
+/** The day of `now` over a spot, in minutes since midnight: when the sun rises and sets, and a good time for each light that the button switches to. */
+export function dayOver(at, now) {
+  const midnight = momentOf(0, now), high = Array.from({ length: 1440 }, (_, m) => sunAt(at, midnight + m * MINUTE).up), noon = high.indexOf(Math.max(...high));
+  /** The first stop of the slider after noon where the sun is this low. */
+  const low = (limit) => high.findIndex((up, m) => m > noon && m % STEP === 0 && up < limit);
+  // The upper edge of the sun counts, and the air lifts it a little.
+  const shines = high.map((up) => up > -0.833);
+  // Some time after noon, shadows show the shapes of houses better than at noon.
+  return { rise: shines.indexOf(true), set: shines.lastIndexOf(true), Tag: Math.round((noon + 90) / STEP) * STEP, Abend: low(4), Nacht: low(-9) };
+}
