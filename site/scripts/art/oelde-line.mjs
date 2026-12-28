@@ -10,7 +10,8 @@ const { abs, asinh, ceil, cos, floor, hypot, max, min, PI, tan } = Math;
 export { hypot };
 export const median = (list) => [...list].sort((a, b) => a - b)[list.length >> 1];
 export const FOLDER = new URL("../../../places/de/oelde/", import.meta.url).pathname, SCENE = `${FOLDER}scene.json`, scene = JSON.parse(readFileSync(SCENE, "utf8"));
-export const CENTER = [51.8256, 8.1443], KY = 111320, KX = KY * cos((CENTER[0] * PI) / 180), REACH = 6290;
+export const CENTER = [51.8256, 8.1443], KY = 111320, KX = KY * cos((CENTER[0] * PI) / 180);
+const REACH = 6290;
 const EXTRACT = new URL("../../../.cache/oelde/oelde.osm.pbf", import.meta.url).pathname, STEP = 10, ZOOM = 16;
 export const flat = ({ lat, lon }) => [(lon - CENTER[1]) * KX, (lat - CENTER[0]) * KY];
 /** How far a spot is from a straight piece, and how far along that lies, from 0 to 1. */
@@ -20,6 +21,7 @@ export const inside = (p, [x, y]) => { let is = false; for (let i = 0, j = p.len
 // 1. The map.
 if (!existsSync(EXTRACT)) throw new Error("This needs .cache/oelde/oelde.osm.pbf, the extract that the city was built from.");
 const [elements] = readExtract(EXTRACT, [['way["railway"]', 'node["railway"]', 'way["highway"]', 'relation["railway"]', 'way["building"="roof"]', 'way["man_made"="bridge"]']], [51.768, 8.052, 51.883, 8.237]);
+/** Everything from the map, as a list and by ids such as w123. */
 export const osm = elements, byId = new Map(elements.map((e) => [`${e.type[0]}${e.id}`, e]));
 
 // 2. The ground, meters above the map's zero.
@@ -35,6 +37,9 @@ export const survey = (x, y) => read(CENTER[0] + y / KY, CENTER[1] + x / KX) - s
 
 // 3. The net. Tracks meet at the points they share on the map.
 export const nodes = [], links = [];
+/** Pieces of track by squares, so that `tracksBy` finds those close to a spot. */
+const near = new Map(), CELL = 40;
+const mark = (l) => { const [A, B] = [nodes[l.a], nodes[l.b]], k = `${floor((A.x + B.x) / 2 / CELL)},${floor((A.y + B.y) / 2 / CELL)}`; if (!near.has(k)) near.set(k, []); near.get(k).push(l); };
 const known = new Map(), nodeAt = (p, id) => { if (id !== undefined && known.has(id)) return known.get(id); const n = nodes.push({ x: p[0], y: p[1], links: [], id }) - 1; if (id !== undefined) known.set(id, n); return n; };
 /** Adds a track of the map to the net, in pieces of about 10 m. `mine` says for the two ends of each stretch whether it belongs here. */
 export function lay(w, mine) {
@@ -46,13 +51,14 @@ export function lay(w, mine) {
     for (let k = 0, last = nodeAt(a, w.nodes[i]); k < n; k++) {
       const u = (k + 1) / n, next = k + 1 === n ? nodeAt(b, w.nodes[i + 1]) : nodeAt([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]);
       const l = { a: last, b: next, long: hypot(nodes[next].x - nodes[last].x, nodes[next].y - nodes[last].y), bridge: Boolean(w.tags.bridge), main: w.tags.usage === "main", wired: w.tags.electrified === "contact_line", used, way: w.id, ref: w.tags.ref, track: w.tags["railway:track_ref"], dir: w.tags["railway:preferred_direction"], service: w.tags.service };
-      nodes[last].links.push(links.length); nodes[next].links.push(links.length); links.push(l); last = next;
+      nodes[last].links.push(links.length); nodes[next].links.push(links.length); links.push(l); mark(l); last = next;
     }
   }
 }
-/** Whether a stretch lies in the part of the map whose ground was made for the tracks. */
-export const within = (reach) => (...ends) => ends.every(([x, y]) => max(abs(x), abs(y)) <= reach);
-for (const w of osm.filter((e) => e.type === "way" && ["rail", "disused"].includes(e.tags.railway))) lay(w, within(REACH));
+export const within = (reach) => (...spots) => spots.every(([x, y]) => max(abs(x), abs(y)) <= reach);
+/** Whether all of these spots lie in the part of the map whose ground was made for the tracks. */
+export const inCore = within(REACH);
+for (const w of osm.filter((e) => e.type === "way" && ["rail", "disused"].includes(e.tags.railway))) lay(w, inCore);
 await readTiles(nodes.map((n) => [n.x, n.y]), 150);
 /** The top of the rails stands this much above the survey, which sees the stones between them. */
 const RAIL = 0.18;
@@ -62,16 +68,13 @@ for (const n of nodes) {
   n.goal = railBy(n.x, n.y); n.bridge = n.links.some((l) => links[l].bridge); n.weight = n.bridge ? 0 : 1; n.up = n.goal;
 }
 const other = (n, l) => nodes[links[l].a] === n ? nodes[links[l].b] : nodes[links[l].a];
-const smooth = (times, stiff) => { for (let k = 0; k < times; k++) for (let i = 0; i < nodes.length; i++) { const n = nodes[k % 2 ? nodes.length - 1 - i : i]; let sum = n.goal * n.weight, all = n.weight; for (const l of n.links) { const w = (stiff * STEP) / max(links[l].long, 1); sum += other(n, l).up * w; all += w; } n.up = sum / all; } };
+/** Evens out the heights of some points, each held to its `goal` by its `weight` and never below its `least`. */
+export const smooth = (times, stiff, list = nodes) => { for (let k = 0; k < times; k++) for (let i = 0; i < list.length; i++) { const n = list[k % 2 ? list.length - 1 - i : i]; let sum = n.goal * n.weight, all = n.weight; for (const l of n.links) { const w = (stiff * STEP) / max(links[l].long, 1); sum += other(n, l).up * w; all += w; } n.up = max(n.least ?? -Infinity, sum / all); } };
 smooth(300, 4);
 // The survey also shows the ground under bridges that the map doesn't tag. Such a dip doesn't count, and neither does the smear beside a bridge.
 for (let round = 0; round < 3; round++) { for (const n of nodes) n.weight = n.bridge || abs(n.goal - n.up) > 0.45 ? 0 : 1; smooth(300, 4); }
 
 /** The tracks close to a spot. */
-const near = new Map(), CELL = 40;
-/** Puts a piece of track where `tracksBy` finds it. */
-export const mark = (l) => { const [A, B] = [nodes[l.a], nodes[l.b]], k = `${floor((A.x + B.x) / 2 / CELL)},${floor((A.y + B.y) / 2 / CELL)}`; if (!near.has(k)) near.set(k, []); near.get(k).push(l); };
-links.forEach(mark);
 export function* tracksBy(x, y) { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) yield* near.get(`${floor(x / CELL) + i},${floor(y / CELL) + j}`) ?? []; }
 /** The nearest track: how far it is, how high its rails are there, and which piece it is. */
 export function nearest(x, y, which = () => true) {

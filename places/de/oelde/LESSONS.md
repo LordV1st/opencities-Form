@@ -81,7 +81,7 @@ The map began as a square of 6 km around the market square, and the villages of 
 - **The regional trains are in another file than the buses:** gtfs.de's `rv_free`, not `nv_free`.
 - **Beyond the old square the tracks lie on the ground, and the ground stays as it is.** The larger map had no railway in its new part, but the main line ended in a field, and trains of RB 67 pass 1.5 km from Lette. `oelde-line-land.mjs` adds these lines up to 9.4 km from the center. The ground there has a height only every 16 m, and streams and finer ground are made for just these heights. So the rails follow the survey, but stay at least 0.45 m above what the map draws. No street goes under them there.
 - **Level crossings come from the map, with their barriers.** They always stand open, because nothing in the viewer closes them for a train yet. Where a street crosses two tracks as two crossings, the crosses stand only on the outer sides.
-- **Detail far away costs as much as detail close by.** With every mast of Neubeckum's yard in full detail, `rails.json` grew by 40%. Rows of masts over more than four tracks have only their simple form in the land around.
+- **Draw a thing that stands in many spots once.** With both its towers in every row of masts, and a post for every crossing, the lines in the land around made `rails.json` 40% larger. Now there is one tower and one post, and only the cables between two towers differ. Kilometer signs are left out there, because every new word makes the picture with all signs larger on every phone.
 
 ## The Bewegungspark
 
