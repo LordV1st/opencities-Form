@@ -3,7 +3,8 @@ import { floorsOf } from "./floors.ts";
 import { clearedOf, type ParkedCarsFile } from "./parked-cars.ts";
 import { type Parking, type ParkingFile, parkingOf } from "./parking.ts";
 import { pavingOf, type Paving, type PavingFile } from "./paving.ts";
-import { GREEN, SHARP_TILE, tilesAround, unpackTiles, type SharpLevel } from "./sharp-format.mjs";
+import { bitmapOf } from "./pictures.ts";
+import { GREEN, SHARP_TILE, tilesAround, unpackTiles, wrap, type SharpLevel } from "./sharp-format.mjs";
 
 /** The sharp photos of a place: the folder they are in, and its levels from the finest to the coarsest. The site adds this to `place.json` when a place has a `ground` folder. */
 export type SharpGround = { made: string; levels: SharpLevel[] };
@@ -29,8 +30,6 @@ const free = (p?: Picture | null) => { if (!p) return; if ("close" in p) p.close
 /** How long to wait before asking again for a file that didn't come, in milliseconds. After the last one it waits until the connection is back. */
 const AGAIN = [1200, 5000, 20_000, 60_000, 60_000];
 const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
-/** The remainder, never below zero. */
-const wrap = (n: number, m: number) => ((n % m) + m) % m;
 
 /**
  * The ground around the spot people look at, from photos far sharper than one picture of the whole map could be.
@@ -180,7 +179,7 @@ export function sharpGround(base: string, { made, levels: plan }: SharpGround, s
     try {
       const blob = (await file(t.name))[wrap(t.z, t.l.across) * t.l.across + wrap(t.x, t.l.across)];
       if (!blob?.size) return null;
-      const photo = await unpacked(blob);
+      const photo = await bitmapOf(blob);
       return plain ? photo : pave(t, photo);
     } catch { return undefined; }
   };
@@ -303,6 +302,3 @@ export function sharpGround(base: string, { made, levels: plan }: SharpGround, s
     dispose() { gone = true; stop.abort(); clearTimeout(landing); clearTimeout(asking); clearTimeout(streetsDue); for (const l of levels) l.texture.dispose(); blank?.dispose(); free(layer); floors.dispose(); },
   };
 }
-
-/** Unpacked away from the page's own work where the browser can. The first row is the northern edge. */
-const unpacked = (blob: Blob) => createImageBitmap(blob, { premultiplyAlpha: "none", colorSpaceConversion: "none" }).catch(() => createImageBitmap(blob));

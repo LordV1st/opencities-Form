@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { eachGround } from "./hills.ts";
 import { handOver, picture } from "./pictures.ts";
 import { fog, terrainVertex } from "./shaders.ts";
 import { sharpShader } from "./sharp-shader.ts";
@@ -62,7 +63,7 @@ export function pastOf({ scene, terrain: { mesh, material }, other, rough, small
     draw(paint: () => void) {
       if (year === null) return paint();
       const dressed: [THREE.Mesh, THREE.Material | THREE.Material[]][] = [], away: THREE.Object3D[] = [];
-      mesh.traverse((o) => { if (o instanceof THREE.Mesh && (o.material === material || (Array.isArray(o.material) && o.material[0] === material))) { dressed.push([o, o.material]); o.material = Array.isArray(o.material) ? olds : old; } });
+      eachGround(mesh, material, (o, list) => { dressed.push([o, o.material]); o.material = list ? olds : old; });
       for (const o of scene.children) if (o.visible && !o.userData.stays && !(this.houses && o.userData.house)) { o.visible = false; away.push(o); }
       paint();
       for (const [o, own] of dressed) o.material = own;

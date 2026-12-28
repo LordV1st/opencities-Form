@@ -8,6 +8,7 @@
 // opencities buses [folder]               read its bus stops, lines and timetable
 // opencities fields [folder]             read what grows on its fields
 // opencities turbines [folder]           read its wind turbines, built and planned
+// opencities power [folder]              read its power lines, with every pylon as a laser scan saw it
 // opencities woods [folder]              read which kinds of trees grow in its woods
 // opencities solar [folder]              lay its solar panels on roofs and fields
 // opencities traffic [folder]            lay public traffic counts on its streets
@@ -19,6 +20,7 @@
 // opencities elevation [folder]          work out how high above the sea its zero is
 // opencities ground [folder]             cut sharp photos of its ground, which load around the spot people look at
 // opencities past [folder]               cut old maps and photos of it into tiles, one set for each year
+// opencities flood [folder]              read how deep water would stand after heavy rain, from the federal maps
 // opencities walls [folder]              put the wall colors of its walls.json on the map
 // opencities things [folder]             read its street lamps, benches, signs and where cars park
 // opencities paving [folder]             read its streets, paths and road markings, which are painted over those photos
@@ -62,6 +64,8 @@ const HELP = `OpenCities: build our cities in 3D, together.
   opencities relief places/de/oelde      Read finer ground from the same scan, so banks, ramps and hills get their real shape. Run it after "water"
   opencities fields places/de/oelde      Read its fields and what grows on them this year. Only in North Rhine-Westphalia so far
   opencities turbines places/de/oelde    Read its wind turbines, built and planned. Only in Germany so far
+  opencities power places/de/oelde       Read whose power lines cross it, for the pylons measured in its power-scan.json
+      --extract city.osm.pbf              Read a downloaded map file instead of asking the free service
   opencities woods places/de/oelde       Give the trees in its woods their kind. Only in North Rhine-Westphalia so far
       --from folder                       The state's photos, as for "ground", which say whether pines and spruces still stand
   opencities solar places/de/oelde       Lay its solar panels on roofs and fields. Only in Germany so far
@@ -78,6 +82,8 @@ const HELP = `OpenCities: build our cities in 3D, together.
   opencities past places/de/oelde        Cut the old maps and photos of its past-years.json into tiles, so people can see the land as it was. Run it after "ground". Only in North Rhine-Westphalia so far
       --from folder                       Pictures you downloaded before, as <year>/fern_<x>_<z>.jpg and <year>/nah_<x>_<z>.jpg (optional)
       --reach 9000                        Cut a wider square than the map has now (optional)
+  opencities flood places/de/oelde       Read how deep water would stand after two heavy rains, so people can let it rise. Run it after "relief". Only in North Rhine-Westphalia so far
+      --from folder                       Pictures you downloaded before, as agw_<x>_<z>.png and extrem_<x>_<z>.png (optional)
   opencities ground places/de/oelde      Cut the sharpest open photos of its ground into tiles, which load around the spot people look at (North Rhine-Westphalia)
       --from folder                       Photos you downloaded before, as a_<x>_<y>.jpg and b_<x>_<y>.jpg
   opencities walls places/de/oelde       Put the wall colors in its walls.json on the map ("new" already does this)
@@ -290,6 +296,7 @@ try {
   }
   else if (command === "apart" && target) (await import("../src/builder/apart.mjs")).takeApart(target.replace(/\/$/, ""), say);
   else if (command === "past" && target) await (await import("../src/builder/past.mjs")).addPast(target.replace(/\/$/, ""), say, { from: values.from, reach: values.reach && Number(values.reach) });
+  else if (command === "flood" && target) await (await import("../src/builder/flood.mjs")).addFlood(target.replace(/\/$/, ""), say, { from: values.from });
   else if (command === "walls" && target) (await import("../src/builder/walls.mjs")).addWalls(target.replace(/\/$/, ""), say);
   else if (command === "paving" && target) await (await import("../src/builder/paving.mjs")).addPaving(target.replace(/\/$/, ""), say, { extract: values.extract, land: values.land, tiles: values.photos });
   else if (command === "trails" && target) await (await import("../src/builder/trails.mjs")).addTrails(target.replace(/\/$/, ""), say, { routes: values.routes, extract: values.extract });
@@ -298,6 +305,7 @@ try {
   else if (command === "water" && target) await (await import("../src/builder/water.mjs")).addWater(target.replace(/\/$/, ""), say, { extract: values.extract });
   else if (command === "relief" && target) await (await import("../src/builder/relief.mjs")).addRelief(target.replace(/\/$/, ""), say);
   else if (command === "fields" && target) await (await import("../src/builder/fields.mjs")).addFields(target.replace(/\/$/, ""), say);
+  else if (command === "power" && target) await (await import("../src/builder/power.mjs")).addPower(target.replace(/\/$/, ""), say, { extract: values.extract });
   else if (command === "things" && target) await (await import("../src/builder/street-things.mjs")).addStreetThings(target.replace(/\/$/, ""), say, { extract: values.extract });
   else if (command === "woods" && target) await (await import("../src/builder/woods.mjs")).addWoods(target.replace(/\/$/, ""), say, { from: values.from });
   else if (command === "turbines" && target) await (await import("../src/builder/turbines.mjs")).addTurbines(target.replace(/\/$/, ""), say);

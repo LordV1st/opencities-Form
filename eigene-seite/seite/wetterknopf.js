@@ -27,29 +27,31 @@ const page = {
   id: "weather", low: true, title: MEASURED ? "Tageszeit und Wetter" : "Tageszeit",
   body() {
     const data = now(), told = data ? measured(data) : live.state.failed ? [make("p", "Zurzeit gibt es keine aktuellen Wetterdaten. Die Karte zeigt so lange schönes Wetter.")] : [];
-    return [...time(), buttons([{ name: "Jetzt", pressed: daytime.live, press: () => daytime.choose(null) }, ...(data ? [{ name: "Schönes Wetter", pressed: fair, press: () => { fair = !fair; blow(); } }] : [])]), ...told, details(...SOURCES)];
+    return [...time(), buttons([{ name: "Jetzt", pressed: daytime.live, press: () => daytime.choose(null) }, ...(data ? [{ name: "Schönes Wetter", pressed: fair, press: () => { daytime.lent?.taken(); fair = !fair; blow(); } }] : [])]), ...told, details(...SOURCES)];
   },
 };
 /** Fills the button and the page anew. */
 const show = () => {
   if (!city) return;
-  const data = now(), button = $("weather"), air = data ? wordsOf(data).short : live.state.failed && "Keine aktuellen Wetterdaten";
+  const data = now(), { lent } = daytime, button = $("weather"), air = data ? wordsOf(data).short : live.state.failed && "Keine aktuellen Wetterdaten";
   // Another time than now belongs on the button, or nobody would know why it is dark at noon. Until there is weather, the time is all there is to say.
-  const words = [air, !(air && daytime.live) && `${timeOf(daytime.minutes)} Uhr`].filter(Boolean).join(" · ");
+  const words = lent?.name ?? [air, !(air && daytime.live) && `${timeOf(daytime.minutes)} Uhr`].filter(Boolean).join(" · ");
   button.hidden = walks;
-  button.querySelector("use").setAttribute("href", `#${data ? symbolOf(data) : air ? "i-cloud" : "i-light"}`);
+  button.querySelector("use").setAttribute("href", `#${lent ? lent.icon : data ? symbolOf(data) : air ? "i-cloud" : "i-light"}`);
   button.querySelector("span").textContent = words;
   button.setAttribute("aria-label", `${words}. ${page.title} einstellen`);
   sheet.fresh("weather");
 };
 /** Brings the weather to the map. The answer may come before the map. */
-const blow = () => { if (!city) return; const data = now(); city.weather(data && !fair ? airOf(data) : null); show(); };
+const blow = () => { if (!city) return; const data = now(), { lent } = daytime; city.weather(lent ? lent.air : data && !fair ? airOf(data) : null); show(); };
 
 export const weather = {
   /** Asks while the map still loads, so that it opens in the right weather. */
   start() { if (MEASURED) live.start(); },
   /** The map is there. */
   mount(map) { city = map; blow(); },
+  /** Another day has come, or the one that was lent is over. */
+  blow,
   /** The time on the map is another one. */
   show,
   /** The button makes room while someone walks. */

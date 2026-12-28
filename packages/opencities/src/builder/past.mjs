@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import sharp from "sharp";
 import { packTiles, SHARP_LEVELS, SHARP_TILE } from "../engine/sharp-format.mjs";
-import { METERS } from "./geo.mjs";
+import { boxFrom } from "./geo.mjs";
 import { getBytes } from "./net.mjs";
 import { FINE_PIECE, groundOf, inTurn, save } from "./sharp-ground.mjs";
 
@@ -20,10 +20,7 @@ const SHEET_COLOR = [243, 235, 217];
 const WHITE = 249, BLOCK = 16, HOLE = 60;
 
 /** The address of one picture. `x` and `z` are its northwest corner in meters east and south of the center. */
-const addressOf = ([lat, lon], [service, layer], x, z, wide, px) => {
-  const kx = METERS * Math.cos((lat * Math.PI) / 180), box = [lat - (z + wide) / METERS, lon + x / kx, lat - z / METERS, lon + (x + wide) / kx].map((n) => n.toFixed(9));
-  return `https://www.wms.nrw.de/geobasis/${service}?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=${layer}&STYLES=&CRS=EPSG:4326&BBOX=${box}&WIDTH=${px}&HEIGHT=${px}&FORMAT=image/jpeg`;
-};
+const addressOf = (center, [service, layer], x, z, wide, px) => `https://www.wms.nrw.de/geobasis/${service}?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=${layer}&STYLES=&CRS=EPSG:4326&BBOX=${boxFrom(center, x, z, wide)}&WIDTH=${px}&HEIGHT=${px}&FORMAT=image/jpeg`;
 const whole = (b) => b[0] === 0xff && b[1] === 0xd8 && b.at(-2) === 0xff && b.at(-1) === 0xd9;
 
 const isWhite = (data, i) => data[i] >= WHITE && data[i + 1] >= WHITE && data[i + 2] >= WHITE;
