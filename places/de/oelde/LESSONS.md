@@ -137,4 +137,6 @@
 - **Paving in arcs needs an even number of rows in its picture.** Every second row is moved by half a stone, so with an odd number a seam of half stones runs through the square.
 - **Look at the file for phones by itself.** It can use pictures that the full one doesn't. The roof was white on phones until each file got the pictures of its own drawing.
 - **A lamp behind glass doesn't glow.** Glass is drawn solid, so give the glass cylinder itself the kind `LAMP`.
+- **Look for the trees of the laser scan before placing furniture.** One stands on the terrace, and a table was first drawn around its trunk.
+- **Give a model a file in `buildings/` when the map has no name for the house.** Without one, a tap on the library opened nothing.
 - **Two benches of OpenStreetMap are in the model** and in `skip` of `street-things.json`.
