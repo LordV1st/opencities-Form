@@ -130,8 +130,8 @@ function retaining(P) {
   for (const [f, shift] of [[front, 0.6], [side, 0]]) { if (P.light) f.box(L.block, 0, f.long, deep, TOP, -0.14, 0, { skip: "tb" }); else { f.field(L.block, 0, f.long, deep, TOP, { shift, step: 4 }); f.box(L.worn, 0, f.long, deep, TOP, -0.14, 0, { skip: "fb" }); f.pane(L.worn, 0, f.long, TOP - 0.02, TOP, P.phone ? 0.015 : 0.006); } }
   const inner = P.wall(S, SOUTH, NORTH); if (!P.light) inner.pane(L.worn, 0, inner.long, TOP - 0.6, TOP, 0.14);
 }
-/** From far away what is thin is this thick to each side, because that shape is also what stops people, and they would step over anything thinner than their stride. The wall below the fence has no top then, or they would climb over it from there. */
-const STOP = 0.2;
+/** From far away what is thin is this thick to each side, because that shape is also what stops people, and they move up to 0.25 m between two looks at it. The wall below the fence has no top then, or they would climb over it from there. */
+const STOP = 0.4;
 /** Mats of wire between two spots. One sheet is enough, because the viewer shows it from both sides, and that goes for glass and nets too. */
 function mesh(P, look, a, b, z0, z1) { const f = P.wall(S, a, b); if (P.light) f.box({ kind: 5, color: look.flat }, 0, f.long, z1 - 0.08, z1, -STOP, STOP); else f.sheet(look, [[0, z0], [f.long, z0], [f.long, z1], [0, z1]]); }
 /** The fence on the wall: mats between flat posts, all in dark gray. */
