@@ -31,10 +31,10 @@ export function discLamp(P, F, spot, { tall = 3.9 } = {}) {
   T(ZINC, [[0.075, -0.1], [0.075, 1.0], [0.05, 1.04], [0.05, tall - 0.55]]); T(PANE, [[0.1, tall - 0.55], [0.115, tall - 0.5], [0.115, tall - 0.12], [0.1, tall - 0.08]]); T(ZINC, [[0.1, tall - 0.08], [0.36, tall - 0.1], [0.37, tall - 0.08], [0.12, tall], [0, tall + 0.02]]); T(ZINC, [[0.06, tall - 0.62], [0.13, tall - 0.58], [0.1, tall - 0.55]]);
 }
 /** A steel arch to lean a bicycle on. It stands along `turn`. */
-export function hoop(P, F, spot, turn = 0, { wide = 0.8, tall = 0.82 } = {}) {
+export function hoop(P, F, spot, turn = 0, { wide = 0.8, tall = 0.82, color = "#b4b8ba" } = {}) {
   if (P.light) return;
   const z = F.ground(spot), G = around(F, spot, turn), e = wide / 2, r = 0.13, bend = (s) => [15, 45, 75].map((a) => [s * (e - r + r * cos(rad(a))), 0, z + tall - r + r * sin(rad(a))]);
-  P.rod(G, { ...ZINC, color: "#b4b8ba" }, [[-e, 0, z - 0.1], [-e, 0, z + tall - r], ...(P.plain ? [[-e + 0.08, 0, z + tall - 0.02]] : bend(-1)), ...(P.plain ? [[e - 0.08, 0, z + tall - 0.02]] : bend(1).reverse()), [e, 0, z + tall - r], [e, 0, z - 0.1]], 0.024, { sides: P.phone ? 4 : 8, ends: false });
+  P.rod(G, { ...ZINC, color }, [[-e, 0, z - 0.1], [-e, 0, z + tall - r], ...(P.plain ? [[-e + 0.08, 0, z + tall - 0.02]] : bend(-1)), ...(P.plain ? [[e - 0.08, 0, z + tall - 0.02]] : bend(1).reverse()), [e, 0, z + tall - r], [e, 0, z - 0.1]], 0.024, { sides: P.phone ? 4 : 8, ends: false });
 }
 /** A bicycle that stands along `turn`, front wheel ahead. It leans by `lean` degrees. */
 export function bicycle(P, F, spot, turn, color, { lean = 6, basket = false } = {}) {

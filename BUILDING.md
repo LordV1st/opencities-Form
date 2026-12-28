@@ -317,6 +317,7 @@ Open building models have no wall colors, so the viewer picks a likely one. Wher
   - **Split a slope into triangles** when the ground at its top isn't level, because every piece must be flat.
   - **Lead a road into a tunnel** by cutting the ground open in front of it, as for the W-Z Route under Warsaw's Castle Square. `tunnels` in `place.json` opens the wall of the cut. There, set `approach` to a meter or two, because the cut already clears the way, and `bare` when a model draws the inside. Lay the road through as one of `decks`, and set `open` on the portal's model, or people stop at its arch.
   - **Read the floor's height 3 m away from a wall.** A laser scan smears a wall over a few meters, and the floor beside it came out with spikes. Put corners along both edges of a road, or a piece of floor lies across it at a slant.
+  - **In a place that is kept in parts, put `pits` in a file of its extras.** Then two people never change the same file. `site/scripts/art/oelde-workout.mjs` writes such a file for a parking lot below a terrace.
   - **Several scripts can share `pits`.** `putPits` in `site/scripts/art/map-kit.mjs` replaces only the cuts of the script that calls it.
   - It needs a map with hills, holds 96 corners in all, and draws no roof, so a passage under a street still ends at a wall unless one of `tunnels` leads on. `npm run tiles` refuses such a place for now.
 - **A stadium's field is often below the street,** and the map's coarse ground then pokes up through the seats. Cut it open with `pits` too, along a line hidden under the seats. `site/scripts/art/cotton-bowl.mjs` does it for the Cotton Bowl in Dallas.
@@ -564,6 +565,7 @@ The crew of the dustcarts and the people who walk through Oelde's pedestrian str
 - **Between two messages they fly straight on.** Each has a spot, a direction, a speed and `since`, the moment when it was there. After a new message it glides to where it should be. Without news it stops after two minutes.
 - **On the map they fly at a fifth of their height.** An airliner at 11 km would be far over the picture. Over people who walk or fly themselves, it is where it really is.
 - **They are drawn larger than they are,** and so is what a tap may miss. An airliner 15 km away would be two pixels long. A line down to the ground shows which spot it is over.
+- **Someone who holds the phone up can find them.** `planeStatus()` says where each is drawn and `outlook()` where the eye is, so a page can tell which one the phone points at. `mark` lets that one stand out, and nobody hears a tap meanwhile.
 - **They lie far outside the map,** so their shader pulls them in front of the end of what the camera sees.
 - **Check who gives the data and to whom.** Many networks allow it only for research or for private use. Leave out names and destinations of private aircraft, of the police and of rescue helicopters, and what asked not to be shown.
 
@@ -623,6 +625,7 @@ What we learned:
 - **Shoots are no lighter than the leaves behind them.** With bright tips a clipped hedge looks spotted from across the street.
 - **Look at a street under a gray sky too.** What seemed to be a seam in the asphalt was the shadow of a tree that stayed sharp while clouds hid the sun. `soft` in `engine/air.ts` now lets shadows fade as real clouds close.
 - **Kinds look as in December,** as the rest of Oelde does: beech keeps its brown leaves, and hornbeam has lost most of them.
+- **What nobody clips is a mound, not a box.** `shrubs` share the kinds and the leaves of hedges, but their skin is uneven, ends low on every side and follows a bank across as well as along. People bump into many small rounds under it instead of one row, so they can pass its low ends. `places/de/oelde/extras/workout-fitness-oelde.json` has eleven of them.
 - **To add a kind,** put it at the end of `HEDGES` or `LAMPS`, because the files count on the order. A lamp needs a shape in `street-thing-shapes.ts` too.
 
 ## Cars on parking lots
@@ -735,7 +738,7 @@ What we learned:
 - **Lay modules on the roof when you build, not in the viewer.** Roofs arrive in squares, and nothing may hang in the air while one is missing. The command drops what has no roof below it, and says how much. A shadow beside a hall looks like modules in the photo, so some of that is right.
 - **Compare with what the viewer draws.** A ray from above through `partGeometry` found four roofs that were tens of meters off, and three that the map had only guessed as tiled. Those have files in `buildings/` now.
 - **`halls` are buildings that carry modules and that the map lacks.** They are drawn with the city. Take one out when OpenStreetMap has the building.
-- **A hall can become a model.** Add `"model": "stall-bergelerweg"` with the `id` of a file in `models/`. The command then lays the modules on the hall's roof and leaves the hall itself out, because the model draws it. `height` and `rise` must be those of the model's roof, counted from the model's own spot, and `turn` its direction. Run the model's script first and `npm run solar` after it.
+- **A hall can become a model.** Add `"model": "stall-bergelerweg"` with the `id` of a file in `models/`. The command then lays the modules on the hall's roof and leaves the hall itself out, because the model draws it. `height` and `rise` must be those of the model's roof, counted from the model's own spot, and `turn` its direction. Run the model's script first and `npm run solar` after it. Such a hall stays in the list even when OpenStreetMap has the building, because it says where the roof of the model is.
 - **Cells, wires and frames are drawn in the shader, never as a picture.** `band` in `solar-shaders.ts` works out how much of a pixel a line covers, so the lines fade to their average with distance. A picture or a plain `step` shimmers on a whole field of modules.
 - **What carries the modules is only built within 170 meters,** a square of 60 meters at a time and one square for each picture, and removed again beyond 260 meters. All of it at once would be millions of triangles.
 - **Never put a surface closer than about 5 cm behind another.** The rails under modules that lie flat on a roof flickered through them from 40 meters on. Only their ends, which stick out, are drawn now.
@@ -798,6 +801,8 @@ What we learned:
 - **Work the direction out from "up the screen" and "into the screen" together.** Then it stays the same from a phone that lies flat to one that stands upright.
 - `Permissions-Policy: geolocation=()` blocks the question without a word. It takes `geolocation=(self)`.
 - **The first readings are rough, and an iPhone may report an error before them.** Give up only when no spot has come for a while. Say that someone is outside the map only when the reading is sure enough for that, and come closer once a better one arrives.
+- **`outlook()` looks where the phone points, like through a window.** It takes two arrows, out of the back of the phone and toward the upper edge of the picture, so it also works straight up and with the phone on its side. The eye is 28 m over the ground, above most roofs and trees. `poseOf` in `eigene-seite/seite/ortung.js` makes the arrows from the angles.
+- **An iPhone's needle and its angles don't start from the same direction.** The angles are quick and smooth, and the needle is slow and jumps when the phone goes past upright. So learn the difference between the two over some seconds, and turn with the angles. Start only while the phone is held as if to read. Nobody says what the needle is measured from, and leaned back to the sky, its upper end and its back point opposite ways.
 - **The view's height is an average over the hills around.** While it follows someone, it takes the ground at their spot, or the dot slides out of the middle on a slope.
 
 ## Coming close to small things

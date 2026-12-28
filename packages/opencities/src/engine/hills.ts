@@ -141,6 +141,8 @@ export function buildHills(hills: Hills, paint: Paint, uniforms: Record<string, 
     beaches: hasSand(paint) ? { uPaint: map, uHalf: material.uniforms.uHalf, uSandColor: material.uniforms.uSandColor } : null,
     /** What the ground is painted with. The banks of streams wear it too. */
     material,
+    /** The floors and walls where the ground is cut open, if it is anywhere. */
+    below,
     follow: patches?.follow,
     /** Whether finer ground is still to come. */
     growing: () => Boolean(patches?.status().pending),

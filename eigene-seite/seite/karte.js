@@ -11,7 +11,7 @@ import { answering, GROUPS, MENU, THEMES, fitting } from "./themen.js";
 import { mit } from "./themen/mit.js";
 import { busNow } from "./fahrten.js";
 import { weather } from "./wetterknopf.js";
-import { askCompass, canLocate, follow } from "./ortung.js";
+import { askCompass, canLocate, follow, NO_SPOT } from "./ortung.js";
 import { above, around as over, closest, facingOf, poseOf, viewOf, wayTo } from "./blick.js";
 import { daytime } from "./tageszeit.js";
 import { guide } from "./unterwegs.js";
@@ -171,7 +171,7 @@ const sky = (day) => { daytime.lend(day); weather.blow(); };
 /** The page of a theme. It says the same things in the same order for every theme: what it is, choices, what the colors mean, and where the data comes from. */
 const panelOf = (theme) => ({ id: theme.id, tab: "themen", title: theme.name, theme, low: true, roomy: theme.roomy, body: () => {
   const { slider: steps, gauge: glasses, text, pick, choices, swatches, legend = [], items: told = [], buttons: own = [], none, note } = theme.panel(city, { refresh: (how) => { sheet.fresh(theme.id, how); if (theme.now) showChips(); }, next: (wanted) => nextOf(theme, wanted), visit: (id) => visitIn(theme, id), look: () => overlook(theme, looksAt()), sky, pour, middle, land, toast, hint: (text) => hint(text, 7000), lookAround, globe: (ago) => openGlobe(ago), open: ({ note: words, items: list, ...page }) => sheet.push({ tab: "themen", theme, ...page, body: () => [small(words), items(list())] }), back: () => sheet.back() }), about = $(`about-${theme.id}`);
-  const more = [...(theme.next && !none ? [{ name: theme.more, press: () => nextOf(theme) }] : []), ...own], list = make("ul", "", { className: "legend" });
+  const more = [...(theme.next && !none ? [{ name: theme.more, press: () => nextOf(theme) }] : []), ...raises(theme), ...own], list = make("ul", "", { className: "legend" });
   for (const { color, mark: sign, name, value, press, pressed } of legend) {
     const li = make("li"), row = press ? make("button", "", { onclick: press }) : li, dot = sign ?? make("i");
     dot.style.background = color;
@@ -192,6 +192,21 @@ const view3d = async (load, what) => { try { await (await load())({ ...what, cit
 const lookAround = (what) => view3d(async () => (await import("./rundum.js")).lookAround, what);
 /** The globe, with Oelde where it was that many million years ago. */
 const openGlobe = (ago) => view3d(async () => (await import("./globus.js")).openGlobe, { ago });
+/** Someone holds the phone up to the sky, to see what flies there, or to find one that they have chosen. */
+let skies = null;
+/** The button for it, on devices that people carry. */
+const raises = (theme, id) => (theme.raise && carried ? [{ name: theme.raise[id ? "one" : "all"], icon: "i-raise", press: () => raise(theme, id) }] : []);
+const raise = async (theme, id) => {
+  // iPhones only ask for the compass right after a tap, so nothing may come before it.
+  const asked = askCompass();
+  try { ({ heaven: skies } = await import("./himmel.js")); } catch (error) { console.error(error); return toast("Der Blick in den Himmel konnte nicht geladen werden. Bitte noch einmal versuchen."); }
+  if (!(await asked)) return toast("Ohne Zugriff auf Bewegung und Ausrichtung weiß die Karte nicht, wohin das Handy zeigt. Wer den Browser schließt und neu öffnet, wird noch einmal gefragt.");
+  if (busy() || me || $("go").disabled) return;
+  // Whoever does this no longer waits for the theme of a link.
+  awaited = null;
+  stopHere(); showTheme(theme, true); clear(); flight++; sheet.close();
+  skies.start({ city, hint, toast, beyond, id, done: (then) => { hint(); if (then) return void visitIn(theme, then); showTheme(theme, true); overlook(theme, looksAt()); } });
+};
 /** What a theme finds out about the last tap, or null where it knows right away. */
 let answer = null;
 /** Someone tapped something of a theme on the map, or let go of it. */
@@ -202,7 +217,7 @@ const tapped = async (theme, found, ...more) => {
   if (!thing) { quiet(); return theme.closed?.(city); }
   // The button below the search may name what they tapped, such as a year.
   if (active === theme && theme.now) showChips();
-  inform(() => { const { note, more = [], ...card } = theme.card(thing, city, { visit: (id) => visitIn(theme, id), lookAround }); return { ...card, what: note, theme, more: [...more, ...(theme.close ? [{ name: theme.close(thing), press: () => goTo(theme.visit(city, thing.id)) }] : []), ...(active === theme && theme.next ? [{ name: theme.more, press: () => nextOf(theme) }] : [])] }; });
+  inform(() => { const { note, more = [], ...card } = theme.card(thing, city, { visit: (id) => visitIn(theme, id), lookAround }); return { ...card, what: note, theme, more: [...more, ...(theme.close ? [{ name: theme.close(thing), press: () => goTo(theme.visit(city, thing.id)) }] : []), ...raises(theme, thing), ...(active === theme && theme.next ? [{ name: theme.more, press: () => nextOf(theme) }] : [])] }; });
 };
 /** What the map tells about taps, and who answers. */
 const hears = Object.fromEntries(THEMES.filter((t) => t.taps).map(({ taps }) => [taps, (...told) => tapped(answering(taps, active), ...told)]));
@@ -428,7 +443,7 @@ $("here").onclick = async () => {
       else if (self.follows && self.chosen && around(accuracy) < self.chosen / 1.5 && Math.abs(city.gaze().goal.distance / self.chosen - 1) < 0.02) { city.zoom(around(accuracy) / self.chosen); self.chosen = around(accuracy); }
     },
     onFacing: (facing) => { self.facing = facing; if (self.at) tell(); },
-    onError: (what) => stopHere(what === "denied" ? "Der Browser darf den Standort nicht nutzen. Wie sich das ändern lässt, steht unter „Mehr“ in der Hilfe." : "Der Standort lässt sich gerade nicht bestimmen. Bitte noch einmal versuchen."),
+    onError: (what) => stopHere(NO_SPOT[what]),
   });
 };
 $("here").hidden = $("where").hidden = !carried;
@@ -466,9 +481,9 @@ setInterval(() => { if (!frozen) daytime.tick(); }, 60_000);
 let fotos = null;
 const snap = async () => {
   // Whoever is about to walk takes it in the street.
-  if (!city || fotos?.on || $("go").disabled) return;
+  if (!city || busy() || $("go").disabled) return;
   try { ({ fotos } = await import("./foto.js")); } catch (error) { console.error(error); return toast("Der Fotomodus konnte nicht geladen werden. Bitte noch einmal versuchen."); }
-  if (fotos.on || $("go").disabled) return;
+  if (busy() || $("go").disabled) return;
   // Nobody should pass on where they are without knowing it. On a phone, the open buttons would stand in the picture.
   stopHere(); clear();
   if ($("tools").classList.contains("open")) $("look").click();
@@ -487,7 +502,7 @@ const watch = async (alone = false) => {
   tv.start({ city, themes: THEMES, fits: ({ theme, ride }) => (!theme || ready.has(theme)) && !(ride && calm), wear, sky, alone, still: calm, get held() { return frozen; }, hold: freeze, done: () => { showChips(); expected(); }, rest: () => [$("t-mehr")] });
 };
 /** Whether something fills the screen that has its own keys. */
-const busy = () => fotos?.on || tv?.on;
+const busy = () => fotos?.on || tv?.on || skies?.on;
 
 // Search. It knows the themes, the sights and the kinds of places too, and not only names.
 const ENTRIES = [...entriesOf(THEMES), { name: "Tageszeit", kind: "Licht", words: ["Uhrzeit", "Sonnenstand", "Sonnenaufgang", "Sonnenuntergang", "Schatten", "Abend", "Nacht"], open: weather.open }, ...($("about-weather") ? [{ name: "Wetter", kind: "Jetzt", words: ["Wetterbericht", "Temperatur", "Regen", "Schnee"], open: weather.open }] : []), { name: "Foto machen", kind: "Karte", words: ["Fotomodus", "Kamera", "Bild", "Screenshot", "Bildschirmfoto"], open: snap }, { name: "TV-Modus", kind: "Karte", words: ["Fernseher", "Rundflug", "Vorführung", "Präsentation", "Diashow", "Film", "Bildschirm", "Automatisch"], open: watch }, ...(address ? [{ name: "Fehler melden", kind: "Mehr", words: ["Kontakt", "E-Mail", "Hinweis"], open: report }] : [])];
@@ -572,7 +587,7 @@ const linked = () => {
 /** A theme from a link may still be loading. It opens once it is there. */
 let awaited = null;
 const openTheme = (theme) => { if (ready.has(theme.id)) showTheme(theme, true); else awaited = theme; };
-addEventListener("hashchange", () => { const to = linked(); if (!city || !to) return; fotos?.stop(); tv?.stop(); if (me) leave(); if (to.tv) return watch(true); if (to.i >= 0) visit(to.i); else { clear(); mark(-1); if (to.pose) glide(to.pose); if (to.theme) openTheme(to.theme); } });
+addEventListener("hashchange", () => { const to = linked(); if (!city || !to) return; fotos?.stop(); tv?.stop(); if (skies?.on) { skies.stop(); flight++; } if (me) leave(); if (to.tv) return watch(true); if (to.i >= 0) visit(to.i); else { clear(); mark(-1); if (to.pose) glide(to.pose); if (to.theme) openTheme(to.theme); } });
 /** A view as a link says it. Up close every hand's width counts. */
 const seen = ({ at, facing, distance, rise, lift }) => { const fine = distance < 100 ? 1 : 0; return `blick=${at.map((n) => n.toFixed(5 + fine)).join()},${Math.round(((facing % 360) + 360) % 360)},${distance.toFixed(fine)},${rise.toFixed(2 + fine)},${lift.toFixed(fine)}`; };
 /** Shares what the map shows, or a place from its card, even if the map has moved on since. */

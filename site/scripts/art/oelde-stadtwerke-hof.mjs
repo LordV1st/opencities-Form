@@ -1,12 +1,12 @@
 // What stands and grows around the house of the Stadtwerke Ostmünsterland in Oelde: the paved yard with its posts for charging, red dogwood, lamps and flags, the sliding gate, the shelter beside the path, the terrace, and the public parking lot with the company's sign at the road.
 // Everything is on the grid of oelde-stadtwerke-kit.mjs and stands on the map's own ground. Spots come from the state's aerial photo of March 2026 and from photos of December 2026 whose cameras were worked out.
 import { chances, grid, pavers, pen, relief, rgb, smooth, tone } from "./oelde-rathaus-kit.mjs";
-import { cloud, fromSvg } from "./oelde-park-kit.mjs";
+import { clear, cloud, fromSvg } from "./oelde-park-kit.mjs";
 import { inside } from "./oelde-park-data.mjs";
 import { gravel, long, painting } from "./oelde-marienhospital-kit.mjs";
 import { around, edging, gully, pave, pieces } from "./oelde-rathaus-things.mjs";
 import { disc } from "./oelde-schulhof-kit.mjs";
-import { L as BASE, banner, board, clear, letters, S } from "./oelde-stadtwerke-kit.mjs";
+import { L as BASE, banner, board, letters, S } from "./oelde-stadtwerke-kit.mjs";
 
 const { abs, cos, floor, hypot, max, min, PI, round, sin } = Math;
 

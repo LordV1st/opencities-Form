@@ -19,9 +19,10 @@ const BACK = 0.27, CORNER = 0.32;
 /** A real room behind a pane that starts `left` meters from the room's left wall. */
 const room = (kind, seed) => { const [k, color, picture, flat, under] = roomLook(kind, 2.7, 0, seed * 37 + 11); return { kind: k, color, picture, flat, under }; };
 /** Glass in dark frames between `u0` and `u1`. `posts` are the bars between the panes, as [from, to]. `sashes` are the numbers of the panes that open, counted from `u0`. They have a frame of their own, and `rail` puts a bar across them. */
-function glazing(P, f, u0, u1, z0, z1, { d = -BACK, posts = [], sashes = [], rail = 0, kind = 2, seed = 1, wide = 0.075, over = 0.62 } = {}) {
+export function glazing(P, f, u0, u1, z0, z1, { d = -BACK, posts = [], sashes = [], rail = 0, kind = 2, seed = 1, wide = 0.075, over = 0.62 } = {}) {
   if (P.light) return f.pane(L.glass, u0, u1, z0, z1, 0.09);
-  const n = ceil((u1 - u0) / 5), w = (u1 - u0) / n, left = 0.1 + ((seed * 7) % 5) * 0.1 * min(1, 5.2 - w);
+  // No window can be wider than the room behind it. The one behind a gym's window, kind 5, reaches far to both sides.
+  const own = kind === 5 ? 9 : 5.4, n = ceil((u1 - u0) / (own - 0.4)), w = (u1 - u0) / n, left = (kind === 5 ? (own - w) / 2 - 0.3 : 0.1) + ((seed * 7) % 5) * 0.1 * min(1, own - 0.2 - w);
   for (let i = 0; i < n; i++) { const [a, b] = [u0 + i * w, u0 + (i + 1) * w]; P.quad(room(kind, seed * 5 + i), [[a, z0], [b, z0], [b, z1], [a, z1]].map(([u, z]) => f.at(u, d - 0.06, z)), { uv: [[left, over + z1 - z0], [left + w, over + z1 - z0], [left + w, over], [left, over]] }); }
   const skip = P.phone ? "tblr" : "tb"; f.ring(L.frame, u0, u1, z0, z1, wide, d - 0.06, d);
   for (const [a, b] of posts) f.box(L.frame, a, b, z0 + wide, z1 - wide, d - 0.06, d, { skip });
