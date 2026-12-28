@@ -1,0 +1,19 @@
+{
+  "id": "w1110220707",
+  "name": "Motions Racket Club",
+  "by": "LordV1st",
+  "facts": {
+    "height": {
+      "value": 13.9,
+      "source": "https://www.opengeodata.nrw.de/produkte/geobasis/hm/bdom50_las/bdom50_las/",
+      "checked": "2026-12-28"
+    }
+  },
+  "shapeSources": [
+    "https://www.openstreetmap.org/way/1110220707",
+    "https://www.opengeodata.nrw.de/produkte/geobasis/hm/bdom50_las/bdom50_las/",
+    "https://www.gis.nrw.de/geobasis/3D_mesh/SceneServer",
+    "https://www.bezreg-koeln.nrw.de/geobasis-nrw/produkte-und-dienste/luftbild-und-satellitenbildinformationen/aktuelle-luftbild-und-0"
+  ],
+  "notes": "The shape is the 3D model padelhalle-oelde, and its notes say what is measured and what is assumed. The height is the edge of the roof on the north side, over the average ground around the hall. Photos by LordV1st of December 2026 show the north and the west side."
+}
