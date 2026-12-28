@@ -19,8 +19,8 @@ const SETTLED = 4000;
 
 /** How much detail may be open at once, on a phone and on a computer. The nearest buildings get it first. */
 export const ROOM = { small: { triangles: 140_000, bytes: 45e6 }, large: { triangles: 650_000, bytes: 250e6 } };
-/** What a landmark takes before its file has said so. */
-const GUESS = { small: { triangles: 45_000, bytes: 15e6 }, large: { triangles: 120_000, bytes: 50e6 } };
+/** What a landmark takes before its file has said so. Four out of five files for phones take less than this. One that takes more is let go again after it loads, but a higher guess would keep out landmarks that do fit. */
+const GUESS = { small: { triangles: 45_000, bytes: 8e6 }, large: { triangles: 120_000, bytes: 50e6 } };
 /** Which of the open ones make room for the next, farthest first. Null when it has to wait, because closer ones fill the room. */
 export function makeRoom<T extends { cost: Cost; far: number }>(open: T[], next: { cost: Cost; far: number }, most: Cost): T[] | null {
   const left = [...open].sort((a, b) => a.far - b.far), out: T[] = [], sum = (k: keyof Cost) => left.reduce((n, o) => n + o.cost[k], next.cost[k]);

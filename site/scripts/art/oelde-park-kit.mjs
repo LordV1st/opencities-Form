@@ -150,7 +150,7 @@ async function sheetOfRepeats(list, pad = 16) {
   return { sheet, spots: wider.map((p, i) => (list[i].repeats ? [(p.x + pad) / width, (p.y + pad) / height, list[i].w / width, list[i].h / height] : spots[i])) };
 }
 
-/** Puts a model on the map. `draw(m, light, phone)` draws it; with `light` it leaves out everything that only shows up close. A model with `phone` is drawn once more for phones, with fewer triangles, instead of taking corners away from the full one. */
+/** Puts a model on the map. `draw(m, light, phone)` draws it; with `light` it leaves out everything that only shows up close. A model with `phone` is drawn once more for phones, with fewer triangles, instead of taking corners away from the full one. `phone` can also be how wide the sheet of pictures is there, instead of 1024 pixels. */
 export async function putOnMap(id, o, pictures) {
   const [full, plain] = [model(o.spot), model(o.spot)], scene = read(SCENE), place = read(`${FOLDER}place.json`), outlines = outlinesOf(scene);
   o.draw(full, false); o.draw(plain, true);
@@ -170,7 +170,7 @@ export async function putOnMap(id, o, pictures) {
   if (o.phone) {
     const phone = model(o.spot);
     o.draw(phone, false, true);
-    const { full: small, faces: smallFaces } = await packed(phone, { wide: 1024, small: true });
+    const { full: small, faces: smallFaces } = await packed(phone, { wide: o.phone === true ? 1024 : o.phone, small: true });
     if (small.length > 580 * 1024 || smallFaces > 45000) throw new Error(`${id} is too large for a phone: ${smallFaces} triangles, ${round(small.length / 1024)} KB.`);
     Object.assign(near, { small, smallFaces });
   }

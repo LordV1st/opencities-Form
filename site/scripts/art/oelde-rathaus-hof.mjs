@@ -5,7 +5,7 @@ import { fromSvg } from "./oelde-park-kit.mjs";
 import { disc, rect } from "./oelde-schulhof-kit.mjs";
 import { both, join, noise, outline, step } from "./sculpt.mjs";
 import { A, B, C, PICTURES } from "./oelde-rathaus-neu.mjs";
-import { around, bicycle, boulder, discLamp, evergreen, hoop, lantern, rough, shrub, signpost, signs, stone, twigs } from "./oelde-rathaus-things.mjs";
+import { around, bicycle, boulder, discLamp, evergreen, gully, hoop, lantern, pave, rough, shrub, signpost, signs, stone, twigs } from "./oelde-rathaus-things.mjs";
 
 const { PI, abs, atan2, cos, hypot, max, min, sin } = Math;
 const plain = (kind, color) => ({ kind, color });
@@ -32,13 +32,6 @@ const L = {
   soil: plain(7, "#5a4a3a"), rust: plain(7, "#7a4a34"), rusty: plain(7, "#94634a"), water: plain(8, "#46575a"), foam: plain(4, "#eef3f4"), iron: plain(5, "#5b5148"), pale: plain(1, "#dedad0"), curb: plain(1, "#a8a59d"), palisade: plain(7, "#9a6f58"), steel: plain(5, "#b6babc"), dark: plain(4, "#33363a"), blue: plain(4, "#1f4f9c"), rail: plain(4, "#7d3b2c"),
 };
 
-/** Lays a surface over the map's own ground, or over the heights that `up` gives above the sea. */
-function pave(P, F, look, ring, lift, { turn = 0, up, holes = [] } = {}) {
-  const [o, e] = [F.park([0, 0]), F.park([1, 0])], base = (atan2(e[1] - o[1], e[0] - o[0]) * 180) / PI, back = up && backOf(F);
-  P.m.lay([look.kind, look.color, look.picture, look.flat, look.under], ring.map(F.park), lift, { size: look.size, turn: base + turn, smooth: true, holes: holes.map((h) => h.map(F.park)), ...(up && { up: (x, y) => up(back([x, y])) - P.zero }) });
-}
-/** From the park's meters back into a grid. */
-const backOf = (F) => { const [o, a, b] = [[0, 0], [1, 0], [0, 1]].map(F.park), e = [a[0] - o[0], a[1] - o[1]], n = [b[0] - o[0], b[1] - o[1]], d = e[0] * n[1] - e[1] * n[0]; return ([x, y]) => { const [u, v] = [x - o[0], y - o[1]]; return [(u * n[1] - v * n[0]) / d, (e[0] * v - e[1] * u) / d]; }; };
 /** A strip along a line of points, `wide` meters across. */
 const strip = (P, F, look, list, wide, lift) => list.slice(1).forEach((b, i) => { const a = list[i], l = hypot(b[0] - a[0], b[1] - a[1]), t = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], e = wide / 2; pave(P, F, look, [[a[0] + t[1] * e, a[1] - t[0] * e], [b[0] + t[1] * e, b[1] - t[0] * e], [b[0] - t[1] * e, b[1] + t[0] * e], [a[0] - t[1] * e, a[1] + t[0] * e]], lift, { turn: (atan2(t[1], t[0]) * -180) / PI }); });
 /** A low edge along a line of points that follows the ground. */
@@ -87,8 +80,6 @@ function fountain(P, F, spot) {
   flat(L.water, disc(0, 0, 0.33, P.phone ? 12 : 28), 0.57);
   P.turned(F, L.foam, [spot[0] + 0.02, spot[1] - 0.02], [[0.13, z + 0.56], [0.075, z + 0.62], [0.05, z + 0.74], [0.034, z + 0.86], [0, z + 0.91]], { sides: P.phone ? 6 : 10 }); if (!P.phone) for (let i = 0; i < 16; i++) { const a = i * 2.4, r = 0.07 + (i % 5) * 0.022; P.turned(F, L.foam, [spot[0] + r * cos(a), spot[1] + r * sin(a)], [[0, z + 0.57 + (i % 4) * 0.03], [0.012, z + 0.585 + (i % 4) * 0.03], [0, z + 0.6 + (i % 4) * 0.03]], { sides: 5 }); }
 }
-/** A cover of cast iron with slots, for the rain. */
-const gully = (P, F, [x, y]) => { const z = F.ground([x, y]) + 0.06; P.block(F, L.iron, x - 0.22, x + 0.22, y - 0.22, y + 0.22, z - 0.1, z); if (!P.plain) for (let i = 0; i < 6; i++) P.block(F, L.dark, x - 0.17, x + 0.17, y - 0.165 + i * 0.06, y - 0.135 + i * 0.06, z - 0.01, z + 0.012, { sides: false }); };
 /** Railings of round steel along a line of [x, y, height of the floor]: a handrail, a second one below it, and posts. */
 const railing = (P, F, list, { look = L.steel, high = 0.92, second = 0.55, every = 1.5 } = {}) => {
   const r = P.phone ? 5 : 8, up = (h) => list.map(([x, y, z]) => [x, y, z + h]); for (const [h, t] of [[high, 0.021], ...(second ? [[second, 0.015]] : [])]) P.rod(F, look, up(h), t, { sides: r });
@@ -106,7 +97,7 @@ export function courtyard(m, light, phone) {
     const south = [[6.95, -1.95], [7.5, -14.8]]; pave(P, B, L.red, [[5.4, 0.9], [5.35, -1.5], [5.75, -12.4], [7.42, -14.7], [6.85, -1.4], [6.75, 0.9]], 0.056, { turn: 90 }); pave(P, B, L.red, rect(7.3, -1.35, 22.3, 0.1), 0.056);
     strip(P, B, L.guide, south, 0.3, 0.068); strip(P, B, L.guide, [[7.35, -1.45], [21.1, -1.5], [22.55, -0.2]], 0.3, 0.068); strip(P, B, L.guide, [[6.72, 0.9], [6.88, -1.0]], 0.3, 0.068); pave(P, B, { ...L.guide, size: [0.15, 0.3] }, rect(6.45, -1.9, 7.35, -1.0), 0.08);
     edge(P, B, L.curb, [[2.6, -0.4], [3.0, -6], [2.2, -9.2]], 0.1, 0.09); edge(P, B, L.curb, [[4.7, -24.0], [9.2, -20.6], [12.2, -22.6], [16.4, -22.8]], 0.1, 0.1); edge(P, B, L.brick, [[23.2, -12.8], [18, -12.8], [16.4, -14.9], [17.6, -17.4], [19.2, -20.2]], 0.24, 0.14);
-    for (const p of [[9.3, -10.1], [13.6, -16.2], [17.4, -5.2]]) gully(P, B, p);
+    for (const p of [[9.3, -10.1], [13.6, -16.2], [17.4, -5.2]]) gully(P, B, p, L.iron, L.dark);
   }
   fountain(P, B, SPRING);
   lantern(P, B, [18.9, -10.3]);

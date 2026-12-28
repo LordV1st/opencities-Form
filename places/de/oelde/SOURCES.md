@@ -122,3 +122,14 @@ The hospital and what stands around it are drawn by `site/scripts/art/oelde-mari
 - **Windows, joints, balconies, stairs, signs and plants:** 13 views in the [Architektur-Bildarchiv](https://www.architektur-bildarchiv.de/), which were only looked at and measured. They are not free, so none is in this repository, and every surface and sign is drawn by the scripts.
 
 Estimates are the northern side of the eastern building, the side of the tower that no photo shows, the rooms, the position of each shutter, the antennas, each shrub, and the small print on signs. The `notes` of both models name them.
+
+## The Schwarze distillery
+
+The five models named `brennerei-*` are drawn by `site/scripts/art/oelde-brennerei.mjs` and the files beside it: the brick hall with the wings around the courtyard, the white brewhouse with its tower and chimney, Herrenstraße 9, the Volkshochschule at the corner, and the beds and old stills. All pages were checked on December 28, 2026:
+
+- **Outlines:** [OpenStreetMap](https://www.openstreetmap.org/copyright), ODbL 1.0, with walls set straight after the 3D mesh.
+- **Heights and roofs:** measured in the [3D mesh](https://www.gis.nrw.de/geobasis/3D_mesh/SceneServer) of Geobasis NRW, 2024, Datenlizenz Deutschland Zero 2.0.
+- **Walls, windows, signs, stills and beds:** the 21 views of the [Architektur-Bildarchiv](https://www.architektur-bildarchiv.de/), a photo by GeorgDerReisende on [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Herrenstra%C3%9Fe_9%2C_1%2C_Oelde%2C_Landkreis_Warendorf.jpg) (CC BY-SA 4.0), and for the inside of the hall the floor plan and photos on [heinze.de](https://www.heinze.de/architekturobjekt/anno-1664-barschule-oelde/13145614/). They were only looked at and measured. None of them are in this repository, and every picture on the models is drawn by code.
+- **The black letters on the walls:** outlines of the fonts [UnifrakturMaguntia and UnifrakturCook](https://unifraktur.sourceforge.net/), Copyright (c) 2010 j. 'mach' wust and (c) 2009 Peter Wiegel, SIL Open Font License 1.1.
+
+Estimates are the paving of the courtyard and the sides of the brewhouse and the corner house toward it, which were a building site in the photos, the rooms behind most windows, the bottles, the plants, and the wording of small signs. The company's mark shows a head. The models show a still in its place, because no people are drawn. The `notes` of each model name its own.

@@ -16,6 +16,20 @@ const hex = (c) => `#${c.map((v) => round(max(0, min(255, v))).toString(16).padS
 export const tone = (c, k) => hex(rgb(c).map((v) => v * k));
 export { chances, rgb, smooth };
 
+// ---- Shapes on a wall ----
+
+/** Points along an arc around [u, z] from one angle to another, in degrees counterclockwise from the right. */
+export const arc = (u, z, r, from, to, n) => Array.from({ length: n + 1 }, (_, i) => { const a = ((from + ((to - from) * i) / n) * PI) / 180; return [u + r * cos(a), z + r * sin(a)]; });
+/** An opening `w` wide around `c` whose head is an arc from the height `zs` up to `zt`, counterclockwise from its lower left corner. */
+export function arched(c, w, z0, zs, zt, n = 10) {
+  const h = zt - zs, half = w / 2;
+  if (h < 0.01) return [[c - half, z0], [c + half, z0], [c + half, zt], [c - half, zt]];
+  const r = (half * half + h * h) / (2 * h), a = (asin(min(1, half / r)) * 180) / PI, wide = h > half - 1e-6 ? 180 - a : a;
+  return [[c - half, z0], [c + half, z0], ...arc(c, zt - r, r, 90 - wide, 90 + wide, n)];
+}
+/** What a rectangle up to the arc's crown leaves over at both sides of the arc. */
+export const beside = (ring, top) => { const head = ring.slice(2); return [[head[0][0], top], [head.at(-1)[0], top], ...[...head].reverse()]; };
+
 /**
  * Which rooms have light at night. The viewer draws lots with the tint of a lit picture, so windows close together share one of 64 tints that all look white.
  * `spot` is on the state's grid.
@@ -196,11 +210,11 @@ export function pen(m, { phone = false, light = false } = {}) {
     for (let i = 0; i + 1 < p.length; i++) for (let k = 0; k < sides; k++) { const q = [rings[i][k], rings[i][(k + 1) % sides], rings[i + 1][(k + 1) % sides], rings[i + 1][k]]; quad(look, q.map((e) => e.at), { normals: q.map((e) => e.n) }); }
     if (ends) for (const [ring, c, way] of [[rings[0], p[0], -1], [rings.at(-1), p.at(-1), 1]]) ring.forEach((q, k) => { const o = ring[(k + 1) % sides]; tri(look, way > 0 ? [c, q.at, o.at] : [c, o.at, q.at]); });
   };
-  /** A turned shape around an upright axis: a list of [radius, height], from the foot up. `from` and `sweep` leave out a part of the circle, in degrees. */
-  const turned = (F, look, [x, y], list, { sides = phone ? 8 : 16, soft = true } = {}) => {
-    const P = (k, [r, z]) => { const a = (k / sides) * 2 * PI; return F([x + r * cos(a), y + r * sin(a), z]); }, zeroAt = F([0, 0, 0]);
+  /** A turned shape around an upright axis: a list of [radius, height], from the foot up. `from` and `sweep` draw only a part of the circle, in degrees, for what stands before a wall. */
+  const turned = (F, look, [x, y], list, { sides = phone ? 8 : 16, soft = true, from = 0, sweep = 360 } = {}) => {
+    const turn = (k) => rad(from) + (k / sides) * rad(sweep), P = (k, [r, z]) => { const a = turn(k); return F([x + r * cos(a), y + r * sin(a), z]); }, zeroAt = F([0, 0, 0]);
     list.slice(1).forEach((b, i) => {
-      const a = list[i], l = hypot(b[0] - a[0], b[1] - a[1]) || 1, n = [(b[1] - a[1]) / l, (a[0] - b[0]) / l], N = (k) => { const g = (k / sides) * 2 * PI; return sub(F([n[0] * cos(g), n[0] * sin(g), n[1]]), zeroAt); };
+      const a = list[i], l = hypot(b[0] - a[0], b[1] - a[1]) || 1, n = [(b[1] - a[1]) / l, (a[0] - b[0]) / l], N = (k) => { const g = turn(k); return sub(F([n[0] * cos(g), n[0] * sin(g), n[1]]), zeroAt); };
       for (let k = 0; k < sides; k++) { const q = [P(k, a), P(k + 1, a), P(k + 1, b), P(k, b)]; quad(look, q, { normals: soft ? [N(k), N(k + 1), N(k + 1), N(k)] : undefined }); }
     });
   };

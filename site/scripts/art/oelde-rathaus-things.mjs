@@ -6,7 +6,7 @@ import { turned } from "./oelde-schulhof-kit.mjs";
 import { mesh, noise } from "./sculpt.mjs";
 import sharp from "sharp";
 
-const { PI, abs, cos, hypot, max, min, round, sin, sqrt } = Math;
+const { PI, abs, atan2, cos, hypot, max, min, round, sin, sqrt } = Math;
 const IRON = { kind: 4, color: "#2f3236" }, ZINC = { kind: 5, color: "#a3a8aa" }, PANE = { kind: 9, color: "#e9ebe4" }, DARK = { kind: 7, color: "#232527" };
 /** A small grid of its own around a spot, turned by `turn` degrees. */
 export const around = (F, spot, turn = 0) => { const at = turned(...spot, turn); return (p) => F(at(p)); };
@@ -133,3 +133,15 @@ export const boulder = (P, F, spot, [rx, ry], tall, look, { k = 1, turn = 0 } = 
   const cell = P.light ? 0.4 : P.phone ? 0.2 : 0.09, edge = cell + 0.15;
   stone(P, F, spot, look, (a, b, h) => { const q = hypot(a / rx, b / ry, (h - tall * 0.3) / (tall * 0.7)); return (q - 1) * min(rx, ry, tall * 0.7) + noise(a * 2.1 + k, b * 2.1, h * 2.1) * 0.09 + noise(a * 5 + k, b * 5, h * 5) * 0.025; }, [-rx - edge, -ry - edge, -0.15, rx + edge, ry + edge, tall + edge], cell, { turn });
 };
+
+// ---- On the ground ----
+
+/** Lays a surface over the map's own ground, or over the heights that `up` gives above the sea. */
+export function pave(P, F, look, ring, lift, { turn = 0, up, holes = [] } = {}) {
+  const [o, e] = [F.park([0, 0]), F.park([1, 0])], base = (atan2(e[1] - o[1], e[0] - o[0]) * 180) / PI, back = up && backOf(F);
+  P.m.lay([look.kind, look.color, look.picture, look.flat, look.under], ring.map(F.park), lift, { size: look.size, turn: base + turn, smooth: true, holes: holes.map((h) => h.map(F.park)), ...(up && { up: (x, y) => up(back([x, y])) - P.zero }) });
+}
+/** From the park's meters back into a grid. */
+const backOf = (F) => { const [o, a, b] = [[0, 0], [1, 0], [0, 1]].map(F.park), e = [a[0] - o[0], a[1] - o[1]], n = [b[0] - o[0], b[1] - o[1]], d = e[0] * n[1] - e[1] * n[0]; return ([x, y]) => { const [u, v] = [x - o[0], y - o[1]]; return [(u * n[1] - v * n[0]) / d, (e[0] * v - e[1] * u) / d]; }; };
+/** A cover of cast iron with slots, for the rain. */
+export const gully = (P, F, [x, y], iron, dark) => { const z = F.ground([x, y]) + 0.06; P.block(F, iron, x - 0.22, x + 0.22, y - 0.22, y + 0.22, z - 0.1, z); if (!P.plain) for (let i = 0; i < 6; i++) P.block(F, dark, x - 0.17, x + 0.17, y - 0.165 + i * 0.06, y - 0.135 + i * 0.06, z - 0.01, z + 0.012, { sides: false }); };

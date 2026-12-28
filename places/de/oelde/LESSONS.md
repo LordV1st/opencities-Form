@@ -207,3 +207,15 @@ The map began as a square of 6 km around the market square, and the villages of 
 - **Give long strips a picture.** A plain surface is cut every 5 meters when it is packed, and window sills run for 60. With a picture on sills, gaps and roof edges, the building has 9,300 triangles on a phone instead of 23,000 and looks the same.
 - **Cut long walls for phones too.** Soft shade is kept only at corners. One corner that stands inside another wing is dark, and it darkened whole stripes of the tower on a phone. `bays` in the kit now cuts a wall every 3.8 meters there.
 - **Punched sheet metal is one sheet.** The viewer shows every triangle of a detailed model from both sides.
+
+## The Schwarze distillery
+
+`node site/scripts/art/oelde-brennerei.mjs` draws it as five models: `halle`, `brauhaus`, `villa`, `eckhaus` and `hof`. Name one of them to draw only that, and run them side by side to save time. `extras/brennerei-schwarze.json` clears a tree that is a silver tank beside the brewhouse.
+
+- **There are kits for the next house.** `pen` in `oelde-brennerei-kit.mjs` has windows with rooms behind them, tiled and flat roofs, ridges, gutters, railings, doors and gates that roll up. `oelde-rathaus-things.mjs` has lamps, bicycles, shrubs, paving that follows the ground, and drain covers.
+- **Give each sign a picture of its own.** A sheet with all signs went into every one of the five models. With one picture for each sign, and the viewer's own bricks on small pillars, the corner house became half as heavy on phones.
+- **Say `fine: 0.004` when signs stand 6 mm in front of a wall.** Without it, corners are rounded to 8 mm in the full file too.
+- **A bottle on a shelf needs only its front.** `turned` takes `from` and `sweep` for that. Half bottles and open ridge tiles saved a third of the triangles.
+- **Draw a house in scaffolding as it will be,** and say in `notes` which sides no photo shows.
+- **Give a gate to every model whose outline covers it.** A model's outline has no dents, so the one around the hall and its wings also covers the bridge with the sign. Only the bridge's own model had `gates` at first, and people stopped at a wall that nobody could see. Walk through each way once, from both sides.
+- **Add up what a group of models takes on a phone.** The five needed 45.2 MB of its 45 MB, so whoever came from the other street saw the courtyard and the stills without detail. `phone: 640` makes the sheet of pictures 640 pixels wide there instead of 1024, which saved 3.7 MB. Then open the page in the size of a phone, come from each side, and look at all of them.
