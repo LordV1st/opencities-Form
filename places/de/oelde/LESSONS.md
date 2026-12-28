@@ -225,7 +225,7 @@ The map began as a square of 6 km around the market square, and the villages of 
 
 ## Ordinary homes from a drive past them
 
-`node site/scripts/art/oelde.mjs polterkuhle_1` draws one of the twelve homes between Zur Polterkuhle and Otfried-Preußler-Straße, up to `polterkuhle_12`, with the garage beside it. `oelde-polterkuhle-gaerten.mjs` draws the hedges and fences in front of them. Run it again after the ground was made new, or after a young tree in `extras/polterkuhle-oelde.json` was moved.
+`node site/scripts/art/oelde.mjs polterkuhle_1` draws one of eleven homes between Zur Polterkuhle and Otfried-Preußler-Straße, up to `polterkuhle_11`, with the garage beside it. `oelde-polterkuhle-gaerten.mjs` draws the hedges and fences in front of them. Run it again after the ground was made new, or after a young tree in `extras/polterkuhle-oelde.json` was moved.
 
 - **`oelde-siedlung.mjs` is the kit for the next street.** It has flush windows with or without their shutters down, front doors, pyramid roofs with wide eaves, solar panels in rows and flat garages. `oelde-garten-kit.mjs` has the hedges, bushes, beds and board fences. `oelde-polterkuhle-plan.mjs` holds each house's grid, which its garden uses too.
 - **Work out the camera of each still from the state's 3D building.** Six corners of eaves, ridge and walls are enough, although the car moves and the still is blurred. Windows were then right to about 20 cm, and the same camera put on the map shows at once what is off.
@@ -234,3 +234,13 @@ The map began as a square of 6 km around the market square, and the villages of 
 - **The board along a sloping roof edge goes in steps.** Steps of 10 cm show from the sidewalk under wide eaves, and 5 cm hardly do. Where the eaves are slim, `ridge` draws a smooth band instead, which also saves hundreds of sections.
 - **Buildings cost nothing before the map opens, and gardens little.** Shapes made of sections load with their square. A light model with only the tall hedges is enough from far away.
 - **Never write down who lives where.** Such a home is called "Haus", in the project too.
+
+## A home and its garden in full detail
+
+`node site/scripts/art/oelde-carporthaus.mjs` draws the twelfth home there with its carport and its garden, as two models, and `haus` or `garten` only one of them. Its clipped hedges and the level ground of its plot are entries in `extras/haus-mit-carport.json`. Run the garden again after the ground was made new.
+
+- **Turn photos of the ground into maps.** Once the camera of a photo is known, its picture of a flat driveway or terrace can be laid out from above, at so many pixels a meter. Slabs, beds and covers of drains can then be read to a few centimeters, and the aerial photo shows whether it fits.
+- **Level a plot in `extras` before drawing its garden.** The map's ground has a height every 2 m, so a slope beyond the fence began in the middle of the lawn. A `ground` with `level` puts that right. `by` counts from the average of the corners, so work it out again after the ground or the outline changed.
+- **Take corners from the kit of the house.** The garden first had a wall of the store typed in from an older drawing, and a strip of 20 cm in the carport had no paving.
+- **A picture from `fromSvg` that repeats needs `repeats: true`,** or a dark line shows wherever it begins again.
+- **Look at what the phone's file holds.** Pictures made up 78% of the garden's. `phone: 768` and smaller pictures of gravel and leaves took a third off, and nothing looked different.
