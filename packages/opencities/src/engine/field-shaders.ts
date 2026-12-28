@@ -1,4 +1,4 @@
-import { CUT, KIND, KINDS } from "./field-shapes.ts";
+import { CUT, KIND, KINDS, STUBBLED } from "./field-shapes.ts";
 import { INSIDE } from "./field-edges.ts";
 import { fog, photo, sunlight } from "./shaders.ts";
 
@@ -14,8 +14,8 @@ import { fog, photo, sunlight } from "./shaders.ts";
 export type Look = [main: string, other: string, height: number, cover: number, carries: number, leaf: string, top: string, bare?: number];
 export type Season = "spring" | "summer";
 type Kind = (typeof KINDS)[number];
-/** How every kind looks at one moment, and whether straw lies in bales. */
-export type Dress = { looks: Record<Kind, Look>; bales: boolean };
+/** How every kind looks at one moment. */
+export type Dress = Record<Kind, Look>;
 const spring: Omit<Record<Kind, Look>, "cut"> = {
   other: ["#7c925f", "#7c925f", 0, 1, 0, "#7c925f", "#7c925f"],
   wheat: ["#57783e", "#6c894d", 0.5, 1, 0, "#618446", "#859c62"], barley: ["#8ba76b", "#80975c", 0.8, 1, 1, "#759055", "#a6b782"], rye: ["#779261", "#889f71", 1, 1, 1, "#739161", "#9dad82"], oats: ["#668849", "#7e9b5c", 0.3, 1, 0, "#6e8f4f", "#8eaa71"],
@@ -31,7 +31,7 @@ const summer: typeof spring = {
   orchard: ["#556f3d", "#7c945a", 0, 0.52, 0, "#587440", "#6d5a48"], berries: ["#526f41", "#7c945a", 0, 0.45, 0, "#577544", "#6d5a48"], nursery: ["#5c7946", "#82975f", 0, 0.52, 0, "#607e4a", "#7b6a58"], firs: ["#3d5f3e", "#7c945a", 0, 0.62, 0, "#406341", "#6d5a48"], coppice: ["#66814e", "#7e935c", 0, 0.75, 0, "#6b8651", "#8a7a64"],
 };
 export const STUBBLE: Look = ["#cdb678", "#bfa669", 0.14, 1, 1, "#d3bd84", "#e2cd93", 1];
-export const SEASONS: Record<Season, Record<Kind, Look>> = {
+export const SEASONS: Record<Season, Dress> = {
   // A field that is harvested by July is barley like any other in May.
   spring: { ...spring, cut: spring.barley }, summer: { ...summer, cut: STUBBLE },
 };
@@ -75,7 +75,10 @@ export const fieldVertex = /* glsl */ `
 /** Flowers of a mixed strip: poppies, cornflowers, corn marigolds and daisies, by a number from 0 to 1. */
 const blossoms = /* glsl */ `vec3 blossom(float which) { return which < 0.3 ? vec3(0.80, 0.19, 0.12) : which < 0.55 ? vec3(0.33, 0.40, 0.78) : which < 0.8 ? vec3(0.93, 0.76, 0.20) : vec3(0.94, 0.94, 0.90); }`;
 
+/** Whether a crop is stubble. For grass and for trees the fourth number of `uGrow` says something else. */
+const stubble = /* glsl */ `bool stubble(int kind, float bare) { return bare > 0.5 && (${STUBBLED.map((k) => `kind == ${k}`).join(" || ")}); }`;
 export const fieldFragment = /* glsl */ `
+  ${stubble}
   ${fog}
   ${photo}
   ${sunlight}
@@ -103,7 +106,7 @@ export const fieldFragment = /* glsl */ `
     // Near its edge a field is worked along that edge. Everywhere else it is worked along its rows.
     bool turns = edge < rows.z;
     float lie = turns ? edge : across, wide = turns ? span : px;
-    bool woody = vKind >= ${KIND.orchard} && vKind <= ${KIND.coppice}, cut = grow.w > 0.5 && (vKind == ${CUT} || vKind <= ${KIND.rape});
+    bool woody = vKind >= ${KIND.orchard} && vKind <= ${KIND.coppice}, cut = stubble(vKind, grow.w);
     vec3 soil = mix(vec3(0.53, 0.44, 0.34), vec3(0.63, 0.54, 0.42), soft(at / 27.0));
     vec3 c = woody ? mix(uOther[vKind], uOther[vKind] * 0.9, broad) : mix(uMain[vKind], uOther[vKind], broad);
     c *= 0.94 + 0.12 * vOwn.x;
@@ -193,6 +196,7 @@ export const fieldFragment = /* glsl */ `
 
 /** Single plants close by, made in field-plants.ts. They bend in the wind, and shrink away at the edge of the circle they stand in. */
 export const plantVertex = /* glsl */ `
+  ${stubble}
   attribute float aPart; attribute vec2 aOn; attribute vec4 aAt; attribute vec3 aOwn; uniform vec4 uGrow[${KINDS.length}]; uniform vec3 uStanding; uniform float uTime, uSway; uniform vec2 uBreeze;
   varying vec3 vPos; varying float vDist; varying float vUp; varying vec2 vOn; flat varying int vPart; flat varying int vKind; flat varying float vSeed;
   void main() {
@@ -201,7 +205,7 @@ export const plantVertex = /* glsl */ `
     vec4 grow = uGrow[vKind];
     // Right in front of the camera they duck, so that nobody looks through a single leaf.
     float duck = mix(1.0, 0.3 + 0.7 * smoothstep(0.8, 3.4, distance(aAt.xz, cameraPosition.xz)), 1.0 - smoothstep(1.0, 4.0, cameraPosition.y - aAt.y - grow.x));
-    float tall = duck * grow.x * aOwn.y * (1.0 - smoothstep(0.85 * uStanding.z, uStanding.z, distance(aAt.xz, uStanding.xy))), wide = grow.w > 0.5 && (vKind == ${CUT} || vKind <= ${KIND.rape}) ? 1.0 : min(max(tall, 0.16), 0.35 + 0.65 * tall), c = cos(aAt.w), s = sin(aAt.w);
+    float tall = duck * grow.x * aOwn.y * (1.0 - smoothstep(0.85 * uStanding.z, uStanding.z, distance(aAt.xz, uStanding.xy))), wide = stubble(vKind, grow.w) ? 1.0 : min(max(tall, 0.16), 0.35 + 0.65 * tall), c = cos(aAt.w), s = sin(aAt.w);
     vec3 p = vec3(position.x * c - position.z * s, position.y, position.x * s + position.z * c) * vec3(wide, tall, wide);
     // Ears, flowers and pods only when this crop carries them.
     bool shown = vPart < 2 || (vPart == 4 ? grow.z > 0.5 && grow.z < 1.5 : vPart == 5 ? grow.z > 1.5 || (vKind == ${KIND.bean} && grow.z > 0.5) : grow.z > 0.5);

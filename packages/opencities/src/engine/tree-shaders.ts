@@ -34,7 +34,6 @@ const yearOf = /* glsl */ `
   void season() {
     vec3 on = uLeafing[int(aGround.w)]; float own = uDay + 14.0 * (fract(aTree.w * 57.3) - 0.5);
     vYear = vec4(smoothstep(on.x - 3.0, on.x + 24.0, own) * (1.0 - smoothstep(on.z - 18.0, on.z + 20.0, own)), 1.0 - smoothstep(on.x + 14.0, on.x + 52.0, own), smoothstep(on.y - 20.0, on.y + 16.0, own), fract(aTree.w * 31.7));
-    vAutumn = uAutumn[int(aGround.w)];
   }
   #endif
 `;
@@ -54,6 +53,10 @@ const inYear = /* glsl */ `
     vec3 turned = much * mix(vAutumn, vAutumn * vec3(1.1, 0.9, 0.86), vYear.w);
     return mix(leaf * mix(vec3(1.0), vec3(1.32, 1.34, 0.98), vYear.y), turned, smoothstep(which * 0.5, which * 0.5 + 0.5, vYear.z));
   }
+  /** Wood in winter, a little lighter where the sky reaches it. */
+  vec3 wood(float much) { return vec3(0.47, 0.42, 0.375) * (0.75 + 0.5 * much); }
+  /** What shows of a leaf on that day: how much of the color is a leaf and not wood, its number for the colors, how much of it is there, and how much light its branch gets. */
+  vec3 dressed(vec3 paint, float green, float which, float stays, float open) { return mix(paint, mix(wood(open), colored(paint, which), stays), green); }
   /** Whether a leaf is there. */
   float there(float which) { return smoothstep(which * 0.8, which * 0.8 + 0.2, vYear.x); }
   /** Branches that fan out from a spot below the crown and part on the way. The spot counts from there in heights of the tree, and the second number is how wide a pixel is. */
@@ -66,8 +69,6 @@ const inYear = /* glsl */ `
     }
     return 1.0 - open;
   }
-  /** Wood in winter, a little lighter where the sky reaches it. */
-  vec3 wood(float much) { return vec3(0.47, 0.42, 0.375) * (0.75 + 0.5 * much); }
   #endif
 `;
 
@@ -188,7 +189,7 @@ export const closeTreeVertex = /* glsl */ `
     float own = smoothstep(0.42, 0.8, 1.22 - at); vOwn = smoothstep(first, first + 0.35, own);
     vNormal2 = normal; vNormal2.xz = turn * normal.xz;
     #ifdef YEAR
-    season();
+    season(); vAutumn = uAutumn[int(aGround.w)];
     #endif
     vLeaf = aLeaf; vBark = vec4(uBark[int(aGround.w)], size.y); vTurn = vec4(turn[0], fract(aTree.w * 91.7), aLeaf.z > 0.5 ? 1.0 : smoothstep(0.6, 1.0, here));
     vSunny = reached(mix(vPos, middle, 0.4), vec3(0.0));
@@ -214,6 +215,9 @@ export const closeTreeFragment = /* glsl */ `
     vec3 eye = normalize(cameraPosition - vPos), face = normalize(cross(dFdx(vPos), dFdy(vPos))), paint; float cover = 1.0;
     vec4 bough = texture2D(uBoughs, vLeaf.xy);
     vec2 texel = fwidth(vLeaf.xy) * vec2(textureSize(uBoughs, 0));
+    #ifdef YEAR
+    float which = 0.5, left = vYear.x; // the leaf's number, and how much of it is there
+    #endif
     // Bark is laid on from two sides, 70 cm wide, whichever a face looks to more.
     vec3 bark = texture2D(uBarkPicture, (abs(face.x) > abs(face.z) ? vPos.zy : vPos.xy) / 0.7).rgb;
     // The light inside the crown comes from one grid for all cards. It is read a little inside each shape's own part.
@@ -227,11 +231,13 @@ export const closeTreeFragment = /* glsl */ `
       // A card seen from its edge would give itself away as a line.
       cover *= smoothstep(0.1, 0.4, abs(dot(face, eye)));
       #ifdef YEAR
+      if (cover < 0.1) discard;
       // Every leaf falls by itself. The twigs stay.
-      float green = leafy(bough.rgb), which = dice(floor(vLeaf.xy * vec2(textureSize(uBoughs, 0)) / 9.0)), stays = mix(1.0, there(which), green);
-      vec2 twig = vec2(fract(vLeaf.x * uKinds) - 0.5, fract(vLeaf.y * 2.0));
-      paint = mix(paint, mix(wood(0.5), colored(paint, which), stays), green);
-      cover *= max(stays, (1.0 - vYear.x) * branches(twig * 0.9, length(fwidth(twig))));
+      vec2 size = vec2(textureSize(uBoughs, 0)), sheet = vec2(uKinds, 2.0);
+      float green = leafy(bough.rgb); which = dice(floor(vLeaf.xy * size / 9.0));
+      float stays = mix(1.0, there(which), green); left = mix(vYear.x, stays, green);
+      paint = dressed(paint, green, which, stays, 0.5);
+      if (stays < 1.0) cover *= max(stays, (1.0 - vYear.x) * branches((fract(vLeaf.xy * sheet) - vec2(0.5, 0.0)) * 0.9, length(texel / size * sheet)));
       #endif
     } else { paint = vBark.rgb * bark * 1.7; n = normalize(n * 0.5 + normalize(vNormal2)); }
     if (cover < 0.1) discard;
@@ -244,7 +250,7 @@ export const closeTreeFragment = /* glsl */ `
     if (vOwn < 1.0 && vLeaf.z > 0.5) {
       vec3 l; vec4 was = seen(l), then = vec4(tinted(was.rgb, vTint), 1.0);
       #ifdef YEAR
-      then.rgb = mix(then.rgb, mix(wood(0.5), colored(then.rgb, 0.5), vYear.x), leafy(was.rgb));
+      then.rgb = dressed(then.rgb, leafy(was.rgb), which, left, 0.5);
       #endif
       color = mix(lit(then.rgb, fromLit(l, vTurn.xy), l.g, vTurn.z, vSunny, eye), color, vOwn);
     }
@@ -277,7 +283,7 @@ export const cardVertex = /* glsl */ `
     vTurn = vec4(turn[0], fract(aTree.w * 91.7), shown); vTint = uTint[int(aGround.w)];
     vSunny = reached(mix(vPos, middle, 0.4), vec3(0.0));
     #ifdef YEAR
-    season(); vCard = vec3(position.x * uWide[int(aGround.w)], position.y * ${(HALF * 0.97).toFixed(3)}, length(d.xz));
+    season(); vAutumn = uAutumn[int(aGround.w)]; vCard = vec3(position.x * uWide[int(aGround.w)], position.y * ${(HALF * 0.97).toFixed(3)}, length(d.xz));
     #endif
     vec4 mv = modelViewMatrix * vec4(vPos, 1.0);
     vDist = -mv.z;
@@ -304,13 +310,16 @@ export const cardFragment = /* glsl */ `
     vec3 paint = tinted(s.rgb, vTint);
     #ifdef YEAR
     // Leaves come and go in tufts. Where a tree is too small on the screen for them, all of it changes a little.
-    float green = leafy(s.rgb), px = length(fwidth(vCard.xy)) * 0.7, which = mix(tufts(vCard.xy * 34.0) * 0.6 + tufts(vCard.yx * 81.0) * 0.4, 0.5, smoothstep(0.006, 0.014, px)), stays = mix(there(which), vYear.x, smoothstep(0.006, 0.014, px));
-    vec2 crown = vCard.xy + vec2(0.0, 0.26 * vCard.z);
-    // From the side no branch hangs down, and from above they go everywhere.
-    float up = 1.0 - vCard.z * smoothstep(1.2, 2.0, abs(atan(crown.x, crown.y)));
-    float bare = max(up * branches(crown, px), 1.0 - smoothstep(0.006, 0.006 + px, abs(crown.x) + max(0.0, crown.y) * 0.02 + step(0.3 * vCard.z, abs(crown.y)))) * 0.62 + 0.3 + 0.12 * (dice(floor(vCard.xy * 70.0)) - 0.5) * (1.0 - smoothstep(0.004, 0.01, px));
-    paint = mix(paint, mix(wood(l.g), colored(paint, which), stays), green);
-    cover *= mix(1.0, mix(bare, 1.0, stays), green);
+    float green = leafy(s.rgb), px = length(fwidth(vCard.xy)) * 0.7, tiny = smoothstep(0.006, 0.014, px), which = 0.5, stays = vYear.x;
+    if (tiny < 1.0) { which = mix(tufts(vCard.xy * 34.0) * 0.6 + tufts(vCard.yx * 81.0) * 0.4, 0.5, tiny); stays = mix(there(which), vYear.x, tiny); }
+    paint = dressed(paint, green, which, stays, l.g);
+    if (stays < 1.0) {
+      // From the side no branch hangs down, and from above they go everywhere.
+      vec2 crown = vCard.xy + vec2(0.0, 0.26 * vCard.z);
+      float up = 1.0 - vCard.z * smoothstep(1.2, 2.0, abs(atan(crown.x, crown.y))), stem = 1.0 - smoothstep(0.006, 0.006 + px, abs(crown.x) + max(0.0, crown.y) * 0.02 + step(0.3 * vCard.z, abs(crown.y)));
+      float bare = max(up * branches(crown, px), stem) * 0.62 + 0.3 + 0.12 * (dice(floor(vCard.xy * 70.0)) - 0.5) * (1.0 - smoothstep(0.004, 0.01, px));
+      cover *= mix(1.0, mix(bare, 1.0, stays), green);
+    }
     if (cover < 0.06) discard;
     #endif
     gl_FragColor = vec4(haze(lit(paint, fromLit(l, vTurn.xy), l.g, vTurn.z, vSunny, normalize(cameraPosition - vPos)), vDist), cover);

@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { Edges } from "./field-edges.ts";
-import { CUT, type Field, inwards, KIND, KINDS, spansOf } from "./field-shapes.ts";
+import { type Field, inwards, KINDS, spansOf } from "./field-shapes.ts";
 import { ROWS } from "./field-shaders.ts";
 import type { Ground } from "./hills.ts";
 
@@ -129,8 +129,8 @@ function plantOf(shape: Shape, level: number) {
 
 const hash = (a: number, b: number) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
 
-/** Plants that stand one by one around someone's feet, or below a low view. `reach` is how many meters each circle goes, `most` how many plants of one shape it holds, and `cut` says whether a kind of crop is stubble now. */
-export function plantsOf(ground: Ground, edges: Edges, material: THREE.Material, reach: number[], most: number[], cut: (look: number) => boolean) {
+/** Plants that stand one by one around someone's feet, or below a low view. `reach` is how many meters each circle goes, `most` how many plants of one shape it holds, and `stubble` says whether a crop is harvested now. */
+export function plantsOf(ground: Ground, edges: Edges, material: THREE.Material, reach: number[], most: number[], stubble: (look: number) => boolean) {
   const group = new THREE.Group(), beds = new Map<string, ReturnType<typeof bedOf>>(), far = reach[LEVELS - 1];
   const bedOf = (shape: Shape, level: number) => {
     const g = plantOf(shape, level), at = new THREE.InstancedBufferAttribute(new Float32Array(most[level] * 4), 4).setUsage(THREE.DynamicDrawUsage), own = new THREE.InstancedBufferAttribute(new Float32Array(most[level] * 3), 3).setUsage(THREE.DynamicDrawUsage);
@@ -151,7 +151,7 @@ export function plantsOf(ground: Ground, edges: Edges, material: THREE.Material,
       last = { x, z };
       for (const b of beds.values()) b.count = 0;
       for (const f of near()) {
-        const name = KINDS[f.look], plan = (f.look === CUT || f.look <= KIND.rape) && cut(f.look) ? STUBBLE : PLANTS[name];
+        const name = KINDS[f.look], plan = stubble(f.look) ? STUBBLE : PLANTS[name];
         if (!plan) continue;
         const [shape, rows, apart, inRows] = plan, [, lanes, turn] = ROWS[name], ax = Math.cos(f.rows), az = Math.sin(f.rows), along = x * ax + z * az, across = z * ax - x * az;
         const put = (level: number, px: number, pz: number, a: number, b: number) => {

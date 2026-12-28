@@ -103,7 +103,8 @@ export async function treeKit({ scene, light, uniforms, defines, grown, conifers
   // Edges of leaves are shared out over a pixel's samples. The picture itself stays opaque.
   const solid = { alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor } as const;
   const card = new THREE.PlaneGeometry(2, 2), day = { value: 0 };
-  let year: Year | null = null;
+  let year: Year | null = null, warmed: Promise<unknown> | null = null;
+  const spares: THREE.Material[] = [];
   /** Compiles a tree's shader with the year or without. In a place that shows no year it costs nothing. */
   const dated = (m: THREE.Material | THREE.Material[]) => { for (const one of [m].flat() as THREE.ShaderMaterial[]) { const { YEAR, ...rest } = one.defines ?? {}; one.defines = year ? { ...rest, YEAR: 1 } : rest; one.needsUpdate = true; } };
   const turn = ({ name, own }: { name: keyof typeof SHEETS; own: Uniforms }) => TURNS[name].forEach((t, i) => { const { leaf, color, fall } = (t && year?.trees[t[0]]) || EVERGREEN; (own.uLeafing.value as THREE.Vector3[])[i].set(leaf, color, fall); });
@@ -168,7 +169,7 @@ export async function treeKit({ scene, light, uniforms, defines, grown, conifers
       g.setAttribute("aTree", new THREE.InstancedBufferAttribute(spots, 4)); g.setAttribute("aGround", new THREE.InstancedBufferAttribute(under, 4));
       g.instanceCount = order.length;
       g.boundingSphere = new THREE.Sphere(new THREE.Vector3(cx, middle, cz), radius);
-      const cards = new THREE.Mesh(g, cardPaint), shadow = shadowOf(cardShadowVertex, g, cardShadowFragment, { uTrees: own.uTrees, uSheet: own.uSheet, uWide: own.uWide, uPicture: own.uPicture, uGrown: own.uGrown, uDay: day, uLeafing: own.uLeafing, uAutumn: own.uAutumn });
+      const cards = new THREE.Mesh(g, cardPaint), shadow = shadowOf(cardShadowVertex, g, cardShadowFragment, { uTrees: own.uTrees, uSheet: own.uSheet, uWide: own.uWide, uPicture: own.uPicture, uGrown: own.uGrown, uDay: day, uLeafing: own.uLeafing });
       cards.renderOrder = 11;
       cards.matrixAutoUpdate = false;
       scene.add(cards);
@@ -234,6 +235,18 @@ export async function treeKit({ scene, light, uniforms, defines, grown, conifers
     async addWoods(renderer: THREE.WebGLRenderer, grown: THREE.IUniform<number>, rest: () => Promise<void>) {
       for (const p of await add("woods", grown)) { await rest(); handOver(renderer, p); }
     },
+    /** Builds the shaders for a day of the year while people still see the trees as they always are, so that the map doesn't stand still when the first day shows. */
+    warm: (renderer: THREE.WebGLRenderer) => (warmed ??= (() => {
+      const scene = new THREE.Scene(), [stand] = stands, [family] = families;
+      // With the shapes that they paint, because three.js builds other shaders for shapes with other data.
+      if (family && stand) for (const [m, shape] of [[family.cardPaint, stand.cards.geometry], ...[stand.shadow.material].flat().map((m) => [m, stand.shadow.geometry]), ...family.near.slice(0, 1).map(({ g }) => [family.closePaint, g])] as [THREE.ShaderMaterial, THREE.BufferGeometry][]) {
+        const spare = new THREE.ShaderMaterial({ vertexShader: m.vertexShader, fragmentShader: m.fragmentShader, defines: { ...m.defines, YEAR: 1 } });
+        THREE.Material.prototype.copy.call(spare, m);
+        // three.js throws a shader away with the last material that uses it, so these stay as long as the trees do.
+        spares.push(spare); scene.add(new THREE.Mesh(shape, spare));
+      }
+      return renderer.compileAsync(scene, new THREE.PerspectiveCamera()).catch(() => {});
+    })()),
     /** Shows the trees as they are on a day of the year, or with null in full leaf. */
     year(next: Year | null) {
       const other = !next !== !year;
@@ -263,6 +276,7 @@ export async function treeKit({ scene, light, uniforms, defines, grown, conifers
     dispose() {
       for (const { pictures, cardPaint, closePaint, near } of families) for (const o of [...pictures, cardPaint, closePaint, ...near.map(({ g }) => g)]) o.dispose();
       card.dispose();
+      for (const m of spares) m.dispose();
     },
   };
 }

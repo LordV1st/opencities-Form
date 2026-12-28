@@ -1749,14 +1749,14 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     needsHelp(show: boolean) { city.setHelp(show); next?.setHelp(show); wake(); },
     /** Moves the sun, or brings out the moon and the city's lights. Places open in the afternoon. Besides the lights with a name it takes the place of the sun at any moment, such as `{ up: 14, toward: 180 }` for noon in winter. */
     time(t: Daylight) { city.setTime(t); next?.setTime(t); wake(); },
-    /** Shows the fields in spring or in summer, or with null only the photo of the ground. It gives what grows on the map and the season that shows, or null where there are no fields. */
+    /** Shows the fields in spring or in summer, or with null only the photo of the ground. It gives what grows on the map and the season that the page asked for, or null where there are no fields. */
     fields(next?: import("./fields.ts").Season | null) { if (!fields) return null; if (next !== undefined) { grown = next; dress(); } return { ...fields.crops(), season: laid ? null : grown, status: fields.status(), at: (at: [lat: number, lon: number]) => { const f = fields!.at(...spotOf(at)); return f && fields!.facts(f); } }; },
     /** Shows trees and fields on a day of the year, or with null as they always are. `crops` and `trees` name the days when each kind was sown, in bloom, ripe or without leaves. The rest follows dates that are usual in the north of Germany. Its code loads when someone first asks for it. */
     async calendar(next: import("./seasons.ts").Calendar | null) {
       calendar = next;
       if (!seasons) {
         if (!next) return;
-        const { seasonsOf } = await import("./seasons.ts");
+        const [{ seasonsOf }] = await Promise.all([import("./seasons.ts"), city.warmYear(renderer)]);
         if (gone()) return;
         seasons ??= seasonsOf({ fields: (dressed) => { ofDay = dressed; dress(); }, trees: city.year });
       }

@@ -5,14 +5,13 @@ import { SEASONS, STUBBLE } from "../src/engine/field-shaders.ts";
 import { between, dressOn, inOrder, leavesOn, lookOn, seasonsOf } from "../src/engine/seasons.ts";
 
 const EVERY = Array.from({ length: 365 }, (_, i) => i + 1);
-const look = (kind, day, stages) => { const [main, other, tall, cover, carries, leaf, top, bare] = dressOn({ day, ...(stages && { crops: { [kind]: stages } }) }).looks[kind]; return { main, other, tall, cover, carries, leaf, top, bare }; };
+const look = (kind, day, stages) => { const [main, other, tall, cover, carries, leaf, top, bare] = dressOn({ day, ...(stages && { crops: { [kind]: stages } }) })[kind]; return { main, other, tall, cover, carries, leaf, top, bare }; };
 /** How yellow a color is: rape in bloom has much more red and green than blue. */
 const yellow = (color) => parseInt(color.slice(1, 3), 16) - parseInt(color.slice(5, 7), 16);
 
 test("every crop has a look on every day, with real colors and numbers in their limits", () => {
   for (const day of EVERY) {
-    const { looks, bales } = dressOn({ day });
-    assert.equal(typeof bales, "boolean");
+    const looks = dressOn({ day });
     assert.deepEqual(Object.keys(looks).sort(), [...KINDS].sort());
     for (const [kind, [main, other, tall, cover, carries, leaf, top, bare]] of Object.entries(looks)) {
       for (const color of [main, other, leaf, top]) assert.match(color, /^#[0-9a-f]{6}$/, `${kind} on day ${day}`);
@@ -53,8 +52,8 @@ test("grain stands until the day of its harvest, and is stubble from then on", (
     const winter = look(kind, 350, { cut: 200 });
     assert.equal(winter.cover > 0.4, kind !== "oats", kind);
   }
-  const bales = (day) => dressOn({ day, crops: { barley: { cut: 200 } } }).bales;
-  assert.deepEqual([199, 202, 230].map(bales), [false, true, false], "straw lies there for about two weeks");
+  // The barley that gets bales is harvested with the rest, and they lie there as long as its stubble does.
+  assert.deepEqual([199, 202, 226, 234].map((day) => dressOn({ day, crops: { barley: { cut: 200 } } }).cut[7] > 0.5), [false, true, true, false]);
 });
 
 test("frames stay in order, also when a stage came early or stands twice on one day", () => {
@@ -77,6 +76,9 @@ test("trees take the dates that are known, and usual ones for the rest", () => {
   assert.equal(day, 40);
   assert.deepEqual(trees.birch, { leaf: 92, color: 280, fall: 292 });
   assert.equal(Object.keys(trees).length, 9);
+  // Whoever knows only one day gets the others around it, and no tree loses its leaves before they turn.
+  const some = leavesOn({ day: 40, trees: { oak: { leaf: 120 }, beech: { color: 300 }, lime: { leaf: undefined } } }).trees;
+  assert.deepEqual([some.oak, some.beech, some.lime], [{ ...trees.oak, leaf: 120 }, { ...trees.beech, color: 300, fall: 300 + trees.beech.fall - trees.beech.color }, trees.lime]);
   for (const { leaf, color, fall } of Object.values(trees)) assert.ok(leaf > 60 && leaf < 140 && color > 240 && fall > color && fall < 340);
 });
 

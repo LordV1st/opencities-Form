@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { Cloth, type Field, type FieldFile, holds, KIND, KINDS, readFields, type Weave, WOODY } from "./field-shapes.ts";
+import { Cloth, CUT, type Field, type FieldFile, holds, KIND, KINDS, readFields, STUBBLED, type Weave, WOODY } from "./field-shapes.ts";
 import { edgesOf } from "./field-edges.ts";
 import { plantsOf } from "./field-plants.ts";
 import { chosenFragment, chosenVertex, type Dress, fieldFragment, fieldVertex, plantFragment, plantVertex, ROWS, SEASONS, type Season, thingFragment, thingVertex } from "./field-shaders.ts";
@@ -35,18 +35,18 @@ export function fieldsOf({ file, ground, hills, scene, small, defines, uniforms,
   const every = readFields(file), fields = every.filter((f) => f.kind !== KIND.other), group = new THREE.Group();
   const reach = hills?.half ?? Math.max(...fields.map((f) => Math.max(-f.box[0], -f.box[1], f.box[2], f.box[3])));
   const relief = hills?.relief, fine: Weave = { edge: -reach, cell: hills ? (2 * hills.half) / (hills.across - 1) : 2 * reach, cuts: cutsOf(relief) }, wide: Weave = { edge: -reach, cell: fine.cell * 4 };
-  const edges = edgesOf(every, small), dressOf = (s: Season | Dress): Dress => (typeof s === "string" ? { looks: SEASONS[s], bales: s === "summer" } : s), looksOf = ({ looks }: Dress) => KINDS.map((n) => { const [main, other, height, cover, carries, leaf, top, bare = 0] = looks[n]; return { main: new THREE.Color(main), other: new THREE.Color(other), leaf: new THREE.Color(leaf), top: new THREE.Color(top), grow: new THREE.Vector4(height, cover, carries, bare) }; });
-  let season: Season | Dress | null = first, dress = dressOf(season ?? "summer"), aim = looksOf(dress), gone = false, settled = true;
-  const now = looksOf(dress), focus = new THREE.Vector3(0, 0, 1), among = new THREE.Vector3(0, 0, 0), time = { value: 0 }, seen = { value: 0 };
+  const edges = edgesOf(every, small), looksOf = (s: Season | Dress) => KINDS.map((n) => { const [main, other, height, cover, carries, leaf, top, bare = 0] = (typeof s === "string" ? SEASONS[s] : s)[n]; return { main: new THREE.Color(main), other: new THREE.Color(other), leaf: new THREE.Color(leaf), top: new THREE.Color(top), grow: new THREE.Vector4(height, cover, carries, bare) }; });
+  let shown: Season | Dress | null = first, aim = looksOf(shown ?? "summer"), gone = false, settled = true;
+  const now = looksOf(shown ?? "summer"), stubble = (look: number) => STUBBLED.includes(look) && aim[look].grow.w > 0.5, focus = new THREE.Vector3(0, 0, 1), among = new THREE.Vector3(0, 0, 0), time = { value: 0 }, seen = { value: 0 };
   const own = { ...uniforms, uMain: { value: now.map((l) => l.main) }, uOther: { value: now.map((l) => l.other) }, uLeaf: { value: now.map((l) => l.leaf) }, uTop: { value: now.map((l) => l.top) }, uGrow: { value: now.map((l) => l.grow) }, uRows: { value: KINDS.map((n) => new THREE.Vector3(...ROWS[n])) }, uEdges: edges.picture, uEdgeMap: { value: new THREE.Vector4(...edges.map) }, uFocus: { value: focus }, uStanding: { value: among }, uTime: time };
   const paint = (close: boolean) => new THREE.ShaderMaterial({ defines: { ...defines, ...(close && { CLOSE: 1 }) }, vertexShader: fieldVertex, fragmentShader: fieldFragment, uniforms: own, side: THREE.DoubleSide, depthWrite: close, /* No tree is mirrored in crops that stand before the water. */ ...(close && { stencilWrite: true, stencilRef: 0, stencilZPass: THREE.ReplaceStencilOp }) });
   const far = paint(false), near = paint(true), light = new THREE.ShaderMaterial({ vertexShader: chosenVertex, fragmentShader: chosenFragment, uniforms: { uSeen: seen }, transparent: true, depthWrite: false, side: THREE.DoubleSide });
-  const circles = small ? [6, 14, 30] : [9, 22, 46], round = circles[2], leaves = new THREE.ShaderMaterial({ vertexShader: plantVertex, fragmentShader: plantFragment, uniforms: own, side: THREE.DoubleSide }), plants = plantsOf(ground, edges, leaves, circles, small ? [1300, 2800, 5400] : [2800, 6200, 12_000], (look) => aim[look].grow.w > 0.5);
+  const circles = small ? [6, 14, 30] : [9, 22, 46], round = circles[2], leaves = new THREE.ShaderMaterial({ vertexShader: plantVertex, fragmentShader: plantFragment, uniforms: own, side: THREE.DoubleSide }), plants = plantsOf(ground, edges, leaves, circles, small ? [1300, 2800, 5400] : [2800, 6200, 12_000], stubble);
   const bodies = new THREE.ShaderMaterial({ vertexShader: thingVertex, fragmentShader: thingFragment, uniforms: own }), things = thingsOf(fields, ground, edges, bodies, small ? [55, 230] : [90, 420], small ? 2600 : 7000);
   group.add(plants.group, things.group);
   const sheets: THREE.Mesh[] = [], standing = new Map<number, THREE.Mesh>();
   let border: THREE.Mesh | null = null, chosen: Field | null = null;
-  group.visible = season !== null;
+  group.visible = shown !== null;
   scene.add(group);
 
   const add = (cloth: Cloth, material: THREE.Material, order: number) => { const m = new THREE.Mesh(cloth.geometry(), material); m.renderOrder = order; m.geometry.boundingSphere!.radius += 3; group.add(m); return m; };
@@ -95,20 +95,20 @@ export function fieldsOf({ file, ground, hills, scene, small, defines, uniforms,
   return {
     ready,
     /** The season or the dress that shows now. */
-    get shown() { return season; },
+    get shown() { return shown; },
     /** Shows the fields as in that season or in a dress of their own, or with null only the photo of the ground. */
     show(next: Season | Dress | null) {
-      season = next;
+      shown = next;
       group.visible = next !== null;
       if (next) {
-        const mown = aim.map((l) => l.grow.w > 0.5);
-        dress = dressOf(next); aim = looksOf(dress); settled = false;
-        if (aim.some((l, i) => l.grow.w > 0.5 !== mown[i])) plants.stale();
+        const was = STUBBLED.map(stubble);
+        aim = looksOf(next); settled = false;
+        if (STUBBLED.some((look, i) => stubble(look) !== was[i])) plants.stale();
       } else this.choose(null);
       wake();
     },
     /** The field at a spot, in meters east and south of the center. */
-    at: (x: number, z: number) => (season === null ? null : every.find((f) => holds(f, x, z)) ?? null),
+    at: (x: number, z: number) => (shown === null ? null : every.find((f) => holds(f, x, z)) ?? null),
     /** Draws a line of light around a field, or takes it away. */
     choose(f: Field | null) {
       if (border) { drop(border); border = null; }
@@ -150,7 +150,7 @@ export function fieldsOf({ file, ground, hills, scene, small, defines, uniforms,
       const low = away < PLANTS_FROM;
       among.set(x, z, low ? round : 0);
       if (low) plants.grow(() => every.filter((f) => Math.hypot(Math.max(f.box[0] - x, 0, x - f.box[2]), Math.max(f.box[1] - z, 0, z - f.box[3])) < round), x, z); else plants.clear();
-      if (away < THINGS_FROM) things.grow(x, z, dress.bales); else things.clear();
+      if (away < THINGS_FROM) things.grow(x, z, stubble(CUT)); else things.clear();
       if (last.more || Math.hypot(x - last.x, z - last.z) > 8 || Math.abs(away - last.away) > away * 0.04) last = { x, z, away, more: stand(x, z, away) };
       return last.more || !settled || (border !== null && seen.value < 1);
     },

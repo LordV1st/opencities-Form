@@ -1,12 +1,12 @@
 // When plants bloom, turn green and are harvested around Stromberg, from naturkalender.json. Works without the page, so it can be tested.
 // Days count from 1 for the first of January, in a year without a leap day, so that the same day has the same number in both years.
 
-const MONTHS = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
 export const DAYS = 365;
 /** The first day of each month. */
-export const FIRST = MONTHS.map((_, month) => (Date.UTC(2001, month, 1) - Date.UTC(2001, 0, 0)) / 864e5);
+export const FIRST = Array.from({ length: 12 }, (_, month) => (Date.UTC(2001, month, 1) - Date.UTC(2001, 0, 0)) / 864e5);
+const words = new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "long", timeZone: "UTC" });
 /** A day in words, such as "6. April". */
-export const wordsOf = (day) => { const month = FIRST.findLastIndex((first) => first <= day); return `${day - FIRST[month] + 1}. ${MONTHS[month]}`; };
+export const wordsOf = (day) => words.format(Date.UTC(2001, 0, day));
 
 /** The colors that stand beside a sign, by what happens. The words say the same. */
 const KINDS = { bloom: "#d8a300", leaf: "#4f8a2c", field: "#a8742a", fruit: "#8a2f5c", autumn: "#c0561c" };
@@ -44,28 +44,27 @@ export function fieldOf({ signs }, kind) {
   return { name, moments: MOMENTS.flatMap(([moment, label]) => { const days = signs[`${id}.${moment}`]?.slice(0, 2); return days?.some((d) => d !== null) ? [[id === "maize" && moment === "ear" ? "Fahnen" : id === "oats" && moment === "ear" ? "Rispen" : label, days]] : []; }) };
 }
 
-/** Days from the middle of a tree's autumn colors to the middle of its falling leaves, where nobody wrote down both. In 2026 it was between 7 and 12. */
-const FALL = 11;
+/** What the map can draw, in the words of its calendar. */
+const STAGES = ["sown", "up", "shoot", "ear", "bloom", "over", "ripe", "cut", "green"], LEAVES = ["leaf", "color", "fall"];
 /**
- * What the map draws on a day of the year `y`. It needs a day for everything, and where nobody wrote one down it takes the mean of the years around it, or the day of a tree that
- * behaves alike. The page says so and never names such a day.
+ * What the map draws in the year `y`, for each kind of tree and crop. Where nobody wrote a day down it takes the mean of the years around it, or the day of a tree that behaves
+ * alike. What is still missing the map draws as usual. The page says so and never names such a day.
  */
-export function drawnOn({ signs }, y, day) {
-  const get = (id) => signs[id]?.[y] ?? signs[id]?.[2 + y] ?? undefined, pick = (id, moments) => Object.fromEntries(moments.flatMap((m) => { const at = get(`${id}.${m}`); return at === undefined ? [] : [[m, at]]; }));
-  const tree = (id, like) => { const color = get(`${id}.color`) ?? like?.color; return { leaf: get(`${id}.leaf`) ?? like?.leaf, color, fall: get(`${id}.fall`) ?? color + FALL }; };
-  const beech = tree("beech"), birch = tree("birch"), grain = ["sown", "up", "shoot", "ear", "ripe", "cut"], { fall } = beech;
+export function drawnIn({ signs }, y) {
+  const get = (id) => signs[id]?.[y] ?? signs[id]?.[2 + y] ?? undefined, pick = (id, moments = STAGES) => Object.fromEntries(moments.flatMap((m) => { const at = get(`${id}.${m}`); return at === undefined ? [] : [[m, at]]; }));
+  const beech = pick("beech", LEAVES), birch = pick("birch", LEAVES), larch = pick("larch", LEAVES);
   return {
-    day,
     trees: {
-      beech, birch, oak: tree("oak"), larch: tree("larch", beech), alder: { leaf: get("alder.leaf"), color: fall, fall: fall + FALL },
+      // An alder drops its leaves while they are green, at about the time when a beech loses its brown ones.
+      beech, birch, oak: pick("oak", LEAVES), larch: larch.color ? larch : { ...beech, ...larch }, alder: { leaf: get("alder.leaf"), color: beech.fall },
       // Nobody has watched limes turn green since 1990. Until then it was 11 days after the horse chestnuts.
       lime: { ...beech, leaf: signs["lime.leaf"][y] ?? get("chestnut.leaf") + signs["lime.leaf"][2] - signs["chestnut.leaf"][2] },
       // The leaves of a Norway maple open when its flowers are out. Poplars follow the birches by about a week, and small trees and bushes are green with them.
       maple: { ...beech, leaf: get("maple.bloom") + 8 }, poplar: { ...birch, leaf: birch.leaf + 7 }, young: { ...beech, leaf: birch.leaf },
     },
     crops: {
-      ...Object.fromEntries(["wheat", "barley", "rye", "oats", "maize"].map((id) => [id, pick(id, grain)])), beet: pick("beet", ["sown", "up", "cut"]), rape: pick("rape", ["sown", "up", "shoot", "bloom", "ripe", "cut"]),
-      meadow: { ...pick("grass", ["green"]), bloom: get("dandelion.bloom"), cut: get("grass.hay") }, ley: { ...pick("grass", ["green"]), cut: get("grass.silage") ?? get("grass.hay") - 14 }, orchard: pick("cherry", ["bloom", "over"]),
+      ...Object.fromEntries(["wheat", "barley", "rye", "oats", "maize", "rape", "beet"].map((id) => [id, pick(id)])), orchard: pick("cherry"),
+      meadow: { ...pick("grass"), bloom: get("dandelion.bloom"), cut: get("grass.hay") }, ley: { ...pick("grass"), cut: get("grass.silage") ?? get("grass.hay") - 14 },
     },
   };
 }

@@ -8,10 +8,11 @@ import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
+import { DAYS, FIRST } from "./seite/natur.js";
 
 const SERVICE = "https://opendata.dwd.de/climate_environment/CDC/observations_germany/phenology/annual_reporters";
 /** The two years that the page compares, and the years whose means it does. Before 1955 nobody watched here. */
-export const YEARS = [1976, 2026], SPANS = [[1955, 1990], [2011, 2026]];
+const YEARS = [1976, 2026], SPANS = [[1955, 1990], [2011, 2026]];
 /** A mean needs at least this many years. */
 const ENOUGH = 10;
 /** What the service calls the moments, by the number it gives them. */
@@ -28,8 +29,8 @@ const PLANTS = [
   ["oats", "Hafer", { sown: SOWN, up: UP, shoot: SHOOT, ear: PANICLE, ripe: YELLOW, cut: CUT }], ["maize", "Mais", { sown: SOWN, up: UP, shoot: STRETCH, ear: TASSEL, ripe: YELLOW, cut: CUT }], ["beet", ["Zucker-Ruebe", "Ruebe"], { sown: SOWN, up: UP, cut: CUT }],
 ];
 
-/** The day of a year without a leap day, from 1 for the first of January. The page counts the same way, so that a day has the same number in every year. */
-export const dayIn = (month, day) => Math.round((Date.UTC(2001, month - 1, month === 2 && day === 29 ? 28 : day) - Date.UTC(2001, 0, 0)) / 864e5);
+/** The day of a year without a leap day, as the page counts it. So a day has the same number in every year. */
+export const dayIn = (month, day) => FIRST[month - 1] - 1 + (month === 2 ? Math.min(day, 28) : day);
 
 /** One line of the service, or null for its head and for what the service itself calls wrong: `Stations_id; Referenzjahr; Qualitaetsniveau; Objekt_id; Phase_id; Eintrittsdatum; Eintrittsdatum_QB; Jultag`. */
 export function entryOf(line) {
@@ -38,7 +39,7 @@ export function entryOf(line) {
   const [on, month, day] = [Math.floor(date / 10000), Math.floor(date / 100) % 100, date % 100];
   if (!(month >= 1 && month <= 12 && day >= 1 && day <= 31)) throw new Error(`Not a day: ${line}`);
   // Hazel that blooms before New Year's Eve belongs to the year after, as a day below 1.
-  return { year, phase, day: dayIn(month, day) + (on - year) * 365 };
+  return { year, phase, day: dayIn(month, day) + (on - year) * DAYS };
 }
 
 /** The days in the two years, and the means of the two spans, each as null where there is too little. */
@@ -87,8 +88,10 @@ const run = async () => {
       signs[`${id}.${moment}`] = days;
     }
   }
-  const file = { source: "Deutscher Wetterdienst, Phänologische Beobachtungen der Jahresmelder, Stromberg", license: "CC-BY-4.0", read: new Date().toISOString().slice(0, 10), years: YEARS, spans: SPANS, signs: "SIGNS" };
-  writeFileSync(join(here, "naturkalender.json"), JSON.stringify(file, null, 1).replace(/\[[\s\d,[\]]+\](?=,\n "s)/g, (list) => list.replace(/\s/g, "")).replace('"SIGNS"', `{\n${Object.entries(signs).map(([id, days]) => `  ${JSON.stringify(id)}: ${JSON.stringify(days)}`).join(",\n")}\n }`) + "\n");
+  const file = { source: "Deutscher Wetterdienst, Phänologische Beobachtungen der Jahresmelder, Stromberg", license: "CC-BY-4.0", read: new Date().toISOString().slice(0, 10), years: YEARS, spans: SPANS };
+  // One line for each entry.
+  const lines = (all, deep) => Object.entries(all).map(([name, value]) => `${" ".repeat(deep)}${JSON.stringify(name)}: ${JSON.stringify(value)}`).join(",\n");
+  writeFileSync(join(here, "naturkalender.json"), `{\n${lines(file, 1)},\n "signs": {\n${lines(signs, 2)}\n }\n}\n`);
   console.log(`${Object.keys(signs).length} signs, ${Object.values(signs).filter(([a, b]) => a !== null && b !== null).length} of them seen in both years.`);
 };
 if (process.argv[1] === fileURLToPath(import.meta.url)) await run();

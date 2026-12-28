@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { dayIn, daysOf, entryOf } from "./naturkalender.mjs";
-import { around, DAYS, drawnOn, FIRST, fieldOf, leadOf, signsOf, wordsOf } from "./seite/natur.js";
+import { around, DAYS, drawnIn, FIRST, fieldOf, leadOf, signsOf, wordsOf } from "./seite/natur.js";
 import { natur } from "./seite/themen/natur.js";
 import { dressOn, leavesOn } from "../packages/opencities/src/engine/seasons.ts";
 
@@ -68,14 +68,13 @@ test("the lead of a year counts what grows by itself, and only where enough was 
 
 test("the map gets a day for everything it draws, in both years", () => {
   for (const y of [0, 1]) {
-    const { day, trees, crops } = drawnOn(file, y, 200);
-    assert.equal(day, 200);
-    for (const [name, { leaf, color, fall }] of Object.entries(trees)) assert.ok(leaf > 60 && leaf < 145 && color > 230 && color < 320 && fall > color && fall < 340, `${name} in ${file.years[y]}: ${[leaf, color, fall]}`);
+    const { trees, crops } = drawnIn(file, y), drawn = leavesOn({ day: 200, trees }).trees;
+    for (const [name, { leaf, color, fall }] of Object.entries(drawn)) assert.ok(leaf > 60 && leaf < 145 && color > 230 && color < 320 && fall > color && fall < 340, `${name} in ${file.years[y]}: ${[leaf, color, fall]}`);
     for (const [name, stages] of Object.entries(crops)) for (const [stage, at] of Object.entries(stages)) assert.ok(at === undefined || (at >= 1 && at <= DAYS), `${name}.${stage}`);
-    assert.deepEqual(Object.keys(leavesOn({ day, trees }).trees).sort(), Object.keys(trees).sort(), "the page and the map call the trees the same");
+    assert.deepEqual(Object.keys(drawn).sort(), Object.keys(trees).sort(), "the page and the map call the trees the same");
   }
   // On the sixth of May rape is over in 2026 and still green in 1976, and on the first of June it is the other way around.
-  const rape = (y, day) => dressOn(drawnOn(file, y, day)).looks.rape, yellow = "#e2cb2a";
+  const rape = (y, day) => dressOn({ day, ...drawnIn(file, y) }).rape, yellow = "#e2cb2a";
   assert.equal(rape(1, 110)[0], yellow); assert.notEqual(rape(0, 110)[0], yellow);
   assert.equal(rape(0, 152)[0], yellow); assert.notEqual(rape(1, 152)[0], yellow);
 });

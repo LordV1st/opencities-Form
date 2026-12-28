@@ -1,6 +1,6 @@
 import type { Dress, Look } from "./field-shaders.ts";
 import { SEASONS, STUBBLE } from "./field-shaders.ts";
-import { KIND, KINDS } from "./field-shapes.ts";
+import { KIND } from "./field-shapes.ts";
 import type { Leafing, TreeName, Year } from "./trees.ts";
 
 /**
@@ -12,7 +12,7 @@ import type { Leafing, TreeName, Year } from "./trees.ts";
 export type Stages = Partial<Record<"sown" | "up" | "shoot" | "ear" | "ripe" | "cut" | "bloom" | "over" | "green", number>>;
 export type CropName = Exclude<keyof typeof KIND, "other">;
 /** A day of the year, and what a place's plants do in it. Whatever isn't named is drawn with dates that are usual in the north of Germany. */
-export type Calendar = { day: number; crops?: Partial<Record<CropName, Stages>>; trees?: Partial<Record<TreeName, Leafing>> };
+export type Calendar = { day: number; crops?: Partial<Record<CropName, Stages>>; trees?: Partial<Record<TreeName, Partial<Leafing>>> };
 
 const YEAR = 365;
 /** Dates that are usual in the north of Germany, for what a calendar doesn't name. */
@@ -22,7 +22,8 @@ const USUAL: Record<CropName, Stages> = {
   vegetable: { sown: 104, up: 122, cut: 280 }, asparagus: {}, ley: { green: 74, cut: 128 }, meadow: { green: 74, bloom: 95, cut: 140 }, flowers: {}, fallow: {},
   orchard: { bloom: 102, over: 122 }, berries: {}, nursery: {}, firs: {}, coppice: {},
 };
-const TREES: Record<TreeName, Leafing> = { oak: { leaf: 108, color: 284, fall: 300 }, lime: { leaf: 104, color: 276, fall: 294 }, maple: { leaf: 104, color: 280, fall: 296 }, young: { leaf: 98, color: 282, fall: 300 }, beech: { leaf: 106, color: 284, fall: 302 }, birch: { leaf: 95, color: 272, fall: 290 }, alder: { leaf: 95, color: 292, fall: 296 }, poplar: { leaf: 104, color: 276, fall: 290 }, larch: { leaf: 98, color: 290, fall: 306 } };
+/** Half of a tree's leaves have fallen about 11 days after half of them turned. In Stromberg it was between 7 and 12 in 2026. An alder drops them while they are green. */
+const TREES: Record<TreeName, Leafing> = { oak: { leaf: 108, color: 284, fall: 295 }, lime: { leaf: 104, color: 276, fall: 287 }, maple: { leaf: 104, color: 280, fall: 291 }, young: { leaf: 98, color: 282, fall: 293 }, beech: { leaf: 106, color: 284, fall: 295 }, birch: { leaf: 95, color: 272, fall: 283 }, alder: { leaf: 95, color: 292, fall: 296 }, poplar: { leaf: 104, color: 276, fall: 287 }, larch: { leaf: 98, color: 290, fall: 301 } };
 
 type Frame = [day: number, look: Look];
 const { spring, summer } = SEASONS;
@@ -60,7 +61,7 @@ const rows = (kind: "maize" | "beet" | "potato" | "vegetable" | "bean") => ({ so
     [sown, earth(young)], [up, but(young, { tall: 0.03, cover: 0.05, carries: 0 })], [up + (meets - up) * 0.6, but(young, { tall: 0.1, cover: 0.2, carries: 0 })], [meets, but(young, { tall: tall * 0.22, cover: cover * 0.5, carries: 0 })],
     [ear - (ear - meets) * 0.3, but(grown, { tall: tall * 0.8, carries: 0 })], [ear, grown], [ripe - 24, grown], [ripe, between(grown, ripened, 0.7)], [cut - 1, ripened],
     // What stays of maize are its stumps.
-    ...(kind === "maize" ? [[cut, but(ripened, { main: "#b7a676", other: "#a99768", leaf: "#b7a676", tall: 0.14, cover: 0.16, carries: 0 })]] as Frame[] : []), [cut + (kind === "maize" ? 24 : 0), earth(young)], [cut + (kind === "maize" ? 60 : 40), earth(young)],
+    ...(kind === "maize" ? [[cut, but(ripened, { main: "#b7a676", other: "#a99768", leaf: "#b7a676", tall: 0.14, cover: 0.16, carries: 0 })]] as Frame[] : []), [cut + (kind === "maize" ? 24 : 0), earth(young)],
   ];
 };
 const rape = ({ sown, up, shoot, bloom, over, ripe, cut }: Required<Stages>): Frame[] => {
@@ -107,8 +108,8 @@ function whole(kind: CropName, stages: Stages = {}): Required<Stages> {
     const before = nearest((k) => until(usual[k]!, usual[n]!)), after = nearest((k) => until(usual[n]!, usual[k]!)), gone = until(usual[before]!, usual[n]!), all = until(usual[before]!, usual[after]!);
     full[n] = stages[n] ?? 1 + ((stages[before]! + (all ? (gone / all) * until(stages[before]!, stages[after]!) : gone) - 1) % YEAR);
   }
-  // What has no such stage gets a number all the same, because every kind is drawn from the same list.
-  return { green: 74, sown: 100, up: 115, shoot: (full.up ?? 115) + 26, ear: (full.up ?? 115) + 62, ripe: (full.cut ?? 290) - 6, bloom: 102, over: (full.bloom ?? 102) + 28, cut: 290, ...full };
+  // What has no such stage gets a number all the same. Only the kinds that have it are drawn with it.
+  return { shoot: full.up! + 26, ear: full.up! + 62, ripe: full.cut! - 6, over: (full.bloom ?? 102) + 28, ...full } as Required<Stages>;
 }
 /** Puts the frames of a year in order, beginning with the first. Where a stage came unusually early, the frames around it move closer together. */
 export function inOrder(frames: Frame[]): Frame[] {
@@ -121,24 +122,21 @@ export function inOrder(frames: Frame[]): Frame[] {
 }
 /** The look on a day, from frames in order. After the last one comes the first again. */
 export function lookOn(frames: Frame[], day: number): Look {
-  const first = frames[0][0], at = first + ((((day - first) % YEAR) + YEAR) % YEAR), i = frames.findLastIndex(([d]) => d <= at), [from, look] = frames[i], [to, next] = frames[i + 1] ?? [first + YEAR, frames[0][1]];
+  const first = frames[0][0], at = first + until(first, day), i = frames.findLastIndex(([d]) => d <= at), [from, look] = frames[i], [to, next] = frames[i + 1] ?? [first + YEAR, frames[0][1]];
   return between(look, next, Math.min(1, (at - from) / Math.max(0.5, to - from)));
 }
 
+/** The frames of the last calendar. They hold for all its days, so a slider through the year works them out once. */
+let last: { crops: Calendar["crops"]; frames: [name: CropName, frames: Frame[]][] } | null = null;
 /** How every kind of crop looks on that day. */
-export function dressOn({ day, crops = {} }: Calendar): Dress {
-  const looks = { other: spring.other } as Dress["looks"];
-  let harvested = Infinity;
-  for (const kind of KINDS) {
-    if (kind === "other") continue;
-    // The barley that gets bales is barley all the same.
-    const name = kind === "cut" ? "barley" : kind, stages = whole(name, crops[name]);
-    looks[kind] = lookOn(inOrder(FRAMES[name](stages)), day);
-    if (kind === "cut") harvested = day - stages.cut;
-  }
-  return { looks, bales: harvested >= 1 && harvested < 18 };
+export function dressOn({ day, crops }: Calendar): Dress {
+  if (last?.crops !== crops || !last) last = { crops, frames: (Object.keys(FRAMES) as CropName[]).map((name) => [name, inOrder(FRAMES[name](whole(name, crops?.[name])))]) };
+  const looks = Object.fromEntries(last.frames.map(([name, frames]) => [name, lookOn(frames, day)])) as Record<CropName, Look>;
+  // The barley that gets bales is barley all the same.
+  return { ...looks, other: spring.other, cut: looks.barley };
 }
-export const leavesOn = ({ day, trees = {} }: Calendar): Year => ({ day, trees: { ...TREES, ...trees } });
+/** The dates of every tree. Where a color is known and the fall isn't, the leaves fall as long after it as usual. */
+export const leavesOn = ({ day, trees = {} }: Calendar): Year => ({ day, trees: Object.fromEntries((Object.entries(TREES) as [TreeName, Leafing][]).map(([name, usual]) => { const { leaf = usual.leaf, color = usual.color, fall = color + usual.fall - usual.color } = trees[name] ?? {}; return [name, { leaf, color, fall }]; })) as Year["trees"] });
 
 /** Moves a place through the year. `fields` and `trees` show what they are given, and the trees go there step by step, because each of them has its own day. */
 export function seasonsOf(show: { fields: (dress: Dress | null) => void; trees: (year: Year | null) => void }) {

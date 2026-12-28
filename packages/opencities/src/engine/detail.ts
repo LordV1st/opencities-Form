@@ -383,6 +383,8 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
     },
     /** Shows the trees on a day of the year, or with null as they always are. */
     year(next: Year | null) { year = next; kit?.year(next); },
+    /** Builds the shaders for that ahead. Trees that come later build their own. */
+    warmYear: async (renderer: THREE.WebGLRenderer) => { await kit?.warm(renderer); },
     /** How many trees are drawn with all their leaves. */
     treeStatus: () => kit?.status() ?? null,
     /** `worn` is for a headset, which draws everything twice: trees turn simple closer by, because they are most of what a street draws. */
