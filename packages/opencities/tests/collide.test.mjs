@@ -64,6 +64,14 @@ test("where two gates meet under a building, people turn from one into the other
   walk(-0.05, 0); assert.ok(Math.abs(p.x) < 1e-6);
   walk(0, 0.1); assert.ok(p.z > 12, `out to the south, but at ${p.z}`);
 });
+test("under a building, the camera stays out of its walls and its ceiling", () => {
+  const block = { ...box(0, 8, 10), rough: true, gates: [{ ax: -11, az: 0, bx: 11, bz: 0, half: 2, top: 3 }] };
+  const world = worldOf([block], () => 0, [], (s, x, z) => (Math.abs(x) <= 10 && Math.abs(z) <= 10 ? 8 : -Infinity)), from = { x: 0, y: 1.5, z: 0 }, near = (is, want) => assert.ok(Math.abs(is - want) < 0.21, `${is} instead of ${want}`);
+  assert.equal(world.behind(from, { x: 1, y: 0, z: 0 }, 4.6), 4.6);
+  near(world.behind(from, { x: 0, y: 0, z: 1 }, 4.6), 1.6);
+  near(world.behind(from, { x: Math.SQRT1_2, y: Math.SQRT1_2, z: 0 }, 4.6), 1.5 * Math.SQRT2 - 0.4);
+  assert.equal(world.behind({ x: 0, y: 1.5, z: 14 }, { x: 0, y: 0, z: 1 }, 4.6), 4.6);
+});
 test("people stand on the roof that is drawn: a flat one inside its edge, and a slope", () => {
   const flat = [-10, 29, -10, 10, 29, -10, 10, 29, 10, -10, 29, -10, 10, 29, 10, -10, 29, 10];
   const deck = worldOf([box(0, 30)], () => 0, [], roofsOf([flat])), at = { x: 0, y: 29, z: 0 };
