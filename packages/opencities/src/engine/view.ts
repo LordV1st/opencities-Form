@@ -1073,7 +1073,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     power?.step(still ? 0 : dt, camera.position);
     things?.step(...spotNear(0.3, 300), away, camera, height);
     if (parked?.step(camera)) wake();
-    passers?.step(flow, camera.position, look, person?.at);
+    passers?.step(flow, camera.position, look, person ? [...carts, { ...person.at, r: 0.3 }] : carts);
     solar?.step(still ? 0 : dt, camera.position);
     borderLine?.step();
     overlay?.step(still ? 0 : dt, flow);
@@ -1557,7 +1557,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       void coming.whole.then(() => { if (gone()) return; city.shade(); nameBusinesses(); pinTour(); wake(); });
     }
     life.signal.throwIfAborted();
-    view.addEventListener("webglcontextrestored", () => { city.restore(renderer, wake); next?.restore(); close?.restore(); roofPaint?.again(); overlay?.again(); things?.again(); void flood?.again(); void olden?.again().then(wake, () => {}); wake(); });
+    view.addEventListener("webglcontextrestored", () => { city.restore(renderer, wake); next?.restore(); close?.restore(); roofPaint?.again(); overlay?.again(); things?.again(); passers?.again(); rounds?.again(); void flood?.again(); void olden?.again().then(wake, () => {}); wake(); });
     await city.load(renderer, () => { reportError(); wake(); }, breath);
     await breath();
     life.signal.throwIfAborted();
@@ -1605,7 +1605,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   }, () => {});
   if (place.strolls) void Promise.all([get<import("./passers.ts").StrollsFile | null>("strolls.json", null), import("./passers.ts")]).then(([file, { passersOf }]) => {
     if (!file || gone()) return;
-    passers = passersOf({ file, ground: city.surface, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, defines: city.skin.defines, scale: city.scale, small: city.closeUp.small, wake });
+    passers = passersOf({ file, renderer, ground: city.surface, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, defines: city.skin.defines, scale: city.scale, small: city.closeUp.small, wake });
     wake();
   }, () => {});
   // Modules lie on roofs, so they wait for every building.
@@ -1994,7 +1994,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
         if (!touring) return;
         const { roundsOf } = await import("./rounds.ts");
         if (gone() || !touring) return;
-        rounds ??= roundsOf({ file: touring.file, ground: city.surface, decks: data.decks ?? [], scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, defines: city.skin.defines, small: city.closeUp.small, scale: city.scale, dense, bodies: carts, rest: breath, still, wake });
+        rounds ??= roundsOf({ file: touring.file, renderer, ground: city.surface, decks: data.decks ?? [], scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, defines: city.skin.defines, small: city.closeUp.small, scale: city.scale, dense, bodies: carts, rest: breath, still, wake });
       }
       if (next.show !== undefined) { if (rounds.chosen) { rounds.choose(null); onRound?.(null); } await rounds.show(touring); }
       // They can be gone by now.

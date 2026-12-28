@@ -10,6 +10,10 @@ const W = 1.25, FRONT = 4.75, BACK = 2.78, FLOOR = 1.14, ROOF = 3.36, JOINT = [-
 const AXLES = [3.22, -0.72, -2.07] as const, WHEEL = 0.51;
 /** Where the combs hang while nothing is lifted: how far to the side, how high, and how far behind the middle. */
 export const COMB = { side: 0.4, up: 0.98, back: -4.62 };
+/** What the crew stands on and takes hold of at the tail: the middle of a step, a rail that goes up `from` a height `to` another, and the lowest button. Each is so far to the side, over the road and ahead of the middle. */
+export const STEP = { side: 0.97, up: 0.463, ahead: -4.55 }, RAIL = { side: 0.975, from: 1.5, to: 2.35, ahead: -4.33 }, BUTTONS = { side: 1.318, up: 1.85, ahead: -4.055 };
+/** The handle of a bin and its axle, over the ground and behind its middle. */
+export const HANDLE = { up: 1, back: 0.385, half: 0.2 }, AXLE = { up: 0.1, back: 0.27 };
 
 /** The outline of something seen from the side, as [along, up], closed with a flat face on one side. */
 const face = (k: Coachwork, line: [z: number, y: number][], x: number, e: 1 | -1) => { const c = line.reduce(([a, b], [z, y]) => [a + z / line.length, b + y / line.length], [0, 0]), ring = [...line, line[0]]; return k.sheet([ring.map(([z, y]): Point => [x, y, z]), ring.map((): Point => [x, c[1], c[0]])], [e, 0, 0]); };
@@ -157,19 +161,19 @@ function tail(k: Coachwork, detail: Detail) {
   // The guides that the combs climb.
   for (const e of [1, -1]) k.paint(STEEL, "metal").box(e * 0.86 - 0.03, e * 0.86 + 0.03, 0.78, 2.0, -4.34, -4.22); k.box(-0.86, 0.86, 0.78, 0.84, -4.33, -4.26);
   // The red steps for the crew.
-  for (const e of [1, -1]) k.paint(RED, "coat").box(e * 0.7, e * 1.24, 0.42, 0.455, -4.74, -4.36).paint(STEEL, "metal").box(e * 0.93, e * 1.01, 0.44, 0.92, -4.4, -4.32);
+  for (const e of [1, -1]) k.paint(RED, "coat").box(e * (STEP.side - 0.27), e * (STEP.side + 0.27), STEP.up - 0.043, STEP.up - 0.008, STEP.ahead - 0.19, STEP.ahead + 0.19).paint(STEEL, "metal").box(e * 0.93, e * 1.01, 0.44, 0.92, -4.4, -4.32);
   if (!full) return;
   for (const e of [1, -1] as const) {
-    k.paint("#8d1d18", "plain"); for (let i = 0; i < 6; i++) k.box(e * 0.72, e * 1.22, 0.4555, 0.463, -4.71 + i * 0.06, -4.69 + i * 0.06);
+    k.paint("#8d1d18", "plain"); for (let i = 0; i < 6; i++) k.box(e * (STEP.side - 0.25), e * (STEP.side + 0.25), STEP.up - 0.0075, STEP.up, STEP.ahead - 0.16 + i * 0.06, STEP.ahead - 0.14 + i * 0.06);
     // On each side: the cylinder that lifts the tail, a brace, and the panel with its buttons.
     k.paint(DARK, "plain").bar([e * (w + 0.06), 3.02, -2.72], [e * (w + 0.06), 2.2, -3.14], 0.058, 12).paint(CHROME, "metal").bar([e * (w + 0.06), 2.2, -3.14], [e * (w + 0.06), 1.5, -3.5], 0.032, 10).paint(DARK, "plain"); for (const [z, y] of [[-2.7, 3.06], [-3.52, 1.46]]) k.bar([e * (w - 0.01), y, z], [e * (w + 0.12), y, z], 0.06, 10);
     k.paint("#c85a16", "coat").box(e * w, e * (w + 0.035), 1.62, 1.7, -3.95, -3.6).box(e * w, e * (w + 0.035), 2.72, 2.8, -4.1, -2.95).box(e * w, e * (w + 0.03), 1.06, 1.12, -4.05, -3.02).box(e * w, e * (w + 0.03), 1.12, 2.72, -3.72, -3.65);
     k.paint(DARK, "plain").box(e * w, e * (w + 0.075), 1.28, 2.5, -4.16, -3.95);
-    const x = e * (w + 0.078), button = (y: number, r: number, color: string, z = -4.055) => k.paint(color, "coat").egg(x, y, z, 0.02, r, r, 1, 8, 4);
-    button(2.36, 0.05, "#d1251c"); button(2.24, 0.028, "#e8c51f"); for (const [i, c] of ["#2d9e46", "#2f62c4", "#2f62c4", "#e9ebea", "#e9ebea"].entries()) button(2.15 - i * 0.075, 0.024, c);
+    const x = e * BUTTONS.side, button = (y: number, r: number, color: string, z = BUTTONS.ahead) => k.paint(color, "coat").egg(x, y, z, 0.02, r, r, 1, 8, 4);
+    button(2.36, 0.05, "#d1251c"); button(2.24, 0.028, "#e8c51f"); for (const [i, c] of ["#2d9e46", "#2f62c4", "#2f62c4", "#e9ebea", "#e9ebea"].entries()) button(BUTTONS.up + 0.3 - i * 0.075, 0.024, c);
     k.paint("#0c1512", "lens").flat([x, 1.5, -4.13], [x, 1.5, -3.98], [x, 1.66, -3.98], [x, 1.66, -4.13], [e, 0, 0]);
     // Handrails, a work lamp and a camera.
-    k.paint("#e6c22b", "coat").bar([e * 0.975, 1.5, -4.33], [e * 0.975, 2.35, -4.3], 0.017, 7).bar([e * 0.975, 1.5, -4.33], [e * 0.975, 1.5, -4.22], 0.017, 6).bar([e * 0.975, 2.35, -4.3], [e * 0.975, 2.35, -4.19], 0.017, 6);
+    k.paint("#e6c22b", "coat").bar([e * RAIL.side, RAIL.from, RAIL.ahead], [e * RAIL.side, RAIL.to, RAIL.ahead + 0.03], 0.017, 7).bar([e * RAIL.side, RAIL.from, RAIL.ahead], [e * RAIL.side, RAIL.from, RAIL.ahead + 0.11], 0.017, 6).bar([e * RAIL.side, RAIL.to, RAIL.ahead + 0.03], [e * RAIL.side, RAIL.to, RAIL.ahead + 0.14], 0.017, 6);
     k.bar([e * (w + 0.1), 1.6, -3.88], [e * (w + 0.1), 2.45, -3.86], 0.017, 7).bar([e * (w + 0.1), 1.6, -3.88], [e * w, 1.6, -3.88], 0.017, 6).bar([e * (w + 0.1), 2.45, -3.86], [e * w, 2.45, -3.86], 0.017, 6);
     k.paint(TRIM, "plain").box(e * 0.72 - 0.08, e * 0.72 + 0.08, 3.4, 3.48, -4.3, -4.12).paint("#f2f4f5", "head").flat([e * 0.72 - 0.065, 3.41, -4.302], [e * 0.72 + 0.065, 3.41, -4.302], [e * 0.72 + 0.065, 3.47, -4.302], [e * 0.72 - 0.065, 3.47, -4.302], [0, -0.4, -1]);
     k.paint(BLACK, "plain").bar([e * 0.84, 2.0, -4.27], [e * 0.72, 2.5, -4.26], 0.014, 5).bar([e * 0.72, 2.5, -4.26], [e * 0.6, 2.66, -4.2], 0.014, 5);
@@ -221,10 +225,10 @@ const bin: Model & { thing: true } = {
     // The lid is a flat dome with a lip in front.
     k.hinge(-0.32, 1.02, () => { k.paint("#ffffff", "paint").sheet([ring(0.298, -0.335, 0.355, 0.985), ring(0.296, -0.333, 0.353, 1.02), ring(0.23, -0.26, 0.28, 1.055), ring(0.08, -0.09, 0.09, 1.07)], (p) => [p[0], (p[1] - 0.99) * 8, p[2]]).sheet([ring(0.08, -0.09, 0.09, 1.07), ring(0.001, 0, 0.001, 1.07, 0.0005)], [0, 1, 0]); if (full) { k.paint("#1b1c1d", "hollow").sheet([ring(0.29, -0.325, 0.345, 0.99), ring(0.001, 0, 0.001, 1.04, 0.0005)], [0, -1, 0]); for (const e of [1, -1]) k.paint("#d9d9d9", "paint").box(e * 0.16 - 0.05, e * 0.16 + 0.05, 0.99, 1.015, 0.35, 0.39); } });
     if (!detail) return k;
-    k.paint("#c9c9c9", "paint").bar([-0.2, 1.0, -0.385], [0.2, 1.0, -0.385], 0.016, full ? 7 : 4); for (const e of [1, -1]) k.box(e * 0.2 - 0.02, e * 0.2 + 0.02, 0.95, 1.01, -0.39, -0.31);
+    k.paint("#c9c9c9", "paint").bar([-HANDLE.half, HANDLE.up, -HANDLE.back], [HANDLE.half, HANDLE.up, -HANDLE.back], 0.016, full ? 7 : 4); for (const e of [1, -1]) k.box(e * HANDLE.half - 0.02, e * HANDLE.half + 0.02, 0.95, 1.01, -0.39, -0.31);
     // Wheels, their axle, and the double edge that the comb takes.
-    for (const e of [1, -1]) { const spot = (x: number, r: number): Point[] => Array.from({ length: full ? 17 : 9 }, (_, i, l = full ? 16 : 8): Point => { const t = (i / l) * 2 * Math.PI; return [e * x, 0.1 + r * Math.sin(t), -0.27 + r * Math.cos(t)]; }); k.paint("#1a1b1c", "rubber").sheet([spot(0.225, 0.1), spot(0.272, 0.1)], (p) => [0, p[1] - 0.1, p[2] + 0.27]).sheet([spot(0.272, 0.1), spot(0.272, 0.001)], [e, 0, 0]); if (full) k.paint("#8b9094", "rim").sheet([spot(0.276, 0.055), spot(0.278, 0.001)], [e, 0, 0]); }
-    k.paint(STEEL, "metal").bar([-0.23, 0.1, -0.27], [0.23, 0.1, -0.27], 0.011, 5);
+    for (const e of [1, -1]) { const spot = (x: number, r: number): Point[] => Array.from({ length: full ? 17 : 9 }, (_, i, l = full ? 16 : 8): Point => { const t = (i / l) * 2 * Math.PI; return [e * x, AXLE.up + r * Math.sin(t), -AXLE.back + r * Math.cos(t)]; }); k.paint("#1a1b1c", "rubber").sheet([spot(0.225, 0.1), spot(0.272, 0.1)], (p) => [0, p[1] - AXLE.up, p[2] + AXLE.back]).sheet([spot(0.272, 0.1), spot(0.272, 0.001)], [e, 0, 0]); if (full) k.paint("#8b9094", "rim").sheet([spot(0.276, 0.055), spot(0.278, 0.001)], [e, 0, 0]); }
+    k.paint(STEEL, "metal").bar([-0.23, AXLE.up, -AXLE.back], [0.23, AXLE.up, -AXLE.back], 0.011, 5);
     if (full) { k.paint("#cfcfcf", "paint").sheet([[-0.26, 0.26].map((x): Point => [x, 0.955, 0.345]), [-0.26, 0.26].map((x): Point => [x, 0.905, 0.345])], [0, 0, 1]); for (const x of [-0.12, 0, 0.12]) k.box(x - 0.008, x + 0.008, 0.2, 0.86, 0.245, 0.29); k.paint("#f1f2f0", "white").flat([-0.07, 0.62, 0.293], [0.07, 0.62, 0.293], [0.07, 0.72, 0.297], [-0.07, 0.72, 0.297], [0, 0, 1]); }
     return k;
   },

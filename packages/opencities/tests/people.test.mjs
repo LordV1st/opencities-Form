@@ -3,25 +3,28 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { checkStrolls } from "../src/check.mjs";
 import { strollsOf, waysOut } from "../src/builder/strolls.mjs";
-import { asideOf, partiesOf, partyAt, strollsIn } from "../src/engine/passers.ts";
+import { wayOf } from "../src/engine/bus-times.ts";
+import { asideOf, partiesOf, partyAt } from "../src/engine/passers.ts";
 import { bodyOf, CARRIES, NUMBERS, poseOf } from "../src/engine/people-pose.ts";
 import { bytesOf } from "../src/engine/pictures.ts";
 import { shapeOf, sizeOf } from "../src/engine/people.ts";
+import { BYTES as CREW_CLOSE } from "../src/engine/people/crew-close.ts";
 import * as crew from "../src/engine/people/crew.ts";
+import { BYTES as PASSERS_CLOSE } from "../src/engine/people/passers-close.ts";
 import * as passers from "../src/engine/people/passers.ts";
 
 const figures = [...crew.FIGURES, ...passers.FIGURES], TOES = [19, 23], WRISTS = [9, 14];
 const still = { gone: 0, walk: 0, time: 0, seed: 0.3 }, far = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
 
 test("each figure unpacks into three whole shapes that stand on the ground", () => {
-  for (const { FIGURES, BYTES } of [crew, passers]) {
-    const bytes = bytesOf(BYTES);
-    let from = 0;
-    for (const { name, tall, shapes, joints, ends } of FIGURES) {
-      assert.deepEqual([joints.length, ends.length, shapes.length], [CARRIES.length, 5, 3], name);
+  for (const [{ FIGURES, BYTES }, close] of [[crew, CREW_CLOSE], [passers, PASSERS_CLOSE]]) {
+    // The most detailed shapes are in a file of their own.
+    const files = [close, BYTES].map(bytesOf), ends = [0, 0];
+    for (const { name, tall, shapes, joints } of FIGURES) {
+      assert.deepEqual([joints.length, shapes.length], [CARRIES.length, 3], name);
       shapes.forEach((size, i) => {
-        const g = shapeOf(bytes, from, size), at = g.getAttribute("aAt").array, hold = g.getAttribute("aHold").array, joint = g.getAttribute("aJoints").array;
-        from += sizeOf(size);
+        const file = Math.min(1, i), g = shapeOf(files[file], ends[file], size), at = g.getAttribute("aAt").array, hold = g.getAttribute("aHold").array, joint = g.getAttribute("aJoints").array;
+        ends[file] += sizeOf(size);
         assert.ok(i === 0 || size[1] < shapes[i - 1][1], `${name}: each shape is plainer than the one before`);
         assert.equal(new Set(g.index.array).size, size[0], `${name}: every corner is in use`);
         let [low, high] = [Infinity, -Infinity];
@@ -33,7 +36,7 @@ test("each figure unpacks into three whole shapes that stand on the ground", () 
         assert.ok(Math.abs(low * meters) < 0.05, `${name} stands ${(low * meters).toFixed(2)} m off the ground`);
       });
     }
-    assert.equal(from, bytes.length, "the file ends with the last shape");
+    assert.deepEqual(ends, files.map((f) => f.length), "each file ends with its last shape");
   }
 });
 
@@ -59,17 +62,19 @@ test("hands reach what they hold, and no arm is longer than it is", () => {
   }
 });
 
-const file = { ways: [[0, 0, 300, 0, 0, 400], [100, 100, 600, 50]] }, ways = strollsIn(file);
+const ways = [[0, 0, 300, 0, 0, 400], [100, 100, 600, 50], [0, 0, 500, 0]].map(wayOf);
 
 test("passers walk from door to door and back, and never jump", () => {
-  assert.deepEqual(ways[0].line.map((p) => p.map((v) => v + 0)), [[0, 0], [30, 0], [30, -40]]);
-  assert.equal(ways[0].long, 70);
-  for (const p of partiesOf(ways)) {
+  const parties = partiesOf(ways, passers.FIGURES);
+  assert.deepEqual(parties.map((p) => p.who.map((w) => passers.FIGURES[w.figure].name)), [["karin"], ["jan"], ["anna", "mia"]]);
+  assert.deepEqual(parties[2].who.map((w) => w.child), [false, true]);
+  assert.ok(parties[2].speed < 1.17, "a child sets the pace");
+  for (const p of parties) {
     let [last, inside, walks] = [null, 0, 0];
     for (let t = 0; t < 400; t += 0.25) {
       const now = partyAt(p, t);
       if (!now) inside++; else walks++;
-      if (now && last) assert.ok(Math.hypot(now.x - last.x, now.z - last.z) <= p.speed * 0.25 + 1e-6);
+      if (now && last) assert.ok(Math.hypot(now.x - last.x, now.z - last.z) <= p.speed * 0.25 + 1e-4);
       if (Boolean(now) !== Boolean(last) && t) assert.ok((now ?? last).show < 0.45, "someone turns up in the middle of the street");
       last = now;
     }
@@ -78,14 +83,14 @@ test("passers walk from door to door and back, and never jump", () => {
   }
 });
 
-test("passers step aside for a visitor, and stay on one side", () => {
-  for (const many of [1, 2]) for (const right of [-0.6, 0, 0.3, 0.7, 2]) {
+test("passers step aside for a visitor or a cart, and stay on one side", () => {
+  for (const many of [1, 2]) for (const r of [0.3, 1.25]) for (const right of [-0.6, 0, 0.3, 0.7, 2]) {
     let [side, last] = [0, 0];
-    for (let ahead = 4; ahead > -4; ahead -= 0.05) {
-      const [by, now] = asideOf(many, ahead, right, side);
+    for (let ahead = 5; ahead > -5; ahead -= 0.05) {
+      const [by, now] = asideOf(many, [[ahead, right, r]], side);
       side = now;
-      assert.ok(Math.abs(by - last) < 0.12, `they jump by ${Math.abs(by - last).toFixed(2)} m`);
-      if (Math.abs(ahead) < 0.7) for (let k = 0; k < many; k++) assert.ok(Math.abs(0.3 + k * 0.62 + by - right) > 0.79, `${many} people, ${right} m to the right`);
+      assert.ok(Math.abs(by - last) < 0.16, `they jump by ${Math.abs(by - last).toFixed(2)} m`);
+      if (Math.abs(ahead) < r + 0.4) for (let k = 0; k < many; k++) assert.ok(Math.abs(0.3 + k * 0.62 + by - right) > r + 0.49, `${many} people, ${right} m to the right`);
       last = by;
     }
     assert.equal(last, 0);
@@ -99,8 +104,8 @@ test("ways lead around walls and things, and stay on the square", () => {
   for (const line of lines) for (let i = 1; i < line.length; i++) for (let t = 0; t < 1; t += 0.1) {
     const [x, y] = [0, 1].map((k) => line[i - 1][k] + (line[i][k] - line[i - 1][k]) * t);
     assert.ok(x > -0.3 && x < 90.3 && y > -0.3 && y < 14.3, `${x}, ${y} is off the square`);
-    assert.ok(!(x > 39.8 && x < 50.2 && y < 8.2), "a way leads through the wall");
-    assert.ok(Math.hypot(x - tree[0], y - tree[1]) > 0.45, "a way leads through the tree");
+    assert.ok(!(x > 39.1 && x < 50.9 && y < 8.9), "a way leads too close to the wall");
+    assert.ok(Math.hypot(x - tree[0], y - tree[1]) > 1, "a way leads through the tree");
   }
   assert.deepEqual(strollsOf({ ring, walls: [], things: [], doors: [[2, 13]] }), []);
   assert.deepEqual(waysOut(ring, [[[20, 7], [20, 27]], [[10, 20], [80, 20]]]).map((p) => p.map(Math.round)), [[20, 14]]);

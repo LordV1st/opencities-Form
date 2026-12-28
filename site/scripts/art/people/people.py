@@ -14,7 +14,7 @@ from PIL import Image, ImageFilter
 ROOT = Path(os.environ.get("PEOPLE", "/tmp/people-made"))
 MPFB = "bl_ext.user_default.mpfb"
 SIDE = 1024
-#: Corners of each shape, from the closest to the farthest.
+#: Triangles of each shape, from the closest to the farthest.
 FACES = (6400, 1500, 340)
 #: The joints that a figure keeps, each after the one that carries it. The fingers of a hand move as one.
 JOINTS = [("pelvis", None), ("spine_01", "pelvis"), ("spine_02", "spine_01"), ("spine_03", "spine_02"), ("neck_01", "spine_03"), ("head", "neck_01")]
@@ -35,16 +35,17 @@ SUITS = {
     "male_worksuit01": ["shirt", "trousers"], "male_casualsuit05": ["coat", "coat", "shirt", "trousers"], "male_casualsuit03": ["coat", "trousers"],
     "male_casualsuit02": ["trousers", "coat"], "female_elegantsuit01": ["trousers", "coat"],
 }
-#: Nobody here is a real person. `wear` lists MakeHuman's own clothes (CC0) and which pieces of them stay off. `tall` is in meters.
+#: Nobody here is a real person. `wear` lists MakeHuman's own clothes (CC0). `tall` is in meters.
+#: The viewer reads how fast passers like to walk, in meters a second, which colors of hair suit them, and who is a child.
 PEOPLE = {
-    "loader": dict(tall=1.80, gender=1, age=.68, muscle=.62, weight=.62, race=WHITE, skin="middleage_caucasian_male", eyes="blue", wear={"male_worksuit01": [], "shoes03": []}, hair="short04", crew={"trousers": ORANGE, "shirt": ORANGE, "sleeve": NAVY, "hair": (.36, .28, .20)}, cap=NAVY),
-    "mate": dict(tall=1.77, gender=1, age=.52, muscle=.62, weight=.5, race={"african": .55, "caucasian": .45}, skin="young_african_male", eyes="brown", wear={"male_casualsuit05": [], "shoes03": []}, hair="short02", crew={"trousers": ORANGE, "coat": ORANGE, "shirt": NAVY, "hair": (.10, .085, .075)}),
-    "anna": dict(tall=1.70, gender=0, age=.5, muscle=.5, weight=.46, race=WHITE, skin="young_caucasian_female", eyes="green", wear={"male_casualsuit05": [], "shoes01": []}, hair="ponytail01"),
-    "helga": dict(tall=1.63, gender=0, age=.84, muscle=.42, weight=.6, race=WHITE, skin="old_caucasian_female", eyes="grey", wear={"male_casualsuit03": [], "shoes04": []}, hair="bob02"),
-    "karin": dict(tall=1.68, gender=0, age=.64, muscle=.5, weight=.55, race=WHITE, skin="middleage_caucasian_female", eyes="brownlight", wear={"female_elegantsuit01": [], "shoes03": []}, hair="bob01"),
-    "willi": dict(tall=1.74, gender=1, age=.84, muscle=.45, weight=.62, race=WHITE, skin="old_caucasian_male", eyes="lightblue", wear={"male_casualsuit05": [], "shoes01": [], "jujube_newsboy_cap": []}, hat=(.33, .30, .26)),
-    "jan": dict(tall=1.83, gender=1, age=.5, muscle=.58, weight=.5, race=WHITE, skin="young_caucasian_male", eyes="blue", wear={"male_casualsuit02": [], "shoes04": []}, hair="short02"),
-    "mia": dict(tall=1.36, gender=0, age=.2, muscle=.5, weight=.5, race=WHITE, skin="young_caucasian_female", eyes="brownlight", wear={"male_casualsuit02": [], "shoes04": []}, hair="long01"),
+    "loader": dict(tall=1.80, gender=1, age=.68, muscle=.62, weight=.62, race=WHITE, skin="middleage_caucasian_male", eyes="blue", wear=["male_worksuit01", "shoes03"], hair="short04", crew={"trousers": ORANGE, "shirt": ORANGE, "sleeve": NAVY, "hair": (.36, .28, .20)}, cap=NAVY),
+    "mate": dict(tall=1.77, gender=1, age=.52, muscle=.62, weight=.5, race={"african": .55, "caucasian": .45}, skin="young_african_male", eyes="brown", wear=["male_casualsuit05", "shoes03"], hair="short02", crew={"trousers": ORANGE, "coat": ORANGE, "shirt": NAVY, "hair": (.10, .085, .075)}),
+    "anna": dict(tall=1.70, gender=0, age=.5, muscle=.5, weight=.46, race=WHITE, skin="young_caucasian_female", eyes="green", wear=["male_casualsuit05", "shoes01"], hair="ponytail01", pace=1.3, hairs=["#7a5636", "#b08a55", "#3b2a20"]),
+    "helga": dict(tall=1.63, gender=0, age=.84, muscle=.42, weight=.6, race=WHITE, skin="old_caucasian_female", eyes="grey", wear=["male_casualsuit03", "shoes04"], hair="bob02", pace=1.08, hairs=["#d3d1cc", "#a9a6a0", "#8d8078"]),
+    "karin": dict(tall=1.68, gender=0, age=.64, muscle=.5, weight=.55, race=WHITE, skin="middleage_caucasian_female", eyes="brownlight", wear=["female_elegantsuit01", "shoes03"], hair="bob01", pace=1.3, hairs=["#3b2a20", "#5e4630", "#553226"]),
+    "willi": dict(tall=1.74, gender=1, age=.84, muscle=.45, weight=.62, race=WHITE, skin="old_caucasian_male", eyes="lightblue", wear=["male_casualsuit05", "shoes01", "jujube_newsboy_cap"], hat=(.33, .30, .26), pace=1.08),
+    "jan": dict(tall=1.83, gender=1, age=.5, muscle=.58, weight=.5, race=WHITE, skin="young_caucasian_male", eyes="blue", wear=["male_casualsuit02", "shoes04"], hair="short02", pace=1.3, hairs=["#5e4630", "#2b2320", "#a07c4f"]),
+    "mia": dict(tall=1.36, gender=0, age=.2, muscle=.5, weight=.5, race=WHITE, skin="young_caucasian_female", eyes="brownlight", wear=["male_casualsuit02", "shoes04"], hair="long01", pace=1.02, child=True, hairs=["#b08a55", "#7a5636", "#4a3527"]),
 }
 
 
@@ -97,7 +98,7 @@ def curl_axis(rig, bone):
     s = bone.name[-1]
     at = lambda n: rig.data.bones[f"{n}_{s}"].head_local
     along, across = (bone.bone.tail_local - bone.bone.head_local).normalized(), (at("pinky_01") - at("index_01")).normalized()
-    palm = along.cross(across) * (1 if s == "l" else -1)
+    palm = along.cross(across)
     # The palm of a hand that hangs in this pose looks down.
     axis = along.cross(palm if palm.z < 0 else -palm).normalized()
     return bone.bone.matrix_local.to_3x3().inverted() @ Vector(axis)
@@ -143,20 +144,23 @@ def thin(o, faces):
     return o
 
 
-def pieces(o):
-    """The number of the loose piece that each corner belongs to."""
-    n = len(o.data.vertices)
-    edges = np.empty(len(o.data.edges) * 2, int)
-    o.data.edges.foreach_get("vertices", edges)
+def grouped(n, sets):
+    """The number of the group that each of n things belongs to. The things in a row of `sets` hang together."""
     label = np.arange(n)
     while True:
-        a, b = edges[::2], edges[1::2]
-        low = np.minimum(label[a], label[b])
-        before = label.copy()
-        np.minimum.at(label, a, low), np.minimum.at(label, b, low)
+        low, before = label[sets].min(1), label.copy()
+        for column in sets.T:
+            np.minimum.at(label, column, low)
         label = label[label]
         if (label == before).all():
             return label
+
+
+def pieces(o):
+    """The number of the loose piece that each corner belongs to."""
+    edges = np.empty(len(o.data.edges) * 2, int)
+    o.data.edges.foreach_get("vertices", edges)
+    return grouped(len(o.data.vertices), edges.reshape(-1, 2))
 
 
 def corners(o):
@@ -166,15 +170,14 @@ def corners(o):
 
 
 def kinds_of(o, p):
-    """What the faces of a mesh are, such as skin or a coat, and None for what stays off."""
+    """What the faces of a mesh are, such as skin or a coat."""
     name = o.name.lower()
     for suit, order in SUITS.items():
         if suit in name:
             label = pieces(o)
             big = [k for k in np.unique(label) if (label == k).sum() > 200]
             kinds = dict(zip(big, order))
-            of = [kinds.get(label[f.vertices[0]], "button") for f in o.data.polygons]
-            return [None if k in p["wear"][suit] else k for k in of]
+            return [kinds.get(label[f.vertices[0]], "button") for f in o.data.polygons]
     kind = "hair" if p.get("hair") and p["hair"] in name else "eyes" if "low-poly" in name else "brows" if "eyebrow" in name else "shoes" if "shoes" in name else "cap" if "cap" in name else "skin"
     return [kind] * len(o.data.polygons)
 
@@ -225,12 +228,11 @@ def cap_of(head, top):
 
 
 def joints_of(rig):
-    """Where each joint is, and where the last ones end: the top of the head, the tips of the hands and of the feet."""
+    """Where each joint is."""
     b, m = rig.data.bones, rig.matrix_world
-    at, tail = lambda n: np.array(m @ b[n].head_local), lambda n: np.array(m @ b[n].tail_local)
+    at = lambda n: np.array(m @ b[n].head_local)
     knuckles = lambda s: np.mean([at(f"{f}_01_{s}") for f in CURL], 0)
-    spots = [knuckles(n[-1]) if n.startswith("fingers") else at(n) for n in NAMES]
-    return np.array(spots), {"head": tail("head"), **{f"fingers_{s}": tail(f"middle_03_{s}") for s in "lr"}, **{f"ball_{s}": tail(f"ball_{s}") for s in "lr"}}
+    return {n: knuckles(n[-1]) if n.startswith("fingers") else at(n) for n in NAMES}
 
 
 def bone_of(group):
@@ -257,39 +259,25 @@ def read(o):
         a = np.empty(len(me.loops) * 2)
         u.data.foreach_get("uv", a)
         layer[u.name] = a.reshape(-1, 2)[loops].reshape(-1, 3, 2)
-    number = {}
-    for a in ("role", "part"):
-        if a in me.attributes:
-            x = np.empty(len(me.vertices), np.int32)
-            me.attributes[a].data.foreach_get("value", x)
-            number[a] = x
     held = np.zeros((len(me.vertices), len(NAMES)))
     bones = [bone_of(g.name) for g in o.vertex_groups]
     for v in me.vertices:
         for g in v.groups:
             if bones[g.group] is not None:
                 held[v.index, bones[g.group]] += g.weight
-    return corners(o), tri.reshape(-1, 3), held, layer, number
+    return corners(o), tri.reshape(-1, 3), held, layer
 
 
 def islands(uv, tri):
     """Which faces hang together on a picture."""
     key = {}
     ids = np.array([[key.setdefault((v, round(u[0], 5), round(u[1], 5)), len(key)) for v, u in zip(t, c)] for t, c in zip(tri, uv)])
-    label = np.arange(len(key))
-    while True:
-        low = label[ids].min(1)
-        before = label.copy()
-        for i in range(3):
-            np.minimum.at(label, ids[:, i], low)
-        label = label[label]
-        if (label == before).all():
-            return np.unique(label[ids[:, 0]], return_inverse=True)[1]
+    return grouped(len(key), ids)[ids[:, 0]]
 
 
 def lay(o, keen):
     """A second layout, on which every piece has as much room as people look at it."""
-    v, tri, _, layer, _ = read(o)
+    v, tri, _, layer = read(o)
     uv, n = layer["own"].copy(), len(tri)
     label = islands(uv, tri)
     a, b, c = v[tri[:, 0]], v[tri[:, 1]], v[tri[:, 2]]
@@ -515,7 +503,7 @@ def open_to(meshes):
 def joined(name, p):
     """One mesh with everything someone wears, thinned, with a layout of its own. Its materials say what each face is."""
     rig, sources = grow(p)
-    spots, ends = joints_of(rig)
+    joints = joints_of(rig)
     pictures, made = [], []
     for o in sources:
         f = flat(o)
@@ -539,15 +527,15 @@ def joined(name, p):
     todo, seen = [], open_to(f for f, _ in made)
     for f, n in made:
         kinds = kinds_of(f, p)
-        names = sorted({k for k in kinds if k})
+        names = sorted(set(kinds))
         f.data.materials.clear()
         for k in names:
             f.data.materials.append(bpy.data.materials.new(f"{n}|{k}"))
-        f.data.polygons.foreach_set("material_index", np.array([names.index(k) if k else 0 for k in kinds], np.int32))
+        f.data.polygons.foreach_set("material_index", np.array([names.index(k) for k in kinds], np.int32))
         b = bmesh.new()
         b.from_mesh(f.data)
         b.faces.ensure_lookup_table()
-        bmesh.ops.delete(b, geom=[b.faces[i] for i, k in enumerate(kinds) if not k or (k == "skin" and not seen(b.faces[i]))], context="FACES")
+        bmesh.ops.delete(b, geom=[b.faces[i] for i, k in enumerate(kinds) if k == "skin" and not seen(b.faces[i])], context="FACES")
         if p.get("crew") and names == ["skin"]:
             # Gloves and long sleeves are thicker than the arms below them.
             b.normal_update()
@@ -576,7 +564,7 @@ def joined(name, p):
     keen = np.array([KEEN.get(k, 1) for k in kinds], float)
     keen[(kinds == "skin") & (face_at[:, 2] > p["raw"] * .845)] = 2.1
     lay(whole, keen)
-    return whole, pictures, dict(zip(NAMES, spots)), ends
+    return whole, pictures, joints
 
 
 def faces_of(o):
@@ -591,9 +579,8 @@ def faces_of(o):
 
 def shape_of(o, scale):
     """The corners of a shape as the viewer reads them: where, which way it faces, where on the sheet, what it is, and what holds it."""
-    v, tri, held, layer, _ = read(o)
+    v, tri, held, layer = read(o)
     kinds, _ = faces_of(o)
-    n = np.zeros_like(v)
     a, b, c = v[tri[:, 0]], v[tri[:, 1]], v[tri[:, 2]]
     flat_n = np.cross(b - a, c - a)
     # Corners at the same spot share their direction, so that seams don't show.
@@ -619,8 +606,8 @@ def shape_of(o, scale):
 
 def make(name):
     began, p = time.time(), dict(PEOPLE[name])
-    whole, pictures, J, ends = joined(name, p)
-    v, tri, _, layer, _ = read(whole)
+    whole, pictures, J = joined(name, p)
+    v, tri, _, layer = read(whole)
     kinds, which = faces_of(whole)
     face, own, at = spread(layer["sheet"], layer["own"], v[tri])
     sheet = paint(p, face, own, at, lean(v, tri, layer["own"]), kinds, (pictures, which), J)
@@ -640,7 +627,7 @@ def make(name):
         s["at"], s["normal"] = np.concatenate([np.round(s["at"] * 10000), s["role"][:, None]], 1), np.pad(np.round(s["normal"] * 127), ((0, 0), (0, 1)))
         data += b"".join(np.asarray(s[k]).astype(t).tobytes() for k, t in kinds_of_number.items())
     (ROOT / "made" / f"{name}.bin").write_bytes(data)
-    (ROOT / "made" / f"{name}.json").write_text(json.dumps({"name": name, "tall": p["tall"], "shapes": [[len(s["at"]), len(s["index"])] for s in shapes], "joints": [turned(J[n]) for n in NAMES], "ends": [turned(ends[k]) for k in ("head", "fingers_l", "fingers_r", "ball_l", "ball_r")]}))
+    (ROOT / "made" / f"{name}.json").write_text(json.dumps({"name": name, **{k: p[k] for k in ("tall", "pace", "hairs", "child") if k in p}, "shapes": [[len(s["at"]), len(s["index"])] for s in shapes], "joints": [turned(J[n]) for n in NAMES]}))
     print(name, [(len(s["at"]), len(s["index"]) // 3) for s in shapes], f"{(face >= 0).mean():.0%} of the sheet", round(time.time() - began, 1), "s", flush=True)
 
 

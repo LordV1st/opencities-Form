@@ -2,14 +2,15 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as THREE from "three";
 import { COMB, GRIP, ROUND } from "../src/engine/dustcart-shapes.ts";
-import { cartAt, emptied, planOf, streetsOf } from "../src/engine/round-plan.ts";
+import { beside, workOf } from "../src/engine/round-crew.ts";
+import { cartAt, emptied, MIDDLE, planOf, streetsOf } from "../src/engine/round-plan.ts";
 import { liftAt, roundsOf } from "../src/engine/rounds.ts";
 
 // A street to the east with four bins, two on each side, a street to the north that belongs to nobody, and the way back.
 const file = { names: ["Example Street", "Other Street"], streets: [[0, 0, 40, 0, 0, 2000, 0], [1, -1, 40, 2000, 0, 0, 1000]], bins: [[0, 0, 500, -520, 1500, -1900]], tours: [[0 * 8 + 3, 1 * 8, 1 * 8 + 4, 0 * 8 + 4]] };
 const streets = streetsOf(file), plan = planOf(file, streets, 0);
 
-test("the cart, the bins and the crew have the size of real ones", () => {
+test("the cart, the bins and the combs have the size of real ones", () => {
   const sizes = { cart: [9.5, 3.5], bin: [0.75, 1.07] };
   for (const [name, model] of Object.entries(ROUND)) for (const detail of [0, 1, 2]) {
     const g = model.shape(detail).build(); g.computeBoundingBox();
@@ -42,6 +43,28 @@ test("a tour empties every bin, stands still meanwhile, and never jumps", () => 
   assert.ok(Math.hypot(last.x, last.y) < 8, "it ends where it began");
 });
 
+test("the crew walks like people, never through each other, and never leaves anything halfway", () => {
+  // Three bins on one side, so that both have to use the same side of the cart.
+  const beside3 = { ...file, bins: [[0, 0, 500, 530, 560, 1500, -1540, -1580]] }, three = planOf(beside3, streets, 0);
+  let halts = 0;
+  for (const h of three.legs.flatMap((l) => l.halts)) {
+    const cart = beside(cartAt(three, h.come + 1), 0, MIDDLE), last = [null, null];
+    halts++;
+    for (let t = h.come; t < h.go; t += 0.05) {
+      const now = [0, 1].map((who) => workOf(cart, three.bins, h.crew[who], who, t));
+      now.forEach((w, who) => {
+        if (w && last[who]) assert.ok(Math.hypot(w.at.x - last[who].at.x, w.at.y - last[who].at.y) < 3.3 * 0.05, `someone runs at ${t.toFixed(1)} s`);
+        if (w) assert.ok([w.at.x, w.at.y, w.at.turn, w.gone, w.walk, w.lean, w.much].every(Number.isFinite) && w.walk >= 0 && w.walk <= 1);
+        last[who] = w;
+      });
+      if (now[0] && now[1]) assert.ok(Math.hypot(now[0].at.x - now[1].at.x, now[0].at.y - now[1].at.y) > 0.5, `they walk through each other at ${t.toFixed(1)} s`);
+    }
+    // Before the cart drives on, both are back.
+    assert.deepEqual([0, 1].map((who) => workOf(cart, three.bins, h.crew[who], who, h.go)), [null, null]);
+  }
+  assert.ok(halts >= 2);
+});
+
 test("the lift takes a bin up, turns it over and brings it back", () => {
   const [from, top, to] = [0, 0.5, 1].map(liftAt);
   assert.deepEqual([from.turn, from.lid, to.turn, to.lid].map((v) => Math.abs(v) < 1e-9), [true, true, true, true]);
@@ -54,7 +77,7 @@ const shownWith = (still) => {
   globalThis.document = { createElement: () => ({ getContext: () => g }) };
   try {
     const bodies = [], scene = new THREE.Scene(), uniforms = { uFar: { value: 5000 }, uNight: { value: 0 }, uSun: { value: new THREE.Vector3(0, 1, 0) } };
-    const rounds = roundsOf({ file, scene, ground: () => 3, decks: [], uniforms, defines: {}, small: false, scale: { value: 1000 }, dense: () => 1, bodies, rest: async () => {}, still, wake: () => {} });
+    const rounds = roundsOf({ file, renderer: null, scene, ground: () => 3, decks: [], uniforms, defines: {}, small: false, scale: { value: 1000 }, dense: () => 1, bodies, rest: async () => {}, still, wake: () => {} });
     return { rounds, bodies, scene, step: (dt, distance = 60) => rounds.step(dt, still ? 0 : dt, new THREE.Vector3(0, 40, 30), new THREE.Vector3(), distance, false) };
   } finally { delete globalThis.document; }
 };

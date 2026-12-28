@@ -1,13 +1,13 @@
 import * as THREE from "three";
-import { COMB, GRIP, ROUND } from "./dustcart-shapes.ts";
+import { crowdLater } from "./crowd.ts";
+import { AXLE, BUTTONS, COMB, GRIP, HANDLE, RAIL, ROUND, STEP } from "./dustcart-shapes.ts";
 import { fleetOf, type Pose } from "./fleet.ts";
-import { swing } from "./here.ts";
 import type { Ground } from "./hills.ts";
 import type { Act, Grip } from "./people-pose.ts";
-import { peopleOf, type Crowd } from "./people.ts";
-import { aimAt, far, finer, heightsOf, inksOf, shapeOf, sidesOf, timesOf, unevenOn, type Point } from "./ribbon.ts";
+import { aimAt, far, finer, heightsOf, inksOf, shapeOf, sidesOf, timesOf, unevenOn } from "./ribbon.ts";
 import { roadHeight } from "./road-height.ts";
-import { BASE, cartAt, emptied, planOf, streetsOf, type Job, type Plan, type RoundFile, type Spot } from "./round-plan.ts";
+import { behind, beside, DOCK, ease, holds, mix, stepOf, workOf, type Place } from "./round-crew.ts";
+import { BASE, cartAt, emptied, MIDDLE, planOf, streetsOf, type Plan, type RoundFile, type Spot } from "./round-plan.ts";
 import type { Body } from "./traffic.ts";
 
 /** What a page wants to see: the streets of each district in a color, or null for those that stay out of sight, the districts that a cart drives through, and the color of the bins that it takes. The file stays the same until the tours are gone again. */
@@ -16,7 +16,7 @@ export type Rounds = { file: RoundFile; colors: (string | null)[]; run: number[]
 export type RoundTap = { street: string; district: number } | { cart: number };
 export type RoundsShown = ReturnType<typeof roundsOf>;
 type Host = {
-  file: RoundFile; scene: THREE.Scene; ground: Ground; /** Roads on bridges, in half meters. */ decks: number[][]; /** The city's light, haze, weather and shadows. */ uniforms: Record<string, THREE.IUniform>; defines: Record<string, unknown>;
+  file: RoundFile; renderer: THREE.WebGLRenderer; scene: THREE.Scene; ground: Ground; /** Roads on bridges, in half meters. */ decks: number[][]; /** The city's light, haze, weather and shadows. */ uniforms: Record<string, THREE.IUniform>; defines: Record<string, unknown>;
   small: boolean; scale: THREE.IUniform<number>; dense: () => number; /** Every cart that is out now, for cars that brake for it. */ bodies: Body[]; /** Gives the page a moment between two pieces of work. */ rest: () => Promise<void>; still: boolean; wake: () => void;
 };
 
@@ -31,15 +31,8 @@ const PIECE = 40;
 const JOINS = 6;
 /** From how far on the dot over a cart shows, in meters. */
 const DOT = [90, 170] as const;
-/** The middle of the cart is this far ahead of the middle between its back axles. */
-const MIDDLE = BASE - ROUND.cart.axles[0];
 /** How far the combs climb and turn to empty a bin, and seconds after which an empty bin is gone from the curb. */
 const TIP = { up: 1.07, ahead: 0.32, turn: 2.35 }, GONE = 45;
-
-/** What the crew touches: the handle of a bin, over and behind its middle, and at the tail of the cart the rail over a step and the buttons, each to the side, over the road and ahead. `off` is how far behind the middle of a bin someone stands who holds it, and how much farther once it leans back. */
-const HANDLE = { up: 1, back: 0.385, wide: 0.17, off: 0.72, more: 0.4 }, AXLE = { up: 0.1, back: 0.27 }, LEAN = 0.42, STEP = { side: 0.97, ahead: -4.56, up: 0.46 }, RAIL = { side: 0.975, ahead: -4.32, up: [1.58, 1.88] }, BUTTONS = { side: 1.36, ahead: -4.06, up: 1.72 };
-/** How long someone takes from an empty comb to the buttons, in seconds. */
-const ASIDE = 1.15;
 
 /** A round mark with a bin on it, which keeps its size on the screen. */
 const dotVertex = /* glsl */ `
@@ -68,15 +61,8 @@ function signOf() {
 }
 
 const { sin, cos, PI, min, max, hypot, atan2 } = Math;
-const ease = (t: number) => { const k = min(1, max(0, t)); return k * k * (3 - 2 * k); }, mix = (a: number, b: number, t: number) => a + (b - a) * t, toward = (a: number, b: number, t: number) => a + swing(a, b) * t;
-const rgb = (hex: string) => new THREE.Color().setStyle(hex, THREE.LinearSRGBColorSpace);
 type Triple = [number, number, number];
 const PLAIN: Triple = [1, 1, 1];
-/** Someone or something on the ground: east, north, and which way it looks, from north to the east. */
-type Place = { x: number; y: number; turn: number };
-
-/** How far along its way someone is after a share of the time, and how fast: they start and end slowly, and walk evenly in between. */
-const RAMP = 0.25, glide = (t: number) => (t < RAMP ? (t * t) / (2 * RAMP) : t > 1 - RAMP ? 1 - RAMP - (1 - t) ** 2 / (2 * RAMP) : t - RAMP / 2) / (1 - RAMP), pace = (t: number) => min(1, max(0, t / RAMP), max(0, (1 - t) / RAMP)) / (1 - RAMP);
 
 /** How the lift stands, from 0 when it takes a bin to 1 when it sets it down: it climbs, turns the bin over, shakes it twice, and comes back. */
 export function liftAt(u: number) {
@@ -85,7 +71,7 @@ export function liftAt(u: number) {
 }
 
 /** The tours of the dustcarts through their districts. A street turns into the color of the bins once they have been emptied there. */
-export function roundsOf({ file, scene, ground, decks, uniforms, defines, small, scale, dense, bodies, rest, still, wake }: Host) {
+export function roundsOf({ file, renderer, scene, ground, decks, uniforms, defines, small, scale, dense, bodies, rest, still, wake }: Host) {
   const group = new THREE.Group(), trash: { dispose(): void }[] = [], keep = <T extends { dispose(): void }>(t: T) => { trash.push(t); return t; };
   scene.add(group);
   const road = roadHeight(ground, decks), onRoad = new THREE.Group(), fleet = keep(fleetOf(Object.values(ROUND), { group: onRoad, uniforms, defines, counts: KINDS.map((k) => ({ cart: 12, bin: 1200, comb: 24 })[k]), small }));
@@ -116,110 +102,74 @@ export function roundsOf({ file, scene, ground, decks, uniforms, defines, small,
   /** A pose in the scene. A place on the map counts to the north, and the scene to the south, so an angle from north to the east turns around. */
   const poseAt = (x: number, up: number, y: number, turn: number, more: Partial<Pose> = {}): Pose => ({ x, y: up, z: -y, turn: PI - turn, pitch: 0, size: 1, tint: PLAIN, roll: 0, steer: 0, brake: -1, door: 0, blink: 0, seed: 0.37, show: 1, ...more });
   /** Everything that belongs to one cart at this moment. */
-  type Seat = { spot: Spot; up: number; pitch: number; size: number; /** The middle of the cart, on the ground. */ x: number; y: number };
+  type Seat = Place & { spot: Spot; up: number; pitch: number; size: number };
   const seat = (spot: Spot, size: number): Seat => {
     const fx = sin(spot.turn), fy = cos(spot.turn), high = road(spot.x + fx * BASE, -(spot.y + fy * BASE), fx, -fy), low = road(spot.x, -spot.y, fx, -fy);
-    return { spot, size, x: spot.x + fx * MIDDLE, y: spot.y + fy * MIDDLE, up: low + ((high - low) * MIDDLE) / BASE, pitch: -atan2(high - low, BASE) };
+    // Its place is the middle of the cart, on the ground.
+    return { spot, size, ...beside(spot, 0, MIDDLE), up: low + ((high - low) * MIDDLE) / BASE, pitch: -atan2(high - low, BASE) };
   };
-  /** A spot that is counted from the middle of the cart: to its left, and ahead. */
-  const beside = ({ x, y, spot: { turn } }: Seat, left: number, ahead: number): Place => ({ x: x + sin(turn) * ahead - cos(turn) * left, y: y + cos(turn) * ahead + sin(turn) * left, turn });
   /** Puts something in that turns around a line across it, `dy` above and `dz` ahead of its own foot. */
   const turned = (kind: number, at: Place, up: number, pitch: number, dy: number, dz: number, more: Partial<Pose> = {}, shade = false) => {
     const lift = up - dy * cos(pitch) + dz * sin(pitch), ahead = -dy * sin(pitch) - dz * cos(pitch);
     fleet.put(kind, poseAt(at.x + sin(at.turn) * ahead, lift, at.y + cos(at.turn) * ahead, at.turn, { pitch, ...more }), false, 0, shade);
   };
-  /** The crew, once their shapes are here. They come when someone gets near a cart for the first time, and without them the carts go on alone. */
-  let crowd: Crowd | null = null, called = false, gone = false;
-  const call = async () => {
-    called = true;
-    const [shapes, sheets] = await Promise.all([import("./people/crew.ts"), small ? import("./people/crew-small.ts") : import("./people/crew-large.ts")]);
-    if (gone) return;
-    const made = keep(peopleOf({ ...shapes, ...sheets }, { group: onRoad, uniforms, defines, small, most: 24 }));
-    await made.ready;
-    if (!gone) { crowd = made; wake(); }
-  };
+  /** The crew. They come when someone gets near a cart for the first time, and without them the carts go on alone. */
+  const crew = crowdLater({ shapes: () => import("./people/crew.ts"), close: () => import("./people/crew-close.ts"), sheets: () => (small ? import("./people/crew-small.ts") : import("./people/crew-large.ts")) }, { renderer, group: onRoad, uniforms, defines, small, scale, most: 24, wake });
   /** One of the crew. They breathe by the clock of the tours, so that they hold still together with the carts. */
-  const person = (at: Place, up: number, who: number, act: Partial<Act>, show = 1, shade = true) => crowd?.put({ who, x: at.x, y: up, z: -at.y, turn: PI - at.turn, size: 1, show, shade, gone: 0, walk: 0, time: clock, seed: 0.2 + who * 0.4, ...act });
-  const behind = ({ x, y, turn }: Place, by: number): Place => ({ x: x - sin(turn) * by, y: y - cos(turn) * by, turn }), between = (a: Place, b: Place, t: number): Place => ({ x: mix(a.x, b.x, t), y: mix(a.y, b.y, t), turn: toward(a.turn, b.turn, t) });
-  /** Someone who walks from one place to another within some seconds, on a bow toward `via`: where they are after a share of that time, how they move their legs, and how far they still have to go. */
-  const walks = (a: Place, b: Place, t: number, seconds: number, via = between(a, b, 0.5)) => {
-    const k = glide(t), p = between(a, via, k), q = between(via, b, k), long = (hypot(b.x - a.x, b.y - a.y) + hypot(via.x - a.x, via.y - a.y) + hypot(b.x - via.x, b.y - via.y)) / 2, way = atan2(q.x - p.x, q.y - p.y), firm = min(1, long / 0.6);
-    const turn = toward(toward(a.turn, way, ease(t * 5) * firm), b.turn, max(1 - firm, ease(t * 5 - 4)));
-    return { at: { ...between(p, q, k), turn }, act: { gone: long * k, walk: min(1, (long * pace(t)) / seconds / 0.7) }, done: long * k, left: long * (1 - k) };
-  };
-  /** A hand at a spot that is counted like the place of someone who stands `up` high: `side` to their left, `ahead`, and `high` over the same zero as `up`. */
-  const grip = (at: Place, up: number, spot: Place, high: number, much: number, point: Grip["point"], palm: Grip["palm"]): Grip => { const dx = spot.x - at.x, dy = spot.y - at.y, s = sin(at.turn), c = cos(at.turn); return { at: [dy * s - dx * c, high - up, dx * s + dy * c], point, palm, much }; };
-  /** How firmly someone holds what is `far` away from where they stand to hold it. */
-  const holds = (far: number, over = 0.45) => ease(1 - far / over);
+  const person = (at: Place, up: number, who: number, act: Partial<Act>, show = 1, shade = true) => crew.crowd?.put({ who, x: at.x, y: up, z: -at.y, turn: PI - at.turn, size: 1, show, shade, gone: 0, walk: 0, time: clock, seed: 0.2 + who * 0.4, ...act });
+  /** A hand at a spot that is counted like the place of someone who stands `up` high, `high` over the same zero as `up`. */
+  const grip = (at: Place, up: number, spot: Pick<Place, "x" | "y">, high: number, much: number, point: Grip["point"], palm: Grip["palm"]): Grip => { const dx = spot.x - at.x, dy = spot.y - at.y, s = sin(at.turn), c = cos(at.turn); return { at: [dy * s - dx * c, high - up, dx * s + dy * c], point, palm, much }; };
   /** Both hands on the handle of a bin that leans back by some angle. */
-  const pushing = (at: Place, up: number, bin: Place, foot: number, lean: number, much: number): Partial<Act> => {
-    const dy = HANDLE.up - AXLE.up, dz = HANDLE.back - AXLE.back, high = foot + AXLE.up + dy * cos(lean) - dz * sin(lean), bar = behind(bin, AXLE.back + dy * sin(lean) + dz * cos(lean));
-    const [left, right] = [1, -1].map((e) => grip(at, up, { x: bar.x - cos(bin.turn) * e * HANDLE.wide, y: bar.y + sin(bin.turn) * e * HANDLE.wide, turn: 0 }, high, much, [-e * 0.15, -0.35, 1], [0, -1, -0.2]));
+  const pushing = (at: Place, up: number, bin: Place, lean: number, much: number): Partial<Act> => {
+    const dy = HANDLE.up - AXLE.up, dz = HANDLE.back - AXLE.back, high = ground(bin.x, -bin.y) + AXLE.up + dy * cos(lean) - dz * sin(lean), bar = behind(bin, AXLE.back + dy * sin(lean) + dz * cos(lean));
+    const [left, right] = [1, -1].map((e) => grip(at, up, beside(bar, e * (HANDLE.half - 0.03), 0), high, much, [-e * 0.15, -0.35, 1], [0, -1, -0.2]));
     return { left, right, lean: 0.03 + 0.09 * much };
   };
   /** Both hands on the rail over a step. */
   const riding = (cart: Seat, e: number, at: Place, up: number, much: number): Partial<Act> => {
-    const rail = beside(cart, e * RAIL.side, RAIL.ahead), foot = cart.up + -RAIL.ahead * sin(cart.pitch), [low, high] = RAIL.up, hand = (s: number, y: number) => grip(at, up, rail, foot + y, much, [-s * 0.75, 0.1, 0.6], [-s * 0.5, 0, 0.85]);
+    const rail = beside(cart, e * RAIL.side, RAIL.ahead), foot = cart.up - RAIL.ahead * sin(cart.pitch), hand = (s: number) => grip(at, up, rail, foot + RAIL.from + (s === e ? 0.08 : 0.38), much, [-s * 0.75, 0.1, 0.6], [-s * 0.5, 0, 0.85]);
     // The hand on the side of the road is lower, and they look past the cart.
-    return { left: hand(1, e > 0 ? low : high), right: hand(-1, e > 0 ? high : low), look: [e * 0.5 * much * (0.6 + 0.4 * sin(clock * 0.35 + e)), 0] };
+    return { left: hand(1), right: hand(-1), look: [e * 0.5 * much * (0.6 + 0.4 * sin(clock * 0.35 + e)), 0] };
   };
 
   /** Draws the combs and whoever works at a halt, and says which bins aren't at the curb meanwhile. */
   const work = ({ bins }: Plan, cart: Seat, busy: Set<number>) => {
-    const { halt, before, turning } = cart.spot, bottom = (p: Place) => ground(p.x, -p.y);
+    const { halt, before, turning } = cart.spot, level = cart.up + 4.6 * sin(cart.pitch), onStep = cart.up + STEP.up - STEP.ahead * sin(cart.pitch);
+    // Whoever doesn't stay on their step gets out of the cab at the start of a halt, and in again at its end.
+    const here = halt ? (before?.rides ? 1 : min(1, (clock - halt.come) / 0.4)) * (halt.rides ? 1 : min(1, max(0, (halt.go - clock) / 0.4))) : Number(!turning && (before?.rides ?? false));
     for (const who of [0, 1]) {
-      const e = who ? -1 : 1, jobs: Job[] = halt?.crew[who] ?? [], step = beside(cart, e * STEP.side, STEP.ahead), onStep = cart.up + STEP.up - STEP.ahead * sin(cart.pitch);
-      let rest = liftAt(0);
-      const job = jobs.find((j) => clock < j.end), lifts = job && clock >= job.lift && clock < job.bring;
-      if (lifts) rest = liftAt((clock - job.lift) / (job.bring - job.lift));
-      const comb = beside(cart, e * COMB.side, rest.back), level = cart.up + 4.6 * sin(cart.pitch);
-      turned(kindOf.comb, comb, level + rest.up, rest.turn + cart.pitch, GRIP, 0);
-      /** Someone on the way between a step and the ground, `far` from the step. */
-      const near = (at: Place, act: Partial<Act>, far: number, show = 1) => { const up = mix(onStep, bottom(at), ease(far / 0.6)); person(at, up, who, { ...act, ...riding(cart, e, at, up, holds(far, 0.35)) }, show, far > 0.3); };
-      /** Someone behind the handle of a bin that stands somewhere, on their way to it or from it. */
-      const last = jobs[jobs.length - 1], handle = (b: Place) => behind(b, HANDLE.off), set = (b: Place): Place => ({ x: b.x, y: b.y, turn: b.turn + PI });
-      if (!halt || !job) {
-        // On the way to the next bins they stand on the steps with their hands on the rail, or sit in the cab.
-        if (turning) continue;
-        if (halt && last && clock < last.home) { const from = handle(set(bins[last.bin])), { at, act, left } = walks(from, step, (clock - last.end) / (last.home - last.end), last.home - last.end); near(at, act, left); }
-        else if (halt ? halt.rides : before?.rides) near(step, {}, 0);
-        else if (halt) near(step, {}, 0, min(1, max(0, (halt.go - clock) / 0.4)));
+      const e = who ? -1 : 1, now = halt && workOf(cart, bins, halt.crew[who], who, clock), job = now?.job, lifts = job && now.buttons !== undefined, lift = liftAt(lifts ? (clock - job.lift) / (job.bring - job.lift) : 0), comb = beside(cart, e * COMB.side, lift.back);
+      turned(kindOf.comb, comb, level + lift.up, lift.turn + cart.pitch, GRIP, 0);
+      if (!now) {
+        // They stand on their steps with their hands on the rail.
+        if (here) { const at = stepOf(cart, who); person(at, onStep, who, riding(cart, e, at, onStep, 1), here, false); }
         continue;
       }
-      const index = jobs.indexOf(job), bin: Place = bins[job.bin], old = index ? handle(set(bins[jobs[index - 1].bin])) : null, docked = beside(cart, e * COMB.side, COMB.back - 0.36);
-      if (clock < job.pull) {
-        const long = job.pull - job.walk, { at, act, done, left } = walks(old ?? step, handle(bin), max(0, (clock - job.walk) / long), long);
-        if (!old && done < 0.6) near(at, act, done, before?.rides ? 1 : min(1, (clock - halt.come) / 0.4));
-        else { const up = bottom(at); person(at, up, who, { ...act, ...pushing(at, up, bin, bottom(bin), 0, holds(left)) }); }
-        continue;
-      }
-      busy.add(job.bin);
+      const { at, bin, lean, much, step, buttons } = now, act: Partial<Act> = { gone: now.gone, walk: now.walk }, foot = ground(at.x, -at.y);
+      if (step !== undefined) { const up = mix(onStep, foot, ease(step / 0.6)); person(at, up, who, { ...act, ...riding(cart, e, at, up, holds(step, 0.35)) }, here, step > 0.3); continue; }
+      if (job && clock >= job.pull) busy.add(job.bin);
       if (lifts) {
-        turned(kindOf.bin, comb, level + rest.up, rest.turn + cart.pitch, COMB.up, 0.36, { tint, roll: rest.lid });
-        // Meanwhile they step aside, to the buttons, and watch the bin.
-        const t = min(1, (clock - job.lift) / ASIDE), back = max(0, (clock - job.bring) / ASIDE + 1), from = handle(docked), spot = beside(cart, e * 1.88, -4.2), aside: Place = { ...spot, turn: spot.turn + (e * PI) / 2 }, via = beside(cart, e * 1.8, -5.5);
-        const { at, act, done, left } = back ? walks(aside, from, back, ASIDE, via) : walks(from, aside, t, ASIDE, via), up = bottom(at), far = back ? done : left, press = grip(at, up, beside(cart, e * BUTTONS.side, BUTTONS.ahead), level + BUTTONS.up, holds(far, 0.3), [0, 0.35, 1], [0, -1, 0.3]);
-        person(at, up, who, { ...act, [e > 0 ? "left" : "right"]: press, look: [-e * 0.7 * holds(far, 0.8), 0.3 * holds(far, 0.8)] });
+        turned(kindOf.bin, comb, level + lift.up, lift.turn + cart.pitch, COMB.up, DOCK, { tint, roll: lift.lid });
+        const press = grip(at, foot, beside(cart, e * (BUTTONS.side + 0.03), BUTTONS.ahead), level + BUTTONS.up, holds(buttons!, 0.3), [0, 0.35, 1], [0, -1, 0.3]);
+        person(at, foot, who, { ...act, [e > 0 ? "left" : "right"]: press, look: [-e * 0.7 * holds(buttons!, 0.8), 0.3 * holds(buttons!, 0.8)] });
         continue;
       }
-      // The bin leans back on its wheels while it is pushed, and whoever pushes it steps back for that.
-      const out = clock >= job.bring, long = out ? job.end - job.bring : job.lift - job.pull, t = (clock - (out ? job.bring : job.pull)) / long, [a, b] = out ? [docked, set(bin)] : [bin, docked], k = glide(t), at = between(a, b, k), tilt = ease(min(1, t * long * 1.6, (1 - t) * long * 1.6)), lean = LEAN * tilt, way = hypot(b.x - a.x, b.y - a.y), me = behind(at, HANDLE.off + HANDLE.more * tilt), up = bottom(me);
-      turned(kindOf.bin, behind(at, AXLE.back), bottom(at) + AXLE.up, -lean, AXLE.up, -AXLE.back, { tint }, true);
-      person(me, up, who, { gone: way * k - HANDLE.more * tilt, walk: min(1, (way * pace(t)) / long / 0.7), ...pushing(me, up, at, bottom(at), lean, 1) });
+      if (job && clock >= job.pull) turned(kindOf.bin, behind(bin!, AXLE.back), ground(bin!.x, -bin!.y) + AXLE.up, -lean, AXLE.up, -AXLE.back, { tint }, true);
+      person(at, foot, who, bin ? { ...act, ...pushing(at, foot, bin, lean, much) } : act);
     }
   };
 
   const goAll = (dt: number, eye: THREE.Vector3, look: THREE.Vector3, distance: number, street: boolean) => {
     // From above, a cart is larger than life, like the other vehicles.
     const size = street ? 1 : 1 + min(1, max(0, (distance - 110) / 700)) + 0.4 * min(1, max(0, (distance - 800) / 1700)), near = small ? CURB.small : CURB.large;
-    fleet.begin(eye, look, scale.value, dt); crowd?.begin(eye, look, scale.value);
+    fleet.begin(eye, look, scale.value, dt); crew.crowd?.begin(eye, look);
     bodies.length = 0;
     let many = 0;
     for (const district of shown!.run) {
       const now = plan(district), t = min(clock, now.long), spot = cartAt(now, t), cart = seat(spot, size), works = spot.halt || spot.turning || (spot.before?.rides && spot.next), away = hypot(cart.x - eye.x, cart.up - eye.y, -cart.y - eye.z), busy = new Set<number>();
       fleet.put(kindOf.cart, poseAt(cart.x, cart.up, cart.y, spot.turn, { pitch: cart.pitch, size, tint, roll: spot.roll, steer: spot.steer, brake: spot.halt || spot.speed < 0.2 ? 1 : 0, blink: works ? 2 : 0 }));
       spots.setXYZ(many++, cart.x, cart.up + 4, -cart.y);
-      if (away < 2 * CREW && !called) call().catch(() => {});
+      if (away < 2 * CREW) crew.call();
       if (away < CREW && size < 1.25 && t < now.long) work(now, cart, busy);
       if (rate <= 2) for (const a of [-3.6, -1.2, 1.2, 3.6]) { const p = beside(cart, 0, a); bodies.push({ x: p.x, y: cart.up, z: -p.y, r: 1.25 }); }
       // There are hundreds of bins, so those too far away are left out before anything else is worked out.
@@ -231,7 +181,7 @@ export function roundsOf({ file, scene, ground, decks, uniforms, defines, small,
         if (show > 0.01) fleet.put(kindOf.bin, poseAt(b.x, now.feet[i], b.y, b.turn + (empty ? PI : 0), { tint, show, size: min(1.7, size) }), false);
       }
     }
-    crowd?.end();
+    crew.crowd?.end();
     if (fleet.end()) wake();
     spots.needsUpdate = true; dots.geometry.setDrawRange(0, many);
   };
@@ -246,7 +196,7 @@ export function roundsOf({ file, scene, ground, decks, uniforms, defines, small,
       const redrawn = String(shown?.colors) !== String(next.colors), again = !redrawn && String(shown?.run) === String(next.run), list = redrawn ? stripsOf(next) : strips;
       let since = performance.now();
       for (const [make, keys] of [[plan, next.run], [ribbon, list]] as const) for (const key of keys) { make(key); if (performance.now() - since > PIECE) { await rest(); if (mine !== asked) return; since = performance.now(); } }
-      shown = next; strips = list; uDone.value.copy(rgb(next.bin)); tint = uDone.value.toArray() as Triple;
+      shown = next; strips = list; uDone.value.setStyle(next.bin, THREE.LinearSRGBColorSpace); tint = uDone.value.toArray() as Triple;
       if (redrawn) { lines[0].geometry.dispose(); const shape = shapeOf(strips.map((street) => ({ ...ribbon(street), color: next.colors[streets[street].district]! }))); for (const mesh of lines) mesh.geometry = shape; }
       if (!again) {
         clock = 0;
@@ -311,6 +261,8 @@ export function roundsOf({ file, scene, ground, decks, uniforms, defines, small,
     },
     /** How far the tours are: the time, how long the longest takes, how many seconds of it go by in one, and for each cart where it is and how many of its bins are empty. */
     status: () => (wanted && shown ? { at: clock, long: longest(), playing, pace: rate, carts: shown.run.map((district) => { const now = plan(district), t = min(clock, now.long), { x, y } = cartAt(now, t); return { district, at: [x, -y] as [number, number], bins: now.bins.length, emptied: emptied(now, t) }; }) } : null),
-    dispose() { gone = true; group.removeFromParent(); lines[0].geometry.dispose(); bodies.length = 0; for (const t of trash) t.dispose(); },
+    /** After the graphics chip lost everything. */
+    again: () => crew.again(),
+    dispose() { crew.dispose(); group.removeFromParent(); lines[0].geometry.dispose(); bodies.length = 0; for (const t of trash) t.dispose(); },
   };
 }

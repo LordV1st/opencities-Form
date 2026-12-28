@@ -15,10 +15,13 @@ await MeshoptEncoder.ready;
 
 /** Writes each number as the change from the corner before it, with its low bytes apart from its high ones. That packs a third smaller, and `shapeOf` in people.ts reads it. */
 function packed(name) {
-  const { shapes, ...figure } = JSON.parse(readFileSync(join(made, `${name}.json`), "utf8")), file = readFileSync(join(made, `${name}.bin`)), bytes = [];
+  /** The most detailed shape goes into a file of its own, since most people are only seen from farther away. */
+  const files = [[], []];
+  const { shapes, ...figure } = JSON.parse(readFileSync(join(made, `${name}.json`), "utf8")), file = readFileSync(join(made, `${name}.bin`));
   let at = 0;
   const take = (List, n) => { const long = n * List.BYTES_PER_ELEMENT, list = new List(file.buffer.slice(file.byteOffset + at, file.byteOffset + at + long)); at += long; return list; };
-  for (const [corners, count] of shapes) {
+  shapes.forEach(([corners, count], level) => {
+    const bytes = files[Math.min(1, level)];
     const lists = LISTS.map(([List, wide]) => take(List, corners * wide)), index = Uint32Array.from(take(Uint16Array, count)), [place, used] = MeshoptEncoder.reorderMesh(index, true, false);
     if (used !== corners) throw new Error(`${name} has ${corners - used} corners that no triangle uses`);
     lists.forEach((list, l) => {
@@ -34,8 +37,8 @@ function packed(name) {
     let next = 0;
     const back = Array.from(index, (i) => { const n = next - i; if (!n) next++; return n; });
     bytes.push(back.map((n) => n & 255), back.map((n) => n >> 8));
-  }
-  return { figure: { ...figure, shapes }, bytes: Buffer.from(bytes.flat()) };
+  });
+  return { figure: { ...figure, shapes }, files: files.map((bytes) => Buffer.from(bytes.flat())) };
 }
 
 const write = (name, about, what) => {
@@ -44,8 +47,9 @@ const write = (name, about, what) => {
   console.log(`${name}: ${(text.length / 1024).toFixed(0)} KB`);
 };
 for (const [set, names] of Object.entries(SETS)) {
-  const all = names.map(packed);
-  write(set, "People, as people.ts reads them.", { FIGURES: all.map((p) => p.figure), BYTES: Buffer.concat(all.map((p) => p.bytes)).toString("base64") });
+  const all = names.map(packed), [close, others] = [0, 1].map((i) => Buffer.concat(all.map((p) => p.files[i])).toString("base64"));
+  write(set, "People, as people.ts reads them, without their most detailed shapes.", { FIGURES: all.map((p) => p.figure), BYTES: others });
+  write(`${set}-close`, "Their most detailed shapes.", { BYTES: close });
   for (const [size, side] of Object.entries(SIDES)) write(`${set}-${size}`, `Their skin and clothes, ${side} pixels wide.`, {
     SHEETS: await Promise.all(names.map(async (n) => `data:image/webp;base64,${(await sharp(join(made, `${n}.png`)).resize(side, side).webp({ quality: 74, alphaQuality: 60, effort: 6, exact: true }).toBuffer()).toString("base64")}`)),
   });

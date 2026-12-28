@@ -464,14 +464,15 @@ export function checkStreetThings(b, { reach, sources = [] }) {
   return bad;
 }
 
+/** Whether a line of whole numbers, each point as the change from the one before, stays within so much of the center. */
+const staysIn = (d, far) => { let x = 0, y = 0; for (let i = 0; i < d.length; i += 2) { x += d[i]; y += d[i + 1]; if (!(Math.abs(x) <= far && Math.abs(y) <= far)) return false; } return d.every(Number.isInteger); };
 /** `parking.json` holds the places to park, and the lines between cars. */
 export function checkParking(b, { reach, sources = [] }) {
   const again = 'Run "npm run things" again', bad = credited(b, sources), far = reach * 10 + 5000;
   if (day(b.read)) bad.push(`needs the day the map was "read". ${again}`);
   if (!Array.isArray(b.lots) || !Array.isArray(b.rows)) return [...bad, `needs its "lots" and "rows". ${again}`];
-  const inside = (d) => { let x = 0, y = 0; for (let i = 0; i < d.length; i += 2) { x += d[i]; y += d[i + 1]; if (!(Math.abs(x) <= far && Math.abs(y) <= far)) return false; } return d.every(Number.isInteger); };
-  if (b.lots.some(([paved, ...d]) => ![0, 1, 2, 3, 4].includes(paved) || d.length < 6 || d.length % 2 || !inside(d))) bad.push(`has a lot in "lots" that is off the map or has no paving from 0 to 4. ${again}`);
-  for (const k of ["rows", "whole"]) if ((b[k] ?? []).some(([wide, ...d]) => !(wide >= 5 && wide <= 60) || d.length < 8 || d.length % 4 || !inside(d))) bad.push(`has a row in "${k}" without a width from 5 to 60 centimeters, or with fewer than two lines`);
+  if (b.lots.some(([paved, ...d]) => ![0, 1, 2, 3, 4].includes(paved) || d.length < 6 || d.length % 2 || !staysIn(d, far))) bad.push(`has a lot in "lots" that is off the map or has no paving from 0 to 4. ${again}`);
+  for (const k of ["rows", "whole"]) if ((b[k] ?? []).some(([wide, ...d]) => !(wide >= 5 && wide <= 60) || d.length < 8 || d.length % 4 || !staysIn(d, far))) bad.push(`has a row in "${k}" without a width from 5 to 60 centimeters, or with fewer than two lines`);
   return bad;
 }
 
@@ -504,14 +505,10 @@ export function checkParkedCars(b, { reach, sources = [] }) {
 
 /** `strolls.json` holds the lines that people walk along in pedestrian streets. */
 export function checkStrolls(b, { reach, sources = [] }) {
-  const again = 'Run "npm run strolls" again', bad = credited(b, sources), far = reach * 10;
+  const again = 'Run "npm run strolls" again', bad = credited(b, sources);
+  if (day(b.read)) bad.push(`needs the day the map was "read". ${again}`);
   if (!Array.isArray(b.ways) || !b.ways.length || b.ways.length > 200) return [...bad, `needs 1 to 200 "ways". ${again}`];
-  b.ways.forEach((d, i) => {
-    let [x, y, on] = [0, 0, true];
-    if (!Array.isArray(d) || d.length < 4 || d.length % 2 || !d.every(Number.isInteger)) return void bad.push(`way ${i + 1} needs two points or more, each as whole tenths of a meter east and north. ${again}`);
-    for (let k = 0; k < d.length; k += 2) { x += d[k]; y += d[k + 1]; on &&= Math.abs(x) <= far && Math.abs(y) <= far; }
-    if (!on) bad.push(`way ${i + 1} leaves the map. ${again}`);
-  });
+  b.ways.forEach((d, i) => { if (!Array.isArray(d) || d.length < 4 || d.length % 2 || !staysIn(d, reach * 10)) bad.push(`way ${i + 1} is off the map, or isn't a line of whole tenths of a meter. ${again}`); });
   return bad;
 }
 

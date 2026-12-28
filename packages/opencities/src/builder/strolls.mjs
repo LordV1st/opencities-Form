@@ -2,31 +2,21 @@
 // OpenStreetMap. Who walks there is made up, so the file holds only lines, and `engine/passers.ts` lets people walk along them.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { extrasIn, sceneIn } from "./apart.mjs";
-import { thingsWith, treesWith } from "./extras.mjs";
+import { NEEDS } from "../engine/passers.ts";
+import { wholeOf } from "./apart.mjs";
 import { readExtract } from "./extract.mjs";
-import { away, boxOf, insideOf, metersFrom, simplify, squareMeters } from "./geo.mjs";
+import { NOTHING } from "./extras.mjs";
+import { away, boxOf, cheapestFirst, dice, homesIn, insideOf, METERS, metersFrom, simplify, squareMeters } from "./geo.mjs";
 import { deltas, together } from "./paving.mjs";
 
 const SOURCE = "OpenStreetMap contributors", QUESTIONS = [['way["highway"="pedestrian"]["area"="yes"]'], ['way["highway"~"^(footway|path|pedestrian|living_street|residential|service|unclassified|tertiary|secondary)$"]']];
-/** Meters along a square of the grid that the ways are looked for on, and how far people keep from walls and from things such as lamps. */
-const CELL = 0.5, WALL = 0.7, THING = 0.75;
+/** Meters along a square of the grid that the ways are looked for on, and how thick a thing such as a lamp or a tree is, from its middle. */
+const CELL = 0.5, THICK = 0.2;
 /** Only squares with this many shops around them have people, and a shop belongs to one that is at most `REACH` meters away. */
 const SHOPS = 5, REACH = 14;
 /** One way for this many square meters, though never more than `MOST` in a place, and the shortest and the longest way in meters. */
 const EACH = 170, MOST = 60, SHORT = 45, LONG = 420;
 
-/** Numbers between 0 and 1 that are the same every time. */
-const chances = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32; };
-/** A row of open spots, the cheapest first. */
-function queue() {
-  const heap = [];
-  return {
-    get size() { return heap.length; },
-    add(cost, what) { let i = heap.push([cost, what]) - 1; while (i) { const up = (i - 1) >> 1; if (heap[up][0] <= heap[i][0]) break; [heap[up], heap[i]] = [heap[i], heap[up]]; i = up; } },
-    take() { const [first] = heap, last = heap.pop(); if (heap.length) { heap[0] = last; for (let i = 0; ;) { let k = i; for (const c of [2 * i + 1, 2 * i + 2]) if (c < heap.length && heap[c][0] < heap[k][0]) k = c; if (k === i) break; [heap[k], heap[i]] = [heap[i], heap[k]]; i = k; } } return first; },
-  };
-}
 /** Rounds the corners of a line, whose ends stay where they are. */
 const rounded = (line) => [line[0], ...line.slice(1).flatMap((q, i) => { const p = line[i]; return [0.25, 0.75].map((t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); }), line[line.length - 1]];
 
@@ -35,17 +25,17 @@ const close = ([x, y], [a, b, c, d], by) => x > a - by && x < c + by && y > b - 
 
 /** Ways over one square. `ring` is its outline, `walls` are the outlines of buildings, `things` spots that people walk around, and `doors` where they come from and go to, all in meters. */
 export function strollsOf({ ring, walls, things, doors, most = MOST, seed = 1 }) {
-  const [x0, y0, x1, y1] = boxOf(ring), wide = Math.ceil((x1 - x0) / CELL) + 1, deep = Math.ceil((y1 - y0) / CELL) + 1, on = insideOf(ring), chance = chances(seed), room = new Float32Array(wide * deep).fill(-1);
+  const [x0, y0, x1, y1] = boxOf(ring), wide = Math.ceil((x1 - x0) / CELL) + 1, deep = Math.ceil((y1 - y0) / CELL) + 1, on = insideOf(ring), chance = dice(seed), room = new Float32Array(wide * deep).fill(-1);
   const at = (i) => [x0 + (i % wide) * CELL, y0 + Math.floor(i / wide) * CELL], homes = walls.map((r) => [r, boxOf(r)]).filter(([, [a, b, c, d]]) => a < x1 + 2 && c > x0 - 2 && b < y1 + 2 && d > y0 - 2);
   // How much room there is around each spot.
   for (let i = 0; i < room.length; i++) {
     const p = at(i);
     if (!on(p)) continue;
-    let free = Math.min(4, ...things.map((t) => Math.hypot(t[0] - p[0], t[1] - p[1]) - THING + WALL));
-    for (const [r, box] of homes) if (free > WALL && close(p, box, 4)) free = Math.min(free, away(p, r));
+    let free = Math.min(4, ...things.map((t) => Math.hypot(t[0] - p[0], t[1] - p[1]) - THICK));
+    for (const [r, box] of homes) if (free > NEEDS && close(p, box, 4)) free = Math.min(free, away(p, r));
     room[i] = free;
   }
-  const open = (i) => room[i] >= WALL, all = [...room.keys()].filter(open);
+  const open = (i) => room[i] >= NEEDS, all = [...room.keys()].filter(open);
   const ends = doors.flatMap((d) => { let best = -1, near = REACH; for (const i of all) { const p = at(i), far = Math.hypot(p[0] - d[0], p[1] - d[1]); if (far < near) { near = far; best = i; } } return best < 0 ? [] : [best]; });
   if (new Set(ends).size < 2) return [];
   const steps = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, b]) => [a, b, Math.hypot(a, b) * CELL]);
@@ -55,10 +45,10 @@ export function strollsOf({ ring, walls, things, doors, most = MOST, seed = 1 })
   for (let tries = 0; out.length < most && tries < most * 6; tries++) {
     const [from, to] = [0, 0].map(() => ends[Math.floor(chance() * ends.length)]), [a, b] = [at(from), at(to)], straight = Math.hypot(a[0] - b[0], a[1] - b[1]);
     if (straight < SHORT || straight > LONG) continue;
-    const likes = liked(), cost = new Map([[from, 0]]), before = new Map(), list = queue(), done = new Set();
-    list.add(straight, from);
+    const likes = liked(), cost = new Map([[from, 0]]), before = new Map(), list = cheapestFirst(), done = new Set();
+    list.push(straight, from);
     while (list.size) {
-      const [, i] = list.take();
+      const [, i] = list.pop();
       if (i === to) break;
       if (done.has(i)) continue;
       done.add(i);
@@ -66,8 +56,8 @@ export function strollsOf({ ring, walls, things, doors, most = MOST, seed = 1 })
       for (const [dx, dy, l] of steps) {
         const x = cx + dx, y = cy + dy, k = y * wide + x;
         if (x < 0 || y < 0 || x >= wide || y >= deep || !open(k) || done.has(k)) continue;
-        const p = at(k), c = cost.get(i) + l * (likes(p) + 1.6 * Math.exp((WALL - room[k]) / 0.5));
-        if (c < (cost.get(k) ?? Infinity)) { cost.set(k, c); before.set(k, i); list.add(c + Math.hypot(p[0] - b[0], p[1] - b[1]) * 0.65, k); }
+        const p = at(k), c = cost.get(i) + l * (likes(p) + 1.6 * Math.exp((NEEDS - room[k]) / 0.5));
+        if (c < (cost.get(k) ?? Infinity)) { cost.set(k, c); before.set(k, i); list.push(c + Math.hypot(p[0] - b[0], p[1] - b[1]) * 0.65, k); }
       }
     }
     if (!before.has(to)) continue;
@@ -84,12 +74,12 @@ export const waysOut = (ring, lines) => { const on = insideOf(ring); return line
 /** Writes `strolls.json`. */
 export function addStrolls(folder, say, { extract }) {
   if (!extract) throw new Error("Say where the map is: --extract map.osm.pbf");
-  const read = (name) => (existsSync(join(folder, name)) ? JSON.parse(readFileSync(join(folder, name), "utf8")) : null), place = read("place.json"), to = metersFrom(place.center), scene = sceneIn(folder), extras = place.apart ? extrasIn(folder) : [];
-  const corners = (d) => { const l = []; for (let i = 0; i + 1 < d.length; i += 2) l.push([d[i] / 2, d[i + 1] / 2]); return l; }, [lat, lon] = place.center, high = (place.reach + 100) / 111_320, box = [lat - high, lon - high * 2, lat + high, lon + high * 2];
+  // The map with everything that is kept in parts, as the site shows it.
+  const { place, scene, files } = wholeOf(folder), raw = (name) => files[name] ?? (existsSync(join(folder, name)) ? readFileSync(join(folder, name)) : null), read = (name) => JSON.parse(raw(name) ?? "null"), to = metersFrom(place.center);
+  const [lat, lon] = place.center, high = (place.reach + 100) / METERS, box = [lat - high, lon - high * 2, lat + high, lon + high * 2];
   const [squares, streets] = ((maps) => QUESTIONS.map((_, i) => together(maps.map((m) => m[i])).map((w) => w.geometry.filter(Boolean).map((p) => to([p.lat, p.lon])))))(extract.split(",").map((file) => readExtract(file, QUESTIONS, box)));
-  const walls = [...scene.parts.map((p) => [p, p.findIndex((v) => typeof v === "string" && /^[wr]\d/.test(v))]).filter(([, i]) => i > 0).map(([p, i]) => corners(p.slice(i + 1))), ...scene.buildings.map((b) => corners(b.slice(2)))];
-  const stands = read("street-things.json"), things = stands ? Object.values(thingsWith(stands, extras, place.center)).filter(Array.isArray).flat().map(([x, y]) => [x / 10, y / 10]) : [], forest = existsSync(join(folder, "trees.bin")) ? readFileSync(join(folder, "trees.bin")) : Buffer.alloc(0);
-  const trees = treesWith(new Int16Array(forest.buffer.slice(forest.byteOffset, forest.byteOffset + forest.length)), extras, place.center);
+  const stands = read("street-things.json") ?? NOTHING, forest = raw("trees.bin") ?? Buffer.alloc(0), trees = new Int16Array(forest.buffer.slice(forest.byteOffset, forest.byteOffset + forest.length)), walls = homesIn(scene);
+  const things = Object.keys(NOTHING).flatMap((k) => stands[k] ?? []).map(([x, y]) => [x / 10, y / 10]);
   for (let i = 0; i < trees.length; i += 3) if (trees[i + 2]) things.push([trees[i] / 2, trees[i + 1] / 2]);
   const shops = (read("street.json")?.shops ?? []).map((s) => to(s.at));
   const busy = squares.map((ring) => ({ ring, box: boxOf(ring) })).map((s) => ({ ...s, doors: shops.filter((p) => close(p, s.box, REACH) && away(p, s.ring) < REACH) })).filter((s) => s.doors.length >= SHOPS);

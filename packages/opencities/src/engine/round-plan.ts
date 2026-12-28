@@ -1,7 +1,9 @@
 // How a dustcart goes through its district, second by second: where it drives, where it halts, and who brings which bin. Nothing here draws.
 import { alongAt, needed, rideOf, spotAt, type Ride, type Way } from "./bus-times.ts";
+import { COMB, ROUND as SHAPES } from "./dustcart-shapes.ts";
 import { swing } from "./here.ts";
 import { far, pointsOf, sidesOf, type Point } from "./ribbon.ts";
+import { beside, crewOf } from "./round-crew.ts";
 
 /**
  * The streets, bins and tours of a place, as `eigene-seite/muell.mjs` writes them. Lengths are in decimeters east and north of the center.
@@ -13,7 +15,7 @@ export type RoundFile = { names: string[]; streets: number[][]; bins: number[][]
 export type Street = { name: number; district: number; room: number; line: Point[]; long: number };
 /** A bin at the curb: the place of its street in the list, where it stands, in meters east and north, which way its front looks, as an angle from north to the east, and when it is empty. */
 export type Bin = { street: number; x: number; y: number; turn: number; done: number };
-/** What one of the crew does with one bin, in seconds from the start of the tour: the walk to it, the way to the comb, the lift, the way back, and its end. */
+/** When one of the crew does what with one bin, in seconds from the start of the tour: the walk to it, the way to the comb, the lift, the way back, and its end. `round-crew.ts` plans it. */
 export type Job = { bin: number; walk: number; pull: number; lift: number; bring: number; end: number; /** When they are back on their step, if this was the last one. */ home: number };
 export type Halt = { /** How far along its way the cart stands. */ s: number; come: number; go: number; /** The jobs of the one on the left and of the one on the right. */ crew: [Job[], Job[]]; /** The next halt is so close that the crew stays on the steps. */ rides: boolean };
 /** One way without turning around. `s` counts along it to the middle between the back axles. */
@@ -22,13 +24,13 @@ export type Plan = { legs: Leg[]; bins: Bin[]; /** How long the tour takes, in s
 /** Where a cart is. The angles are in radians, `turn` from north to the east, and `speed` is below 0 while it backs up. */
 export type Spot = { x: number; y: number; turn: number; roll: number; steer: number; speed: number; halt: Halt | null; /** The last halt that is over and the next one, on this leg. */ before: Halt | null; next: Halt | null; turning: boolean };
 
-/** Meters between the front axle and the middle of the back axles, and from there back to the combs. */
-export const BASE = 4.61;
-const REACH = 3.23;
-/** How tight it turns, in meters, how long each of the three moves takes, and how long the lift needs for a bin, in seconds. */
-const TIGHT = 6.5, MOVE = 5, LIFT = 3.4;
-/** Its highest speed between two halts, and how fast the crew walks, in meters a second. */
-const FASTEST = 13, WALK = 1.7;
+/** Meters between the front axle and the middle of the back axles, and how far ahead of that the middle of the cart is and how far back the combs are. */
+export const BASE = 4.61, MIDDLE = BASE - SHAPES.cart.axles[0];
+const REACH = -COMB.back - MIDDLE;
+/** How tight it turns, in meters, and how long each of the three moves takes, in seconds. */
+const TIGHT = 6.5, MOVE = 5;
+/** Its highest speed between two halts, in meters a second. */
+const FASTEST = 13;
 /** Bins this close together share a halt, and between halts this close the crew stays on the steps, in meters. */
 const TOGETHER = 9, STEPS = 140;
 /** Meters between two points of a way, and over how many of them its corners are rounded. */
@@ -113,16 +115,9 @@ export function planOf(file: RoundFile, streets: Street[], district: number): Pl
     for (const group of groups) {
       const middle = group.reduce((sum, s) => sum + s.mid, 0) / group.length;
       drive(Math.min(s1, Math.max(spot, readAt(mid, way.at, middle) + REACH + 0.6)));
-      let ready = now;
-      const come = now, [cx, cy] = spotAt(way, spot - REACH), mixed = group.some((s) => s.left) && group.some((s) => !s.left);
-      // On one side they set off one after the other, so that they don't walk through each other.
-      const crew: [Job[], Job[]] = [[], []], free = [come + 0.6, come + (mixed ? 0.6 : 2.2)], stood = [[cx, cy], [cx, cy]];
-      group.forEach(({ left, bin }, i) => {
-        // Each takes the bins of their own side. With bins on one side only, they take turns.
-        const who = (mixed ? !left : i % 2 === 1) ? 1 : 0, b = bins[bin], way_ = Math.max(1.1, Math.hypot(b.x - cx, b.y - cy) / WALK), [x, y] = stood[who], walk = free[who], pull = walk + Math.max(0.9, Math.hypot(b.x - x, b.y - y) / WALK), lift = pull + way_, bring = lift + LIFT, end = bring + way_, home = end + way_;
-        crew[who].push({ bin, walk: from + walk, pull: from + pull, lift: from + lift, bring: from + bring, end: from + end, home: from + home }); b.done = from + bring; free[who] = end; stood[who] = [b.x, b.y]; ready = Math.max(ready, home);
-      });
-      now = ready + 0.5;
+      const come = now, crew = crewOf(beside(seated(way, spot), 0, MIDDLE), bins, group, from + come), jobs = crew.flat();
+      for (const j of jobs) bins[j.bin].done = j.bring;
+      now = Math.max(...jobs.map((j) => j.home)) - from + 0.5;
       const last = halts[halts.length - 1];
       if (last) last.rides = spot - last.s < STEPS;
       halts.push({ s: spot, come: from + come, go: from + now, crew, rides: false });

@@ -3,8 +3,8 @@
 type Vec = readonly [x: number, y: number, z: number];
 /** A turn in space, as x, y, z and w. */
 type Turn = readonly [number, number, number, number];
-/** A figure as `site/scripts/art/people` writes it, in meters: x to its left, y up and z ahead. `ends` are the tips of the head, the hands and the feet. */
-export type Figure = { name: string; tall: number; /** Corners and numbers of the index of each shape, the most detailed first. */ shapes: readonly (readonly [corners: number, index: number])[]; joints: readonly Vec[]; ends: readonly Vec[] };
+/** A figure as `site/scripts/art/people` writes it, in meters: x to its left, y up and z ahead. */
+export type Figure = { name: string; tall: number; /** Corners and numbers of the index of each shape, the most detailed first. */ shapes: readonly (readonly [corners: number, index: number])[]; joints: readonly Vec[]; /** How fast they like to walk, in meters a second, and colors of hair that suit them. */ pace?: number; hairs?: readonly string[]; child?: boolean };
 /** What a hand does: where its palm rests, which way its fingers point and its palm looks, and how much it does so, from 0 to 1. */
 export type Grip = { at: Vec; point?: Vec; palm?: Vec; much: number };
 export type Act = {
@@ -25,7 +25,7 @@ const STRIDE = 0.8;
 /** The share of a stride that a foot is on the ground. */
 const STANCE = 0.62;
 
-const { sin, cos, PI, min, max, hypot, sqrt, acos } = Math;
+const { sin, cos, PI, min, max, hypot, acos } = Math;
 const add = (a: Vec, b: Vec): Vec => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub = (a: Vec, b: Vec): Vec => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], times = (a: Vec, k: number): Vec => [a[0] * k, a[1] * k, a[2] * k];
 const dot = (a: Vec, b: Vec) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a: Vec, b: Vec): Vec => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], long = (a: Vec) => hypot(...a), unit = (a: Vec) => times(a, 1 / (long(a) || 1));
 const ease = (t: number) => { const k = min(1, max(0, t)); return k * k * (3 - 2 * k); }, mix = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -43,7 +43,7 @@ const pitch = (a: number) => around([1, 0, 0], a), yaw = (a: number) => around([
 
 export type Body = ReturnType<typeof bodyOf>;
 /** What stays the same in every pose of a figure. MakeHuman's people stand with their arms and legs spread, so each limb first gets a turn that lets it hang down. */
-export function bodyOf({ joints, ends, tall }: Figure) {
+export function bodyOf({ joints, tall }: Figure) {
   const rest: Turn[] = CARRIES.map(() => NONE), way = (a: number, b: Vec) => unit(sub(b, joints[a]));
   const sides = [0, 1].map((s) => {
     const [collar, thigh] = [ARM[s], LEG[s]], [, arm, fore, hand, fingers] = [0, 1, 2, 3, 4].map((i) => collar + i), [, calf, foot, ball] = [0, 1, 2, 3].map((i) => thigh + i), out = s ? -1 : 1;
@@ -54,7 +54,7 @@ export function bodyOf({ joints, ends, tall }: Figure) {
     const reach = (a: number, b: number) => long(sub(joints[b], joints[a])), sole = turned(rest[foot], toe);
     return { out, arm, fore, hand, fingers, thigh, calf, foot, ball, collar, upper: reach(arm, fore), lower: reach(fore, hand), palm: reach(hand, fingers) * 0.85, femur: reach(thigh, calf), shin: reach(calf, foot), ankle: joints[foot][1], /** From the ankle to the ball of the foot, and to the heel. */ front: sole[2], heel: sole[2] * 0.42, hip: sub(joints[thigh], joints[PELVIS]) };
   });
-  return { joints, ends, tall, rest, sides };
+  return { joints, tall, rest, sides };
 }
 
 /** Where an ankle is during a stride, seen from the hip: ahead and up, and how far the toes point up. The foot lands on its heel, rolls over, and pushes off with its toes, so it never slides. */
@@ -79,7 +79,7 @@ function bend(from: Vec, to: Vec, upper: number, lower: number, pole: Vec): [Vec
 }
 
 /** Poses a figure. `out` gets three rows of four numbers for each joint, from `offset` on, that carry the corners it holds from where they were made to where they are now. */
-export function poseOf({ joints, rest, sides, tall }: Body, act: Act, out: Float32Array | number[], offset = 0) {
+export function poseOf({ joints, rest, sides, tall }: Body, act: Act, out: Float32Array, offset = 0) {
   const { gone, walk, lean = 0, look = [0, 0], time, seed } = act, stride = STRIDE * tall, phase = (((gone / stride + seed) % 1) + 1) % 1, still = 1 - walk, swing = 2 * PI * phase, breath = sin(time * 1.5 + seed * 40), sway = sin(time * 0.45 + seed * 17) * still;
   const turns: Turn[] = Array(CARRIES.length).fill(NONE), spots: Vec[] = Array(CARRIES.length).fill(joints[PELVIS]);
   const carry = (j: number) => { const c = CARRIES[j]; spots[j] = add(spots[c], turned(after(turns[c], rest[c]), sub(joints[j], joints[c]))); };
@@ -89,7 +89,7 @@ export function poseOf({ joints, rest, sides, tall }: Body, act: Act, out: Float
     return { at: [s.out * mix(0.1, 0.062, walk) * (tall / 1.75), mix(s.ankle, w.up, walk), mix(stand, w.ahead, walk)] as Vec, toes: w.toes * walk };
   });
   // The body rises over the leg that carries it, and leans over to it.
-  const reach = (s: Body["sides"][number]) => s.femur + s.shin, high = mix(0.992, 0.968, walk) * reach(sides[0]) + sides[0].ankle - sides[0].hip[1] - 0.021 * walk * tall * 0.57 * cos(2 * swing - 0.35), shift = (0.018 * walk * cos(swing - 1.95) + 0.014 * sway) * (tall / 1.75);
+  const [{ femur, shin, ankle, hip }] = sides, high = mix(0.992, 0.968, walk) * (femur + shin) + ankle - hip[1] - 0.021 * walk * tall * 0.57 * cos(2 * swing - 0.35), shift = (0.018 * walk * cos(swing - 1.95) + 0.014 * sway) * (tall / 1.75);
   spots[PELVIS] = [shift, high - 0.35 * lean * lean, -0.16 * sin(lean) * tall * 0.57];
   turns[PELVIS] = after(after(yaw(-0.085 * walk * cos(swing)), roll(-0.05 * walk * cos(swing - 1.4) - 0.02 * sway)), pitch(lean * 0.45 + 0.03 * walk));
   // The chest turns against the hips, and the head stays calm above both.

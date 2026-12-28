@@ -13,7 +13,7 @@ The people in `packages/opencities/src/engine/people/` are grown and dressed wit
 | File | What it does |
 | --- | --- |
 | `people.py` | Grows each person from the numbers in `PEOPLE`, dresses them, cuts away what clothes hide, lays skin and clothes on one picture with the light in their folds, and makes three shapes, from 6,400 triangles to 340 |
-| `write.mjs` | Packs shapes and pictures into files the viewer can import, with the pictures in a size for computers and one for phones |
+| `write.mjs` | Packs shapes and pictures into files the viewer can import, with the most detailed shapes in a file of their own, and the pictures in a size for computers and one for phones |
 
 **What may go in.** MakeHuman's program is under the AGPL and MPFB under the GPL, but neither is part of this repository. Everything that ends up in the files comes from their shapes, skins, hair and clothes, which are [CC0](https://github.com/makehumancommunity/makehuman/blob/master/LICENSE.md), and MakeHuman claims nothing on what its programs put out. We checked that on December 28, 2026, in the list of licenses inside each pack. Other packs on that site have other licenses, so read the list first. `people.py` leaves out logos: MakeHuman's own on a sweater, and shoes that look like a brand's.
 
