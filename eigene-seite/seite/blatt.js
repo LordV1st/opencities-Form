@@ -132,5 +132,5 @@ export const items = (list) => {
 };
 /** Numbers beside each other: a name, a bar as long as the number and the number itself. */
 export const bars = (list) => { const box = make("ul", "", { className: "bars" }), most = Math.max(...list.map((b) => b.value)); for (const { name, value, color } of list) { const li = make("li"), bar = make("b"); bar.style.cssText = `width:${(value / most) * 100}%;background:${color}`; li.append(make("span", name), bar, make("small", number(value))); box.append(li); } return box; };
-/** A row of buttons of the same width. */
-export const buttons = (list) => { const box = make("div", "", { className: "pair" }); for (const { name, icon: sign, press, pressed, disabled = false } of list) { const b = make("button", name, { onclick: press, disabled }); if (sign) b.prepend(icon(sign)); if (pressed !== undefined) b.setAttribute("aria-pressed", pressed); box.append(b); } return box; };
+/** A row of buttons of the same width. One without a name is only as wide as its icon, and `label` says what it does. */
+export const buttons = (list) => { const box = make("div", "", { className: "pair" }); for (const { name, label, icon: sign, press, pressed, disabled = false } of list) { const b = make("button", name, { onclick: press, disabled }); if (sign) b.prepend(icon(sign)); if (label) { b.title = label; b.setAttribute("aria-label", label); b.className = "slim"; } if (pressed !== undefined) b.setAttribute("aria-pressed", pressed); box.append(b); } return box; };

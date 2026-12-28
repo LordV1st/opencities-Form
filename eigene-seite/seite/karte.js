@@ -22,7 +22,7 @@ const { id: PLACE, center: CENTER } = KARTE, WIDE = 111320 * Math.cos((CENTER[0]
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** Only something that people carry around needs to show where they are. */
 const carried = matchMedia("(pointer: coarse)").matches && canLocate();
-let city = null, me = null, flight = 0, /** Which of the lights is on. The map opens in the one that Oelde has right now. */ light = LIGHTS.findIndex(([id]) => id === lightOver(CENTER, Date.now())), bound = null, names = {};
+let city = null, me = null, flight = 0, /** Which of the lights is on. The map opens in the one that Oelde has right now. */ light = LIGHTS.findIndex(([id]) => id === lightOver(CENTER, Date.now())), /** Whether someone chose it. */ chosen = false, bound = null, names = {};
 
 // Messages.
 let slow = 0;
@@ -51,11 +51,11 @@ const canDraw = () => { try { const gl = document.createElement("canvas").getCon
 /** `theme` puts its sign on the card, `states` says what several things do right now, `bars` compares numbers by their length, `linked` is what the link says, `items` lists other things to open, `foot` is small print, `spot` is a place that people can share or walk to, and `more` a row of buttons below, such as for the next one of its kind. A function in place of the words is asked again each time, for what changes while people read. */
 const inform = (words) => {
   const say = typeof words === "function" ? words : () => words, { name, theme } = say();
-  sheet.push({ id: "card", card: true, gone: () => city?.select(null), title: name, theme, tab: theme ? "themen" : "orte", body: () => { const { notice, what = "", states: now = [], rows: list = [], bars: many = [], link, linked, items: told = [], foot, spot, more = [] } = say(); return [
+  sheet.push({ id: "card", card: true, gone: () => city?.select(null), title: name, theme, tab: theme ? "themen" : "orte", body: () => { const { notice, what = "", states: now = [], rows: list = [], bars: many = [], link, linked, items: told = [], foot, spot, beside: [before, after] = [], more = [] } = say(); return [
     ...(notice || what ? [make("p", "", { className: "what" })].map((p) => { p.append(...(notice ? [make("strong", notice)] : []), what); return p; }) : []),
     ...(now.length ? [states(now)] : []), ...(list.length ? [rows(list)] : []), ...(many.length ? [bars(many)] : []),
     ...(/^https?:/.test(link ?? "") ? [make("p", "", { className: "link" })].map((p) => { p.append(make("a", linked ?? `Mehr auf ${hostOf(link)}`, { href: link, target: "_blank", rel: "noopener" })); return p; }) : []),
-    ...(told.length ? [items(told)] : []), ...(foot ? [small(foot)] : []), ...(spot ? [buttons([{ name: "Teilen", icon: "i-share", press: () => share(spot) }, { name: "Loslaufen", icon: "i-walk", press: () => setOut(spot) }])] : []), ...(more.length ? [buttons(more)] : []),
+    ...(told.length ? [items(told)] : []), ...(foot ? [small(foot)] : []), ...(spot ? [buttons([...(before ? [{ icon: "i-back", ...before }] : []), { name: "Teilen", icon: "i-share", press: () => share(spot) }, { name: "Loslaufen", icon: "i-walk", press: () => setOut(spot) }, ...(after ? [{ icon: "i-next", ...after }] : [])])] : []), ...(more.length ? [buttons(more)] : []),
   ]; } });
   hint();
 };
@@ -94,6 +94,8 @@ const showTheme = (theme, still = false) => {
   if (!city || !(theme.list || ready.has(theme.id))) return toast("Dieses Thema lädt noch. Bitte gleich noch einmal versuchen.");
   if (active !== theme) {
     leaveTheme(); active = theme;
+    // Its colors are hard to tell apart in the dark, so it brings the day along unless someone chose another light.
+    if (light && !chosen) lit(0);
     // Every theme shows itself: from the side, houses and trees hide most of what it lays on the map.
     const goal = rose?.turn === flight ? rose.from : city.gaze().goal, from = (spot) => apart(goal.at, spot);
     const pose = still ? null : theme.over(goal, city, { above: (least) => above(goal, least), near: (spots, least, many) => nearView(spots, least, many, from) });
@@ -243,7 +245,7 @@ const mark = (i) => { if (sight === i) return; sight = i; sheet.fresh("orte"); }
 const introduce = (i) => {
   const { name, line, text = line, link } = SIGHTS[i], n = SIGHTS.length;
   mark(i); sheet.base(ORTE);
-  inform({ name, what: text, link, spot: { at: SIGHTS[i].at, i }, more: [{ name: `‹ ${SIGHTS[(i + n - 1) % n].name}`, press: () => visit((i + n - 1) % n) }, { name: `${SIGHTS[(i + 1) % n].name} ›`, press: () => visit((i + 1) % n) }] });
+  inform({ name, what: text, link, spot: { at: SIGHTS[i].at, i }, beside: [["Zurück", (i + n - 1) % n], ["Weiter", (i + 1) % n]].map(([way, k]) => ({ label: `${way}: ${SIGHTS[k].name}`, press: () => visit(k) })) });
 };
 /** A phone held upright shows less from side to side, so some sights have a view of their own for it. */
 const cameraOf = ({ camera, tall = camera }) => raised(poseOf(wide.matches ? camera : tall));
@@ -378,7 +380,8 @@ $("turn").onclick = () => { flight++; letGo(); city?.turn(); };
 $("tilt").onclick = () => { hurry(); city?.tilt(); };
 $("look").onclick = () => { const open = $("tools").classList.toggle("open"); $("look").setAttribute("aria-expanded", open); };
 const shine = () => { const [, now] = LIGHTS[light], [, next] = LIGHTS[(light + 1) % LIGHTS.length]; $("light").querySelector("span").textContent = now; $("light").setAttribute("aria-label", `Licht: ${now}. Umschalten auf ${next}`); };
-$("light").onclick = () => { if (!city) return; light = (light + 1) % LIGHTS.length; city.time(LIGHTS[light][0]); shine(); };
+const lit = (i) => { light = i; city.time(LIGHTS[i][0]); shine(); };
+$("light").onclick = () => { if (!city) return; chosen = true; lit((light + 1) % LIGHTS.length); };
 shine();
 
 // Search. It knows the themes, the sights and the kinds of places too, and not only names.
@@ -583,7 +586,7 @@ else {
       arrived("city");
       city.names(TEILE);
       if ($("weather")) weather.mount(city);
-      if (light) city.time(LIGHTS[light][0]);
+      if (light) lit(light);
       if (LIGHTS[light][0] === "night") toast(`In Oelde ist es gerade dunkel. „${$("look").getClientRects().length ? "Ansicht" : "Nacht"}“ schaltet das Licht um.`);
       $("poster").classList.add("gone");
       for (const b of [$("go"), $("q")]) b.disabled = false;
