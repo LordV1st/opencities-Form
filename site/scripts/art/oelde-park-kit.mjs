@@ -155,7 +155,7 @@ export async function putOnMap(id, o, pictures) {
   const [full, plain] = [model(o.spot), model(o.spot)], scene = read(SCENE), place = read(`${FOLDER}place.json`), outlines = outlinesOf(scene);
   o.draw(full, false); o.draw(plain, true);
   outlines.set(o.building, []);
-  const { corners, faces } = await lightShape(plain.s), made = { id, name: o.name, building: o.building, by: "LordV1st", at: full.at, source: o.source, license: "ODbL-1.0", near: true, ...Object.fromEntries(["partly", "hollow", "replaces", "gates"].filter((k) => o[k]).map((k) => [k, o[k]])), ...((o.open ?? true) && { open: true }), notes: o.notes, corners, faces };
+  const { corners, faces } = await lightShape(plain.s), made = { id, name: o.name, building: o.building, by: "LordV1st", at: full.at, source: o.source, license: "ODbL-1.0", near: true, ...Object.fromEntries(["partly", "hollow", "replaces", "gates", "deck"].filter((k) => o[k]).map((k) => [k, o[k]])), ...((o.open ?? true) && { open: true }), notes: o.notes, corners, faces };
   const bad = checkModel(made, `${id}.json`, { center: place.center, reach: scene.reach, outlines, low: lowestOf(scene.hills) });
   if (bad.length) throw new Error(bad.join("\n"));
   // Only the pictures that a drawing shows go into its file. The one for phones can show others than the full one.

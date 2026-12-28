@@ -69,7 +69,7 @@ export function nearby(spots: Spot[], folder: string, host: Host, wake: () => vo
   let loading: { spot: Spot; stop: AbortController } | null = null, gone = false, stale = 0, known = 0;
   const away = (s: Spot) => s.box.distanceToPoint(eye);
   // A long building fills more of the screen, so its detail shows from farther away.
-  const reach = (s: Spot) => NEAR + Math.max(...s.box.getSize(size).toArray()) * 0.25;
+  const longest = (s: Spot) => Math.max(...s.box.getSize(size).toArray()), reach = (s: Spot) => NEAR + longest(s) * 0.25;
   const seems = (s: Spot) => looks(away(s), s.box.getSize(size));
 
   const drop = (s: Shown) => {
@@ -113,7 +113,8 @@ export function nearby(spots: Spot[], folder: string, host: Host, wake: () => vo
         // Eight samples along a slanted surface cost a phone a third of its picture up close, and there two look the same.
         sheet.anisotropy = host.small ? 2 : 8;
       }
-      const side = host.small ? 1024 : 2048, { width, height } = sheet.image as { width: number; height: number }, drawn = width * height * (packed ? 0.6 : 5.4);
+      // The shadow of something small, such as a wayside cross, is just as sharp with half as many dots, or a few of them would take all the room of a phone.
+      const side = (host.small ? 1024 : 2048) / (longest(spot) < 6 ? 2 : 1), { width, height } = sheet.image as { width: number; height: number }, drawn = width * height * (packed ? 0.6 : 5.4);
       // Corners, pictures with their smaller copies, and the landmark's own shadow. Its depth has 16 bits, which is 3 mm on a building of 200 m.
       costs.set(spot.index, { triangles: head.faces, bytes: index.byteLength + place.byteLength + normal.byteLength + color.byteLength + picture.byteLength + drawn + side * side * 3 });
       if (gone || stop.signal.aborted || !fits(spot)) { sheet.dispose(); blank.dispose(); return; }

@@ -1,6 +1,6 @@
 // The charging stations, and whether they are free right now. The live status runs only while someone looks at it, with the
 // theme on or the card of a station open.
-import { icon, make, runs, upright } from "../bau.js";
+import { icon, link, make, runs, upright } from "../bau.js";
 import { clock, hintOf, makeOf, rowsOf, statesOf } from "../laden.js";
 import { follow } from "../live.js";
 import { nearest } from "./naechste.js";
@@ -8,7 +8,7 @@ import { nearest } from "./naechste.js";
 /** What the dots over the stations say, with the sign in each of them, so that nobody needs the colors. */
 const DOTS = { free: "Etwas frei", busy: "Alles belegt", silent: "Außer Betrieb oder unbekannt" };
 const CREDIT = ["Live-Status: ", ["MobiData BW", "https://mobidata-bw.de/dataset/e-ladesaulen"], " mit Daten von Eco-Movement und EnBW, ", ["CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/deed.de"]];
-const credit = () => CREDIT.map((c) => (Array.isArray(c) ? make("a", c[0], { href: c[1], target: "_blank", rel: "noopener" }) : c));
+const credit = () => CREDIT.map((c) => (Array.isArray(c) ? link(...c) : c));
 const dot = (state) => icon(`d-${state}`);
 
 const seen = nearest();

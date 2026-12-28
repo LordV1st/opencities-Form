@@ -72,13 +72,43 @@ export function treesWith(trees, extras, center) {
   return Int16Array.from(out);
 }
 
+/** Where the sides of a ring and of an outline cross, in order along the ring: how far along the ring, how far along the outline, both in sides, and the spot. */
+const crossings = (ring, hole) => ring.flatMap((a, i) => hole.flatMap((p, j) => {
+  const b = ring[(i + 1) % ring.length], q = hole[(j + 1) % hole.length], [ux, uy, vx, vy] = [b[0] - a[0], b[1] - a[1], q[0] - p[0], q[1] - p[1]], flat = ux * vy - uy * vx;
+  const t = ((p[0] - a[0]) * vy - (p[1] - a[1]) * vx) / flat, k = ((p[0] - a[0]) * uy - (p[1] - a[1]) * ux) / flat;
+  return t >= 0 && t < 1 && k >= 0 && k < 1 ? [{ along: i + t, on: j + k, at: [a[0] + t * ux, a[1] + t * uy] }] : [];
+})).sort((a, b) => a.along - b.along);
+/** The corners of a ring after one spot and before another one, both given as how far along the ring they are, in sides. */
+const between = (ring, from, to) => Array.from({ length: Math.floor(to < from ? to + ring.length : to) - Math.floor(from) }, (_, i) => ring[(Math.floor(from) + 1 + i) % ring.length]);
+/** The file `fields.json` whose crops leave the outlines of `clear.crops` free. An outline may lie in a field or cut a notch into its edge. No field may fall into two parts. */
+export function fieldsWith(file, extras, center) {
+  const to = metersFrom(center), steps = (p) => to(p).map((v) => v / file.step), fields = [...file.fields];
+  for (const { id, clear } of extras) for (const hole of (clear?.crops ?? []).map((r) => r.map(steps))) fields.forEach(([crop, much, [outer, ...rest], ...way], n) => {
+    let at = [0, 0];
+    const ring = Array.from({ length: outer.length / 2 }, (_, i) => (at = [at[0] + outer[i * 2], at[1] + outer[i * 2 + 1]])), met = crossings(ring, hole);
+    if (!met.length && !inside(hole[0], ring)) return;
+    if (met.length !== 0 && met.length !== 2) throw new Error(`An outline in clear.crops of extras/${id}.json crosses the edge of a field ${met.length} times. It can only cross it twice.`);
+    // Written as steps from one corner to the next, like all rings of the file.
+    const write = (r) => { const round = r.map((p) => p.map(Math.round)).filter(([x, y], i, all) => x !== all.at(i - 1)[0] || y !== all.at(i - 1)[1]); return round.flatMap(([x, y], i) => [x - (round[i - 1]?.[0] ?? 0), y - (round[i - 1]?.[1] ?? 0)]); };
+    if (!met.length) { fields[n] = [crop, much, [outer, ...rest, write(hole)], ...way]; return; }
+    // From where the edge of the field leaves the outline to where it comes back, and then along the outline through the field.
+    const [out, back] = inside(between(ring, met[0].along, met[1].along)[0] ?? met[0].at.map((v, i) => (v + met[1].at[i]) / 2), hole) ? [met[1], met[0]] : met;
+    const ways = [between(hole, back.on, out.on), between(hole, out.on, back.on).reverse()], mine = ways.find((w) => w.length && w.every((p) => inside(p, ring))) ?? [];
+    fields[n] = [crop, much, [write([out.at, ...between(ring, out.along, back.along), back.at, ...mine]), ...rest], ...way];
+  });
+  return { ...file, fields };
+}
+
+/** The kind of a bridge in `water.json` that a 3D model draws. */
+const OWN = 4;
 /** How far the end of a stream may be from the `mouth` that takes its place, in meters. */
 const CLOSE = 15;
 /**
  * The file `water.json` with the streams that run into a pipe between walls which a 3D model draws. Each of `mouths` holds the last cuts of one, from the
  * open bed to the pipe. They take the place of what the map has there, and the viewer draws nothing of its own at the end, neither a plain wall around the pipe nor a slope of earth.
+ * `drawn` are the models with a `deck`, which draw a small bridge themselves. It loses its own rails and posts, and the ground on it stays, so people can walk there.
  */
-export function waterWith(file, extras, center) {
+export function waterWith(file, extras, center, drawn = []) {
   const to = metersFrom(center), streams = [...file.streams], lines = streams.map((s) => undo(s.cuts, UNITS));
   for (const { id, mouths = [] } of extras) for (const { cuts } of mouths) {
     const rows = cuts.map(({ at, level, water, banks }) => [...to(at), level, ...water, ...banks]), [first, last] = [rows[0], rows.at(-1)];
@@ -92,7 +122,14 @@ export function waterWith(file, extras, center) {
     rows.forEach((r, i) => { r[2] = Math.min(r[2], (rows[i - 1] ?? kept.at(-1) ?? r)[2]); });
     streams[k] = { ...streams[k], ends: [streams[k].ends[0], 2], cuts: steps([...kept, ...rows], UNITS), feet: cuts.map(({ feet }) => feet.map((h) => Math.round(h * 100))) };
   }
-  return { ...file, streams };
+  let { bridges } = file;
+  for (const { id, deck: { width, ends } } of drawn) {
+    const [a, b] = ends.map((p) => to(p)), long = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / long, uy = (b[1] - a[1]) / long;
+    const on = ([x, y]) => { const e = x / 10 - a[0], n = y / 10 - a[1], t = e * ux + n * uy; return t > 0 && t < long && Math.abs(e * uy - n * ux) < width / 2; };
+    if (!bridges.some(on)) throw new Error(`No small bridge of water.json lies under the deck in models/${id}.json.`);
+    bridges = bridges.map((q) => (on(q) ? [...q.slice(0, 6), OWN] : q));
+  }
+  return { ...file, streams, bridges };
 }
 
 /**

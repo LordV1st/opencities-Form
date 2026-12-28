@@ -135,8 +135,8 @@ function openness({ corners, triangles, low, high, step }, airy) {
   return corners.map((_, i) => (all[i] ? open[i] / all[i] : 0.5));
 }
 
-/** Writes a shape as changes from one corner to the next, one byte plane at a time, which compresses well. near.ts reads it. */
-export function write(m, picture, spots, airy = new Set()) {
+/** Writes a shape as changes from one corner to the next, one byte plane at a time, which compresses well. near.ts reads it. No corner gets darker than one that sees `least` of the sky. */
+export function write(m, picture, spots, airy = new Set(), least = 0) {
   const index = new Uint32Array(m.triangles), [to, n] = MeshoptEncoder.reorderMesh(index, true, true), open = openness(m, airy), order = new Array(n), out = [];
   to.forEach((v, from) => { if (v !== 0xffffffff) order[v] = from; });
   const corners = order.map((i) => m.corners[i]), planes = (list, count = 3) => { for (let k = 0; k < count; k++) out.push(Buffer.from(Uint8Array.from(list, (v) => (v >> (8 * k)) & 255))); };
@@ -146,7 +146,7 @@ export function write(m, picture, spots, airy = new Set()) {
   for (const j of [0, 1, 2]) planes(corners.map((c) => c.n[j]), 1);
   planes(corners.map((c) => c.kind), 1);
   planes(corners.map((c) => c.c), 1);
-  planes(order.map((i) => Math.round(open[i] * 31)), 1);
+  planes(order.map((i) => Math.round(Math.max(least, open[i]) * 31)), 1);
   const drawn = corners.filter((c) => c.kind >= PICTURE);
   out.push(Buffer.from(new Uint16Array(drawn.flatMap((c) => c.uv)).buffer));
   const head = Buffer.from(JSON.stringify({ corners: n, faces: index.length / 3, low: m.low.map((v) => Math.round(v * 1000) / 1000), step: m.step, palette: m.palette.map(hex).join(""), drawn: drawn.length, picture: picture.length, ...(spots.length && { spots: spots.map((r) => r.map((v) => Math.round(v * 1e5) / 1e5)) }) })), size = Buffer.alloc(4);
@@ -206,8 +206,8 @@ async function airyOf(sheet, spots) {
   return airy;
 }
 
-/** Both close-up files. `sheet` and `spots` come from sheetOf. A model marked `thin`, such as a railing, keeps its thin bars on phones too, as long as a phone can take them all. `fine` is the smallest step a corner can take, in meters, and moldings of a few millimeters need less than usual. `room` is how many bytes the pictures may take on a computer. */
-export async function packNear(s, { sheet, spots, thin = false, fine = 0.008, room = 320 * 1024 }) {
+/** Both close-up files. `sheet` and `spots` come from sheetOf. A model marked `thin`, such as a railing, keeps its thin bars on phones too, as long as a phone can take them all. `fine` is the smallest step a corner can take, in meters, and moldings of a few millimeters need less than usual. `room` is how many bytes the pictures may take on a computer. A picture that is `shaded` holds the shade of niches and folds already, as one baked in Blender does, so no corner gets all of it twice. */
+export async function packNear(s, { sheet, spots, thin = false, fine = 0.008, room = 320 * 1024, shaded = false }) {
   await Promise.all([M.ready, MeshoptEncoder.ready]);
   M.useExperimentalFeatures = true;
   const drawn = async (most, wide) => {
@@ -215,16 +215,16 @@ export async function packNear(s, { sheet, spots, thin = false, fine = 0.008, ro
     const { width } = await sharp(sheet).metadata();
     for (let w = Math.min(width, wide); ; w = Math.round(w * 0.85)) { const made = await smaller(sheet, w); if (made.length <= most || w < 200) return made; }
   };
-  const whole = weld(s, fine), airy = await airyOf(sheet, spots);
+  const whole = weld(s, fine), airy = await airyOf(sheet, spots), written = (m, picture) => write(m, picture, spots, airy, shaded ? 0.5 : 0);
   let full, m, error = 0.012;
-  for (; ; error *= 1.7) { m = split(tidy(whole, error)); if (m.triangles.length / 3 <= MOST || error > 0.3) { full = write(m, await drawn(room, 2048), spots, airy); if (full.length <= 1160 * 1024 || error > 0.3) break; } }
+  for (; ; error *= 1.7) { m = split(tidy(whole, error)); if (m.triangles.length / 3 <= MOST || error > 0.3) { full = written(m, await drawn(room, 2048)); if (full.length <= 1160 * 1024 || error > 0.3) break; } }
   // Clock faces and signs stay on phones. A texture over a whole building would keep every triangle, so there it becomes a color.
   const often = new Map();
   s.kind.forEach((k, t) => k >= PICTURE && k !== ROOM && often.set(s.picture[t], (often.get(s.picture[t]) ?? 0) + 1));
   const plain = unpictured(s, (t) => s.kind[t] !== ROOM && often.get(s.picture[t]) > 2500), picture = await drawn(90 * 1024, 1024);
   // A very ornate one gives up more detail until a phone can take it.
-  let small = thin && m.triangles.length / 3 <= PHONE ? write(m, picture, spots, airy) : undefined;
-  if (!small || small.length > 580 * 1024) for (let most = PHONE, error = 0.3; ; most *= 0.75, error *= 1.4) { small = write(split(weld(fewer(plain, most, error, { colors: 60 }), 0.03), 7), picture, spots, airy); if (small.length <= 580 * 1024 || error > 3) break; }
+  let small = thin && m.triangles.length / 3 <= PHONE ? written(m, picture) : undefined;
+  if (!small || small.length > 580 * 1024) for (let most = PHONE, error = 0.3; ; most *= 0.75, error *= 1.4) { small = written(split(weld(fewer(plain, most, error, { colors: 60 }), 0.03), 7), picture); if (small.length <= 580 * 1024 || error > 3) break; }
   return { full, small, faces: facesOf(full), smallFaces: facesOf(small) };
 }
 /** The sheet `w` pixels wide. Relief and edges in 32 steps look the same as in 256, and take half the room. */

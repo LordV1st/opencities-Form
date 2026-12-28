@@ -10,7 +10,7 @@ import { besides, closed, correct, listed, moved, notes, renamed, sought } from 
 import { FIRM, isHome, livedHouses, livedOf, streetsOf } from "./haeuser.mjs";
 import { dayOf, inWords } from "./seite/bau.js";
 import { LISTS } from "./seite/listen.js";
-import { entriesOf, placesOf } from "./seite/orte.js";
+import { entriesOf, isSight, placesOf } from "./seite/orte.js";
 import { PLAIN, search } from "./seite/suche.js";
 import { bus } from "./seite/themen/bus.js";
 import { charge } from "./seite/themen/charge.js";
@@ -212,6 +212,16 @@ test("every list has places, and no kind is in two of them", () => {
   assert.equal(new Set(kinds).size, kinds.length);
   for (const { name, kinds: own } of LISTS) assert.ok(all.some((p) => own.includes(p.kind)), name);
   for (const { kind } of all) if (!/^(Straße|Haltestelle|Ort|Ortsteil|Stadt|Flur|Krankenhaus|Aussicht)/.test(kind)) assert.ok(kinds.includes(kind), `${kind} is in no list`);
+});
+
+test("the search lists the town hall and the library once, as sights, however people ask for them", () => {
+  const some = [...entriesOf([]), ...all.filter((p) => !isSight(p))];
+  for (const [name, ...asked] of [["Rathaus", "Rathaus", "Rat", "Rathaus Oelde", "Stadtverwaltung"], ["Stadtbücherei", "Stadtbücherei", "Bücherei", "Bibliothek", "Stadtbibliothek Oelde"]]) for (const text of asked) {
+    const found = search(some, text);
+    assert.deepEqual([found[0].name, found[0].kind], [name, "Ziel"], text);
+    assert.ok(!found.some((p) => p.name === `${name} Oelde`), text);
+  }
+  assert.ok(search(some, "Bücherei").some((p) => p.name === "Pfarrbücherei"));
 });
 
 test("sights of one group stand together", () => {

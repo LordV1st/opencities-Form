@@ -1,0 +1,10 @@
+{
+  "id": "kruzifix-haus-geist-weg",
+  "name": "Zaun und Eiben am Kruzifix",
+  "by": "LordV1st",
+  "checked": "2026-12-28",
+  "notes": "Seen in a photo by LordV1st of December 2026: a low rail of round pine wood in front, and two clipped yews behind the crucifix. Sizes were measured in the photo. How far the rail goes on to both sides follows an open photo at Wikimedia Commons, and is estimated. The map drew a tree there that no photo shows.",
+  "fences": [{"line": [[51.8271951, 8.1098176], [51.8272132, 8.1099349]], "kind": "pole", "tall": 0.66}],
+  "bushes": [{"at": [51.827212, 8.1098511], "kind": "yew", "tall": 1.55, "wide": 0.78}, {"at": [51.8272143, 8.1098661], "kind": "yew", "tall": 1.5, "wide": 0.74}],
+  "clear": {"trees": [[[51.8271752, 8.1098141], [51.8271925, 8.109927], [51.8272448, 8.1099059], [51.8272275, 8.109793]]]}
+}

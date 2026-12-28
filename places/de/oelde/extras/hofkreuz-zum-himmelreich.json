@@ -1,0 +1,16 @@
+{
+  "id": "hofkreuz-zum-himmelreich",
+  "name": "Zaun und Hecke am Hofkreuz Zum Himmelreich",
+  "by": "LordV1st",
+  "checked": "2026-12-28",
+  "notes": "Seen in photos by Ath (CC0) on Wikimedia Commons: an iron fence around the plot, a clipped hedge behind it and taller ones on both sides. The kinds and sizes are estimated.",
+  "fences": [
+    {"line": [ [51.8617798, 8.1487466], [51.8617772, 8.1487871], [51.8618022, 8.1487914], [51.8618048, 8.1487509], [51.8617798, 8.1487466] ], "kind": "spears", "tall": 0.95}
+  ],
+  "hedges": [
+    {"line": [ [51.861817, 8.1487296], [51.8618114, 8.1488163] ], "kind": "hornbeam", "tall": 1.7, "wide": 0.7},
+    {"line": [ [51.8618129, 8.148821], [51.8617861, 8.1488164] ], "kind": "hornbeam", "tall": 3.6, "wide": 1.1},
+    {"line": [ [51.8618191, 8.1487256], [51.8617923, 8.148721] ], "kind": "hornbeam", "tall": 3.6, "wide": 1.1}
+  ],
+  "clear": {"trees": [ [ [51.8618153, 8.1487293], [51.8618096, 8.148816], [51.8617524, 8.1488063], [51.8617581, 8.1487196] ] ]}
+}

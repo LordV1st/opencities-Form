@@ -512,6 +512,15 @@ What we learned:
 - **`drift` draws air that moves,** as wisps of noise along its way. How fast they go means nothing, so say that to people. Check which way a direction is meant: in some data it is where the wind comes from, and in other where it goes to. Cold air at night runs downhill, and the heights of the map show whether it does.
 - **Never put two different things into one scale.** How hot it feels in the sun and how warm the air is are both in degrees, and their difference means nothing.
 
+## Numbers as pillars
+
+`city.pillars({ list })` puts up one upright block for each number, and people can walk along them. `eigene-seite/seite/themen/klima.js` is the example: 145 years on a market square, each as tall and as red as it was warm.
+
+- **Say what the ground stands for.** Pillars that count from zero would all look the same, so those of the climate start at 6 degrees. Whoever leaves out a part like that must write it beside them. A fine line at every full meter lets people count.
+- **Put the tall ones behind the short ones,** as seen from the side the map opens with. In a ring, the order of the years does that by itself.
+- **Leave gaps.** Avatars walk through the pillars, but a row without gaps looks like a fence. The gap before each decade also helps to find a year.
+- **The camera needs room too.** On a phone the card covers more than half of the map, so the view has to look down more steeply and stay inside the ring. From farther away it stood in the crown of a tree.
+
 ## Dustcarts on their tours
 
 `city.rounds({ show, play: true })` lets dustcarts drive through the districts of a waste calendar and empty bin after bin. `eigene-seite/seite/themen/muell.js` is the example, and `eigene-seite/muell.mjs` makes its file from a calendar, the streets and the addresses of a town.
@@ -533,6 +542,16 @@ What we learned:
 - **A car keeps its place in the traffic.** Someone gets into one of those that are out already, some kilometers before the spot, and it brakes and changes nothing for them. At night, when few are out, one that waits for the day sets out.
 - **Whoever moves the map by hand turns their head,** and stays in. The ride ends with `leave()`, when the page moves the view, or at the edge of the map. `ended(true)` tells the last case from the others, so a page can say so.
 
+## Aircraft in the sky
+
+`city.planes({ list })` shows aircraft that a page knows of, such as those that antennas hear right now, and `onPlane` hears taps on them. The viewer asks nobody for them itself. `eigene-seite/live/flug.js` and `eigene-seite/seite/themen/flug.js` are the example. Nothing of it loads before a page asks for it.
+
+- **Between two messages they fly straight on.** Each has a spot, a direction, a speed and `since`, the moment when it was there. After a new message it glides to where it should be. Without news it stops after two minutes.
+- **On the map they fly at a fifth of their height.** An airliner at 11 km would be far over the picture. Over people who walk or fly themselves, it is where it really is.
+- **They are drawn larger than they are,** and so is what a tap may miss. An airliner 15 km away would be two pixels long. A line down to the ground shows which spot it is over.
+- **They lie far outside the map,** so their shader pulls them in front of the end of what the camera sees.
+- **Check who gives the data and to whom.** Many networks allow it only for research or for private use. Leave out names and destinations of private aircraft, of the police and of rescue helicopters, and what asked not to be shown.
+
 ## Water after heavy rain
 
 `npm run flood -- places/de/oelde` reads two maps of the Bundesamt für Kartographie und Geodäsie (BKG): how deep water stands after a rain that falls once in a hundred years, and after 90 mm in one hour. `city.flood({ level: 1 })` lets the water rise. It works for North Rhine-Westphalia so far. Other states have the same layers under their own two letters.
@@ -543,6 +562,23 @@ What we learned:
 - **A tile has both rains as numbers in one picture,** without loss. A shade that is only a little wrong would be a wrong class. Between two pixels the viewer mixes the classes, and the lines between them stay smooth.
 - **The water has no shape of its own.** It is drawn as one more coat over the patches of the ground, lifted in the shader. When someone comes closer and the ground gets finer, so does the water.
 - Cars, buses and trains don't heed the water.
+
+## A lift into the ground
+
+`city.shaft({ on: true })` opens the ground over the deepest public borehole of a place, `depth` sends a cabin down into it, and `ride` takes it from stop to stop. It needs a `bore.json`, so far only in Oelde, which `node site/scripts/art/oelde-bore.mjs` makes from the record at the geological survey. What the page tells about each layer is in `eigene-seite/seite/tiefe.js`.
+
+- **Only one borehole, and only a public one.** Most of them belong to a private plot. Never show those, and never lead people to the spot of the public one, because it is on somebody's land too.
+- **Everything that isn't in the record says so.** The layers, their depth and their rock are real. The shaft, the finds and how much the strata lean between two measurements are not. Temperatures come from a model, and nothing there may sound like advice for a plot.
+- **The hole doesn't cut the map.** A box around it marks its pixels in the stencil, also where the camera is inside the box, then they are wiped, and the shaft is drawn into them. So it works on any ground, with water, fields and streets on it. Only trees stand higher than the box, so they sink into the ground first (`sink` in `trees.ts`).
+- **The tower throws a flat shadow,** once for each flat thing below it: the ground, the rim and the two open doors. The big shadow map of the city is too coarse for its thin bars.
+- **Below the ground is a room of its own.** `engine/inside/` draws it with the same renderer instead of the city, never beside it: scanned rock and finds, lamps that cast shadows, a picture with more range than the screen, glow around lamps and a film's curve for the colors. The map stays as it is, and pays nothing. `room.ts` knows nothing about shafts, so a tour through a building can start from it. `descent.ts` is the first room, and shows what one has to do: load what is near, throw away what is far, and answer the page.
+- **The change from the map to the room is a flight.** The view goes into the cabin and waits there until the room is loaded. A copy of the last picture then fades over the first one. Up works the same way round, and with less motion there is no flight.
+- **The wall is one scan for each kind of rock,** and the color of the layer tints it. Beds, their lean and the gap between the ages are worked out for each dot, so an edge is sharp at any distance. Three scans are loaded at a time. Files for phones have half the size, and end in `-small`.
+- **Finds are scans of real pieces from somewhere else.** Say so beside each one, with its place, age, size, maker and license: `FINDS` in `tiefe.js`. Leave out what the maker doesn't say. If the record doesn't name a find, say that too.
+- **A new find** needs a scan under an open license, a line in `site/scripts/blender/shaft/finds.json`, its two files from `scan.py` and `small.py` there, its stop in `oelde-bore.mjs` and its words in `tiefe.js`. A new stop alone needs only a line in `tiefe.js`. The tests name what is missing.
+- **On its own in people's hands:** `scan` in the answer of `city.shaft()` is the address of a find's file, so a page can show it on a turntable, as `lookAround` in `eigene-seite/seite/rundum.js` does. `eigene-seite/seite/buehne.js` holds the stage that every such window shares. A tap on a find goes to `onFind`.
+- **Draw only what changed.** The shadows of the room's lamps are drawn again only when the cabin, the view or a new thing near them moves, because they cost as much as the picture itself. Only the finds in sight and the next ones each way are in memory. Whoever draws slowly gets fewer pixels, never a slower ride.
+- **Look in a small window without a graphics card.** The room takes a second for each picture there. That says nothing about real devices.
 
 ## Lamps, benches, signs and parking lots
 
@@ -860,6 +896,7 @@ A phone unpacks a WebP before it draws it. A picture of 1024 x 1024 pixels then 
 - **Pack landmarks again after a change.** Each packed picture names the WebP it was made from. If that changed, `npm run check` says so and `prepare.mjs` leaves the old one out, so phones get the WebP until someone runs `npm run pack` again. It packs only what is new, about two landmarks in a second.
 - **The packer:** ARM's [astcenc](https://github.com/ARM-software/astc-encoder/releases). Put it on your `PATH`, or name it in `ASTCENC`. We used 5.7.1. The viewer needs no code to unpack anything: the levels are packed once more with zlib, which every browser reads.
 - **How finely:** colors in blocks of 6 x 6 pixels, and the trees' light, which is soft, in 8 x 8. Letters on signs stay sharp at 6 x 6.
+- **What is empty still has a color.** Leaves up close take their color from the tree's picture, and some reach past its edge. `astcenc -a` makes everything black there, so trees got black rims on phones, while computers looked right. `rough` in `builder/ktx2.mjs` gives each empty block one color instead, for 2 % more. After packing, compare a tree close by with `GERAET=handy`, before and after.
 - **What isn't worth it:** the sharp ground, because the browser paints streets on it and its files would grow to several times their size, the wide photo, which loads before the map opens, and small pictures such as bark. Computers rarely read ASTC and have more memory, so they keep the WebP.
 
 ### Loading squares as people move

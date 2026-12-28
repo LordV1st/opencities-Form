@@ -1,11 +1,11 @@
-// What the commands share that read numbers for squares of 100 by 100 meters: baualter.mjs and wege.mjs. The page draws the squares with seite/gitter.js.
+// What the commands share that read numbers for squares of 100 by 100 meters: baualter.mjs, einwohner.mjs and wege.mjs. The page draws the squares with seite/gitter.js.
 import { createReadStream, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { europe } from "../packages/opencities/src/builder/copernicus.mjs";
 import { drawnIn } from "../packages/opencities/src/builder/drawn.mjs";
-import { inside, metersFrom } from "../packages/opencities/src/builder/geo.mjs";
+import { inside, metersFrom, squareMeters } from "../packages/opencities/src/builder/geo.mjs";
 import { cornersOf } from "./seite/gitter.js";
 
 const here = dirname(fileURLToPath(import.meta.url)), oelde = join(here, "../places/de/oelde"), json = (name) => JSON.parse(readFileSync(join(oelde, name), "utf8")), place = json("place.json"), { center, reach } = place, drawn = drawnIn(oelde, place);
@@ -13,6 +13,8 @@ const here = dirname(fileURLToPath(import.meta.url)), oelde = join(here, "../pla
 // The squares lie on the map of Europe for statistics, ETRS89-LAEA (EPSG:3035), which is turned by about 1.5 degrees here.
 const toEurope = ([lat, lon]) => europe(lat, lon);
 const border = json("border.json").rings.map((ring) => ring.map(toEurope));
+/** How large the city is, in squares of 100 by 100 meters. On that map every area has its true size. */
+export const cityArea = border.reduce((all, ring) => all + Math.abs(squareMeters(ring)), 0) / 1e4;
 /** Latitude and longitude of a spot on that map, by closing in on it. */
 const fromEurope = ([x, y]) => {
   let at = [...center];

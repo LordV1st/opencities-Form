@@ -254,8 +254,7 @@ export const closeTreeFragment = /* glsl */ `
       #ifdef YEAR
       then.rgb = dressed(was.rgb, vTint, leafy(was.rgb), which, left, 0.5);
       #endif
-      // Past the edge of the picture there was nothing to see, and a picture packed for a phone is black there. A bough that reaches over it starts in its own color.
-      color = mix(lit(then.rgb, fromLit(l, vTurn.xy), l.g, vTurn.z, vSunny, eye), color, max(vOwn, 1.0 - smoothstep(0.0, 0.15, was.a)));
+      color = mix(lit(then.rgb, fromLit(l, vTurn.xy), l.g, vTurn.z, vSunny, eye), color, vOwn);
     }
     gl_FragColor = vec4(haze(color, vDist), cover);
   }

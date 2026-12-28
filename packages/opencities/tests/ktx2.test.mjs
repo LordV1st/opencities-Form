@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { gunzipSync } from "node:zlib";
 import * as THREE from "three";
-import { halved, packedLandmarks } from "../src/builder/ktx2.mjs";
+import { halved, packedLandmarks, rough } from "../src/builder/ktx2.mjs";
 import { checkNear } from "../src/check.mjs";
 import { isKtx2, ktx2 } from "../src/engine/ktx2.ts";
 import { nearby, readNear } from "../src/engine/near.ts";
@@ -34,6 +34,11 @@ test("each pixel of a smaller copy is the average of those it covers, also when 
   assert.deepEqual(halved(gray(4, 1, [0, 10, 100, 200])), gray(2, 1, [5, 150]));
 });
 
+test("where a cutout is empty, each block keeps one rough color, and every other block stays as it is", () => {
+  const spot = (v, a) => [v, v, v, a], picture = (...spots) => ({ width: 5, height: 1, pixels: Uint8Array.from(spots.flat()) });
+  assert.deepEqual(rough(picture(spot(97, 0), spot(101, 0), spot(33, 0), spot(35, 9), spot(254, 0)), 2), picture(spot(96, 0), spot(96, 0), spot(33, 0), spot(35, 9), spot(255, 0)));
+});
+
 test("a packed picture comes with all its smaller copies, and in blocks", async () => {
   const file = readFileSync(join(near, `${sign}-small.ktx2`)), t = await ktx2(file);
   assert.ok(isKtx2(file));
@@ -57,6 +62,10 @@ for (const [family, packed, small] of [["broadleaf", broadleaf, broadleafSmall],
   // As in the small sheet, a picture for light is half as fine.
   assert.deepEqual([light.image.width * 2, light.image.height * 2], [color.image.width, color.image.height]);
   assert.ok((packed.COLOR.length + packed.LIGHT.length) * 0.75 < 2.6 * 1024 * 1024);
+  // A leaf up close reaches past the picture that it takes its color from. Such a block starts with the same nine bits, and its color is in the last eight bytes.
+  let empty = 0, black = 0;
+  for (const { data } of color.mipmaps.slice(0, 3)) for (let at = 0; at < data.length; at += 16) if (data[at] === 0xfc && data[at + 1] & 1 && !data[at + 15]) { empty++; black += !data[at + 9] && !data[at + 11] && !data[at + 13]; }
+  assert.ok(empty > 5000 && !black, `${black} of ${empty} empty blocks are black`);
 });
 
 test("a phone gets the landmark with its packed picture, and one that changed since keeps its ordinary picture", () => {
