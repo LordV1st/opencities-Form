@@ -1186,8 +1186,7 @@ if (what === "himmel") {
   await says("3 Flugzeuge im Umkreis von 60 km", "With the theme on");
   await hold();
   await saysThere("Richtung wird gesucht", "Before the phone says where it points");
-  // It takes a while until aircraft are at their real height.
-  await point(100, 10); await wait(3000);
+  await point(100, 10);
   const [facing, rise] = await way("tk");
   await point(facing, rise);
   await saysThere("Turkish Airlines THY3PJ \\| Von Edinburgh nach Istanbul \\| 11.300 m hoch, 25 km entfernt", "Pointing at an airliner");
@@ -1207,6 +1206,11 @@ if (what === "himmel") {
   await page.click("#flight");
   await says("Istanbul (IST)", "After asking for more about the flight");
   expect(!(await on()) && (await chosen()) === "tk", "The card opens, but the phone still looks at the sky or the aircraft doesn't stand out");
+  // On the map the airliner flies at a fifth of its height, so the view may not look for it where it was in the sky.
+  await wait(4000);
+  const looks = await page.evaluate(() => window.oelde.gaze().lift);
+  expect(looks < 3200, `After the look at the sky, the map looks at a spot ${Math.round(looks)} meters up`);
+  await shot("karte");
   // From its card, the phone leads to it, whatever else is on the way.
   await hold();
   // An iPhone that is held up already can't say yet which way is north.

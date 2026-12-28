@@ -10,8 +10,10 @@ import { flightOf, noneOf, planes, titleOf, tripOf } from "./themen/flug.js";
 const PATIENCE = 5000;
 /** How often the words change at most, in milliseconds. */
 const PACE = 250;
+/** What helps an iPhone to know north. */
+const HELP = { unsure: ["Handy kurz flach halten", ["Hochkant, wie beim Lesen. Danach wieder", "zum Himmel richten."]], weak: ["Kompass stellt sich ein …", ["Das Handy in der Luft wie eine", "liegende Acht bewegen."]] };
 /** What the page gave when the mode was opened, or null while it is off. */
-let page = null, /** Where the phone is, and how it is held: null, "unsure" or where it points, see `compass` in ortung.js. */ at = null, held = null, /** How many degrees the person has pushed the sky to the right of where the compass has it. */ pushed = 0;
+let page = null, /** Where the phone is, and where it points, or the word for why it doesn't know that yet, see `compass` in ortung.js. */ at = null, held = null, /** How many degrees the person has pushed the sky to the right of where the compass has it. */ pushed = 0;
 let /** Where the map looks from. */ eye = null, /** The one in the middle, and the one that someone is looking for. */ aimed = null, wanted = null, frame = 0, told = 0, wait = 0, quit = null, awake = null, came = null;
 
 /** The screen would go dark while someone holds the phone up and doesn't touch it. */
@@ -45,7 +47,7 @@ const step = (now) => {
   $("flight").hidden = !hit;
   const p = goal && planes(page.city).find((one) => one.id === goal.id);
   if (!at) say("Standort wird gesucht …");
-  else if (held === "unsure") say("Handy kurz flach halten", ["Hochkant, wie beim Lesen. Danach wieder", "zum Himmel richten."]);
+  else if (HELP[held]) say(...HELP[held]);
   else if (!eye) say("Richtung wird gesucht …");
   else if (!p) say(noneOf(page.city));
   else if (hit) say(titleOf(p), [tripOf(p), `${flightOf(p)}, ${awayOf(hit.far)}`]);

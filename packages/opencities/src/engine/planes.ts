@@ -94,6 +94,8 @@ export function planesOf({ scene, uniforms, scale, dense, ground, low, top, spot
       wake();
       return lost;
     },
+    /** Puts every aircraft where it should be, at once and at the right height, because the view jumps too. `walks` is that of `step`. */
+    jump(walks: boolean) { k = walks ? 1 : LOWER; last = Date.now(); for (const f of all.values()) f.now.copy(shouldBe(f, last)); },
     /** `flow` is 0 while someone holds the city still, and then the aircraft wait too. For people who asked for less motion they only move on when the picture is drawn anew. `walks` says that people look up from the ground, where each stands at its real height. */
     step(dt: number, flow: number, camera: THREE.Camera, walks: boolean) {
       const now = Date.now(), ease = still ? 1 : 1 - Math.exp(-dt / CATCH);

@@ -149,6 +149,8 @@ body:has(#toast:not(:empty)) #hint{opacity:0}
 #shoot[aria-busy=true]{background:var(--gold)}
 /* The phone held up to the sky: a ring in the middle, and an arrow around it to the next aircraft. The words below always take the same room, so that the ring stays where it is. */
 .skies :is(#menu,#ways,#skip,#over,#tools,#weather,#sheet){display:none}
+/* A finger that pushes the sky may land on the name of an aircraft. */
+.skies #city button{pointer-events:none}
 .skies #hint{top:calc(10px + env(safe-area-inset-top));bottom:auto!important}
 #ring{position:absolute;z-index:1;left:50%;top:50%;width:96px;height:96px;margin:-48px;border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 2px #1c0c0980,inset 0 0 0 2px #1c0c0980;pointer-events:none}
 /* Open above, where the name of the aircraft hangs. */

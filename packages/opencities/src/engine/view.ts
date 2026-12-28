@@ -1094,7 +1094,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     if (flood && !flood.step(dt, flow, ...spotNear(0.3, 1200))) { flood.dispose(); flood = flooding = null; }
     if (wash && !wash.step(dt, flow, away)) { wash.dispose(); wash = null; }
     const was = watches && !roams && !follows ? planes?.where() : null;
-    planes?.step(dt, flow, camera, roams);
+    // Whoever holds the phone up compares them with the real sky, which nobody can hold still.
+    planes?.step(dt, outlook ? dt : flow, camera, roams);
     const is = was && planes!.where();
     // The view turns with the chosen aircraft, which would soon be out of the picture. Right over the spot that people look at it stays in sight by itself.
     if (is) goal.angle += swing(Math.atan2(was.x - goal.x, was.z - goal.z), Math.atan2(is.x - goal.x, is.z - goal.z)) * THREE.MathUtils.smoothstep(Math.hypot(is.x - goal.x, is.z - goal.z) / goal.distance, 0.2, 0.5);
@@ -1825,6 +1826,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
         camera.getWorldDirection(look);
         goal.angle = Math.atan2(-look.x, -look.z);
         Object.assign(cam, goal);
+        planes?.jump(false);
         resize(); wake();
         return null;
       }
@@ -1832,13 +1834,16 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       if (!outlook || Math.hypot(outlook.eye.x - x, outlook.eye.z - z) > 1) {
         const roofs = wallsNear(x, z).filter((s) => holds(s.ring, x, -z)).map((s) => topOf(s) + 3);
         outlook = { eye: new THREE.Vector3(x, Math.max(groundAt(x, z) + OVER, ...roofs), z), turn: new THREE.Quaternion() };
+        // The first spot of a phone may be off by a kilometer. The map loads around this one, and comes back over it.
+        Object.assign(goal, { x, z, distance: OUTLOOK });
+        limit();
       }
       const { eye, turn } = outlook;
       turn.setFromRotationMatrix(new THREE.Matrix4().lookAt(new THREE.Vector3(), ahead, up));
       if (first) {
         letGo(); riding = follows = false; framed = null;
-        Object.assign(goal, { x, z, distance: OUTLOOK });
-        limit(); resize();
+        planes?.jump(true);
+        resize();
         peer(outlook, 1);
       }
       wake();

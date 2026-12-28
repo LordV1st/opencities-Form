@@ -180,6 +180,8 @@ const raise = async (theme, id) => {
   try { ({ heaven: skies } = await import("./himmel.js")); } catch (error) { console.error(error); return toast("Der Blick in den Himmel konnte nicht geladen werden. Bitte noch einmal versuchen."); }
   if (!(await asked)) return toast("Ohne Zugriff auf Bewegung und Ausrichtung weiß die Karte nicht, wohin das Handy zeigt. Wer den Browser schließt und neu öffnet, wird noch einmal gefragt.");
   if (busy() || me || $("go").disabled) return;
+  // Whoever does this no longer waits for the theme of a link.
+  awaited = null;
   stopHere(); showTheme(theme, true); clear(); flight++; sheet.close();
   skies.start({ city, hint, toast, beyond, id, done: (then) => { hint(); if (then) return void visitIn(theme, then); showTheme(theme, true); overlook(theme, looksAt()); } });
 };
@@ -546,7 +548,7 @@ const linked = () => {
 /** A theme from a link may still be loading. It opens once it is there. */
 let awaited = null;
 const openTheme = (theme) => { if (ready.has(theme.id)) showTheme(theme, true); else awaited = theme; };
-addEventListener("hashchange", () => { const to = linked(); if (!city || !to) return; fotos?.stop(); skies?.stop(); if (me) leave(); if (to.i >= 0) visit(to.i); else { clear(); mark(-1); if (to.pose) glide(to.pose); if (to.theme) openTheme(to.theme); } });
+addEventListener("hashchange", () => { const to = linked(); if (!city || !to) return; fotos?.stop(); if (skies?.on) { skies.stop(); flight++; } if (me) leave(); if (to.i >= 0) visit(to.i); else { clear(); mark(-1); if (to.pose) glide(to.pose); if (to.theme) openTheme(to.theme); } });
 /** A view as a link says it. Up close every hand's width counts. */
 const seen = ({ at, facing, distance, rise, lift }) => { const fine = distance < 100 ? 1 : 0; return `blick=${at.map((n) => n.toFixed(5 + fine)).join()},${Math.round(((facing % 360) + 360) % 360)},${distance.toFixed(fine)},${rise.toFixed(2 + fine)},${lift.toFixed(fine)}`; };
 /** Shares what the map shows, or a place from its card, even if the map has moved on since. */
@@ -700,7 +702,7 @@ $("city").addEventListener("webglcontextlost", () => say("Dem Gerät ist der Spe
 /** Part of the map has loaded, so its theme can be chosen. */
 const arrived = (layer) => { for (const t of THEMES) if (t.layer === layer) { ready.add(t.id); t.start?.(city, () => { sheet.fresh(t.id); sheet.fresh("card"); }, () => relook(t)); } sheet.fresh("themen"); expected(); };
 /** Shows the theme of the link, once it is there and nobody frames a photo. */
-const expected = () => { if (!awaited || !ready.has(awaited.id) || busy()) return; const theme = awaited; awaited = null; showTheme(theme, true); };
+const expected = () => { if (!awaited || !ready.has(awaited.id) || fotos?.on) return; const theme = awaited; awaited = null; showTheme(theme, true); };
 /** The parts of the city that have a name of their own on a view from far away. */
 const TEILE = [{ name: "Oelde", at: [51.82607, 8.1455], main: true }, { name: "Stromberg", at: [51.80321, 8.1957] }, { name: "Lette", at: [51.88318, 8.15931] }, { name: "Sünninghausen", at: [51.76925, 8.15125] }];
 if (!canDraw()) say("Dieser Browser kann die 3D-Karte nicht zeigen. Meist hilft ein aktueller Browser. Am Computer muss darin die Hardwarebeschleunigung eingeschaltet sein.");

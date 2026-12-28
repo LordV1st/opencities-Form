@@ -55,26 +55,26 @@ const agree = (ways) => ways.every((way) => Math.abs(swing(bearing(ways[0]), bea
  * says it in one go. An iPhone counts its angles from any direction, quickly and smoothly, and tells the needle apart from
  * them, so this learns the difference between the two. It doesn't say what the needle is measured from: the upper end of the
  * phone, and of the picture in newer versions, or its back once it stands upright. So it starts where all of them point the
- * same way, as in the hand of someone who reads, and gives "unsure" until then. Later, what fits best with the difference so
- * far counts.
+ * same way, as in the hand of someone who reads. Later, what fits best with the difference so far counts. Before it could
+ * start, it gives "weak" while the needle doesn't work yet, and "unsure" while the phone is held differently.
  */
 export const compass = () => {
   let off = null, last = 0, heard = 0;
   return (e, turned, now) => {
     if (![e.alpha, e.beta, e.gamma].every(Number.isFinite)) return null;
     const pose = poseOf(e.alpha, e.beta, e.gamma, turned);
-    if (!Number.isFinite(e.webkitCompassHeading)) return e.absolute ? turnedBy(pose, NEEDLE) : null;
-    if (!(e.webkitCompassAccuracy >= 0)) return off === null ? null : turnedBy(pose, off + NEEDLE);
+    if (e.webkitCompassHeading === undefined) return e.absolute ? turnedBy(pose, NEEDLE) : null;
+    const works = Number.isFinite(e.webkitCompassHeading) && e.webkitCompassAccuracy >= 0, past = now - last;
+    last = now;
     // While the phone stands upright, its upper end points nowhere, and what the needle is measured from may just change.
     const ways = [pose.top, pose.up, pose.ahead].filter((way) => level(way) > 0.2);
-    if (level(pose.top) > 0.2 && (off !== null || agree(ways))) {
+    if (works && level(pose.top) > 0.2 && (off !== null || agree(ways))) {
       off ??= offOf(e, pose.top);
       const by = ways.map((way) => swing(off, offOf(e, way))).reduce((a, b) => (Math.abs(b) < Math.abs(a) ? b : a));
       // The first moments count in full, and after that every reading only a little.
-      off = turn(off + by * Math.max(1 / ++heard, 1 - Math.exp((last - now) / SETTLE)));
-      last = now;
+      off = turn(off + by * Math.max(1 / ++heard, 1 - Math.exp(-past / SETTLE)));
     }
-    return off === null ? "unsure" : turnedBy(pose, off + NEEDLE);
+    return off === null ? (works ? "unsure" : "weak") : turnedBy(pose, off + NEEDLE);
   };
 };
 

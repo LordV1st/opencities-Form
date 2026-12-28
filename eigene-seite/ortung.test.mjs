@@ -117,9 +117,17 @@ test("an iPhone that is held up already says that it is unsure, until it is held
   near(flat(at(50, 0, 0, 48).ahead), 203.7, "held to read"); near(flat(at(0, 0, 0, 64).up), 203.7, "flat");
 });
 
+test("a needle that jumps while the phone was upright counts no more than any other", () => {
+  const read = compass(), at = (beta, heading, now) => flat(read({ webkitCompassHeading: heading, webkitCompassAccuracy: 10, alpha: 0, beta, gamma: 0 }, 0, now).ahead);
+  for (let i = 0; i < 300; i++) at(50, 30, i * 16);
+  for (let i = 300; i < 1200; i++) near(at(90, 65, i * 16), 33.7, "upright");
+  const now = at(76, 65, 1200 * 16);
+  assert.ok(Math.abs(now - 33.7) < 1, `${now}`);
+});
+
 test("an iPhone turns with its own angle at once, and a needle that was wrong comes right in a while", () => {
   const read = compass(), at = (alpha, heading, now, accuracy = 10) => flat(read({ webkitCompassHeading: heading, webkitCompassAccuracy: accuracy, alpha, beta: 70, gamma: 0 }, 0, now).ahead);
-  assert.equal(read({ webkitCompassHeading: 0, webkitCompassAccuracy: -1, alpha: 0, beta: 70, gamma: 0 }, 0, 0), null, "without a needle nobody knows north");
+  assert.equal(read({ webkitCompassHeading: 0, webkitCompassAccuracy: -1, alpha: 0, beta: 70, gamma: 0 }, 0, 0), "weak", "without a needle nobody knows north");
   near(at(0, 30, 16), 33.7, "at first");
   for (let i = 2; i < 400; i++) at(0, 30, i * 16);
   // It turns to the right by 50 degrees, and the needle lags behind.
