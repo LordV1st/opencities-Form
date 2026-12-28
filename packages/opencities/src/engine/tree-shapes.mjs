@@ -1,6 +1,9 @@
 // The shapes of trees the map can draw, and how trees.bin keeps them.
 // Each tree there is three numbers: east and north in half meters, and its height in tenths of a meter plus 1000 for each step down this list.
-// So a file without shapes, as every place had at first, holds only the first one, and takes the same room.
+// So a file without shapes, as every place had at first, holds only the first one, and takes the same room. Three zeros are a gap where no tree stands.
+
+/** Most of what tells two trees apart comes from their number in the list, and it starts over after so many: 0.137 for each of the three numbers of 1000 trees is a whole number. */
+export const LOOKS = 1000;
 
 /** `usual` is what the place's style says: round crowns, or `conifers`. Never move one, because the files count on the order. */
 export const SHAPES = ["usual", "round", "cone", "palm", "column", "slender", "spreading", "oval", "layered", "open", "red", "oak", "beech", "hardwood", "softwood", "poplar", "pine", "larch", "spruce"];

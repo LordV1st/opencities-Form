@@ -1,11 +1,21 @@
-// Kinds of places that people browse, in the list of places and in the search. `kinds` are the words of orte.json.
+// Kinds of places that people browse, in the list of places and in the search. `kinds` are the words of orte.json, and `words` are others that people type for them.
 export const LISTS = [
   { id: "essen", name: "Essen und Trinken", kinds: ["Restaurant", "Imbiss", "Gaststätte", "Café", "Bar", "Bäckerei"] },
   { id: "einkaufen", name: "Einkaufen", kinds: ["Supermarkt", "Getränkemarkt", "Drogerie", "Fleischerei", "Kiosk", "Mode", "Schuhe", "Juwelier", "Parfümerie", "Blumen", "Schreibwaren", "Spielwaren", "Elektronik", "Möbel", "Baumarkt", "Gartenmarkt", "Tierbedarf", "Fahrräder", "Optiker", "Geschäft"] },
   { id: "apotheken", name: "Apotheken", kinds: ["Apotheke"] },
-  { id: "schulen", name: "Schulen und Kitas", kinds: ["Schule", "Kita"] },
-  { id: "freizeit", name: "Freizeit und Kultur", kinds: ["Sport", "Park", "Schwimmbad", "Kino", "Museum", "Bücherei", "Bühne", "Kultur", "Treffpunkt", "Sehenswürdigkeit", "Naturschutzgebiet"] },
-  { id: "service", name: "Rathaus und Service", kinds: ["Rathaus", "Polizei", "Feuerwehr", "Post", "Bank", "Soziales", "Pflegeheim", "Friedhof", "Friseur", "Reisebüro", "Werkstatt", "Autohaus"] },
+  { id: "aerzte", name: "Ärzte und Therapie", kinds: ["Arzt", "Zahnarzt", "Physiotherapie", "Ergotherapie"], words: ["Zahnärzte", "Praxis", "Praxen", "Arztpraxis", "Hausarzt", "Krankengymnastik"] },
+  { id: "tanken", name: "Tankstellen", kinds: ["Tankstelle", "Waschanlage"], words: ["Tanken", "Benzin", "Diesel", "Autowäsche"] },
+  { id: "parken", name: "Parkplätze", kinds: ["Parkplatz", "Fahrradständer"], words: ["Parken", "Fahrradparkplatz"] },
+  { id: "toiletten", name: "Toiletten", kinds: ["Toilette"], words: ["WC", "Klo"] },
+  { id: "post", name: "Post und Pakete", kinds: ["Post", "Briefkasten", "Paketautomat"], words: ["Briefkästen", "Paketautomaten", "Packstation", "Packstationen"] },
+  { id: "wertstoffe", name: "Altglas und Altkleider", kinds: ["Altglas", "Altkleider", "Wertstoffe"], words: ["Glascontainer", "Container", "Recycling", "Flaschencontainer"] },
+  { id: "spielplaetze", name: "Spielplätze", kinds: ["Spielplatz"] },
+  { id: "schulen", name: "Schulen und Kitas", kinds: ["Schule", "Kita", "Musikschule", "Nachhilfe", "Fahrschule"] },
+  { id: "freizeit", name: "Freizeit und Kultur", kinds: ["Sport", "Park", "Schwimmbad", "Kino", "Museum", "Bücherei", "Bücherschrank", "Bühne", "Kultur", "Treffpunkt", "Veranstaltungen", "Sehenswürdigkeit", "Naturschutzgebiet", "Tiergehege", "Minigolf", "Bowling", "Golf", "Reiten", "Fitness", "Verein"] },
+  { id: "geschichte", name: "Kunst und Geschichte", kinds: ["Kunstwerk", "Denkmal", "Schloss", "Historisches Gebäude", "Bodendenkmal"], words: ["Skulptur", "Statue", "Ehrenmal"] },
+  { id: "unterkunft", name: "Übernachten", kinds: ["Hotel", "Pension", "Wohnmobilstellplatz"], words: ["Unterkunft", "Gästehaus", "Camping"] },
+  { id: "service", name: "Rathaus und Service", kinds: ["Rathaus", "Amt", "Polizei", "Feuerwehr", "Hilfsdienst", "Defibrillator", "Tierarzt", "Bank", "Stadtwerke", "Soziales", "Pflegeheim", "Friedhof", "Friseur", "Reisebüro", "Zeitung", "Werkstatt", "Autohaus"], words: ["Tierärzte", "Defi"] },
+  { id: "firmen", name: "Büros und Handwerk", kinds: ["Versicherung", "Kanzlei", "Immobilien", "Finanzberatung", "Gärtnerei", "Brauerei", "Brennerei", "Dachdecker", "Elektriker", "Heizung und Klima", "Tischlerei", "Steinmetz", "Orgelbau", "Druckerei", "Firma"], words: ["Rechtsanwalt", "Notar", "Handwerker"] },
   { id: "kirchen", name: "Kirchen", kinds: ["Kirche"] },
   { id: "halte", name: "Haltestellen", kinds: ["Haltestelle", "Bahnhof"] },
 ];

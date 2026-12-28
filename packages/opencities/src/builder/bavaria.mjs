@@ -206,7 +206,7 @@ export function readHouses(text, { skip } = {}) {
   const out = [];
   for (const [whole] of text.matchAll(/<bldg:Building [\s\S]*?<\/bldg:Building>/g)) for (const b of whole.match(/<bldg:BuildingPart [\s\S]*?<\/bldg:BuildingPart>/g) ?? [whole]) {
     const m = Number(b.match(/<bldg:measuredHeight[^>]*>([^<]+)</)?.[1]), use = whole.match(/<bldg:function>([^<]+)/)?.[1] ?? "";
-    const list = b.match(/<bldg:GroundSurface[ >][\s\S]*?<gml:exterior>\s*<gml:LinearRing>\s*<gml:posList[^>]*>([^<]+)</)?.[1];
+    const list = b.match(/<bldg:GroundSurface[ >][\s\S]*?<gml:exterior>\s*<gml:LinearRing[^>]*>\s*<gml:posList[^>]*>([^<]+)</)?.[1];
     if (!(m >= 2 && m <= 350) || !list || skip?.test(use)) continue;
     // East, north and height, over and over. The last corner repeats the first.
     const floor = corners(list), place = (r) => r.map(([x, y]) => fromGrid(x, y)), ring = place(floor);

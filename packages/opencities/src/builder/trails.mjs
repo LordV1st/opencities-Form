@@ -3,6 +3,7 @@
 // so each route is laid onto the streets and paths that it follows there.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { drawnIn } from "./drawn.mjs";
 import { readExtract } from "./extract.mjs";
 import { METERS, simplify } from "./geo.mjs";
 import { deltas, together } from "./paving.mjs";
@@ -65,6 +66,24 @@ export function netOf(ways) {
       return { far, before };
     },
   };
+}
+
+const STRIDE = 10;
+/** The parts of a line where a place draws more than the ground, with the end of each to within `STRIDE` meters. */
+function onlyOn(line, on) {
+  const out = [];
+  let run = [], last = null;
+  for (const [i, p] of line.entries()) {
+    const q = line[i - 1], n = q ? Math.max(1, Math.ceil(Math.hypot(p[0] - q[0], p[1] - q[1]) / STRIDE)) : 1;
+    for (let k = 1; k <= n; k++) {
+      const at = q && k < n ? [q[0] + ((p[0] - q[0]) * k) / n, q[1] + ((p[1] - q[1]) * k) / n] : p;
+      if (!on(at)) { if (last && run.at(-1) !== last) run.push(last); if (run.length > 1) out.push(run); run = []; last = null; continue; }
+      if (!run.length || k === n) run.push(at);
+      last = at;
+    }
+  }
+  if (run.length > 1) out.push(run);
+  return out;
 }
 
 /** Lays a line onto the streets: the points of the net that it passes, in order. Where no street is near, the line keeps its own points, which are added to the net. */
@@ -143,20 +162,20 @@ export function waysOf(paths, net, far) {
 
 /** From points in meters to decimeters, each as the change from the one before it. */
 
-/** Everything `trails.json` holds, from the features of a GeoJSON file and the streets of the map. */
-export function trailsOf({ features, ways, xy, reach, say = () => {} }) {
+/** Everything `trails.json` holds, from the features of a GeoJSON file and the streets of the map. `on` says whether a spot, in meters east and north of the center, belongs to what the place draws. */
+export function trailsOf({ features, ways, xy, reach, on = () => true, say = () => {} }) {
   const lines = (g) => (g.type === "LineString" ? [g.coordinates] : g.coordinates).map((l) => l.map(([lon, lat]) => xy(lat, lon))), net = netOf(ways), routes = [], paths = [];
   for (const { properties: p, geometry } of features) {
     if (p.kind === "node") continue;
-    const parts = lines(geometry).flatMap((l) => within(l, reach)), km = parts.reduce((s, l) => s + long(l), 0) / 1000;
+    const parts = lines(geometry).flatMap((l) => within(l, reach)).flatMap((l) => onlyOn(l, on)), km = parts.reduce((s, l) => s + long(l), 0) / 1000;
     if (km < 0.1) continue;
     const laid = parts.map((l) => follow(l, net)), alone = laid.reduce((s, { alone: a }, i) => s + a * long(parts[i]), 0);
     paths.push(laid.map((l) => l.path));
     routes.push({ id: p.id, name: p.name, kind: p.kind, ...(p.ref && { ref: p.ref }), km: Math.round(km * 10) / 10, ...(p.whole && { whole: true }), source: p.source });
     say(`${p.name}: ${km.toFixed(1)} km on the map${alone > 20 ? `, ${Math.round(alone)} m of them where the map has no street or path` : ""}.`);
   }
-  const drawn = waysOf(paths, net, reach).flatMap(({ of, line }) => within(line, reach).map((l) => ({ of, line: deltas(simplify(l, 0.4)) })));
-  const nodes = features.filter((f) => f.properties.kind === "node").map(({ properties: p, geometry: { coordinates: [lon, lat] } }) => ({ ref: String(p.ref), at: [lat, lon].map((v) => Number(v.toFixed(6))), next: p.next, source: p.source })).filter(({ at }) => xy(...at).every((v) => Math.abs(v) < reach)).sort((a, b) => Number(a.ref) - Number(b.ref));
+  const drawn = waysOf(paths, net, reach).flatMap(({ of, line }) => within(line, reach).flatMap((l) => onlyOn(l, on)).map((l) => ({ of, line: deltas(simplify(l, 0.4)) })));
+  const nodes = features.filter((f) => f.properties.kind === "node").map(({ properties: p, geometry: { coordinates: [lon, lat] } }) => ({ ref: String(p.ref), at: [lat, lon].map((v) => Number(v.toFixed(6))), next: p.next, source: p.source })).filter(({ at }) => xy(...at).every((v) => Math.abs(v) < reach) && on(xy(...at))).sort((a, b) => Number(a.ref) - Number(b.ref));
   return { routes, nodes, ways: drawn };
 }
 
@@ -170,7 +189,7 @@ export async function addTrails(folder, say, { routes, extract }) {
     w.geometry.forEach((p, i) => { if (p) runs[runs.length - 1].push([p, w.nodes?.[i]]); else if (runs[runs.length - 1].length) runs.push([]); });
     return runs.filter((r) => r.length > 1).map((r) => ({ line: r.map(([p]) => xy(p.lat, p.lon)), nodes: r.map(([, n]) => n) }));
   });
-  const { read, features } = JSON.parse(readFileSync(routes, "utf8")), got = trailsOf({ features, ways, xy, reach, say }), rows = (l) => l.map((o) => `    ${JSON.stringify(o)}`).join(",\n");
+  const { read, features } = JSON.parse(readFileSync(routes, "utf8")), got = trailsOf({ features, ways, xy, reach, on: drawnIn(folder, place)?.on, say }), rows = (l) => l.map((o) => `    ${JSON.stringify(o)}`).join(",\n");
   writeFileSync(join(folder, "trails.json"), `{\n  "read": ${JSON.stringify(read ?? new Date().toISOString().slice(0, 10))},\n  "routes": [\n${rows(got.routes)}\n  ],\n  "nodes": [\n${rows(got.nodes)}\n  ],\n  "ways": [\n${rows(got.ways)}\n  ]\n}\n`);
   for (const name of new Set([...got.routes, ...got.nodes].map((r) => r.source))) if (!place.sources.some((s) => s.name === name)) say(`Credit "${name}" in "sources" in place.json.`);
   say(`${place.name}: ${got.routes.length} routes, ${got.nodes.length} numbered junctions and ${got.ways.length} stretches.`);

@@ -1,13 +1,12 @@
 // Draws the square around Oelde's library: paving in arcs, a curb of granite, walls of rough blocks, the tall stone, hawthorns behind iron guards, lamps, the signpost, benches, the terrace on the east side, and the big letters OELDE.
-// Positions are measured in the aerial photo of March 2026 (10 cm to a dot), and heights and looks in photos. See SOURCES.md in the place's folder and the notes at the end.
+// Positions are measured in the aerial photo of March 2026 (10 cm to a dot), and heights and looks in photos. See SOURCES.md in the place's folder and the notes at the end. The lamps that the laser scan took for trees, and the benches that are drawn here, are taken off the map in extras/stadtbuecherei-oelde.json.
 // Everything is in the library's grid: x runs east along its long front, y into the house, z up, in meters.
 // Run with: node site/scripts/art/oelde-buecherei-platz.mjs, again after the map's ground changes.
-import { readFileSync, writeFileSync } from "node:fs";
-import { CONE, shapeIn, tallOf, withShape } from "../../../packages/opencities/src/engine/tree-shapes.mjs";
+import { readFileSync } from "node:fs";
 import { chances, cloud, fromSvg, painted, putOnMap, tuft } from "./oelde-park-kit.mjs";
 import { arcs, foliage, grid, pavers, relief, smooth } from "./oelde-rathaus-kit.mjs";
 import { arc, around, aside, curve, GLASS, groundAt, LAMP, mark, METAL, mix, onMap, PAINT, pen, PICTURE, plus, RELIEF, ROUGH, SMOOTH, steps, sub, text, toGrid, toPark, unit, wall, ZERO } from "./oelde-buecherei-kit.mjs";
-import { FOLDER, SCENE } from "./oelde-park-data.mjs";
+import { SCENE } from "./oelde-park-data.mjs";
 
 const { PI, abs, ceil, cos, floor, hypot, max, min, round, sin } = Math;
 
@@ -323,16 +322,8 @@ function draw(m, light, phone) {
   if (fine) { const c = chances(5); for (let i = 0; i < 44; i++) { const x = 0.6 + c() * 26; if (abs(x - 9.61) > 2.1 && abs(x - 17.42) > 2.1 && (x < 11.7 || x > 15.4)) tufts(w, [x, -0.1 - c() * 0.04], 0.035 + c() * 0.05, i); } }
 }
 
-/** The laser scan took two lamps for trees, and the blue spruce beside the parking lot is a conifer. */
-function trees() {
-  const file = `${FOLDER}trees.bin`, bytes = readFileSync(file), all = new Int16Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length)), kept = [], near = (i, spot, r) => hypot(...sub([all[i] / 2, all[i + 1] / 2], onMap(spot))) < r;
-  for (let i = 0; i < all.length; i += 3) { if (near(i, [-16.7, -23.3], 1) || near(i, [40.8, -6], 1)) continue; kept.push(all[i], all[i + 1], near(i, [-13.2, 1.4], 1) && shapeIn(all[i + 2]) !== CONE ? withShape(tallOf(all[i + 2]), CONE) : all[i + 2]); }
-  writeFileSync(file, Buffer.from(Int16Array.from(kept).buffer));
-}
-
 await putOnMap("stadtbuecherei-platz", {
   name: "Platz an der Stadtbücherei Oelde", open: true, spot: toPark([6, -5]), source: "https://www.bezreg-koeln.nrw.de/geobasis-nrw/produkte-und-dienste/luftbild-und-satellitenbildinformationen/aktuelle-luftbild-und-0", phone: true, fine: 0.004,
   notes: "Positions from the aerial photo of March 2026. Heights and looks are measured in CC0 photos by Ath, three photos that LordV1st sent, and views in the Architektur-Bildarchiv, none of which are in this repository. Assumed: what the signpost says, the plan in the case, the exact branches of the trees, the plants, and where the café's sofas, tables and sunshades stand, which changes with the season. The step at the curb is lower than in reality, because the map's ground is smooth there.",
   draw,
 }, pictures);
-trees();

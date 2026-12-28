@@ -1,0 +1,15 @@
+{
+  "id": "sportpark-lette-grillhuette",
+  "name": "Grillhütte im Letter Sportpark",
+  "by": "LordV1st",
+  "at": [
+    51.881741,
+    8.157071
+  ],
+  "source": "https://www.bezreg-koeln.nrw.de/geobasis-nrw/produkte-und-dienste/luftbild-und-satellitenbildinformationen/aktuelle-luftbild-und-0",
+  "license": "ODbL-1.0",
+  "near": true,
+  "notes": "Everything is placed by the state's aerial photo of March 2026 (Geobasis NRW), and the club's own photos on https://www.vfb-lette.de/ show how it looks. No measured plan was found. The height of the arched roof is measured in the state's 3D mesh of June 2024. The shutters and the door are placed by the photos.",
+  "corners": [-47,24,12,13,4,-15,44,0,37,-13,-4,15,-18,6,-67,43,0,36,-31,-2,-52,44,0,37,-31,-4,-52,44,0,36,-84,-28,23,39,0,-46,-20,32,23,-19,-3,23,39,0,-46,32,-29,27,0,29,0,-39,-29,46,20,32,-23,-20,-3,23],
+  "faces": [["#6a5a3b","plain",0,1,2,0,2,3,1,4,5,1,5,2,4,6,7,4,7,5,6,8,9,6,9,7],["#99594a","plain",10,11,12,10,12,13,11,14,12,11,15,16,11,16,14,15,17,18,15,18,16,17,19,18,17,10,13,17,13,19,12,19,13,18,14,16,14,19,12,19,14,18]]
+}

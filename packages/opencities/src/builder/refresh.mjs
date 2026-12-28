@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { groundFrom } from "./bridges.mjs";
 import { platforms } from "./copenhagen-streets.mjs";
+import { drawnIn, onlyDrawn } from "./drawn.mjs";
 import { readExtract } from "./extract.mjs";
 import { boxOf, inside, project, simplify } from "./geo.mjs";
 import { heightsAlong, heldBy, isOpen } from "./models.mjs";
@@ -22,7 +23,7 @@ export const beachesIn = (file) => async (query, filters, box) => readExtract(fi
 export async function refreshBeaches(folder, say = () => {}, read = (q) => overpass(q, { maxAge: RECENT })) {
   const place = JSON.parse(readFileSync(join(folder, "place.json"), "utf8")), scene = JSON.parse(readFileSync(join(folder, "scene.json"), "utf8"));
   const p = project(place.center), k = place.reach * 1.1, a = p.from([-k * 2, -k * 2]), b = p.from([k * 2, k * 2]), box = [a.lat, a.lon, b.lat, b.lon];
-  const found = await read(`[out:json][timeout:180];(${BEACHES.map((q) => `${q}(${box.map((n) => n.toFixed(5)).join(",")});`).join("")});out body geom;`, BEACHES, box);
+  const drawn = drawnIn(folder, place), all = await read(`[out:json][timeout:180];(${BEACHES.map((q) => `${q}(${box.map((n) => n.toFixed(5)).join(",")});`).join("")});out body geom;`, BEACHES, box), found = drawn ? onlyDrawn(all, drawn.at) : all;
   const sand = sandIn(found, p, Math.round(scene.reach * 1.05) * 2).map((r) => r.flat());
   if (sand.length) scene.sand = sand; else delete scene.sand;
   writeFileSync(join(folder, "scene.json"), JSON.stringify(scene));

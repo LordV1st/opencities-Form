@@ -234,6 +234,8 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
   extras.relief = null;
   if (data.hills?.relief) settle(data.decks ?? [], data.hills.relief.ground);
   const scene = new THREE.Scene();
+  // A scene or a group that works its own place out again makes everything in it do the same, in every frame. So those that never move don't.
+  scene.matrixAutoUpdate = false;
   const time = { value: 0 }, scale = { value: 1 }, ballpark = { value: 0.04 };
   const light = buildLight();
   const storm = { value: 0 }, snow = { value: 0 }, rainy = { value: 0 }, sway = { value: 1 }, breeze = { value: new THREE.Vector2(0.13, 0.08) }, merry = { value: 0 };
@@ -249,6 +251,8 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     new THREE.ShaderMaterial({ vertexShader: skyVertex, fragmentShader: skyFragment, uniforms: { ...light.uniforms, ...pictures.uniforms, uStorm: storm }, side: THREE.BackSide, depthWrite: false }),
   );
   sky.renderOrder = -10;
+  // Marks what stays when the ground shows an old map or photo. See past.ts.
+  sky.userData.stays = true;
   scene.add(sky);
 
   const sun = { ...light.uniforms, uFar, uSnow: snow, uWet: rainy, uStorm: storm, uSway: sway, uBreeze: breeze, ...(extras.christmas && { uFestive: merry, uTime: time, uMiddle: { value: new THREE.Vector3(0, 0, 0) } }) };
@@ -256,6 +260,8 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
   const makeShadow = (vertexShader: string, geometry: THREE.BufferGeometry, fragmentShader = shadowFragment, more: Record<string, THREE.IUniform> = {}) => {
     const shadow = new THREE.Mesh(geometry, new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: { ...light.uniforms, uStorm: storm, uFar, uGrown: { value: 1 }, ...more }, transparent: true, depthWrite: false, side: THREE.DoubleSide, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp }));
     shadow.renderOrder = 6;
+    // Shadows and buildings never move, and there are hundreds of them, so their place isn't worked out again for every frame.
+    shadow.matrixAutoUpdate = false;
     return shadow;
   };
   const shadowOf: Parameters<typeof buildDetail>[6] = (...a) => {
@@ -292,10 +298,12 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     );
     mesh.renderOrder = order;
     mesh.frustumCulled = false;
+    // The lowest layer is the land around the map.
+    mesh.userData.stays = order === 0;
     scene.add(mesh);
     return mesh.material;
   };
-  const coastal = !data.inland && data.land.length > 0, faded = look.fades && data.beyond ? data.beyond.half.toFixed(1) : undefined;
+  const coastal = !data.inland && data.land.length > 0, faded = data.beyond && (look.fades || data.beyond.plain) ? data.beyond.half.toFixed(1) : undefined;
   flat(new THREE.PlaneGeometry(120_000, 120_000).rotateX(-Math.PI / 2), coastal ? LIGHT.water : (data.inland && look.wild) || look.ground, 0, coastal ? 1 : 0, 0, faded);
   const shore = coastal ? flat(flatGeometry(data.land.map(pairs)), look.ground, 1) : null;
   await rest();
@@ -311,7 +319,8 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     paint.push(...await shores(data.sand), await layer(wet ? [] : data.water, LIGHT.water), await layer(data.islands, look.green), ...await shores(sandOnIslands(data.sand, data.islands)), await layer(data.piers, look.ground), { geometry: roadGeometry(data.roads), color: look.road, over: true }, await layer(data.stadiums.map(([, ...r]) => r), "#5f8746", true));
     // The layers and the ground each take a while on a phone, so the page gets a moment between them.
     await rest();
-    hills = buildHills(data.hills, paint, { ...sun, ...extra.uniforms, uRoadColor: { value: new THREE.Color(look.road) } }, Boolean(data.beyond), Boolean(look.country), extras.stream, look.rock, detail.small);
+    hills = buildHills(data.hills, paint, { ...sun, ...extra.uniforms, uRoadColor: { value: new THREE.Color(look.road) } }, Boolean(data.beyond && !data.beyond.plain), Boolean(look.country), extras.stream, look.rock, detail.small, extras.wide);
+    hills.mesh.userData.stays = true;
     scene.add(hills.mesh);
     if (wet) {
       const { material } = hills;
@@ -337,8 +346,10 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
   }
   await rest();
 
-  const past = data.beyond && data.hills ? buildBeyond(data.beyond, data.hills, ground, look.wild ?? look.green, sun, coastal, faded) : null;
-  if (past) scene.add(past.mesh);
+  // Mountains are the point of a park, so they come with it. The haze hides the fields around a city until people zoom out, so those wait.
+  let past: ReturnType<typeof buildBeyond> | null = null, later: (() => void) | null = null;
+  const surround = () => { if (!data.beyond || !data.hills) return; past = buildBeyond(data.beyond, data.hills, ground, look.wild ?? look.green, sun, coastal, faded); past.mesh.userData.stays = true; scene.add(past.mesh); };
+  if (!data.beyond?.plain) surround();
   if (data.falls?.length) scene.add(buildFalls(data.falls, ground, sun, time, scale));
 
   const colors = (list: string[]) => ({ value: list.map((c) => new THREE.Color(c)) });
@@ -361,6 +372,8 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
       if (fresh) fade = paintOf(defines, show);
       const solid = new THREE.Mesh(geometry, fade ?? settled);
       solid.renderOrder = 10;
+      solid.matrixAutoUpdate = false;
+      solid.userData.house = true;
       if (model !== undefined) solid.visible = !hidden.has(model);
       const own: Standing = { make, solid, box: geometry.boundingBox!.clone(), model, bytes };
       if (fresh) own.arrival = { show, settled };
@@ -545,6 +558,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     o.frustumCulled = false;
     o.renderOrder = 30;
     o.visible = false;
+    o.userData.stays = true;
     scene.add(o);
     return { o, level, share, lean };
   };
@@ -566,7 +580,8 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
       hills?.draw(renderer, detail.small);
       await rest();
       detail.load(renderer, done, rest);
-      if (!data.beyond?.bare) past?.load(`${extras.base}/beyond${detail.small ? "-small" : ""}.webp`, done);
+      const photo = () => { if (!data.beyond?.bare) past?.load(`${extras.base}/beyond${detail.small ? "-small" : ""}.webp`, done); };
+      if (data.beyond?.plain) later = () => { surround(); photo(); }; else photo();
     },
     /** Leaves out the buildings that the haze hides anyway, which a headset has no time for. Without an eye, all of them are drawn again. */
     clip(eye: THREE.Vector3 | null, far = Infinity) {
@@ -592,6 +607,11 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
       }
       traffic.follow(eye, target, distance, worn > 0);
       rails?.follow(distance, eye);
+      if (data.beyond?.plain) {
+        const near = uFar.value * 1.25 > data.hills!.half - Math.max(Math.abs(eye.x), Math.abs(eye.z));
+        if (near) { later?.(); later = null; }
+        if (past) past.mesh.visible = near;
+      }
     },
     terrainStatus: () => hills?.status() ?? null,
     /** Adds the tracks and trains of a place that has them. They come after the first view, in a file of their own. */
@@ -608,6 +628,8 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     close(on: boolean) { real = on; traffic.close(on); },
     /** What a new surface needs to share the city's light, shadows and weather. */
     skin: { defines: extra.defines, uniforms: { ...extra.uniforms, ...sun } },
+    /** What an old map or photo needs to take the place of today's ground, or null where the ground is flat or has no sharp tiles. */
+    bygone: hills && detail.swap ? { scene, terrain: hills, small: detail.small, ...detail.swap } : null,
     /** What a landmark's detailed version needs from the city. */
     closeUp: {
       scene, small: detail.small, skin: { defines: extra.defines, uniforms: { ...lit, ...extra.uniforms } },

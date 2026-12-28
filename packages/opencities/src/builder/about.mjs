@@ -2,6 +2,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { CLOSED } from "../sources.mjs";
+import { plainSceneIn, sceneIn } from "./apart.mjs";
 import { areasFor } from "./areas.mjs";
 import { LANGUAGES } from "./languages.mjs";
 import { linkedTo, standing } from "./wikidata.mjs";
@@ -44,7 +45,7 @@ export function fromWikidata({ claims }) {
 
 /** Writes `about.json`. `extract` is a downloaded map, which saves asking the free service for a big city. */
 export async function addAbout(folder, say, { extract } = {}) {
-  const json = (f) => JSON.parse(readFileSync(join(folder, f), "utf8")), place = json("place.json"), scene = json("scene.json"), facts = json("facts.json"), drawn = standing(scene);
+  const json = (f) => JSON.parse(readFileSync(join(folder, f), "utf8")), place = json("place.json"), scene = plainSceneIn(folder), facts = json("facts.json"), drawn = standing(scene);
   const [lat, lon] = place.center, half = scene.reach / 111320, wide = half / Math.cos((lat * Math.PI) / 180), box = [lat - half, lon - wide, lat + half, lon + wide].map((n) => Number(n.toFixed(5)));
   const kinds = ['["addr:housenumber"]', '["opening_hours"]', '["fee"]', '["ref:GB:nhle"]', '["HE_ref"]', '["ref:nrhp"]', '["building:material"]'], buildings = {};
   const homes = new Set(place.private), add = (id, more) => { if (drawn.has(id) && !homes.has(id) && Object.keys(more).length) buildings[id] = { ...buildings[id], ...more }; };
@@ -80,7 +81,7 @@ export async function addLanguages(folder, say) {
 
 /** Finds the neighborhoods of a place again, and changes nothing else about it. */
 export async function addAreas(folder, say) {
-  const json = (f) => JSON.parse(readFileSync(join(folder, f), "utf8")), about = json("about.json"), areas = await areasFor(json("place.json"), json("scene.json"), json("facts.json"), about.buildings);
+  const json = (f) => JSON.parse(readFileSync(join(folder, f), "utf8")), about = json("about.json"), areas = await areasFor(json("place.json"), plainSceneIn(folder), json("facts.json"), about.buildings);
   if (!areas) return say(`${folder}: streets have names there, so neighborhoods aren't needed.`);
   save(folder, { ...about, areas });
   say(`${folder}: ${areas.reduce((n, a) => n + a.in.length, 0)} named buildings in ${areas.length} neighborhoods.`);
@@ -123,7 +124,7 @@ export function streetsNear(scene, facts, buildings, most = 4, reach = 220) {
 /** Everything about each building in one place, cut into the pieces the site downloads. */
 export function piecesOf(folder) {
   const json = (f, none) => (existsSync(join(folder, f)) ? JSON.parse(readFileSync(join(folder, f), "utf8")) : none), about = json("about.json", { buildings: {} }), street = json("street.json", { shops: [] }), facts = json("facts.json", {});
-  const scene = json("scene.json"), near = streetsNear(scene, facts, about.buildings), inside = insideOf(scene, json("place.json").center, street.shops), pieces = Array.from({ length: PIECES }, () => ({})), area = new Map((about.areas ?? []).flatMap((a) => a.in.map((id) => [id, [a.name, a.en].filter(Boolean)])));
+  const scene = sceneIn(folder), near = streetsNear(scene, facts, about.buildings), inside = insideOf(scene, json("place.json").center, street.shops), pieces = Array.from({ length: PIECES }, () => ({})), area = new Map((about.areas ?? []).flatMap((a) => a.in.map((id) => [id, [a.name, a.en].filter(Boolean)])));
   for (const id of new Set([...Object.keys(about.buildings), ...inside.keys(), ...Object.keys(near), ...area.keys()])) {
     const b = { ...about.buildings[id] }, own = facts[id]?.name?.toLowerCase();
     // The panel leaves these to Exa, which answers in the visitor's language. Places made earlier may still have some.

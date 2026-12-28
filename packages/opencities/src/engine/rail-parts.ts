@@ -156,6 +156,7 @@ export async function buildThings({ paints = [], shapes = {}, things = {}, words
   const solid = new THREE.ShaderMaterial({ defines: skin.defines, vertexShader: partVertex, fragmentShader: partFragment, uniforms, side: THREE.DoubleSide, alphaToCoverage: true });
   const pane = new THREE.ShaderMaterial({ defines: { ...skin.defines, PANE: 1 }, vertexShader: partVertex, fragmentShader: partFragment, uniforms, side: THREE.DoubleSide, transparent: true, depthWrite: false });
   owned.push(texture, solid, pane);
+  group.matrixAutoUpdate = false;
   const seat = new THREE.Object3D();
   for (const [name, flat] of Object.entries(things)) {
     const shape = shapes[name], cells = new Map<string, THREE.Matrix4[]>();
@@ -174,6 +175,7 @@ export async function buildThings({ paints = [], shapes = {}, things = {}, words
         const mesh = new THREE.InstancedMesh(g, panes ? pane : solid, list.length);
         list.forEach((m, i) => mesh.setMatrixAt(i, m));
         mesh.renderOrder = panes ? 13 : 11;
+        mesh.matrixAutoUpdate = false;
         mesh.computeBoundingSphere();
         const { center, radius } = mesh.boundingSphere!;
         stands.push({ mesh, x: center.x, z: center.z, wide: radius, from: shape.from ?? 0, to: shape.to ?? 1600 });

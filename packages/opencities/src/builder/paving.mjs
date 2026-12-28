@@ -4,6 +4,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { ringsOf } from "./areas.mjs";
+import { drawnIn } from "./drawn.mjs";
 import { readExtract } from "./extract.mjs";
 import { area, inside, METERS, simplify } from "./geo.mjs";
 import { edgeLines, paintAlong, photoOf, ZEBRA } from "./markings.mjs";
@@ -336,8 +337,8 @@ export function together(maps) {
 export async function addPaving(folder, say, { extract, land, tiles }) {
   if (!extract) throw new Error("Say where the map is: --extract map.osm.pbf");
   if (tiles && !existsSync(join(tiles, "index.json"))) throw new Error(`There are no tiles in ${tiles}. Give the folder that "ground" made, with its index.json, such as .cache/ground/de/oelde/884bad3f`);
-  const place = JSON.parse(readFileSync(join(folder, "place.json"), "utf8")), { center: [lat0, lon0], reach } = place, kx = METERS * Math.cos((lat0 * Math.PI) / 180), far = reach * 1.05;
-  const xy = (lat, lon) => [(lon - lon0) * kx, (lat - lat0) * METERS], near = (line) => line.some(([x, y]) => Math.abs(x) < far && Math.abs(y) < far);
+  const place = JSON.parse(readFileSync(join(folder, "place.json"), "utf8")), { center: [lat0, lon0], reach } = place, kx = METERS * Math.cos((lat0 * Math.PI) / 180), far = reach * 1.05, drawn = drawnIn(folder, place);
+  const xy = (lat, lon) => [(lon - lon0) * kx, (lat - lat0) * METERS], near = (line) => line.some(drawn?.on ?? (([x, y]) => Math.abs(x) < far && Math.abs(y) < far));
   const box = [lat0 - far / METERS, lon0 - far / kx, lat0 + far / METERS, lon0 + far / kx], wanted = [[`way["highway"~"^(${Object.keys(KIND).join("|")})$"]`], ['node["highway"~"^(crossing|give_way|stop|traffic_signals)$"]'], ['way["area:highway"="traffic_island"]'], ['way["highway"~"^(pedestrian|footway|service|path)$"]["area"="yes"]', 'relation["highway"~"^(pedestrian|footway)$"]["type"="multipolygon"]']];
   const maps = extract.split(",").map((file) => readExtract(file, wanted, box)), [ways, nodes, areas, open] = wanted.map((_, i) => together(maps.map((m) => m[i])));
   const lineOf = (w) => { const kept = w.geometry.map((p, i) => [p, w.nodes?.[i]]).filter(([p]) => p); return { tags: w.tags, line: kept.map(([p]) => xy(p.lat, p.lon)), nodes: kept.map(([, n]) => n) }; };
