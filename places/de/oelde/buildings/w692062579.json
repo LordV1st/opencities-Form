@@ -9,7 +9,7 @@
   "notes": "Outline from OpenStreetMap. The roof and its height follow the state's 3D model LoD2, and chimneys, roof windows and solar panels its aerial photo of March 2026 (Geobasis NRW). No published height was found, so none is given as a fact. The walls follow a private recording from the street in December 2026, which isn't published: windows and doors are right to about 20 cm. Estimated: the walls that can't be seen from the street, with the windows there, the ground floor behind the fence and the posts of the terrace. A dormer on the side away from the street is left out.",
   "by": "LordV1st",
   "sections": [
-    {"outline":[[51.8167898,8.128209],[51.81669126,8.12821046],[51.81669221,8.12837699],[51.81679075,8.12837553]],"top":4.61,"wall":"#57504c","roofColor":"#57504c","windows":"none"},
+    {"outline":[[51.8167898,8.128209],[51.81669126,8.12821046],[51.81669221,8.12837699],[51.81679075,8.12837553]],"top":4.71,"wall":"#57504c","roofColor":"#57504c","windows":"none"},
     {"outline":[[51.8167898,8.128209],[51.8167408,8.12820972],[51.81674083,8.12821408],[51.81678982,8.12821335]],"base":4.66,"top":8.98,"wall":"#57504c","roofColor":"#5c5e63","windows":"none","roof":"slope","roofHeight":4.09,"slopeToward":359},
     {"outline":[[51.81674083,8.12821408],[51.81674113,8.12826669],[51.81679012,8.12826596],[51.81678982,8.12821335]],"base":4.66,"top":9,"wall":"#5c5e63","roofColor":"#5c5e63","windows":"none","roof":"slope","roofHeight":4.09,"slopeToward":359},
     {"outline":[[51.81674113,8.12826669],[51.81674142,8.12831929],[51.81679042,8.12831857],[51.81679012,8.12826596]],"base":4.66,"top":9,"wall":"#5c5e63","roofColor":"#5c5e63","windows":"none","roof":"slope","roofHeight":4.09,"slopeToward":359},

@@ -16,7 +16,7 @@ export function polterkuhle_1() {
   const b = home(1), { block, eave, pane, roof, sides, wall } = b, BRICK = "#dcc29c", BOARD = "#40302b", RAIL = "#4d352c", TILE = "#54524f", SHUTTER = "#e9e4d9", FRAME = "#6a625a", W = { cols: 2, frame: FRAME };
   const D = 11.58, deep = 1.3, BAND = { d: -0.02, thick: 0.17 }, IN = { ...BAND, back: -deep };
   block(0, 11, 0, D, 0, 3.25, BRICK);
-  const { at } = roof({ y0: deep, y1: D, left: [0, 3.5], right: [11, 3.5], top: [5.5, 7.38], wall: BRICK, tile: TILE }), [front, right, back, left] = sides(0, 11, 0, D), niche = wall([0, deep - 0.03], [11, deep - 0.03]), under = (...us) => us.map((u) => [u, at(u) - 0.05]);
+  const { at } = roof({ y0: deep, y1: D, left: [0, 3.5], right: [11, 3.5], top: [5.5, 7.38], base: 3.2, wall: BRICK, tile: TILE }), [front, right, back, left] = sides(0, 11, 0, D), niche = wall([0, deep - 0.03], [11, deep - 0.03]), under = (...us) => us.map((u) => [u, at(u) - 0.05]);
   // The front half of the gable is only as thick as the balcony is deep, with a hole for it. A dark band under the roof hides the small steps of its lower edge.
   front.gable(under(0, 5.5, 5.75), 3.2, BRICK, BOARD, IN); front.gable(under(9.87, 11), 3.2, BRICK, BOARD, IN); niche.gable(under(5.75, 9.87), 3.2, BRICK, BOARD, BAND);
   niche.shut(6.35, 7.6, 3.35, 5.35, SHUTTER, { ledge: null });
@@ -35,7 +35,7 @@ export function polterkuhle_1() {
 /** Brown brick with a chimney up the middle of the gable, and collectors for hot water on brackets at both sides of it. */
 export function polterkuhle_2() {
   const b = home(2), { block, chimney, gabled, panels, pane, sides } = b, BRICK = "#80584b", TILE = "#454648", SHUTTER = "#e9e5da", FRAME = "#eceae4", CELLS = { color: "#465468" }, W = { cols: 2, frame: FRAME, ledge: FRAME }, [X, D] = [10.28, 15.46];
-  block(0, X, 0, D, 0, 3.5, BRICK);
+  block(0, X, 0, D, 0, 3.7, BRICK);
   const { L, R } = gabled({ y0: 0, y1: D, left: [0, 3.9], right: [X, 3.88], top: [5.1, 7.72], wall: BRICK, tile: TILE, edge: "#4d4f52", over: 0.28, eaves: 0.6, gutter: "#55585a" }), [front, right, back, left] = sides(0, X, 0, D);
   // The chimney stands out from the wall and carries a steel pipe.
   chimney(5.45, 0.12, 1.6, 0.74, 0, 8.74, BRICK, "#55534f"); b.add(b.ring(5.62, 0.12, 0.14, 8), 8.7, 10.25, STEEL);
@@ -64,7 +64,7 @@ export function polterkuhle_2() {
 export function polterkuhle_3() {
   const b = home(3), { block, chimney, eave, panels, plane, roof, saddle, wall } = b, BRICK = "#a9604f", TILE = "#54555a", EDGE = "#5b5d62", FRAME = "#f0eeea", W = { cols: 2, rows: 3, frame: FRAME, t: 0.055, ledge: FRAME };
   const [X0, X1] = [-4.1, 8.6];
-  block(X0, X1, 1, 11.3, 0, 3.7, BRICK); block(0, 5.34, 0, 1.2, 0, 2.95, BRICK);
+  block(X0, X1, 1, 11.3, 0, 3.75, BRICK); block(0, 5.34, 0, 1.2, 0, 2.95, BRICK);
   const r = saddle({ x0: X0, x1: X1, front: [1, 3.93], back: [11.3, 4.6], top: [5.95, 7.62], hipL: { z: 5.85, x: -1.8 }, hipR: { z: 5.85, x: 6.3 }, wall: BRICK, tile: TILE }), F = ([, y]) => r.F(y);
   // The eaves reach lower over the bay, and the half hips stand out over the gables.
   plane([[-0.45, -0.45], [5.75, -0.45], [5.75, 1.02], [-0.45, 1.02]], null, F, EDGE, TILE); for (const [x0, x1] of [[X0 - 0.4, -0.45], [5.75, X1 + 0.4]]) { plane([[x0, 0.5], [x1, 0.5], [x1, 1.02], [x0, 1.02]], null, F, EDGE, TILE); block(x0, x1, 0.38, 0.5, 3.32, 3.44, FRAME); } block(-0.45, 5.75, -0.57, -0.45, 2.6, 2.72, FRAME);
@@ -142,7 +142,7 @@ export function polterkuhle_6() {
 /** A gable that is pale in the middle and dark at both sides, with a three-cornered window under the tip. The roof comes down lower over the terrace. */
 export function polterkuhle_7() {
   const b = home(7), { block, chimney, gabled, panels, plane, sides } = b, PALE = "#ddd6c8", SIDE = "#57504c", EDGE = "#4a4b4e", TILE = "#5c5e63", [X, Y] = [10.96, 11.48], OUT = 0.6;
-  block(0, X, 0, Y, 0, 4.6, SIDE);
+  block(0, X, 0, Y, 0, 4.7, SIDE);
   const { L, R } = gabled({ y0: 0, y1: Y, left: [0, 4.9], right: [X, 4.85], top: [5.45, 8.99], wall: SIDE, tile: TILE, edge: EDGE, over: 0.6, eaves: OUT, gutter: null, under: "#cfc9bc" }), [front, right, back, left] = sides(0, X, 0, Y);
   // Over the terrace the roof runs on, on two posts.
   for (let i = 0; i < 4; i++) { const [p, q] = [i, i + 1].map((k) => X + OUT + k * 0.5); plane([[p, -0.6], [q, -0.6], [q, 5.9], [p, 5.9]], R(q) - 0.22, ([x]) => R(x), EDGE, TILE); } for (const y of [0, 5.6]) block(13.15, 13.35, y, y + 0.2, 0, R(13.25) - 0.1, "#e2ded5");
@@ -190,7 +190,7 @@ export function polterkuhle_10() {
   for (const f of [front, left, right, back]) f.box(0, f.long, 5.95, 6.43, 0.025, DARK);
   left.shut(v(9.75), v(8), 4.05, 5.4, LEVEL); left.shut(v(3.25), v(1.4), 3.42, 5.45, LEVEL); left.band(v(7), v(4.15), 3.42, 5.42, { panes: [] }); for (const [p, q] of [[7, 5.98], [5.94, 4.98], [4.94, 4.15]]) left.shut(v(p) + 0.03, v(q) - 0.03, 3.45, 5.4, LEVEL, { ledge: null });
   front.box(5.72, 7.1, 0, 6, 0.035, DARK); front.glass(5.76, 7.06, 4.8, 5.45, { d: 0.05 }); front.glass(5.76, 7.06, 3.65, 4.3, { d: 0.05 }); front.shut(8.6, 10.1, 4.85, 5.45, LEVEL); front.pipe(0.1, 0, 6.4, "#cfcbc0");
-  panels(up.L, "y", [[1.3, 9.75, -0.65, 0.05, 5], [2.05, 9, 0.15, 0.98, 4], [2.75, 8.15, 1.08, 1.92, 3], [3.95, 7.45, 2.05, 2.88, 2], [4.95, 6.6, 3, 3.85, 1]]); pane(4.8, 6, 1.3, 2.6, up.F); pane(4.8, 5.95, 8.6, 9.9, up.B); wall([1, 8.5], [2.4, 8.5]).dish(0.7, 7.9, 0.5);
+  panels(up.L, "y", [[1.3, 9.75, -0.65, 0.05, 5], [2.05, 9, 0.15, 0.98, 4], [2.75, 8.15, 1.08, 1.92, 3], [3.95, 7.45, 2.05, 2.88, 2], [4.95, 6.6, 3, 3.85, 1]]); pane(4.8, 6, 1.3, 2.6, up.F); pane(4.8, 5.95, 8.6, 9.9, up.B); wall([1, 8.5], [2.4, 8.5]).dish(0.7, 8.3, 0.42);
   left.glass(1.5, 6.5, 0.05, 2.4, { cols: 4, ledge: null }); left.glass(7.6, 9.4, 0.9, 2.4, { cols: 2 }); front.entry(6, 7, 0.05, 2.2, ANTHRACITE); front.glass(1.6, 3.4, 0.9, 2.3, { cols: 2 }); for (const [z0, z1] of [[4, 5.4], [0.9, 2.3]]) right.each([1.8, 7.4], 1.4, z0, z1, { cols: 2 }); back.each([1.8, 7.4], 1.6, 4, 5.4, { cols: 2 });
   return b.done(692062587, `${REAR}, and the ground floor behind the fence and the hedge`);
 }
