@@ -552,6 +552,7 @@ What we learned:
 - **Shoots are no lighter than the leaves behind them.** With bright tips a clipped hedge looks spotted from across the street.
 - **Look at a street under a gray sky too.** What seemed to be a seam in the asphalt was the shadow of a tree that stayed sharp while clouds hid the sun. `soft` in `engine/air.ts` now lets shadows fade as real clouds close.
 - **Kinds look as in December,** as the rest of Oelde does: beech keeps its brown leaves, and hornbeam has lost most of them.
+- **What nobody clips is a mound, not a box.** `shrubs` share the kinds and the leaves of hedges, but their skin is uneven, ends low on every side and follows a bank across as well as along. People bump into many small rounds under it instead of one row, so they can pass its low ends. `places/de/oelde/extras/workout-fitness-oelde.json` has eleven of them.
 - **To add a kind,** put it at the end of `HEDGES` or `LAMPS`, because the files count on the order. A lamp needs a shape in `street-thing-shapes.ts` too.
 
 ## Cars on parking lots
