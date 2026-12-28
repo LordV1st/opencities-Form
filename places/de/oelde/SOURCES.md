@@ -111,3 +111,14 @@ The model `st-johannes` is drawn by `site/scripts/art/oelde-johannes.mjs`. All p
 - **Windows, ledges, tracery, clocks and colors:** measured in photos, whose viewpoints were worked out from the plan and the mesh. The free ones are on Wikimedia Commons: [Oelde - St. Johannes - 3](https://commons.wikimedia.org/wiki/File:Oelde_-_St._Johannes_-_3.jpg) (Ath, CC0) and [St. Johannes der Täufer](https://commons.wikimedia.org/wiki/File:St._Johannes_der_T%C3%A4ufer_(Kirche_in_Oelde).JPG) (Kanada2000, CC BY-SA 3.0). For the choir, the chapel, the sacristy and the northern side, pictures of the [Architektur-Bildarchiv](https://www.architektur-bildarchiv.de/s/index0.html?q=&c=1366) were only looked at. They are under license, so none of them may go into this repository.
 
 Every stone, tile, pane and door is drawn by code, and nothing is copied from a photo. Estimates are the patterns and colors of the stained glass, single stones, the southern side of the nave and its wing, where trees hide much of the photos, the figure at the main door, and the parts of the tower that no photo shows close up. The `notes` of each file say more.
+
+## The Marienhospital
+
+The hospital and what stands around it are drawn by `site/scripts/art/oelde-marienhospital.mjs` and the files beside it. All pages were checked on December 28, 2026:
+
+- **Outline:** [OpenStreetMap](https://www.openstreetmap.org/copyright), ODbL 1.0, with walls set straight after the state's buildings.
+- **Heights:** the [3D buildings (LoD2)](https://www.bezreg-koeln.nrw.de/geobasis-nrw/produkte-und-dienste/3d-gebaeudemodelle) of Geobasis NRW, Datenlizenz Deutschland Zero 2.0, and photos whose cameras were worked out.
+- **Where things stand and grow:** the aerial photo of Geobasis NRW, March 2026, 10 cm to a dot, Datenlizenz Deutschland Zero 2.0.
+- **Windows, joints, balconies, stairs, signs and plants:** 13 views in the [Architektur-Bildarchiv](https://www.architektur-bildarchiv.de/), which were only looked at and measured. They are not free, so none is in this repository, and every surface and sign is drawn by the scripts.
+
+Estimates are the northern side of the eastern building, the side of the tower that no photo shows, the rooms, the position of each shutter, the antennas, each shrub, and the small print on signs. The `notes` of both models name them.

@@ -194,3 +194,16 @@ The map began as a square of 6 km around the market square, and the villages of 
 - **`site/scripts/art/oelde-gotik-kit.mjs` has the parts:** pointed arches and their tracery, moldings that follow an arch, buttresses with sloping caps, ledges, pinnacles, crockets, finials, and stones of several sizes as pictures. Everything is in the church's own grid, in meters, with heights above the sea.
 - **The mesh cuts the tips off roofs.** The ridge of the choir was half a meter too low in it, and the photos gave the real height.
 - **Draw a church as one model.** As two, the tower and the nave each brought their own pictures of the same stone, and took half as much memory again on a phone.
+
+## The Marienhospital
+
+`node site/scripts/art/oelde-marienhospital.mjs haus` draws the building and `platz` the square, the drive and the garden. They can run at the same time, and need to only after the ground was made new. `extras/marienhospital-oelde.json` changes five trees and takes two off the map that the laser scan took for trees, one of them the old bell turret.
+
+- **Read a whole building from a few photos with solved cameras.** Two photos of the same corner give its spot in the grid and its height. The drawing then lay within a few dots of every photo, and nine views were enough for a building with twelve roofs.
+- **White metal along the roofs is dull.** Drawn as paint, it mirrors the sky from above, and every edge turned light blue.
+- **Compare the colors on the map and not in a preview.** Exposed concrete had to be 8 percent darker than the white parapets, and the paving much lighter than in the photos, before they fitted what the map draws around them.
+- **Lay paving over the shade in the aerial photo.** In March the building throws its shade over half of its own square.
+- **A word on a wall is a picture with holes.** It needs `part`, or it repeats like bricks. Check that no window stands behind it: the lowest row on the northern side ends where the letters begin.
+- **Give long strips a picture.** A plain surface is cut every 5 meters when it is packed, and window sills run for 60. With a picture on sills, gaps and roof edges, the building has 9,300 triangles on a phone instead of 23,000 and looks the same.
+- **Cut long walls for phones too.** Soft shade is kept only at corners. One corner that stands inside another wing is dark, and it darkened whole stripes of the tower on a phone. `bays` in the kit now cuts a wall every 3.8 meters there.
+- **Punched sheet metal is one sheet.** The viewer shows every triangle of a detailed model from both sides.

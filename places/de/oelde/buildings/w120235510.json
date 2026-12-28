@@ -1,0 +1,19 @@
+{
+  "id": "w120235510",
+  "name": "Marienhospital",
+  "by": "LordV1st",
+  "facts": {
+    "height": {
+      "value": 28.5,
+      "source": "https://www.bezreg-koeln.nrw.de/geobasis-nrw/produkte-und-dienste/3d-gebaeudemodelle",
+      "checked": "2026-12-28"
+    }
+  },
+  "shapeSources": [
+    "https://www.openstreetmap.org/way/120235510",
+    "https://www.bezreg-koeln.nrw.de/geobasis-nrw/produkte-und-dienste/3d-gebaeudemodelle",
+    "https://www.bezreg-koeln.nrw.de/geobasis-nrw/produkte-und-dienste/luftbild-und-satellitenbildinformationen/aktuelle-luftbild-und-0",
+    "https://www.architektur-bildarchiv.de/s/index0.html?q=&c=1366"
+  ],
+  "notes": "The shape is the 3D model marienhospital-oelde, and its notes say what is measured and what is assumed. The height is the top of the house on the tower's roof over the average ground, from the state's LoD2 model. The antennas beside it are about 6 m taller. The photos of the archive are not free: they were only looked at and measured, and none of them is used."
+}

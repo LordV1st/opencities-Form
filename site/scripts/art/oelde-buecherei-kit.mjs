@@ -38,7 +38,7 @@ export const SLATE = 3, GLASS = 8, RELIEF = 12;
 export const roomLook = (kind, middle, share, seed) => [ROOM, `#${[middle * 20, share, seed % 256].map((v) => max(0, min(255, Math.round(v))).toString(16).padStart(2, "0")).join("")}`, kind, "#39454c", GLASS];
 
 /** Which way is right at each corner of a line, long enough that a parallel line keeps its distance. */
-const rightOf = (path, closed) => { const n = path.length, side = (a, b) => { const l = hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[1] - a[1]) / l, (a[0] - b[0]) / l]; }; return path.map((p, i) => { const a = i || closed ? side(path[(i + n - 1) % n], p) : null, b = i < n - 1 || closed ? side(p, path[(i + 1) % n]) : null; if (!a || !b) return a ?? b; const k = 1 + a[0] * b[0] + a[1] * b[1]; return [(a[0] + b[0]) / k, (a[1] + b[1]) / k]; }); };
+export const rightOf = (path, closed) => { const n = path.length, side = (a, b) => { const l = hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[1] - a[1]) / l, (a[0] - b[0]) / l]; }; return path.map((p, i) => { const a = i || closed ? side(path[(i + n - 1) % n], p) : null, b = i < n - 1 || closed ? side(p, path[(i + 1) % n]) : null; if (!a || !b) return a ?? b; const k = 1 + a[0] * b[0] + a[1] * b[1]; return [(a[0] + b[0]) / k, (a[1] + b[1]) / k]; }); };
 /** The same line, moved to its right. */
 export const aside = (path, by, closed) => { const right = rightOf(path, closed); return path.map((p, i) => [p[0] + right[i][0] * by, p[1] + right[i][1] * by]); };
 

@@ -103,6 +103,8 @@ const look = /* glsl */ `
     // With the sun behind the viewer a whole crown is lit and would look bleached, so the brightest leaves are held back.
     return c / (1.0 + 0.5 * max(dot(c, vec3(0.21, 0.72, 0.07)) - 0.15, 0.0) * (1.0 - uSnow));
   }
+  // The tint of a kind is for its leaves. Wood has more red than green, and keeps its own color.
+  vec3 tinted(vec3 paint, vec3 tint) { return paint * mix(vec3(1.0), tint, clamp((paint.g - paint.r) / (0.1 * paint.r + 0.0001), 0.0, 1.0)); }
 `;
 /** The direction light comes from, as the pictures keep it, for a tree that is turned. */
 const direction = /* glsl */ `
@@ -168,7 +170,7 @@ export const closeTreeFragment = /* glsl */ `
     // People see the side of a leaf that looks at them, so light from behind the tree hardly reaches it.
     n = normalize(n + eye * 0.5);
     if (vLeaf.z > 0.5) {
-      paint = bough.rgb * vTint; cover = covered(bough.a, mix(0.5, 0.3, smoothstep(1.0, 12.0, max(texel.x, texel.y))));
+      paint = tinted(bough.rgb, vTint); cover = covered(bough.a, mix(0.5, 0.3, smoothstep(1.0, 12.0, max(texel.x, texel.y))));
       // A card seen from its edge would give itself away as a line.
       cover *= smoothstep(0.1, 0.4, abs(dot(face, eye)));
     } else { paint = vBark.rgb * bark * 1.7; n = normalize(n * 0.5 + normalize(vNormal2)); }
@@ -177,7 +179,7 @@ export const closeTreeFragment = /* glsl */ `
     // A bough that has just grown shows what the picture showed there. One after the other, they change to their own leaves.
     if (vOwn < 1.0 && vLeaf.z > 0.5) {
       vec3 l; vec4 was = seen(l);
-      color = mix(lit(was.rgb * vTint, fromLit(l, vTurn.xy), l.g, vTurn.z, vSunny, eye), color, vOwn);
+      color = mix(lit(tinted(was.rgb, vTint), fromLit(l, vTurn.xy), l.g, vTurn.z, vSunny, eye), color, vOwn);
     }
     gl_FragColor = vec4(haze(color, vDist), cover);
   }
@@ -221,7 +223,7 @@ export const cardFragment = /* glsl */ `
     if (vTurn.w < 1.0 && grain() >= vTurn.w) discard;
     vec3 l; vec4 s = seen(l); float cover = covered(s.a, vLevel.y);
     if (cover < 0.1) discard;
-    gl_FragColor = vec4(haze(lit(s.rgb * vTint, fromLit(l, vTurn.xy), l.g, vTurn.z, vSunny, normalize(cameraPosition - vPos)), vDist), cover);
+    gl_FragColor = vec4(haze(lit(tinted(s.rgb, vTint), fromLit(l, vTurn.xy), l.g, vTurn.z, vSunny, normalize(cameraPosition - vPos)), vDist), cover);
   }
 `;
 

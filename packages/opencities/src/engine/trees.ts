@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { bytesOf, handOver, picture } from "./pictures.ts";
 import { cardFragment, cardShadowFragment, cardShadowVertex, cardVertex, closeTreeFragment, closeTreeVertex, HALF, KINDS } from "./tree-shaders.ts";
-import { BEECH, CONE, HARDWOOD, LARCH, OAK, OVAL, PINE, POPLAR, ROUND, SOFTWOOD, SPREADING, SPRUCE, USUAL } from "./tree-shapes.mjs";
+import { BEECH, CONE, HARDWOOD, LARCH, OAK, OVAL, PINE, POPLAR, RED, ROUND, SOFTWOOD, SPREADING, SPRUCE, USUAL } from "./tree-shapes.mjs";
 
 type Uniforms = Record<string, THREE.IUniform>;
 /** Trees of one square, sorted into smaller squares so the ones near a person are found quickly. */
@@ -16,15 +16,15 @@ const SHEETS = {
   woods: (small: boolean) => Promise.all([import("./trees/woods.ts"), small ? import("./trees/woods-small.ts") : import("./trees/woods-large.ts")]),
 };
 type Kind = { /** Its number on the sheet of pictures. */ picture: number; /** What the colors of its leaves are multiplied with. */ tint?: readonly [number, number, number] };
-/** The kinds of trees on each sheet. A larch has the build of a spruce, with much paler needles. */
+/** The kinds of trees on each sheet. A larch has the build of a spruce, with much paler needles, and a tree with dark red leaves is a maple in another color. */
 const FAMILIES: Record<keyof typeof SHEETS, readonly Kind[]> = {
-  broadleaf: [0, 1, 2, 3].map((picture) => ({ picture })),
+  broadleaf: [...[0, 1, 2, 3].map((picture) => ({ picture })), { picture: 2, tint: [0.82, 0.37, 0.56] }],
   conifers: [0, 1].map((picture) => ({ picture })),
   woods: [...[0, 1, 2, 3, 4, 5].map((picture) => ({ picture })), { picture: 5, tint: [1.75, 1.75, 1.15] }],
 };
-const [ACORN, LIME, MAPLE, YOUNG] = [0, 1, 2, 3], [FAGUS, BIRCH, ALDER, ASPEN, SCOTS, FIR, LARIX] = [0, 1, 2, 3, 4, 5, 6];
+const [ACORN, LIME, MAPLE, YOUNG, COPPER] = [0, 1, 2, 3, 4], [FAGUS, BIRCH, ALDER, ASPEN, SCOTS, FIR, LARIX] = [0, 1, 2, 3, 4, 5, 6];
 /** The shapes that every place has pictures for, and the ones that need the pictures of a wood. */
-export const PICTURED = { broadleaf: [USUAL, ROUND, SPREADING, OVAL], conifers: [USUAL, CONE], woods: [OAK, BEECH, HARDWOOD, SOFTWOOD, POPLAR, PINE, LARCH, SPRUCE] } as const;
+export const PICTURED = { broadleaf: [USUAL, ROUND, SPREADING, OVAL, RED], conifers: [USUAL, CONE], woods: [OAK, BEECH, HARDWOOD, SOFTWOOD, POPLAR, PINE, LARCH, SPRUCE] } as const;
 
 /** Which family a tree belongs to, 0 for the place's own and 1 for the woods, and which kind of it. Small ones are young trees with leaves almost to the ground. */
 export function kindOf(shape: number, tall: number, variation: number, conifers = false): [family: number, kind: number] {
@@ -33,6 +33,7 @@ export function kindOf(shape: number, tall: number, variation: number, conifers 
   if (shape === PINE) return [1, SCOTS];
   if (shape === SPRUCE) return [1, FIR];
   if (shape === LARCH) return [1, LARIX];
+  if (shape === RED) return [0, COPPER];
   if (tall < 5.5) return [0, YOUNG];
   if (shape === OAK) return [0, ACORN];
   if (shape === BEECH) return [1, FAGUS];
