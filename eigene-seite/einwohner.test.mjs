@@ -11,6 +11,7 @@ import { FEW, squaresOf, STEPS, wordsOf } from "./seite/einwohner.js";
 const read = (f) => JSON.parse(readFileSync(new URL(f, import.meta.url), "utf8")), file = read("./einwohner.json"), place = read("../places/de/oelde/place.json"), { center } = place, { box } = drawnIn(fileURLToPath(new URL("../places/de/oelde", import.meta.url)), place), squares = squaresOf(file, { center, box });
 
 test("a square with few people never gives their number away, neither in the file nor on the page", () => {
+  assert.equal(file.few, FEW, "Read the numbers again after a change to FEW");
   assert.ok(file.cells.every((c) => c.length === 3 && (c[2] === 0 || c[2] > FEW)));
   const few = squares.filter((s) => !s.people);
   assert.ok(few.length > 900, `${few.length}`);
@@ -23,7 +24,7 @@ test("a square with few people never gives their number away, neither in the fil
 test("every column is as tall as the people are many, and has the color of its step", () => {
   assert.ok(squares.length > 1700 && squares.length === file.cells.length, `${squares.length} of ${file.cells.length}`);
   const sorted = squares.filter((s) => s.people).sort((a, b) => a.people - b.people);
-  sorted.slice(1).forEach((s, i) => assert.ok((s.tall - sorted[i].tall) * 1e6 >= 0 && s.below >= sorted[i].below));
+  sorted.slice(1).forEach((s, i) => assert.ok(s.tall >= sorted[i].tall && s.below >= sorted[i].below));
   for (const { people, tall, color } of sorted) {
     assert.equal(tall / people, sorted[0].tall / sorted[0].people);
     const k = STEPS.findIndex((s) => s.color === color);

@@ -15,5 +15,5 @@ for (let sum = 0; sum * 2 < all; many++) sum += full[many];
 const half = Number((many / cityArea * 100).toFixed(1));
 
 // In a square with few people there may be a single house, so its number never leaves this command.
-const worst = save("einwohner.json", { source: "Statistische Ämter des Bundes und der Länder, Zensus 2022, Bevölkerungszahlen in Gitterzellen", license: "dl-de/by-2-0", counted: "2022-05-15", half }, squares.map(({ i, j, people }) => [i, j, people > FEW ? people : 0]));
+const worst = save("einwohner.json", { source: "Statistische Ämter des Bundes und der Länder, Zensus 2022, Bevölkerungszahlen in Gitterzellen", license: "dl-de/by-2-0", counted: "2022-05-15", few: FEW, half }, squares.map(({ i, j, people }) => [i, j, people > FEW ? people : 0]));
 console.log(`${squares.length} squares, at most ${worst.toFixed(2)} m off. In the city ${all} people live in ${full.length} squares, half of them in ${many}, which is ${half} % of its ${(cityArea / 100).toFixed(1)} km².`);

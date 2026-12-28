@@ -148,10 +148,9 @@ test("a column stands on the ground, a tap meets the nearest one, and the chosen
   const scene = new THREE.Scene(), sheet = overlayOf({ ground: (x) => x / 10, surface: () => 0, scene, uniforms, scale: { value: 800 }, dense: () => 1, spot: ([lat, lon]) => [lon, -lat], still: false, wake: () => {} });
   const list = [{ ring: square(0, 0), color: "#ae1a74", much: 0, tall: 100 }, { ring: square(100, 0).reverse(), color: "#fbd5e0", much: 0, tall: 20 }, { ring: square(200, 0), color: "#fbd5e0", much: 0.5 }];
   sheet.show(list);
-  assert.equal(sheet.status().bars, 2);
-  const shape = () => scene.children.map((g) => g.children.find((m) => m.geometry?.getAttribute("aEdge"))).find(Boolean).geometry;
+  assert.equal(sheet.status().bars.many, 2);
   // Risen, every wall and the lid face out: a ray from the middle of the column meets the back of each triangle.
-  const g = shape(), at = g.getAttribute("position"), edge = g.getAttribute("aEdge"), corner = (i) => new THREE.Vector3(at.getX(i), at.getY(i) + edge.getW(i), at.getZ(i)), middles = [[49, -49, 50], [49, -149, 10]], { index } = g;
+  const g = scene.children.flatMap((c) => c.children).find((m) => m.geometry?.getAttribute("aEdge")).geometry, at = g.getAttribute("position"), edge = g.getAttribute("aEdge"), corner = (i) => new THREE.Vector3(at.getX(i), at.getY(i) + edge.getW(i), at.getZ(i)), middles = [[49, -49, 50], [49, -149, 10]], { index } = g;
   const half = index.count / 2;
   for (let k = 0; k < index.count; k += 3) {
     const [a, b, c] = [0, 1, 2].map((n) => corner(index.getX(k + n))), [x, z, y] = middles[k < half ? 0 : 1], out = b.clone().sub(a).cross(c.clone().sub(a));
@@ -161,19 +160,20 @@ test("a column stands on the ground, a tap meets the nearest one, and the chosen
   const tops = [...Array(at.count).keys()].filter((i) => edge.getW(i) > 0 && at.getZ(i) > -100).map(corner);
   for (const { x, y } of tops) assert.ok(Math.abs(y - x / 10 - 100) < 0.01, `${y} at ${x}`);
   const ray = (from, to) => new THREE.Ray(new THREE.Vector3(...from), new THREE.Vector3(...to).sub(new THREE.Vector3(...from)).normalize());
-  assert.equal(sheet.column(ray([49, 60, 500], [49, 50, -49]), Infinity), 0, "the one in front hides the lower one");
-  assert.equal(sheet.column(ray([49, 60, 500], [49, 50, -49]), 300), null, "a house stands in front of it");
-  assert.equal(sheet.column(ray([49, 400, -900], [49, 20, -149]), Infinity), 1);
-  assert.equal(sheet.column(ray([49, 400, -249], [49, 0, -249]), Infinity), null, "that one has no column");
+  const tapped = (from, to, spot) => sheet.tapped(0, 0, null, 1, 1, ray(from, to), () => spot);
+  assert.deepEqual(tapped([49, 60, 500], [49, 50, -49], { x: 49, z: -249, far: 749 }), [0], "the one in front hides the lower one, and the ground behind both");
+  assert.deepEqual(tapped([49, 60, 500], [49, 50, -49], { x: 49, z: 200, far: 300 }), [], "a house stands in front of it");
+  assert.deepEqual(tapped([49, 400, -900], [49, 20, -149], null), [1], "toward the sky behind it");
+  assert.deepEqual(tapped([49, 400, -249], [49, 0, -249], { x: 49, z: -249, far: 400 }), [2], "that one has no column, so its ground counts");
   sheet.choose(0);
   assert.equal(sheet.status().layers, 1, "only the color of the one without a column");
   sheet.step(0.1, 0);
-  const { risen } = sheet.status();
+  const { risen } = sheet.status().bars;
   assert.ok(risen > 0 && risen < 0.2);
   for (let i = 0; i < 40; i++) sheet.step(0.1, 0);
-  assert.equal(sheet.status().risen, 1);
+  assert.equal(sheet.status().bars.risen, 1);
   sheet.show(null);
-  assert.equal(sheet.column(ray([49, 60, 500], [49, 50, -49]), Infinity), null);
+  assert.deepEqual(tapped([49, 60, 500], [49, 50, -49], null), []);
   sheet.dispose();
   assert.equal(scene.children.length, 0);
 });

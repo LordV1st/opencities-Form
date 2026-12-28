@@ -5,7 +5,7 @@ import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { europe } from "../packages/opencities/src/builder/copernicus.mjs";
 import { drawnIn } from "../packages/opencities/src/builder/drawn.mjs";
-import { inside, metersFrom } from "../packages/opencities/src/builder/geo.mjs";
+import { inside, metersFrom, squareMeters } from "../packages/opencities/src/builder/geo.mjs";
 import { cornersOf } from "./seite/gitter.js";
 
 const here = dirname(fileURLToPath(import.meta.url)), oelde = join(here, "../places/de/oelde"), json = (name) => JSON.parse(readFileSync(join(oelde, name), "utf8")), place = json("place.json"), { center, reach } = place, drawn = drawnIn(oelde, place);
@@ -14,7 +14,7 @@ const here = dirname(fileURLToPath(import.meta.url)), oelde = join(here, "../pla
 const toEurope = ([lat, lon]) => europe(lat, lon);
 const border = json("border.json").rings.map((ring) => ring.map(toEurope));
 /** How large the city is, in squares of 100 by 100 meters. On that map every area has its true size. */
-export const cityArea = border.reduce((all, ring) => all + Math.abs(ring.reduce((sum, [x, y], k) => { const [u, v] = ring[(k + 1) % ring.length]; return sum + x * v - u * y; }, 0)) / 2, 0) / 1e4;
+export const cityArea = border.reduce((all, ring) => all + Math.abs(squareMeters(ring)), 0) / 1e4;
 /** Latitude and longitude of a spot on that map, by closing in on it. */
 const fromEurope = ([x, y]) => {
   let at = [...center];

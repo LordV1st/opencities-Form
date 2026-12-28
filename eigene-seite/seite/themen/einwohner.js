@@ -10,7 +10,7 @@ const wanted = lazy(() => import("../../einwohner.json").then(({ default: file }
 export const einwohner = {
   id: "einwohner", name: "Wo Oelde wohnt", short: "Einwohner", group: "stadt", icon: "i-people", color: "#8a1c7c",
   line: "Wie viele Menschen wo wohnen", words: ["Einwohnerzahl", "Einwohnerdichte", "Bevölkerung", "Bevölkerungsdichte", "Menschen", "Bewohner", "Zensus"], layer: "city", taps: "onArea",
-  async on(city) { on = true; const all = await wanted(); if (on) await city.areas({ list: all.map(({ ring, color, tall }) => ({ ring, color, much: 0, tall })), choose: null }); },
+  async on(city) { on = true; const list = await wanted(); if (on) await city.areas({ list, choose: null }); },
   off(city) { on = false; void city.areas({ list: null }); },
   // Heights only tell something where whole parts of the town are in sight.
   near: ({ distance }) => (distance > 3000 && distance < 15000 ? 0.6 : 0),

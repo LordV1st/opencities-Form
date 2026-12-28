@@ -2,6 +2,7 @@
  "source": "Statistische Ämter des Bundes und der Länder, Zensus 2022, Bevölkerungszahlen in Gitterzellen",
  "license": "dl-de/by-2-0",
  "counted": "2022-05-15",
+ "few": 10,
  "half": 2.7,
  "grid": {
   "at": [

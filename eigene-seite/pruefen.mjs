@@ -76,6 +76,8 @@ const press = (id) => page.evaluate((s) => document.querySelector(s).click(), id
 const named = (name) => page.evaluate((n) => [...document.querySelectorAll("#page button")].find((b) => b.textContent === n).click(), name);
 /** What the sheet says, and the button of the weather. */
 const words = () => page.evaluate(() => document.querySelector("#sheet:not([hidden])")?.innerText ?? ""), sky = () => page.textContent("#weather span");
+/** Waits until the sheet says this. */
+const says = (text, during) => page.waitForFunction((t) => document.querySelector("#sheet:not([hidden])")?.innerText.includes(t), text, { timeout: 60_000 }).catch(async () => wrong.push(`${during}, the page doesn't say "${text}" but ${JSON.stringify(await words())}`));
 /** Taps a spot on the screen, or clicks it with the mouse. */
 const tap = (spot) => (what === "computer" || process.env.GERAET === "computer" ? page.mouse.click(...spot) : page.touchscreen.tap(...spot));
 /** Pulls the slider like a finger does: it reports each step on the way. Says whether it is still the same one afterwards. */
@@ -916,7 +918,6 @@ if (what === "regen") {
 if (what === "hitze") {
   const device = process.env.GERAET ?? "handy", asked = [];
   page.on("request", (r) => { if (/\/(hitze|wash)-[^/]*\.js$/.test(r.url())) asked.push(r.url().match(/(hitze|wash)-/)[1]); });
-  const says = (text, during) => page.waitForFunction((t) => document.querySelector("#sheet:not([hidden])")?.innerText.includes(t), text, { timeout: 60_000 }).catch(async () => wrong.push(`${during}, the page doesn't say "${text}" but ${JSON.stringify(await words())}`));
   const settled = async (on, blows) => { let now; for (let i = 0; i < 150; i++) { now = await page.evaluate(() => window.oelde.washStatus()); if (on ? now?.on && now.turned === 1 && now.blows === blows : !now) return; await wait(200); } wrong.push(`The colors stay at ${JSON.stringify(now)}, although they should be ${on ? "there" : "gone"}`); };
   /** Moves the view over a spot and taps the middle of it. */
   const tapAt = async (at) => { await page.evaluate((spot) => window.oelde.setCamera({ at: spot, facing: 0, distance: 500, rise: 1.3, lift: 0 }), at); await wait(2500); await page.evaluate(() => window.oelde.tap(0, 0)); };
@@ -973,8 +974,7 @@ if (what === "hitze") {
 if (what === "einwohner") {
   const device = process.env.GERAET ?? "handy", asked = [], { grid, cells } = JSON.parse(readFileSync(join(root, "eigene-seite/einwohner.json"), "utf8")), [i, j] = cells.find(([, , people]) => !people);
   page.on("request", (r) => { if (/\/einwohner-[^/]*\.js$/.test(r.url())) asked.push(r.url()); });
-  const says = (text, during) => page.waitForFunction((t) => document.querySelector("#sheet:not([hidden])")?.innerText.includes(t), text, { timeout: 60_000 }).catch(async () => wrong.push(`${during}, the page doesn't say "${text}" but ${JSON.stringify(await words())}`));
-  const settled = async (many) => { let now; for (let i = 0; i < 150; i++) { now = await page.evaluate(() => window.oelde.areaStatus()); if (many ? now?.bars === many && now.risen === 1 && now.on === 1 : !now?.on) return; await wait(200); } wrong.push(`The columns stay at ${JSON.stringify(now)}, although ${many} should stand there`); };
+  const settled = async (many) => { let now; for (let i = 0; i < 150; i++) { now = await page.evaluate(() => window.oelde.areaStatus()); if (many ? now?.bars.many === many && now.bars.risen === 1 && now.on === 1 : !now?.on) return; await wait(200); } wrong.push(`The columns stay at ${JSON.stringify(now)}, although ${many} should stand there`); };
   const look = async (pose) => { await page.evaluate((to) => window.oelde.setCamera({ lift: 0, ...to }), pose); await wait(2500); };
   await page.goto(home);
   await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
@@ -1003,7 +1003,7 @@ if (what === "einwohner") {
   await press("#back");
   await look({ at: [51.8262, 8.1437], facing: 20, distance: 420, rise: 0.6 });
   await shot(`${device}-nah`);
-  await page.evaluate(() => document.querySelector("#chips [aria-label='Wo Oelde wohnt ausschalten']").click());
+  await press("#chips [aria-label='Wo Oelde wohnt ausschalten']");
   await settled(0);
   await page.evaluate(() => window.oelde.tap(0, 0));
   await wait(1000);
