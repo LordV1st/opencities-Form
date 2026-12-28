@@ -278,6 +278,8 @@ dd{margin:0}
   #tools.open{grid-template-columns:auto auto}
   #tools.open #looks{grid-row:1/5;grid-column:1;align-content:end}
 }
+/* On a small phone held sideways, the lights and the weather would share one corner. While the lights are open, it is theirs. */
+@media (orientation:landscape) and (max-height:520px) and (min-width:560px) and (max-width:700px){#tools.open~#weather{visibility:hidden}}
 /* A small phone held upright: the buttons still end above the edge. */
 @media (orientation:portrait) and (max-height:620px){#tools{gap:5px}#tools button{height:44px!important}#tools svg{width:20px;height:20px}#looks{gap:5px}}
 /* A window that someone zoomed in a lot, such as to 400 %: what there is to read takes all of it, and the buttons of the map stand in a row below the search. */

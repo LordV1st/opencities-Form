@@ -105,8 +105,8 @@ export const sheet = {
 
 $("back").onclick = () => sheet.back();
 $("close").onclick = () => sheet.close();
-/** On a phone: pulls the sheet up to read all of it, or down again. */
-const pull = (tall) => { const page = sheet.page; if (!page?.low || wide.matches || Boolean(page.tall) === tall) return false; page.tall = tall; draw(); was = null; return true; };
+/** On a phone: pulls the sheet up to read all of it, or down again to its first lines, because nobody can scroll in the low one. */
+const pull = (tall) => { const page = sheet.page; if (!page?.low || wide.matches || Boolean(page.tall) === tall) return false; page.tall = tall; page.scroll = tall ? $("page").scrollTop : 0; draw(); was = null; return true; };
 $("pull").onclick = () => pull(!sheet.page?.tall);
 $("sheet").addEventListener("click", (e) => {
   const meant = was && e.timeStamp < was.until && was.row.find(([, r]) => e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom)?.[0];

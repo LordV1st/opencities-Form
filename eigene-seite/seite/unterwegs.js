@@ -16,9 +16,10 @@ export const guide = {
     timer = setInterval(() => { const name = streetAt(me.at); if ($("street").textContent !== name) $("street").textContent = name; $("street").hidden = !name; }, 600);
     // The names are a help and nothing more, so nobody hears when they are missing.
     names ??= Promise.all([city.roadFacts(), import("./strasse.js")]).then(([facts, { streetsOf }]) => { streetAt = streetsOf(facts); }).catch(() => { names = null; });
-    const small = await city.map($("small"), () => size(false));
+    const small = await city.map($("small"), () => size(false)).catch((error) => { console.warn(error); return null; });
     if (own !== walk) return small?.remove();
-    if (!small) { $("plan").hidden = true; return; }
+    // Without it, nothing may cover the city or keep it at rest.
+    if (!small) { size(false); $("plan").hidden = true; return; }
     map = small;
     size(guide.large);
   },

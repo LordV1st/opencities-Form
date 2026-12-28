@@ -882,7 +882,8 @@ if (what !== "quer") {
   expect(await page.textContent("#hits li b") === "Solaranlagen", "The search doesn't know another word for a theme");
   await page.press("#q", "Escape");
   await press("#chips .on button + button");
-  // Everything of one kind, the nearest first.
+  // Everything of one kind, the nearest first. From a solar plant far out in the fields, the numbers of the town would lie on top of each other.
+  await page.evaluate(() => window.oelde.setCamera({ at: [51.8255, 8.1435], facing: 62, distance: 270, rise: 0.2 }));
   await press("#t-orte");
   await page.evaluate(() => [...document.querySelectorAll("#page .kinds button")].find((b) => b.textContent === "Apotheken").click());
   await page.waitForFunction(() => document.querySelector("#title").textContent === "Apotheken");
@@ -898,8 +899,8 @@ if (what !== "quer") {
   await wait(4000);
   await shot("apotheke");
   expect(await page.evaluate(() => document.querySelector("#sheet").classList.contains("card") && document.querySelector("#back span").textContent === "Apotheken"), "A place from a list opens no card with the way back");
-  // A tap on a number opens the same card as the list, and the × of the list takes the numbers off the map.
-  const second = await page.evaluate(() => { window.oelde.setCamera({ at: window.oelde.gaze().goal.at, facing: 0, distance: 2600, rise: 1.1, lift: 0 }); document.querySelector("#back").click(); return document.querySelector("#page .list button:nth-child(2) span").textContent; });
+  // A tap on a number opens the same card as the list, and the × of the list takes the numbers off the map. The second one stands south of the first, so with the south up the sheet doesn't cover it.
+  const second = await page.evaluate(() => { window.oelde.setCamera({ at: window.oelde.gaze().goal.at, facing: 180, distance: 2600, rise: 1.1, lift: 0 }); document.querySelector("#back").click(); return document.querySelector("#page .list button:nth-child(2) span").textContent; });
   await wait(4000);
   const pin = await page.evaluate(() => { const r = [...document.querySelectorAll("#city button")].find((b) => /^2/.test(b.textContent) && b.style.visibility !== "hidden")?.getBoundingClientRect(); return r && [r.left + r.width / 2, r.top + r.height / 2]; });
   if (!pin) wrong.push("The second pharmacy has no number on the map");

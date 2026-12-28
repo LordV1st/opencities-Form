@@ -87,8 +87,13 @@ const frame = () => {
   const high = ($("over").getBoundingClientRect().bottom - top) / h, low = 1 - ($("sheet").offsetHeight + 8) / h;
   return { ...sees, free: low - high, down: (0.6 - (high + low) / 2) * 2 * Math.tan((fov * Math.PI) / 360) };
 };
-/** Where people look. After the view rose for a theme that is still where they looked before, so that it doesn't wander off when they go straight on to the next one. */
-const looksAt = () => (bound?.turn === flight && bound.from) || city.gaze().goal;
+/** Where people look. After the view rose for a theme that is still where they looked before, so that it doesn't wander off when they go straight on to the next one. Once the view has moved on from where it landed, such as to a house opened with the keyboard, that counts. */
+const looksAt = () => {
+  const { goal } = city.gaze();
+  if (bound?.turn !== flight || !bound.from) return goal;
+  const { from, landed } = bound, moved = landed && (apart(goal.at, landed.at) > 5 || Math.abs(goal.distance / landed.distance - 1) > 0.02 || Math.abs(goal.rise - landed.rise) > 0.02);
+  return moved ? goal : from;
+};
 /** `still` leaves the view as it is, such as the one of a link. */
 const showTheme = (theme, still = false) => {
   if (!city || !(theme.list || ready.has(theme.id))) return toast("Dieses Thema lädt noch. Bitte gleich noch einmal versuchen.");
@@ -105,8 +110,10 @@ const showTheme = (theme, still = false) => {
   if (!anew || still) return;
   // Every theme shows itself: from the side, houses and trees hide most of what it lays on the map. How much room there is for it shows only now.
   const room = frame(), near = (spots, least, many) => { const all = closest(spots, (spot) => apart(goal.at, spot), many); return all.length ? over(all, room, least) : null; };
-  const pose = theme.over({ ...goal, above: (least) => above(goal, least), near }, city);
-  if (pose) { glide(raised({ down: room.down, ...pose })); mark(-1); bound.from = goal; }
+  const pose = theme.over({ ...goal, above: (least) => above(goal, least), near }, city), { lift } = city.gaze();
+  // A theme that is content with where they looked before gets exactly that view back, and not the one of the last theme.
+  const to = pose ? raised({ down: room.down, ...pose }) : goal === bound?.from ? { ...goal, facing: (-goal.angle * 180) / Math.PI } : null;
+  if (to) { glide(to, () => { bound.landed = city.gaze().goal; }); mark(-1); bound.from = { lift, ...goal }; }
 };
 /** Opens the page of the theme that is on, or the list whose places are on the map. */
 const reopen = (theme) => sheet.open(...(theme.list ? [ORTE, theme.list] : [THEMEN, panelOf(theme)]));
@@ -193,8 +200,8 @@ const judge = async () => {
   if (now === judged) return;
   if (now !== rested) { rested = now; return; }
   judged = now;
-  // The list names a place only while the map still shows it.
-  if (sight >= 0 && farFrom(SIGHTS[sight].at) > Math.max(150, distance * 0.6)) mark(-1);
+  // The list names a place only while the map still shows it. Some views aim well beside the place itself.
+  if (sight >= 0 && Math.min(farFrom(SIGHTS[sight].at), farFrom(cameraOf(SIGHTS[sight]).at)) > Math.max(150, distance * 0.6)) mark(-1);
   const places = await wanted().catch(() => []), reach = distance * 0.6 + 120, step = (distance * 0.5) / 111320;
   const view = {
     at, distance,
