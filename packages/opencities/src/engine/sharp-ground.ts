@@ -293,6 +293,8 @@ export function sharpGround(base: string, { made, levels: plan }: SharpGround, s
         if (last) this.follow(last.focus, last.focus, last.away);
       };
     },
+    /** Whether tiles of the widest level are still on their way. Without them the ground is a blur. */
+    rough: () => wanted().some(({ l }) => l === levels[levels.length - 1]),
     /** The connection is back, so everything that didn't come is asked for again. */
     retry() { late.clear(); void work(); floors.retry(); if (missing) askAgain(); },
     /** Whether the ground shows its own streets to someone who walks there. */

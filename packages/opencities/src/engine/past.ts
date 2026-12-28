@@ -5,8 +5,8 @@ import { sharpShader } from "./sharp-shader.ts";
 
 /** Old maps and photos of a place: the folder they are in, the names of its years from the oldest on, and how far each year's picture of the whole map reaches from the center, in meters. The site adds this to `place.json` when a place has a `past` folder. */
 export type Past = { made: string; years: string[]; reach: number };
-/** What it needs from the city: the ground to dress anew, and `other`, which brings the sharp tiles of another folder. */
-type Host = { scene: THREE.Scene; terrain: { mesh: THREE.Object3D; material: THREE.ShaderMaterial }; other: (folder: string | null) => Promise<() => void>; small: boolean };
+/** What it needs from the city: the ground to dress anew, `other`, which brings the sharp tiles of another folder, and `rough`, which says that the ground is still a blur without them. */
+type Host = { scene: THREE.Scene; terrain: { mesh: THREE.Object3D; material: THREE.ShaderMaterial }; other: (folder: string | null) => Promise<() => void>; rough: () => boolean; small: boolean };
 
 /** The picture as it is. It has the light and the shadows of its own day, so the hills only add a little shade. */
 const pastFragment = /* glsl */ `
@@ -25,7 +25,7 @@ const pastFragment = /* glsl */ `
  * The land as an old map or photo shows it. The old pictures use the textures of the sharp ground, so a phone needs hardly any more memory for them.
  * Everything in the scene that isn't marked with `userData.stays` belongs to today and isn't drawn meanwhile.
  */
-export function pastOf({ scene, terrain: { mesh, material }, other, small }: Host, base: string, { made, reach }: Past, renderer: THREE.WebGLRenderer, still: boolean) {
+export function pastOf({ scene, terrain: { mesh, material }, other, rough, small }: Host, base: string, { made, reach }: Past, renderer: THREE.WebGLRenderer, still: boolean) {
   const whole = { value: null as THREE.Texture | null };
   const old = new THREE.ShaderMaterial({ defines: { SHARP_GROUND: material.defines.SHARP_GROUND }, vertexShader: terrainVertex, fragmentShader: pastFragment, uniforms: { ...material.uniforms, uPast: whole, uPastWide: { value: 2 * reach } }, side: THREE.DoubleSide });
   let year: string | null = null, asked = 0, gone = false, veil: ReturnType<typeof veilOver> | null = null;
@@ -63,11 +63,11 @@ export function pastOf({ scene, terrain: { mesh, material }, other, small }: Hos
       veil = veilOver(renderer.domElement);
       eye.copy(from);
     },
-    /** Lets the copy fade out once nothing is `waiting` any more, after a moment at the latest, and at once when the view moves. */
-    step(waiting: boolean, at: THREE.Vector3, distance: number) {
+    /** Lets the copy fade out once the new picture is more than a blur, after a while at the latest, and at once when the view moves. */
+    step(at: THREE.Vector3, distance: number) {
       if (!veil) return;
       const moved = eye.distanceTo(at) > distance * 0.01;
-      if (waiting && !moved && veil.age() < PATIENCE) return;
+      if (!moved && veil.age() < PATIENCE && rough()) return;
       veil.lift(moved ? 120 : 450);
       veil = null;
     },
@@ -76,7 +76,7 @@ export function pastOf({ scene, terrain: { mesh, material }, other, small }: Hos
 }
 
 /** How long the old view stays while the new tiles are on their way, in milliseconds. After that they turn sharp in plain sight. */
-const PATIENCE = 900;
+const PATIENCE = 2500;
 
 /** A still copy of the view, which lies over the map while the ground below it changes. */
 function veilOver(view: HTMLCanvasElement) {

@@ -932,7 +932,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     }
     paint();
     city.finish(renderer);
-    olden?.step(Boolean(city.groundStatus()?.waiting), camera.position, cam.distance);
+    olden?.step(camera.position, cam.distance);
     placeTags();
     if ((!still || person || city.growing()) && visible && !resting && !worn && !frame && !gone()) frame = requestAnimationFrame(draw);
   };

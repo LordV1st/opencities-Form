@@ -45,7 +45,7 @@ test("only the land of another year is drawn, and everything of today is back af
   const [sky, house, car, hidden] = ["stays", "house", "", "house"].map((what) => Object.assign(new THREE.Object3D(), { userData: what ? { [what]: true } : {} }));
   mesh.add(patch); mesh.userData.stays = true; hidden.visible = false;
   scene.add(sky, mesh, house, car, hidden);
-  const asked = [], host = { scene, terrain: { mesh, material: ground }, small: false, other: async (folder) => { asked.push(folder); return () => {}; } };
+  const asked = [], host = { scene, terrain: { mesh, material: ground }, small: false, rough: () => false, other: async (folder) => { asked.push(folder); return () => {}; } };
   const old = pastOf(host, "places/x", { made: "m", years: ["1962"], reach: 9000 }, { initTexture() {}, capabilities: { getMaxAnisotropy: () => 1 } }, true), seen = () => { let all; old.draw(() => { all = [sky, mesh, house, car, hidden].map((o) => o.visible).concat(patch.material === ground); }); return all; };
   assert.deepEqual(seen(), [true, true, true, true, false, true]);
   THREE.TextureLoader.prototype.loadAsync = async () => new THREE.Texture();

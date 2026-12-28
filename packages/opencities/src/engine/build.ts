@@ -616,7 +616,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     /** What a new surface needs to share the city's light, shadows and weather. */
     skin: { defines: extra.defines, uniforms: { ...extra.uniforms, ...sun } },
     /** What an old map or photo needs to take the place of today's ground, or null where the ground is flat or has no sharp tiles. */
-    bygone: hills && detail.other ? { scene, terrain: hills, other: detail.other, small: detail.small } : null,
+    bygone: hills && detail.swap ? { scene, terrain: hills, small: detail.small, ...detail.swap } : null,
     /** What a landmark's detailed version needs from the city. */
     closeUp: {
       scene, small: detail.small, skin: { defines: extra.defines, uniforms: { ...lit, ...extra.uniforms } },

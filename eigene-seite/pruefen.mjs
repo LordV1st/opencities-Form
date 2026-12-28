@@ -296,7 +296,9 @@ if (what === "blick") {
 }
 
 if (what === "zeit") {
-  const only = process.argv[3]?.split(","), year = () => page.evaluate(() => window.oelde.past().then((p) => p.year));
+  const only = process.argv[3]?.split(","), device = process.env.GERAET ?? "handy", past = () => page.evaluate(() => window.oelde.past());
+  /** Waits until the map shows a year. waitForFunction would take the promise itself for a yes. */
+  const shows = async (year, text) => { let now; for (let i = 0; i < 300; i++) { ({ year: now } = await past()); if (now === year) return; await wait(200); } wrong.push(`${text}: the map shows ${now} instead of ${year}`); };
   const calm = () => page.evaluate(() => { window.calm = 0; }).then(() => page.waitForFunction(() => { const s = window.oelde.groundStatus(); window.calm = s && !s.waiting && s.ready[2] ? window.calm + 1 : 0; return window.calm > 4; }, null, { timeout: 240_000, polling: 500 }));
   /** Pulls the slider like a finger does: it reports each step on the way. */
   const pull = (to) => page.evaluate((n) => { const s = document.querySelector("#sheet input[type=range]"); for (let i = Number(s.value); i !== n;) { i += Math.sign(n - i); s.value = i; s.dispatchEvent(new Event("input", { bubbles: true })); } return s === document.querySelector("#sheet input[type=range]"); }, to);
@@ -308,30 +310,30 @@ if (what === "zeit") {
   const today = await textures();
   expect(!loaded || !asked.length, "An old picture loads before anybody asks for one");
   await theme("Zeitreise");
-  await page.waitForFunction(() => window.oelde.past().then((p) => p.year === "1840"), null, { timeout: 60_000 }).catch(() => wrong.push("The journey doesn't open with the oldest map"));
-  const { years } = await page.evaluate(() => window.oelde.past());
+  await shows("1840", "The journey opens with the oldest map");
+  const { years } = await past();
   for (const y of (only ?? years).filter((n) => years.includes(n))) {
     expect(await pull(years.indexOf(y)), "The slider is made anew under the finger");
-    await page.waitForFunction((n) => window.oelde.past().then((p) => p.year === n), y, { timeout: 60_000 }).catch(async () => wrong.push(`${y}: the map shows ${await year()}`));
+    await shows(y, "After pulling the slider");
     await calm();
     await wait(1200);
-    await shot(y);
+    await shot(`${device}-${y}`);
   }
   // Pulled back and forth quickly, the map ends where the slider does, and what lies between isn't loaded.
   asked.length = 0;
   await pull(0); await pull(years.length - 2); await pull(2);
-  await page.waitForFunction((n) => window.oelde.past().then((p) => p.year === n), years[2], { timeout: 60_000 }).catch(() => wrong.push("After pulling back and forth, the map shows another year than the slider"));
+  await shows(years[2], "After pulling back and forth");
   await calm();
   expect(asked.every((y) => [years[2], years[0], years[1]].includes(y)), `Years between two stops are loaded: ${[...new Set(asked)].join(", ")}`);
   await page.evaluate(() => [...document.querySelectorAll("#sheet button")].find((b) => b.textContent === "Häuser von heute").click());
   await wait(1500);
-  await shot("haeuser");
+  await shot(`${device}-haeuser`);
   await pull(years.length);
-  await page.waitForFunction(() => window.oelde.past().then((p) => p.year === null), null, { timeout: 60_000 }).catch(() => wrong.push("The last step isn't today"));
+  await shows(null, "After the last step");
   await calm();
   expect((await textures()) === today, `The ground of today comes back with ${await textures()} tiles instead of ${today}`);
   await wait(1200);
-  await shot("heute");
+  await shot(`${device}-heute`);
   await finish();
 }
 
