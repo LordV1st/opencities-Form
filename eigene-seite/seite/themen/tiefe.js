@@ -71,7 +71,7 @@ export const tiefe = {
   off(city) { asked++; bore = null; void city.shaft({ on: false }).catch(() => {}); },
   near: ({ count, distance }) => (distance < 2500 && count([{ at: AT }], 900) ? 0.7 : 0),
   /** From the side without trees, so that people see the tower and look into the hole. */
-  over: ({ near }) => ({ ...near(AROUND, 45, 4, upright() ? 0.8 : 0.5), at: AT, facing: 205, lift: 3 }),
+  over: ({ near }) => ({ ...near(AROUND, 45, 4, upright() ? 0.8 : 0.5), at: AT, facing: 25, lift: 3 }),
   /** The cabin has moved. While it goes on only the numbers change, and the words with the next layer. */
   moved(now) {
     const far = Math.abs(now.depth - ride.depth);

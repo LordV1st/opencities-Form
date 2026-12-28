@@ -202,9 +202,9 @@ export async function descentOf({ bore, held, moved, wake, sky: daylight, ...hos
       floor.position.y = depth - bore.deep - UNDER;
       if (m.map !== map) { Object.assign(m, { map, normalMap: rock.uNormal.value[i], roughnessMap: rock.uMore.value[i], aoMap: rock.uMore.value[i], needsUpdate: true }); m.color.copy(tints[tints.length - 1]).multiplyScalar(1 / rock.uScan.value[i].z); }
     }
-    // In front of a find the large lamp steps back. Pale rock needs less light than black slate.
-    const bright = Math.max(...[0, 1.6, 3.2].map((up) => { const { r, g, b } = tints[layerAt(bore, Math.max(0, depth - up))]; return r * 0.2126 + g * 0.7152 + b * 0.0722; })), first = near[0]?.[0];
-    lamp.intensity = 21 * Math.max(bright, 0.03) ** -0.48 * lerp(1, 0.5, focus);
+    // In front of a find the large lamp steps back, and also where the wall itself is what there is to see. Pale rock needs less light than black slate.
+    const bright = Math.max(...[0, 1.6, 3.2].map((up) => { const { r, g, b } = tints[layerAt(bore, Math.max(0, depth - up))]; return r * 0.2126 + g * 0.7152 + b * 0.0722; })), first = near[0]?.[0], bare = bore.finds.find((s) => s.facing !== undefined && Math.abs(s.at - depth) < 8);
+    lamp.intensity = 21 * Math.max(bright, 0.03) ** -0.48 * lerp(1, 0.5, focus) * (bare ? lerp(0.36, 1, smoothstep(Math.abs(bare.at - depth), 1, 8)) : 1);
     spot.intensity = first ? 26 * (1 - smoothstep(Math.abs(first.at - depth), 1, 6)) : 0;
     spot.castShadow = true; spot.shadow.autoUpdate = spot.intensity > 0;
     if (first) { const y = depth - first.at; spot.position.set(0.6, y + 2.75, -2.2); spot.target.position.set(0, y + SHELF.high, -SHELF.out); }

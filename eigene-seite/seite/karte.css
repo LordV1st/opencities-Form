@@ -172,8 +172,10 @@ body:has(#sheet.low.roomy:not([hidden])) #hint{top:calc(118px + env(safe-area-in
 #round .sheet p{margin-top:8px}
 #round-time .step b{font-size:20px}
 /* A window with facts about what it shows keeps half of a phone for that, and people scroll to the end of the words. Wherever there is room, they stand beside it. */
-#round .sheet:has(#round-facts:not(:empty)){height:auto}
-#round .sheet:has(#round-facts:not(:empty))>#round-stage{flex:none;height:46dvh}
+@media (max-width:899px) and (min-height:521px){
+  #round .sheet:has(#round-facts:not(:empty)){height:auto}
+  #round .sheet:has(#round-facts:not(:empty))>#round-stage{flex:none;height:46dvh}
+}
 #round .sheet:has(#round-facts:not(:empty))>#round-h{display:flex;align-items:center;min-height:48px}
 @media (min-width:900px) and (min-height:521px){
   #round:has(#round-facts:not(:empty)){width:min(1120px,calc(100vw - 48px))}
@@ -315,6 +317,14 @@ body:has(#sheet.low.roomy:not([hidden])) #hint{top:calc(118px + env(safe-area-in
 .gauge div>span{white-space:nowrap;font-size:13px;color:#6b4a43}
 .gauge p{left:0;right:0;margin:0;padding-top:3px;font-size:13px;line-height:1.25}
 .gauge div>b{position:absolute;left:0;bottom:-1px;font-size:17px;line-height:1.1;font-variant-numeric:tabular-nums}
+/* Beside the map of a phone held sideways, a title and its button don't fit into one row, so the button stands at the bottom. */
+@media (orientation:landscape) and (max-height:520px) and (min-width:560px){
+  .gauge:has(div>b){--high:120px;gap:8px}
+  .gauge:has(div>b) li{width:62px}
+  .gauge:has(div>b) .pair{top:auto;bottom:-10px}
+  .gauge:has(div>b) strong{font-size:18px}
+  .gauge:has(div>b) p{font-size:12px;white-space:nowrap}
+}
 @media (max-width:359px){.gauge{gap:8px}.gauge li{width:60px;font-size:12px}.gauge div>span{font-size:12px}}
 .rows{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 14px;font-size:15px}
 .rows dt{margin:0;font-weight:400;color:#6b4a43}
