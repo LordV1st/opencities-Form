@@ -13,16 +13,16 @@ export const readsAstc = (renderer: THREE.WebGLRenderer) => typeof Decompression
 export const isKtx2 = (file: Uint8Array) => MARK.every((v, i) => file[i] === v);
 
 /** A picture that stays packed on the graphics chip, with its smaller copies. It takes a ninth of the room of an ordinary one with blocks of 6 x 6 pixels, and a sixteenth with 8 x 8. builder/ktx2.mjs writes these files. */
-export async function ktx2(file: Uint8Array): Promise<THREE.CompressedTexture> {
+export async function ktx2(file: Uint8Array<ArrayBuffer>): Promise<THREE.CompressedTexture> {
   const view = new DataView(file.buffer, file.byteOffset, file.byteLength), at = (i: number) => view.getUint32(i, true), format = FORMATS[at(12)], width = at(20), height = at(24);
   if (!isKtx2(file) || !format || at(44) !== ZLIB) throw new Error("This picture is packed in another way.");
   const mipmaps = await Promise.all(Array.from({ length: at(40) }, async (_, i) => {
     // Where it starts and how long it is. Both have room for 64 bits, but no picture is that large.
-    const from = at(80 + i * 24), level = file.slice(from, from + at(88 + i * 24));
+    const from = at(80 + i * 24), level = file.subarray(from, from + at(88 + i * 24));
     const data = new Uint8Array(await new Response(new Blob([level]).stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer());
     return { data, width: Math.max(1, width >> i), height: Math.max(1, height >> i) };
   }));
   const t = new THREE.CompressedTexture(mipmaps, width, height, format);
-  Object.assign(t, { minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, needsUpdate: true });
+  t.needsUpdate = true;
   return t;
 }

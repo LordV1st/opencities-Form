@@ -3,11 +3,12 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { availableParallelism, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { deflateSync, gunzipSync, gzipSync } from "node:zlib";
 import sharp from "sharp";
+import { inTurn } from "./sharp-ground.mjs";
 import { createDefaultContainer, KHR_DF_MODEL_ASTC, KHR_DF_PRIMARIES_BT709, KHR_DF_TRANSFER_LINEAR, KHR_SUPERCOMPRESSION_ZLIB, read, VK_FORMAT_ASTC_6x6_UNORM_BLOCK, VK_FORMAT_ASTC_8x8_UNORM_BLOCK, write } from "three/examples/jsm/libs/ktx-parse.module.js";
 
 const FORMATS = { 6: VK_FORMAT_ASTC_6x6_UNORM_BLOCK, 8: VK_FORMAT_ASTC_8x8_UNORM_BLOCK }, SOURCE = "OpenCitiesSource";
@@ -45,18 +46,20 @@ async function blocksOf({ pixels, width, height }, block, cutout) {
   } finally { rmSync(folder, { recursive: true, force: true }); }
 }
 
+/** A short name for what is in a file. */
+const nameOf = (file) => createHash("sha256").update(file).digest("hex").slice(0, 16);
 /**
- * Packs a picture with all its smaller copies into a KTX2 file.
+ * Packs a picture with all its smaller copies into a KTX2 file, which names what it was made from.
  * @param {Buffer} file any picture that sharp reads
- * @param {{ block?: 6 | 8, cutout?: boolean, upward?: boolean, source?: string }} how `cutout` when alpha says how much of a pixel is there, `upward` when the first row in the file is the lowest one, and `source` names what it was made from
+ * @param {{ block?: 6 | 8, cutout?: boolean, upward?: boolean }} how `cutout` when alpha says how much of a pixel is there, and `upward` when the first row in the file is the lowest one
  */
-export async function packPicture(file, { block = 6, cutout = false, upward = false, source } = {}) {
+export async function packPicture(file, { block = 6, cutout = false, upward = false } = {}) {
   const { data, info: { width, height } } = await sharp(file).flip(upward).ensureAlpha().raw().toBuffer({ resolveWithObject: true }), sizes = [{ pixels: data, width, height }];
   while (sizes.at(-1).width > 1 || sizes.at(-1).height > 1) sizes.push(halved(sizes.at(-1)));
   const c = createDefaultContainer();
   Object.assign(c, { vkFormat: FORMATS[block], typeSize: 1, pixelWidth: width, pixelHeight: height, levelCount: sizes.length, supercompressionScheme: KHR_SUPERCOMPRESSION_ZLIB });
   Object.assign(c.dataFormatDescriptor[0], { colorModel: KHR_DF_MODEL_ASTC, colorPrimaries: KHR_DF_PRIMARIES_BT709, transferFunction: KHR_DF_TRANSFER_LINEAR, texelBlockDimension: [block - 1, block - 1, 0, 0], bytesPlane: [16, 0, 0, 0, 0, 0, 0, 0], samples: [{ bitOffset: 0, bitLength: 127, channelType: 0, samplePosition: [0, 0, 0, 0], sampleLower: 0, sampleUpper: 0xffffffff }] });
-  c.keyValue = { KTXorientation: upward ? "ru" : "rd", ...(source && { [SOURCE]: source }) };
+  c.keyValue = { KTXorientation: upward ? "ru" : "rd", [SOURCE]: nameOf(file) };
   c.levels = [];
   for (const size of sizes) { const blocks = await blocksOf(size, block, cutout); c.levels.push({ levelData: new Uint8Array(deflateSync(blocks, { level: 9 })), uncompressedByteLength: blocks.length }); }
   return Buffer.from(write(c));
@@ -67,44 +70,37 @@ function partsOf(file) {
   const bytes = gunzipSync(file), long = bytes.readUInt32LE(0), head = JSON.parse(bytes.subarray(4, 4 + long).toString()), at = bytes.length - head.picture;
   return { head, shape: bytes.subarray(4 + long, at), picture: head.picture ? bytes.subarray(at) : null };
 }
-const nameOf = (picture) => createHash("sha256").update(picture).digest("hex").slice(0, 16);
-/** The landmarks of a place whose picture on a phone is large enough to pack: the name, the file for phones and whether its packed picture belongs to it. */
-function* landmarksIn(folder) {
-  const near = join(folder, "near");
-  for (const f of existsSync(near) ? readdirSync(near).filter((n) => n.endsWith("-small.bin")).sort() : []) {
-    const parts = partsOf(readFileSync(join(near, f)));
-    if (parts.picture) yield { name: f.slice(0, -10), file: join(near, f.replace(/bin$/, "ktx2")), ...parts };
-  }
-}
+const namesIn = (folder, ending) => (existsSync(join(folder, "near")) ? readdirSync(join(folder, "near")).filter((n) => n.endsWith(ending)).map((n) => n.slice(0, -ending.length)).sort() : []);
+/** The file for phones, and its picture packed. */
+const ENDINGS = ["-small.bin", "-small.ktx2"], filesOf = (folder, name) => ENDINGS.map((e) => join(folder, "near", name + e));
 /** Whether a packed picture was made from this one. After a change to a landmark, the old one no longer fits. */
-const fits = (file, picture) => existsSync(file) && Buffer.from(read(readFileSync(file)).keyValue[SOURCE] ?? "").toString().replace("\0", "") === nameOf(picture);
+const fits = (packed, picture) => picture && Buffer.from(read(packed).keyValue[SOURCE] ?? "").toString().replace("\0", "") === nameOf(picture);
 
 /** Packs the pictures of a place's landmarks for phones, but only the ones that are new or changed. */
 export async function packLandmarks(folder, say = () => {}) {
-  const todo = [], wanted = new Set();
-  let before = 0, after = 0;
-  for (const l of landmarksIn(folder)) {
-    const { width, height } = await sharp(l.picture).metadata();
+  const todo = [], old = new Set(namesIn(folder, ENDINGS[1]));
+  let many = 0, pixels = 0;
+  for (const name of namesIn(folder, ENDINGS[0])) {
+    const [file, to] = filesOf(folder, name), { picture } = partsOf(readFileSync(file)), { width = 0, height = 0 } = picture ? await sharp(picture).metadata() : {};
     if (width * height < WORTH) continue;
-    wanted.add(l.file); before += (width * height * 16) / 3;
-    if (!fits(l.file, l.picture)) todo.push(l);
+    many++; pixels += width * height;
+    if (!old.delete(name) || !fits(readFileSync(to), picture)) todo.push({ name, to, picture });
   }
-  for (const f of existsSync(join(folder, "near")) ? readdirSync(join(folder, "near")).filter((n) => n.endsWith(".ktx2")) : []) if (!wanted.has(join(folder, "near", f))) rmSync(join(folder, "near", f));
-  const next = async () => { for (let l = todo.pop(); l; l = todo.pop()) { writeFileSync(l.file, await packPicture(l.picture, { source: nameOf(l.picture) })); say(`${l.name}: ${Math.round(l.picture.length / 1024)} KB as WebP, ${Math.round(readFileSync(l.file).length / 1024)} KB packed`); } };
-  await Promise.all(Array.from({ length: Math.min(4, availableParallelism()) }, next));
-  for (const f of wanted) after += read(readFileSync(f)).levels.reduce((n, { uncompressedByteLength }) => n + uncompressedByteLength, 0);
-  say(`${wanted.size} landmarks have packed pictures. All of them take ${(after / 1e6).toFixed(1)} MB on a phone's graphics chip instead of ${(before / 1e6).toFixed(1)} MB.`);
+  for (const name of old) rmSync(filesOf(folder, name)[1]);
+  await inTurn(todo, 4, async ({ name, to, picture }) => { const file = await packPicture(picture); writeFileSync(to, file); say(`${name}: ${Math.round(picture.length / 1024)} KB as WebP, ${Math.round(file.length / 1024)} KB packed`); });
+  say(`${many} landmarks have packed pictures. All of them take ${((pixels * 16) / 27e6).toFixed(1)} MB on a phone's graphics chip instead of ${((pixels * 16) / 3e6).toFixed(1)} MB.`);
 }
 
 /** The files with packed pictures for phones: what a landmark's small file says, with the packed picture in place of its own. Also names the landmarks whose packed picture is out of date. */
 export function packedLandmarks(folder) {
   const files = [], old = [];
-  for (const { name, file, head, shape, picture } of landmarksIn(folder)) {
-    if (!existsSync(file)) continue;
-    if (!fits(file, picture)) { old.push(name); continue; }
-    const packed = readFileSync(file), text = Buffer.from(JSON.stringify({ ...head, picture: packed.length })), size = Buffer.alloc(4);
+  for (const name of namesIn(folder, ENDINGS[1])) {
+    const [file, packed] = filesOf(folder, name).map((f) => existsSync(f) && readFileSync(f)), { head, shape, picture } = file ? partsOf(file) : {};
+    if (!fits(packed, picture)) { old.push(name); continue; }
+    const text = Buffer.from(JSON.stringify({ ...head, picture: packed.length })), size = Buffer.alloc(4);
     size.writeUInt32LE(text.length, 0);
-    files.push([name, gzipSync(Buffer.concat([size, text, shape, packed]), { level: 9 })]);
+    // The picture is packed already, so trying harder than usual only takes longer.
+    files.push([name, gzipSync(Buffer.concat([size, text, shape, packed]))]);
   }
   return { files, old };
 }

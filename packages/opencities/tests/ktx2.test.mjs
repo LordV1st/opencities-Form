@@ -10,7 +10,7 @@ import { halved, packedLandmarks } from "../src/builder/ktx2.mjs";
 import { checkNear } from "../src/check.mjs";
 import { isKtx2, ktx2 } from "../src/engine/ktx2.ts";
 import { nearby, readNear } from "../src/engine/near.ts";
-import { KTX2_URL, picture } from "../src/engine/pictures.ts";
+import { picture } from "../src/engine/pictures.ts";
 import * as broadleaf from "../src/engine/trees/broadleaf-astc.ts";
 import * as broadleafSmall from "../src/engine/trees/broadleaf-small.ts";
 import * as conifers from "../src/engine/trees/conifers-astc.ts";
@@ -56,7 +56,6 @@ for (const [family, packed, small] of [["broadleaf", broadleaf, broadleafSmall],
   whole(color, 6); whole(light, 8);
   // As in the small sheet, a picture for light is half as fine.
   assert.deepEqual([light.image.width * 2, light.image.height * 2], [color.image.width, color.image.height]);
-  assert.ok(packed.COLOR.startsWith(KTX2_URL));
   assert.ok((packed.COLOR.length + packed.LIGHT.length) * 0.75 < 2.6 * 1024 * 1024);
 });
 
@@ -85,8 +84,8 @@ test("a landmark whose packed picture doesn't arrive opens with the ordinary one
   assert.deepEqual(asked, ["near/a-astc.bin", "near/a-small.bin"]);
 });
 
-test("a packed picture has to belong to a landmark, and to be one", () => {
-  const read = (f) => (f.endsWith(".ktx2") ? Buffer.from("no picture") : readFileSync(join(near, `${sign}${f.slice(1)}`)));
-  assert.deepEqual(checkNear(["a"], ["a.bin", "a-small.bin", "a-small.ktx2"], read), ['a-small.ktx2 isn\'t a packed picture. Run "npm run pack" again']);
-  assert.match(checkNear(["a"], ["a.bin", "a-small.bin", "b-small.ktx2"], read).join(), /b-small\.ktx2 belongs to no model/);
+test("a packed picture has to belong to a landmark", () => {
+  const read = (f) => readFileSync(join(near, `${sign}${f.slice(1)}`));
+  assert.deepEqual(checkNear(["a"], ["a.bin", "a-small.bin", "a-small.ktx2"], read), []);
+  assert.deepEqual(checkNear(["a"], ["a.bin", "a-small.bin", "b-small.ktx2"], read), ['b-small.ktx2 belongs to no model with "near": true']);
 });

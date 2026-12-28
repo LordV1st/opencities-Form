@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { aside } from "./aside.ts";
 import { isKtx2, ktx2 } from "./ktx2.ts";
 import type { Part } from "./parts.ts";
+import { bitmapOf } from "./pictures.ts";
 import { nearFragment, nearShade, nearVertex } from "./near-shaders.ts";
 
 /** What the city offers a detailed landmark: its light, and a way to put the plain shape away while the detailed one shows. */
@@ -103,28 +104,23 @@ export function nearby(spots: Spot[], folder: string, host: Host, wake: () => vo
       }
       const r = await fetch(`${folder}/${spot.name}${astc.has(spot.name) ? "-astc" : host.small ? "-small" : ""}.bin`, { signal: stop.signal });
       if (!r.ok) throw new Error(`${spot.name}: ${r.status}`);
-      const { head, index, place, normal, color, picture, image } = readNear(await unpack(r)), g = new THREE.BufferGeometry(), blank = new THREE.DataTexture(new Uint8Array(4), 1, 1);
+      const { head, index, place, normal, color, picture, image } = readNear(await unpack(r)), packed = !!image && isKtx2(image), g = new THREE.BufferGeometry(), blank = new THREE.DataTexture(new Uint8Array(4), 1, 1);
       let sheet: THREE.Texture = blank;
       blank.needsUpdate = true;
       if (image) {
-        if (isKtx2(image)) sheet = await ktx2(image);
-        else {
-          // A picture with relief keeps its heights where others say how solid they are, so they must not darken its colors.
-          const file = new Blob([image], { type: "image/webp" });
-          sheet = new THREE.Texture(await createImageBitmap(file, { premultiplyAlpha: "none" }).catch(() => createImageBitmap(file)));
-          Object.assign(sheet, { flipY: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, needsUpdate: true });
-        }
+        // A picture with relief keeps its heights where others say how solid they are, so they must not darken its colors.
+        sheet = packed ? await ktx2(image) : Object.assign(new THREE.Texture(await bitmapOf(new Blob([image], { type: "image/webp" }))), { flipY: false, needsUpdate: true });
         // Eight samples along a slanted surface cost a phone a third of its picture up close, and there two look the same.
         sheet.anisotropy = host.small ? 2 : 8;
       }
-      const side = host.small ? 1024 : 2048, { width, height } = sheet.image as { width: number; height: number }, drawn = sheet.mipmaps?.length ? sheet.mipmaps.reduce((n, m) => n + (m as { data: Uint8Array }).data.length, 0) : width * height * 5.4;
+      const side = host.small ? 1024 : 2048, { width, height } = sheet.image as { width: number; height: number }, drawn = width * height * (packed ? 0.6 : 5.4);
       // Corners, pictures with their smaller copies, and the landmark's own shadow. Its depth has 16 bits, which is 3 mm on a building of 200 m.
       costs.set(spot.index, { triangles: head.faces, bytes: index.byteLength + place.byteLength + normal.byteLength + color.byteLength + picture.byteLength + drawn + side * side * 3 });
       if (gone || stop.signal.aborted || !fits(spot)) { sheet.dispose(); blank.dispose(); return; }
       g.setIndex(new THREE.BufferAttribute(index, 1));
-      const packed = new THREE.InterleavedBuffer(place, 4);
-      g.setAttribute("position", new THREE.InterleavedBufferAttribute(packed, 3, 0));
-      g.setAttribute("aKind", new THREE.InterleavedBufferAttribute(packed, 1, 3));
+      const spread = new THREE.InterleavedBuffer(place, 4);
+      g.setAttribute("position", new THREE.InterleavedBufferAttribute(spread, 3, 0));
+      g.setAttribute("aKind", new THREE.InterleavedBufferAttribute(spread, 1, 3));
       g.setAttribute("normal", new THREE.BufferAttribute(normal, 4, true));
       g.setAttribute("aColor", new THREE.BufferAttribute(color, 4, true));
       g.setAttribute("aPicture", new THREE.BufferAttribute(picture, 2, true));
