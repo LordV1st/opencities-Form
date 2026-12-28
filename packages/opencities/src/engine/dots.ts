@@ -8,18 +8,19 @@ export const colors = /* glsl */ `
 /** A dot over each thing that a page asks about, while it asks. Up close the things show themselves, so it fades. */
 const dotVertex = /* glsl */ `
   attribute vec4 aDot; // its width in pixels, 1 when chosen, 1 when planned, and what a charging station says, or -1
-  uniform float uDense, uAsked, uShow; uniform vec2 uFrom; varying float vShow; flat varying vec3 vKind;
+  attribute vec3 aPaint;
+  uniform float uDense, uAsked, uShow; uniform vec2 uFrom; varying float vShow; flat varying vec3 vKind, vPaint;
   ${nearer}
   void main() {
     vec4 mv = viewMatrix * vec4(position, 1.0); float d = length(mv.xyz);
-    vKind = aDot.yzw; vShow = uAsked * smoothstep(uFrom.x, uFrom.y, d) * (aDot.z > 0.5 ? uShow : 1.0);
+    vKind = aDot.yzw; vPaint = aPaint; vShow = uAsked * smoothstep(uFrom.x, uFrom.y, d) * (aDot.z > 0.5 ? uShow : 1.0);
     // The sign in the dot of a charging station has to stay whole, even low over the roofs, so it comes closer than the others.
     pull(mv, aDot.w > -0.5 ? 60.0 + d * 0.12 : 30.0 + d * 0.02);
     gl_PointSize = uDense * aDot.x * (1.0 + 0.25 * aDot.y) * mix(1.0, 0.72, smoothstep(3000.0, 9000.0, d));
     if (vShow < 0.02) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   }`;
 const dotFragment = /* glsl */ `
-  varying float vShow; flat varying vec3 vKind;
+  varying float vShow; flat varying vec3 vKind, vPaint;
   ${colors}
   float half_(vec2 p, vec2 a, vec2 b) { vec2 d = b - a; return dot(p - a, vec2(-d.y, d.x)) / length(d); }
   // A flash of two triangles, as wide as the dot from -1 to 1.
@@ -40,18 +41,19 @@ const dotFragment = /* glsl */ `
       gl_FragColor = vec4(full, vShow * (1.0 - smoothstep(1.0 - 2.0 * w, 1.0, r)));
       return;
     }
-    vec3 c = vKind.x > 0.5 ? vec3(1.0, 0.80, 0.22) : vKind.y > 0.5 ? vec3(0.56, 0.80, 1.0) : vec3(0.07, 0.42, 0.90);
+    vec3 c = vKind.x > 0.5 ? vec3(1.0, 0.80, 0.22) : vKind.y > 0.5 ? vec3(0.56, 0.80, 1.0) : vPaint;
     c = mix(c, vec3(1.0), smoothstep(0.74 - w, 0.74 + w, r));
     gl_FragColor = vec4(c, vShow * (1.0 - smoothstep(1.0 - 2.0 * w, 1.0, r)));
   }`;
 
-/** One dot: where it stands, how wide it is on the screen in pixels, whether its thing isn't built yet, and for a charging station the place of what it says in the list of its states. */
-export type Dot = { at: THREE.Vector3; wide: number; planned: boolean; says?: number };
+/** One dot: where it stands, how wide it is on the screen in pixels, whether its thing isn't built yet, and for a charging station the place of what it says in the list of its states. `paint` is a color of its own instead of blue. */
+export type Dot = { at: THREE.Vector3; wide: number; planned: boolean; says?: number; paint?: [number, number, number] };
 type Host = { dots: Dot[]; /** They fade in between these distances from the camera, in meters. */ from: [number, number]; dense: THREE.IUniform<number>; /** How much of the dots shows, from 0 to 1. */ asked: THREE.IUniform<number>; /** The same for what isn't built yet. */ show: THREE.IUniform<number> };
 
 export function dotsOf({ dots, from, dense, asked, show }: Host) {
   const shape = new THREE.BufferGeometry().setFromPoints(dots.map((d) => d.at)), mark = new THREE.BufferAttribute(new Float32Array(dots.flatMap((d) => [d.wide, 0, d.planned ? 1 : 0, d.says ?? -1])), 4), v = new THREE.Vector3();
   shape.setAttribute("aDot", mark);
+  shape.setAttribute("aPaint", new THREE.Float32BufferAttribute(dots.flatMap((d) => d.paint ?? [0.07, 0.42, 0.90]), 3));
   const paint = new THREE.ShaderMaterial({ vertexShader: dotVertex, fragmentShader: dotFragment, uniforms: { uDense: dense, uAsked: asked, uShow: show, uFrom: { value: new THREE.Vector2(...from) } }, transparent: true, depthWrite: false }), points = new THREE.Points(shape, paint);
   points.frustumCulled = false; points.renderOrder = 22; points.visible = false;
   return {
