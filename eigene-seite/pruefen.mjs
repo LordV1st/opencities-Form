@@ -591,10 +591,10 @@ if (what === "nah") {
   let views = 0;
   for (const [i, { id, name }] of all.entries()) {
     if (only ? !only.includes(name) && !only.includes(String(id)) : i % parts !== part - 1) continue;
-    // Each button with the spot it leads to and how far the thing itself may reach in front of that, in meters, such as the next row of modules.
+    // Each button with the spot it leads to and how far the thing itself may reach in front of that, in meters, such as the next row of modules or the stairs to the door.
     const spots = await page.evaluate(({ kind, layer, id }) => {
       const city = window.oelde, { all, status } = city[layer]({ choose: id }), thing = all.find((t) => t.id === id);
-      if (kind === "wind") { const { x, z } = status().find((t) => t.id === id); return [["Heranzoomen", { x, z, high: thing.hub }, thing.house], ["Zum Turmfuß", { x, z, high: 1.5 }, thing.foot + 1]]; }
+      if (kind === "wind") { const { x, z } = status().find((t) => t.id === id); return [["Heranzoomen", { x, z, high: thing.hub }, thing.house], ["Zum Turmfuß", { x, z, high: 1.5 }, thing.foot + 3]]; }
       const { at: [lat, lon], high } = thing.sample, [a, b] = city.place.center;
       return [["Heranzoomen", { x: (lon - b) * 111320 * Math.cos((a * Math.PI) / 180), z: (a - lat) * 111320, high }, 2]];
     }, { kind, layer, id });
