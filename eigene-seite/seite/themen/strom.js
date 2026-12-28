@@ -26,7 +26,7 @@ export const strom = {
     return {
       name: p.number ? `Mast ${p.number}` : "Strommast",
       rows: [["Höhe", `${number(p.tall)} m`], ["Leitung", `${together([...new Set(p.lines.map((l) => USERS[l.kind]))])}, ${volts(p.lines.flatMap((l) => l.kv))}`], ...(owners.length ? [["Betreiber", together(owners)]] : []), ...(runs.length ? [["Verbindung", runs.join(", ")]] : []),
-        ["Bauart", p.pulls ? "Abspannmast, hält den Zug der Seile" : "Tragmast, trägt nur ihr Gewicht"], ...(next.length ? [["Abstand", `${together(next.map((n) => number(n)))} m zum nächsten`]] : [])],
+        ["Bauart", p.pulls ? "Abspannmast, hält den Zug der Seile" : "Tragmast, trägt nur die Seile"], ...(next.length ? [["Abstand", `${together(next.map((n) => number(n)))} m zum nächsten`]] : [])],
     };
   },
   more: "Nächster Mast",
