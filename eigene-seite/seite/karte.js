@@ -133,15 +133,18 @@ const leaveTheme = () => {
   sheet.fresh("themen");
   showChips();
 };
-const goTo = ({ pose, choose }) => {
+/** Flies to something of a theme and opens its card. With `landed`, that happens only there, for what moves the view itself from then on. */
+const goTo = ({ pose, choose, landed: then }) => {
   const free = city.clear(pose), goal = () => JSON.stringify(city.gaze().goal);
   // Houses and trees around a far spot only load on the way there. So a moment later the view may have to go around them, unless people have moved it by then.
-  glide(raised(free), () => { const turn = flight, landed = goal(); setTimeout(() => {
+  glide(raised(free), then ?? (() => { const turn = flight, landed = goal(); setTimeout(() => {
     if (turn !== flight || me || goal() !== landed) return;
     const { facing, rise } = city.clear(pose);
     if (facing !== free.facing || rise !== free.rise) glide(raised({ ...pose, facing, rise }));
-  }, 800); });
-  mark(-1); choose();
+  }, 800); }));
+  mark(-1); choose?.();
+  // On a phone the sheet would lie over what the view follows. The button below the search brings it back.
+  if (then && !wide.matches) sheet.close();
 };
 /** Flies to the next one of a theme and opens its card. */
 const nextOf = (theme, wanted) => goTo(theme.next(city, theme.mine && mine?.at ? (at) => apart(mine.at, at) : farFrom, wanted));
@@ -174,7 +177,7 @@ const tapped = async (theme, found, ...more) => {
   // Someone has tapped elsewhere since.
   if (mine !== answer) return;
   if (!thing) { quiet(); return theme.closed?.(city); }
-  inform(() => { const { note, ...card } = theme.card(thing, city, { visit: (id) => visitIn(theme, id) }); return { ...card, what: note, theme, more: [...(theme.close ? [{ name: theme.close(thing), press: () => goTo(theme.visit(city, thing.id)) }] : []), ...(active === theme && theme.next ? [{ name: theme.more, press: () => nextOf(theme) }] : [])] }; });
+  inform(() => { const { note, more = [], ...card } = theme.card(thing, city, { visit: (id) => visitIn(theme, id) }); return { ...card, what: note, theme, more: [...more, ...(theme.close ? [{ name: theme.close(thing), press: () => goTo(theme.visit(city, thing.id)) }] : []), ...(active === theme && theme.next ? [{ name: theme.more, press: () => nextOf(theme) }] : [])] }; });
 };
 /** What the map tells about taps, and who answers. */
 const hears = Object.fromEntries(THEMES.filter((t) => t.taps).map(({ taps }) => [taps, (...told) => tapped(answering(taps, active), ...told)]));

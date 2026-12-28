@@ -49,10 +49,10 @@ function paced(spots: number[], limit: number[], most: number, from: boolean, to
 }
 
 const legOf = (from: number, to: number) => { const n = Math.max(1, Math.ceil((to - from) / STEP)); return Array.from({ length: n + 1 }, (_, k) => from + ((to - from) * k) / n); };
-/** The seconds a bus needs at least from one spot on its way to another. */
-export function needed(way: Way, from: number, to: number, fromStop: boolean, toStop: boolean) {
+/** The seconds a bus needs at least from one spot on its way to another, never faster than `most` meters a second. */
+export function needed(way: Way, from: number, to: number, fromStop: boolean, toStop: boolean, most = 21) {
   const spots = legOf(from, to);
-  return paced(spots, limits(way, spots), 21, fromStop, toStop)[spots.length - 1];
+  return paced(spots, limits(way, spots), most, fromStop, toStop)[spots.length - 1];
 }
 
 export type Ride = { /** Seconds after the start. */ t: Float32Array; /** Meters along the way. */ s: Float32Array };
@@ -60,7 +60,7 @@ export type Ride = { /** Seconds after the start. */ t: Float32Array; /** Meters
  * How one trip moves: it speeds up after each stop, slows down for bends and for the next stop, and drives between them
  * just fast enough to be on time.
  */
-export function rideOf(route: BusRoute, way: Way): Ride {
+export function rideOf(route: Pick<BusRoute, "calls" | "long">, way: Way): Ride {
   const t: number[] = [], s: number[] = [], add = (at: number, spot: number) => { if (t.length && at <= t[t.length - 1]) at = t[t.length - 1] + 0.01; t.push(at); s.push(spot); };
   const legs: { at: number; come: number; go: number; stands: boolean }[] = route.calls.map(([, at, come, go]) => ({ at, come, go, stands: true }));
   if (!legs.length || (legs[0].at > 0.5 && legs[0].come > 0)) legs.unshift({ at: 0, come: 0, go: 0, stands: false });

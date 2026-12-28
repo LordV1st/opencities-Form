@@ -12,7 +12,7 @@ export type Pose = {
   /** 1 while it brakes, and -1 when it is parked: nobody is inside and its lamps are off. */ brake: number; door: number; /** -1 is right, 1 left, and 2 both. */ blink: number;
   /** A number of its own between 0 and 1, and how much of it shows. */ seed: number; show: number;
 };
-type Shaped = Pick<Model, "long" | "wide" | "tall" | "wheel" | "room" | "shape">;
+type Shaped = Pick<Model, "long" | "wide" | "tall" | "wheel" | "room" | "shape"> & { /** It isn't a vehicle, so from far away it keeps its own plainest shape. */ thing?: true; /** It hangs in the air or on something else, so it throws no shadow of its own. */ aloft?: true };
 /** Pixels a car of 4.5 meters needs on the screen for each shape, from the most detailed to the plainest. */
 const PIXELS = [150, 42, 13], /** At most this many of each kind in each shape. */ MOST = [14, 120, 420, 1200], GONE = 1.6;
 
@@ -58,7 +58,7 @@ export function fleetOf(models: Shaped[], { group, uniforms, defines, counts, sm
   const shapes: (Copies | null)[][] = models.map(() => [null, null, null, null]), wanted = new Set<string>();
   /** `level` is 0 for the most detailed shape and 3 for the plainest. */
   const make = (kind: number, level: number): Copies => {
-    const most = Math.max(1, Math.min(MOST[level], counts[kind])), shape = keep((level === 3 ? speck(models[kind]) : models[kind].shape((2 - level) as 0 | 1 | 2)).build()), tint = changing(most, 3), drive = changing(most, 4), self = changing(most, 3);
+    const most = Math.max(1, Math.min(MOST[level], counts[kind])), shape = keep((level === 3 && !models[kind].thing ? speck(models[kind]) : models[kind].shape(Math.max(0, 2 - level) as 0 | 1 | 2)).build()), tint = changing(most, 3), drive = changing(most, 4), self = changing(most, 3);
     shape.setAttribute("aTint", tint).setAttribute("aDrive", drive).setAttribute("aSelf", self);
     const mesh = keep(new THREE.InstancedMesh(shape, paints[kind], most));
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.frustumCulled = false; mesh.count = 0; mesh.visible = false; mesh.renderOrder = 12;
@@ -100,7 +100,7 @@ export function fleetOf(models: Shaped[], { group, uniforms, defines, counts, sm
       // Nobody is in a parked car, so its lamps are off.
       const night = p.brake >= 0 && uniforms.uNight.value > 0.05;
       if (night) glow.put(seat.matrix, m.wide, m.long / 2, lamps ? m.tall : -m.tall, p.show + (p.brake > 0.5 ? 2 : 0));
-      if (level > 2 && !shades) return;
+      if (m.aloft || (level > 2 && !shades)) return;
       seat.position.y = p.y + 0.06; seat.scale.setScalar(1); seat.updateMatrix();
       under.put(seat.matrix, m.wide * p.size, (m.long / 2) * p.size, m.tall * p.size, p.show);
       if (!lamps || !night) return;

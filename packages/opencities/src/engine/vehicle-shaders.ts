@@ -30,7 +30,7 @@ export const vehicleVertex = /* glsl */ `
     vEye = transpose(mat3(instanceMatrix)) * (cameraPosition - instanceMatrix[3].xyz) / (size * size);
     vec4 mv = modelViewMatrix * world; vDist = -mv.z; gl_Position = projectionMatrix * mv;
     // Windows, lamps and seams lie on the body like stickers, so they win from a few centimeters behind it.
-    float lift = vMade == ${MADE.paint}.0 || vMade == ${MADE.rubber}.0 || vMade == ${MADE.hollow}.0 ? 0.0 : vMade == ${MADE.glass}.0 ? 0.018 : vMade == ${MADE.open}.0 ? 0.014 : vMade == ${MADE.plain}.0 || vMade == ${MADE.rim}.0 || vMade == ${MADE.metal}.0 || vMade == ${MADE.lens}.0 ? 0.012 : 0.024;
+    float lift = vMade == ${MADE.paint}.0 || vMade == ${MADE.coat}.0 || vMade == ${MADE.rubber}.0 || vMade == ${MADE.hollow}.0 ? 0.0 : vMade == ${MADE.glass}.0 ? 0.018 : vMade == ${MADE.open}.0 ? 0.014 : vMade == ${MADE.plain}.0 || vMade == ${MADE.rim}.0 || vMade == ${MADE.metal}.0 || vMade == ${MADE.lens}.0 ? 0.012 : 0.024;
     vec4 up = projectionMatrix * vec4(mv.xyz * (1.0 - lift * size / max(0.5, length(mv.xyz))), 1.0);
     gl_Position.z = up.z / up.w * gl_Position.w;
   }`;
@@ -92,12 +92,12 @@ export const vehicleFragment = /* glsl */ `
     light *= mix(0.62, 1.0, smoothstep(0.0, 0.75, vAt.y));
     vec3 r = reflect(-eye, n); float facing = max(dot(n, eye), 0.0), edge = pow(1.0 - facing, 5.0), spark = pow(max(dot(r, uDisc), 0.0), 220.0) * step(0.001, sun);
     bool blinks = uBlink > 0.5 && (vSelf.z > 1.5 || (vSelf.z > 0.5 && vAt.x > 0.0) || (vSelf.z < -0.5 && vAt.x < 0.0));
-    if (${is("paint")}) {
+    if (${is("paint", "coat")}) {
       #ifdef WORDS
       // Red from the front to the middle, cut at a slant, as on the buses of this region.
       if (vTint.y > 0.5 && vAt.y < 2.68 && vAt.z > 1.35 - (vAt.y - 0.4) * 0.75) c *= vec3(0.80, 0.09, 0.11);
       #else
-      c *= vTint;
+      if (${is("paint")}) c *= vTint;
       #endif
       // Clear coat over the paint, with some dust along the bottom.
       c = mix(c, vec3(0.36, 0.34, 0.31), 0.22 * (0.4 + hash(3.0)) * (1.0 - smoothstep(0.2, 0.75, vAt.y)));
@@ -122,7 +122,7 @@ export const vehicleFragment = /* glsl */ `
       #endif
     } else if (${is("plate", "white")}) c = c * light + uNight * vec3(0.10, 0.10, 0.09);
     if (${is("lens")}) { float coat = 0.06 + 0.8 * edge; c = c * light * (1.0 - coat) + around(r, 0.02) * coat + uGlare * spark; }
-    else if (!(${is("paint", "glass", "open", "metal", "rim", "display", "plate", "white")})) c *= light;
+    else if (!(${is("paint", "coat", "glass", "open", "metal", "rim", "display", "plate", "white")})) c *= light;
     c = max(c, vec3(0.0)) + glow;
     if (vSpin < 0.5) c = mix(c, vec3(0.90, 0.92, 0.95) * light, uSnow * 0.75 * smoothstep(0.62, 0.92, n.y));
     gl_FragColor = vec4(haze(c, vDist), 1.0);

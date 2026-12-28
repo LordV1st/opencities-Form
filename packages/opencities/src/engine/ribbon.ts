@@ -27,24 +27,26 @@ export function finer(line: Point[], uneven: (a: Point, b: Point) => boolean): P
   return even.flatMap((p, i) => (i && uneven(even[i - 1], p) ? split(even[i - 1], p, Math.max(1, Math.ceil(far(p, even[i - 1]) / FINE))) : [p]));
 }
 
-/** A line with a width, for the shaders of the trails. `up` is the height of the ground at each point, `shift` how far beside the line it lies, counted in its own widths, `wide` its share of the usual width, and `of` the number it is chosen by. */
-export type Strip = { line: Point[]; side: Point[]; up: number[]; shift?: number[]; wide?: number; color: string; edge?: string; of: number };
+/** A line with a width, for the shaders of the trails. `up` is the height of the ground at each point, `shift` how far beside the line it lies, counted in its own widths, `wide` its share of the usual width, `at` when something passes each point, and `of` the number it is chosen by. */
+export type Strip = { line: Point[]; side: Point[]; up: number[]; shift?: number[]; wide?: number; at?: number[]; color: string; edge?: string; of: number };
+/** Later than any tour. */
+const NEVER = 1e9;
 const rgb = (hex: string) => new THREE.Color().setStyle(hex, THREE.LinearSRGBColorSpace).toArray();
-/** The shape of all these strips together. */
-export function shapeOf(strips: Strip[]) {
+/** The shape of all these strips together. `timed` keeps when something passes them, for the same choice in `inksOf`. */
+export function shapeOf(strips: Strip[], timed = false) {
   // Each point of a line has a corner on either side, and two triangles to the point before. All plans of a town have 90,000 corners, and lists that grow would take a phone twice as long.
-  const points = strips.reduce((n, s) => n + s.line.length, 0), list = (n: number) => new Float32Array(points * 2 * n), xyz = list(3), across = list(2), place = list(3), color = list(3), edges = list(3), route = list(1), index = new (points * 2 < 65536 ? Uint16Array : Uint32Array)(Math.max(0, points - strips.length) * 6);
+  const points = strips.reduce((n, s) => n + s.line.length, 0), list = (n: number) => new Float32Array(points * 2 * n), xyz = list(3), across = list(2), place = list(3), color = list(3), edges = list(3), route = list(1), time = list(timed ? 1 : 0), index = new (points * 2 < 65536 ? Uint16Array : Uint32Array)(Math.max(0, points - strips.length) * 6);
   let o = 0, k = 0;
-  for (const { line, side, up, shift, wide = 1, color: ink, edge = "#ffffff", of } of strips) {
+  for (const { line, side, up, shift, wide = 1, at, color: ink, edge = "#ffffff", of } of strips) {
     const c = rgb(ink), e = rgb(edge);
     line.forEach(([x, y], i) => {
       if (i) { index.set([o - 2, o - 1, o, o - 1, o + 1, o], k); k += 6; }
-      for (const w of [-1, 1]) { xyz.set([x, up[i], -y], o * 3); across.set([side[i][0], -side[i][1]], o * 2); place.set([shift?.[i] ?? 0, w, wide], o * 3); color.set(c, o * 3); edges.set(e, o * 3); route[o++] = of; }
+      for (const w of [-1, 1]) { xyz.set([x, up[i], -y], o * 3); across.set([side[i][0], -side[i][1]], o * 2); place.set([shift?.[i] ?? 0, w, wide], o * 3); color.set(c, o * 3); edges.set(e, o * 3); if (timed) time[o] = at?.[i] ?? NEVER; route[o++] = of; }
     });
   }
   const shape = new THREE.BufferGeometry();
-  for (const [name, from, n] of [["position", xyz, 3], ["aSide", across, 2], ["aPlace", place, 3], ["aColor", color, 3], ["aEdge", edges, 3], ["aRoute", route, 1]] as const) shape.setAttribute(name, new THREE.BufferAttribute(from, n));
+  for (const [name, from, n] of [["position", xyz, 3], ["aSide", across, 2], ["aPlace", place, 3], ["aColor", color, 3], ["aEdge", edges, 3], ["aRoute", route, 1], ...(timed ? [["aAt", time, 1] as const] : [])] as const) shape.setAttribute(name, new THREE.BufferAttribute(from, n));
   return shape.setIndex(new THREE.BufferAttribute(index, 1));
 }
 /** What strips are drawn with, one after the other. Behind houses and trees they still show, but faintly. */
-export const inksOf = (uniforms: Record<string, THREE.IUniform>) => [[false, 0.3], [true, 0.95]].map(([depthTest, see]) => new THREE.ShaderMaterial({ vertexShader: trailVertex, fragmentShader: trailFragment, uniforms: { ...uniforms, uSee: { value: see } }, transparent: true, depthWrite: false, depthTest: Boolean(depthTest), side: THREE.DoubleSide }));
+export const inksOf = (uniforms: Record<string, THREE.IUniform>, timed = false) => [[false, 0.3], [true, 0.95]].map(([depthTest, see]) => new THREE.ShaderMaterial({ vertexShader: trailVertex, fragmentShader: trailFragment, defines: timed ? { TIMED: 1 } : {}, uniforms: { ...uniforms, uSee: { value: see } }, transparent: true, depthWrite: false, depthTest: Boolean(depthTest), side: THREE.DoubleSide }));

@@ -1,7 +1,7 @@
 import * as THREE from "three";
 
-/** What each piece of a vehicle is made of. The shader in vehicle-shaders.ts draws the rest. */
-export const MADE = { plain: 0, paint: 1, glass: 2, head: 3, tail: 4, rubber: 5, rim: 6, metal: 7, plate: 8, display: 9, amber: 10, seam: 11, hollow: 12, lens: 13, white: 14, open: 15 } as const;
+/** What each piece of a vehicle is made of. The shader in vehicle-shaders.ts draws the rest. `paint` takes the color of each vehicle, and `coat` is the same with a color that never changes. */
+export const MADE = { plain: 0, paint: 1, glass: 2, head: 3, tail: 4, rubber: 5, rim: 6, metal: 7, plate: 8, display: 9, amber: 10, seam: 11, hollow: 12, lens: 13, white: 14, open: 15, coat: 16 } as const;
 /** [along, value] points of a smooth line, in rising order. */
 export type Line = [at: number, value: number][];
 /** A body that is described by its outlines, in meters. It drives toward +z, its left is +x, and the street is at y = 0. */
@@ -245,6 +245,8 @@ export class Coachwork {
 
   /** Everything drawn in `what` moves with a door: `along` meters along the body and `out` meters away from it when it is wide open. */
   door(along: number, out: number, what: () => void) { this.moving = [along, -1, out]; what(); this.moving = [0, 0, 0]; return this; }
+  /** Everything drawn in `what` turns around a line across the vehicle, as far as its wheels have rolled, such as the lid of a bin. */
+  hinge(along: number, up: number, what: () => void) { this.moving = [along, up, 0]; what(); this.moving = [0, 0, 0]; return this; }
   /** Two wheels of one axle. The front ones also steer. `spokes` says how the rim looks, and 0 is a covered steel wheel. */
   axle(z: number, out: number, r: number, wide: number, { steers = false, spokes = 5, rim = 0.68, color = "#a9adb1", twin = false }: { steers?: boolean; spokes?: number; rim?: number; color?: string; twin?: boolean } = {}) {
     const n = [8, 12, 24][this.detail], hole = r * rim;

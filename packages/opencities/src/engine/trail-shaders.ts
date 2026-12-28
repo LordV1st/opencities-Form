@@ -6,6 +6,10 @@ export const haze = "uniform float uFar; float clear(float d) { return 1.0 - 0.9
 export const trailVertex = /* glsl */ `
   attribute vec2 aSide; attribute vec3 aPlace; // how far beside the street, -1 or 1 for its two edges, and its width
   attribute vec3 aColor; attribute vec3 aEdge; attribute float aRoute;
+  #ifdef TIMED
+  attribute float aAt; uniform float uNow; uniform vec3 uDone; // a line that changes its color where something has passed it
+  varying float vPassed;
+  #endif
   uniform float uScale, uDense, uWide, uLeast, uLift, uChosen;
   varying vec3 vColor; varying vec3 vEdge; varying float vAcross; varying float vPixels; varying float vShow;
   ${haze}
@@ -14,15 +18,25 @@ export const trailVertex = /* glsl */ `
     vec3 at = position + vec3(0.0, uLift, 0.0);
     float d = max(1.0, length((viewMatrix * vec4(at, 1.0)).xyz)), one = uChosen < -0.5 ? 0.0 : abs(aRoute - uChosen) < 0.5 ? 1.0 : -1.0;
     float room = max(uLeast, uWide * uDense * d / uScale), wide = room * aPlace.z * (1.0 + 0.3 * max(0.0, one));
+    #ifdef TIMED
+    vPassed = uNow - aAt;
+    #endif
     vColor = aColor; vEdge = aEdge; vAcross = aPlace.y; vPixels = wide * uScale / (d * uDense); vShow = (one < -0.5 ? 0.3 : 1.0) * clear(d);
     vec4 mv = viewMatrix * vec4(at + vec3(aSide.x, 0.0, aSide.y) * (aPlace.x * room * 2.05 + aPlace.y * wide), 1.0);
     pull(mv, uLift * 0.2 + 0.004 * d);
   }`;
 export const trailFragment = /* glsl */ `
   uniform float uSee, uShow; varying vec3 vColor; varying vec3 vEdge; varying float vAcross; varying float vPixels; varying float vShow;
+  #ifdef TIMED
+  uniform vec3 uDone; varying float vPassed;
+  #endif
   void main() {
+    vec3 color = vColor;
+    #ifdef TIMED
+    if (vPassed > 0.0) color = uDone;
+    #endif
     float edge = 1.0 - clamp(1.15 / vPixels, 0.2, 0.42), a = abs(vAcross), w = fwidth(vAcross);
-    gl_FragColor = vec4(mix(vColor, vEdge, smoothstep(edge - w, edge + w, a)), uSee * uShow * vShow * (1.0 - smoothstep(1.0 - w, 1.0, a) * 0.6));
+    gl_FragColor = vec4(mix(color, vEdge, smoothstep(edge - w, edge + w, a)), uSee * uShow * vShow * (1.0 - smoothstep(1.0 - w, 1.0, a) * 0.6));
   }`;
 
 /** The round sign of a numbered junction. It keeps its size on the screen and shrinks a little with distance. */
