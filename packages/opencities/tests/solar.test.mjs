@@ -47,6 +47,7 @@ test("a roof is as high here as the viewer draws it", () => {
     assert.ok(Math.abs(p.up + p.east * x + p.north * y - top) < 0.08, `at ${x}, ${y}: ${p.up + p.east * x + p.north * y} and ${top}`); seen++;
   }
   assert.equal(seen, 5 * 19 * 9);
+  assert.ok(roof.faces.includes(roof.face(-50, 5)) && roof.face(-50, 5) !== roof.face(-50, -5), "each side of a gable is a piece of its own");
   assert.equal(roof(0, 30), null); assert.ok(roof(120, 0).up > 27, "a plain block has a roof too");
 });
 

@@ -1,38 +1,31 @@
-// How much solar power each roof could give, from the state's register of roofs (Solarkataster NRW). `readRoofs` reads the state's file for dachsonne.mjs, and `layRoofs` lays its outlines on the roofs of the map when the page is built. So they always fit the houses that the map has by then.
+// How much solar power each roof could give, from the state's register of roofs (Solarkataster NRW). `readRoofs` reads the state's file for dachsonne.mjs, and `layRoofs` colors the roofs of the map with it when the page is built. So they always fit the houses that the map has by then.
 import { insideOf } from "../packages/opencities/src/builder/about.mjs";
-import { area, boxOf, inside, METERS, simplify } from "../packages/opencities/src/builder/geo.mjs";
+import { boxOf, inside, METERS, simplify } from "../packages/opencities/src/builder/geo.mjs";
 import { readShapes, readTable } from "../packages/opencities/src/builder/lazio.mjs";
 import { fromGrid } from "../packages/opencities/src/builder/nrw.mjs";
 import { deltas } from "../packages/opencities/src/builder/paving.mjs";
 import { flatten } from "../packages/opencities/src/engine/data.ts";
-import { ringOf } from "./seite/dach.js";
+import { filled, partsOf, size } from "./dachseiten.mjs";
+import { MODULE, ringOf, YIELDS, yieldOf } from "./seite/dach.js";
 
-/** The state looked at every roof in cells this wide, in meters, so its outlines are full of steps. The roofs of the map are looked at in the same cells. */
+/** The state looked at every roof in cells this wide, in meters, so its outlines are full of steps. */
 const CELL = 0.5;
 /** Corners that stand out less than this many meters go. */
 const STEP = 0.6;
-/** Two spots are on the same piece of roof when its heights fit within this, in meters, and its slopes within that. */
-const LEVEL = 0.2, SLOPE = 0.05;
 /** A smaller piece than this is left out, in square meters. */
 const LEAST = 2;
+/** The map is searched in squares this wide, in meters. */
+const TILE = 40;
 
 /** A closed outline without the corners that stand out less than `off`. */
 const thin = (ring, off) => {
   const far = ring.reduce((b, [x, y], i) => (Math.hypot(x - ring[0][0], y - ring[0][1]) > Math.hypot(ring[b][0] - ring[0][0], ring[b][1] - ring[0][1]) ? i : b), 0), r = [...ring.slice(far), ...ring.slice(0, far)];
   return simplify([...r, r[0]], off).slice(0, -1);
 };
-// `area` counts in half meters.
-const size = (ring) => area(ring) * 4;
 /** Whether a spot is inside the outlines and outside their holes. */
 const within = (rings, x, y) => rings.reduce((on, r) => on !== inside([x, y], r), false);
 /** The corners of a list of x, y, x, y and so on. */
 const pairs = (flat) => Array.from({ length: flat.length / 2 }, (_, i) => [flat[i * 2], flat[i * 2 + 1]]);
-/** Outlines sorted into pieces, each with its holes behind it. Holes run the other way round than what they are in. */
-const sorted = (rings) => {
-  const way = Math.sign(size(rings.reduce((a, b) => (Math.abs(size(b)) > Math.abs(size(a)) ? b : a)))), outer = rings.filter((r) => size(r) * way >= LEAST).map((r) => [r]);
-  for (const hole of rings) if (size(hole) * way <= -LEAST) outer.find(([r]) => inside([(hole[0][0] + hole[1][0]) / 2, (hole[0][1] + hole[1][1]) / 2], r))?.push(hole);
-  return outer;
-};
 
 /** The outlines around the cells that `on` names, with the cells to the left of each line. */
 function around(on, wide, high) {
@@ -60,17 +53,6 @@ function around(on, wide, high) {
   return rings;
 }
 
-/** Which cells of a grid have their middle inside the outlines, row by row: 1 or 0. */
-function filled(rings, x0, y0, cell, wide, high) {
-  const on = new Uint8Array(wide * high), cuts = Array.from({ length: high }, () => []);
-  // Every line crosses some rows, and the cells between each pair of crossings in a row are inside.
-  for (const r of rings) r.forEach(([ax, ay], i) => {
-    const [bx, by] = r[(i + 1) % r.length], [low, top] = ay < by ? [ay, by] : [by, ay];
-    for (let j = Math.max(0, Math.ceil((low - y0) / cell - 0.5)); j < high && y0 + (j + 0.5) * cell < top; j++) cuts[j].push(ax + ((bx - ax) * (y0 + (j + 0.5) * cell - ay)) / (by - ay));
-  });
-  cuts.forEach((row, j) => { row.sort((a, b) => a - b); for (let k = 0; k + 1 < row.length; k += 2) for (let i = Math.max(0, Math.ceil((row[k] - x0) / cell - 0.5)); i < wide && x0 + (i + 0.5) * cell < row[k + 1]; i++) on[j * wide + i] = 1; });
-  return on;
-}
 /** The cells of a round spot that is five cells wide, and of a square of two by two. */
 const ROUND = [-2, -1, 0, 1, 2].flatMap((a) => [-2, -1, 0, 1, 2].map((b) => [a, b])).filter(([a, b]) => Math.abs(a) + Math.abs(b) < 4), SQUARE = [[0, 0], [1, 0], [0, 1], [1, 1]];
 /** Takes the noise of single cells out of outlines: notches and holes up to two meters wide are filled, and what is only one cell wide goes. A roof with nothing wider stays as it is. */
@@ -99,38 +81,6 @@ export function readRoofs(shp, dbf, center) {
   return [...houses.values()].sort((a, b) => { const [r, x] = spot(a), [s, y] = spot(b); return r - s || x - y; });
 }
 
-const same = (a, b, x, y) => Math.abs(a.up - b.up + (a.east - b.east) * x + (a.north - b.north) * y) < LEVEL && Math.abs(a.east - b.east) < SLOPE && Math.abs(a.north - b.north) < SLOPE;
-/** Lays the outlines of one roof, in meters, on the roofs of the map: one piece for each side of a roof that is under them, with how high it is. What has no roof below is left out. */
-export function layOn(rings, roof) {
-  const all = rings.flat(), [x0, y0, x1, y1] = boxOf(all), whole = rings.reduce((sum, r) => sum + size(r), 0);
-  const near = (x, y) => [[0, 0], [0.8, 0], [-0.8, 0], [0, 0.8], [0, -0.8]].some(([i, j]) => roof(x + i, y + j));
-  // Most roofs lie on one side of a roof of the map as a whole.
-  const wide = Math.max(1, Math.sqrt(Math.abs(whole)) / 7);
-  let one = null, fits = all.every(([x, y]) => near(x, y));
-  for (let y = y0 + wide / 2; fits && y < y1; y += wide) for (let x = x0 + wide / 2; fits && x < x1; x += wide) if (within(rings, x, y)) { const p = roof(x, y); fits = Boolean(p) && same((one ??= p), p, x, y); }
-  if (fits && one) return sorted(rings).map((r) => ({ ...one, rings: r }));
-  // The others are looked at in small cells, and each side of the roof gets the ones that lie on it.
-  const cell = Math.abs(whole) > 400 ? CELL * 2 : CELL, w = Math.ceil((x1 - x0) / cell), h = Math.ceil((y1 - y0) / cell), own = new Int16Array(w * h).fill(-1), /** Every side with how many cells it has. */ sides = [];
-  filled(rings, x0, y0, cell, w, h).forEach((on, at) => {
-    const i = at % w, j = Math.floor(at / w), x = x0 + (i + 0.5) * cell, y = y0 + (j + 0.5) * cell, p = on && roof(x, y);
-    if (!p) return;
-    let k = sides.findIndex((s) => same(s.side, p, x, y));
-    if (k < 0) k = sides.push({ side: p, cells: 0 }) - 1;
-    own[at] = k;
-    sides[k].cells++;
-  });
-  return sides.flatMap(({ side, cells }, k) => {
-    if (cells < 9) return [];
-    const on = (i, j) => i >= 0 && j >= 0 && i < w && j < h && own[j * w + i] === k;
-    // A strip along a ridge or beside a wall only means that the two outlines don't fit exactly.
-    let core = false;
-    for (let j = 1; j < h - 1 && !core; j++) for (let i = 1; i < w - 1 && !core; i++) core = on(i, j) && [-1, 0, 1].every((a) => [-1, 0, 1].every((b) => on(i + a, j + b)));
-    if (!core) return [];
-    const lines = around(on, w, h).map((r) => thin(r.map(([i, j]) => [x0 + i * cell, y0 + j * cell]), cell === CELL ? STEP : cell)).filter((r) => r.length > 2 && Math.abs(size(r)) >= LEAST);
-    return lines.length ? sorted(lines).map((r) => ({ ...side, rings: r })) : [];
-  });
-}
-
 /** The plants of `solar.json` that already work, by the building they are on: their power together, the first day of the first one, and true if one of them lies on other buildings too. The register only has the power of a whole plant. */
 export function plantsOn({ plants, areas }, { scene, center }) {
   const long = METERS * Math.cos((center[0] * Math.PI) / 180);
@@ -143,24 +93,56 @@ export function plantsOn({ plants, areas }, { scene, center }) {
   return Object.fromEntries(on.map(([id, own]) => [id, [Math.round(own.reduce((sum, p) => sum + p.kw, 0) * 10) / 10, own.map((p) => p.since).sort()[0], ...(own.some((p) => many.get(p) > 1) ? [true] : [])]]));
 }
 
-/** Everything the page needs, as `openRoofs` in seite/dach.js reads it: the houses of `file` that the map has a roof for. Those at the spots `without` stay out, and `missed` has the spots where the file has no roof, so that nobody believes a house is gone that is still there. */
+/** The roofs of one house as the map shows them. Where several of the register share a part of a color, they become one, so the numbers on the card are those of what is outlined. `parts` are the colored ones of the house, as `partsOf` finds them, with the side of the roof that each lies on. */
+function joined(roofs, parts) {
+  const root = new Map(), find = (a) => { while (root.has(a)) a = root.get(a); return a; }, join = (a, b) => { const [p, q] = [find(a), find(b)]; if (p !== q) root.set(p, q); };
+  const main = new Map();
+  for (const p of parts) {
+    let most = null;
+    for (const [r, cells] of p.roofs) { if (most === null || cells > p.roofs.get(most)) most = r; if (cells > (main.get(r)?.cells ?? 0)) main.set(r, { cells, part: p }); }
+    join(p, most);
+  }
+  for (const [r, { part }] of main) join(r, part);
+  const groups = new Map(), of = (a) => { const k = find(a); return groups.get(k) ?? groups.set(k, { facts: [], parts: [] }).get(k); };
+  for (const r of roofs) of(r).facts.push(r.facts);
+  for (const p of parts) of(p).parts.push(p);
+  return [...groups.values()].map(({ facts, parts: own }) => {
+    const sum = (k) => facts.reduce((n, f) => n + f[k], 0), [direction, slope] = facts.reduce((a, b) => (b[2] > a[2] ? b : a));
+    // The state's power is rounded for each roof, so the modules say it better for several.
+    return { facts: [direction, slope, sum(2), sum(3), Math.round(sum(3) * MODULE * 10) / 10, sum(5)], parts: own };
+  });
+}
+
+/** Everything the page needs, as `openRoofs` in seite/dach.js reads it: the houses of `file` that the map has a roof for. `roof` is what `roofsOf` in engine/roof-planes.ts gives. The houses at the spots `without` stay out, and `missed` has the spots where the file has no roof, so that nobody believes a house is gone that is still there. */
 export function layRoofs({ file, center, reach, roof, without = [], plants = {} }) {
   const [dx, dy] = flatten(file.center)(center).map((v) => v / 2), stretch = Math.cos((center[0] * Math.PI) / 180) / Math.cos((file.center[0] * Math.PI) / 180), kept = without.map(flatten(center)).map((c) => c.map((v) => v / 2));
-  const out = { scanned: file.scanned, /** How many roofs each house has. */ houses: [], facts: [], /** The pieces of each roof. One without any has no roof on the map, but still counts for its house. */ pieces: [], plants };
-  const met = new Set();
-  let lost = 0;
-  for (const roofs of file.houses) {
-    const outlines = roofs.map((r) => r.slice(6).map((steps) => pairs(ringOf(steps)).map(([x, y]) => [(x - dx) * stretch, y - dy])));
+  const met = new Set(), houses = [], near = new Map();
+  /** The squares of the map that a box touches. */
+  const squares = function* ([a, b, c, d]) { for (let i = Math.floor(a / TILE); i <= Math.floor(c / TILE); i++) for (let j = Math.floor(b / TILE); j <= Math.floor(d / TILE); j++) yield `${i},${j}`; };
+  for (const all of file.houses) {
+    const outlines = all.map((r) => r.slice(6).map((steps) => pairs(ringOf(steps)).map(([x, y]) => [(x - dx) * stretch, y - dy])));
     const asked = kept.flatMap(([x, y], i) => (outlines.some((rings) => within(rings, x, y)) ? [i] : []));
     for (const i of asked) met.add(i);
     if (asked.length || outlines.flat(2).every(([x, y]) => Math.max(Math.abs(x), Math.abs(y)) > reach * 1.05)) continue;
-    const laid = outlines.map((rings) => layOn(rings, roof));
-    lost += laid.filter((own) => !own.length).length;
-    if (!laid.some((own) => own.length)) continue;
-    out.houses.push(roofs.length);
-    out.facts.push(...roofs.map((r) => r.slice(0, 6)));
+    const roofs = all.map((r, i) => ({ facts: r.slice(0, 6), rings: outlines[i], box: boxOf(outlines[i].flat()), kind: houses.length * YIELDS.length + yieldOf({ kw: r[3] * MODULE, year: r[5] }) }));
+    for (const r of roofs) for (const key of squares(r.box)) (near.get(key) ?? near.set(key, []).get(key)).push(r);
+    houses.push({ roofs, parts: [] });
+  }
+  for (const face of roof.faces) {
+    const { min, max } = face.box, over = new Set();
+    for (const key of squares([min.x, min.y, max.x, max.y])) for (const r of near.get(key) ?? []) if (r.box[0] < max.x && r.box[2] > min.x && r.box[1] < max.y && r.box[3] > min.y) over.add(r);
+    if (over.size) for (const p of partsOf(face, [...over], (x, y) => roof.face(x, y) === face)) houses[Math.floor(p.kind / YIELDS.length)].parts.push({ ...p, face });
+  }
+  const out = { scanned: file.scanned, /** How many roofs each house has. */ houses: [], facts: [], /** The pieces of each roof. One without any is too small for a color or has no roof on the map, but still counts for its house. */ pieces: [], plants };
+  let lost = 0;
+  for (const { roofs, parts } of houses) {
+    if (!parts.length) { lost += roofs.length; continue; }
+    const own = joined(roofs, parts);
+    out.houses.push(own.length);
+    out.facts.push(...own.map((r) => r.facts));
+    lost += own.filter((r) => !r.parts.length).length;
     // The height is the one over the first corner, in centimeters, and the slopes are in thousandths.
-    out.pieces.push(...laid.map((own) => own.map(({ up, east, north, rings }) => { const steps = rings.map(deltas), [x, y] = steps[0]; return [Math.round((up + (east * x + north * y) / 10) * 100), Math.round(east * 1000), Math.round(north * 1000), ...steps]; })));
+    out.pieces.push(...own.map((r) => r.parts.flatMap(({ rings, face: { up, east, north } }) => rings.map((ring) => { const steps = deltas(ring), [x, y] = steps; return [Math.round((up + (east * x + north * y) / 10) * 100), Math.round(east * 1000), Math.round(north * 1000), steps]; }))));
   }
   return { file: out, lost, missed: without.filter((_, i) => !met.has(i)) };
 }
