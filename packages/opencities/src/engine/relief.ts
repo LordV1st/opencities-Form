@@ -120,6 +120,9 @@ function lookup(half: number, across: number, up: Float32Array, cuts: Uint8Array
   };
 }
 
+/** The heights that another thread worked out, ready to look up. Their lists travel, and what looks them up can't. */
+export const reliefFrom = (sent: Omit<Relief, "ground" | "at">): Relief => ({ ...sent, ...lookup(sent.half, sent.across, sent.up, sent.cuts, sent.first, sent.fine, sent.per) });
+
 /** The corners of the ground's own squares, in meters. */
 export function heightsIn({ steps }: Pick<Hills, "steps">) {
   const up = new Float32Array(steps.length);
@@ -136,6 +139,8 @@ export function stampOf({ across, steps, fine }: Pick<Hills, "across" | "steps" 
 }
 /** How often a square of the ground is cut, by its place from the west and the north. */
 export const cutsOf = (relief?: Pick<Relief, "across" | "cuts">) => relief && ((i: number, j: number) => relief.cuts[j * relief.across + i] ?? 0);
+/** The ground's own squares, for what is laid over them: where the first one starts, how wide each is, and how often it is cut. */
+export const gridOf = ({ half, across, relief }: Hills) => ({ from: -half, size: (2 * half) / (across - 1), cuts: cutsOf(relief) });
 /** How many numbers a file has to hold for each cut. */
 export function middlesIn(across: number, cuts: ArrayLike<number>) {
   const out = Array<number>(DEEPEST).fill(0);
