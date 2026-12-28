@@ -102,6 +102,7 @@ test("trains keep to the clock for people who prefer less motion, without moving
   near(rails.clock(), 36000);
   t.mock.timers.tick(10_000); rails.update(0); near(rails.clock(), 36000);
   t.mock.timers.tick(3_600_000); rails.update(0); near(rails.clock(), 39610);
+  t.mock.timers.tick(20_000); rails.update(0); rails.update(0.05); near(rails.clock(), 39630);
   rails.clock(1000); t.mock.timers.tick(3_600_000); rails.update(0); near(rails.clock(), 1000);
   rails.dispose();
 });

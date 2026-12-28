@@ -298,8 +298,8 @@ export async function buildRails(data: Rails, ground: Ground, skin: Skin, rest: 
     update(dt: number) {
       if (!dt && (!data.timeZone || set)) return;
       clock += dt;
-      // A page that was out of sight, or that draws slowly, falls behind the real clock.
-      if (data.timeZone && !set && (!dt || Math.abs(clock - looked) > 5)) { const now = real(), late = Math.abs(now - clock) > (dt ? 4 : 30); if (late) clock = now; looked = clock; if (!dt && !late) return; }
+      // A page that was out of sight, or that draws slowly, falls behind the real clock. Once the city goes on after someone held it still, the trains catch up at once.
+      if (data.timeZone && !set && (!dt || Math.abs(clock - looked) > 5)) { const now = real(), late = Math.abs(now - clock) > (dt ? 4 : 30); if (late) clock = now; looked = dt ? clock : -Infinity; if (!dt && !late) return; }
       place();
     },
     /** Seconds since the timetable began. Films set it, so each take shows the same trains. */

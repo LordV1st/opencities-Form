@@ -245,12 +245,18 @@ const showList = async (list) => {
 };
 /** The address for hints, if the build knows one. It stands near the top of the help. */
 const address = $("help").querySelector("[href^='mailto:']"), report = () => { $("help").showModal(); address.focus(); };
+/** Whether someone holds everything still that moves by itself. A device that asks for less motion does so anyway. */
+let frozen = false;
 MEHR.body = () => {
   const box = make("div", "", { className: "list" });
   const add = (name, line, press) => { const b = make("button", name, { onclick: press }); b.append(make("small", line)); box.append(b); return b; };
   add("Hilfe", "Bedienung, Standort und Genauigkeit", () => $("help").showModal()).id = "ask";
   if (address) add("Fehler melden", "Wenn auf der Karte etwas nicht stimmt", report);
   add("Ansicht teilen", "Ein Link zu genau diesem Blick", share).id = "share";
+  if (!calm) {
+    const hold = add("Bewegung anhalten", "Autos und Wolken stehen still, Busse und Züge rücken nur jede halbe Minute weiter", () => { frozen = !frozen; city?.pause(frozen); sheet.fresh("mehr"); });
+    hold.id = "hold"; hold.setAttribute("aria-pressed", frozen);
+  }
   for (const [name, line, href] of [["Quellen", "Woher die Daten kommen", "./quellen"], ["Impressum", "Wer die Seite betreibt", "./impressum"], ["Datenschutz", "Ohne Cookies, ohne Anmeldung", "./datenschutz"]]) { const a = make("a", name, { href }); a.append(make("small", line)); box.append(a); }
   const made = make("p", "Ein privates Projekt, kein Angebot der Stadt Oelde. Die Karte ist gebaut mit ", { className: "note" });
   made.append(make("a", "OpenCities", { href: "https://opencities.dev", target: "_blank", rel: "noopener" }), ".");
@@ -465,9 +471,9 @@ $("go").onclick = async () => {
     if (!walker) throw new Error("No street here.");
     me = walker;
     const near = SIGHTS.map(({ at: [lat, lon] }) => [(lon - CENTER[1]) * WIDE - me.at.x, (CENTER[0] - lat) * 111320 - me.at.z]).sort((a, b) => Math.hypot(...a) - Math.hypot(...b))[0];
-    if (Math.hypot(...near) < 400) { const off = Math.atan2(-near[0], -near[1]) - me.facing(); me.look(-Math.atan2(Math.sin(off), Math.cos(off)) / 0.005, 0); }
+    if (Math.hypot(...near) < 400) { const off = Math.atan2(-near[0], -near[1]) - me.facing(); me.look(-Math.atan2(Math.sin(off), Math.cos(off)) * TURN, 0); }
     pressWay("walk");
-    me.watch((now) => { $("hover").setAttribute("aria-pressed", now.hovering); $("down").hidden = !now.high; });
+    me.watch((now) => { steers = now.driving && !now.hovering; $("hover").setAttribute("aria-pressed", now.hovering); $("down").hidden = !now.high; });
     roaming(true);
     say();
     hint(mouse ? "Mit den Pfeiltasten gehen, mit der Maus ziehen zum Umsehen, Leertaste zum Springen" : "Links steuern, rechts ziehen zum Umsehen", 9000);
@@ -491,15 +497,57 @@ $("down").onpointerup = $("down").onpointercancel = () => me?.dive(false);
 // The keyboard and screen readers only press it, so each time goes down a bit.
 $("down").onclick = (e) => { if (e.detail) return; me?.dive(true); setTimeout(() => me?.dive(false), 600); };
 
-let stick = null;
+/** Whether left and right turn a wheel, as in a car on the ground. */
+let steers = false;
+/** How many pixels of dragging turn the view by one radian. */
+const TURN = 200;
+/** Turns the view 30 degrees to the side, or a bit up or down, for whoever can't drag. The next one waits until it is done, so a key can be held down too. */
+let turning = false;
+const lookOver = (dx, dy) => {
+  if (turning) return;
+  turning = true;
+  const start = performance.now(), far = (TURN * Math.PI) / 6;
+  let done = 0;
+  const go = (now) => {
+    const t = Math.min(1, Math.max(0, now - start) / 300), next = calm ? 1 : t;
+    me?.look(dx * far * (next - done), dy * far * (next - done));
+    done = next;
+    if (t < 1) requestAnimationFrame(go); else turning = false;
+  };
+  requestAnimationFrame(go);
+};
+// The round pad: dragging steers, holding an arrow goes on, and a short tap on one goes a bit ahead or back, or looks to the side. In a car it drives a bit of a curve instead.
+const STEPS = { up: [0, 1], down: [0, -1], left: [-1, 0], right: [1, 0] };
+/** The finger on the pad and the arrow that it may be tapping, when the last one went up, and what comes a moment later. */
+let stick = null, lifted = 0, soon = 0;
 const lean = (e) => {
   const r = $("pad").getBoundingClientRect(), x = e.clientX - r.left - 64, y = e.clientY - r.top - 64, k = Math.min(1, 44 / (Math.hypot(x, y) || 1));
   $("pad").firstElementChild.style.transform = `translate(${x * k}px,${y * k}px)`;
   me?.push((x * k) / 44, (-y * k) / 44);
 };
-$("pad").onpointerdown = (e) => { hint(); stick = e.pointerId; $("pad").setPointerCapture(e.pointerId); lean(e); };
-$("pad").onpointermove = (e) => { if (e.pointerId === stick) lean(e); };
-$("pad").onpointerup = $("pad").onpointercancel = () => { stick = null; $("pad").firstElementChild.style.transform = ""; me?.push(0, 0); };
+const upright = () => { clearTimeout(soon); stick = null; $("pad").firstElementChild.style.transform = ""; me?.push(0, 0); };
+/** Whether an arrow turns the view instead of going there. */
+const looks = (way) => STEPS[way][0] !== 0 && !steers;
+/** Goes where an arrow points. From 0.92 on people run, which is too far for a tap. */
+const walk = (way) => { const [side, ahead] = STEPS[way]; me?.push(side * 0.9, (ahead || 1) * 0.9); };
+const step = (way) => { if (looks(way)) return lookOver(STEPS[way][0], 0); clearTimeout(soon); walk(way); soon = setTimeout(upright, 400); };
+/** The finger stays longer than a tap, or moves away, so it isn't one. */
+const drags = (e) => { clearTimeout(soon); stick.way = null; lean(e); };
+$("pad").onpointerdown = (e) => {
+  hint();
+  clearTimeout(soon);
+  const way = e.target.closest("button")?.dataset.way;
+  stick = { id: e.pointerId, x: e.clientX, y: e.clientY, way };
+  $("pad").setPointerCapture(e.pointerId);
+  if (!way) return lean(e);
+  if (!looks(way)) walk(way);
+  soon = setTimeout(drags, 250, e);
+};
+$("pad").onpointermove = (e) => { if (e.pointerId === stick?.id && (!stick.way || Math.hypot(e.clientX - stick.x, e.clientY - stick.y) > 10)) drags(e); };
+$("pad").onpointercancel = upright;
+$("pad").onpointerup = (e) => { if (e.pointerId !== stick?.id) return; const { way } = stick; upright(); lifted = e.timeStamp; if (way) step(way); };
+// The keyboard and some screen readers only click, without a finger before it. Others send a finger too, and then this click comes right after it.
+$("pad").onclick = (e) => { const way = e.target.closest("button")?.dataset.way; if (way && e.timeStamp - lifted > 100) step(way); };
 
 let drag = null;
 $("walk").tabIndex = -1;
@@ -508,9 +556,11 @@ $("walk").onpointermove = (e) => { if (drag?.id !== e.pointerId) return; const d
 $("walk").onpointerup = (e) => { if (drag?.id !== e.pointerId) return; const tap = drag.far < 8, r = $("walk").getBoundingClientRect(); drag = null; if (tap) city.tap(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2); };
 $("walk").onpointercancel = () => { drag = null; };
 const KEYS = { ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down", ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right", ShiftLeft: "fast", ShiftRight: "fast" };
+const LOOKS = { KeyQ: [-1, 0], KeyE: [1, 0], PageUp: [0, -1], PageDown: [0, 1] };
 addEventListener("keydown", (e) => {
   if (!me || $("help").open || e.metaKey || e.ctrlKey || e.altKey) return;
   if (KEYS[e.code]) { e.preventDefault(); hint(); me.held.add(KEYS[e.code]); if (KEYS[e.code] === "fast") me.dive(true); }
+  else if (LOOKS[e.code]) { e.preventDefault(); hint(); lookOver(...LOOKS[e.code]); }
   else if (e.code === "Space" && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); if (!e.repeat) me.jump(); }
   else if (e.code === "Escape") leave();
 });
@@ -538,6 +588,7 @@ else {
     onBuses: () => arrived("buses"), onLayer: arrived,
     onReady: (view) => {
       city = window.oelde = view;
+      city.pause(frozen);
       say();
       arrived("city");
       city.names(TEILE);
