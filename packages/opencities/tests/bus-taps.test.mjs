@@ -15,8 +15,8 @@ const file = () => ({
   stops: [{ id: "n1", name: "Market", at: [0, -30], turn: 90, lines: [0] }, { id: "n2", name: "Station", at: [6000, -30], turn: 90, lines: [0] }],
   routes: [0, 1].map((line) => ({ line, to: "Station", path: 0, long: 160, ends: [1, 1], calls: [[0, 0, 0, 60, 60], [1, 600, 130, 160, -1]], starts: line ? [43200] : Array.from({ length: 1440 }, (_, i) => i * 60) })),
 });
-const city = () => {
-  const scene = new THREE.Scene(), one = { value: 1 }, buses = busesOf({ file: file(), ground: () => 0, scene, uniforms: { uNight: one }, scale: one, dense: () => 1, decks: [], cars: () => [] });
+const city = (more) => {
+  const scene = new THREE.Scene(), one = { value: 1 }, buses = busesOf({ file: file(), ground: () => 0, scene, uniforms: { uNight: one }, scale: one, dense: () => 1, decks: [], cars: () => [], ...more });
   return { buses, scene, step: (dt) => buses.step(dt, new THREE.Vector3(), 300, null) };
 };
 
@@ -58,4 +58,21 @@ test("the lines someone chose come back after the card of a stop closes", () => 
   assert.deepEqual(laid(), both);
   buses.always([]);
   assert.deepEqual(laid(), []);
+});
+
+test("a page can keep the marks of the stops off the map until someone chooses lines", () => {
+  const { buses, scene, step } = city({ stopsWithLines: true }), camera = new THREE.PerspectiveCamera(38, 1, 1, 9000), marked = (all) => { let on = null; all.traverse((o) => { if (o.isPoints) on = o.visible; }); return on; };
+  buses.clock(3, 0); step(0.05);
+  /** What a tap finds at the second stop, so many meters over the ground and from so far away. */
+  const tap = (up, far) => { camera.position.set(600, up + far * 0.6, 3 + far * 0.8); camera.lookAt(600, up, 3); camera.updateMatrixWorld(); return buses.under(300, 300, camera, 600, 600, 3, false, () => Infinity); };
+  assert.equal(marked(scene), false);
+  assert.equal(tap(5, 400), null, "nothing is there to tap");
+  assert.deepEqual(tap(2.2, 100), { stop: 1 }, "from close by, people see the pole");
+  buses.showLines([0]);
+  assert.equal(marked(scene), false, "the card of one bus doesn't bring them all");
+  buses.always([0, 1]);
+  assert.equal(marked(scene), true); assert.deepEqual(tap(5, 400), { stop: 1 });
+  buses.always([]);
+  assert.equal(marked(scene), false);
+  assert.equal(marked(city().scene), true, "everywhere else they always show");
 });
