@@ -1015,7 +1015,7 @@ if (what !== "quer") {
   await shot("wege-rad");
   await page.evaluate(() => window.oelde.tap(0, 0));
   await areas(() => { const cells = [...document.querySelectorAll("#sheet.card .cross td")].map((c) => c.textContent); return cells.length === 21 && cells.filter((c) => /\d/.test(c)).length === 18 && cells.filter((c) => c === "–").length === 2; }, "A tap on a square doesn't say how long all the ways take");
-  expect(await page.evaluate(() => { const box = document.querySelector("#page"); return box.scrollWidth <= box.clientWidth; }), "The table with the ways is wider than its card");
+  expect(await page.evaluate(() => { const box = document.querySelector("#page"); return box.scrollWidth <= box.clientWidth && [...box.querySelectorAll(".cross td")].every((c) => c.offsetHeight < 36); }), "The table with the ways is wider than its card, or breaks a cell into two lines");
   await wait(2000);
   await shot("wege-feld");
   await press("#chips .on button + button");

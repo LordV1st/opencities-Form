@@ -231,12 +231,12 @@ body:has(#toast:not(:empty)) #hint{opacity:0}
 .bars li{display:grid;grid-template-columns:92px 1fr 26px;align-items:center;gap:8px;white-space:nowrap;font-size:14.5px;line-height:1.55}
 .bars b{height:12px;border-radius:0 4px 4px 0;box-shadow:inset 0 0 0 1px #6b4a43}
 .bars small{font-size:14px;text-align:right;font-variant-numeric:tabular-nums}
-.cross{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.cross{width:100%;border-collapse:collapse;font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .cross caption{padding-bottom:4px;font-size:14px;text-align:left;color:#6b4a43}
-.cross :is(th,td){padding:5px 0 5px 6px;text-align:left;font-weight:600}
+.cross :is(th,td){padding:6px 0 6px 4px;text-align:left;font-weight:600}
 .cross th:first-child{padding-left:0;font-weight:400}
 .cross tr+tr{border-top:1px solid #e6d3b4}
-.cross i{display:inline-block;width:11px;height:11px;margin-right:5px;border-radius:3px;border:1px solid #6b4a43}
+.cross i{display:inline-block;box-sizing:border-box;width:6px;height:14px;margin-right:3px;vertical-align:-2px;border-radius:2px;border:1px solid #6b4a43}
 .rows{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 14px;font-size:15px}
 .rows dt{margin:0;font-weight:400;color:#6b4a43}
 .rows dd{font-weight:600}
@@ -307,8 +307,7 @@ dd{margin:0}
 /* Where six colors or the columns of a table have no room beside each other. */
 @media (max-width:359px),(orientation:landscape) and (max-height:520px) and (min-width:560px){
   .swatches:has(>:nth-child(6):last-child){grid-template-columns:repeat(3,1fr)}
-  .cross{font-size:13px}
-  .cross :is(th,td){padding-left:4px}
+  .cross{white-space:normal}
   .cross i{display:none}
 }
 /* A window that someone zoomed in a lot, such as to 400 %: what there is to read takes all of it, and the buttons of the map stand in a row below the search. */
