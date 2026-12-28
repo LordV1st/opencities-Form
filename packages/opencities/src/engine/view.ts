@@ -1451,7 +1451,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       void coming.whole.then(() => { if (gone()) return; city.shade(); nameBusinesses(); pinTour(); wake(); });
     }
     life.signal.throwIfAborted();
-    view.addEventListener("webglcontextrestored", () => { city.restore(renderer, wake); next?.restore(); roofPaint?.again(); overlay?.again(); void olden?.again().then(wake, () => {}); wake(); });
+    view.addEventListener("webglcontextrestored", () => { city.restore(renderer, wake); next?.restore(); close?.restore(); roofPaint?.again(); overlay?.again(); void olden?.again().then(wake, () => {}); wake(); });
     await city.load(renderer, () => { reportError(); wake(); }, breath);
     await breath();
     life.signal.throwIfAborted();
@@ -1556,6 +1556,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     groundStatus: () => city.groundStatus(),
     /** How many trees are drawn with all their leaves, near the camera. Null until the trees have come. */
     treeStatus: () => city.treeStatus(),
+    /** Which landmarks show their detailed version, near the camera, and how much of the graphics memory each one takes. */
+    closeStatus: () => close?.status() ?? [],
     terrainStatus: city.terrainStatus,
     /** Which trains run right now and where. Give `clock` to set the seconds of the timetable, such as at the start of a film. */
     trains: (clock?: number) => { const rails = city.rails(); if (rails && clock !== undefined) { rails.clock(clock); wake(); } return rails ? { clock: rails.clock(), at: rails.trains } : null; },

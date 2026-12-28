@@ -161,7 +161,7 @@ export async function treeKit({ scene, light, uniforms, defines, grown, conifers
   };
 
   const last = new THREE.Vector3(NaN, NaN, NaN);
-  let lastMost = 0, goal = 0, end = 0, then = 0;
+  let lastMost = 0, goal = 0, end = 0, then = 0, /** How often the pictures were lost, and the last time that they came back. */ lost = 0, back = 0;
   /** Finds the trees that get real leaves, whenever the camera has moved a few steps. */
   const gather = (eye: THREE.Vector3, limit: number) => {
     if (limit === lastMost && last.distanceTo(eye) < SLACK) return;
@@ -196,8 +196,9 @@ export async function treeKit({ scene, light, uniforms, defines, grown, conifers
   return {
     /** Hands the pictures to the graphics chip before the first tree is drawn. */
     ready: (renderer: THREE.WebGLRenderer) => everywhere.forEach((p) => handOver(renderer, p)),
-    /** Gets the pictures again after the graphics chip lost them. */
+    /** Gets the pictures again after the graphics chip lost them. Until then no tree is drawn, because without its picture each one is a black square. */
     async again(renderer: THREE.WebGLRenderer) {
+      const time = ++lost;
       for (const p of families.flatMap(({ pictures }) => pictures)) if (p.userData.url) {
         const { image } = await picture(p.userData.url);
         // three.js already tried the empty picture and would write into room that it never got, so it starts over.
@@ -205,6 +206,8 @@ export async function treeKit({ scene, light, uniforms, defines, grown, conifers
         p.image = image; p.needsUpdate = true;
         handOver(renderer, p);
       }
+      back = time;
+      last.set(NaN, NaN, NaN);
     },
     /** Gets the pictures of the trees that stand only in woods, with a pause after each one, because the large ones take the page a moment. */
     async addWoods(renderer: THREE.WebGLRenderer, grown: THREE.IUniform<number>, rest: () => Promise<void>) {
@@ -218,6 +221,11 @@ export async function treeKit({ scene, light, uniforms, defines, grown, conifers
     /** How many trees have real leaves now. */
     status: () => ({ close: families.reduce((n, { near }) => near.reduce((m, { g }) => m + g.instanceCount, n), 0), squares: stands.size }),
     follow(eye: THREE.Vector3, far: number, shade: number, worn: boolean) {
+      if (back < lost) {
+        for (const { cards, shadow } of stands) cards.visible = shadow.visible = false;
+        for (const { near } of families) for (const { m } of near) m.visible = false;
+        return;
+      }
       gather(eye, worn ? 60 : most);
       const now = performance.now(), passed = Math.min(now - then, 100); then = now;
       close.value = Math.min(end, close.value ? close.value + (goal - close.value) * (1 - Math.exp(-passed / 500)) : goal);

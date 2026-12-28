@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { applyEdits } from "../src/engine/data.ts";
 import { checkBuilding } from "../src/check.mjs";
 import { HEAVY, lighten, SIMPLE, simpler, trianglesOf, wrong } from "../src/engine/heavy.ts";
-import { makeRoom, ROOM } from "../src/engine/near.ts";
+import { looks, makeRoom, ROOM } from "../src/engine/near.ts";
 import { partGeometry } from "../src/engine/parts.ts";
 import { cut } from "../src/engine/squares.ts";
 
@@ -85,6 +85,14 @@ test("close-up detail stays within its room, nearest first", () => {
   assert.deepEqual(makeRoom([a, b], thing(500, 10_000), most), []);
   // One building always fits, however detailed the checks let it be.
   for (const [k, triangles] of [["small", 130_000], ["large", 260_000]]) assert.deepEqual(makeRoom([], thing(10, triangles), ROOM[k]), []);
+});
+test("a church counts before the houses in front of it, and a shed after the house beside it", () => {
+  const church = { x: 66, y: 43, z: 36 }, house = { x: 36, y: 15, z: 19 }, shed = { x: 5, y: 3, z: 10 };
+  assert.ok(looks(280, church) < looks(180, house));
+  assert.ok(looks(160, house) < looks(160, shed));
+  // Whoever stands at a wall is as close as anyone can be, whatever its size.
+  assert.equal(looks(0, shed), 0);
+  assert.ok(looks(20, house) < looks(100, church));
 });
 test("a building with far too many triangles is told to become a 3D model", () => {
   const at = (k, r) => [40 + r * Math.sin(k), -75 + r * Math.cos(k)], outline = Array.from({ length: 200 }, (_, k) => at((k / 200) * 2 * Math.PI, 0.0002)), scene = { center: [40, -75], outlines: new Map([["w1", [outline.map(([a, b]) => [(b + 75) * 111320 * Math.cos((40 * Math.PI) / 180) * 2, (a - 40) * 222640])]]]) };

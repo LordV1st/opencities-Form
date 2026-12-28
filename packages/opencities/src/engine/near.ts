@@ -21,6 +21,8 @@ const SETTLED = 4000;
 export const ROOM = { small: { triangles: 140_000, bytes: 45e6 }, large: { triangles: 650_000, bytes: 250e6 } };
 /** What a landmark takes before its file has said so. Four out of five files for phones take less than this. One that takes more is let go again after it loads, but a higher guess would keep out landmarks that do fit. */
 const GUESS = { small: { triangles: 45_000, bytes: 8e6 }, large: { triangles: 120_000, bytes: 50e6 } };
+/** How far away a landmark seems for its size, in meters: a church 200 m away looks as large as a house at half of that, and matters more than a shed next to the house. */
+export const looks = (far: number, { x, y, z }: { x: number; y: number; z: number }) => (far * 40) / Math.min(80, Math.max(10, (y + Math.max(x, z)) / 2));
 /** Which of the open ones make room for the next, farthest first. Null when it has to wait, because closer ones fill the room. */
 export function makeRoom<T extends { cost: Cost; far: number }>(open: T[], next: { cost: Cost; far: number }, most: Cost): T[] | null {
   const left = [...open].sort((a, b) => a.far - b.far), out: T[] = [], sum = (k: keyof Cost) => left.reduce((n, o) => n + o.cost[k], next.cost[k]);
@@ -61,13 +63,13 @@ export function readNear(file: ArrayBuffer) {
 
 /** Swaps a landmark's plain shape for its detailed one while the view is close, one download at a time. `spots` may grow as more of the map arrives. */
 export function nearby(spots: Spot[], folder: string, host: Host, wake: () => void) {
-  const shown = new Map<number, Shown>(), failed = new Set<number>(), eye = new THREE.Vector3(), device = host.small ? "small" : "large", costs = new Map<number, Cost>(), view = new THREE.Frustum();
+  const shown = new Map<number, Shown>(), failed = new Set<number>(), eye = new THREE.Vector3(), device = host.small ? "small" : "large", costs = new Map<number, Cost>(), view = new THREE.Frustum(), around = new THREE.Box3(), size = new THREE.Vector3();
   let loading: { spot: Spot; stop: AbortController } | null = null, gone = false, stale = 0;
   const away = (s: Spot) => s.box.distanceToPoint(eye);
   // A long building fills more of the screen, so its detail shows from farther away.
   const reach = (s: Spot) => NEAR + Math.max(...s.box.getSize(new THREE.Vector3()).toArray()) * 0.25;
-  /** What is on the screen comes first, then what is closest. */
-  const order = (s: Spot) => away(s) + (view.intersectsBox(s.box) ? 0 : 2000);
+  /** What is on the screen comes first, and there what looks largest, as `looks` says. An open one counts as on the screen a little past its edge, so that a slow turn doesn't close and open it again and again. */
+  const order = (s: Spot) => { const far = away(s); return looks(far, s.box.getSize(size)) + (view.intersectsBox(shown.has(s.index) ? around.copy(s.box).expandByScalar(far * 0.3) : s.box) ? 0 : 2000); };
 
   const drop = (s: Shown) => {
     s.away();
@@ -76,9 +78,9 @@ export function nearby(spots: Spot[], folder: string, host: Host, wake: () => vo
   };
 
   const costOf = (s: Spot): Cost => costs.get(s.index) ?? (s.sections ? { triangles: s.sections.triangles, bytes: s.sections.triangles * 130 } : GUESS[device]);
-  /** Closes farther ones until this one fits. */
+  /** Closes farther ones until this one fits, and those behind the camera before any that people see. */
   const fits = (spot: Spot) => {
-    const out = makeRoom([...shown.values()].map((s) => ({ s, cost: s.cost, far: away(s.spot) })), { cost: costOf(spot), far: away(spot) }, ROOM[device]);
+    const out = makeRoom([...shown.values()].map((s) => ({ s, cost: s.cost, far: order(s.spot) })), { cost: costOf(spot), far: order(spot) }, ROOM[device]);
     out?.forEach(({ s }) => drop(s));
     return Boolean(out);
   };
@@ -107,8 +109,8 @@ export function nearby(spots: Spot[], folder: string, host: Host, wake: () => vo
         Object.assign(sheet, { flipY: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: host.small ? 2 : 8, needsUpdate: true });
       }
       const side = host.small ? 1024 : 2048, drawn = sheet.image as { width: number; height: number };
-      // Corners, pictures with their smaller copies, and the landmark's own shadow.
-      costs.set(spot.index, { triangles: head.faces, bytes: index.byteLength + place.byteLength + normal.byteLength + color.byteLength + picture.byteLength + drawn.width * drawn.height * 5.4 + side * side * 5 });
+      // Corners, pictures with their smaller copies, and the landmark's own shadow. Its depth has 16 bits, which is 3 mm on a building of 200 m.
+      costs.set(spot.index, { triangles: head.faces, bytes: index.byteLength + place.byteLength + normal.byteLength + color.byteLength + picture.byteLength + drawn.width * drawn.height * 5.4 + side * side * 3 });
       if (gone || stop.signal.aborted || !fits(spot)) { sheet.dispose(); blank.dispose(); return; }
       g.setIndex(new THREE.BufferAttribute(index, 1));
       const packed = new THREE.InterleavedBuffer(place, 4);
@@ -118,7 +120,7 @@ export function nearby(spots: Spot[], folder: string, host: Host, wake: () => vo
       g.setAttribute("aColor", new THREE.BufferAttribute(color, 4, true));
       g.setAttribute("aPicture", new THREE.BufferAttribute(picture, 2, true));
       g.boundingSphere = new THREE.Sphere(new THREE.Vector3(32768, 32768, 32768), 57000);
-      const shadow = new THREE.WebGLRenderTarget(side, side, { format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: new THREE.DepthTexture(side, side, THREE.UnsignedIntType) });
+      const shadow = new THREE.WebGLRenderTarget(side, side, { format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: new THREE.DepthTexture(side, side, THREE.UnsignedShortType) });
       const material = new THREE.ShaderMaterial({ defines: host.skin.defines, vertexShader: nearVertex, fragmentShader: nearFragment, side: THREE.DoubleSide, alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, uniforms: { ...host.skin.uniforms, uSheet: { value: sheet }, uSpots: { value: Array.from({ length: 16 }, (_, i) => new THREE.Vector4(...(head.spots?.[i] ?? [0, 0, 1, 1]))) }, uOwnMap: { value: shadow.depthTexture }, uOwnView: { value: new THREE.Matrix4() }, uOwnCell: { value: 1 }, uFoot: { value: spot.at.y } } });
       const mesh = new THREE.Mesh(g, material);
       mesh.position.set(spot.at.x + head.low[0], spot.at.y + head.low[1], spot.at.z + head.low[2]);
@@ -175,6 +177,10 @@ export function nearby(spots: Spot[], folder: string, host: Host, wake: () => vo
       const sun = host.skin.uniforms.uSun.value as THREE.Vector3;
       for (const { spot, own } of shown.values()) if (own && !own.sun.equals(sun)) cast(renderer, spot, own, sun);
     },
+    /** Which landmarks show their detail now, and what each of them takes. */
+    status: () => [...shown.values()].map(({ spot, cost }) => ({ name: spot.name, away: away(spot), ...cost })),
+    /** Draws each landmark's own shadow again after the graphics chip lost it. Without it, all of its walls stand in the shade. */
+    restore() { for (const { own } of shown.values()) own?.sun.set(0, 0, 0); },
     dispose() { gone = true; loading?.stop.abort(); for (const s of [...shown.values()]) drop(s); shade.dispose(); },
   };
 }
