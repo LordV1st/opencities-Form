@@ -1133,14 +1133,11 @@ if (what === "klima") {
     }, year);
     expect(seen.months === 12 && seen.tag[0] >= seen.free[0] && seen.tag[1] < seen.foot && seen.foot < seen.free[1], `The pillar of ${year} isn't in the free part of the map: ${JSON.stringify(seen)}`);
   };
-  await stele("1940", "Platz 1 der kältesten Jahre.", "Kein Januar seit 1881 war kälter: −7,9 Grad, üblich sind 1,2.");
-  await press("#back");
   await pull(2024 - 1881);
   await stele("2024", "Platz 1 der wärmsten Jahre.");
   await press("#back");
   await pull(1940 - 1881);
-  await named("Zur Stele von 1940");
-  await calm();
+  await stele("1940", "Platz 1 der kältesten Jahre.", "Kein Januar seit 1881 war kälter: −7,9 Grad, üblich sind 1,2.");
   // A tap on another pillar takes the slider along.
   const near = await page.evaluate(() => { const { x, z, tall } = window.oelde.pillarStatus().all.find((p) => p.id === "1943"); return window.oelde.inFront(x, z, tall * 0.7); });
   expect(near.hidden < 1, `The pillar of 1943 is ${near.hidden} m behind something`);

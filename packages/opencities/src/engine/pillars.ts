@@ -150,7 +150,7 @@ export function pillarsOf(host: Host) {
     /** For pictures and tests: how far they have risen, and where each stands. */
     status: () => ({ marked: list[marked]?.id ?? null, risen: far, all: list.map(({ id, tall }, i) => ({ id, tall, ...feet[i] })) }),
     /** Draws the words again after the graphics chip lost them, because their canvases are empty by then. */
-    again() { again(); written?.again(); wake(); },
+    again() { again(); written?.again(); },
     dispose() { mesh.removeFromParent(); blocks.removeFromParent(); for (const it of [blocks, shape, plain, solid, dark, number, texture, layers.texture, written]) it?.dispose(); },
   };
 }

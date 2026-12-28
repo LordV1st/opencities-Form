@@ -17,11 +17,16 @@ export function closest(spots, from, many = 12) {
   return near.filter(([far]) => far <= most).slice(0, many).map(([, at]) => at);
 }
 
+/** How many meters a camera sees from the top to the bottom, for each meter that they are away. */
+const seesOf = (up) => 2 * Math.tan((up * Math.PI) / 360);
 /** Looks from above at all of these spots. `wide` is how wide the map is for its height, `up` how many degrees of it the camera sees up and down, and `free` how much of its height nothing covers. `rise` is how far down it looks. */
 export function around(spots, { wide, up, free }, least = 0, rise = DOWN) {
   const side = (k) => { const all = spots.map((s) => s[k]); return [Math.min(...all), Math.max(...all)]; };
-  const [[south, north], [west, east]] = [side(0), side(1)], mid = [(south + north) / 2, (west + east) / 2], sees = 2 * Math.tan((up * Math.PI) / 360);
+  const [[south, north], [west, east]] = [side(0), side(1)], mid = [(south + north) / 2, (west + east) / 2], sees = seesOf(up);
   const across = (east - west) * METERS * Math.cos((mid[0] * Math.PI) / 180), along = (north - south) * METERS;
   // What stands at the edge needs room for its sign.
   return { at: mid, facing: 0, distance: Math.max(least, (across * 1.3) / (sees * wide), (along * 1.3 * Math.sin(rise)) / (sees * free)), rise, lift: 5 };
 }
+
+/** Looks from the side at something upright, so that all of its `high` meters above the `ground` fit into the free part of the map, with a little air. `room` is as in `around`, with `down` as the way to the middle of the free part. */
+export const standing = ({ at, facing, high, ground }, { up, free, down }, least = 5) => ({ at, facing, distance: Math.max(least, 0.5 + high / (0.96 * free * seesOf(up))), rise: 0.14, lift: ground + high / 2, down });

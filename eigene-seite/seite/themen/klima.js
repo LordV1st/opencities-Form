@@ -1,4 +1,5 @@
 import { number, TAP } from "../bau.js";
+import { standing } from "../blick.js";
 import { against, colorOf, decadesOf, degrees, GROUND, MARKET, meanOf, pillarsOf, placeOf, specialOf, spotOf, tellingOf, USUAL, yearsOf } from "../klima.js";
 
 /** What people compare a year with, besides the usual years and the last ten: the oldest thirty. */
@@ -11,10 +12,7 @@ const between = ([from, to]) => `${from} bis ${to}`, late = () => [years.at(-1).
 /** Marks the pillar of a year, and the year stands over it. */
 const show = (city, to) => { at = to; void city.pillars({ mark: pillars[at].id }); };
 /** Looks at a pillar from inside the ring, where nothing stands in front of it. All of it fits into the free part of the map. */
-const facing = (city, { at: spot, way, tall, snow }, { free, down, up }) => {
-  const high = tall + snow;
-  return { at: spot, facing: way, distance: Math.max(5, 0.5 + high / (free * 1.92 * Math.tan((up * Math.PI) / 360))), rise: 0.14, lift: city.knoll(spot) + high / 2, down };
-};
+const facing = (city, { at: spot, way, tall, snow }, room) => standing({ at: spot, facing: way, high: tall + snow, ground: city.knoll(spot) }, room);
 
 /** How warm each year was since 1881, as pillars on the market square. The numbers come from the grids of the weather service, so they are worked out from stations around and not measured here. */
 export const klima = {
@@ -61,7 +59,7 @@ export const klima = {
     const i = years.indexOf(one), { place, warm } = placeOf(years, one), spans = [USUAL, late()];
     const line = (name, kind, words, color) => ({ name, cells: [one[kind], ...spans.map((span) => meanOf(years, kind, ...span))].map((n) => (n === null ? null : { label: words(n), color: color?.(n) })) });
     return {
-      name: pillars[i].name, low: "brief",
+      name: pillars[i].name, low: true,
       note: `${against(one.mean, meanOf(years, "mean", ...EARLY))} das Mittel von ${between(EARLY)}. Platz ${place} der ${warm ? "wärmsten" : "kältesten"} Jahre.`.replace(/^s/, "S"),
       swings: { caption: `Die Monate, verglichen mit ${between(USUAL)}`, least: 6, list: one.months.map(({ name, mean, usual, off, color }) => ({ name: name[0], value: off, label: degrees(mean), color, says: `${name}: ${degrees(mean)} Grad, ${against(mean, usual)} üblich` })) },
       lines: tellingOf(years, one),
@@ -72,5 +70,5 @@ export const klima = {
       beside: [years[i - 1], years[i + 1]].map((y) => y && { name: String(y.year), icon: y.year < one.year ? "i-back" : "i-next", press: () => visit(String(y.year)) }),
     };
   },
-  visit: (city, id, room) => ({ pose: facing(city, pillars.find((p) => p.id === id), room), choose: () => city.pillars({ choose: id }) }),
+  visit: (city, id, room) => ({ pose: facing(city, pillars.find((p) => p.id === id), room()), choose: () => city.pillars({ choose: id }) }),
 };
