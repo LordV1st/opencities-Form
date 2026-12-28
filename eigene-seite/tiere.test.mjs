@@ -1,11 +1,16 @@
 // Run with: node --test eigene-seite/
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { MeshoptDecoder } from "meshoptimizer";
+import { drawnIn } from "../packages/opencities/src/builder/drawn.mjs";
 import { open } from "./rundum.mjs";
+import { spanOf } from "./seite/bau.js";
+import { search } from "./seite/suche.js";
+import { areasOf, cardOf, KINDS, squaresOf, STEPS } from "./seite/tiere.js";
 
-const read = (f) => readFileSync(new URL(f, import.meta.url)), { all } = JSON.parse(read("./tiere.json"));
+const read = (f) => readFileSync(new URL(f, import.meta.url)), { all } = JSON.parse(read("./tiere.json")), oelde = fileURLToPath(new URL("../places/de/oelde", import.meta.url)), place = JSON.parse(readFileSync(`${oelde}/place.json`, "utf8"));
 await MeshoptDecoder.ready;
 
 /** The numbers in a packed view of a model, as bytes. */
@@ -58,3 +63,73 @@ for (const { id, name, model, note, scan, spots, sources } of all) {
     }
   });
 }
+
+globalThis.KARTE = { center: place.center, box: drawnIn(oelde, place).box };
+const reported = JSON.parse(read("./tiermeldungen.json")), squares = squaresOf(reported, KARTE), sum = (list) => list.reduce((a, b) => a + b, 0);
+
+test("the short text on a card keeps to the same rules, and begins with how large the animal is", () => {
+  for (const { name, kind, known: { text, by }, facts: [[size, value]], sources } of all) {
+    assert.ok(KINDS[kind], `${name}: ${kind}`);
+    assert.ok(text.length > 60 && text.length < 200, `${name}: ${text.length} letters`);
+    assert.doesNotMatch(text, /\b(du|dein|Ihnen)\b|[a-zäöüß,] Sie\b/, name);
+    assert.ok(by.length && by.every((key) => sources[key]), `${name}: a source is missing`);
+    assert.match(size, /länge|höhe|spannweite/i); assert.match(value, /meter/i);
+  }
+});
+
+test("every animal has a picture for the list", () => {
+  assert.deepEqual(readdirSync(new URL("./tierbilder/", import.meta.url)).sort(), all.map(({ id }) => `${id}.webp`).sort());
+});
+
+test("nobody learns where an animal lives that needs its peace, or who saw one", () => {
+  const hidden = all.filter((a) => a.hidden).map((a) => a.id);
+  assert.deepEqual(hidden, ["turmfalke", "schleiereule", "hirschkaefer"]);
+  assert.deepEqual(reported.squares, all.filter((a) => !a.hidden).map((a) => a.id));
+  assert.deepEqual(Object.keys(reported), ["read", "from", "animals", "squares", "grid", "cells"]);
+  for (const id of hidden) {
+    const animal = { ...all.find((a) => a.id === id), ...reported.animals[id] };
+    assert.deepEqual(areasOf(squares, [animal]), []);
+    assert.match(JSON.stringify(cardOf(animal)), /im Stadtgebiet/); assert.ok(cardOf(animal).foot);
+  }
+  for (const cell of reported.cells) assert.equal(cell.length, 2 + reported.squares.length);
+});
+
+test("every report has its square, and no square is lost at the edge of the map", () => {
+  assert.equal(squares.length, reported.cells.length);
+  for (const [i, id] of reported.squares.entries()) assert.equal(sum(reported.cells.map((c) => c[i + 2])), reported.animals[id].count, id);
+  // One kilometer to each side.
+  for (const { ring } of squares) assert.ok(Math.abs(spanOf(ring).across - 1000) < 60, `${spanOf(ring).across} m`);
+  for (const { title, license, link } of reported.from) { assert.match(license, /^CC(0-1|-BY-4)\.0$/, title); assert.match(link, /^https:\/\/doi\.org\/10\./); }
+  // The page says that most of them come from there.
+  const most = squares.toSorted((a, b) => sum(Object.values(b.counts)) - sum(Object.values(a.counts)))[0], { at } = spanOf(most.ring);
+  assert.ok(Math.hypot((at[0] - 51.8836) * 111320, (at[1] - 8.159) * 68790) < 710, "the fullest square is no longer in Lette. Change the text about-tiere in index.html");
+});
+
+test("the theme shows one animal or all of them, and says what each color means", async () => {
+  const { tiere } = await import("./seite/themen/tiere.js"), laid = [], city = { areas: async ({ list }) => { if (list !== undefined) laid.push(list); }, border: async ({ on }) => laid.push(on), select() {} }, room = { wide: 1.6, up: 40, free: 0.8 };
+  const helpers = { refresh() {}, look() {}, visit() {} }, panel = () => tiere.panel(city, helpers), press = (list, name) => list.find((b) => b.name === name).press();
+  const found = await tiere.entries();
+  assert.equal(found.length, 12);
+  for (const [asked, id] of [["Eule", "schleiereule"], ["Schmetterling", "tagpfauenauge"], ["Rehe", "reh"], ["Fischreiher", "graureiher"]]) assert.equal(search(found, asked)[0]?.inside, id, asked);
+  // An animal with squares, seen from far enough away that all of them fit.
+  const { opens, poseIn } = await tiere.visit(city, "igel");
+  assert.equal(opens.id, "igel"); assert.ok(poseIn(room).distance > 3500);
+  assert.equal(laid.at(-1), false); assert.equal(laid.at(-2).length, reported.cells.filter((c) => c[3]).length);
+  assert.deepEqual(panel().pictures.filter((p) => p.pressed).map((p) => p.name), ["Igel"]);
+  assert.equal(panel().legend.length, STEPS.length);
+  // A tap on one of its squares says how often it was reported there, and what else was.
+  const card = tiere.card(tiere.find(laid.at(-2).findIndex(({ square }) => square.counts.igel === 11)), city, helpers);
+  assert.equal(card.name, "Igel: 11 Meldungen"); assert.equal(card.items.length, 9);
+  assert.deepEqual([card, tiere.card({ animal: opens }, city, helpers)].map(({ more }) => more.map((b) => b.name ?? b.label)), [["Rundum ansehen"], ["Voriges Tier", "Rundum ansehen", "Nächstes Tier"]]);
+  // The one that keeps its place to itself shows the border of the city instead.
+  assert.ok((await tiere.visit(city, "schleiereule")).poseIn(room).distance > 20_000);
+  assert.deepEqual(laid.slice(-2), [[], true]);
+  assert.deepEqual(panel().legend, []);
+  // Back to several at once.
+  press(panel().choices, "Säugetiere");
+  await new Promise((done) => setTimeout(done));
+  assert.deepEqual(panel().pictures.map((p) => p.name), ["Reh", "Igel", "Eichhörnchen"]);
+  assert.equal(laid.at(-1), false);
+  assert.equal(tiere.card({ square: { counts: { reh: 1, igel: 2, star: 9 } } }, city, helpers).name, "2 Tiere gemeldet");
+  tiere.off(city);
+});

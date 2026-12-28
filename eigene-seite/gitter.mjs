@@ -1,4 +1,4 @@
-// What the commands share that read numbers for squares of 100 by 100 meters: baualter.mjs, einwohner.mjs and wege.mjs. The page draws the squares with seite/gitter.js.
+// What the commands share that read numbers for squares of 100 by 100 meters, or of 1 by 1 km: baualter.mjs, einwohner.mjs, wege.mjs and tiermeldungen.mjs. The page draws the squares with seite/gitter.js.
 import { createReadStream, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
@@ -31,6 +31,8 @@ const spot = (i, j) => fromEurope([origin[0] + i * 100, origin[1] + j * 100]);
 // Over a map this small the grid bends only a little, so a corner, two steps and three bends place every corner. `cornersOf` turns them back.
 const N = 50, [o, e, w, n, s, ne, sw] = [[0, 0], [N, 0], [-N, 0], [0, N], [0, -N], [N, N], [-N, -N]].map(([i, j]) => spot(i, j)), of = (value) => [0, 1].map((k) => Number(value(k).toPrecision(10)));
 const grid = { at: of((k) => o[k]), east: of((k) => (e[k] - w[k]) / (2 * N)), north: of((k) => (n[k] - s[k]) / (2 * N)), bend: [of((k) => (e[k] + w[k] - 2 * o[k]) / (2 * N * N)), of((k) => (ne[k] + sw[k] - e[k] - w[k] - n[k] - s[k] + 2 * o[k]) / (2 * N * N)), of((k) => (n[k] + s[k] - 2 * o[k]) / (2 * N * N))] };
+/** The square of 1 by 1 km around a spot, as it lies on that map for all of Europe: the lines to its west and south, counted in steps of 100 meters like all others. */
+export const kilometerOf = (at) => toEurope(at).map((v, k) => (Math.floor(v / 1000) * 1000 - origin[k]) / 100);
 /** Where a corner of the grid lies, as the page works it out. */
 export const corner = cornersOf(grid);
 

@@ -2,7 +2,7 @@
 // asks no other site for anything, not even for live data. The privacy page says so, so keep it true.
 import { mountCity } from "opencities/engine";
 import { $, badge, beyondOf, farOf, hostOf, icon, inWords, loadAgain, make, mouse, number, refill } from "./bau.js";
-import { bars, buttons, details, gauge, items, picker, pour, rows, sheet, slider, states, swings, table, wide } from "./blatt.js";
+import { bars, buttons, details, gauge, items, picker, pictures, pour, rows, sheet, slider, states, swings, table, wide } from "./blatt.js";
 import { LISTS } from "./listen.js";
 import { entriesOf, isSight, placesOf } from "./orte.js";
 import { SIGHTS } from "./ziele.js";
@@ -175,15 +175,20 @@ const closer = (theme, thing) => { const name = theme.close(thing); return { nam
 } }; };
 /** Flies to the next one of a theme and opens its card. */
 const nextOf = (theme, wanted) => goTo(theme.next(city, theme.mine && mine?.at ? (at) => apart(mine.at, at) : farFrom, wanted));
-/** Flies to something of a theme and opens its card, unless `still` says that this has passed, and from at most so many meters away. The theme can ask how much of the map stays free beside it. */
-const come = async (theme, id, { still = () => true, most = Infinity } = {}) => { const to = await theme.visit(city, id, () => frame(true)); if (to && still()) goTo(to.pose?.distance > most ? { ...to, pose: { ...to.pose, distance: most } } : to); };
+/** Flies to something of a theme and opens its card, unless `still` says that this has passed, and from at most so many meters away. The theme can ask how much of the map stays free beside it. What the map itself can't choose, such as an animal, comes as `opens`. Then its card opens first, and `poseIn` gives the view for the room that it leaves. */
+const come = async (theme, id, { still = () => true, most = Infinity } = {}) => {
+  const to = await theme.visit(city, id, () => frame(true));
+  if (!to || !still()) return;
+  if (to.opens) { await tapped(theme, to.opens); return goTo({ pose: { down: frame().down, ...to.poseIn(frame()) } }); }
+  goTo(to.pose?.distance > most ? { ...to, pose: { ...to.pose, distance: most } } : to);
+};
 /** The same for what people chose from a list. */
 const visitIn = async (theme, id) => { showTheme(theme, true); await laying; const still = () => active === theme; if (still()) void come(theme, id, { still }); };
 /** Lets a theme show the light and the weather of another day, or gives them back with null. */
 const sky = (day) => { daytime.lend(day); weather.blow(); };
 /** The page of a theme. It says the same things in the same order for every theme: what it is, choices, what the colors mean, and where the data comes from. */
 const panelOf = (theme) => ({ id: theme.id, tab: "themen", title: theme.name, theme, low: true, roomy: theme.roomy, body: () => {
-  const { slider: steps, gauge: glasses, text, pick, choices, swatches, legend = [], items: told = [], buttons: own = [], none, note } = theme.panel(city, { refresh: (how) => { sheet.fresh(theme.id, how); if (theme.now) showChips(); }, next: (wanted) => nextOf(theme, wanted), visit: (id) => visitIn(theme, id), look: () => overlook(theme, looksAt()), sky, pour, middle, land, toast, hint: (text) => hint(text, 7000), lookAround, globe: (ago) => openGlobe(ago), open: ({ note: words, items: list, ...page }) => sheet.push({ tab: "themen", theme, ...page, body: () => [small(words), items(list())] }), back: () => sheet.back() }), about = $(`about-${theme.id}`);
+  const { slider: steps, gauge: glasses, text, pick, choices, pictures: shots, swatches, legend = [], items: told = [], buttons: own = [], none, note } = theme.panel(city, { refresh: (how) => { sheet.fresh(theme.id, how); if (theme.now) showChips(); }, next: (wanted) => nextOf(theme, wanted), visit: (id) => visitIn(theme, id), look: () => overlook(theme, looksAt()), sky, pour, middle, land, toast, hint: (text) => hint(text, 7000), lookAround, globe: (ago) => openGlobe(ago), open: ({ note: words, items: list, ...page }) => sheet.push({ tab: "themen", theme, ...page, body: () => [small(words), items(list())] }), back: () => sheet.back() }), about = $(`about-${theme.id}`);
   const more = [...(theme.next && !none ? [{ name: theme.more, press: () => nextOf(theme) }] : []), ...raises(theme), ...own], list = make("ul", "", { className: "legend" });
   for (const { color, mark: sign, name, value, press, pressed } of legend) {
     const li = make("li"), row = press ? make("button", "", { onclick: press }) : li, dot = sign ?? make("i");
@@ -197,7 +202,7 @@ const panelOf = (theme) => ({ id: theme.id, tab: "themen", title: theme.name, th
   if (pick) picks.append(picker(pick), ...chosen);
   for (const { color, name, title, press, pressed } of swatches ?? []) { const b = make(press ? "button" : "span", name, { onclick: press, title }), dot = make("i"); dot.style.background = color; b.prepend(dot); if (press) b.setAttribute("aria-pressed", pressed); times.append(b); }
   const pulls = steps ? slider(steps) : [], says = [...(glasses ? [gauge(glasses)] : []), ...(text ? [make("p", text)] : [])];
-  return [...(steps?.below ? [...says, ...pulls] : [...pulls, ...says]), ...(pick ? [picks] : chosen), ...(swatches ? [times] : []), ...(more.length ? [buttons(more)] : []), ...(legend.length ? [list] : []), ...(told.length ? [items(told)] : []), ...(note ? [small(note)] : []), ...(about ? [details(about)] : [])];
+  return [...(steps?.below ? [...says, ...pulls] : [...pulls, ...says]), ...(pick ? [picks] : chosen), ...(shots ? [pictures(shots)] : []), ...(swatches ? [times] : []), ...(more.length ? [buttons(more)] : []), ...(legend.length ? [list] : []), ...(told.length ? [items(told)] : []), ...(note ? [small(note)] : []), ...(about ? [details(about)] : [])];
 } });
 /** Opens a window with something in 3D on its own, and says so when it can't be loaded. An open window says by itself what is wrong. */
 const view3d = async (load, what) => { try { await (await load())({ ...what, city, calm: calm || frozen }); } catch (error) { console.error(error); if (!$("round").open) toast("Die Ansicht konnte nicht geladen werden. Bitte noch einmal versuchen."); } };

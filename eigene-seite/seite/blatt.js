@@ -161,6 +161,12 @@ export const items = (list) => {
   }
   return box;
 };
+/** Things to choose from by what they look like: a picture, and the name below it. */
+export const pictures = (list) => {
+  const box = make("ul", "", { className: "pictures" });
+  for (const { name, picture, pressed, press } of list) { const li = make("li"), b = make("button", "", { onclick: press }); b.setAttribute("aria-pressed", pressed); b.append(make("img", "", { src: picture, alt: "", width: 320, height: 320, loading: "lazy", decoding: "async" }), make("span", name)); li.append(b); box.append(li); }
+  return box;
+};
 /** Numbers beside each other: a name, a bar as long as the number and the number itself. */
 export const bars = (list) => { const box = make("ul", "", { className: "bars" }), most = Math.max(...list.map((b) => b.value)); for (const { name, value, color } of list) { const li = make("li"), bar = make("b"); bar.style.cssText = `width:${(value / most) * 100}%;background:${color}`; li.append(make("span", name), bar, make("small", number(value))); box.append(li); } return box; };
 /** How much room the bars of `swings` have, up and down together, in pixels. */
@@ -232,5 +238,5 @@ export const slider = ({ label, steps, at, shown = steps[at].name, change, marks
 };
 /** One of several names to choose from, for more than fit beside each other. `at` is the place of the one that is chosen. */
 export const picker = ({ label, names, at, change }) => { const box = make("select", "", { onchange: () => change(box.selectedIndex) }); box.setAttribute("aria-label", label); box.append(...names.map((name) => make("option", name))); box.selectedIndex = box.dataset.at = at; return box; };
-/** A row of buttons of the same width, or with `wrap` two in each row once there are more. One without a name is only as wide as its icon, and `label` says what it does. */
-export const buttons = (list, wrap = false) => { const box = make("div", "", { className: wrap && list.length > 2 ? "pair wrap" : "pair" }); for (const { name, label, icon: sign, press, pressed, disabled = false } of list) { const b = make("button", name, { onclick: press, disabled }); if (sign) b.prepend(icon(sign)); if (label) { b.title = label; b.setAttribute("aria-label", label); b.className = "slim"; } if (pressed !== undefined) b.setAttribute("aria-pressed", pressed); box.append(b); } return box; };
+/** A row of buttons of the same width, or with `wrap` two in each row once more than two have a name. One without a name is only as wide as its icon, and `label` says what it does. */
+export const buttons = (list, wrap = false) => { const box = make("div", "", { className: wrap && list.filter(({ name }) => name).length > 2 ? "pair wrap" : "pair" }); for (const { name, label, icon: sign, press, pressed, disabled = false } of list) { const b = make("button", name, { onclick: press, disabled }); if (sign) b.prepend(icon(sign)); if (label) { b.title = label; b.setAttribute("aria-label", label); b.className = "slim"; } if (pressed !== undefined) b.setAttribute("aria-pressed", pressed); box.append(b); } return box; };
