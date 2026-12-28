@@ -40,6 +40,11 @@ let hinted = 0;
 const hint = (text, long = 0) => { clearTimeout(hinted); $("hint").textContent = text ?? ""; if (long) hinted = setTimeout(hint, long); };
 /** The map itself, for the keyboard. */
 const canvas = () => $("city").querySelector("canvas"), toMap = () => canvas()?.focus({ preventScroll: true });
+// A browser takes the Enter of a phone's own keyboard for steering with the keys. After a search the map then had its two rings, and no touch
+// took them away. So the rings go with every touch and click, and come back with the first key outside of the search.
+const pointed = (on) => document.documentElement.classList.toggle("pointed", on);
+addEventListener("pointerdown", () => pointed(true), true);
+addEventListener("keydown", (e) => { if (e.key === "Tab" || (e.target !== $("q") && !e.repeat)) pointed(false); }, true);
 const canDraw = () => { try { const gl = document.createElement("canvas").getContext("webgl2"); gl?.getExtension("WEBGL_lose_context")?.loseContext(); return Boolean(gl); } catch { return false; } };
 
 // What stands there. Every card has the same shape: a name, a notice if something changed, rows of a label and a value, a note and a link.

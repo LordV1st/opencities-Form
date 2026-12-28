@@ -359,6 +359,7 @@ if (what === "tastatur") {
   // Enter opens what stands in the ring in the middle of the map.
   await page.evaluate(() => window.oelde.setCamera({ at: [51.82193, 8.14285], facing: 0, distance: 200, rise: 1.4, lift: 0 }));
   await wait(2500);
+  expect(await page.evaluate(() => getComputedStyle(document.querySelector("#city"), "::after").content !== "none"), "The ring in the middle of the map is missing");
   await shot("ring");
   await key("Enter");
   await wait(1000);
@@ -787,7 +788,16 @@ expect(await page.textContent("#title") === "Innenstadt", "The search doesn't kn
 await page.fill("#q", "Lange Str");
 await page.waitForSelector("#hits li");
 await shot("suche");
+// Whoever typed with a phone's own keyboard gets no rings for the keys around the map, and whoever steers it with the keys does.
+const rings = async (should, when) => { await wait(300); expect(await page.evaluate(() => ["::before", "::after"].every((part) => getComputedStyle(document.querySelector("#city"), part).content !== "none")) === should, `${when}, the map ${should ? "doesn't show" : "still shows"} its rings for the keys`); };
+await page.locator("#q")[what === "computer" ? "click" : "tap"]();
+await page.waitForSelector("#hits li");
 await page.press("#q", "Enter");
+await rings(false, "After a search");
+await page.keyboard.press("ArrowLeft");
+await rings(true, "After an arrow key");
+await tap(what === "computer" ? [900, 300] : [200, 300]);
+await rings(false, "After a tap on the map");
 await wait(9000);
 await shot("strasse");
 // The hospital closed. People hear that from the search and from a tap on the building, and shops that closed are gone.

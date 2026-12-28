@@ -15,11 +15,13 @@ a{color:inherit}
 a[target=_blank]::after{content:"\2197\FE0E";content:"\2197\FE0E" / " (öffnet einen neuen Tab)";margin-left:.15em;font-size:.85em}
 /* Gold on a dark ring, because either alone gets lost on some part of the page: gold on the cream of the sheet, dark on the map at night. */
 :focus-visible{outline:3px solid var(--gold);outline-offset:2px;border-radius:4px}
-:focus-visible:not([tabindex="-1"],canvas){box-shadow:0 0 0 7px var(--ink)!important}
+:focus-visible:not([tabindex="-1"],canvas,.pointed :not(input)){box-shadow:0 0 0 7px var(--ink)!important}
 button:focus-visible{border-radius:10px}
+/* Nobody steers with the keys here, see `pointed` in karte.js. A field to type in always shows where the words go. */
+.pointed :focus-visible:not(input){outline:0}
 /* The map has its ring inside, and another one around what Enter opens. */
-#city:has(canvas:focus-visible)::before{content:"";position:absolute;inset:3px;z-index:1;border:3px solid var(--ink);pointer-events:none}
-#city:has(canvas:focus-visible)::after{content:"";position:absolute;left:50%;top:60%;z-index:1;width:34px;height:34px;margin:-17px;border:3px solid var(--gold);border-radius:50%;box-shadow:0 0 0 3px var(--ink),inset 0 0 0 3px var(--ink);pointer-events:none}
+:root:not(.pointed) #city:has(canvas:focus-visible)::before{content:"";position:absolute;inset:3px;z-index:1;border:3px solid var(--ink);pointer-events:none}
+:root:not(.pointed) #city:has(canvas:focus-visible)::after{content:"";position:absolute;left:50%;top:60%;z-index:1;width:34px;height:34px;margin:-17px;border:3px solid var(--gold);border-radius:50%;box-shadow:0 0 0 3px var(--ink),inset 0 0 0 3px var(--ink);pointer-events:none}
 button[aria-pressed=true],.main{background:var(--gold);color:var(--ink)}
 button:disabled{opacity:.55;cursor:default}
 svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
