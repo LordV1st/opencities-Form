@@ -174,12 +174,10 @@ Estimates are every wall that can't be seen from the street, what cars and hedge
 
 ## Three buildings after the district's oblique photos
 
-**Not on the map yet:** the district hasn't said whether its license includes the oblique photos of 2019 and their mesh. So these buildings are left out by the commit "Leave out what the district has not confirmed". Revert it once the district agrees.
-
 The Jugendamt beside the town hall, the shops on Ruggestraße and the hall beside the Kreuzkirche in Stromberg are drawn by `site/scripts/art/oelde-schraegbilder.mjs`. Nobody published a free photo that shows them well. All of it was checked on December 28, 2026:
 
 - **Outlines:** [OpenStreetMap](https://www.openstreetmap.org/copyright), ODbL 1.0.
-- **Heights, roofs, walls, windows, the canopy and the pergola:** the oblique aerial photos of 2019 on the [map portal](https://geoportal.kreis-warendorf.de/) of the district, "Kreis Warendorf", and the 3D mesh made from them. They were only looked at and measured. None of them is in this repository, and the page never shows them, because they show homes and gardens. The portal's [terms](https://geoportal.kreis-warendorf.de/extra/nutzungsbedingungen) name the Datenlizenz Deutschland Namensnennung for the district's own maps. **Ask the district to confirm that this includes these photos before a version with the three buildings goes public.** Until then the source has `unconfirmed` in `place.json`, which stops `bauen.mjs --fertig`.
+- **Heights, roofs, walls, windows, the canopy and the pergola:** the oblique aerial photos of 2019 on the [map portal](https://geoportal.kreis-warendorf.de/) of the district, "Kreis Warendorf", and the 3D mesh made from them. They were only looked at and measured. None of them is in this repository, and the page never shows them, because they show homes and gardens. The portal's [terms](https://geoportal.kreis-warendorf.de/extra/nutzungsbedingungen) name the Datenlizenz Deutschland Namensnennung for the district's own maps. **The district was not asked whether this includes these photos,** and it has not confirmed it. On December 28, 2026, the page's operator decided to show the three buildings without asking. If the district objects, take out `w257514879`, `w346630577`, `w931362193` and `w931362194` in `buildings/`.
 - **Colors of the roofs, and whether they still look like that:** the aerial photo of Geobasis NRW, March 2026, Datenlizenz Deutschland Zero 2.0.
 
 Estimates are the shop windows under the canopy, how windows are divided, the door of the Jugendamt and its canopy, the posts of the pergola and of the roofed way, and the walls of the small wing between hall and church. The `notes` of each building name its own.

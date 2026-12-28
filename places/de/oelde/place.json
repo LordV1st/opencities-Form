@@ -341,6 +341,12 @@
       "used": "Photos of the listed monuments, only looked at to build them. SOURCES.md names who took them"
     },
     {
+      "name": "Kreis Warendorf, Schrägluftbilder 2019",
+      "license": "Datenlizenz Deutschland Namensnennung 2.0, as the terms of the portal say",
+      "url": "https://geoportal.kreis-warendorf.de/",
+      "used": "Shapes, heights and walls of three buildings, measured in the photos and in the 3D mesh made from them"
+    },
+    {
       "name": "Terrain Tiles (Mapzen, hosted by AWS)",
       "license": "Various open licenses",
       "url": "https://github.com/tilezen/joerd/blob/master/docs/attribution.md",
