@@ -7,7 +7,7 @@ import { flatten } from "../src/engine/data.ts";
 import { partGeometry } from "../src/engine/parts.ts";
 import { roofsOf } from "../src/engine/roof-planes.ts";
 import { solarOf } from "../src/engine/solar.ts";
-import { fittingsOf, framed, modulesIn, panelsOf, shadesOf, sheetsOf } from "../src/engine/solar-shapes.ts";
+import { fittingsOf, framed, middleOf as middleIn, modulesIn, panelsOf, shadesOf, sheetsOf } from "../src/engine/solar-shapes.ts";
 
 const center = [51.8256, 8.1443], KX = 111320 * Math.cos((center[0] * Math.PI) / 180), at = (x, y) => [center[0] + y / 111320, center[1] + x / KX], to = flatten(center), level = () => 0;
 const unit = (id, more = {}) => ({ MaStRNummer: id, EinheitName: "PV Muster", AnlagenbetreiberName: "Erika Muster", BetriebsStatusName: "In Betrieb", Breitengrad: 51.8256, Laengengrad: 8.1443, Bruttoleistung: 99.9, AnzahlSolarModule: 240, InbetriebnahmeDatum: "/Date(1273960800000)/", ...more });
@@ -87,7 +87,7 @@ test("tents have two halves, rows a back, and modules keep their size", () => {
   assert.deepEqual(modulesIn(10, 1.65, [1, 1.65]), [10, 1]); assert.deepEqual(modulesIn(16.5, 2, [1, 1.65]), [10, 2]); assert.deepEqual(modulesIn(10, 3.3, [1, 1.65]), [10, 2]);
 });
 
-const stand = () => solarOf({ file: file(), ground: level, scene: new THREE.Scene(), defines: {}, uniforms: {}, dense: () => 1, spot: (a) => { const [x, y] = to(a); return [x / 2, -y / 2]; }, still: false, wake() {} });
+const stand = () => solarOf({ file: file(), ground: level, scene: new THREE.Scene(), defines: {}, uniforms: {}, dense: () => 1, spot: (a) => { const [x, y] = to(a); return [x / 2, -y / 2]; }, latLon: (x, z) => [x, z], still: false, wake() {} });
 const above = (x, y, high = 200) => { const c = new THREE.PerspectiveCamera(50, 1, 1, 20_000); c.position.set(x, high, -y + 0.01); c.lookAt(x, 0, -y); c.updateMatrixWorld(); return [new THREE.Ray(c.position.clone(), new THREE.Vector3(0, -1, 0)), 0, c, [400, 400, 800, 800]]; };
 
 test("a plant's spot is over its own modules, and two in one field stand side by side", () => {
@@ -120,6 +120,18 @@ test("a tap finds the plant, and the next one in the same field after that", () 
   const s = stand(); assert.equal(s.under(...above(-10, 0)).id, "SEE1"); assert.equal(s.under(...above(0, 200)).ground, true); assert.equal(s.under(...above(0, 30)), null);
   const first = s.under(...above(50, 3)).id, facts = s.choose(first); assert.equal(first, "SEE2"); assert.deepEqual(facts.shared.map((p) => p.id), ["SEE1"]);
   assert.equal(s.under(...above(50, 3)).id, "SEE1"); assert.equal(s.choose(null), null); s.dispose();
+});
+
+test("people who come closer to a plant see the modules nearest to its spot, from the side those look to", () => {
+  const f = file(), spot = (a) => { const [x, y] = to(a); return [x / 2, -y / 2]; };
+  for (const area of f.areas) for (const piece of area.pieces) for (const turn of [0, 30, -75]) {
+    const turned = { ...area, turn }, { middle, facing } = middleIn(turned, piece, spot), straight = middleIn({ ...area, turn: 0 }, piece, spot), box = new THREE.Box3().setFromBufferAttribute(panelsOf([{ owner: { plants: area.plants, pieces: [[turned, piece]] }, look: 2 }], spot).geometry.getAttribute("position"));
+    assert.ok(box.containsPoint(middle) && middle.distanceTo(box.getCenter(new THREE.Vector3())) < 1.4, `${area.mount}: the middle`);
+    if (area.mount !== "tent" && straight.facing !== 180) assert.ok(Math.abs(((facing + turn - straight.facing + 540) % 360) - 180) < 1, `${area.mount} turned by ${turn}: ${facing}`);
+    if (area.mount === "row" || area.mount === "table") assert.ok(Math.abs(straight.facing - 180) < 20, `${area.mount} looks south: ${straight.facing}`);
+  }
+  const s = stand(), { sample } = s.choose("SEE1"), [x, z] = sample.at; assert.equal(s.middle.y, sample.high); assert.equal(s.middle.x, x);
+  assert.ok(s.under(new THREE.Ray(new THREE.Vector3(x, 100, z), new THREE.Vector3(0, -1, 0)), 0, ...above(x, -z).slice(2)), "there are modules"); s.choose(null); assert.equal(s.middle, null); s.dispose();
 });
 
 test("planned plants show only when someone asks, and dots only with the layer", () => {

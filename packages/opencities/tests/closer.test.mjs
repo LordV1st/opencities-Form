@@ -73,6 +73,7 @@ test("the way out is free, and no steeper or farther around than it has to be", 
   assert.ok(way.to.rise < 0.9 && Math.abs(way.to.angle) < 1.1);
   for (let far = 7; far < 200; far *= 1.1) assert.equal(hiddenFrom(spot, sideAt(way, far), far, what), 0, `hidden from ${far} m`);
   assert.deepEqual(sideAt(way, 7), side); assert.deepEqual(sideAt(way, 500), way.to);
+  assert.deepEqual(wayOut(spot, side, what, 15), side, "from in front of the house nothing is in the way"); assert.notDeepEqual(wayOut(spot, side, what, 60), side);
 });
 
 const spotNow = (spot) => (typeof spot === "function" ? spot() : spot)?.clone() ?? null;

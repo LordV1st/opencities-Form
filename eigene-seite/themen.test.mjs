@@ -20,6 +20,7 @@ test("every theme has what the menu needs", () => {
     assert.ok(t.line && t.layer && t.words.length && t.short.length <= 10, t.id);
     for (const what of ["on", "off", "near", "over", "panel"]) assert.equal(typeof t[what], "function", `${t.id}: ${what}`);
     assert.equal(Boolean(t.next), Boolean(t.more), t.id);
+    if (t.close) assert.ok(t.visit, t.id);
     assert.equal(Boolean(t.card), Boolean(t.taps), `${t.id}: a card needs to know which tap opens it`);
     assert.ok(html.includes(`<template id="about-${t.id}">`), `${t.id} doesn't say where its data comes from`);
   }
