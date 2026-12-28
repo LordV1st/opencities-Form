@@ -2,7 +2,7 @@
 // asks no other site for anything, not even for live data. The privacy page says so, so keep it true.
 import { mountCity } from "opencities/engine";
 import { $, badge, beyondOf, farOf, hostOf, icon, inWords, make, mouse, number, refill } from "./bau.js";
-import { bars, buttons, items, rows, sheet, slider, states, wide } from "./blatt.js";
+import { bars, buttons, details, items, rows, sheet, slider, states, wide } from "./blatt.js";
 import { LISTS } from "./listen.js";
 import { entriesOf, placesOf } from "./orte.js";
 import { SIGHTS } from "./ziele.js";
@@ -11,7 +11,7 @@ import { GROUPS, MENU, THEMES, fitting } from "./themen.js";
 import { weather } from "./wetterknopf.js";
 import { askCompass, canLocate, follow } from "./ortung.js";
 import { above, around as over, closest, facingOf, viewOf } from "./blick.js";
-import { LIGHTS, lightOver } from "./licht.js";
+import { daytime } from "./tageszeit.js";
 import { guide } from "./unterwegs.js";
 import { hinweise as NOTES } from "../korrekturen.json";
 
@@ -21,7 +21,7 @@ const { id: PLACE, center: CENTER } = KARTE, WIDE = 111320 * Math.cos((CENTER[0]
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** Only something that people carry around needs to show where they are. */
 const carried = matchMedia("(pointer: coarse)").matches && canLocate();
-let city = null, me = null, flight = 0, /** Which of the lights is on. The map opens in the one that Oelde has right now. */ light = LIGHTS.findIndex(([id]) => id === lightOver(CENTER, Date.now())), /** Whether someone chose it. */ chosen = false, bound = null, names = {};
+let city = null, me = null, flight = 0, bound = null, names = {};
 
 // Messages.
 let slow = 0;
@@ -98,8 +98,8 @@ const showTheme = (theme, still = false) => {
   const goal = looksAt(), anew = active !== theme;
   if (anew) {
     leaveTheme(); active = theme;
-    // Its colors are hard to tell apart in the dark, so it brings the day along unless someone chose another light.
-    if (light && !chosen) lit(0);
+    // Its colors are hard to tell apart in the dark.
+    daytime.brighten();
     // Some themes fetch their numbers only now.
     laying = Promise.resolve(theme.on(city)).then(() => sheet.fresh(theme.id)).catch((error) => { console.error(error); if (active === theme) leaveTheme(); toast("Dieses Thema konnte nicht geladen werden. Bitte noch einmal versuchen."); });
   }
@@ -145,9 +145,7 @@ const panelOf = (theme) => ({ id: theme.id, tab: "themen", title: theme.name, th
   }
   const times = make("div", "", { className: "swatches" });
   for (const { color, name, title, press, pressed } of swatches ?? []) { const b = make(press ? "button" : "span", name, { onclick: press, title }), dot = make("i"); dot.style.background = color; b.prepend(dot); if (press) b.setAttribute("aria-pressed", pressed); times.append(b); }
-  const data = make("details");
-  if (about) data.append(make("summary", "Daten und Genauigkeit"), about.content.cloneNode(true));
-  return [...(steps ? slider(steps) : []), ...(text ? [make("p", text)] : []), ...(choices ? [buttons(choices)] : []), ...(swatches ? [times] : []), ...(more.length ? [buttons(more)] : []), ...(legend.length ? [list] : []), ...(told.length ? [items(told)] : []), ...(note ? [small(note)] : []), ...(about ? [data] : [])];
+  return [...(steps ? slider(steps) : []), ...(text ? [make("p", text)] : []), ...(choices ? [buttons(choices)] : []), ...(swatches ? [times] : []), ...(more.length ? [buttons(more)] : []), ...(legend.length ? [list] : []), ...(told.length ? [items(told)] : []), ...(note ? [small(note)] : []), ...(about ? [details(about)] : [])];
 } });
 /** Someone tapped something of a theme on the map, or let go of it. */
 const tapped = async (theme, found, ...more) => {
@@ -304,7 +302,7 @@ MEHR.body = () => {
   if (address) add("Fehler melden", "Wenn auf der Karte etwas nicht stimmt", report);
   add("Ansicht teilen", "Ein Link zu genau diesem Blick", () => share()).id = "share";
   if (!calm) {
-    const hold = add("Bewegung anhalten", "Autos und Wolken stehen still, Busse und Züge rücken nur jede halbe Minute weiter", () => { frozen = !frozen; city?.pause(frozen); sheet.fresh("mehr"); });
+    const hold = add("Bewegung anhalten", "Autos und Wolken stehen still, Busse und Züge rücken nur jede halbe Minute weiter", () => { frozen = !frozen; city?.pause(frozen); if (!frozen) daytime.tick(); sheet.fresh("mehr"); });
     hold.id = "hold"; hold.setAttribute("aria-pressed", frozen);
   }
   for (const [name, line, href] of [["Quellen", "Woher die Daten kommen", "./quellen"], ["Impressum", "Wer die Seite betreibt", "./impressum"], ["Datenschutz", "Ohne Cookies, ohne Anmeldung", "./datenschutz"]]) { const a = make("a", name, { href }); a.append(make("small", line)); box.append(a); }
@@ -403,13 +401,14 @@ $("out").onclick = () => { hurry(); city?.zoom(1.4); };
 $("turn").onclick = () => { flight++; letGo(); city?.turn(); };
 $("tilt").onclick = () => { hurry(); city?.tilt(); };
 $("look").onclick = () => { const open = $("tools").classList.toggle("open"); $("look").setAttribute("aria-expanded", open); };
-const shine = () => { const [, now] = LIGHTS[light], [, next] = LIGHTS[(light + 1) % LIGHTS.length]; $("light").querySelector("span").textContent = now; $("light").setAttribute("aria-label", `Licht: ${now}. Umschalten auf ${next}`); };
-const lit = (i) => { light = i; city.time(LIGHTS[i][0]); shine(); };
-$("light").onclick = () => { if (!city) return; chosen = true; lit((light + 1) % LIGHTS.length); };
+const shine = () => { $("light").querySelector("span").textContent = daytime.word; $("light").setAttribute("aria-label", `Licht: ${daytime.word}. Umschalten auf ${daytime.next}`); weather.show(); };
+$("light").onclick = () => daytime.turn();
 shine();
+// Whoever held the map still doesn't want its shadows to move either.
+setInterval(() => { if (!frozen) daytime.tick(); }, 60_000);
 
 // Search. It knows the themes, the sights and the kinds of places too, and not only names.
-const ENTRIES = [...entriesOf(THEMES), ...($("weather") ? [{ name: "Wetter", kind: "Jetzt", words: ["Wetterbericht", "Temperatur", "Regen", "Schnee"], open: weather.open }] : []), ...(address ? [{ name: "Fehler melden", kind: "Mehr", words: ["Kontakt", "E-Mail", "Hinweis"], open: report }] : [])];
+const ENTRIES = [...entriesOf(THEMES), { name: "Tageszeit", kind: "Licht", words: ["Uhrzeit", "Sonnenstand", "Sonnenaufgang", "Sonnenuntergang", "Schatten", "Abend", "Nacht"], open: weather.open }, ...($("about-weather") ? [{ name: "Wetter", kind: "Jetzt", words: ["Wetterbericht", "Temperatur", "Regen", "Schnee"], open: weather.open }] : []), ...(address ? [{ name: "Fehler melden", kind: "Mehr", words: ["Kontakt", "E-Mail", "Hinweis"], open: report }] : [])];
 const SEEN = new Set(SIGHTS.map((s) => plain(s.name)));
 let list = null, hits = [], at = -1, /** What the search finds inside a theme, such as a route, by the theme's id. */ inside = {}, /** What the open list answers. */ answered = null;
 /** Asks the themes for what the search finds inside them. Some fetch it only now. The search doesn't wait for them, and looks again when they are here. */
@@ -506,15 +505,16 @@ const share = async (spot) => {
 $("shut").onclick = () => $("help").close();
 $("help").onclick = (e) => { if (e.target === $("help")) $("help").close(); };
 
-// The weather, which the whole map follows.
-if ($("weather")) { weather.start(); $("weather").onclick = () => { hint(); weather.open(); }; }
+// The time of day and the weather, which the whole map follows.
+weather.start();
+$("weather").onclick = () => { hint(); weather.toggle(); };
 
 // Walking.
 const roaming = (on) => {
   for (const id of ["walk", "away", "pad", "moves", "ways"]) $(id).hidden = !on;
   for (const id of ["menu", "over", "tools"]) $(id).hidden = on;
   document.body.classList.toggle("roams", on);
-  if ($("weather")) weather.walking(on);
+  weather.walking(on);
   if (!active?.stays) leaveTheme();
   sheet.close();
 };
@@ -650,7 +650,7 @@ else {
   const first = linked();
   mountCity("#city", {
     place: PLACE, base: "places", closest: NEAR, label: "3D-Karte von Oelde. Pfeiltasten verschieben, mit Umschalt drehen und neigen, Plus und Minus zoomen. Die Eingabetaste öffnet, was in der Mitte liegt.",
-    ownCredit: true, busNote: "Beispielfahrplan, keine Echtzeit", busClose: "Schließen", camera: first?.pose, onPick: picked, onStreet, onStop, stopsWithLines: true, time: LIGHTS[light][0], ...hears, onError: failed,
+    ownCredit: true, busNote: "Beispielfahrplan, keine Echtzeit", busClose: "Schließen", camera: first?.pose, onPick: picked, onStreet, onStop, stopsWithLines: true, time: daytime.sun, ...hears, onError: failed,
     onBuses: () => arrived("buses"), onLayer: arrived,
     onReady: (view) => {
       city = window.oelde = view;
@@ -658,9 +658,10 @@ else {
       say();
       arrived("city");
       city.names(TEILE);
-      if ($("weather")) weather.mount(city);
+      daytime.mount(city, shine);
+      weather.mount(city);
       // A theme from a link brings the day along.
-      if (LIGHTS[light][0] === "night" && !first?.theme) toast(`In Oelde ist es gerade dunkel. „${$("look").getClientRects().length ? "Ansicht" : "Nacht"}“ schaltet das Licht um.`);
+      if (daytime.word === "Nacht" && !first?.theme) toast(`In Oelde ist es gerade dunkel. „${$("look").getClientRects().length ? "Ansicht" : "Nacht"}“ schaltet das Licht um.`);
       $("poster").classList.add("gone");
       for (const b of [$("go"), $("q")]) b.disabled = false;
       if (first?.i >= 0) { const pose = city.settled(first.pose); bound = { turn: flight, pose }; city.setCamera(pose); introduce(first.i); }

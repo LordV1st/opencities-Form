@@ -15,6 +15,7 @@ import sharp from "sharp";
 import { extrasIn } from "../packages/opencities/src/builder/apart.mjs";
 import { drawnIn } from "../packages/opencities/src/builder/drawn.mjs";
 import { drawnRoofs } from "../packages/opencities/src/builder/solar.mjs";
+import { helperBundle } from "../packages/opencities/src/helper-bundle.mjs";
 import { layRoofs, plantsOn } from "./daecher.mjs";
 import { discreet, isHome, streetsOf } from "./haeuser.mjs";
 import { added, besides, correct, moved, renamed, roofless } from "./korrigieren.mjs";
@@ -99,7 +100,7 @@ const { metafile } = await build({
   entryPoints: { karte: join(here, "seite/karte.js") }, bundle: true, splitting: true, minify: true, format: "esm", target: "es2022", metafile: true, logLevel: "warning",
   define: { KARTE: JSON.stringify({ id: place.id, center: place.center, box: drawnIn(source, place)?.box ?? [-place.reach, -place.reach, place.reach, place.reach] }), AUSBLICK: String(process.argv.includes("--ausblick")), OHNE: JSON.stringify(without) },
   outdir: out, entryNames: "app/[name]-[hash]", chunkNames: "app/[name]-[hash]", assetNames: "app/[name]-[hash]", absWorkingDir: root,
-  plugins: [{ name: "oelde", setup(b) {
+  plugins: [helperBundle, { name: "oelde", setup(b) {
     b.onResolve({ filter: /^oelde:/ }, (a) => ({ path: `${a.path.slice(6)}.json`, namespace: "oelde" }));
     b.onLoad({ filter: /^namen/, namespace: "oelde" }, () => ({ contents: JSON.stringify(names), loader: "json" }));
     b.onLoad({ filter: /^daecher/, namespace: "oelde" }, () => ({ contents: JSON.stringify(roofs), loader: "file" }));
@@ -205,7 +206,7 @@ const url = who.adresse?.replace(/\/+$/, ""), picture = join(here, "bilder/vorsc
 fill.TEILEN = [
   `<meta property="og:title" content="Oelde erkunden">`, `<meta property="og:description" content="Oelde als 3D-Karte, von oben und zu Fuß.">`, `<meta property="og:type" content="website">`, `<meta property="og:locale" content="de_DE">`,
   ...(url ? [`<meta property="og:url" content="${safe(url)}/">`, `<meta property="og:image" content="${safe(url)}/teilen.jpg">`, `<meta name="twitter:card" content="summary_large_image">`, `<link rel="canonical" href="${safe(url)}/">`] : []),
-  ...imports.filter((i) => i.kind === "import-statement").map((i) => `<link rel="modulepreload" href="./${short(i.path)}">`),
+  ...[...imports.filter((i) => i.kind === "import-statement").map((i) => i.path), ...outputs.flatMap(([file, o]) => (Object.keys(o.inputs).some((f) => f.endsWith("engine/helper.ts")) ? [file] : []))].map((file) => `<link rel="modulepreload" href="./${short(file)}">`),
   // The map waits for these. Without this line it asks for them only after its own code and place.json are here.
   ...[place.finer && "relief.json", place.squares?.packed && `squares/${place.squares.made}/base-packed.json`, place.water && "water.json", place.traffic && "traffic.json"].filter(Boolean).map((f) => `<link rel="preload" as="fetch" crossorigin href="./${PLACE}/${f}">`),
 ].join("\n");

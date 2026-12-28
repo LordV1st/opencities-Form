@@ -91,7 +91,7 @@
     </div>
   </div>
 
-  <!--nur wetter--><button id="weather" class="float" aria-controls="sheet" hidden><svg><use/></svg><span></span></button><!--/nur-->
+  <button id="weather" class="float" aria-controls="sheet" hidden><svg><use/></svg><span></span></button>
   <p id="hint" role="status"></p>
   <div id="pad" role="group" aria-label="Gehen und umsehen" hidden><i></i>
     <button data-way="up" aria-label="Vorwärts"><svg><use href="#i-back"/></svg></button>
@@ -128,7 +128,7 @@
   <div class="sheet">
     <button id="shut" aria-label="Hilfe schließen">×</button>
     <h2 id="help-h">So geht’s</h2>
-    <p>Unten im Menü, am Computer links, stehen „Orte“ und „Themen“. Die Suche findet Straßen, Geschäfte, Praxen, Haltestellen und Themen, auch nach Art und Ort, etwa „Zahnarzt Stromberg“ oder „Spielplatz“. „Ansicht“ dreht und neigt die Karte und wechselt zwischen Tag, Abend und Nacht. Unter „Mehr“ lassen sich Autos, Busse, Züge und Wolken anhalten.</p>
+    <p>Unten im Menü, am Computer links, stehen „Orte“ und „Themen“. Die Suche findet Straßen, Geschäfte, Praxen, Haltestellen und Themen, auch nach Art und Ort, etwa „Zahnarzt Stromberg“ oder „Spielplatz“. „Ansicht“ dreht und neigt die Karte und wechselt zwischen Tag, Abend und Nacht. Jede andere Uhrzeit stellt der Regler ein, den der Knopf unten links auf der Karte öffnet. Unter „Mehr“ lassen sich Autos, Busse, Züge und Wolken anhalten.</p>
     {{MELDEN}}
     <div class="cols">
       <section class="touch"><h3>Mit dem Finger</h3>
@@ -199,8 +199,11 @@
   <p>Zu sehen ist, was die Autobahn GmbH des Bundes gerade meldet: Baustellen, Sperrungen und Staus auf der Autobahn bei Oelde, dazu Meldungen im Umkreis von etwa 40 Kilometern. Sie sind meist einige Minuten alt. Kommt länger als eine Viertelstunde keine Antwort, verschwinden sie von der Karte.</p>
   <p>Lage, Länge, freie Fahrstreifen, Tempo und Zeitverlust stehen in den Meldungen. Baken, Schilder und gelbe Linien sind so aufgestellt, wie es an Baustellen üblich ist, und nicht vermessen. Die Autos sind ausgedacht, halten sich aber an die Meldungen: Sie bremsen vor Baustellen und Staus und wechseln von gesperrten Fahrstreifen auf freie. Führt eine Baustelle den Verkehr auf die Gegenfahrbahn, zeigt die Karte das nur als Text. Verkehrsfunk und Navigation ersetzt die Karte nicht.</p>
 </template><!--/nur-->
+<template id="about-time">
+  <p>Der Regler stellt nur das Licht ein. Die Sonne steht dann dort, wo sie heute um diese Uhrzeit über Oelde steht, berechnet auf etwa ein halbes Grad. Bei tiefer Sonne sind die Schatten auf der Karte kürzer als in Wirklichkeit, damit die Straßen zu erkennen bleiben. Wann die Laternen angehen, ist angenommen, und der Mond steht immer an derselben Stelle. Wetter, Busse, Züge und Autos richten sich nicht nach dem Regler.</p>
+</template>
 <!--nur wetter--><template id="about-weather">
-  <p>Wolken, Regen, Schnee und Wind auf der Karte folgen den letzten Messwerten des <a href="https://www.dwd.de/" target="_blank" rel="noopener">Deutschen Wetterdienstes</a>. Die Stationen melden sich jede halbe Stunde. In Oelde selbst steht keine, deshalb kommen die Werte aus der Umgebung, und ein Schauer kann hier fehlen oder dort schon vorbei sein. Wie viel vom Himmel bedeckt ist, wird gemessen, die Form der Wolken nicht. Nebel ist abgeschwächt, damit die Stadt zu sehen bleibt. Weiß wird der Boden, wenn es bei Frost schneit, denn wo wirklich Schnee liegt, meldet keine Station. Tag, Abend und Nacht stellt weiter der Knopf unter „Ansicht“ ein. Für Warnungen bitte die <a href="https://www.dwd.de/DE/wetter/warnungen/warnWetter_node.html" target="_blank" rel="noopener">Seite des Wetterdienstes</a> nutzen.</p>
+  <p>Wolken, Regen, Schnee und Wind auf der Karte folgen den letzten Messwerten des <a href="https://www.dwd.de/" target="_blank" rel="noopener">Deutschen Wetterdienstes</a>. Die Stationen melden sich jede halbe Stunde. In Oelde selbst steht keine, deshalb kommen die Werte aus der Umgebung, und ein Schauer kann hier fehlen oder dort schon vorbei sein. Wie viel vom Himmel bedeckt ist, wird gemessen, die Form der Wolken nicht. Nebel ist abgeschwächt, damit die Stadt zu sehen bleibt. Weiß wird der Boden, wenn es bei Frost schneit, denn wo wirklich Schnee liegt, meldet keine Station. Für Warnungen bitte die <a href="https://www.dwd.de/DE/wetter/warnungen/warnWetter_node.html" target="_blank" rel="noopener">Seite des Wetterdienstes</a> nutzen.</p>
 </template><!--/nur-->
 <template id="about-grenze">
     <p>Die Linie stammt aus OpenStreetMap, hier mit Stand vom {{GRENZSTAND}}. Sie ist leicht vereinfacht und nicht amtlich vermessen. Wo ein Grundstück liegt, sagt nur das Liegenschaftskataster. Hinter der Grenze zeigt die Karte noch 500 Meter mit Häusern und Bäumen, danach nur Gelände und Luftbild.</p>

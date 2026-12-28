@@ -86,6 +86,21 @@ export function readWater(file: WaterFile, land: Ground): Water {
   return { streams, lakes, bridges };
 }
 
+/** What a cross section is made of, in the order of `sentWater`. */
+const CUT = 10;
+/** The water with its cross sections and shores as plain numbers. These reach another thread at once, and 80,000 small lists would take it longer than reading the file. */
+export const sentWater = ({ streams, lakes, ...rest }: Water) => ({
+  ...rest,
+  streams: streams.map(({ cuts, ...s }) => ({ ...s, cuts: Float64Array.from(cuts.flatMap(({ x, z, level, wl, wr, tl, tr, nx, nz, s: along }) => [x, z, level, wl, wr, tl, tr, nx, nz, along])) })),
+  lakes: lakes.map(({ shore, top, islands, ...l }) => ({ ...l, rings: [shore, top, ...islands].map((r) => Float64Array.from(r.flat())) })),
+});
+/** The water as it was before `sentWater`. */
+export const waterFrom = ({ streams, lakes, ...rest }: ReturnType<typeof sentWater>): Water => ({
+  ...rest,
+  streams: streams.map(({ cuts: n, ...s }) => ({ ...s, cuts: Array.from({ length: n.length / CUT }, (_, i): Cut => { const k = i * CUT; return { x: n[k], z: n[k + 1], level: n[k + 2], wl: n[k + 3], wr: n[k + 4], tl: n[k + 5], tr: n[k + 6], nx: n[k + 7], nz: n[k + 8], s: n[k + 9] }; }) })),
+  lakes: lakes.map(({ rings, ...l }) => { const [shore, top, ...islands] = rings.map((n) => Array.from({ length: n.length / 2 }, (_, i): Spot => [n[i * 2], n[i * 2 + 1]])); return { ...l, shore, top, islands }; }),
+});
+
 /** How high the ground is beside the middle of a stream: the bed, the slope and the bank. `d` counts to the left. */
 export function profile(kind: number, level: number, wide: number, top: number, high: number, d: number) {
   if (d <= wide) return level - DEEP[kind] * (1 - (d / wide) ** 2);
