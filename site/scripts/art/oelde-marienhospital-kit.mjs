@@ -11,7 +11,7 @@ export const H = frame(18.65, -666.77, 3.85);
 // ---- Surfaces ----
 
 /** Exposed concrete: small stones in light cement, and the marks of the formwork every half meter. `stain` lets the rain of fifty years run down from its upper edge. */
-const concrete = ({ stain = 0, k = 7 } = {}) => {
+export const concrete = ({ stain = 0, k = 7 } = {}) => {
   const fine = grid(256, (u, v) => cloud(u, v, 90, k, 2)), wide = grid(128, (u, v) => cloud(u, v, 5, k + 5, 4)), run = grid(256, (u, v) => cloud(u, v * 0.05, 46, k + 11, 3)), broad = grid(128, (u, v) => cloud(u, v * 0.1, 9, k + 17, 3));
   return relief(512, 512, (u, v) => {
     const grain = fine((u * 2) % 1, (v * 2) % 1) - 0.5, half = (u * 4) % 1, joint = min(half, 1 - half) < 0.012 ? 1 : 0, pebble = smooth(0.62, 0.74, fine((v * 2 + 0.3) % 1, (u * 2 + 0.6) % 1)), worn = stain * (0.62 * (1 - smooth(0.05, 0.62, v)) + max(0, min(1, (run(u, v) - 0.4) * 1.9 + (broad(u, v) - 0.45) * 1.5)) * 0.55 * (1 - smooth(0.2 + broad(u, 0.5) * 0.7, 1.02, v)));
@@ -19,11 +19,11 @@ const concrete = ({ stain = 0, k = 7 } = {}) => {
   });
 };
 /** White painted concrete with the fine marks of narrow boards. */
-const painting = () => { const fine = grid(256, (u, v) => cloud(u, v, 70, 21, 2)), wide = grid(128, (u, v) => cloud(u, v * 0.4, 6, 27, 4)); return relief(256, 256, (u, v) => { const f = (u * 16) % 1, line = min(f, 1 - f) < 0.07 ? 1 : 0, grain = fine(u, v) - 0.5; return [...rgb("#e9e8e2").map((c) => c + grain * 14 + (wide(u, v) - 0.5) * 24 - line * 15), 0.7 + grain * 0.2 - line * 0.3]; }); };
+export const painting = () => { const fine = grid(256, (u, v) => cloud(u, v, 70, 21, 2)), wide = grid(128, (u, v) => cloud(u, v * 0.4, 6, 27, 4)); return relief(256, 256, (u, v) => { const f = (u * 16) % 1, line = min(f, 1 - f) < 0.07 ? 1 : 0, grain = fine(u, v) - 0.5; return [...rgb("#e9e8e2").map((c) => c + grain * 14 + (wide(u, v) - 0.5) * 24 - line * 15), 0.7 + grain * 0.2 - line * 0.3]; }); };
 /** A white roller shutter: narrow slats that touch each other. */
 const shutter = () => relief(64, 256, (u, v) => { const f = (v * 12) % 1, line = f < 0.12 ? 1 : 0; return [...rgb("#efefec").map((c) => c * (line ? 0.72 : 0.94 + 0.06 * sin(f * PI))), line ? 0.2 : 0.4 + 0.5 * sin(((f - 0.12) / 0.88) * PI)]; });
 /** Gravel on a flat roof, with moss where water stands. */
-const gravel = () => { const k = 3, [light, dark, moss] = ["#aaa59c", "#7d7970", "#6f7350"].map(rgb), wide = grid(128, (u, v) => cloud(u, v, 3, k, 4)); return painted(256, 256, (u, v, i, j) => { const n = sin(i * 12.9 + j * 78.2 + k) * 43758.5, r = n - Math.floor(n), m = sin(((i >> 1) * 41.3 + (j >> 1) * 17.7 + k) * 3.1) * 9137.1, t = r * 0.5 + (m - Math.floor(m)) * 0.5, g = smooth(0.5, 0.95, wide(u, v)) * 0.4; return [...dark.map((c, e) => { const s = c + (light[e] - c) * t; return s + (moss[e] * (0.7 + t * 0.5) - s) * g; }), 110 + 140 * t]; }); };
+export const gravel = () => { const k = 3, [light, dark, moss] = ["#aaa59c", "#7d7970", "#6f7350"].map(rgb), wide = grid(128, (u, v) => cloud(u, v, 3, k, 4)); return painted(256, 256, (u, v, i, j) => { const n = sin(i * 12.9 + j * 78.2 + k) * 43758.5, r = n - Math.floor(n), m = sin(((i >> 1) * 41.3 + (j >> 1) * 17.7 + k) * 3.1) * 9137.1, t = r * 0.5 + (m - Math.floor(m)) * 0.5, g = smooth(0.5, 0.95, wide(u, v)) * 0.4; return [...dark.map((c, e) => { const s = c + (light[e] - c) * t; return s + (moss[e] * (0.7 + t * 0.5) - s) * g; }), 110 + 140 * t]; }); };
 /** Sheet steel with round holes, as in the screen beside the stairs. */
 const holes = () => Object.assign(painted(128, 128, (u, v) => { const [x, y] = [(u * 8) % 1, (v * 8) % 1], open = hypot(x - 0.5, y - 0.5) < 0.31; return [...rgb("#83302c"), open ? EMPTY : 255]; }), { cutout: true });
 /** The small notice on the parapet of the open stairs. */
@@ -42,7 +42,7 @@ export const PICTURES = [
   word(),
 ];
 /** A plain color for long strips. A plain surface is cut every 5 meters when it is packed, and one with a picture is not. That saves half of the building's triangles. */
-const long = (color, under = 7) => ({ kind: 12, color, picture: 2, size: [6, 6], flat: color, under });
+export const long = (color, under = 7, picture = 2) => ({ kind: 12, color, picture, size: [6, 6], flat: color, under });
 /** Every surface, with the number of its picture. */
 export const L = {
   wall: { kind: 12, color: "#eae8e3", picture: 0, size: [2, 2], flat: "#c9c6bf", under: 1 }, stained: { kind: 12, color: "#eeece7", picture: 1, size: [4, 1.9], flat: "#b3b0a9", under: 1 },

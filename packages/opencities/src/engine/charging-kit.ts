@@ -80,6 +80,7 @@ export function bollard(x: number, z: number, high: number, r: number, base: str
 /** What stands on the posts. The two signs are a flash, and a car from the side with a cable, as signs for charging show it. */
 export const { word, sheet: wordSheet } = letteringOf({
   IONITY: [4.6, "600"], mer: [2.3, "300"], EnBW: [2.9, "600"], erenja: [3.1, "italic 400"], "HIGH POWER CHARGER": [8, "600"], "300 kW": [3.6, "800"], Ladestation: [5.4, "700"], "EnBW mobility+": [7, "500"], car: [2, ""], bolt: [0.7, ""],
+  SO: [1.5, "800"], eSTATION: [3.7, "600"], "für E-Fahrzeuge": [5, "500"], "Regioladen+": [5.2, "500"], STADTWERKE: [5.2, "600"], OSTMÜNSTERLAND: [7.6, "600"],
 }, PART.print, {
   car(g) {
     g.lineWidth = 4; g.lineJoin = g.lineCap = "round";

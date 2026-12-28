@@ -223,6 +223,16 @@ The map began as a square of 6 km around the market square, and the villages of 
 - **Give a gate to every model whose outline covers it.** A model's outline has no dents, so the one around the hall and its wings also covers the bridge with the sign. Only the bridge's own model had `gates` at first, and people stopped at a wall that nobody could see. Walk through each way once, from both sides.
 - **Add up what a group of models takes on a phone.** The five needed 45.2 MB of its 45 MB, so whoever came from the other street saw the courtyard and the stills without detail. `phone: 640` makes the sheet of pictures 640 pixels wide there instead of 1024, which saved 3.7 MB. Then open the page in the size of a phone, come from each side, and look at all of them.
 
+## The Stadtwerke Ostmünsterland
+
+`node site/scripts/art/oelde-stadtwerke.mjs haus` draws the building and `hof` the yard, the parking lot and the sign at the road, also at the same time. `extras/stadtwerke-oelde.json` holds the fence, the young trees, the light of the lamps and the tables, and takes away what the laser scan took for trees.
+
+- **Give every row of bricks 8, 16 or 32 pixels.** With 21, the smaller copies of the picture mixed joints and bricks, and thin dark lines ran over the walls from afar.
+- **A hedge is a dark core with cards of twigs along its edges.** Give each card light from the side it faces. With light from straight above, one that leans outward counts as lit from below, and glows after dark.
+- **A lit sign is brighter at night than its paint.** A picture of kind 10 can have `shine`, which says how many times. No photo shows how bright the real sign is.
+- **A lamp that a model draws still needs its light on the map.** List it under `lamps` in `extras`, with `"drawn": true`.
+- **Work out the lens too.** One photo was taken with the lens that brings things twice as close, and with the usual one no camera fitted its corners.
+
 ## The power lines
 
 - **Three lines meet here.** The tall one of Amprion and Westnetz carries 380 and 110 kilovolts, the railway has its own, and Westnetz has a third in the west. The branch to the town begins at two extra arms on a pylon of the tall line. They are a pylon of their own in `power.json`, with `on` for the shaft they are fixed to.

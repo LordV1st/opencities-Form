@@ -83,7 +83,7 @@ export function stationsOf(spots, devices, points) {
     };
     // All posts of a station are of one make, unless one of them says something else.
     const drawn = posts.map(({ at, facing, guess, model = allModel, look = allLook, device = allDevice, register = [], points: own }) => {
-      if (device && !(/^https:\/\//.test(device.source ?? "") && /^\d{4}-\d\d-\d\d$/.test(device.checked ?? ""))) throw new Error(`${s.id} in charging-spots.json needs the "source" of its "device", and the day it was "checked".`);
+      if (device && !((/^https:\/\//.test(device.source ?? "") || device.seen) && /^\d{4}-\d\d-\d\d$/.test(device.checked ?? ""))) throw new Error(`${s.id} in charging-spots.json needs the "source" of its "device", or in "seen" the photo or visit that shows it, and the day it was "checked".`);
       const list = own.map(point).filter(Boolean), ids = [...new Set([...own.flatMap((p) => p.register?.split(".")[0] ?? []), ...register])];
       for (const id of register) { if (devices.has(id)) used.add(id); else lost.push(id); }
       const kw = ids.reduce((sum, id) => sum + (devices.get(id)?.kw ?? 0), 0);

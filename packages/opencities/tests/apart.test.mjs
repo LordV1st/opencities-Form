@@ -87,14 +87,14 @@ test("extras come together with what the commands made", () => {
   const things = { lamps: [[0, 0, 0, 4]], usual: [], benches: [[50, 50, 0, 1], [900, 0, 0, 1]], tables: [], bins: [], letters: [], bollards: [], guides: [], boards: [], signs: [], signals: [] };
   const { folder, put } = place([], [
     { id: "a", signs: [{ at: earth(10, 20), facing: 270, plates: ["250", "1020-30"] }], fences: [{ line: [earth(0, 0), earth(0, 25)], kind: "boards", tall: 1.8 }], clear: { things: [square(5, 5, 3)] } },
-    { id: "b", trees: [{ at: earth(0, 10), tall: 7, shape: "oval" }], clear: { trees: [square(50, 50, 5)] }, credit: [{ name: "Town" }] },
+    { id: "b", trees: [{ at: earth(0, 10), tall: 7, shape: "oval" }], clear: { trees: [square(50, 50, 5)] }, credit: [{ name: "Town" }], lamps: [{ at: earth(20, 0), facing: 0, tall: 4.6, drawn: true }, { at: earth(30, 0), facing: 90 }], fences: [{ line: [earth(0, 0), earth(25, 0)], kind: "mats", tall: 1.8 }] },
   ]);
   put("street-things.json", things);
   writeFileSync(join(folder, "trees.bin"), Buffer.from(Int16Array.from([100, 100, 80, 0, -100, 90]).buffer));
   assert.deepEqual(wholeOf(folder).files, {}, "extras wait until a place is kept in parts");
   takeApart(folder, said);
   const { files, place: { sources, apart } } = wholeOf(folder), made = JSON.parse(files["street-things.json"]), trees = new Int16Array(new Uint8Array(files["trees.bin"]).buffer);
-  assert.deepEqual([made.signs, made.benches, made.lamps, made.fences], [[[100, 200, 270, "250", "1020-30"]], [[900, 0, 0, 1]], things.lamps, [[1, 18, 0, 0, 0, 250]]]);
+  assert.deepEqual([made.signs, made.benches, made.lamps, made.fences], [[[100, 200, 270, "250", "1020-30"]], [[900, 0, 0, 1]], [...things.lamps, [200, 0, 0, 4.6, 1], [300, 0, 90, 4]], [[1, 18, 0, 0, 0, 250], [3, 18, 0, 0, 250, 0]]], "a lamp that a model draws is marked with a 1");
   assert.deepEqual([...trees.subarray(0, 6)], [0, 0, 0, 0, -100, 90], "the tree inside the outline leaves a gap, and the other one keeps its number");
   assert.deepEqual([...trees.subarray(6)].filter(Boolean), [20, 7070], "the new one has its shape");
   assert.deepEqual([sources.length, apart], [2, undefined]);

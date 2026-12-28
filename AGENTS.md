@@ -350,8 +350,8 @@ Write `extras/<name>.json`, one file for each spot. Everything is in latitude an
 }
 ```
 
-- **Things:** `signs`, `benches`, `tables`, `bins`, `lamps`, `letters`, `bollards` and `boards`. `facing` is the compass direction that they look at. The `plates` of a sign go from top to bottom, and `SIGNS` in `engine/street-signs.ts` lists those that can be drawn.
-- **Fences** are `wires` (steel mats), `boards` or `rails`, along a `line` of two or more spots. People can't walk through them.
+- **Things:** `signs`, `benches`, `tables`, `bins`, `lamps`, `letters`, `bollards` and `boards`. `facing` is the compass direction that they look at. The `plates` of a sign go from top to bottom, and `SIGNS` in `engine/street-signs.ts` lists those that can be drawn. A lamp with `"drawn": true` stands in a 3D model already, and only shines at night.
+- **Fences** are `wires` (steel mats), `mats` (the same in dark gray between square posts), `boards` or `rails`, along a `line` of two or more spots. People can't walk through them.
 - **Trees** can have a `shape` from `engine/tree-shapes.mjs`. A tree that stands within `near` meters already, usually 1, only gets the shape.
 - **`ground`** raises or lowers the ground `by` some meters inside an `outline`, or makes it `level`. The change ends softly `over` some meters around it, usually 2. The ground has a height every 2 meters there.
 - **`mouths`** let a stream of `water.json` end at a pipe between walls that a 3D model draws. `cuts` go down the stream to the wall. Each has a spot `at` the middle, the `level` of the water, and to the left and right how far the `water` and the `banks` reach from it and how high the ground at the `feet` of the walls is. Heights are in meters above the map's zero. `extras/wehr-kuettelbecke.json` in Oelde is the example.

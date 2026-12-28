@@ -1,24 +1,14 @@
 // What stands and grows around the Marienhospital in Oelde: the square with the old bell turret, bollards, the barrier of the parking lot, the ticket machine, and the garden with the main entrance's drive on the east side.
 // Everything is on the grid of oelde-marienhospital-kit.mjs and stands on the map's own ground. Spots come from the state's aerial photo of March 2026 and from photos whose cameras were worked out.
 import { chances, grid, pavers, pen, relief, rgb, smooth, tone } from "./oelde-rathaus-kit.mjs";
-import { cloud, fromSvg, hash } from "./oelde-park-kit.mjs";
+import { cloud, fromSvg } from "./oelde-park-kit.mjs";
 import { H, L as BASE, ledge, PICTURES as SHARED } from "./oelde-marienhospital-kit.mjs";
-import { around, boulder, discLamp, evergreen, hoop, pave, twigs } from "./oelde-rathaus-things.mjs";
+import { around, boulder, discLamp, edging, evergreen, hoop, pave, pieces, twigs } from "./oelde-rathaus-things.mjs";
 
-const { cos, floor, hypot, max, min, PI, sin } = Math;
+const { cos, hypot, max, min, PI, sin } = Math;
 
 // ---- Surfaces ----
 
-/** Small pieces that lie close together, such as gravel, bark or leaves: `n` across, `long` times as long as wide, with `gap` between them. */
-const pieces = ({ colors, dark, n, long = 1, gap = 0.16, k = 5 }) => {
-  const rows = n * long, tones = colors.map(rgb), low = rgb(dark), wide = grid(64, (u, v) => cloud(u, v, 3, k, 3)), wrap = (i, m) => ((i % m) + m) % m;
-  return relief(256, 256, (u, v) => {
-    const [x, y] = [u * n, v * rows], [i, j] = [floor(x), floor(y)]; let d1 = 9, d2 = 9, own = 0;
-    for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) { const [p, q] = [wrap(a, n), wrap(b, rows)], d = hypot(x - a - 0.15 - 0.7 * hash(p, q, k), y - b - 0.15 - 0.7 * hash(p, q, k + 1)); if (d < d1) { d2 = d1; d1 = d; own = hash(p, q, k + 2); } else if (d < d2) d2 = d; }
-    const t = min(1, max(0, (d2 - d1) / gap)), c = tones[floor(own * tones.length)], shade = 0.86 + (hash(floor(own * 997), 3, k) - 0.5) * 0.3 + (wide(u, v) - 0.5) * 0.3 + (1 - d1) * 0.14;
-    return [...c.map((e, q) => low[q] + (e * shade - low[q]) * t), 0.15 + 0.75 * t * (1 - d1 * 0.5)];
-  });
-};
 /** The signs. The words are those that stand on the real ones. None of them names a doctor. */
 const signs = () => {
   const text = (x, y, size, words, color, more = "") => `<text x="${x}" y="${y}" font-family="DejaVu Sans, sans-serif" font-size="${size}" fill="${color}" ${more}>${words}</text>`, mark = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})" fill="none" stroke="#8cc63e" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"><path d="M8 72V16q0-8 14-2l16 14l16-14q14-6 14 2v56"/><path d="M92 10v62M92 42h34M126 10v62"/></g>`;
@@ -57,7 +47,7 @@ const L = {
 // ---- Parts ----
 
 /** A low curb along a line of points. */
-const curb = (P, list, { high = 0.1 } = {}) => list.slice(1).forEach((b, i) => { const a = list[i], n = max(1, Math.round(hypot(b[0] - a[0], b[1] - a[1]) / 2.5)), at = (t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; for (let k = 0; k < n; k++) { const [p, q] = [at(k / n), at((k + 1) / n)], f = P.wall(H, p, q), z = [H.ground(p), H.ground(q)]; f.solid(L.curb, [[0, z[0] - 0.1], [f.long, z[1] - 0.1], [f.long, z[1] + high], [0, z[0] + high]], -0.06, 0.06); } });
+const curb = (P, list, o) => edging(P, H, L.curb, list, o);
 /** Leaves that stand out all over a shape. `pick` gives a point on it and the way it faces there. */
 function leaves(P, look, n, size, c, pick) {
   for (let i = 0; i < n; i++) {
