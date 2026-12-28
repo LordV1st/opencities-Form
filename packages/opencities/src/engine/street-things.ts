@@ -17,6 +17,8 @@ export type StreetThingsFile = {
   guides: [number, number, bikes: number, ...ways: number[]][]; boards: [...At, name: string][]; signs: [...At, ...plates: string[]][]; signals: [number, number][];
   /** Fences that someone added by hand: the place of their kind in `FENCES`, how tall they are in tenths of a meter, and their line. */
   fences?: [kind: number, tall: number, ...line: number[]][];
+  /** Where a 3D model that people can walk into draws a railing, a wall or a trunk, which stops nobody by itself: how tall it is in tenths of a meter, and its line. */
+  barriers?: [tall: number, ...line: number[]][];
   /** Hedges, shrubs that nobody clips, and round bushes: the place of their kind in `HEDGES`, and their size in tenths of a meter. `foot` is how far the leaves of a bush start above the ground. */
   hedges?: LongRow[]; shrubs?: LongRow[]; bushes?: [east: number, north: number, kind: number, tall: number, wide: number, foot: number][];
 };
@@ -90,6 +92,10 @@ export function streetThingsOf({ file, ground, scene, uniforms, defines: known, 
     ways.forEach((way, i) => { const a = (way * Math.PI) / 180, dx = Math.sin(a), dz = -Math.cos(a), o = wide / 2 + 0.05; plate(x + dx * o, z + dz * o, Math.atan2(dx, dz) - Math.PI / 2, 2.35 + (i + 0.5) * (high + 0.04), kind, `${kind}Back`, 0); });
   }
   for (const [e, n, turn, name] of file.boards) { const [x, z] = at(e, n), t = facing(turn), [wide, high] = SIGNS.board.size; for (const s of [-1, 1]) upright(x + Math.cos(t) * s * wide * 0.46, z - Math.sin(t) * s * wide * 0.46, 1 + high); plate(x, z, t, 0.95 + high / 2, name ? `board|${name}` : "board", null, 0.04); }
+  for (const [high, ...line] of file.barriers ?? []) spotsOf(line).forEach(([x, z], i, all) => {
+    const [ax, az] = all[Math.max(0, i - 1)], n = Math.ceil(Math.hypot(x - ax, z - az) / 0.3);
+    for (let k = i ? 1 : 0; k <= n; k++) { const t = n ? k / n : 1; solid.push({ x: ax + (x - ax) * t, z: az + (z - az) * t, r: 0.18, tall: high / 10 }); }
+  });
   for (const [kind, high, ...line] of file.fences ?? []) {
     const [shape, { panel, post }] = Object.entries(FENCES)[kind] as [ShapeName, (typeof FENCES)[string]], tall = high / 10, spots = spotsOf(line);
     for (let i = 1; i < spots.length; i++) {
