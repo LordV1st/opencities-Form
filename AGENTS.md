@@ -340,7 +340,7 @@ Write `extras/<name>.json`, one file for each spot. Everything is in latitude an
 - **`credit`** lists sources that `sources` in `place.json` doesn't have yet, in the same form.
 - `find` lets people search for the spot on Oelde's own page. `eigene-seite/README.md` has the short way to check and pack such a small change.
 - Name your `sources`, or say in `notes` which photo or visit shows it. Add only what is really there.
-- Something bigger, such as a climbing frame, is a 3D model. In a place kept in parts, `npm run landmark` writes only the model's own files.
+- Something bigger, such as a climbing frame, is a 3D model. In a place kept in parts, `npm run landmark` leaves `scene.json` alone. It writes the model's own files, its source in `place.json` and its name in `facts.json`.
 
 ## Add a business
 

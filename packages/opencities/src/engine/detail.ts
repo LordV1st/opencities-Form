@@ -244,6 +244,7 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
   const planting = (list: Int16Array, part?: "town" | "woods") => {
     const groups = new Map<string, number[]>(), real = new Map<string, number[]>(), own: Cell[] = [], stands: (() => void)[] = [];
     const sort = (from: number) => { for (let i = from; i < Math.min(list.length, from + SORTED * 3); i += 3) {
+      if (!list[i + 2]) continue;
       const x = list[i] / 2, z = -list[i + 1] / 2;
       if (!scenery && small && focus.every(([a, b]) => Math.hypot(x - a, z - b) > 4500)) continue;
       const shape = shapeIn(list[i + 2]), variation = scenery ? treeVariation(list[i], list[i + 1]) : (i * 0.137) % 1;

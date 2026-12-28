@@ -4,6 +4,7 @@ import { constants, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSy
 import { dirname, join } from "node:path";
 import { metersFrom } from "../packages/opencities/src/builder/extras.mjs";
 import { boxOf, METERS } from "../packages/opencities/src/builder/geo.mjs";
+import { LOOKS } from "../packages/opencities/src/engine/tree-shapes.mjs";
 
 const PLACE = "places/de/oelde/", hash = (data) => createHash("sha256").update(data).digest("hex");
 /** Every file of a folder with its SHA-256, in the order of `LC_ALL=C sort`. */
@@ -96,8 +97,9 @@ export function spotsOf(before, after, changed) {
         } else anywhere.push(`scene.json: ${k}`);
       }
     },
+    // A tree is also another one when it got another look, because its number in the list says how it looks.
     "trees.bin"() {
-      const [a, b] = [before, after].map((folder) => { const t = readFileSync(join(folder, `${PLACE}trees.bin`)), all = new Int16Array(t.buffer.slice(t.byteOffset, t.byteOffset + t.length)); return Array.from({ length: all.length / 3 }, (_, i) => [...all.subarray(i * 3, i * 3 + 3)]); });
+      const [a, b] = [before, after].map((folder) => { const t = readFileSync(join(folder, `${PLACE}trees.bin`)), all = new Int16Array(t.buffer.slice(t.byteOffset, t.byteOffset + t.length)); return Array.from({ length: all.length / 3 }, (_, i) => [...all.subarray(i * 3, i * 3 + 3), i % LOOKS]).filter((t) => t[2]); });
       add("Baum", either(a, b).map(([x, y]) => [x / 2, y / 2]));
     },
     "street-things.json"() {
@@ -159,6 +161,7 @@ export function differencesOf(before, after) {
   if (areas.length > 6) full.push(`${areas.length} Stellen sind zu viele für den kurzen Weg.`);
   for (const s of areas) if (s.far > 300) full.push(`Die Änderung um ${s.at.map((v) => v.toFixed(5))} reicht ${Math.round(s.far)} m weit.`);
   for (const [k, [f, sum]] of next) if (kindOf(f) === "words" && past.get(k)?.[1] !== sum && (!past.has(k) || plain(readFileSync(join(before, past.get(k)[0]), "utf8")) !== plain(readFileSync(join(after, f), "utf8")))) notes.push(`Der Text von ${f} ist anders.`);
+  if ([...new Set([...past.keys(), ...next.keys()])].some((k) => LISTS.test(k) && past.get(k)?.[1] !== next.get(k)?.[1])) notes.push("Die Suche oder die Namen der Häuser sind anders.");
   return { files, steps, areas, full, notes };
 }
 /** Writes a package of changes: new files, what stays under another name, what goes, and the list of all files that the finished version has. */
