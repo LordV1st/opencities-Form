@@ -12,10 +12,10 @@ import { fittingsOf, framed, modulesIn, panelsOf, shadesOf, sheetsOf } from "../
 const center = [51.8256, 8.1443], KX = 111320 * Math.cos((center[0] * Math.PI) / 180), at = (x, y) => [center[0] + y / 111320, center[1] + x / KX], to = flatten(center), level = () => 0;
 const unit = (id, more = {}) => ({ MaStRNummer: id, EinheitName: "PV Muster", AnlagenbetreiberName: "Erika Muster", BetriebsStatusName: "In Betrieb", Breitengrad: 51.8256, Laengengrad: 8.1443, Bruttoleistung: 99.9, AnzahlSolarModule: 240, InbetriebnahmeDatum: "/Date(1273960800000)/", ...more });
 const units = [unit("SEE2", { InbetriebnahmeDatum: "/Date(1711922400000)/" }), unit("SEE1"), unit("SEE3", { BetriebsStatusName: "In Planung", InbetriebnahmeDatum: null, GeplantesInbetriebsnahmeDatum: "/Date(1815523200000)/" }), unit("SEE4", { BetriebsStatusName: "Endgültig stillgelegt" }), unit("SEE5"), unit("SEE6", { Breitengrad: null, Laengengrad: null })];
-/** A house with a flat roof, one with a gable and one with a roof like a tent, then an open field in the north. */
+/** A house with a flat roof, one with a gable, one with a roof like a tent, a sloping board and a flat roof on brick walls, then an open field in the north. */
 const box = (x0, y0, x1, y1) => [x0, y0, x1, y0, x1, y1, x0, y1].map((v) => v * 2);
 const part = (group, top, roof, rise, turn, ring, look = 3) => [top * 2, 0, roof, rise * 2, turn, look, "#cccccc", "#777777", group, `w${group}`, ...ring];
-const parts = [part(1, 8, 0, 0, 0, box(-20, -10, 20, 10)), part(2, 9, 3, 4, 0, box(30, -10, 70, 10)), part(3, 7, 4, 3, 180, box(-70, -10, -30, 10)), part(4, 8, 1, 3, 0, box(-20, -60, 20, -40)), part(5, 9, 0, 0, 0, box(30, -60, 70, -40), 0)];
+const parts = [part(1, 8, 0, 0, 0, box(-20, -10, 20, 10)), part(2, 9, 3, 4, 0, box(30, -10, 70, 10)), part(3, 7, 4, 3, 180, box(-70, -10, -30, 10)), part(4, 8, 1, 3, 0, box(-20, -60, 20, -40)), part(5, 9, 0, 0, 0, box(30, -60, 70, -40), 0), part(6, 9, 7, 3, 90, box(-70, -60, -30, -40)), part(7, 9, 0, 0, 0, box(-70, -100, -30, -80), 6)];
 const areas = [
   { plants: ["SEE1"], at: at(0, 0), turn: 0, mount: "tent", ridge: "v", module: [1.13, 1.72], strips: [[-15, -8, -5.6, 8]] },
   { plants: ["SEE1"], at: at(0, 0), turn: 0, mount: "row", tilt: 20, module: [1, 1.65], strips: [[2, -4, 15, -3]] },
@@ -40,13 +40,13 @@ test("a roof is as high here as the viewer draws it", () => {
   const ground = (x) => 20 + x * 0.01, roof = roofsOf({ buildings: [["w9", 16, ...box(100, -10, 140, 10)]], parts }, ground), ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0);
   const mesh = new THREE.Mesh(partGeometry(parts, () => 0, ground), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
   let seen = 0;
-  for (const [x0, y0] of [[-20, -10], [30, -10], [-70, -10], [-20, -60], [30, -60]]) for (let i = 1; i < 20; i++) for (let j = 1; j < 10; j++) {
+  for (const [x0, y0] of [[-20, -10], [30, -10], [-70, -10], [-20, -60], [30, -60], [-70, -60], [-70, -100]]) for (let i = 1; i < 20; i++) for (let j = 1; j < 10; j++) {
     const x = x0 + i * 2 + 0.013, y = y0 + j * 2 + 0.017, p = roof(x, y);
     ray.set(new THREE.Vector3(x, 500, -y), down);
     const top = Math.max(...ray.intersectObject(mesh).map((h) => h.point.y));
     assert.ok(Math.abs(p.up + p.east * x + p.north * y - top) < 0.08, `at ${x}, ${y}: ${p.up + p.east * x + p.north * y} and ${top}`); seen++;
   }
-  assert.equal(seen, 5 * 19 * 9);
+  assert.equal(seen, 7 * 19 * 9);
   assert.ok(roof.faces.includes(roof(50, 5)) && roof(50, 5) !== roof(50, -5), "each side of a gable is a piece of its own");
   assert.equal(roof(0, 30), null); assert.ok(roof(120, 0).up > 27, "a plain block has a roof too");
 });

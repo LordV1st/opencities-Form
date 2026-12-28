@@ -225,12 +225,14 @@ The map began as a square of 6 km around the market square, and the villages of 
 
 ## Ordinary homes from a drive past them
 
-`node site/scripts/art/oelde.mjs polterkuhle_1` draws one of the twelve homes between Zur Polterkuhle and Otfried-Preußler-Straße, up to `polterkuhle_12`, with the garage beside it. `oelde-polterkuhle-gaerten.mjs` draws the hedges and fences in front of them. Run it again after the ground was made new, or after a young tree in `extras/polterkuhle-oelde.json` was moved.
+`node site/scripts/art/oelde.mjs polterkuhle_1` draws one of the twelve homes between Zur Polterkuhle and Otfried-Preußler-Straße, up to `polterkuhle_12`, with the garage beside it. `oelde-polterkuhle-gaerten.mjs` draws the fences, walls and beds in front of them. Hedges, bushes and lamps are entries in `extras/hecken-*.json` and `extras/polterkuhle-oelde.json`. Run it again after the ground was made new, or after a young tree in `extras/polterkuhle-oelde.json` was moved.
 
-- **`oelde-siedlung.mjs` is the kit for the next street.** It has flush windows with or without their shutters down, front doors, pyramid roofs with wide eaves, solar panels in rows and flat garages. `oelde-garten-kit.mjs` has the hedges, bushes, beds and board fences. `oelde-polterkuhle-plan.mjs` holds each house's grid, which its garden uses too.
+- **`oelde-siedlung.mjs` is the kit for the next street.** It has flush windows with or without their shutters down, front doors, pyramid roofs with wide eaves, solar panels in rows and flat garages. `oelde-garten-kit.mjs` has the beds, board fences, dry walls and stone cages. `oelde-polterkuhle-plan.mjs` holds each house's grid, which its garden uses too.
 - **Work out the camera of each still from the state's 3D building.** Six corners of eaves, ridge and walls are enough, although the car moves and the still is blurred. Windows were then right to about 20 cm, and the same camera put on the map shows at once what is off.
 - **A drive shows two walls of a house at most.** The aerial photo has the whole roof. Leave the other walls plain and say so in `notes`.
 - **Tiles are drawn on every slope that rises by more than 0.7 m.** `panels` cuts solar panels into pieces that rise less, or they would look like tiles.
-- **The board along a sloping roof edge goes in steps.** Steps of 10 cm show from the sidewalk under wide eaves, and 5 cm hardly do. Where the eaves are slim, `ridge` draws a smooth band instead, which also saves hundreds of sections.
-- **Buildings cost nothing before the map opens, and gardens little.** Shapes made of sections load with their square. A light model with only the tall hedges is enough from far away.
+- **The board along a sloping roof edge is one section** with the roof `board`. It was a stair of small blocks before, which showed from the sidewalk and took hundreds of sections. The older houses still have those, until someone draws them again.
+- **Brick walls show their joints up close.** Give `done` the wall colors that are brick, as `oelde-polterkuhle.mjs` does.
+- **Compare hedges with the aerial photo too.** Two of them stood in the wrong place after the drive alone, and one was a wall of sandstone.
+- **Buildings cost nothing before the map opens, and gardens little.** Shapes made of sections load with their square. Hedges load after the city, with the lamps.
 - **Never write down who lives where.** Such a home is called "Haus", in the project too.

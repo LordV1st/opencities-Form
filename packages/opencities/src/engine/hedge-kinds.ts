@@ -17,7 +17,7 @@ export type HedgeKind = {
  */
 export const HEDGES: Record<string, HedgeKind> = {
   /** Rotbuche */
-  beech: { leaf: { outline: "oval", long: 0.066, wide: 0.6 }, colors: ["#7d563f", "#8c6244", "#68493a", "#9b7350", "#764f3c"], inside: "#2b1f1a", wood: "#5b4d44", bare: 0.25, rough: 0.05, shoot: 0.24, stray: 0.05, plant: 0.45, fold: 0.02 },
+  beech: { leaf: { outline: "oval", long: 0.066, wide: 0.6 }, colors: ["#775640", "#856146", "#64493b", "#937153", "#70503f"], inside: "#2b1f1a", wood: "#5b4d44", bare: 0.25, rough: 0.05, shoot: 0.24, stray: 0.05, plant: 0.45, fold: 0.02 },
   /** Hainbuche */
   hornbeam: { leaf: { outline: "oval", long: 0.056, wide: 0.52 }, colors: ["#857350", "#77704a", "#957d55", "#6b6645", "#8a6c4c"], inside: "#2d291f", wood: "#675b4d", bare: 0.55, rough: 0.05, shoot: 0.26, stray: 0.07, plant: 0.4, fold: 0.02 },
   /** Liguster */
@@ -29,7 +29,7 @@ export const HEDGES: Record<string, HedgeKind> = {
   /** Buchs, and other bushes with small leaves that stay green */
   box: { leaf: { outline: "round", long: 0.02, wide: 0.6 }, colors: ["#586840", "#4d5d38", "#69774a", "#626f43"], inside: "#20281a", wood: "#5b5042", bare: 0, rough: 0.018, shoot: 0.1, stray: 0.018, plant: 0.35, fold: 0.01 },
   /** Lebensbaum */
-  thuja: { leaf: { outline: "scale", long: 0.09, wide: 0.7 }, colors: ["#575f38", "#4c5533", "#636a40", "#5f5f3c"], inside: "#202418", wood: "#594738", bare: 0, rough: 0.03, shoot: 0.17, stray: 0.03, plant: 0.55, fold: 0.06 },
+  thuja: { leaf: { outline: "scale", long: 0.09, wide: 0.7 }, colors: ["#4f5a37", "#454f32", "#5a633e", "#55583a"], inside: "#202418", wood: "#594738", bare: 0, rough: 0.03, shoot: 0.17, stray: 0.03, plant: 0.55, fold: 0.06 },
   /** Böschungsmyrte, a low honeysuckle that covers the islands in many streets */
   honeysuckle: { leaf: { outline: "lance", long: 0.03, wide: 0.46 }, colors: ["#7d8c45", "#6f7f3e", "#8d9a50", "#66753b"], inside: "#2a301b", wood: "#6d5b45", bare: 0.1, rough: 0.05, shoot: 0.2, stray: 0.09, plant: 0.4, fold: 0.03 },
 };

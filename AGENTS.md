@@ -156,6 +156,7 @@ OpenCities takes no side on which country a place belongs to. The same rule hold
 | `packages/opencities/src/engine/floors.ts`, `floor-shader.ts`, `floors/` | The ground around someone who walks: asphalt, paving stones, setts, gravel and grass from scans, with curbs and lines from `paving.json`. `site/scripts/art/floors.mjs` packs the scans into `floors/`. Loaded only close to the ground, in places with sharp ground and a `paving.json` |
 | `packages/opencities/src/engine/street-things.ts`, `street-thing-*.ts`, `street-signs.ts`, `parking.ts` | Lamps, benches and signs beside the streets, and the lines between parked cars. `street-signs.ts` draws every sign, so a new one goes there. Loaded only in places with a `street-things.json` or `parking.json` |
 | `packages/opencities/src/builder/apart.mjs`, `extras.mjs`, `engine/fences.ts` | Places kept in parts: `apart.mjs` puts the models on the map when the site is built, `extras.mjs` the small things, and `fences.ts` lists the kinds of fences. `sceneIn` gives the whole map of any place, so use it instead of reading `scene.json` when you need the models too |
+| `packages/opencities/src/engine/hedges.ts`, `hedge-*.ts`, `lamp-kinds.ts` | Hedges and bushes leaf by leaf, and the kinds of street lamps. `hedge-kinds.ts` holds the leaves, colors and habits of each kind, `hedge-shapes.ts` their skin along a line, and `hedge-pictures.ts` draws the leaves when the first hedge comes into view. Loaded only in places whose extras have hedges or bushes. See "Hedges and lamps as a kit" in `BUILDING.md` |
 | `packages/opencities/src/engine/overlay.ts` | Colored areas over the whole city, for a page that shows what holds for an area and not for one building, such as numbers from a census. The page gives the areas to `city.areas()` and hears taps in `onArea`, which names every area at that spot. Areas may lie over each other, the first in the list on top, and each can have a line around it. Loaded only when a page asks for it |
 | `packages/opencities/src/engine/ribbon.ts` | How a line with a width lies on uneven ground, for trails and for the lines around areas |
 | `packages/opencities/src/engine/roof-paint.ts` | Colors on single roofs, for a page that shows what holds for one roof, such as how much sun it gets. The page gives the pieces and their colors to `city.roofs()` and hears taps in `onRoof`. Loaded only when a page asks for it |
@@ -238,8 +239,8 @@ Find its map id by clicking it on the site, or search `facts.json` for its name.
 - `outline` is a list of [latitude, longitude] corners. Leave out the repeated last corner. Start from the building's real outline: `https://api.openstreetmap.org/api/0.6/way/123456/full.json`.
 - That outline is drawn by volunteers and is sometimes wrong. If a laser scan or official plan disagrees, follow the better source and say so in `notes`.
 - `base` and `top` are meters above the average ground level around the building. `top` includes the roof.
-- `roof` is `flat`, `pointed`, `dome`, `gable` or `slope`. `roofHeight` is how much of the section is roof. For `slope`, `slopeToward` is the compass direction in degrees that the roof faces. For `gable`, the ridge runs along the longer side unless you add `"ridge": "short"`.
-- `windows` is `separate` (ordinary windows in a wall), `glass` (a glass front), `bands` (long strips), `none`, `lit` (a plain wall that glows after dark, for a building that is floodlit at night), or `auto`, which picks a likely one. Choose one yourself if you know.
+- `roof` is `flat`, `pointed`, `dome`, `gable`, `slope` or `board`. `roofHeight` is how much of the section is roof. For `slope`, `slopeToward` is the compass direction in degrees that the roof faces. A `board` slopes the same way, and so does its underside, as the boards along the edge of a roof do. For `gable`, the ridge runs along the longer side unless you add `"ridge": "short"`.
+- `windows` is `separate` (ordinary windows in a wall), `glass` (a glass front), `bands` (long strips), `none`, `brick` (a wall of bricks without windows, which shows its joints up close), `lit` (a plain wall that glows after dark, for a building that is floodlit at night), or `auto`, which picks a likely one. Choose one yourself if you know.
 - Colors are typical daylight colors. See `STYLE.md`.
 - A building can have up to 2,000 sections and about 45,000 triangles. `npm run check` names one that goes over, and a 3D model can hold more: see "Add a 3D model of a landmark".
 - Above about 5,000 triangles, the full shape loads only within about 600 meters. From farther away people see a simple version with the same height, outline and colors, and its small pieces joined together. It may look different, and that is fine.
@@ -335,6 +336,9 @@ Write `extras/<name>.json`, one file for each spot. Everything is in latitude an
   "signs": [{ "at": [51.81973, 8.14345], "facing": 180, "plates": ["250", "1020-30"] }],
   "benches": [{ "at": [51.81978, 8.14338], "facing": 180 }],
   "fences": [{ "line": [[51.81975, 8.14315], [51.81975, 8.14365]], "kind": "wires", "tall": 1.2 }],
+  "hedges": [{ "line": [[51.81985, 8.14315], [51.81985, 8.14365]], "kind": "hornbeam", "tall": 1.5, "wide": 0.8 }],
+  "bushes": [{ "at": [51.8199, 8.1434], "kind": "yew", "tall": 1.1, "wide": 1.1 }],
+  "lamps": [{ "at": [51.81972, 8.1436], "facing": 180, "kind": "dish", "tall": 4.6 }],
   "trees": [{ "at": [51.81998, 8.14325], "tall": 5, "shape": "oval" }],
   "clear": { "trees": [[[51.8196, 8.1430], [51.8196, 8.1439], [51.8201, 8.1439]]] },
   "find": { "kind": "Spielplatz", "at": [51.8199, 8.14338] }
@@ -343,6 +347,8 @@ Write `extras/<name>.json`, one file for each spot. Everything is in latitude an
 
 - **Things:** `signs`, `benches`, `tables`, `bins`, `lamps`, `letters`, `bollards` and `boards`. `facing` is the compass direction that they look at. The `plates` of a sign go from top to bottom, and `SIGNS` in `engine/street-signs.ts` lists those that can be drawn.
 - **Fences** are `wires` (steel mats), `boards` or `rails`, along a `line` of two or more spots. People can't walk through them.
+- **Hedges** stand along a `line` too, around corners and down slopes. `kind` is `beech`, `hornbeam`, `privet`, `yew`, `ivy`, `box`, `thuja` or `honeysuckle`, and `engine/hedge-kinds.ts` lists them. Draw a gap for a gate as two lines. **Bushes** are single plants of the same kinds: as wide as tall they are balls, taller ones columns, and `foot` puts them on a stem. Name a kind only if you can tell it, and otherwise say in `notes` that you assume it.
+- **Lamps** have a `kind`: `cone` (white glass under a flat hat), `dish` (clear glass under a wide shade), `arm` or `bow` (a mast that bends over the street). `facing` points to the street. A lamp takes the place of the one that the map has within `near` meters, usually 2.
 - **Trees** can have a `shape` from `engine/tree-shapes.mjs`. A tree that stands within `near` meters already, usually 1, only gets the shape.
 - **`ground`** raises or lowers the ground `by` some meters inside an `outline`, or makes it `level`. The change ends softly `over` some meters around it, usually 2. The ground has a height every 2 meters there.
 - **`clear`** takes away `trees` or `things` inside outlines, for example where a new building stands on old data.

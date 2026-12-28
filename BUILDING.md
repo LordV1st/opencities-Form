@@ -512,7 +512,19 @@ What we learned:
 - **A scan for parking lines finds mostly other things.** Of 1,352 rows of even stripes in the photo, 139 were real parking lots after looking at each one: the others were shadows of trees, roof edges, crosswalks and rows of cars. Look at every row. They are kept as `rows` in `parking.json` when the command runs again.
 - **Paint only the part of a line that the photo shows.** Drawn at full length, lines ran over the parked cars and shone in the shade. So each one is kept only where it is brighter than what lies on both sides and has open asphalt beside it, for at least a meter. That left 554 pieces in 75 rows, about a quarter of the length. For someone who walks among them, short pieces look like mistakes, and the cars of the photo aren't to be seen there. So `engine/floors.ts` draws the lines of the same 75 rows in full, from `whole`.
 - **Leave out what is already drawn.** `skip` in `street-things.json` names the things that a landmark model, the station or a bus stop has, each with the reason.
-- **What is estimated:** how lamps, benches, bins and boards look, and which way a bench faces where the map doesn't say. It then looks at the nearest path.
+- **What is estimated:** how lamps, benches, bins and boards look, and which way a bench faces where the map doesn't say. It then looks at the nearest path. Where someone looked at a lamp, `extras/` gives it its kind.
+
+## Hedges and lamps as a kit
+
+A hedge, a bush or a lamp of a known kind is one line in `extras/<name>.json`, for any street of a place kept in parts. `places/de/oelde/extras/hecken-zur-polterkuhle.json` is an example. No model and no picture has to be made for it.
+
+What we learned:
+
+- **A hedge is a skin with shoots, not a box with a picture.** The skin swells and folds a little from plant to plant, follows the ground without steps, and gets narrower toward its top. Single shoots stand out of it, so its edge against the sky is never a straight line. They shrink into the skin with the distance.
+- **Leaves are drawn, not photographed.** `hedge-pictures.ts` draws one picture of leaves and four shoots for each kind, from the shape, size and colors in `hedge-kinds.ts`. That takes a moment when the first hedge of a kind comes near, and nothing before.
+- **A picture that repeats shows on a long hedge.** So two parts of it take turns in soft patches. The ground under people's feet does the same with its scans in `floor-shader.ts`. Let one go over into the other softly there: with a hard edge the two catch the sun differently, and a line runs across the street.
+- **Kinds look as in December,** as the rest of Oelde does: beech keeps its brown leaves, and hornbeam has lost most of them.
+- **To add a kind,** put it at the end of `HEDGES` or `LAMPS`, because the files count on the order. A lamp needs a shape in `street-thing-shapes.ts` too.
 
 ## Cars on parking lots
 

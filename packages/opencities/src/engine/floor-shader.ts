@@ -11,12 +11,19 @@ export const floorShader = /* glsl */ `
   uniform mediump sampler2DArray uFloorDetail; uniform mediump sampler2DArray uFloorShape;
   float speck(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
   float cloud(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(speck(i), speck(i + vec2(1.0, 0.0)), f.x), mix(speck(i + vec2(0.0, 1.0)), speck(i + 1.0), f.x), f.y); }
+  /** One scan at this spot, turned as way says: its light and dark, and which way its little bumps face. How fast the spot changes from pixel to pixel comes along, so no line shows where one scan ends and the next begins. */
+  void scanned(vec2 at, vec2 dx, vec2 dy, vec2 way, vec2 scan, float close, out vec3 light, out vec2 slope) {
+    mat2 turned = mat2(way.x, -way.y, way.y, way.x) / scan.y; vec3 spot = vec3(turned * at, scan.x); dx = turned * dx; dy = turned * dy;
+    light = 2.0 * textureGrad(uFloorDetail, spot, dx, dy).rgb; slope = vec2(0.0);
+    if (close > 0.0) { vec2 s = (textureGrad(uFloorShape, spot, dx, dy).rg * 2.0 - 1.0) * close; slope = vec2(way.x * s.x + way.y * s.y, way.y * s.x - way.x * s.y); }
+  }
   /** How much of the ground at this spot is drawn here, and how much of it is a street or a sidewalk, where lamps shine after dark. */
   vec2 floorHere = vec2(0.0);
   vec3 underfoot(vec2 at, vec3 c, float d, inout vec3 n) {
     vec2 inside = min(at - uFloorBox.xy, uFloorBox.zw - at);
     float near = uFloorOn * smoothstep(0.0, 7.0, min(inside.x, inside.y)) * (1.0 - smoothstep(${(FLOOR_FAR * 0.55).toFixed(1)}, ${FLOOR_FAR.toFixed(1)}, d));
-    float across = max(length(dFdx(at)), length(dFdy(at)));
+    vec2 dx = dFdx(at), dy = dFdy(at);
+    float across = max(length(dx), length(dy));
     if (near < 0.004) return c;
     vec3 m = texture2D(uFloor, at / uFloorWide).rgb;
     // Edges are sharper than the picture they come from, but never finer than a pixel on the screen.
@@ -37,16 +44,18 @@ export const floorShader = /* glsl */ `
     vec2 way = vec2(cos(turn), sin(turn)), slope = vec2(0.0);
     // Every spot shows one scan, the one there is most of. Its number, and how wide it is.
     vec2 scan = stones > 0.5 ? (setts > 0.5 ? ${kind("setts")} : ${kind("stones")}) : grass > max(gravel, asphalt + bare) ? ${kind("grass")} : gravel > asphalt + bare ? ${kind("gravel")} : ${kind("asphalt")};
-    if (stones <= 0.5) {
-      // Ground without a pattern changes in patches to the same scan, turned and smaller, or people would see how it repeats.
-      bool other = cloud(at * 0.55 + scan.x * 17.0) + 0.3 * ragged > 0.5;
-      way = other ? vec2(0.545, 0.839) : vec2(1.0, 0.0);
-      scan.y *= other ? 0.83 : 1.0;
-    }
-    vec3 spot = vec3(mat2(way.x, -way.y, way.y, way.x) * at / scan.y, scan.x), light = 2.0 * texture(uFloorDetail, spot).rgb;
     // Farther away, a pixel is as wide as many stones. Light and dark alone show the shape there.
     float close = 1.0 - smoothstep(0.03, 0.06, across);
-    if (close > 0.0) { vec2 s = (texture(uFloorShape, spot).rg * 2.0 - 1.0) * close; slope = vec2(way.x * s.x + way.y * s.y, way.y * s.x - way.x * s.y); }
+    // Ground without a pattern changes in patches to the same scan, turned and smaller, or people would see how it repeats. One goes over softly into the other, grain by grain, because each catches the sun a little differently.
+    float other = stones > 0.5 ? 0.0 : smoothstep(0.3, 0.7, cloud(at * 0.55 + scan.x * 17.0) + 0.2 * ragged);
+    if (stones <= 0.5) way = vec2(1.0, 0.0);
+    vec3 light = vec3(1.0);
+    if (other < 1.0) scanned(at, dx, dy, way, scan, close, light, slope);
+    if (other > 0.0) {
+      vec3 second; vec2 leaning; scanned(at, dx, dy, vec2(0.545, 0.839), scan * vec2(1.0, 0.83), close, second, leaning);
+      if (other < 1.0) other = clamp(other + 3.0 * (second.g - light.g) * other * (1.0 - other), 0.0, 1.0);
+      light = mix(light, second, other); slope = mix(slope, leaning, other);
+    }
     // The photo is from a March noon with long shadows. The map draws its own, so they are taken back here. Shade is dark, and blue from the sky, but what little color it has there is mostly noise.
     vec3 own = mix(c, wide, 0.5);
     float bright = max(dot(own, vec3(0.3, 0.59, 0.11)), 0.05), cool = own.b / max(own.r, 0.05), shade = max(stones + gravel, smoothstep(0.70, 0.86, cool)) * (1.0 - smoothstep(0.27, 0.47, bright));
