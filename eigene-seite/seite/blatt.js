@@ -73,7 +73,7 @@ export const sheet = {
     draw(focus);
   },
   /** Puts the open pages back to one of the menu, for something that belongs there and not to what was open before. */
-  base(page) { if (!stack.length || stack[0] === page) return; const free = swap([page]); free(); },
+  base(page) { if (stack[0] === page) return; const free = swap([page]); free(); },
   back() { if (stack.length < 2) return; const free = swap(stack.slice(0, -1)); draw(true); free(); },
   close() { const free = swap(wide.matches ? [home] : []); out = false; draw(); free(); },
   /** Something on the map is no longer chosen, so its card goes. On a phone the map is free again, and the page below waits. */
