@@ -12,7 +12,7 @@ export type Pose = {
   /** 1 while it brakes, and -1 when it is parked: nobody is inside and its lamps are off. */ brake: number; door: number; /** -1 is right, 1 left, and 2 both. */ blink: number;
   /** A number of its own between 0 and 1, and how much of it shows. */ seed: number; show: number;
 };
-type Shaped = Pick<Model, "long" | "wide" | "tall" | "wheel" | "room" | "shape"> & { /** It isn't a vehicle, so from far away it keeps its own plainest shape. */ thing?: true; /** It hangs in the air or on something else, so it throws no shadow of its own. */ aloft?: true };
+type Shaped = Pick<Model, "long" | "wide" | "tall" | "wheel" | "room" | "shape"> & { /** It isn't a vehicle, so from far away it keeps its own plainest shape. */ thing?: true };
 /** Pixels a car of 4.5 meters needs on the screen for each shape, from the most detailed to the plainest. */
 const PIXELS = [150, 42, 13], /** At most this many of each kind in each shape. */ MOST = [14, 120, 420, 1200], GONE = 1.6;
 
@@ -85,7 +85,7 @@ export function fleetOf(models: Shaped[], { group, uniforms, defines, counts, sm
       for (const s of shapes) for (const c of s) if (c) c.mesh.count = 0;
       under.mesh.count = beam.mesh.count = glow.mesh.count = 0;
     },
-    put(kind: number, p: Pose, /** A trailer has no lamps in front. */ lamps = true, /** The most detailed shape it may have: 0 for all of it. */ from = 0) {
+    put(kind: number, p: Pose, /** A trailer has no lamps in front. */ lamps = true, /** The most detailed shape it may have: 0 for all of it. */ from = 0, /** What hangs in the air or on something else throws no shadow of its own. */ shade = true) {
       if (p.show <= 0.01) return;
       const m = models[kind], dx = p.x - eye.x, dy = p.y - eye.y, dz = p.z - eye.z, far = Math.max(2, Math.hypot(dx, dy, dz) - (m.long / 2) * p.size), wide = (4.5 * p.size * scale) / far;
       if (wide < GONE || (far > 40 && dx * ahead.x + dy * ahead.y + dz * ahead.z < 0)) return;
@@ -100,7 +100,7 @@ export function fleetOf(models: Shaped[], { group, uniforms, defines, counts, sm
       // Nobody is in a parked car, so its lamps are off.
       const night = p.brake >= 0 && uniforms.uNight.value > 0.05;
       if (night) glow.put(seat.matrix, m.wide, m.long / 2, lamps ? m.tall : -m.tall, p.show + (p.brake > 0.5 ? 2 : 0));
-      if (m.aloft || (level > 2 && !shades)) return;
+      if (!shade || (level > 2 && !shades)) return;
       seat.position.y = p.y + 0.06; seat.scale.setScalar(1); seat.updateMatrix();
       under.put(seat.matrix, m.wide * p.size, (m.long / 2) * p.size, m.tall * p.size, p.show);
       if (!lamps || !night) return;

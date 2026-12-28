@@ -70,7 +70,7 @@ export function rideOf(route: Pick<BusRoute, "calls" | "long">, way: Way): Ride 
     if (a) {
       const spots = legOf(a.at, b.at), n = spots.length - 1, limit = limits(way, spots), need = Math.max(0.5, b.come - a.go);
       let low = 5, high = FASTEST, times = paced(spots, limit, high, a.stands, b.stands);
-      if (times[n] < need) {
+      if (times[n] < need - 1e-3) {
         for (let k = 0; k < 12; k++) { const mid = (low + high) / 2; if (paced(spots, limit, mid, a.stands, b.stands)[n] > need) low = mid; else high = mid; }
         times = paced(spots, limit, high, a.stands, b.stands);
       }

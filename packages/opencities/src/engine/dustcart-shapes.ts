@@ -195,8 +195,8 @@ const cart: Model = {
 const small = { half: 0.1, low: 0, high: 0.1, back: 0, front: 0.1, seats: [0, 1, 0] as [number, number, number] };
 /** One comb of the lift. It grips a bin below its front rim, and turns around the height of `GRIP`. */
 export const GRIP = 1;
-const comb: Model & { aloft: true; thing: true } = {
-  long: 0.6, wide: 0.33, tall: 1.1, axles: [0.1, 0.1], wheel: 0, room: small, aloft: true, thing: true,
+const comb: Model & { thing: true } = {
+  long: 0.6, wide: 0.33, tall: 1.1, axles: [0.1, 0.1], wheel: 0, room: small, thing: true,
   shape(detail) {
     const k = new Coachwork(detail), y = GRIP;
     k.paint(STEEL, "metal").box(-0.32, 0.32, y - 0.1, y - 0.03, 0.02, 0.1);
@@ -234,9 +234,9 @@ const bin: Model & { thing: true } = {
 const HIVIS = "#f0641a", SILVER = "#dfe4e6", SKIN = "#d9a883", BOOT = "#24201d", SHIRT = "#2c3a52";
 /** Where the legs and arms of the crew turn, in meters above the ground, and how far to the side. */
 export const JOINTS = { hip: [0.1, 0.9], shoulder: [0.235, 1.42] } as const;
-const limb = (long: number, shape: (k: Coachwork, detail: Detail) => void): Model & { aloft: true; thing: true } => ({ long, wide: 0.1, tall: 0.9, axles: [0.1, 0.1], wheel: 0, room: small, aloft: true, thing: true, shape(detail) { const k = new Coachwork(detail); shape(k, detail); return k; } });
+const limb = (shape: (k: Coachwork, detail: Detail) => void): Model & { thing: true } => ({ long: 0.5, wide: 0.1, tall: 0.9, axles: [0.1, 0.1], wheel: 0, room: small, thing: true, shape(detail) { const k = new Coachwork(detail); shape(k, detail); return k; } });
 /** A round sleeve through rings of [height, radius to the side, radius ahead, how far ahead its middle is]. */
-const sleeve = (k: Coachwork, rings: [y: number, a: number, b: number, z: number][], detail: Detail, x = 0) => { const n = [4, 7, 12][detail]; return k.sheet(rings.map(([y, a, b, z]) => Array.from({ length: n + 1 }, (_, i): Point => { const t = (i / n) * 2 * Math.PI; return [x + a * Math.cos(t), y, z + b * Math.sin(t)]; })), (p) => [p[0] - x, 0, p[2]]); };
+const sleeve = (k: Coachwork, rings: [y: number, a: number, b: number, z: number][], detail: Detail) => { const n = [4, 7, 12][detail]; return k.sheet(rings.map(([y, a, b, z]) => Array.from({ length: n + 1 }, (_, i): Point => { const t = (i / n) * 2 * Math.PI; return [a * Math.cos(t), y, z + b * Math.sin(t)]; })), (p) => [p[0], 0, p[2]]); };
 const torso: Model & { thing: true } = {
   long: 0.5, wide: 0.26, tall: 1.8, axles: [0.1, 0.1], wheel: 0, room: small, thing: true,
   shape(detail) {
@@ -251,15 +251,15 @@ const torso: Model & { thing: true } = {
     return k;
   },
 };
-const leg = limb(0.5, (k, detail) => {
+const leg = limb((k, detail) => {
   k.paint(HIVIS, "plain"); sleeve(k, [[0.94, 0.09, 0.105, 0], [0.7, 0.082, 0.09, 0.006], [0.48, 0.068, 0.076, 0.008], [0.3, 0.067, 0.076, -0.004], [0.12, 0.066, 0.076, -0.008]], detail);
   k.paint(SILVER, "metal"); for (const y of [0.26, 0.4]) sleeve(k, [[y, 0.072, 0.081, 0], [y + 0.05, 0.072, 0.081, 0.002]], detail);
   k.paint(BOOT, "plain").egg(0, 0.055, 0.045, 0.055, 0.06, 0.145, 1.5, [5, 7, 10][detail], [4, 5, 6][detail]).box(-0.05, 0.05, 0, 0.022, -0.09, 0.18);
 });
-const arm = limb(0.5, (k, detail) => {
+const arm = limb((k, detail) => {
   k.paint(HIVIS, "plain"); sleeve(k, [[1.46, 0.045, 0.05, 0], [1.42, 0.062, 0.066, 0], [1.2, 0.052, 0.056, 0.002], [1.0, 0.044, 0.047, 0.02], [0.92, 0.042, 0.045, 0.034]], detail);
   k.paint(SILVER, "metal"); sleeve(k, [[1.1, 0.054, 0.058, 0.01], [1.15, 0.055, 0.059, 0.006]], detail);
   k.paint(SHIRT, "plain").egg(0, 0.865, 0.042, 0.038, 0.06, 0.05, 1.3, [5, 7, 10][detail], [4, 5, 6][detail]);
 });
-/** What a round needs. A bin in the air is the same bin without a shadow below it. */
-export const ROUND = { cart, comb, bin, lifted: { ...bin, aloft: true as const }, torso, leg, arm };
+/** What a round needs. */
+export const ROUND = { cart, comb, bin, torso, leg, arm };

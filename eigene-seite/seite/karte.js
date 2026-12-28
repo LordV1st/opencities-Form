@@ -149,7 +149,7 @@ const goTo = ({ pose, choose, landed: then }) => {
 /** Flies to the next one of a theme and opens its card. */
 const nextOf = (theme, wanted) => goTo(theme.next(city, theme.mine && mine?.at ? (at) => apart(mine.at, at) : farFrom, wanted));
 /** Flies to something of a theme that people chose from a list, and opens its card. */
-const visitIn = async (theme, id) => { showTheme(theme, true); await laying; if (active === theme) goTo(theme.visit(city, id)); };
+const visitIn = async (theme, id) => { showTheme(theme, true); await laying; if (active !== theme) return; const to = await theme.visit(city, id); if (active === theme) goTo(to); };
 /** Lets a theme show the light and the weather of another day, or gives them back with null. */
 const sky = (day) => { daytime.lend(day); weather.blow(); };
 /** The page of a theme. It says the same things in the same order for every theme: what it is, choices, what the colors mean, and where the data comes from. */

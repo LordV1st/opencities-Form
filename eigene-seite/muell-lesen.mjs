@@ -9,8 +9,10 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
-import { BINS, DISTRICTS } from "./seite/muell.js";
+import { DISTRICTS } from "./seite/muell.js";
 
+/** The color of each bin's field in the calendar. */
+const PRINTED = { rest: [203, 203, 203], bio: [178, 223, 95], papier: [155, 221, 224], gelb: [255, 213, 43] };
 const here = dirname(fileURLToPath(import.meta.url)), [pdf, source, read] = process.argv.slice(2), DOTS = 150;
 if (!pdf || !/^https:/.test(source ?? "") || !/^\d{4}-\d\d-\d\d$/.test(read ?? "")) throw new Error("Say where the calendar is, its address and today: node eigene-seite/muell-lesen.mjs kalender.pdf https://www.oelde.de/… 2026-12-28");
 const tool = (name, ...args) => execFileSync(name, args, { encoding: "utf8", maxBuffer: 1 << 27 });
@@ -46,7 +48,7 @@ const { data, info } = await sharp(join(folder, "seite.png")).removeAlpha().raw(
 rmSync(folder, { recursive: true });
 const colorAt = (x, y) => { const i = (Math.round((y * DOTS) / 72) * info.width + Math.round((x * DOTS) / 72)) * 3; return [...data.subarray(i, i + 3)]; };
 const binAt = (x, y) => {
-  const c = colorAt(x, y), [bin, off] = Object.entries(BINS).map(([id, { printed }]) => [id, Math.hypot(...printed.map((v, k) => v - c[k]))]).sort((a, b) => a[1] - b[1])[0];
+  const c = colorAt(x, y), [bin, off] = Object.entries(PRINTED).map(([id, printed]) => [id, Math.hypot(...printed.map((v, k) => v - c[k]))]).sort((a, b) => a[1] - b[1])[0];
   return off < 40 ? bin : null;
 };
 const second = wordsOf("2"), MONTHS = ["JANUAR", "FEBRUAR", "MÄRZ", "APRIL", "MAI", "JUNI", "JULI", "AUGUST", "SEPTEMBER", "OKTOBER", "NOVEMBER", "DEZEMBER"], WEEK = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];

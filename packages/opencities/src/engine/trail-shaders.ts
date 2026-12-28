@@ -7,7 +7,7 @@ export const trailVertex = /* glsl */ `
   attribute vec2 aSide; attribute vec3 aPlace; // how far beside the street, -1 or 1 for its two edges, and its width
   attribute vec3 aColor; attribute vec3 aEdge; attribute float aRoute;
   #ifdef TIMED
-  attribute float aAt; uniform float uNow; uniform vec3 uDone; // a line that changes its color where something has passed it
+  attribute float aAt; uniform float uNow; // a line that changes its color where something has passed it
   varying float vPassed;
   #endif
   uniform float uScale, uDense, uWide, uLeast, uLift, uChosen;

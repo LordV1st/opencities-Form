@@ -19,7 +19,7 @@ export const vehicleVertex = /* glsl */ `
           float pivot = sign(p.x) * aMove.z, a = p.x - pivot; c = cos(aDrive.y); s = sin(aDrive.y);
           p.x = pivot + a * c + q.y * s; q.y = q.y * c - a * s; n.xz = vec2(n.x * c + n.z * s, n.z * c - n.x * s);
         }
-        p.yz = q + aMove.yx; vSpin = 1.0;
+        p.yz = q + aMove.yx; vSpin = step(0.0, aMove.z); // A lid doesn't spin, so snow stays on it.
       } else if (aMove.y < -0.5) {
         // A door comes out first, and then slides away.
         p.x -= aMove.z * smoothstep(0.0, 0.3, aDrive.w); p.z += aMove.x * smoothstep(0.2, 1.0, aDrive.w);

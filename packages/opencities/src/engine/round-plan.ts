@@ -1,6 +1,7 @@
 // How a dustcart goes through its district, second by second: where it drives, where it halts, and who brings which bin. Nothing here draws.
 import { alongAt, needed, rideOf, spotAt, type Ride, type Way } from "./bus-times.ts";
-import { far, sidesOf, type Point } from "./ribbon.ts";
+import { swing } from "./here.ts";
+import { far, pointsOf, sidesOf, type Point } from "./ribbon.ts";
 
 /**
  * The streets, bins and tours of a place, as `eigene-seite/muell.mjs` writes them. Lengths are in decimeters east and north of the center.
@@ -17,12 +18,13 @@ export type Job = { bin: number; walk: number; pull: number; lift: number; bring
 export type Halt = { /** How far along its way the cart stands. */ s: number; come: number; go: number; /** The jobs of the one on the left and of the one on the right. */ crew: [Job[], Job[]]; /** The next halt is so close that the crew stays on the steps. */ rides: boolean };
 /** One way without turning around. `s` counts along it to the middle between the back axles. */
 export type Leg = { way: Way; ride: Ride; from: number; to: number; s0: number; s1: number; halts: Halt[]; /** How long the cart turns around at its end, in seconds. */ turn: number };
-export type Plan = { legs: Leg[]; bins: Bin[]; /** When each bin is empty, in order. */ done: Float64Array; /** How long the tour takes, in seconds, and how far it goes, in meters. */ long: number; far: number; /** When the cart has passed each point of a street for the last time, by the place of the street. */ passed: Map<number, number[]> };
+export type Plan = { legs: Leg[]; bins: Bin[]; /** How long the tour takes, in seconds. */ long: number; /** When the cart has passed each point of a street for the last time, by the place of the street. */ passed: Map<number, number[]> };
 /** Where a cart is. The angles are in radians, `turn` from north to the east, and `speed` is below 0 while it backs up. */
-export type Spot = { x: number; y: number; turn: number; roll: number; steer: number; speed: number; leg: number; halt: Halt | null; turning: boolean };
+export type Spot = { x: number; y: number; turn: number; roll: number; steer: number; speed: number; halt: Halt | null; /** The last halt that is over and the next one, on this leg. */ before: Halt | null; next: Halt | null; turning: boolean };
 
 /** Meters between the front axle and the middle of the back axles, and from there back to the combs. */
-export const BASE = 4.61, REACH = 3.23;
+export const BASE = 4.61;
+const REACH = 3.23;
 /** How tight it turns, in meters, how long each of the three moves takes, and how long the lift needs for a bin, in seconds. */
 const TIGHT = 6.5, MOVE = 5, LIFT = 3.4;
 /** Its highest speed between two halts, and how fast the crew walks, in meters a second. */
@@ -33,7 +35,7 @@ const TOGETHER = 9, STEPS = 140;
 const EVERY = 2, ROUND = 3;
 
 /** The streets of a file, each with its line in meters. */
-export const streetsOf = ({ streets }: Pick<RoundFile, "streets">): Street[] => streets.map(([name, district, room, ...d]) => { const line: Point[] = []; let x = 0, y = 0, long = 0; for (let i = 0; i < d.length; i += 2) { line.push([(x += d[i]) / 10, (y += d[i + 1]) / 10]); if (i) long += far(line[line.length - 1], line[line.length - 2]); } return { name, district, room: room / 10, line, long }; });
+export const streetsOf = ({ streets }: Pick<RoundFile, "streets">): Street[] => streets.map(([name, district, room, ...d]) => { const line = pointsOf(d); return { name, district, room: room / 10, line, long: line.reduce((sum, p, i) => sum + (i ? far(p, line[i - 1]) : 0), 0) }; });
 
 /** The way that a cart drives along these streets, on the right side of each and around the corners. `middle` says for each of its points how far along the streets it is. */
 function pathOf(parts: { street: Street; back: boolean }[]) {
@@ -88,7 +90,7 @@ export function planOf(file: RoundFile, streets: Street[], district: number): Pl
   // It turns around wherever it goes back along the street it came from.
   const runs: (typeof tour)[] = [];
   tour.forEach((t, i) => { const last = tour[i - 1]; if (!last || (last.place === t.place && last.back !== t.back)) runs.push([]); runs[runs.length - 1].push(t); });
-  let clock = 0, gone = 0;
+  let clock = 0;
   runs.forEach((run, r) => {
     const { way, mid, starts } = pathOf(run), room = TIGHT * Math.sin(Math.PI / 3), s0 = r ? Math.min(room, way.long * 0.4) : 0, s1 = Math.max(s0, r < runs.length - 1 ? way.long - Math.min(room, way.long * 0.4) : way.long);
     const stops: { mid: number; left: boolean; bin: number }[] = [];
@@ -133,30 +135,31 @@ export function planOf(file: RoundFile, streets: Street[], district: number): Pl
       let along = 0;
       passed.set(place, street.line.map((p, k) => { if (k) along += far(p, street.line[k - 1]); return from + readAt(ride.s, ride.t, Math.min(s1, readAt(mid, way.at, starts[i] + (back ? street.long - along : along)) + REACH)); }));
     });
-    clock += now + turn; gone += s1 - s0 + (turn ? TIGHT * Math.PI : 0);
+    clock += now + turn;
   });
-  return { legs, bins, done: Float64Array.from(bins, (b) => b.done).sort(), long: clock, far: gone, passed };
+  return { legs, bins, long: clock, passed };
 }
 
 /** How many bins are empty after so many seconds. */
-export const emptied = ({ done }: Plan, t: number) => { let a = 0, b = done.length; while (a < b) { const m = (a + b) >> 1; if (done[m] <= t) a = m + 1; else b = m; } return a; };
+export const emptied = ({ bins }: Plan, t: number) => bins.reduce((n, b) => n + Number(b.done <= t), 0);
 const ease = (t: number) => t * t * (3 - 2 * t);
 /** The cart on its way, with both axles on the line. */
-function seated(way: Way, s: number) { const [x, y] = spotAt(way, s), [u, v] = spotAt(way, s + BASE), [p, q] = spotAt(way, s + BASE + 2.5), turn = Math.atan2(u - x, v - y), ahead = Math.atan2(p - u, q - v); return { x, y, turn, steer: Math.max(-0.65, Math.min(0.65, -Math.atan2(Math.sin(ahead - turn), Math.cos(ahead - turn)))) }; }
+function seated(way: Way, s: number) { const [x, y] = spotAt(way, s), [u, v] = spotAt(way, s + BASE), [p, q] = spotAt(way, s + BASE + 2.5), turn = Math.atan2(u - x, v - y); return { x, y, turn, steer: Math.max(-0.65, Math.min(0.65, -swing(turn, Math.atan2(p - u, q - v)))) }; }
 /** Where the cart is after so many seconds. `x` and `y` are the middle between its back axles. */
 export function cartAt({ legs }: Plan, t: number): Spot {
   let a = 0, b = legs.length;
   while (b - a > 1) { const m = (a + b) >> 1; if (legs[m].from <= t) a = m; else b = m; }
   const leg = legs[a], { way, ride, from, to, s0, s1, halts, turn } = leg, wheel = 0.51;
   if (t <= to || !turn) {
-    const now = Math.min(t, to) - from, s = Math.min(s1, Math.max(s0, alongAt(ride, now))), next = Math.min(s1, Math.max(s0, alongAt(ride, Math.min(to - from, now + 0.25))));
+    const now = Math.min(t, to) - from, s = Math.min(s1, Math.max(s0, alongAt(ride, now))), soon = Math.min(s1, Math.max(s0, alongAt(ride, Math.min(to - from, now + 0.25))));
     let i = halts.length - 1;
     while (i >= 0 && halts[i].come > t) i--;
-    return { ...seated(way, s), roll: s / wheel, speed: (next - s) * 4, leg: a, halt: i >= 0 && t <= halts[i].go ? halts[i] : null, turning: false };
+    const stands = i >= 0 && t <= halts[i].go;
+    return { ...seated(way, s), roll: s / wheel, speed: (soon - s) * 4, halt: stands ? halts[i] : null, before: halts[stands ? i - 1 : i] ?? null, next: halts[i + 1] ?? null, turning: false };
   }
   // Three moves: ahead to the left, back to the right, and ahead to the left again. They end where they began, the other way around.
   const u = Math.min(2.9999, ((t - to) / turn) * 3), move = Math.floor(u), k = ease(u - move), angle = ((move + k) * Math.PI) / 3, c = Math.cos(angle), s = Math.sin(angle), high = 2 * TIGHT * Math.sin(Math.PI / 3);
   const [right, ahead] = move === 0 ? [TIGHT * (c - 1), TIGHT * s] : move === 1 ? [-TIGHT * c, high - TIGHT * s] : [TIGHT * (1 + c), TIGHT * s];
-  const start = seated(way, s1), end = seated(legs[a + 1].way, legs[a + 1].s0), q = u / 3, fx = Math.sin(start.turn), fy = Math.cos(start.turn), bent = Math.atan2(Math.sin(end.turn - start.turn - Math.PI), Math.cos(end.turn - start.turn - Math.PI)), arc = (TIGHT * Math.PI) / 3;
-  return { x: start.x + (end.x - start.x) * q + fy * right + fx * ahead, y: start.y + (end.y - start.y) * q - fx * right + fy * ahead, turn: start.turn - angle + bent * q, roll: (s1 + (move === 0 ? k : move === 1 ? 1 - k : k) * arc) / wheel, steer: (move === 1 ? -1 : 1) * 0.6 * Math.min(1, 6 * Math.min(u - move, 1 - u + move)), speed: (move === 1 ? -1 : 1) * 1.3 * Math.sin((u - move) * Math.PI), leg: a, halt: null, turning: true };
+  const start = seated(way, s1), end = seated(legs[a + 1].way, legs[a + 1].s0), q = u / 3, fx = Math.sin(start.turn), fy = Math.cos(start.turn), bent = swing(start.turn + Math.PI, end.turn), arc = (TIGHT * Math.PI) / 3;
+  return { x: start.x + (end.x - start.x) * q + fy * right + fx * ahead, y: start.y + (end.y - start.y) * q - fx * right + fy * ahead, turn: start.turn - angle + bent * q, roll: (s1 + (move === 0 ? k : move === 1 ? 1 - k : k) * arc) / wheel, steer: (move === 1 ? -1 : 1) * 0.6 * Math.min(1, 6 * Math.min(u - move, 1 - u + move)), speed: (move === 1 ? -1 : 1) * 1.3 * Math.sin((u - move) * Math.PI), halt: null, before: null, next: null, turning: true };
 }

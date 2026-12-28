@@ -2,11 +2,11 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { planOf, streetsOf as linesOf } from "../packages/opencities/src/engine/round-plan.ts";
-import { BINS, covers, datesOf, day, DISTRICTS, PARTS, rulesOf, soon, streetsOf, wholeDay } from "./seite/muell.js";
+import { planOf, streetsOf } from "../packages/opencities/src/engine/round-plan.ts";
+import { BINS, covers, datesOf, day, DISTRICTS, PARTS, rulesOf, soon, wholeDay } from "./seite/muell.js";
 import { muell } from "./seite/themen/muell.js";
 
-const read = (name) => JSON.parse(readFileSync(new URL(name, import.meta.url), "utf8")), file = read("./muell.json"), calendar = read("./muell-kalender.json"), KEYS = Object.keys(BINS), START = `${file.year}-01-01`;
+const read = (name) => JSON.parse(readFileSync(new URL(name, import.meta.url), "utf8")), file = read("./muell.json"), tours = read("./muell-fahrten.json"), calendar = read("./muell-kalender.json"), KEYS = Object.keys(BINS), START = `${file.year}-01-01`;
 const apart = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
 
 test("house numbers belong to the district that the calendar names", () => {
@@ -37,28 +37,29 @@ test("dates are written the way people say them, and the year has an end", () =>
 });
 
 test("nearly every street of the calendar is on the map, and a divided one names its house numbers", () => {
-  const streets = streetsOf(file), names = new Set(calendar.streets.map(([, name]) => name));
-  assert.ok(streets.length + file.missing.length > names.size * 0.97, `${streets.length} of ${names.size}`);
+  const { places } = file, names = new Set(calendar.streets.map(([, name]) => name));
+  assert.ok(places.length + file.missing.length > names.size * 0.97, `${places.length} of ${names.size}`);
   assert.ok(file.missing.length < 6, `Not on the map: ${file.missing}`);
-  for (const { name, districts, long, at } of streets) assert.ok(name && districts.length && long >= 0 && at.every((m) => Math.abs(m) < 12_000), name);
+  for (const [name, x, y, long, ...districts] of places) assert.ok(name && districts.length && districts.every((d) => DISTRICTS[d]) && long >= 0 && [x, y].every((m) => Math.abs(m) < 12_000), name);
   assert.deepEqual(rulesOf(file, "Lange Straße").map(({ district, numbers }) => [DISTRICTS[district], numbers]), [["2", "1–31"], ["3", "32–57"]]);
   assert.deepEqual(rulesOf(file, "Geisbergstraße").map(({ numbers }) => numbers), ["", "ab 15, nur ungerade", "ab 6, nur gerade"]);
   assert.deepEqual(rulesOf(file, "Marktplatz"), []);
 });
 
-test("the file has no house numbers beside those of the calendar, and nothing about people", () => {
-  assert.deepEqual(Object.keys(file).sort(), ["bins", "days", "made", "missing", "names", "read", "source", "split", "streets", "tours", "toxic", "year"]);
-  for (const name of file.names) assert.doesNotMatch(name, /\d/, name);
+test("the files have no house numbers beside those of the calendar, and nothing about people", () => {
+  assert.deepEqual(Object.keys(file).sort(), ["days", "missing", "places", "read", "source", "split", "toxic", "year"]);
+  assert.deepEqual(Object.keys(tours).sort(), ["bins", "names", "streets", "tours"]);
+  for (const name of [...tours.names, ...file.places.map(([name]) => name)]) assert.doesNotMatch(name, /\d/, name);
 });
 
 test("each tour empties every bin of its district and goes on without a gap", () => {
-  const lines = linesOf(file);
+  const lines = streetsOf(tours);
   DISTRICTS.forEach((name, d) => {
-    const own = file.bins.filter(([, district]) => district === d).reduce((n, [, , ...list]) => n + list.length, 0), { bins, long, far } = planOf(file, lines, d);
+    const own = tours.bins.filter(([, district]) => district === d).reduce((n, [, , ...list]) => n + list.length, 0), { bins, legs, long } = planOf(tours, lines, d), far = legs.reduce((n, l) => n + l.s1 - l.s0, 0);
     assert.equal(bins.length, own, `${name} has ${own} bins`);
     assert.ok(bins.every(({ done }) => done > 0 && done <= long), name);
     assert.ok(long > 3600 && long < 8 * 3600 && far > 5000 && far < 100_000, `${name}: ${(long / 3600).toFixed(1)} hours, ${(far / 1000).toFixed(1)} km`);
-    const ends = file.tours[d].map((code) => { const { line } = lines[code >> 3], way = [line[0], line.at(-1)]; return code & 4 ? way.reverse() : way; });
+    const ends = tours.tours[d].map((code) => { const { line } = lines[code >> 3], way = [line[0], line.at(-1)]; return code & 4 ? way.reverse() : way; });
     ends.slice(1).forEach(([from], i) => assert.ok(Math.hypot(from[0] - ends[i][1][0], from[1] - ends[i][1][1]) < 1, `${name}: a gap after piece ${i}`));
   });
 });

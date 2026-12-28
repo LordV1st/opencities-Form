@@ -234,7 +234,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   let grown = season === undefined ? "summer" as const : season;
   /** The day of the year that the page wants to see instead, also while its code still loads, and what the fields look like then. */
   let calendar: import("./seasons.ts").Calendar | null = null, seasons: ReturnType<typeof import("./seasons.ts").seasonsOf> | null = null, ofDay: import("./fields.ts").Dress | null = null;
-  let fields: import("./fields.ts").Fields | null = null, turbines: import("./turbines.ts").Turbines | null = null, power: import("./power.ts").Power | null = null, solar: import("./solar.ts").Solar | null = null, borderLine: ReturnType<typeof import("./border-line.ts").borderLine> | null = null, streets: import("./counted.ts").Counted | null = null, overlay: import("./overlay.ts").Overlay | null = null, flood: import("./flood.ts").Flood | null = null, flooding: Promise<import("./flood.ts").Flood | null> | null = null, wash: import("./wash.ts").Washed | null = null, olden: ReturnType<typeof import("./past.ts").pastOf> | null = null, roofPaint: import("./roof-paint.ts").RoofPaint | null = null, trails: import("./trails.ts").Trails | null = null, rounds: import("./rounds.ts").RoundsShown | null = null, charging: import("./charging.ts").Charging | null = null, road: import("./road.ts").RoadNews | null = null, roadNews: import("./road-events.ts").RoadEvent[] = [], roadPick: string | null = null, buses: import("./buses.ts").Buses | null = null, things: import("./street-things.ts").StreetThings | null = null, parked: import("./parked-cars.ts").ParkedCars | null = null, busInfo: ReturnType<typeof import("./bus-card.ts").busCard> | null = null, /** A bus or a dustcart that the view stays with, until someone moves the map. */ riding = false;
+  let fields: import("./fields.ts").Fields | null = null, turbines: import("./turbines.ts").Turbines | null = null, power: import("./power.ts").Power | null = null, solar: import("./solar.ts").Solar | null = null, borderLine: ReturnType<typeof import("./border-line.ts").borderLine> | null = null, streets: import("./counted.ts").Counted | null = null, overlay: import("./overlay.ts").Overlay | null = null, flood: import("./flood.ts").Flood | null = null, flooding: Promise<import("./flood.ts").Flood | null> | null = null, wash: import("./wash.ts").Washed | null = null, olden: ReturnType<typeof import("./past.ts").pastOf> | null = null, roofPaint: import("./roof-paint.ts").RoofPaint | null = null, trails: import("./trails.ts").Trails | null = null, rounds: import("./rounds.ts").RoundsShown | null = null, charging: import("./charging.ts").Charging | null = null, road: import("./road.ts").RoadNews | null = null, roadNews: import("./road-events.ts").RoadEvent[] = [], roadPick: string | null = null, buses: import("./buses.ts").Buses | null = null, things: import("./street-things.ts").StreetThings | null = null, parked: import("./parked-cars.ts").ParkedCars | null = null, busInfo: ReturnType<typeof import("./bus-card.ts").busCard> | null = null, /** Where the bus or dustcart is that the view stays with, until someone moves the map. With a `turn`, the view turns as it does, and `way` is how it looked last. */ ride: { at: () => { x: number; z: number; turn?: number } | null; way?: number } | null = null;
   /** The spot of the person with the phone, and whether the view stays there and turns with them. */
   let mark: HereMark | null = null, follows = false;
   /** What contributors wrote, with every shape. Only cutting the whole map needs the shapes, and the squares already hold them. */
@@ -498,7 +498,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   /** Opens the card of the bus or stop at a spot on the screen, in pixels, or closes it. */
   const chooseBus = (px: number, py: number, slack: number) => {
     const what = buses?.under(px, py, camera, width, height, slack, Boolean(person), () => clearAt(px, py)) ?? null;
-    if (what) { if (!person) select(null); rounds?.set({ ride: null }); riding = "bus" in what && !follows; busInfo?.open(what); } else busInfo?.close();
+    if (what) { if (!person) select(null); busInfo?.open(what); ride = "bus" in what && !follows ? { at: () => buses?.anchor(what, false) ?? null } : null; } else busInfo?.close();
     return Boolean(what);
   };
   /** How far away the first solid thing is at a spot on the screen, in pixels. */
@@ -718,7 +718,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   const select = (b: string | null, fly = false, tapped = false) => {
     if (gone()) return;
     // The card of a bus closes, and the view no longer stays with it.
-    if (b) busInfo?.close();
+    if (b) { busInfo?.close(); ride = null; }
     for (const [layer, tell] of [[fields, onField], [turbines, onTurbine], [power, onPylon], [solar, onSolar], [streets, onStreet], [trails, onTrail], [rounds, onRound], [charging, onCharging], [road, onRoad], [overlay, onArea], [flood, onFlood], [wash, onWash], [roofPaint, onRoof]] as const) if (layer && layer.chosen !== null) { layer.choose(null); tell?.(null); }
     roadPick = null;
     wanted = b;
@@ -783,7 +783,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     wake();
   };
   /** Lets go of whatever has a card right now, on the way to something else. */
-  const letGo = () => { busInfo?.close(); select(null); };
+  const letGo = () => { busInfo?.close(); ride = null; select(null); };
   /** What a click on something does: a stop of the tour can start a flight there, and anything else opens its page. */
   const choose = (id: string | null) => { const stop = id && marks.find((m) => m.id === id || m.also?.includes(id)); if (!stop || !onStop?.(stop)) select(id, !person && !follows, true); };
   let marks: Landmark[] = [], seenMarks = new Set<string>(), aimed: string | null = null, /** How far over the ground the pins of a page's own spots stand, or null for a tour. */ own: number | null = null;
@@ -1030,7 +1030,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     for (const k of ["angle", "rise", "distance", "x", "z"] as const) cam[k] += (goal[k] - cam[k]) * follow;
     if (!closest && framed && goal.distance > framed.distance * 1.4) framed = null;
     // On a hill the spot of the person with the phone is higher or lower than the ground around it, and it should stay in the middle.
-    const over = follows && mark ? mark.now : riding && closest ? goal : null;
+    const over = follows && mark ? mark.now : ride && closest ? goal : null;
     aloft += ((over ? Math.min(follows ? 4 : up, goal.distance * 0.15) + groundAt(over.x, over.z) - level(over.x, over.z) : framed?.aloft ?? up) - aloft) * follow * (closest && framed && !over ? 1 : 0.3);
     // Whoever lets go of the bus or of themselves stays that close to the ground.
     if (closest && over) { framed = { aloft, distance: goal.distance }; goal.distance = Math.max(FOLLOWED, goal.distance); }
@@ -1074,13 +1074,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     if (wash && !wash.step(dt, flow, away)) { wash.dispose(); wash = null; }
     if (roofPaint?.step(still ? 0 : dt, look.x, look.z)) wake();
     trails?.step(still ? 0 : dt, cam.distance, roams);
-    if (rounds) {
-      const turned = rounds.step(dt, flow, camera.position, look, cam.distance, roams), ride = rounds.ride();
-      if (turned === null) { rounds.dispose(); rounds = null; }
-      // The view stays behind a cart around every corner, and whoever turns it keeps the side that they chose.
-      else if (ride && riding && !roams) Object.assign(goal, { x: ride.x, z: ride.z, angle: goal.angle - turned });
-      else if (ride) rounds.set({ ride: null });
-    }
+    if (rounds && !rounds.step(dt, flow, camera.position, look, cam.distance, roams)) { rounds.dispose(); rounds = null; }
     road?.step(flow, camera.position, Boolean(person || vehicle));
     charging?.step(still ? 0 : dt, camera.position);
     if (buses) {
@@ -1091,11 +1085,17 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
         const spot = buses.anchor(what, walking);
         if (!spot) busInfo!.close();
         else {
-          if ("bus" in what && riding && !walking) Object.assign(goal, { x: spot.x, z: spot.z });
           const v = spot.project(camera);
           busInfo!.follow((v.x * 0.5 + 0.5) * width, (0.5 - v.y * 0.5) * height, v.z < 1, width, height);
         }
       }
+    }
+    if (roams) ride = null;
+    const seat = ride?.at();
+    if (seat) {
+      Object.assign(goal, { x: seat.x, z: seat.z });
+      // The view stays behind a cart around every corner, and whoever turns it keeps the side that they chose.
+      if (seat.turn !== undefined) { goal.angle -= swing(ride!.way ?? seat.turn, seat.turn); ride!.way = seat.turn; }
     }
     city.pictures.update(renderer, dt, place.center[0], still, wake, flow);
     // Other traffic still moves, but not through the car that the view follows.
@@ -1332,7 +1332,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   const two = () => { const [a, b] = [...fingers.values()]; return { gap: Math.hypot(a[0] - b[0], a[1] - b[1]), lean: Math.atan2(b[1] - a[1], b[0] - a[0]) }; };
   /** Slides the map with the pointer, so the ground stays under it. */
   const slide = (dx: number, dy: number) => {
-    riding = false;
+    ride = null;
     const over = () => groundAt(goal.x, goal.z) - level(goal.x, goal.z), was = closest && framed && goal.distance < 250 ? over() : null;
     const per = (2 * goal.distance * Math.tan((camera.fov * Math.PI) / 360)) / height, across = -dx * per, along = (-dy * per) / Math.max(0.35, Math.sin(goal.rise));
     goal.x += Math.cos(goal.angle) * across + Math.sin(goal.angle) * along;
@@ -1363,7 +1363,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   }) : null;
   /** Goes `by` times as far away, toward or away from a spot on the screen, in pixels. The bus and the person that the view follows stay in its middle. */
   const zoomBy = (by: number, at?: [px: number, py: number], twist = 0) => {
-    if (closer && !person && !riding && !follows) return closer.zoom(by, at, twist);
+    if (closer && !person && !ride && !follows) return closer.zoom(by, at, twist);
     goal.angle += twist;
     goal.distance = Math.max(closest ? FOLLOWED : nearest, goal.distance * by);
     nudge();
@@ -1632,7 +1632,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     if (!file || gone()) return;
     buses = busesOf({ file, ground: city.surface, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, defines: city.skin.defines, small: city.closeUp.small, scale: city.scale, dense, decks: data.decks ?? [], cars: () => city.cars, stopsWithLines });
     city.share(buses.bodies);
-    busInfo = busCard(box, buses, wake, () => { riding = false; }, busNote, busClose);
+    busInfo = busCard(box, buses, wake, () => { ride = null; }, busNote, busClose);
     // Nothing draws by itself for people who prefer less motion, but the times go on.
     if (still) minutes ??= setInterval(wake, 60_000);
     wake();
@@ -1684,7 +1684,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     zoom(by: number) { zoomBy(by); },
     turn() { goal.angle += Math.PI / 4; nudge(); },
     tilt() { goal.rise = goal.rise > 0.9 ? home.rise : goal.rise > 0.5 ? 1.3 : 0.7; nudge(); },
-    reset() { riding = false; focusHeight = undefined; framed = null; Object.assign(goal, home, { angle: home.angle + Math.round((goal.angle - home.angle) / (2 * Math.PI)) * 2 * Math.PI }); nudge(); },
+    reset() { ride = null; focusHeight = undefined; framed = null; Object.assign(goal, home, { angle: home.angle + Math.round((goal.angle - home.angle) / (2 * Math.PI)) * 2 * Math.PI }); nudge(); },
     /** The same pose, but no lower over the houses than elsewhere, except for something small. Only changes anything with `closest`, for what a page shows by itself. */
     settled(pose: CameraPose): CameraPose {
       if (!closest) return pose;
@@ -1705,7 +1705,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       if (pose.lift !== undefined) framed = { aloft: aloft = pose.lift, distance: next.distance };
       else if (closest) framed = null;
       nearest = Math.min(NEAREST, next.distance);
-      riding = false;
+      ride = null;
       Object.assign(goal, next);
       Object.assign(cam, next);
       aim();
@@ -1727,7 +1727,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     /** Whether the cities next door that are in view have been drawn. */
     joined: () => next?.settled() ?? true,
     /** Moves the view to a latitude and longitude, from this many meters away. */
-    goTo(at: [lat: number, lon: number], distance = 800) { riding = false; const [x, y] = flat(at); flyTo({ x: x / 2, z: -y / 2, distance }); nudge(); },
+    goTo(at: [lat: number, lon: number], distance = 800) { ride = null; const [x, y] = flat(at); flyTo({ x: x / 2, z: -y / 2, distance }); nudge(); },
     /** Highlights a building, or a peak or waterfall with a page, by its map id and moves to it. With null, whatever is chosen is let go. */
     select: (building: string | null) => (building === null ? letGo() : select(building, true)),
     /** Chooses whatever is at a spot on the screen, from -1 to 1 each way, while someone walks. It leaves them where they are. Without a spot it takes what the view aims at, which resize() puts a little below the middle. It says whether anything is there, even if its page takes a moment. */
@@ -1791,14 +1791,14 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       if (!spot) { mark?.remove(); mark = null; }
       else (mark ??= hereOf({ ground: groundAt, scene: city.scene, spot: spotOf, dense, still })).set(spot);
       follows = follow && Boolean(mark);
-      if (follows) riding = false;
+      if (follows) ride = null;
       wake();
     },
     /** Moves the view to a stop of the tour and leaves it for people to click. */
     show(stop: Landmark) {
       const s = parkSights[stop.id], at = s?.at ?? stop.at;
       if (!at || person || gone()) return;
-      riding = false;
+      ride = null;
       select(null);
       const [x, y] = flat(at), distance = s ? (s.kind === "peak" ? 2500 : s.kind === "fall" ? Math.min(2600, Math.max(900, (s.height ?? 0) * 3.2)) : 3200) : 0, mine = solids().filter((o) => o.id === stop.id);
       if (!mine.length) { flyTo({ x: x / 2, z: -y / 2, distance: distance || 480, ...(s && { angle: facing(x / 2, -y / 2, distance), rise: s.kind === "peak" ? 0.08 : s.kind === "fall" ? 0.16 : 0.4 }) }); return nudge(); }
@@ -1978,33 +1978,29 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     /**
      * Tours of dustcarts. `show` lays the streets of their districts on the ground with their carts, or takes them away with null. `at` sets their
      * clock, in seconds from the start of the tours, and `play` lets it run: as fast as in life close by, and faster from far above. With `ride`, the
-     * view stays behind the cart of a district until someone moves the map, from its next halt on or from its first one on the street `along`. A tap
-     * on a street or a cart goes to `onRound`, and `choose` does the same as such a tap.
+     * view stays with the cart of a district until someone moves the map. `meetRound` says from where. A tap on a street or a cart goes to `onRound`,
+     * and `choose` does the same as such a tap.
      */
-    async rounds(next: { show?: import("./rounds.ts").Rounds | null; at?: number; play?: boolean; ride?: number | null; along?: string; choose?: import("./rounds.ts").RoundTap | null }) {
+    async rounds(next: { show?: import("./rounds.ts").Rounds | null; at?: number; play?: boolean; ride?: number; choose?: import("./rounds.ts").RoundTap | null }) {
       if (next.show !== undefined) touring = next.show;
       if (!rounds) {
         if (!touring) return;
         const { roundsOf } = await import("./rounds.ts");
         if (gone() || !touring) return;
-        rounds ??= roundsOf({ ground: city.surface, decks: data.decks ?? [], scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, defines: city.skin.defines, small: city.closeUp.small, scale: city.scale, dense, bodies: carts, still, wake });
+        rounds ??= roundsOf({ file: touring.file, ground: city.surface, decks: data.decks ?? [], scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, defines: city.skin.defines, small: city.closeUp.small, scale: city.scale, dense, bodies: carts, rest: breath, still, wake });
       }
-      if (next.show !== undefined) { if (rounds.chosen) { rounds.choose(null); onRound?.(null); } rounds.show(touring); }
-      const to = rounds.set(next);
-      if (to && next.ride !== undefined) {
-        letGo(); follows = false; riding = true;
-        // Whoever flew there with the view of `meetRound` is there already.
-        if (Math.hypot(goal.x - to.x, goal.z - to.z) > 60 || goal.distance > 2 * BEHIND.distance) flyTo({ x: to.x, z: to.z, distance: BEHIND.distance, rise: BEHIND.rise, angle: BEHIND.beside - to.turn });
-        nudge();
-      }
+      if (next.show !== undefined) { if (rounds.chosen) { rounds.choose(null); onRound?.(null); } await rounds.show(touring); }
+      // They can be gone by now.
+      if (gone() || !rounds) return;
+      rounds.set(next);
+      const { ride: district } = next;
+      if (district !== undefined && rounds.cart(district)) { letGo(); follows = false; ride = { at: () => rounds?.cart(district) ?? null }; nudge(); }
       if (next.choose !== undefined) { letGo(); onRound?.(rounds.choose(next.choose)); }
     },
-    /** Brings the tours to the next halt of the cart in a district, or to its first one on the street `along`, and holds them there. It gives the view of that cart, for a page that flies there before it rides along, or null without one. */
+    /** Where someone best joins the cart of a district, shortly before its next halt or before its first one on the street `along`: `at` for the clock of `rounds`, and the view of the cart at that moment. A page flies there and then rides along. Null when that cart isn't out. */
     meetRound(district: number, along?: string) {
-      const to = rounds?.set({ ride: district, along, play: false });
-      if (!to) return null;
-      rounds!.set({ ride: null });
-      return { at: latLon(to.x, to.z), facing: ((to.turn - BEHIND.beside) * 180) / Math.PI, distance: BEHIND.distance, rise: BEHIND.rise, lift: 3 };
+      const at = rounds?.meets(district, along) ?? null, to = at === null ? null : rounds!.cart(district, at);
+      return to && { at: at!, pose: { at: latLon(to.x, to.z), facing: ((to.turn - BEHIND.beside) * 180) / Math.PI, distance: BEHIND.distance, rise: BEHIND.rise, lift: 3 } };
     },
     roundStatus: () => rounds?.status() ?? null,
     /** For tests: where a spot `high` meters above the ground is on the screen, from -1 to 1 each way, and how many meters in front of it something else is drawn. Only with `closest`. */
@@ -2264,7 +2260,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       if (!person) { wake(); return; }
       collisionSquares = [];
       collisionSolids = [];
-      riding = false;
+      ride = null;
       flyTo({ x: person.at.x, z: person.at.z, ...(closest && { distance: Math.max(NEAREST, goal.distance) }) });
       takeOff();
       person.leave(); person = null;

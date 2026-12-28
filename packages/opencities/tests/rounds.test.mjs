@@ -54,15 +54,19 @@ const shownWith = (still) => {
   globalThis.document = { createElement: () => ({ getContext: () => g }) };
   try {
     const bodies = [], scene = new THREE.Scene(), uniforms = { uFar: { value: 5000 }, uNight: { value: 0 }, uSun: { value: new THREE.Vector3(0, 1, 0) } };
-    const rounds = roundsOf({ scene, ground: () => 3, decks: [], uniforms, defines: {}, small: false, scale: { value: 1000 }, dense: () => 1, bodies, still, wake: () => {} });
+    const rounds = roundsOf({ file, scene, ground: () => 3, decks: [], uniforms, defines: {}, small: false, scale: { value: 1000 }, dense: () => 1, bodies, rest: async () => {}, still, wake: () => {} });
     return { rounds, bodies, scene, step: (dt, distance = 60) => rounds.step(dt, still ? 0 : dt, new THREE.Vector3(0, 40, 30), new THREE.Vector3(), distance, false) };
   } finally { delete globalThis.document; }
 };
 const wanted = { file, colors: ["#ff0000"], run: [0], bin: "#4a5058" };
 
-test("the tours run by the clock of the page, as fast as in life close by and faster from above", () => {
+test("the tours run by the clock of the page, as fast as in life close by and faster from above", async (t) => {
+  // Every look at the clock is a tenth of a second later, so the tours are laid in many pieces.
+  let ms = 0; t.mock.method(performance, "now", () => (ms += 100));
   const { rounds, bodies, step, scene } = shownWith(false);
-  rounds.show(wanted); rounds.set({ play: true });
+  const laid = rounds.show(wanted); step(0.05);
+  assert.equal(rounds.status(), null, "nothing shows until all of it is there");
+  await laid; rounds.set({ play: true });
   for (let i = 0; i < 20; i++) step(0.05);
   assert.ok(Math.abs(rounds.status().at - 1) < 0.01 && rounds.status().pace === 1);
   assert.ok(bodies.length === 4, "cars know where the cart is");
@@ -70,20 +74,23 @@ test("the tours run by the clock of the page, as fast as in life close by and fa
   assert.ok(Math.abs(rounds.status().pace - plan.long / 90) < 0.01);
   assert.equal(bodies.length, plan.long / 90 > 2 ? 0 : 4);
   // Someone joins right before the next halt, on the street they ask for.
-  const to = rounds.set({ ride: 0, along: "Example Street" });
-  assert.ok(Math.abs(to.y ?? to.z) < 8 && rounds.ride());
-  assert.ok(rounds.status().at < plan.legs[0].halts[0].come && rounds.status().at > plan.legs[0].halts[0].come - 7);
+  const at = rounds.meets(0, "Example Street"), { come } = plan.legs[0].halts[0];
+  assert.ok(at < come && at > come - 7 && Math.abs(rounds.cart(0, at).z) < 8);
+  assert.deepEqual([rounds.meets(1), rounds.cart(1)], [null, null], "that cart isn't out");
+  // Another choice wins over one that is still being laid.
+  const late = rounds.show({ ...wanted, colors: ["#00ff00"] }); await rounds.show({ ...wanted, bin: "#f5c518" }); await late;
+  assert.ok(rounds.status().at > 0, "the same tours go on");
   rounds.set({ at: 1e9 }); step(0.05);
   assert.deepEqual([rounds.status().at, rounds.status().carts[0].emptied, rounds.status().playing], [plan.long, 4, false]);
   rounds.show(null);
-  let last = 0; for (let i = 0; i < 20 && last !== null; i++) last = step(0.05);
-  assert.equal(last, null, "nothing is left to draw");
+  let last = true; for (let i = 0; i < 20 && last; i++) last = step(0.05);
+  assert.equal(last, false, "nothing is left to draw");
   rounds.dispose(); assert.equal(scene.children.length, 0);
 });
 
-test("nothing moves by itself for people who prefer less motion", () => {
+test("nothing moves by itself for people who prefer less motion", async () => {
   const { rounds, step } = shownWith(true);
-  rounds.show(wanted); rounds.set({ play: true }); step(0.05);
+  await rounds.show(wanted); rounds.set({ play: true }); step(0.05);
   assert.deepEqual([rounds.status().at, rounds.status().playing], [0, false]);
   rounds.set({ at: plan.long / 2 }); step(0);
   assert.ok(rounds.status().at === plan.long / 2);
