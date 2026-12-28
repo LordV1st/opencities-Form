@@ -3,7 +3,7 @@
   "name": "Garten und Einfahrt",
   "by": "LordV1st",
   "checked": "2026-12-28",
-  "notes": "The ground of the garden, which is level up to its fences. The map has a height every 2 meters there, so the edge toward the lower field ran through the lawn. `by` brings the average of the corners to 97.30 m above the sea, as in the middle of the garden.",
+  "notes": "The hedges and fences of a garden, and its ground, which is level up to the fences. They follow the state's aerial photo of March 2026 (Geobasis NRW) and private photos of December 2026, which aren't published. The map has a height every 2 meters there, so the edge toward the lower field ran through the lawn. `by` brings the average of the corners to 97.30 m above the sea, as in the middle of the garden. The strips and boards that hide what lies behind some fences are part of the model garten-mit-carport, and so are the thujas beside the driveway. The low yew hedge is only the dark inside of those, where nobody can walk through.",
   "ground": [
     {
       "outline": [
@@ -67,7 +67,7 @@
       ],
       "kind": "privet",
       "tall": 2,
-      "wide": 0.88
+      "wide": 0.9
     },
     {
       "line": [
@@ -81,8 +81,103 @@
         ]
       ],
       "kind": "beech",
-      "tall": 1.15,
+      "tall": 1.2,
       "wide": 0.8
+    },
+    {
+      "line": [
+        [
+          51.8183252,
+          8.1278262
+        ],
+        [
+          51.8182668,
+          8.1278273
+        ]
+      ],
+      "kind": "yew",
+      "tall": 1.4,
+      "wide": 0.3
+    }
+  ],
+  "fences": [
+    {
+      "line": [
+        [
+          51.8184589,
+          8.1274276
+        ],
+        [
+          51.8184586,
+          8.1273833
+        ],
+        [
+          51.818332,
+          8.1273857
+        ]
+      ],
+      "kind": "darkWires",
+      "tall": 1.2
+    },
+    {
+      "line": [
+        [
+          51.8184589,
+          8.1274276
+        ],
+        [
+          51.8184608,
+          8.1276996
+        ]
+      ],
+      "kind": "darkWires",
+      "tall": 1.1
+    },
+    {
+      "line": [
+        [
+          51.8184619,
+          8.1276996
+        ],
+        [
+          51.8184627,
+          8.1278193
+        ],
+        [
+          51.8184357,
+          8.1278198
+        ]
+      ],
+      "kind": "darkWires",
+      "tall": 1.4
+    },
+    {
+      "line": [
+        [
+          51.8183755,
+          8.1278199
+        ],
+        [
+          51.8183274,
+          8.1278208
+        ]
+      ],
+      "kind": "darkWires",
+      "tall": 1.8
+    },
+    {
+      "line": [
+        [
+          51.8183318,
+          8.1277242
+        ],
+        [
+          51.8183432,
+          8.127724
+        ]
+      ],
+      "kind": "darkWires",
+      "tall": 1
     }
   ]
 }

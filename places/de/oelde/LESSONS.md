@@ -237,10 +237,8 @@ The map began as a square of 6 km around the market square, and the villages of 
 
 ## A home and its garden in full detail
 
-`node site/scripts/art/oelde-carporthaus.mjs` draws the twelfth home there with its carport and its garden, as two models, and `haus` or `garten` only one of them. Its clipped hedges and the level ground of its plot are entries in `extras/haus-mit-carport.json`. Run the garden again after the ground was made new.
+`oelde-carporthaus.mjs` draws the twelfth home there with its garden as two models. Its hedges, fences and level ground are in `extras/haus-mit-carport.json`.
 
-- **Turn photos of the ground into maps.** Once the camera of a photo is known, its picture of a flat driveway or terrace can be laid out from above, at so many pixels a meter. Slabs, beds and covers of drains can then be read to a few centimeters, and the aerial photo shows whether it fits.
-- **Level a plot in `extras` before drawing its garden.** The map's ground has a height every 2 m, so a slope beyond the fence began in the middle of the lawn. A `ground` with `level` puts that right. `by` counts from the average of the corners, so work it out again after the ground or the outline changed.
-- **Take corners from the kit of the house.** The garden first had a wall of the store typed in from an older drawing, and a strip of 20 cm in the carport had no paving.
-- **A picture from `fromSvg` that repeats needs `repeats: true`,** or a dark line shows wherever it begins again.
-- **Look at what the phone's file holds.** Pictures made up 78% of the garden's. `phone: 768` and smaller pictures of gravel and leaves took a third off, and nothing looked different.
+- **Turn photos of the ground into maps.** With the camera of a photo known, a flat driveway in it can be laid out from above, and slabs and beds read to a few centimeters.
+- **Level a plot in `extras` first.** A slope beyond the fence began in the middle of the lawn. `by` counts from the average of the corners.
+- **Fences and hedges belong in `extras`.** In an open model, people walk through them.

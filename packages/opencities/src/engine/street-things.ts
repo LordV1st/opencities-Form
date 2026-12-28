@@ -26,7 +26,7 @@ type Copy = { shape: ShapeName; x: number; z: number; up: number; turn: number; 
 
 /** How far away things are drawn, how far someone moves before they are chosen again, and how far away the map must be to leave them all out. */
 const LIT = 520, REST = 260, AGAIN = 36, HIGH = 900;
-const POSTS: ShapeName[] = [...Object.values(LAMPS).map((l) => l.shape), "post", "stem"];
+const POSTS: ShapeName[] = [...Object.values(LAMPS).map((l) => l.shape), "post", "darkPost", "stem"];
 
 /** The lamps, benches and signs beside the streets. Only those near the eye are drawn. */
 export function streetThingsOf({ file, ground, scene, uniforms, defines: known, small, dense, wake }: Host) {
@@ -52,7 +52,7 @@ export function streetThingsOf({ file, ground, scene, uniforms, defines: known, 
   for (const [e, n, striped] of file.bollards) { const [x, z] = at(e, n); add("bollard", x, z, 0, [1, striped, 0, 0]); solid.push({ x, z, r: 0.06, tall: 1 }); }
   /** A flat sign a little in front of its post. */
   const plate = (x: number, z: number, t: number, middle: number, entry: string, back: string | null, ahead = 0.045) => { const [wide, high] = SIGNS[faceOf(entry)[0]].size; add("face", x + Math.sin(t) * ahead, z + Math.cos(t) * ahead, t, [cellOf(entry), back === null ? -1 : cellOf(back), wide, high], middle); };
-  const upright = (x: number, z: number, tall: number) => { add("post", x, z, 0, [tall, 0, 0, 0]); solid.push({ x, z, r: 0.05, tall }); };
+  const upright = (x: number, z: number, tall: number, dark = false) => { add(dark ? "darkPost" : "post", x, z, 0, [tall, 0, 0, 0]); solid.push({ x, z, r: 0.05, tall }); };
   for (const [e, n, turn, ...plates] of file.signs) {
     const [x, z] = at(e, n), t = facing(turn), first = faceOf(plates[0]), [wide, high] = SIGNS[first[0]].size;
     if (first[0] === "310" || first[0] === "386.3") {
@@ -75,14 +75,14 @@ export function streetThingsOf({ file, ground, scene, uniforms, defines: known, 
   }
   for (const [e, n, turn, name] of file.boards) { const [x, z] = at(e, n), t = facing(turn), [wide, high] = SIGNS.board.size; for (const s of [-1, 1]) upright(x + Math.cos(t) * s * wide * 0.46, z - Math.sin(t) * s * wide * 0.46, 1 + high); plate(x, z, t, 0.95 + high / 2, name ? `board|${name}` : "board", null, 0.04); }
   for (const [kind, high, ...line] of file.fences ?? []) {
-    const [shape, { panel }] = Object.entries(FENCES)[kind] as [ShapeName, { panel: number }], tall = high / 10, spots = Array.from({ length: line.length / 2 }, (_, i) => at(line[i * 2], line[i * 2 + 1]));
-    upright(...spots[0], tall);
+    const [shape, { panel, dark }] = Object.entries(FENCES)[kind] as [ShapeName, (typeof FENCES)[string]], tall = high / 10, spots = Array.from({ length: line.length / 2 }, (_, i) => at(line[i * 2], line[i * 2 + 1]));
+    upright(...spots[0], tall, dark);
     for (let i = 1; i < spots.length; i++) {
       const [ax, az] = spots[i - 1], dx = spots[i][0] - ax, dz = spots[i][1] - az, long = Math.hypot(dx, dz), n = Math.max(1, Math.round(long / panel)), wide = long / n;
       for (let k = 0; k < n; k++) {
         const on = (t: number) => [ax + dx * t, az + dz * t] as const, [x, z] = on((k + 0.5) / n);
         copies.push({ shape, x, z, up: 0, turn: -Math.atan2(dz, dx), own: [1, wide, tall, 0], far: REST, size: [wide, tall] });
-        upright(...on((k + 1) / n), tall);
+        upright(...on((k + 1) / n), tall, dark);
         for (let o = 0.3; o < wide; o += 0.3) { const [px, pz] = on((k + o / wide) / n); solid.push({ x: px, z: pz, r: 0.18, tall }); }
       }
     }
@@ -99,7 +99,7 @@ export function streetThingsOf({ file, ground, scene, uniforms, defines: known, 
   const { canvas, across, down } = sheetOf([...cells.keys()], small ? 160 : 288), faces = keep(new THREE.CanvasTexture(canvas));
   faces.anisotropy = 8; faces.premultiplyAlpha = true;
   const uPixel = { value: 0.001 }, sun = uniforms.uSun, meshes = (Object.keys(SHAPES) as ShapeName[]).filter((s) => copies.some((c) => c.shape === s)).map((shape) => {
-    const mine = copies.filter((c) => c.shape === shape), far = mine[0].far, defines = { ...(shape === "face" && { SIGN: 1 }), ...(shape === "wires" && { WIRES: 1 }), ...(POSTS.includes(shape) && { POST: 1 }) }, paint = { ...uniforms, uFaces: { value: faces }, uGrid: { value: new THREE.Vector2(across, down) }, uPixel, uEnd: { value: far } };
+    const mine = copies.filter((c) => c.shape === shape), far = mine[0].far, defines = { ...(shape === "face" && { SIGN: 1 }), ...((shape === "wires" || shape === "darkWires") && { WIRES: 1 }), ...(POSTS.includes(shape) && { POST: 1 }) }, paint = { ...uniforms, uFaces: { value: faces }, uGrid: { value: new THREE.Vector2(across, down) }, uPixel, uEnd: { value: far } };
     const g = keep(SHAPES[shape]()), own = new THREE.InstancedBufferAttribute(new Float32Array(mine.length * 4), 4), foot = new THREE.InstancedBufferAttribute(new Float32Array(mine.length), 1);
     g.setAttribute("aOwn", own); if (shape === "face") g.setAttribute("aFoot", foot);
     const thing = keep(new THREE.InstancedMesh(g, keep(new THREE.ShaderMaterial({ defines, vertexShader: thingVertex, fragmentShader: thingFragment, uniforms: paint, side: THREE.DoubleSide })), mine.length));

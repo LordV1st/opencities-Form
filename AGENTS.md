@@ -342,7 +342,7 @@ Write `extras/<name>.json`, one file for each spot. Everything is in latitude an
 ```
 
 - **Things:** `signs`, `benches`, `tables`, `bins`, `lamps`, `letters`, `bollards` and `boards`. `facing` is the compass direction that they look at. The `plates` of a sign go from top to bottom, and `SIGNS` in `engine/street-signs.ts` lists those that can be drawn.
-- **Fences** are `wires` (steel mats), `boards` or `rails`, along a `line` of two or more spots. People can't walk through them.
+- **Fences** are `wires` (steel mats), `darkWires` (the same with dark paint), `boards` or `rails`, along a `line` of two or more spots. People can't walk through them.
 - **Trees** can have a `shape` from `engine/tree-shapes.mjs`. A tree that stands within `near` meters already, usually 1, only gets the shape.
 - **`ground`** raises or lowers the ground `by` some meters inside an `outline`, or makes it `level`. The change ends softly `over` some meters around it, usually 2. The ground has a height every 2 meters there.
 - **`clear`** takes away `trees` or `things` inside outlines, for example where a new building stands on old data.

@@ -1,7 +1,7 @@
-// The garden and the driveway around the house of oelde-carporthaus-haus.mjs, on the same grid: paving, beds, fences, a swing and trees as they look in winter.
+// The garden and the driveway around the house of oelde-carporthaus-haus.mjs, on the same grid: paving, beds, a swing and trees as they look in winter.
 // Where everything lies was read in the state's aerial photo of March 2026 and in photos that were turned into maps of the ground. The photos were only looked at and measured: every picture is drawn by the code below.
-// extras/haus-mit-carport.json levels the ground here first, and holds the clipped hedges. The map's own heights cut off the edge toward the field.
-import { cloud, EMPTY, fromSvg, hash, painted, tuft } from "./oelde-park-kit.mjs";
+// extras/haus-mit-carport.json levels the ground here first, and holds the hedges and fences. The map's own heights cut off the edge toward the field.
+import { cloud, EMPTY, fromSvg, hash, tuft } from "./oelde-park-kit.mjs";
 import { BACK, DEEP, EAST, H as HOUSE, IN, STORE, WALL, WEST, X, Y, ZERO } from "./oelde-carporthaus-kit.mjs";
 import { chances, grid, pen, relief, rgb, smooth, tone } from "./oelde-rathaus-kit.mjs";
 import { around, evergreen, gully, leaves, pave, pieces, twigs } from "./oelde-rathaus-things.mjs";
@@ -22,14 +22,12 @@ const slabs = (tones, { lichen = 0, joint, k }) => {
 };
 /** A lawn in winter: short blades, with yellow and mossy patches. */
 const grass = () => { const fine = grid(512, (u, v) => cloud(u, v, 110, 3, 2)), tufts = grid(256, (u, v) => cloud(u, v, 26, 5, 2)), wide = grid(128, (u, v) => cloud(u, v, 5, 7, 3)); return relief(512, 512, (u, v) => { const f = fine(u, v), t = tufts(u, v), dry = smooth(0.56, 0.74, wide(u, v)) * 0.5, up = f * 0.65 + t * 0.35; return [...[72, 88, 38].map((c, q) => (c + ([100, 94, 52][q] - c) * dry) * (0.5 + up)), up]; }); };
-/** Steel mats, half a meter wide and 40 cm high: upright wires every 5 cm, and double wires across every 20 cm. */
-const mat = () => Object.assign(painted(256, 256, (u, v) => [255, 255, 255, abs(((u * 10) % 1) - 0.5) < 0.05 || abs(abs(((v * 2) % 1) - 0.5) - 0.06) < 0.016 ? 255 : EMPTY]), { cutout: true });
 /** Thin twigs of a clipped hedge that has lost most of its leaves. */
 const sprigs = ({ barks, leaf, many, k }) => Object.assign(async () => {
   const c = chances(k), px = 256, list = [];
   for (let i = 0; i < 46; i++) { const a = c() * 2 * PI, [x, y] = [px / 2 + (c() - 0.5) * 90, px / 2 + (c() - 0.5) * 90], l = 40 + c() * 70, b = a + (c() - 0.5) * 0.9, [mx, my] = [x + cos(a) * l * 0.55, y + sin(a) * l * 0.55]; list.push(`<path d="M${x.toFixed(1)} ${y.toFixed(1)}L${mx.toFixed(1)} ${my.toFixed(1)}L${(mx + cos(b) * l * 0.5).toFixed(1)} ${(my + sin(b) * l * 0.5).toFixed(1)}" fill="none" stroke="${barks[i % barks.length]}" stroke-width="${(1.6 + c() * 2.2).toFixed(1)}"/>`); }
   for (let i = 0; i < many; i++) { const a = c() * 2 * PI, r = sqrt(c()) * 104, l = 9 + c() * 8; list.push(`<ellipse cx="${(px / 2 + r * cos(a)).toFixed(1)}" cy="${(px / 2 + r * sin(a)).toFixed(1)}" rx="${l.toFixed(1)}" ry="${(l * 0.5).toFixed(1)}" transform="rotate(${(c() * 180).toFixed(0)} ${(px / 2 + r * cos(a)).toFixed(1)} ${(px / 2 + r * sin(a)).toFixed(1)})" fill="${tone(leaf[floor(c() * leaf.length)], 0.75 + c() * 0.45)}"/>`); }
-  return fromSvg(px, px, `<rect width="${px}" height="${px}" fill="${barks[0]}" fill-opacity="${EMPTY / 255}"/>${list.join("")}`)();
+  return { ...await fromSvg(px, px, `<rect width="${px}" height="${px}" fill="${barks[0]}" fill-opacity="${EMPTY / 255}"/>${list.join("")}`)(), repeats: true };
 }, { cutout: true });
 
 export const GARDEN = [
@@ -39,15 +37,14 @@ export const GARDEN = [
   twigs({ tones: ["#4a5f2f", "#566c34", "#3d5128", "#6a7638"], dark: "#263318", count: 300, long: 24, thin: 0.3, k: 14 }),
   twigs({ tones: ["#4f6a31", "#5d7838", "#415827", "#4d6830", "#56702f", "#66803c", "#a9742c"], dark: "#26331a", count: 230, long: 26, thin: 0.75, k: 17 }),
   twigs({ tones: ["#7d4a2e", "#8f5a38", "#643828", "#a27c44", "#7c7c3a", "#6f4230"], dark: "#38231a", count: 260, long: 24, thin: 0.8, k: 21 }),
-  mat(),
   tuft(256, 384, 90, 16, 7, ["#8f8a4e", "#545c2a", "#ab9a78"], 1.25), tuft(256, 384, 30, 0, 11, ["#9a3c28", "#5c261e", "#a84c34"], 1.1),
   twigs({ tones: ["#a24a72", "#b9628a", "#8a3c5e", "#c98aa0"], dark: "#4c2738", count: 240, long: 20, thin: 0.35, k: 31 }),
   grass(), twigs({ tones: ["#b5432a", "#cf7a2c", "#98301f", "#d79a3a"], dark: "#6a2c1a", count: 9, long: 62, thin: 0.55, k: 6 }),
 ];
 const flat = (picture, size, usual, color = "#ffffff") => ({ kind: 12, color, picture, size, flat: usual, under: 7 }), cards = (picture, usual, color = "#ffffff") => ({ kind: 11, color, picture, flat: usual, under: 7 }), dull = (color) => ({ kind: 7, color }), paint = (color) => ({ kind: 4, color });
 const L = {
-  terrace: flat(0, [1.68, 1.68], "#4b4a48"), drive: flat(1, [1.68, 1.68], "#585654"), gravel: flat(2, [1.1, 1.1], "#c4bba7", "#fff2e0"), black: flat(2, [1.1, 1.1], "#3b3a39", "#4c4b4d"), lawn: flat(11, [2.6, 2.6], "#4d6629"), soil: flat(2, [1.4, 1.4], "#46382b", "#5c4838"),
-  thuja: { kind: 7, color: "#3f4f26" }, scale: cards(4, "#465c28", "#a2ab90"), thin: { ...cards(3, "#6d5f40", "#bfa98e"), size: [0.75, 0.75] }, silver: cards(3, "#74785c", "#e2e8dc"), green: cards(5, "#5a7a34"), rust: cards(6, "#87552f"), wires: { kind: 11, color: "#3d4347", picture: 7, size: [0.5, 0.4], flat: "#3d4347", under: 5 }, pampas: cards(8, "#938b52"), dogwood: cards(9, "#8a3a28"), heather: cards(10, "#9a4a6c"), fall: cards(12, "#b0552c"),
+  terrace: flat(0, [1.68, 1.68], "#4b4a48"), drive: flat(1, [1.68, 1.68], "#585654"), gravel: flat(2, [1.1, 1.1], "#c4bba7", "#fff2e0"), black: flat(2, [1.1, 1.1], "#3b3a39", "#4c4b4d"), lawn: flat(10, [2.6, 2.6], "#4d6629"), soil: flat(2, [1.4, 1.4], "#46382b", "#5c4838"),
+  thuja: { kind: 7, color: "#3f4f26" }, scale: cards(4, "#465c28", "#a2ab90"), thin: { ...cards(3, "#6d5f40", "#bfa98e"), size: [0.75, 0.75] }, silver: cards(3, "#74785c", "#e2e8dc"), green: cards(5, "#5a7a34"), rust: cards(6, "#87552f"), pampas: cards(7, "#938b52"), dogwood: cards(8, "#8a3a28"), heather: cards(9, "#9a4a6c"), fall: cards(11, "#b0552c"),
   post: paint("#363c40"), board: paint("#464f57"), wood: dull("#8a5f35"), log: dull("#7a6e55"), concrete: { kind: 1, color: "#77746b" }, pale: { kind: 1, color: "#8f8776" }, iron: dull("#4a3b33"), dark: dull("#1f1f1f"), pot: paint("#4b5157"), planter: paint("#6a7075"), red: paint("#b02a28"), moss: dull("#77803a"), lamp: { kind: 9, color: "#eef0ea" },
   mossy: dull("#5f5d41"), bark: dull("#5b5040"), trunk: dull("#6e6555"), twig: dull("#5d4a3c"), reddish: dull("#7a4a40"),
 };
@@ -96,16 +93,12 @@ function roofTree(P, [x, y], k) {
 
 // ---- Things ----
 
-/** Posts along a fence, about every so many meters. */
-const posts = (P, f, z, tall, every, half) => { const n = max(1, round(f.long / every)); for (let i = 0; i <= n; i++) { const u = (f.long * i) / n; f.box(L.post, u - half, u + half, z - 0.1, z + tall, -half, half, { skip: "b" }); } };
-/** A fence of steel mats between posts from `a` to `b`, with a board of concrete at its foot. */
-function mats(P, a, b, tall, { foot = 0.18 } = {}) {
-  const z = on(a), f = P.wall(H, a, b); f.pane(L.wires, 0, f.long, z + foot, z + tall); posts(P, f, z, tall + 0.05, 2.5, 0.03); if (foot) f.box(L.concrete, 0, f.long, z - 0.6, z + foot, -0.03, 0.03, { skip: "b" });
-}
-/** Dark boards between posts that hide what lies behind them. */
-function screen(P, a, b, tall, look, { board = 0.145, every = 1.8 } = {}) {
-  const z = on(a), f = P.wall(H, a, b); posts(P, f, z, tall + 0.04, every, 0.045);
-  if (P.phone) f.box(look, 0, f.long, z, z + tall, -0.02, 0.02, { skip: "b" });
+/** The board of concrete at the foot of a fence from `a` to `b`. The fences themselves are in extras/haus-mit-carport.json. */
+const foot = (P, a, b) => { const z = on(a), f = P.wall(H, a, b); f.box(L.concrete, 0, f.long, z - 0.6, z + 0.18, -0.03, 0.03, { skip: "b" }); };
+/** Dark boards on a fence that hide what lies behind it. */
+function screen(P, a, b, tall, look, board = 0.145) {
+  const z = on(a), f = P.wall(H, a, b);
+  if (P.plain) f.box(look, 0, f.long, z, z + tall, -0.02, 0.02, { skip: "b" });
   else for (let h = 0.03, i = 0; h + board <= tall + 0.01; h += board, i++) f.box(look, 0, f.long, z + h, z + h + board - 0.012, -0.018, 0.018, { skip: "b", tint: tone(look.color, 0.92 + 0.16 * hash(i, 3)) });
 }
 /** A swing's frame of round and square timber without its seats. */
@@ -141,10 +134,10 @@ function paving(P) {
 }
 /** Everything that grows on the west side and behind the house. */
 function lawn(P) {
-  // West: mats toward the field, with dogwood and pampas grass in front of them.
-  mats(P, [-12, 10.3], [-12, -1.1], 1.2); stems(P, L.pampas, [-11.3, -0.45], 0.8, 1.65, 1); stems(P, L.pampas, [-11.25, 9.7], 0.85, 1.75, 2); stems(P, L.dogwood, [-11.4, 3.1], 0.65, 1.55, 3); stems(P, L.dogwood, [-11.4, 4.75], 0.6, 1.6, 4); mounds(P, L.rust, [[-11.2, 8.1, 0.62, 0.62], [-11.3, 6.6, 0.3, 0.35]], 5, { many: 55 });
+  // West: the foot of the fence toward the field, with dogwood and pampas grass in front of it.
+  foot(P, [-12, 12.98], [-12, -1.1]); stems(P, L.pampas, [-11.3, -0.45], 0.8, 1.65, 1); stems(P, L.pampas, [-11.25, 9.7], 0.85, 1.75, 2); stems(P, L.dogwood, [-11.4, 3.1], 0.65, 1.55, 3); stems(P, L.dogwood, [-11.4, 4.75], 0.6, 1.6, 4); mounds(P, L.rust, [[-11.2, 8.1, 0.62, 0.62], [-11.3, 6.6, 0.3, 0.35]], 5, { many: 55 });
   // North: a thin hedge along the same kind of fence, and boards around the seat in the corner.
-  mats(P, [9.8, 12.98], [-8.9, 12.98], 1.15); mats(P, [17.9, 13.1], [9.8, 13.1], 1.4); screen(P, [18.05, 13.1], [18.05, 10.1], 1.3, L.board, { board: 0.19 }); screen(P, [-12, 12.98], [-12, 10.35], 1.15, L.board); screen(P, [-8.95, 12.98], [-12, 12.98], 1.15, L.board);
+  foot(P, [9.8, 12.98], [-12, 12.98]); foot(P, [18.05, 13.1], [9.8, 13.1]); screen(P, [18.05, 13.1], [18.05, 10.1], 1.3, L.board, 0.19); screen(P, [-12, 12.98], [-12, 10.35], 1.15, L.board); screen(P, [-8.95, 12.98], [-12, 12.98], 1.15, L.board);
   for (const y of [12.42, 12.72]) P.wall(H, [-8.7, y], [9.7, y]).pane(L.thin, 0, 18.4, on([0, 12]), on([0, 12], 1.12));
   const c = chances(77); if (!P.phone) leaves(P, H, L.thin, 420, 0.36, c, () => { const s = c() < 0.75 ? -1 : 1; return { at: [-8.7 + c() * 18.4, 12.57 + s * 0.22, on([0, 12], 0.1 + c() * 1.08)], n: [0, s, 0.15] }; });
   swing(P, [-7.7, -5.3], [7.85, 9.35]);
@@ -160,18 +153,16 @@ function lawn(P) {
 }
 /** The front of the plot: the driveway with a bed at each side, and what stands between it and the next house. */
 function front(P) {
-  // Thujas on a low wall, and a fence with gray strips beside the way to the store.
-  for (let i = 0; i < 9; i++) { const [x, y] = [18.35, -2.35 - i * 0.78]; if (P.light) { if (!i) P.block(H, L.thuja, 17.95, 18.75, -9, -2, on([x, -5], -0.1), on([x, -5], 2.3)); } else evergreen(P, H, [x, y], 0.4, 2.1 + hash(i, 5) * 0.3, L.scale, { k: i + 20, ...(P.phone ? { cards: 40, size: 0.9 } : { cards: 110, size: 0.5 }) }); }
-  if (P.light) return;
-  for (let i = 0; i < (P.phone ? 1 : 25); i++) { const [a, b] = P.phone ? [-9.1, 3.4] : [-9.1 + i * 0.5, -8.61 + i * 0.5]; P.block(H, L.concrete, 17.8, 17.92, a, b, on([17.3, -4], -0.2), on([17.3, -4], 0.44), { tint: tone(L.concrete.color, 0.9 + hash(i, 9) * 0.14) }); }
-  screen(P, [17.98, 3.4], [17.98, -1.95], 1.85, { ...L.board, color: "#59636d" }, { board: 0.19, every: 2.5 }); if (!P.phone) { const f = P.wall(H, [17.95, 3.4], [17.95, -1.95]); f.pane({ ...L.wires, color: "#474f57" }, 0, f.long, on([17.3, 0], 0.44), on([17.3, 0], 1.85), 0.03); }
+  // Thujas on a low wall, and gray strips on the fence beside the way to the store.
+  if (P.light) P.block(H, L.thuja, 17.95, 18.75, -9, -2, on([18.35, -5], -0.1), on([18.35, -5], 2.3)); else for (let i = 0; i < 9; i++) evergreen(P, H, [18.35, -2.35 - i * 0.78], 0.4, 2.1 + hash(i, 5) * 0.3, L.scale, { k: i + 20, ...(P.phone ? { cards: 40, size: 0.9 } : { cards: 110, size: 0.5 }) });
+  for (let i = 0; i < (P.plain ? 1 : 25); i++) { const [a, b] = P.plain ? [-9.1, 3.4] : [-9.1 + i * 0.5, -8.61 + i * 0.5]; P.block(H, L.concrete, 17.8, 17.92, a, b, on([17.3, -4], -0.2), on([17.3, -4], 0.44), { tint: tone(L.concrete.color, 0.9 + hash(i, 9) * 0.14) }); }
+  screen(P, [17.98, 3.4], [17.98, -1.95], 1.8, { ...L.board, color: "#59636d" }, 0.19); if (P.light) return;
   gum(P, [16.95, -3.4], 1, [[-0.28, -0.22], [0.28, -0.22], [0, 0.3]]); gum(P, [16.95, -5.3], 2, [[0.16, 0]]);
   const spots = (x0, x1, y0, y1, n, k) => Array.from({ length: n }, (_, i) => [x0 + hash(i, k) * (x1 - x0), y0 + ((i + hash(i, k + 1)) / n) * (y1 - y0), 0.3, 0.07 + hash(i, k + 2) * 0.1]);
   mounds(P, L.green, spots(16.6, 17.55, -6.4, -2.2, 26, 1), 21); mounds(P, L.green, spots(12.1, 12.7, -6.4, -1.7, 24, 4), 22); mounds(P, L.rust, [...spots(16.6, 17.6, -5.6, -2.4, 9, 7), ...spots(12.1, 12.75, -5.8, -2, 5, 8)].map(([x, y, r]) => [x, y, r, 0.05]), 23, { many: 9, size: 0.2 });
   mounds(P, L.rust, [[12.15, -2.1, 0.3, 0.5], [12.2, -3.3, 0.34, 0.68], [12.15, -4.4, 0.32, 0.6], [17.1, -2.5, 0.42, 0.42]], 24, { many: 42 });
   mounds(P, L.silver, spots(17.85, 18.6, -13.7, -6.9, 17, 11).map(([x, y, r, h]) => [x, y, r + 0.16, 0.32 + h * 1.6]), 25, { many: 46, size: 0.3 });
-  // The gate into the garden, covers of the drain, and the planter beside the front door.
-  mats(P, [11.33, -1.38], [11.33, -0.12], 1.02, { foot: 0 }); for (const h of [0.06, 1]) P.rod(H, L.post, [[11.33, -1.38, on([11.3, -1], h)], [11.33, -0.12, on([11.3, -1], h)]], 0.022, { sides: 4 });
+  // Covers of the drain, and the planter beside the front door.
   gully(P, H, [12.75, -6.78], L.iron, L.dark); lid(P, [12.75, -12.9]); lid(P, [15.1, -13.1]);
   planter(P, [13.22, 3.2], 0, { r: 0.17, tall: 0.62, look: L.pot });
 }
