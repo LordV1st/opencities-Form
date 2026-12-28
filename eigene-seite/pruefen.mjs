@@ -1026,7 +1026,8 @@ if (what !== "quer") {
   expect(/ersetzt keine Beratung/.test(await page.textContent("#page")), "The theme of the roofs doesn't say that it is no advice");
   await wait(3000);
   await shot("solarpotenzial");
-  await page.evaluate(() => { const open = () => document.querySelector("#sheet.card:not([hidden])"); for (let y = 0.5; y > -0.7 && !open(); y -= 0.02) window.oelde.tap(0, y); });
+  // What a roof gives comes a moment after the tap, and only the last tap counts.
+  await page.evaluate(async () => { const open = () => document.querySelector("#sheet.card:not([hidden])"); for (let y = 0.5; y > -0.7 && !open(); y -= 0.02) { window.oelde.tap(0, y); await new Promise((done) => setTimeout(done, 200)); } });
   await areas(() => /Module hin/.test(document.querySelector("#sheet.card")?.textContent), "A tap on a roof doesn't say how much power it could give");
   expect(/bis zu [\d.,]+ Kilowatt/.test(await page.textContent("#page")) && /ersetzt keine Beratung/.test(await page.textContent("#page")), "The card of a roof has the wrong words");
   await wait(1500);
