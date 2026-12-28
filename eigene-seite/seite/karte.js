@@ -110,9 +110,12 @@ const showTheme = (theme, still = false) => {
   }
   reopen(theme);
   showChips();
-  if (!anew || still) return;
+  if (anew && !still) overlook(theme, goal);
+};
+/** Shows what a theme lays on the map, near where people looked before. */
+const overlook = (theme, goal) => {
   // Every theme shows itself: from the side, houses and trees hide most of what it lays on the map. How much room there is for it shows only now.
-  const room = frame(), near = (spots, least, many) => { const all = closest(spots, (spot) => apart(goal.at, spot), many); return all.length ? over(all, room, least) : null; };
+  const room = frame(), near = (spots, least, many, rise) => { const all = closest(spots, (spot) => apart(goal.at, spot), many); return all.length ? over(all, room, least, rise) : null; };
   const pose = theme.over({ ...goal, above: (least) => above(goal, least), near }, city), { lift } = city.gaze();
   // A theme that is content with where they looked before gets exactly that view back, and not the one of the last theme.
   const to = pose ? raised({ down: room.down, ...pose }) : goal === bound?.from ? { ...goal, facing: facingOf(goal) } : null;
@@ -136,7 +139,7 @@ const nextOf = (theme, wanted) => goTo(theme.next(city, theme.mine && mine?.at ?
 const visitIn = async (theme, id) => { showTheme(theme, true); await laying; if (active === theme) goTo(theme.visit(city, id)); };
 /** The page of a theme. It says the same things in the same order for every theme: what it is, choices, what the colors mean, and where the data comes from. */
 const panelOf = (theme) => ({ id: theme.id, tab: "themen", title: theme.name, theme, low: true, body: () => {
-  const { slider: steps, text, choices, swatches, legend = [], items: told = [], buttons: own = [], note } = theme.panel(city, { refresh: () => { sheet.fresh(theme.id); if (theme.now) showChips(); }, next: (wanted) => nextOf(theme, wanted), visit: (id) => visitIn(theme, id) }), about = $(`about-${theme.id}`);
+  const { slider: steps, text, choices, swatches, legend = [], items: told = [], buttons: own = [], note } = theme.panel(city, { refresh: () => { sheet.fresh(theme.id); if (theme.now) showChips(); }, next: (wanted) => nextOf(theme, wanted), visit: (id) => visitIn(theme, id), look: () => overlook(theme, looksAt()) }), about = $(`about-${theme.id}`);
   const more = [...(theme.next ? [{ name: theme.more, press: () => nextOf(theme) }] : []), ...own], list = make("ul", "", { className: "legend" });
   for (const { color, mark: sign, name, value, press, pressed } of legend) {
     const li = make("li"), row = press ? make("button", "", { onclick: press }) : li, dot = sign ?? make("i");

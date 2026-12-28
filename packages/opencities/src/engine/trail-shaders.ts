@@ -1,7 +1,7 @@
 import { nearer } from "./solar-shaders.ts";
 
 /** How much of something shows through the haze, as for everything else on the map. */
-const haze = "uniform float uFar; float clear(float d) { return 1.0 - 0.9 * smoothstep(uFar * 0.32, uFar * 1.25, d); }";
+export const haze = "uniform float uFar; float clear(float d) { return 1.0 - 0.9 * smoothstep(uFar * 0.32, uFar * 1.25, d); }";
 /** A route on the ground, as wide on the screen from everywhere. Routes that share a street lie side by side, by `aPlace.x` widths. */
 export const trailVertex = /* glsl */ `
   attribute vec2 aSide; attribute vec3 aPlace; // how far beside the street, -1 or 1 for its two edges, and its width

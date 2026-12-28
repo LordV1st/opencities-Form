@@ -6,11 +6,13 @@ import { bplan } from "./themen/bplan.js";
 import { bus } from "./themen/bus.js";
 import { charge } from "./themen/charge.js";
 import { dach } from "./themen/dach.js";
+import { denkmal } from "./themen/denkmal.js";
 import { felder } from "./themen/felder.js";
 import { gehzeit } from "./themen/gehzeit.js";
 import { grenze } from "./themen/grenze.js";
 import { natur } from "./themen/natur.js";
 import { solar } from "./themen/solar.js";
+import { strom } from "./themen/strom.js";
 import { tours } from "./themen/tours.js";
 import { wind } from "./themen/wind.js";
 import { zeit } from "./themen/zeit.js";
@@ -19,7 +21,7 @@ export const GROUPS = [["unterwegs", "Unterwegs"], ["energie", "Energie und Natu
 /** What is still being made. Only a draft shows it (`bauen.mjs --ausblick`), so that people see how the menu grows. */
 const SOON = [].map((t) => ({ ...t, soon: true }));
 /** A page can do without live data, as in `bauen.mjs --ohne=a2`, and then without its theme. */
-export const THEMES = [bus, tours, charge, a2, gehzeit, wind, solar, dach, felder, natur, age, zeit, grenze, bplan].filter((t) => typeof OHNE === "undefined" || !OHNE.includes(t.live));
+export const THEMES = [bus, tours, charge, a2, gehzeit, wind, solar, dach, felder, natur, strom, age, zeit, denkmal, grenze, bplan].filter((t) => typeof OHNE === "undefined" || !OHNE.includes(t.live));
 export const MENU = AUSBLICK ? [...THEMES, ...SOON] : THEMES;
 
 /** The theme that says what someone tapped. Several may hear the same. Then the one that is on answers, and without it the first of the menu. */
