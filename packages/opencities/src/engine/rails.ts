@@ -22,7 +22,7 @@ export type Rails = Things & {
   timeZone?: string;
   /** From when to when trains run on such a clock, in seconds after midnight. In the hours between, people see the trains of 12 hours later, as they do with buses. */
   service?: [first: number, last: number];
-  /** Tracks: 0 for a main one, 1 for the others, 2 for one on a bridge, 3 for rusty rails that no train uses, 4 for one on a bridge that `things` draws, then its line. */
+  /** Tracks: 0 for a main one, 1 for the others, 2 for one on a bridge, 3 for rusty rails that no train uses, 4 for one on a bridge that `things` draws, 5 for one through land that only a photo shows, whose banks are as pale as that photo, then its line. */
   tracks: number[][];
   platforms: number[][];
   /** Flat roofs over platforms. */
@@ -72,7 +72,7 @@ class Corners {
   }
 }
 /** What a corner belongs to, for the shader. */
-const BED = 0, SLOPE = 1, STEEL = 2, STONE = 3, EDGE = 4, LINE = 5, ROOF = 6, RUST = 1;
+const BED = 0, SLOPE = 1, PALE = 1.25, STEEL = 2, STONE = 3, EDGE = 4, LINE = 5, ROOF = 6, RUST = 1;
 
 /** The outline of a car from below one side, over the roof, to below the other: half its width, and meters above the rails. */
 const SHELL: [number, number][] = [[1.28, 0.35], [1.38, 0.7], [1.43, 1.3], [1.43, 2.7], [1.36, 3.15], [1.17, 3.53], [0.85, 3.78], [0.4, 3.9]];
@@ -133,7 +133,7 @@ export async function buildRails(data: Rails, ground: Ground, skin: Skin, rest: 
           bed.quad(beside(i, way * HALF, -0.1), beside(i + 1, way * HALF, -0.1), b, a, [0, 1, 0], [0, 0, 0, 0], v, STEEL);
         } else {
           const h = [line[i].y - feet[i][way < 0 ? 0 : 1].y, line[i + 1].y - feet[i + 1][way < 0 ? 0 : 1].y];
-          bed.quad(beside(i, way * HALF, 0.2), beside(i + 1, way * HALF, 0.2), feet[i + 1][way < 0 ? 0 : 1], feet[i][way < 0 ? 0 : 1], [out[0] * 0.55, 0.83, out[2] * 0.55], [0, 0, h[1], h[0]], v, SLOPE);
+          bed.quad(beside(i, way * HALF, 0.2), beside(i + 1, way * HALF, 0.2), feet[i + 1][way < 0 ? 0 : 1], feet[i][way < 0 ? 0 : 1], [out[0] * 0.55, 0.83, out[2] * 0.55], [0, 0, h[1], h[0]], v, track[0] === 5 ? PALE : SLOPE);
         }
       }
       if (plates) {
@@ -212,9 +212,9 @@ export async function buildRails(data: Rails, ground: Ground, skin: Skin, rest: 
   const beside = data.things ? await buildThings(data, skin, rest) : null, pause = pacer(rest);
   if (beside) { group.add(beside.group); disposable.push(beside); await rest(); }
   const floors = (data.floors ?? []).map((rings) => rings.map((r) => lineOf(r))), holds = (ring: Point[], x: number, z: number) => { let is = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const a = ring[i], b = ring[j]; if (a.z > z !== b.z > z && x < ((b.x - a.x) * (z - a.z)) / (b.z - a.z) + a.x) is = !is; } return is; };
-  // The beds of the tracks, by squares of 20 m, so people walk on the stones and not through them.
+  // The beds of the tracks, by the squares of 20 m that they touch, so people walk on the stones and not through them.
   const CELL = 20, beds = new Map<string, [Point, Point][]>();
-  for (const track of data.tracks) if (track[0] !== 3) { await pause(); const line = lineOf(track, 1); for (let i = 0; i + 1 < line.length; i++) { const [a, b] = [line[i], line[i + 1]]; for (let c = Math.floor((Math.min(a.x, b.x) - HALF) / CELL); c <= Math.floor((Math.max(a.x, b.x) + HALF) / CELL); c++) for (let r = Math.floor((Math.min(a.z, b.z) - HALF) / CELL); r <= Math.floor((Math.max(a.z, b.z) + HALF) / CELL); r++) { const key = `${c},${r}`, list = beds.get(key); if (list) list.push([a, b]); else beds.set(key, [[a, b]]); } } }
+  for (const track of data.tracks) if (track[0] !== 3) { await pause(); const line = lineOf(track, 1); for (let i = 0; i + 1 < line.length; i++) { const [a, b] = [line[i], line[i + 1]], dx = b.x - a.x, dz = b.z - a.z, reach = Math.hypot(dx, dz) * (HALF + CELL * 0.71); for (let c = Math.floor((Math.min(a.x, b.x) - HALF) / CELL); c <= Math.floor((Math.max(a.x, b.x) + HALF) / CELL); c++) for (let r = Math.floor((Math.min(a.z, b.z) - HALF) / CELL); r <= Math.floor((Math.max(a.z, b.z) + HALF) / CELL); r++) { if (Math.abs(dx * ((r + 0.5) * CELL - a.z) - dz * ((c + 0.5) * CELL - a.x)) > reach) continue; const key = `${c},${r}`, list = beds.get(key); if (list) list.push([a, b]); else beds.set(key, [[a, b]]); } } }
   const spans = floors.map(([ring]) => [Math.min(...ring.map((p) => p.x)), Math.min(...ring.map((p) => p.z)), Math.max(...ring.map((p) => p.x)), Math.max(...ring.map((p) => p.z))]);
 
   // Trains. All cars of one kind are drawn together.

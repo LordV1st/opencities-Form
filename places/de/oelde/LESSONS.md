@@ -68,7 +68,7 @@ The map began as a square of 6 km around the market square, and the villages of 
 
 ## The railway
 
-- **Run four scripts in this order,** and again after `npm run new`: `oelde-line-ground.mjs`, `npm run road-facts -- places/de/oelde --extract .cache/oelde/oelde.osm.pbf`, `oelde.mjs bahnhof`, `oelde-rails.mjs`, all in `site/scripts/art/` and with `NODE_USE_ENV_PROXY=1` behind a proxy. They can run again and again, because each starts from the survey.
+- **Run four scripts in this order,** and again after `npm run new`: `oelde-line-ground.mjs`, `npm run road-facts -- places/de/oelde --extract .cache/oelde/oelde.osm.pbf`, `oelde.mjs bahnhof`, `oelde-rails.mjs`, all in `site/scripts/art/` and with `NODE_USE_ENV_PROXY=1` behind a proxy. They can run again and again, because each starts from the survey. The last one also needs `.cache/munster.osm.pbf` and `.cache/detmold.osm.pbf` from [openstreetmap.fr](https://download.openstreetmap.fr/extracts/europe/germany/nordrhein_westfalen/), for the tracks beyond the old square.
 - **The city's 16 m ground hides an underpass.** The state's heights, one a meter, show every street under the line, except where the plate itself is in the survey, as at Grüner Weg and Werner-Habig-Straße. `oelde-line-under.mjs` finds how far each one is open and fills those gaps from the street on both sides. The ground stays low for two meters behind each wall, or its corners would come through.
 - **Mapterhorn's level 16 has the 1 m survey,** also from where the state's own server refuses connections.
 - **OpenStreetMap has no level crossing with barriers on this line in Oelde.** Trains go through at up to 200 km/h, and all streets pass under or over.
@@ -79,6 +79,9 @@ The map began as a square of 6 km around the market square, and the villages of 
 - **The end of a bridge is rarely square to the street.** Measured right at its corner, four bridges came out up to 17 m too short, so their walls were missing and the bank beside the track lay over the sidewalk. `spanOf` in `oelde-rails.mjs` now also measures farther in. Near a bridge the viewer's own banks stop, and the script draws the bank behind each wall.
 - **Look into the open doors.** A picture through the open door shows the closed ones behind it, and there a strip was missing that no test had noticed.
 - **The regional trains are in another file than the buses:** gtfs.de's `rv_free`, not `nv_free`.
+- **Beyond the old square the tracks lie on the ground, and the ground stays as it is.** The larger map had no railway in its new part, but the main line ended in a field, and trains of RB 67 pass 1.5 km from Lette. `oelde-line-land.mjs` adds these lines up to 9.4 km from the center. The ground there has a height only every 16 m, and streams and finer ground are made for just these heights. So the rails follow the survey, but stay at least 0.45 m above what the map draws. No street goes under them there.
+- **Level crossings come from the map, with their barriers.** They always stand open, because nothing in the viewer closes them for a train yet. Where a street crosses two tracks as two crossings, the crosses stand only on the outer sides.
+- **Draw a thing that stands in many spots once.** With both its towers in every row of masts, and a post for every crossing, the lines in the land around made `rails.json` 40% larger. Now there is one tower and one post, and only the cables between two towers differ. Kilometer signs are left out there, because every new word makes the picture with all signs larger on every phone.
 
 ## The Bewegungspark
 
