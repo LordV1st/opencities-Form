@@ -1,10 +1,10 @@
 :root{--brick:#8f2f23;--deep:#6f2119;--cream:#fff6e6;--gold:#ffc94d;--ink:#2a1310;--shade:0 2px 10px #0005}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-.vh,#skip:not(:focus){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 /* The first stop of the Tab key, so that nobody has to go through the map and its buttons to reach the menu. */
 #skip{position:absolute;left:12px;top:12px;z-index:9;padding:0 18px}
-#skip:not(:focus){min-width:0;min-height:0;padding:0}
+#skip:not(:focus){clip-path:inset(50%)}
 .roams #skip{display:none}
 html,body{margin:0;height:100%;overflow:hidden;background:#a9cbe2;color:var(--cream);font:16px/1.4 "Avenir Next",Avenir,"Segoe UI",system-ui,sans-serif;-webkit-text-size-adjust:100%}
 body{display:grid;grid-template:"view" minmax(0,1fr) "credit" auto "menu" auto/minmax(0,1fr);height:100dvh}
