@@ -5,7 +5,7 @@ The trees in `packages/opencities/src/engine/trees/` are grown and photographed 
 1. **Get what is scanned** from [ambientCG](https://ambientcg.com) (CC0): LeafSet001, 004, 009, 010, 014, 016 and 024 as 1K PNG, and Bark001 as 1K JPG. Unpack each into its own folder, such as `/tmp/trees-made/leaves/LeafSet016/`.
 2. **Set up Python:** `pip install bpy numpy scipy pillow OpenEXR`. That is all of Blender, so nothing has to be installed on the computer, and it needs no graphics card.
 3. **Make each tree:** `python shoot.py oak`, then `python close.py oak`. The names are oak, lime, maple, young, beech, birch, alder, poplar, spruce and pine. One takes one to two and a half minutes.
-4. **Put them together:** `python pack.py`, then `node write.mjs`. There are three sheets: `broadleaf` for ordinary places, `conifers` for places full of them, and `woods` with the trees that only a wood needs, for places whose `trees.bin` names them (see `npm run woods`). `python pack.py woods` packs one alone.
+4. **Put them together:** `python pack.py`, then `node write.mjs`. There are three sheets: `broadleaf` for ordinary places, `conifers` for places full of them, and `woods` with the trees that only a wood needs, for places whose `trees.bin` names them (see `npm run woods`). `python pack.py woods` packs one alone. `write.mjs` also needs ARM's `astcenc`, for the sheets that stay packed on a phone's graphics chip. See "Pictures that stay packed" in `BUILDING.md`. `node write.mjs astc` makes only those.
 
 `TREES` names another folder than `/tmp/trees-made`.
 

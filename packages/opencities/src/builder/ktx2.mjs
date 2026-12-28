@@ -36,11 +36,11 @@ async function blocksOf({ pixels, width, height }, block, cutout) {
   const folder = mkdtempSync(join(tmpdir(), "astc-")), from = join(folder, "a.png"), to = join(folder, "a.astc");
   try {
     await sharp(pixels, { raw: { width, height, channels: 4 } }).png({ compressionLevel: 0 }).toFile(from);
-    // It picks blocks that repeat, so the file gets smaller. In a cutout, colors count only where something is.
-    await run(TOOL, ["-cl", from, to, `${block}x${block}`, "-thorough", "-silent", "-rdo-lambda", "20", ...(cutout ? ["-a", "1"] : [])]);
+    // In a cutout, colors count only where something is.
+    await run(TOOL, ["-cl", from, to, `${block}x${block}`, "-thorough", "-silent", ...(cutout ? ["-a", "1"] : [])]);
     return readFileSync(to).subarray(16);
   } catch (e) {
-    if (e.code === "ENOENT") throw new Error("This needs astcenc 5.4 or later. Get it from https://github.com/ARM-software/astc-encoder/releases, and name it in ASTCENC if it isn't on your PATH.");
+    if (e.code === "ENOENT") throw new Error("This needs ARM's astcenc. Get it from https://github.com/ARM-software/astc-encoder/releases, and name it in ASTCENC if it isn't on your PATH.");
     throw e;
   } finally { rmSync(folder, { recursive: true, force: true }); }
 }

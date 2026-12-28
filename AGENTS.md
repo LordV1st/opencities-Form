@@ -65,6 +65,7 @@ OpenCities takes no side on which country a place belongs to. The same rule hold
 | `npm run road-facts -- places/us/boston` | Read what the map says about a place's streets again: names, one-way streets, lanes, speed limits, sidewalks and bike lanes. It changes nothing else. `npm run new` and `npm run roads` already do this |
 | `npm run beaches -- places/us/honolulu` | Read a place's sandy beaches again. `npm run new` already does this |
 | `npm run landmark -- places/us/boston model.glb` | Put your own 3D model on the map, with full detail up close. See "Add a 3D model of a landmark" |
+| `npm run pack -- places/de/oelde` | Pack the pictures of a place's landmarks the way the graphics chip of a phone reads them, so they take a ninth of its memory. Optional. Run it again after `npm run landmark`. It needs ARM's `astcenc`. See "Pictures that stay packed" in `BUILDING.md` |
 | `npm run street -- places/us/boston` | Read a place's shops and introductions again. `npm run new` already does this |
 | `npm run about -- places/us/boston` | Read what the building panel says again: addresses, opening hours, websites and official records. `npm run new` already does this |
 | `npm run sights -- places/us/yosemite` | Read the pages of a park's peaks, waterfalls and other named spots again. `npm run new` already does this for parks |
@@ -153,6 +154,7 @@ OpenCities takes no side on which country a place belongs to. The same rule hold
 | `packages/opencities/src/engine/water.ts`, `water-*.ts` | Streams and lakes with real beds: the opening in the ground, banks, waves, current, mirrored trees, reeds and small bridges. Loaded only in places with a `water.json` |
 | `packages/opencities/src/engine/relief.ts`, `relief-patches.ts` | Finer ground: how `relief.json` is read and written, and the patches it is drawn in. Used only in places with a `relief.json` |
 | `packages/opencities/src/engine/helper.ts`, `jobs.ts`, `workshop.ts`, `open-workshop.ts`, `parcel.ts` | The page's helper, a web worker that makes ground, water and houses beside the page. `jobs.ts` lists what it can do, and `parcel.ts` packs its shapes for the way back. Used only in places with a `relief.json`, and without it the page does the same by itself. For esbuild, `src/helper-bundle.mjs` makes its file. See "Let a helper work out shapes" in `BUILDING.md` |
+| `packages/opencities/src/engine/ktx2.ts`, `packages/opencities/src/builder/ktx2.mjs` | Pictures that stay packed on the graphics chip of a phone: the viewer's side, and the packer. See "Pictures that stay packed" in `BUILDING.md` |
 | `packages/opencities/src/engine/houses.ts`, `water-pieces.ts` | The shapes of a square's houses, and of streams, lakes and their plants. The page and its helper both call them, so they load without a browser |
 | `packages/opencities/src/engine/fields.ts`, `field-*.ts` | Fields with standing crops. `field-shapes.ts` lays them on the hills, `field-shaders.ts` holds the colors of each crop and season, `field-edges.ts` knows how far a spot is from the end of its field, `field-plants.ts` shapes the plants close by, and `field-things.ts` the trees, bushes and bales. Loaded only in places with a `fields.json` |
 | `packages/opencities/src/engine/seasons.ts` | Trees and fields on a day of the year, from the days when each kind was sown, in bloom, ripe or without leaves. A page gives them to `city.calendar()`. Loaded only when a page asks for it. See "Trees and fields through the year" in `BUILDING.md` |
@@ -283,7 +285,7 @@ The command makes three versions of the model, puts them on the map in place of 
 
 - **From far away:** a light shape that loads with the city, in `models/<id>.json`.
 - **Up close:** the full shape, textures and shading, in `near/<id>.bin`. It loads only when someone comes within about 600 meters, and it doesn't count toward the 10 MB limit.
-- **Up close on a phone:** a smaller file, `near/<id>-small.bin`.
+- **Up close on a phone:** a smaller file, `near/<id>-small.bin`. In a place where someone ran `npm run pack`, its picture also comes packed for the graphics chip, in `near/<id>-small.ktx2`.
 
 So a city can have many detailed landmarks and still open quickly. `places/gb/london` has 30 examples.
 
