@@ -591,6 +591,21 @@ What we learned:
 - **From far away nobody can find or tap a turbine.** So a dot stands over each one while someone looks at them, lighter for planned ones and golden for the chosen one. `engine/dots.ts` draws the same dots for solar plants, in one draw call, and finds the one under a tap.
 - **What is estimated:** the shapes of the house, blades and tower, the red marks, the wind from the west-southwest and the speed. The red lights blink all night on the map. In Germany most have had to stay dark since 2025 until an aircraft comes near.
 
+## Power lines
+
+`npm run power` writes `power.json` from two things: `power-scan.json`, with the pylons and wires that someone measured in a public laser scan, and OpenStreetMap, which knows whose lines they are, where they go and what number each pylon has. `places/de/oelde` is the example: 118 pylons of 14 kinds with 115 spans, up to 56 meters tall. `city.power({ on: true })` colors the lines by their voltage and puts a dot over each pylon.
+
+What we learned:
+
+- **A laser scan sees every wire.** Pylons and wires are in the points that are neither ground nor building nor plant, usually class 1, 17 or 20. Take them from a strip of 25 meters to each side of a line from OpenStreetMap, which has the spot of every pylon to within a meter or two.
+- **Pylons come in kinds.** Lay the points of all pylons over each other, turned along their line and with their lowest arm at the same height. Those of one kind then differ by about 5 cm, and only in how far the lowest arm is above the ground. So `types` holds each kind once: the width of the shaft at a few heights, its arms, and where each wire is held. Heights in `power.json` count from the sea, so they stay right when `npm run measure` moves the map's zero, and the legs go down to the ground by themselves.
+- **A wire hangs in a parabola.** Fit one for each span, `sag` is how far it hangs through in the middle. All wires of a span share it except the one at the top, which is pulled tighter. Where the scan has too few points, take what is usual on that line: about 0.00035 times the square of the span in meters. The wires drawn in Oelde lie 12 cm beside the points in the middle, and nine of ten within 32 cm.
+- **Pylons that pull have their insulators along the wire** and a loop under the arm, and the ones between them have hanging ones. Both can be told apart in the scan: a hanging wire is 2 to 4 meters below its arm.
+- **Trees can be pylons.** The scan of a pylon or a wire looks like a twig, so 115 trees in Oelde stood in a pylon or were as tall as a wire. They stay in `trees.bin`, and `wholeOf` leaves them out when the site is built, so a new scan of the trees needs no second step. Each leaves a gap, because a tree's number decides how it looks.
+- **Thin things far away flicker.** The shaders keep bars and wires a pixel wide and make them see-through instead of thinner. From far away a pylon has a third of its bars, and only what is close has insulators, loops and the four wires that carry 380 kilovolts together.
+- **The other answers of OpenStreetMap:** `voltage` can hold several numbers, a line of the railway has `frequency=16.7`, and the relations with `route=power` know the towns that a line connects. Leave out operators that are private people, and lines below 60 kilovolts, which the scan doesn't see well.
+- **What is estimated:** the color of the steel, the bars between the corners, and how insulators look. How far a wire hangs through changes with the weather and the current, so it is only right for the day of the scan.
+
 ## Solar panels
 
 `npm run solar` writes `solar.json` from two things: Germany's register of power plants, the [Marktstammdatenregister](https://www.marktstammdatenregister.de), which has every plant with its power, modules and dates, and `solar-areas.json`, where people keep what they read from the state's aerial photo. `places/de/oelde` is the example: 142 plants in 171 areas. `city.solar({ on: true })` makes them stand out, with a dot over each one.

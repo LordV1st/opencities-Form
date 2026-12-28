@@ -32,6 +32,16 @@ Estimates are the hours of the town's counts except Am Landhagen, which follow t
 
 Other estimates are the lamps in the list `usual`, the heights of the other lamps, and how everything looks.
 
+## Power lines
+
+`power-scan.json` holds what was measured, and `npm run power` joins it with the map:
+
+- **Pylons, arms and wires:** measured in the [3D-Messdaten](https://www.opengeodata.nrw.de/produkte/geobasis/hm/3dm_l_las/3dm_l_las/) of Geobasis NRW, flown on March 16, 2024, and in the northeast in December 2022, Datenlizenz Deutschland Zero 2.0.
+- **Voltage, operators, connections and numbers of pylons:** [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0, read on December 28, 2026.
+- **The insulators of the railway's line** follow photos that LordV1st took beside the Stadtwerke in December 2026, which aren't in this repository.
+
+Estimates are the color of the steel, the bars between the corners of a pylon, and the insulators of the other lines. Missing are lines below 110 kilovolts, cables in the ground and what stands inside the substations.
+
 ## The railway
 
 `rails.json` is drawn by `site/scripts/art/oelde-rails.mjs`:
