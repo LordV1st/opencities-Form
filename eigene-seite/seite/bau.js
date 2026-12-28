@@ -14,6 +14,8 @@ export const refill = (box, fill, rest) => {
 export const badge = (theme) => { const b = make("i", "", { className: "badge" }); b.style.background = theme.color; b.append(icon(theme.icon)); return b; };
 
 export const number = (n, digits = 0) => n.toLocaleString("de-DE", { maximumFractionDigits: digits });
+/** Several things in one breath, such as "Oelde, Lette und Stromberg". */
+export const together = (list) => new Intl.ListFormat("de-DE").format(list);
 export const monthOf = (day) => new Intl.DateTimeFormat("de-DE", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`));
 export const powerOf = (kw, digits = 0) => (kw >= 1000 ? `${number(kw / 1000, 1)} Megawatt` : `${number(kw, digits)} Kilowatt`);
 const POINTS = ["Nord", "Nordost", "Ost", "Südost", "Süd", "Südwest", "West", "Nordwest"];

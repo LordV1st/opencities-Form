@@ -222,3 +222,9 @@ The map began as a square of 6 km around the market square, and the villages of 
 - **Draw a house in scaffolding as it will be,** and say in `notes` which sides no photo shows.
 - **Give a gate to every model whose outline covers it.** A model's outline has no dents, so the one around the hall and its wings also covers the bridge with the sign. Only the bridge's own model had `gates` at first, and people stopped at a wall that nobody could see. Walk through each way once, from both sides.
 - **Add up what a group of models takes on a phone.** The five needed 45.2 MB of its 45 MB, so whoever came from the other street saw the courtyard and the stills without detail. `phone: 640` makes the sheet of pictures 640 pixels wide there instead of 1024, which saved 3.7 MB. Then open the page in the size of a phone, come from each side, and look at all of them.
+
+## The power lines
+
+- **Three lines meet here.** The tall one of Amprion and Westnetz carries 380 and 110 kilovolts, the railway has its own, and Westnetz has a third in the west. The branch to the town begins at two extra arms on a pylon of the tall line. They are a pylon of their own in `power.json`, with `on` for the shaft they are fixed to.
+- **Short spans at the railway's substation are slack.** Their wires hang four times deeper than usual for that length, and they don't lead to the same place at both ends, so `spans` names the pairs.
+- **The tall line has a wire through the middle of its shafts,** a few meters under the lowest arm or over it. The scan shows it on every span, and nothing we read says what it is for.

@@ -21,6 +21,7 @@
   <symbol id="i-bus" viewBox="0 0 24 24"><path d="M5 17V6.5C5 5 6.5 4 12 4s7 1 7 2.5V17zM5 11.5h14M7 17v2.5M17 17v2.5"/><path d="M8.2 14.3h.01M15.8 14.3h.01" stroke-width="2.6"/></symbol>
   <symbol id="i-field" viewBox="0 0 24 24"><path d="M12 21V8M12 8c-2-1.4-2-3.6 0-5.4 2 1.8 2 4 0 5.4zM12 13c-3.2.2-4.8-1.4-4.8-4.4C10.300 8.700 12 10.200 12 13zM12 13c3.200.2 4.8-1.400 4.8-4.400C13.700 8.700 12 10.200 12 13zM12 18.200c-3.200.2-4.800-1.400-4.800-4.400 3.100.1 4.8 1.600 4.8 4.400zM12 18.200c3.200.2 4.8-1.400 4.8-4.400-3.100.1-4.800 1.600-4.800 4.400z"/></symbol>
   <symbol id="i-wind" viewBox="0 0 24 24"><path d="M12 10.5V21M9.5 21h5"/><circle cx="12" cy="9" r="1.3"/><path d="M12 7.7V1.8M13.1 9.7l5.2 3M10.9 9.7l-5.2 3"/></symbol>
+  <symbol id="i-pylon" viewBox="0 0 24 24"><path d="M8 21l3-14.500h2L16 21M12 2.500v4M5 6.500h14M3.500 11h17M5 6.500v1.800M19 6.500v1.800M3.500 11v1.800M20.500 11v1.800M10.100 11l5.200 6.500M13.900 11l-5.200 6.500"/></symbol>
   <symbol id="i-sun" viewBox="0 0 24 24"><path d="M6.500 11h11l3 9h-17zM5 15.500h14M12 11v9"/><path d="M12 2v1.500M7.200 3.900l.9 1.200M16.800 3.900l-.9 1.200M9.500 7.800a2.500 2.500 0 0 1 5 0"/></symbol>
   <symbol id="i-tour" viewBox="0 0 24 24"><path d="M7.500 20.500h8.200a3.300 3.300 0 0 0 0-6.600H8.800a3.300 3.300 0 0 1 0-6.600h4"/><path d="M4.700 20.500h.01" stroke-width="4"/><path d="M17 11V3.200l4 1.900-4 1.900"/></symbol>
   <symbol id="d-idle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#126be6" stroke="none"/><path d="M13.600 5.900L8.100 13h4.500zM10.400 18.100l5.500-7.100h-4.500z" fill="#fff" stroke="none"/></symbol>
@@ -135,7 +136,7 @@
     {{MELDEN}}
     <div class="cols">
       <section class="touch"><h3>Mit dem Finger</h3>
-        <dl><dt>Ein Finger</dt><dd>Karte verschieben</dd><dt>Zwei Finger auf und zu</dt><dd>Näher heran, weiter weg. Es geht bis auf etwa zwei Meter an das heran, was zwischen den Fingern liegt.</dd><dt>Zwei Finger drehen</dt><dd>Karte drehen</dd><dt>Zwei Finger hoch oder runter</dt><dd>Flacher oder steiler schauen</dd><dt>Antippen</dt><dd>Gebäude, Straßen, Felder, Windräder, Solaranlagen, Ladesäulen,<!--nur a2--> Meldungen auf der A2,<!--/nur--> Routen, Haltestellen und Busse öffnen</dd></dl></section>
+        <dl><dt>Ein Finger</dt><dd>Karte verschieben</dd><dt>Zwei Finger auf und zu</dt><dd>Näher heran, weiter weg. Es geht bis auf etwa zwei Meter an das heran, was zwischen den Fingern liegt.</dd><dt>Zwei Finger drehen</dt><dd>Karte drehen</dd><dt>Zwei Finger hoch oder runter</dt><dd>Flacher oder steiler schauen</dd><dt>Antippen</dt><dd>Gebäude, Straßen, Felder, Windräder, Solaranlagen, Strommasten, Ladesäulen,<!--nur a2--> Meldungen auf der A2,<!--/nur--> Routen, Haltestellen und Busse öffnen</dd></dl></section>
       <section class="mouse"><h3>Mit Maus und Tastatur</h3>
         <dl><dt>Ziehen</dt><dd>Karte verschieben</dd><dt>Mausrad</dt><dd>Näher heran, weiter weg. Es geht bis auf etwa zwei Meter an das heran, worauf die Maus zeigt.</dd><dt>Rechte Taste und ziehen</dt><dd>Drehen und neigen</dd><dt>Pfeiltasten, + und −</dt><dd>Verschieben und zoomen, mit Umschalt drehen und neigen</dd><dt>Eingabetaste</dt><dd>Öffnen, was im Kreis in der Mitte der Karte liegt</dd></dl></section>
     </div>
@@ -218,6 +219,9 @@
 </template>
 <template id="about-wind">
     <p>Standort, Höhe, Rotor und Leistung stehen im Marktstammdatenregister der Bundesnetzagentur, hier mit Stand vom {{WINDSTAND}}. Geplante Anlagen erscheinen blau und durchsichtig. Ob und wann sie gebaut werden, kann sich ändern. <!--nur wetter-->Die Farben sind typisch, aber nicht gemessen. In welche Richtung und wie schnell sich die Räder drehen, folgt dem gemessenen Wind der nächsten Station, umgerechnet auf die Höhe der Nabe. Ohne aktuelle Messung drehen sie sich wie bei typischem Wind. Ob ein einzelnes Rad gerade stillsteht, weiß die Karte nicht.<!--/nur--> Nachts blinken die hohen Anlagen auf der Karte rot. In Wirklichkeit tun sie das seit 2025 meist nur, wenn ein Flugzeug in der Nähe ist.</p>
+</template>
+<template id="about-strom">
+    <p>Standort und Höhe der Masten, ihre Ausleger und der Verlauf der Seile sind im Laserscan des Landes gemessen, geflogen {{STROMFLUG}}. Die gezeichneten Seile liegen im Mittel zwölf Zentimeter neben den Messpunkten. Seile hängen je nach Wetter und Strom unterschiedlich tief, die Karte zeigt den Tag der Messung. Spannung, Betreiber, Verbindung und Nummer stehen in OpenStreetMap, hier mit Stand vom {{STROMSTAND}}. Geschätzt sind Farbe, feine Streben und das Aussehen der Isolatoren. Leitungen unter 110 Kilovolt, Erdkabel und die Anlagen in den Umspannwerken fehlen.</p>
 </template>
 <template id="about-solar">
     <p>Leistung, Zahl der Module und Beginn stehen im Marktstammdatenregister, hier mit Stand vom {{SOLARSTAND}}. Seinen Ort nennt das Register nur bei Anlagen ab 30 Kilowatt, die übrigen fehlen deshalb. Gezeigt sind Anlagen aus dem Oelder Stadtgebiet, die auf dieser Karte liegen. Wo die Module liegen, ist von Hand aus dem Luftbild vom {{LUFTBILDTAG}} abgelesen und nicht vermessen. Ist eine Anlage neuer als das Luftbild, ist ihre Lage auf dem Dach geschätzt. Farbe, Neigung, Zellen und Gestelle sind typisch für das Baujahr. Unter den Solarparks ist statt des Luftbilds Gras gezeichnet.</p>
