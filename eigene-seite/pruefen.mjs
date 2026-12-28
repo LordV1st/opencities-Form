@@ -78,6 +78,12 @@ const aimed = () => page.evaluate(() => { const { left, top, width, height } = d
 const bare = () => page.evaluate(() => { for (const id of ["menu", "over", "tools", "hint", "sheet"]) document.getElementById(id).hidden = true; });
 /** Says what went wrong, of what counts, and ends. */
 const finish = async (counts = () => true) => { await browser.close(); server.close(); const list = [...new Set(wrong.filter(counts))]; console.log(`\n${list.join("\n") || "Nothing wrong."}`); process.exit(list.length ? 1 : 0); };
+/** Taps down the middle of the map until a card opens, and gives its words. Some answers come a moment after the tap and only the last tap counts, so each one waits. */
+const tapDown = (from, to) => page.evaluate(async ([from, to]) => {
+  const open = () => document.querySelector("#sheet.card:not([hidden])");
+  for (let y = from; y > to && !open(); y -= 0.02) { window.oelde.tap(0, y); await new Promise((done) => setTimeout(done, 200)); }
+  return open()?.textContent;
+}, [from, to]);
 /** Switches a theme on, the way people do it. */
 const theme = async (name) => {
   await press("#t-themen");
@@ -602,7 +608,7 @@ if (what === "blick") {
     await wait(5000);
   }
   if (more.includes("tippen")) {
-    await page.evaluate(() => { for (let y = 0.3; y > -0.7 && !document.querySelector("#sheet.card:not([hidden])"); y -= 0.02) window.oelde.tap(0, y); });
+    await tapDown(0.3, -0.7);
     await wait(1500);
   }
   await page.screenshot({ path: join(pictures, `${[name, ...more].join("-").replace(":", "")}.png`), timeout: 120_000 });
@@ -974,7 +980,7 @@ if (what !== "quer") {
   // A tap on a street that someone counted says how much drives there, and more is on the way at noon than at night.
   await page.evaluate(() => { window.oelde.select(null); window.oelde.setCamera({ at: [51.811, 8.1336], facing: 38, distance: 260, rise: 1.2, lift: 0 }); });
   await wait(5000);
-  const street = await page.evaluate(() => { const open = () => document.querySelector("#sheet.card:not([hidden])"); for (let y = 0.5; y > -0.7 && !open(); y -= 0.02) window.oelde.tap(0, y); return open()?.textContent; });
+  const street = await tapDown(0.5, -0.7);
   expect(/In der Geist \(L 793\)/.test(street) && /11\.400 Fahrzeuge/.test(street) && /Gezählt\s*2021/.test(street), `A tap on In der Geist says "${street}"`);
   await wait(1500);
   await shot("verkehr");
@@ -1050,7 +1056,7 @@ if (what !== "quer") {
   await page.evaluate(() => window.oelde.setCamera({ at: [51.82568, 8.14418], facing: 0, distance: 220, rise: 1.05, lift: 5 }));
   await wait(3000);
   await shot("denkmaeler");
-  await page.evaluate(() => { for (let y = 0; y > -0.4 && !document.querySelector("#sheet.card:not([hidden])"); y -= 0.02) window.oelde.tap(0, y); });
+  await tapDown(0, -0.4);
   await areas(() => document.querySelector("#sheet.card #title")?.textContent === "St. Johannes", "A tap on the church doesn't open its card");
   expect(/Baudenkmal Nr. 8/.test(await page.textContent("#page")) && /Denkmalliste/.test(await page.textContent("#page")), "The card of a monument has the wrong words");
   await shot("denkmal");
@@ -1077,8 +1083,7 @@ if (what !== "quer") {
   expect(/ersetzt keine Beratung/.test(await page.textContent("#page")), "The theme of the roofs doesn't say that it is no advice");
   await wait(3000);
   await shot("solarpotenzial");
-  // What a roof gives comes a moment after the tap, and only the last tap counts.
-  await page.evaluate(async () => { const open = () => document.querySelector("#sheet.card:not([hidden])"); for (let y = 0.5; y > -0.7 && !open(); y -= 0.02) { window.oelde.tap(0, y); await new Promise((done) => setTimeout(done, 200)); } });
+  await tapDown(0.5, -0.7);
   await areas(() => /Module hin/.test(document.querySelector("#sheet.card")?.textContent), "A tap on a roof doesn't say how much power it could give");
   expect(/bis zu [\d.,]+ Kilowatt/.test(await page.textContent("#page")) && /ersetzt keine Beratung/.test(await page.textContent("#page")), "The card of a roof has the wrong words");
   await wait(1500);
