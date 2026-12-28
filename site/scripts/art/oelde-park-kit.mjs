@@ -77,7 +77,7 @@ export function model([sx, sy]) {
     quad(look, [a, b, c, d], { uv, ...o } = {}) { m.tri(look, [a, b, c], { ...o, uv: uv && [uv[0], uv[1], uv[2]] }); m.tri(look, [a, c, d], { ...o, uv: uv && [uv[0], uv[2], uv[3]] }); },
     /** A flat outline laid over the ground. `size` is how many meters one copy of a picture covers, or its [width, height], and `turn` how far it is turned, in degrees. `up` gives another height than the ground's, `smooth` hides the edges between the pieces, with the slope read this many meters to each side (0.4 if true), and `tint` gives every spot a color of its own. */
     lay(look, ring, lift, { holes = [], size, turn = 0, up = ground, fine = cell, from = [OX, OY], smooth, tint } = {}) {
-      const all = [ring, ...holes], points = all.flat(), a = (turn * PI) / 180, e = smooth === true ? 0.4 : smooth, lean = ([x, y]) => [(up(x - e, y) - up(x + e, y)) / (2 * e), (up(x, y - e) - up(x, y + e)) / (2 * e), 1], [wide, tall] = [size].flat().length > 1 ? size : [size, size], uv = size && (([x, y]) => [(x * cos(a) + y * sin(a)) / wide, (y * cos(a) - x * sin(a)) / tall]);
+      const all = [ring, ...holes], points = all.flat(), a = (turn * PI) / 180, e = smooth === true ? 0.4 : smooth, lean = ([x, y]) => [(up(x - e, y) - up(x + e, y)) / (2 * e), (up(x, y - e) - up(x, y + e)) / (2 * e), 1], [wide, tall = wide] = [size].flat(), uv = size && (([x, y]) => [(x * cos(a) + y * sin(a)) / wide, (y * cos(a) - x * sin(a)) / tall]);
       const parts = ShapeUtils.triangulateShape(ring.map((p) => new Vector2(...p)), holes.map((h) => h.map((p) => new Vector2(...p)))).flatMap((t) => pieces(t.map((i) => points[i]), fine, ...from));
       for (const piece of whole(parts, fine, ...from)) for (let i = 1; i + 1 < piece.length; i++) {
         const three = [piece[0], piece[i], piece[i + 1]];
@@ -161,10 +161,13 @@ export async function putOnMap(id, o, pictures) {
   // Only the pictures that this model shows go into its file.
   const pictured = (k) => k >= 10 && k !== ROOM, used = [...new Set(full.s.picture.filter((_, t) => pictured(full.s.kind[t])))], sheet = await sheetOfRepeats(await Promise.all(used.map((n) => pictures[n]())));
   // On a phone, a picture on more triangles than this turns into a plain color, and then a tuft of grass would be a solid board.
-  for (const n of used) if (pictures[n].cutout && full.s.picture.filter((q, t) => q === n && full.s.kind[t] >= 10).length > 2400) throw new Error(`Picture ${n} of ${id} is on too many triangles for a phone.`);
+  if (!o.phone) for (const n of used) if (pictures[n].cutout && full.s.picture.filter((q, t) => q === n && full.s.kind[t] >= 10).length > 2400) throw new Error(`Picture ${n} of ${id} is on too many triangles for a phone.`);
   const own = (s) => ({ ...s, picture: s.picture.map((n, t) => (s.kind[t] === ROOM ? n : max(0, used.indexOf(n)))) }), near = await packNear(own(full.s), { ...sheet, fine: o.fine });
   if (o.phone) {
-    const phone = model(o.spot), light = await sharp(sheet.sheet).resize(1024).png().toBuffer();
+    const phone = model(o.spot), { data, info: { width, height, channels } } = await sharp(sheet.sheet).resize(1024).raw().toBuffer({ resolveWithObject: true });
+    // Relief in 32 steps looks the same as in 256, and takes half the room.
+    for (let i = 3; i < data.length; i += 4) data[i] = min(255, round(data[i] / 8) * 8);
+    const light = await sharp(data, { raw: { width, height, channels } }).png().toBuffer();
     o.draw(phone, false, true);
     const { full: small, faces: smallFaces } = await packNear(own(phone.s), { ...sheet, sheet: light });
     if (small.length > 580 * 1024 || smallFaces > 45000) throw new Error(`${id} is too large for a phone: ${smallFaces} triangles, ${round(small.length / 1024)} KB.`);
@@ -176,11 +179,11 @@ export async function putOnMap(id, o, pictures) {
 }
 
 // Pictures. Each is a function, so that only those a model needs are drawn.
-const hash = (i, j, k = 0) => { const v = sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453; return v - floor(v); };
+export const hash = (i, j, k = 0) => { const v = sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453; return v - floor(v); };
 /** Soft random patches from 0 to 1 that repeat after `period` steps. */
 const soft = (x, y, period, k) => { const i = floor(x), j = floor(y), f = (t) => t * t * (3 - 2 * t), u = f(x - i), v = f(y - j), w = (n) => ((n % period) + period) % period, at = (a, b) => hash(w(i + a), w(j + b), k); return (at(0, 0) * (1 - u) + at(1, 0) * u) * (1 - v) + (at(0, 1) * (1 - u) + at(1, 1) * u) * v; };
 export const cloud = (u, v, start, k, turns = 4) => { let sum = 0, all = 0; for (let n = 0, p = start, w = 1; n < turns; n++, p *= 2, w *= 0.55) { sum += soft(u * p, v * p, p, k + n) * w; all += w; } return sum / all; };
-const rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)), mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * max(0, min(1, t)));
+export const rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)), mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * max(0, min(1, t)));
 /** A picture from a function that gives red, green, blue and how solid each spot is, for u and v from 0 to 1. */
 export const painted = (w, h, f) => async () => { const raw = Buffer.alloc(w * h * 4); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const c = f((i + 0.5) / w, (j + 0.5) / h, i, j); for (let k = 0; k < 4; k++) raw[(j * w + i) * 4 + k] = max(0, min(255, round(c[k] ?? 255))); } return { w, h, repeats: true, data: await sharp(raw, { raw: { width: w, height: h, channels: 4 } }).png().toBuffer() }; };
 export const fromSvg = (w, h, svg) => async () => ({ w, h, data: await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${svg}</svg>`)).png().toBuffer() });

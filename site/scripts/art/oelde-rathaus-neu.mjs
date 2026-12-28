@@ -1,7 +1,9 @@
 // The newer part of the town hall of Oelde: a brick building around the courtyard with a gateway to Bahnhofstraße, and the council hall clad in copper that stands on pillars.
 // Heights are in meters above the sea. They come from the state's laser scan and 3D mesh, and the walls from photos that show them straight on.
-import { chances, frame, pen, room } from "./oelde-rathaus-kit.mjs";
-import { cut } from "./oelde-park-kit.mjs";
+import { readFileSync } from "node:fs";
+import { boards, bricks, chances, copper, folds, frame, pen, rgb, room, rooms, slats } from "./oelde-rathaus-kit.mjs";
+import { cut, fromSvg, painted } from "./oelde-park-kit.mjs";
+import { along as valueAt } from "./tools.mjs";
 
 const { abs, floor, max, min, round } = Math;
 /** The grids of the council hall, the courtyard and the hall's northeastern wing. */
@@ -10,8 +12,43 @@ export const A = frame(-18.3, -46.5, -0.75), B = frame(0.2, -14.3, 6.5), C = fra
 const cross = (F, i, v, G, j, w) => { const line = (H, k, q) => { const a = H(k ? [0, q] : [q, 0]), b = H(k ? [1, q] : [q, 1]); return [a, [b[0] - a[0], b[1] - a[1]]]; }, [p, r] = line(F, i, v), [q, s] = line(G, j, w), t = ((q[0] - p[0]) * s[1] - (q[1] - p[1]) * s[0]) / (r[0] * s[1] - r[1] * s[0]); return [p[0] + r[0] * t, p[1] + r[1] * t]; };
 const W = (p) => p, inA = A.from(W), inB = B.from(W), inC = C.from(W);
 
-/** Every surface: pictures by name, as listed in oelde-rathaus.mjs. */
-export const LOOKS = {
+// ---- Surfaces ----
+
+const grit = (light, dark, k) => painted(256, 256, (u, v, i, j) => { const n = Math.sin(i * 12.9 + j * 78.2 + k) * 43758.5, r = n - Math.floor(n), m = Math.sin(((i >> 2) * 41.3 + (j >> 2) * 17.7 + k) * 3.1) * 9137.1, q = m - Math.floor(m), t = r * 0.5 + q * 0.5; return [...rgb(dark).map((c, e) => c + (rgb(light)[e] - c) * t), 110 + 140 * t]; });
+/** Posters, signs and stickers. None copies a real one, and none shows a person. */
+const signs = () => {
+  const poster = (i, paper, ink, art) => `<g transform="translate(${i * 128})"><rect width="128" height="181" fill="${paper}"/>${art}<path d="M12 ${i % 2 ? 24 : 148}h${84 - i * 6}M12 ${i % 2 ? 36 : 160}h${60 + i * 5}" stroke="${ink}" stroke-width="6"/></g>`, wave = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})"><circle r="50" fill="#fff"/><path d="M-32 0a32 32 0 0 1 64 0" fill="none" stroke="#f2b233" stroke-width="16"/><path d="M-32 0a32 32 0 0 0 32 32" fill="none" stroke="#2f7fb8" stroke-width="16"/><path d="M32 0a32 32 0 0 1-32 32" fill="none" stroke="#5ea54a" stroke-width="16"/></g>`;
+  const text = (x, y, size, words, color = "#26282a", more = "") => `<text x="${x}" y="${y}" font-family="Fira Sans, DejaVu Sans, sans-serif" font-size="${size}" fill="${color}" ${more}>${words}</text>`;
+  return fromSvg(1024, 512, `<rect width="1024" height="512" fill="#cfd2cf"/>
+  ${poster(0, "#f4f3ee", "#30353a", '<path d="M20 30h88v90H20z" fill="#c8d6c0"/><path d="M20 120l30-44 22 26 16-18 20 36z" fill="#5f8a5a"/><circle cx="86" cy="52" r="11" fill="#eec75a"/>')}
+  ${poster(1, "#23272b", "#e9e4d6", '<circle cx="64" cy="104" r="42" fill="#c4472f"/><circle cx="64" cy="104" r="22" fill="#23272b"/>')}
+  ${poster(2, "#fbfbf8", "#1f5f8a", '<path d="M16 26h96v28H16z" fill="#1f7fb0"/><path d="M16 66h96M16 80h80M16 94h92M16 108h70M16 122h88" stroke="#9aa3a8" stroke-width="5"/>')}
+  ${poster(3, "#8c2431", "#f6efe2", '<path d="M64 62l16 34 36 4-27 25 8 36-33-18-33 18 8-36-27-25 36-4z" fill="#f0c454"/>')}
+  ${poster(4, "#e9e4d2", "#3a3a34", '<path d="M18 128V66l46-34 46 34v62z" fill="#a4553f"/><path d="M34 128V84h18v44M76 84h18v24H76z" fill="#f4efe0"/><path d="M12 68l52-40 52 40" fill="none" stroke="#54443a" stroke-width="7"/>')}
+  <g transform="translate(640)"><rect width="180" height="180" fill="#e6eef0"/><path d="M90 6v168M6 90h168M48 48l84 84M132 48l-84 84" stroke="#a9bcc2" stroke-width="5"/><circle cx="90" cy="90" r="34" fill="none" stroke="#9fb4bb" stroke-width="6"/><circle cx="90" cy="90" r="12" fill="#b9cad0"/></g>
+  <g transform="translate(0 190)"><rect width="256" height="128" fill="#e8e5da"/>${text(128, 56, 25, "EINGANG ZU DEN", "#3a3c3c", 'text-anchor="middle" font-weight="600"')}${text(128, 94, 25, "SITZUNGSSÄLEN", "#3a3c3c", 'text-anchor="middle" font-weight="600"')}</g>
+  <g transform="translate(256 190)"><rect width="128" height="128" fill="#d5d8d6"/>${wave(64, 64, 1.1)}</g>
+  <g transform="translate(384 190)"><rect width="86" height="172" fill="#4b4d45"/><path d="M14 20q26 14 20 44t24 40M66 16q-30 30-14 60t-34 52M20 150q24-22 48 0M30 40l30 14M24 96l40 10" fill="none" stroke="#7d8073" stroke-width="7"/><path d="M16 22q26 14 20 44t24 40" fill="none" stroke="#2c2e29" stroke-width="3"/></g>
+  <g transform="translate(470 190)"><rect width="128" height="172" fill="#f6f5f0"/><path d="M10 12h108v22H10z" fill="#275d86"/>${[52, 66, 80, 94, 108, 122, 136, 150].map((y, i) => `<path d="M12 ${y}h${70 + ((i * 37) % 34)}" stroke="#8c9296" stroke-width="5"/>`).join("")}</g>
+  <g transform="translate(700 190)"><rect width="90" height="120" fill="#ece9df"/><path d="M10 14h70v36H10z" fill="#2a4f74"/><path d="M12 64h64M12 78h54M12 92h60" stroke="#777d80" stroke-width="5"/></g>`);
+};
+
+const CLAY = ["#c5784f", "#cb8159", "#bf704a", "#d08b63", "#b86a47", "#c17553"];
+/** The pictures of the surfaces below. */
+export const PICTURES = [
+  bricks({ w: 928, h: 768, across: 12, rows: 24, tones: CLAY, joint: "#cdc5b5" }),
+  copper({ base: "#6c776e", light: "#97a499", dark: "#565f57" }),
+  copper({ base: "#a6b8ad", light: "#c9d6cd", dark: "#8c9f94", drips: 0.7, k: 23 }),
+  boards({ colors: ["#86603f", "#9c7049", "#54381f"] }),
+  rooms(),
+  slats({ color: "#837d75" }),
+  folds("#f3f5f8", "#b9c3d0"),
+  signs(),
+  grit("#aaa294", "#6d675c", 3),
+  boards({ colors: ["#d6d0c3", "#cdc6b8", "#c4bdae"], n: 6, groove: 0.008, strong: 0.22, k: 31 }),
+];
+/** Every surface, with the number of its picture. */
+const L = {
   brick: { kind: 12, color: "#ffffff", picture: 0, size: [3.12, 2.16], flat: "#b0694c", under: 2 },
   copper: { kind: 13, color: "#ffffff", picture: 1, size: [2.4, 4.8], flat: "#6d7a6d", under: 3 },
   roof: { kind: 13, color: "#ffffff", picture: 2, size: [2.4, 4.8], flat: "#a3bbae", under: 3 },
@@ -23,7 +60,6 @@ export const LOOKS = {
   gravel: { kind: 12, color: "#ffffff", picture: 8, size: [2, 2], flat: "#8d877c", under: 7 },
   bronze: { kind: 4, color: "#5a5248" }, dark: { kind: 4, color: "#332f2b" }, frame: { kind: 4, color: "#4a443d" }, steel: { kind: 5, color: "#a9abab" }, white: { kind: 4, color: "#e9e9e6" }, letter: { kind: 5, color: "#c9ccce" }, concrete: { kind: 12, color: "#ffffff", picture: 9, size: [0.9, 2.8], flat: "#b5ad9c", under: 1 }, night: { kind: 7, color: "#171513" }, lamp: { kind: 9, color: "#fff3d6" }, glass: { kind: 8, color: "#27343a" }, plastic: { kind: 4, color: "#dfe3e4" }, pipe: { kind: 5, color: "#4d4a43" },
 };
-const L = LOOKS;
 
 // ---- Windows and walls that repeat ----
 
@@ -56,21 +92,29 @@ function strip(P, f, a, b, z0, z1, list, { d = -0.13 } = {}) {
 const spread = (P, a, b, c, wide = 1.12, post = 0.3) => { const n = max(1, round((b - a - post) / (wide + post))), w = (b - a - (n + 1) * post) / n; return Array.from({ length: n }, (_, i) => { const u = a + post + i * (w + post), r = c(); return [u, u + w, r < 0.3 ? 0 : r < 0.62 ? 0.3 + c() * 0.3 : r < 0.75 ? 0.98 : 0.62 + c() * 0.2, floor(c() * 8)]; }); };
 /** A square downpipe with its brackets. */
 const pipe = (P, f, u, z0, z1, d) => { if (P.light) return; f.box(L.pipe, u - 0.045, u + 0.045, z0, z1, d, d + 0.09, { skip: "b" }); if (!P.phone) for (let z = z0 + 0.6; z < z1; z += 1.9) f.box(L.pipe, u - 0.075, u + 0.075, z, z + 0.05, d - 0.03, d + 0.1); };
-/** Copper with standing seams on an upright wall. On a phone the seams are only drawn. */
-const clad = (P, f, look, u0, u1, z0, z1, o = {}) => { if (P.plain) { const top = typeof z1 === "function" ? z1 : () => z1, low = typeof z0 === "function" ? z0 : () => z0; f.sheet({ kind: 3, color: look.flat }, [[u0, low(u0)], [u1, low(u1)], [u1, top(u1)], [u0, top(u0)]], o.d ?? 0); } else f.seams(look, u0, u1, z0, z1, o); };
+/** The letters, as outlines made from the font Fira Sans. */
+const LETTERS = JSON.parse(readFileSync(new URL("oelde-rathaus-letters.json", import.meta.url), "utf8")).letters;
+/** The word Rathaus as solid letters, `high` from the foot of the R to its top. On a phone they are flat. */
+function word(P, f, look, u, z, high, d0, d1, edge) {
+  const k = high / 689; let x = u;
+  for (const [i, c] of [..."Rathaus"].entries()) {
+    const set = i < 3 ? "bold" : "plain", { wide, rings } = LETTERS[set][c], [ring, ...holes] = rings.map((r) => r.map(([a, b]) => [x + a * k, z + b * k]));
+    if (P.phone) f.sheet(look, ring, d1, { holes }); else f.solid(look, ring, d0, d1, { holes, edge });
+    x += wide * k * (set === "bold" ? 0.97 : 0.95);
+  }
+}
 
 /** Heights of the storeys: windows from sill to head, and the copper apron over them. */
 const FLOORS = [{ sill: 94.0, head: 96.12, apron: [96.36, 96.68] }, { sill: 98.0, head: 100.03, apron: [100.16, 100.44] }, { sill: 101.35, head: 103.36 }];
-const COURSE = 0.09;
 
 /**
  * A wall of brick piers with rows of windows between them, `floors` of the storeys above high, under a band of copper that ends at `top`.
  * `piers` are [u0, u1], in order. `rows` holds the windows of every storey for each bay, or nothing for evenly spread ones. `foot` is where the brick begins.
  */
-function front(P, f, { from = 0, to = f.long, piers, foot, first = 0, last = 1, top, eaves = 0.72, rows = {}, chance, pipes = [], blank = [], proud = 0.12, band = 0.16 }) {
+function front(P, f, { from = 0, to = f.long, piers, foot, first = 0, last = 1, top, eaves = 0.72, rows = {}, chance, pipes = [], proud = 0.12, band = 0.16 }) {
   const bays = [], edge = [[from, from], ...piers, [to, to]];
   for (let i = 0; i + 1 < edge.length; i++) if (edge[i + 1][0] - edge[i][1] > 0.35) bays.push([edge[i][1], edge[i + 1][0]]);
-  const holes = [], list = FLOORS.map((_, s) => bays.map(([a, b], i) => (s < first || s > last || blank.some(([k, n]) => k === s && n === i) ? null : rows[s]?.[i] ?? spread(P, a, b, chance))));
+  const holes = [], list = FLOORS.map((_, s) => bays.map(([a, b], i) => (s < first || s > last ? null : rows[s]?.[i] ?? spread(P, a, b, chance))));
   FLOORS.forEach(({ sill, head }, s) => bays.forEach(([a, b], i) => list[s][i] && holes.push([a, b, sill, head])));
   f.field(L.brick, from, to, foot, top - eaves + 0.05, { holes, step: 1.5 });
   list.forEach((row, s) => row.forEach((windows, i) => {
@@ -85,22 +129,21 @@ function front(P, f, { from = 0, to = f.long, piers, foot, first = 0, last = 1, 
   if (eaves) copperBand(P, f, from, to, top - eaves, top, band);
 }
 /** The band of copper along the edge of a roof, with its folded lower edge and the wood below it. */
-function copperBand(P, f, u0, u1, z0, z1, d, { seed = 5, ends = "" } = {}) {
-  clad(P, f, L.copper, u0, u1, z0, z1, { d, cap: 0.09, seed, proud: 0.035 });
+function copperBand(P, f, u0, u1, z0, z1, d, { seed = 5 } = {}) {
+  f.seams(L.copper, u0, u1, z0, z1, { d, cap: 0.09, seed, proud: 0.035 });
   if (P.light) return;
   f.box(L.copper, u0, u1, z0 - 0.05, z0 + 0.01, 0, d + 0.02, { skip: "lr", tint: "#aeb5b0" });
   f.box(L.copper, u0, u1, z1 - 0.01, z1 + 0.035, d - 0.12, d + 0.035, { skip: "lrb", tint: "#e8ece8" });
-  for (const [u, k] of [[u0, "l"], [u1, "r"]]) if (ends.includes(k)) f.box(L.copper, u - (k === "l" ? 0.02 : 0), u + (k === "r" ? 0.02 : 0), z0, z1, -0.05, d, { skip: "tb" });
 }
 /** The metal that covers the edge of a brick gable, along a list of [u, z]. */
 const verge = (f, list, { d0 = -0.3, d1 = 0.05, high = 0.13 } = {}) => list.slice(1).forEach(([u1, z1], i) => { const [u0, z0] = list[i]; f.solid(L.copper, [[u0, z0 - high], [u1, z1 - high], [u1, z1 + 0.03], [u0, z0 + 0.03]], d0, d1, { tint: "#b9c0ba" }); });
 /** A brick gable under a sloping edge. */
 function gable(P, f, ring, { holes = [] } = {}) {
   if (P.plain) f.sheet(L.brick, ring, 0, { holes: holes.map(([a, b, c, d]) => [[a, c], [b, c], [b, d], [a, d]]) });
-  else { const [a, b] = [min(...ring.map((p) => p[0])), max(...ring.map((p) => p[0]))], [lo, hi] = [min(...ring.map((p) => p[1])), max(...ring.map((p) => p[1]))]; for (let z = lo; z < hi - 0.01; z += 1.6) for (let u = a; u < b - 0.01; u += 1.6) { let r = ring; for (const g of [(p) => p[0] - u, (p) => u + 1.6 - p[0], (p) => p[1] - z, (p) => z + 1.6 - p[1]]) r = cut(r, g); for (const [x0, x1, y0, y1] of holes) { if (!(x1 > u && x0 < u + 1.6 && y1 > z && y0 < z + 1.6)) continue; } if (r.length > 2) pieces(r, holes).forEach((q) => f.sheet(L.brick, q)); } }
+  else { const [a, b] = [min(...ring.map((p) => p[0])), max(...ring.map((p) => p[0]))], [lo, hi] = [min(...ring.map((p) => p[1])), max(...ring.map((p) => p[1]))]; for (let z = lo; z < hi - 0.01; z += 1.6) for (let u = a; u < b - 0.01; u += 1.6) { let r = ring; for (const g of [(p) => p[0] - u, (p) => u + 1.6 - p[0], (p) => p[1] - z, (p) => z + 1.6 - p[1]]) r = cut(r, g); if (r.length > 2) pieces(r, holes).forEach((q) => f.sheet(L.brick, q)); } }
 }
 /** What is left of a convex outline after some rectangles are cut out of it. */
-function pieces(ring, holes) {
+export function pieces(ring, holes) {
   let list = [ring];
   for (const [x0, x1, z0, z1] of holes) list = list.flatMap((r) => { const out = [], keep = (q) => { if (q.length > 2 && abs(q.reduce((s, [x, y], i) => { const [a, b] = q[(i + 1) % q.length]; return s + x * b - a * y; }, 0)) > 1e-5) out.push(q); }; keep(cut(r, (p) => x0 - p[0])); keep(cut(r, (p) => p[0] - x1)); const mid = cut(cut(r, (p) => p[0] - x0), (p) => x1 - p[0]); if (mid.length > 2) { keep(cut(mid, (p) => z0 - p[1])); keep(cut(mid, (p) => p[1] - z1)); } return out; });
   return list;
@@ -126,7 +169,7 @@ function glazing(P, f, u0, u1, z0, z1, list, { d = 0, over = 0.62, post = 0.09 }
 }
 /** Where each sign is on its picture, which is 1024 units wide and 512 high. */
 const on = (x, y, w, h) => [x / 1024, y / 512, (x + w) / 1024, (y + h) / 512];
-export const SIGN = { poster: (i) => on((i % 5) * 128, 0, 128, 181), entrance: on(0, 190, 256, 128), sticker: on(256, 190, 128, 128), plaque: on(384, 190, 86, 172), info: on(470, 190, 128, 172), post: on(598, 190, 100, 172), house: on(0, 330, 200, 60), diamond: on(640, 0, 180, 180), letterbox: on(700, 190, 90, 120) };
+export const SIGN = { poster: (i) => on((i % 5) * 128, 0, 128, 181), entrance: on(0, 190, 256, 128), sticker: on(256, 190, 128, 128), plaque: on(384, 190, 86, 172), info: on(470, 190, 128, 172), letterbox: on(700, 190, 90, 120) };
 
 /** A round light let into a wooden ceiling. */
 const downlight = (P, F, x, y, z) => { if (P.plain) return; P.turned(F, L.steel, [x, y], [[0.1, z + 0.01], [0.115, z - 0.012], [0.085, z - 0.014], [0.08, z - 0.002]].reverse(), { sides: 14 }); P.turned(F, L.lamp, [x, y], [[0.0, z - 0.004], [0.082, z - 0.004]], { sides: 14, soft: false }); };
@@ -146,20 +189,20 @@ export function brickBuilding(m, light, phone) {
   const wall = P.wall, side = (F, x, y0, y1, east = true) => (east ? wall(F, [x, y0], [x, y1]) : wall(F, [x, y1], [x, y0])), along = (F, y, x0, x1, south = true) => (south ? wall(F, [x0, y], [x1, y]) : wall(F, [x1, y], [x0, y]));
 
   // The upper roofs. Every slope starts at the same height and rises alike, so they meet in straight valleys.
-  const at = (F, y) => (p) => inB(F(p))[1] - y, inner = cross(A, 0, 10.55, B, 1, 7.25), ridge = cross(A, 0, 3.4, B, 1, 14.6), outer = cross(A, 0, -2.35, B, 1, 20.4), hip = cross(A, 0, 3.3, B, 1, 14.65);
+  const inner = cross(A, 0, 10.55, B, 1, 7.25), ridge = cross(A, 0, 3.4, B, 1, 14.6), outer = cross(A, 0, -2.35, B, 1, 20.4), hip = cross(A, 0, 3.3, B, 1, 14.65);
   const south = (x, y) => EAVES + SLOPE * (y - 7.25), north = (x, y) => EAVES + SLOPE * (20.4 - y), seam = { seam: 0.53 };
   P.plate(B, L.roof, [inB(inner), [20.85, 7.25], [20.85, 14.6], inB(ridge)], south, seam);
-  P.plate(B, L.roof, [inB(hip), inB(outer).map((v, i) => v), [1.65, 20.4], [7.4, 14.65]].reverse(), north, seam);
+  P.plate(B, L.roof, [inB(hip), inB(outer), [1.65, 20.4], [7.4, 14.65]].reverse(), north, seam);
   P.plate(B, L.roof, [[9.1, 14.65], [22.3, 14.65], [22.3, 20.4], [14.85, 20.4]], north, seam);
   P.plate(B, L.roof, [[1.65, 20.4], [7.4, 14.65], [7.5, 14.65], [7.5, 38.05], [1.65, 38.05]], (x) => EAVES + SLOPE * (x - 1.65), { ...seam, along: [-1, 0] });
   P.plate(B, L.roof, [[7.5, 14.62], [9.1, 14.65], [14.85, 20.4], [14.85, 35.15], [7.5, 35.15]], (x) => EAVES + SLOPE * (14.85 - x), { ...seam, along: [1, 0] });
   P.plate(A, L.roof, [[3.4, 25.25], [10.55, 25.25], inA(inner), inA(ridge)], (x) => EAVES + SLOPE * (10.55 - x), { ...seam, along: [1, 0] });
   P.plate(A, L.roof, [[-2.35, 29.65], [3.3, 29.65], inA(hip), inA(outer)], (x) => EAVES + SLOPE * (x + 2.35), { ...seam, along: [-1, 0] });
   // Where one slope stands higher than the one behind it, a strip of copper closes the step.
-  clad(P, along(B, 14.62, inB(ridge)[0], 7.5, false), L.copper, 0, 7.5 - inB(ridge)[0], 106.4, 107.22, { cap: 0.06 });
-  clad(P, along(B, 14.62, 9.2, 20.85, false), L.copper, 0, 11.65, 106.4, 107.22, { cap: 0.06 });
-  clad(P, side(B, 7.48, 14.65, 38.05, false), L.copper, 0, 23.4, 106.4, 107.22, { cap: 0.06 });
-  clad(P, side(A, 3.38, 25.25, inA(ridge)[1], false), L.copper, 0, inA(ridge)[1] - 25.25, 106.3, 107.14, { cap: 0.06 });
+  along(B, 14.62, inB(ridge)[0], 7.5, false).seams(L.copper, 0, 7.5 - inB(ridge)[0], 106.4, 107.22, { cap: 0.06 });
+  along(B, 14.62, 9.2, 20.85, false).seams(L.copper, 0, 11.65, 106.4, 107.22, { cap: 0.06 });
+  side(B, 7.48, 14.65, 38.05, false).seams(L.copper, 0, 23.4, 106.4, 107.22, { cap: 0.06 });
+  side(A, 3.38, 25.25, inA(ridge)[1], false).seams(L.copper, 0, inA(ridge)[1] - 25.25, 106.3, 107.14, { cap: 0.06 });
   if (light) P.plate(B, L.gravel, [[-14, 0.5], [20, 0.5], [20, 19], [-14, 19]], 99);
 
   // The chimney.
@@ -174,7 +217,7 @@ export function brickBuilding(m, light, phone) {
   P.plate(A, L.roof, [inA(backLow), [15.35, 24.15], [18.05, 25.24], inA(innerLow)], (x) => low + rise * (18.05 - x), { ...seam, along: [1, 0] });
   const behind = inA(C([k - 2.72, 9.6]));
   P.plate(C, L.roof, [[k, 9.5], inC(A([18.05, 25.24])), inC(A([15.35, 24.15])), [k - 2.72, 9.5]], (x) => low + rise * (k - x), { ...seam, along: [1, 0] });
-  for (const [f, l] of [[along(B, 2.74, inB(backLow)[0], 25.45, false), 25.45 - inB(backLow)[0]], [side(A, 15.33, 24.15, inA(backLow)[1], false), inA(backLow)[1] - 24.15]]) clad(P, f, L.copper, 0, l, FLAT - 0.1, low + rise * 2.72 + 0.04, {});
+  for (const [f, l] of [[along(B, 2.74, inB(backLow)[0], 25.45, false), 25.45 - inB(backLow)[0]], [side(A, 15.33, 24.15, inA(backLow)[1], false), inA(backLow)[1] - 24.15]]) f.seams(L.copper, 0, l, FLAT - 0.1, low + rise * 2.72 + 0.04, {});
   P.plate(W, L.gravel, [cross(A, 0, 10.55, B, 1, 7.25), backLow, B([25.45, 2.72]), B([25.45, 7.35])].reverse(), FLAT, { step: 2 });
   P.plate(A, L.gravel, [[10.5, 16.9], [16.7, 16.9], behind, [15.35, 24.15], inA(backLow), inA(inner)], FLAT, { step: 2 });
   if (!P.plain) for (const x of [2.3, 20.05]) P.block(B, L.roof, x - 0.08, x + 0.08, 2.8, 7.2, FLAT, FLAT + 0.12);
@@ -197,7 +240,7 @@ export function brickBuilding(m, light, phone) {
   copperBand(P, c, 0, c.long, 100.02, low + 0.03, 0.17);
   if (!light) {
     // Letters of brushed metal over the entrance.
-    c.word(L.letter, 5.32 - o, 97.12, 0.5, phone ? 0.09 : 0.05, 0.12, { kind: 5, color: "#8e9294" });
+    word(P, c, L.letter, 5.32 - o, 97.12, 0.5, phone ? 0.09 : 0.05, 0.12, { kind: 5, color: "#8e9294" });
     // The ground floor lies back behind the piers.
     const back = along(B, 2.62, 0, 20.5), z0 = 93.42, z1 = 96.22;
     ceiling(P, B, [inB(innerLow), [25.3, 0], [25.3, 7.3], [0, 7.3]], z1, [0, 1]);
@@ -258,19 +301,18 @@ export function brickBuilding(m, light, phone) {
   P.plate(A, L.roof, [[2.47, 19.3], [10.5, 19.3], [10.5, 25.25], [2.47, 25.25]], bit, { ...seam, along: [-1, 0] });
   front(P, side(A, 2.47, 19.3, 25.25, false), { piers: [[0, 0.4], [5.35, 5.95]], foot: up(A, 2, 22), last: 1, top: 101.05, eaves: 0.75, chance });
   const s3 = along(A, 19.3, 2.47, 10.5); gable(P, s3, [[0, up(A, 3, 19)], [8.03, 93], [8.03, bit(10.5) - 0.05], [0, 100.97]]); verge(s3, [[-0.1, 101.05], [8.03, bit(10.5) + 0.05]]);
-  clad(P, side(A, 10.5, 19.3, 25.25), L.copper, 0, 5.95, FLAT - 0.1, bit(10.5) + 0.05, { cap: 0.08 });
+  side(A, 10.5, 19.3, 25.25).seams(L.copper, 0, 5.95, FLAT - 0.1, bit(10.5) + 0.05, { cap: 0.08 });
   P.plate(A, L.roof, [[3.5, 16.7], [10.7, 16.7], [10.7, 19.3], [3.5, 19.3]], (x) => 100.98 + 0.25 * max(0, x - 4), { ...seam, along: [-1, 0] });
-  for (const [x, east] of [[3.5, false], [10.7, true]]) clad(P, side(A, x, 16.7, 19.3, east), L.copper, 0, 2.6, east ? 100.5 : 96.2, east ? 102.7 : 101, { cap: 0.08 });
+  for (const [x, east] of [[3.5, false], [10.7, true]]) side(A, x, 16.7, 19.3, east).seams(L.copper, 0, 2.6, east ? 100.5 : 96.2, east ? 102.7 : 101, { cap: 0.08 });
 
   gate(P, { side, along, up, chance });
-  return P;
 }
 
 /** The short piece at an angle between the courtyard's west side and the council hall, with a window of six-sided panes. */
 function link(P, k) {
   const f = P.wall(C, [k, 9.44], inC(A([18.05, 25.24]))), l = f.long;
   copperBand(P, f, -0.1, l, 100.02, 100.75, 0.17, { seed: 13 });
-  clad(P, f, L.copper, 0, l, 96.2, 97.9, { cap: 0.06, seed: 17 });
+  f.seams(L.copper, 0, l, 96.2, 97.9, { cap: 0.06, seed: 17 });
   honeycomb(P, f, 0.05, l - 0.05, 97.95, 100.0, { across: 4, deep: 0.16, curtain: false, tall: [98.15, 99.8] });
   if (P.light) return;
   // Below it, the ground floor lies back.
@@ -285,11 +327,11 @@ function gate(P, { side, along, up, chance }) {
   P.plate(B, L.roof, [[20.8, 7.35], [36, 7.35], [36.2, 7.6], [E, N], [22.3, N], [20.8, N]], (x, y) => top(y), { seam: 0.53 });
   P.plate(B, L.roof, [[36, S], [E, S], [E, N], [36.2, 7.6], [36, 7.35]], (x) => min(hipTop, hipTop - fall * (x - 36.1)), { seam: 0.53, along: [1, 0] });
   // The high side over the flat roofs, and those with their domes.
-  clad(P, along(B, 7.35, 20.8, 36), L.copper, 0, 15.2, 100.6, hipTop, { cap: 0.09, seed: 31 });
-  clad(P, side(B, 36, S, 7.35, false), L.copper, 0, 2.73, 100.6, hipTop, { cap: 0.09, seed: 32 });
+  along(B, 7.35, 20.8, 36).seams(L.copper, 0, 15.2, 100.6, hipTop, { cap: 0.09, seed: 31 });
+  side(B, 36, S, 7.35, false).seams(L.copper, 0, 2.73, 100.6, hipTop, { cap: 0.09, seed: 32 });
   P.plate(B, L.gravel, [[25.4, S - 0.1], [36, S - 0.1], [36, 7.35], [25.4, 7.35]], 100.74, { step: 2 });
   const s0 = along(B, S, 25.39, 36); s0.field(L.brick, 0, 10.61, Z, 100.1); copperBand(P, s0, 0, 10.61, 100.1, 100.82, 0.1, { seed: 33 });
-  P.block(B, L.copper, 33.2, 36.9, 1.2, S, 96.2, 100.9, { cap: null, sides: P.plain }); if (!P.plain) { clad(P, side(B, 36.9, 1.2, S), L.copper, 0, 3.42, 96.2, 100.9, { cap: 0.1 }); clad(P, side(B, 33.2, 1.2, S, false), L.copper, 0, 3.42, 96.2, 100.9, { cap: 0.1 }); }
+  P.block(B, L.copper, 33.2, 36.9, 1.2, S, 96.2, 100.9, { cap: null, sides: P.plain }); if (!P.plain) { side(B, 36.9, 1.2, S).seams(L.copper, 0, 3.42, 96.2, 100.9, { cap: 0.1 }); side(B, 33.2, 1.2, S, false).seams(L.copper, 0, 3.42, 96.2, 100.9, { cap: 0.1 }); }
   P.plate(B, L.gravel, [[33.2, 1.2], [36.9, 1.2], [36.9, S], [33.2, S]], 100.86);
   if (!P.plain) for (const [x, y] of [[25.95, 6.25], [34.2, 6.4], [35.2, 3.3]]) { P.block(B, L.steel, x - 0.62, x + 0.62, y - 0.45, y + 0.45, 100.7, 101.02, { tint: "#c9ccca" }); P.turned(B, L.plastic, [x, y], [[0.56, 101.02], [0.52, 101.16], [0.38, 101.3], [0.18, 101.37], [0, 101.39]], { sides: 12 }); }
 
@@ -330,7 +372,7 @@ function gate(P, { side, along, up, chance }) {
 
 const HALL = [16.67, 16.8], SOFFIT = 96.2, PROFILE = [[0, 103.95], [1.5, 103.8], [3, 103.5], [4.5, 103.15], [6, 102.8], [7, 102.68], [16.8, 102.75]];
 /** The height of the hall's upper edge, which falls from the front in a curve. */
-const crest = (y) => { const i = max(1, PROFILE.findIndex(([v]) => v >= y)), [a, b] = [PROFILE[i - 1], PROFILE[i]]; return a[1] + ((b[1] - a[1]) * (y - a[0])) / (b[0] - a[0]); };
+const crest = (y) => valueAt(PROFILE, y);
 
 /** A window of six-sided panes: upright bars, with squares standing on their corners between them. `across` is how many panes lie side by side. */
 function honeycomb(P, f, u0, u1, z0, z1, { across = 6, deep = 0.28, curtain = true, tall, squares = true, edge = 0.1 } = {}) {
@@ -356,10 +398,10 @@ export function copperBuilding(m, light, phone) {
   const P = pen(m, { phone, light }), wall = P.wall, [X, Y] = HALL, joints = [101.12, 97.3], big = { cap: 0.22, joints, tints: 0.2, proud: 0.034 };
   // South front: two towers with the wide window of the council hall between them.
   const s = wall(A, [0, 0], [X, 0]), [a, b] = [3.98, 12.7];
-  clad(P, s, L.copper, 0, a, SOFFIT, PROFILE[0][1], { ...big, seed: 51 }); clad(P, s, L.copper, b, X, SOFFIT, PROFILE[0][1], { ...big, seed: 52 });
-  clad(P, s, L.copper, a, b, SOFFIT, 97.05, { seed: 53, cap: 0.05 }); clad(P, s, L.copper, a, b, 101.1, 102.3, { seed: 54 });
+  s.seams(L.copper, 0, a, SOFFIT, PROFILE[0][1], { ...big, seed: 51 }); s.seams(L.copper, b, X, SOFFIT, PROFILE[0][1], { ...big, seed: 52 });
+  s.seams(L.copper, a, b, SOFFIT, 97.05, { seed: 53, cap: 0.05 }); s.seams(L.copper, a, b, 101.1, 102.3, { seed: 54 });
   honeycomb(P, s, a, b, 97.05, 101.1, { across: 6, deep: 0.28 });
-  if (!light) { s.box(L.copper, a - 0.05, b + 0.05, 96.99, 97.06, -0.02, 0.09, { tint: "#d6dbd6" }); s.box(L.copper, a, b, 102.27, 102.33, -0.05, 0.06, { tint: "#dfe4df" }); s.word(L.white, 13.0, 101.33, 0.74, phone ? 0.1 : 0.06, 0.16, { kind: 4, color: "#b9bcbd" }); }
+  if (!light) { s.box(L.copper, a - 0.05, b + 0.05, 96.99, 97.06, -0.02, 0.09, { tint: "#d6dbd6" }); s.box(L.copper, a, b, 102.27, 102.33, -0.05, 0.06, { tint: "#dfe4df" }); word(P, s, L.white, 13.0, 101.33, 0.74, phone ? 0.1 : 0.06, 0.16, { kind: 4, color: "#b9bcbd" }); }
   // Roofs of lighter copper: over the towers they follow the curve, and between them a steep strip leads down to the front.
   const curve = (x, y) => crest(y), lip = (x, y) => (y < 1.4 ? 102.32 + (y / 1.4) * 1.14 : min(103.46, crest(y)));
   for (const [x0, x1] of [[0, a], [b, X]]) for (let i = 0; i < 4; i++) P.plate(A, L.roof, [[x0, i * 1.5], [x1, i * 1.5], [x1, min(5.7, i * 1.5 + 1.5)], [x0, min(5.7, i * 1.5 + 1.5)]], curve, { seam: 0.535, seed: 61 });
@@ -368,7 +410,7 @@ export function copperBuilding(m, light, phone) {
   P.plate(A, L.gravel, [[0.12, 5.7], [X - 0.1, 5.7], [X - 0.1, Y - 0.12], [0.12, Y - 0.12]], 102.6, { step: 2 });
   // Its other sides.
   const west = wall(A, [0, Y], [0, 0]), east = wall(A, [X, 0], [X, 4.0]), north = wall(A, [X, Y], [0, Y]), back = wall(A, [X, 4.0], [X, Y]);
-  clad(P, west, L.copper, 0, Y, SOFFIT, (u) => crest(Y - u), { ...big, seed: 55 }); clad(P, east, L.copper, 0, 4.0, SOFFIT, (u) => crest(u), { ...big, seed: 56 }); clad(P, north, L.copper, 0, X, SOFFIT, 102.75, { ...big, seed: 57 }); clad(P, back, L.copper, 0, Y - 4, 101.9, (u) => max(102.75, crest(u + 4)), { seed: 58 });
+  west.seams(L.copper, 0, Y, SOFFIT, (u) => crest(Y - u), { ...big, seed: 55 }); east.seams(L.copper, 0, 4.0, SOFFIT, (u) => crest(u), { ...big, seed: 56 }); north.seams(L.copper, 0, X, SOFFIT, 102.75, { ...big, seed: 57 }); back.seams(L.copper, 0, Y - 4, 101.9, (u) => max(102.75, crest(u + 4)), { seed: 58 });
   if (P.light) return low(P);
 
   // The wing toward the courtyard, turned by 45 degrees.
@@ -376,7 +418,6 @@ export function copperBuilding(m, light, phone) {
   // Edges of metal around the flat roofs.
   if (!phone) { for (const f of [west, north]) f.box(L.copper, 0, f === west ? Y - 5.6 : X, 102.74, 102.8, -0.2, 0.04, { tint: "#d9dfda" }); s.box(L.copper, 0, a, 103.93, 103.98, -0.12, 0.05, { tint: "#d9dfda" }); s.box(L.copper, b, X, 103.93, 103.98, -0.12, 0.05, { tint: "#d9dfda" });
     for (const [x, y, l] of [[17.75, 11.1, 1.2], [17.75, 12.9, 1.5], [17.75, 14.7, 0.9]]) { P.block(A, L.steel, x - 0.35, x + 0.35, y - l / 2, y + l / 2, 102.2, 102.85, { tint: "#d5d8d8" }); P.block(A, L.steel, x - 0.42, x + 0.42, y - l / 2 - 0.05, y + l / 2 + 0.05, 102.85, 102.9, { tint: "#c4c8c8" }); } }
-  low(P);
   under(P);
 }
 const HIGH = 103.3, LEVEL = 102.2, ridgeAt = 3.3, edgeAt = -2, END = 17.95, NW = 9.44;
@@ -384,13 +425,12 @@ const HIGH = 103.3, LEVEL = 102.2, ridgeAt = 3.3, edgeAt = -2, END = 17.95, NW =
 const slant = (y) => (y < ridgeAt ? HIGH - ((y - edgeAt) * (HIGH - LEVEL)) / (ridgeAt - edgeAt) : LEVEL);
 /** What the wing looks like from far away. */
 function low(P) {
-  if (!P.light) return;
   const start = inC(A([16.67, 4.0]));
-  for (const [f, u0, u1, z] of [[P.wall(C, [END, edgeAt], [END, ridgeAt]), 0, ridgeAt - edgeAt, (u) => slant(u + edgeAt)], [P.wall(C, [END, ridgeAt], [END, NW]), 0, NW - ridgeAt, LEVEL], [P.wall(C, [2.25, edgeAt], [END, edgeAt]), 0, END - 2.25, HIGH], [P.wall(C, [END, NW], [0, NW]), 0, END, LEVEL], [P.wall(A, [16.67, 4.0], inA(C([2.25, edgeAt]))), 0, 2.98, HIGH]]) clad(P, f, L.copper, u0, u1, SOFFIT, z);
+  for (const [f, u0, u1, z] of [[P.wall(C, [END, edgeAt], [END, ridgeAt]), 0, ridgeAt - edgeAt, (u) => slant(u + edgeAt)], [P.wall(C, [END, ridgeAt], [END, NW]), 0, NW - ridgeAt, LEVEL], [P.wall(C, [2.25, edgeAt], [END, edgeAt]), 0, END - 2.25, HIGH], [P.wall(C, [END, NW], [0, NW]), 0, END, LEVEL], [P.wall(A, [16.67, 4.0], inA(C([2.25, edgeAt]))), 0, 2.98, HIGH]]) f.seams(L.copper, u0, u1, SOFFIT, z);
   P.plate(C, L.roof, [[2.25, edgeAt], [END, edgeAt], [END, ridgeAt], start], (x, y) => slant(y)); P.plate(C, L.gravel, [[0, ridgeAt], [END, ridgeAt], [END, NW], [0, NW]], LEVEL);
-  for (const [x0, y0, x1, y1] of [[3.5, 7.5, 15.5, 16.8]]) P.block(A, L.brick, x0, x1, y0, y1, 93, SOFFIT, { cap: null });
+  P.block(A, L.brick, 3.5, 15.5, 7.5, 16.8, 93, SOFFIT, { cap: null });
   P.block(C, L.brick, 3, 13.5, 4.8, NW, 93, SOFFIT, { cap: null });
-  for (const ring of [[[0, 0], HALL.map((v, i) => (i ? 0 : v)), HALL, [0, HALL[1]]]]) P.plate(A, L.wood, ring, SOFFIT, { down: true });
+  P.plate(A, L.wood, [[0, 0], [HALL[0], 0], HALL, [0, HALL[1]]], SOFFIT, { down: true });
   P.plate(C, L.wood, [[2.25, edgeAt], [END, edgeAt], [END, NW], [0, NW]], SOFFIT, { down: true });
   for (const [F, x, y] of PILLARS) pillar(P, F, x, y, 93, SOFFIT);
 }
@@ -398,12 +438,12 @@ const PILLARS = [...[1.7, 8.35, 15.0].map((x) => [A, x, 1.5]), ...[6.6, 11.7].ma
 
 function wing(P, big) {
   const wall = P.wall, end = wall(C, [END, edgeAt], [END, NW]), se = wall(C, [2.25, edgeAt], [END, edgeAt]), nw = wall(C, [END, NW], [0.2, NW]), notch = wall(A, [16.67, 4.0], inA(C([2.25, edgeAt])));
-  clad(P, end, L.copper, 0, ridgeAt - edgeAt, SOFFIT, (u) => slant(u + edgeAt), { ...big, seed: 71 }); clad(P, end, L.copper, ridgeAt - edgeAt, NW - edgeAt, SOFFIT, LEVEL, { ...big, seed: 72, first: 1 });
+  end.seams(L.copper, 0, ridgeAt - edgeAt, SOFFIT, (u) => slant(u + edgeAt), { ...big, seed: 71 }); end.seams(L.copper, ridgeAt - edgeAt, NW - edgeAt, SOFFIT, LEVEL, { ...big, seed: 72, first: 1 });
   // On the side toward the trees there is a second window like the one of the council hall.
   const l = END - 2.25, [u0, u1] = [l - 9.6, l - 1.3];
-  clad(P, se, L.copper, 0, u0, SOFFIT, HIGH, { ...big, seed: 73 }); clad(P, se, L.copper, u1, l, SOFFIT, HIGH, { ...big, seed: 74 }); clad(P, se, L.copper, u0, u1, SOFFIT, 97.05, { seed: 75, cap: 0.05 }); clad(P, se, L.copper, u0, u1, 101.1, HIGH, { seed: 76, cap: 0.2 });
+  se.seams(L.copper, 0, u0, SOFFIT, HIGH, { ...big, seed: 73 }); se.seams(L.copper, u1, l, SOFFIT, HIGH, { ...big, seed: 74 }); se.seams(L.copper, u0, u1, SOFFIT, 97.05, { seed: 75, cap: 0.05 }); se.seams(L.copper, u0, u1, 101.1, HIGH, { seed: 76, cap: 0.2 });
   honeycomb(P, se, u0, u1, 97.05, 101.1, { across: 6, deep: 0.28 });
-  clad(P, nw, L.copper, 0, nw.long, SOFFIT, LEVEL, { ...big, seed: 77 }); clad(P, notch, L.copper, 0, notch.long, SOFFIT, HIGH, { ...big, seed: 78 });
+  nw.seams(L.copper, 0, nw.long, SOFFIT, LEVEL, { ...big, seed: 77 }); notch.seams(L.copper, 0, notch.long, SOFFIT, HIGH, { ...big, seed: 78 });
   const corner = inC(A([16.67, 4.0])), at = (y) => { const [p, q] = [inC(A([16.67, 0])), inC(A([16.67, 16.8]))]; return p[0] + ((q[0] - p[0]) * (y - p[1])) / (q[1] - p[1]); };
   P.plate(C, L.roof, [corner, [2.25, edgeAt], [END, edgeAt], [END, ridgeAt], [at(ridgeAt), ridgeAt]], (x, y) => slant(y), { seam: 0.535, seed: 63 });
   P.plate(C, L.gravel, [[at(ridgeAt), ridgeAt], [END - 0.12, ridgeAt], [END - 0.12, NW - 0.12], [at(NW), NW - 0.12]], LEVEL - 0.12, { step: 2 });

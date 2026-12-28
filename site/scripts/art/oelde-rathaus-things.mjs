@@ -1,14 +1,15 @@
 // What stands and grows around the town hall of Oelde: lanterns, signposts, bicycles and their racks, benches, shrubs with leaves, and rough stones.
 // Each part takes the tools `P` from `pen` in oelde-rathaus-kit.mjs, a grid `F`, and a spot [x, y] on it. It stands on the map's own ground there, so other places in Oelde can use the parts too.
 import { chances, grid, rad, relief, rgb, tone } from "./oelde-rathaus-kit.mjs";
-import { cloud, EMPTY } from "./oelde-park-kit.mjs";
+import { cloud, EMPTY, fromSvg } from "./oelde-park-kit.mjs";
+import { turned } from "./oelde-schulhof-kit.mjs";
 import { mesh, noise } from "./sculpt.mjs";
 import sharp from "sharp";
 
 const { PI, abs, cos, hypot, max, min, round, sin, sqrt } = Math;
 const IRON = { kind: 4, color: "#2f3236" }, ZINC = { kind: 5, color: "#a3a8aa" }, PANE = { kind: 9, color: "#e9ebe4" }, DARK = { kind: 7, color: "#232527" };
 /** A small grid of its own around a spot, turned by `turn` degrees. */
-export const around = (F, [x, y], turn = 0) => { const c = cos(rad(turn)), s = sin(rad(turn)); return ([u, v, ...z]) => F([x + u * c - v * s, y + u * s + v * c, ...z]); };
+export const around = (F, spot, turn = 0) => { const at = turned(...spot, turn); return (p) => F(at(p)); };
 
 /** A lantern of cast iron on a mast with rings, as they stand in the old town. */
 export function lantern(P, F, spot, { turn = 20, tall = 4.25 } = {}) {
@@ -24,7 +25,9 @@ export function lantern(P, F, spot, { turn = 20, tall = 4.25 } = {}) {
 }
 /** A lamp on a steel mast with a disc for a roof. */
 export function discLamp(P, F, spot, { tall = 3.9 } = {}) {
-  const z = F.ground(spot), T = (look, list) => P.turned(F, look, spot, list.map(([r, h]) => [r, z + h]), { sides: P.plain ? 8 : 20 });
+  const z = F.ground(spot);
+  if (P.light) return P.rod(F, ZINC, [[...spot, z], [...spot, z + tall]], 0.06, { sides: 3 });
+  const T = (look, list) => P.turned(F, look, spot, list.map(([r, h]) => [r, z + h]), { sides: P.plain ? 8 : 20 });
   T(ZINC, [[0.075, -0.1], [0.075, 1.0], [0.05, 1.04], [0.05, tall - 0.55]]); T(PANE, [[0.1, tall - 0.55], [0.115, tall - 0.5], [0.115, tall - 0.12], [0.1, tall - 0.08]]); T(ZINC, [[0.1, tall - 0.08], [0.36, tall - 0.1], [0.37, tall - 0.08], [0.12, tall], [0, tall + 0.02]]); T(ZINC, [[0.06, tall - 0.62], [0.13, tall - 0.58], [0.1, tall - 0.55]]);
 }
 /** A steel arch to lean a bicycle on. It stands along `turn`. */
@@ -67,22 +70,22 @@ export function signpost(P, F, spot, turn, look, boards, { tall = 3.45, rows = 6
   }
 }
 /** The sheet for `signpost`: white words on blue boards with an arrow. */
-export const signs = (words, { blue = "#1d3f70" } = {}) => async () => {
+export const signs = (words, { blue = "#1d3f70" } = {}) => {
   const [w, h] = [340, 75], x = (s) => s.replace("&", "&amp;"), one = (text, i, right) => { const [ox, oy] = [right ? w : 0, i * h], tip = right ? [[0, 0], [w - 30, 0], [w - 8, h / 2], [w - 30, h], [0, h]] : [[w, 0], [30, 0], [8, h / 2], [30, h], [w, h]]; return `<g transform="translate(${ox} ${oy})"><polygon points="${tip.map((p) => p.join()).join(" ")}" fill="${blue}" stroke="#f4f5f3" stroke-width="5"/><path d="${right ? `M${w - 46} ${h / 2 - 14}l15 14l-15 14` : `M46 ${h / 2 - 14}l-15 14l15 14`}" fill="none" stroke="#f4f5f3" stroke-width="6"/><text x="${right ? 22 : w - 22}" y="${h / 2 + 12}" text-anchor="${right ? "start" : "end"}" font-family="DejaVu Sans" font-weight="700" font-size="${min(36, 430 / text.length)}" textLength="${min(236, text.length * 21)}" lengthAdjust="spacingAndGlyphs" fill="#f7f8f6">${x(text)}</text></g>`; };
-  return { w: w * 2, h: h * words.length, data: await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w * 2}" height="${h * words.length}"><rect width="${w * 2}" height="${h * words.length}" fill="${blue}" fill-opacity="${EMPTY / 255}"/>${words.map((t, i) => one(t, i, false) + one(t, i, true)).join("")}</svg>`)).png().toBuffer() };
+  return Object.assign(fromSvg(w * 2, h * words.length, `<rect width="${w * 2}" height="${h * words.length}" fill="${blue}" fill-opacity="${EMPTY / 255}"/>${words.map((t, i) => one(t, i, false) + one(t, i, true)).join("")}`), { cutout: true });
 };
 
 // ---- What grows ----
 
 /** A handful of leaves on a clear ground, from many small leaves with a middle rib. `thin` and `long` shape one leaf. */
-export const twigs = ({ tones, dark, count = 190, long = 34, thin = 0.42, k = 3, px = 256 }) => async () => {
+export const twigs = ({ tones, dark, count = 190, long = 34, thin = 0.42, k = 3, px = 256 }) => Object.assign(async () => {
   const c = chances(k), leaf = [];
   for (let i = 0; i < count; i++) { const a = c() * 2 * PI, r = sqrt(c()) * px * 0.4, [x, y] = [px / 2 + r * cos(a), px / 2 + r * sin(a)], l = long * (0.7 + c() * 0.6), w = l * thin, turn = (a * 180) / PI + (c() - 0.5) * 110, color = tone(tones[Math.floor(c() * tones.length)], 0.55 + 0.6 * (i / count)); leaf.push(`<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${turn.toFixed(0)})"><path d="M${-l / 2} 0Q0 ${-w} ${l / 2} 0Q0 ${w} ${-l / 2} 0" fill="${color}"/><path d="M${-l / 2} 0L${l / 2} 0" stroke="${tone(color, 1.25)}" stroke-width="1.1"/></g>`); }
   const { data } = await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}">${leaf.join("")}</svg>`)).ensureAlpha().raw().toBuffer({ resolveWithObject: true }), back = rgb(dark);
   // The clear ground keeps a leaf's color, or the edges would turn black.
   for (let i = 0; i < data.length; i += 4) { const a = data[i + 3] / 255; if (a < 0.99) { for (let j = 0; j < 3; j++) data[i + j] = round(data[i + j] * a + back[j] * (1 - a)); data[i + 3] = max(EMPTY, data[i + 3]); } }
   return { w: px, h: px, data: await sharp(data, { raw: { width: px, height: px, channels: 4 } }).png().toBuffer() };
-};
+}, { cutout: true });
 /** Cards of leaves over a soft shape around `at`. `out` gives a point on it, and which way it faces, for a turn and a height from 0 to 1. */
 function leafy(P, F, look, core, out, { cards, size, k, tint = 0.24 }) {
   const c = chances(k), n = P.light ? [5, 2] : [7, P.plain ? 3 : 5];
@@ -95,14 +98,14 @@ function leafy(P, F, look, core, out, { cards, size, k, tint = 0.24 }) {
   }
 }
 /** A shrub `tall` meters high with the radius `r`. */
-export function shrub(P, F, [x, y], r, tall, look, { k = 1, core = { kind: 7, color: "#2c3a1f" }, dense = 1 } = {}) {
+export function shrub(P, F, [x, y], r, tall, look, { k = 1 } = {}) {
   const z = F.ground([x, y]) - 0.05, bump = (a) => 1 + 0.13 * sin(a * 2 * PI * 2 + k) + 0.09 * sin(a * 2 * PI * 3 + k * 2.3);
-  leafy(P, F, look, core, (a, h, s) => { const t = h * PI * 0.5, w = r * s * bump(a) * (0.72 + 0.28 * sin(min(1, h * 2.2) * PI * 0.5)) * cos(t) ** 0.55, g = a * 2 * PI, up = sin(t) ** 0.8; return { at: [x + w * cos(g), y + w * sin(g), z + tall * s * up], n: [cos(g) * cos(t), sin(g) * cos(t), sin(t) + 0.1] }; }, { cards: round((P.phone ? 10 : 44) * dense * max(0.6, min(1.6, r * tall * 1.3))), size: (P.phone ? 1.5 : 0.95) * max(0.45, min(0.85, r * 0.75)), k: 977 * k + 13 });
+  leafy(P, F, look, { kind: 7, color: P.phone ? "#435a28" : "#2c3a1f" }, (a, h, s) => { const t = h * PI * 0.5, w = r * s * bump(a) * (0.72 + 0.28 * sin(min(1, h * 2.2) * PI * 0.5)) * cos(t) ** 0.55, g = a * 2 * PI, up = sin(t) ** 0.8; return { at: [x + w * cos(g), y + w * sin(g), z + tall * s * up], n: [cos(g) * cos(t), sin(g) * cos(t), sin(t) + 0.1] }; }, { cards: round((P.phone ? 20 : 44) * max(0.6, min(1.6, r * tall * 1.3))), size: (P.phone ? 1.5 : 0.95) * max(0.45, min(0.85, r * 0.75)), k: 977 * k + 13 });
 }
 /** An evergreen that narrows toward its tip: evenly, or with `full` only near the top, like an old yew. */
-export function evergreen(P, F, [x, y], r, tall, look, { k = 1, core = { kind: 7, color: "#1f2b1c" }, full = false } = {}) {
+export function evergreen(P, F, [x, y], r, tall, look, { k = 1 } = {}) {
   const z = F.ground([x, y]) - 0.05;
-  leafy(P, F, look, core, (a, h, s) => { const g = a * 2 * PI, w = r * s * (full ? 1 - h ** 2.4 : 1 - h) ** 0.75 * (1 + (full ? 0.2 : 0.12) * sin(g * 3 + h * 9 + k)) * (0.75 + 0.25 * min(1, h * 6)); return { at: [x + w * cos(g), y + w * sin(g), z + tall * h * (s < 0.9 ? 0.96 : 1)], n: [cos(g) * 0.95, sin(g) * 0.95, 0.32] }; }, { cards: P.phone ? 60 : 300, size: P.phone ? 1.05 : 0.72, k: 311 * k + 7, tint: 0.34 });
+  leafy(P, F, look, { kind: 7, color: "#1f2b1c" }, (a, h, s) => { const g = a * 2 * PI, w = r * s * (1 - h ** 2.4) ** 0.75 * (1 + 0.2 * sin(g * 3 + h * 9 + k)) * (0.75 + 0.25 * min(1, h * 6)); return { at: [x + w * cos(g), y + w * sin(g), z + tall * h * (s < 0.9 ? 0.96 : 1)], n: [cos(g) * 0.95, sin(g) * 0.95, 0.32] }; }, { cards: P.phone ? 60 : 300, size: P.phone ? 1.05 : 0.72, k: 311 * k + 7, tint: 0.34 });
 }
 
 // ---- Stones ----
@@ -125,4 +128,8 @@ export function stone(P, F, [x, y], look, f, [x0, y0, z0, x1, y1, z1], cell, { t
   }
 }
 /** A boulder about as wide as `r` says and `tall` meters high. */
-export const boulder = (P, F, spot, [rx, ry], tall, look, { k = 1, turn = 0 } = {}) => stone(P, F, spot, look, (a, b, h) => { const q = hypot(a / rx, b / ry, (h - tall * 0.3) / (tall * 0.7)); return (q - 1) * min(rx, ry, tall * 0.7) + noise(a * 2.1 + k, b * 2.1, h * 2.1) * 0.09 + noise(a * 5 + k, b * 5, h * 5) * 0.025; }, [-rx - 0.2, -ry - 0.2, -0.15, rx + 0.2, ry + 0.2, tall + 0.15], P.light ? 0.4 : P.phone ? 0.2 : 0.09, { turn });
+export const boulder = (P, F, spot, [rx, ry], tall, look, { k = 1, turn = 0 } = {}) => {
+  // The stone has to end a whole cell before the box around it, or it would have holes.
+  const cell = P.light ? 0.4 : P.phone ? 0.2 : 0.09, edge = cell + 0.15;
+  stone(P, F, spot, look, (a, b, h) => { const q = hypot(a / rx, b / ry, (h - tall * 0.3) / (tall * 0.7)); return (q - 1) * min(rx, ry, tall * 0.7) + noise(a * 2.1 + k, b * 2.1, h * 2.1) * 0.09 + noise(a * 5 + k, b * 5, h * 5) * 0.025; }, [-rx - edge, -ry - edge, -0.15, rx + edge, ry + edge, tall + edge], cell, { turn });
+};

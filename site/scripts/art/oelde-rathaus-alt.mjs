@@ -1,13 +1,19 @@
 // The older part of the town hall of Oelde at Bahnhofstraße: a brick house with sandstone ornaments, a gable over its balcony, and its extension behind panes of blue-gray glass.
 // On every wall here, `u` is simply the courtyard grid's own number: y along the street front, and x with the sign that runs from left to right on the others.
-import { chances, room, tone } from "./oelde-rathaus-kit.mjs";
-import { pen } from "./oelde-rathaus-kit.mjs";
-import { cut } from "./oelde-park-kit.mjs";
-import { B } from "./oelde-rathaus-neu.mjs";
+import { bricks, chances, pantiles, pen, room, rooms, sandstone, tone } from "./oelde-rathaus-kit.mjs";
+import { B, pieces } from "./oelde-rathaus-neu.mjs";
 
 const { PI, abs, asin, cos, floor, hypot, max, min, round, sin, sqrt } = Math;
-const [EAST, WEST, SOUTH, NORTH] = [43.3, 28.9, -21.1, 1.15], FOOT = 91.6;
+const [EAST, WEST, SOUTH, NORTH] = [43.3, 28.9, -21.1, 1.15], FOOT = 91.6, PLINTH = 94;
 
+/** The pictures of the surfaces below. */
+export const OLD = [
+  bricks({ w: 960, h: 768, across: 10, rows: 24, tones: ["#c0745a", "#c67c62", "#b86b53", "#cb8569", "#b06450", "#a55f4c"], joint: "#c2a58f", gap: 0.09, pits: 0.35, k: 19 }),
+  pantiles({ tones: ["#7d5c4d", "#745547", "#846254", "#6d4f43"] }),
+  rooms(),
+  bricks({ w: 768, h: 384, across: 6, rows: 4, tones: ["#d8c09a", "#d0b78f", "#dfc9a6", "#c9ae86"], joint: "#b39c78", gap: 0.03, pits: 0.6, k: 27 }),
+  sandstone({ base: "#e8d5bd" }),
+];
 const L = {
   brick: { kind: 12, color: "#ffffff", picture: 0, size: [2.4, 1.92], flat: "#a35a45", under: 2 },
   back: { kind: 12, color: "#ead5d3", picture: 0, size: [2.4, 1.92], flat: "#965548", under: 2 },
@@ -34,7 +40,7 @@ const over = (ring, top) => { const head = ring.slice(2); return [[head[0][0], t
 function sash(P, f, c, w, z0, zs, zt, { cross, lights = 2, view = 0, deep = 0.17, frame = 0.07, fan = false } = {}) {
   const ring = outline(c, w, z0, zs, zt, P.plain ? 4 : 10), d = -deep;
   if (P.light) return f.sheet(L.glass, ring, -0.02);
-  const [a, , e, g] = room(view), b = room(view)[1];
+  const [a, b, e, g] = room(view);
   f.sheet(L.rooms, ring, d - 0.03, { uv: (u, z) => [a + ((u - c + w / 2) / w) * (e - a), g - ((z - z0) / (zt - z0)) * (g - b)] });
   if (P.phone) { f.bar(L.white, [c, z0], [c, zt], 0.09, d - 0.02, d + 0.02); if (cross) f.bar(L.white, [c - w / 2, cross], [c + w / 2, cross], 0.1, d - 0.02, d + 0.03); return; }
   const inner = outline(c, w - 2 * frame, z0 + frame, max(z0 + frame, zs - 0.01), zt - frame);
@@ -50,12 +56,12 @@ function sash(P, f, c, w, z0, zs, zt, { cross, lights = 2, view = 0, deep = 0.17
 /** Lays bricks around the spot [c, z], so that their joints point at it. */
 const around = (look, c, z) => (u, y) => { const [w, h] = look.size, r = hypot(u - c, y - z), a = Math.atan2(y - z, u - c); return [r / w + 40, 40 - (a * 0.75) / h]; };
 /** Bricks around an arch: a flat ring of them, small blocks that stand out, and a thin edge above. */
-function brickArch(P, f, c, w, zs, zt, { look = L.red } = {}) {
+function brickArch(P, f, c, w, zs, zt) {
   if (P.light) return;
-  const h = zt - zs, r = ((w / 2) ** 2 + h * h) / (2 * h), mid = zt - r, a = (asin((w / 2) / r) * 180) / PI + 2, band = (r0, r1, d, n = 8, x = a, o = {}) => f.solid(look, [...arc(c, mid, r1, 90 - x, 90 + x, n), ...arc(c, mid, r0, 90 + x, 90 - x, n)], 0, d, o);
-  f.solid({ ...L.brick, color: "#efe2dc" }, [...arc(c, mid, r + 0.2, 90 - a, 90 + a, P.phone ? 4 : 10), ...arc(c, mid, r + 0.005, 90 + a, 90 - a, P.phone ? 4 : 10)], 0, 0.012, { uv: around(L.brick, c, mid) });
-  if (!P.phone) { const n = floor((w + 0.12) / 0.13); for (let i = 0; i < n; i++) { const t = 90 - a + ((i + 0.5) * 2 * a) / n, half = (0.033 / r) * (180 / PI); f.solid(look, [...arc(c, mid, r + 0.1, t + half, t - half, 1).reverse(), ...arc(c, mid, r + 0.2, t + half, t - half, 1)], 0, 0.05, { tint: i % 2 ? "#b9674f" : "#a95a45" }); } }
-  band(r + 0.2, r + 0.28, 0.075, P.phone ? 4 : 10, a + 1.5);
+  const h = zt - zs, r = ((w / 2) ** 2 + h * h) / (2 * h), mid = zt - r, a = (asin((w / 2) / r) * 180) / PI + 2, n = P.phone ? 4 : 10, band = (look, r0, r1, d, x, o) => f.solid(look, [...arc(c, mid, r1, 90 - x, 90 + x, n), ...arc(c, mid, r0, 90 + x, 90 - x, n)], 0, d, o);
+  band({ ...L.brick, color: "#efe2dc" }, r + 0.005, r + 0.2, 0.012, a, { uv: around(L.brick, c, mid) });
+  if (!P.phone) { const n = floor((w + 0.12) / 0.13); for (let i = 0; i < n; i++) { const t = 90 - a + ((i + 0.5) * 2 * a) / n, half = (0.033 / r) * (180 / PI); f.solid(L.red, [...arc(c, mid, r + 0.1, t + half, t - half, 1).reverse(), ...arc(c, mid, r + 0.2, t + half, t - half, 1)], 0, 0.05, { tint: i % 2 ? "#b9674f" : "#a95a45" }); } }
+  band(L.red, r + 0.2, r + 0.28, 0.075, a + 1.5);
 }
 /** A stone wedge at the top of an arch. */
 const keystone = (f, c, z0, z1, w = 0.24, d = 0.09, look = L.pale) => f.solid(look, [[c - w * 0.4, z0], [c + w * 0.4, z0], [c + w * 0.55, z1], [c - w * 0.55, z1]], 0, d);
@@ -63,7 +69,7 @@ const keystone = (f, c, z0, z1, w = 0.24, d = 0.09, look = L.pale) => f.solid(lo
 const LEDGE = [[0, 0], [0, 0.05], [0.04, 0.07], [0.04, 0.11], [0.12, 0.13], [0.14, 0.13], [0.16, 0]], CORNICE = [[0, 0], [0, 0.06], [0.08, 0.08], [0.12, 0.16], [0.2, 0.18], [0.26, 0.28], [0.34, 0.34], [0.44, 0.36], [0.44, 0.4], [0.54, 0.42], [0.56, 0]], SILL = [[0, 0], [0, 0.07], [0.03, 0.1], [0.03, 0.14], [0.11, 0.14], [0.14, 0]];
 const line = (f, look, u0, u1, z, profile, o) => f.sweep(look, [[u0, z], [u1, z]], profile, o);
 /** Blocks of stone at a corner, long and short by turns. */
-const quoins = (P, f, u, way, z0, z1) => { if (P.light) return f.box(L.pale, min(u, u + way * 0.45), max(u, u + way * 0.45), z0, z1, 0, 0.03, { skip: "tb" }); const n = round((z1 - z0) / 0.37), h = (z1 - z0) / n; for (let i = 0; i < n; i++) { const w = (i % 2 ? 0.34 : 0.56) * way; f.box(L.pale, min(u, u + w), max(u, u + w), z0 + i * h + 0.008, z0 + (i + 1) * h - 0.008, -0.01, 0.035, { tint: i % 3 ? "#ffffff" : "#f0e8dc" }); } };
+const quoins = (P, f, u, way, z0, z1) => { if (P.light) return f.box(L.pale, min(u, u + way * 0.45), max(u, u + way * 0.45), z0, z1, 0, 0.03, { skip: "tb" }); const n = round((z1 - z0) / 0.37), h = (z1 - z0) / n; for (let i = 0; i < n; i++) { const w = (i % 2 ? 0.34 : 0.56) * way; f.box(L.pale, min(u, u + w), max(u, u + w), z0 + i * h + 0.008, z0 + (i + 1) * h - 0.008, -0.01, 0.035, { skip: P.phone ? "tb" : "", tint: i % 3 ? "#ffffff" : "#f0e8dc" }); } };
 /** A carved bracket. `up` and `out` are how high and how deep it is under a ledge at the height `z`. */
 const bracket = (f, c, w, z, high, out, look = L.pale) => f.sweep(look, [[c - w / 2, z], [c + w / 2, z]], [[-high, 0], [-high, out * 0.18], [-high * 0.86, out * 0.34], [-high * 0.6, out * 0.36], [-high * 0.42, out * 0.52], [-high * 0.24, out * 0.88], [-high * 0.1, out], [0, out], [0, 0]]);
 /** A flower of stone in a round frame. */
@@ -143,20 +149,20 @@ function middle(P, view, n) {
   const f = P.wall(B, [EAST + 0.15, 0], [EAST + 0.15, 1]), M = -10.135, half = P.phone ? 5 : 12, arches = [[M, 1.32, 95.1, 96.3, 96.955], [-11.78, 0.5, 95.1, 96.3, 96.545], [-8.47, 0.54, 95.1, 96.3, 96.565]], doors = [[M, 1.08, 98.6, 101.05], [-11.81, 0.57, 98.6, 101.0], [-8.47, 0.54, 98.6, 101.0]], attic = [[-11.085, 0.83], [-9.17, 0.84]];
   const top = [[G0 + 0.24, 104.9], [G1 - 0.22, 104.9], [G1 - 0.22, 106.72], [-8.2, 106.72], [-9.33, 107.72], [-10.93, 107.72], [-12.05, 106.72], [G0 + 0.24, 106.72]];
   brickWall(P, f, L.brick, G0, G1, 94.1, 104.95, [...arches.map(([c, w, a, b, e]) => outline(c, w, a, b, e, n)), ...doors.map(([c, w, a, b]) => outline(c, w, a, b, b)), ...attic.map(([c, w]) => outline(c, w, 102.86, 103.79, 104.2, n))]);
-  const eye = arc(M + 0.03, 106.15, 0.33, 0, 360, P.plain ? 8 : 20).slice(0, -1); f.sheet(L.brick, top, 0, { holes: [eye] }); f.sheet(L.glass, eye, -0.1); if (!P.light) { f.sweep(L.red, eye, [[-0.12, 0], [-0.12, 0.04], [0.02, 0.05], [0.02, -0.1]].map(([a, d]) => [a, d]), { closed: true, round: true }); f.sweep(L.white, eye, [[0.02, -0.1], [0.02, -0.06], [0.07, -0.06], [0.07, -0.1]], { closed: true, round: true }); }
-  f.field(L.plinth, G0 - 0.06, G1 + 0.06, FOOT, 94.0, { d: 0.06 }); line(f, L.stone, G0 - 0.02, G1 + 0.02, 94.0, [[0, 0.06], [0, 0.1], [0.1, 0.1], [0.18, 0.02], [0.2, 0]]);
-  for (const [u, w] of [[G0, [EAST - 1.2, EAST + 0.15]], [G1, [EAST - 1.2, EAST + 0.15]]]) { const s = u === G0 ? P.wall(B, [w[0], u], [w[1], u]) : P.wall(B, [w[1], u], [w[0], u]); s.field(L.brick, 0, s.long, 94, 102.7); s.field(L.plinth, u === G0 ? 0 : -0.06, s.long + (u === G0 ? 0.06 : 0), FOOT, 94.0, { d: 0.06 }); s.box(L.stone, 0, s.long, 94, 94.1, 0, 0.1); }
+  const eye = arc(M + 0.03, 106.15, 0.33, 0, 360, P.plain ? 8 : 20).slice(0, -1); f.sheet(L.brick, top, 0, { holes: [eye] }); f.sheet(L.glass, eye, -0.1); if (!P.light) { f.sweep(L.red, eye, [[-0.12, 0], [-0.12, 0.04], [0.02, 0.05], [0.02, -0.1]], { closed: true, round: true }); f.sweep(L.white, eye, [[0.02, -0.1], [0.02, -0.06], [0.07, -0.06], [0.07, -0.1]], { closed: true, round: true }); }
+  f.field(L.plinth, G0 - 0.06, G1 + 0.06, FOOT, PLINTH, { d: 0.06 }); line(f, L.stone, G0 - 0.02, G1 + 0.02, 94.0, [[0, 0.06], [0, 0.1], [0.1, 0.1], [0.18, 0.02], [0.2, 0]]);
+  for (const u of [G0, G1]) { const [p, q] = [EAST - 1.2, EAST + 0.15], s = u === G0 ? P.wall(B, [p, u], [q, u]) : P.wall(B, [q, u], [p, u]); s.field(L.brick, 0, s.long, 94, 102.7); s.field(L.plinth, u === G0 ? 0 : -0.06, s.long + (u === G0 ? 0.06 : 0), FOOT, PLINTH, { d: 0.06 }); s.box(L.stone, 0, s.long, 94, 94.1, 0, 0.1); }
   arches.forEach(([c, w, a, b, e], i) => { sash(P, f, c, w, a, b, e, { cross: 96.3, lights: i ? 1 : 2, view: view(), fan: !i && !P.phone, frame: 0.06 }); if (!P.light) { const r = w / 2; f.solid({ ...L.brick, color: "#eedfd8" }, [...arc(c, b, r + 0.27, 0, 180, half), ...arc(c, b, r + 0.01, 180, 0, half)], 0, 0.03, { edge: L.red, uv: around(L.brick, c, b) }); f.sweep(L.red, arc(c, b, r + 0.27, 180, 0, half), [[0, 0], [0, 0.07], [0.07, 0.07], [0.08, 0]], { round: true, tint: "#a55843" }); keystone(f, c, e - 0.02, e + 0.38, i ? 0.22 : 0.3, 0.12); line(f, L.stone, c - r - 0.12, c + r + 0.12, 94.92, SILL); } });
   if (!P.light) {
     for (const [a, b] of [[G0, -12.32], [-11.24, -11.08], [-9.2, -9.02], [-7.92, G1]]) { f.box(L.pale, a, b, 96.2, 96.34, 0, 0.05); f.box(L.pale, a, b, 95.0, 95.12, 0, 0.05); }
     for (const [a, b] of [[G0, -12.45], [-11.35, -11.05], [-9.2, -8.95], [-7.95, G1]]) f.box(L.pale, a, b, 99.97, 100.13, 0, 0.04);
     for (const [a, b] of [[G0, -12.27], [-8.03, G1]]) f.box(L.pale, a, b, 100.95, 101.1, 0, 0.04);
     // Sunken fields under the two narrow windows.
-    if (!P.phone) for (const c of [-11.78, -8.47]) { f.pane(L.red, c - 0.4, c + 0.4, 94.42, 94.74, 0.004, { tint: "#7d4335" }); f.ring(L.red, c - 0.46, c + 0.46, 94.36, 94.8, 0.06, 0, 0.03); }
+    if (!P.phone) for (const c of [-11.78, -8.47]) { f.pane(L.red, c - 0.4, c + 0.4, 94.42, 94.74, 0.016, { tint: "#7d4335" }); f.ring(L.red, c - 0.46, c + 0.46, 94.36, 94.8, 0.06, 0, 0.03); }
     for (const [a, b] of [[G0, G0 + 0.4], [G1 - 0.4, G1]]) for (const z of [102.68, 103.9, 104.86]) f.box(L.pale, a, b, z, z + 0.15, 0, 0.04);
     f.box(L.pale, G0, -11.7, 102.68, 102.83, 0, 0.05); f.box(L.pale, -10.5, -9.75, 102.68, 102.83, 0, 0.05); f.box(L.pale, -8.55, G1, 102.68, 102.83, 0, 0.05);
   }
-  doors.forEach(([c, w, a, b], i) => { sash(P, f, c, w, a, b, b, { cross: 100.18, lights: i ? 1 : 2, view: [4, 7, 5][i], frame: 0.06 }); if (P.light) return; const o = 0.17; f.solid(L.stone, [[c - w / 2 - o, a], [c + w / 2 + o, a], [c + w / 2 + o, b + o], [c - w / 2 - o, b + o]], 0, 0.06, { holes: [[[c - w / 2, a - 0.0], [c + w / 2, a - 0.0], [c + w / 2, b], [c - w / 2, b]].map(([u, z]) => [u, max(z, a + 0.001)])] }); if (!P.phone) f.ring(L.pale, c - w / 2 - o, c + w / 2 + o, a, b + o, 0.05, 0.06, 0.085); keystone(f, c, b, b + 0.24, 0.2, 0.12); });
+  doors.forEach(([c, w, a, b], i) => { sash(P, f, c, w, a, b, b, { cross: 100.18, lights: i ? 1 : 2, view: [4, 7, 5][i], frame: 0.06 }); if (P.light) return; const o = 0.17; f.solid(L.stone, [[c - w / 2 - o, a], [c + w / 2 + o, a], [c + w / 2 + o, b + o], [c - w / 2 - o, b + o]], 0, 0.06, { holes: [[[c - w / 2, a + 0.001], [c + w / 2, a + 0.001], [c + w / 2, b], [c - w / 2, b]]] }); if (!P.phone) f.ring(L.pale, c - w / 2 - o, c + w / 2 + o, a, b + o, 0.05, 0.06, 0.085); keystone(f, c, b, b + 0.24, 0.2, 0.12); });
   attic.forEach(([c, w]) => { sash(P, f, c, w, 102.86, 103.79, 104.2, { cross: 103.75, view: view(), frame: 0.05 }); if (P.light) return; line(f, L.stone, c - 0.66, c + 0.66, 102.7, SILL); const r = w / 2; f.solid({ ...L.brick, color: "#eedfd8" }, [...arc(c, 103.79, r + 0.33, 0, 180, half), ...arc(c, 103.79, r + 0.01, 180, 0, half)], 0, 0.03, { edge: L.red, uv: around(L.brick, c, 103.79) }); f.sweep(L.stone, arc(c, 103.79, r + 0.33, 180, 0, half), [[0, 0], [0, 0.07], [0.05, 0.09], [0.07, 0]], { round: true }); keystone(f, c, 104.2, 104.72, 0.26, 0.13); for (const s of [-1, 1]) { f.box(L.pale, c + s * (r + 0.17) - 0.17, c + s * (r + 0.17) + 0.17, 103.72, 103.95, 0, 0.06); f.boss(L.pale, [c + s * (r + 0.36), 103.74], [[0.05, 0], [0.05, 0.07], [0, 0.1]], { sides: 8 }); } });
   if (P.light) { f.box(L.pale, G0 - 0.2, G1 + 0.25, 98.13, 98.55, 0, 1.4); f.box(L.pale, -10.93, -9.33, 107.55, 108.7, -0.35, 0.05); return; }
 
@@ -164,14 +170,14 @@ function middle(P, view, n) {
   const ledge = [[0, 0], [0, 0.1], [0.06, 0.12], [0.08, 0.2], [0.16, 0.24], [0.2, 0.3], [0.27, 0.31], [0.3, 0]];
   for (const [a, b] of [[-12.65, -11.05], [-9.22, -7.6]]) { line(f, L.pale, a, b, 101.5, ledge); for (const u of [a + 0.17, b - 0.12]) bracket(f, u, 0.15, 101.5, 0.45, 0.24); f.boss(L.pale, [a < -11 ? a + 0.2 : b - 0.2, 101.87], [[0.09, 0], [0.09, 0.16], [0, 0.18]], { sides: 10 }); }
   line(f, L.pale, -11.05, -9.22, 101.32, [[0, 0], [0, 0.05], [0.42, 0.06], [0.44, 0]]); line(f, L.pale, -11.22, -9.05, 101.76, ledge); f.sweep(L.pale, arc(M, 101.42, 1.0, 152, 28, half), [[-0.12, 0], [-0.12, 0.08], [-0.04, 0.14], [0, 0.24], [0.08, 0.27], [0.1, 0]], { round: true }); f.solid(L.stone, [...arc(M, 101.42, 0.92, 28, 152, half)], 0, 0.06);
-  balcony(P, f, M);
+  balcony(P, f);
 
   // The cornice below the gable, with its small brick brackets.
   line(f, L.red, G0 - 0.02, G1 + 0.02, 105.18, [[0, 0], [0, 0.08], [0.06, 0.1], [0.08, 0.15], [0.15, 0.17], [0.17, 0]]); line(f, L.iron, G0 - 0.2, G1 + 0.2, 105.35, [[0, 0], [0, 0.24], [0.07, 0.26], [0.09, 0]]);
   if (!P.phone) for (let u = G0 + 0.05; u < G1; u += 0.155) if (abs(u - (G0 + 0.52)) > 0.3 && abs(u - (G1 - 0.5)) > 0.3) f.box(L.red, u, u + 0.075, 105.02, 105.18, 0, 0.1);
   // Two pilasters at the gable's foot, a quarter of a shell beside each, stones that step up under its slopes, and the coping.
   for (const s of [-1, 1]) {
-    const u = s < 0 ? -12.315 : -7.925, mirror = (v) => M + s * v * -1, X = (v) => (s < 0 ? v : 2 * M - v);
+    const u = s < 0 ? -12.315 : -7.925, X = (v) => (s < 0 ? v : 2 * M - v);
     f.box(L.pale, u - 0.24, u + 0.24, 104.42, 106.5, 0, 0.13); f.box(L.pale, u - 0.2, u + 0.2, 104.3, 104.42, 0, 0.09); if (!P.phone) { f.ring(L.stone, u - 0.13, u + 0.13, 104.6, 105.1, 0.03, 0.13, 0.15); f.ring(L.stone, u - 0.13, u + 0.13, 105.55, 106.35, 0.03, 0.13, 0.15); }
     line(f, L.pale, u - 0.27, u + 0.27, 106.5, [[0, 0], [0, 0.15], [0.05, 0.17], [0.08, 0.24], [0.16, 0.27], [0.24, 0.28], [0.26, 0]]); line(f, L.pale, u - 0.27, u + 0.27, 105.44, [[0, 0], [0, 0.18], [0.06, 0.2], [0.08, 0]]);
     const c = u + s * 0.24, ring = s < 0 ? [[c, 105.44], ...arc(c, 105.44, 0.46, 90, 180, 6)] : [[c, 105.44], ...arc(c, 105.44, 0.46, 0, 90, 6)]; f.solid(L.pale, ring, -0.05, 0.05); f.sweep(L.pale, s < 0 ? arc(c, 105.44, 0.42, 180, 90, 6) : arc(c, 105.44, 0.42, 90, 0, 6), [[0, 0], [0, 0.1], [0.08, 0.12], [0.1, 0]], { round: true });
@@ -185,15 +191,15 @@ function middle(P, view, n) {
 }
 
 /** The balcony on four stone brackets, with its corner posts and the wrought-iron railing. */
-function balcony(P, f, M) {
+function balcony(P, f) {
   const [a, b] = [-13.05, -7.17];
   for (const [z0, z1, e, d] of [[98.13, 98.24, 0.14, 1.2], [98.24, 98.36, 0.07, 1.29], [98.36, 98.47, 0.03, 1.36], [98.47, 98.56, 0, 1.42]]) f.box(L.pale, a + e, b - e, z0, z1, 0, d);
   for (const u of [-12.4, -11.25, -9.1, -7.95]) f.sweep(L.pale, [[u - 0.15, 98.13], [u + 0.15, 98.13]], [[-0.98, 0], [-0.98, 0.1], [-0.92, 0.2], [-0.8, 0.24], [-0.68, 0.22], [-0.56, 0.3], [-0.42, 0.52], [-0.28, 0.82], [-0.18, 1.0], [-0.08, 1.05], [0, 1.05], [0, 0]]);
-  const inner = f, post = (u0, u1) => { inner.box(L.pale, u0, u1, 98.56, 99.7, 0.98, 1.38); inner.box(L.pale, u0 - 0.05, u1 + 0.05, 99.7, 99.82, 0.93, 1.43); inner.box(L.pale, u0 - 0.03, u1 + 0.03, 98.56, 98.7, 0.95, 1.41); };
+  const post = (u0, u1) => { f.box(L.pale, u0, u1, 98.56, 99.7, 0.98, 1.38); f.box(L.pale, u0 - 0.05, u1 + 0.05, 99.7, 99.82, 0.93, 1.43); f.box(L.pale, u0 - 0.03, u1 + 0.03, 98.56, 98.7, 0.95, 1.41); };
   post(a + 0.06, a + 0.46); post(b - 0.46, b - 0.06);
   // The railing: three rails, thin bars, and scrolls in every field.
   const rail = (p, q, n) => {
-    const X = (t, z) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, z], long = hypot(q[0] - p[0], q[1] - p[1]), G = ([u, d, z]) => f.at(u, d, z), id = (v) => v, bar = (list, r, s = 4) => P.rod(id, L.iron, list.map(G), r, { sides: s, ends: false });
+    const X = (t, z) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, z], long = hypot(q[0] - p[0], q[1] - p[1]), bar = (list, r, s = 4) => P.rod((p) => f.at(...p), L.iron, list, r, { sides: s, ends: false });
     for (const z of [98.66, 99.62]) bar([X(0, z), X(1, z)], 0.017, P.phone ? 4 : 6); bar([X(0, 99.45), X(1, 99.45)], 0.01);
     for (let i = 0; i <= n * (P.phone ? 2 : 1); i++) bar([X(i / (n * (P.phone ? 2 : 1)), 98.66), X(i / (n * (P.phone ? 2 : 1)), 99.62)], 0.011);
     if (P.phone) return;
@@ -234,7 +240,7 @@ function others(P, view, n) {
   walls.forEach(([f, a, b, axes, blind], i) => {
     const w = 1.0, look = i ? L.brick : L.back, open = axes.filter((c) => !blind.includes(c));
     brickWall(P, f, look, a, b, 94.1, 102.2, open.flatMap((c) => [outline(c, w, 95.1, 97.02, 97.17, n), outline(c, w, 98.76, 100.68, 100.83, n)]));
-    f.field(L.plinth, a - 0.06, b + 0.06, FOOT, 94.0, { d: 0.06 }); line(f, L.stone, a, b, 94.0, [[0, 0.06], [0, 0.1], [0.1, 0.1], [0.18, 0.02], [0.2, 0]], { ends: false });
+    f.field(L.plinth, a - 0.06, b + 0.06, FOOT, PLINTH, { d: 0.06 }); line(f, L.stone, a, b, 94.0, [[0, 0.06], [0, 0.1], [0.1, 0.1], [0.18, 0.02], [0.2, 0]], { ends: false });
     line(f, L.stone, a, b, 98.5, LEDGE, { ends: false }); line(f, L.pale, a, b, 102.1, CORNICE, { ends: false });
     for (const c of axes) for (const [z0, zs, zt, cross] of [GROUND, FIRST]) {
       if (blind.includes(c)) { if (!P.light) f.solid({ ...look, color: "#d2bcb8" }, outline(c, w, z0, zs, zt, n), 0, 0.012); } else sash(P, f, c, w, z0, zs, zt, { cross, view: view() });
@@ -269,7 +275,7 @@ function roofs(P) {
 /** A dormer with a pane in front, metal cheeks and a roof that is almost flat. `slope` is how steep the roof is that it stands in. */
 function glassDormer(P, f, c, slope) {
   const w = 0.75, z0 = 103.0, z1 = 104.75, back = (z) => -(z - z0) / slope - 0.1;
-  f.box(L.steel, c - w, c + w, z0 - 0.2, z1, -0.1, 0, { skip: "f" }); f.pane(L.glass, c - w + 0.07, c + w - 0.07, z0 + 0.08, z1 - 0.1, 0.004); if (!P.phone) { f.ring(L.steel, c - w, c + w, z0 - 0.05, z1, 0.09, 0, 0.05); f.box(L.steel, c - 0.03, c + 0.03, z0, z1, 0, 0.04, { skip: "tb" }); } else f.ring(L.steel, c - w, c + w, z0 - 0.05, z1, 0.09, 0, 0.03);
+  f.box(L.steel, c - w, c + w, z0 - 0.2, z1, -0.1, 0, { skip: "f" }); f.pane(L.glass, c - w + 0.07, c + w - 0.07, z0 + 0.08, z1 - 0.1, 0.004); f.ring(L.steel, c - w, c + w, z0 - 0.05, z1, 0.09, 0, P.phone ? 0.03 : 0.05); if (!P.phone) f.box(L.steel, c - 0.03, c + 0.03, z0, z1, 0, 0.04, { skip: "tb" });
   for (const s of [-1, 1]) { const q = [[0, z0 - 0.2], [0, z1], [back(z1) - 0.1, z1], [back(z0), z0 - 0.2]].map(([d, z]) => f.at(c + s * w, d, z)); P.quad(L.lead, s < 0 ? q : [...q].reverse()); }
   const q = [[-w - 0.06, 0.1], [w + 0.06, 0.1], [w + 0.06, back(z1) - 0.15], [-w - 0.06, back(z1) - 0.15]]; P.quad(L.steel, q.map(([u, d]) => f.at(c + u, d, z1 + 0.05 + (d < 0 ? 0.06 : 0))), { tint: "#aeb4b7" }); f.box(L.steel, c - w - 0.06, c + w + 0.06, z1 - 0.03, z1 + 0.05, -0.05, 0.1, { skip: "lr" });
 }
@@ -282,8 +288,7 @@ function panels(P, f, u0, u1, uprights, windows, chance, { foot = FOOT, clamps =
   f.field(L.deep, u0, u1, foot, 103.05, { d: -0.05, holes: windows.map((w) => w.slice(0, 4)), step: 3 });
   for (let j = 0; j + 1 < JOINTS.length; j++) for (let i = 0; i + 1 < us.length; i++) {
     // Each panel is cut around the windows that reach into it.
-    let list = [[[us[i] + g, JOINTS[j] + g], [us[i + 1] - g, JOINTS[j] + g], [us[i + 1] - g, JOINTS[j + 1] - g], [us[i] + g, JOINTS[j + 1] - g]]];
-    for (const [a, b, z0, z1] of windows) list = list.flatMap((r) => { const mid = cut(cut(r, (p) => p[0] - a), (p) => b - p[0]); return [cut(r, (p) => a - p[0]), cut(r, (p) => p[0] - b), cut(mid, (p) => z0 - p[1]), cut(mid, (p) => p[1] - z1)].filter((q) => q.length > 2 && (max(...q.map((p) => p[0])) - min(...q.map((p) => p[0]))) * (max(...q.map((p) => p[1])) - min(...q.map((p) => p[1]))) > 1e-4); });
+    const list = pieces([[us[i] + g, JOINTS[j] + g], [us[i + 1] - g, JOINTS[j] + g], [us[i + 1] - g, JOINTS[j + 1] - g], [us[i] + g, JOINTS[j + 1] - g]], windows);
     const tint = tone(L.panel.color, 0.92 + chance() * 0.14); for (const r of list) f.sheet(L.panel, r, 0, { tint });
     if (clamps && !P.phone) for (let u = us[i] + 0.32; u < us[i + 1] - 0.1; u += 0.68) if (!windows.some(([a, b, z0, z1]) => u > a - 0.05 && u < b + 0.05 && JOINTS[j] > z0 - 0.02 && JOINTS[j] < z1 + 0.02)) f.box(L.iron, u - 0.045, u + 0.045, JOINTS[j] - 0.03, JOINTS[j] + 0.03, -0.02, 0.018);
   }

@@ -38,5 +38,5 @@
     "https://www.openstreetmap.org/way/685816276",
     "https://www.opengeodata.nrw.de/produkte/geobasis/3dg/lod2_gml/"
   ],
-  "notes": "The height is the top of the roof in the state's 3D model LoD2 (Geobasis NRW), over the ground at the building. The shape is in models/rathaus-klinkerbau.json and models/rathaus-ratssaal.json."
+  "notes": "The height is the top of the roof in the state's 3D model LoD2 (Geobasis NRW), over the ground at the building. The shape is in models/rathaus-neubau.json."
 }

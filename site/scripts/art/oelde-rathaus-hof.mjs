@@ -1,14 +1,30 @@
 // The courtyard of Oelde's town hall with its fountain, its paving in arcs and its plants, and the steps and the ramp in front of the council hall.
 // Where things stand was measured in the state's 3D mesh and seen in photos. The grids A, B and C are those of the buildings, in oelde-rathaus-neu.mjs.
-import { chances, pen } from "./oelde-rathaus-kit.mjs";
-import { cut } from "./oelde-park-kit.mjs";
-import { noise, outline } from "./sculpt.mjs";
-import { A, B, C } from "./oelde-rathaus-neu.mjs";
-import { around, bicycle, boulder, discLamp, evergreen, hoop, lantern, shrub, signpost, stone } from "./oelde-rathaus-things.mjs";
+import { arcs, chances, pavers, pen, relief, rgb } from "./oelde-rathaus-kit.mjs";
+import { fromSvg } from "./oelde-park-kit.mjs";
+import { disc, rect } from "./oelde-schulhof-kit.mjs";
+import { both, join, noise, outline, step } from "./sculpt.mjs";
+import { A, B, C, PICTURES } from "./oelde-rathaus-neu.mjs";
+import { around, bicycle, boulder, discLamp, evergreen, hoop, lantern, rough, shrub, signpost, signs, stone, twigs } from "./oelde-rathaus-things.mjs";
 
-const { PI, abs, atan2, cos, floor, hypot, max, min, sin } = Math;
+const { PI, abs, atan2, cos, hypot, max, min, sin } = Math;
 const plain = (kind, color) => ({ kind, color });
-/** Every surface: pictures by number, as listed in oelde-rathaus.mjs. */
+/** A flag in white with bows in the colors of the town. */
+const FLAG = fromSvg(256, 768, `<rect width="256" height="768" fill="#f1f3f2"/><g fill="none" stroke-width="62"><path d="M40 470A120 120 0 0 1 205 350" stroke="#2f7fb8"/><path d="M212 372A120 120 0 0 1 172 560" stroke="#7fb23c"/><path d="M150 575A120 120 0 0 1 38 492" stroke="#e8b52c"/></g><rect x="52" y="636" width="152" height="16" fill="#5d666b"/><rect x="52" y="664" width="98" height="12" fill="#9aa2a6"/>`);
+/** The pictures of the ground, the plants and the stones. */
+export const OUTSIDE = [
+  arcs({ colors: ["#a59682", "#92877a", "#b0a08a", "#837d73", "#9b897b", "#b8a994"], joint: "#7d705a", moss: "#767544" }),
+  pavers({ colors: ["#9c6654", "#8e5a4b", "#a56f5b", "#85564a", "#95604c"], joint: "#5f4a3f", across: 4, rows: 8 }),
+  pavers({ colors: ["#8c8b88", "#807f7d", "#969592", "#7a7977"], joint: "#565451", across: 4, rows: 8, k: 9 }),
+  relief(256, 256, (u, v) => { const rib = sin(v * 8 * PI) > -0.2 ? 1 : 0, dirt = ((u * 97 + v * 57) % 1) * 6; return [...rgb(rib ? "#e2e0d9" : "#c3c0b7").map((c) => c - dirt), rib ? 0.9 : 0.3]; }),
+  rough({ base: "#a39885", light: "#d5cfc1", dark: "#7a7060" }),
+  twigs({ tones: ["#7d9c3f", "#6a8a35", "#8fae52", "#58752d"], dark: "#4a6327" }),
+  twigs({ tones: ["#4a6733", "#587a3c", "#3c552d", "#6d8f49"], dark: "#30451f", count: 420, long: 26, thin: 0.16, k: 8 }),
+  signs(["Volkshochschule", "Marktplatz", "Stadtbücherei", "Marienhospital", "Vier-Jahreszeiten-Park", "Bahnhof"]),
+  PICTURES[0],
+  FLAG,
+];
+/** Every surface, with the number of its picture. */
 const L = {
   arcs: { kind: 12, color: "#ffffff", picture: 0, size: [2.7, 2.7], flat: "#8d8172", under: 1 }, red: { kind: 12, color: "#ffffff", picture: 1, size: [0.84, 0.84], flat: "#94604f", under: 1 }, gray: { kind: 12, color: "#ffffff", picture: 2, size: [0.84, 0.84], flat: "#85868a", under: 1 },
   guide: { kind: 12, color: "#ffffff", picture: 3, size: [0.3, 0.3], flat: "#d8d6cf", under: 1 }, rock: { kind: 12, color: "#ffffff", picture: 4, size: [1.5, 1.5], flat: "#8d8270", under: 1 }, granite: { kind: 12, color: "#d5d2cc", picture: 4, size: [1.5, 1.5], flat: "#a39c90", under: 1 },
@@ -19,21 +35,20 @@ const L = {
 /** Lays a surface over the map's own ground, or over the heights that `up` gives above the sea. */
 function pave(P, F, look, ring, lift, { turn = 0, up, holes = [] } = {}) {
   const [o, e] = [F.park([0, 0]), F.park([1, 0])], base = (atan2(e[1] - o[1], e[0] - o[0]) * 180) / PI, back = up && backOf(F);
-  P.m.lay([look.kind, look.color, look.picture, look.flat, look.under], ring.map(F.park), lift, { size: look.picture === undefined ? undefined : look.size, turn: base + turn, smooth: true, holes: holes.map((h) => h.map(F.park)), ...(up && { up: (x, y) => up(back([x, y])) - P.zero }) });
+  P.m.lay([look.kind, look.color, look.picture, look.flat, look.under], ring.map(F.park), lift, { size: look.size, turn: base + turn, smooth: true, holes: holes.map((h) => h.map(F.park)), ...(up && { up: (x, y) => up(back([x, y])) - P.zero }) });
 }
 /** From the park's meters back into a grid. */
 const backOf = (F) => { const [o, a, b] = [[0, 0], [1, 0], [0, 1]].map(F.park), e = [a[0] - o[0], a[1] - o[1]], n = [b[0] - o[0], b[1] - o[1]], d = e[0] * n[1] - e[1] * n[0]; return ([x, y]) => { const [u, v] = [x - o[0], y - o[1]]; return [(u * n[1] - v * n[0]) / d, (e[0] * v - e[1] * u) / d]; }; };
-const rect = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
 /** A strip along a line of points, `wide` meters across. */
 const strip = (P, F, look, list, wide, lift) => list.slice(1).forEach((b, i) => { const a = list[i], l = hypot(b[0] - a[0], b[1] - a[1]), t = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], e = wide / 2; pave(P, F, look, [[a[0] + t[1] * e, a[1] - t[0] * e], [b[0] + t[1] * e, b[1] - t[0] * e], [b[0] - t[1] * e, b[1] + t[0] * e], [a[0] - t[1] * e, a[1] + t[0] * e]], lift, { turn: (atan2(t[1], t[0]) * -180) / PI }); });
 /** A low edge along a line of points that follows the ground. */
 const edge = (P, F, look, list, wide, high) => list.slice(1).forEach((b, i) => { const a = list[i], n = max(1, Math.round(hypot(b[0] - a[0], b[1] - a[1]) / 2)), at = (t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; for (let k = 0; k < n; k++) { const [p, q] = [at(k / n), at((k + 1) / n)], f = P.wall(F, p, q), z = (F.ground(p) + F.ground(q)) / 2; f.box(look, 0, f.long, z - 0.15, z + high, -wide / 2, wide / 2, { skip: "b" }); } });
 /** Shrubs that fill an outline. Those named in `list` as [x, y, radius, height] come first. */
-function bed(P, F, ring, list, { many = 0, tall = [0.8, 1.4], look = L.leaves, k = 1, soil = true, core } = {}) {
-  if (soil && ring) pave(P, F, L.soil, ring, 0.05);
+function bed(P, F, ring, list, { many = 0, tall = [0.8, 1.4], k = 1, soil = true } = {}) {
+  if (soil && ring && !P.light) pave(P, F, L.soil, ring, 0.05);
   const c = chances(k * 613 + 11), spots = list.map((s) => [...s]), inside = ring && outline(ring), xs = ring?.map((p) => p[0]), ys = ring?.map((p) => p[1]);
   for (let i = 0; i < 4000 && spots.length < many; i++) { const p = [min(...xs) + c() * (max(...xs) - min(...xs)), min(...ys) + c() * (max(...ys) - min(...ys))], r = 0.5 + c() * 0.35; if (inside(...p) < -r * 0.6 && spots.every((s) => hypot(s[0] - p[0], s[1] - p[1]) > (s[2] + r) * 0.72)) spots.push([...p, r, tall[0] + c() * (tall[1] - tall[0])]); }
-  spots.forEach(([x, y, r, h], i) => shrub(P, F, [x, y], r, h, look, { k: k * 10 + i, ...(core && { core: plain(7, core) }) }));
+  spots.forEach(([x, y, r, h], i) => shrub(P, F, [x, y], r, h, L.leaves, { k: k * 10 + i }));
 }
 
 /**
@@ -48,8 +63,6 @@ const SPRING = [13.1, -11.45], TRAY = [[-2.05, -1.1], [-1.05, -1.95], [0.85, -1.
 function fountain(P, F, spot) {
   // The highest ground below it, so none of the ground shows in the tray.
   const z = max(...TRAY.map(([x, y]) => F.ground([spot[0] + x, spot[1] + y]))), rise = z - F.ground(spot), G = around(F, spot);
-  // Two shapes joined, or cut to what both share, with an edge worn over `k` meters.
-  const join = (a, b, k) => { const h = max(k - abs(a - b), 0) / k; return min(a, b) - h * h * k * 0.25; }, both = (a, b, k) => -join(-a, -b, k);
   const slabs = SLABS.map(([at, turn, r0, r1, wide, crest, rim]) => {
     const [c, s] = [cos(((at + turn) * PI) / 180), sin(((at + turn) * PI) / 180)], side = r0 * sin((turn * PI) / 180), fall = (crest - rim) / (r1 - r0), flat = 1 / hypot(1, fall);
     return (x, y, h) => {
@@ -60,18 +73,18 @@ function fountain(P, F, spot) {
   const body = (x, y, h) => {
     let d = both(hypot(x, y) - 1.16 + (0.3 - h) * 0.5, h - 0.3, 0.05);
     for (const f of slabs) d = join(d, f(x, y, h), 0.018);
-    d = both(both(d, 0.31 - hypot(x, y, (h - 0.84) * 0.95), 0.05), 0.08 - h, 0.03);
+    d = both(d, 0.31 - hypot(x, y, (h - 0.84) * 0.95), 0.05);
     return d + noise(x * 2.3, y * 2.3, h * 2.3) * 0.014 + noise(x * 9, y * 9, h * 9) * 0.006;
   };
-  const wet = (x, y, h) => (h < 0.16 ? 0.5 : h < 0.24 ? 0.78 : 1) * (hypot(x, y) < 0.42 && h < 0.62 ? 0.6 : 1) * (slabs.slice(5).some((f) => f(x, y, h) < 0.12) || h > 0.33 ? 1 : 0.7);
-  stone(P, F, spot, L.rock, (x, y, h) => body(x, y, h - rise), [-1.95, -1.9, 0, 1.95, 1.85, 0.95], P.light ? 0.4 : P.phone ? 0.2 : 0.045, { paint: (x, y, h) => wet(x, y, h - rise) });
+  const wet = (x, y, h) => (0.5 + 0.5 * step(0.06, 0.3, h)) * (hypot(x, y) < 0.42 && h < 0.62 ? 0.6 : 1) * (slabs.slice(5).some((f) => f(x, y, h) < 0.12) ? 1 : 0.7 + 0.3 * step(0.2, 0.5, h));
+  stone(P, F, spot, L.rock, (x, y, h) => body(x, y, h - rise), [-1.95, -1.9, rise + 0.01, 1.95, 1.85, rise + 0.95], P.light ? 0.4 : P.phone ? 0.2 : 0.045, { paint: (x, y, h) => wet(x, y, h - rise) });
   for (const [x, y, r, h, k] of [[-0.17, 0.1, 0.14, 0.73, 1], [0.17, 0.15, 0.12, 0.7, 2]]) stone(P, F, [spot[0] + x, spot[1] + y], L.rock, (a, b, c) => (hypot(a / r, b / (r * 0.8), (c - h + 0.12) / 0.16) - 1) * 0.12 + noise(a * 6 + k, b * 6, c * 6) * 0.02, [-0.3, -0.3, 0.3, 0.3, 0.3, 0.9], P.light ? 0.25 : P.phone ? 0.12 : 0.045, {});
   if (P.light) return;
-  const flat = (look, ring, h) => ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length]; P.tri(look, [G([0, 0, z + h]), G([...p, z + h]), G([...q, z + h])]); }), at = (list, k) => list.map(([x, y]) => [x * k, y * k]), n = P.phone ? 12 : 28, round = (r) => Array.from({ length: n }, (_, i) => [r * cos((i / n) * 2 * PI), r * sin((i / n) * 2 * PI)]);
+  const flat = (look, ring, h) => ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length]; P.tri(look, [G([0, 0, z + h]), G([...p, z + h]), G([...q, z + h])]); }), at = (list, k) => list.map(([x, y]) => [x * k, y * k]);
   // The tray of steel below, red with rust, with a little water in it.
   TRAY.forEach((p, i) => { const q = TRAY[(i + 1) % TRAY.length], v = ([x, y], k, h) => G([x * k, y * k, z + h]); P.quad(L.rusty, [v(p, 1.02, 0.07), v(q, 1.02, 0.07), v(q, 0.94, 0.075), v(p, 0.94, 0.075)]); P.quad(L.rust, [v(p, 0.94, 0.075), v(q, 0.94, 0.075), v(q, 0.9, 0.02), v(p, 0.9, 0.02)]); P.quad(L.rusty, [v(p, 1.03, -0.05), v(q, 1.03, -0.05), v(q, 1.02, 0.07), v(p, 1.02, 0.07)]); });
   flat(L.rust, at(TRAY, 0.9), 0.02); flat({ ...L.rust, color: "#4f3a2d" }, [[-1.95, -0.2], [-1.75, -0.95], [-0.9, -1.6], [0.7, -1.5], [0.2, 0.4], [-1.7, 0.6]], 0.03);
-  flat(L.water, round(0.33), 0.57);
+  flat(L.water, disc(0, 0, 0.33, P.phone ? 12 : 28), 0.57);
   P.turned(F, L.foam, [spot[0] + 0.02, spot[1] - 0.02], [[0.13, z + 0.56], [0.075, z + 0.62], [0.05, z + 0.74], [0.034, z + 0.86], [0, z + 0.91]], { sides: P.phone ? 6 : 10 }); if (!P.phone) for (let i = 0; i < 16; i++) { const a = i * 2.4, r = 0.07 + (i % 5) * 0.022; P.turned(F, L.foam, [spot[0] + r * cos(a), spot[1] + r * sin(a)], [[0, z + 0.57 + (i % 4) * 0.03], [0.012, z + 0.585 + (i % 4) * 0.03], [0, z + 0.6 + (i % 4) * 0.03]], { sides: 5 }); }
 }
 /** A cover of cast iron with slots, for the rain. */
@@ -110,7 +123,7 @@ export function courtyard(m, light, phone) {
   bed(P, B, rect(23.6, -17.62, 28.3, -17.15), [], { many: 9, tall: [0.25, 0.45], k: 4 });
   boulder(P, B, [11.6, -21.6], [0.48, 0.3], 1.15, L.rock, { k: 4, turn: 30 });
   // The gateway's corners: a broad yew at the old building, and a lamp and a signpost before a planter of palisades.
-[[40.0, 2.8, 1.5, 7.0], [41.5, 2.4, 1.4, 5.4], [40.7, 1.3, 1.25, 6.2], [38.7, 2.8, 1.2, 4.8], [42.5, 3.1, 0.95, 3.1]].forEach(([x, y, r, h], i) => evergreen(P, B, [x, y], r, h, L.needles, { k: i + 1, full: true }));
+[[40.0, 2.8, 1.5, 7.0], [41.5, 2.4, 1.4, 5.4], [40.7, 1.3, 1.25, 6.2], [38.7, 2.8, 1.2, 4.8], [42.5, 3.1, 0.95, 3.1]].forEach(([x, y, r, h], i) => evergreen(P, B, [x, y], r, h, L.needles, { k: i + 1 }));
   bed(P, B, undefined, [[38.0, 3.7, 0.75, 1.2], [43.4, 2.0, 0.6, 0.7], [43.2, 3.9, 0.6, 0.55], [42.2, 4.0, 0.6, 0.65], [43.5, 3.0, 0.55, 0.5], [41.2, 4.0, 0.55, 0.7]], { k: 5 });
   P.rod(B, L.dark, [[43.35, 5.3, B.ground([43.35, 5.3])], [43.35, 5.3, B.ground([43.35, 5.3]) + 0.92]], 0.2, { sides: phone || light ? 7 : 14 });
   discLamp(P, B, [45.2, 18.3]);
@@ -132,8 +145,8 @@ export function forecourt(m, light, phone) {
   for (let i = 0; i < 3; i++) { const y0 = back - (i + 1) * 0.4, z1 = high - i * 0.15, c = chances(5 + i); let x = 4.7; const end = 9.55 - i * 0.16; while (x < end - 0.05) { const w = min(end - x, light ? 9 : 1.1 + c() * 0.5), q = end - x - w < 0.4 ? end - x : w; P.block(A, L.granite, x + 0.004, x + q - 0.004, y0, y0 + 0.42, 92.2, z1); x += q; } }
   // The ramp between low walls of brick with stone on top.
   for (let i = 0; i < 2; i++) { const [a, b, c, d] = [right[i], right[i + 1], left[i + 1], left[i]], h = [rise[i], rise[i + 1], rise[i + 1], rise[i]], w = L.gray.size[0]; P.quad(L.gray, [a, b, c, d].map((p, j) => A([...p, h[j]])), { uv: [a, b, c, d].map(([x, y]) => [x / w + 40, y / w + 40]) }); }
-  for (const [line, out] of [[left, 0.24], [right, 0.36]]) for (let i = 0; i < 2; i++) {
-    const [p, q] = out === 0.24 ? [line[i], line[i + 1]] : [line[i + 1], line[i]], f = P.wall(A, p, q), [zp, zq] = out === 0.24 ? [rise[i], rise[i + 1]] : [rise[i + 1], rise[i]], t = out === 0.24 ? 0.06 : 0.22, ring = [[0, 92.2], [f.long, 92.2], [f.long, zq + t], [0, zp + t]];
+  for (const [line, t, a, b] of [[left, 0.06, 0, 1], [right, 0.22, 1, 0]]) for (let i = 0; i < 2; i++) {
+    const f = P.wall(A, line[i + a], line[i + b]), [zp, zq] = [rise[i + a], rise[i + b]], ring = [[0, 92.2], [f.long, 92.2], [f.long, zq + t], [0, zp + t]];
     f.solid(L.brick, ring, -0.24, 0); f.solid(L.granite, [[0, zp + t], [f.long, zq + t], [f.long, zq + t + 0.06], [0, zp + t + 0.06]], -0.26, 0.02);
   }
   if (!light) { pave(P, A, { ...L.guide, size: [0.6, 0.6] }, rect(9.0, -8.25, 10.9, -7.9), 0.035); const rails = (list, t) => list.map((p, i) => [...p, rise[i] + t]); railing(P, A, [[left[0][0] - 0.35, left[0][1] - 0.5, foot], ...rails(side(wide / 2 + 0.12), 0.08)]); railing(P, A, [[right[0][0] - 0.3, right[0][1] - 0.55, foot], ...rails(side(-wide / 2 - 0.12), 0.24)]); railing(P, A, [[4.95, -7.55, foot], [4.95, back, high], [4.95, back + 0.5, high]], { look: L.rail, second: 0, every: 2 }); }
@@ -145,9 +158,9 @@ export function forecourt(m, light, phone) {
     const [nu, nv] = phone ? [3, 6] : [8, 20], S = (i, j) => { const u = i / nu, v = j / nv, w = sin(u * 5 + v * 3 + k * 2) * 0.1 * v + sin(v * 7 + k) * 0.05 * v; return A([x + 0.05 + u * 1.08 * (1 - 0.06 * v), y + 0.12 * u + w * (0.4 + u), z + 7.52 - v * 3.3]); };
     for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) P.quad(L.flag, [S(i, j + 1), S(i + 1, j + 1), S(i + 1, j), S(i, j)], { uv: [[i, j + 1], [i + 1, j + 1], [i + 1, j], [i, j]].map(([a, b]) => [0.004 + (a / nu) * 0.992, 0.004 + (b / nv) * 0.992]) });
   });
-  if (!light) for (const x of [13.0, 17.1]) { const z = A.ground([x, -8.35]); P.rod(A, L.steel, [[x, -8.35, z - 0.1], [x, -8.35, z + 2.2]], 0.03, { sides: 6 }); const f = P.wall(A, [x - 0.21, -8.39], [x + 0.21, -8.39]); f.box(L.steel, 0, 0.42, z + 1.7, z + 2.12, -0.02, 0); f.pane(L.blue, 0.015, 0.405, z + 1.715, z + 2.105, 0.004); if (!phone) for (const r of [[0.13, 0.17, 0.08, 0.34], [0.17, 0.27, 0.3, 0.34], [0.25, 0.29, 0.2, 0.32], [0.17, 0.27, 0.18, 0.22]]) f.pane(plain(4, "#f3f4f2"), r[0], r[1], z + 1.7 + r[2], z + 1.7 + r[3], 0.008); }
+  if (!light) for (const x of [13.0, 17.1]) { const z = A.ground([x, -8.35]); P.rod(A, L.steel, [[x, -8.35, z - 0.1], [x, -8.35, z + 2.2]], 0.03, { sides: 6 }); const f = P.wall(A, [x - 0.21, -8.39], [x + 0.21, -8.39]); f.box(L.steel, 0, 0.42, z + 1.7, z + 2.12, -0.02, 0); f.pane(L.blue, 0.015, 0.405, z + 1.715, z + 2.105, 0.016); for (const r of [[0.13, 0.17, 0.08, 0.34], [0.17, 0.27, 0.3, 0.34], [0.25, 0.29, 0.2, 0.32], [0.17, 0.27, 0.18, 0.22]]) f.pane(plain(4, "#f3f4f2"), r[0], r[1], z + 1.7 + r[2], z + 1.7 + r[3], 0.032); }
   // The stele with the plan of the town, on a foot red with rust.
-  { const s = [3.0, -10.6], G = around(A, s, 20), z = A.ground(s); P.block(G, L.rust, -0.32, 0.32, -0.09, 0.09, z - 0.1, z + 0.32); P.block(G, L.dark, -0.28, 0.28, -0.06, 0.06, z + 0.32, z + 2.05); if (!light) { const f = P.wall(G, [-0.28, -0.06], [0.28, -0.06]); f.pane(plain(4, "#dfe3e0"), 0.04, 0.52, z + 1.0, z + 1.7, 0.004); f.pane(plain(4, "#7fa35a"), 0.08, 0.3, z + 1.1, z + 1.4, 0.006); f.pane(plain(4, "#8fb3c9"), 0.33, 0.47, z + 1.25, z + 1.62, 0.006); f.pane(plain(4, "#f0f1ee"), 0.04, 0.3, z + 1.8, z + 1.9, 0.004); } }
+  { const s = [3.0, -10.6], G = around(A, s, 20), z = A.ground(s); P.block(G, L.rust, -0.32, 0.32, -0.09, 0.09, z - 0.1, z + 0.32); P.block(G, L.dark, -0.28, 0.28, -0.06, 0.06, z + 0.32, z + 2.05); if (!light) { const f = P.wall(G, [-0.28, -0.06], [0.28, -0.06]); f.pane(plain(4, "#dfe3e0"), 0.04, 0.52, z + 1.0, z + 1.7, 0.016); f.pane(plain(4, "#7fa35a"), 0.08, 0.3, z + 1.1, z + 1.4, 0.032); f.pane(plain(4, "#8fb3c9"), 0.33, 0.47, z + 1.25, z + 1.62, 0.032); f.pane(plain(4, "#f0f1ee"), 0.04, 0.3, z + 1.8, z + 1.9, 0.016); } }
   bed(P, A, [[1.2, -0.4], [4.5, -0.4], [4.5, -7.4], [2.4, -8.4], [0.2, -6.6], [-0.2, -3]], [[3.7, -6.4, 0.75, 1.0], [3.6, -4.4, 0.8, 1.2], [2.0, -6.9, 0.8, 1.1]], { many: 10, tall: [0.7, 1.2], k: 11 });
   bed(P, A, [[14.6, -7.2], [13.4, -5.4], [15.4, -2.6], [16.8, -1], [19, -1.2], [24, -4.5], [27, -6.9], [22, -7.2]], [[15.6, -5.4, 0.9, 1.3], [17.2, -3.4, 1.1, 1.8], [18.6, -5.6, 0.95, 1.5], [20.8, -4.4, 1.1, 1.9], [22.8, -5.8, 1.0, 1.5]], { many: 19, tall: [0.9, 1.8], k: 12 });
   if (!light) for (const [x, y, r, h, k] of [[14.4, -6.9, 0.4, 0.5, 1], [15.5, -7.1, 0.32, 0.38, 2], [2.2, -8.7, 0.38, 0.42, 3]]) boulder(P, A, [x, y], [r, r * 0.75], h, L.rock, { k, turn: k * 50 });
