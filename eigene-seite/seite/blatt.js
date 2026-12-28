@@ -33,7 +33,9 @@ const put = (el, ...parts) => {
     // `max` tells sliders apart, and `length` lists.
     if (!now || !then || now.max !== then.max || now.length !== then.length) return el.replaceChildren(...next.childNodes);
     if (now.value !== then.value) now.value = then.value;
-    for (const { name, value } of then.attributes) if (now.getAttribute(name) !== value) now.setAttribute(name, value);
+    for (const { name, value } of then.attributes) if (name !== "style" && now.getAttribute(name) !== value) now.setAttribute(name, value);
+    // The page's own rules in _headers block a style that comes as an attribute, and the slider would lose its colors.
+    if (now.style.cssText !== then.style.cssText) now.style.cssText = then.style.cssText;
     around(now, then);
     around(kept, fresh);
   }, $("title"));
