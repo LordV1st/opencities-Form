@@ -64,7 +64,7 @@
   "61": { "name": "Villa", "home": true, "text": "Stattliche Villa von 1899/1900 mit Mansarddach und zurückhaltendem Stuck der Neurenaissance." },
   "62": { "name": "Alte Vikarie", "text": "Heute Heimathaus von Stromberg. Das Denkmal besteht aus zwei Teilen: einem mit gemauertem Erdgeschoss und Fachwerk darüber und einem niedrigen mit Deelentor." },
   "63": { "name": "Doppelhaus", "home": true, "text": "Malerisch gegliedertes Haus mit verwinkeltem Dach, Schmuck aus Stuck und Schiefer und geschnitzten Brettern am Giebel." },
-  "64": { "name": "Stadtbücherei", "text": "Erbaut 1611, früher Amtsgericht. Zwei Ausluchten, das sind Erker, die auf dem Boden stehen, schmücken die Südseite. Über der Haustür ist ein Zeichen der Ewigkeit angebracht." },
+  "64": { "name": "Stadtbücherei", "known": true, "text": "Erbaut 1611, früher Amtsgericht. Zwei Ausluchten, das sind Erker, die auf dem Boden stehen, schmücken die Südseite. Über der Haustür ist ein Zeichen der Ewigkeit angebracht." },
   "65": { "name": "Wohn- und Geschäftshaus", "home": true, "text": "Giebelhaus mit originellem Schmuck des Jugendstils, einem Stufengiebel und neugotischen Fensterbögen." },
   "66": { "name": "Fachwerkhaus", "home": true, "text": "Giebelhaus, zur Straße hin mit Schiefer verkleidet. Es zeigt, wie hier in der zweiten Hälfte des 18. Jahrhunderts gebaut wurde." },
   "67": { "name": "Altes Hofhaus", "home": true, "text": "Stattliches Fachwerkhaus, eines der wenigen erhaltenen Hofhäuser in Stromberg." },
