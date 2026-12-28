@@ -175,6 +175,9 @@ body:has(#toast:not(:empty)) #hint{opacity:0}
 .pair button{flex:1 1 0;padding:4px 8px;font-size:15px;line-height:1.2}
 .pair svg{width:20px;height:20px;margin-right:6px;vertical-align:-4.5px}
 .pair .slim{flex:none;width:44px;padding:0}
+/* Four words make two rows, or one on a phone, whose low sheet has no room for a second. */
+.pair.four{display:grid;grid-template-columns:1fr 1fr}
+@media (min-width:360px) and (max-width:559px){.pair.four{grid-template-columns:repeat(4,auto);gap:6px}.pair.four button{padding:4px;font-size:13px}}
 .pair .slim svg{margin:0;vertical-align:middle}
 /* The number of each place, as on the map. */
 .many button{display:grid;grid-template-columns:30px minmax(0,1fr);column-gap:10px;align-items:center}

@@ -51,9 +51,9 @@ const browser = await chromium.launch({ ...(process.env.CHANNEL && { channel: pr
 const context = await browser.newContext({ ...SCREENS[process.env.GERAET ?? what], deviceScaleFactor: Number(process.env.SCHARF ?? (what === "zoom" ? 2 : 1)), locale: "de-DE", timezoneId: "Europe/Berlin",
   // Without movement, a new sky is there at once instead of after minutes, the camera is where it is going, and the keyboard gets its answers in time.
   ...(["wetter", "tageszeit", "tastatur", "naeher"].includes(what) && { reducedMotion: "reduce" }) }), page = await context.newPage();
-let loaded = 0, /** Whether anything asked for the file with the solar power of the roofs. */ roofs = false;
+let loaded = 0, /** Whether anything asked for the file with the solar power of the roofs. */ roofs = false, /** The same for the walks to the shops. */ walks = false;
 page.on("request", (r) => { if (!/^(blob|data):/.test(r.url()) && !r.url().startsWith(home)) wrong.push(`asks another site: ${r.url()}`); });
-page.on("request", (r) => { roofs ||= /\/daecher[^/]*\.json$/.test(r.url()); });
+page.on("request", (r) => { roofs ||= /\/daecher[^/]*\.json$/.test(r.url()); walks ||= /\/gehzeit-[^/]*\.js$/.test(r.url()); });
 page.on("response", (r) => { loaded += Number(r.headers()["content-length"] ?? 0); if (r.status() >= 400 && !r.url().endsWith("/gibt-es-nicht")) wrong.push(`${r.status()}: ${r.url()}`); });
 page.on("console", (m) => { if (m.type() === "error" && !/gibt-es-nicht|404/.test(m.text() + m.location().url)) wrong.push(`error: ${m.text()}`); });
 page.on("pageerror", (e) => wrong.push(`error: ${e.message}`));
@@ -948,6 +948,22 @@ if (what !== "quer") {
   expect(/1970er Jahren/.test(await page.textContent("#page")), "The theme doesn't name the time someone chose");
   await press("#chips .on button + button");
   await areas(() => window.oelde.areaStatus().on === 0 && window.oelde.fields().season !== null, "The squares stay after their theme is off, or the crops don't come back");
+  // The walks: the file only comes with the theme, each goal has its own colors and its own share of people, and a tap opens all four walks.
+  expect(!walks, "The walks load before someone wants to see them");
+  await page.evaluate(() => window.oelde.setCamera({ at: [51.8225, 8.1535], facing: 0, distance: 420, rise: 1.2, lift: 0 }));
+  await theme("Wege zu Fuß");
+  await areas(() => window.oelde.areaStatus()?.on === 1 && /erreichen einen Supermarkt/.test(document.querySelector("#page").textContent), "The squares with the walks don't appear, or nobody hears how many people have a short one");
+  expect(await page.evaluate(() => [...document.querySelectorAll("#page .pair button")].every((b) => b.offsetHeight >= 44 && b.scrollWidth <= b.offsetWidth)), "The goals of the walks don't fit on their buttons");
+  await wait(5000);
+  await shot("wege");
+  await page.evaluate(() => [...document.querySelectorAll("#page .pair button")].find((b) => b.textContent === "Haltestelle").click());
+  await areas(() => /erreichen eine Haltestelle/.test(document.querySelector("#page").textContent) && /jeden Tag/.test(document.querySelector("#page").textContent), "The theme doesn't name the goal someone chose, or which stops count");
+  await page.evaluate(() => window.oelde.tap(0, 0));
+  await areas(() => document.querySelectorAll("#sheet.card .rows dd").length === 4 && [...document.querySelectorAll("#sheet.card .rows dd")].every((d) => /Minuten$/.test(d.textContent)), "A tap on a square doesn't say how long the four walks take");
+  await wait(2000);
+  await shot("wege-feld");
+  await press("#chips .on button + button");
+  await areas(() => window.oelde.areaStatus().on === 0, "The squares with the walks stay after their theme is off");
   // The land-use plans: where they lie over each other the newest opens and names the others, the list leads to one that the town works on, and the other kind has a button.
   await page.evaluate(() => window.oelde.setCamera({ at: [51.8372, 8.161], facing: 0, distance: 420, rise: 1.05, lift: 5 }));
   await theme("Bauleitpläne");
