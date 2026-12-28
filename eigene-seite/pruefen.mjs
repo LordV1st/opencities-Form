@@ -700,7 +700,7 @@ if (what === "baeume") {
 
 if (what === "messen") {
   // Latitude, longitude, compass direction, meters away, how far the view looks down, and meters above the ground.
-  const VIEWS = { start: null, rathaus: [51.8272, 8.1446, 200, 180, 0.35, 10], siedlung: [51.8225, 8.1535, 40, 160, 0.45, 6], polterkuhle: [51.81834, 8.12768, 335, 60, 0.3, 4], park: [51.8188, 8.1424, 125, 60, 0.25, 8], wald: [51.7985, 8.209, 200, 420, 0.5, 20], weit: [51.822, 8.15, 20, 2200, 0.6, 20], /** On foot, where the view before looked. */ fuss: null };
+  const VIEWS = { start: null, rathaus: [51.8272, 8.1446, 200, 180, 0.35, 10], siedlung: [51.8225, 8.1535, 40, 160, 0.45, 6], polterkuhle: [51.81834, 8.12768, 335, 60, 0.3, 4], park: [51.8188, 8.1424, 125, 60, 0.25, 8], wald: [51.7985, 8.209, 200, 420, 0.5, 20], weit: [51.822, 8.15, 20, 2200, 0.6, 20], /** Among the people in the pedestrian street. */ lange: [51.82453, 8.1441, 352, 25, 0.2, 1], /** On foot, where the view before looked. */ fuss: null };
   const name = process.argv[3] ?? "oelde", only = process.argv[4]?.split(","), round = (n, by = 1) => Math.round(n / by) * by, phone = process.env.GERAET !== "computer", wire = await context.newCDPSession(page), files = [], from = new Map();
   await wire.send("Network.enable");
   wire.on("Network.responseReceived", (e) => from.set(e.requestId, e.response.url));
