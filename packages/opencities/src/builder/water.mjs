@@ -3,6 +3,7 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import sharp from "sharp";
+import { downhill } from "./downhill.mjs";
 import { drawnIn } from "./drawn.mjs";
 import { readExtract } from "./extract.mjs";
 import { METERS } from "./geo.mjs";
@@ -55,6 +56,9 @@ const lefts = (line, loop = false) => line.map((_, i) => {
   const a = line[loop ? (i || line.length) - 1 : Math.max(0, i - 1)], b = line[loop ? (i + 1) % line.length : Math.min(line.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
   return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l];
 });
+
+/** The heights on both sides of each point of a line, from the right to the left, up to `wide` times `FINE` meters away. */
+const across = (ground, line, wide) => { const n = lefts(line); return line.map(([x, y], i) => Array.from({ length: 2 * wide + 1 }, (_, k) => { const s = (k - wide) * FINE; return ground.at(x + n[i][0] * s, y + n[i][1] * s) ?? 0; })); };
 
 /** The closest list that never rises, for water that flows downhill. */
 export function falling(l) {
@@ -204,10 +208,9 @@ export async function waterOf({ streams, lakes, roads, plates = [], pipes = new 
     const box = line.reduce(([a, b, c2, d], [x, y]) => [Math.min(a, x), Math.min(b, y), Math.max(c2, x), Math.max(d, y)], [Infinity, Infinity, -Infinity, -Infinity]);
     if (box[0] > reach || box[1] > reach || box[2] < -reach || box[3] < -reach || !line.some(on)) continue;
     await ground.along(line, ASIDE + BANK + 4);
-    const read = (l, wide) => { const n = lefts(l); return l.map(([x, y], i) => Array.from({ length: 2 * wide + 1 }, (_, k) => { const s = (k - wide) * FINE; return ground.at(x + n[i][0] * s, y + n[i][1] * s) ?? 0; })); };
-    const span = ASIDE / FINE, bed = even(calm(bedOf(read(line, span).map((h) => even(h))).map((k) => (k - span) * FINE), 2), 2), n0 = lefts(line);
+    const span = ASIDE / FINE, bed = even(calm(bedOf(across(ground, line, span).map((h) => even(h))).map((k) => (k - span) * FINE), 2), 2), n0 = lefts(line);
     line = line.map(([x, y], i) => [x + n0[i][0] * bed[i], y + n0[i][1] * bed[i]]);
-    const n = lefts(line), wide = BANK / FINE, cuts = read(line, wide);
+    const n = lefts(line), wide = BANK / FINE, cuts = across(ground, line, wide);
     const tops = [[], []], lows = [], deep = [];
     cuts.forEach((h, i) => {
       const low = Math.min(h[wide - 1], h[wide], h[wide + 1]);
@@ -406,9 +409,33 @@ const AREAS = ['way["natural"="water"]', 'relation["natural"="water"]', 'way["la
 const ROADS = ['way["highway"]', 'way["railway"~"^(rail|light_rail|tram|narrow_gauge)$"]'];
 const PLATES = ['way["man_made"="bridge"]'];
 
+/** Pipes, and streams with a cover. */
+const under = (t) => (t.tunnel && t.tunnel !== "no") || t.covered === "yes";
+/** From the map's latitude and longitude to meters east and north of the center. */
+const flatter = ([lat0, lon0]) => { const kx = METERS * Math.cos((lat0 * Math.PI) / 180); return (g) => g.filter(Boolean).map(({ lat, lon }) => [(lon - lon0) * kx, (lat - lat0) * METERS]); };
+
+/** How high the open bed lies along each of the map's streams, for `downhill`: by the way's id, spots as [how far along from 0 to 1, height]. Where nothing is dug the scan only shows a field or a road, so such spots are left out. */
+export async function bedsOf(ways, center, ground) {
+  const beds = new Map(), flat = flatter(center), side = ASIDE / FINE, bank = BANK / FINE;
+  for (const w of ways) {
+    if (under(w.tags)) continue;
+    const line = paced(flat(w.geometry), STEP), dug = [];
+    await ground.along(line, ASIDE + BANK + 4);
+    across(ground, line, side + bank).forEach((h, i) => {
+      let at = bank;
+      for (let k = bank; k <= bank + 2 * side; k++) if (h[k] < h[at]) at = k;
+      const deep = [1, -1].map((s) => { const up = Array.from({ length: bank + 1 }, (_, k) => h[at + k * s]); return up[Math.round(bankOf(up) / FINE)] - h[at]; });
+      if (Math.min(...deep) >= SHALLOW) dug.push([i / (line.length - 1), h[at]]);
+    });
+    // Fewer are never drawn, and a single wrong one would count too much.
+    if (dug.length > 3) { const high = calm(dug.map(([, h]) => h)); beds.set(w.id, dug.map(([at], i) => [at, high[i]])); }
+  }
+  return beds;
+}
+
 /** What the map says about the water of a place, ready for `waterOf`. */
-export function sortOut([lines, areas, roads, plates = []], [lat0, lon0]) {
-  const kx = METERS * Math.cos((lat0 * Math.PI) / 180), flat = (g) => g.filter(Boolean).map(({ lat, lon }) => [(lon - lon0) * kx, (lat - lat0) * METERS]), under = (t) => (t.tunnel && t.tunnel !== "no") || t.covered === "yes";
+export function sortOut([lines, areas, roads, plates = []], center) {
+  const flat = flatter(center);
   const ways = lines.filter((w) => w.geometry.length > 1 && w.geometry.every(Boolean)), closed = ways.filter((w) => under(w.tags));
   const streams = chained(ways.filter((w) => !under(w.tags)).map((w) => ({ name: w.tags.name, kind: KIND[w.tags.waterway], nodes: w.nodes, line: flat(w.geometry) })));
   const lakes = [], seen = new Set();
@@ -453,9 +480,15 @@ export async function addWater(folder, say, { extract } = {}) {
   const drawn = drawnIn(folder, place);
   const { center, reach } = place, room = (reach + 400) / METERS, wide = room / Math.cos((center[0] * Math.PI) / 180);
   say("Reading the map...");
-  const found = sortOut(readExtract(extract, [LINES, AREAS, ROADS, PLATES], [center[0] - room, center[1] - wide, center[0] + room, center[1] + wide]), center);
+  const ground = scanOf(center, hills.low ?? 0, say), [lines, ...rest] = readExtract(extract, [LINES, AREAS, ROADS, PLATES], [center[0] - room, center[1] - wide, center[0] + room, center[1] + wide]);
+  const drawnWays = lines.filter((w) => w.geometry.length > 1 && w.geometry.every(Boolean)), { ways, turned, parted, stuck } = downhill(drawnWays, await bedsOf(drawnWays, center, ground), place.currents);
+  say(`${turned} of ${drawnWays.length} lines on the map run against the water and were turned around, and ${parted} were cut where it runs apart or together`);
+  const lost = (place.currents ?? []).filter(({ id }) => !drawnWays.some((w) => `w${w.id}` === id));
+  if (lost.length) say(`"currents" in place.json names ${lost.map(({ id }) => id).join(", ")}, which isn't a stream on this map. Look up its new id`);
+  if (stuck.length) say(`Water runs in from all sides, or away to all, at the nodes ${stuck.join(", ")} of OpenStreetMap. Say with "currents" in place.json which way it runs there`);
+  const found = sortOut([ways, ...rest], center);
   for (const { building, deck } of decksIn(folder, center)) for (const r of found.roads) if (`w${r.id}` === building) r.deck = deck;
-  const ground = scanOf(center, hills.low ?? 0, say), water = await waterOf({ ...found, tracked: existsSync(join(folder, "rails.json")), ground, reach: Math.min(reach + 200, hills.half - 20), ...(drawn && { on: drawn.on }), say });
+  const water = await waterOf({ ...found, tracked: existsSync(join(folder, "rails.json")), ground, reach: Math.min(reach + 200, hills.half - 20), ...(drawn && { on: drawn.on }), say });
   ground.done();
   const sharpest = join(cacheDir, "ground", ...place.id.split("/")), made = existsSync(sharpest) ? readdirSync(sharpest).find((n) => existsSync(join(sharpest, n, "index.json"))) : undefined;
   if (made) for (const l of water.lakes) l.color = await colorOf(join(sharpest, made), l);

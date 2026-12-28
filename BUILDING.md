@@ -478,11 +478,12 @@ What we learned:
 
 ## Streams and lakes with real beds
 
-Water used to be a flat blue shape, and a stream was only a dark line in the photo. `npm run water` writes `water.json`, and `places/de/oelde` is the example: 195 km of streams and ditches, 371 ponds and lakes, and 113 small bridges and dams. The command takes half a minute once the heights are downloaded.
+Water used to be a flat blue shape, and a stream was only a dark line in the photo. `npm run water` writes `water.json`, and `places/de/oelde` is the example: 233 km of streams and ditches, 438 ponds and lakes, and 133 small bridges and dams. The command takes half a minute once the heights are downloaded.
 
 1. **Where the water is** comes from an OpenStreetMap extract, which `--extract` always needs.
 2. **The bed** is read from [Mapterhorn](https://mapterhorn.com) at zoom 16. This works only where a country shares a scan with about 1 meter detail. The command reads a cross section every 4 m, moves the map's line into the lowest path nearby, and finds the banks on both sides.
-3. **The color of a lake** comes from the sharp photos in `.cache/ground`, if `npm run ground` made them. Without them every lake has the same color.
+3. **Which way the water runs** comes from the bed too. The map should draw every stream from its source to its mouth, but in Oelde 219 of 2,307 lines ran uphill, and 16 went over a hill or through a dip. `builder/downhill.mjs` follows each stream through all its lines and pipes, turns the wrong ones around and cuts the others in two. Where the bed is too level to tell, the map decides.
+4. **The color of a lake** comes from the sharp photos in `.cache/ground`, if `npm run ground` made them. Without them every lake has the same color.
 
 What we learned:
 
@@ -493,6 +494,8 @@ What we learned:
 - **A bridge can bring its own railings.** Every small bridge gets the same plain ones. A 3D model with a `deck` replaces them, and says how wide and long the ground over the stream is, because the map only knows a road's middle line. `bruecke-weitkampweg` in Oelde is the example.
 - **A stream can end between walls.** A laser scan smooths a headwall into a slope, and the viewer lets every bank run up to that slope. So a file in `extras/` says with `mouths` where the last cuts lie and how high the ground at the foot of the walls is, and `ground` lifts the dam to the top of the wall. The walls themselves are a 3D model. `wehr-kuettelbecke` in Oelde is the example.
 - **Water never flows uphill,** and a scan sees plants and bridges too. Heights along a stream are smoothed first, and then each may only be as high as the one before it.
+- **Say it yourself where neither the scan nor the map is right.** The command names every spot where all the water runs in and none runs out. Look for an official map of streams, and put the direction in `place.json`: `"currents": [{ "id": "w1507839383", "toward": 355, "why": "...", "source": "...", "checked": "2026-12-28" }]`. `toward` is the compass direction in which the water runs. `npm run check` says when two parts of one stream run against each other.
+- **Move all waves of a stream at one pace.** They once ran at the speed of each spot. Where a stream gets faster that pushes them together more and more, and after five minutes they ran uphill on a quarter of Oelde's streams. Now they are longer where the water is faster, as `currentOf` in `engine/water-pieces.ts` explains. So look at anything that moves again after some minutes, not only when the page opens.
 - **A stream the scan can't see is left out.** On the map, many ditches run through pipes or have dried up. Where the ground isn't at least 28 cm deep, nothing is drawn.
 - **The map often lacks culverts.** A road without `bridge=yes` on it closes the bed, and a pipe opens on both sides. Paths around a pond are drawn loosely, so only one that crosses for 8 m or more counts as a dam.
 - **Seen-through layers must keep the picture's own alpha at 1.** At first the page shone through the water, and every mirrored tree was white.

@@ -420,11 +420,14 @@ export function checkWater(w, { reach, across }) {
   const off = (l) => l.some(([x, y]) => Math.abs(x) > far || Math.abs(y) > far);
   const fill = w.fill.length ? rows(w.fill.filter((_, i) => i % 2 === 0), 1) : [];
   if (!fill || w.fill.length % 2 || fill.some(([k], i) => k < 0 || k >= across ** 2 || (i && k <= fill[i - 1][0]))) bad.push(`"fill" must name corners of the ground in order. ${again}`);
+  const mouths = [];
   w.streams.forEach((s, i) => {
     const l = rows(s?.cuts, 7);
     if (!l || l.length < 2 || off(l) || ![0, 1, 2].includes(s.kind) || s.ends?.length !== 2) bad.push(`stream ${name(s, i)} needs a kind, two ends and cross sections on the map. ${again}`);
     else if (l.some((c, k) => k && c[2] > l[k - 1][2])) bad.push(`stream ${name(s, i)} flows uphill. ${again}`);
     else if (l.some(([, , , a, b, c, d]) => a <= 0 || b <= 0 || c < a || d < b)) bad.push(`stream ${name(s, i)} is wider than its banks. ${again}`);
+    // Two parts of one stream that end at the same spot run against each other, except in a lake.
+    if (l && s.name && s.ends?.[1] !== 2) { const [x, y] = l.at(-1); if (mouths.some((m) => m.name === s.name && Math.hypot(m.x - x, m.y - y) < 30)) bad.push(`two parts of ${s.name} run against each other. Say with "currents" in place.json which way it runs there, then run "npm run water" again`); mouths.push({ name: s.name, x, y }); }
   });
   w.lakes.forEach((l, i) => { const ring = rows(l?.shore, 4); if (!ring || ring.length < 3 || off(ring) || !Number.isInteger(l.level) || !/^[wr]\d+$/.test(l.id ?? "") || l.islands?.some((r) => !rows(r, 2))) bad.push(`lake ${name(l, i)} needs its map id, a level and a shore on the map. ${again}`); });
   w.bridges.forEach((b, i) => { if (b?.length !== 7 || !b.every(Number.isInteger) || off([b]) || !(b[3] > 0) || ![0, 1, 2, 3, 4].includes(b[6])) bad.push(`bridge ${i + 1} needs a spot on the map, a size and a kind. ${again}`); });
@@ -697,6 +700,20 @@ export function checkDraws({ draws, borderLine, reach }, border) {
   if ((draws || borderLine) && !border) bad.push(`${draws ? '"draws"' : '"borderLine"'} needs the city's border in border.json. Run "npm run border" for this place`);
   return bad;
 }
+/** `currents` in place.json says which way the water of a stream runs where neither the map nor the laser scan gets it right. `npm run water` reads it. */
+export function checkCurrents(currents) {
+  if (!Array.isArray(currents)) return ['"currents" must be a list'];
+  return currents.flatMap((c) => {
+    const wrong = [
+      /^w\d+$/.test(c?.id ?? "") ? null : 'needs the "id" of a stream on OpenStreetMap, such as w123456',
+      c?.toward >= 0 && c.toward < 360 ? null : 'needs "toward", the compass direction in which the water runs, from 0 to 359',
+      text(c?.why, 300) ? null : 'needs "why", in at most 300 letters',
+      link(c?.source, "source"),
+      day(c?.checked),
+    ];
+    return wrong.filter(Boolean).map((m) => `the stream ${c?.id} in "currents": ${m}`);
+  });
+}
 /** `border.json` holds the city's real border, where roaming changes to the next city. */
 export function checkBorder({ source, checked, rings }, { center, reach }) {
   const bad = [];
@@ -825,6 +842,7 @@ export function checkPlace(folder) {
   if (place.pits) { if (!scene.hills) say("place.json", "has \"pits\", which need a map with hills"); else for (const m of checkPits(place.pits, { center: place.center, reach: scene.reach })) say("place.json", m); }
   for (const m of checkWild(scene)) say("scene.json", m);
   for (const m of checkDraws(place, existsSync(join(folder, "border.json")))) say("place.json", m);
+  if (place.currents) for (const m of checkCurrents(place.currents)) say("place.json", m);
   const about = { center: place.center, reach: scene.reach, sources: place.sources, outlines: outlinesOf(scene), low: lowestOf(scene.hills) }, drawn = new Set(about.outlines.keys()), shapes = (Array.isArray(place.landmarks) ? place.landmarks : []).filter((l) => l?.shape && !checkBlocks(l.shape));
   // The finer heights count from the ground before extras changed it.
   const kept = place.apart ? read("scene.json") : scene, made = kept.hills;
