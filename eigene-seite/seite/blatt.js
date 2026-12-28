@@ -116,6 +116,8 @@ export const sheet = {
   },
   /** Takes a page out, wherever it is. */
   remove(id) { if (!stack.some((p) => p.id === id)) return; stack = stack.filter((p) => p.id !== id); if (wide.matches && !stack.length) stack = [home]; if (!stack.length) out = false; draw(); },
+  /** On a phone: leaves only the first lines of the open page, so that the map has room for what it is about. People pull it up again. */
+  lower() { const { page } = sheet; if (!page || wide.matches) return; keep(); Object.assign(page, { low: true, tall: false, scroll: 0 }); draw(); if ($("page").contains(document.activeElement)) $("title").focus({ preventScroll: true }); },
   /** Fills the page anew if it is open, and a page that shows the same things. `top` brings its first line back, for a page that says something else now. */
   fresh(id, { top = false } = {}) { const page = stack.at(-1); if (page && (page.id === id || page.shows?.includes(id))) { keep(); if (top) page.scroll = 0; draw(); } },
 };
@@ -230,5 +232,5 @@ export const slider = ({ label, steps, at, shown = steps[at].name, change, marks
 };
 /** One of several names to choose from, for more than fit beside each other. `at` is the place of the one that is chosen. */
 export const picker = ({ label, names, at, change }) => { const box = make("select", "", { onchange: () => change(box.selectedIndex) }); box.setAttribute("aria-label", label); box.append(...names.map((name) => make("option", name))); box.selectedIndex = box.dataset.at = at; return box; };
-/** A row of buttons of the same width. One without a name is only as wide as its icon, and `label` says what it does. */
-export const buttons = (list) => { const box = make("div", "", { className: "pair" }); for (const { name, label, icon: sign, press, pressed, disabled = false } of list) { const b = make("button", name, { onclick: press, disabled }); if (sign) b.prepend(icon(sign)); if (label) { b.title = label; b.setAttribute("aria-label", label); b.className = "slim"; } if (pressed !== undefined) b.setAttribute("aria-pressed", pressed); box.append(b); } return box; };
+/** A row of buttons of the same width, or with `wrap` two in each row once there are more. One without a name is only as wide as its icon, and `label` says what it does. */
+export const buttons = (list, wrap = false) => { const box = make("div", "", { className: wrap && list.length > 2 ? "pair wrap" : "pair" }); for (const { name, label, icon: sign, press, pressed, disabled = false } of list) { const b = make("button", name, { onclick: press, disabled }); if (sign) b.prepend(icon(sign)); if (label) { b.title = label; b.setAttribute("aria-label", label); b.className = "slim"; } if (pressed !== undefined) b.setAttribute("aria-pressed", pressed); box.append(b); } return box; };

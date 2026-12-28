@@ -1,7 +1,7 @@
 // node --test eigene-seite/blick.test.mjs
 import assert from "node:assert/strict";
 import test from "node:test";
-import { above, around, closest } from "./seite/blick.js";
+import { above, around, closest, nearer, whole } from "./seite/blick.js";
 import { dayOver, minutesAt, momentOf, STEP, sunAt, timeOf, wordOf } from "./seite/licht.js";
 import { streetsOf } from "./seite/strasse.js";
 import { hourOf } from "../packages/opencities/src/engine/light.ts";
@@ -47,6 +47,24 @@ test("the sun over Oelde stands where the almanac has it", () => {
   // On the longest day it rises in the northeast, on the shortest one in the southeast.
   near(sunAt(OELDE, Date.UTC(2026, 5, 21, 3, 7)).toward, 48, 2, "sunrise in summer"); near(sunAt(OELDE, Date.UTC(2026, 11, 28, 7, 37)).toward, 129, 2, "sunrise in winter");
   for (const [word, ...when] of [["Tag", 11, 28, 11], ["Abend", 11, 28, 15, 25], ["Nacht", 11, 28, 0], ["Morgen", 11, 28, 7, 40], ["Tag", 5, 21, 18]]) assert.equal(wordOf(sunAt(OELDE, Date.UTC(2026, ...when))), word);
+});
+
+test("something large fits into the free part of the map, from side to side and from top to bottom", () => {
+  const church = { at: [51.8018, 8.2141], across: 32, tall: 29 }, computer = { wide: 1.4, up: 50, free: 0.8 }, phone = { wide: 0.5, up: 50, free: 0.5 }, sees = (d) => d * 2 * Math.tan((25 * Math.PI) / 180);
+  for (const room of [computer, phone]) {
+    const { distance: d, rise, lift } = whole(church, room);
+    assert.ok(sees(d) * room.wide >= 32, "from side to side"); assert.ok(sees(d) * room.free >= 32 * Math.sin(rise) + 29 * Math.cos(rise), "from top to bottom"); assert.equal(lift, 14.5);
+  }
+  assert.ok(whole(church, computer).distance < whole(church, phone).distance);
+  assert.ok(whole(church, computer).distance < 70, "closer than the search leads");
+  assert.equal(whole({ ...church, across: 3, tall: 3 }, computer).distance, 18, "but not into a chapel");
+});
+
+test("the button on a card never leads farther away, and always a good step closer", () => {
+  const to = (now) => Math.round(nearer({ distance: 80 }, now).distance);
+  assert.equal(to(300), 80); assert.equal(to(101), 80);
+  // Whoever sees all of it already comes closer, down to half of that.
+  assert.equal(to(90), 63); assert.equal(to(60), 42); assert.equal(to(50), 40); assert.equal(to(40), 40); assert.equal(to(12), 12);
 });
 
 test("the slider goes by the clocks of Oelde", () => {

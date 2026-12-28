@@ -34,8 +34,8 @@ export function finer(line: Point[], uneven: (a: Point, b: Point) => boolean): P
   return even.flatMap((p, i) => (i && uneven(even[i - 1], p) ? split(even[i - 1], p, Math.max(1, Math.ceil(far(p, even[i - 1]) / FINE))) : [p]));
 }
 
-/** A line with a width, for the shaders of the trails. `up` is the height of the ground at each point, `shift` how far beside the line it lies, counted in its own widths, `wide` its share of the usual width, and `of` the number it is chosen by. */
-export type Strip = { line: Point[]; side: Point[]; up: number[]; shift?: number[]; wide?: number; color: string; edge?: string; of: number };
+/** A line with a width, for the shaders of the trails. `up` is the height of the ground at each point, `shift` how far beside the line it lies, counted in its own widths, `wide` its share of the usual width, `yields` whether it gives way up close, and `of` the number it is chosen by. */
+export type Strip = { line: Point[]; side: Point[]; up: number[]; shift?: number[]; wide?: number; yields?: boolean; color: string; edge?: string; of: number };
 const rgb = (hex: string) => new THREE.Color().setStyle(hex, THREE.LinearSRGBColorSpace).toArray();
 /** How high the road is at each point of a line. */
 export const heightsOf = (line: Point[], side: Point[], road: (x: number, z: number, ux: number, uz: number) => number) => line.map(([x, y], i) => { const [a, b] = side[i], l = Math.hypot(a, b) || 1; return road(x, -y, -b / l, -a / l); });
@@ -44,11 +44,11 @@ export function shapeOf(strips: Strip[]) {
   // Each point of a line has a corner on either side, and two triangles to the point before. All plans of a town have 90,000 corners, and lists that grow would take a phone twice as long.
   const points = strips.reduce((n, s) => n + s.line.length, 0), list = (n: number) => new Float32Array(points * 2 * n), xyz = list(3), across = list(2), place = list(3), color = list(3), edges = list(3), route = list(1), index = new (points * 2 < 65536 ? Uint16Array : Uint32Array)(Math.max(0, points - strips.length) * 6);
   let o = 0, k = 0;
-  for (const { line, side, up, shift, wide = 1, color: ink, edge = "#ffffff", of } of strips) {
+  for (const { line, side, up, shift, wide = 1, yields, color: ink, edge = "#ffffff", of } of strips) {
     const c = rgb(ink), e = rgb(edge);
     line.forEach(([x, y], i) => {
       if (i) { index.set([o - 2, o - 1, o, o - 1, o + 1, o], k); k += 6; }
-      for (const w of [-1, 1]) { xyz.set([x, up[i], -y], o * 3); across.set([side[i][0], -side[i][1]], o * 2); place.set([shift?.[i] ?? 0, w, wide], o * 3); color.set(c, o * 3); edges.set(e, o * 3); route[o++] = of; }
+      for (const w of [-1, 1]) { xyz.set([x, up[i], -y], o * 3); across.set([side[i][0], -side[i][1]], o * 2); place.set([shift?.[i] ?? 0, w, yields ? -wide : wide], o * 3); color.set(c, o * 3); edges.set(e, o * 3); route[o++] = of; }
     });
   }
   const shape = new THREE.BufferGeometry();
@@ -62,7 +62,7 @@ export function timesOf(strips: { line: Point[]; at?: number[] }[]) {
   for (const { line, at } of strips) for (let i = 0; i < line.length; i++) { times[o++] = times[o++] = at ? at[i] : 1e9; }
   return times;
 }
-/** What strips are drawn with, one after the other. Behind houses and trees they still show, but faintly. With `timed`, a strip turns into the color `uDone` where something has passed it at `uNow`. */
+/** What strips are drawn with, one after the other. Behind houses and trees they still show, but faintly, unless they give way up close. With `timed`, a strip turns into the color `uDone` where something has passed it at `uNow`. */
 export const inksOf = (uniforms: Record<string, THREE.IUniform>, timed = false) => [[false, 0.3], [true, 0.95]].map(([depthTest, see]) => new THREE.ShaderMaterial({ vertexShader: trailVertex, fragmentShader: trailFragment, defines: timed ? { TIMED: 1 } : {}, uniforms: { ...uniforms, uSee: { value: see } }, transparent: true, depthWrite: false, depthTest: Boolean(depthTest), side: THREE.DoubleSide }));
 
 type Seen = [x: number, y: number, far: number];

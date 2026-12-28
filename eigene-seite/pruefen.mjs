@@ -2204,6 +2204,34 @@ if (what !== "quer") {
   await areas(() => document.querySelector("#sheet.card #title")?.textContent === "Straßenpumpe am Estinghauserhof" && window.oelde.areaStatus().areas > 150, "The search doesn't open a monument");
   await press("#chips .on button + button");
   await areas(() => window.oelde.areaStatus().on === 0, "The monuments stay after their theme is off");
+  // A rebuilt cross opens its card without the theme too, although it is thinner than a finger, and „Heranzoomen“ leads right in front of it. The tap that opens the card presses nothing on it.
+  await page.evaluate(() => { const at = [51.82721, 8.10986]; window.oelde.setCamera({ at, facing: 0, distance: 60, rise: 0.4, lift: window.oelde.knoll(at) + 1.2 }); });
+  await wait(4000);
+  await tap(await page.evaluate(() => { const r = document.querySelector("#city canvas").getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height * 0.6]; }));
+  await areas(() => document.querySelector("#sheet.card #title")?.textContent === "Kruzifix am Haus-Geist-Weg", "A tap on a rebuilt cross doesn't open its card");
+  await wait(1000);
+  expect(await page.evaluate(() => !document.querySelector("dialog[open]") && [...document.querySelectorAll("#page button")].every((b) => b.offsetHeight >= 44 && b.scrollWidth <= b.offsetWidth)), "The tap on the cross pressed a button too, or the buttons of its card don't fit");
+  await named("Heranzoomen");
+  await areas(() => window.oelde.gaze().cam.distance < 8 && document.querySelector("#sheet.card #title")?.textContent === "Kruzifix am Haus-Geist-Weg", "The button doesn't lead up to the cross");
+  await shot("kruzifix");
+  await press("#sheet.card #close");
+  // The search leads to the castle that we rebuilt, not only to its place on the map. „Heranzoomen“ brings all of it closer, and on a phone the card leaves room for that. The thin wall of the other castle wins over the ground around it.
+  await page.fill("#q", "Haus Geist");
+  await areas(() => document.querySelector("#hits li:first-child b")?.textContent === "Haus Geist", "The search doesn't know the castle");
+  await press("#hits li:first-child");
+  await areas(() => document.querySelector("#sheet.card #title")?.textContent === "Haus Geist" && [...document.querySelectorAll("#page button")].some((b) => b.textContent === "Heranzoomen"), "The search doesn't open the castle as a monument");
+  await wait(4000);
+  const far = await page.evaluate(() => window.oelde.gaze().goal.distance);
+  await named("Heranzoomen");
+  await wait(3000);
+  expect(await page.evaluate((far) => window.oelde.gaze().goal.distance < far * 0.92 && (matchMedia("(min-width:900px)").matches || document.querySelector("#sheet").offsetHeight <= 264), far), "The button doesn't bring the castle closer, or the card stays in front of it");
+  await shot("haus-geist");
+  await page.evaluate(() => { const at = [51.79925, 8.203143]; window.oelde.setCamera({ at, facing: 0, distance: 120, rise: 0.5, lift: window.oelde.knoll(at) + 3 }); });
+  await wait(4000);
+  await tap(await page.evaluate(() => { const r = document.querySelector("#city canvas").getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height * 0.6]; }));
+  await areas(() => document.querySelector("#sheet.card #title")?.textContent === "Burgmauer Stromberg", "A tap on the castle wall opens the ground around it");
+  await press("#chips .on button + button");
+  await areas(() => window.oelde.areaStatus().on === 0, "The monuments stay after their theme is off");
   // The solar power of the roofs: its file only comes with the theme, a tap opens the card of the house, and one color shows alone.
   expect(!roofs, "The roofs load before someone wants to see them");
   await page.evaluate(() => { window.oelde.select(null); window.oelde.setCamera({ at: [51.8262, 8.1436], facing: 20, distance: 150, rise: 0.8, lift: 0 }); });

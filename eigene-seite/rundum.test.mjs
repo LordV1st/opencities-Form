@@ -11,11 +11,13 @@ const sizeOf = ({ json: { nodes, meshes, accessors } }) => [0, 1, 2].map((k) => 
 
 test("every monument to turn around exists, has its model and says what is estimated", () => {
   const monuments = new Set(json("./denkmale.json").all.map((m) => m.id));
-  for (const [id, { stations, ...round }] of rounds) for (const { model, note, look } of stations?.map((s) => ({ ...round, ...s })) ?? [round]) {
+  for (const [id, { stations, ...round }] of rounds) for (const { model, note, look, faces, size, up } of stations?.map((s) => ({ ...round, ...s })) ?? [round]) {
     assert.ok(monuments.has(id), `${id} is no monument in denkmale.json`);
     assert.ok(files.includes(`${model}.glb`), `rundum/${model}.glb is missing`);
     assert.match(note, /geschätzt|gemessen/, `${id}: the note has to say what is estimated or measured`);
-    const [, [, top]] = sizeOf(open(readFileSync(at(`./rundum/${model}.glb`))));
+    const [[west, east], [, top]] = sizeOf(open(readFileSync(at(`./rundum/${model}.glb`)))), stands = MONUMENTS.find((m) => m.id === model);
+    assert.deepEqual([faces, up], [stands.faces, stands.up || undefined], `${id}: "faces" and "up" have to be those of the map`);
+    assert.ok(Math.abs(size[0] - east + west) < 0.06 && Math.abs(size[1] - top) < 0.06, `${id}: ${model} is ${(east - west).toFixed(1)} m wide and ${top.toFixed(1)} m tall`);
     assert.ok(look > 0 && look < top, `${id}: "look" is ${look} m, and the model is ${top} m tall`);
   }
 });
