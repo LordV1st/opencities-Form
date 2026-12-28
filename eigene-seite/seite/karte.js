@@ -106,7 +106,7 @@ const showTheme = (theme, still = false) => {
     // Its colors are hard to tell apart in the dark.
     daytime.brighten();
     // Some themes fetch their numbers only now.
-    laying = Promise.resolve(theme.on(city)).then(() => sheet.fresh(theme.id)).catch((error) => { console.error(error); if (active === theme) leaveTheme(); toast("Dieses Thema konnte nicht geladen werden. Bitte noch einmal versuchen."); });
+    laying = Promise.resolve(theme.on(city)).then(() => { sheet.fresh(theme.id); if (theme.now) showChips(); }).catch((error) => { console.error(error); if (active === theme) leaveTheme(); toast("Dieses Thema konnte nicht geladen werden. Bitte noch einmal versuchen."); });
   }
   reopen(theme);
   showChips();
