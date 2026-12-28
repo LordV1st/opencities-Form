@@ -1,3 +1,5 @@
+import { boxOf } from "./islets.ts";
+
 /** What `npm run paving` writes: lines and areas in decimeters east and north of the center. Each point is the change from the one before it. */
 export type PavingFile = {
   /** Streets as the land register has them, with their sidewalks: rings, the outer one first. */
@@ -60,12 +62,19 @@ export function pavingOf(file: PavingFile) {
   const put = (s: Shape) => {
     order.set(s, order.size);
     const [outer] = s.rings, room = s.wide / 2 + EDGE;
+    let last = "";
+    const note = (x0: number, z0: number, x1: number, z1: number) => {
+      for (let a = Math.floor((x0 - room) / CELL); a <= Math.floor((x1 + room) / CELL); a++) for (let b = Math.floor((z0 - room) / CELL); b <= Math.floor((z1 + room) / CELL); b++) {
+        const k = `${a},${b}`;
+        if (k === last) continue;
+        last = k;
+        const l = cells.get(k);
+        if (l) l.add(s); else cells.set(k, new Set([s]));
+      }
+    };
+    if (s.kind < 0) note(...boxOf(outer));
     // A long road is only in the squares it passes, not in all of the box around it.
-    const area = s.kind < 0, step = area ? outer.length : 2;
-    for (let i = 0; i + (area ? 0 : 3) < outer.length; i += step) {
-      const xs = area ? outer.filter((_, k) => k % 2 === 0) : [outer[i], outer[i + 2]], zs = area ? outer.filter((_, k) => k % 2) : [outer[i + 1], outer[i + 3]];
-      for (let a = Math.floor((Math.min(...xs) - room) / CELL); a <= Math.floor((Math.max(...xs) + room) / CELL); a++) for (let b = Math.floor((Math.min(...zs) - room) / CELL); b <= Math.floor((Math.max(...zs) + room) / CELL); b++) { const k = `${a},${b}`, l = cells.get(k); if (l) l.add(s); else cells.set(k, new Set([s])); }
-    }
+    else for (let i = 0; i + 3 < outer.length; i += 2) note(Math.min(outer[i], outer[i + 2]), Math.min(outer[i + 1], outer[i + 3]), Math.max(outer[i], outer[i + 2]), Math.max(outer[i + 1], outer[i + 3]));
   };
   const PLOT = -1, ISLAND = -2, HEAD = -3, SQUARE = -4, MARK = 9, SHAFT = 10, plain = { wide: 0, dash: [], made: 0, curb: false };
   file.plots.forEach((rings, i) => put({ ...plain, rings: rings.map((r) => points(r)), kind: PLOT, made: file.town?.[i] ? STONES : 0 }));
