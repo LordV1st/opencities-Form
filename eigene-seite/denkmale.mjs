@@ -54,10 +54,11 @@ export function read({ features }, texts, warn = () => {}) {
   return [...once].flatMap(([nr, { properties: p, geometry: { type, coordinates } }]) => {
     const words = texts[nr];
     if (!words) { warn(`${nr} (${p.bezeichnung}) is new and has no words in denkmal-texte.json, so it stays off the map.`); return []; }
-    const { weg, since = dayOf(p.datum), ...own } = words;
+    const { weg, at, since = dayOf(p.datum), ...own } = words;
     if (weg) return [];
     const one = { id: nr, ...own, since }, drawn = (flats) => [{ ...one, rings: flats.map((flat) => stepsOf([...flat, flat[0]].map(degrees), center)) }];
-    // The state knows only a spot for what is small.
+    // The state knows only a spot for what is small, and sometimes that is only the farm of the same address.
+    if (at) return drawn([around([meters(at)], SMALL)]);
     if (type === "MultiPoint") return drawn(coordinates.map(([lon, lat]) => around([meters([lat, lon])], SMALL)));
     if (type === "MultiLineString") return drawn(coordinates.map(thick));
     const flats = partsOf(coordinates.flat().map((ring) => ring.slice(0, -1).map(([lon, lat]) => meters([lat, lon]))));

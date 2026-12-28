@@ -1,7 +1,7 @@
 // Where Oelde's small monuments stand, which way they face as a compass direction, and what they look like from far away.
 // `light` lists plain blocks: [color, left, right, front, back, low, high, height where a roof begins], in meters, seen from the front. The front has negative numbers.
 // `up` hangs something on a wall, that many meters over the ground.
-const OSM = "https://www.openstreetmap.org/", ATH = "https://commons.wikimedia.org/wiki/Category:Cultural_heritage_monuments_in_Oelde";
+const OSM = "https://www.openstreetmap.org/copyright", ATH = "https://commons.wikimedia.org/wiki/Category:Cultural_heritage_monuments_in_Oelde";
 
 /** A chapel from far away: its front with a gable, the walls and the roof behind it, and the bright room in its arch. Widths are given from the middle, as in Blender. */
 const chapel = (half, eaves, ridge, deep, wall, roof, [w, low, high, room = "#d6d3c9"], thick = 0.4) => [
@@ -50,7 +50,7 @@ export const MONUMENTS = [
   {
     id: "wegekreuz-stromberger-strasse", name: "Wegekreuz an der Stromberger Straße", at: [51.810856, 8.161696], faces: 46, source: ATH,
     light: [["#40291f", -0.1, 0.1, 0, 0.1, 0, 2.6], ["#40291f", -0.6, 0.6, 0, 0.1, 2.6, 2.7], ["#33211b", -0.8, 0.8, -0.2, 0.2, 2.4, 3.3, 2.5]],
-    notes: "Built in Blender after a photo by Ath (CC0) on Wikimedia Commons. Its height of 3.3 m and all other sizes are estimated from the photo, and so is the exact spot beside the road.",
+    notes: "Built in Blender after a photo by Ath (CC0) on Wikimedia Commons. Its height of 3.3 m and all other sizes are estimated from the photo. The spot is that of the wayside cross in OpenStreetMap. The point in the district's list is 116 m away.",
   },
   {
     id: "wegekreuz-rhedaer-strasse", name: "Wegekreuz an der Rhedaer Straße", at: [51.836438, 8.178431], faces: 170, source: ATH,
@@ -58,9 +58,9 @@ export const MONUMENTS = [
     notes: "Built in Blender after a photo by Ath (CC0) on Wikimedia Commons. All sizes are estimated from the photo, and so is the back.",
   },
   {
-    id: "wegekreuz-forthbachweg", name: "Wegekreuz am Forthbachweg", at: [51.777604, 8.153814], faces: 358, source: ATH,
+    id: "wegekreuz-forthbachweg", name: "Wegekreuz am Forthbachweg", at: [51.777596, 8.153804], faces: 340, source: ATH,
     light: [["#6f3a26", -0.1, 0.1, 0, 0.1, 0, 2.3], ["#6f3a26", -0.5, 0.5, 0, 0.1, 1.9, 2.1], ["#59402f", -0.8, 0.8, -0.2, 0.2, 1.8, 2.5, 1.9], ["#777a70", -0.3, 0.3, -0.2, 0.2, 0, 0.4]],
-    notes: "Built in Blender after a photo by Ath (CC0) on Wikimedia Commons. All sizes are estimated from the photo, and so are the back and the exact spot beside the road.",
+    notes: "Built in Blender after a photo by Ath (CC0) on Wikimedia Commons. All sizes and the back are estimated from the photo. The spot is where the state's aerial photo shows a paved path and the corner of a white fence, as behind the cross in the photo. The point in the district's list is 850 m away, at a farm.",
   },
   {
     id: "hohes-wegekreuz-forthbachweg", name: "Hohes Wegekreuz am Forthbachweg", at: [51.777089, 8.159314], faces: 197, source: ATH,

@@ -38,7 +38,7 @@ test("every monument has words, a day and a place on the map", () => {
     assert.ok(lineOf(m).length > 5 && lineOf(m).length < 170, `${m.id}: ${lineOf(m)}`);
     assert.ok(cardOf(m).foot.includes("Denkmalliste"), m.id);
   }
-  for (const nr of Object.keys(texts)) assert.ok(Object.keys(texts[nr]).every((k) => ["name", "home", "text", "group", "since", "tall", "weg", "known"].includes(k)), nr);
+  for (const nr of Object.keys(texts)) assert.ok(Object.keys(texts[nr]).every((k) => ["name", "home", "text", "group", "since", "tall", "weg", "known", "at"].includes(k)), nr);
 });
 
 test("a monument has all its buildings, without courtyards and slivers", () => {
@@ -47,6 +47,12 @@ test("a monument has all its buildings, without courtyards and slivers", () => {
   // The state's outlines of a house, of a school with its gym and its toilets, and of two walls side by side.
   for (const [id, parts, across] of [["55", 1, 15], ["135", 3, 60], ["B004", 2, 200]]) assert.ok(by(id).rings.length === parts && by(id).across > across, id);
   assert.match(lineOf(by("89")), /^Früheres Pfarrhaus von St\. /);
+});
+
+test("a spot of our own takes the place of the state's", () => {
+  const cross = (at) => read({ features: [{ properties: { gkz: "5570028", kategorie: "Baudenkmal", nummer: "DE_5570028_28", datum: "3.7.1986 08:28:22" }, geometry: { type: "MultiPoint", coordinates: [[8.166063, 51.77611]] } }] }, { 28: { name: "Kreuz", group: "klein", at } });
+  const [far] = cross(), [near] = cross([51.777596, 8.153804]);
+  assert.ok(near.rings[0][1] < far.rings[0][1] - 12000 && !("at" in near));
 });
 
 test("homes keep their address and their street to themselves, and nobody is sent there or to graves", () => {
