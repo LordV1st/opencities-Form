@@ -10,7 +10,7 @@ const file = { names: ["Example Street", "Other Street"], streets: [[0, 0, 40, 0
 const streets = streetsOf(file), plan = planOf(file, streets, 0);
 
 test("the cart, the bins and the crew have the size of real ones", () => {
-  const sizes = { cart: [9.5, 3.5], bin: [0.75, 1.07], torso: [null, 1.8], comb: [null, null] };
+  const sizes = { cart: [9.5, 3.5], bin: [0.75, 1.07] };
   for (const [name, model] of Object.entries(ROUND)) for (const detail of [0, 1, 2]) {
     const g = model.shape(detail).build(); g.computeBoundingBox();
     const { min, max } = g.boundingBox, [long, tall] = sizes[name] ?? [];

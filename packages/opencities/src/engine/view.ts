@@ -1073,7 +1073,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     power?.step(still ? 0 : dt, camera.position);
     things?.step(...spotNear(0.3, 300), away, camera, height);
     if (parked?.step(camera)) wake();
-    passers?.step(flow, camera.position, look);
+    passers?.step(flow, camera.position, look, person?.at);
     solar?.step(still ? 0 : dt, camera.position);
     borderLine?.step();
     overlay?.step(still ? 0 : dt, flow);

@@ -20,16 +20,25 @@ const PIXELS = [230, 64], GONE = 2.5;
 const CASTS = [5, 3, 0, 7, 12, 8, 13, 9, 14, 17, 21, 18, 22, 19, 23], HEAD = 5;
 const GRAY: Triple = [0.62, 0.62, 0.62];
 
-/** Reads the corners of one shape. Lists of the same kind lie together in the file. */
-function shapeOf(bytes: Uint8Array, from: number, [corners, index]: readonly [number, number]) {
+/** Reads one shape. Its lists are written number by number: the low bytes of all corners, then the high ones, each as the change from the corner before it. */
+export function shapeOf(bytes: Uint8Array, from: number, [corners, index]: readonly [number, number]) {
   let at = from;
-  const take = (n: number) => bytes.slice(at, (at += n)).buffer, g = new THREE.InstancedBufferGeometry();
-  g.setAttribute("aAt", new THREE.BufferAttribute(new Int16Array(take(corners * 8)), 4)).setAttribute("aOut", new THREE.BufferAttribute(new Int8Array(take(corners * 4)), 4, true)).setAttribute("uv", new THREE.BufferAttribute(new Uint16Array(take(corners * 4)), 2, true));
-  g.setAttribute("aJoints", new THREE.BufferAttribute(new Uint8Array(take(corners * 4)), 4)).setAttribute("aHold", new THREE.BufferAttribute(new Uint8Array(take(corners * 4)), 4, true)).setIndex(new THREE.BufferAttribute(new Uint16Array(take(index * 2)), 1));
-  return g;
+  const read = <T extends Int16Array | Int8Array | Uint16Array | Uint8Array>(list: T, wide: number, share = false) => {
+    const more = list.BYTES_PER_ELEMENT > 1 ? corners : 0;
+    for (let j = 0; j < wide; j++) {
+      // It starts over beyond its largest number, as the list does by itself.
+      for (let i = 0, v = 0; i < corners; i++) { const n = bytes[at + i] | (more && bytes[at + more + i] << 8); v += (n >> 1) ^ -(n & 1); list[i * wide + j] = v; }
+      at += corners + more;
+    }
+    return new THREE.BufferAttribute(list, wide, share);
+  };
+  const g = new THREE.InstancedBufferGeometry().setAttribute("aAt", read(new Int16Array(corners * 4), 4)).setAttribute("aOut", read(new Int8Array(corners * 4), 4, true)).setAttribute("uv", read(new Uint16Array(corners * 2), 2, true)).setAttribute("aJoints", read(new Uint8Array(corners * 4), 4)).setAttribute("aHold", read(new Uint8Array(corners * 4), 4, true));
+  const list = new Uint16Array(index);
+  for (let i = 0, next = 0; i < index; i++) { const back = bytes[at + i] | (bytes[at + index + i] << 8); list[i] = next - back; if (!back) next++; }
+  return g.setIndex(new THREE.BufferAttribute(list, 1)) as THREE.InstancedBufferGeometry;
 }
 /** Bytes that a shape takes in the file. */
-const sizeOf = ([corners, index]: readonly [number, number]) => corners * 24 + index * 2;
+export const sizeOf = ([corners, index]: readonly [number, number]) => corners * 24 + index * 2;
 
 /** Draws people. Each frame they are put in again, as with vehicles, and each gets the shape that fits their size on the screen. */
 export function peopleOf({ FIGURES, BYTES, SHEETS }: People, { group, uniforms, defines, small, most }: Host) {
@@ -44,7 +53,10 @@ export function peopleOf({ FIGURES, BYTES, SHEETS }: People, { group, uniforms, 
     const paint = keep(new THREE.ShaderMaterial({ vertexShader: personVertex, fragmentShader: personFragment, defines, side: THREE.DoubleSide, uniforms: { ...mine, uSheet: { value: null as THREE.Texture | null } } }));
     const starts = f.shapes.map((s) => (from += sizeOf(s)) - sizeOf(s)), shapes: (ReturnType<typeof add> | null)[] = f.shapes.map(() => null), body: Body = bodyOf(f);
     // Nobody shows before their picture is here.
-    const ready = picture(SHEETS[i]).then((t) => { if (gone) return t.dispose(); keep(t); t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; t.needsUpdate = true; paint.uniforms.uSheet.value = t; });
+    const ready = picture(SHEETS[i]).then((t) => {
+      if (gone) return t.dispose(); keep(t); t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; t.needsUpdate = true;
+      paint.uniforms.uSheet.value = t;
+    });
     return { body, tall: f.tall, paint, ready, at: (level: number) => (shapes[level] ??= add(shapeOf(bytes, starts[level], f.shapes[level]), paint, 12)), shapes };
   });
   const quad = new THREE.InstancedBufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 0, 1, -1, 0, 1], 3)).setIndex([0, 1, 2, 0, 2, 3]) as THREE.InstancedBufferGeometry;
@@ -58,10 +70,12 @@ export function peopleOf({ FIGURES, BYTES, SHEETS }: People, { group, uniforms, 
     begin(at: THREE.Vector3, to: THREE.Vector3, pixels: number) { eye.copy(at); ahead.copy(to).sub(at).normalize(); scale = pixels; many = 0; for (const m of meshes()) m.shape.instanceCount = 0; },
     put(p: Person) {
       const f = figures[p.who], dx = p.x - eye.x, dy = p.y + 1 - eye.y, dz = p.z - eye.z, far = Math.max(0.5, Math.hypot(dx, dy, dz)), tall = (f.tall * p.size * scale) / far;
-      if (p.show <= 0.01 || many >= most || tall < GONE || !f.paint.uniforms.uSheet.value || (far > 6 && dx * ahead.x + dy * ahead.y + dz * ahead.z < 0)) return;
+      // Nobody fills the whole picture when they walk past the eye.
+      const show = p.show * Math.min(1, (far - 0.8) / 0.5);
+      if (show <= 0.01 || many >= most || tall < GONE || !f.paint.uniforms.uSheet.value || (far > 6 && dx * ahead.x + dy * ahead.y + dz * ahead.z < 0)) return;
       const row = many++, at = row * WIDE * 4, set = (column: number, a: number, b: number, c: number, d = 0) => { const i = at + column * 4; rows[i] = a; rows[i + 1] = b; rows[i + 2] = c; rows[i + 3] = d; }, sin = Math.sin(p.turn), cos = Math.cos(p.turn);
       const spots = poseOf(f.body, p, rows, at);
-      set(COLUMNS, p.x, p.y, p.z, p.turn); set(COLUMNS + 1, p.size, p.show, p.seed, p.shade === false ? 0 : 1);
+      set(COLUMNS, p.x, p.y, p.z, p.turn); set(COLUMNS + 1, p.size, show, p.seed, p.shade === false ? 0 : 1);
       for (const [i, color] of [p.top, p.legs, p.hair].entries()) set(COLUMNS + 2 + i, ...(color ?? GRAY));
       const seen = tall * (small ? 0.6 : 1), level = seen > PIXELS[0] ? 0 : seen > PIXELS[1] ? 1 : 2;
       put(f.at(level), row);

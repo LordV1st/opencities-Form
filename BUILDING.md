@@ -519,9 +519,23 @@ What we learned:
 - **Nobody publishes the real tours.** So the script looks for a short way through each district, and the page must say that the tours are made up and never name a time of day. The dates are facts from the calendar. Its pictures and texts belong to the town.
 - **A plan comes first, and drawing second.** `planOf` works out every halt and every job of the crew, in up to a tenth of a second for a district. After that any moment can be looked up, so a slider jumps anywhere at once.
 - **The clock depends on how far away people are.** Close by it runs as in life, or the crew would race. From above a whole tour of four hours takes 90 seconds. So nobody has to choose a speed.
-- **A bin turns around the comb of the lift,** and a leg around a hip. The vehicle shader only turns a shape around its own foot, so `turned` in `rounds.ts` moves the foot along.
+- **A bin turns around the comb of the lift.** The vehicle shader only turns a shape around its own foot, so `turned` in `rounds.ts` moves the foot along.
+- **The crew's hands and feet are at real spots:** on the handle of the bin, on the buttons beside the lift, on the rail and the step while they ride. `rounds.ts` gives those spots, and `people-pose.ts` finds the arms and legs for them. When all bins of a halt stand on one side, the second worker sets off a little later, or both would walk through each other.
 - **A street changes its color where the cart has passed,** in the shader, from a time that is kept at each point of its line. The shape is made only once.
 - **Leave out house numbers.** The file has a bin for each address, but only how far along the street it stands.
+
+## People
+
+The crew of the dustcarts and the people who walk through Oelde's pedestrian street are made with [MakeHuman](https://static.makehumancommunity.org), a free program for human figures. `site/scripts/art/people/README.md` says how to make them again or add someone.
+
+- **What comes out is free, the program isn't part of it.** MakeHuman is under the AGPL, but its shapes, skins, hair and clothes are CC0. We keep only those, and read the license of each pack before using it. No logos, and nobody modeled after a real person.
+- **Few figures, many people.** Two workers and six others share one skeleton. Clothes and hair take another color for each person, in the shader, and everybody has a size and a stride of their own.
+- **Three shapes each,** with 6,400, 1,500 and 340 triangles, chosen by how tall someone is on the screen. Whoever is under 3 pixels isn't drawn.
+- **Poses are worked out, not played back.** `poseOf` starts at the feet and hands and finds the joints between them. So a foot stays where it is while the body moves over it, at any speed, and a hand holds what it should. It takes a hundredth of a millisecond for each person.
+- **One table holds all poses,** a picture of numbers with a row for each person. So all people of one shape are one drawing call.
+- **Shadows on the ground** are drawn as rounded bars from joint to joint. Trees and houses still shade people, but people don't shade walls.
+- **Passers are made up, so say so.** `strolls.json` has only lines, from shop to shop or in and out where a street leaves the square. `npm run strolls` looks for them around walls, trees, benches and lamps. Who walks when is worked out from the clock. At night and in a storm few are out, and they step aside for a visitor on foot.
+- **They load within 420 m of such a street,** about 1.3 MB on a computer and 1 MB on a phone. The crew takes 0.4 and 0.3 MB, and loads when someone is close to a cart.
 
 ## Water after heavy rain
 

@@ -114,7 +114,9 @@ export function planOf(file: RoundFile, streets: Street[], district: number): Pl
       const middle = group.reduce((sum, s) => sum + s.mid, 0) / group.length;
       drive(Math.min(s1, Math.max(spot, readAt(mid, way.at, middle) + REACH + 0.6)));
       let ready = now;
-      const come = now, [cx, cy] = spotAt(way, spot - REACH), crew: [Job[], Job[]] = [[], []], free = [come + 0.6, come + 0.6], stood = [[cx, cy], [cx, cy]], mixed = group.some((s) => s.left) && group.some((s) => !s.left);
+      const come = now, [cx, cy] = spotAt(way, spot - REACH), mixed = group.some((s) => s.left) && group.some((s) => !s.left);
+      // On one side they set off one after the other, so that they don't walk through each other.
+      const crew: [Job[], Job[]] = [[], []], free = [come + 0.6, come + (mixed ? 0.6 : 2.2)], stood = [[cx, cy], [cx, cy]];
       group.forEach(({ left, bin }, i) => {
         // Each takes the bins of their own side. With bins on one side only, they take turns.
         const who = (mixed ? !left : i % 2 === 1) ? 1 : 0, b = bins[bin], way_ = Math.max(1.1, Math.hypot(b.x - cx, b.y - cy) / WALK), [x, y] = stood[who], walk = free[who], pull = walk + Math.max(0.9, Math.hypot(b.x - x, b.y - y) / WALK), lift = pull + way_, bring = lift + LIFT, end = bring + way_, home = end + way_;
