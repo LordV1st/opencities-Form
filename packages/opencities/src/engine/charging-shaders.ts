@@ -1,7 +1,8 @@
+import { isPart as is } from "./bus-shapes.ts";
 import { PART } from "./charging-kit.ts";
 import { colors } from "./dots.ts";
+import { inked } from "./lettering.ts";
 
-const is = (part: number) => `abs(vPart - ${part.toFixed(1)}) < 0.5`;
 /** A post. `aSays` holds the state of up to four of its points, and `aHow` how many there are, 1 when chosen, and how much of it shows. */
 export const postVertex = /* glsl */ `
   attribute vec3 aColor; attribute float aPart; attribute vec4 aSays; attribute vec3 aHow;
@@ -15,6 +16,7 @@ export const postVertex = /* glsl */ `
   }`;
 export const postFragment = /* glsl */ `
   uniform vec3 uSun, uBeam, uShade, uHorizon; uniform float uNight, uStorm, uSnow, uFar; uniform sampler2D uWords;
+  ${inked}
   varying vec3 vColor; varying vec3 vOut; varying vec3 vWorld; varying vec2 vUv; varying float vPart; varying float vDist; varying vec3 vOwn; flat varying vec4 vSays; flat varying vec3 vHow;
   ${colors}
   void main() {
@@ -39,7 +41,7 @@ export const postFragment = /* glsl */ `
       c = c * light + mix(uHorizon, uShade, 0.4) * (0.05 + 0.6 * pow(1.0 - max(dot(n, toEye), 0.0), 3.0)) * (1.0 - 0.7 * uNight);
     } else {
       // Lettering is only there where the word is, and gone before it would flicker.
-      if (${is(PART.print)}) { float a = texture2D(uWords, vUv).a; whole = clamp((a - 0.5) / max(fwidth(a), 0.02) + 0.5, 0.0, 1.0) * (1.0 - smoothstep(70.0, 90.0, vDist)); if (whole < 0.2) discard; }
+      if (${is(PART.print)}) { whole = inked(uWords, vUv) * (1.0 - smoothstep(70.0, 90.0, vDist)); if (whole < 0.2) discard; }
       c *= light + uNight * vec3(0.22, 0.17, 0.10);
     }
     // The chosen one stands on gold, and keeps the colors of its make.

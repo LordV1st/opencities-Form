@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as THREE from "three";
-import { modelOf, turbinesOf as listOf } from "../src/builder/turbines.mjs";
+import { modelOf, towersOf, turbinesOf as listOf } from "../src/builder/turbines.mjs";
 import { checkTurbines } from "../src/check.mjs";
 import { MAKES } from "../src/engine/turbine-makes.ts";
 import { houseShape, rotorShape, towerShape as closeTower } from "../src/engine/turbine-models.ts";
-import { bladeShape, boxShape, capShape, dropShape, latticeShape, radiusAt, sizesOf, towerShape } from "../src/engine/turbine-shapes.ts";
+import { bladeShape, boxShape, capShape, dropShape, latticeShape, PAINT, radiusAt, sizesOf, towerShape } from "../src/engine/turbine-shapes.ts";
 import { turbinesOf } from "../src/engine/turbines.ts";
 
 const center = [51.8256, 8.1443];
@@ -60,7 +60,7 @@ const types = [...Object.entries(MAKES).map(([model, make]) => ({ model, hub: /N
 
 test("every type is as large up close as from far away", () => {
   for (const t of types) {
-    const size = sizesOf(t), name = t.model ?? "without a type", house = measured(houseShape(t.model ?? "", size)), rotor = measured(rotorShape(t.model ?? "", size)), tower = measured(closeTower(t.model ?? "", size, t.hub));
+    const size = sizesOf(t), name = t.model ?? "without a type", house = measured(houseShape(size)), rotor = measured(rotorShape(size)), tower = measured(closeTower(size));
     assert.ok(Math.abs(rotor.max.y - t.rotor / 2) < 0.02, `${name}: a blade ends where its rotor does`);
     assert.ok(rotor.min.y > -t.rotor / 2 && rotor.max.z < size.nose + 2.5, `${name}: nothing stands in front of its nose`);
     assert.ok(house.min.z > size.back - 1 && house.max.z <= size.front + 0.7, `${name}: its house is as long as in the list`);
@@ -70,8 +70,25 @@ test("every type is as large up close as from far away", () => {
   }
 });
 
+/** Whether a piece of a shape has the red that warns pilots. */
+const isRed = ({ attributes: { aColor } }) => { const { r, g, b } = new THREE.Color().setStyle(PAINT.red, THREE.LinearSRGBColorSpace); for (let i = 0; i < aColor.count; i++) if (Math.hypot(aColor.getX(i) - r, aColor.getY(i) - g, aColor.getZ(i) - b) < 0.001) return true; return false; };
+test("a house has red sides up close when it has them from far away", () => {
+  for (const t of types) { const size = sizesOf(t); assert.equal(isRed(houseShape(size)), size.red || size.warns > 1, t.model); }
+});
+
+test("a type is found with its rotor behind it, and one that nobody measured gets typical sizes", () => {
+  const like = (model) => sizesOf({ model, hub: 70, rotor: 60 });
+  assert.deepEqual(like("NEG Micon NM 1000/60"), like("NEG Micon NM 1000")); assert.equal(like("AN 1,3 MW/62").look, "bonus"); assert.equal(like("Nordex N131").look, "plain"); assert.equal(like(undefined).look, "plain");
+  const round = like("Enercon E-101"); assert.deepEqual([round.look, round.green, round.label], ["drop", true, undefined]);
+});
+
+test("no tree stands in the tower of a turbine that was built", () => {
+  const at = [51.83, 8.15], [ring, ...more] = towersOf([{ at, hub: 74, rotor: 53, model: "Enercon E-53", since: "2017-08-22" }, { at, hub: 164, rotor: 163, planned: true }]);
+  assert.equal(more.length, 0); for (const [lat, lon] of ring) assert.ok(Math.abs(Math.hypot((lat - at[0]) * 111320, (lon - at[1]) * 111320 * Math.cos((lat * Math.PI) / 180)) - 3.05) < 0.02);
+});
+
 test("a tower gets thinner all the way up", () => {
-  for (const t of types) { const size = sizesOf(t); let last = Infinity; for (let y = 0; y <= t.hub; y += 2) { const r = radiusAt(size, t.hub, y); assert.ok(r <= last + 1e-9 && r > 0.5, `${t.model} at ${y} m`); last = r; } assert.ok(Math.abs(radiusAt(size, t.hub, 0) - size.foot) < 1e-9); }
+  for (const t of types) { const size = sizesOf(t); let last = Infinity; for (let y = 0; y <= t.hub; y += 2) { const r = radiusAt(size, y); assert.ok(r <= last + 1e-9 && r > 0.5, `${t.model} at ${y} m`); last = r; } assert.ok(Math.abs(radiusAt(size, 0) - size.foot) < 1e-9); }
 });
 
 test("a tower of struts stands on four legs", () => {

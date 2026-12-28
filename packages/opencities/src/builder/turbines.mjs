@@ -3,6 +3,7 @@
 // Names in the register can be those of private people, so none is read. Only Germany so far.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { sizesOf } from "../engine/turbine-shapes.ts";
 import { drawnIn } from "./drawn.mjs";
 import { METERS } from "./geo.mjs";
 import { ask, dayOf } from "./register.mjs";
@@ -35,6 +36,12 @@ export function turbinesOf(units, moved, [lat0, lon0], reach) {
   }
   return out.sort((a, b) => (a.since ?? "9").localeCompare(b.since ?? "9") || String(a.planned).localeCompare(String(b.planned)) || a.id.localeCompare(b.id));
 }
+
+/** An outline around the tower of each turbine that was built, a meter beyond its foot. */
+export const towersOf = (turbines) => turbines.filter((t) => t.since).map((t) => {
+  const { at: [lat, lon] } = t, r = (sizesOf(t).foot + 1) / METERS;
+  return Array.from({ length: 8 }, (_, i) => (i * Math.PI) / 4).map((a) => [lat + r * Math.cos(a), lon + (r * Math.sin(a)) / Math.cos((lat * Math.PI) / 180)]);
+});
 
 /** Writes `turbines.json` for a place in Germany. Corrections in `moved` stay when it runs again. */
 export async function addTurbines(folder, say) {

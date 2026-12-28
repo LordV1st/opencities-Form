@@ -78,14 +78,12 @@ export function bollard(x: number, z: number, high: number, r: number, base: str
 }
 
 /** What stands on the posts. The two signs are a flash, and a car from the side with a cable, as signs for charging show it. */
-const WORDS = letteringOf({
+export const { word, sheet: wordSheet } = letteringOf({
   IONITY: [4.6, "600"], mer: [2.3, "300"], EnBW: [2.9, "600"], erenja: [3.1, "italic 400"], "HIGH POWER CHARGER": [8, "600"], "300 kW": [3.6, "800"], Ladestation: [5.4, "700"], "EnBW mobility+": [7, "500"], car: [2, ""], bolt: [0.7, ""],
-}, {
+}, PART.print, {
   car(g) {
     g.lineWidth = 4; g.lineJoin = g.lineCap = "round";
     g.stroke(new Path2D("M-46 46h-6v-13q2-6 12-8l18-3 14-13h28l18 14q12 2 16 8v15h-8M-26 46h46")); g.stroke(new Path2D("M-46 46a10 10 0 0 0 20 0a10 10 0 0 0-20 0M20 46a10 10 0 0 0 20 0a10 10 0 0 0-20 0M-22 22h48"));
   },
   bolt(g) { g.fill(new Path2D("M8 6-16 36h12L-8 58 16 28H4z")); },
 });
-export const word = (...word: Parameters<typeof WORDS.word>): Piece[] => WORDS.word(...word).map(([g, color]) => [g, color, PART.print]);
-export const wordSheet = WORDS.sheet;

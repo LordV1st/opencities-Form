@@ -8,6 +8,7 @@ import { groundWith, NOTHING, THINGS, thingsWith, treesWith } from "./extras.mjs
 import { inside } from "./geo.mjs";
 import { placeModel, replacedBy } from "./models.mjs";
 import { hillsIn } from "./relief.mjs";
+import { towersOf } from "./turbines.mjs";
 
 /** Reads a file of a place. A slip in one that someone wrote by hand is easier to find with its name. */
 const read = (folder, name) => { const text = readFileSync(join(folder, name), "utf8"); try { return JSON.parse(text); } catch (e) { throw new Error(`${name} can't be read: ${e.message}`); } };
@@ -57,7 +58,9 @@ export function wholeOf(folder) {
   const extras = extrasIn(folder), files = {}, credits = extras.flatMap((x) => x.credit ?? []).map(({ german: _, ...s }) => s);
   if (credits.length) place.sources = [...place.sources, ...credits];
   if (extras.some((x) => x.clear?.things || x.fences || THINGS.some((k) => x[k]))) files["street-things.json"] = JSON.stringify(thingsWith(existsSync(join(folder, "street-things.json")) ? read(folder, "street-things.json") : NOTHING, extras, place.center));
-  if (extras.some((x) => x.clear?.trees || x.trees)) { const { buffer, byteOffset, length } = readFileSync(join(folder, "trees.bin")); files["trees.bin"] = Buffer.from(treesWith(new Int16Array(buffer.slice(byteOffset, byteOffset + length)), extras, place.center).buffer); }
+  // Where a turbine was built, the scan may have taken its tower for a tree.
+  const cleared = [...extras, ...(existsSync(join(folder, "turbines.json")) ? [{ clear: { trees: towersOf(read(folder, "turbines.json").turbines) } }] : [])];
+  if (existsSync(join(folder, "trees.bin")) && cleared.some((x) => x.clear?.trees || x.trees)) { const { buffer, byteOffset, length } = readFileSync(join(folder, "trees.bin")); files["trees.bin"] = Buffer.from(treesWith(new Int16Array(buffer.slice(byteOffset, byteOffset + length)), cleared, place.center).buffer); }
   return { place, scene: sceneIn(folder, extras), files, apart: true };
 }
 /** Changes a place to one that is kept in parts, or tidies one after a merge brought its models back into `scene.json`. */

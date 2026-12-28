@@ -2,8 +2,10 @@ import * as THREE from "three";
 import { toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { box, join } from "./bus-shapes.ts";
 import { bend, flank, flat, front, louvres, plate, put } from "./charging-kit.ts";
+import { rod } from "./explore/shapes.ts";
 import { letteringOf } from "./lettering.ts";
-import { radiusAt, type Size, through } from "./turbine-shapes.ts";
+import type { LookName } from "./turbine-makes.ts";
+import { LEGS, PAINT, quarters, radiusAt, type Size, through } from "./turbine-shapes.ts";
 
 /** What each piece of a turbine is made of. The shader draws the joints of a tower and the red on a blade, and lets thin pieces go from farther away. */
 export const PART = { plain: 0, print: 1, steel: 2, concrete: 3, blade: 4, thin: 5, lamp: 6 } as const;
@@ -11,21 +13,19 @@ type Piece = [g: THREE.BufferGeometry, color: string, part?: number];
 /** Draws something for one side of a house. `x` says where a spot along the house is on that side. */
 type Side = (x: (z: number) => number) => Piece[];
 
-const WHITE = "#e6e8e6", GREY = "#c9cdcc", DARK = "#33393d", BLACK = "#16191b", RED = "#b71f1a", METAL = "#9aa1a4", LAMP = "#c4231c", CONCRETE = "#bdbcb5", BARE = "#a3a29b", GALVANIZED = "#83888a";
+const WHITE = "#e6e8e6", GREY = "#c9cdcc", DARK = "#33393d", BLACK = "#16191b", RED = PAINT.red, METAL = "#9aa1a4", LAMP = "#c4231c", CONCRETE = "#bdbcb5";
 /** The way a door looks, seen from above. */
 const DOOR = 2.6;
-const WORDS = letteringOf({ NORDEX: [5.2, "600"], TACKE: [4.6, "italic 800"], HSW: [2.4, "700"], "1000": [2.5, "700"], "NEG MICON": [6.6, "600"], Vestas: [4, "600"], "E-115": [3, "600"] });
-export const wordSheet = WORDS.sheet;
-const word = (...args: Parameters<typeof WORDS.word>): Piece[] => WORDS.word(...args).map(([g, color]) => [g, color, PART.print]);
+export const { word, sheet: wordSheet } = letteringOf({ NORDEX: [5.2, "600"], TACKE: [4.6, "italic 800"], HSW: [2.4, "700"], "1000": [2.5, "700"], "NEG MICON": [6.6, "600"], Vestas: [4, "600"], "E-115": [3, "600"] }, PART.print);
 
 /** The same on both sides of a house, `out` meters from its middle. */
 const both = (out: number, draw: Side) => [1, -1].flatMap((side) => flank(side, out, draw((z) => -side * z)));
 /** A thin line along a side. */
 const line = (x0: number, y0: number, x1: number, y1: number, half: number, color: string, out = 0.015): Piece => { const dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy) || 1, a = (-dy / l) * half, b = (dx / l) * half; return [flat([[x0 - a, y0 - b], [x1 - a, y1 - b], [x1 + a, y1 + b], [x0 + a, y0 + b]], out), color]; };
-/** A thin upright pole, or one that lies along x or z. */
-const pole = (x: number, y0: number, y1: number, z: number, r = 0.025, color = METAL): Piece => [new THREE.CylinderGeometry(r, r, y1 - y0, 6).translate(x, (y0 + y1) / 2, z), color, PART.thin];
-const across = (wide: number, y: number, z: number, r = 0.025, color = METAL): Piece => [new THREE.CylinderGeometry(r, r, wide, 6).rotateZ(Math.PI / 2).translate(0, y, z), color, PART.thin];
-const beam = (x: number, y: number, z0: number, z1: number, r = 0.025, color = METAL): Piece => [new THREE.CylinderGeometry(r, r, z1 - z0, 6).rotateX(Math.PI / 2).translate(x, y, (z0 + z1) / 2), color, PART.thin];
+type Spot = [x: number, y: number, z: number];
+/** A thin bar from one spot to another, and one that stands upright. */
+const bar = (from: Spot, to: Spot, r = 0.025, color = METAL, part: number = PART.thin): Piece => [rod(new THREE.Vector3(...from), new THREE.Vector3(...to), r), color, part];
+const pole = (x: number, y0: number, y1: number, z: number, r?: number, color?: string) => bar([x, y0, z], [x, y1, z], r, color);
 
 /** A slice of a house: where it is, how wide it is at the bottom and the top, its lowest and highest point, how round its corners are, and how far its top leans toward the wind. */
 type Slice = { z: number; wide: number; top?: number; low: number; high: number; soft?: number; lean?: number };
@@ -56,16 +56,16 @@ const vents = (wide: number, low: number, high: number, color = "#a7aeb0", pitch
 /** A hatch in the roof: a light lid in a dark frame. */
 const hatch = (x: number, y: number, z: number, wide: number, deep = wide): Piece[] => [[box(wide, 0.05, deep, x, y + 0.01, z), DARK], [box(wide - 0.24, 0.09, deep - 0.24, x, y + 0.02, z), WHITE]];
 /** The two red lights on a house that warns pilots, and a mast with the instruments that measure the wind. */
-const lamps = ([x, y, z]: Size["lamps"]): Piece[] => [-1, 1].flatMap((s): Piece[] => [[new THREE.CylinderGeometry(0.13, 0.15, 0.12, 10).translate(s * x, y + 0.06, z), METAL], [new THREE.CylinderGeometry(0.11, 0.12, 0.24, 10).translate(s * x, y + 0.24, z), LAMP, PART.lamp]]);
+const lamps = ({ lamps: [x, z], lampsAt: y }: Size): Piece[] => [-1, 1].flatMap((s): Piece[] => [[new THREE.CylinderGeometry(0.13, 0.15, 0.12, 10).translate(s * x, y + 0.06, z), METAL], [new THREE.CylinderGeometry(0.11, 0.12, 0.24, 10).translate(s * x, y + 0.24, z), LAMP, PART.lamp]]);
 function mast(x: number, y: number, z: number, high: number): Piece[] {
   return [pole(x, y, y + high, z, 0.03), [box(0.7, 0.04, 0.04, x, y + high * 0.82, z), METAL, PART.thin], ...[-0.33, 0.33].flatMap((d): Piece[] => [pole(x + d, y + high * 0.82, y + high * 0.82 + 0.22, z, 0.015, DARK), d < 0 ? [new THREE.CylinderGeometry(0.11, 0.11, 0.06, 8).translate(x + d, y + high * 0.82 + 0.24, z), DARK, PART.thin] : [box(0.02, 0.12, 0.34, x + d, y + high * 0.82 + 0.26, z - 0.08), DARK, PART.thin]])];
 }
 /** A rail around a rectangle on a roof. */
-const rail = (wide: number, y: number, z0: number, z1: number, high = 0.9): Piece[] => [[-1, z0], [1, z0], [-1, z1], [1, z1]].map(([s, z]) => pole((s * wide) / 2, y, y + high, z)).concat([z0, z1].map((z) => across(wide, y + high, z)), [-1, 1].map((s) => beam((s * wide) / 2, y + high, z0, z1)));
+const rail = (wide: number, y: number, z0: number, z1: number, high = 0.9): Piece[] => [[-1, z0], [1, z0], [-1, z1], [1, z1]].map(([s, z]) => pole((s * wide) / 2, y, y + high, z)).concat([z0, z1].map((z) => bar([-wide / 2, y + high, z], [wide / 2, y + high, z])), [-1, 1].map((s) => bar([(s * wide) / 2, y + high, z0], [(s * wide) / 2, y + high, z1])));
 
 type Look = (s: Size) => Piece[];
 /** The newest houses of Nordex: a long box with red sides, a rack with coolers and lights on its tail, and hatches as the aerial photo shows them. */
-const delta: Look = ({ back, front: to, wide, low, high }) => [
+const delta: Look = ({ back, front: to, wide, low, high, rack }) => [
   shell([{ z: back + 0.25, wide: wide - 0.5, low: low + 0.35, high: high - 0.1, lean: -0.35, soft: 0.3 }, { z: back + 0.6, wide, low, high, lean: -0.35, soft: 0.35 }, { z: to - 0.5, wide, low, high, soft: 0.35 }, { z: to, wide: wide - 0.7, low: low + 0.35, high: high - 0.3, soft: 0.5 }]),
   ...both(wide / 2, (x) => [
     [flat([[x(back + 0.75), low + 0.42], [x(to - 0.55), low + 0.42], [x(to - 0.55), high - 0.4], [x(back + 0.5), high - 0.4]], 0.02), RED],
@@ -78,8 +78,8 @@ const delta: Look = ({ back, front: to, wide, low, high }) => [
   ...[to - 3.6, to - 7.4, back + 2.6].map((z): Piece => [box(wide - 0.7, 0.02, 0.05, 0, high + 0.005, z), GREY]),
   // The rack on the tail.
   [box(wide - 0.5, 1.05, 0.5, 0, high + 0.55, back + 0.75), "#4b5357"], ...put(vents(wide - 0.8, high + 0.12, high + 1, "#6b7478"), 0, 0, back + 0.75), ...put(vents(wide - 0.8, high + 0.12, high + 1, "#6b7478"), 0, 0, back + 0.75, Math.PI),
-  [box(wide - 0.3, 0.1, 0.9, 0, high + 1.12, back + 0.75), WHITE], ...[-1, 1].map((s): Piece => [box(0.12, 1.15, 0.9, s * (wide / 2 - 0.22), high + 0.55, back + 0.75), WHITE]),
-  ...mast(0.4, high + 1.17, back + 0.7, 1.5), ...mast(-0.7, high + 1.17, back + 0.7, 1.1),
+  [box(wide - 0.3, 0.1, 0.9, 0, high + rack - 0.05, back + 0.75), WHITE], ...[-1, 1].map((s): Piece => [box(0.12, rack, 0.9, s * (wide / 2 - 0.22), high + rack / 2 - 0.05, back + 0.75), WHITE]),
+  ...mast(0.4, high + rack, back + 0.7, 1.5), ...mast(-0.7, high + rack, back + 0.7, 1.1),
   // Behind: the doors through which the crane lifts parts.
   ...put([front(wide - 1.4, low + 0.7, high - 0.45, 0, GREY), line(0, low + 0.7, 0, high - 0.45, 0.025, METAL)], 0, 0, back + 0.05, Math.PI),
 ];
@@ -104,7 +104,7 @@ const cylinder: Look = ({ back, front: to, wide, neck, low, high }) => {
     [new THREE.CylinderGeometry(stand + 0.1, stand + 0.16, -low * 0.8, 24).translate(0, low * 0.67, 0), WHITE], [new THREE.CylinderGeometry(stand + 0.2, stand + 0.2, 0.1, 24).translate(0, low * 1.05, 0), GREY],
     ...both(0, (x) => [...against(r, r * 0.42, word("NORDEX", r * 0.56, x(back * 0.12), 0, 0.03, "#3a4247")), ...against(r, -r * 0.35, [front(0.5, -r * 0.16, r * 0.16, 0.02, DARK, 0, x(back * 0.33))])]),
     ...put([front(r * 0.7, -r * 0.35, r * 0.3, 0.02, DARK)], 0, 0, back, Math.PI), ...hatch(0, high - 0.03, back * 0.25, 0.7), ...hatch(0, high - 0.03, to - 0.8, 0.55),
-    beam(0, high + 0.12, back - 0.5, back * 0.5, 0.03), pole(0, r * 0.75, high + 0.12, back * 0.55), ...mast(0, high * 0.72, back - 0.42, 0.9),
+    bar([0, high + 0.12, back - 0.5], [0, high + 0.12, back * 0.5], 0.03), pole(0, r * 0.75, high + 0.12, back * 0.55), ...mast(0, high * 0.72, back - 0.42, 0.9),
   ];
 };
 /** The NEG Micon NM 1000: the belly rises behind, and a hump with the cooler sits on the tail. */
@@ -159,19 +159,19 @@ const vestas: Look = ({ back, front: to, wide, low, high, blade }) => {
   ];
 };
 /** The Vestas V172: a long box with a tall cooler across its tail. */
-const enventus: Look = ({ back, front: to, wide, low, high }) => [
+const enventus: Look = ({ back, front: to, wide, low, high, rack, warns }) => [
   shell([{ z: back, wide: wide - 0.3, low: low + 0.3, high: high - 0.1, soft: 0.2 }, { z: back + 0.4, wide, low, high, soft: 0.25 }, { z: to - 0.7, wide, low, high, soft: 0.25 }, { z: to, wide: wide - 0.9, low: low + 0.4, high: high - 0.4, soft: 0.6 }]),
-  ...both(wide / 2, (x) => [...[-7, -3.4, 0.2].map((z) => line(x(z), low + 0.1, x(z), high - 0.1, 0.02, GREY)), line(x(back + 0.4), low + 1, x(to - 0.7), low + 1, 0.015, GREY), ...word("Vestas", 1.15, x(-5.2), 0.55, 0.025, "#2f4a6d")]),
+  ...both(wide / 2, (x) => [...[-7, -3.4, 0.2].map((z) => line(x(z), low + 0.1, x(z), high - 0.1, 0.02, GREY)), line(x(back + 0.4), low + 1, x(to - 0.7), low + 1, 0.015, GREY), ...word("Vestas", 0.95, x(-5.2), 1.05, 0.025, "#2f4a6d"), ...(warns > 1 ? [front(to - back - 1.6, -0.95, 0.35, 0.03, RED, 0, x((back + to - 0.3) / 2))] : [])]),
   // The cooler: dark fields in a white frame, on legs.
-  [box(wide + 0.2, 0.14, 0.7, 0, high + 3.1, back + 1.1), WHITE], [box(wide + 0.2, 0.12, 0.7, 0, high + 0.5, back + 1.1), WHITE], ...[-1, -1 / 3, 1 / 3, 1].map((s): Piece => [box(0.12, 3.1, 0.7, s * (wide / 2 + 0.05), high + 1.55, back + 1.1), WHITE]), [box(wide, 2.5, 0.3, 0, high + 1.8, back + 1.1), "#3f474b"],
-  ...hatch(0, high - 0.02, 1.4, 1.4), ...hatch(-0.9, high - 0.02, -3, 1.1), ...hatch(0.9, high - 0.02, -3, 1.1), ...mast(0, high + 3.17, back + 1.1, 1.4),
+  [box(wide + 0.2, 0.14, 0.7, 0, high + rack - 0.07, back + 1.1), WHITE], [box(wide + 0.2, 0.12, 0.7, 0, high + 0.5, back + 1.1), WHITE], ...[-1, -1 / 3, 1 / 3, 1].map((s): Piece => [box(0.12, rack - 0.07, 0.7, s * (wide / 2 + 0.05), high + rack / 2 - 0.035, back + 1.1), WHITE]), [box(wide, rack - 0.67, 0.3, 0, high + rack / 2 + 0.215, back + 1.1), "#3f474b"],
+  ...hatch(0, high - 0.02, 1.4, 1.4), ...hatch(-0.9, high - 0.02, -3, 1.1), ...hatch(0.9, high - 0.02, -3, 1.1), ...mast(0, high + rack, back + 1.1, 1.4),
 ];
 /** The Cypress of GE: a high box with a red stripe, louvres on its tail and a flat cooler on top. */
-const cypress: Look = ({ back, front: to, wide, low, high }) => [
+const cypress: Look = ({ back, front: to, wide, low, high, rack }) => [
   shell([{ z: back, wide: wide - 0.5, low: low + 0.8, high: high - 0.15, soft: 0.35 }, { z: back + 0.6, wide, low: low + 0.4, high, soft: 0.4 }, { z: -4, wide, low, high, soft: 0.4 }, { z: to - 0.6, wide, low, high: high - 0.1, soft: 0.4 }, { z: to, wide: wide - 0.8, low: low + 0.4, high: high - 0.6, soft: 0.7 }]),
   ...both(wide / 2, (x) => [front(to - back - 1.4, -0.85, 1.15, 0.015, RED, 0, x((back + to) / 2)), ...[-7.2, -4, -0.8].map((z) => line(x(z), low + 0.1, x(z), high - 0.45, 0.02, GREY, 0.025))]),
-  ...put(vents(wide - 1.2, low + 1.3, high - 0.6, undefined, 0.2, 0.08), 0, 0, back, Math.PI), [box(wide - 0.8, 0.65, 2.6, 0, high + 0.3, back + 2.3), WHITE], [box(wide - 1.1, 0.04, 2.3, 0, high + 0.64, back + 2.3), "#5b6468"],
-  ...hatch(0, high - 0.03, 0.4, 1.2), ...hatch(0, high - 0.02, -4.4, 1.6), ...rail(wide - 1, high, -3.2, -0.6, 0.9), ...mast(0, high + 0.63, back + 1.2, 1.4),
+  ...put(vents(wide - 1.2, low + 1.3, high - 0.6, undefined, 0.2, 0.08), 0, 0, back, Math.PI), [box(wide - 0.8, rack + 0.02, 2.6, 0, high + rack / 2 - 0.01, back + 2.3), WHITE], [box(wide - 1.1, 0.04, 2.3, 0, high + rack, back + 2.3), "#5b6468"],
+  ...hatch(0, high - 0.03, 0.4, 1.2), ...hatch(0, high - 0.02, -4.4, 1.6), ...rail(wide - 1, high, -3.2, -0.6, 0.9), ...mast(0, high + rack, back + 1.2, 1.4),
 ];
 /** The Enercon E-160: a long flat box behind a short drum, with red sides. */
 const e160: Look = ({ back, front: to, wide, low, high, thick }) => [
@@ -187,15 +187,15 @@ function dropOf({ back, ahead, thick }: Size) {
   return { seam, body: tail.map(([t, r]): [number, number] => [back + (seam - back) * t, r * thick]) };
 }
 const drop: Look = (s) => {
-  const { back, thick, neck, blade, warns } = s, { seam, body } = dropOf(s), big = blade > 50, middle = blade > 35, ring = (z: number): Piece => { const r = thickAt(body, z) + 0.012; return turned([[z - 0.02, r], [z + 0.02, r]], "#8d9492", 36); }, collar = thickAt(body, 0), top = (z: number) => thickAt(body, z), rib = top(-0.4);
-  const spread = Math.asin(Math.min(1, (warns > 1 ? 0.16 : 0) * 1.9)), stripe = body.filter(([z]) => z > back + (seam - back) * 0.3).map(([z, r]): [number, number] => [z, r + 0.02]);
+  const { back, thick, neck, blade, warns, label } = s, { seam, body } = dropOf(s), big = blade > 50, middle = blade > 35, top = (z: number) => thickAt(body, z), ring = (z: number): Piece => { const r = top(z) + 0.012; return turned([[z - 0.02, r], [z + 0.02, r]], "#8d9492", 36); }, collar = top(0), rib = top(-0.4);
+  const stripe = body.filter(([z]) => z > back + (seam - back) * 0.3).map(([z, r]): [number, number] => [z, r + 0.02]);
   return [
     turned(body, WHITE, 40), turned([[seam, thick], [seam + 0.001, thick * 0.9]], DARK, 40), ...[0.32, 0.68, 0.9].map((t) => ring(back + (seam - back) * t)),
-    ...(spread ? [0, Math.PI].map((at) => turned(stripe, RED, 6, at - spread / 2, spread)) : []),
+    ...(warns > 1 ? [0, Math.PI].map((at) => turned(stripe, RED, 6, at - 0.155, 0.31)) : []),
     // The house sits on the tower like a hood.
     [new THREE.CylinderGeometry(neck + 0.12, neck + 0.32, collar * 0.75, 28).translate(0, -collar * 0.8, 0), WHITE], [new THREE.CylinderGeometry(neck + 0.4, neck + 0.4, 0.12, 28).translate(0, -collar * 1.13, 0), GREY],
     ...both(0, (x) => (big ? [-0.35, 0.85] : [0.3]).flatMap((z) => against(top(z), thick * 0.28, [front(big ? 0.95 : 0.6, -0.27, 0.27, 0.03, METAL, 0, x(z)), front(big ? 0.8 : 0.48, -0.2, 0.2, 0.045, DARK, 0, x(z))]))),
-    ...(big ? both(0, (x) => against(top(-2.1), 0.75, bend(word("E-115", 0.4, x(-2.1), 0, 0.05, "#3d4447"), (p) => { p.z += top(x(p.x)) - top(-2.1); }))) : []),
+    ...(label ? both(0, (x) => against(top(-2.1), 0.75, bend(word(label, 0.4, x(-2.1), 0, 0.05, "#3d4447"), (p) => { p.z += top(x(p.x)) - top(-2.1); }))) : []),
     // A white rib across the back carries the instruments, and a hatch lies in front of it.
     turned([[-0.52, rib - 0.2], [-0.5, rib + 0.16], [-0.3, rib + 0.16], [-0.28, rib - 0.2]], "#f1f2f0", 24, Math.PI / 2 - 1.25, 2.5), ...hatch(0, top(1.1) - 0.02, 1.1, middle ? 0.8 : 0.55),
     ...mast(0.1, rib + 0.12, -0.4, middle ? 1.6 : 1.1),
@@ -208,18 +208,13 @@ const plain: Look = ({ back, front: to, wide, low, high, warns }) => [
   ...(warns > 1 ? both(wide / 2, (x) => [front((to - back) * 0.8, low * 0.4, high * 0.4, 0.015, RED, 0, x((back + to) / 2))]) : []),
   ...put(vents(wide * 0.6, low * 0.35, high * 0.6), 0, 0, back, Math.PI), ...hatch(0, high - 0.02, 0, wide * 0.3), ...hatch(0, high - 0.02, back * 0.5, wide * 0.32), ...mast(0, high, back * 0.85, 1.3),
 ];
-const HOUSES: [RegExp, Look][] = [
-  [/^Nordex N1[346]/, delta], [/^Nordex N117/, n117], [/^Nordex N(43|50)/, cylinder], [/^NEG Micon NM 1000/, micon], [/^Tacke TW 600/, tacke600], [/^Tacke TW 1\.5/, tacke1500], [/^HSW 1000/, hsw], [/^AN 1,3/, bonus], [/^Südwind S46/, suedwind], [/^Vestas V(52|80)$/, vestas], [/^Vestas V172/, enventus], [/^GE [56]\.\d-1[56]/, cypress], [/^Enercon E-160/, e160],
-];
+const HOUSES: Record<LookName, Look> = { delta, n117, cylinder, micon, tacke600, tacke1500, hsw, bonus, suedwind, vestas, enventus, cypress, e160, drop, plain };
 /** The house of a turbine, with the middle of the tower at x and z 0, and the middle of the rotor at y 0. */
-export function houseShape(model: string, size: Size) {
-  const look = HOUSES.find(([is]) => is.test(model))?.[1] ?? (size.drop ? drop : plain);
-  return join([...look(size), ...(size.warns ? lamps(size.lamps) : [])]);
-}
+export const houseShape = (size: Size) => join([...HOUSES[size.look](size), ...(size.warns ? lamps(size) : [])]);
 
 /** One blade that points up, from the hub to its tip. */
 function bladeOf({ blade, chord, at, narrow, thick, drop: enercon }: Size): Piece[] {
-  const root = thick * 0.75, round = Math.min(chord * 0.31, thick * 0.62), slices = [], n = 22;
+  const root = thick * 0.75, round = Math.min(chord * 0.31, thick * 0.62), slices: Parameters<typeof through>[0] = [], n = 22;
   for (let i = 0; i <= n; i++) {
     // More slices at both ends, where the shape changes the most.
     const t = i / n, z = root + (blade - root) * (t < 0.4 ? t * 0.75 : t < 0.8 ? 0.3 + (t - 0.4) * 1.4 : 0.86 + (t - 0.8) * 0.7), out = z / blade;
@@ -227,7 +222,7 @@ function bladeOf({ blade, chord, at, narrow, thick, drop: enercon }: Size): Piec
     const from = thick * (enercon ? 1.15 : 1.25), grown = THREE.MathUtils.smoothstep(z, from, enercon ? thick * 1.5 : at), slim = THREE.MathUtils.smoothstep(z, from, at * 1.5), late = Math.max(0, (z - at) / (blade * 0.9 - at)), cut = Math.sqrt(Math.max(0, 1 - Math.max(0, (out - 0.93) / 0.0705) ** 2));
     const wide = THREE.MathUtils.lerp(chord, narrow, late ** 0.8) * (0.04 + 0.96 * cut), a = THREE.MathUtils.lerp(round, wide / 2, grown), b = THREE.MathUtils.lerp(round, wide * THREE.MathUtils.lerp(0.17, 0.075, Math.min(1, out * 1.4)), slim ** 0.6);
     // The front edge is nearly straight, and the tip leans into the wind. Enercon bends the last bit of it back.
-    slices.push({ at: [(round - a) * 0.5 * grown - 0.02 * a, -0.024 * blade * out * out - (enercon ? -1.3 * Math.max(0, (out - 0.975) / 0.025) ** 2 : 0), z] as [number, number, number], a, b, turn: -grown * 0.26 * (1 - Math.min(1, out * 1.1)) ** 1.5, wing: grown });
+    slices.push({ at: [(round - a) * 0.5 * grown - 0.02 * a, -0.024 * blade * out * out - (enercon ? -1.3 * Math.max(0, (out - 0.975) / 0.025) ** 2 : 0), z], a, b, turn: -grown * 0.26 * (1 - Math.min(1, out * 1.1)) ** 1.5, wing: grown });
   }
   const g = through(slices, 14), p = g.attributes.position, uv = new Float32Array(p.count * 2);
   for (let i = 0; i < p.count; i++) { uv[i * 2] = (i % 14) / 14; uv[i * 2 + 1] = blade - p.getZ(i); }
@@ -236,20 +231,21 @@ function bladeOf({ blade, chord, at, narrow, thick, drop: enercon }: Size): Piec
     [g, WHITE, PART.blade], [new THREE.CylinderGeometry(round * 1.12, round * 1.16, thick * 0.42, 22).translate(0, thick * 0.98, 0), WHITE], [new THREE.CylinderGeometry(round * 1.05, round * 1.05, 0.08, 22).translate(0, thick * 1.2, 0), enercon ? METAL : DARK],
   ];
 }
-/** The hub or nose of a rotor, with the middle of the blades at 0. */
-function hubOf(model: string, size: Size): Piece[] {
-  const { thick: r, nose, ahead, front: to } = size, back = -(ahead - to) + 0.12;
-  if (size.drop) { const { seam } = dropOf(size); return [turned([[seam - ahead + 0.05, r * 0.9], [seam - ahead + 0.06, r * 0.995], [-r * 0.2, r * 0.985], [r * 0.2, r * 0.93], [nose * 0.45, r * 0.76], [nose * 0.7, r * 0.53], [nose * 0.88, r * 0.31], [nose * 0.97, r * 0.14], [nose, 0]], WHITE, 40)]; }
+/** The noses of rotors, with the middle of the blades at 0. `back` is where the house ends behind it. Those that aren't here have the usual one. */
+const NOSES: Partial<Record<LookName, (size: Size, back: number) => Piece[]>> = {
   // Two of the old ones have a bare hub of cast iron without a nose.
-  if (/^Tacke TW 600/.test(model)) return [[new THREE.SphereGeometry(r, 24, 16), WHITE], turned([[back, r * 0.72], [0, r * 0.72]], WHITE), turned([[back, r * 0.86], [back + 0.14, r * 0.86]], METAL)];
-  if (/^HSW/.test(model)) return [turned([[back, r * 0.7], [-r * 0.6, r * 0.9], [0, r], [nose * 0.45, r * 0.9], [nose * 0.8, r * 0.6], [nose * 0.97, r * 0.25], [nose, 0]], "#d3cfbf")];
-  if (size.red && nose > 2) return [turned([[back, r * 0.55], [back + 0.35, r * 0.72], [-r * 0.45, r * 0.94], [0, r], [r * 0.4, r * 0.95], [nose * 0.72, r * 0.68], [nose * 0.93, r * 0.36], [nose, 0]], WHITE, 36), turned([[back + 0.02, r * 0.57], [back + 0.12, r * 0.6]], DARK, 36)];
-  // Long noses are pointed, and short ones round.
+  tacke600: ({ thick: r }, back) => [[new THREE.SphereGeometry(r, 24, 16), WHITE], turned([[back, r * 0.72], [0, r * 0.72]], WHITE), turned([[back, r * 0.86], [back + 0.14, r * 0.86]], METAL)],
+  hsw: ({ thick: r, nose }, back) => [turned([[back, r * 0.7], [-r * 0.6, r * 0.9], [0, r], [nose * 0.45, r * 0.9], [nose * 0.8, r * 0.6], [nose * 0.97, r * 0.25], [nose, 0]], "#d3cfbf")],
+  delta: ({ thick: r, nose }, back) => [turned([[back, r * 0.55], [back + 0.35, r * 0.72], [-r * 0.45, r * 0.94], [0, r], [r * 0.4, r * 0.95], [nose * 0.72, r * 0.68], [nose * 0.93, r * 0.36], [nose, 0]], WHITE, 36), turned([[back + 0.02, r * 0.57], [back + 0.12, r * 0.6]], DARK, 36)],
+  drop(size) { const { thick: r, nose, ahead } = size, start = dropOf(size).seam - ahead; return [turned([[start + 0.05, r * 0.9], [start + 0.06, r * 0.995], [-r * 0.2, r * 0.985], [r * 0.2, r * 0.93], [nose * 0.45, r * 0.76], [nose * 0.7, r * 0.53], [nose * 0.88, r * 0.31], [nose * 0.97, r * 0.14], [nose, 0]], WHITE, 40)]; },
+};
+/** The usual nose. Long ones are pointed, and short ones round. */
+function noseOf({ thick: r, nose }: Size, back: number): Piece[] {
   const slim = nose / r > 1.4 ? 0.72 : 0.9;
   return [turned([[back, r * 0.8], [back + 0.1, r * 0.9], [-r * 0.3, r], [r * 0.3, r * 0.99], [nose * 0.5, r * slim], [nose * 0.78, r * slim * 0.66], [nose * 0.95, r * slim * 0.3], [nose, 0]], WHITE, 32), turned([[back - 0.14, r * 0.66], [back, r * 0.66]], DARK, 24)];
 }
 /** A whole rotor, with one blade up. Seen from the wind it turns clockwise. */
-export const rotorShape = (model: string, size: Size) => join([...hubOf(model, size), ...[0, 1, 2].flatMap((k) => bladeOf(size).map(([g, ...rest]): Piece => [g.rotateZ((-k * 2 * Math.PI) / 3), ...rest]))]);
+export const rotorShape = (size: Size) => join([...(NOSES[size.look] ?? noseOf)(size, size.front - size.ahead + 0.12), ...bladeOf(size).flatMap(([g, ...rest]) => [g, g.clone(), g.clone()].map((one, k): Piece => [one.rotateZ((-k * 2 * Math.PI) / 3), ...rest]))]);
 
 /** The door at the foot of a tower with its landing, stairs and rails, for someone who looks at it from the outside. `sill` is its height over the ground, and 0 the skin of the tower. */
 function doorOf(sill: number, high: number, wide: number, color: string, arched: boolean): Piece[] {
@@ -258,14 +254,14 @@ function doorOf(sill: number, high: number, wide: number, color: string, arched:
     [plate(wide + 0.24, high + 0.24, 0.6, r + 0.1, 0, sill + high / 2 + 0.04, 0.05, 0.02), GREY], [plate(wide, high, 0.5, r, 0, sill + high / 2, 0.08, 0.02), color], ...put(vents(wide * 0.6, sill + 0.25, sill + 0.7, undefined, 0.09, 0.03), 0, 0, 0), [box(0.05, 0.22, 0.06, wide * 0.36, sill + high * 0.47, 0.11), BLACK],
     [box(side * 2, 0.07, deep, 0, sill - 0.04, deep / 2 + 0.05), METAL], ...[...Array(steps)].map((_, i): Piece => [box(side * 2 - 0.1, 0.05, 0.28, 0, sill - ((i + 1) * sill) / (steps + 1) - 0.02, deep + 0.05 + (i + 0.5) * 0.26), METAL]),
     ...[-1, 1].flatMap((s): Piece[] => [
-      pole(s * side, 0, sill + 1.05, deep + 0.02, 0.03), pole(s * side, 0, sill + 1.05, 0.25, 0.03), pole(s * side, -0.1, 1, deep + run, 0.03), beam(s * side, sill + 1.05, 0.25, deep + 0.02, 0.03), beam(s * side, sill + 0.55, 0.25, deep + 0.02),
-      [new THREE.CylinderGeometry(0.03, 0.03, Math.hypot(run, sill), 6).rotateX(Math.PI / 2 + Math.atan2(sill, run)).translate(s * side, sill / 2 + 1.03, deep + 0.02 + run / 2), METAL, PART.thin], [new THREE.CylinderGeometry(0.05, 0.05, Math.hypot(run, sill), 6).rotateX(Math.PI / 2 + Math.atan2(sill, run)).translate(s * (side - 0.06), sill / 2 - 0.05, deep + 0.02 + run / 2), METAL],
+      pole(s * side, 0, sill + 1.05, deep + 0.02, 0.03), pole(s * side, 0, sill + 1.05, 0.25, 0.03), pole(s * side, -0.1, 1, deep + run, 0.03), bar([s * side, sill + 1.05, 0.25], [s * side, sill + 1.05, deep + 0.02], 0.03), bar([s * side, sill + 0.55, 0.25], [s * side, sill + 0.55, deep + 0.02]),
+      bar([s * side, sill + 1.03, deep + 0.02], [s * side, 1.03, deep + 0.02 + run], 0.03), bar([s * (side - 0.06), sill - 0.05, deep + 0.02], [s * (side - 0.06), -0.05, deep + 0.02 + run], 0.05, METAL, PART.plain),
     ]),
   ];
 }
 /** The tower from its foundation up to the house. The ground is at 0. */
-export function towerShape(model: string, size: Size, hub: number) {
-  const { foot, neck, low, thick, drop: round, skin, share, green, warns, lattice } = size, top = hub + (round ? -thick * 0.9 : low + 0.12), r = (y: number) => radiusAt(size, hub, y);
+export function towerShape(size: Size) {
+  const { hub, foot, neck, low, thick, look, skin, share, green, warns, lattice } = size, top = hub + (look === "drop" ? -thick * 0.9 : low + 0.12), r = (y: number) => radiusAt(size, y);
   /** A piece of the wall between two heights. Its corners know how high they are. */
   const wall = (y0: number, y1: number, color: string, part: number, out = 0): Piece => {
     const n = Math.max(1, Math.ceil((y1 - y0) / (size.flare > 1 ? 5 : 25))), g = new THREE.LatheGeometry(Array.from({ length: n + 1 }, (_, i) => { const y = y0 + ((y1 - y0) * i) / n; return new THREE.Vector2(r(y) + out, y); }), foot > 3 ? 48 : 32), at = g.attributes.position, uv = g.attributes.uv;
@@ -274,18 +270,18 @@ export function towerShape(model: string, size: Size, hub: number) {
   };
   if (lattice) {
     // Its legs are the same from far away, so only what stands on them and beside them is here: feet of concrete, a ladder, and the ring under the house.
-    const leg = (i: number) => (i / 4) * 2 * Math.PI + 0.09, ladder: Piece[] = [-0.2, 0.2].map((x) => pole(x, 0.3, top - 1, 0, 0.035, GALVANIZED));
-    for (let y = 0.6; y < top - 1.2; y += 0.6) ladder.push([box(0.4, 0.03, 0.03, 0, y, 0), GALVANIZED, PART.thin]);
-    return join([...[0, 1, 2, 3].map((i): Piece => [box(1.6, 1.4, 1.6, Math.cos(leg(i)) * foot, -0.35, Math.sin(leg(i)) * foot), CONCRETE]), ...ladder, [new THREE.CylinderGeometry(neck * 0.95, neck * 0.95, 1.1, 24).translate(0, top - 0.4, 0), WHITE], [new THREE.CylinderGeometry(neck * 1.25, neck * 1.25, 0.1, 16).translate(0, top - 1.1, 0), GALVANIZED]]);
+    const ladder: Piece[] = [-0.2, 0.2].map((x) => pole(x, 0.3, top - 1, 0, 0.035, PAINT.bars));
+    for (let y = 0.6; y < top - 1.2; y += 0.6) ladder.push([box(0.4, 0.03, 0.03, 0, y, 0), PAINT.bars, PART.thin]);
+    return join([...LEGS.map(([x, z]): Piece => [box(1.6, 1.4, 1.6, x * foot, -0.35, z * foot), CONCRETE]), ...ladder, [new THREE.CylinderGeometry(neck * 0.95, neck * 0.95, 1.1, 24).translate(0, top - 0.4, 0), WHITE], [new THREE.CylinderGeometry(neck * 1.25, neck * 1.25, 0.1, 16).translate(0, top - 1.1, 0), PAINT.bars]]);
   }
   // The wall in bands from the ground up, each with its color.
-  const joint = skin ? hub * share : 0, step = hub * 0.03, bare = skin === 1 ? BARE : WHITE, cuts = [...new Set([-1.5, ...(green ? [1, 2, 3, 4, 5].map((i) => i * step) : []), ...(warns > 1 ? [40, 43] : []), ...(joint ? [joint] : []), top])].sort((a, b) => a - b), fade = (i: number) => `#${new THREE.Color("#1f6b46").lerp(new THREE.Color("#c3d3bf"), i / 4.6).getHexString()}`;
-  const walls = cuts.slice(1).map((y1, i) => { const y0 = cuts[i], y = (Math.max(0, y0) + y1) / 2; return wall(y0, y1, warns > 1 && y > 40 && y < 43 ? RED : green && y < step * 5 ? fade(Math.floor(y / step)) : y < joint ? bare : WHITE, y < joint ? PART.concrete : PART.steel); });
-  const wide = foot * 1.13 + 0.6, sill = skin ? 1.5 : 1.7, modern = foot > 2.1, face = Math.PI / 2 - DOOR, lights = warns > 1 ? [0, 1, 2, 3].map((k): Piece => { const y = hub * 0.52, t = (k * Math.PI) / 2, out = r(y) + 0.12; return [new THREE.CylinderGeometry(0.12, 0.14, 0.3, 8).translate(Math.cos(t) * out, y, Math.sin(t) * out), LAMP, PART.lamp]; }) : [];
+  const joint = skin ? hub * share : 0, { ring, rings, band: [from, to] } = PAINT, step = hub * ring, bare = skin === 1 ? PAINT.bare : WHITE, cuts = [...new Set([-1.5, ...(green ? Array.from({ length: rings }, (_, i) => (i + 1) * step) : []), ...(warns > 1 ? [from, to] : []), ...(joint ? [joint] : []), top])].sort((a, b) => a - b), [deep, pale] = PAINT.green.map((c) => new THREE.Color().setStyle(c, THREE.LinearSRGBColorSpace)), fade = (i: number) => `#${deep.clone().lerp(pale, i / (rings - 0.4)).getHexString(THREE.LinearSRGBColorSpace)}`;
+  const walls = cuts.slice(1).map((y1, i) => { const y0 = cuts[i], y = (Math.max(0, y0) + y1) / 2; return wall(y0, y1, warns > 1 && y > from && y < to ? RED : green && y < step * rings ? fade(Math.floor(y / step)) : y < joint ? bare : WHITE, y < joint ? PART.concrete : PART.steel); });
+  const wide = foot * 1.13 + 0.6, sill = skin ? 1.5 : 1.7, modern = foot > 2.1, face = Math.PI / 2 - DOOR, lit = hub * PAINT.lights, lights = warns > 1 ? quarters().map(([x, z]): Piece => [new THREE.CylinderGeometry(0.12, 0.14, 0.3, 8).translate(x * (r(lit) + 0.12), lit, z * (r(lit) + 0.12)), LAMP, PART.lamp]) : [];
   return join([
     ...walls, [new THREE.CylinderGeometry(wide, wide + 0.15, 2.2, 40).translate(0, -0.95, 0), CONCRETE],
     ...(skin === 1 ? [wall(joint - 1.4, joint + 0.1, GREY, PART.plain, 0.06)] : []),
     [new THREE.CylinderGeometry(r(top) + 0.1, r(top) + 0.1, 0.25, 32).translate(0, top - 0.1, 0), GREY],
-    ...lights, ...put(doorOf(sill, modern ? 2.15 : 1.95, modern ? 1 : 0.8, green ? "#4f7f62" : "#8b9497", /^Nordex N1/.test(model)), Math.cos(DOOR) * (r(sill + 1) - 0.02), 0.15, Math.sin(DOOR) * (r(sill + 1) - 0.02), face),
+    ...lights, ...put(doorOf(sill, modern ? 2.15 : 1.95, modern ? 1 : 0.8, green ? "#4f7f62" : "#8b9497", look === "delta" || look === "n117"), Math.cos(DOOR) * (r(sill + 1) - 0.02), 0.15, Math.sin(DOOR) * (r(sill + 1) - 0.02), face),
   ]);
 }

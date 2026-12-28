@@ -6,7 +6,7 @@ export type Turbine = { id: string; at: [lat: number, lon: number]; hub: number;
 export type TurbineFile = { source: string; license: string; read: string; turbines: Turbine[] };
 
 /** A slice of a shape: where its middle is, half its width and height, how far it is turned, and how much it is shaped like a wing, from 0 to 1. */
-export type Slice = { at: [x: number, y: number, z: number]; a: number; b: number; turn?: number; wing?: number };
+type Slice = { at: [x: number, y: number, z: number]; a: number; b: number; turn?: number; wing?: number };
 
 /** A smooth body through slices that lie one behind the other along z. `corner` 2 gives ellipses, and more gives boxes with round corners. */
 export function through(slices: Slice[], around: number, corner = 2) {
@@ -51,6 +51,12 @@ export const capShape = () => done(through([[-0.75, 0], [-0.75, 0.9], [-0.4, 1.0
 export const dropShape = () => done(through([[-1.55, 0], [-1.5, 0.2], [-1.3, 0.44], [-0.85, 0.7], [-0.2, 0.9], [0.4, 0.99], [0.85, 1], [0.93, 0.97], [0.95, 0.86], [1.3, 0.78], [1.6, 0.58], [1.85, 0.3], [1.95, 0]].map(([z, r]) => ({ at: [0, 0, z], a: r, b: r })), 20));
 /** Where a tower of concrete and steel changes from one to the other, in `towerShape`. */
 export const JOINT = 0.62;
+/** Bare concrete is a little wider at its top than the steel that stands on it. */
+export const NARROWER = 0.95;
+/** The colors and marks that a turbine has from close and from far away. The green rings, five in a row, and the lights are a share of the height of the hub, the red band is in meters above the ground. */
+export const PAINT = { red: "#b71f1a", bare: "#a3a29b", bars: "#83888a", green: ["#1f6b46", "#c3d3bf"], ring: 0.03, rings: 5, band: [40, 43], lights: 0.52 } as const;
+/** Which of the quarters of a circle something stands at, as [x, z] for a radius of 1. */
+export const quarters = (from = 0) => [0, 1, 2, 3].map((k): [number, number] => { const t = (k * Math.PI) / 2 + from; return [Math.cos(t), Math.sin(t)]; });
 /** A tower with a radius and a height of 1. The shader gives each its own. */
 export function towerShape(around = 20) {
   const rows = [0, 0.001, 0.05, 0.1, 0.15, 0.25, 0.4, 0.55, JOINT, JOINT + 0.0001, 0.75, 1], g = new THREE.BufferGeometry(), position: number[] = [], index: number[] = [];
@@ -75,9 +81,11 @@ function bars(list: Bar[]) {
   g.setIndex(index);
   return done(g);
 }
+/** Where the four legs of a tower of struts stand, for a radius of 1. */
+export const LEGS = quarters(0.09);
 /** A tower of four legs that lean toward each other, with crossed struts in every field between them. `foot` and `neck` are how far its corners are from the middle. */
 export function latticeShape(foot: number, neck: number, high: number) {
-  const leg = (i: number, y: number) => { const t = (i / 4) * 2 * Math.PI + 0.09, r = foot + (neck - foot) * (y / high); return new THREE.Vector3(Math.cos(t) * r, y, Math.sin(t) * r); }, list: Bar[] = [], levels = [0];
+  const leg = (i: number, y: number) => { const [x, z] = LEGS[i], r = foot + (neck - foot) * (y / high); return new THREE.Vector3(x * r, y, z * r); }, list: Bar[] = [], levels = [0];
   // Each field is about as high as it is wide, so they get lower toward the top.
   for (let y = 0; y < high - 1; levels.push(y)) { const wide = (foot + (neck - foot) * (y / high)) * Math.SQRT2; y += Math.max(1.6, wide * 0.72); if (y > high - 1.2) y = high; }
   for (let i = 0; i < 4; i++) {
@@ -89,27 +97,28 @@ export function latticeShape(foot: number, neck: number, high: number) {
 
 /** The sizes that nobody published, as they are typical for a turbine of that height and width. */
 function typical({ hub, rotor, model = "" }: Turbine): Make {
-  const blade = rotor / 2, drop = /^enercon/i.test(model), foot = 1.6 + hub * 0.039, neck = 0.9 + 0.019 * rotor, chord: Make["blade"] = [BLADE_WIDE * (blade / BLADE) ** 0.72, blade * 0.21, 1.5 * (blade / BLADE) ** 0.72];
+  const blade = rotor / 2, foot = 1.6 + hub * 0.039, neck = 0.9 + 0.019 * rotor, chord: Make["blade"] = [BLADE_WIDE * (blade / BLADE) ** 0.72, blade * 0.21, 1.5 * (blade / BLADE) ** 0.72];
   // Very tall towers are concrete below and steel above.
   const tower: Tower = { foot, neck, ...(hub >= 138 && { concrete: { to: hub * JOINT, wide: neck * 1.16 } }) };
-  if (drop) { const r = 1 + 0.045 * blade; return { house: [-1.55 * r, 1.95 * r, 2 * r, -r, r], hub: [1.3 * r, r, 0.65 * r], blade: chord, tower, drop }; }
+  if (/^enercon/i.test(model)) { const r = 1 + 0.045 * blade; return { look: "drop", house: [-1.55 * r, 1.95 * r, 2 * r, -r, r], hub: [1.3 * r, r, 0.65 * r], blade: chord, tower: { ...tower, green: true } }; }
   const thick = 0.4 + 0.021 * blade, long = 2.5 + 0.066 * rotor, high = 1.2 + 0.019 * rotor;
-  return { house: [-0.72 * long, 0.28 * long, high, -high / 2, high / 2], hub: [0.28 * long + 0.6 * thick, thick, 1.1 * thick], blade: chord, tower };
+  return { look: "plain", house: [-0.72 * long, 0.28 * long, high, -high / 2, high / 2], hub: [0.28 * long + 0.6 * thick, thick, 1.1 * thick], blade: chord, tower };
 }
 
 export type Size = ReturnType<typeof sizesOf>;
-/** Every size of a turbine in meters: those of its type, or typical ones for its height and width. */
+/** Every size of a turbine in meters: those of its type, or typical ones for its height and width. Some owners add the rotor or the power to the type, as in "NM 1000/60". */
 export function sizesOf(turbine: Turbine) {
-  const { hub, rotor, model = "" } = turbine, make = MAKES[model] ?? typical(turbine), blade = rotor / 2, tower = typeof make.tower === "function" ? make.tower(hub) : make.tower, { concrete, lattice = false } = tower;
+  const { hub, rotor, model = "" } = turbine, make = MAKES[model] ?? MAKES[model.replace(/\/\d+$/, "")] ?? typical(turbine), blade = rotor / 2, tower = typeof make.tower === "function" ? make.tower(hub) : make.tower, { concrete, lattice = false, green = false } = tower, { look, rack = 0, label } = make, drop = look === "drop";
   const [back, front, wide, low, high] = make.house, [ahead, thick, nose] = make.hub, [chord, at, narrow] = make.blade, foot = lattice ? tower.foot / Math.SQRT2 : tower.foot / 2, neck = lattice ? tower.neck / Math.SQRT2 : tower.neck / 2;
   return {
-    blade, chord, at, narrow, back, front, wide, low, high, ahead, thick, nose, drop: Boolean(make.drop), tip: hub + blade,
+    look, label, hub, blade, chord, at, narrow, back, front, wide, low, high, ahead, thick, nose, drop, rack,
     /** Radii of the tower at its foot, under its house and where its concrete ends, and which share of its height that is. */
     foot, neck, lattice, waist: concrete ? concrete.wide / 2 : foot + (neck - foot) * JOINT, share: concrete ? Math.min(concrete.to / hub, 0.85) : JOINT, flare: concrete?.flare ?? 1,
     /** What the lower part of its tower is: 0 for steel, 1 for bare and 2 for painted concrete. */
     skin: !concrete ? 0 : concrete.painted ? 2 : 1,
-    /** Enercon paints the foot green, lighter from ring to ring. */
-    green: /^enercon/i.test(model), red: Boolean(make.red), lamps: make.lamps ?? (make.drop ? [thick * 0.35, thick * 0.78, -0.4] : [wide * 0.35, high, back + 1.2]),
+    green, red: Boolean(make.red), lamps: make.lamps ?? (drop ? [thick * 0.35, -0.4] : [wide * 0.35, back + 1.2]),
+    /** How high its two red lights stand over the middle of the rotor. */
+    lampsAt: drop ? thick * 0.82 : high + rack,
     /** How it warns pilots, as is usual in Germany: from 100 meters with red on its blades, from 150 meters also on its house and tower. */
     warns: hub + blade > 150 ? 2 : hub + blade > 100 ? 1 : 0,
     /** Turns in a second. In a usual breeze the tips of most rotors move at about 50 meters in a second, so small ones turn faster. */
@@ -117,7 +126,7 @@ export function sizesOf(turbine: Turbine) {
   };
 }
 /** How thick a tower is at a height, from its middle. The shader does the same for the towers far away. */
-export function radiusAt({ foot, neck, waist, share, flare, skin }: Size, hub: number, y: number) {
+export function radiusAt({ hub, foot, neck, waist, share, flare, skin }: Size, y: number) {
   const t = Math.min(1, Math.max(0, y / hub));
-  return t <= share ? waist + (foot - waist) * (1 - t / share) ** flare : THREE.MathUtils.lerp(waist * (skin === 1 ? 0.95 : 1), neck, (t - share) / (1 - share));
+  return t <= share ? waist + (foot - waist) * (1 - t / share) ** flare : THREE.MathUtils.lerp(waist * (skin === 1 ? NARROWER : 1), neck, (t - share) / (1 - share));
 }

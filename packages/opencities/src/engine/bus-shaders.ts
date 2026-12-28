@@ -1,6 +1,5 @@
-import { PART } from "./bus-shapes.ts";
+import { isPart as is, PART } from "./bus-shapes.ts";
 
-const is = (part: number) => `abs(vPart - ${part.toFixed(1)}) < 0.5`;
 /** Poles, shelters and platforms. `aOwn` is the row of text, two numbers that nothing uses, and how much of it shows. The buses are in vehicle-shaders.ts. */
 export const standVertex = /* glsl */ `
   attribute vec3 aColor; attribute float aPart; attribute vec4 aOwn;
