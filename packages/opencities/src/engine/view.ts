@@ -1506,7 +1506,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   }, () => {});
   if (place.things) void Promise.all([get<import("./street-things.ts").StreetThingsFile | null>("street-things.json", null), import("./street-things.ts")]).then(([file, { streetThingsOf }]) => {
     if (!file || gone()) return;
-    things = streetThingsOf({ file, ground: city.surface, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, small: city.closeUp.small, dense: () => renderer.getPixelRatio() });
+    things = streetThingsOf({ file, ground: city.surface, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, defines: city.skin.defines, small: city.closeUp.small, dense: () => renderer.getPixelRatio(), wake });
     city.relight(things.lights.map(([x, up, z, wide]) => [x, city.ground(x, z) + up, z, wide]));
     wake();
   }, () => {});

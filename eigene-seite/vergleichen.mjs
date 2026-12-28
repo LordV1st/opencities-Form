@@ -104,7 +104,7 @@ function spotsOf(before, after, changed) {
     },
     "street-things.json"() {
       const [a, b] = both("street-things.json");
-      for (const k of keysOf(a, b)) if (same(a[k], b[k])) continue; else if (Array.isArray(b[k] ?? a[k]) && !["source", "skip"].includes(k)) add(k === "fences" ? "Zaun" : k === "signs" ? "Schild" : "Straßenrand", either(a[k], b[k]).flatMap((r) => (k === "fences" ? pairs(r.slice(2)) : [r.slice(0, 2)]).map((p) => p.map((v) => v / 10)))); else if (k !== "read") anywhere.push(`street-things.json: ${k}`);
+      for (const k of keysOf(a, b)) if (same(a[k], b[k])) continue; else if (Array.isArray(b[k] ?? a[k]) && !["source", "skip"].includes(k)) add(k === "fences" ? "Zaun" : ["hedges", "bushes"].includes(k) ? "Hecke" : k === "signs" ? "Schild" : "Straßenrand", either(a[k], b[k]).flatMap((r) => (k === "fences" ? pairs(r.slice(2)) : k === "hedges" ? pairs(r.slice(3)) : [r.slice(0, 2)]).map((p) => p.map((v) => v / 10)))); else if (k !== "read") anywhere.push(`street-things.json: ${k}`);
     },
     "edits.json"() {
       const [a, b] = both("edits.json");

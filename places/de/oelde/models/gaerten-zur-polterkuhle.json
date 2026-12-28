@@ -1,6 +1,6 @@
 {
   "id": "gaerten-zur-polterkuhle",
-  "name": "Hecken und Zäune",
+  "name": "Zäune und Mauern",
   "by": "LordV1st",
   "at": [
     51.816345,
@@ -10,7 +10,7 @@
   "license": "ODbL-1.0",
   "near": true,
   "open": true,
-  "notes": "Where the hedges, fences and beds stand is read in the state's aerial photo of March 2026 (Geobasis NRW). Their heights and colors follow a private recording from the street in December 2026, which isn't published, and are right to about 30 cm. Estimated: every single shrub, and the hedges behind the houses, which are left out.",
-  "corners": [730,8,-71,3,25,30,0,-25,0,-3,25,-30,19,0,29,0,-25,0,-3,25,-30,0,-25,0,-1591,-28,167,94,25,21,0,-22,0,-94,19,-21,96,3,13,0,-22,0,-94,19,-21,0,-22,0,212,27,61,0,-22,0,2,22,-8,0,-22,0,-5,0,4,-3,21,66,0,-22,0,3,23,-66,5,-1,66,0,-22,0,3,23,-66,0,-22,0,-80,-1,-28,81,11,20,0,-10,0,-81,9,-20,83,1,12,0,-10,0,-81,9,-20,0,-10,0,80,1,40,-1,8,60,0,-8,0,1,8,-60,6,0,60,0,-8,0,1,8,-60,0,-8,0,570,11,-150,86,22,-14,0,-19,0,-86,17,14,85,2,-22,0,-19,0,-86,17,14,0,-20,0],
-  "faces": [["#56693c","plain",0,1,2,0,3,1,2,4,5,2,1,4,5,6,7,5,4,6,7,3,0,7,6,3,4,3,6,3,4,1,8,9,10,8,11,9,10,12,13,10,9,12,13,14,15,13,12,14,15,11,8,15,14,11,12,11,14,11,12,9,10,16,17,10,9,16,17,18,19,17,16,18,19,12,13,19,18,12,13,9,10,13,12,9,18,9,12,9,18,16,20,21,22,20,23,21,22,24,25,22,21,24,25,26,27,25,24,26,27,23,20,27,26,23,24,23,26,23,24,21,28,29,30,28,31,29,30,32,33,30,29,32,33,34,35,33,32,34,35,31,28,35,34,31,32,31,34,31,32,29,36,37,38,36,39,37,38,40,41,38,37,40,41,42,43,41,40,42,43,39,36,43,42,39,40,39,42,39,40,37],["#6a4530","plain",44,45,46,44,47,45,46,48,49,46,45,48,49,50,51,49,48,50,51,47,44,51,50,47,48,47,50,47,48,45]]
+  "notes": "Where the fences, walls and beds stand is read in the state's aerial photo of March 2026 (Geobasis NRW). Their heights and colors follow a private recording from the street in December 2026, which isn't published, and are right to about 30 cm. Estimated: every single shrub.",
+  "corners": [-84,-4,1,33,17,-5,0,-17,0,-33,17,5,32,0,-8,0,-17,0,-33,17,5,0,-17,0],
+  "faces": [["#9f978a","plain",0,1,2,0,3,1,2,4,5,2,1,4,5,6,7,5,4,6,7,3,0,7,6,3,4,3,6,3,4,1]]
 }

@@ -3,6 +3,8 @@ import type { Ground } from "./hills.ts";
 import { SHAPES, type ShapeName } from "./street-thing-shapes.ts";
 import { thingFragment, thingShadowFragment, thingShadowVertex, thingVertex } from "./street-thing-shaders.ts";
 import { FENCES } from "./fences.ts";
+import type { Bush, Hedge } from "./hedge-shapes.ts";
+import { lampBy, LAMPS } from "./lamp-kinds.ts";
 import { faceOf, sheetOf, SIGNS } from "./street-signs.ts";
 
 /** A spot in tenths of a meter east and north of the middle of the map, and the compass direction that the thing looks. */
@@ -10,22 +12,24 @@ type At = [east: number, north: number, turn: number];
 /** The file `street-things.json`. `usual` holds lamps that nobody mapped, at usual distances along lit streets. */
 export type StreetThingsFile = {
   source: string; license: string; read: string; skip: Record<string, string>;
-  lamps: [...At, tall: number][]; usual: [...At, tall: number][]; benches: [...At, back: number][]; tables: At[]; bins: [number, number][]; letters: At[]; bollards: [number, number, striped: number][];
+  lamps: [...At, tall: number, kind?: number][]; usual: [...At, tall: number][]; benches: [...At, back: number][]; tables: At[]; bins: [number, number][]; letters: At[]; bollards: [number, number, striped: number][];
   guides: [number, number, bikes: number, ...ways: number[]][]; boards: [...At, name: string][]; signs: [...At, ...plates: string[]][]; signals: [number, number][];
   /** Fences that someone added by hand: the place of their kind in `FENCES`, how tall they are in tenths of a meter, and their line. */
   fences?: [kind: number, tall: number, ...line: number[]][];
+  /** Hedges and round bushes: the place of their kind in `HEDGES`, and their size in tenths of a meter. `foot` is how far the leaves of a bush start above the ground. */
+  hedges?: [kind: number, tall: number, wide: number, ...line: number[]][]; bushes?: [east: number, north: number, kind: number, tall: number, wide: number, foot: number][];
 };
-type Host = { file: StreetThingsFile; ground: Ground; scene: THREE.Scene; uniforms: Record<string, THREE.IUniform>; small: boolean; dense: () => number };
+type Host = { file: StreetThingsFile; ground: Ground; scene: THREE.Scene; uniforms: Record<string, THREE.IUniform>; defines: Record<string, unknown>; small: boolean; dense: () => number; wake: () => void };
 export type StreetThings = ReturnType<typeof streetThingsOf>;
 /** One copy of a shape: where it stands, which way it looks, and four numbers of its own. Panels of fences also have a width and a height. */
 type Copy = { shape: ShapeName; x: number; z: number; up: number; turn: number; own: [number, number, number, number]; far: number; size?: [wide: number, tall: number] };
 
 /** How far away things are drawn, how far someone moves before they are chosen again, and how far away the map must be to leave them all out. */
-const LAMPS = 520, REST = 260, AGAIN = 36, HIGH = 900;
-const POSTS: ShapeName[] = ["postLamp", "armLamp", "post"], TALL = 5.5;
+const LIT = 520, REST = 260, AGAIN = 36, HIGH = 900;
+const POSTS: ShapeName[] = [...Object.values(LAMPS).map((l) => l.shape), "post", "stem"];
 
 /** The lamps, benches and signs beside the streets. Only those near the eye are drawn. */
-export function streetThingsOf({ file, ground, scene, uniforms, small, dense }: Host) {
+export function streetThingsOf({ file, ground, scene, uniforms, defines: known, small, dense, wake }: Host) {
   const group = new THREE.Group(), trash: { dispose(): void }[] = [], keep = <T extends { dispose(): void }>(t: T) => { trash.push(t); return t; };
   scene.add(group);
   group.visible = false;
@@ -35,10 +39,10 @@ export function streetThingsOf({ file, ground, scene, uniforms, small, dense }: 
   const add = (shape: ShapeName, x: number, z: number, turn: number, own: Copy["own"] = [1, 0, 0, 0], up = 0, far = REST) => copies.push({ shape, x, z, up, turn, own, far });
 
   const lights: [x: number, up: number, z: number, wide: number][] = [];
-  for (const [e, n, turn, tall] of [...file.lamps, ...file.usual]) {
-    const [x, z] = at(e, n), arm = tall >= TALL, t = facing(turn), out = arm ? 1.05 : 0;
-    add(arm ? "armLamp" : "postLamp", x, z, t, [tall - (arm ? 0.62 : 0.4), 0, 0, 0], 0, LAMPS);
-    lights.push([x + Math.sin(t) * out, tall - 0.1, z + Math.cos(t) * out, arm ? 11 : 6]);
+  for (const [e, n, turn, tall, kind = lampBy(tall)] of [...file.lamps, ...file.usual]) {
+    const [x, z] = at(e, n), t = facing(turn), { shape, head, out, wide } = Object.values(LAMPS)[kind];
+    add(shape, x, z, t, [Math.max(0.4, tall - head), 0, 0, 0], 0, LIT);
+    lights.push([x + Math.sin(t) * out, tall - 0.1, z + Math.cos(t) * out, wide]);
     solid.push({ x, z, r: 0.09, tall });
   }
   for (const [e, n, turn, back] of file.benches) { const [x, z] = at(e, n), t = facing(turn); add(back ? "bench" : "plainBench", x, z, t); for (const o of [-0.6, 0, 0.6]) solid.push({ x: x + Math.cos(t) * o, z: z - Math.sin(t) * o, r: 0.24, tall: 0.5 }); }
@@ -58,8 +62,8 @@ export function streetThingsOf({ file, ground, scene, uniforms, small, dense }: 
       plate(x, z, t, low + high / 2, plates[0], first[0] === "310" ? `out|${first[1][0]}` : null);
       continue;
     }
-    // The lowest one starts well above people's heads.
-    let y = 2.1;
+    // The lowest one starts well above people's heads, unless it is a kind that stands low.
+    let y = Math.min(...plates.map((p) => SIGNS[faceOf(p)[0]].low ?? 2.1));
     for (const p of [...plates].reverse()) { const h = SIGNS[faceOf(p)[0]].size[1]; plate(x, z, t, y + h / 2, p, null); y += h + 0.04; }
     upright(x, z, y);
   }
@@ -83,6 +87,14 @@ export function streetThingsOf({ file, ground, scene, uniforms, small, dense }: 
       }
     }
   }
+
+  // People can't walk through a hedge. Its leaves are drawn by a part of their own, which only places with hedges load.
+  const hedges = (file.hedges ?? []).map(([kind, tall, wide, ...line]): Hedge => ({ kind, tall: tall / 10, wide: wide / 10, line: Array.from({ length: line.length / 2 }, (_, i) => [...at(line[i * 2], line[i * 2 + 1])]) }));
+  const bushes = (file.bushes ?? []).map(([e, n, kind, tall, wide, foot]): Bush => { const [x, z] = at(e, n); return { x, z, kind, tall: tall / 10, wide: wide / 10, foot: foot / 10 }; });
+  for (const { line, wide, tall } of hedges) for (let i = 1; i < line.length; i++) { const [[ax, az], [bx, bz]] = [line[i - 1], line[i]], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / (wide * 0.6))); for (let k = 0; k <= n; k++) solid.push({ x: ax + ((bx - ax) * k) / n, z: az + ((bz - az) * k) / n, r: wide / 2, tall }); }
+  for (const { x, z, wide, tall, foot } of bushes) { solid.push({ x, z, r: wide * 0.42, tall: foot + tall }); if (foot) add("stem", x, z, 0, [foot + tall * 0.4, 0, 0, 0]); }
+  let green: import("./hedges.ts").Hedges | null = null, over = false;
+  if (hedges.length || bushes.length) void import("./hedges.ts").then(({ hedgesOf }) => { if (!over) { green = hedgesOf({ hedges, bushes, ground, group, uniforms, defines: known, small, far: REST, wake }); wake(); } }, () => {});
 
   const { canvas, across, down } = sheetOf([...cells.keys()], small ? 160 : 288), faces = keep(new THREE.CanvasTexture(canvas));
   faces.anisotropy = 8; faces.premultiplyAlpha = true;
@@ -131,8 +143,10 @@ export function streetThingsOf({ file, ground, scene, uniforms, small, dense }: 
       if (!group.visible) return;
       uPixel.value = (2 * Math.tan((camera.fov * Math.PI) / 360)) / Math.max(1, height * dense());
       stand(x, z);
-      for (const { shadow } of meshes) shadow.visible = sun.value.y > 0.02 && shadow.count > 0;
+      const shady = sun.value.y > 0.02;
+      for (const { shadow } of meshes) shadow.visible = shady && shadow.count > 0;
+      green?.step(x, z, camera.position, shady);
     },
-    dispose() { group.removeFromParent(); for (const t of trash) t.dispose(); },
+    dispose() { over = true; green?.dispose(); group.removeFromParent(); for (const t of trash) t.dispose(); },
   };
 }

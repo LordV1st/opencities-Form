@@ -13,13 +13,28 @@ const loose = (a, b, k, fine, wide = 0.5) => painted(256, 256, (u, v) => mix(rgb
 // Leaves without a gap between them, for clipped hedges and bushes. `leaves` of the park has gaps, and a hedge made of it showed through.
 const leafy = (a, b, dark, k) => painted(256, 256, (u, v) => { const n = cloud(u, v, 10, k, 4), fine = cloud(u, v, 64, k + 9, 2); return mix(mix(rgb(a), rgb(b), n * 2.4 - 0.7), rgb(dark), 1.5 - fine * 2.6).map((c) => c + (fine - 0.5) * 60); });
 const words = (w, h, back, lines) => fromSvg(w, h, `<rect width="${w}" height="${h}" fill="${back}"/>${lines.map(([x, y, size, color, text, more = ""]) => `<text x="${x}" y="${y}" font-family="DejaVu Sans, Arial, sans-serif" font-weight="700" font-size="${size}" fill="${color}" ${more}>${text}</text>`).join("")}`);
+// Flat stones that lie on each other without mortar, from the darkest joint to the lightest stone.
+const stacked = (w, h, k) => {
+  const c = chances(k), out = [];
+  for (let y = 0; y < h; ) {
+    const high = min(h - y, 9 + c() * 17);
+    for (let x = -c() * 40; x < w; ) {
+      const long = 26 + c() * 74, v = 120 + c() * 110, warm = c() * 14, ring = [[2, 2 + c() * 2], [long - 2, 1 + c() * 3], [long - 1 - c() * 5, high - 2], [1 + c() * 5, high - 1 - c() * 2]];
+      // One that leaves the picture on the right comes in again on the left.
+      for (const o of x + long > w ? [0, -w] : [0]) out.push(`<polygon points="${ring.map(([u, t]) => `${x + o + u},${y + t}`).join(" ")}" fill="rgb(${[v + warm, v, v - warm].map(round)})"/>`);
+      x += long;
+    }
+    y += high;
+  }
+  return fromSvg(w, h, `<rect width="${w}" height="${h}" fill="#3b3a38"/>${out.join("")}`);
+};
 /** The pictures, by number. A model's file holds only those it shows. */
-const P = { wire: 0, sand: 1, chips: 2, log: 3, hedge: 4, slabs: 5, red: 6, ketteler: 7, clay: 8, grass: 9, strumpf: 10, asphalt: 11, setts: 12, paint: 13, turf: 14, sedum: 15, straw: 16, twigs: 17 };
+const P = { wire: 0, sand: 1, chips: 2, log: 3, hedge: 4, slabs: 5, red: 6, ketteler: 7, clay: 8, grass: 9, strumpf: 10, asphalt: 11, setts: 12, paint: 13, turf: 14, sedum: 15, straw: 16, twigs: 17, stones: 18 };
 const pictures = {
   [P.wire]: Object.assign(wires(), { cutout: true }), [P.sand]: loose("#d9c8a2", "#c2ac82", 3, 48), [P.chips]: loose("#a9835a", "#6f5138", 11, 26, 0.3), [P.log]: wood("#b08a62", "#c7a47c", "#7a5a3e"), [P.asphalt]: loose("#969490", "#82807c", 23, 64, 0.4), [P.paint]: loose("#ffffff", "#e6e6e6", 51, 40, 0.3), [P.setts]: paving("#a9a7a0", "#8a8881", 12, 16, { spread: 30 }), [P.clay]: loose("#b9694a", "#a55b40", 41, 60, 0.4),
   // Tall dry grass, and a shrub in winter with hardly a leaf on it
   [P.straw]: tuft(320, 320, 190, 14, 23, ["#b7a56c", "#6f6a3a", "#c9b083"], 1.1), [P.twigs]: tuft(320, 320, 170, 0, 37, ["#94735a", "#4b392e", "#94735a"], 1.5),
-  [P.turf]: loose("#4d7447", "#40643d", 61, 64, 0.3), [P.sedum]: loose("#7a6a45", "#59492f", 71, 30, 0.8),
+  [P.stones]: stacked(512, 512, 83), [P.turf]: loose("#4d7447", "#40643d", 61, 64, 0.3), [P.sedum]: loose("#7a6a45", "#59492f", 71, 30, 0.8),
   [P.hedge]: leafy("#4d6436", "#6d8449", "#2c3b22", 2), [P.slabs]: paving("#a7a5a0", "#7d7b76", 6, 10), [P.red]: paving("#a35f4b", "#7e4e40", 6, 12), [P.grass]: loose("#6f8a45", "#8a9c58", 19, 40, 0.5),
   [P.ketteler]: words(1024, 256, "#2f3a44", [[512, 118, 74, "#f2f2ee", "Von-Ketteler-", 'text-anchor="middle"'], [512, 208, 74, "#f2f2ee", "Grundschule", 'text-anchor="middle"']]), [P.strumpf]: words(1024, 160, "#574f4b", [[512, 118, 118, "#f4f2ee", "Langstrümpfe", 'text-anchor="middle"']]),
 };
@@ -31,6 +46,8 @@ export const LOOK = {
 };
 /** A plain color as a picture. Plain surfaces lose corners when a model is packed, and paint would sink into the floor under it. */
 const firm = (look) => (look[0] === PICTURE ? look : pic(P.paint, look[1], look[0], look[1]));
+/** Flat stones on top of each other in one color, for a dry wall or a cage of steel wire that is filled with them. */
+export const stones = (tint, usual) => pic(P.stones, usual, STONE, tint);
 /** Wire mesh or a net in one color. */
 export const wire = (color) => pic(P.wire, color, METAL, color);
 /** The leaves of a hedge in another color, by `tint`. `usual` is the color it has from far away. */

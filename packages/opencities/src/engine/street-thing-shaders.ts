@@ -65,7 +65,9 @@ export const thingFragment = /* glsl */ `
       light *= mix(0.72, 1.0, smoothstep(0.0, 0.35, vAt.y)) * (0.86 + 0.14 * n.y);
     #endif
     c *= light + uNight * vec3(0.10, 0.075, 0.045);
-    if (${is(PART.lamp)}) c = mix(c, vec3(1.0, 0.90, 0.68), uNight);
+    // Clear glass: the light source shows in its upper half, and its edges mirror the sky.
+    if (${is(PART.glass)}) c = mix(mix(uHorizon * vec3(0.80, 0.84, 0.88), vec3(0.97, 0.96, 0.92) * max(light.g, uNight), smoothstep(0.35, 0.6, vUv.y) * smoothstep(0.35, 0.75, dot(n, toEye))), uHorizon * light, 0.45 * pow(1.0 - max(dot(n, toEye), 0.0), 2.0));
+    if (${is(PART.lamp)} || ${is(PART.glass)}) c = mix(c, vec3(1.0, 0.90, 0.68), uNight);
     c = mix(c, vec3(0.90, 0.92, 0.95) * light, uSnow * 0.8 * smoothstep(0.6, 0.9, n.y) * step(0.05, vAt.y));
     gl_FragColor = vec4(mix(c, uHorizon, smoothstep(uFar * 0.32, uFar * 1.25, vDist)), 1.0);
   }`;

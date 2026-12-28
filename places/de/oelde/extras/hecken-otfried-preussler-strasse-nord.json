@@ -1,0 +1,54 @@
+{
+  "id": "hecken-otfried-preussler-strasse-nord",
+  "name": "Hecken am Nordende der Otfried-Preußler-Straße",
+  "by": "LordV1st",
+  "checked": "2026-12-28",
+  "notes": "Where the hedges stand is read in the state's aerial photo of March 2026 (Geobasis NRW). Their heights follow a private recording from the street in December 2026, which isn't published, and are right to about 30 cm. Small leaves with twigs that stand out on top look like privet, and the tall one like thuja, which nobody checked on the spot.",
+  "hedges": [
+    {
+      "line": [
+        [
+          51.8182408,
+          8.1277196
+        ],
+        [
+          51.8183334,
+          8.1277179
+        ]
+      ],
+      "kind": "privet",
+      "tall": 2,
+      "wide": 0.9
+    },
+    {
+      "line": [
+        [
+          51.818319,
+          8.1274585
+        ],
+        [
+          51.8183172,
+          8.1275833
+        ]
+      ],
+      "kind": "privet",
+      "tall": 1.5,
+      "wide": 1.4
+    },
+    {
+      "line": [
+        [
+          51.8182281,
+          8.1278214
+        ],
+        [
+          51.8183315,
+          8.1278195
+        ]
+      ],
+      "kind": "thuja",
+      "tall": 2.9,
+      "wide": 0.8
+    }
+  ]
+}

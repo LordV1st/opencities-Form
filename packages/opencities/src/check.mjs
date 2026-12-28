@@ -4,7 +4,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { extrasIn, sceneIn } from "./builder/apart.mjs";
-import { THINGS } from "./builder/extras.mjs";
+import { LINES, THINGS } from "./builder/extras.mjs";
 import { area, away, inside, metersFrom, project } from "./builder/geo.mjs";
 import { KINDS as CROP_KINDS } from "./builder/fields.mjs";
 import { MAPS } from "./builder/past.mjs";
@@ -16,6 +16,8 @@ import { PARKED } from "./engine/parked-cars.ts";
 import { EDGES } from "./engine/pit.ts";
 import { LOOKS as POST_LOOKS, MAKES } from "./engine/charging-models.ts";
 import { FENCES } from "./engine/fences.ts";
+import { HEDGES } from "./engine/hedge-kinds.ts";
+import { LAMPS } from "./engine/lamp-kinds.ts";
 import { numbersOf } from "./engine/heights.ts";
 import { DEEPEST, middlesIn, stampOf } from "./engine/relief.ts";
 import { fingerprint } from "./engine/road-facts.ts";
@@ -140,7 +142,7 @@ export function checkBridge(b, file) {
 
 const MODEL = ["id", "name", "building", "by", "at", "source", "license", "partly", "hollow", "near", "replaces", "open", "road", "deck", "notes", "corners", "faces"];
 const OPEN = ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "CC0-1.0", "CC-BY-4.0", "ODbL-1.0"], KINDS = ["plain", "windows", "glass", "stone", "bands", "lit"];
-const EXTRAS = ["id", "name", "by", "checked", "sources", "notes", "credit", "find", "clear", "trees", "ground", "fences", ...THINGS];
+const EXTRAS = ["id", "name", "by", "checked", "sources", "notes", "credit", "find", "clear", "trees", "ground", ...LINES, ...THINGS];
 /** What is wrong with a file of extras, in words that say how to put it right. */
 export function checkExtras(x, file, { center, reach }) {
   const bad = [], to = metersFrom(center);
@@ -154,10 +156,12 @@ export function checkExtras(x, file, { center, reach }) {
   if (x.sources !== undefined && !Array.isArray(x.sources)) bad.push('"sources" must be a list of links');
   else for (const s of x.sources ?? []) if (link(s, "a source")) bad.push(link(s, "a source"));
   if (!x.sources?.length && !text(x.notes, 1000)) bad.push('needs "sources" with links to pages that say so, or "notes" about the own photo or visit that shows it');
-  for (const k of THINGS) each(k, x[k], (t) => !on(t.at) ? 'needs "at" with a latitude and longitude on the map' : ["bins", "bollards"].includes(k) || between(t.facing, 0, 359) ? "" : 'needs "facing", the compass direction it looks at, from 0 to 359');
-  each("lamps", x.lamps, (t) => (t.tall === undefined || between(t.tall, 2.5, 16) ? "" : "can be 2.5 to 16 meters \"tall\""));
+  for (const k of THINGS) each(k, x[k], (t) => !on(t.at) ? 'needs "at" with a latitude and longitude on the map' : ["bins", "bollards", "bushes"].includes(k) || between(t.facing, 0, 359) ? "" : 'needs "facing", the compass direction it looks at, from 0 to 359');
+  const kindOf = (kinds, kind) => (kind === undefined || Object.hasOwn(kinds, kind) ? "" : `can be of these kinds: ${Object.keys(kinds).join(", ")}`), sized = (t, sizes) => { const k = Object.keys(sizes).find((k) => t[k] !== undefined && !between(t[k], ...sizes[k])); return k ? `can be ${sizes[k].join(" to ")} meters "${k}"` : ""; };
+  each("lamps", x.lamps, (t) => kindOf(LAMPS, t.kind) || sized(t, { tall: [2.5, 16], near: [0, 30] }));
+  each("bushes", x.bushes, (t) => kindOf(HEDGES, t.kind) || sized(t, { tall: [0.2, 8], wide: [0.2, 8], foot: [0, 4] }));
   each("signs", x.signs, (t) => (!Array.isArray(t.plates) || !t.plates.length ? 'needs its "plates" from top to bottom, such as ["274-30"]' : t.plates.filter((p) => !text(p, 120) || !SIGNS[faceOf(p)[0]]).map((p) => `has the plate ${JSON.stringify(p)}, which can't be drawn yet. Add it to engine/street-signs.ts`).join(", ")));
-  each("fences", x.fences, (t) => (!Array.isArray(t.line) || t.line.length < 2 || !t.line.every(on) ? 'needs a "line" of two or more spots on the map' : t.kind !== undefined && !Object.hasOwn(FENCES, t.kind) ? `can be of these kinds: ${Object.keys(FENCES).join(", ")}` : t.tall !== undefined && !between(t.tall, 0.3, 6) ? 'can be 0.3 to 6 meters "tall"' : ""));
+  for (const [k, kinds, sizes] of [["fences", FENCES, { tall: [0.3, 6] }], ["hedges", HEDGES, { tall: [0.2, 8], wide: [0.2, 4] }]]) each(k, x[k], (t) => (!Array.isArray(t.line) || t.line.length < 2 || !t.line.every(on) ? 'needs a "line" of two or more spots on the map' : kindOf(kinds, t.kind) || sized(t, sizes)));
   each("trees", x.trees, (t) => (!on(t.at) ? 'needs "at" with a latitude and longitude on the map' : !between(t.tall, 1, 60) ? 'needs to be 1 to 60 meters "tall"' : t.shape !== undefined && !SHAPES.includes(t.shape) ? `can have these shapes: ${SHAPES.join(", ")}` : t.near !== undefined && !between(t.near, 0, 10) ? 'can be 0 to 10 meters "near" the tree that stands there already' : ""));
   each("ground", x.ground, (t) => (!ring(t.outline) ? 'needs an "outline" of three or more spots on the map' : !t.level && !t.by ? 'needs "by", how many meters it goes up, or "level" to make it flat' : (t.by !== undefined && !between(t.by, -10, 10)) || (t.over !== undefined && !between(t.over, 0.5, 30)) ? 'can go up or down 10 meters "by", "over" 0.5 to 30 meters' : ""));
   for (const [k, list] of Object.entries(x.clear ?? {})) if (["trees", "things"].includes(k)) each(`clear.${k}`, list, (r) => (ring(r) ? "" : "needs an outline of three or more spots on the map")); else bad.push(`"clear" can only hold "trees" and "things"`);
