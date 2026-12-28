@@ -7,7 +7,9 @@ const seen = nearest(), by = (id) => all.find((m) => m.id === id), shown = () =>
 /** What lies on the map for each choice: one area for each part of a monument, and with `of` the monument's place in the list. */
 const laid = {}, areas = () => (laid[kind] ??= shown().flatMap((m) => m.rings.map((ring) => ({ ring, ...LOOKS[m.group], of: all.indexOf(m) }))));
 // `bauen.mjs` puts the map's center and what it draws into KARTE.
-const wanted = lazy(() => import("../../denkmale.json").then(({ default: file }) => { read = file.read; return (all = monumentsOf(file, KARTE)); }));
+const wanted = lazy(() => Promise.all([import("../../denkmale.json"), import("oelde:rundum")]).then(([{ default: file }, { default: models }]) => { rounds = models; read = file.read; return (all = monumentsOf(file, KARTE)); }));
+/** Which monuments people can turn around on their own. It is only a short list, and the models load later. */
+let rounds = {};
 const lay = async (city) => { if (all.length) await city.areas({ list: areas(), choose: null }); };
 const line = (m, visit) => ({ color: LOOKS[m.group].color, name: m.name, line: lineOf(m), press: () => visit(m.id) });
 
@@ -36,7 +38,7 @@ export const denkmal = {
   },
   /** The map says which areas lie at the spot that people tapped. One that they chose from a list comes alone. */
   find(i, list = [i]) { const [m, ...beside] = new Set(list.map((k) => all[areas()[k].of])); return { m, beside }; },
-  card: ({ m, beside }, city, { visit }) => ({ ...cardOf(m), items: beside.length ? [{ head: "Hier liegt auch" }, ...beside.map((x) => line(x, visit))] : [] }),
+  card: ({ m, beside }, city, { visit, lookAround }) => ({ ...cardOf(m), more: rounds[m.id] ? [{ name: "Rundum ansehen", icon: "i-turn", press: () => lookAround({ name: m.name, ...rounds[m.id] }) }] : [], items: beside.length ? [{ head: "Hier liegt auch" }, ...beside.map((x) => line(x, visit))] : [] }),
   entries: async () => found(await wanted()),
   visit(city, id) {
     const m = by(id);

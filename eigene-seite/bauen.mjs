@@ -98,14 +98,18 @@ const { file: roofs, lost, missed } = layRoofs({ file: potential, center: place.
 if (missed.length) fail(`"ohneDach" in korrekturen.json names spots where the state's file has no roof, so nothing was taken out there: ${missed.map((at) => at.join(", ")).join("; ")}. Put each one in the middle of a colored roof, or take it out.`);
 console.log(`Solar potential: ${roofs.pieces.filter((p) => p.length).length} roofs in ${roofs.pieces.flat().length} pieces. ${lost} are too small for a color or have no roof on the map.`);
 
+const rounds = json(join(here, "rundum.json"));
+
 // The viewer and the page, in files that are named after what is in them.
 const { metafile } = await build({
-  entryPoints: { karte: join(here, "seite/karte.js") }, bundle: true, splitting: true, minify: true, format: "esm", target: "es2022", metafile: true, logLevel: "warning",
+  entryPoints: { karte: join(here, "seite/karte.js") }, bundle: true, splitting: true, loader: { ".glb": "file" }, minify: true, format: "esm", target: "es2022", metafile: true, logLevel: "warning",
   define: { KARTE: JSON.stringify({ id: place.id, center: place.center, box: drawnIn(source, place)?.box ?? [-place.reach, -place.reach, place.reach, place.reach] }), AUSBLICK: String(process.argv.includes("--ausblick")), OHNE: JSON.stringify(without) },
   outdir: out, entryNames: "app/[name]-[hash]", chunkNames: "app/[name]-[hash]", assetNames: "app/[name]-[hash]", absWorkingDir: root,
   plugins: [helperBundle, { name: "oelde", setup(b) {
     b.onResolve({ filter: /^oelde:/ }, (a) => ({ path: `${a.path.slice(6)}.json`, namespace: "oelde" }));
     b.onLoad({ filter: /^namen/, namespace: "oelde" }, () => ({ contents: JSON.stringify(names), loader: "json" }));
+    // Monuments that people can turn around, each with the address of its model.
+    b.onLoad({ filter: /^rundum/, namespace: "oelde" }, () => ({ contents: `${Object.values(rounds).map(({ file }, i) => `import m${i} from ${JSON.stringify(`./rundum/${file}.glb`)};`).join("\n")}\nexport default { ${Object.entries(rounds).map(([id, { note }], i) => `${JSON.stringify(id)}: { file: new URL(m${i}, import.meta.url).href, note: ${JSON.stringify(note)} }`).join(", ")} };`, resolveDir: here, loader: "js" }));
     b.onLoad({ filter: /^daecher/, namespace: "oelde" }, () => ({ contents: JSON.stringify(roofs), loader: "file" }));
     b.onLoad({ filter: /[\\/]eigene-seite[\\/]orte\.json$/ }, () => ({ contents: JSON.stringify({ ...list, orte: [...list.orte, ...besides(extras)] }), loader: "json" }));
   } }],

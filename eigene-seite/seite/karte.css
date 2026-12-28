@@ -151,6 +151,14 @@ body:has(#toast:not(:empty)) #hint{opacity:0}
 #print{display:block;max-width:100%;max-height:calc(100dvh - 240px);margin:8px auto 12px;border-radius:8px;box-shadow:var(--shade)}
 #does{flex-wrap:wrap;margin-top:14px}
 #does button{flex:1 1 auto;padding:4px 16px}
+/* A monument on its own, to turn around. */
+#round{width:min(760px,calc(100vw - 24px))}
+#round-stage{position:relative;height:min(620px,calc(100dvh - 270px));min-height:190px;margin:10px 0 12px;border-radius:12px;overflow:hidden;background:radial-gradient(ellipse at 50% 40%,#fff,#efe0c4 75%,#dcc8a2)}
+#round-stage canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+#round-stage canvas:active{cursor:grabbing}
+#round-stage canvas:focus-visible{outline-offset:-3px;outline-color:var(--brick)}
+#round-does{min-height:44px}
+#round .sheet p{margin-top:8px}
 
 /* The sheet. */
 #sheet{grid-area:view;align-self:end;justify-self:center;z-index:6;display:flex;flex-direction:column;width:calc(100% - 16px);max-width:520px;max-height:calc(100% - 76px);margin:0 8px 8px;background:var(--cream);color:var(--ink);border-radius:16px;box-shadow:0 3px 18px #0006;overflow:hidden}
@@ -296,7 +304,7 @@ dialog::backdrop{background:#2a1310a6}
 dl{margin:0}
 dt{font-weight:600;margin-top:7px}
 dd{margin:0}
-#shut{position:sticky;float:right;top:8px;margin:-8px -10px 0 0;background:var(--cream);color:var(--ink);font-size:26px;padding:0}
+.shut{position:sticky;float:right;top:8px;margin:-8px -10px 0 0;background:var(--cream);color:var(--ink);font-size:26px;padding:0}
 /* It stands above the weather, which stands above the credit and, on a phone, the menu. `--side` is how wide the sheet beside the map is. */
 #toast{position:fixed;pointer-events:none;left:calc(50% + var(--side,0px)/2);bottom:calc(184px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9;padding:10px 16px;border-radius:22px;background:#2a1310e6;transition:opacity .25s;width:max-content;max-width:min(420px,calc(100% - var(--side,0px) - 20px))}
 #toast:empty{opacity:0}
