@@ -37,5 +37,9 @@ export const beyondOf = ({ center, box }) => {
   const wide = 111320 * Math.cos((center[0] * Math.PI) / 180);
   return ([lat, lon]) => { const x = (lon - center[1]) * wide, y = (lat - center[0]) * 111320; return Math.max(box[0] - x, box[1] - y, x - box[2], y - box[3]); };
 };
+/** An outline that a file keeps as whole millionths of a degree north and east, from the middle of the map and then from corner to corner. */
+export const ringOf = (steps, [lat, lon]) => { const ring = []; let [n, e] = [0, 0]; for (let i = 0; i < steps.length; i += 2) ring.push([lat + (n += steps[i]) / 1e6, lon + (e += steps[i + 1]) / 1e6]); return ring; };
+/** The middle of some spots, and how many meters they are apart from side to side. */
+export const spanOf = (spots) => { const [s, n, w, e] = [[0, Math.min], [0, Math.max], [1, Math.min], [1, Math.max]].map(([k, pick]) => spots.reduce((m, p) => pick(m, p[k]), spots[0][k])); return { at: [(s + n) / 2, (w + e) / 2], across: Math.max((n - s) * 111320, (e - w) * 111320 * Math.cos((s * Math.PI) / 180)) }; };
 /** Where a link leads, such as "potts.de". */
 export const hostOf = (link) => new URL(link).hostname.replace(/^www\./, "");

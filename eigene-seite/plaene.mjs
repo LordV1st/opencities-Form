@@ -37,7 +37,7 @@ export function stateOf({ name, vschrittaktuell: step, stand, rechtskraft_datum:
 // `area` counts in half meters, and these corners are in degrees.
 const hectares = (ring) => (Math.abs(area(ring)) * 4 * METERS ** 2 * Math.cos((center[0] * Math.PI) / 180)) / 1e4;
 /** One outline as steps from corner to corner, north and east in turn. */
-const steps = (ring) => {
+export const steps = (ring) => {
   const out = [];
   let [a, b] = [0, 0];
   for (const [lon, lat] of ring.slice(0, -1)) { const n = Math.round((lat - center[0]) * FINE), e = Math.round((lon - center[1]) * FINE); if (out.length && n === a && e === b) continue; out.push(n - a, e - b); [a, b] = [n, e]; }

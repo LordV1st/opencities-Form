@@ -557,7 +557,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   /** While a page has areas over the city, a tap asks for the area whose color people see there, on the ground or on a house. */
   const chooseArea = (x: number, y: number) => {
     if (!overlay?.on) return false;
-    const ray = rayAt(x, y), below = groundUnder(ray), far = clearFor(ray, everySolid()), p = far < (below?.far ?? Infinity) ? ray.at(far, new THREE.Vector3()) : below, all = p ? overlay.at(p.x, p.z) : [], area = all[0] ?? null;
+    const dot = overlay.under(camera, [((x + 1) / 2) * width, ((1 - y) / 2) * height, width, height]), ray = rayAt(x, y), below = groundUnder(ray), far = clearFor(ray, everySolid()), p = far < (below?.far ?? Infinity) ? ray.at(far, new THREE.Vector3()) : below, all = dot !== null ? [dot] : p ? overlay.at(p.x, p.z) : [], area = all[0] ?? null;
     select(null);
     overlay.choose(area);
     onArea?.(area, all);
@@ -988,7 +988,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     if (parked?.step(camera)) wake();
     solar?.step(still ? 0 : dt, camera.position);
     borderLine?.step();
-    overlay?.step(still ? 0 : dt);
+    overlay?.step(still ? 0 : dt, flow);
     if (roofPaint?.step(still ? 0 : dt, look.x, look.z)) wake();
     trails?.step(still ? 0 : dt, cam.distance, roams);
     road?.step(flow, camera.position, Boolean(person || vehicle));

@@ -1,0 +1,57 @@
+// The listed monuments of Oelde, and the words for them. It works without the page, so it can be tested.
+import { beyondOf, inWords, number, ringOf, spanOf } from "./bau.js";
+
+/** How each kind looks. `glow` is light that rises from its outline, in meters, and `dot` a dot in pixels, for what is too small to see from afar. Graves have neither: they are no attraction. */
+export const LOOKS = {
+  haus: { name: "Häuser, Kirchen und Höfe", color: "#f5a623", much: 0.4, line: "#9a5b00", glow: 12, dot: 11 },
+  klein: { name: "Kleine Schätze am Weg", color: "#0fb8b2", much: 0.6, line: "#00706e", glow: 20, dot: 12 },
+  wall: { name: "Landwehr, die alte Grenze", color: "#ff6a1f", much: 0.3, line: "#e04a00", glow: 34, dot: 13 },
+  boden: { name: "Anderes im Boden, ungefähr", color: "#8a5bd6", much: 0.12, line: "#5b2fa8" },
+  grab: { name: "Friedhöfe und Gräber", color: "#5f7386", much: 0.42, line: "#3f5060" },
+};
+/** What people can choose to see, and what the button to the next one says. */
+export const CHOICES = { alle: { name: "Alle", more: "Nächstes Denkmal" }, klein: { name: "Kleine Schätze", more: "Nächster kleiner Schatz" }, wall: { name: "Landwehr", more: "Nächstes Stück Landwehr" } };
+/** What lies on top where they lie over each other. */
+const ORDER = ["klein", "grab", "haus", "wall", "boden"];
+
+/** The state knows only a spot for what is small, so that gets a circle of so many meters. */
+const SMALL = 3, circle = ([lat, lon]) => Array.from({ length: 16 }, (_, i) => { const a = (i * Math.PI) / 8; return [lat + (SMALL * Math.cos(a)) / 111320, lon + (SMALL * Math.sin(a)) / (111320 * Math.cos((lat * Math.PI) / 180))]; });
+/** Reads denkmale.json for a map: what lies on it, with its outlines, its middle and its size in meters. */
+export function monumentsOf({ all }, { center, box }) {
+  const beyond = beyondOf({ center, box });
+  return all.flatMap(({ rings, spots, group = "haus", ...m }) => {
+    const drawn = (rings?.map((steps) => ringOf(steps, center)) ?? spots.map((spot) => circle(ringOf(spot, center)[0]))).filter((ring) => ring.every((at) => beyond(at) <= 0));
+    return drawn.length ? [{ ...m, group, rings: drawn, ...spanOf(drawn.flat()) }] : [];
+  }).sort((a, b) => ORDER.indexOf(a.group) - ORDER.indexOf(b.group));
+}
+
+/** What the search finds and "the next one" leads to: nothing where people live, and no graves. */
+export const open = (m) => !m.home && m.group !== "grab";
+/** Several pieces of the old border have the same name, and what is `known` is in the search already. */
+export const found = (monuments) => [...new Map(monuments.filter((m) => open(m) && !m.known).sort((a, b) => a.across - b.across).map((m) => [m.name, m])).values()].map((m) => ({ name: m.name, kind: m.id.startsWith("B") ? "Bodendenkmal" : "Denkmal", inside: m.id, lat: m.at[0], lon: m.at[1] }));
+
+const WALL = "Stück der alten Grenze des Fürstbistums Münster. Seit dem 14. Jahrhundert schützten solche Wälle und Gräben, oft doppelt, vor den Nachbarn im Osten.";
+const FOOT = { wall: "Die Lage ist nur ungefähr eingezeichnet. Graben und Suchen mit Metalldetektoren sind hier ohne Erlaubnis verboten.", grab: "Ein Ort der Ruhe und des Gedenkens." };
+FOOT.boden = FOOT.wall;
+/** The card of a monument. */
+export const cardOf = (m) => ({
+  name: m.name, note: m.text ?? WALL,
+  rows: [
+    ["Art", `${m.id.startsWith("B") ? "Bodendenkmal" : "Baudenkmal"} Nr. ${m.id.replace(/^B0*/, "")}`], ["Geschützt", `seit ${inWords(m.since)}`],
+    ...(m.long ? [["Länge", `etwa ${number(m.long)} m`]] : []),
+    ...(m.tall ? [["Heute", m.tall < 1 ? `nur noch etwa ${number(Math.round(m.tall * 10) * 10)} cm hoch` : `etwa ${number(m.tall, 1)} m vom Graben bis zur Krone`]] : []),
+  ],
+  foot: [FOOT[m.group], m.home && "Privates Grundstück, bitte nicht betreten.", "Es gilt die Denkmalliste der Stadt Oelde."].filter(Boolean).join(" "),
+});
+/** One line for lists: how long a piece of the border is, or where the story of a monument begins. */
+export const lineOf = (m) => (m.long ? `etwa ${number(m.long)} m lang` : m.text.split(/(?<=[a-zäöüß)“])[.:] /)[0].replace(/\.$/, ""));
+
+/** How to look at one. A wall is seen from its side, or along it on a phone held upright, where there is no room from side to side. */
+export function poseOf({ group, rings: [ring], at, across }, high) {
+  if (group === "wall") {
+    const [a, b] = [ring[0], ring[ring.length / 2 - 1]], way = (Math.atan2((b[1] - a[1]) * Math.cos((a[0] * Math.PI) / 180), b[0] - a[0]) * 180) / Math.PI;
+    return { at, facing: Math.round(way + (high ? 0 : 90) + 360) % 360, distance: Math.max(280, across * 1.5), rise: 0.55, lift: 5 };
+  }
+  if (group === "boden") return { at, facing: 0, distance: Math.max(260, across * (high ? 2.8 : 1.9)), rise: 0.95, lift: 5 };
+  return { at, facing: 0, distance: Math.max(group === "haus" ? 150 : 110, across * (high ? 3 : 2)), rise: across > 500 ? 1 : group === "haus" ? 0.6 : 0.8, lift: 5 };
+}
