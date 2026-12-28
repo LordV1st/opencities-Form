@@ -644,6 +644,16 @@ What we learned:
 - **The first readings are rough, and an iPhone may report an error before them.** Give up only when no spot has come for a while. Say that someone is outside the map only when the reading is sure enough for that, and come closer once a better one arrives.
 - **The view's height is an average over the hills around.** While it follows someone, it takes the ground at their spot, or the dot slides out of the middle on a slope.
 
+## Coming close to small things
+
+People usually stay about 90 meters above the houses. A page that has small things to show, such as charging stations, gives `closest: 2` to `mountCity`, and then they can come that close to anything. Nothing changes without it.
+
+- **Zoom toward what people point at, not toward the middle.** The spot under the mouse or between the fingers stays where it is on the screen. `closer.ts` finds it by drawing nine pixels there and reading how far away they are, so benches, cars and signs count too. It does that once for each movement, not for each step. The place it draws into has a stencil, because water needs one to open the ground. A dot over a turbine or a station stands for that thing, and not for what lies behind it.
+- **What the view looks at has to come down as well.** From far away it looks 40 meters above the ground. Up close that is the sky.
+- **On the way out, small things vanish behind trees.** So the camera climbs and turns a little, toward the closest side from which nothing hides them. It goes back the same way. Trees count as wide as they are drawn, with some room to spare.
+- **A page's own views stay higher over the houses,** as they were before. `settled` on the running city gives such a view for any pose, and `setCamera` takes every pose as it is, so a link that someone shared brings people exactly to where they were.
+- `node eigene-seite/pruefen.mjs naeher` looks at every charging station of Oelde on the way out and says where one is hidden.
+
 ## Time of day
 
 - **All light comes from one set of values.** `engine/light.ts` holds the colors and sun position for each time, and every shader reads them. Don't write a sun direction or light color into a shader.

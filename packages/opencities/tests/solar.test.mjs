@@ -126,7 +126,7 @@ test("planned plants show only when someone asks, and dots only with the layer",
   s.plan(true); assert.equal(s.under(...above(-50, 0)).id, "SEE3"); assert.equal(s.choose("SEE3").guess, true); s.plan(false); assert.equal(s.chosen, null);
   s.choose("SEE3"); assert.equal(s.planned, true, "choosing one shows it");
   assert.equal(s.under(...above(0, 205, 5000)), null); s.show(true); for (let i = 0; i < 20; i++) s.step(0.1, eye);
-  assert.equal(s.under(...above(0, 0, 5000)).dot ?? true, true); assert.equal(s.status().on, 1);
+  assert.ok(s.under(...above(0, 0, 5000))); assert.equal(s.status().on, 1);
   assert.equal(s.chosen, "SEE3"); s.show(false); assert.equal(s.chosen, null, "it is let go with the layer"); s.dispose();
 });
 

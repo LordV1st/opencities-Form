@@ -154,6 +154,7 @@ OpenCities takes no side on which country a place belongs to. The same rule hold
 | `packages/opencities/src/engine/parked-cars.ts` | Parked cars, with the shapes of the cars in traffic. It also takes the photographed cars and their shadows off the sharp ground. Loaded only in places with a `parked-cars.json` |
 | `packages/opencities/src/engine/dots.ts` | The dots over wind turbines, solar plants and charging stations while someone looks at them |
 | `packages/opencities/src/engine/roof-planes.ts` | How high a roof is over any spot, as `parts.ts` draws it. The builder uses it to lay things on roofs. If you change a roof in one file, change it in the other. `solar.test.mjs` compares them |
+| `packages/opencities/src/engine/closer.ts` | How people come close to small things and move away from them again: zooming toward what they point at, and the way out past houses and trees. Used only when a page gives `closest`. See "Coming close to small things" in `BUILDING.md` |
 | `packages/opencities/src/engine/here.ts` | The spot of the person with the phone, how sure it is and which way they look. `here()` on the map shows it, and can keep the view there and turn it with them. The page asks the device, as `eigene-seite/seite/ortung.js` does, and the viewer never does |
 | `packages/opencities/src/builder` | Turns open map data into a place |
 | `packages/opencities/src/check.mjs` | The checks |

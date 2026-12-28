@@ -93,15 +93,15 @@ export function solarOf({ file, ground, scene, defines, uniforms, dense, spot, s
   };
 
   // A plant's dot stands over its spot, a little above the modules there.
-  const over = (i: number, x: number, z: number) => {
+  const ABOVE = 8, over = (i: number, x: number, z: number) => {
     let near = Infinity, high = ground(x, z);
     for (const { plants, pieces } of owners) if (plants.includes(i)) for (const [area, [a, b, c, d, up, along, across]] of pieces) {
       const p = framed(area, spot)((a + c) / 20, (b + d) / 20, (up + (along + across) / 2) / 100), far = Math.hypot(p.x - x, p.z - z);
       if (far < near) { near = far; high = p.y; }
     }
-    return high + 8;
+    return high;
   };
-  const dots = keep(dotsOf({ dots: file.plants.map((p, i) => { const [x, z] = spot(p.at); return { at: new THREE.Vector3(x, over(i, x, z), z), wide: dotOf(p.kw), planned: !p.since }; }), from: [420, 900], dense: uDense, asked: uOn, show: uShow }));
+  const dots = keep(dotsOf({ dots: file.plants.map((p, i) => { const [x, z] = spot(p.at); return { at: new THREE.Vector3(x, over(i, x, z) + ABOVE, z), wide: dotOf(p.kw), planned: !p.since }; }), from: [420, 900], dense: uDense, asked: uOn, show: uShow }));
   group.add(dots.points);
 
   let chosen: number | null = null, on = false, wanted = false;
@@ -134,8 +134,8 @@ export function solarOf({ file, ground, scene, defines, uniforms, dense, spot, s
       if (fit(eye)) wake();
     },
     /** The plant under a ray, and how far away it is. `slack` is how far beside it still counts, in meters for each meter away. Its dot counts while it shows, at a spot on the screen in pixels. */
-    under(ray: THREE.Ray, slack: number, camera: THREE.PerspectiveCamera, [px, py, width, height]: [number, number, number, number]): { id: string; far: number; ground: boolean; dot?: true } | null {
-      let best: { id: string; far: number; ground: boolean; dot?: true } | null = null;
+    under(ray: THREE.Ray, slack: number, camera: THREE.PerspectiveCamera, [px, py, width, height]: [number, number, number, number]): { id: string; far: number; ground: boolean; /** What its dot stands for, when that is what is there. */ dot?: THREE.Vector3 } | null {
+      let best: { id: string; far: number; ground: boolean } | null = null;
       for (const { plants, pieces } of owners) {
         const plant = file.plants[plants.includes(chosen ?? -1) && plants.length > 1 ? plants[(plants.indexOf(chosen!) + 1) % plants.length] : plants[0]];
         if (!plant.since && !wanted) continue;
@@ -149,7 +149,7 @@ export function solarOf({ file, ground, scene, defines, uniforms, dense, spot, s
       }
       if (best) return best;
       const dot = dots.under(camera, [px, py, width, height]);
-      return dot && { id: file.plants[dot.i].id, far: dot.far, ground: Boolean(file.plants[dot.i].ground), dot: true };
+      return dot && { id: file.plants[dot.i].id, far: dot.far, ground: Boolean(file.plants[dot.i].ground), dot: dot.at.clone().setY(dot.at.y - ABOVE) };
     },
     /** For tests: how many triangles its modules have, how many posts there are, and in how many squares close by one sees what holds them. */
     status: () => ({ triangles: sheets.reduce((n, s) => n + s.mesh.geometry.index!.count / 3, 0), posts: posts.reduce((n, p) => n + p.mesh.count, 0), fitted: [...squares.values()].filter((s) => s.mesh).length, on: uOn.value, planned: uShow.value }),

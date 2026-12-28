@@ -178,7 +178,7 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
   const uniforms: Uniforms = { uPhotoNear: { value: blank }, uPhotoMid: { value: blank }, uPhotoFar: { value: blank }, uPhoto: ready, uTown: { value: town }, uOpen: { value: open }, uWidth: { value: new THREE.Vector3(...(photos ?? [1, 2, 3])) }, uNearAt: { value: new THREE.Vector2(...(spots?.near ?? [0, 0])) }, uMidAt: { value: new THREE.Vector2(...(spots?.mid ?? [0, 0])) }, uSunMap: { value: blank }, uSunView: { value: new THREE.Matrix4() }, uShaded: shaded, ...(hilly && { uWideMap: { value: blank }, uWideView: { value: new THREE.Matrix4() } }) };
   const defines: Record<string, number> = { PHOTO: 1, ...(hilly && { HILLS: 1 }), ...(christmas && { FESTIVE: 1 }) };
   const owned: { dispose: () => void }[] = [blank], cells = new Set<Cell>();
-  let loaded = false, grown = false, wooded = false, gone = false, planted: Int16Array | null = null;
+  let loaded = false, grown = false, wooded = false, gone = false, known: Int16Array | null = null;
 
   const maps = new Map<string, THREE.WebGLRenderTarget>();
   let drawer: THREE.WebGLRenderer | null = null;
@@ -325,7 +325,9 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
     uniforms,
     defines,
     small,
-    trees: () => streaming ? streaming.trees() : planted,
+    trees: () => streaming ? streaming.trees() : grown ? known : null,
+    /** Where trees stand or are about to, for whoever only wants to know what is in the way. */
+    treesKnown: () => streaming ? streaming.trees() : known,
     /** How much of the sharp ground is there. */
     groundStatus: () => closer?.status() ?? null,
     /** Whether the ground itself shows the streets to someone who walks, as sharp as they need them. Only the ground of hills does. */
@@ -344,6 +346,7 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
       const ready = grove(renderer).catch(() => {});
       if (streaming) { void ready.then(() => { if (!gone) streaming.start(done); }); return; }
       const grow = async (all: Int16Array) => {
+        known = all;
         await ready;
         if (gone) return;
         // Warsaw has 178,000 trees, and planting them all at once froze a slow phone for 0.3 s.
@@ -355,7 +358,7 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
         const forested = kit !== null && !conifers && all.some((n, i) => i % 3 === 2 && shapeIn(n) >= OAK);
         await fill(forested ? "town" : undefined);
         if (gone) return;
-        planted = all; grown = true;
+        grown = true;
         done();
         if (!forested) return;
         // If the pictures don't come, the usual trees stand there.
