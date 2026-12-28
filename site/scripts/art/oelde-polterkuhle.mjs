@@ -82,7 +82,9 @@ export function polterkuhle_3() {
   panels(F, "x", [[0.15, 5.2, 0, 0.85, 3]]);
   chimney(0.1, 6.2, 0.55, 0.55, 6.6, 8.3, ZINC, "#8d9194"); wall([-0.05, 1], [5.4, 1]).pipe(5.55, 0, 3.3, FRAME, 0.05);
   const bay = wall([0, 0], [5.34, 0]), front = wall([X0, 1], [X1, 1]), back = wall([X1, 11.3], [X0, 11.3]); bay.each([0.7, 3.1], 1.5, 0.1, 2.3, W); front.each([1.2, 10.3], 1.3, 0.95, 2.3, W); back.each([1.6, 5.2, 9.2], 1.2, 0.95, 2.3, W); left.glass(4.5, 5.7, 4.3, 5.5, W);
-  return b.done(346619410, `${REAR}, the whole ground floor behind the hedge and which of the panels on the left are as on the right`, { brick: BRICK });
+  // The garage behind it has two parts. Its door looks at the drive, which the aerial photo shows on the other side of the house.
+  const garage = home(3), PALE = "#9e9882"; garage.flat(-9.95, -4, 7.1, 17.5, -0.15, 2.95, PALE); garage.flat(-4, -2.4, 11.6, 17.5, -0.15, 2.95, PALE); garage.wall([-2.4, 11.6], [-2.4, 17.5]).shut(0.5, 5.4, -0.1, 2.15, "#63676b", { ledge: null });
+  return [b.done(346619410, `${REAR}, the whole ground floor behind the hedge and which of the panels on the left are as on the right`, { brick: BRICK }), garage.done(346619682, "its walls and its door, which the recording doesn't show", { name: "Garage" })];
 }
 
 /** Hand-made red-brown brick with dark windows that run around the corner, and a flat wing with a pale edge. */

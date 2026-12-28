@@ -65,8 +65,8 @@ export const shootFragment = /* glsl */ `
     vec4 t = texture2D(uShoots, vOn);
     float a = covered(t.a, 0.4);
     if (a < 0.05) discard;
-    // Deep inside it is as dark as the leaves around it.
-    vec3 c = t.rgb / max(t.a, 0.01) * mix(0.62, 1.12, smoothstep(0.1, 0.8, vAlong)) * (0.84 + 0.32 * vTint);
+    // Deep inside it is as dark as the leaves around it. Its tip is no lighter than they are, or a clipped hedge would look spotted.
+    vec3 c = t.rgb / max(t.a, 0.01) * mix(0.60, 0.94, smoothstep(0.1, 0.8, vAlong)) * (0.90 + 0.20 * vTint);
     gl_FragColor = vec4(haze(lit(c, normalize(vOut), vSunny, 1.0), vDist), a);
   }`;
 

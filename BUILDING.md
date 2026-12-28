@@ -523,6 +523,8 @@ What we learned:
 - **A hedge is a skin with shoots, not a box with a picture.** The skin swells and folds a little from plant to plant, follows the ground without steps, and gets narrower toward its top. Single shoots stand out of it, so its edge against the sky is never a straight line. They shrink into the skin with the distance.
 - **Leaves are drawn, not photographed.** `hedge-pictures.ts` draws one picture of leaves and four shoots for each kind, from the shape, size and colors in `hedge-kinds.ts`. That takes a moment when the first hedge of a kind comes near, and nothing before.
 - **A picture that repeats shows on a long hedge.** So two parts of it take turns in soft patches. The ground under people's feet does the same with its scans in `floor-shader.ts`. Let one go over into the other softly there: with a hard edge the two catch the sun differently, and a line runs across the street.
+- **Shoots are no lighter than the leaves behind them.** With bright tips a clipped hedge looks spotted from across the street.
+- **Look at a street under a gray sky too.** What seemed to be a seam in the asphalt was the shadow of a tree that stayed sharp while clouds hid the sun. `soft` in `engine/air.ts` now lets shadows fade as real clouds close.
 - **Kinds look as in December,** as the rest of Oelde does: beech keeps its brown leaves, and hornbeam has lost most of them.
 - **To add a kind,** put it at the end of `HEDGES` or `LAMPS`, because the files count on the order. A lamp needs a shape in `street-thing-shapes.ts` too.
 
