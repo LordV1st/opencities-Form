@@ -67,7 +67,7 @@ Estimates are what trees or shade hide from above, the exact shape of climbing f
 
 ## St. Johannes
 
-The models `johannes-turm` and `johannes-schiff` are drawn by `site/scripts/art/oelde-johannes.mjs`. All pages were checked on December 27, 2026:
+The model `st-johannes` is drawn by `site/scripts/art/oelde-johannes.mjs`. All pages were checked on December 27, 2026:
 
 - **The plan:** [OpenStreetMap](https://www.openstreetmap.org/way/37421696), ODbL 1.0.
 - **Roofs, eaves, buttresses and the ground:** measured in the [3D mesh](https://www.gis.nrw.de/geobasis/3D_mesh/SceneServer) of Geobasis NRW, flights in May and June 2024, Datenlizenz Deutschland Zero 2.0. The height of the tower is from the [Heimatverein Oelde](https://heimatverein-oelde.de/oelder-wasser/).
