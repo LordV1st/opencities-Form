@@ -89,7 +89,7 @@ export type Options = {
   onArea?: (area: number | null, all?: number[]) => void;
   /** Someone tapped the ground while water stands on it, or null when that is let go. `depth` is the class of the federal maps: 0 for less than 10 cm of water, 1 from 10 cm, 2 from 30 cm, 3 from 50 cm, 4 from 1 m, 5 from 2 m and 6 from 4 m on. It may load first, and fails without a connection. */
   onFlood?: (tap: { at: [lat: number, lon: number]; depth: Promise<number> } | null) => void;
-  /** The cabin in the shaft that `shaft` opens has moved. `depth` is in meters, `riding` says that it goes from stop to stop by itself, `layer` is the number of the layer around it, from 0, and `degrees` how warm it is there. */
+  /** The cabin in the shaft that `shaft` opens has moved. `depth` is in meters, `riding` says that it goes from stop to stop by itself, `layer` is the number of the layer around it, from 0, `degrees` how warm it is there, and `finds` what stands in the wall in front of it. */
   onShaft?: (ride: import("./shaft.ts").Ride) => void;
   /** Someone in the shaft tapped a find in the wall. It gives the name that the find has in `bore.json`. */
   onFind?: (find: string) => void;
@@ -2200,6 +2200,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       if (on) {
         next?.park(keep);
         cancelAnimationFrame(frame); frame = 0;
+        shaft?.rest();
       } else if (person && !gone()) {
         // Paint the transferred camera before the layer is revealed. No time
         // elapsed in this map while it was parked at its starting position.

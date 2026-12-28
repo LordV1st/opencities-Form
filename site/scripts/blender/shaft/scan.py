@@ -6,7 +6,7 @@ Each scan is a .glb named after its `uid` on Sketchfab, which people download th
 In finds.json, `faces` is how many triangles are left, `rough` and `metal` say how the surface shines, `crop` cuts a box out, and `paint` gives a color to a scan without one.
 """
 import bpy, bmesh, sys, math, time, os, json, glob
-from mathutils import Vector, Matrix, Euler
+from mathutils import Vector, Matrix
 src, out = sys.argv[1], sys.argv[2]
 want = json.load(open(sys.argv[3]))
 for w in want:
@@ -22,13 +22,12 @@ for w in want:
     if len(ms) > 1: bpy.ops.object.join()
     hi = bpy.context.view_layer.objects.active
     for o in [o for o in s.objects if o is not hi]: bpy.data.objects.remove(o)
-    # Turned upright, in the middle, and one meter long.
-    hi.matrix_world = Euler([math.radians(a) for a in w.get('turn', [0, 0, 0])]).to_matrix().to_4x4() @ hi.matrix_world
+    # In the middle, and one meter long. `turn` in bore.json sets it upright.
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
     me = hi.data
     co = [v.co for v in me.vertices]
     lo = Vector([min(c[i] for c in co) for i in range(3)]); up = Vector([max(c[i] for c in co) for i in range(3)])
-    k = 1 / max(up - lo) if not w.get('real') else 1
+    k = 1 / max(up - lo)
     me.transform(Matrix.Scale(k, 4) @ Matrix.Translation(-(lo + up) / 2)); size = (up - lo) * k
     bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.remove_doubles(threshold=1e-5); bpy.ops.object.mode_set(mode='OBJECT')
     if 'crop' in w:
@@ -50,14 +49,12 @@ for w in want:
     while lowm.uv_layers: lowm.uv_layers.remove(lowm.uv_layers[0])
     lowm.uv_layers.new(name='UVMap'); lowm.materials.clear()
     bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
-    bpy.ops.mesh.normals_make_consistent(inside=False) if w.get('normals') else None
     bpy.ops.uv.smart_project(angle_limit=math.radians(70), island_margin=0.0015, area_weight=0.3); bpy.ops.object.mode_set(mode='OBJECT')
     for p in lowm.polygons: p.use_smooth = True
     mat = bpy.data.materials.new('scan'); mat.use_nodes = True; lowm.materials.append(mat); n = mat.node_tree; b = next(x for x in n.nodes if x.type == 'BSDF_PRINCIPLED')
-    side = w.get('side', 2048)
     img = {}
     for kind in ('color', 'bumps'):
-        im = bpy.data.images.new(kind, side, side); im.colorspace_settings.name = 'sRGB' if kind == 'color' else 'Non-Color'
+        im = bpy.data.images.new(kind, 2048, 2048); im.colorspace_settings.name = 'sRGB' if kind == 'color' else 'Non-Color'
         x = n.nodes.new('ShaderNodeTexImage'); x.image = im; img[kind] = x
     s.render.engine = 'CYCLES'; s.cycles.device = 'CPU'; s.cycles.samples = 1; s.cycles.use_denoising = False
     s.render.bake.use_selected_to_active = True; s.render.bake.cage_extrusion = 0.02; s.render.bake.max_ray_distance = 0.05; s.render.bake.margin = 8
@@ -70,5 +67,5 @@ for w in want:
     nm = n.nodes.new('ShaderNodeNormalMap'); n.links.new(img['bumps'].outputs[0], nm.inputs['Color']); n.links.new(nm.outputs[0], b.inputs['Normal'])
     b.inputs['Roughness'].default_value = w.get('rough', 0.75); b.inputs['Metallic'].default_value = w.get('metal', 0)
     bpy.data.objects.remove(hi)
-    bpy.ops.export_scene.gltf(filepath=f"{out}/{w['id']}.glb", export_format='GLB', export_image_format='WEBP', export_image_quality=w.get('quality', 82), use_selection=True, export_tangents=False, export_apply=True)
+    bpy.ops.export_scene.gltf(filepath=f"{out}/{w['id']}.glb", export_format='GLB', export_image_format='WEBP', export_image_quality=82, use_selection=True, export_tangents=False, export_apply=True)
     print('OK', w['id'], [round(x, 2) for x in size], len(lowm.polygons), round(os.path.getsize(f"{out}/{w['id']}.glb") / 1e6, 2), 'MB', round(time.time() - t), 's', flush=True)

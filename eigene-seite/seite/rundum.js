@@ -1,12 +1,12 @@
 // A 3D model on its own, such as a listed monument or a fossil, to turn around and look at from all sides. This file and the model load only when
 // someone opens it. When people close it, everything it needed is given back.
-import { Box3, CircleGeometry, Color, DirectionalLight, Group, Mesh, MeshStandardMaterial, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, PMREMGenerator, Scene, ShadowMaterial, Sphere, Vector3, WebGLRenderer } from "three";
-import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { Box3, CircleGeometry, Color, DirectionalLight, Group, Mesh, MeshStandardMaterial, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, PMREMGenerator, Scene, ShadowMaterial, Sphere, Vector3 } from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import models from "oelde:rundum";
 import { buttons } from "./blatt.js";
+import { stageIn } from "./buehne.js";
 import { openWindow } from "./fenster.js";
 
 const { abs, PI, log, max, min } = Math, STEP = PI / 6, UP = new Vector3(0, 1, 0);
@@ -21,9 +21,12 @@ const standing = (model, turn) => {
   return new Group().add(model);
 };
 
-/** Sets a model on the stage and gives back what the buttons do. `look` is how high the most worthwhile part of it is, in meters. */
-function stage(box, model, calm, look) {
-  const renderer = new WebGLRenderer({ antialias: true, alpha: true }), scene = new Scene(), camera = new PerspectiveCamera(30, 1), canvas = renderer.domElement;
+/** Sets a model on the stage and gives back what the buttons do. `name` is what it shows, and `look` how high the most worthwhile part of it is, in meters. */
+function turntable(box, model, name, calm, look) {
+  const scene = new Scene(), camera = new PerspectiveCamera(30, 1), { renderer, steer, wake, end } = stageIn(box, {
+    scene, camera, calm, fit, draw, says: `${name} als 3D-Modell. Die Pfeiltasten links und rechts drehen es, hoch und runter wandert der Blick, Plus und Minus gehen näher heran und weiter weg.`,
+    keys: { ArrowLeft: () => step(-STEP / 2), ArrowRight: () => step(STEP / 2), ArrowUp: () => lift(0.04), ArrowDown: () => lift(-0.04), "+": () => closer(0.8), "-": () => closer(1.25) },
+  });
   renderer.toneMapping = NeutralToneMapping;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
@@ -47,14 +50,12 @@ function stage(box, model, calm, look) {
   floor.receiveShadow = disc.receiveShadow = true;
   scene.add(model, sun, sun.target, disc, floor);
 
-  const steer = new OrbitControls(camera, canvas), half = Math.tan((camera.fov * PI) / 360);
+  const half = Math.tan((camera.fov * PI) / 360);
   steer.target.copy(middle);
   steer.zoomToCursor = true;
-  steer.enableDamping = !calm;
   steer.maxPolarAngle = PI * 0.53;
   steer.minPolarAngle = PI * 0.12;
-  let whole = 1, frame = 0, turning = false, last = 0, /** What a button still has to turn, and how much closer it still has to come. */ left = 0, nearer = 1, fresh = true;
-  const wake = () => { frame ||= requestAnimationFrame(draw); };
+  let whole = 1, turning = false, /** What a button still has to turn, and how much closer it still has to come. */ left = 0, nearer = 1;
   const spin = (angle) => { camera.position.sub(steer.target).applyAxisAngle(UP, angle).add(steer.target); };
   const zoom = (by) => {
     const way = camera.position.clone().sub(steer.target);
@@ -67,78 +68,44 @@ function stage(box, model, calm, look) {
     steer.target.set(within(x, (wide / 2) * free), middle.y + within(y - middle.y, (tall / 2) * free), within(z, (wide / 2) * free));
     camera.position.x += steer.target.x - x; camera.position.y += steer.target.y - y; camera.position.z += steer.target.z - z;
   };
-  function draw(now) {
-    frame = 0;
-    const dt = min(0.05, (now - last) / 1000 || 0);
-    last = now;
+  function draw(dt) {
     if (turning) spin(TURN * dt);
     if (left) { const part = calm || abs(left) < 0.004 ? left : left * min(1, dt * 7); spin(part); left -= part; }
     if (nearer !== 1) { const part = calm || abs(log(nearer)) < 0.004 ? nearer : nearer ** min(1, dt * 7); zoom(part); nearer /= part; }
     const moved = steer.update();
     keep(); sunny();
-    renderer.render(scene, camera);
-    if (turning || left || nearer !== 1 || moved) wake();
+    return turning || left || nearer !== 1 || moved;
   }
   // Nobody should have to follow a model that turns under their finger.
   steer.addEventListener("start", () => turn(false));
-  steer.addEventListener("change", wake);
-  const said = [], turn = (on) => { if (turning === on) return; turning = on; last = performance.now(); for (const tell of said) tell(on); wake(); };
-  const fit = () => {
-    const { clientWidth: w, clientHeight: h } = box;
-    if (!w || !h) return;
-    renderer.setPixelRatio(min(devicePixelRatio, 2));
-    renderer.setSize(w, h, false);
-    camera.aspect = w / h;
-    whole = max(tall / 2 / half, wide / 2 / half / camera.aspect) * 1.18;
+  const said = [], turn = (on) => { if (turning === on) return; turning = on; for (const tell of said) tell(on); wake(); };
+  function fit(shape, first) {
+    whole = max(tall / 2 / half, wide / 2 / half / shape) * 1.18;
     steer.minDistance = whole * 0.12; steer.maxDistance = whole * 1.5;
     camera.near = whole * 0.02; camera.far = whole * 4;
-    camera.updateProjectionMatrix();
-    if (fresh) { camera.position.set(0.32, 0.1, 1).setLength(whole).add(middle); fresh = false; }
-    draw(performance.now());
-  };
-  const watch = new ResizeObserver(fit);
-  box.append(canvas);
-  watch.observe(box);
-  return {
-    canvas, turn, get turning() { return turning; }, hear: (tell) => said.push(tell),
-    step(angle) { turn(false); left += angle; last = performance.now(); wake(); },
-    zoom(by) { nearer *= by; last = performance.now(); wake(); },
-    /** Looks at another height, for whoever came close with the keyboard. */
-    lift(by) { const up = by * steer.getDistance(); steer.target.y += up; camera.position.y += up; wake(); },
-    end() {
-      cancelAnimationFrame(frame); watch.disconnect(); steer.dispose(); around.dispose(); sun.shadow.dispose();
-      scene.traverse((o) => { if (!o.isMesh) return; o.geometry.dispose(); for (const part of [o.material.map, o.material.normalMap, o.material]) part?.dispose(); });
-      renderer.dispose(); renderer.forceContextLoss(); canvas.remove();
-    },
-  };
+    if (first) camera.position.set(0.32, 0.1, 1).setLength(whole).add(middle);
+  }
+  const step = (angle) => { turn(false); left += angle; wake(); }, closer = (by) => { nearer *= by; wake(); };
+  /** Looks at another height, for whoever came close with the keyboard. */
+  const lift = (by) => { const up = by * steer.getDistance(); steer.target.y += up; camera.position.y += up; wake(); };
+  return { turn, step, closer, get turning() { return turning; }, hear: (tell) => said.push(tell), end: () => end(around, sun.shadow) };
 }
 
 /** Opens the window with a 3D model. `model` is its name in rundum/, or `file` the address of any .glb, which `turn` sets upright, in degrees around x, y and z. `look` is how high its most worthwhile part is, in meters, and `calm` is true for people who want nothing to move by itself. fenster.js says what the rest is. */
 export async function lookAround({ model: called, file, turn, look, calm = false, ...said }) {
   const { name } = said, frame = openWindow({ ...said, told: "Das Modell wird geladen …" });
   if (!frame) return;
-  let model;
-  try { ({ scene: model } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(file ?? models[called])); } catch (error) {
-    console.error(error);
-    if (frame.open) frame.tell("Das Modell konnte nicht geladen werden. Bitte das Fenster schließen und noch einmal öffnen.");
-    return;
-  }
-  // Someone may have closed the window meanwhile.
-  if (!frame.open) return;
-  if (turn) model = standing(model, turn);
+  const made = await frame.load("Das Modell", new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(file ?? models[called]));
+  if (!made) return;
   frame.tell("Ziehen dreht das Modell. Zwei Finger oder das Mausrad holen es näher heran.");
-  const play = stage(frame.box, model, calm, look), { canvas } = play;
+  const play = turntable(frame.box, turn ? standing(made.scene, turn) : made.scene, name, calm, look);
   frame.shut = play.end;
-  canvas.tabIndex = 0;
-  canvas.setAttribute("role", "img");
-  canvas.setAttribute("aria-label", `${name} als 3D-Modell. Die Pfeiltasten links und rechts drehen es, hoch und runter wandert der Blick, Plus und Minus gehen näher heran und weiter weg.`);
-  canvas.onkeydown = (e) => { const does = { ArrowLeft: () => play.step(-STEP / 2), ArrowRight: () => play.step(STEP / 2), ArrowUp: () => play.lift(0.04), ArrowDown: () => play.lift(-0.04), "+": () => play.zoom(0.8), "-": () => play.zoom(1.25) }[e.key]; if (does) { e.preventDefault(); does(); } };
   const row = buttons([
     { label: "Nach links drehen", icon: "i-back", press: () => play.step(-STEP) },
     { name: "Drehen", press: () => play.turn(!play.turning), pressed: false },
     { label: "Nach rechts drehen", icon: "i-next", press: () => play.step(STEP) },
-    { label: "Weiter weg", icon: "i-minus", press: () => play.zoom(1.35) },
-    { label: "Näher heran", icon: "i-plus", press: () => play.zoom(0.74) },
+    { label: "Weiter weg", icon: "i-minus", press: () => play.closer(1.35) },
+    { label: "Näher heran", icon: "i-plus", press: () => play.closer(0.74) },
   ]), turns = row.children[1];
   play.hear((on) => turns.setAttribute("aria-pressed", on));
   frame.does.replaceChildren(...row.children);

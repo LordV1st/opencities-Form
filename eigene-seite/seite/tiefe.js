@@ -45,5 +45,3 @@ export const FINDS = {
 export const STOPS = PARTS.flatMap((p) => p.stop ?? []);
 /** The part that a depth belongs to. */
 export const partAt = (depth) => PARTS.findLast((p) => p.from <= depth) ?? PARTS[0];
-/** What a list of [depth, value] says at a depth, with a straight line between its entries. */
-export const between = (list, depth) => { const i = Math.max(1, list.findIndex(([d]) => d >= depth)), [[a, x], [b, y]] = [list[i - 1], list[i]]; return x + ((y - x) * (depth - a)) / (b - a); };

@@ -14,14 +14,14 @@ void main() {
   gl_FragColor = vec4(s, 1.0);
 }`;
 const grow = /* glsl */ `
-varying vec2 vUv; uniform sampler2D uFrom; uniform vec2 uStep; uniform float uShare;
+varying vec2 vUv; uniform sampler2D uFrom; uniform vec2 uStep;
 void main() {
   vec3 s = vec3(0.0);
   for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) s += texture2D(uFrom, vUv + vec2(float(x), float(y)) * uStep).rgb * float((2 - abs(x)) * (2 - abs(y)));
-  gl_FragColor = vec4(s / 16.0 * uShare, 1.0);
+  gl_FragColor = vec4(s / 16.0 * 0.72, 1.0);
 }`;
 const develop = /* glsl */ `
-varying vec2 vUv; uniform sampler2D uRoom, uGlow; uniform float uTime, uLight, uGrain, uAspect; uniform vec4 uPart;
+varying vec2 vUv; uniform sampler2D uRoom, uGlow; uniform float uTime, uGrain, uAspect; uniform vec4 uPart;
 float hash(vec2 p) { vec3 q = fract(p.xyx * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 // The curve of film for the cinema, after Stephen Hill's fit.
 vec3 film(vec3 c) {
@@ -33,7 +33,7 @@ void main() {
   vec3 c = texture2D(uRoom, vUv).rgb + texture2D(uGlow, vUv).rgb;
   // Darker toward the edges of the whole view, also on a tile of a photo.
   vec2 p = (uPart.xy + vUv * uPart.zw - 0.5) * vec2(min(uAspect, 1.5), min(1.0 / uAspect, 1.5));
-  c *= uLight * (1.0 - smoothstep(0.25, 1.05, length(p)) * 0.55);
+  c *= 1.0 - smoothstep(0.25, 1.05, length(p)) * 0.55;
   c = film(c);
   c = mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
   // Grain keeps soft shadows from breaking into steps.
@@ -44,12 +44,12 @@ void main() {
 /** Turns the light of a room into the picture on the screen. */
 export function filmOf(renderer: THREE.WebGLRenderer, { small, still }: { small: boolean; still: boolean }) {
   const steps = small ? 4 : 5, light = { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter } as const;
-  const room = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
+  const room = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4, /* Nobody reads the depth afterwards. */ resolveDepthBuffer: false, storeMultisampledDepthBuffer: false });
   const glows = Array.from({ length: steps }, () => new THREE.WebGLRenderTarget(1, 1, light));
   const pass = (fragmentShader: string, uniforms: Record<string, THREE.IUniform>, more: THREE.ShaderMaterialParameters = {}) => new THREE.ShaderMaterial({ vertexShader: vertex, fragmentShader, uniforms, depthTest: false, depthWrite: false, toneMapped: false, ...more });
   const down = pass(shrink, { uFrom: { value: null }, uStep: { value: new THREE.Vector2() }, uFirst: { value: 0 } });
-  const up = pass(grow, { uFrom: { value: null }, uStep: { value: new THREE.Vector2() }, uShare: { value: 1 } }, { blending: THREE.AdditiveBlending, transparent: true });
-  const last = pass(develop, { uRoom: { value: room.texture }, uGlow: { value: glows[0].texture }, uTime: { value: 0 }, uLight: { value: 1 }, uGrain: { value: still ? 0.012 : 0.03 }, uAspect: { value: 1 }, uPart: { value: new THREE.Vector4(0, 0, 1, 1) } });
+  const up = pass(grow, { uFrom: { value: null }, uStep: { value: new THREE.Vector2() } }, { blending: THREE.AdditiveBlending, transparent: true });
+  const last = pass(develop, { uRoom: { value: room.texture }, uGlow: { value: glows[0].texture }, uTime: { value: 0 }, uGrain: { value: still ? 0.012 : 0.03 }, uAspect: { value: 1 }, uPart: { value: new THREE.Vector4(0, 0, 1, 1) } });
   const triangle = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)).setAttribute("uv", new THREE.Float32BufferAttribute([0, 0, 2, 0, 0, 2], 2));
   const screen = new THREE.Mesh(triangle, down), flat = new THREE.Camera();
   screen.frustumCulled = false;
@@ -59,22 +59,25 @@ export function filmOf(renderer: THREE.WebGLRenderer, { small, still }: { small:
       room.setSize(w, h);
       glows.forEach((g, i) => g.setSize(Math.max(1, w >> (i + 1)), Math.max(1, h >> (i + 1))));
     },
-    /** `light` is how open the lens is: 0 is dark. */
-    draw(scene: THREE.Scene, camera: THREE.PerspectiveCamera, time: number, light = 1) {
-      const before = renderer.autoClear;
+    /** Makes the programs, so the first picture doesn't stall. */
+    ready() {
+      const before = renderer.getRenderTarget(), made = ([[down, glows[0]], [up, glows[0]], [last, null]] as const).map(([m, to]) => { const one = new THREE.Mesh(triangle, m); renderer.setRenderTarget(to); return renderer.compileAsync(one, flat); });
+      renderer.setRenderTarget(before);
+      return Promise.all(made);
+    },
+    /** Draws a room onto the screen. It leaves `autoClear` off. */
+    draw(scene: THREE.Scene, camera: THREE.PerspectiveCamera, time: number) {
       renderer.setRenderTarget(room);
       renderer.render(scene, camera);
       renderer.autoClear = false;
       let from: THREE.WebGLRenderTarget = room;
       for (const [i, to] of glows.entries()) { down.uniforms.uFrom.value = from.texture; down.uniforms.uStep.value.set(1 / from.width, 1 / from.height).multiplyScalar(i ? 2 : 1); down.uniforms.uFirst.value = i ? 0 : 1; paint(down, to); from = to; }
-      for (let i = steps - 1; i > 0; i--) { up.uniforms.uFrom.value = glows[i].texture; up.uniforms.uStep.value.set(1 / glows[i].width, 1 / glows[i].height); up.uniforms.uShare.value = 0.72; paint(up, glows[i - 1]); }
+      for (let i = steps - 1; i > 0; i--) { up.uniforms.uFrom.value = glows[i].texture; up.uniforms.uStep.value.set(1 / glows[i].width, 1 / glows[i].height); paint(up, glows[i - 1]); }
       last.uniforms.uTime.value = still ? 0 : time;
-      last.uniforms.uLight.value = light;
       const { fullWidth: w, fullHeight: h, offsetX: x, offsetY: y, width, height } = camera.view!;
       last.uniforms.uAspect.value = w / h;
       last.uniforms.uPart.value.set(x / w, 1 - (y + height) / h, width / w, height / h);
       paint(last, null);
-      renderer.autoClear = before;
     },
     dispose() { room.dispose(); for (const o of [...glows, down, up, last, triangle]) o.dispose(); },
   };

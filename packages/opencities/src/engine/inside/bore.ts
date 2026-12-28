@@ -19,6 +19,9 @@ export type Stop = { at: number; items: Find[]; facing?: number };
 /** A scan that stands in a hollow of the wall. `wide` is its longest side as it is shown, in meters, `turn` how it stands, in degrees around x, y and z, and `x` how far it is from the middle of the hollow. */
 export type Find = { model: string; wide: number; turn?: [number, number, number]; x?: number };
 
+/** Where the cabin is, in meters below the ground, whether it rides from stop to stop by itself, in which layer it is, from 0, how many degrees Celsius it has there, and what stands in the wall in front of it. */
+export type Ride = { depth: number; riding: boolean; layer: number; degrees: number; finds: Find[] };
+
 /** How the scan of each kind of rock is used: how many times it goes around the shaft, how far its bumps reach, in meters, its mean brightness, and how much of its own color stays beside the color of the record. */
 export const SCANS: Record<string, [around: number, bumps: number, mean: number, own: number]> = {
   soil: [8, 0.14, 0.086, 0.35], marl: [9, 0.16, 0.069, 0.12], beds: [9, 0.22, 0.11, 0.12], shale: [9, 0.16, 0.031, 0.25], massive: [8, 0.25, 0.158, 0.2],
@@ -37,3 +40,7 @@ export function valueAt(list: [number, number][], depth: number) {
 }
 /** The number of the layer at a depth, from 0. */
 export const layerAt = ({ layers }: Pick<Bore, "layers">, depth: number) => { const i = layers.findIndex(([to]) => depth < to); return i < 0 ? layers.length - 1 : i; };
+/** The stop where a cabin at this depth stands, or null on the way. */
+export const stopAt = ({ finds }: Pick<Bore, "finds">, depth: number) => finds.find((s) => Math.abs(s.at - depth) < 0.6) ?? null;
+/** Everything that a page hears about a cabin at a depth. */
+export const rideAt = (bore: Bore, depth: number, riding: boolean): Ride => ({ depth, riding, layer: layerAt(bore, depth), degrees: valueAt(bore.heat, depth), finds: stopAt(bore, depth)?.items ?? [] });

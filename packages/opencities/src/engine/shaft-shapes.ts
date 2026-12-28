@@ -5,6 +5,8 @@ type Piece = Parameters<typeof join>[0][number];
 
 /** Half the width of the hole in the ground, which is square, and of the shaft in it, which is round. */
 export const HALF = 5, ROUND = 3.6;
+/** Where people stand in the cabin: how high their eyes are over its floor, and how far south of its middle. */
+export const EYE = 1.62, BACK = 0.45;
 /** How high its rim stands over the ground, and how wide it is. */
 export const RIM = 0.7, CURB = 0.8;
 /** How far down the walls are drawn. Nobody sees deeper from above. */

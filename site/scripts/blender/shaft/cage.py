@@ -9,8 +9,10 @@ from mathutils import Vector, Matrix
 tex, out, SIDE = sys.argv[1], sys.argv[2], int(sys.argv[3])
 def fresh(): bpy.ops.wm.read_factory_settings(use_empty=True)
 def picture(name, noncolor=False):
-    im = bpy.data.images.load(f'{tex}/{name}.jpg'); im.scale(SIDE, SIDE)
+    im = bpy.data.images.load(f'{tex}/{name}.jpg')
+    # Another color space loads the file again, so the size comes last.
     if noncolor: im.colorspace_settings.name = 'Non-Color'
+    im.scale(SIDE, SIDE)
     return im
 def surface(name, scan, metal, rough, tint=None):
     m = bpy.data.materials.new(name); m.use_nodes = True; n = m.node_tree; b = next(x for x in n.nodes if x.type == 'BSDF_PRINCIPLED')
@@ -33,19 +35,19 @@ class Kit:
         a, b_ = Vector(a), Vector(b_); b = bmesh.new(); bmesh.ops.create_cone(b, cap_ends=True, segments=n, radius1=r, radius2=r, depth=(b_ - a).length)
         for f in b.faces: f.smooth = len(f.verts) == 4
         self.put(mat, b, Matrix.Translation((a + b_) / 2) @ (b_ - a).to_track_quat('Z', 'Y').to_matrix().to_4x4())
-    def ring(self, mat, profile, z=0, n=72, smooth=False, start=0, end=360):
+    def ring(self, mat, profile, n=72, smooth=False):
         """A profile of [radius, height] corners, swept around the middle."""
-        b = bmesh.new(); whole = end - start >= 360; k = n if whole else n + 1; rows = []
-        for i in range(k):
-            a = math.radians(start + (end - start) * i / n); rows.append([b.verts.new((math.sin(a) * r, math.cos(a) * r, z + h)) for r, h in profile])
+        b = bmesh.new(); rows = []
+        for i in range(n):
+            a = math.tau * i / n; rows.append([b.verts.new((math.sin(a) * r, math.cos(a) * r, h)) for r, h in profile])
         uv = b.loops.layers.uv.new('UVMap'); m = len(profile); long = [0]
         for i in range(m): p, q = profile[i], profile[(i + 1) % m]; long.append(long[-1] + math.dist(p, q))
         R = max(r for r, _ in profile)
         for i in range(n):
-            A, B = rows[i], rows[(i + 1) % k]
+            A, B = rows[i], rows[(i + 1) % n]
             for j in range(m):
                 q = (j + 1) % m; f = b.faces.new((A[j], A[q], B[q], B[j])); f.smooth = smooth
-                x0, x1 = [math.radians((end - start) * t / n) * R for t in (i, i + 1)]
+                x0, x1 = [math.tau * t / n * R for t in (i, i + 1)]
                 for l, c in zip(f.loops, ((x0, long[j]), (x0, long[j + 1]), (x1, long[j + 1]), (x1, long[j]))): l[uv].uv = c
         bmesh.ops.recalc_face_normals(b, faces=b.faces)
         self.put(mat, b, Matrix(), False)

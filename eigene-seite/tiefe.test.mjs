@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { agoOf, eraAt, placeAt, rockAt, SPANS } from "./seite/erdzeit.js";
-import { AGES, between, FINDS, PARTS, partAt, STOPS } from "./seite/tiefe.js";
+import { rideAt } from "../packages/opencities/src/engine/inside/bore.ts";
+import { AGES, FINDS, PARTS, partAt, STOPS } from "./seite/tiefe.js";
 import { tiefe } from "./seite/themen/tiefe.js";
 
 const bore = JSON.parse(readFileSync(new URL("../places/de/oelde/bore.json", import.meta.url), "utf8"));
@@ -67,12 +68,12 @@ test("the globe knows Oelde's way, and says the same as the shaft", () => {
 });
 
 test("the thermometer never shows more than it can hold", () => {
-  assert.deepEqual([0, 460.5, 921].map((d) => between(bore.heat, d)), [10, 23.8, 37.6]);
-  assert.ok(Math.abs(between(bore.heat, bore.deep) - 62) < 0.5);
+  assert.deepEqual([0, 460.5, 921].map((d) => rideAt(bore, d).degrees), [10, 23.8, 37.6]);
+  assert.ok(Math.abs(rideAt(bore, bore.deep).degrees - 62) < 0.5);
 });
 
 test("the sheet follows the cabin, and the button says what comes next", async () => {
-  const asked = [], poured = [], city = { shaft: async (next) => { asked.push(next); return { bore, scan: (name) => `scan/${name}` }; } }, page = { hint: (text) => asked.push(text), lookAround: (what) => asked.push(what), globe: (ago) => asked.push(ago), refresh: () => asked.push("refresh"), pour: (...now) => poured.push(now), middle: () => 0.3, land: () => asked.push("land") };
+  const moved = (depth, riding) => tiefe.moved(rideAt(bore, depth, riding)), asked = [], poured = [], city = { shaft: async (next) => { asked.push(next); return { ...rideAt(bore, 0, false), bore, scan: (name) => `scan/${name}` }; } }, page = { hint: (text) => asked.push(text), lookAround: (what) => asked.push(what), globe: (ago) => asked.push(ago), refresh: () => asked.push("refresh"), pour: (...now) => poured.push(now), middle: () => 0.3, land: () => asked.push("land") };
   assert.ok(!tiefe.panel(city, page).slider, "nothing to pull before the ground opens");
   await tiefe.on(city);
   assert.deepEqual(asked.splice(0), [{ on: true }]);
@@ -82,13 +83,14 @@ test("the sheet follows the cabin, and the button says what comes next", async (
   assert.match(text, /Humus/); assert.match(note, /^Schicht 1 von 70, 0 bis 1,5 Meter/);
   gauge.button.press();
   assert.deepEqual(asked.splice(0), ["land", { ride: STOPS, middle: 0.3 }]);
-  // The words change with the layer, and only the numbers in between.
-  tiefe.moved({ depth: 0.3, riding: true, waits: false }); assert.deepEqual(asked.splice(0), ["refresh"]);
+  // The words change with the parts of the story, and only the numbers and the small print in between.
+  moved(0.3, true); assert.deepEqual(asked.splice(0), ["refresh"]);
   assert.equal(tiefe.panel(city, page).gauge.button.label, "Anhalten");
-  tiefe.moved({ depth: 0.4, riding: true, waits: false }); assert.deepEqual([asked.length, poured.length, poured.at(-1)[1].shown], [0, 1, "0 m"]);
+  moved(0.4, true); assert.deepEqual([asked.length, poured.length, poured.at(-1)[1].shown], [0, 1, "0 m"]);
+  moved(4, true); assert.deepEqual(asked.splice(0), ["refresh"]); moved(5, true); assert.equal(asked.length, 0); assert.match(poured.at(-1)[2], /^Schicht 4 von 70/);
   // Whoever pulls the slider passes hundreds of meters at once, and reads the words when the cabin is there.
-  tiefe.moved({ depth: 900, riding: false, waits: false }); assert.equal(asked.length, 0);
-  tiefe.moved({ depth: 905, riding: false, waits: false }); assert.equal(asked.shift(), "refresh"); assert.match(asked.shift(), /^Muschel an(tippen|klicken)/); assert.equal(asked.length, 0);
+  moved(900, false); assert.equal(asked.length, 0);
+  moved(905, false); assert.equal(asked.shift(), "refresh"); assert.match(asked.shift(), /^Muschel an(tippen|klicken)/); assert.equal(asked.length, 0);
   let choices, more;
   ({ gauge, slider, choices, buttons: more } = tiefe.panel(city, page));
   assert.deepEqual(choices.map((c) => c.name), ["Muschel ansehen"]);
@@ -96,7 +98,7 @@ test("the sheet follows the cabin, and the button says what comes next", async (
   assert.deepEqual([gauge.shown, gauge.columns[0].value, gauge.foot, gauge.button.label], ["Muscheln", 37, "905 m tief", "Weiterfahren"]);
   assert.ok(slider.sides[1].label.includes("1.158")); slider.sides[0].press(); assert.deepEqual(asked.splice(0), ["land", { depth: 600, middle: 0.3 }]);
   slider.change(1735); assert.equal(asked.at(-1).depth, bore.deep);
-  tiefe.moved({ depth: bore.deep, riding: false, waits: false }); tiefe.moved({ depth: bore.deep, riding: true, waits: false }); tiefe.moved({ depth: bore.deep, riding: false, waits: false });
+  moved(bore.deep, false); moved(bore.deep, true); moved(bore.deep, false);
   assert.equal(tiefe.panel(city, page).gauge.button.label, "Nach oben");
   assert.match(tiefe.onPhoto().credit, /Geologischer Dienst NRW/);
   tiefe.off(city); assert.deepEqual(asked.at(-1), { on: false });

@@ -10,19 +10,19 @@ const FINE = 4.4, STEP = { small: 0.075, large: 0.045 }, DEEP = 90, HIGH = 60;
 /** What the wall of a shaft needs to know. Angles run clockwise from north, as seen from above. */
 export type Rock = {
   /** The depth of the cabin's floor, in meters, and how fast it moves, in meters a second. */ uDepth: THREE.IUniform<number>; uSpeed: THREE.IUniform<number>;
-  /** Down to where each layer reaches, its color, and its scan, how thick its beds are and how much coal it holds. */ uEnd: THREE.IUniform<number[]>; uTint: THREE.IUniform<THREE.Color[]>; uLook: THREE.IUniform<THREE.Vector4[]>;
+  /** Down to where each layer reaches, its color, and its scan, how thick its beds are and how much coal it holds. */ uEnd: THREE.IUniform<number[]>; uTint: THREE.IUniform<THREE.Color[]>; uLook: THREE.IUniform<THREE.Vector3[]>;
   /** For each scan: how many times it goes around, how far its bumps reach, its mean brightness, and how much of its own color stays. */ uScan: THREE.IUniform<THREE.Vector4[]>;
   uColor: THREE.IUniform<(THREE.Texture | null)[]>; uNormal: THREE.IUniform<(THREE.Texture | null)[]>; uMore: THREE.IUniform<(THREE.Texture | null)[]>;
   /** The direction toward which the layers fall, in radians, how steeply they do above and below the gap, as a slope, and how deep the gap is. */ uFall: THREE.IUniform<THREE.Vector4>;
   /** The two nearest hollows in the wall, both in the north: the middle of each over the cabin's floor, how much narrower than high it is, and its depth. */ uHollow: THREE.IUniform<THREE.Vector3[]>;
-  uRound: THREE.IUniform<number>; uWet: THREE.IUniform<number>;
+  uRound: THREE.IUniform<number>;
 };
 
 const shared = /* glsl */ `
 #define SLOTS ${SLOTS}
 #define LAYERS ${LAYERS}
-uniform float uDepth, uSpeed, uRound, uWet;
-uniform float uEnd[LAYERS]; uniform vec3 uTint[LAYERS]; uniform vec4 uLook[LAYERS]; uniform vec4 uScan[SLOTS];
+uniform float uDepth, uSpeed, uRound;
+uniform float uEnd[LAYERS]; uniform vec3 uTint[LAYERS]; uniform vec3 uLook[LAYERS]; uniform vec4 uScan[SLOTS];
 uniform sampler2D uColor[SLOTS], uNormal[SLOTS], uMore[SLOTS];
 uniform vec4 uFall; uniform vec3 uHollow[2];
 float rHash(vec2 p) { vec3 q = fract(p.xyx * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -91,7 +91,7 @@ void readRock() {
   float angle = vRock.x, depth = vRock.y, u = angle / 6.2831853, torn = (rNoise(vec2(u * 60.0, depth * 0.5), 60.0) - 0.5) * 0.10 + (rNoise(vec2(u * 260.0, depth * 3.0), 260.0) - 0.5) * 0.03;
   float among, bed = bedOf(angle, depth, torn, among);
   int layer = layerOf(among), slot = int(uLook[layer].x);
-  vec4 look = uLook[layer], scan = uScan[slot];
+  vec3 look = uLook[layer]; vec4 scan = uScan[slot];
   float size = scan.x / (6.2831853 * uRound);
   vec2 spot = vec2(u * scan.x, bed * size);
   // A little warped, so that the same stone doesn't come back in the same shape.
@@ -125,7 +125,7 @@ void readRock() {
   }
   // Water seeps out of cracks and runs down the wall.
   float run = u + (rNoise(vec2(u * 23.0, depth * 0.7), 23.0) - 0.5) * 0.045 + (rNoise(vec2(u * 90.0, depth * 2.6), 90.0) - 0.5) * 0.012;
-  rDamp = uWet * smoothstep(0.5, 0.8, rNoise(vec2(run * 31.0, depth * 0.17), 31.0) * 0.5 + rNoise(vec2(run * 97.0, depth * 0.4), 97.0) * 0.26 + rNoise(vec2(u * 410.0, depth * 9.0), 410.0) * 0.12 + (1.0 - rMore.b) * 0.2);
+  rDamp = smoothstep(0.5, 0.8, rNoise(vec2(run * 31.0, depth * 0.17), 31.0) * 0.5 + rNoise(vec2(run * 97.0, depth * 0.4), 97.0) * 0.26 + rNoise(vec2(u * 410.0, depth * 9.0), 410.0) * 0.12 + (1.0 - rMore.b) * 0.2);
   rock *= 1.0 - 0.38 * rDamp;
   rColor = vec4(rock, 1.0);
 }`;

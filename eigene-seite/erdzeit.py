@@ -31,5 +31,5 @@ for i, (age, _) in enumerate(way):
     r, c = divmod(i, ACROSS); sheet[r * HIGH:(r + 1) * HIGH, c * WIDE:(c + 1) * WIDE] = np.clip(np.round(v), 1, 255)
 out = f'{here}/seite/erdzeit.webp'
 Image.fromarray(sheet).convert('RGB').save(out, 'WEBP', quality=62, method=6)
-json.dump({'step': 5, 'wide': WIDE, 'high': HIGH, 'across': ACROSS, 'most': MOST, 'way': [[round(lat, 1), round(lon, 1)] for _, (lon, lat) in way]}, open(f'{here}/erdzeit.json', 'w'))
+json.dump({'step': 5, 'wide': WIDE, 'high': HIGH, 'across': ACROSS, 'way': [[round(lat, 1), round(lon, 1)] for _, (lon, lat) in way]}, open(f'{here}/erdzeit.json', 'w'))
 print(len(way), 'ages,', os.path.getsize(out) // 1000, 'KB')

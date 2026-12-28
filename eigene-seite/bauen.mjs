@@ -99,8 +99,6 @@ const { file: roofs, lost, missed } = layRoofs({ file: potential, center: place.
 if (missed.length) fail(`"ohneDach" in korrekturen.json names spots where the state's file has no roof, so nothing was taken out there: ${missed.map((at) => at.join(", ")).join("; ")}. Put each one in the middle of a colored roof, or take it out.`);
 console.log(`Solar potential: ${roofs.pieces.filter((p) => p.length).length} roofs in ${roofs.pieces.flat().length} pieces. ${lost} are too small for a color or have no roof on the map.`);
 
-// Who made the scans of the finds in the shaft.
-const finds = Object.values(FINDS).map(({ name, by, license, link: from }) => `<li><a href="${from}" rel="noopener">${name}</a>: ${by} (${license})</li>`);
 const rounds = readdirSync(join(here, "rundum")).filter((f) => f.endsWith(".glb")).map((f) => f.slice(0, -4));
 
 // The viewer and the page, in files that are named after what is in them.
@@ -184,6 +182,8 @@ const USED = {
 const LICENSES = { "Copernicus Sentinel data terms (free, full and open)": link("https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice", "Nutzungsbedingungen für Copernicus-Sentinel-Daten"), "ODbL-1.0": link("https://opendatacommons.org/licenses/odbl/1-0/", "ODbL 1.0"), "Datenlizenz Deutschland Namensnennung 2.0": link("https://www.govdata.de/dl-de/by-2-0", "Datenlizenz Deutschland Namensnennung 2.0"), "Datenlizenz Deutschland Zero 2.0": link("https://www.govdata.de/dl-de/zero-2-0", "Datenlizenz Deutschland Zero 2.0"), "CC-BY-4.0": link("https://creativecommons.org/licenses/by/4.0/deed.de", "CC BY 4.0"), "CC-BY-SA-4.0": link("https://creativecommons.org/licenses/by-sa/4.0/deed.de", "CC BY-SA 4.0"), "CC-BY-SA-3.0": link("https://creativecommons.org/licenses/by-sa/3.0/deed.de", "CC BY-SA 3.0"), "CC-BY-3.0": link("https://creativecommons.org/licenses/by/3.0/deed.de", "CC BY 3.0"), "CC0-1.0": link("https://creativecommons.org/publicdomain/zero/1.0/deed.de", "CC0 1.0"), "LAL-1.3": link("https://artlibre.org/licence/lal/de/", "Lizenz Freie Kunst"), "GeoNutzV": link("https://www.gesetze-im-internet.de/geonutzv/", "GeoNutzV, laut Eintrag in der Mobilithek"), "Various open licenses": "verschiedene offene Lizenzen" };
 const licensed = (license) => `Lizenz: ${LICENSES[license] ?? fail(`Describe this license in LICENSES: ${license}`)}`;
 const credit = ({ name, url, used, license }) => `<li>${link(url, name)}: ${used}. ${licensed(license)}</li>`;
+// Who made the scans of the finds in the shaft. The page writes their licenses in words that everybody understands.
+const finds = Object.values(FINDS).map(({ name, by, license, link: from }) => `<li>${link(from, name)}: ${safe(by)}. ${licensed({ "CC BY 4.0": "CC-BY-4.0", gemeinfrei: "CC0-1.0" }[license] ?? license)}</li>`);
 const german = new Map(extras.flatMap((x) => x.credit ?? []).filter((s) => s.german).map((s) => [s.name, s.german]));
 const sources = place.sources.map((s) => {
   const [name, used] = german.get(s.name) ?? Object.entries(USED).find(([key]) => s.name.includes(key))?.[1] ?? fail(`Describe this source in USED, or in "german" beside its "credit" in extras: ${s.name}`);

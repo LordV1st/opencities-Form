@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
-import { bitmapOf } from "../pictures.ts";
+import { bitmapOf, handOver } from "../pictures.ts";
 import { filmOf } from "./film.ts";
 
 const { clamp, degToRad, radToDeg } = THREE.MathUtils;
@@ -22,20 +22,24 @@ export type Eye = { at: THREE.Vector3; yaw: number; pitch: number; wide: number;
  * What is in it comes from whoever uses it. This part holds what every room needs: models and scans that load when they are wanted, the eye, the lens, and as many pixels as the device can manage.
  */
 export function roomOf({ renderer, small, still, file }: Host) {
-  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 1, 0.04, 160), film = filmOf(renderer, { small, still }), trash = new Set<{ dispose(): void }>(), pictures = new Set<THREE.Texture>();
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 1, 0.04, 160), film = filmOf(renderer, { small, still }), trash = new Set<{ dispose(): void }>();
   const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), size = new THREE.Vector2(), most = renderer.capabilities.getMaxAnisotropy();
   const eye: Eye = { at: new THREE.Vector3(0, 1.6, 0), yaw: 0, pitch: 0, wide: 70, high: 62 }, goal = { yaw: 0, pitch: 0, zoom: 1 };
   let zoom = 1, sharp = 1, width = 0, height = 0, middle = 0.5, time = 0, gone = false, spent: number[] = [], turned = 0;
   const keep = <T extends { dispose(): void }>(o: T) => { trash.add(o); return o; };
   scene.background = new THREE.Color(0, 0, 0);
 
-  /** Gives everything in a group back to the graphics chip. */
-  const drop = (group: THREE.Object3D) => group.traverse((o) => {
-    if (!(o instanceof THREE.Mesh)) return;
-    (o.geometry as THREE.BufferGeometry).dispose();
-    for (const m of [o.material].flat() as THREE.MeshStandardMaterial[]) { for (const t of [m.map, m.normalMap, m.roughnessMap, m.metalnessMap, m.aoMap]) t?.dispose(); m.dispose(); }
-    if (o instanceof THREE.InstancedMesh) o.dispose();
-  });
+  const texturesOf = (m: THREE.MeshStandardMaterial) => [m.map, m.normalMap, m.roughnessMap, m.metalnessMap, m.aoMap].filter((t) => t !== null && t !== undefined);
+  /** Gives everything in a group back to the graphics chip, except what the room keeps to the end. */
+  const drop = (group: THREE.Object3D) => {
+    const free = (o: { dispose(): void }) => { if (!trash.has(o)) o.dispose(); };
+    group.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      free(o.geometry);
+      for (const m of [o.material].flat() as THREE.MeshStandardMaterial[]) { if (trash.has(m)) continue; texturesOf(m).forEach(free); m.dispose(); }
+      if (o instanceof THREE.InstancedMesh) o.dispose();
+    });
+  };
 
   /** Turns the eye by hand. */
   const turn = (across: number, along: number) => { goal.yaw += across; goal.pitch = clamp(goal.pitch + along, -STEEP, STEEP); turned = time; };
@@ -49,30 +53,30 @@ export function roomOf({ renderer, small, still, file }: Host) {
     async picture(name: string, color: boolean) {
       const t = new THREE.Texture(await bitmapOf(await file(`${name}${small ? "-small" : ""}.webp`)));
       Object.assign(t, { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: Math.min(most, small ? 4 : 8), colorSpace: color ? THREE.SRGBColorSpace : THREE.NoColorSpace, flipY: false, needsUpdate: true });
-      if (gone) t.dispose(); else { renderer.initTexture(t); (t.image as ImageBitmap).close(); pictures.add(t); }
+      if (gone) t.dispose(); else handOver(renderer, keep(t));
       return t;
     },
     /** Lets go of a picture that is no longer needed. */
-    forget(t: THREE.Texture) { pictures.delete(t); t.dispose(); },
-    /** A 3D model that casts shadows and takes them. */
+    forget(t: THREE.Texture) { trash.delete(t); t.dispose(); },
+    /** A 3D model that casts shadows and takes them. The graphics chip has its pictures before anybody sees it. */
     async model(name: string) {
       const { scene: model } = await gltf.parseAsync(await (await file(`${name}${small ? "-small" : ""}.glb`)).arrayBuffer(), "");
-      model.traverse((o) => {
-        if (!(o instanceof THREE.Mesh)) return;
-        o.castShadow = o.receiveShadow = true;
-        for (const t of [o.material.map, o.material.normalMap]) if (t) t.anisotropy = Math.min(most, small ? 4 : 8);
-      });
+      const pictures = new Set<THREE.Texture>();
+      model.traverse((o) => { if (o instanceof THREE.Mesh) { o.castShadow = o.receiveShadow = true; for (const t of texturesOf(o.material)) pictures.add(t); } });
       model.updateMatrixWorld(true);
-      if (gone) drop(model);
+      if (gone) { drop(model); return model; }
+      for (const t of pictures) { t.anisotropy = Math.min(most, small ? 4 : 8); renderer.initTexture(t); }
+      // Several of them can share one unpacked file, so it goes only after all of them have it.
+      for (const t of pictures) handOver(renderer, t);
       return model;
     },
-    /** A lamp that throws shadows, from a spot to another. `wide` is half of its cone, in radians. */
+    /** A lamp that throws shadows, from a spot to another. `wide` is half of its cone, in radians. Its shadows are drawn again only when someone sets `needsUpdate` of its shadow, because that takes as long as a picture. */
     lamp(color: [number, number, number], wide: number, far: number) {
       const l = new THREE.SpotLight(0xffffff, 0, far, wide, 1, 2), side = SHADOW[small ? "small" : "large"];
       l.color.setRGB(...color);
       l.castShadow = true;
       l.shadow.mapSize.set(side, side);
-      Object.assign(l.shadow, { bias: -0.0015, normalBias: 0.02, radius: small ? 2 : 3 });
+      Object.assign(l.shadow, { bias: -0.0015, normalBias: 0.02, radius: small ? 2 : 3, autoUpdate: false, needsUpdate: true });
       l.shadow.camera.near = 0.25;
       scene.add(l, l.target);
       return keep(l);
@@ -84,10 +88,7 @@ export function roomOf({ renderer, small, still, file }: Host) {
     turn,
     zoom(by: number) { goal.zoom = clamp(goal.zoom * by, 0.45, 1.35); turned = time; },
     /** Turns the eye toward a direction, the short way around. */
-    look(yaw: number, pitch: number, share = 1) {
-      const way = Math.atan2(Math.sin(yaw - goal.yaw), Math.cos(yaw - goal.yaw));
-      goal.yaw += way * share; goal.pitch += (pitch - goal.pitch) * share;
-    },
+    look(yaw: number, pitch: number) { goal.yaw += Math.atan2(Math.sin(yaw - goal.yaw), Math.cos(yaw - goal.yaw)); goal.pitch = pitch; },
     /** The lens as it was before someone zoomed. */
     unzoom() { goal.zoom = 1; },
     /** Where the middle of the picture is, from 0 at the top to 1 at the bottom, for a page that covers a part of it. */
@@ -98,12 +99,8 @@ export function roomOf({ renderer, small, still, file }: Host) {
       const k = still ? 1 : 1 - Math.exp(-dt * 9);
       eye.yaw += (goal.yaw - eye.yaw) * k; eye.pitch += (goal.pitch - eye.pitch) * k; zoom += (goal.zoom - zoom) * k;
     },
-    /** Whether the eye still moves. */
-    get moving() { return Math.abs(goal.yaw - eye.yaw) + Math.abs(goal.pitch - eye.pitch) + Math.abs(goal.zoom - zoom) > 1e-4; },
     /** Whether a spot of the view, from -1 to 1 both ways, hits something. */
     hit(x: number, y: number, things: THREE.Object3D[]) { const ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(x, y), camera); return ray.intersectObjects(things, true)[0]?.object ?? null; },
-    /** Where a spot of the room is in the view, from 0 to 1 both ways, or null behind the eye. */
-    spot(at: THREE.Vector3) { const v = at.clone().project(camera); return v.z < 1 ? { x: v.x / 2 + 0.5, y: 0.5 - v.y / 2 } : null; },
     /** Puts the camera where the eye is. */
     aim(w: number, h: number) {
       // At least this much both ways, but a high screen doesn't become a fish's eye.
@@ -115,24 +112,25 @@ export function roomOf({ renderer, small, still, file }: Host) {
       camera.setViewOffset(w, h, 0, h * (0.5 - middle), w, h);
       camera.updateMatrixWorld();
     },
-    /** Draws the room. `ms` is how long the last picture took, or 0 for a photo, which gets every pixel. `light` is how far the lens is open. */
-    draw(ms: number, light: number) {
+    /** Draws the room. `ms` is how long the last picture took, or 0 for a photo, which gets every pixel. */
+    draw(ms: number) {
       if (ms > 1 && ms < 200) spent.push(ms);
       if (spent.length >= 40) { const mean = spent.reduce((a, b) => a + b, 0) / spent.length; spent = []; if (mean > SLOW && sharp > LEAST) { sharp = Math.max(LEAST, sharp * 0.85); width = 0; } }
       renderer.getDrawingBufferSize(size);
       const share = ms ? sharp : 1, w = Math.round(size.x * share), h = Math.round(size.y * share), { shadowMap } = renderer, before = { shadows: shadowMap.enabled, kind: shadowMap.type, clear: renderer.autoClear };
       if (w !== width || h !== height) film.size((width = w), (height = h));
       shadowMap.enabled = true; shadowMap.type = THREE.PCFShadowMap; renderer.autoClear = true;
-      try { film.draw(scene, camera, time, light); } finally { shadowMap.enabled = before.shadows; shadowMap.type = before.kind; renderer.autoClear = before.clear; }
+      try { film.draw(scene, camera, time); } finally { shadowMap.enabled = before.shadows; shadowMap.type = before.kind; renderer.autoClear = before.clear; }
     },
+    /** Gives back the memory that only pictures need, while nobody looks. The next one takes it again. */
+    sleep() { if (width) film.size(1, 1); width = 0; },
     /** Makes the programs for everything in the room, so the first picture doesn't stall. */
-    async ready() { const { shadowMap } = renderer, before = shadowMap.enabled; shadowMap.enabled = true; const made = renderer.compileAsync(scene, camera).catch(() => {}); shadowMap.enabled = before; await made; },
+    async ready() { const { shadowMap } = renderer, before = shadowMap.enabled; shadowMap.enabled = true; const made = Promise.all([renderer.compileAsync(scene, camera), film.ready()]).catch(() => {}); shadowMap.enabled = before; await made; },
     dispose() {
       gone = true;
       drop(scene); film.dispose();
-      for (const o of [...trash, ...pictures]) o.dispose();
+      for (const o of trash) o.dispose();
       scene.clear();
     },
   };
 }
-export type Room = ReturnType<typeof roomOf>;

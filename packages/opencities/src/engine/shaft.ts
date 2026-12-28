@@ -1,14 +1,12 @@
 import * as THREE from "three";
-import type { Bore } from "./inside/bore.ts";
-import { layerAt, valueAt } from "./inside/bore.ts";
-import type { Descent, Ride } from "./inside/descent.ts";
+import { type Bore, type Ride, rideAt } from "./inside/bore.ts";
+import type { Descent } from "./inside/descent.ts";
 import { builtFragment, builtVertex, HOLE, markFragment, markVertex, skyFragment, wipeFragment, wipeVertex } from "./shaft-shaders.ts";
-import { CABIN, cabinShape, HALF, leafShape, liningShape, RIM, rimShape, towerShape, WHEEL, wheelShape } from "./shaft-shapes.ts";
+import { BACK, CABIN, cabinShape, EYE, HALF, leafShape, liningShape, RIM, rimShape, towerShape, WHEEL, wheelShape } from "./shaft-shapes.ts";
 import type { Gap } from "./trees.ts";
 import { veilOver } from "./veil.ts";
 
-export type { Bore } from "./inside/bore.ts";
-export type { Ride } from "./inside/descent.ts";
+export type { Bore, Ride } from "./inside/bore.ts";
 type Uniforms = Record<string, THREE.IUniform>;
 type Host = {
   bore: Bore; /** The middle of the hole, x east and z south. */ at: { x: number; z: number }; ground: (x: number, z: number) => number;
@@ -71,14 +69,16 @@ export async function shaftOf({ bore, at, ground, renderer, scene, uniforms, sti
   let room: Descent | null = null, coming: Promise<Descent> | null = null, within = false, wish: { ride?: number[]; depth?: number } | null = null, rising = false, elapsed = 16;
   let middle = 0.5;
   const eye = new THREE.Vector3(), color = new THREE.Color(), way = new THREE.Vector3();
-  const now = (): Ride => (within && room ? room.now() : { depth, riding: Boolean(wish?.ride), layer: layerAt(bore, depth), degrees: valueAt(bore.heat, depth) });
-  const say = (ride = now()) => { const key = [Math.round(ride.depth * 10), ride.layer, ride.riding].join(); if (key !== told) { told = key; moved(ride); } };
+  const now = (): Ride => (within && room ? room.now() : rideAt(bore, depth, Boolean(wish?.ride)));
+  const say = () => { const ride = now(), key = [Math.round(ride.depth * 10), ride.layer, ride.riding].join(); if (key !== told) { told = key; moved(ride); } };
   /** Loads the room below. Without a connection the next ride tries it again. */
-  const load = () => (coming ??= import("./inside/descent.ts").then(({ descentOf }) => descentOf({ bore, renderer, small, still, held, file, wake, sky: () => color.copy(uniforms.uSky.value).lerp(uniforms.uHorizon.value, 0.35), moved: (ride) => { if (within) say(ride); } })).then((made) => { if (gone) { made.dispose(); throw new Error("The shaft is closed."); } room = made; room.place(middle); wake(); return made; }).catch((error) => { coming = null; throw error; }));
+  const load = () => (coming ??= import("./inside/descent.ts").then(({ descentOf }) => descentOf({ bore, renderer, small, still, held, file, wake, sky: () => color.copy(uniforms.uSky.value).lerp(uniforms.uHorizon.value, 0.35) })).then((made) => { if (gone) { made.dispose(); throw new Error("The shaft is closed."); } room = made; room.place(middle); wake(); return made; }).catch((error) => { coming = null; throw error; }));
   load().catch(() => {});
   /** Hands the page's wish to the room. */
   const pass = () => { if (!room || !wish) return; if (wish.ride) room.ride(wish.ride); else room.go(wish.depth ?? BELOW); wish = null; };
   const deep = () => wanted && !rising;
+  /** From the room back over the ground. */
+  const leave = () => { within = false; room?.sleep(); };
 
   return {
     bore, now,
@@ -113,8 +113,10 @@ export async function shaftOf({ bore, at, ground, renderer, scene, uniforms, sti
     up(paint: () => void) {
       if (this.inside && !still) { paint(); veil?.remove(); veil = veilOver(renderer.domElement); }
       room?.go(BELOW);
-      within = false; dive = depth = 0; wish = null; rising = true; say(); wake();
+      leave(); dive = depth = 0; wish = null; rising = true; say(); wake();
     },
+    /** The page shows something else, so the room gives back what its next picture can take again. */
+    rest() { room?.sleep(); },
     /** Looks around in the cabin, in pixels of a view this high. */
     drag(across: number, along: number, high: number) { if (within) room!.drag(across, along, high); wake(); },
     turn(across: number, along: number) { if (within) room!.turn(across, along); wake(); },
@@ -128,7 +130,7 @@ export async function shaftOf({ bore, at, ground, renderer, scene, uniforms, sti
       elapsed = ms;
       veil?.lift(FADES); veil = null;
       if (within && room) {
-        room.step(dt, flow); room.aim(width, height);
+        room.step(dt, flow); room.aim(width, height); say();
         return true;
       }
       const was = open;
@@ -138,8 +140,7 @@ export async function shaftOf({ bore, at, ground, renderer, scene, uniforms, sti
       const down = deep() && Boolean(wish), most = room && open > 0.98 ? 1 : WAITS;
       if (down && !dive && from.distanceTo(base) > NEAR) dive = 0.5;
       if (still) dive = Number(down && most === 1); else if (down) dive = Math.max(dive, Math.min(most, dive + dt / DIVES)); else dive = Math.max(0, dive - dt / DIVES);
-      depth = (BELOW + RIM) * smoothstep(dive, 0.78, 1);
-      const y = RIM - depth;
+      const y = RIM - (BELOW + RIM) * smoothstep(dive, 0.78, 1);
       depth = Math.max(0, -y);
       uCabin.value = cabin.position.y = y;
       rope.position.y = y + CABIN.tall + 0.9; rope.scale.y = WHEEL.high - 0.2 - rope.position.y;
@@ -152,10 +153,10 @@ export async function shaftOf({ bore, at, ground, renderer, scene, uniforms, sti
     },
     /** Takes the camera over while people fly in or out. Before, it looks at the map. */
     camera(camera: THREE.PerspectiveCamera, lookAt: THREE.Vector3, width: number, height: number) {
-      if (within || !dive || !room && !dive) return;
+      if (within || !dive) return;
       // Down in front of the cabin, in through its open side, and there it looks north, as the room below begins.
-      const y = base.y + uCabin.value + 1.62, t = smootherstep(dive, 0, 1), s = 1 - t, { x, y: high, z } = camera.position;
-      eye.set(s * s * s * x + (1 - s * s * s) * base.x, s * s * high + 2 * s * t * (base.y + 7) + t * t * y, s * s * z + 2 * s * t * (base.z + 26) + t * t * (base.z - 0.45));
+      const y = base.y + uCabin.value + EYE, t = smootherstep(dive, 0, 1), s = 1 - t, { x, y: high, z } = camera.position;
+      eye.set(s * s * s * x + (1 - s * s * s) * base.x, s * s * high + 2 * s * t * (base.y + 7) + t * t * y, s * s * z + 2 * s * t * (base.z + 26) + t * t * (base.z - BACK));
       way.set(base.x, y - 0.5 - 0.2 * t, base.z - 1 - 12 * smoothstep(dive, 0.5, 0.9));
       lookAt.lerp(way, smoothstep(dive, 0, 0.45));
       camera.position.copy(eye);
@@ -170,7 +171,7 @@ export async function shaftOf({ bore, at, ground, renderer, scene, uniforms, sti
       if (within && room) {
         room.draw(photo ? 0 : elapsed);
         // All the way up: this picture fades, and the next one is the city again.
-        if (!photo && rising && room.depth <= BELOW + 0.05) { if (!still) veil = veilOver(renderer.domElement); within = false; dive = still ? 0 : 1; wake(); }
+        if (!photo && rising && room.depth <= BELOW + 0.05) { if (!still) veil = veilOver(renderer.domElement); leave(); dive = still ? 0 : 1; wake(); }
         return;
       }
       const alone = dive > 0 && eye.y < base.y + RIM - 0.4, away: THREE.Object3D[] = [];
@@ -179,7 +180,7 @@ export async function shaftOf({ bore, at, ground, renderer, scene, uniforms, sti
       lining.material.stencilFunc = alone ? THREE.AlwaysStencilFunc : THREE.EqualStencilFunc;
       sky.visible = alone;
       try { paint(); } finally { for (const o of away) o.visible = true; }
-      if (!photo && dive === 1 && room && deep()) { if (!still) veil = veilOver(renderer.domElement); within = true; room.show(true, true); pass(); wake(); }
+      if (!photo && dive === 1 && room && deep()) { if (!still) veil = veilOver(renderer.domElement); within = true; pass(); wake(); }
     },
     dispose() { gone = true; scene.remove(group); veil?.remove(); room?.dispose(); for (const o of trash) o.dispose(); },
   };
