@@ -281,6 +281,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   await breath();
   life.signal.throwIfAborted();
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  /** Someone holds the city still, with `pause`. */
+  let paused = false;
 
   const box = document.createElement("div");
   box.style.cssText = "position:relative;width:100%;height:100%;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none";
@@ -931,6 +933,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   const draw = (now: number) => {
     frame = 0;
     const elapsed = now - before, dt = Math.max(0, Math.min(0.05, elapsed / 1000 || 0)), follow = still ? 1 : Math.min(1, dt * 9);
+    // What moves by itself, such as cars, clouds and rotors. The camera, and whatever fades in or out, goes on while someone holds the city still.
+    const flow = still || paused ? 0 : dt;
     before = now;
     if (mark) {
       mark.step(dt, cam.distance);
@@ -947,7 +951,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     edgeOf();
     if (person) {
       headset?.sense(dt, elapsed);
-      look.copy(person.step(dt, camera));
+      look.copy(person.step(dt, camera, flow));
       if (headset) { headset.place(); city.scale.value = headset.scale(); }
       city.far.value = (air || headset?.far || 3200) * city.sight();
       city.follow(camera.position, look, 60, headset?.far);
@@ -970,8 +974,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     // While roaming, the spot is where the eye is. On the map it is a little in front of the middle, where people see the most, less so from farther than `full` meters.
     const roams = Boolean(person || vehicle?.frame), eye = camera.position, away = roams ? Math.max(0, eye.y - city.ground(eye.x, eye.z)) : cam.distance;
     const spotNear = (share: number, full: number) => { const k = roams ? 1 : share * Math.min(1, full / Math.max(1, cam.distance)); return [look.x + (eye.x - look.x) * k, look.z + (eye.z - look.z) * k] as const; };
-    if (fields?.step(still ? 0 : dt, ...spotNear(0.35, 260), away)) wake();
-    turbines?.step(still ? 0 : dt);
+    if (fields?.step(flow, ...spotNear(0.35, 260), away)) wake();
+    turbines?.step(still ? 0 : dt, flow);
     things?.step(...spotNear(0.3, 300), away, camera, height);
     if (parked?.step(camera)) wake();
     solar?.step(still ? 0 : dt, camera.position);
@@ -979,11 +983,11 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     overlay?.step(still ? 0 : dt);
     if (roofPaint?.step(still ? 0 : dt, look.x, look.z)) wake();
     trails?.step(still ? 0 : dt, cam.distance, roams);
-    road?.step(dt, camera.position, Boolean(person || vehicle));
+    road?.step(flow, camera.position, Boolean(person || vehicle));
     charging?.step(still ? 0 : dt, camera.position);
     if (buses) {
       const at = person?.at ?? vehicle?.frame, walking = Boolean(at);
-      if (buses.step(still ? 0 : dt, look, cam.distance, at ? { at, ...(person?.lights() ?? { signals: [], round: 0 }) } : null, camera.position)) wake();
+      if (buses.step(flow, look, cam.distance, at ? { at, ...(person?.lights() ?? { signals: [], round: 0 }) } : null, camera.position)) wake();
       const what = busInfo?.what;
       if (what) {
         const spot = buses.anchor(what, walking);
@@ -995,10 +999,10 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
         }
       }
     }
-    city.pictures.update(renderer, dt, place.center[0], still, wake);
+    city.pictures.update(renderer, dt, place.center[0], still, wake, flow);
     // Other traffic still moves, but not through the car that the view follows.
     city.avoid(vehicle?.frame ?? null);
-    if (city.update(still ? 0 : dt)) wake();
+    if (city.update(flow)) wake();
     // The highlight fades to an outline, so the building's own colors show.
     glow.material.opacity = still ? 0 : 0.42 * Math.max(0, Math.min(1, 2.2 - (now - chosenAt) / 900));
     edge.material.opacity = still ? 0.6 : Math.max(0.3, Math.min(1, 3 - (now - chosenAt) / 1200));
@@ -1009,7 +1013,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     if (next) {
       const riding = Boolean(person || vehicle?.frame);
       next.look(camera, look, riding ? 2200 : 900 + cam.distance * 2);
-      next.step(settle, still ? 0 : dt, !!person);
+      next.step(settle, flow, !!person);
     }
     paint();
     city.finish(renderer);
@@ -1799,7 +1803,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
         const { roadOf } = await import("./road.ts");
         // Newer events may have come while this was loading.
         if (gone() || roadNews !== next.events) return road?.all() ?? [];
-        road ??= roadOf({ routes: city.routes, ground: city.surface, scene: city.scene, skin: city.skin, scale: city.scale, dense: () => renderer.getPixelRatio(), spot: from, from: latLon, still, wake, rest: breath });
+        road ??= roadOf({ routes: city.routes, ground: city.surface, scene: city.scene, skin: city.skin, scale: city.scale, dense: () => renderer.getPixelRatio(), spot: from, from: latLon, wake, rest: breath });
         const had = road.chosen, told = road.tell(next.events);
         city.heed(road.parts());
         if (had && !road.chosen) onRoad?.(null);
@@ -1820,6 +1824,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     trafficAt(clock?: number) { const at = city.trafficClock(clock); if (clock !== undefined) wake(); return at === null ? null : { clock: at, vehicles: city.trafficState.filter((c) => c.seen).length }; },
     /** Every bus that is out right now. With a number, the timetable's clock is set to it first, in seconds after midnight, for pictures and tests. */
     buses(clock?: number, pace?: number) { if (!buses) return null; const at = buses.clock(clock, pace); wake(); return { clock: at, buses: buses.buses(), lines: buses.lines(), open: (what: import("./buses.ts").What) => { busInfo?.open(what); }, enter: () => busInfo?.enter() ?? false, stops: buses.file.stops.map((s, i) => ({ stop: i, name: s.name, letter: s.letter })) }; },
+    /** Holds everything still that moves by itself: cars, buses, trains, clouds, water, plants and rotors. Buses and trains catch up with the clock every half a minute, as for people who prefer less motion. */
+    pause(on: boolean) { paused = on; wake(); },
     /** Rain or snow as in a picture book, or with numbers the weather that there really is, which also turns the wind turbines. */
     weather(w: Weather) { weather = w; city.setWeather(w); next?.setWeather(w); turbines?.blow(effectsOf(w).wind); wake(); },
     /** Draw an externally simulated vehicle. The caller supplies every position and decides when to move. */

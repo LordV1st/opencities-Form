@@ -100,7 +100,9 @@ export function nearby(spots: Spot[], folder: string, host: Host, wake: () => vo
       let sheet: THREE.Texture = blank;
       blank.needsUpdate = true;
       if (image) {
-        sheet = new THREE.Texture(await createImageBitmap(new Blob([image], { type: "image/webp" })));
+        // A picture with relief keeps its heights where others say how solid they are, so they must not darken its colors.
+        const file = new Blob([image], { type: "image/webp" });
+        sheet = new THREE.Texture(await createImageBitmap(file, { premultiplyAlpha: "none" }).catch(() => createImageBitmap(file)));
         Object.assign(sheet, { flipY: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 8, needsUpdate: true });
       }
       const side = host.small ? 1024 : 2048, drawn = sheet.image as { width: number; height: number };

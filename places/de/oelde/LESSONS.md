@@ -160,3 +160,15 @@ The map began as a square of 6 km around the market square, and the villages of 
 - **Cut flat ground into larger squares.** The map is flat under the pitch in squares of 8 m, so `squares: 4` in `putYard` made its file a third smaller, and on phones the turf kept its picture. Check first that the ground is flat there: under the tennis courts it isn't.
 - **Look at a detailed house from far away too.** Above 5,000 triangles the site joins small pieces, and the fine steps of the white gable became large ones. With fewer, wider strips the clubhouse stays whole, and `trim` lays smooth boards over them up close.
 - **Give a pitch no id of its own.** A model with an id is solid up to its highest point, so people could neither walk on the pitch nor tap the stand behind its floodlights. Only the hut has one, in `eigene-seite/korrekturen.json`.
+
+## The town hall
+
+`node site/scripts/art/oelde-rathaus.mjs` draws it as three models, `neubau`, `altbau` and `hof`. Name one of them to draw only that, and run them side by side to save time.
+
+- **Few models that share their pictures are lighter than many.** Every model that is open keeps its own copy of its pictures in memory. Three models instead of five halved what a phone loads.
+- **Keep 1.6 cm between surfaces that lie on each other,** and 3 cm between a sign and its letters. Corners are rounded to 8 mm, so anything closer flickers.
+- **Draw a letter as one outline with a hole.** Made of several small pieces, a P turned into an F when the model was simplified for phones.
+- **A building on pillars needs `gates`.** With `open`, people walk through every wall and stand in an empty shell. Gates along the ways under it, listed in `WAYS`, leave the walls solid. On an open side they reach 0.9 m past the wall, and at a wall they end 0.35 m before it.
+- **Close every court and passage from all sides.** What only shows from one side is black or missing from the other. Walk through each passage both ways and look back.
+- **Windows close together get nearly the same tint,** and so light up together after dark. The council hall's curtain has a lit tint of its own, so its window glows as a whole.
+- **Read pictures back from `sharp` with only their width, height and channels.** Passing on everything it reports washed the colors out on phones.

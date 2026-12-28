@@ -72,8 +72,8 @@ export function skyPictures() {
     set(t: Time) { hour = t; },
     /** Fills the sky with as much cloud as there really is, and lets the wind move it. */
     air(next: Effects) { weather = next; uniforms.uPlain.value = next.plain; },
-    update(renderer: THREE.WebGLRenderer, dt: number, latitude: number, still: boolean, wake: () => void) {
-      if (pictures) return pictures.update(hour, dt, latitude, weather);
+    update(renderer: THREE.WebGLRenderer, dt: number, latitude: number, still: boolean, wake: () => void, flow = dt) {
+      if (pictures) return pictures.update(hour, dt, latitude, weather, flow);
       if (started || closed) return;
       started = true;
       if (!renderer.extensions.has("EXT_color_buffer_float") && !renderer.extensions.has("EXT_color_buffer_half_float")) return;

@@ -17,10 +17,10 @@ function reach(ray: THREE.Ray, shape: Float32Array) {
   return near;
 }
 
-/** Where a spot is in a gate: how far along it and to the side of its middle line. Null past its ends or over its ceiling. */
-export function inGate(g: Gate, x: number, y: number, z: number) {
-  const dx = g.bx - g.ax, dz = g.bz - g.az, long = Math.hypot(dx, dz), along = ((x - g.ax) * dx + (z - g.az) * dz) / long;
-  return along < 0 || along > long || y > g.top ? null : { along, side: ((x - g.ax) * dz - (z - g.az) * dx) / long, sin: dz / long, cos: -dx / long };
+/** Where a spot is in a gate: how far along it and to the side of its middle line, and how far past its ends. Null over its ceiling, or further past than `slack`. */
+export function inGate(g: Gate, x: number, y: number, z: number, slack = 0) {
+  const dx = g.bx - g.ax, dz = g.bz - g.az, long = Math.hypot(dx, dz), along = ((x - g.ax) * dx + (z - g.az) * dz) / long, past = along - Math.max(0, Math.min(long, along));
+  return Math.abs(past) > slack || y > g.top ? null : { along, past, side: ((x - g.ax) * dz - (z - g.az) * dx) / long, sin: dz / long, cos: -dx / long };
 }
 
 const hull = (points: THREE.Vector2[]) => {

@@ -433,8 +433,8 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
     /** Puts someone with a headset down where they pointed. */
     land(spot: Landing) { if (!ready()) return; at.set(spot.x, spot.y, spot.z); pack = air = soaring = high = false; rising = 0; say(); },
     look(dx: number, dy: number) { alone = HAND; yaw -= dx * 0.005; pitch = Math.max(-0.5, Math.min(1.2, pitch + dy * 0.004)); },
-    /** Moves the person one step, and puts the camera behind them. */
-    step(dt: number, camera: THREE.PerspectiveCamera) {
+    /** Moves the person one step, and puts the camera behind them. `flow` is the time for what moves by itself, 0 while the city is held still. */
+    step(dt: number, camera: THREE.PerspectiveCamera, flow = dt) {
       const safe = ready(), before = at.y, { x: wasX, z: wasZ } = at;
       if (safe) refresh(at.x, at.z);
       // Only traffic that could be reached in this step.
@@ -530,7 +530,7 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
       }
       if (dt > 0) swift += (Math.min(1000, Math.hypot(at.x - wasX, at.z - wasZ) / dt) - swift) * Math.min(1, dt * 4);
       streets.follow(at.x, at.z);
-      posts.follow(at.x, at.z, dt);
+      posts.follow(at.x, at.z, flow);
       shops?.follow(renderer, at.x, at.z, street ? contact : undefined);
       lens = camera;
       const coupe = driving && !car!.seat;

@@ -72,7 +72,7 @@ test("while people look at the turbines, a dot over each one takes the tap from 
   const t = stand(), camera = new THREE.PerspectiveCamera(50, 1, 4, 40_000), [first] = t.status(), all = file().turbines, high = first.y + all[0].hub + all[0].rotor / 2 + 12, tap = () => t.under(400, 400, camera, 800, 800, 4);
   camera.position.set(first.x, high, first.z + 9000); camera.lookAt(first.x, high, first.z); camera.updateMatrixWorld();
   assert.equal(tap()?.dot, undefined, "no dot without the layer"); assert.equal(t.on, false);
-  t.show(true); for (let i = 0; i < 20; i++) t.step(0.1); assert.equal(t.on, true); assert.equal(tap()?.id, all[0].id); assert.equal(tap().dot.y, t.status().find((s) => s.id === all[0].id).y + all[0].hub, "it stands for the hub");
+  const before = t.status(); t.show(true); for (let i = 0; i < 20; i++) t.step(0.1, 0); assert.deepEqual(t.status(), before, "the dots come while the rotors are held still"); assert.equal(t.on, true); assert.equal(tap()?.id, all[0].id); assert.equal(tap().dot.y, t.status().find((s) => s.id === all[0].id).y + all[0].hub, "it stands for the hub");
   t.choose(all[0].id); t.show(false); assert.equal(t.chosen, null, "it is let go with the layer"); for (let i = 0; i < 40; i++) t.step(0.1); assert.equal(tap()?.dot, undefined); t.dispose();
 });
 

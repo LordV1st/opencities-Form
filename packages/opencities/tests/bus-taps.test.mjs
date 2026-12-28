@@ -43,6 +43,8 @@ test("where nothing moves, the buses and their times still keep up with the cloc
   t.mock.timers.setTime(Date.UTC(2027, 0, 12, 8, 30)); step(0);
   assert.equal(buses.clock(), 8.5 * 3600);
   assert.ok(buses.buses().length);
+  t.mock.timers.setTime(Date.UTC(2027, 0, 12, 8, 30, 20)); step(0); step(0.05);
+  assert.equal(buses.clock(), 8.5 * 3600 + 20, "once the city goes on, they catch up at once instead of a few seconds later");
 });
 
 test("the lines someone chose come back after the card of a stop closes", () => {
