@@ -1,11 +1,11 @@
 import * as THREE from "three";
 import { buildingGeometry, flatGeometry, roadGeometry, type SceneData } from "./build.ts";
 import { compact, letGo } from "./corners.ts";
-import { treeShapes } from "./detail.ts";
+import { onPhone, treeShapes } from "./detail.ts";
 import { pairs } from "./facades.ts";
 import { tileOf } from "./grid.ts";
 import { type Deck, decksOf, type Ground, paintFlat } from "./hills.ts";
-import { buildLight, type Time } from "./light.ts";
+import { buildLight, type Daylight } from "./light.ts";
 import { bytesOf, picture } from "./pictures.ts";
 import { skyPictures } from "./sky.ts";
 import { type Part, partGeometry } from "./parts.ts";
@@ -78,7 +78,7 @@ function groundGeometry(up: Float32Array, [x0, z0, wide, deep]: number[], [i0, j
 }
 
 export type WorldStatus = { full: number; simple: number; waiting: number; failed: number };
-export type WorldView = { pose: () => CameraPose; status: () => WorldStatus; setTime: (time: Time) => void; remove: () => void };
+export type WorldView = { pose: () => CameraPose; status: () => WorldStatus; setTime: (time: Daylight) => void; remove: () => void };
 
 /** Draws the shared map inside an element that has a height. */
 export function mountWorld(el: HTMLElement, { base = "/world", camera: start, onStatus, onError }: { base?: string; camera: CameraPose; onStatus?: (status: WorldStatus) => void; onError?: (error: Error) => void }): WorldView {
@@ -88,7 +88,7 @@ export function mountWorld(el: HTMLElement, { base = "/world", camera: start, on
   const renderer = new THREE.WebGLRenderer({ canvas: view, antialias: true, stencil: true, powerPreference: "high-performance" });
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
   THREE.ColorManagement.enabled = false;
-  const small = matchMedia("(pointer: coarse)").matches || innerWidth < 700, life = new AbortController();
+  const small = onPhone(), life = new AbortController();
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(38, 1, 4, 60_000), light = buildLight();
 
   // Positions count from where the view opened. A trip of hundreds of kilometers will need to move this along with the camera.
@@ -369,7 +369,7 @@ export function mountWorld(el: HTMLElement, { base = "/world", camera: start, on
   return {
     pose: () => ({ at: [lat0 - goal.z / M, lon0 + goal.x / across0], facing: (-goal.angle * 180) / Math.PI, rise: goal.rise, distance: goal.distance }),
     status,
-    setTime: (t) => { light.set(t); pictures.set(t); wake(); },
+    setTime: (t) => { pictures.set(light.set(t)); wake(); },
     remove() {
       closed = true;
       life.abort();

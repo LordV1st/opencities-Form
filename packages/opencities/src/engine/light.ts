@@ -2,8 +2,20 @@ import * as THREE from "three";
 import { LIGHT, SUN } from "./shaders.ts";
 
 export type Time = "sunrise" | "noon" | "afternoon" | "sunset" | "night";
+/** Where the sun stands at some moment, in degrees: how high, which is below 0 once it has set, and in which direction of the compass. */
+export type Sun = { up: number; toward: number };
+/** One of the lights with a name, or the light of any moment of a day. */
+export type Daylight = Time | Sun;
 type Spot = readonly [east: number, up: number, south: number];
-type Hour = {
+export type Hour = {
+  /** How high the sun is, in degrees, also at night, when the disc in the sky is the moon. */
+  height: number;
+  /** Whether it is still on its way up, which gives a low sun other colors, and whether the moon shines instead. */
+  morning: boolean; moon: boolean;
+  /** A closed sky, in linear units. At night it holds the light of the town. */
+  pale: Spot;
+  /** How bright the sun makes the clouds, and how much of its color spreads over the whole sky. */
+  clouds: readonly [bright: number, spread: number];
   sky: string; mid: string; horizon: string; storm: string;
   /** Where the light comes from, which sets every shadow. Never very low, or shadows would cross the whole city. */
   sun: Spot;
@@ -18,16 +30,49 @@ type Hour = {
   dark: number; night: number;
 };
 
+type Light = Omit<Hour, "height" | "morning" | "moon">;
 /** Every place starts in the afternoon. */
-export const HOURS: Record<Time, Hour> = {
-  sunrise: { sky: "#6b8fbd", mid: "#d9b7bd", horizon: "#f7cfa6", storm: "#8f929d", sun: [0.8, 0.42, 0.28], disc: [0.9, 0.1, 0.32], beam: [1.0, 0.76, 0.52], shade: [0.84, 0.82, 0.92], ground: [0.92, 0.82, 0.78], glare: [1.0, 0.72, 0.42], dark: 0.3, night: 0.12 },
-  noon: { sky: "#2f78c0", mid: "#8fc0e2", horizon: "#dbe8ef", storm: "#aab2ba", sun: [-0.12, 0.92, 0.42], disc: [-0.12, 0.92, 0.42], beam: [1.0, 0.97, 0.9], shade: [1.02, 1.03, 1.05], ground: [1.06, 1.06, 1.06], glare: [1.0, 0.97, 0.88], dark: 0.4, night: 0 },
-  afternoon: { sky: LIGHT.sky, mid: LIGHT.mid, horizon: LIGHT.horizon, storm: LIGHT.storm, sun: SUN, disc: [-0.62, 0.3, 0.5], beam: [1.0, 0.91, 0.76], shade: [1, 1, 1], ground: [1, 1, 1], glare: [1.0, 0.85, 0.6], dark: 0.36, night: 0 },
-  sunset: { sky: "#39507f", mid: "#c08791", horizon: "#f3a265", storm: "#7a7480", sun: [-0.84, 0.4, 0.24], disc: [-0.94, 0.07, 0.27], beam: [1.0, 0.6, 0.32], shade: [0.72, 0.64, 0.76], ground: [0.86, 0.68, 0.62], glare: [1.0, 0.58, 0.26], dark: 0.32, night: 0.22 },
-  night: { sky: "#050a17", mid: "#0c1630", horizon: "#1d2943", storm: "#151a26", sun: [-0.5, 0.7, 0.5], disc: [-0.62, 0.42, 0.5], beam: [0.13, 0.17, 0.27], shade: [0.2, 0.25, 0.4], ground: [0.17, 0.21, 0.32], glare: [0.3, 0.37, 0.5], dark: 0.25, night: 1 },
+const LIGHTS: Record<Time, Light> = {
+  sunrise: { pale: [0.35, 0.335, 0.36], clouds: [0.8, 0.76], sky: "#6b8fbd", mid: "#d9b7bd", horizon: "#f7cfa6", storm: "#8f929d", sun: [0.8, 0.42, 0.28], disc: [0.9, 0.1, 0.32], beam: [1.0, 0.76, 0.52], shade: [0.84, 0.82, 0.92], ground: [0.92, 0.82, 0.78], glare: [1.0, 0.72, 0.42], dark: 0.3, night: 0.12 },
+  noon: { pale: [0.67, 0.695, 0.73], clouds: [0.8, 0.16], sky: "#2f78c0", mid: "#8fc0e2", horizon: "#dbe8ef", storm: "#aab2ba", sun: [-0.12, 0.92, 0.42], disc: [-0.12, 0.92, 0.42], beam: [1.0, 0.97, 0.9], shade: [1.02, 1.03, 1.05], ground: [1.06, 1.06, 1.06], glare: [1.0, 0.97, 0.88], dark: 0.4, night: 0 },
+  afternoon: { pale: [0.57, 0.595, 0.63], clouds: [1.25, 0.16], sky: LIGHT.sky, mid: LIGHT.mid, horizon: LIGHT.horizon, storm: LIGHT.storm, sun: SUN, disc: [-0.62, 0.3, 0.5], beam: [1.0, 0.91, 0.76], shade: [1, 1, 1], ground: [1, 1, 1], glare: [1.0, 0.85, 0.6], dark: 0.36, night: 0 },
+  sunset: { pale: [0.24, 0.215, 0.235], clouds: [0.8, 0.76], sky: "#39507f", mid: "#c08791", horizon: "#f3a265", storm: "#7a7480", sun: [-0.84, 0.4, 0.24], disc: [-0.94, 0.07, 0.27], beam: [1.0, 0.6, 0.32], shade: [0.72, 0.64, 0.76], ground: [0.86, 0.68, 0.62], glare: [1.0, 0.58, 0.26], dark: 0.32, night: 0.22 },
+  night: { pale: [0.027, 0.031, 0.044], clouds: [0.08, 0.35], sky: "#050a17", mid: "#0c1630", horizon: "#1d2943", storm: "#151a26", sun: [-0.5, 0.7, 0.5], disc: [-0.62, 0.42, 0.5], beam: [0.13, 0.17, 0.27], shade: [0.2, 0.25, 0.4], ground: [0.17, 0.21, 0.32], glare: [0.3, 0.37, 0.5], dark: 0.25, night: 1 },
 };
 
-const at = (v: Spot) => new THREE.Vector3(...v), color = (c: string) => new THREE.Color(c);
+/** The blue between sunset and night. It has no name of its own, only moments pass through it. The sun has gone and the moon isn't up yet, so there is no beam and no shadow. */
+const DUSK: Light = { ...LIGHTS.sunset, pale: [0.09, 0.098, 0.14], clouds: [0.31, 0.48], sky: "#1b2c56", mid: "#465079", horizon: "#97808c", storm: "#3f4456", beam: [0, 0, 0], shade: [0.42, 0.45, 0.62], ground: [0.42, 0.42, 0.54], glare: [0, 0, 0], dark: 0, night: 0.72 };
+
+const at = (v: Spot) => new THREE.Vector3(...v), color = (c: string) => new THREE.Color(c), { degToRad, lerp, radToDeg, smoothstep } = THREE.MathUtils;
+/** With the sun this far below the horizon, in degrees, the light is that of dusk, where the moon takes over, and then that of the night. */
+const BLUE = -4.5;
+export const NIGHT = -9;
+export const HOURS = Object.fromEntries(Object.entries(LIGHTS).map(([name, light]) => { const moon = name === "night"; return [name, { ...light, height: moon ? NIGHT : radToDeg(Math.asin(at(light.disc).normalize().y)), morning: name === "sunrise", moon }]; })) as Record<Time, Hour>;
+
+/** A direction with length 1, from its height and its direction of the compass in degrees. */
+const spotOf = (up: number, toward: number): Spot => { const [a, b] = [up, toward].map(degToRad); return [Math.sin(b) * Math.cos(a), Math.sin(a), -Math.cos(b) * Math.cos(a)]; };
+
+/** The light of a moment, between the two lights above whose sun is a little lower and a little higher. */
+export function hourOf(time: Daylight): Hour {
+  if (typeof time === "string") return HOURS[time];
+  const { up, toward } = time, { night, afternoon, noon } = HOURS, morning = toward < 180, moon = up < BLUE, low = morning ? HOURS.sunrise : HOURS.sunset;
+  const [from, to, start, end] = moon ? [night, DUSK, NIGHT, BLUE] as const : up < 3 ? [DUSK, low, BLUE, 3] as const : up < 12 ? [low, afternoon, 3, 12] as const : [afternoon, noon, 12, 50] as const, k = smoothstep(up, start, end);
+  const spot = (a: Spot, b: Spot): Spot => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)], hue = (a: string, b: string) => `#${color(a).lerp(color(b), k).getHexString()}`;
+  return {
+    height: Math.max(NIGHT, up), morning, moon, pale: spot(from.pale, to.pale), clouds: [lerp(from.clouds[0], to.clouds[0], k), lerp(from.clouds[1], to.clouds[1], k)],
+    sky: hue(from.sky, to.sky), mid: hue(from.mid, to.mid), horizon: hue(from.horizon, to.horizon), storm: hue(from.storm, to.storm),
+    sun: moon ? night.sun : spotOf(Math.max(up, 25 + 0.45 * Math.max(0, up)), toward), disc: moon ? night.disc : spotOf(up, toward),
+    beam: spot(from.beam, to.beam), shade: spot(from.shade, to.shade), ground: spot(from.ground, to.ground), glare: spot(from.glare, to.glare),
+    dark: lerp(from.dark, to.dark, k), night: lerp(from.night, to.night, k),
+  };
+}
+
+/** How far the sun moves from one light to another, in degrees. All of the night is one light. */
+export const wayOf = (a: Hour, b: Hour) => Math.max(Math.abs(a.height - b.height), radToDeg(at(a.disc).angleTo(at(b.disc))));
+/** After a longer way than this, in degrees, the sun fades out and in again. On a shorter one it takes its shadows and the sky along. */
+export const JUMP = 15;
+/** Drawing all shadows again is a lot of work, so while the sun moves on, it waits for this much of a full step in between, which is about 0.15 seconds. */
+const APART = 0.4;
 
 /** One city's light. Every material shares these uniforms, so a new time of day reaches all of them at once. */
 export function buildLight() {
@@ -39,19 +84,27 @@ export function buildLight() {
     uDark: { value: start.dark }, uNight: { value: start.night },
   };
   const clear = color(start.horizon), stormy = color(start.storm), beam = at(start.beam), glare = at(start.glare);
-  let hour = start, turned = true, up = 1, dark = start.dark;
+  let hour = start, /** The hour whose sun shines. */ shines = start, up = 1, dark = start.dark, waited = APART;
   return {
     uniforms,
-    set(time: Time) { if (HOURS[time] === hour) return; hour = HOURS[time]; turned = false; },
+    set: (time: Daylight) => (hour = hourOf(time)),
     /** Moves the light a step toward the chosen time. `lift` is how much light gray clouds scatter into the shade. `turn` runs once, when the light has moved to its new place. */
     settle(step: number, storm: number, turn: () => void, lift = 0) {
       const u = uniforms;
-      // The sun fades out, moves while nobody can see it, and fades back in, so shadows never jump.
-      if (!turned) {
-        up = Math.max(0, up - step);
-        if (up <= 0) { u.uSun.value.set(...hour.sun).normalize(); u.uDisc.value.set(...hour.disc).normalize(); beam.set(...hour.beam); glare.set(...hour.glare); dark = hour.dark; turned = true; turn(); }
+      const waits = shines !== hour, far = waits && wayOf(shines, hour) > JUMP;
+      waited += step;
+      // After a long way the sun fades out, moves while nobody can see it, and fades back in, so shadows never jump.
+      if (far) up = Math.max(0, up - step);
+      if (waits && (far ? up <= 0 : waited >= APART)) {
+        if (far) { beam.set(...hour.beam); glare.set(...hour.glare); dark = hour.dark; }
+        shines = hour;
+        u.uDisc.value.set(...hour.disc).normalize();
+        const sun = at(hour.sun).normalize();
+        // The moon stands still all night, and so do its shadows.
+        if (!sun.equals(u.uSun.value)) { u.uSun.value.copy(sun); waited = 0; turn(); }
       }
-      if (turned) up = Math.min(1, up + step);
+      if (!far || shines === hour) up = Math.min(1, up + step);
+      beam.lerp(at(shines.beam), step); glare.lerp(at(shines.glare), step); dark += (shines.dark - dark) * step;
       u.uBeam.value.copy(beam).multiplyScalar(up); u.uGlare.value.copy(glare).multiplyScalar(up); u.uDark.value = dark * up;
       u.uSky.value.lerp(color(hour.sky), step); u.uMid.value.lerp(color(hour.mid), step);
       clear.lerp(color(hour.horizon), step); stormy.lerp(color(hour.storm), step);
