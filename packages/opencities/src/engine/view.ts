@@ -58,6 +58,8 @@ export type Options = {
   label?: string;
   /** A line at the bottom of the card of a stop or a bus, in the page's own words, such as that the times aren't live. */
   busNote?: string;
+  /** What screen readers call the × of that card. */
+  busClose?: string;
   /** The page names the sources of the map itself, where people see them, so the map leaves out its own line. The licenses require one of the two. */
   ownCredit?: boolean;
   /** `tapped` is true when someone clicked it on the map, and false when a search, a link or the page chose it. */
@@ -184,7 +186,7 @@ export function landingChecks(resolve: () => void) {
   };
 }
 
-async function start(el: HTMLElement, { place: id, base = "https://opencities.dev/places", label, onPick, onStop, onTileError, streamBuildings, requireSquares, camera: initialPose, onEdge, onBuses, onLayer, onField, onTurbine, onSolar, onStreet, onArea, onRoof, onTrail, onCharging, onRoad, season, busNote, ownCredit }: Options, life: AbortController) {
+async function start(el: HTMLElement, { place: id, base = "https://opencities.dev/places", label, onPick, onStop, onTileError, streamBuildings, requireSquares, camera: initialPose, onEdge, onBuses, onLayer, onField, onTurbine, onSolar, onStreet, onArea, onRoof, onTrail, onCharging, onRoad, season, busNote, busClose, ownCredit }: Options, life: AbortController) {
   const gone = () => life.signal.aborted;
   const folder = `${base}/${id}`;
   const get = async <T>(name: string, fallback?: T, request?: RequestInit, at = folder): Promise<T> => {
@@ -512,14 +514,15 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   /** Chooses the counted street or the field at a spot on the screen, from -1 to 1 each way, unless something stands in front of it. `slack` is how many pixels a tap may miss a street by. */
   const chooseGround = (x: number, y: number, slack: number) => {
     // On an old map or photo, neither of them is to be seen.
-    if ((!fields && !streets) || olden?.year) return;
+    if ((!fields && !streets) || olden?.year) return false;
     const p = groundUnder(rayAt(x, y));
-    if (!p) return;
+    if (!p) return false;
     // From high above, a street is thinner than a finger, but a field beside it should still be easy to hit.
     const street = streets?.at(p.x, p.z, Math.min(40, 6 + (slack * 2 * Math.tan((camera.fov * Math.PI) / 360) * p.far) / height)) ?? null;
-    if (street !== null) { onStreet?.(streets!.choose(street)); return wake(); }
+    if (street !== null) { onStreet?.(streets!.choose(street)); wake(); return true; }
     const field = fields?.at(p.x, p.z);
     if (fields && field) onField?.(fields.choose(field));
+    return Boolean(field);
   };
   /** Shows the fields in their season. Under areas they are plain like the photo, because ripe crops have colors like theirs. */
   const dress = () => {
@@ -1419,7 +1422,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     if (!file || gone()) return;
     buses = busesOf({ file, ground: city.surface, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, defines: city.skin.defines, small: city.closeUp.small, scale: city.scale, dense: () => renderer.getPixelRatio(), decks: data.decks ?? [], cars: () => city.cars });
     city.share(buses.bodies);
-    busInfo = busCard(box, buses, wake, () => { riding = false; }, busNote);
+    busInfo = busCard(box, buses, wake, () => { riding = false; }, busNote, busClose);
     // Nothing draws by itself for people who prefer less motion, but the times go on.
     if (still) minutes ??= setInterval(wake, 60_000);
     wake();
@@ -1502,15 +1505,16 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     goTo(at: [lat: number, lon: number], distance = 800) { riding = false; const [x, y] = flat(at); Object.assign(goal, { x: x / 2, z: -y / 2, distance }); nudge(); },
     /** Highlights a building, or a peak or waterfall with a page, by its map id and moves to it. With null, whatever is chosen is let go. */
     select: (building: string | null) => (building === null ? letGo() : select(building, true)),
-    /** Chooses whatever is at a spot on the screen, from -1 to 1 each way, while someone walks. It leaves them where they are. */
-    tap(x: number, y: number) {
+    /** Chooses whatever is at a spot on the screen, from -1 to 1 each way, while someone walks. It leaves them where they are. Without a spot it takes what the view aims at, which resize() puts a little below the middle. It says whether anything is there, even if its page takes a moment. */
+    tap(x = 0, y = -0.2) {
       const px = ((x + 1) / 2) * width, py = ((1 - y) / 2) * height, r = box.getBoundingClientRect();
       const name = idUnder({ clientX: r.left + px, clientY: r.top + py }, 6);
-      if (name) return choose(name);
-      if (chooseSmall(px, py, () => 6)) return;
+      if (name) { choose(name); return true; }
+      // Under areas a tap always asks for one, also where there is none.
+      if (chooseSmall(px, py, () => 6)) return !overlay?.on || overlay.chosen !== null;
       const hit = under(x, y);
       choose(hit);
-      if (!hit) chooseGround(x, y, 6);
+      return hit !== null || chooseGround(x, y, 6);
     },
     /** Whether a building with a page is at a spot on the screen, from -1 to 1 each way. It chooses nothing. */
     has: (x: number, y: number) => under(x, y) !== null,
@@ -1718,7 +1722,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     /** The time of day of the traffic, in seconds after midnight, and how many vehicles are on the streets. With a number, the time is set to it first, for pictures and tests. Null where nothing was counted. */
     trafficAt(clock?: number) { const at = city.trafficClock(clock); if (clock !== undefined) wake(); return at === null ? null : { clock: at, vehicles: city.trafficState.filter((c) => c.seen).length }; },
     /** Every bus that is out right now. With a number, the timetable's clock is set to it first, in seconds after midnight, for pictures and tests. */
-    buses(clock?: number, pace?: number) { if (!buses) return null; const at = buses.clock(clock, pace); wake(); return { clock: at, buses: buses.buses(), lines: buses.lines(), open: (what: import("./buses.ts").What) => { busInfo?.open(what); }, stops: buses.file.stops.map((s, i) => ({ stop: i, name: s.name, letter: s.letter })) }; },
+    buses(clock?: number, pace?: number) { if (!buses) return null; const at = buses.clock(clock, pace); wake(); return { clock: at, buses: buses.buses(), lines: buses.lines(), open: (what: import("./buses.ts").What) => { busInfo?.open(what); }, enter: () => busInfo?.enter() ?? false, stops: buses.file.stops.map((s, i) => ({ stop: i, name: s.name, letter: s.letter })) }; },
     /** Rain or snow as in a picture book, or with numbers the weather that there really is, which also turns the wind turbines. */
     weather(w: Weather) { weather = w; city.setWeather(w); next?.setWeather(w); turbines?.blow(effectsOf(w).wind); wake(); },
     /** Draw an externally simulated vehicle. The caller supplies every position and decides when to move. */

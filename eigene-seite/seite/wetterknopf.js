@@ -28,7 +28,7 @@ const show = () => {
   button.disabled = !data;
   button.querySelector("use").setAttribute("href", `#${data ? symbolOf(data) : "i-cloud"}`);
   button.querySelector("span").textContent = data ? wordsOf(data).short : "Keine aktuellen Wetterdaten";
-  if (data) button.setAttribute("aria-label", `Wetter: ${wordsOf(data).rows.map((row) => row.join(" ")).join(", ")}. Einzelheiten zeigen`); else button.removeAttribute("aria-label");
+  if (data) button.setAttribute("aria-label", `Wetter: ${wordsOf(data).short}. Einzelheiten zeigen`); else button.removeAttribute("aria-label");
   sheet.fresh("weather");
 };
 

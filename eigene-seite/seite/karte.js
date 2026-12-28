@@ -1,7 +1,7 @@
 // The page around the map: search, places, themes, hints, walking and sharing. It keeps nothing on the visitor's device and
 // asks no other site for anything, not even for live data. The privacy page says so, so keep it true.
 import { mountCity } from "opencities/engine";
-import { $, badge, beyondOf, farOf, hostOf, icon, inWords, make, mouse, number } from "./bau.js";
+import { $, badge, beyondOf, farOf, hostOf, icon, inWords, make, mouse, number, refill } from "./bau.js";
 import { bars, buttons, items, rows, sheet, slider, states, wide } from "./blatt.js";
 import { LISTS } from "./listen.js";
 import { entriesOf, placesOf } from "./orte.js";
@@ -34,9 +34,12 @@ const loading = () => {
   slow = setTimeout(() => say("Oelde wird geladen … Mit langsamem Internet dauert es etwas länger.", { wait: true }), 9000);
 };
 let toasted = 0;
-const toast = (text, long = 3500) => { clearTimeout(toasted); $("toast").textContent = text; toasted = setTimeout(() => { $("toast").textContent = ""; }, long); };
+/** Longer texts stay longer. */
+const toast = (text) => { clearTimeout(toasted); $("toast").textContent = text; toasted = setTimeout(() => { $("toast").textContent = ""; }, Math.max(3500, text.length * 80)); };
 let hinted = 0;
-const hint = (text, long = 0) => { clearTimeout(hinted); $("hint").textContent = text ?? ""; $("hint").hidden = !text; if (long) hinted = setTimeout(hint, long); };
+const hint = (text, long = 0) => { clearTimeout(hinted); $("hint").textContent = text ?? ""; if (long) hinted = setTimeout(hint, long); };
+/** The map itself, for the keyboard. */
+const canvas = () => $("city").querySelector("canvas"), toMap = () => canvas()?.focus({ preventScroll: true });
 const canDraw = () => { try { const gl = document.createElement("canvas").getContext("webgl2"); gl?.getExtension("WEBGL_lose_context")?.loseContext(); return Boolean(gl); } catch { return false; } };
 
 // What stands there. Every card has the same shape: a name, a notice if something changed, rows of a label and a value, a note and a link.
@@ -108,7 +111,7 @@ const panelOf = (theme) => ({ id: theme.id, tab: "themen", title: theme.name, th
     list.append(li);
   }
   const times = make("div", "", { className: "swatches" });
-  for (const { color, name, title, press, pressed } of swatches ?? []) { const b = make(press ? "button" : "span", name, { onclick: press, title }), dot = make("i"); dot.style.background = color; b.prepend(dot); b.setAttribute("aria-label", title); if (press) b.setAttribute("aria-pressed", pressed); times.append(b); }
+  for (const { color, name, title, press, pressed } of swatches ?? []) { const b = make(press ? "button" : "span", name, { onclick: press, title }), dot = make("i"); dot.style.background = color; b.prepend(dot); if (press) b.setAttribute("aria-pressed", pressed); times.append(b); }
   const data = make("details");
   if (about) data.append(make("summary", "Daten und Genauigkeit"), about.content.cloneNode(true));
   return [...(steps ? slider(steps) : []), ...(text ? [make("p", text)] : []), ...(choices ? [buttons(choices)] : []), ...(swatches ? [times] : []), ...(more.length ? [buttons(more)] : []), ...(legend.length ? [list] : []), ...(told.length ? [items(told)] : []), ...(note ? [small(note)] : []), ...(about ? [data] : [])];
@@ -155,9 +158,11 @@ const showChips = () => {
     chips.push(both);
   }
   for (const theme of fits) if (theme !== active) { const b = make("button", "", { onclick: () => showTheme(theme) }); b.append(icon(theme.icon), theme.short); chips.push(b); }
-  $("chips").replaceChildren(...chips.slice(0, 3));
   // Only as many as fit in one row.
-  while ($("chips").childElementCount > 1 && $("chips").scrollWidth > $("over").clientWidth) $("chips").lastElementChild.remove();
+  refill($("chips"), () => {
+    $("chips").replaceChildren(...chips.slice(0, 3));
+    while ($("chips").childElementCount > 1 && $("chips").scrollWidth > $("over").clientWidth) $("chips").lastElementChild.remove();
+  }, canvas());
 };
 /** Looks what fits once the map has come to rest, not while it moves. */
 const judge = async () => {
@@ -252,7 +257,8 @@ MEHR.body = () => {
   return [box, made, small(document.body.dataset.version)];
 };
 const TABS = [["t-orte", ORTE], ["t-themen", THEMEN], ["t-mehr", MEHR]];
-sheet.start(ORTE, (root) => { for (const [id, page] of TABS) { const open = root?.tab === page.tab; $(id).setAttribute("aria-expanded", open); } document.body.classList.toggle("reads", Boolean(root) && !wide.matches); });
+sheet.start(ORTE, (root) => { for (const [id, page] of TABS) { const open = root?.tab === page.tab; $(id).setAttribute("aria-expanded", open); } document.body.classList.toggle("reads", Boolean(root) && !wide.matches); }, () => [$("chips").querySelector(".on button"), canvas()]);
+$("skip").onclick = () => $("t-orte").focus();
 for (const [id, page] of TABS) $(id).onclick = () => { hint(); if (sheet.page === page && !wide.matches) sheet.close(); else sheet.open(page); };
 
 const taken = () => { flight++; hint(); };
@@ -265,7 +271,7 @@ const showMine = () => { const state = !mine ? "off" : !mine.at ? "seeks" : mine
 /** Tells the map what the phone knows by now. */
 const tell = () => city.here(mine && { at: mine.at, accuracy: mine.accuracy, facing: mine.facing ?? mine.course }, mine?.follows);
 const letGo = () => { if (mine) mine.arrive = null; if (!mine?.follows) return; mine.follows = false; tell(); showMine(); };
-const stopHere = (why) => { if (!mine) return; mine.stop?.(); clearTimeout(mine.wait); mine = null; tell(); hint(); showMine(); if (why) toast(why, 7000); };
+const stopHere = (why) => { if (!mine) return; mine.stop?.(); clearTimeout(mine.wait); mine = null; tell(); hint(); showMine(); if (why) toast(why); };
 /** Close enough to see the houses around, or as far away as the reading may be off, in meters. */
 const around = (accuracy) => Math.min(2500, Math.max(260, accuracy * 4));
 const goHere = () => {
@@ -307,7 +313,7 @@ $("here").onclick = async () => {
       tell(); showMine();
       if (first) {
         goHere();
-        setTimeout(() => { if (mine === self && self.accuracy > 400) toast(`Der Standort ist nur auf etwa ${number(self.accuracy / 1000, 1)} km genau. Genauer wird er mit „Genauer Standort“ in den Einstellungen des Geräts.`, 7000); }, 10_000);
+        setTimeout(() => { if (mine === self && self.accuracy > 400) toast(`Der Standort ist nur auf etwa ${number(self.accuracy / 1000, 1)} km genau. Genauer wird er mit „Genauer Standort“ in den Einstellungen des Geräts.`); }, 10_000);
       }
       // The first reading is often rough. Once a better one comes, the view comes closer, unless someone has zoomed.
       else if (self.follows && self.chosen && around(accuracy) < self.chosen / 1.5 && Math.abs(city.gaze().goal.distance / self.chosen - 1) < 0.02) { city.zoom(around(accuracy) / self.chosen); self.chosen = around(accuracy); }
@@ -328,6 +334,13 @@ $("city").addEventListener("pointerup", (e) => { if (touch.most === 1 && !wide.m
 $("city").addEventListener("pointerdown", taken);
 $("city").addEventListener("wheel", taken, { passive: true });
 $("city").addEventListener("keydown", (e) => { if (/^Arrow|^[+=-]$/.test(e.key)) taken(); if (/^Arrow/.test(e.key)) letGo(); });
+$("city").addEventListener("keydown", (e) => {
+  if (!city || e.target.tagName !== "CANVAS") return;
+  if (e.key === "Escape" && sheet.page?.card) sheet.close();
+  if (e.key !== "Enter" || e.repeat) return;
+  // What the view aims at stands in the ring that karte.css draws.
+  if (city.tap()) city.buses()?.enter(); else toast("Hier gibt es nichts zu öffnen.");
+});
 
 $("in").onclick = () => { hurry(); city?.zoom(0.7); };
 $("out").onclick = () => { hurry(); city?.zoom(1.4); };
@@ -351,22 +364,28 @@ const point = (i) => {
   if (i < 0) $("q").removeAttribute("aria-activedescendant"); else $("q").setAttribute("aria-activedescendant", `hit-${i}`);
 };
 const unfold = (open) => { $("hits").hidden = !open; $("q").setAttribute("aria-expanded", open); $("over").classList.toggle("seeks", open); };
-const shut = () => { answered = null; unfold(false); point(-1); };
+let counted = 0, /** How often people asked, so that late answers don't open the list again. */ asked = 0;
+const shut = () => { asked++; clearTimeout(counted); $("found").textContent = ""; answered = null; unfold(false); point(-1); };
 const look = async () => {
   const text = $("q").value;
   if (!text.trim()) { hits = []; city?.point(null); return shut(); }
   let all;
+  const turn = ++asked;
   delve();
   try { all = await wanted(); } catch { return toast("Die Suche konnte nicht geladen werden. Bitte noch einmal versuchen."); }
-  if (text !== $("q").value) return;
+  if (turn !== asked || text !== $("q").value) return;
   // A sight stands for the entry of the same name.
   hits = search([...ENTRIES, ...THEMES.flatMap((theme) => inside[theme.id] ?? []), ...all.filter((p) => !SEEN.has((p.plain ??= plain(p.name))))], text, 8, (p) => (p.lat === undefined ? 0 : farFrom([p.lat, p.lon])));
   const rows = hits.map((h, i) => { const li = make("li", "", { id: `hit-${i}`, onclick: () => choose(h) }); li.setAttribute("role", "option"); if (h.theme) li.append(badge(h.theme)); li.append(make("b", h.name), make("span", h.label ?? h.kind)); return li; });
-  if (!rows.length) rows.push(make("li", "Nichts gefunden. Vielleicht hilft ein anderes Wort oder nur ein Teil des Namens.", { className: "none" }));
+  const told = rows.length ? "" : "Nichts gefunden. Vielleicht hilft ein anderes Wort oder nur ein Teil des Namens.";
+  if (told) { const li = make("li", told, { className: "none" }); li.setAttribute("role", "option"); li.setAttribute("aria-disabled", true); rows.push(li); }
   $("hits").replaceChildren(...rows);
   unfold(true);
   point(hits.length ? 0 : -1);
   answered = text;
+  // Screen readers hear how much there is once people stop typing.
+  clearTimeout(counted);
+  counted = setTimeout(() => { $("found").textContent = told || `${hits.length} Treffer`; }, 800);
 };
 /** Looks once more, and keeps the line that people went to with the arrow keys. */
 const again = async () => { const kept = at > 0 ? hits[at] : null; await look(); const i = kept ? hits.indexOf(kept) : -1; if (i > 0 && answered !== null) point(i); };
@@ -378,15 +397,15 @@ const choose = (h) => {
   const halt = h.kind === "Haltestelle", note = NOTES.find((n) => n.name === h.name && n.kind === h.kind);
   city.point(halt ? null : [h.lat, h.lon], h.name);
   const pose = { at: [h.lat, h.lon], facing: 0, distance: h.far, rise: 0.75, lift: 5 };
-  glide(halt || /^Straße/.test(h.kind) ? pose : raised(pose), () => { if (!halt) return; const all = city.buses(), found = all?.stops.find((s) => s.name === h.name); if (found) all.open({ stop: found.stop }); });
+  glide(halt || /^Straße/.test(h.kind) ? pose : raised(pose), () => { if (!halt) return; const all = city.buses(), found = all?.stops.find((s) => s.name === h.name); if (!found) return; all.open({ stop: found.stop }); if ([document.body, canvas()].includes(document.activeElement)) all.enter(); });
   // The card of a stop hangs over the map, and a street has nothing to tell, so the map stays free.
-  if (note) warn(note); else if (halt || /^Straße/.test(h.kind)) { if (!wide.matches) sheet.close(); } else inform({ name: h.name, notice: h.until && `Nur noch bis ${inWords(h.until)}`, what: [h.label ?? h.kind, h.info].filter(Boolean).join(". ") });
+  if (note) warn(note); else if (halt || /^Straße/.test(h.kind)) { if (!wide.matches) sheet.close(); toMap(); } else inform({ name: h.name, notice: h.until && `Nur noch bis ${inWords(h.until)}`, what: [h.label ?? h.kind, h.info].filter(Boolean).join(". ") });
 };
 $("q").addEventListener("focus", () => { hint(); delve(); wanted().catch(() => {}); if ($("q").value) { $("q").select(); look(); } });
 $("q").addEventListener("input", look);
 $("q").addEventListener("keydown", (e) => {
-  if (e.key === "ArrowDown" || e.key === "ArrowUp") { if (!hits.length) return; e.preventDefault(); point((at + (e.key === "ArrowDown" ? 1 : hits.length - 1) + hits.length) % hits.length); }
-  else if (e.key === "Escape") { shut(); $("q").blur(); }
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") { if (!hits.length) return; e.preventDefault(); if (answered === null) look(); else point((at + (e.key === "ArrowDown" ? 1 : hits.length - 1) + hits.length) % hits.length); }
+  else if (e.key === "Escape" || e.key === "Tab") shut();
 });
 $("find").onsubmit = async (e) => { e.preventDefault(); if (answered !== $("q").value) await look(); if (hits.length) choose(hits[Math.max(0, at)]); };
 document.addEventListener("pointerdown", (e) => { if (!$("find").contains(e.target)) shut(); });
@@ -452,11 +471,11 @@ $("go").onclick = async () => {
     roaming(true);
     say();
     hint(mouse ? "Mit den Pfeiltasten gehen, mit der Maus ziehen zum Umsehen, Leertaste zum Springen" : "Links steuern, rechts ziehen zum Umsehen", 9000);
-    if (mouse) $("walk").focus({ preventScroll: true });
+    $(mouse ? "walk" : "away").focus({ preventScroll: true });
   } catch (error) { console.error(error); say("Hier hat das Loslaufen nicht geklappt. Bitte an einer anderen Stelle versuchen."); setTimeout(() => say(), 3500); }
   $("go").disabled = $("here").disabled = false;
 };
-const leave = () => { me = null; city.leave(); roaming(false); mark(-1); hint(); };
+const leave = () => { me = null; city.leave(); roaming(false); mark(-1); hint(); $("go").focus({ preventScroll: true }); };
 $("away").onclick = leave;
 const pressWay = (way) => [...$("ways").children].forEach((b) => b.setAttribute("aria-pressed", b.dataset.way === way));
 WAYS.forEach(([way, name]) => {
@@ -469,6 +488,8 @@ $("jump").onclick = () => me?.jump();
 $("hover").onclick = () => me?.hover();
 $("down").onpointerdown = (e) => { $("down").setPointerCapture(e.pointerId); me?.dive(true); };
 $("down").onpointerup = $("down").onpointercancel = () => me?.dive(false);
+// The keyboard and screen readers only press it, so each time goes down a bit.
+$("down").onclick = (e) => { if (e.detail) return; me?.dive(true); setTimeout(() => me?.dive(false), 600); };
 
 let stick = null;
 const lean = (e) => {
@@ -512,8 +533,8 @@ else {
   loading();
   const first = linked();
   mountCity("#city", {
-    place: PLACE, base: "places", label: "3D-Karte von Oelde. Pfeiltasten verschieben, mit Umschalt drehen und neigen, Plus und Minus zoomen.",
-    ownCredit: true, busNote: "Beispielfahrplan, keine Echtzeit", camera: first?.pose, onPick: picked, onStreet, ...hears, onError: failed,
+    place: PLACE, base: "places", label: "3D-Karte von Oelde. Pfeiltasten verschieben, mit Umschalt drehen und neigen, Plus und Minus zoomen. Die Eingabetaste öffnet, was in der Mitte liegt.",
+    ownCredit: true, busNote: "Beispielfahrplan, keine Echtzeit", busClose: "Schließen", camera: first?.pose, onPick: picked, onStreet, ...hears, onError: failed,
     onBuses: () => arrived("buses"), onLayer: arrived,
     onReady: (view) => {
       city = window.oelde = view;

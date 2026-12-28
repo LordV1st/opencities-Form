@@ -53,7 +53,7 @@ Impressum und Datenschutzhinweis sind sorgfältig vorbereitete Entwürfe und kei
 2. `npm run prepare-data -w site`
 3. Bei neuen Straßen oder Haltestellen: `node eigene-seite/orte.mjs <Kartenauszug>.osm.pbf`. Das schreibt `orte.json`, die Liste für die Suche, und wendet `korrekturen.json` an. Danach den Befehl also auch laufen lassen, wenn sich nur dort etwas ändert. Die Tests vergleichen beide.
 4. `node eigene-seite/bauen.mjs`
-5. `node eigene-seite/pruefen.mjs handy`, danach dasselbe mit `quer`, `computer`, `standort` und `laden`. Der Befehl benutzt die Seite wie ein Besucher, macht Bilder und meldet Fehler, fremde Server, gespeicherte Daten und zu kleine Knöpfe.
+5. `node eigene-seite/pruefen.mjs handy`, danach dasselbe mit `quer`, `computer`, `standort`, `laden` und `tastatur`. Der Befehl benutzt die Seite wie ein Besucher, macht Bilder und meldet Fehler, fremde Server, gespeicherte Daten und zu kleine Knöpfe. `tastatur` geht nur mit Tabulator, Eingabe und Escape über die Seite und meldet, wo jemand dabei seine Stelle verliert. Mit `GERAET=handy` davor läuft es am Smartphone.
 6. Sieht die Innenstadt anders aus: `node eigene-seite/pruefen.mjs vorschau` und noch einmal bauen. Das erneuert das Bild, das beim Laden und bei geteilten Links erscheint.
 
 ## Live-Daten

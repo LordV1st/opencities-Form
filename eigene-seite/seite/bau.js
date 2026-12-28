@@ -2,6 +2,14 @@
 export const $ = (id) => document.getElementById(id);
 export const make = (tag, text = "", set = {}) => Object.assign(document.createElement(tag), { textContent: text }, set);
 export const icon = (id) => { const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"), use = document.createElementNS("http://www.w3.org/2000/svg", "use"); use.setAttribute("href", `#${id}`); svg.setAttribute("aria-hidden", "true"); svg.append(use); return svg; };
+/** Fills a box anew. Whoever was on a button in it with the keyboard goes on from the same button, or from what stands in its spot now, or from `rest` when nothing is left. Otherwise they would start at the top of the page again. */
+export const refill = (box, fill, rest) => {
+  const all = () => [...box.querySelectorAll("a, button:not(:disabled), summary")], said = (el) => el?.getAttribute("aria-label") ?? el?.textContent, i = all().indexOf(document.activeElement), was = said(all()[i]);
+  fill();
+  if (i < 0) return;
+  const now = all(), next = said(now[i]) === was ? now[i] : now.find((el) => said(el) === was) ?? now[Math.min(i, now.length - 1)];
+  (next ?? rest)?.focus({ preventScroll: true });
+};
 /** The sign of a theme: its icon on its own color. */
 export const badge = (theme) => { const b = make("i", "", { className: "badge" }); b.style.background = theme.color; b.append(icon(theme.icon)); return b; };
 

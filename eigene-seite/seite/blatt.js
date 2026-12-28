@@ -4,12 +4,12 @@
 // A page of the sheet is { id, tab, title, theme, card, gone, body }: `tab` is the button of the menu it belongs to, `theme`
 // gives it a colored sign, `card` marks what belongs to something on the map, `gone` lets go of that once people close the
 // card, and `body` makes its content anew each time.
-import { $, badge, make, number } from "./bau.js";
+import { $, badge, make, number, refill } from "./bau.js";
 
 /** The same widths as in karte.css. */
 export const wide = matchMedia("(min-width:900px),(orientation:landscape) and (max-height:520px) and (min-width:560px)");
 /** The open page is the last one, and the way back leads through the others. On a phone they may wait out of sight. */
-let stack = [], out = false, home = null, /** The page that is on the screen. */ drawn = null, tell = () => {}, /** Where the buttons of its top row were until a moment ago. */ was = null;
+let stack = [], out = false, home = null, /** The page that is on the screen. */ drawn = null, tell = () => {}, /** Where people came from who opened the sheet with the keyboard, and where they go if that is gone. */ came = null, rest = () => [], /** Where the buttons of its top row were until a moment ago. */ was = null;
 
 /** On a phone the sheet grows upward when its live data arrives, and its top row goes along. Whoever was just about to tap the × or the way back, within this many milliseconds, still means that. */
 const LATE = 700;
@@ -19,19 +19,25 @@ const put = (el, ...parts) => {
   const next = el.cloneNode();
   next.append(...parts);
   if (next.innerHTML === el.innerHTML) return;
-  const [kept, fresh] = [el, next].map((box) => box.querySelector(":scope > .slider")), [now, then] = [kept, fresh].map((box) => box?.querySelector("input"));
-  if (!now || !then || now.max !== then.max) return el.replaceChildren(...next.childNodes);
-  const pressed = [...el.querySelectorAll("button")].indexOf(document.activeElement), rest = [...next.childNodes], at = rest.indexOf(fresh);
-  now.value = then.value;
-  now.setAttribute("aria-valuetext", then.getAttribute("aria-valuetext"));
-  for (const part of [...el.childNodes]) if (part !== kept) part.remove();
-  kept.before(...rest.slice(0, at));
-  kept.after(...rest.slice(at + 1));
-  // Whoever goes on by keyboard stays on the same button.
-  el.querySelectorAll("button")[pressed]?.focus({ preventScroll: true });
+  refill(el, () => {
+    const [kept, fresh] = [el, next].map((box) => box.querySelector(":scope > .slider")), [now, then] = [kept, fresh].map((box) => box?.querySelector("input"));
+    if (!now || !then || now.max !== then.max) return el.replaceChildren(...next.childNodes);
+    const all = [...next.childNodes], at = all.indexOf(fresh);
+    now.value = then.value;
+    now.setAttribute("aria-valuetext", then.getAttribute("aria-valuetext"));
+    for (const part of [...el.childNodes]) if (part !== kept) part.remove();
+    kept.before(...all.slice(0, at));
+    kept.after(...all.slice(at + 1));
+  }, $("title"));
+};
+/** Whoever was in the sheet with the keyboard goes back to where they came from. It waits a moment, because another card often takes the place of the one that went. */
+const goBack = () => {
+  const at = document.activeElement;
+  if ($("sheet").hidden && (at === document.body || $("sheet").contains(at))) [came, ...rest()].find((el) => el?.getClientRects().length && !el.disabled)?.focus({ preventScroll: true });
 };
 const draw = (focus) => {
-  const page = stack.at(-1), seen = Boolean(page) && (out || wide.matches);
+  const page = stack.at(-1), seen = Boolean(page) && (out || wide.matches), at = document.activeElement, inside = $("sheet").contains(at);
+  if (seen && !inside && (focus || $("sheet").hidden)) came = at === document.body ? null : at;
   $("sheet").hidden = !seen;
   $("sheet").classList.toggle("card", Boolean(page?.card));
   $("sheet").classList.toggle("theme", Boolean(page?.theme));
@@ -42,25 +48,30 @@ const draw = (focus) => {
     // Beside the map the first list always stays, so there is nothing to close.
     $("close").hidden = wide.matches && stack.length === 1;
     // What stays the same is left alone, so that nobody hears it twice or loses their place in it, and what they unfolded stays open.
-    const same = drawn === page, open = same && $("page").querySelector("details")?.open, row = drawn?.id === page.id ? ["back", "close"].map((id) => [$(id), $(id).getBoundingClientRect()]).filter(([, r]) => r.width) : [];
+    const same = drawn === page, like = drawn?.id === page.id, open = same && $("page").querySelector("details")?.open, row = like ? ["back", "close"].map((id) => [$(id), $(id).getBoundingClientRect()]).filter(([, r]) => r.width) : [];
+    // Whoever was in the sheet, or nowhere, goes on from the title of another page. On a phone, a card in place of a card leaves them on its buttons, such as the one to the next.
+    const moves = seen && (focus || (!like && (inside || (page.card && at === document.body))));
+    // Screen readers say the title when people get to it, so it isn't news as well.
+    $("title").setAttribute("aria-live", moves ? "off" : "polite");
     drawn = page;
     put($("title"), ...(page.theme ? [badge(page.theme)] : []), page.title);
     const parts = page.body();
     if (open) for (const part of parts) if (part.tagName === "DETAILS") part.open = true;
-    if (same) put($("page"), ...parts); else $("page").replaceChildren(...parts);
+    if (same) put($("page"), ...parts); else refill($("page"), () => $("page").replaceChildren(...parts), $("title"));
     if (row.some(([el, r]) => r.top - el.getBoundingClientRect().top > 8)) was = { row, until: performance.now() + LATE };
     $("page").scrollTop = page.scroll ?? 0;
-    if (focus && seen) $("title").focus({ preventScroll: true });
+    if (moves) $("title").focus({ preventScroll: true });
   }
   tell(seen ? stack[0] : null);
+  if (inside && !seen) setTimeout(goBack);
 };
 /** Puts other pages in place of the ones that are open. What belongs to a card that goes away is let go on the map. */
 const swap = (pages) => { const old = stack; stack = pages; return () => { for (const page of old) if (!pages.includes(page)) page.gone?.(); }; };
 const keep = () => { const page = stack.at(-1); if (page) page.scroll = $("page").scrollTop; };
 
 export const sheet = {
-  /** Sets the page that a computer shows when nothing else is open, and who hears when the pages change. */
-  start(page, onChange) { home = page; tell = onChange; if (wide.matches) stack = [home]; draw(); },
+  /** Sets the page that a computer shows when nothing else is open, who hears when the pages change, and where the keyboard may go when the sheet is put away and the button that opened it is gone. */
+  start(page, onChange, onRest) { home = page; tell = onChange; rest = onRest; if (wide.matches) stack = [home]; draw(); },
   get page() { return out || wide.matches ? stack.at(-1) ?? null : null; },
   /** Opens a page of the menu, or one below it with its way back. */
   open(...pages) { keep(); const free = swap(pages); out = true; draw(true); free(); },
