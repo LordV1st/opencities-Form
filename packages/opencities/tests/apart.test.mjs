@@ -5,13 +5,16 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { bareOf, groundIn, numberOf, plainSceneIn, sceneIn, takeApart, wholeOf } from "../src/builder/apart.mjs";
 import { LOOKS } from "../src/engine/tree-shapes.mjs";
-import { groundWith, thingsWith, treesWith } from "../src/builder/extras.mjs";
+import { groundWith, thingsWith, treesWith, waterWith } from "../src/builder/extras.mjs";
 import { metersFrom } from "../src/builder/geo.mjs";
-import { checkExtras } from "../src/check.mjs";
+import { steps } from "../src/builder/water.mjs";
+import { checkExtras, checkWater } from "../src/check.mjs";
 import { putModel } from "../src/builder/landmark.mjs";
 import { buildScene } from "../src/builder/scene.mjs";
 import { checkStreetThings, outlinesOf } from "../src/check.mjs";
 import { groundOf } from "../src/engine/hills.ts";
+import { dug, readWater, sentWater, waterFrom } from "../src/engine/water-shapes.ts";
+import { waterPieces } from "../src/engine/water-pieces.ts";
 import { SHAPES } from "../src/engine/street-thing-shapes.ts";
 import { FENCES } from "../src/engine/fences.ts";
 
@@ -138,4 +141,30 @@ test("a tree or a fence with a slip in it is refused", () => {
   const slips = (x) => checkExtras({ id: "a", name: "A", by: "someone", checked: "2026-12-27", notes: "A photo.", ...x }, "a.json", { center: CENTER, reach: 150 }).length;
   assert.deepEqual([1.5, "1,5", 5000].map((near) => slips({ trees: [{ at: earth(0, 0), tall: 5, near }] })), [0, 1, 1]);
   assert.equal(slips({ fences: [{ line: [earth(0, 0), earth(5, 0)], kind: "constructor" }] }), 1);
+});
+/** A brook that runs east for 60 m into a pipe, 1 m below flat ground, and how it ends between walls instead. */
+const brook = () => ({ across: 21, fill: [], streams: [{ name: "Far Brook", kind: 1, ends: [0, 0], cuts: steps([[-600, 900, 900, 10, 10, 30, 30], [600, 900, 900, 10, 10, 30, 30]], Array(7).fill(1)) }, { name: "Brook", kind: 1, ends: [0, 1], cuts: steps([[-600, 0, 900, 10, 10, 40, 40], [-300, 0, 890, 10, 10, 40, 40], [-150, 0, 880, 10, 10, 40, 40], [0, 0, 870, 10, 10, 40, 40]], Array(7).fill(1)) }], lakes: [], bridges: [] });
+const mouth = (more) => ({ id: "wall", mouths: [{ cuts: [{ at: earth(-16, 0), level: 8.8, water: [1, 1.2], banks: [3, 3.4], feet: [9.6, 9.5] }, { at: earth(-8, 1), level: 8.9, water: [0.8, 0.8], banks: [1.5, 1.6], feet: [9.2, 9.1], ...more }] }] });
+test("a stream ends between walls, at a pipe that a landmark draws", () => {
+  const file = waterWith(brook(), [mouth()], CENTER), [far, made] = file.streams, land = groundOf(hills), water = readWater(file, land), { cuts, walls } = water.streams[1], ground = dug(land, water);
+  assert.deepEqual(far, brook().streams[0], "another stream stays as it is");
+  assert.deepEqual([made.ends, made.feet], [[0, 2], [960, 950, 920, 910]]);
+  assert.deepEqual(checkWater(file, { reach: 150, across: 21 }), []);
+  assert.deepEqual([cuts.at(-1).x, cuts.at(-1).z, cuts.at(-1).level].map((v) => Math.round(v * 10) / 10), [-8, -1, 8.8], "the new cuts take the place of the old ones, and the water doesn't rise to the pipe");
+  assert.deepEqual([walls.feet[0], walls.feet.at(-1), walls.from + walls.feet.length], [[9.6, 9.5], [9.2, 9.1], cuts.length]);
+  assert.ok(ground(-12, 1.9) < 9.6 && ground(-12, -3.6) === 10, "the bank ends at the foot of the wall, and behind it lies the ground");
+  assert.deepEqual(waterFrom(structuredClone(sentWater(water))), water, "the walls reach the helper beside the page");
+  assert.throws(() => waterWith(brook(), [{ ...mouth(), mouths: [{ cuts: [{ ...mouth().mouths[0].cuts[0], at: earth(80, 0) }] }] }], CENTER), /extras\/wall\.json/);
+});
+test("the opening before a wall lies on the ground, also where it rises between the banks", () => {
+  const land = (x, z) => 10 + Math.max(0, x + 20) * 0.1 * Math.max(0, 1 - Math.abs(z) / 2), water = readWater(waterWith(brook(), [mouth()], CENTER), land), only = { ...water, streams: [water.streams[1]] };
+  const marks = waterPieces({ water: only, land, ground: dug(land, only), grid: { from: -160, size: 16 }, decks: [], small: false }).flatMap((p) => p.make()).filter(({ coats }) => coats?.[0][0] === "mark"), at = marks.flatMap(({ shape: { attributes: { position } } }) => Array.from({ length: position.count }, (_, i) => [position.getX(i), position.getY(i), position.getZ(i)]));
+  for (const [x, y, z] of at) assert.ok(Math.abs(y - land(x, z)) < 1e-4);
+  // The left bank ends 0.8 m above flat ground, and the middle rises 1.2 m.
+  assert.ok(Math.max(...at.map(([, y]) => y)) > 11);
+});
+test("walls beside a stream with a slip in them are refused", () => {
+  const slips = (cuts) => checkExtras({ id: "a", name: "A", by: "someone", checked: "2026-12-27", notes: "A photo.", mouths: [{ cuts }] }, "a.json", { center: CENTER, reach: 150 }), [first, last] = mouth().mouths[0].cuts;
+  assert.deepEqual(slips([first, last]), []);
+  for (const [cuts, words] of [[[first], /two or more/], [[first, { ...last, at: earth(900, 0) }], /on the map/], [[first, { ...last, feet: undefined }], /feet/], [[first, { ...last, level: "8" }], /level/], [[first, { ...last, banks: [0.5, 1.6] }], /narrower/]]) assert.match(slips(cuts)[0], words);
 });
