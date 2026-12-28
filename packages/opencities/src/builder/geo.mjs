@@ -13,6 +13,8 @@ export const area = (r) => r.reduce((s, [x, y], i) => { const [a, b] = r[(i + 1)
 export const squareMeters = (r) => area(r) * 4;
 /** Gives the meters east and north of `center` for a spot of [latitude, longitude], not rounded. */
 export const metersFrom = ([lat0, lon0]) => { const kx = METERS * Math.cos((lat0 * Math.PI) / 180); return ([lat, lon]) => [(lon - lon0) * kx, (lat - lat0) * METERS]; };
+/** The corners of a square for a map service that counts in latitude and longitude, as text. `x` and `z` are its northwest corner in meters east and south of the center. */
+export const boxFrom = ([lat, lon], x, z, wide) => { const kx = METERS * Math.cos((lat * Math.PI) / 180); return [lat - (z + wide) / METERS, lon + x / kx, lat - z / METERS, lon + (x + wide) / kx].map((n) => n.toFixed(9)).join(); };
 export const inside = ([x, y], r) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [ax, ay] = r[i], [bx, by] = r[j]; if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) c = !c; } return c; };
 /** How far a point is from an outline, or 0 inside it. */
 export const away = (p, ring) => (inside(p, ring) ? 0 : Math.min(...ring.map((a, i) => {

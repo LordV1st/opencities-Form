@@ -1,7 +1,7 @@
 // node --test eigene-seite/themen.test.mjs
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import test from "node:test";
+import test, { mock } from "node:test";
 
 globalThis.AUSBLICK = true;
 const { GROUPS, MENU, THEMES, answering, fitting } = await import("./seite/themen.js");
@@ -20,6 +20,7 @@ test("every theme has what the menu needs", () => {
     assert.ok(t.line && t.layer && t.words.length && t.short.length <= 10, t.id);
     for (const what of ["on", "off", "near", "over", "panel"]) assert.equal(typeof t[what], "function", `${t.id}: ${what}`);
     assert.equal(Boolean(t.next), Boolean(t.more), t.id);
+    if (t.close) assert.ok(t.visit, t.id);
     assert.equal(Boolean(t.card), Boolean(t.taps), `${t.id}: a card needs to know which tap opens it`);
     assert.ok(html.includes(`<template id="about-${t.id}">`), `${t.id} doesn't say where its data comes from`);
   }
@@ -82,4 +83,68 @@ test("the journey through time names every picture that the map has, and ends to
   assert.deepEqual(asked, [{ year: years.at(-1).id }]);
   zeit.off(city);
   assert.deepEqual(asked.at(-1), { year: null, houses: false });
+});
+
+test("the legend of the water has the colors and the depths of the map", async () => {
+  const { DEPTHS, FLOOD_COLORS } = await import("../packages/opencities/src/engine/flood-format.mjs"), { regen } = await import("./seite/themen/regen.js"), { swatches } = regen.panel({}, {});
+  assert.deepEqual(swatches.map((s) => s.color), FLOOD_COLORS);
+  assert.deepEqual(swatches.map((s) => s.name), DEPTHS.map((m) => `ab ${m < 1 ? `${m * 100} cm` : `${m} m`}`));
+  // Every depth has its words, from less than the map shows to the deepest.
+  assert.deepEqual([0, 1, DEPTHS.length].map((depth) => regen.card({ depth, rain: 1 }).name), ["Wasser unter 10 cm hoch", "Wasser 10 bis 30 cm hoch", "Wasser über 4 m hoch"]);
+});
+
+test("without the maps of the water the slider goes back to dry ground and says why, and a depth stays with its rain", async () => {
+  const { regen } = await import("./seite/themen/regen.js"), city = { flood: async () => {} }, panel = () => regen.panel(city, { refresh() {}, sky() {}, pour() {} }), real = console.error, turn = () => new Promise((done) => setTimeout(done));
+  console.error = () => {};
+  try {
+    await regen.on(city);
+    const later = regen.find({ depth: new Promise((done) => setTimeout(done, 5, 3)) });
+    panel().slider.change(2);
+    assert.deepEqual(regen.card(await later).rows, [["Regen", "Jahrhundertregen"]]);
+    city.flood = async ({ level }) => { if (level) throw new Error("no connection"); };
+    panel().slider.change(1);
+    await turn();
+    assert.equal(panel().slider.at, 0);
+    assert.match(panel().text, /konnte nicht geladen werden/);
+    // Someone who turns the theme off before the answer comes hears nothing of it.
+    panel().slider.change(2); regen.off(city);
+    await turn();
+    assert.doesNotMatch(panel().text, /konnte nicht/);
+  } finally { console.error = real; }
+});
+
+test("the evening of 2015 runs through in 40 seconds, and then gives the light and the water back", async () => {
+  const { eveningAt, EVENING, regen } = await import("./seite/themen/regen.js"), levels = [], skies = [], glasses = [];
+  const [first, last] = [0, EVENING.town.length].map(eveningAt);
+  assert.deepEqual([first.clock, last.clock, first.town, last.town.toFixed(1), last.north.toFixed(1), last.air.rain], ["19:50", "23:50", 0, "86.4", "112.2", 0]);
+  assert.equal(EVENING.north.length, EVENING.town.length);
+  const city = { flood: async ({ level }) => { levels.push(level); } }, page = { refresh() {}, pour: (now) => glasses.push(now.shown), sky: (day) => skies.push(day) }, panel = () => regen.panel(city, page), press = () => panel().gauge.button.press();
+  globalThis.document = { hidden: false };
+  mock.timers.enable({ apis: ["setInterval"] });
+  const pass = (seconds) => { for (let i = 0; i < seconds * 1000; i++) mock.timers.tick(1); };
+  try {
+    await regen.on(city);
+    panel().slider.change(2);
+    panel().buttons[0].press();
+    assert.equal(levels.at(-1), 0);
+    pass(20.1);
+    assert.equal(glasses.at(-1), "21:50");
+    // It waits while someone holds it, and while nobody sees the page.
+    press(); pass(20); press();
+    globalThis.document.hidden = true; pass(20); globalThis.document.hidden = false;
+    assert.equal(glasses.at(-1), "21:50");
+    pass(21);
+    assert.equal(glasses.at(-1), "23:50");
+    assert.match(panel().text, /86 Liter .* 112 Liter/);
+    panel().buttons[0].press();
+    assert.deepEqual([levels.at(-1), skies.at(-1), panel().slider.at], [2, null, 2]);
+    // Whoever chooses another time of day, or another theme, ends it too.
+    panel().buttons[0].press(); pass(3);
+    skies.at(-1).taken();
+    assert.deepEqual([levels.at(-1), skies.at(-1)], [2, null]);
+    panel().buttons[0].press(); pass(3);
+    regen.off(city);
+    const heard = skies.length; pass(5);
+    assert.deepEqual([levels.at(-1), skies.length], [0, heard]);
+  } finally { mock.timers.reset(); delete globalThis.document; }
 });

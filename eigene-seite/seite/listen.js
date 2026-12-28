@@ -14,7 +14,7 @@ export const LISTS = [
   { id: "freizeit", name: "Freizeit und Kultur", kinds: ["Sport", "Park", "Schwimmbad", "Kino", "Museum", "Bücherei", "Bücherschrank", "Bühne", "Kultur", "Treffpunkt", "Veranstaltungen", "Sehenswürdigkeit", "Naturschutzgebiet", "Tiergehege", "Minigolf", "Bowling", "Golf", "Reiten", "Fitness", "Verein"] },
   { id: "geschichte", name: "Kunst und Geschichte", kinds: ["Kunstwerk", "Denkmal", "Schloss", "Historisches Gebäude", "Bodendenkmal"], words: ["Skulptur", "Statue", "Ehrenmal"] },
   { id: "unterkunft", name: "Übernachten", kinds: ["Hotel", "Pension", "Wohnmobilstellplatz"], words: ["Unterkunft", "Gästehaus", "Camping"] },
-  { id: "service", name: "Rathaus und Service", kinds: ["Rathaus", "Amt", "Polizei", "Feuerwehr", "Hilfsdienst", "Defibrillator", "Tierarzt", "Bank", "Stadtwerke", "Soziales", "Pflegeheim", "Friedhof", "Friseur", "Reisebüro", "Zeitung", "Werkstatt", "Autohaus"], words: ["Tierärzte", "Defi"] },
+  { id: "service", name: "Rathaus und Service", kinds: ["Rathaus", "Amt", "Polizei", "Feuerwehr", "Hilfsdienst", "Defibrillator", "Tierarzt", "Bank", "Stadtwerke", "Hochwasserschutzbecken", "Soziales", "Pflegeheim", "Friedhof", "Friseur", "Reisebüro", "Zeitung", "Werkstatt", "Autohaus"], words: ["Tierärzte", "Defi"] },
   { id: "firmen", name: "Büros und Handwerk", kinds: ["Versicherung", "Kanzlei", "Immobilien", "Finanzberatung", "Gärtnerei", "Brauerei", "Brennerei", "Dachdecker", "Elektriker", "Heizung und Klima", "Tischlerei", "Steinmetz", "Orgelbau", "Druckerei", "Firma"], words: ["Rechtsanwalt", "Notar", "Handwerker"] },
   { id: "kirchen", name: "Kirchen", kinds: ["Kirche", "Pfarrbüro"] },
   { id: "halte", name: "Haltestellen", kinds: ["Haltestelle", "Bahnhof"] },

@@ -73,3 +73,16 @@ test("while the map stands still, so does its clock", async () => {
   daytime.choose(null);
   assert.equal(daytime.minutes, 9 * 60 + 45);
 });
+
+test("a theme shows the light of another day, and the time comes back when someone chooses one", async () => {
+  const { daytime, suns, heard, later } = await opened("2026-12-28T12:15:00+01:00"), day = { when: Date.parse("2015-08-10T19:50:00+02:00"), taken: () => daytime.lend(null) };
+  daytime.lend(day);
+  assert.deepEqual([daytime.live, daytime.minutes, daytime.word], [false, 19 * 60 + 50, "Tag"]);
+  const many = suns.length;
+  later(1);
+  assert.equal(suns.length, many);
+  daytime.choose(22 * 60);
+  assert.deepEqual([daytime.minutes, daytime.word, heard.at(-1)], [22 * 60, "Nacht", "Nacht"]);
+  daytime.lend(day); daytime.lend(null);
+  assert.equal(daytime.minutes, 22 * 60);
+});

@@ -10,7 +10,7 @@ import { extname, join } from "node:path";
 import { AwsClient } from "aws4fetch";
 
 /** The site's own pages read the other files, so those stay. */
-const LARGE = /^(squares\/.+|near\/.+|scene\.json|street\.json|road-facts\.json|trees\.bin|christmas\.json|(near|mid|far|beyond)(-small|-first)?\.webp)$/;
+const LARGE = /^(squares\/.+|near\/.+|flood\/.+|scene\.json|street\.json|road-facts\.json|trees\.bin|christmas\.json|(near|mid|far|beyond)(-small|-first)?\.webp)$/;
 export const isLarge = (name) => LARGE.test(name);
 const TYPES = { ".json": "application/json", ".webp": "image/webp", ".bin": "application/octet-stream" };
 const AT_ONCE = 32, TRIES = 4;
@@ -68,7 +68,7 @@ export async function sendMaps(to, ids, env = process.env, say = console.log) {
     used.push(at);
     const file = join(folder, "place.json");
     writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, "utf8")), files: `${url}/${at}` }));
-    if (env.MAPS_ONLY === "1") for (const name of ["squares", "near", ...names.filter((n) => !n.includes("/"))]) if (existsSync(join(folder, name))) rmSync(join(folder, name), { recursive: true });
+    if (env.MAPS_ONLY === "1") for (const name of ["squares", "near", "flood", ...names.filter((n) => !n.includes("/"))]) if (existsSync(join(folder, name))) rmSync(join(folder, name), { recursive: true });
   }
   // What each version uses, so `npm run maps` knows which folders are still needed.
   if (bucket) await bucket.put(`builds/${new Date().toISOString().replace(/[:.]/g, "-")}.json`, JSON.stringify(used), "application/json", "no-store").catch((error) => say(`! The list of used folders wasn't saved: ${error.message}`));
