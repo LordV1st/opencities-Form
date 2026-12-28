@@ -49,7 +49,7 @@ Impressum und Datenschutzhinweis sind sorgfältig vorbereitete Entwürfe und kei
 
 ## Nach einer Änderung an der Karte
 
-1. Die scharfen Bodenkacheln müssen unter `.cache/ground/de/oelde/` liegen. Sie sind zu groß für git. Wie sie entstehen, steht in `BUILDING.md` unter „Sharp ground“.
+1. Die scharfen Bodenkacheln müssen unter `.cache/ground/de/oelde/` liegen und die alten Karten und Luftbilder unter `.cache/past/de/oelde/`. Beides ist zu groß für git. Wie sie entstehen, steht in `BUILDING.md` unter „Sharp ground“ und „Old maps and photos“.
 2. `npm run prepare-data -w site`
 3. Bei neuen Straßen oder Haltestellen: `node eigene-seite/orte.mjs <Kartenauszug>.osm.pbf`. Das schreibt `orte.json`, die Liste für die Suche. Wer nur `korrekturen.json` ändert, ändert `orte.json` von Hand mit, die Tests vergleichen beide.
 4. `node eigene-seite/bauen.mjs`
@@ -116,6 +116,7 @@ Neue Informationen bekommen keinen eigenen Knopf, sondern eine Kachel unter „T
 | `start(city, refresh)`, `closed()` | Freiwillig, für Live-Daten: `start` läuft einmal, sobald der Teil der Karte da ist, `refresh` füllt Blatt und Infokarte neu, und `closed` sagt, dass die Infokarte zu ist. Abgefragt wird nur, solange jemand das Thema oder eine Infokarte ansieht. Vorbild ist `charge.js` |
 | `entries(city)`, `visit(city, id)` | Freiwillig: was die Suche im Thema findet (`name`, `kind`, `inside`), und der Blick darauf. `visit` aus `panel` führt dorthin |
 | `find(i)` | Nur für Flächen (`city.areas`): was unter der angetippten Fläche steht |
+| `panel` mit `slider`, `now()` | Freiwillig, für Themen mit Stufen: `slider` ist ein Regler mit `label`, `steps` (je ein `name`), `at`, `change` und `marks`, den Stufen, die darunter stehen (je `at` und `name`). `now()` gibt das Wort für den Knopf unter der Suche, solange das Thema an ist. Vorbild ist `zeit.js` |
 | `over(goal)`, `stays` | Freiwillig: ein besserer Blick beim Einschalten, und ob das Thema beim Loslaufen anbleibt |
 | `next(city, from, wanted)`, `more`, `mine` | Freiwillig: der Weg zum nächsten Windrad und die Beschriftung dafür. Mit `mine` zählt der Weg vom eigenen Standort, wenn er bekannt ist |
 
@@ -129,6 +130,7 @@ Neue Informationen bekommen keinen eigenen Knopf, sondern eine Kachel unter „T
 - Cloudflare empfiehlt für neue Seiten inzwischen „Workers Static Assets“. Pages läuft weiter und ist für eine Zip-Datei der einfachere Weg.
 - Die Busse fahren jeden Tag nach demselben Beispieltag. Das steht beim Thema „Busse und Bahn“, im Impressum und auf jeder Haltestellenkarte.
 - Das Wetter kommt von Stationen in 6 bis 33 km Entfernung und ist bis zu einer Stunde alt. Eine Station in Oelde gibt es nicht. Nach 75 Minuten ohne neue Meldung steht dort „Keine aktuellen Wetterdaten“, und die Karte zeigt wieder den üblichen Himmel. Tag, Abend und Nacht folgen dem Knopf und nicht der Uhr. `node eigene-seite/pruefen.mjs wetter` zeigt die Karte in jedem Wetter mit erfundenen Werten.
+- Die Zeitreise lädt ihre Bilder erst beim Einschalten, je Jahr und Ausschnitt etwa 0,3 bis 2 MB. Welche Jahre es gibt, steht in `places/de/oelde/past-years.json`, was die Seite dazu sagt, in `seite/themen/zeit.js`. Kommt ein Jahr dazu, gehören Tag des Flugs und Lücken dort hinein. Das Luftbild von 1962 verlangt eine eigene Nennung, die am Thema und auf der Quellenseite steht.
 - Der Knopf „Standort“ erscheint nur auf Geräten, die man mit dem Finger bedient, und braucht eine Adresse mit `https`. `_headers` erlaubt die Ortung nur der Seite selbst. iPhones fragen zusätzlich nach „Bewegung und Ausrichtung“, sonst dreht sich die Karte nur beim Gehen.
 - Der Kompass zeigt nach magnetisch Nord. `ortung.js` rechnet 3,7 Grad dazu (World Magnetic Model 2025 für Oelde Anfang 2027). Der Wert wächst um etwa 0,15 Grad im Jahr.
 - Lette und Sünninghausen liegen knapp außerhalb der Karte. Die Suche sagt das.

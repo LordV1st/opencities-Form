@@ -11,6 +11,8 @@
 //   node eigene-seite/pruefen.mjs wetter    the map in made-up weather: gray, half cloudy, clear, rain, snow, fog and without an answer.
 //                                           Names behind it take only those, such as regen,nebel, and jetzt as the last one takes the real weather. GERAET=handy does it on a phone, and
 //                                           BLICK=51.8,8.1,0,900,0.2,20 looks from there
+//   node eigene-seite/pruefen.mjs zeit [1840,1962]  the old maps and photos, all of them if no year is named. GERAET=computer does it on a computer, and
+//                                           BLICK=51.8,8.1,0,900,1,20 looks from there
 //   node eigene-seite/pruefen.mjs baeume [folder]   only takes the same pictures of trees every time and counts what is drawn, to
 //                                           compare two versions. The folder is a finished page, if not the newest one
 //   node eigene-seite/pruefen.mjs zoom [folder]     only takes 40 pictures on the way closer to the park, to see whether trees jump.
@@ -31,9 +33,9 @@ import { serve } from "./zeigen.mjs";
 
 const { chromium } = (() => { const need = createRequire(import.meta.url); try { return need("playwright"); } catch { return need("playwright-core"); } })();
 const root = join(dirname(fileURLToPath(import.meta.url)), ".."), pictures = join(root, ".cache/eigene-seite/bilder"), what = process.argv[2] ?? "handy";
-const PORTS = { saeulen: 5600 + (process.pid % 300), wetter: 5510 + (process.pid % 200), standort: 4110, laden: 4109, zoom: 4515 + (process.pid % 200), handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, tempo: 4314, baeume: 4115 + (process.pid % 200), blick: 4800 + (process.pid % 700) }, port = PORTS[what], home = `http://localhost:${port}`;
+const PORTS = { zeit: 5900 + (process.pid % 200), saeulen: 5600 + (process.pid % 300), wetter: 5510 + (process.pid % 200), standort: 4110, laden: 4109, zoom: 4515 + (process.pid % 200), handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, tempo: 4314, baeume: 4115 + (process.pid % 200), blick: 4800 + (process.pid % 700) }, port = PORTS[what], home = `http://localhost:${port}`;
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
-const SCREENS = { saeulen: { viewport: { width: 480, height: 560 } }, wetter: { viewport: { width: 1200, height: 750 } }, standort: { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }, laden: PHONE, zoom: PHONE, handy: PHONE, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } }, tempo: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }, blick: { viewport: { width: 1200, height: 750 } } };
+const SCREENS = { zeit: PHONE, saeulen: { viewport: { width: 480, height: 560 } }, wetter: { viewport: { width: 1200, height: 750 } }, standort: { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }, laden: PHONE, zoom: PHONE, handy: PHONE, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } }, tempo: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }, blick: { viewport: { width: 1200, height: 750 } } };
 mkdirSync(pictures, { recursive: true });
 const server = await serve(join(root, ".cache/eigene-seite", what === "tempo" ? "vergleich" : ["baeume", "zoom"].includes(what) && process.argv[3] ? process.argv[3] : process.env.SEITE ?? "oelde"), port), wrong = [];
 const browser = await chromium.launch({ ...(process.env.CHANNEL && { channel: process.env.CHANNEL }), args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
@@ -291,6 +293,46 @@ if (what === "blick") {
   await page.screenshot({ path: join(pictures, `${[name, ...more].join("-").replace(":", "")}.png`), timeout: 120_000 });
   // Without the streets, that one file is missing on purpose.
   await finish((w) => !(more.includes("ohne") && w.includes("paving.json")));
+}
+
+if (what === "zeit") {
+  const only = process.argv[3]?.split(","), year = () => page.evaluate(() => window.oelde.past().then((p) => p.year));
+  const calm = () => page.evaluate(() => { window.calm = 0; }).then(() => page.waitForFunction(() => { const s = window.oelde.groundStatus(); window.calm = s && !s.waiting && s.ready[2] ? window.calm + 1 : 0; return window.calm > 4; }, null, { timeout: 240_000, polling: 500 }));
+  /** Pulls the slider like a finger does: it reports each step on the way. */
+  const pull = (to) => page.evaluate((n) => { const s = document.querySelector("#sheet input[type=range]"); for (let i = Number(s.value); i !== n;) { i += Math.sign(n - i); s.value = i; s.dispatchEvent(new Event("input", { bubbles: true })); } return s === document.querySelector("#sheet input[type=range]"); }, to);
+  await page.goto(process.env.BLICK ? `${home}/#blick=${process.env.BLICK}` : home);
+  await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
+  await calm();
+  const asked = [], textures = () => page.evaluate(() => window.oelde.groundStatus().ready.join());
+  page.on("request", (r) => { const m = r.url().match(/\/past\/\w+\/(\d{4})\//); if (m) asked.push(m[1]); });
+  const today = await textures();
+  expect(!loaded || !asked.length, "An old picture loads before anybody asks for one");
+  await theme("Zeitreise");
+  await page.waitForFunction(() => window.oelde.past().then((p) => p.year === "1840"), null, { timeout: 60_000 }).catch(() => wrong.push("The journey doesn't open with the oldest map"));
+  const { years } = await page.evaluate(() => window.oelde.past());
+  for (const y of (only ?? years).filter((n) => years.includes(n))) {
+    expect(await pull(years.indexOf(y)), "The slider is made anew under the finger");
+    await page.waitForFunction((n) => window.oelde.past().then((p) => p.year === n), y, { timeout: 60_000 }).catch(async () => wrong.push(`${y}: the map shows ${await year()}`));
+    await calm();
+    await wait(1200);
+    await shot(y);
+  }
+  // Pulled back and forth quickly, the map ends where the slider does, and what lies between isn't loaded.
+  asked.length = 0;
+  await pull(0); await pull(years.length - 2); await pull(2);
+  await page.waitForFunction((n) => window.oelde.past().then((p) => p.year === n), years[2], { timeout: 60_000 }).catch(() => wrong.push("After pulling back and forth, the map shows another year than the slider"));
+  await calm();
+  expect(asked.every((y) => [years[2], years[0], years[1]].includes(y)), `Years between two stops are loaded: ${[...new Set(asked)].join(", ")}`);
+  await page.evaluate(() => [...document.querySelectorAll("#sheet button")].find((b) => b.textContent === "Häuser von heute").click());
+  await wait(1500);
+  await shot("haeuser");
+  await pull(years.length);
+  await page.waitForFunction(() => window.oelde.past().then((p) => p.year === null), null, { timeout: 60_000 }).catch(() => wrong.push("The last step isn't today"));
+  await calm();
+  expect((await textures()) === today, `The ground of today comes back with ${await textures()} tiles instead of ${today}`);
+  await wait(1200);
+  await shot("heute");
+  await finish();
 }
 
 if (what === "standort") {

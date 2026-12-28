@@ -249,6 +249,8 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     new THREE.ShaderMaterial({ vertexShader: skyVertex, fragmentShader: skyFragment, uniforms: { ...light.uniforms, ...pictures.uniforms, uStorm: storm }, side: THREE.BackSide, depthWrite: false }),
   );
   sky.renderOrder = -10;
+  // Marks what stays when the ground shows an old map or photo. See past.ts.
+  sky.userData.stays = true;
   scene.add(sky);
 
   const sun = { ...light.uniforms, uFar, uSnow: snow, uWet: rainy, uStorm: storm, uSway: sway, uBreeze: breeze, ...(extras.christmas && { uFestive: merry, uTime: time, uMiddle: { value: new THREE.Vector3(0, 0, 0) } }) };
@@ -292,6 +294,8 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     );
     mesh.renderOrder = order;
     mesh.frustumCulled = false;
+    // The lowest layer is the land around the map.
+    mesh.userData.stays = order === 0;
     scene.add(mesh);
     return mesh.material;
   };
@@ -312,6 +316,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     // The layers and the ground each take a while on a phone, so the page gets a moment between them.
     await rest();
     hills = buildHills(data.hills, paint, { ...sun, ...extra.uniforms, uRoadColor: { value: new THREE.Color(look.road) } }, Boolean(data.beyond), Boolean(look.country), extras.stream, look.rock, detail.small);
+    hills.mesh.userData.stays = true;
     scene.add(hills.mesh);
     if (wet) {
       const { material } = hills;
@@ -338,7 +343,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
   await rest();
 
   const past = data.beyond && data.hills ? buildBeyond(data.beyond, data.hills, ground, look.wild ?? look.green, sun, coastal, faded) : null;
-  if (past) scene.add(past.mesh);
+  if (past) { past.mesh.userData.stays = true; scene.add(past.mesh); }
   if (data.falls?.length) scene.add(buildFalls(data.falls, ground, sun, time, scale));
 
   const colors = (list: string[]) => ({ value: list.map((c) => new THREE.Color(c)) });
@@ -361,6 +366,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
       if (fresh) fade = paintOf(defines, show);
       const solid = new THREE.Mesh(geometry, fade ?? settled);
       solid.renderOrder = 10;
+      solid.userData.house = true;
       if (model !== undefined) solid.visible = !hidden.has(model);
       const own: Standing = { make, solid, box: geometry.boundingBox!.clone(), model, bytes };
       if (fresh) own.arrival = { show, settled };
@@ -545,6 +551,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     o.frustumCulled = false;
     o.renderOrder = 30;
     o.visible = false;
+    o.userData.stays = true;
     scene.add(o);
     return { o, level, share, lean };
   };
@@ -608,6 +615,8 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     close(on: boolean) { real = on; traffic.close(on); },
     /** What a new surface needs to share the city's light, shadows and weather. */
     skin: { defines: extra.defines, uniforms: { ...extra.uniforms, ...sun } },
+    /** What an old map or photo needs to take the place of today's ground, or null where the ground is flat or has no sharp tiles. */
+    bygone: hills && detail.other ? { scene, terrain: hills, other: detail.other, small: detail.small } : null,
     /** What a landmark's detailed version needs from the city. */
     closeUp: {
       scene, small: detail.small, skin: { defines: extra.defines, uniforms: { ...lit, ...extra.uniforms } },

@@ -18,6 +18,7 @@
 // opencities border [folder]             read the city's real border again
 // opencities elevation [folder]          work out how high above the sea its zero is
 // opencities ground [folder]             cut sharp photos of its ground, which load around the spot people look at
+// opencities past [folder]               cut old maps and photos of it into tiles, one set for each year
 // opencities walls [folder]              put the wall colors of its walls.json on the map
 // opencities things [folder]             read its street lamps, benches, signs and where cars park
 // opencities paving [folder]             read its streets, paths and road markings, which are painted over those photos
@@ -73,6 +74,9 @@ const HELP = `OpenCities: build our cities in 3D, together.
   opencities languages places/us/portland  Add names in the languages it doesn't have yet, and change nothing else
   opencities border places/us/portland   Read its real border, where roaming changes to the next city ("new" already does this)
   opencities elevation places/us/chicago Work out how high above the sea the map's zero is, for a map whose heights don't say ("new" already does this)
+  opencities past places/de/oelde        Cut the old maps and photos of its past-years.json into tiles, so people can see the land as it was. Run it after "ground". Only in North Rhine-Westphalia so far
+      --from folder                       Pictures you downloaded before, as <year>/fern_<x>_<z>.jpg and <year>/nah_<x>_<z>.jpg (optional)
+      --reach 9000                        Cut a wider square than the map has now (optional)
   opencities ground places/de/oelde      Cut the sharpest open photos of its ground into tiles, which load around the spot people look at (North Rhine-Westphalia)
       --from folder                       Photos you downloaded before, as a_<x>_<y>.jpg and b_<x>_<y>.jpg
   opencities walls places/de/oelde       Put the wall colors in its walls.json on the map ("new" already does this)
@@ -273,6 +277,7 @@ try {
     const { addPlants, addSharpGround } = await import("../src/builder/sharp-ground.mjs"), folder = target.replace(/\/$/, "");
     await (values.plants ? addPlants(folder, say, values.plants) : addSharpGround(folder, say, { from: values.from }));
   }
+  else if (command === "past" && target) await (await import("../src/builder/past.mjs")).addPast(target.replace(/\/$/, ""), say, { from: values.from, reach: values.reach && Number(values.reach) });
   else if (command === "walls" && target) (await import("../src/builder/walls.mjs")).addWalls(target.replace(/\/$/, ""), say);
   else if (command === "paving" && target) await (await import("../src/builder/paving.mjs")).addPaving(target.replace(/\/$/, ""), say, { extract: values.extract, land: values.land, tiles: values.photos });
   else if (command === "trails" && target) await (await import("../src/builder/trails.mjs")).addTrails(target.replace(/\/$/, ""), say, { routes: values.routes, extract: values.extract });

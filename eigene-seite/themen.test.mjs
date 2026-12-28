@@ -49,3 +49,26 @@ test("whoever turns on what is only planned sees its color explained", () => {
     assert.equal(panel(false, [built]).buttons.length, 1);
   }
 });
+
+test("the journey through time names every picture that the map has, and ends today", async () => {
+  const { stepsOf, zeit } = await import("./seite/themen/zeit.js"), { years } = JSON.parse(readFileSync(new URL("../places/de/oelde/past-years.json", import.meta.url), "utf8")), steps = stepsOf(years.map((y) => y.id));
+  assert.equal(steps.length, years.length + 1);
+  assert.deepEqual([steps[0].name, steps.at(-1).name, steps.at(-1).id], ["um 1840", "Heute", null]);
+  // A photo without its day has nothing to say but "Luftbild".
+  for (const { name, text } of steps) assert.ok(name && text && text !== "Luftbild", name);
+  // Where another year fills a hole, the panel says so.
+  const asked = [], city = { past: async (what) => { if (what) asked.push(what); return { years: years.map((y) => y.id) }; } };
+  await zeit.on(city);
+  assert.equal(zeit.now(), "um 1840");
+  for (const [i, { id, fill }] of years.entries()) {
+    zeit.panel(city, { refresh() {} }).slider.change(i);
+    const { note, slider } = zeit.panel(city, { refresh() {} });
+    assert.equal(slider.at, i);
+    if (fill) assert.ok(note.includes(fill), `${id} doesn't say that a part of it is from ${fill}`);
+  }
+  // Only the picture that people stop at is loaded.
+  await new Promise((r) => setTimeout(r, 400));
+  assert.deepEqual(asked, [{ year: years.at(-1).id }]);
+  zeit.off(city);
+  assert.deepEqual(asked.at(-1), { year: null, houses: false });
+});
