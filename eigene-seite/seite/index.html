@@ -46,6 +46,7 @@
   <symbol id="i-next" viewBox="0 0 24 24"><path d="M9.500 5.500L16 12l-6.500 6.500"/></symbol>
   <symbol id="i-back" viewBox="0 0 24 24"><path d="M14.500 5.500L8 12l6.500 6.500"/></symbol>
   <symbol id="i-up" viewBox="0 0 24 24"><path d="M5.500 15L12 8.500l6.500 6.500"/></symbol>
+  <symbol id="i-photo" viewBox="0 0 24 24"><path d="M3.500 8h4L9 5.500h6L16.500 8h4v11.500h-17z"/><circle cx="12" cy="13.500" r="3.300"/></symbol>
   <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3.500M7.500 7.500L12 3l4.500 4.500M5 12v8.500h14V12"/></symbol>
   <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
   <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6.500 8h11v3.500a5.500 5.500 0 0 1-11 0zM12 17v4"/></symbol>
@@ -55,6 +56,8 @@
   <symbol id="i-plan" viewBox="0 0 24 24"><path d="M4 5.500l5.300-2 5.400 2 5.300-2v15l-5.300 2-5.400-2-5.300 2zM4 12l7 1.500 3.700-3.500 5.300 1M11 13.500l-1.700 5"/></symbol>
   <symbol id="i-roof" viewBox="0 0 24 24"><path d="M2.500 13.500L9 5.500h12.500l-6.500 8zM6 13.500V20h12v-9.500M9.500 13.500L15.800 5.500M5.700 9.500h12.500"/></symbol>
   <symbol id="i-past" viewBox="0 0 24 24"><path d="M4.600 9.500a8 8 0 1 1-.6 3.500M4 4.500v5h5M12 8v4.500l3 1.800"/></symbol>
+  <symbol id="i-bike" viewBox="0 0 24 24"><circle cx="5.700" cy="16" r="3.700"/><circle cx="18.300" cy="16" r="3.700"/><path d="M5.700 16L9 8.500l3.500 7.500H5.700M12.500 16l3.300-6.500H9.500M18.300 16L15 6.500h2.500M7.500 8.500h3"/></symbol>
+  <symbol id="i-car" viewBox="0 0 24 24"><path d="M4.800 16.500H3v-4l2.500-1.500L8 6.500h7.500L19 11l2 1.200v4.300h-1.800M9.300 16.500h5.400M5.500 11H19"/><circle cx="7" cy="16.700" r="2.100"/><circle cx="17" cy="16.700" r="2.100"/></symbol>
   <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M5 19c0-8.500 4.500-14 14.500-14.500C20 14.500 14.500 19 7.500 17.500M5 20.500C6.500 15.500 9.500 12 14 9.500"/></symbol>
   <symbol id="i-basket" viewBox="0 0 24 24"><path d="M3.500 10h17l-1.800 9.500H5.300zM8 10l3-6M16 10l-3-6M9.500 13.500v2.700M14.500 13.500v2.700"/></symbol>
   <symbol id="i-house" viewBox="0 0 24 24"><path d="M4 11.500L12 4.500l8 7M6 10v9.500h12V10M10 19.500V14h4v5.500"/></symbol>
@@ -70,6 +73,7 @@
   <img id="poster" src="./vorschau.jpg" alt="">
   <div id="city"></div>
   <div id="walk" hidden role="application" aria-label="Oelde zu Fuß. Pfeiltasten zum Gehen, Leertaste zum Springen, Escape zurück zur Karte."></div>
+  <div id="frame" aria-hidden="true" hidden><canvas></canvas></div>
 
   <div id="over">
     <form id="find" role="search">
@@ -81,7 +85,7 @@
     </form>
     <div id="chips" role="group" aria-label="Themen für diesen Ausschnitt"></div>
   </div>
-  <button id="away" class="float" hidden>Zurück zur Karte</button>
+  <div id="leave" hidden><button id="away" class="float">Zurück zur Karte</button><button id="snap" class="float" aria-label="Foto machen"><svg><use href="#i-photo"/></svg></button></div>
   <p id="street" hidden></p>
   <div id="plan" hidden><canvas id="small" role="img" aria-label="Kleine Karte der Umgebung"></canvas><button id="grow" aria-label="Karte vergrößern"></button><button id="shrink" class="float">Karte schließen</button><p class="tip"></p></div>
 
@@ -94,6 +98,7 @@
       <button id="turn"><svg><use href="#i-turn"/></svg>Drehen</button>
       <button id="tilt"><svg><use href="#i-tilt"/></svg>Neigen</button>
       <button id="light"><svg><use href="#i-light"/></svg><span>Tag</span></button>
+      <button id="photos" aria-label="Foto machen"><svg><use href="#i-photo"/></svg>Foto</button>
     </div>
   </div>
 
@@ -117,6 +122,12 @@
   <button id="t-mehr" aria-controls="sheet" aria-expanded="false"><svg><use href="#i-more"/></svg>Mehr</button>
 </nav>
 <div id="ways" role="region" aria-label="Fortbewegung" hidden></div>
+<section id="photo" aria-label="Fotomodus" hidden>
+  <div id="shapes" class="pair" role="group" aria-label="Format"></div>
+  <button id="ready">Fertig</button>
+  <button id="shoot"><span>Foto machen</span></button>
+  <button id="adjust" aria-controls="sheet" aria-expanded="false"><svg><use href="#i-light"/></svg>Einstellen</button>
+</section>
 
 <section id="sheet" aria-labelledby="title" hidden>
   <div id="top">
@@ -129,6 +140,10 @@
 </section>
 
 <footer id="credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap-Mitwirkende</a> · Geobasis NRW<span class="less"> u. a.</span><span class="more"> · LANUK NRW · LWK NRW · Wald und Holz NRW · Straßen.NRW · BNetzA · BKG · DELFI e. V. · DWD · Zensus 2022 · IT.NRW · Stadt Oelde · MobiData BW<!--nur a2--> · Autobahn GmbH<!--/nur--> · <a href="https://opencities.dev" target="_blank" rel="noopener">OpenCities</a></span> · <a href="./quellen">Alle Quellen</a> · <a href="./impressum">Impressum</a> · <a href="./datenschutz">Datenschutz</a></footer>
+
+<dialog id="shot" aria-labelledby="shot-h">
+  <div class="sheet"><h2 id="shot-h">Fertiges Foto</h2><img id="print" alt="Das Foto der Karte, mit Quellenangabe am unteren Rand"><p id="told" role="status"></p><div id="does" class="pair"></div></div>
+</dialog>
 
 <dialog id="help" aria-labelledby="help-h">
   <div class="sheet">
@@ -148,6 +163,8 @@
     <p><strong>Falsche Richtung?</strong> Das Handy in der Luft wie eine liegende Acht bewegen. Metall, Autos und Hüllen mit Magnet stören den Kompass.</p></section>
     <h3>Loslaufen</h3>
     <p>„Loslaufen“ stellt eine Figur in die Mitte der Karte. Auf dem Handy steuert der Kreis links: Halten geht weiter, ein kurzer Tipp auf einen Pfeil macht einen Schritt oder dreht den Blick. Am Computer steuern die Pfeiltasten, und Q, E, Bild auf und Bild ab drehen den Blick. Umsehen geht auch durch Ziehen. Die kleine Karte zeigt, wo die Figur steht, und groß führt sie auch an eine andere Stelle. Im Menü stehen dann auch Auto, Besen, Ballons und mehr. „Zurück zur Karte“ beendet den Ausflug.</p>
+    <h3>Foto machen</h3>
+    <p>„Foto“ steht am Handy unter „Ansicht“, am Computer rechts auf der Karte, und beim Laufen neben „Zurück zur Karte“. Ein Rahmen zeigt, was aufs Bild kommt. Darunter oder daneben stehen vier Formate, die Uhrzeit für das Licht und der Auslöser. „Bewegung anhalten“ hält Autos und Wolken fest, „Ohne Figur“ lässt beim Laufen die Figur weg. Das fertige Foto ist viel schärfer als der Bildschirm und bleibt auf dem Gerät, bis man es selbst teilt. Die Quellenangabe am unteren Rand gehört dazu, auch wenn das Bild weitergegeben wird.</p>
     <h3>Themen</h3>
     <p>Ein Thema legt zum Beispiel das Busnetz oder die Windräder über die Karte. Es ist immer nur eines eingeschaltet, und das × neben seinem Namen oben auf der Karte schaltet es aus. Daneben stehen Themen, die zum Ausschnitt passen. Woher die Daten kommen und wie genau sie sind, steht bei jedem Thema unter „Daten und Genauigkeit“.</p>
     <h3>Wie genau ist die Karte?</h3>
@@ -168,9 +185,9 @@
   <p>Jedes farbige Feld ist 100 mal 100 Meter groß und zeigt, aus welcher Zeit dort die meisten Häuser mit Wohnungen sind. Über das einzelne Haus sagt die Farbe nichts.</p>
   <p>Die Zahlen stammen aus dem Zensus 2022 der Statistischen Ämter des Bundes und der Länder, Stichtag 15. Mai 2022. Was danach gebaut wurde, fehlt, ebenso Häuser ohne Wohnung. Bei Umbauten gilt das ursprüngliche Baujahr. Damit niemand auf einzelne Häuser schließen kann, haben die Ämter kleine Zahlen leicht verändert. Deshalb passt die Summe nicht immer, und in grauen Feldern ist kein Alter angegeben.</p>
 </template>
-<template id="about-gehzeit">
-  <p>Berechnet hat die Wege das <a href="{{WEGESEITE}}" target="_blank" rel="noopener">Statistische Landesamt</a> (IT.NRW), über die Straßen und Wege aus OpenStreetMap. Farbig ist jedes Feld von 100 mal 100 Metern, in dem laut Zensus 2022 jemand wohnt. Über das einzelne Haus sagt die Farbe nichts. Teilt sich ein Feld, zählt der größere Teil.</p>
-  <p>Die Karten sind vom {{WEGESTAND}}. Was seitdem geöffnet oder geschlossen hat, fehlt, und kleine Dorfläden sind nicht immer dabei. Bei den Haltestellen zählen nur solche, an denen an jedem Tag der Woche etwas fährt. Eine Haltestelle nur für den Schulbus ändert die Farbe also nicht.</p>
+<template id="about-wege">
+  <p>Berechnet hat die Wege das <a href="{{WEGESEITE}}" target="_blank" rel="noopener">Statistische Landesamt</a> (IT.NRW), über die Straßen und Wege aus OpenStreetMap und mit dem Fahrplan für Bus und Bahn. Für welche Uhrzeit der Fahrplan zählt, nennt es nicht. Farbig ist jedes Feld von 100 mal 100 Metern, in dem laut Zensus 2022 jemand wohnt. Über das einzelne Haus sagt die Farbe nichts. Teilt sich ein Feld, zählt der größere Teil.</p>
+  <p>Stand der Karten: {{WEGESTAND}}. Was seitdem geöffnet oder geschlossen hat, fehlt, und kleine Dorfläden sind nicht immer dabei. Bei den Haltestellen zählen nur solche, an denen an jedem Tag der Woche etwas fährt. Eine Haltestelle nur für den Schulbus ändert die Farbe also nicht.</p>
   <p>Wie viele von 100 Menschen es betrifft, ist aus den Einwohnern der Felder in Oelde berechnet, Stand Mai 2022. In der Tabelle des Landes stehen etwas höhere Zahlen, weil dort die Menschen in sehr kleinen Feldern fehlen, oft auf abgelegenen Höfen.</p>
 </template>
 <template id="about-bplan">

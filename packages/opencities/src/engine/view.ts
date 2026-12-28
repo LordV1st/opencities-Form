@@ -23,6 +23,7 @@ import type { PaintName, Way } from "./explore/kit.ts";
 import type { ShopFile } from "./explore/shops.ts";
 import type { SmallMap } from "./explore/map.ts";
 import type { wear } from "./explore/vr.ts";
+import type { Cutout } from "./photo.ts";
 import { highestOf } from "./hills.ts";
 import { type Here, type HereMark, hereOf, swing } from "./here.ts";
 import { besides, type Neighbor } from "./beside.ts";
@@ -498,17 +499,21 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   const under = (x: number, y: number) => (bare() ? null : pick(rayAt(x, y), everySolid(), city.ground)?.id || null);
   /** Chooses something and says so. From then on people mean that when they come closer. */
   const take = <T>(layer: { choose(id: string): T }, id: string, tell?: (what: T) => void) => { closer?.forget(); tell?.(layer.choose(id)); };
-  /** Chooses something tall at a spot on the screen, in pixels. A dot lies over everything, and otherwise no building may stand in front of it. */
-  const chooseTall = <T>(layer: () => { under(px: number, py: number, eye: THREE.PerspectiveCamera, width: number, height: number, slack: number): { id: string; far: number; dot?: THREE.Vector3 } | null; choose(id: string): T | null } | null, tell?: (what: T | null) => void) => (px: number, py: number, slack: number) => {
-    const what = layer()?.under(px, py, camera, width, height, slack);
+  /** The wind turbine or the pylon that people mean at a spot on the screen, in pixels, and what chooses it. */
+  const tallAt = (px: number, py: number, slack: number) => {
+    const hit = <T>(layer: { under(px: number, py: number, eye: THREE.PerspectiveCamera, width: number, height: number, slack: number): import("./dots.ts").Hit | null; choose(id: string): T } | null, tell?: (what: T) => void) => { const what = layer?.under(px, py, camera, width, height, slack); return what ? [{ ...what, choose: () => take(layer!, what.id, tell) }] : []; };
+    return [...hit(turbines, onTurbine), ...hit(power, onPylon)].sort((a, b) => a.off - b.off)[0] ?? null;
+  };
+  /** Chooses it. A dot lies over everything, and otherwise no building may stand in front of it. */
+  const chooseTall = (px: number, py: number, slack: number) => {
+    const what = tallAt(px, py, slack);
     if (!what) return false;
     const first = what.dot ? null : pick(rayAt((px / width) * 2 - 1, 1 - (py / height) * 2), everySolid(), city.ground);
     if (first && first.box.distanceToPoint(camera.position) < what.far - 40) return false;
     select(null);
-    take(layer()!, what.id, tell);
+    what.choose();
     return true;
   };
-  const chooseTurbine = chooseTall(() => turbines, onTurbine), choosePylon = chooseTall(() => power, onPylon);
   /** Chooses the solar plant at a spot on the screen, in pixels, unless a building stands in front of it. Modules on a roof belong to their building until someone looks at the solar plants. */
   const chooseSolar = (px: number, py: number, slack: number) => {
     if (!solar) return false;
@@ -599,7 +604,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     return true;
   };
   /** Everything besides buildings and the ground that a tap can choose, what counts first at the front, with how many pixels a mouse and a finger may miss it by. */
-  const small = [[chooseBus, 3, 10], [chooseRoad, 2, 8], [chooseTrail, 4, 11], [chooseCharging, 3, 9], [chooseTurbine, 4, 10], [choosePylon, 3, 9], [chooseSolar, 3, 9]] as const;
+  const small = [[chooseBus, 3, 10], [chooseRoad, 2, 8], [chooseTrail, 4, 11], [chooseCharging, 3, 9], [chooseTall, 4, 10], [chooseSolar, 3, 9]] as const;
   /** Chooses an area, something small or a roof at a spot on the screen, in pixels, if there is any. */
   const chooseSmall = (px: number, py: number, slackOf: (mouse: number, finger: number) => number) => !olden?.year && (chooseArea(px, py) || small.some(([choose, mouse, finger]) => choose(px, py, slackOf(mouse, finger))) || chooseRoof(px, py));
   /** The side to look from: open country far below, and not much of a turn. A cliff shows its face there, and a fall its whole drop. */
@@ -829,6 +834,11 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   let width = 1, height = 1, frame = 0, before = 0, visible = true;
   /** Someone wears a headset. It has its own pictures and its own clock, so the page's wait until `worn` ends. */
   let headset: Awaited<ReturnType<typeof wear>> | null = null, worn: XRSession | null = null;
+  /** How many pixels a photo has for one of the page's, while one is drawn, or 0. */
+  let sharp = 0;
+  /** How many pixels are drawn for one of the page's. */
+  const dense = () => sharp || renderer.getPixelRatio();
+  const measure = () => { city.fine.value = dense() / renderer.getPixelRatio(); city.scale.value = (height * dense()) / (2 * Math.tan((camera.fov * Math.PI) / 360)); };
   const resize = () => {
     if (worn) return;
     width = Math.max(1, box.clientWidth);
@@ -840,7 +850,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     if (place.bounds) widest = longest * Math.min(1.8, Math.max(1.4, 0.95 / camera.aspect));
     camera.fov = person || vehicle?.frame ? (camera.aspect < 0.8 ? 68 : 55) : fovFor(width, height);
     if (person || vehicle?.frame) camera.clearViewOffset(); else camera.setViewOffset(width, height, 0, -height * 0.1, width, height);
-    city.scale.value = (height * ratio) / (2 * Math.tan((camera.fov * Math.PI) / 360));
+    measure();
   };
   /** The ground's height around a spot, averaged so the view glides over hills instead of bouncing. */
   const level = (x: number, z: number, wide = 1) => [[0, 0], [250, 0], [-250, 0], [0, 250], [0, -250], [180, 180], [-180, 180], [180, -180], [-180, -180]].reduce((sum, [a, b]) => sum + groundAt(x + a * wide, z + b * wide), 0) / 9;
@@ -898,6 +908,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     city.far.value = (air || 3200) * city.sight();
     city.follow(camera.position, look, 60);
   };
+  const hideTags = () => { for (const t of tags) t.node.style.visibility = "hidden"; };
   const placeTags = () => {
     let named = 0;
     // A chosen building shows its name where its pin was.
@@ -973,7 +984,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   const inYear = (show: () => void) => { if (olden) olden.draw(show); else show(); };
   /** Draws the city as the camera sees it right now, or the land of another year. */
   const paint = () => inYear(() => (next ? next.render(city.scene, camera, look, person || vehicle?.frame ? 60 : cam.distance, city.far.value, city.scale.value) : renderer.render(city.scene, camera)));
-  const draw = (now: number) => {
+  /** Moves everything on and draws it. `picture` does the last part for a photo, which needs more than one. */
+  const draw = (now: number, picture = () => { paint(); city.finish(renderer); }) => {
     frame = 0;
     const elapsed = now - before, dt = Math.max(0, Math.min(0.05, elapsed / 1000 || 0)), follow = still ? 1 : Math.min(1, dt * 9);
     // What moves by itself, such as cars, clouds and rotors. The camera, and whatever fades in or out, goes on while someone holds the city still.
@@ -1055,17 +1067,16 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     edge.material.opacity = still ? 0.6 : Math.max(0.3, Math.min(1, 3 - (now - chosenAt) / 1200));
     close?.step(renderer, camera);
     // Both eyes share one picture, which the cut between two maps can't follow yet, so a headset shows this map alone.
-    if (headset) { for (const t of tags) t.node.style.visibility = "hidden"; city.clip(camera.position, city.far.value); city.before(renderer); return renderer.render(city.scene, headset.eyes); }
+    if (headset) { hideTags(); city.clip(camera.position, city.far.value); city.before(renderer); return renderer.render(city.scene, headset.eyes); }
     city.before(renderer);
     if (next) {
       const riding = Boolean(person || vehicle?.frame);
       next.look(camera, look, riding ? 2200 : 900 + cam.distance * 2);
       next.step(settle, flow, !!person);
     }
-    paint();
-    city.finish(renderer);
+    picture();
     olden?.step(camera.position, cam.distance);
-    placeTags();
+    if (framing) hideTags(); else placeTags();
     if ((!still || person || city.growing()) && visible && !resting && !worn && !frame && !gone()) frame = requestAnimationFrame(draw);
   };
   /** Takes the headset off. The page goes on once the session has really ended. */
@@ -1076,6 +1087,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     headset = null;
     void worn?.end().catch(() => {});
   };
+  /** Someone is framing a photo. */
+  let framing = false;
   /** Nothing is drawn until the first view is whole. */
   let opened = false, resting = false, weather: Weather = null;
   const wake = () => { if (!opened || resting || !visible || worn || gone() || frame) return; before = performance.now(); frame = requestAnimationFrame(draw); };
@@ -1291,16 +1304,16 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   const probe = closest ? probeOf() : null;
   /** The closest spot that people see at a pixel of the view, or null for the sky. */
   const seenAt = (px: number, py: number) => { let seen = null as THREE.Vector3 | null; inYear(() => { seen = probe!.at(renderer, city.scene, camera, px, py, width, height); }); return seen; };
-  /** The middle of what someone chose: the post of a charging station, the house of a wind turbine or some modules of a solar plant. */
-  const chosenSpot = () => (charging?.chosen ? charging.middle(charging.chosen, look) : turbines?.middle(camera.position) ?? solar?.middle ?? null);
+  /** The middle of what someone chose: the post of a charging station, the house of a wind turbine, the arms of a pylon or some modules of a solar plant. */
+  const chosenSpot = () => (charging?.chosen ? charging.middle(charging.chosen, look) : turbines?.middle(camera.position) ?? power?.middle(camera.position) ?? solar?.middle ?? null);
   /** What the dot at a spot on the screen stands for. It lies over everything else, so people mean that and not what is behind it. */
   const dotAt = (px: number, py: number) => olden?.year ? null : [overlay?.under(px, py, camera, width, height), charging?.under(px, py, camera, width, height, 0), turbines?.under(px, py, camera, width, height, 0), power?.under(px, py, camera, width, height, 0), solar?.under(rayAt((px / width) * 2 - 1, 1 - (py / height) * 2), 0, camera, [px, py, width, height])].find((what) => what?.dot)?.dot ?? null;
-  /** What people mean at a spot on the screen. A tower and its blades are so thin that a finger easily ends up beside them, and what is there may be kilometers farther away. */
+  /** What people mean at a spot on the screen. A turbine or a pylon is so thin that a finger easily ends up beside them, and what is there may be kilometers farther away. */
   const meantAt = (px: number, py: number) => {
     const dot = dotAt(px, py);
     if (dot) return dot;
-    const seen = seenAt(px, py), tower = olden?.year ? null : turbines?.under(px, py, camera, width, height, 12)?.spot;
-    return tower && (!seen || camera.position.distanceTo(seen) > camera.position.distanceTo(tower) * 1.5) ? tower : seen;
+    const seen = seenAt(px, py), tall = olden?.year ? null : tallAt(px, py, 12)?.spot;
+    return tall && (!seen || camera.position.distanceTo(seen) > camera.position.distanceTo(tall) * 1.5) ? tall : seen;
   };
   /** The houses around a spot and all trees, as far as they are drawn. */
   const standing = ({ x, z }: THREE.Vector3): { walls: Solid[]; trees: Int16Array | null; streamed?: boolean } => (bare() ? { walls: [], trees: null } : { walls: wallsNear(x, z), trees: city.treesKnown(), streamed: streaming });
@@ -1361,7 +1374,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       if (vehicle?.frame) return;
       view.style.cursor = "grab";
       // A drag never counts as a tap.
-      if (walked > 8 || fingers.size || e.button) return;
+      if (walked > 8 || fingers.size || e.button || framing) return;
       const slackOf = (mouse: number, finger: number) => (e.pointerType === "mouse" ? mouse : finger), name = idUnder(e, slackOf(2, 9));
       if (name) { busInfo?.close(); return choose(name); }
       if (bare()) return choose(null);
@@ -1525,20 +1538,20 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   }, () => {});
   if (place.turbines) void Promise.all([get<import("./turbines.ts").TurbineFile | null>("turbines.json", null), import("./turbines.ts")]).then(([file, { turbinesOf }]) => {
     if (!file || gone()) return;
-    turbines = turbinesOf({ file, ground: city.ground, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, scale: city.scale, dense: () => renderer.getPixelRatio(), spot: spotOf, still, wake });
+    turbines = turbinesOf({ file, ground: city.ground, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, scale: city.scale, dense, spot: spotOf, still, wake });
     turbines.blow(effectsOf(weather).wind);
     wake();
     onLayer?.("turbines");
   }, () => {});
   if (place.power) void Promise.all([get<import("./power.ts").PowerFile | null>("power.json", null), import("./power.ts")]).then(([file, { powerOf }]) => {
     if (!file || gone()) return;
-    power = powerOf({ file, low: zeroOf(data.hills, place), ground: city.ground, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, scale: city.scale, dense: () => renderer.getPixelRatio(), spot: spotOf, still, wake });
+    power = powerOf({ file, low: zeroOf(data.hills, place), ground: city.ground, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, scale: city.scale, dense, spot: spotOf, still, wake });
     wake();
     onLayer?.("power");
   }, () => {});
   if (place.things) void Promise.all([get<import("./street-things.ts").StreetThingsFile | null>("street-things.json", null), import("./street-things.ts")]).then(([file, { streetThingsOf }]) => {
     if (!file || gone()) return;
-    things = streetThingsOf({ file, ground: city.surface, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, small: city.closeUp.small, dense: () => renderer.getPixelRatio() });
+    things = streetThingsOf({ file, ground: city.surface, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, small: city.closeUp.small, dense });
     city.relight(things.lights.map(([x, up, z, wide]) => [x, city.ground(x, z) + up, z, wide]));
     wake();
   }, () => {});
@@ -1555,27 +1568,27 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       city.shade();
       if (!streaming) bring({ rows: { b: [], p: file.halls, t: [] } });
     }
-    solar = solarOf({ file, ground: city.ground, scene: city.scene, defines: city.skin.defines, uniforms: city.skin.uniforms, dense: () => renderer.getPixelRatio(), spot: spotOf, latLon, still, wake });
+    solar = solarOf({ file, ground: city.ground, scene: city.scene, defines: city.skin.defines, uniforms: city.skin.uniforms, dense, spot: spotOf, latLon, still, wake });
     wake();
     onLayer?.("solar");
   }, () => {});
   if (counts) void import("./counted.ts").then(({ countedOf }) => { if (!gone()) streets = countedOf({ file: counts.file, find: counts.find, ground: city.ground, scene: city.scene }); }, () => {});
   if (place.trails) void Promise.all([get<import("./trails.ts").TrailFile | null>("trails.json", null), import("./trails.ts")]).then(([file, { trailsOf }]) => {
     if (!file || gone()) return;
-    trails = trailsOf({ file, ground: city.surface, decks: data.decks ?? [], scene: city.scene, uniforms: city.skin.uniforms, scale: city.scale, dense: () => renderer.getPixelRatio(), spot: spotOf, from: latLon, still, wake });
+    trails = trailsOf({ file, ground: city.surface, decks: data.decks ?? [], scene: city.scene, uniforms: city.skin.uniforms, scale: city.scale, dense, spot: spotOf, from: latLon, still, wake });
     wake();
     onLayer?.("trails");
   }, () => {});
   if (place.charging) void Promise.all([get<import("./charging.ts").ChargingFile | null>("charging.json", null), import("./charging.ts")]).then(([file, { chargingOf }]) => {
     if (!file || gone()) return;
-    charging = chargingOf({ file, ground: city.surface, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, dense: () => renderer.getPixelRatio(), spot: spotOf, still, wake });
+    charging = chargingOf({ file, ground: city.surface, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, dense, spot: spotOf, still, wake });
     wake();
     onLayer?.("charging");
   }, () => {});
   if (place.past && city.bygone) onLayer?.("past");
   if (place.buses) void Promise.all([get<import("./bus-times.ts").BusFile | null>("buses.json", null), import("./buses.ts"), import("./bus-card.ts")]).then(([file, { busesOf }, { busCard }]) => {
     if (!file || gone()) return;
-    buses = busesOf({ file, ground: city.surface, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, defines: city.skin.defines, small: city.closeUp.small, scale: city.scale, dense: () => renderer.getPixelRatio(), decks: data.decks ?? [], cars: () => city.cars, stopsWithLines });
+    buses = busesOf({ file, ground: city.surface, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, defines: city.skin.defines, small: city.closeUp.small, scale: city.scale, dense, decks: data.decks ?? [], cars: () => city.cars, stopsWithLines });
     city.share(buses.bodies);
     busInfo = busCard(box, buses, wake, () => { riding = false; }, busNote, busClose);
     // Nothing draws by itself for people who prefer less motion, but the times go on.
@@ -1677,6 +1690,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     select: (building: string | null) => (building === null ? letGo() : select(building, true)),
     /** Chooses whatever is at a spot on the screen, from -1 to 1 each way, while someone walks. It leaves them where they are. Without a spot it takes what the view aims at, which resize() puts a little below the middle. It says whether anything is there, even if its page takes a moment. */
     tap(x = 0, y = -0.2) {
+      if (framing) return false;
       const px = ((x + 1) / 2) * width, py = ((1 - y) / 2) * height, r = box.getBoundingClientRect();
       const name = idUnder({ clientX: r.left + px, clientY: r.top + py }, 6);
       if (name) { choose(name); return true; }
@@ -1685,6 +1699,20 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       const hit = under(x, y);
       choose(hit);
       return hit !== null || chooseGround(x, y, 6);
+    },
+    /** While someone frames a photo, no names stand over the city, taps choose nothing, and what was chosen is let go. */
+    framing(on: boolean) { framing = on; if (on) letGo(); wake(); },
+    /**
+     * Takes a photo of a part of the view, in pixels of the page, as the city stands right now. It has about `pixels` pixels, however small the screen is, and comes as a canvas, so a page can write on it. The city's data needs its credit there too, see ATTRIBUTION.md.
+     * Names, pins and cards aren't on it. Nor is the glow of Christmas lights, which works on the finished picture of the screen.
+     */
+    async photo(part: Cutout, pixels?: number): Promise<HTMLCanvasElement> {
+      const { photoOf } = await import("./photo.ts");
+      if (!opened || resting || worn || gone()) throw new Error("There is no city to take a photo of.");
+      const photo = photoOf(renderer, camera, { width, height }, part, pixels), show = (scale: number, picture?: () => void) => { sharp = scale; measure(); cancelAnimationFrame(frame); draw(performance.now(), picture); };
+      // Lines and dots that keep their width on the screen keep it on the photo. After that the page gets its own picture back, because it shows the last tile.
+      try { show(photo.scale, () => photo.take(paint)); } finally { show(0); }
+      return photo.sheet;
     },
     /** Whether a building with a page is at a spot on the screen, from -1 to 1 each way. It chooses nothing. */
     has: (x: number, y: number) => under(x, y) !== null,
@@ -1719,7 +1747,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     here(spot: Here | null, follow = false) {
       if (gone()) return;
       if (!spot) { mark?.remove(); mark = null; }
-      else (mark ??= hereOf({ ground: groundAt, scene: city.scene, spot: spotOf, dense: () => renderer.getPixelRatio(), still })).set(spot);
+      else (mark ??= hereOf({ ground: groundAt, scene: city.scene, spot: spotOf, dense, still })).set(spot);
       follows = follow && Boolean(mark);
       if (follows) riding = false;
       wake();
@@ -1812,7 +1840,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
         borderLine?.show(borderOn);
         if (borderOn && !borderLine) borderLoading ??= Promise.all([get<import("./border-line.ts").BorderFile>("border.json"), import("./border-line.ts")]).then(([file, code]) => {
           if (gone()) return;
-          borderLine = code.borderLine({ file, ground: city.ground, scene: city.scene, scale: city.scale, dense: () => renderer.getPixelRatio(), spot: spotOf });
+          borderLine = code.borderLine({ file, ground: city.ground, scene: city.scene, scale: city.scale, dense, spot: spotOf });
           borderLine.show(borderOn);
           wake();
           // Without a connection it can be tried again.
@@ -1829,7 +1857,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
         if (!laid) return;
         const { overlayOf } = await import("./overlay.ts");
         if (gone() || !laid) return;
-        if (!overlay) (overlay = overlayOf({ ground: city.ground, surface: city.surface, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, scale: city.scale, dense: () => renderer.getPixelRatio(), spot: spotOf, still, wake })).show(laid);
+        if (!overlay) (overlay = overlayOf({ ground: city.ground, surface: city.surface, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, scale: city.scale, dense, spot: spotOf, still, wake })).show(laid);
       } else if (next.list !== undefined) overlay.show(next.list);
       if (typeof next.choose === "number") { letGo(); overlay.choose(next.choose); onArea?.(overlay.chosen); } else if (next.choose === null) overlay.choose(null);
     },
@@ -1905,7 +1933,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
         const { roadOf } = await import("./road.ts");
         // Newer events may have come while this was loading.
         if (gone() || roadNews !== next.events) return road?.all() ?? [];
-        road ??= roadOf({ routes: city.routes, ground: city.surface, scene: city.scene, skin: city.skin, scale: city.scale, dense: () => renderer.getPixelRatio(), spot: from, from: latLon, wake, rest: breath });
+        road ??= roadOf({ routes: city.routes, ground: city.surface, scene: city.scene, skin: city.skin, scale: city.scale, dense, spot: from, from: latLon, wake, rest: breath });
         const had = road.chosen, told = road.tell(next.events);
         city.heed(road.parts());
         if (had && !road.chosen) onRoad?.(null);

@@ -260,5 +260,31 @@ const chargepost: Make = {
   },
 };
 
+/** The column of the Stadtwerke Ostmünsterland: a plain gray cabinet with the company's name on its wide front, and a reader, a meter and a socket on each narrow side. */
+const so: Make = {
+  size: [0.65, 0.27, 1.6],
+  build(points) {
+    const many = points.length, z = 0.135, lime = "#d3e01f", red = "#c2185f", dark = "#5a1f38", list: Piece[] = [[block(0.75, 0.37, -0.25, 0.01, 0.01), CONCRETE], [block(0.63, 0.25, 0.01, 0.03, 0.004), NIGHT], [block(0.65, 0.27, 0.03, 1.6, 0.004), "#777a7d"]];
+    /** A plug with a flash on it, whose cable runs down to `low`. */
+    const cable = (w: number, top: number, low: number, at: number): Piece[] => {
+      const r = w / 2, body = top - 0.095, line = w * 0.075;
+      return [
+        ...[-1, 1].map((s) => front(w * 0.17, top - 0.11, top, at, lime, undefined, s * w * 0.27)), front(w, body - r * 0.62, body, at, lime), [new THREE.CircleGeometry(r, 14, Math.PI, Math.PI).scale(1, 0.85, 1).translate(0, body - r * 0.62, at), lime], front(line * 2, low, body - r * 1.3, at, lime),
+        ...word("bolt", w * 0.95, 0, body - w * 0.4, at + 0.0015, "#6f7275"),
+      ];
+    };
+    const sticker = (w: number, y: number, at: number): Piece[] => [front(w, y - 0.022, y + 0.022, at, "#f1f3f0"), front(0.022, y - 0.013, y + 0.013, at + 0.0015, "#6cb22e", undefined, -w * 0.36), ...word("Regioladen+", w * 0.125, w * 0.1, y, at + 0.0015, "#3c4144")];
+    list.push(...word("SO", 0.17, 0, 1.383, z + 0.003, [lime, red]), ...word("eSTATION", 0.088, 0, 1.247, z + 0.003, "#f2f4f3"), ...bend(word("Ladestation", 0.0435, 0, 1.176, z + 0.003, lime), (p) => { p.y += (p.y - 1.176) * 0.45; }), ...word("für E-Fahrzeuge", 0.064, 0, 1.122, z + 0.003, lime), ...cable(0.146, 0.798, 0.304, z + 0.003), front(0.14, 1.55, 1.597, z + 0.003, "#6cb22e"), ...sticker(0.14, 1.527, z + 0.003));
+    points.slice(0, 2).forEach((_, i) => list.push(...flank(i ? 1 : -1, 0.325, [
+      [plate(0.117, 0.234, 0.004, 0.004, 0, 1.432, 0.004), "#d9dee0"], ...sticker(0.108, 1.526, 0.006), front(0.07, 1.476, 1.498, 0.006, "#ffffff", PART.screen), lamp(plate(0.07, 0.006, 0.001, 0.002, 0, 1.466, 0.0065), many, i),
+      ...[0.012, 0.021, 0.03].map((r): Piece => [new THREE.RingGeometry(r - 0.0025, r, 14).translate(0, 1.42, 0.006), "#4b5358"]), front(0.06, 1.33, 1.366, 0.006, "#5d666b"), front(0.034, 1.334, 1.35, 0.0075, "#aebf9d"),
+      front(0.09, 1.245, 1.31, 0.003, NIGHT), front(0.034, 1.26, 1.294, 0.0045, "#e4e7e7", undefined, -0.022), front(0.03, 1.262, 1.29, 0.0045, "#6f767a", undefined, 0.022),
+      [plate(0.095, 0.084, 0.014, 0.012, 0, 1.153, 0.014), RUBBER], [disc(0.034, 0.044, 0, 1.153, 0.03), "#22262a"], [box(0.03, 0.03, 0.035, 0, 1.112, 0.026), RUBBER],
+      ...word("SO", 0.045, 0.045, 1.014, 0.003, [lime, red]), ...word("STADTWERKE", 0.0215, -0.044, 0.985, 0.003, dark), ...word("OSTMÜNSTERLAND", 0.0215, 0.0015, 0.965, 0.003, dark), ...cable(0.137, 0.812, 0.073, 0.003),
+    ])));
+    return list;
+  },
+};
+
 /** Every make that a post can name in `model`. `check.mjs` has the same names, and the tests compare them. */
-export const MAKES: Record<string, Make> = { hyc150: hypercharger(0.42), hyc300: hypercharger(0.732), hyc50, ionity, terra53, duo, cito, estation, wirelane, emh3, cp4300, chargepost };
+export const MAKES: Record<string, Make> = { hyc150: hypercharger(0.42), hyc300: hypercharger(0.732), hyc50, ionity, terra53, duo, cito, estation, wirelane, emh3, cp4300, chargepost, so };

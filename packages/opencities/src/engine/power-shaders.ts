@@ -8,9 +8,11 @@ const thin = /* glsl */ `
   float leastAt(float d) { return 0.5 * uDense * max(1.0, d) / uScale; }`;
 
 const light = /* glsl */ `
-  uniform vec3 uSun, uBeam, uShade, uHorizon; uniform float uStorm, uFar, uAsked; uniform vec3 uPaints[3];
+  uniform vec3 uSun, uBeam, uShade, uHorizon; uniform float uStorm, uFar, uAsked, uMarked; uniform vec3 uPaints[3];
   vec3 lit(vec3 c, vec3 n) { return c * (uShade * 0.74 + uBeam * 0.42 * max(dot(n, uSun), 0.0) * (1.0 - uStorm * 0.75)) * (0.94 + 0.06 * n.y); }
   vec3 hazed(vec3 c, float d) { return mix(c, uHorizon, 0.92 * smoothstep(uFar * 0.4, uFar * 1.5, d)); }
+  // How much of the marks shows. Whoever stands close to a pylon sees the steel itself there, and the marks farther away.
+  float marked(float d) { return max(uMarked, smoothstep(60.0, 260.0, d)); }
   // Something round, from one edge of its ribbon to the other.
   vec3 roundAt(vec3 toEye, vec3 across, float edge) { return normalize(toEye * sqrt(max(0.0, 1.0 - edge * edge)) + across * edge); }
   // An insulator, with a rib every few centimeters.
@@ -41,9 +43,10 @@ export const barFragment = /* glsl */ `
     // Steel bars are bent to a right angle, so one half is lit in another way than the other.
     vec3 toEye = normalize(vToEye), n = vForm.w > 0.5 ? roundAt(toEye, vAcross, vForm.x) : normalize(toEye + vAcross * sign(vForm.x));
     vec3 c = lit(vForm.w > 0.5 ? ribbed(vForm.z, vDist) : vec3(0.60, 0.63, 0.61), n);
-    c = mix(c, uPaints[int(vKind.x + 0.5)] * (0.62 + 0.38 * dot(n, toEye)), uAsked * 0.55 * smoothstep(60.0, 260.0, vDist) * (1.0 - vForm.w));
-    c = mix(c, vec3(1.0, 0.76, 0.16) * (0.6 + 0.4 * dot(n, toEye)), vKind.y * 0.75);
-    gl_FragColor = vec4(hazed(c, vDist), max(vKind.y * 0.8, sqrt(vForm.y)));
+    float mark = marked(vDist), gold = vKind.y * mark;
+    c = mix(c, uPaints[int(vKind.x + 0.5)] * (0.62 + 0.38 * dot(n, toEye)), uAsked * 0.55 * mark * (1.0 - vForm.w));
+    c = mix(c, vec3(1.0, 0.76, 0.16) * (0.6 + 0.4 * dot(n, toEye)), gold * 0.75);
+    gl_FragColor = vec4(hazed(c, vDist), max(gold * 0.8, sqrt(vForm.y)));
   }`;
 
 /** The shadow of a pylon, laid on the ground as if it were flat around it. */
@@ -95,7 +98,7 @@ export const wireFragment = /* glsl */ `
     vec3 toEye = normalize(vToEye), n = roundAt(toEye, vAcross, vForm.x);
     // Against the sky a wire looks dark, and from above it shines a little.
     vec3 c = vForm.w > 0.5 ? ribbed(vForm.z, vDist) : mix(vec3(0.24, 0.26, 0.27), vec3(0.62, 0.64, 0.65), smoothstep(-0.05, 0.35, toEye.y));
-    c = mix(lit(c, n), uPaints[int(vPaint + 0.5)], uAsked * 0.8 * (1.0 - vForm.w));
+    c = mix(lit(c, n), uPaints[int(vPaint + 0.5)], uAsked * 0.8 * marked(vDist) * (1.0 - vForm.w));
     // Thinner than a pixel, a wire would soon be gone, so it stays a little stronger than it should.
     float see = max(sqrt(vForm.y), mix(mix(0.42, 0.10, smoothstep(500.0, 3500.0, vDist)), 0.8, uAsked * (1.0 - smoothstep(700.0, 2500.0, vDist))));
     gl_FragColor = vec4(hazed(c, vDist), see);

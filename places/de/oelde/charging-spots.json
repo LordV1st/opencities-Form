@@ -59,8 +59,8 @@
     { "id": "gretenkort", "name": "Gretenkort", "street": "Westrickweg 2", "operator": "H. Gretenkort GmbH", "model": "cito", "device": {"name": "Compleo CITO BM 240", "source": "https://www.goingelectric.de/stromtankstellen/Deutschland/Oelde/Autohaus-H-Gretenkort-Westrickweg-2/66899/", "checked": "2026-12-27"}, "posts": [
       {"at": [51.82366, 8.126198], "facing": 255, "points": [{"register": "1097357.1"}, {"register": "1097357.2"}]}
     ], "loose": [{"register": "1097358.1"}] },
-    { "id": "stadtwerke", "name": "Stadtwerke Ostmünsterland", "street": "Albert-Einstein-Straße 14", "operator": "Regioladen+", "model": "duo", "device": {"name": "Compleo DUO", "likely": "The same operator has this one in Ostenfelde, with numbers from the same series", "source": "https://www.goingelectric.de/stromtankstellen/Deutschland/Ennigerloh/Clemens-von-Nagel-Strasse-Clemens-von-Nagel-Strasse-2/84083/", "checked": "2026-12-27"}, "posts": [
-      {"at": [51.814585, 8.12417], "facing": 150, "guess": true, "points": [{"register": "1040958.1", "live": "DERLAESWO000801"}, {"register": "1040958.2", "live": "DERLAESWO000802"}]}
+    { "id": "stadtwerke", "name": "Stadtwerke Ostmünsterland", "street": "Albert-Einstein-Straße 14", "operator": "Regioladen+", "model": "so", "device": {"name": "Eigene Säule der Stadtwerke", "seen": "Own photos of December 2026", "checked": "2026-12-28"}, "posts": [
+      {"at": [51.814366, 8.123636], "facing": 142, "points": [{"register": "1040958.1", "live": "DERLAESWO000801"}, {"register": "1040958.2", "live": "DERLAESWO000802"}]}
     ] },
     { "id": "ionity", "name": "IONITY an der A2", "street": "In der Geist 120", "operator": "IONITY", "view": 180, "model": "ionity", "device": {"name": "Tritium für IONITY", "source": "https://www.goingelectric.de/stromtankstellen/Deutschland/Oelde/IONITY-Pott-s-Brauerei-In-der-Geist-120/77373/", "checked": "2026-12-27"}, "posts": [
       {"at": [51.811888, 8.131259], "facing": 206, "points": [{"register": "1039796.1", "live": "DEIOYE222601"}]},

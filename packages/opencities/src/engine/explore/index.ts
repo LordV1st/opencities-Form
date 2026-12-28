@@ -41,6 +41,8 @@ export type Route = { x: number; z: number; high: number; cx: number; cz: number
 /** Where someone with a headset can put themselves down. */
 export type Landing = { x: number; y: number; z: number };
 const RADIUS = 0.35, TALL = 1.8, WALK = 16, RUN = 45, HAND = 1.5;
+/** How far up the view turns, from behind the person and from their own eyes. */
+const UPWARD = -0.5, SKYWARD = -1.3;
 /** What someone is doing, for the buttons on the screen. */
 export type Doing = { driving: boolean; hovering: boolean; /** Well above the ground. */ high: boolean; /** Coming down fast. */ diving: boolean };
 
@@ -58,6 +60,8 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
   /** Buildings, and also trees, posts and cars, and the platforms of a bus station. */
   const world = { ...walls, floor(x: number, y: number, z: number) { const up = Math.max(walls.floor(x, y, z), city.rails()?.floor(x, y, z) ?? -Infinity), high = buses()?.lift(x, z); return high && up - walls.ground(x, z) < high ? walls.ground(x, z) + high : up; }, push(p: { x: number; y: number; z: number }, radius: number, tall: number) { const a = things.push(p, radius, tall), b = walls.push(p, radius, tall); return a || b; } };
   const at = new THREE.Vector3(start.x, 0, start.z), held = new Set<string>(), eye = new THREE.Vector3(), aim = new THREE.Vector3(), ray = new THREE.Ray();
+  /** Whether the view is the person's own. */
+  let own = false;
   let yaw = start.facing, pitch = 0.12, turn = 0, away = 4.6, rising = 0, air = false, soaring = false, above = 0, close = 0, jumps = 0, from = 0, speed = 1, sideways = 0, forward = 0;
   /** `pack` is on from the first jump, or from when someone asks to hover, until they land or turn it off. `carry` is on while they have flying gear with them, on the ground too. */
   /** `high` is on from well above the ground until landing. `diving` is on while someone asks to come down. */
@@ -265,6 +269,10 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
     who.length = 0;
     who.push({ x: at.x, y: at.y, z: at.z, r: RADIUS });
   };
+  /** Nobody sees themselves through their own eyes. */
+  const unseen = () => { avatar.group.visible = bubble.sprite.visible = label.sprite.visible = false; };
+  /** Points the camera at `aim`. It shows nothing that is closer than `near`. */
+  const focus = (camera: THREE.PerspectiveCamera, near: number) => { camera.near = near; camera.updateProjectionMatrix(); camera.lookAt(aim); camera.updateMatrixWorld(); };
   const poseAvatar = (dt: number) => {
     if (driving && car!.seat) { car!.seat.getWorldPosition(avatar.group.position); car!.seat.getWorldQuaternion(avatar.group.quaternion); }
     else { avatar.group.position.copy(at); avatar.group.rotation.set(0, turn, 0); }
@@ -432,7 +440,15 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
     },
     /** Puts someone with a headset down where they pointed. */
     land(spot: Landing) { if (!ready()) return; at.set(spot.x, spot.y, spot.z); pack = air = soaring = high = false; rising = 0; say(); },
-    look(dx: number, dy: number) { alone = HAND; yaw -= dx * 0.005; pitch = Math.max(-0.5, Math.min(1.2, pitch + dy * 0.004)); },
+    look(dx: number, dy: number) { alone = HAND; yaw -= dx * 0.005; pitch = Math.max(own ? SKYWARD : UPWARD, Math.min(1.2, pitch + dy * 0.004)); },
+    /** Shows the city as the person sees it, without them or their ride in the picture, such as for a photo. Then they can look up a tower too. */
+    eyes(on: boolean) {
+      own = on;
+      if (on) return;
+      pitch = Math.max(UPWARD, pitch);
+      avatar.jets.visible = true;
+      if (car) car.jets.visible = driving;
+    },
     /** Moves the person one step, and puts the camera behind them. `flow` is the time for what moves by itself, 0 while the city is held still. */
     step(dt: number, camera: THREE.PerspectiveCamera, flow = dt) {
       const safe = ready(), before = at.y, { x: wasX, z: wasZ } = at;
@@ -536,9 +552,8 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
       const coupe = driving && !car!.seat;
       lamp.step(coupe);
       if (roam) {
-        avatar.group.visible = false;
+        unseen();
         others?.step(dt, at, camera, 1);
-        bubble.sprite.visible = label.sprite.visible = false;
         return aim.set(at.x, at.y + 1.5, at.z);
       }
 
@@ -548,6 +563,19 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
       aim.set(at.x, at.y + (sitting ? (driving && drive.cycling ? 1.02 : 1.3) : 1.5), at.z);
       // High up, the camera moves back and looks down a little, to show the city.
       above += (Math.min(3, Math.max(0, at.y - floor) / 25) - above) * Math.min(1, dt * 5);
+      if (own) {
+        unseen();
+        // Nor do they see what they ride, and the air or the sparks that it leaves behind.
+        avatar.jets.visible = false;
+        if (car) car.group.visible = car.jets.visible = false;
+        camera.position.copy(aim);
+        // Straight on from the camera that stands behind them, a few meters ahead.
+        aim.add(eye.set(-Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(5));
+        // A wall can be right in front of their eyes, however high up they are.
+        focus(camera, world.near(at.x, at.z, 4).length ? 0.25 : Math.min(2, Math.max(0.25, (at.y - floor) * 0.3)));
+        others?.step(dt, at, camera, 1, mine, guest);
+        return aim;
+      }
       close += (Number(hovering) - close) * Math.min(1, dt * 2);
       const far = ((driving && drive.cycling ? 6.2 : sitting ? 7.4 + (driving ? Math.max(0, drive.along(turn)) * 0.022 : 0) : 4.6) + 5 * Math.sqrt(above)) * (1 - 0.4 * close), down = Math.min(1.2, pitch + above * 0.12);
       const back = new THREE.Vector3(Math.sin(yaw) * Math.cos(down), Math.sin(down), Math.cos(yaw) * Math.cos(down));
@@ -584,10 +612,7 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
       else eye.y = Math.max(level + 0.3, Math.min(eye.y, level + CLEARANCE - 0.3));
       camera.position.copy(eye);
       // High up nothing is close, and distant buildings would flicker.
-      camera.near = near;
-      camera.updateProjectionMatrix();
-      camera.lookAt(hit.copy(aim));
-      camera.updateMatrixWorld();
+      focus(camera, near);
       others?.step(dt, at, camera, coupe ? 1.7 : 1, mine, guest);
       head.set(at.x, at.y + aboveHead(now), at.z);
       head.y += label.step(head, eye, away > 1.5, fits(camera));

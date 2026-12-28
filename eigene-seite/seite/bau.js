@@ -4,12 +4,14 @@ export const make = (tag, text = "", set = {}) => Object.assign(document.createE
 export const icon = (id) => { const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"), use = document.createElementNS("http://www.w3.org/2000/svg", "use"); use.setAttribute("href", `#${id}`); svg.setAttribute("aria-hidden", "true"); svg.append(use); return svg; };
 /** Fills a box anew. Whoever was on a button in it with the keyboard goes on from the same button, or from what stands in its spot now, or from `rest` when nothing is left. Otherwise they would start at the top of the page again. */
 export const refill = (box, fill, rest) => {
-  const all = () => [...box.querySelectorAll("a, button:not(:disabled), summary")], said = (el) => el?.getAttribute("aria-label") ?? el?.textContent, i = all().indexOf(document.activeElement), was = said(all()[i]);
+  const all = () => [...box.querySelectorAll("a, button:not(:disabled), select, summary")], said = (el) => el?.getAttribute("aria-label") ?? el?.textContent, i = all().indexOf(document.activeElement), was = said(all()[i]);
   fill();
   if (i < 0) return;
   const now = all(), next = said(now[i]) === was ? now[i] : now.find((el) => said(el) === was) ?? now[Math.min(i, now.length - 1)];
   (next ?? rest)?.focus({ preventScroll: true });
 };
+/** Puts the keyboard on the first of these that people can see and use. */
+export const focusOn = (list) => list.find((el) => el?.getClientRects().length && !el.disabled)?.focus({ preventScroll: true });
 /** The sign of a theme: its icon on its own color. */
 export const badge = (theme) => { const b = make("i", "", { className: "badge" }); b.style.background = theme.color; b.append(icon(theme.icon)); return b; };
 
@@ -34,6 +36,8 @@ export const mouse = Boolean(globalThis.matchMedia?.("(hover: hover) and (pointe
 export const TAP = mouse ? "anklicken" : "antippen";
 /** Whether the page is higher than wide, as on a phone held upright. Then less fits beside each other, so a view needs more distance. */
 export const upright = () => globalThis.innerWidth < globalThis.innerHeight;
+/** Of some directions to look in, the one closest to north, so that the sun is behind whoever looks. All are in degrees. */
+export const sunny = (ways) => { const north = (deg) => Math.cos((deg * Math.PI) / 180); return ways.reduce((a, b) => (north(b) > north(a) ? b : a)) % 360; };
 /** Says for a spot how many meters it lies outside of what the map draws. Inside, the number is below 0. `box` holds the meters west, south, east and north of `center`. */
 export const beyondOf = ({ center, box }) => {
   const wide = 111320 * Math.cos((center[0] * Math.PI) / 180);

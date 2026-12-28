@@ -31,6 +31,7 @@ export const age = {
     ],
     note: `Eine Farbe ${TAP}, um nur diese Zeit zu sehen, oder ein Feld auf der Karte für die genauen Zahlen.`,
   }),
+  onPhoto: () => ({ theme: age.name, credit: "Zensus 2022: © Statistische Ämter des Bundes und der Länder, dl-de/by-2-0" }),
   /** The page only gets the place of a square in the list. */
   find: async (i) => (await wanted())[i],
   card({ homes, times, ...square }) {

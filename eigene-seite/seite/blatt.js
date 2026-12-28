@@ -4,8 +4,9 @@
 // A page of the sheet is { id, tab, title, theme, card, low, gone, body }: `tab` is the button of the menu it belongs to, `theme`
 // gives it a colored sign, `card` marks what belongs to something on the map, `gone` lets go of that once people close the
 // card, and `body` makes its content anew each time. `low` is for what people read together with the map: on a phone it
-// opens only as high as its first lines, and `tall` is true once someone pulled it up.
-import { $, badge, icon, make, number, refill } from "./bau.js";
+// opens only as high as its first lines, and `tall` is true once someone pulled it up. `shows` names other pages whose news
+// belong on it too.
+import { $, badge, focusOn, icon, make, number, refill } from "./bau.js";
 
 /** The same widths as in karte.css. */
 export const wide = matchMedia("(min-width:900px),(orientation:landscape) and (max-height:520px) and (min-width:560px)");
@@ -15,26 +16,34 @@ let stack = [], out = false, home = null, /** The page that is on the screen. */
 /** On a phone the sheet grows upward when its live data arrives, and its top row goes along. Whoever was just about to tap the × or the way back, within this many milliseconds, still means that. */
 const LATE = 700;
 
-/** Puts new content in place of the old, if it is different. A slider stays the same one, so that it isn't lost under the finger that pulls it. */
+/** Puts what stands around a new part around the old one, which never leaves the page. */
+const around = (kept, fresh) => {
+  const all = [...fresh.parentNode.childNodes], at = all.indexOf(fresh);
+  for (const part of [...kept.parentNode.childNodes]) if (part !== kept) part.remove();
+  kept.before(...all.slice(0, at));
+  kept.after(...all.slice(at + 1));
+};
+/** Puts new content in place of the old, if it is different. A slider or a list to choose from stays the same one, so that it isn't lost under the finger that pulls it, and doesn't close while people choose. */
 const put = (el, ...parts) => {
   const next = el.cloneNode();
   next.append(...parts);
   if (next.innerHTML === el.innerHTML) return;
   refill(el, () => {
-    const [kept, fresh] = [el, next].map((box) => box.querySelector(":scope > .slider")), [now, then] = [kept, fresh].map((box) => box?.querySelector("input"));
-    if (!now || !then || now.max !== then.max) return el.replaceChildren(...next.childNodes);
-    const all = [...next.childNodes], at = all.indexOf(fresh);
-    now.value = then.value;
-    now.setAttribute("aria-valuetext", then.getAttribute("aria-valuetext"));
-    for (const part of [...el.childNodes]) if (part !== kept) part.remove();
-    kept.before(...all.slice(0, at));
-    kept.after(...all.slice(at + 1));
+    const [kept, fresh] = [el, next].map((box) => box.querySelector(":scope > :is(.slider, .picks)")), [now, then] = [kept, fresh].map((box) => box?.querySelector("input, select"));
+    // `max` tells sliders apart, and `length` lists.
+    if (!now || !then || now.max !== then.max || now.length !== then.length) return el.replaceChildren(...next.childNodes);
+    if (now.value !== then.value) now.value = then.value;
+    for (const { name, value } of then.attributes) if (name !== "style" && now.getAttribute(name) !== value) now.setAttribute(name, value);
+    // The page's own rules in _headers block a style that comes as an attribute, and the slider would lose its colors.
+    if (now.style.cssText !== then.style.cssText) now.style.cssText = then.style.cssText;
+    around(now, then);
+    around(kept, fresh);
   }, $("title"));
 };
 /** Whoever was in the sheet with the keyboard goes back to where they came from. It waits a moment, because another card often takes the place of the one that went. */
 const goBack = () => {
   const at = document.activeElement;
-  if ($("sheet").hidden && (at === document.body || $("sheet").contains(at))) [came, ...rest()].find((el) => el?.getClientRects().length && !el.disabled)?.focus({ preventScroll: true });
+  if ($("sheet").hidden && (at === document.body || $("sheet").contains(at))) focusOn([came, ...rest()]);
 };
 const draw = (focus) => {
   const page = stack.at(-1), seen = Boolean(page) && (out || wide.matches), at = document.activeElement, inside = $("sheet").contains(at);
@@ -104,8 +113,8 @@ export const sheet = {
   },
   /** Takes a page out, wherever it is. */
   remove(id) { if (!stack.some((p) => p.id === id)) return; stack = stack.filter((p) => p.id !== id); if (wide.matches && !stack.length) stack = [home]; if (!stack.length) out = false; draw(); },
-  /** Fills the page anew if it is open. */
-  fresh(id) { if (stack.at(-1)?.id === id) { keep(); draw(); } },
+  /** Fills the page anew if it is open, and a page that shows the same things. */
+  fresh(id) { const page = stack.at(-1); if (page && (page.id === id || page.shows?.includes(id))) { keep(); draw(); } },
 };
 
 $("back").onclick = () => sheet.back();
@@ -122,7 +131,7 @@ $("sheet").addEventListener("keydown", (e) => { if (e.key !== "Escape") return; 
 wide.addEventListener("change", () => { if (wide.matches) { if (!stack.length) stack = [home]; } else if (stack.length === 1 && stack[0] === home) { stack = []; out = false; } else out = stack.length > 0; draw(); });
 // A finger pulls the sheet up, by its top or, while it is low, by any part of it. By its top it goes down too, and in the end away.
 let from = null;
-$("sheet").addEventListener("pointerdown", (e) => { const top = $("top").contains(e.target); from = e.target.closest("input") ? null : top ? (e.target.closest("button") ? null : { y: e.clientY, top }) : $("sheet").classList.contains("low") ? { y: e.clientY, top } : null; });
+$("sheet").addEventListener("pointerdown", (e) => { const top = $("top").contains(e.target); from = e.target.closest("input, select") ? null : top ? (e.target.closest("button") ? null : { y: e.clientY, top }) : $("sheet").classList.contains("low") ? { y: e.clientY, top } : null; });
 addEventListener("pointerup", (e) => {
   const far = from ? e.clientY - from.y : 0;
   if (far < -30) pull(true); else if (far > 45 && from.top && !wide.matches && !pull(false)) sheet.close();
@@ -149,6 +158,14 @@ export const items = (list) => {
 };
 /** Numbers beside each other: a name, a bar as long as the number and the number itself. */
 export const bars = (list) => { const box = make("ul", "", { className: "bars" }), most = Math.max(...list.map((b) => b.value)); for (const { name, value, color } of list) { const li = make("li"), bar = make("b"); bar.style.cssText = `width:${(value / most) * 100}%;background:${color}`; li.append(make("span", name), bar, make("small", number(value))); box.append(li); } return box; };
+/** Numbers for things in two directions: `head` names the columns, and each line has a name and a cell for each column, with a `color` and a `label`, or nothing where nobody knows. */
+export const table = ({ caption, head, lines }) => {
+  const box = make("table", "", { className: "cross" }), row = (...cells) => box.insertRow().append(...cells);
+  box.append(make("caption", caption));
+  row(make("td"), ...head.map((name) => make("th", name, { scope: "col" })));
+  for (const { name, cells } of lines) row(make("th", name, { scope: "row" }), ...cells.map((it) => { if (!it) return make("td", "–"); const cell = make("td", it.label), dot = make("i"); dot.style.background = it.color; cell.prepend(dot); return cell; }));
+  return box;
+};
 /** What stands behind the numbers, folded away: the words of some templates of the page. */
 export const details = (...templates) => { const box = make("details"); box.append(make("summary", "Daten und Genauigkeit"), ...templates.map((t) => t.content.cloneNode(true))); return box; };
 /** Glasses side by side that fill up, such as with rain. `shown` is the large text beside them and `title` the small one, `columns` have a `name` and a `value` in millimeters, `most` is what fits into a glass, `line` is a value to compare them with (`at` and `name`), and `button` stands beside the text (`label`, `icon`, `press`). */
@@ -184,5 +201,7 @@ export const slider = ({ label, steps, at, shown = steps[at].name, change, marks
   box.append(input, names);
   return [row, box];
 };
+/** One of several names to choose from, for more than fit beside each other. `at` is the place of the one that is chosen. */
+export const picker = ({ label, names, at, change }) => { const box = make("select", "", { onchange: () => change(box.selectedIndex) }); box.setAttribute("aria-label", label); box.append(...names.map((name) => make("option", name))); box.selectedIndex = box.dataset.at = at; return box; };
 /** A row of buttons of the same width. One without a name is only as wide as its icon, and `label` says what it does. */
-export const buttons = (list, className = "pair") => { const box = make("div", "", { className }); for (const { name, label, icon: sign, press, pressed, disabled = false } of list) { const b = make("button", name, { onclick: press, disabled }); if (sign) b.prepend(icon(sign)); if (label) { b.title = label; b.setAttribute("aria-label", label); b.className = "slim"; } if (pressed !== undefined) b.setAttribute("aria-pressed", pressed); box.append(b); } return box; };
+export const buttons = (list) => { const box = make("div", "", { className: "pair" }); for (const { name, label, icon: sign, press, pressed, disabled = false } of list) { const b = make("button", name, { onclick: press, disabled }); if (sign) b.prepend(icon(sign)); if (label) { b.title = label; b.setAttribute("aria-label", label); b.className = "slim"; } if (pressed !== undefined) b.setAttribute("aria-pressed", pressed); box.append(b); } return box; };
