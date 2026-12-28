@@ -22,6 +22,9 @@ const climbs = ({ climb }) => (climb > 1.5 ? ", steigt" : climb < -1.5 ? ", sink
 const POINTS = { Nord: "nördlich", Nordost: "nordöstlich", Ost: "östlich", Südost: "südöstlich", Süd: "südlich", Südwest: "südwestlich", West: "westlich", Nordwest: "nordwestlich" };
 /** Where it is, seen from the town. */
 export const whereOf = (at) => { const far = apart(MIDDLE, at); return far < ABOVE ? "über Oelde" : `${number(far)} km ${POINTS[wayOf(toward(MIDDLE, at))]} von Oelde`; };
+/** How high it flies, and where from and to, each in one line for someone who holds the phone up. */
+export const flightOf = (p) => `${highOf(p.high)} hoch${climbs(p)}`;
+export const tripOf = (p) => [p.from && `von ${p.from.name}`, p.to ? `nach ${p.to.name}` : p.call && "Ziel nicht bekannt"].filter(Boolean).join(" ").replace(/^./, (c) => c.toUpperCase());
 /** What the card says, one under the other. `at` is where it is right now. */
 export function factsOf(p, at) {
   const left = p.to && apart(at, p.to.at);
@@ -50,15 +53,17 @@ let live = null, /** What the map got last. */ told = null, /** Whether the firs
 /** Whether anybody knows what flies there right now. The map needs a moment longer than this page. */
 const known = (city) => live.state.on && live.state.fresh && city.planeStatus() !== null;
 /** What is in the sky right now, each where the map draws it, the nearest first. */
-const planes = (city) => {
+export const planes = (city) => {
   if (!known(city)) return [];
   const drawn = new Map(city.planeStatus().all.map((d) => [d.id, d]));
   return live.state.data.filter((p) => drawn.has(p.id)).map((p) => { const { at, y } = drawn.get(p.id); return { ...p, at, y }; }).sort((a, b) => apart(MIDDLE, a.at) - apart(MIDDLE, b.at));
 };
+/** Why there are none. */
+export const noneOf = (city) => (known(city) ? "Im Umkreis von 60 km ist gerade kein Flugzeug zu hören." : live.state.loading || live.state.fresh ? "Flugzeuge werden gesucht …" : "Die Flugzeuge lassen sich gerade nicht abrufen.");
 /** Some of them for the list, under a heading of their own. */
 const listed = (head, list, visit) => {
   const rest = list.length - LISTED;
-  return list.length ? [{ head: rest > 0 ? `${head}, die nächsten ${LISTED} von ${number(list.length)}` : head }, ...list.slice(0, LISTED).map((p) => ({ color: flug.color, faint: !p.call, name: p.call ? `${p.line}${p.to ? ` nach ${p.to.name}` : ""}` : p.name, line: `${highOf(p.high)} hoch${climbs(p)}, ${whereOf(p.at)}`, press: () => visit(p.id) }))] : [];
+  return list.length ? [{ head: rest > 0 ? `${head}, die nächsten ${LISTED} von ${number(list.length)}` : head }, ...list.slice(0, LISTED).map((p) => ({ color: flug.color, faint: !p.call, name: p.call ? `${p.line}${p.to ? ` nach ${p.to.name}` : ""}` : p.name, line: `${flightOf(p)}, ${whereOf(p.at)}`, press: () => visit(p.id) }))] : [];
 };
 /** The view of one on the map. It flies on while the camera is on its way, so the view waits for it where it will be then. */
 const poseIn = (p) => poseOf({ ...p, at: moved(p.at, p.way, (p.speed / 3600) * 3) }, p.y);
@@ -87,11 +92,11 @@ export const flug = {
   },
   panel(city, { visit }) {
     const { loading, fresh, at } = live.state, busy = loading || fresh;
-    if (!known(city)) return { none: true, text: busy ? "Flugzeuge werden gesucht …" : "Die Flugzeuge lassen sich gerade nicht abrufen.", buttons: busy ? [] : [{ name: "Noch einmal versuchen", press: () => live.again() }] };
+    if (!known(city)) return { none: true, text: noneOf(city), buttons: busy ? [] : [{ name: "Noch einmal versuchen", press: () => live.again() }] };
     const all = planes(city);
     return {
       none: !all.length,
-      text: `${all.length ? `${all.length === 1 ? "Ein Flugzeug" : `${number(all.length)} Flugzeuge`} im Umkreis von 60 km.` : "Im Umkreis von 60 km ist gerade kein Flugzeug zu hören."} Stand ${clock(at)} Uhr.`,
+      text: `${all.length ? `${all.length === 1 ? "Ein Flugzeug" : `${number(all.length)} Flugzeuge`} im Umkreis von 60 km.` : noneOf(city)} Stand ${clock(at)} Uhr.`,
       items: [...listed("Fluggesellschaften", all.filter((p) => p.call), visit), ...listed("Kleine und private Flugzeuge", all.filter((p) => !p.call), visit)],
       note: credit(),
     };
@@ -104,6 +109,7 @@ export const flug = {
       foot: [p.call ? `${p.call} ist das Rufzeichen im Funk. Die Flugnummer auf dem Ticket ist oft eine andere. ${p.to ? "Start und Ziel stammen aus einem offenen Verzeichnis und können veraltet sein. " : ""}` : "Wer hier fliegt und wohin, zeigt die Karte bei kleinen und privaten Flugzeugen nicht. ", ...credit()],
     };
   },
+  raise: { all: "Handy zum Himmel halten", one: "Am Himmel finden" },
   more: "Nächstes Flugzeug",
   next(city, from) { const all = planes(city); return this.visit(city, all.length ? seen(all, from).id : null); },
   // One that has flown out of reach since the list was made leaves only the view of the sky.

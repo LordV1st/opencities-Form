@@ -1,7 +1,7 @@
 // node --test eigene-seite/ortung.test.mjs
 import assert from "node:assert/strict";
 import test from "node:test";
-import { directionIn, facingOf, follow } from "./seite/ortung.js";
+import { compass, directionIn, facingOf, follow, poseOf, turnedBy } from "./seite/ortung.js";
 
 const near = (is, should, text) => assert.ok(Math.abs(((is - should + 540) % 360) - 180) < 0.01, `${text}: ${is} instead of ${should}`);
 
@@ -78,4 +78,54 @@ test("a trembling needle and someone who stands still turn nothing", () => {
   held.reads(spot({ speed: 0.2, heading: 120 })); held.reads(spot({ speed: 1.4, heading: 120 }));
   assert.deepEqual(held.heard, [93.7, 95.7, 3.6, [51.8, 8.1, null], [51.8, 8.1, 120]]);
   held.stop();
+});
+
+const flat = ([east, north]) => (Math.atan2(east, north) * 180) / Math.PI;
+const tilt = ([, , up]) => (Math.asin(up) * 180) / Math.PI;
+
+test("a phone held up to the sky says where its back points", () => {
+  // Standing upright and then tilted back by 40 degrees, it looks 40 degrees over the horizon, in the direction of its needle.
+  const pose = poseOf(300, 130, 0);
+  near(flat(pose.ahead), 60, "direction"); assert.ok(Math.abs(tilt(pose.ahead) - 40) < 1e-9);
+  // The upper edge of the picture leans back over the head.
+  near(flat(pose.up), 240, "upper edge"); assert.ok(Math.abs(tilt(pose.up) - 50) < 1e-9);
+  assert.ok(tilt(poseOf(0, 180, 0).ahead) > 89.9, "face down over the head, it looks straight up");
+  // Lying on its side, the picture is turned, and its upper edge still points up.
+  near(flat(poseOf(90, 0, -90, 90).ahead), 0, "sideways"); assert.ok(tilt(poseOf(90, 0, -90, 90).up) > 89.9);
+});
+
+test("turning a pose turns it like a compass", () => { const { ahead, up } = turnedBy(poseOf(0, 120, 0), 90); near(flat(ahead), 90, "ahead"); near(flat(up), 270, "up"); assert.ok(Math.abs(tilt(ahead) - 30) < 1e-9); });
+
+test("Android gives the whole pose from north", () => {
+  near(flat(compass()({ absolute: true, alpha: 270, beta: 120, gamma: 0 }, 0, 0).ahead), 93.7, "ahead");
+  assert.equal(compass()({ absolute: false, alpha: 270, beta: 120, gamma: 0 }, 0, 0), null);
+});
+
+test("an iPhone keeps its direction on the way up to the sky, whatever its needle is measured from", () => {
+  // It looks east of magnetic north by 200 degrees, and counts its own angle from anywhere.
+  for (const [text, needle] of [["upper end", (beta) => (beta > 90 ? 20 : 200)], ["back when upright", () => 200]]) {
+    const read = compass();
+    let pose;
+    for (let i = 0; i <= 300; i++) { const beta = 40 + Math.min(90, i * 0.5); pose = read({ webkitCompassHeading: needle(beta), webkitCompassAccuracy: 10, alpha: 77, beta, gamma: 0 }, 0, i * 16); }
+    near(flat(pose.ahead), 203.7, text); assert.ok(Math.abs(tilt(pose.ahead) - 40) < 1e-9, text);
+  }
+});
+
+test("an iPhone that is held up already says that it is unsure, until it is held like someone who reads", () => {
+  const read = compass(), at = (beta, gamma, turned, now) => read({ webkitCompassHeading: 200, webkitCompassAccuracy: 10, alpha: 77, beta, gamma }, turned, now);
+  assert.equal(at(120, 0, 0, 0), "unsure", "leaned back to the sky"); assert.equal(at(90, 0, 0, 16), "unsure", "upright"); assert.equal(at(0, -60, 90, 32), "unsure", "sideways");
+  near(flat(at(50, 0, 0, 48).ahead), 203.7, "held to read"); near(flat(at(0, 0, 0, 64).up), 203.7, "flat");
+});
+
+test("an iPhone turns with its own angle at once, and a needle that was wrong comes right in a while", () => {
+  const read = compass(), at = (alpha, heading, now, accuracy = 10) => flat(read({ webkitCompassHeading: heading, webkitCompassAccuracy: accuracy, alpha, beta: 70, gamma: 0 }, 0, now).ahead);
+  assert.equal(read({ webkitCompassHeading: 0, webkitCompassAccuracy: -1, alpha: 0, beta: 70, gamma: 0 }, 0, 0), null, "without a needle nobody knows north");
+  near(at(0, 30, 16), 33.7, "at first");
+  for (let i = 2; i < 400; i++) at(0, 30, i * 16);
+  // It turns to the right by 50 degrees, and the needle lags behind.
+  const now = (at(310, 30, 400 * 16) + 360) % 360;
+  assert.ok(Math.abs(now - 83.7) < 1, `${now}`);
+  near(at(310, 200, 401 * 16, -1), now, "a needle that is unsure changes nothing");
+  let last; for (let i = 402; i < 402 + 1500; i++) last = at(310, 100, i * 16);
+  assert.ok(Math.abs(((last + 360) % 360) - 103.7) < 1, `${last}`);
 });

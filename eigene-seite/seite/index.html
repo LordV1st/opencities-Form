@@ -50,6 +50,7 @@
   <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3.500M7.500 7.500L12 3l4.500 4.500M5 12v8.500h14V12"/></symbol>
   <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
   <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6.500 8h11v3.500a5.500 5.500 0 0 1-11 0zM12 17v4"/></symbol>
+  <symbol id="i-raise" viewBox="0 0 24 24"><path d="M7.500 10v9a1.500 1.500 0 0 0 1.500 1.500h6a1.500 1.500 0 0 0 1.500-1.500v-9a1.500 1.500 0 0 0-1.500-1.500h-6a1.500 1.500 0 0 0-1.500 1.500zM12 5.500v-3M7 6L5 3.700M17 6l2-2.300"/></symbol>
   <symbol id="i-plane" viewBox="0 0 24 24"><path d="M12 2.500c-1 0-1.500 1.200-1.500 2.700v4L3 14v2l7.500-2.300v4.300l-2 1.700v1.500l3.500-1 3.500 1v-1.500l-2-1.700v-4.300L21 16v-2l-7.500-4.800v-4c0-1.500-.5-2.700-1.500-2.700z"/></symbol>
   <symbol id="i-road" viewBox="0 0 24 24"><path d="M8.500 4L4 20M15.500 4L20 20M12 5v2.500M12 11v2.500M12 17v3"/></symbol>
   <symbol id="i-border" viewBox="0 0 24 24"><path d="M5 8l6-4 7 3 2 7-5 6-8-1-3-5z" stroke-dasharray="3.2 3.2"/></symbol>
@@ -77,6 +78,7 @@
   <div id="city"></div>
   <div id="walk" hidden role="application" aria-label="Oelde zu Fuß. Pfeiltasten zum Gehen, Leertaste zum Springen, Escape zurück zur Karte."></div>
   <div id="frame" aria-hidden="true" hidden><canvas></canvas></div>
+  <div id="ring" aria-hidden="true" hidden><svg><use href="#i-up"/></svg></div>
 
   <div id="over">
     <form id="find" role="search">
@@ -125,6 +127,10 @@
   <button id="t-mehr" aria-controls="sheet" aria-expanded="false"><svg><use href="#i-more"/></svg>Mehr</button>
 </nav>
 <div id="ways" role="region" aria-label="Fortbewegung" hidden></div>
+<section id="sky" aria-label="Flugzeuge am Himmel finden" hidden>
+  <h2 id="seen" role="status"></h2><p></p><p></p><small>Flugdaten: adsb.lol</small>
+  <div class="pair"><button id="flight" hidden>Mehr zum Flug</button><button id="land">Fertig</button></div>
+</section>
 <section id="photo" aria-label="Fotomodus" hidden>
   <div id="shapes" class="pair" role="group" aria-label="Format"></div>
   <button id="ready">Fertig</button>
@@ -163,7 +169,8 @@
     <section id="where" hidden><h3>Eigener Standort</h3>
     <p>„Standort“ zeigt die eigene Position als blauen Punkt, der helle Kreis darum die Genauigkeit. Die Karte dreht sich mit dem Gerät: Oben liegt, was vor einem liegt. Zum freien Umsehen die Karte einfach verschieben. Ein Tipp auf „Standort“ führt zurück zum Punkt, ein weiterer schaltet die Ortung aus.</p>
     <p><strong>Kein Standort zu sehen?</strong> Der Browser fragt vorher um Erlaubnis. Wurde sie einmal abgelehnt, lässt sie sich in den Einstellungen des Browsers für diese Seite ändern. Auch die Ortungsdienste des Geräts müssen eingeschaltet sein.</p>
-    <p><strong>Falsche Richtung?</strong> Das Handy in der Luft wie eine liegende Acht bewegen. Metall, Autos und Hüllen mit Magnet stören den Kompass.</p></section>
+    <p><strong>Falsche Richtung?</strong> Das Handy in der Luft wie eine liegende Acht bewegen. Metall, Autos und Hüllen mit Magnet stören den Kompass.</p>
+    <!--nur flug--><p><strong>Welches Flugzeug ist das?</strong> Im Thema „Flugzeuge“ auf „Handy zum Himmel halten“ tippen und das Handy auf das Flugzeug richten. Die Karte folgt der Neigung des Handys und nennt den Flug im Kreis. Ein Pfeil führt zum nächsten. Passt die Richtung nicht ganz, das Bild mit dem Finger zur Seite schieben.</p><!--/nur--></section>
     <h3>Loslaufen</h3>
     <p>„Loslaufen“ stellt eine Figur in die Mitte der Karte. Auf dem Handy steuert der Kreis links: Halten geht weiter, ein kurzer Tipp auf einen Pfeil macht einen Schritt oder dreht den Blick. Am Computer steuern die Pfeiltasten, und Q, E, Bild auf und Bild ab drehen den Blick. Umsehen geht auch durch Ziehen. Die kleine Karte zeigt, wo die Figur steht, und groß führt sie auch an eine andere Stelle. Im Menü stehen dann auch Auto, Besen, Ballons und mehr. „Zurück zur Karte“ beendet den Ausflug.</p>
     <h3>Foto machen</h3>

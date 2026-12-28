@@ -21,6 +21,7 @@
 //   node eigene-seite/pruefen.mjs zeit [1840,1962]  the old maps and photos, all of them if no year is named. GERAET=computer does it on a computer, and
 //                                           BLICK=51.8,8.1,0,900,1,20 looks from there
 //   node eigene-seite/pruefen.mjs regen     the water of heavy rain, the evening of 2015 and a walk through the water. GERAET=computer does it on a computer
+//   node eigene-seite/pruefen.mjs himmel    a phone, with the events of an iPhone, that someone holds up to look for made-up aircraft
 //   node eigene-seite/pruefen.mjs hitze     a hot summer day at both times of the day, taps on the map and a cool place. GERAET=computer does it on a computer
 //   node eigene-seite/pruefen.mjs flug      made-up aircraft: the list, their cards, taps in the sky, one that flies out of reach, a walk below them and no
 //                                           answer. GERAET=computer does it on a computer
@@ -58,9 +59,9 @@ import { serve } from "./zeigen.mjs";
 
 const { chromium } = (() => { const need = createRequire(import.meta.url); try { return need("playwright"); } catch { return need("playwright-core"); } })();
 const root = join(dirname(fileURLToPath(import.meta.url)), ".."), pictures = join(root, ".cache/eigene-seite/bilder"), what = process.argv[2] ?? "handy";
-const PORTS = { flug: 7700 + (process.pid % 190), messen: 8000 + (process.pid % 1900), hitze: 7900 + (process.pid % 90), foto: 6900 + (process.pid % 100), nah: 7000 + (process.pid % 300), regen: 7300 + (process.pid % 200), tageszeit: 5310 + (process.pid % 200), naeher: 6100 + (process.pid % 400), zeit: 5900 + (process.pid % 200), saeulen: 5600 + (process.pid % 300), wetter: 5510 + (process.pid % 200), strom: 6600 + (process.pid % 200), tastatur: 4116 + (process.env.GERAET ? 1 : 0), standort: 4110, laden: 4109, anhalten: 4108, zoom: 4515 + (process.pid % 200), handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, tempo: 4314, baeume: 4115 + (process.pid % 200), blick: 4800 + (process.pid % 700) }, port = PORTS[what], home = `http://localhost:${port}`;
+const PORTS = { himmel: 8200 + (process.pid % 90), flug: 7700 + (process.pid % 190), messen: 8000 + (process.pid % 1900), hitze: 7900 + (process.pid % 90), foto: 6900 + (process.pid % 100), nah: 7000 + (process.pid % 300), regen: 7300 + (process.pid % 200), tageszeit: 5310 + (process.pid % 200), naeher: 6100 + (process.pid % 400), zeit: 5900 + (process.pid % 200), saeulen: 5600 + (process.pid % 300), wetter: 5510 + (process.pid % 200), strom: 6600 + (process.pid % 200), tastatur: 4116 + (process.env.GERAET ? 1 : 0), standort: 4110, laden: 4109, anhalten: 4108, zoom: 4515 + (process.pid % 200), handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, tempo: 4314, baeume: 4115 + (process.pid % 200), blick: 4800 + (process.pid % 700) }, port = PORTS[what], home = `http://localhost:${port}`;
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
-const SCREENS = { flug: PHONE, messen: PHONE, hitze: PHONE, foto: { viewport: { width: 1200, height: 750 } }, nah: PHONE, tageszeit: { viewport: { width: 1200, height: 750 } }, naeher: { viewport: { width: 600, height: 450 } }, zeit: PHONE, regen: PHONE, saeulen: { viewport: { width: 480, height: 560 } }, wetter: { viewport: { width: 1200, height: 750 } }, tastatur: { viewport: { width: 1000, height: 640 } }, standort: { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }, laden: PHONE, strom: PHONE, anhalten: { viewport: { width: 360, height: 480 }, hasTouch: true, isMobile: true }, zoom: PHONE, handy: PHONE, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } }, tempo: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }, blick: { viewport: { width: 1200, height: 750 } }, stelle: { viewport: { width: 480, height: 560 } } };
+const SCREENS = { himmel: PHONE, flug: PHONE, messen: PHONE, hitze: PHONE, foto: { viewport: { width: 1200, height: 750 } }, nah: PHONE, tageszeit: { viewport: { width: 1200, height: 750 } }, naeher: { viewport: { width: 600, height: 450 } }, zeit: PHONE, regen: PHONE, saeulen: { viewport: { width: 480, height: 560 } }, wetter: { viewport: { width: 1200, height: 750 } }, tastatur: { viewport: { width: 1000, height: 640 } }, standort: { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }, laden: PHONE, strom: PHONE, anhalten: { viewport: { width: 360, height: 480 }, hasTouch: true, isMobile: true }, zoom: PHONE, handy: PHONE, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } }, tempo: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }, blick: { viewport: { width: 1200, height: 750 } }, stelle: { viewport: { width: 480, height: 560 } } };
 mkdirSync(pictures, { recursive: true });
 const server = await serve(join(root, ".cache/eigene-seite", what === "tempo" ? "vergleich" : ["baeume", "zoom", "messen"].includes(what) && process.argv[3] ? process.argv[3] : process.env.SEITE ?? "oelde"), port), wrong = [];
 const browser = await chromium.launch({ ...(process.env.CHANNEL && { channel: process.env.CHANNEL }), args: process.env.GRAFIK ? [`--use-angle=${process.env.GRAFIK}`, "--enable-gpu", "--ignore-gpu-blocklist"] : ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
@@ -82,6 +83,8 @@ const press = (id) => page.evaluate((s) => document.querySelector(s).click(), id
 const named = (name) => page.evaluate((n) => [...document.querySelectorAll("#page button")].find((b) => b.textContent === n).click(), name);
 /** What the sheet says, and the button of the weather. */
 const words = () => page.evaluate(() => document.querySelector("#sheet:not([hidden])")?.innerText ?? ""), sky = () => page.textContent("#weather span");
+/** A finger that moves over the map to the side, by so many pixels. */
+const swipe = (dx, from = 200) => page.evaluate(([from, far]) => { const c = document.querySelector("#city canvas"), go = (type, x) => c.dispatchEvent(new PointerEvent(type, { pointerId: 7, pointerType: "touch", isPrimary: true, bubbles: true, buttons: 1, clientX: x, clientY: 300 })); c.setPointerCapture = () => {}; go("pointerdown", from); for (let i = 1; i <= 5; i++) go("pointermove", from + (far * i) / 5); go("pointerup", from + far); }, [from, dx]);
 /** Waits until the sheet says something. */
 const says = (text, during) => page.waitForFunction((t) => document.querySelector("#sheet:not([hidden])")?.innerText.includes(t), text, { timeout: 60_000 }).catch(async () => wrong.push(`${during}, the page doesn't say "${text}" but ${JSON.stringify(await words())}`));
 /** Taps a spot on the screen, or clicks it with the mouse. */
@@ -1148,6 +1151,87 @@ if (what === "hitze") {
   await finish();
 }
 
+if (what === "himmel") {
+  // On the market square, with an iPhone that counts its own angle from anywhere and measures its needle from its upper end.
+  const SQUARE = { latitude: 51.8259, longitude: 8.1437, accuracy: 14 }, over = (north, east) => [51.8256 + north / 111.32, 8.1443 + east / 68.8], port = (name, code) => ({ name, code, at: [52, 8] });
+  const one = (id, at, high, shape, more) => ({ id, at, ago: 0, high, speed: 0, way: 118, climb: 0, shape, ...more });
+  const sky = [one("tk", over(-14, 18), 11300, "wide", { line: "Turkish Airlines", call: "THY3PJ", type: "Airbus A330-300", from: port("Edinburgh", "EDI"), to: port("Istanbul", "IST") }), one("lg", over(20, 0), 6900, "prop", { line: "Luxair", call: "LGL35EK" }), one("d2", over(2, -2), 900, "helicopter", { name: "Hubschrauber" })];
+  await page.route("**/live/flug", (r) => r.fulfill({ json: { at: Date.now(), now: Date.now(), next: 60, keep: 150, failed: false, data: sky } }));
+  let held = null;
+  /** Holds the phone in a direction, so many degrees over the horizon, and goes on telling it for a while, as a phone does. */
+  const point = async (facing, rise) => {
+    const from = held ?? [facing, -45];
+    held = [facing, rise];
+    await page.evaluate(async ([[f0, r0], [f1, r1]]) => {
+      for (let i = 1; i <= 25; i++) {
+        const k = i / 25, facing = f0 + (f1 - f0) * k, rise = r0 + (r1 - r0) * k, turn = (d) => ((d % 360) + 360) % 360;
+        dispatchEvent(Object.assign(new Event("deviceorientation"), { alpha: turn(77 - facing), beta: 90 + rise, gamma: 0, webkitCompassAccuracy: 10, webkitCompassHeading: turn(facing - 3.7 + (rise > 0 ? 180 : 0)) }));
+        await new Promise((done) => setTimeout(done, 16));
+      }
+    }, [from, held]);
+    await wait(1500);
+  };
+  /** The way from the square to one of them, in degrees. */
+  const way = async (id) => page.evaluate(([id, lat, lon]) => { const { y, at } = window.oelde.planeStatus().all.find((p) => p.id === id), east = (at[1] - lon) * 68800, north = (at[0] - lat) * 111320; return [(Math.atan2(east, north) * 180) / Math.PI, (Math.atan2(y - 110, Math.hypot(east, north)) * 180) / Math.PI]; }, [id, SQUARE.latitude, SQUARE.longitude]);
+  const told = () => page.evaluate(() => [...document.querySelectorAll("#sky h2, #sky p")].map((el) => el.textContent)), chosen = () => page.evaluate(() => window.oelde.planeStatus()?.chosen ?? null), on = () => page.evaluate(() => document.body.classList.contains("skies"));
+  const saysThere = async (should, text) => { await page.waitForFunction((s) => new RegExp(s).test([...document.querySelectorAll("#sky h2, #sky p")].map((el) => el.textContent).join(" | ")), should, { timeout: 30_000 }).catch(async () => wrong.push(`${text}, the page says ${JSON.stringify(await told())} instead of ${should}`)); };
+  /** How far the name of an aircraft hangs from the ring, in pixels. */
+  const fromRing = (name) => page.evaluate((n) => { const tag = [...document.querySelector("canvas").parentElement.querySelectorAll("button")].find((b) => b.textContent === n)?.getBoundingClientRect(), ring = document.querySelector("#ring").getBoundingClientRect(); return tag?.width ? Math.hypot(tag.left + tag.width / 2 - ring.left - ring.width / 2, tag.bottom - ring.top - ring.height / 2) : null; }, name);
+  const hold = () => page.locator("#page button", { hasText: "Himmel" }).click();
+  await page.goto(home);
+  await page.waitForFunction(() => window.oelde?.planes, null, { timeout: 240_000 });
+  await context.grantPermissions(["geolocation", "accelerometer", "gyroscope", "magnetometer"], { origin: home });
+  await context.setGeolocation(SQUARE);
+  await theme("Flugzeuge");
+  await says("3 Flugzeuge im Umkreis von 60 km", "With the theme on");
+  await hold();
+  await saysThere("Richtung wird gesucht", "Before the phone says where it points");
+  // It takes a while until aircraft are at their real height.
+  await point(100, 10); await wait(3000);
+  const [facing, rise] = await way("tk");
+  await point(facing, rise);
+  await saysThere("Turkish Airlines THY3PJ \\| Von Edinburgh nach Istanbul \\| 11.300 m hoch, 25 km entfernt", "Pointing at an airliner");
+  expect((await chosen()) === "tk", "The aircraft in the ring doesn't stand out");
+  const off = await fromRing("THY3PJ nach Istanbul");
+  expect(off !== null && off < 45, `The aircraft that the phone points at is ${off} pixels from the middle of the ring`);
+  await shot("flugzeug");
+  await point(facing - 60, 8);
+  await saysThere("Nach .* (drehen|halten) \\| Dort fliegt: Hubschrauber", "Pointing at nothing");
+  expect((await chosen()) === null && await page.evaluate(() => document.querySelector("#flight").hidden), "An aircraft stands out although the phone points elsewhere");
+  await shot("pfeil");
+  // A finger puts the direction right, here by a good part of the picture.
+  await point(facing - 25, rise);
+  const before = await page.evaluate(() => getComputedStyle(document.querySelector("#ring")).getPropertyValue("--to"));
+  await swipe(-250, 350);
+  await saysThere("Turkish Airlines THY3PJ", `After pushing the sky, with the arrow at ${before} before`);
+  await page.click("#flight");
+  await says("Istanbul (IST)", "After asking for more about the flight");
+  expect(!(await on()) && (await chosen()) === "tk", "The card opens, but the phone still looks at the sky or the aircraft doesn't stand out");
+  // From its card, the phone leads to it, whatever else is on the way.
+  await hold();
+  // An iPhone that is held up already can't say yet which way is north.
+  await point(facing, rise);
+  await saysThere("Handy kurz flach halten", "Opened with the phone held up");
+  await point(facing, -45); await point(-45, 14);
+  await saysThere("Dort fliegt: Turkish Airlines THY3PJ", "On the way to a certain one");
+  await point(facing, rise);
+  await saysThere("^Turkish Airlines THY3PJ", "Once it is found");
+  await press("#land");
+  await says("3 Flugzeuge im Umkreis von 60 km", "After the look at the sky");
+  expect(!(await on()) && (await chosen()) === null && await page.evaluate(() => document.querySelector("#sky").hidden && document.querySelector("#ring").hidden && document.querySelector("#menu").getClientRects().length > 0), "Something of the look at the sky stays");
+  await wait(2500);
+  await shot("danach");
+  await context.setGeolocation({ latitude: 51.96, longitude: 7.63, accuracy: 20 });
+  await hold();
+  await page.waitForFunction(() => /außerhalb der Karte/.test(document.querySelector("#toast").textContent) && !document.body.classList.contains("skies"), null, { timeout: 30_000 }).catch(() => wrong.push("Nobody hears that Münster isn't on the map"));
+  await context.setGeolocation(SQUARE);
+  await hold();
+  await page.waitForFunction(() => /meldet nicht, wohin/.test(document.querySelector("#toast").textContent) && !document.body.classList.contains("skies"), null, { timeout: 30_000 }).catch(() => wrong.push("Nobody hears that the device doesn't say where it points"));
+  const stored = await page.evaluate(() => localStorage.length + sessionStorage.length + document.cookie.length);
+  expect(!stored, "keeps something on the device");
+  await finish();
+}
+
 if (what === "standort") {
   // On the market square, then a little to the east, then in Münster. The events are those of an Android phone.
   const SQUARE = { latitude: 51.8259, longitude: 8.1437, accuracy: 14 }, NEEDLE = 3.7;
@@ -1158,7 +1242,6 @@ if (what === "standort") {
   // Without a graphics card there are only a few pictures a second, so the view takes a while.
   const there = async (spot, facing, text) => { let [meters, degrees] = [1e9, 1e9]; for (let i = 0; i < 60 && (meters > 2 || degrees > 2); i++) { await wait(500); [meters, degrees] = await off(spot, facing); } expect(meters <= 2 && degrees <= 2, `${text}: the view stays ${meters.toFixed(1)} meters and ${degrees.toFixed(1)} degrees away`); };
   const is = async (should, text) => { const now = await state(); expect(now === should, `${text}: the button says ${now} instead of ${should}`); };
-  const swipe = (dx) => page.evaluate((far) => { const c = document.querySelector("#city canvas"), go = (type, x) => c.dispatchEvent(new PointerEvent(type, { pointerId: 7, pointerType: "touch", isPrimary: true, bubbles: true, buttons: 1, clientX: x, clientY: 300 })); c.setPointerCapture = () => {}; go("pointerdown", 200); for (let i = 1; i <= 5; i++) go("pointermove", 200 + (far * i) / 5); go("pointerup", 200 + far); }, dx);
   const turnsTo = (should, text) => page.waitForFunction((s) => document.querySelector("#here").dataset.state === s, should, { timeout: 60_000 }).catch(async () => wrong.push(`${text}: the button says ${await state()} instead of ${should}`));
   const far = () => page.evaluate(() => window.oelde.gaze().goal.distance);
   await page.goto(home);
