@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { groundFrom } from "./bridges.mjs";
 import { groundOf } from "../engine/hills.ts";
 import { zeroOf } from "../engine/sea.mjs";
-import { groundWith, NOTHING, THINGS, thingsWith, treesWith } from "./extras.mjs";
+import { groundWith, NOTHING, THINGS, thingsWith, treesWith, waterWith } from "./extras.mjs";
 import { inside } from "./geo.mjs";
 import { placeModel, replacedBy } from "./models.mjs";
 import { withoutEchoes } from "./power.mjs";
@@ -70,6 +70,7 @@ export function wholeOf(folder) {
   const credits = extras.flatMap((x) => x.credit ?? []).map(({ german: _, ...s }) => s);
   if (credits.length) place.sources = [...place.sources, ...credits];
   if (extras.some((x) => x.clear?.things || x.fences || THINGS.some((k) => x[k]))) files["street-things.json"] = JSON.stringify(thingsWith(existsSync(join(folder, "street-things.json")) ? read(folder, "street-things.json") : NOTHING, extras, place.center));
+  if (extras.some((x) => x.mouths)) files["water.json"] = JSON.stringify(waterWith(read(folder, "water.json"), extras, place.center));
   return { place, scene, files, apart: true };
 }
 /** Changes a place to one that is kept in parts, or tidies one after a merge brought its models back into `scene.json`. */
