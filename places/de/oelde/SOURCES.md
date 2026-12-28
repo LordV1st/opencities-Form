@@ -169,3 +169,13 @@ Twelve ordinary homes with six garages are drawn by `site/scripts/art/oelde-polt
 - **Walls, windows, doors, colors and fences:** a private recording from the street, December 2026. It was only looked at and measured. It isn't published, and nothing of it is in this repository.
 
 Estimates are every wall that can't be seen from the street, what cars and hedges hide, and each single shrub. So are the kinds of most hedges: only beech and ivy could be told for sure. The `notes` of each building name its own. These are private homes: they are only called "Haus", and house numbers, cars, decorations and what people left outside are left out.
+
+## Three buildings after the district's oblique photos
+
+The Jugendamt beside the town hall, the shops on Ruggestraße and the hall beside the Kreuzkirche in Stromberg are drawn by `site/scripts/art/oelde-schraegbilder.mjs`. Nobody published a free photo that shows them well. All of it was checked on December 28, 2026:
+
+- **Outlines:** [OpenStreetMap](https://www.openstreetmap.org/copyright), ODbL 1.0.
+- **Heights, roofs, walls, windows, the canopy and the pergola:** the oblique aerial photos of 2019 on the [map portal](https://geoportal.kreis-warendorf.de/) of the district, "Kreis Warendorf", and the 3D mesh made from them. They were only looked at and measured. None of them is in this repository, and the page never shows them, because they show homes and gardens. The portal's [terms](https://geoportal.kreis-warendorf.de/extra/nutzungsbedingungen) name the Datenlizenz Deutschland Namensnennung for the district's own maps. **Ask the district to confirm that this includes these photos before a version with the three buildings goes public.** Until then the source has `unconfirmed` in `place.json`, which stops `bauen.mjs --fertig`.
+- **Colors of the roofs, and whether they still look like that:** the aerial photo of Geobasis NRW, March 2026, Datenlizenz Deutschland Zero 2.0.
+
+Estimates are the shop windows under the canopy, how windows are divided, the door of the Jugendamt and its canopy, the posts of the pergola and of the roofed way, and the walls of the small wing between hall and church. The `notes` of each building name its own.

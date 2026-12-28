@@ -24,17 +24,19 @@ import * as burg from "./oelde-stromberg-burg.mjs";
 import * as langestrasse from "./oelde-langestrasse.mjs";
 import * as markt from "./oelde-markt.mjs";
 import * as polterkuhle from "./oelde-polterkuhle.mjs";
+import * as schraegbilder from "./oelde-schraegbilder.mjs";
 import { SCHOOLS } from "./oelde-schulen.mjs";
 import { tribuene, vereinsheim } from "./oelde-sportpark-lette.mjs";
 
-const OUT = new URL("../../../places/de/oelde/buildings", import.meta.url).pathname, ALL = { stadtkirche, alte_post, st_joseph, vornholz, bahnhof: () => [bahnhof(), wartehaus()], ...markt, ...bahnhofstrasse, ...geiststrasse, ...geiststrasseSued, ...langestrasse, ...geiststrasseAussen, ...langestrasseSued, ...estinghauserhof, ...ruggestrasse, ...eickhoff, ...ennigerloher, ...nordstadt, ...warendorfer, ...daudenstrasse, ...burg, ...polterkuhle, ...SCHOOLS, sportpark_vereinsheim: vereinsheim, sportpark_tribuene: tribuene }, only = process.argv.slice(2);
+const OUT = new URL("../../../places/de/oelde/buildings", import.meta.url).pathname, ALL = { stadtkirche, alte_post, st_joseph, vornholz, bahnhof: () => [bahnhof(), wartehaus()], ...markt, ...bahnhofstrasse, ...geiststrasse, ...geiststrasseSued, ...langestrasse, ...geiststrasseAussen, ...langestrasseSued, ...estinghauserhof, ...ruggestrasse, ...eickhoff, ...ennigerloher, ...nordstadt, ...warendorfer, ...daudenstrasse, ...burg, ...polterkuhle, ...schraegbilder, ...SCHOOLS, sportpark_vereinsheim: vereinsheim, sportpark_tribuene: tribuene }, only = process.argv.slice(2);
 for (const name of only) if (!ALL[name]) throw new Error(`"${name}" is not one of ${Object.keys(ALL).join(", ")}`);
 mkdirSync(OUT, { recursive: true });
 for (const [name, draw] of Object.entries(ALL)) {
   if (only.length && !only.includes(name)) continue;
-  for (const { sections: drawn, zero, ...about } of [draw()].flat()) {
+  for (const { sections: drawn, zero, brick, ...about } of [draw()].flat()) {
     // `zero` is how high above the sea the heights of a house count from.
-    const sections = zero ? settle(drawn, zero) : drawn;
+    // Plain walls in the color `brick` show their bricks and joints up close.
+    const sections = (zero ? settle(drawn, zero) : drawn).map((s) => (s.wall === brick && s.windows === "none" ? { ...s, windows: "brick" } : s));
     const head = JSON.stringify({ ...about, by: "LordV1st" }, null, 2).slice(0, -2);
     writeFileSync(`${OUT}/${about.id}.json`, `${head},\n  "sections": [\n${sections.map((s) => `    ${JSON.stringify(s)}`).join(",\n")}\n  ]\n}\n`);
     console.log(`${about.name}: ${sections.length} sections, ${Math.max(...sections.map((s) => s.top))} m tall`);
