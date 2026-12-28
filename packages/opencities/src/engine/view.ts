@@ -1248,7 +1248,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     closest, get farthest() { return widest; }, up, ground: groundAt, stance, go: (to) => { goTo(to); nudge(); },
     found: ([px, py] = [width / 2, height * 0.6]) => dotAt(px, py) ?? seenAt(px, py),
     chosen: () => { const post = postOf(), v = post?.clone().project(camera); return v && v.z < 1 && Math.abs(v.x) < 0.85 && Math.abs(v.y) < 0.85 ? post : null; },
-    things: ({ x, z }) => (bare() ? { walls: [], trees: null } : { walls: wallsNear(x, z), trees: city.treesKnown() }),
+    things: ({ x, z }) => (bare() ? { walls: [], trees: null } : { walls: wallsNear(x, z), trees: city.treesKnown(), streamed: streaming }),
   }) : null;
   /** Goes `by` times as far away, toward or away from a spot on the screen, in pixels. The bus and the person that the view follows stay in its middle. */
   const zoomBy = (by: number, at?: [px: number, py: number], twist = 0) => {

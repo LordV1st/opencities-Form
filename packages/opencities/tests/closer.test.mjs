@@ -54,6 +54,17 @@ test("houses, hills and leaves hide a spot, but not its own house or tree", () =
   assert.equal(own.solids.length + own.crowns.length, 0);
 });
 
+test("crowns are as wide as the map draws them, and a station under a tree only has its leaves above it", () => {
+  // The same tree twice. Its place in the list makes it wider or slimmer.
+  const trees = Int16Array.from([0, 0, 112, 0, 0, 112, 0, 0, 0]), wide = crownsNear(trees, flat, 0, 0, 160).map((c) => (c.wide - 0.8) / (11.2 * 0.56));
+  assert.equal(wide.length, 2);
+  wide.forEach((w, k) => near(w, 0.85 + 0.4 * ((((k * 3 * 0.137) % 1) * 17.3) % 1)));
+  const post = vec(0, 1.2, 1.9), what = thingsAt(post, [], trees.slice(0, 3), flat);
+  assert.equal(what.crowns.length, 1);
+  assert.equal(hiddenFrom(post, { angle: 0, rise: 0.4 }, 100, what), 0);
+  assert.ok(hiddenFrom(post, { angle: Math.PI, rise: 0.8 }, 100, what) > 2);
+});
+
 test("the way out is free, and no steeper or farther around than it has to be", () => {
   const spot = vec(0, 1, 0), side = { angle: 0, rise: 0.3 };
   assert.deepEqual(wayOut(spot, side, thingsAt(spot, [], null, flat)), side);

@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { Ground } from "./hills.ts";
 import { clearFor, holds, type Solid } from "./pick.ts";
-import { COLUMN, CONE, PINE, plain, POPLAR, shapeIn, SLENDER, SOFTWOOD, tallOf } from "./tree-shapes.mjs";
+import { COLUMN, CONE, girthOf, PINE, plain, POPLAR, shapeIn, SLENDER, SOFTWOOD, tallOf } from "./tree-shapes.mjs";
 
 /** Where the camera looks at, in meters, from which side, how steeply and from how far away. */
 export type Stance = { x: number; y: number; z: number; angle: number; rise: number; distance: number };
@@ -45,17 +45,17 @@ export function raised(v: Stance, height: number): Stance {
 /** A tree's crown: where its middle is, and half its width and height, in meters. */
 export type Crown = { x: number; y: number; z: number; wide: number; high: number };
 /** How wide half a crown is, for a tree that is 1 tall, as in `trees/` with the width that each tree gets there. The others are as wide as an oak. */
-const WIDE: Record<number, number> = { [CONE]: 0.25, [COLUMN]: 0.2, [SLENDER]: 0.36, [SOFTWOOD]: 0.38, [POPLAR]: 0.33, [PINE]: 0.32 }, BROAD = 0.52;
+const WIDE: Record<number, number> = { [CONE]: 0.25, [COLUMN]: 0.2, [SLENDER]: 0.36, [SOFTWOOD]: 0.38, [POPLAR]: 0.33, [PINE]: 0.33 }, BROAD = 0.56;
 /** How far past a crown or the edge of a roof the way should lead, in meters, so that a bough in the wind or a gutter doesn't cover a small thing. */
 const SPARE = 0.8;
 /** The crowns within some meters of a spot, from the list of trees that the map draws. */
-export function crownsNear(trees: Int16Array | null, ground: Ground, x: number, z: number, within: number): Crown[] {
+export function crownsNear(trees: Int16Array | null, ground: Ground, x: number, z: number, within: number, streamed = false): Crown[] {
   const out: Crown[] = [];
   for (let i = 0; trees && i < trees.length; i += 3) {
     const a = trees[i] / 2, b = -trees[i + 1] / 2;
-    if (Math.abs(a - x) > within || Math.abs(b - z) > within) continue;
+    if (!trees[i + 2] || Math.abs(a - x) > within || Math.abs(b - z) > within) continue;
     const tall = tallOf(trees[i + 2]) / 10, shape = shapeIn(trees[i + 2]);
-    out.push({ x: a, y: ground(a, b) + tall * 0.6, z: b, wide: tall * (WIDE[shape] ?? WIDE[plain(shape)] ?? BROAD) + SPARE, high: tall * 0.42 + SPARE });
+    out.push({ x: a, y: ground(a, b) + tall * 0.6, z: b, wide: tall * (WIDE[shape] ?? WIDE[plain(shape)] ?? BROAD) * girthOf(trees, i, streamed) + SPARE, high: tall * 0.42 + SPARE });
   }
   return out;
 }
@@ -89,10 +89,14 @@ const roofed = (s: Solid): Solid => {
 };
 /** How far around a spot things are tall enough to hide it. Farther out, the camera is above them. */
 export const NEARBY = 160;
-/** What stands around a spot. A house or a tree that the spot itself belongs to hides nothing. */
-export const thingsAt = (spot: THREE.Vector3, solids: Solid[], trees: Int16Array | null, ground: Ground, seen = new THREE.Vector3(0, 0, 1)): Around => ({
+/** How far out in a crown a spot is: 1 on its surface, and less inside. */
+const outIn = (spot: THREE.Vector3, c: Crown) => Math.hypot((spot.x - c.x) / c.wide, (spot.y - c.y) / c.high, (spot.z - c.z) / c.wide);
+/** A crown as it is drawn, without the room that the way leaves around it. */
+const bareOf = (c: Crown): Crown => ({ ...c, wide: c.wide - SPARE, high: c.high - SPARE });
+/** What stands around a spot. A house or a tree that the spot itself belongs to hides nothing. Something small under a tree, such as a charging station, only has its leaves above it. */
+export const thingsAt = (spot: THREE.Vector3, solids: Solid[], trees: Int16Array | null, ground: Ground, seen = new THREE.Vector3(0, 0, 1), streamed = false): Around => ({
   solids: solids.filter((s) => s.box.distanceToPoint(spot) < NEARBY && !(spot.y < topOf(s) + 0.5 && holds(s.ring, spot.x, -spot.z))).map(roofed),
-  crowns: crownsNear(trees, ground, spot.x, spot.z, NEARBY).filter((c) => Math.hypot((spot.x - c.x) / c.wide, (spot.y - c.y) / c.high, (spot.z - c.z) / c.wide) > 1.2),
+  crowns: crownsNear(trees, ground, spot.x, spot.z, NEARBY, streamed).map((c) => (outIn(spot, c) > 1.2 ? c : bareOf(c))).filter((c) => outIn(spot, c) > 1),
   ground, seen,
 });
 
@@ -139,8 +143,8 @@ type Map = {
   found(at?: [px: number, py: number]): THREE.Vector3 | null;
   /** The small thing whose card is open, if it is in view. */
   chosen(): THREE.Vector3 | null;
-  /** The houses around a spot, and all trees. */
-  things(spot: THREE.Vector3): { walls: Solid[]; trees: Int16Array | null };
+  /** The houses around a spot, and all trees, with whether those come in squares. */
+  things(spot: THREE.Vector3): { walls: Solid[]; trees: Int16Array | null; streamed?: boolean };
 };
 /** Someone closer than this looks at one thing, which stays in sight when they move away. From farther out, the houses and trees are part of the view. */
 const CLOSE = 90;
@@ -171,11 +175,11 @@ export function closerOf(map: Map) {
       held ??= map.chosen() ?? look;
       const spot = held, away = eye.distanceTo(spot), k = by < 1 ? Math.max(by, Math.min(1, map.closest / away)) : Math.min(by, Math.max(1, map.farthest / now.distance));
       if (k > 1 && (leaving || away < CLOSE)) {
-        const { walls, trees } = map.things(spot);
+        const { walls, trees, streamed } = map.things(spot);
         // On a slow phone, some of what is in the way arrives after people have started.
         if (!leaving || known?.walls !== walls.length || known.trees !== trees) {
           known = { walls: walls.length, trees };
-          leaving = leave(spot, leaving?.from ?? now, leaving?.away ?? away, thingsAt(spot, walls, trees, map.ground, seenFrom(now, eye.clone().sub(spot).normalize())));
+          leaving = leave(spot, leaving?.from ?? now, leaving?.away ?? away, thingsAt(spot, walls, trees, map.ground, seenFrom(now, eye.clone().sub(spot).normalize()), streamed));
         }
       }
       if (leaving) for (const side of [leaving.from, leaving.to]) side.angle += twist;
