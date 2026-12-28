@@ -86,10 +86,12 @@ function squares(ring, size) {
 }
 
 /** Draws into a model of oelde-park-kit.mjs, in the library's grid. Corners run counterclockwise as seen from outside. */
-export function pen(m) {
+export function pen(m, phone = false) {
   const e0 = (m.at[1] - CENTER[1]) * KX, n0 = (m.at[0] - CENTER[0]) * KY, { s } = m, hex = (c) => parseInt(c.slice(1), 16), shaded = (c, k) => [16, 8, 0].reduce((all, b) => all + (Math.round(((hex(c) >> b) & 255) * k) << b), 0);
   const place = ([x, y, z]) => { const [e, n] = onMap([x, y]); return [e - e0, z + ZERO - m.foot, n0 - n]; }, turned = ([x, y, z]) => unit([x * EX[0] + y * EY[0], z, -(x * EX[1] + y * EY[1])]);
   const w = {
+    /** How far a sign, a pane or a poster has to stand in front of what is behind it. Corners move by a few millimeters when a file is packed, and by more in the one for phones. */
+    over: phone ? 0.012 : 0.006,
     /** `n` gives each corner its own direction, `dark` its own shade, and `raw` keeps the second numbers of a picture as they are. */
     tri(look, a, b, c, { uv, n, raw, dark } = {}) {
       const nn = cross(sub(b, a), sub(c, a));

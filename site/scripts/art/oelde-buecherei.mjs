@@ -106,8 +106,8 @@ function walls(w) {
   w.face(WHITE, NORTH, [[0, 0.3], [XE, 0.3], [XE, 7.8], [0, 7.8]], 0, { holes: cut([...NORTHERN, { ...SIDE, z0: 0.6 }]), ...PLASTER });
 }
 
-/** A run of painted sandstone blocks, in courses of different heights. The top edge slopes, so that rain runs off. */
-function courses(w, F, u0, u1, low, pick, fine, { gaps = [], d = 0.05 } = {}) {
+/** A run of painted sandstone blocks, in courses of different heights. The top edge slopes, so that rain runs off. `caps` names the ends to close, l or r. Around a corner, the next run covers them. */
+function courses(w, F, u0, u1, low, pick, fine, { gaps = [], d = 0.05, caps = "" } = {}) {
   const heights = [PLINTH, 0.79, 0.47, 0.16, -0.15, -0.5].filter((z, i, all) => i === 0 || all[i - 1] > low - 0.1);
   for (let i = 0; i + 1 < heights.length; i++) {
     const [z1, z0] = [heights[i], heights[i + 1]], long = 0.98, n = max(1, round((u1 - u0) / long)), cuts = i % 2 ? steps(n) : [0, ...steps(n).slice(1).map((t) => t - 0.5 / n), 1];
@@ -116,7 +116,7 @@ function courses(w, F, u0, u1, low, pick, fine, { gaps = [], d = 0.05 } = {}) {
       if (b - a < 0.02) continue;
       let parts = [[a, b, z0, z1]];
       for (const [g0, g1, h0, h1] of gaps) parts = parts.flatMap(([p, q, y0, y1]) => (g1 <= p || g0 >= q || h1 <= y0 || h0 >= y1 ? [[p, q, y0, y1]] : [[p, min(q, g0), y0, y1], [max(p, g1), q, y0, y1], [max(p, g0), min(q, g1), y0, h0], [max(p, g0), min(q, g1), h1, y1]].filter(([x0, x1, y2, y3]) => x1 - x0 > 0.01 && y3 - y2 > 0.01)));
-      for (const [p, q, y0, y1] of parts) w.block(pick(BLOCKS), F, p, q, y0, y1, 0, d, { bevel: fine ? 0.007 : 0, size: 0.8, skip: `bt${p > u0 + 1e-3 ? "l" : ""}${q < u1 - 1e-3 ? "r" : ""}` });
+      for (const [p, q, y0, y1] of parts) w.block(pick(BLOCKS), F, p, q, y0, y1, 0, d, { bevel: fine ? 0.007 : 0, size: 0.8, skip: `bt${p > u0 + 1e-3 || !caps.includes("l") ? "l" : ""}${q < u1 - 1e-3 || !caps.includes("r") ? "r" : ""}` });
     }
   }
   w.quad(OCHRE, F(u0, PLINTH, d - 0.007), F(u1, PLINTH, d - 0.007), F(u1, PLINTH + 0.035, 0), F(u0, PLINTH + 0.035, 0));
@@ -137,8 +137,8 @@ function plinth(w, fine, pick) {
   const [a, b] = BAYS.map(({ x }) => [x - BAY, x + BAY]);
   for (const [u0, u1, low] of [[-0.05, a[0], 0.33], [a[1], b[0], 0.28], [b[1], XE + 0.05, 0]]) courses(w, SOUTH, u0, u1, low, pick, fine, { gaps: HOLES });
   HOLES.forEach((h) => cellar(w, SOUTH, h, fine, false));
-  courses(w, EAST, -0.05, DOOR.u - 0.96, 0, pick, fine); courses(w, EAST, DOOR.u + 0.96, YE + 0.05, 0.1, pick, fine);
-  courses(w, WEST, -YW, 0.05, 0.35, pick, fine);
+  courses(w, EAST, -0.05, DOOR.u - 0.96, 0, pick, fine, { caps: "r" }); courses(w, EAST, DOOR.u + 0.96, YE + 0.05, 0.1, pick, fine, { caps: "lr" });
+  courses(w, WEST, -YW, 0.05, 0.35, pick, fine, { caps: "l" });
 }
 
 /** The stone around a window: tooled in front, molded toward the glass, plain again above the sill, and a sill that stands out. */
@@ -152,7 +152,7 @@ function surround(w, F, { u, z0, z1, wide = 1.5, stop = 0.28 }, fine, { foot = z
     // Where the molding starts, the block below runs into it at a slant.
     for (const [side, k] of [[a, 1], [b, -1]]) { const at = (i, z, d) => F(side + k * i, z, d), three = [[0.125, from + 0.05, 0.018], [0.125, from, 0.018], [0.165, from, 0.018], [0.178, from, 0], [0.174, from + 0.01, -0.05]].map((p) => at(...p)); for (let i = 1; i + 1 < three.length; i++) k > 0 ? w.tri(OCHRE, three[0], three[i], three[i + 1]) : w.tri(OCHRE, three[0], three[i + 1], three[i]); }
     // The stones it is made of: a lintel over two jambs.
-    for (const [p, q] of [[a + 0.004, a + 0.12], [b - 0.12, b - 0.004]]) w.quad(JOINT, F(p, z1 - 0.186, 0.0195), F(q, z1 - 0.186, 0.0195), F(q, z1 - 0.182, 0.0195), F(p, z1 - 0.182, 0.0195));
+    for (const [p, q] of [[a + 0.004, a + 0.12], [b - 0.12, b - 0.004]]) w.quad(JOINT, F(p, z1 - 0.186, 0.018 + w.over), F(q, z1 - 0.186, 0.018 + w.over), F(q, z1 - 0.182, 0.018 + w.over), F(p, z1 - 0.182, 0.018 + w.over));
   }
   if (sill) { w.block(fine ? TOOLED : OCHRE, F, a - 0.07, b + 0.07, z0 - 0.162, z0, 0, 0.07, { bevel: fine ? 0.008 : 0, size: 0.4 }); w.quad(OCHRE, F(a + 0.17, z0, 0.02), F(b - 0.17, z0, 0.02), F(b - 0.17, z0 + 0.012, -0.21), F(a + 0.17, z0 + 0.012, -0.21)); }
 }
@@ -186,7 +186,7 @@ function pane(w, F0, { u, z0, z1, wide = 1.5, rows = [4], columns = 2, room = 0,
       for (let i = 1; i < columns; i++) { const x = p + ((q - p) * i) / columns; thin(x - bar / 2, x + bar / 2, r, s, "bt"); }
       for (let j = 1; j < count; j++) { const z = r + ((s - r) * j) / count; thin(p, q, z - bar / 2, z + bar / 2, "lr"); }
       // Covers and notices stand behind the lowest panes.
-      if (show && fine && part === lines.length - 1) for (let i = 0; i < columns; i++) { const x = p + ((q - p) * (i + 0.5)) / columns, n = (round(u * 7) + i + (side > 0 ? 2 : 0)) % 4, wide2 = 0.078, tall = 0.108; w.quad(pic(P.poster, "#ffffff", "#8fa0a0", ROUGH), F(x - wide2, r + 0.012, d - 0.0195), F(x + wide2, r + 0.012, d - 0.0195), F(x + wide2, r + 0.012 + tall * 2, d - 0.0195), F(x - wide2, r + 0.012 + tall * 2, d - 0.0195), { uv: [[n, 1], [n + 0.96, 1], [n + 0.96, 0], [n, 0]].map(([e, f]) => [0.004 + e / 4, 1e-3 + f * 0.998]) }); }
+      if (show && fine && part === lines.length - 1) for (let i = 0; i < columns; i++) { const x = p + ((q - p) * (i + 0.5)) / columns, n = (round(u * 7) + i + (side > 0 ? 2 : 0)) % 4, wide2 = 0.078, tall = 0.108; w.quad(pic(P.poster, "#ffffff", "#8fa0a0", ROUGH), F(x - wide2, r + 0.012, d - 0.022 + w.over), F(x + wide2, r + 0.012, d - 0.022 + w.over), F(x + wide2, r + 0.012 + tall * 2, d - 0.022 + w.over), F(x - wide2, r + 0.012 + tall * 2, d - 0.022 + w.over), { uv: [[n, 1], [n + 0.96, 1], [n + 0.96, 0], [n, 0]].map(([e, f]) => [0.004 + e / 4, 1e-3 + f * 0.998]) }); }
     }
     if (!fine) return;
     // The strip that covers the gap between the casements, and the hinges.
@@ -205,7 +205,7 @@ function cornices(w, fine) {
   // It turns the corner of the gable and ends there.
   w.ledge(OCHRE, [[-0.02, 0], [XE, 0], [XE, 0.58]], profile); w.ledge(OCHRE, [[XE, YE - 0.55], [XE, YE], [-0.02, YW]], profile.map(([o, z]) => [o * 0.94, z - 0.07]));
   // Joints between its stones, about every 1.3 m.
-  if (fine) for (let x = 1.25; x < XE; x += 1.31) for (const [a, b] of [[11, 12], [4, 5]]) w.quad(JOINT, [x, -CORNICE[a][0] - 0.0015, CORNICE[a][1]], [x + 0.006, -CORNICE[a][0] - 0.0015, CORNICE[a][1]], [x + 0.006, -CORNICE[b][0] - 0.0015, CORNICE[b][1]], [x, -CORNICE[b][0] - 0.0015, CORNICE[b][1]]);
+  if (fine) for (let x = 1.25; x < XE; x += 1.31) for (const [a, b] of [[11, 12], [4, 5]]) w.quad(JOINT, [x, -CORNICE[a][0] - w.over, CORNICE[a][1]], [x + 0.006, -CORNICE[a][0] - w.over, CORNICE[a][1]], [x + 0.006, -CORNICE[b][0] - w.over, CORNICE[b][1]], [x, -CORNICE[b][0] - w.over, CORNICE[b][1]]);
   // Along the edges of both gables. The line runs up one side, across under the hip and down the other.
   const rake = [[0, 0], [0, 0.2], [0.05, 0.2], [0.06, 0.17], [0.13, 0.15], [0.17, 0.11], [0.19, 0.09], [0.27, 0.075], [0.29, 0.05], [0.35, 0.05], [0.36, 0]], line = (end, y0, y1) => { const under = (l, y) => [y, heightOf(l, y) - 0.07]; return [under(FRONT, y0), under(FRONT, 0.55), [FRONT[1][0], FRONT[1][1] - 0.07], [end.y0 + 0.05, end.z - 0.05], [end.y1 - 0.05, end.z - 0.05], [BACK[1][0], BACK[1][1] - 0.07], under(BACK, y1)]; };
   w.band(OCHRE, EAST, line(ends.east, -0.4, 13.08), rake);
@@ -278,7 +278,7 @@ function tiles(w, chance) {
   }
 }
 /** A dark surface under the tiles, so that no light shines through their gaps. */
-function under(w, face, h = -0.03) { const n = 14; for (let r = 0; r < n; r++) { const [v0, v1] = [r / n, (r + 1) / n].map((t) => t * face.long); let ring = [[face.from + 0.05, v0], [face.to - 0.05, v0], [face.to - 0.05, v1], [face.from + 0.05, v1]].map(([u, v]) => ({ p: face.at(u, v, h) })); for (const f of face.shown) ring = trim(ring, f); for (let k = 1; k + 1 < ring.length; k++) w.tri([ROUGH, "#4a3029"], ring[0].p, ring[k].p, ring[k + 1].p); } }
+function under(w, face, h = -0.04) { const n = 14; for (let r = 0; r < n; r++) { const [v0, v1] = [r / n, (r + 1) / n].map((t) => t * face.long); let ring = [[face.from + 0.05, v0], [face.to - 0.05, v0], [face.to - 0.05, v1], [face.from + 0.05, v1]].map(([u, v]) => ({ p: face.at(u, v, h) })); for (const f of face.shown) ring = trim(ring, f); for (let k = 1; k + 1 < ring.length; k++) w.tri([ROUGH, "#4a3029"], ring[0].p, ring[k].p, ring[k + 1].p); } }
 /** The roof for phones: a strip for each row, with a picture of its tiles. */
 function rows(w) {
   const look = pic(P.tiles, "#ffffff", "#b2583f", ROUGH);
@@ -356,7 +356,7 @@ function porch(w, { x, roof, half, top }, fine, pick) {
   w.ledge(OCHRE, around, small, { caps: false });
   const slope = (top - 4.6) / half, foot = 4.6, D = half - BAY, S = steps(5).map((t) => [D - 0.03 - 0.1 * t - 0.022 * sin(2 * PI * t), -0.035 - 0.125 * t]);
   const rake = [[0, -0.38], [max(0, D - 0.265), -0.34], ...(fine ? [[max(0, D - 0.235), -0.29], [max(0, D - 0.19), -0.25]] : []), [D - 0.15, -0.225], [D - 0.15, -0.175], [D - 0.13, -0.175], ...(fine ? S.toReversed() : [S.at(-1), S[0]]), [D, -0.03], [D, 0]], dark = hollowsOf(rake, -1);
-  w.face(WHITE, F, [[-BAY + 0.02, 4.38], [BAY - 0.02, 4.38], [0, 4.38 + (BAY - 0.02) * slope * 1.02]], 0.004, PLASTER);
+  w.face(WHITE, F, [[-BAY + 0.02, 4.38], [BAY - 0.02, 4.38], [0, 4.38 + (BAY - 0.02) * slope * 1.02]], w.over, PLASTER);
   // One molding climbs along the gable and lies level under the eaves on both sides. The two meet at the corners, and the level cornice cuts off what is below it.
   w.above(4.39, () => rake.slice(1).forEach((q, i) => {
     const end = (k) => ([o, z]) => F(k * (BAY + o), foot + z, o), ridge = ([o, z]) => F(0, foot + z + slope * (BAY + o), o), back = (k) => ([o, z]) => F(k * (BAY + o), foot + z, -OUT), p = rake[i], [d0, d1] = dark[i];
@@ -368,7 +368,7 @@ function porch(w, { x, roof, half, top }, fine, pick) {
     quad(roof, at(0, 0.31), at(half + 0.06, 0.31), at(half + 0.06, -OUT), at(0, -OUT)); quad(roof, at(0, 0.312, -0.05), at(half + 0.06, 0.312, -0.05), at(half + 0.06, 0.312), at(0, 0.312));
     if (fine) for (let i = 0; i <= n; i++) { const d = 0.3 - (i * (OUT + 0.28)) / n; for (const e of [-0.008, 0.008]) quad(roof, at(0, d + e, 0), at(half + 0.06, d + e, 0), at(half + 0.06, d + e, 0.028), at(0, d + e, 0.028)); quad(roof, at(0, d + 0.008, 0.028), at(half + 0.06, d + 0.008, 0.028), at(half + 0.06, d - 0.008, 0.028), at(0, d - 0.008, 0.028)); }
   }
-  if (fine) { w.tube(roof, [F(0, top + 0.05, 0.31), F(0, top + 0.05, -OUT)], 0.022, { sides: 6 }); w.quad(LEAD, ...[[-half, foot + 0.06], [half, foot + 0.06]].map(([a, z]) => [x + a, -0.012, z]), [x, -0.012, top + 0.17], [x, -0.012, top + 0.17]); }
+  if (fine) { w.tube(roof, [F(0, top + 0.05, 0.31), F(0, top + 0.05, -OUT)], 0.022, { sides: 6 }); w.quad(LEAD, ...[[-half, foot + 0.06], [half, foot + 0.06]].map(([a, z]) => [x + a, -0.02, z]), [x, -0.02, top + 0.17], [x, -0.02, top + 0.17]); }
 }
 
 /** The way in: painted stone with its words, a fanlight like a sun, and two carved doors behind iron bars. */
@@ -458,12 +458,12 @@ function stairs(w, fine) {
       for (let k = 0; k + 1 < edge.length; k++) flat(top, edge[k], edge[k + 1], back[k + 1], back[k]);
       if (!fine || j === 0) return;
       const [a, b] = [edge[0], back[0]], l = hypot(b[0] - a[0], b[1] - a[1]), s = [(-(b[1] - a[1]) / l) * 0.003, ((b[0] - a[0]) / l) * 0.003], on = (p, h, k) => [p[0] + s[0] * k, p[1] + s[1] * k, h];
-      w.quad(GROUT, on(a, z + 0.0015, 1), on(b, z + 0.0015, 1), on(b, z + 0.0015, -1), on(a, z + 0.0015, -1)); w.quad(GROUT, on(aside(part, 0.002)[0], z - 0.05, 1), on(a, z + 0.001, 1), on(a, z + 0.001, -1), on(aside(part, 0.002)[0], z - 0.05, -1)); w.quad(GROUT, on(aside(part, -0.053)[0], low, 1), on(aside(part, -0.053)[0], z - 0.085, 1), on(aside(part, -0.053)[0], z - 0.085, -1), on(aside(part, -0.053)[0], low, -1));
+      w.quad(GROUT, on(a, z + 0.004, 1), on(b, z + 0.004, 1), on(b, z + 0.004, -1), on(a, z + 0.004, -1)); w.quad(GROUT, on(aside(part, 0.005)[0], z - 0.05, 1), on(a, z + 0.004, 1), on(a, z + 0.004, -1), on(aside(part, 0.005)[0], z - 0.05, -1)); w.quad(GROUT, on(aside(part, -0.053)[0], low, 1), on(aside(part, -0.053)[0], z - 0.085, 1), on(aside(part, -0.053)[0], z - 0.085, -1), on(aside(part, -0.053)[0], low, -1));
     });
     if (i) return;
     const inner = aside(path, -0.337), split = [-0.62, 0.66].map((e) => DOOR.u + e), piece = (from, to) => { let ring = [[XE - 0.02, inner[0][1]], ...inner.map(([x, y]) => [x, y]), [XE - 0.02, inner[n][1]]].map((p) => ({ p })); ring = trim(trim(ring, (p) => p[1] - from), (p) => to - p[1]); return ring.map(({ p }) => p); };
     [[-9, split[0] - 0.003], [split[0] + 0.003, split[1] - 0.003], [split[1] + 0.003, 99]].forEach(([from, to], k) => flat(SLAB[[2, 0, 4][k]], ...piece(from, to)));
-    w.quad(GROUT, [XE, inner[0][1], z - 0.004], [XE + 1, inner[0][1], z - 0.004], [XE + 1, inner[n][1], z - 0.004], [XE, inner[n][1], z - 0.004]);
+    w.quad(GROUT, [XE, inner[0][1], z - 0.008], [XE + 1, inner[0][1], z - 0.008], [XE + 1, inner[n][1], z - 0.008], [XE, inner[n][1], z - 0.008]);
   });
   // An old drain pipe stands beside the lowest step.
   w.tube(PATINA, [EAST(8.42, -0.1, 0.55), EAST(8.42, 0.62, 0.55)], 0.05, { sides: fine ? 10 : 6 }); w.tube(PATINA, [EAST(8.42, 0.6, 0.55), EAST(8.42, 0.64, 0.55)], 0.062, { sides: fine ? 10 : 6 });
@@ -509,10 +509,10 @@ function lantern(w, fine) {
 /** Signs on the gable, the badge of a listed building, and the siren on the west side. */
 function signs(w) {
   const back = [METAL, "#c3c9c8"];
-  w.block(back, EAST, 2.57, 3.17, 1.755, 2.728, 0.03, 0.038); w.sign(pic(P.plate, "#ffffff", "#dfe6e5", PAINT), EAST, 2.57, 3.17, 1.755, 2.728, 0.0395);
+  w.block(back, EAST, 2.57, 3.17, 1.755, 2.728, 0.03, 0.038); w.sign(pic(P.plate, "#ffffff", "#dfe6e5", PAINT), EAST, 2.57, 3.17, 1.755, 2.728, 0.038 + w.over);
   for (const u of [2.61, 3.13]) for (const z of [1.8, 2.69]) w.tube(METAL_PIN, [EAST(u, z, 0), EAST(u, z, 0.052)], 0.014, { sides: 8 });
-  w.block([PAINT, "#e6e8e6"], EAST, 4.68, 5.51, 1.735, 2.325, 0.035, 0.05); w.sign(pic(P.board, "#ffffff", "#e3e6e6", PAINT), EAST, 4.68, 5.51, 1.735, 2.325, 0.0515);
-  w.block([PAINT, "#dddcd6"], EAST, 7.515, 7.635, 2.485, 2.635, 0, 0.008); w.sign(pic(P.badge, "#ffffff", "#8c7a63", PAINT), EAST, 7.515, 7.635, 2.485, 2.635, 0.0095);
+  w.block([PAINT, "#e6e8e6"], EAST, 4.68, 5.51, 1.735, 2.325, 0.035, 0.05); w.sign(pic(P.board, "#ffffff", "#e3e6e6", PAINT), EAST, 4.68, 5.51, 1.735, 2.325, 0.05 + w.over);
+  w.block([PAINT, "#dddcd6"], EAST, 7.515, 7.635, 2.485, 2.635, 0, 0.008); w.sign(pic(P.badge, "#ffffff", "#8c7a63", PAINT), EAST, 7.515, 7.635, 2.485, 2.635, 0.008 + w.over);
   w.block([PAINT, "#e3e4df"], WEST, -4.97, -4.64, 7.12, 7.42, 0, 0.17, { bevel: 0.02 }); for (let i = 0; i < 5; i++) w.block([PAINT, "#c4c6c0"], WEST, -4.95, -4.66, 7.16 + i * 0.05, 7.175 + i * 0.05, 0.17, 0.176);
   w.tube([LAMP, "#b8262b"], [WEST(-4.8, 7.42, 0.09), WEST(-4.8, 7.52, 0.09)], 0.05, { sides: 10 });
 }
@@ -524,7 +524,7 @@ function sideDoor(w, fine) {
   const { u, z0, z1, wide } = SIDE, half = wide / 2 - 0.178, D = out(NORTH, -0.2);
   surround(w, NORTH, SIDE, fine, { sill: false });
   w.block(SASH, D, u - half, u + half, 2.72, 2.84, -0.05, 0.01, { bevel: 0.004 }); w.quad(PANE, D(u - half, 2.84, -0.03), D(u + half, 2.84, -0.03), D(u + half, z1 - 0.178, -0.03), D(u - half, z1 - 0.178, -0.03));
-  for (const [a, b] of [[u - half, u - 0.01], [u + 0.01, u + half]]) { w.block(OAK, D, a, b, z0, 2.72, -0.05, 0, { bevel: 0.004, size: 0.5 }); w.quad(PANE, D(a + 0.12, 1.5, 0.002), D(b - 0.12, 1.5, 0.002), D(b - 0.12, 2.55, 0.002), D(a + 0.12, 2.55, 0.002)); }
+  for (const [a, b] of [[u - half, u - 0.01], [u + 0.01, u + half]]) { w.block(OAK, D, a, b, z0, 2.72, -0.05, 0, { bevel: 0.004, size: 0.5 }); w.quad(PANE, D(a + 0.12, 1.5, w.over), D(b - 0.12, 1.5, w.over), D(b - 0.12, 2.55, w.over), D(a + 0.12, 2.55, w.over)); }
   w.box([SMOOTH, "#a9a59b"], [19.95, YE + 0.9], [2.4, 1.9], -0.2, groundAt(20, 13.5) + 0.04);
 }
 
@@ -550,5 +550,5 @@ function far(w) {
 await putOnMap("stadtbuecherei-oelde", {
   name: "Stadtbücherei Oelde", building: "w162776232", open: false, spot: toPark([XE / 2, YE / 2]), source: "https://www.gis.nrw.de/geobasis/3D_mesh/SceneServer", phone: true, fine: 0.004,
   notes: "Outline from OpenStreetMap. Roof, eaves and heights from the state's 3D mesh of NRW (2025). Windows, moldings, porches, portal and steps are measured in CC0 photos by GeorgDerReisende, three photos that LordV1st sent, and views in the Architektur-Bildarchiv, none of which are in this repository. Assumed: the west half of the north side, which trees hide in every photo, how the back door looks, the rooms behind the windows, the covers in them, and the small print on the signs. The printed collage of 2023 on the gable is left out, because it was made to last only a few months.",
-  draw: (m, light, phone) => { const w = pen(m); if (light) far(w); else house(w, !phone); },
+  draw: (m, light, phone) => { const w = pen(m, phone); if (light) far(w); else house(w, !phone); },
 }, pictures);

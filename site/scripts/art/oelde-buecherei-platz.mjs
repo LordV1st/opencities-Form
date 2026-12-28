@@ -107,7 +107,7 @@ function paving(m, w, fine) {
   let far0 = 0; const side = [0.13, -0.13].map((o) => aside(GUTTER, o));
   for (let i = 0; i + 1 < GUTTER.length; i++) { const [a, b] = [GUTTER[i], GUTTER[i + 1]], l = hypot(...sub(b, a)), at = (p) => [...p, pavement(...p) + 0.004], uv = [[far0 / 0.9, 1], [(far0 + l) / 0.9, 1], [(far0 + l) / 0.9, 0], [far0 / 0.9, 0]]; w.quad(BAND, at(side[0][i]), at(side[0][i + 1]), at(side[1][i + 1]), at(side[1][i]), { uv }); far0 += l; }
   // The cover of a drain in its iron ring. It lies as steep as the ground does here.
-  const [hx, hy] = HATCH, round24 = (r, h) => arc(hx, hy, r, 0, 360, 24).map(([x, y]) => [x, y, pavement(x, y) + h]), iron = [METAL, "#6b4a36"], rims = [round24(0.35, -0.02), round24(0.35, 0.006), round24(0.29, 0.006), round24(0.29, 0)];
+  const [hx, hy] = HATCH, round24 = (r, h) => arc(hx, hy, r, 0, 360, 24).map(([x, y]) => [x, y, pavement(x, y) + h]), iron = [METAL, "#6b4a36"], rims = [round24(0.35, -0.02), round24(0.35, w.over), round24(0.29, w.over), round24(0.29, 0)];
   for (let i = 0; i < 24; i++) { for (let k = 0; k < 3; k++) w.quad(iron, rims[k][i], rims[k][i + 1], rims[k + 1][i + 1], rims[k + 1][i]); w.tri([ROUGH, "#a39b8e"], rims[3][i], rims[3][i + 1], [hx, hy, pavement(hx, hy)]); }
   curb(w, fine);
 }
@@ -194,22 +194,22 @@ const board = (w, F, u0, u1, z0, z1, d, [a, b, c, e]) => w.quad([PICTURE, "#ffff
 function signpost(w, fine) {
   const [x, y] = [14.42, -4], z = 4;
   w.turned(ZINC, [x, y], [[0.09, pavement(x, y) - 0.03], [0.09, 0.03], [0.038, 0.05], [0.038, z], [0.001, z + 0.02]], { sides: fine ? 12 : 6 });
-  const both = (a, i, long) => { const t = [cos(a), sin(a)], h1 = 3.58 - i * 0.215, h0 = h1 - 0.2, F = wall([x, y], t, [t[1], -t[0]]), B = wall([x, y], [-t[0], -t[1]], [-t[1], t[0]]); w.block(BLUE, F, 0.03, long, h0, h1, -0.012, 0.012, { bevel: 0.002 }); w.block(BLUE, B, -long, -0.03, h0, h1, 0, 0.012, { bevel: 0.002 }); board(w, F, 0.05, long - 0.004, h0 + 0.004, h1 - 0.004, 0.0165, SHOW.blade(i)); board(w, B, 0.004 - long, -0.05, h0 + 0.004, h1 - 0.004, 0.0165, SHOW.behind(i)); };
-  BLADES.forEach((_, i) => both(0.05, i, 0.9)); SHOW.left.forEach((spot, i) => { const a = i ? -2.6 : 2.7, t = [cos(a), sin(a)], F = wall([x, y], [-t[0], -t[1]], [-t[1], t[0]]), h1 = 3.62 - i * 0.215; w.block(BLUE, F, -0.9, -0.03, h1 - 0.2, h1, -0.012, 0.012, { bevel: 0.002 }); w.block(BLUE, wall([x, y], t, [t[1], -t[0]]), 0.03, 0.9, h1 - 0.2, h1, 0, 0.012, { bevel: 0.002 }); board(w, F, -0.896, -0.05, h1 - 0.196, h1 - 0.004, 0.0165, spot); });
+  const both = (a, i, long) => { const t = [cos(a), sin(a)], h1 = 3.58 - i * 0.215, h0 = h1 - 0.2, F = wall([x, y], t, [t[1], -t[0]]), B = wall([x, y], [-t[0], -t[1]], [-t[1], t[0]]); w.block(BLUE, F, 0.03, long, h0, h1, -0.012, 0.012, { bevel: 0.002 }); w.block(BLUE, B, -long, -0.03, h0, h1, 0, 0.012, { bevel: 0.002 }); board(w, F, 0.05, long - 0.004, h0 + 0.004, h1 - 0.004, 0.012 + w.over, SHOW.blade(i)); board(w, B, 0.004 - long, -0.05, h0 + 0.004, h1 - 0.004, 0.012 + w.over, SHOW.behind(i)); };
+  BLADES.forEach((_, i) => both(0.05, i, 0.9)); SHOW.left.forEach((spot, i) => { const a = i ? -2.6 : 2.7, t = [cos(a), sin(a)], F = wall([x, y], [-t[0], -t[1]], [-t[1], t[0]]), h1 = 3.62 - i * 0.215; w.block(BLUE, F, -0.9, -0.03, h1 - 0.2, h1, -0.012, 0.012, { bevel: 0.002 }); w.block(BLUE, wall([x, y], t, [t[1], -t[0]]), 0.03, 0.9, h1 - 0.2, h1, 0, 0.012, { bevel: 0.002 }); board(w, F, -0.896, -0.05, h1 - 0.196, h1 - 0.004, 0.012 + w.over, spot); });
 }
 
 /** A case with a plan of the town beside the lamp. */
 function showcase(w, fine) {
   const c = [10.33, -5.28], z = square(...c), F = wall(c, unit([1, -0.16]), unit([-0.16, -1])), B = wall(c, unit([-1, 0.16]), unit([0.16, 1]));
   for (const u of [-0.4, 0.4]) w.box(STEEL, F(u, 0, 0).slice(0, 2), [0.055, 0.055], z - 0.05, z + 1.86, { turn: -9, bevel: fine ? 0.004 : 0 });
-  for (const G of [F, B]) { w.block(DARK, G, -0.37, 0.37, z + 0.42, z + 1.78, 0, 0.03, { bevel: 0.004 }); w.sign([PICTURE, "#ffffff", P.plan, "#d8d3c0", SMOOTH], G, -0.335, 0.335, z + 0.47, z + 1.73, 0.036); }
+  for (const G of [F, B]) { w.block(DARK, G, -0.37, 0.37, z + 0.42, z + 1.78, 0, 0.03, { bevel: 0.004 }); w.sign([PICTURE, "#ffffff", P.plan, "#d8d3c0", SMOOTH], G, -0.335, 0.335, z + 0.47, z + 1.73, 0.03 + w.over); }
 }
 
 /** The library's sign: a sheet of frosted glass between two square posts. */
 function glassSign(w, fine) {
   const F = wall([28.1, 1.44], [0, 1], [1, 0]), B = wall([28.1, 1.44], [0, -1], [-1, 0]), z = pavement(28.1, 1.44);
   for (const u of [-0.68, 0.68]) { w.box(STEEL, [28.1, 1.44 + u], [0.06, 0.09], z - 0.05, z + 1.02, { bevel: fine ? 0.004 : 0 }); if (fine) for (const h of [0.6, 0.93]) w.box(ZINC, [28.1, 1.44 + u * 0.94], [0.075, 0.05], z + h - 0.025, z + h + 0.025, { bevel: 0.003 }); }
-  w.block(PANE, F, -0.63, 0.63, z + 0.47, z + 0.99, -0.004, 0.004); board(w, F, -0.625, 0.625, z + 0.475, z + 0.985, 0.0085, SHOW.glass); w.face([SMOOTH, "#d8d2c0"], B, [[-0.625, z + 0.475], [0.625, z + 0.475], [0.625, z + 0.985], [-0.625, z + 0.985]], 0.0085);
+  w.block(PANE, F, -0.63, 0.63, z + 0.47, z + 0.99, -0.004, 0.004); board(w, F, -0.625, 0.625, z + 0.475, z + 0.985, 0.004 + w.over, SHOW.glass); w.face([SMOOTH, "#d8d2c0"], B, [[-0.625, z + 0.475], [0.625, z + 0.475], [0.625, z + 0.985], [-0.625, z + 0.985]], 0.004 + w.over);
 }
 
 /** A red bench with three seats of welded wire. It looks south. */
@@ -234,8 +234,8 @@ function west(m, w, fine) {
   for (let i = 0; i < (fine ? 30 : 8); i++) { const t = (i * 0.618) % 1; tufts(w, [-6.5 + t * 6.1, 0.72 + ((i * 0.37) % 1) * 0.5], 0.16 + ((i * 0.77) % 1) * 0.1, i, () => 0.87); }
   bench(w, -4.88, fine); bench(w, -1.6, fine);
   const z = square(0.2, -0.46);
-  w.box([PAINT, "#464b51"], [0.2, -0.46], [0.42, 0.3], z + 0.04, z + 0.98, { bevel: fine ? 0.025 : 0 }); w.box(DARK, [0.2, -0.46], [0.36, 0.24], z - 0.02, z + 0.05); for (const [dir, o] of [[[1, 0], [0, -1]], [[0, -1], [-1, 0]]]) { const F = wall([0.2, -0.46], dir, o), d = o[0] ? 0.214 : 0.154, h = o[0] ? 0.08 : 0.14; w.quad([ROUGH, "#101112"], F(-h, z + 0.76, d), F(h, z + 0.76, d), F(h, z + 0.88, d), F(-h, z + 0.88, d)); w.quad(DARK, F(-h - 0.05, z + 0.68, d), F(h + 0.05, z + 0.68, d), F(h + 0.05, z + 0.69, d), F(-h - 0.05, z + 0.69, d)); }
-  const F = wall([-0.52, 0.98], [0, -1], [-1, 0]); w.box([PAINT, "#e4e7e6"], [-0.28, 0.98], [0.48, 0.72], 0.86, 1.88, { bevel: fine ? 0.012 : 0 }); board(w, F, -0.34, 0.34, 0.9, 1.84, 0.006, SHOW.box);
+  w.box([PAINT, "#464b51"], [0.2, -0.46], [0.42, 0.3], z + 0.04, z + 0.98, { bevel: fine ? 0.025 : 0 }); w.box(DARK, [0.2, -0.46], [0.36, 0.24], z - 0.02, z + 0.05); for (const [dir, o] of [[[1, 0], [0, -1]], [[0, -1], [-1, 0]]]) { const F = wall([0.2, -0.46], dir, o), d = (o[0] ? 0.21 : 0.15) + w.over, h = o[0] ? 0.08 : 0.14; w.quad([ROUGH, "#101112"], F(-h, z + 0.76, d), F(h, z + 0.76, d), F(h, z + 0.88, d), F(-h, z + 0.88, d)); w.quad(DARK, F(-h - 0.05, z + 0.68, d), F(h + 0.05, z + 0.68, d), F(h + 0.05, z + 0.69, d), F(-h - 0.05, z + 0.69, d)); }
+  const F = wall([-0.52, 0.98], [0, -1], [-1, 0]); w.box([PAINT, "#e4e7e6"], [-0.28, 0.98], [0.48, 0.72], 0.86, 1.88, { bevel: fine ? 0.012 : 0 }); board(w, F, -0.34, 0.34, 0.9, 1.84, w.over, SHOW.box);
 }
 
 /** Between the two bays: clipped yew and shrubs with white flowers, and the wall in front of the eastern bay. */
@@ -262,7 +262,8 @@ function terrace(w, fine) {
     if (!fine) { for (const k of [-1, 1]) for (const v of [-0.22, 0.24]) w.tube(FRAME, [at(k * 0.21, v, 0), at(k * 0.21, v, 0.44)], 0.014, { sides: 3, caps: false }); return; }
     for (const k of [-1, 1]) { w.tube(FRAME, [at(k * 0.24, -0.24, 0), at(k * 0.24, -0.2, 0.64), at(k * 0.24, 0.24, 0.66)], 0.011, { sides: 5 }); w.tube(FRAME, [at(k * 0.23, 0.3, 0), at(k * 0.23, 0.23, 0.44), at(k * 0.23, 0.26, 0.94)], 0.011, { sides: 5 }); }
   };
-  for (const [x, y, turn, seats] of [[38, 3.3, 3, 4], [39.9, 4.4, 8, 3], [36.4, 5.5, -4, 4], [38.5, 6.4, 5, 3], [34.5, 6.9, 0, 2]]) {
+  // A tree stands at [39.9, 4.9], so no table can.
+  for (const [x, y, turn, seats] of [[38, 3.3, 3, 4], [36.4, 5.5, -4, 4], [38.5, 6.4, 5, 3], [34.5, 6.9, 0, 2]]) {
     part(TOP, [x, y], turn, [0, 0], [0.8, 0.8], 0.72, 0.75, { bevel: 0, base: true }); const z = pavement(x, y); w.turned(FRAME, [x, y], [[0.03, z + 0.03], [0.03, z + 0.72]], { sides: fine ? 8 : 4 }); part(FRAME, [x, y], turn, [0, 0], [0.55, 0.05], 0, 0.03, { bevel: 0 }); part(FRAME, [x, y], turn, [0, 0], [0.05, 0.55], 0, 0.03, { bevel: 0 });
     for (let i = 0; i < seats; i++) { const a = turn + i * 90 + ((i * 37 + x * 11) % 14) - 7, r = 0.7; chair([x + r * sin((-a * PI) / 180), y + r * cos((a * PI) / 180)], a); }
   }
@@ -289,8 +290,8 @@ function letters(w, light, phone) {
   const O = { ring: curveOf(wide / 2, tall / 2, wide / 2, tall / 2, 0.86, n).slice(1), hole: curveOf(wide / 2, tall / 2, 0.21, 0.56, 0.75, n).slice(1) }, D = { ring: [[0, 0], [0.55, 0], ...curveOf(0.55, 1, 0.78, 1, 0.8, n / 2, -PI / 2, PI / 2).slice(1, -1), [0.55, 2], [0, 2]], hole: [[0.46, 0.44], [0.55, 0.44], ...curveOf(0.55, 1, 0.33, 0.56, 0.8, n / 2, -PI / 2, PI / 2).slice(1, -1), [0.55, 1.56], [0.46, 1.56]] };
   const up = z + 0.24, [front, back] = [-0.32, -0.77];
   // The base: a flat box of the same steel on hidden feet.
-  const B = (u0, u1, d0, d1, h0, h1, look) => w.block(look, F, u0, u1, z + h0, z + h1, d0, d1, { bevel: light ? 0 : 0.004, size: 1.6 });
-  B(0, long, -1.2, 0, 0.03, 0.19, SHADED); w.quad(RUST, F(0, z + 0.19, -0.004), F(long, z + 0.19, -0.004), F(long, z + 0.19, -1.2), F(0, z + 0.19, -1.2), { uv: [[0, 0], [long / 1.6, 0], [long / 1.6, 0.75], [0, 0.75]] }); w.quad(SHADED, F(long, z + 0.03, -1.2), F(0, z + 0.03, -1.2), F(0, z + 0.19, -1.2), F(long, z + 0.19, -1.2), { uv: [[0, 0.1], [long / 1.6, 0.1], [long / 1.6, 0], [0, 0]] });
+  const B = (u0, u1, d0, d1, h0, h1, look, skip) => w.block(look, F, u0, u1, z + h0, z + h1, d0, d1, { bevel: light ? 0 : 0.004, size: 1.6, skip });
+  B(0, long, -1.2, 0, 0.03, 0.19, SHADED, "t"); w.quad(RUST, F(0, z + 0.19, -0.004), F(long, z + 0.19, -0.004), F(long, z + 0.19, -1.2), F(0, z + 0.19, -1.2), { uv: [[0, 0], [long / 1.6, 0], [long / 1.6, 0.75], [0, 0.75]] }); w.quad(SHADED, F(long, z + 0.03, -1.2), F(0, z + 0.03, -1.2), F(0, z + 0.19, -1.2), F(long, z + 0.19, -1.2), { uv: [[0, 0.1], [long / 1.6, 0.1], [long / 1.6, 0], [0, 0]] });
   if (!light && !phone) for (let i = 0; i < 9; i++) w.tube(STEEL, [F(0.25 + i * 0.88, z + 0.12, 0), F(0.25 + i * 0.88, z + 0.12, 0.006)], 0.011, { sides: 6 });
   [O, E, L, D, E].forEach(({ ring, hole }, i) => {
     const u = 0.16 + i * 1.47, move = (list) => list.map(([p, q]) => [p + u, q + up]), outline = move(ring), inside = hole && move(hole), R = wall(F(0, 0, back), t.map((v) => -v), [-t[1], t[0]]);
@@ -301,7 +302,7 @@ function letters(w, light, phone) {
   });
   if (light) return;
   // Planters of planks at both ends and behind the letters.
-  for (const [[x, y], turn, seed] of [[[-15.2, -4.1], 42, 61], [[-23.4, -11.5], 40, 63], [[-21.8, -5.7], 42, 65]]) { const g = square(x, y); w.box(WOOD, [x, y], [0.95, 0.95], g - 0.04, g + 0.58, { turn, size: 0.6, bevel: phone ? 0 : 0.006 }); w.box(SOIL, [x, y], [0.86, 0.86], g + 0.5, g + 0.585, { turn }); shrub(w, [x, y], [0.42, 0.42, 0.7], g + 0.5, seed, { look: LEAF, count: 18, size: 0.19 }, !phone); }
+  for (const [[x, y], turn, seed] of [[[-15.2, -4.1], 42, 61], [[-23.4, -11.5], 40, 63], [[-21.8, -5.7], 42, 65]]) { const g = square(x, y); w.box(WOOD, [x, y], [0.95, 0.95], g - 0.04, g + 0.58, { turn, size: 0.6, bevel: phone ? 0 : 0.006 }); w.box(SOIL, [x, y], [0.86, 0.86], g + 0.5, g + 0.592, { turn }); shrub(w, [x, y], [0.42, 0.42, 0.7], g + 0.5, seed, { look: LEAF, count: 18, size: 0.19 }, !phone); }
 }
 
 const HAWTHORNS = [[[-2.15, -4.5], 3], [[2.45, -4.6], 7], [[7.15, -4.7], 11], [[12.2, -4.75], 16]], POSTS = [[21.9, -2.95], [26, -1.85], [34.5, -0.75], [36.95, -0.45], [39.4, -0.2]];
@@ -313,7 +314,7 @@ function far(m, w) {
   for (const [x, y, rx, ry, h] of [[-1.05, 2.45, 1, 1.2, 3.2], [-0.95, 4.75, 0.75, 0.85, 2.9], [-0.95, 7.05, 0.8, 0.9, 3.2], [12.9, -0.72, 1, 0.55, 1.6], [14.7, -0.78, 0.7, 0.6, 1.65]]) w.box([ROUGH, "#3a5228"], [x, y], [rx * 1.7, ry * 1.7], 0.2, h);
 }
 function draw(m, light, phone) {
-  const w = pen(m), fine = !phone;
+  const w = pen(m, phone), fine = !phone;
   if (light) return far(m, w);
   paving(m, w, fine); stele(m, w, fine); west(m, w, fine); between(w, fine); showcase(w, fine); signpost(w, fine); glassSign(w, fine); terrace(w, fine); letters(w, false, phone);
   for (const [spot, seed] of HAWTHORNS) hawthorn(w, spot, seed, { tall: 2 + (seed % 3) * 0.12, reach: 1.35 + (seed % 4) * 0.12 }, fine);
