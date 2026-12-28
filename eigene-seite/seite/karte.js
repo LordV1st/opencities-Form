@@ -148,7 +148,7 @@ const panelOf = (theme) => ({ id: theme.id, tab: "themen", title: theme.name, th
 const tapped = async (theme, found, ...more) => {
   const thing = theme.find && found !== null ? await theme.find(found, ...more) : found;
   if (!thing) { quiet(); return theme.closed?.(city); }
-  inform(() => { const { note, ...card } = theme.card(thing, city, { visit: (id) => visitIn(theme, id) }); return { ...card, what: note, theme, more: [...(theme.close ? [{ name: theme.close, press: () => goTo(theme.visit(city, thing.id)) }] : []), ...(active === theme && theme.next ? [{ name: theme.more, press: () => nextOf(theme) }] : [])] }; });
+  inform(() => { const { note, ...card } = theme.card(thing, city, { visit: (id) => visitIn(theme, id) }); return { ...card, what: note, theme, more: [...(theme.close ? [{ name: theme.close(thing), press: () => goTo(theme.visit(city, thing.id)) }] : []), ...(active === theme && theme.next ? [{ name: theme.more, press: () => nextOf(theme) }] : [])] }; });
 };
 /** What the map tells about taps. Several themes may hear the same, and then the one that is on answers. */
 const hears = Object.fromEntries(THEMES.filter((t) => t.taps).map((t) => [t.taps, (...told) => tapped(active?.taps === t.taps ? active : t, ...told)]));

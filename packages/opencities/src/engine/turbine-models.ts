@@ -14,8 +14,8 @@ type Piece = [g: THREE.BufferGeometry, color: string, part?: number];
 type Side = (x: (z: number) => number) => Piece[];
 
 const WHITE = "#e6e8e6", GREY = "#c9cdcc", DARK = "#33393d", BLACK = "#16191b", RED = PAINT.red, METAL = "#9aa1a4", LAMP = "#c4231c", CONCRETE = "#bdbcb5";
-/** The way a door looks, seen from above. */
-const DOOR = 2.6;
+/** The way a door looks, seen from above: from east over south, in radians. */
+export const DOOR = 2.6;
 export const { word, sheet: wordSheet } = letteringOf({ NORDEX: [5.2, "600"], TACKE: [4.6, "italic 800"], HSW: [2.4, "700"], "1000": [2.5, "700"], "NEG MICON": [6.6, "600"], Vestas: [4, "600"], "E-115": [3, "600"] }, PART.print);
 
 /** The same on both sides of a house, `out` meters from its middle. */

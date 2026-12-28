@@ -63,6 +63,13 @@ export function sheetsOf(area: SolarArea, [a, b, c, d, z, du, dv]: SolarPiece, p
   return [quad(at(u0, v0), at(u1, v0), at(u1, v1), at(u0, v1), modulesIn(long, Math.hypot(deep, across), area.module))];
 }
 
+/** The middle of the modules in a piece, and which way they look, as a compass direction in degrees. Of tents the side closer to south counts, and modules that lie flat are seen from the south. */
+export function middleOf(area: SolarArea, piece: SolarPiece, place: ReturnType<typeof framed>) {
+  const sheets = sheetsOf(area, piece, place).filter(({ cells }) => cells[0]), half = sheets.length >> 1;
+  const [{ middle, out }] = sheets.slice(Math.max(0, half - 1), half + 1).map(({ corners: [p, q, r, s] }) => ({ middle: p.clone().lerp(r, 0.5), out: q.clone().sub(p).cross(s.clone().sub(p)).normalize() })).sort((a, b) => b.out.z - a.out.z);
+  return { middle, facing: Math.hypot(out.x, out.z) < 0.03 ? 180 : ((Math.atan2(out.x, -out.z) * 180) / Math.PI + 360) % 360 };
+}
+
 /** All modules of a place in one shape. `aCell` counts them along both sides of a sheet. `aLook` holds how they look, 1 where they lie flat on a roof, 1 when chosen, and 1 for metal. `aSize` is how large one module is along both sides, in steps of 2 centimeters, and a number of its own for each sheet. */
 export function panelsOf(owners: { owner: Owner; look: number }[], spot: (at: [number, number]) => [x: number, z: number]) {
   const position: number[] = [], normal: number[] = [], cell: number[] = [], look: number[] = [], size: number[] = [], index: number[] = [], ranges: [from: number, to: number][] = [];

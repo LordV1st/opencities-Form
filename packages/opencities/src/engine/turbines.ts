@@ -1,15 +1,15 @@
 import * as THREE from "three";
 import { type Effects, rotorPace } from "./air.ts";
 import { BLADE_WIDE, bladeShape, boxShape, capShape, dropShape, latticeShape, PAINT, quarters, radiusAt, type Size, sizesOf, towerShape, type Turbine, type TurbineFile } from "./turbine-shapes.ts";
-import { houseShape, rotorShape, towerShape as closeTowerShape, wordSheet } from "./turbine-models.ts";
+import { DOOR, houseShape, rotorShape, towerShape as closeTowerShape, wordSheet } from "./turbine-models.ts";
 import { closeFragment, closeVertex, lampFragment, lampVertex, turbineFragment, turbineShadowFragment, turbineShadowVertex, turbineVertex } from "./turbine-shaders.ts";
 import { dotsOf } from "./dots.ts";
 import type { Ground } from "./hills.ts";
 import { SOFT_EDGES } from "./lettering.ts";
 
 export type { Turbine, TurbineFile } from "./turbine-shapes.ts";
-/** A turbine that someone asks about. `tip` is the highest point its blades reach, in meters. */
-export type TurbineFacts = Turbine & { tip: number };
+/** A turbine that someone asks about, in meters: `tip` is the highest point its blades reach, `house` how long the house behind them is, and `foot` how far its tower reaches from its middle on the ground. */
+export type TurbineFacts = Turbine & { tip: number; house: number; foot: number };
 export type Turbines = ReturnType<typeof turbinesOf>;
 type Host = {
   file: TurbineFile; ground: Ground; scene: THREE.Scene; uniforms: Record<string, THREE.IUniform>; scale: THREE.IUniform<number>; dense: () => number;
@@ -25,6 +25,8 @@ const WIND = (240 * Math.PI) / 180, TILT = 0.07;
 const YAW = 0.12;
 /** From here on a turbine shows every part, in meters. It goes back to its plain shape a little farther away. */
 const CLOSE = 1000;
+/** The chosen one is golden, until someone comes so close that its own colors matter more, in meters. */
+const GOLD = [90, 240] as const;
 
 /** How wide the dot of a turbine is on the screen, in pixels, as for a solar plant of the same power. */
 const dotOf = (kw: number) => Math.min(26, 9 + Math.sqrt(kw) * 0.26);
@@ -33,9 +35,11 @@ const dotOf = (kw: number) => Math.min(26, 9 + Math.sqrt(kw) * 0.26);
 export function turbinesOf({ file, ground, scene, uniforms, scale, dense, spot, still, wake }: Host) {
   const group = new THREE.Group(), trash: { dispose(): void }[] = [], keep = <T extends { dispose(): void }>(t: T) => { trash.push(t); return t; };
   scene.add(group);
-  const uDense = { value: 1 }, uOn = { value: 1 }, m = new THREE.Matrix4(), v = new THREE.Vector3(), leaned = new THREE.Matrix4().makeRotationX(-TILT);
+  const uDense = { value: 1 }, uOn = { value: 1 }, uGold = { value: 1 }, m = new THREE.Matrix4(), v = new THREE.Vector3(), leaned = new THREE.Matrix4().makeRotationX(-TILT);
   /** Where the wind comes from, where the turbines face by now, and the wind that someone measured. */
   let from = WIND, facing = WIND, wind: Effects["wind"] = null;
+  /** How far away a turbine is, from the closest spot of its tower. */
+  const farFrom = (eye: THREE.Vector3, { x, y, z, turbine: { hub } }: Standing) => Math.hypot(eye.x - x, eye.z - z, eye.y - Math.min(y + hub, Math.max(y, eye.y)));
   const turnInto = (s: Pick<Standing, "x" | "y" | "z" | "turbine" | "size" | "house" | "front">) => {
     s.house.makeRotationY(Math.atan2(Math.sin(facing), -Math.cos(facing))).setPosition(s.x, s.y + s.turbine.hub, s.z);
     s.front.copy(s.house).multiply(m.makeTranslation(0, 0, s.size.ahead)).multiply(leaned);
@@ -53,7 +57,7 @@ export function turbinesOf({ file, ground, scene, uniforms, scale, dense, spot, 
   const words = keep(wordSheet()), covers = { stencilWrite: true, stencilRef: 1, stencilZPass: THREE.ReplaceStencilOp };
   /** All parts of some turbines, with their shadows. */
   const park = (list: Standing[], planned: boolean) => {
-    const uShow = { value: planned ? 0 : 1 }, whole = new THREE.Group(), paint = { ...uniforms, uScale: scale, uDense, uShow }, parts: { look: THREE.InstancedBufferAttribute; lean: THREE.InstancedBufferAttribute; of: Standing[]; /** It looks the same up close, so it stays. */ stays: boolean }[] = [];
+    const uShow = { value: planned ? 0 : 1 }, whole = new THREE.Group(), paint = { ...uniforms, uScale: scale, uDense, uShow, uGold }, parts: { look: THREE.InstancedBufferAttribute; lean: THREE.InstancedBufferAttribute; of: Standing[]; /** It looks the same up close, so it stays. */ stays: boolean }[] = [];
     whole.visible = !planned;
     group.add(whole);
     const part = (shape: THREE.BufferGeometry, of: Standing[], defines: Record<string, number>) => {
@@ -129,7 +133,7 @@ export function turbinesOf({ file, ground, scene, uniforms, scale, dense, spot, 
       come(eye: THREE.Vector3) {
         let shaped = false, later = false, changed = false;
         for (const set of sets) for (const s of set.of) {
-          const far = Math.hypot(eye.x - s.x, eye.z - s.z, eye.y - Math.min(s.y + s.turbine.hub, Math.max(s.y, eye.y))), close = whole.visible && far < CLOSE * (s.close ? 1.08 : 1);
+          const close = whole.visible && farFrom(eye, s) < CLOSE * (s.close ? 1.08 : 1);
           if (close && !set.made) { if (shaped) { later = true; continue; } shaped = true; set.made = madeOf(set.of); }
           if (close !== s.close) { s.close = close; changed = true; }
         }
@@ -174,10 +178,15 @@ export function turbinesOf({ file, ground, scene, uniforms, scale, dense, spot, 
     for (const p of parks) p.turn();
     light();
   };
-  const facts = (t: Turbine): TurbineFacts => ({ ...t, tip: t.hub + t.rotor / 2 });
+  const facts = ({ turbine: t, size }: Standing): TurbineFacts => ({ ...t, tip: t.hub + t.rotor / 2, house: size.front - size.back, foot: size.foot });
+  /** The side of its house, or of its tower at some height, that looks to someone. Whoever comes closer ends up in front of it, and not inside. */
+  const skin = ({ turbine: { hub }, size, x, y, z }: Standing, eye: THREE.Vector3, high = hub) => new THREE.Vector3(eye.x - x, 0, eye.z - z).normalize().multiplyScalar(high < hub ? radiusAt(size, high) : (size.front - size.back) / 2 + 1).add(v.set(x, y + high, z));
+  const standing = () => every.find((s) => s.turbine === chosen);
   return {
     get chosen() { return chosen; },
-    choose(id: string | null) { chosen = every.find((s) => s.turbine.id === id)?.turbine ?? null; for (const p of parks) p.seat(); dots.choose(every.findIndex((s) => s.turbine === chosen)); if (chosen && !chosen.since) this.plan(true); wake(); return chosen && facts(chosen); },
+    /** The house of the chosen one, which people mean when they come closer. */
+    middle(eye: THREE.Vector3) { const s = standing(); return s ? skin(s, eye) : null; },
+    choose(id: string | null) { const s = every.find((s) => s.turbine.id === id) ?? null; chosen = s && s.turbine; for (const p of parks) p.seat(); dots.choose(s ? every.indexOf(s) : -1); if (chosen && !chosen.since) this.plan(true); wake(); return s && facts(s); },
     /** Shows or hides the turbines that aren't built yet. Their blades stand still while nobody sees them, so they first catch up with a wind that has turned. */
     plan(show: boolean) { wanted = show && Boolean(planned); if (wanted) planned!.swing(); if (still && planned) planned.uShow.value = Number(wanted); if (!wanted && chosen && !chosen.since) this.choose(null); wake(); },
     get planned() { return wanted; },
@@ -189,10 +198,12 @@ export function turbinesOf({ file, ground, scene, uniforms, scale, dense, spot, 
       wake();
     },
     get facing() { return ((facing * 180) / Math.PI + 360) % 360; },
+    /** On which side of the towers the doors are, as a compass direction in degrees. */
+    door: ((DOOR * 180) / Math.PI + 90) % 360,
     /** Puts a dot over each turbine, while people look at them. The chosen one is let go with them. */
     show(next: boolean) { asked = next; if (!asked && chosen) this.choose(null); if (still) uAsked.value = Number(asked); wake(); },
     get on() { return asked; },
-    all: () => every.map((s) => facts(s.turbine)),
+    all: () => every.map(facts),
     /** `flow` is the time for what turns and blinks, 0 while the city is held still, and `dt` the time for what fades. `eye` is where someone looks from. */
     step(dt: number, flow = dt, eye?: THREE.Vector3) {
       uDense.value = dense(); time += flow;
@@ -205,6 +216,8 @@ export function turbinesOf({ file, ground, scene, uniforms, scale, dense, spot, 
       if (moved) sun.copy(uniforms.uSun.value);
       if (flow) face(YAW * flow);
       if (eye) for (const p of parks) if (p.come(eye)) wake();
+      const picked = eye && standing();
+      if (picked) uGold.value = THREE.MathUtils.smoothstep(farFrom(eye, picked), ...GOLD);
       const speed = wind && Math.hypot(...wind);
       for (const p of parks) {
         if (moved) p.lay(sun);
@@ -214,19 +227,22 @@ export function turbinesOf({ file, ground, scene, uniforms, scale, dense, spot, 
       }
     },
     /** The turbine at a spot on the screen, in pixels from the top left, and how far away it is. */
-    under(px: number, py: number, camera: THREE.PerspectiveCamera, width: number, height: number, slack: number): { id: string; far: number; /** What its dot stands for, when that is what is there. */ dot?: THREE.Vector3 } | null {
+    under(px: number, py: number, camera: THREE.PerspectiveCamera, width: number, height: number, slack: number): { id: string; far: number; /** What its dot stands for, when that is what is there. */ dot?: THREE.Vector3; /** Otherwise the spot of its tower or its house that is closest to there. */ spot?: THREE.Vector3 } | null {
       // A dot lies over everything else, so a tap on it is meant for its turbine.
       const dot = dots.under(camera, [px, py, width, height]);
-      if (dot) { const { turbine, x, y, z } = every[dot.i]; return { id: turbine.id, far: dot.far, dot: new THREE.Vector3(x, y + turbine.hub, z) }; }
-      let best: { id: string; far: number } | null = null, near = 1;
+      if (dot) return { id: every[dot.i].turbine.id, far: dot.far, dot: skin(every[dot.i], camera.position) };
+      let best: { id: string; far: number; spot: THREE.Vector3 } | null = null, near = 1;
       const per = height / (2 * Math.tan((camera.fov * Math.PI) / 360)), onScreen = (x: number, y: number, z: number) => { v.set(x, y, z).project(camera); return v.z > 1 ? null : [(v.x * 0.5 + 0.5) * width - px, (0.5 - v.y * 0.5) * height - py] as const; };
-      for (const { turbine, size, x, y, z } of here()) {
-        const far = camera.position.distanceTo(v.set(x, y + turbine.hub, z)), top = onScreen(x, y + turbine.hub, z), foot = onScreen(x, y, z);
+      for (const s of here()) {
+        const { turbine, size, x, y, z } = s, far = camera.position.distanceTo(v.set(x, y + turbine.hub, z)), top = onScreen(x, y + turbine.hub, z), foot = onScreen(x, y, z);
         if (!top) continue;
         // Anywhere between the blades counts while the rotor is small on the screen, and only its middle up close.
-        let off = Math.hypot(...top) / (Math.min(34, (size.blade * per) / far) + slack);
-        if (foot) { const dx = foot[0] - top[0], dy = foot[1] - top[1], t = Math.min(1, Math.max(0, -(top[0] * dx + top[1] * dy) / (dx * dx + dy * dy || 1))); off = Math.min(off, Math.hypot(top[0] + dx * t, top[1] + dy * t) / ((size.foot * per) / far + slack)); }
-        if (off < near) { near = off; best = { id: turbine.id, far }; }
+        let off = Math.hypot(...top) / (Math.min(34, (size.blade * per) / far) + slack), high = turbine.hub;
+        if (foot) {
+          const dx = foot[0] - top[0], dy = foot[1] - top[1], t = Math.min(1, Math.max(0, -(top[0] * dx + top[1] * dy) / (dx * dx + dy * dy || 1))), beside = Math.hypot(top[0] + dx * t, top[1] + dy * t) / ((size.foot * per) / far + slack);
+          if (beside < off) { off = beside; high *= 1 - t; }
+        }
+        if (off < near) { near = off; best = { id: turbine.id, far, spot: skin(s, camera.position, high) }; }
       }
       return best;
     },

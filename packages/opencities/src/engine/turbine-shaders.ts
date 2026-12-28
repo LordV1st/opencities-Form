@@ -45,9 +45,9 @@ export const turbineVertex = /* glsl */ `
     vDist = -mv.z; gl_Position = projectionMatrix * mv;
     if (aLook.z > 1.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   }`;
-/** Light, gold for the chosen one, and haze, the same for both shapes of a turbine. What isn't built yet is see-through and blue. */
+/** Light, gold for the chosen one until someone comes close, and haze, the same for both shapes of a turbine. What isn't built yet is see-through and blue. */
 const shown = /* glsl */ `
-  uniform vec3 uSun, uBeam, uShade, uHorizon; uniform float uNight, uStorm, uFar, uShow;
+  uniform vec3 uSun, uBeam, uShade, uHorizon; uniform float uNight, uStorm, uFar, uShow, uGold;
   varying vec3 vLook; varying float vDist; varying vec3 vOut; varying vec3 vWorld;
   const vec3 RED = ${rgb(PAINT.red)};
   float edge(float a, float b, float v) { float w = max(fwidth(v), 0.001); return smoothstep(a - w, a + w, v) * (1.0 - smoothstep(b - w, b + w, v)); }
@@ -59,12 +59,12 @@ const shown = /* glsl */ `
     vec3 light = uShade * 0.74 + uBeam * 0.42 * max(dot(n, uSun), 0.0) * (1.0 - uStorm * 0.75);
     light *= 0.89 + 0.11 * n.y;
     c = mix(c * light, c, glow);
-    c = mix(c, vec3(1.0, 0.80, 0.26) * (0.55 + 0.45 * light), step(0.5, vLook.z) * 0.55);
+    c = mix(c, vec3(1.0, 0.80, 0.26) * (0.55 + 0.45 * light), step(0.5, vLook.z) * 0.55 * uGold);
     float see = uShow;
     #ifdef GHOST
       float rim = 1.0 - abs(dot(n, toEye));
       c = mix(mix(vec3(0.20, 0.52, 0.88), c, GHOST) * (1.0 - 0.45 * uNight), vec3(0.75, 0.92, 1.0), 0.55 * rim * rim);
-      if (vLook.z > 0.5) c = mix(c, vec3(1.0, 0.84, 0.34), 0.6);
+      c = mix(c, vec3(1.0, 0.84, 0.34), step(0.5, vLook.z) * 0.6 * uGold);
       see *= 0.72 + 0.2 * rim;
     #endif
     return vec4(mix(c, uHorizon, 0.92 * smoothstep(uFar * 0.4, uFar * 1.5, vDist)), see);

@@ -25,6 +25,8 @@
 //                                           says from where a house or trees hide them. All of them if none are named, and "2/3" takes
 //                                           the second of three parts. Pictures only of those that are named. "hand" comes close to a bench, a letter
 //                                           box, a sign and a charging station with the mouse wheel, and with GERAET=handy with two fingers
+//   node eigene-seite/pruefen.mjs nah [wind|solar] [2/3]     presses „Heranzoomen“ on the card of each wind turbine or solar plant and says
+//                                           whether it is in sight then. Pictures of those whose names or numbers are given instead of a part
 //   node eigene-seite/pruefen.mjs tempo     only presses the button of the page that vergleich.mjs makes. Its times say little
 //                                           without a graphics card
 //   node eigene-seite/pruefen.mjs vorschau  only takes the picture that waits behind the map and stands on shared links
@@ -42,15 +44,15 @@ import { serve } from "./zeigen.mjs";
 
 const { chromium } = (() => { const need = createRequire(import.meta.url); try { return need("playwright"); } catch { return need("playwright-core"); } })();
 const root = join(dirname(fileURLToPath(import.meta.url)), ".."), pictures = join(root, ".cache/eigene-seite/bilder"), what = process.argv[2] ?? "handy";
-const PORTS = { tageszeit: 5310 + (process.pid % 200), naeher: 6100 + (process.pid % 400), zeit: 5900 + (process.pid % 200), saeulen: 5600 + (process.pid % 300), wetter: 5510 + (process.pid % 200), tastatur: 4116 + (process.env.GERAET ? 1 : 0), standort: 4110, laden: 4109, anhalten: 4108, zoom: 4515 + (process.pid % 200), handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, tempo: 4314, baeume: 4115 + (process.pid % 200), blick: 4800 + (process.pid % 700) }, port = PORTS[what], home = `http://localhost:${port}`;
+const PORTS = { nah: 6600 + (process.pid % 400), tageszeit: 5310 + (process.pid % 200), naeher: 6100 + (process.pid % 400), zeit: 5900 + (process.pid % 200), saeulen: 5600 + (process.pid % 300), wetter: 5510 + (process.pid % 200), tastatur: 4116 + (process.env.GERAET ? 1 : 0), standort: 4110, laden: 4109, anhalten: 4108, zoom: 4515 + (process.pid % 200), handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, tempo: 4314, baeume: 4115 + (process.pid % 200), blick: 4800 + (process.pid % 700) }, port = PORTS[what], home = `http://localhost:${port}`;
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
-const SCREENS = { tageszeit: { viewport: { width: 1200, height: 750 } }, naeher: { viewport: { width: 600, height: 450 } }, zeit: PHONE, saeulen: { viewport: { width: 480, height: 560 } }, wetter: { viewport: { width: 1200, height: 750 } }, tastatur: { viewport: { width: 1000, height: 640 } }, standort: { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }, laden: PHONE, anhalten: { viewport: { width: 360, height: 480 }, hasTouch: true, isMobile: true }, zoom: PHONE, handy: PHONE, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } }, tempo: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }, blick: { viewport: { width: 1200, height: 750 } }, stelle: { viewport: { width: 480, height: 560 } } };
+const SCREENS = { nah: PHONE, tageszeit: { viewport: { width: 1200, height: 750 } }, naeher: { viewport: { width: 600, height: 450 } }, zeit: PHONE, saeulen: { viewport: { width: 480, height: 560 } }, wetter: { viewport: { width: 1200, height: 750 } }, tastatur: { viewport: { width: 1000, height: 640 } }, standort: { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }, laden: PHONE, anhalten: { viewport: { width: 360, height: 480 }, hasTouch: true, isMobile: true }, zoom: PHONE, handy: PHONE, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } }, tempo: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }, blick: { viewport: { width: 1200, height: 750 } }, stelle: { viewport: { width: 480, height: 560 } } };
 mkdirSync(pictures, { recursive: true });
 const server = await serve(join(root, ".cache/eigene-seite", what === "tempo" ? "vergleich" : ["baeume", "zoom"].includes(what) && process.argv[3] ? process.argv[3] : process.env.SEITE ?? "oelde"), port), wrong = [];
 const browser = await chromium.launch({ ...(process.env.CHANNEL && { channel: process.env.CHANNEL }), args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 const context = await browser.newContext({ ...SCREENS[process.env.GERAET ?? what], deviceScaleFactor: Number(process.env.SCHARF ?? (what === "zoom" ? 2 : 1)), locale: "de-DE", timezoneId: "Europe/Berlin",
   // Without movement, a new sky is there at once instead of after minutes, the camera is where it is going, and the keyboard gets its answers in time.
-  ...(["wetter", "tageszeit", "tastatur", "naeher"].includes(what) && { reducedMotion: "reduce" }) }), page = await context.newPage();
+  ...(["wetter", "tageszeit", "tastatur", "naeher", "nah"].includes(what) && { reducedMotion: "reduce" }) }), page = await context.newPage();
 let loaded = 0, /** Whether anything asked for the file with the solar power of the roofs. */ roofs = false;
 page.on("request", (r) => { if (!/^(blob|data):/.test(r.url()) && !r.url().startsWith(home)) wrong.push(`asks another site: ${r.url()}`); });
 page.on("request", (r) => { roofs ||= /\/daecher[^/]*\.json$/.test(r.url()); });
@@ -567,6 +569,41 @@ if (what === "naeher") {
     // Once out and in again is a little closer than before, because 1.4 times 0.7 isn't quite 1.
     if (Math.hypot(back.x - first.x, back.y - first.y) > 0.1 || Math.abs(back.away / first.away / 0.98 ** 10 - 1) > 0.03 || Math.abs(back.rise - first.rise) > 0.02) said.push(`back at ${JSON.stringify(back)} instead of ${JSON.stringify(first)}`);
     console.log(`${id}: ${said.join(", ") || "in sight all the way"}`);
+  }
+  await finish();
+}
+
+if (what === "nah") {
+  const [, , , kind = "wind", which = ""] = process.argv, [part, parts] = which.match(/^\d+\/\d+$/)?.[0].split("/").map(Number) ?? [1, 1], only = parts === 1 && which ? which.split(",") : null;
+  await page.goto(`${home}/#thema=${kind}`);
+  await page.waitForFunction((kind) => window.oelde && (kind === "wind" ? window.oelde.turbines() : window.oelde.solar()) && window.oelde.treeStatus()?.squares, kind, { timeout: 240_000 });
+  const all = await page.evaluate((kind) => (kind === "wind" ? window.oelde.turbines() : window.oelde.solar()).all.map(({ id, model }) => ({ id, name: model ?? id })), kind);
+  /** Presses a button of the open card, waits until the view is there and says how a spot shows. `own` is how far a thing itself may reach in front of its middle, in meters. */
+  const come = (name, spot) => page.evaluate(async ({ name, spot }) => {
+    const button = [...document.querySelectorAll("#page button")].find((b) => b.textContent === name), frame = () => new Promise(requestAnimationFrame);
+    if (!button) return { missing: name };
+    button.click();
+    for (let calm = 0, last = ""; calm < 8; ) { await frame(); const now = JSON.stringify(window.oelde.gaze().cam); calm = now === last ? calm + 1 : 0; last = now; }
+    const { left, top, width, height } = document.querySelector("#city canvas").getBoundingClientRect(), seen = window.oelde.inFront(spot.x, spot.z, spot.high), at = [left + ((seen.x + 1) / 2) * width, top + ((1 - seen.y) / 2) * height];
+    return { ...seen, covered: document.elementFromPoint(...at)?.tagName !== "CANVAS" };
+  }, { name, spot });
+  let seen = 0;
+  for (const [i, { id, name }] of all.entries()) {
+    if (only ? !only.includes(name) && !only.includes(String(id)) : i % parts !== part - 1) continue;
+    const spots = await page.evaluate(({ kind, id }) => {
+      const city = window.oelde;
+      if (kind === "wind") { const t = city.turbines().all.find((t) => t.id === id), { x, z } = city.turbines().status().find((t) => t.id === id); city.turbines({ choose: id }); return [["Heranzoomen", { x, z, high: t.hub }, t.house], ["Zum Turmfuß", { x, z, high: 1.5 }, t.foot + 1]]; }
+      const { at: [lat, lon], high } = city.solar().all.find((p) => p.id === id).sample, [a, b] = city.place.center;
+      city.solar({ choose: id });
+      return [["Heranzoomen", { x: (lon - b) * 111320 * Math.cos((a * Math.PI) / 180), z: (a - lat) * 111320, high }, 0.4]];
+    }, { kind, id });
+    for (const [button, spot, own] of spots) {
+      const { missing, x, y, away, hidden, covered } = await come(button, spot), wrongs = missing ? [`has no button „${missing}“`] : [...(Math.abs(x) > 0.9 || Math.abs(y) > 0.9 || covered ? ["is off the screen or below the card"] : []), ...(hidden > own ? [`is ${(hidden - own).toFixed(1)} m behind something`] : [])];
+      if (only) { await wait(4000); await shot(`${kind}-${name.replaceAll(/\W+/g, "-")}-${button.replaceAll(/\W+/g, "-")}`); }
+      for (const text of wrongs) wrong.push(`${name} (${id}), „${button}“: ${text}, seen from ${away?.toFixed(0)} m`);
+      seen++;
+    }
+    if (seen % 10 === 0) console.log(`${seen} views, ${wrong.length} of them blocked`);
   }
   await finish();
 }

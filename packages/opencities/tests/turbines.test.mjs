@@ -135,6 +135,19 @@ test("planned turbines show only when someone asks", () => {
   t.dispose();
 });
 
+test("a finger beside a thin tower still means the turbine, at the height where it is", () => {
+  const t = stand(), camera = new THREE.PerspectiveCamera(50, 1, 4, 20_000), [first] = t.status(), { hub } = file().turbines[0], look = (up) => t.under(405, up, camera, 800, 800, 12)?.spot;
+  camera.position.set(first.x, first.y + hub / 2, first.z + 900); camera.lookAt(first.x, first.y + hub / 2, first.z); camera.updateMatrixWorld();
+  assert.ok(Math.abs(look(400).y - first.y - hub / 2) < 1 && look(400).z > first.z + 0.8 && look(400).z < first.z + 4, "halfway up, on the side of the tower that looks here"); assert.equal(t.under(470, 400, camera, 800, 800, 12), null);
+  assert.equal(t.middle(camera.position), null); const { house, foot } = t.choose(first.id), side = t.middle(camera.position); assert.equal(side.y, first.y + hub); assert.ok(side.z - first.z > house / 2, "in front of the house and not in it"); assert.ok(house > 3 && house < 20 && foot > 1 && foot < 8); t.dispose();
+});
+
+test("the chosen turbine is golden from far away and has its own colors up close", () => {
+  const scene = new THREE.Scene(), t = stand(false, scene), [first] = t.status(), gold = () => { let value; scene.traverse((o) => { value ??= o.material?.uniforms?.uGold?.value; }); return value; };
+  t.choose(first.id); t.step(0.1, 0.1, new THREE.Vector3(first.x + 400, first.y + 50, first.z)); assert.equal(gold(), 1);
+  t.step(0.1, 0.1, new THREE.Vector3(first.x + 40, first.y + 50, first.z)); assert.equal(gold(), 0); t.dispose();
+});
+
 test("while people look at the turbines, a dot over each one takes the tap from far away", () => {
   const t = stand(), camera = new THREE.PerspectiveCamera(50, 1, 4, 40_000), [first] = t.status(), all = file().turbines, high = first.y + all[0].hub + all[0].rotor / 2 + 12, tap = () => t.under(400, 400, camera, 800, 800, 4);
   camera.position.set(first.x, high, first.z + 9000); camera.lookAt(first.x, high, first.z); camera.updateMatrixWorld();

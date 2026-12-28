@@ -1,4 +1,4 @@
-import { number, powerOf, runs, TAP } from "../bau.js";
+import { number, powerOf, runs, TAP, upright } from "../bau.js";
 import { nearest } from "./naechste.js";
 
 const seen = nearest();
@@ -26,7 +26,12 @@ export const solar = {
       note: p.guess ? "Lage auf dem Dach geschätzt" : "",
     };
   },
-  more: "Nächste Anlage",
+  close: () => "Heranzoomen", more: "Nächste Anlage",
+  /** Some of its modules, from the side they look to. */
+  visit(city, id) {
+    const { at, high, facing } = city.solar().all.find((p) => p.id === id).sample;
+    return { pose: city.clear({ at, facing: (facing + 200) % 360, distance: upright() ? 17 : 14, rise: 0.6, lift: city.knoll(at) + high }), choose: () => city.solar({ choose: id }) };
+  },
   /** The nearest plant that hasn't been shown yet, seen from the south, where its modules face. */
   next(city, from) {
     const { all, planned } = city.solar(), p = seen(all.filter((p) => planned || p.since), from);
