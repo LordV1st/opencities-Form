@@ -26,7 +26,7 @@ type Copy = { shape: ShapeName; x: number; z: number; up: number; turn: number; 
 
 /** How far away things are drawn, how far someone moves before they are chosen again, and how far away the map must be to leave them all out. */
 const LIT = 520, REST = 260, AGAIN = 36, HIGH = 900;
-const POSTS: ShapeName[] = [...Object.values(LAMPS).map((l) => l.shape), "post", "darkPost", "squarePost", "stem"];
+const POSTS: ShapeName[] = [...Object.values(LAMPS).map((l) => l.shape), "post", "darkPost", "squarePost", "woodPost", "whitePost", "stem"];
 
 /** The lamps, benches and signs beside the streets. Only those near the eye are drawn. */
 export function streetThingsOf({ file, ground, scene, uniforms, defines: known, small, dense, wake }: Host) {

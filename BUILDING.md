@@ -553,6 +553,23 @@ What we learned:
 - **The water has no shape of its own.** It is drawn as one more coat over the patches of the ground, lifted in the shader. When someone comes closer and the ground gets finer, so does the water.
 - Cars, buses and trains don't heed the water.
 
+## A lift into the ground
+
+`city.shaft({ on: true })` opens the ground over the deepest public borehole of a place, `depth` sends a cabin down into it, and `ride` takes it from stop to stop. It needs a `bore.json`, so far only in Oelde, which `node site/scripts/art/oelde-bore.mjs` makes from the record at the geological survey. What the page tells about each layer is in `eigene-seite/seite/tiefe.js`.
+
+- **Only one borehole, and only a public one.** Most of them belong to a private plot. Never show those, and never lead people to the spot of the public one, because it is on somebody's land too.
+- **Everything that isn't in the record says so.** The layers, their depth and their rock are real. The shaft, the finds and how much the strata lean between two measurements are not. Temperatures come from a model, and nothing there may sound like advice for a plot.
+- **The hole doesn't cut the map.** A box around it marks its pixels in the stencil, also where the camera is inside the box, then they are wiped, and the shaft is drawn into them. So it works on any ground, with water, fields and streets on it. Only trees stand higher than the box, so they sink into the ground first (`sink` in `trees.ts`).
+- **The tower throws a flat shadow,** once for each flat thing below it: the ground, the rim and the two open doors. The big shadow map of the city is too coarse for its thin bars.
+- **Below the ground is a room of its own.** `engine/inside/` draws it with the same renderer instead of the city, never beside it: scanned rock and finds, lamps that cast shadows, a picture with more range than the screen, glow around lamps and a film's curve for the colors. The map stays as it is, and pays nothing. `room.ts` knows nothing about shafts, so a tour through a building can start from it. `descent.ts` is the first room, and shows what one has to do: load what is near, throw away what is far, and answer the page.
+- **The change from the map to the room is a flight.** The view goes into the cabin and waits there until the room is loaded. A copy of the last picture then fades over the first one. Up works the same way round, and with less motion there is no flight.
+- **The wall is one scan for each kind of rock,** and the color of the layer tints it. Beds, their lean and the gap between the ages are worked out for each dot, so an edge is sharp at any distance. Three scans are loaded at a time. Files for phones have half the size, and end in `-small`.
+- **Finds are scans of real pieces from somewhere else.** Say so beside each one, with its place, age, size, maker and license: `FINDS` in `tiefe.js`. Leave out what the maker doesn't say. If the record doesn't name a find, say that too.
+- **A new find** needs a scan under an open license, a line in `site/scripts/blender/shaft/finds.json`, its two files from `scan.py` and `small.py` there, its stop in `oelde-bore.mjs` and its words in `tiefe.js`. A new stop alone needs only a line in `tiefe.js`. The tests name what is missing.
+- **On its own in people's hands:** `scan` in the answer of `city.shaft()` is the address of a find's file, so a page can show it on a turntable, as `lookAround` in `eigene-seite/seite/rundum.js` does. `eigene-seite/seite/buehne.js` holds the stage that every such window shares. A tap on a find goes to `onFind`.
+- **Draw only what changed.** The shadows of the room's lamps are drawn again only when the cabin, the view or a new thing near them moves, because they cost as much as the picture itself. Only the finds in sight and the next ones each way are in memory. Whoever draws slowly gets fewer pixels, never a slower ride.
+- **Look in a small window without a graphics card.** The room takes a second for each picture there. That says nothing about real devices.
+
 ## Lamps, benches, signs and parking lots
 
 `npm run things -- places/de/oelde --extract map.osm.pbf` writes `street-things.json` and `parking.json`. `places/de/oelde` is the example: 1,710 lamps, 145 benches, 340 signs and 280 lots, with 554 painted lines in 75 rows. Only Germany so far, because the command draws German road signs. The viewer loads the files after the city, and `engine/street-things.ts` draws only what is within 260 meters of the spot people look at, and lamps within 520.

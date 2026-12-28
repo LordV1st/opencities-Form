@@ -8,7 +8,7 @@ import { sharpGround, type SharpGround } from "./sharp-ground.ts";
 import { treeVariation } from "./scenery-format.mjs";
 import { LAYERED, SLENDER, COLUMN, CONE, OAK, OPEN, OVAL, PALM, plain, SPREADING, RED, ROUND, shapeIn, tallOf, USUAL } from "./tree-shapes.mjs";
 import { treeFragment, treeShadowVertex, treeVertex } from "./shaders.ts";
-import type { treeKit, Year } from "./trees.ts";
+import type { Gap, treeKit, Year } from "./trees.ts";
 export type { Scenery } from "./scenery.ts";
 
 /** Whether to draw less, as on a phone. */
@@ -217,7 +217,7 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
   };
 
   /** The shapes and pictures of real trees. They come after the city, because nobody waits for a tree. */
-  let kit: Awaited<ReturnType<typeof treeKit>> | null = null, /** The day of the year that the trees show. */ year: Year | null = null;
+  let kit: Awaited<ReturnType<typeof treeKit>> | null = null, /** The day of the year that the trees show. */ year: Year | null = null, /** Where the ground is open. */ gap: Gap | null = null;
   const grove = async (renderer: THREE.WebGLRenderer) => {
     // The lights of Christmas hang only on the drawn shapes.
     if (christmas) return;
@@ -226,6 +226,7 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
     made.ready(renderer);
     kit = made;
     if (year) kit.year(year);
+    if (gap) kit.sink(gap);
   };
 
   let brush: { shapes: ReturnType<typeof treeShapes>; materials: THREE.ShaderMaterial[] } | undefined;
@@ -384,6 +385,8 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
     },
     /** Shows the trees on a day of the year, or with null as they always are. */
     year(next: Year | null) { year = next; kit?.year(next); },
+    /** Lets the trees sink where the ground opens. */
+    sink(next: Gap) { gap = next; kit?.sink(next); },
     /** Builds the shaders for that ahead. Trees that come later build their own. */
     warmYear: async (renderer: THREE.WebGLRenderer) => { await kit?.warm(renderer); },
     /** How many trees are drawn with all their leaves. */

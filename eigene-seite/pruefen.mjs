@@ -21,6 +21,8 @@
 //   node eigene-seite/pruefen.mjs zeit [1840,1962]  the old maps and photos, all of them if no year is named. GERAET=computer does it on a computer, and
 //                                           BLICK=51.8,8.1,0,900,1,20 looks from there
 //   node eigene-seite/pruefen.mjs regen     the water of heavy rain, the evening of 2015 and a walk through the water. GERAET=computer does it on a computer
+//   node eigene-seite/pruefen.mjs tiefe     the lift into the ground, from stop to stop, and every way out of it. GERAET=computer does it on a computer, and
+//                                           FAHRT=1 lets it move instead of jump, which takes longer
 //   node eigene-seite/pruefen.mjs hitze     a hot summer day at both times of the day, taps on the map and a cool place. GERAET=computer does it on a computer
 //   node eigene-seite/pruefen.mjs einwohner the columns that say how many people live where, and taps on them. GERAET=computer does it on a computer
 //   node eigene-seite/pruefen.mjs klima     the pillars on the market square, one for each year: the slider, a tap, the way to a pillar and a walk along them.
@@ -68,15 +70,15 @@ import { serve } from "./zeigen.mjs";
 
 const { chromium } = (() => { const need = createRequire(import.meta.url); try { return need("playwright"); } catch { return need("playwright-core"); } })();
 const root = join(dirname(fileURLToPath(import.meta.url)), ".."), pictures = join(root, ".cache/eigene-seite/bilder"), what = process.argv[2] ?? "handy";
-const PORTS = { orte: 6400 + (process.pid % 180), muell: 9900 + (process.pid % 90), flug: 7790 + (process.pid % 90), messen: 8000 + (process.pid % 1900), einwohner: 7600 + (process.pid % 90), klima: 7700 + (process.pid % 90), hitze: 7900 + (process.pid % 90), foto: 6900 + (process.pid % 100), nah: 7000 + (process.pid % 300), regen: 7300 + (process.pid % 200), tageszeit: 5310 + (process.pid % 200), naeher: 6100 + (process.pid % 400), zeit: 5900 + (process.pid % 200), saeulen: 5600 + (process.pid % 300), wetter: 5510 + (process.pid % 200), strom: 6600 + (process.pid % 200), tastatur: 4116 + (process.env.GERAET ? 1 : 0), standort: 4110, laden: 4109, anhalten: 4108, zoom: 4515 + (process.pid % 200), handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, tempo: 4314, baeume: 4115 + (process.pid % 200), blick: 4800 + (process.pid % 700) }, port = PORTS[what], home = `http://localhost:${port}`;
+const PORTS = { orte: 6400 + (process.pid % 180), muell: 9900 + (process.pid % 90), flug: 7790 + (process.pid % 90), messen: 8000 + (process.pid % 1900), einwohner: 7600 + (process.pid % 90), klima: 7700 + (process.pid % 90), hitze: 7900 + (process.pid % 90), tiefe: 7500 + (process.pid % 200), foto: 6900 + (process.pid % 100), nah: 7000 + (process.pid % 300), regen: 7300 + (process.pid % 200), tageszeit: 5310 + (process.pid % 200), naeher: 6100 + (process.pid % 400), zeit: 5900 + (process.pid % 200), saeulen: 5600 + (process.pid % 300), wetter: 5510 + (process.pid % 200), strom: 6600 + (process.pid % 200), tastatur: 4116 + (process.env.GERAET ? 1 : 0), standort: 4110, laden: 4109, anhalten: 4108, zoom: 4515 + (process.pid % 200), handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, tempo: 4314, baeume: 4115 + (process.pid % 200), blick: 4800 + (process.pid % 700) }, port = PORTS[what], home = `http://localhost:${port}`;
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
-const SCREENS = { orte: PHONE, muell: PHONE, flug: PHONE, messen: PHONE, einwohner: PHONE, klima: PHONE, hitze: PHONE, foto: { viewport: { width: 1200, height: 750 } }, nah: PHONE, tageszeit: { viewport: { width: 1200, height: 750 } }, naeher: { viewport: { width: 600, height: 450 } }, zeit: PHONE, regen: PHONE, saeulen: { viewport: { width: 480, height: 560 } }, wetter: { viewport: { width: 1200, height: 750 } }, tastatur: { viewport: { width: 1000, height: 640 } }, standort: { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }, laden: PHONE, strom: PHONE, anhalten: { viewport: { width: 360, height: 480 }, hasTouch: true, isMobile: true }, zoom: PHONE, handy: PHONE, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } }, tempo: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }, blick: { viewport: { width: 1200, height: 750 } }, stelle: { viewport: { width: 480, height: 560 } } };
+const SCREENS = { orte: PHONE, muell: PHONE, flug: PHONE, messen: PHONE, einwohner: PHONE, klima: PHONE, hitze: PHONE, foto: { viewport: { width: 1200, height: 750 } }, nah: PHONE, tageszeit: { viewport: { width: 1200, height: 750 } }, naeher: { viewport: { width: 600, height: 450 } }, zeit: PHONE, regen: PHONE, tiefe: PHONE, saeulen: { viewport: { width: 480, height: 560 } }, wetter: { viewport: { width: 1200, height: 750 } }, tastatur: { viewport: { width: 1000, height: 640 } }, standort: { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }, laden: PHONE, strom: PHONE, anhalten: { viewport: { width: 360, height: 480 }, hasTouch: true, isMobile: true }, zoom: PHONE, handy: PHONE, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } }, tempo: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }, blick: { viewport: { width: 1200, height: 750 } }, stelle: { viewport: { width: 480, height: 560 } } };
 mkdirSync(pictures, { recursive: true });
 const server = await serve(join(root, ".cache/eigene-seite", what === "tempo" ? "vergleich" : ["baeume", "zoom", "messen"].includes(what) && process.argv[3] ? process.argv[3] : process.env.SEITE ?? "oelde"), port), wrong = [];
 const browser = await chromium.launch({ ...(process.env.CHANNEL && { channel: process.env.CHANNEL }), args: process.env.GRAFIK ? [`--use-angle=${process.env.GRAFIK}`, "--enable-gpu", "--ignore-gpu-blocklist"] : ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 const context = await browser.newContext({ ...SCREENS[process.env.GERAET ?? what], deviceScaleFactor: Number(process.env.SCHARF ?? (what === "zoom" ? 2 : 1)), locale: "de-DE", timezoneId: "Europe/Berlin",
   // Without movement, a new sky is there at once instead of after minutes, the camera is where it is going, and the keyboard gets its answers in time.
-  ...(["wetter", "tageszeit", "tastatur", "naeher", "nah", "regen", "hitze", "einwohner", "klima"].includes(what) && { reducedMotion: "reduce" }) }), page = await context.newPage();
+  ...(["wetter", "tageszeit", "tastatur", "naeher", "nah", "regen", "hitze", "einwohner", "klima", ...(process.env.FAHRT ? [] : ["tiefe"])].includes(what) && { reducedMotion: "reduce" }) }), page = await context.newPage();
 let loaded = 0, /** Whether anything asked for the file with the solar power of the roofs. */ roofs = false, /** The same for the ways to the shops. */ ways = false, /** And for the calendar of nature. */ nature = false;
 page.on("request", (r) => { if (!/^(blob|data):/.test(r.url()) && !r.url().startsWith(home)) wrong.push(`asks another site: ${r.url()}`); });
 page.on("request", (r) => { roofs ||= /\/daecher[^/]*\.json$/.test(r.url()); ways ||= /\/wege-[^/]*\.js$/.test(r.url()); nature ||= /\/naturkalender-[^/]*\.js$/.test(r.url()); });
@@ -1136,6 +1138,131 @@ if (what === "flug") {
   await wait(6000);
   expect(asked === last, "The page still asks for aircraft after the theme is off");
   await finish();
+}
+
+if (what === "tiefe") {
+  const device = `${process.env.GERAET ?? "handy"}${process.env.FAHRT ? "-fahrt" : ""}`, asked = [], shaft = () => page.evaluate(async () => { const s = await window.oelde.shaft(); return s && { depth: s.depth, inside: s.inside, riding: s.riding }; });
+  page.on("request", (r) => { if (/bore\.json|\/(tiefe|globus|descent|shaft)-|\/shaft\//.test(r.url())) asked.push(r.url()); });
+  const until = async (ok, text) => { let now; for (let i = 0; i < 300; i++) { now = await shaft(); if (ok(now)) return; await wait(200); } wrong.push(`${text}: ${JSON.stringify(now)}`); };
+  const button = () => page.evaluate(() => document.querySelector("#gauge button").getAttribute("aria-label")), push = () => page.evaluate(() => document.querySelector("#gauge button").click());
+  /** Whether the words stand beside the button and not below it, and on a phone the whole text above the end of the low sheet. */
+  const fits = () => page.evaluate(() => {
+    const ends = (el) => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect(); }, b = document.querySelector("#gauge button").getBoundingClientRect(), sheet = document.querySelector("#sheet").getBoundingClientRect();
+    return [...["strong", "div > span"].flatMap((s) => { const r = ends(document.querySelector(`#gauge ${s}`)); return r.right > b.left - 2 && r.bottom > b.top + 3 && r.top < b.bottom - 3 ? [`"${document.querySelector(`#gauge ${s}`).textContent}" runs into the button`] : []; }), ...(ends(document.querySelector("#page > p")).bottom > sheet.bottom - 8 ? ["the text ends below the sheet"] : [])];
+  });
+  const open = async () => { await theme("Fahrstuhl in die Tiefe"); await page.waitForSelector("#gauge", { timeout: 60_000 }); };
+  /** Presses a button of the open sheet by its name. */
+  const choose = (name) => page.evaluate((n) => { const b = [...document.querySelectorAll("#page button")].find((b) => b.textContent.trim().startsWith(n)); b?.click(); return Boolean(b); }, name);
+  /** Waits for the window that holds a find or the globe, takes its picture and closes it again. */
+  const inWindow = async (title, says, name) => {
+    const there = await page.waitForFunction(([t, s]) => { const w = document.querySelector("#round"); return w.open && document.querySelector("#round-h").textContent === t && w.innerText.includes(s) && document.querySelector("#round-stage canvas"); }, [title, says], { timeout: 60_000 }).then(() => true, () => false);
+    expect(there, `The window "${title}" doesn't say "${says}" but ${JSON.stringify(await page.evaluate(() => document.querySelector("#round").innerText))}`);
+    await wait(2500);
+    await shot(`${device}-${name}`);
+    await press("#round-shut");
+    await page.waitForFunction(() => !document.querySelector("#round").open, null, { timeout: 10_000 }).catch(() => wrong.push(`The window "${title}" stays open`));
+  };
+  await page.goto(home);
+  await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
+  await wait(1500);
+  expect(!asked.length && (await shaft()) === null, `The shaft loads before anybody asks for it: ${asked[0]}`);
+  // Without a connection the view comes back, and people can try again.
+  if (!process.env.FAHRT) {
+    await page.route("**/shaft/kit*", (r) => r.abort());
+    await open();
+    await wait(1500);
+    await push();
+    await page.waitForFunction(() => document.querySelector("#toast").innerText.includes("Der Schacht konnte nicht geladen werden"), null, { timeout: 30_000 }).catch(() => wrong.push("Nobody says that the shaft can't be loaded"));
+    await until((s) => !s.inside && !s.riding, "After a failed start the view stays at the cabin");
+    expect((await button()).startsWith("Zum nächsten"), `After a failed start the button says ${await button()}`);
+    await page.unroute("**/shaft/kit*");
+  } else await open();
+  await wait(process.env.FAHRT ? 12_000 : 5000);
+  await shot(`${device}-oben`);
+  expect((await button()).startsWith(process.env.FAHRT ? "Nach unten" : "Zum nächsten"), `Above the ground the button says ${await button()}`);
+  if (process.env.FAHRT) {
+    await push();
+    await until((s) => s.inside && s.depth > 2.4, "The cabin doesn't leave");
+    await shot(`${device}-abtauchen`);
+    await until((s) => s.depth > 60, "The cabin stays at its first stop");
+    await push();
+    const { depth } = await shaft();
+    await wait(1500);
+    expect(Math.abs((await shaft()).depth - depth) < 0.5 && (await button()) === "Weiterfahren", `The cabin goes on although someone holds it, and the button says ${await button()}`);
+    await shot(`${device}-gehalten`);
+    // Whoever has all movement stopped gets to the next stop at once.
+    await page.evaluate(() => window.oelde.pause(true));
+    await push();
+    await until((s) => s.depth === 110 && !s.riding, "With all movement stopped the cabin doesn't get to the next stop");
+    await page.evaluate(() => window.oelde.pause(false));
+  } else {
+    const seen = [];
+    for (let i = 0; i < 20 && (await button()) !== "Nach oben"; i++) {
+      const { depth: from } = await shaft();
+      await push();
+      await until((s) => s.depth > from && s.inside, `The cabin stays at ${from} m`);
+      await wait(700);
+      const { depth } = await shaft(), name = await page.evaluate(() => document.querySelector("#gauge strong").textContent);
+      for (const bad of await fits()) wrong.push(`At ${depth} m ${bad}`);
+      seen.push(depth);
+      if ([905, 1161.7, 1605, 1734.6].includes(depth)) await shot(`${device}-${Math.round(depth)}-${name.toLowerCase().replace(/[^a-zäöü]+/g, "-")}`);
+    }
+    expect(seen.length === 14 && seen.at(-1) === 1734.6, `The stops are ${seen.join(", ")}`);
+    await push();
+    await until((s) => s.depth === 0 && !s.inside, "The cabin doesn't come up");
+  }
+  expect(await pull(600), "The slider is made anew under the finger");
+  await until((s) => Math.abs(s.depth - 600) < 0.5 && s.inside, "The slider doesn't take the cabin along");
+  // Rock isn't a house: a tap down there opens nothing. A tap on the ammonite in its middle does.
+  const [left, middle] = device.startsWith("computer") ? [470, [(await page.evaluate(() => document.querySelector("#sheet").getBoundingClientRect().right) + page.viewportSize().width) / 2, page.viewportSize().height / 2]] : [36, [195, 250]];
+  await wait(5000);
+  await shot(`${device}-600`);
+  await tap([left, 340]);
+  await wait(500);
+  expect(await page.evaluate(() => document.querySelector("#title").textContent === "Fahrstuhl in die Tiefe" && !document.querySelector("#round").open), "A tap on the rock opens something else");
+  // On a phone that tap frees the view, like any tap on the map.
+  if (await page.evaluate(() => document.querySelector("#sheet").hidden)) await press("#chips .on button");
+  await tap(middle);
+  await inWindow("Ammonit Hoplites dentatus", "Troyes", "ammonit");
+  expect(await page.evaluate(() => !document.querySelector("#sheet").hidden), "A tap on a find puts the sheet away");
+  expect(await choose("Wo lag Oelde damals?"), "The button to the globe is missing");
+  await inWindow("Wo lag Oelde damals?", "Kreidezeit", "globus");
+  expect(await choose("Alle Schichten"), "The button to all layers is missing");
+  await wait(500);
+  await shot(`${device}-schichten`);
+  expect(await page.evaluate(() => document.querySelector("#title").textContent === "Alle 70 Schichten" && document.querySelectorAll("#page .items button").length === 70), "The list doesn't hold all 70 layers");
+  expect(await choose("Schieferton, gebändert"), "The list lacks a layer of the record");
+  await until((s) => s.depth > 1500 && !s.riding, "A layer in the list doesn't take the cabin along");
+  expect(await page.evaluate(() => document.querySelector("#title").textContent === "Fahrstuhl in die Tiefe" && !document.querySelector("#sheet").hidden), "After choosing a layer the sheet doesn't come back");
+  // Whoever goes to a place leaves the shaft.
+  await press("#t-orte");
+  await page.evaluate(() => [...document.querySelectorAll("#page .list button")][0].click());
+  await until((s) => !s || !s.inside, "A place doesn't take people out of the shaft");
+  await wait(3500);
+  await shot(`${device}-weg`);
+  expect(await page.evaluate(() => { const { at } = window.oelde.gaze().goal; return Math.hypot((at[0] - 51.835) * 111320, (at[1] - 8.17) * 68800) > 500; }), "The view stays at the shaft");
+  await page.evaluate(() => document.querySelector("#chips [aria-label='Fahrstuhl in die Tiefe ausschalten']").click());
+  await until((s) => s === null, "The ground stays open");
+  // Whoever starts walking from down there stands on the ground, and it closes.
+  await open();
+  await push();
+  let deepest = 0;
+  for (let i = 0; i < 300 && !(await shaft()).inside; i++) await wait(100);
+  for (let i = 0; i < 20; i++) { deepest = Math.max(deepest, (await shaft()).depth); await wait(100); }
+  expect(deepest < 20, `The next ride begins at ${deepest} m`);
+  // The first layer is thinner than the way into the cabin.
+  await pull(1);
+  await until((s) => Math.abs(s.depth - 1) < 0.1, "The cabin doesn't stop in the first layer");
+  await shot(`${device}-1`);
+  await pull(300);
+  await until((s) => s.inside && s.depth > 250, "The shaft doesn't open again");
+  await press("#go");
+  await onFoot();
+  await until((s) => s === null, "The ground stays open while someone walks");
+  await wait(1500);
+  await shot(`${device}-zu-fuss`);
+  // The connection was cut on purpose at the beginning.
+  await finish((w) => !/ERR_FAILED|Failed to fetch/.test(w));
 }
 
 if (what === "hitze") {

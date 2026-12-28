@@ -89,6 +89,10 @@ export type Options = {
   onArea?: (area: number | null, all?: number[]) => void;
   /** Someone tapped the ground while water stands on it, or null when that is let go. `depth` is the class of the federal maps: 0 for less than 10 cm of water, 1 from 10 cm, 2 from 30 cm, 3 from 50 cm, 4 from 1 m, 5 from 2 m and 6 from 4 m on. It may load first, and fails without a connection. */
   onFlood?: (tap: { at: [lat: number, lon: number]; depth: Promise<number> } | null) => void;
+  /** The cabin in the shaft that `shaft` opens has moved. `depth` is in meters, `riding` says that it goes from stop to stop by itself, `layer` is the number of the layer around it, from 0, `degrees` how warm it is there, and `finds` what stands in the wall in front of it. */
+  onShaft?: (ride: import("./shaft.ts").Ride) => void;
+  /** Someone in the shaft tapped a find in the wall. It gives the name that the find has in `bore.json`. */
+  onFind?: (find: string) => void;
   /** Someone tapped a spot, on the ground or on a house, while `wash` lays colors over the land, or null when that is let go. */
   onWash?: (at: [lat: number, lon: number] | null) => void;
   /** Someone tapped one of the pillars that the page put up, by its id, or null when it is let go. */
@@ -214,7 +218,7 @@ export function landingChecks(resolve: () => void) {
   };
 }
 
-async function start(el: HTMLElement, { place: id, base = "https://opencities.dev/places", label, onPick, onStop, onTileError, streamBuildings, requireSquares, camera: initialPose, closest, onEdge, onBuses, onLayer, onField, onTurbine, onPylon, onSolar, onStreet, onArea, onFlood, onWash, onPillar, onPlane, onRoof, onTrail, onRound, onCharging, onRoad, season, stopsWithLines, time, busNote, busClose, ownCredit }: Options, life: AbortController) {
+async function start(el: HTMLElement, { place: id, base = "https://opencities.dev/places", label, onPick, onStop, onTileError, streamBuildings, requireSquares, camera: initialPose, closest, onEdge, onBuses, onLayer, onField, onTurbine, onPylon, onSolar, onStreet, onArea, onFlood, onShaft, onFind, onWash, onPillar, onPlane, onRoof, onTrail, onRound, onCharging, onRoad, season, stopsWithLines, time, busNote, busClose, ownCredit }: Options, life: AbortController) {
   const gone = () => life.signal.aborted;
   const folder = `${base}/${id}`;
   const get = async <T>(name: string, fallback?: T, request?: RequestInit, at = folder, read = (r: Response): Promise<T> => r.json()): Promise<T> => {
@@ -227,6 +231,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   let laid: import("./overlay.ts").Area[] | null = null;
   /** How much water the page wants on the ground, also while it still loads. */
   let wetness: 0 | 1 | 2 = 0;
+  /** Whether the page wants the ground open, also while the shaft still loads. */
+  let sunk = false;
   /** The colors that the page wants over the land, also while their code still loads. */
   let dyed: import("./wash.ts").Wash | null = null;
   /** The pillars that the page wants to see, also while their code still loads. */
@@ -242,7 +248,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   let grown = season === undefined ? "summer" as const : season;
   /** The day of the year that the page wants to see instead, also while its code still loads, and what the fields look like then. */
   let calendar: import("./seasons.ts").Calendar | null = null, seasons: ReturnType<typeof import("./seasons.ts").seasonsOf> | null = null, ofDay: import("./fields.ts").Dress | null = null;
-  let fields: import("./fields.ts").Fields | null = null, turbines: import("./turbines.ts").Turbines | null = null, power: import("./power.ts").Power | null = null, solar: import("./solar.ts").Solar | null = null, borderLine: ReturnType<typeof import("./border-line.ts").borderLine> | null = null, streets: import("./counted.ts").Counted | null = null, overlay: import("./overlay.ts").Overlay | null = null, flood: import("./flood.ts").Flood | null = null, flooding: Promise<import("./flood.ts").Flood | null> | null = null, wash: import("./wash.ts").Washed | null = null, pillars: import("./pillars.ts").Pillars | null = null, planes: import("./planes.ts").Planes | null = null, olden: ReturnType<typeof import("./past.ts").pastOf> | null = null, roofPaint: import("./roof-paint.ts").RoofPaint | null = null, trails: import("./trails.ts").Trails | null = null, rounds: import("./rounds.ts").RoundsShown | null = null, charging: import("./charging.ts").Charging | null = null, road: import("./road.ts").RoadNews | null = null, roadNews: import("./road-events.ts").RoadEvent[] = [], roadPick: string | null = null, buses: import("./buses.ts").Buses | null = null, things: import("./street-things.ts").StreetThings | null = null, parked: import("./parked-cars.ts").ParkedCars | null = null, busInfo: ReturnType<typeof import("./bus-card.ts").busCard> | null = null, /** Where the bus or dustcart is that the view stays with, until someone moves the map. With a `turn`, the view turns as it does, and `way` is how it looked last. */ ride: { at: () => { x: number; z: number; turn?: number } | null; way?: number } | null = null, /** Whether the view turns with the chosen aircraft, also until then. */ watches = false;
+  let fields: import("./fields.ts").Fields | null = null, turbines: import("./turbines.ts").Turbines | null = null, power: import("./power.ts").Power | null = null, solar: import("./solar.ts").Solar | null = null, borderLine: ReturnType<typeof import("./border-line.ts").borderLine> | null = null, streets: import("./counted.ts").Counted | null = null, overlay: import("./overlay.ts").Overlay | null = null, flood: import("./flood.ts").Flood | null = null, flooding: Promise<import("./flood.ts").Flood | null> | null = null, shaft: import("./shaft.ts").Shaft | null = null, digging: Promise<import("./shaft.ts").Shaft | null> | null = null, wash: import("./wash.ts").Washed | null = null, pillars: import("./pillars.ts").Pillars | null = null, planes: import("./planes.ts").Planes | null = null, olden: ReturnType<typeof import("./past.ts").pastOf> | null = null, roofPaint: import("./roof-paint.ts").RoofPaint | null = null, trails: import("./trails.ts").Trails | null = null, rounds: import("./rounds.ts").RoundsShown | null = null, charging: import("./charging.ts").Charging | null = null, road: import("./road.ts").RoadNews | null = null, roadNews: import("./road-events.ts").RoadEvent[] = [], roadPick: string | null = null, buses: import("./buses.ts").Buses | null = null, things: import("./street-things.ts").StreetThings | null = null, parked: import("./parked-cars.ts").ParkedCars | null = null, busInfo: ReturnType<typeof import("./bus-card.ts").busCard> | null = null, /** Where the bus or dustcart is that the view stays with, until someone moves the map. With a `turn`, the view turns as it does, and `way` is how it looked last. */ ride: { at: () => { x: number; z: number; turn?: number } | null; way?: number } | null = null, /** Whether the view turns with the chosen aircraft, also until then. */ watches = false;
   /** The spot of the person with the phone, and whether the view stays there and turns with them. */
   let mark: HereMark | null = null, follows = false;
   /** What contributors wrote, with every shape. Only cutting the whole map needs the shapes, and the squares already hold them. */
@@ -898,6 +904,10 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   /** How many pixels are drawn for one of the page's. */
   const dense = () => sharp || renderer.getPixelRatio();
   const measure = () => { city.fine.value = dense() / renderer.getPixelRatio(); city.scale.value = (height * dense()) / (2 * Math.tan((camera.fov * Math.PI) / 360)); };
+  const lens = () => {
+    camera.fov = person || vehicle?.frame ? (camera.aspect < 0.8 ? 68 : 55) : fovFor(width, height);
+    if (person || vehicle?.frame) camera.clearViewOffset(); else camera.setViewOffset(width, height, 0, -height * 0.1, width, height);
+  };
   const resize = () => {
     if (worn) return;
     width = Math.max(1, box.clientWidth);
@@ -907,8 +917,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     if (place.bounds) widest = longest * Math.min(1.8, Math.max(1.4, 0.95 / camera.aspect));
-    camera.fov = person || vehicle?.frame ? (camera.aspect < 0.8 ? 68 : 55) : fovFor(width, height);
-    if (person || vehicle?.frame) camera.clearViewOffset(); else camera.setViewOffset(width, height, 0, -height * 0.1, width, height);
+    lens();
     measure();
   };
   /** The ground's height around a spot, averaged so the view glides over hills instead of bouncing. */
@@ -1039,17 +1048,19 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     looking = false;
     closeUp();
   };
-  /** Runs `show`, which draws the city, or the land of another year. */
-  const inYear = (show: () => void) => { if (olden) olden.draw(show); else show(); };
+  /** Runs `show`, which draws the city, or the land of another year, with the hole of the shaft in it. */
+  const inYear = (show: () => void) => { const all = shaft ? () => shaft!.draw(show, sharp > 0) : show; if (olden && !shaft?.within) olden.draw(all); else all(); };
   /** Draws the city as the camera sees it right now, or the land of another year. */
   const paint = () => inYear(() => (next ? next.render(city.scene, camera, look, person || vehicle?.frame ? 60 : cam.distance, city.far.value, city.scale.value) : renderer.render(city.scene, camera)));
   /** Moves everything on and draws it. `picture` does the last part for a photo, which needs more than one. */
-  const draw = (now: number, picture = () => { paint(); city.finish(renderer); }) => {
+  const draw = (now: number, picture = () => { paint(); if (!shaft?.within) city.finish(renderer); }) => {
     frame = 0;
     const elapsed = now - before, dt = Math.max(0, Math.min(0.05, elapsed / 1000 || 0)), follow = still ? 1 : Math.min(1, dt * 9);
     // What moves by itself, such as cars, clouds and rotors. The camera, and whatever fades in or out, goes on while someone holds the city still.
     const flow = still || paused ? 0 : dt;
     before = now;
+    // The camera of the shaft has another lens.
+    if (shaft) lens();
     if (mark) {
       mark.step(dt, cam.distance);
       // Fingers on the map hold it still.
@@ -1081,6 +1092,10 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     }
     else if (vehicle?.frame) chase(vehicle.frame);
     else { aim(); city.far.value = Math.max(hazeAt(cam.distance), air) * city.sight(); city.follow(camera.position, look, cam.distance); }
+    if (shaft && !shaft.step(elapsed, dt, flow, camera.position, width, height)) { shaft.dispose(); shaft = digging = null; }
+    // The room below the ground is drawn instead of the city, which waits meanwhile.
+    if (shaft?.within) { picture(); hideTags(); return again(); }
+    shaft?.camera(camera, look, width, height);
     updateDemand();
     checkLanding();
     if (changedSquares) {
@@ -1152,9 +1167,11 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     }
     picture();
     olden?.step(camera.position, cam.distance);
-    if (framing) hideTags(); else placeTags();
-    if ((!still || person || city.growing()) && visible && !resting && !worn && !frame && !gone()) frame = requestAnimationFrame(draw);
+    if (framing || shaft?.inside) hideTags(); else placeTags();
+    again();
   };
+  /** Asks for the next picture, as long as something may move. */
+  const again = () => { if ((!still || person || city.growing()) && visible && !resting && !worn && !frame && !gone()) frame = requestAnimationFrame(draw); };
   /** Takes the headset off. The page goes on once the session has really ended. */
   const takeOff = () => {
     renderer.xr.setAnimationLoop(null);
@@ -1371,6 +1388,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   const slide = (dx: number, dy: number) => {
     ride = null;
     watches = false;
+    if (shaft?.inside) return turnBy(dx, dy);
     const over = () => groundAt(goal.x, goal.z) - level(goal.x, goal.z), was = closest && framed && goal.distance < 250 ? over() : null;
     const per = (2 * goal.distance * Math.tan((camera.fov * Math.PI) / 360)) / height, across = -dx * per, along = (-dy * per) / Math.max(0.35, Math.sin(goal.rise));
     goal.x += Math.cos(goal.angle) * across + Math.sin(goal.angle) * along;
@@ -1401,19 +1419,22 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   }) : null;
   /** Goes `by` times as far away, toward or away from a spot on the screen, in pixels. The bus and the person that the view follows stay in its middle. */
   const zoomBy = (by: number, at?: [px: number, py: number], twist = 0) => {
+    if (shaft?.inside) return shaft.zoom(by);
     if (closer && !person && !ride && !follows) return closer.zoom(by, at, twist);
     goal.angle += twist;
     goal.distance = Math.max(closest ? FOLLOWED : nearest, goal.distance * by);
     nudge();
   };
-  const turnBy = (dx: number, dy: number) => { goal.angle -= dx * 0.006; goal.rise += dy * 0.005; };
+  const turnBy = (dx: number, dy: number) => { if (shaft?.inside) shaft.drag(dx, dy, height); else { goal.angle -= dx * 0.006; goal.rise += dy * 0.005; } };
+  /** The find in the wall of the shaft that someone points at. */
+  const findUnder = (e: PointerEvent) => { const r = view.getBoundingClientRect(); return shaft?.find(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2) ?? null; };
   /** A finger that stays down after a tilt doesn't drag the map. */
   const lift = (e: PointerEvent) => { fingers.delete(e.pointerId); began = [...fingers.values()]; if (!fingers.size || doing !== "tilt") doing = null; };
   const on = {
     pointerdown: (e: PointerEvent) => { if (vehicle?.frame) return; if (!fingers.size) walked = 0; else walked = 99; fingers.set(e.pointerId, [e.clientX, e.clientY]); began = [...fingers.values()]; doing = null; view.setPointerCapture(e.pointerId); view.style.cursor = "grabbing"; },
     pointermove: (e: PointerEvent) => {
       const was = fingers.get(e.pointerId);
-      if (!was) { if (e.pointerType === "mouse") view.style.cursor = nameUnder(e, 2) ? "pointer" : "grab"; return; }
+      if (!was) { if (e.pointerType === "mouse") view.style.cursor = (shaft?.inside ? findUnder(e) : nameUnder(e, 2)) ? "pointer" : "grab"; return; }
       const dx = e.clientX - was[0], dy = e.clientY - was[1];
       walked += Math.abs(dx) + Math.abs(dy);
       if (fingers.size === 2) {
@@ -1423,7 +1444,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
         const now = [...fingers.values()];
         if (!doing && (doing = meaning(began, now)) === "pinch") closer?.begin();
         // Up looks toward the horizon, and down looks from above.
-        if (doing === "tilt") goal.rise += (dy / 2) * 0.007;
+        if (doing === "tilt") turnBy(0, dy * 0.7);
         if (doing === "pinch") {
           const b = two(), twist = swing(a.lean, b.lean), r = view.getBoundingClientRect(), was = goal.distance;
           if (closer) {
@@ -1452,6 +1473,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       view.style.cursor = "grab";
       // A drag never counts as a tap.
       if (walked > 8 || fingers.size || e.button || framing) return;
+      if (shaft?.inside) { const find = findUnder(e); if (find) onFind?.(find); return; }
       const slackOf = (mouse: number, finger: number) => (e.pointerType === "mouse" ? mouse : finger), name = idUnder(e, slackOf(2, 9));
       if (name) { busInfo?.close(); return choose(name); }
       if (bare()) return choose(null);
@@ -1540,6 +1562,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     borderLine?.dispose();
     overlay?.dispose();
     flood?.dispose();
+    shaft?.dispose();
     wash?.dispose();
     pillars?.dispose();
     planes?.dispose();
@@ -1722,8 +1745,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       wake();
     },
     zoom(by: number) { zoomBy(by); },
-    turn() { goal.angle += Math.PI / 4; nudge(); },
-    tilt() { goal.rise = goal.rise > 0.9 ? home.rise : goal.rise > 0.5 ? 1.3 : 0.7; nudge(); },
+    turn() { if (shaft?.inside) return shaft.turn(Math.PI / 4, 0); goal.angle += Math.PI / 4; nudge(); },
+    tilt() { if (shaft?.inside) return shaft.tilt(); goal.rise = goal.rise > 0.9 ? home.rise : goal.rise > 0.5 ? 1.3 : 0.7; nudge(); },
     reset() { ride = null; focusHeight = undefined; framed = null; Object.assign(goal, home, { angle: home.angle + Math.round((goal.angle - home.angle) / (2 * Math.PI)) * 2 * Math.PI }); nudge(); },
     /** The same pose, but no lower over the houses than elsewhere, except for something small. Only changes anything with `closest`, for what a page shows by itself. */
     settled(pose: CameraPose): CameraPose {
@@ -1740,6 +1763,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     /** Positions the map camera immediately, so other views can follow the same pose. */
     setCamera(pose: CameraPose) {
       if (person || vehicle?.frame || gone()) return;
+      if (shaft?.inside) shaft.up(paint);
       const next = viewOf(place, pose);
       focusHeight = pose.height;
       if (pose.lift !== undefined) framed = { aloft: aloft = pose.lift, distance: next.distance };
@@ -1772,7 +1796,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     select: (building: string | null) => (building === null ? letGo() : select(building, true)),
     /** Chooses whatever is at a spot on the screen, from -1 to 1 each way, while someone walks. It leaves them where they are. Without a spot it takes what the view aims at, which resize() puts a little below the middle. It says whether anything is there, even if its page takes a moment. */
     tap(x = 0, y = -0.2) {
-      if (framing) return false;
+      if (framing || shaft?.inside) return false;
       const px = ((x + 1) / 2) * width, py = ((1 - y) / 2) * height, r = box.getBoundingClientRect();
       const name = idUnder({ clientX: r.left + px, clientY: r.top + py }, 6);
       if (name) { choose(name); return true; }
@@ -1791,7 +1815,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     async photo(part: Cutout, pixels?: number): Promise<HTMLCanvasElement> {
       const { photoOf } = await import("./photo.ts");
       if (!opened || resting || worn || gone()) throw new Error("There is no city to take a photo of.");
-      const photo = photoOf(renderer, camera, { width, height }, part, pixels), show = (scale: number, picture?: () => void) => { sharp = scale; measure(); cancelAnimationFrame(frame); draw(performance.now(), picture); };
+      const photo = photoOf(renderer, shaft?.within ? shaft.eye : camera, { width, height }, part, pixels), show = (scale: number, picture?: () => void) => { sharp = scale; measure(); cancelAnimationFrame(frame); draw(performance.now(), picture); };
       // Lines and dots that keep their width on the screen keep it on the photo. After that the page gets its own picture back, because it shows the last tile.
       try { show(photo.scale, () => photo.take(paint)); } finally { show(0); }
       return photo.sheet;
@@ -1959,6 +1983,30 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       }
       if (flood && flood.level !== wetness) { if (!wetness && flood.chosen) { flood.choose(null); onFlood?.(null); } flood.rise(wetness); }
       return { level: wetness, now: 0, ...flood?.status() };
+    },
+    /**
+     * Opens the ground over the deepest borehole of a place, or closes it again: a shaft through the real layers, with a cabin. The view goes along once the cabin is below the ground.
+     * `depth` sends the cabin there, in meters, and 0 brings people up again. `ride` takes it from stop to stop, and with null it stays where it is. `middle` is where the middle of the view lies, from 0 at the top to 1 at the bottom, for a page that covers a part of it. Every move goes to `onShaft`, and a tap on something in the wall to `onFind`.
+     * Its files load when someone first asks for it, and it fails when they can't be loaded, also for the first ride. It gives null in a place without a `bore.json`. `scan` is the address of the scan that hangs there, for a page that shows it on its own.
+     */
+    async shaft(next: { on?: boolean; depth?: number; ride?: number[] | null; middle?: number } = {}) {
+      if (!place.bore) return null;
+      if (next.on !== undefined) sunk = next.on;
+      if (sunk && !shaft) {
+        digging ??= Promise.all([import("./shaft.ts"), get<import("./shaft.ts").Bore>("bore.json")])
+          .then(([{ shaftOf }, bore]) => { const [x, z] = spotOf(bore.at); return shaftOf({ bore, at: { x, z }, ground: groundAt, renderer, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, still, held: () => paused, small: city.closeUp.small, file: (name) => get<Blob>(`shaft/${name}`, undefined, undefined, files, (r) => r.blob()), wake, sink: city.sink, moved: (ride) => onShaft?.(ride) }); })
+          .then((made) => { if (gone()) { made.dispose(); return null; } return (shaft = made); })
+          // Without a connection it can be tried again.
+          .finally(() => { if (!shaft) digging = null; });
+        await digging;
+      }
+      if (!shaft) return null;
+      if (shaft.wanted !== sunk) shaft.open(sunk, paint);
+      if (next.middle !== undefined) shaft.place(next.middle);
+      if (next.depth !== undefined) await shaft.go(next.depth);
+      if (next.ride !== undefined) await shaft.ride(next.ride);
+      if (!shaft) return null;
+      return { ...shaft.now(), inside: shaft.inside, bore: shaft.bore, scan: (find: string) => `${files}/shaft/find-${find}${city.closeUp.small ? "-small" : ""}.glb` };
     },
     /** Lays a picture of colors over the whole land, for what changes from spot to spot, such as how hot it gets, or takes it off with null. One picture turns into the next, and air can drift over it. A tap then goes to `onWash`. `choose` marks a spot as if someone had tapped it. */
     async wash(next: { picture?: import("./wash.ts").Wash | null; choose?: [lat: number, lon: number] }) {
@@ -2206,6 +2254,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
         const next = await explorer({ buses: () => buses, stands: () => things, parked: () => parked, tunnels: data.hills?.tunnels, pits: data.hills?.pits, city, renderer, solids: streaming ? [] : walls(), street: streaming ? streetLoading : undefined, cancelled, decks: data.decks ?? [], floors: data.floors, deckPaths: data.deckPaths, green: data.green, roads: data.roads, reach: place.reach, highest: highestOf(city.hills), left: drivesLeft(place.id), shops: (shops ??= large<ShopFile | null>("street.json", null).catch(() => null)), spot: (a) => { const [x, y] = flat(a); return [x / 2, -y / 2]; } }, folder, avatar, where && spot ? { x: Math.max(-place.reach, Math.min(place.reach, spot[0] / 2)), z: Math.max(-place.reach, Math.min(place.reach, -spot[1] / 2)), facing: where.facing, exact: true, high: where.y - zeroOf(data.hills, place), hold: true } : high ? { ...high, exact: true } : spot ? { x: spot[0] / 2, z: -spot[1] / 2, facing: (-way * Math.PI) / 180, exact: Boolean(own), rise: own?.rise } : { x: goal.x, z: goal.z, facing: goal.angle });
         if (cancelled()) { next?.leave(); return null; }
         if (!next) return null;
+        if (shaft?.inside) shaft.up(paint);
         person = next;
         city.close(true);
         resize(); wake();
@@ -2277,6 +2326,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       if (on) {
         next?.park(keep);
         cancelAnimationFrame(frame); frame = 0;
+        shaft?.rest();
       } else if (person && !gone()) {
         // Paint the transferred camera before the layer is revealed. No time
         // elapsed in this map while it was parked at its starting position.

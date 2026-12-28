@@ -17,7 +17,9 @@ export const focusOn = (list) => list.find((el) => el?.getClientRects().length &
 /** The sign of a theme: its icon on its own color. */
 export const badge = (theme) => { const b = make("i", "", { className: "badge" }); b.style.background = theme.color; b.append(icon(theme.icon)); return b; };
 
-export const number = (n, digits = 0) => n.toLocaleString("de-DE", { maximumFractionDigits: digits });
+/** To make a formatter takes longer than to write hundreds of numbers with it. */
+const FORMATS = [];
+export const number = (n, digits = 0) => (FORMATS[digits] ??= new Intl.NumberFormat("de-DE", { maximumFractionDigits: digits })).format(n);
 /** Several things in one breath, such as "Oelde, Lette und Stromberg". */
 export const together = (list) => new Intl.ListFormat("de-DE").format(list);
 export const monthOf = (day) => new Intl.DateTimeFormat("de-DE", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`));
