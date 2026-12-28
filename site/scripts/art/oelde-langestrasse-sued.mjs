@@ -339,53 +339,6 @@ export function carl_haver_platz_7() {
   };
 }
 
-/** Herrenstraße 9: a long plastered house with white window frames, arches of plaster and half hips, and low wings around a small court beside it. */
-export function herrenstrasse_9() {
-  const b = house(440881.147, 5741974.748, -172.97), { add, block, facet, plane, saddle, wall, pane, chimney } = b, W = 18.5, D = 10.3, WALL = "#a4958b", TRIM = "#ebeae7", LEDGE = "#d9d7d2", TILE = "#54575a", OLD = "#65625f", FOOT = "#7d7973", DARK = "#4a4340", FLAT = "#b9bcbb", PLAIN = { cols: 2, bar: 0.3, frame: "#f2f2ef" };
-  add([[0, 0], [W, 0], [18.6, 10.27], [0, 10.4]], 0, 9.28, WALL); const M = saddle({ x0: 0, x1: 18.57, front: [-0.6, 9.5], back: [10.75, 9.45], top: [4.95, 13.7], hipL: { z: 12.5, x: 1.9 }, hipR: { z: 12.5, x: 16.7 }, wall: WALL, tile: TILE }); block(1.9, 16.7, 4.85, 5.05, 13.63, 13.77, "#46494c");
-  for (const [x, y] of [[5.8, 0.55], [12.5, 0.55], [12.6, 2.6]]) pane(x - 0.28, x + 0.28, y - 0.36, y + 0.36, ([, v]) => M.F(v)); for (const x of [3.6, 11.1]) pane(x - 0.4, x + 0.4, 9, 10, ([, v]) => M.B(v)); chimney(13.3, 4.3, 0.62, 0.62, 12.6, 14.8, "#6d5349", "#5d4a43"); add(b.ring(16.9, 0.9, 0.09, 6), 10.5, 11.2, "#3e4042"); add(b.ring(9.5, 6.9, 0.16, 8), 12, 12.7, "#9da2a5");
-
-  // Low wings around a flat court, a staircase against the house, and two flat parts at the back
-  add([[-14.37, 0.01], [0.01, -0.53], [0, 4.3], [-10, 4.3], [-10, 7.4], [-8.4, 7.4], [-8.36, 12.42], [-14.62, 12.41]], 0, 4.25, WALL); add([[-10, 4.3], [0, 3.4], [0, 12.4], [-0.99, 12.45], [-0.99, 13.2], [-4.58, 13.3], [-4.47, 11.94], [-8.4, 11.87]], 0, 4.4, WALL, { roofColor: FLAT }); add([[0, 10.4], [4.6, 10.5], [4.64, 12.22], [0, 12.4]], 0, 4.4, WALL, { roofColor: FLAT }); add([[12.5, 10.3], [18.44, 10.29], [18.44, 13.6], [12.6, 13.77]], 0, 4.5, WALL, { roofColor: FLAT });
-  for (const [p, q, z] of [[[4.64, 12.22], [0, 12.4], 4.4], [[18.44, 13.6], [12.6, 13.77], 4.5], [[-0.99, 13.2], [-4.58, 13.3], 4.4], [[-4.47, 11.94], [-8.36, 11.87], 4.4]]) { const r = wall(p, q); r.box(-0.05, r.long + 0.05, z - 0.1, z + 0.14, 0.08, DARK, { back: -0.16 }); }
-  block(-1.3, 0, 1.7, 10.2, 4.3, 7.4, WALL); plane([[-1.45, 1.6], [0, 1.6], [0, 10.3], [-1.45, 10.3]], 7.3, ([x]) => 7.65 + (x + 1.45) * 0.45, WALL, OLD);
-  const A = [-11.4, 2, 6.35], C = [-11.4, 9, 6.35]; facet([[-14.85, -0.6, 4.35], [-5.9, -0.95, 4.35], [-5.9, 2, 6.35], A], 4.15, WALL, OLD); facet([[-14.95, 12.6, 4.3], [-14.85, -0.6, 4.3], A, C], 4.15, WALL, OLD); facet([[-8.2, 12.6, 4.3], [-14.95, 12.6, 4.3], C, [-8.2, 9, 6.35]], 4.15, WALL, OLD); facet([A, [-9.7, 3.7, 4.95], [-9.7, 7.3, 4.95], C], 4.2, WALL, OLD); facet([A, [-5.9, 2, 6.35], [-5.9, 4.1, 4.6], [-9.7, 4.1, 4.6]], 4.2, WALL, OLD); facet([C, [-9.7, 7.3, 4.95], [-8.2, 7.3, 4.95], [-8.2, 9, 6.35]], 4.2, WALL, OLD);
-  saddle({ x0: -5.95, x1: 0, front: [-0.95, 4.95], back: [4.3, 4.75], top: [2.2, 6.45], wall: WALL, tile: OLD }); block(-5.75, 0, -0.45, 0, 4.2, 4.9, WALL);
-
-  const f = wall([0, 0], [W, 0]), g = wall([W, 0], [18.6, 10.27]), e = wall([-14.37, 0.01], [0.01, -0.53]);
-  // The front under a white eaves board, and white boards along the edge of the gable
-  f.box(-0.2, 18.8, 9.08, 9.42, 0.56, TRIM); b.gutter(-0.3, 18.85, -0.6, 9.52, DARK); f.box(0, W, 0, 0.34, 0.04, FOOT); g.box(0, D, 0, 0.34, 0.04, FOOT); for (let u = 0.35; u < W; u += 0.62) f.box(u, u + 0.03, 0.02, 0.32, 0.05, "#66625c"); f.rows(0, W, 0, 0.34, 0.17, "#66625c", { d: 0.05, high: 0.025 });
-  const gable = [[-0.62, 9.42], [(12.5 - 9.5) * 1.321 - 0.6, 12.42]], end = [[6.6, 12.42], [10.8, 9.38]]; g.verge(gable, 0.34, TRIM, TILE, { thick: 0.34, step: 0.09 }); g.verge(end, 0.34, TRIM, TILE, { thick: 0.34, step: 0.09 }); g.box(gable[1][0], end[0][0], 12.1, 12.46, 0.34, TRIM);
-  /** A round band of plaster: a white arch with the wall's color on top of it, a little smaller. */
-  const round = (w, u, wide, z, high, thick) => { for (const [k, t, d, c] of [[0, 0, 0.06, TRIM], [thick, thick, 0.075, WALL]]) { const h = wide / 2 - k; w.under(u - h, u + h, z, (x) => z + (high - t) * Math.sqrt(max(0, 1 - ((x - u) / h) ** 2)), 10, d, c); } };
-  /** A window in a wide white frame. The upper ones have a cornice, the lower ones often an arch of plaster above them. */
-  const window = (w, u, up, arch = !up) => {
-    const z = up ? 5.32 : 1.45; for (const s of [-1, 1]) w.box(u + s * 0.65 - 0.13, u + s * 0.65 + 0.13, z - 0.14, z + 1.95, 0.09, TRIM); w.box(u - 0.78, u + 0.78, z + 1.95, z + 2.22, 0.09, TRIM); w.win(u, 1.04, z, z + 1.95, { cols: 2, rows: 2, bar: 0.36, frame: "#f4f4f2", t: 0.07, d: 0.03, pane: "#4b555c" }); w.box(u - 0.84, u + 0.84, z - 0.27, z - 0.13, 0.18, LEDGE);
-    if (up) { w.box(u - 0.8, u + 0.8, z + 2.22, z + 2.44, 0.12, TRIM); w.box(u - 0.9, u + 0.9, z + 2.44, z + 2.56, 0.24, LEDGE); }
-    if (arch) { round(w, u, 1.76, 3.86, 0.78, 0.1); for (const s of [-1, 1]) w.box(u + s * 0.88 - 0.1, u + s * 0.88 + 0.1, 3.74, 3.92, 0.1, TRIM); }
-  };
-  const axes = [1.45, 3.92, 6.28, 8.75, 11.25, 13.8, 16.35]; axes.forEach((u, i) => { window(f, u, true); if (i !== 4) window(f, u, false); }); for (const [i, u] of [1.87, 5.38, 8.8].entries()) { window(g, u, true); window(g, u, false, i === 1); }
-  for (const u of [4.42, 6.1]) { g.box(u - 0.58, u + 0.58, 9.12, 10.85, 0.08, TRIM); g.win(u, 0.8, 9.2, 10.65, { cols: 2, bar: 0.34, frame: "#f4f4f2", d: 0.092 }); g.box(u - 0.66, u + 0.66, 9, 9.12, 0.16, LEDGE); }
-  // The entrance: a double door in a white frame, with a round plaque in the arch, a landing with a railing, and a ramp
-  f.box(10.2, 12.3, 0.2, 3.76, 0.09, TRIM); f.box(10.12, 12.38, 3.64, 3.8, 0.16, LEDGE); f.box(10.62, 12.04, 0.3, 3.5, 0.105, "#dcdbd7"); f.box(10.7, 11.96, 2.76, 3.42, 0.125, "#4b525a", { windows: "glass" }); for (const s of [0, 1]) { const u = 10.7 + s * 0.64; f.box(u, u + 0.62, 0.32, 2.7, 0.125, "#f1f1ee"); for (const k of [0, 1]) for (let i = 0; i < 3; i++) f.box(u + 0.1 + k * 0.23, u + 0.29 + k * 0.23, 1.42 + i * 0.36, 1.74 + i * 0.36, 0.145, "#4b555c", { windows: "glass" }); f.box(u + 0.1, u + 0.52, 0.5, 1.2, 0.14, "#deddd8"); }
-  round(f, 11.25, 2.24, 3.95, 1.05, 0.13); for (const s of [-1, 1]) f.box(11.25 + s * 1.12 - 0.12, 11.25 + s * 1.12 + 0.12, 3.84, 4.02, 0.12, TRIM); f.box(11.13, 11.37, 4.9, 5.16, 0.14, TRIM); f.disc(11.25, 4.36, 0.36, 0.09, "#ecebe6", { n: 8 }); f.disc(11.25, 4.36, 0.25, 0.106, "#3d3a3a", { n: 8 }); f.box(12.5, 13.02, 1.72, 2.36, 0.12, "#c9ced2");
-  const STEP = "#8a867e", BAR = "#3d3b3a", rod = (u, z0, z1) => f.box(u - 0.02, u + 0.02, z0, z1, 1.5, BAR, { back: 1.44 }), rail = (u0, z0, u1, z1) => f.bar(u0, z0, u1, z1, 0.06, 1.51, BAR, { step: 0.3, back: 1.43 }); f.box(8.3, 12.6, 0, 0.3, 1.55, STEP); f.lean(12.6, 16.2, 0, 0.3, 0.04, 1.55, STEP); f.box(7.95, 8.3, 0, 0.2, 1.55, STEP); f.box(7.6, 7.95, 0, 0.1, 1.55, STEP);
-  rail(7.3, 0.7, 8.3, 1.24); rail(8.3, 1.24, 10.9, 1.24); rail(12.2, 1.22, 16.1, 0.94); for (let u = 8.3; u < 11; u += 0.32) rod(u, 0.3, 1.24); for (const [u, z] of [[7.35, 0.72], [7.85, 1], [12.25, 1.22], [13.55, 1.12], [14.85, 1.03], [16.05, 0.94]]) rod(u, 0, z); f.pipe(18.35, 0.1, 9.1, "#4f403a", 0.12); f.pipe(0.12, 0.1, 9.1, "#4f403a", 0.12);
-
-  // The low wing: narrow windows in pairs, then wide ones between flat pillars under a frieze
-  e.box(0, 14.39, 0, 0.3, 0.05, FOOT); for (const u of [2.4, 3.74, 5.52, 6.88]) { e.box(u - 0.56, u + 0.56, 1.2, 3.34, 0.05, TRIM); e.win(u, 0.84, 1.32, 3.22, { cols: 1, d: 0.062, shut: 0.55, shutter: "#8f8b86", frame: "#e6e5e1" }); } for (const [u0, u1] of [[1.78, 4.36], [4.9, 7.5]]) e.box(u0, u1, 1.08, 1.2, 0.14, LEDGE);
-  e.box(8.7, 14.39, 1.1, 1.24, 0.15, LEDGE); for (const [u0, u1] of [[8.8, 9.22], [11.05, 11.4], [13.1, 13.5]]) { e.box(u0, u1, 1.24, 3.2, 0.1, TRIM); e.box(u0 - 0.05, u1 + 0.05, 3.2, 3.36, 0.14, TRIM); } for (const [u, w] of [[10.14, 1.6], [12.25, 1.5], [13.94, 0.8]]) e.win(u, w, 1.26, 3.2, { cols: w > 1 ? 3 : 1, d: 0.04, shut: 0.4, shutter: "#8f8b86", frame: "#e6e5e1" });
-  e.box(8.66, 14.39, 3.88, 3.99, 0.42, LEDGE, { back: -0.05 }); e.box(8.7, 14.39, 3.99, 4.5, 0.36, TRIM, { back: -0.05 }); for (let u = 9.15; u < 14.3; u += 0.47) e.box(u, u + 0.08, 4.02, 4.46, 0.375, "#8e8078"); e.box(8.66, 14.39, 4.5, 4.62, 0.44, LEDGE, { back: -0.05 }); e.box(-0.4, 8.66, 4.22, 4.34, 0.72, "#5b5552", { back: 0.6 }); e.box(8.5, 14.39, 4.84, 4.95, 0.5, "#5b5552", { back: 0.4 });
-
-  // Backs and the other gable, which are estimated
-  const h = wall([18.6, 10.27], [0, 10.4]), k = wall([18.44, 13.6], [12.6, 13.77]), l = wall([-1.3, 10.2], [-1.3, 1.7]), t = wall([0, 10.4], [0, 0]), v = wall([-14.62, 12.41], [-14.37, 0.01]), s = wall([-8.36, 12.42], [-14.62, 12.41]), more = { ...PLAIN, sill: true, sillColor: LEDGE }; for (const u of [1.5, 4.3, 7.2, 10.2, 13.1, 16]) h.win(u, 1.05, 5.4, 7.3, more); for (const u of [7.6, 9.6, 11.6]) h.win(u, 1.05, 1.5, 3.4, more); for (const u of [1.6, 4.2]) k.win(u, 1.4, 1.2, 3, more);
-  wall([18.44, 10.29], [18.44, 13.6]).shop(0.5, 2.9, 0.4, 3.2, { n: 2 }); l.win(4.2, 1, 5.2, 6.8, more); for (const u of [4.6, 6.4]) t.win(u, 0.8, 9.2, 10.65, more); for (const u of [2, 4.8, 7.6, 10.2]) v.win(u, 1.1, 1.4, 3.1, more); for (const u of [1.6, 4.6]) s.win(u, 1.2, 1.4, 3.1, more);
-  return {
-    id: "w346627681", zero: 89.06, name: "Herrenstraße 9", shapeSources: [...sources(346627681, "Herrenstraße 9, 1, Oelde, Landkreis Warendorf.jpg"), MESH],
-    notes: `${REST} The front, the gable at the corner and the low wing follow the photo. The plaque over the door stays plain. The backs and the other gable are estimated.`, sections: b.out,
-  };
-}
-
 /** Lange Straße 45: a large shop with a white front along the street, a corner of purple brick with tall windows, and flat roofs behind them. */
 export function lange_strasse_45() {
   const b = house(441025.677, 5741754.1, -80.69), t = house(441032.373, 5741713.244, 5.89), { add, wall } = b, PLASTER = "#e9e8e4", BRICK = "#7a625b", DARK = "#6a524c", MORTAR = "#8f7c74", FRAME = "#4b4f52", COPING = "#8a908e", MEMBRANE = "#dbdad4", GRAVEL = "#a08d7c", GLASS = "#65727a", LEDGE = "#c9c9c5", TOWER = "#62504a";

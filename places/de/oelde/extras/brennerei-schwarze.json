@@ -1,0 +1,8 @@
+{
+  "id": "brennerei-schwarze",
+  "name": "Brennerei Schwarze",
+  "by": "LordV1st",
+  "checked": "2026-12-28",
+  "notes": "The laser scan took a silver tank beside the brewhouse for a tree. The model brennerei-brauhaus draws the tank itself, as the state's 3D mesh shows it.",
+  "clear": { "trees": [[[51.8252318,8.14204],[51.825232,8.142069],[51.82525,8.1420687],[51.8252498,8.1420396]]] }
+}

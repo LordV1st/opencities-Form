@@ -33,7 +33,7 @@ const L = {
 };
 
 /** Lays a surface over the map's own ground, or over the heights that `up` gives above the sea. */
-function pave(P, F, look, ring, lift, { turn = 0, up, holes = [] } = {}) {
+export function pave(P, F, look, ring, lift, { turn = 0, up, holes = [] } = {}) {
   const [o, e] = [F.park([0, 0]), F.park([1, 0])], base = (atan2(e[1] - o[1], e[0] - o[0]) * 180) / PI, back = up && backOf(F);
   P.m.lay([look.kind, look.color, look.picture, look.flat, look.under], ring.map(F.park), lift, { size: look.size, turn: base + turn, smooth: true, holes: holes.map((h) => h.map(F.park)), ...(up && { up: (x, y) => up(back([x, y])) - P.zero }) });
 }
@@ -42,7 +42,7 @@ const backOf = (F) => { const [o, a, b] = [[0, 0], [1, 0], [0, 1]].map(F.park), 
 /** A strip along a line of points, `wide` meters across. */
 const strip = (P, F, look, list, wide, lift) => list.slice(1).forEach((b, i) => { const a = list[i], l = hypot(b[0] - a[0], b[1] - a[1]), t = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], e = wide / 2; pave(P, F, look, [[a[0] + t[1] * e, a[1] - t[0] * e], [b[0] + t[1] * e, b[1] - t[0] * e], [b[0] - t[1] * e, b[1] + t[0] * e], [a[0] - t[1] * e, a[1] + t[0] * e]], lift, { turn: (atan2(t[1], t[0]) * -180) / PI }); });
 /** A low edge along a line of points that follows the ground. */
-const edge = (P, F, look, list, wide, high) => list.slice(1).forEach((b, i) => { const a = list[i], n = max(1, Math.round(hypot(b[0] - a[0], b[1] - a[1]) / 2)), at = (t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; for (let k = 0; k < n; k++) { const [p, q] = [at(k / n), at((k + 1) / n)], f = P.wall(F, p, q), z = (F.ground(p) + F.ground(q)) / 2; f.box(look, 0, f.long, z - 0.15, z + high, -wide / 2, wide / 2, { skip: "b" }); } });
+export const edge = (P, F, look, list, wide, high) => list.slice(1).forEach((b, i) => { const a = list[i], n = max(1, Math.round(hypot(b[0] - a[0], b[1] - a[1]) / 2)), at = (t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; for (let k = 0; k < n; k++) { const [p, q] = [at(k / n), at((k + 1) / n)], f = P.wall(F, p, q), z = (F.ground(p) + F.ground(q)) / 2; f.box(look, 0, f.long, z - 0.15, z + high, -wide / 2, wide / 2, { skip: "b" }); } });
 /** Shrubs that fill an outline. Those named in `list` as [x, y, radius, height] come first. */
 function bed(P, F, ring, list, { many = 0, tall = [0.8, 1.4], k = 1, soil = true } = {}) {
   if (soil && ring && !P.light) pave(P, F, L.soil, ring, 0.068);

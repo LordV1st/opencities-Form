@@ -1,0 +1,40 @@
+{
+  "id": "w346627684",
+  "name": "Brennerei Schwarze",
+  "by": "LordV1st",
+  "facts": {
+    "height": {
+      "value": 18.2,
+      "source": "https://www.gis.nrw.de/geobasis/3D_mesh/SceneServer",
+      "checked": "2026-12-28"
+    }
+  },
+  "shapeSources": [
+    "https://www.architektur-bildarchiv.de/image/Brennerei-Schwarze-Oelde-131723.html",
+    "https://www.architektur-bildarchiv.de/image/Brennerei-Schwarze-Oelde-131724.html",
+    "https://www.architektur-bildarchiv.de/image/Brennerei-Schwarze-Oelde-131725.html",
+    "https://www.architektur-bildarchiv.de/image/Brennerei-Schwarze-Oelde-131726.html",
+    "https://www.architektur-bildarchiv.de/image/Brennerei-Schwarze-Oelde-131727.html",
+    "https://www.architektur-bildarchiv.de/image/Brennerei-Schwarze-Oelde-131728.html",
+    "https://www.architektur-bildarchiv.de/image/Brennerei-Schwarze-Oelde-131729.html",
+    "https://www.architektur-bildarchiv.de/image/Brennerei-Schwarze-Oelde-131730.html",
+    "https://www.architektur-bildarchiv.de/image/Brennerei-Schwarze-Oelde-131731.html",
+    "https://www.architektur-bildarchiv.de/image/Brennerei-Schwarze-Oelde-131732.html",
+    "https://www.architektur-bildarchiv.de/image/Brennerei-Schwarze-Oelde-131733.html",
+    "https://www.architektur-bildarchiv.de/image/Brennerei-Schwarze-Oelde-131734.html",
+    "https://www.architektur-bildarchiv.de/image/Brennerei-Schwarze-Oelde-131735.html",
+    "https://www.architektur-bildarchiv.de/image/Brennerei-Schwarze-Oelde-131736.html",
+    "https://www.architektur-bildarchiv.de/image/Brennerei-Schwarze-Oelde-131737.html",
+    "https://www.architektur-bildarchiv.de/image/Brennerei-Schwarze-Oelde-131738.html",
+    "https://www.architektur-bildarchiv.de/image/Brennerei-Schwarze-Oelde-131739.html",
+    "https://www.architektur-bildarchiv.de/image/Brennerei-Schwarze-Oelde-131740.html",
+    "https://www.architektur-bildarchiv.de/image/Brennerei-Schwarze-Oelde-131741.html",
+    "https://www.architektur-bildarchiv.de/image/Brennerei-Schwarze-Oelde-131742.html",
+    "https://www.architektur-bildarchiv.de/image/Brennerei-Schwarze-Oelde-131743.html",
+    "https://www.heinze.de/architekturobjekt/anno-1664-barschule-oelde/13145614/",
+    "https://www.openstreetmap.org/way/346627684",
+    "https://www.openstreetmap.org/way/346627640",
+    "https://www.gis.nrw.de/geobasis/3D_mesh/SceneServer"
+  ],
+  "notes": "The shape is the 3D model brennerei-schwarze, and its notes say what is measured and what is assumed. The height is the top of the tall white part beside the courtyard, measured in the state's 3D mesh of 2024 over the average ground. No published height was found."
+}
