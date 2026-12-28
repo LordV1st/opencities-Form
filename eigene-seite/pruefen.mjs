@@ -1014,7 +1014,7 @@ if (what === "einwohner") {
   await settled(0);
   await page.evaluate(() => window.oelde.tap(0, 0));
   await wait(1000);
-  expect(!/Menschen/.test(await words()), "A tap still tells how many people live there after the theme is off");
+  expect(!/in diesem Feld/.test(await words()), "A tap still tells how many people live there after the theme is off");
   await finish();
 }
 
