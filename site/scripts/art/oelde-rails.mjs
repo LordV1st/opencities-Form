@@ -2,9 +2,10 @@
 // Run with: NODE_USE_ENV_PROXY=1 node site/scripts/art/oelde-rails.mjs, after oelde-line-ground.mjs. The packed form is described in packages/opencities/src/engine/rails.ts and rail-parts.ts.
 // Tracks, signals, switches and mileposts come from OpenStreetMap, heights from the state's 1 m ground model (Geobasis NRW), masts between the freight yard and the eastern end of the station from the state's aerial photo of March 2026. Farther out, masts stand every 62 m, which is an estimate. What nobody could read from these is an estimate too, such as the thickness of a bridge.
 import { writeFileSync } from "node:fs";
-import { flat, FOLDER, hypot, inside, links, median, nearest, nodes, osm, OVER, scene, segment, survey, tracksBy } from "./oelde-line.mjs";
+import { flat, FOLDER, hypot, inside, links, median, nearest, nodes, osm, OVER, REACH, scene, segment, survey, tracksBy, within } from "./oelde-line.mjs";
 import { crossings, onPlate } from "./oelde-line-under.mjs";
-import { cutAt, kit } from "./rail-kit.mjs";
+import { crossed, drawn, stops } from "./oelde-line-land.mjs";
+import { cutAt, frameOf, kit } from "./rail-kit.mjs";
 import { station } from "./oelde-station.mjs";
 import { trains } from "./oelde-trains.mjs";
 
@@ -29,13 +30,14 @@ const boxes = crossings.map((c) => {
   const free = max(BEHIND + 1, 0.42 * wingOf(drop) + 4 + ((1.9 + 1.5 * drop) * abs(slant)) / hypot(1, slant)), ring = (o) => [[a0 - slant * o, -c.left - o], [b0 + slant * o, c.right + o], [b1 + slant * o, c.right + o], [a1 - slant * o, -c.left - o]].map((p) => c.at(...p));
   return { a: [a0, a1], b: [b0, b1], slant, ring: ring(BEHIND), wide: ring(free) };
 });
-const carried = (p) => boxes.findIndex((b) => inside(b.wide, [p.x, p.y]));
+/** Which bridge carries a track at a spot, or -1 for none and -2 for the land around, where only a photo shows the ground. */
+const carried = (p) => (within(REACH)([p.x, p.y]) ? boxes.findIndex((b) => inside(b.wide, [p.x, p.y])) : -2);
 const tracks = [], shoulders = boxes.map(() => []);
 for (const [ok, kind] of [[(l) => l.used && l.main, 0], [(l) => l.used && !l.main, 1], [(l) => !l.used, 3]]) for (const line of chains(ok)) {
-  // Cut where a bridge starts and ends.
+  // Cut where a bridge or the land around starts and ends.
   const fine = [line[0]]; for (let i = 0; i + 1 < line.length; i++) { const [a, b] = [line[i], line[i + 1]], near = boxes.some((q) => hypot(q.ring[0][0] - a.x, q.ring[0][1] - a.y) < 90), n = near ? ceil(hypot(b.x - a.x, b.y - a.y) / 0.5) : 1; for (let j = 1; j <= n; j++) fine.push({ x: a.x + ((b.x - a.x) * j) / n, y: a.y + ((b.y - a.y) * j) / n, up: a.up + ((b.up - a.up) * j) / n }); }
   let piece = [fine[0]], on = carried(fine[0]);
-  const end = () => { if (piece.length < 2) return; tracks.push([on >= 0 ? 4 : kind, ...packed(thin(piece, 0.1))]); if (on >= 0 && kind < 3) shoulders[on].push(piece); };
+  const end = () => { if (piece.length < 2) return; tracks.push([on >= 0 ? 4 : on < -1 ? 5 : kind, ...packed(thin(piece, 0.1))]); if (on >= 0 && kind < 3) shoulders[on].push(piece); };
   for (const p of fine.slice(1)) { piece.push(p); const now = carried(p); if (now !== on) { end(); piece = [p]; on = now; } }
   end();
 }
@@ -151,16 +153,21 @@ function single(ds) {
   return name;
 }
 let spans = 0;
-/** Two tall masts with a cable between them, which holds the wires over every track in between. */
-function wide(ds, W) {
-  const name = `span-${++spans}`, s = k.shape(name, { ...near, to: 700, shade: true }), f = k.shape(`${name}~`, { ...distant, from: 700 }), H = 12.4, sag = (y) => H - 0.2 - 3.4 * 4 * (y / W) * (1 - y / W);
-  for (const y of [0, W]) { s.block(CONCRETE, -1.8, -0.3, [[-0.8, y - 0.8], [0.8, y - 0.8], [0.8, y + 0.8], [-0.8, y + 0.8]]).lattice(DARK, [0, y], -0.4, H, 0.95, 0.4, 0.1, 1.15); f.bar(DARK, [0, y, -1], [0, y, H], 0.42); }
-  const n = 14; for (let j = 0; j < n; j++) { const [p, q] = [(W * j) / n, (W * (j + 1)) / n]; for (const x of [-0.12, 0.12]) s.bar(DARK, [x, p, sag(p)], [x, q, sag(q)], 0.035); f.bar(DARK, [0, p, sag(p)], [0, q, sag(q)], 0.06); }
-  for (const z of [7.35, 5.75]) { s.bar(DARK, [0, 0, z], [0, W, z], 0.03); f.bar(DARK, [0, 0, z], [0, W, z], 0.05); for (const y of [0.6, W - 0.9]) s.tube(POT, [0, y, z], [0, y + 0.35, z], 0.07, 0.07, 6); }
+/** Two tall masts with a cable between them, which holds the wires over every track in between. In the land around, only their simple form is drawn. */
+function wide(ds, W, simple) {
+  const name = `span-${++spans}`, f = k.shape(`${name}~`, { ...distant, from: simple ? 0 : 700 }), H = 12.4, sag = (y) => H - 0.2 - 3.4 * 4 * (y / W) * (1 - y / W), n = 14, cable = Array.from({ length: n + 1 }, (_, j) => [(W * j) / n, sag((W * j) / n)]);
+  for (const y of [0, W]) f.bar(DARK, [0, y, -1], [0, y, H], 0.42);
+  for (let j = 0; j < n; j++) f.bar(DARK, [0, ...cable[j]], [0, ...cable[j + 1]], 0.06);
+  for (const z of [7.35, 5.75]) f.bar(DARK, [0, 0, z], [0, W, z], 0.05);
+  if (simple) return name;
+  const s = k.shape(name, { ...near, to: 700, shade: true });
+  for (const y of [0, W]) s.block(CONCRETE, -1.8, -0.3, [[-0.8, y - 0.8], [0.8, y - 0.8], [0.8, y + 0.8], [-0.8, y + 0.8]]).lattice(DARK, [0, y], -0.4, H, 0.95, 0.4, 0.1, 1.15);
+  for (let j = 0; j < n; j++) for (const x of [-0.12, 0.12]) s.bar(DARK, [x, ...cable[j]], [x, ...cable[j + 1]], 0.035);
+  for (const z of [7.35, 5.75]) { s.bar(DARK, [0, 0, z], [0, W, z], 0.03); for (const y of [0.6, W - 0.9]) s.tube(POT, [0, y, z], [0, y + 0.35, z], 0.07, 0.07, 6); }
   for (const d of ds) { s.bar(DARK, [0, d, sag(d)], [0, d, 7.35], 0.03).tube(POT, [0, d, 7.36], [0, d, 7.7], 0.07, 0.07, 6).bar(STEEL, [0, d, 7.35], [0, d, 7.15], 0.05).bar(STEEL, [0, d + 0.8, 5.95], [0, d, 5.53], 0.03).bar(STEEL, [0, d + 0.8, 5.75], [0, d + 0.8, 5.98], 0.03); }
   return name;
 }
-const place = (name, x, y, up, turn) => { k.put(name, x, y, up, turn); k.put(`${name}~`, x, y, up, turn); };
+const place = (name, x, y, up, turn) => { if (k.has(name)) k.put(name, x, y, up, turn); k.put(`${name}~`, x, y, up, turn); };
 for (const row of rows) {
   let at = along(row.s), t = cut(at);
   const free = () => t.length > 1 && [t[0].off - 3.3, t.at(-1).off + 3.3].every((o) => !boxes.some((b) => { const p = [at.x - at.s * o, at.y + at.c * o]; return inside(b.ring, p) || b.ring.some((q, i) => segment(p, q, b.ring[(i + 1) % 4])[0] < 1.6); }));
@@ -168,7 +175,7 @@ for (const row of rows) {
   if (t.length < 2) continue;
   const turn = degrees(at.c, at.s), sideOf = (p) => (p[1] - at.y) * at.c - (p[0] - at.x) * at.s, spot = (o) => [at.x - at.s * o, at.y + at.c * o], right = min(row.right ? sideOf(row.right) : Infinity, t[0].off - 2.9), left = max(row.left ? sideOf(row.left) : -Infinity, t.at(-1).off + 3.3), up = median(t.map((q) => q.up));
   const seat = isFinite(right) && row.right ? right : t[0].off - 3.3;
-  if (row.span || t.length > 4) { const ds = t.map((q) => q.off - seat); place(wide(ds, left - seat), ...spot(seat), up, turn); }
+  if (row.span || t.length > 4) { const ds = t.map((q) => q.off - seat); place(wide(ds, left - seat, !within(REACH)([at.x, at.y])), ...spot(seat), up, turn); }
   else {
     const mid = t.length / 2, lower = t.slice(0, ceil(mid)), upper = t.slice(ceil(mid)).reverse();
     place(single(lower.map((q) => shapeAt(q.off - seat))), ...spot(seat), lower[0].up, turn);
@@ -227,11 +234,37 @@ for (const e of words) {
 }
 for (const [s, o] of [[334, -11], [384, -11], [434, -12], [483, -12], [533, -12], [1047, 6], [1096, 5], [1144, 4], [1206, 2]]) { const p = spotOf(s, o), n = nearest(...p, (l) => l.used); k.put("yard-lamp", ...p, survey(...p), degrees(nodes[n.link.b].x - nodes[n.link.a].x, nodes[n.link.b].y - nodes[n.link.a].y)); }
 
-// 5. The station and the trains.
+// 5. The station, the line past Lette with its level crossings and platforms, and the trains.
 floors.push(...station(k).floors);
-const route = (spot, east) => { const l = nearest(...spot, (q) => q.main).link, ok = (q) => q.main, line = [...grow(l.b, l.a, ok).slice(2).reverse(), ...grow(l.a, l.b, ok)].map((n) => nodes[n]); if (line[0].x < line.at(-1).x !== east) line.reverse(); return line; };
+/** Half the width of a street, by its kind. */
+const HALF = { secondary: 3.5, tertiary: 3.2, unclassified: 2.7, residential: 2.7 };
+crossed.forEach((c, i) => {
+  const l = links[c.node.links[0]], turn = degrees(nodes[l.b].x - nodes[l.a].x, nodes[l.b].y - nodes[l.a].y), f = frameOf([c.x, c.y], turn), half = (parseFloat(c.road.width) || 2 * (HALF[c.road.highway] ?? 1.7)) / 2;
+  // The street in the track's own frame, always toward its left side.
+  let [p, q] = f.to([c.x + c.way[0], c.y + c.way[1]]); if (q < 0) { p = -p; q = -q; }
+  const s = k.shape(`level-crossing-${i + 1}`, { to: 900, shade: true }), at = (o, y) => { const t = (y - p * o) / q; return [p * t - q * o, y]; }, down = (u) => [...u, drawn(...f.from(u)) - c.up + 0.05], flush = (u) => [...u, 0.02], sides = [-half, half];
+  s.face(ASPHALT, ...[[-half, -2.1], [half, -2.1], [half, 2.1], [-half, 2.1]].map((u) => flush(at(...u))));
+  for (const y of [-1, 1]) s.face(ASPHALT, ...sides.map((o) => flush(at(o, y * 2.1))), ...sides.toReversed().map((o) => down(at(o, y * 8))));
+  for (const y of [-0.75, 0.75]) s.bar(STEEL, [...at(half, y), 0.02], [...at(-half, y), 0.02], 0.07, 0.05);
+  // Whoever comes along the street sees a cross to the right of it, with lights and half a barrier where the map says so. The barriers stay open. Where the street crosses another track right behind, there is none between the two.
+  for (const e of [-1, 1]) {
+    if (crossed.some((d) => { const [x, y] = f.to([d.x, d.y]); return d !== c && hypot(x, y) < 25 && y * e > 1 && d.road.name === c.road.name; })) continue;
+    const [x, y] = at(e * (half + 0.9), e * 4.4), side = (o, z, out = 0) => [x - q * o + p * e * out, y + p * o + q * e * out, z], ground = min(-0.3, down([x, y])[2]);
+    s.tube("#9a9d9f", [x, y, ground], [x, y, 3.1], 0.05, 0.05, 6);
+    for (const w of [-1, 1]) { s.bar(WHITE, side(-0.55 * w, 2.35, 0.08), side(0.55 * w, 3.05, 0.08), 0.03, 0.14); for (const r of [-1, 1]) s.bar(RED, side(r * w * 0.38, 2.7 + r * 0.242, 0.1), side(r * w * 0.56, 2.7 + r * 0.356, 0.1), 0.03, 0.145); }
+    if (!/half|full/.test(c.tags["crossing:barrier"] ?? "")) continue;
+    s.bar(BLACK, side(0, 1.75, 0.06), side(0, 2.2, 0.06), 0.28); for (const [z, color] of [[2.08, "#4b1512"], [1.87, "#5c4a12"]]) s.tube(color, side(0, z, 0.2), side(0, z, 0.23), 0.08, 0.08, 10);
+    s.bar("#8a8d8f", side(0.35, ground), side(0.35, 1), 0.4);
+    for (let j = 0, long = half / 3.4; j < 5; j++) s.bar(j % 2 ? WHITE : RED, side(0.35, 1 + j * long), side(0.35, 1 + (j + 1) * long), 0.05, 0.1);
+  }
+  k.put(`level-crossing-${i + 1}`, c.x, c.y, c.up, turn);
+});
+/** Two platforms, 0.76 m high as the map says. */
+const flats = Object.values(stops).map((ring) => ring.map(([x, y]) => ({ x, y, up: nearest(x, y, (l) => l.ref === "2013").up + 0.76 })));
+floors.push(...flats.map((ring) => [ring.map((p) => [p.x, p.y, p.up])]));
+const route = (spot, east, ok = (q) => q.main) => { const l = nearest(...spot, ok).link, line = [...grow(l.b, l.a, ok).slice(2).reverse(), ...grow(l.a, l.b, ok)].map((n) => nodes[n]); if (line[0].x < line.at(-1).x !== east) line.reverse(); return line; };
 const run = trains({ k, route, packed: (line) => packed(thin(line, 0.06)) });
-const data = { timeZone: "Europe/Berlin", ...run, tracks, platforms: [], wires, floors: floors.map((rings) => rings.map((r) => packed(r.map(([x, y, up]) => ({ x, y, up }))))), ...k.out() };
+const data = { timeZone: "Europe/Berlin", ...run, tracks, platforms: flats.map(packed), wires, floors: floors.map((rings) => rings.map((r) => packed(r.map(([x, y, up]) => ({ x, y, up }))))), ...k.out() };
 writeFileSync(`${FOLDER}rails.json`, JSON.stringify(data));
 console.log(`${tracks.length} tracks, ${masts.length} rows of masts, ${wires.length} wires, ${floors.length} floors, ${run.trips.length} trips; ${JSON.stringify(count)}; ${round(JSON.stringify(data).length / 1e3)} KB`);
 console.log(k.count().slice(0, 900));

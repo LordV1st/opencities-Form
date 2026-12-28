@@ -22,7 +22,7 @@ export type Rails = Things & {
   timeZone?: string;
   /** From when to when trains run on such a clock, in seconds after midnight. In the hours between, people see the trains of 12 hours later, as they do with buses. */
   service?: [first: number, last: number];
-  /** Tracks: 0 for a main one, 1 for the others, 2 for one on a bridge, 3 for rusty rails that no train uses, 4 for one on a bridge that `things` draws, then its line. */
+  /** Tracks: 0 for a main one, 1 for the others, 2 for one on a bridge, 3 for rusty rails that no train uses, 4 for one on a bridge that `things` draws, 5 for one through land that only a photo shows, whose banks are as pale as that photo, then its line. */
   tracks: number[][];
   platforms: number[][];
   /** Flat roofs over platforms. */
@@ -72,7 +72,7 @@ class Corners {
   }
 }
 /** What a corner belongs to, for the shader. */
-const BED = 0, SLOPE = 1, STEEL = 2, STONE = 3, EDGE = 4, LINE = 5, ROOF = 6, RUST = 1;
+const BED = 0, SLOPE = 1, PALE = 1.25, STEEL = 2, STONE = 3, EDGE = 4, LINE = 5, ROOF = 6, RUST = 1;
 
 /** The outline of a car from below one side, over the roof, to below the other: half its width, and meters above the rails. */
 const SHELL: [number, number][] = [[1.28, 0.35], [1.38, 0.7], [1.43, 1.3], [1.43, 2.7], [1.36, 3.15], [1.17, 3.53], [0.85, 3.78], [0.4, 3.9]];
@@ -133,7 +133,7 @@ export async function buildRails(data: Rails, ground: Ground, skin: Skin, rest: 
           bed.quad(beside(i, way * HALF, -0.1), beside(i + 1, way * HALF, -0.1), b, a, [0, 1, 0], [0, 0, 0, 0], v, STEEL);
         } else {
           const h = [line[i].y - feet[i][way < 0 ? 0 : 1].y, line[i + 1].y - feet[i + 1][way < 0 ? 0 : 1].y];
-          bed.quad(beside(i, way * HALF, 0.2), beside(i + 1, way * HALF, 0.2), feet[i + 1][way < 0 ? 0 : 1], feet[i][way < 0 ? 0 : 1], [out[0] * 0.55, 0.83, out[2] * 0.55], [0, 0, h[1], h[0]], v, SLOPE);
+          bed.quad(beside(i, way * HALF, 0.2), beside(i + 1, way * HALF, 0.2), feet[i + 1][way < 0 ? 0 : 1], feet[i][way < 0 ? 0 : 1], [out[0] * 0.55, 0.83, out[2] * 0.55], [0, 0, h[1], h[0]], v, track[0] === 5 ? PALE : SLOPE);
         }
       }
       if (plates) {

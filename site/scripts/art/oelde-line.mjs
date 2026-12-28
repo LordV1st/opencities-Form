@@ -25,7 +25,7 @@ export const osm = elements, byId = new Map(elements.map((e) => [`${e.type[0]}${
 // 2. The ground, meters above the map's zero.
 const tiles = new Map(), tileAt = (x, y) => tiles.get(`${x},${y}`), read = readerOf(tileAt, ZOOM);
 const pixel = ([x, y]) => { const n = 2 ** ZOOM, lat = ((CENTER[0] + y / KY) * PI) / 180; return [floor(((CENTER[1] + x / KX + 180) / 360) * n), floor(((1 - asinh(tan(lat)) / PI) / 2) * n)]; };
-async function readTiles(line, wide) {
+export async function readTiles(line, wide) {
   const wanted = new Set();
   for (const [x, y] of line) for (const i of [-wide, 0, wide]) for (const j of [-wide, 0, wide]) wanted.add(pixel([x + i, y + j]).join("/"));
   const list = [...wanted];
@@ -36,11 +36,12 @@ export const survey = (x, y) => read(CENTER[0] + y / KY, CENTER[1] + x / KX) - s
 // 3. The net. Tracks meet at the points they share on the map.
 export const nodes = [], links = [];
 const known = new Map(), nodeAt = (p, id) => { if (id !== undefined && known.has(id)) return known.get(id); const n = nodes.push({ x: p[0], y: p[1], links: [], id }) - 1; if (id !== undefined) known.set(id, n); return n; };
-for (const w of osm.filter((e) => e.type === "way" && ["rail", "disused"].includes(e.tags.railway))) {
+/** Adds a track of the map to the net, in pieces of about 10 m. `mine` says for the two ends of each stretch whether it belongs here. */
+export function lay(w, mine) {
   const line = w.geometry.map(flat), used = w.tags.railway === "rail";
   for (let i = 0; i + 1 < line.length; i++) {
     const [a, b] = [line[i], line[i + 1]];
-    if (max(abs(a[0]), abs(a[1])) > REACH || max(abs(b[0]), abs(b[1])) > REACH) continue;
+    if (!mine(a, b)) continue;
     const n = max(1, ceil(hypot(b[0] - a[0], b[1] - a[1]) / STEP));
     for (let k = 0, last = nodeAt(a, w.nodes[i]); k < n; k++) {
       const u = (k + 1) / n, next = k + 1 === n ? nodeAt(b, w.nodes[i + 1]) : nodeAt([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]);
@@ -49,12 +50,16 @@ for (const w of osm.filter((e) => e.type === "way" && ["rail", "disused"].includ
     }
   }
 }
+/** Whether a stretch lies in the part of the map whose ground was made for the tracks. */
+export const within = (reach) => (...ends) => ends.every(([x, y]) => max(abs(x), abs(y)) <= reach);
+for (const w of osm.filter((e) => e.type === "way" && ["rail", "disused"].includes(e.tags.railway))) lay(w, within(REACH));
 await readTiles(nodes.map((n) => [n.x, n.y]), 150);
 /** The top of the rails stands this much above the survey, which sees the stones between them. */
 const RAIL = 0.18;
+/** How high the rails are at a spot, by the survey. */
+export const railBy = (x, y) => median([[0, 0], [0.7, 0], [-0.7, 0], [0, 0.7], [0, -0.7]].map(([i, j]) => survey(x + i, y + j))) + RAIL;
 for (const n of nodes) {
-  const all = [[0, 0], [0.7, 0], [-0.7, 0], [0, 0.7], [0, -0.7]].map(([i, j]) => survey(n.x + i, n.y + j)).sort((p, q) => p - q);
-  n.goal = all[2] + RAIL; n.bridge = n.links.some((l) => links[l].bridge); n.weight = n.bridge ? 0 : 1; n.up = n.goal;
+  n.goal = railBy(n.x, n.y); n.bridge = n.links.some((l) => links[l].bridge); n.weight = n.bridge ? 0 : 1; n.up = n.goal;
 }
 const other = (n, l) => nodes[links[l].a] === n ? nodes[links[l].b] : nodes[links[l].a];
 const smooth = (times, stiff) => { for (let k = 0; k < times; k++) for (let i = 0; i < nodes.length; i++) { const n = nodes[k % 2 ? nodes.length - 1 - i : i]; let sum = n.goal * n.weight, all = n.weight; for (const l of n.links) { const w = (stiff * STEP) / max(links[l].long, 1); sum += other(n, l).up * w; all += w; } n.up = sum / all; } };
@@ -64,7 +69,9 @@ for (let round = 0; round < 3; round++) { for (const n of nodes) n.weight = n.br
 
 /** The tracks close to a spot. */
 const near = new Map(), CELL = 40;
-links.forEach((l) => { const [A, B] = [nodes[l.a], nodes[l.b]], k = `${floor((A.x + B.x) / 2 / CELL)},${floor((A.y + B.y) / 2 / CELL)}`; if (!near.has(k)) near.set(k, []); near.get(k).push(l); });
+/** Puts a piece of track where `tracksBy` finds it. */
+export const mark = (l) => { const [A, B] = [nodes[l.a], nodes[l.b]], k = `${floor((A.x + B.x) / 2 / CELL)},${floor((A.y + B.y) / 2 / CELL)}`; if (!near.has(k)) near.set(k, []); near.get(k).push(l); };
+links.forEach(mark);
 export function* tracksBy(x, y) { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) yield* near.get(`${floor(x / CELL) + i},${floor(y / CELL) + j}`) ?? []; }
 /** The nearest track: how far it is, how high its rails are there, and which piece it is. */
 export function nearest(x, y, which = () => true) {

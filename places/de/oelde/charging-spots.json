@@ -105,7 +105,7 @@
       {"at": [51.884786, 8.156984], "facing": 180, "guess": true, "points": [{"register": "1139551.1", "live": "DERLAESWO000901"}, {"register": "1139551.2", "live": "DERLAESWO000902"}]}
     ] },
     { "id": "suenninghausen", "name": "Sünninghausen, Dorfstraße", "street": "Dorfstraße 30", "town": "Sünninghausen", "operator": "Regioladen+", "model": "duo", "device": {"name": "Compleo DUO", "likely": "The same operator has this one in Ostenfelde, with numbers from the same series", "source": "https://www.goingelectric.de/stromtankstellen/Deutschland/Ennigerloh/Clemens-von-Nagel-Strasse-Clemens-von-Nagel-Strasse-2/84083/", "checked": "2026-12-27"}, "posts": [
-      {"at": [51.768612, 8.150617], "facing": 180, "guess": true, "points": [{"register": "1048165.1", "live": "DERLAESWO001301"}, {"live": "DERLAESWO001302"}]}
+      {"at": [51.768619, 8.150625], "facing": 90, "guess": true, "points": [{"register": "1048165.1", "live": "DERLAESWO001301"}, {"live": "DERLAESWO001302"}]}
     ] }
   ]
 }
