@@ -9,6 +9,7 @@ import { dach } from "./themen/dach.js";
 import { denkmal } from "./themen/denkmal.js";
 import { einwohner } from "./themen/einwohner.js";
 import { felder } from "./themen/felder.js";
+import { flug } from "./themen/flug.js";
 import { grenze } from "./themen/grenze.js";
 import { hitze } from "./themen/hitze.js";
 import { klima } from "./themen/klima.js";
@@ -26,7 +27,7 @@ export const GROUPS = [["unterwegs", "Unterwegs"], ["energie", "Energie und Natu
 /** What is still being made. Only a draft shows it (`bauen.mjs --ausblick`), so that people see how the menu grows. */
 const SOON = [].map((t) => ({ ...t, soon: true }));
 /** A page can do without live data, as in `bauen.mjs --ohne=a2`, and then without its theme. */
-export const THEMES = [bus, tours, charge, a2, wege, wind, solar, dach, felder, natur, hitze, klima, regen, strom, einwohner, muell, age, zeit, denkmal, grenze, bplan].filter((t) => typeof OHNE === "undefined" || !OHNE.includes(t.live));
+export const THEMES = [bus, tours, charge, a2, flug, wege, wind, solar, dach, felder, natur, hitze, klima, regen, strom, einwohner, muell, age, zeit, denkmal, grenze, bplan].filter((t) => typeof OHNE === "undefined" || !OHNE.includes(t.live));
 export const MENU = AUSBLICK ? [...THEMES, ...SOON] : THEMES;
 
 /** The theme that says what someone tapped. Several may hear the same. Then the one that is on answers, and without it the first of the menu. */

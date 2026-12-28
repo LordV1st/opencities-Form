@@ -8,9 +8,10 @@ const PATIENCE = 15_000;
  * Follows one source of `live/quellen.js` by its name, from `start` to `stop`. `onChange` hears about every new state:
  * `loading` while there is nothing to show yet, `data` with the time `at` which the provider was asked, `failed` when the last
  * question had no answer, and `fresh` as long as the data may still be shown. Without it, say that there is no current data.
+ * `here` is the same moment as `at` on the clock of this device, for what moves on from there.
  */
 export function follow(name, onChange) {
-  const state = { on: false, loading: false, failed: false, fresh: false, data: null, at: 0 };
+  const state = { on: false, loading: false, failed: false, fresh: false, data: null, at: 0, here: 0 };
   /** When the data is too old, when it is worth asking again, and the question that is on its way. */
   let ends = 0, due = 0, asking = null, timer = 0;
   const tell = () => { state.fresh = state.data !== null && Date.now() < ends; onChange(state); };
@@ -29,7 +30,7 @@ export function follow(name, onChange) {
       if (!reply.ok) throw new Error(`${reply.status} for ${name}`);
       const { at, now, next, keep, failed, data } = await reply.json();
       // The clock of a device can be wrong, so only the time that passes here counts.
-      if (asking === mine) { Object.assign(state, { data, at, failed }); ends = Date.now() + keep * 1000 - (now - at); wait = next; }
+      if (asking === mine) { const here = Date.now() - (now - at); Object.assign(state, { data, at, failed, here }); ends = here + keep * 1000; wait = next; }
     } catch (error) { if (asking === mine) { console.warn(error); state.failed = true; } }
     clearTimeout(giveUp);
     if (asking !== mine) return;

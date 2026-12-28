@@ -50,6 +50,7 @@
   <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3.500M7.500 7.500L12 3l4.500 4.500M5 12v8.500h14V12"/></symbol>
   <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
   <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6.500 8h11v3.500a5.500 5.500 0 0 1-11 0zM12 17v4"/></symbol>
+  <symbol id="i-plane" viewBox="0 0 24 24"><path d="M12 2.500c-1 0-1.500 1.200-1.500 2.700v4L3 14v2l7.500-2.300v4.300l-2 1.700v1.500l3.500-1 3.500 1v-1.500l-2-1.700v-4.300L21 16v-2l-7.500-4.800v-4c0-1.500-.5-2.700-1.500-2.700z"/></symbol>
   <symbol id="i-road" viewBox="0 0 24 24"><path d="M8.500 4L4 20M15.500 4L20 20M12 5v2.500M12 11v2.500M12 17v3"/></symbol>
   <symbol id="i-border" viewBox="0 0 24 24"><path d="M5 8l6-4 7 3 2 7-5 6-8-1-3-5z" stroke-dasharray="3.2 3.2"/></symbol>
   <symbol id="i-monument" viewBox="0 0 24 24"><path d="M3.500 9.500L12 4l8.500 5.500zM5 20h14M6.500 9.500V17M10.200 9.500V17M13.800 9.500V17M17.500 9.500V17M5.500 17h13"/></symbol>
@@ -262,6 +263,11 @@
 <!--nur a2--><template id="about-a2">
   <p>Zu sehen ist, was die Autobahn GmbH des Bundes gerade meldet: Baustellen, Sperrungen und Staus auf der Autobahn bei Oelde, dazu Meldungen im Umkreis von etwa 40 Kilometern. Sie sind meist einige Minuten alt. Kommt länger als eine Viertelstunde keine Antwort, verschwinden sie von der Karte.</p>
   <p>Lage, Länge, freie Fahrstreifen, Tempo und Zeitverlust stehen in den Meldungen. Baken, Schilder und gelbe Linien sind so aufgestellt, wie es an Baustellen üblich ist, und nicht vermessen. Die Autos sind ausgedacht, halten sich aber an die Meldungen: Sie bremsen vor Baustellen und Staus und wechseln von gesperrten Fahrstreifen auf freie. Führt eine Baustelle den Verkehr auf die Gegenfahrbahn, zeigt die Karte das nur als Text. Verkehrsfunk und Navigation ersetzt die Karte nicht.</p>
+</template><!--/nur-->
+<!--nur flug--><template id="about-flug">
+  <p>Flugzeuge senden ständig, wo sie sind und wie hoch sie fliegen. Freiwillige empfangen das mit eigenen Antennen und teilen es im offenen Netz <a href="https://www.adsb.lol/" target="_blank" rel="noopener">adsb.lol</a>. Die Karte fragt dort etwa jede Minute nach. Dazwischen fliegen die Flugzeuge auf der Karte geradeaus weiter, deshalb rücken sie manchmal ein Stück zur Seite. Wer kein Signal sendet oder von keiner Antenne empfangen wird, fehlt.</p>
+  <p>Damit man sie erkennt, sind die Flugzeuge viel zu groß gezeichnet und fliegen auf der Karte nur in einem Fünftel ihrer Höhe. Zu Fuß stehen sie dort am Himmel, wo sie wirklich sind. Die Formen und Farben sind typisch und nicht die der Fluglinie.</p>
+  <p>Von wo nach wo ein Linienflug geht, steht nicht im Signal, sondern in einem offenen Verzeichnis, das Freiwillige pflegen. Die Karte nennt Start und Ziel nur, wenn sie zu Ort und Richtung des Flugzeugs passen. Falsch sein können sie trotzdem. Bei kleinen und privaten Flugzeugen und bei Hubschraubern nennt die Karte keinen Namen und kein Ziel, und nahe am Boden zeigt sie sie nicht. Flugzeuge des Militärs lässt sie weg. Für die Navigation taugt die Karte nicht.</p>
 </template><!--/nur-->
 <template id="about-time">
   <p>Der Regler stellt nur das Licht ein. Die Sonne steht dann dort, wo sie heute um diese Uhrzeit über Oelde steht, berechnet auf etwa ein halbes Grad. Bei tiefer Sonne sind die Schatten auf der Karte kürzer als in Wirklichkeit, damit die Straßen zu erkennen bleiben. Wann die Laternen angehen, ist angenommen, und der Mond steht immer an derselben Stelle. Wetter, Busse, Züge und Autos richten sich nicht nach dem Regler.</p>

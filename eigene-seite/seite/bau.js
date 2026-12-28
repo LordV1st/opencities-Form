@@ -1,6 +1,8 @@
 // Small helpers that every part of the page uses.
 export const $ = (id) => document.getElementById(id);
 export const make = (tag, text = "", set = {}) => Object.assign(document.createElement(tag), { textContent: text }, set);
+/** A link to another site, which opens beside the map. */
+export const link = (text, href) => make("a", text, { href, target: "_blank", rel: "noopener" });
 export const icon = (id) => { const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"), use = document.createElementNS("http://www.w3.org/2000/svg", "use"); use.setAttribute("href", `#${id}`); svg.setAttribute("aria-hidden", "true"); svg.append(use); return svg; };
 /** Fills a box anew. Whoever was on a button in it with the keyboard goes on from the same button, or from what stands in its spot now, or from `rest` when nothing is left. Otherwise they would start at the top of the page again. */
 export const refill = (box, fill, rest) => {
