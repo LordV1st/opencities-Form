@@ -143,7 +143,7 @@ Was sich laufend ändert, holt nicht der Browser beim Anbieter, sondern ein klei
 
 ## TV-Modus
 
-„TV-Modus“ steht unter „Mehr“ und in der Suche. Für einen Bildschirm, den niemand bedient, etwa im Rathaus oder bei einem Fest, reicht die Adresse mit `#tv` am Ende. Dann läuft er sofort los, beginnt am Ende von vorn und lädt die Seite alle sechs Stunden neu, damit neue Fassungen ankommen. Ohne Netz versucht er es jede Minute wieder. Eine Runde dauert etwa acht Minuten.
+„TV-Modus“ steht unter „Mehr“ und in der Suche. Für einen Bildschirm, den niemand bedient, etwa im Rathaus oder bei einem Fest, reicht die Adresse mit `#tv` am Ende. Dann läuft er sofort los, beginnt am Ende von vorn und lädt die Seite alle sechs Stunden neu, damit neue Fassungen ankommen. Ohne Netz versucht er es jede Minute wieder. Eine Runde dauert etwa neun Minuten.
 
 - **Einen Halt ändern oder dazunehmen:** nur in `STOPS` in `programm.js`. Oben in der Datei steht, was die Felder bedeuten. Ein Ziel aus `ziele.js` braucht nur seinen Namen aus dem Link (`sight`) und einen Blick.
 - **Für Bildschirme im Hochformat** hat ein Halt mit `tall` einen eigenen Blick, sonst nimmt er denselben.
