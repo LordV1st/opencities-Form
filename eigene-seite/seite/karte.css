@@ -73,7 +73,6 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 #plan.large #grow,#plan:not(.large) :is(#shrink,.tip){display:none}
 #plan.large{inset:0;z-index:7;width:auto;height:auto;border-radius:0;box-shadow:none}
 #shrink{position:absolute;right:calc(10px + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top))}
-#plan .tip{position:absolute;left:0;right:0;bottom:14px;width:fit-content;max-width:calc(100% - 20px);margin:0 auto;padding:9px 14px;border-radius:22px;background:#2a1310d9;font-size:15px;text-align:center;pointer-events:none}
 
 #tools{position:absolute;right:calc(10px + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top));display:grid;gap:8px;z-index:2}
 #tools button{display:grid;place-items:center;align-content:center;gap:1px;width:58px;height:52px;padding:0;font-size:12.5px;line-height:1.1;background:var(--cream);color:var(--ink);box-shadow:var(--shade)}
@@ -91,7 +90,7 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 #weather{position:absolute;left:calc(10px + env(safe-area-inset-left));bottom:12px;z-index:2;display:flex;align-items:center;gap:7px;padding:0 13px 0 10px;font-size:15px}
 #weather:disabled{opacity:.85}
 #weather:not([hidden])+#hint{bottom:66px}
-#hint{position:absolute;left:0;right:0;bottom:12px;margin:0 auto;width:fit-content;max-width:calc(100% - 20px);z-index:3;padding:9px 14px;border-radius:22px;background:#2a1310d9;font-size:15px;text-align:center;pointer-events:none}
+#hint,#plan .tip{position:absolute;left:0;right:0;bottom:12px;margin:0 auto;width:fit-content;max-width:calc(100% - 20px);z-index:3;padding:9px 14px;border-radius:22px;background:#2a1310d9;font-size:15px;text-align:center;pointer-events:none}
 #hint:empty{padding:0}
 /* Both stand in the lower middle, so the hint waits until the notice is gone. */
 body:has(#toast:not(:empty)) #hint{opacity:0}

@@ -742,10 +742,11 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
         tag.at.y = Math.max(...under.map((o) => o.high)) + 10;
       }
       const seen = seenMarks.has(m.id), near = Boolean(s) || aimed === m.id;
-      tag.node.textContent = near ? `${seen ? "✓" : i + 1} ${m.name}` : seen ? "✓" : String(i + 1);
+      const says = near ? `${seen ? "✓" : i + 1} ${m.name}` : seen ? "✓" : String(i + 1);
+      // Measuring a tag again takes time, and a page's list has dozens of them.
+      if (tag.node.textContent !== says) { tag.node.textContent = says; tag.wide = undefined; }
       tag.node.setAttribute("aria-label", seen ? `${said} ✓` : said);
       Object.assign(tag.node.style, { background: seen ? "#1d6b4c" : "#f3c56b", color: seen ? "#fff" : "#102638", padding: near ? "0 10px" : "0" });
-      tag.wide = undefined;
       // The stop someone is on the way to asks to be clicked: its ring grows and fades, or stays still for people who prefer less motion.
       const calls = aimed === m.id && own === null;
       if (calls === Boolean(tag.ring)) return;

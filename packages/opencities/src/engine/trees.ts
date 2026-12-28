@@ -206,7 +206,7 @@ export async function treeKit({ scene, light, uniforms, defines, grown, conifers
         p.image = image; p.needsUpdate = true;
         handOver(renderer, p);
       }
-      back = time;
+      back = Math.max(back, time);
       last.set(NaN, NaN, NaN);
     },
     /** Gets the pictures of the trees that stand only in woods, with a pause after each one, because the large ones take the page a moment. */

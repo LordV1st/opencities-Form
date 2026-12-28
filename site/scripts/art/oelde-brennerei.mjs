@@ -2,7 +2,6 @@
 //   node site/scripts/art/oelde-brennerei.mjs          all of it
 //   node site/scripts/art/oelde-brennerei.mjs halle    only one model, as named in MODELS below
 // Outlines, roofs and heights come from the state's 3D mesh. The walls follow photos that were only looked at and measured: every picture on them is drawn by code.
-import { fileURLToPath } from "node:url";
 import { putOnMap } from "./oelde-park-kit.mjs";
 import { brewery } from "./oelde-brennerei-brauhaus.mjs";
 import { wings } from "./oelde-brennerei-fluegel.mjs";
@@ -15,7 +14,7 @@ import { PICTURES } from "./oelde-brennerei-pictures.mjs";
 const SOURCE = "https://www.gis.nrw.de/geobasis/3D_mesh/SceneServer", HOW = "Drawn by code after photos that were only looked at and measured. Outlines, heights and roofs follow the 3D mesh of Geobasis NRW from 2024. No picture of a real wall is used.";
 /** The way under the bridge with the sign. Both houses need it: the outline around the hall and its wings also covers the bridge, so without it the hall would stop people there. */
 const UNDER_SIGN = [{ width: 9.5, height: 5.6, ends: [S.earth([-3.4, -5.6]), S.earth([3.2, -5.6])] }];
-export const MODELS = {
+const MODELS = {
   halle: { id: "brennerei-schwarze", name: "Brennerei Schwarze", building: "w346627684", replaces: ["w346627640"], spot: S.park([12, -12]), open: false, gates: UNDER_SIGN, phone: 640, draw: (...o) => { hall(...o); wings(...o); },
     notes: `${HOW} The shop behind the arched window follows a published floor plan and photos. Estimated: every bottle and its colors, the rooms behind the other windows, the doors, gates and ramps toward the courtyard, and the ground floor of the eastern wing.` },
   brauhaus: { id: "brennerei-brauhaus", name: "Brennerei Schwarze, Brennhaus", building: "w346629287", spot: W.park([6, 12]), open: false, gates: UNDER_SIGN, draw: brewery,
@@ -28,7 +27,5 @@ export const MODELS = {
     notes: `${HOW} The old stills, the beds and their stones follow photos. Estimated: each plant and each stone, the fittings of the stills, the text on the board, and the paving and drains of the courtyard, which was a building site then.` },
 };
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const chosen = process.argv.slice(2);
-  for (const [name, { id, ...o }] of Object.entries(MODELS)) if (!chosen.length || chosen.includes(name)) await putOnMap(id, { source: SOURCE, phone: true, fine: 0.004, ...o }, PICTURES);
-}
+const chosen = process.argv.slice(2);
+for (const [name, { id, ...o }] of Object.entries(MODELS)) if (!chosen.length || chosen.includes(name)) await putOnMap(id, { source: SOURCE, phone: true, fine: 0.004, ...o }, PICTURES);

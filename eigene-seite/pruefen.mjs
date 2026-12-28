@@ -68,6 +68,8 @@ const onFoot = () => page.waitForFunction(() => document.body.classList.contains
 const apart = (a, b) => ((((a - b) % 360) + 540) % 360) - 180;
 /** Where someone on foot is, and which way they look, in degrees counted toward the west. */
 const walker = () => page.evaluate(() => { const w = window.oelde.walker(); return { x: w.at.x, z: w.at.z, facing: (w.facing() * 180) / Math.PI }; });
+/** Where on the screen the spot is that the view aims at, a little below the middle of the map. */
+const aimed = () => page.evaluate(() => { const { left, top, width, height } = document.querySelector("canvas").getBoundingClientRect(); return [left + width / 2, top + height * 0.6]; });
 /** Takes everything off the map that lies over it, for a picture of the map alone. */
 const bare = () => page.evaluate(() => { for (const id of ["menu", "over", "tools", "hint", "sheet"]) document.getElementById(id).hidden = true; });
 /** Says what went wrong, of what counts, and ends. */
@@ -895,7 +897,7 @@ if (what !== "quer") {
   await shot("touren");
   await page.evaluate(() => { const { nodes } = window.oelde.trails(); window.oelde.setCamera({ at: nodes.find((n) => n.ref === "73").at, facing: 0, distance: 900, rise: 1, lift: 6 }); if (matchMedia("(max-width:899px)").matches) document.querySelector("#close").click(); });
   await wait(3000);
-  const sign = await page.evaluate(() => { const { left, top, width, height } = document.querySelector("canvas").getBoundingClientRect(); return [left + width / 2, top + height * 0.6]; });
+  const sign = await aimed();
   await tap(sign);
   await wait(1500);
   await shot("knotenpunkt");
@@ -966,8 +968,7 @@ if (what !== "quer") {
   await page.evaluate(() => { const [t] = window.oelde.turbines().all; window.oelde.select(null); window.oelde.setCamera({ at: t.at, facing: 38, distance: 1500, rise: 0.4, lift: t.tip + 12 }); });
   await wait(3000);
   expect(await page.evaluate(() => !document.querySelector("#sheet.card:not([hidden])")), "The card of a wind turbine stays after someone let go of it");
-  // The view aims a little below the middle of the map.
-  const spot = await page.evaluate(() => { const { left, top, width, height } = document.querySelector("canvas").getBoundingClientRect(); return [left + width / 2, top + height * 0.6]; });
+  const spot = await aimed();
   await tap(spot);
   await wait(1500);
   await shot("windpunkt");

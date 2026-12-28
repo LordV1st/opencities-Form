@@ -10,7 +10,7 @@ import { plain, search } from "./suche.js";
 import { GROUPS, MENU, THEMES, fitting } from "./themen.js";
 import { weather } from "./wetterknopf.js";
 import { askCompass, canLocate, follow } from "./ortung.js";
-import { above, around as over, closest } from "./blick.js";
+import { above, around as over, closest, facingOf, viewOf } from "./blick.js";
 import { LIGHTS, lightOver } from "./licht.js";
 import { guide } from "./unterwegs.js";
 import { hinweise as NOTES } from "../korrekturen.json";
@@ -25,18 +25,14 @@ let city = null, me = null, flight = 0, /** Which of the lights is on. The map o
 
 // Messages.
 let slow = 0;
-/** What this page is. On a phone nothing else says it. */
-const hello = $("msg").querySelector(".hello");
-const say = (text, { wait = false, retry = false, first = false } = {}) => {
+const say = (text, { wait = false, retry = false } = {}) => {
   clearTimeout(slow);
   $("msg").hidden = !text;
-  $("msg").replaceChildren(...(first ? [hello] : []), ...(wait ? [make("span", "", { className: "wheel" })] : []), make("p", text ?? ""));
+  $("msg").replaceChildren(...(wait ? [make("span", "", { className: "wheel" })] : []), make("p", text ?? ""));
   if (retry) $("msg").append(make("button", "Neu laden", { className: "main", onclick: () => location.reload() }));
 };
-const loading = () => {
-  say("Oelde wird geladen …", { wait: true, first: true });
-  slow = setTimeout(() => say("Oelde wird geladen … Mit langsamem Internet dauert es etwas länger.", { wait: true, first: true }), 9000);
-};
+/** The page comes with the first message, and says what it is, because on a phone nothing else does. */
+const loading = () => { slow = setTimeout(() => { $("msg").lastElementChild.textContent = "Oelde wird geladen … Mit langsamem Internet dauert es etwas länger."; }, 9000); };
 let toasted = 0;
 /** Longer texts stay longer. */
 const toast = (text) => { clearTimeout(toasted); $("toast").textContent = text; toasted = setTimeout(() => { $("toast").textContent = ""; }, Math.max(3500, text.length * 80)); };
@@ -114,7 +110,7 @@ const showTheme = (theme, still = false) => {
   const room = frame(), near = (spots, least, many) => { const all = closest(spots, (spot) => apart(goal.at, spot), many); return all.length ? over(all, room, least) : null; };
   const pose = theme.over({ ...goal, above: (least) => above(goal, least), near }, city), { lift } = city.gaze();
   // A theme that is content with where they looked before gets exactly that view back, and not the one of the last theme.
-  const to = pose ? raised({ down: room.down, ...pose }) : goal === bound?.from ? { ...goal, facing: (-goal.angle * 180) / Math.PI } : null;
+  const to = pose ? raised({ down: room.down, ...pose }) : goal === bound?.from ? { ...goal, facing: facingOf(goal) } : null;
   if (to) { glide(to, () => { bound.landed = city.gaze().goal; }); mark(-1); bound.from = { lift, ...goal }; }
 };
 /** Opens the page of the theme that is on, or the list whose places are on the map. */
@@ -241,7 +237,7 @@ const glide = (asked, done) => {
   const pose = asked.free ? asked : city.settled(asked);
   const { at: [lat, lon], facing, distance, rise, lift } = pose, turn = ++flight, { cam, lift: high } = city.gaze();
   bound = { turn, pose };
-  const from = { lat: cam.at[0], lon: cam.at[1], facing: (-cam.angle * 180) / Math.PI, d: Math.log(cam.distance), rise: cam.rise };
+  const from = { lat: cam.at[0], lon: cam.at[1], facing: facingOf(cam), d: Math.log(cam.distance), rise: cam.rise };
   const swing = ((facing - from.facing + 540) % 360 + 360) % 360 - 180;
   const far = Math.hypot((lat - from.lat) * 111320, (lon - from.lon) * WIDE), up = Math.max(0, Math.log(Math.max(far * 0.5, 1)) - Math.max(from.d, Math.log(distance)));
   const long = calm ? 0 : Math.min(3200, 900 + far * 0.6), start = performance.now();
@@ -332,7 +328,7 @@ const stopHere = (why) => { if (!mine) return; mine.stop?.(); clearTimeout(mine.
 /** Close enough to see the houses around, or as far away as the reading may be off, in meters. */
 const around = (accuracy) => Math.min(2500, Math.max(260, accuracy * 4));
 const goHere = () => {
-  const self = mine, { cam } = city.gaze(), again = self.shown, facing = self.facing ?? self.course ?? (-cam.angle * 180) / Math.PI, distance = again ? Math.min(900, Math.max(60, cam.distance)) : around(self.accuracy);
+  const self = mine, { cam } = city.gaze(), again = self.shown, facing = self.facing ?? self.course ?? facingOf(cam), distance = again ? Math.min(900, Math.max(60, cam.distance)) : around(self.accuracy);
   clear(); mark(-1);
   const arrive = () => {
     if (mine !== self) return;
@@ -456,13 +452,13 @@ const choose = (h) => {
   if (n >= 0) aim(n);
   const halt = h.kind === "Haltestelle", note = NOTES.find((n) => n.name === h.name && n.kind === h.kind);
   city.point(halt || n >= 0 ? null : [h.lat, h.lon], h.name);
-  const pose = { at: [h.lat, h.lon], facing: 0, distance: h.far, rise: 0.75, lift: 5 };
+  const spot = { at: [h.lat, h.lon], far: h.far }, pose = viewOf(spot);
   glide(halt || /^Straße/.test(h.kind) ? pose : raised(pose), () => { if (!halt) return; const all = city.buses(), found = all?.stops.find((s) => s.name === h.name); if (!found) return; all.open({ stop: found.stop }); if ([document.body, canvas()].includes(document.activeElement)) all.enter(); });
   // The card of a stop hangs over the map, and a street has nothing to tell, so the map stays free.
   if (!note && (halt || /^Straße/.test(h.kind))) { if (!wide.matches) sheet.close(); return toMap(); }
   // What people searched for belongs to the places, even if a theme was open before.
   sheet.base(ORTE);
-  if (note) warn(note); else inform({ name: h.name, spot: { at: pose.at, far: h.far, i: -1 }, notice: h.until && `Nur noch bis ${inWords(h.until)}`, what: [h.label ?? h.kind, h.info].filter(Boolean).join(". ") });
+  if (note) warn(note); else inform({ name: h.name, spot, notice: h.until && `Nur noch bis ${inWords(h.until)}`, what: [h.label ?? h.kind, h.info].filter(Boolean).join(". ") });
 };
 $("q").addEventListener("focus", () => { hint(); delve(); wanted().catch(() => {}); if ($("q").value) { $("q").select(); look(); } });
 $("q").addEventListener("input", look);
@@ -499,7 +495,7 @@ const seen = ({ at, facing, distance, rise, lift }) => { const fine = distance <
 const share = async (spot) => {
   if (!city) return;
   const { goal, lift } = city.gaze(), still = bound?.turn === flight, theme = active?.list ? null : active, i = spot ? spot.i : still && !theme ? sight : -1;
-  const hash = i >= 0 ? SIGHTS[i].slug : `${seen(spot && farFrom(spot.at) > goal.distance * 0.4 ? { at: spot.at, facing: 0, distance: spot.far ?? 190, rise: 0.75, lift: 5 } : { ...goal, facing: (-goal.angle * 180) / Math.PI, lift })}${theme ? `&thema=${theme.id}` : ""}`;
+  const hash = i >= 0 ? SIGHTS[i].slug : `${seen(spot && farFrom(spot.at) > goal.distance * 0.4 ? viewOf(spot) : { ...goal, facing: facingOf(goal), lift })}${theme ? `&thema=${theme.id}` : ""}`;
   const url = `${location.origin}${location.pathname}#${hash}`;
   if (!mouse && navigator.share) { try { await navigator.share({ title: "Oelde erkunden", url }); return; } catch (error) { if (error.name === "AbortError") return; } }
   try { await navigator.clipboard.writeText(url); toast("Link zu dieser Ansicht kopiert"); } catch { prompt("Link zu dieser Ansicht:", url); }
@@ -531,7 +527,8 @@ const setOut = async (spot) => {
   hint(); clear(); if (!wide.matches) sheet.close();
   say("Die Straße wird geladen …", { wait: true });
   try {
-    const { goal } = city.gaze(), from = spot ? SIGHTS[spot.i] : SIGHTS.find((s) => s.walk && farFrom(cameraOf(s).at) < 25), walker = await city.explore("./figur", "figur", from?.walk ?? spot?.at ?? goal.at, (-goal.angle * 180) / Math.PI);
+    guide.names(city);
+    const { goal } = city.gaze(), from = spot ? SIGHTS[spot.i] : SIGHTS.find((s) => s.walk && farFrom(cameraOf(s).at) < 25), walker = await city.explore("./figur", "figur", from?.walk ?? spot?.at ?? goal.at, facingOf(goal));
     if (!walker) throw new Error("No street here.");
     me = walker;
     const near = (spot ? [spot] : SIGHTS).map(({ at: [lat, lon] }) => [(lon - CENTER[1]) * WIDE - me.at.x, (CENTER[0] - lat) * 111320 - me.at.z]).sort((a, b) => Math.hypot(...a) - Math.hypot(...b))[0];

@@ -9,13 +9,13 @@ const size = (large) => { $("plan").classList.toggle("large", large); map?.big(l
 export const guide = {
   get large() { return $("plan").classList.contains("large"); },
   shrink: () => size(false),
+  /** Fetches the names of the streets, which can go on while the walker loads. They are a help and nothing more, so nobody hears when they are missing. */
+  names(of) { names ??= Promise.all([of.roadFacts(), import("./strasse.js")]).then(([facts, { streetsOf }]) => { streetAt = streetsOf(facts); }).catch(() => { names = null; }); },
   async start(on, me) {
     const own = ++walk;
     city = on;
     $("plan").hidden = false;
     timer = setInterval(() => { const name = streetAt(me.at); if ($("street").textContent !== name) $("street").textContent = name; $("street").hidden = !name; }, 600);
-    // The names are a help and nothing more, so nobody hears when they are missing.
-    names ??= Promise.all([city.roadFacts(), import("./strasse.js")]).then(([facts, { streetsOf }]) => { streetAt = streetsOf(facts); }).catch(() => { names = null; });
     const small = await city.map($("small"), () => size(false)).catch((error) => { console.warn(error); return null; });
     if (own !== walk) return small?.remove();
     // Without it, nothing may cover the city or keep it at rest.

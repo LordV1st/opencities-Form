@@ -1,11 +1,11 @@
 // What stands and grows around the Marienhospital in Oelde: the square with the old bell turret, bollards, the barrier of the parking lot, the ticket machine, and the garden with the main entrance's drive on the east side.
 // Everything is on the grid of oelde-marienhospital-kit.mjs and stands on the map's own ground. Spots come from the state's aerial photo of March 2026 and from photos whose cameras were worked out.
-import { grid, pavers, pen, relief, rgb, smooth } from "./oelde-rathaus-kit.mjs";
+import { chances, grid, pavers, pen, relief, rgb, smooth, tone } from "./oelde-rathaus-kit.mjs";
 import { cloud, fromSvg, hash } from "./oelde-park-kit.mjs";
-import { chances, H, hypot, L as BASE, ledge, max, min, PI, PICTURES as SHARED, sin, tone } from "./oelde-marienhospital-kit.mjs";
-import { around, boulder, discLamp, evergreen, hoop, twigs } from "./oelde-rathaus-things.mjs";
+import { H, L as BASE, ledge, PICTURES as SHARED } from "./oelde-marienhospital-kit.mjs";
+import { around, boulder, discLamp, evergreen, hoop, pave, twigs } from "./oelde-rathaus-things.mjs";
 
-const { atan2, cos, floor } = Math;
+const { cos, floor, hypot, max, min, PI, sin } = Math;
 
 // ---- Surfaces ----
 
@@ -56,11 +56,6 @@ const L = {
 
 // ---- Parts ----
 
-/** Lays a surface over the map's own ground, a little above it. */
-function pave(P, look, ring, lift) {
-  const [o, e] = [H.park([0, 0]), H.park([1, 0])];
-  P.m.lay([look.kind, look.color, look.picture, look.flat, look.under], ring.map(H.park), lift, { size: look.size, turn: (atan2(e[1] - o[1], e[0] - o[0]) * 180) / PI, smooth: true });
-}
 /** A low curb along a line of points. */
 const curb = (P, list, { high = 0.1 } = {}) => list.slice(1).forEach((b, i) => { const a = list[i], n = max(1, Math.round(hypot(b[0] - a[0], b[1] - a[1]) / 2.5)), at = (t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; for (let k = 0; k < n; k++) { const [p, q] = [at(k / n), at((k + 1) / n)], f = P.wall(H, p, q), z = [H.ground(p), H.ground(q)]; f.solid(L.curb, [[0, z[0] - 0.1], [f.long, z[1] - 0.1], [f.long, z[1] + high], [0, z[0] + high]], -0.06, 0.06); } });
 /** Leaves that stand out all over a shape. `pick` gives a point on it and the way it faces there. */
@@ -192,12 +187,12 @@ function square(P) {
   const z = H.ground([-15, 30]);
   if (!P.light) {
     // Its paving covers the shade that the aerial photo has there.
-    pave(P, L.paving, [[-17.1, -1.6], [-7.25, -1.6], [-7.25, 8.2], [-7.3, 11.6], [-7.3, 27.2], [-2.4, 27.2], [-2.4, 30.2], [-23.9, 30.2], [-23.9, 24.1], [-17.1, 24.1]], 0.045); pave(P, L.paving, [[-7.25, -0.9], [-0.1, -0.9], [-0.1, 11.6], [-7.25, 11.6]], 0.04); pave(P, L.gravel, [[-7.2, 11.7], [-2.45, 11.7], [-2.45, 27.1], [-7.2, 27.1]], 0.05); curb(P, [[-7.25, 27.15], [-7.25, 11.65], [-2.45, 11.65]], { high: 0.09 }); curb(P, [[-2.45, 27.15], [-7.25, 27.15]], { high: 0.09 });
-    pave(P, L.bark, [[-17, -3.4], [-11.95, -3.4], [-11.95, 0.6], [-17, 0.6]], 0.05); curb(P, [[-11.9, 0.65], [-11.9, -3.45], [-17.05, -3.45]], { high: 0.08 }); pave(P, L.bark, [[-7.3, -2.9], [-0.5, -2.9], [-0.5, -0.95], [-7.3, -0.95]], 0.05);
+    pave(P, H, L.paving, [[-17.1, -1.6], [-7.25, -1.6], [-7.25, 8.2], [-7.3, 11.6], [-7.3, 27.2], [-2.4, 27.2], [-2.4, 30.2], [-23.9, 30.2], [-23.9, 24.1], [-17.1, 24.1]], 0.045); pave(P, H, L.paving, [[-7.25, -0.9], [-0.1, -0.9], [-0.1, 11.6], [-7.25, 11.6]], 0.04); pave(P, H, L.gravel, [[-7.2, 11.7], [-2.45, 11.7], [-2.45, 27.1], [-7.2, 27.1]], 0.05); curb(P, [[-7.25, 27.15], [-7.25, 11.65], [-2.45, 11.65]], { high: 0.09 }); curb(P, [[-2.45, 27.15], [-7.25, 27.15]], { high: 0.09 });
+    pave(P, H, L.bark, [[-17, -3.4], [-11.95, -3.4], [-11.95, 0.6], [-17, 0.6]], 0.05); curb(P, [[-11.9, 0.65], [-11.9, -3.45], [-17.05, -3.45]], { high: 0.08 }); pave(P, H, L.bark, [[-7.3, -2.9], [-0.5, -2.9], [-0.5, -0.95], [-7.3, -0.95]], 0.05);
   }
   // The planter in front of the tower's base, with its hedge.
   trough(P, [-8.15, -6.95, 30.2, 30.75], 1.05); trough(P, [-23.85, -22.9, 30.2, 30.75], 1.05); for (const x of [[-7.25, -6.95], [-23.85, -23.55]]) P.block(H, L.white, ...x, 30.75, 36.25, z - 0.3, z + 0.72);
-  if (!P.plain) pave(P, L.bark, [[-23.5, 30.9], [-7.3, 30.9], [-7.3, 36.25], [-23.5, 36.25]], 0.05);
+  if (!P.plain) pave(P, H, L.bark, [[-23.5, 30.9], [-7.3, 30.9], [-7.3, 36.25], [-23.5, 36.25]], 0.05);
   hedge(P, [-14.35, -8.2, 30.55, 31.9], 0.72, { k: 2 }); hedge(P, [-20.2, -14.95, 30.55, 31.9], 0.72, { k: 3 }); hedge(P, [-20.8, -14.6, 33.2, 34.6], 0.5, { look: L.green, k: 4 }); if (!P.light) hedge(P, [-14.2, -9, 33.2, 34.6], 0.5, { look: L.green, k: 5 });
   turret(P, [-21.45, 31.7]);
   hedge(P, [-16.8, -12.75, -1.35, 0.35], 1.2, { k: 6 }); hedge(P, [-16.85, -12.4, -3.05, -1.55], 0.66, { look: L.green, k: 7 }); hedge(P, [-6.9, -0.75, -2.45, -1.3], 0.52, { look: L.green, k: 8 });
@@ -230,8 +225,8 @@ function garden(P) {
     [[14, 0.8], [17.4, 0.8], [17.5, 10], [14, 10]], [[16.4, 18.2], [17.5, 18.2], [17.5, 22.6], [16.4, 22.6]], [[20, 1.1], [23.75, 1], [23.7, 4.1], [23.85, 9.4], [21.4, 11.4], [19.25, 14.4], [19.2, 6]], [[19.2, 17], [21.3, 13.5], [23.95, 11.4], [24.5, 15], [23.9, 20.4], [22, 24.4], [19.4, 24.2]],
     [[31.95, 3.05], [32.8, 2.95], [32.8, 7.4], [29.45, 11], [29.55, 16], [29.75, 22], [29.85, 26.6], [28.6, 27.2], [26, 29.3], [24.95, 28.4], [24.65, 26.8], [25.4, 23.8], [26.6, 20.5], [27.1, 16], [26.95, 8], [27.5, 7.55]], [[30.2, 26.9], [33.05, 23.9], [33.3, 27], [32.8, 29.6], [31.6, 30.2]],
   ];
-  for (const ring of bark) pave(P, L.bark, ring, 0.05);
-  for (const ring of [[[14, 10.05], [17.5, 10.05], [17.5, 18.15], [14, 18.15]], [[19.25, 14.45], [21.4, 11.45], [23.85, 9.45], [23.95, 11.35], [21.3, 13.45], [19.2, 16.95]], [[26.1, 1.75], [31.9, 3.05], [27.45, 7.5], [26.9, 7.9], [26.5, 4.4]]]) pave(P, L.gravel, ring, 0.055);
+  for (const ring of bark) pave(P, H, L.bark, ring, 0.05);
+  for (const ring of [[[14, 10.05], [17.5, 10.05], [17.5, 18.15], [14, 18.15]], [[19.25, 14.45], [21.4, 11.45], [23.85, 9.45], [23.95, 11.35], [21.3, 13.45], [19.2, 16.95]], [[26.1, 1.75], [31.9, 3.05], [27.45, 7.5], [26.9, 7.9], [26.5, 4.4]]]) pave(P, H, L.gravel, ring, 0.055);
   curb(P, [[23.8, 0.95], [23.75, 4.1], [23.9, 9.4], [24, 11.4], [24.55, 15], [23.95, 20.4], [22.05, 24.45]]); curb(P, [[26.05, 1.7], [31.9, 3], [32.87, 2.9], [32.87, 7.4], [29.5, 11]]); curb(P, [[24.6, 26.8], [25.35, 23.8], [26.55, 20.5], [27.05, 16], [26.88, 8], [26.45, 4.4], [26.05, 1.7]]);
   for (const [spot, r, h, k] of [[[31.35, 5.05], [0.42, 0.3], 0.5, 2], [[31.2, 4.35], [0.3, 0.22], 0.32, 5]]) boulder(P, H, spot, r, h, L.rock, { k, turn: 25 });
   mushroom(P, [19.72, 9.51]); mushroom(P, [19.8, 22.7], 2.7); mushroom(P, [38.9, 26.4]);

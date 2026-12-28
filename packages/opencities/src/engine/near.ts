@@ -17,21 +17,21 @@ const NEAR = 560, GONE = 1000;
 /** Buildings open one after the other, and new shadows take a picture of the whole city from the sun. So they wait until the last one stands, but no longer than this, in milliseconds. */
 const SETTLED = 4000;
 
-/** How much detail may be open at once, on a phone and on a computer. The nearest buildings get it first. */
+/** How much detail may be open at once, on a phone and on a computer. What looks largest gets it first. */
 export const ROOM = { small: { triangles: 140_000, bytes: 45e6 }, large: { triangles: 650_000, bytes: 250e6 } };
 /** What a landmark takes before its file has said so. Four out of five files for phones take less than this. One that takes more is let go again after it loads, but a higher guess would keep out landmarks that do fit. */
 const GUESS = { small: { triangles: 45_000, bytes: 8e6 }, large: { triangles: 120_000, bytes: 50e6 } };
 /** How far away a landmark seems for its size, in meters: a church 200 m away looks as large as a house at half of that, and matters more than a shed next to the house. */
 export const looks = (far: number, { x, y, z }: { x: number; y: number; z: number }) => (far * 40) / Math.min(80, Math.max(10, (y + Math.max(x, z)) / 2));
-/** Which of the open ones make room for the next, farthest first. Null when it has to wait, because closer ones fill the room. */
-export function makeRoom<T extends { cost: Cost; far: number }>(open: T[], next: { cost: Cost; far: number }, most: Cost): T[] | null {
-  const left = [...open].sort((a, b) => a.far - b.far), out: T[] = [], sum = (k: keyof Cost) => left.reduce((n, o) => n + o.cost[k], next.cost[k]);
-  while (left.length && (sum("triangles") > most.triangles || sum("bytes") > most.bytes)) {
-    // One that is about as close stays, so two never keep taking each other's place.
-    if (left[left.length - 1].far <= next.far + 60) return null;
-    out.push(left.pop()!);
-  }
-  return out;
+/** Which ones get room, what looks largest first. A light one may fit where a heavy one has to wait. One that is open stays until another looks clearly larger, so two never keep taking each other's place. */
+export function chosen<T extends { cost: Cost; far: number; open: boolean }>(all: T[], most: Cost): T[] {
+  const rank = ({ far, open }: T) => (open ? (far - 60) / 1.5 : far);
+  let { triangles, bytes } = most;
+  return [...all].sort((a, b) => rank(a) - rank(b)).filter(({ cost }) => {
+    if (cost.triangles > triangles || cost.bytes > bytes) return false;
+    triangles -= cost.triangles; bytes -= cost.bytes;
+    return true;
+  });
 }
 
 /** The files are stored compressed, so they are as small on any host. */
@@ -63,27 +63,30 @@ export function readNear(file: ArrayBuffer) {
 
 /** Swaps a landmark's plain shape for its detailed one while the view is close, one download at a time. `spots` may grow as more of the map arrives. */
 export function nearby(spots: Spot[], folder: string, host: Host, wake: () => void) {
-  const shown = new Map<number, Shown>(), failed = new Set<number>(), eye = new THREE.Vector3(), device = host.small ? "small" : "large", costs = new Map<number, Cost>(), view = new THREE.Frustum(), size = new THREE.Vector3();
-  let loading: { spot: Spot; stop: AbortController } | null = null, gone = false, stale = 0;
+  const shown = new Map<number, Shown>(), failed = new Set<number>(), eye = new THREE.Vector3(), device = host.small ? "small" : "large", costs = new Map<number, Cost>(), view = new THREE.Frustum(), size = new THREE.Vector3(), /** Where the last look around found nothing more to load. */ calm = new THREE.Vector3(NaN, NaN, NaN);
+  let loading: { spot: Spot; stop: AbortController } | null = null, gone = false, stale = 0, known = 0;
   const away = (s: Spot) => s.box.distanceToPoint(eye);
   // A long building fills more of the screen, so its detail shows from farther away.
-  const reach = (s: Spot) => NEAR + Math.max(...s.box.getSize(new THREE.Vector3()).toArray()) * 0.25;
+  const reach = (s: Spot) => NEAR + Math.max(...s.box.getSize(size).toArray()) * 0.25;
   const seems = (s: Spot) => looks(away(s), s.box.getSize(size));
-  /** What is on the screen comes first, and there what looks largest. */
-  const order = (s: Spot) => seems(s) + (view.intersectsBox(s.box) ? 0 : 2000);
 
   const drop = (s: Shown) => {
     s.away();
     shown.delete(s.spot.index);
+    calm.setX(NaN);
     if (!s.own) stale ||= performance.now();
   };
 
   const costOf = (s: Spot): Cost => costs.get(s.index) ?? (s.sections ? { triangles: s.sections.triangles, bytes: s.sections.triangles * 130 } : GUESS[device]);
-  /** Closes those that look smaller until this one fits. Whether they are on the screen doesn't count, or everything would close and open again while people turn around. */
-  const fits = (spot: Spot) => {
-    const out = makeRoom([...shown.values()].map((s) => ({ s, cost: s.cost, far: seems(s.spot) })), { cost: costOf(spot), far: seems(spot) }, ROOM[device]);
-    out?.forEach(({ s }) => drop(s));
-    return Boolean(out);
+  /** Which landmarks get room among those that are open, on their way or close. Whether one is on the screen doesn't count, or everything would close and open again while people turn around. */
+  const worth = () => chosen(spots.filter((s) => shown.has(s.index) || s === loading?.spot || (!failed.has(s.index) && away(s) < reach(s))).map((spot) => ({ spot, cost: costOf(spot), far: seems(spot), open: shown.has(spot.index) })), ROOM[device]);
+  /** Closes what has no room beside this one, what looks smallest first. False when this one itself has none, which shows only once its file says what it takes. */
+  const fits = (spot: Spot, all = worth()) => {
+    const stays = new Set(all.map((o) => o.spot)), out = [...shown.values()].filter((s) => !stays.has(s.spot)).sort((a, b) => seems(a.spot) - seems(b.spot));
+    if (!stays.has(spot)) return false;
+    const full = (k: keyof Cost) => [...shown.values()].reduce((n, s) => n + s.cost[k], costOf(spot)[k]) > ROOM[device][k];
+    while (out.length && (full("triangles") || full("bytes"))) drop(out.pop()!);
+    return true;
   };
 
   const load = async (spot: Spot) => {
@@ -137,6 +140,7 @@ export function nearby(spots: Spot[], folder: string, host: Host, wake: () => vo
       if (!stop.signal.aborted) failed.add(spot.index);
     } finally {
       if (loading?.stop === stop) loading = null;
+      calm.setX(NaN);
       if (!gone) wake();
     }
   };
@@ -166,13 +170,16 @@ export function nearby(spots: Spot[], folder: string, host: Host, wake: () => vo
     /** Looks at what is close, before each picture is drawn. */
     step(renderer: THREE.WebGLRenderer, camera: THREE.Camera) {
       eye.copy(camera.position);
-      camera.updateMatrixWorld();
-      view.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
       for (const s of [...shown.values()]) if (away(s.spot) > GONE) drop(s);
       if (loading && away(loading.spot) > GONE) { loading.stop.abort(); loading = null; }
-      if (!loading) {
-        // The first one that fits. A light one may fit where a heavy one has to wait.
-        for (const next of spots.filter((s) => !shown.has(s.index) && !failed.has(s.index) && away(s) < reach(s)).sort((a, b) => order(a) - order(b))) if (fits(next)) { void load(next); break; }
+      // While nothing changes, a look around every two meters is enough.
+      if (!loading && !(calm.distanceTo(eye) < 2 && known === spots.length)) {
+        camera.updateMatrixWorld();
+        view.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+        // Of those that will stay, the ones on the screen come first.
+        const all = worth(), wait = all.filter((o) => !o.open), next = wait.find(({ spot }) => view.intersectsBox(spot.box)) ?? wait[0];
+        if (next && fits(next.spot, all)) void load(next.spot);
+        else { calm.copy(eye); known = spots.length; }
       }
       if (stale && (!loading || performance.now() - stale > SETTLED)) { stale = 0; host.shade(); }
       const sun = host.skin.uniforms.uSun.value as THREE.Vector3;

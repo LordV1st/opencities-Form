@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { applyEdits } from "../src/engine/data.ts";
 import { checkBuilding } from "../src/check.mjs";
 import { HEAVY, lighten, SIMPLE, simpler, trianglesOf, wrong } from "../src/engine/heavy.ts";
-import { looks, makeRoom, ROOM } from "../src/engine/near.ts";
+import { chosen, looks, ROOM } from "../src/engine/near.ts";
 import { partGeometry } from "../src/engine/parts.ts";
 import { cut } from "../src/engine/squares.ts";
 
@@ -78,13 +78,15 @@ test("a square holds the simple version, and the details hold every section", ()
   assert.ok(here.length && sum(here) < sum(full));
 });
 test("close-up detail stays within its room, nearest first", () => {
-  const thing = (far, triangles = 100_000) => ({ far, cost: { triangles, bytes: 1e6 } }), most = { triangles: 250_000, bytes: 10e6 }, [a, b] = [thing(50), thing(400)];
-  assert.deepEqual(makeRoom([a], thing(100), most), []);
-  assert.deepEqual(makeRoom([a, b], thing(100), most), [b]);
-  assert.equal(makeRoom([a, b], thing(380), most), null);
-  assert.deepEqual(makeRoom([a, b], thing(500, 10_000), most), []);
+  const thing = (far, open = false, triangles = 100_000) => ({ far, open, cost: { triangles, bytes: 1e6 } }), most = { triangles: 250_000, bytes: 10e6 }, [a, b, near, beside, light] = [thing(50, true), thing(400, true), thing(100), thing(380), thing(500, false, 10_000)];
+  assert.deepEqual(chosen([near, a], most), [a, near]);
+  assert.deepEqual(chosen([b, near, a], most), [a, near]);
+  // One that is about as close as an open one waits, and once it took its place, that one waits too.
+  assert.deepEqual(chosen([beside, b, a], most), [a, b]);
+  assert.deepEqual(chosen([{ ...beside, open: true }, { ...b, open: false }, a], most), [a, { ...beside, open: true }]);
+  assert.deepEqual(chosen([a, b, light], most), [a, b, light]);
   // One building always fits, however detailed the checks let it be.
-  for (const [k, triangles] of [["small", 130_000], ["large", 260_000]]) assert.deepEqual(makeRoom([], thing(10, triangles), ROOM[k]), []);
+  for (const [k, triangles] of [["small", 130_000], ["large", 260_000]]) assert.equal(chosen([thing(10, false, triangles)], ROOM[k]).length, 1);
 });
 test("a church counts before the houses in front of it, and a shed after the house beside it", () => {
   const church = { x: 66, y: 43, z: 36 }, house = { x: 36, y: 15, z: 19 }, shed = { x: 5, y: 3, z: 10 };

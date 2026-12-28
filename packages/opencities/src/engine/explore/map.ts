@@ -60,8 +60,15 @@ export function smallMap(canvas: HTMLCanvasElement, data: SceneData, solids: Sol
       pen.strokeStyle = edge ? INK.edge : per < 5 ? INK.road : "#fffdf8";
       for (const r of shown) { pen.lineWidth = Math.max(r.width, per * (per < 5 ? 1.6 : 0.8)) + (edge ? per * 1.6 : 0); pen.beginPath(); trace(r); pen.stroke(); }
     }
-    // A city has tens of thousands of walls, so only those in the picture get a shape.
-    if (per < 6) fill(current.filter(({ box: { min, max } }) => max.x > x0 && min.x < x1 && max.z > y0 && min.z < y1).map((s) => shape(s.ring.flatMap((p) => [p.x * 2, p.y * 2]))), INK.wall);
+    // A city has tens of thousands of walls, so only those in the picture are drawn, straight from their rings.
+    if (per < 6) {
+      pen.fillStyle = INK.wall;
+      for (const { ring, box: { min, max } } of current) if (max.x > x0 && min.x < x1 && max.z > y0 && min.z < y1) {
+        pen.beginPath();
+        for (const { x, y } of ring) pen.lineTo(x, -y);
+        pen.closePath(); pen.fill();
+      }
+    }
     drawn = { x: cx, y: cy, per, w, h };
   };
   const draw = (now: number) => {

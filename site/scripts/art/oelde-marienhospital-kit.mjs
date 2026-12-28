@@ -1,7 +1,7 @@
 // What the Marienhospital in Oelde is drawn with: its grid, the surfaces and their pictures, walls of exposed concrete, windows with roller shutters, and the edges of its roofs.
 // The grid starts at the southwest corner of the south wing. x runs east along Spellerstraße, y north into the house, and heights are meters above the sea.
 // It was laid out in the state's aerial photo. The heights and windows come from photos whose cameras were worked out from the corners of the house. They were only looked at and measured: every picture is drawn by the code below.
-import { chances, frame, grid, relief, rgb, smooth, tone } from "./oelde-rathaus-kit.mjs";
+import { chances, frame, grid, relief, rgb, smooth, spotOn, tone } from "./oelde-rathaus-kit.mjs";
 import { cloud, EMPTY, fromSvg, painted } from "./oelde-park-kit.mjs";
 import { rightOf, roomLook } from "./oelde-buecherei-kit.mjs";
 
@@ -109,7 +109,7 @@ export function concreteWall(P, f, u0, u1, z0, edge, { holes = [], stain = 0, jo
     for (let i = 0; i + 1 < us.length; i++) {
       const [a, b] = [us[i], us[i + 1]], open = own.filter((h) => h[0] < b - 0.01 && h[1] > a + 0.01).sort((p, q) => p[2] - q[2]), tops = [end(a), end(b)], n = P.plain ? bays(P, b - a) : max(1, round((b - a) / 1.9));
       // One piece between a lower and an upper line, each given by its heights at both ends.
-      const piece = (rain, [c0, c1], [e0, e1]) => { for (let k = 0; k < n; k++) { const at = (t, p, q) => [a + (b - a) * t, p + (q - p) * t], [s, t] = [k / n, (k + 1) / n], four = [at(s, c0, c1), at(t, c0, c1), at(t, e0, e1), at(s, e0, e1)]; P.quad(rain ? look : L.wall, four.map(([u, z]) => f.at(u, 0, z)), { uv: four.map(([u, z]) => (rain ? [u / 4, min(0.998, max(0.002, (end(u) - z) / wet))] : [u / 2 + 40, 40 - z / 2])) }); } };
+      const piece = (rain, [c0, c1], [e0, e1]) => { for (let k = 0; k < n; k++) { const at = (t, p, q) => [a + (b - a) * t, p + (q - p) * t], [s, t] = [k / n, (k + 1) / n], four = [at(s, c0, c1), at(t, c0, c1), at(t, e0, e1), at(s, e0, e1)]; P.quad(rain ? look : L.wall, four.map(([u, z]) => f.at(u, 0, z)), { uv: four.map(([u, z]) => (rain ? [u / 4, min(0.998, max(0.002, (end(u) - z) / wet))] : spotOn(L.wall, u, z))) }); } };
       let from = low;
       for (const [, , foot, head] of [...open, []]) {
         const upper = foot === undefined ? tops : [foot, foot], dry = upper.map((z, e) => min(z, max(from, tops[e] - wet)));
@@ -130,13 +130,13 @@ export function concreteWall(P, f, u0, u1, z0, edge, { holes = [], stain = 0, jo
  */
 export function ledge(P, F, look, path, profile, { closed = false, ends = false, every: sheet = 0, seed = 3 } = {}) {
   const n = path.length, out = rightOf(path, closed), c = chances(seed * 77 + 5);
-  const at = (i, [o, z]) => [path[i][0] + out[i][0] * o, path[i][1] + out[i][1] * o, z + (path[i][2] ?? 0)], between = (a, b, t) => a.map((v, j) => v + (b[j] - v) * t), [w, h] = look.size ?? [1, 1];
+  const at = (i, [o, z]) => [path[i][0] + out[i][0] * o, path[i][1] + out[i][1] * o, z + (path[i][2] ?? 0)], between = (a, b, t) => a.map((v, j) => v + (b[j] - v) * t);
   for (let i = 0; i < (closed ? n : n - 1); i++) {
     const k = (i + 1) % n, far = hypot(path[k][0] - path[i][0], path[k][1] - path[i][1]), parts = sheet && !P.plain ? max(1, round(far / sheet)) : 1, shades = Array.from({ length: parts }, () => 0.94 + c() * 0.06);
     let up = 0;
     profile.slice(1).forEach((q, j) => {
       const p = profile[j], l = hypot(q[0] - p[0], q[1] - p[1]), four = [at(i, p), at(k, p), at(k, q), at(i, q)];
-      for (let s = 0; s < parts; s++) { const [t0, t1] = [s / parts, (s + 1) / parts]; P.quad(look, [between(four[0], four[1], t0), between(four[0], four[1], t1), between(four[3], four[2], t1), between(four[3], four[2], t0)].map((v) => F(v)), { tint: look.picture === undefined ? tone(look.color, shades[s]) : undefined, uv: [[far * t0, up], [far * t1, up], [far * t1, up + l], [far * t0, up + l]].map(([a, b]) => [a / w + 40, 40 - b / h]) }); }
+      for (let s = 0; s < parts; s++) { const [t0, t1] = [s / parts, (s + 1) / parts]; P.quad(look, [between(four[0], four[1], t0), between(four[0], four[1], t1), between(four[3], four[2], t1), between(four[3], four[2], t0)].map((v) => F(v)), { tint: look.picture === undefined ? tone(look.color, shades[s]) : undefined, uv: [[far * t0, up], [far * t1, up], [far * t1, up + l], [far * t0, up + l]].map((s) => spotOn(look, ...s)) }); }
       up += l;
     });
   }
@@ -154,9 +154,8 @@ export const rim = (P, F, path, z, { rise = 0.5, inset = 0.55, roof, closed = fa
 export function slab(P, f, u0, u1, z0, z1, { thick, cut }) {
   const look = L.white, ring = [[u0, z0], [u1, z0], [u1, z1 - cut], [u1 - cut, z1], [u0 + cut, z1], [u0, z1 - cut]];
   if (P.plain) return f.solid(look, ring, -thick, 0);
-  const c = 0.03, inner = [[u0 + c, z0 + c], [u1 - c, z0 + c], [u1 - c, z1 - cut - c * 0.4], [u1 - cut - c * 0.4, z1 - c], [u0 + cut + c * 0.4, z1 - c], [u0 + c, z1 - cut - c * 0.4]], [w, h] = look.size;
+  const c = 0.03, inner = [[u0 + c, z0 + c], [u1 - c, z0 + c], [u1 - c, z1 - cut - c * 0.4], [u1 - cut - c * 0.4, z1 - c], [u0 + cut + c * 0.4, z1 - c], [u0 + c, z1 - cut - c * 0.4]];
   f.solid(look, ring, -thick, -c, { front: true });
   f.sheet(look, inner);
-  ring.forEach((p, i) => { const j = (i + 1) % ring.length, q = ring[j]; P.quad(look, [f.at(p[0], -c, p[1]), f.at(q[0], -c, q[1]), f.at(inner[j][0], 0, inner[j][1]), f.at(inner[i][0], 0, inner[i][1])], { uv: [p, q, inner[j], inner[i]].map(([u, z]) => [u / w + 40, 40 - z / h]) }); });
+  ring.forEach((p, i) => { const j = (i + 1) % ring.length, q = ring[j]; P.quad(look, [f.at(p[0], -c, p[1]), f.at(q[0], -c, q[1]), f.at(inner[j][0], 0, inner[j][1]), f.at(inner[i][0], 0, inner[i][1])], { uv: [p, q, inner[j], inner[i]].map((s) => spotOn(look, ...s)) }); });
 }
-export { chances, hypot, max, min, PI, sin, tone };
