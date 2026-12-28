@@ -15,7 +15,7 @@ const FAST = 25;
 const calm = Boolean(globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
 
 const words = lazy(() => import("../tiefe.js"));
-const ABOVE = { depth: 0, riding: false, layer: 0, degrees: 0, finds: [] };
+const ABOVE = { depth: 0, riding: false, layer: 0, degrees: 0, finds: [], seen: [] };
 let ride = ABOVE, bore = null, story = null, page = null, told = "", asked = 0, /** The finds that a hint has named last. */ seen = null, /** Where the scan of a find is loaded from. */ scan = null;
 
 const steps = Array.from({ length: 1736 }, (_, m) => ({ get name() { return `${number(m)} Meter`; } }));
@@ -84,9 +84,9 @@ export const tiefe = {
     if (finds.length && finds !== seen) page.hint(`${finds.map((f) => story.FINDS[f.model].short).join(" oder ")} ${TAP} und von allen Seiten ansehen`);
     seen = finds;
   },
-  /** Someone tapped a find in the wall. */
-  grab(model) { const find = ride.finds.find((f) => f.model === model); if (find) hold(find); },
-  onPhoto: () => ({ theme: `Fahrstuhl in die Tiefe, ${place().shown}`, credit: `Schacht und Fahrstuhl sind erfunden. ${ride.finds.map(({ model }) => story.FINDS[model]).map(({ short, by, license }) => `${short}: ${by}, ${license}. `).join("")}Schichten: © Geowissenschaftliche Daten: Bohrungen NRW @ Geologischer Dienst NRW, 2026` }),
+  /** Someone tapped a find in the wall. The cabin may still be on its way there. */
+  grab(model) { const find = ride.seen.find((f) => f.model === model); if (find) hold(find); },
+  onPhoto: () => ({ theme: `Fahrstuhl in die Tiefe, ${place().shown}`, credit: `Schacht und Fahrstuhl sind erfunden. ${ride.seen.map(({ model }) => story.FINDS[model]).map(({ short, by, license }) => `${short}: ${by}, ${license}. `).join("")}Schichten: © Geowissenschaftliche Daten: Bohrungen NRW @ Geologischer Dienst NRW, 2026` }),
   panel(city, helpers) {
     page = helpers;
     if (!bore) return { text: "Der Boden öffnet sich gleich …" };

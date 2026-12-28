@@ -42,13 +42,13 @@ export function roomOf({ renderer, small, still, file }: Host) {
   };
 
   /** Turns the eye by hand. */
-  const turn = (across: number, along: number) => { goal.yaw += across; goal.pitch = clamp(goal.pitch + along, -STEEP, STEEP); turned = time; };
+  const turn = (across: number, along: number) => { goal.yaw += across; goal.pitch = clamp(goal.pitch + along, -STEEP, STEEP); turned = performance.now(); };
 
   return {
     scene, camera, eye, keep, drop, small, still,
     get gone() { return gone; },
     /** How long it has been since someone looked around by hand, in seconds. */
-    get rest() { return time - turned; },
+    get rest() { return (performance.now() - turned) / 1000; },
     /** A picture that repeats. Its first row is at the top, as in the file. */
     async picture(name: string, color: boolean) {
       const t = new THREE.Texture(await bitmapOf(await file(`${name}${small ? "-small" : ""}.webp`)));
@@ -86,11 +86,12 @@ export function roomOf({ renderer, small, still, file }: Host) {
     /** Turns the eye with a finger or a mouse, so that what is under it stays there. In pixels of a view this high. */
     drag(across: number, along: number, high: number) { const k = degToRad(camera.fov) / high; turn(-across * k, along * k); },
     turn,
-    zoom(by: number) { goal.zoom = clamp(goal.zoom * by, 0.45, 1.35); turned = time; },
-    /** Turns the eye toward a direction, the short way around. */
-    look(yaw: number, pitch: number) { goal.yaw += Math.atan2(Math.sin(yaw - goal.yaw), Math.cos(yaw - goal.yaw)); goal.pitch = pitch; },
-    /** The lens as it was before someone zoomed. */
-    unzoom() { goal.zoom = 1; },
+    zoom(by: number) { goal.zoom = clamp(goal.zoom * by, 0.45, 1.35); turned = performance.now(); },
+    /** Turns the eye toward a direction, the short way around, with the lens as it was before someone zoomed. Whoever wants less motion looks there at once. */
+    look(yaw: number, pitch: number) {
+      goal.yaw += Math.atan2(Math.sin(yaw - goal.yaw), Math.cos(yaw - goal.yaw)); goal.pitch = pitch; goal.zoom = 1;
+      if (still) { eye.yaw = goal.yaw; eye.pitch = pitch; zoom = 1; }
+    },
     /** Where the middle of the picture is, from 0 at the top to 1 at the bottom, for a page that covers a part of it. */
     place(at: number) { middle = at; },
     /** Moves the eye on. Whoever wants less motion sees each view at once. */

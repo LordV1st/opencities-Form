@@ -8,9 +8,9 @@ const FOLDER = new URL("../../../places/de/oelde/", import.meta.url).pathname;
 const RECORD = "https://www.bml3.nrw.de/service/bml?SERVICE=WFS&REQUEST=GetFeature&VERSION=2.0.0&TYPENAMES=bml:Borehole&SRSNAME=EPSG:25832&BBOX=442749,5742973,442849,5743073,EPSG:25832";
 
 /** The words for colors in the record, as colors. Where the record has no color, the kind of rock decides. */
-const COLORS = { h4: "#80603f", h8: "#97958b", h9: "#3b3b3e", "v1&h8": "#bbb8ab", "v2&h8": "#6d6e6b", "c3&h8": "#998b75", "h8&h9": "#4c4d50", v2: "#58595a" };
+const COLORS = { h4: "#6f5b46", h8: "#97958b", h9: "#3b3b3e", "v1&h8": "#bbb8ab", "v2&h8": "#6d6e6b", "c3&h8": "#998b75", "h8&h9": "#4c4d50", v2: "#58595a" };
 /** The kinds of rock in the record: how they look, and their color when the record has none. */
-const ROCKS = { S: ["soil", "#8d7450"], MEZ: ["marl", "#97958b"], TMZ: ["marl", "#7e7e79"], MTZ: ["marl", "#7e7e79"], FSZ: ["beds", "#a3a28f"], KSZ: ["beds", "#a3a28f"], TLF: ["shale", "#4c4d50"], TLS: ["shale", "#5a5a59"], SWZ: ["beds", "#7f7d75"], QZ: ["massive", "#a5a29a"], Z: ["marl", "#97958b"], KV: ["lost", "#6d6e6b"] };
+const ROCKS = { S: ["soil", "#857560"], MEZ: ["marl", "#97958b"], TMZ: ["marl", "#7e7e79"], MTZ: ["marl", "#7e7e79"], FSZ: ["beds", "#a3a28f"], KSZ: ["beds", "#a3a28f"], TLF: ["shale", "#4c4d50"], TLS: ["shale", "#5a5a59"], SWZ: ["beds", "#7f7d75"], QZ: ["massive", "#a5a29a"], Z: ["marl", "#97958b"], KV: ["lost", "#6d6e6b"] };
 /** How steeply the strata lie, in degrees: "5-8" at 793 m, 30 at 1,164 to 1,176 m and 10 at 1,578 m are in the record. In between they change evenly, and the direction is a guess. */
 const DIPS = [[0, 0], [475, 0], [792.9, 6.5], [1160.1, 6.5], [1160.1, 30], [1180.3, 30], [1577.6, 10], [1734.6, 10]];
 /** Where younger rock lies on worn down older rock. */

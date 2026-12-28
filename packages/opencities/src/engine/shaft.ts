@@ -76,6 +76,16 @@ export async function shaftOf({ bore, at, ground, renderer, scene, uniforms, sti
   load().catch(() => {});
   /** Hands the page's wish to the room. */
   const pass = () => { if (!room || !wish) return; if (wish.ride) room.ride(wish.ride); else room.go(wish.depth ?? BELOW); wish = null; };
+  /** Waits for the room, while the view flies toward it. When it can't be loaded, the view flies back, and whoever asked hears about it, unless the shaft is closed by then. */
+  const reach = async () => {
+    const mine = wish;
+    say(); wake();
+    try { await load(); } catch (error) {
+      if (gone || !wanted) return;
+      if (wish === mine) { wish = null; say(); wake(); }
+      throw error;
+    }
+  };
   const deep = () => wanted && !rising;
   /** From the room back over the ground. */
   const leave = () => { within = false; room?.sleep(); };
@@ -94,16 +104,16 @@ export async function shaftOf({ bore, at, ground, renderer, scene, uniforms, sti
     async go(to: number) {
       rising = to <= STARTS;
       if (rising) { wish = null; if (within) room!.go(BELOW); wake(); return; }
-      wish = { depth: Math.max(to, BELOW) };
+      wish = { depth: to };
       if (within) pass();
-      wake(); await load();
+      await reach();
     },
     /** Rides down from stop to stop and waits at each. With null it stays where it is. */
     async ride(to: number[] | null) {
       if (!to?.length) { if (within) room!.ride(null); else if (wish) wish = { depth: BELOW }; say(); wake(); return; }
       rising = false; wish = { ride: [...to] };
       if (within) pass();
-      say(); wake(); await load();
+      await reach();
     },
     /** Where the middle of what people look at is in the view, from 0 at the top to 1 at the bottom. */
     place(at: number) { middle = at; room?.place(at); wake(); },
@@ -112,8 +122,7 @@ export async function shaftOf({ bore, at, ground, renderer, scene, uniforms, sti
     /** Back over the ground at once, while a copy of the view fades. */
     up(paint: () => void) {
       if (this.inside && !still) { paint(); veil?.remove(); veil = veilOver(renderer.domElement); }
-      room?.go(BELOW);
-      leave(); dive = depth = 0; wish = null; rising = true; say(); wake();
+      leave(); room?.start(BELOW); dive = depth = 0; wish = null; rising = true; say(); wake();
     },
     /** The page shows something else, so the room gives back what its next picture can take again. */
     rest() { room?.sleep(); },
@@ -180,7 +189,7 @@ export async function shaftOf({ bore, at, ground, renderer, scene, uniforms, sti
       lining.material.stencilFunc = alone ? THREE.AlwaysStencilFunc : THREE.EqualStencilFunc;
       sky.visible = alone;
       try { paint(); } finally { for (const o of away) o.visible = true; }
-      if (!photo && dive === 1 && room && deep()) { if (!still) veil = veilOver(renderer.domElement); within = true; pass(); wake(); }
+      if (!photo && dive === 1 && room && deep()) { if (!still) veil = veilOver(renderer.domElement); within = true; room.start(BELOW); pass(); wake(); }
     },
     dispose() { gone = true; scene.remove(group); veil?.remove(); room?.dispose(); for (const o of trash) o.dispose(); },
   };

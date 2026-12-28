@@ -939,7 +939,17 @@ if (what === "tiefe") {
   await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
   await wait(1500);
   expect(!asked.length && (await shaft()) === null, `The shaft loads before anybody asks for it: ${asked[0]}`);
-  await open();
+  // Without a connection the view comes back, and people can try again.
+  if (!process.env.FAHRT) {
+    await page.route("**/shaft/kit*", (r) => r.abort());
+    await open();
+    await wait(1500);
+    await push();
+    await page.waitForFunction(() => document.querySelector("#toast").innerText.includes("Der Schacht konnte nicht geladen werden"), null, { timeout: 30_000 }).catch(() => wrong.push("Nobody says that the shaft can't be loaded"));
+    await until((s) => !s.inside && !s.riding, "After a failed start the view stays at the cabin");
+    expect((await button()).startsWith("Zum nächsten"), `After a failed start the button says ${await button()}`);
+    await page.unroute("**/shaft/kit*");
+  } else await open();
   await wait(process.env.FAHRT ? 12_000 : 5000);
   await shot(`${device}-oben`);
   expect((await button()).startsWith(process.env.FAHRT ? "Nach unten" : "Zum nächsten"), `Above the ground the button says ${await button()}`);
@@ -1008,6 +1018,15 @@ if (what === "tiefe") {
   await until((s) => s === null, "The ground stays open");
   // Whoever starts walking from down there stands on the ground, and it closes.
   await open();
+  await push();
+  let deepest = 0;
+  for (let i = 0; i < 300 && !(await shaft()).inside; i++) await wait(100);
+  for (let i = 0; i < 20; i++) { deepest = Math.max(deepest, (await shaft()).depth); await wait(100); }
+  expect(deepest < 20, `The next ride begins at ${deepest} m`);
+  // The first layer is thinner than the way into the cabin.
+  await pull(1);
+  await until((s) => Math.abs(s.depth - 1) < 0.1, "The cabin doesn't stop in the first layer");
+  await shot(`${device}-1`);
   await pull(300);
   await until((s) => s.inside && s.depth > 250, "The shaft doesn't open again");
   await press("#go");
@@ -1015,7 +1034,8 @@ if (what === "tiefe") {
   await until((s) => s === null, "The ground stays open while someone walks");
   await wait(1500);
   await shot(`${device}-zu-fuss`);
-  await finish();
+  // The connection was cut on purpose at the beginning.
+  await finish((w) => !/ERR_FAILED|Failed to fetch/.test(w));
 }
 
 if (what === "hitze") {

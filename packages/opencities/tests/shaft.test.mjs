@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { checkBore } from "../src/check.mjs";
-import { filesOf, kindOf, layerAt, SCANS, valueAt } from "../src/engine/inside/bore.ts";
+import { filesOf, kindOf, layerAt, rideAt, SCANS, valueAt } from "../src/engine/inside/bore.ts";
 import { CABIN, cabinShape, HALF, leafShape, liningShape, RIM, rimShape, ROUND, towerShape, wheelShape } from "../src/engine/shaft-shapes.ts";
 
 const about = { center: [51, 8], reach: 1000 };
@@ -42,6 +42,12 @@ test("what stands over the hole is light enough for a phone, and the cabin fits 
   // The wall of the shaft faces the people in it.
   const wall = liningShape(), at = wall.getAttribute("position"), way = wall.getAttribute("normal");
   assert.ok(at.getX(0) * way.getX(0) + at.getZ(0) * way.getZ(0) < 0);
+});
+
+test("a cabin knows what stands in front of it, and what else is in sight", () => {
+  const items = [{ model: "a", wide: 1 }], record = { layers: [[100, "marl", "#aaaaaa", "Rock"]], heat: [[0, 10], [100, 14]], finds: [{ at: 50, items }] };
+  assert.deepEqual(rideAt(record, 50, true), { depth: 50, riding: true, layer: 0, degrees: 12, finds: items, seen: items });
+  assert.deepEqual([52, 70].map((d) => { const { finds, seen } = rideAt(record, d, false); return [finds.length, seen.length]; }), [[0, 1], [0, 0]]);
 });
 
 const folder = new URL("../../../places/de/oelde/", import.meta.url);

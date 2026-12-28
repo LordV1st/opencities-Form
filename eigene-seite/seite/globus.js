@@ -85,7 +85,10 @@ export async function openGlobe({ ago, city, calm = false }) {
   const ball = new SphereGeometry(1, 128, 96), earth = new Mesh(ball, new ShaderMaterial({ uniforms, vertexShader: vertex, fragmentShader: fragment })), air = new Mesh(ball, new ShaderMaterial({ vertexShader: vertex, fragmentShader: haze, side: BackSide, transparent: true, depthWrite: false }));
   air.scale.setScalar(1.13);
   // From the oldest spot to today's, so that the line can grow along with time.
-  const curve = new CatmullRomCurve3(way.map((at) => spot(at, 1.006)).reverse()), trace = new Mesh(new TubeGeometry(curve, LAST * 4, 0.0065, 6), new MeshBasicMaterial({ color: "#ffd66b" })), whole = trace.geometry.index.count;
+  const curve = new CatmullRomCurve3(way.map((at) => spot(at, 1.006)).reverse());
+  // Every step of time gets the same share of the line, however far Oelde came in it.
+  Object.assign(curve, { getPointAt: curve.getPoint, getTangentAt: curve.getTangent });
+  const trace = new Mesh(new TubeGeometry(curve, LAST * 4, 0.0065, 6), new MeshBasicMaterial({ color: "#ffd66b" })), whole = trace.geometry.index.count;
   const pin = new Mesh(new SphereGeometry(0.024, 24, 16), new MeshBasicMaterial({ color: "#e2432c" })), ring = new Mesh(new SphereGeometry(0.033, 24, 16), new MeshBasicMaterial({ color: "#fff", side: BackSide }));
   globe.add(earth, trace, pin, ring); scene.add(globe, air);
 
@@ -100,7 +103,8 @@ export async function openGlobe({ ago, city, calm = false }) {
   const at = new Vector3(), here = () => { const i = Math.floor(time), t = time - i, [a, b] = [way[i], way[min(LAST, i + 1)]]; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; };
   function draw(dt) {
     const left = goal - time, most = (runs ? RUNS : LEAPS) * dt;
-    time = calm || abs(left) < 0.002 ? goal : time + (runs ? Math.sign(left) * min(abs(left), most) : Math.sign(left) * min(most, abs(left) * (1 - exp(-7 * dt))));
+    // Whoever wants less motion sees each time at once, but whoever lets time run wants to see it run.
+    time = (calm && !runs) || abs(left) < 0.002 ? goal : time + (runs ? Math.sign(left) * min(abs(left), most) : Math.sign(left) * min(most, abs(left) * (1 - exp(-7 * dt))));
     if (runs && time === goal) run(false);
     const spotNow = here(), seen = round(time);
     // Nobody knows for sure how far east or west a land was. So the globe turns along with Oelde, and only the way north shows.

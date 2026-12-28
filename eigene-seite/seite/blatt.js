@@ -186,12 +186,12 @@ const fill = (box, { shown, foot, columns, unit = "mm", most }) => {
   if (foot) box.querySelector("div>b").textContent = foot;
   [...box.querySelectorAll("li")].forEach((li, i) => { li.querySelector("b").style.height = `${((columns[i].value / most) * 100).toFixed(1)}%`; li.querySelector("small").textContent = `${number(columns[i].value)} ${unit}`; });
 };
-/** Fills the glasses on the page, if they are to be seen. They stay the same ones, so that the water in them rises softly. `to` moves the slider above them too, with its `at` and what is `shown`, and `note` is what the small print then says. */
+/** Fills the glasses on the page, if they are to be seen. They stay the same ones, so that the water in them rises softly. `to` moves the slider above them too, with its `at` and what is `shown`, and `note` is what the small print below the glasses then says. */
 export const pour = (now, to, note) => {
   const box = $("gauge"), input = to && $("page").querySelector(".slider input");
   if (box) fill(box, now);
   if (input) { input.value = to.at; input.setAttribute("aria-valuetext", to.shown); $("page").querySelector(".step b").textContent = to.shown; }
-  const foot = note && $("page").querySelector(":scope > .note");
+  const foot = box && note && $("page").querySelector(":scope > .note");
   if (foot && foot.textContent !== note) foot.textContent = note;
 };
 /** A slider over steps such as years, with a button on each side for the next one. Each step has a `name`, and `marks` name some of them below it, each with `at` and `name`. `at` can lie between two of them, as a time does that isn't on the quarter hour. `shown` stands above it instead of the name of its step, and `track` colors what it runs on, with `at` and `color` like `marks`. Two `sides`, like those of `buttons`, take the place of the buttons for the next step where a single step says little, such as a day. Answers the row with the name, and the slider itself. */

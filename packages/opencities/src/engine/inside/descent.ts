@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { BACK, EYE, ROUND } from "../shaft-shapes.ts";
-import { type Bore, kindOf, layerAt, rideAt, SCANS, type Stop, stopAt, valueAt } from "./bore.ts";
+import { type Bore, kindOf, layerAt, rideAt, SCANS, SEEN, type Stop, stopAt, valueAt } from "./bore.ts";
 import { LAYERS, type Rock, rockWall, SLOTS } from "./rock.ts";
 import { type Host, roomOf } from "./room.ts";
 
@@ -12,8 +12,8 @@ const RAIL = 3, RAILS = 24, SHADED = 7;
 const SHELF = { high: 1.5, deep: 1.35, out: 4.2 };
 /** The longest and shortest ride between two stops, in seconds, how fast the cabin goes in between, in meters a second, and how long it waits. */
 const RIDE = { least: 2.8, most: 11, speed: 42, waits: 9 };
-/** From how many meters away what stands at the next stop loads, and up to where the wall around a stop is in sight. */
-const NEAR = 140, SEEN = 14;
+/** From how many meters away what stands at the next stop loads. */
+const NEAR = 140;
 /** How long something that couldn't be loaded waits for its next try, in milliseconds. */
 const AGAIN = 5000;
 /** The lens: the least across and along, in degrees, on the way and in front of a find. */
@@ -21,6 +21,8 @@ const LENS = { ride: [46, 62], find: [30, 36] } as const;
 /** How far below the cabin's floor the shaft ends, once it is all the way down. */
 const UNDER = 2.4;
 const { clamp, degToRad, lerp, smoothstep } = THREE.MathUtils;
+/** What has come of several files, while others may have failed. */
+const loaded = <T>(all: PromiseSettledResult<T>[]) => all.flatMap((one) => (one.status === "fulfilled" ? [one.value] : []));
 const linear = (c: string, to = new THREE.Color()) => to.setStyle(c, THREE.LinearSRGBColorSpace).convertSRGBToLinear();
 
 /** The numbers of a depth on a plate, as beside the shafts of a mine. */
@@ -55,8 +57,12 @@ function dust(many: number) {
 }
 
 /** A ride down a borehole: people stand in the cage of a mine and look at the layers of the record, on walls of scanned rock. At some depths a scan of what lies there stands in a hollow of the wall. */
-export async function descentOf({ bore, held, wake, sky: daylight, ...host }: Way) {
-  const room = roomOf(host), { scene, eye, still, small, keep } = room, u = <T>(value: T) => ({ value });
+export async function descentOf({ bore, held, wake, sky, ...host }: Way) {
+  const room = roomOf(host);
+  try { return await furnished(room, { bore, held, wake, sky }); } catch (error) { room.dispose(); throw error; }
+}
+async function furnished(room: ReturnType<typeof roomOf>, { bore, held, wake, sky: daylight }: Omit<Way, keyof Host>) {
+  const { scene, eye, still, small, keep } = room, u = <T>(value: T) => ({ value });
   const blank = keep(new THREE.Texture()), slots: string[] = Array(SLOTS).fill(""), many = <T>(make: () => T) => Array.from({ length: LAYERS }, make);
   const rock: Rock = {
     uDepth: u(0), uSpeed: u(0), uEnd: u(many(() => 1e6)), uTint: u(many(() => new THREE.Color())), uLook: u(many(() => new THREE.Vector3())), uScan: u(slots.map(() => new THREE.Vector4(8, 0, 1, 0))),
@@ -103,14 +109,15 @@ export async function descentOf({ bore, held, wake, sky: daylight, ...host }: Wa
   const fetchRock = async (kind: string) => {
     if (loading.has(kind) || slots.includes(kind) || waiting(kind)) return;
     loading.add(kind);
-    try {
-      const scans = await Promise.all([room.picture(`rock-${kind}-color`, true), room.picture(`rock-${kind}-normal`, false), room.picture(`rock-${kind}-more`, false)]), i = slots.findIndex((s) => !wanted.includes(s));
-      // The cabin has gone on, and the rock around it needs all the room.
-      if (room.gone || i < 0) return scans.forEach(room.forget);
-      [rock.uColor, rock.uNormal, rock.uMore].forEach(({ value }, k) => { if (slots[i]) room.forget(value[i]!); value[i] = scans[k]; });
-      slots[i] = kind; rock.uScan.value[i].set(...SCANS[kind]);
-      fresh = true; wake();
-    } catch { /* The rock beside it shows instead. */ later.set(kind, performance.now() + AGAIN); } finally { loading.delete(kind); }
+    const scans = loaded(await Promise.allSettled([room.picture(`rock-${kind}-color`, true), room.picture(`rock-${kind}-normal`, false), room.picture(`rock-${kind}-more`, false)])), i = slots.findIndex((s) => !wanted.includes(s));
+    loading.delete(kind);
+    // Without all three the rock beside it shows instead.
+    if (scans.length < 3) later.set(kind, performance.now() + AGAIN);
+    // The cabin may have gone on, and then the rock around it needs all the room.
+    if (room.gone || i < 0 || scans.length < 3) return scans.forEach(room.forget);
+    [rock.uColor, rock.uNormal, rock.uMore].forEach(({ value }, k) => { if (slots[i]) room.forget(value[i]!); value[i] = scans[k]; });
+    slots[i] = kind; rock.uScan.value[i].set(...SCANS[kind]);
+    fresh = true; wake();
   };
   const around = (depth: number) => { const from = layerAt(bore, Math.max(0, depth - 14)), to = layerAt(bore, depth + 18); return bore.layers.slice(from, to + 1).map((_, i) => scanAt(from + i)); };
   /** Hands the layers around the cabin to the wall. */
@@ -133,7 +140,7 @@ export async function descentOf({ bore, held, wake, sky: daylight, ...host }: Wa
   const furnish = (stop: Stop) => {
     const stand = { group: new THREE.Group(), ready: false };
     stands.set(stop, stand);
-    void Promise.all(stop.items.map(async ({ model: name, wide, turn: t = [0, 0, 0], x = 0 }) => {
+    void Promise.allSettled(stop.items.map(async ({ model: name, wide, turn: t = [0, 0, 0], x = 0 }) => {
       const model = await room.model(`find-${name}`), item = new THREE.Group(), box = new THREE.Box3(), size = new THREE.Vector3(), middle = new THREE.Vector3();
       model.rotation.set(...(t.map(degToRad) as [number, number, number]));
       box.setFromObject(model).getSize(size); box.getCenter(middle);
@@ -143,7 +150,11 @@ export async function descentOf({ bore, held, wake, sky: daylight, ...host }: Wa
       holder.position.y = box.min.y - middle.y + 0.04; holder.castShadow = true;
       item.add(model, holder); item.position.set(x, 0, 0); item.userData.find = name;
       stand.group.add(item);
-    })).then(() => { if (room.gone || !stands.has(stop)) return room.drop(stand.group); shelves.add(stand.group); stand.ready = fresh = true; wake(); }, () => { stands.delete(stop); later.set(String(stop.at), performance.now() + AGAIN); });
+    })).then((made) => {
+      if (loaded(made).length < made.length) { stands.delete(stop); later.set(String(stop.at), performance.now() + AGAIN); }
+      if (room.gone || !stands.has(stop)) return room.drop(stand.group);
+      shelves.add(stand.group); stand.ready = fresh = true; wake();
+    });
   };
   /** Loads the stops in sight, the next one each way, and the one where a ride goes. A phone has no room for more. */
   const stops = (depth: number) => {
@@ -213,7 +224,7 @@ export async function descentOf({ bore, held, wake, sky: daylight, ...host }: Wa
     spot.intensity = first ? 26 * (1 - smoothstep(far(first), 1, 6)) : 0;
     if (first) { const y = depth - first.at; spot.position.set(0.6, y + 2.75, -2.2); spot.target.position.set(0, y + SHELF.high, -SHELF.out); }
     // Someone who arrives looks at the find, unless they are looking around by themselves.
-    if (here !== at) { at = here; if (here && room.rest > 1.5) { room.look(degToRad(here.facing ?? 0), -0.07); room.unzoom(); } }
+    if (here !== at) { at = here; if (here && room.rest > 1.5) room.look(degToRad(here.facing ?? 0), -0.07); }
     const facing = here?.items.length && Math.cos(eye.yaw) > 0.72 ? 1 : 0;
     focus = still ? facing : focus + (facing - focus) * Math.min(1, flow * 2.2);
     const out = lerp(BACK, 1.12, focus), shake = still ? 0 : rush * 0.006, e = eye.yaw;
@@ -238,6 +249,8 @@ export async function descentOf({ bore, held, wake, sky: daylight, ...host }: Wa
     turn: room.turn, drag: room.drag, zoom: room.zoom, place: room.place, sleep: room.sleep, camera: room.camera,
     get depth() { return depth; },
     now: () => rideAt(bore, depth, Boolean(line)),
+    /** Starts at a depth, without a way there, and loads what is around it. */
+    start(at: number) { halt(); set(at); settle(0); },
     /** Goes to a depth right away, and ends a ride. */
     go(to: number) { halt(); goal = clamp(to, 0, bore.deep); if (still) set(goal); },
     /** Rides from stop to stop and waits at each. With null it stays where it is. */

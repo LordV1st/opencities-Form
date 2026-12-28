@@ -101,6 +101,8 @@ test("the sheet follows the cabin, and the button says what comes next", async (
   moved(bore.deep, false); moved(bore.deep, true); moved(bore.deep, false);
   assert.equal(tiefe.panel(city, page).gauge.button.label, "Nach oben");
   assert.match(tiefe.onPhoto().credit, /Geologischer Dienst NRW/);
+  // A find that is in sight between two stops can be opened too, and a photo names who made its scan.
+  moved(602, false); assert.match(tiefe.onPhoto().credit, /Ammonit: Museo \[UV\] Historia Natural, CC BY 4\.0/); assert.deepEqual(tiefe.panel(city, page).choices, []);
   tiefe.off(city); assert.deepEqual(asked.at(-1), { on: false });
 });
 
