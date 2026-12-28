@@ -96,9 +96,9 @@ test("a tower of struts stands on four legs", () => {
   assert.ok(Math.abs(box.max.x - foot) < 0.3 && Math.abs(box.max.y - 76) < 0.2, "as wide as in the aerial photo");
 });
 
-const stand = (still = false) => {
+const stand = (still = false, scene = new THREE.Scene()) => {
   const uniforms = { uSun: { value: new THREE.Vector3(-0.6, 0.6, 0.5).normalize() }, uNight: { value: 0 } }, spot = ([lat, lon]) => [(lon - center[1]) * 68800, -(lat - center[0]) * 111320];
-  return turbinesOf({ file: file(), ground: (x) => x * 0.01, scene: new THREE.Scene(), uniforms, scale: { value: 900 }, dense: () => 1, spot, still, wake() {} });
+  return turbinesOf({ file: file(), ground: (x) => x * 0.01, scene, uniforms, scale: { value: 900 }, dense: () => 1, spot, still, wake() {} });
 };
 
 test("rotors turn, small ones faster, and stand still for people who prefer less motion", () => {
@@ -113,6 +113,16 @@ test("up close a turbine shows every part, one new type in a frame, and its plai
   assert.deepEqual(close(), []); near(a); assert.ok(close().includes("SEE1"));
   near(plan); assert.ok(!close().includes("SEE2"), "one that is only planned waits until someone asks"); t.plan(true); t.step(1, 0); near(plan); assert.ok(close().includes("SEE2"));
   t.step(0, 0, new THREE.Vector3(0, 9000, 0)); assert.deepEqual(close(), []); t.dispose();
+});
+
+test("blades stay on their hub when the wind turns while nobody sees them", () => {
+  const scene = new THREE.Scene(), t = stand(false, scene), blades = [], at = new THREE.Vector3(), [, , plan] = t.status();
+  scene.traverse((o) => { if (o.isInstancedMesh && o.material.defines?.BLADES && o.material.defines.GHOST) blades.push(o); });
+  const before = t.facing; t.step(0.04); t.blow([0, 8]); for (let i = 0; i < 700; i++) t.step(0.05);
+  assert.ok(Math.abs(t.facing - before) > 90); t.plan(true); t.step(0.05, 0);
+  const m = new THREE.Matrix4(); blades[0].getMatrixAt(0, m); at.setFromMatrixPosition(m);
+  const ahead = sizesOf({ model: "Enercon E-160", hub: 164, rotor: 163 }).ahead, a = (t.facing * Math.PI) / 180;
+  assert.ok(Math.hypot(at.x - plan.x - Math.sin(a) * ahead, at.z - plan.z + Math.cos(a) * ahead) < 0.05); t.dispose();
 });
 
 test("planned turbines show only when someone asks", () => {

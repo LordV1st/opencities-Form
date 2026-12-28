@@ -178,8 +178,8 @@ export function turbinesOf({ file, ground, scene, uniforms, scale, dense, spot, 
   return {
     get chosen() { return chosen; },
     choose(id: string | null) { chosen = every.find((s) => s.turbine.id === id)?.turbine ?? null; for (const p of parks) p.seat(); dots.choose(every.findIndex((s) => s.turbine === chosen)); if (chosen && !chosen.since) this.plan(true); wake(); return chosen && facts(chosen); },
-    /** Shows or hides the turbines that aren't built yet. */
-    plan(show: boolean) { wanted = show && Boolean(planned); if (still && planned) planned.uShow.value = Number(wanted); if (!wanted && chosen && !chosen.since) this.choose(null); wake(); },
+    /** Shows or hides the turbines that aren't built yet. Their blades stand still while nobody sees them, so they first catch up with a wind that has turned. */
+    plan(show: boolean) { wanted = show && Boolean(planned); if (wanted) planned!.swing(); if (still && planned) planned.uShow.value = Number(wanted); if (!wanted && chosen && !chosen.since) this.choose(null); wake(); },
     get planned() { return wanted; },
     /** Turns them into the wind and lets them run as fast as it blows, in meters a second to the east and the south. Null is a usual breeze. */
     blow(next: Effects["wind"]) {
