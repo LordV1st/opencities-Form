@@ -34,6 +34,14 @@ test("every photo names its sources, and all of the words are on it", () => {
   }
 });
 
+test("a long title stays on a tall photo, in letters larger than those of the sources", () => {
+  for (const [width, height] of [[219, 390], [397, 706], [2160, 3840]]) {
+    const lines = write(width, height, wordsOf({ host: "oelde.example", theme: "Bäume und Felder wie am 28. September 2026" })), title = lines.at(-1);
+    assert.ok(title.x + title.wide <= width - title.x + 0.01, `The title is ${title.wide} of ${width} wide`);
+    assert.ok(title.wide / title.text.length > lines[0].wide / lines[0].text.length);
+  }
+});
+
 test("the words on the frame break where those on the photo do", () => {
   const words = wordsOf({ host: "oelde.example" });
   assert.deepEqual(write(390, 706, words).map((l) => l.text), write(390 * 5, 706 * 5, words).map((l) => l.text));

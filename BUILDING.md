@@ -563,6 +563,18 @@ What we learned:
 - **Winter barley is harvested by the middle of July,** so about 70 of 100 such fields show stubble in summer, with straw in rows or in bales. The [German farmers' association](https://www.bauernverband.de/sites/default/files/dbv_news/5630/PM_-_091_PM_Erster_Erntebericht.pdf) reported on 20 July 2023 that this harvest was nearly over. Which field is harvested is made up.
 - **What is estimated:** the colors, how tall crops are, the tractor lanes and how wide the headlands are, each single plant, tree and bale, which fields are harvested, and the way of the rows on fields without a clear photo. The report says what a farmer planned, not what stands there today. Never show who farms a field.
 
+### Trees and fields through the year
+
+`city.calendar({ day: 115, crops: { rape: { bloom: 96 } }, trees: { birch: { leaf: 92 } } })` shows a place on a day of the year, and `null` shows it as always. Whatever a page doesn't name follows dates that are usual in the north of Germany. `eigene-seite/seite/themen/natur.js` is the example, with what observers wrote down in 1976 and in 2026. The code loads only when a page asks for it.
+
+- **Fields change by stages.** `engine/seasons.ts` turns the days when a crop is sown, in bloom, ripe and cut into a few looks through the year, and mixes the two around the day. A stage that nobody knows lies between its neighbors as it usually does.
+- **A tree's pictures show it in summer.** For other days the shader recolors its leaves, takes them away one by one and draws a fan of branches where the crown was. A leaf is told from wood by its color, and the leaves of young trees are nearly gray, so compare green with red and blue together, and do it before the tint of the kind. Otherwise a copper beech turns green.
+- **It costs nothing where nobody uses it.** The trees' shaders get these lines only while a calendar shows, through the define `YEAR`. They are built ahead when a page first asks, with the shapes that they paint, because the map would stand still for a moment otherwise.
+- **Every tree has its own week,** and trees move to a new day step by step. Fields of one crop change together, because the dates hold for a region and not for a field.
+- **What is estimated:** the colors, how long a bloom lasts, how tall a crop is on a day, and all dates that a page doesn't give. After its harvest a field gets the same crop again.
+- **Never trust a single observer.** At first the dates came from the one station near Oelde. More than a third of them, 53 of 138, lay outside what nine in ten stations within 60 km had written down: rape was said to bloom on 20 May 1976, and the harvest came 41 days later. The weather service marks such dates as right. So each date is now the middle of all stations within 60 km, and at least five of them must have one.
+- **A station can lead to a person.** Volunteers watch at home, so leave out the number, name and spot of a station.
+
 ## Kinds of trees in the woods
 
 `npm run woods` gives the trees in `trees.bin` their kind, where a state has mapped its woods. `places/de/oelde` is the example: of its 88,306 trees, 38,101 have one. Only North Rhine-Westphalia so far.

@@ -51,6 +51,8 @@ export const KINDS = [...(Object.keys(KIND) as (keyof typeof KIND)[]), "cut"] as
 export const CUT = KINDS.length - 1;
 /** Crops with trunks and branches. They stand one by one, on grass, and are drawn from much farther away than other plants. */
 export const WOODY = [KIND.orchard, KIND.berries, KIND.nursery, KIND.firs, KIND.coppice] as number[];
+/** Crops that leave stubble behind when they are harvested. */
+export const STUBBLED = [KIND.wheat, KIND.barley, KIND.rye, KIND.oats, KIND.rape, CUT] as number[];
 /** The share of early grain that still stands in the middle of July. */
 const UNCUT = 0.3;
 

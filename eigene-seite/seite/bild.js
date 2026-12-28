@@ -32,7 +32,9 @@ export const sign = (g, width, height, { title, credits }) => {
   g.fillRect(0, height - high * 1.5, width, high * 1.5);
   g.fillStyle = "#fff"; g.textBaseline = "alphabetic";
   lines.forEach((line, i) => g.fillText(line, edge, height - edge - (lines.length - 1 - i) * step));
-  g.font = `700 ${size * 1.45}px ${FONT}`;
+  // The title has one line, so a long one gets smaller letters on a tall picture.
+  const bold = (tall) => { g.font = `700 ${tall}px ${FONT}`; return g.measureText(title).width; }, long = bold(size * 1.45);
+  if (long > width - edge * 2) bold((size * 1.45 * (width - edge * 2)) / long);
   g.fillText(title, edge, height - edge - lines.length * step - size * 0.35);
 };
 /** What the file is called: the time in Oelde, so that two never have the same name. */

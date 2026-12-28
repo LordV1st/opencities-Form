@@ -44,6 +44,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { closed as gone, moved, renamed } from "./korrigieren.mjs";
 import { minutesAt, STEP, sunAt, wordOf } from "./seite/licht.js";
+import { wordsOf } from "./seite/natur.js";
 import { serve } from "./zeigen.mjs";
 
 const { chromium } = (() => { const need = createRequire(import.meta.url); try { return need("playwright"); } catch { return need("playwright-core"); } })();
@@ -57,9 +58,9 @@ const browser = await chromium.launch({ ...(process.env.CHANNEL && { channel: pr
 const context = await browser.newContext({ ...SCREENS[process.env.GERAET ?? what], deviceScaleFactor: Number(process.env.SCHARF ?? (what === "zoom" ? 2 : 1)), locale: "de-DE", timezoneId: "Europe/Berlin",
   // Without movement, a new sky is there at once instead of after minutes, the camera is where it is going, and the keyboard gets its answers in time.
   ...(["wetter", "tageszeit", "tastatur", "naeher", "nah", "regen"].includes(what) && { reducedMotion: "reduce" }) }), page = await context.newPage();
-let loaded = 0, /** Whether anything asked for the file with the solar power of the roofs. */ roofs = false, /** The same for the ways to the shops. */ ways = false;
+let loaded = 0, /** Whether anything asked for the file with the solar power of the roofs. */ roofs = false, /** The same for the ways to the shops. */ ways = false, /** And for the calendar of nature. */ nature = false;
 page.on("request", (r) => { if (!/^(blob|data):/.test(r.url()) && !r.url().startsWith(home)) wrong.push(`asks another site: ${r.url()}`); });
-page.on("request", (r) => { roofs ||= /\/daecher[^/]*\.json$/.test(r.url()); ways ||= /\/wege-[^/]*\.js$/.test(r.url()); });
+page.on("request", (r) => { roofs ||= /\/daecher[^/]*\.json$/.test(r.url()); ways ||= /\/wege-[^/]*\.js$/.test(r.url()); nature ||= /\/naturkalender-[^/]*\.js$/.test(r.url()); });
 page.on("response", (r) => { loaded += Number(r.headers()["content-length"] ?? 0); if (r.status() >= 400 && !r.url().endsWith("/gibt-es-nicht")) wrong.push(`${r.status()}: ${r.url()}`); });
 page.on("console", (m) => { if (m.type() === "error" && !/gibt-es-nicht|404/.test(m.text() + m.location().url)) wrong.push(`error: ${m.text()}`); });
 page.on("pageerror", (e) => wrong.push(`error: ${e.message}`));
@@ -1038,7 +1039,8 @@ await page.waitForSelector("#hits li");
 await shot("suche");
 // Whoever typed with a phone's own keyboard gets no rings for the keys around the map, and whoever steers it with the keys does.
 const rings = async (should, when) => { await wait(300); expect(await page.evaluate(() => ["::before", "::after"].every((part) => getComputedStyle(document.querySelector("#city"), part).content !== "none")) === should, `${when}, the map ${should ? "doesn't show" : "still shows"} its rings for the keys`); };
-await page.locator("#q")[what === "computer" ? "click" : "tap"]();
+// Without a graphics card the city center takes a while to answer.
+await page.locator("#q")[what === "computer" ? "click" : "tap"]({ timeout: 120_000 });
 await page.waitForSelector("#hits li");
 await page.press("#q", "Enter");
 await rings(false, "After a search");
@@ -1224,6 +1226,29 @@ if (what !== "quer") {
   await shot("wege-feld");
   await press("#chips .on button + button");
   await areas(() => window.oelde.areaStatus().on === 0, "The squares with the ways stay after their theme is off");
+  const calendar = JSON.parse(readFileSync(join(root, "eigene-seite/naturkalender.json"), "utf8"));
+  // The calendar of nature: without it a tap on a field says how large it is. It opens in April, each year has its own day for the same field, and a sign leads to its day.
+  expect(!nature, "The calendar loads before someone wants to see it");
+  await page.evaluate(() => { window.oelde.setCamera({ at: [51.79111, 8.10004], facing: 0, distance: 700, rise: 1.1, lift: 0 }); window.oelde.tap(0, -0.2); });
+  await areas(() => /raps$/.test(document.querySelector("#sheet.card #title")?.textContent) && /Gemeldet/.test(document.querySelector("#page").textContent), "A tap on a field without a theme doesn't open the card of the fields");
+  await theme("Naturkalender");
+  await areas(() => /25\. April 2026/.test(document.querySelector("#chips .on").textContent) && /früher dran als 1976/.test(document.querySelector("#page").textContent), "The calendar doesn't open in April 2026, or doesn't compare it with 1976");
+  expect(nature, "The file of the calendar has another name now, so nothing says any more that it loads too early");
+  expect(await page.evaluate(() => [...document.querySelectorAll("#page .step button")].length === 2 && [...document.querySelectorAll("#page .step button")].every((b) => b.offsetHeight >= 44 && b.scrollWidth <= b.offsetWidth)), "The two years don't fit on their buttons");
+  await wait(4000);
+  await shot("natur");
+  await page.evaluate(() => [...document.querySelectorAll("#page .step button")].find((b) => b.textContent === "1976").click());
+  await areas(() => /25\. April 1976/.test(document.querySelector("#chips .on").textContent), "The calendar doesn't change to 1976");
+  await wait(4000);
+  await shot("natur-1976");
+  await page.evaluate(() => { const list = [...document.querySelectorAll("#page button")]; list.find((b) => /^Raps blüht/.test(b.textContent))?.click() ?? list.find((b) => /blüht/.test(b.textContent)).click(); });
+  await areas(() => !/25\. April/.test(document.querySelector("#chips .on").textContent), "A sign doesn't lead to its day");
+  await page.evaluate(() => { window.oelde.setCamera({ at: [51.79111, 8.10004], facing: 0, distance: 700, rise: 1.1, lift: 0 }); window.oelde.tap(0, -0.2); });
+  await areas((days) => document.querySelector("#sheet.card #page")?.textContent.includes(days), "The card of a field doesn't name its days in both years", [0, 1].map((y) => `${calendar.years[y]} am ${wordsOf(calendar.signs["rape.bloom"][y])}`).join(", "));
+  await wait(1500);
+  await shot("natur-feld");
+  await press("#chips .on button + button");
+  await areas(() => !document.querySelector("#chips .on") && window.oelde.fields().season !== null, "The calendar stays after its theme is off");
   // The land-use plans: where they lie over each other the newest opens and names the others, the list leads to one that the town works on, and the other kind has a button.
   await page.evaluate(() => window.oelde.setCamera({ at: [51.8372, 8.161], facing: 0, distance: 420, rise: 1.05, lift: 5 }));
   await theme("Bauleitpläne");
