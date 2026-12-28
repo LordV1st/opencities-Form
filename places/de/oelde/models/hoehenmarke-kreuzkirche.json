@@ -1,0 +1,15 @@
+{
+  "id": "hoehenmarke-kreuzkirche",
+  "name": "Höhenmarke an der Kreuzkirche",
+  "by": "LordV1st",
+  "at": [
+    51.799795,
+    8.203144
+  ],
+  "source": "https://commons.wikimedia.org/wiki/Category:Cultural_heritage_monuments_in_Oelde",
+  "license": "ODbL-1.0",
+  "near": true,
+  "notes": "Built in Blender after a photo by Ath (CC0) on Wikimedia Commons. The list of monuments gives its width of 13 cm. Where it hangs on the north wall, and that it is 0.95 m over the ground, is estimated.",
+  "corners": [1,8,1,-2,0,0,0,2,0,2,0,0,0,-2,-1,-2,0,0,0,2,0,2,0,0],
+  "faces": [["#5b4b45","plain",0,1,2,4,6,5,0,2,3,4,7,6,1,5,6,1,6,2,2,6,7,2,7,3,3,7,4,3,4,0]]
+}

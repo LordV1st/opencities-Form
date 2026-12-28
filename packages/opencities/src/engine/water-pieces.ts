@@ -189,7 +189,7 @@ function build(under: Shape, over: Shape, land: Ground, b: Bridge, low: number) 
     }
     if (!landmark) for (const p of l) beam(over, p.clone().add(new THREE.Vector3(-b.ux * 0.04, 0, -b.uz * 0.04)), p.clone().add(new THREE.Vector3(b.ux * 0.04, 0, b.uz * 0.04)), 0.04, 0, 1.02, wood ? WOOD : STEEL);
     // Posts in the water carry a long footbridge.
-    if (long > 9) lineOf(b, land, side * 0.8, 4.5).slice(1, -1).forEach((p) => beam(under, p.clone().add(new THREE.Vector3(-b.ux * 0.1, 0, -b.uz * 0.1)), p.clone().add(new THREE.Vector3(b.ux * 0.1, 0, b.uz * 0.1)), 0.1, low - p.y - 1, -0.1, own));
+    if (long > 9 && !landmark) lineOf(b, land, side * 0.8, 4.5).slice(1, -1).forEach((p) => beam(under, p.clone().add(new THREE.Vector3(-b.ux * 0.1, 0, -b.uz * 0.1)), p.clone().add(new THREE.Vector3(b.ux * 0.1, 0, b.uz * 0.1)), 0.1, low - p.y - 1, -0.1, own));
   }
   for (const side of [-0.45, 0.45]) { const l = lineOf(b, land, side * b.half, 4); for (let i = 1; i < l.length; i++) beam(under, l[i - 1], l[i], b.half * 0.46, -thick, -thick + 0.05, own.map((v) => v * 0.7)); }
 }

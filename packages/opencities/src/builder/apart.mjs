@@ -70,7 +70,7 @@ export function wholeOf(folder) {
   const credits = extras.flatMap((x) => x.credit ?? []).map(({ german: _, ...s }) => s);
   if (credits.length) place.sources = [...place.sources, ...credits];
   if (extras.some((x) => x.clear?.things || [...THINGS, ...LINES].some((k) => x[k]))) files["street-things.json"] = JSON.stringify(thingsWith(existsSync(join(folder, "street-things.json")) ? read(folder, "street-things.json") : NOTHING, extras, place.center));
-  if (extras.some((x) => x.mouths)) files["water.json"] = JSON.stringify(waterWith(read(folder, "water.json"), extras, place.center));
+  if (extras.some((x) => x.mouths || x.clear?.rails)) files["water.json"] = JSON.stringify(waterWith(read(folder, "water.json"), extras, place.center));
   return { place, scene, files, apart: true };
 }
 /** Changes a place to one that is kept in parts, or tidies one after a merge brought its models back into `scene.json`. */

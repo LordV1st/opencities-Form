@@ -366,7 +366,7 @@ Write `extras/<name>.json`, one file for each spot. Everything is in latitude an
 - **Trees** can have a `shape` from `engine/tree-shapes.mjs`. A tree that stands within `near` meters already, usually 1, only gets the shape.
 - **`ground`** raises or lowers the ground `by` some meters inside an `outline`, or makes it `level`. The change ends softly `over` some meters around it, usually 2. The ground has a height every 2 meters there.
 - **`mouths`** let a stream of `water.json` end at a pipe between walls that a 3D model draws. `cuts` go down the stream to the wall. Each has a spot `at` the middle, the `level` of the water, and to the left and right how far the `water` and the `banks` reach from it and how high the ground at the `feet` of the walls is. Heights are in meters above the map's zero. `extras/wehr-kuettelbecke.json` in Oelde is the example.
-- **`clear`** takes away `trees` or `things` inside outlines, for example where a new building stands on old data.
+- **`clear`** takes away `trees` or `things` inside outlines, for example where a new building stands on old data. `rails` takes them off a small bridge of `water.json` that a 3D model draws, and people still walk on its ground.
 - **`credit`** lists sources that `sources` in `place.json` doesn't have yet, in the same form.
 - `find` lets people search for the spot on Oelde's own page. `eigene-seite/README.md` has the short way to check and pack such a small change.
 - Name your `sources`, or say in `notes` which photo or visit shows it. Add only what is really there.

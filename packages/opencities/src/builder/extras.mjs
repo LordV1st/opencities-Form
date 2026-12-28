@@ -72,11 +72,14 @@ export function treesWith(trees, extras, center) {
   return Int16Array.from(out);
 }
 
+/** The kind of a bridge in `water.json` that a 3D model draws. */
+const OWN = 4;
 /** How far the end of a stream may be from the `mouth` that takes its place, in meters. */
 const CLOSE = 15;
 /**
  * The file `water.json` with the streams that run into a pipe between walls which a 3D model draws. Each of `mouths` holds the last cuts of one, from the
  * open bed to the pipe. They take the place of what the map has there, and the viewer draws nothing of its own at the end, neither a plain wall around the pipe nor a slope of earth.
+ * A small bridge inside an outline of `clear.rails` loses its own rails and posts, because a 3D model draws the bridge. The ground on it stays, so people can walk there.
  */
 export function waterWith(file, extras, center) {
   const to = metersFrom(center), streams = [...file.streams], lines = streams.map((s) => undo(s.cuts, UNITS));
@@ -92,7 +95,8 @@ export function waterWith(file, extras, center) {
     rows.forEach((r, i) => { r[2] = Math.min(r[2], (rows[i - 1] ?? kept.at(-1) ?? r)[2]); });
     streams[k] = { ...streams[k], ends: [streams[k].ends[0], 2], cuts: steps([...kept, ...rows], UNITS), feet: cuts.map(({ feet }) => feet.map((h) => Math.round(h * 100))) };
   }
-  return { ...file, streams };
+  const bare = extras.flatMap((x) => x.clear?.rails ?? []).map((ring) => ring.map((p) => to(p).map((v) => v * 10)));
+  return { ...file, streams, ...(bare.length && { bridges: file.bridges.map((b) => (bare.some((r) => inside(b, r)) ? [...b.slice(0, 6), OWN] : b)) }) };
 }
 
 /**
