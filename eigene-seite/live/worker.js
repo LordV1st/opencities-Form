@@ -23,6 +23,7 @@ const reply = (body, status = 200) => new Response(JSON.stringify(body), { statu
  * Answers one request for live data. `keep` holds the last answer of each source: `match` and `put`, as Cloudflare's cache has them.
  * The answer has the time `at` which the provider was asked, the time `now`, and how many seconds until it is worth asking again.
  * When a provider has no answer, the last one goes out again with `failed` and its old time, and the page decides how old is too old.
+ * With each answer it keeps the notes of its source, which never go out.
  * `env` holds what the operator stored at Cloudflare, such as a key.
  */
 export async function answer(request, { sources = SOURCES, keep, env = {}, ask = fetch, now = Date.now(), later = () => {} }) {
@@ -38,9 +39,10 @@ export async function answer(request, { sources = SOURCES, keep, env = {}, ask =
   const store = (it) => keep.put(key, new Response(JSON.stringify(it), { headers: { "Cache-Control": `max-age=${Math.max(source.keep, source.every) + 60}` } }));
   // Whoever comes while the provider thinks about it gets the last answer again, so that not everyone asks at once.
   if (last) await store({ ...last, next: now + ASKING });
+  const notes = last?.notes ?? {};
   let made;
-  try { made = { at: now, next: now + source.every * 1000, failed: false, data: await source.load(asker(ask, env), now, last?.data) }; }
-  catch (error) { console.warn(`${name}: ${error.message}`); made = { at: last?.at ?? 0, next: now + Math.min(PAUSE, source.every * 1000), failed: true, data: last?.data ?? null }; }
+  try { made = { at: now, next: now + source.every * 1000, failed: false, data: await source.load(asker(ask, env), now, notes), notes }; }
+  catch (error) { console.warn(`${name}: ${error.message}`); made = { at: last?.at ?? 0, next: now + Math.min(PAUSE, source.every * 1000), failed: true, data: last?.data ?? null, notes }; }
   later(store(made));
   return give(made);
 }

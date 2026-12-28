@@ -84,7 +84,7 @@ export function planesOf({ scene, uniforms, scale, dense, ground, low, top, spot
         if (f) { Object.assign(f, given); if (f.tag.node.textContent !== plane.name) { f.tag.node.textContent = plane.name; f.tag.wide = 0; } }
         else {
           const mesh = new THREE.Mesh(shapeOf(plane.kind).g, paint), at = new THREE.Vector3(), made: Flying = { ...given, mesh, tag: Object.assign(tag(plane.name, at, () => tap(plane.id)), { from: 150_000 }), now: new THREE.Vector3(), grown: still ? 1 : 0 };
-          mesh.renderOrder = 11; mesh.rotation.order = "YXZ"; group.add(mesh); all.set(plane.id, made);
+          mesh.renderOrder = 11; mesh.frustumCulled = false; mesh.rotation.order = "YXZ"; group.add(mesh); all.set(plane.id, made);
           made.now.copy(shouldBe(made, last));
         }
       });

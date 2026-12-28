@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { apart, MIDDLE } from "./live/erde.js";
-import { cityOf, flug as source, legOf, planeOf } from "./live/flug.js";
+import { cityOf, flug as source, legOf, planeOf, portOf } from "./live/flug.js";
 import { TYPES } from "./live/flugzeugtypen.js";
 import { answer } from "./live/worker.js";
 import { drawnOf, factsOf, poseOf, signOf, titleOf, whereOf } from "./seite/themen/flug.js";
@@ -11,14 +11,12 @@ import { planeShape } from "../packages/opencities/src/engine/plane-shapes.ts";
 
 /** An aircraft as the network describes it, and the airports of its flight as the directory does. */
 const raw = (more) => ({ hex: "3c6444", flight: "DLH2V   ", r: "D-AILA", t: "A319", category: "A3", alt_baro: 18_000, alt_geom: 18_350, gs: 413, track: 174, baro_rate: 2870, lat: 51.83921, lon: 8.21693, seen_pos: 1.2, ...more });
-const port = (iata, location, lat, lon) => ({ iata, location, lat, lon }), HAJ = port("HAJ", "Hannover", 52.461, 9.685), FRA = port("FRA", "Frankfurt-am-Main", 50.033, 8.57), IST = port("IST", "Istanbul", 41.275, 28.752), MUC = port("MUC", "Munich", 48.354, 11.786);
+const port = (iata, location, lat, lon) => ({ iata, location, lat, lon }), HAJ = port("HAJ", "Hannover", 52.461, 9.685), FRA = port("FRA", "Frankfurt-am-Main", 50.033, 8.57), IST = port("IST", "Istanbul", 41.275, 28.752), MUC = port("MUC", "Munich", 48.354, 11.786), DTM = port("DTM", "Dortmund", 51.518, 7.612);
 /** Somebody's own aircraft. */
 const own = { hex: "3d1234", flight: "DEKFL", r: "D-EKFL", t: "C172", category: "A1", alt_geom: 3500, gs: 100 };
 
 test("a flight of an airline has its name, its height in meters and its speed", () => {
-  const { id, ...p } = planeOf(raw());
-  assert.deepEqual(p, { at: [51.8392, 8.2169], ago: 1.2, high: 5547, speed: 765, way: 174, climb: 14.6, shape: "jet", line: "Lufthansa", call: "DLH2V", type: "Airbus A319" });
-  assert.match(id, /^f[a-z0-9]+$/);
+  assert.deepEqual(planeOf(raw()), { at: [51.8392, 8.2169], ago: 1.2, high: 5547, speed: 765, way: 174, climb: 14.6, shape: "jet", line: "Lufthansa", call: "DLH2V", type: "Airbus A319" });
 });
 
 test("nothing says who flies in someone's own aircraft", () => {
@@ -33,12 +31,13 @@ test("nothing says who flies in someone's own aircraft", () => {
 test("private ones near the ground, the military and those who asked for it aren't shown", () => {
   assert.equal(planeOf(raw({ ...own, alt_geom: 1500 })), null); assert.ok(planeOf(raw({ alt_geom: 1500 })), "an airliner that lands may be seen");
   for (const [why, more] of Object.entries({ military: { dbFlags: 1 }, private: { dbFlags: 4 }, limited: { dbFlags: 8 }, "both, and interesting": { dbFlags: 10 }, "on the ground": { alt_baro: "ground" }, drone: { category: "B6" }, parachutist: { category: "B3" }, car: { category: "C2" }, "not heard lately": { seen_pos: 45 }, "without a spot": { lat: undefined }, "without a height": { alt_geom: undefined, alt_baro: undefined } })) assert.equal(planeOf(raw(more)), null, why);
+  assert.equal(planeOf(raw({ flight: "N800XP", t: "H25B", category: "A2", gs: 430 })).name, "Flugzeug", "a jet by Hawker is no helicopter");
   assert.ok(planeOf(raw({ dbFlags: 2 })), "an interesting one is only interesting");
   assert.equal(planeOf(raw({ alt_geom: undefined })).high, 5486, "without the height of the satellites, the one of the air pressure counts");
 });
 
 test("a route counts only where the aircraft is and flies", () => {
-  const at = [51.839, 8.2169], legs = (list, p) => { const leg = legOf(list, { at, way: 174, climb: 0, ...p }); return leg && `${leg.from.iata} ${leg.to.iata}`; };
+  const at = [51.839, 8.2169], legs = (list, p) => { const leg = legOf(list.map(portOf), { at, way: 174, climb: 0, ...p }); return leg && `${leg.from.code} ${leg.to.code}`; };
   assert.equal(legs([HAJ, FRA]), "HAJ FRA"); assert.equal(legs([FRA, HAJ]), null, "the other way");
   assert.equal(legs([FRA, HAJ, FRA]), "HAJ FRA"); assert.equal(legs([FRA, HAJ, FRA], { way: 20 }), "FRA HAJ");
   assert.equal(legs([MUC, IST]), null, "far away from its route"); assert.equal(legs([]), null); assert.equal(legs([HAJ]), null);
@@ -59,13 +58,14 @@ const provider = (ac, routes = {}) => {
 
 test("the nearest are shown, airlines first, each with its route, and a missing route is no failure", async () => {
   const { asked, get } = provider([raw({ hex: "a", flight: "KLM96C", lat: 52, lon: 7.7, track: 296 }), raw(own), raw({ hex: "b" })], { DLH2V: [HAJ, FRA], KLM96C: new Error("no connection") });
-  const list = await source.load(get, 0);
+  const notes = {}, list = await source.load(get, 0, notes);
   assert.deepEqual(list.map((p) => [p.call ?? p.name, p.from?.name, p.to?.name]), [["DLH2V", "Hannover", "Frankfurt"], ["KLM96C", undefined, undefined], ["Kleinflugzeug", undefined, undefined]]);
   assert.match(asked[0][0], /^https:\/\/api\.adsb\.lol\/v2\/point\/51\.8256\/8\.1443\/33$/); assert.deepEqual(asked[0][1], { key: ["x-api-key", "ADSBLOL_KEY"] }); assert.ok(asked.slice(1).every(([, options]) => !options.key));
   assert.equal(asked.length, 3, "nobody looks up where a small aircraft goes");
   // What it knows it doesn't ask again. What had no answer it does.
-  await source.load(get, 0);
+  const next = await source.load(get, 0, notes);
   assert.deepEqual(asked.slice(3).map(([url]) => url.match(/([\w.]+)$/)[1]), ["33", "KLM96C.json"]);
+  assert.deepEqual(next.map((p) => p.id), list.map((p) => p.id), "each keeps its id"); assert.equal(new Set(next.map((p) => p.id)).size, 3);
   await assert.rejects(source.load(async () => ({ message: "busy" }), 0));
 });
 
@@ -76,10 +76,18 @@ test("even a full sky stays within 40 questions", async () => {
   assert.ok(list.every((p) => apart(p.at, MIDDLE) < 40), "the far ones are left out");
 });
 
-test("a server that just woke up takes the routes from the last answer", async () => {
-  const { asked, get } = provider([raw({ flight: "DLH9ZZ" })]), last = [{ call: "DLH9ZZ", from: { name: "Hannover" }, to: { name: "Rom" } }];
-  assert.equal((await source.load(get, 0, last))[0].to.name, "Rom"); assert.equal(asked.length, 1);
-  assert.equal((await source.load(get, 0, null))[0].to, undefined);
+test("a flight that turns out to fly another part of its route says so", async () => {
+  const notes = {}, load = (more) => source.load(provider([raw({ flight: "DLH9ZZ", lat: 51.7, lon: 8, ...more })], { DLH9ZZ: [MUC, DTM, MUC] }).get, 0, notes);
+  assert.equal((await load({ track: 250, baro_rate: -900 }))[0].to.name, "Dortmund"); assert.equal((await load({ track: 160, baro_rate: 1500 }))[0].to.name, "München");
+  // One that has left is forgotten.
+  assert.deepEqual(Object.keys(notes.routes), ["DLH9ZZ"]); await source.load(provider([]).get, 0, notes); assert.deepEqual(notes, { ids: {}, routes: {} });
+});
+
+test("nothing that leaves the server says which private aircraft it is", async () => {
+  const kept = new Map(), keep = { match: async (key) => kept.get(key)?.clone(), put: async (key, r) => void kept.set(key, r) }, ask = async () => Response.json({ ac: [raw(own)] });
+  const load = async (now) => (await answer(new Request("https://example.org/live/flug"), { keep, ask, now })).text(), first = await load(1e12), second = await load(1e12 + 1e5);
+  for (const text of [first, second]) assert.doesNotMatch(text, /3d1234|DEKFL|D-EKFL|notes|ids/);
+  assert.equal(JSON.parse(first).data[0].id, JSON.parse(second).data[0].id); assert.match(await kept.values().next().value.text(), /3d1234/);
 });
 
 test("the key goes only to the network, and nobody else hears of it", async () => {

@@ -74,6 +74,9 @@ test("a tap finds it, also right beside it, and only what is in front of the cam
   planes.set([plane({ speed: 0, high: 7500 }), plane({ id: "behind", speed: 0, high: 7500, at: [12_000, 0] })]); pass(1);
   const { x, y, z } = planes.status().all[0], v = new THREE.Vector3(x, y, z).project(camera), [px, py] = [(v.x * 0.5 + 0.5) * 1200, (0.5 - v.y * 0.5) * 750];
   assert.equal(planes.under(px, py, camera, 1200, 750, 6)?.id, "a"); assert.equal(planes.under(px + 24, py, camera, 1200, 750, 16)?.id, "a"); assert.equal(planes.under(px, py + 120, camera, 1200, 750, 16), null);
+  // One that is farther away than the camera draws anything else.
+  planes.set([plane({ speed: 0, high: 7500, at: [-70_000, 0] })]); pass(1);
+  assert.equal(planes.under(px, 375, camera, 1200, 750, 16)?.id, "a");
 });
 
 test("names follow the list, and a tap on one says which", (t) => {

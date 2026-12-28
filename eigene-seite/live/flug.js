@@ -49,10 +49,10 @@ export function legOf(airports, { at, way, climb }) {
   for (const [i, to] of airports.entries()) {
     const from = airports[i - 1];
     if (!from) continue;
-    const [a, b] = [from, to].map((p) => [p.lat, p.lon]), whole = apart(a, b), left = apart(at, b), done = apart(a, at);
-    if (done + left > whole * 1.2 + 100) continue;
+    const left = apart(at, to.at), done = apart(from.at, at);
+    if (done + left > apart(from.at, to.at) * 1.2 + 100) continue;
     // Around an airport it turns, and then only up or down says whether it leaves or arrives.
-    const off = turned(toward(at, b), way), fits = (done < 80 && climb > 1.5) || (left < 80 && climb < -1.5) || off < 80;
+    const off = turned(toward(at, to.at), way), fits = (done < 80 && climb > 1.5) || (left < 80 && climb < -1.5) || off < 80;
     if (fits && off < least) { least = off; best = { from, to }; }
   }
   return best;
@@ -60,14 +60,13 @@ export function legOf(airports, { at, way, climb }) {
 
 /** What an aircraft without a name is called, and its shape. */
 const plain = ({ category = "", t = "", gs = 0 }) => {
-  if (category === "A7" || /^(H\d|EC\d|AS[356]\d|R[246]6$|R44|R22|B06|B4[02]|A1[06]9|A139|BK17|EH10|S76|S92|G2CA)/.test(t)) return ["Hubschrauber", "helicopter"];
+  // H25 is a Hawker, which is a jet.
+  if (category === "A7" || /^(H(?!25)\d|EC\d|AS[356]\d|R[246]6$|R44|R22|B06|B4[02]|A1[06]9|A139|BK17|EH10|S76|S92|G2CA)/.test(t)) return ["Hubschrauber", "helicopter"];
   if (category === "B1") return ["Segelflugzeug", "glider"];
   if (category === "B2") return ["Ballon oder Luftschiff", "balloon"];
   // Fast ones have jet engines, and the others a propeller.
   return gs > 300 ? ["Flugzeug", "small"] : ["Kleinflugzeug", "light"];
 };
-/** A number that stays the same for an aircraft and names nobody. */
-const numberOf = (hex) => { let h = 2166136261; for (const c of `oelde ${hex}`) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return `f${(h >>> 0).toString(36)}`; };
 const round = (n, digits) => Number(n.toFixed(digits));
 
 /** What the page may know of one aircraft, or null for one that it doesn't show. `call` is how an airline's flight calls itself on the radio. */
@@ -81,41 +80,38 @@ export function planeOf(a) {
   const known = Boolean(line && type), [name, shape] = type ? ["Flugzeug", type[1]] : plain(a);
   if (!known && up < LOWEST) return null;
   return {
-    id: numberOf(a.hex), at: [round(a.lat, 4), round(a.lon, 4)], ago: round(a.seen_pos, 1), high: Math.round(up), speed: Math.round((a.gs ?? 0) * KNOT), way: Math.round(a.track ?? a.true_heading ?? 0), climb: round(((a.baro_rate ?? a.geom_rate ?? 0) * FOOT) / 60, 1), shape,
+    at: [round(a.lat, 4), round(a.lon, 4)], ago: round(a.seen_pos, 1), high: Math.round(up), speed: Math.round((a.gs ?? 0) * KNOT), way: Math.round(a.track ?? a.true_heading ?? 0), climb: round(((a.baro_rate ?? a.geom_rate ?? 0) * FOOT) / 60, 1), shape,
     ...(known ? { line, call, type: type[0] } : { name }),
   };
 }
 
-/** The routes that this server asked for lately, by call sign, also those that the directory doesn't have. They hardly ever change, and it forgets them when it rests. */
-const asked = new Map();
+/** An airport, as far as the page needs it. */
+export const portOf = (airport) => ({ name: cityOf(airport), code: airport.iata, at: [round(airport.lat, 3), round(airport.lon, 3)] });
+/** The airports of a flight one after the other, none when the directory doesn't have it, and undefined without an answer. */
 async function routeOf(get, call) {
-  if (!asked.has(call)) {
-    if (asked.size > 2000) asked.clear();
-    // Without an answer the flight has no destination this time. That is no reason to show no aircraft at all.
-    try { asked.set(call, (await get(`${ROUTES}/${call.slice(0, 2)}/${call}.json`, { patience: 2000 }))._airports ?? []); }
-    catch (error) { if (!error.message.startsWith("404")) return []; asked.set(call, []); }
-  }
-  return asked.get(call);
+  try { return ((await get(`${ROUTES}/${call.slice(0, 2)}/${call}.json`, { patience: 2000 }))._airports ?? []).map(portOf); }
+  catch (error) { return error.message.startsWith("404") ? [] : undefined; }
 }
-const place = (airport) => ({ name: cityOf(airport), code: airport.iata, at: [round(airport.lat, 3), round(airport.lon, 3)] });
 
 export const flug = {
   every: 60, keep: 150, optional: true,
   about: `Flugzeuge: <a href="https://www.adsb.lol/docs/privacy-license" rel="noopener">adsb.lol</a>, ein offenes Netz von Freiwilligen, die mit eigenen Antennen die Funksignale von Flugzeugen empfangen. Von dort kommt auch das Verzeichnis der Strecken`,
   credit: { name: "adsb.lol", url: "https://www.adsb.lol/", license: "ODbL-1.0", used: `Standort, Höhe, Tempo und Rufzeichen der Flugzeuge im Umkreis von etwa 60 Kilometern, vereinfacht. Strecken und Fluglinien stammen aus dem gemeinfreien Verzeichnis von <a href="https://github.com/vradarserver/standing-data" rel="noopener">Virtual Radar Server</a>` },
-  async load(get, now, last) {
+  async load(get, now, notes = {}) {
     // Whoever has no key of their own shares the few questions a day of everyone at the same address, and Cloudflare's addresses are shared by many.
     const { ac } = await get(`${HOME}/${MIDDLE.join("/")}/${REACH}`, { key: ["x-api-key", "ADSBLOL_KEY"] });
     if (!Array.isArray(ac)) throw new Error("No list of aircraft");
-    const planes = ac.map(planeOf).filter(Boolean).sort((a, b) => apart(a.at, MIDDLE) - apart(b.at, MIDDLE)).slice(0, MOST);
-    // Most of them were there a minute ago, so few routes are new, also for a server that just woke up.
-    const known = new Map((last ?? []).filter((p) => p.to).map((p) => [p.call, p]));
-    const list = await Promise.all(planes.map(async (p) => {
-      if (known.has(p.call)) { const { from, to } = known.get(p.call); return { ...p, from, to }; }
-      const leg = p.call && legOf(await routeOf(get, p.call), p);
-      return leg ? { ...p, from: place(leg.from), to: place(leg.to) } : p;
+    const heard = ac.map((a) => [a.hex, planeOf(a)]).filter(([, p]) => p).sort(([, a], [, b]) => apart(a.at, MIDDLE) - apart(b.at, MIDDLE)).slice(0, MOST);
+    // Most of them were there a minute ago, so few routes are new. What has left is forgotten. An id is chance, so that nobody can tell from it which aircraft it is.
+    const { ids = {}, routes = {} } = notes;
+    notes.ids = {}; notes.routes = {};
+    const planes = await Promise.all(heard.map(async ([hex, p]) => {
+      const id = (notes.ids[hex] = ids[hex] ?? crypto.randomUUID().slice(0, 13)), route = p.call && (routes[p.call] ?? (await routeOf(get, p.call)));
+      // Without an answer the flight has no destination this time. That is no reason to show no aircraft at all.
+      if (route) notes.routes[p.call] = route;
+      return { id, ...p, ...(route && legOf(route, p)) };
     }));
     // The flights of airlines come first, because they have more to tell.
-    return list.sort((a, b) => Boolean(b.call) - Boolean(a.call));
+    return planes.sort((a, b) => Boolean(b.call) - Boolean(a.call));
   },
 };
