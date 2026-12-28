@@ -4,14 +4,14 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { deflateRawSync, gzipSync } from "node:zlib";
 import { meanOf as meanOfSquares, squaresIn, textOf } from "./klima.mjs";
-import { against, colorOf, degrees, GROUND, MARKET, meanOf, pillarsOf, placeOf, RADIUS, specialOf, yearsOf } from "./seite/klima.js";
+import { against, colorOf, decadesOf, degrees, GROUND, MARKET, meanOf, MONTHS, pillarsOf, placeOf, RADIUS, specialOf, tellingOf, yearsOf } from "./seite/klima.js";
 import { klima } from "./seite/themen/klima.js";
 
 const file = JSON.parse(readFileSync(new URL("./klima.json", import.meta.url), "utf8")), years = yearsOf(file), pillars = pillarsOf(years), LAST = years.length - 1;
 const apart = ([a, b], [c, d]) => Math.hypot((a - c) * 111320, (b - d) * 111320 * Math.cos((MARKET[0] * Math.PI) / 180));
 const helpers = { refresh() {}, visit() {} };
 /** A map that only notes what the theme asks of it. */
-const noting = () => { const asked = []; return { asked, async pillars(next) { asked.push(next); } }; };
+const noting = () => { const asked = []; return { asked, async pillars(next) { asked.push(next); }, knoll: () => -2 }; };
 
 test("a grid of the weather service gives the squares inside the border, packed either way", () => {
   // Three rows of three squares of 10 m, from the north down.
@@ -39,6 +39,50 @@ test("every year has its mean and its rain, and its days from 1951 on", () => {
   }
   // The state shows the same grids as stripes for each town, and there Oelde has these.
   assert.deepEqual([[1881, 1910], [1961, 1990], [1991, 2020], [2016, 2025]].map((span) => degrees(meanOf(years, "mean", ...span))), ["8,7", "9,1", "10,2", "11,0"]);
+});
+
+test("the twelve months of a year fit its mean, its rain and what is usual", () => {
+  for (const { year, mean, rain, months } of years) {
+    assert.deepEqual(months.map((m) => m.name), MONTHS);
+    const sum = (kind) => months.reduce((all, m) => all + m[kind], 0);
+    assert.ok(Math.abs(sum("mean") / 12 - mean) < 0.15, `the months of ${year} give ${sum("mean") / 12} degrees and not ${mean}`);
+    // The weather service works out years and months one by one, and in 1979 they differ by 51 mm.
+    assert.ok(Math.abs(sum("rain") - rain) < 60, `the months of ${year} give ${sum("rain")} mm and not ${rain}`);
+    for (const m of months) assert.ok(Math.abs(m.mean - m.usual - m.off) < 0.11 && /^#[0-9a-f]{6}$/.test(m.color), JSON.stringify(m));
+  }
+  // What is usual lies in the middle of the thirty years that it comes from.
+  for (const m of MONTHS.keys()) assert.ok(Math.abs(years.filter(({ year }) => year >= 1961 && year <= 1990).reduce((all, y) => all + y.months[m].off, 0) / 30) < 0.1);
+});
+
+test("a pillar tells its months, its rain, its hot days and its snow", () => {
+  const of = (year) => pillars[year - file.first], hot = of(2022), cold = of(1963), early = of(1900);
+  assert.deepEqual([hot.layers.length, hot.layers[0].name, hot.layers[11].name, hot.dots, hot.brass], [12, "Jan", "Dez", Math.round(years[2022 - file.first].hot), true]);
+  assert.match(cold.layers[0].value, /^−6,9°$/);
+  assert.ok(cold.snow > 0.3 && Math.max(...pillars.map((p) => p.snow)) === cold.snow);
+  assert.deepEqual([early.snow, early.dots, early.brass], [0, 0, false], "nobody knows the days before 1951");
+  // The water stands as deep as the rain, and it says so.
+  assert.deepEqual([cold.water, cold.below], [0.636, "636 mm"]);
+  assert.ok(Math.max(...pillars.map((p) => p.water)) < 1.2, "the tube is too short");
+  assert.ok(Math.max(...pillars.map((p) => p.dots)) <= 30, "there is no room for so many studs");
+});
+
+test("each decade lies before its own years and upright for the first view", () => {
+  const all = decadesOf(pillars, 335), way = ([lat, lon]) => (Math.atan2((lon - MARKET[1]) * Math.cos((MARKET[0] * Math.PI) / 180), lat - MARKET[0]) * 180) / Math.PI;
+  assert.deepEqual([all[0].text, all.at(-1).text, all.length], ["1880", "2020", 15]);
+  for (const { text, at, up } of all) {
+    assert.ok(apart(at, MARKET) < RADIUS - 1);
+    const own = pillars.filter((p) => String(p.number).startsWith(text.slice(0, 3))).map((p) => apart(p.at, at)), other = pillars.filter((p) => !String(p.number).startsWith(text.slice(0, 3))).map((p) => apart(p.at, at));
+    assert.ok(Math.min(...own) < Math.min(...other), `${text} lies closer to another decade`);
+    assert.ok(Math.cos(((up - 335) * Math.PI) / 180) > -1e-9 && Math.abs(Math.sin(((up - way(at)) * Math.PI) / 180)) < 0.01, `${text} stands on its head`);
+  }
+});
+
+test("the sentences name the months that no other year went beyond, or else the most unusual one", () => {
+  const of = (year) => tellingOf(years, years[year - file.first]);
+  assert.deepEqual(of(1940), ["Kein Januar seit 1881 war kälter: −7,9 Grad, üblich sind 1,2."]);
+  assert.ok(of(2018).includes("Kein April seit 1881 war wärmer: 13,1 Grad, üblich sind 8,1."));
+  assert.deepEqual(of(1963), ["Am auffälligsten war der Januar: 8,1 Grad kälter als üblich."]);
+  for (const y of years) assert.ok(tellingOf(years, y).length > 0);
 });
 
 test("one pillar for each year stands around the fountain, with room to walk through", () => {
@@ -77,10 +121,11 @@ test("the theme puts up the pillars, follows the slider and takes everything bac
   assert.match(panel().text, /geladen/);
   assert.equal(klima.now(), null);
   await klima.on(city);
-  assert.equal(asked[0].list.length, years.length);
+  assert.deepEqual([asked[0].list.length, asked[0].inlays.length], [years.length, 15]);
   assert.deepEqual(asked[1], { mark: String(file.last) }, "it opens with the last year");
   assert.equal(klima.now(), `Klima ${file.last}`);
-  const { slider, items, note } = panel();
+  const { slider, items, note, legend } = panel();
+  assert.equal(legend.length, 4);
   assert.deepEqual([slider.at, slider.steps.length, slider.track.length], [LAST, years.length, years.length]);
   assert.deepEqual(slider.marks.map(({ at, name }) => slider.steps[at].name.startsWith(`${name} · `)), [true, true, true, true]);
   assert.equal(items.length, 7);
@@ -89,15 +134,24 @@ test("the theme puts up the pillars, follows the slider and takes everything bac
   assert.deepEqual([asked.at(-1), slider.steps[1940 - 1881].name], [{ mark: "1940" }, "1940 · 7,6 Grad"]);
   assert.match(panel().text, /^1940 war 1,1 Grad kälter als das Mittel von 1881 bis 1910\. Damals waren 8,7 Grad üblich, von 20\d\d bis 20\d\d waren es 1\d,\d\.$/);
   // Whoever taps a pillar finds its year on the slider afterwards.
-  const card = klima.card(klima.find("1971"));
+  const card = klima.card(klima.find("1971"), city, helpers);
   assert.equal(panel().slider.at, 1971 - 1881);
   assert.deepEqual([card.name, card.table.head.length, card.table.lines.length], ["1971 · 9,2 Grad", 3, 5]);
   assert.doesNotMatch(card.foot, /1951/);
-  const early = klima.card(klima.find("1900"));
+  assert.deepEqual([card.swings.list.length, card.lines.length > 0, card.beside.map((b) => b.name)], [12, true, ["1970", "1972"]]);
+  assert.match(card.swings.list[0].says, /^Januar: −?\d+,\d Grad, (so warm wie|\d+,\d Grad (wärmer|kälter) als) üblich$/);
+  assert.deepEqual([file.first, file.last].map((y) => klima.card(klima.find(String(y)), city, helpers).beside.map((b) => b?.name)), [[undefined, String(file.first + 1)], [String(file.last - 1), undefined]]);
+  const early = klima.card(klima.find("1900"), city, helpers);
   assert.match(early.foot, /erst ab 1951/);
   assert.deepEqual(early.table.lines.map((l) => l.cells[0] === null), [false, true, true, true, false]);
-  assert.match(klima.card(klima.find("1986")).note, /^So warm wie das Mittel/);
-  await klima.visit(city, "2024").choose();
+  assert.match(klima.card(klima.find("1986"), city, helpers).note, /^So warm wie das Mittel/);
+  // The view stays inside the ring, and the whole pillar fits into the free part of a phone and of a computer. The city stands 2 m lower here than the ground around.
+  const phone = { free: 0.52, down: 0.13, up: 54 }, computer = { free: 0.8, down: 0, up: 38 };
+  for (const room of [phone, computer]) for (const { id, tall, snow } of pillars) {
+    const { distance, lift } = klima.visit(city, id, () => room).pose, sees = distance * 2 * Math.tan((room.up * Math.PI) / 360) * room.free;
+    assert.ok(distance < RADIUS && sees > tall + snow && lift > -2 && lift < tall + snow - 1, `${id}: ${distance}, ${lift}, ${sees}`);
+  }
+  await klima.visit(city, "2024", () => phone).choose();
   assert.deepEqual(asked.at(-1), { choose: "2024" });
   klima.off(city);
   assert.deepEqual(asked.at(-1), { list: null });

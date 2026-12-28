@@ -1666,7 +1666,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       void coming.whole.then(() => { if (gone()) return; city.shade(); nameBusinesses(); pinTour(); wake(); });
     }
     life.signal.throwIfAborted();
-    view.addEventListener("webglcontextrestored", () => { city.restore(renderer, wake); next?.restore(); close?.restore(); roofPaint?.again(); overlay?.again(); things?.again(); passers?.again(); rounds?.again(); void flood?.again(); void olden?.again().then(wake, () => {}); wake(); });
+    view.addEventListener("webglcontextrestored", () => { city.restore(renderer, wake); next?.restore(); close?.restore(); roofPaint?.again(); overlay?.again(); things?.again(); pillars?.again(); passers?.again(); rounds?.again(); void flood?.again(); void olden?.again().then(wake, () => {}); wake(); });
     await city.load(renderer, () => { reportError(); wake(); }, breath);
     await breath();
     life.signal.throwIfAborted();
@@ -2116,8 +2116,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       if (next.choose) { letGo(); wash.choose(next.choose); onWash?.(next.choose); }
     },
     washStatus: () => wash?.status() ?? null,
-    /** Puts up pillars that say something by their height and color, such as how warm each year was, or lets them sink into the ground again with null. `mark` makes one stand out, by its id, with its name over it, or none with null. A tap on one marks it too and goes to `onPillar`, and `choose` does the same as a tap. */
-    async pillars(next: { list?: import("./pillars.ts").Pillar[] | null; mark?: string | null; choose?: string }) {
+    /** Puts up pillars that say something by their height and color, such as how warm each year was, or lets them sink into the ground again with null. `inlays` are words on the ground beside them. `mark` makes one stand out, by its id, with its name over it, or none with null. A tap on one marks it too and goes to `onPillar`, and `choose` does the same as a tap. */
+    async pillars(next: { list?: import("./pillars.ts").Pillar[] | null; inlays?: import("./pillars.ts").Inlay[]; mark?: string | null; choose?: string }) {
       if (next.list !== undefined) {
         wanting = next.list;
         if (pillars?.chosen) { pillars.choose(null); onPillar?.(null); }
@@ -2126,7 +2126,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
           const { pillarsOf } = await import("./pillars.ts");
           if (gone() || wanting !== next.list) return;
           pillars?.dispose();
-          pillars = pillarsOf({ list: wanting, ground: city.surface, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, spot: spotOf, still, wake });
+          pillars = pillarsOf({ list: wanting, inlays: next.inlays, ground: city.surface, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, defines: city.skin.defines, spot: spotOf, still, wake });
           wake();
         }
       }

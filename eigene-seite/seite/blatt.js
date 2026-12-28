@@ -161,6 +161,22 @@ export const items = (list) => {
 };
 /** Numbers beside each other: a name, a bar as long as the number and the number itself. */
 export const bars = (list) => { const box = make("ul", "", { className: "bars" }), most = Math.max(...list.map((b) => b.value)); for (const { name, value, color } of list) { const li = make("li"), bar = make("b"); bar.style.cssText = `width:${(value / most) * 100}%;background:${color}`; li.append(make("span", name), bar, make("small", number(value))); box.append(li); } return box; };
+/** How much room the bars of `swings` have, up and down together, in pixels. */
+const BARS = 72;
+/** How far each of a few things beside each other lies above or below what is usual, such as the months of a year: a bar that goes up or down from a line, with its `color`, a `label` at its end and a letter, its `name`. The bars never seem larger than for a range of `least`. `says` tells all of it to people who hear the page. */
+export const swings = ({ caption, least = 0, list }) => {
+  const box = make("figure", "", { className: "swings" }), row = make("ul"), up = Math.max(...list.map((b) => b.value), 0), down = Math.max(...list.map((b) => -b.value), 0), each = BARS / (Math.max(up + down, least) || 1);
+  row.style.setProperty("--up", `${up * each}px`); row.style.setProperty("--down", `${down * each}px`);
+  for (const { name, value, label, color, says } of list) {
+    const li = make("li"), bar = make("div", "", { className: value < 0 ? "below" : "above" }), body = make("b"), letter = make("i", name);
+    bar.style.setProperty("--far", `${Math.abs(value) * each}px`); body.style.backgroundColor = color;
+    bar.append(body, make("small", label));
+    for (const it of [bar, letter]) it.setAttribute("aria-hidden", "true");
+    li.append(bar, letter, make("span", says, { className: "vh" })); row.append(li);
+  }
+  box.append(make("figcaption", caption), row);
+  return box;
+};
 /** Numbers for things in two directions: `head` names the columns, and each line has a name and a cell for each column, with a `label` and maybe a `color`, or nothing where nobody knows. */
 export const table = ({ caption, head, lines }) => {
   const box = make("table", "", { className: "cross" }), row = (...cells) => box.insertRow().append(...cells);
