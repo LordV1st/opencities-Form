@@ -7,6 +7,7 @@
 //   node eigene-seite/pruefen.mjs saeulen [ionity,rathaus] [30] [6] [night]   only takes a picture of charging stations up close, one of each make if
 //                                           none are named, from so many degrees beside their front and so many meters away. With "seite" instead
 //                                           of the degrees, only the first post of each, from where the page looks at it
+//   node eigene-seite/pruefen.mjs tastatur  a computer that someone uses with the keyboard alone, and GERAET=handy a phone. Nobody may lose their place
 //   node eigene-seite/pruefen.mjs laden     a phone that asks which charging stations are free, with answers that stay the same
 //   node eigene-seite/pruefen.mjs wetter    the map in made-up weather: gray, half cloudy, clear, rain, snow, fog and without an answer.
 //                                           Names behind it take only those, such as regen,nebel, and jetzt as the last one takes the real weather. GERAET=handy does it on a phone, and
@@ -31,15 +32,15 @@ import { serve } from "./zeigen.mjs";
 
 const { chromium } = (() => { const need = createRequire(import.meta.url); try { return need("playwright"); } catch { return need("playwright-core"); } })();
 const root = join(dirname(fileURLToPath(import.meta.url)), ".."), pictures = join(root, ".cache/eigene-seite/bilder"), what = process.argv[2] ?? "handy";
-const PORTS = { saeulen: 5600 + (process.pid % 300), wetter: 5510 + (process.pid % 200), standort: 4110, laden: 4109, zoom: 4515 + (process.pid % 200), handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, tempo: 4314, baeume: 4115 + (process.pid % 200), blick: 4800 + (process.pid % 700) }, port = PORTS[what], home = `http://localhost:${port}`;
+const PORTS = { saeulen: 5600 + (process.pid % 300), wetter: 5510 + (process.pid % 200), tastatur: 4116 + (process.env.GERAET ? 1 : 0), standort: 4110, laden: 4109, zoom: 4515 + (process.pid % 200), handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, tempo: 4314, baeume: 4115 + (process.pid % 200), blick: 4800 + (process.pid % 700) }, port = PORTS[what], home = `http://localhost:${port}`;
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
-const SCREENS = { saeulen: { viewport: { width: 480, height: 560 } }, wetter: { viewport: { width: 1200, height: 750 } }, standort: { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }, laden: PHONE, zoom: PHONE, handy: PHONE, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } }, tempo: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }, blick: { viewport: { width: 1200, height: 750 } }, stelle: { viewport: { width: 480, height: 560 } } };
+const SCREENS = { saeulen: { viewport: { width: 480, height: 560 } }, wetter: { viewport: { width: 1200, height: 750 } }, tastatur: { viewport: { width: 1000, height: 640 } }, standort: { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }, laden: PHONE, zoom: PHONE, handy: PHONE, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } }, tempo: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }, blick: { viewport: { width: 1200, height: 750 } }, stelle: { viewport: { width: 480, height: 560 } } };
 mkdirSync(pictures, { recursive: true });
 const server = await serve(join(root, ".cache/eigene-seite", what === "tempo" ? "vergleich" : ["baeume", "zoom"].includes(what) && process.argv[3] ? process.argv[3] : process.env.SEITE ?? "oelde"), port), wrong = [];
 const browser = await chromium.launch({ ...(process.env.CHANNEL && { channel: process.env.CHANNEL }), args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 const context = await browser.newContext({ ...SCREENS[process.env.GERAET ?? what], deviceScaleFactor: Number(process.env.SCHARF ?? (what === "zoom" ? 2 : 1)), locale: "de-DE", timezoneId: "Europe/Berlin",
-  // Without movement, a new sky is there at once instead of after minutes.
-  ...(what === "wetter" && { reducedMotion: "reduce" }) }), page = await context.newPage();
+  // Without movement, a new sky is there at once instead of after minutes, and the keyboard gets its answers in time.
+  ...(["wetter", "tastatur"].includes(what) && { reducedMotion: "reduce" }) }), page = await context.newPage();
 let loaded = 0;
 page.on("request", (r) => { if (!/^(blob|data):/.test(r.url()) && !r.url().startsWith(home)) wrong.push(`asks another site: ${r.url()}`); });
 page.on("response", (r) => { loaded += Number(r.headers()["content-length"] ?? 0); if (r.status() >= 400 && !r.url().endsWith("/gibt-es-nicht")) wrong.push(`${r.status()}: ${r.url()}`); });
@@ -181,6 +182,95 @@ if (what === "laden") {
     expect(asked.length === after && !(await page.evaluate(() => window.oelde.charging().chosen)), "A charging station stays chosen, or asks for live data, after its card is gone");
     if (await card()) await press("#close");
   }
+  await finish();
+}
+
+if (what === "tastatur") {
+  const key = (name) => page.keyboard.press(name), wide = !SCREENS[process.env.GERAET]?.isMobile;
+  /** What the keyboard is on: an id, or the words of a button. */
+  const on = () => page.evaluate(() => { const at = document.activeElement; return at === document.body ? "nothing" : at.tagName === "CANVAS" ? "map" : at.id || (at.getAttribute("role") ?? at.getAttribute("aria-label") ?? at.textContent); });
+  const is = async (should, text) => { await wait(400); const now = await on(); expect(should instanceof RegExp ? should.test(now) : now === should, `${text}: the keyboard is on "${now}" instead of ${should}`); };
+  /** Presses Enter on something, the way people do it who don't use a mouse. */
+  const enter = async (selector) => { await page.focus(selector); await key("Enter"); };
+  const title = () => page.evaluate(() => (document.querySelector("#sheet").hidden ? "" : document.querySelector("#title").textContent));
+  const find = async (text, kind) => { await page.fill("#q", text); await page.waitForSelector("#hits li"); await wait(300); const i = await page.evaluate((k) => [...document.querySelectorAll("#hits li")].findIndex((li) => li.lastChild.textContent === k), kind); for (let n = 0; n < i; n++) await key("ArrowDown"); await key("Enter"); };
+  await page.goto(`${home}/#blick=51.8262,8.1437,60,260,0.7,5`);
+  await page.waitForFunction(() => window.oelde?.buses(), null, { timeout: 240_000 });
+  const way = [];
+  for (let i = 0; i < 40 && way.at(-1) !== "nothing"; i++) { await key("Tab"); way.push(await on()); }
+  for (const id of ["skip", "map", "q", "in", "out", "t-orte", "t-themen", "go", "t-mehr"]) expect(way.includes(id), `The Tab key never comes to "${id}"`);
+  await enter("#skip");
+  await is("t-orte", "Going straight to the menu");
+  // The sheet, and back to where people came from.
+  await enter("#t-themen");
+  await is("title", "Opening the themes");
+  await key("Escape");
+  await is(wide ? "title" : "t-themen", "Closing the themes");
+  await theme("Busse und Bahn");
+  await enter("#page .legend li:nth-child(3) button");
+  await is(/^277/, "Choosing a line");
+  await enter("#chips .on button + button");
+  await is(/^(?!nothing)/, "Switching a theme off");
+  await enter("#weather");
+  await is("title", "Opening the weather");
+  await enter("#page .pair button");
+  await is("Schönes Wetter zeigen", "Switching to fair weather");
+  await enter("#close");
+  await is(wide ? "title" : "weather", "Closing the weather");
+  // The search. What it found goes away with Escape and with Tab.
+  await page.fill("#q", "xyzzy");
+  await page.waitForSelector("#hits li.none");
+  await page.waitForFunction(() => /^Nichts gefunden/.test(document.querySelector("#found").textContent), null, { timeout: 5000 }).catch(() => wrong.push("Nobody hears that the search found nothing"));
+  await key("Escape");
+  await is("q", "Leaving what the search found");
+  await page.fill("#q", "Rathaus");
+  await page.waitForSelector("#hits li");
+  await key("Tab");
+  expect(await page.evaluate(() => document.querySelector("#hits").hidden), "What the search found stays open after someone went on");
+  await find("Marienhospital", "Krankenhaus");
+  await is("title", "Choosing a place from the search");
+  await find("Innenstadt", "Ziel");
+  await enter("#page button:last-of-type");
+  await wait(400);
+  expect(await page.evaluate(() => document.querySelector("#sheet").contains(document.activeElement)), "Going on to the next sight, the keyboard leaves the sheet");
+  await enter("#close");
+  await is(wide ? "title" : "map", "Closing the card of a sight");
+  await find("Lange Straße", "Straße");
+  await is("map", "Choosing a street from the search");
+  // A stop: its card, one of its lines and back to the map.
+  await find("Bahnhof", "Haltestelle");
+  await page.waitForFunction(() => document.activeElement.getAttribute("role") === "dialog", null, { timeout: 30_000 }).catch(() => wrong.push("The keyboard doesn't come to the card of a stop"));
+  expect(await page.evaluate(() => document.activeElement.getAttribute("aria-label")) === "Bahnhof", "The card of a stop doesn't say its name");
+  await shot("haltestelle");
+  const line = await page.textContent("#city [role=dialog] button[aria-pressed]");
+  await enter("#city [role=dialog] button[aria-pressed]");
+  await is(line, "Choosing a line at a stop");
+  await key("Escape");
+  await is("map", "Closing the card of a stop");
+  // Enter opens what stands in the ring in the middle of the map.
+  await page.evaluate(() => window.oelde.setCamera({ at: [51.82193, 8.14285], facing: 0, distance: 200, rise: 1.4, lift: 0 }));
+  await wait(2500);
+  await shot("ring");
+  await key("Enter");
+  await wait(1000);
+  expect(await title() === "Marienhospital", `Enter on the hospital opens "${await title()}"`);
+  await is("map", "Opening something on the map");
+  await key("Escape");
+  await wait(400);
+  expect(await title() === (wide ? "Orte" : ""), "Escape on the map leaves the card open");
+  // On foot and back.
+  await enter("#go");
+  await page.waitForFunction(() => document.body.classList.contains("roams"), null, { timeout: 240_000 });
+  await is(/^(walk|away)$/, "Starting to walk");
+  await key("Escape");
+  await is("go", "Coming back to the map");
+  // As large as 400 % on a computer, there is still something to read.
+  await page.setViewportSize({ width: 360, height: 225 });
+  await page.evaluate(() => { if (!document.querySelector("#sheet").hidden) document.querySelector("#close").click(); });
+  await press("#t-themen");
+  await wait(500);
+  expect(await page.evaluate(() => document.querySelector("#page").offsetHeight > innerHeight / 2), "Zoomed in to 400 %, the sheet has no room for its text");
+  await shot("gross");
   await finish();
 }
 
@@ -491,7 +581,7 @@ if (what !== "quer") {
   expect(await page.locator("#page .legend button").count() > 10, "The theme of the buses lists no lines");
   await page.evaluate(() => { const all = window.oelde.buses(); all.open({ stop: all.stops[0].stop }); });
   await wait(1500);
-  await press("#city [role=dialog] button[aria-label='×']");
+  await press("#city [role=dialog] button[aria-label='Schließen']");
   await wait(1500);
   await shot("linien");
   // Someone who taps a bus rides along, until they choose something else.

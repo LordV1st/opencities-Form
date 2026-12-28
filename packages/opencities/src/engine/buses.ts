@@ -26,7 +26,7 @@ type Host = {
 type Moving = { key: string; route: number; start: number; cell: number; /** Seconds behind the timetable, because something was in the way. */ late: number; rate: number; ride: Ride; way: Way; shape: Shape; kind: number; /** 0 is white, and the others count from 1 in `PAINTED`. */ paint: number; x: number; y: number; z: number; turn: number; pitch: number; show: number; size: number; blocks: Body[]; /** The steering, the brake lights, the doors and the indicators, and how far its wheels have turned. */ steer: number; brake: number; door: number; blink: number; roll: number; /** When it stands at each stop, in seconds after its start. */ stands: [come: number, go: number][] };
 
 export const LINE_COLORS = ["#e34948", "#2a78d6", "#1baa62", "#eda100", "#8a5bd6", "#e8569c", "#12a5a5", "#eb6834"];
-/** The color of a line on the map. Two lines can share one, so the number always stands beside it. */
+/** The color of a line on the map. Two lines can share one, so the number always stands beside it, in black, which is easy to read on all of them. */
 export const colorOf = (line: number) => LINE_COLORS[line % LINE_COLORS.length];
 /** From how near the marks of the stops show without the ways of lines, in meters. */
 const CLOSE = 420;
