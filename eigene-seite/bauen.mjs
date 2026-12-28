@@ -29,8 +29,15 @@ const PLACE = "places/de/oelde", from = join(root, "site/public", PLACE), to = j
 const read = (f) => readFileSync(f, "utf8"), json = (f) => JSON.parse(read(f)), page = (name) => read(join(here, "seite", name));
 const safe = (text) => String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const fail = (text) => { console.error(text); process.exit(1); };
+/** The short name of the commit that this is built from, with a plus if something has changed since. */
+function markOf() {
+  const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
+  try { return git("rev-parse", "--short=8", "HEAD") + (git("status", "--porcelain", "--untracked-files=no") && "+"); } catch { return "ohne Git"; }
+}
 for (const id of without) if (!SOURCES[id]?.optional) fail(`--ohne=${id} doesn't work. The page can do without ${Object.keys(SOURCES).filter((k) => SOURCES[k].optional).join(" or ")}, as in --ohne=a2`);
 if (!existsSync(join(from, "place.json"))) fail("Oelde is not prepared yet. Run: npm run prepare-data -w site");
+/** What the page says below "Mehr", so that a preview and the public page can be told apart. version.json counts up with every version that is meant for the public. */
+const built = `Version ${json(join(here, "version.json")).version} · Build ${new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Berlin" }).format(new Date())} · ${markOf()}`;
 const place = json(join(from, "place.json")), extras = extrasIn(source);
 if (!place.ground) fail("The sharp ground is missing. Unpack its tiles into .cache/ground, then run: npm run prepare-data -w site");
 
@@ -168,7 +175,7 @@ sources.push(`<li>${link(zoning.url, zoning.source)}: Umrisse, Namen, Stand und 
 // The photos' licenses ask for the names of those who took them. They stand here once, and not at each building.
 const { credits, unknown } = photographersOf([...Object.values(edits.buildings), ...added].flatMap((b) => b.shapeSources ?? []));
 if (unknown.length) fail(`Look up at Wikimedia Commons who took these photos, and add them to PHOTOGRAPHERS in nachgebaut.mjs: ${unknown.join("; ")}`);
-const buildings = Object.entries(credits).map(([license, people]) => `<li>${[...people].map(safe).join(", ")}. ${licensed(license)}</li>`);
+const photographers = Object.entries(credits).map(([license, people]) => `<li>${[...people].map(safe).join(", ")}. ${licensed(license)}</li>`);
 
 // Who the live data comes from, and how often it is asked for. The words stand with each source in live/.
 const asks = live.map(({ about, every }) => `<li>${about}. Abruf etwa ${every === 60 ? "jede Minute" : `alle ${every / 60} Minuten`}.</li>`).join("\n");
@@ -182,9 +189,9 @@ const fill = {
   GRUNDLAGE: LAW[who.betreiberart] ?? "Anbieter", POSTFACH: `<p>${MAILBOX}</p>`,
   HINWEIS: KINDS[who.betreiberart] ?? need("betreiberart", "Wer die Seite betreibt: privat, Verein oder Stadt Oelde"),
   FAHRPLANTAG: day, DACHSTAND: monthOf(`${potential.edition}-01`), DACHSCAN: String(potential.scanned), FELDERJAHR: String(json(join(from, "fields.json")).year), WINDSTAND: asked, SOLARSTAND: inWords(solar.read), ZAEHLJAHR: String(counted.year), GUTACHTEN: counted.town, LADESTAND: inWords(charging.edition), PLANSTAND: inWords(zoning.read), GRENZSTAND: inWords(json(join(source, "border.json")).checked), LUFTBILDTAG: inWords(solar.photo.flown), LATERNEN: things.lamps.length.toLocaleString("de-DE"), TYPISCH: `etwa ${(Math.round(things.usual.length / 50) * 50).toLocaleString("de-DE")}`, DINGESTAND: inWords(things.read), GEPARKT: json(join(from, "parked-cars.json")).cars.length.toLocaleString("de-DE"), STAND: new Intl.DateTimeFormat("de-DE", { dateStyle: "long", timeZone: "Europe/Berlin" }).format(new Date()),
-  LIVE: asks, DATEN: sources.join("\n"), GEBAEUDE: buildings.join("\n"),
+  LIVE: asks, DATEN: sources.join("\n"), FOTOGRAFEN: photographers.join("\n"),
   MELDEN: who.email ? `<h3>Etwas stimmt nicht?</h3><p>Hinweise sind willkommen: ${mail()}</p>` : "",
-  KARTE_JS: short(entry), KARTE_CSS: styled("karte"), TEXT_CSS: styled("text"),
+  VERSION: safe(built), KARTE_JS: short(entry), KARTE_CSS: styled("karte"), TEXT_CSS: styled("text"),
 };
 const url = who.adresse?.replace(/\/+$/, ""), picture = join(here, "bilder/vorschau.jpg");
 fill.TEILEN = [
@@ -235,4 +242,4 @@ if (process.argv.includes("--ordner")) process.exit();
 const zip = join(made, draft ? "oelde-seite-entwurf.zip" : "oelde-seite.zip");
 rmSync(zip, { force: true });
 execFileSync("zip", ["-q", "-r", "-X", zip, "."], { cwd: out });
-console.log(`${out}\n${zip} (${mb(statSync(zip).size)} MiB)`);
+console.log(`${built}\n${out}\n${zip} (${mb(statSync(zip).size)} MiB)`);

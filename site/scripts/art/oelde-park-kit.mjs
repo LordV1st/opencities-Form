@@ -7,13 +7,13 @@ import { checkModel, lowestOf, outlinesOf } from "../../../packages/opencities/s
 import { groundFrom } from "../../../packages/opencities/src/builder/bridges.mjs";
 import { lightShape, packNear, sheetOf, soup } from "../../../packages/opencities/src/builder/detail.mjs";
 import { putModel } from "../../../packages/opencities/src/builder/landmark.mjs";
-import { hillsIn } from "../../../packages/opencities/src/builder/relief.mjs";
+import { groundIn } from "../../../packages/opencities/src/builder/apart.mjs";
 import { groundOf } from "../../../packages/opencities/src/engine/hills.ts";
 import { AREAS, CENTER, FLOORS, FOLDER, heights, KX, KY, mapOf, parkOf, SCENE, within } from "./oelde-park-data.mjs";
 import { mesh, noise } from "./sculpt.mjs";
 
 const { PI, abs, atan2, cos, floor, hypot, max, min, round, sin } = Math;
-const read = (f) => JSON.parse(readFileSync(f, "utf8")), hills = hillsIn(FOLDER), drawn = groundOf(hills), smooth = groundFrom(hills);
+const read = (f) => JSON.parse(readFileSync(f, "utf8")), hills = groundIn(FOLDER).drawn, drawn = groundOf(hills), smooth = groundFrom(hills);
 /** The ground as the viewer draws it, in meters above the map's zero. */
 export const ground = (x, y) => { const [e, n] = mapOf([x, y]); return drawn(e, -n); };
 

@@ -326,7 +326,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   const from = (a: [number, number]): [number, number] => { const [x, y] = flatten(place.center)(a); return [x / 2, y / 2]; }, { near, mid } = place.photoSpots ?? {};
   const taken = { ...(near && { near: from(near) }), ...(mid && { mid: from(mid) }) }, looked = [near, mid, place.view?.at, place.walk?.at].flatMap((a) => (a ? [from(a)] : [])).map(([x, y]): [number, number] => [x, -y]);
   const counts = await countsHere;
-  const extras = { ...(place.bounds && { box: place.bounds }), base: files, photos: place.photos, spots: taken, ...(place.photoSpots && looked.length && { focus: looked }), left: drivesLeft(place.id), ...(place.merry && { christmas: place.center }), first: Boolean(plan), stream: streaming, scenery: streaming ? sceneryPlan(plan?.scenery, Boolean(place.photos)) : undefined, sharp: place.ground, paved: Boolean(place.paving), parked: Boolean(place.parking), cleared: Boolean(place.cars), water: await waterHere, ...(counts && { flows: (routes: import("./routes.ts").Route[]) => counts.code.flowsOf(counts.file, routes, counts.find) }), relief: await reliefHere };
+  const extras = { wide: Boolean(place.bounds), base: files, photos: place.photos, spots: taken, ...(place.photoSpots && looked.length && { focus: looked }), left: drivesLeft(place.id), ...(place.merry && { christmas: place.center }), first: Boolean(plan), stream: streaming, scenery: streaming ? sceneryPlan(plan?.scenery, Boolean(place.photos)) : undefined, sharp: place.ground, paved: Boolean(place.paving), parked: Boolean(place.parking), cleared: Boolean(place.cars), water: await waterHere, ...(counts && { flows: (routes: import("./routes.ts").Route[]) => counts.code.flowsOf(counts.file, routes, counts.find) }), relief: await reliefHere };
   const city = await buildCity(data, STYLES[place.style] ?? STYLES.city, extras, breath).catch((error) => {
     disposeRenderer(); throw error;
   });
@@ -802,11 +802,13 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     const hidden = chosen || lit ? wanted : null;
     const v = new THREE.Vector3(), used: [number, number, number][] = [];
     for (const t of [...tags].sort((a, b) => Number(b === chosen || b === lit) - Number(a === chosen || a === lit) || Number(b.pin === aimed && Boolean(aimed)) - Number(a.pin === aimed && Boolean(aimed)) || Number(Boolean(b.pin)) - Number(Boolean(a.pin)) || (b.fame ?? 99) - (a.fame ?? 99))) {
+      // The names of villages are there all the time, but nobody sees them from close by. Asking how wide they are would make the browser lay out the page.
+      if (t.part && (person || cam.distance <= FAR_NAMES)) { t.node.style.visibility = "hidden"; continue; }
       v.copy(t.at).project(camera);
       const across = (v.x * 0.5 + 0.5) * width, above = (-v.y * 0.5 + 0.5) * height, w = t.node.offsetWidth;
       // From the street, or beside a tower, the top is out of view, so a pin waits at the edge, below the buttons and the small map.
       const x = t.pin && across > 0 && across < width ? Math.min(width - w / 2 - 8, Math.max(w / 2 + 8, across)) : across, y = t.pin ? Math.max(above, !person ? 80 : width < 1024 ? 240 : 150) : above;
-      const show = !(t.pin && t.pin === hidden) && !(t.sight && pins.has(t.sight) && t !== lit) && v.z < 1 && x > 0 && x < width && y > 30 && y < height && (t === chosen || t === lit || t.pin !== undefined || (t.part ? !person && cam.distance > FAR_NAMES : t.from ? camera.position.distanceTo(t.at) < t.from : cam.distance < 1400)) && !used.some(([a, b, c]) => Math.abs(a - x) < (c + w) / 2 + 6 && Math.abs(b - y) < 34) && (!t.from || t === lit || (named < (width < 640 ? 4 : 8) && inView(t.at, t.low)));
+      const show = !(t.pin && t.pin === hidden) && !(t.sight && pins.has(t.sight) && t !== lit) && v.z < 1 && x > 0 && x < width && y > 30 && y < height && (t === chosen || t === lit || t.pin !== undefined || (t.part ? true : t.from ? camera.position.distanceTo(t.at) < t.from : cam.distance < 1400)) && !used.some(([a, b, c]) => Math.abs(a - x) < (c + w) / 2 + 6 && Math.abs(b - y) < 34) && (!t.from || t === lit || (named < (width < 640 ? 4 : 8) && inView(t.at, t.low)));
       t.node.style.visibility = show ? "visible" : "hidden";
       if (!show) continue;
       if (t.from) named++;
@@ -1608,7 +1610,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
         borderLine?.show(borderOn);
         if (borderOn && !borderLine) borderLoading ??= Promise.all([get<import("./border-line.ts").BorderFile | null>("border.json", null), import("./border-line.ts")]).then(([file, code]) => {
           if (!file || gone()) return;
-          borderLine = code.borderLine({ file, ground: city.ground, scene: city.scene, scale: city.scale, dense: () => renderer.getPixelRatio(), spot: (at) => { const [x, y] = flat(at); return [x / 2, -y / 2]; } });
+          borderLine = code.borderLine({ file, ground: city.ground, scene: city.scene, scale: city.scale, dense: () => renderer.getPixelRatio(), spot: spotOf });
           borderLine.show(borderOn);
           wake();
           // Without a connection it can be tried again.

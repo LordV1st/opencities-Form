@@ -1,7 +1,7 @@
 // The page around the map: search, places, themes, hints, walking and sharing. It keeps nothing on the visitor's device and
 // asks no other site for anything, not even for live data. The privacy page says so, so keep it true.
 import { mountCity } from "opencities/engine";
-import { $, badge, farOf, hostOf, icon, inWords, make, mouse, number } from "./bau.js";
+import { $, badge, beyondOf, farOf, hostOf, icon, inWords, make, mouse, number } from "./bau.js";
 import { bars, buttons, items, rows, sheet, states, wide } from "./blatt.js";
 import { LISTS } from "./listen.js";
 import { placesOf } from "./orte.js";
@@ -15,7 +15,7 @@ import { hinweise as NOTES } from "../korrekturen.json";
 const WAYS = [["walk", "Gehen"], ["coupe", "Auto"], ["broom", "Besen"], ["balloons", "Ballons"], ["carpet", "Teppich"], ["duck", "Ente"], ["bird", "Großer Vogel"]];
 const LIGHTS = [["afternoon", "Tag"], ["sunset", "Abend"], ["night", "Nacht"]];
 // `bauen.mjs` puts the map's id, its center and what it draws here, in meters west, south, east and north.
-const { id: PLACE, center: CENTER, box: BOX } = KARTE, WIDE = 111320 * Math.cos((CENTER[0] * Math.PI) / 180);
+const { id: PLACE, center: CENTER } = KARTE, WIDE = 111320 * Math.cos((CENTER[0] * Math.PI) / 180);
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** Only something that people carry around needs to show where they are. */
 const carried = matchMedia("(pointer: coarse)").matches && canLocate();
@@ -246,7 +246,7 @@ MEHR.body = () => {
   for (const [name, line, href] of [["Quellen", "Woher die Daten kommen", "./quellen"], ["Impressum", "Wer die Seite betreibt", "./impressum"], ["Datenschutz", "Ohne Cookies, ohne Anmeldung", "./datenschutz"]]) { const a = make("a", name, { href }); a.append(make("small", line)); box.append(a); }
   const made = make("p", "Ein privates Projekt, kein Angebot der Stadt Oelde. Die Karte ist gebaut mit ", { className: "note" });
   made.append(make("a", "OpenCities", { href: "https://opencities.dev", target: "_blank", rel: "noopener" }), ".");
-  return [box, made];
+  return [box, made, small(document.body.dataset.version)];
 };
 const TABS = [["t-orte", ORTE], ["t-themen", THEMEN], ["t-mehr", MEHR]];
 sheet.start(ORTE, (root) => { for (const [id, page] of TABS) { const open = root?.tab === page.tab; $(id).setAttribute("aria-expanded", open); } document.body.classList.toggle("reads", Boolean(root) && !wide.matches); });
@@ -284,7 +284,7 @@ const goHere = () => {
 /** A button that zooms or tilts works on the way to the spot too: the view is there at once, instead of stopping halfway. */
 const hurry = () => { if (mine?.arrive && bound?.turn === flight) { city.setCamera(bound.pose); mine.arrive(); } flight++; };
 /** How far outside the map a spot is, in meters, or below 0 on the map. */
-const beyond = ([lat, lon]) => { const x = (lon - CENTER[1]) * WIDE, y = (lat - CENTER[0]) * 111320; return Math.max(BOX[0] - x, BOX[1] - y, x - BOX[2], y - BOX[3]); };
+const beyond = beyondOf(KARTE);
 $("here").onclick = async () => {
   if (!city) return;
   if (mine?.at && !mine.follows) return goHere();

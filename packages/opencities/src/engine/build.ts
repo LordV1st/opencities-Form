@@ -315,7 +315,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     paint.push(...await shores(data.sand), await layer(wet ? [] : data.water, LIGHT.water), await layer(data.islands, look.green), ...await shores(sandOnIslands(data.sand, data.islands)), await layer(data.piers, look.ground), { geometry: roadGeometry(data.roads), color: look.road, over: true }, await layer(data.stadiums.map(([, ...r]) => r), "#5f8746", true));
     // The layers and the ground each take a while on a phone, so the page gets a moment between them.
     await rest();
-    hills = buildHills(data.hills, paint, { ...sun, ...extra.uniforms, uRoadColor: { value: new THREE.Color(look.road) } }, Boolean(data.beyond && !data.beyond.plain), Boolean(look.country), extras.stream, look.rock, detail.small, Boolean(extras.box));
+    hills = buildHills(data.hills, paint, { ...sun, ...extra.uniforms, uRoadColor: { value: new THREE.Color(look.road) } }, Boolean(data.beyond && !data.beyond.plain), Boolean(look.country), extras.stream, look.rock, detail.small, extras.wide);
     scene.add(hills.mesh);
     if (wet) {
       const { material } = hills;

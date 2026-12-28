@@ -9,7 +9,7 @@ import { areasOf, differencesOf, filesOf, putTogether, stepsFrom, sumOf, writePa
 const PLACE = "places/de/oelde", trees = (...t) => Buffer.from(Int16Array.from(t).buffer), part = (id, x, y) => [20, 0, 0, 0, 0, 0, "", "", 1, id, x, y, x + 20, y, x + 20, y + 20];
 /** A small page: a program in two files, two lists, a text and a map with one square. */
 const page = (more = {}, made = "aaaaaaaaaaaa") => ({
-  "index.html": `<script src="./app/karte-AAAA1111.js"></script><link href="./${PLACE}/squares/${made}/base.json">`, "quellen.html": "Stand 1. Januar 2027", "_worker.js": "live()",
+  "index.html": `<body data-version="Version 3 · Build 28.12.2026, 01:45 · 52dc5a4a"><script src="./app/karte-AAAA1111.js"></script><link href="./${PLACE}/squares/${made}/base.json">`, "quellen.html": "Stand 1. Januar 2027", "_worker.js": "live()",
   "app/karte-AAAA1111.js": 'import"./chunk-BBBB2222.js";import("./orte-CCCC3333.js");start()', "app/chunk-BBBB2222.js": "draw()", "app/orte-CCCC3333.js": "[1]",
   [`${PLACE}/place.json`]: { center: [51.8, 8.1], reach: 500, sources: [], squares: { made, spots: [{ key: "16_1_1", box: [0, 0, 400, 400] }] } },
   [`${PLACE}/scene.json`]: { parts: [part("w1", 100, 100), part("w2", -800, 0)], hills: { half: 160, across: 3, low: 60, steps: [100, 0, 0, 0, 0, 0, 0, 0, 0] } },
@@ -21,7 +21,7 @@ const changes = (more, made) => differencesOf(folder(page()), folder(page(more, 
 
 test("a sign and a tree are one spot, and the program counts as the same under a new name", () => {
   const found = changes({
-    "index.html": `<script src="./app/karte-DDDD4444.js"></script><link href="./${PLACE}/squares/bbbbbbbbbbbb/base.json">`, "quellen.html": "Stand 2. Februar 2027",
+    "index.html": `<body data-version="Version 4 · Build 02.02.2027, 12:00 · 1234abcd+"><script src="./app/karte-DDDD4444.js"></script><link href="./${PLACE}/squares/bbbbbbbbbbbb/base.json">`, "quellen.html": "Stand 2. Februar 2027",
     "app/karte-AAAA1111.js": null, "app/orte-CCCC3333.js": null, "app/karte-DDDD4444.js": 'import"./chunk-BBBB2222.js";import("./orte-EEEE5555.js");start()', "app/orte-EEEE5555.js": "[1,2]",
     [`${PLACE}/trees.bin`]: trees(100, 100, 80, 40, 60, 50), [`${PLACE}/street-things.json`]: { read: "2027-01-02", signs: [[10, 20, 0, "250"], [200, 300, 90, "274-30"]] },
   }, "bbbbbbbbbbbb");

@@ -5,7 +5,7 @@ Dieser Ordner macht aus der Karte von Oelde eine eigenständige Internetseite. S
 ## Veröffentlichen
 
 1. **Angaben eintragen.** `betreiber.beispiel.json` als `betreiber.json` kopieren und ausfüllen. Die Datei bleibt außerhalb von git. Was gebraucht wird, steht unten.
-2. **Bauen:** `node eigene-seite/bauen.mjs --fertig`. Das Paket liegt danach in `.cache/eigene-seite/oelde-seite.zip`. Fehlt eine Angabe, bricht der Befehl ab und nennt sie.
+2. **Bauen:** `node eigene-seite/bauen.mjs --fertig`. Das Paket liegt danach in `.cache/eigene-seite/oelde-seite.zip`. Fehlt eine Angabe, bricht der Befehl ab und nennt sie. Unter „Mehr“ steht ganz unten, welche Fassung zu sehen ist: die Nummer aus `version.json`, wann sie gebaut wurde und aus welchem Commit. Ein Plus dahinter heißt, dass noch nicht alles eingecheckt war. Für jede neue öffentliche Fassung die Nummer in `version.json` erhöhen.
 3. **Prüfen:** `node eigene-seite/zeigen.mjs` öffnet die Seite auf dem eigenen Rechner unter http://localhost:4100.
 4. **Hochladen,** am besten am Computer:
    - Bei [Cloudflare](https://dash.cloudflare.com/sign-up) kostenlos anmelden.
@@ -88,6 +88,7 @@ Was sich laufend ändert, holt nicht der Browser beim Anbieter, sondern ein klei
 | `dachsonne.json`, `dachsonne.mjs` | Wie viel Solarstrom jedes Dach in Oelde liefern könnte, aus dem Solarkataster NRW (Stand 09/2024, Laserscan von 2019). Der Befehl schreibt die Datei neu, wie steht oben im Skript. Die Kennungen der Häuser aus dem Liegenschaftskataster bleiben draußen. Lette und Sünninghausen sind schon dabei und erscheinen, sobald die Karte sie zeigt |
 | `daecher.mjs` | Liest die Datei des Landes, glättet die Umrisse und legt sie beim Bauen auf die Dächer der Karte. So passen sie auch nach neuen Häusern noch. Der Bau sagt, wie viele Flächen kein Dach auf der Karte haben |
 | `seite/dach.js` | Die Farben für den Ertrag und die Wörter der Infokarte |
+| `version.json` | Die Nummer der Fassung, die unter „Mehr“ steht |
 | `haeuser.mjs` | Nimmt nachgebauten Häusern, die nur nach ihrer Adresse heißen, den Namen. Auf der Seite heißen sie „Haus“, wie es der Datenschutzhinweis verspricht |
 | `nachgebaut.mjs` | Sagt der Infokarte, ob ein Gebäude nachgebaut ist, und der Seite „Quellen“, wer die offenen Fotos dafür aufgenommen hat. Bei einem einzelnen Gebäude steht nie, woher die Bilder kamen. Kommt ein Foto von Wikimedia Commons dazu, dessen Fotograf in `PHOTOGRAPHERS` fehlt, bricht der Bau ab und nennt es. Er erkennt Fotografen am Titel des Fotos, deshalb bei neuen Fotos auf Commons nachsehen, ob Name und Lizenz stimmen |
 | `seite/suche.js` | Wie die Suche Namen vergleicht, und wie sie Arten findet, auch zusammen mit einem Ort |

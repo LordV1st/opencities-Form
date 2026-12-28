@@ -1,6 +1,6 @@
 // Routes for cycling and walking: a line for each one in the panel, the card of a route or a numbered junction, and their
 // entries in the search. It works without the page, so it can be tested.
-import { number } from "../bau.js";
+import { number, upright } from "../bau.js";
 
 const km = (n, digits = 1) => `${number(n, digits)}\u00a0km`;
 const KINDS = [["bike", "Rad"], ["foot", "Wandern"]];
@@ -52,6 +52,6 @@ export const tours = {
     const { routes, nodes } = city.trails(), t = routes.find((r) => r.id === id), n = nodes.find((x) => x.ref === id);
     kind = t?.kind === "foot" ? "foot" : "bike";
     city.trails({ show: kind });
-    return { pose: n ? { at: n.at, facing: 0, distance: 420, rise: 0.8, lift: 5 } : { at: t.at, facing: 0, distance: Math.max(1200, t.across * (globalThis.innerWidth < globalThis.innerHeight ? 1.75 : 1.15)), rise: 1.05, lift: 5 }, choose: () => city.trails({ choose: id }) };
+    return { pose: n ? { at: n.at, facing: 0, distance: 420, rise: 0.8, lift: 5 } : { at: t.at, facing: 0, distance: Math.max(1200, t.across * (upright() ? 1.75 : 1.15)), rise: 1.05, lift: 5 }, choose: () => city.trails({ choose: id }) };
   },
 };

@@ -406,6 +406,7 @@ expect(!small.length, `too small for a finger: ${small.join(", ")}`);
 expect(await page.evaluate(() => [...document.querySelectorAll("#credit a")].filter((a) => a.offsetParent).every((a) => { const r = a.getBoundingClientRect(); return r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth; })), "The imprint, the privacy page or the sources are out of sight");
 await press("#t-mehr");
 expect(await page.evaluate(() => ["Quellen", "Impressum", "Datenschutz"].every((name) => [...document.querySelectorAll("#page a")].some((a) => a.textContent.startsWith(name)))), "The menu doesn't lead to the imprint, the privacy page and the sources");
+expect(await page.evaluate(() => /Version [\d.]+ · Build \d\d\.\d\d\.\d{4}, \d\d:\d\d · \S/.test(document.querySelector("#page").textContent)), "Nothing says which version of the page this is");
 await shot("mehr");
 await press("#ask");
 await shot("hilfe");

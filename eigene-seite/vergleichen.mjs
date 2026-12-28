@@ -2,8 +2,8 @@
 import { createHash } from "node:crypto";
 import { constants, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { metersFrom } from "../packages/opencities/src/builder/extras.mjs";
-import { boxOf, METERS } from "../packages/opencities/src/builder/geo.mjs";
+import { boxOf, METERS, metersFrom } from "../packages/opencities/src/builder/geo.mjs";
+import { cornersOf } from "../packages/opencities/src/builder/models.mjs";
 import { LOOKS } from "../packages/opencities/src/engine/tree-shapes.mjs";
 
 const PLACE = "places/de/oelde/", hash = (data) => createHash("sha256").update(data).digest("hex");
@@ -13,9 +13,9 @@ export function filesOf(folder) {
   return new Map(found.sort((a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b))).map((f) => [f, hash(readFileSync(join(folder, f)))]));
 }
 /** The files as `find . -type f | LC_ALL=C sort | xargs shasum -a 256` lists them, and the SHA-256 of that list, which names a version of the page. */
-export const listOf = (files) => [...files].map(([f, sum]) => `${sum}  ./${f}\n`).join("");
+const listOf = (files) => [...files].map(([f, sum]) => `${sum}  ./${f}\n`).join("");
 export const sumOf = (files) => hash(listOf(files));
-export const readList = (text) => new Map(text.split("\n").filter(Boolean).map((l) => [l.slice(68), l.slice(0, 64)]));
+const readList = (text) => new Map(text.split("\n").filter(Boolean).map((l) => [l.slice(68), l.slice(0, 64)]));
 
 /** How to make the new version from the old one: files with new content, files that only got another name or are needed twice, and files that go. */
 export function stepsFrom(before, after) {
@@ -43,8 +43,8 @@ export function putTogether(before, parcel, into) {
   return made;
 }
 
-/** The names of built files hold a mark of what is in them. Without it, a file that only loads another one under a new name stays the same. */
-const plain = (text) => text.replace(/-(?:[0-9A-Z]{8}(?=\.js\b)|[0-9a-f]{8}(?=\.css\b))/g, "").replace(/(?<=squares\/)[0-9a-f]{12}(?=\/)/g, "").replace(/\d{1,2}\. (?:Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember) \d{4}/g, "");
+/** The page says when it was built, and the names of built files hold a mark of what is in them. Without it, a file that only loads another one under a new name stays the same. */
+const plain = (text) => text.replace(/ data-version="[^"]*"/, "").replace(/-(?:[0-9A-Z]{8}(?=\.js\b)|[0-9a-f]{8}(?=\.css\b))/g, "").replace(/(?<=squares\/)[0-9a-f]{12}(?=\/)/g, "").replace(/\d{1,2}\. (?:Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember) \d{4}/g, "");
 /** The lists for the search and for the cards of buildings are built like code, but they are data. */
 const LISTS = /^app\/(orte|oelde_namen)-/, TEXT = /\.(js|css|html|json|txt)$|^_/, READ = /^(quellen|impressum|datenschutz|404)\.html$|^lizenzen\.txt$/;
 const kindOf = (f) => (f.startsWith(PLACE) ? "map" : LISTS.test(f) ? "lists" : READ.test(f) ? "words" : "program");
@@ -71,7 +71,7 @@ function squaresOf({ across, steps, fine }) {
  * Where two versions of the map differ, in meters east and north of its middle, with what is there. What can't be put down to a spot is in
  * `anywhere`, and then nobody can say that only a few spots changed.
  */
-export function spotsOf(before, after, changed) {
+function spotsOf(before, after, changed) {
   const spots = [], anywhere = [], notes = [], load = (folder, f) => (existsSync(join(folder, f)) ? JSON.parse(readFileSync(join(folder, f), "utf8")) : null), both = (f) => [before, after].map((folder) => load(folder, PLACE + f) ?? {});
   const [was, now] = both("place.json"), { center: [lat0, lon0] } = now, meters = metersFrom(now.center);
   const add = (what, points) => { for (const p of points) spots.push({ at: p, what }); };
@@ -90,7 +90,7 @@ export function spotsOf(before, after, changed) {
       for (const k of keysOf(a, b)) {
         if (k === "gone" || same(a[k], b[k])) continue;
         if (HALF[k] !== undefined) add("Haus", either(a[k], b[k]).flatMap((r) => pairs(r.slice(HALF[k])).map((p) => p.map((v) => v / 2))));
-        else if (k === "models") for (const m of either(a[k], b[k])) { const [x, , y] = [0, 1, 2].map((o) => sums(m.corners.filter((_, i) => i % 3 === o))); const [x0, y0, x1, y1] = boxOf(x.map((v, i) => [v / 10, y[i] / 10])); add("Modell", [[x0, y0], [x1, y1]]); }
+        else if (k === "models") for (const m of either(a[k], b[k])) { const [x0, y0, x1, y1] = boxOf(cornersOf(m).map(([x, , y]) => [x / 10, y / 10])); add("Modell", [[x0, y0], [x1, y1]]); }
         else if (k === "hills" && a[k].half === b[k].half && a[k].across === b[k].across && a[k].low === b[k].low) {
           const { half, across } = b[k], cell = (2 * half) / (across - 1), [p, q] = [a[k], b[k]].map(squaresOf);
           add("Boden", [...q].filter(([n, h]) => p.get(n) !== h).map(([n]) => [((n % across) + 0.5) * cell - half, half - (Math.floor(n / across) + 0.5) * cell]));

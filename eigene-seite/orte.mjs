@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { readExtract } from "../packages/opencities/src/builder/extract.mjs";
 import { ringsOf as joined } from "../packages/opencities/src/builder/areas.mjs";
 import { drawnIn } from "../packages/opencities/src/builder/drawn.mjs";
-import { area, insideOf, METERS } from "../packages/opencities/src/builder/geo.mjs";
+import { insideOf, METERS, metersFrom, squareMeters } from "../packages/opencities/src/builder/geo.mjs";
 import { onLine } from "../packages/opencities/src/builder/street-things.mjs";
 import { added, correct, corrected, listed, moved, notes, renamed } from "./korrigieren.mjs";
 
@@ -16,7 +16,7 @@ const here = dirname(fileURLToPath(import.meta.url)), oelde = join(here, "../pla
 if (!extract) throw new Error("Say where the downloaded map is: node eigene-seite/orte.mjs .cache/oelde/oelde.osm.pbf");
 const json = (name) => JSON.parse(readFileSync(join(oelde, name), "utf8"));
 const place = json("place.json"), { center: [LAT, LON], reach, private: homes = [] } = place, drawn = drawnIn(oelde, place), wide = METERS * Math.cos((LAT * Math.PI) / 180);
-const flat = ([lat, lon]) => [(lon - LON) * wide, (lat - LAT) * METERS], apart = (a, b) => { const [x, y] = flat(a), [u, v] = flat(b); return Math.hypot(x - u, y - v); };
+const flat = metersFrom([LAT, LON]), apart = (a, b) => { const [x, y] = flat(a), [u, v] = flat(b); return Math.hypot(x - u, y - v); };
 const round = (at) => at.map((v) => Math.round(v * 1e5) / 1e5), inside = (at) => { const [x, y] = flat(at); return drawn ? drawn.on([x, y]) : Math.max(Math.abs(x), Math.abs(y)) < reach - 60; };
 const box = [LAT - reach / METERS, LON - reach / wide, LAT + reach / METERS, LON + reach / wide];
 
@@ -127,7 +127,7 @@ const ringsOf = (e) => joined(e.members ?? [{ type: "way", geometry: e.geometry 
 const within = (list) => { const rings = list.flatMap((e) => ringsOf(e).map((r) => [insideOf(r), e])); return (at) => rings.find(([is]) => is(flat(at)))?.[1]; };
 const [parks, yards, works] = grounds.map(within);
 /** Square meters. `area` counts in half meters. */
-const size = (e) => ringsOf(e).reduce((sum, r) => sum + Math.abs(area(r)) * 4, 0);
+const size = (e) => ringsOf(e).reduce((sum, r) => sum + Math.abs(squareMeters(r)), 0);
 /** A path between houses has a name that few people know, so the street beside it counts first, even if it is this much farther away. */
 const PATH = /^(footway|path|steps|cycleway|track|service)$/, ASIDE = 60;
 const lines = ways.filter((w) => !/^(services|rest_area)$/.test(w.tags.highway)).map((w) => [w.tags.name, w.geometry.filter(Boolean).map((p) => flat([p.lat, p.lon])), PATH.test(w.tags.highway) ? ASIDE : 0]);

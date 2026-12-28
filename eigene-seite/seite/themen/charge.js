@@ -1,6 +1,6 @@
 // The charging stations, and whether they are free right now. The live status runs only while someone looks at it, with the
 // theme on or the card of a station open.
-import { icon, make, runs } from "../bau.js";
+import { icon, make, runs, upright } from "../bau.js";
 import { clock, hintOf, makeOf, rowsOf, statesOf } from "../laden.js";
 import { follow } from "../live.js";
 import { nearest } from "./naechste.js";
@@ -18,7 +18,7 @@ const heard = () => (live.state.on && live.state.fresh ? new Map(Object.entries(
 const tune = () => { if (on || open) live.start(); else live.stop(); };
 const status = () => (live.state.fresh ? `Stand ${clock(live.state.at)} Uhr.` : live.state.loading ? "Live-Status wird abgefragt …" : "Der Live-Status lässt sich gerade nicht abrufen.");
 /** On a phone the card is taller than the post, so the view comes from a bit higher and leaves more room for the card. The side with the plugs of a station's first post, or the one where nothing stands in front of it. */
-const poseOf = (city, { posts: [{ at, facing }], view = facing - 28 }) => ({ at, facing: (view + 180) % 360, distance: 7, rise: globalThis.innerWidth < globalThis.innerHeight ? 0.42 : 0.3, lift: city.knoll(at) + 0.6, down: 0.26 });
+const poseOf = (city, { posts: [{ at, facing }], view = facing - 28 }) => ({ at, facing: (view + 180) % 360, distance: 7, rise: upright() ? 0.42 : 0.3, lift: city.knoll(at) + 0.6, down: 0.26 });
 
 export const charge = {
   id: "charge", name: "Ladesäulen", short: "Laden", group: "unterwegs", icon: "i-plug", color: "#00797a",

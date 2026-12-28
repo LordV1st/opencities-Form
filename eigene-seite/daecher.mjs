@@ -1,6 +1,6 @@
 // How much solar power each roof could give, from the state's register of roofs (Solarkataster NRW). `readRoofs` reads the state's file for dachsonne.mjs, and `layRoofs` lays its outlines on the roofs of the map when the page is built. So they always fit the houses that the map has by then.
 import { insideOf } from "../packages/opencities/src/builder/about.mjs";
-import { area, boxOf, inside, METERS, simplify } from "../packages/opencities/src/builder/geo.mjs";
+import { boxOf, inside, METERS, simplify, squareMeters as size } from "../packages/opencities/src/builder/geo.mjs";
 import { readShapes, readTable } from "../packages/opencities/src/builder/lazio.mjs";
 import { fromGrid } from "../packages/opencities/src/builder/nrw.mjs";
 import { deltas } from "../packages/opencities/src/builder/paving.mjs";
@@ -21,8 +21,6 @@ const thin = (ring, off) => {
   const far = ring.reduce((b, [x, y], i) => (Math.hypot(x - ring[0][0], y - ring[0][1]) > Math.hypot(ring[b][0] - ring[0][0], ring[b][1] - ring[0][1]) ? i : b), 0), r = [...ring.slice(far), ...ring.slice(0, far)];
   return simplify([...r, r[0]], off).slice(0, -1);
 };
-// `area` counts in half meters.
-const size = (ring) => area(ring) * 4;
 /** Whether a spot is inside the outlines and outside their holes. */
 const within = (rings, x, y) => rings.reduce((on, r) => on !== inside([x, y], r), false);
 /** The corners of a list of x, y, x, y and so on. */

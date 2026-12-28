@@ -22,5 +22,12 @@ export const runs = ({ since, planned }) => (since ? `seit ${monthOf(since)}` : 
 export const mouse = Boolean(globalThis.matchMedia?.("(hover: hover) and (pointer: fine)").matches);
 /** What people do to open something on the map. */
 export const TAP = mouse ? "anklicken" : "antippen";
+/** Whether the page is higher than wide, as on a phone held upright. Then less fits beside each other, so a view needs more distance. */
+export const upright = () => globalThis.innerWidth < globalThis.innerHeight;
+/** Says for a spot how many meters it lies outside of what the map draws. Inside, the number is below 0. `box` holds the meters west, south, east and north of `center`. */
+export const beyondOf = ({ center, box }) => {
+  const wide = 111320 * Math.cos((center[0] * Math.PI) / 180);
+  return ([lat, lon]) => { const x = (lon - center[1]) * wide, y = (lat - center[0]) * 111320; return Math.max(box[0] - x, box[1] - y, x - box[2], y - box[3]); };
+};
 /** Where a link leads, such as "potts.de". */
 export const hostOf = (link) => new URL(link).hostname.replace(/^www\./, "");

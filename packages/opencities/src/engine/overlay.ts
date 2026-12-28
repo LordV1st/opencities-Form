@@ -2,7 +2,7 @@ import * as THREE from "three";
 import type { Ground } from "./hills.ts";
 import { letGo } from "./corners.ts";
 import { apart } from "./pick.ts";
-import { finer, inksOf, shapeOf, sidesOf, unevenOn, type Point } from "./ribbon.ts";
+import { finer, inksOf, shapeOf, sidesOf, unevenOn, type Point, type Strip } from "./ribbon.ts";
 
 /** Something that holds for a whole area and not for one building in it, such as a number from a census. The color lies over everything there: ground, roofs, walls and trees. Areas may lie over each other and have any shape without holes. */
 export type Area = {
@@ -76,14 +76,20 @@ export function overlayOf({ ground, surface, scene, uniforms, scale, dense, spot
   /** What an area is a part of, as the shader of the lines knows it. */
   const whole = (i: number) => areas[i].of ?? i;
   const uneven = unevenOn(surface, OFF), bare = () => { (lines.children[0] as THREE.Mesh | undefined)?.geometry.dispose(); lines.clear(); };
-  const draw = () => {
-    bare();
-    const strips = areas.flatMap(({ line: color, much, flat }, i) => {
-      if (!color || (!much && whole(i) !== uChosen.value)) return [];
+  /** Where the line of each outline runs on the ground, which takes the longest to find. The same outlines come again whenever people choose one or switch the list. */
+  const laid = new WeakMap<Area["ring"], Pick<Strip, "line" | "side" | "up">>();
+  const lay = ({ ring, flat }: Own) => {
+    let known = laid.get(ring);
+    if (!known) {
       const round = flat.map(({ x, z }): Point => [x, -z]), line = finer([...round, round[0]], uneven);
       // The line ends where it starts, so its first point has the last corner before it.
-      return [{ line, side: sidesOf([line[line.length - 2], ...line, line[1]]).slice(1, -1), up: line.map(([x, y]) => surface(x, -y)), color, of: whole(i) }];
-    });
+      laid.set(ring, known = { line, side: sidesOf([line[line.length - 2], ...line, line[1]]).slice(1, -1), up: line.map(([x, y]) => surface(x, -y)) });
+    }
+    return known;
+  };
+  const draw = () => {
+    bare();
+    const strips = areas.flatMap((a, i) => (a.line && (a.much || whole(i) === uChosen.value) ? [{ ...lay(a), color: a.line, of: whole(i) }] : []));
     if (!strips.length) return;
     const shape = letGo(shapeOf(strips));
     inks.forEach((ink, i) => { const mesh = new THREE.Mesh(shape, ink); mesh.frustumCulled = false; mesh.renderOrder = ORDER + 0.5 + i * 0.001; lines.add(mesh); });

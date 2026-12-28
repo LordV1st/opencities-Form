@@ -1,4 +1,4 @@
-import { inWords, make, TAP } from "../bau.js";
+import { inWords, make, TAP, upright } from "../bau.js";
 import { cardOf, found, here, KINDS, kinOf, PAGE, plansOf, stateOf, stepOf } from "../plaene.js";
 
 /** Blue counts, orange is still being made. The two stay apart without color vision too, because orange is much lighter. What takes back a part of another plan only shows when people choose it. */
@@ -48,7 +48,7 @@ export const bplan = {
   entries: async () => found(await wanted()),
   /** All of a plan, with a little around it. Its card is tall, so on a phone it stands higher than usual. */
   visit(city, id) {
-    const p = by(id), high = globalThis.innerWidth < globalThis.innerHeight;
+    const p = by(id), high = upright();
     if (p.kind !== kind) { kind = p.kind; void lay(city); }
     return { pose: { at: p.at, facing: 0, distance: Math.max(320, p.across * (high ? 2.6 : 1.7)), rise: 1.05, lift: 5, down: 0.45 }, choose: () => city.areas({ choose: areasOf(kind).owners.indexOf(p) }) };
   },

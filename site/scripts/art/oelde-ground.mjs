@@ -1,12 +1,12 @@
 // Where the houses of Oelde stand on the map's own ground.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { hillsIn } from "../../../packages/opencities/src/builder/relief.mjs";
+import { groundIn } from "../../../packages/opencities/src/builder/apart.mjs";
 import { groundOf } from "../../../packages/opencities/src/engine/hills.ts";
 
 const PLACE = new URL("../../../places/de/oelde/", import.meta.url), read = (f) => JSON.parse(readFileSync(new URL(f, PLACE), "utf8"));
 // The houses stand on the finer ground of the laser scan.
-const hills = hillsIn(fileURLToPath(PLACE));
+const hills = groundIn(fileURLToPath(PLACE)).drawn;
 const [LAT, LON] = read("place.json").center, METERS = 111320, ground = groundOf(hills);
 /** The ground as the viewer draws it, in meters above the sea, at a latitude and longitude. */
 export const seaLevel = ([lat, lon]) => (hills.low ?? 0) + ground((lon - LON) * METERS * Math.cos((LAT * Math.PI) / 180), -(lat - LAT) * METERS);
