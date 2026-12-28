@@ -14,7 +14,7 @@ export type Street = { name: number; district: number; room: number; line: Point
 /** A bin at the curb: the place of its street in the list, where it stands, in meters east and north, which way its front looks, as an angle from north to the east, and when it is empty. */
 export type Bin = { street: number; x: number; y: number; turn: number; done: number };
 /** What one of the crew does with one bin, in seconds from the start of the tour: the walk to it, the way to the comb, the lift, the way back, and its end. */
-export type Job = { bin: number; walk: number; pull: number; lift: number; bring: number; end: number };
+export type Job = { bin: number; walk: number; pull: number; lift: number; bring: number; end: number; /** When they are back on their step, if this was the last one. */ home: number };
 export type Halt = { /** How far along its way the cart stands. */ s: number; come: number; go: number; /** The jobs of the one on the left and of the one on the right. */ crew: [Job[], Job[]]; /** The next halt is so close that the crew stays on the steps. */ rides: boolean };
 /** One way without turning around. `s` counts along it to the middle between the back axles. */
 export type Leg = { way: Way; ride: Ride; from: number; to: number; s0: number; s1: number; halts: Halt[]; /** How long the cart turns around at its end, in seconds. */ turn: number };
@@ -113,13 +113,14 @@ export function planOf(file: RoundFile, streets: Street[], district: number): Pl
     for (const group of groups) {
       const middle = group.reduce((sum, s) => sum + s.mid, 0) / group.length;
       drive(Math.min(s1, Math.max(spot, readAt(mid, way.at, middle) + REACH + 0.6)));
-      const come = now, [cx, cy] = spotAt(way, spot - REACH), crew: [Job[], Job[]] = [[], []], free = [come + 0.6, come + 0.6], mixed = group.some((s) => s.left) && group.some((s) => !s.left);
+      let ready = now;
+      const come = now, [cx, cy] = spotAt(way, spot - REACH), crew: [Job[], Job[]] = [[], []], free = [come + 0.6, come + 0.6], stood = [[cx, cy], [cx, cy]], mixed = group.some((s) => s.left) && group.some((s) => !s.left);
       group.forEach(({ left, bin }, i) => {
         // Each takes the bins of their own side. With bins on one side only, they take turns.
-        const who = (mixed ? !left : i % 2 === 1) ? 1 : 0, b = bins[bin], way_ = Math.max(1.1, Math.hypot(b.x - cx, b.y - cy) / WALK), walk = free[who], pull = walk + way_ * 0.8, lift = pull + way_, bring = lift + LIFT, end = bring + way_;
-        crew[who].push({ bin, walk: from + walk, pull: from + pull, lift: from + lift, bring: from + bring, end: from + end }); b.done = from + bring; free[who] = end;
+        const who = (mixed ? !left : i % 2 === 1) ? 1 : 0, b = bins[bin], way_ = Math.max(1.1, Math.hypot(b.x - cx, b.y - cy) / WALK), [x, y] = stood[who], walk = free[who], pull = walk + Math.max(0.9, Math.hypot(b.x - x, b.y - y) / WALK), lift = pull + way_, bring = lift + LIFT, end = bring + way_, home = end + way_;
+        crew[who].push({ bin, walk: from + walk, pull: from + pull, lift: from + lift, bring: from + bring, end: from + end, home: from + home }); b.done = from + bring; free[who] = end; stood[who] = [b.x, b.y]; ready = Math.max(ready, home);
       });
-      now = Math.max(...free) + 1.8;
+      now = ready + 0.5;
       const last = halts[halts.length - 1];
       if (last) last.rides = spot - last.s < STEPS;
       halts.push({ s: spot, come: from + come, go: from + now, crew, rides: false });

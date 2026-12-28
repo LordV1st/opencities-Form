@@ -1,0 +1,86 @@
+import { CARRIES } from "./people-pose.ts";
+import { fog, sunlight } from "./shaders.ts";
+
+/** What the picture of everybody holds, one row for each: three numbers of four for each joint, and then where they are, how large, their colors, and the spots that their shadow is made of. */
+export const COLUMNS = CARRIES.length * 3, SPOTS = COLUMNS + 5, WIDE = SPOTS + 15;
+/** How bright a top, trousers and hair are in the picture before they get their color, as in `site/scripts/art/people`. */
+const EVEN = "0.62";
+const row = /* glsl */ `uniform sampler2D uPeople; vec4 of(float who, int column) { return texelFetch(uPeople, ivec2(column, int(who + 0.5)), 0); }`;
+
+/** `aAt` is a corner in tenths of a millimeter, and what it belongs to: 1 for a top, 2 for trousers and 3 for hair, plus 4 where the picture is cut out. Up to four joints hold it. */
+export const personVertex = /* glsl */ `
+  ${row}
+  attribute vec4 aAt; attribute vec4 aOut; attribute vec4 aJoints; attribute vec4 aHold; attribute float aWho;
+  varying vec2 vUv; varying vec3 vOut; varying vec3 vWorld; varying vec3 vTint; varying float vCut; varying float vUp; varying float vShow; varying float vDist;
+  void main() {
+    vec4 at = vec4(aAt.xyz / 10000.0, 1.0); vec3 n = aOut.xyz, p = vec3(0.0), o = vec3(0.0);
+    for (int i = 0; i < 4; i++) {
+      int j = int(aJoints[i] + 0.5) * 3; vec4 a = of(aWho, j), b = of(aWho, j + 1), c = of(aWho, j + 2);
+      p += aHold[i] * vec3(dot(a, at), dot(b, at), dot(c, at)); o += aHold[i] * vec3(dot(a.xyz, n), dot(b.xyz, n), dot(c.xyz, n));
+    }
+    vec4 place = of(aWho, ${COLUMNS}), self = of(aWho, ${COLUMNS + 1});
+    float s = sin(place.w), c = cos(place.w), part = mod(aAt.w, 4.0);
+    mat3 turn = mat3(c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c);
+    vTint = part < 0.5 ? vec3(1.0) : of(aWho, ${COLUMNS + 1} + int(part + 0.5)).rgb / ${EVEN};
+    vUv = uv; vCut = step(3.5, aAt.w); vUp = p.y; vShow = self.y; vOut = turn * o; vWorld = place.xyz + turn * p * self.x;
+    vec4 mv = viewMatrix * vec4(vWorld, 1.0); vDist = -mv.z; gl_Position = projectionMatrix * mv;
+  }`;
+export const personFragment = /* glsl */ `
+  ${fog}
+  ${sunlight}
+  uniform sampler2D uSheet; uniform float uStorm;
+  varying vec2 vUv; varying vec3 vOut; varying vec3 vWorld; varying vec3 vTint; varying float vCut; varying float vUp; varying float vShow; varying float vDist;
+  void main() {
+    if (vShow < 0.99 && fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453) > vShow) discard;
+    vec4 seen = texture2D(uSheet, vUv);
+    if (vCut > 0.5 && seen.a < 0.38) discard;
+    vec3 n = normalize(vOut), eye = normalize(cameraPosition - vWorld), c = seen.rgb * vTint;
+    if (dot(n, eye) < 0.0 && !gl_FrontFacing) n = -n;
+    // Light creeps a little around skin and cloth.
+    float sun = max((dot(n, uSun) + 0.12) / 1.12, 0.0) * (1.0 - uStorm * 0.8);
+    #ifdef PHOTO
+    if (sun > 0.0) sun *= reached(vWorld, n);
+    #endif
+    vec3 light = uShade * mix(vec3(0.44, 0.45, 0.47), vec3(0.70, 0.73, 0.78), 0.5 + 0.5 * n.y) + uBeam * sun * 0.62 + uNight * vec3(0.17, 0.13, 0.08) * (0.6 + 0.4 * n.y);
+    float edge = pow(1.0 - max(dot(n, eye), 0.0), 4.0), silver = (1.0 - vCut) * step(seen.a, 0.75);
+    c = c * light * mix(0.74, 1.0, smoothstep(0.0, 0.5, vUp)) + uShade * edge * 0.05;
+    // The bands on work clothes throw light back to where it comes from.
+    c += silver * (uNight * vec3(0.42, 0.45, 0.47) + uGlare * 0.10 * sun) * max(dot(n, eye), 0.0);
+    gl_FragColor = vec4(haze(c, vDist), 1.0);
+  }`;
+
+/** The shadow of someone on the ground: the head, the trunk and every limb, as lines with a width. */
+const LIMBS: [from: number, to: number, wide: number][] = [[0, 0, 0.105], [1, 2, 0.15], [3, 5, 0.055], [4, 6, 0.055], [5, 7, 0.045], [6, 8, 0.045], [2, 9, 0.09], [2, 10, 0.09], [9, 11, 0.06], [10, 12, 0.06], [11, 13, 0.05], [12, 14, 0.05]];
+export const shadowVertex = /* glsl */ `
+  ${row}
+  uniform vec3 uSun; attribute float aWho; varying vec3 vWorld; varying float vDist; varying float vShow; flat varying float vWho;
+  void main() {
+    vec4 place = of(aWho, ${COLUMNS}), self = of(aWho, ${COLUMNS + 1});
+    vec2 slant = -uSun.xz / max(uSun.y, 0.25) * 1.95 * self.x, way = length(slant) > 0.01 ? normalize(slant) : vec2(0.0, 1.0), side = vec2(way.y, -way.x);
+    vec2 at = place.xz + side * position.x * 0.9 + way * mix(-0.7, length(slant) + 0.5, position.z);
+    vWho = aWho; vShow = self.y * self.w; vWorld = vec3(at.x, place.y + 0.03, at.y);
+    vec4 mv = viewMatrix * vec4(vWorld, 1.0); vDist = -mv.z; gl_Position = projectionMatrix * mv;
+  }`;
+export const shadowFragment = /* glsl */ `
+  ${fog}
+  ${sunlight}
+  ${row}
+  uniform float uStorm; varying vec3 vWorld; varying float vDist; varying float vShow; flat varying float vWho;
+  float limb(int a, int b, float wide, float ground, vec2 slant) {
+    vec3 p = of(vWho, ${SPOTS} + a).xyz, q = of(vWho, ${SPOTS} + b).xyz; p.y -= ground; q.y -= ground;
+    vec2 from = p.xz + slant * p.y, way = q.xz + slant * q.y - from, to = vWorld.xz - from;
+    float t = clamp(dot(to, way) / max(dot(way, way), 1e-5), 0.0, 1.0), soft = 0.012 + 0.03 * mix(p.y, q.y, t);
+    return 1.0 - smoothstep(-soft, soft, length(to - way * t) - wide);
+  }
+  void main() {
+    float ground = vWorld.y - 0.03, dark = 0.0, near = 9.0; vec2 slant = -uSun.xz / max(uSun.y, 0.25);
+    ${LIMBS.map(([a, b, r]) => `dark = max(dark, limb(${a}, ${b}, ${r.toFixed(3)}, ground, slant));`).join("\n    ")}
+    // Right below the feet it is dark without any sun too.
+    for (int i = 11; i < 15; i++) { vec3 foot = of(vWho, ${SPOTS} + i).xyz; near = min(near, length(foot.xz - vWorld.xz) + max(0.0, foot.y - ground - 0.09)); }
+    float sun = dark * uDark * 1.25 * (1.0 - uStorm * 0.85);
+    #ifdef PHOTO
+    if (sun > 0.0) sun *= reached(vWorld, vec3(0.0, 1.0, 0.0));
+    #endif
+    float a = 1.0 - (1.0 - 0.5 * (1.0 - smoothstep(0.02, 0.26, near))) * (1.0 - min(0.6, sun));
+    gl_FragColor = vec4(vec3(0.03, 0.035, 0.05), a * vShow * (1.0 - 0.35 * uNight) * (1.0 - smoothstep(uFar * 0.25, uFar * 0.8, vDist)));
+  }`;

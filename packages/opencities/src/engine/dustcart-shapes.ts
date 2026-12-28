@@ -230,36 +230,5 @@ const bin: Model & { thing: true } = {
   },
 };
 
-/** The crew wears bright orange with two silver bands. Their legs and arms are pieces of their own, so that they can walk. */
-const HIVIS = "#f0641a", SILVER = "#dfe4e6", SKIN = "#d9a883", BOOT = "#24201d", SHIRT = "#2c3a52";
-/** Where the legs and arms of the crew turn, in meters above the ground, and how far to the side. */
-export const JOINTS = { hip: [0.1, 0.9], shoulder: [0.235, 1.42] } as const;
-const limb = (shape: (k: Coachwork, detail: Detail) => void): Model & { thing: true } => ({ long: 0.5, wide: 0.1, tall: 0.9, axles: [0.1, 0.1], wheel: 0, room: small, thing: true, shape(detail) { const k = new Coachwork(detail); shape(k, detail); return k; } });
-/** A round sleeve through rings of [height, radius to the side, radius ahead, how far ahead its middle is]. */
-const sleeve = (k: Coachwork, rings: [y: number, a: number, b: number, z: number][], detail: Detail) => { const n = [4, 7, 12][detail]; return k.sheet(rings.map(([y, a, b, z]) => Array.from({ length: n + 1 }, (_, i): Point => { const t = (i / n) * 2 * Math.PI; return [a * Math.cos(t), y, z + b * Math.sin(t)]; })), (p) => [p[0], 0, p[2]]); };
-const torso: Model & { thing: true } = {
-  long: 0.5, wide: 0.26, tall: 1.8, axles: [0.1, 0.1], wheel: 0, room: small, thing: true,
-  shape(detail) {
-    const k = new Coachwork(detail);
-    k.paint(HIVIS, "plain"); sleeve(k, [[0.84, 0.17, 0.12, 0], [0.95, 0.185, 0.128, 0], [1.1, 0.18, 0.125, 0.004], [1.3, 0.205, 0.135, 0.008], [1.42, 0.2, 0.12, 0], [1.49, 0.11, 0.085, 0], [1.51, 0.06, 0.06, 0]], detail);
-    k.paint(SILVER, "metal"); for (const y of [1.0, 1.16]) sleeve(k, [[y, 0.19, 0.133, 0.004], [y + 0.055, 0.192, 0.134, 0.004]], detail);
-    if (detail > 1) { for (const e of [1, -1]) k.sheet([[1.2, 0.139], [1.3, 0.146], [1.42, 0.126], [1.48, 0.07]].map(([y, z]) => [0.08, 0.13].map((x): Point => [e * x, y, z])), [0, 0.2, 1]).sheet([[1.2, -0.13], [1.3, -0.137], [1.42, -0.125], [1.48, -0.07]].map(([y, z]) => [0.08, 0.13].map((x): Point => [e * x, y, z])), [0, 0.2, -1]); k.paint("#30343a", "seam").flat([-0.005, 0.9, 0.136], [0.005, 0.9, 0.136], [0.005, 1.44, 0.134], [-0.005, 1.44, 0.134], [0, 0, 1]); }
-    k.paint(SKIN, "plain").bar([0, 1.48, 0], [0, 1.58, 0.01], 0.052, 8).egg(0, 1.665, 0.015, 0.082, 0.115, 0.098, 1.08, [6, 8, 14][detail], [4, 6, 10][detail]);
-    if (detail > 1) { k.egg(0, 1.655, 0.115, 0.014, 0.022, 0.018, 1, 6, 4); for (const e of [1, -1]) k.egg(e * 0.083, 1.66, 0.01, 0.012, 0.026, 0.017, 1, 6, 4).paint("#26211d", "plain").egg(e * 0.032, 1.685, 0.106, 0.009, 0.008, 0.008, 1, 6, 4).paint(SKIN, "plain"); }
-    // A cap in the color that is given, and hair below it.
-    k.paint("#4a3a2c", "plain").egg(0, 1.69, -0.012, 0.087, 0.09, 0.094, 1.1, 10, 6).paint("#ffffff", "paint").egg(0, 1.73, 0.004, 0.092, 0.072, 0.105, 1.1, 12, 6).paint(HIVIS, "plain"); if (detail) k.sheet([[-0.07, 1.735, 0.09], [0, 1.745, 0.1], [0.07, 1.735, 0.09]].map(([x, y, z]) => [[x, y, z], [x * 0.85, y - 0.018, z + 0.075 - x * x * 6]] as Point[]), [0, 1, 0]);
-    return k;
-  },
-};
-const leg = limb((k, detail) => {
-  k.paint(HIVIS, "plain"); sleeve(k, [[0.94, 0.09, 0.105, 0], [0.7, 0.082, 0.09, 0.006], [0.48, 0.068, 0.076, 0.008], [0.3, 0.067, 0.076, -0.004], [0.12, 0.066, 0.076, -0.008]], detail);
-  k.paint(SILVER, "metal"); for (const y of [0.26, 0.4]) sleeve(k, [[y, 0.072, 0.081, 0], [y + 0.05, 0.072, 0.081, 0.002]], detail);
-  k.paint(BOOT, "plain").egg(0, 0.055, 0.045, 0.055, 0.06, 0.145, 1.5, [5, 7, 10][detail], [4, 5, 6][detail]).box(-0.05, 0.05, 0, 0.022, -0.09, 0.18);
-});
-const arm = limb((k, detail) => {
-  k.paint(HIVIS, "plain"); sleeve(k, [[1.46, 0.045, 0.05, 0], [1.42, 0.062, 0.066, 0], [1.2, 0.052, 0.056, 0.002], [1.0, 0.044, 0.047, 0.02], [0.92, 0.042, 0.045, 0.034]], detail);
-  k.paint(SILVER, "metal"); sleeve(k, [[1.1, 0.054, 0.058, 0.01], [1.15, 0.055, 0.059, 0.006]], detail);
-  k.paint(SHIRT, "plain").egg(0, 0.865, 0.042, 0.038, 0.06, 0.05, 1.3, [5, 7, 10][detail], [4, 5, 6][detail]);
-});
-/** What a round needs. */
-export const ROUND = { cart, comb, bin, torso, leg, arm };
+/** What a round needs besides its crew, which `people.ts` draws. */
+export const ROUND = { cart, comb, bin };
