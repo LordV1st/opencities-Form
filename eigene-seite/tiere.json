@@ -31,6 +31,39 @@
         "waidwissen": { "name": "Waidwissen", "link": "https://waidwissen.com/rehwild" },
         "animals": { "name": "Fachzeitschrift Animals", "link": "https://doi.org/10.3390/ani16193092" }
       }
+    },
+    {
+      "id": "igel",
+      "name": "Igel",
+      "latin": "Erinaceus europaeus",
+      "model": "igel",
+      "note": "Scan eines ausgestopften Igels aus einem Museum in Schottland, nicht aus Oelde. Stacheln und Haare sind neu gezeichnet. Größe und Farben sind geschätzt.",
+      "scan": { "name": "The Watt Institution", "link": "https://sketchfab.com/3d-models/hedgehog-erinaceinae-6d05b26e7a974c4cb1a0542cc7d97ea0", "license": "CC BY 4.0" },
+      "look": 0.06,
+      "facts": [["Länge", "24 bis 35 Zentimeter"], ["Gewicht", "350 bis 1.500 Gramm"], ["Unterwegs", "nachts, oft mehrere Kilometer"], ["Nahrung", "Käfer, Raupen, Würmer, Schnecken"]],
+      "spots": [
+        { "name": "Stacheln", "at": [-0.0551, 0.098, 0.0338], "from": [-30, 28], "wide": 0.13, "by": ["dewist", "anl", "wo"], "text": "Es sind umgebaute Haare aus Horn, innen hohl und zwei bis drei Zentimeter lang. Ein erwachsener Igel hat 5.000 bis 7.000 davon, und jeder hat einen eigenen Muskel. Ohne Gefahr liegen sie flach. Unten sind sie leicht gebogen und federn so Stürze ab." },
+        { "name": "Stirnstacheln", "at": [0.0627, 0.0995, 0.0463], "from": [40, 30], "wide": 0.09, "by": ["anl", "wo"], "text": "Sie sind das Visier. Bei Gefahr senkt der Igel die Nase und zieht zuerst diese Stacheln über die Augen. Oft reicht das schon. Kommt der Feind näher oder berührt er ihn, folgt die ganze Kugel." },
+        { "name": "Ringmuskel", "at": [-0.0521, 0.0469, 0.0395], "from": [-34, 6], "wide": 0.13, "by": ["wo", "anl"], "text": "Am Rand des Stachelkleids läuft ein Muskel um den ganzen Körper. Zieht er sich zusammen, verschwinden Kopf, Beine und Bauch in einer Kugel. Das dauert weniger als eine Sekunde." },
+        { "name": "Nase", "at": [0.1131, 0.04, 0.0702], "from": [46, 6], "wide": 0.045, "by": ["anl", "sinne"], "text": "Der Geruch ist sein bester Sinn. Damit wittert er Feinde von Weitem und erkennt seine Jungen. Die Nase ist immer feucht, denn an nasser Haut bleiben Düfte besser hängen. Unterwegs schnuppert er fast ohne Pause." },
+        { "name": "Tasthaare", "at": [0.0985, 0.0387, 0.0682], "from": [22, 10], "wide": 0.05, "by": ["anl", "wo"], "text": "Rund um die Schnauze stehen feine, steife Haare. Mit ihnen tastet der Igel ab, was direkt vor ihm liegt. Das hilft einem Tier, das nachts unterwegs ist." },
+        { "name": "Augen", "at": [0.0818, 0.0619, 0.0706], "from": [20, 10], "wide": 0.045, "by": ["anl", "sinne"], "text": "Igel sehen schlecht und erkennen fast nur Braun und Creme. Umrisse und Bewegungen bemerken sie aber auch bei Mondlicht. Im hohen Gras und bei Nacht helfen Nase und Ohren mehr." },
+        { "name": "Ohren", "at": [0.0515, 0.0844, 0.0687], "from": [8, 14], "wide": 0.06, "by": ["wo", "utopia", "sinne"], "text": "Sie sind nur einen Zentimeter hoch, aber sehr fein. 2026 zeigte eine Studie, dass Igel Töne bis 85 Kilohertz hören. Beim Menschen ist bei etwa 20 Schluss. Vielleicht warnen solche Töne Igel einmal vor Autos und Mährobotern." },
+        { "name": "Zähne", "at": [0.096, 0.0328, 0.0667], "from": [30, 0], "wide": 0.05, "by": ["wo", "dewist"], "text": "Im Maul sitzen 36 Zähne. Die vordersten zeigen nach vorn, und der Igel schaufelt damit Käfer, Raupen und Würmer auf. Er frisst laut: Oft hört man ihn schmatzen und Schneckenhäuser knacken." },
+        { "name": "Pfoten", "at": [0.0966, 0.0041, 0.0211], "from": [44, 9], "wide": 0.07, "by": ["wo", "lbv"], "text": "Der Igel tritt mit der ganzen Sohle auf, so wie der Mensch. Jeder Fuß hat fünf Zehen mit scharfen Krallen. Mit den kräftigen Vorderbeinen gräbt und kratzt er im Boden." },
+        { "name": "Winterschlaf", "at": [0.0086, 0.0881, 0.0588], "from": [-14, 34], "wide": 0.11, "by": ["anl", "dewist"], "text": "Von November bis März schläft er. Der Körper kühlt von 35 auf etwa 5 Grad ab, und das Herz schlägt nur noch neunmal in der Minute. An den Schultern liegt braunes Fett, das ihn beim Aufwachen wieder wärmt. Bis zum Frühjahr verliert er fast ein Drittel seines Gewichts." },
+        { "name": "Schaum auf den Stacheln", "at": [0.0478, 0.081, -0.0424], "from": [138, 26], "wide": 0.12, "by": ["selbst"], "text": "Manchmal kaut ein Igel auf etwas herum, bis ihm Schaum im Maul steht. Den verteilt er mit der Zunge auf seinen Stacheln. Auslöser können Fuchsfell, Tabak oder sogar nur Wasser sein. Warum er das tut, weiß bis heute niemand." },
+        { "name": "Schwanz", "at": [-0.0971, 0.0133, -0.0641], "from": [-122, 14], "wide": 0.07, "by": ["wo"], "text": "Auch ein Igel hat einen Schwanz. Er ist etwa zwei Zentimeter lang, trägt keine Stacheln und fällt kaum auf. Bei Gefahr decken ihn die Stacheln mit ab." }
+      ],
+      "sources": {
+        "dewist": { "name": "Deutsche Wildtier Stiftung", "link": "https://www.deutschewildtierstiftung.de/wildtiere/igel" },
+        "anl": { "name": "Bayerische Akademie für Naturschutz", "link": "https://www.anl.bayern.de/projekte/tierelive/doc/003_igel_ges_ba.pdf" },
+        "lbv": { "name": "LBV", "link": "https://www.lbv.de/ratgeber/naturwissen/artenportraits/detail/igel/" },
+        "utopia": { "name": "Utopia zur Studie in Biology Letters", "link": "https://utopia.de/news/studie-igel-koennen-ultraschall-hoeren-und-das-koennte-ihr-leben-retten_912223/" },
+        "wo": { "name": "Wildlife Online: Körperbau", "link": "https://www.wildlifeonline.me.uk/animals/article/european-hedgehog-size-appearance" },
+        "sinne": { "name": "Wildlife Online: Sinne", "link": "https://www.wildlifeonline.me.uk/animals/article/european-hedgehog-senses" },
+        "selbst": { "name": "Wildlife Online: Schaum auf den Stacheln", "link": "https://www.wildlifeonline.me.uk/animals/article/european-hedgehog-behaviour-self-anointing" }
+      }
     }
   ]
 }

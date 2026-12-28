@@ -4,8 +4,10 @@ import { AddEquation, CustomBlending, DataTexture, InstancedBufferAttribute, Ins
 
 /** The picture of the hairs seen from above: `ACROSS` hairs beside each other in `SIZE` dots. Red is how far up a hair still is at a dot, and green how light it is. */
 const SIZE = 512, ACROSS = 96;
-/** The space between two hairs, in meters. Real ones stand closer, but nobody can tell. */
-const APART = 0.00078;
+/** The space between two hairs, for each meter that the longest one is long. Real ones stand closer, but nobody can tell. */
+const APART = 0.037;
+/** How often each layer looks for hairs between itself and the one below. Without it, a hair up close is a row of dots. */
+const LOOKS = 4;
 
 /** Numbers from 0 to 1 that are the same on every visit. */
 const dice = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -51,25 +53,42 @@ export function grow(model, layers) {
     // The edges of the hairs are soft through the dots' coverage. The picture itself stays solid there, or the page would shine through.
     Object.assign(material, { alphaToCoverage: true, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: ZeroFactor, blendSrcAlpha: OneFactor, blendDstAlpha: OneFactor });
     material.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, { hairs: { value: picture }, tall: { value: long / size }, often: { value: breadth(skin.geometry, size) / (ACROSS * APART) } });
+      Object.assign(shader.uniforms, { hairs: { value: picture }, tall: { value: long / size }, often: { value: breadth(skin.geometry, size) / (ACROSS * APART * long) }, most: { value: 2 / (ACROSS * APART * long) } });
       shader.vertexShader = shader.vertexShader.replace("#include <common>", `#include <common>
-        attribute float layer; attribute vec4 _fur; uniform float tall; varying float vLayer; varying float vLong;`)
-        // A hair rises first and then lies down along the body.
+        attribute float layer; attribute vec4 _fur; uniform float tall; varying float vLayer; varying float vLong; varying vec3 vStep;`)
+        // A hair rises first and then lies down along the body. `vStep` is how far it gets from one layer to the next.
         .replace("#include <begin_vertex>", `#include <begin_vertex>
         vLayer = layer; vLong = _fur.w;
-        transformed += tall * _fur.w * (normalize(objectNormal) * (0.55 * layer - 0.25 * layer * layer) + normalize(_fur.xyz + 1e-5) * (0.55 * layer + 0.45 * layer * layer));`);
+        vec3 rise = normalize(objectNormal) * tall * _fur.w, lie = normalize(_fur.xyz + 1e-5) * tall * _fur.w;
+        transformed += rise * (0.55 * layer - 0.25 * layer * layer) + lie * (0.55 * layer + 0.45 * layer * layer);
+        vStep = mat3(modelViewMatrix) * (rise * (0.55 - 0.5 * layer) + lie * (0.55 + 0.9 * layer)) * ${(1 / layers).toFixed(5)};`);
       shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>
-        uniform sampler2D hairs; uniform float often; varying float vLayer; varying float vLong;`)
+        uniform sampler2D hairs; uniform float often, most; varying float vLayer; varying float vLong; varying vec3 vStep;`)
         .replace("#include <map_fragment>", `#include <map_fragment>
         if (vLong < 0.04) discard;
         // From farther away, single hairs would only flicker. There the coat is smooth.
-        vec2 spot = vMapUv * often, step = fwidth(spot) * ${ACROSS}.0;
-        float near = smoothstep(1.5, 0.45, max(step.x, step.y));
-        vec2 hair = mix(vec2(0.5), texture2D(hairs, spot).rg, near);
-        diffuseColor.a = clamp((hair.r - vLayer) / max(fwidth(hair.r), 0.02) + 0.5, 0.0, 1.0);
+        vec2 spot = vMapUv * often, right = dFdx(spot), down = dFdy(spot), wide = (abs(right) + abs(down)) * ${ACROSS}.0;
+        float near = smoothstep(1.5, 0.45, max(wide.x, wide.y));
+        // Whoever looks past this layer to the one below sees a spot of the skin that lies a little aside: as far as the hairs lean, and as far as the look goes on.
+        vec3 a = -dFdx(vViewPosition), b = -dFdy(vViewPosition), skinward = cross(a, b);
+        float away = dot(vViewPosition, skinward);
+        vec3 aside = vStep - vViewPosition * dot(vStep, skinward) / (abs(away) < 1e-12 ? 1e-12 : away);
+        // The same on the picture of the hairs, from how the picture and the skin lie on the screen.
+        float aa = dot(a, a), ab = dot(a, b), bb = dot(b, b), as = dot(a, aside), bs = dot(b, aside);
+        vec2 way = (right * (bb * as - ab * bs) + down * (aa * bs - ab * as)) / max(aa * bb - ab * ab, 1e-3 * aa * bb);
+        way *= min(1.0, most * length(vStep) / max(length(way), 1e-9));
+        // A hair passes here if one that is tall enough stands a little farther along, as far as it comes below this layer.
+        float over = -1.0, light = 0.5, high = vLayer;
+        for (int i = 0; i < ${LOOKS}; i++) {
+          float t = float(i) / ${LOOKS}.0, at = vLayer - t * ${(1 / layers).toFixed(5)};
+          vec2 hair = texture2D(hairs, spot + way * t).rg;
+          if (hair.r - at > over) { over = hair.r - at; light = hair.g; high = at; }
+        }
+        over = mix(0.5 - vLayer, over, near);
+        diffuseColor.a = clamp(over / max(fwidth(over), 0.02) + 0.5, 0.0, 1.0);
         if (diffuseColor.a < 0.05) discard;
         // Deep between the hairs it is dark, and no two hairs are alike.
-        diffuseColor.rgb *= mix(1.0, mix(0.55, 1.18, vLayer) * mix(0.84, 1.16, hair.g), near);`);
+        diffuseColor.rgb *= mix(1.0, mix(0.55, 1.18, high) * mix(0.84, 1.16, light), near);`);
     };
     const coat = new InstancedMesh(geometry, material, layers), still = new Matrix4();
     for (let i = 0; i < layers; i++) coat.setMatrixAt(i, still);

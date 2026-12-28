@@ -5,8 +5,8 @@ import { test } from "node:test";
 import { open } from "./rundum.mjs";
 
 const at = (f) => new URL(f, import.meta.url), json = (f) => JSON.parse(readFileSync(at(f), "utf8")), rounds = Object.entries(json("./rundum.json")), files = readdirSync(at("./rundum/")).filter((f) => f.endsWith(".glb"));
-/** The size of a packed model in meters, as [lowest, highest] east, up and south. */
-const sizeOf = ({ json: { nodes, meshes, accessors } }) => [0, 1, 2].map((k) => { const ends = nodes.flatMap(({ mesh, translation, scale }) => { const { min, max } = accessors[meshes[mesh].primitives[0].attributes.POSITION]; return [min[k], max[k]].map((v) => translation[k] + (v / 65535) * scale[k]); }); return [Math.min(...ends), Math.max(...ends)]; });
+/** The size of a packed model in meters, as [lowest, highest] east, up and south. What stands there many times, such as spines, has no `translation` and is left out. */
+const sizeOf = ({ json: { nodes, meshes, accessors } }) => [0, 1, 2].map((k) => { const ends = nodes.filter((n) => n.translation).flatMap(({ mesh, translation, scale }) => { const { min, max } = accessors[meshes[mesh].primitives[0].attributes.POSITION]; return [min[k], max[k]].map((v) => translation[k] + (v / 65535) * scale[k]); }); return [Math.min(...ends), Math.max(...ends)]; });
 
 test("every monument to turn around exists, has its model and says what is estimated", () => {
   const monuments = new Set(json("./denkmale.json").all.map((m) => m.id));
@@ -23,7 +23,7 @@ test("the models are packed, light enough for a phone and stand on the ground", 
   for (const f of files) {
     const file = readFileSync(at(`./rundum/${f}`)), model = open(file), [[west, east], [low]] = sizeOf(model);
     assert.ok(file.length < 2.2 * 1024 * 1024, `${f} has ${Math.round(file.length / 1024)} KB. Use fewer triangles or smaller pictures`);
-    assert.deepEqual(model.json.extensionsRequired, ["EXT_meshopt_compression", "EXT_texture_webp", "KHR_mesh_quantization"], `${f}: pack it with rundum.mjs`);
+    assert.deepEqual(model.json.extensionsRequired.filter((name) => name !== "EXT_mesh_gpu_instancing"), ["EXT_meshopt_compression", "EXT_texture_webp", "KHR_mesh_quantization"], `${f}: pack it with rundum.mjs`);
     assert.ok(Math.abs(low) < (east - west) * 0.1, `${f} starts ${low} m above the ground`);
   }
 });

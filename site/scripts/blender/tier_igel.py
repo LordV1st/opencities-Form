@@ -72,14 +72,14 @@ def coat(scan_warm):
     def paint(p, n, color):
         long, way = hair(p, n)
         x, y, z = p.T
-        c = color * 1.20
+        c = color * 1.02
         # A warm lamp shone on its back half.
         c = c * mix(np.ones(3, np.float32), scan_warm, 0.85 * smooth(-0.045, -0.100, x) * smooth(0.075, 0.045, z))
         # The shade under the belly is part of the photos. Some of it is taken out, because the viewer makes its own.
         c = c * (1 + 0.6 * smooth(0.045, 0.012, z) * smooth(0.075, 0.055, x))[:, None]
         # The light in the museum was partly blue and partly pink. Hedgehog hair is a grayish brown.
-        plain = (c @ np.array([0.21, 0.72, 0.07], np.float32))[:, None] * np.array([1.10, 0.99, 0.80], np.float32)
-        c = mix(c, plain, 0.62 * (1 - 0.7 * np.maximum(bare(p), ears(p))))
+        plain = (c @ np.array([0.21, 0.72, 0.07], np.float32))[:, None] * np.array([1.15, 0.98, 0.75], np.float32)
+        c = mix(c, plain, 0.66 * (1 - np.maximum(0.7 * bare(p), 0.2 * ears(p))))
         under = tones(SKIN) * (1 + 0.35 * cloud(x, y, z, 0.004, 6))[:, None]
         return mix(c, under, smooth(0.15, 0.55, among(p))), long, way
     return paint
