@@ -169,3 +169,15 @@ Twelve ordinary homes with six garages are drawn by `site/scripts/art/oelde-polt
 - **Walls, windows, doors, colors and fences:** a private recording from the street, December 2026. It was only looked at and measured. It isn't published, and nothing of it is in this repository.
 
 Estimates are every wall that can't be seen from the street, what cars and hedges hide, and each single shrub. So are the kinds of most hedges: only beech and ivy could be told for sure. The `notes` of each building name its own. These are private homes: they are only called "Haus", and house numbers, cars, decorations and what people left outside are left out.
+
+## The listed monuments
+
+24 small monuments and the 14 stations of the Großer Kreuzweg were built in Blender with the scripts in `site/scripts/blender/` and put on the map by `site/scripts/art/oelde-denkmaeler.mjs`. St. Vitus in Lette, St. Vitus in Sünninghausen, St. Lambertus and the Kapelle St. Georg in Stromberg, the castle wall there, the windmill in Lette and Haus Geist are drawn by scripts of their own in `site/scripts/art/`. All pages were checked on December 28, 2026:
+
+- **What each looks like:** photos on [Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:Cultural_heritage_monuments_in_Oelde) by Ath and Creosoph (CC0 1.0), GeorgDerReisende, Michael Schmalenstroer, W.Strickling and Wik FGK (CC BY-SA 4.0), Andreas Vogel and Kateer (CC BY-SA 3.0), smial (Free Art License 1.3) and Chris06 (public domain), and for the cross on Haus-Geist-Weg one by LordV1st. They were only looked at and measured. None of them is in this repository, and every surface is drawn by code. The `notes` of each model say whose photos it follows.
+- **Plans of two churches:** Albert Ludorff, Bau- und Kunstdenkmäler von Westfalen, Kreis Beckum, 1897, in the public domain, from the same place.
+- **Outlines:** [OpenStreetMap](https://www.openstreetmap.org/copyright), ODbL 1.0.
+- **Heights and roofs of the seven large ones:** the 3D mesh that the district, "Kreis Warendorf", made from its oblique aerial photos of 2019, on its [map portal](https://geoportal.kreis-warendorf.de/). It was only measured, and the page never shows it. The portal's [terms](https://geoportal.kreis-warendorf.de/extra/nutzungsbedingungen) name the Datenlizenz Deutschland Namensnennung for the district's own maps. **Ask the district to confirm that this includes the mesh before a version with these buildings goes public.** Until then the source has `unconfirmed` in `place.json`, and `bauen.mjs --fertig` stops.
+- **Where things stand, and whether they still look like that:** the aerial photo of Geobasis NRW, March 2026, 10 cm to a dot, Datenlizenz Deutschland Zero 2.0.
+
+Nobody publishes how tall the small ones are, so all their sizes but those of the cross on Haus-Geist-Weg are estimated from what stands beside them in the photos. So are the backs that no photo shows. Names of private people on plinths and plaques are only hinted at, as lines that nobody can read.

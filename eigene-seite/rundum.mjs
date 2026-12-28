@@ -1,4 +1,4 @@
-// Makes a monument from Blender small enough for phones, for the view that people can turn around. See "Denkmäler rundum" in README.md.
+// Makes a monument from Blender small enough for phones, for the view that people can turn around. README.md says more.
 //   node eigene-seite/rundum.mjs kruzifix-haus-geist-weg-rundum.glb kruzifix-haus-geist-weg
 // It writes eigene-seite/rundum/<name>.glb. rundum.json says which monument it belongs to, and what is estimated.
 import { readFileSync, writeFileSync } from "node:fs";
