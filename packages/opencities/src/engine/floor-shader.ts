@@ -15,14 +15,11 @@ export const floorShader = /* glsl */ `
   uniform float uFloorOn; uniform float uFloorGreen; uniform float uFloorWide; uniform vec4 uFloorBox; uniform sampler2D uFloor;
   uniform mediump sampler2DArray uFloorDetail; uniform mediump sampler2DArray uFloorShape;
   ${clouds}
-  /** Where a scan is read, turned as way says. */
-  vec3 spotIn(vec2 scan, vec2 way, vec2 at) { return vec3(mat2(way.x, -way.y, way.y, way.x) * at / scan.y, scan.x); }
-  /** One scan at a spot: its light and dark, and which way its little bumps face. Where two scans meet, the spot jumps from one pixel to the next, and a line would show. So there, how fast it really changes comes along in ahead and beside. A graphics chip takes much longer for that, so everywhere else it finds that out by itself. */
-  void scanned(vec3 spot, vec2 way, vec3 ahead, vec3 beside, bool meets, float close, out vec3 light, out vec2 slope) {
-    vec2 s = vec2(0.5);
-    if (meets) { light = textureGrad(uFloorDetail, spot, ahead.xy, beside.xy).rgb; if (close > 0.0) s = textureGrad(uFloorShape, spot, ahead.xy, beside.xy).rg; }
-    else { light = texture(uFloorDetail, spot).rgb; if (close > 0.0) s = texture(uFloorShape, spot).rg; }
-    light *= 2.0; s = (s * 2.0 - 1.0) * close; slope = vec2(way.x * s.x + way.y * s.y, way.y * s.x - way.x * s.y);
+  /** One scan at this spot, turned as way says: its light and dark, and which way its little bumps face. How fast the spot changes from pixel to pixel comes along, so no line shows where one scan ends and the next begins. */
+  void scanned(vec2 at, vec2 dx, vec2 dy, vec2 way, vec2 scan, float close, out vec3 light, out vec2 slope) {
+    mat2 turned = mat2(way.x, -way.y, way.y, way.x) / scan.y; vec3 spot = vec3(turned * at, scan.x); dx = turned * dx; dy = turned * dy;
+    light = 2.0 * textureGrad(uFloorDetail, spot, dx, dy).rgb; slope = vec2(0.0);
+    if (close > 0.0) { vec2 s = (textureGrad(uFloorShape, spot, dx, dy).rg * 2.0 - 1.0) * close; slope = vec2(way.x * s.x + way.y * s.y, way.y * s.x - way.x * s.y); }
   }
   /** How much of the ground at this spot is drawn here, and how much of it is a street or a sidewalk, where lamps shine after dark. */
   vec2 floorHere = vec2(0.0);
@@ -56,13 +53,10 @@ export const floorShader = /* glsl */ `
     // Ground without a pattern changes in patches to the same scan, turned and smaller, or people would see how it repeats. One goes over softly into the other, grain by grain, because each catches the sun a little differently.
     float other = stones > 0.5 ? 0.0 : smoothstep(0.38, 0.62, cloud(at * 0.55 + scan.x * 17.0) + 0.2 * ragged);
     if (stones <= 0.5) way = vec2(1.0, 0.0);
-    // Both spots are known before either scan is read, because the graphics chip compares them with those of the pixels beside. It can't where a pixel beside doesn't read the same scans.
-    vec2 askew = vec2(0.545, 0.839), smaller = scan * vec2(1.0, 0.83);
-    vec3 light = vec3(1.0), here = spotIn(scan, way, at), there = spotIn(smaller, askew, at);
-    bool meets = dot(fwidth(vec4(scan.x, way, sign(other) + step(1.0, other))), vec4(1.0)) > 0.0;
-    if (other < 1.0) scanned(here, way, spotIn(scan, way, dx), spotIn(scan, way, dy), meets, close, light, slope);
+    vec3 light = vec3(1.0);
+    if (other < 1.0) scanned(at, dx, dy, way, scan, close, light, slope);
     if (other > 0.0) {
-      vec3 second; vec2 leaning; scanned(there, askew, spotIn(smaller, askew, dx), spotIn(smaller, askew, dy), meets, close, second, leaning);
+      vec3 second; vec2 leaning; scanned(at, dx, dy, vec2(0.545, 0.839), scan * vec2(1.0, 0.83), close, second, leaning);
       if (other < 1.0) other = clamp(other + 3.0 * (second.g - light.g) * other * (1.0 - other), 0.0, 1.0);
       light = mix(light, second, other); slope = mix(slope, leaning, other);
     }
