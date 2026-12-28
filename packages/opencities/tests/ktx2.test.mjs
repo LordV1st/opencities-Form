@@ -65,10 +65,14 @@ test("a phone gets the landmark with its packed picture, and one that changed si
     mkdirSync(join(folder, "near"));
     const names = readdirSync(near).filter((f) => f.endsWith(".ktx2")).slice(0, 2).map((f) => f.slice(0, -11)), [fresh, stale] = names;
     for (const n of names) for (const end of ["small.bin", "small.ktx2"]) copyFileSync(join(near, `${n}-${end}`), join(folder, "near", `${n}-${end}`));
-    // Someone changed this landmark, so its packed picture shows another one.
-    copyFileSync(join(near, `${fresh}-small.ktx2`), join(folder, "near", `${stale}-small.ktx2`));
-    const { files, old } = packedLandmarks(folder);
-    assert.deepEqual([files.map(([n]) => n), old], [[fresh], [stale]]);
+    // The second landmark's packed file is empty, cut off, or shows what it looked like before someone changed it.
+    const file = readFileSync(join(near, `${fresh}-small.ktx2`));
+    for (const damaged of [file.subarray(0, 0), file.subarray(0, 3000), file]) {
+      writeFileSync(join(folder, "near", `${stale}-small.ktx2`), damaged);
+      const { files, old } = packedLandmarks(folder);
+      assert.deepEqual([files.map(([n]) => n), old], [[fresh], [stale]]);
+    }
+    const { files } = packedLandmarks(folder);
     const packed = readNear(buffer(gunzipSync(files[0][1]))), usual = readNear(buffer(gunzipSync(readFileSync(join(near, `${fresh}-small.bin`)))));
     assert.ok(isKtx2(packed.image));
     for (const k of ["index", "place", "normal", "color", "picture"]) assert.deepEqual(packed[k], usual[k], k);

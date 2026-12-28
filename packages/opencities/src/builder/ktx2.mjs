@@ -73,8 +73,10 @@ function partsOf(file) {
 const namesIn = (folder, ending) => (existsSync(join(folder, "near")) ? readdirSync(join(folder, "near")).filter((n) => n.endsWith(ending)).map((n) => n.slice(0, -ending.length)).sort() : []);
 /** The file for phones, and its picture packed. */
 const ENDINGS = ["-small.bin", "-small.ktx2"], filesOf = (folder, name) => ENDINGS.map((e) => join(folder, "near", name + e));
-/** Whether a packed picture was made from this one. After a change to a landmark, the old one no longer fits. */
-const fits = (packed, picture) => picture && Buffer.from(read(packed).keyValue[SOURCE] ?? "").toString().replace("\0", "") === nameOf(picture);
+/** Whether a packed picture was made from this one. After a change to a landmark, the old one no longer fits, and neither does a damaged file. */
+function fits(packed, picture) {
+  try { return !!picture && Buffer.from(read(packed).keyValue[SOURCE] ?? "").toString().replace("\0", "") === nameOf(picture); } catch { return false; }
+}
 
 /** Packs the pictures of a place's landmarks for phones, but only the ones that are new or changed. */
 export async function packLandmarks(folder, say = () => {}) {

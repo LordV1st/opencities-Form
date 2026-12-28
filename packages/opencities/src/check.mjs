@@ -808,8 +808,8 @@ export function checkPlace(folder) {
   try {
     const { files: packed, old } = packedLandmarks(folder);
     for (const [name, { length }] of packed) if (length > 900 * 1024) say("near", `${name} downloads ${Math.round(length / 1024)} KB on a phone with its packed picture, over the 900 KB limit. Use a smaller picture`);
-    if (old.length) look.push(`${old.join(", ")} changed since someone packed its picture, so phones get the ordinary one, which takes nine times the memory. Run "npm run pack -- ${folder}", which needs ARM's astcenc`);
-  } catch (e) { say("near", `a packed picture can't be read. Run "npm run pack -- ${folder}" again (${e.message})`); }
+    if (old.length) look.push(`the packed picture of ${old.join(", ")} is damaged or older than the landmark, so phones get the ordinary one, which takes nine times the memory. Run "npm run pack -- ${folder}", which needs ARM's astcenc`);
+  } catch (e) { say("near", `the files with pictures for phones can't be read (${e.message})`); }
   if (place.id !== relative("places", folder).replaceAll("\\", "/") && !folder.endsWith(place.id)) say("place.json", "\"id\" must match its folder");
   for (const m of checkAddress(place, placeFolders().map((f) => relative("places", f).replaceAll("\\", "/")))) say("place.json", m);
   if (!place.maintainers?.length || !place.maintainers.every((m) => /^[a-z\d](?:[a-z\d-]{0,38})$/i.test(m))) say("place.json", "\"maintainers\" must list the GitHub username of whoever added the place, for the contributors page");
