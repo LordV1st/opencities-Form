@@ -8,6 +8,7 @@ import { HEADS, LINES, THINGS, thingsWith, waterWith } from "./builder/extras.mj
 import { area, away, inside, metersFrom, project } from "./builder/geo.mjs";
 import { KINDS as CROP_KINDS } from "./builder/fields.mjs";
 import { stampFor } from "./builder/flood.mjs";
+import { packedLandmarks } from "./builder/ktx2.mjs";
 import { MAPS } from "./builder/past.mjs";
 import { MIN_PEOPLE } from "./builder/places.mjs";
 import { BUSY } from "./builder/roads.mjs";
@@ -26,7 +27,7 @@ import { DEEPEST, middlesIn, stampOf } from "./engine/relief.ts";
 import { fingerprint } from "./engine/road-facts.ts";
 import { faceOf, SIGNS } from "./engine/street-signs.ts";
 import { SHAPES } from "./engine/tree-shapes.mjs";
-import { mended } from "./engine/water-shapes.ts";
+import { beside, mended, undo, UNITS } from "./engine/water-shapes.ts";
 import { CLOSED } from "./sources.mjs";
 import { adviseOn, allChangedSince, baseOf, before, changedSince, checkContribution, citesWiki, OWNERS, placesTouched } from "./changed.mjs";
 
@@ -353,10 +354,10 @@ const DOWNLOAD = 10 * MB;
 /** How much of a file a visitor downloads. Data travels compressed, a phone gets the small photos instead of the full ones, and preview pictures aren't part of the map. */
 export const downloadOf = (name, bytes) => (/-small\.webp$|^preview\./.test(name) ? 0 : /\.webp$/.test(name) ? bytes.length : gzipSync(bytes).length);
 
-/** Landmarks' detailed versions, which load only when someone comes close. Each needs a full file and a smaller one for phones. */
+/** Landmarks' detailed versions, which load only when someone comes close. Each needs a full file and a smaller one for phones. Its picture for phones may be there packed too. */
 export function checkNear(ids, files, read) {
-  const bad = [], wanted = ids.flatMap((id) => [`${id}.bin`, `${id}-small.bin`]);
-  for (const f of files) if (!wanted.includes(f)) bad.push(`${f} belongs to no model with "near": true`);
+  const bad = [], wanted = ids.flatMap((id) => [`${id}.bin`, `${id}-small.bin`]), packed = ids.map((id) => `${id}-small.ktx2`);
+  for (const f of files) if (!wanted.includes(f) && !packed.includes(f)) bad.push(`${f} belongs to no model with "near": true`);
   for (const f of wanted) {
     if (!files.includes(f)) { bad.push(`${f} is missing`); continue; }
     const file = read(f), size = file.length;
@@ -429,6 +430,14 @@ export function checkWater(w, { reach, across }) {
   w.lakes.forEach((l, i) => { const ring = rows(l?.shore, 4); if (!ring || ring.length < 3 || off(ring) || !Number.isInteger(l.level) || !/^[wr]\d+$/.test(l.id ?? "") || l.islands?.some((r) => !rows(r, 2))) bad.push(`lake ${name(l, i)} needs its map id, a level and a shore on the map. ${again}`); });
   w.bridges.forEach((b, i) => { if (b?.length !== 7 || !b.every(Number.isInteger) || off([b]) || !(b[3] > 0) || ![0, 1, 2, 3, 4].includes(b[6])) bad.push(`bridge ${i + 1} needs a spot on the map, a size and a kind. ${again}`); });
   return bad;
+}
+
+/** Names each stream of `water.json` with two parts that run against each other: both end at the same spot, and neither a lake nor another stream takes their water. */
+export function headOn({ streams, lakes }) {
+  const lines = streams.map((s) => undo(s.cuts, UNITS)), shores = lakes.map((l) => undo(l.shore, [10, 10, 10, 10])), found = new Set();
+  const taken = ([x, y], ...own) => [...lines.filter((l) => !own.includes(l)), ...shores].some((l) => beside(l, x, y) < 6);
+  streams.forEach(({ name }, i) => { if (name) for (let j = 0; j < i; j++) { const a = lines[i], b = lines[j]; if (streams[j].name === name && Math.hypot(a.at(-1)[0] - b.at(-1)[0], a.at(-1)[1] - b.at(-1)[1]) < 3 && !taken(a.at(-1), a, b)) found.add(name); } });
+  return [...found];
 }
 
 const credited = (b, sources) => (sources.some((x) => x.name === b.source && x.license === b.license) ? [] : [`uses data from ${b.source ?? "a source it doesn't name"}, so credit it with the same name and license in "sources" in place.json`]);
@@ -697,6 +706,20 @@ export function checkDraws({ draws, borderLine, reach }, border) {
   if ((draws || borderLine) && !border) bad.push(`${draws ? '"draws"' : '"borderLine"'} needs the city's border in border.json. Run "npm run border" for this place`);
   return bad;
 }
+/** `currents` in place.json says which way the water of a stream runs where neither the map nor the laser scan gets it right. `npm run water` reads it. */
+export function checkCurrents(currents) {
+  if (!Array.isArray(currents)) return ['"currents" must be a list'];
+  return currents.flatMap((c) => {
+    const wrong = [
+      /^w\d+$/.test(c?.id ?? "") ? null : 'needs the "id" of a stream on OpenStreetMap, such as w123456',
+      c?.toward >= 0 && c.toward < 360 ? null : 'needs "toward", the compass direction in which the water runs, from 0 to 359',
+      text(c?.why, 300) ? null : 'needs "why", in at most 300 letters',
+      link(c?.source, "source"),
+      day(c?.checked),
+    ];
+    return wrong.filter(Boolean).map((m) => `the stream ${c?.id} in "currents": ${m}`);
+  });
+}
 /** `border.json` holds the city's real border, where roaming changes to the next city. */
 export function checkBorder({ source, checked, rings }, { center, reach }) {
   const bad = [];
@@ -787,7 +810,7 @@ export function checkChristmas(plan, { center, reach }) {
 /** Credits under other terms, and what was learned while building the place. */
 const NOTES = /^(SOURCES|LESSONS)\.md$/;
 export function checkPlace(folder) {
-  const bad = [], say = (where, m) => bad.push(`${where}: ${m}`), read = (f) => JSON.parse(readFileSync(join(folder, f), "utf8"));
+  const bad = [], look = [], say = (where, m) => bad.push(`${where}: ${m}`), read = (f) => JSON.parse(readFileSync(join(folder, f), "utf8"));
   let place, scene, size = 0;
   for (const f of readdirSync(folder)) {
     if (f === "buildings" || f === "businesses" || f === "bridges" || f === "models" || f === "near" || f === "extras" || f === "flood" || f === ".DS_Store") continue;
@@ -799,11 +822,16 @@ export function checkPlace(folder) {
     // The map is counted below, because visitors get it with all its models.
     else if (f !== "scene.json") size += downloadOf(f, readFileSync(join(folder, f)));
   }
-  try { place = read("place.json"); scene = sceneIn(folder); if (existsSync(join(folder, "facts.json"))) read("facts.json"); } catch (e) { return { bad: [`${folder}: ${e.message}`], edits: 0 }; }
+  try { place = read("place.json"); scene = sceneIn(folder); if (existsSync(join(folder, "facts.json"))) read("facts.json"); } catch (e) { return { bad: [`${folder}: ${e.message}`], look, edits: 0 }; }
   size += downloadOf("scene.json", place.apart ? JSON.stringify(scene) : readFileSync(join(folder, "scene.json")));
   if (size > DOWNLOAD) say("size", `opening this place downloads ${(size / MB).toFixed(1)} MB, over the ${DOWNLOAD / MB} MB limit`);
   const detailed = existsSync(join(folder, "models")) ? readdirSync(join(folder, "models")).filter((f) => f.endsWith(".json")).map((f) => read(`models/${f}`)).filter((m) => m.near).map((m) => m.id) : [], files = existsSync(join(folder, "near")) ? readdirSync(join(folder, "near")).filter((f) => f !== ".DS_Store") : [];
   for (const m of checkNear(detailed, files, (f) => readFileSync(join(folder, "near", f)))) say("near", m);
+  try {
+    const { files: packed, old } = packedLandmarks(folder);
+    for (const [name, { length }] of packed) if (length > 900 * 1024) say("near", `${name} downloads ${Math.round(length / 1024)} KB on a phone with its packed picture, over the 900 KB limit. Use a smaller picture`);
+    if (old.length) look.push(`the packed picture of ${old.join(", ")} is damaged or older than the landmark, so phones get the ordinary one, which takes nine times the memory. Run "npm run pack -- ${folder}", which needs ARM's astcenc`);
+  } catch (e) { say("near", `the files with pictures for phones can't be read (${e.message})`); }
   if (place.id !== relative("places", folder).replaceAll("\\", "/") && !folder.endsWith(place.id)) say("place.json", "\"id\" must match its folder");
   for (const m of checkAddress(place, placeFolders().map((f) => relative("places", f).replaceAll("\\", "/")))) say("place.json", m);
   if (!place.maintainers?.length || !place.maintainers.every((m) => /^[a-z\d](?:[a-z\d-]{0,38})$/i.test(m))) say("place.json", "\"maintainers\" must list the GitHub username of whoever added the place, for the contributors page");
@@ -825,6 +853,7 @@ export function checkPlace(folder) {
   if (place.pits) { if (!scene.hills) say("place.json", "has \"pits\", which need a map with hills"); else for (const m of checkPits(place.pits, { center: place.center, reach: scene.reach })) say("place.json", m); }
   for (const m of checkWild(scene)) say("scene.json", m);
   for (const m of checkDraws(place, existsSync(join(folder, "border.json")))) say("place.json", m);
+  if (place.currents) for (const m of checkCurrents(place.currents)) say("place.json", m);
   const about = { center: place.center, reach: scene.reach, sources: place.sources, outlines: outlinesOf(scene), low: lowestOf(scene.hills) }, drawn = new Set(about.outlines.keys()), shapes = (Array.isArray(place.landmarks) ? place.landmarks : []).filter((l) => l?.shape && !checkBlocks(l.shape));
   // The finer heights count from the ground before extras changed it.
   const kept = place.apart ? read("scene.json") : scene, made = kept.hills;
@@ -869,7 +898,7 @@ export function checkPlace(folder) {
     }
     if (extras.some((x) => x.mouths)) try { waterWith(read("water.json"), extras, place.center); } catch (e) { say("extras", e.message); }
   }
-  return { bad, edits };
+  return { bad, look, edits };
 }
 
 /** The stricter checks for the files a pull request changes in one place, and what is worth a look. */
@@ -882,6 +911,8 @@ export function checkChanges(folder, base, files, author) {
   if (author && !old && ![author, ...OWNERS].some((n) => place.maintainers?.some((m) => m.toLowerCase() === n.toLowerCase()))) bad.push(`place.json: "maintainers" must list ${author}, who opened the pull request, so the contributors page credits them`);
   for (const f of mine) if (/\/(buildings|bridges|businesses|models|extras)\/[^/]+\.json$/.test(f)) { const x = json(f); if (!x) continue; const was = before(base, f); if (citesWiki(x, was)) wiki.push(x.name ?? f); for (const m of checkContribution(x, was, { author, maintainers: place.maintainers })) bad.push(`${f.slice(path.length + 1)}: ${m}`); }
   const cited = wiki.length ? [`Wikipedia or Wikidata is a source for ${wiki.slice(0, 5).join(", ")}${wiki.length > 5 ? ` and ${wiki.length - 5} more` : ""}. That is fine, but if you know a better page, such as the building's own site, link that instead`] : [];
+  // A named ditch can really drain into a pipe from both sides, so this is only worth a look.
+  if (mine.includes(`${path}/water.json`)) for (const name of headOn(json(join(folder, "water.json")) ?? { streams: [], lakes: [] })) cited.push(`two parts of ${name} run against each other in water.json. If that is wrong, say with "currents" in place.json which way it runs there, and run "npm run water" again`);
   if (!mine.some((f) => /\/(place|scene|facts)\.json$/.test(f))) return { bad, look: cited, ideas: [] };
   const list = (kind) => (existsSync(join(folder, kind)) ? readdirSync(join(folder, kind)).filter((f) => f.endsWith(".json")).map((f) => json(join(folder, kind, f))).filter(Boolean) : []);
   const shaped = new Set([...list("buildings").map((b) => b.id), ...list("models").flatMap((m) => [...(m.building ? [m.building] : []), ...(m.replaces ?? [])])]);
@@ -899,9 +930,9 @@ export async function check(target) {
   const touched = !target && base && process.env.ONLY === "changed" ? placesTouched(allChangedSince(base)) : null, folders = target ? [target.replace(/\/$/, "")] : touched ? touched.filter((f) => existsSync(f)) : placeFolders();
   if (touched) console.log(`This change can only alter ${folders.length} of ${placeFolders().length} places, so only those are checked.`);
   for (const folder of folders) {
-    const { bad, edits } = checkPlace(folder), { bad: newer, look, ideas } = base ? checkChanges(folder, base, files, process.env.AUTHOR) : { bad: [], look: [], ideas: [] };
+    const { bad, look, edits } = checkPlace(folder), { bad: newer, look: advice, ideas } = base ? checkChanges(folder, base, files, process.env.AUTHOR) : { bad: [], look: [], ideas: [] };
     if (!bad.length) { const size = weightOfPlace(folder); if (size > MOST) bad.push(`size: its shapes take ${Math.round(size / 1e6)} MB of graphics memory, over the ${MOST / 1e6} MB limit. Draw fewer buildings, or simplify the heaviest. See "Speed" in BUILDING.md`); }
-    bad.push(...newer);
+    bad.push(...newer); look.push(...advice);
     console.log(`${bad.length ? "✗" : "✓"} ${folder}${edits ? ` (${edits} contributed)` : ""}`);
     for (const m of bad) { console.log(`    ${m}`); note("error", `${folder}: ${m}`); }
     for (const m of look) { console.log(`    ! ${m}`); note("warning", `${folder}: ${m}`); }

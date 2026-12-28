@@ -478,11 +478,12 @@ What we learned:
 
 ## Streams and lakes with real beds
 
-Water used to be a flat blue shape, and a stream was only a dark line in the photo. `npm run water` writes `water.json`, and `places/de/oelde` is the example: 195 km of streams and ditches, 371 ponds and lakes, and 113 small bridges and dams. The command takes half a minute once the heights are downloaded.
+Water used to be a flat blue shape, and a stream was only a dark line in the photo. `npm run water` writes `water.json`, and `places/de/oelde` is the example: 233 km of streams and ditches, 438 ponds and lakes, and 133 small bridges and dams. The command takes about a minute once the heights are downloaded.
 
 1. **Where the water is** comes from an OpenStreetMap extract, which `--extract` always needs.
 2. **The bed** is read from [Mapterhorn](https://mapterhorn.com) at zoom 16. This works only where a country shares a scan with about 1 meter detail. The command reads a cross section every 4 m, moves the map's line into the lowest path nearby, and finds the banks on both sides.
-3. **The color of a lake** comes from the sharp photos in `.cache/ground`, if `npm run ground` made them. Without them every lake has the same color.
+3. **Which way the water runs** comes from the bed too. The map should draw every stream from its source to its mouth, but in Oelde 221 of 2,307 lines ran against the water, and 17 went over a hill or through a dip. `builder/downhill.mjs` follows each stream through all its lines and pipes, turns the wrong ones around and cuts the others in two. Where the bed is too level to tell, the map decides.
+4. **The color of a lake** comes from the sharp photos in `.cache/ground`, if `npm run ground` made them. Without them every lake has the same color.
 
 What we learned:
 
@@ -493,11 +494,23 @@ What we learned:
 - **A bridge can bring its own railings.** Every small bridge gets the same plain ones. A 3D model with a `deck` replaces them, and says how wide and long the ground over the stream is, because the map only knows a road's middle line. `bruecke-weitkampweg` in Oelde is the example.
 - **A stream can end between walls.** A laser scan smooths a headwall into a slope, and the viewer lets every bank run up to that slope. So a file in `extras/` says with `mouths` where the last cuts lie and how high the ground at the foot of the walls is, and `ground` lifts the dam to the top of the wall. The walls themselves are a 3D model. `wehr-kuettelbecke` in Oelde is the example.
 - **Water never flows uphill,** and a scan sees plants and bridges too. Heights along a stream are smoothed first, and then each may only be as high as the one before it.
+- **Say it yourself where neither the scan nor the map is right.** The command lists every spot where all the water runs in and none runs out. Some are real dips, or lack a pipe on the map. For the others, look for an official map of streams, and put the direction in `place.json`: `"currents": [{ "id": "w1507839383", "toward": 355, "why": "...", "source": "...", "checked": "2026-12-28" }]`. `toward` is the compass direction in which the water runs. After a change to `water.json`, `npm run check` also names each stream with two parts that run against each other.
+- **Move all waves of a stream at one pace.** They once ran at the speed of each spot. Where a stream gets faster that pushes them together more and more, and after five minutes they ran uphill on a quarter of Oelde's streams. Now they are longer where the water is faster, as `currentOf` in `engine/water-pieces.ts` explains. So look at anything that moves again after some minutes, not only when the page opens.
 - **A stream the scan can't see is left out.** On the map, many ditches run through pipes or have dried up. Where the ground isn't at least 28 cm deep, nothing is drawn.
 - **The map often lacks culverts.** A road without `bridge=yes` on it closes the bed, and a pipe opens on both sides. Paths around a pond are drawn loosely, so only one that crosses for 8 m or more counts as a dam.
 - **Seen-through layers must keep the picture's own alpha at 1.** At first the page shone through the water, and every mirrored tree was white.
 - **Banks have two sides, and light has one.** Turn every normal up, or both banks look like they lie in shade.
 - **What is typical and not measured:** how fast water runs, waves, reeds, lily pads, stones, railings and how deep a lake is. A laser doesn't reach the bottom of a pond.
+
+## A color for every spot
+
+`city.wash({ picture })` lays colors over the land from a picture with one pixel for each spot, such as how hot a summer day feels. `city.areas()` is for shapes with an edge, such as the squares of a census. `eigene-seite/seite/themen/hitze.js` is the example.
+
+- **It has no shape of its own.** Like water after heavy rain, it is one more coat over the patches of the ground. A second coat, a little weaker, lies on what stands in front of the ground, so houses and trees take on its color. From the side that second coat fades, because the ground behind a house is then far away.
+- **Pixels are rounded off in the shader.** One can be as large as a house. For a tap, read the pixel itself and don't mix it with its neighbors.
+- **Colors go over whatever is there,** so ripe fields and flowers turn plain meanwhile. If they kept their colors, nobody could tell them from the picture's.
+- **`drift` draws air that moves,** as wisps of noise along its way. How fast they go means nothing, so say that to people. Check which way a direction is meant: in some data it is where the wind comes from, and in other where it goes to. Cold air at night runs downhill, and the heights of the map show whether it does.
+- **Never put two different things into one scale.** How hot it feels in the sun and how warm the air is are both in degrees, and their difference means nothing.
 
 ## Water after heavy rain
 
@@ -806,6 +819,24 @@ Older lessons that still hold:
 - **Share corners, and fill typed arrays.** `cornersOf` in `engine/corners.ts` reuses the corners that two triangles of a wall have in common, and writes numbers straight into a `Float32Array`. Every building, bridge, overpass and light landmark goes through it. That took about a quarter off the memory in every city, and the shapes stayed the same. Use it for any new geometry, and read shapes through `shapes()`, which handles shared corners.
 - **Simplify what stands in for many.** Tokyo first took 359 MB of graphics memory against 220 MB for London. Its joined blocks had about eight corners each and rooftop machinery that small houses don't have, and raised roads kept every corner loose. Outlines may now stray 4 m from the houses, `joinedFrom` in `scene.json` tells the viewer to leave those roofs bare, and raised roads and flat roofs share their corners too. That took it to 274 MB, and it opens and runs as fast as London.
 - **A very long landmark is simplified until it fits.** `npm run landmark` removes more small detail from the light shape of a palace such as the Louvre, and keeps the detail up close.
+
+### Pictures that stay packed
+
+A phone unpacks a WebP before it draws it. A picture of 1024 x 1024 pixels then takes 5.6 MB of graphics memory with its smaller copies, however small its file is. In Oelde, the pictures of trees and landmarks took more of a phone's memory than anything else. Chips in phones can also read pictures that stay packed, in a form called ASTC, and we put those in KTX2 files. The same picture then takes 0.6 MB.
+
+| Oelde, in the size of a phone | Unpacked | Packed |
+| --- | --- | --- |
+| All pictures in the opening view | 357 MB | 266 MB |
+| The trees' colors and light | 92 MB | 9 MB |
+| All 42 landmarks with large pictures | 128 MB | 14 MB |
+
+- **What gets one:** the trees in every place, in `engine/trees/<family>-astc.ts`, and landmarks after `npm run pack -- places/de/oelde`, in `near/<id>-small.ktx2`. Pictures under 512 x 512 pixels stay as they are. So far only Oelde has packed landmarks, because the files make a place's folder larger.
+- **Who gets one:** a phone whose chip `readsAstc`, in `engine/ktx2.ts`. Everyone else gets the WebP, and so does a phone for a landmark whose packed file doesn't arrive.
+- **It saves memory, not time.** Packed files are two to three times as large to download. A phone gets about 3.2 MB more for Oelde's trees, after the map opens, and up to 0.4 MB more for each landmark that it comes close to. So don't pack what is needed before the map opens.
+- **Pack landmarks again after a change.** Each packed picture names the WebP it was made from. If that changed, `npm run check` says so and `prepare.mjs` leaves the old one out, so phones get the WebP until someone runs `npm run pack` again. It packs only what is new, about two landmarks in a second.
+- **The packer:** ARM's [astcenc](https://github.com/ARM-software/astc-encoder/releases). Put it on your `PATH`, or name it in `ASTCENC`. We used 5.7.1. The viewer needs no code to unpack anything: the levels are packed once more with zlib, which every browser reads.
+- **How finely:** colors in blocks of 6 x 6 pixels, and the trees' light, which is soft, in 8 x 8. Letters on signs stay sharp at 6 x 6.
+- **What isn't worth it:** the sharp ground, because the browser paints streets on it and its files would grow to several times their size, the wide photo, which loads before the map opens, and small pictures such as bark. Computers rarely read ASTC and have more memory, so they keep the WebP.
 
 ### Loading squares as people move
 

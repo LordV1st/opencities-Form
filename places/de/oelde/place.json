@@ -239,6 +239,12 @@
       "used": "Ground heights, also the finer ones, and the beds of streams and lakes"
     },
     {
+      "name": "Landesamt für Natur, Umwelt und Klima NRW, Gewässerstationierungskarte (GSK3E)",
+      "license": "Datenlizenz Deutschland Zero 2.0",
+      "url": "https://www.opengeodata.nrw.de/produkte/umwelt_klima/wasser/oberflaechengewaesser/gsk3e/",
+      "used": "Which way the water runs at five places where the bed is too level to tell"
+    },
+    {
       "name": "Geobasis NRW, 3D building models LoD2, edited by OpenCities",
       "license": "Datenlizenz Deutschland Zero 2.0",
       "url": "https://www.bezreg-koeln.nrw.de/geobasis-nrw/produkte-und-dienste/3d-gebaeudemodelle",
@@ -522,6 +528,50 @@
           ]
         ]
       ]
+    }
+  ],
+  "currents": [
+    {
+      "id": "w1119648559",
+      "toward": 26,
+      "why": "The bed is level, and two others run in where this one begins. The state's map of streams lets it run on.",
+      "source": "https://www.opengeodata.nrw.de/produkte/umwelt_klima/wasser/oberflaechengewaesser/gsk3e/",
+      "checked": "2026-12-28"
+    },
+    {
+      "id": "w1507839383",
+      "toward": 355,
+      "why": "The bed rises by only 20 cm, and the state's map of streams runs the other way than OpenStreetMap.",
+      "source": "https://www.opengeodata.nrw.de/produkte/umwelt_klima/wasser/oberflaechengewaesser/gsk3e/",
+      "checked": "2026-12-28"
+    },
+    {
+      "id": "w561038031",
+      "toward": 270,
+      "why": "The bed falls by only 20 cm toward the east, where the ditch ends. The state's map of streams runs west into the next one.",
+      "source": "https://www.opengeodata.nrw.de/produkte/umwelt_klima/wasser/oberflaechengewaesser/gsk3e/",
+      "checked": "2026-12-28"
+    },
+    {
+      "id": "w637417835",
+      "toward": 242,
+      "why": "The bed rises by only 30 cm, and the state's map of streams runs the other way than OpenStreetMap.",
+      "source": "https://www.opengeodata.nrw.de/produkte/umwelt_klima/wasser/oberflaechengewaesser/gsk3e/",
+      "checked": "2026-12-28"
+    },
+    {
+      "id": "w670398101",
+      "toward": 104,
+      "why": "The bed dips by a few decimeters before a pipe, and the state's map of streams runs on through it.",
+      "source": "https://www.opengeodata.nrw.de/produkte/umwelt_klima/wasser/oberflaechengewaesser/gsk3e/",
+      "checked": "2026-12-28"
+    },
+    {
+      "id": "w730220586",
+      "toward": 31,
+      "why": "The bed is level, and three others meet where this one begins. Only here can the water leave.",
+      "source": "https://www.openstreetmap.org/way/730220586",
+      "checked": "2026-12-28"
     }
   ],
   "apart": [

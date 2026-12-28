@@ -83,7 +83,8 @@ function spotsOf(before, after, changed) {
   const byId = (what, ids, f) => { for (const id of ids) if (known.has(id)) add(what, [known.get(id)]); else anywhere.push(`${f}: ${id}`); };
   const READERS = {
     "place.json"() {
-      for (const k of keysOf(was, now)) if (!["squares", "counts", "sources"].includes(k) && !same(was[k], now[k])) anywhere.push(`place.json: ${k}`);
+      byId("Modell", either(was.astc, now.astc), "place.json: astc");
+      for (const k of keysOf(was, now)) if (!["squares", "counts", "sources", "astc"].includes(k) && !same(was[k], now[k])) anywhere.push(`place.json: ${k}`);
       if (!same(was.sources, now.sources)) notes.push("Die Liste der Quellen ist anders.");
     },
     "scene.json"() {
@@ -124,7 +125,7 @@ function spotsOf(before, after, changed) {
     if (LISTS.test(f)) continue;
     const name = f.slice(PLACE.length), base = name.replace(/^edits-light\.json$/, "edits.json");
     if (name.startsWith("squares/")) squares.push(name.split("/").at(-1));
-    else if (name.startsWith("near/")) byId("Modell", [name.slice(5).replace(/(-small)?\.bin$/, "")], name);
+    else if (name.startsWith("near/")) byId("Modell", [name.slice(5).replace(/(-small|-astc)?\.bin$/, "")], name);
     else if (!READERS[base]) anywhere.push(name);
     else if (!done.has(base)) { done.add(base); READERS[base](); }
   }

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { isKtx2, ktx2 } from "./ktx2.ts";
 
 /** Whether pictures can be unpacked away from the page's own work, right side up. Older versions of Safari and Firefox can't turn them. */
 const UNPACKS = () => {
@@ -6,12 +7,14 @@ const UNPACKS = () => {
   return typeof createImageBitmap === "function" && safari >= 17 && firefox >= 98;
 };
 
-/** Loads a photo, or a picture that is written out in the code, unpacked away from the page's own work where the browser can. */
+/** Loads a photo, or a picture that is written out in the code, unpacked away from the page's own work where the browser can. One that stays packed is only for a graphics chip that `readsAstc`. */
 export async function picture(url: string): Promise<THREE.Texture> {
+  // A page may forbid to fetch an address that starts with `data:`.
+  const written = url.startsWith("data:") ? bytesOf(url.slice(url.indexOf(",") + 1)) : null;
+  if (written && isKtx2(written)) return ktx2(written);
   if (!UNPACKS()) return new THREE.TextureLoader().loadAsync(url);
   const how = { imageOrientation: "flipY", premultiplyAlpha: "none", colorSpaceConversion: "none" } as const;
-  // A page may forbid to fetch an address that starts with `data:`.
-  const image = url.startsWith("data:") ? createImageBitmap(new Blob([bytesOf(url.slice(url.indexOf(",") + 1))], { type: url.slice(5, url.indexOf(";")) }), how) : new THREE.ImageBitmapLoader().setOptions(how).loadAsync(url);
+  const image = written ? createImageBitmap(new Blob([written], { type: url.slice(5, url.indexOf(";")) }), how) : new THREE.ImageBitmapLoader().setOptions(how).loadAsync(url);
   const t = new THREE.Texture<ImageBitmap>(await image);
   t.flipY = false;
   t.needsUpdate = true;
@@ -25,6 +28,8 @@ export const bitmapOf = (blob: Blob) => createImageBitmap(blob, { premultiplyAlp
 export function handOver(renderer: THREE.WebGLRenderer, t: THREE.Texture) {
   renderer.initTexture(t);
   if (typeof ImageBitmap === "function" && t.image instanceof ImageBitmap) t.image.close();
+  // Those of a picture that stays packed are the picture itself.
+  t.mipmaps = [];
 }
 
 /** The numbers that a text in base 64 stands for. */
