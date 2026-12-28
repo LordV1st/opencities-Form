@@ -22,8 +22,8 @@ const USUAL: Record<CropName, Stages> = {
   vegetable: { sown: 104, up: 122, cut: 280 }, asparagus: {}, ley: { green: 74, cut: 128 }, meadow: { green: 74, bloom: 95, cut: 140 }, flowers: {}, fallow: {},
   orchard: { bloom: 102, over: 122 }, berries: {}, nursery: {}, firs: {}, coppice: {},
 };
-/** Half of a tree's leaves have fallen about 11 days after half of them turned. In Stromberg it was between 7 and 12 in 2026. An alder drops them while they are green. */
-const TREES: Record<TreeName, Leafing> = { oak: { leaf: 108, color: 284, fall: 295 }, lime: { leaf: 104, color: 276, fall: 287 }, maple: { leaf: 104, color: 280, fall: 291 }, young: { leaf: 98, color: 282, fall: 293 }, beech: { leaf: 106, color: 284, fall: 295 }, birch: { leaf: 95, color: 272, fall: 283 }, alder: { leaf: 95, color: 292, fall: 296 }, poplar: { leaf: 104, color: 276, fall: 287 }, larch: { leaf: 98, color: 290, fall: 301 } };
+/** Half of a tree's leaves have fallen about 17 days after half of them turned: within 60 km of Oelde it was 16 to 19 in the years since 2011. An alder drops them while they are green. */
+const TREES: Record<TreeName, Leafing> = { oak: { leaf: 111, color: 297, fall: 316 }, lime: { leaf: 104, color: 286, fall: 303 }, maple: { leaf: 100, color: 288, fall: 305 }, young: { leaf: 97, color: 288, fall: 305 }, beech: { leaf: 108, color: 291, fall: 307 }, birch: { leaf: 97, color: 284, fall: 302 }, alder: { leaf: 99, color: 306, fall: 310 }, poplar: { leaf: 104, color: 284, fall: 302 }, larch: { leaf: 95, color: 299, fall: 316 } };
 
 type Frame = [day: number, look: Look];
 const { spring, summer } = SEASONS;

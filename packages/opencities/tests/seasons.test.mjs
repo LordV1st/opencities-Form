@@ -85,7 +85,8 @@ test("trees take the dates that are known, and usual ones for the rest", () => {
   // Whoever knows only one day gets the others around it, and no tree loses its leaves before they turn.
   const some = leavesOn({ day: 40, trees: { oak: { leaf: 120 }, beech: { color: 300 }, birch: { fall: 270 }, lime: { leaf: undefined } } }).trees;
   assert.deepEqual([some.oak, some.beech, some.lime], [{ ...trees.oak, leaf: 120 }, { ...trees.beech, color: 300, fall: 300 + trees.beech.fall - trees.beech.color }, trees.lime]);
-  assert.ok(some.birch.fall === 270 && some.birch.color > 255 && some.birch.color < 265);
+  const birch = leavesOn({ day: 40 }).trees.birch;
+  assert.deepEqual([some.birch.color, some.birch.fall], [270 + birch.color - birch.fall, 270]);
   for (const { leaf, color, fall } of Object.values(trees)) assert.ok(leaf > 60 && leaf < 140 && color > 240 && fall > color && fall < 340);
 });
 

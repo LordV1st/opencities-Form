@@ -11,12 +11,12 @@ const wanted = () => (loading ??= Promise.all([import("../../naturkalender.json"
 }, (error) => { loading = null; throw error; }));
 const show = (city) => city.calendar({ day, ...years[y].drawn });
 /** A sign with its day in the other year, such as "6. April, 1976 am 20. Mai". */
-const told = ({ day: at, other }) => `${code.wordsOf(at)}, ${file.years[1 - y]} ${other === null ? "nicht notiert" : other === at ? "am selben Tag" : `am ${code.wordsOf(other)}`}`;
+const told = ({ day: at, other }) => `${code.wordsOf(at)}, ${file.years[1 - y]} ${other === null ? "nicht bekannt" : other === at ? "am selben Tag" : `am ${code.wordsOf(other)}`}`;
 
-/** Trees and fields through the year, as observers around Stromberg wrote it down in 1976 and in 2026. */
+/** Trees and fields through the year, as observers within 60 km of Oelde wrote it down in 1976 and in 2026. */
 export const natur = {
   id: "natur", name: "Naturkalender", short: "Natur", group: "energie", icon: "i-leaf", color: "#4a7a1e",
-  line: "Wann es blüht und grünt, 1976 und 2026", words: ["Jahreszeiten", "Frühling", "Sommer", "Herbst", "Winter", "Blüte", "Rapsblüte", "Laub", "Herbstfarben", "Klima", "Phänologie", "Stromberg", "1976"], layer: "fields", taps: "onField",
+  line: "Wann es blüht und grünt, 1976 und 2026", words: ["Jahreszeiten", "Frühling", "Sommer", "Herbst", "Winter", "Blüte", "Rapsblüte", "Laub", "Herbstfarben", "Klima", "Phänologie", "1976"], layer: "fields", taps: "onField",
   async on(city) {
     on = true;
     await wanted();
@@ -35,20 +35,20 @@ export const natur = {
     const list = (signs, faint) => signs.map((s) => ({ color: s.color, faint, name: s.name, line: told(s), press: () => go(s.day) }));
     return {
       slider: { label: "Tag im Jahr", steps, at: day - 1, change: (i) => go(i + 1), marks, sides: file.years.map((year, i) => ({ name: String(year), pressed: i === y, press: () => { y = i; void show(city); refresh(); } })) },
-      text: lead === null ? `Die Hasel blüht um Stromberg heute im Mittel ${old - late} Tage früher als bis ${until}.` : Math.abs(lead) < 2 ? `Um diese Zeit war die Natur ${now} etwa so weit wie ${then}.` : `Um diese Zeit war die Natur ${now} etwa ${number(Math.abs(lead))} Tage ${lead > 0 ? "früher" : "später"} dran als ${then}.`,
+      text: lead === null ? `Die Hasel blüht rund um Oelde heute im Mittel ${old - late} Tage früher als bis ${until}.` : Math.abs(lead) < 2 ? `Um diese Zeit war die Natur ${now} etwa so weit wie ${then}.` : `Um diese Zeit war die Natur ${now} etwa ${number(Math.abs(lead))} Tage ${lead > 0 ? "früher" : "später"} dran als ${then}.`,
       items: [...(before.length ? [{ head: "Zuletzt" }, ...list(before, false)] : []), ...(next.length ? [{ head: "Als Nächstes" }, ...list(next, true)] : [])],
-      note: `Ein Feld ${TAP}, um seine Termine in beiden Jahren zu sehen.`,
+      note: `Die Termine stammen aus dem Umkreis von ${file.reach} Kilometern um Oelde. Ein Feld ${TAP}, um zu sehen, welche für seine Pflanze gelten.`,
     };
   },
   // Someone may tap a field before the calendar is there.
   find: (f) => wanted().then(() => f, () => null),
   card(f) {
     const known = code.fieldOf(file, f.kind), size = ["Größe", `${number(f.area, 1)} Hektar`];
-    if (!known) return { name: f.crop, rows: [size], foot: "Für diese Pflanze gibt es in Stromberg keine Beobachtungen. Die Karte zeigt sie so, wie es zur Jahreszeit üblich ist." };
-    const said = (at, year) => `${year} ${at === null ? "nicht notiert" : `am ${code.wordsOf(at)}`}`;
+    if (!known) return { name: f.crop, rows: [size], foot: "Für diese Pflanze gibt es keine Beobachtungen. Die Karte zeigt sie so, wie es zur Jahreszeit üblich ist." };
+    const said = (at, year) => `${year} ${at === null ? "nicht bekannt" : `am ${code.wordsOf(at)}`}`;
     return {
       name: f.crop, rows: [size, ...known.moments.map(([label, days]) => [label, days.map((at, i) => said(at, file.years[i])).join(", ")])],
-      foot: `${known.odd ? `${known.odd} ` : ""}Die Termine gelten für ${known.name} in der Gegend um Stromberg, nicht für dieses Feld. Was hier ${file.years[0]} wuchs, ist nicht bekannt.`,
+      foot: `Die Termine gelten für ${known.name} im Umkreis von ${file.reach} Kilometern, nicht für dieses Feld. Was hier ${file.years[0]} wuchs, ist nicht bekannt.`,
     };
   },
 };

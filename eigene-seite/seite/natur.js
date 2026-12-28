@@ -1,4 +1,4 @@
-// When plants bloom, turn green and are harvested around Stromberg, from naturkalender.json. Works without the page, so it can be tested.
+// When plants bloom, turn green and are harvested around Oelde, from naturkalender.json. Each day is the one by which half of the places around had seen it. Works without the page, so it can be tested.
 // Days count from 1 for the first of January, in a year without a leap day, so that the same day has the same number in both years.
 
 export const DAYS = 365;
@@ -37,13 +37,11 @@ export function leadOf({ signs }, day) {
 /** The moments of a crop's year that its card names, with the entries that hold for each kind of field. */
 const SERIES = { wheat: ["wheat", "Winterweizen"], barley: ["barley", "Wintergerste"], rye: ["rye", "Winterroggen"], oats: ["oats", "Hafer"], maize: ["maize", "Mais"], rape: ["rape", "Winterraps"], beet: ["beet", "Rüben"], meadow: ["grass", "Grünland"], ley: ["grass", "Grünland"], orchard: ["cherry", "Süßkirschen"] };
 const MOMENTS = [["bloom", "Blüte"], ["over", "Ende der Blüte"], ["ear", "Ähren"], ["ripe", "Reife"], ["silage", "Erster Schnitt"], ["hay", "Erstes Heu"], ["cut", "Ernte"], ["sown", "Aussaat"]];
-/** What to know about a date that is out of line. How to compare one stands in BUILDING.md, under "Trees and fields through the year". */
-const ODD = { rape: "Die Blüte von 1976 ist auffallend spät notiert. An der Hälfte von 31 anderen Orten im Umkreis von 60 Kilometern blühte Raps damals spätestens am 2. Mai." };
-/** What the calendar says about a kind of field: the crop that was watched, and for each moment its day in both years, or null where nobody wrote it down. `odd` warns of a date that is out of line. */
+/** What the calendar says about a kind of field: the crop that was watched, and for each moment its day in both years, or null where nobody wrote it down. */
 export function fieldOf({ signs }, kind) {
   if (!SERIES[kind]) return null;
   const [id, name] = SERIES[kind];
-  return { name, odd: ODD[id], moments: MOMENTS.flatMap(([moment, label]) => { const days = signs[`${id}.${moment}`]?.slice(0, 2); return days?.some((d) => d !== null) ? [[id === "maize" && moment === "ear" ? "Fahnen" : id === "oats" && moment === "ear" ? "Rispen" : label, days]] : []; }) };
+  return { name, moments: MOMENTS.flatMap(([moment, label]) => { const days = signs[`${id}.${moment}`]?.slice(0, 2); return days?.some((d) => d !== null) ? [[id === "maize" && moment === "ear" ? "Fahnen" : id === "oats" && moment === "ear" ? "Rispen" : label, days]] : []; }) };
 }
 
 /** What the map can draw, in the words of its calendar. */
@@ -59,7 +57,7 @@ export function drawnIn({ signs }, y) {
     trees: {
       // An alder drops its leaves while they are green, at about the time when a beech loses its brown ones.
       beech, birch, oak: pick("oak", LEAVES), larch: larch.color ? larch : { ...beech, ...larch }, alder: { leaf: get("alder.leaf"), color: beech.fall },
-      // Nobody has watched limes turn green since 1990. Until then it was 11 days after the horse chestnuts.
+      // Nobody has watched limes turn green since 1990. Until then it was about a week after the horse chestnuts.
       lime: { ...beech, leaf: signs["lime.leaf"][y] ?? get("chestnut.leaf") + signs["lime.leaf"][2] - signs["chestnut.leaf"][2] },
       // The leaves of a Norway maple open when its flowers are out. Poplars follow the birches by about a week, and small trees and bushes are green with them.
       maple: { ...beech, leaf: get("maple.bloom") + 8 }, poplar: { ...birch, leaf: birch.leaf + 7 }, young: { ...beech, leaf: birch.leaf },

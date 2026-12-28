@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { dayIn, daysOf, entryOf } from "./naturkalender.mjs";
+import { dayIn, daysOf, entryOf, stationsAround } from "./naturkalender.mjs";
 import { around, DAYS, drawnIn, FIRST, fieldOf, leadOf, signsOf, wordsOf } from "./seite/natur.js";
 import { natur } from "./seite/themen/natur.js";
 import { dressOn, leavesOn } from "../packages/opencities/src/engine/seasons.ts";
@@ -11,8 +11,8 @@ const text = readFileSync(new URL("./naturkalender.json", import.meta.url), "utf
 
 test("a line of the weather service becomes a day, and what it calls wrong is left out", () => {
   const line = (year, date, doubt = 1) => `    100;${year};        10;  113;    5;${date};     ${doubt};  97;eor;`;
-  assert.deepEqual(entryOf(line(2026, 20260406)), { year: 2026, phase: 5, day: 96 });
-  assert.deepEqual(entryOf(line(1976, 19760520)), { year: 1976, phase: 5, day: 140 }, "a leap day doesn't move the days after it");
+  assert.deepEqual(entryOf(line(2026, 20260406)), { station: 100, year: 2026, phase: 5, day: 96 });
+  assert.deepEqual(entryOf(line(1976, 19760520)), { station: 100, year: 1976, phase: 5, day: 140 }, "a leap day doesn't move the days after it");
   assert.equal(entryOf(line(2020, 20200229)).day, 59);
   assert.equal(entryOf(line(1994, 19931230)).day, -1, "hazel may bloom before New Year");
   assert.equal(entryOf(line(2026, 20260406, 7)), null);
@@ -21,11 +21,18 @@ test("a line of the weather service becomes a day, and what it calls wrong is le
   assert.throws(() => entryOf(line(2026, 20261301)), /Not a day/);
 });
 
-test("a mean needs ten years, and a year that nobody watched stays empty", () => {
-  const years = (from, many, day) => Array.from({ length: many }, (_, i) => ({ year: from + i, day }));
-  assert.deepEqual(daysOf([...years(1955, 10, 50), ...years(2011, 9, 20)]), [null, null, 50, null]);
-  // A later file corrects an earlier one.
-  assert.deepEqual(daysOf([...years(1970, 10, 50), { year: 1976, day: 60 }]), [60, null, 51, null]);
+test("a day is the middle of at least five stations, and a mean needs ten such years", () => {
+  const year = (at, ...days) => days.map((day, station) => ({ station, year: at, day })), years = (from, many, ...days) => Array.from({ length: many }, (_, i) => year(from + i, ...days)).flat();
+  assert.deepEqual(daysOf([...year(1976, 90, 20, 100, 95, 97), ...year(2026, 90, 91, 92, 93)]), [95, null, null, null], "one station that is out of line changes nothing, and four are too few");
+  assert.equal(daysOf(year(2026, 90, 92, 94, 98, 99, 200))[1], 96);
+  assert.deepEqual(daysOf([...years(1955, 10, 50, 50, 50, 50, 50), ...years(2011, 9, 20, 20, 20, 20, 20)]), [null, null, 50, null]);
+  // A later file corrects what an earlier one says about the same station.
+  assert.equal(daysOf([...year(1976, 90, 91, 92, 93, 94), ...year(1976, 99, 98)])[0], 94);
+});
+
+test("only stations close by count, and none high up", () => {
+  const list = ["Stations_id; Stationsname; geograph.Breite; geograph.Laenge; Stationshoehe; Naturraumgruppe_Code", "  1; Close; 51.9; 8.2;  90; 54;", "  2; At the edge; 52.3; 8.4; 100; 54;", "  3; Too far; 52.5; 8.2; 60; 54;", "  4; On a mountain; 51.7; 8.4; 400; 33;", ""].join("\r\n");
+  assert.deepEqual([...stationsAround(list, [51.825, 8.143])], [1, 2]);
 });
 
 test("days count the same in both years and read as people say them", () => {
@@ -35,12 +42,13 @@ test("days count the same in both years and read as people say them", () => {
 });
 
 test("the file says what the page promises, and nothing that leads to whoever watches", () => {
-  assert.deepEqual([file.license, file.years], ["CC-BY-4.0", [1976, 2026]]);
-  assert.deepEqual(file.signs["rape.bloom"].slice(0, 2).map(wordsOf), ["20. Mai", "6. April"]);
+  assert.deepEqual([file.license, file.years, file.reach], ["CC-BY-4.0", [1976, 2026], 60]);
+  assert.ok(file.stations.length === 2 && file.stations.every((many) => many >= 20));
+  assert.deepEqual(file.signs["rape.bloom"].slice(0, 2).map(wordsOf), ["4. Mai", "8. April"]);
   const [, , old, late] = file.signs["hazel.bloom"];
-  assert.equal(old - late, 38);
-  assert.deepEqual(Object.keys(file), ["source", "license", "read", "years", "spans", "signs"]);
-  assert.doesNotMatch(text, /station|°|\d\d\.\d{2,}|Stations?_id|höhe/i, "no number of the station and no spot");
+  assert.equal(old - late, 32);
+  assert.deepEqual(Object.keys(file), ["source", "license", "read", "reach", "stations", "years", "spans", "signs"]);
+  assert.doesNotMatch(text, /°|Stromberg|\d\d\.\d{2,}|Stations?_id|höhe/i, "no number or name of a station and no spot");
   for (const [id, days] of Object.entries(file.signs)) assert.ok(days.length === 4 && days.every((d) => d === null || (Number.isInteger(d) && d > -40 && d <= DAYS)), id);
 });
 
@@ -51,8 +59,8 @@ test("every sign has a name, and a day that nobody wrote down is never named", (
     assert.equal(new Set(list.map((s) => s.name)).size, list.length);
     list.forEach((s, i) => { assert.equal(s.day, file.signs[s.id][y]); assert.equal(s.other, file.signs[s.id][1 - y]); assert.ok(s.day >= 1 && (!i || s.day >= list[i - 1].day)); });
   }
-  const list = signsOf(file, 1), { before, next } = around(list, 96, 3);
-  assert.equal(before[0].day <= 96 && next[0].day > 96 && before[0].day >= before[2].day, true);
+  const list = signsOf(file, 1), { before, next } = around(list, 98, 3);
+  assert.equal(before[0].day <= 98 && next[0].day > 98 && before[0].day >= before[2].day, true);
   assert.ok(before.some((s) => s.id === "rape.bloom"));
   assert.deepEqual([around(list, 1, 3).before.length, around(list, DAYS, 3).next.length], [0, 0]);
 });
@@ -73,17 +81,17 @@ test("the map gets a day for everything it draws, in both years", () => {
     for (const [name, stages] of Object.entries(crops)) for (const [stage, at] of Object.entries(stages)) assert.ok(at === undefined || (at >= 1 && at <= DAYS), `${name}.${stage}`);
     assert.deepEqual(Object.keys(drawn).sort(), Object.keys(trees).sort(), "the page and the map call the trees the same");
   }
-  // On the sixth of May rape is over in 2026 and still green in 1976, and on the first of June it is the other way around.
+  // On the twentieth of April rape is yellow in 2026 and still green in 1976, and on the sixteenth of May it is the other way around.
   const rape = (y, day) => dressOn({ day, ...drawnIn(file, y) }).rape, yellow = "#e2cb2a";
   assert.equal(rape(1, 110)[0], yellow); assert.notEqual(rape(0, 110)[0], yellow);
-  assert.equal(rape(0, 152)[0], yellow); assert.notEqual(rape(1, 152)[0], yellow);
+  assert.equal(rape(0, 136)[0], yellow); assert.notEqual(rape(1, 136)[0], yellow);
 });
 
 test("the card of a field names what was watched, with gaps where there are some", () => {
   const { name, moments } = fieldOf(file, "rape");
   assert.equal(name, "Winterraps");
   assert.deepEqual(moments.map(([label]) => label), ["Blüte", "Reife", "Ernte", "Aussaat"]);
-  assert.deepEqual(moments[0][1], [140, 96]);
+  assert.deepEqual(moments[0][1], [124, 98]);
   assert.equal(moments[1][1][0], null);
   assert.equal(fieldOf(file, "asparagus"), null);
   for (const kind of ["wheat", "barley", "rye", "oats", "maize", "beet", "meadow", "ley", "orchard"]) assert.ok(fieldOf(file, kind).moments.length, kind);
@@ -104,11 +112,11 @@ test("the theme opens in April, follows the slider and the years, and takes ever
   // 1976, and the same day of the year.
   assert.deepEqual(choices.map((c) => [c.name, c.pressed]), [["1976", false], ["2026", true]]);
   choices[0].press();
-  assert.deepEqual([natur.now(), asked.at(-1).crops.rape.bloom, drawn], ["25. April 1976", 140, 1]);
+  assert.deepEqual([natur.now(), asked.at(-1).crops.rape.bloom, drawn], ["25. April 1976", 124, 1]);
   assert.deepEqual(panel().slider.sides.map((c) => c.pressed), [true, false]);
   // Whoever chooses a sign gets to its day.
   const next = items.findIndex((s) => s.head === "Als Nächstes"), later = panel().items.slice(panel().items.findIndex((s) => s.head === "Als Nächstes") + 1);
-  assert.ok(next > 0 && later.length === 3 && later.every((s) => /^\d+\. \S+, 2026 (am |nicht notiert)/.test(s.line)));
+  assert.ok(next > 0 && later.length === 3 && later.every((s) => /^\d+\. \S+, 2026 (am |nicht bekannt)/.test(s.line)));
   later[0].press();
   assert.ok(later[0].line.startsWith(natur.now().replace(" 1976", ",")));
   // Every day has something to say, in both years.
@@ -120,7 +128,7 @@ test("the theme opens in April, follows the slider and the years, and takes ever
 test("a field that someone taps waits for the file", async () => {
   const field = { crop: "Steinobst", kind: "orchard", area: 1 }, found = await natur.find(field);
   assert.equal(found, field);
-  assert.deepEqual(natur.card(found).rows.slice(1), [["Blüte", "1976 am 19. April, 2026 am 29. März"], ["Ende der Blüte", "1976 am 10. Mai, 2026 am 23. April"]]);
+  assert.deepEqual(natur.card(found).rows.slice(1), [["Blüte", "1976 am 24. April, 2026 am 2. April"], ["Ende der Blüte", "1976 am 8. Mai, 2026 am 21. April"]]);
 });
 
 test("someone who leaves before the file is there gets no calendar", async () => {
@@ -132,7 +140,7 @@ test("someone who leaves before the file is there gets no calendar", async () =>
 
 test("a field's card names both years, and says so when nobody watched its crop", () => {
   const rape = natur.card({ crop: "Winterraps", kind: "rape", area: 3.2 });
-  assert.deepEqual(rape.rows.slice(0, 3), [["Größe", "3,2 Hektar"], ["Blüte", "1976 am 20. Mai, 2026 am 6. April"], ["Reife", "1976 nicht notiert, 2026 am 1. Juli"]]);
-  assert.match(rape.foot, /^Die Blüte von 1976 ist auffallend spät notiert\. .*nicht für dieses Feld/);
+  assert.deepEqual(rape.rows.slice(0, 3), [["Größe", "3,2 Hektar"], ["Blüte", "1976 am 4. Mai, 2026 am 8. April"], ["Reife", "1976 nicht bekannt, 2026 am 9. Juli"]]);
+  assert.match(rape.foot, /^Die Termine gelten für Winterraps im Umkreis von 60 Kilometern, nicht für dieses Feld/);
   assert.match(natur.card({ crop: "Spargel", kind: "asparagus", area: 1 }).foot, /keine Beobachtungen/);
 });

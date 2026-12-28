@@ -1024,7 +1024,7 @@ if (what !== "quer") {
   await page.evaluate(() => { const list = [...document.querySelectorAll("#page button")]; list.find((b) => /^Raps blüht/.test(b.textContent))?.click() ?? list.find((b) => /blüht/.test(b.textContent)).click(); });
   await areas(() => !/25\. April/.test(document.querySelector("#chips .on").textContent), "A sign doesn't lead to its day");
   await page.evaluate(() => { window.oelde.setCamera({ at: [51.79111, 8.10004], facing: 0, distance: 700, rise: 1.1, lift: 0 }); window.oelde.tap(0, -0.2); });
-  await areas(() => /1976 am 20\. Mai, 2026 am 6\. April/.test(document.querySelector("#sheet.card #page")?.textContent), "The card of a field doesn't name its days in both years");
+  await areas(() => /1976 am 4\. Mai, 2026 am 8\. April/.test(document.querySelector("#sheet.card #page")?.textContent), "The card of a field doesn't name its days in both years");
   await wait(1500);
   await shot("natur-feld");
   await press("#chips .on button + button");
