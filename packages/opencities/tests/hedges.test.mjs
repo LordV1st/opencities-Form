@@ -30,6 +30,12 @@ test("a hedge goes down a slope without a step", () => {
   const heights = [...top].sort(([a], [b]) => a - b).filter(([x]) => x > 0.5 && x < 39.5).map(([x, y]) => y - slope(x, 0));
   assert.ok(heights.length > 60 && heights.every((h) => Math.abs(h - 1.6) < 0.1), `${Math.min(...heights)} to ${Math.max(...heights)}`);
 });
+test("a spot that comes twice in a line, or a line that turns right back, leaves no hole", () => {
+  const made = (line) => hedgeShell({ kind: 0, wide: 0.8, tall: 1.6, line }, HEDGES.beech, slope);
+  assert.deepEqual(made([[0, 0], [0, 0], [9, 1], [9, 1], [10, 8]]), made([[0, 0], [9, 1], [10, 8]]));
+  cornersIn(made([[0, 0], [5, 0], [2, 0]]), "back");
+  assert.equal(made([[3, 3], [3, 3]]).index.length, 0);
+});
 test("two hedges that meet fit together", () => {
   assert.equal(bumps(3.2, 1.1, -4.7), bumps(3.2, 1.1, -4.7));
   assert.ok(Math.abs(bumps(2.999999, 0.5, 0.5) - bumps(3.000001, 0.5, 0.5)) < 1e-3, "no seam where one cell ends");

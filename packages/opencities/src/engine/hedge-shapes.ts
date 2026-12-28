@@ -31,15 +31,18 @@ function sectionOf(wide: number, tall: number) {
 }
 
 /** The leaves of a clipped hedge as one skin over its whole line. It follows the ground without steps, and goes around its corners. */
-export function hedgeShell({ line, wide, tall }: Hedge, kind: HedgeKind, ground: (x: number, z: number) => number, into: Shell = { spots: [], outs: [], uvs: [], feet: [], index: [] }) {
+export function hedgeShell({ line: given, wide, tall }: Hedge, kind: HedgeKind, ground: (x: number, z: number) => number, into: Shell = { spots: [], outs: [], uvs: [], feet: [], index: [] }) {
+  // A spot that comes twice in a row has no way from one to the other.
+  const line = given.filter(([x, z], i) => !i || x !== given[i - 1][0] || z !== given[i - 1][1]);
+  if (line.length < 2) return into;
   const half = sectionOf(wide, tall), flat = half.at(-1)![0] === 0, rows = [...half, ...half.slice(0, flat ? -1 : undefined).reverse().map(([o, h, n, u]) => [-o, h, -n, u] as [number, number, number, number])], step = kind.fold > 0.03 ? kind.plant / 3 : 0.42;
-  // Where the hedge is cut across, with the way to its right side there. On a corner the cut is slanted, and longer.
-  const cuts: { x: number; z: number; rx: number; rz: number; along: number; slim: number }[] = [], ways = line.slice(1).map(([x, z], i) => { const [a, b] = line[i], l = hypot(x - a, z - b) || 1; return { x: (x - a) / l, z: (z - b) / l, l }; });
+  // Where the hedge is cut across, with the way to its right side there. On a corner the cut is slanted, and longer. Where the line turns right back, it is cut straight.
+  const cuts: { x: number; z: number; rx: number; rz: number; along: number; slim: number }[] = [], ways = line.slice(1).map(([x, z], i) => { const [a, b] = line[i], l = hypot(x - a, z - b); return { x: (x - a) / l, z: (z - b) / l, l }; });
   let along = 0;
   ways.forEach((w, i) => {
     const n = max(1, ceil(w.l / step)), [a, b] = line[i], after = ways[i + 1];
     for (let k = i ? 1 : 0; k <= n; k++) {
-      const t = (w.l * k) / n, turn = k === n && after ? after : w, sx = w.x + turn.x, sz = w.z + turn.z, l = hypot(sx, sz) || 1, wider = min(2, 1 / max(0.35, (w.x * sx + w.z * sz) / l));
+      const t = (w.l * k) / n, turn = k === n && after && w.x * after.x + w.z * after.z > -0.999 ? after : w, sx = w.x + turn.x, sz = w.z + turn.z, l = hypot(sx, sz) || 1, wider = min(2, 1 / max(0.35, (w.x * sx + w.z * sz) / l));
       cuts.push({ x: a + w.x * t, z: b + w.z * t, rx: (-sz / l) * wider, rz: (sx / l) * wider, along: along + t, slim: 1 });
     }
     along += w.l;

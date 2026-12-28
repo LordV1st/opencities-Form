@@ -21,7 +21,7 @@ export type StreetThingsFile = {
 };
 type Host = { file: StreetThingsFile; ground: Ground; scene: THREE.Scene; uniforms: Record<string, THREE.IUniform>; defines: Record<string, unknown>; small: boolean; dense: () => number; wake: () => void };
 export type StreetThings = ReturnType<typeof streetThingsOf>;
-/** One copy of a shape: where it stands, which way it looks, and four numbers of its own. Panels of fences also have a width and a height. */
+/** One copy of a shape: where it stands, which way it looks, and four numbers of its own. Panels of fences and short stems also have a width and a height. */
 type Copy = { shape: ShapeName; x: number; z: number; up: number; turn: number; own: [number, number, number, number]; far: number; size?: [wide: number, tall: number] };
 
 /** How far away things are drawn, how far someone moves before they are chosen again, and how far away the map must be to leave them all out. */
@@ -92,7 +92,8 @@ export function streetThingsOf({ file, ground, scene, uniforms, defines: known, 
   const hedges = (file.hedges ?? []).map(([kind, tall, wide, ...line]): Hedge => ({ kind, tall: tall / 10, wide: wide / 10, line: spotsOf(line) }));
   const bushes = (file.bushes ?? []).map(([e, n, kind, tall, wide, foot]): Bush => { const [x, z] = at(e, n); return { x, z, kind, tall: tall / 10, wide: wide / 10, foot: foot / 10 }; });
   for (const { line, wide, tall } of hedges) for (let i = 1; i < line.length; i++) { const [[ax, az], [bx, bz]] = [line[i - 1], line[i]], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / (wide * 0.6))); for (let k = 0; k <= n; k++) solid.push({ x: ax + ((bx - ax) * k) / n, z: az + ((bz - az) * k) / n, r: wide / 2, tall }); }
-  for (const { x, z, wide, tall, foot } of bushes) { solid.push({ x, z, r: wide * 0.42, tall: foot + tall }); if (foot) add("stem", x, z, 0, [foot + tall * 0.4, 0, 0, 0]); }
+  // Under leaves that start above people's heads, only the stem is in the way. The shape of a stem is a meter high, so a shorter one is pressed down.
+  for (const { x, z, wide, tall, foot } of bushes) { solid.push({ x, z, r: foot > 1.9 ? 0.06 : wide * 0.42, tall: foot + tall }); if (foot) { const high = foot + tall * 0.4; copies.push({ shape: "stem", x, z, up: 0, turn: 0, own: [Math.max(1, high), 0, 0, 0], far: REST, size: [1, Math.min(1, high)] }); } }
   let green: import("./hedges.ts").Hedges | null = null, over = false;
   if (hedges.length || bushes.length) void import("./hedges.ts").then(({ hedgesOf }) => { if (!over) { green = hedgesOf({ hedges, bushes, ground, group, uniforms, defines: known, small, far: REST, wake }); wake(); } }, () => {});
 
