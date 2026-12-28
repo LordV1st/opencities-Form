@@ -48,7 +48,7 @@ export async function pack(file) {
         for (let k = 0; k < 2; k++) T[j * 2 + k] = Math.round(Math.min(1, Math.max(0, uv[i * 2 + k])) * 65535);
       });
       const add = (data, stride, type, componentType, more = {}) => { accessors.push({ bufferView: packed(data, count, stride, "ATTRIBUTES", 34962), componentType, count, type, normalized: true, ...more }); return accessors.length - 1; };
-      const attributes = { POSITION: add(P, 8, "VEC3", 5123, { min: [0, 0, 0], max: high.map((h, k) => Math.round(((h - low[k]) / wide) * 65535) / 65535) }), NORMAL: add(N, 4, "VEC3", 5120), TEXCOORD_0: add(T, 4, "VEC2", 5123) };
+      const attributes = { POSITION: add(P, 8, "VEC3", 5123, { min: [0, 0, 0], max: high.map((h, k) => Math.round(((h - low[k]) / wide) * 65535)) }), NORMAL: add(N, 4, "VEC3", 5120), TEXCOORD_0: add(T, 4, "VEC2", 5123) };
       accessors.push({ bufferView: packed(Uint16Array.from(index), index.length, 2, "TRIANGLES", 34963), componentType: 5123, count: index.length, type: "SCALAR" });
       return { attributes, indices: accessors.length - 1, material: p.material };
     });

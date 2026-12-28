@@ -109,7 +109,7 @@ const { metafile } = await build({
     b.onResolve({ filter: /^oelde:/ }, (a) => ({ path: `${a.path.slice(6)}.json`, namespace: "oelde" }));
     b.onLoad({ filter: /^namen/, namespace: "oelde" }, () => ({ contents: JSON.stringify(names), loader: "json" }));
     // Monuments that people can turn around, each with the address of its model.
-    b.onLoad({ filter: /^rundum/, namespace: "oelde" }, () => ({ contents: `${Object.values(rounds).map(({ file }, i) => `import m${i} from ${JSON.stringify(`./rundum/${file}.glb`)};`).join("\n")}\nexport default { ${Object.entries(rounds).map(([id, { note }], i) => `${JSON.stringify(id)}: { file: new URL(m${i}, import.meta.url).href, note: ${JSON.stringify(note)} }`).join(", ")} };`, resolveDir: here, loader: "js" }));
+    b.onLoad({ filter: /^rundum/, namespace: "oelde" }, () => ({ contents: `${Object.values(rounds).map(({ file }, i) => `import m${i} from ${JSON.stringify(`./rundum/${file}.glb`)};`).join("\n")}\nexport default { ${Object.entries(rounds).map(([id, { file: _, ...words }], i) => `${JSON.stringify(id)}: { ...${JSON.stringify(words)}, file: new URL(m${i}, import.meta.url).href }`).join(", ")} };`, resolveDir: here, loader: "js" }));
     b.onLoad({ filter: /^daecher/, namespace: "oelde" }, () => ({ contents: JSON.stringify(roofs), loader: "file" }));
     b.onLoad({ filter: /[\\/]eigene-seite[\\/]orte\.json$/ }, () => ({ contents: JSON.stringify({ ...list, orte: [...list.orte, ...besides(extras)] }), loader: "json" }));
   } }],
