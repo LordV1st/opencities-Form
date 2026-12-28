@@ -62,6 +62,8 @@ await page.addInitScript((stay) => { const look = setInterval(() => { const ligh
 const shot = async (name) => { await page.screenshot({ path: join(pictures, `${what}-${name}.png`), timeout: 120_000 }); console.log(`${((performance.now() - start) / 1000).toFixed(0)} s: ${name}, ${(loaded / 1048576).toFixed(1)} MB so far`); };
 const start = performance.now(), wait = (ms) => page.waitForTimeout(ms), expect = (ok, text) => { if (!ok) wrong.push(text); };
 const press = (id) => page.evaluate((s) => document.querySelector(s).click(), id);
+/** Presses the button of the sheet that has this name. */
+const named = (name) => page.evaluate((n) => [...document.querySelectorAll("#page button")].find((b) => b.textContent === n).click(), name);
 /** Taps a spot on the screen, or clicks it with the mouse. */
 const tap = (spot) => (what === "computer" ? page.mouse.click(...spot) : page.touchscreen.tap(...spot));
 /** Pulls the slider like a finger does: it reports each step on the way. Says whether it is still the same one afterwards. */
@@ -231,7 +233,7 @@ if (what === "laden") {
   const { stations } = JSON.parse(readFileSync(join(root, "places/de/oelde/charging.json"), "utf8")), now = Date.now(), asked = [];
   let answer = { at: now, now, next: 1, keep: 600, failed: false, data: Object.fromEntries(stations.filter((s) => s.id !== "miele").flatMap((s) => s.posts.flatMap((p) => p.points).filter((p) => p.live).map((p) => [p.live, { said: s.id === "rathaus" ? "busy" : "free", at: now - 60_000 }]))) };
   await page.route("**/live/laden", (r) => { asked.push(new URL(r.request().url()).pathname); return r.fulfill({ json: answer }); });
-  const card = () => page.evaluate(() => (document.querySelector("#sheet").hidden ? "" : document.querySelector("#sheet").innerText.trim())), until = (text, test) => page.waitForFunction(test, null, { timeout: 30_000 }).catch(() => wrong.push(text)), named = (name) => page.evaluate((n) => [...document.querySelectorAll("#page button")].find((b) => b.textContent === n).click(), name);
+  const card = () => page.evaluate(() => (document.querySelector("#sheet").hidden ? "" : document.querySelector("#sheet").innerText.trim())), until = (text, test) => page.waitForFunction(test, null, { timeout: 30_000 }).catch(() => wrong.push(text));
   await page.goto(`${home}/#blick=51.8262,8.1420,20,1500,0.55,10`);
   await page.waitForFunction(() => window.oelde?.charging(), null, { timeout: 240_000 });
   await wait(3000);
@@ -931,7 +933,7 @@ if (what !== "quer") {
   // How old the homes are: the squares lie over the city, a tap opens one, and a time shows only its own.
   await page.evaluate(() => { window.oelde.select(null); window.oelde.setCamera({ at: [51.8225, 8.1535], facing: 0, distance: 420, rise: 1.2, lift: 0 }); });
   await theme("Alter der Häuser");
-  const areas = (ok, text) => page.waitForFunction(ok, null, { timeout: 60_000 }).catch(() => wrong.push(text));
+  const areas = (ok, text, arg = null) => page.waitForFunction(ok, arg, { timeout: 60_000 }).catch(() => wrong.push(text));
   await areas(() => window.oelde.areaStatus()?.on === 1, "The squares with the age of the homes don't appear");
   expect(await page.evaluate(() => window.oelde.fields().season === null), "The crops stay under the squares with the age of the homes");
   expect(await page.evaluate(() => [...document.querySelectorAll("#page .swatches button")].every((b) => b.offsetHeight >= 44 && b.scrollWidth <= b.offsetWidth)), "The times don't fit on their buttons");
@@ -952,21 +954,20 @@ if (what !== "quer") {
   expect(!ways, "The ways to shops load before someone wants to see them");
   await page.evaluate(() => window.oelde.setCamera({ at: [51.8225, 8.1535], facing: 0, distance: 420, rise: 1.2, lift: 0 }));
   await theme("Wege im Alltag");
-  const said = (what) => page.waitForFunction((words) => document.querySelector("#page").textContent.includes(words), what, { timeout: 20000 }).catch(() => expect(false, `The ways don't say "${what}"`));
+  const said = (what) => areas((words) => document.querySelector("#page").textContent.includes(words), `The ways don't say "${what}"`, what);
   await areas(() => window.oelde.areaStatus()?.on === 1, "The squares with the ways don't appear");
   await said("erreichen einen Supermarkt in 10 Minuten zu Fuß");
-  expect(await page.evaluate(() => { const all = [...document.querySelectorAll("#page .picks>*")], page = document.querySelector("#page").getBoundingClientRect(); return all.length === 5 && all.every((b) => b.offsetHeight >= 44 && b.offsetWidth >= 44 && b.scrollWidth <= b.offsetWidth && b.getBoundingClientRect().right <= page.right); }), "The goals and the ways to get there don't fit beside each other");
+  expect(await page.evaluate(() => { const all = [...document.querySelectorAll("#page .picks :is(select, button)")], page = document.querySelector("#page").getBoundingClientRect(); return all.length === 5 && all.every((b) => b.offsetHeight >= 44 && b.offsetWidth >= 44 && b.scrollWidth <= b.offsetWidth && b.getBoundingClientRect().right <= page.right); }), "The goals and the ways to get there don't fit beside each other");
   await wait(5000);
   await shot("wege");
-  const by = (name) => page.evaluate((words) => [...document.querySelectorAll("#page .picks button")].find((b) => b.textContent === words).click(), name);
-  await by("Auto");
+  await named("Auto");
   await said("Alle erreichen einen Supermarkt in 10 Minuten mit dem Auto");
   await page.focus("#page select");
   await page.selectOption("#page select", "Haltestelle");
   await said("erreichen eine Haltestelle in 10 Minuten zu Fuß");
   expect(await page.evaluate(() => document.activeElement.matches("#page select") && [...document.querySelectorAll("#page .picks button")].map((b) => b.disabled).join() === "false,false,true,true"), "Whoever chose a stop loses the list, or can choose a way that nobody counted");
   await page.selectOption("#page select", "Hausarzt");
-  await by("Rad");
+  await named("Rad");
   await said("erreichen eine Hausarztpraxis in 10 Minuten mit dem Rad");
   await wait(2000);
   await shot("wege-rad");

@@ -149,12 +149,12 @@ export const items = (list) => {
 };
 /** Numbers beside each other: a name, a bar as long as the number and the number itself. */
 export const bars = (list) => { const box = make("ul", "", { className: "bars" }), most = Math.max(...list.map((b) => b.value)); for (const { name, value, color } of list) { const li = make("li"), bar = make("b"); bar.style.cssText = `width:${(value / most) * 100}%;background:${color}`; li.append(make("span", name), bar, make("small", number(value))); box.append(li); } return box; };
-/** Numbers for things in two directions: `head` names the columns, and each line has a name and a cell for each column, with a `color` and a `label`, or null where nobody knows. */
+/** Numbers for things in two directions: `head` names the columns, and each line has a name and a cell for each column, with a `color` and a `label`, or nothing where nobody knows. */
 export const table = ({ caption, head, lines }) => {
   const box = make("table", "", { className: "cross" }), row = (...cells) => box.insertRow().append(...cells);
   box.append(make("caption", caption));
   row(make("td"), ...head.map((name) => make("th", name, { scope: "col" })));
-  for (const { name, cells } of lines) row(make("th", name, { scope: "row" }), ...cells.map((it) => { const cell = make("td", it?.label ?? "–"), dot = make("i"); if (it) { dot.style.background = it.color; cell.prepend(dot); } return cell; }));
+  for (const { name, cells } of lines) row(make("th", name, { scope: "row" }), ...cells.map((it) => { if (!it) return make("td", "–"); const cell = make("td", it.label), dot = make("i"); dot.style.background = it.color; cell.prepend(dot); return cell; }));
   return box;
 };
 /** What stands behind the numbers, folded away: the words of some templates of the page. */
@@ -177,4 +177,4 @@ export const slider = ({ label, steps, at, shown = steps[at].name, change, marks
 /** One of several names to choose from, for more than fit beside each other. `at` is the place of the one that is chosen. */
 export const picker = ({ label, names, at, change }) => { const box = make("select", "", { onchange: () => change(box.selectedIndex) }); box.setAttribute("aria-label", label); box.append(...names.map((name, i) => make("option", name, { defaultSelected: i === at }))); return box; };
 /** A row of buttons of the same width. One without a name is only as wide as its icon, and `label` says what it does. */
-export const buttons = (list, className = "pair") => { const box = make("div", "", { className }); for (const { name, label, icon: sign, press, pressed, disabled = false } of list) { const b = make("button", name, { onclick: press, disabled }); if (sign) b.prepend(icon(sign)); if (label) { b.title = label; b.setAttribute("aria-label", label); b.className = "slim"; } if (pressed !== undefined) b.setAttribute("aria-pressed", pressed); box.append(b); } return box; };
+export const buttons = (list) => { const box = make("div", "", { className: "pair" }); for (const { name, label, icon: sign, press, pressed, disabled = false } of list) { const b = make("button", name, { onclick: press, disabled }); if (sign) b.prepend(icon(sign)); if (label) { b.title = label; b.setAttribute("aria-label", label); b.className = "slim"; } if (pressed !== undefined) b.setAttribute("aria-pressed", pressed); box.append(b); } return box; };

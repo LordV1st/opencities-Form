@@ -145,11 +145,11 @@ const panelOf = (theme) => ({ id: theme.id, tab: "themen", title: theme.name, th
     if (press) { row.setAttribute("aria-pressed", pressed); li.append(row); }
     list.append(li);
   }
-  // `pick` is a second choice, with too many names for buttons. It stands before the first, in the same row.
-  const chosen = buttons(choices ?? [], pick ? "pair picks" : "pair"), times = make("div", "", { className: swatches?.length === 6 ? "swatches six" : "swatches" });
-  if (pick) chosen.prepend(picker(pick));
+  // `pick` is a choice with too many names for buttons. Where there is room, the others stand beside it.
+  const times = make("div", "", { className: "swatches" }), picks = make("div", "", { className: "picks" }), chosen = choices ? [buttons(choices)] : [];
+  if (pick) picks.append(picker(pick), ...chosen);
   for (const { color, name, title, press, pressed } of swatches ?? []) { const b = make(press ? "button" : "span", name, { onclick: press, title }), dot = make("i"); dot.style.background = color; b.prepend(dot); if (press) b.setAttribute("aria-pressed", pressed); times.append(b); }
-  return [...(steps ? slider(steps) : []), ...(text ? [make("p", text)] : []), ...(choices ? [chosen] : []), ...(swatches ? [times] : []), ...(more.length ? [buttons(more)] : []), ...(legend.length ? [list] : []), ...(told.length ? [items(told)] : []), ...(note ? [small(note)] : []), ...(about ? [details(about)] : [])];
+  return [...(steps ? slider(steps) : []), ...(text ? [make("p", text)] : []), ...(pick ? [picks] : chosen), ...(swatches ? [times] : []), ...(more.length ? [buttons(more)] : []), ...(legend.length ? [list] : []), ...(told.length ? [items(told)] : []), ...(note ? [small(note)] : []), ...(about ? [details(about)] : [])];
 } });
 /** Someone tapped something of a theme on the map, or let go of it. */
 const tapped = async (theme, found, ...more) => {

@@ -4,13 +4,14 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { drawnIn } from "../packages/opencities/src/builder/drawn.mjs";
+import { inside } from "../packages/opencities/src/builder/geo.mjs";
 import { lightnessOf } from "./hell.mjs";
 import { fieldsOf } from "./seite/gitter.js";
 import { GOALS, nearOf, placeOf, sentenceOf, SPANS, WAYS } from "./seite/wege.js";
 
 const read = (f) => JSON.parse(readFileSync(new URL(f, import.meta.url), "utf8")), file = read("./wege.json"), { center } = read("../places/de/oelde/place.json"), { box } = drawnIn(fileURLToPath(new URL("../places/de/oelde", import.meta.url)), read("../places/de/oelde/place.json")), squares = fieldsOf(file, { center, box });
 /** The square around a spot. */
-const at = ([lat, lon]) => squares.find(({ ring }) => ring[0][0] <= lat && ring[2][0] >= lat && ring[0][1] <= lon && ring[2][1] >= lon);
+const at = (spot) => squares.find(({ ring }) => inside(spot, ring));
 const { orte } = read("./orte.json"), goalOf = (name) => GOALS.findIndex((g) => g.name === name), wayOf = (name) => WAYS.findIndex((w) => w.name === name);
 const counted = GOALS.flatMap(({ ways }, goal) => WAYS.slice(0, ways).map((_, way) => placeOf(goal, way)));
 
@@ -23,8 +24,8 @@ test("every square says how long each way takes, without a gap in the lists", ()
 
 test("next to a shop or a practice the walk is short, so the squares lie where they belong", () => {
   // The state doesn't count the village shop in Diestedde. Most of the doctors on the map are specialists, whom it doesn't count either.
-  for (const [goal, those] of [["Supermarkt", ([name, kind]) => kind === "Supermarkt" && name !== "Frischemarkt"], ["Apotheke", ([, kind]) => kind === "Apotheke"], ["Drogerie", ([, kind]) => kind === "Drogerie"], ["Hausarzt", ([name]) => /^Hausarzt/.test(name)]]) {
-    const near = orte.filter((o) => those(o) && at(o.slice(2, 4))).map(([name, , lat, lon]) => [name, at([lat, lon]).values[placeOf(goalOf(goal), wayOf("Fuß"))]]);
+  for (const goal of ["Supermarkt", "Apotheke", "Drogerie", "Hausarzt"]) {
+    const near = orte.filter(([name, kind]) => (goal === "Hausarzt" ? name.startsWith(goal) : kind === goal && name !== "Frischemarkt")).map(([name, , ...spot]) => [name, at(spot.slice(0, 2))?.values[placeOf(goalOf(goal), wayOf("Fuß"))]]).filter(([, span]) => span !== undefined);
     assert.ok(near.length, goal);
     for (const [name, span] of near) assert.ok(span <= 1, `${goal} ${name}: ${SPANS[span].name}`);
   }
