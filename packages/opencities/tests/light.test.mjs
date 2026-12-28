@@ -41,6 +41,19 @@ test("the sky keeps partial pictures hidden and restores the headset target", as
     } else {
       for (let i = 0; i < 40; i++) sky.update("noon", .05, 45);
       assert.notEqual(u.uDome.value, first);
+      // Held still, no cloud drifts on, but new weather and another time of day still come.
+      const hold = (hour, air, n) => { for (let i = 0; i < n; i++) sky.update(hour, .05, 45, air, 0); }, usual = { clouds: null, glow: 0, wind: null }, gray = { ...usual, clouds: 1 };
+      const now = u.uDome.value, drawn = draws;
+      hold("noon", usual, 2000);
+      assert.equal(u.uDome.value, now);
+      assert.equal(draws, drawn);
+      hold("noon", gray, 400);
+      assert.ok(draws > drawn);
+      const done = draws;
+      hold("noon", gray, 100);
+      assert.equal(draws, done);
+      hold("sunset", gray, 100);
+      assert.ok(draws > done);
     }
     sky.dispose();
   }

@@ -85,7 +85,12 @@
 
   <!--nur wetter--><button id="weather" class="float" aria-controls="sheet" hidden><svg><use/></svg><span></span></button><!--/nur-->
   <p id="hint" role="status"></p>
-  <div id="pad" hidden aria-hidden="true"><i></i></div>
+  <div id="pad" role="group" aria-label="Gehen und umsehen" hidden><i></i>
+    <button data-way="up" aria-label="Vorwärts"><svg><use href="#i-back"/></svg></button>
+    <button data-way="left" aria-label="Nach links"><svg><use href="#i-back"/></svg></button>
+    <button data-way="right" aria-label="Nach rechts"><svg><use href="#i-back"/></svg></button>
+    <button data-way="down" aria-label="Rückwärts"><svg><use href="#i-back"/></svg></button>
+  </div>
   <div id="moves" hidden><button id="down" class="float" hidden>Runter</button><button id="hover" class="float" aria-pressed="false">Schweben</button><button id="jump" class="float">Springen</button></div>
   <div id="msg" role="status"><span class="wheel" aria-hidden="true"></span><p>Oelde wird geladen …</p></div>
   <noscript><div class="stop">Die 3D-Karte braucht JavaScript. Bitte im Browser einschalten und die Seite neu laden.</div></noscript>
@@ -97,7 +102,7 @@
   <button id="go" disabled aria-label="Hier loslaufen"><svg><use href="#i-walk"/></svg>Loslaufen</button>
   <button id="t-mehr" aria-controls="sheet" aria-expanded="false"><svg><use href="#i-more"/></svg>Mehr</button>
 </nav>
-<div id="ways" role="group" aria-label="Fortbewegung" hidden></div>
+<div id="ways" role="region" aria-label="Fortbewegung" hidden></div>
 
 <section id="sheet" aria-labelledby="title" hidden>
   <div id="top">
@@ -114,7 +119,7 @@
   <div class="sheet">
     <button id="shut" aria-label="Hilfe schließen">×</button>
     <h2 id="help-h">So geht’s</h2>
-    <p>Unten im Menü, am Computer links, stehen „Orte“ und „Themen“. Die Suche findet Straßen, Geschäfte, Haltestellen und Themen. „Ansicht“ dreht und neigt die Karte und wechselt zwischen Tag, Abend und Nacht.</p>
+    <p>Unten im Menü, am Computer links, stehen „Orte“ und „Themen“. Die Suche findet Straßen, Geschäfte, Haltestellen und Themen. „Ansicht“ dreht und neigt die Karte und wechselt zwischen Tag, Abend und Nacht. Unter „Mehr“ lassen sich Autos, Busse, Züge und Wolken anhalten.</p>
     <div class="cols">
       <section class="touch"><h3>Mit dem Finger</h3>
         <dl><dt>Ein Finger</dt><dd>Karte verschieben</dd><dt>Zwei Finger auf und zu</dt><dd>Näher heran, weiter weg</dd><dt>Zwei Finger drehen</dt><dd>Karte drehen</dd><dt>Zwei Finger hoch oder runter</dt><dd>Flacher oder steiler schauen</dd><dt>Antippen</dt><dd>Gebäude, Straßen, Felder, Windräder, Solaranlagen, Ladesäulen,<!--nur a2--> Meldungen auf der A2,<!--/nur--> Routen, Haltestellen und Busse öffnen</dd></dl></section>
@@ -125,7 +130,7 @@
     <p>„Standort“ zeigt, wo man gerade ist, als blauen Punkt. Die Karte dreht sich mit dem Gerät: Oben liegt, was vor einem liegt. Der helle Kreis zeigt, wie genau die Ortung ist. Wer die Karte verschiebt oder dreht, löst sie vom Punkt. Ein Tipp auf „Standort“ holt sie zurück, ein weiterer schaltet die Ortung aus.</p>
     <p>Der Browser fragt vorher um Erlaubnis. Wurde sie einmal abgelehnt, lässt sie sich in den Einstellungen des Browsers für diese Seite ändern, und die Ortungsdienste des Geräts müssen an sein. Zeigt die Karte in die falsche Richtung, hilft es, das Handy in der Luft eine liegende Acht beschreiben zu lassen. Metall, Autos und Hüllen mit Magnet stören den Kompass.</p></section>
     <h3>Loslaufen</h3>
-    <p>„Loslaufen“ führt mitten in die Karte. Auf dem Handy steuert der Kreis links, am Computer gehen die Pfeiltasten. Zum Umsehen ziehen. Danach lässt sich auch Auto fahren oder mit Besen und Ballons fliegen.</p>
+    <p>„Loslaufen“ führt mitten in die Karte. Auf dem Handy steuert der Kreis links: Halten geht weiter, ein kurzer Tipp auf einen Pfeil macht einen Schritt oder dreht den Blick. Am Computer gehen die Pfeiltasten, und Q, E, Bild auf und Bild ab drehen den Blick. Umsehen geht auch durch Ziehen. Danach lässt sich auch Auto fahren oder mit Besen und Ballons fliegen.</p>
     <h3>Themen</h3>
     <p>Unter „Themen“ legt sich zum Beispiel das Busnetz oder die Windkraft über die Karte, immer ein Thema zur Zeit. Unter der Suche stehen die Themen, die zum Ausschnitt passen. Woher die Daten kommen und wie genau sie sind, steht bei jedem Thema unter „Daten und Genauigkeit“.</p>
     <h3>Autos</h3>
