@@ -6,9 +6,11 @@ import { isGear, isRide } from "../packages/opencities/src/engine/explore/kit.ts
 import { closed, correct, listed, moved, notes, renamed } from "./korrigieren.mjs";
 import { dayOf, inWords } from "./seite/bau.js";
 import { LISTS } from "./seite/listen.js";
-import { placesOf } from "./seite/orte.js";
+import { entriesOf, placesOf } from "./seite/orte.js";
 import { PLAIN, search } from "./seite/suche.js";
+import { bus } from "./seite/themen/bus.js";
 import { charge } from "./seite/themen/charge.js";
+import { tours } from "./seite/themen/tours.js";
 import { SIGHTS } from "./seite/ziele.js";
 
 const { orte } = JSON.parse(readFileSync(new URL("./orte.json", import.meta.url), "utf8")), all = placesOf(orte);
@@ -29,7 +31,13 @@ test("a street is found however people write it", () => {
 
 test("well-known places come first", () => {
   assert.equal(first("Rathaus"), "Rathaus Oelde");
-  assert.match(first("Bahnhof"), /Bahnhof/);
+  // The station, and not the street or the stop that are named after it.
+  for (const text of ["Bahnhof", "Bahnh", "Oelde Bahnhof"]) assert.equal(first(text), "Bahnhof Oelde", text);
+  assert.equal(search([...entriesOf([]), ...all], "Polizei")[0].name, "Polizei Oelde", "a list came before the only one of its kind");
+  assert.equal(search(all, "Schloss")[0].kind, "Schloss", "a street came before what it is named after");
+  // Of streets that begin alike, the one closest to what people look at.
+  const from = (town) => { const { lat, lon } = all.find((p) => p.name === town), far = (p) => Math.hypot(p.lat - lat, p.lon - lon); return search(all, "Lange", 2, far).map((p) => p.name); };
+  assert.deepEqual(from("Oelde"), ["Lange Straße", "Lange Wende"]); assert.deepEqual(from("Stromberg"), ["Lange Wende", "Lange Straße"]);
 });
 
 test("a name is found without its dots", () => {
@@ -68,13 +76,31 @@ test("a shop that is about to close stays until its last day", () => {
 });
 
 test("people find what they need by its kind", () => {
-  const lists = LISTS.map((list) => ({ name: list.name, kind: "Liste", words: [...list.kinds, ...(list.words ?? [])] })), charging = { name: "Ladesäulen", kind: "Thema", words: charge.words }, best = (text) => search([charging, ...lists, ...all], text);
+  const [charging, ...lists] = entriesOf([charge]).filter((e) => e.kind !== "Ziel"), best = (text) => search([charging, ...lists, ...all], text);
   for (const [text, list] of [["Tankstelle", "Tankstellen"], ["tanken", "Tankstellen"], ["Zahnarzt", "Ärzte und Therapie"], ["Zahnärzte", "Ärzte und Therapie"], ["Toilette", "Toiletten"], ["WC", "Toiletten"], ["Spielplatz", "Spielplätze"], ["Briefkasten", "Post und Pakete"], ["Packstation", "Post und Pakete"], ["Glascontainer", "Altglas und Altkleider"], ["Parkplatz", "Parkplätze"]]) assert.equal(best(text)[0].name, list, text);
   const stations = search([{ name: "Ladesäule Shell-Tankstelle", kind: "Ladesäule" }, ...lists, ...all], "Tankstelle", 99).map((p) => p.kind);
   assert.deepEqual(stations.slice(1, 1 + all.filter((p) => p.kind === "Tankstelle").length).filter((kind) => kind !== "Tankstelle"), [], "a charging station came before a filling station");
   assert.equal(best("Stromtankstelle")[0], charging);
   for (const text of ["Rat", "Rathaus"]) assert.equal(best(text)[0].name, "Rathaus Oelde", "a list came before the town hall");
   assert.equal(best("Park").find((p) => p.kind !== "Liste" && p.kind !== "Schwimmbad").kind, "Park", "car parks came before parks");
+});
+
+test("people find things by the words they would use themselves", () => {
+  const some = [...entriesOf([charge, tours, bus]), ...all], best = (text) => search(some, text)[0]?.name;
+  for (const [text, name] of [["Marktplatz", "Innenstadt"], ["Paulusturm", "Burg Stromberg"], ["Evangelische Kirche", "Stadtkirche"], ["E-Auto laden", charge.name], ["Elektroauto aufladen", charge.name], ["Strom tanken", charge.name], ["tanken", "Tankstellen"], ["Fahrradtour", tours.name], ["Busse nach Stromberg", bus.name], ["Zug nach Bielefeld", bus.name]]) assert.equal(best(text), name, text);
+  assert.equal(best("Bahnhofstr"), "Bahnhofstraße", "a sight came before the street it stands in");
+  assert.deepEqual(search(some, "Spielplatz in Stromberg"), search(some, "Spielplatz Stromberg"));
+  // One place that has every word in its name doesn't hide the others.
+  assert.ok(search(some, "Tankstelle in Oelde").length > 4);
+  assert.ok(search(some, "Bus nach Stromberg").some((e) => e.name === bus.name));
+  // The way to a place asks for the place, and not for all that is called a way.
+  assert.equal(best("Weg zum Bahnhof"), "Bahnhof Oelde"); assert.ok(search(some, "Bus nach Stromberg").some((e) => e.name === "Stromberg"));
+  // With distances, as on the page: what has a spot stays ahead of a list that knows both words.
+  assert.equal(search(some, "Haltestelle Bahnhof", 8, (e) => e.lat ?? 0)[0].kind, "Haltestelle");
+  // A container for glass that takes clothes too makes the only one for clothes one of many, and the beginning of a word is no wish yet.
+  for (const text of ["Altkleider", "Alt"]) assert.notEqual(search(some, text)[0].kind, "Altkleider", text);
+  // A street that has such a word in its name is still found by it.
+  assert.equal(best("In der Geist"), "In der Geist");
 });
 
 test("places of the same name can be told apart", () => {

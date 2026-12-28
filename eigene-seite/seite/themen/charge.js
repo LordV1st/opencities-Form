@@ -22,7 +22,7 @@ const poseOf = (city, { posts: [{ at, facing }], view = facing - 28 }) => ({ at,
 
 export const charge = {
   id: "charge", name: "Ladesäulen", short: "Ladesäulen", group: "unterwegs", icon: "i-plug", color: "#00797a",
-  line: "Wo gerade etwas frei ist", words: ["Ladestation", "Ladestationen", "Ladepunkte", "Elektroauto", "E-Auto", "Strom"], layer: "charging", taps: "onCharging", live: "laden",
+  line: "Wo gerade etwas frei ist", words: ["Ladestation", "Ladestationen", "Ladepunkte", "Elektroauto", "E-Auto laden", "Auto aufladen", "Strom", "Strom tanken"], layer: "charging", taps: "onCharging", live: "laden",
   start(city, refresh) {
     live = follow("laden", (now) => { city.charging({ states: !now.on || (now.loading && !now.fresh) ? null : now.fresh ? statesOf(heard()) : new Map() }); refresh(); });
   },

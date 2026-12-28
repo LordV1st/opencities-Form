@@ -40,9 +40,16 @@ export const PLAIN = /^(Straße|Ort|Ortsteil|Stadt|Flur|Thema|Liste|Ziel)(,|$)/;
 /** What a place is, and what it is `also`, such as a container for glass that takes clothes too. */
 const kindsOf = ({ kind, also = [] }) => [kind, ...also];
 /** How well someone asks for everything of this kind, such as every "Spielplatz". The whole word counts more than its beginning, so "Park" finds parks before car parks. */
-const kindFit = (entry, asked) => (asked.length > 2 && !PLAIN.test(entry.kind) ? Math.min(...kindsOf(entry).map((kind) => { const is = fit(once(kind), asked); return is === 0 ? 1.9 : is === 1 || is === 1.2 ? 1.95 : 9; })) : 9);
+const kindFit = (entry, asked) => (asked.length > 2 && !PLAIN.test(entry.kind) ? Math.min(...kindsOf(entry).map((kind) => { const is = fit(once(kind), asked); return is === 0 ? 1 : is === 1 || is === 1.2 ? 1.95 : 9; })) : 9);
 
-/** `off` says how far away an entry is, in meters. It sorts what fits by its kind, such as every "Apotheke", or by the first word of its name, such as every "Ladesäule". */
+/** What else someone may mean: "Zahnarzt in Stromberg" is "Zahnarzt Stromberg". "Bus nach Stromberg" asks for the buses and for Stromberg, and "Weg zum Bahnhof" for the station. */
+const meant = (list, text, most, off) => {
+  const [, what, to, where] = text.match(/^(.+?) (?:(nach|zum|zur)|in|im|am|beim?) (.+)$/) ?? [];
+  if (!what) return [];
+  return to ? [...search(list, what, most, off).filter((entry) => entry.kind === "Thema"), ...search(list, where, most, off)] : search(list, `${what} ${where}`, most, off);
+};
+
+/** `off` says how far away an entry is, in meters. It sorts what fits by its kind, such as every "Apotheke", or by the first word of its name, such as every "Ladesäule", and streets that begin alike. */
 export function search(list, text, most = 8, off = () => 0) {
   // A name may have a number itself, such as "Knotenpunkt 73" or "Bebauungsplan Stromberg Nr. 5".
   const full = plain(text), named = full && list.some((entry) => (entry.plain ??= plain(entry.name)) === full || (/(^| )\d+[a-z]?$/.test(full) && (entry.plain.startsWith(full) || ` ${entry.plain} `.includes(` ${full} `)))), asked = named ? full : synonym(plain(street(text.trim())) || full);
@@ -51,18 +58,19 @@ export function search(list, text, most = 8, off = () => 0) {
     const name = (entry.plain ??= plain(entry.name)), exact = fit(name, asked), loose = exact === null ? fit((entry.bare ??= bare(name)), rough) : null;
     // Three letters without their dots are in the middle of many words, such as "SØR" in "Versorgung".
     const near = exact ?? (loose === null || (loose === 3 && rough.length < 4) ? 9 : loose + 0.5);
-    const first = FIRST[entry.kind] ?? (entry.kind.startsWith("Straße") ? 2 : 3);
+    const road = entry.kind.startsWith("Straße"), first = FIRST[entry.kind] ?? (road ? 2 : 3);
     // Other words for a theme or a list, such as "Strom" for the wind turbines, and then what a place is.
     const word = asked.length > 1 ? Math.min(...(entry.words ?? []).map((w) => fit(once(w), asked) ?? 9)) : 9, called = word < 2 ? (word ? 1.5 : 0.5) : 9;
     // Whoever asks for a kind gets the nearest first. It doesn't matter whether the name begins with that word too, as in "Parkplatz Lange Straße".
-    // Only the town hall stays ahead of its list, because there is one of it.
-    const kind = kindFit(entry, asked), begins = kind < 9 && name.startsWith(once(entry.kind)), best = begins ? (entry.kind === "Rathaus" ? 0.4 : kind) : Math.min(near, called, kind);
+    // What there is only one of, such as the town hall, the station or the police, stays ahead of its list and of streets and stops named after it.
+    const kind = kindFit(entry, asked), begins = kind < 9 && name.startsWith(once(entry.kind)), alone = begins && !list.some((e) => e !== entry && kindsOf(e).includes(entry.kind)), best = alone ? (kind === 1 ? 0 : near) : begins ? kind : Math.min(near, called, kind);
     // "Parkplatz Stromberg" means those in Stromberg, and not the one at "Stromberger Tor" in Oelde.
     if (entry.town && exact !== 0 && !PLAIN.test(entry.kind) && kindsOf(entry).some((kind) => asked === `${once(kind)} ${once(entry.town)}`)) return [[0.9, 0, off(entry), entry]];
-    if (best <= 2) return [[best, best === kind ? 0 : first, best !== called && (entry.inside || kind < 9) ? off(entry) : 0, entry]];
-    // "Zahnarzt Stromberg": what it is, and the town it is in.
-    if (entry.town && asked.includes(" ") && (fit((entry.wide ??= `${kindsOf(entry).map(once).join(" ")} ${once(entry.town)} ${name}`), asked) ?? 9) <= 2) return [[2.3, 0, off(entry), entry]];
+    if (best <= 2) return [[best, alone ? 0.5 : best === kind ? 1 : first, best !== called && (entry.inside || kind < 9 || road) ? off(entry) : 0, entry]];
+    // "Zahnarzt Stromberg": what it is, and the town it is in. "E-Auto tanken": several words for one theme.
+    if ((entry.town || entry.words) && asked.includes(" ") && (fit((entry.wide ??= [...(entry.words ?? kindsOf(entry)), entry.town ?? "", name].map(once).join(" ")), asked) ?? 9) <= 2) return [[entry.town ? 2.3 : 2.4, 0, off(entry), entry]];
     return near < 9 ? [[near, first, 0, entry]] : [];
   });
-  return found.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || a[3].name.length - b[3].name.length || a[3].name.localeCompare(b[3].name, "de")).slice(0, most).map(([, , , entry]) => entry);
+  const best = found.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || a[3].name.length - b[3].name.length || a[3].name.localeCompare(b[3].name, "de")).map(([, , , entry]) => entry);
+  return [...new Set([...best, ...(named ? [] : meant(list, asked, most, off))])].slice(0, most);
 }

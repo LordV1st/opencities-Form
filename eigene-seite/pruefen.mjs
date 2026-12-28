@@ -550,6 +550,19 @@ await shot("mehr");
 await press("#ask");
 await shot("hilfe");
 await press("#shut");
+// Whoever looks for a way to report a mistake sees the address at once.
+if (await page.locator("#help a[href^='mailto:']").count()) {
+  await page.fill("#q", "Fehler melden");
+  await page.waitForSelector("#hits li[id]");
+  await page.press("#q", "Enter");
+  expect(await page.evaluate(() => { const a = document.querySelector("#help[open] a[href^='mailto:']"), r = a?.getBoundingClientRect(); return a && a === document.activeElement && r.top >= 0 && r.bottom <= innerHeight; }), "The search for a way to report a mistake doesn't lead to the address");
+  await shot("fehler-melden");
+  await press("#shut");
+}
+await page.fill("#q", "Marktplatz");
+await page.waitForSelector("#hits li");
+await page.press("#q", "Enter");
+expect(await page.textContent("#title") === "Innenstadt", "The search doesn't know the market square");
 await page.fill("#q", "Lange Str");
 await page.waitForSelector("#hits li");
 await shot("suche");
