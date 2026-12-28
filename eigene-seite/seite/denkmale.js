@@ -32,8 +32,8 @@ export const open = (m) => !m.home && m.group !== "grab";
 /** Several pieces of the old border have the same name, and what is `known` is in the search already. */
 export const found = (monuments) => [...new Map(monuments.filter((m) => open(m) && !m.known).sort((a, b) => a.across - b.across).map((m) => [m.name, m])).values()].map((m) => ({ name: m.name, kind: m.id.startsWith("B") ? "Bodendenkmal" : "Denkmal", inside: m.id, lat: m.at[0], lon: m.at[1] }));
 
-const WALL = "Stück der alten Grenze des Fürstbistums Münster. Seit dem 14. Jahrhundert schützten solche Wälle und Gräben, oft doppelt, vor den Nachbarn im Osten.";
-const FOOT = { wall: "Die Lage ist nur ungefähr eingezeichnet. Graben und Suchen mit Metalldetektoren sind hier ohne Erlaubnis verboten.", grab: "Ein Ort der Ruhe und des Gedenkens." };
+const WALL = "Teil der alten Grenze des Fürstbistums Münster, seit dem 14. Jahrhundert mit Wällen und Gräben geschützt.";
+const FOOT = { wall: "Nur ungefähr eingezeichnet. Graben und Suchen mit Metalldetektoren sind ohne Erlaubnis verboten.", grab: "Ein Ort der Ruhe und des Gedenkens." };
 FOOT.boden = FOOT.wall;
 /** The card of a monument. */
 export const cardOf = (m) => ({
@@ -41,7 +41,7 @@ export const cardOf = (m) => ({
   rows: [
     ["Art", `${m.id.startsWith("B") ? "Bodendenkmal" : "Baudenkmal"} Nr. ${m.id.replace(/^B0*/, "")}`], ["Geschützt", `seit ${inWords(m.since)}`],
     ...(m.long ? [["Länge", `etwa ${number(m.long)} m`]] : []),
-    ...(m.tall ? [["Heute", m.tall < 1 ? `nur noch etwa ${number(Math.round(m.tall * 10) * 10)} cm hoch` : `etwa ${number(m.tall, 1)} m vom Graben bis zur Krone`]] : []),
+    ...(m.tall ? [["Heute", m.tall < 1 ? `nur noch etwa ${number(Math.round(m.tall * 10) * 10)} cm hoch` : `etwa ${number(m.tall, 1)} m über dem Graben`]] : []),
   ],
   foot: [FOOT[m.group], m.home && "Privates Grundstück, bitte nicht betreten.", "Es gilt die Denkmalliste der Stadt Oelde."].filter(Boolean).join(" "),
 });
@@ -54,7 +54,7 @@ const down = 0.26;
 export function poseOf({ group, rings: [ring], at, across }, high) {
   if (group === "wall") {
     const [a, b] = [ring[0], ring[ring.length / 2 - 1]], way = (Math.atan2((b[1] - a[1]) * Math.cos((a[0] * Math.PI) / 180), b[0] - a[0]) * 180) / Math.PI;
-    return { at, facing: Math.round(way + (high ? 0 : 90) + 360) % 360, distance: Math.max(280, across * 1.5), rise: 0.55, lift: 5, down };
+    return { at, facing: Math.round(way + (high ? 0 : 90) + 360) % 360, distance: Math.max(280, across * (high ? 1.8 : 1.5)), rise: high ? 0.65 : 0.55, lift: 5, down: 0.5 };
   }
   if (group === "boden") return { at, facing: 0, distance: Math.max(260, across * (high ? 3.2 : 1.9)), rise: 0.95, lift: 5, down: 0.36 };
   return { at, facing: 0, distance: Math.max(group === "haus" ? 150 : 110, across * (high ? 3.4 : 2)), rise: across > 500 ? 1 : group === "haus" ? 0.6 : 0.8, lift: 5, down };
