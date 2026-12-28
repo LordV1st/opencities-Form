@@ -780,7 +780,17 @@ if (what !== "quer") {
   expect(await page.inputValue("#q") === chosen, `The search opens "${await page.inputValue("#q")}" instead of "${chosen}"`);
   await wait(12000);
   await shot("haltestelle");
-  // The lines someone switched on are there again after the card of a stop closes.
+  // The stops have marks only while the theme of the buses is on. A stop that nobody sees doesn't answer a tap either. At night no bus is in the way.
+  const [lat, lon] = await page.evaluate(() => window.oelde.gaze().goal.at), marked = () => page.evaluate(async (at) => {
+    const { oelde } = window, card = document.querySelector("#city [role=dialog]");
+    oelde.buses(3 * 3600, 0); oelde.setCamera({ at, facing: 0, distance: 320, rise: 1.2, lift: 0 });
+    for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+    for (let y = 0; y > -0.4 && !card.childElementCount; y -= 0.02) oelde.tap(0, y);
+    const found = card.childElementCount > 0; oelde.select(null); card.querySelector("button[aria-label='Schließen']")?.click();
+    return found;
+  }, [lat, lon]);
+  await press("#city [role=dialog] button[aria-label='Schließen']");
+  expect(!await marked(), "The map marks the stops although nobody chose the theme of the buses");
   await page.evaluate(() => window.oelde.setCamera({ at: [51.8255, 8.1435], facing: 62, distance: 270, rise: 0.2 }));
   await theme("Busse und Bahn");
   // On a phone the map keeps most of the screen, the view rises over what the theme shows, and people pull the sheet up for the rest.
@@ -800,6 +810,7 @@ if (what !== "quer") {
   await press("#city [role=dialog] button[aria-label='Schließen']");
   await wait(1500);
   await shot("linien");
+  expect(await marked(), "The theme of the buses doesn't mark the stops");
   // Someone who taps a bus rides along, until they choose something else.
   await page.evaluate(() => { window.oelde.buses(9 * 3600, 0); });
   await wait(1500);

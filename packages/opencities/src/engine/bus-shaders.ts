@@ -55,10 +55,10 @@ export const paneFragment = /* glsl */ `
 
 /** The round sign that marks a stop on the map. It keeps its size on the screen and shrinks with distance. */
 export const markVertex = /* glsl */ `
-  attribute float aBig; uniform float uDense, uShow, uReach; varying float vShow; varying float vBig;
+  attribute float aBig; uniform float uDense, uShow; varying float vShow; varying float vBig;
   void main() {
     vec4 mv = modelViewMatrix * vec4(position, 1.0); float d = -mv.z;
-    vBig = aBig; vShow = uShow * smoothstep(3200.0 + 2400.0 * aBig, 2200.0 + 2000.0 * aBig, d) * smoothstep(uReach, uReach * 0.8, d);
+    vBig = aBig; vShow = uShow * smoothstep(3200.0 + 2400.0 * aBig, 2200.0 + 2000.0 * aBig, d);
     gl_Position = projectionMatrix * mv; gl_PointSize = uDense * (1.0 + 0.45 * aBig) * mix(23.0, 9.0, smoothstep(250.0, 2600.0, d));
     if (vShow < 0.02) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   }`;
