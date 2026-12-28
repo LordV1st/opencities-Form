@@ -32,8 +32,26 @@ export async function pack(file) {
     loose += Math.ceil(length / 4) * 4;
     return views.length - 1;
   };
+  /** Where the copies of a part stand. Its corners come in whole steps within a box, and here each copy takes the way back from them into its own place. */
+  const places = (T, R, S, { low, wide }) => {
+    const count = S.length / 3, at = new Float32Array(count * 3), size = new Float32Array(count * 3), add = (type, data, stride, componentType, filter, bits, more) => {
+      const bytes = Buffer.from(MeshoptEncoder.encodeGltfBuffer(MeshoptEncoder[filter === "QUATERNION" ? "encodeFilterQuat" : "encodeFilterExp"](data, count, stride, bits), count, stride, "ATTRIBUTES")), offset = put(bytes);
+      views.push({ buffer: 1, byteOffset: loose, byteLength: count * stride, extensions: { EXT_meshopt_compression: { buffer: 0, byteOffset: offset, byteLength: bytes.length, byteStride: stride, count, mode: "ATTRIBUTES", filter } } });
+      loose += count * stride;
+      accessors.push({ bufferView: views.length - 1, componentType, count, type, ...more });
+      return accessors.length - 1;
+    };
+    for (let i = 0; i < count; i++) {
+      const [x, y, z, w] = R.subarray(i * 4, i * 4 + 4), s = S[i * 3], v = low.map((a) => a * s), t = [2 * (y * v[2] - z * v[1]), 2 * (z * v[0] - x * v[2]), 2 * (x * v[1] - y * v[0])];
+      at.set([v[0] + w * t[0] + y * t[2] - z * t[1], v[1] + w * t[1] + z * t[0] - x * t[2], v[2] + w * t[2] + x * t[1] - y * t[0]].map((a, k) => a + T[i * 3 + k]), i * 3);
+      size.fill(s * wide, i * 3, i * 3 + 3);
+    }
+    return { TRANSLATION: add("VEC3", at, 12, 5126, "EXPONENTIAL", 14), ROTATION: add("VEC4", R, 8, 5122, "QUATERNION", 12, { normalized: true }), SCALE: add("VEC3", size, 12, 5126, "EXPONENTIAL", 8) };
+  };
   let triangles = 0;
   const nodes = [], meshes = json.nodes.filter((n) => n.mesh !== undefined).map((n) => {
+    // A part that stands there again and again, such as a spine, comes once, with a place, a turn and a size for each.
+    const often = n.extensions?.EXT_mesh_gpu_instancing?.attributes;
     if (n.translation || n.rotation || n.scale || n.matrix) throw new Error(`${n.name} stands in a frame of its own. Apply it in Blender first, as denkmal_packen.py does.`);
     const boxes = [], primitives = json.meshes[n.mesh].primitives.map((p) => {
       const [position, normal, uv] = ["POSITION", "NORMAL", "TEXCOORD_0"].map((k) => numbers(from, p.attributes[k])), index = Uint32Array.from(numbers(from, p.indices)), [to, count] = MeshoptEncoder.reorderMesh(index, true, true);
@@ -59,6 +77,11 @@ export async function pack(file) {
       return { attributes, indices: accessors.length - 1, material: p.material };
     });
     if (boxes.length > 1) throw new Error(`${n.name} has more than one material.`);
+    if (often) {
+      nodes.push({ mesh: nodes.length, name: n.name, extensions: { EXT_mesh_gpu_instancing: { attributes: places(...["TRANSLATION", "ROTATION", "SCALE"].map((k) => numbers(from, often[k])), boxes[0]) } } });
+      triangles += (primitives.reduce((sum, p) => sum + accessors[p.indices].count / 3, 0)) * (from.json.accessors[often.SCALE].count - 1);
+      return { primitives };
+    }
     nodes.push({ mesh: nodes.length, ...(primitives[0].attributes._FUR !== undefined && { name: n.name }), translation: boxes[0].low, scale: Array(3).fill(boxes[0].wide) });
     return { primitives };
   });
@@ -71,7 +94,7 @@ export async function pack(file) {
   };
   const materials = [];
   for (const { pbrMetallicRoughness: { baseColorTexture, ...look }, normalTexture } of json.materials) materials.push({ pbrMetallicRoughness: { ...look, baseColorTexture: await picture(baseColorTexture, "baseColorTexture") }, ...(normalTexture && { normalTexture: await picture(normalTexture, "normalTexture") }) });
-  const used = ["EXT_meshopt_compression", "EXT_texture_webp", "KHR_mesh_quantization"], head = { asset: { version: "2.0" }, scene: 0, scenes: [{ nodes: nodes.map((_, i) => i) }], nodes, meshes, materials, textures, images, samplers: [{ magFilter: 9729, minFilter: 9987 }], accessors, bufferViews: views, buffers: [{ byteLength: at }, { byteLength: loose, extensions: { EXT_meshopt_compression: { fallback: true } } }], extensionsUsed: used, extensionsRequired: used };
+  const used = ["EXT_meshopt_compression", "EXT_texture_webp", "KHR_mesh_quantization", ...(nodes.some((n) => n.extensions) ? ["EXT_mesh_gpu_instancing"] : [])], head = { asset: { version: "2.0" }, scene: 0, scenes: [{ nodes: nodes.map((_, i) => i) }], nodes, meshes, materials, textures, images, samplers: [{ magFilter: 9729, minFilter: 9987 }], accessors, bufferViews: views, buffers: [{ byteLength: at }, { byteLength: loose, extensions: { EXT_meshopt_compression: { fallback: true } } }], extensionsUsed: used, extensionsRequired: used };
   const text = Buffer.from(JSON.stringify(head)), said = Buffer.concat([text, Buffer.alloc((4 - (text.length % 4)) % 4, 32)]), body = Buffer.concat(chunks), four = (...list) => { const b = Buffer.alloc(list.length * 4); list.forEach((v, i) => b.writeUInt32LE(v, i * 4)); return b; };
   return { triangles, file: Buffer.concat([four(0x46546c67, 2, 28 + said.length + body.length, said.length, 0x4e4f534a), said, four(body.length, 0x004e4942), body]) };
 }

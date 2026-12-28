@@ -107,12 +107,13 @@ def light(ob, budget, fine=None):
 
 
 def bake(low, high, size, kind, samples, reach):
-    """One picture of what the fine model looks like on the light one: its fine shapes (NORMAL) or how much light reaches a spot (AO)."""
+    """One picture of what the fine model looks like on the light one: its fine shapes (NORMAL), its colors (DIFFUSE) or how much light reaches a spot (AO)."""
     s = bpy.context.scene
     s.render.engine, s.cycles.samples = "CYCLES", samples
     b = s.render.bake
     b.use_selected_to_active, b.cage_extrusion, b.max_ray_distance, b.margin, b.margin_type = True, reach, reach * 3, 16, "EXTEND"
-    im = bpy.data.images.new(f"{low.name}-{kind.lower()}", size, size, alpha=False)
+    # Dark colors would fall into steps without the longer numbers.
+    im = bpy.data.images.new(f"{low.name}-{kind.lower()}", size, size, alpha=False, float_buffer=kind == "DIFFUSE")
     im.colorspace_settings.name = "Non-Color"
     t = low.data.materials[0].node_tree
     node = t.nodes.new("ShaderNodeTexImage")
@@ -195,8 +196,8 @@ def ball(name, at, look, size, paint, across=256):
     return ob
 
 
-def save(file, parts, turn=0.0):
-    """Turns the animal for its first view, in degrees around the upright, and writes it."""
+def save(file, parts, turn=0.0, many=()):
+    """Turns the animal for its first view, in degrees around the upright, and writes it. `many` holds parts that stand there again and again, such as spines: each with a matrix for every place."""
     spin = Matrix.Rotation(math.radians(turn), 4, "Z")
     for ob in parts:
         ob.data.transform(spin)
@@ -206,5 +207,17 @@ def save(file, parts, turn=0.0):
             x, y, z = (f[:, :3] @ np.array(spin.to_3x3(), np.float32).T).T
             # In the file, y is up and z looks at people.
             fur.data.foreach_set("color", np.stack([x, z, -y, f[:, 3]], 1).ravel())
-    only(parts, parts[0])
-    bpy.ops.export_scene.gltf(filepath=file, export_format="GLB", use_selection=True, export_image_format="AUTO", export_yup=True, export_apply=True, export_attributes=True, export_animations=False, export_skins=False, export_morph=False, export_extras=False)
+    parts = list(parts)
+    for ob, places in many:
+        # The exporter counts them as one part as long as they hang on the same empty.
+        rack = bpy.data.objects.new(f"{ob.name}-all", None)
+        bpy.context.scene.collection.objects.link(rack)
+        for m in places:
+            one = bpy.data.objects.new(ob.name, ob.data)
+            bpy.context.scene.collection.objects.link(one)
+            one.parent, one.matrix_world = rack, spin @ Matrix(m.tolist())
+            parts.append(one)
+        parts.append(rack)
+    bpy.context.view_layer.update()
+    only(set(parts), parts[0])
+    bpy.ops.export_scene.gltf(filepath=file, export_format="GLB", export_gpu_instances=bool(many), use_selection=True, export_image_format="AUTO", export_yup=True, export_apply=True, export_attributes=True, export_animations=False, export_skins=False, export_morph=False, export_extras=False)
