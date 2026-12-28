@@ -87,13 +87,14 @@ test("extras come together with what the commands made", () => {
   const things = { lamps: [[0, 0, 0, 4]], usual: [], benches: [[50, 50, 0, 1], [900, 0, 0, 1]], tables: [], bins: [], letters: [], bollards: [], guides: [], boards: [], signs: [], signals: [] };
   const { folder, put } = place([], [
     { id: "a", signs: [{ at: earth(10, 20), facing: 270, plates: ["250", "1020-30"] }], fences: [{ line: [earth(0, 0), earth(0, 25)], kind: "boards", tall: 1.8 }], clear: { things: [square(5, 5, 3)] } },
-    { id: "b", trees: [{ at: earth(0, 10), tall: 7, shape: "oval" }], clear: { trees: [square(50, 50, 5)] }, credit: [{ name: "Town" }], pits: [{ name: "Yard", edge: square(0, 90, 5), floor: [square(0, 90, 5).map((p) => [...p, 8])] }], lamps: [{ at: earth(20, 0), facing: 0, tall: 4.6, drawn: true }, { at: earth(30, 0), facing: 90 }], fences: [{ line: [earth(0, 0), earth(25, 0)], kind: "mats", tall: 1.8 }] },
+    { id: "b", trees: [{ at: earth(0, 10), tall: 7, shape: "oval" }], clear: { trees: [square(50, 50, 5)] }, credit: [{ name: "Town" }], pits: [{ name: "Yard", edge: square(0, 90, 5), floor: [square(0, 90, 5).map((p) => [...p, 8])] }], lamps: [{ at: earth(20, 0), facing: 0, tall: 4.6, drawn: true }, { at: earth(30, 0), facing: 90 }], fences: [{ line: [earth(0, 0), earth(25, 0)], kind: "mats", tall: 1.8 }], barriers: [{ line: [earth(0, 0), earth(0, 5)], tall: 1.1 }] },
   ]);
   put("street-things.json", things);
   writeFileSync(join(folder, "trees.bin"), Buffer.from(Int16Array.from([100, 100, 80, 0, -100, 90]).buffer));
   assert.deepEqual(wholeOf(folder).files, {}, "extras wait until a place is kept in parts");
   takeApart(folder, said);
   const { files, place: { sources, apart, pits } } = wholeOf(folder), made = JSON.parse(files["street-things.json"]), trees = new Int16Array(new Uint8Array(files["trees.bin"]).buffer);
+  assert.deepEqual(made.barriers, [[11, 0, 0, 0, 50]]);
   assert.deepEqual([made.signs, made.benches, made.lamps, made.fences], [[[100, 200, 270, "250", "1020-30"]], [[900, 0, 0, 1]], [...things.lamps, [200, 0, 0, 4.6, 0, 1], [300, 0, 90, 4]], [[1, 18, 0, 0, 0, 250], [3, 18, 0, 0, 250, 0]]], "a lamp that a model draws has a 1 after its kind");
   assert.deepEqual([...trees.subarray(0, 6)], [0, 0, 0, 0, -100, 90], "the tree inside the outline leaves a gap, and the other one keeps its number");
   assert.deepEqual([...trees.subarray(6)].filter(Boolean), [20, 7070], "the new one has its shape");
@@ -112,7 +113,7 @@ test("extras add hedges and bushes, and a lamp takes the place of the one that t
   assert.deepEqual([said.lamps, said.usual], [[[0, 0, 0, 4], [300, 0, 0, 5, 2]], things.usual], "an outline only changes how the lamps inside it look");
   const slips = (x) => checkExtras({ id: "a", name: "A", by: "someone", checked: "2026-12-27", notes: "A photo.", ...x }, "a.json", { center: CENTER, reach: 150 }).length;
   assert.deepEqual([street[0], { lamps: [{ in: square(30, 0, 5) }] }, { lamps: [{ in: [earth(0, 0)], kind: "dish" }] }].map(slips), [0, 1, 1]);
-  assert.deepEqual([extras[0], { hedges: [{ line: [earth(0, 0), earth(5, 0)], kind: "wires" }] }, { hedges: [{ line: [earth(0, 0)] }] }, { hedges: [{ line: [earth(0, 0), earth(5, 0)], wide: 9 }] }, { bushes: [{ at: earth(0, 0), kind: "oak" }] }, { lamps: [{ at: earth(0, 0), facing: 0, kind: "yew" }] }, { lamps: [{ at: earth(0, 0), facing: 0, near: 99 }] }, { shrubs: [{ line: [earth(0, 0), earth(5, 0)], kind: "oak" }] }].map(slips), [0, 1, 1, 1, 1, 1, 1, 1]);
+  assert.deepEqual([extras[0], { hedges: [{ line: [earth(0, 0), earth(5, 0)], kind: "wires" }] }, { hedges: [{ line: [earth(0, 0)] }] }, { hedges: [{ line: [earth(0, 0), earth(5, 0)], wide: 9 }] }, { bushes: [{ at: earth(0, 0), kind: "oak" }] }, { lamps: [{ at: earth(0, 0), facing: 0, kind: "yew" }] }, { lamps: [{ at: earth(0, 0), facing: 0, near: 99 }] }, { shrubs: [{ line: [earth(0, 0), earth(5, 0)], kind: "oak" }] }, { barriers: [{ line: [earth(0, 0)] }] }, { barriers: [{ line: [earth(0, 0), earth(5, 0)], tall: 90 }] }].map(slips), [0, 1, 1, 1, 1, 1, 1, 1, 1, 1]);
 });
 test("extras keep the crops of a field away from a spot, in the field or at its edge", () => {
   // A field of 100 by 100 m, with a pond in it, that is worked at 30 degrees.

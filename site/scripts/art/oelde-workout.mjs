@@ -7,7 +7,7 @@ import { FOLDER } from "./oelde-park-data.mjs";
 import { putOnMap } from "./oelde-park-kit.mjs";
 import { house } from "./oelde-workout-haus.mjs";
 import { OUTSIDE, yard } from "./oelde-workout-hof.mjs";
-import { EAST, floorAt, LIGHTS, NORTH, PICTURES, pits, S, SOUTH, spotOf, TURN, WEST } from "./oelde-workout-kit.mjs";
+import { BARRIERS, EAST, floorAt, LIGHTS, NORTH, PICTURES, pits, S, SOUTH, spotOf, TURN, WEST } from "./oelde-workout-kit.mjs";
 
 const SOURCE = "https://www.bezreg-koeln.nrw.de/geobasis-nrw/produkte-und-dienste/luftbild-und-satellitenbildinformationen/aktuelle-luftbild-und-0";
 const MODELS = {
@@ -17,7 +17,7 @@ const MODELS = {
 
 /** What the yard needs besides its model: the openings in the ground for the parking lot and the stairs, and the light of the lamps that the models draw. Its heights count on what extras/workout-fitness-oelde.json changes about the ground. */
 function writeExtras() {
-  const file = { id: "workout-fitness-parkplatz", name: "Workout Fitness, parking lot", by: "LordV1st", checked: "2026-12-28", notes: "Written by site/scripts/art/oelde-workout.mjs together with the models, so change it there. The heights come from photos of December 2026 and from the state's laser scan.", lamps: LIGHTS.map(({ at: [x, y], up, way }) => ({ at: spotOf([x - way * LAMPS.arm.out, y]), facing: Math.round(TURN + (way < 0 ? 180 : 0)), kind: "arm", tall: Math.round((up - floorAt([x, y]) + 0.1) * 10) / 10, drawn: true })), pits: pits() };
+  const file = { id: "workout-fitness-parkplatz", name: "Workout Fitness, parking lot", by: "LordV1st", checked: "2026-12-28", notes: "Written by site/scripts/art/oelde-workout.mjs together with the models, so change it there. The heights come from photos of December 2026 and from the state's laser scan.", lamps: LIGHTS.map(({ at: [x, y], up, way }) => ({ at: spotOf([x - way * LAMPS.arm.out, y]), facing: Math.round(TURN + (way < 0 ? 180 : 0)), kind: "arm", tall: Math.round((up - floorAt([x, y]) + 0.1) * 10) / 10, drawn: true })), barriers: BARRIERS.map(({ line, tall }) => ({ line: line.map(spotOf), tall })), pits: pits() };
   // One line for each piece of floor, so that a change shows only what it changes.
   writeFileSync(`${FOLDER}extras/${file.id}.json`, `${JSON.stringify(file, null, 2).replace(/\[\s+(-?[\d.]+(?:,\s+-?[\d.]+)*)\s+\]/g, (_, list) => `[${list.replace(/\s+/g, " ")}]`).replace(/\[\s+(\[[^[\]]+\](?:,\s+\[[^[\]]+\]){2})\s+\]/g, (_, list) => `[${list.replace(/\s+/g, " ")}]`)}\n`);
 }
