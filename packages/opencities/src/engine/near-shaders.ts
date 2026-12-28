@@ -91,7 +91,7 @@ export const nearFragment = /* glsl */ `
   uniform vec3 uTone[4]; uniform float uHelp; uniform float uStorm; uniform vec3 uSky; uniform vec3 uMid;
   uniform sampler2D uSheet; uniform sampler2D uOwnMap; uniform mat4 uOwnView; uniform float uOwnCell; uniform float uFoot;
   varying vec3 vPos; varying vec3 vNear; varying vec3 vNormal2; varying vec4 vColor2; varying vec2 vPicture; varying float vDist; flat varying int vKind; flat varying int vSpot;
-  uniform vec4 uSpots[16];
+  uniform vec4 uSpots[16]; uniform float uShine[16];
   float hash(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
   float noise(vec3 p) {
     vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -217,7 +217,7 @@ export const nearFragment = /* glsl */ `
     // After dark: lit windows and lamps, and floodlights from below.
     if (uNight > 0.0) {
       vec3 warm = vec3(1.0, 0.76, 0.46);
-      if (vKind == 10) lit = mix(lit, paint * vec3(1.0, 0.95, 0.82), uNight * lamp);
+      if (vKind == 10) lit = mix(lit, min(paint * vec3(1.0, 0.95, 0.82) * uShine[vSpot], 1.0), uNight * lamp);
       else if (vKind == 9) lit = mix(lit, mix(paint, warm, 0.42) * (0.78 + 0.37 * abs(n.x * 0.8 + n.z * 0.6)), uNight);
       else if (vKind == 8) lit += warm * lamp * uNight * 0.7;
       else if (vKind == 14) lit = mix(lit, paint * warm * 1.25, uNight * lamp);

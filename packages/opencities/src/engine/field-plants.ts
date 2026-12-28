@@ -9,10 +9,12 @@ export const PART = { leaf: 0, stalk: 1, ear: 2, awn: 3, bloom: 4, pod: 5, tasse
 type Shape = "maize" | "wheat" | "barley" | "rye" | "oats" | "rape" | "rosette" | "bush" | "bean" | "grass" | "herbs" | "stubble" | "fern";
 /** The plant that stands for each kind of crop, with the meters between its rows and between two plants in a row. In rows wide enough to see, every plant keeps its own spot. */
 const PLANTS: Partial<Record<(typeof KINDS)[number], [shape: Shape, rows: number, apart: number, inRows?: true]>> = {
-  wheat: ["wheat", 0.32, 0.34], barley: ["barley", 0.32, 0.34], rye: ["rye", 0.34, 0.36], oats: ["oats", 0.34, 0.36], cut: ["stubble", 0.3, 0.3], maize: ["maize", 0.75, 0.3, true], rape: ["rape", 0.42, 0.42],
+  wheat: ["wheat", 0.32, 0.34], barley: ["barley", 0.32, 0.34], rye: ["rye", 0.34, 0.36], oats: ["oats", 0.34, 0.36], cut: ["barley", 0.32, 0.34], maize: ["maize", 0.75, 0.3, true], rape: ["rape", 0.42, 0.42],
   beet: ["rosette", 0.5, 0.3, true], potato: ["bush", 0.75, 0.36, true], bean: ["bean", 0.45, 0.24, true], vegetable: ["rosette", 0.6, 0.45, true], asparagus: ["fern", 2, 0.4, true],
   ley: ["grass", 0.36, 0.38], meadow: ["grass", 0.4, 0.42], fallow: ["herbs", 0.44, 0.46], flowers: ["herbs", 0.36, 0.38],
 };
+/** What is left of grain and rape after the harvest. */
+const STUBBLE: [shape: Shape, rows: number, apart: number, inRows?: true] = ["stubble", 0.3, 0.3];
 /** Three circles around the spot. In each one, a plant stands for more of the crop and has fewer parts. */
 const LEVELS = 3;
 
@@ -127,8 +129,8 @@ function plantOf(shape: Shape, level: number) {
 
 const hash = (a: number, b: number) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
 
-/** Plants that stand one by one around someone's feet, or below a low view. `reach` is how many meters each circle goes, and `most` how many plants of one shape it holds. */
-export function plantsOf(ground: Ground, edges: Edges, material: THREE.Material, reach: number[], most: number[]) {
+/** Plants that stand one by one around someone's feet, or below a low view. `reach` is how many meters each circle goes, `most` how many plants of one shape it holds, and `stubble` says whether a crop is harvested now. */
+export function plantsOf(ground: Ground, edges: Edges, material: THREE.Material, reach: number[], most: number[], stubble: (look: number) => boolean) {
   const group = new THREE.Group(), beds = new Map<string, ReturnType<typeof bedOf>>(), far = reach[LEVELS - 1];
   const bedOf = (shape: Shape, level: number) => {
     const g = plantOf(shape, level), at = new THREE.InstancedBufferAttribute(new Float32Array(most[level] * 4), 4).setUsage(THREE.DynamicDrawUsage), own = new THREE.InstancedBufferAttribute(new Float32Array(most[level] * 3), 3).setUsage(THREE.DynamicDrawUsage);
@@ -149,7 +151,7 @@ export function plantsOf(ground: Ground, edges: Edges, material: THREE.Material,
       last = { x, z };
       for (const b of beds.values()) b.count = 0;
       for (const f of near()) {
-        const name = KINDS[f.look], plan = PLANTS[name];
+        const name = KINDS[f.look], plan = stubble(f.look) ? STUBBLE : PLANTS[name];
         if (!plan) continue;
         const [shape, rows, apart, inRows] = plan, [, lanes, turn] = ROWS[name], ax = Math.cos(f.rows), az = Math.sin(f.rows), along = x * ax + z * az, across = z * ax - x * az;
         const put = (level: number, px: number, pz: number, a: number, b: number) => {

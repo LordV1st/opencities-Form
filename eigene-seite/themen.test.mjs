@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import test, { mock } from "node:test";
 
 globalThis.AUSBLICK = true;
-const { GROUPS, MENU, THEMES, fitting } = await import("./seite/themen.js");
+const { GROUPS, MENU, THEMES, answering, fitting } = await import("./seite/themen.js");
 const { nearest } = await import("./seite/themen/naechste.js");
 const { LINE_COLORS } = await import("../packages/opencities/src/engine/buses.ts");
 const html = readFileSync(new URL("./seite/index.html", import.meta.url), "utf8");
@@ -42,9 +42,22 @@ test("only themes that fit are suggested, in the order of the menu", () => {
   assert.deepEqual(fitting(all, {}, null, 9).map((t) => t.id), ["a", "c", "d", "e"]);
 });
 
+test("a tap is answered by the theme that is on, and without one by the first that listens", () => {
+  const [felder, natur, wind] = ["felder", "natur", "wind"].map((id) => THEMES.find((t) => t.id === id));
+  assert.deepEqual([null, wind, felder, natur].map((active) => answering("onField", active).id), ["felder", "felder", "felder", "natur"]);
+});
+
 test("the next one is the nearest that nobody has seen yet", () => {
   const next = nearest(), list = [{ id: 1, at: 5 }, { id: 2, at: 1, shared: [{ id: 3 }] }, { id: 3, at: 2 }], from = (at) => at;
   assert.deepEqual([1, 2, 3].map(() => next(list, from).id), [2, 1, 2]);
+});
+
+test("a pylon is seen from close by with the sun behind and its arms in sight, whatever way its wires go", () => {
+  const { visit } = THEMES.find((t) => t.id === "strom");
+  for (const turn of [0, 47, 90, 200, 299.1]) for (const head of [{ high: 24, tall: 5, wide: 6.2 }, { high: 40, tall: 32, wide: 14.7 }]) {
+    const { pose } = visit({ power: () => ({ all: [{ id: "n1", at: [51.8, 8.1], turn, head }] }), knoll: () => 0 }, "n1");
+    assert.ok(Math.cos((pose.facing * Math.PI) / 180) > 0.55, `${turn}: ${pose.facing}`); assert.ok(pose.distance > head.wide * 1.5 && pose.distance <= 90, "close enough to look for a free side");
+  }
 });
 
 test("whoever turns on what is only planned sees its color explained", () => {

@@ -42,10 +42,10 @@ export function eveningAt(step) {
 
 let level = 1, /** How far the evening is, or null when it isn't on. */ step = null, /** What moves it on, or 0 while it stands still. */ timer = 0, page = null, asked = 0, failed = false;
 /** Brings the water of the slider to the map. During the evening the ground stays dry. The files may have to load again, and without them the slider goes back to dry ground, or it would promise water that isn't there. */
-const soak = async (city) => {
+const soak = async (city, how) => {
   const mine = ++asked;
   failed = false;
-  page?.refresh();
+  page?.refresh(how);
   try { await city.flood({ level: step === null ? level : 0 }); } catch (error) { console.error(error); if (mine === asked) { level = 0; failed = true; page.refresh(); } }
 };
 /** What the sheet shows about the evening. */
@@ -59,9 +59,9 @@ const tick = (city) => {
   step++; paint(city);
   if (step >= LAST) hold();
 };
-const play = (city, from) => { halt(); step = from; timer = setInterval(tick, LASTS / LAST, city); void soak(city); paint(city); };
+const play = (city, from) => { halt(); step = from; timer = setInterval(tick, LASTS / LAST, city); void soak(city, { top: true }); paint(city); };
 /** Gives the light and the weather back, and the water of the slider. */
-const stop = (city) => { halt(); step = null; page.sky(null); void soak(city); };
+const stop = (city) => { halt(); step = null; page.sky(null); void soak(city, { top: true }); };
 
 const evening = (city) => {
   const over = step >= LAST, { town, north } = eveningAt(step);
@@ -82,6 +82,9 @@ export const regen = {
   off(city) { asked++; halt(); step = null; void city.flood({ level: 0 }); },
   near: ({ within, distance }) => (distance > 250 && distance < 3500 ? within("Straße") / 45 : 0),
   over: ({ above }) => above(1100),
+  /** Whoever gets a photo of the water sees no page beside it, so the photo itself says what the water is, and what it isn't. */
+  onPhoto: () => (step !== null ? { theme: `10. August 2015, ${eveningAt(step).clock} Uhr`, credit: "Regen laut Radar: Deutscher Wetterdienst" }
+    : level ? { theme: `Starkregen, ${RAINS[level].name}`, credit: "Berechnetes Wasser: © BKG (2026) dl-de/by-2-0, Hinweiskarte Starkregengefahren, vereinfacht. Eine erste Orientierung, keine Auskunft über einzelne Häuser" } : {}),
   panel(city, helpers) {
     page = helpers;
     if (step !== null) return evening(city);

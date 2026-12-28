@@ -167,3 +167,8 @@ export function pave(P, F, look, ring, lift, { turn = 0, up, holes = [] } = {}) 
 const backOf = (F) => { const [o, a, b] = [[0, 0], [1, 0], [0, 1]].map(F.park), e = [a[0] - o[0], a[1] - o[1]], n = [b[0] - o[0], b[1] - o[1]], d = e[0] * n[1] - e[1] * n[0]; return ([x, y]) => { const [u, v] = [x - o[0], y - o[1]]; return [(u * n[1] - v * n[0]) / d, (e[0] * v - e[1] * u) / d]; }; };
 /** A cover of cast iron with slots, for the rain. */
 export const gully = (P, F, [x, y], iron, dark) => { const z = F.ground([x, y]) + 0.06; P.block(F, iron, x - 0.22, x + 0.22, y - 0.22, y + 0.22, z - 0.1, z); if (!P.plain) for (let i = 0; i < 6; i++) P.block(F, dark, x - 0.17, x + 0.17, y - 0.165 + i * 0.06, y - 0.135 + i * 0.06, z - 0.01, z + 0.012, { sides: false }); };
+/** A low curb along a line of points. */
+export const edging = (P, F, look, list, { high = 0.1, wide = 0.12 } = {}) => list.slice(1).forEach((b, i) => {
+  const a = list[i], n = max(1, round(hypot(b[0] - a[0], b[1] - a[1]) / 2.5)), at = (t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  for (let k = 0; k < n; k++) { const [p, q] = [at(k / n), at((k + 1) / n)], f = P.wall(F, p, q), z = [F.ground(p), F.ground(q)]; f.solid(look, [[0, z[0] - 0.1], [f.long, z[1] - 0.1], [f.long, z[1] + high], [0, z[0] + high]], -wide / 2, wide / 2); }
+});

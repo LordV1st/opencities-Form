@@ -3,7 +3,7 @@
 import { chances, grid, pavers, pen, relief, rgb, smooth, tone } from "./oelde-rathaus-kit.mjs";
 import { cloud, fromSvg } from "./oelde-park-kit.mjs";
 import { H, L as BASE, ledge, PICTURES as SHARED } from "./oelde-marienhospital-kit.mjs";
-import { around, boulder, discLamp, evergreen, hedge as clipped, hoop, leaves, pave, pieces, twigs } from "./oelde-rathaus-things.mjs";
+import { around, boulder, discLamp, edging, evergreen, hedge as clipped, hoop, leaves, pave, pieces, twigs } from "./oelde-rathaus-things.mjs";
 
 const { cos, hypot, max, min, PI, sin } = Math;
 
@@ -47,7 +47,7 @@ const L = {
 // ---- Parts ----
 
 /** A low curb along a line of points. */
-const curb = (P, list, { high = 0.1 } = {}) => list.slice(1).forEach((b, i) => { const a = list[i], n = max(1, Math.round(hypot(b[0] - a[0], b[1] - a[1]) / 2.5)), at = (t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; for (let k = 0; k < n; k++) { const [p, q] = [at(k / n), at((k + 1) / n)], f = P.wall(H, p, q), z = [H.ground(p), H.ground(q)]; f.solid(L.curb, [[0, z[0] - 0.1], [f.long, z[1] - 0.1], [f.long, z[1] + high], [0, z[0] + high]], -0.06, 0.06); } });
+const curb = (P, list, o) => edging(P, H, L.curb, list, o);
 /** A clipped hedge with the square's own leaves. */
 const hedge = (P, box, tall, { look = L.fresh, k } = {}) => clipped(P, H, L.hedge, look, box, tall, { k });
 /** A round shrub `tall` meters high with the radius `r`. A `tight` one is clipped to a ball. `z` is the ground below it. */

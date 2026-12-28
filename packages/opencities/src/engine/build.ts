@@ -156,7 +156,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
   const scene = new THREE.Scene();
   // A scene or a group that works its own place out again makes everything in it do the same, in every frame. So those that never move don't.
   scene.matrixAutoUpdate = false;
-  const time = { value: 0 }, scale = { value: 1 }, ballpark = { value: 0.04 };
+  const time = { value: 0 }, scale = { value: 1 }, /** How much finer than the page's picture this one is: 1, or more on a photo. */ fine = { value: 1 }, ballpark = { value: 0.04 };
   const light = buildLight();
   const storm = { value: 0 }, snow = { value: 0 }, rainy = { value: 0 }, sway = { value: 1 }, breeze = { value: new THREE.Vector2(0.13, 0.08) }, merry = { value: 0 };
   /** What stands on each square, kept so that Christmas lights can be hung on it. */
@@ -451,7 +451,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     g.setAttribute("position", new THREE.BufferAttribute(xyz, 3));
     g.setAttribute("aEnd", new THREE.BufferAttribute(end, 1));
     const level = { value: 0 }, share = { value: 1 }, lean = { value: new THREE.Vector2() };
-    const m = new THREE.ShaderMaterial({ vertexShader: fallVertex, fragmentShader: fallFragment, uniforms: { uTime: time, uSpeed: { value: streak ? 260 : 26 }, uLength: { value: streak ? 13 : 0 }, uDrift: { value: streak ? 0 : 9 }, uScale: scale, uLevel: level, uShare: share, uLean: lean, uRound: { value: streak ? 0 : 1 } }, transparent: true, depthWrite: false });
+    const m = new THREE.ShaderMaterial({ vertexShader: fallVertex, fragmentShader: fallFragment, uniforms: { uTime: time, uSpeed: { value: streak ? 260 : 26 }, uLength: { value: streak ? 13 : 0 }, uDrift: { value: streak ? 0 : 9 }, uScale: scale, uFine: fine, uLevel: level, uShare: share, uLean: lean, uRound: { value: streak ? 0 : 1 } }, transparent: true, depthWrite: false });
     const o = streak ? new THREE.LineSegments(g, m) : new THREE.Points(g, m);
     o.frustumCulled = false;
     o.renderOrder = 30;
@@ -469,6 +469,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     /** The ground as it is drawn, which stays closed over the beds of streams and lakes. A camera has to stay above it. */
     surface: land,
     scale,
+    fine,
     ballpark,
     far: uFar,
     light: light.uniforms,
@@ -565,6 +566,8 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     treesKnown: detail.treesKnown,
     streamTrees: Boolean(extras.scenery),
     treeStatus: detail.treeStatus,
+    year: detail.year,
+    warmYear: detail.warmYear,
     treesReady: detail.treesReady,
     treesFailed: detail.treesFailed,
     cancelTreesPrep: detail.cancelTreesPrep,

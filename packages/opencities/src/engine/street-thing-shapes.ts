@@ -66,12 +66,14 @@ const bollard = () => join([[pipe(0.045, 0.045, -0.1, 0.94, 10), "#ffffff", PART
 const stem = () => lifted(join([[pipe(0.045, 0.03, -0.15, 1, 7), "#5f5346"]]), 0.9);
 /** The post of a sign, a meter high here like that of a lamp. */
 const post = (steel = "#9aa2a4", cap = "#6f7679") => lifted(join([[pipe(0.032, 0.032, -0.25, 1, 8), steel], [pipe(0.034, 0.01, 1, 1.015, 8), cap]]), 0.9);
+/** The dark square post of a fence, as tall as `post`. */
+const squarePost = () => lifted(join([[box(0.06, 1.25, 0.04, 0, 0.375, 0), "#31373c"], [box(0.066, 0.016, 0.046, 0, 1.006, 0), "#24292d"]]), 0.9);
 /** Something flat that holds a sign, one meter wide and high, with its front toward +z. */
 const face = () => { const g = new THREE.PlaneGeometry(1, 1); g.setAttribute("aColor", new THREE.Float32BufferAttribute(new Array(12).fill(1), 3)); g.setAttribute("aPart", new THREE.Float32BufferAttribute(new Array(4).fill(0), 1)); return still(g.toNonIndexed()); };
 /** Panels of fences, one meter wide and high here. Each copy is stretched to the space between its posts. The shader draws the bars of a steel mat. */
-const wires = (paint = "#5d6a63") => join([[new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), paint]]);
+const mesh = (color: string) => join([[new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), color]]);
 const boards = () => join([...Array.from({ length: 14 }, (_, i): Piece => [box(0.052, 0.94, 0.02, (i + 0.5) / 14 - 0.5, 0.53, 0.02), i % 3 ? "#8f7352" : "#866b4c"]), ...[0.2, 0.82].map((y): Piece => [box(1, 0.07, 0.03, 0, y, -0.005), "#75593b"])]);
 const rails = () => join([0.45, 0.9].map((y): Piece => [box(1, 0.1, 0.04, 0, y, 0.03), "#8a6f50"]));
 
-export const SHAPES = { postLamp, armLamp, dishLamp, bowLamp, stem, bench: () => still(benchShape()), plainBench: () => still(plainBench()), picnic: () => still(picnic()), bin: () => still(bin()), letters: () => still(letters()), bollard: () => still(bollard()), post: () => post(), darkPost: () => post("#363c40", "#2b3033"), face, wires: () => still(wires()), boards: () => still(boards()), rails: () => still(rails()), darkWires: () => still(wires("#3d4347")) } as const;
+export const SHAPES = { postLamp, armLamp, dishLamp, bowLamp, stem, bench: () => still(benchShape()), plainBench: () => still(plainBench()), picnic: () => still(picnic()), bin: () => still(bin()), letters: () => still(letters()), bollard: () => still(bollard()), post: () => post(), darkPost: () => post("#363c40", "#2b3033"), squarePost, face, wires: () => still(mesh("#5d6a63")), boards: () => still(boards()), rails: () => still(rails()), mats: () => still(mesh("#3a4146")), darkWires: () => still(mesh("#3d4347")) } as const;
 export type ShapeName = keyof typeof SHAPES;

@@ -5,7 +5,7 @@ import { groundOf } from "../engine/hills.ts";
 import { handmade, PARTS } from "../engine/relief.ts";
 import { FENCES } from "../engine/fences.ts";
 import { HEDGES } from "../engine/hedge-kinds.ts";
-import { LAMPS } from "../engine/lamp-kinds.ts";
+import { lampBy, LAMPS } from "../engine/lamp-kinds.ts";
 import { undo, UNITS } from "../engine/water-shapes.ts";
 import { LOOKS, SHAPES, shapeIn, tallOf, withShape } from "../engine/tree-shapes.mjs";
 import { away, boxOf, inside, metersFrom } from "./geo.mjs";
@@ -15,7 +15,7 @@ const numberOf = (kinds, kind) => Object.keys(kinds).indexOf(kind), modulo = (n,
 
 /** How each kind of thing is written in `street-things.json`, from its spot in tenths of a meter and its entry. */
 const ROWS = {
-  lamps: (at, { facing, tall = 4, kind }) => [...at, turned(facing), tall, ...(kind ? [numberOf(LAMPS, kind)] : [])],
+  lamps: (at, { facing, tall = 4, kind, drawn }) => [...at, turned(facing), tall, ...(kind || drawn ? [kind ? numberOf(LAMPS, kind) : lampBy(tall)] : []), ...(drawn ? [1] : [])],
   bushes: (at, { kind = "box", tall = 1, wide = 1, foot = 0 }) => [...at, numberOf(HEDGES, kind), ...tenths([tall, wide, foot])],
   benches: (at, { facing, back = true }) => [...at, turned(facing), back ? 1 : 0],
   tables: (at, { facing }) => [...at, turned(facing)],

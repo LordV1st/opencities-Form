@@ -223,25 +223,33 @@ The map began as a square of 6 km around the market square, and the villages of 
 
 ## Ordinary homes from a drive past them
 
-`node site/scripts/art/oelde.mjs polterkuhle_1` draws one of eleven homes between Zur Polterkuhle and Otfried-Preußler-Straße, up to `polterkuhle_11`, with the garage beside it. `oelde-polterkuhle-gaerten.mjs` draws the fences, walls and beds in front of them. Hedges, bushes and lamps are entries in `extras/hecken-*.json` and `extras/polterkuhle-oelde.json`. Run it again after the ground was made new, or after a young tree in `extras/polterkuhle-oelde.json` was moved.
+`node site/scripts/art/oelde.mjs polterkuhle_1` draws one of eleven homes at Zur Polterkuhle, up to `polterkuhle_11`, with its garage. `oelde-polterkuhle-gaerten.mjs` draws fences, walls and beds. Run it again after the ground was made new or a young tree in `extras/polterkuhle-oelde.json` was moved.
 
-- **`oelde-siedlung.mjs` is the kit for the next street.** It has flush windows with or without their shutters down, front doors, pyramid roofs with wide eaves, solar panels in rows and flat garages. `oelde-garten-kit.mjs` has the beds, board fences, dry walls and stone cages. `oelde-polterkuhle-plan.mjs` holds each house's grid, which its garden uses too.
-- **Work out the camera of each still from the state's 3D building.** Six corners of eaves, ridge and walls are enough, although the car moves and the still is blurred. Windows were then right to about 20 cm, and the same camera put on the map shows at once what is off.
-- **A drive shows two walls of a house at most.** The aerial photo has the whole roof. Leave the other walls plain and say so in `notes`.
+- **`oelde-siedlung.mjs` and `oelde-garten-kit.mjs` are the kit for the next street.** `oelde-polterkuhle-plan.mjs` holds each house's grid, which its garden uses too.
+- **Work out the camera of each still from the state's 3D building.** Six corners of eaves, ridge and walls are enough.
+- **A drive shows two walls of a house at most.** Leave the others plain and say so in `notes`.
 - **Tiles are drawn on every slope that rises by more than 0.7 m.** `panels` cuts solar panels into pieces that rise less, or they would look like tiles.
-- **The board along a sloping roof edge is one section** with the roof `board`. The older houses still have a stair of small blocks there, until someone draws them again.
-- **Brick walls show their joints up close.** Give `done` the wall colors that are brick, as `oelde-polterkuhle.mjs` does.
-- **Compare hedges with the aerial photo too.** Two stood in the wrong place after the drive alone.
-- **Buildings cost nothing before the map opens, and gardens little.** Shapes made of sections load with their square. Hedges load after the city, with the lamps.
+- **A sloping roof edge is one section** with the roof `board`.
+- **Brick walls show their joints up close.** Give `done` the wall colors that are brick.
 - **Never write down who lives where.** Such a home is called "Haus", in the project too.
 
 ## A home and its garden in full detail
 
 `oelde-carporthaus.mjs` draws the twelfth home there with its garden as two models. Its hedges, fences and level ground are in `extras/haus-mit-carport.json`.
 
-- **Turn photos of the ground into maps.** With the camera of a photo known, a flat driveway in it can be laid out from above, and slabs and beds read to a few centimeters.
+- **Turn photos of the ground into maps.** With the camera known, slabs and beds on flat ground read to a few centimeters.
 - **Level a plot in `extras` first.** A slope beyond the fence began in the middle of the lawn. `by` counts from the average of the corners.
 - **Fences and hedges belong in `extras`.** In an open model, people walk through them.
+
+## The Stadtwerke Ostmünsterland
+
+`node site/scripts/art/oelde-stadtwerke.mjs haus` draws the building and `hof` the yard, the parking lot and the sign at the road, also at the same time. `extras/stadtwerke-oelde.json` holds the fence, the young trees, the light of the lamps and the tables, and takes away what the laser scan took for trees.
+
+- **Give every row of bricks 8, 16 or 32 pixels.** With 21, the smaller copies of the picture mixed joints and bricks, and thin dark lines ran over the walls from afar.
+- **A hedge is a dark core with cards of twigs along its edges.** Give each card light from the side it faces. With light from straight above, one that leans outward counts as lit from below, and glows after dark.
+- **A lit sign is brighter at night than its paint.** A picture of kind 10 can have `shine`, which says how many times. No photo shows how bright the real sign is.
+- **A lamp that a model draws still needs its light on the map.** List it under `lamps` in `extras`, with `"drawn": true`.
+- **Work out the lens too.** One photo was taken with the lens that brings things twice as close, and with the usual one no camera fitted its corners.
 
 ## The power lines
 

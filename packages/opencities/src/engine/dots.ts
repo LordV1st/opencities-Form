@@ -47,6 +47,8 @@ const dotFragment = /* glsl */ `
   }`;
 
 /** One dot: where it stands, how wide it is on the screen in pixels, whether its thing isn't built yet, and for a charging station the place of what it says in the list of its states. `ink` is its color, with `later` it shows only from so many times as far away, and dots with the same `of` are chosen together. */
+/** Something with a dot at a spot on the screen: how far away it is, and `off` says how closely it was met, from 0 for right on it to 1 for just close enough. `dot` is what its dot stands for, when that is what is there, and otherwise `spot` is the part of it that is closest to there. */
+export type Hit = { id: string; far: number; off: number; dot?: THREE.Vector3; spot?: THREE.Vector3 };
 export type Dot = { at: THREE.Vector3; wide: number; planned: boolean; says?: number; ink?: string; later?: number; of?: number };
 type Host = { dots: Dot[]; /** They fade in between these distances from the camera, in meters. */ from: [number, number]; dense: THREE.IUniform<number>; /** How much of the dots shows, from 0 to 1. */ asked: THREE.IUniform<number>; /** The same for what isn't built yet. */ show: THREE.IUniform<number> };
 
