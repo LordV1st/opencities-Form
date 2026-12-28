@@ -9,6 +9,7 @@ import { METERS } from "./geo.mjs";
 import { cacheDir, getBytes } from "./net.mjs";
 import { groundOf } from "./portugal.mjs";
 import { SHARP_LEVELS, SHARP_TILE, unpackTiles } from "../engine/sharp-format.mjs";
+import { UNITS } from "../engine/water-shapes.ts";
 
 const TILES = "https://tiles.mapterhorn.com", ZOOM = 16, SIZE = 512;
 /** Meters between two cross sections, and how far apart the heights in one are read. */
@@ -384,7 +385,7 @@ export async function colorOf(folder, { ring, size }) {
 }
 
 /** Writes each list of numbers as the change from the row before it, which keeps the file small. */
-const steps = (rows, units) => { const before = units.map(() => 0); return rows.flatMap((r) => r.map((v, k) => { const d = Math.round(v * units[k]), s = d - before[k]; before[k] = d; return s; })); };
+export const steps = (rows, units) => { const before = units.map(() => 0); return rows.flatMap((r) => r.map((v, k) => { const d = Math.round(v * units[k]), s = d - before[k]; before[k] = d; return s; })); };
 
 /** What `npm run water` writes. Meters become decimeters, and heights centimeters above the map's zero. */
 export function packed(water, hills) {
@@ -394,7 +395,7 @@ export function packed(water, hills) {
   for (const [k, v] of fill) { back.push(k - last, v); last = k; }
   return {
     across: hills.across, fill: back,
-    streams: water.streams.map(({ name, kind, cut, ends }) => ({ ...(name && { name }), kind, ends, cuts: steps(thinned(cut.map((s) => [...s.at, s.level, s.wl, s.wr, s.tl, s.tr])), [dm, dm, cm, dm, dm, dm, dm]) })),
+    streams: water.streams.map(({ name, kind, cut, ends }) => ({ ...(name && { name }), kind, ends, cuts: steps(thinned(cut.map((s) => [...s.at, s.level, s.wl, s.wr, s.tl, s.tr])), UNITS) })),
     lakes: water.lakes.map((l) => ({ id: l.id, ...(l.name && { name: l.name }), ...(l.basin && { basin: true }), level: Math.round(l.level * cm), ...(l.color && { color: l.color }), shore: steps(l.ring.map((p, i) => [...p, l.top[i][0] - p[0], l.top[i][1] - p[1]]), [dm, dm, dm, dm]), ...(l.inner.length && { islands: l.inner.map((r) => steps(r, [dm, dm])) }) })),
     bridges: water.bridges.map((b) => [Math.round(b.at[0] * dm), Math.round(b.at[1] * dm), Math.round((b.turn * 180) / Math.PI), Math.round(b.half * dm), Math.round((b.side ? b.long[1] : b.long[0]) * dm), Math.round((b.side ? b.long[0] : b.long[1]) * dm), b.own ? 4 : b.dam ? 3 : b.path ? (b.wood ? 2 : 1) : 0]),
   };
