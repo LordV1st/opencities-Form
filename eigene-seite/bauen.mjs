@@ -48,6 +48,8 @@ if (!place.ground) fail("The sharp ground is missing. Unpack its tiles into .cac
 
 // Without them the page would lose the theme and nobody would notice.
 if (final && !place.past) fail("The old maps and photos are missing. Unpack their tiles into .cache/past, then run: npm run prepare-data -w site");
+// Nothing goes public that its owner may not have licensed.
+if (final) for (const { name, unconfirmed } of place.sources) if (unconfirmed) fail(`"${name}" can't go public yet. ${unconfirmed}. Once it is confirmed, take "unconfirmed" out of that source in place.json. SOURCES.md says what was made from it`);
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(to, { recursive: true });
@@ -158,6 +160,7 @@ const USED = {
   "nDOM50": ["Geobasis NRW, 3D-Messdaten und Oberflächenmodell (nDOM50)", "Standorte und Höhen der Bäume, dazu Form und Höhe der Hochspannungsmasten und der Verlauf ihrer Seile"],
   "Baumartenklassifikation": ["Landesbetrieb Wald und Holz Nordrhein-Westfalen, Baumartenklassifikation NRW", "Baumarten in Wäldern und vielen Hecken, vom Land aus Satellitenbildern von 2022 und 2023 berechnet, in neun Gruppen und Quadraten von zehn Metern. Kiefern und Fichten sind mit dem Luftbild vom März 2026 abgeglichen"],
   "3D-Mesh": ["Geobasis NRW, 3D-Mesh, Flüge im Mai und Juni 2024", "Farben der Hauswände, Boden der Innenstadt sowie Formen und Höhen der Schulen, nachbearbeitet"],
+  "Schrägluftbilder": ["Kreis Warendorf, Schrägluftbilder von 2019", "Form, Höhe und Wände von drei Gebäuden, gemessen in den Bildern und im 3D-Mesh daraus und nach dem Luftbild vom März 2026 gefärbt. Die Bilder selbst zeigt die Karte nicht"],
   "bDOM50": ["Geobasis NRW, bildbasiertes Oberflächenmodell (bDOM50), Flug im März 2026", "Formen und Höhen im Bewegungspark, ergänzt nach dem Luftbild und eigenen Fotos"],
   "Historische Karten": ["Geobasis NRW, Preußische Uraufnahme und Neuaufnahme", "Karten um 1840 und um 1900 in der Zeitreise, zugeschnitten und verkleinert"],
   "Historische Luftbilder 1962": ["Geobasis NRW, Hansa Luftbild AG (Urheber), Landesarchiv NRW (Eigentümer), Bestand RW 0230", "Luftbild von 1962 in der Zeitreise, zugeschnitten, verkleinert und an den Lücken eingefärbt"],

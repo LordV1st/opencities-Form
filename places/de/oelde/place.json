@@ -335,6 +335,13 @@
       "used": "Colors of walls, the paving of the town center, and the shapes of the schools and the town hall"
     },
     {
+      "name": "Kreis Warendorf, Schrägluftbilder 2019",
+      "license": "Datenlizenz Deutschland Namensnennung 2.0",
+      "url": "https://geoportal.kreis-warendorf.de/",
+      "used": "Shapes, heights and walls of three buildings, measured in the photos and in the 3D mesh made from them",
+      "unconfirmed": "The district has not said yet that this license includes the photos"
+    },
+    {
       "name": "Terrain Tiles (Mapzen, hosted by AWS)",
       "license": "Various open licenses",
       "url": "https://github.com/tilezen/joerd/blob/master/docs/attribution.md",

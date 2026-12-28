@@ -1,0 +1,14 @@
+{
+  "id": "w931362194",
+  "name": "Kreuzkirche, Anbau",
+  "shapeSources": [
+    "https://geoportal.kreis-warendorf.de/",
+    "https://www.opengeodata.nrw.de/produkte/geobasis/lusat/akt/dop/",
+    "https://www.openstreetmap.org/way/931362194"
+  ],
+  "notes": "No published height was found, so none is given as a fact. Heights and the roof are measured in the district's 3D mesh of 2019, and the walls in its oblique aerial photos of 2019 (Kreis Warendorf). An aerial photo of March 2026 (Geobasis NRW) shows the same roofs. The state's plain 3D model shows this roof about two meters too low, so the mesh and the photos were followed. Its walls can't be seen well in the photos, so they are left plain.",
+  "by": "LordV1st",
+  "sections": [
+    {"outline":[[51.79976019,8.20284718],[51.79975715,8.20293654],[51.79976323,8.20293726],[51.79979477,8.20294069],[51.79980152,8.20293274],[51.79980438,8.20285125]],"top":3.54,"wall":"#e8e6dc","roofColor":"#8d908b","windows":"none"}
+  ]
+}
