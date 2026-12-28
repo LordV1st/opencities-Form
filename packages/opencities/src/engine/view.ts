@@ -1321,8 +1321,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     if (was !== null) framed = { ...framed!, aloft: framed!.aloft + over() - was };
   };
   const probe = closest ? probeOf() : null;
-  /** The closest spot that people see at a pixel of the view, or null for the sky. */
-  const seenAt = (px: number, py: number) => { let seen = null as THREE.Vector3 | null; inYear(() => { seen = probe!.at(renderer, city.scene, camera, px, py, width, height); }); return seen; };
+  /** The closest spot that people see at a pixel of the view, or null for the sky. They see through the columns on areas and come closer to what is behind them. */
+  const seenAt = (px: number, py: number) => { let seen = null as THREE.Vector3 | null; const look = () => inYear(() => { seen = probe!.at(renderer, city.scene, camera, px, py, width, height); }); if (overlay) overlay.without(look); else look(); return seen; };
   /** The middle of what someone chose: the post of a charging station, the house of a wind turbine, the arms of a pylon or some modules of a solar plant. */
   const chosenSpot = () => (charging?.chosen ? charging.middle(charging.chosen, look) : turbines?.middle(camera.position) ?? power?.middle(camera.position) ?? solar?.middle ?? null);
   /** What the dot at a spot on the screen stands for. It lies over everything else, so people mean that and not what is behind it. */

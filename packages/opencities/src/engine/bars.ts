@@ -73,7 +73,8 @@ export function barsOf({ ground, dense, ...shared }: Host) {
       // The lid is a fan around its middle, where the edge is farthest away.
       const hub = put(middle.x, feet.reduce((sum, y) => sum + y, 0) / feet.length, middle.z, 1, near, near, near, tall), rim = ring.map((p, k) => put(p.x, feet[k], -p.y, 1, 0, 0, 0, tall));
       rim.forEach((r, k) => index.push(hub, r, rim[(k + 1) % rim.length]));
-      return blockOf(String(area), ring, Math.min(...feet) - DEEP, Math.max(...feet) + tall);
+      // Whoever is inside a column looks out of it, because its sides only show from outside.
+      return { ...blockOf(String(area), ring, Math.min(...feet) - DEEP, Math.max(...feet) + tall), open: true };
     });
     const g = new THREE.BufferGeometry().setIndex(index);
     for (const [key, list, size] of [["position", position, 3], ["aEdge", edge, 4], ["aColor", tint, 3], ["aBar", about, 2]] as const) g.setAttribute(key, new THREE.Float32BufferAttribute(list, size));

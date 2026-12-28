@@ -1003,6 +1003,13 @@ if (what === "einwohner") {
   await press("#back");
   await look({ at: [51.8262, 8.1437], facing: 20, distance: 420, rise: 0.6 });
   await shot(`${device}-nah`);
+  // People look through the columns, so they come down to the street and don't stop at a wall in the air.
+  await look({ at: [51.8262, 8.1437], facing: 0, distance: 1500, rise: 0.8 });
+  for (let k = 0; k < 24; k++) { await page.evaluate(() => window.oelde.zoom(1 / 1.2)); await wait(80); }
+  await wait(1500);
+  const { distance, lift } = await page.evaluate(() => { const { goal, lift } = window.oelde.gaze(); return { distance: goal.distance, lift }; });
+  expect(distance < 80 && lift < 40, `Coming closer to the town ends ${distance.toFixed(0)} m away from a spot ${lift.toFixed(0)} m above the ground`);
+  await shot(`${device}-strasse`);
   await press("#chips [aria-label='Wo Oelde wohnt ausschalten']");
   await settled(0);
   await page.evaluate(() => window.oelde.tap(0, 0));

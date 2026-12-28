@@ -165,6 +165,10 @@ test("a column stands on the ground, a tap meets the nearest one, and the chosen
   assert.deepEqual(tapped([49, 60, 500], [49, 50, -49], { x: 49, z: 200, far: 300 }), [], "a house stands in front of it");
   assert.deepEqual(tapped([49, 400, -900], [49, 20, -149], null), [1], "toward the sky behind it");
   assert.deepEqual(tapped([49, 400, -249], [49, 0, -249], { x: 49, z: -249, far: 400 }), [2], "that one has no column, so its ground counts");
+  assert.deepEqual(tapped([49, 60, -49], [49, 5, -149], { x: 49, z: -149, far: 114 }), [1], "whoever is inside a column looks out of it");
+  const columns = scene.children.find((c) => c.children.some((m) => m.geometry?.getAttribute("aEdge")));
+  sheet.without(() => assert.ok(!columns.visible));
+  assert.ok(columns.visible);
   sheet.choose(0);
   assert.equal(sheet.status().layers, 1, "only the color of the one without a column");
   sheet.step(0.1, 0);

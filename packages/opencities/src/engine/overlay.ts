@@ -184,6 +184,8 @@ export function overlayOf({ ground, surface, scene, uniforms, scale, dense, spot
       const p = seen(ray), column = on ? bars.under(ray, p?.far ?? Infinity) : null;
       return column !== null ? [column] : p ? at(p.x, p.z) : [];
     },
+    /** Does something while the columns are out of the way, such as finding what people see through them. */
+    without(act: () => void) { const { visible } = bars.group; bars.group.visible = false; try { act(); } finally { bars.group.visible = visible; } },
     /** `flow` is the time for what moves by itself. */
     step(dt: number, flow: number) {
       uDense.value = dense(); uOn.value += Math.sign(Number(on) - uOn.value) * Math.min(dt * 3, Math.abs(Number(on) - uOn.value));
