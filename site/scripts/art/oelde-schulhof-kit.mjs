@@ -11,7 +11,7 @@ const PHOTOS = "https://www.bezreg-koeln.nrw.de/geobasis-nrw/produkte-und-dienst
 // Loose ground: many small spots of two colors, and soft patches over them.
 const loose = (a, b, k, fine, wide = 0.5) => painted(256, 256, (u, v) => mix(rgb(a), rgb(b), (cloud(u, v, fine, k, 2) - 0.5) * 2.6 + 0.5 + (cloud(u, v, 3, k + 7, 3) - 0.5) * wide));
 // Leaves without a gap between them, for clipped hedges and bushes. `leaves` of the park has gaps, and a hedge made of it showed through.
-const foliage = (a, b, dark, k) => painted(256, 256, (u, v) => { const n = cloud(u, v, 10, k, 4), fine = cloud(u, v, 64, k + 9, 2); return mix(mix(rgb(a), rgb(b), n * 2.4 - 0.7), rgb(dark), 1.5 - fine * 2.6).map((c) => c + (fine - 0.5) * 60); });
+const leafy = (a, b, dark, k) => painted(256, 256, (u, v) => { const n = cloud(u, v, 10, k, 4), fine = cloud(u, v, 64, k + 9, 2); return mix(mix(rgb(a), rgb(b), n * 2.4 - 0.7), rgb(dark), 1.5 - fine * 2.6).map((c) => c + (fine - 0.5) * 60); });
 const words = (w, h, back, lines) => fromSvg(w, h, `<rect width="${w}" height="${h}" fill="${back}"/>${lines.map(([x, y, size, color, text, more = ""]) => `<text x="${x}" y="${y}" font-family="DejaVu Sans, Arial, sans-serif" font-weight="700" font-size="${size}" fill="${color}" ${more}>${text}</text>`).join("")}`);
 /** The pictures, by number. A model's file holds only those it shows. */
 const P = { wire: 0, sand: 1, chips: 2, log: 3, hedge: 4, slabs: 5, red: 6, ketteler: 7, clay: 8, grass: 9, strumpf: 10, asphalt: 11, setts: 12, paint: 13, turf: 14, sedum: 15, straw: 16, twigs: 17 };
@@ -20,7 +20,7 @@ const pictures = {
   // Tall dry grass, and a shrub in winter with hardly a leaf on it
   [P.straw]: tuft(320, 320, 190, 14, 23, ["#b7a56c", "#6f6a3a", "#c9b083"], 1.1), [P.twigs]: tuft(320, 320, 170, 0, 37, ["#94735a", "#4b392e", "#94735a"], 1.5),
   [P.turf]: loose("#4d7447", "#40643d", 61, 64, 0.3), [P.sedum]: loose("#7a6a45", "#59492f", 71, 30, 0.8),
-  [P.hedge]: foliage("#4d6436", "#6d8449", "#2c3b22", 2), [P.slabs]: paving("#a7a5a0", "#7d7b76", 6, 10), [P.red]: paving("#a35f4b", "#7e4e40", 6, 12), [P.grass]: loose("#6f8a45", "#8a9c58", 19, 40, 0.5),
+  [P.hedge]: leafy("#4d6436", "#6d8449", "#2c3b22", 2), [P.slabs]: paving("#a7a5a0", "#7d7b76", 6, 10), [P.red]: paving("#a35f4b", "#7e4e40", 6, 12), [P.grass]: loose("#6f8a45", "#8a9c58", 19, 40, 0.5),
   [P.ketteler]: words(1024, 256, "#2f3a44", [[512, 118, 74, "#f2f2ee", "Von-Ketteler-", 'text-anchor="middle"'], [512, 208, 74, "#f2f2ee", "Grundschule", 'text-anchor="middle"']]), [P.strumpf]: words(1024, 160, "#574f4b", [[512, 118, 118, "#f4f2ee", "Langstrümpfe", 'text-anchor="middle"']]),
 };
 const pic = (n, usual, under = DULL, tint = "#ffffff") => [PICTURE, tint, n, usual, under];
@@ -33,6 +33,8 @@ export const LOOK = {
 const firm = (look) => (look[0] === PICTURE ? look : pic(P.paint, look[1], look[0], look[1]));
 /** Wire mesh or a net in one color. */
 export const wire = (color) => pic(P.wire, color, METAL, color);
+/** The leaves of a hedge in another color, by `tint`. `usual` is the color it has from far away. */
+export const foliage = (tint, usual) => pic(P.hedge, usual, DULL, tint);
 
 /** Corners along a part of a circle, from one angle to another in degrees. */
 export const arc = (x, y, r, from, to, n = 12) => Array.from({ length: n + 1 }, (_, i) => { const a = rad(from + ((to - from) * i) / n); return [x + r * cos(a), y + r * sin(a)]; });
@@ -176,10 +178,10 @@ function yard(site, m, fine) {
     sign: (look, a, b, low, tall, posts = LOOK.zinc) => { const h = (high(a) + high(b)) / 2; m.board(look, flat(a), flat(b), h + low, h + low + tall, undefined, posts); if (posts) for (const p of [a, b]) rod(posts, [[...p, -0.1], [...p, low + tall + 0.05]], 0.035, { sides: 6 }); },
     /** A bed with shrubs of about this height. */
     shrubs: (ring, { tall = 0.7, many, look = LOOK.hedge, k = 1, bed = true } = {}) => { if (bed) Y.area(LOOK.soil, ring, 0.03); const c = chances(k * 977 + 13); for (const [x, y] of scattered(ring, many, c)) { const r = 0.42 + c() * 0.25, h = high([x, y]), t = tall * (0.7 + c() * 0.6); m.rock(look, disc(x, y, r, 6, c() * 60).map(flat), h - 0.1, h + t, { rough: 0.12, top: 0.35, step: 0.6, size: 1.2 }); } },
-    /** Three upright pictures that cross in the middle, such as a tuft of tall grass or a bare shrub. */
-    tuft: ([x, y], tall, wide, { look = LOOK.twigs, turn = 0 } = {}) => { for (const a of [0, 60, 120]) { const q = turned(x, y, turn + a), h = high([x, y]) - 0.05; m.sheet(look, flat(q([-wide / 2, 0])), flat(q([wide / 2, 0])), h, h + tall, [[0, 0.999], [0.999, 0.999], [0.999, 0], [0, 0]]); } },
+    /** Three upright pictures that cross in the middle, such as a tuft of tall grass or a bare shrub. The top of the picture is left out, because its foot would show there as dark dashes. */
+    tuft: ([x, y], tall, wide, { look = LOOK.twigs, turn = 0 } = {}) => { for (const a of [0, 60, 120]) { const q = turned(x, y, turn + a), h = high([x, y]) - 0.05; m.sheet(look, flat(q([-wide / 2, 0])), flat(q([wide / 2, 0])), h, h + tall, [[0, 0.999], [0.999, 0.999], [0.999, 0.04], [0, 0.04]]); } },
     /** A bed with such tufts. */
-    tufts: (ring, { tall = 0.9, many, look, k = 1, bed = true } = {}) => { if (bed) Y.area(LOOK.soil, ring, 0.03); const c = chances(k * 977 + 13); for (const p of scattered(ring, many, c, 0.6)) { const t = tall * (0.75 + c() * 0.5); Y.tuft(p, t, t * (1 + c() * 0.4), { look, turn: c() * 60 }); } },
+    tufts: (ring, { tall = 0.9, many, look, k = 1 } = {}) => { Y.area(LOOK.soil, ring, 0.03); const c = chances(k * 977 + 13); for (const p of scattered(ring, many, c, 0.6)) { const t = tall * (0.75 + c() * 0.5); Y.tuft(p, t, t * (1 + c() * 0.4), { look, turn: c() * 60 }); } },
     round: (look, list, r, o) => rod(look, list, r, { sides: 10, ...o }),
   };
   return Y;
