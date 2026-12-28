@@ -51,7 +51,7 @@ function foot(P, deg) {
   if (deg === EAST) return;
   for (const [a, b] of west ? [[-3.5, -2.86], [2.74, 3.5]] : [[-3.5, 3.5]]) { ledge(P, f, L.cap, a, b, 94.45, 0.16, { high: 0.3 }); ledge(P, f, L.cap, a, b, 89.5, 0.14, { high: 0.14, face: 1.2 }); }
   ledge(P, f, L.cap, -3.5, 3.5, 103.87, 0.22, { high: 0.28 });
-  if (!P.light) f.pane(L.ochre, -3.5, 3.5, 103.18, 103.42, 0.012);
+  if (!P.light) f.pane(L.ochre, -3.5, 3.5, 103.18, 103.42, 0.018);
   for (const a of LANCETS) lancet(P, f, a, west);
   clock(P, f);
   if (west) portal(P, f);
@@ -81,7 +81,7 @@ function clock(P, f) {
   const z = 112.12, r = 0.88, ring = disc(0, z, r, P.plain ? 12 : 36), uv = (u, h) => [0.5 + (u / r) * 0.499, 0.5 - ((h - z) / r) * 0.499];
   if (P.light) return f.sheet(L.black, ring, 0.04);
   // Blocks of ochre stone that the ring was let into.
-  if (!P.phone) for (let i = 0; i < 15; i++) { const a = (i / 15) * 2 * PI + 0.2, u = 1.02 * cos(a), h = z + 1.0 * sin(a), w = 0.13 + ((i * 7) % 5) * 0.022; f.pane(L.fill, u - w, u + w, h - 0.12, h + 0.12, 0.008); }
+  if (!P.phone) for (let i = 0; i < 15; i++) { const a = (i / 15) * 2 * PI + 0.2, u = 1.02 * cos(a), h = z + 1.0 * sin(a), w = 0.13 + ((i * 7) % 5) * 0.022; f.pane(L.fill, u - w, u + w, h - 0.12, h + 0.12, 0.018); }
   f.boss(L.ochre, [0, z], [[1.03, 0], [1.03, 0.06], [0.99, 0.09], [0.92, 0.09], [0.88, 0.03]], { sides: P.phone ? 16 : 36 });
   f.sheet(L.dial, ring, 0.035, { uv });
   for (const [deg, l, w, d] of [[305, 0.5, 0.085, 0.07], [60, 0.76, 0.06, 0.09]]) { const [s, c] = [sin(rad(deg)), cos(rad(deg))]; f.bar(L.gold, [-s * 0.16, z - c * 0.16], [s * l, z + c * l], w, d - 0.02, d); }
@@ -177,7 +177,7 @@ function belfry(P, deg) {
   const a = WINDOW, d = -0.46, W = standing(f), inner = a.ring(-0.4, n, 116.5);
   mold(P, f, L.dark, a, P.phone ? [[-0.4, -0.55], [-0.4, -0.42], [-0.28, -0.3], [-0.15, -0.14], [0, 0]] : [[-0.4, -0.6], [-0.4, -0.42], [-0.35, -0.41], [-0.31, -0.3], [-0.23, -0.29], [-0.19, -0.16], [-0.12, -0.15], [-0.08, -0.05], [0, 0]], { n });
   // Large blocks fill the narrow strips between the window and the corners.
-  for (const s of [-1, 1]) { const [p, q] = s < 0 ? [-1.32, -1.1] : [1.1, 1.32]; f.pane(L.fill, p, q, 116.12, 121.1, 0.006); f.pane(L.fill, s < 0 ? -1.32 : 0.86, s < 0 ? -0.86 : 1.32, 115, 116.12, 0.006); f.pane(L.fill, s < 0 ? -0.5 : 0.17, s < 0 ? -0.17 : 0.5, 124.78, 125.02, 0.006); }
+  for (const s of [-1, 1]) { const [p, q] = s < 0 ? [-1.32, -1.1] : [1.1, 1.32]; f.pane(L.fill, p, q, 116.12, 121.1, 0.018); f.pane(L.fill, s < 0 ? -1.32 : 0.86, s < 0 ? -0.86 : 1.32, 115, 116.12, 0.018); f.pane(L.fill, s < 0 ? -0.5 : 0.17, s < 0 ? -0.17 : 0.5, 124.78, 125.02, 0.018); }
   sill(P, f, L.dark, 0, [1.1, 0.03, 116.12], [0.7, d + 0.06, 116.55]);
   // Three lights with tracery over them, and slats behind.
   const lights = [-0.465, 0, 0.465].map((o) => light(o, 0.19, 116.58, 120.85, 121.24, 0.06, P.phone ? 6 : 14)), eyes = P.phone ? [foil(0, 121.8, 3, 0.2, 0.2, 90, 12)] : [foil(-0.31, 121.55, 3, 0.09, 0.115, 90, 18), foil(0.31, 121.55, 3, 0.09, 0.115, 90, 18), foil(0, 122.02, 4, 0.1, 0.11, 45, 20)];
@@ -207,7 +207,7 @@ function turret(P, deg) {
       const f = P.wall(G, p[k], p[k + 1]), c = f.long / 2;
       if (k === 0 || k === 4) { f.field(L.dark, 0, f.long, z0, z1); continue; }
       const niche = pointed(c, f.long * 0.27, sill, top - 0.5, top - 0.14);
-      if (P.phone) { f.field(L.dark, 0, f.long, z0, z1); f.sheet(L.dark, niche.ring(0, 3), 0.01, { tint: "#574f49" }); continue; }
+      if (P.phone) { f.field(L.dark, 0, f.long, z0, z1); f.sheet(L.dark, niche.ring(0, 3), 0.018, { tint: "#574f49" }); continue; }
       pierced(P, f, L.dark, 0, f.long, z0, z1, [niche], { n: 5, step: 9 });
       recess(P, f, L.dark, niche.ring(0, 5), 0.17, { tint: "#b5aca0", back: "#857c72" });
     }

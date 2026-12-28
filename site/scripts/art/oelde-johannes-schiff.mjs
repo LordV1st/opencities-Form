@@ -29,7 +29,7 @@ function tall(P, f, { c, w, z0, zs, zt, lights = 2, deep = 0.46, inside = 0.36, 
   const a = pointed(c, w, z0, zs, zt), low = door ?? z0;
   if (P.light) return f.sheet({ kind: 8, color: L.glass.flat }, a.ring(-0.25, 3, low), 0.03);
   const n = P.phone ? 3 : 7, d = -deep, half = w - inside, up = low + (door ? 0 : 0.42), foot = zs - 0.1, one = (2 * half) / lights;
-  mold(P, f, L.ochre, a, P.phone ? [[-inside, d - 0.1], [-inside, d], [0, 0.006], [band, 0.006]] : [[-inside, d - 0.12], [-inside, d], [-inside * 0.72, d + 0.03], [-inside * 0.55, d * 0.55], [-inside * 0.3, d * 0.5], [-0.05, -0.05], [0, 0.006], [band, 0.006]], { n });
+  mold(P, f, L.ochre, a, P.phone ? [[-inside, d - 0.1], [-inside, d], [0, 0.018], [band, 0.018]] : [[-inside, d - 0.12], [-inside, d], [-inside * 0.72, d + 0.03], [-inside * 0.55, d * 0.55], [-inside * 0.3, d * 0.5], [-0.05, -0.05], [0, 0.018], [band, 0.018]], { n });
   if (!door) sill(P, f, L.cap, c, [w, 0.03, low], [half, d, up]);
   const inner = a.ring(-inside, n, up - 0.1), at = (i) => c - half + one * (i + 0.5), top = zs + one * 0.42, front = d + 0.03, back = d - 0.08, r = min(half * 0.5, (a.peak(-inside) - top) * 0.44), eye = top + r * 0.95;
   f.sheet(L.glass, inner, d - 0.1);
@@ -58,7 +58,7 @@ function hatch(P, x, y, up, wide = 0.55) {
   if (P.light) return;
   const o = wide / 2, ring = (r) => rect(x - r, y - r, x + r, y + r), over = (h) => (a, b) => up(a, b) + h;
   ring(o).forEach((p, i, all) => { const q = all[(i + 1) % 4]; P.quad(L.zinc, [[...p, up(...p) - 0.1], [...q, up(...q) - 0.1], [...q, up(...q) + 0.12], [...p, up(...p) + 0.12]].map(J)); });
-  P.plate(J, { kind: 5, color: "#b9bec2" }, ring(o), over(0.12)); P.plate(J, L.pane, ring(o - 0.07), over(0.13));
+  P.plate(J, { kind: 5, color: "#b9bec2" }, ring(o), over(0.12)); P.plate(J, L.pane, ring(o - 0.07), over(0.14));
 }
 /** A whole wall from `z0` up to an edge that slopes: `top` gives its height at every `u`. It is cut into strips, so that soft shade has corners to lie on. */
 function under(P, f, look, z0, top) {
@@ -113,7 +113,7 @@ function front(P) {
     tall(P, f, { ...window, door: 92.05, inside: 0.45, deep: 0.7, band: 0.12 }); doorway(P, f, c, 0.85, 91.85, -0.7);
     for (const q of small) {
       if (P.plain) f.sheet(L.pane, q.ring(0, 3), 0.02);
-      else { mold(P, f, L.ochre, q, [[-0.13, -0.34], [-0.13, -0.2], [0, 0.006], [0.1, 0.006]], { n: 5 }); f.sheet(L.leaded, q.ring(-0.13, 5), -0.32); f.box(L.cap, q.c - 0.4, q.c + 0.4, q.z0 - 0.12, q.z0 + 0.02, -0.34, 0.07); }
+      else { mold(P, f, L.ochre, q, [[-0.13, -0.34], [-0.13, -0.2], [0, 0.018], [0.1, 0.018]], { n: 5 }); f.sheet(L.leaded, q.ring(-0.13, 5), -0.32); f.box(L.cap, q.c - 0.4, q.c + 0.4, q.z0 - 0.12, q.z0 + 0.02, -0.34, 0.07); }
     }
     // The parapet: its back over the roof, and the stones on top.
     const B = (e) => 10.85 - s * e; back.sheet(L.low, [[B(far), 101.7], [B(4.45), z(4.45) - 1.2], [B(4.45), z(4.45)], [B(10.4), 103.5], [B(far), 103.5]]);
@@ -142,7 +142,7 @@ function roof(P) {
 function gable(P) {
   const f = P.wall(J, [EAST, southAt(EAST)], [EAST, northAt(EAST)]), y = (u) => southAt(EAST) + u, line = (u) => roofAt(EAST, y(u)) - 0.05, mid = RIDGE.y - southAt(EAST), hole = [[3.3, 103.5], [4.1, 103.5], [4.1, 104.2], [3.9, 104.36], [3.5, 104.36], [3.3, 104.2]];
   f.sheet(L.lime, [[0, EAVES - 0.1], [f.long, EAVES - 0.1], [f.long, line(f.long)], [mid, line(mid)], [0, line(0)]], 0.03, { holes: P.plain ? [] : [hole] });
-  f.field(L.gray, 0, f.long, LOW, EAVES - 0.1); side(P, f, L.corner, [f.long - 0.5, 0.004], [f.long, 0.004], 0.5, 1, LOW, EAVES - 0.1);
+  f.field(L.gray, 0, f.long, LOW, EAVES - 0.1); side(P, f, L.corner, [f.long - 0.5, 0.018], [f.long, 0.018], 0.5, 1, LOW, EAVES - 0.1);
   if (P.light) return;
   recess(P, f, L.black, hole, 0.3, { d: 0.03 }); f.sweep(L.ochre, [[0, EAVES - 0.1], [f.long, EAVES - 0.1]], [[-0.1, 0], [-0.08, 0.1], [0.02, 0.1], [0.08, 0.03]]);
   // Tiles cover the edge of the roof.
@@ -165,7 +165,7 @@ function wing(P) {
 /** A wall of concrete boxes in rows. `glazed` gives 1 for a box with a pane at its back, 2 for a pane in a wooden frame and 0 for none, and `skip` leaves some boxes out. */
 function honeycomb(P, f, u0, z0, w, h, n, rows, { deep = 0.24, glazed, skip = () => false }) {
   const rib = 0.045, pane = { kind: 8, color: "#3f4a54" }, shade = { ...CONCRETE, color: tone(CONCRETE.color, 0.9) };
-  if (P.phone) { f.pane(CONCRETE, u0, u0 + n * w, z0, z0 + rows * h, 0); for (let i = 0; i < n; i++) for (let j = 0; j < rows; j++) if (!skip(i, j)) f.pane(glazed(i, j) ? pane : { ...CONCRETE, color: tone(CONCRETE.color, 0.72) }, u0 + i * w + rib, u0 + (i + 1) * w - rib, z0 + j * h + rib, z0 + (j + 1) * h - rib, 0.01); return; }
+  if (P.phone) { f.pane(CONCRETE, u0, u0 + n * w, z0, z0 + rows * h, 0); for (let i = 0; i < n; i++) for (let j = 0; j < rows; j++) if (!skip(i, j)) f.pane(glazed(i, j) ? pane : { ...CONCRETE, color: tone(CONCRETE.color, 0.72) }, u0 + i * w + rib, u0 + (i + 1) * w - rib, z0 + j * h + rib, z0 + (j + 1) * h - rib, 0.018); return; }
   for (let i = 0; i <= n; i++) f.pane(CONCRETE, u0 + i * w - (i ? rib : 0), u0 + i * w + (i < n ? rib : 0), z0, z0 + rows * h, 0);
   for (let j = 0; j <= rows; j++) for (let i = 0; i < n; i++) f.pane(CONCRETE, u0 + i * w + rib, u0 + (i + 1) * w - rib, z0 + j * h - (j ? rib : 0), z0 + j * h + (j < rows ? rib : 0), 0);
   for (let i = 0; i < n; i++) for (let j = 0; j < rows; j++) { if (skip(i, j)) continue; const q = [u0 + i * w + rib, u0 + (i + 1) * w - rib, z0 + j * h + rib, z0 + (j + 1) * h - rib]; f.reveal(shade, ...q, 0, deep); f.pane(glazed(i, j) ? pane : shade, ...q, -deep); if (glazed(i, j) === 2) f.ring({ kind: 7, color: "#a98a60" }, ...q, 0.05, -deep, -deep + 0.05, { skip: "" }); }

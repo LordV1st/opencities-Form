@@ -197,7 +197,7 @@ export function pinnacle(P, F, look, [x, y], deg, w, z0, z1, zt, { h, rows, leaf
   if (P.light) return P.turned(G, look, [0, 0], [[r * 1.2, z1], [0, zt]], { sides: 4, soft: false });
   for (const [a, b] of [[[r, -r], [r, r]], [[r, r], [-r, r]], [[-r, r], [-r, -r]], [[-r, -r], [r, -r]]]) {
     const f = P.wall(G, a, b); gablet(P, f, look, 0, w, z1, h, -r, 0);
-    if (!P.phone) for (const [p, q] of steps) { const o = light(r, w * 0.24, p, q - w * 0.35, q, w * 0.07); f.sheet(look, o, 0.004, { tint: "#5d5650" }); f.ring(look, r - w * 0.3, r + w * 0.3, p - 0.06, q + 0.08, w * 0.06, 0, 0.025, { skip: "" }); }
+    if (!P.phone) for (const [p, q] of steps) { const o = light(r, w * 0.24, p, q - w * 0.35, q, w * 0.07); f.sheet(look, o, 0.018, { tint: "#5d5650" }); f.ring(look, r - w * 0.3, r + w * 0.3, p - 0.06, q + 0.08, w * 0.06, 0, 0.025, { skip: "" }); }
   }
   spire(P, G, look, [0, 0], z1 + h * 0.35, zt - top * 2.1, r * 0.92, w * 0.11, { sides: 4, turn: 45, rows, leaf, top, low: 0.16 });
 }
