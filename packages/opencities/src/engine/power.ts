@@ -11,7 +11,7 @@ export type Line = PowerLine & { kind: LineKind; color: string; long: number };
 export type PylonFacts = Omit<Pylon, "lines" | "on"> & { lines: Line[]; pulls: boolean; next: { id: string; far: number }[] };
 export type Power = ReturnType<typeof powerOf>;
 type Host = {
-  file: PowerFile; ground: Ground; scene: THREE.Scene; uniforms: Record<string, THREE.IUniform>; scale: THREE.IUniform<number>; dense: () => number;
+  file: PowerFile; /** How high above the sea the map's zero is. */ low: number; ground: Ground; scene: THREE.Scene; uniforms: Record<string, THREE.IUniform>; scale: THREE.IUniform<number>; dense: () => number;
   /** From latitude and longitude to meters east and south of the middle of the map. */
   spot: (at: [lat: number, lon: number]) => [x: number, z: number];
   still: boolean; wake: () => void;
@@ -26,33 +26,35 @@ const FINE = 750, CLOSE = 520, SHADE = 1600;
 const MOVE = 30;
 /** Half the thickness of the wires, in meters, and half the way between the four that carry 380 kilovolts together. */
 const WIRE = 0.012, TOP = 0.009, APART = 0.2;
+/** How far the legs go into the ground, which isn't level around them, in meters. */
+const DEEP = 0.5;
 /** How many pieces a wire is drawn in. */
 const PIECES = 16;
 /** And in how many a tap looks for one. */
 const PARTS = 8;
 
 /** `host` is the pylon that arms are fixed to, and for all others the pylon itself. That is the one that people count and choose. */
-type Standing = { pylon: Pylon; type: PylonType; paint: number; x: number; z: number; foot: number; matrix: THREE.Matrix4; hooks: [number, number, number][]; /** How the ground rises east and south of it, along its shadow. */ lean: [number, number]; host: Standing };
+type Standing = { pylon: Pylon; type: PylonType; paint: number; x: number; /** Its lowest arm. */ y: number; z: number; foot: number; matrix: THREE.Matrix4; hooks: [number, number, number][]; /** How the ground rises east and south of it, along its shadow. */ lean: [number, number]; host: Standing };
 /** A wire or a part of one: from where to where, how far it hangs through, the part of its way that is drawn, half its thickness, its color, and 1 for an insulator. */
 type Cord = [from: number[], to: number[], sag: number, start: number, end: number, half: number, paint: number, string: number];
 
 /** The power lines of a place: each pylon with the shape that a laser scan saw, and the wires between them. */
-export function powerOf({ file, ground, scene, uniforms, scale, dense, spot, still, wake }: Host) {
+export function powerOf({ file, low, ground, scene, uniforms, scale, dense, spot, still, wake }: Host) {
   const group = new THREE.Group(), trash: { dispose(): void }[] = [], keep = <T extends { dispose(): void }>(t: T) => { trash.push(t); return t; }, v = new THREE.Vector3();
   scene.add(group);
   const uDense = { value: 1 }, uAsked = { value: 0 }, paint = { ...uniforms, uScale: scale, uDense, uAsked, uReach: { value: SHADE }, uPaints: { value: PAINTS.map(([, c]) => new THREE.Vector3(...c)) } };
 
   const all: Standing[] = file.pylons.map((pylon) => {
-    const [x, z] = spot(pylon.at), type = file.types[pylon.type], t = (pylon.turn * Math.PI) / 180;
-    const matrix = new THREE.Matrix4().makeBasis(new THREE.Vector3(Math.cos(t), 0, Math.sin(t)), new THREE.Vector3(0, 1, 0), new THREE.Vector3(-Math.sin(t), 0, Math.cos(t))).setPosition(x, pylon.arm, z);
-    return { pylon, type, paint: Math.min(...pylon.lines.map((l) => paintOf(kindOf(file.lines[l])))), x, z, foot: ground(x, z), matrix, hooks: hooksOf(type, [x, pylon.arm, z], pylon.turn), lean: [0, 0] } as unknown as Standing;
+    const [x, z] = spot(pylon.at), y = pylon.arm - low, type = file.types[pylon.type], t = (pylon.turn * Math.PI) / 180;
+    const matrix = new THREE.Matrix4().makeBasis(new THREE.Vector3(Math.cos(t), 0, Math.sin(t)), new THREE.Vector3(0, 1, 0), new THREE.Vector3(-Math.sin(t), 0, Math.cos(t))).setPosition(x, y, z);
+    return { pylon, type, paint: Math.min(...pylon.lines.map((l) => paintOf(kindOf(file.lines[l])))), x, y, z, foot: ground(x, z), matrix, hooks: hooksOf(type, [x, y, z], pylon.turn), lean: [0, 0] } as unknown as Standing;
   });
   for (const s of all) s.host = s.pylon.on === undefined ? s : all[s.pylon.on];
   const every = all.filter((s) => s.host === s);
 
   /** All bars of a kind of pylon as one shape, two triangles for each. */
-  const shapeOf = (type: PylonType, fine: boolean) => {
-    const bars = barsOf(type, fine), g = keep(new THREE.BufferGeometry()), corners = [[-1, 0], [1, 0], [-1, 1], [1, 1]];
+  const shapeOf = (type: PylonType, fine: boolean, down: number) => {
+    const bars = barsOf(type, fine, down), g = keep(new THREE.BufferGeometry()), corners = [[-1, 0], [1, 0], [-1, 1], [1, 1]];
     g.setAttribute("position", new THREE.Float32BufferAttribute(bars.flatMap(({ a }) => corners.flatMap(() => a)), 3));
     g.setAttribute("aTo", new THREE.Float32BufferAttribute(bars.flatMap(({ b }) => corners.flatMap(() => b)), 3));
     g.setAttribute("aBar", new THREE.Float32BufferAttribute(bars.flatMap(({ half, kind }) => corners.flatMap(([edge, end]) => [edge, end, half, kind])), 4));
@@ -84,8 +86,8 @@ export function powerOf({ file, ground, scene, uniforms, scale, dense, spot, sti
   };
   let chosen: Standing | null = null;
   const kinds = Object.entries(file.types).map(([name, type]) => {
-    const list = all.filter((s) => s.pylon.type === name), far = shapeOf(type, false), standing = (shape: THREE.BufferGeometry) => crowd(shape, steel, list.length, 11, "aLook", 2, (s) => [s.paint, Number(s.host === chosen)]);
-    return { list, fine: standing(shapeOf(type, true)), far: standing(far), shade: crowd(far, shade, list.length, 6.1, "aFoot", 3, (s) => [s.foot, ...s.lean]) };
+    const list = all.filter((s) => s.pylon.type === name), down = Math.min(...list.map((s) => s.foot - s.y)) - DEEP, far = shapeOf(type, false, down), standing = (shape: THREE.BufferGeometry) => crowd(shape, steel, list.length, 11, "aLook", 2, (s) => [s.paint, Number(s.host === chosen)]);
+    return { list, fine: standing(shapeOf(type, true, down)), far: standing(far), shade: crowd(far, shade, list.length, 6.1, "aFoot", 3, (s) => [s.foot, ...s.lean]) };
   });
 
   // The wires. What only shows up close is written anew for the spans around the camera.
@@ -105,7 +107,7 @@ export function powerOf({ file, ground, scene, uniforms, scale, dense, spot, sti
     const [a, b, line] = [all[span[0]], all[span[1]], file.lines[span[2]]], own = kindOf(line), [dx, dz] = [b.x - a.x, b.z - a.z], long = Math.hypot(dx, dz);
     // The region's wires on the pylons of a bigger line keep their own color.
     const wires = wiresOf(a, b, span).map((w) => ({ ...w, paint: paintOf(own === "long" && w.kv && !bundled(w.kv) ? "region" : own) }));
-    const middle = (s: Standing) => [s.x, s.pylon.arm + Math.max(0, ...s.type.arms.map(([h]) => h)) / 2, s.z];
+    const middle = (s: Standing) => [s.x, s.y + Math.max(0, ...s.type.arms.map(([h]) => h)) / 2, s.z];
     return { a, b, line, long, wires, side: [-dz / long, dx / long], paint: paintOf(own), from: middle(a), to: middle(b), sag: span[3] };
   });
   type Wire = (typeof spans)[number]["wires"][number];
@@ -129,8 +131,8 @@ export function powerOf({ file, ground, scene, uniforms, scale, dense, spot, sti
     }
     return out;
   }));
-  /** Where a wire is pulled from both sides, the current goes around the pylon in a loop below the arm. */
-  const loops = [...pulled.values()].filter(({ spots }) => spots.length === 2).map(({ at, w, spots: [from, to] }) => ({ at, cord: [from, to, bundled(w.kv) ? 3.4 : 1.9, 0, 1, WIRE, w.paint, 0] as Cord }));
+  /** Where a wire is pulled from two sides or more, the current goes around the pylon in a loop below the arm. */
+  const loops = [...pulled.values()].flatMap(({ at, w, spots: [from, ...others] }) => others.map((to) => ({ at, cord: [from, to, bundled(w.kv) ? 3.4 : 1.9, 0, 1, WIRE, w.paint, 0] as Cord })));
   const fineCords = cords(wirePaint, extras.reduce((sum, l) => sum + l.length, loops.length), 11.5);
 
   // The routes and a dot over each pylon, while people look at them.
@@ -140,20 +142,20 @@ export function powerOf({ file, ground, scene, uniforms, scale, dense, spot, sti
   const dots = keep(dotsOf({ dots: every.map((s) => ({ at: new THREE.Vector3(s.x, s.foot + (s.pylon.tall ?? 0) + 5, s.z), wide: s.paint ? 9 : 11, planned: false, paint: PAINTS[s.paint][1] })), from: [450, 900], dense: uDense, asked: uAsked, show: { value: 1 } }));
   group.add(dots.points);
 
-  const eye = new THREE.Vector3(Infinity, 0, 0), sun = new THREE.Vector3(), farFrom = (s: Standing, p: THREE.Vector3) => Math.hypot(s.x - p.x, s.pylon.arm - p.y, s.z - p.z);
-  let near: Standing[] = [];
+  const eye = new THREE.Vector3(Infinity, 0, 0), sun = new THREE.Vector3(), farFrom = (s: Standing, p: THREE.Vector3) => Math.hypot(s.x - p.x, s.y - p.y, s.z - p.z);
+  let near: Standing[] | null = null;
   /** Sorts the pylons and wires by how far they are from the camera. Only what changes sides is written again, or everything if `anew`. */
   const sort = (anew = false) => {
     for (const { list, fine, far, shade } of kinds) { const off = list.map((s) => farFrom(s, eye)); fine(list.filter((_, i) => off[i] < FINE), anew); far(list.filter((_, i) => off[i] >= FINE), anew); shade(list.filter((_, i) => off[i] < SHADE), anew); }
     const now = all.filter((s) => farFrom(s, eye) < CLOSE);
-    if (now.length === near.length && now.every((s, i) => s === near[i])) return;
+    if (now.length === near?.length && now.every((s, i) => s === near![i])) return;
     near = now;
     fineCords.lay([...spans.flatMap((s, k) => (now.includes(s.a) || now.includes(s.b) ? extras[k] : [])), ...loops.flatMap(({ at, cord }) => (now.includes(at) ? [cord] : []))]);
   };
   const lines: Line[] = file.lines.map((line) => { const kind = kindOf(line); return { ...line, kind, color: `#${new THREE.Color(...PAINTS[paintOf(kind)][1]).getHexString(THREE.LinearSRGBColorSpace)}`, long: spans.reduce((sum, s) => sum + (s.line === line ? s.long : 0), 0) }; });
   const told = every.map((s): PylonFacts => ({
-    ...s.pylon, lines: [...new Set(all.flatMap((q) => (q.host === s ? q.pylon.lines : [])))].map((l) => lines[l]), pulls: pulls(s.type),
-    next: spans.flatMap(({ a, b, long }) => (a.host === s ? [{ id: b.pylon.id, far: long }] : b.host === s ? [{ id: a.host.pylon.id, far: long }] : [])),
+    ...s.pylon, lines: s.pylon.lines.map((l) => lines[l]), pulls: pulls(s.type),
+    next: spans.flatMap(({ a, b, long }) => (a.host === s ? [{ id: b.host.pylon.id, far: long }] : b.host === s ? [{ id: a.host.pylon.id, far: long }] : [])),
   }));
   let asked = false;
   return {
@@ -180,13 +182,13 @@ export function powerOf({ file, ground, scene, uniforms, scale, dense, spot, sti
     /** The pylon at a spot on the screen, in pixels from the top left, and how far away it is. While people look at the lines, a tap on one gives the pylon that is nearer to it. */
     under(px: number, py: number, camera: THREE.PerspectiveCamera, width: number, height: number, slack: number): { id: string; far: number; /** What its dot stands for, when that is what is there. */ dot?: THREE.Vector3 } | null {
       const dot = dots.under(camera, [px, py, width, height]);
-      if (dot) { const s = every[dot.i]; return { id: s.pylon.id, far: dot.far, dot: new THREE.Vector3(s.x, s.pylon.arm, s.z) }; }
+      if (dot) { const s = every[dot.i]; return { id: s.pylon.id, far: dot.far, dot: new THREE.Vector3(s.x, s.y, s.z) }; }
       const onScreen = (x: number, y: number, z: number) => { v.set(x, y, z).project(camera); return v.z > 1 ? null : ([(v.x * 0.5 + 0.5) * width, (0.5 - v.y * 0.5) * height] as const); }, per = height / (2 * Math.tan((camera.fov * Math.PI) / 360));
       /** How far the spot is from a line on the screen, in pixels, and how far along it. */
       const offLine = (a: readonly [number, number], b: readonly [number, number]) => { const [dx, dy] = [b[0] - a[0], b[1] - a[1]], t = Math.min(1, Math.max(0, ((px - a[0]) * dx + (py - a[1]) * dy) / (dx * dx + dy * dy || 1))); return [Math.hypot(a[0] + dx * t - px, a[1] + dy * t - py), t] as const; };
       let best: { id: string; far: number } | null = null, near = 1;
       for (const s of every) {
-        const far = camera.position.distanceTo(v.set(s.x, s.pylon.arm, s.z)), top = onScreen(s.x, s.foot + (s.pylon.tall ?? 0), s.z), foot = onScreen(s.x, s.foot, s.z);
+        const far = camera.position.distanceTo(v.set(s.x, s.y, s.z)), top = onScreen(s.x, s.foot + (s.pylon.tall ?? 0), s.z), foot = onScreen(s.x, s.foot, s.z);
         // From far away it is only a few pixels tall, and people mean what is behind it.
         if (!top || !foot || Math.hypot(top[0] - foot[0], top[1] - foot[1]) < 14) continue;
         const off = offLine(top, foot)[0] / ((1.6 * per) / far + slack);
@@ -200,8 +202,8 @@ export function powerOf({ file, ground, scene, uniforms, scale, dense, spot, sti
           if (!a || !b) continue;
           const [off, t] = offLine(a, b), one = off / (3 + slack);
           if (one >= near) continue;
-          const { host } = (i + t) / PARTS < 0.5 ? s.a : s.b;
-          near = one; best = { id: host.pylon.id, far: camera.position.distanceTo(v.set(host.x, host.pylon.arm, host.z)) };
+          const part = (i + t) / PARTS;
+          near = one; best = { id: (part < 0.5 ? s.a : s.b).host.pylon.id, far: camera.position.distanceTo(v.set(...hanging(s.from, s.to, s.sag, part))) };
         }
       }
       return best;

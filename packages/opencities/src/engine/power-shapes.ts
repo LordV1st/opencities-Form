@@ -8,7 +8,7 @@ export type Hook = [across: number, high: number, kv: number, hold: Hold];
 export type PylonType = { /** Height and half the width of the shaft, from the bottom up. Empty for arms on another pylon's shaft. */ shaft: [high: number, half: number][]; /** Height, how far it reaches to each side, and how far above it its upper bars begin at the shaft. */ arms: [high: number, reach: number, rise: number][]; wires: Hook[] };
 /** `kv` are its voltages, the highest first, `by` whose it is, and `runs` between which places it goes. */
 export type PowerLine = { id: string; kv: number[]; /** It carries the current of the railway. */ rail?: true; by: string[]; runs: { kv: number; name: string }[] };
-/** `turn` is the compass direction of its wires, `arm` the height of its lowest arm above the map's zero, and `tall` its height above the ground, all in degrees and meters. */
+/** `turn` is the compass direction of its wires, `arm` the height of its lowest arm above the sea, and `tall` its height above the ground, all in degrees and meters. */
 export type Pylon = { id: string; type: string; at: [lat: number, lon: number]; turn: number; arm: number; lines: number[]; number?: string; tall?: number; /** Arms that are fixed to the pylon with this place in the list. */ on?: number };
 /** Two pylons, the line between them, how far its wires hang through in the middle and how far the one at the top does, in meters. The last one says which wires belong together, where that isn't the same place in both lists. */
 export type Span = [from: number, to: number, line: number, sag: number, topSag: number, pairs?: [number, number][]];
@@ -41,9 +41,9 @@ export const thickOf = (kv: number) => (bundled(kv) ? 0.1 : 0.085);
 /** Whether its wires end at it and begin again, which takes the pull of them. The others only carry their weight. */
 export const pulls = (type: PylonType) => type.wires.some(([, , , hold]) => hold === "pull");
 
-/** All bars of a kind of pylon, with the wires' insulators. x is to the right, y up from the lowest arm, and z back along the line. `fine` has every bar, and without it only those that show from far away. */
-export function barsOf(type: PylonType, fine: boolean): Bar[] {
-  const bars: Bar[] = [], { shaft, arms } = type, add = (a: Spot, b: Spot, half: number, kind: 0 | 1 = 0) => bars.push({ a, b, half, kind });
+/** All bars of a kind of pylon, with the wires' insulators. x is to the right, y up from the lowest arm, and z back along the line. `fine` has every bar, and without it only those that show from far away. `down` is how far the legs reach, if that is lower than anybody measured. */
+export function barsOf(type: PylonType, fine: boolean, down = 0): Bar[] {
+  const bars: Bar[] = [], { arms } = type, shaft = type.shaft.length && down < type.shaft[0][0] ? [[down, halfAt(type.shaft, down)] as [number, number], ...type.shaft] : type.shaft, add = (a: Spot, b: Spot, half: number, kind: 0 | 1 = 0) => bars.push({ a, b, half, kind });
   const corner = (high: number, i: number): Spot => { const w = halfAt(shaft, high); return [[1, 1, -1, -1][i % 4] * w, high, [1, -1, -1, 1][i % 4] * w]; };
   const heavy = shaft.length ? 0.03 + 0.032 * halfAt(shaft, 0) : 0.07, thin = heavy * 0.5;
   if (shaft.length) {

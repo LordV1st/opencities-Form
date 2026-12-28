@@ -27,25 +27,34 @@ const elements = [
   { type: "way", id: 10, nodes: [1, 2, 3, 7], tags: { power: "line", voltage: "110000;380000", operator: "Netz GmbH;Strom AG", name: "Adorf - Bestadt Nord" } }, { type: "way", id: 11, nodes: [4, 2], tags: { power: "line", voltage: "110000", frequency: "16.7", operator: "Bahn GmbH" } },
   { type: "relation", id: 20, tags: { route: "power", voltage: "380000", name: "Adorf - Cedorf Süd+Nord", operator: "Netz" }, members: [{ type: "way", ref: 10 }] },
 ];
-const file = () => { const { gone, missing, ...f } = joined(scan, elements, { low: 50, on: ([lat]) => lat < 51.809 }); return { source: "OpenStreetMap contributors", license: "ODbL-1.0", scan: scan.source, read: "2026-12-28", flown: scan.flown, ...f }; };
+const file = () => { const { gone, missing, ...f } = joined(scan, elements, ([lat]) => lat < 51.809); return { source: "OpenStreetMap contributors", license: "ODbL-1.0", scan: scan.source, read: "2026-12-28", flown: scan.flown, ...f }; };
 
 test("the map says whose a line is and where it goes", () => {
-  const { gone, missing, lines, pylons, spans } = joined(scan, elements, { low: 50, on: ([lat]) => lat < 51.809 });
+  const { gone, missing, lines, pylons, spans } = joined(scan, elements, ([lat]) => lat < 51.809);
   assert.deepEqual(lines[0], { id: "w10", kv: [380, 110], by: ["Netz"], runs: [{ kv: 380, name: "Adorf – Cedorf" }] }, "a circuit knows more than its line");
   assert.deepEqual(lines[1], { id: "w11", kv: [110], rail: true, by: ["Bahn"], runs: [] });
   assert.deepEqual(lineOf(elements[2], []).runs, [{ kv: 380, name: "Adorf – Bestadt" }], "without a circuit the name of the line has to do");
   assert.equal(numberOf("4373 M 71"), "71"); assert.equal(numberOf("7774"), "7774"); assert.equal(numberOf(undefined), undefined);
   assert.deepEqual(gone, ["n3 to n9"], "the map has no line between them"); assert.deepEqual(missing, ["n7"], "nobody measured this one");
   assert.deepEqual(pylons.map((p) => p.id), ["n1", "n2", "n3", "n2-branch", "n4"], "without the one that has no line");
-  assert.equal(pylons[0].arm, 30, "over the map's zero, which is 50 meters above the sea"); assert.equal(pylons[3].on, 1); assert.deepEqual(spans[2], [3, 4, 1, 4, 0, [[0, 1]]]);
+  assert.equal(pylons[0].arm, 80, "above the sea, so it stays right when the map's zero moves"); assert.deepEqual(pylons[1].lines, [0, 1], "with the line on its extra arms"); assert.equal(pylons[3].on, 1); assert.deepEqual(spans[2], [3, 4, 1, 4, 0, [[0, 1]]]);
+});
+
+test("odd answers of the map don't break the file", () => {
+  const circuit = (voltage) => [{ tags: { route: "power", name: "Adorf - Bestadt", ...(voltage && { voltage }) } }];
+  assert.deepEqual(lineOf(elements[2], circuit()).runs, [{ kv: 380, name: "Adorf – Bestadt" }], "a circuit without a voltage has the one of its line"); assert.equal(lineOf(elements[2], circuit("110000;220000")).runs[0].kv, 220);
+  assert.deepEqual(lineOf({ id: 1, tags: {} }, circuit("110000")).kv, [110], "and the other way around");
+  // The main line is no longer in the map, but the one on its pylon's extra arms is.
+  const { pylons, spans } = joined(scan, elements.filter((e) => e.id !== 10), () => true);
+  assert.deepEqual(pylons.map((p) => [p.id, p.on, p.lines]), [["n2", undefined, [0]], ["n2-branch", 0, [0]], ["n4", undefined, [0]]], "the pylon stays for its arms"); assert.deepEqual(spans.map((s) => s.slice(0, 3)), [[1, 2, 0]]);
 });
 
 test("trees that are echoes of a pylon or a wire go, and the others keep their numbers", () => {
   const f = file(), tree = (east, north, tall) => [east * 2, north * 2, tall * 10 + 2000], trees = Int16Array.from([...tree(1, 1, 15), ...tree(5, 100, 25), ...tree(5, 100, 12), ...tree(30, 100, 25), ...tree(-5.5, 401, 20), ...tree(-5.5, 401, 9)]);
-  const left = withoutEchoes(trees, f, () => 10, center);
+  const left = withoutEchoes(trees, f, () => 60, center);
   assert.equal(left.length, trees.length); assert.ok(trees[2] > 0, "the list it was given stays as it is");
   assert.deepEqual([0, 1, 2, 3, 4, 5].map((i) => left[i * 3 + 2] > 0), [false, false, true, true, false, true], "in a pylon, as high as a wire, under it, beside it, as high as an arm, and under that");
-  assert.deepEqual(withoutEchoes(left, f, () => 10, center), left, "nothing is left for a second time");
+  assert.deepEqual(withoutEchoes(left, f, () => 60, center), left, "nothing is left for a second time");
 });
 
 test("every pylon is built from what was measured", () => {
@@ -61,6 +70,11 @@ test("every pylon is built from what was measured", () => {
   }
 });
 
+test("the legs reach the ground, however tall a pylon is", () => {
+  const low = (bars) => Math.min(...bars.flatMap((b) => [b.a[1], b.b[1]]));
+  assert.equal(low(barsOf(types.hang, true)), -20); assert.equal(low(barsOf(types.hang, false, -26)), -26); assert.equal(low(barsOf(types.hang, true, -10)), -20, "a short one stands in the ground"); assert.equal(barsOf(types.arms, true, -26).length, barsOf(types.arms, true).length);
+});
+
 test("wires lead from hook to hook", () => {
   const [top, left, right] = hooksOf(types.hang, [10, 30, 20], 90);
   assert.deepEqual(top.map(Math.round), [10, 35, 20]); assert.deepEqual(left.map(Math.round), [10, 28, 15], "whoever looks east has north on the left"); assert.deepEqual(right.map(Math.round), [10, 28, 25]);
@@ -71,9 +85,9 @@ test("wires lead from hook to hook", () => {
   assert.deepEqual([{ kv: [380, 110] }, { kv: [110] }, { kv: [110], rail: true }].map(kindOf), ["long", "region", "rail"]);
 });
 
-const stand = (still = false) => {
+const stand = (still = false, change = (f) => f) => {
   const uniforms = { uSun: { value: new THREE.Vector3(-0.6, 0.6, 0.5).normalize() }, uNight: { value: 0 } }, spot = ([lat, lon]) => [(lon - center[1]) * WIDE, -(lat - center[0]) * 111320], scene = new THREE.Scene();
-  return { scene, power: powerOf({ file: file(), ground: () => 10, scene, uniforms, scale: { value: 900 }, dense: () => 1, spot, still, wake() {} }) };
+  return { scene, power: powerOf({ file: change(file()), low: 50, ground: () => 10, scene, uniforms, scale: { value: 900 }, dense: () => 1, spot, still, wake() {} }) };
 };
 const camera = new THREE.PerspectiveCamera(50, 1, 4, 40_000), look = (x, y, z, far) => { camera.position.set(x + far, y, z); camera.lookAt(x, y, z); camera.updateMatrixWorld(); };
 
@@ -98,8 +112,22 @@ test("while people look at the lines, a dot stands over each pylon and a tap on 
   const quiet = stand(true).power; quiet.show(true); quiet.step(0, camera.position); look(0, 27, -260, 200); assert.equal(quiet.under(400, 400, camera, 800, 800, 4)?.id, "n2", "without motion the lines are there at once");
 });
 
+test("a tap on a wire says how far the wire is there, and a card names real pylons", () => {
+  // Written the other way around, the span ends at the extra arms.
+  const { power } = stand(true, (f) => { f.spans[2] = [4, 3, 1, 4, 0, [[1, 0]]]; return f; });
+  assert.deepEqual(power.choose("n4").next.map((n) => n.id), ["n2"]);
+  power.show(true); look(0, 27.03, -90, 60); power.step(0, camera.position);
+  const hit = power.under(400, 400, camera, 800, 800, 4); assert.equal(hit?.id, "n1"); assert.ok(Math.abs(hit.far - 60) < 6, `${hit.far} m`);
+});
+
+test("where three lines are pulled, each is joined below the arm", () => {
+  const loops = (spans) => { const { scene, power } = stand(true, (f) => ({ ...f, types: { ...f.types, hang: f.types.pull }, spans: [...f.spans.slice(0, 2), ...spans] })); look(0, 25, -200, 60); power.step(0, camera.position); let most = 0; scene.traverse((o) => { if (o.geometry?.isInstancedBufferGeometry && o.visible) { const { aForm, aKind } = o.geometry.attributes; let n = 0; for (let i = 0; i < o.geometry.instanceCount; i++) if (Math.abs(aForm.getX(i) - 1.9) < 1e-6 && !aKind.getY(i)) n++; most = Math.max(most, n); } }); return most; };
+  assert.equal(loops([]), 2, "two wires go through the one in the middle"); assert.equal(loops([[4, 1, 1, 4, 0]]), 4, "and with a third line two more loops");
+});
+
 test("only what is close has every bar and every insulator", () => {
-  const { scene, power } = stand(), count = () => { const out = { bars: 0, cords: 0 }; scene.traverse((o) => { if (o.isInstancedMesh && o.visible) out.bars += o.count * o.geometry.index.count; else if (o.isMesh && o.geometry.isInstancedBufferGeometry && o.visible) out.cords += o.geometry.instanceCount; }); return out; };
+  const { scene, power } = stand(), wires = () => { const out = []; scene.traverse((o) => { if (o.isMesh && o.geometry.isInstancedBufferGeometry && o.visible) out.push(o.geometry.instanceCount); }); return out; }, count = () => { const out = { bars: 0, cords: 0 }; scene.traverse((o) => { if (o.isInstancedMesh && o.visible) out.bars += o.count * o.geometry.index.count; else if (o.isMesh && o.geometry.isInstancedBufferGeometry && o.visible) out.cords += o.geometry.instanceCount; }); return out; };
+  look(0, 25, -200, 9000); power.step(0.1, camera.position); assert.ok(wires().every(Number.isFinite), "whoever starts far away gets no empty wires");
   look(0, 25, -200, 100); power.step(0.1, camera.position); const near = count();
   look(0, 25, -200, 5000); power.step(0.1, camera.position); const far = count();
   assert.ok(far.bars < near.bars / 2 && far.bars > 0, `${far.bars} of ${near.bars}`); assert.ok(far.cords > 0 && far.cords < near.cords);

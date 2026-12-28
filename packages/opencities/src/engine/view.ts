@@ -1511,7 +1511,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   }, () => {});
   if (place.power) void Promise.all([get<import("./power.ts").PowerFile | null>("power.json", null), import("./power.ts")]).then(([file, { powerOf }]) => {
     if (!file || gone()) return;
-    power = powerOf({ file, ground: city.ground, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, scale: city.scale, dense: () => renderer.getPixelRatio(), spot: spotOf, still, wake });
+    power = powerOf({ file, low: zeroOf(data.hills, place), ground: city.ground, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, scale: city.scale, dense: () => renderer.getPixelRatio(), spot: spotOf, still, wake });
     wake();
     onLayer?.("power");
   }, () => {});

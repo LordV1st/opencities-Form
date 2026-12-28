@@ -5,6 +5,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { groundFrom } from "./bridges.mjs";
 import { groundOf } from "../engine/hills.ts";
+import { zeroOf } from "../engine/sea.mjs";
 import { groundWith, NOTHING, THINGS, thingsWith, treesWith } from "./extras.mjs";
 import { inside } from "./geo.mjs";
 import { placeModel, replacedBy } from "./models.mjs";
@@ -53,16 +54,16 @@ function putTogether(folder, groundFor) {
   return { ...whole, ...(models.length && { models: whole.models.map((m, i) => (known(m.name) === i ? m : { ...m, number: known(m.name) })) }) };
 }
 /** The trees of a place without those that were pylons or wires, and with what the extras change. Null if that leaves `trees.bin` as it is. */
-function treesIn(folder, { hills }, extras, center) {
+function treesIn(folder, { hills }, extras, place) {
   const lines = existsSync(join(folder, "power.json")), own = extras.some((x) => x.clear?.trees || x.trees);
   if (!existsSync(join(folder, "trees.bin")) || !(lines || own)) return null;
   const { buffer, byteOffset, length } = readFileSync(join(folder, "trees.bin")), scanned = new Int16Array(buffer.slice(byteOffset, byteOffset + length));
-  const trees = lines ? withoutEchoes(scanned, read(folder, "power.json"), groundOf(hills), center) : scanned;
-  return Buffer.from((own ? treesWith(trees, extras, center) : trees).buffer);
+  const ground = groundOf(hills), zero = zeroOf(hills, place), trees = lines ? withoutEchoes(scanned, read(folder, "power.json"), (x, z) => ground(x, z) + zero, place.center) : scanned;
+  return Buffer.from((own ? treesWith(trees, extras, place.center) : trees).buffer);
 }
 /** Everything that the site needs from a place and that extras add to: `place.json` and the map, and other files that change, by name. */
 export function wholeOf(folder) {
-  const { apart, ...place } = read(folder, "place.json"), extras = apart ? extrasIn(folder) : [], scene = sceneIn(folder, extras), trees = treesIn(folder, scene, extras, place.center), files = { ...(trees && { "trees.bin": trees }) };
+  const { apart, ...place } = read(folder, "place.json"), extras = apart ? extrasIn(folder) : [], scene = sceneIn(folder, extras), trees = treesIn(folder, scene, extras, place), files = { ...(trees && { "trees.bin": trees }) };
   if (!apart) return { place, scene, files, apart: false };
   const credits = extras.flatMap((x) => x.credit ?? []).map(({ german: _, ...s }) => s);
   if (credits.length) place.sources = [...place.sources, ...credits];
