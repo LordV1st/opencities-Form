@@ -1,7 +1,12 @@
 // Turns orte.json into what the search and the lists work with. Works without the page, so it can be tested.
 
 import { dayOf } from "./bau.js";
+import { LISTS } from "./listen.js";
 import { PLAIN } from "./suche.js";
+import { SIGHTS } from "./ziele.js";
+
+/** The themes, sights and lists for the search, with the other words that find them. For a sight those are the line below its name. */
+export const entriesOf = (themes) => [...themes.map((theme) => ({ name: theme.name, kind: "Thema", words: theme.words, theme })), ...SIGHTS.map((s, i) => ({ name: s.name, kind: "Ziel", words: [s.line], i })), ...LISTS.map((list) => ({ name: list.name, kind: "Liste", words: [...list.kinds, ...(list.words ?? [])], list }))];
 
 /** How far from its middle a town goes at most, in meters. What lies farther out belongs to none, such as the motorway stop at Aurea. */
 const TOWNS = { Stadt: 3500, Ort: 2000 };
