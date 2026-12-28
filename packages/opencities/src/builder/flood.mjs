@@ -118,7 +118,9 @@ export function stampFor(folder, hills) {
 
 /** Writes `flood.json` and the pictures in `flood/`. `from` is a folder with pictures that you have already, as `agw_<x>_<z>.png` and `extrem_<x>_<z>.png`. The others are downloaded. */
 export async function addFlood(folder, say, { from } = {}) {
-  const read = (name) => JSON.parse(readFileSync(join(folder, name), "utf8")), { center, reach } = read("place.json"), scene = read("scene.json"), { hills, drawn } = groundIn(folder, scene);
+  const read = (name) => JSON.parse(readFileSync(join(folder, name), "utf8")), { center, reach, region } = read("place.json"), scene = read("scene.json"), { hills, drawn } = groundIn(folder, scene);
+  // Outside of the state the service sends empty pictures, which would look like dry ground.
+  if (region !== "North Rhine-Westphalia") throw new Error("This command only reads the maps of North Rhine-Westphalia so far.");
   if (!hills) throw new Error("Water can only rise on ground that isn't flat.");
   const land = groundOf(drawn), water = existsSync(join(folder, "water.json")) ? dug(land, readWater(read("water.json"), land)) : land;
   const half = Math.ceil(reach / SHEET), wide = 2 * half * SHEET, sheets = Array.from({ length: (2 * half) ** 2 }, (_, i) => [(i % (2 * half)) - half, Math.floor(i / (2 * half)) - half]);
@@ -142,6 +144,7 @@ export async function addFlood(folder, say, { from } = {}) {
       files.set(tile.join("_"), await packed(sheet.clone().extract({ left: a * FLOOD_TILE, top: b * FLOOD_TILE, width: FLOOD_TILE, height: FLOOD_TILE })));
     }
   });
+  if (!all[1].some(Boolean)) throw new Error("The maps show no water anywhere. Look at the pictures of the service before you use them.");
   const tiles = [...files.keys()], heights = new Float32Array(rough * rough), bed = new Uint8Array(rough * rough);
   for (let i = 0; i < heights.length; i++) if (all[1][i]) {
     const x = ((i % rough) + 0.5) * FLOOD_WHOLE - wide / 2, z = (Math.floor(i / rough) + 0.5) * FLOOD_WHOLE - wide / 2;

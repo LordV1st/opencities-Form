@@ -84,7 +84,27 @@ test("the legend of the water has the colors and the depths of the map", async (
   assert.deepEqual(swatches.map((s) => s.color), FLOOD_COLORS);
   assert.deepEqual(swatches.map((s) => s.name), DEPTHS.map((m) => `ab ${m < 1 ? `${m * 100} cm` : `${m} m`}`));
   // Every depth has its words, from less than the map shows to the deepest.
-  assert.deepEqual([0, 1, DEPTHS.length].map((depth) => regen.card({ depth }).name), ["Wasser unter 10 cm hoch", "Wasser 10 bis 30 cm hoch", "Wasser über 4 m hoch"]);
+  assert.deepEqual([0, 1, DEPTHS.length].map((depth) => regen.card({ depth, rain: 1 }).name), ["Wasser unter 10 cm hoch", "Wasser 10 bis 30 cm hoch", "Wasser über 4 m hoch"]);
+});
+
+test("without the maps of the water the slider goes back to dry ground and says why, and a depth stays with its rain", async () => {
+  const { regen } = await import("./seite/themen/regen.js"), city = { flood: async () => {} }, panel = () => regen.panel(city, { refresh() {}, sky() {}, pour() {} }), real = console.error, turn = () => new Promise((done) => setTimeout(done));
+  console.error = () => {};
+  try {
+    await regen.on(city);
+    const later = regen.find({ depth: new Promise((done) => setTimeout(done, 5, 3)) });
+    panel().slider.change(2);
+    assert.deepEqual(regen.card(await later).rows, [["Regen", "Jahrhundertregen"]]);
+    city.flood = async ({ level }) => { if (level) throw new Error("no connection"); };
+    panel().slider.change(1);
+    await turn();
+    assert.equal(panel().slider.at, 0);
+    assert.match(panel().text, /konnte nicht geladen werden/);
+    // Someone who turns the theme off before the answer comes hears nothing of it.
+    panel().slider.change(2); regen.off(city);
+    await turn();
+    assert.doesNotMatch(panel().text, /konnte nicht/);
+  } finally { console.error = real; }
 });
 
 test("the evening of 2015 runs through in 40 seconds, and then gives the light and the water back", async () => {

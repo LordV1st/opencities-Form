@@ -82,6 +82,13 @@ test("the water borrows the shapes of the ground, and is gone when it is dry", a
     // Beyond the last tile there is nothing to ask for.
     assert.deepEqual(asked.slice(2).sort(), ["-1_-1.webp", "-1_0.webp", "0_-1.webp", "0_0.webp"]);
     assert.deepEqual([flood.status().tiles, flood.status().full], [4, true]);
+    // After the graphics chip lost everything, it all comes again.
+    const before = asked.length;
+    await flood.again();
+    flood.step(1, 1, 0, 0);
+    await settle();
+    flood.step(1, 1, 0, 0);
+    assert.deepEqual([asked.length - before, flood.status().tiles, flood.status().full], [6, 4, true]);
     patch.geometry = far;
     flood.step(1, 1, 0, 0);
     assert.ok(water.children[0].geometry === far);

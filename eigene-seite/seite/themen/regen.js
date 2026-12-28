@@ -40,9 +40,14 @@ export function eveningAt(step) {
   };
 }
 
-let level = 1, /** How far the evening is, or null when it isn't on. */ step = null, /** What moves it on, or 0 while it stands still. */ timer = 0, page = null;
-/** During the evening the ground stays dry. Without its files there is no water, and then the page says so as soon as someone turns the theme on. */
-const soak = (city) => { page?.refresh(); city.flood({ level: step === null ? level : 0 }).catch(() => {}); };
+let level = 1, /** How far the evening is, or null when it isn't on. */ step = null, /** What moves it on, or 0 while it stands still. */ timer = 0, page = null, asked = 0, failed = false;
+/** Brings the water of the slider to the map. During the evening the ground stays dry. The files may have to load again, and without them the slider goes back to dry ground, or it would promise water that isn't there. */
+const soak = async (city) => {
+  const mine = ++asked;
+  failed = false;
+  page?.refresh();
+  try { await city.flood({ level: step === null ? level : 0 }); } catch (error) { console.error(error); if (mine === asked) { level = 0; failed = true; page.refresh(); } }
+};
 /** What the sheet shows about the evening. */
 const glass = () => { const { clock, town, north } = eveningAt(step); return { title: "10. August 2015", shown: clock, line: { at: CENTURY, name: "Jahrhundertregen in vier Stunden" }, most: 120, columns: [{ name: "Innenstadt", value: town }, { name: "Bei Lette", value: north }] }; };
 const paint = (city) => { const { when, air, clock } = eveningAt(step); page.sky({ when, air, icon: "i-rain", name: `10. August 2015 · ${clock} Uhr`, taken: () => stop(city) }); page.pour(glass()); };
@@ -54,9 +59,9 @@ const tick = (city) => {
   step++; paint(city);
   if (step >= LAST) hold();
 };
-const play = (city, from) => { halt(); step = from; timer = setInterval(tick, LASTS / LAST, city); soak(city); paint(city); };
+const play = (city, from) => { halt(); step = from; timer = setInterval(tick, LASTS / LAST, city); void soak(city); paint(city); };
 /** Gives the light and the weather back, and the water of the slider. */
-const stop = (city) => { halt(); step = null; page.sky(null); soak(city); };
+const stop = (city) => { halt(); step = null; page.sky(null); void soak(city); };
 
 const evening = (city) => {
   const over = step >= LAST, { town, north } = eveningAt(step);
@@ -73,26 +78,26 @@ const evening = (city) => {
 export const regen = {
   id: "regen", name: "Starkregen", short: "Starkregen", group: "energie", icon: "i-flood", color: "#2b5fb3",
   line: "Wo sich das Wasser sammelt", words: ["Überschwemmung", "Überflutung", "Hochwasser", "Unwetter", "Wolkenbruch", "Jahrhundertregen", "Regen", "Wassertiefe", "2015"], layer: "city", taps: "onFlood", stays: true,
-  on(city) { level = 1; step = null; return city.flood({ level }); },
-  off(city) { halt(); step = null; void city.flood({ level: 0 }).catch(() => {}); },
+  on(city) { asked++; failed = false; level = 1; step = null; return city.flood({ level }); },
+  off(city) { asked++; halt(); step = null; void city.flood({ level: 0 }); },
   near: ({ within, distance }) => (distance > 250 && distance < 3500 ? within("Straße") / 45 : 0),
   over: ({ above }) => above(1100),
   panel(city, helpers) {
     page = helpers;
     if (step !== null) return evening(city);
     return {
-      slider: { label: "Regen", ways: ["Weniger Regen", "Mehr Regen"], steps: RAINS, at: level, change: (to) => { level = to; soak(city); }, marks: RAINS.map(({ name, short = name }, at) => ({ at, name: short })) },
-      text: RAINS[level].text,
+      slider: { label: "Regen", ways: ["Weniger Regen", "Mehr Regen"], steps: RAINS, at: level, change: (to) => { level = to; void soak(city); }, marks: RAINS.map(({ name, short = name }, at) => ({ at, name: short })) },
+      text: failed ? "Das Wasser konnte nicht geladen werden. Bitte noch einmal versuchen." : RAINS[level].text,
       swatches: DEEP.map(([color, name]) => ({ color, name })),
       buttons: [{ name: "10. August 2015 ablaufen lassen", icon: "i-rain", press: () => play(city, 0) }],
       note: level ? `Zum Nachsehen die Stelle ${TAP}. Berechnet ist das Wasser ohne Kanalisation. Es ist eine erste Orientierung und sagt nichts über ein einzelnes Haus oder Grundstück.` : "",
     };
   },
-  /** How deep it is comes from one of the pictures, which may still be loading. */
-  find: async ({ depth }) => ({ depth: await depth.catch(() => null) }),
-  card: ({ depth }) => ({
+  /** How deep it is comes from one of the pictures, which may still be loading. It holds for the rain of this moment. */
+  find: async ({ depth }) => { const rain = level; return { rain, depth: await depth.catch(() => null) }; },
+  card: ({ rain, depth }) => ({
     name: depth === null ? "Wassertiefe unbekannt" : `Wasser ${STANDS[depth]} hoch`, note: depth === null ? "Sie konnte nicht geladen werden. Bitte noch einmal versuchen." : depth ? "Höchster berechneter Stand an dieser Stelle." : "Die Karte zeigt Wasser erst ab 10 cm.",
-    rows: [["Regen", RAINS[level].name]],
+    rows: [["Regen", RAINS[rain].name]],
     foot: "Eine erste Orientierung ohne Kanalisation. Für ein einzelnes Haus oder Grundstück reicht sie nicht aus.",
   }),
 };

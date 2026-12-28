@@ -140,15 +140,18 @@ export async function floodOf({ maps: { reach, tiles }, base, renderer, scene, t
       if (group.visible) { follow({ x, z }); dress(); }
       return group.visible || goal > 0;
     },
-    /** Gets everything again after the graphics chip lost it. */
+    /** Gets everything again after the graphics chip lost it. Without a connection it tries until there is one, because the map looks dry meanwhile. */
     async again() {
       slots.fill(null);
       full = false;
       measure();
       near.needsUpdate = true;
-      const [next, lift] = await sheets();
-      uWhole.value.dispose(); uLift.value.dispose();
-      uWhole.value = next; uLift.value = lift;
+      for (let wait = AGAIN[0]; !stop.signal.aborted; wait = Math.min(AGAIN[1], wait * 2)) try {
+        const [next, lift] = await sheets();
+        uWhole.value.dispose(); uLift.value.dispose();
+        uWhole.value = next; uLift.value = lift;
+        return wake();
+      } catch { await new Promise((done) => setTimeout(done, wait)); }
     },
     status: () => ({ now: uNow.value, tiles: slots.filter(Boolean).length, full }),
     dispose() { stop.abort(); group.removeFromParent(); paint.dispose(); near.dispose(); uWhole.value.dispose(); uLift.value.dispose(); },
