@@ -24,6 +24,12 @@
 //   node eigene-seite/pruefen.mjs hitze     a hot summer day at both times of the day, taps on the map and a cool place. GERAET=computer does it on a computer
 //   node eigene-seite/pruefen.mjs baeume [folder]   only takes the same pictures of trees every time and counts what is drawn, to
 //                                           compare two versions. The folder is a finished page, if not the newest one
+//   node eigene-seite/pruefen.mjs messen [folder] [polterkuhle,wald]   how fast a finished page opens and moves, to compare two versions: what it loads, how long it
+//                                           is busy, and what each view costs in triangles and time. A phone with a slow processor, and
+//                                           GERAET=computer as this computer. Only on a quiet computer, in turns, and more than once.
+//                                           Without a graphics card, only the shadows and the ground are really drawn until a view is measured. So the
+//                                           first line then says what the page itself does. GRAFIK=metal uses the graphics card of a Mac for everything.
+//                                           FARBEN=1 says what each kind of paint takes, BILD=1 takes a picture of each view, and DATEIEN=20 lists the largest files
 //   node eigene-seite/pruefen.mjs zoom [folder]     only takes 40 pictures on the way closer to the park, to see whether trees jump.
 //                                           AB and BIS name the first and the last
 //   node eigene-seite/pruefen.mjs naeher [ionity,rathaus]    looks at charging stations from close by, moves away with the button and back again, and
@@ -35,8 +41,11 @@
 //   node eigene-seite/pruefen.mjs tempo     only presses the button of the page that vergleich.mjs makes. Its times say little
 //                                           without a graphics card
 //   node eigene-seite/pruefen.mjs vorschau  only takes the picture that waits behind the map and stands on shared links
-//   node eigene-seite/pruefen.mjs blick 51.8279,8.1458,0,260,0.9,5 kreisel    one view, as in a shared link, with a name for the picture
+//   node eigene-seite/pruefen.mjs blick 51.8279,8.1458,0,260,0.9,5 kreisel    one view, as in a shared link, with a name for the picture. Several with ";"
+//                                           between them, to compare them quickly, and GERAET=handy on a phone
 //   node eigene-seite/pruefen.mjs blick 51.8279,8.1458,0,260,0.9,5 kreisel ohne    the same without the painted streets. With "fuss", someone walks there and looks along the street, "dreh=90" turns them to the right and "geh=20" lets them walk for 20 seconds, with "nacht" it is dark, with "grenze" the city's border shows, "tippen" taps in the middle until a card opens, "thema=dach" turns a theme on, and "13:10" holds the clock there, for a picture with buses
+//   node eigene-seite/pruefen.mjs orte [rathaus,lette] [fuss]    opens the sights in the list of places, all of them if none are named, and takes a picture of
+//                                           each. With "fuss", someone starts walking at each of them. GERAET=computer does it on a computer
 // SEITE=vorher takes another finished page beside the newest one, to compare the two.
 // Pictures land in .cache/eigene-seite/bilder, twice as sharp with SCHARF=2. Without a graphics card, each run takes some minutes.
 import { mkdirSync, readFileSync } from "node:fs";
@@ -46,16 +55,17 @@ import { fileURLToPath } from "node:url";
 import { closed as gone, moved, renamed } from "./korrigieren.mjs";
 import { minutesAt, STEP, sunAt, wordOf } from "./seite/licht.js";
 import { wordsOf } from "./seite/natur.js";
+import { SIGHTS } from "./seite/ziele.js";
 import { serve } from "./zeigen.mjs";
 
 const { chromium } = (() => { const need = createRequire(import.meta.url); try { return need("playwright"); } catch { return need("playwright-core"); } })();
 const root = join(dirname(fileURLToPath(import.meta.url)), ".."), pictures = join(root, ".cache/eigene-seite/bilder"), what = process.argv[2] ?? "handy";
-const PORTS = { hitze: 7900 + (process.pid % 90), foto: 6900 + (process.pid % 100), nah: 7000 + (process.pid % 300), regen: 7300 + (process.pid % 200), tageszeit: 5310 + (process.pid % 200), naeher: 6100 + (process.pid % 400), zeit: 5900 + (process.pid % 200), saeulen: 5600 + (process.pid % 300), wetter: 5510 + (process.pid % 200), strom: 6600 + (process.pid % 200), tastatur: 4116 + (process.env.GERAET ? 1 : 0), standort: 4110, laden: 4109, anhalten: 4108, zoom: 4515 + (process.pid % 200), handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, tempo: 4314, baeume: 4115 + (process.pid % 200), blick: 4800 + (process.pid % 700) }, port = PORTS[what], home = `http://localhost:${port}`;
+const PORTS = { orte: 6400 + (process.pid % 180), messen: 8000 + (process.pid % 1900), hitze: 7900 + (process.pid % 90), foto: 6900 + (process.pid % 100), nah: 7000 + (process.pid % 300), regen: 7300 + (process.pid % 200), tageszeit: 5310 + (process.pid % 200), naeher: 6100 + (process.pid % 400), zeit: 5900 + (process.pid % 200), saeulen: 5600 + (process.pid % 300), wetter: 5510 + (process.pid % 200), strom: 6600 + (process.pid % 200), tastatur: 4116 + (process.env.GERAET ? 1 : 0), standort: 4110, laden: 4109, anhalten: 4108, zoom: 4515 + (process.pid % 200), handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, tempo: 4314, baeume: 4115 + (process.pid % 200), blick: 4800 + (process.pid % 700) }, port = PORTS[what], home = `http://localhost:${port}`;
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
-const SCREENS = { hitze: PHONE, foto: { viewport: { width: 1200, height: 750 } }, nah: PHONE, tageszeit: { viewport: { width: 1200, height: 750 } }, naeher: { viewport: { width: 600, height: 450 } }, zeit: PHONE, regen: PHONE, saeulen: { viewport: { width: 480, height: 560 } }, wetter: { viewport: { width: 1200, height: 750 } }, tastatur: { viewport: { width: 1000, height: 640 } }, standort: { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }, laden: PHONE, strom: PHONE, anhalten: { viewport: { width: 360, height: 480 }, hasTouch: true, isMobile: true }, zoom: PHONE, handy: PHONE, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } }, tempo: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }, blick: { viewport: { width: 1200, height: 750 } }, stelle: { viewport: { width: 480, height: 560 } } };
+const SCREENS = { orte: PHONE, messen: PHONE, hitze: PHONE, foto: { viewport: { width: 1200, height: 750 } }, nah: PHONE, tageszeit: { viewport: { width: 1200, height: 750 } }, naeher: { viewport: { width: 600, height: 450 } }, zeit: PHONE, regen: PHONE, saeulen: { viewport: { width: 480, height: 560 } }, wetter: { viewport: { width: 1200, height: 750 } }, tastatur: { viewport: { width: 1000, height: 640 } }, standort: { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }, laden: PHONE, strom: PHONE, anhalten: { viewport: { width: 360, height: 480 }, hasTouch: true, isMobile: true }, zoom: PHONE, handy: PHONE, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } }, tempo: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }, blick: { viewport: { width: 1200, height: 750 } }, stelle: { viewport: { width: 480, height: 560 } } };
 mkdirSync(pictures, { recursive: true });
-const server = await serve(join(root, ".cache/eigene-seite", what === "tempo" ? "vergleich" : ["baeume", "zoom"].includes(what) && process.argv[3] ? process.argv[3] : process.env.SEITE ?? "oelde"), port), wrong = [];
-const browser = await chromium.launch({ ...(process.env.CHANNEL && { channel: process.env.CHANNEL }), args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
+const server = await serve(join(root, ".cache/eigene-seite", what === "tempo" ? "vergleich" : ["baeume", "zoom", "messen"].includes(what) && process.argv[3] ? process.argv[3] : process.env.SEITE ?? "oelde"), port), wrong = [];
+const browser = await chromium.launch({ ...(process.env.CHANNEL && { channel: process.env.CHANNEL }), args: process.env.GRAFIK ? [`--use-angle=${process.env.GRAFIK}`, "--enable-gpu", "--ignore-gpu-blocklist"] : ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 const context = await browser.newContext({ ...SCREENS[process.env.GERAET ?? what], deviceScaleFactor: Number(process.env.SCHARF ?? (what === "zoom" ? 2 : 1)), locale: "de-DE", timezoneId: "Europe/Berlin",
   // Without movement, a new sky is there at once instead of after minutes, the camera is where it is going, and the keyboard gets its answers in time.
   ...(["wetter", "tageszeit", "tastatur", "naeher", "nah", "regen", "hitze"].includes(what) && { reducedMotion: "reduce" }) }), page = await context.newPage();
@@ -104,7 +114,7 @@ const theme = async (name) => {
 
 // The weather is the same in every run, so that pictures can be compared. Those that are only pictures have none.
 const AIR = { at: Date.now() - 900_000, temperature: 7.4, humidity: 78, clouds: 40, sight: 24000, fall: 0, kind: "dry", wind: 14, gusts: 25, direction: 230, from: { temperature: { name: "Ennigerloh-Ostenfelde", far: 6 }, fall: { name: "Ennigerloh-Ostenfelde", far: 6 }, wind: { name: "Gütersloh", far: 16 }, clouds: { name: "Werl", far: 33 } } };
-let air = ["baeume", "zoom", "tempo", "vorschau", "blick"].includes(what) ? null : AIR;
+let air = ["baeume", "zoom", "messen", "tempo", "vorschau", "blick"].includes(what) ? null : AIR;
 await page.route("**/live/wetter", (r) => (air === "jetzt" ? r.continue() : air ? r.fulfill({ json: { at: Date.now(), now: Date.now(), next: what === "wetter" ? 1 : 600, keep: 2700, failed: false, data: air } }) : r.fulfill({ status: 200, json: { at: Date.now() - 9e6, now: Date.now(), next: 1, keep: 2700, failed: true, data: AIR } })));
 
 /** The power lines: their colors, a card for each pylon, and what a tap finds with their theme and without it. */
@@ -489,6 +499,8 @@ if (what === "anhalten") {
 
 if (what === "foto") {
   const device = process.env.GERAET ?? "computer", finger = device !== "computer", view = `#blick=${process.env.BLICK ?? "51.8262,8.1437,60,300,0.3,20"}`, name = (kind) => `${device}-${kind}`;
+  let paved = false;
+  page.on("requestfinished", (r) => { paved ||= /\/app\/(small|large)-/.test(r.url()); });
   await page.goto(`${home}/${view}`);
   await page.waitForFunction(() => window.oelde?.buses() && window.oelde.trains() && window.oelde.turbines(), null, { timeout: 240_000 });
   await page.waitForFunction(() => window.oelde.groundStatus().waiting === 0, null, { timeout: 60_000 }).catch(() => console.log("The sharp ground is still on its way"));
@@ -566,6 +578,8 @@ if (what === "foto") {
   // In the street, with and without the figure.
   await press("#go");
   await onFoot();
+  // The paving stones come only now. If they came after the page's picture and before the photo, the two would differ.
+  for (let i = 0; i < 600 && !paved; i++) await wait(200);
   await wait(5000);
   await shot(name("fuss-vorher"));
   await press("#snap");
@@ -648,6 +662,82 @@ if (what === "baeume") {
     const count = await page.evaluate(async () => { const m = window.drawn; m.triangles = m.calls = 0; let n = 0; const t = performance.now(); do { window.oelde.zoom(1); await new Promise(requestAnimationFrame); n++; } while (n < 4 && performance.now() - t < 8000); return { triangles: m.triangles / n, calls: m.calls / n, close: window.oelde.treeStatus?.()?.close }; });
     console.log(`${view}: ${(count.triangles / 1e6).toFixed(2)} million triangles in ${Math.round(count.calls)} calls${count.close === undefined ? "" : `, ${count.close} trees with leaves`}`);
     await page.screenshot({ path: join(pictures, `baeume-${view}-${name}.png`), timeout: 120_000 });
+  }
+  await finish();
+}
+
+if (what === "messen") {
+  // Latitude, longitude, compass direction, meters away, how far the view looks down, and meters above the ground.
+  const VIEWS = { start: null, rathaus: [51.8272, 8.1446, 200, 180, 0.35, 10], siedlung: [51.8225, 8.1535, 40, 160, 0.45, 6], polterkuhle: [51.81834, 8.12768, 335, 60, 0.3, 4], park: [51.8188, 8.1424, 125, 60, 0.25, 8], wald: [51.7985, 8.209, 200, 420, 0.5, 20], weit: [51.822, 8.15, 20, 2200, 0.6, 20], /** On foot, where the view before looked. */ fuss: null };
+  const name = process.argv[3] ?? "oelde", only = process.argv[4]?.split(","), round = (n, by = 1) => Math.round(n / by) * by, phone = process.env.GERAET !== "computer", wire = await context.newCDPSession(page), files = [], from = new Map();
+  await wire.send("Network.enable");
+  wire.on("Network.responseReceived", (e) => from.set(e.requestId, e.response.url));
+  wire.on("Network.loadingFinished", (e) => { const url = from.get(e.requestId); if (url?.startsWith(home)) files.push({ at: performance.now(), name: url.slice(home.length), bytes: e.encodedDataLength }); });
+  await page.addInitScript((empty) => {
+    const m = (window.drawn = { triangles: 0, calls: 0, programs: 0, tasks: [], gl: null, empty, screen: true, each: null, px: new Uint8Array(4) }), GL = WebGL2RenderingContext.prototype;
+    new PerformanceObserver((l) => l.getEntries().forEach((e) => m.tasks.push([e.startTime, e.duration]))).observe({ type: "longtask", buffered: true });
+    for (const [call, at, many] of [["drawElements", 1], ["drawArrays", 2], ["drawElementsInstanced", 1, 4], ["drawArraysInstanced", 2, 3]]) { const old = GL[call]; GL[call] = function (...a) { m.calls++; m.gl = this; const three = (a[at] * (many ? a[many] : 1)) / 3; m.triangles += three; if (m.empty && m.screen) return; const since = performance.now(); old.apply(this, a); if (m.each) m.count(this, since, three); }; }
+    m.count = (gl, since, triangles) => { gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, m.px); const p = gl.getParameter(gl.CURRENT_PROGRAM), e = m.each.get(p) ?? { ms: 0, calls: 0, triangles: 0 }; e.ms += performance.now() - since; e.calls++; e.triangles += triangles; m.each.set(p, e); };
+    const link = GL.linkProgram; GL.linkProgram = function (...a) { m.programs++; return link.apply(this, a); };
+    const target = GL.bindFramebuffer; GL.bindFramebuffer = function (t, f) { if (t !== this.READ_FRAMEBUFFER) m.screen = !f; return target.call(this, t, f); };
+    m.bound = {}; m.sizes = new WeakMap(); m.buffers = 0;
+    const bind = GL.bindBuffer, data = GL.bufferData, away = GL.deleteBuffer;
+    GL.bindBuffer = function (t, b) { m.bound[t] = b; return bind.call(this, t, b); };
+    GL.bufferData = function (t, d, ...a) { const b = m.bound[t], n = d?.byteLength ?? d ?? 0; if (b) { m.buffers += n - (m.sizes.get(b) ?? 0); m.sizes.set(b, n); } return data.call(this, t, d, ...a); };
+    GL.deleteBuffer = function (b) { m.buffers -= m.sizes.get(b) ?? 0; m.sizes.delete(b); return away.call(this, b); };
+  }, !process.env.GRAFIK);
+  if (phone) await wire.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+  const began = performance.now();
+  await page.goto(`${home}/`);
+  await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
+  const open = performance.now();
+  // Until nothing has come for three seconds.
+  while (performance.now() - Math.max(open, files.at(-1)?.at ?? 0) < 3000 || performance.now() - open < 8000) await wait(200);
+  const sum = (list) => +(list.reduce((n, f) => n + f.bytes, 0) / 1e6).toFixed(2), busy = await page.evaluate(() => ({ opened: performance.now(), tasks: window.drawn.tasks, triangles: window.drawn.triangles, programs: window.drawn.programs })), block = busy.tasks.reduce((n, [, long]) => n + Math.max(0, long - 50), 0);
+  console.log(JSON.stringify({ page: name, opens: round(open - began), all: round(files.at(-1).at - began), before: sum(files.filter((f) => f.at < open)), after: sum(files.filter((f) => f.at >= open)), blocked: round(block), longest: round(Math.max(0, ...busy.tasks.map(([, long]) => long))), drawn: round(busy.triangles / 1e6), programs: busy.programs }));
+  if (process.env.DATEIEN) for (const f of files.sort((a, b) => b.bytes - a.bytes).slice(0, Number(process.env.DATEIEN))) console.log(`  ${(f.at - began).toFixed(0)} ms ${(f.bytes / 1e6).toFixed(2)} MB ${f.name}`);
+  await wire.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+  for (const [view, camera] of Object.entries(VIEWS)) {
+    if (only && !only.includes(view)) continue;
+    const many = files.length;
+    if (camera) { await page.evaluate(([lat, lon, facing, distance, rise, lift]) => { window.oelde.time("afternoon"); window.oelde.setCamera({ at: [lat, lon], facing, distance, rise, lift }); }, camera); await wait(2000); }
+    if (view === "fuss") { await press("#go"); await onFoot(); await wait(2000); }
+    // Until everything that belongs into this view stands, and nothing more has come for a while.
+    for (let names = null, since = performance.now(); performance.now() - Math.max(since, files.at(-1).at) < 3500; await wait(250)) { const now = await page.evaluate(() => window.oelde.closeStatus().map((s) => s.name).join()); if (now !== names) { names = now; since = performance.now(); } }
+    // The map's own pictures run one after another without waiting for the screen, and each one ends when the graphics chip has finished it. `own` is the page's own share of that.
+    const cost = await page.evaluate(async ([turns, apart]) => {
+      const m = window.drawn, real = window.requestAnimationFrame, px = new Uint8Array(4), line = new MessageChannel(), next = () => new Promise((r) => { line.port1.onmessage = r; line.port2.postMessage(0); }), own = [], whole = [];
+      let queue = [];
+      window.requestAnimationFrame = (f) => queue.push(f);
+      await new Promise((r) => setTimeout(r, 400));
+      const empty = m.empty; m.empty = false;
+      for (let i = 0; i < 4 + turns; i++) {
+        if (i === 4) m.triangles = m.calls = 0;
+        if (!queue.length) window.oelde.zoom(1);
+        const now = queue, t = performance.now(); queue = [];
+        for (const f of now) f(t);
+        const mid = performance.now();
+        m.gl.bindFramebuffer(m.gl.READ_FRAMEBUFFER, null); m.gl.readPixels(0, 0, 1, 1, m.gl.RGBA, m.gl.UNSIGNED_BYTE, px);
+        if (i >= 4) { own.push(mid - t); whole.push(performance.now() - t); }
+        await next();
+      }
+      const { triangles, calls } = m;
+      let each = null;
+      if (apart) {
+        // Once more, and after every single call the page waits until it is drawn. So each kind of paint shows what it takes.
+        m.each = new Map();
+        for (let i = 0; i < 4; i++) { if (!queue.length) window.oelde.zoom(1); const now = queue; queue = []; for (const f of now) f(performance.now()); await next(); }
+        each = [...m.each].sort((a, b) => b[1].ms - a[1].ms).slice(0, 14).map(([p, e]) => ({ ms: +(e.ms / 4).toFixed(1), calls: e.calls / 4, triangles: Math.round(e.triangles / 4), uniforms: [...new Set([...m.gl.getShaderSource(m.gl.getAttachedShaders(p)[1]).matchAll(/uniform (?:\w+ )*?\w+ (u[A-Z]\w*)/g)].map((u) => u[1]))].join(" ").slice(-150) }));
+        m.each = null;
+      }
+      m.empty = empty; window.requestAnimationFrame = real; for (const f of queue) real(f);
+      const middle = (l) => [...l].sort((a, b) => a - b)[l.length >> 1], near = window.oelde.closeStatus();
+      return { triangles: triangles / turns, calls: calls / turns, own: middle(own), whole: middle(whole), near: near.length, nearTriangles: near.reduce((n, s) => n + s.triangles, 0), nearBytes: near.reduce((n, s) => n + s.bytes, 0), buffers: m.buffers, each };
+    }, [Number(process.env.BILDER ?? 12), Boolean(process.env.FARBEN)]);
+    console.log(JSON.stringify({ page: name, view, triangles: +(cost.triangles / 1e6).toFixed(3), calls: round(cost.calls), own: +cost.own.toFixed(1), whole: round(cost.whole), near: cost.near, nearTriangles: round(cost.nearTriangles, 1000), nearMB: round(cost.nearBytes / 1e6), shapesMB: round(cost.buffers / 1e6), loaded: files.length - many }));
+    for (const e of cost.each ?? []) console.log(`  ${e.ms} ms, ${e.calls} calls, ${e.triangles} triangles: ${e.uniforms}`);
+    if (process.env.BILD) { await page.evaluate(() => { window.oelde.pause(true); window.drawn.empty = false; }); await wait(3000); }
+    if (process.env.BILD) await page.screenshot({ path: join(pictures, `messen-${view}-${name}.png`), timeout: 120_000 });
   }
   await finish();
 }
@@ -779,14 +869,16 @@ if (what === "blick") {
   const clock = more.find((m) => /^\d\d:\d\d$/.test(m));
   if (clock) await page.clock.setFixedTime(new Date(`2027-01-12T${clock}:00+01:00`));
   const about = more.find((m) => m.startsWith("thema="));
-  await page.goto(`${home}/#blick=${at}${about ? `&${about}` : ""}`);
+  const [first, ...others] = at.split(";");
+  await page.goto(`${home}/#blick=${first}${about ? `&${about}` : ""}`);
   await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
   // A theme needs the page around it, with what its colors mean.
   if (!about) await bare();
   if (more.includes("nacht")) await page.evaluate(() => window.oelde.time("night"));
   if (more.includes("grenze")) await page.evaluate(() => window.oelde.border({ on: true }));
   // The list of what is still to come is empty at first, and whenever the view has just moved. The colors of a theme may still be on their way too.
-  await page.waitForFunction(() => { const s = window.oelde.groundStatus(), roofs = window.oelde.roofStatus(); window.calm = s && !s.waiting && s.ready[2] && roofs?.made === roofs?.squares ? (window.calm ?? 0) + 1 : 0; return window.calm > 7; }, null, { timeout: 240_000, polling: 1000 });
+  const calm = () => page.evaluate(() => { window.calm = 0; }).then(() => page.waitForFunction(() => { const s = window.oelde.groundStatus(), roofs = window.oelde.roofStatus(); window.calm = s && !s.waiting && s.ready[2] && roofs?.made === roofs?.squares ? window.calm + 1 : 0; return window.calm > 7; }, null, { timeout: 480_000, polling: 1000 }));
+  await calm();
   console.log(await page.evaluate(() => JSON.stringify(window.oelde.groundStatus())));
   if (more.includes("fuss")) {
     await press("#go");
@@ -805,9 +897,42 @@ if (what === "blick") {
     await tapDown(0.3, -0.7);
     await wait(1500);
   }
-  await page.screenshot({ path: join(pictures, `${[name, ...more].join("-").replace(":", "")}.png`), timeout: 120_000 });
+  const picture = (n) => page.screenshot({ path: join(pictures, `${[name, ...n, ...more].join("-").replace(":", "")}.png`), timeout: 120_000 });
+  await picture([]);
+  for (const [i, view] of others.entries()) {
+    await page.evaluate((view) => { location.hash = `blick=${view}`; }, view);
+    await calm();
+    await picture([i + 2]);
+  }
   // Without the streets, that one file is missing on purpose.
   await finish((w) => !(more.includes("ohne") && w.includes("paving.json")));
+}
+
+if (what === "orte") {
+  const only = process.argv[3]?.split(",") ?? SIGHTS.map((s) => s.slug), device = process.env.GERAET ?? "handy";
+  await page.goto(home);
+  await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
+  await press("#t-orte");
+  for (const { name, slug, line, text = line } of only.map((slug) => SIGHTS.find((s) => s.slug === slug))) {
+    if (slug === only[0]) await shot(`${device}-liste`);
+    await page.evaluate((n) => [...document.querySelectorAll("#page .list.two button")].find((b) => b.firstChild.textContent === n).click(), name);
+    await page.evaluate(() => { window.calm = 0; });
+    await page.waitForFunction(() => { const s = window.oelde.groundStatus(); window.calm = s && !s.waiting ? window.calm + 1 : 0; return window.calm > 5; }, null, { timeout: 480_000, polling: 1000 });
+    expect(await page.textContent("#title") === name && (await words()).includes(text), `The card of ${name} says ${await words()}`);
+    await shot(`${device}-${slug}`);
+    if (process.argv[4] === "fuss") {
+      await press("#go");
+      await onFoot();
+      await wait(12_000);
+      await shot(`${device}-${slug}-fuss`);
+      await press("#away");
+    }
+    await press("#t-orte");
+    // Whoever walked may have gone elsewhere, so the list marks nothing then.
+    if (process.argv[4] === "fuss") continue;
+    expect(await page.evaluate((n) => [...document.querySelectorAll("#page .list.two button")].find((b) => b.firstChild.textContent === n).getAttribute("aria-pressed") === "true", name), `The list doesn't mark ${name}`);
+  }
+  await finish();
 }
 
 if (what === "zeit") {

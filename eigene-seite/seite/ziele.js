@@ -3,10 +3,13 @@
 // would hide the place in the first. `at` is where the place stands, so that people who start walking there face it.
 // `walk` is where they start, if the street closest to the view has a tree in the way. `group` is the heading in the
 // list, and places of a group stand together. `ids` are the buildings whose card shows the same line, so a village has
-// none. `text` says more on the card than `line`.
+// none. `text` says more on the card than `line`. `words` are other names that find it in the search. A place with one of
+// them is the sight itself, so the search doesn't list it a second time.
 export const SIGHTS = [
   { slug: "innenstadt", group: "Zentrum", name: "Innenstadt", line: "Marktplatz mit St. Johannes", camera: [51.8255, 8.1435, 62, 270, 0.2], at: [51.825687, 8.143786], walk: [51.82561, 8.14338], ids: ["w37421696"], link: "https://de.wikipedia.org/wiki/St._Johannes_(Oelde)" },
+  { slug: "rathaus", group: "Zentrum", name: "Rathaus", line: "Altbau und Neubau, Ratsstiege", words: ["Rathaus Oelde", "Stadtverwaltung"], camera: [51.8273, 8.1427, 300, 90, 0.6, 5], at: [51.82738, 8.142553], ids: ["w323958644", "w346630533"], link: "https://www.oelde.de/de/rathaus/" },
   { slug: "stadtkirche", group: "Zentrum", name: "Stadtkirche", line: "Evangelische Kirche, Lange Straße", camera: [51.82468, 8.1443, 48, 46, 0.36, 11], at: [51.824685, 8.14432], ids: ["w85446206"] },
+  { slug: "stadtbuecherei", group: "Zentrum", name: "Stadtbücherei", line: "Früheres Amtsgericht, Geiststraße", words: ["Stadtbücherei Oelde", "Bücherei"], camera: [51.82379, 8.1431, 20, 52, 0.35, 5], at: [51.82384, 8.143132], walk: [51.82361, 8.14304], ids: ["w162776232"], link: "https://www.stadtbibliothek-oelde.de/" },
   { slug: "alte-post", group: "Zentrum", name: "Alte Post", line: "Bahnhofstraße", camera: [51.82806, 8.14269, 215, 44, 0.4, 8], at: [51.828061, 8.142689], walk: [51.82811, 8.143], ids: ["w257514880"] },
   { slug: "busbahnhof", group: "Zentrum", name: "Busbahnhof", line: "Mit Bahnhof und Bussen nach Fahrplan", camera: [51.82897, 8.14405, 335, 150, 0.6, 1], at: [51.829, 8.14415], ids: ["r1583589"] },
   { slug: "st-joseph", group: "Weitere in Oelde", name: "St. Joseph", line: "Katholische Kirche, Wibbeltstraße", camera: [51.83442, 8.1467, 48, 95, 0.3, 14], at: [51.834445, 8.147122], walk: [51.83484, 8.14645], ids: ["w115432776"], link: "https://www.katholischinoelde.de/st-joseph" },

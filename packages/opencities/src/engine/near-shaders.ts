@@ -89,7 +89,7 @@ export const nearFragment = /* glsl */ `
   ${fog}
   ${sunlight}
   uniform vec3 uTone[4]; uniform float uHelp; uniform float uStorm; uniform vec3 uSky; uniform vec3 uMid;
-  uniform sampler2D uSheet; uniform sampler2D uOwnMap; uniform mat4 uOwnView; uniform float uOwnCell; uniform float uFoot;
+  uniform sampler2D uSheet; uniform sampler2D uMeans; uniform sampler2D uOwnMap; uniform mat4 uOwnView; uniform float uOwnCell; uniform float uFoot;
   varying vec3 vPos; varying vec3 vNear; varying vec3 vNormal2; varying vec4 vColor2; varying vec2 vPicture; varying float vDist; flat varying int vKind; flat varying int vSpot;
   uniform vec4 uSpots[16]; uniform float uShine[16];
   float hash(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
@@ -124,14 +124,10 @@ export const nearFragment = /* glsl */ `
     } else if (vKind >= 10) {
       // A picture can repeat. From far away it stays inside its own spot on the sheet.
       vec4 spot = uSpots[vSpot]; vec2 dx = dFdx(vPicture), dy = dFdy(vPicture); float wide = max(1.0, 8.0 * max(length(dx), length(dy)));
-      vec4 c = textureGrad(uSheet, spot.xy + fract(vPicture) * spot.zw, dx * spot.zw / wide, dy * spot.zw / wide);
       // Smaller than that, a pattern would shimmer, so it fades to its average.
-      float blur = smoothstep(1.0, 3.0, wide);
-      if (blur > 0.0) {
-        vec4 all = vec4(0.0);
-        for (int i = 0; i < 16; i++) { vec4 one = textureGrad(uSheet, spot.xy + (vec2(float(i % 4), float(i / 4)) + 0.5) * 0.25 * spot.zw, vec2(spot.z * 0.125, 0.0), vec2(0.0, spot.w * 0.125)); all += vec4(one.rgb * one.a, one.a); }
-        c = mix(c, vec4(all.rgb / max(all.a, 0.001), all.a / 16.0), blur);
-      }
+      float blur = smoothstep(1.0, 3.0, wide); vec2 here = spot.xy + fract(vPicture) * spot.zw;
+      vec4 c = textureGrad(uSheet, here, dx * spot.zw / wide, dy * spot.zw / wide);
+      if (blur > 0.0) c = mix(c, texelFetch(uMeans, ivec2(vSpot, 0), 0), blur);
       // Up close the edge of a cutout is sharp. Far away a mesh lets part of the light through.
       if (vKind < 12) {
         cover = mix(clamp((c.a - 0.5) / max(fwidth(c.a), 0.001) + 0.5, 0.0, 1.0), c.a, max(blur, smoothstep(0.02, 0.1, max(length(dx), length(dy)))));
@@ -144,7 +140,7 @@ export const nearFragment = /* glsl */ `
         float close = (1.0 - blur) * (1.0 - smoothstep(0.02, 0.07, px));
         if (close > 0.0) {
           vec3 sx = dFdx(vNear), sy = dFdy(vNear), rx = cross(sy, n), ry = cross(n, sx); float det = dot(sx, rx);
-          vec2 here = spot.xy + fract(vPicture) * spot.zw, gx = dx * spot.zw, gy = dy * spot.zw;
+          vec2 gx = dx * spot.zw, gy = dy * spot.zw;
           float hx = textureGrad(uSheet, here + gx, gx, gy).a - c.a, hy = textureGrad(uSheet, here + gy, gx, gy).a - c.a;
           vec3 bent = normalize(abs(det) * n - sign(det) * 0.05 * (hx * rx + hy * ry));
           n = normalize(mix(n, bent, close));
@@ -225,6 +221,16 @@ export const nearFragment = /* glsl */ `
       else lit += paint * vec3(1.0, 0.72, 0.42) * uNight * (0.22 + 0.5 * exp(-max(over, 0.0) / 22.0)) * mix(0.35, 1.0, open) * (0.65 - 0.35 * n.y);
     }
     gl_FragColor = vec4(haze(lit, vDist), cover);
+  }
+`;
+
+/** The average of each picture on the sheet, one pixel for each. Worked out once, because on a small pattern far away every pixel needs it. */
+export const nearMeans = /* glsl */ `
+  uniform sampler2D uSheet; uniform vec4 uSpots[16];
+  void main() {
+    vec4 spot = uSpots[int(gl_FragCoord.x)], all = vec4(0.0);
+    for (int i = 0; i < 16; i++) { vec4 one = textureGrad(uSheet, spot.xy + (vec2(float(i % 4), float(i / 4)) + 0.5) * 0.25 * spot.zw, vec2(spot.z * 0.125, 0.0), vec2(0.0, spot.w * 0.125)); all += vec4(one.rgb * one.a, one.a); }
+    gl_FragColor = vec4(all.rgb / max(all.a, 0.001), all.a / 16.0);
   }
 `;
 
