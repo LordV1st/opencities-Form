@@ -10,7 +10,7 @@ export const nearby = (away: string, [from, to]: readonly [number, number]) => `
 export const trailVertex = /* glsl */ `
   attribute vec2 aSide; attribute vec3 aPlace; // how far beside the street, -1 or 1 for its two edges, and its width, below zero where it gives way up close
   attribute vec3 aColor; attribute vec3 aEdge; attribute float aRoute;
-  uniform float uScale, uDense, uWide, uLeast, uLift, uChosen;
+  uniform float uScale, uDense, uWide, uLeast, uLift, uChosen, uSee;
   varying vec3 vColor; varying vec3 vEdge; varying float vAcross; varying float vPixels; varying float vShow;
   ${haze}
   ${nearer}
@@ -18,7 +18,7 @@ export const trailVertex = /* glsl */ `
     vec3 at = position + vec3(0.0, uLift, 0.0);
     float d = max(1.0, length((viewMatrix * vec4(at, 1.0)).xyz)), one = uChosen < -0.5 ? 0.0 : abs(aRoute - uChosen) < 0.5 ? 1.0 : -1.0;
     float room = max(uLeast, uWide * uDense * d / uScale), wide = room * abs(aPlace.z) * (1.0 + 0.3 * max(0.0, one));
-    vColor = aColor; vEdge = aEdge; vAcross = aPlace.y; vPixels = wide * uScale / (d * uDense); vShow = (one < -0.5 ? 0.3 : 1.0) * clear(d) * (aPlace.z < 0.0 ? ${nearby("d", RING)} : 1.0);
+    vColor = aColor; vEdge = aEdge; vAcross = aPlace.y; vPixels = wide * uScale / (d * uDense); vShow = (one < -0.5 ? 0.3 : 1.0) * clear(d) * (aPlace.z < 0.0 ? step(0.5, uSee) * ${nearby("d", RING)} : 1.0); // one that gives way never shows through the house that it is about
     vec4 mv = viewMatrix * vec4(at + vec3(aSide.x, 0.0, aSide.y) * (aPlace.x * room * 2.05 + aPlace.y * wide), 1.0);
     pull(mv, uLift * 0.2 + 0.004 * d);
   }`;

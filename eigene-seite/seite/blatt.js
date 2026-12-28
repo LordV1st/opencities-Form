@@ -113,6 +113,8 @@ export const sheet = {
   },
   /** Takes a page out, wherever it is. */
   remove(id) { if (!stack.some((p) => p.id === id)) return; stack = stack.filter((p) => p.id !== id); if (wide.matches && !stack.length) stack = [home]; if (!stack.length) out = false; draw(); },
+  /** On a phone: leaves only the first lines of the open page, so that the map has room for what it is about. People pull it up again. */
+  lower() { const { page } = sheet; if (!page || wide.matches) return; keep(); Object.assign(page, { low: true, tall: false, scroll: 0 }); draw(); if ($("page").contains(document.activeElement)) $("title").focus({ preventScroll: true }); },
   /** Fills the page anew if it is open, and a page that shows the same things. `top` brings its first line back, for a page that says something else now. */
   fresh(id, { top = false } = {}) { const page = stack.at(-1); if (page && (page.id === id || page.shows?.includes(id))) { keep(); if (top) page.scroll = 0; draw(); } },
 };

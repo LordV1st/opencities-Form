@@ -10,7 +10,7 @@ import { search } from "./suche.js";
 import { answering, GROUPS, MENU, THEMES, fitting } from "./themen.js";
 import { weather } from "./wetterknopf.js";
 import { askCompass, canLocate, follow } from "./ortung.js";
-import { above, around as over, closest, facingOf, viewOf } from "./blick.js";
+import { above, around as over, closest, facingOf, nearer, viewOf, whole } from "./blick.js";
 import { daytime } from "./tageszeit.js";
 import { guide } from "./unterwegs.js";
 import { hinweise as NOTES } from "../korrekturen.json";
@@ -75,7 +75,7 @@ const picked = (it) => {
   inform({
     name: known ?? name ?? (it.edit ? "Haus" : "Gebäude"), what: sight?.text ?? sight?.line ?? text, link: sight?.link ?? link, foot,
     rows: [...(address ? [["Adresse", address]] : []), ...(height ? [["Höhe", `${number(height, 1)} m`]] : it.tall > 1.5 ? [["Höhe", `etwa ${number(it.tall)} m`]] : []), ["Form", made ?? it.edit?.made ?? "vereinfacht"], ...rows],
-    ...(known && { spot: { at: it.at ?? it.business.at, i } }), more: thing ? [{ name: knowing.close(thing), press: () => goTo(knowing.visit(city, thing.id)) }] : [],
+    ...(known && { spot: { at: it.at ?? it.business.at, i } }), more: thing ? [closer(knowing, thing)] : [],
   });
 };
 
@@ -145,6 +145,14 @@ const goTo = ({ pose, choose }) => {
   }, 800); });
   mark(-1); choose();
 };
+/** The button on a card that goes close to what the card is about, and never farther away if it says so. Something large needs more room than a card leaves on a phone. */
+const closer = (theme, thing) => { const name = theme.close(thing); return { name, press: () => {
+  const large = theme.large?.(thing), { distance: now } = city.gaze().goal;
+  if (!large) { const to = theme.visit(city, thing.id); return goTo(name === "Heranzoomen" ? { ...to, pose: { ...to.pose, distance: Math.min(to.pose.distance, now) } } : to); }
+  sheet.lower();
+  const room = frame(), pose = nearer(whole(large, room), now);
+  goTo({ pose: { ...pose, down: room.down, lift: city.knoll(large.at) + pose.lift }, choose() {} });
+} }; };
 /** Flies to the next one of a theme and opens its card. */
 const nextOf = (theme, wanted) => goTo(theme.next(city, theme.mine && mine?.at ? (at) => apart(mine.at, at) : farFrom, wanted));
 /** Flies to something of a theme that people chose from a list, and opens its card. */
@@ -180,7 +188,7 @@ const tapped = async (theme, found, ...more) => {
   // Someone has tapped elsewhere since.
   if (mine !== answer) return;
   if (!thing) { quiet(); return theme.closed?.(city); }
-  inform(() => { const { note, more = [], ...card } = theme.card(thing, city, { visit: (id) => visitIn(theme, id), lookAround }); return { ...card, what: note, theme, more: [...more, ...(theme.close ? [{ name: theme.close(thing), press: () => goTo(theme.visit(city, thing.id)) }] : []), ...(active === theme && theme.next ? [{ name: theme.more, press: () => nextOf(theme) }] : [])] }; });
+  inform(() => { const { note, more = [], ...card } = theme.card(thing, city, { visit: (id) => visitIn(theme, id), lookAround }); return { ...card, what: note, theme, more: [...more, ...(theme.close ? [closer(theme, thing)] : []), ...(active === theme && theme.next ? [{ name: theme.more, press: () => nextOf(theme) }] : [])] }; });
 };
 /** What the map tells about taps, and who answers. */
 const hears = Object.fromEntries(THEMES.filter((t) => t.taps).map(({ taps }) => [taps, (...told) => tapped(answering(taps, active), ...told)]));
@@ -500,6 +508,9 @@ const again = async () => { const kept = at > 0 ? hits[at] : null; await look();
 const choose = (h) => {
   if (h.open) { shut(); $("q").value = ""; $("q").blur(); return h.open(); }
   if (h.theme || h.list || h.i !== undefined) { shut(); if (h.inside) clear(); $("q").value = ""; $("q").blur(); return h.inside ? visitIn(h.theme, h.inside) : h.theme ? showTheme(h.theme) : h.list ? showList(h.list) : visit(h.i); }
+  // The map calls it a castle, and the theme knows more about it.
+  const same = knowing.same(h);
+  if (same) { shut(); clear(); $("q").value = ""; $("q").blur(); return visitIn(knowing, same.id); }
   clear(); shut(); hint(); mark(-1);
   $("q").value = h.name; $("q").blur();
   const n = active?.places?.indexOf(h) ?? -1;

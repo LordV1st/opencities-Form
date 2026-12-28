@@ -14,7 +14,7 @@ const json = (f) => JSON.parse(readFileSync(new URL(f, import.meta.url), "utf8")
 // The page is bundled, and there a JSON file needs no more than its name.
 registerHooks({ resolve: (name, context, next) => ({ ...next(name, context), ...(name.endsWith(".json") && { importAttributes: { type: "json" } }) }) });
 globalThis.KARTE = { center, box: [-9000, -9000, 9000, 9000] };
-const { cardOf, CHOICES, found, lineOf, LOOKS, monumentsOf, open, poseOf } = await import("./seite/denkmale.js"), { denkmal } = await import("./seite/themen/denkmal.js");
+const { areasOf, cardOf, CHOICES, found, lineOf, LOOKS, monumentsOf, open, poseOf } = await import("./seite/denkmale.js"), { denkmal } = await import("./seite/themen/denkmal.js");
 const all = monumentsOf(file, KARTE), by = (id) => all.find((m) => m.id === id);
 const feature = (nummer, geometry, more = {}) => ({ properties: { gkz: "5570028", kategorie: "Baudenkmal", nummer, bezeichnung: "Haus", datum: "3.7.1986 08:28:22", ...more }, geometry });
 const box = [[8.14, 51.82], [8.1402, 51.82], [8.1402, 51.8201], [8.14, 51.8201], [8.14, 51.82]];
@@ -39,7 +39,7 @@ test("every monument has words, a day and a place on the map", () => {
     assert.ok(lineOf(m).length > 5 && lineOf(m).length < 170, `${m.id}: ${lineOf(m)}`);
     assert.ok(cardOf(m).foot.includes("Denkmalliste"), m.id);
   }
-  for (const nr of Object.keys(texts)) assert.ok(Object.keys(texts[nr]).every((k) => ["name", "building", "home", "text", "group", "since", "tall", "weg", "known"].includes(k)), nr);
+  for (const nr of Object.keys(texts)) assert.ok(Object.keys(texts[nr]).every((k) => ["name", "building", "model", "home", "text", "group", "since", "tall", "weg", "known"].includes(k)), nr);
 });
 
 test("a monument has all its buildings, without courtyards and slivers", () => {
@@ -169,6 +169,29 @@ test("a station of the Way of the Cross has a card of its own, and all of them o
   // The old station is empty today, so there is nothing to turn around.
   assert.deepEqual(denkmal.card(denkmal.find(first + stations.length, [first + stations.length]), city, use).more, []);
   denkmal.off(city);
+});
+
+test("a model beside the state's outline takes the taps before what lies in the ground there", () => {
+  const areas = areasOf(all, all), of = (id) => all.findIndex((m) => m.id === id), only = areas.filter((a) => !a.much);
+  assert.deepEqual(only.map((a) => all[a.of].id).sort(), ["7", "78"]);
+  assert.ok(only.every((a) => !a.line && !a.glow && !a.dot), "nobody sees them");
+  for (const [id, below] of [["7", "B012"], ["78", "B010"]]) {
+    const [own, taps, ground] = [areas.findIndex((a) => a.of === of(id)), areas.findLastIndex((a) => a.of === of(id)), areas.findIndex((a) => a.of === of(below))];
+    assert.ok(own < taps && taps < ground, id);
+  }
+  // The castle wall is no building on the map, so it takes taps in pieces while the theme is off.
+  const pieces = denkmal.things.filter(({ m }) => m.id === "78"), spots = pieces.map((p) => metersFrom(p.at)(pieces[0].at)).map(([x, y]) => Math.hypot(x, y));
+  assert.ok(pieces.length > 20 && spots.at(-1) > 85 && spots.every((far, i) => !i || far - spots[i - 1] < 5), "from one end to the other");
+  assert.equal(denkmal.close(denkmal.find(pieces[3])), "Heranzoomen");
+  assert.equal(denkmal.large(pieces[3]).tall, 5);
+});
+
+test("the search leads to the rebuilt castle and not to its place on the map, and homes stay far away", () => {
+  const { at: [lat, lon] } = by("7");
+  assert.equal(denkmal.same({ name: "Haus Geist", lat, lon }).id, "7");
+  assert.equal(denkmal.same({ name: "Haus Geist", lat: lat - 0.002, lon }), undefined, "the bus stop");
+  assert.equal(denkmal.same({ name: "Rathaus" }), undefined);
+  assert.equal(denkmal.large({ m: all.find((m) => m.home && !m.building) }), null);
 });
 
 test("a rebuilt church is known as a monument, whichever model stands there", () => {

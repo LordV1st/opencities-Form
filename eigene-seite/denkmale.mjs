@@ -28,7 +28,7 @@ function alongOf(ring) {
 /** Meters between two cuts through a wall, and how much wider than the real one its strip is on each side. */
 const SLICE = 25, ROOM = 5;
 /** How many sides a round outline has, and how many meters around a monument in the ground and around a spot it lies. */
-const SIDES = 16, WIDE = 10, SMALL = 3;
+const SIDES = 16, WIDE = 10, SMALL = 3, /** How many meters beside a model a tap still counts. */ BESIDE = 2;
 /** A long wall as a smooth strip that says about where it runs, and not to the meter. Treasure hunters read maps too. */
 export function strip(ring) {
   const { flat, back } = alongOf(ring), from = Math.min(...flat.map((p) => p[0])), long = Math.max(...flat.map((p) => p[0])) - from, n = Math.max(3, Math.round(long / SLICE));
@@ -50,6 +50,14 @@ export function modelSpots() {
   const json = (f) => JSON.parse(readFileSync(join(here, f), "utf8"));
   return Object.fromEntries(Object.entries(json("rundum.json")).map(([nr, { model, stations }]) => [nr, (stations ?? [json(`../places/de/oelde/models/${model}.json`)]).map((s) => s.at)]));
 }
+/** Where a model stands that isn't a building on the map: an outline around it for taps, and if no building of the same monument takes them, its two ends and how many meters it is high. */
+export function standsOf(name, building) {
+  const { at, corners } = JSON.parse(readFileSync(join(here, `../places/de/oelde/models/${name}.json`), "utf8")), [x0, y0] = meters(at), flat = [];
+  let [x, up, y] = [0, 0, 0], high = 0;
+  for (let i = 0; i < corners.length; i += 3) { x += corners[i]; up += corners[i + 1]; y += corners[i + 2]; flat.push([x0 + x / 10, y0 + y / 10]); high = Math.max(high, up / 10); }
+  const { flat: along, back } = alongOf(flat), far = along.map(([s]) => s);
+  return { beside: stepsOf([...around(flat, BESIDE), around(flat, BESIDE)[0]].map(degrees), center), ...(!building && { ends: [Math.min(...far), Math.max(...far)].map((s) => degrees(back([s, 0])).map((n) => Number(n.toFixed(6)))), high: Math.round(high) }) };
+}
 /** The state knows only a spot for what is small, and sometimes that is only the farm of the same address. So each model takes the place of the spot nearest to it, and only what we haven't built stays where the state has it. */
 const spotsOf = (points, models) => {
   const off = (p) => Math.min(...models.map((m) => Math.hypot(p[0] - m[0], p[1] - m[1])));
@@ -65,9 +73,9 @@ export function read({ features }, texts, warn = () => {}, models = {}) {
   return [...once].flatMap(([nr, { properties: p, geometry: { type, coordinates } }]) => {
     const words = texts[nr];
     if (!words) { warn(`${nr} (${p.bezeichnung}) is new and has no words in denkmal-texte.json, so it stays off the map.`); return []; }
-    const { weg, since = dayOf(p.datum), ...own } = words;
+    const { weg, model, since = dayOf(p.datum), ...own } = words;
     if (weg) return [];
-    const one = { id: nr, ...own, since }, drawn = (flats) => [{ ...one, rings: flats.map((flat) => stepsOf([...flat, flat[0]].map(degrees), center)) }];
+    const one = { id: nr, ...own, since, ...(model && standsOf(model, own.building)) }, drawn = (flats) => [{ ...one, rings: flats.map((flat) => stepsOf([...flat, flat[0]].map(degrees), center)) }];
     if (type === "MultiPoint") { const points = coordinates.map(([lon, lat]) => meters([lat, lon])); return drawn((models[nr] ? spotsOf(points, models[nr].map(meters)) : points).map((p) => around([p], SMALL))); }
     if (type === "MultiLineString") return drawn(coordinates.map(thick));
     const flats = partsOf(coordinates.flat().map((ring) => ring.slice(0, -1).map(([lon, lat]) => meters([lat, lon]))));

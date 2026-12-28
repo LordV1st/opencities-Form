@@ -21,12 +21,17 @@ const ORDER = ["klein", "grab", "haus", "wall", "boden"];
 /** Reads denkmale.json for a map: what lies on it, with its outlines, its middle and its size in meters. */
 export function monumentsOf({ all }, { center, box }) {
   const beyond = beyondOf({ center, box });
-  return all.flatMap(({ rings, group = "haus", ...m }) => {
+  return all.flatMap(({ rings, group = "haus", beside, ...m }) => {
     const drawn = rings.map((steps) => ringOf(steps, center)).filter((ring) => ring.every((at) => beyond(at) <= 0));
-    return drawn.length ? [{ ...m, group, rings: drawn, ...spanOf(drawn.flat()) }] : [];
+    return drawn.length ? [{ ...m, group, rings: drawn, ...(beside && { beside: ringOf(beside, center) }), ...spanOf(drawn.flat()) }] : [];
   }).sort((a, b) => ORDER.indexOf(a.group) - ORDER.indexOf(b.group));
 }
 
+/** What lies on the map for these monuments: one area for each part, and with `of` the place of the monument among `all`. Where a model stands beside the state's outline, an area that nobody sees takes the taps, before those of what lies in the ground there. */
+export function areasOf(shown, all) {
+  const seen = shown.flatMap((m) => m.rings.map((ring) => ({ ring, ...LOOKS[m.group], of: all.indexOf(m) }))), only = shown.filter((m) => m.beside).map((m) => ({ ring: m.beside, color: LOOKS[m.group].color, much: 0, of: all.indexOf(m) })), below = ({ of }) => ["wall", "boden"].includes(all[of].group);
+  return [...seen.filter((a) => !below(a)), ...only, ...seen.filter(below)];
+}
 /** What the search finds and "the next one" leads to: nothing where people live, and no graves. */
 export const open = (m) => !m.home && m.group !== "grab";
 /** Several pieces of the old border have the same name, and what is `known` is in the search already. */

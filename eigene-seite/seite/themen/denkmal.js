@@ -1,11 +1,11 @@
 import { inWords, lazy, spanOf, upright } from "../bau.js";
-import { cardOf, CHOICES, closeOf, found, lineOf, LOOKS, monumentsOf, open, poseOf } from "../denkmale.js";
+import { areasOf, cardOf, CHOICES, closeOf, found, lineOf, LOOKS, monumentsOf, open, poseOf } from "../denkmale.js";
 import { nearest } from "./naechste.js";
 
 let /** All monuments on this map, once they are here. */ all = [], on = false, /** What people chose to see, from CHOICES. */ kind = "alle", read = "", /** Which part of a monument the page itself chose, or nothing for all of it. */ part;
 const seen = nearest(), by = (id) => all.find((m) => m.id === id), shown = () => (kind === "alle" ? all : all.filter((m) => m.group === kind));
-/** What lies on the map for each choice: one area for each part of a monument, and with `of` the monument's place in the list. */
-const laid = {}, areas = () => (laid[kind] ??= shown().flatMap((m) => m.rings.map((ring) => ({ ring, ...LOOKS[m.group], of: all.indexOf(m) }))));
+/** What lies on the map for each choice. */
+const laid = {}, areas = () => (laid[kind] ??= areasOf(shown(), all));
 // `bauen.mjs` puts the map's center and what it draws into KARTE.
 const wanted = lazy(() => import("../../denkmale.json").then(({ default: file }) => { read = file.read; return (all = monumentsOf(file, KARTE)); }));
 /** Which monuments people can turn around on their own: the model of each, by its number. The search doesn't need them. */
@@ -16,10 +16,15 @@ const modelsOf = ({ id, name }) => { const { stations, ...round } = rounds[id] ?
 /** What a card is about: a monument, which of its parts people chose, and what else lies there. */
 const thingOf = (m, n, beside = []) => ({ m, n, beside, id: `${m.id}:${n ?? 0}` });
 const lay = async (city) => { if (all.length) await city.areas({ list: areas(), choose: null }); };
+/** Something long, such as a wall, takes taps in pieces of so many meters. */
+const PIECE = 3, piecesOf = ({ ends: [a, b] }) => { const n = Math.ceil(spanOf([a, b]).across / PIECE); return Array.from({ length: n + 1 }, (_, i) => [0, 1].map((k) => a[k] + ((b[k] - a[k]) * i) / n)); };
 /** What stands on the map as a model of its own, so that people can tap it while the theme is off. */
-const built = () => all.flatMap((m) => modelsOf(m).map((_, n) => thingOf(m, n)));
+const built = () => all.flatMap((m) => [...modelsOf(m).map((_, n) => thingOf(m, n)), ...(m.ends ? piecesOf(m).map((at) => ({ ...thingOf(m, 0), at })) : [])]);
 /** Where and how large that is for a tap. */
-const bodyOf = ({ m, n }) => { const { size: [wide, tall], up = 0 } = modelsOf(m)[n]; return { at: spanOf(m.rings[n]).at, tall: up + tall, wide: wide / 2 }; };
+const bodyOf = ({ m, n, at }) => {
+  if (at) return { at, tall: m.high, wide: PIECE / 2 };
+  const { size: [wide, tall], up = 0 } = modelsOf(m)[n]; return { at: spanOf(m.rings[n]).at, tall: up + tall, wide: wide / 2 };
+};
 const line = (m, visit) => ({ color: LOOKS[m.group].color, name: m.name, line: lineOf(m), press: () => visit(m.id) });
 
 /** The town's listed monuments, and what is left of the old border wall in its woods. */
@@ -62,8 +67,12 @@ export const denkmal = {
   },
   entries: async () => found(await wanted()),
   close: ({ m, n }) => (n === undefined && modelsOf(m).length > 1 ? "Zu Station 1" : ["wall", "boden"].includes(m.group) ? "Ganz zeigen" : "Heranzoomen"),
+  /** A church or a castle fills the map once people come closer, but nobody's home does, unless it is a landmark that we rebuilt. Most are about as tall as they are wide. */
+  large: ({ m }) => (m.group === "haus" && (!m.home || m.building) ? { at: m.at, across: m.across, tall: m.high ?? Math.min(35, m.across * 0.9) } : null),
   /** The monument that people tapped as a building while the theme is off. */
   house(id) { const m = id && all.find((m) => m.building === id); return m && thingOf(m, 0); },
+  /** The rebuilt monument that the search also has as a place of its own. */
+  same: ({ name, lat, lon }) => all.find((m) => m.known && m.building && m.name === name && spanOf([m.at, [lat, lon]]).across < 100),
   /** `id` is the number of a monument, or `131:4` for the fifth part of number 131. */
   visit(city, id) {
     const [nr, k] = id.split(":"), m = by(nr), n = k ? Number(k) : m.rings.length > 1 ? undefined : 0, own = n === undefined ? m : { ...m, rings: [m.rings[n]], ...spanOf(m.rings[n]) }, model = modelsOf(m)[n], near = model && closeOf(model, own.at, upright());

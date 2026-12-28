@@ -46,5 +46,5 @@ export function shapeOf(strips: Strip[]) {
   for (const [name, from, n] of [["position", xyz, 3], ["aSide", across, 2], ["aPlace", place, 3], ["aColor", color, 3], ["aEdge", edges, 3], ["aRoute", route, 1]] as const) shape.setAttribute(name, new THREE.BufferAttribute(from, n));
   return shape.setIndex(new THREE.BufferAttribute(index, 1));
 }
-/** What strips are drawn with, one after the other. Behind houses and trees they still show, but faintly. */
+/** What strips are drawn with, one after the other. Behind houses and trees they still show, but faintly, unless they give way up close. */
 export const inksOf = (uniforms: Record<string, THREE.IUniform>) => [[false, 0.3], [true, 0.95]].map(([depthTest, see]) => new THREE.ShaderMaterial({ vertexShader: trailVertex, fragmentShader: trailFragment, uniforms: { ...uniforms, uSee: { value: see } }, transparent: true, depthWrite: false, depthTest: Boolean(depthTest), side: THREE.DoubleSide }));

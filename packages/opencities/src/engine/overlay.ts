@@ -12,7 +12,7 @@ import { CHOSEN, LIGHT, nearby } from "./trail-shaders.ts";
 export type Area = {
   /** Its outline. */ ring: [lat: number, lon: number][]; /** Such as "#8c2981". */ color: string; /** How strongly the color covers the city, from 0 to 1. With 0 nobody sees the area, and a tap still finds it. */ much: number;
   /** The color of a line around it. The chosen one gets a stronger line then, an area that nobody sees shows its line only then, and without this it gets a white frame, which only suits an area that bulges outward everywhere. */ line?: string;
-  /** Areas with the same number are parts of one thing, which is chosen as a whole. */ of?: number;
+  /** Areas with the same number are parts of one thing, which is chosen as a whole. One without any color or line is only there for taps, and counts for the first of them. */ of?: number;
   /** Light stands on its outline and rises to so many meters, for what is flat or lies under trees. */ glow?: number;
   /** Its marks give way to whoever comes close or chooses it, so that they don't hide what is there. */ yields?: boolean;
   /** Something small stands in the middle of it, such as a wayside cross. A tap on that or on its light counts for the area. */ holds?: boolean;
@@ -45,7 +45,11 @@ const ORDER = 21.5;
 const vertexShader = /* glsl */ `
   attribute vec4 aMiddle; // with the number that its area is chosen by
   uniform float uChosen, uYields; varying float vAway; varying float vSeen;
-  void main() { vAway = distance(cameraPosition, aMiddle.xyz); vSeen = mix(1.0, ${nearby(`vAway / (abs(aMiddle.w - uChosen) < 0.5 ? ${CHOSEN.toFixed(1)} : 1.0)`, LIGHT)}, uYields); gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`;
+  void main() {
+    vAway = distance(cameraPosition, aMiddle.xyz); vSeen = mix(1.0, ${nearby(`vAway / (abs(aMiddle.w - uChosen) < 0.5 ? ${CHOSEN.toFixed(1)} : 1.0)`, LIGHT)}, uYields);
+    gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
+    if (vSeen < 0.01) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); // out of sight, or an area behind it would color what it covers
+  }`;
 const fragmentShader = /* glsl */ `
   uniform vec3 uColor; uniform float uMuch, uOn, uFar, uNight; varying float vAway; varying float vSeen;
   void main() { gl_FragColor = vec4(uColor * mix(1.0, 0.62, uNight), uMuch * uOn * vSeen * (1.0 - 0.75 * smoothstep(uFar * 0.32, uFar * 1.25, vAway))); }`;
@@ -68,7 +72,7 @@ export function overlayOf({ ground, surface, scene, uniforms, scale, dense, spot
   scene.add(group, lines);
   const inks = inksOf({ uFar, uScale: scale, uDense, uWide: { value: LINE }, uLeast: { value: LEAST }, uLift: { value: LIFT }, uChosen, uShow: uOn }), glow = glowOf({ uFar, uOn, uChosen });
   scene.add(glow.group);
-  const count = (side: THREE.Side, op: THREE.StencilOp) => new THREE.ShaderMaterial({ vertexShader, fragmentShader: "void main() { gl_FragColor = vec4(0.0); }", side, transparent: true, colorWrite: false, depthWrite: false, stencilWrite: true, stencilFunc: THREE.AlwaysStencilFunc, stencilZFail: op });
+  const count = (side: THREE.Side, op: THREE.StencilOp) => [0, 1].map((value) => new THREE.ShaderMaterial({ vertexShader, fragmentShader: "void main() { gl_FragColor = vec4(0.0); }", uniforms: { uYields: { value }, uChosen }, side, transparent: true, colorWrite: false, depthWrite: false, stencilWrite: true, stencilFunc: THREE.AlwaysStencilFunc, stencilZFail: op }));
   const add = count(THREE.BackSide, THREE.IncrementWrapStencilOp), take = count(THREE.FrontSide, THREE.DecrementWrapStencilOp);
   const paint = (color: string, much: number, yields = false) => new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: { uColor: { value: new THREE.Color().setStyle(color, THREE.LinearSRGBColorSpace) }, uMuch: { value: much }, uYields: { value: Number(yields) }, uChosen, uOn, uFar, uNight }, side: THREE.BackSide, transparent: true, depthTest: false, depthWrite: false, stencilWrite: true, stencilRef: 0, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ZeroStencilOp });
 
@@ -80,7 +84,7 @@ export function overlayOf({ ground, surface, scene, uniforms, scale, dense, spot
     columns(into);
     g.setAttribute("position", new THREE.Float32BufferAttribute(into.at, 3));
     g.setAttribute("aMiddle", new THREE.Float32BufferAttribute(into.middle, 4));
-    [add, take, paint(color, much, yields)].forEach((m, i) => { const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = order + i * 0.001; whole.add(mesh); });
+    [add[Number(yields)], take[Number(yields)], paint(color, much, yields)].forEach((m, i) => { const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = order + i * 0.001; whole.add(mesh); });
     // Shadows and water leave their own marks in the stencil.
     whole.children[0].onBeforeRender = (renderer) => renderer.clearStencil();
     group.add(whole);
@@ -125,6 +129,8 @@ export function overlayOf({ ground, surface, scene, uniforms, scale, dense, spot
     }), from: DOTS, dense: uDense, asked: uOn, show: { value: 0 } });
     scene.add(dots.points);
   };
+  /** The area that a tap on this one means. */
+  const meant = (i: number) => { const { much, line, of } = areas[i]; return much || line || of === undefined ? i : areas.findIndex((a) => a.of === of); };
   const choose = (i: number | null) => {
     drop(frame);
     const a = i === null ? undefined : areas[i], unseen = (a?: Area) => Boolean(a?.line && !a.much), had = chosen !== null && unseen(areas[chosen]);
@@ -175,7 +181,7 @@ export function overlayOf({ ground, surface, scene, uniforms, scale, dense, spot
     },
     choose,
     /** The numbers of all areas at a spot in meters east and south of the middle, in the order of the list. A tap into the gap between two areas counts for the nearer one. */
-    at(x: number, z: number) { const far = areas.map((a) => apart(a.flat.map((p) => ({ x: p.x, y: -p.z })), x, -z)), near = Math.min(GAP, ...far); return near < GAP ? far.flatMap((d, i) => (d === near ? [i] : [])) : []; },
+    at(x: number, z: number) { const far = areas.map((a) => apart(a.flat.map((p) => ({ x: p.x, y: -p.z })), x, -z)), near = Math.min(GAP, ...far); return near < GAP ? [...new Set(far.flatMap((d, i) => (d === near ? [meant(i)] : [])))] : []; },
     /** The area that holds something small there and is met first by a ray, or its light, and how far away. `slack` is how far beside it still counts, in meters for each meter of distance. */
     held(ray: THREE.Ray, slack: number) {
       const holding = areas.flatMap((a, i) => (a.holds ? [i] : [])), hit = postUnder(ray, holding.map((i) => { const { flat, middle: [x, low, z], glow = 0 } = areas[i], seen = THREE.MathUtils.smoothstep(Math.hypot(ray.origin.x - x, ray.origin.y - low, ray.origin.z - z), ...LIGHT); return { x, z, low, tall: Math.max(HELD, glow * seen), wide: Math.max(...flat.map((p) => Math.hypot(p.x - x, p.z - z))) }; }), slack);
@@ -196,6 +202,6 @@ export function overlayOf({ ground, surface, scene, uniforms, scale, dense, spot
     again: draw,
     /** For tests: how many areas there are, in how many layers, and how much of them shows. */
     status: () => ({ areas: areas.length, layers: group.children.length, lined: ((lines.children[0] as THREE.Mesh | undefined)?.geometry.getAttribute("position").count ?? 0) / 2, dots: dotted.length, glow: glow.status(), on: uOn.value }),
-    dispose() { for (const o of [...group.children]) drop(o); bare(); for (const m of [add, take, ...inks]) m.dispose(); glow.dispose(); dots?.dispose(); for (const g of [group, lines, glow.group, dots?.points]) g?.removeFromParent(); },
+    dispose() { for (const o of [...group.children]) drop(o); bare(); for (const m of [...add, ...take, ...inks]) m.dispose(); glow.dispose(); dots?.dispose(); for (const g of [group, lines, glow.group, dots?.points]) g?.removeFromParent(); },
   };
 }

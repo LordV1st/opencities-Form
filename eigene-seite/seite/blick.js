@@ -25,3 +25,11 @@ export function around(spots, { wide, up, free }, least = 0, rise = DOWN) {
   // What stands at the edge needs room for its sign.
   return { at: mid, facing: 0, distance: Math.max(least, (across * 1.3) / (sees * wide), (along * 1.3 * Math.sin(rise)) / (sees * free)), rise, lift: 5 };
 }
+
+/** Looks from the south at all of something large, such as a church, as close as the free part of the map allows. `across` is how wide it is and `tall` how high, in meters, and the rest is as for `around`. */
+export function whole({ at, across, tall }, { wide, up, free }, rise = 0.5) {
+  const sees = 2 * Math.tan((up * Math.PI) / 360), room = 1.15;
+  return { at, facing: 0, distance: Math.max(18, (across * room) / (sees * wide), ((across * Math.sin(rise) + tall * Math.cos(rise)) * room) / (sees * free)), rise, lift: tall / 2 };
+}
+/** The same view for someone who is `now` so many meters away: all of it at first, and a step closer for whoever sees all of it already. */
+export const nearer = (pose, now) => ({ ...pose, distance: now > pose.distance * 1.25 ? pose.distance : Math.min(now, Math.max(pose.distance / 2, now * 0.7)) });
