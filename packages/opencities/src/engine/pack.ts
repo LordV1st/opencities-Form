@@ -1,5 +1,6 @@
 import type { SceneData } from "./build.ts";
 import { numbersOf, packHeights, type SmallHeights, unpackHeights, writable, written } from "./heights.ts";
+import type { Hills } from "./hills.ts";
 import type { Rows, Spot } from "./squares.ts";
 
 /** Lists of outlines and lines, and how many numbers each row has before its first corner. */
@@ -34,11 +35,14 @@ export function pack<T extends Partial<Pick<SceneData, Name | "hills">>>(data: T
   return out;
 }
 
-/** The map as it was before `pack`. */
-export function unpack<T extends Partial<Pick<SceneData, Name | "hills">>>(data: Packed<T>): T {
+/** The ground with the heights that `pack` wrote apart from it. */
+export const withHeights = (hills: Hills, heights?: SmallHeights): Hills => (heights ? { ...hills, steps: unpackHeights(heights, hills.across), ...(hills.fine && { fine: { ...hills.fine, steps: Array.from(numbersOf(heights.finer ?? "")) } }) } : hills);
+
+/** The map as it was before `pack`. With `later`, the heights of its ground stay as they were written, for whoever calls `withHeights`. */
+export function unpack<T extends Partial<Pick<SceneData, Name | "hills">>>(data: Packed<T>, later = false): Packed<T> {
   if (!data?.packed) return data;
-  const { packed, heights, ...rest } = data, out = rest as unknown as T;
-  if (heights && out.hills) out.hills = { ...out.hills, steps: unpackHeights(heights, out.hills.across), ...(out.hills.fine && { fine: { ...out.hills.fine, steps: Array.from(numbersOf(heights.finer ?? "")) } }) };
+  const { packed, heights, ...rest } = data, out = rest as unknown as Packed<T>;
+  if (later) out.heights = heights; else if (out.hills) out.hills = withHeights(out.hills, heights);
   for (const name of packed) if (name in LISTS) (out as Record<Name, unknown>)[name] = walk(data[name] as number[][], LISTS[name], true);
   return out;
 }
@@ -96,8 +100,8 @@ export function unpackRows(rows: PackedRows): Rows {
   return rows;
 }
 
-/** Reads squares by name, each from its smaller file where it has one. */
-export function squaresFrom(spots: Spot[], get: (name: string) => Promise<PackedRows>) {
+/** Reads squares by name, each from its smaller file where it has one. `get` learns the name of the file and of the square. */
+export function squaresFrom(spots: Spot[], get: (file: string, key: string) => Promise<PackedRows>) {
   const small = new Map(spots.flatMap((s) => (s.tight ? [[s.key, `${s.key}-tight`]] : s.packed ? [[s.key, `${s.key}-packed`]] : [])));
-  return (key: string): Promise<Rows> => get(small.get(key) ?? key).then(unpackRows);
+  return (key: string): Promise<Rows> => get(small.get(key) ?? key, key).then(unpackRows);
 }

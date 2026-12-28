@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { buildingGeometry, flatGeometry, roadGeometry, type SceneData } from "./build.ts";
 import { compact, letGo } from "./corners.ts";
-import { treeShapes } from "./detail.ts";
+import { onPhone, treeShapes } from "./detail.ts";
 import { pairs } from "./facades.ts";
 import { tileOf } from "./grid.ts";
 import { type Deck, decksOf, type Ground, paintFlat } from "./hills.ts";
@@ -88,7 +88,7 @@ export function mountWorld(el: HTMLElement, { base = "/world", camera: start, on
   const renderer = new THREE.WebGLRenderer({ canvas: view, antialias: true, stencil: true, powerPreference: "high-performance" });
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
   THREE.ColorManagement.enabled = false;
-  const small = matchMedia("(pointer: coarse)").matches || innerWidth < 700, life = new AbortController();
+  const small = onPhone(), life = new AbortController();
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(38, 1, 4, 60_000), light = buildLight();
 
   // Positions count from where the view opened. A trip of hundreds of kilometers will need to move this along with the camera.
