@@ -170,11 +170,11 @@ if (what === "laden") {
   await wait(9000);
   await shot("rathaus");
   expect(/^Ladesäule Rathaus/m.test(await card()) && /belegt/.test(await card()), `The charging station at the town hall shows ${await card()}`);
-  // Someone taps the post itself, after closing its card.
+  // Someone taps the post itself, after closing its card. The houses behind it stand higher on the screen and open first.
   await press("#close");
   await wait(3000);
   expect(!(await card()) && !(await page.evaluate(() => window.oelde.charging().chosen)), "The card of a charging station comes back after someone closed it");
-  await page.evaluate(() => { for (let y = 0.15; y < 0.75 && document.querySelector("#sheet").hidden; y += 0.02) window.oelde.tap(0, 1 - 2 * y); });
+  await page.evaluate(() => { for (let y = 0.15; y < 0.75 && (document.querySelector("#sheet").hidden || !/^Ladesäule/.test(document.querySelector("#title").textContent)); y += 0.02) window.oelde.tap(0, 1 - 2 * y); });
   await wait(1000);
   expect(/^Ladesäule Rathaus/m.test(await card()), `A tap on a charging station opens ${await card()}`);
   // When nobody answers, nothing old stays on the map.

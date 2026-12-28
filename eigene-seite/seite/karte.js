@@ -87,12 +87,14 @@ const frame = () => {
   const high = ($("over").getBoundingClientRect().bottom - top) / h, low = 1 - ($("sheet").offsetHeight + 8) / h;
   return { ...sees, free: low - high, down: (0.6 - (high + low) / 2) * 2 * Math.tan((fov * Math.PI) / 360) };
 };
+/** From so high that all of the city is in sight, nobody looks at one spot, so it is the middle of the town. */
+const inTown = (goal) => (goal.distance > 15_000 ? { ...goal, at: CENTER } : goal);
 /** Where people look. After the view rose for a theme that is still where they looked before, so that it doesn't wander off when they go straight on to the next one. Once the view has moved on from where it landed, such as to a house opened with the keyboard, that counts. */
 const looksAt = () => {
   const { goal } = city.gaze();
-  if (bound?.turn !== flight || !bound.from) return goal;
+  if (bound?.turn !== flight || !bound.from) return inTown(goal);
   const { from, landed } = bound, moved = landed && (apart(goal.at, landed.at) > 5 || Math.abs(goal.distance / landed.distance - 1) > 0.02 || Math.abs(goal.rise - landed.rise) > 0.02);
-  return moved ? goal : from;
+  return moved ? inTown(goal) : from;
 };
 /** `still` leaves the view as it is, such as the one of a link. */
 const showTheme = (theme, still = false) => {

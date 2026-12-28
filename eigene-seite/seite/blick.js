@@ -4,8 +4,8 @@ const METERS = 111320;
 /** How far down a view from above looks, in radians. Flatter than that, houses and trees hide the ground behind them. */
 const DOWN = 0.95;
 
-/** Rises over the same spot, at least so many meters away. A view that already looks down stays as it is, which is null. */
-export const above = ({ at, distance, rise, angle }, least) => (rise < 0.8 ? { at, facing: (-angle * 180) / Math.PI, distance: Math.max(least, distance), rise: DOWN, lift: 5 } : null);
+/** Looks down on the same spot, from at least so many meters away and at most three times as many. A view that does so already stays as it is, which is null, as long as it isn't so close or so far that nobody sees much of a theme. */
+export const above = ({ at, distance, rise, angle }, least) => (rise < 0.8 || distance < least / 2 || distance > least * 4 ? { at, facing: (-angle * 180) / Math.PI, distance: Math.min(least * 3, Math.max(least, distance)), rise: Math.max(DOWN, rise), lift: 5 } : null);
 
 /** The spots around a middle that belong together: the nearest ones, but none that lies so far out that the others would become tiny. */
 export function closest(spots, from, many = 12) {
