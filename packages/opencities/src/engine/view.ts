@@ -26,7 +26,7 @@ import type { wear } from "./explore/vr.ts";
 import { highestOf } from "./hills.ts";
 import { type Here, type HereMark, hereOf, swing } from "./here.ts";
 import { besides, type Neighbor } from "./beside.ts";
-import { closerOf, eyeOf as eyeAt, NEARBY, probeOf, raised, type Stance, topOf } from "./closer.ts";
+import { CLOSE, closerOf, eyeOf as eyeAt, NEARBY, probeOf, raised, type Stance, thingsAt, topOf, wayOut } from "./closer.ts";
 
 /** Someone who roams, as others see them: a spot on Earth in degrees, meters above the sea, and which way they face. */
 export type Presence = { lat: number; lon: number; y: number; turn: number; /** Off the ground. */ air: boolean; /** Held up, instead of falling. */ hover: boolean; way: Way; coat: PaintName };
@@ -494,6 +494,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   const everySolid = () => [...solids(), ...(streaming ? mapWalls() : walls())];
   /** The map id of the building at a spot on the screen, from -1 to 1 each way. */
   const under = (x: number, y: number) => (bare() ? null : pick(rayAt(x, y), everySolid(), city.ground)?.id || null);
+  /** Chooses something and says so. From then on people mean that when they come closer. */
+  const take = <T>(layer: { choose(id: string): T }, id: string, tell?: (what: T) => void) => { closer?.forget(); tell?.(layer.choose(id)); };
   /** Chooses something tall at a spot on the screen, in pixels. A dot lies over everything, and otherwise no building may stand in front of it. */
   const chooseTall = <T>(layer: () => { under(px: number, py: number, eye: THREE.PerspectiveCamera, width: number, height: number, slack: number): { id: string; far: number; dot?: THREE.Vector3 } | null; choose(id: string): T | null } | null, tell?: (what: T | null) => void) => (px: number, py: number, slack: number) => {
     const what = layer()?.under(px, py, camera, width, height, slack);
@@ -501,7 +503,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     const first = what.dot ? null : pick(rayAt((px / width) * 2 - 1, 1 - (py / height) * 2), everySolid(), city.ground);
     if (first && first.box.distanceToPoint(camera.position) < what.far - 40) return false;
     select(null);
-    tell?.(layer()!.choose(what.id));
+    take(layer()!, what.id, tell);
     return true;
   };
   const chooseTurbine = chooseTall(() => turbines, onTurbine), choosePylon = chooseTall(() => power, onPylon);
@@ -513,7 +515,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     // A roof counts as high as its ridge here, so modules at its eaves are a little behind it.
     if (!what.dot && clearFor(ray, everySolid()) < what.far - (what.ground ? 4 : 30)) return false;
     select(null);
-    onSolar?.(solar.choose(what.id));
+    take(solar, what.id, onSolar);
     return true;
   };
   /** Chooses the charging station at a spot on the screen, in pixels, unless a building stands in front of it. */
@@ -521,8 +523,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     const what = charging?.under(px, py, camera, width, height, slack);
     if (!what || (!what.dot && clearAt(px, py) < what.far - 3)) return false;
     select(null);
-    onCharging?.(charging!.choose(what.id));
-    closer?.forget();
+    take(charging!, what.id, onCharging);
     return true;
   };
   /** While a page has colors on the roofs, a tap on a building asks for the roof there. */
@@ -1015,7 +1016,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     const roams = Boolean(person || vehicle?.frame), eye = camera.position, away = roams ? Math.max(0, eye.y - city.ground(eye.x, eye.z)) : cam.distance;
     const spotNear = (share: number, full: number) => { const k = roams ? 1 : share * Math.min(1, full / Math.max(1, cam.distance)); return [look.x + (eye.x - look.x) * k, look.z + (eye.z - look.z) * k] as const; };
     if (fields?.step(flow, ...spotNear(0.35, 260), away)) wake();
-    turbines?.step(still ? 0 : dt, flow);
+    turbines?.step(still ? 0 : dt, flow, camera.position);
     power?.step(still ? 0 : dt, camera.position);
     things?.step(...spotNear(0.3, 300), away, camera, height);
     if (parked?.step(camera)) wake();
@@ -1287,15 +1288,23 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   const probe = closest ? probeOf() : null;
   /** The closest spot that people see at a pixel of the view, or null for the sky. */
   const seenAt = (px: number, py: number) => { let seen = null as THREE.Vector3 | null; inYear(() => { seen = probe!.at(renderer, city.scene, camera, px, py, width, height); }); return seen; };
-  /** The middle of the post of the charging station whose card is open. */
-  const postOf = () => (charging?.chosen ? charging.middle(charging.chosen, look) : null);
+  /** The middle of what someone chose: the post of a charging station, the house of a wind turbine or some modules of a solar plant. */
+  const chosenSpot = () => (charging?.chosen ? charging.middle(charging.chosen, look) : turbines?.middle(camera.position) ?? solar?.middle ?? null);
   /** What the dot at a spot on the screen stands for. It lies over everything else, so people mean that and not what is behind it. */
-  const dotAt = (px: number, py: number) => [overlay?.under(px, py, camera, width, height), charging?.under(px, py, camera, width, height, 0), turbines?.under(px, py, camera, width, height, 0), power?.under(px, py, camera, width, height, 0), solar?.under(rayAt((px / width) * 2 - 1, 1 - (py / height) * 2), 0, camera, [px, py, width, height])].find((what) => what?.dot)?.dot ?? null;
+  const dotAt = (px: number, py: number) => olden?.year ? null : [overlay?.under(px, py, camera, width, height), charging?.under(px, py, camera, width, height, 0), turbines?.under(px, py, camera, width, height, 0), power?.under(px, py, camera, width, height, 0), solar?.under(rayAt((px / width) * 2 - 1, 1 - (py / height) * 2), 0, camera, [px, py, width, height])].find((what) => what?.dot)?.dot ?? null;
+  /** What people mean at a spot on the screen. A tower and its blades are so thin that a finger easily ends up beside them, and what is there may be kilometers farther away. */
+  const meantAt = (px: number, py: number) => {
+    const dot = dotAt(px, py);
+    if (dot) return dot;
+    const seen = seenAt(px, py), tower = olden?.year ? null : turbines?.under(px, py, camera, width, height, 12)?.spot;
+    return tower && (!seen || camera.position.distanceTo(seen) > camera.position.distanceTo(tower) * 1.5) ? tower : seen;
+  };
+  /** The houses around a spot and all trees, as far as they are drawn. */
+  const standing = ({ x, z }: THREE.Vector3): { walls: Solid[]; trees: Int16Array | null; streamed?: boolean } => (bare() ? { walls: [], trees: null } : { walls: wallsNear(x, z), trees: city.treesKnown(), streamed: streaming });
   const closer = closest ? closerOf({
-    closest, get farthest() { return widest; }, up, ground: groundAt, stance, go: (to) => { goTo(to); nudge(); },
-    found: ([px, py] = [width / 2, height * 0.6]) => dotAt(px, py) ?? seenAt(px, py),
-    chosen: () => { const post = postOf(), v = post?.clone().project(camera); return v && v.z < 1 && Math.abs(v.x) < 0.85 && Math.abs(v.y) < 0.85 ? post : null; },
-    things: ({ x, z }) => (bare() ? { walls: [], trees: null } : { walls: wallsNear(x, z), trees: city.treesKnown(), streamed: streaming }),
+    closest, get farthest() { return widest; }, up, ground: groundAt, stance, go: (to) => { goTo(to); nudge(); }, things: standing,
+    found: ([px, py] = [width / 2, height * 0.6]) => meantAt(px, py),
+    chosen: () => { const spot = chosenSpot(), v = spot?.clone().project(camera); return v && v.z < 1 && Math.abs(v.x) < 0.85 && Math.abs(v.y) < 0.85 ? spot : null; },
   }) : null;
   /** Goes `by` times as far away, toward or away from a spot on the screen, in pixels. The bus and the person that the view follows stay in its middle. */
   const zoomBy = (by: number, at?: [px: number, py: number], twist = 0) => {
@@ -1543,7 +1552,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       city.shade();
       if (!streaming) bring({ rows: { b: [], p: file.halls, t: [] } });
     }
-    solar = solarOf({ file, ground: city.ground, scene: city.scene, defines: city.skin.defines, uniforms: city.skin.uniforms, dense: () => renderer.getPixelRatio(), spot: spotOf, still, wake });
+    solar = solarOf({ file, ground: city.ground, scene: city.scene, defines: city.skin.defines, uniforms: city.skin.uniforms, dense: () => renderer.getPixelRatio(), spot: spotOf, latLon, still, wake });
     wake();
     onLayer?.("solar");
   }, () => {});
@@ -1623,6 +1632,12 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       if (!closest) return pose;
       const v = stanceOf(viewOf(place, pose), pose.height, pose.lift), far = across(v), { rise, distance } = lifted(v, far < 20 ? far * 0.2 : Math.min(25, 4 + (far - 20) * 0.875));
       return { ...pose, rise, distance };
+    },
+    /** The same pose, but from the closest side from which no house, tree or hill hides what it looks at. Only changes anything with `closest`, and only a view of something small. */
+    clear(pose: CameraPose): CameraPose {
+      if (!closest || pose.distance > CLOSE) return pose;
+      const v = stanceOf(viewOf(place, pose), pose.height, pose.lift), spot = new THREE.Vector3(v.x, v.y, v.z), { walls, trees, streamed } = standing(spot), { angle, rise } = wayOut(spot, v, thingsAt(spot, walls, trees, groundAt, undefined, streamed), v.distance);
+      return { ...pose, facing: pose.facing - ((angle - v.angle) * 180) / Math.PI, rise };
     },
     /** Positions the map camera immediately, so other views can follow the same pose. */
     setCamera(pose: CameraPose) {
@@ -1769,11 +1784,11 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     /** Shows the fields in spring or in summer, or with null only the photo of the ground. It gives what grows on the map and the season that shows, or null where there are no fields. */
     fields(next?: import("./fields.ts").Season | null) { if (!fields) return null; if (next !== undefined) { grown = next; dress(); } return { ...fields.crops(), season: fields.season, status: fields.status(), at: (at: [lat: number, lon: number]) => { const f = fields!.at(...spotOf(at)); return f && fields!.facts(f); } }; },
     /** The wind turbines, the oldest first and the planned ones last. `on` puts a dot over each one, `planned` shows the ones that aren't built yet, and `choose` takes a number from the register. It gives null where there are none. */
-    turbines(next: { on?: boolean; planned?: boolean; choose?: string } = {}) { if (!turbines) return null; const had = turbines.chosen; if (next.on !== undefined) turbines.show(next.on); if (next.planned !== undefined) turbines.plan(next.planned); if (had && !turbines.chosen) onTurbine?.(null); if (next.choose) { letGo(); onTurbine?.(turbines.choose(next.choose)); } return { on: turbines.on, planned: turbines.planned, /** Where they face, as a compass direction in degrees. */ facing: turbines.facing, all: turbines.all(), status: turbines.status }; },
+    turbines(next: { on?: boolean; planned?: boolean; choose?: string } = {}) { if (!turbines) return null; const had = turbines.chosen; if (next.on !== undefined) turbines.show(next.on); if (next.planned !== undefined) turbines.plan(next.planned); if (had && !turbines.chosen) onTurbine?.(null); if (next.choose) { letGo(); take(turbines, next.choose, onTurbine); } return { on: turbines.on, planned: turbines.planned, /** Where they face, and on which side their doors are, as compass directions in degrees. */ facing: turbines.facing, door: turbines.door, all: turbines.all(), status: turbines.status }; },
     /** The power lines and their pylons. `on` colors them by their voltage and puts a dot over each pylon, and `choose` takes a pylon's id. It gives null where there are none. */
-    power(next: { on?: boolean; choose?: string } = {}) { if (!power) return null; const had = power.chosen; if (next.on !== undefined) power.show(next.on); if (had && !power.chosen) onPylon?.(null); if (next.choose) { letGo(); onPylon?.(power.choose(next.choose)); } return { on: power.on, all: power.all(), lines: power.lines() }; },
+    power(next: { on?: boolean; choose?: string } = {}) { if (!power) return null; const had = power.chosen; if (next.on !== undefined) power.show(next.on); if (had && !power.chosen) onPylon?.(null); if (next.choose) { letGo(); take(power, next.choose, onPylon); } return { on: power.on, all: power.all(), lines: power.lines() }; },
     /** The solar plants, the oldest first and the planned ones last. `on` makes them stand out, `planned` shows the ones that aren't built yet, and `choose` takes a number from the register. It gives null where there are none. */
-    solar(next: { on?: boolean; planned?: boolean; choose?: string } = {}) { if (!solar) return null; const had = solar.chosen; if (next.on !== undefined) solar.show(next.on); if (next.planned !== undefined) solar.plan(next.planned); if (had && !solar.chosen) onSolar?.(null); if (next.choose) { letGo(); onSolar?.(solar.choose(next.choose)); } return { on: solar.on, planned: solar.planned, all: solar.all(), status: solar.status }; },
+    solar(next: { on?: boolean; planned?: boolean; choose?: string } = {}) { if (!solar) return null; const had = solar.chosen; if (next.on !== undefined) solar.show(next.on); if (next.planned !== undefined) solar.plan(next.planned); if (had && !solar.chosen) onSolar?.(null); if (next.choose) { letGo(); take(solar, next.choose, onSolar); } return { on: solar.on, planned: solar.planned, all: solar.all(), status: solar.status }; },
     /** The city's border as a line on the ground, which `on` shows or hides. It loads when someone first asks for it, and fails when it can't be loaded. It gives null where a place doesn't offer it. */
     async border(next: { on?: boolean } = {}) {
       if (!place.borderLine) return null;
@@ -1865,7 +1880,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       return { x: v.x, y: v.y, away: camera.position.distanceTo(spot), hidden: first ? Math.max(0, camera.position.distanceTo(spot) - camera.position.distanceTo(first)) : 0 };
     },
     /** The charging stations. `on` puts a dot over each one, `states` is what each charging point last said, by its number, or null without live data, and `choose` takes the id of a station. It gives null where there are none. */
-    charging(next: { on?: boolean; states?: ReadonlyMap<string, import("./charging.ts").PointState> | null; choose?: string } = {}) { if (!charging) return null; const had = charging.chosen; if (next.on !== undefined) charging.show(next.on); if (next.states !== undefined) charging.hear(next.states); if (had && !charging.chosen) onCharging?.(null); if (next.choose) { letGo(); closer?.forget(); onCharging?.(charging.choose(next.choose)); } return { on: charging.on, chosen: charging.chosen, all: charging.all(), status: charging.status }; },
+    charging(next: { on?: boolean; states?: ReadonlyMap<string, import("./charging.ts").PointState> | null; choose?: string } = {}) { if (!charging) return null; const had = charging.chosen; if (next.on !== undefined) charging.show(next.on); if (next.states !== undefined) charging.hear(next.states); if (had && !charging.chosen) onCharging?.(null); if (next.choose) { letGo(); take(charging, next.choose, onCharging); } return { on: charging.on, chosen: charging.chosen, all: charging.all(), status: charging.status }; },
     /** Shows roadworks, closed lanes and jams on the motorways, as they are right now, in place of those from before. Cars slow down and change lanes there. `choose` marks one of them. Give an empty list to take all away. It gives those that are on this map. */
     async road(next: { events?: import("./road-events.ts").RoadEvent[]; choose?: string } = {}) {
       if (next.events) { roadNews = next.events; if (!roadNews.length) roadPick = null; }

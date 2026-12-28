@@ -9,7 +9,7 @@ import { step as smooth } from "./sculpt.mjs";
 import { cross, sub, unit } from "./tools.mjs";
 import { seaLevel } from "./oelde-ground.mjs";
 
-const { PI, abs, asin, cos, floor, hypot, max, min, round, sin, sqrt } = Math;
+const { PI, abs, asin, atan2, cos, floor, hypot, max, min, round, sin, sqrt } = Math;
 export const rad = (a) => (a * PI) / 180;
 const hex = (c) => `#${c.map((v) => round(max(0, min(255, v))).toString(16).padStart(2, "0")).join("")}`;
 /** A color made lighter or darker. */
@@ -53,11 +53,15 @@ export function frame(x, y, turn) {
   f.ground = (p) => seaLevel(f.earth(p));
   return f;
 }
-/** The same for a corner on the state's grid (UTM 32). The parts far from the spot that the grids count from would drift by a hand's breadth, so the corner itself is read from the map. */
-export function frameAt(east, north, turn) {
-  const [e, n] = flat(east - HOME[0], north - HOME[1]).map((v, j) => v - O[j]), [a, b, c, d] = [X[0] - O[0], Y[0] - O[0], X[1] - O[1], Y[1] - O[1]].map((v) => v / 100), size = a * d - b * c;
-  return frame((e * d - n * b) / size, (n * a - e * c) / size, turn);
+/** From meters on the park's map, counted from that spot, back onto the state's grid. */
+const back = ([e, n]) => { const [a, b] = [X, Y].map((p) => [0, 1].map((j) => (p[j] - O[j]) / 100)), much = a[0] * b[1] - a[1] * b[0]; return [(e * b[1] - n * b[0]) / much, (n * a[0] - e * a[1]) / much]; };
+/** The same grid from a place in latitude and longitude, however far from the town hall. x runs toward the compass direction `along`. The state's own numbers would be off by half a meter 2 km away, because `toMap` is straight. */
+export function frameAt([lat, lon], along) {
+  const [x, y] = back([(lon - CENTER[1]) * KX - O[0], (lat - CENTER[0]) * KY - O[1]]), [east, north] = back([sin(rad(along)), cos(rad(along))]);
+  return frame(x, y, (atan2(north, east) * 180) / PI);
 }
+/** The same for a corner on the state's grid, turned by `turn` degrees as in `frame`. */
+export const frameOn = (east, north, turn) => frame(...back(flat(east - HOME[0], north - HOME[1]).map((v, j) => v - O[j])), turn);
 
 // ---- Drawing ----
 
@@ -93,12 +97,12 @@ export function pen(m, { phone = false, light = false } = {}) {
       /** An upright rectangle. `part` is the piece of the picture it shows, as [left, top, right, bottom] from 0 to 1. */
       pane(look, u0, u1, z0, z1, d = 0, { part, shift, tint = lit(look, at((u0 + u1) / 2, d, (z0 + z1) / 2)) } = {}) { const c = [[u0, z0], [u1, z0], [u1, z1], [u0, z1]]; quad(look, c.map(([u, z]) => at(u, d, z)), { tint, uv: part ? [[part[0], part[3]], [part[2], part[3]], [part[2], part[1]], [part[0], part[1]]].map((v) => v.map((x) => 0.001 + x * 0.998)) : c.map(([u, z]) => spotOn(look, u, z, shift)) }); },
       /** A wall with openings, each as [u0, u1, z0, z1]. It is cut into pieces, because soft shade is kept only at corners. */
-      field(look, u0, u1, z0, z1, { holes = [], d = 0, step = 1.4, tint } = {}) {
+      field(look, u0, u1, z0, z1, { holes = [], d = 0, step = 1.4, tint, shift } = {}) {
         const inside = holes.filter((h) => h[1] > u0 && h[0] < u1 && h[3] > z0 && h[2] < z1), line = (a, b, more, by) => { const l = [...new Set([a, b, ...more.filter((v) => v > a && v < b)])].sort((p, q) => p - q); return plain ? l : l.flatMap((v, i) => { const next = l[i + 1]; if (next === undefined) return [v]; const n = max(1, round((next - v) / by)); return Array.from({ length: n }, (_, k) => v + ((next - v) * k) / n); }); };
         const us = line(u0, u1, inside.flatMap((h) => h.slice(0, 2)), step), zs = line(z0, z1, inside.flatMap((h) => h.slice(2)), step);
         for (let j = 0; j + 1 < zs.length; j++) {
           const z = (zs[j] + zs[j + 1]) / 2, open = (i) => inside.some((h) => (us[i] + us[i + 1]) / 2 > h[0] && (us[i] + us[i + 1]) / 2 < h[1] && z > h[2] && z < h[3]);
-          for (let i = 0; i + 1 < us.length; i++) { if (open(i)) continue; let e = i; if (plain) while (e + 2 < us.length && !open(e + 1)) e++; f.pane(look, us[i], us[e + 1], zs[j], zs[j + 1], d, { tint }); i = e; }
+          for (let i = 0; i + 1 < us.length; i++) { if (open(i)) continue; let e = i; if (plain) while (e + 2 < us.length && !open(e + 1)) e++; f.pane(look, us[i], us[e + 1], zs[j], zs[j + 1], d, { tint, shift }); i = e; }
         }
       },
       /** A box from depth `d0` to `d1`. `skip` leaves out sides that nobody sees: l, r, t, b and f. */

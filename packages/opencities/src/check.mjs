@@ -4,7 +4,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { extrasIn, sceneIn } from "./builder/apart.mjs";
-import { HEADS, LINES, THINGS, thingsWith } from "./builder/extras.mjs";
+import { HEADS, LINES, THINGS, thingsWith, waterWith } from "./builder/extras.mjs";
 import { area, away, inside, metersFrom, project } from "./builder/geo.mjs";
 import { KINDS as CROP_KINDS } from "./builder/fields.mjs";
 import { stampFor } from "./builder/flood.mjs";
@@ -146,7 +146,7 @@ export function checkBridge(b, file) {
 
 const MODEL = ["id", "name", "building", "by", "at", "source", "license", "partly", "hollow", "near", "replaces", "open", "road", "deck", "notes", "corners", "faces"];
 const OPEN = ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "CC0-1.0", "CC-BY-4.0", "ODbL-1.0"], KINDS = ["plain", "windows", "glass", "stone", "bands", "lit"];
-const EXTRAS = ["id", "name", "by", "checked", "sources", "notes", "credit", "find", "clear", "trees", "ground", ...LINES, ...THINGS];
+const EXTRAS = ["id", "name", "by", "checked", "sources", "notes", "credit", "find", "clear", "trees", "ground", "mouths", ...LINES, ...THINGS];
 /** What is wrong with a file of extras, in words that say how to put it right. */
 export function checkExtras(x, file, { center, reach }) {
   const bad = [], to = metersFrom(center);
@@ -168,6 +168,8 @@ export function checkExtras(x, file, { center, reach }) {
   for (const [k, kinds, sizes] of [["fences", FENCES, { tall: [0.3, 6] }], ["hedges", HEDGES, { tall: [0.2, 8], wide: [0.2, 4] }]]) each(k, x[k], (t) => (!Array.isArray(t.line) || t.line.length < 2 || !t.line.every(on) ? 'needs a "line" of two or more spots on the map' : kindOf(kinds, t.kind) || sized(t, sizes)));
   each("trees", x.trees, (t) => (!on(t.at) ? 'needs "at" with a latitude and longitude on the map' : !between(t.tall, 1, 60) ? 'needs to be 1 to 60 meters "tall"' : t.shape !== undefined && !SHAPES.includes(t.shape) ? `can have these shapes: ${SHAPES.join(", ")}` : t.near !== undefined && !between(t.near, 0, 10) ? 'can be 0 to 10 meters "near" the tree that stands there already' : ""));
   each("ground", x.ground, (t) => (!ring(t.outline) ? 'needs an "outline" of three or more spots on the map' : !t.level && !t.by ? 'needs "by", how many meters it goes up, or "level" to make it flat' : (t.by !== undefined && !between(t.by, -10, 10)) || (t.over !== undefined && !between(t.over, 0.5, 30)) ? 'can go up or down 10 meters "by", "over" 0.5 to 30 meters' : ""));
+  const pair = (v, a, b) => Array.isArray(v) && v.length === 2 && v.every((n) => between(n, a, b));
+  each("mouths", x.mouths, (t) => (!Array.isArray(t.cuts) || t.cuts.length < 2 || !t.cuts.every((c) => on(c?.at)) ? 'needs two or more "cuts" down to the pipe, each "at" a latitude and longitude on the map' : !t.cuts.every((c) => between(c.level, -500, 9000) && pair(c.feet, -500, 9000)) ? 'needs the "level" of the water in each cut, and its "feet", how high the ground at the foot of the left and the right wall is, in meters above the map\'s zero' : !t.cuts.every((c) => pair(c.water, 0.1, 100) && pair(c.banks, 0.1, 100) && c.banks.every((b, i) => b >= c.water[i])) ? 'needs in each cut how far the "water" and the "banks" reach to the left and right, and the banks can\'t be narrower than the water' : ""));
   for (const [k, list] of Object.entries(x.clear ?? {})) if (["trees", "things"].includes(k)) each(`clear.${k}`, list, (r) => (ring(r) ? "" : "needs an outline of three or more spots on the map")); else bad.push(`"clear" can only hold "trees" and "things"`);
   each("credit", x.credit, (s) => (text(s.name, 200) && !link(s.url, "its url") && text(s.license, 100) && text(s.used, 400) && (s.german === undefined || (Array.isArray(s.german) && s.german.length === 2 && s.german.every((v) => text(v, 400)))) ? "" : 'needs "name", "url", "license" and "used", as in "sources" of place.json. "german" can add the name and the use in German'));
   if (x.find && !(text(x.find.kind, 40) && on(x.find.at) && (x.find.far === undefined || between(x.find.far, 50, 2000)))) bad.push('"find" needs the "kind" of place, such as "Spielplatz", and "at". "far" can say from how many meters people look at it, 50 to 2000');
@@ -536,7 +538,8 @@ export function checkTurbines(b, { center, reach, sources = [] }) {
   if (day(b.read)) bad.push(`needs the day it was "read". ${again}`);
   for (const [id, m] of Object.entries(b.moved ?? {})) {
     if (!b.turbines.some((t) => t.id === id)) bad.push(`"moved" names ${id}, which isn't in the list. ${again}`);
-    if (!spot(m?.at) || !text(m.why, 300) || link(m.source, "source") || day(m.checked)) bad.push(`"moved" needs the right spot of ${id}, "why", a "source" and the day it was "checked"`);
+    const sizes = [m?.hub, m?.rotor].filter((v) => v !== undefined), right = (m?.at === undefined ? sizes.length > 0 : spot(m.at)) && sizes.every((v) => typeof v === "number" && v > 0);
+    if (!right || !text(m.why, 300) || link(m.source, "source") || day(m.checked)) bad.push(`"moved" needs the right spot of ${id}, or its "hub" and "rotor", with "why", a "source" and the day it was "checked"`);
   }
   for (const t of b.turbines) {
     const name = `turbine ${t?.id}`;
@@ -841,7 +844,7 @@ export function checkPlace(folder) {
   // The site looks a building up by its name.
   for (const l of Array.isArray(place.landmarks) ? place.landmarks : []) if (known.has(l?.id) && !sights.includes(l.id) && !l.shape && !names[l.id]?.name) say("facts.json", `${l.name} (${l.id}) has no "name", so the site can't look it up. "npm run ready" adds it, or add "name" to that entry yourself`);
   let edits = 0;
-  const credits = place.apart ? extrasIn(folder).flatMap((x) => x.credit ?? []) : [];
+  const extras = place.apart ? extrasIn(folder) : [], credits = extras.flatMap((x) => x.credit ?? []);
   for (const [kind, test] of [["buildings", checkBuilding], ["businesses", checkBusiness], ["bridges", checkBridge], ["models", checkModel]]) {
     if (!existsSync(join(folder, kind))) continue;
     for (const f of readdirSync(join(folder, kind))) {
@@ -864,6 +867,7 @@ export function checkPlace(folder) {
       if (!f.endsWith(".json")) { say(`extras/${f}`, "must be a .json file"); continue; }
       try { for (const m of checkExtras(read(`extras/${f}`), f, about)) say(`extras/${f}`, m); } catch (e) { say(`extras/${f}`, `can't be read: ${e.message}`); }
     }
+    if (extras.some((x) => x.mouths)) try { waterWith(read("water.json"), extras, place.center); } catch (e) { say("extras", e.message); }
   }
   return { bad, edits };
 }

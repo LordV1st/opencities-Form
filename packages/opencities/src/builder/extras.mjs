@@ -6,8 +6,10 @@ import { handmade, PARTS } from "../engine/relief.ts";
 import { FENCES } from "../engine/fences.ts";
 import { HEDGES } from "../engine/hedge-kinds.ts";
 import { LAMPS } from "../engine/lamp-kinds.ts";
+import { undo, UNITS } from "../engine/water-shapes.ts";
 import { LOOKS, SHAPES, shapeIn, tallOf, withShape } from "../engine/tree-shapes.mjs";
 import { away, boxOf, inside, metersFrom } from "./geo.mjs";
+import { steps } from "./water.mjs";
 
 const numberOf = (kinds, kind) => Object.keys(kinds).indexOf(kind), modulo = (n, by) => ((n % by) + by) % by, tenths = (p) => p.map((v) => Math.round(v * 10)), turned = (facing = 0) => modulo(Math.round(facing), 360);
 
@@ -68,6 +70,29 @@ export function treesWith(trees, extras, center) {
     out.splice(k * 3, 3, e, n, withShape(Math.round(tall * 10), kind));
   }
   return Int16Array.from(out);
+}
+
+/** How far the end of a stream may be from the `mouth` that takes its place, in meters. */
+const CLOSE = 15;
+/**
+ * The file `water.json` with the streams that run into a pipe between walls which a 3D model draws. Each of `mouths` holds the last cuts of one, from the
+ * open bed to the pipe. They take the place of what the map has there, and the viewer draws nothing of its own at the end, neither a plain wall around the pipe nor a slope of earth.
+ */
+export function waterWith(file, extras, center) {
+  const to = metersFrom(center), streams = [...file.streams], lines = streams.map((s) => undo(s.cuts, UNITS));
+  for (const { id, mouths = [] } of extras) for (const { cuts } of mouths) {
+    const rows = cuts.map(({ at, level, water, banks }) => [...to(at), level, ...water, ...banks]), [first, last] = [rows[0], rows.at(-1)];
+    const off = lines.map((l) => Math.min(...l.slice(-2).map(([x, y]) => Math.hypot(x - first[0], y - first[1])))), k = off.indexOf(Math.min(...off));
+    if (!(off[k] < CLOSE)) throw new Error(`No stream of water.json ends at the mouth in extras/${id}.json.`);
+    // The other way around, or with one spot twice, the whole stream above would count as what the mouth replaces.
+    const [[x0, y0], [x1, y1]] = lines[k].slice(-2);
+    if (!((last[0] - first[0]) * (x1 - x0) + (last[1] - first[1]) * (y1 - y0) > 0)) throw new Error(`The cuts of the mouth in extras/${id}.json must go down the stream, with the one at the pipe last.`);
+    const kept = lines[k].slice(0, lines[k].findLastIndex(([x, y]) => (x - first[0]) * (last[0] - first[0]) + (y - first[1]) * (last[1] - first[1]) < 0) + 1);
+    // Water never flows uphill, and `npm run check` wants the file to say so.
+    rows.forEach((r, i) => { r[2] = Math.min(r[2], (rows[i - 1] ?? kept.at(-1) ?? r)[2]); });
+    streams[k] = { ...streams[k], ends: [streams[k].ends[0], 2], cuts: steps([...kept, ...rows], UNITS), feet: cuts.map(({ feet }) => feet.map((h) => Math.round(h * 100))) };
+  }
+  return { ...file, streams };
 }
 
 /**

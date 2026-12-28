@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as THREE from "three";
-import { modelOf, turbinesOf as listOf } from "../src/builder/turbines.mjs";
+import { modelOf, towersOf, turbinesOf as listOf } from "../src/builder/turbines.mjs";
 import { checkTurbines } from "../src/check.mjs";
-import { bladeShape, boxShape, capShape, dropShape, sizesOf, towerShape } from "../src/engine/turbine-shapes.ts";
+import { MAKES } from "../src/engine/turbine-makes.ts";
+import { houseShape, rotorShape, towerShape as closeTower } from "../src/engine/turbine-models.ts";
+import { bladeShape, boxShape, capShape, dropShape, latticeShape, PAINT, radiusAt, sizesOf, towerShape } from "../src/engine/turbine-shapes.ts";
 import { turbinesOf } from "../src/engine/turbines.ts";
 
 const center = [51.8256, 8.1443];
@@ -29,6 +31,12 @@ test("the register becomes a list without names of people", () => {
   assert.doesNotMatch(JSON.stringify(turbines), /Muster/);
 });
 
+test("a hub and a rotor that the register has wrong are put right, and the check asks why", () => {
+  const right = { SEE1: { hub: 70, rotor: 60, why: "Swapped", source: "https://example.org/sheet", checked: "2026-12-28" } }, [t] = listOf([unit("SEE1", { NabenhoeheWindenergieanlage: 62, RotordurchmesserWindenergieanlage: 70 })], right, center, 6000), f = { ...file(), moved: right, turbines: [t] };
+  assert.deepEqual([t.at, t.hub, t.rotor], [[51.83, 8.15], 70, 60]); assert.deepEqual(checkTurbines(f, about), []);
+  for (const wrong of [{ hub: "70" }, { hub: undefined, rotor: undefined }, { rotor: -1 }]) assert.match(checkTurbines({ ...f, moved: { SEE1: { ...right.SEE1, ...wrong } } }, about)[0], /"moved"/);
+});
+
 test("a turbine without a type or a maker still stands on the map", () => {
   const [t] = listOf([unit("SEE7", { HerstellerWindenergieanlageBezeichnung: null, Typenbezeichnung: null })], {}, center, 6000), f = { ...file(), moved: {}, turbines: [t] };
   assert.ok(!("model" in t)); assert.deepEqual(checkTurbines(f, about), []); assert.equal(sizesOf(t).drop, false);
@@ -46,9 +54,51 @@ test("every part has its measured size", () => {
   for (const t of file().turbines) { const s = sizesOf(t); assert.ok(s.ahead > s.neck + 0.8, "the blades pass in front of the tower"); assert.ok(s.foot > s.neck); }
 });
 
-const stand = (still = false) => {
+const measured = (g) => { g.computeBoundingBox(); return g.boundingBox; };
+/** One turbine of every type that has its own shape, and two that have none, built and tall enough to warn pilots or not. */
+const types = [...Object.entries(MAKES).map(([model, make]) => ({ model, hub: /N1[46]|V172|GE|E-1/.test(model) ? 164 : 74, rotor: Number(model.match(/-(1\d\d)$/)?.[1] ?? model.match(/[NV-](\d{2,3})(?!\d)/)?.[1] ?? 60), make })), { model: "Enercon E-70 E4", hub: 98, rotor: 71 }, { hub: 100, rotor: 90 }];
+
+test("every type is as large up close as from far away", () => {
+  for (const t of types) {
+    const size = sizesOf(t), name = t.model ?? "without a type", house = measured(houseShape(size)), rotor = measured(rotorShape(size)), tower = measured(closeTower(size));
+    assert.ok(Math.abs(rotor.max.y - t.rotor / 2) < 0.02, `${name}: a blade ends where its rotor does`);
+    assert.ok(rotor.min.y > -t.rotor / 2 && rotor.max.z < size.nose + 2.5, `${name}: nothing stands in front of its nose`);
+    assert.ok(house.min.z > size.back - 1 && house.max.z <= size.front + 0.7, `${name}: its house is as long as in the list`);
+    assert.ok(Math.abs(house.max.x - size.wide / 2) < 0.75 && house.max.y < size.high + 6, `${name}: and as wide`);
+    assert.ok(tower.max.y < t.hub && tower.max.y > t.hub + size.low - 0.6 && tower.min.y < 0, `${name}: its tower reaches from the ground into the house`);
+    assert.ok(size.ahead - 0.024 * size.blade > size.neck, `${name}: its blades pass in front of the tower`);
+  }
+});
+
+/** Whether a piece of a shape has the red that warns pilots. */
+const isRed = ({ attributes: { aColor } }) => { const { r, g, b } = new THREE.Color().setStyle(PAINT.red, THREE.LinearSRGBColorSpace); for (let i = 0; i < aColor.count; i++) if (Math.hypot(aColor.getX(i) - r, aColor.getY(i) - g, aColor.getZ(i) - b) < 0.001) return true; return false; };
+test("a house has red sides up close when it has them from far away", () => {
+  for (const t of types) { const size = sizesOf(t); assert.equal(isRed(houseShape(size)), size.red || size.warns > 1, t.model); }
+});
+
+test("a type is found with its rotor behind it, and one that nobody measured gets typical sizes", () => {
+  const like = (model) => sizesOf({ model, hub: 70, rotor: 60 });
+  assert.deepEqual(like("NEG Micon NM 1000/60"), like("NEG Micon NM 1000")); assert.equal(like("AN 1,3 MW/62").look, "bonus"); assert.equal(like("Nordex N131").look, "plain"); assert.equal(like(undefined).look, "plain");
+  const round = like("Enercon E-101"); assert.deepEqual([round.look, round.green, round.label], ["drop", true, undefined]);
+});
+
+test("no tree stands in the tower of a turbine that was built", () => {
+  const at = [51.83, 8.15], [ring, ...more] = towersOf([{ at, hub: 74, rotor: 53, model: "Enercon E-53", since: "2017-08-22" }, { at, hub: 164, rotor: 163, planned: true }]);
+  assert.equal(more.length, 0); for (const [lat, lon] of ring) assert.ok(Math.abs(Math.hypot((lat - at[0]) * 111320, (lon - at[1]) * 111320 * Math.cos((lat * Math.PI) / 180)) - 3.05) < 0.02);
+});
+
+test("a tower gets thinner all the way up", () => {
+  for (const t of types) { const size = sizesOf(t); let last = Infinity; for (let y = 0; y <= t.hub; y += 2) { const r = radiusAt(size, y); assert.ok(r <= last + 1e-9 && r > 0.5, `${t.model} at ${y} m`); last = r; } assert.ok(Math.abs(radiusAt(size, 0) - size.foot) < 1e-9); }
+});
+
+test("a tower of struts stands on four legs", () => {
+  const { foot, neck } = sizesOf({ model: "Nordex N43", hub: 78, rotor: 43 }), box = measured(latticeShape(foot, neck, 76));
+  assert.ok(Math.abs(box.max.x - foot) < 0.3 && Math.abs(box.max.y - 76) < 0.2, "as wide as in the aerial photo");
+});
+
+const stand = (still = false, scene = new THREE.Scene()) => {
   const uniforms = { uSun: { value: new THREE.Vector3(-0.6, 0.6, 0.5).normalize() }, uNight: { value: 0 } }, spot = ([lat, lon]) => [(lon - center[1]) * 68800, -(lat - center[0]) * 111320];
-  return turbinesOf({ file: file(), ground: (x) => x * 0.01, scene: new THREE.Scene(), uniforms, scale: { value: 900 }, dense: () => 1, spot, still, wake() {} });
+  return turbinesOf({ file: file(), ground: (x) => x * 0.01, scene, uniforms, scale: { value: 900 }, dense: () => 1, spot, still, wake() {} });
 };
 
 test("rotors turn, small ones faster, and stand still for people who prefer less motion", () => {
@@ -56,6 +106,23 @@ test("rotors turn, small ones faster, and stand still for people who prefer less
   assert.ok(after[0].angle > before[0].angle);
   assert.ok(sizesOf({ hub: 60, rotor: 46, model: "" }).turns > 2 * sizesOf({ hub: 164, rotor: 163, model: "" }).turns);
   t.step(0); assert.deepEqual(t.status(), after);
+});
+
+test("up close a turbine shows every part, one new type in a frame, and its plain shape from far away", () => {
+  const t = stand(true), [a, , plan] = t.status(), near = (p) => t.step(0, 0, new THREE.Vector3(p.x, p.y + 20, p.z + 300)), close = () => t.status().filter((s) => s.close).map((s) => s.id);
+  assert.deepEqual(close(), []); near(a); assert.ok(close().includes("SEE1"));
+  near(plan); assert.ok(!close().includes("SEE2"), "one that is only planned waits until someone asks"); t.plan(true); t.step(1, 0); near(plan); assert.ok(close().includes("SEE2"));
+  t.step(0, 0, new THREE.Vector3(0, 9000, 0)); assert.deepEqual(close(), []); t.dispose();
+});
+
+test("blades stay on their hub when the wind turns while nobody sees them", () => {
+  const scene = new THREE.Scene(), t = stand(false, scene), blades = [], at = new THREE.Vector3(), [, , plan] = t.status();
+  scene.traverse((o) => { if (o.isInstancedMesh && o.material.defines?.BLADES && o.material.defines.GHOST) blades.push(o); });
+  const before = t.facing; t.step(0.04); t.blow([0, 8]); for (let i = 0; i < 700; i++) t.step(0.05);
+  assert.ok(Math.abs(t.facing - before) > 90); t.plan(true); t.step(0.05, 0);
+  const m = new THREE.Matrix4(); blades[0].getMatrixAt(0, m); at.setFromMatrixPosition(m);
+  const ahead = sizesOf({ model: "Enercon E-160", hub: 164, rotor: 163 }).ahead, a = (t.facing * Math.PI) / 180;
+  assert.ok(Math.hypot(at.x - plan.x - Math.sin(a) * ahead, at.z - plan.z + Math.cos(a) * ahead) < 0.05); t.dispose();
 });
 
 test("planned turbines show only when someone asks", () => {
@@ -66,6 +133,19 @@ test("planned turbines show only when someone asks", () => {
   assert.equal(t.choose("SEE2").tip, 164 + 81.5); t.plan(false); assert.equal(t.chosen, null);
   assert.equal(t.choose("SEE2").id, "SEE2"); assert.equal(t.planned, true, "choosing one shows it");
   t.dispose();
+});
+
+test("a finger beside a thin tower still means the turbine, at the height where it is", () => {
+  const t = stand(), camera = new THREE.PerspectiveCamera(50, 1, 4, 20_000), [first] = t.status(), { hub } = file().turbines[0], look = (up) => t.under(405, up, camera, 800, 800, 12)?.spot;
+  camera.position.set(first.x, first.y + hub / 2, first.z + 900); camera.lookAt(first.x, first.y + hub / 2, first.z); camera.updateMatrixWorld();
+  assert.ok(Math.abs(look(400).y - first.y - hub / 2) < 1 && look(400).z > first.z + 0.8 && look(400).z < first.z + 4, "halfway up, on the side of the tower that looks here"); assert.equal(t.under(470, 400, camera, 800, 800, 12), null);
+  assert.equal(t.middle(camera.position), null); const { house, foot } = t.choose(first.id), side = t.middle(camera.position); assert.equal(side.y, first.y + hub); assert.ok(side.z - first.z > house / 2, "in front of the house and not in it"); assert.ok(house > 3 && house < 20 && foot > 1 && foot < 8); t.dispose();
+});
+
+test("the chosen turbine is golden from far away and has its own colors up close", () => {
+  const scene = new THREE.Scene(), t = stand(false, scene), [first] = t.status(), gold = () => { let value; scene.traverse((o) => { value ??= o.material?.uniforms?.uGold?.value; }); return value; };
+  t.choose(first.id); t.step(0.1, 0.1, new THREE.Vector3(first.x + 400, first.y + 50, first.z)); assert.equal(gold(), 1);
+  t.step(0.1, 0.1, new THREE.Vector3(first.x + 40, first.y + 50, first.z)); assert.equal(gold(), 0); t.dispose();
 });
 
 test("while people look at the turbines, a dot over each one takes the tap from far away", () => {

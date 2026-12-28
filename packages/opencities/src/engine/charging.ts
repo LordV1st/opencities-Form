@@ -4,6 +4,7 @@ import { type ChargingFile, type ChargingStation, lookOf, type PointState, point
 import { postFragment, postShadowFragment, postShadowVertex, postVertex } from "./charging-shaders.ts";
 import { dotsOf } from "./dots.ts";
 import type { Ground } from "./hills.ts";
+import { SOFT_EDGES } from "./lettering.ts";
 
 export type { ChargingFile, ChargingStation, PointState, StationState } from "./charging-shapes.ts";
 /** A station that someone asks about, with what it says right now. */
@@ -37,8 +38,7 @@ export function chargingOf({ file, ground, scene, uniforms, dense, spot, still, 
     return { post, station, x, y, z, w, tall, many, look, matrix: seat.matrix.clone() };
   }));
   type Standing = (typeof posts)[number];
-  // Lettering has soft edges. The canvas itself stays solid there, so the page never shines through.
-  const solid = keep(new THREE.ShaderMaterial({ vertexShader: postVertex, fragmentShader: postFragment, uniforms: { ...uniforms, uWords: { value: keep(wordSheet()) } }, side: THREE.DoubleSide, alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }));
+  const solid = keep(new THREE.ShaderMaterial({ vertexShader: postVertex, fragmentShader: postFragment, uniforms: { ...uniforms, uWords: { value: keep(wordSheet()) } }, side: THREE.DoubleSide, ...SOFT_EDGES }));
   // The stencil is the one of the other shadows, so ground that lies in two of them isn't darker.
   const dark = keep(new THREE.ShaderMaterial({ vertexShader: postShadowVertex, fragmentShader: postShadowFragment, uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp }));
   /** Shapes every post of one make. A make waits until someone comes near a post of it, because all of them at once hold up a phone while the map opens. */

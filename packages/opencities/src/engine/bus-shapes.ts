@@ -8,19 +8,25 @@ type Point = readonly [number, number, number];
 type Corner = [number, number, number]; type Corners = [Corner, Corner, Corner, Corner];
 type Piece = [g: THREE.BufferGeometry, color: string, part?: number];
 
-/** Joins colored pieces into one shape. */
+/** Joins colored pieces into one shape. Triangles of a piece go on sharing their corners. */
 export function join(list: Piece[]) {
-  const all = { position: [] as number[], normal: [] as number[], uv: [] as number[], aColor: [] as number[], aPart: [] as number[] };
-  for (const [g, color, part = PART.plain] of list) {
-    const f = g.index ? g.toNonIndexed() : g, rgb = new THREE.Color().setStyle(color, THREE.LinearSRGBColorSpace).toArray(), n = f.attributes.position.count;
-    all.position.push(...f.attributes.position.array); all.normal.push(...f.attributes.normal.array); all.uv.push(...f.attributes.uv.array);
-    for (let i = 0; i < n; i++) { all.aColor.push(...rgb); all.aPart.push(part); }
-    g.dispose(); if (f !== g) f.dispose();
+  const many = (of: (g: THREE.BufferGeometry) => number) => list.reduce((sum, [g]) => sum + of(g), 0), count = many((g) => g.attributes.position.count), turns = many((g) => (g.index ?? g.attributes.position).count);
+  const all = { position: new Float32Array(count * 3), normal: new Float32Array(count * 3), uv: new Float32Array(count * 2), aColor: new Float32Array(count * 3), aPart: new Float32Array(count) }, index = new (count > 65535 ? Uint32Array : Uint16Array)(turns), rgb = new THREE.Color();
+  let o = 0, t = 0;
+  for (const [piece, color, part = PART.plain] of list) {
+    const { position, normal, uv } = piece.attributes, n = position.count;
+    all.position.set(position.array, o * 3); all.normal.set(normal.array, o * 3); all.uv.set(uv.array, o * 2); all.aPart.fill(part, o, o + n);
+    rgb.setStyle(color, THREE.LinearSRGBColorSpace);
+    for (let i = o; i < o + n; i++) rgb.toArray(all.aColor, i * 3);
+    for (let i = 0; i < (piece.index?.count ?? n); i++) index[t++] = o + (piece.index?.getX(i) ?? i);
+    o += n; piece.dispose();
   }
-  const g = new THREE.BufferGeometry();
-  for (const [name, size] of [["position", 3], ["normal", 3], ["uv", 2], ["aColor", 3], ["aPart", 1]] as const) g.setAttribute(name, new THREE.Float32BufferAttribute(all[name], size));
+  const g = new THREE.BufferGeometry().setIndex(new THREE.BufferAttribute(index, 1));
+  for (const [name, size] of [["position", 3], ["normal", 3], ["uv", 2], ["aColor", 3], ["aPart", 1]] as const) g.setAttribute(name, new THREE.BufferAttribute(all[name], size));
   return g;
 }
+/** Asks in a shader what a spot is made of. */
+export const isPart = (part: number) => `abs(vPart - ${part.toFixed(1)}) < 0.5`;
 
 export const box = (w: number, h: number, d: number, x: number, y: number, z: number) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
 /** A flat piece with four corners: bottom left, bottom right, top right and top left, seen from its front. */

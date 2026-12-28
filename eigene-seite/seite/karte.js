@@ -133,7 +133,16 @@ const leaveTheme = () => {
   sheet.fresh("themen");
   showChips();
 };
-const goTo = ({ pose, choose }) => { glide(raised(pose)); mark(-1); choose(); };
+const goTo = ({ pose, choose }) => {
+  const free = city.clear(pose), goal = () => JSON.stringify(city.gaze().goal);
+  // Houses and trees around a far spot only load on the way there. So a moment later the view may have to go around them, unless people have moved it by then.
+  glide(raised(free), () => { const turn = flight, landed = goal(); setTimeout(() => {
+    if (turn !== flight || me || goal() !== landed) return;
+    const { facing, rise } = city.clear(pose);
+    if (facing !== free.facing || rise !== free.rise) glide(raised({ ...pose, facing, rise }));
+  }, 800); });
+  mark(-1); choose();
+};
 /** Flies to the next one of a theme and opens its card. */
 const nextOf = (theme, wanted) => goTo(theme.next(city, theme.mine && mine?.at ? (at) => apart(mine.at, at) : farFrom, wanted));
 /** Flies to something of a theme that people chose from a list, and opens its card. */
@@ -163,7 +172,7 @@ const tapped = async (theme, found, ...more) => {
   // Someone has tapped elsewhere since.
   if (mine !== answer) return;
   if (!thing) { quiet(); return theme.closed?.(city); }
-  inform(() => { const { note, ...card } = theme.card(thing, city, { visit: (id) => visitIn(theme, id) }); return { ...card, what: note, theme, more: [...(theme.close ? [{ name: theme.close, press: () => goTo(theme.visit(city, thing.id)) }] : []), ...(active === theme && theme.next ? [{ name: theme.more, press: () => nextOf(theme) }] : [])] }; });
+  inform(() => { const { note, ...card } = theme.card(thing, city, { visit: (id) => visitIn(theme, id) }); return { ...card, what: note, theme, more: [...(theme.close ? [{ name: theme.close(thing), press: () => goTo(theme.visit(city, thing.id)) }] : []), ...(active === theme && theme.next ? [{ name: theme.more, press: () => nextOf(theme) }] : [])] }; });
 };
 /** What the map tells about taps. Several themes may hear the same, and then the one that is on answers. */
 const hears = Object.fromEntries(THEMES.filter((t) => t.taps).map((t) => [t.taps, (...told) => tapped(active?.taps === t.taps ? active : t, ...told)]));

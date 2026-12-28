@@ -3,6 +3,7 @@
 // Names in the register can be those of private people, so none is read. Only Germany so far.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { sizesOf } from "../engine/turbine-shapes.ts";
 import { drawnIn } from "./drawn.mjs";
 import { METERS } from "./geo.mjs";
 import { ask, dayOf } from "./register.mjs";
@@ -22,11 +23,11 @@ export function modelOf(maker, type) {
   return own.toLowerCase().startsWith(by.toLowerCase()) ? own : `${by} ${own}`.trim();
 }
 
-/** The register's turbines as `turbines.json` holds them, the oldest first. `moved` gives the right spot of a turbine that the register has in the wrong place. */
+/** The register's turbines as `turbines.json` holds them, the oldest first. `moved` gives the right spot, hub or rotor of a turbine that the register has wrong. */
 export function turbinesOf(units, moved, [lat0, lon0], reach) {
   const wide = METERS * Math.cos((lat0 * Math.PI) / 180), out = [];
   for (const u of units) {
-    const built = u.BetriebsStatusName === "In Betrieb", at = moved[u.MaStRNummer]?.at ?? [u.Breitengrad, u.Laengengrad], hub = u.NabenhoeheWindenergieanlage, rotor = u.RotordurchmesserWindenergieanlage;
+    const built = u.BetriebsStatusName === "In Betrieb", { at = [u.Breitengrad, u.Laengengrad], hub = u.NabenhoeheWindenergieanlage, rotor = u.RotordurchmesserWindenergieanlage } = moved[u.MaStRNummer] ?? {};
     // A toy on a roof, or an entry without its size, can't be drawn.
     if ((!built && u.BetriebsStatusName !== "In Planung") || !(at[0] && at[1]) || !(hub >= 20) || !(rotor >= 10)) continue;
     if (Math.max(Math.abs(at[0] - lat0) * METERS, Math.abs(at[1] - lon0) * wide) > reach) continue;
@@ -35,6 +36,12 @@ export function turbinesOf(units, moved, [lat0, lon0], reach) {
   }
   return out.sort((a, b) => (a.since ?? "9").localeCompare(b.since ?? "9") || String(a.planned).localeCompare(String(b.planned)) || a.id.localeCompare(b.id));
 }
+
+/** An outline around the tower of each turbine that was built, a meter beyond its foot. */
+export const towersOf = (turbines) => turbines.filter((t) => t.since).map((t) => {
+  const { at: [lat, lon] } = t, r = (sizesOf(t).foot + 1) / METERS;
+  return Array.from({ length: 8 }, (_, i) => (i * Math.PI) / 4).map((a) => [lat + r * Math.cos(a), lon + (r * Math.sin(a)) / Math.cos((lat * Math.PI) / 180)]);
+});
 
 /** Writes `turbines.json` for a place in Germany. Corrections in `moved` stay when it runs again. */
 export async function addTurbines(folder, say) {

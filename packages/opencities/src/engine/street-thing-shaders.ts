@@ -1,6 +1,6 @@
+import { isPart as is } from "./bus-shapes.ts";
 import { PART } from "./street-thing-shapes.ts";
 
-const is = (part: number) => `abs(vPart - ${part.toFixed(1)}) < 0.5`;
 /** `aOwn` holds how tall a post is, and whether a bollard is red and white. For a sign it holds the cells of its front and back, and its size in meters. Thin posts never get thinner than most of a pixel, so they don't flicker from far away. */
 const spot = /* glsl */ `
   attribute vec3 aColor; attribute float aPart, aLift; attribute vec4 aOwn; uniform float uPixel;
