@@ -388,7 +388,7 @@ $("city").addEventListener("pointerdown", (e) => { if (e.target.tagName !== "CAN
 $("city").addEventListener("pointermove", (e) => { if (touch.most === 1 && touch.down.has(e.pointerId) && Math.hypot(e.clientX - touch.x, e.clientY - touch.y) > 10) letGo(); });
 for (const name of ["pointerup", "pointercancel"]) $("city").addEventListener(name, (e) => { if (touch.down.delete(e.pointerId) && touch.most > 1 && !touch.down.size && mine?.follows && Math.abs(city.gaze().goal.angle - touch.angle) > 0.35) letGo(); });
 // A tap on the map frees it on a phone, unless it opened a card. A theme stays on, and its button below the search opens its page again.
-$("city").addEventListener("pointerup", (e) => { if (touch.most === 1 && !wide.matches && Math.hypot(e.clientX - touch.x, e.clientY - touch.y) < 10) setTimeout(async () => { const { page } = sheet; if (!page || page.card) return; await answer?.catch(() => {}); if (sheet.page === page) sheet.close(); }, 80); });
+$("city").addEventListener("pointerup", (e) => { if (touch.most === 1 && !wide.matches && Math.hypot(e.clientX - touch.x, e.clientY - touch.y) < 10) setTimeout(async () => { const { page } = sheet, mine = answer; if (!page || page.card) return; await mine?.catch(() => {}); if (mine === answer && sheet.page === page) sheet.close(); }, 80); });
 $("city").addEventListener("pointerdown", taken);
 $("city").addEventListener("wheel", taken, { passive: true });
 $("city").addEventListener("keydown", (e) => { if (/^Arrow|^[+=-]$/.test(e.key)) taken(); if (/^Arrow/.test(e.key)) letGo(); });

@@ -675,13 +675,13 @@ if (what === "regen") {
   await wait(500);
   await shot(`${device}-neunzig`);
   const { width, height } = page.viewportSize();
-  for (const [x, y] of [[0.1, 0.61], [0.28, 0.5], [0.72, 0.36], [0.5, 0.42], [0.6, 0.62], [0.8, 0.5]]) { await (device === "computer" ? page.mouse.click(340 + (width - 340) * x, height * y) : page.touchscreen.tap(width * x, height * y)); await wait(900); if (/Wasser .* hoch/.test(await words())) break; }
+  // Open water that no tree, house or sheet covers.
+  for (const [x, y] of device === "computer" ? [[0.16, 0.62], [0.42, 0.15]] : [[0.38, 0.26], [0.35, 0.47]]) { await (device === "computer" ? page.mouse.click(340 + (width - 340) * x, height * y) : page.touchscreen.tap(width * x, height * y)); if (await page.waitForFunction(() => /Wasser .* hoch/.test(document.querySelector("#sheet").innerText), null, { timeout: 8000 }).catch(() => null)) break; }
   expect(/Wasser .* hoch[^]*erste Orientierung/.test(await words()), `A tap on the water opens ${JSON.stringify(await words())}`);
   await shot(`${device}-tipp`);
   await press("#back");
   await button("10. August 2015");
-  await wait(6000);
-  expect(/Innenstadt\s+[1-9]\d* mm/.test(await words()), `The glasses stay empty: ${JSON.stringify(await words())}`);
+  await page.waitForFunction(() => /Innenstadt\s+[1-9]\d*\smm/.test(document.querySelector("#sheet").innerText), null, { timeout: 40_000 }).catch(async () => wrong.push(`The glasses stay empty: ${JSON.stringify(await words())}`));
   expect((await sky()).startsWith("10. August 2015"), `During the evening the button of the weather says ${await sky()}`);
   expect((await water()).level === 0, "During the evening there is water on the map");
   await button("Anhalten");
