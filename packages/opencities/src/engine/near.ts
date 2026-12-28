@@ -63,13 +63,14 @@ export function readNear(file: ArrayBuffer) {
 
 /** Swaps a landmark's plain shape for its detailed one while the view is close, one download at a time. `spots` may grow as more of the map arrives. */
 export function nearby(spots: Spot[], folder: string, host: Host, wake: () => void) {
-  const shown = new Map<number, Shown>(), failed = new Set<number>(), eye = new THREE.Vector3(), device = host.small ? "small" : "large", costs = new Map<number, Cost>(), view = new THREE.Frustum(), around = new THREE.Box3(), size = new THREE.Vector3();
+  const shown = new Map<number, Shown>(), failed = new Set<number>(), eye = new THREE.Vector3(), device = host.small ? "small" : "large", costs = new Map<number, Cost>(), view = new THREE.Frustum(), size = new THREE.Vector3();
   let loading: { spot: Spot; stop: AbortController } | null = null, gone = false, stale = 0;
   const away = (s: Spot) => s.box.distanceToPoint(eye);
   // A long building fills more of the screen, so its detail shows from farther away.
   const reach = (s: Spot) => NEAR + Math.max(...s.box.getSize(new THREE.Vector3()).toArray()) * 0.25;
-  /** What is on the screen comes first, and there what looks largest, as `looks` says. An open one counts as on the screen a little past its edge, so that a slow turn doesn't close and open it again and again. */
-  const order = (s: Spot) => { const far = away(s); return looks(far, s.box.getSize(size)) + (view.intersectsBox(shown.has(s.index) ? around.copy(s.box).expandByScalar(far * 0.3) : s.box) ? 0 : 2000); };
+  const seems = (s: Spot) => looks(away(s), s.box.getSize(size));
+  /** What is on the screen comes first, and there what looks largest. */
+  const order = (s: Spot) => seems(s) + (view.intersectsBox(s.box) ? 0 : 2000);
 
   const drop = (s: Shown) => {
     s.away();
@@ -78,9 +79,9 @@ export function nearby(spots: Spot[], folder: string, host: Host, wake: () => vo
   };
 
   const costOf = (s: Spot): Cost => costs.get(s.index) ?? (s.sections ? { triangles: s.sections.triangles, bytes: s.sections.triangles * 130 } : GUESS[device]);
-  /** Closes farther ones until this one fits, and those behind the camera before any that people see. */
+  /** Closes those that look smaller until this one fits. Whether they are on the screen doesn't count, or everything would close and open again while people turn around. */
   const fits = (spot: Spot) => {
-    const out = makeRoom([...shown.values()].map((s) => ({ s, cost: s.cost, far: order(s.spot) })), { cost: costOf(spot), far: order(spot) }, ROOM[device]);
+    const out = makeRoom([...shown.values()].map((s) => ({ s, cost: s.cost, far: seems(s.spot) })), { cost: costOf(spot), far: seems(spot) }, ROOM[device]);
     out?.forEach(({ s }) => drop(s));
     return Boolean(out);
   };
