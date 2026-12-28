@@ -240,10 +240,13 @@ const showList = async (list) => {
   const box = () => { const l = make("div", "", { className: "list" }); for (const [far, p] of near.slice(0, 60)) { const b = make("button", p.name, { onclick: () => city && choose(p) }); b.append(make("small", [p.label ?? p.kind, city && farOf(far)].filter(Boolean).join(" · "))); l.append(b); } return l; };
   sheet.push({ id: `liste-${list.id}`, tab: "orte", title: list.name, body: () => [make("p", near.length > 60 ? "Die 60 nächsten, von der Mitte der Karte aus." : "Das Nächste zuerst, von der Mitte der Karte aus.", { className: "note" }), box()] }, true);
 };
+/** The address for hints, if the build knows one. It stands near the top of the help. */
+const address = $("help").querySelector("[href^='mailto:']"), report = () => { $("help").showModal(); address.focus(); };
 MEHR.body = () => {
   const box = make("div", "", { className: "list" });
   const add = (name, line, press) => { const b = make("button", name, { onclick: press }); b.append(make("small", line)); box.append(b); return b; };
   add("Hilfe", "Bedienung, Standort und Genauigkeit", () => $("help").showModal()).id = "ask";
+  if (address) add("Fehler melden", "Wenn auf der Karte etwas nicht stimmt", report);
   add("Ansicht teilen", "Ein Link zu genau diesem Blick", share).id = "share";
   for (const [name, line, href] of [["Quellen", "Woher die Daten kommen", "./quellen"], ["Impressum", "Wer die Seite betreibt", "./impressum"], ["Datenschutz", "Ohne Cookies, ohne Anmeldung", "./datenschutz"]]) { const a = make("a", name, { href }); a.append(make("small", line)); box.append(a); }
   const made = make("p", "Ein privates Projekt, kein Angebot der Stadt Oelde. Die Karte ist gebaut mit ", { className: "note" });
@@ -338,7 +341,7 @@ $("light").onclick = () => { if (!city) return; light = (light + 1) % LIGHTS.len
 shine();
 
 // Search. It knows the themes, the sights and the kinds of places too, and not only names.
-const ENTRIES = [...entriesOf(THEMES), ...($("weather") ? [{ name: "Wetter", kind: "Jetzt", words: ["Wetterbericht", "Temperatur", "Regen", "Schnee"], open: weather.open }] : [])];
+const ENTRIES = [...entriesOf(THEMES), ...($("weather") ? [{ name: "Wetter", kind: "Jetzt", words: ["Wetterbericht", "Temperatur", "Regen", "Schnee"], open: weather.open }] : []), ...(address ? [{ name: "Fehler melden", kind: "Mehr", words: ["Kontakt", "E-Mail", "Hinweis"], open: report }] : [])];
 const SEEN = new Set(SIGHTS.map((s) => plain(s.name)));
 let list = null, hits = [], at = -1, /** What the search finds inside a theme, such as a route, by the theme's id. */ inside = {}, /** What the open list answers. */ answered = null;
 const wanted = () => (list ??= import("../orte.json").then(({ default: { orte } }) => placesOf(orte), (error) => { list = null; throw error; }));
