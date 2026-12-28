@@ -3,7 +3,7 @@
 // keep it that way: the privacy page says so.
 import { $, focusOn } from "./bau.js";
 import { follow, level, NO_SPOT, turnedBy } from "./ortung.js";
-import { aimedAt, awayOf, closestOf, sighted, wayTo } from "./peilen.js";
+import { aimedAt, awayOf, closestOf, lookOf, sighted, wayTo } from "./peilen.js";
 import { flightOf, noneOf, planes, titleOf, tripOf } from "./themen/flug.js";
 
 /** How long a phone may take to say where it points, once it knows where it is, in milliseconds. */
@@ -49,8 +49,8 @@ const step = (now) => {
   if (!at) say("Standort wird gesucht …");
   else if (HELP[held]) say(...HELP[held]);
   else if (!eye) say("Richtung wird gesucht …");
-  else if (!p) say(noneOf(page.city));
-  else if (hit) say(titleOf(p), [tripOf(p), `${flightOf(p)}, ${awayOf(hit.far)}`]);
+  else if (!p) say(lookOf(pose()), [noneOf(page.city)]);
+  else if (hit) say(titleOf(p), [tripOf(p), `${flightOf(p)}, ${awayOf(hit.far)}`].filter(Boolean));
   else say(wayTo(goal), [`Dort fliegt: ${titleOf(p)}`, `${flightOf(p)}, ${awayOf(goal.far)}`]);
 };
 

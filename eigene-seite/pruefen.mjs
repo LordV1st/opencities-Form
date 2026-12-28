@@ -1653,8 +1653,8 @@ if (what === "himmel") {
   const SQUARE = { latitude: 51.8259, longitude: 8.1437, accuracy: 14 }, over = (north, east) => [51.8256 + north / 111.32, 8.1443 + east / 68.8], port = (name, code) => ({ name, code, at: [52, 8] });
   const one = (id, at, high, shape, more) => ({ id, at, ago: 0, high, speed: 0, way: 118, climb: 0, shape, ...more });
   const sky = [one("tk", over(-14, 18), 11300, "wide", { line: "Turkish Airlines", call: "THY3PJ", type: "Airbus A330-300", from: port("Edinburgh", "EDI"), to: port("Istanbul", "IST") }), one("lg", over(20, 0), 6900, "prop", { line: "Luxair", call: "LGL35EK" }), one("d2", over(2, -2), 900, "helicopter", { name: "Hubschrauber" })];
-  await page.route("**/live/flug", (r) => r.fulfill({ json: { at: Date.now(), now: Date.now(), next: 60, keep: 150, failed: false, data: sky } }));
-  let held = null;
+  await page.route("**/live/flug", (r) => r.fulfill({ json: { at: Date.now(), now: Date.now(), next: 60, keep: 150, failed: !hears, data: hears ? sky : null } }));
+  let held = null, hears = false;
   /** Holds the phone in a direction, so many degrees over the horizon, and goes on telling it for a while, as a phone does. */
   const point = async (facing, rise) => {
     const from = held ?? [facing, -45];
@@ -1680,6 +1680,16 @@ if (what === "himmel") {
   await context.grantPermissions(["geolocation", "accelerometer", "gyroscope", "magnetometer"], { origin: home });
   await context.setGeolocation(SQUARE);
   await theme("Flugzeuge");
+  // Also without aircraft, someone may look around.
+  await says("lassen sich gerade nicht abrufen", "Without an answer");
+  await hold();
+  await point(128, 27);
+  await saysThere("^Blick nach Südosten, 27 Grad hoch \\| Die Flugzeuge lassen sich gerade nicht abrufen", "Without aircraft");
+  await shot("leer");
+  await press("#land");
+  hears = true; held = null;
+  await says("lassen sich gerade nicht abrufen", "After the look at an empty sky");
+  await named("Noch einmal versuchen");
   await says("3 Flugzeuge im Umkreis von 60 km", "With the theme on");
   await hold();
   await saysThere("Richtung wird gesucht", "Before the phone says where it points");

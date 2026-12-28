@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { bearing, poseOf, turnedBy } from "./seite/ortung.js";
-import { aimedAt, awayOf, closestOf, HIT, sighted, wayTo } from "./seite/peilen.js";
+import { aimedAt, awayOf, closestOf, HIT, lookOf, sighted, wayTo } from "./seite/peilen.js";
 
 const EYE = { x: 100, y: 80, z: -50 }, rad = (d) => (d * Math.PI) / 180, near = (is, should, text) => assert.ok(Math.abs(is - should) < 0.01, `${text}: ${is} instead of ${should}`);
 /** An aircraft in a direction, so many degrees over the horizon and so many meters away. */
@@ -40,6 +40,10 @@ test("the one closest to the middle counts, and stays while two are about as clo
   assert.equal(aimedAt(all(5, 3), "a").id, "a", "it stays"); assert.equal(aimedAt(all(9, 3), "a").id, "b", "until the other is much closer");
   assert.equal(aimedAt(all(HIT + 1, HIT + 2), null), null, "too far out"); assert.equal(aimedAt(all(HIT + 1, HIT + 2), "a").id, "a"); assert.equal(aimedAt(all(HIT + 9, HIT + 9), "a"), null);
   assert.equal(aimedAt([], null), null);
+});
+
+test("without aircraft, the words say where someone looks", () => {
+  assert.deepEqual([[128, 27], [350, 0], [181, -40], [90, 89]].map((way) => lookOf(phone(...way))), ["Blick nach Südosten, 27 Grad hoch", "Blick nach Norden", "Blick nach Süden, nach unten", "Blick nach Osten, 89 Grad hoch"]);
 });
 
 test("without one in the middle, the closest in the sky is the goal", () => {
