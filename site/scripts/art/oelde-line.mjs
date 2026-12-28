@@ -85,7 +85,9 @@ export function nearest(x, y, which = () => true) {
 /** The platforms, by their ids on the map, with the holes for stairs and lifts. Meters from the city's middle. */
 export const PLATFORMS = { "2/4": 7093114, "5": 7093115 };
 export const ringOf = (g) => { const r = g.map(flat); return hypot(r[0][0] - r.at(-1)[0], r[0][1] - r.at(-1)[1]) < 0.01 ? r.slice(0, -1) : r; };
-export const platforms = Object.entries(PLATFORMS).map(([name, id]) => { const e = byId.get(`r${id}`), rings = (role) => { const parts = e.members.filter((m) => m.geometry && (m.role === role)).map((m) => [...m.geometry]), done = []; while (parts.length) { let r = parts.pop(); const same = (a, b) => abs(a.lat - b.lat) + abs(a.lon - b.lon) < 1e-7; for (let more = true; more && !same(r[0], r.at(-1)); ) { more = false; for (let i = 0; i < parts.length; i++) { const p = same(parts[i][0], r.at(-1)) ? parts[i] : same(parts[i].at(-1), r.at(-1)) ? parts[i].reverse() : null; if (p) { r = r.concat(p.slice(1)); parts.splice(i, 1); more = true; break; } } } done.push(ringOf(r)); } return done; }; return { name, outer: rings("outer")[0], holes: rings("inner") }; });
+/** The outlines or the holes of a relation on the map, put together from its ways. */
+export const ringsOf = (e, role) => { const parts = e.members.filter((m) => m.geometry && (m.role === role)).map((m) => [...m.geometry]), done = []; while (parts.length) { let r = parts.pop(); const same = (a, b) => abs(a.lat - b.lat) + abs(a.lon - b.lon) < 1e-7; for (let more = true; more && !same(r[0], r.at(-1)); ) { more = false; for (let i = 0; i < parts.length; i++) { const p = same(parts[i][0], r.at(-1)) ? parts[i] : same(parts[i].at(-1), r.at(-1)) ? parts[i].reverse() : null; if (p) { r = r.concat(p.slice(1)); parts.splice(i, 1); more = true; break; } } } done.push(ringOf(r)); } return done; };
+export const platforms = Object.entries(PLATFORMS).map(([name, id]) => { const e = byId.get(`r${id}`); return { name, outer: ringsOf(e, "outer")[0], holes: ringsOf(e, "inner") }; });
 /** The platform for trains that only an emergency would stop at now. */
 export const OLD_PLATFORM = ringOf(byId.get("w1067671349").geometry);
 

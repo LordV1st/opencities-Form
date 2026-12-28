@@ -4,7 +4,7 @@ import { existsSync } from "node:fs";
 import { groundIn } from "../../../packages/opencities/src/builder/apart.mjs";
 import { readExtract } from "../../../packages/opencities/src/builder/extract.mjs";
 import { groundOf } from "../../../packages/opencities/src/engine/hills.ts";
-import { byId, CENTER, flat, FOLDER, inCore, KX, KY, lay, links, nodes, osm, railBy, readTiles, ringOf, scene, smooth, within } from "./oelde-line.mjs";
+import { byId, CENTER, flat, FOLDER, inCore, KX, KY, lay, links, nearest, nodes, osm, railBy, readTiles, ringOf, ringsOf, scene, smooth, within } from "./oelde-line.mjs";
 
 const { cos, hypot, max, min, PI, sin } = Math;
 /** How far out the lines go, a little short of where the ground ends. */
@@ -13,7 +13,7 @@ const FILES = ["munster", "detmold"].map((f) => new URL(`../../../.cache/${f}.os
 if (!FILES.every(existsSync)) throw new Error("This needs .cache/munster.osm.pbf and .cache/detmold.osm.pbf from https://download.openstreetmap.fr/extracts/europe/germany/nordrhein_westfalen/.");
 const streets = new Map();
 for (const f of FILES) {
-  const [rails, roads] = readExtract(f, [['way["railway"]', 'node["railway"]'], ['way["highway"]']], BOX);
+  const [rails, roads] = readExtract(f, [['way["railway"]', 'node["railway"]', 'relation["railway"="platform"]'], ['way["highway"]']], BOX);
   for (const e of rails) { const id = `${e.type[0]}${e.id}`; if (!byId.has(id)) { byId.set(id, e); osm.push(e); } }
   for (const w of roads) streets.set(w.id, w);
 }
@@ -51,5 +51,8 @@ nodes.forEach((n, i) => {
 export const pastLette = (l) => l.ref === "2013";
 /** Where a station of the land around is. */
 export const stationAt = (name) => flat(osm.find((e) => e.type === "node" && e.tags.name === name && ["station", "halt"].includes(e.tags.railway)));
-/** The outlines of the platforms there. */
-export const landPlatforms = osm.filter((e) => e.type === "way" && e.tags.railway === "platform").map((e) => ringOf(e.geometry)).filter((ring) => !inCore(...ring));
+/** How far the edge of a platform stays from the middle of a track. A train reaches 1.43 m to each side, and the map draws some platforms closer. */
+const CLEAR = 1.7;
+const clear = ([x, y]) => { const { d, link, t } = nearest(x, y, (l) => l.used); if (!(d > 0.01 && d < CLEAR)) return [x, y]; const [a, b] = [nodes[link.a], nodes[link.b]], [i, j] = [a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t]; return [i + ((x - i) * CLEAR) / d, j + ((y - j) * CLEAR) / d]; };
+/** The outlines of the platforms there. Some are ways on the map, and those with stairs are relations. */
+export const landPlatforms = osm.filter((e) => e.tags.railway === "platform" && e.type !== "node").flatMap((e) => (e.type === "way" ? [ringOf(e.geometry)] : ringsOf(e, "outer"))).filter((ring) => !inCore(...ring)).map((ring) => ring.map(clear));

@@ -17,7 +17,9 @@ const SLOW = 60 / 3.6;
 const TALENT = { paint: ["#dfe2e2", "#dfe2e2", "#c9ccce", "#5f656b"], low: "#dfe2e2", doors: "#f3a41b" };
 
 export function trains({ k, route, packed }) {
-  const routes = [], trips = [], cars = {}, sets = {};
+  const routes = [], trips = [], cars = {}, sets = {}, NIGHT = 3 * 3600;
+  /** When the last train has left the map, in seconds after the midnight before. */
+  let over = 0;
   // Every goal has cars of its own, because they name it over their fronts and beside their doors.
   for (const look of [rrx(k), flirt(k)]) {
     const { line, near, end, middle } = look, of = line.replace(" ", ""), id = near.end.split("-")[0];
@@ -35,7 +37,10 @@ export function trains({ k, route, packed }) {
     // When a train is there after it comes onto the map.
     let low = 0, high = time.total; for (let i = 0; i < 40; i++) { const m = (low + high) / 2; if (time.at(m) < own.stops[known][0] + long / 2 - 0.05) low = m; else high = m; }
     routes.push({ ...own, line: packed(line), hidden: [] });
-    for (const [, , arrival, , goal] of mine) trips.push([routes.length - 1, `${name} ${goal}`, (round(arrival - low) + 86400) % 86400]);
+    for (const [, , arrival, , goal] of mine) {
+      trips.push([routes.length - 1, `${name} ${goal}`, (round(arrival - low) + 86400) % 86400]);
+      over = Math.max(over, Math.ceil(arrival - low + time.total) + (arrival < NIGHT ? 86400 : 0));
+    }
   };
   for (const [way, spot, middle] of [["east", [-10, 5.4], -14], ["west", [-10, 9.4], -14]]) for (const name of Object.keys(HOW)) {
     // Both platforms of Oelde are to the right of the trains that stop there, so the doors on that side open.
@@ -49,6 +54,6 @@ export function trains({ k, route, packed }) {
   run("RB 67", "east", "Bielefeld", path(true), [[clarholz, 60], [herzebrock, 60]], 0);
   run("RB 67", "west", "Münster", path(false), [[herzebrock, 45], [clarholz, 60]], 0);
   // Two trains come after midnight. Then the line rests until five in the morning.
-  const late = times.trips.map((t) => t[2]).filter((t) => t < 3 * 3600), early = times.trips.map((t) => t[2]).filter((t) => t >= 3 * 3600);
-  return { period: 86400, service: [Math.min(...early) - 600, 86400 + Math.max(...late) + 300], cars, trains: sets, routes, trips };
+  const early = times.trips.map((t) => t[2]).filter((t) => t >= NIGHT);
+  return { period: 86400, service: [Math.min(...early) - 600, over + 1], cars, trains: sets, routes, trips };
 }
