@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { CONTRIBUTED, ROOF } from "./data.ts";
+import { CONTRIBUTED, ROOFS } from "./data.ts";
 import { pairs } from "./facades.ts";
 import type { Part } from "./parts.ts";
 
@@ -12,11 +12,11 @@ const WHOLE = 60;
 /** A detailed building made of sections. Its file is named after its map id. */
 export type Heavy = [group: number, id: string, triangles: number];
 
-const DOME = ROOF.dome, POINT = ROOF.pointed;
+const DOME = ROOFS.dome, POINT = ROOFS.pointed;
 /** Pieces that keep their form. A mansard names its sides by number, and a long board would become a block from its lowest to its highest end. */
-const kept = (p: Part) => p[2] === 5 || p[2] === ROOF.board;
+const kept = (p: Part) => p[2] === ROOFS.mansard || p[2] === ROOFS.board;
 /** About how many triangles a section takes: its walls, then its roof. A dome has seven rings. */
-export const trianglesOf = (part: Part) => { const n = (part.length - 10) / 2; return n * 2 + (part[2] === DOME ? n * 14 : part[2] === POINT || part[2] === ROOF.board ? n * 2 : n); };
+export const trianglesOf = (part: Part) => { const n = (part.length - 10) / 2; return n * 2 + (part[2] === DOME ? n * 14 : part[2] === POINT || part[2] === ROOFS.board ? n * 2 : n); };
 const count = (parts: Part[]) => parts.reduce((n, p) => n + trianglesOf(p), 0);
 
 /** An outline without the corners that stand out less than `by`, in half meters. */

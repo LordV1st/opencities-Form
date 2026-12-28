@@ -12,7 +12,7 @@ type At = [east: number, north: number, turn: number];
 /** The file `street-things.json`. `usual` holds lamps that nobody mapped, at usual distances along lit streets. */
 export type StreetThingsFile = {
   source: string; license: string; read: string; skip: Record<string, string>;
-  lamps: [...At, tall: number, kind?: number][]; usual: [...At, tall: number][]; benches: [...At, back: number][]; tables: At[]; bins: [number, number][]; letters: At[]; bollards: [number, number, striped: number][];
+  lamps: [...At, tall: number, kind?: number][]; usual: [...At, tall: number, kind?: number][]; benches: [...At, back: number][]; tables: At[]; bins: [number, number][]; letters: At[]; bollards: [number, number, striped: number][];
   guides: [number, number, bikes: number, ...ways: number[]][]; boards: [...At, name: string][]; signs: [...At, ...plates: string[]][]; signals: [number, number][];
   /** Fences that someone added by hand: the place of their kind in `FENCES`, how tall they are in tenths of a meter, and their line. */
   fences?: [kind: number, tall: number, ...line: number[]][];
@@ -35,6 +35,7 @@ export function streetThingsOf({ file, ground, scene, uniforms, defines: known, 
   group.visible = false;
   // From a compass direction to a turn around the upright axis, for shapes that look toward +z.
   const at = (east: number, north: number) => [east / 10, -north / 10] as const, facing = (turn: number) => Math.PI - (turn * Math.PI) / 180;
+  const spotsOf = (line: number[]) => Array.from({ length: line.length / 2 }, (_, i): [x: number, z: number] => [...at(line[i * 2], line[i * 2 + 1])]);
   const copies: Copy[] = [], solid: { x: number; z: number; r: number; tall: number }[] = [], cells = new Map<string, number>(), cellOf = (entry: string) => { if (!cells.has(entry)) cells.set(entry, cells.size); return cells.get(entry)!; };
   const add = (shape: ShapeName, x: number, z: number, turn: number, own: Copy["own"] = [1, 0, 0, 0], up = 0, far = REST) => copies.push({ shape, x, z, up, turn, own, far });
 
@@ -54,10 +55,9 @@ export function streetThingsOf({ file, ground, scene, uniforms, defines: known, 
   const plate = (x: number, z: number, t: number, middle: number, entry: string, back: string | null, ahead = 0.045) => { const [wide, high] = SIGNS[faceOf(entry)[0]].size; add("face", x + Math.sin(t) * ahead, z + Math.cos(t) * ahead, t, [cellOf(entry), back === null ? -1 : cellOf(back), wide, high], middle); };
   const upright = (x: number, z: number, tall: number) => { add("post", x, z, 0, [tall, 0, 0, 0]); solid.push({ x, z, r: 0.05, tall }); };
   for (const [e, n, turn, ...plates] of file.signs) {
-    const [x, z] = at(e, n), t = facing(turn), first = faceOf(plates[0]), [wide, high] = SIGNS[first[0]].size;
-    if (first[0] === "310" || first[0] === "386.3") {
+    const [x, z] = at(e, n), t = facing(turn), first = faceOf(plates[0]), { size: [wide, high], low = 2.1, posts } = SIGNS[first[0]];
+    if (posts === 2) {
       // A wide sign hangs between two posts.
-      const low = first[0] === "310" ? 1.7 : 1.5;
       for (const s of [-1, 1]) upright(x + Math.cos(t) * s * wide * 0.36, z - Math.sin(t) * s * wide * 0.36, low + high);
       plate(x, z, t, low + high / 2, plates[0], first[0] === "310" ? `out|${first[1][0]}` : null);
       continue;
@@ -75,7 +75,7 @@ export function streetThingsOf({ file, ground, scene, uniforms, defines: known, 
   }
   for (const [e, n, turn, name] of file.boards) { const [x, z] = at(e, n), t = facing(turn), [wide, high] = SIGNS.board.size; for (const s of [-1, 1]) upright(x + Math.cos(t) * s * wide * 0.46, z - Math.sin(t) * s * wide * 0.46, 1 + high); plate(x, z, t, 0.95 + high / 2, name ? `board|${name}` : "board", null, 0.04); }
   for (const [kind, high, ...line] of file.fences ?? []) {
-    const [shape, { panel }] = Object.entries(FENCES)[kind] as [ShapeName, { panel: number }], tall = high / 10, spots = Array.from({ length: line.length / 2 }, (_, i) => at(line[i * 2], line[i * 2 + 1]));
+    const [shape, { panel }] = Object.entries(FENCES)[kind] as [ShapeName, { panel: number }], tall = high / 10, spots = spotsOf(line);
     upright(...spots[0], tall);
     for (let i = 1; i < spots.length; i++) {
       const [ax, az] = spots[i - 1], dx = spots[i][0] - ax, dz = spots[i][1] - az, long = Math.hypot(dx, dz), n = Math.max(1, Math.round(long / panel)), wide = long / n;
@@ -89,7 +89,7 @@ export function streetThingsOf({ file, ground, scene, uniforms, defines: known, 
   }
 
   // People can't walk through a hedge. Its leaves are drawn by a part of their own, which only places with hedges load.
-  const hedges = (file.hedges ?? []).map(([kind, tall, wide, ...line]): Hedge => ({ kind, tall: tall / 10, wide: wide / 10, line: Array.from({ length: line.length / 2 }, (_, i) => [...at(line[i * 2], line[i * 2 + 1])]) }));
+  const hedges = (file.hedges ?? []).map(([kind, tall, wide, ...line]): Hedge => ({ kind, tall: tall / 10, wide: wide / 10, line: spotsOf(line) }));
   const bushes = (file.bushes ?? []).map(([e, n, kind, tall, wide, foot]): Bush => { const [x, z] = at(e, n); return { x, z, kind, tall: tall / 10, wide: wide / 10, foot: foot / 10 }; });
   for (const { line, wide, tall } of hedges) for (let i = 1; i < line.length; i++) { const [[ax, az], [bx, bz]] = [line[i - 1], line[i]], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / (wide * 0.6))); for (let k = 0; k <= n; k++) solid.push({ x: ax + ((bx - ax) * k) / n, z: az + ((bz - az) * k) / n, r: wide / 2, tall }); }
   for (const { x, z, wide, tall, foot } of bushes) { solid.push({ x, z, r: wide * 0.42, tall: foot + tall }); if (foot) add("stem", x, z, 0, [foot + tall * 0.4, 0, 0, 0]); }
@@ -145,8 +145,10 @@ export function streetThingsOf({ file, ground, scene, uniforms, defines: known, 
       stand(x, z);
       const shady = sun.value.y > 0.02;
       for (const { shadow } of meshes) shadow.visible = shady && shadow.count > 0;
-      green?.step(x, z, camera.position, shady);
+      if (away < REST) green?.step(x, z, camera.position, shady);
     },
+    /** For after the graphics chip lost everything. */
+    again() { green?.again(); },
     dispose() { over = true; green?.dispose(); group.removeFromParent(); for (const t of trash) t.dispose(); },
   };
 }

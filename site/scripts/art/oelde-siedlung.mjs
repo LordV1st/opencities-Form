@@ -17,8 +17,8 @@ const AERIAL = "https://www.bezreg-koeln.nrw.de/geobasis-nrw/produkte-und-dienst
 export const street = (plan, walls) => (n) => {
   const [east, north, turn, zero] = plan[n], b = home(east, north, turn);
   const said = (estimated) => `Outline from OpenStreetMap. The roof and its height follow the state's 3D model LoD2, and chimneys, roof windows and solar panels its aerial photo of March 2026 (Geobasis NRW). No published height was found, so none is given as a fact. ${walls} Estimated: ${estimated}.`;
-  // Walls in one of the colors `bricks` show their bricks and joints up close.
-  return { ...b, done: (id, estimated, name = "Haus", bricks = []) => ({ id: `w${id}`, zero, name, shapeSources: [...sources(id), AERIAL], notes: said(estimated), sections: b.out.map((s) => (bricks.includes(s.wall) && s.windows === "none" ? { ...s, windows: "brick" } : s)) }) };
+  // Plain walls in the color `brick` show their bricks and joints up close.
+  return { ...b, done: (id, estimated, { name = "Haus", brick } = {}) => ({ id: `w${id}`, zero, name, shapeSources: [...sources(id), AERIAL], notes: said(estimated), sections: b.out.map((s) => (s.wall === brick && s.windows === "none" ? { ...s, windows: "brick" } : s)) }) };
 };
 
 function home(east, north, turn) {

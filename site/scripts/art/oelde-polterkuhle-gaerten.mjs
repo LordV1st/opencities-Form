@@ -50,7 +50,7 @@ function north(Y, light) {
     if (!light) for (const [i, [x, y, r]] of [[16.6, -6.2, 0.45], [17, -5.6, 0.35], [17, -7.6, 0.5]].entries()) Y.boulder([LOOK.pale[0], "#c9b48c"], ...q([x, y]), r, 0.5, i);
   }
   { // Across the street: cages full of slate between pieces of a hedge, pale gravel under clipped balls, and red boards behind the driveway
-    const q = ([e, n]) => [e + 439000 - EAST, n + 5740000 - NORTH]; for (const list of [[[889, 1057.7], [892, 1057.7]], [[895.4, 1057.75], [898.2, 1057.8]], [[886.6, 1059], [885.1, 1060.8], [885.1, 1062.2]]]) stack(q, list, 1.65, SLATE, { cage: true });
+    const q = turned(439000 - EAST, 5740000 - NORTH); for (const list of [[[889, 1057.7], [892, 1057.7]], [[895.4, 1057.75], [898.2, 1057.8]], [[886.6, 1059], [885.1, 1060.8], [885.1, 1062.2]]]) stack(q, list, 1.65, SLATE, { cage: true });
     if (!light) Y.area([LOOK.pale[0], "#cfcdc4"], rect(884.8, 1066.8, 885.7, 1077).map(q), 0.03); boards(q, [[889.4, 1082.7], [893.4, 1082.7]], 1.8, "#94503c", { every: 2, high: 0.1 });
   }
   stakes(turned(...TREES.find((t) => t.shape === "round").p), [[-0.4, -0.3], [0.4, -0.3], [0, 0.4]], 1.8);

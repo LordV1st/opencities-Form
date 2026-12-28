@@ -4,7 +4,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { extrasIn, sceneIn } from "./builder/apart.mjs";
-import { LINES, THINGS } from "./builder/extras.mjs";
+import { HEADS, LINES, THINGS, thingsWith } from "./builder/extras.mjs";
 import { area, away, inside, metersFrom, project } from "./builder/geo.mjs";
 import { KINDS as CROP_KINDS } from "./builder/fields.mjs";
 import { MAPS } from "./builder/past.mjs";
@@ -158,7 +158,7 @@ export function checkExtras(x, file, { center, reach }) {
   if (x.sources !== undefined && !Array.isArray(x.sources)) bad.push('"sources" must be a list of links');
   else for (const s of x.sources ?? []) if (link(s, "a source")) bad.push(link(s, "a source"));
   if (!x.sources?.length && !text(x.notes, 1000)) bad.push('needs "sources" with links to pages that say so, or "notes" about the own photo or visit that shows it');
-  for (const k of THINGS) each(k, x[k], (t) => !on(t.at) ? 'needs "at" with a latitude and longitude on the map' : ["bins", "bollards", "bushes"].includes(k) || between(t.facing, 0, 359) ? "" : 'needs "facing", the compass direction it looks at, from 0 to 359');
+  for (const k of THINGS) each(k, x[k], (t) => k === "lamps" && t.in ? (ring(t.in) && t.kind ? "" : 'needs "in", an outline of three or more spots on the map, and the "kind" of the lamps inside it') : !on(t.at) ? 'needs "at" with a latitude and longitude on the map' : ["bins", "bollards", "bushes"].includes(k) || between(t.facing, 0, 359) ? "" : 'needs "facing", the compass direction it looks at, from 0 to 359');
   const kindOf = (kinds, kind) => (kind === undefined || Object.hasOwn(kinds, kind) ? "" : `can be of these kinds: ${Object.keys(kinds).join(", ")}`), sized = (t, sizes) => { const k = Object.keys(sizes).find((k) => t[k] !== undefined && !between(t[k], ...sizes[k])); return k ? `can be ${sizes[k].join(" to ")} meters "${k}"` : ""; };
   each("lamps", x.lamps, (t) => kindOf(LAMPS, t.kind) || sized(t, { tall: [2.5, 16], near: [0, 30] }));
   each("bushes", x.bushes, (t) => kindOf(HEDGES, t.kind) || sized(t, { tall: [0.2, 8], wide: [0.2, 8], foot: [0, 4] }));
@@ -441,6 +441,11 @@ export function checkStreetThings(b, { reach, sources = [] }) {
     if (wrong) bad.push(`"${k}" has ${JSON.stringify(wrong).slice(0, 60)}, which is off the map or has no direction. ${again}`);
   }
   for (const [, , , tall] of [...b.lamps, ...b.usual]) if (!(tall >= 2.5 && tall <= 16)) { bad.push(`has a lamp of ${tall} m. ${again}`); break; }
+  // What stands along a line, and bushes, come only from the extras.
+  const known = (kinds, n) => Object.values(kinds)[n] !== undefined;
+  for (const [k, kinds] of [["fences", FENCES], ["hedges", HEDGES]]) if (b[k]?.some((t) => !known(kinds, t[0]) || t.length < HEADS[k] + 4 || (t.length - HEADS[k]) % 2 || !t.slice(HEADS[k]).every(near))) bad.push(`"${k}" has one of a kind that can't be drawn, or off the map`);
+  if (b.bushes?.some(([e, n, kind]) => !near(e) || !near(n) || !known(HEDGES, kind))) bad.push('"bushes" has one of a kind that can\'t be drawn, or off the map');
+  if ([...b.lamps, ...b.usual].some(([, , , , kind]) => kind !== undefined && !known(LAMPS, kind))) bad.push("has a lamp of a kind that can't be drawn");
   const plate = b.signs.flatMap((s) => s.slice(3)).find((p) => typeof p !== "string" || !SIGNS[faceOf(p)[0]] || p.length > 120);
   if (plate !== undefined) bad.push(`has the sign ${JSON.stringify(plate)}, which can't be drawn yet. Add it to engine/street-signs.ts`);
   return bad;
@@ -779,7 +784,7 @@ export function checkPlace(folder) {
   const kept = place.apart ? read("scene.json") : scene, made = kept.hills;
   // A bridge isn't a building, but its facts are kept like one's.
   for (const l of shapes) { if (drawn.has(l.id)) say("place.json", `landmark ${l.name} is already a building on this map, so it needs no "shape"`); else about.outlines.set(l.id, []); if (!read("facts.json")[l.id]?.name) say("facts.json", `needs an entry with the "name" of ${l.name}, ${l.id}, because it has a "shape"`); }
-  for (const [f, test] of [["street.json", checkStreet], ["road-facts.json", (file) => checkRoadFacts(file, scene)], ["about.json", checkAbout], ["sights.json", checkSights], ["border.json", checkBorder], ["christmas.json", checkChristmas], ["rails.json", checkRails], ["buses.json", checkBuses], ["fields.json", checkFields], ["turbines.json", checkTurbines], ["traffic.json", checkTraffic], ["trails.json", checkTrails], ["water.json", (w) => checkWater(w, { reach: scene.reach, across: scene.hills?.across })], ["relief.json", (r) => checkRelief(r, made && existsSync(join(folder, "water.json")) ? mended(made, read("water.json")) : made)], ["walls.json", checkWalls], ["solar.json", checkSolar], ["street-things.json", checkStreetThings], ["parking.json", checkParking], ["charging.json", checkCharging], ["parked-cars.json", checkParkedCars], ["past-years.json", checkPastYears]]) if (existsSync(join(folder, f))) try { for (const m of test(read(f), about, scene).slice(0, 20)) say(f, m); } catch (e) { say(f, `can't be read: ${e.message}`); }
+  for (const [f, test] of [["street.json", checkStreet], ["road-facts.json", (file) => checkRoadFacts(file, scene)], ["about.json", checkAbout], ["sights.json", checkSights], ["border.json", checkBorder], ["christmas.json", checkChristmas], ["rails.json", checkRails], ["buses.json", checkBuses], ["fields.json", checkFields], ["turbines.json", checkTurbines], ["traffic.json", checkTraffic], ["trails.json", checkTrails], ["water.json", (w) => checkWater(w, { reach: scene.reach, across: scene.hills?.across })], ["relief.json", (r) => checkRelief(r, made && existsSync(join(folder, "water.json")) ? mended(made, read("water.json")) : made)], ["walls.json", checkWalls], ["solar.json", checkSolar], ["street-things.json", (b) => checkStreetThings(place.apart ? thingsWith(b, extrasIn(folder), place.center) : b, about)], ["parking.json", checkParking], ["charging.json", checkCharging], ["parked-cars.json", checkParkedCars], ["past-years.json", checkPastYears]]) if (existsSync(join(folder, f))) try { for (const m of test(read(f), about, scene).slice(0, 20)) say(f, m); } catch (e) { say(f, `can't be read: ${e.message}`); }
   const shaped = existsSync(join(folder, "buildings")) ? readdirSync(join(folder, "buildings")).filter((f) => f.endsWith(".json")).flatMap((f) => { try { const b = read(`buildings/${f}`); return b.sections?.length ? [b.id] : []; } catch { return []; } }) : [];
   let sights = [];
   try { sights = Object.keys(read("sights.json").sights); } catch { /* a city has none */ }

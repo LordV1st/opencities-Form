@@ -29,18 +29,22 @@ const LONG = {
   fences: ({ kind = "wires", tall = 1.2 }) => [numberOf(FENCES, kind), Math.round(tall * 10)],
   hedges: ({ kind = "beech", tall = 1.5, wide = 0.8 }) => [numberOf(HEDGES, kind), ...tenths([tall, wide])],
 };
+/** How many numbers each of them has before its line. */
+export const HEADS = Object.fromEntries(Object.entries(LONG).map(([k, row]) => [k, row({}).length]));
 export const LINES = Object.keys(LONG);
 /** The lists that `street-things.json` has besides, and an empty file for a place without one. */
 const OTHERS = ["usual", "guides", "signals"];
 export const NOTHING = Object.fromEntries([...THINGS, ...OTHERS].map((k) => [k, []]));
 /** The file `street-things.json` with the things of all extras. Its own things stay, except inside the outlines of `clear.things`. */
 export function thingsWith(file, extras, center) {
-  const to = metersFrom(center), out = { ...file }, holes = extras.flatMap((x) => x.clear?.things ?? []).map((r) => r.map((p) => to(p).map((v) => v * 10)));
+  const to = metersFrom(center), tenthsOf = (ring) => ring.map((p) => to(p).map((v) => v * 10)), out = { ...file }, holes = extras.flatMap((x) => x.clear?.things ?? []).map(tenthsOf);
   if (holes.length) for (const k of [...THINGS, "usual", "guides"]) out[k] = file[k]?.filter((t) => !holes.some((r) => inside(t, r)));
-  // A lamp takes the place of one that the map has there.
-  const lamps = extras.flatMap((x) => x.lamps ?? []).map(({ at, near = 2 }) => [...to(at).map((v) => v * 10), near * 10]);
+  // An entry with an outline says how the lamps look that the map has inside it. Any other one is a lamp, and takes the place of one that the map has there.
+  const said = extras.flatMap((x) => x.lamps ?? []).filter((l) => l.in);
+  for (const { in: ring, kind, tall } of said) { const r = tenthsOf(ring); for (const k of ["lamps", "usual"]) out[k] = out[k].map((t) => (inside(t, r) ? [...t.slice(0, 3), tall ?? t[3], numberOf(LAMPS, kind)] : t)); }
+  const lamps = extras.flatMap((x) => x.lamps ?? []).filter((l) => l.at).map(({ at, near = 2 }) => [...to(at).map((v) => v * 10), near * 10]);
   if (lamps.length) for (const k of ["lamps", "usual"]) out[k] = out[k].filter(([e, n]) => !lamps.some(([x, y, near]) => Math.hypot(e - x, n - y) <= near));
-  for (const k of THINGS) { const mine = extras.flatMap((x) => x[k] ?? []); if (mine.length) out[k] = [...(out[k] ?? []), ...mine.map((t) => ROWS[k](tenths(to(t.at)), t))]; }
+  for (const k of THINGS) { const mine = extras.flatMap((x) => x[k] ?? []).filter((t) => t.at); if (mine.length) out[k] = [...(out[k] ?? []), ...mine.map((t) => ROWS[k](tenths(to(t.at)), t))]; }
   for (const k of LINES) { const mine = extras.flatMap((x) => x[k] ?? []); if (mine.length) out[k] = mine.map((t) => [...LONG[k](t), ...t.line.flatMap((p) => tenths(to(p)))]); }
   return out;
 }

@@ -1,13 +1,12 @@
 import * as THREE from "three";
 import { cornersOf } from "./corners.ts";
-import { CONTRIBUTED, ROOF as NAMED } from "./data.ts";
+import { CONTRIBUTED, isBare, ROOFS as ROOF } from "./data.ts";
 import { BAY, facadeOf, pairs, rollOf } from "./facades.ts";
 import { footing, type Ground } from "./hills.ts";
 import { FACADE } from "./shaders.ts";
 
 /** One real section of a building, as OpenStreetMap or a contributor describes it. Heights are half meters. */
 export type Part = [top: number, base: number, roof: number, rise: number, turn: number, look: number, wall: string, roofColor: string, group: number, id: string | 0, ...ring: number[]];
-const ROOF = { ...NAMED, point: NAMED.pointed, mansard: 5, arcade: 6 };
 /** Moves the chosen sides of an outline inward, or outward when `by` is below 0. Null when it is too narrow for that. */
 export function setBack(ring: THREE.Vector2[], free: boolean[], by: number) {
   const n = ring.length, sides = ring.map((a, i) => { const d = ring[(i + 1) % n].clone().sub(a).normalize(), k = free[i] ? by : 0; return { d, p: new THREE.Vector2(a.x - d.y * k, a.y + d.x * k) }; });
@@ -36,7 +35,7 @@ export function pitched(buildings: [id: string | 0, height: number, ...ring: num
     // A ridge only fits an outline close to a rectangle.
     if (height > 20 || area > 1100 || narrow > 26 || area < l * w * 0.78 || rollOf(index, 7) > 0.85) return void flat.push(b);
     const rise = Math.round(Math.min(3.4, narrow * 0.2) * 2);
-    tiled.push([height + rise, 0, ROOF.point, rise, 0, 0, "", tiles[Math.floor(rollOf(index, 8) * tiles.length)], 100_000 + index, id, ...numbers]);
+    tiled.push([height + rise, 0, ROOF.pointed, rise, 0, 0, "", tiles[Math.floor(rollOf(index, 8) * tiles.length)], 100_000 + index, id, ...numbers]);
   });
   return { flat, tiled };
 }
@@ -69,13 +68,13 @@ export function partGeometry(parts: Part[], known: (id: string | 0) => number, g
     const ring = pairs(flat), top = top2 / 2 + lift, base = base2 ? base2 / 2 + lift : 0, rise = rise2 / 2, eaves = top - rise;
     // Nobody recorded glass, so anything short of a tower, or with a wall color, gets windows in a wall. Pyramid towers have tall piers.
     const guess = facadeOf(tops.get(group)!, rollOf(group, 5), glass), likely = rise > 60 ? FACADE.piers : guess !== FACADE.glass ? guess : tops.get(group)! < 80 ? FACADE.punched : wallColor ? FACADE.piers : guess;
-    const facade = LOOKS[look] ?? likely, bare = facade === FACADE.plain || facade === FACADE.brick;
+    const facade = LOOKS[look] ?? likely, bare = isBare(look);
     const kind = known(id);
     // A single window pane is glass up to its top edge, and has its own lights after dark instead of sharing them with its whole floor.
     const [x0, x1, y0, y1] = ring.reduce(([a, b, d, e], p) => [Math.min(a, p.x), Math.max(b, p.x), Math.min(d, p.y), Math.max(e, p.y)], [1e9, -1e9, 1e9, -1e9]);
     const single = facade === FACADE.glass && Math.hypot(x1 - x0, y1 - y0) < 2.5 && top - base < 3.5;
     // Floors are counted up to the gutter, because no window fits where a roof cuts through it.
-    const pitch = roof === ROOF.point || roof === ROOF.gable || roof === ROOF.slope, seed = (group * 7.31) % 97, drawn = [seed, kind, facade, single ? top + (top > 5.8 ? 1.2 : 0.3) : pitch && rise <= 12 ? Math.max(eaves, 2) : top];
+    const pitch = roof === ROOF.pointed || roof === ROOF.gable || roof === ROOF.slope, seed = (group * 7.31) % 97, drawn = [seed, kind, facade, single ? top + (top > 5.8 ? 1.2 : 0.3) : pitch && rise <= 12 ? Math.max(eaves, 2) : top];
     const rgb = (c: string) => (c ? new THREE.Color(c).toArray() : [-1, -1, -1]);
     const wallPaint = rgb(wallColor), roofPaint = roofColor ? rgb(roofColor) : roof ? wallPaint : [-1, -1, -1];
     const put = ([x, y, up]: Spot, n: number[], u: number, v: number, color: number[], back?: number, about = drawn) => all.put(x, up + foot, -y, n[0], n[1], n[2], u, v, about, color, back);
@@ -136,7 +135,7 @@ export function partGeometry(parts: Part[], known: (id: string | 0) => number, g
       outline = split(ring);
       const wide = split(reached());
       for (const s of [1, -1]) cover(wide.filter((p) => off(p) * s > -1e-3), (p) => upTo(p) - sink(p));
-    } else if (roof === ROOF.point) {
+    } else if (roof === ROOF.pointed) {
       const [l0, l1] = reach(along), [w0, w1] = reach(across), long = (l1 - l0) / 2, wide = (w1 - w0) / 2, ridge = long > wide * 1.4 ? long - wide : 0;
       const tip = (p: THREE.Vector2): Spot => {
         if (!ridge) return [c.x, c.y, top];

@@ -4,13 +4,17 @@ import { LAID, PATTERN } from "./paving.ts";
 
 const KINDS = Object.keys(FLOORS), kind = (name: keyof typeof FLOORS) => `vec2(${KINDS.indexOf(name)}.0, ${FLOORS[name].toFixed(2)})`;
 
+/** Numbers that look like chance for every spot, and soft clouds made of them. */
+export const clouds = /* glsl */ `
+  float speck(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+  float cloud(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(speck(i), speck(i + vec2(1.0, 0.0)), f.x), mix(speck(i + vec2(0.0, 1.0)), speck(i + 1.0), f.x), f.y); }`;
+
 /** `underfoot` draws the ground right around someone from scans of real ground. `at` is the spot, `c` the photo with its streets so far, and `n` which way the ground faces. */
 export const floorShader = /* glsl */ `
   #ifdef SHARP_GROUND
   uniform float uFloorOn; uniform float uFloorGreen; uniform float uFloorWide; uniform vec4 uFloorBox; uniform sampler2D uFloor;
   uniform mediump sampler2DArray uFloorDetail; uniform mediump sampler2DArray uFloorShape;
-  float speck(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-  float cloud(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(speck(i), speck(i + vec2(1.0, 0.0)), f.x), mix(speck(i + vec2(0.0, 1.0)), speck(i + 1.0), f.x), f.y); }
+  ${clouds}
   /** One scan at this spot, turned as way says: its light and dark, and which way its little bumps face. How fast the spot changes from pixel to pixel comes along, so no line shows where one scan ends and the next begins. */
   void scanned(vec2 at, vec2 dx, vec2 dy, vec2 way, vec2 scan, float close, out vec3 light, out vec2 slope) {
     mat2 turned = mat2(way.x, -way.y, way.y, way.x) / scan.y; vec3 spot = vec3(turned * at, scan.x); dx = turned * dx; dy = turned * dy;
@@ -47,7 +51,7 @@ export const floorShader = /* glsl */ `
     // Farther away, a pixel is as wide as many stones. Light and dark alone show the shape there.
     float close = 1.0 - smoothstep(0.03, 0.06, across);
     // Ground without a pattern changes in patches to the same scan, turned and smaller, or people would see how it repeats. One goes over softly into the other, grain by grain, because each catches the sun a little differently.
-    float other = stones > 0.5 ? 0.0 : smoothstep(0.3, 0.7, cloud(at * 0.55 + scan.x * 17.0) + 0.2 * ragged);
+    float other = stones > 0.5 ? 0.0 : smoothstep(0.38, 0.62, cloud(at * 0.55 + scan.x * 17.0) + 0.2 * ragged);
     if (stones <= 0.5) way = vec2(1.0, 0.0);
     vec3 light = vec3(1.0);
     if (other < 1.0) scanned(at, dx, dy, way, scan, close, light, slope);

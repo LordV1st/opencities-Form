@@ -16,14 +16,18 @@ export type Sight = { kind: "peak" | "fall" | "camp" | "icefall"; name: string; 
 /** One fact a contributor added, with where it came from and when they looked. */
 export type Checked = { value: string | number; source: string; checked: string };
 /** One piece of a building's shape. Meters, and corners as [latitude, longitude]. */
-export type Section = { outline: [lat: number, lon: number][]; base?: number; top: number; roof?: "flat" | "pointed" | "dome" | "gable" | "slope" | "board"; roofHeight?: number; slopeToward?: number; /** Which way a gable's ridge runs. */ ridge?: "long" | "short"; wall?: string; roofColor?: string; windows?: "auto" | "separate" | "glass" | "bands" | "none" | "lit" | "brick" };
+export type Section = { outline: [lat: number, lon: number][]; base?: number; top: number; roof?: keyof typeof ROOF; roofHeight?: number; slopeToward?: number; /** Which way a gable's ridge runs. */ ridge?: "long" | "short"; wall?: string; roofColor?: string; windows?: keyof typeof WINDOWS };
 export type BuildingEdit = { id: string; name: string; facts?: Record<string, Checked>; sections?: Section[]; /** Pages the shape and colors came from. */ shapeSources?: string[]; /** What was estimated, in plain words. */ notes?: string; by: string };
 export type Business = { id: string; name: string; category: string; at: [lat: number, lon: number]; building?: string; address?: string; website: string; hours?: string; source: string; checked: string; by: string };
 export type Edits = { buildings: Record<string, BuildingEdit>; businesses: Business[] };
 
 export const flatten = ([lat0, lon0]: [number, number]) => ([lat, lon]: [number, number]) => [(lon - lon0) * 111320 * Math.cos((lat0 * Math.PI) / 180) * 2, (lat - lat0) * 111320 * 2];
-/** The numbers of the roofs and windows in a `Part`. 5 and 6 are roofs that only the open map has: a mansard, and a floor over an arcade. */
+/** The numbers of the roofs and windows in a `Part`. */
 export const ROOF = { flat: 0, pointed: 1, dome: 2, gable: 3, slope: 4, board: 7 }, WINDOWS = { auto: 0, glass: 1, bands: 2, none: 3, separate: 4, lit: 5, brick: 6 };
+/** All roofs, with the two that only the open map has: a mansard, and a floor over an arcade. */
+export const ROOFS = { ...ROOF, mansard: 5, arcade: 6 };
+/** Whether a wall is plain or of bricks, without windows. A flat roof ends right at the top of such a wall. */
+export const isBare = (look: number) => look === WINDOWS.none || look === WINDOWS.brick;
 /** Contributed buildings are numbered from their map id, so one never changes when another is added. */
 export const CONTRIBUTED = 1_000_000;
 const numberOf = (id: string) => CONTRIBUTED + Number(id.slice(1)) + (id[0] === "r" ? 0.5 : 0);

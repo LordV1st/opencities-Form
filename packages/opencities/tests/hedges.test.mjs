@@ -4,7 +4,7 @@ import { HEDGES } from "../src/engine/hedge-kinds.ts";
 import { bumps, bushShell, hedgeShell, SHOOT_NUMBERS, shootsOn } from "../src/engine/hedge-shapes.ts";
 import { chanceOf } from "../src/engine/hedge-pictures.ts";
 import { LAMPS, lampBy } from "../src/engine/lamp-kinds.ts";
-import { SHAPES } from "../src/engine/street-thing-shapes.ts";
+import { PART, SHAPES } from "../src/engine/street-thing-shapes.ts";
 
 const slope = (x, z) => 80 + 0.08 * x - 0.03 * z, bend = { wide: 0.8, tall: 1.6, line: [[0, 0], [9, 1], [10, 8]] }, kinds = Object.entries(HEDGES);
 /** What a skin encloses, in cubic meters. It is only positive when its triangles look outward. */
@@ -50,6 +50,11 @@ test("shoots stand on the skin, and the same ones every time", () => {
   }
 });
 test("every kind of lamp has a shape, and one without a kind looks as before", () => {
-  for (const [name, { shape }] of Object.entries(LAMPS)) assert.ok(SHAPES[shape], name);
+  for (const [name, { shape, head, out }] of Object.entries(LAMPS)) {
+    // The post of a shape is 1 meter high, and the light hangs where the lamp or its glass is.
+    const { position: at, aPart } = SHAPES[shape]().attributes, all = Array.from({ length: at.count }, (_, i) => i), lit = all.filter((i) => aPart.getX(i) === PART.lamp || aPart.getX(i) === PART.glass).map((i) => at.getZ(i));
+    assert.ok(Math.abs(Math.max(...all.map((i) => at.getY(i))) - 1 - head) < 0.02, `${name} reaches ${Math.max(...all.map((i) => at.getY(i))) - 1} m over its post`);
+    assert.ok(Math.abs((Math.min(...lit) + Math.max(...lit)) / 2 - out) < 0.1, `the light of ${name} is ${(Math.min(...lit) + Math.max(...lit)) / 2} m out`);
+  }
   assert.deepEqual([4, 5.4, 5.5, 9].map((tall) => Object.values(LAMPS)[lampBy(tall)].shape), ["postLamp", "postLamp", "armLamp", "armLamp"]);
 });

@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { SceneData } from "./build.ts";
-import { CONTRIBUTED, ROOF, WINDOWS } from "./data.ts";
+import { CONTRIBUTED, isBare, ROOF } from "./data.ts";
 import { pairs } from "./facades.ts";
 import { footing, type Ground } from "./hills.ts";
 import type { Part } from "./parts.ts";
@@ -28,7 +28,7 @@ function facesOf([top2, base2, roof, rise2, turn, look, , , , , ...flat]: Part, 
   let across = new THREE.Vector2(-along.y, along.x);
   if ((reach(across)[1] - reach(across)[0] > reach(along)[1] - reach(along)[0]) !== (turn === 1 && roof === ROOF.gable)) [along, across] = [across, along];
   // Without windows, a flat roof ends at the top of its wall. Any other wide one lies a little below it.
-  if (!roof) return [level(top - base > 6 && longest > 9 && look !== WINDOWS.none && look !== WINDOWS.brick ? top - 1 : top)];
+  if (!roof) return [level(top - base > 6 && longest > 9 && !isBare(look) ? top - 1 : top)];
   if (roof === ROOF.slope || roof === ROOF.board) {
     const bearing = (turn * Math.PI) / 180, down = new THREE.Vector2(Math.sin(bearing), Math.cos(bearing)), [low, high] = reach(down), k = rise / (high - low || 1);
     return [{ up: eaves + high * k, east: -down.x * k, north: -down.y * k }];
