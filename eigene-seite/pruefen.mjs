@@ -471,11 +471,16 @@ if (what === "zeit") {
   const pull = (to) => page.evaluate((n) => { const s = document.querySelector("#sheet input[type=range]"); for (let i = Number(s.value); i !== n;) { i += Math.sign(n - i); s.value = i; s.dispatchEvent(new Event("input", { bubbles: true })); } return s === document.querySelector("#sheet input[type=range]"); }, to);
   await page.goto(process.env.BLICK ? `${home}/#blick=${process.env.BLICK}` : home);
   await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
-  await calm();
-  const asked = [], textures = () => page.evaluate(() => window.oelde.groundStatus().ready.join());
+  // Without a graphics card, all of today takes minutes on the large view of a computer, so only the phone compares it.
+  if (device === "handy") await calm();
+  const asked = [], /** The tiles of the two wider levels. The finest shows only from closer by than the theme looks. */ textures = () => page.evaluate(() => window.oelde.groundStatus().ready.slice(1).join());
   page.on("request", (r) => { const m = r.url().match(/\/past\/\w+\/(\d{4})\//); if (m) asked.push(m[1]); });
-  const today = await textures();
+  const today = device === "handy" && (await textures());
   expect(!loaded || !asked.length, "An old picture loads before anybody asks for one");
+  // Whoever changes their mind while the code for old pictures is still on its way gets today.
+  await page.evaluate(() => Promise.all([window.oelde.past({ year: "1840" }), window.oelde.past({ year: null })]));
+  expect((await past()).year === null, "An old map stays although nobody wants it any more");
+  asked.length = 0;
   await theme("Zeitreise");
   await shows("1840", "The journey opens with the oldest map");
   const { years } = await past();
@@ -497,10 +502,12 @@ if (what === "zeit") {
   await shot(`${device}-haeuser`);
   await pull(years.length);
   await shows(null, "After the last step");
-  await calm();
-  expect((await textures()) === today, `The ground of today comes back with ${await textures()} tiles instead of ${today}`);
-  await wait(1200);
-  await shot(`${device}-heute`);
+  if (today) {
+    await calm();
+    expect((await textures()) === today, `The ground of today comes back with ${await textures()} tiles instead of ${today}`);
+    await wait(1200);
+    await shot(`${device}-heute`);
+  }
   await finish();
 }
 

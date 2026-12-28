@@ -92,7 +92,7 @@ const list = json(join(here, "orte.json")), spots = extras.filter((x) => x.find)
 const potential = json(join(here, "dachsonne.json")), map = drawnRoofs(source);
 const { file: roofs, lost, missed } = layRoofs({ file: potential, center: place.center, reach: place.reach, roof: map.roof, without: roofless.map((r) => r.at), plants: plantsOn(json(join(source, "solar.json")), map) });
 if (missed.length) fail(`"ohneDach" in korrekturen.json names spots where the state's file has no roof, so nothing was taken out there: ${missed.map((at) => at.join(", ")).join("; ")}. Put each one in the middle of a colored roof, or take it out.`);
-console.log(`Solar potential: ${roofs.pieces.filter((p) => p.length).length} roofs in ${roofs.pieces.flat().length} pieces. ${lost} have no roof on the map.`);
+console.log(`Solar potential: ${roofs.pieces.filter((p) => p.length).length} roofs in ${roofs.pieces.flat().length} pieces. ${lost} are too small for a color or have no roof on the map.`);
 
 // The viewer and the page, in files that are named after what is in them.
 const { metafile } = await build({
