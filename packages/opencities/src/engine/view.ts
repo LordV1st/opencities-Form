@@ -600,20 +600,22 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     fields.show(next);
     if (had && !fields.chosen) onField?.(null);
   };
-  /** What people see at a spot on the screen, in pixels: the ground, or a house in front of it. */
-  const spotUnder = (px: number, py: number) => { const ray = rayAt((px / width) * 2 - 1, 1 - (py / height) * 2), below = groundUnder(ray), far = clearFor(ray, everySolid()); return far < (below?.far ?? Infinity) ? ray.at(far, new THREE.Vector3()) : below; };
+  /** The way from the eye through a spot on the screen, in pixels. */
+  const rayFrom = (px: number, py: number) => rayAt((px / width) * 2 - 1, 1 - (py / height) * 2);
+  /** What people see along a ray, and how far away it is: the ground, or a house in front of it. */
+  const spotUnder = (ray: THREE.Ray) => { const below = groundUnder(ray), far = clearFor(ray, everySolid()); if (far >= (below?.far ?? Infinity)) return below; const { x, z } = ray.at(far, new THREE.Vector3()); return { x, z, far }; };
   /** While a page has colors over the whole land, a tap asks for the spot. */
   const chooseWash = (px: number, py: number) => {
     if (!wash?.on) return false;
-    const p = spotUnder(px, py);
+    const p = spotUnder(rayFrom(px, py));
     select(null);
     if (p) { const at = latLon(p.x, p.z); wash.choose(at); onWash?.(at); }
     return true;
   };
-  /** While a page has areas over the city, a tap asks for the area whose color people see there, on the ground or on a house. */
+  /** While a page has areas over the city, a tap asks for the area whose color people see there, on the ground, on a house or on its column. */
   const chooseArea = (px: number, py: number) => {
     if (!overlay?.on) return false;
-    const dot = overlay.under(px, py, camera, width, height), p = dot ? null : spotUnder(px, py), all = dot ? [dot.area] : p ? overlay.at(p.x, p.z) : [], area = all[0] ?? null;
+    const all = overlay.tapped(px, py, camera, width, height, rayFrom(px, py), spotUnder), area = all[0] ?? null;
     select(null);
     overlay.choose(area);
     onArea?.(area, all);
@@ -1319,8 +1321,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     if (was !== null) framed = { ...framed!, aloft: framed!.aloft + over() - was };
   };
   const probe = closest ? probeOf() : null;
-  /** The closest spot that people see at a pixel of the view, or null for the sky. */
-  const seenAt = (px: number, py: number) => { let seen = null as THREE.Vector3 | null; inYear(() => { seen = probe!.at(renderer, city.scene, camera, px, py, width, height); }); return seen; };
+  /** The closest spot that people see at a pixel of the view, or null for the sky. They see through the columns on areas and come closer to what is behind them. */
+  const seenAt = (px: number, py: number) => { let seen = null as THREE.Vector3 | null; const look = () => inYear(() => { seen = probe!.at(renderer, city.scene, camera, px, py, width, height); }); if (overlay) overlay.without(look); else look(); return seen; };
   /** The middle of what someone chose: the post of a charging station, the house of a wind turbine, the arms of a pylon or some modules of a solar plant. */
   const chosenSpot = () => (charging?.chosen ? charging.middle(charging.chosen, look) : turbines?.middle(camera.position) ?? power?.middle(camera.position) ?? solar?.middle ?? null);
   /** What the dot at a spot on the screen stands for. It lies over everything else, so people mean that and not what is behind it. */
