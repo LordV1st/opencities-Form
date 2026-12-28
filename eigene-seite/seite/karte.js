@@ -174,15 +174,12 @@ const panelOf = (theme) => ({ id: theme.id, tab: "themen", title: theme.name, th
   const pulls = steps ? slider(steps) : [], says = [...(glasses ? [gauge(glasses)] : []), ...(text ? [make("p", text)] : [])];
   return [...(steps?.below ? [...says, ...pulls] : [...pulls, ...says]), ...(pick ? [picks] : chosen), ...(swatches ? [times] : []), ...(more.length ? [buttons(more)] : []), ...(legend.length ? [list] : []), ...(told.length ? [items(told)] : []), ...(note ? [small(note)] : []), ...(about ? [details(about)] : [])];
 } });
-/** Opens a window with something in 3D on its own, and says so when it can't be loaded. */
-const view3d = async (load, what) => { try { await (await load())({ ...what, city, calm: calm || frozen }); } catch (error) { console.error(error); toast("Die Ansicht konnte nicht geladen werden. Bitte noch einmal versuchen."); } };
+/** Opens a window with something in 3D on its own, and says so when it can't be loaded. An open window says by itself what is wrong. */
+const view3d = async (load, what) => { try { await (await load())({ ...what, city, calm: calm || frozen }); } catch (error) { console.error(error); if (!$("round").open) toast("Die Ansicht konnte nicht geladen werden. Bitte noch einmal versuchen."); } };
 /** A 3D model to turn around. rundum.js says what it needs. */
 const lookAround = (what) => view3d(async () => (await import("./rundum.js")).lookAround, what);
 /** The globe, with Oelde where it was that many million years ago. */
 const openGlobe = (ago) => view3d(async () => (await import("./globus.js")).openGlobe, { ago });
-/** What a theme finds out about the last tap, or null where it knows right away. */
-}
-};
 /** What a theme finds out about the last tap, or null where it knows right away. */
 let answer = null;
 /** Someone tapped something of a theme on the map, or let go of it. */
