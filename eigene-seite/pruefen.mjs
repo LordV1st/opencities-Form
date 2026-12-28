@@ -986,6 +986,19 @@ for (const [width, height] of { handy: [[390, 844], [360, 640], [320, 568]], que
   // The corners of a chip are round, so there the middle of each edge counts.
   const covered = await page.evaluate(() => [...document.querySelectorAll("#find input, #tools button, #chips button, #menu button")].filter((b) => b.getClientRects().length).filter((b) => { const r = b.getBoundingClientRect(); return (b.closest("#chips") ? [[0.1, 0.5], [0.9, 0.5], [0.5, 0.1], [0.5, 0.5], [0.5, 0.9]] : [[0.1, 0.1], [0.9, 0.1], [0.5, 0.5], [0.1, 0.9], [0.9, 0.9]]).some(([x, y]) => { const top = document.elementFromPoint(r.left + r.width * x, r.top + r.height * y); return !b.contains(top); }) || b.scrollWidth > b.clientWidth + 1; }).map((b) => b.id || b.textContent));
   expect(!covered.length, `On ${width} × ${height}, something covers or cuts ${covered.join(", ")}`);
+  // Whoever opens the map in the dark gets a notice and the hint how to move at once. They share a spot, so the hint waits, and both leave the weather free.
+  const piled = await page.evaluate(() => {
+    const [toast, hint, weather] = ["#toast", "#hint", "#weather"].map((q) => document.querySelector(q)), on = (a, b) => { const [p, q] = [a, b].map((e) => e.getBoundingClientRect()); return p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom; }, wrong = [];
+    toast.textContent = "In Oelde ist es gerade dunkel. „Ansicht“ schaltet das Licht um."; hint.textContent = "Mit einem Finger verschieben, mit zwei Fingern drehen und zoomen";
+    if (on(toast, hint) && getComputedStyle(hint).opacity !== "0") wrong.push("the hint");
+    if (on(toast, weather)) wrong.push("the weather");
+    toast.textContent = "";
+    if (getComputedStyle(hint).opacity !== "1") wrong.push("the hint, even when it is gone");
+    if (on(hint, weather)) wrong.push("the weather with the hint");
+    hint.textContent = "";
+    return wrong;
+  });
+  expect(!piled.length, `On ${width} × ${height}, a notice covers ${piled.join(" and ")}`);
 }
 await page.setViewportSize(viewport);
 await page.evaluate(() => { const b = document.querySelector("#look"); if (b.offsetParent) b.click(); });

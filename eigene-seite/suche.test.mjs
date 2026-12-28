@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 import { isGear, isRide } from "../packages/opencities/src/engine/explore/kit.ts";
-import { closed, correct, listed, moved, notes, renamed } from "./korrigieren.mjs";
+import { besides, closed, correct, listed, moved, notes, renamed, sought } from "./korrigieren.mjs";
+import { isHome, streetsOf } from "./haeuser.mjs";
 import { dayOf, inWords } from "./seite/bau.js";
 import { LISTS } from "./seite/listen.js";
 import { entriesOf, placesOf } from "./seite/orte.js";
@@ -13,7 +14,8 @@ import { charge } from "./seite/themen/charge.js";
 import { tours } from "./seite/themen/tours.js";
 import { SIGHTS } from "./seite/ziele.js";
 
-const { orte } = JSON.parse(readFileSync(new URL("./orte.json", import.meta.url), "utf8")), all = placesOf(orte);
+const oelde = new URL("../places/de/oelde/", import.meta.url), json = (name) => JSON.parse(readFileSync(new URL(name, oelde), "utf8")), every = (folder) => readdirSync(new URL(folder, oelde)).map((f) => json(`${folder}${f}`));
+const { orte } = JSON.parse(readFileSync(new URL("./orte.json", import.meta.url), "utf8")), all = placesOf([...orte, ...besides(every("extras/"))]);
 const first = (text) => search(all, text)[0]?.name;
 
 test("a charging station is found by every name for it", () => {
@@ -138,6 +140,28 @@ test("no private homes and no house numbers are in the list", () => {
   for (const id of homes) assert.equal(facts[id]?.name, undefined, id);
   // Things without a name are called after their street, and never after a house.
   for (const [name, kind] of orte) if (/^(Parkplatz|Spielplatz|Briefkasten|Toilette|Fahrradständer|Altglas|Altkleider|Wertstoffe|Denkmal|Kunstwerk|Waschanlage)$/.test(kind)) assert.doesNotMatch(name, /\d/, name);
+});
+
+/** Rebuilt buildings that nobody looks for: what their names say is only what they are, or which part of something else. */
+const UNASKED = /^(Halle|Gewerbehalle|Nebengebäude|Wartehaus|Tribüne)/;
+
+test("every rebuilt building with a name of its own is found by that name", () => {
+  const streets = streetsOf(json("road-facts.json")), entries = [...entriesOf([]), ...all], names = new Set(every("buildings/").flatMap(({ name }) => (name && !isHome(name, streets) ? [name.split(",")[0]] : [])));
+  assert.ok(names.size > 20);
+  assert.deepEqual([...names].filter((n) => !UNASKED.test(n) && !search(entries, n).length), [], "Name them in \"gesucht\" in korrekturen.json, with their kind and where they are");
+  for (const { building, name, source, checked } of sought) {
+    assert.equal(json(`buildings/${building}.json`).name.split(",")[0], name);
+    assert.ok(/^https:/.test(source) && /^\d{4}-\d\d-\d\d$/.test(checked) && !orte.some((o) => o[0] === name), `${name} is in orte.json by now, so take it out of "gesucht"`);
+  }
+});
+
+test("what people call the library, the adult education center and the kindergartens finds them", () => {
+  // There is another library in Ostenfelde. The nearest comes first.
+  for (const text of ["Bibliothek", "biblio", "Bibliotheken"]) assert.deepEqual(search(all, text), search(all, "Bücherei"), text);
+  for (const text of ["Stadtbibliothek", "Bibliothek Oelde", "Stadtbücherei"]) assert.equal(first(text), "Stadtbücherei Oelde", text);
+  assert.equal(first("Kindertagesstätte Die Sprösslinge"), "Die Sprösslinge"); assert.ok(search(all, "Kindertagesstätte", 99).length > 8);
+  const kitas = search([...entriesOf([]), ...all], "Kindergarten").map((p) => p.name); assert.ok(kitas[0] === "Schulen und Kitas" && kitas.includes("Wichernkindergarten"));
+  for (const text of ["VHS", "Volkshochschule", "vhs Oelde"]) assert.equal(first(text), "Volkshochschule Oelde-Ennigerloh", text);
 });
 
 test("a place with a notice is found, and says so in the list", () => {

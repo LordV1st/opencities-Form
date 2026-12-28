@@ -7,8 +7,13 @@ export const plain = (text) => text.toLowerCase()
   .replace(/['’`´.]/g, " ").replace(/[^a-z0-9]+/g, " ").trim()
   .replace(/(^| )nr (?=\d)/g, "$1").replace(/str(asse)?(?=\s|$)/g, "strasse").replace(/^(st|sankt) /, "st ");
 
-/** What people call a charging station. The map has one word for it, and finds it before the last letter is there too. */
-const synonym = (text) => (text.length > 5 && ["ladestationen", "ladepunkte", "ladeparks", "stromtankstellen"].some((w) => w.startsWith(text)) ? "ladesaeule" : text.replace(/(^| )(lade(saeulen|station(en)?|punkte?|parks?)|(strom|elektro|e )tankstellen?)(?= |$)/g, "$1ladesaeule"));
+/** What people also call something, and the one word that the map has for it: the names to find before their last letter is there too, and how they look inside a longer text. */
+const CALLED = [
+  ["ladesaeule", ["ladestationen", "ladepunkte", "ladeparks", "stromtankstellen"], /(^| )(?:lade(?:saeulen|station(?:en)?|punkte?|parks?)|(?:strom|elektro|e )tankstellen?)(?= |$)/g],
+  ["buecherei", ["bibliotheken"], /(^| |stadt)bibliothek(?:en)?(?= |$)/g],
+  ["kita", ["kindertagesstaetten"], /(^| )kindertagesstaetten?(?= |$)/g],
+];
+const synonym = (text) => CALLED.find(([, names]) => text.length > 5 && names.some((n) => n.startsWith(text)))?.[0] ?? CALLED.reduce((t, [word, , inside]) => t.replace(inside, `$1${word}`), text);
 
 /** For people who type "Mohler" or "Wiedenbruck", without the dots. */
 // Written without looking behind, which Safari can't before version 16.4. It would refuse the whole page.

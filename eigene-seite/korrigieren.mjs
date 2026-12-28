@@ -1,7 +1,7 @@
 // What the map of Oelde still says, although it is no longer true. The corrections stand in korrekturen.json.
 import { readFileSync } from "node:fs";
 
-export const { geschlossen: listed, umbenannt: renamed, umgezogen: moved, neu: added, hinweise: notes, ohneDach: roofless } = JSON.parse(readFileSync(new URL("./korrekturen.json", import.meta.url), "utf8"));
+export const { geschlossen: listed, umbenannt: renamed, umgezogen: moved, neu: added, hinweise: notes, gesucht: sought, ohneDach: roofless } = JSON.parse(readFileSync(new URL("./korrekturen.json", import.meta.url), "utf8"));
 /** Those that are gone for good. One with `until`, its last day, stays in the files, and the search and the signs take it down by themselves. */
 export const closed = listed.filter((c) => !c.until);
 
@@ -13,3 +13,8 @@ export function corrected(id, name = "") {
 }
 /** The shops of the map as they are. */
 export const correct = (shops) => shops.flatMap((s) => { const now = corrected(s.id, s.name); return now ? [{ ...s, ...now }] : []; });
+/** What the search finds beside `orte.json`, in the same form: rebuilt buildings that people ask for, although the list from the map leaves them out, and the spots of `extras` that say how to find them. */
+export const besides = (extras) => [
+  ...sought.map(({ name, kind, at, words }) => [name, kind, ...at, 190, ...(words ? [{ words }] : [])]),
+  ...extras.filter((x) => x.find).map(({ name, find: { kind, at, far = 200 } }) => [name, kind, ...at, far]),
+];
