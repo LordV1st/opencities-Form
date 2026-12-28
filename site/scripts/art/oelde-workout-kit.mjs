@@ -57,6 +57,14 @@ const cut = sunk(natural, PITS);
 /** How high people stand at a spot, with the cuts in the ground. */
 export const floorAt = ([x, y]) => cut(x, y);
 
+// ---- Barriers ----
+
+/** What people can't walk through, as `barriers` in the extras: the railing on the wall, the wall beside the stairs, the sign and the cypress. */
+export const BARRIERS = [
+  { line: [[-5.2, 0.53], [-5.2, 34.75], [STEPS.x0, 34.75]], tall: 1.1 }, { line: [[STEPS.x0 - 0.1, 34.95], [STEPS.x0 - 0.1, 42.9]], tall: 0.9 },
+  { line: [[-4.6, -8.18], [-4.1, -8.18]], tall: 2 }, { line: [[-4.7, -5.2], [-4.2, -5.2], [-4.2, -4.7], [-4.7, -4.7], [-4.7, -5.2]], tall: 4 },
+];
+
 // ---- Lamps ----
 
 /** The masts on the parking lot, and how high their lamps hang over the ground. */
