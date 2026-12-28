@@ -6,8 +6,8 @@
       "name": "Rehbock",
       "latin": "Capreolus capreolus",
       "model": "reh",
-      "note": "In Blender nach Beschreibungen und Maßen gebaut, kein Scan eines echten Tiers. Haltung, Muskeln und die genaue Form des Geweihs sind geschätzt.",
-      "facts": [["Schulterhöhe", "60 bis 75 Zentimeter"], ["Gewicht", "etwa 20 bis 30 Kilogramm"], ["Paarungszeit", "Juli und August"], ["Kitze", "meist zwei, im Mai oder Juni"]],
+      "note": "Nach Beschreibungen und Maßen nachgebaut, kein Scan eines echten Tiers. Haltung, Muskeln und die genaue Form des Geweihs sind geschätzt.",
+      "facts": [["Schulterhöhe", "60 bis 75 Zentimeter"], ["Gewicht", "etwa 20 bis 30 Kilogramm"], ["Paarungszeit", "Juli und August"], ["Kitze", "meist zwei, im Mai oder Juni"], ["Modell", "nachgebaut"]],
       "spots": [
         { "name": "Geweih", "at": [0.347, 1.008, 0.251], "from": [40, 6], "wide": 0.4, "by": ["wildtier", "djv", "ima"], "text": "Nur der Bock trägt eins, und es ist aus Knochen. Im Herbst wirft er es ab. Bis zum Frühjahr wächst ein neues, versorgt von einer behaarten Haut, dem Bast. Den reibt er dann an Zweigen und jungen Bäumen ab. Mit dem Geweih verteidigt er sein Revier. Jäger nennen es Gehörn." },
         { "name": "Rosen und Perlen", "at": [0.341, 0.94, 0.238], "from": [22, 8], "wide": 0.17, "by": ["waidwissen", "bds", "animals"], "text": "Jede Stange sitzt auf einem Zapfen des Stirnbeins, der das ganze Leben bleibt. Der raue Ring darüber heißt Rose, die Knötchen heißen Perlen. Wirft der Bock das Geweih ab, löst es sich hier, und auf dem Zapfen wächst das nächste." },
@@ -40,7 +40,7 @@
       "note": "Scan eines ausgestopften Igels aus einem Museum in Schottland, nicht aus Oelde. Stacheln und Haare sind neu gezeichnet. Größe und Farben sind geschätzt.",
       "scan": { "name": "The Watt Institution", "link": "https://sketchfab.com/3d-models/hedgehog-erinaceinae-6d05b26e7a974c4cb1a0542cc7d97ea0", "license": "CC BY 4.0" },
       "look": 0.06,
-      "facts": [["Länge", "24 bis 35 Zentimeter"], ["Gewicht", "350 bis 1.500 Gramm"], ["Unterwegs", "nachts, oft mehrere Kilometer"], ["Nahrung", "Käfer, Raupen, Würmer, Schnecken"]],
+      "facts": [["Länge", "24 bis 35 Zentimeter"], ["Gewicht", "350 bis 1.500 Gramm"], ["Unterwegs", "nachts, oft mehrere Kilometer"], ["Nahrung", "Käfer, Raupen, Würmer, Schnecken"], ["Modell", "Scan aus einem Museum"]],
       "spots": [
         { "name": "Stacheln", "at": [-0.0551, 0.098, 0.0338], "from": [-30, 28], "wide": 0.13, "by": ["dewist", "anl", "wo"], "text": "Es sind umgebaute Haare aus Horn, innen hohl und zwei bis drei Zentimeter lang. Ein erwachsener Igel hat 5.000 bis 7.000 davon, und jeder hat einen eigenen Muskel. Ohne Gefahr liegen sie flach. Unten sind sie leicht gebogen und federn so Stürze ab." },
         { "name": "Stirnstacheln", "at": [0.0627, 0.0995, 0.0463], "from": [40, 30], "wide": 0.09, "by": ["anl", "wo"], "text": "Sie sind das Visier. Bei Gefahr senkt der Igel die Nase und zieht zuerst diese Stacheln über die Augen. Oft reicht das schon. Kommt der Feind näher oder berührt er ihn, folgt die ganze Kugel." },

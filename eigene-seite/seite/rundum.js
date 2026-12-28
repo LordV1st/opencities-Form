@@ -126,8 +126,9 @@ export async function lookAround({ model: called, file, turn, look, spots, calm 
   if (!frame) return;
   const made = await frame.load("Das Modell", new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(file ?? models[called]));
   if (!made) return;
-  frame.tell("Ziehen dreht das Modell. Zwei Finger oder das Mausrad holen es näher heran.");
-  const told = spots && explain(frame, spots, (spot) => play.aim(spot)), play = turntable(frame.box, turn ? standing(made.scene, turn) : made.scene, name, calm, look, told?.place);
+  frame.tell(spots ? "" : "Ziehen dreht das Modell. Zwei Finger oder das Mausrad holen es näher heran.");
+  // Whoever reads about one part has only that before them. The facts about the whole come back with the whole.
+  const told = spots && explain(frame, spots, (spot) => { frame.facts(spot ? [] : said.facts ?? []); play.aim(spot); }), play = turntable(frame.box, turn ? standing(made.scene, turn) : made.scene, name, calm, look, told?.place);
   frame.shut = play.end;
   const row = buttons([
     { label: "Nach links drehen", icon: "i-turn", press: () => play.step(-STEP) },
@@ -139,6 +140,7 @@ export async function lookAround({ model: called, file, turn, look, spots, calm 
   play.hear((on) => { turns.setAttribute("aria-pressed", on); if (on) told?.rest(); });
   // The sign for turning to the right, the other way round.
   row.firstChild.classList.add("flip");
-  frame.does.replaceChildren(...row.children);
+  // Below a model with numbers, the words about them change their length. So the buttons stand above them and stay in their place.
+  if (told) frame.more.prepend(row); else frame.does.replaceChildren(...row.children);
   play.turn(!calm);
 }

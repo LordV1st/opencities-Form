@@ -165,15 +165,19 @@ body:has(#sheet.low:not([hidden])) #hint{top:calc(118px + env(safe-area-inset-to
 /* The globe hangs in space, and Oelde has a name on it. */
 #round-stage.space{background:radial-gradient(ellipse at 50% 45%,#1b2a40,#0a111d 70%)}
 #round-stage .where{position:absolute;left:0;top:0;padding:2px 8px;border-radius:10px;background:#2a1310d9;color:#fff;font-size:14px;font-weight:600;pointer-events:none}
-#round-more:empty,#round-facts:empty{display:none}
+#round-more:empty,#round-facts:empty,#round-more:not(:empty)+#round-does:empty{display:none}
 /* Numbers on a model that say what its parts are for. The chosen one is an open ring, so that it doesn't cover what it explains. */
 .pins button{position:absolute;left:0;top:0;width:28px;height:28px;min-width:0;min-height:0;margin:-14px;padding:0;border-radius:50%;font-size:14px;line-height:28px;background:var(--cream);color:var(--ink);box-shadow:0 0 0 2px var(--brick),var(--shade);transition:opacity .2s}
 .pins button::after{content:"";position:absolute;inset:-8px;border-radius:50%}
 .pins button[aria-pressed=true]{width:60px;height:60px;margin:-30px;font-size:0;background:none;box-shadow:0 0 0 3px var(--gold),0 0 0 5px var(--ink),inset 0 0 0 2px var(--ink);pointer-events:none}
 .pins .off{opacity:0;pointer-events:none}
 #round-more{margin-bottom:8px}
+#round-more .step{margin-top:12px}
 #round-facts{margin-top:8px}
-#round .sheet p{margin-top:8px}
+#round .sheet>p,#round-more p,#round-note{margin-top:8px}
+#round-note{max-width:64ch}
+#round-note ul{margin:0;padding-left:20px}
+#round-note li{padding:2px 0}
 #round-more .step b{font-size:20px}
 /* A window with facts about what it shows keeps half of a phone for that, and people scroll to the end of the words. Wherever there is room, they stand beside it. */
 @media (max-width:899px) and (min-height:521px){

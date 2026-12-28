@@ -10,7 +10,7 @@ const APART = 32;
 /** The way from a spot to whoever looks at it. `side` goes around the model in degrees, from its first view to the right, and `up` is how far they look down. */
 const wayOf = ([side, up]) => new Vector3().setFromSphericalCoords(1, (90 - up) * RAD, side * RAD);
 
-/** Puts numbers on the model in a window of fenster.js, and what they mean below it. A spot is `at` some meters east, up and south in the model, and people see it best `from` a side and a height in degrees. `aim(spot)` goes there, and without a spot back to the whole model. What comes back moves the numbers along with the `camera`, and `rest` chooses none. */
+/** Puts numbers on the model in a window of fenster.js, and what they mean below it. The two arrows go from one to the next, and between the last and the first back to the whole model. A spot is `at` some meters east, up and south in the model, and people see it best `from` a side and a height in degrees. `aim(spot)` goes there, and without a spot back to the whole model. What comes back moves the numbers along with the `camera`, and `rest` chooses none. */
 export function explain(frame, spots, aim) {
   const list = spots.map(({ at, from }) => ({ at: new Vector3(...at), way: wayOf(from) })), to = new Vector3();
   let chosen = -1;
@@ -18,14 +18,14 @@ export function explain(frame, spots, aim) {
   // The two buttons below reach every spot too, and unlike the numbers they stay where they are.
   pins.setAttribute("aria-hidden", "true");
   pins.append(...dots);
-  const row = make("div", "", { className: "step" }), title = make("b"), text = make("p"), next = (by) => () => choose((Math.max(chosen, by < 0 ? 0 : -1) + by + spots.length) % spots.length);
+  const row = make("div", "", { className: "step" }), title = make("b"), text = make("p"), around = spots.length + 1, next = (by) => () => choose(((chosen + 1 + by + around) % around) - 1);
   const [back, on] = buttons([{ label: "Vorherige Besonderheit", icon: "i-back", press: next(-1) }, { label: "Nächste Besonderheit", icon: "i-next", press: next(1) }]).children;
   for (const part of [title, text]) part.setAttribute("aria-live", "polite");
   row.append(back, title, on);
   const say = () => {
     const spot = spots[chosen];
     title.textContent = spot ? `${chosen + 1}. ${spot.name}` : `${spots.length} Besonderheiten`;
-    text.textContent = spot ? spot.text : "Die Nummern am Modell und die Pfeile führen zu jeder einzelnen.";
+    text.textContent = spot ? spot.text : "Eine Nummer antippen oder mit den Pfeilen blättern. Ziehen dreht das Modell.";
     dots.forEach((dot, i) => dot.setAttribute("aria-pressed", i === chosen));
   };
   const choose = (i) => { chosen = i; say(); aim(spots[i]); };
