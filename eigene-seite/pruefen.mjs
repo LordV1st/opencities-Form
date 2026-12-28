@@ -878,7 +878,10 @@ if (what === "regen") {
   expect(/Wasser .* hoch[^]*erste Orientierung/.test(await words()), `A tap on the water opens ${JSON.stringify(await words())}`);
   await shot(`${device}-tipp`);
   await press("#back");
+  // On a phone the button lies at the end of the page, and the time and the glasses at its start.
+  await page.evaluate(() => { document.querySelector("#page").scrollTop = 9999; });
   await button("10. August 2015");
+  expect((await page.evaluate(() => document.querySelector("#page").scrollTop)) === 0, "The evening begins above what the page shows");
   await page.waitForFunction(() => /Innenstadt\s+[1-9]\d*\smm/.test(document.querySelector("#sheet").innerText), null, { timeout: 40_000 }).catch(async () => wrong.push(`The glasses stay empty: ${JSON.stringify(await words())}`));
   expect((await sky()).startsWith("10. August 2015"), `During the evening the button of the weather says ${await sky()}`);
   expect((await water()).level === 0, "During the evening there is water on the map");
@@ -1181,7 +1184,8 @@ if (what !== "quer") {
   // How old the homes are: the squares lie over the city, a tap opens one, and a time shows only its own.
   await page.evaluate(() => { window.oelde.select(null); window.oelde.setCamera({ at: [51.8225, 8.1535], facing: 0, distance: 420, rise: 1.2, lift: 0 }); });
   await theme("Alter der Häuser");
-  const areas = (ok, text, arg = null) => page.waitForFunction(ok, arg, { timeout: 60_000 }).catch(() => wrong.push(text));
+  // On a large screen without a graphics card a picture takes over a second, and the colors of all roofs almost a minute.
+  const areas = (ok, text, arg = null) => page.waitForFunction(ok, arg, { timeout: 180_000 }).catch(() => wrong.push(text));
   await areas(() => window.oelde.areaStatus()?.on === 1, "The squares with the age of the homes don't appear");
   expect(await page.evaluate(() => window.oelde.fields().season === null), "The crops stay under the squares with the age of the homes");
   expect(await page.evaluate(() => [...document.querySelectorAll("#page .swatches button")].every((b) => b.offsetHeight >= 44 && b.scrollWidth <= b.offsetWidth)), "The times don't fit on their buttons");

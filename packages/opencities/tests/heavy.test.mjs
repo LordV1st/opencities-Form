@@ -26,6 +26,14 @@ test("a simple version keeps the height and the outline, and is much lighter", (
 test("the estimate of triangles is close to what is drawn", () => {
   for (const [place, id] of HEAVIES) { const parts = partsOf(place, id), real = drawn(parts).index.count / 3; assert.ok(Math.abs(sum(parts) - real) < real * 0.35, `${id}: ${sum(parts)} and ${real}`); }
 });
+test("a board is as thick at its upper end as at its lower one, and stays a board in the simple version", () => {
+  const board = (base) => ({ outline: [[0, 0], [0, 0.0001], [0.000003, 0.0001], [0.000003, 0]], base, top: 8, roof: "board", roofHeight: 4, slopeToward: 270, wall: "#ffffff", windows: "none" }), file = (base) => ({ id: "w1", name: "A", by: "someone", shapeSources: ["https://example.org/a"], sections: [board(base)] });
+  const { parts } = applyEdits({ buildings: [], parts: [] }, { buildings: { w1: file(3.8) }, businesses: [] }, [0, 0]), at = drawn(parts).attributes.position, up = (x) => { const y = []; for (let i = 0; i < at.count; i++) if (Math.abs(at.getX(i) - x) < 0.1) y.push(at.getY(i)); return [Math.min(...y), Math.max(...y)].map((v) => Math.round(v * 10) / 10); };
+  assert.deepEqual([up(0), up(11.13)], [[3.8, 4], [7.8, 8]]);
+  assert.deepEqual(simpler([...parts, ...partsOf("us/seattle", "w12903132")], 1500).filter((p) => p[2] === 7), parts);
+  const says = (base) => checkBuilding(file(base), "w1.json", { center: [0, 0], outlines: new Map() }).filter((m) => /board/.test(m)).length;
+  assert.deepEqual([says(3.8), says(4), says(undefined)], [0, 1, 0]);
+});
 test("an open frame such as a Ferris wheel keeps its shape, and isn't filled in", () => {
   const parts = partsOf("ae/dubai", "w1047288986"), { parts: few } = lighten(parts), a = boxOf(parts), b = boxOf(few);
   const holds = (list) => list.reduce((n, p) => { const at = []; for (let i = 10; i < p.length; i += 2) at.push([p[i] / 2, p[i + 1] / 2]); return n + Math.abs(at.reduce((s, [x, y], i) => { const [u, v] = at[(i + 1) % at.length]; return s + x * v - u * y; }, 0) / 2) * (p[0] - p[1] - p[3] / 2); }, 0);

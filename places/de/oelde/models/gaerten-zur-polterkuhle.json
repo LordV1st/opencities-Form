@@ -1,0 +1,16 @@
+{
+  "id": "gaerten-zur-polterkuhle",
+  "name": "Zäune und Mauern",
+  "by": "LordV1st",
+  "at": [
+    51.816345,
+    8.129703
+  ],
+  "source": "https://www.bezreg-koeln.nrw.de/geobasis-nrw/produkte-und-dienste/luftbild-und-satellitenbildinformationen/aktuelle-luftbild-und-0",
+  "license": "ODbL-1.0",
+  "near": true,
+  "open": true,
+  "notes": "Where the fences, walls and beds stand is read in the state's aerial photo of March 2026 (Geobasis NRW). Their heights and colors follow a private recording from the street in December 2026, which isn't published, and are right to about 30 cm. Estimated: every single shrub.",
+  "corners": [-84,-4,1,33,17,-5,0,-17,0,-33,17,5,32,0,-8,0,-17,0,-33,17,5,0,-17,0],
+  "faces": [["#9f978a","plain",0,1,2,0,3,1,2,4,5,2,1,4,5,6,7,5,4,6,7,3,0,7,6,3,4,3,6,3,4,1]]
+}

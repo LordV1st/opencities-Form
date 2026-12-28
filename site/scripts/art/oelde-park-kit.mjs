@@ -111,13 +111,13 @@ export function model([sx, sy]) {
       else ring.forEach((_, i) => { const c = [...mid, up.reduce((t, p) => t + p[2], 0) / up.length], t = [c, up[i], up[(i + 1) % ring.length]].map(bend); m.tri(cap, t, { out: inner, uv: cap[0] >= 10 ? t.map(([x, y]) => [x / size + 40, y / size + 40]) : undefined }); });
     },
     /** A straight or bent round bar through a list of points. `r` is its radius, or its radius at both ends. */
-    tube(look, list, r, { sides = 8, caps = true, size, end = look } = {}) {
+    tube(look, list, r, { sides = 8, caps = true, size, around = 1, end = look } = {}) {
       const [ra, rb] = [r].flat().length > 1 ? r : [r, r], n = list.length, dirs = list.map((p, i) => unit(sub(list[min(n - 1, i + 1)], list[max(0, i - 1)])));
       let side = unit(cross(dirs[0], abs(dirs[0][2]) > 0.9 ? [1, 0, 0] : [0, 0, 1])), far = 0;
       const rings = list.map((p, i) => { side = unit(sub(side, dirs[i].map((v) => v * (side[0] * dirs[i][0] + side[1] * dirs[i][1] + side[2] * dirs[i][2])))); const other = cross(dirs[i], side), w = ra + ((rb - ra) * i) / (n - 1); if (i) far += hypot(...sub(p, list[i - 1])); return { far, at: Array.from({ length: sides }, (_, k) => { const a = (k / sides) * 2 * PI, o = side.map((v, j) => v * cos(a) + other[j] * sin(a)); return { p: p.map((v, j) => v + o[j] * w), o }; }) }; });
       for (let i = 0; i + 1 < n; i++) for (let k = 0; k < sides; k++) {
         const q = [rings[i].at[k], rings[i].at[(k + 1) % sides], rings[i + 1].at[(k + 1) % sides], rings[i + 1].at[k]], mid = list[i].map((v, j) => (v + list[i + 1][j]) / 2);
-        m.quad(look, q.map((e) => e.p), { out: mid, normals: undefined, uv: size && [[k, i], [k + 1, i], [k + 1, i + 1], [k, i + 1]].map(([a, b]) => [a / sides, rings[b].far / size]) });
+        m.quad(look, q.map((e) => e.p), { out: mid, normals: undefined, uv: size && [[k, i], [k + 1, i], [k + 1, i + 1], [k, i + 1]].map(([a, b]) => [(a * around) / sides, rings[b].far / size]) });
       }
       if (caps) for (const [ringed, c, inner] of [[rings[0], list[0], list[1]], [rings[n - 1], list[n - 1], list[n - 2]]]) ringed.at.forEach((q, k) => m.tri(end, [c, q.p, ringed.at[(k + 1) % sides].p], { out: inner }));
     },

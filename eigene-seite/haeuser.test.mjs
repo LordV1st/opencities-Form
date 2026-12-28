@@ -15,7 +15,7 @@ test("a name that is only an address is found, and other names stay", () => {
 });
 
 test("a garage or a barn counts as part of a home, and a barn with a name of its own doesn't", () => {
-  for (const name of ["Garage", "Hinterhaus", "Scheune", "Schuppen", "Geiststraße 3"]) assert.ok(isHome(name, streets), name);
+  for (const name of ["Garage", "Haus", "Hinterhaus", "Scheune", "Schuppen", "Geiststraße 3"]) assert.ok(isHome(name, streets), name);
   for (const name of ["Burgmannenhof, Scheune", "Nebengebäude am Parkplatz", "Alte Vikarie"]) assert.ok(!isHome(name, streets), name);
 });
 

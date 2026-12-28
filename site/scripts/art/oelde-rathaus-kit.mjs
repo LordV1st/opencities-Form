@@ -53,12 +53,15 @@ export function frame(x, y, turn) {
   f.ground = (p) => seaLevel(f.earth(p));
   return f;
 }
+/** From meters on the park's map, counted from that spot, back onto the state's grid. */
+const back = ([e, n]) => { const [a, b] = [X, Y].map((p) => [0, 1].map((j) => (p[j] - O[j]) / 100)), much = a[0] * b[1] - a[1] * b[0]; return [(e * b[1] - n * b[0]) / much, (n * a[0] - e * a[1]) / much]; };
 /** The same grid from a place in latitude and longitude, however far from the town hall. x runs toward the compass direction `along`. The state's own numbers would be off by half a meter 2 km away, because `toMap` is straight. */
 export function frameAt([lat, lon], along) {
-  const [a, b] = [X, Y].map((p) => [0, 1].map((j) => (p[j] - O[j]) / 100)), much = a[0] * b[1] - a[1] * b[0], back = ([e, n]) => [(e * b[1] - n * b[0]) / much, (n * a[0] - e * a[1]) / much];
   const [x, y] = back([(lon - CENTER[1]) * KX - O[0], (lat - CENTER[0]) * KY - O[1]]), [east, north] = back([sin(rad(along)), cos(rad(along))]);
   return frame(x, y, (atan2(north, east) * 180) / PI);
 }
+/** The same for a corner on the state's grid, turned by `turn` degrees as in `frame`. */
+export const frameOn = (east, north, turn) => frame(...back(flat(east - HOME[0], north - HOME[1]).map((v, j) => v - O[j])), turn);
 
 // ---- Drawing ----
 

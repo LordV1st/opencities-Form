@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { CONTRIBUTED } from "./data.ts";
+import { CONTRIBUTED, ROOFS } from "./data.ts";
 import { pairs } from "./facades.ts";
 import type { Part } from "./parts.ts";
 
@@ -12,9 +12,11 @@ const WHOLE = 60;
 /** A detailed building made of sections. Its file is named after its map id. */
 export type Heavy = [group: number, id: string, triangles: number];
 
-const DOME = 2, POINT = 1;
+const DOME = ROOFS.dome, POINT = ROOFS.pointed;
+/** Pieces that keep their form. A mansard names its sides by number, and a long board would become a block from its lowest to its highest end. */
+const kept = (p: Part) => p[2] === ROOFS.mansard || p[2] === ROOFS.board;
 /** About how many triangles a section takes: its walls, then its roof. A dome has seven rings. */
-export const trianglesOf = (part: Part) => { const n = (part.length - 10) / 2; return n * 2 + (part[2] === DOME ? n * 14 : part[2] === POINT ? n * 2 : n); };
+export const trianglesOf = (part: Part) => { const n = (part.length - 10) / 2; return n * 2 + (part[2] === DOME ? n * 14 : part[2] === POINT || part[2] === ROOFS.board ? n * 2 : n); };
 const count = (parts: Part[]) => parts.reduce((n, p) => n + trianglesOf(p), 0);
 
 /** An outline without the corners that stand out less than `by`, in half meters. */
@@ -106,10 +108,10 @@ export function wrong(parts: Part[], simple: Part[]) {
 }
 /** Joins two pieces at a time, always the pair whose surface moves the least, until the whole is light enough. Slower than the grid above, but arches, rings and leaning beams keep their shape. */
 function gather(parts: Part[], most: number, keep: Part): Part[] {
-  const fixed = (a: Piece) => a.part === keep || a.part[2] === 5;
+  const fixed = (a: Piece) => a.part === keep || kept(a.part);
   // A flat top at half the height of a dome or spire moves its surface by half of it. Other sloping tops matter less from far away.
   const roof = (p: Part) => (p[2] === DOME || p[2] === POINT ? p[3] / 4 : 0), simplest = (p: Part, by: number) => (roof(p) > by ? p : plain(p));
-  const pieces = new Set(parts.map((p) => piece(p === keep || p[2] === 5 ? p : simplest([...p.slice(0, 10), ...thin(p.slice(10) as number[], 1)] as Part, 0.5))));
+  const pieces = new Set(parts.map((p) => piece(p === keep || kept(p) ? p : simplest([...p.slice(0, 10), ...thin(p.slice(10) as number[], 1)] as Part, 0.5))));
   const color = (a: Piece, b: Piece) => Math.min(a.face, b.face) * (unlike(a.wall, b.wall) * 0.5 + (a.part[5] === b.part[5] ? 0 : 0.2));
   // How far the surface moves when two pieces become one, in meters. Losing a color counts too, by how wide it was.
   const price = (a: Piece, b: Piece, best: number) => {
@@ -158,14 +160,13 @@ export function simpler(parts: Part[], most = SIMPLE): Part[] {
   const tallest = parts.reduce((a, b) => (b[0] > a[0] ? b : a)), rest = parts.filter((p) => p !== tallest);
   let out = parts;
   for (let by = 0.5; by <= 40 && count(out) > most; by *= 1.4) {
-    // A mansard roof names its sides by number, so its corners stay.
-    out = [tallest, ...join(rest, by * 4)].map((p) => (p[2] === 5 ? p : [...p.slice(0, 10), ...thin(p.slice(10) as number[], by)] as Part));
+    out = [tallest, ...rest.filter(kept), ...join(rest.filter((p) => !kept(p)), by * 4)].map((p) => (kept(p) ? p : [...p.slice(0, 10), ...thin(p.slice(10) as number[], by)] as Part));
   }
   // Joining by a grid is quick, and right for most houses. Where it fills in arches, rings or a wheel, or leaves something out, the closest of three versions wins.
   const off = out === parts ? 0 : wrong(parts, out);
   if (off <= CLOSE) return out;
   // Every piece on its own, with the small ones made plain, suits an open frame such as a Ferris wheel. It has to be light enough to be drawn in full anyway.
-  const open = parts.map((p) => (p === tallest || p[2] === 5 ? p : plain(p))), others = [gather(parts, most, tallest), ...(most === SIMPLE && count(open) <= HEAVY ? [open] : [])].filter((o) => count(o) <= HEAVY);
+  const open = parts.map((p) => (p === tallest || kept(p) ? p : plain(p))), others = [gather(parts, most, tallest), ...(most === SIMPLE && count(open) <= HEAVY ? [open] : [])].filter((o) => count(o) <= HEAVY);
   return [{ list: out, off }, ...others.map((list) => ({ list, off: wrong(parts, list) }))].reduce((x, y) => (y.off < x.off ? y : x)).list;
 }
 

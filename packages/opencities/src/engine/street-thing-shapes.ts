@@ -2,21 +2,42 @@ import * as THREE from "three";
 import { benchShape, join } from "./bus-shapes.ts";
 
 /** What each piece is made of. The shader draws the rest. */
-export const PART = { plain: 0, lamp: 1, stripes: 2 } as const;
+export const PART = { plain: 0, lamp: 1, stripes: 2, glass: 3 } as const;
 type Piece = [g: THREE.BufferGeometry, color: string, part?: number];
 const box = (w: number, h: number, d: number, x: number, y: number, z: number) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
 /** An upright pipe from `y0` to `y1`, `r0` thick at its foot and `r1` at its top. */
 const pipe = (r0: number, r1: number, y0: number, y1: number, sides = 8, x = 0, z = 0) => new THREE.CylinderGeometry(r1, r0, y1 - y0, sides, 1).translate(x, (y0 + y1) / 2, z);
+/** The same without its ends, for pieces that stand on each other. */
+const ring = (r0: number, r1: number, y0: number, y1: number, sides = 12) => new THREE.CylinderGeometry(r1, r0, y1 - y0, sides, 1, true).translate(0, (y0 + y1) / 2, 0);
 /** Marks the corners that go up and down with the height of a post: those above `from` meters. */
 function lifted(g: THREE.BufferGeometry, from: number) { const at = g.attributes.position; g.setAttribute("aLift", new THREE.Float32BufferAttribute(Array.from({ length: at.count }, (_, i) => Number(at.getY(i) > from)), 1)); return g; }
 const still = (g: THREE.BufferGeometry) => lifted(g, Infinity);
 
-const STEEL = "#7f878a", GREY = "#4a5054";
-/** A lamp on top of its post, as in the streets with homes: a flat hat over a ring of light. The post is one meter high here, and the shader makes it as tall as it is. */
+const STEEL = "#7f878a", ZINC = "#979e9d", GLASS = "#e9e6da";
+/** An upright post of galvanized steel that gets thinner toward its top, with its small door. It is one meter high here, and the shader makes it as tall as it is. */
+const mast = (color: string, foot: number, top: number): Piece[] => [[ring(foot, top, -0.3, 1), color], [ring(foot + 0.006, foot + 0.004, -0.3, 0.05), color], [box(0.055, 0.26, 0.02, 0, 0.6, foot - 0.008), "#8a9190"]];
+/** A lamp on top of its post, as in the streets with homes: a cone of white glass that gets wider toward its flat hat. */
 export function postLamp() {
   return lifted(join([
-    [pipe(0.075, 0.075, -0.3, 0.72, 9), GREY], [pipe(0.085, 0.06, 0.72, 0.76, 9), GREY], [pipe(0.045, 0.032, 0.76, 1, 9), GREY],
-    [pipe(0.05, 0.1, 1, 1.07, 12), GREY], [pipe(0.1, 0.17, 1.07, 1.3, 14), "#e9e6da", PART.lamp], [pipe(0.27, 0.25, 1.3, 1.335, 18), GREY], [pipe(0.25, 0.05, 1.335, 1.4, 18), GREY],
+    ...mast(ZINC, 0.058, 0.038), [ring(0.05, 0.05, 0.93, 1.02), ZINC], [ring(0.055, 0.105, 1.02, 1.07, 14), "#5d625f"],
+    [ring(0.1, 0.205, 1.07, 1.52, 18), GLASS, PART.lamp], [ring(0.205, 0.32, 1.52, 1.535, 20), "#d9dad4", PART.lamp], [ring(0.32, 0.315, 1.535, 1.555, 20), "#a4aaa9"], [ring(0.315, 0.05, 1.555, 1.62, 20), "#8b9291"],
+  ]), 0.9);
+}
+/** A lamp of clear glass on a dark cone, under a wide shade that is white from below, as in the streets built since about 2010. */
+export function dishLamp() {
+  return lifted(join([
+    ...mast(ZINC, 0.057, 0.038), [ring(0.045, 0.05, 0.95, 1.01, 12), "#34383a"], [ring(0.05, 0.125, 1.01, 1.16, 14), "#34383a"], [ring(0.13, 0.13, 1.16, 1.2, 14), "#2b2f31"],
+    [ring(0.124, 0.124, 1.2, 1.6, 16), "#dfe3e0", PART.glass], [ring(0.14, 0.21, 1.6, 1.625, 20), "#eeeae0", PART.lamp], [ring(0.21, 0.23, 1.625, 1.632, 20), "#c9c7be", PART.lamp], [ring(0.23, 0.415, 1.632, 1.605, 22), "#efece2", PART.lamp],
+    [ring(0.415, 0.415, 1.605, 1.62, 22), "#3a3f42"], [ring(0.415, 0.09, 1.62, 1.7, 22), "#474c4f"], [ring(0.09, 0.02, 1.7, 1.72, 14), "#3a3f42"],
+  ]), 0.9);
+}
+/** A mast that bends over the street in a wide curve and carries one long, thin lamp. */
+export function bowLamp() {
+  const MAST = "#85837c", bend = new THREE.CatmullRomCurve3([[0, 1, 0], [0, 1.7, 0.03], [0, 2.35, 0.26], [0, 2.75, 0.68], [0, 2.93, 1.1]].map(([x, y, z]) => new THREE.Vector3(x, y, z)));
+  const long = (g: THREE.BufferGeometry) => g.rotateX(-0.27).translate(0, 3.08, 1.72);
+  return lifted(join([
+    ...mast(MAST, 0.07, 0.047), [new THREE.TubeGeometry(bend, 14, 0.036, 8), MAST],
+    [long(box(0.13, 0.045, 1.32, 0, 0.03, 0)), "#8f9290"], [long(box(0.085, 0.03, 1.32, 0, 0.066, 0)), "#7c807e"], [long(box(0.115, 0.045, 1.28, 0, -0.015, 0)), GLASS, PART.lamp],
   ]), 0.9);
 }
 /** A lamp on a bent arm over the street, as along the main roads. The arm reaches toward +z. */
@@ -24,7 +45,7 @@ export function armLamp() {
   const bend = new THREE.CatmullRomCurve3([[0, 1, 0], [0, 1.28, 0.03], [0, 1.5, 0.22], [0, 1.6, 0.55], [0, 1.62, 0.85]].map(([x, y, z]) => new THREE.Vector3(x, y, z)));
   return lifted(join([
     [pipe(0.09, 0.09, -0.3, 0.72, 9), STEEL], [pipe(0.1, 0.07, 0.72, 0.78, 9), STEEL], [pipe(0.062, 0.042, 0.78, 1, 9), STEEL], [new THREE.TubeGeometry(bend, 9, 0.036, 7), STEEL],
-    [new THREE.SphereGeometry(1, 12, 8).scale(0.15, 0.065, 0.36).translate(0, 1.635, 1.05), "#8b9294"], [new THREE.CylinderGeometry(1, 1, 0.012, 14).scale(0.105, 1, 0.27).translate(0, 1.575, 1.07), "#e9e6da", PART.lamp],
+    [new THREE.SphereGeometry(1, 12, 8).scale(0.15, 0.065, 0.36).translate(0, 1.635, 1.05), "#8b9294"], [new THREE.CylinderGeometry(1, 1, 0.012, 14).scale(0.105, 1, 0.27).translate(0, 1.575, 1.07), GLASS, PART.lamp],
   ]), 0.9);
 }
 /** A bench of slats without a back. */
@@ -41,16 +62,18 @@ const letters = () => join([
   [box(0.36, 0.045, 0.02, 0, 1.16, 0.168), "#23211a"], [box(0.4, 0.03, 0.06, 0, 1.2, 0.18), "#d9ad00"], [box(0.24, 0.17, 0.012, 0, 0.88, 0.171), "#f4f1e4"],
 ]);
 const bollard = () => join([[pipe(0.045, 0.045, -0.1, 0.94, 10), "#ffffff", PART.stripes], [pipe(0.052, 0.02, 0.94, 0.985, 10), "#8d9497"], [pipe(0.06, 0.06, 0, 0.03, 10), "#8d9497"]]);
+/** The stem of a round bush, a meter high here like the post of a lamp. */
+const stem = () => lifted(join([[pipe(0.045, 0.03, -0.15, 1, 7), "#5f5346"]]), 0.9);
 /** The post of a sign, a meter high here like that of a lamp. */
-const post = () => lifted(join([[pipe(0.032, 0.032, -0.25, 1, 8), "#9aa2a4"], [pipe(0.034, 0.01, 1, 1.015, 8), "#6f7679"]]), 0.9);
+const post = (steel = "#9aa2a4", cap = "#6f7679") => lifted(join([[pipe(0.032, 0.032, -0.25, 1, 8), steel], [pipe(0.034, 0.01, 1, 1.015, 8), cap]]), 0.9);
 /** The dark square post of a fence, as tall as `post`. */
 const squarePost = () => lifted(join([[box(0.06, 1.25, 0.04, 0, 0.375, 0), "#31373c"], [box(0.066, 0.016, 0.046, 0, 1.006, 0), "#24292d"]]), 0.9);
 /** Something flat that holds a sign, one meter wide and high, with its front toward +z. */
 const face = () => { const g = new THREE.PlaneGeometry(1, 1); g.setAttribute("aColor", new THREE.Float32BufferAttribute(new Array(12).fill(1), 3)); g.setAttribute("aPart", new THREE.Float32BufferAttribute(new Array(4).fill(0), 1)); return still(g.toNonIndexed()); };
 /** Panels of fences, one meter wide and high here. Each copy is stretched to the space between its posts. The shader draws the bars of a steel mat. */
-const mesh = (color: string) => join([[new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), color]]);
+const mesh = (paint: string) => join([[new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), paint]]);
 const boards = () => join([...Array.from({ length: 14 }, (_, i): Piece => [box(0.052, 0.94, 0.02, (i + 0.5) / 14 - 0.5, 0.53, 0.02), i % 3 ? "#8f7352" : "#866b4c"]), ...[0.2, 0.82].map((y): Piece => [box(1, 0.07, 0.03, 0, y, -0.005), "#75593b"])]);
 const rails = () => join([0.45, 0.9].map((y): Piece => [box(1, 0.1, 0.04, 0, y, 0.03), "#8a6f50"]));
 
-export const SHAPES = { postLamp, armLamp, bench: () => still(benchShape()), plainBench: () => still(plainBench()), picnic: () => still(picnic()), bin: () => still(bin()), letters: () => still(letters()), bollard: () => still(bollard()), post, squarePost, face, wires: () => still(mesh("#5d6a63")), boards: () => still(boards()), rails: () => still(rails()), mats: () => still(mesh("#3a4146")) } as const;
+export const SHAPES = { postLamp, armLamp, dishLamp, bowLamp, stem, bench: () => still(benchShape()), plainBench: () => still(plainBench()), picnic: () => still(picnic()), bin: () => still(bin()), letters: () => still(letters()), bollard: () => still(bollard()), post: () => post(), darkPost: () => post("#363c40", "#2b3033"), squarePost, face, wires: () => still(mesh("#5d6a63")), boards: () => still(boards()), rails: () => still(rails()), mats: () => still(mesh("#3a4146")), darkWires: () => still(mesh("#3d4347")) } as const;
 export type ShapeName = keyof typeof SHAPES;

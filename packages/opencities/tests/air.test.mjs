@@ -26,6 +26,14 @@ test("the sun hides behind the clouds that there are", () => {
   assert.equal(effectsOf({ clouds: 7 }).clouds, 1);
 });
 
+test("shadows fade under real clouds, and stay as they were in weather chosen by name", () => {
+  const under = (weather) => { const light = buildLight(), { soft } = effectsOf(weather); for (let i = 0; i < 40; i++) light.settle(0.3, 0, () => {}, 0, soft); return light.uniforms.uDark.value; };
+  const usual = under(null);
+  for (const w of ["rain", "snow", { clouds: 0.4 }]) near(under(w), usual, 1e-4);
+  assert.ok(under({ clouds: 0.85 }) < usual && under({ clouds: 0.85 }) > under({ clouds: 1 }));
+  assert.ok(under({ clouds: 1 }) < usual * 0.2 && under({ clouds: 1, rain: 9 }) < usual * 0.2 && under({ sight: 200 }) < usual * 0.2);
+});
+
 test("heavy rain is denser, darker and wetter than a drizzle, and snow only lies when someone says so", () => {
   const drizzle = effectsOf({ clouds: 1, rain: 0.3 }), pour = effectsOf({ clouds: 1, rain: 12 }), dry = effectsOf({ clouds: 1 });
   for (const what of ["share", "streaks", "wet"]) assert.ok(pour[what] > drizzle[what] && drizzle[what] > 0, what);

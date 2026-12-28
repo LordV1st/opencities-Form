@@ -67,18 +67,15 @@ export function house(east, north, turn) {
       for (const [z, u0, u1, high = h] of rails) f.box(u0, u1, z - high / 2, z + high / 2, d + 0.008, color);
       for (const [u0, z0, u1, z1, thick = 0.14] of braces) f.bar(u0, z0, u1, z1, thick, d - 0.006, color, { step: 0.16 });
     };
-    /** The edge of a roof that reaches `out` over a gable, along a line of spots [u, z]: tiles on top, a board at the front, and wood under the part between it and the wall. A section can only slope along its top, so the board's lower edge goes in small steps. */
-    f.verge = (spots, out, color, tile, { thick = 0.24, step = 0.1, lift = 0.06, under = color } = {}) => {
-      const strip = (u0, z0, u1, z1, near, far, high, jump, c) => {
-        const n = max(1, ceil(abs(z1 - z0) / jump)), up = z1 > z0 ? -1 : 1, t = [f.at(1, 0)[0] - f.at(0, 0)[0], f.at(1, 0)[1] - f.at(0, 0)[1]];
-        for (let i = 0; i < n; i++) {
-          const [p, q] = [u0 + ((u1 - u0) * i) / n, u0 + ((u1 - u0) * (i + 1)) / n], [a, c1] = [z0 + ((z1 - z0) * i) / n, z0 + ((z1 - z0) * (i + 1)) / n], ring4 = [f.at(p, far), f.at(q, far), f.at(q, near), f.at(p, near)];
-          add(ring4, min(a, c1) + lift - high, max(a, c1) + lift, c, abs(a - c1) < 0.02 ? { roofColor: tile } : { roof: "slope", rise: abs(a - c1), toward: [t[0] * up, t[1] * up], roofColor: tile });
-        }
+    /** The edge of a roof that reaches `out` over a gable, along a line of spots [u, z]: tiles on top, a board at the front, and wood under the part between it and the wall. */
+    f.verge = (spots, out, color, tile, { thick = 0.24, lift = 0.06, under = color } = {}) => {
+      const strip = (u0, z0, u1, z1, near, far, high, c) => {
+        const up = z1 > z0 ? -1 : 1, t = [f.at(1, 0)[0] - f.at(0, 0)[0], f.at(1, 0)[1] - f.at(0, 0)[1]], rise = abs(z0 - z1);
+        add([f.at(u0, far), f.at(u1, far), f.at(u1, near), f.at(u0, near)], min(z0, z1) + lift - high, max(z0, z1) + lift, c, rise < 0.02 ? { roofColor: tile } : { roof: "board", rise, toward: [t[0] * up, t[1] * up], roofColor: tile });
       };
       for (let i = 0; i + 1 < spots.length; i++) {
         const [[u0, z0], [u1, z1]] = [spots[i], spots[i + 1]];
-        if (out > 0.35) { strip(u0, z0, u1, z1, 0, out - 0.08, 0.1, step * 2.4, under); strip(u0, z0, u1, z1, out - 0.08, out, thick, step, color); } else strip(u0, z0, u1, z1, -0.05, out, thick, step, color);
+        if (out > 0.35) { strip(u0, z0, u1, z1, 0, out - 0.08, 0.1, under); strip(u0, z0, u1, z1, out - 0.08, out, thick, color); } else strip(u0, z0, u1, z1, -0.05, out, thick, color);
       }
     };
     /** A gable whose wall ends in a smooth edge: the edge's color all over, and the wall's in front of it, `thick` lower. */

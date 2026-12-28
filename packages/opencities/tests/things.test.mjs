@@ -54,3 +54,8 @@ test("cars brake for someone in their lane, and drive on afterward", () => {
   assert.equal(clearAhead([{ x: 20, y: 9, z: 0, r: 0.35 }], 0, 0, 0, 1, 0), Infinity);
   assert.equal(clearAhead([{ x: -5, y: 0, z: 0, r: 0.35 }], 0, 0, 0, 1, 0), Infinity);
 });
+test("a wide bush stops someone who comes from the next square of the map", () => {
+  const things = thingsOf(() => 0, { edge: () => 1 }), p = { x: 15.9 - 3, y: 0, z: 5 };
+  things.fix([{ x: 16.1, z: 5, r: 3.36, tall: 3 }]);
+  assert.ok(things.push(p, 0.35, 1.8) && Math.abs(16.1 - p.x - 3.71) < 1e-6, `at ${p.x}`);
+});

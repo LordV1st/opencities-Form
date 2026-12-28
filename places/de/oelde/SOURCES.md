@@ -158,3 +158,14 @@ The house at Albert-Einstein-Straße 14 and its yard are drawn by `site/scripts/
 - **Bricks, windows, the entrance, signs, flags, lamps, dogwood and the public charging column:** ten photos that LordV1st took in December 2026. They were only looked at and measured. None of them is in this repository, and every surface and sign is drawn by the scripts.
 
 Estimates are the side toward the garden, whose windows follow the 3D mesh, the rooms, what is under the shelter's roof, the back of the sign, the tables, the shrubs in the garden and the small print on signs. The `notes` of both models name them.
+
+## Twelve homes between Zur Polterkuhle and Otfried-Preußler-Straße
+
+Twelve ordinary homes with six garages are drawn by `site/scripts/art/oelde-polterkuhle.mjs`, and the fences, walls and beds in front of them by `oelde-polterkuhle-gaerten.mjs`. Lamps and young trees are in `extras/polterkuhle-oelde.json`, and hedges in the three files `extras/hecken-*.json`. All of it was checked on December 28, 2026:
+
+- **Outlines:** [OpenStreetMap](https://www.openstreetmap.org/copyright), ODbL 1.0.
+- **Heights and roofs:** the [3D buildings (LoD2)](https://www.bezreg-koeln.nrw.de/geobasis-nrw/produkte-und-dienste/3d-gebaeudemodelle) of Geobasis NRW, Datenlizenz Deutschland Zero 2.0.
+- **Chimneys, roof windows, solar panels, hedges and the islands in the roadway:** the aerial photo of Geobasis NRW, March 2026, 10 cm to a dot, Datenlizenz Deutschland Zero 2.0.
+- **Walls, windows, doors, colors and fences:** a private recording from the street, December 2026. It was only looked at and measured. It isn't published, and nothing of it is in this repository.
+
+Estimates are every wall that can't be seen from the street, what cars and hedges hide, and each single shrub. So are the kinds of most hedges: only beech and ivy could be told for sure. The `notes` of each building name its own. These are private homes: they are only called "Haus", and house numbers, cars, decorations and what people left outside are left out.

@@ -166,7 +166,7 @@ const direction = /* glsl */ `
   }
 `;
 /** Leaf edges take part of a pixel, where the canvas smooths edges. Without that they are cut. */
-const edge = /* glsl */ `
+export const edge = /* glsl */ `
   float covered(float a, float cut) { return clamp((a - cut) / max(fwidth(a), 0.02) + 0.5, 0.0, 1.0); }
 `;
 

@@ -1,0 +1,24 @@
+{
+  "id": "w912698639",
+  "name": "Garage",
+  "shapeSources": [
+    "https://www.openstreetmap.org/way/912698639",
+    "https://www.opengeodata.nrw.de/produkte/geobasis/3dg/lod2_gml/",
+    "https://www.bezreg-koeln.nrw.de/geobasis-nrw/produkte-und-dienste/luftbild-und-satellitenbildinformationen/aktuelle-luftbild-und-0"
+  ],
+  "notes": "Outline from OpenStreetMap. The roof and its height follow the state's 3D model LoD2, and chimneys, roof windows and solar panels its aerial photo of March 2026 (Geobasis NRW). No published height was found, so none is given as a fact. The walls follow a private recording from the street in December 2026, which isn't published: windows and doors are right to about 20 cm. Estimated: the side that the recording doesn't show.",
+  "by": "LordV1st",
+  "sections": [
+    {"outline":[[51.81772545,8.12766701],[51.81777463,8.12766592],[51.81777352,8.12753595],[51.81772435,8.12753704]],"top":2.7,"wall":"#ab8071","roofColor":"#ab8071","windows":"brick"},
+    {"outline":[[51.81772519,8.12766745],[51.8177749,8.12766635],[51.81777379,8.12753551],[51.81772408,8.12753661]],"base":2.7,"top":2.82,"wall":"#a9a39a","roofColor":"#8b8a86","windows":"none"},
+    {"outline":[[51.81773445,8.1276671],[51.81776142,8.12766651],[51.8177614,8.12766476],[51.81773443,8.12766536]],"top":2.18,"wall":"#10171b","roofColor":"#10171b","windows":"none"},
+    {"outline":[[51.81773481,8.12766738],[51.81776106,8.1276668],[51.81776104,8.12766477],[51.81773479,8.12766535]],"top":2.14,"wall":"#565d61","roofColor":"#565d61","windows":"none"},
+    {"outline":[[51.81773481,8.1276675],[51.81776106,8.12766692],[51.81776104,8.12766477],[51.81773479,8.12766535]],"base":0.24,"top":0.29,"wall":"#464d51","roofColor":"#464d51","windows":"none"},
+    {"outline":[[51.81773481,8.1276675],[51.81776106,8.12766692],[51.81776104,8.12766477],[51.81773479,8.12766535]],"base":0.5499999999999999,"top":0.6,"wall":"#464d51","roofColor":"#464d51","windows":"none"},
+    {"outline":[[51.81773481,8.1276675],[51.81776106,8.12766692],[51.81776104,8.12766477],[51.81773479,8.12766535]],"base":0.85,"top":0.9,"wall":"#464d51","roofColor":"#464d51","windows":"none"},
+    {"outline":[[51.81773481,8.1276675],[51.81776106,8.12766692],[51.81776104,8.12766477],[51.81773479,8.12766535]],"base":1.15,"top":1.2,"wall":"#464d51","roofColor":"#464d51","windows":"none"},
+    {"outline":[[51.81773481,8.1276675],[51.81776106,8.12766692],[51.81776104,8.12766477],[51.81773479,8.12766535]],"base":1.45,"top":1.5,"wall":"#464d51","roofColor":"#464d51","windows":"none"},
+    {"outline":[[51.81773481,8.1276675],[51.81776106,8.12766692],[51.81776104,8.12766477],[51.81773479,8.12766535]],"base":1.75,"top":1.8,"wall":"#464d51","roofColor":"#464d51","windows":"none"},
+    {"outline":[[51.81773481,8.1276675],[51.81776106,8.12766692],[51.81776104,8.12766477],[51.81773479,8.12766535]],"base":2.0500000000000003,"top":2.1,"wall":"#464d51","roofColor":"#464d51","windows":"none"}
+  ]
+}
