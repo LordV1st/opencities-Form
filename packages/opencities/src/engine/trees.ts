@@ -18,7 +18,7 @@ const SHEETS = {
 type Kind = { /** Its number on the sheet of pictures. */ picture: number; /** What the colors of its leaves are multiplied with. */ tint?: readonly [number, number, number] };
 /** The kinds of trees on each sheet. A larch has the build of a spruce, with much paler needles, and a tree with dark red leaves is a maple in another color. */
 const FAMILIES: Record<keyof typeof SHEETS, readonly Kind[]> = {
-  broadleaf: [...[0, 1, 2, 3].map((picture) => ({ picture })), { picture: 2, tint: [0.92, 0.54, 0.48] }],
+  broadleaf: [...[0, 1, 2, 3].map((picture) => ({ picture })), { picture: 2, tint: [0.82, 0.37, 0.56] }],
   conifers: [0, 1].map((picture) => ({ picture })),
   woods: [...[0, 1, 2, 3, 4, 5].map((picture) => ({ picture })), { picture: 5, tint: [1.75, 1.75, 1.15] }],
 };

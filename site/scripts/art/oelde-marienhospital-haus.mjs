@@ -200,15 +200,15 @@ function tower(P, F, T) {
   const S = south(44.2, -11.85, 13.7), G = (x) => x + 11.85, left = [G(-6.18), G(-4.11)], right = [G(4.29), G(6.38)], corner = [[107.1, 107.95], [110.4, 111.25], [113.75, 114.57]], up = [0.6, 3.9];
   const column = ([a, b], z, i = 0) => [a, b, z, [[a, b, { sash: 0.5, shut: a === left[0] ? 0.48 + ((i * 5) % 4) * 0.07 : 0 }]]], louvre = [G(-7.3), G(-2.95), 115.6, 116.75];
   const holes = [...LOW.slice(1), ...HIGH.slice(0, 3), [113.58, 114.5]].map((z, i) => column(left, z, i)), eastern = [HIGH[0], [106.75, 107.9], ...HIGH.slice(2)].map((z) => column(right, z)), edge = [[103.8, 104.65], ...corner].map((z) => [G(12.72), G(13.7), z, [[G(12.72), G(13.7), { sash: 0, shut: 0 }]]]);
-  facade(S, FOOT, 113.4, [column(left, [90.4, 91.08]), column(left, [92.6, 94.2]), ...holes.slice(0, -1), ...eastern.slice(0, 3), ...edge.slice(0, 3)], { seed: 23 });
-  // Above that, the wall is cut to its sloping edge.
+  facade(S, FOOT, TOWER, [column(left, [90.4, 91.08]), column(left, [92.6, 94.2]), ...holes.slice(0, -1), ...eastern.slice(0, 3), ...edge.slice(0, 3)], { seed: 23 });
+  // Above the roof of the wards, only the higher part goes on, up to its sloping edge.
   const slope = (x) => valueAt([[up[0], 0], [up[1], EAST - CORE]], x), above = [holes.at(-1), eastern.at(-1), edge.at(-1)];
-  concreteWall(P, S, G(-7.3), G(13.7), 113.4, (u) => CORE + slope(u - 11.85), { holes: [...(P.light ? [] : above.map(([a, b, [c, d]]) => [a, b, c, d])), louvre], stain: 1.9, bends: up.map(G) });
+  concreteWall(P, S, G(-7.3), G(13.7), TOWER, (u) => CORE + slope(u - 11.85), { holes: [...(P.light ? [] : above.map(([a, b, [c, d]]) => [a, b, c, d])), louvre], stain: 1.9, bends: up.map(G) });
   above.forEach(([a, b, [c, d], list], i) => band(P, S, a, b, c, d, list, { seed: 60 + i }));
   niche(S, louvre, 0.3); if (!P.light) for (let z = louvre[2] + 0.1; z < louvre[3]; z += 0.16) S.box(L.dark, louvre[0], louvre[1], z, z + 0.05, -0.24, -0.04, { skip: "lr" });
 
   // The sides of the higher part, above the roof of the wards and above the eastern block.
-  facade(west(-7.3, 44.2, 78.3), 111.6, CORE, [], { stain: 1.9, more: [[31.8, 34.1, 115.6, 116.75]] }); west(-7.3, 44.2, 78.3).pane(L.shade, 31.8, 34.1, 115.6, 116.75, -0.2); facade(north(78.3, -7.3, 11.6), 111.6, CORE, [], { stain: 1.9 });
+  const W2 = west(-7.3, 44.2, 78.3), beside = [31.8, 34.1, 115.6, 116.75]; facade(W2, 111.6, CORE, [], { stain: 1.9, more: [beside] }); niche(W2, beside, 0.2); facade(north(78.3, -7.3, 11.6), 111.6, CORE, [], { stain: 1.9 });
   const E1 = east(13.7, 44.2, 54.4), E2 = east(11.6, 54.4, 78.3), E3 = east(11.6, 78.3, 88.9), V = (y) => y - 54.4;
   facade(E1, 102.2, EAST, [[103.8, 104.65], ...corner].map((z) => [0, 1.75, z, [[0, 1.75, { sash: 0, shut: 0 }]]]), { stain: 1.5, seed: 24 });
   facade(north(54.4, 11.6, 13.7), 95.6, EAST, [], { stain: 1.5 });
@@ -218,7 +218,7 @@ function tower(P, F, T) {
   facade(E3, 95.9, TOWER, rows.map((z) => [1.4, 9.2, z, every(1.8, 3.77, 2.45, 2)]), { stain, seed: 26 });
 
   // The roofs, with their edges of concrete.
-  rim(P, F, [[11.6, 78.3], [11.6, 88.9], [-17.9, 88.9], [-17.9, 43.2], [-11.85, 43.2], [-11.85, 44.2]], TOWER, { roof: 111.7 });
+  rim(P, F, [[11.6, 78.3], [11.6, 88.9], [-17.9, 88.9], [-17.9, 43.2], [-11.85, 43.2], [-11.85, 44.2], [-7.3, 44.2]], TOWER, { roof: 111.7 });
   flat(L.gravel, [[11, 78.3], [11, 88.1], [-17.1, 88.1], [-17.1, 44], [-7.3, 44], [-7.3, 78.3]], 111.7, { step: 6 });
   rim(P, F, [[-7.3, 44.2], [up[0], 44.2], [up[1], 44.2, EAST - CORE], [13.7, 44.2, EAST - CORE], [13.7, 54.4, EAST - CORE], [11.6, 54.4, EAST - CORE], [11.6, 54.5], [11.6, 78.3], [-7.3, 78.3]], CORE, { rise: 0.6, inset: 0.6, roof: 116.5, closed: true });
   flat(L.gravel, rect(-6.4, 10.7, 54, 77.4), 116.5, { step: 6 }); flat(L.sedum, rect(-6.4, 0.3, 45.1, 54), 116.52, { step: 6, tint: "#c3cfae" }); P.plate(F, L.sheet, rect(0.3, 3.95, 45, 53.4), (x) => 116.55 + slope(x)); flat(L.sedum, rect(3.95, 12.9, 45, 54), 114.98, { step: 6 });
