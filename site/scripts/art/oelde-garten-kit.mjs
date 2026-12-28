@@ -15,7 +15,6 @@ export function garden(Y, light) {
   /** Posts that hold a young tree, `spots` around it. */
   const stakes = (q, spots, tall) => { if (!light) for (const p of spots) Y.pole(LOOK.timber, ...q(p), tall, 0.035, STAKE); };
   return {
-    stakes,
     /** A bed of bare shrubs or tall grass. */
     bed: (q, ring, tall, look, many, k = 1) => light || Y.tufts(ring.map(q), { tall, look, many, k }),
     /** A dry wall of flat stones along `list`, or with `cage` between two posts of steel as a cage that is filled with them. */

@@ -137,10 +137,10 @@ function copperBand(P, f, u0, u1, z0, z1, d, { seed = 5 } = {}) {
 }
 /** The metal that covers the edge of a brick gable, along a list of [u, z]. */
 const verge = (f, list, { d0 = -0.3, d1 = 0.05, high = 0.13 } = {}) => list.slice(1).forEach(([u1, z1], i) => { const [u0, z0] = list[i]; f.solid(L.copper, [[u0, z0 - high], [u1, z1 - high], [u1, z1 + 0.03], [u0, z0 + 0.03]], d0, d1, { tint: "#b9c0ba" }); });
-/** A brick gable under a sloping edge. */
-function gable(P, f, ring, { holes = [] } = {}) {
-  if (P.plain) f.sheet(L.brick, ring, 0, { holes: holes.map(([a, b, c, d]) => [[a, c], [b, c], [b, d], [a, d]]) });
-  else { const [a, b] = [min(...ring.map((p) => p[0])), max(...ring.map((p) => p[0]))], [lo, hi] = [min(...ring.map((p) => p[1])), max(...ring.map((p) => p[1]))]; for (let z = lo; z < hi - 0.01; z += 1.6) for (let u = a; u < b - 0.01; u += 1.6) { let r = ring; for (const g of [(p) => p[0] - u, (p) => u + 1.6 - p[0], (p) => p[1] - z, (p) => z + 1.6 - p[1]]) r = cut(r, g); if (r.length > 2) pieces(r, holes).forEach((q) => f.sheet(L.brick, q)); } }
+/** A gable under a sloping edge, of brick or of another `look`. It is cut into pieces of `step` meters, because soft shade is kept only at corners. */
+export function gable(P, f, ring, { holes = [], look = L.brick, step = 1.6 } = {}) {
+  if (P.plain) f.sheet(look, ring, 0, { holes: holes.map(([a, b, c, d]) => [[a, c], [b, c], [b, d], [a, d]]) });
+  else { const [a, b] = [min(...ring.map((p) => p[0])), max(...ring.map((p) => p[0]))], [lo, hi] = [min(...ring.map((p) => p[1])), max(...ring.map((p) => p[1]))]; for (let z = lo; z < hi - 0.01; z += step) for (let u = a; u < b - 0.01; u += step) { let r = ring; for (const g of [(p) => p[0] - u, (p) => u + step - p[0], (p) => p[1] - z, (p) => z + step - p[1]]) r = cut(r, g); if (r.length > 2) pieces(r, holes).forEach((q) => f.sheet(look, q)); } }
 }
 /** What is left of a convex outline after some rectangles are cut out of it. */
 export function pieces(ring, holes) {

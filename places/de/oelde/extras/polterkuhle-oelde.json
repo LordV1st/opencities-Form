@@ -3,7 +3,7 @@
   "name": "Laternen und Bäume an der Polterkuhle",
   "by": "LordV1st",
   "checked": "2026-12-28",
-  "notes": "The lamps follow a private recording from the street in December 2026, which isn't published, and the length of two shadows in the state's aerial photo of March 2026. Otfried-Preußler-Straße has lamps with a wide shade over clear glass, about 5 m high. OpenStreetMap has four of them, and the map drew those as high lamps with an arm. Zur Polterkuhle has cones of white glass, and one mast that bends over the street on its corner with Beethovenstraße. Those that OpenStreetMap doesn't have are placed after the recording, to about 1 m. The young trees stand on the small islands in the roadway that the aerial photo shows, and their height is estimated. The slender tree beside the beech hedge and the round one at the end of the street follow the recording, and so do the beacons on the islands.",
+  "notes": "The lamps follow a private recording from the street in December 2026, which isn't published, and the length of two shadows in the state's aerial photo of March 2026. Otfried-Preußler-Straße has lamps with a wide shade over clear glass, about 5 m high. OpenStreetMap has four of them, and the map drew those as high lamps with an arm. Zur Polterkuhle has cones of white glass, and one mast that bends over the street on its corner with Beethovenstraße. Those that OpenStreetMap doesn't have are placed after the recording, to about 1 m. The young trees stand on the small islands in the roadway that the aerial photo shows, and their height is estimated. The slender tree beside the beech hedge follows the recording, and so do the beacons on the islands.",
   "lamps": [
     {
       "in": [
@@ -384,14 +384,6 @@
       ],
       "tall": 5.4,
       "shape": "oval"
-    },
-    {
-      "at": [
-        51.8183143,
-        8.1278053
-      ],
-      "tall": 4,
-      "shape": "round"
     }
   ]
 }

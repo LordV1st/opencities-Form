@@ -27,7 +27,7 @@ function south(Y, light) {
 
 /** Along Astrid-Lindgren-Straße and Otfried-Preußler-Straße. */
 function north(Y, light) {
-  const { bed, boards, island, stack, stakes } = garden(Y, light);
+  const { bed, boards, island, stack } = garden(Y, light);
   { const q = at(4); bed(q, [[4.6, -0.5], [8.4, -0.5], [8.4, -3], [4.6, -3]], 1, LOOK.twigs, 5); bed(q, [[-1.8, -0.4], [2.6, -0.5], [2.6, -1.6], [-1.8, -1.6]], 0.45, LOOK.straw, 6, 2); }
   { // Low shrubs behind a fence of wire, and bushes toward the south
     const q = at(5); if (!light) Y.fence([[-4.2, -2.75], [13.9, -2.75]].map(q), { high: 1.2, color: "#4a4f52" }); bed(q, [[-6.4, -2], [-1.2, -2], [-1.2, 8], [-5.4, 8]], 1.5, LOOK.twigs, 16, 3);
@@ -45,15 +45,10 @@ function north(Y, light) {
   { // Beds beside the way to the door, and pale grass on the corner
     const q = at(11); bed(q, [[0.1, -0.5], [7.4, -0.3], [5, -2.8], [0.1, -2.8]], 0.55, LOOK.twigs, 9, 12); bed(q, [[-7.6, -0.5], [-1.9, -0.5], [-1.9, -2.8], [-7.4, -3.4]], 0.5, LOOK.twigs, 8, 13); if (!light) for (const p of [[6.1, 0.6], [6.6, 1.1], [7.1, 1.5]]) Y.tuft(q(p), 1.8, 1.7, { look: LOOK.straw, turn: p[0] * 50 });
   }
-  { // A bed beside the driveway, and across it rough stones under a round maple
-    const q = at(12); bed(q, [[11.7, -1.6], [12.7, -1.6], [12.7, -6.6], [11.7, -6.6]], 0.6, LOOK.twigs, 5, 14);
-    if (!light) for (const [i, [x, y, r]] of [[16.6, -6.2, 0.45], [17, -5.6, 0.35], [17, -7.6, 0.5]].entries()) Y.boulder([LOOK.pale[0], "#c9b48c"], ...q([x, y]), r, 0.5, i);
-  }
   { // Across the street: cages full of slate between pieces of a hedge, pale gravel under clipped balls, and red boards behind the driveway
     const q = turned(439000 - EAST, 5740000 - NORTH); for (const list of [[[889, 1057.7], [892, 1057.7]], [[895.4, 1057.75], [898.2, 1057.8]], [[886.6, 1059], [885.1, 1060.8], [885.1, 1062.2]]]) stack(q, list, 1.65, SLATE, { cage: true });
     if (!light) Y.area([LOOK.pale[0], "#cfcdc4"], rect(884.8, 1066.8, 885.7, 1077).map(q), 0.03); boards(q, [[889.4, 1082.7], [893.4, 1082.7]], 1.8, "#94503c", { every: 2, high: 0.1 });
   }
-  stakes(turned(...TREES.find((t) => t.shape === "round").p), [[-0.4, -0.3], [0.4, -0.3], [0, 0.4]], 1.8);
   for (const { p, shape } of TREES) if (!shape) island(p);
 }
 

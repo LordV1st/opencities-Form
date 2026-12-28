@@ -1,6 +1,6 @@
-// Twelve houses along Zur Polterkuhle, Beethovenstraße, Astrid-Lindgren-Straße and Otfried-Preußler-Straße, with the garages that stand beside them.
+// Eleven houses along Zur Polterkuhle, Beethovenstraße, Astrid-Lindgren-Straße and Otfried-Preußler-Straße, with the garages that stand beside them.
 // They are private homes: they have no names here, no house number is drawn, and nothing says who lives in them. The recording that shows their walls stays private.
-// Run with: node site/scripts/art/oelde.mjs polterkuhle_1, and the same with 2 to 12. Garages come with their house. The hedges and fences are in oelde-polterkuhle-gaerten.mjs.
+// Run with: node site/scripts/art/oelde.mjs polterkuhle_1, and the same with 2 to 11. Garages come with their house. The twelfth is a model of its own, in oelde-carporthaus.mjs. The hedges and fences are in oelde-polterkuhle-gaerten.mjs.
 import { PLAN } from "./oelde-polterkuhle-plan.mjs";
 import { ANTHRACITE, ROOF, STEEL, street } from "./oelde-siedlung.mjs";
 import { chance, shade, ZINC } from "./oelde-strassen.mjs";
@@ -209,19 +209,4 @@ export function polterkuhle_11() {
   panels(F, "x", [[-1.2, 0.1, 0.35, 1.75, 1], [1.45, 3.5, 0.35, 1.75, 2], [-1.75, 3.45, 1.95, 3.2, 5], [2.45, 3.45, 3.3, 4.6, 1], [-1.8, 3.5, 5.6, 6.8, 5]]); panels(F, "x", [[-0.5, 2.15, 3.45, 5.15, 2]], { color: "#77838d", lift: 0.24 }); pane(0.3, 1.3, 0.55, 1.75, F); chimney(3.4, 10.2, 0.55, 0.55, 6.6, 8.75, ZINC, "#55595d");
   wall([-4.2, 0.9], [-2.8, 0.9]).dish(0.7, 3.5, 0.45); back.each([1.6, 4.6], 1.2, 0.9, 2.3); left.glass(6, 8, 0.05, 2.4, { cols: 2 }); left.glass(6.2, 7.7, 5.6, 7.2, { cols: 2 }); wall([X0, 4.42], [-10.38, 4.42]).glass(2, 6, 0.05, 2.4, { cols: 4, ledge: null }); wall([-10.38, -0.12], [X0, -0.12]).glass(3, 4.6, 1.5, 2.2);
   return b.done(692062588, REAR);
-}
-
-/** Pale plaster with four roof windows between solar panels. The upper floor stands out over the front door. */
-export function polterkuhle_12() {
-  const b = home(12), { block, chimney, panels, pane, ridge, sides, wall } = b, CREAM = "#e2d9c8", BROWN = "#5b423c", DOOR = "#4a5056", [X, Y, IN, DEEP] = [13, 8.8, 11.48, 3.45];
-  block(0, IN, 0, Y, 0, 2.42, CREAM); block(IN - 0.1, X, DEEP, Y, 0, 2.42, CREAM);
-  const r = ridge({ x0: 0, x1: X, front: [0, 4.6], back: [Y, 4.48], top: [4.25, 7.66], base: 2.4, wall: CREAM, tile: ROOF, edge: "#4b4d51", eaves: 0.32, over: 0.28 }), F = ([, y]) => r.F(y);
-  const [front, right, back, left] = sides(0, X, 0, Y), side = wall([IN, 0], [IN, DEEP]), door = wall([IN, DEEP], [X, DEEP]);
-  door.entry(0.02, 1.12, 0.15, 2.33, DOOR, { handle: 0.22 }); block(IN, X, DEEP - 1.2, DEEP, 0, 0.13, "#9b978f"); side.box(0, 1.15, 1.3, 2.36, 0.03, BROWN); side.glass(1.15, 2.35, 1.35, 2.34); front.box(9.2, IN, 1.3, 2.36, 0.03, BROWN); front.glass(6.6, 9.2, 1.3, 2.36, { cols: 2 });
-  right.box(2.28, 6.5, 3.95, 5.2, 0.03, BROWN); right.glass(2.3, 3.95, 3.97, 5.18, { d: 0.05 }); right.glass(5.6, 6.5, 3.97, 5.18, { d: 0.05 });
-  const row = (y0, y1) => [[-0.15, 4, y0, y1, 4], [8.95, 13.1, y0, y1, 4]]; panels(F, "x", [...row(0.12, 1.36), ...row(1.42, 2.64), [-0.15, 13.1, 2.7, 3.92, 13]]); for (let i = 0; i < 4; i++) pane(4.5 + i * 1.03, 5.4 + i * 1.03, 0.6, 1.75, F); chimney(5.5, 6.05, 0.6, 0.6, 6, 8.1, "#8f9396", "#74787b");
-  front.each([1.2, 4], 1.6, 0.9, 2.34, { cols: 2 }); back.each([1.4, 5, 8.6], 2, 0.05, 2.36, { cols: 2, ledge: null }); left.glass(3.4, 5.4, 4, 5.3, { cols: 2 }); left.each([1.4, 5], 1.4, 0.9, 2.34, { cols: 2 });
-  // The flat roof beside it, with an open place for a car and a room behind a door
-  const g = home(12); g.block(16.12, 18.06, 3.47, 10, 0, 2.42, CREAM); g.block(12.82, 16.2, 9.85, 10, 0, 2.42, CREAM); g.block(12.98, 18.09, 3.44, 10.05, 2.42, 2.74, CREAM); g.block(12.98, 18.12, 3.41, 10.08, 2.74, 2.8, ANTHRACITE, { roofColor: "#8d8a83" }); g.wall([16.12, 3.47], [18.06, 3.47]).entry(0.62, 1.62, 0.02, 2.02, "#5b6166", { handle: 0.78 });
-  return [b.done(557292384, `${REAR}, and the ground floor behind the hedge`), g.done(912698635, "its back", { name: "Garage" })];
 }
