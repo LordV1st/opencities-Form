@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { Effects } from "./air.ts";
-import type { Time } from "./light.ts";
+import type { Hour } from "./light.ts";
 
 export const dome = /* glsl */ `
   uniform sampler2D uDome, uNextDome;
@@ -58,7 +58,7 @@ export function skyUniforms() {
 /** Only the main view paints the dome. Adjacent cities borrow its uniforms. */
 export function skyPictures() {
   const uniforms = skyUniforms();
-  let hour: Time = "afternoon", started = false, closed = false, weather: Pick<Effects, "clouds" | "glow" | "wind"> = { clouds: null, glow: 0, wind: null };
+  let hour: Hour | undefined, started = false, closed = false, weather: Pick<Effects, "clouds" | "glow" | "wind"> = { clouds: null, glow: 0, wind: null };
   let pictures: ReturnType<typeof import("./heaven.ts").heaven> | undefined;
   function reset() {
     pictures?.dispose();
@@ -69,7 +69,7 @@ export function skyPictures() {
   }
   return {
     uniforms,
-    set(t: Time) { hour = t; },
+    set(next: Hour) { hour = next; },
     /** Fills the sky with as much cloud as there really is, and lets the wind move it. */
     air(next: Effects) { weather = next; uniforms.uPlain.value = next.plain; },
     update(renderer: THREE.WebGLRenderer, dt: number, latitude: number, still: boolean, wake: () => void, flow = dt) {

@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { trafficOf } from "./cars.ts";
 import { joined, type Road } from "./traffic.ts";
-import { buildLight, type Time } from "./light.ts";
+import { buildLight, type Daylight } from "./light.ts";
 import { skyPictures } from "./sky.ts";
 import { pairs } from "./facades.ts";
 import { compactOf, letGo } from "./corners.ts";
@@ -642,9 +642,8 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     setHelp(on: boolean) {
       help = on ? 1 : 0;
     },
-    setTime(t: Time) {
-      light.set(t);
-      pictures.set(t);
+    setTime(t: Daylight) {
+      pictures.set(light.set(t));
     },
     setWeather(w: Weather) {
       weather = effectsOf(w);
