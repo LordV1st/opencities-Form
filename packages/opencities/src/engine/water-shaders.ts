@@ -23,8 +23,8 @@ export const holeVertex = /* glsl */ `
 export const holeFragment = /* glsl */ `void main() { gl_FragColor = vec4(1.0); }`;
 
 export const surfaceVertex = /* glsl */ `
-  attribute vec4 aFlow; attribute vec2 aWay; attribute vec4 aTint;
-  varying vec4 vFlow; varying vec2 vWay; varying vec4 vTint; varying vec3 vPos; varying float vDist;
+  attribute vec4 aFlow; attribute vec3 aWay; attribute vec4 aTint;
+  varying vec4 vFlow; varying vec3 vWay; varying vec4 vTint; varying vec3 vPos; varying float vDist;
   void main() {
     vFlow = aFlow; vWay = aWay; vTint = aTint; vPos = position;
     vec4 mv = modelViewMatrix * vec4(position, 1.0);
@@ -53,18 +53,21 @@ export const ripples = /* glsl */ `
   }
 `;
 
-/** The surface of water. `vFlow` is how far along a stream, how far from its middle, how fast it runs (0 in a lake) and how far the shore is, in meters. In a stream that last one counts from the middle. The fourth number of `vTint` is how high the shore stands around it, in tens of meters. */
+/** The surface of water. `vFlow` is how far along the waves of a stream, how far from its middle, how fast it runs (0 in a lake) and how far the shore is, in meters. In a stream that last one counts from the middle. `vWay` is the way the water runs, east and south, and the pace of its waves. The pace is the same along a whole stream: see `currentOf`. The fourth number of `vTint` is how high the shore stands around it, in tens of meters. */
 export const surfaceFragment = /* glsl */ `
   ${fog}
   ${photo}
   ${sunlight}
   ${heaven}
   ${noise}
-  varying vec4 vFlow; varying vec2 vWay; varying vec4 vTint; varying vec3 vPos; varying float vDist;
+  varying vec4 vFlow; varying vec3 vWay; varying vec4 vTint; varying vec3 vPos; varying float vDist;
   ${ripples}
+  /** How far the waves of a stream have moved by now. Anything that runs along with the water counts from this. */
+  float gone;
   /** In a stream the waves run along and stretch. */
-  float brook(vec2 p) { float t = uTime * vFlow.z; return 0.55 * waves.y * soft2(vec2(p.x * 0.7 - t * 0.9, p.y * 1.9)) + 0.45 * waves.z * soft2(vec2(p.x * 1.9 - t * 2.1, p.y * 4.2 + 7.0)); }
+  float brook(vec2 p) { return 0.55 * waves.y * soft2(vec2(p.x * 0.7 - gone * 0.9, p.y * 1.9)) + 0.45 * waves.z * soft2(vec2(p.x * 1.9 - gone * 2.1, p.y * 4.2 + 7.0)); }
   void main() {
+    gone = uTime * vWay.z;
     float runs = step(0.001, vFlow.z), shore = max(0.0, vFlow.w - abs(vFlow.y) * runs), tall = vTint.a * 10.0;
     vec3 eye = normalize(cameraPosition - vPos);
     // Waves are too small to see from far away, where they only blur what is mirrored.
@@ -77,7 +80,7 @@ export const surfaceFragment = /* glsl */ `
       if (runs > 0.5) {
         h = brook(at);
         vec2 g = vec2(brook(at + vec2(e, 0.0)) - h, brook(at + vec2(0.0, e)) - h) / e;
-        slope = (vWay * g.x + vec2(vWay.y, -vWay.x) * g.y) * (0.07 + 0.09 * min(vFlow.z, 2.0));
+        slope = (vWay.xy * g.x + vec2(vWay.y, -vWay.x) * g.y) * (0.07 + 0.09 * min(vFlow.z, 2.0));
       } else {
         h = lake(at);
         slope = vec2(lake(at + vec2(e, 0.0)) - h, lake(at + vec2(0.0, e)) - h) / e * (0.045 + 0.17 * gust) * smoothstep(0.0, 3.0, shore);
@@ -123,7 +126,7 @@ export const surfaceFragment = /* glsl */ `
     c *= mix(1.0, 0.80 + 0.42 * cloud, mix(1.0, 0.4, runs));
     c = mix(c, vec3(0.13, 0.16, 0.24), uDark * (1.0 - uStorm * 0.8) * (1.0 - lit)) * uGround;
     // Light that waves gather on a shallow bed.
-    float net = pow(1.0 - abs(2.0 * soft2(at * vec2(3.1, 3.7) + slope * 3.0 + uTime * 0.35) - 1.0), 6.0);
+    float net = pow(1.0 - abs(2.0 * soft2(at * vec2(3.1, 3.7) + slope * 3.0 + mix(vec2(uTime * 0.35), vec2(-gone * 3.7, 0.0), runs)) - 1.0), 6.0);
     c += vec3(0.08, 0.075, 0.05) * net * (1.0 - deep) * (1.0 - deep) * lit * (1.0 - smoothstep(12.0, 45.0, vDist)) * uBeam * (1.0 - uStorm);
 
     c = mix(c, mirror, clamp(glance * mix(0.92, 0.75, uStorm) + 0.05 * gust * (1.0 - runs), 0.0, 1.0));
@@ -133,7 +136,7 @@ export const surfaceFragment = /* glsl */ `
     c += uGlare * step(0.985, dots2(floor(at * 7.0) + floor(uTime * 5.0))) * pow(sun, 9.0) * 0.6 * gust * lit * (1.0 - uStorm) * (1.0 - smoothstep(20.0, 140.0, vDist)) * (1.0 - runs);
 
     // White water where a stream drops, and lines of foam along the current.
-    float fast = smoothstep(0.9, 2.2, vFlow.z) * runs, line = soft2(vec2(vFlow.x * 0.55 - uTime * vFlow.z * 0.9, vFlow.y * 5.5));
+    float fast = smoothstep(0.9, 2.2, vFlow.z) * runs, line = soft2(vec2(vFlow.x * 0.55 - gone * 0.9, vFlow.y * 5.5));
     float foam = fast * smoothstep(0.58, 0.86, line * 0.75 + 0.35 * h) + 0.22 * runs * smoothstep(0.74, 0.9, line) * smoothstep(0.35, 0.9, vFlow.z);
     c = mix(c, vec3(0.86, 0.88, 0.86) * uGround * mix(0.7, 1.0, lit), foam * 0.75 * seen);
     // Ice along the shore when it snows.

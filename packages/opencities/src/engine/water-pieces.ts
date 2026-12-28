@@ -83,15 +83,27 @@ function digStream(out: Shape, land: Ground, ground: Ground, { kind, cuts, ends 
   }
 }
 
-const SURFACE = { position: 3, aFlow: 4, aWay: 2, aTint: 4 };
+const SURFACE = { position: 3, aFlow: 4, aWay: 3, aTint: 4 };
+/** How the water runs along a stream: how fast at each cut, how far along the waves each lies, and the one `pace` at which all of them pass. */
+export type Current = { speed: number[]; waves: number[]; pace: number };
+/**
+ * Where water is faster its waves are longer, so along the whole stream they can pass at one pace. If the shader moved them by each spot's own speed,
+ * they would be pushed together more and more where a stream gets faster, and after a minute they would run uphill there.
+ */
+export function currentOf({ kind, cuts }: Pick<Stream, "kind" | "cuts">): Current {
+  // Steeper streams run faster. These speeds are typical, nobody measured them.
+  const speed = cuts.map((_, i) => { const a = cuts[Math.max(0, i - 3)], b = cuts[Math.min(cuts.length - 1, i + 3)], drop = Math.max(0, (a.level - b.level) / Math.max(4, b.s - a.s)); return Math.min(2.6, 0.22 + 0.13 * kind + 9 * Math.sqrt(drop) * (kind ? 1 : 0.6)); });
+  const steps = cuts.slice(1).map((c, i) => ({ long: c.s - cuts[i].s, fast: (speed[i] + speed[i + 1]) / 2 })), pace = steps.reduce((s, { long }) => s + long, 0) / steps.reduce((s, { long, fast }) => s + long / fast, 0) || speed[0], waves = [0];
+  // Waves of very different lengths would look like different water.
+  for (const { long, fast } of steps) waves.push(waves.at(-1)! + long * Math.min(2, Math.max(0.5, pace / fast)));
+  return { speed, waves, pace };
+}
 /** The water of a stream. */
-function fillStream(out: Shape, land: Ground, { kind, cuts }: Stream, from: number, to: number) {
+function fillStream(out: Shape, land: Ground, { cuts }: Stream, { speed, waves, pace }: Current, from: number, to: number) {
   for (let i = from; i <= to; i++) {
-    const c = cuts[i], a = cuts[Math.max(0, i - 3)], b = cuts[Math.min(cuts.length - 1, i + 3)], drop = Math.max(0, (a.level - b.level) / Math.max(4, b.s - a.s));
-    // Steeper streams run faster. These speeds are typical, nobody measured them.
-    const speed = Math.min(2.6, 0.22 + 0.13 * kind + 9 * Math.sqrt(drop) * (kind ? 1 : 0.6)), up = (land(c.x + c.nx * c.tl, c.z + c.nz * c.tl) + land(c.x - c.nx * c.tr, c.z - c.nz * c.tr)) / 2 - c.level;
-    const tint = [...TINT, Math.min(255, (up + 0.35) * 25.5)], way = [-c.nz, c.nx], half = (c.wl + c.wr) / 2, k = out.count;
-    for (const [d, side] of [[c.wl + 0.06, half], [-c.wr - 0.06, -half]]) out.add({ position: [c.x + c.nx * d, c.level, c.z + c.nz * d], aFlow: [c.s, side, speed, half], aWay: way, aTint: tint });
+    const c = cuts[i], up = (land(c.x + c.nx * c.tl, c.z + c.nz * c.tl) + land(c.x - c.nx * c.tr, c.z - c.nz * c.tr)) / 2 - c.level;
+    const tint = [...TINT, Math.min(255, (up + 0.35) * 25.5)], way = [-c.nz, c.nx, pace], half = (c.wl + c.wr) / 2, k = out.count;
+    for (const [d, side] of [[c.wl + 0.06, half], [-c.wr - 0.06, -half]]) out.add({ position: [c.x + c.nx * d, c.level, c.z + c.nz * d], aFlow: [waves[i], side, speed[i], half], aWay: way, aTint: tint });
     if (i > from) out.index.push(k - 2, k, k - 1, k - 1, k, k + 1);
   }
 }
@@ -137,7 +149,7 @@ function fillLake(out: Shape, land: Ground, lake: Lake) {
   const corner = shared((x, z) => {
     let far = beside(shore, x, z);
     for (const r of islands) far = holds(r, x, z) ? 0 : Math.min(far, beside(r, x, z));
-    return out.add({ position: [x, level, z], aFlow: [0, 0, 0, far], aWay: [1, 0], aTint: [...calm, tall] });
+    return out.add({ position: [x, level, z], aFlow: [0, 0, 0, far], aWay: [1, 0, 0], aTint: [...calm, tall] });
   });
   for (const cell of squared(shore, Math.max(4, Math.min(16, Math.sqrt(size) / 11)))) { const at = cell.map(corner); for (const t of fan(cell)) out.index.push(...t.map((i) => at[i])); }
 }
@@ -283,7 +295,7 @@ export function waterPieces({ water: { streams, lakes, bridges: every }, land, g
   const sheet = (shape: THREE.BufferGeometry | null, ...coats: Sheet["coats"]): Sheet[] => (shape ? [{ shape, coats }] : []);
   const lay = (runs: Run[], lakes: Lake[], bridges: Bridge[]) => {
     const mark = opened(), keep = opened(), surface = shape(SURFACE);
-    for (const { stream, from, to } of runs) { openStream(mark, land, stream.cuts, from, to); fillStream(surface, land, stream, from, to); }
+    for (const { stream, from, to } of runs) { openStream(mark, land, stream.cuts, from, to); fillStream(surface, land, stream, currentOf(stream), from, to); }
     for (const l of lakes) { openLake(mark, land, l, own); closeIslands(keep, land, l); fillLake(surface, land, l); }
     for (const b of bridges) closeBridge(keep, land, b);
     return [...sheet(mark.done(), ["mark", 0.1], ["far", 0.3]), ...sheet(keep.done(), ["keep", 0.2]), ...sheet(surface.done(), ["surface", 0.6])];
