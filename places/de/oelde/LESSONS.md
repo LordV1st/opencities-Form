@@ -198,3 +198,4 @@ The map began as a square of 6 km around the market square, and the villages of 
 - **Say `fine: 0.004` when signs stand 6 mm in front of a wall.** Without it, corners are rounded to 8 mm in the full file too.
 - **A bottle on a shelf needs only its front.** `turned` takes `from` and `sweep` for that. Half bottles and open ridge tiles saved a third of the triangles.
 - **Draw a house in scaffolding as it will be,** and say in `notes` which sides no photo shows.
+- **Give a gate to every model whose outline covers it.** A model's outline has no dents, so the one around the hall and its wings also covers the bridge with the sign. Only the bridge's own model had `gates` at first, and people stopped at a wall that nobody could see. Walk through each way once, from both sides.

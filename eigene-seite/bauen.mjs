@@ -53,7 +53,9 @@ const { maintainers: _, ...own } = place;
 const edits = json(join(from, "edits.json"));
 // A home that has no name but its address is only "Haus" on the page, as the privacy notice says.
 const streets = streetsOf(json(join(from, "road-facts.json"))), home = (id) => isHome(edits.buildings[id]?.name ?? "", streets);
-for (const name of ["edits.json", "edits-light.json"]) { const { businesses, ...e } = discreet(json(join(from, name)), streets, (id) => madeFrom(edits.buildings[id] ?? {})); writeFileSync(join(to, name), JSON.stringify({ ...e, businesses: businesses.map(({ by: _, ...b }) => b) })); }
+// The word for a rebuilt house also has to stand here for a 3D model, because a home is left out of `names` below.
+const drawn = new Set((json(join(from, "scene.json")).models ?? []).map((m) => m.id));
+for (const name of ["edits.json", "edits-light.json"]) { const { businesses, ...e } = discreet(json(join(from, name)), streets, (id) => (drawn.has(id) ? REBUILT : madeFrom(edits.buildings[id] ?? {}))); writeFileSync(join(to, name), JSON.stringify({ ...e, businesses: businesses.map(({ by: _, ...b }) => b) })); }
 // The register's numbers lead to the names of owners, who are often private people. The page only has to tell the plants apart, so it gets plain numbers instead.
 for (const [name, list] of [["turbines.json", "turbines"], ["solar.json", "plants"]]) { const { moved, ...file } = json(join(from, name)); writeFileSync(join(to, name), JSON.stringify({ ...file, [list]: file[list].map((p, i) => ({ ...p, id: String(i + 1) })) })); }
 // Shops that closed lose their sign, others get their new name, and a house that people moved out of loses its name, until the map says so too.
@@ -78,7 +80,6 @@ cpSync(join(root, "site/public/drive/car.bin"), join(out, "drive/car.bin"));
 
 // Addresses and websites of buildings that have a name on the map, and which of them are 3D models. edits.json says the same for the other rebuilt ones. "2 Wibbeltstraße" is written the other way round here.
 const about = json(join(source, "about.json")).buildings;
-const drawn = new Set((json(join(from, "scene.json")).models ?? []).map((m) => m.id));
 const names = Object.fromEntries([...new Set([...Object.keys(edits.buildings).filter((id) => !home(id)), ...Object.keys(facts).filter((id) => facts[id].name)])].flatMap((id) => {
   const address = about[id]?.address?.replace(/^(\d+\s?[a-z]?(?:(?:[-–]|, )\d+\s?[a-z]?)*) (.+)$/i, "$2 $1"), website = about[id]?.website ?? facts[id]?.website;
   const made = drawn.has(id) ? REBUILT : null;
