@@ -29,7 +29,9 @@ export const THINGS = Object.keys(ROWS);
 /** The same for what stands along a line, without the line. */
 const LONG = {
   fences: ({ kind = "wires", tall = 1.2 }) => [numberOf(FENCES, kind), Math.round(tall * 10)],
-  hedges: ({ kind = "beech", tall = 1.5, wide = 0.8, loose }) => [numberOf(HEDGES, kind), ...tenths([tall, wide]), loose ? 1 : 0],
+  hedges: ({ kind = "beech", tall = 1.5, wide = 0.8 }) => [numberOf(HEDGES, kind), ...tenths([tall, wide])],
+  // A list of their own for what nobody clips, so that a page that is still open from before finds its hedges where they were.
+  shrubs: ({ kind = "cotoneaster", tall = 0.8, wide = 1.5 }) => [numberOf(HEDGES, kind), ...tenths([tall, wide])],
 };
 /** How many numbers each of them has before its line. */
 export const HEADS = Object.fromEntries(Object.entries(LONG).map(([k, row]) => [k, row({}).length]));

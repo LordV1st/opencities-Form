@@ -5,6 +5,7 @@ import { bumps, bushShell, hedgeShell, SHOOT_NUMBERS, shootsOn } from "../src/en
 import { chanceOf } from "../src/engine/hedge-pictures.ts";
 import { LAMPS, lampBy } from "../src/engine/lamp-kinds.ts";
 import { PART, SHAPES } from "../src/engine/street-thing-shapes.ts";
+import { inShrubs } from "../src/engine/street-things.ts";
 
 const slope = (x, z) => 80 + 0.08 * x - 0.03 * z, bend = { wide: 0.8, tall: 1.6, line: [[0, 0], [9, 1], [10, 8]] }, kinds = Object.entries(HEDGES);
 /** What a skin encloses, in cubic meters. It is only positive when its triangles look outward. */
@@ -70,4 +71,14 @@ test("every kind of lamp has a shape, and one without a kind looks as before", (
     assert.ok(Math.abs((Math.min(...lit) + Math.max(...lit)) / 2 - out) < 0.1, `the light of ${name} is ${(Math.min(...lit) + Math.max(...lit)) / 2} m out`);
   }
   assert.deepEqual([4, 5.4, 5.5, 9].map((tall) => Object.values(LAMPS)[lampBy(tall)].shape), ["postLamp", "postLamp", "armLamp", "armLamp"]);
+});
+
+test("people walk past the low ends of shrubs that nobody clips, and not through their middle", () => {
+  const rounds = inShrubs({ kind: 8, tall: 0.8, wide: 3, loose: true, line: [[0, 0], [6, 0], [6, 0], [6, 6]] }), in_ = (x, z, room = 0.25) => rounds.some((r) => Math.hypot(r.x - x, r.z - z) < r.r + room);
+  assert.ok(rounds.length < 80, `${rounds.length} rounds`);
+  for (const [x, z] of [[3, 0], [3, 1], [3, -1], [6, 3], [4.7, 1.3]]) assert.ok(in_(x, z), `${x}, ${z}`);
+  for (const [x, z] of [[-0.3, 0], [0.1, 1.4], [3, 1.8], [3, -1.8], [6, 6.3]]) assert.ok(!in_(x, z), `${x}, ${z}`);
+  assert.ok(rounds.every((r) => r.r <= 0.5 && r.tall > 0 && r.tall <= 0.8));
+  assert.ok(rounds.find((r) => Math.abs(r.x - 3) < 0.5 && Math.abs(r.z) < 0.1).tall > 0.7);
+  assert.deepEqual(inShrubs({ kind: 8, tall: 0.8, wide: 0, loose: true, line: [[1, 1], [1, 1]] }), []);
 });

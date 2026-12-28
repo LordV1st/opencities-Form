@@ -27,6 +27,8 @@ export const FLOOR = 4.05;
 export const CUT = { far: -10.6, wall: -5.3, inside: -0.2, south: -8.2, corner: 34.85, north: 45.5 };
 /** The stairs along the annex: where they start and end, how high they are at both ends, and how many steps they have. */
 export const STEPS = { x0: -2.1, x1: WEST, y0: 36.28, y1: 42.57, high: 4.04, low: 0.78, n: 20 };
+/** Each step: where its front is, how high its tread is, and where the tread ends. The last one is the parking lot itself. */
+export function treads() { const { y0, y1, high, low, n } = STEPS, rise = (high - low) / n, run = (y1 - y0) / (n - 1); return Array.from({ length: n }, (_, i) => ({ y: y0 + i * run, z: high - (i + 1) * rise, to: y0 + (i + 1) * run, rise })); }
 /** How high the parking lot is meant to be. At the edges of the cut it meets the map's own ground. */
 function slope([x, y]) {
   const own = S.ground([x, y]); if (x <= CUT.far || y <= CUT.south || y >= CUT.north) return own;
@@ -40,9 +42,10 @@ const level = sunk(natural, [{ edge: rect(CUT.far, 1, CUT.south, CUT.north), flo
 export const lot = ([x, y]) => level(x, y);
 /** The cuts: the lot with the stairs, and the foot of the wall on the other side of the house. */
 const PITS = (() => {
-  const { far, wall, inside, south, corner, north } = CUT, { y0, y1, high, low } = STEPS, east = [EAST - 0.2, 19.3, 20.6], back = [SPLIT - 0.06, 36, 37.4], foot = ([x, y]) => (x > 19.5 || y > 37 ? S.ground([x, y]) : 1.1);
+  // Under each step the floor is flat too, and ends a little below and behind it, so that nothing of it shows.
+  const { far, wall, inside, south, corner, north } = CUT, { y0, y1 } = STEPS, hidden = 0.02, stair = treads().slice(0, -1).map(({ y, z, to }) => rect(SIDE, inside, y - hidden, to - hidden).map((p) => [...p, z - hidden])), east = [EAST - 0.2, 19.3, 20.6], back = [SPLIT - 0.06, 36, 37.4], foot = ([x, y]) => (x > 19.5 || y > 37 ? S.ground([x, y]) : 1.1);
   return [
-    { name: "Parking lot of Workout Fitness", edge: [[far, south], [wall, south], [wall, corner], [SIDE, corner], [SIDE, y0], [inside, y0], [inside, north], [far, north]], floor: [...floor(ACROSS, ALONG, lot), ...floor([...ACROSS, SIDE], BEHIND, lot), ...floor([SIDE, inside], [y0, y1], ([, y]) => mix(high, low, (y - y0) / (y1 - y0))), ...floor([SIDE, inside], [y1, 44, north], lot)] },
+    { name: "Parking lot of Workout Fitness", edge: [[far, south], [wall, south], [wall, corner], [SIDE, corner], [SIDE, y0 - hidden], [inside, y0 - hidden], [inside, north], [far, north]], floor: [...floor(ACROSS, ALONG, lot), ...floor([...ACROSS, SIDE], BEHIND, lot), ...stair, ...floor([SIDE, inside], [y1 - hidden, 44, north], lot)] },
     { name: "Foot of the wall east of Workout Fitness", edge: rect(east[0], east[2], back[0], back[2]), floor: floor(east, back, foot) },
   ];
 })();

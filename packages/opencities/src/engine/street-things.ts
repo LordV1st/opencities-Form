@@ -9,6 +9,7 @@ import { faceOf, sheetOf, SIGNS } from "./street-signs.ts";
 
 /** A spot in tenths of a meter east and north of the middle of the map, and the compass direction that the thing looks. */
 type At = [east: number, north: number, turn: number];
+type LongRow = [kind: number, tall: number, wide: number, ...line: number[]];
 /** The file `street-things.json`. `usual` holds lamps that nobody mapped, at usual distances along lit streets. */
 export type StreetThingsFile = {
   source: string; license: string; read: string; skip: Record<string, string>;
@@ -16,8 +17,8 @@ export type StreetThingsFile = {
   guides: [number, number, bikes: number, ...ways: number[]][]; boards: [...At, name: string][]; signs: [...At, ...plates: string[]][]; signals: [number, number][];
   /** Fences that someone added by hand: the place of their kind in `FENCES`, how tall they are in tenths of a meter, and their line. */
   fences?: [kind: number, tall: number, ...line: number[]][];
-  /** Hedges and round bushes: the place of their kind in `HEDGES`, and their size in tenths of a meter. `loose` is 1 for shrubs that nobody clips. `foot` is how far the leaves of a bush start above the ground. */
-  hedges?: [kind: number, tall: number, wide: number, loose: number, ...line: number[]][]; bushes?: [east: number, north: number, kind: number, tall: number, wide: number, foot: number][];
+  /** Hedges, shrubs that nobody clips, and round bushes: the place of their kind in `HEDGES`, and their size in tenths of a meter. `foot` is how far the leaves of a bush start above the ground. */
+  hedges?: LongRow[]; shrubs?: LongRow[]; bushes?: [east: number, north: number, kind: number, tall: number, wide: number, foot: number][];
 };
 type Host = { file: StreetThingsFile; ground: Ground; scene: THREE.Scene; uniforms: Record<string, THREE.IUniform>; defines: Record<string, unknown>; small: boolean; dense: () => number; wake: () => void };
 export type StreetThings = ReturnType<typeof streetThingsOf>;
@@ -27,6 +28,21 @@ type Copy = { shape: ShapeName; x: number; z: number; up: number; turn: number; 
 /** How far away things are drawn, how far someone moves before they are chosen again, and how far away the map must be to leave them all out. */
 const LIT = 520, REST = 260, AGAIN = 36, HIGH = 900;
 const POSTS: ShapeName[] = [...Object.values(LAMPS).map((l) => l.shape), "post", "darkPost", "squarePost", "stem"];
+
+/** What people bump into in shrubs that nobody clips, which end low and narrow and follow a bank to both sides: small rounds beside each other, each on the ground at its own spot. */
+export function inShrubs({ line, wide, tall }: Hedge) {
+  const ways = line.slice(1).map(([x, z], i) => { const [ax, az] = line[i]; return { ax, az, dx: x - ax, dz: z - az, l: Math.hypot(x - ax, z - az) }; }).filter((w) => w.l > 0), all = ways.reduce((s, w) => s + w.l, 0), half = wide / 2, rounds: { x: number; z: number; r: number; tall: number }[] = [];
+  let before = 0;
+  for (const { ax, az, dx, dz, l } of ways) {
+    const n = Math.max(1, Math.ceil(l / 0.8));
+    for (let k = 0; k < n; k++) {
+      const at = ((k + 0.5) / n) * l, rest = Math.min(before + at, all - before - at), end = Math.min(1, rest / half), out = half * Math.sqrt(end * (2 - end)), r = Math.min(0.5, out, rest), many = Math.ceil((out - r) / 0.8);
+      for (let o = -many; o <= many; o++) { const aside = many ? (o / many) * (out - r) : 0, high = tall * (1 - (Math.abs(aside) / half) ** 2.5) ** 0.4; rounds.push({ x: ax + (dx * at - dz * aside) / l, z: az + (dz * at + dx * aside) / l, r, tall: high * (0.05 + 0.95 * (out / half)) }); }
+    }
+    before += l;
+  }
+  return rounds;
+}
 
 /** The lamps, benches and signs beside the streets. Only those near the eye are drawn. */
 export function streetThingsOf({ file, ground, scene, uniforms, defines: known, small, dense, wake }: Host) {
@@ -89,9 +105,10 @@ export function streetThingsOf({ file, ground, scene, uniforms, defines: known, 
   }
 
   // People can't walk through a hedge. Its leaves are drawn by a part of their own, which only places with hedges load.
-  const hedges = (file.hedges ?? []).map(([kind, tall, wide, loose, ...line]): Hedge => ({ kind, tall: tall / 10, wide: wide / 10, loose: loose === 1, line: spotsOf(line) }));
+  const rowsOf = (list: LongRow[] = [], loose = false) => list.map(([kind, tall, wide, ...line]): Hedge => ({ kind, tall: tall / 10, wide: wide / 10, loose, line: spotsOf(line) })), hedges = [...rowsOf(file.hedges), ...rowsOf(file.shrubs, true)];
   const bushes = (file.bushes ?? []).map(([e, n, kind, tall, wide, foot]): Bush => { const [x, z] = at(e, n); return { x, z, kind, tall: tall / 10, wide: wide / 10, foot: foot / 10 }; });
-  for (const { line, wide, tall } of hedges) for (let i = 1; i < line.length; i++) { const [[ax, az], [bx, bz]] = [line[i - 1], line[i]], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / (wide * 0.6))); for (let k = 0; k <= n; k++) solid.push({ x: ax + ((bx - ax) * k) / n, z: az + ((bz - az) * k) / n, r: wide / 2, tall }); }
+  for (const hedge of hedges) if (hedge.loose) solid.push(...inShrubs(hedge));
+  for (const { line, wide, tall, loose } of hedges) if (!loose) for (let i = 1; i < line.length; i++) { const [[ax, az], [bx, bz]] = [line[i - 1], line[i]], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / (wide * 0.6))); for (let k = 0; k <= n; k++) solid.push({ x: ax + ((bx - ax) * k) / n, z: az + ((bz - az) * k) / n, r: wide / 2, tall }); }
   // Under leaves that start above people's heads, only the stem is in the way. The shape of a stem is a meter high, so a shorter one is pressed down.
   for (const { x, z, wide, tall, foot } of bushes) { solid.push({ x, z, r: foot > 1.9 ? 0.06 : wide * 0.42, tall: foot + tall }); if (foot) { const high = foot + tall * 0.4; copies.push({ shape: "stem", x, z, up: 0, turn: 0, own: [Math.max(1, high), 0, 0, 0], far: REST, size: [1, Math.min(1, high)] }); } }
   let green: import("./hedges.ts").Hedges | null = null, over = false;

@@ -102,16 +102,17 @@ test("extras come together with what the commands made", () => {
 });
 test("extras add hedges and bushes, and a lamp takes the place of the one that the map has there", () => {
   const things = { lamps: [[0, 0, 0, 4], [300, 0, 0, 4]], usual: [[100, 50, 0, 4.5], [600, 0, 0, 4.5]] };
-  const extras = [{ hedges: [{ line: [earth(0, 0), earth(5, 0), earth(5, 8)], kind: "yew", tall: 1.2, wide: 0.6 }, { line: [earth(1, 1), earth(2, 1)], loose: true }], bushes: [{ at: earth(3, 4), kind: "privet", tall: 2, wide: 1.5, foot: 0.4 }], lamps: [{ at: earth(1, 0), facing: 90, kind: "dish", tall: 4.6 }, { at: earth(20, 0), facing: 180, tall: 8, near: 12 }] }];
+  const extras = [{ hedges: [{ line: [earth(0, 0), earth(5, 0), earth(5, 8)], kind: "yew", tall: 1.2, wide: 0.6 }, { line: [earth(1, 1), earth(2, 1)] }], shrubs: [{ line: [earth(0, 9), earth(6, 9)], kind: "cotoneaster", tall: 0.7, wide: 3 }], bushes: [{ at: earth(3, 4), kind: "privet", tall: 2, wide: 1.5, foot: 0.4 }], lamps: [{ at: earth(1, 0), facing: 90, kind: "dish", tall: 4.6 }, { at: earth(20, 0), facing: 180, tall: 8, near: 12 }] }];
   const made = thingsWith(things, extras, CENTER);
-  assert.deepEqual(made.hedges, [[3, 12, 6, 0, 0, 0, 50, 0, 50, 80], [0, 15, 8, 1, 10, 10, 20, 10]]);
+  assert.deepEqual(made.hedges, [[3, 12, 6, 0, 0, 50, 0, 50, 80], [0, 15, 8, 10, 10, 20, 10]]);
+  assert.deepEqual(made.shrubs, [[8, 7, 30, 0, 90, 60, 90]]);
   assert.deepEqual(made.bushes, [[30, 40, 2, 20, 15, 4]]);
   assert.deepEqual([made.lamps, made.usual], [[[10, 0, 90, 4.6, 2], [200, 0, 180, 8]], [[600, 0, 0, 4.5]]], "the first stands within 2 m, and the other two within the 12 m that the entry names");
   const street = [{ lamps: [{ in: square(30, 0, 5), kind: "dish", tall: 5 }] }], said = thingsWith(things, street, CENTER);
   assert.deepEqual([said.lamps, said.usual], [[[0, 0, 0, 4], [300, 0, 0, 5, 2]], things.usual], "an outline only changes how the lamps inside it look");
   const slips = (x) => checkExtras({ id: "a", name: "A", by: "someone", checked: "2026-12-27", notes: "A photo.", ...x }, "a.json", { center: CENTER, reach: 150 }).length;
   assert.deepEqual([street[0], { lamps: [{ in: square(30, 0, 5) }] }, { lamps: [{ in: [earth(0, 0)], kind: "dish" }] }].map(slips), [0, 1, 1]);
-  assert.deepEqual([extras[0], { hedges: [{ line: [earth(0, 0), earth(5, 0)], kind: "wires" }] }, { hedges: [{ line: [earth(0, 0)] }] }, { hedges: [{ line: [earth(0, 0), earth(5, 0)], wide: 9 }] }, { bushes: [{ at: earth(0, 0), kind: "oak" }] }, { lamps: [{ at: earth(0, 0), facing: 0, kind: "yew" }] }, { lamps: [{ at: earth(0, 0), facing: 0, near: 99 }] }, { hedges: [{ line: [earth(0, 0), earth(5, 0)], loose: "yes" }] }, { fences: [{ line: [earth(0, 0), earth(5, 0)], loose: true }] }].map(slips), [0, 1, 1, 1, 1, 1, 1, 1, 1]);
+  assert.deepEqual([extras[0], { hedges: [{ line: [earth(0, 0), earth(5, 0)], kind: "wires" }] }, { hedges: [{ line: [earth(0, 0)] }] }, { hedges: [{ line: [earth(0, 0), earth(5, 0)], wide: 9 }] }, { bushes: [{ at: earth(0, 0), kind: "oak" }] }, { lamps: [{ at: earth(0, 0), facing: 0, kind: "yew" }] }, { lamps: [{ at: earth(0, 0), facing: 0, near: 99 }] }, { shrubs: [{ line: [earth(0, 0), earth(5, 0)], kind: "oak" }] }].map(slips), [0, 1, 1, 1, 1, 1, 1, 1]);
 });
 test("a tree that stands there already only gets the shape", () => {
   assert.deepEqual([...treesWith(Int16Array.from([20, 0, 120]), [{ trees: [{ at: earth(10.6, 0), tall: 5, shape: "oval" }] }], CENTER)], [20, 0, 7120]);

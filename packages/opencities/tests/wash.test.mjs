@@ -37,6 +37,21 @@ test("colors lie on the ground as it is drawn, turn into the next ones and fade 
   assert.equal(wash.step(9, 0, 900), false);
 });
 
+test("where the ground is cut open, colors end with it and lie on the floor below", () => {
+  const cut = { uPit: { value: [] }, uPitBox: { value: [] }, uPitEnd: { value: [4] } }, ground = new THREE.ShaderMaterial({ defines: { PITS: 4, PIT_BOXES: 1 }, uniforms: cut }), mesh = new THREE.Group(), below = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.ShaderMaterial()), scene = new THREE.Scene(), defines = {};
+  mesh.add(new THREE.Mesh(new THREE.BufferGeometry(), ground), below);
+  const wash = washOf({ scene, terrain: { mesh, material: ground, below }, defines, uniforms: {}, spot: () => [0, 0], still: true, wake() {} }), { children: coats } = scene.children[0];
+  wash.show(picture([255, 0, 0, 255]));
+  wash.step(1, 1, 1.7);
+  assert.deepEqual(coats.map((o) => [o.geometry === below.geometry, o.material.defines.PITS, o.material.visible]), [[true, undefined, true], [true, undefined, false], [false, 4, true], [false, 4, false]]);
+  assert.ok(coats[0].material.uniforms === coats[2].material.uniforms && coats[2].material.uniforms.uPitEnd === cut.uPitEnd, "both show the same picture");
+  assert.deepEqual(defines, {}, "nothing else in the city hears of the cut");
+  let gone = 0;
+  for (const { material } of coats) material.addEventListener("dispose", () => gone++);
+  wash.dispose();
+  assert.deepEqual([scene.children.length, gone], [0, 4]);
+});
+
 test("air drifts only over a picture that has some, and comes to rest slowly", () => {
   const { wash, own } = made(false), drift = { wide: 1, high: 1, flow: Uint8Array.from([255, 128, 200, 0]), color: "#ffffff" };
   wash.show(picture([0, 0, 255, 255], drift));

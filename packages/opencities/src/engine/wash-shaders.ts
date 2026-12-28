@@ -1,7 +1,8 @@
-import { fog } from "./shaders.ts";
+import { fog, opened } from "./shaders.ts";
 
 export const washFragment = /* glsl */ `
   ${fog}
+  ${opened}
   uniform sampler2D uFrom, uTo, uDrift, uNoise; uniform vec4 uFromBox, uToBox, uDriftBox; uniform vec3 uMist, uMark; uniform float uTurn, uBlows, uTime, uSee, uBehind;
   varying vec3 vPos; varying float vDist;
   /** Rounds off the pixels of a picture, which are as large as a house: a smooth curve through four by four of them, in four looks. Past its edge there is nothing. */
@@ -19,6 +20,9 @@ export const washFragment = /* glsl */ `
     return smoothstep(0.42, 0.7, sum / 7.0);
   }
   void main() {
+    #ifdef PITS
+    if (inPit(vPos.xz)) discard;
+    #endif
     // Behind a house or a tree there is its ground only for someone who looks down. From the side it would be the ground far behind.
     // Close by, the colors let the streets show through, so that people find their way.
     float down = normalize(cameraPosition - vPos).y, see = uSee * mix(1.0, smoothstep(0.25, 0.6, down), uBehind) * mix(0.66, 1.0, smoothstep(400.0, 2600.0, vDist)) * (1.0 - 0.75 * smoothstep(uFar * 0.32, uFar * 1.25, vDist));

@@ -6,7 +6,7 @@ import { long, painting } from "./oelde-marienhospital-kit.mjs";
 import { edging, hoop, pave, pieces, twigs } from "./oelde-rathaus-things.mjs";
 import { rect } from "./oelde-tools.mjs";
 import { clear, steps } from "./oelde-stadtwerke-kit.mjs";
-import { BAND, EAST, L as BASE, lot, MAST, MASTS, NORTH, S, SPLIT, STEPS, WEST, ZERO } from "./oelde-workout-kit.mjs";
+import { BAND, EAST, L as BASE, lot, MAST, MASTS, NORTH, S, SPLIT, STEPS, treads, WEST, ZERO } from "./oelde-workout-kit.mjs";
 
 const { cos, floor, max, min, sin } = Math;
 
@@ -60,9 +60,10 @@ function walls(P) {
 }
 /** The stairs, one step for each tread. */
 function stairs(P) {
-  const { x0, x1, y0, y1, high, low, n } = STEPS, [rise, run] = [(high - low) / n, (y1 - y0) / (n - 1)];
-  if (P.light) return P.plate(S, L.steps, rect(x0, x1, y0, y1), (x, y) => high + ((y - y0) / (y1 - y0)) * (low - high));
-  for (let i = 0; i < n; i++) { const y = y0 + i * run, z = high - i * rise, f = P.wall(S, [x1, y], [x0, y]); f.pane(L.steps, 0, f.long, z - rise - 0.02, z); if (!P.phone) { f.box(L.steps, 0, f.long, z - 0.04, z, 0, 0.02, { skip: "lr" }); f.pane(L.night, 0, f.long, z - 0.048, z - 0.04, 0.004); } if (i < n - 1) P.plate(S, L.steps, rect(x0, x1, y, y + run), z - rise); }
+  const { x0, x1, y0, y1, high, low } = STEPS, all = treads();
+  // From far away they are one slope from edge to edge.
+  if (P.light) return P.plate(S, L.steps, rect(x0, x1, y0, y1), (x, y) => high + ((y - y0) / (y1 - y0)) * (low + all[0].rise - high));
+  for (const [i, { y, z, to, rise }] of all.entries()) { const top = z + rise, f = P.wall(S, [x1, y], [x0, y]); f.pane(L.steps, 0, f.long, z - 0.02, top); if (!P.phone) { f.box(L.steps, 0, f.long, top - 0.04, top, 0, 0.02, { skip: "lr" }); f.pane(L.night, 0, f.long, top - 0.048, top - 0.04, 0.004); } if (i < all.length - 1) P.plate(S, L.steps, rect(x0, x1, y, to), z); }
 }
 /** Dark posts on the wall with three thin wires, which white clamps hold. */
 function railing(P) {
