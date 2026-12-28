@@ -234,8 +234,8 @@ export function busesOf({ file, ground, scene, uniforms, defines = {}, small = f
   };
   const step = (dt: number, look: THREE.Vector3, distance: number, street: Street | null, eye = look) => {
     time.value += dt; clock += dt * speed;
-    // A tab that slept for a while catches up at once. For people who prefer less motion the buses stand still, and move on once half a minute has passed.
-    if (!set && (!dt || Math.abs(clock - looked) > 5)) { const now = shownAt(secondsIn(file.timeZone), service); if (Math.abs(now - clock) > (dt ? 4 : 30)) { clock = now; moving.clear(); } looked = clock; }
+    // A tab that slept for a while catches up at once. For people who prefer less motion the buses stand still, and move on once half a minute has passed. Whoever held the city still sees them catch up as soon as it goes on.
+    if (!set && (!dt || Math.abs(clock - looked) > 5)) { const now = shownAt(secondsIn(file.timeZone), service); if (Math.abs(now - clock) > (dt ? 4 : 30)) { clock = now; moving.clear(); } looked = dt ? clock : -Infinity; }
     if (clock > service[1]) clock = shownAt(clock, service);
     const live = tripsAt(file, clock), keys = new Set(live.map((t) => `${t.route}:${t.start}`)), all = cars();
     for (const t of live) {

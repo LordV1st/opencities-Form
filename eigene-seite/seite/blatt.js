@@ -20,12 +20,16 @@ const put = (el, ...parts) => {
   const next = el.cloneNode();
   next.append(...parts);
   if (next.innerHTML === el.innerHTML) return;
-  const [kept, fresh] = [el, next].map((box) => box.querySelector(":scope > .slider")), [now, then] = [kept, fresh].map((box) => box?.querySelector("input"));
-  if (!now || !then || now.max !== then.max) return refill(el, [...next.childNodes], $("title"));
-  const rest = [...next.childNodes], at = rest.indexOf(fresh);
-  now.value = then.value;
-  now.setAttribute("aria-valuetext", then.getAttribute("aria-valuetext"));
-  refill(el, () => { for (const part of [...el.childNodes]) if (part !== kept) part.remove(); kept.before(...rest.slice(0, at)); kept.after(...rest.slice(at + 1)); }, $("title"));
+  refill(el, () => {
+    const [kept, fresh] = [el, next].map((box) => box.querySelector(":scope > .slider")), [now, then] = [kept, fresh].map((box) => box?.querySelector("input"));
+    if (!now || !then || now.max !== then.max) return el.replaceChildren(...next.childNodes);
+    const all = [...next.childNodes], at = all.indexOf(fresh);
+    now.value = then.value;
+    now.setAttribute("aria-valuetext", then.getAttribute("aria-valuetext"));
+    for (const part of [...el.childNodes]) if (part !== kept) part.remove();
+    kept.before(...all.slice(0, at));
+    kept.after(...all.slice(at + 1));
+  }, $("title"));
 };
 /** Whoever was in the sheet with the keyboard goes back to where they came from. It waits a moment, because another card often takes the place of the one that went. */
 const goBack = () => {
@@ -57,7 +61,7 @@ const draw = (focus) => {
     put($("title"), ...(page.theme ? [badge(page.theme)] : []), page.title);
     const parts = page.body();
     if (open) for (const part of parts) if (part.tagName === "DETAILS") part.open = true;
-    if (same) put($("page"), ...parts); else refill($("page"), parts, $("title"));
+    if (same) put($("page"), ...parts); else refill($("page"), () => $("page").replaceChildren(...parts), $("title"));
     if (row.some(([el, r]) => r.top - el.getBoundingClientRect().top > 8)) was = { row, until: performance.now() + LATE };
     $("page").scrollTop = page.scroll ?? 0;
     if (moves) $("title").focus({ preventScroll: true });

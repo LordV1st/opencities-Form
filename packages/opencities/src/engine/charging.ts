@@ -94,10 +94,10 @@ export function chargingOf({ file, ground, scene, uniforms, dense, spot, still, 
       if (!filled || eye.distanceToSquared(at) > 4) { eye.copy(at); fill(); }
     },
     /** The station at a spot on the screen, in pixels from the top left, and how far away it is. */
-    under(px: number, py: number, camera: THREE.PerspectiveCamera, width: number, height: number, slack: number): { id: string; far: number; dot?: true } | null {
+    under(px: number, py: number, camera: THREE.PerspectiveCamera, width: number, height: number, slack: number): { id: string; far: number; /** What its dot stands for, when that is what is there. */ dot?: THREE.Vector3 } | null {
       // A dot lies over everything else, so a tap on it is meant for its station.
       const dot = dots.under(camera, [px, py, width, height]);
-      if (dot) return { id: stations[dot.i].id, far: dot.far, dot: true };
+      if (dot) return { id: stations[dot.i].id, far: dot.far, dot: this.middle(stations[dot.i].id, camera.position)! };
       let best: { id: string; far: number } | null = null, near = 1;
       const per = height / (2 * Math.tan((camera.fov * Math.PI) / 360)), onScreen = (x: number, y: number, z: number) => { v.set(x, y, z).project(camera); return v.z > 1 ? null : [(v.x * 0.5 + 0.5) * width - px, (0.5 - v.y * 0.5) * height - py] as const; };
       for (const { station, x, y, z, w, tall } of posts) {
@@ -108,6 +108,11 @@ export function chargingOf({ file, ground, scene, uniforms, dense, spot, still, 
         if (off < near) { near = off; best = { id: stations[station].id, far }; }
       }
       return best;
+    },
+    /** The middle of a station's post, the one closest to a spot. */
+    middle(id: string, near: THREE.Vector3) {
+      const [post] = posts.filter((p) => stations[p.station].id === id).map((p) => new THREE.Vector3(p.x, p.y + p.tall * 0.55, p.z)).sort((a, b) => a.distanceTo(near) - b.distanceTo(near));
+      return post ?? null;
     },
     /** For pictures and tests: where each post stands, and how many are drawn. */
     status: () => ({ posts: posts.map(({ station, x, y, z, look, many }) => ({ id: stations[station].id, x, y, z, look: look.key, many })), drawn: sets.reduce((n, s) => n + (s.made?.mesh.count ?? 0), 0) }),

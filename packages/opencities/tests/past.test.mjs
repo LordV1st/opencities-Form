@@ -48,7 +48,8 @@ test("only the land of another year is drawn, and everything of today is back af
   const asked = [], host = { scene, terrain: { mesh, material: ground }, small: false, rough: () => false, other: async (folder) => { asked.push(folder); return () => {}; } };
   const old = pastOf(host, "places/x", { made: "m", years: ["1962"], reach: 9000 }, { initTexture() {}, capabilities: { getMaxAnisotropy: () => 1 } }, true), seen = () => { let all; old.draw(() => { all = [sky, mesh, house, car, hidden].map((o) => o.visible).concat(patch.material === ground); }); return all; };
   assert.deepEqual(seen(), [true, true, true, true, false, true]);
-  THREE.TextureLoader.prototype.loadAsync = async () => new THREE.Texture();
+  let loads = 0;
+  THREE.TextureLoader.prototype.loadAsync = async () => { loads++; return new THREE.Texture(); };
   Object.defineProperty(globalThis, "navigator", { value: { userAgent: "Firefox/90" }, configurable: true });
   // Whoever asks for another year in the meantime gets only that one.
   const [first, second] = await Promise.all([old.load("1962"), old.load("1980")]);
@@ -60,6 +61,11 @@ test("only the land of another year is drawn, and everything of today is back af
   assert.deepEqual(seen(), [true, true, true, false, false, false]);
   assert.deepEqual([house, car, hidden].map((o) => o.visible), [true, true, false]);
   assert.equal(patch.material, ground);
+  // The picture of the whole map comes again when the graphics chip lost it, but not for today.
+  loads = 0;
+  await old.again();
+  assert.equal(loads, 1);
   (await old.load(null))();
-  assert.equal(old.year, null);
+  await old.again();
+  assert.deepEqual([old.year, loads], [null, 1]);
 });

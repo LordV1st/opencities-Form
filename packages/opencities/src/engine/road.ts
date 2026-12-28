@@ -14,7 +14,7 @@ type Host = {
   spot: (at: [lat: number, lon: number]) => [x: number, y: number];
   /** From meters east and south of the middle to latitude and longitude. */
   from: (x: number, z: number) => [lat: number, lon: number];
-  still: boolean; wake: () => void; rest: () => Promise<void>;
+  wake: () => void; rest: () => Promise<void>;
 };
 /** A part of an event that is on this map: on the lanes of a motorway, or along its own line on a ramp. */
 type Drawn = { event: RoadEvent; stretch?: Stretch; line: { x: number; y: number; z: number; dx: number; dy: number }[]; long: number };
@@ -70,7 +70,7 @@ const signFragment = /* glsl */ `
 const FROM = 185;
 
 /** What happens on the motorways right now, as a page tells it: roadworks, closed lanes and traffic jams. */
-export function roadOf({ routes, ground, scene, skin, scale, dense, spot, from, still, wake, rest }: Host) {
+export function roadOf({ routes, ground, scene, skin, scale, dense, spot, from, wake, rest }: Host) {
   const group = new THREE.Group(), uDense = { value: 1 }, uOn = { value: 1 }, time = { value: 0 }, picture = signs(), v = new THREE.Vector3();
   scene.add(group);
   const band = (depthTest: boolean, see: number) => new THREE.ShaderMaterial({ vertexShader: bandVertex, fragmentShader: bandFragment, uniforms: { uScale: scale, uDense, uOn, uTime: time, uSee: { value: see }, uFrom: { value: depthTest ? 1 : 1400 } }, transparent: true, depthWrite: false, depthTest, side: THREE.DoubleSide });
@@ -137,7 +137,7 @@ export function roadOf({ routes, ground, scene, skin, scale, dense, spot, from, 
     /** `street` says that someone is down there, where houses and hills hide the signs behind them. */
     step(dt: number, at: THREE.Vector3, street: boolean) {
       post.depthTest = street;
-      uDense.value = dense(); time.value += still ? 0 : dt;
+      uDense.value = dense(); time.value += dt;
       if (eye.distanceToSquared(at) > 4) { eye.copy(at); stands?.follow(eye); }
     },
     /** The event whose sign or band is at a spot on the screen, in pixels from the top left. */

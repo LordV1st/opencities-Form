@@ -80,7 +80,7 @@ cpSync(join(root, "site/public/drive/car.bin"), join(out, "drive/car.bin"));
 const about = json(join(source, "about.json")).buildings;
 const drawn = new Set((json(join(from, "scene.json")).models ?? []).map((m) => m.id));
 const names = Object.fromEntries([...new Set([...Object.keys(edits.buildings).filter((id) => !home(id)), ...Object.keys(facts).filter((id) => facts[id].name)])].flatMap((id) => {
-  const address = about[id]?.address?.replace(/^(\d+\s?[a-z]?(?:[-–]\d+\s?[a-z]?)?) (.+)$/i, "$2 $1"), website = about[id]?.website ?? facts[id]?.website;
+  const address = about[id]?.address?.replace(/^(\d+\s?[a-z]?(?:(?:[-–]|, )\d+\s?[a-z]?)*) (.+)$/i, "$2 $1"), website = about[id]?.website ?? facts[id]?.website;
   const made = drawn.has(id) ? REBUILT : null;
   return address || website || made ? [[id, made ? [address ?? null, website ?? null, made] : website ? [address ?? null, website] : [address]]] : [];
 }));
@@ -92,7 +92,7 @@ const list = json(join(here, "orte.json")), spots = extras.filter((x) => x.find)
 const potential = json(join(here, "dachsonne.json")), map = drawnRoofs(source);
 const { file: roofs, lost, missed } = layRoofs({ file: potential, center: place.center, reach: place.reach, roof: map.roof, without: roofless.map((r) => r.at), plants: plantsOn(json(join(source, "solar.json")), map) });
 if (missed.length) fail(`"ohneDach" in korrekturen.json names spots where the state's file has no roof, so nothing was taken out there: ${missed.map((at) => at.join(", ")).join("; ")}. Put each one in the middle of a colored roof, or take it out.`);
-console.log(`Solar potential: ${roofs.pieces.filter((p) => p.length).length} roofs in ${roofs.pieces.flat().length} pieces. ${lost} have no roof on the map.`);
+console.log(`Solar potential: ${roofs.pieces.filter((p) => p.length).length} roofs in ${roofs.pieces.flat().length} pieces. ${lost} are too small for a color or have no roof on the map.`);
 
 // The viewer and the page, in files that are named after what is in them.
 const { metafile } = await build({

@@ -40,6 +40,8 @@ test("what changes everywhere needs the full check", () => {
     [{ [`${PLACE}/scene.json`]: { ...page()[`${PLACE}/scene.json`], roads: [[1]] } }, /scene\.json: roads/],
     [{ [`${PLACE}/trees.bin`]: trees(100, 100, 80, ...Array.from({ length: 8 }, (_, i) => [i * 200, 0, 50]).flat()) }, /reicht \d+ m weit/],
   ]) assert.match(changes(more).full.join("\n"), words);
+  const roofs = (mark, more) => ({ [`app/daecher-${mark}.js`]: `export default"./daecher-${mark}.json"`, [`app/daecher-${mark}.json`]: more });
+  assert.deepEqual(differencesOf(folder(page(roofs("AAAA5555", "[1]"))), folder(page(roofs("BBBB6666", "[1,2]")))).full, [], "a new house has other roofs");
   assert.deepEqual(changes({ "quellen.html": "Neu" }).notes, ["Der Text von quellen.html ist anders."]);
 });
 test("a house and the ground are found where they are", () => {

@@ -5,7 +5,7 @@ import type { Landmark } from "./data.ts";
 import { footing, type Ground } from "./hills.ts";
 
 /** An upright solid standing in for a building, for finding what someone tapped. */
-export type Solid = { id: string; ring: THREE.Vector2[]; low: number; high: number; box: THREE.Box3; /** The outline is only roughly right, so there may be gaps inside it. */ rough?: boolean; /** People can be inside it, such as on a bridge's road, and look out. */ open?: boolean; /** Ways through it at street level. */ gates?: Gate[]; /** The corners of its triangles, when only the shape itself can be tapped. */ shape?: Float32Array };
+export type Solid = { id: string; ring: THREE.Vector2[]; low: number; high: number; box: THREE.Box3; /** The outline is only roughly right, so there may be gaps inside it. */ rough?: boolean; /** How much higher its tile roof reaches than its walls, which are all that `high` counts, in meters. */ ridge?: number; /** People can be inside it, such as on a bridge's road, and look out. */ open?: boolean; /** Ways through it at street level. */ gates?: Gate[]; /** The corners of its triangles, when only the shape itself can be tapped. */ shape?: Float32Array };
 /** A straight way through a building, in meters: from a to b, half its width, and the height of its ceiling. */
 export type Gate = { ax: number; az: number; bx: number; bz: number; half: number; top: number };
 
@@ -17,10 +17,10 @@ function reach(ray: THREE.Ray, shape: Float32Array) {
   return near;
 }
 
-/** Where a spot is in a gate: how far along it and to the side of its middle line. Null past its ends or over its ceiling. */
-export function inGate(g: Gate, x: number, y: number, z: number) {
-  const dx = g.bx - g.ax, dz = g.bz - g.az, long = Math.hypot(dx, dz), along = ((x - g.ax) * dx + (z - g.az) * dz) / long;
-  return along < 0 || along > long || y > g.top ? null : { along, side: ((x - g.ax) * dz - (z - g.az) * dx) / long, sin: dz / long, cos: -dx / long };
+/** Where a spot is in a gate: how far along it and to the side of its middle line, and how far past its ends. Null over its ceiling, or further past than `slack`. */
+export function inGate(g: Gate, x: number, y: number, z: number, slack = 0) {
+  const dx = g.bx - g.ax, dz = g.bz - g.az, long = Math.hypot(dx, dz), along = ((x - g.ax) * dx + (z - g.az) * dz) / long, past = along - Math.max(0, Math.min(long, along));
+  return Math.abs(past) > slack || y > g.top ? null : { along, past, side: ((x - g.ax) * dz - (z - g.az) * dx) / long, sin: dz / long, cos: -dx / long };
 }
 
 const hull = (points: THREE.Vector2[]) => {
@@ -29,17 +29,19 @@ const hull = (points: THREE.Vector2[]) => {
   return [...half(p).slice(0, -1), ...half([...p].reverse()).slice(0, -1)];
 };
 
+/** How high the tile roof of each building in the list is, in meters, or 0 without one. */
+export type Ridges = { ridges?: number[] };
 /** Only buildings with a map id can be tapped. `all` adds the others, which still stop people who walk. */
-export function solidsOf(data: SceneData, ground: Ground, all = false): Solid[] {
+export function solidsOf(data: SceneData & Ridges, ground: Ground, all = false): Solid[] {
   const out: Solid[] = [];
-  const add = (id: string | 0, ring: THREE.Vector2[], low: number, high: number, rough?: boolean, gates?: Gate[], shape?: Float32Array) => {
+  const add = (id: string | 0, ring: THREE.Vector2[], low: number, high: number, extra: Partial<Solid> = {}) => {
     if ((!id && !all) || ring.length < 3) return;
     const box = new THREE.Box3();
     for (const p of ring) box.expandByPoint(new THREE.Vector3(p.x, low, -p.y));
     box.max.y = high;
-    out.push({ id: id || "", ring, low, high, box, rough, ...(gates && { gates }), ...(shape && { shape }) });
+    out.push({ id: id || "", ring, low, high, box, ...extra });
   };
-  for (const [id, height, ...flat] of data.buildings) { const ring = pairs(flat), { foot, rise } = footing(ground, ring); add(id, ring, foot, foot + rise + height / 2); }
+  data.buildings.forEach(([id, height, ...flat], i) => { const ring = pairs(flat), { foot, rise } = footing(ground, ring), ridge = data.ridges?.[i]; add(id, ring, foot, foot + rise + height / 2, ridge ? { ridge } : {}); });
   for (const p of data.parts ?? []) { const ring = pairs(p.slice(10) as number[]), { foot, rise } = footing(ground, ring); add(p[9], ring, foot + (p[1] ? p[1] / 2 + rise : 0), foot + rise + p[0] / 2); }
   for (const m of data.models ?? []) {
     // People walk along the road of a bridge, through its towers.
@@ -47,7 +49,11 @@ export function solidsOf(data: SceneData, ground: Ground, all = false): Solid[] 
     const sum = [0, 0, 0], points: THREE.Vector2[] = [], ups: number[] = [];
     let high = 0, low = m.foot / 10;
     for (let i = 0; i < m.corners.length; i += 3) { for (const j of [0, 1, 2]) sum[j] += m.corners[i + j]; points.push(new THREE.Vector2(sum[0] / 10, sum[2] / 10)); ups.push(sum[1] / 10); high = Math.max(high, sum[1] / 10); low = Math.min(low, sum[1] / 10); }
-    add(m.id ?? 0, hull(points), low, high, true, m.gates?.map(([w, h, ax, ay, bx, by]) => ({ ax: ax / 10, az: -ay / 10, bx: bx / 10, bz: -by / 10, half: w / 20, top: (m.foot + h) / 10 })), m.hollow && !all ? new Float32Array(m.faces.flatMap(([, , ...c]) => c.flatMap((v) => [points[v].x, ups[v], -points[v].y]))) : undefined);
+    add(m.id ?? 0, hull(points), low, high, {
+      rough: true,
+      ...(m.gates && { gates: m.gates.map(([w, h, ax, ay, bx, by]) => ({ ax: ax / 10, az: -ay / 10, bx: bx / 10, bz: -by / 10, half: w / 20, top: (m.foot + h) / 10 })) }),
+      ...(m.hollow && !all && { shape: new Float32Array(m.faces.flatMap(([, , ...c]) => c.flatMap((v) => [points[v].x, ups[v], -points[v].y]))) }),
+    });
   }
   return out;
 }

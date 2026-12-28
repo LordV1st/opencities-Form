@@ -47,6 +47,7 @@ test("a roof is as high here as the viewer draws it", () => {
     assert.ok(Math.abs(p.up + p.east * x + p.north * y - top) < 0.08, `at ${x}, ${y}: ${p.up + p.east * x + p.north * y} and ${top}`); seen++;
   }
   assert.equal(seen, 5 * 19 * 9);
+  assert.ok(roof.faces.includes(roof(50, 5)) && roof(50, 5) !== roof(50, -5), "each side of a gable is a piece of its own");
   assert.equal(roof(0, 30), null); assert.ok(roof(120, 0).up > 27, "a plain block has a roof too");
 });
 
@@ -126,7 +127,7 @@ test("planned plants show only when someone asks, and dots only with the layer",
   s.plan(true); assert.equal(s.under(...above(-50, 0)).id, "SEE3"); assert.equal(s.choose("SEE3").guess, true); s.plan(false); assert.equal(s.chosen, null);
   s.choose("SEE3"); assert.equal(s.planned, true, "choosing one shows it");
   assert.equal(s.under(...above(0, 205, 5000)), null); s.show(true); for (let i = 0; i < 20; i++) s.step(0.1, eye);
-  assert.equal(s.under(...above(0, 0, 5000)).dot ?? true, true); assert.equal(s.status().on, 1);
+  assert.ok(s.under(...above(0, 0, 5000))); assert.equal(s.status().on, 1);
   assert.equal(s.chosen, "SEE3"); s.show(false); assert.equal(s.chosen, null, "it is let go with the layer"); s.dispose();
 });
 

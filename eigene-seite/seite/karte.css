@@ -11,6 +11,8 @@ body{display:grid;grid-template:"view" minmax(0,1fr) "credit" auto "menu" auto/m
 button,input{font:inherit}
 button{font-weight:600;color:var(--cream);background:var(--deep);border:0;border-radius:10px;min-height:44px;min-width:44px;padding:0 14px;touch-action:manipulation;-webkit-user-select:none;user-select:none;cursor:pointer}
 a{color:inherit}
+/* Says that a link opens a tab of its own. The words are for screen readers, and the first line for browsers that don't know them. */
+a[target=_blank]::after{content:"\2197\FE0E";content:"\2197\FE0E" / " (öffnet einen neuen Tab)";margin-left:.15em;font-size:.85em}
 /* Gold on a dark ring, because either alone gets lost on some part of the page: gold on the cream of the sheet, dark on the map at night. */
 :focus-visible{outline:3px solid var(--gold);outline-offset:2px;border-radius:4px}
 :focus-visible:not([tabindex="-1"],canvas){box-shadow:0 0 0 7px var(--ink)!important}
@@ -106,6 +108,10 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 #pad,#moves{position:absolute;z-index:3;bottom:18px}
 #pad{left:18px;width:128px;height:128px;border-radius:50%;background:#8f2f23b8;touch-action:none;display:grid;place-items:center}
 #pad i{width:56px;height:56px;border-radius:50%;background:var(--cream);pointer-events:none}
+/* An arrow on each side, for whoever taps instead of dragging. */
+#pad button{position:absolute;left:0;width:44px;padding:0 10px 0 0;background:none;transform-origin:64px 50%}
+#pad svg{display:block;width:20px;height:20px;margin:auto}
+#pad [data-way=up]{transform:rotate(90deg)}#pad [data-way=right]{transform:rotate(180deg)}#pad [data-way=down]{transform:rotate(-90deg)}
 #moves{right:calc(14px + env(safe-area-inset-right));display:grid;gap:8px}
 #moves button{min-height:56px}
 .roams #hint{bottom:160px}

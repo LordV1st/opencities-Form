@@ -3,13 +3,14 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { toGrid } from "../packages/opencities/src/builder/nrw.mjs";
-import { calm, layOn, layRoofs, plantsOn, readRoofs } from "./daecher.mjs";
+import { roofsOf } from "../packages/opencities/src/engine/roof-planes.ts";
+import { layRoofs, plantsOn, readRoofs } from "./daecher.mjs";
+import { cut, partsOf } from "./dachseiten.mjs";
 import { facingOf, MODULE, openRoofs, ringOf, roughly, YIELDS, yieldOf } from "./seite/dach.js";
 import { dach } from "./seite/themen/dach.js";
 
 const read = (f) => readFileSync(new URL(f, import.meta.url), "utf8"), center = [51.8258, 8.1436];
 const area = (ring) => Math.abs(ring.reduce((sum, [x, y], i) => { const [u, v] = ring[(i + 1) % ring.length]; return sum + x * v - u * y; }, 0)) / 2;
-const sizeOf = ([ring, ...holes]) => area(ring) - holes.reduce((sum, h) => sum + area(h), 0);
 const box = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
 
 /** A shapefile with these outlines, and its table. Only invented values. */
@@ -35,8 +36,9 @@ const HOUSES = [
   { geb_id: "DENW00SECRET2", neigung: 0, richtung: -1, anzahl: 10, kw: 4.35, str: 3900, rings: [there(box(40, 0, 50, 10))] },
   { geb_id: "DENW00SECRET1", neigung: 45, richtung: 0, anzahl: 18, kw: 7.83, str: 4000, rings: [there(box(0, 5, 10, 10))] },
 ];
-/** The roofs that the map has there: a gable from west to east, and a flat one. */
-const gable = (x, y) => (x < -1 || x > 11 || y < -1 || y > 11 ? null : y < 5 ? { up: 5, east: 0, north: 1 } : { up: 15, east: 0, north: -1 }), roof = (x, y) => (x > 39 && x < 51 && y > -1 && y < 11 ? { up: 4, east: 0, north: 0 } : gable(x, y));
+/** Roofs as the map has them, as sections in half meters: top, roof, height of the roof, where it faces, and the outline. */
+const mapOf = (...sections) => roofsOf({ buildings: [], parts: sections.map(([top, kind, rise, turn, ring], i) => [top * 2, 0, kind, rise * 2, turn, 0, "", "", i, `w${i}`, ...ring.flat().map((v) => v * 2)]) }, () => 0);
+const FLAT = 0, GABLE = 3, SLOPE = 4, gable = [10, GABLE, 5, 0, box(0, 0, 10, 10)], hall = [4, FLAT, 0, 0, box(40, 0, 50, 10)], roof = mapOf(gable, hall);
 const fileOf = (rows) => ({ scanned: 2019, edition: "2024-09", center, houses: readRoofs(...files(rows), center) });
 const lay = (more) => layRoofs({ file: fileOf(HOUSES), center, reach: 1000, roof, ...more }), opened = (more) => openRoofs(JSON.parse(JSON.stringify(lay(more).file)));
 /** What the map says about a tap. */
@@ -45,43 +47,59 @@ const tap = (roof, building = null) => ({ roof, building });
 test("the state's file becomes houses with their roofs, without the numbers of the land register", () => {
   const { houses } = fileOf(HOUSES);
   assert.deepEqual(houses.map((h) => h.length), [2, 1]);
-  const [direction, slope, big, modules, kw, year] = houses[0][0];
-  assert.deepEqual([direction, slope, modules, kw, year], [180, 45, 20, 8.7, 8000]);
+  const [direction, slope, big, modules, year] = houses[0][0];
+  assert.deepEqual([direction, slope, modules, year], [180, 45, 20, 8000]);
   assert.ok(Math.abs(big - 50 * Math.SQRT2) < 1, `${big} m² along the slope`);
   assert.equal(houses[1][0][0], -1, "a flat roof faces nowhere");
   assert.doesNotMatch(JSON.stringify(houses), /SECRET/);
 });
 
-test("a number that is missing in the state's file is not taken as nothing", () => {
-  assert.throws(() => fileOf([{ ...HOUSES[0], str: "****" }]), /str isn't a number in row 1/);
+test("the state's file has to say what the page expects", () => {
+  assert.throws(() => fileOf([{ ...HOUSES[0], str: "****" }]), /str isn't a number in row 1/, "a missing number is not taken as nothing");
+  assert.throws(() => fileOf([{ ...HOUSES[0], kw: 8 }]), /Row 1 reckons with other modules/);
 });
 
-test("the noise in the state's outlines goes, but the size stays", () => {
-  const jagged = [[0, 0], [10, 0], [10, 4], [9.5, 4], [9.5, 4.5], [10, 4.5], [10, 10], [5, 10], [5, 9], [4.5, 9], [4.5, 10], [0, 10]], chimney = box(3, 3, 3.5, 3.5).reverse();
-  const smooth = calm([jagged, chimney]);
-  assert.equal(smooth.length, 1, "a hole of one cell is filled");
-  assert.ok(Math.abs(area(smooth[0]) - 100) < 3, `${area(smooth[0])} m²`);
-  const [ring, hole] = calm([box(0, 0, 12, 12), box(4, 4, 8, 8).reverse()]);
-  assert.ok(area(ring) > 140 && Math.abs(area(hole) - 16) < 2, "a wide hole stays");
-  assert.equal(area(calm([box(0, 0, 8, 0.5)])[0]), 4, "a roof that is only a thin strip doesn't vanish");
+test("an outline is cut along a line, also where the line crosses it more than once", () => {
+  const [low, high] = cut(box(0, 0, 10, 10), [0, 4], [-1, 0]);
+  assert.deepEqual([low, high].map((r) => r.map(area)), [[40], [60]]);
+  assert.deepEqual(cut(box(0, 0, 10, 10), [10, 0], [0, 1]).map((r) => r.length), [1, 0], "a line along an edge cuts nothing off");
+  // A U: above the line are its two arms, below it is what joins them.
+  const u = [[0, 0], [9, 0], [9, 9], [6, 9], [6, 3], [3, 3], [3, 9], [0, 9]], [base, arms] = cut(u, [0, 5], [-1, 0]);
+  assert.deepEqual([base.map(area), arms.map(area)], [[9 * 5 - 6], [12, 12]]);
+  assert.deepEqual(cut(u.toReversed(), [0, 5], [-1, 0])[1].map(area), [12, 12], "whichever way it runs");
 });
 
-test("a roof that lies on one side of the map's roof stays as it is", () => {
-  const rings = [box(0, 0, 10, 4.5)], pieces = layOn(rings, gable);
-  assert.deepEqual(pieces, [{ up: 5, east: 0, north: 1, rings }]);
+/** The parts of a flat roof with these roofs of the register over it, as the kind and size of each. */
+const flat = (ring, ...roofs) => partsOf(mapOf([4, FLAT, 0, 0, ring]).faces[0], roofs.map(([kind, r]) => ({ kind, rings: [r] })), () => true);
+const told = (parts) => parts.map((p) => [p.kind, Math.round(p.rings.reduce((sum, r) => sum + area(r), 0))]);
+
+test("a side of a roof gets one color up to its edges, and small things on it don't count", () => {
+  assert.deepEqual(told(flat(box(0, 0, 10, 10), ["a", box(0.5, 0.5, 9.5, 9)])), [["a", 100]]);
+  assert.deepEqual(told(flat(box(0, 0, 10, 10), ["a", box(0, 0, 10, 10)], ["b", box(4, 4, 6, 6)])), [["a", 100]]);
+  assert.deepEqual(flat(box(0, 0, 10, 10), ["a", box(4, 4, 6, 6)]), [], "nearly all of it has no color in the register");
+  assert.deepEqual(flat(box(0, 0, 10, 10), ["a", box(20, 0, 30, 10)]), []);
 });
 
-test("a roof across the ridge is cut there, and what has no roof below is left out", () => {
-  const pieces = layOn([box(1, 0, 9, 14)], gable);
-  assert.deepEqual(pieces.map((p) => p.north).sort(), [-1, 1]);
-  assert.ok(Math.abs(pieces.reduce((sum, p) => sum + sizeOf(p.rings), 0) - 8 * 11) < 6);
-  for (const { north: n, rings } of pieces) for (const [, y] of rings[0]) assert.ok(n > 0 ? y < 5.6 : y > 4.4 && y < 11.6, `${y}`);
-  assert.deepEqual(layOn([box(200, 0, 210, 10)], gable), []);
+test("where large parts differ, the border between them is straight and runs along the roof", () => {
+  const jagged = [[0, 0], [6, 0], [6.5, 3], [5.5, 5], [6.5, 8], [6, 10], [0, 10]], parts = flat(box(0, 0, 20, 10), ["a", jagged], ["b", box(6, 0, 20, 10)]);
+  assert.deepEqual(told(parts), [["a", 60], ["b", 140]]);
+  assert.deepEqual(parts[0].rings[0].map(([x]) => Math.round(x)).sort(), [0, 0, 6, 6]);
+  assert.deepEqual(told(flat(box(0, 0, 30, 10), ["a", box(0, 0, 30, 10)], ["b", box(10, 0, 20, 10)])), [["a", 100], ["b", 100], ["a", 100]], "a stripe in the middle takes two cuts");
+  // On a turned roof the border turns with it.
+  const turn = (r) => r.map(([x, y]) => [x * 0.8 - y * 0.6, x * 0.6 + y * 0.8]), [left] = flat(turn(box(0, 0, 20, 10)), ["a", turn(box(0, 0, 6, 10))], ["b", turn(box(6, 0, 20, 10))]);
+  assert.ok(left.rings[0].every(([x, y]) => [0, 6].some((v) => Math.abs(x * 0.8 + y * 0.6 - v) < 0.1)), `${left.rings[0]}`);
 });
 
-test("a wide hole in a roof stays open", () => {
-  const [{ rings }] = layOn([box(0, 0, 10, 10), box(3, 3, 7, 7).reverse()], () => ({ up: 5, east: 0, north: 0 }));
-  assert.ok(rings.length === 2 && Math.abs(sizeOf(rings) - 84) < 1);
+test("only what one sees of a roof decides about its color", () => {
+  const ring = box(0, 0, 20, 10), [face] = mapOf([4, FLAT, 0, 0, ring]).faces, roofs = [{ kind: "a", rings: [box(0, 0, 12, 10)] }, { kind: "b", rings: [box(12, 0, 20, 10)] }];
+  assert.deepEqual(told(partsOf(face, roofs, (x) => x > 11)), [["b", 80]], "and nothing is colored under a higher one");
+});
+
+test("a spot that has to stay without a color gets none from beside it", () => {
+  const ring = box(0, 0, 60, 10), kept = box(28, 0, 31, 10), all = ["a", ring];
+  assert.deepEqual(told(flat(ring, all, ["b", kept])), [["a", 600]], "too small for a color of its own");
+  assert.deepEqual(told(flat(ring, all, [null, kept])), [["a", 280], ["a", 290]]);
+  assert.deepEqual(flat(ring, [null, ring]), []);
 });
 
 test("what the build packs is what the page opens", () => {
@@ -89,16 +107,13 @@ test("what the build packs is what the page opens", () => {
   assert.deepEqual(roofs.houses, [0, 0, 1]);
   assert.deepEqual(roofs.kinds, [0, 4, 0]);
   assert.deepEqual(roofs.pieces.map((p) => p.roof), [0, 1, 2]);
-  // Two modules have 0.87 kW, which the file rounds to 0.9.
-  assert.deepEqual(openRoofs({ houses: [1], facts: [[190, 41, 13, 2, 0.9, 663]], pieces: [[]], plants: {} }).kinds, [1]);
   for (const p of roofs.pieces) for (const ring of p.rings) for (let i = 0; i < ring.length; i += 2) {
-    const [x, y] = [ring[i], ring[i + 1]], under = roof(x, y);
-    // The sides meet at the ridge, where the plane of either one is right.
-    assert.ok(Math.abs(p.up + p.east * x + p.north * y - (under.up + under.east * x + under.north * y)) < 0.6, `${x}, ${y}`);
+    const [x, y] = [ring[i], ring[i + 1]];
+    assert.ok(Math.abs(p.up + p.east * x + p.north * y - (x > 30 ? 4 : 10 - Math.abs(y - 5))) < 0.02, `${x}, ${y}`);
   }
   const { size, ...first } = roofs.cardOf(tap(0)).roof;
   assert.deepEqual(first, { direction: 180, slope: 45, modules: 20, kw: 8.7, year: 8000 });
-  assert.deepEqual(roofs.cardOf(tap(1)).roofs.map((r) => r.kw), [8.7, 7.8]);
+  assert.deepEqual(roofs.cardOf(tap(1)).roofs.map((r) => r.modules), [20, 18]);
 });
 
 test("the card takes the name and the plants of the building that someone tapped", () => {
@@ -118,16 +133,41 @@ test("a house whose people don't want it stays out", () => {
 
 test("a roof that the map doesn't reach or has no house for is left out", () => {
   assert.deepEqual(lay({ reach: 20 }).file.houses, [2]);
-  const { file, lost } = lay({ roof: gable });
+  const { file, lost } = lay({ roof: mapOf(gable) });
   assert.deepEqual([file.houses, lost], [[2], 1]);
   // One side of the gable is missing on the map, but the house has the power of both.
-  const half = lay({ roof: (x, y) => (y < 4.5 ? gable(x, y) : null) }), roofs = openRoofs(half.file);
+  const half = lay({ roof: mapOf([10, SLOPE, 5, 180, box(0, 0, 10, 5)]) }), roofs = openRoofs(half.file);
   assert.deepEqual([half.file.houses, half.lost, roofs.pieces.map((p) => p.roof)], [[2], 2, [0]]);
   assert.equal(roofs.cardOf(tap(0)).roofs.length, 2);
 });
 
+test("roofs of a house that share a color on one side become one, with their numbers together", () => {
+  const south = { ...HOUSES[0], anzahl: 10, kw: 4.35, str: 4000 }, rows = [{ ...south, rings: [there(box(0, 0, 5, 5))] }, { ...south, rings: [there(box(5, 0, 10, 5))] }, HOUSES[2], { ...HOUSES[1], geb_id: "DENW00SECRET3" }];
+  const { file } = lay({ file: fileOf(rows) }), roofs = openRoofs(file);
+  assert.deepEqual([file.houses, roofs.pieces.length], [[2, 1], 3]);
+  const { size, ...both } = roofs.cardOf(tap(0)).roof;
+  assert.deepEqual(both, { direction: 180, slope: 45, modules: 20, kw: 8.7, year: 8000 });
+  assert.ok(Math.abs(size - 50 * Math.SQRT2) < 2, `${size}`);
+  // The house next door has the same color and stays a house of its own.
+  const next = lay({ file: fileOf([rows[0], { ...rows[1], geb_id: "DENW00SECRET3" }]) }).file;
+  assert.deepEqual([next.houses, next.pieces.map((p) => p.length)], [[1, 1], [1, 1]]);
+});
+
+test("roofs that face another way stay apart, also where the map has only one side for them", () => {
+  const { file } = lay({ file: fileOf([HOUSES[0], { ...HOUSES[2], str: 6900 }]), roof: mapOf([5, FLAT, 0, 0, box(0, 0, 10, 10)]) }), roofs = openRoofs(file);
+  assert.deepEqual([roofs.kinds, roofs.pieces.map((p) => p.roof)], [[0, 0], [0, 1]]);
+  assert.deepEqual([0, 1].map((i) => facingOf(roofs.cardOf(tap(i)).roof)), ["nach Süden, 45° geneigt", "nach Norden, 45° geneigt"]);
+});
+
+test("the house next door doesn't color a house that stays out", () => {
+  const row = [[0, 6], [6, 9], [9, 40]].map(([a, b], i) => ({ ...HOUSES[0], geb_id: `DENW00SECRET${i}`, rings: [there(box(a, 0, b, 10))] })), one = mapOf([4, FLAT, 0, 0, box(0, 0, 40, 10)]);
+  const { file } = lay({ file: fileOf(row), roof: one, without: [[center[0] + 5 / 111320, center[1] + 7.5 / 68800]] }), spans = openRoofs(file).pieces.map(({ rings: [r] }) => r.filter((_, i) => i % 2 === 0));
+  assert.equal(file.houses.length, 2);
+  for (const xs of spans) assert.ok(Math.max(...xs) < 6.6 || Math.min(...xs) > 8.4, `${xs}`);
+});
+
 test("a map with another middle has the roofs at the same places", () => {
-  const moved = [center[0] + 100 / 111320, center[1]], { file } = lay({ center: moved, roof: (x, y) => roof(x, y + 100) }), [x, y] = openRoofs(file).pieces[0].rings[0], [u, v] = opened().pieces[0].rings[0];
+  const moved = [center[0] + 100 / 111320, center[1]], { file } = lay({ center: moved, roof: mapOf(...[gable, hall].map((h) => h.with(4, h[4].map(([x, y]) => [x, y - 100])))) }), [x, y] = openRoofs(file).pieces[0].rings[0], [u, v] = opened().pieces[0].rings[0];
   assert.ok(Math.hypot(x - u, y + 100 - v) < 0.3, `${x}, ${y} and ${u}, ${v}`);
 });
 
@@ -141,11 +181,10 @@ test("the plants of a building count together, once each, and those that are onl
 
 test("the file has every roof once and no hint at who lives there", () => {
   const file = JSON.parse(read("./dachsonne.json")), roofs = file.houses.flat();
-  assert.ok(roofs.length > 38_000, `${roofs.length}`);
-  for (const [direction, slope, size, modules, kw, year, ...rings] of roofs) {
+  assert.ok(roofs.length > 38_500, `${roofs.length}`);
+  for (const [direction, slope, size, modules, year, ...rings] of roofs) {
     assert.ok(direction >= -1 && direction < 360 && slope >= 0 && slope < 90 && size > 0 && modules > 0 && rings.length > 0);
-    assert.ok(year / kw > 300 && year / kw < 1200, `${year / kw}`);
-    assert.ok(Math.abs(kw - modules * MODULE) < 0.2, `${modules} modules have ${kw} kW`);
+    assert.ok(year / (modules * MODULE) > 300 && year / (modules * MODULE) < 1200, `${modules} modules give ${year} kWh`);
   }
   assert.doesNotMatch(read("./dachsonne.json"), /DENW/);
 });

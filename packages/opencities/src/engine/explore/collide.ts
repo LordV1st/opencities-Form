@@ -106,6 +106,14 @@ export function worldOf(solids: Solid[], ground: Ground, decks: Deck[], roof: (s
       const all: number[] = [];
       for (let y = Infinity; ;) { const h = bridge(x, y, z); if (h === -Infinity) return all.reverse(); all.push(h); y = h - 3; }
     },
+    /** How far the camera can go back from someone in or beside a building with gates. They are within its outline already, so what stands over each spot tells where its walls and ceilings are. */
+    behind(from: { x: number; y: number; z: number }, back: { x: number; y: number; z: number }, far: number) {
+      for (let d = 0.2; d < far + 0.4; d += 0.2) {
+        const x = from.x + back.x * d, y = from.y + back.y * d, z = from.z + back.z * d;
+        for (const s of at(walls, x, z)) if (s.gates && inside(s, x, z) && roof(s, x, z) > y && !s.gates.some((g) => Math.abs(inGate(g, x, y, z)?.side ?? Infinity) <= g.half)) return Math.max(0.15, d - 0.4);
+      }
+      return far;
+    },
     /** Moves a round body out of any wall it is in, so it slides along instead of stopping. */
     push(p: { x: number; y: number; z: number }, radius: number, tall: number) {
       let touched = false;
@@ -122,10 +130,15 @@ export function worldOf(solids: Solid[], ground: Ground, decks: Deck[], roof: (s
           }
           const isIn = inside(s, p.x, p.z);
           if (!isIn && near >= radius) continue;
-          // In a gate, people walk under the wall, and slide along its sides.
-          const gate = s.gates?.flatMap((g) => { const at = inGate(g, p.x, p.y, p.z), room = g.half - radius; return at && room > 0 && Math.abs(at.side) < g.half ? [{ ...at, room }] : []; })[0];
-          if (gate && Math.abs(gate.side) <= gate.room + 1e-6) continue;
-          if (gate && roof(s, p.x, p.z) > p.y + STEP) { const by = Math.sign(gate.side) * gate.room - gate.side; p.x += gate.sin * by; p.z += gate.cos * by; moved = touched = true; continue; }
+          // In a gate, people walk under the wall, and slide along its sides. Where two gates meet, there is room in either of them, and a gate that ends at a wall stops them there.
+          const gate = s.gates?.flatMap((g) => {
+            const at = inGate(g, p.x, p.y, p.z, radius), room = g.half - radius;
+            if (!at || room <= 0 || Math.abs(at.side) >= g.half) return [];
+            const by = Math.max(-room, Math.min(room, at.side)) - at.side;
+            return [{ ...at, by, off: Math.hypot(by, at.past) }];
+          }).sort((a, b) => a.off - b.off)[0];
+          if (gate && gate.off <= 1e-6) continue;
+          if (gate && roof(s, p.x, p.z) > p.y + STEP) { p.x += gate.sin * gate.by + gate.cos * gate.past; p.z += gate.cos * gate.by - gate.sin * gate.past; moved = touched = true; continue; }
           // Above this part of the roof there is no wall. From outside, look just past the edge.
           const past = isIn || near < 1e-6 ? 0 : -(near + 0.4) / near, high = roof(s, p.x + nx * past, p.z + nz * past), climb = p.y > ground(p.x, p.z) + 2 ? CLIMB : STEP;
           if (high <= p.y + climb) continue;

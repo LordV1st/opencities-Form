@@ -4,6 +4,7 @@ import type { Scenery } from "./scenery.ts";
 import type { Model } from "./models.ts";
 import type { Part } from "./parts.ts";
 import { pitched } from "./parts.ts";
+import type { Ridges } from "./pick.ts";
 import { tileOf } from "./grid.ts";
 import { type Heavy, type Keep, lighten } from "./heavy.ts";
 
@@ -92,8 +93,9 @@ export function cut(data: SceneData, center: [lat: number, lon: number], tiles?:
 }
 
 /** The buildings of a square as the whole map lists them, for finding what someone tapped. */
-export const listed = ({ b, p, t, m }: Rows): Pick<SceneData, "buildings" | "parts" | "models"> => ({
+export const listed = ({ b, p, t, m }: Rows): Pick<SceneData, "buildings" | "parts" | "models"> & Ridges => ({
   buildings: [...b.map(([, ...rest]) => rest as SceneData["buildings"][number]), ...t.map((r) => [r[9], r[0] - r[3], ...(r.slice(10) as number[])] as SceneData["buildings"][number])],
+  ridges: [...b.map(() => 0), ...t.map((r) => r[3] / 2)],
   parts: p,
   models: m?.map(([, own]) => own),
 });

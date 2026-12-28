@@ -100,8 +100,11 @@ export function nearby(spots: Spot[], folder: string, host: Host, wake: () => vo
       let sheet: THREE.Texture = blank;
       blank.needsUpdate = true;
       if (image) {
-        sheet = new THREE.Texture(await createImageBitmap(new Blob([image], { type: "image/webp" })));
-        Object.assign(sheet, { flipY: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 8, needsUpdate: true });
+        // A picture with relief keeps its heights where others say how solid they are, so they must not darken its colors.
+        const file = new Blob([image], { type: "image/webp" });
+        sheet = new THREE.Texture(await createImageBitmap(file, { premultiplyAlpha: "none" }).catch(() => createImageBitmap(file)));
+        // Eight samples along a slanted surface cost a phone a third of its picture up close, and there two look the same.
+        Object.assign(sheet, { flipY: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: host.small ? 2 : 8, needsUpdate: true });
       }
       const side = host.small ? 1024 : 2048, drawn = sheet.image as { width: number; height: number };
       // Corners, pictures with their smaller copies, and the landmark's own shadow.

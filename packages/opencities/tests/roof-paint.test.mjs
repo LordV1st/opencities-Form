@@ -30,6 +30,19 @@ test("every piece lies on its own side of the roof, and a hole stays open", () =
   assert.ok(Math.abs(size - 96) < 1e-3, `${size}`);
 });
 
+test("every shape is made again after the graphics chip lost it", () => {
+  const scene = new THREE.Scene(), paint = painted(scene), corners = () => meshes(scene).map((m) => m.geometry.getAttribute("position"));
+  paint.show(ROOFS);
+  while (paint.step(0, 0, 0));
+  // The page lets go of its own copy once the chip has one.
+  for (const c of corners()) c.onUploadCallback();
+  assert.ok(corners().every((c) => !c.array));
+  paint.again();
+  while (paint.step(0, 0, 0));
+  assert.equal(paint.status().made, 2);
+  assert.ok(corners().every((c) => c.array.length));
+});
+
 test("the nearest roofs come first", () => {
   const scene = new THREE.Scene(), paint = painted(scene), clock = performance.now;
   paint.show(ROOFS);
