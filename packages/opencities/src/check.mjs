@@ -509,6 +509,7 @@ export function checkStrolls(b, { reach, sources = [] }) {
   if (day(b.read)) bad.push(`needs the day the map was "read". ${again}`);
   if (!Array.isArray(b.ways) || !b.ways.length || b.ways.length > 200) return [...bad, `needs 1 to 200 "ways". ${again}`];
   b.ways.forEach((d, i) => { if (!Array.isArray(d) || d.length < 4 || d.length % 2 || !staysIn(d, reach * 10)) bad.push(`way ${i + 1} is off the map, or isn't a line of whole tenths of a meter. ${again}`); });
+  if (b.room?.length !== b.ways.length || b.ways.some((d, i) => b.room[i]?.length !== d?.length / 2 - 1 || !b.room[i].every((v) => Number.isInteger(v) && v >= 0))) bad.push(`needs the "room" beside every piece of its ways, in whole tenths of a meter. ${again}`);
   return bad;
 }
 

@@ -2,7 +2,7 @@ import type { Crowd, People, PeopleHost } from "./people.ts";
 
 /** Where the shapes and the pictures of some people are. `close` holds the most detailed shapes, for whoever is seen from a few steps away. */
 export type PeopleFiles = { shapes(): Promise<Pick<People, "FIGURES" | "BYTES">>; close(): Promise<Pick<People, "BYTES">>; sheets(): Promise<Pick<People, "SHEETS">> };
-/** Milliseconds until files that didn't arrive are asked for again. */
+/** Milliseconds until files that didn't arrive are asked for again. `people.ts` holds the same for the most detailed shapes, but comes only with the rest. */
 const AGAIN = 15_000;
 
 /** People who come once they are called for the first time. Until then, and while their files don't arrive, the city goes on without them. */

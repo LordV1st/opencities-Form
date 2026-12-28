@@ -19,6 +19,8 @@ type Drawn = { mesh: THREE.Mesh; shape: THREE.InstancedBufferGeometry; /** The r
 const PIXELS = [230, 64], GONE = 2.5;
 /** Pixels that someone is tall who still throws a shadow. */
 const SHADE = 28;
+/** Milliseconds until files that didn't arrive are asked for again. */
+const AGAIN = 15_000;
 const GRAY: Triple = [EVEN, EVEN, EVEN];
 
 /** Reads one shape. Its lists are written number by number: the low bytes of all corners, then the high ones, each as the change from the corner before it. */
@@ -50,10 +52,10 @@ export function peopleOf({ FIGURES, BYTES, SHEETS }: People, { renderer, group, 
     shape.instanceCount = 0; mesh.frustumCulled = false; mesh.renderOrder = order; mesh.visible = false; group.add(mesh); drawn.push(one);
     return one;
   };
-  /** The most detailed shapes are in a file of their own, which is asked for only once. */
+  /** The most detailed shapes are in a file of their own. */
   const files: [near: Uint8Array | null, others: Uint8Array] = [null, bytesOf(BYTES)], ends = [0, 0];
-  let asked = false, gone = false, many = 0, /** Whether a shape was made for this picture. One is enough, because each takes a phone some milliseconds. */ made = false;
-  const ask = () => { asked = true; close().then(({ BYTES: more }) => { if (!gone) { files[0] = bytesOf(more); wake(); } }, () => {}); };
+  let gone = false, many = 0, /** When that file can be asked for, by the clock of the page. */ soonest = 0, /** Whether a shape was made for this picture. One is enough, because each takes a phone some milliseconds. */ made = false, /** Whether another one waits for the next picture. */ more = false;
+  const ask = () => { soonest = Infinity; close().then((file) => { if (!gone) { files[0] = bytesOf(file.BYTES); wake(); } }, () => { soonest = performance.now() + AGAIN; }); };
   const figures = FIGURES.map((f, i) => {
     const paint = keep(new THREE.ShaderMaterial({ vertexShader: personVertex, fragmentShader: personFragment, defines, side: THREE.DoubleSide, uniforms: { ...mine, uSheet: { value: null as THREE.Texture | null } } }));
     const starts = f.shapes.map((s, level) => { const file = Math.min(1, level), start = ends[file]; ends[file] += sizeOf(s); return start; }), shapes: (Drawn | null)[] = f.shapes.map(() => null);
@@ -66,7 +68,8 @@ export function peopleOf({ FIGURES, BYTES, SHEETS }: People, { renderer, group, 
     const at = (level: number): Drawn => {
       const had = shapes[level], last = level === f.shapes.length - 1, bytes = files[Math.min(1, level)];
       if (had) return had;
-      if (!bytes && !asked) ask();
+      if (!bytes && performance.now() >= soonest) ask();
+      if (bytes && made && !last) more = true;
       if (!bytes || (made && !last)) return at(level + 1);
       made = true;
       const g = shapeOf(bytes, starts[level], f.shapes[level]);
@@ -84,7 +87,7 @@ export function peopleOf({ FIGURES, BYTES, SHEETS }: People, { renderer, group, 
     ready: Promise.all(figures.map((f) => f.ready)),
     figures: FIGURES,
     /** Starts a new picture, seen from `at` toward `to`. */
-    begin(at: THREE.Vector3, to: THREE.Vector3) { eye.copy(at); ahead.copy(to).sub(at).normalize(); many = 0; made = false; for (const { shape } of drawn) shape.instanceCount = 0; },
+    begin(at: THREE.Vector3, to: THREE.Vector3) { eye.copy(at); ahead.copy(to).sub(at).normalize(); many = 0; made = more = false; for (const { shape } of drawn) shape.instanceCount = 0; },
     put(p: Person) {
       const f = figures[p.who], dx = p.x - eye.x, dy = p.y + 1 - eye.y, dz = p.z - eye.z, far = Math.max(0.5, Math.hypot(dx, dy, dz)), tall = (f.body.tall * p.size * scale.value) / far;
       // Nobody fills the whole picture when they walk past the eye.
@@ -105,6 +108,7 @@ export function peopleOf({ FIGURES, BYTES, SHEETS }: People, { renderer, group, 
     end() {
       for (const { mesh, shape, list } of drawn) { const n = shape.instanceCount; mesh.visible = n > 0; if (n) { list.clearUpdateRanges(); list.addUpdateRange(0, n); list.needsUpdate = true; } }
       if (many) all.needsUpdate = true;
+      if (more) wake();
     },
     dispose() { gone = true; for (const t of trash) t.dispose(); for (const { mesh } of drawn) mesh.removeFromParent(); },
   };

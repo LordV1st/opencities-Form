@@ -5,13 +5,13 @@ import { join } from "node:path";
 import { NEEDS } from "../engine/passers.ts";
 import { wholeOf } from "./apart.mjs";
 import { readExtract } from "./extract.mjs";
-import { NOTHING } from "./extras.mjs";
+import { HEADS, LINES, NOTHING } from "./extras.mjs";
 import { away, boxOf, cheapestFirst, dice, homesIn, insideOf, METERS, metersFrom, simplify, squareMeters } from "./geo.mjs";
 import { deltas, together } from "./paving.mjs";
 
 const SOURCE = "OpenStreetMap contributors", QUESTIONS = [['way["highway"="pedestrian"]["area"="yes"]'], ['way["highway"~"^(footway|path|pedestrian|living_street|residential|service|unclassified|tertiary|secondary)$"]']];
-/** Meters along a square of the grid that the ways are looked for on, and how thick a thing such as a lamp or a tree is, from its middle. */
-const CELL = 0.5, THICK = 0.2;
+/** Meters along a square of the grid that the ways are looked for on, how thick a thing such as a lamp or a tree is, from its middle, and how far around a spot anything matters. */
+const CELL = 0.5, THICK = 0.2, FREE = 4;
 /** Only squares with this many shops around them have people, and a shop belongs to one that is at most `REACH` meters away. */
 const SHOPS = 5, REACH = 14;
 /** One way for this many square meters, though never more than `MOST` in a place, and the shortest and the longest way in meters. */
@@ -23,18 +23,24 @@ const rounded = (line) => [line[0], ...line.slice(1).flatMap((q, i) => { const p
 /** Whether a spot is within `by` meters of a box. */
 const close = ([x, y], [a, b, c, d], by) => x > a - by && x < c + by && y > b - by && y < d + by;
 
-/** Ways over one square. `ring` is its outline, `walls` are the outlines of buildings, `things` spots that people walk around, and `doors` where they come from and go to, all in meters. */
-export function strollsOf({ ring, walls, things, doors, most = MOST, seed = 1 }) {
+/** Tells how many meters of free ground there are around a spot, up to `FREE`. `walls` are the outlines of buildings, and `things` are spots that people walk around, with how thick they are. */
+export function roomOf({ walls, things }) {
+  const homes = walls.map((r) => [r, boxOf(r)]);
+  return (p) => {
+    let free = FREE;
+    for (const [x, y, thick = THICK] of things) free = Math.min(free, Math.hypot(x - p[0], y - p[1]) - thick);
+    for (const [r, box] of homes) if (free > 0 && close(p, box, free)) free = Math.min(free, away(p, r));
+    return Math.max(0, free);
+  };
+}
+/** The least room along each piece of a line. */
+export const roomAlong = (line, free) => line.slice(1).map((q, i) => { const p = line[i], n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 0.2)); return Math.min(...Array.from({ length: n + 1 }, (_, k) => free([p[0] + ((q[0] - p[0]) * k) / n, p[1] + ((q[1] - p[1]) * k) / n]))); });
+
+/** Ways over one square. `ring` is its outline, `free` the room around a spot, and `doors` where they come from and go to, all in meters. */
+export function strollsOf({ ring, free, doors, most = MOST, seed = 1 }) {
   const [x0, y0, x1, y1] = boxOf(ring), wide = Math.ceil((x1 - x0) / CELL) + 1, deep = Math.ceil((y1 - y0) / CELL) + 1, on = insideOf(ring), chance = dice(seed), room = new Float32Array(wide * deep).fill(-1);
-  const at = (i) => [x0 + (i % wide) * CELL, y0 + Math.floor(i / wide) * CELL], homes = walls.map((r) => [r, boxOf(r)]).filter(([, [a, b, c, d]]) => a < x1 + 2 && c > x0 - 2 && b < y1 + 2 && d > y0 - 2);
-  // How much room there is around each spot.
-  for (let i = 0; i < room.length; i++) {
-    const p = at(i);
-    if (!on(p)) continue;
-    let free = Math.min(4, ...things.map((t) => Math.hypot(t[0] - p[0], t[1] - p[1]) - THICK));
-    for (const [r, box] of homes) if (free > NEEDS && close(p, box, 4)) free = Math.min(free, away(p, r));
-    room[i] = free;
-  }
+  const at = (i) => [x0 + (i % wide) * CELL, y0 + Math.floor(i / wide) * CELL];
+  for (let i = 0; i < room.length; i++) { const p = at(i); if (on(p)) room[i] = free(p); }
   const open = (i) => room[i] >= NEEDS, all = [...room.keys()].filter(open);
   const ends = doors.flatMap((d) => { let best = -1, near = REACH; for (const i of all) { const p = at(i), far = Math.hypot(p[0] - d[0], p[1] - d[1]); if (far < near) { near = far; best = i; } } return best < 0 ? [] : [best]; });
   if (new Set(ends).size < 2) return [];
@@ -81,15 +87,22 @@ export function addStrolls(folder, say, { extract }) {
   const stands = read("street-things.json") ?? NOTHING, forest = raw("trees.bin") ?? Buffer.alloc(0), trees = new Int16Array(forest.buffer.slice(forest.byteOffset, forest.byteOffset + forest.length)), walls = homesIn(scene);
   const things = Object.keys(NOTHING).flatMap((k) => stands[k] ?? []).map(([x, y]) => [x / 10, y / 10]);
   for (let i = 0; i < trees.length; i += 3) if (trees[i + 2]) things.push([trees[i] / 2, trees[i + 1] / 2]);
+  // Fences and hedges are spots close together. A hedge says how wide it is.
+  for (const k of LINES) for (const row of stands[k] ?? []) {
+    const line = row.slice(HEADS[k]).map((v) => v / 10), thick = k === "hedges" ? row[2] / 20 : THICK / 2;
+    for (let i = 2; i < line.length; i += 2) { const [ax, ay, bx, by] = line.slice(i - 2, i + 2), n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / 0.2)); for (let j = 0; j <= n; j++) things.push([ax + ((bx - ax) * j) / n, ay + ((by - ay) * j) / n, thick]); }
+  }
   const shops = (read("street.json")?.shops ?? []).map((s) => to(s.at));
   const busy = squares.map((ring) => ({ ring, box: boxOf(ring) })).map((s) => ({ ...s, doors: shops.filter((p) => close(p, s.box, REACH) && away(p, s.ring) < REACH) })).filter((s) => s.doors.length >= SHOPS);
   let left = MOST;
   const ways = busy.flatMap(({ ring, box, doors }, i) => {
-    const most = Math.min(left, Math.round(Math.abs(squareMeters(ring)) / EACH)), got = strollsOf({ ring, walls, things: things.filter((t) => close(t, box, 2)), doors: [...doors, ...waysOut(ring, streets)], most, seed: 7 + i });
+    const [x0, y0, x1, y1] = box, free = roomOf({ walls: walls.filter((r) => { const [a, b, c, d] = boxOf(r); return a < x1 + FREE && c > x0 - FREE && b < y1 + FREE && d > y0 - FREE; }), things: things.filter((t) => close(t, box, FREE + 1)) });
+    const most = Math.min(left, Math.round(Math.abs(squareMeters(ring)) / EACH)), got = strollsOf({ ring, free, doors: [...doors, ...waysOut(ring, streets)], most, seed: 7 + i });
     left -= got.length;
-    return got;
+    return got.map((l) => { const line = simplify(l, 0.06).map((p) => p.map((v) => Math.round(v * 10) / 10)); return { line: deltas(line), room: roomAlong(line, free).map((v) => Math.floor(v * 10)) }; });
   });
   if (!ways.length) return say(`${place.name} has no pedestrian street or square with ${SHOPS} shops or more, so nobody walks there.`);
-  writeFileSync(join(folder, "strolls.json"), `{\n "source": ${JSON.stringify(SOURCE)}, "license": "ODbL-1.0", "read": "${new Date().toISOString().slice(0, 10)}",\n "ways": [\n${ways.map((l) => `  ${JSON.stringify(deltas(simplify(l, 0.06)))}`).join(",\n")}\n ]\n}\n`);
+  const rows = (lists) => lists.map((l) => `  ${JSON.stringify(l)}`).join(",\n");
+  writeFileSync(join(folder, "strolls.json"), `{\n "source": ${JSON.stringify(SOURCE)}, "license": "ODbL-1.0", "read": "${new Date().toISOString().slice(0, 10)}",\n "ways": [\n${rows(ways.map((w) => w.line))}\n ],\n "room": [\n${rows(ways.map((w) => w.room))}\n ]\n}\n`);
   say(`${place.name}: ${ways.length} ways over ${busy.length} pedestrian ${busy.length === 1 ? "square" : "squares"}.`);
 }
