@@ -4,7 +4,7 @@ import { grid, pavers, pen, relief, rgb, smooth } from "./oelde-rathaus-kit.mjs"
 import { clear, cloud, EMPTY, fromSvg, hash, painted } from "./oelde-park-kit.mjs";
 import { long } from "./oelde-marienhospital-kit.mjs";
 import { around, edging, gully, pave, pieces } from "./oelde-rathaus-things.mjs";
-import { plain, S, wilson, ZERO } from "./oelde-padelhalle-kit.mjs";
+import { plain, S, STEP, wilson, ZERO } from "./oelde-padelhalle-kit.mjs";
 import { rect } from "./oelde-tools.mjs";
 
 const { abs, atan2, floor, hypot, max, min, PI } = Math;
@@ -19,6 +19,8 @@ const beside = (s, back = 0) => [NORTH[0] + WAY[0] * s - WAY[1] * back, NORTH[1]
 const TOP = -0.4, FENCE = 1.05;
 /** Both courts, as the corner with the smallest x and y. Each is 10 by 20 meters, and `FLOOR` is how high they lie. */
 const COURTS = [[38.8, 4.4], [52.1, 4.4]], WIDE = 10, FAR = 20, FLOOR = -0.14;
+/** The way into each court through both of its sides, below the frame. */
+export const DOORS = COURTS.flatMap(([x, y]) => [[x - 1, x + 0.7], [x + WIDE + 1, x + WIDE - 0.7]].map(([a, b]) => [[a, y + FAR / 2], [b, y + FAR / 2]]));
 /** Where the lamps stand along the wall, and the masts beside the courts. They shine from `lamps` in extras/padelhalle-oelde.json, so move them there too. */
 const LAMPS = [10.41, 19.49], MASTS = COURTS.flatMap(([x, y]) => [x - 0.5, x + WIDE + 0.5].flatMap((u) => [y + 4.5, y + 15.5].map((v) => [u, v])));
 /** The degrees on the grid of a line across the wall. */
@@ -103,9 +105,11 @@ export function yard(m, light, phone) {
     // Where the wall ends, a curb holds the paving above the lower lot.
     const from = beside(WALL, 0.05), at = (k) => from.map((v, i) => v + (CURB[i] - v) * k), edge = (k, down) => { const p = at(k); return S([...p, height(p, TOP - 0.06) + 0.004 - down]); };
     for (let i = 0; i < 6; i++) P.quad(L.curb, [edge((i + 1) / 6, 0.6), edge(i / 6, 0.6), edge(i / 6, 0), edge((i + 1) / 6, 0)]);
-    lay(P, L.slabs, [[-out, -7.5], [0.9, -7.5], [0.9, -0.9], [end, -0.9], [end, out], [-out, out]], { lift: 0.07 });
+    // The slabs around the corner of the hall lie level, higher than the gravel, and carry the porch.
+    const ledge = [[end, -0.9], [end, out], [12.35, out], [12.35, 1.8], [10, 1.8], [10, out], [-out, out], [-out, -7.5], [0.9, -7.5]]; pave(P, S, L.slabs, [...ledge, [0.9, -0.9]], 0, { up: () => STEP + ZERO });
+    ledge.slice(1).forEach((b, i) => { const f = P.wall(S, ledge[i], b); f.pane(L.worn, 0, f.long, -0.6, STEP); });
     lay(P, L.slabs, [[end, -0.9], [65.6, -0.9], [65.6, 6], [63.3, 6.6], [63.3, 3.5], [37.5, 3.5], [37.5, 9.3], [end, 10.2]]);
-    edging(P, S, L.rust, [[4.9, out + 0.05], [-out - 0.05, out + 0.05], [-out - 0.05, -7.5]], { high: 0.09, wide: 0.02 }); edging(P, S, L.curb, [[-out - 0.05, -7.45], beside(29.9, 0.5)], { high: 0.05, wide: 0.08 });
+    edging(P, S, L.rust, [[4.4, out + 0.03], [1, 0.8], [-2, 1.2]], { high: 0.07, wide: 0.02 }); edging(P, S, L.curb, [[-out - 0.05, -7.45], beside(29.9, 0.5)], { high: 0.05, wide: 0.08 });
     for (const y of [-11, -18.5]) gully(P, S, [-3.4, y], L.iron, L.night); drain(P, [-2, 6.75]);
   }
   for (const s of LAMPS) lamp(P, s);
@@ -123,11 +127,13 @@ function stand(P, s) {
 /** The wall of concrete blocks, seen from below, and the piece around its northern corner. */
 function retaining(P) {
   const deep = -2.1, front = P.wall(S, NORTH, SOUTH), side = P.wall(S, CORNER, NORTH);
-  for (const [f, shift] of [[front, 0.6], [side, 0]]) { if (P.light) f.box(L.block, 0, f.long, deep, TOP, -0.14, 0, { skip: "b" }); else { f.field(L.block, 0, f.long, deep, TOP, { shift, step: 4 }); f.box(L.worn, 0, f.long, deep, TOP, -0.14, 0, { skip: "fb" }); f.pane(L.worn, 0, f.long, TOP - 0.02, TOP, P.phone ? 0.015 : 0.006); } }
+  for (const [f, shift] of [[front, 0.6], [side, 0]]) { if (P.light) f.box(L.block, 0, f.long, deep, TOP, -0.14, 0, { skip: "tb" }); else { f.field(L.block, 0, f.long, deep, TOP, { shift, step: 4 }); f.box(L.worn, 0, f.long, deep, TOP, -0.14, 0, { skip: "fb" }); f.pane(L.worn, 0, f.long, TOP - 0.02, TOP, P.phone ? 0.015 : 0.006); } }
   const inner = P.wall(S, SOUTH, NORTH); if (!P.light) inner.pane(L.worn, 0, inner.long, TOP - 0.6, TOP, 0.14);
 }
+/** From far away what is thin is this thick to each side, because that shape is also what stops people, and they would step over anything thinner than their stride. The wall below the fence has no top then, or they would climb over it from there. */
+const STOP = 0.2;
 /** Mats of wire between two spots. One sheet is enough, because the viewer shows it from both sides, and that goes for glass and nets too. */
-function mesh(P, look, a, b, z0, z1) { const f = P.wall(S, a, b); if (P.light) f.box({ kind: 5, color: look.flat }, 0, f.long, z1 - 0.08, z1, -0.02, 0.02); else f.sheet(look, [[0, z0], [f.long, z0], [f.long, z1], [0, z1]]); }
+function mesh(P, look, a, b, z0, z1) { const f = P.wall(S, a, b); if (P.light) f.box({ kind: 5, color: look.flat }, 0, f.long, z1 - 0.08, z1, -STOP, STOP); else f.sheet(look, [[0, z0], [f.long, z0], [f.long, z1], [0, z1]]); }
 /** The fence on the wall: mats between flat posts, all in dark gray. */
 function fence(P) {
   const spots = [0.35, 2.55, 5.05, 7.55, 10.08, 12.63, 15.14, 17.63, 20.22, 22.69, 25.15, 27.67, 30.21, 32.77, 35.09].map((s) => beside(s, 0.35)), turn = [[9.55, 19.05], [7.05, 19.8]], z = TOP - 0.06, all = [...turn, ...spots];
@@ -151,7 +157,7 @@ function court(P, [x0, y0]) {
   // Posts every two meters. A side is a list of [from, to, upper edge of the glass, upper edge of the mesh].
   const post = (p, high) => P.block(S, L.black, p[0] - 0.04, p[0] + 0.04, p[1] - 0.04, p[1] + 0.04, z - 0.05, z + high), bar = (f, h) => f.box(L.black, 0, f.long, z + h - 0.05, z + h, -0.03, 0.03, { skip: "lr" });
   const run = (at, list) => list.forEach(([a, b, low, high]) => {
-    const f = P.wall(S, at(a), at(b)); if (P.light) return f.box({ kind: low ? 8 : 5, color: low ? "#a9b8c0" : "#4a4d51" }, 0, f.long, z, z + high, -0.03, 0.03, { skip: "lrb" });
+    const f = P.wall(S, at(a), at(b)); if (P.light) return f.box({ kind: low ? 8 : 5, color: low ? "#a9b8c0" : "#4a4d51" }, 0, f.long, z, z + high, -STOP, STOP, { skip: "lrb" });
     if (low) f.pane(L.glass, 0.04, f.long - 0.04, z + 0.05, z + low, 0, { part: [0, 0, 1, 1] }); if (high > low) mesh(P, L.cage, at(a), at(b), z + max(low, 0.05), z + high); bar(f, high); if (low && low < high) bar(f, low);
   });
   // From far away, neighbors of the same height are one piece.
@@ -160,7 +166,7 @@ function court(P, [x0, y0]) {
   for (const x of [x0, x1]) { run((t) => [x, y0 + t], sides); if (!P.light) { for (const t of [2, 4, 6, 9, 11, 14, 16, 18]) post([x, y0 + t], t === 2 || t === 18 ? 4 : 3); bar(P.wall(S, [x, y0 + 9], [x, y0 + 11]), 3); } }
   // The name on black cloth, high up at the corner that is seen from the street.
   if (!P.light) for (const f of [P.wall(S, [x0, y0 + 2], [x0, y0]), P.wall(S, [x0, y0], [x0, y0 + 2])]) f.pane(L.cloth, 0.05, 1.95, z + 2.98, z + 3.93, 0.035, { part: [0, 0, 1, 1] });
-  const f = P.wall(S, [x0, mid], [x1, mid]); if (P.light) return f.box({ kind: 7, color: "#2b2d30" }, 0, WIDE, z, z + 0.9, -0.02, 0.02);
+  const f = P.wall(S, [x0, mid], [x1, mid]); if (P.light) return f.box({ kind: 7, color: "#2b2d30" }, 0, WIDE, z, z + 0.9, -STOP, STOP);
   for (let i = 0; i < 5; i++) f.pane(L.net, i * 2, i * 2 + 2, z + 0.03, z + 0.88, 0, { part: [0, 0, 1, 1] }); f.box(L.band, 0, WIDE, z + 0.85, z + 0.9, -0.008, 0.008, { skip: "lr" });
   for (const x of [x0 + 0.05, x1 - 0.05]) P.block(S, L.black, x - 0.04, x + 0.04, mid - 0.04, mid + 0.04, z, z + 0.95);
 }

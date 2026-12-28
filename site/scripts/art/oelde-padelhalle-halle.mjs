@@ -1,14 +1,14 @@
 // The padel hall of the Motions Racket Club in Oelde: dark sheets on all four sides, a roof that rises to the north and stands out over the entrance, a lime edge around it, tall gates with misted panes, and the club's signs.
 // Heights and spots are on the grid of oelde-padelhalle-kit.mjs. The solar panels on the roof aren't drawn here: they come from solar.json.
 import { pen } from "./oelde-rathaus-kit.mjs";
-import { BAY, DEEP, HIGH, L, LIT, LONG, OUT, PRINT, roof, S, SIDE } from "./oelde-padelhalle-kit.mjs";
+import { BAY, DEEP, HIGH, L, LIT, LONG, OUT, PRINT, roof, S, SIDE, STEP } from "./oelde-padelhalle-kit.mjs";
 
 /** The lower and upper edge of the lime strip against the roof, and how thick it is. */
 const EDGE = [-0.38, 0.05], THICK = 0.08;
 /** The dark underside of the roof, against the roof, and where it lies over the north wall. */
 const UNDER = -0.36;
-/** Upper edge of the gates, and lower and upper edge of the windows. */
-const GATE = 4.97, WINDOW = [1.05, 2.97];
+/** Lower and upper edge of the gates, which reach a little into the paving, and of the windows. The concrete below the sheets goes down to `DOWN`. */
+const [SILL, GATE] = [-0.35, 4.97], WINDOW = [1.05, 2.97], DOWN = -0.55;
 /** On the south and east side the ground is higher, and concrete reaches up to here. */
 const HIGHER = 1.0;
 
@@ -23,18 +23,17 @@ function windowIn(P, f, [u0, u1, z0, z1], { posts, part = [0, 1] }) {
 }
 /** A gate that rolls up under the ceiling: a closed sheet at its foot and then rows of misted panes between dark bars, `d` behind the wall. */
 function gate(P, f, u0, u1, { cols = 6, d = -0.5 } = {}) {
-  const [foot, top] = [-0.05, GATE];
-  if (P.light) { f.pane({ kind: 8, color: "#8b9291" }, u0, u1, foot + 0.7, top - 0.2, 0.05); return f.pane(L.dark, u0, u1, foot, foot + 0.7, 0.05); }
-  const rows = 7, low = foot + 0.72, high = top - 0.2, h = (high - low) / rows, w = (u1 - u0) / cols, bar = 0.05;
-  f.box(L.dark, u0, u1, foot, low, d - 0.05, d, { skip: "tb" }); f.pane(L.dark, u0, u1, high, top, d); f.pane(L.mist, u0, u1, low, high, d - 0.03, { tint: LIT });
+  if (P.light) { f.pane({ kind: 8, color: "#8b9291" }, u0, u1, 0.6, GATE - 0.2, 0.05); return f.pane(L.dark, u0, u1, SILL, 0.6, 0.05); }
+  const rows = 7, low = 0.6, high = GATE - 0.2, h = (high - low) / rows, w = (u1 - u0) / cols, bar = 0.05;
+  f.box(L.dark, u0, u1, SILL, low, d - 0.05, d, { skip: "tb" }); f.pane(L.dark, u0, u1, high, GATE, d); f.pane(L.mist, u0, u1, low, high, d - 0.03, { tint: LIT });
   for (let j = 0; j <= rows; j++) f.box(L.frame, u0, u1, low + j * h - bar, low + j * h + bar, d - 0.03, d + 0.012, { skip: "lr" });
   for (let i = 0; i <= cols; i++) f.box(L.frame, Math.max(u0, u0 + i * w - 0.035), Math.min(u1, u0 + i * w + 0.035), low, high, d - 0.03, d + 0.004, { skip: "tb" });
   if (P.phone) return;
-  for (let i = 1; i < 6; i++) f.pane(L.groove, u0, u1, foot + i * 0.12, foot + i * 0.12 + 0.015, d + 0.008);
-  f.box(L.frame, u0, u1, foot, foot + 0.05, d, d + 0.02, { skip: "lr" }); f.box(L.white, (u0 + u1) / 2 - 0.05, (u0 + u1) / 2 + 0.05, foot + 0.1, foot + 0.13, d + 0.012, d + 0.03);
+  for (let i = 0; i < 6; i++) f.pane(L.groove, u0, u1, i * 0.12 - 0.12, i * 0.12 - 0.105, d + 0.008);
+  f.box(L.frame, u0, u1, SILL, SILL + 0.07, d, d + 0.02, { skip: "lr" }); f.box(L.white, (u0 + u1) / 2 - 0.05, (u0 + u1) / 2 + 0.05, -0.1, -0.07, d + 0.012, d + 0.03);
 }
 /** The sides and the head of the opening for a gate. */
-const mouth = (P, f, u0, u1, deep) => { if (!P.light) f.reveal(L.dark, u0, u1, -0.1, GATE, 0, deep, { skip: "b" }); };
+const mouth = (P, f, u0, u1, deep) => { if (!P.light) f.reveal(L.dark, u0, u1, DOWN, GATE, 0, deep, { skip: "b" }); };
 
 // ---- Small parts on the walls ----
 
@@ -67,11 +66,11 @@ function foot(P, f, u0, u1, low, top, holes = []) { if (P.light) return f.pane({
 /** The west side with the large sign and both gates. `u` runs from north to south. */
 function west(P) {
   const f = P.wall(S, [0, 0], [0, -DEEP]), [g0, g1] = [7.6, 22.4], first = [1.15, 4.0, ...WINDOW], second = [25.95, 28.8, ...WINDOW];
-  sheets(P, f, L.side, 11, { holes: [[g0, g1, 0, GATE], first, second], every: SIDE }); gable(P, f); foot(P, f, 0, DEEP, -0.55, 0, [[g0, g1, -0.55, 0]]);
-  if (P.light) f.pane(L.dark, g0, g1, -0.05, GATE, 0.04); else { mouth(P, f, g0, g1, 0.55); f.pane(L.dark, g0, g1, -0.1, GATE, -0.56); }
+  sheets(P, f, L.side, 11, { holes: [[g0, g1, 0, GATE], first, second], every: SIDE }); gable(P, f); foot(P, f, 0, DEEP, DOWN, 0, [[g0, g1, DOWN, 0]]);
+  if (P.light) f.pane(L.dark, g0, g1, SILL, GATE, 0.04); else { mouth(P, f, g0, g1, 0.55); f.pane(L.dark, g0, g1, DOWN, GATE, -0.56); }
   gate(P, f, 7.8, 14.05); gate(P, f, 15.65, 22.15);
   // Between the gates stands a dark box with slats.
-  if (!P.light) { f.box(L.frame, 14.1, 15.55, -0.1, GATE, -0.55, -0.32, { skip: "tb" }); if (!P.phone) for (let i = 0; i < 26; i++) f.box(L.dark, 14.35, 15.35, 1.75 + i * 0.105, 1.81 + i * 0.105, -0.32, -0.3, { skip: "lr" }); }
+  if (!P.light) { f.box(L.frame, 14.1, 15.55, DOWN, GATE, -0.55, -0.32, { skip: "tb" }); if (!P.phone) for (let i = 0; i < 26; i++) f.box(L.dark, 14.35, 15.35, 1.75 + i * 0.105, 1.81 + i * 0.105, -0.32, -0.3, { skip: "lr" }); }
   windowIn(P, f, first, { posts: [2.55], part: [0.1, 0.5] }); windowIn(P, f, second, { posts: [27.4], part: [0.55, 0.95] });
   if (P.light) { f.pane({ kind: 4, color: "#5d555b" }, 3.2, 14.65, 8.05, 11.6, 0.1); f.pane({ kind: 4, color: "#f0f2f0" }, 4.6, 13.2, 9.75, 10.6, 0.16); return f.pane(L.lime, 6.32, 11.48, 8.12, 8.46, 0.16); }
   f.pane(L.print, 26.1, 27.25, 2.5, 2.5 + 1.15 * (90 / 284), -0.1, { part: PRINT.wilson });
@@ -87,14 +86,14 @@ function gable(P, f, back = false) { const y = (u) => (back ? u - DEEP : -u), to
 
 /** The north side with the entrance, seen from the parking lot. `at` turns an x on the grid into a spot on the wall. */
 function north(P) {
-  const f = P.wall(S, [LONG, 0], [0, 0]), at = (x) => LONG - x, span = ([a, b], low, high) => [at(b), at(a), low, high], gates = [[24.4, 29.45], [42.4, 47.5], [60.5, 65.95]].map((g) => span(g, 0, GATE)), windows = [[18.45, 23.4], [30.4, 35.35], [36.35, 41.4], [48.35, 53.4], [54.4, 59.4]].map((w) => span(w, ...WINDOW)), door = span([2.5, 3.75], 0, 2.22), way = span([11.2, 12.05], 0, 2.15);
+  const f = P.wall(S, [LONG, 0], [0, 0]), at = (x) => LONG - x, span = ([a, b], low, high) => [at(b), at(a), low, high], gates = [[24.4, 29.45], [42.4, 47.5], [60.5, 65.95]].map((g) => span(g, 0, GATE)), windows = [[18.45, 23.4], [30.4, 35.35], [36.35, 41.4], [48.35, 53.4], [54.4, 59.4]].map((w) => span(w, ...WINDOW)), door = span([2.5, 3.75], STEP, 2.22), way = span([11.2, 12.05], STEP, 2.15);
   sheets(P, f, L.long, roof(0) + UNDER, { holes: [...gates, ...windows, door, way], every: BAY });
-  foot(P, f, 0, LONG, -0.55, 0, [way, door, ...gates].sort((a, b) => a[0] - b[0]).map(([a, b]) => [a, b, -0.55, 0]));
+  foot(P, f, 0, LONG, DOWN, 0, [...gates.map(([a, b]) => [a, b, DOWN, 0]), ...[door, way].map(([a, b]) => [a, b, STEP, 0])].sort((a, b) => a[0] - b[0]));
   for (const [a, b] of gates) { mouth(P, f, a, b, 0.35); gate(P, f, a, b, { cols: 5, d: -0.3 }); }
   windows.forEach((w, i) => windowIn(P, f, w, { posts: [w[0] + (w[1] - w[0]) / 3, w[0] + ((w[1] - w[0]) * 2) / 3], part: i % 2 ? [0.02, 0.98] : [0.98, 0.02] }));
   if (P.light) { f.pane({ kind: 8, color: "#59646c" }, ...door, 0.05); f.pane({ kind: 4, color: "#f0f2f0" }, at(8), at(2.6), 8.35, 9.0, 0.06); return f.pane(L.lime, at(7), at(3.65), 7.3, 7.54, 0.06); }
   // The glass door near the corner, and the one in the porch.
-  for (const d of [door, way]) { f.reveal(L.frame, ...d, 0, 0.14); f.pane(L.inside, ...d, -0.12, { part: [0.3, 0.1, 0.48, 1], tint: LIT }); f.ring(L.frame, ...d, 0.1, -0.12, -0.04); f.box(L.steel, d[1] - 0.17, d[1] - 0.14, 0.85, 1.25, -0.04, 0.02); }
+  for (const d of [door, way]) { f.reveal(L.frame, ...d, 0, 0.14); f.pane(L.inside, ...d, -0.12, { part: [0.3, 0.1, 0.48, 1], tint: LIT }); f.ring(L.frame, ...d, 0.1, -0.12, -0.04); f.box(L.steel, d[1] - 0.17, d[1] - 0.14, 0.85, 1.25, -0.04, 0.02); f.box(L.frame, d[0] - 0.03, d[1] + 0.03, STEP, STEP + 0.05, -0.03, 0.09); }
   const wide = 5.8, z = 9.45, over = P.phone ? 0.03 : 0.014; f.pane(L.logo, at(8.2), at(8.2) + wide, z - wide * HIGH, z, over, { part: [0, 0, 1, 1] });
   f.pane(L.print, at(11.6), at(10.55), 3.24, 3.24 + 1.05 * (122 / 218), over, { part: PRINT.come }); f.pane(L.print, windows[0][1] - 1.75, windows[0][1] - 0.3, 1.75, 1.75 + 1.45 * (110 / 276), -0.1, { part: PRINT.logo });
   flood(P, f, at(5.4), 5.5, { warm: true }); for (const x of [27.3, 43.8, 45.4, 56.2, 64.3]) flood(P, f, at(x), 5.25); camera(P, f, at(0.44), 7.65); camera(P, f, at(35.4), 7.85);
@@ -103,7 +102,7 @@ function north(P) {
 }
 /** The dark porch in front of the door: open toward the corner of the hall, with a light under its lintel, and with one post at its far end. */
 function porch(P) {
-  const [x0, x1, y1, top] = [10.2, 12.15, 1.6, 2.42], low = S.ground([11, 1]) - 0.1;
+  const [x0, x1, y1, top] = [10.2, 12.15, 1.6, 2.42], low = STEP - 0.05;
   P.block(S, L.frame, x0, x1, -0.02, y1, top - 0.24, top, { under: L.dark }); for (const x of [x0, x1 - 0.14]) P.block(S, L.frame, x, x + 0.14, y1 - 0.14, y1, low, top - 0.24, { cap: null });
   P.block(S, L.frame, x0, x0 + 0.14, 0, 0.12, low, top - 0.24, { cap: null }); P.block(S, L.wood, x1 - 0.08, x1 - 0.02, 0, 0.75, low, top - 0.24, { cap: null });
   const f = P.wall(S, [x0 + 0.16, y1 - 0.15], [x0 + 0.16, 0.15]); f.box(L.night, 0, f.long, top - 0.275, top - 0.245, -0.03, 0);
@@ -113,7 +112,7 @@ function back(P) {
   const s = P.wall(S, [0, -DEEP], [LONG, -DEEP]), door = [14.5, 15.5, 0.08, 2.2], pane = [54.5, 59.3, 2.15, 4.05], top = roof(-DEEP) - 0.25, e = P.wall(S, [LONG, -DEEP], [LONG, 0]), g = [DEEP - 9.4, DEEP - 1.6];
   sheets(P, s, L.long, top, { holes: [door, pane], low: HIGHER, every: BAY }); foot(P, s, 0, LONG, -0.4, HIGHER, [door]);
   windowIn(P, s, pane, { posts: [56.1, 57.7] }); if (!P.light) { s.reveal(L.frame, ...door, 0, 0.1); s.pane(L.dark, ...door, -0.08); s.box(L.steel, 15.32, 15.4, 1.05, 1.09, -0.08, 0); }
-  sheets(P, e, L.side, 11, { holes: [[...g, 0, GATE]], every: SIDE }); gable(P, e, true); foot(P, e, 0, DEEP, -0.4, 0, [[...g, -0.4, 0]]); if (!P.light) e.box(L.concrete, 0, g[0] - 0.4, -0.3, HIGHER, -0.02, 0.05, { skip: "b" });
+  sheets(P, e, L.side, 11, { holes: [[...g, 0, GATE]], every: SIDE }); gable(P, e, true); foot(P, e, 0, DEEP, DOWN, 0, [[...g, DOWN, 0]]); if (!P.light) e.box(L.concrete, 0, g[0] - 0.4, -0.3, HIGHER, -0.02, 0.05, { skip: "b" });
   mouth(P, e, ...g, 0.35); gate(P, e, ...g, { cols: 7, d: -0.3 }); flood(P, e, (g[0] + g[1]) / 2, 5.3);
   // The gutter and its pipes.
   const z = roof(-DEEP - 0.2) - 0.02; s.box(L.zinc, -0.05, LONG + 0.05, z - 0.17, z, 0.02, 0.24); for (const u of [0.35, 12, 24, 36, 48, 60, 71.6]) downpipe(P, s, u, S.ground([u, -DEEP - 0.1]), z - 0.15);

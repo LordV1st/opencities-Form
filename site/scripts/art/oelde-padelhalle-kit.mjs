@@ -9,9 +9,11 @@ const { abs, floor, max, min } = Math;
 /** The height that everything here counts from, in meters above the sea: the lower edge of the dark sheets on the walls. */
 export const ZERO = 104.45;
 const plan = frameAt([51.812747, 8.1207004], 117.96);
-export const S = Object.assign(([x, y, z = 0]) => plan([x, y, z + ZERO]), { park: plan.park, ground: (p) => plan.ground(p) - ZERO });
+export const S = Object.assign(([x, y, z = 0]) => plan([x, y, z + ZERO]), { park: plan.park, earth: plan.earth, ground: (p) => plan.ground(p) - ZERO });
 /** How long the hall is, how far it reaches back, and how wide its bays are on the long and on the short sides. */
 export const LONG = 71.9, DEEP = 30, BAY = LONG / 12, SIDE = DEEP / 4;
+/** The upper edge of the slabs along the wall around the northwestern corner. The doors stand on them. */
+export const STEP = -0.12;
 /** How far the roof stands out over the north wall, and its height at `y`. It falls toward the south. */
 export const OUT = 3.1, roof = (y) => 13.79 + 0.0885 * y;
 

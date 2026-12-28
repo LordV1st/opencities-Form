@@ -91,8 +91,8 @@ const names = Object.fromEntries([...new Set([...Object.keys(edits.buildings).fi
   return address || website || made ? [[id, made ? [address ?? null, website ?? null, made] : website ? [address ?? null, website] : [address]]] : [];
 }));
 for (const a of added) names[a.model] = [a.address, null, a.made];
-// What `gesucht` knows of a building fills in what the map leaves out.
-for (const { building, address, website } of sought) if (address) { const [known, page, ...made] = names[building] ?? []; names[building] = [known ?? address, page ?? website ?? null, ...made]; }
+// What `gesucht` knows of a building fills in what the map leaves out, but never for a home.
+for (const { building, address, website } of sought) if (address && !home(building) && !secret(building)) { const [known, page, ...made] = names[building] ?? []; names[building] = [known ?? address, page ?? website ?? null, ...made]; }
 
 // How much solar power each roof could give, laid on the roofs that the map has now. Only its theme loads the file.
 const potential = json(join(here, "dachsonne.json")), map = drawnRoofs(source);
