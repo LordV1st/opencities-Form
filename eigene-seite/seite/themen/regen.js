@@ -82,6 +82,9 @@ export const regen = {
   off(city) { asked++; halt(); step = null; void city.flood({ level: 0 }); },
   near: ({ within, distance }) => (distance > 250 && distance < 3500 ? within("Straße") / 45 : 0),
   over: ({ above }) => above(1100),
+  /** Whoever gets a photo of the water sees no page beside it, so the photo itself says what the water is, and what it isn't. */
+  onPhoto: () => (step !== null ? { theme: `10. August 2015, ${eveningAt(step).clock} Uhr`, credit: "Regen laut Radar: Deutscher Wetterdienst" }
+    : level ? { theme: `Starkregen, ${RAINS[level].name}`, credit: "Berechnetes Wasser: © BKG (2026) dl-de/by-2-0, Hinweiskarte Starkregengefahren, vereinfacht. Eine erste Orientierung, keine Auskunft über einzelne Häuser" } : {}),
   panel(city, helpers) {
     page = helpers;
     if (step !== null) return evening(city);

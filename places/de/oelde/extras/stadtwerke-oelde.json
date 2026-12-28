@@ -1,0 +1,292 @@
+{
+  "id": "stadtwerke-oelde",
+  "name": "Stadtwerke Ostmünsterland",
+  "by": "LordV1st",
+  "checked": "2026-12-28",
+  "notes": "The fence stands where the state's aerial photo of March 2026 shows it, and its height comes from photos of December 2026. The laser scan took the flags and an older thing beside the gate for trees. The model stadtwerke-hof draws the lamps of the yard, and four of them stood on the map in a slightly wrong place. The tables on the terrace are estimated. The young trees were seen in the aerial photo and in the photos, and the heights of those in the garden are estimated from their shadows.",
+  "fences": [
+    {
+      "line": [
+        [
+          51.814522,
+          8.1239985
+        ],
+        [
+          51.8146649,
+          8.1243349
+        ],
+        [
+          51.8143197,
+          8.1247714
+        ],
+        [
+          51.813986,
+          8.1251946
+        ],
+        [
+          51.8138375,
+          8.1248645
+        ],
+        [
+          51.8144718,
+          8.1240618
+        ]
+      ],
+      "kind": "mats",
+      "tall": 1.83
+    }
+  ],
+  "trees": [
+    {
+      "at": [
+        51.8144539,
+        8.1245302
+      ],
+      "tall": 4.7,
+      "shape": "usual"
+    },
+    {
+      "at": [
+        51.8143487,
+        8.124313
+      ],
+      "tall": 4,
+      "shape": "usual"
+    },
+    {
+      "at": [
+        51.8142606,
+        8.124428
+      ],
+      "tall": 4,
+      "shape": "usual"
+    },
+    {
+      "at": [
+        51.8140541,
+        8.124685
+      ],
+      "tall": 3.5,
+      "shape": "usual"
+    },
+    {
+      "at": [
+        51.8139413,
+        8.1247961
+      ],
+      "tall": 3.5,
+      "shape": "usual"
+    },
+    {
+      "at": [
+        51.8144244,
+        8.1238122
+      ],
+      "tall": 5.5,
+      "shape": "softwood"
+    },
+    {
+      "at": [
+        51.8144945,
+        8.1239779
+      ],
+      "tall": 5.5,
+      "shape": "softwood"
+    }
+  ],
+  "lamps": [
+    {
+      "at": [
+        51.8145436,
+        8.1241757
+      ],
+      "facing": 0,
+      "tall": 4.6,
+      "drawn": true
+    },
+    {
+      "at": [
+        51.8143725,
+        8.1243456
+      ],
+      "facing": 0,
+      "tall": 4.6,
+      "drawn": true
+    },
+    {
+      "at": [
+        51.8142819,
+        8.1244601
+      ],
+      "facing": 0,
+      "tall": 4.6,
+      "drawn": true
+    },
+    {
+      "at": [
+        51.8144371,
+        8.1244907
+      ],
+      "facing": 0,
+      "tall": 4.6,
+      "drawn": true
+    },
+    {
+      "at": [
+        51.8143496,
+        8.1245975
+      ],
+      "facing": 0,
+      "tall": 4.6,
+      "drawn": true
+    },
+    {
+      "at": [
+        51.8145833,
+        8.1244203
+      ],
+      "facing": 0,
+      "tall": 4.6,
+      "drawn": true
+    },
+    {
+      "at": [
+        51.8144556,
+        8.1241873
+      ],
+      "facing": 0,
+      "tall": 4.6,
+      "drawn": true
+    }
+  ],
+  "tables": [
+    {
+      "at": [
+        51.81406,
+        8.1249538
+      ],
+      "facing": 142
+    },
+    {
+      "at": [
+        51.8140473,
+        8.1249276
+      ],
+      "facing": 142
+    }
+  ],
+  "clear": {
+    "trees": [
+      [
+        [
+          51.8145591,
+          8.1241064
+        ],
+        [
+          51.814548,
+          8.1240836
+        ],
+        [
+          51.8145338,
+          8.1241015
+        ],
+        [
+          51.8145449,
+          8.1241243
+        ]
+      ],
+      [
+        [
+          51.8144425,
+          8.1241651
+        ],
+        [
+          51.8144315,
+          8.1241423
+        ],
+        [
+          51.8144173,
+          8.1241602
+        ],
+        [
+          51.8144284,
+          8.124183
+        ]
+      ]
+    ],
+    "things": [
+      [
+        [
+          51.8144474,
+          8.1244979
+        ],
+        [
+          51.8144363,
+          8.124475
+        ],
+        [
+          51.8144222,
+          8.1244929
+        ],
+        [
+          51.8144333,
+          8.1245158
+        ]
+      ],
+      [
+        [
+          51.8143589,
+          8.1246096
+        ],
+        [
+          51.8143478,
+          8.1245868
+        ],
+        [
+          51.8143337,
+          8.1246047
+        ],
+        [
+          51.8143447,
+          8.1246275
+        ]
+      ],
+      [
+        [
+          51.8142879,
+          8.1244654
+        ],
+        [
+          51.8142768,
+          8.1244425
+        ],
+        [
+          51.8142626,
+          8.1244604
+        ],
+        [
+          51.8142737,
+          8.1244833
+        ]
+      ],
+      [
+        [
+          51.8143779,
+          8.1243498
+        ],
+        [
+          51.8143669,
+          8.124327
+        ],
+        [
+          51.8143527,
+          8.1243448
+        ],
+        [
+          51.8143638,
+          8.1243677
+        ]
+      ]
+    ]
+  }
+}

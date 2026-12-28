@@ -65,7 +65,9 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 #chips .on{display:flex;border-radius:22px;background:var(--gold);box-shadow:var(--shade)}
 #chips .on button{background:none;box-shadow:none}
 #chips .on button+button{padding:0 10px 0 4px;margin-left:-6px}
-#away{position:absolute;left:10px;top:calc(10px + env(safe-area-inset-top));z-index:3}
+#leave{position:absolute;left:10px;top:calc(10px + env(safe-area-inset-top));z-index:3;display:flex;gap:8px}
+#snap{padding:0 10px}
+#snap svg{display:block}
 /* Whoever walks: the street they are on, and a small map in the corner that grows over the view. */
 #street{position:absolute;left:10px;top:calc(62px + env(safe-area-inset-top));z-index:2;max-width:calc(100% - 150px);margin:0;padding:5px 12px;border-radius:8px;background:#2a1310d9;font-size:15px;font-weight:600;line-height:1.25;overflow-wrap:anywhere;pointer-events:none}
 #plan{position:absolute;right:calc(10px + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top));z-index:3;width:118px;height:118px;border-radius:12px;box-shadow:0 0 0 3px var(--cream),var(--shade);overflow:hidden;background:#efece5}
@@ -129,7 +131,26 @@ body:has(#toast:not(:empty)) #hint{opacity:0}
 #ways{grid-area:menu;display:flex;gap:8px;overflow-x:auto;padding:11px 14px max(11px,env(safe-area-inset-bottom));background:var(--brick);scrollbar-width:none;z-index:5}
 #ways::-webkit-scrollbar{display:none}
 #ways button{flex:none}
-.roams #sheet{display:none}
+.roams:not(.shoots) #sheet{display:none}
+/* The photo mode: what is around the frame gets darker, and below it are the shapes, the shutter and the way to the light. On a phone the credit stands in the frame meanwhile. */
+.shoots :is(#menu,#ways,#skip,#credit,#here,#light,#photos){display:none}
+.shoots :is(#over,#leave,#street,#plan,#weather,#pad,#moves){visibility:hidden}
+.shoots #city::after{display:none}
+.shoots #hint{top:calc(10px + env(safe-area-inset-top));bottom:auto!important;left:10px;right:78px;max-width:calc(100% - 88px)}
+#frame{position:absolute;z-index:1;box-shadow:0 0 0 2px #fffc,0 0 0 200vmax #1c0c09a6;pointer-events:none}
+#frame canvas{display:block;width:100%;height:100%}
+#photo{grid-area:menu;z-index:5;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;padding:8px 10px max(8px,env(safe-area-inset-bottom));background:var(--brick)}
+#shapes{grid-column:1/-1}
+#ready{justify-self:start}
+#adjust{justify-self:end;display:flex;align-items:center;gap:6px;padding:0 12px 0 10px}
+#photo #adjust[aria-expanded=true]{background:var(--cream);color:var(--brick)}
+#shoot{width:62px;height:62px;border-radius:50%;background:#fff;box-shadow:inset 0 0 0 4px var(--brick),0 0 0 4px #fff;margin:4px;padding:0;overflow:hidden}
+#shoot span{font-size:0}
+#shoot[aria-busy=true]{background:var(--gold)}
+#shot{width:min(860px,calc(100vw - 24px))}
+#print{display:block;max-width:100%;max-height:calc(100dvh - 240px);margin:8px auto 12px;border-radius:8px;box-shadow:var(--shade)}
+#does{flex-wrap:wrap;margin-top:14px}
+#does button{flex:1 1 auto;padding:4px 16px}
 
 /* The sheet. */
 #sheet{grid-area:view;align-self:end;justify-self:center;z-index:6;display:flex;flex-direction:column;width:calc(100% - 16px);max-width:520px;max-height:calc(100% - 76px);margin:0 8px 8px;background:var(--cream);color:var(--ink);border-radius:16px;box-shadow:0 3px 18px #0006;overflow:hidden}
@@ -175,9 +196,12 @@ body:has(#toast:not(:empty)) #hint{opacity:0}
 .pair button{flex:1 1 0;padding:4px 8px;font-size:15px;line-height:1.2}
 .pair svg{width:20px;height:20px;margin-right:6px;vertical-align:-4.5px}
 .pair .slim{flex:none;width:44px;padding:0}
-/* Four words make two rows, or one on a phone, whose low sheet has no room for a second. */
-.pair.four{display:grid;grid-template-columns:1fr 1fr}
-@media (min-width:360px) and (max-width:559px){.pair.four{grid-template-columns:repeat(4,auto);gap:6px}.pair.four button{padding:4px;font-size:13px}}
+/* A list and the buttons beside it share one row wherever they fit, because the low sheet of a phone has no room for a second. iPhones zoom into a list with letters smaller than 16 px. */
+.picks{display:flex;flex-wrap:wrap;gap:4px}
+.picks select{flex:1 1 119px;min-width:0;min-height:44px;padding:0 21px 0 8px;font:inherit;font-weight:600;color:var(--ink);background:#f3e3cb url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232a1310' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9.500l6 6 6-6'/%3E%3C/svg%3E") right 4px center/17px no-repeat;border:0;border-radius:10px;-webkit-appearance:none;appearance:none;cursor:pointer}
+.picks .pair{flex:1 1 185px;gap:3px}
+.picks button{display:grid;place-items:center;align-content:center;gap:1px;padding:0;font-size:12.5px;line-height:1.1}
+.picks svg{margin:0}
 .pair .slim svg{margin:0;vertical-align:middle}
 /* The number of each place, as on the map. */
 .many button{display:grid;grid-template-columns:30px minmax(0,1fr);column-gap:10px;align-items:center}
@@ -210,6 +234,7 @@ body:has(#toast:not(:empty)) #hint{opacity:0}
 .swatches{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
 .swatches:has(>:last-child:nth-child(6)){grid-template-columns:repeat(3,1fr)}
 .swatches>*{display:grid;align-content:center;justify-items:center;gap:4px;min-height:46px;padding:0;font-size:12.5px;line-height:1.1;font-weight:600;border-radius:8px;white-space:nowrap}
+.swatches:has(>:nth-child(6):last-child){grid-template-columns:repeat(6,1fr)}
 .swatches i{width:calc(100% - 12px);height:14px;border-radius:4px;border:1px solid #6b4a43}
 .states{list-style:none;padding:0}
 .states li{display:flex;align-items:center;gap:9px;padding:3px 0;font-size:15px;line-height:1.25}
@@ -228,6 +253,12 @@ body:has(#toast:not(:empty)) #hint{opacity:0}
 .bars li{display:grid;grid-template-columns:92px 1fr 26px;align-items:center;gap:8px;white-space:nowrap;font-size:14.5px;line-height:1.55}
 .bars b{height:12px;border-radius:0 4px 4px 0;box-shadow:inset 0 0 0 1px #6b4a43}
 .bars small{font-size:14px;text-align:right;font-variant-numeric:tabular-nums}
+.cross{width:100%;border-collapse:collapse;font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.cross caption{padding-bottom:4px;font-size:14px;text-align:left;color:#6b4a43}
+.cross :is(th,td){padding:6px 0 6px 4px;text-align:left;font-weight:600}
+.cross th:first-child{padding-left:0;font-weight:400}
+.cross tr+tr{border-top:1px solid #e6d3b4}
+.cross i{display:inline-block;box-sizing:border-box;width:6px;height:14px;margin-right:3px;vertical-align:-2px;border-radius:2px;border:1px solid #6b4a43}
 /* Two glasses for rain, and a line across them at the value to compare them with. */
 .gauge{--high:88px;display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:start}
 .gauge ul{position:relative;display:flex;gap:6px;margin:0;padding:0;list-style:none}
@@ -277,6 +308,13 @@ dd{margin:0}
   body{grid-template:"head view" auto "menu view" auto "sheet view" minmax(0,1fr) "sheet credit" auto/var(--side) minmax(0,1fr);--side:340px}
   #menu{padding:2px 12px 12px}
   #ways{flex-direction:column;overflow:hidden auto;padding:0 12px 12px}
+  /* Here the light always stands below it, and there is room for a word on the shutter. */
+  #photo{grid-template-columns:auto 1fr;padding:2px 12px 12px}
+  #adjust{display:none}
+  #shoot{width:auto;height:52px;margin:0;border-radius:10px;background:var(--gold);color:var(--ink);box-shadow:none}
+  #shoot span{font-size:inherit}
+  #shoot[aria-busy=true]{opacity:.55}
+  .shoots #credit{display:block}
   #sheet{grid-area:sheet;box-shadow:none}
   .roams{background:var(--brick)}
   .tiles{grid-template-columns:1fr}
@@ -290,7 +328,7 @@ dd{margin:0}
 }
 /* Beside a phone's small map there is no room for the name of the page, but screen readers still say it. */
 @media not all and (min-width:900px),(orientation:landscape) and (max-height:520px){#head{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}}
-@media (min-width:900px){#looks{display:grid}#look,#msg .hello{display:none!important}#plan:not(.large){width:200px;height:200px}#street{left:170px;top:calc(15px + env(safe-area-inset-top));max-width:calc(100% - 400px)}}
+@media (min-width:900px){#looks{display:grid}#look,#msg .hello{display:none!important}#plan:not(.large){width:200px;height:200px}#street{left:224px;top:calc(15px + env(safe-area-inset-top));max-width:calc(100% - 450px)}}
 @media (orientation:landscape) and (max-height:520px) and (min-width:560px){
   body{--side:calc(258px + env(safe-area-inset-left))}
   #menu{padding:8px 6px 6px calc(6px + env(safe-area-inset-left))}
@@ -304,12 +342,19 @@ dd{margin:0}
   .pair:has(.slim){gap:4px}
   .pair:has(.slim) :not(.slim){padding:0;font-size:12.5px}
   #tools.open{grid-template-columns:auto auto}
-  #tools.open #looks{grid-row:1/5;grid-column:1;align-content:end}
+  /* Two by two, so that they end below the search. */
+  #tools.open #looks{grid-row:1/5;grid-column:1;grid-template-columns:auto auto;align-content:end}
 }
 /* On a small phone held sideways, the lights and the weather would share one corner. While the lights are open, it is theirs. */
 @media (orientation:landscape) and (max-height:520px) and (min-width:560px) and (max-width:700px){#tools.open~#weather{visibility:hidden}}
 /* A small phone held upright: the buttons still end above the edge. */
 @media (orientation:portrait) and (max-height:620px){#tools{gap:5px}#tools button{height:44px!important}#tools svg{width:20px;height:20px}#looks{gap:5px}}
+/* Where six colors or the columns of a table have no room beside each other. */
+@media (max-width:359px),(orientation:landscape) and (max-height:520px) and (min-width:560px){
+  .swatches:has(>:nth-child(6):last-child){grid-template-columns:repeat(3,1fr)}
+  .cross{white-space:normal}
+  .cross i{display:none}
+}
 /* A window that someone zoomed in a lot, such as to 400 %: what there is to read takes all of it, and the buttons of the map stand in a row below the search. */
 @media (max-width:559px) and (max-height:420px){
   #sheet{grid-area:1/1/-1/-1}
@@ -319,17 +364,19 @@ dd{margin:0}
   #over{right:10px}
   #chips,#weather{display:none}
   body:not(.roams) #hint{opacity:0}
-  #tools{top:64px;display:flex;gap:4px}
+  #tools{top:64px;display:flex;flex-wrap:wrap;justify-content:end;gap:4px}
   #tools button{width:46px;height:44px!important;font-size:11.5px}
   #tools.open #looks{display:flex;gap:4px}
 }
 /* With its own colors, Windows would take away those that mean something. */
-@media (forced-colors:active){.badge,.legend i,.legend .ref,.swatches i,.items i,.bars b{forced-color-adjust:none}button[aria-pressed=true],#hits li[aria-selected=true]{outline:3px solid Highlight}}
+@media (forced-colors:active){.badge,.legend i,.legend .ref,.swatches i,.items i,.bars b,.cross i{forced-color-adjust:none}button[aria-pressed=true],#hits li[aria-selected=true]{outline:3px solid Highlight}}
 /* The help shows only what this device has. */
 @media not all and (any-pointer:coarse){.touch{display:none}}
 @media not all and (any-hover:hover){.mouse{display:none}}
 /* Whoever steers with a mouse has the arrow keys, so the round pad would only be in the way. */
 @media (hover:hover) and (pointer:fine){#pad{display:none!important}.touch{order:2}#page button:hover,#page .list>a:hover{background:#ffe3a1}}
+/* The small map leaves no room there for both buttons in a row. */
+@media (max-width:359px){#leave{flex-direction:column;align-items:flex-start}#street{top:calc(114px + env(safe-area-inset-top))}}
 @media (max-width:360px){#menu button{font-size:13px}.tiles button{font-size:14px;gap:7px}.tiles .badge{width:28px;height:28px}}
 @media (prefers-reduced-motion:reduce){.wheel{animation-duration:4s}#here svg{animation:none!important}#poster,#toast{transition:none}}
 @media (prefers-reduced-motion:no-preference){#sheet{animation:rise .22s ease-out}@keyframes rise{from{transform:translateY(24px);opacity:.4}}}

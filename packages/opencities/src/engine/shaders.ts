@@ -661,7 +661,7 @@ export const lightFragment = /* glsl */ `
 /** Rain or snow in a box around the view. */
 export const fallVertex = /* glsl */ `
   attribute float aEnd;
-  uniform float uTime; uniform float uSpeed; uniform float uLength; uniform float uDrift; uniform float uScale; uniform float uShare; uniform vec2 uLean;
+  uniform float uTime; uniform float uSpeed; uniform float uLength; uniform float uDrift; uniform float uScale; uniform float uFine; uniform float uShare; uniform vec2 uLean;
   void main() {
     vec3 p = position;
     p.y = mod(p.y - uTime * uSpeed, 320.0);
@@ -671,16 +671,17 @@ export const fallVertex = /* glsl */ `
     // In light rain or snow only some of it falls.
     if (fract(position.x * 7.31 + position.z * 3.17) > uShare) p = vec3(0.0, -1e5, 0.0);
     vec4 mv = modelViewMatrix * vec4(p, 1.0);
-    gl_PointSize = clamp(2.0 * uScale / -mv.z, 1.5, 6.0);
+    gl_PointSize = clamp(2.0 * uScale / -mv.z, 1.5 * uFine, 6.0 * uFine);
     gl_Position = projectionMatrix * mv;
   }
 `;
 
 export const fallFragment = /* glsl */ `
-  uniform float uLevel; uniform float uRound;
+  uniform float uLevel; uniform float uRound; uniform float uFine;
   void main() {
     if (uRound > 0.5 && length(gl_PointCoord - 0.5) > 0.5) discard;
-    gl_FragColor = vec4(0.88, 0.93, 1.0, uLevel);
+    // A streak of rain is always one pixel wide, so on a photo, whose pixels are finer, it is stronger instead.
+    gl_FragColor = vec4(0.88, 0.93, 1.0, uRound > 0.5 ? uLevel : min(0.9, uLevel * uFine));
   }
 `;
 

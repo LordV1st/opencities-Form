@@ -147,3 +147,14 @@ The five models named `brennerei-*` are drawn by `site/scripts/art/oelde-brenner
 - **The black letters on the walls:** outlines of the fonts [UnifrakturMaguntia and UnifrakturCook](https://unifraktur.sourceforge.net/), Copyright (c) 2010 j. 'mach' wust and (c) 2009 Peter Wiegel, SIL Open Font License 1.1.
 
 Estimates are the paving of the courtyard and the sides of the brewhouse and the corner house toward it, which were a building site in the photos, the rooms behind most windows, the bottles, the plants, and the wording of small signs. The company's mark shows a head. The models show a still in its place, because no people are drawn. The `notes` of each model name its own.
+
+## The Stadtwerke Ostmünsterland
+
+The house at Albert-Einstein-Straße 14 and its yard are drawn by `site/scripts/art/oelde-stadtwerke.mjs` and the files beside it. All pages were checked on December 28, 2026:
+
+- **Outline:** [OpenStreetMap](https://www.openstreetmap.org/way/1110220701), ODbL 1.0, with walls set straight after the aerial photo.
+- **The plan, the roof, and where things stand and grow:** the aerial photo of Geobasis NRW, March 2026, 10 cm to a dot, Datenlizenz Deutschland Zero 2.0.
+- **Heights:** the [3D mesh](https://www.gis.nrw.de/geobasis/3D_mesh/SceneServer) and the height models of Geobasis NRW, Datenlizenz Deutschland Zero 2.0, and photos whose cameras were worked out.
+- **Bricks, windows, the entrance, signs, flags, lamps, dogwood and the public charging column:** ten photos that LordV1st took in December 2026. They were only looked at and measured. None of them is in this repository, and every surface and sign is drawn by the scripts.
+
+Estimates are the side toward the garden, whose windows follow the 3D mesh, the rooms, what is under the shelter's roof, the back of the sign, the tables, the shrubs in the garden and the small print on signs. The `notes` of both models name them.

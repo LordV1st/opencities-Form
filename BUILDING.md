@@ -668,13 +668,13 @@ What we learned:
 - **Look at each station from the page's own angle.** A tree in front of it hides it. `view` in `charging-spots.json` is the compass direction to look from instead.
 - **`knoll` in the view helps to look at small things.** The height of the view is an average over the hills around, so `lift` alone looks above or below a post.
 - **Posts outside the map wait in `charging-spots.json`.** The command leaves them out, and takes them in when `reach` grows.
-- **Each make has its own shape,** in `engine/charging-models.ts`: alpitronic HYC 50, 150 and 300, the Tritium post of IONITY, ABB Terra 53, Compleo DUO and CITO, innogy eStation smart, ABL eMH3, ChargePoint CP4300, ads-tec ChargePost and Wirelane's own column. A station or a post names it as `model` in `charging-spots.json`, with `look` for the colors of an operator. A post without a `model` gets a typical shape for its power.
-- **Every make needs a source,** in `device`, with the page and the day you looked. If no page names it, say in `likely` why you think so, and the site says "vermutlich". Good places to look: the station's page on [GoingElectric](https://www.goingelectric.de/stromtankstellen/), where people enter the make, press releases of the town or the operator, and the number of the charging point. The same operator often buys the same post again, and numbers from one series hint at it.
+- **Each make has its own shape,** in `engine/charging-models.ts`: alpitronic HYC 50, 150 and 300, the Tritium post of IONITY, ABB Terra 53, Compleo DUO and CITO, innogy eStation smart, ABL eMH3, ChargePoint CP4300, ads-tec ChargePost, Wirelane's own column and that of the Stadtwerke Ostmünsterland. A station or a post names it as `model` in `charging-spots.json`, with `look` for the colors of an operator. A post without a `model` gets a typical shape for its power.
+- **Every make needs a source,** in `device`, with the page and the day you looked. If you know it from an own photo or a visit, say so in `seen` instead of `source`. If no page names it, say in `likely` why you think so, and the site says "vermutlich". Good places to look: the station's page on [GoingElectric](https://www.goingelectric.de/stromtankstellen/), where people enter the make, press releases of the town or the operator, and the number of the charging point. The same operator often buys the same post again, and numbers from one series hint at it.
 - **Look at photos to know the make, then draw it from the maker's data sheet.** Never copy a photo or a logo into the project. `word` in `charging-kit.ts` writes names in an ordinary typeface.
 - **Look at the shadows in the aerial photo.** They tell a charging post from a lamp post: IONITY's six stand in pairs on three of six islands, and the others only have lamps. A shadow of the wrong length showed that one "post" at a filling station is an advertising stand.
 - **The light is where the real one is,** so on some makes people see it only from the side. The dot over the station says the same from everywhere.
 - **Sizes come from these data sheets:** [HYC 150](https://lbltrading.com/wp-content/uploads/2025/01/HYC150_PRODUCT-BRIEF_V2-1_EN.pdf), [HYC 300](https://cdn.shopify.com/s/files/1/0548/6749/2927/files/HYC300_PRODUCT-BRIEF_V2-1_EN-2.pdf), [HYC50](https://www.mobilityhouse.com/media/productattachments/files/221121_installation_instructions_EN_HYC50_MAN_Hardware_V1-2.pdf), [IONITY's height](https://www.tritiumcharging.com/?p=741), [Terra 53](https://library.e.abb.com/public/7ff8ee1092974ad98ad57143f1f1cb4a/Terra53_C-CT-CJ-CJG_4EVC204307-LFES_EU_ok.pdf), [DUO](https://res.cloudinary.com/bohmeyer-schuster-gmbh/image/upload/v1709845074/generated_datasheets/Produktdatenblatt_24530.pdf), [CITO](https://www.compleo-cs.com/ladeloesungen/dc-ladestationen/compleo-cito-240), [eStation smart](https://help.vaylens.com/file-asset/innogy_estation_smart_ia_1_0_a4), [eMH3](https://www.mobilityhouse.com/media/productattachments/files/ABL_3W2263_DE.pdf) and [CP4300](https://docs.chargepoint.com/ref-docs-sec/content/pdfs/ac/cp4300/lang/english-uk/cp4300-ds-en-uk.pdf). They were read on 2026-12-27.
-- **What is estimated:** the width and depth of IONITY's post, the ChargePost and Wirelane's column, read from photos beside things of a known size. How the cables hang, and what the screens show.
+- **What is estimated:** the height of the column of the Stadtwerke, 1.6 m, from which a photo gave its other sizes, its second narrow side, which is drawn like the first, and the spot of its light. The width and depth of IONITY's post, the ChargePost and Wirelane's column, read from photos beside things of a known size. How the cables hang, and what the screens show.
 - **See them up close** with `node eigene-seite/pruefen.mjs saeulen`, which takes a picture of one post of each make.
 
 ## Where someone is, on a phone
@@ -702,6 +702,16 @@ People usually stay about 90 meters above the houses. A page that has small thin
 - **Up close a chosen thing has its own colors.** The gold that marks it fades on the way there, because people come closer to see what it really looks like.
 - **A page's own close view first goes through `clear`** on the running city. It gives the same pose from the closest side without a house, a tree or a hill in between.
 - `node eigene-seite/pruefen.mjs naeher` looks at every charging station of Oelde on the way out and says where one is hidden. `pruefen.mjs nah wind`, `nah solar` and `nah strom` press „Heranzoomen“ for every wind turbine, solar plant and pylon and say where something is in the way.
+
+## Photos sharper than the screen
+
+`photo()` on the running city gives a picture of a part of the view with about 8 million pixels, on a small phone too. `eigene-seite/seite/foto.js` builds a photo mode on it.
+
+- **It draws tiles on the canvas that is there already,** and puts them together on a flat one. A larger buffer would need several times the graphics memory for a moment, which is how a phone loses its page.
+- **Each tile is larger than what is kept of it.** A light is drawn as one point, and vanishes with its middle at the edge of a picture. Whatever you add as a point, keep it within `edgeOf` in `photo.ts`. The spray of waterfalls and the glow of Christmas lights can be larger, and may be cut off between two tiles.
+- **What keeps its width on the screen takes `dense()` in `view.ts`,** and not the pixel ratio of the renderer, or it gets too thin on a photo.
+- **The credit is up to the page.** The canvas holds only the city, and pictures need their credit like the map does, see `ATTRIBUTION.md`.
+- `framing(true)` hides the names over the city and keeps taps from choosing anything meanwhile, and `eyes(true)` on the walker leaves out the person.
 
 ## Time of day
 
