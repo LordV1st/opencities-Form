@@ -1083,6 +1083,7 @@ if (what === "flug") {
   await theme("Flugzeuge");
   await says("Die Flugzeuge lassen sich gerade nicht abrufen", "Without an answer");
   expect((await status()) === null, "Without an answer, old aircraft stay on the map");
+  expect(!(await words()).includes("Nächstes Flugzeug"), "Without an answer, a button leads to an aircraft that isn't there");
   await page.evaluate(() => document.querySelector("#chips [aria-label='Flugzeuge ausschalten']").click());
   await wait(1000);
   const last = asked;

@@ -87,9 +87,10 @@ export const flug = {
   },
   panel(city, { visit }) {
     const { loading, fresh, at } = live.state, busy = loading || fresh;
-    if (!known(city)) return { text: busy ? "Flugzeuge werden gesucht …" : "Die Flugzeuge lassen sich gerade nicht abrufen.", buttons: busy ? [] : [{ name: "Noch einmal versuchen", press: () => live.again() }] };
+    if (!known(city)) return { none: true, text: busy ? "Flugzeuge werden gesucht …" : "Die Flugzeuge lassen sich gerade nicht abrufen.", buttons: busy ? [] : [{ name: "Noch einmal versuchen", press: () => live.again() }] };
     const all = planes(city);
     return {
+      none: !all.length,
       text: `${all.length ? `${all.length === 1 ? "Ein Flugzeug" : `${number(all.length)} Flugzeuge`} im Umkreis von 60 km.` : "Im Umkreis von 60 km ist gerade kein Flugzeug zu hören."} Stand ${clock(at)} Uhr.`,
       items: [...listed("Fluggesellschaften", all.filter((p) => p.call), visit), ...listed("Kleine und private Flugzeuge", all.filter((p) => !p.call), visit)],
       note: credit(),
