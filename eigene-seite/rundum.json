@@ -26,7 +26,7 @@
     "note": "In Blender nach Fotos gebaut. Maße und Rückseite sind geschätzt.",
     "stations": [
       { "name": "Jesus wird zum Tode verurteilt", "model": "kreuzweg-1", "look": 2, "at": [51.806001, 8.199002] },
-      { "name": "Jesus nimmt das Kreuz auf sich", "model": "kreuzweg-2", "look": 1.4, "at": [51.809926, 8.200421] },
+      { "name": "Jesus nimmt das Kreuz auf sich", "model": "kreuzweg-2", "look": 1.4, "at": [51.809931, 8.200413] },
       { "name": "Jesus fällt zum ersten Mal", "model": "kreuzweg-3", "look": 1.9, "at": [51.81933, 8.21723] },
       { "name": "Jesus begegnet seiner Mutter", "model": "kreuzweg-4", "look": 1.9, "at": [51.815724, 8.222054] },
       { "name": "Simon von Cyrene hilft Jesus, das Kreuz zu tragen", "model": "kreuzweg-5", "look": 1.8, "at": [51.81034, 8.218115] },
@@ -35,8 +35,8 @@
       { "name": "Jesus begegnet den weinenden Frauen", "model": "kreuzweg-8", "look": 2.2, "at": [51.800408, 8.208848] },
       { "name": "Jesus fällt zum dritten Mal", "model": "kreuzweg-9", "look": 2, "at": [51.79489, 8.205068] },
       { "name": "Jesus wird seiner Kleider beraubt", "model": "kreuzweg-10", "look": 2.2, "at": [51.792558, 8.201526] },
-      { "name": "Jesus wird ans Kreuz genagelt", "model": "kreuzweg-11", "look": 1.8, "at": [51.796036, 8.200673] },
-      { "name": "Jesus stirbt am Kreuz", "model": "kreuzweg-12", "look": 2.1, "at": [51.797774, 8.20162] },
+      { "name": "Jesus wird ans Kreuz genagelt", "model": "kreuzweg-11", "look": 1.8, "at": [51.796026, 8.200683] },
+      { "name": "Jesus stirbt am Kreuz", "model": "kreuzweg-12", "look": 2.1, "at": [51.797712, 8.201462] },
       { "name": "Jesus wird vom Kreuz abgenommen", "model": "kreuzweg-13", "look": 1.9, "at": [51.800997, 8.201721] },
       { "name": "Jesus wird ins Grab gelegt", "model": "kreuzweg-14", "look": 1.9, "at": [51.803115, 8.202057] }
     ]

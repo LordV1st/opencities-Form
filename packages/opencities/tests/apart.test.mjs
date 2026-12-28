@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { bareOf, groundIn, numberOf, plainSceneIn, sceneIn, takeApart, wholeOf } from "../src/builder/apart.mjs";
 import { LOOKS } from "../src/engine/tree-shapes.mjs";
-import { groundWith, thingsWith, treesWith, waterWith } from "../src/builder/extras.mjs";
+import { fieldsWith, groundWith, thingsWith, treesWith, waterWith } from "../src/builder/extras.mjs";
 import { metersFrom } from "../src/builder/geo.mjs";
 import { steps } from "../src/builder/water.mjs";
 import { checkExtras, checkWater } from "../src/check.mjs";
@@ -112,6 +112,16 @@ test("extras add hedges and bushes, and a lamp takes the place of the one that t
   const slips = (x) => checkExtras({ id: "a", name: "A", by: "someone", checked: "2026-12-27", notes: "A photo.", ...x }, "a.json", { center: CENTER, reach: 150 }).length;
   assert.deepEqual([street[0], { lamps: [{ in: square(30, 0, 5) }] }, { lamps: [{ in: [earth(0, 0)], kind: "dish" }] }].map(slips), [0, 1, 1]);
   assert.deepEqual([extras[0], { hedges: [{ line: [earth(0, 0), earth(5, 0)], kind: "wires" }] }, { hedges: [{ line: [earth(0, 0)] }] }, { hedges: [{ line: [earth(0, 0), earth(5, 0)], wide: 9 }] }, { bushes: [{ at: earth(0, 0), kind: "oak" }] }, { lamps: [{ at: earth(0, 0), facing: 0, kind: "yew" }] }, { lamps: [{ at: earth(0, 0), facing: 0, near: 99 }] }].map(slips), [0, 1, 1, 1, 1, 1, 1]);
+});
+test("extras keep the crops of a field away from a spot, in the field or at its edge", () => {
+  // A field of 100 by 100 m, with a pond in it, that is worked at 30 degrees.
+  const pond = [300, 300, 50, 0, 0, 50], file = { step: 0.2, crops: [["Wheat", 1]], fields: [[0, 100, [[0, 0, 500, 0, 0, 500, -500, 0], pond], 30]] }, cut = (...crops) => fieldsWith(file, [{ id: "a", clear: { crops } }], CENTER).fields[0];
+  assert.deepEqual(cut(square(20, 20, 5))[2], [[0, 0, 500, 0, 0, 500, -500, 0], pond, [75, 75, 50, 0, 0, 50, -50, 0]], "a hole");
+  const notch = [[475, 0, 25, 0, 0, 500, -500, 0, 0, -500, 425, 0, 0, 25, 50, 0]];
+  assert.deepEqual(cut(square(90, 0, 5)), [0, 100, [notch[0], pond], 30], "a notch in the south side, without a strip of grain along the edge");
+  assert.deepEqual(cut(square(0, 0, 5))[2][0], [25, 0, 475, 0, 0, 500, -500, 0, 0, -475, 25, 0], "a corner");
+  assert.deepEqual(cut(square(200, 50, 5)), file.fields[0], "beside the field");
+  assert.throws(() => cut([earth(40, -5), earth(60, -5), earth(60, 105), earth(40, 105)]), /extras\/a\.json crosses the edge of a field 4 times/);
 });
 test("a tree that stands there already only gets the shape", () => {
   assert.deepEqual([...treesWith(Int16Array.from([20, 0, 120]), [{ trees: [{ at: earth(10.6, 0), tall: 5, shape: "oval" }] }], CENTER)], [20, 0, 7120]);
