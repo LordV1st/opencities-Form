@@ -148,8 +148,6 @@ function flatRoof(P, { flat }) {
   // A folded edge of zinc all around, except along the house
   for (const [a, b] of [[2, 3], [3, 4], [4, 5], [5, 0]]) { const f = P.wall(F, ring[a], ring[b]); f.box(L.zinc, -0.03, f.long + 0.03, FLAT - 0.08, FLAT, -0.16, 0.03); }
   if (P.light) return;
-  // Four panels that lean east, on low rails
-  for (let i = 0; i < 4; i++) { const [y0, y1] = [4.1 + i * 0.96, 5.02 + i * 0.96], lean = (x) => 2.92 - ((x - 13.37) * 0.28) / 1.15; laid(P, L.black, [13.37, 14.52, y0, y1], lean, [-0.035, 0], { top: L.panel, under: true, uv: [UPRIGHT[3], ...UPRIGHT.slice(0, 3)] }); for (const y of [y0 + 0.1, y1 - 0.1]) P.rod(F, L.steel, [[13.45, y, z], [13.45, y, lean(13.45) - 0.03], [14.5, y, lean(14.5) - 0.03]], 0.015, { sides: 4 }); }
   // A collector for hot water: dark tubes of glass that lie side by side, and the box that joins them
   P.block(F, L.frame, 14.97, 15.2, 4.1, 9.2, 2.62, 2.86, { under: L.frame }); for (const x of [15.6, 17.4]) P.block(F, L.steel, x - 0.03, x + 0.03, 4.1, 9.2, z, 2.66); const wide = P.phone ? 2 : 1; for (let y = 4.2; y < 9.15; y += 0.16 * wide) P.rod(F, L.tube, [[15.2, y, 2.76], [17.45, y, 2.7]], 0.036 * wide, { sides: 6 });
   P.block(F, L.pipe, 13.15, 14.35, 8.05, 9.25, z, 2.62, { cap: L.pipe }); P.block(F, L.clear, 13.23, 14.27, 8.13, 9.17, 2.62, 2.68);
