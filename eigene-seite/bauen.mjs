@@ -3,6 +3,7 @@
 //   node eigene-seite/bauen.mjs --fertig   for the public page. It stops when a detail is missing
 //   node eigene-seite/bauen.mjs --ausblick a preview that also lists the themes that are still being made
 //   node eigene-seite/bauen.mjs --ohne=a2  leaves out live data and what shows it, here the A2. Also "wetter". Goes together with the others
+//   node eigene-seite/bauen.mjs --ordner   only the folder and no zip, which is faster. Goes together with the others
 // Run `npm run prepare-data -w site` first, whenever something in places/de/oelde changed.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -11,11 +12,15 @@ import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import sharp from "sharp";
+import { extrasIn } from "../packages/opencities/src/builder/apart.mjs";
+import { drawnIn } from "../packages/opencities/src/builder/drawn.mjs";
+import { drawnRoofs } from "../packages/opencities/src/builder/solar.mjs";
+import { layRoofs, plantsOn } from "./daecher.mjs";
 import { discreet, isHome, streetsOf } from "./haeuser.mjs";
-import { added, correct, moved, renamed } from "./korrigieren.mjs";
+import { added, correct, moved, renamed, roofless } from "./korrigieren.mjs";
 import { SOURCES } from "./live/quellen.js";
-import { madeFrom, PHOTOS, tappable } from "./nachgebaut.mjs";
-import { inWords } from "./seite/bau.js";
+import { madeFrom, photographersOf, REBUILT, tappable } from "./nachgebaut.mjs";
+import { inWords, monthOf } from "./seite/bau.js";
 
 const here = dirname(fileURLToPath(import.meta.url)), root = join(here, ".."), made = join(root, ".cache/eigene-seite"), out = join(made, "oelde"), final = process.argv.includes("--fertig");
 /** What this page does without, by the names in live/quellen.js. */
@@ -24,9 +29,16 @@ const PLACE = "places/de/oelde", from = join(root, "site/public", PLACE), to = j
 const read = (f) => readFileSync(f, "utf8"), json = (f) => JSON.parse(read(f)), page = (name) => read(join(here, "seite", name));
 const safe = (text) => String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const fail = (text) => { console.error(text); process.exit(1); };
+/** The short name of the commit that this is built from, with a plus if something has changed since. */
+function markOf() {
+  const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
+  try { return git("rev-parse", "--short=8", "HEAD") + (git("status", "--porcelain", "--untracked-files=no") && "+"); } catch { return "ohne Git"; }
+}
 for (const id of without) if (!SOURCES[id]?.optional) fail(`--ohne=${id} doesn't work. The page can do without ${Object.keys(SOURCES).filter((k) => SOURCES[k].optional).join(" or ")}, as in --ohne=a2`);
 if (!existsSync(join(from, "place.json"))) fail("Oelde is not prepared yet. Run: npm run prepare-data -w site");
-const place = json(join(from, "place.json"));
+/** What the page says below "Mehr", so that a preview and the public page can be told apart. version.json counts up with every version that is meant for the public. */
+const built = `Version ${json(join(here, "version.json")).version} · Build ${new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Berlin" }).format(new Date())} · ${markOf()}`;
+const place = json(join(from, "place.json")), extras = extrasIn(source);
 if (!place.ground) fail("The sharp ground is missing. Unpack its tiles into .cache/ground, then run: npm run prepare-data -w site");
 
 rmSync(out, { recursive: true, force: true });
@@ -61,22 +73,35 @@ cpSync(join(here, "figur"), join(out, "figur"), { recursive: true });
 mkdirSync(join(out, "drive"));
 cpSync(join(root, "site/public/drive/car.bin"), join(out, "drive/car.bin"));
 
-// Addresses and websites of buildings that have a name on the map, and how someone rebuilt them. "2 Wibbeltstraße" is written the other way round here.
+// Addresses and websites of buildings that have a name on the map, and which of them are 3D models. edits.json says the same for the other rebuilt ones. "2 Wibbeltstraße" is written the other way round here.
 const about = json(join(source, "about.json")).buildings;
-const drawn = new Set((json(join(source, "scene.json")).models ?? []).map((m) => m.id));
+const drawn = new Set((json(join(from, "scene.json")).models ?? []).map((m) => m.id));
 const names = Object.fromEntries([...new Set([...Object.keys(edits.buildings).filter((id) => !home(id)), ...Object.keys(facts).filter((id) => facts[id].name)])].flatMap((id) => {
   const address = about[id]?.address?.replace(/^(\d+\s?[a-z]?(?:[-–]\d+\s?[a-z]?)?) (.+)$/i, "$2 $1"), website = about[id]?.website ?? facts[id]?.website;
-  const made = drawn.has(id) ? PHOTOS : madeFrom(edits.buildings[id] ?? {});
+  const made = drawn.has(id) ? REBUILT : null;
   return address || website || made ? [[id, made ? [address ?? null, website ?? null, made] : website ? [address ?? null, website] : [address]]] : [];
 }));
-for (const a of added) names[a.model] = [a.address, a.source, a.made];
+for (const a of added) names[a.model] = [a.address, null, a.made];
+// Spots that someone added by hand can be found too, beside the places from the map.
+const list = json(join(here, "orte.json")), spots = extras.filter((x) => x.find).map(({ name, find: { kind, at, far = 200 } }) => [name, kind, ...at, far]);
+
+// How much solar power each roof could give, laid on the roofs that the map has now. Only its theme loads the file.
+const potential = json(join(here, "dachsonne.json")), map = drawnRoofs(source);
+const { file: roofs, lost, missed } = layRoofs({ file: potential, center: place.center, reach: place.reach, roof: map.roof, without: roofless.map((r) => r.at), plants: plantsOn(json(join(source, "solar.json")), map) });
+if (missed.length) fail(`"ohneDach" in korrekturen.json names spots where the state's file has no roof, so nothing was taken out there: ${missed.map((at) => at.join(", ")).join("; ")}. Put each one in the middle of a colored roof, or take it out.`);
+console.log(`Solar potential: ${roofs.pieces.filter((p) => p.length).length} roofs in ${roofs.pieces.flat().length} pieces. ${lost} have no roof on the map.`);
 
 // The viewer and the page, in files that are named after what is in them.
 const { metafile } = await build({
   entryPoints: { karte: join(here, "seite/karte.js") }, bundle: true, splitting: true, minify: true, format: "esm", target: "es2022", metafile: true, logLevel: "warning",
-  define: { KARTE: JSON.stringify({ id: place.id, center: place.center, reach: place.reach }), AUSBLICK: String(process.argv.includes("--ausblick")), OHNE: JSON.stringify(without) },
-  outdir: out, entryNames: "app/[name]-[hash]", chunkNames: "app/[name]-[hash]", absWorkingDir: root,
-  plugins: [{ name: "oelde", setup(b) { b.onResolve({ filter: /^oelde:namen$/ }, (a) => ({ path: a.path, namespace: "oelde" })); b.onLoad({ filter: /.*/, namespace: "oelde" }, () => ({ contents: JSON.stringify(names), loader: "json" })); } }],
+  define: { KARTE: JSON.stringify({ id: place.id, center: place.center, box: drawnIn(source, place)?.box ?? [-place.reach, -place.reach, place.reach, place.reach] }), AUSBLICK: String(process.argv.includes("--ausblick")), OHNE: JSON.stringify(without) },
+  outdir: out, entryNames: "app/[name]-[hash]", chunkNames: "app/[name]-[hash]", assetNames: "app/[name]-[hash]", absWorkingDir: root,
+  plugins: [{ name: "oelde", setup(b) {
+    b.onResolve({ filter: /^oelde:/ }, (a) => ({ path: `${a.path.slice(6)}.json`, namespace: "oelde" }));
+    b.onLoad({ filter: /^namen/, namespace: "oelde" }, () => ({ contents: JSON.stringify(names), loader: "json" }));
+    b.onLoad({ filter: /^daecher/, namespace: "oelde" }, () => ({ contents: JSON.stringify(roofs), loader: "file" }));
+    b.onLoad({ filter: /[\\/]eigene-seite[\\/]orte\.json$/ }, () => ({ contents: JSON.stringify({ ...list, orte: [...list.orte, ...spots] }), loader: "json" }));
+  } }],
 });
 // The part that runs at Cloudflare, only for the live data. Requests for plain files are free without limit, so it must never run for them.
 await build({ entryPoints: [join(here, "live/worker.js")], bundle: true, format: "esm", target: "es2022", logLevel: "warning", define: { OHNE: JSON.stringify(without) }, outfile: join(out, "_worker.js"), absWorkingDir: root });
@@ -120,6 +145,7 @@ const USED = {
   "3D-Mesh": ["Geobasis NRW, 3D-Mesh, Flüge im Mai und Juni 2024", "Farben der Hauswände, Boden der Innenstadt sowie Formen und Höhen der Schulen, nachbearbeitet"],
   "bDOM50": ["Geobasis NRW, bildbasiertes Oberflächenmodell (bDOM50), Flug im März 2026", "Formen und Höhen im Bewegungspark, ergänzt nach dem Luftbild und eigenen Fotos"],
   "Orthophotos": ["Geobasis NRW, Digitale Orthophotos, Flug im März 2026", "Luftbild am Boden, zugeschnitten und nachbearbeitet, und Linien auf Straßen und Parkplätzen. Daraus ist auch abgelesen, wo Solarmodule liegen, wie hoch viele Laternen sind und wo Autos parken"],
+  "Copernicus Sentinel": ["Enthält veränderte Copernicus-Sentinel-Daten 2026", "Satellitenbild vom Umland außerhalb der Karte, Aufnahme vom 9. März 2026"],
   "ALKIS": ["Geobasis NRW, Liegenschaftskataster (ALKIS)", "Wege im Luftbild und Ränder der Straßen"],
   "Teilschläge": [`Landwirtschaftskammer Nordrhein-Westfalen, Teilschläge ${json(join(from, "fields.json")).year}`, "Felder und ihre gemeldeten Früchte, Umrisse vereinfacht. Richtung der Reihen teils aus dem Luftbild abgelesen. Farben, Wuchshöhen und einzelne Pflanzen sind typische Annahmen"],
   "Marktstammdatenregister": [`Bundesnetzagentur, Marktstammdatenregister, Stand ${asked}`, "Windräder mit Standort, Höhe, Rotor und Leistung. Fünf falsche Standorte sind nach OpenStreetMap berichtigt, Farben und Drehzahl sind Annahmen. Solaranlagen mit Leistung, Zahl der Module und Beginn, ihre Lage ist nach dem Luftbild berichtigt"],
@@ -130,22 +156,26 @@ const USED = {
   "MobiData BW": ["MobiData BW, OCPDB, mit Daten von Eco-Movement und EnBW", "Live-Status der Ladesäulen, auf Oelde zugeschnitten"],
   "DELFI": ["DELFI e. V., Fahrpläne über gtfs.de", "Buslinien, Haltestellen und Zeiten sowie die Zeiten der Züge, auf Oelde zugeschnitten"],
 };
-const LICENSES = { "ODbL-1.0": link("https://opendatacommons.org/licenses/odbl/1-0/", "ODbL 1.0"), "Datenlizenz Deutschland Namensnennung 2.0": link("https://www.govdata.de/dl-de/by-2-0", "Datenlizenz Deutschland Namensnennung 2.0"), "Datenlizenz Deutschland Zero 2.0": link("https://www.govdata.de/dl-de/zero-2-0", "Datenlizenz Deutschland Zero 2.0"), "CC-BY-4.0": link("https://creativecommons.org/licenses/by/4.0/deed.de", "CC BY 4.0"), "GeoNutzV": link("https://www.gesetze-im-internet.de/geonutzv/", "GeoNutzV, laut Eintrag in der Mobilithek"), "Various open licenses": "verschiedene offene Lizenzen" };
-const credit = ({ name, url, used, license }) => `<li>${link(url, name)}: ${used}. Lizenz: ${LICENSES[license] ?? fail(`Describe this license in LICENSES: ${license}`)}</li>`;
+const LICENSES = { "Copernicus Sentinel data terms (free, full and open)": link("https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice", "Nutzungsbedingungen für Copernicus-Sentinel-Daten"), "ODbL-1.0": link("https://opendatacommons.org/licenses/odbl/1-0/", "ODbL 1.0"), "Datenlizenz Deutschland Namensnennung 2.0": link("https://www.govdata.de/dl-de/by-2-0", "Datenlizenz Deutschland Namensnennung 2.0"), "Datenlizenz Deutschland Zero 2.0": link("https://www.govdata.de/dl-de/zero-2-0", "Datenlizenz Deutschland Zero 2.0"), "CC-BY-4.0": link("https://creativecommons.org/licenses/by/4.0/deed.de", "CC BY 4.0"), "CC-BY-SA-4.0": link("https://creativecommons.org/licenses/by-sa/4.0/deed.de", "CC BY-SA 4.0"), "CC-BY-SA-3.0": link("https://creativecommons.org/licenses/by-sa/3.0/deed.de", "CC BY-SA 3.0"), "CC-BY-3.0": link("https://creativecommons.org/licenses/by/3.0/deed.de", "CC BY 3.0"), "CC0-1.0": link("https://creativecommons.org/publicdomain/zero/1.0/deed.de", "CC0 1.0"), "LAL-1.3": link("https://artlibre.org/licence/lal/de/", "Lizenz Freie Kunst"), "GeoNutzV": link("https://www.gesetze-im-internet.de/geonutzv/", "GeoNutzV, laut Eintrag in der Mobilithek"), "Various open licenses": "verschiedene offene Lizenzen" };
+const licensed = (license) => `Lizenz: ${LICENSES[license] ?? fail(`Describe this license in LICENSES: ${license}`)}`;
+const credit = ({ name, url, used, license }) => `<li>${link(url, name)}: ${used}. ${licensed(license)}</li>`;
+const german = new Map(extras.flatMap((x) => x.credit ?? []).filter((s) => s.german).map((s) => [s.name, s.german]));
 const sources = place.sources.map((s) => {
-  const [, [name, used]] = Object.entries(USED).find(([key]) => s.name.includes(key)) ?? fail(`Describe this source in USED: ${s.name}`);
+  const [name, used] = german.get(s.name) ?? Object.entries(USED).find(([key]) => s.name.includes(key))?.[1] ?? fail(`Describe this source in USED, or in "german" beside its "credit" in extras: ${s.name}`);
   return credit({ ...s, name, used });
 });
 // What is only live says itself who it comes from.
 for (const source of live) if (source.credit) sources.push(credit(source.credit));
-if (Object.values(about).some((b) => b.website)) sources.push(`<li>${link("https://www.wikidata.org/wiki/Wikidata:Licensing", "Wikidata")}: Internetseiten einzelner Gebäude. Lizenz: ${link("https://creativecommons.org/publicdomain/zero/1.0/deed.de", "CC0 1.0")}</li>`);
+if (Object.values(about).some((b) => b.website)) sources.push(`<li>${link("https://www.wikidata.org/wiki/Wikidata:Licensing", "Wikidata")}: Internetseiten einzelner Gebäude. ${licensed("CC0-1.0")}</li>`);
 const census = json(join(here, "baualter.json"));
 sources.push(`<li>${link("https://www.destatis.de/DE/Themen/Gesellschaft-Umwelt/Bevoelkerung/Zensus2022/_inhalt.html", `© ${census.source}, 2025`)}: Alter der Wohnhäuser in Feldern von 100 mal 100 Metern, Stand ${inWords(census.counted)}. Daten verändert: auf Oelde zugeschnitten, die Jahre ab 2010 zusammengefasst und je Feld die häufigste Zeit als Farbe gezeigt. Lizenz: ${LICENSES["Datenlizenz Deutschland Namensnennung 2.0"]}</li>`);
-const siteOf = (url) => { const u = new URL(url), host = u.hostname.replace(/^www\./, ""); return host === "commons.wikimedia.org" ? decodeURIComponent(u.pathname.split("File:")[1] ?? u.pathname).replaceAll("_", " ").replace(/\.\w+$/, "") + " (Wikimedia Commons)" : host.endsWith("nrw.de") && /wms|wcs|opengeodata/.test(host) ? "Geobasis NRW" : host; };
-const seenIn = (list) => { const seen = new Set(); return list.flatMap((b) => b.shapeSources).filter((u) => !/openstreetmap\.org/.test(u)).flatMap((u) => { const text = siteOf(u); return seen.has(text) ? [] : (seen.add(text), [link(u, text)]); }).join(" · ") || "OpenStreetMap"; };
-const rebuilt = [...Object.values(edits.buildings), ...added].filter((b) => b.shapeSources?.length).sort((a, b) => a.name.localeCompare(b.name, "de", { numeric: true })), homes = rebuilt.filter((b) => home(b.id));
-const buildings = rebuilt.filter((b) => !home(b.id)).map((b) => `<li>${safe(b.name)}<span>${seenIn([b])}</span></li>`);
-if (homes.length) buildings.push(`<li>${homes.length} weitere Häuser in Oelde<span>${seenIn(homes)}</span></li>`);
+sources.push(`<li>${link("https://www.opengeodata.nrw.de/produkte/umwelt_klima/energie/solarkataster/photovoltaik/", potential.source)}, Stand ${monthOf(`${potential.edition}-01`)}: Wie viel Solarstrom einzelne Dächer liefern könnten, berechnet aus einem Laserscan von ${potential.scanned}. Daten verändert: Umrisse vereinfacht und auf die Dächer dieser Karte gelegt, Zahlen gerundet, Nummern der Gebäude weggelassen. Lizenz: ${LICENSES["Datenlizenz Deutschland Zero 2.0"]}</li>`);
+const zoning = json(join(here, "plaene.json"));
+sources.push(`<li>${link(zoning.url, zoning.source)}: Umrisse, Namen, Stand und Daten der Bebauungspläne und der Änderungen des Flächennutzungsplans, abgerufen am ${inWords(zoning.read)}. Daten verändert: Schreibweise der Namen vereinheitlicht, aufgegebene Verfahren weggelassen, Flächen berechnet. Lizenz: ${LICENSES["Datenlizenz Deutschland Namensnennung 2.0"]}</li>`);
+// The photos' licenses ask for the names of those who took them. They stand here once, and not at each building.
+const { credits, unknown } = photographersOf([...Object.values(edits.buildings), ...added].flatMap((b) => b.shapeSources ?? []));
+if (unknown.length) fail(`Look up at Wikimedia Commons who took these photos, and add them to PHOTOGRAPHERS in nachgebaut.mjs: ${unknown.join("; ")}`);
+const photographers = Object.entries(credits).map(([license, people]) => `<li>${[...people].map(safe).join(", ")}. ${licensed(license)}</li>`);
 
 // Who the live data comes from, and how often it is asked for. The words stand with each source in live/.
 const asks = live.map(({ about, every }) => `<li>${about}. Abruf etwa ${every === 60 ? "jede Minute" : `alle ${every / 60} Minuten`}.</li>`).join("\n");
@@ -158,10 +188,10 @@ const fill = {
   DSB: who.datenschutzbeauftragte ? `<p>Datenschutzbeauftragte Stelle: ${safe(who.datenschutzbeauftragte)}</p>` : "",
   GRUNDLAGE: LAW[who.betreiberart] ?? "Anbieter", POSTFACH: `<p>${MAILBOX}</p>`,
   HINWEIS: KINDS[who.betreiberart] ?? need("betreiberart", "Wer die Seite betreibt: privat, Verein oder Stadt Oelde"),
-  FAHRPLANTAG: day, FELDERJAHR: String(json(join(from, "fields.json")).year), WINDSTAND: asked, SOLARSTAND: inWords(solar.read), ZAEHLJAHR: String(counted.year), GUTACHTEN: counted.town, LADESTAND: inWords(charging.edition), LUFTBILDTAG: inWords(solar.photo.flown), LATERNEN: things.lamps.length.toLocaleString("de-DE"), TYPISCH: `etwa ${(Math.round(things.usual.length / 50) * 50).toLocaleString("de-DE")}`, DINGESTAND: inWords(things.read), GEPARKT: json(join(from, "parked-cars.json")).cars.length.toLocaleString("de-DE"), STAND: new Intl.DateTimeFormat("de-DE", { dateStyle: "long", timeZone: "Europe/Berlin" }).format(new Date()),
-  LIVE: asks, DATEN: sources.join("\n"), GEBAEUDE: buildings.join("\n"),
+  FAHRPLANTAG: day, DACHSTAND: monthOf(`${potential.edition}-01`), DACHSCAN: String(potential.scanned), FELDERJAHR: String(json(join(from, "fields.json")).year), WINDSTAND: asked, SOLARSTAND: inWords(solar.read), ZAEHLJAHR: String(counted.year), GUTACHTEN: counted.town, LADESTAND: inWords(charging.edition), PLANSTAND: inWords(zoning.read), GRENZSTAND: inWords(json(join(source, "border.json")).checked), LUFTBILDTAG: inWords(solar.photo.flown), LATERNEN: things.lamps.length.toLocaleString("de-DE"), TYPISCH: `etwa ${(Math.round(things.usual.length / 50) * 50).toLocaleString("de-DE")}`, DINGESTAND: inWords(things.read), GEPARKT: json(join(from, "parked-cars.json")).cars.length.toLocaleString("de-DE"), STAND: new Intl.DateTimeFormat("de-DE", { dateStyle: "long", timeZone: "Europe/Berlin" }).format(new Date()),
+  LIVE: asks, DATEN: sources.join("\n"), FOTOGRAFEN: photographers.join("\n"),
   MELDEN: who.email ? `<h3>Etwas stimmt nicht?</h3><p>Hinweise sind willkommen: ${mail()}</p>` : "",
-  KARTE_JS: short(entry), KARTE_CSS: styled("karte"), TEXT_CSS: styled("text"),
+  VERSION: safe(built), KARTE_JS: short(entry), KARTE_CSS: styled("karte"), TEXT_CSS: styled("text"),
 };
 const url = who.adresse?.replace(/\/+$/, ""), picture = join(here, "bilder/vorschau.jpg");
 fill.TEILEN = [
@@ -199,13 +229,17 @@ ${["/app/*", `/${PLACE}/squares/*`, `/${PLACE}/ground/*`].map((p) => `${p}\n  Ca
 // Cloudflare Pages takes 25 MiB a file, and 20,000 files with Wrangler. A zip dropped on its page may only hold 1,000.
 const all = [], walk = (folder) => { for (const e of readdirSync(folder, { withFileTypes: true })) { const f = join(folder, e.name); if (e.isDirectory()) walk(f); else all.push([relative(out, f), statSync(f).size]); } };
 walk(out);
+// The operator wants no references to these two on the page. They stay as sources in the project's own files.
+const named = all.map(([f]) => f).filter((f) => /\.(html|js|json|txt)$/.test(f) && /oelder[- ]?anzeiger|oelde[-. ]app\b/i.test(read(join(out, f))));
+if (named.length) fail(`The page must not refer to the Oelder Anzeiger or the Oelde App. Look at: ${named.join(", ")}`);
 const [largest, size] = all.reduce((a, b) => (a[1] > b[1] ? a : b)), mb = (n) => (n / 1048576).toFixed(1);
 if (all.length > 20000) fail(`${all.length} files are too many for Cloudflare Pages, which takes 20,000.`);
 if (all.length > 1000) console.log(`${all.length} files are too many to drop as a zip on Cloudflare's page, which takes 1,000. Upload the folder with Wrangler.`);
 if (size > 25 * 1048576) fail(`${largest} has ${mb(size)} MiB. Cloudflare Pages takes 25.`);
 console.log(`${all.length} files, ${mb(all.reduce((n, [, s]) => n + s, 0))} MiB. The largest is ${largest} with ${mb(size)} MiB.`);
 if (draft) { console.log(`Still missing in betreiber.json: ${missing.join("; ")}`); if (final) fail("The public page needs these details."); }
+if (process.argv.includes("--ordner")) process.exit();
 const zip = join(made, draft ? "oelde-seite-entwurf.zip" : "oelde-seite.zip");
 rmSync(zip, { force: true });
 execFileSync("zip", ["-q", "-r", "-X", zip, "."], { cwd: out });
-console.log(`${out}\n${zip} (${mb(statSync(zip).size)} MiB)`);
+console.log(`${built}\n${out}\n${zip} (${mb(statSync(zip).size)} MiB)`);

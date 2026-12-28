@@ -18,7 +18,8 @@ export function placesOf(orte, day = dayOf(Date.now())) {
   for (const p of all) {
     if (PLAIN.test(p.kind)) continue;
     if (p.also || p.street) p.label = [[p.kind, ...(p.also ?? [])].join(" und "), p.street].filter(Boolean).join(", ");
-    const [far, town] = towns.map((t) => [apart(p, t), t]).sort((a, b) => a[0] - b[0])[0] ?? [];
+    let town = null, far = Infinity;
+    for (const t of towns) { const d = apart(p, t); if (d < far) [town, far] = [t, d]; }
     if (!town || far > TOWNS[town.kind]) continue;
     p.town = town.name;
     if (town.kind === "Ort") p.label = `${p.label ?? p.kind}, ${p.town}`;

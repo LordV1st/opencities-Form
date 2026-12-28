@@ -26,13 +26,13 @@ const OUTER = 1.4;
 const PAST = 1;
 
 const read = (folder, name) => JSON.parse(readFileSync(join(folder, name), "utf8"));
-/** The ground as the viewer draws it, for scripts that put something on it: without the holes of streams, and with its finer heights. */
-export function hillsIn(folder, { hills } = read(folder, "scene.json")) {
+/** The ground as the viewer draws it, but without what extras change: without the holes of streams, and with its finer heights. Scripts that put something on it take `groundIn` from apart.mjs, which knows the extras too. `made` is the ground that relief.json was made for, where extras changed it since. */
+export function hillsIn(folder, { hills } = read(folder, "scene.json"), made = hills) {
   if (!hills) return hills;
-  const own = existsSync(join(folder, "water.json")) ? mended(hills, read(folder, "water.json")) : hills;
+  const water = existsSync(join(folder, "water.json")) ? read(folder, "water.json") : null, whole = (h) => (water ? mended(h, water) : h), own = whole(hills);
   if (!existsSync(join(folder, "relief.json"))) return own;
   const file = read(folder, "relief.json");
-  if (file.stamp !== stampOf(own)) throw new Error('relief.json was made for other ground heights. Run "npm run relief" first.');
+  if (file.stamp !== stampOf(made === hills ? own : whole(made))) throw new Error('relief.json was made for other ground heights. Run "npm run relief" first.');
   return { ...own, relief: reliefNow(own, file) };
 }
 

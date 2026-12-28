@@ -144,6 +144,10 @@ test("a place with a notice is found, and says so in the list", () => {
   for (const { name, kind } of notes) assert.equal(search(all, name)[0]?.kind, kind, name);
 });
 
+test("both churches called St. Vitus are found, also the one that the map has without its name", () => {
+  for (const asked of ["St. Vitus", "Sankt Vitus", "st vitus"]) assert.deepEqual(search(all, asked).map((o) => o.name).sort(), ["St. Vitus", "St.-Vitus-Kirche", "St.-Vitus-Straße"], asked);
+});
+
 test("the page holds nothing that older iPhones refuse to read", () => {
   for (const name of [...readdirSync(new URL("./seite/", import.meta.url)).filter((n) => n.endsWith(".js")), ...readdirSync(new URL("./seite/themen/", import.meta.url)).map((n) => `themen/${n}`)]) assert.doesNotMatch(readFileSync(new URL(`./seite/${name}`, import.meta.url), "utf8"), /\(\?<[=!]/, name);
 });

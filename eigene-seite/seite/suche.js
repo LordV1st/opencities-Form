@@ -1,11 +1,11 @@
 // Finds streets, places, shops and bus stops by name. Works without the page, so it can be tested.
 
-/** The same letters for every way to write a name: "Straße", "strasse" and "Str." are one word, and so are "Möhler" and "Moehler". */
+/** The same letters for every way to write a name: "Straße", "strasse" and "Str." are one word, and so are "Möhler" and "Moehler". "Nr." before a number says nothing. */
 export const plain = (text) => text.toLowerCase()
   .replace(/[äæ]/g, "ae").replace(/[öø]/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss")
   .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
   .replace(/['’`´.]/g, " ").replace(/[^a-z0-9]+/g, " ").trim()
-  .replace(/str(asse)?(?=\s|$)/g, "strasse").replace(/^(st|sankt) /, "st ");
+  .replace(/(^| )nr (?=\d)/g, "$1").replace(/str(asse)?(?=\s|$)/g, "strasse").replace(/^(st|sankt) /, "st ");
 
 /** What people call a charging station. The map has one word for it, and finds it before the last letter is there too. */
 const synonym = (text) => (text.length > 5 && ["ladestationen", "ladepunkte", "ladeparks", "stromtankstellen"].some((w) => w.startsWith(text)) ? "ladesaeule" : text.replace(/(^| )(lade(saeulen|station(en)?|punkte?|parks?)|(strom|elektro|e )tankstellen?)(?= |$)/g, "$1ladesaeule"));
@@ -23,6 +23,8 @@ const KNOWN = new Map(), once = (text) => { let is = KNOWN.get(text); if (is ===
 /** How well a name fits, lower is better, or null. */
 function fit(name, asked) {
   if (name === asked) return 0;
+  // "Bebauungsplan 4" means number 4 and not 42.
+  if (/\d[a-z]?$/.test(asked) && ` ${name} `.includes(` ${asked} `)) return 0.9;
   if (name.startsWith(asked)) return 1;
   // "Langestraße" and "Bahnhof Straße" are often written the other way.
   const joined = asked.replaceAll(" ", "");
@@ -49,11 +51,13 @@ const meant = (list, text, most, off) => {
 
 /** `off` says how far away an entry is, in meters. It sorts what fits by its kind, such as every "Apotheke", or by the first word of its name, such as every "Ladesäule", and streets that begin alike. */
 export function search(list, text, most = 8, off = () => 0) {
-  // A name may end in a number itself, such as "Knotenpunkt 73".
-  const full = plain(text), named = full && list.some((entry) => (entry.plain ??= plain(entry.name)) === full || (/ \d+$/.test(full) && entry.plain.startsWith(full))), asked = named ? full : synonym(plain(street(text.trim())) || full);
+  // A name may have a number itself, such as "Knotenpunkt 73" or "Bebauungsplan Stromberg Nr. 5".
+  const full = plain(text), named = full && list.some((entry) => (entry.plain ??= plain(entry.name)) === full || (/(^| )\d+[a-z]?$/.test(full) && (entry.plain.startsWith(full) || ` ${entry.plain} `.includes(` ${full} `)))), asked = named ? full : synonym(plain(street(text.trim())) || full);
   if (!asked) return [];
   const rough = bare(asked), found = list.flatMap((entry) => {
-    const name = (entry.plain ??= plain(entry.name)), exact = fit(name, asked), near = exact ?? (fit((entry.bare ??= bare(name)), rough) ?? 9) + 0.5;
+    const name = (entry.plain ??= plain(entry.name)), exact = fit(name, asked), loose = exact === null ? fit((entry.bare ??= bare(name)), rough) : null;
+    // Three letters without their dots are in the middle of many words, such as "SØR" in "Versorgung".
+    const near = exact ?? (loose === null || (loose === 3 && rough.length < 4) ? 9 : loose + 0.5);
     const road = entry.kind.startsWith("Straße"), first = FIRST[entry.kind] ?? (road ? 2 : 3);
     // Other words for a theme or a list, such as "Strom" for the wind turbines, and then what a place is.
     const word = asked.length > 1 ? Math.min(...(entry.words ?? []).map((w) => fit(once(w), asked) ?? 9)) : 9, called = word < 2 ? (word ? 1.5 : 0.5) : 9;

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { bytesOf, handOver, picture } from "./pictures.ts";
 import { cardFragment, cardShadowFragment, cardShadowVertex, cardVertex, closeTreeFragment, closeTreeVertex, HALF, KINDS } from "./tree-shaders.ts";
 import { BEECH, CONE, HARDWOOD, LARCH, OAK, OVAL, PINE, POPLAR, ROUND, SOFTWOOD, SPREADING, SPRUCE, USUAL } from "./tree-shapes.mjs";
 
@@ -43,12 +44,8 @@ export function kindOf(shape: number, tall: number, variation: number, conifers 
 }
 type Shape = { cards: number; corners: number; index: number; bark: readonly number[]; wide: number };
 
-const painting = async (url: string, wrap: THREE.Wrapping = THREE.ClampToEdgeWrapping) => {
-  const image = new Image();
-  image.src = url;
-  await image.decode();
-  return Object.assign(new THREE.Texture(image), { wrapS: wrap, wrapT: wrap, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, premultiplyAlpha: false, colorSpace: THREE.NoColorSpace, needsUpdate: true });
-};
+/** Unpacked on the page itself, the pictures of all trees froze a phone twice, for about half a second each time. */
+const painting = async (url: string, wrap: THREE.Wrapping = THREE.ClampToEdgeWrapping) => Object.assign(await picture(url), { wrapS: wrap, wrapT: wrap, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, premultiplyAlpha: false, colorSpace: THREE.NoColorSpace, needsUpdate: true, userData: { url } });
 const FINE = 16;
 /** How far the camera may move before the nearest trees are looked up again, in meters. */
 const SLACK = 5;
@@ -58,9 +55,7 @@ const LIT = 16;
 
 /** The branches and leaves of every shape, unpacked, and the light inside the crowns. A card is a flat square with a picture of a bough on it. */
 function unpack(shapes: readonly Shape[], text: string) {
-  const raw = atob(text), bytes = new Uint8Array(raw.length);
-  for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
-  const view = new DataView(bytes.buffer), inside = new Uint8Array(shapes.length * LIT ** 3 * 4);
+  const bytes = bytesOf(text), view = new DataView(bytes.buffer), inside = new Uint8Array(shapes.length * LIT ** 3 * 4);
   let from = 0;
   const short = (at: number) => view.getInt16(at, true) / 25000, tiny = (at: number) => view.getInt8(at) / 127;
   // Plain numbers in lists of their final size, because a wood has hundreds of thousands of them and a phone would stutter.
@@ -154,6 +149,7 @@ export async function treeKit({ scene, light, uniforms, defines, grown, conifers
       g.boundingSphere = new THREE.Sphere(new THREE.Vector3(cx, middle, cz), radius);
       const cards = new THREE.Mesh(g, cardPaint), shadow = shadowOf(cardShadowVertex, g, cardShadowFragment, { uTrees: own.uTrees, uSheet: own.uSheet, uWide: own.uWide, uPicture: own.uPicture, uGrown: own.uGrown });
       cards.renderOrder = 11;
+      cards.matrixAutoUpdate = false;
       scene.add(cards);
       const stand: Stand = { family, spots, under, starts, west, north, middle: new THREE.Vector3(cx, middle, cz), cards, shadow };
       stands.add(stand);
@@ -198,10 +194,20 @@ export async function treeKit({ scene, light, uniforms, defines, grown, conifers
 
   return {
     /** Hands the pictures to the graphics chip before the first tree is drawn. */
-    ready: (renderer: THREE.WebGLRenderer) => everywhere.forEach((p) => renderer.initTexture(p)),
+    ready: (renderer: THREE.WebGLRenderer) => everywhere.forEach((p) => handOver(renderer, p)),
+    /** Gets the pictures again after the graphics chip lost them. */
+    async again(renderer: THREE.WebGLRenderer) {
+      for (const p of families.flatMap(({ pictures }) => pictures)) if (p.userData.url) {
+        const { image } = await picture(p.userData.url);
+        // three.js already tried the empty picture and would write into room that it never got, so it starts over.
+        p.dispose();
+        p.image = image; p.needsUpdate = true;
+        handOver(renderer, p);
+      }
+    },
     /** Gets the pictures of the trees that stand only in woods, with a pause after each one, because the large ones take the page a moment. */
     async addWoods(renderer: THREE.WebGLRenderer, grown: THREE.IUniform<number>, rest: () => Promise<void>) {
-      for (const p of await add("woods", grown)) { await rest(); renderer.initTexture(p); }
+      for (const p of await add("woods", grown)) { await rest(); handOver(renderer, p); }
     },
     /** Whether a tree waits for the pictures of the woods. */
     inWoods: (shape: number, tall: number, variation: number) => kindOf(shape, tall, variation, conifers)[0] === 1,

@@ -7,16 +7,17 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readExtract } from "../packages/opencities/src/builder/extract.mjs";
 import { ringsOf as joined } from "../packages/opencities/src/builder/areas.mjs";
-import { area, insideOf, METERS } from "../packages/opencities/src/builder/geo.mjs";
+import { drawnIn } from "../packages/opencities/src/builder/drawn.mjs";
+import { insideOf, METERS, metersFrom, squareMeters } from "../packages/opencities/src/builder/geo.mjs";
 import { onLine } from "../packages/opencities/src/builder/street-things.mjs";
 import { added, correct, corrected, listed, moved, notes, renamed } from "./korrigieren.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url)), oelde = join(here, "../places/de/oelde"), extract = process.argv[2];
 if (!extract) throw new Error("Say where the downloaded map is: node eigene-seite/orte.mjs .cache/oelde/oelde.osm.pbf");
 const json = (name) => JSON.parse(readFileSync(join(oelde, name), "utf8"));
-const { center: [LAT, LON], reach, private: homes = [] } = json("place.json"), wide = METERS * Math.cos((LAT * Math.PI) / 180);
-const flat = ([lat, lon]) => [(lon - LON) * wide, (lat - LAT) * METERS], apart = (a, b) => { const [x, y] = flat(a), [u, v] = flat(b); return Math.hypot(x - u, y - v); };
-const round = (at) => at.map((v) => Math.round(v * 1e5) / 1e5), inside = (at) => { const [x, y] = flat(at); return Math.max(Math.abs(x), Math.abs(y)) < reach - 60; };
+const place = json("place.json"), { center: [LAT, LON], reach, private: homes = [] } = place, drawn = drawnIn(oelde, place), wide = METERS * Math.cos((LAT * Math.PI) / 180);
+const flat = metersFrom([LAT, LON]), apart = (a, b) => { const [x, y] = flat(a), [u, v] = flat(b); return Math.hypot(x - u, y - v); };
+const round = (at) => at.map((v) => Math.round(v * 1e5) / 1e5), inside = (at) => { const [x, y] = flat(at); return drawn ? drawn.on([x, y]) : Math.max(Math.abs(x), Math.abs(y)) < reach - 60; };
 const box = [LAT - reach / METERS, LON - reach / wide, LAT + reach / METERS, LON + reach / wide];
 
 /** Which named things on the map people can look for, and what they are called here. */
@@ -75,10 +76,10 @@ const towns = places.filter((p) => ["town", "village"].includes(p.tags.place)).m
 const near = (at) => towns.reduce((a, b) => (apart(a.at, at) < apart(b.at, at) ? a : b)).name;
 
 // A street is drawn in many pieces. Pieces of one name that are far apart are different streets, such as the main streets of two villages.
-const named = new Map();
-for (const w of ways) { const line = w.geometry.map((p) => [p.lat, p.lon]).filter(inside); if (line.length) named.set(w.tags.name, [...(named.get(w.tags.name) ?? []), line]); }
+const pieces = new Map();
+for (const w of ways) { const line = w.geometry.map((p) => [p.lat, p.lon]).filter(inside); if (line.length) pieces.set(w.tags.name, [...(pieces.get(w.tags.name) ?? []), line]); }
 const streets = [];
-for (const [name, lines] of named) {
+for (const [name, lines] of pieces) {
   const groups = [];
   for (const line of lines) {
     const touching = groups.filter((g) => g.some((l) => l.some((a) => line.some((b) => apart(a, b) < 350))));
@@ -107,7 +108,8 @@ const PLACES = { town: "Stadt", village: "Ort", hamlet: "Ortsteil", suburb: "Ort
 for (const p of places) add(p.tags.name, PLACES[p.tags.place], middle(p), p.tags.place === "town" ? 1400 : p.tags.place === "village" ? 800 : 500);
 // A place with a notice stays in the list, even once the map has dropped it. It comes first, so its own kind counts.
 for (const n of notes) add(n.name, n.kind, n.at, 190);
-for (const m of moved) add(m.now, m.kind, m.at, 190);
+// Without a name on the map, a building isn't read below, so its new name says itself what it is and where.
+for (const m of [...moved, ...renamed.filter((r) => r.at)]) add(m.now, m.kind, m.at, 190);
 // The map has the town hall without a name. People look for it all the same. It calls a station only by its town.
 for (const e of sites) {
   const now = corrected(idOf(e), e.tags.railway === "station" ? titled("Bahnhof", e.tags.name) : e.tags.name ?? `Rathaus ${near(middle(e))}`);
@@ -127,7 +129,7 @@ const ringsOf = (e) => joined(e.members ?? [{ type: "way", geometry: e.geometry 
 const within = (list) => { const rings = list.flatMap((e) => ringsOf(e).map((r) => [insideOf(r), e])); return (at) => rings.find(([is]) => is(flat(at)))?.[1]; };
 const [parks, yards, works] = grounds.map(within);
 /** Square meters. `area` counts in half meters. */
-const size = (e) => ringsOf(e).reduce((sum, r) => sum + Math.abs(area(r)) * 4, 0);
+const size = (e) => ringsOf(e).reduce((sum, r) => sum + Math.abs(squareMeters(r)), 0);
 /** A path between houses has a name that few people know, so the street beside it counts first, even if it is this much farther away. */
 const PATH = /^(footway|path|steps|cycleway|track|service)$/, ASIDE = 60;
 const lines = ways.filter((w) => !/^(services|rest_area)$/.test(w.tags.highway)).map((w) => [w.tags.name, w.geometry.filter(Boolean).map((p) => flat([p.lat, p.lon])), PATH.test(w.tags.highway) ? ASIDE : 0]);

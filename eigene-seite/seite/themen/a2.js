@@ -85,7 +85,7 @@ export const a2 = {
   near: ({ count, distance }) => (distance > 60 && distance < 5000 && count(ALONG, Math.max(350, distance * 0.35)) ? 0.55 : 0),
   panel(city, { visit }) {
     const { loading, fresh, data, at } = live.state;
-    if (!fresh || !data) return { text: loading ? "Meldungen werden geladen …" : "Zurzeit gibt es keine aktuellen Daten.", buttons: loading ? [] : [{ name: "Noch einmal versuchen", press: () => live.again() }] };
+    if (!fresh || !data) return { text: loading ? "Meldungen werden geladen …" : "Die Meldungen zur A2 lassen sich gerade nicht abrufen.", buttons: loading ? [] : [{ name: "Noch einmal versuchen", press: () => live.again() }] };
     const onMap = data.filter((m) => here.some((h) => h.id === m.id)), rest = nearby(data.filter((m) => !onMap.includes(m)));
     return {
       text: `${onMap.length ? "" : "Auf der A2 bei Oelde ist gerade nichts gemeldet. "}Stand ${hourOf(at)} Uhr.`,

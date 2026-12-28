@@ -30,14 +30,23 @@ export const thingVertex = /* glsl */ `
 const sheet = /* glsl */ `
   uniform sampler2D uFaces; uniform vec2 uGrid;
   vec4 faceAt(float own, vec2 at) { float cell = floor(own + 0.5); return texture2D(uFaces, (vec2(mod(cell, uGrid.x), uGrid.y - 1.0 - floor(cell / uGrid.x)) + clamp(at, 0.006, 0.994)) / uGrid); }`;
+/** How much of a spot the bars of a steel mat cover: upright ones every 5 cm, and level ones every 20 cm. Farther away they blend into a thin veil, and then only the posts are left, as someone sees it. */
+const mat = /* glsl */ `
+  float bars(float at, float apart, float wide) { float soft = max(fwidth(at), 0.0004), off = abs(fract(at / apart) - 0.5) * apart; return min(1.0, wide / soft) * (1.0 - smoothstep(max(wide, soft) * 0.5, max(wide, soft) * 0.5 + soft, off)); }
+  // A pattern of 16 steps without clumps, so the veil doesn't look like dust.
+  float evenly(vec2 at) { vec2 a = mod(floor(at), 2.0), b = mod(floor(at / 2.0), 2.0); return (4.0 * (2.0 * abs(a.x - a.y) + a.y) + 2.0 * abs(b.x - b.y) + b.y + 0.5) / 16.0; }
+  float matAt(vec2 uv, vec4 own) { vec2 at = uv * own.yz; float up = bars(at.x, 0.05, 0.006), level = bars(at.y, 0.2, 0.012); return max(max(up, level), 0.17 * smoothstep(0.008, 0.03, fwidth(at.x))) * (1.0 - smoothstep(0.03, 0.09, fwidth(at.x))); }`;
 export const thingFragment = /* glsl */ `
   uniform vec3 uSun, uBeam, uShade, uHorizon; uniform float uNight, uStorm, uSnow, uFar, uEnd;
   varying vec3 vColor, vOut, vAt, vWorld; varying vec2 vUv; varying float vPart, vDist; varying vec4 vOwn;
-  ${sheet}
+  ${sheet} ${mat}
   void main() {
     // Things at the edge of what is drawn come and go grain by grain.
     float left = 1.0 - smoothstep(uEnd * 0.86, uEnd, length(vWorld - cameraPosition));
     if (left < 0.99 && fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453) > left) discard;
+    #ifdef WIRES
+      if (evenly(gl_FragCoord.xy) >= matAt(vUv, vOwn)) discard;
+    #endif
     vec3 n = normalize(vOut), toEye = normalize(cameraPosition - vWorld), c = vColor;
     bool front = dot(n, toEye) > 0.0;
     if (!front) n = -n;
@@ -83,8 +92,11 @@ export const thingShadowVertex = /* glsl */ `
   }`;
 export const thingShadowFragment = /* glsl */ `
   uniform float uStorm, uDark, uEnd; uniform vec3 uGround; varying vec2 vUv; varying float vDist; varying vec4 vOwn;
-  ${sheet}
+  ${sheet} ${mat}
   void main() {
+    #ifdef WIRES
+      if (evenly(gl_FragCoord.xy) >= matAt(vUv, vOwn)) discard;
+    #endif
     #ifdef SIGN
       if (faceAt(vOwn.x, vUv).a < 0.5) discard;
     #endif

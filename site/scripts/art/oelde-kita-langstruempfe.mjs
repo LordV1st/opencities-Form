@@ -3,7 +3,7 @@
 // OpenStreetMap doesn't have the house yet, so it is a model without a building. Once it has, give the model its id.
 // Run with: node site/scripts/art/oelde-kita-langstruempfe.mjs, again after the ground or the trees change.
 import { site } from "./oelde-schule-kit.mjs";
-import { clearTrees, disc, LOOK, putYard, rect, turned } from "./oelde-schulhof-kit.mjs";
+import { disc, LOOK, putYard, rect, turned } from "./oelde-schulhof-kit.mjs";
 
 /** The south-western corner of the house. x runs along it toward the east, and y toward the street in the north. */
 const STRUMPF = site(441275.73, 5741096.84, 19.33, 94.3);
@@ -65,7 +65,5 @@ function garden(Y, light) {
   for (const [x, y, t] of [[4.8, -14.6, 90], [18.4, -13.6, 270], [5.2, -4, 0], [16, -4, 0]]) Y.bench(x, y, t, { legs: [4, "#2c5442"] }); Y.picnic(25.4, -4.1, 0, { long: 1.5 }); Y.fence(edge, { high: 1.4, color: "#3a4644" }); Y.hedge([[-1, -21.8], [16.4, -21.8]], { wide: 1, tall: 1.2 }); Y.hedge([[-1, 1], [-1, 17]], { wide: 0.7, tall: 1.1 });
 }
 
-// The laser scan of 2024 saw trees where the house now stands.
-clearTrees(STRUMPF, [[-1.5, -1.5], [34.5, -1.5], [34.5, 21], [19.5, 23], [-1.5, 23]], "the kindergarten stands there now");
 await putYard("kita-langstruempfe", { site: STRUMPF, spot: [16, 4], name: "Kindertagesstätte Die Langstrümpfe", open: false, draw: house, notes: "OpenStreetMap doesn't have the house yet. Its outline is read in the state's aerial photo of March 2026 (Geobasis NRW), and the height of 7.5 m is estimated from its shadow and its two floors. The front and the roof follow the architects' published draft, so the finished house may differ. The other sides are estimates." });
 await putYard("garten-kita-langstruempfe", { site: STRUMPF, spot: [16, -6], name: "Garten der Kita Die Langstrümpfe", draw: garden, notes: "The round path follows the architects' published draft, and the slide a photo of the opening. The paving in front, the fence and the places of the other things in the garden are estimates. The house has a model of its own." });

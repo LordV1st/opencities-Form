@@ -82,8 +82,14 @@
     51.8256,
     8.1443
   ],
-  "reach": 6000,
+  "reach": 9000,
+  "draws": {
+    "core": 6300,
+    "past": 500
+  },
+  "borderLine": true,
   "private": [
+    "w423501212",
     "w288473150"
   ],
   "population": 30129,
@@ -98,7 +104,7 @@
   "photos": [
     1200,
     2760,
-    6300
+    9450
   ],
   "photoSpots": {
     "near": [
@@ -110,17 +116,27 @@
       8.2
     ]
   },
+  "sharp": [
+    [
+      51.8832,
+      8.1593
+    ],
+    [
+      51.7692,
+      8.1512
+    ]
+  ],
   "counts": {
-    "mapped": 21240,
-    "drawn": 21240,
-    "recorded": 20633,
+    "mapped": 23631,
+    "drawn": 23631,
+    "recorded": 22941,
     "floors": 11,
-    "guessed": 596,
-    "sections": 40422,
-    "bridges": 38,
-    "trees": 88332,
-    "mappedTrees": 1297,
-    "surveyed": 527892
+    "guessed": 679,
+    "sections": 45066,
+    "bridges": 42,
+    "trees": 98816,
+    "mappedTrees": 1429,
+    "surveyed": 488411
   },
   "relief": 74,
   "built": "2026-12-27",
@@ -277,12 +293,6 @@
       "used": "Long-distance walking routes"
     },
     {
-      "name": "Geobasis NRW, 3D-Mesh",
-      "license": "Datenlizenz Deutschland Zero 2.0",
-      "url": "https://www.gis.nrw.de/geobasis/3D_mesh/SceneServer",
-      "used": "Colors of walls, the paving of the town center, and the shapes of the schools"
-    },
-    {
       "name": "Geobasis NRW, bildbasiertes Digitales Oberflächenmodell (bDOM50)",
       "license": "Datenlizenz Deutschland Zero 2.0",
       "url": "https://www.opengeodata.nrw.de/produkte/geobasis/hm/bdom50_las/bdom50_las/",
@@ -311,6 +321,24 @@
       "license": "Datenlizenz Deutschland Namensnennung 2.0",
       "url": "https://www.opengeodata.nrw.de/produkte/umwelt_klima/wald_forst/fernerkundung/",
       "used": "Kinds of trees in woods, from satellite pictures of 2022 and 2023"
+    },
+    {
+      "name": "Geobasis NRW, 3D-Mesh",
+      "license": "Datenlizenz Deutschland Zero 2.0",
+      "url": "https://www.gis.nrw.de/geobasis/3D_mesh/SceneServer",
+      "used": "Colors of walls, and the paving of the town center"
+    },
+    {
+      "name": "Terrain Tiles (Mapzen, hosted by AWS)",
+      "license": "Various open licenses",
+      "url": "https://github.com/tilezen/joerd/blob/master/docs/attribution.md",
+      "used": "Ground heights around the map"
+    },
+    {
+      "name": "Contains modified Copernicus Sentinel data 2026",
+      "license": "Copernicus Sentinel data terms (free, full and open)",
+      "url": "https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice",
+      "used": "Photo of the land around the map"
     }
   ],
   "pits": [
@@ -465,5 +493,33 @@
         ]
       ]
     }
+  ],
+  "apart": [
+    "bewegungspark-oelde",
+    "bewegungspark-oelde-streetball",
+    "bewegungspark-oelde-bolzplatz",
+    "bewegungspark-oelde-kletterfelsen",
+    "pumptrack-oelde",
+    "stall-bergelerweg",
+    "stall-bergelerweg-silos",
+    "stall-bergelerweg-lager",
+    "stall-bergelerweg-hof",
+    "bruecke-weitkampweg",
+    "ortsschild-weitkampweg",
+    "flachbau-weitkampweg",
+    "haus-dunkelrotes-dach",
+    "schulhof-overbergschule",
+    "schulhof-gesamtschule",
+    "schulhof-albert-schweitzer-schule",
+    "schulhof-thomas-morus-gymnasium",
+    "schulhof-von-ketteler-schule",
+    "schulhof-edith-stein-schule",
+    "schulhof-lambertus-schule",
+    "schulgelaende-bultstrasse",
+    "schulhof-bultstrasse-ganztag",
+    "garten-kita-sproesslinge",
+    "kita-langstruempfe",
+    "garten-kita-langstruempfe",
+    "wegweiser-a2-abfahrt"
   ]
 }
