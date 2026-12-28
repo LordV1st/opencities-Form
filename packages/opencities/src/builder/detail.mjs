@@ -206,18 +206,18 @@ async function airyOf(sheet, spots) {
   return airy;
 }
 
-/** Both close-up files. `sheet` and `spots` come from sheetOf. A model marked `thin`, such as a railing, keeps its thin bars on phones too, as long as a phone can take them all. `fine` is the smallest step a corner can take, in meters, and moldings of a few millimeters need less than usual. */
-export async function packNear(s, { sheet, spots, thin = false, fine = 0.008 }) {
+/** Both close-up files. `sheet` and `spots` come from sheetOf. A model marked `thin`, such as a railing, keeps its thin bars on phones too, as long as a phone can take them all. `fine` is the smallest step a corner can take, in meters, and moldings of a few millimeters need less than usual. `room` is how many bytes the pictures may take on a computer. */
+export async function packNear(s, { sheet, spots, thin = false, fine = 0.008, room = 320 * 1024 }) {
   await Promise.all([M.ready, MeshoptEncoder.ready]);
   M.useExperimentalFeatures = true;
   const drawn = async (most, wide) => {
     if (!sheet) return Buffer.alloc(0);
     const { width } = await sharp(sheet).metadata();
-    for (let w = Math.min(width, wide); ; w = Math.round(w * 0.85)) { const made = await sharp(sheet).resize(w).webp({ quality: 80 }).toBuffer(); if (made.length <= most || w < 200) return made; }
+    for (let w = Math.min(width, wide); ; w = Math.round(w * 0.85)) { const made = await smaller(sheet, w); if (made.length <= most || w < 200) return made; }
   };
   const whole = weld(s, fine), airy = await airyOf(sheet, spots);
   let full, m, error = 0.012;
-  for (; ; error *= 1.7) { m = split(tidy(whole, error)); if (m.triangles.length / 3 <= MOST || error > 0.3) { full = write(m, await drawn(320 * 1024, 2048), spots, airy); if (full.length <= 1160 * 1024 || error > 0.3) break; } }
+  for (; ; error *= 1.7) { m = split(tidy(whole, error)); if (m.triangles.length / 3 <= MOST || error > 0.3) { full = write(m, await drawn(room, 2048), spots, airy); if (full.length <= 1160 * 1024 || error > 0.3) break; } }
   // Clock faces and signs stay on phones. A texture over a whole building would keep every triangle, so there it becomes a color.
   const often = new Map();
   s.kind.forEach((k, t) => k >= PICTURE && k !== ROOM && often.set(s.picture[t], (often.get(s.picture[t]) ?? 0) + 1));
@@ -226,6 +226,12 @@ export async function packNear(s, { sheet, spots, thin = false, fine = 0.008 }) 
   let small = thin && m.triangles.length / 3 <= PHONE ? write(m, picture, spots, airy) : undefined;
   if (!small || small.length > 580 * 1024) for (let most = PHONE, error = 0.3; ; most *= 0.75, error *= 1.4) { small = write(split(weld(fewer(plain, most, error, { colors: 60 }), 0.03), 7), picture, spots, airy); if (small.length <= 580 * 1024 || error > 3) break; }
   return { full, small, faces: facesOf(full), smallFaces: facesOf(small) };
+}
+/** The sheet `w` pixels wide. Relief and edges in 32 steps look the same as in 256, and take half the room. */
+async function smaller(sheet, w) {
+  const { data, info: { width, height, channels } } = await sharp(sheet).resize(w).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  for (let i = 3; i < data.length; i += 4) data[i] = Math.min(255, Math.round(data[i] / 8) * 8);
+  return sharp(data, { raw: { width, height, channels } }).webp({ quality: 80 }).toBuffer();
 }
 const facesOf = (file) => { const b = gunzipSync(file); return JSON.parse(b.subarray(4, 4 + b.readUInt32LE(0)).toString()).faces; };
 

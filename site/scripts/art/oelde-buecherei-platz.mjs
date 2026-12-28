@@ -3,8 +3,8 @@
 // Everything is in the library's grid: x runs east along its long front, y into the house, z up, in meters.
 // Run with: node site/scripts/art/oelde-buecherei-platz.mjs, again after the map's ground changes.
 import { readFileSync } from "node:fs";
-import { chances, cloud, fromSvg, painted, putOnMap, tuft } from "./oelde-park-kit.mjs";
-import { arcs, foliage, grid, pavers, relief, smooth } from "./oelde-rathaus-kit.mjs";
+import { chances, cloud, fromSvg, mix as blend, painted, putOnMap, rgb, tuft } from "./oelde-park-kit.mjs";
+import { arcs, grid, pavers, relief, smooth } from "./oelde-rathaus-kit.mjs";
 import { arc, around, aside, curve, GLASS, groundAt, LAMP, mark, METAL, mix, onMap, PAINT, pen, PICTURE, plus, RELIEF, ROUGH, SMOOTH, steps, sub, text, toGrid, toPark, unit, wall, ZERO } from "./oelde-buecherei-kit.mjs";
 import { SCENE } from "./oelde-park-data.mjs";
 
@@ -13,6 +13,8 @@ const { PI, abs, ceil, cos, floor, hypot, max, min, round, sin } = Math;
 /* Pictures, all drawn here. */
 const P = { arcs: 0, slabs: 1, band: 2, granite: 3, stele: 4, leaves: 5, bloom: 6, needles: 7, grass: 8, mesh: 9, rust: 10, wicker: 11, signs: 12, plan: 13, grooves: 14, planks: 15 };
 const fine = grid(256, (u, v) => cloud(u, v, 60, 11, 3)), wide = grid(128, (u, v) => cloud(u, v, 4, 23, 4));
+/** The needles of a hedge or a yew without gaps, with relief. */
+const foliage = (a, b, dark, k, w = 256) => relief(w, w, (u, v) => { const n = cloud(u, v, 10, k, 4), fine = cloud(u, v, 48, k + 9, 2); return [...blend(blend(rgb(a), rgb(b), n * 2.4 - 0.7), rgb(dark), 1.5 - fine * 2.6).map((c) => c + (fine - 0.5) * 60), fine * 1.3 - 0.1]; });
 /** A twig full of leaves with lobes, as hawthorns have them, and between them round heads of small double flowers. */
 const twig = (seed, leaves, flowers) => {
   const c = chances(seed), greens = ["#3f5c26", "#4a6a2c", "#5a7a35", "#365122", "#6d8b43"], pinks = ["#c8476b", "#d96a88", "#b83a5e", "#e08aa0"], out = [`<rect width="256" height="256" fill="#4b672a" fill-opacity="0.04"/>`];
