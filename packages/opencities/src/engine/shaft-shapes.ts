@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { box, join } from "./bus-shapes.ts";
 
 type Piece = Parameters<typeof join>[0][number];
@@ -76,8 +77,11 @@ export function wheelShape() {
   return join(list);
 }
 
+/** What throws a shadow, in one shape. The wheels stand still in it, because nobody sees their spokes turn there. */
+export const shadeShape = (parts: THREE.Mesh[]) => mergeGeometries(parts.map((p) => p.geometry.clone().translate(...p.position.toArray())))!;
+
 /** How thick a leaf is, that closes the hole together with another one. */
-const LEAF = 0.4;
+export const LEAF = 0.4;
 /** One of the two leaves, closed, with its hinge along the x axis and the rest toward +z. The field grows on it, and from below it is steel. */
 export function leafShape() {
   const wide = 2 * HALF - 0.1, list: Piece[] = [[box(wide, LEAF * 0.5, HALF - 0.05, 0, -LEAF * 0.25, HALF / 2), "#85795f", MADE.field], [box(wide, LEAF * 0.3, HALF - 0.05, 0, -LEAF * 0.65, HALF / 2), "#6f767a"]];

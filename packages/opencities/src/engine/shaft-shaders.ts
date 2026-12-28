@@ -1,8 +1,10 @@
 import { isPart } from "./bus-shapes.ts";
 import { MADE, RIM } from "./shaft-shapes.ts";
 
-/** The bit of the stencil that marks the hole. Water, shadows and areas use the lower ones. */
+/** The bit of the stencil that marks the hole. Water, areas and the other shadows use the lowest ones. */
 export const HOLE = 0x80;
+/** The bit for the shadow on the rim and the leaves, so that bars that cross don't darken it twice. */
+export const SHADE = 0x40;
 
 /** Whatever is built: the rim, the tower, the leaves, the wall of the shaft and the cabin. Everything is measured from the middle of the hole, at the height of the ground. */
 export const builtVertex = /* glsl */ `
@@ -26,6 +28,28 @@ export const builtFragment = /* glsl */ `
     if (${isPart(MADE.lamp)}) seen = c * (0.85 + 0.35 * dark);
     // Far down the shaft gets lost in the dark.
     gl_FragColor = vec4(mix(seen, vec3(0.02, 0.018, 0.016), (1.0 - exp(-max(0.0, uCabin - vAt.y) / 26.0)) * (1.0 - open)), 1.0);
+  }`;
+
+/** The shadow of the tower on something flat: on the ground, on the rim and on the open leaves. `uPlane` is how high that is in the middle of the hole, and how it rises east and south. */
+export const shadeVertex = /* glsl */ `
+  uniform vec3 uBase, uSun, uPlane; uniform float uNearer; varying vec2 vOn; varying float vUp;
+  void main() {
+    vec3 p = position;
+    vUp = p.y - uPlane.x - dot(uPlane.yz, p.xz);
+    p -= uSun * (vUp / max(0.08, uSun.y - dot(uPlane.yz, uSun.xz)));
+    vOn = p.xz;
+    vec4 mv = viewMatrix * vec4(p + uBase, 1.0);
+    gl_Position = projectionMatrix * mv;
+    // On the ground it is drawn as if a little nearer, so that small bumps don't cover it.
+    vec4 nearer = projectionMatrix * vec4(mv.xyz * (1.0 - min(0.35, uNearer / max(1.0, length(mv.xyz)))), 1.0);
+    if (nearer.w > 0.0) gl_Position.z = nearer.z / nearer.w * gl_Position.w;
+  }`;
+export const shadeFragment = /* glsl */ `
+  uniform float uStorm, uDark, uShow; uniform vec3 uGround; uniform vec4 uOn; varying vec2 vOn; varying float vUp;
+  void main() {
+    // The legs go on below the ground. uOn is how far east and west, from where to where along the z axis, and how wide the opening is, over which nothing lies.
+    if (vUp < 0.0 || abs(vOn.x) > uOn.x || vOn.y < uOn.y || vOn.y > uOn.z || dot(vOn, vOn) < uOn.w * uOn.w) discard;
+    gl_FragColor = vec4(vec3(0.13, 0.16, 0.24) * uGround, uShow * uDark * (1.0 - uStorm * 0.8));
   }`;
 
 /** A box around the hole. The stencil finds the ground inside it, and nothing of the box itself shows. */

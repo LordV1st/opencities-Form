@@ -16,7 +16,7 @@ const calm = Boolean(globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")
 
 const words = lazy(() => import("../tiefe.js"));
 const ABOVE = { depth: 0, riding: false, layer: 0, degrees: 0, finds: [], seen: [] };
-let ride = ABOVE, bore = null, story = null, page = null, told = "", asked = 0, /** The finds that a hint has named last. */ seen = null, /** Where the scan of a find is loaded from. */ scan = null;
+let ride = ABOVE, bore = null, story = null, page = null, told = "", asked = 0, /** The finds in front of the cabin that people know about. */ seen = [], /** Where the scan of a find is loaded from. */ scan = null;
 
 const steps = Array.from({ length: 1736 }, (_, m) => ({ get name() { return `${number(m)} Meter`; } }));
 /** The depth as the slider shows it. */
@@ -32,6 +32,12 @@ const go = (city, depth) => send(city, { depth: Math.min(depth, bore.deep) });
 const hold = ({ model, turn = [0, 0, 0] }) => {
   const { name, facts, why, by, license, link } = story.FINDS[model], from = make("a", by, { href: link, target: "_blank", rel: "noopener" });
   void page.lookAround({ name, file: scan(model), turn, facts, note: [`${why} Scan: `, from, ` (${license}), verkleinert. Nicht aus der Oelder Bohrung.`] });
+};
+/** Says what can be done with the finds in front of the cabin, in one line, because on a phone they stand right below it. The hint goes when the cabin goes on. */
+const tell = (finds) => {
+  if (finds === seen) return;
+  if (finds.length) page.hint(`${finds.length > 1 ? "Einen Fund" : story.FINDS[finds[0].model].short} ${TAP} und drehen`); else if (seen.length) page.hint();
+  seen = finds;
 };
 /** All layers in one list, from the top down. A tap sends the cabin there. */
 const layers = (city) => ({ id: "tiefe-schichten", title: `Alle ${bore.layers.length} Schichten`, note: "Wörtlich aus dem Bohrbericht. Ein Tipp auf eine Schicht fährt dorthin.", items: () => {
@@ -68,7 +74,7 @@ export const tiefe = {
     const [texts, shaft] = await Promise.all([words(), city.shaft({ on: true })]);
     if (mine === asked) { story = texts; ride = shaft; ({ bore, scan } = shaft); }
   },
-  off(city) { asked++; bore = null; void city.shaft({ on: false }).catch(() => {}); },
+  off(city) { asked++; bore = null; seen = []; void city.shaft({ on: false }).catch(() => {}); },
   near: ({ count, distance }) => (distance < 2500 && count([{ at: AT }], 900) ? 0.7 : 0),
   /** From the side without trees, so that people see the tower and look into the hole. */
   over: ({ near }) => ({ ...near(AROUND, 45, 4, upright() ? 0.8 : 0.5), at: AT, facing: 25, lift: 3 }),
@@ -77,12 +83,12 @@ export const tiefe = {
     const far = Math.abs(now.depth - ride.depth);
     ride = now;
     if (!bore || !page) return;
-    const { finds } = ride, key = [story.partAt(ride.depth).from, finds.length, ride.riding, ride.depth > 0.5, ride.depth > bore.deep - 0.5].join();
-    if (key === told || (far > FAST && !calm)) return page.pour(glass(), place(), record());
+    const { finds } = ride, fast = far > FAST && !calm, key = [story.partAt(ride.depth).from, finds.length, ride.riding, ride.depth > 0.5, ride.depth > bore.deep - 0.5].join();
+    if (fast) tell([]);
+    if (key === told || fast) return page.pour(glass(), place(), record());
     told = key;
     page.refresh();
-    if (finds.length && finds !== seen) page.hint(`${finds.map((f) => story.FINDS[f.model].short).join(" oder ")} ${TAP} und von allen Seiten ansehen`);
-    seen = finds;
+    tell(finds);
   },
   /** Someone tapped a find in the wall. The cabin may still be on its way there. */
   grab(model) { const find = ride.seen.find((f) => f.model === model); if (find) hold(find); },

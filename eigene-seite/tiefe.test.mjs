@@ -91,6 +91,8 @@ test("the sheet follows the cabin, and the button says what comes next", async (
   // Whoever pulls the slider passes hundreds of meters at once, and reads the words when the cabin is there.
   moved(900, false); assert.equal(asked.length, 0);
   moved(905, false); assert.equal(asked.shift(), "refresh"); assert.match(asked.shift(), /^Muschel an(tippen|klicken)/); assert.equal(asked.length, 0);
+  // The hint goes with the cabin.
+  moved(1000, false); assert.deepEqual(asked.splice(0), [undefined]); moved(905, false); assert.equal(asked.length, 0);
   let choices, more;
   ({ gauge, slider, choices, buttons: more } = tiefe.panel(city, page));
   assert.deepEqual(choices.map((c) => c.name), ["Muschel ansehen"]);

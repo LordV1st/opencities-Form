@@ -1,8 +1,8 @@
 import * as THREE from "three";
 import { type Bore, type Ride, rideAt } from "./inside/bore.ts";
 import type { Descent } from "./inside/descent.ts";
-import { builtFragment, builtVertex, HOLE, markFragment, markVertex, skyFragment, wipeFragment, wipeVertex } from "./shaft-shaders.ts";
-import { BACK, CABIN, cabinShape, EYE, HALF, leafShape, liningShape, RIM, rimShape, towerShape, WHEEL, wheelShape } from "./shaft-shapes.ts";
+import { builtFragment, builtVertex, HOLE, markFragment, markVertex, SHADE, shadeFragment, shadeVertex, skyFragment, wipeFragment, wipeVertex } from "./shaft-shaders.ts";
+import { BACK, CABIN, cabinShape, CURB, EYE, HALF, LEAF, leafShape, liningShape, RIM, rimShape, ROUND, shadeShape, towerShape, WHEEL, wheelShape } from "./shaft-shapes.ts";
 import type { Gap } from "./trees.ts";
 import { veilOver } from "./veil.ts";
 
@@ -18,6 +18,8 @@ type Host = {
 const ORDER = 60;
 /** How long the ground takes to open, and the camera to fly into the cabin, in seconds. First the trees sink, which takes the first part of it, and then the leaves rise. */
 const OPENS = 4, DIVES = 3.6, SINKS = 0.3;
+/** How far from the hole the ground is measured on each side for the shadow of the tower, in meters. */
+const LAND = 20;
 /** How far below the ground the cabin has to go before the view goes along, and where its ride goes on in the room below. */
 const STARTS = 0.4, BELOW = 2.4;
 /** From how far away the view flies in, in meters. From farther away it is there at once. */
@@ -52,10 +54,23 @@ export async function shaftOf({ bore, at, ground, renderer, scene, uniforms, sti
   const lining = add(liningShape(), material(builtVertex, builtFragment, inHole)), built = material(builtVertex, builtFragment);
 
   // What stands over the ground, and the cabin.
-  add(rimShape(low), built); add(towerShape(low), built);
-  const leaves = [1, -1].map((s) => { const leaf = add(leafShape(), built); leaf.position.set(0, RIM + 0.02, -s * HALF); leaf.rotation.order = "YXZ"; leaf.rotation.y = s > 0 ? 0 : Math.PI; return { leaf, end: ground(at.x, at.z - s * 2 * HALF) - base.y - leaf.position.y }; });
+  const fixed = [add(rimShape(low), built), add(towerShape(low), built)];
+  const leaves = [1, -1].map((s) => { const leaf = add(leafShape(), built); leaf.position.set(0, RIM + 0.02, -s * HALF); leaf.rotation.order = "YXZ"; leaf.rotation.y = s > 0 ? 0 : Math.PI; return { leaf, /** How steep it lies once it is open. */ lean: Math.asin(clamp((ground(at.x, at.z - s * 2 * HALF) - base.y - leaf.position.y + 0.3) / HALF, -0.3, 0.3)) }; });
   const wheels = [-1, 1].map((s) => { const w = add(wheelShape(), built); w.position.set(-s * WHEEL.round, WHEEL.high, s * 0.38); return w; });
   const cabin = add(cabinShape(), built), rope = add(new THREE.BoxGeometry(0.06, 1, 0.06).translate(0, 0.5, 0), keep(new THREE.MeshBasicMaterial({ color: "#24282b", transparent: true })));
+  // The shadow of the tower, once for each flat thing below it. The ground gets the average height and slope of the land that the shadow reaches.
+  const uOpen = { value: 0 }, cast = keep(shadeShape([...fixed, ...wheels])), lie = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([x, z]) => ground(at.x + x * LAND, at.z + z * LAND) - base.y);
+  const shade = (plane: THREE.Vector3Tuple, on: THREE.Vector4Tuple, more: THREE.ShaderMaterialParameters, uShow: THREE.IUniform = { value: 1 }, near = 0) => add(cast, material(shadeVertex, shadeFragment, {
+    depthWrite: false, side: THREE.DoubleSide, stencilWrite: true, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp, ...more,
+    uniforms: { ...shared, uPlane: { value: new THREE.Vector3(...plane) }, uOn: { value: new THREE.Vector4(...on) }, uShow, uNearer: { value: near } },
+  }));
+  const own = { stencilRef: SHADE, stencilFuncMask: SHADE, stencilWriteMask: SHADE }, wide = HALF + CURB, shades = [
+    shade([lie.reduce((a, b) => a + b) / 4 + 0.25, (lie[0] - lie[1]) / (2 * LAND), (lie[2] - lie[3]) / (2 * LAND)], [1e3, -1e3, 1e3, 0], { stencilRef: 1 }, undefined, 10),
+    shade([RIM + 0.07, 0, 0], [wide, -wide, wide, ROUND], own),
+    ...leaves.map(({ lean }, i) => { const s = i ? 1 : -1, far = HALF + HALF * Math.cos(lean) - 0.05, k = Math.tan(lean); return shade([RIM + LEAF + 0.24 - k * HALF, 0, s * k], [HALF - 0.05, i ? HALF : -far, i ? far : -HALF, 0], own, uOpen); }),
+  ];
+  // The other shadows on the ground come before everything that stands on it.
+  shades[0].renderOrder = 6.1;
   // The light that comes in from the top.
   const sky = add(new THREE.PlaneGeometry(40, 40).rotateX(Math.PI / 2), material(markVertex, skyFragment));
   sky.position.y = WHEEL.high + 6;
@@ -155,7 +170,8 @@ export async function shaftOf({ bore, at, ground, renderer, scene, uniforms, sti
       rope.position.y = y + CABIN.tall + 0.9; rope.scale.y = WHEEL.high - 0.2 - rope.position.y;
       wheels.forEach((w, i) => { w.rotation.z = ((i ? 1 : -1) * depth) / WHEEL.round; });
       const e = smoothstep(open, SINKS * 0.8, 1);
-      for (const { leaf, end } of leaves) leaf.rotation.x = -e * (Math.PI - Math.asin(clamp((end + 0.3) / HALF, -0.3, 0.3)));
+      for (const { leaf, lean } of leaves) leaf.rotation.x = -e * (Math.PI - lean);
+      uOpen.value = smoothstep(open, 0.85, 1);
       group.visible = open > 0;
       say();
       return wanted || open > 0;
@@ -185,7 +201,7 @@ export async function shaftOf({ bore, at, ground, renderer, scene, uniforms, sti
       }
       const alone = dive > 0 && eye.y < base.y + RIM - 0.4, away: THREE.Object3D[] = [];
       if (alone) for (const o of scene.children) if (o.visible && o !== group) { o.visible = false; away.push(o); }
-      for (const o of hole) o.visible = !alone;
+      for (const o of [...hole, ...shades]) o.visible = !alone;
       lining.material.stencilFunc = alone ? THREE.AlwaysStencilFunc : THREE.EqualStencilFunc;
       sky.visible = alone;
       try { paint(); } finally { for (const o of away) o.visible = true; }
