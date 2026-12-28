@@ -18,7 +18,7 @@ import { drawnRoofs } from "../packages/opencities/src/builder/solar.mjs";
 import { helperBundle } from "../packages/opencities/src/helper-bundle.mjs";
 import { layRoofs, plantsOn } from "./daecher.mjs";
 import { discreet, FIRM, isHome, livedHouses, livedOf, streetsOf } from "./haeuser.mjs";
-import { added, besides, correct, moved, renamed, roofless } from "./korrigieren.mjs";
+import { added, besides, correct, moved, renamed, roofless, sought } from "./korrigieren.mjs";
 import { SOURCES } from "./live/quellen.js";
 import { madeFrom, MONUMENT_PHOTOGRAPHERS, photographersOf, REBUILT, tappable } from "./nachgebaut.mjs";
 import { inWords, monthOf, number, together } from "./seite/bau.js";
@@ -96,6 +96,8 @@ const names = Object.fromEntries([...new Set([...Object.keys(edits.buildings).fi
   return address || website || made ? [[id, made ? [address ?? null, website ?? null, made] : website ? [address ?? null, website] : [address]]] : [];
 }));
 for (const a of added) names[a.model] = [a.address, null, a.made];
+// What `gesucht` knows of a building fills in what the map leaves out, but never for a home.
+for (const { building, address, website } of sought) if (address && !home(building) && !secret(building)) { const [known, page, ...made] = names[building] ?? []; names[building] = [known ?? address, page ?? website ?? null, ...made]; }
 
 // How much solar power each roof could give, laid on the roofs that the map has now. Only its theme loads the file.
 const potential = json(join(here, "dachsonne.json")), map = drawnRoofs(source);

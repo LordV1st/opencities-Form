@@ -2190,7 +2190,10 @@ if (what !== "quer") {
     for (const [id, done, text] of [["#close", () => matchMedia("(min-width:900px)").matches ? document.querySelector("#title").textContent === "Orte" : document.querySelector("#sheet").hidden, "The × doesn't close"], ["#chips .on button + button", () => !document.querySelector("#chips .on"), "The × beside its name doesn't turn off"]]) {
       // The sheet comes up from below, which takes a while without a graphics card.
       await page.evaluate(() => Promise.all(document.querySelector("#sheet").getAnimations().map((a) => a.finished)));
-      const spot = await page.evaluate((s) => { const r = document.querySelector(s)?.getBoundingClientRect(); return r?.width ? [r.left + r.width / 2, r.top + r.height / 2] : null; }, id);
+      // It also grows when the numbers of a theme come in, and the × goes up with it. So it is tapped once it stays where it is.
+      const place = () => page.evaluate((s) => { const r = document.querySelector(s)?.getBoundingClientRect(); return r?.width ? [r.left + r.width / 2, r.top + r.height / 2] : null; }, id);
+      let spot = await place(), before = null;
+      for (let i = 0; i < 20 && String(spot) !== String(before); i++) { await wait(400); before = spot; spot = await place(); }
       if (!spot) { wrong.push(`${id} is missing for ${name}`); continue; }
       await tap(spot);
       await page.waitForFunction(done, null, { timeout: 8000 }).catch(() => wrong.push(`${text} ${name}`));
