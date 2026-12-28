@@ -53,7 +53,7 @@ function layersOf(list: Pillar[], { cell }: ReturnType<typeof wordsOf>) {
 }
 /** The words on the ground, as pieces that follow its slope. */
 function inlaid({ inlays = [], ground, spot, uniforms, defines = {} }: Host, uShown: THREE.IUniform<number>) {
-  const words = wordsOf([256, 88]), cells = inlays.map((w) => words.cell(w.text)), { texture, aspect, grid } = words.picture(), position: number[] = [], uv: number[] = [], index: number[] = [], [COLS, ROWS] = [8, 3], { x: cols, y: rows } = grid;
+  const words = wordsOf([256, 88]), cells = inlays.map((w) => words.cell(w.text)), { texture, aspect, grid, again } = words.picture(), position: number[] = [], uv: number[] = [], index: number[] = [], [COLS, ROWS] = [8, 3], { x: cols, y: rows } = grid;
   for (const [i, { at, up, tall }] of inlays.entries()) {
     // Capitals and digits are a little more than half as tall as their cell.
     const [x, z] = spot(at), high = tall / 0.58, wide = high * aspect, a = (up * Math.PI) / 180, cell = cells[i], first = position.length / 3;
@@ -64,7 +64,8 @@ function inlaid({ inlays = [], ground, spot, uniforms, defines = {} }: Host, uSh
     }
   }
   const shape = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(position, 3)).setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)).setIndex(index);
-  return Object.assign(new THREE.Mesh(shape, new THREE.ShaderMaterial({ defines, vertexShader: inlayVertex, fragmentShader: inlayFragment, uniforms: { ...uniforms, uWords: { value: texture }, uShown }, transparent: true, depthWrite: false })), { renderOrder: 6.05, frustumCulled: false });
+  const mesh = Object.assign(new THREE.Mesh(shape, new THREE.ShaderMaterial({ defines, vertexShader: inlayVertex, fragmentShader: inlayFragment, uniforms: { ...uniforms, uWords: { value: texture }, uShown }, transparent: true, depthWrite: false })), { renderOrder: 6.05, frustumCulled: false });
+  return { mesh, again, dispose() { mesh.removeFromParent(); shape.dispose(); mesh.material.dispose(); texture.dispose(); } };
 }
 
 /** Pillars in the city, for a page that compares things by their height and color. They rise out of the ground one after another. */
@@ -80,7 +81,7 @@ export function pillarsOf(host: Host) {
     turns.setXY(i, Math.sin(feet[i].turn), Math.cos(feet[i].turn)); color.setStyle(p.color, THREE.LinearSRGBColorSpace).toArray(colors.array, i * 3);
     says.setXYZW(i, p.number ?? -1, words.cell(p.text), words.cell(p.below), p.dots ?? 0); more.setXYZW(i, p.water ?? 0, p.snow ?? 0, p.brass ? 1 : 0, i);
   });
-  const { texture, grid, aspect } = words.picture();
+  const { texture, grid, aspect, again } = words.picture();
   const solid = new THREE.ShaderMaterial({ defines, vertexShader: pillarVertex, fragmentShader: pillarFragment, uniforms: { ...uniforms, uDigits: { value: number }, uWords: { value: texture }, uGrid: { value: new THREE.Vector3(grid.x, grid.y, aspect) }, uLayers: { value: layers.texture }, uMany: { value: layers.many } } });
   // The stencil is the one of the other shadows, so ground that lies in two of them isn't darker.
   const dark = new THREE.ShaderMaterial({ vertexShader: pillarShadowVertex, fragmentShader: pillarShadowFragment, uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp });
@@ -89,7 +90,7 @@ export function pillarsOf(host: Host) {
   mesh.renderOrder = 11; blocks.renderOrder = 6.1;
   mesh.frustumCulled = blocks.frustumCulled = false;
   const shown = { value: 0 }, written = host.inlays?.length ? inlaid(host, shown) : null;
-  scene.add(mesh, blocks, ...(written ? [written] : []));
+  scene.add(mesh, blocks, ...(written ? [written.mesh] : []));
 
   let marked = -1, /** The one that someone tapped. */ chosen: string | null = null, up = true, /** How far the row has come, from 0 to 1. */ far = 0;
   /** How far each has stepped forward, from 0 to 1. */
@@ -148,6 +149,8 @@ export function pillarsOf(host: Host) {
     },
     /** For pictures and tests: how far they have risen, and where each stands. */
     status: () => ({ marked: list[marked]?.id ?? null, risen: far, all: list.map(({ id, tall }, i) => ({ id, tall, ...feet[i] })) }),
-    dispose() { for (const m of [mesh, blocks, written]) m?.removeFromParent(); for (const it of [blocks, shape, plain, solid, dark, number, texture, layers.texture, written?.geometry, written?.material, written?.material.uniforms.uWords.value]) it?.dispose(); },
+    /** Draws the words again after the graphics chip lost them, because their canvases are empty by then. */
+    again() { again(); written?.again(); wake(); },
+    dispose() { mesh.removeFromParent(); blocks.removeFromParent(); for (const it of [blocks, shape, plain, solid, dark, number, texture, layers.texture, written]) it?.dispose(); },
   };
 }

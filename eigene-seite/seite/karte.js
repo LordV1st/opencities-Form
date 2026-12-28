@@ -135,10 +135,10 @@ const leaveTheme = () => {
 };
 const goTo = ({ pose, choose }) => {
   // Up close it counts how high the ground is right there.
-  const aimed = (pose) => raised({ ground: city.knoll(pose.at), ...pose }), free = city.clear(pose), goal = () => JSON.stringify(city.gaze().goal);
+  const aimed = (pose) => raised({ ground: city.knoll(pose.at), ...pose }), free = city.clear(pose);
   // Houses and trees around a far spot only load on the way there. So a moment later the view may have to go around them, unless people have moved it by then.
-  glide(aimed(free), () => { const turn = flight, landed = goal(); setTimeout(() => {
-    if (turn !== flight || me || goal() !== landed) return;
+  glide(aimed(free), () => { const turn = flight, landed = heading(); setTimeout(() => {
+    if (turn !== flight || me || heading() !== landed) return;
     const { facing, rise } = city.clear(pose);
     if (facing !== free.facing || rise !== free.rise) glide(aimed({ ...pose, facing, rise }));
   }, 800); });
@@ -530,7 +530,9 @@ const linked = () => {
 };
 /** A theme from a link may still be loading. It opens once it is there. */
 let awaited = null;
-const openTheme = (theme, still) => { if (ready.has(theme.id)) showTheme(theme, still); else awaited = [theme, still]; };
+/** Where the view is going, to tell whether people have moved it since. */
+const heading = () => JSON.stringify(city.gaze().goal);
+const openTheme = (theme, still) => { if (ready.has(theme.id)) showTheme(theme, still); else awaited = { theme, from: still ? null : heading() }; };
 addEventListener("hashchange", () => { const to = linked(); if (!city || !to) return; fotos?.stop(); if (me) leave(); if (to.i >= 0) visit(to.i); else { clear(); mark(-1); if (to.pose) glide(to.pose); if (to.theme) openTheme(to.theme, Boolean(to.pose)); } });
 /** A view as a link says it. Up close every hand's width counts. */
 const seen = ({ at, facing, distance, rise, lift }) => { const fine = distance < 100 ? 1 : 0; return `blick=${at.map((n) => n.toFixed(5 + fine)).join()},${Math.round(((facing % 360) + 360) % 360)},${distance.toFixed(fine)},${rise.toFixed(2 + fine)},${lift.toFixed(fine)}`; };
@@ -684,8 +686,8 @@ const failed = (error) => {
 $("city").addEventListener("webglcontextlost", () => say("Dem Gerät ist der Speicher ausgegangen. Nach dem Neuladen geht es weiter.", { retry: true }), true);
 /** Part of the map has loaded, so its theme can be chosen. */
 const arrived = (layer) => { for (const t of THEMES) if (t.layer === layer) { ready.add(t.id); t.start?.(city, () => { sheet.fresh(t.id); sheet.fresh("card"); }); } sheet.fresh("themen"); expected(); };
-/** Shows the theme of the link, once it is there and nobody frames a photo. */
-const expected = () => { if (!awaited || !ready.has(awaited[0].id) || fotos?.on) return; const to = awaited; awaited = null; showTheme(...to); };
+/** Shows the theme of the link, once it is there and nobody frames a photo. The view stays where it is if people have gone elsewhere meanwhile. */
+const expected = () => { if (!awaited || !ready.has(awaited.theme.id) || fotos?.on) return; const { theme, from } = awaited; awaited = null; showTheme(theme, from !== heading()); };
 /** The parts of the city that have a name of their own on a view from far away. */
 const TEILE = [{ name: "Oelde", at: [51.82607, 8.1455], main: true }, { name: "Stromberg", at: [51.80321, 8.1957] }, { name: "Lette", at: [51.88318, 8.15931] }, { name: "Sünninghausen", at: [51.76925, 8.15125] }];
 if (!canDraw()) say("Dieser Browser kann die 3D-Karte nicht zeigen. Meist hilft ein aktueller Browser. Am Computer muss darin die Hardwarebeschleunigung eingeschaltet sein.");

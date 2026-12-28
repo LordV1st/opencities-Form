@@ -63,12 +63,17 @@ export function wordsOf([wide, high] = [128, 44]) {
     picture() {
       // About as wide as tall, because phones can't take a very tall one.
       const cols = Math.max(1, Math.ceil(Math.sqrt((all.length * high) / wide))), rows = Math.max(1, Math.ceil(all.length / cols)), made = { grid: new THREE.Vector2(cols, rows), aspect: wide / high };
-      const canvas = typeof document === "undefined" ? null : Object.assign(document.createElement("canvas"), { width: cols * wide, height: rows * high }), g = canvas?.getContext("2d");
-      if (!canvas || !g) return { ...made, texture: Object.assign(new THREE.DataTexture(new Uint8Array([0]), 1, 1, THREE.RedFormat), { needsUpdate: true }) };
-      g.fillRect(0, 0, canvas.width, canvas.height); g.fillStyle = "#fff"; g.font = `650 ${high * 0.8}px "Avenir Next", "Segoe UI", Roboto, Arial, sans-serif`;
-      all.forEach(({ word, side }, i) => { g.textAlign = side; g.fillText(word, (i % cols) * wide + (side === "left" ? 3 : side === "right" ? wide - 3 : wide / 2), Math.floor(i / cols) * high + high * 0.78, wide - 6); });
+      const canvas = typeof document === "undefined" ? null : document.createElement("canvas"), g = canvas?.getContext("2d");
+      if (!canvas || !g) return { ...made, texture: Object.assign(new THREE.DataTexture(new Uint8Array([0]), 1, 1, THREE.RedFormat), { needsUpdate: true }), again() {} };
+      const draw = () => {
+        Object.assign(canvas, { width: cols * wide, height: rows * high });
+        g.fillRect(0, 0, canvas.width, canvas.height); g.fillStyle = "#fff"; g.font = `650 ${high * 0.8}px "Avenir Next", "Segoe UI", Roboto, Arial, sans-serif`;
+        all.forEach(({ word, side }, i) => { g.textAlign = side; g.fillText(word, (i % cols) * wide + (side === "left" ? 3 : side === "right" ? wide - 3 : wide / 2), Math.floor(i / cols) * high + high * 0.78, wide - 6); });
+      };
+      draw();
       // One number for each spot is enough. The graphics chip has a copy of its own, so the canvas lets go of its pixels.
-      return { ...made, texture: Object.assign(new THREE.CanvasTexture(canvas), { format: THREE.RedFormat, flipY: false, anisotropy: 4, onUpdate: () => { canvas.width = canvas.height = 0; } }) };
+      const texture = Object.assign(new THREE.CanvasTexture(canvas), { format: THREE.RedFormat, flipY: false, anisotropy: 4, onUpdate: () => { canvas.width = canvas.height = 0; } });
+      return { ...made, texture, /** Draws the words once more, after the graphics chip lost its copy. */ again() { draw(); texture.needsUpdate = true; } };
     },
   };
 }
