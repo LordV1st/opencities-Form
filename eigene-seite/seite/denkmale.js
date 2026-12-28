@@ -46,7 +46,7 @@ export const cardOf = (m) => ({
   foot: [FOOT[m.group], m.home && "Privates Grundstück, bitte nicht betreten.", "Es gilt die Denkmalliste der Stadt Oelde."].filter(Boolean).join(" "),
 });
 /** One line for lists: how long a piece of the border is, or where the story of a monument begins. */
-export const lineOf = (m) => (m.long ? `etwa ${number(m.long)} m lang` : m.text.match(/^(.*?(?:[a-zäöüß)“]|\d{4}))(?:[.:] |\.$|$)/)[1]);
+export const lineOf = (m) => (m.long ? `etwa ${number(m.long)} m lang` : m.text.match(/^((?:St\. |.)*?(?:[a-zäöüß)“]|\d{4}))(?:[.:] |\.$|$)/)[1]);
 
 /** How to look at one. A wall is seen from its side, or along it on a phone held upright, where there is no room from side to side. */
 export function poseOf({ group, rings: [ring], at, across }, high) {

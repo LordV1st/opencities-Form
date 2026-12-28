@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import test from "node:test";
 import { inside, metersFrom, squareMeters } from "../packages/opencities/src/builder/geo.mjs";
-import { around, dayOf, numberOf, read, strip } from "./denkmale.mjs";
+import { around, dayOf, numberOf, partsOf, read, strip } from "./denkmale.mjs";
 import { plain, search } from "./seite/suche.js";
 import { SIGHTS } from "./seite/ziele.js";
 
@@ -38,6 +38,14 @@ test("every monument has words, a day and a place on the map", () => {
     assert.ok(cardOf(m).foot.includes("Denkmalliste"), m.id);
   }
   for (const nr of Object.keys(texts)) assert.ok(Object.keys(texts[nr]).every((k) => ["name", "home", "text", "group", "since", "tall", "weg", "known"].includes(k)), nr);
+});
+
+test("a monument has all its buildings, without courtyards and slivers", () => {
+  const square = (x, size) => [[x, 0], [x + size, 0], [x + size, size], [x, size]], hall = square(0, 5), house = square(5, 30), yard = [[10, 5], [20, 5], [20, 15], [10, 15]];
+  assert.deepEqual(partsOf([square(-9, 0.4), hall, house, yard]), [hall, house]);
+  // The state's outlines of a house, of a school with its gym and its toilets, and of two walls side by side.
+  for (const [id, parts, across] of [["55", 1, 15], ["135", 3, 60], ["B004", 2, 200]]) assert.ok(by(id).rings.length === parts && by(id).across > across, id);
+  assert.match(lineOf(by("89")), /^Früheres Pfarrhaus von St\. /);
 });
 
 test("homes keep their address to themselves, and nobody is sent there or to graves", () => {
@@ -87,8 +95,8 @@ test("the theme shows what people choose, and goes back to all for anything else
   await denkmal.on(city);
   const every = asked.at(-1).list;
   assert.equal(new Set(every.map((a) => a.of)).size, all.length);
-  // The big Way of the Cross has 14 stations, which are chosen together.
-  assert.ok(every.length > all.length + 12);
+  // The big Way of the Cross has 14 stations and an old one, which are chosen together.
+  assert.ok(every.length > all.length + 13);
   const walls = every.findIndex((a) => a.glow === LOOKS.wall.glow);
   assert.equal(denkmal.find(walls).m.group, "wall");
   press("wall");

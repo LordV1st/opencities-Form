@@ -5,7 +5,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { metersFrom, METERS } from "../packages/opencities/src/builder/geo.mjs";
+import { inside, metersFrom, METERS, squareMeters } from "../packages/opencities/src/builder/geo.mjs";
 import { getJson } from "../packages/opencities/src/builder/net.mjs";
 import { sidesOf } from "../packages/opencities/src/engine/ribbon.ts";
 import { stepsOf } from "./seite/bau.js";
@@ -60,8 +60,7 @@ export function read({ features }, texts, warn = () => {}) {
     // The state knows only a spot for what is small.
     if (type === "MultiPoint") return drawn(coordinates.map(([lon, lat]) => around([meters([lat, lon])], SMALL)));
     if (type === "MultiLineString") return drawn(coordinates.map(thick));
-    // Courtyards count as a part of the building around them.
-    const flats = coordinates.map(([outer]) => outer.slice(0, -1).map(([lon, lat]) => meters([lat, lon])));
+    const flats = partsOf(coordinates.flat().map((ring) => ring.slice(0, -1).map(([lon, lat]) => meters([lat, lon]))));
     if (!nr.startsWith("B")) return drawn(flats);
     if (own.group !== "wall") return drawn([around(flats.flat(), WIDE)]);
     const walls = flats.map(strip);
@@ -69,6 +68,8 @@ export function read({ features }, texts, warn = () => {}) {
     return drawn(walls.map((w) => w.ring));
   }).sort((a, b) => a.id.startsWith("B") - b.id.startsWith("B") || a.id.localeCompare(b.id, "de", { numeric: true }));
 }
+/** The service lists every building of a monument as one more ring of a single shape, so only a ring inside another is a courtyard. Slivers left from drawing go too. */
+export const partsOf = (flats) => flats.filter((ring) => Math.abs(squareMeters(ring)) > 1 && !flats.some((other) => other !== ring && ring.every((p) => inside(p, other))));
 /** The castle wall is only a line in the data, so it gets about its real width of 2 meters. */
 function thick(line) {
   const flat = line.map(([lon, lat]) => meters([lat, lon])), sides = sidesOf(flat), edge = (k) => flat.map(([x, y], i) => [x + sides[i][0] * k, y + sides[i][1] * k]);
