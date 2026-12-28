@@ -41,6 +41,9 @@ const built = `Version ${json(join(here, "version.json")).version} · Build ${ne
 const place = json(join(from, "place.json")), extras = extrasIn(source);
 if (!place.ground) fail("The sharp ground is missing. Unpack its tiles into .cache/ground, then run: npm run prepare-data -w site");
 
+// Without them the page would lose the theme and nobody would notice.
+if (final && !place.past) fail("The old maps and photos are missing. Unpack their tiles into .cache/past, then run: npm run prepare-data -w site");
+
 rmSync(out, { recursive: true, force: true });
 mkdirSync(to, { recursive: true });
 
@@ -144,6 +147,9 @@ const USED = {
   "Baumartenklassifikation": ["Landesbetrieb Wald und Holz Nordrhein-Westfalen, Baumartenklassifikation NRW", "Baumarten in Wäldern und vielen Hecken, vom Land aus Satellitenbildern von 2022 und 2023 berechnet, in neun Gruppen und Quadraten von zehn Metern. Kiefern und Fichten sind mit dem Luftbild vom März 2026 abgeglichen"],
   "3D-Mesh": ["Geobasis NRW, 3D-Mesh, Flüge im Mai und Juni 2024", "Farben der Hauswände, Boden der Innenstadt sowie Formen und Höhen der Schulen, nachbearbeitet"],
   "bDOM50": ["Geobasis NRW, bildbasiertes Oberflächenmodell (bDOM50), Flug im März 2026", "Formen und Höhen im Bewegungspark, ergänzt nach dem Luftbild und eigenen Fotos"],
+  "Historische Karten": ["Geobasis NRW, Preußische Uraufnahme und Neuaufnahme", "Karten um 1840 und um 1900 in der Zeitreise, zugeschnitten und verkleinert"],
+  "Historische Luftbilder 1962": ["Geobasis NRW, Hansa Luftbild AG (Urheber), Landesarchiv NRW (Eigentümer), Bestand RW 0230", "Luftbild von 1962 in der Zeitreise, zugeschnitten, verkleinert und an den Lücken eingefärbt"],
+  "Historische Luftbilder ab 1978": ["Geobasis NRW, Historische Digitale Orthophotos", "Luftbilder von 1978 bis 2024 in der Zeitreise, zugeschnitten, verkleinert und an den Lücken aus dem nächsten Jahrgang ergänzt"],
   "Orthophotos": ["Geobasis NRW, Digitale Orthophotos, Flug im März 2026", "Luftbild am Boden, zugeschnitten und nachbearbeitet, und Linien auf Straßen und Parkplätzen. Daraus ist auch abgelesen, wo Solarmodule liegen, wie hoch viele Laternen sind und wo Autos parken"],
   "Copernicus Sentinel": ["Enthält veränderte Copernicus-Sentinel-Daten 2026", "Satellitenbild vom Umland außerhalb der Karte, Aufnahme vom 9. März 2026"],
   "ALKIS": ["Geobasis NRW, Liegenschaftskataster (ALKIS)", "Wege im Luftbild und Ränder der Straßen"],
@@ -224,7 +230,7 @@ writeFileSync(join(out, "_headers"), `/*
   Referrer-Policy: strict-origin-when-cross-origin
   X-Content-Type-Options: nosniff
 ${draft ? "  X-Robots-Tag: noindex\n" : ""}
-${["/app/*", `/${PLACE}/squares/*`, `/${PLACE}/ground/*`].map((p) => `${p}\n  Cache-Control: public, max-age=31536000, immutable\n`).join("\n")}`);
+${["/app/*", `/${PLACE}/squares/*`, `/${PLACE}/ground/*`, `/${PLACE}/past/*`].map((p) => `${p}\n  Cache-Control: public, max-age=31536000, immutable\n`).join("\n")}`);
 
 // Cloudflare Pages takes 25 MiB a file, and 20,000 files with Wrangler. A zip dropped on its page may only hold 1,000.
 const all = [], walk = (folder) => { for (const e of readdirSync(folder, { withFileTypes: true })) { const f = join(folder, e.name); if (e.isDirectory()) walk(f); else all.push([relative(out, f), statSync(f).size]); } };

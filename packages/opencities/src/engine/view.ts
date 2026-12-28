@@ -91,8 +91,8 @@ export type Options = {
   onReady?: (city: CityView) => void;
   /** The buses drive, a moment after the city is ready. Only in places that have them. */
   onBuses?: () => void;
-  /** The fields, the wind turbines, the solar plants or the routes for cycling and walking or the charging stations are there, a moment after the city is ready. Only in places that have them. */
-  onLayer?: (layer: "fields" | "turbines" | "solar" | "trails" | "charging") => void;
+  /** The fields, the wind turbines, the solar plants, the routes for cycling and walking, the charging stations or old maps and photos are there, a moment after the city is ready. Only in places that have them. */
+  onLayer?: (layer: "fields" | "turbines" | "solar" | "trails" | "charging" | "past") => void;
   onError?: (error: Error) => void;
   /** The middle of the view moved into the city next door, or back, which is null. */
   onEdge?: (to: Neighbor | null) => void;
@@ -203,7 +203,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   let painted: import("./roof-paint.ts").PaintedRoofs | null = null;
   /** The season that the page wants to see on the fields. */
   let grown = season === undefined ? "summer" as const : season;
-  let fields: import("./fields.ts").Fields | null = null, turbines: import("./turbines.ts").Turbines | null = null, solar: import("./solar.ts").Solar | null = null, borderLine: ReturnType<typeof import("./border-line.ts").borderLine> | null = null, streets: import("./counted.ts").Counted | null = null, overlay: import("./overlay.ts").Overlay | null = null, roofPaint: import("./roof-paint.ts").RoofPaint | null = null, trails: import("./trails.ts").Trails | null = null, charging: import("./charging.ts").Charging | null = null, road: import("./road.ts").RoadNews | null = null, roadNews: import("./road-events.ts").RoadEvent[] = [], roadPick: string | null = null, buses: import("./buses.ts").Buses | null = null, things: import("./street-things.ts").StreetThings | null = null, parked: import("./parked-cars.ts").ParkedCars | null = null, busInfo: ReturnType<typeof import("./bus-card.ts").busCard> | null = null, /** A bus that the view stays with, until someone moves the map. */ riding = false;
+  let fields: import("./fields.ts").Fields | null = null, turbines: import("./turbines.ts").Turbines | null = null, solar: import("./solar.ts").Solar | null = null, borderLine: ReturnType<typeof import("./border-line.ts").borderLine> | null = null, streets: import("./counted.ts").Counted | null = null, overlay: import("./overlay.ts").Overlay | null = null, olden: ReturnType<typeof import("./past.ts").pastOf> | null = null, roofPaint: import("./roof-paint.ts").RoofPaint | null = null, trails: import("./trails.ts").Trails | null = null, charging: import("./charging.ts").Charging | null = null, road: import("./road.ts").RoadNews | null = null, roadNews: import("./road-events.ts").RoadEvent[] = [], roadPick: string | null = null, buses: import("./buses.ts").Buses | null = null, things: import("./street-things.ts").StreetThings | null = null, parked: import("./parked-cars.ts").ParkedCars | null = null, busInfo: ReturnType<typeof import("./bus-card.ts").busCard> | null = null, /** A bus that the view stays with, until someone moves the map. */ riding = false;
   /** The spot of the person with the phone, and whether the view stays there and turns with them. */
   let mark: HereMark | null = null, follows = false;
   /** What contributors wrote, with every shape. Only cutting the whole map needs the shapes, and the squares already hold them. */
@@ -387,6 +387,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   glow.renderOrder = 22;
   glow.visible = false;
   city.scene.add(glow);
+  // They belong to a building, so they show wherever it does.
+  edge.userData.house = glow.userData.house = true;
   type Tag = { node: HTMLElement; at: THREE.Vector3; /** A stop on the tour, by its number. */ pin?: string; /** It leaves the picture with its spot, instead of waiting at the edge. */ stays?: boolean; /** The moving ring around the stop someone is on the way to. */ ring?: Animation; /** A peak or a waterfall, named from this many meters away unless a hill is in front. */ from?: number; fame?: number; /** The page behind it. */ sight?: string; /** Down in a valley or on a slope, not up on a summit. */ low?: boolean; /** A part of the city, named only on a view from far away. */ part?: boolean };
   let pointed: Tag | null = null;
   const tags: Tag[] = [], tagAt = (text: string, at: THREE.Vector3, color: string, tap?: () => void) => {
@@ -426,6 +428,10 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   /** The named sight under a tap or the mouse, with some room around it for fingers. */
   const nameUnder = (e: { clientX: number; clientY: number }, room: number) => tags.find((t) => { if (!(t.sight ?? t.pin) || t.node.style.visibility === "hidden") return false; const r = t.node.getBoundingClientRect(); return e.clientX > r.left - room && e.clientX < r.right + room && e.clientY > r.top - room && e.clientY < r.bottom + room; });
   const idUnder = (e: { clientX: number; clientY: number }, room: number) => { const t = nameUnder(e, room); return t?.sight ?? t?.pin; };
+  /** What the page asked to see of the past last. */
+  const wish = { year: null as string | null, houses: false };
+  /** Whether an old map or photo shows, without anything of today that a tap could choose. */
+  const bare = () => Boolean(olden?.year && !olden.houses);
   /** Opens the card of the bus or stop at a spot on the screen, in pixels, or closes it. */
   const chooseBus = (px: number, py: number, slack: number) => {
     const what = buses?.under(px, py, camera, width, height, slack, Boolean(person), () => clearAt(px, py)) ?? null;
@@ -439,7 +445,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   // Buildings without a map id have nothing to tell, but they still stand in front of others.
   const everySolid = () => [...solids(), ...(streaming ? mapWalls() : walls())];
   /** The map id of the building at a spot on the screen, from -1 to 1 each way. */
-  const under = (x: number, y: number) => pick(rayAt(x, y), everySolid(), city.ground)?.id || null;
+  const under = (x: number, y: number) => (bare() ? null : pick(rayAt(x, y), everySolid(), city.ground)?.id || null);
   /** Chooses the wind turbine at a spot on the screen, in pixels, unless a building stands in front of it. */
   const chooseTurbine = (px: number, py: number, slack: number) => {
     const what = turbines?.under(px, py, camera, width, height, slack);
@@ -509,7 +515,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   };
   /** Chooses the counted street or the field at a spot on the screen, from -1 to 1 each way, unless something stands in front of it. `slack` is how many pixels a tap may miss a street by. */
   const chooseGround = (x: number, y: number, slack: number) => {
-    if (!fields && !streets) return false;
+    // On an old map or photo, neither of them is to be seen.
+    if ((!fields && !streets) || olden?.year) return false;
     const p = groundUnder(rayAt(x, y));
     if (!p) return false;
     // From high above, a street is thinner than a finger, but a field beside it should still be easy to hit.
@@ -539,7 +546,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   /** Everything besides buildings and the ground that a tap can choose, what counts first at the front, with how many pixels a mouse and a finger may miss it by. */
   const small = [[chooseBus, 3, 10], [chooseRoad, 2, 8], [chooseTrail, 4, 11], [chooseCharging, 3, 9], [chooseTurbine, 4, 10], [chooseSolar, 3, 9]] as const;
   /** Chooses an area, something small or a roof at a spot on the screen, in pixels, if there is any. */
-  const chooseSmall = (px: number, py: number, slackOf: (mouse: number, finger: number) => number) => chooseArea((px / width) * 2 - 1, 1 - (py / height) * 2) || small.some(([choose, mouse, finger]) => choose(px, py, slackOf(mouse, finger))) || chooseRoof(px, py);
+  const chooseSmall = (px: number, py: number, slackOf: (mouse: number, finger: number) => number) => !olden?.year && (chooseArea((px / width) * 2 - 1, 1 - (py / height) * 2) || small.some(([choose, mouse, finger]) => choose(px, py, slackOf(mouse, finger))) || chooseRoof(px, py));
   /** The side to look from: open country far below, and not much of a turn. A cliff shows its face there, and a fall its whole drop. */
   const facing = (x: number, z: number, distance: number) => {
     const at = new THREE.Vector3(x, city.ground(x, z) + 12, z), eye = new THREE.Vector3();
@@ -814,7 +821,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       const across = (v.x * 0.5 + 0.5) * width, above = (-v.y * 0.5 + 0.5) * height, w = t.node.offsetWidth;
       // From the street, or beside a tower, the top is out of view, so a pin waits at the edge, below the buttons and the small map.
       const waits = t.pin && !t.stays, x = waits && across > 0 && across < width ? Math.min(width - w / 2 - 8, Math.max(w / 2 + 8, across)) : across, y = waits ? Math.max(above, !person ? 80 : width < 1024 ? 240 : 150) : above;
-      const show = !(t.pin && t.pin === hidden) && !(t.sight && pins.has(t.sight) && t !== lit) && v.z < 1 && x > 0 && x < width && y > 30 && y < height && (t === chosen || t === lit || t.pin !== undefined || (t.part ? true : t.from ? camera.position.distanceTo(t.at) < t.from : cam.distance < 1400)) && !used.some(([a, b, c]) => Math.abs(a - x) < (c + w) / 2 + 6 && Math.abs(b - y) < 34) && (!t.from || t === lit || (named < (width < 640 ? 4 : 8) && inView(t.at, t.low)));
+      const show = !(t.pin && t.pin === hidden) && !(olden?.year && t !== chosen && t !== lit) && !(t.sight && pins.has(t.sight) && t !== lit) && v.z < 1 && x > 0 && x < width && y > 30 && y < height && (t === chosen || t === lit || t.pin !== undefined || (t.part ? true : t.from ? camera.position.distanceTo(t.at) < t.from : cam.distance < 1400)) && !used.some(([a, b, c]) => Math.abs(a - x) < (c + w) / 2 + 6 && Math.abs(b - y) < 34) && (!t.from || t === lit || (named < (width < 640 ? 4 : 8) && inView(t.at, t.low)));
       t.node.style.visibility = show ? "visible" : "hidden";
       if (!show) continue;
       if (t.from) named++;
@@ -871,6 +878,11 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     close = null;
     looking = false;
     closeUp();
+  };
+  /** Draws the city as the camera sees it right now, or the land of another year. */
+  const paint = () => {
+    const show = () => (next ? next.render(city.scene, camera, look, person || vehicle?.frame ? 60 : cam.distance, city.far.value, city.scale.value) : renderer.render(city.scene, camera));
+    if (olden) olden.draw(show); else show();
   };
   const draw = (now: number) => {
     frame = 0;
@@ -951,9 +963,10 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       const riding = Boolean(person || vehicle?.frame);
       next.look(camera, look, riding ? 2200 : 900 + cam.distance * 2);
       next.step(settle, still ? 0 : dt, !!person);
-      next.render(city.scene, camera, look, riding ? 60 : cam.distance, city.far.value, city.scale.value);
-    } else renderer.render(city.scene, camera);
+    }
+    paint();
     city.finish(renderer);
+    olden?.step(camera.position, cam.distance);
     placeTags();
     if ((!still || person || city.growing()) && visible && !resting && !worn && !frame && !gone()) frame = requestAnimationFrame(draw);
   };
@@ -1218,6 +1231,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       if (walked > 8 || fingers.size || e.button) return;
       const slackOf = (mouse: number, finger: number) => (e.pointerType === "mouse" ? mouse : finger), name = idUnder(e, slackOf(2, 9));
       if (name) { busInfo?.close(); return choose(name); }
+      if (bare()) return choose(null);
       const r = view.getBoundingClientRect();
       if (chooseSmall(e.clientX - r.left, e.clientY - r.top, slackOf)) return;
       const ray = new THREE.Raycaster();
@@ -1292,6 +1306,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     borderLine?.dispose();
     overlay?.dispose();
     roofPaint?.dispose();
+    olden?.dispose();
     trails?.dispose();
     road?.dispose();
     charging?.dispose();
@@ -1405,6 +1420,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     wake();
     onLayer?.("charging");
   }, () => {});
+  if (place.past && city.bygone) onLayer?.("past");
   if (place.buses) void Promise.all([get<import("./bus-times.ts").BusFile | null>("buses.json", null), import("./buses.ts"), import("./bus-card.ts")]).then(([file, { busesOf }, { busCard }]) => {
     if (!file || gone()) return;
     buses = busesOf({ file, ground: city.surface, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, defines: city.skin.defines, small: city.closeUp.small, scale: city.scale, dense: () => renderer.getPixelRatio(), decks: data.decks ?? [], cars: () => city.cars, near: stopsNear });
@@ -1650,6 +1666,31 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       roofPaint.show(painted);
     },
     roofStatus: () => roofPaint?.status() ?? null,
+    /** Shows the land as an old map or photo has it, without what stands there today, or today again with null. `houses` puts today's houses on the old ground. It gives the years there are, from the oldest on, and the one that shows, or null in a place without any. */
+    async past(next: { year?: string | null; houses?: boolean } = {}) {
+      const { past } = place;
+      if (!past || !city.bygone) return null;
+      if (next.year !== undefined) wish.year = next.year;
+      if (next.houses !== undefined) wish.houses = next.houses;
+      if (next.year && !olden) {
+        const { pastOf } = await import("./past.ts");
+        if (gone()) return null;
+        olden ??= pastOf(city.bygone, files, past, renderer, still);
+      }
+      if (olden) olden.houses = wish.houses;
+      if (olden && next.year !== undefined) {
+        // While its code was on the way, someone may have asked for another year, or for today.
+        const put = await olden.load(wish.year);
+        if (put && !gone()) {
+          olden.cover(paint, camera.position);
+          put();
+          // What was chosen may not stand there any more.
+          letGo();
+        }
+      }
+      wake();
+      return { years: past.years, year: olden?.year ?? null, houses: olden?.houses ?? false };
+    },
     /** The routes for cycling and walking. `show` lays the ones of a kind on the ground, or none with null, and `choose` takes the id of a route or the number of a junction, or null to let it go. It gives null where there are none. */
     trails(next: { show?: import("./trails.ts").TrailKind | null; choose?: string | null } = {}) { if (!trails) return null; const had = trails.chosen; if (next.show !== undefined) trails.show(next.show); if (next.choose === null) trails.choose(null); if (had && !trails.chosen) onTrail?.(null); if (next.choose) { letGo(); onTrail?.(trails.choose(next.choose)); } return { on: trails.on, chosen: trails.chosen, ...trails.all(), status: trails.status }; },
     /** The charging stations. `on` puts a dot over each one, `states` is what each charging point last said, by its number, or null without live data, and `choose` takes the id of a station. It gives null where there are none. */

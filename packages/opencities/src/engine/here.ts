@@ -34,6 +34,8 @@ export function hereOf({ ground, scene, spot, dense, still }: { ground: Ground; 
   const dot = new THREE.Points(new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute([0, 0, 0], 3)), new THREE.ShaderMaterial({ ...flat, vertexShader: dotVertex, fragmentShader: dotFragment }));
   circle.renderOrder = 27; dot.renderOrder = 28;
   for (const o of [circle, dot]) { o.frustumCulled = false; group.add(o); }
+  // It shows on old maps and photos too.
+  group.userData.stays = true;
   let to: { x: number; z: number; accuracy: number; facing: number | null } | null = null;
   const now = { x: 0, z: 0, facing: null as number | null };
   return {

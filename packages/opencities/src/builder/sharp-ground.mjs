@@ -1,7 +1,7 @@
 // Cuts the sharpest open photos of a place into small tiles, which the viewer loads around the spot people look at.
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import sharp from "sharp";
 import { GREEN, packTiles, SHARP_LEVELS, SHARP_TILE, unpackTiles } from "../engine/sharp-format.mjs";
 import { drawnIn } from "./drawn.mjs";
@@ -64,31 +64,40 @@ export async function plantsOf(photo) {
 export const layOver = (photo, file) => (file && existsSync(file) ? photo.composite([{ input: file }]).removeAlpha() : photo);
 
 /** Works through a list, a few at a time. */
-async function inTurn(list, many, work) {
+export async function inTurn(list, many, work) {
   const left = [...list];
   await Promise.all(Array.from({ length: many }, async () => { for (let q; (q = left.shift()) !== undefined; ) await work(q); }));
 }
 
-/** Puts all files of a place's sharp ground in a folder that is named after what is in them, because browsers keep them for a year. Answers their names. `plants` says that the middle level's files tell where plants grow. */
-function save(files, codes, plants) {
+/** The folder with a place's tiles of one kind, such as `ground`, or undefined without any. */
+export const savedIn = (kind, codes) => { const into = join(cacheDir, kind, ...codes), made = existsSync(into) && readdirSync(into).find((n) => existsSync(join(into, n, "index.json"))); return made ? join(into, made) : undefined; };
+/** Puts all of a place's files of one kind in a folder that is named after what is in them, because browsers keep them for a year. A name without an ending is a file of tiles. `index` is what `index.json` says about them. Answers the folder. */
+export function save(kind, files, codes, index) {
   const names = [...files.keys()].sort(), hash = createHash("sha256");
   for (const n of names) hash.update(n).update(files.get(n));
-  const made = hash.digest("hex").slice(0, 8), into = join(cacheDir, "ground", ...codes), fresh = `${into}-new`;
+  const made = hash.digest("hex").slice(0, 8), into = join(cacheDir, kind, ...codes), fresh = `${into}-new`;
   rmSync(fresh, { recursive: true, force: true });
   mkdirSync(join(fresh, made), { recursive: true });
-  for (const n of names) writeFileSync(join(fresh, made, `${n}.bin`), files.get(n));
-  writeFileSync(join(fresh, made, "index.json"), JSON.stringify({ levels: SHARP_LEVELS, files: names, ...(plants && { plants }) }));
+  for (const n of names) { const to = join(fresh, made, n.includes(".") ? n : `${n}.bin`); mkdirSync(dirname(to), { recursive: true }); writeFileSync(to, files.get(n)); }
+  writeFileSync(join(fresh, made, "index.json"), JSON.stringify(index));
   // All of it changes at once, so a place never has half of its ground.
   rmSync(into, { recursive: true, force: true });
   renameSync(fresh, into);
-  return names;
+  return join(into, made);
+}
+/** `plants` says that the middle level's files tell where plants grow. */
+const saveGround = (files, codes, plants) => save("ground", files, codes, { levels: SHARP_LEVELS, files: [...files.keys()].sort(), ...(plants && { plants }) });
+
+/** The folder of a place's sharp ground and the names of its files. */
+export function groundOf(codes) {
+  const into = savedIn("ground", codes);
+  if (!into) throw new Error(`There is no sharp ground in ${join(cacheDir, "ground", ...codes)}. Make it first, with \`npm run ground\`.`);
+  return { into, names: JSON.parse(readFileSync(join(into, "index.json"), "utf8")).files };
 }
 
 /** Adds where plants grow to sharp ground that is there already, and changes nothing else. `from` is a folder with infrared photos. A file that knows it already may go without one. */
 export async function addPlants(folder, say, from) {
-  const codes = folder.split("/").slice(-2), into = join(cacheDir, "ground", ...codes), made = existsSync(into) && readdirSync(into).find((n) => existsSync(join(into, n, "index.json")));
-  if (!made) throw new Error(`There is no sharp ground in ${into}. Make it first, with \`npm run ground\`.`);
-  const names = JSON.parse(readFileSync(join(into, made, "index.json"), "utf8")).files, files = new Map(names.map((n) => [n, readFileSync(join(into, made, `${n}.bin`))]));
+  const codes = folder.split("/").slice(-2), { into, names } = groundOf(codes), files = new Map(names.map((n) => [n, readFileSync(join(into, `${n}.bin`))]));
   let room = 0;
   await inTurn(names.filter((n) => n.startsWith("1_")), 4, async (name) => {
     const [, x, z] = name.split("_").map(Number), photo = join(from, `c_${x}_${-z - 1}.jpg`), old = files.get(name), all = unpackTiles(old.buffer.slice(old.byteOffset, old.byteOffset + old.length)), tiles = all.slice(0, MIDDLE.across ** 2);
@@ -97,7 +106,7 @@ export async function addPlants(folder, say, from) {
     files.set(name, packTiles([...(await Promise.all(tiles.map(async (t) => Buffer.from(await t.arrayBuffer())))), ...plants]));
     room += plants.reduce((n, p) => n + p.length, 0);
   });
-  save(files, codes, true);
+  saveGround(files, codes, true);
   say(`The middle level tells where plants grow: ${(room / 1024 ** 2).toFixed(1)} MB more.`);
 }
 
@@ -156,7 +165,8 @@ export async function addSharpGround(folder, say, { from } = {}) {
     const [x, z] = k.split("_").map(Number);
     files.set(`2_${k}`, packTiles(Array.from({ length: across ** 2 }, (_, i) => wide.get(`${x * across + (i % across)}_${z * across + Math.floor(i / across)}`) ?? null)));
   }
-  const names = save(files, codes, infrared);
+  saveGround(files, codes, infrared);
+  const names = [...files.keys()];
   const mb = (k) => (names.filter((n) => n[0] === k).reduce((s, n) => s + files.get(n).length, 0) / 1024 ** 2).toFixed(1);
   say(`${names.length} files: ${mb("0")} MB fine, ${mb("1")} MB middle, ${mb("2")} MB wide.`);
 }

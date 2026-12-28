@@ -339,6 +339,24 @@
       "license": "Copernicus Sentinel data terms (free, full and open)",
       "url": "https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice",
       "used": "Photo of the land around the map"
+    },
+    {
+      "name": "Geobasis NRW, Historische Karten: Preußische Uraufnahme und Neuaufnahme",
+      "license": "Datenlizenz Deutschland Zero 2.0",
+      "url": "https://www.wms.nrw.de/geobasis/wms_nw_uraufnahme?SERVICE=WMS&REQUEST=GetCapabilities",
+      "used": "Old maps from about 1840 and about 1900"
+    },
+    {
+      "name": "Geobasis NRW, Hansa Luftbild AG (Urheber), Landesarchiv NRW (Eigentümer), Bestand RW 0230: Historische Luftbilder 1962",
+      "license": "Datenlizenz Deutschland Namensnennung 2.0",
+      "url": "https://www.wms.nrw.de/geobasis/wms_nw_hist_dop?SERVICE=WMS&REQUEST=GetCapabilities",
+      "used": "Old photos of 1962"
+    },
+    {
+      "name": "Geobasis NRW, Historische Luftbilder ab 1978",
+      "license": "Datenlizenz Deutschland Zero 2.0",
+      "url": "https://www.wms.nrw.de/geobasis/wms_nw_hist_dop?SERVICE=WMS&REQUEST=GetCapabilities",
+      "used": "Old photos from 1978 to 2024"
     }
   ],
   "pits": [

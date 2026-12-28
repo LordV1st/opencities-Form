@@ -311,6 +311,8 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
     defines,
     small,
     trees: () => streaming ? streaming.trees() : planted,
+    /** Brings the sharp tiles of another folder, and says whether the ground is still a blur. Null without sharp ground. */
+    swap: closer && { other: (folder: string | null) => closer.other(folder), rough: () => closer.rough() },
     /** How much of the sharp ground is there. */
     groundStatus: () => closer?.status() ?? null,
     /** Whether the ground itself shows the streets to someone who walks, as sharp as they need them. Only the ground of hills does. */
