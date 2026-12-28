@@ -301,13 +301,15 @@ if (what === "anhalten") {
   // Along the main street from low above it, with cars, buses and the sky.
   await page.goto(`${home}/#blick=51.8262,8.1437,60,300,0.12,30`);
   await page.waitForFunction(() => window.oelde?.buses() && window.oelde.trains() && window.oelde.turbines(), null, { timeout: 240_000 });
+  await page.waitForFunction(() => window.oelde.groundStatus().waiting === 0, null, { timeout: 120_000 });
   await wait(12_000);
   const clocks = () => page.evaluate(() => [window.oelde.buses().clock, window.oelde.trains().clock]);
-  /** Looks whether the picture changes within some seconds, and whether buses and trains go on. */
-  const is = async (should, text) => {
+  /** Looks whether the picture changes within some seconds, and whether buses and trains go on. A slow computer still lays the last trees and streets for a while, so a picture that should stand has a few tries. Cars and clouds never pass one. */
+  const is = async (should, text, tries = should ? 1 : 10) => {
     const was = await clocks(), before = await page.screenshot({ timeout: 120_000 });
     await wait(3000);
     const after = await page.screenshot({ timeout: 120_000 }), now = await clocks(), moves = { picture: !before.equals(after), buses: now[0] !== was[0], trains: now[1] !== was[1] };
+    if (tries > 1 && moves.picture) return is(should, text, tries - 1);
     expect(Object.values(moves).every((m) => m === should), `${text}: ${JSON.stringify(moves)}`);
   };
   /** Presses the button under "Mehr", and puts the sheet away again. */
