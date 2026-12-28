@@ -11,6 +11,7 @@
 //   node eigene-seite/pruefen.mjs anhalten  a phone in a small window: whether everything stands still when someone asks for it, and whether taps are enough
 //                                           to walk and to look around
 //   node eigene-seite/pruefen.mjs laden     a phone that asks which charging stations are free, with answers that stay the same
+//   node eigene-seite/pruefen.mjs strom     only the power lines, which the long runs also look at, and GERAET=computer on a computer
 //   node eigene-seite/pruefen.mjs wetter    the map in made-up weather: gray, half cloudy, clear, rain, snow, fog and without an answer.
 //                                           Names behind it take only those, such as regen,nebel, and jetzt as the last one takes the real weather. GERAET=handy does it on a phone, and
 //                                           BLICK=51.8,8.1,0,900,0.2,20 looks from there
@@ -42,9 +43,9 @@ import { serve } from "./zeigen.mjs";
 
 const { chromium } = (() => { const need = createRequire(import.meta.url); try { return need("playwright"); } catch { return need("playwright-core"); } })();
 const root = join(dirname(fileURLToPath(import.meta.url)), ".."), pictures = join(root, ".cache/eigene-seite/bilder"), what = process.argv[2] ?? "handy";
-const PORTS = { tageszeit: 5310 + (process.pid % 200), naeher: 6100 + (process.pid % 400), zeit: 5900 + (process.pid % 200), saeulen: 5600 + (process.pid % 300), wetter: 5510 + (process.pid % 200), tastatur: 4116 + (process.env.GERAET ? 1 : 0), standort: 4110, laden: 4109, anhalten: 4108, zoom: 4515 + (process.pid % 200), handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, tempo: 4314, baeume: 4115 + (process.pid % 200), blick: 4800 + (process.pid % 700) }, port = PORTS[what], home = `http://localhost:${port}`;
+const PORTS = { tageszeit: 5310 + (process.pid % 200), naeher: 6100 + (process.pid % 400), zeit: 5900 + (process.pid % 200), saeulen: 5600 + (process.pid % 300), wetter: 5510 + (process.pid % 200), strom: 6600 + (process.pid % 200), tastatur: 4116 + (process.env.GERAET ? 1 : 0), standort: 4110, laden: 4109, anhalten: 4108, zoom: 4515 + (process.pid % 200), handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, tempo: 4314, baeume: 4115 + (process.pid % 200), blick: 4800 + (process.pid % 700) }, port = PORTS[what], home = `http://localhost:${port}`;
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
-const SCREENS = { tageszeit: { viewport: { width: 1200, height: 750 } }, naeher: { viewport: { width: 600, height: 450 } }, zeit: PHONE, saeulen: { viewport: { width: 480, height: 560 } }, wetter: { viewport: { width: 1200, height: 750 } }, tastatur: { viewport: { width: 1000, height: 640 } }, standort: { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }, laden: PHONE, anhalten: { viewport: { width: 360, height: 480 }, hasTouch: true, isMobile: true }, zoom: PHONE, handy: PHONE, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } }, tempo: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }, blick: { viewport: { width: 1200, height: 750 } }, stelle: { viewport: { width: 480, height: 560 } } };
+const SCREENS = { tageszeit: { viewport: { width: 1200, height: 750 } }, naeher: { viewport: { width: 600, height: 450 } }, zeit: PHONE, saeulen: { viewport: { width: 480, height: 560 } }, wetter: { viewport: { width: 1200, height: 750 } }, tastatur: { viewport: { width: 1000, height: 640 } }, standort: { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }, laden: PHONE, strom: PHONE, anhalten: { viewport: { width: 360, height: 480 }, hasTouch: true, isMobile: true }, zoom: PHONE, handy: PHONE, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } }, tempo: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }, blick: { viewport: { width: 1200, height: 750 } }, stelle: { viewport: { width: 480, height: 560 } } };
 mkdirSync(pictures, { recursive: true });
 const server = await serve(join(root, ".cache/eigene-seite", what === "tempo" ? "vergleich" : ["baeume", "zoom"].includes(what) && process.argv[3] ? process.argv[3] : process.env.SEITE ?? "oelde"), port), wrong = [];
 const browser = await chromium.launch({ ...(process.env.CHANNEL && { channel: process.env.CHANNEL }), args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
@@ -63,7 +64,7 @@ const shot = async (name) => { await page.screenshot({ path: join(pictures, `${w
 const start = performance.now(), wait = (ms) => page.waitForTimeout(ms), expect = (ok, text) => { if (!ok) wrong.push(text); };
 const press = (id) => page.evaluate((s) => document.querySelector(s).click(), id);
 /** Taps a spot on the screen, or clicks it with the mouse. */
-const tap = (spot) => (what === "computer" ? page.mouse.click(...spot) : page.touchscreen.tap(...spot));
+const tap = (spot) => (what === "computer" || process.env.GERAET === "computer" ? page.mouse.click(...spot) : page.touchscreen.tap(...spot));
 /** Pulls the slider like a finger does: it reports each step on the way. Says whether it is still the same one afterwards. */
 const pull = (to) => page.evaluate((n) => { const s = document.querySelector("#sheet input[type=range]"); for (let i = Number(s.value); i !== n;) { i += Math.sign(n - i); s.value = i; s.dispatchEvent(new Event("input", { bubbles: true })); } return s === document.querySelector("#sheet input[type=range]"); }, to);
 const onFoot = () => page.waitForFunction(() => document.body.classList.contains("roams"), null, { timeout: 280_000 });
@@ -88,6 +89,47 @@ const theme = async (name) => {
 const AIR = { at: Date.now() - 900_000, temperature: 7.4, humidity: 78, clouds: 40, sight: 24000, fall: 0, kind: "dry", wind: 14, gusts: 25, direction: 230, from: { temperature: { name: "Ennigerloh-Ostenfelde", far: 6 }, fall: { name: "Ennigerloh-Ostenfelde", far: 6 }, wind: { name: "Gütersloh", far: 16 }, clouds: { name: "Werl", far: 33 } } };
 let air = ["baeume", "zoom", "tempo", "vorschau", "blick"].includes(what) ? null : AIR;
 await page.route("**/live/wetter", (r) => (air === "jetzt" ? r.continue() : air ? r.fulfill({ json: { at: Date.now(), now: Date.now(), next: what === "wetter" ? 1 : 600, keep: 2700, failed: false, data: air } }) : r.fulfill({ status: 200, json: { at: Date.now() - 9e6, now: Date.now(), next: 1, keep: 2700, failed: true, data: AIR } })));
+
+/** The power lines: their colors, a card for each pylon, and what a tap finds with their theme and without it. */
+const lines = async () => {
+  await page.waitForFunction(() => window.oelde?.power(), null, { timeout: 240_000 });
+  await theme("Hochspannung");
+  expect(await page.evaluate(() => document.querySelector("#title").textContent === "Hochspannung" && document.querySelector("#chips .on")?.textContent === "Leitungen" && document.querySelectorAll("#page .legend li").length === 3), "The theme of the power lines doesn't name its three kinds");
+  await wait(4000);
+  await shot("strom");
+  await press("#page .pair button");
+  await wait(6000);
+  await shot("strommast");
+  expect(/^(Mast |Strommast$)/.test(await page.textContent("#title")), "The view of a pylon does not open its card");
+  const card = () => page.evaluate(() => /^(Mast |Strommast$)/.test(document.querySelector("#sheet.card:not([hidden]) #title")?.textContent)), away = () => page.evaluate(() => window.oelde.select(null));
+  /** Looks at the middle of the longest span, or at one of its pylons, and taps there. */
+  const at = async (middle, distance) => {
+    await away();
+    expect(!(await card()), "The card of a pylon stays after someone let go of it");
+    await page.evaluate(([middle, distance]) => {
+      const { all } = window.oelde.power(), [far, a, id] = all.flatMap((p) => p.next.map((n) => [n.far, p, n.id])).sort((x, y) => y[0] - x[0])[0], b = all.find((p) => p.id === id), t = middle ? 0.5 : 0;
+      // The dot stands over the pylon, and close by its shaft is what the tap has to hit.
+      window.oelde.setCamera({ at: a.at.map((v, i) => v + (b.at[i] - v) * t), facing: (a.turn + 90) % 360, distance, rise: 0.4, lift: a.tall * 0.55 });
+    }, [middle, distance]);
+    await wait(3000);
+    await tap(await aimed());
+    await wait(1500);
+  };
+  await at(false, 2500); await shot("strompunkt");
+  expect(await card(), "A tap on the dot of a pylon does not open its card");
+  await press("#chips .on button + button");
+  expect(await page.evaluate(() => !window.oelde.power().on && !document.querySelector("#chips .on") && !document.querySelector("#sheet.card:not([hidden])")), "The colors of the power lines stay after their theme is off");
+  await at(false, 120); await shot("mast-nah");
+  expect(await card(), "A tap on a pylon does not open its card");
+  await at(true, 900);
+  expect(!(await card()), "A tap between two pylons opens a card although nobody looks at the power lines");
+  await away();
+};
+if (what === "strom") {
+  await page.goto(home);
+  await lines();
+  await finish();
+}
 
 if (what === "wetter") {
   const KINDS = {
@@ -990,6 +1032,31 @@ if (what !== "quer") {
   await shot("plan-liste");
   await press("#chips .on button + button");
   await areas(() => window.oelde.areaStatus().on === 0, "The land-use plans stay after their theme is off");
+  // The monuments: their light rises, a tap opens the church on the market, the old border wall has a button for its 14 pieces, one of them in two parts, and the search knows the last street pump.
+  await page.evaluate(() => window.oelde.setCamera({ at: [51.82568, 8.14418], facing: 0, distance: 420, rise: 1.05, lift: 5 }));
+  await theme("Denkmäler");
+  await areas(() => { const s = window.oelde.areaStatus(); return s?.on === 1 && s.dots > 100 && s.glow.risen === 1; }, "The monuments don't appear");
+  expect(await page.evaluate(() => [...document.querySelectorAll("#page button")].every((b) => b.offsetHeight >= 44 && b.scrollWidth <= b.offsetWidth)), "The buttons of the monuments don't fit");
+  await page.evaluate(() => window.oelde.setCamera({ at: [51.82568, 8.14418], facing: 0, distance: 220, rise: 1.05, lift: 5 }));
+  await wait(3000);
+  await shot("denkmaeler");
+  await page.evaluate(() => { for (let y = 0; y > -0.4 && !document.querySelector("#sheet.card:not([hidden])"); y -= 0.02) window.oelde.tap(0, y); });
+  await areas(() => document.querySelector("#sheet.card #title")?.textContent === "St. Johannes", "A tap on the church doesn't open its card");
+  expect(/Baudenkmal Nr. 8/.test(await page.textContent("#page")) && /Denkmalliste/.test(await page.textContent("#page")), "The card of a monument has the wrong words");
+  await shot("denkmal");
+  await press("#back");
+  await page.evaluate(() => [...document.querySelectorAll("#page button")].find((b) => b.textContent === "Landwehr").click());
+  await areas(() => window.oelde.areaStatus().areas === 15 && window.oelde.areaStatus().glow.risen === 1, "The old border wall doesn't stand alone");
+  await page.evaluate(() => [...document.querySelectorAll("#page button")].find((b) => b.textContent.startsWith("Landwehr im Sundern")).click());
+  await areas(() => /verboten/.test(document.querySelector("#sheet.card #page")?.textContent), "The card of the old border wall doesn't say that nobody may dig there");
+  await wait(5000);
+  await shot("landwehr");
+  await page.fill("#q", "Straßenpumpe Esting");
+  await page.waitForSelector("#hits li:first-child b");
+  await page.press("#q", "Enter");
+  await areas(() => document.querySelector("#sheet.card #title")?.textContent === "Straßenpumpe am Estinghauserhof" && window.oelde.areaStatus().areas > 150, "The search doesn't open a monument");
+  await press("#chips .on button + button");
+  await areas(() => window.oelde.areaStatus().on === 0, "The monuments stay after their theme is off");
   // The solar power of the roofs: its file only comes with the theme, a tap opens the card of the house, and one color shows alone.
   expect(!roofs, "The roofs load before someone wants to see them");
   await page.evaluate(() => { window.oelde.select(null); window.oelde.setCamera({ at: [51.8262, 8.1436], facing: 20, distance: 150, rise: 0.8, lift: 0 }); });
@@ -1098,6 +1165,7 @@ if (what !== "quer") {
   expect(await page.evaluate(() => /^Windrad /.test(document.querySelector("#sheet.card:not([hidden]) #title")?.textContent)), "A tap on the dot of a wind turbine does not open its card");
   await press("#chips .on button + button");
   expect(await page.evaluate(() => !window.oelde.turbines().on && !document.querySelector("#chips .on") && !document.querySelector("#sheet.card:not([hidden])")), "The dots of the wind turbines stay after their theme is off");
+  await lines();
 }
 // The solar plants come last, because their modules wait for every roof.
 await page.waitForFunction(() => window.oelde.solar(), null, { timeout: 120_000 });

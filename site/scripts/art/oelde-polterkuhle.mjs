@@ -24,12 +24,12 @@ export function polterkuhle_1() {
   front.glass(3.65, 4.95, 4, 5.3, { shut: 0.55, shutter: SHUTTER, ...W }); front.shut(6.45, 8.2, 0.9, 2.7, SHUTTER, { frame: FRAME });
   // The roof stands out by almost a meter all around, over the balcony too.
   const edge = [[-0.95, 2.83], [5.5, 7.42], [11.95, 2.83]], thick = 0.34;
-  niche.verge(edge, deep + 0.85, BOARD, TILE, { thick }); back.verge(edge, 0.55, BOARD, TILE, { thick, step: 0.1 });
+  niche.verge(edge, deep + 0.85, BOARD, TILE, { thick }); back.verge(edge, 0.55, BOARD, TILE, { thick });
   for (const [x, out] of [[0, -0.95], [11, 0.95]]) eave("y", [deep, D], x, out, at, BOARD, TILE, { gutter: ZINC, ends: [-0.8, D + 0.5] });
   pane(8.9, 9.6, 9, 9.7, ([x]) => at(x)); b.add(b.ring(4.7, 7.2, 0.42, 10), 6.6, 7.95, "#cfcfcb"); b.add(b.ring(4.7, 7.2, 0.55, 10), 8.05, 8.2, "#dcdcd8"); b.add(b.ring(4.7, 7.2, 0.3, 8), 7.9, 8.1, "#8b8b88");
   front.pipe(10.9, 0, 3.1, "#d8d6cf");
   for (const f of [right, left]) f.each([2.2, 5.4, 8.4], 1.3, 0.95, 2.3, W); back.each([2.2, 7.2], 1.4, 0.95, 2.3, W);
-  return b.done(346619429, `${REAR}, the depth of the balcony and the lower half of the wall, which a car hides`);
+  return b.done(346619429, `${REAR}, the depth of the balcony and the lower half of the wall, which a car hides`, { brick: BRICK });
 }
 
 /** Brown brick with a chimney up the middle of the gable, and collectors for hot water on brackets at both sides of it. */
@@ -57,7 +57,7 @@ export function polterkuhle_2() {
   for (const y of [4.05, 10.3]) pane(8.1, 9.15, y, y + 0.85, UR); pane(0.9, 1.8, 5.5, 6.5, UL);
   left.each([2, 6.4, 10.6], 2, 0.4, 2.6, W); back.each([3.4, 5.6], 1.2, 4.4, 5.7, W);
   const g = home(2); g.flat(0.32, 6.89, 15.5, 20, -0.15, 2.5, "#8d8478", { edge: "#dfdcd4", band: 0.3 }); g.wall([6.89, 15.5], [6.89, 20]).shut(0.9, 3.7, -0.1, 2, "#a59f94", { ledge: null });
-  return [b.done(346619837, `${REAR}, and what cars and bushes hide of the front`), g.done(1110219378, HIDDEN, "Garage")];
+  return [b.done(346619837, `${REAR}, and what cars and bushes hide of the front`, { brick: BRICK }), g.done(1110219378, HIDDEN, { name: "Garage" })];
 }
 
 /** Red brick with half hips and a second gable toward the street. */
@@ -82,7 +82,7 @@ export function polterkuhle_3() {
   panels(F, "x", [[0.15, 5.2, 0, 0.85, 3]]);
   chimney(0.1, 6.2, 0.55, 0.55, 6.6, 8.3, ZINC, "#8d9194"); wall([-0.05, 1], [5.4, 1]).pipe(5.55, 0, 3.3, FRAME, 0.05);
   const bay = wall([0, 0], [5.34, 0]), front = wall([X0, 1], [X1, 1]), back = wall([X1, 11.3], [X0, 11.3]); bay.each([0.7, 3.1], 1.5, 0.1, 2.3, W); front.each([1.2, 10.3], 1.3, 0.95, 2.3, W); back.each([1.6, 5.2, 9.2], 1.2, 0.95, 2.3, W); left.glass(4.5, 5.7, 4.3, 5.5, W);
-  return b.done(346619410, `${REAR}, the whole ground floor behind the hedge and which of the panels on the left are as on the right`);
+  return b.done(346619410, `${REAR}, the whole ground floor behind the hedge and which of the panels on the left are as on the right`, { brick: BRICK });
 }
 
 /** Hand-made red-brown brick with dark windows that run around the corner, and a flat wing with a pale edge. */
@@ -103,7 +103,7 @@ export function polterkuhle_4() {
   panels((p) => F(p) + (p[1] - 1.6) * 0.16, "x", [[2, 4.5, 1.6, 3.4, 2]], { color: "#8d99a3", lift: 0.16 }); pane(1.1, 1.85, 0.7, 1.5, F); for (let i = 0; i < 7; i++) block(0.5 + i * 0.86, 0.72 + i * 0.86, 0.3, 0.42, r.F(0.36), r.F(0.36) + 0.17, "#2f3236");
   chimney(5.8, 8.65, 0.62, 0.62, 7.6, 9.75, "#4d5257", "#3e4246"); right.pipe(0.22, 0, 4.15, STEEL);
   left.each([2, 8], 1.6, 0.9, 2.3, { cols: 2 }); left.glass(6.3, 7.8, 5.2, 6.9, { cols: 2 }); back.glass(1, 5, 0.1, 2.4, { cols: 3 });
-  return b.done(692062581, `${REAR}, the wing behind a parked caravan and the bushes, and where the single dark bricks are`);
+  return b.done(692062581, `${REAR}, the wing behind a parked caravan and the bushes, and where the single dark bricks are`, { brick: BRICK });
 }
 
 const PLASTER = "#e8e1d3", WOOD = "#5d3a30";
@@ -121,7 +121,7 @@ export function polterkuhle_5() {
   wall([1.2, 0.95], [2.6, 0.95]).dish(0.7, 7.55, 0.5); b.add(b.ring(10.2, 8, 0.4, 8), 7.6, 8.25, "#d5d6d3");
   left.glass(2, 6, 0.1, 2.4, { cols: 3 }); left.glass(9, 12, 0.1, 2.4, { cols: 2 }); left.each([2.6, 7, 11.6], 1.6, 3.6, 5, { cols: 2 }); back.each([3, 8.5, 11.02], 1.4, 3.6, 5, { cols: 2 }); for (const [z0, z1] of [[3.7, 5], [0.95, 2.3]]) right.each([2.4, 6.5, 11], 1.2, z0, z1);
   const g = home(5); g.flat(21.14, 26.14, 7.94, 12.43, -0.15, 2.68, "#55585c"); g.wall([21.14, 7.94], [26.14, 7.94]).shut(0.7, 4.3, -0.1, 2.1, "#63676b", { ledge: null });
-  return [b.done(692062578, REAR), g.done(912698642, "where its door is", "Garage")];
+  return [b.done(692062578, REAR), g.done(912698642, "where its door is", { name: "Garage" })];
 }
 
 /** White, with a band of dark windows and red-brown panels around the corner upstairs, and a flat roof over the terrace. */
@@ -136,7 +136,7 @@ export function polterkuhle_6() {
   panels(up.L, "y", [[0.7, 8.9, -0.75, -0.02, 5], [1.55, 8.1, 0.12, 0.92, 4], [2.4, 7.3, 1.05, 1.85, 3], [3.2, 6.5, 1.98, 2.78, 2]]); wall([4.2, 2.4], [5.8, 2.4]).dish(0.9, 7.75, 0.48); front.pipe(4.2, 0, 5.7, STEEL); pane(3.7, 5.9, 6.8, 8.9, up.B);
   front.glass(3.1, 4, 1.4, 2.3); front.entry(5.4, 6.5, 0.05, 2.2, ANTHRACITE); right.each([1.4, 6.2], 1.3, 3.8, 5); for (const [z0, z1] of [[3.8, 5], [0.9, 2.3]]) back.each([1.4, 6.2], 1.6, z0, z1, { cols: 2 });
   const g = home(6); g.flat(9.64, 13.36, 8.3, 16.42, -0.15, 2.57, "#e0ddd5"); g.flat(7.85, 9.64, 9.66, 16.42, -0.15, 2.57, "#e0ddd5"); g.wall([9.64, 8.3], [13.36, 8.3]).shut(0.5, 3.2, -0.1, 2.1, "#4d5257", { ledge: null });
-  return [b.done(692062584, `${REAR}, and the ground floor behind the hedge`), g.done(912698656, "its door, which the recording doesn't show", "Garage")];
+  return [b.done(692062584, `${REAR}, and the ground floor behind the hedge`), g.done(912698656, "its door, which the recording doesn't show", { name: "Garage" })];
 }
 
 /** A gable that is pale in the middle and dark at both sides, with a three-cornered window under the tip. The roof comes down lower over the terrace. */
@@ -165,7 +165,7 @@ export function polterkuhle_8() {
   chimney(5.7, 4.1, 0.6, 0.6, 7.6, 8.95, "#8d9295", "#a4a9ac"); wall([3.9, 4.9], [5, 4.9]).dish(0.55, 8.3, 0.5);
   for (const [z0, z1] of [[4, 5.25], [1, 2.4]]) right.each([1.6, 5.4], 1.4, z0, z1, { cols: 2 }); back.each([1.6, 4.8, 8], 1.4, 4, 5.25, { cols: 2 }); back.glass(3, 7.5, 0.05, 2.4, { cols: 4, ledge: null }); left.glass(1.2, 3.6, 0.05, 2.4, { cols: 2, ledge: null });
   const g = home(8); g.flat(-7.95, -3.94, 0, 4.02, -0.05, 2.95, "#54585c", { edge: "#6b6f73" }); g.wall([-7.95, 0], [-3.94, 0]).shut(0.3, 3.7, 0.12, 2.6, "#5f6468", { ledge: null });
-  return [b.done(692062604, REAR), g.done(912698658, "where its door is", "Garage")];
+  return [b.done(692062604, REAR, { brick: BRICK }), g.done(912698658, "where its door is", { name: "Garage" })];
 }
 
 /** Red-brown brick with pale joints and white roller shutters under a pyramid roof. */
@@ -179,7 +179,7 @@ export function polterkuhle_9() {
   panels(up.L, "y", [[0.95, 9.2, -0.75, -0.05, 5], [1.7, 8.4, 0.08, 0.9, 4], [2.35, 7.6, 1.02, 1.85, 3], [3.3, 6.75, 1.98, 2.8, 2], [4.2, 5.9, 2.95, 3.75, 1]]); front.pipe(X - 0.1, 0, 6.05, "#c9c6bd"); b.add(b.ring(6.5, 2.6, 0.16, 8), 7.6, 8.25, "#3f4246");
   for (const u of [1.6, 6.4]) { right.shut(u, u + 1.4, 4.1, 5.3, SHUTTER, s); back.shut(u, u + 1.6, 4.1, 5.3, SHUTTER, s); } back.glass(2.6, 7.4, 0.05, 2.3, { cols: 4, ledge: null });
   const g = home(9); g.flat(10.02, 15.49, 1.02, 9.98, -0.15, 2.74, BRICK, { edge: "#a9a39a" }); g.wall([10.02, 1.02], [15.49, 1.02]).shut(1, 4, -0.1, 2.1, "#565d61", { ledge: null });
-  return [b.done(692062586, REAR), g.done(912698639, HIDDEN, "Garage")];
+  return [b.done(692062586, REAR, { brick: BRICK }), g.done(912698639, HIDDEN, { name: "Garage", brick: BRICK })];
 }
 
 /** Cream plaster with a dark band under wide eaves, and a dark strip that holds two windows of the stairs. */

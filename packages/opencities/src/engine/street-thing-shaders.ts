@@ -72,10 +72,25 @@ export const thingFragment = /* glsl */ `
     gl_FragColor = vec4(mix(c, uHorizon, smoothstep(uFar * 0.32, uFar * 1.25, vDist)), 1.0);
   }`;
 
-/** The shadow of a thing on the ground, which is level around such a small one. */
+/** Lays a spot of a thing on the ground along the sunlight. The ground is level around such a small one, `low` above the map's zero. */
+export const laid = /* glsl */ `
+  uniform vec3 uSun; varying float vDist;
+  void lay(vec3 p, float low) {
+    p -= uSun * (max(0.0, p.y - low) / max(0.12, uSun.y));
+    p.y = low + 0.04;
+    vec4 mv = viewMatrix * vec4(p, 1.0);
+    vDist = length(mv.xyz); gl_Position = projectionMatrix * mv;
+    // Drawn as if a little nearer, so that bumps in the ground don't cover it.
+    vec4 nearer = projectionMatrix * vec4(mv.xyz * (1.0 - min(0.12, 0.7 / max(1.0, vDist))), 1.0);
+    if (nearer.w > 0.0) gl_Position.z = nearer.z / nearer.w * gl_Position.w;
+  }`;
+/** The color of such a shadow, the same for everything beside a street, because they share one stencil. */
+export const shaded = /* glsl */ `
+  uniform float uStorm, uDark, uEnd; uniform vec3 uGround; varying float vDist;
+  vec4 shaded() { return vec4(vec3(0.13, 0.16, 0.24) * uGround, uDark * (1.0 - uStorm * 0.8) * (1.0 - smoothstep(uEnd * 0.4, uEnd * 0.8, vDist))); }`;
 export const thingShadowVertex = /* glsl */ `
-  ${spot}
-  uniform vec3 uSun; varying vec2 vUv; varying float vDist; varying vec4 vOwn;
+  ${spot} ${laid}
+  varying vec2 vUv; varying vec4 vOwn;
   #ifdef SIGN
     attribute float aFoot;
   #endif
@@ -84,16 +99,11 @@ export const thingShadowVertex = /* glsl */ `
     #ifdef SIGN
       foot.y = aFoot;
     #endif
-    p -= uSun * (max(0.0, p.y - foot.y) / max(0.12, uSun.y));
-    p.y = foot.y + 0.04;
-    vec4 mv = viewMatrix * vec4(p, 1.0);
-    vDist = length(mv.xyz); gl_Position = projectionMatrix * mv;
-    // Drawn as if a little nearer, so that bumps in the ground don't cover it.
-    vec4 nearer = projectionMatrix * vec4(mv.xyz * (1.0 - min(0.12, 0.7 / max(1.0, vDist))), 1.0);
-    if (nearer.w > 0.0) gl_Position.z = nearer.z / nearer.w * gl_Position.w;
+    lay(p, foot.y);
   }`;
 export const thingShadowFragment = /* glsl */ `
-  uniform float uStorm, uDark, uEnd; uniform vec3 uGround; varying vec2 vUv; varying float vDist; varying vec4 vOwn;
+  ${shaded}
+  varying vec2 vUv; varying vec4 vOwn;
   ${sheet} ${mat}
   void main() {
     #ifdef WIRES
@@ -102,5 +112,5 @@ export const thingShadowFragment = /* glsl */ `
     #ifdef SIGN
       if (faceAt(vOwn.x, vUv).a < 0.5) discard;
     #endif
-    gl_FragColor = vec4(vec3(0.13, 0.16, 0.24) * uGround, uDark * (1.0 - uStorm * 0.8) * (1.0 - smoothstep(uEnd * 0.4, uEnd * 0.8, vDist)));
+    gl_FragColor = shaded();
   }`;

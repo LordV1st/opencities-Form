@@ -128,7 +128,7 @@ export const buildingVertex = /* glsl */ `
 `;
 
 /** Facades. The map doesn't say which one a real building has, so each is picked by height. */
-export const FACADE = { punched: 0, glass: 1, ribbon: 2, piers: 3, plant: 4, plain: 5, lit: 6 } as const;
+export const FACADE = { punched: 0, glass: 1, ribbon: 2, piers: 3, plant: 4, plain: 5, lit: 6, /** At most 7, because `cornersOf` packs it into three bits. */ brick: 7 } as const;
 
 export const buildingFragment = /* glsl */ `
   #ifdef MODEL
@@ -210,6 +210,14 @@ export const buildingFragment = /* glsl */ `
     else if (facade > 3.5) {
       float w = fwidth(vWall.y / 0.6);
       if (facade < 4.5) paint *= 1.0 - 0.3 * band(vWall.y / 0.6, 0.0, 0.45, w);
+      if (facade > 6.5) {
+        // Bricks of 24 by 7 centimeters, each row half a brick farther along. Every one is a little different, and pale joints lie between them. From far away only their mean is left.
+        vec2 at = vec2(dot(vPos.xz, normalize(vec2(-n.z, n.x))) / 0.25, vWall.y / 0.0833), px = fwidth(at);
+        at.x += 0.5 * mod(floor(at.y), 2.0);
+        float size = max(px.x, px.y), joint = 1.0 - (1.0 - band(at.x, 0.0, 0.045, px.x)) * (1.0 - band(at.y, 0.0, 0.14, px.y));
+        paint *= 1.0 + (0.42 * (hash(vec3(floor(at), seed)) - 0.5) * (1.0 - smoothstep(0.35, 1.1, size)) + 0.1 * (hash(vec3(floor(at / vec2(3.0, 5.0)), seed + 2.0)) - 0.5) * (1.0 - smoothstep(1.2, 3.5, size)));
+        paint = mix(paint * 0.94, vec3(0.64, 0.61, 0.57), 0.42 * joint);
+      }
     } else {
       // Taller buildings have a higher ground floor. The rest divides into whole floors under the parapet.
       float base = tall > 12.0 ? 4.6 : 0.0, top = tall > 7.0 ? 1.2 : 0.3;
@@ -291,7 +299,7 @@ export const buildingFragment = /* glsl */ `
     // Floodlights on the crowns of some tall towers.
     if (!roof && tall > 90.0 && pick > 0.5) lit += mix(vec3(1.0, 0.84, 0.62), vec3(0.80, 0.88, 1.0), step(0.8, pick)) * (0.25 + paint) * uNight * 0.55 * smoothstep(tall - 16.0, tall, vWall.y);
     // A landmark whose whole frame is lit after dark, in the same light as its detailed version.
-    if (facade > 5.5) lit = mix(lit, mix(paint, vec3(1.0, 0.76, 0.46), 0.42) * (0.78 + 0.37 * abs(n.x * 0.8 + n.z * 0.6)), uNight);
+    if (facade > 5.5 && facade < 6.5) lit = mix(lit, mix(paint, vec3(1.0, 0.76, 0.46), 0.42) * (0.78 + 0.37 * abs(n.x * 0.8 + n.z * 0.6)), uNight);
     gl_FragColor = vec4(haze(lit, vDist) + lamps * (1.0 - smoothstep(uFar * 0.5, uFar * 1.6, vDist)), uShow);
   }
 `;

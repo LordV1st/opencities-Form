@@ -17,16 +17,15 @@ const AERIAL = "https://www.bezreg-koeln.nrw.de/geobasis-nrw/produkte-und-dienst
 export const street = (plan, walls) => (n) => {
   const [east, north, turn, zero] = plan[n], b = home(east, north, turn);
   const said = (estimated) => `Outline from OpenStreetMap. The roof and its height follow the state's 3D model LoD2, and chimneys, roof windows and solar panels its aerial photo of March 2026 (Geobasis NRW). No published height was found, so none is given as a fact. ${walls} Estimated: ${estimated}.`;
-  return { ...b, done: (id, estimated, name = "Haus") => ({ id: `w${id}`, zero, name, shapeSources: [...sources(id), AERIAL], notes: said(estimated), sections: b.out }) };
+  // Plain walls in the color `brick` show their bricks and joints up close.
+  return { ...b, done: (id, estimated, { name = "Haus", brick } = {}) => ({ id: `w${id}`, zero, name, shapeSources: [...sources(id), AERIAL], notes: said(estimated), sections: b.out.map((s) => (s.wall === brick && s.windows === "none" ? { ...s, windows: "brick" } : s)) }) };
 };
 
 function home(east, north, turn) {
   const b = house(east, north, turn), { add, block, plane, roof, saddle } = b;
 
   const wall = (p, q) => {
-    const f = b.wall(p, q), { verge } = f;
-    /** The same edge of a roof, in steps so small that they don't show from the sidewalk. */
-    f.verge = (spots, out, color, tile, { step = 0.05, ...more } = {}) => verge(spots, out, color, tile, { step, ...more });
+    const f = b.wall(p, q);
     /** A window from `u0` to `u1` in a dark frame, with a thin ledge. */
     f.glass = (u0, u1, z0, z1, { ledge = shade(ANTHRACITE, -8), ...o } = {}) => { f.win((u0 + u1) / 2, u1 - u0, z0, z1, { cols: 1, frame: ANTHRACITE, t: 0.07, ...o }); if (ledge) f.box(u0 - 0.05, u1 + 0.05, z0 - 0.05, z0, 0.09, ledge); };
     /** The same window at several places, each `w` wide. */
@@ -68,20 +67,19 @@ function home(east, north, turn) {
     if (gutter) block(...turned(...ends, g, g + 0.11), up(end) - 0.17, up(end) - 0.05, gutter);
   };
   /** A roof with its ridge along x and plain gables, whose edges stand out by `over`, with the eaves at both feet standing out by `eaves`. Its walls go down to `base`. Returns the same as `saddle`. */
-  const ridge = ({ x0, x1, front, back, top, base = min(front[1], back[1]) - 0.2, wall: color, tile, edge = ANTHRACITE, over = 0.06, eaves = 0.12, step }) => {
-    // An edge that hardly stands out is a smooth band on the gable, with the wall in front of it. A wider one goes in small steps.
+  const ridge = ({ x0, x1, front, back, top, base = min(front[1], back[1]) - 0.2, wall: color, tile, edge = ANTHRACITE, over = 0.06, eaves = 0.12 }) => {
+    // An edge that hardly stands out is a band on the gable, with the wall in front of it.
     const slim = over < 0.1, deep = slim ? 0.07 : 0, r = saddle({ x0: x0 + deep, x1: x1 - deep, front, back, top, wall: color, tile, base });
     eave("x", [x0, x1], front[0], -eaves, r.F, edge, tile, { ends: [x0 - over, x1 + over] }); eave("x", [x0, x1], back[0], eaves, r.B, edge, tile, { ends: [x0 - over, x1 + over] });
     const spots = slim ? [front, top, back] : [[front[0] - eaves, r.F(front[0] - eaves)], top, [back[0] + eaves, r.B(back[0] + eaves)]];
-    for (const [f, line] of [[wall([x1 - deep, 0], [x1 - deep, 1]), spots], [wall([x0 + deep, 0], [x0 + deep, -1]), spots.map(([y, z]) => [-y, z]).reverse()]]) if (slim) f.gable(line, base, color, edge, { thick: 0.16 }); else f.verge(line, over, edge, tile, { step });
+    for (const [f, line] of [[wall([x1 - deep, 0], [x1 - deep, 1]), spots], [wall([x0 + deep, 0], [x0 + deep, -1]), spots.map(([y, z]) => [-y, z]).reverse()]]) if (slim) f.gable(line, base, color, edge, { thick: 0.16 }); else f.verge(line, over, edge, tile);
     return r;
   };
   /** A roof with its ridge along y and gables at `y0` and `y1`, whose edges and eaves stand out in the same way. Returns the same as `roof`. */
   const gabled = ({ y0, y1, left, right, top, wall: color, tile, edge = ANTHRACITE, over, eaves, gutter, under }) => {
     const r = roof({ y0, y1, left, right, top, wall: color, tile }), spots = [[left[0] - eaves, r.L(left[0] - eaves)], top, [right[0] + eaves, r.R(right[0] + eaves)]], ends = [y0 - over, y1 + over];
     eave("y", [y0, y1], left[0], -eaves, r.L, edge, tile, { gutter, ends }); eave("y", [y0, y1], right[0], eaves, r.R, edge, tile, { gutter, ends });
-    // Nobody sees the back from the street, so larger steps do there.
-    wall([0, y0], [1, y0]).verge(spots, over, edge, tile, { under }); wall([0, y1], [-1, y1]).verge(spots.map(([x, z]) => [-x, z]).reverse(), over, edge, tile, { under, step: 0.1 });
+    wall([0, y0], [1, y0]).verge(spots, over, edge, tile, { under }); wall([0, y1], [-1, y1]).verge(spots.map(([x, z]) => [-x, z]).reverse(), over, edge, tile, { under });
     return r;
   };
   /**

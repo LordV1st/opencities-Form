@@ -2,9 +2,9 @@
 // Hedges, bushes and lamps aren't here. They are entries in places/de/oelde/extras, and the map draws them leaf by leaf.
 // A spot is given in any grid: `q` turns it into the grid of the site.
 import { PAINT } from "./oelde-park-kit.mjs";
-import { LOOK, stones, turned } from "./oelde-schulhof-kit.mjs";
+import { arc, LOOK, stones, turned } from "./oelde-schulhof-kit.mjs";
 
-const { hypot, max, PI, round } = Math;
+const { hypot, max, round } = Math;
 
 /** Dark slate and pale sandstone, as flat stones on top of each other. */
 export const SLATE = stones("#7d858b", "#565c61"), SANDSTONE = stones("#cfc6b4", "#9f978a");
@@ -18,7 +18,10 @@ export function garden(Y, light) {
     /** A bed of bare shrubs or tall grass. */
     bed: (q, ring, tall, look, many, k = 1) => light || Y.tufts(ring.map(q), { tall, look, many, k }),
     /** A dry wall of flat stones along `list`, or with `cage` between two posts of steel as a cage that is filled with them. */
-    stack: (q, list, tall, look, { wide = 0.3, cage = false } = {}) => { const line = list.map(q); Y.row(look, line, wide, tall, { long: light ? 40 : 2.5 }); if (cage && !light) for (const p of [line[0], line.at(-1)]) Y.pole(LOOK.steel, ...p, tall + 0.03, 0.03); },
+    stack: (q, list, tall, look, { cage = false } = {}) => {
+      const line = list.map(q), wide = 0.3; if (light) return Y.row(look, line, wide, tall, { long: 40 });
+      Y.hedge(line, { wide, tall, look, rough: cage ? 0.02 : 0.03, top: 0, size: 1.6 }); if (cage) for (const p of [line[0], line.at(-1)]) Y.pole(LOOK.steel, ...p, tall + 0.03, 0.03);
+    },
     /** A fence of boards between posts, with a dark gap over each board. `color` can be a list, with one for each panel. */
     boards: (q, list, tall, color, { every = 1.8, high: board = 0.18 } = {}) => {
       const colors = [color].flat();
@@ -31,8 +34,8 @@ export function garden(Y, light) {
       }
     },
     /** An island in the roadway with round corners behind a curb, and a young tree that two stakes hold. What grows on it and its beacons are entries in the extras. The street runs north. */
-    island: (p, [wide, long] = [1.5, 1.9]) => {
-      if (light) return; const q = turned(...p), r = 0.4, ring = [[1, 1, 0], [-1, 1, 1], [-1, -1, 2], [1, -1, 3]].flatMap(([u, v, k]) => [0, 1, 2, 3].map((i) => { const a = ((k + i / 3) * PI) / 2; return q([u * (wide / 2 - r) + r * Math.cos(a), v * (long / 2 - r) + r * Math.sin(a)]); }));
+    island: (p) => {
+      if (light) return; const q = turned(...p), ring = [[0.35, 0.55], [-0.35, 0.55], [-0.35, -0.55], [0.35, -0.55]].flatMap(([x, y], i) => arc(x, y, 0.4, i * 90, i * 90 + 90, 3)).map(q);
       Y.pit(LOOK.soil, ring, { edge: LOOK.curb, wide: 0.17, tall: 0.12 });
       stakes(q, [[0, -0.42], [0, 0.42]], 1.9); Y.rod(LOOK.timber, [q([0, -0.42, 1.7]), q([0, 0.42, 1.7])], 0.03, STAKE);
     },

@@ -1,14 +1,18 @@
 import * as THREE from "three";
 import type { Ground } from "./hills.ts";
 import { letGo } from "./corners.ts";
+import { dotsOf } from "./dots.ts";
+import { glowOf } from "./glow.ts";
 import { apart } from "./pick.ts";
-import { finer, inksOf, shapeOf, sidesOf, unevenOn, type Point, type Strip } from "./ribbon.ts";
+import { far, finer, inksOf, shapeOf, sidesOf, unevenOn, type Point, type Strip } from "./ribbon.ts";
 
 /** Something that holds for a whole area and not for one building in it, such as a number from a census. The color lies over everything there: ground, roofs, walls and trees. Areas may lie over each other and have any shape without holes. */
 export type Area = {
   /** Its outline. */ ring: [lat: number, lon: number][]; /** Such as "#8c2981". */ color: string; /** How strongly the color covers the city, from 0 to 1. With 0 nobody sees the area, and a tap still finds it. */ much: number;
   /** The color of a line around it. The chosen one gets a stronger line then, an area that nobody sees shows its line only then, and without this it gets a white frame, which only suits an area that bulges outward everywhere. */ line?: string;
   /** Areas with the same number are parts of one thing, which is chosen as a whole. */ of?: number;
+  /** Light stands on its outline and rises to so many meters, for what is flat or lies under trees. */ glow?: number;
+  /** A dot over it while it is too small to see from there, with so many pixels across. It has the color of the line. */ dot?: number;
 };
 export type Overlay = ReturnType<typeof overlayOf>;
 type Host = {
@@ -27,6 +31,8 @@ const FRAME = 4.5, RAISED = 1.2;
 const LINE = 1.9, LEAST = 0.5, LIFT = 1.2, OFF = 0.3;
 /** How far beside an area a tap still counts for it, in meters. */
 const GAP = 3;
+/** Between which distances the dot of an area of so many meters across fades in, and how high it stands at least. For a larger area it comes in from farther away. */
+const DOTS: [number, number] = [260, 520], SMALL = 25, OVER = 14;
 /** After everything that stands in the city, and before the names, dots and lines over it. */
 const ORDER = 21.5;
 
@@ -53,13 +59,14 @@ function column(ring: Flat[], low: number, high: number, middle: [number, number
 export function overlayOf({ ground, surface, scene, uniforms, scale, dense, spot, still, wake }: Host) {
   const group = new THREE.Group(), lines = new THREE.Group(), uDense = { value: 1 }, uChosen = { value: -1 }, uOn = { value: 0 }, { uFar, uNight } = uniforms;
   scene.add(group, lines);
-  const inks = inksOf({ uFar, uScale: scale, uDense, uWide: { value: LINE }, uLeast: { value: LEAST }, uLift: { value: LIFT }, uChosen, uShow: uOn });
+  const inks = inksOf({ uFar, uScale: scale, uDense, uWide: { value: LINE }, uLeast: { value: LEAST }, uLift: { value: LIFT }, uChosen, uShow: uOn }), glow = glowOf({ uFar, uOn, uChosen });
+  scene.add(glow.group);
   const count = (side: THREE.Side, op: THREE.StencilOp) => new THREE.ShaderMaterial({ vertexShader, fragmentShader: "void main() { gl_FragColor = vec4(0.0); }", side, transparent: true, colorWrite: false, depthWrite: false, stencilWrite: true, stencilFunc: THREE.AlwaysStencilFunc, stencilZFail: op });
   const add = count(THREE.BackSide, THREE.IncrementWrapStencilOp), take = count(THREE.FrontSide, THREE.DecrementWrapStencilOp);
   const paint = (color: string, much: number) => new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: { uColor: { value: new THREE.Color().setStyle(color, THREE.LinearSRGBColorSpace) }, uMuch: { value: much }, uOn, uFar, uNight }, side: THREE.BackSide, transparent: true, depthTest: false, depthWrite: false, stencilWrite: true, stencilRef: 0, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ZeroStencilOp });
 
   type Own = Area & { flat: Flat[]; low: number; high: number; middle: [number, number, number] };
-  let areas: Own[] = [], shown: Area[] | null = null, chosen: number | null = null, on = false, frame: THREE.Object3D | null = null;
+  let areas: Own[] = [], shown: Area[] | null = null, chosen: number | null = null, on = false, frame: THREE.Object3D | null = null, dots: ReturnType<typeof dotsOf> | null = null, /** The area under each dot. */ dotted: number[] = [];
   /** One color over any number of columns, in three steps that have to follow each other. */
   const layer = (columns: (into: { at: number[]; middle: number[] }) => void, color: string, much: number, order: number) => {
     const into = { at: [] as number[], middle: [] as number[] }, g = new THREE.BufferGeometry(), whole = new THREE.Group();
@@ -94,11 +101,29 @@ export function overlayOf({ ground, surface, scene, uniforms, scale, dense, spot
     const shape = letGo(shapeOf(strips));
     inks.forEach((ink, i) => { const mesh = new THREE.Mesh(shape, ink); mesh.frustumCulled = false; mesh.renderOrder = ORDER + 0.5 + i * 0.001; lines.add(mesh); });
   };
+  /** What stands over the areas: their light and their dots. */
+  const raise = () => {
+    glow.show(areas.flatMap((a, i) => {
+      if (!a.glow) return [];
+      const known = lay(a), { line } = known;
+      let along = 0;
+      return [{ ...known, shift: line.map((p, k) => (along += k ? far(p, line[k - 1]) : 0)), wide: a.glow, color: a.color, of: whole(i) }];
+    }));
+    dots?.points.removeFromParent(); dots?.dispose(); dots = null;
+    dotted = areas.flatMap((a, i) => (a.dot ? [i] : []));
+    if (!dotted.length) return;
+    dots = dotsOf({ dots: dotted.map((i) => {
+      const { flat, middle: [x, y, z], glow = 0, dot, line, color } = areas[i], across = 2 * Math.max(...flat.map((p) => Math.hypot(p.x - x, p.z - z)));
+      return { at: new THREE.Vector3(x, y + Math.max(OVER, glow), z), wide: dot!, planned: false, ink: line ?? color, later: Math.max(1, across / SMALL), of: whole(i) };
+    }), from: DOTS, dense: uDense, asked: uOn, show: { value: 0 } });
+    scene.add(dots.points);
+  };
   const choose = (i: number | null) => {
     drop(frame);
     const a = i === null ? undefined : areas[i], unseen = (a?: Area) => Boolean(a?.line && !a.much), had = chosen !== null && unseen(areas[chosen]);
     chosen = a ? i : null;
     uChosen.value = a?.line ? whole(i!) : -1;
+    dots?.choose(a ? whole(i!) : -1);
     if (had || unseen(a)) draw();
     frame = a && !a.line ? layer((into) => {
       const [mx, , mz] = a.middle;
@@ -116,6 +141,7 @@ export function overlayOf({ ground, surface, scene, uniforms, scale, dense, spot
     get chosen() { return chosen; },
     /** Lays these areas over the city instead of the ones before, or takes them all off with null. */
     show(next: Area[] | null) {
+      if (next && (!on || next !== shown)) glow.rise();
       on = Boolean(next);
       // People switch the same areas off and on again.
       if (next && next !== shown) {
@@ -134,7 +160,7 @@ export function overlayOf({ ground, surface, scene, uniforms, scale, dense, spot
         for (const a of areas) if (a.much > 0) looks.set(`${a.color} ${a.much}`, [...(looks.get(`${a.color} ${a.much}`) ?? []), a]);
         // What comes first in the list lies on top.
         [...looks.values()].reverse().forEach((same, i) => layer((into) => { for (const a of same) column(a.flat, a.low, a.high, a.middle, into); }, same[0].color, same[0].much, ORDER + i * 0.01));
-        draw();
+        draw(); raise();
         choose(chosen);
       } else if (!next && chosen !== null) choose(null);
       if (still) uOn.value = Number(on);
@@ -143,11 +169,19 @@ export function overlayOf({ ground, surface, scene, uniforms, scale, dense, spot
     choose,
     /** The numbers of all areas at a spot in meters east and south of the middle, in the order of the list. A tap into the gap between two areas counts for the nearer one. */
     at(x: number, z: number) { const far = areas.map((a) => apart(a.flat.map((p) => ({ x: p.x, y: -p.z })), x, -z)), near = Math.min(GAP, ...far); return near < GAP ? far.flatMap((d, i) => (d === near ? [i] : [])) : []; },
-    step(dt: number) { uDense.value = dense(); uOn.value += Math.sign(Number(on) - uOn.value) * Math.min(dt * 3, Math.abs(Number(on) - uOn.value)); group.visible = lines.visible = uOn.value > 0.01; },
+    /** The area whose dot is at a spot on the screen, in pixels from the top left, and where on the ground its middle is. */
+    under(px: number, py: number, camera: THREE.PerspectiveCamera, width: number, height: number) { const hit = on ? dots?.under(camera, [px, py, width, height]) : null; return hit ? { area: dotted[hit.i], dot: new THREE.Vector3(...areas[dotted[hit.i]].middle) } : null; },
+    /** `flow` is the time for what moves by itself. */
+    step(dt: number, flow: number) {
+      uDense.value = dense(); uOn.value += Math.sign(Number(on) - uOn.value) * Math.min(dt * 3, Math.abs(Number(on) - uOn.value));
+      group.visible = lines.visible = glow.group.visible = uOn.value > 0.01;
+      if (dots) dots.points.visible = group.visible;
+      if (on) glow.step(dt, flow, still);
+    },
     /** The graphics chip lost everything, so the lines are drawn again. The rest still has its shapes. */
     again: draw,
     /** For tests: how many areas there are, in how many layers, and how much of them shows. */
-    status: () => ({ areas: areas.length, layers: group.children.length, lined: ((lines.children[0] as THREE.Mesh | undefined)?.geometry.getAttribute("position").count ?? 0) / 2, on: uOn.value }),
-    dispose() { for (const o of [...group.children]) drop(o); bare(); for (const m of [add, take, ...inks]) m.dispose(); for (const g of [group, lines]) g.removeFromParent(); },
+    status: () => ({ areas: areas.length, layers: group.children.length, lined: ((lines.children[0] as THREE.Mesh | undefined)?.geometry.getAttribute("position").count ?? 0) / 2, dots: dotted.length, glow: glow.status(), on: uOn.value }),
+    dispose() { for (const o of [...group.children]) drop(o); bare(); for (const m of [add, take, ...inks]) m.dispose(); glow.dispose(); dots?.dispose(); for (const g of [group, lines, glow.group, dots?.points]) g?.removeFromParent(); },
   };
 }

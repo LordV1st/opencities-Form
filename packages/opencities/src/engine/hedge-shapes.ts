@@ -9,6 +9,7 @@ export type Shell = { spots: number[]; outs: number[]; uvs: number[]; feet: numb
 type Vec = [x: number, y: number, z: number];
 
 const { PI, abs, ceil, cos, floor, hypot, max, min, sin, sqrt } = Math;
+const length = (x: number, y: number, z: number) => sqrt(x * x + y * y + z * z);
 const mix = (a: number, b: number, t: number) => a + (b - a) * t, smooth = (t: number) => t * t * (3 - 2 * t);
 const speck = (x: number, y: number, z: number) => { const s = sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - floor(s); };
 /** Soft bumps between -1 and 1 that depend only on the spot, so that two hedges that meet fit together. */
@@ -20,7 +21,7 @@ export function bumps(x: number, y: number, z: number) {
 const swell = (kind: HedgeKind, [x, y, z]: Vec, along: number) => kind.rough * (0.65 * bumps(x * 1.7, y * 1.7, z * 1.7) + 0.35 * bumps(x * 4.1 + 9, y * 4.1, z * 4.1)) - kind.fold * (1 - abs(sin((PI * along) / kind.plant + 0.8 * bumps(along * 0.4, 3, 7)))) ** 2;
 
 /** Half of a hedge's cross section, from its foot up to the middle of its top, as [how far out, how high, out, up]. It gets a little narrower toward its top, and its shoulder is round. */
-export function sectionOf(wide: number, tall: number) {
+function sectionOf(wide: number, tall: number) {
   const half = wide / 2, r = min(0.14, half * 0.6, tall * 0.3), up = max(1, ceil((tall - r) / 0.42)), rows: [number, number, number, number][] = [[half, -0.25, 1, 0]];
   for (let i = 0; i <= up; i++) { const h = ((tall - r) * i) / up; rows.push([half - 0.05 * h, h, 1, 0.05]); }
   const top = half - 0.05 * (tall - r);
@@ -30,15 +31,18 @@ export function sectionOf(wide: number, tall: number) {
 }
 
 /** The leaves of a clipped hedge as one skin over its whole line. It follows the ground without steps, and goes around its corners. */
-export function hedgeShell({ line, wide, tall }: Hedge, kind: HedgeKind, ground: (x: number, z: number) => number, into: Shell = { spots: [], outs: [], uvs: [], feet: [], index: [] }) {
+export function hedgeShell({ line: given, wide, tall }: Hedge, kind: HedgeKind, ground: (x: number, z: number) => number, into: Shell = { spots: [], outs: [], uvs: [], feet: [], index: [] }) {
+  // A spot that comes twice in a row has no way from one to the other.
+  const line = given.filter(([x, z], i) => !i || x !== given[i - 1][0] || z !== given[i - 1][1]);
+  if (line.length < 2) return into;
   const half = sectionOf(wide, tall), flat = half.at(-1)![0] === 0, rows = [...half, ...half.slice(0, flat ? -1 : undefined).reverse().map(([o, h, n, u]) => [-o, h, -n, u] as [number, number, number, number])], step = kind.fold > 0.03 ? kind.plant / 3 : 0.42;
-  // Where the hedge is cut across, with the way to its right side there. On a corner the cut is slanted, and longer.
-  const cuts: { x: number; z: number; rx: number; rz: number; along: number; slim: number }[] = [], ways = line.slice(1).map(([x, z], i) => { const [a, b] = line[i], l = hypot(x - a, z - b) || 1; return { x: (x - a) / l, z: (z - b) / l, l }; });
+  // Where the hedge is cut across, with the way to its right side there. On a corner the cut is slanted, and longer. Where the line turns right back, it is cut straight.
+  const cuts: { x: number; z: number; rx: number; rz: number; along: number; slim: number }[] = [], ways = line.slice(1).map(([x, z], i) => { const [a, b] = line[i], l = hypot(x - a, z - b); return { x: (x - a) / l, z: (z - b) / l, l }; });
   let along = 0;
   ways.forEach((w, i) => {
     const n = max(1, ceil(w.l / step)), [a, b] = line[i], after = ways[i + 1];
     for (let k = i ? 1 : 0; k <= n; k++) {
-      const t = (w.l * k) / n, turn = k === n && after ? after : w, sx = w.x + turn.x, sz = w.z + turn.z, l = hypot(sx, sz) || 1, wider = min(2, 1 / max(0.35, (w.x * sx + w.z * sz) / l));
+      const t = (w.l * k) / n, turn = k === n && after && w.x * after.x + w.z * after.z > -0.999 ? after : w, sx = w.x + turn.x, sz = w.z + turn.z, l = hypot(sx, sz) || 1, wider = min(2, 1 / max(0.35, (w.x * sx + w.z * sz) / l));
       cuts.push({ x: a + w.x * t, z: b + w.z * t, rx: (-sz / l) * wider, rz: (sx / l) * wider, along: along + t, slim: 1 });
     }
     along += w.l;
@@ -79,20 +83,22 @@ export function bushShell({ x, z, wide, tall, foot }: Bush, kind: HedgeKind, gro
 /** The numbers of one shoot: its foot and length, the way it grows with the picture it shows, and its side with a number that varies it. */
 export const SHOOT_NUMBERS = 12;
 /** Shoots all over a skin, `many` for each square meter. More of them stand on top, where people see the edge of a hedge against the sky. */
-export function shootsOn({ spots, outs, index, feet }: Shell, kind: HedgeKind, many: number, chance: () => number) {
-  const list: number[] = [], at = (l: number[], i: number) => [l[i * 3], l[i * 3 + 1], l[i * 3 + 2]] as Vec;
+export function shootsOn({ spots: s, outs: o, index, feet }: Shell, kind: HedgeKind, many: number, chance: () => number) {
+  // Written out number by number, without a list for each spot, because there are thousands of them and someone is walking meanwhile.
+  const list: number[] = [];
   for (let i = 0; i < index.length; i += 3) {
-    const [a, b, c] = [0, 1, 2].map((k) => at(spots, index[i + k])), [na, nb, nc] = [0, 1, 2].map((k) => at(outs, index[i + k])), [p, q] = [b, c].map((v) => v.map((n, j) => n - a[j])), area = hypot(p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]) / 2;
-    const top = (na[1] + nb[1] + nc[1]) / 3;
+    const [a, b, c] = [index[i] * 3, index[i + 1] * 3, index[i + 2] * 3], px = s[b] - s[a], py = s[b + 1] - s[a + 1], pz = s[b + 2] - s[a + 2], qx = s[c] - s[a], qy = s[c + 1] - s[a + 1], qz = s[c + 2] - s[a + 2];
+    const area = length(py * qz - pz * qy, pz * qx - px * qz, px * qy - py * qx) / 2, top = (o[a + 1] + o[b + 1] + o[c + 1]) / 3;
     for (let n = floor(area * many * (1 + 1.2 * max(0, top)) + chance()); n > 0; n--) {
-      let [u, v] = [chance(), chance()]; if (u + v > 1) [u, v] = [1 - u, 1 - v];
-      const spot = a.map((s, j) => s + p[j] * u + q[j] * v), out = na.map((s, j) => s + (nb[j] - s) * u + (nc[j] - s) * v), l = hypot(...out) || 1, o = out.map((s) => s / l);
-      if (spot[1] < feet[index[i]] + 0.06) continue;
-      // It grows upward along the skin, and leans out by as much as its kind is untidy.
-      const size = kind.shoot * (0.7 + 0.45 * chance()), lean = min(1, (kind.stray * (0.7 + 0.9 * chance())) / size + 0.1), side: Vec = [-o[2] + (chance() - 0.5) * 0.9, (chance() - 0.5) * 0.3, o[0] + (chance() - 0.5) * 0.9], free = [chance() - 0.5, 0, chance() - 0.5];
-      const along = [0, 1, 0].map((s, j) => (o[1] > 0.7 ? free[j] * 1.6 : s + free[j] * 0.9)), dot = along.reduce((s, w, j) => s + w * o[j], 0), t = along.map((w, j) => w - o[j] * dot), tl = hypot(...t) || 1, up = t.map((w, j) => (w / tl) * sqrt(1 - lean * lean) + o[j] * lean), sl = hypot(...side);
-      const sunk = size * lean * 0.45;
-      list.push(spot[0] - o[0] * sunk, spot[1] - o[1] * sunk, spot[2] - o[2] * sunk, size, up[0], up[1], up[2], floor(chance() * 4), side[0] / sl, side[1] / sl, side[2] / sl, chance());
+      let u = chance(), v = chance(); if (u + v > 1) { u = 1 - u; v = 1 - v; }
+      const x = s[a] + px * u + qx * v, y = s[a + 1] + py * u + qy * v, z = s[a + 2] + pz * u + qz * v;
+      let ox = o[a] + (o[b] - o[a]) * u + (o[c] - o[a]) * v, oy = o[a + 1] + (o[b + 1] - o[a + 1]) * u + (o[c + 1] - o[a + 1]) * v, oz = o[a + 2] + (o[b + 2] - o[a + 2]) * u + (o[c + 2] - o[a + 2]) * v;
+      const l = length(ox, oy, oz) || 1; ox /= l; oy /= l; oz /= l;
+      if (y < feet[index[i]] + 0.06) continue;
+      // It grows upward along the skin, or any way on top, and leans out by as much as its kind is untidy.
+      const size = kind.shoot * (0.7 + 0.45 * chance()), lean = min(1, (kind.stray * (0.7 + 0.9 * chance())) / size + 0.1), sx = -oz + (chance() - 0.5) * 0.9, sy = (chance() - 0.5) * 0.3, sz = ox + (chance() - 0.5) * 0.9, sl = length(sx, sy, sz);
+      const free = oy > 0.7 ? 1.6 : 0.9, wx = (chance() - 0.5) * free, wy = oy > 0.7 ? 0 : 1, wz = (chance() - 0.5) * free, dot = wx * ox + wy * oy + wz * oz, tx = wx - ox * dot, ty = wy - oy * dot, tz = wz - oz * dot, k = sqrt(1 - lean * lean) / (length(tx, ty, tz) || 1), sunk = size * lean * 0.45;
+      list.push(x - ox * sunk, y - oy * sunk, z - oz * sunk, size, tx * k + ox * lean, ty * k + oy * lean, tz * k + oz * lean, floor(chance() * 4), sx / sl, sy / sl, sz / sl, chance());
     }
   }
   return Float32Array.from(list);

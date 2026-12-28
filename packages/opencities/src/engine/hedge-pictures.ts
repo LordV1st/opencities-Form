@@ -10,7 +10,9 @@ type Chance = () => number;
 const { PI, abs, ceil, cos, floor, max, min, round, sin } = Math;
 /** Numbers that look like chance, and are the same every time. */
 export function chanceOf(seed: number): Chance { let s = (seed * 2654435761) >>> 0 || 1; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-const canvasOf = (wide: number, high = wide) => { const c = document.createElement("canvas"); c.width = wide; c.height = high; return c; };
+const canvasOf = (size: number) => { const c = document.createElement("canvas"); c.width = c.height = size; return c; };
+/** How many leaves are placed before the page gets a turn again. A phone needs a few milliseconds for them. */
+const AT_ONCE = 600;
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 /** A color, lighter or darker. */
 const shade = (hex: string, by: number) => `rgb(${rgb(hex).map((v) => round(min(255, v * by))).join(",")})`;
@@ -25,7 +27,7 @@ function outline(g: Pen, kind: HedgeKind["leaf"]["outline"], l: number, w: numbe
   g.closePath();
 }
 /** One leaf, or a small spray of needles or scales. `light` says how much light it gets, and `px` is how many pixels a meter has. */
-function leaf(g: Pen, { leaf: { outline: form, long, wide }, wood }: HedgeKind, color: string, light: number, px: number, chance: Chance) {
+function leaf(g: Pen, { leaf: { outline: form, long, wide } }: HedgeKind, color: string, light: number, px: number, chance: Chance) {
   const l = long * px, w = l * wide;
   if (form === "needle") {
     // A twig with needles on both sides, lighter toward its tip
@@ -54,7 +56,7 @@ function leaf(g: Pen, { leaf: { outline: form, long, wide }, wood }: HedgeKind, 
   const pale = form === "lobed"; g.strokeStyle = shade(color, light * (pale ? 1.5 : 0.72)); g.lineWidth = max(0.6, l * 0.022); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -l * 0.94);
   if (pale) for (const s of [-1, 1]) { g.moveTo(0, -l * 0.04); g.lineTo(s * w * 0.4, -l * 0.3); g.moveTo(0, -l * 0.16); g.lineTo(s * w * 0.28, -l * 0.66); }
   else if (form === "oval") for (let i = 1; i < 6; i++) for (const s of [-1, 1]) { const y = -l * i * 0.145; g.moveTo(0, y); g.lineTo(s * w * 0.44 * sin((PI * (i + 1.2)) / 7.6), y - l * 0.13); }
-  g.stroke(); g.strokeStyle = shade(wood, light);
+  g.stroke();
 }
 /** Small pictures of single leaves in each color of a kind. Placing a finished picture is much faster than drawing a leaf thousands of times. */
 function stamps(kind: HedgeKind, light: number, px: number, chance: Chance) {
@@ -64,8 +66,8 @@ function stamps(kind: HedgeKind, light: number, px: number, chance: Chance) {
 /** How much of a square a leaf of this kind covers, in square meters. */
 const covers = ({ leaf: { outline: form, long, wide } }: HedgeKind) => (form === "needle" ? long * long * 2.4 : form === "round" ? long * long * 2.2 : form === "scale" ? long * long * 0.24 : long * long * wide * 0.7);
 
-/** The leaves on the face of a clipped hedge, from the dark inside to those in the light. The picture repeats without a seam. */
-export function matOf(kind: HedgeKind, size: number) {
+/** The leaves on the face of a clipped hedge, from the dark inside to those in the light. The picture repeats without a seam. It is drawn in short steps. */
+export function* matOf(kind: HedgeKind, size: number) {
   const c = canvasOf(size), g = c.getContext("2d")!, px = size / MAT, chance = chanceOf(kind.colors.length * 97 + round(kind.leaf.long * 1e4));
   g.fillStyle = kind.inside; g.fillRect(0, 0, size, size);
   /** Draws something at a spot, and again where it leaves the picture on the other side. */
@@ -78,6 +80,7 @@ export function matOf(kind: HedgeKind, size: number) {
     twigs(round((60 + 420 * kind.bare) * (0.4 + 0.6 * t)), light);
     for (let n = round(all * (0.95 - 0.3 * t) * (1 - 0.72 * kind.bare)); n > 0; n--) {
       const s = list[floor(chance() * list.length)], a = kind.leaf.outline === "scale" ? (chance() - 0.5) * 1.1 : kind.leaf.outline === "lobed" ? PI + (chance() - 0.5) * 2.4 : (chance() - 0.5) * 2 * PI * 0.8, k = 0.72 + 0.4 * chance();
+      if (n % AT_ONCE === 0) yield;
       around(chance() * size, chance() * size, high, () => { g.rotate(a); g.scale(k * (0.55 + 0.45 * chance()), k); g.drawImage(s, -half, 3 - high); });
     }
   }
@@ -85,7 +88,7 @@ export function matOf(kind: HedgeKind, size: number) {
 }
 
 /** Shoots with their leaves, cut out, that stand a little out of a hedge. Each grows from the middle of the lower edge of its field. */
-export function shootsOf(kind: HedgeKind, size: number) {
+export function* shootsOf(kind: HedgeKind, size: number) {
   const c = canvasOf(size), g = c.getContext("2d")!, field = size / SHOOTS, px = field / kind.shoot, chance = chanceOf(kind.colors.length * 31 + round(kind.leaf.long * 3e4)), lights = [0.72, 0.95, 1.14].map((l) => stamps(kind, l, px, chance)), { outline: form, long } = kind.leaf;
   const step = form === "needle" || form === "round" ? long * 1.5 : form === "scale" ? long * 0.42 : long * (0.42 + 0.5 * kind.bare), fan = 5;
   for (let f = 0; f < SHOOTS * SHOOTS; f++) {
@@ -101,6 +104,7 @@ export function shootsOf(kind: HedgeKind, size: number) {
       }
     }
     g.restore();
+    yield;
   }
   return c;
 }

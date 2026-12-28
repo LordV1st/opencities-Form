@@ -30,6 +30,16 @@ Estimates are the hours of the town's counts except Am Landhagen, which follow t
 
 Other estimates are the lamps in the list `usual`, the heights of the other lamps, and how everything looks.
 
+## Power lines
+
+`power-scan.json` holds what was measured, and `npm run power` joins it with the map:
+
+- **Pylons, arms and wires:** measured in the [3D-Messdaten](https://www.opengeodata.nrw.de/produkte/geobasis/hm/3dm_l_las/3dm_l_las/) of Geobasis NRW, flown on March 16, 2024, and in the northeast in December 2022, Datenlizenz Deutschland Zero 2.0.
+- **Voltage, operators, connections and numbers of pylons:** [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0, read on December 28, 2026.
+- **The insulators of the railway's line** follow photos that LordV1st took beside the Stadtwerke in December 2026, which aren't in this repository.
+
+Estimates are the color of the steel, the bars between the corners of a pylon, and the insulators of the other lines. Missing are lines below 110 kilovolts, cables in the ground and what stands inside the substations.
+
 ## The railway
 
 `rails.json` is drawn by `site/scripts/art/oelde-rails.mjs`:
@@ -137,11 +147,11 @@ Estimates are the paving of the courtyard and the sides of the brewhouse and the
 
 ## Twelve homes between Zur Polterkuhle and Otfried-Preußler-Straße
 
-Twelve ordinary homes with six garages are drawn by `site/scripts/art/oelde-polterkuhle.mjs`, and the hedges, fences and beds in front of them by `oelde-polterkuhle-gaerten.mjs`. Lamps and young trees are in `extras/polterkuhle-oelde.json`. All of it was checked on December 28, 2026:
+Twelve ordinary homes with six garages are drawn by `site/scripts/art/oelde-polterkuhle.mjs`, and the fences, walls and beds in front of them by `oelde-polterkuhle-gaerten.mjs`. Lamps and young trees are in `extras/polterkuhle-oelde.json`, and hedges in the three files `extras/hecken-*.json`. All of it was checked on December 28, 2026:
 
 - **Outlines:** [OpenStreetMap](https://www.openstreetmap.org/copyright), ODbL 1.0.
 - **Heights and roofs:** the [3D buildings (LoD2)](https://www.bezreg-koeln.nrw.de/geobasis-nrw/produkte-und-dienste/3d-gebaeudemodelle) of Geobasis NRW, Datenlizenz Deutschland Zero 2.0.
 - **Chimneys, roof windows, solar panels, hedges and the islands in the roadway:** the aerial photo of Geobasis NRW, March 2026, 10 cm to a dot, Datenlizenz Deutschland Zero 2.0.
 - **Walls, windows, doors, colors and fences:** a private recording from the street, December 2026. It was only looked at and measured. It isn't published, and nothing of it is in this repository.
 
-Estimates are every wall that can't be seen from the street, what cars and hedges hide, and each single shrub. The `notes` of each building name its own. These are private homes: they are only called "Haus", and house numbers, cars, decorations and what people left outside are left out.
+Estimates are every wall that can't be seen from the street, what cars and hedges hide, and each single shrub. So are the kinds of most hedges: only beech and ivy could be told for sure. The `notes` of each building name its own. These are private homes: they are only called "Haus", and house numbers, cars, decorations and what people left outside are left out.

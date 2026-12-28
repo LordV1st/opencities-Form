@@ -46,7 +46,7 @@ function north(Y, light) {
     const q = at(11); bed(q, [[0.1, -0.5], [7.4, -0.3], [5, -2.8], [0.1, -2.8]], 0.55, LOOK.twigs, 9, 12); bed(q, [[-7.6, -0.5], [-1.9, -0.5], [-1.9, -2.8], [-7.4, -3.4]], 0.5, LOOK.twigs, 8, 13); if (!light) for (const p of [[6.1, 0.6], [6.6, 1.1], [7.1, 1.5]]) Y.tuft(q(p), 1.8, 1.7, { look: LOOK.straw, turn: p[0] * 50 });
   }
   { // Across the street: cages full of slate between pieces of a hedge, pale gravel under clipped balls, and red boards behind the driveway
-    const q = ([e, n]) => [e + 439000 - EAST, n + 5740000 - NORTH]; for (const list of [[[889, 1057.7], [892, 1057.7]], [[895.4, 1057.75], [898.2, 1057.8]], [[886.6, 1059], [885.1, 1060.8], [885.1, 1062.2]]]) stack(q, list, 1.65, SLATE, { cage: true });
+    const q = turned(439000 - EAST, 5740000 - NORTH); for (const list of [[[889, 1057.7], [892, 1057.7]], [[895.4, 1057.75], [898.2, 1057.8]], [[886.6, 1059], [885.1, 1060.8], [885.1, 1062.2]]]) stack(q, list, 1.65, SLATE, { cage: true });
     if (!light) Y.area([LOOK.pale[0], "#cfcdc4"], rect(884.8, 1066.8, 885.7, 1077).map(q), 0.03); boards(q, [[889.4, 1082.7], [893.4, 1082.7]], 1.8, "#94503c", { every: 2, high: 0.1 });
   }
   for (const { p, shape } of TREES) if (!shape) island(p);

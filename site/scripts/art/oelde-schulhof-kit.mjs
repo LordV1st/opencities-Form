@@ -26,7 +26,8 @@ const stacked = (w, h, k) => {
     }
     y += high;
   }
-  return fromSvg(w, h, `<rect width="${w}" height="${h}" fill="#3b3a38"/>${out.join("")}`);
+  const made = fromSvg(w, h, `<rect width="${w}" height="${h}" fill="#3b3a38"/>${out.join("")}`);
+  return async () => ({ ...(await made()), repeats: true });
 };
 /** The pictures, by number. A model's file holds only those it shows. */
 const P = { wire: 0, sand: 1, chips: 2, log: 3, hedge: 4, slabs: 5, red: 6, ketteler: 7, clay: 8, grass: 9, strumpf: 10, asphalt: 11, setts: 12, paint: 13, turf: 14, sedum: 15, straw: 16, twigs: 17, stones: 18 };
@@ -50,8 +51,6 @@ const firm = (look) => (look[0] === PICTURE ? look : pic(P.paint, look[1], look[
 export const stones = (tint, usual) => pic(P.stones, usual, STONE, tint);
 /** Wire mesh or a net in one color. */
 export const wire = (color) => pic(P.wire, color, METAL, color);
-/** The leaves of a hedge in another color, by `tint`. `usual` is the color it has from far away. */
-export const foliage = (tint, usual) => pic(P.hedge, usual, DULL, tint);
 
 /** Corners along a part of a circle, from one angle to another in degrees. */
 export const arc = (x, y, r, from, to, n = 12) => Array.from({ length: n + 1 }, (_, i) => { const a = rad(from + ((to - from) * i) / n); return [x + r * cos(a), y + r * sin(a)]; });
@@ -184,8 +183,8 @@ function yard(site, m, fine) {
     },
     /** A wall with its top at one height of the site. */
     retain: (look, list, wide, z) => list.slice(1).forEach((b, i) => { const a = list[i], l = hypot(b[0] - a[0], b[1] - a[1]), t = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], e = wide / 2; for (const [p, q] of split(a, b, 4)) m.box(look, [[p, 1], [q, 1], [q, -1], [p, -1]].map(([c, k]) => flat([c[0] - t[1] * e * k, c[1] + t[0] * e * k])), min(high(p), high(q)) - 0.4, max(z + zero, min(high(p), high(q)) + 0.12)); }),
-    /** A clipped hedge. */
-    hedge: (list, { wide = 0.8, tall = 1.1, closed = false, look = LOOK.hedge } = {}) => (closed ? [...list, list[0]] : list).slice(1).forEach((b, i) => { const a = list[i], l = hypot(b[0] - a[0], b[1] - a[1]), t = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], e = wide / 2; for (const [p, q] of split(a, b, 2.4)) { const h = (high(p) + high(q)) / 2; m.rock(look, [[p, 1], [q, 1], [q, -1], [p, -1]].map(([c, k]) => flat([c[0] - t[1] * e * k, c[1] + t[0] * e * k])), h - 0.25, h + tall, { rough: 0.1, top: 0.06, step: 0.8, size: 1.2 }); } }),
+    /** A clipped hedge, or a wall in another `look`. The picture on it covers `size` meters. */
+    hedge: (list, { wide = 0.8, tall = 1.1, closed = false, look = LOOK.hedge, rough = 0.1, top = 0.06, size = 1.2 } = {}) => (closed ? [...list, list[0]] : list).slice(1).forEach((b, i) => { const a = list[i], l = hypot(b[0] - a[0], b[1] - a[1]), t = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], e = wide / 2; for (const [p, q] of split(a, b, 2.4)) { const h = (high(p) + high(q)) / 2; m.rock(look, [[p, 1], [q, 1], [q, -1], [p, -1]].map(([c, k]) => flat([c[0] - t[1] * e * k, c[1] + t[0] * e * k])), h - 0.25, h + tall, { rough, top, step: 0.8, size }); } }),
     /** A small house, such as a shed or a den, with a gabled roof whose ridge runs along its u axis. */
     hut: (x, y, turn, w, d, { tall = 1.5, top = tall + 0.6, wall = LOOK.wood, roof = [DULL, "#7c4a3c"], door = true, eaves = 0.2 } = {}) => { const q = turned(x, y, turn), [a, b] = [w / 2, d / 2], h = high([x, y]), A = (u, v, z) => [...flat(q([u, v])), h + z], inner = A(0, 0, tall / 2); box(wall, q, [-a, -b, -0.2], [a, b, tall]); for (const u of [-a, a]) m.tri(wall, [A(u, -b, tall), A(u, b, tall), A(u, 0, top)], { out: inner }); const drop = (top - tall) / b; for (const s of [-1, 1]) { m.quad(roof, [A(-a - eaves, 0, top + 0.03), A(a + eaves, 0, top + 0.03), A(a + eaves, s * (b + eaves), tall - eaves * drop + 0.03), A(-a - eaves, s * (b + eaves), tall - eaves * drop + 0.03)]); m.quad(roof, [A(-a - eaves, 0, top - 0.02), A(a + eaves, 0, top - 0.02), A(a + eaves, s * (b + eaves), tall - eaves * drop - 0.02), A(-a - eaves, s * (b + eaves), tall - eaves * drop - 0.02)], { out: A(0, 0, 90) }); } if (door) box([DULL, "#3f3a35"], q, [-0.4, b, 0], [0.4, b + 0.02, min(1.95, tall - 0.12)]); },
     bin: (x, y, look = LOOK.green) => rod(look, [[x, y, -0.05], [x, y, 0.9]], 0.2, { sides: 9 }),

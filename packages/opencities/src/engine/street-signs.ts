@@ -70,8 +70,8 @@ const town = (g: Pen, [name, ...more]: string[], over: boolean) => {
   words(g, name, 50, more.length > 1 ? 34 : 40, 25, 84, BLACK, 600, t); more.forEach((text, i) => words(g, text, 50, (more.length > 1 ? 63 : 72) + i * 19, 10.5, 84, BLACK, 600, t));
 };
 
-/** Every sign that can be drawn: its size in meters, and its face. `text` holds the words of a sign that has some, such as the name of a town, and `low` is how far above the ground one begins that doesn't stand over people's heads. */
-export const SIGNS: Record<string, { size: [wide: number, high: number]; low?: number; draw(g: Pen, text: string[]): void }> = {
+/** Every sign that can be drawn: its size in meters, and its face. `text` holds the words of a sign that has some, such as the name of a town, and `low` is how far above the ground one begins that doesn't stand over people's heads. One with two `posts` hangs between them. */
+export const SIGNS: Record<string, { size: [wide: number, high: number]; low?: number; posts?: 2; draw(g: Pen, text: string[]): void }> = {
   "138-10": { size: [0.9, 0.79], draw(g) { triangle(g, false); bike(g, 50, 65, 42, BLACK); } },
   "205": { size: [0.9, 0.79], draw(g) { triangle(g, true); } },
   "206": { size: [0.9, 0.9], draw(g) { const eight = (r: number) => [0, 1, 2, 3, 4, 5, 6, 7].map((i) => { const a = (Math.PI / 4) * (i + 0.5); return [50 + (r * Math.cos(a)) / Math.cos(Math.PI / 8), 50 + (r * Math.sin(a)) / Math.cos(Math.PI / 8)] as [number, number]; }); g.fillStyle = WHITE; path(g, eight(49.5)); g.fill(); g.fillStyle = RED; path(g, eight(46.5)); g.fill(); words(g, "STOP", 50, 52, 34, 78, WHITE, 700, 1.25); } },
@@ -88,8 +88,8 @@ export const SIGNS: Record<string, { size: [wide: number, high: number]; low?: n
   "274.1": { size: [0.75, 0.75], draw(g) { plate(g, WHITE, BLACK); g.save(); g.translate(18, 6); g.scale(0.64, 0.64); ring(g); words(g, "30", 50, 53, 46, 58, BLACK, 700, 1.12); g.restore(); words(g, "ZONE", 50, 84, 22, 76, BLACK, 700); } },
   "306": { size: [0.84, 0.84], draw(g) { soft(g, [[50, 3], [97, 50], [50, 97], [3, 50]], WHITE, 1.6); g.strokeStyle = BLACK; g.lineWidth = 1; path(g, [[50, 5], [95, 50], [50, 95], [5, 50]]); g.stroke(); soft(g, [[50, 19], [81, 50], [50, 81], [19, 50]], YELLOW, 1); } },
   "350": { size: [0.63, 0.63], draw(g) { plate(g, BLUE, WHITE); g.fillStyle = WHITE; path(g, [[50, 13], [90, 84], [10, 84]]); g.fill(); walker(g, 50, 53, 43, BLACK); for (const x of [23, 37, 51, 65]) { g.fillStyle = BLACK; path(g, [[x, 82], [x + 3, 75], [x + 10, 75], [x + 9, 82]]); g.fill(); } } },
-  "310": { size: [1.05, 0.7], draw(g, text) { town(g, text, false); } },
-  "386.3": { size: [3.2, 2.2], draw(g, [name = ""]) { plate(g, BROWN, WHITE, 100, 69); const parts = name.split(" "), rows = parts.length > 1 ? [parts.slice(0, -1).join(" "), parts.at(-1)!] : [name]; rows.forEach((r, i) => words(g, r, 50, 50 + (i - (rows.length - 1) / 2) * 26, 15, 80, WHITE, 600, 100 / 69)); } },
+  "310": { size: [1.05, 0.7], low: 1.7, posts: 2, draw(g, text) { town(g, text, false); } },
+  "386.3": { size: [3.2, 2.2], low: 1.5, posts: 2, draw(g, [name = ""]) { plate(g, BROWN, WHITE, 100, 69); const parts = name.split(" "), rows = parts.length > 1 ? [parts.slice(0, -1).join(" "), parts.at(-1)!] : [name]; rows.forEach((r, i) => words(g, r, 50, 50 + (i - (rows.length - 1) / 2) * 26, 15, 80, WHITE, 600, 100 / 69)); } },
   /** The small striped beacon on an island in the roadway, which people pass on its right. */
   "605": { size: [0.25, 0.5], low: 0.45, draw(g) { g.fillStyle = WHITE; g.beginPath(); g.roundRect(0, 0, 100, 100, [16, 8]); g.fill(); g.save(); g.beginPath(); g.roundRect(4, 2, 92, 96, [14, 7]); g.clip(); g.fillStyle = RED; path(g, [[16, 0], [100, 0], [100, 47]]); g.fill(); path(g, [[0, 53], [84, 100], [0, 100]]); g.fill(); g.restore(); } },
   "1020-30": { size: [0.6, 0.33], draw(g) { said(g, 55, "Anlieger", "frei"); } },
