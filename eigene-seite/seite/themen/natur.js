@@ -40,8 +40,10 @@ export const natur = {
       note: `Ein Feld ${TAP}, um seine Termine in beiden Jahren zu sehen.`,
     };
   },
+  // Someone may tap a field before the calendar is there.
+  find: (f) => wanted().then(() => f, () => null),
   card(f) {
-    const known = file && code.fieldOf(file, f.kind), size = ["Größe", `${number(f.area, 1)} Hektar`];
+    const known = code.fieldOf(file, f.kind), size = ["Größe", `${number(f.area, 1)} Hektar`];
     if (!known) return { name: f.crop, rows: [size], foot: "Für diese Pflanze gibt es in Stromberg keine Beobachtungen. Die Karte zeigt sie so, wie es zur Jahreszeit üblich ist." };
     const said = (at, year) => `${year} ${at === null ? "nicht notiert" : `am ${code.wordsOf(at)}`}`;
     return {

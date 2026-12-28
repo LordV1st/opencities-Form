@@ -7,7 +7,7 @@ import { LISTS } from "./listen.js";
 import { entriesOf, placesOf } from "./orte.js";
 import { SIGHTS } from "./ziele.js";
 import { plain, search } from "./suche.js";
-import { GROUPS, MENU, THEMES, fitting } from "./themen.js";
+import { answering, GROUPS, MENU, THEMES, fitting } from "./themen.js";
 import { weather } from "./wetterknopf.js";
 import { askCompass, canLocate, follow } from "./ortung.js";
 import { above, around as over, closest, facingOf, viewOf } from "./blick.js";
@@ -155,8 +155,8 @@ const tapped = async (theme, found, ...more) => {
   if (!thing) { quiet(); return theme.closed?.(city); }
   inform(() => { const { note, ...card } = theme.card(thing, city, { visit: (id) => visitIn(theme, id) }); return { ...card, what: note, theme, more: [...(theme.close ? [{ name: theme.close, press: () => goTo(theme.visit(city, thing.id)) }] : []), ...(active === theme && theme.next ? [{ name: theme.more, press: () => nextOf(theme) }] : [])] }; });
 };
-/** What the map tells about taps. Several themes may hear the same, and then the one that is on answers. */
-const hears = Object.fromEntries(THEMES.filter((t) => t.taps).map((t) => [t.taps, (...told) => tapped(active?.taps === t.taps ? active : t, ...told)]));
+/** What the map tells about taps, and who answers. */
+const hears = Object.fromEntries(THEMES.filter((t) => t.taps).map(({ taps }) => [taps, (...told) => tapped(answering(taps, active), ...told)]));
 THEMEN.body = () => [make("p", "Es ist immer nur ein Thema eingeschaltet.", { className: "note" }), ...GROUPS.flatMap(([group, title]) => {
   const own = MENU.filter((t) => t.group === group), grid = make("div", "", { className: "tiles" });
   for (const theme of own) {

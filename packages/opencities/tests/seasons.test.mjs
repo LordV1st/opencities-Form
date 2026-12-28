@@ -43,6 +43,12 @@ test("rape turns yellow after its first flower opens, whenever that is", () => {
   }
 });
 
+test("a day that a calendar names counts, also where none is usual", () => {
+  const rape = (over) => yellow(look("rape", 150, { bloom: 108, over }).main);
+  assert.ok(rape(160) > rape(undefined) * 1.5, "it blooms until the day that the calendar says");
+  assert.notDeepEqual(look("beet", 170, { shoot: 150, ear: 160 }), look("beet", 170));
+});
+
 test("grain stands until the day of its harvest, and is stubble from then on", () => {
   for (const kind of ["wheat", "barley", "rye", "oats"]) {
     const before = look(kind, 199, { cut: 200 }), after = look(kind, 200, { cut: 200 });
@@ -77,8 +83,9 @@ test("trees take the dates that are known, and usual ones for the rest", () => {
   assert.deepEqual(trees.birch, { leaf: 92, color: 280, fall: 292 });
   assert.equal(Object.keys(trees).length, 9);
   // Whoever knows only one day gets the others around it, and no tree loses its leaves before they turn.
-  const some = leavesOn({ day: 40, trees: { oak: { leaf: 120 }, beech: { color: 300 }, lime: { leaf: undefined } } }).trees;
+  const some = leavesOn({ day: 40, trees: { oak: { leaf: 120 }, beech: { color: 300 }, birch: { fall: 270 }, lime: { leaf: undefined } } }).trees;
   assert.deepEqual([some.oak, some.beech, some.lime], [{ ...trees.oak, leaf: 120 }, { ...trees.beech, color: 300, fall: 300 + trees.beech.fall - trees.beech.color }, trees.lime]);
+  assert.ok(some.birch.fall === 270 && some.birch.color > 255 && some.birch.color < 265);
   for (const { leaf, color, fall } of Object.values(trees)) assert.ok(leaf > 60 && leaf < 140 && color > 240 && fall > color && fall < 340);
 });
 

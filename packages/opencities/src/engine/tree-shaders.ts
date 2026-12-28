@@ -48,15 +48,17 @@ const inYear = /* glsl */ `
   /** The color of a leaf on that day. The second number runs from 0 to 1, because the leaves of a tree don't all turn at once. */
   vec3 colored(vec3 leaf, float which) {
     float much = dot(leaf, vec3(0.3, 0.59, 0.11));
-    // In their pictures the leaves of young trees are nearly gray. Beside trees that just turned green they would look dead.
-    leaf = mix(much * vec3(0.98, 1.09, 0.62), leaf, clamp((leaf.g - leaf.r) / (0.1 * leaf.r + 0.0001), 0.0, 1.0));
     vec3 turned = much * mix(vAutumn, vAutumn * vec3(1.1, 0.9, 0.86), vYear.w);
     return mix(leaf * mix(vec3(1.0), vec3(1.32, 1.34, 0.98), vYear.y), turned, smoothstep(which * 0.5, which * 0.5 + 0.5, vYear.z));
   }
   /** Wood in winter, a little lighter where the sky reaches it. */
   vec3 wood(float much) { return vec3(0.47, 0.42, 0.375) * (0.75 + 0.5 * much); }
-  /** What shows of a leaf on that day: how much of the color is a leaf and not wood, its number for the colors, how much of it is there, and how much light its branch gets. */
-  vec3 dressed(vec3 paint, float green, float which, float stays, float open) { return mix(paint, mix(wood(open), colored(paint, which), stays), green); }
+  /** What shows on that day of a color in a tree's picture: with the tint of its kind, how much of it is a leaf and not wood, its number for the colors, how much of it is there, and how much light its branch gets. */
+  vec3 dressed(vec3 paint, vec3 tint, float green, float which, float stays, float open) {
+    // In their pictures the leaves of young trees are nearly gray. Beside trees that just turned green they would look dead.
+    vec3 fresh = mix(dot(paint, vec3(0.3, 0.59, 0.11)) * vec3(0.98, 1.09, 0.62), paint, clamp((paint.g - paint.r) / (0.1 * paint.r + 0.0001), 0.0, 1.0));
+    return mix(tinted(paint, tint), mix(wood(open), colored(tinted(fresh, tint), which), stays), green);
+  }
   /** Whether a leaf is there. */
   float there(float which) { return smoothstep(which * 0.8, which * 0.8 + 0.2, vYear.x); }
   /** Branches that fan out from a spot below the crown and part on the way. The spot counts from there in heights of the tree, and the second number is how wide a pixel is. */
@@ -236,7 +238,7 @@ export const closeTreeFragment = /* glsl */ `
       vec2 size = vec2(textureSize(uBoughs, 0)), sheet = vec2(uKinds, 2.0);
       float green = leafy(bough.rgb); which = dice(floor(vLeaf.xy * size / 9.0));
       float stays = mix(1.0, there(which), green); left = mix(vYear.x, stays, green);
-      paint = dressed(paint, green, which, stays, 0.5);
+      paint = dressed(bough.rgb, vTint, green, which, stays, 0.5);
       if (stays < 1.0) cover *= max(stays, (1.0 - vYear.x) * branches((fract(vLeaf.xy * sheet) - vec2(0.5, 0.0)) * 0.9, length(texel / size * sheet)));
       #endif
     } else { paint = vBark.rgb * bark * 1.7; n = normalize(n * 0.5 + normalize(vNormal2)); }
@@ -250,7 +252,7 @@ export const closeTreeFragment = /* glsl */ `
     if (vOwn < 1.0 && vLeaf.z > 0.5) {
       vec3 l; vec4 was = seen(l), then = vec4(tinted(was.rgb, vTint), 1.0);
       #ifdef YEAR
-      then.rgb = dressed(then.rgb, leafy(was.rgb), which, left, 0.5);
+      then.rgb = dressed(was.rgb, vTint, leafy(was.rgb), which, left, 0.5);
       #endif
       color = mix(lit(then.rgb, fromLit(l, vTurn.xy), l.g, vTurn.z, vSunny, eye), color, vOwn);
     }
@@ -312,7 +314,7 @@ export const cardFragment = /* glsl */ `
     // Leaves come and go in tufts. Where a tree is too small on the screen for them, all of it changes a little.
     float green = leafy(s.rgb), px = length(fwidth(vCard.xy)) * 0.7, tiny = smoothstep(0.006, 0.014, px), which = 0.5, stays = vYear.x;
     if (tiny < 1.0) { which = mix(tufts(vCard.xy * 34.0) * 0.6 + tufts(vCard.yx * 81.0) * 0.4, 0.5, tiny); stays = mix(there(which), vYear.x, tiny); }
-    paint = dressed(paint, green, which, stays, l.g);
+    paint = dressed(s.rgb, vTint, green, which, stays, l.g);
     if (stays < 1.0) {
       // From the side no branch hangs down, and from above they go everywhere.
       vec2 crown = vCard.xy + vec2(0.0, 0.26 * vCard.z);

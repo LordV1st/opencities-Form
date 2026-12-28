@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 globalThis.AUSBLICK = true;
-const { GROUPS, MENU, THEMES, fitting } = await import("./seite/themen.js");
+const { GROUPS, MENU, THEMES, answering, fitting } = await import("./seite/themen.js");
 const { nearest } = await import("./seite/themen/naechste.js");
 const { LINE_COLORS } = await import("../packages/opencities/src/engine/buses.ts");
 const html = readFileSync(new URL("./seite/index.html", import.meta.url), "utf8");
@@ -39,6 +39,11 @@ test("only themes that fit are suggested, in the order of the menu", () => {
   const theme = (id, fits) => ({ id, near: () => fits }), all = [theme("a", 0.6), theme("b", 0.2), theme("c", 5), theme("d", 0.9), theme("e", 0.7), { id: "f" }];
   assert.deepEqual(fitting(all, {}, null, 3).map((t) => t.id), ["c", "d", "e"]);
   assert.deepEqual(fitting(all, {}, null, 9).map((t) => t.id), ["a", "c", "d", "e"]);
+});
+
+test("a tap is answered by the theme that is on, and without one by the first that listens", () => {
+  const [felder, natur, wind] = ["felder", "natur", "wind"].map((id) => THEMES.find((t) => t.id === id));
+  assert.deepEqual([null, wind, felder, natur].map((active) => answering("onField", active).id), ["felder", "felder", "felder", "natur"]);
 });
 
 test("the next one is the nearest that nobody has seen yet", () => {

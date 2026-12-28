@@ -35,8 +35,8 @@ export function leadOf({ signs }, day) {
 }
 
 /** The moments of a crop's year that its card names, with the entries that hold for each kind of field. */
-const SERIES = { wheat: ["wheat", "Winterweizen"], barley: ["barley", "Wintergerste"], rye: ["rye", "Winterroggen"], oats: ["oats", "Hafer"], maize: ["maize", "Mais"], rape: ["rape", "Winterraps"], beet: ["beet", "Rüben"], meadow: ["grass", "Grünland"], ley: ["grass", "Grünland"] };
-const MOMENTS = [["bloom", "Blüte"], ["ear", "Ähren"], ["ripe", "Reife"], ["silage", "Erster Schnitt"], ["hay", "Erstes Heu"], ["cut", "Ernte"], ["sown", "Aussaat"]];
+const SERIES = { wheat: ["wheat", "Winterweizen"], barley: ["barley", "Wintergerste"], rye: ["rye", "Winterroggen"], oats: ["oats", "Hafer"], maize: ["maize", "Mais"], rape: ["rape", "Winterraps"], beet: ["beet", "Rüben"], meadow: ["grass", "Grünland"], ley: ["grass", "Grünland"], orchard: ["cherry", "Süßkirschen"] };
+const MOMENTS = [["bloom", "Blüte"], ["over", "Ende der Blüte"], ["ear", "Ähren"], ["ripe", "Reife"], ["silage", "Erster Schnitt"], ["hay", "Erstes Heu"], ["cut", "Ernte"], ["sown", "Aussaat"]];
 /** What the calendar says about a kind of field: the crop that was watched, and for each moment its day in both years, or null where nobody wrote it down. */
 export function fieldOf({ signs }, kind) {
   if (!SERIES[kind]) return null;

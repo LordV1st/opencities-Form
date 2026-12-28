@@ -106,9 +106,10 @@ function whole(kind: CropName, stages: Stages = {}): Required<Stages> {
   if (known.length) for (const n of names) {
     const nearest = (way: (k: keyof Stages) => number) => known.reduce((best, k) => (way(k) < way(best) ? k : best));
     const before = nearest((k) => until(usual[k]!, usual[n]!)), after = nearest((k) => until(usual[n]!, usual[k]!)), gone = until(usual[before]!, usual[n]!), all = until(usual[before]!, usual[after]!);
-    full[n] = stages[n] ?? 1 + ((stages[before]! + (all ? (gone / all) * until(stages[before]!, stages[after]!) : gone) - 1) % YEAR);
+    full[n] = 1 + ((stages[before]! + (all ? (gone / all) * until(stages[before]!, stages[after]!) : gone) - 1) % YEAR);
   }
-  // What has no such stage gets a number all the same. Only the kinds that have it are drawn with it.
+  // A calendar may also name a stage that has no usual day here. What nobody named gets a number all the same, and only the kinds that have it are drawn with it.
+  for (const [n, day] of Object.entries(stages) as [keyof Stages, number | undefined][]) if (day !== undefined) full[n] = day;
   return { shoot: full.up! + 26, ear: full.up! + 62, ripe: full.cut! - 6, over: (full.bloom ?? 102) + 28, ...full } as Required<Stages>;
 }
 /** Puts the frames of a year in order, beginning with the first. Where a stage came unusually early, the frames around it move closer together. */
@@ -135,8 +136,8 @@ export function dressOn({ day, crops }: Calendar): Dress {
   // The barley that gets bales is barley all the same.
   return { ...looks, other: spring.other, cut: looks.barley };
 }
-/** The dates of every tree. Where a color is known and the fall isn't, the leaves fall as long after it as usual. */
-export const leavesOn = ({ day, trees = {} }: Calendar): Year => ({ day, trees: Object.fromEntries((Object.entries(TREES) as [TreeName, Leafing][]).map(([name, usual]) => { const { leaf = usual.leaf, color = usual.color, fall = color + usual.fall - usual.color } = trees[name] ?? {}; return [name, { leaf, color, fall }]; })) as Year["trees"] });
+/** The dates of every tree. Where only one of its color and its fall is known, the other one is as far away as usual. */
+export const leavesOn = ({ day, trees = {} }: Calendar): Year => ({ day, trees: Object.fromEntries((Object.entries(TREES) as [TreeName, Leafing][]).map(([name, usual]) => { const own = trees[name] ?? {}, turns = usual.fall - usual.color, { leaf = usual.leaf, color = own.fall === undefined ? usual.color : own.fall - turns, fall = color + turns } = own; return [name, { leaf, color, fall }]; })) as Year["trees"] });
 
 /** Moves a place through the year. `fields` and `trees` show what they are given, and the trees go there step by step, because each of them has its own day. */
 export function seasonsOf(show: { fields: (dress: Dress | null) => void; trees: (year: Year | null) => void }) {

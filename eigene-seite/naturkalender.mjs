@@ -1,7 +1,7 @@
 // Reads when plants bloomed, turned green and were harvested around Stromberg, from the observers of the weather service, and writes naturkalender.json.
 //   node eigene-seite/naturkalender.mjs <number of the station> [folder]
 // The number is in PH_Beschreibung_Phaenologie_Stationen_Jahresmelder.txt at https://opendata.dwd.de/climate_environment/CDC/help/, as "Stromberg". A volunteer watches
-// there, so neither the number nor the spot belongs into this folder or onto the page. The files hold all of Germany, about 1.5 GB. The folder keeps the few lines of the
+// there, so neither the number nor the spot belongs into this folder or onto the page. The files hold all of Germany, about 1.5 GB. The folder keeps the few lines of each
 // station, and a second run reads them from there. Behind a proxy, Node needs NODE_USE_ENV_PROXY=1.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -52,7 +52,7 @@ export function daysOf(entries) {
 }
 
 const run = async () => {
-  const here = dirname(fileURLToPath(import.meta.url)), station = Number(process.argv[2]), folder = process.argv[3] ?? join(here, "../.cache/naturkalender");
+  const here = dirname(fileURLToPath(import.meta.url)), station = Number(process.argv[2]), folder = join(process.argv[3] ?? join(here, "../.cache/naturkalender"), String(station));
   if (!station) { console.error("Name the number of the station. The first lines of this file say where it is."); process.exit(1); }
   mkdirSync(folder, { recursive: true });
   const ask = async (url) => { const r = await fetch(url); if (!r.ok) throw new Error(`${url}: ${r.status}`); return r; };

@@ -86,7 +86,7 @@ test("the card of a field names what was watched, with gaps where there are some
   assert.deepEqual(moments[0][1], [140, 96]);
   assert.equal(moments[1][1][0], null);
   assert.equal(fieldOf(file, "asparagus"), null);
-  for (const kind of ["wheat", "barley", "rye", "oats", "maize", "beet", "meadow", "ley"]) assert.ok(fieldOf(file, kind).moments.length, kind);
+  for (const kind of ["wheat", "barley", "rye", "oats", "maize", "beet", "meadow", "ley", "orchard"]) assert.ok(fieldOf(file, kind).moments.length, kind);
 });
 
 test("the theme opens in April, follows the slider and the years, and takes everything back", async () => {
@@ -115,6 +115,12 @@ test("the theme opens in April, follows the slider and the years, and takes ever
   for (const year of [0, 1]) { panel().slider.sides[year].press(); for (let i = 0; i < DAYS; i += 5) { panel().slider.change(i); const p = panel(); assert.ok(p.text && p.items.length > 1 && p.items.length <= 8, natur.now()); } }
   natur.off(city);
   assert.equal(asked.at(-1), null);
+});
+
+test("a field that someone taps waits for the file", async () => {
+  const field = { crop: "Steinobst", kind: "orchard", area: 1 }, found = await natur.find(field);
+  assert.equal(found, field);
+  assert.deepEqual(natur.card(found).rows.slice(1), [["Blüte", "1976 am 19. April, 2026 am 29. März"], ["Ende der Blüte", "1976 am 10. Mai, 2026 am 23. April"]]);
 });
 
 test("someone who leaves before the file is there gets no calendar", async () => {

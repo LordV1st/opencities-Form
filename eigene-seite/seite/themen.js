@@ -22,6 +22,9 @@ const SOON = [].map((t) => ({ ...t, soon: true }));
 export const THEMES = [bus, tours, charge, a2, gehzeit, wind, solar, dach, felder, natur, age, zeit, grenze, bplan].filter((t) => typeof OHNE === "undefined" || !OHNE.includes(t.live));
 export const MENU = AUSBLICK ? [...THEMES, ...SOON] : THEMES;
 
+/** The theme that says what someone tapped. Several may hear the same. Then the one that is on answers, and without it the first of the menu. */
+export const answering = (taps, active) => (active?.taps === taps ? active : THEMES.find((t) => t.taps === taps));
+
 /** The themes that fit what the map shows right now, in the order of the menu, so that a button doesn't jump when the view moves a little. */
 export const fitting = (themes, view, city, most) => {
   const best = themes.map((theme) => [Math.min(1, theme.near?.(view, city) ?? 0), theme]).filter(([fits]) => fits >= 0.5).sort((a, b) => b[0] - a[0]).slice(0, most).map(([, t]) => t);

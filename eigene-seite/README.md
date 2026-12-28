@@ -125,7 +125,7 @@ Neue Informationen bekommen keinen eigenen Knopf, sondern eine Kachel unter „T
 | `group`, `icon`, `color` | Gruppe aus `GROUPS`, Symbol und Farbe der Kachel. Ein weißes Symbol muss darauf gut zu sehen sein |
 | `words` | Andere Wörter, unter denen die Suche das Thema findet |
 | `layer` | Der Teil der Karte, der dafür geladen sein muss, wie ihn `onLayer` nennt, oder `city`, wenn die Karte selbst reicht |
-| `taps` | Womit die Karte sagt, dass jemand etwas davon angetippt hat, etwa `onSolar`. Dann kommt `card`. Hören mehrere Themen auf dasselbe, antwortet das eingeschaltete |
+| `taps` | Womit die Karte sagt, dass jemand etwas davon angetippt hat, etwa `onSolar`. Dann kommt `card`. Hören mehrere Themen auf dasselbe, antwortet das eingeschaltete, und ist keines davon an, das erste im Menü |
 | `live` | Freiwillig: die Quelle in `live/quellen.js`, ohne die es das Thema nicht gibt |
 | `on(city)`, `off(city)` | Ein- und ausschalten. `on` darf Daten nachladen und gibt dann ein Promise zurück. `off` nimmt alles wieder von der Karte |
 | `near(view, city)` | Wie gut das Thema zum Ausschnitt passt. Ab 0,5 erscheint es als Vorschlag unter der Suche, höchstens drei auf einmal |
