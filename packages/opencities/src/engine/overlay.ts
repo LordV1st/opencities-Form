@@ -4,7 +4,7 @@ import { letGo } from "./corners.ts";
 import { dotsOf } from "./dots.ts";
 import { glowOf } from "./glow.ts";
 import { apart } from "./pick.ts";
-import { finer, inksOf, shapeOf, sidesOf, unevenOn, type Point, type Strip } from "./ribbon.ts";
+import { far, finer, inksOf, shapeOf, sidesOf, unevenOn, type Point, type Strip } from "./ribbon.ts";
 
 /** Something that holds for a whole area and not for one building in it, such as a number from a census. The color lies over everything there: ground, roofs, walls and trees. Areas may lie over each other and have any shape without holes. */
 export type Area = {
@@ -103,13 +103,18 @@ export function overlayOf({ ground, surface, scene, uniforms, scale, dense, spot
   };
   /** What stands over the areas: their light and their dots. */
   const raise = () => {
-    glow.show(areas.flatMap((a, i) => (a.glow ? [{ ...lay(a), tall: a.glow, color: a.color, of: whole(i) }] : [])));
+    glow.show(areas.flatMap((a, i) => {
+      if (!a.glow) return [];
+      const known = lay(a), { line } = known;
+      let along = 0;
+      return [{ ...known, shift: line.map((p, k) => (along += k ? far(p, line[k - 1]) : 0)), wide: a.glow, color: a.color, of: whole(i) }];
+    }));
     dots?.points.removeFromParent(); dots?.dispose(); dots = null;
     dotted = areas.flatMap((a, i) => (a.dot ? [i] : []));
     if (!dotted.length) return;
     dots = dotsOf({ dots: dotted.map((i) => {
       const { flat, middle: [x, y, z], glow = 0, dot, line, color } = areas[i], across = 2 * Math.max(...flat.map((p) => Math.hypot(p.x - x, p.z - z)));
-      return { at: new THREE.Vector3(x, y + Math.max(OVER, glow), z), wide: dot!, planned: false, ink: line ?? color, later: Math.max(1, across / SMALL) };
+      return { at: new THREE.Vector3(x, y + Math.max(OVER, glow), z), wide: dot!, planned: false, ink: line ?? color, later: Math.max(1, across / SMALL), of: whole(i) };
     }), from: DOTS, dense: uDense, asked: uOn, show: { value: 0 } });
     scene.add(dots.points);
   };
@@ -118,7 +123,7 @@ export function overlayOf({ ground, surface, scene, uniforms, scale, dense, spot
     const a = i === null ? undefined : areas[i], unseen = (a?: Area) => Boolean(a?.line && !a.much), had = chosen !== null && unseen(areas[chosen]);
     chosen = a ? i : null;
     uChosen.value = a?.line ? whole(i!) : -1;
-    dots?.choose(a ? dotted.findIndex((k) => whole(k) === whole(i!)) : -1);
+    dots?.choose(a ? whole(i!) : -1);
     if (had || unseen(a)) draw();
     frame = a && !a.line ? layer((into) => {
       const [mx, , mz] = a.middle;
@@ -164,8 +169,8 @@ export function overlayOf({ ground, surface, scene, uniforms, scale, dense, spot
     choose,
     /** The numbers of all areas at a spot in meters east and south of the middle, in the order of the list. A tap into the gap between two areas counts for the nearer one. */
     at(x: number, z: number) { const far = areas.map((a) => apart(a.flat.map((p) => ({ x: p.x, y: -p.z })), x, -z)), near = Math.min(GAP, ...far); return near < GAP ? far.flatMap((d, i) => (d === near ? [i] : [])) : []; },
-    /** The area whose dot is at a spot on the screen, in pixels from the top left. */
-    under(camera: THREE.PerspectiveCamera, spot: [px: number, py: number, width: number, height: number]) { const dot = dots?.under(camera, spot); return dot ? dotted[dot.i] : null; },
+    /** The area whose dot is at a spot on the screen, in pixels from the top left, and where on the ground its middle is. */
+    under(px: number, py: number, camera: THREE.PerspectiveCamera, width: number, height: number) { const hit = on ? dots?.under(camera, [px, py, width, height]) : null; return hit ? { area: dotted[hit.i], dot: new THREE.Vector3(...areas[dotted[hit.i]].middle) } : null; },
     /** `flow` is the time for what moves by itself. */
     step(dt: number, flow: number) {
       uDense.value = dense(); uOn.value += Math.sign(Number(on) - uOn.value) * Math.min(dt * 3, Math.abs(Number(on) - uOn.value));

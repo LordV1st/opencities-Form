@@ -46,8 +46,8 @@ const dotFragment = /* glsl */ `
     gl_FragColor = vec4(c, vShow * (1.0 - smoothstep(1.0 - 2.0 * w, 1.0, r)));
   }`;
 
-/** One dot: where it stands, how wide it is on the screen in pixels, whether its thing isn't built yet, and for a charging station the place of what it says in the list of its states. `ink` is its color, and with `later` it shows only from so many times as far away. */
-export type Dot = { at: THREE.Vector3; wide: number; planned: boolean; says?: number; ink?: string; later?: number };
+/** One dot: where it stands, how wide it is on the screen in pixels, whether its thing isn't built yet, and for a charging station the place of what it says in the list of its states. `ink` is its color, with `later` it shows only from so many times as far away, and dots with the same `of` are chosen together. */
+export type Dot = { at: THREE.Vector3; wide: number; planned: boolean; says?: number; ink?: string; later?: number; of?: number };
 type Host = { dots: Dot[]; /** They fade in between these distances from the camera, in meters. */ from: [number, number]; dense: THREE.IUniform<number>; /** How much of the dots shows, from 0 to 1. */ asked: THREE.IUniform<number>; /** The same for what isn't built yet. */ show: THREE.IUniform<number> };
 
 export function dotsOf({ dots, from, dense, asked, show }: Host) {
@@ -58,8 +58,8 @@ export function dotsOf({ dots, from, dense, asked, show }: Host) {
   points.frustumCulled = false; points.renderOrder = 22; points.visible = false;
   return {
     points,
-    /** Makes one golden, or none with -1. */
-    choose(chosen: number) { dots.forEach((_, i) => mark.setY(i, i === chosen ? 1 : 0)); mark.needsUpdate = true; },
+    /** Makes one golden, by its place in the list or by its `of`, or none with -1. */
+    choose(chosen: number) { dots.forEach(({ of }, i) => mark.setY(i, (of ?? i) === chosen ? 1 : 0)); mark.needsUpdate = true; },
     /** Changes what the dot of a charging station says. */
     say(i: number, says: number) { mark.setW(i, says); mark.needsUpdate = true; },
     /** The dot at a spot on the screen, in pixels from the top left. */

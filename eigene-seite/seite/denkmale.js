@@ -1,5 +1,5 @@
 // The listed monuments of Oelde, and the words for them. It works without the page, so it can be tested.
-import { beyondOf, inWords, number, ringOf, spanOf } from "./bau.js";
+import { beyondOf, inWords, number, ringOf, spanOf, TAP } from "./bau.js";
 
 /** How each kind looks. `glow` is light that rises from its outline, in meters, and `dot` a dot in pixels, for what is too small to see from afar. Graves have neither: they are no attraction. */
 export const LOOKS = {
@@ -9,18 +9,20 @@ export const LOOKS = {
   boden: { name: "Anderes im Boden, ungefähr", color: "#8a5bd6", much: 0.12, line: "#5b2fa8" },
   grab: { name: "Friedhöfe und Gräber", color: "#5f7386", much: 0.42, line: "#3f5060" },
 };
-/** What people can choose to see, and what the button to the next one says. */
-export const CHOICES = { alle: { name: "Alle", more: "Nächstes Denkmal" }, klein: { name: "Kleine Schätze", more: "Nächster kleiner Schatz" }, wall: { name: "Landwehr", more: "Nächstes Stück Landwehr" } };
+/** What people can choose to see: its button, the button to the next one, what the panel says about so many of them, and where to begin. */
+export const CHOICES = {
+  alle: { name: "Alle", more: "Nächstes Denkmal", text: (n) => `${n} geschützte Denkmäler, von der Burg bis zur letzten Straßenpumpe. Für seine Geschichte eins ${TAP}.`, first: ["71", "84", "91", "96", "B004a"] },
+  klein: { name: "Kleine Schätze", more: "Nächster kleiner Schatz", text: () => `Wegekreuze, Bildstöcke, Kapellen, Pumpen und eine Höhenmarke, die nur 13 Zentimeter groß ist. Für mehr eins ${TAP}.`, first: ["71", "84", "33", "25", "131"] },
+  wall: { name: "Landwehr", more: "Nächstes Stück Landwehr", text: (n) => `Mit Wällen und Gräben schützte das Fürstbistum Münster seit dem 14. Jahrhundert seine Grenze im Osten. In Oelde sind ${n} Stücke davon geschützt, die meisten im Wald.`, first: ["B001", "B004a", "B002", "B009"] },
+};
 /** What lies on top where they lie over each other. */
 const ORDER = ["klein", "grab", "haus", "wall", "boden"];
 
-/** The state knows only a spot for what is small, so that gets a circle of so many meters. */
-const SMALL = 3, circle = ([lat, lon]) => Array.from({ length: 16 }, (_, i) => { const a = (i * Math.PI) / 8; return [lat + (SMALL * Math.cos(a)) / 111320, lon + (SMALL * Math.sin(a)) / (111320 * Math.cos((lat * Math.PI) / 180))]; });
 /** Reads denkmale.json for a map: what lies on it, with its outlines, its middle and its size in meters. */
 export function monumentsOf({ all }, { center, box }) {
   const beyond = beyondOf({ center, box });
-  return all.flatMap(({ rings, spots, group = "haus", ...m }) => {
-    const drawn = (rings?.map((steps) => ringOf(steps, center)) ?? spots.map((spot) => circle(ringOf(spot, center)[0]))).filter((ring) => ring.every((at) => beyond(at) <= 0));
+  return all.flatMap(({ rings, group = "haus", ...m }) => {
+    const drawn = rings.map((steps) => ringOf(steps, center)).filter((ring) => ring.every((at) => beyond(at) <= 0));
     return drawn.length ? [{ ...m, group, rings: drawn, ...spanOf(drawn.flat()) }] : [];
   }).sort((a, b) => ORDER.indexOf(a.group) - ORDER.indexOf(b.group));
 }
@@ -44,7 +46,7 @@ export const cardOf = (m) => ({
   foot: [FOOT[m.group], m.home && "Privates Grundstück, bitte nicht betreten.", "Es gilt die Denkmalliste der Stadt Oelde."].filter(Boolean).join(" "),
 });
 /** One line for lists: how long a piece of the border is, or where the story of a monument begins. */
-export const lineOf = (m) => (m.long ? `etwa ${number(m.long)} m lang` : m.text.split(/(?<=[a-zäöüß)“])[.:] /)[0].replace(/\.$/, ""));
+export const lineOf = (m) => (m.long ? `etwa ${number(m.long)} m lang` : m.text.match(/^(.*?(?:[a-zäöüß)“]|\d{4}))(?:[.:] |\.$|$)/)[1]);
 
 /** How to look at one. A wall is seen from its side, or along it on a phone held upright, where there is no room from side to side. */
 export function poseOf({ group, rings: [ring], at, across }, high) {

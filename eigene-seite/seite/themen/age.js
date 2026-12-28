@@ -1,9 +1,9 @@
-import { number, TAP } from "../bau.js";
+import { lazy, number, TAP } from "../bau.js";
 import { squaresOf, TIMES, titleOf, UNKNOWN } from "../alter.js";
 
-let squares = null, /** The one time that is on the map, or null for all of them. */ era = null, /** The season of the fields before. */ grew = null, on = false;
+let /** The one time that is on the map, or null for all of them. */ era = null, /** The season of the fields before. */ grew = null, on = false;
 // `bauen.mjs` puts the map's center and what it draws into KARTE.
-const wanted = () => (squares ??= import("../../baualter.json").then(({ default: file }) => squaresOf(file, KARTE), (error) => { squares = null; throw error; }));
+const wanted = lazy(() => import("../../baualter.json").then(({ default: file }) => squaresOf(file, KARTE)));
 const lay = async (city) => {
   const all = await wanted();
   if (on) await city.areas({ list: all.map(({ ring, time }) => ({ ring, color: TIMES[time]?.color ?? UNKNOWN, much: time < 0 ? (era === null ? 0.45 : 0) : era === null || time === era ? 0.66 : 0 })), choose: null });

@@ -1,21 +1,20 @@
 // Reads the listed monuments of Oelde from the state's service, puts our own names and words from denkmal-texte.json with them, and writes denkmale.json.
 //   node eigene-seite/denkmale.mjs                asks the service itself
-//   node eigene-seite/denkmale.mjs monuments.json reads its answer from a file, with the features of all three layers in one list
+//   node eigene-seite/denkmale.mjs monuments.json 2026-12-28    reads its answer of that day from a file, with the features of all three layers in one list
 // The service refuses many data centers. Then open one of the addresses in a browser at home and save the answers.
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { metersFrom, METERS } from "../packages/opencities/src/builder/geo.mjs";
 import { getJson } from "../packages/opencities/src/builder/net.mjs";
-import { steps } from "./plaene.mjs";
+import { sidesOf } from "../packages/opencities/src/engine/ribbon.ts";
+import { stepsOf } from "./seite/bau.js";
 
 const here = dirname(fileURLToPath(import.meta.url)), { center } = JSON.parse(readFileSync(join(here, "../places/de/oelde/place.json"), "utf8"));
 const LAYERS = ["denkmal_punkte", "denkmal_flaechen", "denkmal_linien"], TOWN = "5570028";
 const asks = (layer) => `https://www.wfs.nrw.de/wfs/denkmal?${new URLSearchParams({ SERVICE: "WFS", VERSION: "2.0.0", REQUEST: "GetFeature", TYPENAMES: layer, OUTPUTFORMAT: "GEOJSON", BBOX: "431000,5732000,451500,5753000,urn:ogc:def:crs:EPSG::25832" })}`;
-/** The town took these off its list. The service left them out in December 2026, and they stay out should they come back. */
-const DELETED = ["32", "34", "105", "127", "138"];
 
-const wide = METERS * Math.cos((center[0] * Math.PI) / 180), meters = metersFrom(center), degrees = ([x, y]) => [center[1] + x / wide, center[0] + y / METERS];
+const wide = METERS * Math.cos((center[0] * Math.PI) / 180), meters = metersFrom(center), degrees = ([x, y]) => [center[0] + y / METERS, center[1] + x / wide];
 /** The number on the town's list. What lies in the ground has a list of its own, so it gets a B in front. */
 export const numberOf = ({ kategorie, nummer }) => `${kategorie === "Bodendenkmal" ? "B" : ""}${nummer.split("_").pop()}`;
 /** "3.7.1986 08:28:22" as "1986-07-03". */
@@ -28,6 +27,8 @@ function alongOf(ring) {
 }
 /** Meters between two cuts through a wall, and how much wider than the real one its strip is on each side. */
 const SLICE = 25, ROOM = 5;
+/** How many sides a round outline has, and how many meters around a monument in the ground and around a spot it lies. */
+const SIDES = 16, WIDE = 10, SMALL = 3;
 /** A long wall as a smooth strip that says about where it runs, and not to the meter. Treasure hunters read maps too. */
 export function strip(ring) {
   const { flat, back } = alongOf(ring), from = Math.min(...flat.map((p) => p[0])), long = Math.max(...flat.map((p) => p[0])) - from, n = Math.max(3, Math.round(long / SLICE));
@@ -37,11 +38,11 @@ export function strip(ring) {
   const at = (i) => from - ROOM + ((long + 2 * ROOM) * i) / n;
   return { long, ring: [...soft.map(([right], i) => back([at(i), right - ROOM])), ...soft.map(([, left], i) => back([at(i), left + ROOM])).reverse()] };
 }
-/** Any other shape as the round outline of 16 sides that holds it, a little larger. */
-export function around(ring, room = 10, sides = 16) {
-  const far = Array.from({ length: sides }, (_, i) => { const a = (2 * Math.PI * i) / sides, u = [Math.cos(a), Math.sin(a)]; return { u, off: Math.max(...ring.map(([x, y]) => x * u[0] + y * u[1])) + room }; });
+/** Any other shape, or a single spot, as the round outline that holds it with so many meters of room. */
+export function around(ring, room) {
+  const far = Array.from({ length: SIDES }, (_, i) => { const a = (2 * Math.PI * i) / SIDES, u = [Math.cos(a), Math.sin(a)]; return { u, off: Math.max(...ring.map(([x, y]) => x * u[0] + y * u[1])) + room }; });
   // Where each side meets the next.
-  return far.map(({ u, off }, i) => { const { u: v, off: on } = far[(i + 1) % sides], det = u[0] * v[1] - u[1] * v[0]; return [(off * v[1] - on * u[1]) / det, (on * u[0] - off * v[0]) / det]; });
+  return far.map(({ u, off }, i) => { const { u: v, off: on } = far[(i + 1) % SIDES], det = u[0] * v[1] - u[1] * v[0]; return [(off * v[1] - on * u[1]) / det, (on * u[0] - off * v[0]) / det]; });
 }
 
 /** Puts the state's outlines and our words together. `warn` hears what someone has to look at. */
@@ -49,29 +50,29 @@ export function read({ features }, texts, warn = () => {}) {
   const once = new Map();
   // The service gives most of them twice.
   for (const f of features) if (f.properties.gkz === TOWN) once.set(numberOf(f.properties), f);
-  for (const nr of Object.keys(texts)) if (!once.has(nr)) warn(`${nr} (${texts[nr].name}) is gone from the service. Look at the town's list, then take it out of denkmal-texte.json.`);
+  for (const [nr, { name, weg }] of Object.entries(texts)) if (!weg && !once.has(nr)) warn(`${nr} (${name}) is gone from the service. Look at the town's list, then take it out of denkmal-texte.json.`);
   return [...once].flatMap(([nr, { properties: p, geometry: { type, coordinates } }]) => {
-    if (DELETED.includes(nr)) return [];
     const words = texts[nr];
     if (!words) { warn(`${nr} (${p.bezeichnung}) is new and has no words in denkmal-texte.json, so it stays off the map.`); return []; }
     const { weg, since = dayOf(p.datum), ...own } = words;
     if (weg) return [];
-    const one = { id: nr, ...own, since }, closed = (ring) => steps([...ring, ring[0]].map(degrees));
-    if (type === "MultiPoint") return [{ ...one, spots: coordinates.map(([lon, lat]) => [lat, lon].map((v, k) => Math.round((v - center[k]) * 1e6))) }];
+    const one = { id: nr, ...own, since }, drawn = (flats) => [{ ...one, rings: flats.map((flat) => stepsOf([...flat, flat[0]].map(degrees), center)) }];
+    // The state knows only a spot for what is small.
+    if (type === "MultiPoint") return drawn(coordinates.map(([lon, lat]) => around([meters([lat, lon])], SMALL)));
+    if (type === "MultiLineString") return drawn(coordinates.map(thick));
     // Courtyards count as a part of the building around them.
-    const rings = type === "MultiLineString" ? coordinates.map((line) => thick(line)) : coordinates.map(([outer]) => outer);
-    if (!nr.startsWith("B")) return [{ ...one, rings: rings.map(steps) }];
-    const flat = rings.map((ring) => ring.slice(0, -1).map(([lon, lat]) => meters([lat, lon])));
-    if (own.group !== "wall") return [{ ...one, rings: [closed(around(flat.flat()))] }];
-    const walls = flat.map(strip);
-    return [{ ...one, long: Math.round(walls.reduce((n, w) => n + w.long, 0) / 10) * 10, rings: walls.map((w) => closed(w.ring)) }];
+    const flats = coordinates.map(([outer]) => outer.slice(0, -1).map(([lon, lat]) => meters([lat, lon])));
+    if (!nr.startsWith("B")) return drawn(flats);
+    if (own.group !== "wall") return drawn([around(flats.flat(), WIDE)]);
+    const walls = flats.map(strip);
+    one.long = Math.round(walls.reduce((n, w) => n + w.long, 0) / 10) * 10;
+    return drawn(walls.map((w) => w.ring));
   }).sort((a, b) => a.id.startsWith("B") - b.id.startsWith("B") || a.id.localeCompare(b.id, "de", { numeric: true }));
 }
 /** The castle wall is only a line in the data, so it gets about its real width of 2 meters. */
 function thick(line) {
-  const flat = line.map(([lon, lat]) => meters([lat, lon])), side = (k) => flat.map(([x, y], i) => { const a = flat[Math.max(0, i - 1)], b = flat[Math.min(flat.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [x - ((b[1] - a[1]) / l) * k, y + ((b[0] - a[0]) / l) * k]; });
-  const ring = [...side(1), ...side(-1).reverse()].map(degrees);
-  return [...ring, ring[0]];
+  const flat = line.map(([lon, lat]) => meters([lat, lon])), sides = sidesOf(flat), edge = (k) => flat.map(([x, y], i) => [x + sides[i][0] * k, y + sides[i][1] * k]);
+  return [...edge(-1), ...edge(1).reverse()];
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

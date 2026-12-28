@@ -18,9 +18,9 @@ const feature = (nummer, geometry, more = {}) => ({ properties: { gkz: "5570028"
 const box = [[8.14, 51.82], [8.1402, 51.82], [8.1402, 51.8201], [8.14, 51.8201], [8.14, 51.82]];
 
 test("what the town deleted stays out, and so does whoever objects", () => {
-  for (const nr of ["32", "34", "105", "127", "138"]) assert.ok(!file.all.some((m) => m.id === nr) && !texts[nr], nr);
+  for (const nr of ["32", "34", "105", "127", "138"]) assert.ok(texts[nr].weg && !file.all.some((m) => m.id === nr), nr);
   const poly = { type: "MultiPolygon", coordinates: [[box]] }, heard = [], ask = (features, texts) => read({ features }, texts, (text) => heard.push(text)).map((m) => m.id);
-  assert.deepEqual(ask([feature("DE_1_32", poly), feature("DE_1_5", poly), feature("DE_1_5", poly), feature("DE_1_6", poly), feature("DE_1_7", poly, { gkz: "1" })], { 32: { name: "A" }, 5: { name: "B" }, 6: { name: "C", weg: true } }), ["5"]);
+  assert.deepEqual(ask([feature("DE_1_5", poly), feature("DE_1_5", poly), feature("DE_1_6", poly), feature("DE_1_7", poly, { gkz: "1" })], { 5: { name: "B" }, 6: { name: "C", weg: true }, 8: { weg: true } }), ["5"]);
   assert.deepEqual(heard, []);
   // Someone has to write words for a new one, and take out those of an old one.
   assert.deepEqual(ask([feature("DE_1_5", poly)], { 9: { name: "D" } }), []);
@@ -30,7 +30,7 @@ test("what the town deleted stays out, and so does whoever objects", () => {
 });
 
 test("every monument has words, a day and a place on the map", () => {
-  assert.equal(all.length, Object.keys(texts).length);
+  assert.equal(all.length, Object.values(texts).filter((t) => !t.weg).length);
   for (const m of all) {
     assert.ok(LOOKS[m.group] && m.name && /^(19|20)\d\d-\d\d-\d\d$/.test(m.since), m.id);
     assert.ok(m.group === "wall" ? m.long : /^[A-ZÄÖÜ0-9].*[.“]$/.test(m.text), m.id);
@@ -55,7 +55,7 @@ test("homes keep their address to themselves, and nobody is sent there or to gra
 
 test("the search finds a monument once", () => {
   const known = new Set([...json("./orte.json").orte.map(([name]) => plain(name)), ...SIGHTS.map((s) => plain(s.name))]);
-  assert.deepEqual(found(all).filter((e) => known.has(plain(e.name))).map((e) => `${e.inside} ${e.name}`), []);
+  for (const m of all.filter((m) => found([m]).length || m.known)) assert.equal(known.has(plain(m.name)), Boolean(m.known), `${m.id} ${m.name}: "known" in denkmal-texte.json is out of date`);
   assert.equal(search(found(all), "Straßenpumpe Estinghauserhof")[0].inside, "71");
   assert.equal(search(found(all), "Höhenmarke")[0].inside, "84");
   assert.equal(search(found(all), "Landwehr").length, 4);
@@ -67,7 +67,7 @@ test("what lies in the ground is only drawn roughly, but in the right place", ()
   const wall = [[0, 0], [100, 6], [200, 0], [200, 8], [100, 14], [0, 8]], { ring, long } = strip(wall);
   assert.ok(Math.abs(long - 200) < 2 && wall.every((p) => inside(p, ring)));
   assert.ok(size(ring) > size(wall) * 1.5 && size(ring) < size(wall) * 3.5);
-  const round = around([[0, 0], [30, 0], [30, 20], [0, 20]]);
+  const round = around([[0, 0], [30, 0], [30, 20], [0, 20]], 10);
   assert.equal(round.length, 16);
   assert.ok([[0, 0], [30, 0], [30, 20], [0, 20]].every((p) => inside(p, round)));
   for (const m of all.filter((m) => m.id.startsWith("B"))) for (const r of m.rings) { const flat = r.map(meters), w = Math.max(...flat.map((p) => p[0])) - Math.min(...flat.map((p) => p[0])); assert.ok(w > 15, m.id); }

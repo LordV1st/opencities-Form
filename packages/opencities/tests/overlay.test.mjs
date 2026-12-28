@@ -127,11 +127,13 @@ test("light rises from the outline and a dot stands over what is small, until th
   for (let i = 0; i < 100; i++) sheet.step(0.05, 0.05);
   assert.equal(sheet.status().glow.risen, 1);
   // From above and south, 1,000 meters away: the small one shows its dot, and the large one doesn't need its own yet.
-  const camera = new THREE.PerspectiveCamera(40, 1, 1, 1e4), over = (x) => { camera.position.set(x, 1080, 0); camera.lookAt(x, 0, -10); camera.updateMatrixWorld(); return sheet.under(camera, [500, 500, 1000, 1000]); };
+  const camera = new THREE.PerspectiveCamera(40, 1, 1, 1e4), over = (x) => { camera.position.set(x, 1080, 0); camera.lookAt(x, 0, -10); camera.updateMatrixWorld(); return sheet.under(500, 500, camera, 1000, 1000)?.area ?? null; };
   assert.equal(over(10), 0);
   assert.equal(over(500), null);
   sheet.choose(0);
   assert.equal(sheet.chosen, 0);
+  const golden = () => { const { array } = scene.children.at(-1).geometry.getAttribute("aDot"); return [array[1], array[5]]; };
+  assert.deepEqual(golden(), [1, 0]);
   // The same areas rise again when they come back.
   sheet.show(null);
   for (let i = 0; i < 20; i++) sheet.step(0.05, 0);
