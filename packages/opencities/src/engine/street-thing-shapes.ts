@@ -71,7 +71,7 @@ const squarePost = () => lifted(join([[box(0.06, 1.25, 0.04, 0, 0.375, 0), "#313
 /** Something flat that holds a sign, one meter wide and high, with its front toward +z. */
 const face = () => { const g = new THREE.PlaneGeometry(1, 1); g.setAttribute("aColor", new THREE.Float32BufferAttribute(new Array(12).fill(1), 3)); g.setAttribute("aPart", new THREE.Float32BufferAttribute(new Array(4).fill(0), 1)); return still(g.toNonIndexed()); };
 /** Panels of fences, one meter wide and high here. Each copy is stretched to the space between its posts. The shader draws the bars of a steel mat. */
-const mesh = (color: string) => join([[new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), color]]);
+const mesh = (paint: string) => join([[new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), paint]]);
 const boards = () => join([...Array.from({ length: 14 }, (_, i): Piece => [box(0.052, 0.94, 0.02, (i + 0.5) / 14 - 0.5, 0.53, 0.02), i % 3 ? "#8f7352" : "#866b4c"]), ...[0.2, 0.82].map((y): Piece => [box(1, 0.07, 0.03, 0, y, -0.005), "#75593b"])]);
 const rails = () => join([0.45, 0.9].map((y): Piece => [box(1, 0.1, 0.04, 0, y, 0.03), "#8a6f50"]));
 

@@ -1,4 +1,4 @@
-/** The kinds of fences that `street-things.json` can have, in the order of their numbers there, how long one panel is in meters, whether light falls through its mesh, and the shape of its posts if they aren't round and light. Never move one, because the files count on the order. */
+/** The kinds of fences that `street-things.json` can have, in the order of their numbers there, how long one panel is in meters, whether light falls through its mesh, and the shape of its posts if they aren't round. Never move one, because the files count on the order. */
 export const FENCES: Record<string, { panel: number; mesh?: true; post?: "squarePost" | "darkPost" }> = {
   /** Steel mats of thin bars, as around most schools and sports grounds. */
   wires: { panel: 2.5, mesh: true },

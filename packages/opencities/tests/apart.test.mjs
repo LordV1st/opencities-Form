@@ -94,7 +94,7 @@ test("extras come together with what the commands made", () => {
   assert.deepEqual(wholeOf(folder).files, {}, "extras wait until a place is kept in parts");
   takeApart(folder, said);
   const { files, place: { sources, apart } } = wholeOf(folder), made = JSON.parse(files["street-things.json"]), trees = new Int16Array(new Uint8Array(files["trees.bin"]).buffer);
-  assert.deepEqual([made.signs, made.benches, made.lamps, made.fences], [[[100, 200, 270, "250", "1020-30"]], [[900, 0, 0, 1]], [...things.lamps, [200, 0, 0, 4.6, 0, 1], [300, 0, 90, 4]], [[1, 18, 0, 0, 0, 250], [3, 18, 0, 0, 250, 0]]], "a lamp that a model draws has its kind and a 1");
+  assert.deepEqual([made.signs, made.benches, made.lamps, made.fences], [[[100, 200, 270, "250", "1020-30"]], [[900, 0, 0, 1]], [...things.lamps, [200, 0, 0, 4.6, 0, 1], [300, 0, 90, 4]], [[1, 18, 0, 0, 0, 250], [3, 18, 0, 0, 250, 0]]], "a lamp that a model draws has a 1 after its kind");
   assert.deepEqual([...trees.subarray(0, 6)], [0, 0, 0, 0, -100, 90], "the tree inside the outline leaves a gap, and the other one keeps its number");
   assert.deepEqual([...trees.subarray(6)].filter(Boolean), [20, 7070], "the new one has its shape");
   assert.deepEqual([sources.length, apart], [2, undefined]);
