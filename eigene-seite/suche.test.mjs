@@ -161,6 +161,8 @@ test("what people call the library, the adult education center and the kindergar
   for (const text of ["Stadtbibliothek", "Bibliothek Oelde", "Stadtbücherei"]) assert.equal(first(text), "Stadtbücherei Oelde", text);
   assert.equal(first("Kindertagesstätte Die Sprösslinge"), "Die Sprösslinge"); assert.ok(search(all, "Kindertagesstätte", 99).length > 8);
   const kitas = search([...entriesOf([]), ...all], "Kindergarten").map((p) => p.name); assert.ok(kitas[0] === "Schulen und Kitas" && kitas.includes("Wichernkindergarten"));
+  // Whoever is still typing may mean the doctor or the museum for children.
+  const typing = search([...entriesOf([]), ...all], "Kinder").map((p) => p.name); for (const start of ["Kinderarzt", "Kindermuseum", "Kindergarten"]) assert.ok(typing.some((n) => n.startsWith(start)), start);
   for (const text of ["VHS", "Volkshochschule", "vhs Oelde"]) assert.equal(first(text), "Volkshochschule Oelde-Ennigerloh", text);
 });
 

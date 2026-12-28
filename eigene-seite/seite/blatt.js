@@ -71,7 +71,8 @@ const draw = (focus) => {
 };
 /** Puts other pages in place of the ones that are open. What belongs to a card that goes away is let go on the map. */
 const swap = (pages) => { const old = stack; stack = pages; return () => { for (const page of old) if (!pages.includes(page)) page.gone?.(); }; };
-const keep = () => { const page = stack.at(-1); if (page) page.scroll = $("page").scrollTop; };
+/** Remembers how far people have read the page on the screen. After `base` the last one may not be on it yet, and keeps its own place. */
+const keep = () => { const page = stack.at(-1); if (page && page === drawn) page.scroll = $("page").scrollTop; };
 
 export const sheet = {
   /** Sets the page that a computer shows when nothing else is open, who hears when the pages change, and where the keyboard may go when the sheet is put away and the button that opened it is gone. */
