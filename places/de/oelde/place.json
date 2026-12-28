@@ -230,7 +230,7 @@
       "name": "OpenStreetMap contributors",
       "license": "ODbL-1.0",
       "url": "https://www.openstreetmap.org/copyright",
-      "used": "Buildings, streets, water, parks, and the lamps, benches, signs and parking lots beside the streets"
+      "used": "Buildings, streets, water, parks, power lines, and the lamps, benches, signs and parking lots beside the streets"
     },
     {
       "name": "Geobasis NRW, Digitales Geländemodell (DGM1), through Mapterhorn",
@@ -248,7 +248,7 @@
       "name": "Geobasis NRW, 3D-Messdaten Laserscanning and normalisiertes Digitales Oberflächenmodell (nDOM50)",
       "license": "Datenlizenz Deutschland Zero 2.0",
       "url": "https://www.opengeodata.nrw.de/produkte/geobasis/hm/3dm_l_las/3dm_l_las/",
-      "used": "Positions and heights of trees"
+      "used": "Positions and heights of trees, and the shapes of pylons and power lines"
     },
     {
       "name": "Geobasis NRW, Digitale Orthophotos (DOP)",

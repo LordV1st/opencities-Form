@@ -11,6 +11,7 @@ import { felder } from "./themen/felder.js";
 import { gehzeit } from "./themen/gehzeit.js";
 import { grenze } from "./themen/grenze.js";
 import { solar } from "./themen/solar.js";
+import { strom } from "./themen/strom.js";
 import { tours } from "./themen/tours.js";
 import { wind } from "./themen/wind.js";
 import { zeit } from "./themen/zeit.js";
@@ -19,7 +20,7 @@ export const GROUPS = [["unterwegs", "Unterwegs"], ["energie", "Energie und Natu
 /** What is still being made. Only a draft shows it (`bauen.mjs --ausblick`), so that people see how the menu grows. */
 const SOON = [].map((t) => ({ ...t, soon: true }));
 /** A page can do without live data, as in `bauen.mjs --ohne=a2`, and then without its theme. */
-export const THEMES = [bus, tours, charge, a2, gehzeit, wind, solar, dach, felder, age, zeit, denkmal, grenze, bplan].filter((t) => typeof OHNE === "undefined" || !OHNE.includes(t.live));
+export const THEMES = [bus, tours, charge, a2, gehzeit, wind, solar, dach, felder, strom, age, zeit, denkmal, grenze, bplan].filter((t) => typeof OHNE === "undefined" || !OHNE.includes(t.live));
 export const MENU = AUSBLICK ? [...THEMES, ...SOON] : THEMES;
 
 /** The themes that fit what the map shows right now, in the order of the menu, so that a button doesn't jump when the view moves a little. */
