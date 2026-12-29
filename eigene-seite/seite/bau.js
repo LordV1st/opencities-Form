@@ -12,6 +12,9 @@ export const refill = (box, fill, rest) => {
   const now = all(), next = said(now[i]) === was ? now[i] : now.find((el) => said(el) === was) ?? now[Math.min(i, now.length - 1)];
   (next ?? rest)?.focus({ preventScroll: true });
 };
+/** Whether this device can hand a file to another app, and the sheet for it. To close the sheet is no failure. */
+export const canPass = (file) => Boolean(navigator.canShare?.({ files: [file] }));
+export const pass = (file, failed) => navigator.share({ files: [file] }).catch((error) => { if (error.name !== "AbortError") failed(error); });
 /** Waits until people see what the page has just changed, before something starts that lets nothing else move. */
 export const seen = () => new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
 /** Puts the keyboard on the first of these that people can see and use. */

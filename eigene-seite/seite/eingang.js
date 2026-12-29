@@ -1,7 +1,7 @@
 // The inbox at /eingang, for whoever runs the page: the letters that visitors sent, each with its photos and the spot on the map.
 // Nothing on the map leads here. The password goes along with every question and is kept nowhere. What strangers wrote is only
 // ever shown as text, and their pictures only as JPEG.
-import { $, link, make } from "./bau.js";
+import { $, canPass, link, make, pass } from "./bau.js";
 import { keyOf, KINDS, noteOf, unpack, whenOf } from "./brief.js";
 import { bell } from "./melden.js";
 import { zipOf } from "./zip.js";
@@ -16,10 +16,10 @@ const ask = async (path, method = "GET", body) => {
 /** Why something didn't work, in words that help. */
 const WHY = {
   401: "Dieses Passwort stimmt nicht.", 404: "Diese Nachricht ist nicht mehr da.", 429: "Zu viele falsche Versuche. In einer Stunde geht es wieder.",
-  502: "Der Dienst für Mitteilungen nimmt dieses Gerät gerade nicht an. Bitte später noch einmal versuchen.",
   503: "Der Eingang ist noch nicht eingerichtet, oder der Speicher bei Cloudflare antwortet gerade nicht. Wie man ihn einrichtet, steht in README.md unter „Der Eingang für Nachrichten“.",
 };
-const failed = (error) => { console.warn(error); tell(WHY[error.status] ?? "Keine Verbindung. Bitte noch einmal versuchen."); };
+/** `why` holds what a status means where the question came from. */
+const failed = (error, why) => { console.warn(error); tell(why?.[error.status] ?? WHY[error.status] ?? "Keine Verbindung. Bitte noch einmal versuchen."); };
 const count = (n) => (n === 1 ? "1 Foto" : `${n} Fotos`);
 
 /** The letters that have been in the list. A deleted one stays among them, because the storage may name it for another minute. */
@@ -47,15 +47,15 @@ const unfold = async (it, li, open) => {
     const { words, photos, pictures } = await fetched(it.id), { text, email, spot } = words, links = pictures.map(([, , file]) => URL.createObjectURL(file)), row = make("div", "", { className: "row" }), shots = make("div", "", { className: "shots" });
     // A press makes a picture as wide as the page. The app on the Home Screen has no other window to show it in.
     shots.append(...pictures.map(([, alt], i) => {
-      const large = make("button", "", { type: "button", onclick: () => large.setAttribute("aria-pressed", String(large.classList.toggle("large"))) });
-      large.setAttribute("aria-pressed", "false");
+      const large = make("button", "", { onclick: () => large.setAttribute("aria-pressed", large.getAttribute("aria-pressed") !== "true") });
+      large.setAttribute("aria-pressed", false);
       large.append(make("img", "", { src: links[i], alt }));
       return large;
     }));
     const load = make("button", "Herunterladen", { className: "lead", onclick: async () => {
       const files = await Promise.all(pictures.map(async ([name, , file]) => [name, new Uint8Array(await file.arrayBuffer())])), zip = new File([zipOf([["Angaben.txt", noteOf(words, { photos, time: it.at, home: location.origin })], ...files], it.at)], `oelde-post-${it.id}.zip`, { type: "application/zip" });
       // An app on the Home Screen of an iPhone can't put away files by itself, but the sheet for sharing can.
-      if (matchMedia("(display-mode: standalone)").matches && navigator.canShare?.({ files: [zip] })) return void navigator.share({ files: [zip] }).catch((error) => { if (error.name !== "AbortError") failed(error); });
+      if (matchMedia("(display-mode: standalone)").matches && canPass(zip)) return void pass(zip, failed);
       const href = URL.createObjectURL(zip);
       make("a", "", { href, download: zip.name }).click();
       setTimeout(() => URL.revokeObjectURL(href), 60_000);
@@ -83,5 +83,7 @@ $("enter").onsubmit = async (e) => {
   tell("Wird geöffnet …");
   try { await look(); $("enter").hidden = true; $("key").value = ""; await bell($("bell"), { ask, tell, failed }); } catch (error) { failed(error); }
 };
-// Whoever comes back to the open inbox, such as after a notification, finds what has come meanwhile.
-document.addEventListener("visibilitychange", () => { if (!document.hidden && $("enter").hidden) look().catch(failed); });
+// Whoever comes back to the open inbox finds what has come meanwhile, and so does whoever has it open and taps on a notification.
+const again = () => { if (!document.hidden && $("enter").hidden) look().catch(failed); };
+document.addEventListener("visibilitychange", again);
+navigator.serviceWorker?.addEventListener("message", again);

@@ -266,16 +266,15 @@ fill.ENTWURF = draft ? `<p class="draft">Entwurf. Die gelb markierten Angaben fe
 /** What stands between <!--nur a2--> and <!--/nur--> is only for a page with the A2. */
 const filled = (text) => text.replace(/<!--nur (\w+)-->(.*?)<!--\/nur-->/gs, (_, id, inside) => (SOURCES[id] ? (without.includes(id) ? "" : inside) : fail(`Nothing in live/quellen.js is called ${id}.`))).replace(/\{\{(\w+)\}\}/g, (_, k) => fill[k] ?? fail(`Nothing fills {{${k}}}.`));
 writeFileSync(join(out, "index.html"), filled(page("index.html")));
-/** The inbox goes onto the Home Screen as an app of its own. An iPhone shows notifications for no other pages. */
-const INBOX = `<link rel="stylesheet" href="/{{EINGANG_CSS}}">\n<link rel="manifest" href="/eingang.webmanifest">\n<link rel="apple-touch-icon" href="/eingang.png">\n`;
-for (const [name, title, head = ""] of [["impressum", "Impressum"], ["datenschutz", "Datenschutz"], ["quellen", "Quellen"], ["eingang", "Eingang", INBOX], ["404", "Nicht gefunden"]]) {
-  writeFileSync(join(out, `${name}.html`), filled(page("rahmen.html").replace("{{TITEL}}", title).replace("{{KOPF}}", head).replace("{{INHALT}}", () => page(`${name}.html`)).replace(name === "impressum" || name === "datenschutz" ? "" : "{{ENTWURF}}\n", "")));
+for (const [name, title] of [["impressum", "Impressum"], ["datenschutz", "Datenschutz"], ["quellen", "Quellen"], ["eingang", "Eingang"], ["404", "Nicht gefunden"]]) {
+  // Links on the first lines of a page belong into its head.
+  const [, head, body] = page(`${name}.html`).match(/^((?:<link .*>\n)*)([\s\S]*)$/);
+  writeFileSync(join(out, `${name}.html`), filled(page("rahmen.html").replace("{{TITEL}}", title).replace("{{KOPF}}", head).replace("{{INHALT}}", () => body).replace(name === "impressum" || name === "datenschutz" ? "" : "{{ENTWURF}}\n", "")));
 }
 cpSync(join(here, "seite/favicon.svg"), join(out, "favicon.svg"));
 for (const [from, to] of [["favicon", "symbol"], ["eingang", "eingang"]]) await sharp(join(here, `seite/${from}.svg`), { density: 300 }).resize(180).flatten({ background: "#8f2f23" }).png().toFile(join(out, `${to}.png`));
-writeFileSync(join(out, "eingang.webmanifest"), JSON.stringify({ id: "/eingang", start_url: "/eingang", scope: "/eingang", name: "Eingang von Oelde erkunden", short_name: "Eingang", lang: "de", display: "standalone", background_color: "#fff6e6", theme_color: "#8f2f23", icons: [{ src: "/eingang.png", sizes: "180x180", type: "image/png" }] }));
-// Browsers look for this one at the same address again and again, so its name stays.
-cpSync(join(here, "seite/wecker.js"), join(out, "wecker.js"));
+// Browsers look for these at the same address again and again, so their names stay.
+for (const file of ["eingang.webmanifest", "wecker.js"]) cpSync(join(here, "seite", file), join(out, file));
 await sharp(picture).resize(1200, 630, { fit: "cover" }).jpeg({ quality: 82 }).toFile(join(out, "teilen.jpg"));
 await sharp(picture).resize(960, 504, { fit: "cover" }).jpeg({ quality: 60 }).toFile(join(out, "vorschau.jpg"));
 writeFileSync(join(out, "robots.txt"), draft ? "User-agent: *\nDisallow: /\n" : "User-agent: *\nAllow: /\n");

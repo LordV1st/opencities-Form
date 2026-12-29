@@ -1,7 +1,7 @@
 // The photo mode: a frame over the map, its shape, the light, and a picture that is much sharper than the screen. The page loads
 // it with the first photo. The picture is made in the browser and stays on the device. Nothing is sent, so keep it that way: the
 // privacy page says so.
-import { $, focusOn, make, mouse, refill, seen } from "./bau.js";
+import { $, canPass, focusOn, make, mouse, pass, refill, seen } from "./bau.js";
 import { fileOf, frameOf, printOf, SHAPES, sign, wordsFor } from "./bild.js";
 import { buttons, sheet, wide } from "./blatt.js";
 import { weather } from "./wetterknopf.js";
@@ -64,7 +64,7 @@ const show = (file) => {
   $("told").textContent = "Das Foto bleibt auf diesem Gerät. Bitte die Quellenangabe auf dem Bild lassen.";
   const load = { name: "Herunterladen", press: () => make("a", "", { href: link, download: file.name }).click() };
   // On an iPhone, "Teilen" is also the way to the other photos.
-  const send = navigator.canShare?.({ files: [file] }) ? [{ name: mouse ? "Teilen" : "Teilen oder sichern", icon: "i-share", press: () => navigator.share({ files: [file] }).catch((error) => { if (error.name !== "AbortError") $("told").textContent = "Das Teilen hat nicht geklappt. „Herunterladen“ sichert das Foto auf diesem Gerät."; }) }] : [];
+  const send = canPass(file) ? [{ name: mouse ? "Teilen" : "Teilen oder sichern", icon: "i-share", press: () => pass(file, () => { $("told").textContent = "Das Teilen hat nicht geklappt. „Herunterladen“ sichert das Foto auf diesem Gerät."; }) }] : [];
   $("does").replaceChildren(...buttons([...(mouse ? [load, ...send] : [...send, load]), { name: "Noch ein Foto", press: () => $("shot").close() }]).children);
   $("does").firstElementChild.className = "main";
   // Behind the picture nobody needs the map to go on.

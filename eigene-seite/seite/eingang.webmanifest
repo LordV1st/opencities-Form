@@ -1,0 +1,12 @@
+{
+  "id": "/eingang",
+  "start_url": "/eingang",
+  "scope": "/eingang",
+  "name": "Eingang von Oelde erkunden",
+  "short_name": "Eingang",
+  "lang": "de",
+  "display": "standalone",
+  "background_color": "#fff6e6",
+  "theme_color": "#8f2f23",
+  "icons": [{ "src": "/eingang.png", "sizes": "180x180", "type": "image/png" }]
+}

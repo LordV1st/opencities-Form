@@ -5,6 +5,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { DEVICES } from "./live/melden.js";
 import { HOUR, KEPT, letters, ROOM, TRIES } from "./live/post.js";
 import { cutOf } from "./seite/bild.js";
 import { EMAIL, keyOf, lacks, MOST, noteOf, pack, unpack } from "./seite/brief.js";
@@ -101,7 +102,10 @@ test("the box stays closed until it is set up, and while it is full", async () =
     const { ask, send, read } = service(env);
     assert.deepEqual([await (await ask("")).json(), (await send(letter)).status, (await read("alle", "GET", env.EINGANG_PASSWORT ?? "")).status], [{ open: false }, 503, 503]);
   }
-  for (const keys of [Array(ROOM.letters).fill({ name: "x", metadata: { bytes: 1 } }), [{ name: "x", metadata: { bytes: ROOM.bytes } }]]) assert.equal((await service({ BRIEFKASTEN: { ...box(), list: async () => ({ keys }) } }).send(letter)).status, 503);
+  const filled = (n, bytes, name = "20261229123005-0123abcd") => ({ BRIEFKASTEN: { ...box(), list: async ({ prefix }) => ({ keys: prefix ? [] : Array(n).fill({ name, metadata: { bytes } }) }) } });
+  for (const [n, bytes] of [[ROOM.letters, 1], [1, ROOM.bytes]]) assert.equal((await service(filled(n, bytes)).send(letter)).status, 503);
+  // Devices in the same storage take no room from the letters.
+  assert.equal((await service(filled(ROOM.letters, 1, "geraet-0123")).send(letter)).status, 201);
 });
 
 test("the free plan has nothing left for today", async (t) => {
@@ -153,6 +157,7 @@ test("a device hears of a new letter, and nothing about it", async () => {
   assert.deepEqual([aud, sub, exp > NOW / 1000 && exp <= NOW / 1000 + 86400], ["https://push.example", HOME, true]);
   assert.equal(headers.Authorization, it.knocks[0].headers.Authorization, "Apple wants the same pass again within an hour");
   assert.ok(!/Geheimnis|192\.0\.2/.test(JSON.stringify(it.knocks)));
+  assert.deepEqual(await Promise.all(["https://push.example/abc", "https://push.example/other", ""].map(async (endpoint) => (await (await read(`geraet?${new URLSearchParams({ endpoint })}`)).json()).joined)), [true, false, false]);
   // The entry of a device is no letter.
   assert.deepEqual((await (await read("alle")).json()).letters.map(({ kind }) => kind), ["idee"]);
   assert.equal((await read("geraet", "DELETE", PASSWORD, it.body)).status, 200);
@@ -163,11 +168,16 @@ test("only a device that can be reached joins, and only with the password", asyn
   t.mock.method(console, "warn", () => {});
   const it = await gadget(), { ask, read, env } = service({}, it.more), { endpoint, key } = JSON.parse(it.body);
   assert.equal((await ask("geraet", { method: "POST", body: it.body })).status, 401);
-  for (const bad of ["", "{", "null", "{}", JSON.stringify({ endpoint: "http://push.example/abc", key }), JSON.stringify({ endpoint: "abc", key }), JSON.stringify({ endpoint }), JSON.stringify({ endpoint, key: { ...key, d: "x" } })]) assert.equal((await read("geraet", "POST", PASSWORD, bad)).status, 502, bad);
+  for (const bad of ["", "{", "null", "{}", JSON.stringify({ endpoint: "http://push.example/abc", key }), JSON.stringify({ endpoint: "abc", key }), JSON.stringify({ endpoint }), JSON.stringify({ endpoint, key: { ...key, d: "x" } })]) assert.equal((await read("geraet", "POST", PASSWORD, bad)).status, 400, bad);
   assert.equal(it.knocks.length, 0);
   for (const says of [403, 302, new Error("no line")]) { it.says = says; assert.equal((await read("geraet", "POST", PASSWORD, it.body)).status, 502); }
-  assert.equal((await read("geraet")).status, 405);
+  assert.equal((await read("geraet", "PUT", PASSWORD, it.body)).status, 405);
   assert.equal(await devicesIn(env), 0);
+  // One more than all of them would never hear anything, so it has to know. One that is in already may come again.
+  it.says = 201;
+  const nth = (i) => read("geraet", "POST", PASSWORD, JSON.stringify({ endpoint: `${endpoint}/${i}`, key }));
+  for (let i = 0; i < DEVICES; i++) assert.equal((await nth(i)).status, 201);
+  assert.deepEqual([(await nth(DEVICES)).status, (await nth(0)).status, await devicesIn(env)], [409, 201, DEVICES]);
 });
 
 test("a device that is gone leaves, and none of them keeps a letter out", async (t) => {
@@ -181,6 +191,23 @@ test("a device that is gone leaves, and none of them keeps a letter out", async 
     assert.equal(await devicesIn(env), left);
   }
   assert.equal((await (await read("alle")).json()).letters.length, 3);
+});
+
+test("a pass is made anew before it runs out, however many letters come", async () => {
+  const it = await gadget(), kept = new Map(), { env } = service({}, it.more);
+  let now = NOW;
+  // This cache forgets like the real one, and starts the time anew with each put.
+  const keep = { match: async (key) => (kept.get(key)?.until > now ? kept.get(key).answer.clone() : undefined), put: async (key, answer) => { kept.set(key, { answer, until: now + Number(answer.headers.get("Cache-Control").match(/\d+/)) * 1000 }); } };
+  const go = (path, how) => letters(new Request(`${HOME}/post/${path}`, how), { env, keep, now, ...it.more });
+  await go("geraet", { method: "POST", headers: { Authorization: keyOf(PASSWORD) }, body: it.body });
+  for (let i = 0; i < 30; i++) {
+    now += 1800_000;
+    await go("", { method: "POST", headers: { Origin: HOME, "CF-Connecting-IP": `192.0.2.${i}` }, body: idea() });
+    await it.done();
+    const { exp } = JSON.parse(Buffer.from(it.knocks.at(-1).headers.Authorization.split(".")[1], "base64url"));
+    assert.ok(exp * 1000 > now, `after ${i / 2 + 0.5} hours`);
+  }
+  assert.equal(it.knocks.length, 31);
 });
 
 test("only the form of this page sends letters", async () => {
@@ -220,8 +247,9 @@ test("the pin stands where the picture has its middle", () => {
 
 test("the privacy notice, the form and README say what the program does", () => {
   const says = (file, ...parts) => { const text = readFileSync(new URL(file, import.meta.url), "utf8"); for (const part of parts) assert.ok(text.includes(part), `${file} doesn't say "${part}" any more, or the number in live/post.js has changed`); };
-  assert.deepEqual([KEPT, HOUR, TRIES.letters, TRIES.passwords], [180 * 86400, 3600, 10, 10], "These numbers stand in the texts below in words. Change both.");
+  assert.deepEqual([KEPT, HOUR, TRIES.letters, TRIES.passwords, DEVICES], [180 * 86400, 3600, 10, 10, 10], "These numbers stand in the texts below in words. Change both.");
   says("seite/datenschutz.html", "speichern wir höchstens sechs Monate", "Nach sechs Monaten werden sie dort automatisch gelöscht", "eine Stunde nach der letzten Nachricht", "KI-System Claude", "ein leeres Signal an unsere Geräte");
   says("seite/index.html", "Nach sechs Monaten wird die Nachricht gelöscht", "KI-System Claude");
-  says("README.md", "höchstens sechs Monate", "etwa zehn Nachrichten durch, danach heißt es eine Stunde warten, ebenso nach zehn falschen Passwörtern", `Ab ${ROOM.letters} Nachrichten oder ${ROOM.bytes / 1e6} MB`);
+  says("README.md", "höchstens sechs Monate", "etwa zehn Nachrichten durch, danach heißt es eine Stunde warten, ebenso nach zehn falschen Passwörtern", `Ab ${ROOM.letters} Nachrichten oder ${ROOM.bytes / 1e6} MB`, "höchstens zehn Geräte");
+  says("seite/melden.js", "schon zehn Geräte");
 });

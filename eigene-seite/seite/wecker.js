@@ -3,8 +3,10 @@
 self.addEventListener("push", (e) => e.waitUntil(self.registration.showNotification("Neue Nachricht im Eingang", { body: "Zum Lesen antippen.", icon: "/eingang.png", tag: "eingang", renotify: true, lang: "de" })));
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
-  e.waitUntil((async () => {
-    const [open] = await self.clients.matchAll({ type: "window" });
-    await (open ? open.focus() : self.clients.openWindow("/eingang"));
-  })());
+  // An inbox that was open before this program came counts too, or a second one would ask for the password again.
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((pages) => {
+    const open = pages.find(({ url }) => url.startsWith(self.registration.scope));
+    open?.postMessage("look");
+    return open ? open.focus() : self.clients.openWindow(self.registration.scope);
+  }));
 });

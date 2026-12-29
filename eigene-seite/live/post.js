@@ -8,10 +8,12 @@
 //   GET    /post/alle   what lies in the box, only with the password
 //   GET    /post/<id>   one letter, only with the password
 //   DELETE /post/<id>   takes it out, only with the password
-//   POST   /post/geraet a device that wants to hear of new letters, only with the password, see melden.js. DELETE leaves it out again
+//   POST   /post/geraet takes in a device that wants to hear of new letters, only with the password, see melden.js. DELETE leaves it
+//                       out again, and GET says whether the one at `endpoint` is in
 import { keyOf, KINDS, MOST, unpack } from "../seite/brief.js";
 import { foreign, parcel, reply } from "./antwort.js";
-import { join, leave, tell } from "./melden.js";
+import { join, knows, leave, tell } from "./melden.js";
+import { digest, held, hold, sumOf } from "./merken.js";
 
 /** After so many seconds a letter goes away by itself, half a year. The privacy notice and the form say so. */
 export const KEPT = 180 * 86400;
@@ -25,17 +27,16 @@ const LONG = 12;
 export const HOUR = 3600;
 const SOON = 300;
 
-const digest = async (text) => new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
 /** Whether two texts are the same, in the same time wherever they differ. */
 const same = async (a, b) => { const [x, y] = await Promise.all([digest(a), digest(b)]); return x.reduce((off, n, i) => off | (n ^ y[i]), 0) === 0; };
-const hold = (keep, key, value, seconds) => keep.put(key, new Response(String(value), { headers: { "Cache-Control": `max-age=${seconds}` } }));
-const held = async (keep, key) => (await keep.match(key))?.text();
 /** Where the program counts what one connection does. It keeps no address, only a sum that nobody can turn back without the password. A home gets many addresses of the new kind, which begin alike. */
 const counter = async (origin, what, request, env) => {
-  const ip = request.headers.get("CF-Connecting-IP") ?? "", home = ip.includes(":") ? ip.split(":").slice(0, 4).join(":") : ip, sum = await digest(`${env.EINGANG_PASSWORT}|${home}`);
-  return `${origin}/post/${what}/${[...sum.subarray(0, 12)].map((n) => n.toString(16).padStart(2, "0")).join("")}`;
+  const ip = request.headers.get("CF-Connecting-IP") ?? "", home = ip.includes(":") ? ip.split(":").slice(0, 4).join(":") : ip;
+  return `${origin}/post/${what}/${await sumOf(`${env.EINGANG_PASSWORT}|${home}`)}`;
 };
-const all = async (box) => (await box.list({ limit: 1000 })).keys;
+/** What a letter is called. The devices of melden.js lie in the same box and are called something else. */
+const LETTER = /^\d{14}-[0-9a-f]{8}$/;
+const all = async (box) => (await box.list({ limit: 1000 })).keys.filter(({ name }) => LETTER.test(name));
 /** Whether the operator has set up the box. */
 const ready = (env) => Boolean(env.BRIEFKASTEN && env.EINGANG_PASSWORT?.length >= LONG);
 /** Whether the box is set up and has room. */
@@ -48,8 +49,8 @@ const open = async (origin, { env, keep }) => {
   return room;
 };
 
-const take = async (request, { env, keep, now, later, how }) => {
-  const { origin } = new URL(request.url);
+const take = async (request, how) => {
+  const { env, keep, now, later, home: origin } = how;
   // Only the form of this page sends letters. Browsers always say where a letter comes from.
   if (request.headers.get("Origin") !== origin) return reply({ error: "Only from this page" }, 403);
   if (!(await open(origin, { env, keep }))) return reply({ error: "Closed" }, 503);
@@ -71,21 +72,24 @@ const take = async (request, { env, keep, now, later, how }) => {
 
 /** Answers one request under /post/. `env` holds what the operator set up at Cloudflare, and `keep` is its cache. `later` takes work that nobody has to wait for. */
 export async function letters(request, { env, keep, ask = fetch, now = Date.now(), later = () => {} }) {
-  const { origin, pathname } = new URL(request.url), name = pathname.slice("/post/".length), { method } = request, how = { keep, home: origin, now, ask };
+  const { origin, pathname, searchParams } = new URL(request.url), name = pathname.slice("/post/".length), { method } = request;
   if (foreign(request)) return reply({ error: "Only for this page" }, 403);
   try {
-    if (!name) return method === "GET" ? reply({ open: await open(origin, { env, keep }) }) : method === "POST" ? await take(request, { env, keep, now, later, how }) : reply({ error: "Only GET and POST" }, 405);
+    if (!name) return method === "GET" ? reply({ open: await open(origin, { env, keep }) }) : method === "POST" ? await take(request, { env, keep, ask, now, later, home: origin }) : reply({ error: "Only GET and POST" }, 405);
     if (!ready(env)) return reply({ error: "Not set up" }, 503);
     const count = await counter(origin, "passwords", request, env), wrong = Number((await held(keep, count)) ?? 0);
     if (wrong >= TRIES.passwords) return reply({ error: "Too many" }, 429);
     if (!(await same(request.headers.get("Authorization") ?? "", keyOf(env.EINGANG_PASSWORT)))) { await hold(keep, count, wrong + 1, HOUR); return reply({ error: "Wrong password" }, 401); }
     if (name === "alle" && method === "GET") return reply({ letters: (await all(env.BRIEFKASTEN)).map(({ name: id, metadata }) => ({ id, ...metadata })).filter(({ kind }) => Object.hasOwn(KINDS, kind)) });
     if (name === "geraet") {
-      const device = await request.json().catch(() => ({}));
+      if (method === "GET") return reply({ joined: await knows(env.BRIEFKASTEN, searchParams.get("endpoint")) });
+      if (method !== "POST" && method !== "DELETE") return reply({ error: "Only GET, POST and DELETE" }, 405);
+      const device = await request.json().catch(() => null);
       if (method === "DELETE") { await leave(env.BRIEFKASTEN, device); return reply({ gone: true }); }
-      return method !== "POST" ? reply({ error: "Only POST and DELETE" }, 405) : (await join(env.BRIEFKASTEN, device, how)) ? reply({ joined: true }, 201) : reply({ error: "The device can't be reached" }, 502);
+      const status = await join(env.BRIEFKASTEN, device, { keep, ask, now, home: origin });
+      return reply({ joined: status === 201 }, status);
     }
-    if (!/^\d{14}-[0-9a-f]{8}$/.test(name)) return reply({ error: "Unknown" }, 404);
+    if (!LETTER.test(name)) return reply({ error: "Unknown" }, 404);
     if (method === "DELETE") { await env.BRIEFKASTEN.delete(name); return reply({ gone: true }); }
     if (method !== "GET") return reply({ error: "Only GET and DELETE" }, 405);
     const letter = await env.BRIEFKASTEN.get(name, "stream");

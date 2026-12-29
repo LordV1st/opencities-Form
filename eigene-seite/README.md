@@ -102,7 +102,7 @@ Fehlt der Speicher oder das Passwort, sagt das Formular, dass es Pause macht, un
 
 **Grenzen im kostenlosen Tarif** ([Workers KV](https://developers.cloudflare.com/kv/platform/limits/), gelesen am 29. Dezember 2026): 1 GB Speicher, 1.000 neue Nachrichten, 1.000 Listen und 1.000 Löschungen am Tag. Danach macht das Formular bis Mitternacht UTC Pause, und es kostet nichts. Eine neue Nachricht kann eine Minute brauchen, bis sie in der Liste steht.
 
-Auf dem eigenen Rechner nimmt `zeigen.mjs` Nachrichten in den Arbeitsspeicher, das Passwort steht oben in der Datei. `node eigene-seite/pruefen.mjs post` geht alles durch, vom Foto bis zum Löschen im Eingang, und `post eingang` in wenigen Sekunden nur den Eingang mit den Mitteilungen.
+Auf dem eigenen Rechner nimmt `zeigen.mjs` Nachrichten in den Arbeitsspeicher, das Passwort steht oben in der Datei. `node eigene-seite/pruefen.mjs post` geht den Weg einer Nachricht durch, vom Foto bis zum Löschen im Eingang, und `eingang` in wenigen Sekunden die Mitteilungen.
 
 ## Was wo steht
 
@@ -160,7 +160,7 @@ Auf dem eigenen Rechner nimmt `zeigen.mjs` Nachrichten in den Arbeitsspeicher, d
 | `seite/laden.js` | Macht aus den Meldungen der Ladesäulen Sätze |
 | `seite/live.js` | Fragt die Live-Daten ab, solange jemand sie ansieht |
 | `live/` | Das Programm bei Cloudflare und seine Quellen, siehe „Live-Daten“ |
-| `live/post.js`, `live/melden.js` | Nimmt Nachrichten an und gibt sie nur mit Passwort heraus, und klopft bei den eigenen Geräten an, wenn eine kommt. Siehe „Der Eingang für Nachrichten“ |
+| `live/post.js`, `live/melden.js`, `live/merken.js` | Nimmt Nachrichten an und gibt sie nur mit Passwort heraus, und klopft bei den eigenen Geräten an, wenn eine kommt. Siehe „Der Eingang für Nachrichten“ |
 | `seite/post.js`, `brief.js` | Das Formular „Rückmeldung und Fotos“ und die Nadel auf der Karte. Es lädt erst, wenn es jemand öffnet. `brief.js` packt und liest eine Nachricht, im Browser und bei Cloudflare gleich |
 | `seite/eingang.html`, `eingang.js`, `eingang.css`, `eingang.svg`, `zip.js` | Der Eingang zum Lesen, Herunterladen und Löschen, auch als App auf dem Home-Bildschirm |
 | `seite/melden.js`, `wecker.js` | Der Schalter für Mitteilungen im Eingang, und was im Browser wartet und die Mitteilung zeigt |

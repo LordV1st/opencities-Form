@@ -15,8 +15,8 @@ export const cache = () => { const all = new Map(); return { all, match: async (
 export const box = () => {
   const all = new Map();
   return {
-    put: async (name, value, { metadata } = {}) => { all.set(name, { value: typeof value === "string" ? new TextEncoder().encode(value) : new Uint8Array(value), metadata }); },
-    get: async (name, as) => { const { value } = all.get(name) ?? {}; return !value ? null : as === "json" ? JSON.parse(new TextDecoder().decode(value)) : value.slice().buffer; },
+    put: async (name, value, { metadata } = {}) => { all.set(name, { value: new Blob([value]), metadata }); },
+    get: async (name, as) => { const value = all.get(name)?.value; return !value ? null : as === "json" ? JSON.parse(await value.text()) : value.arrayBuffer(); },
     list: async ({ prefix = "", limit = 1000 } = {}) => ({ keys: [...all].filter(([name]) => name.startsWith(prefix)).sort(([a], [b]) => (a < b ? -1 : 1)).slice(0, limit).map(([name, { metadata }]) => ({ name, metadata })) }),
     delete: async (name) => { all.delete(name); },
   };

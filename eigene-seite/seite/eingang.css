@@ -15,7 +15,7 @@ label{font-weight:600}
 .text{white-space:pre-wrap;max-width:66ch}
 .shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;margin:0 0 12px}
 .shots button{display:block;padding:0;background:none}
-.shots .large{grid-column:1/-1}
+.shots [aria-pressed=true]{grid-column:1/-1}
 .shots img{display:block;width:100%;height:auto;border-radius:10px}
 #bell{margin:0 0 20px}
 #bell p{margin:0 0 8px}
