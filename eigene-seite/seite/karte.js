@@ -1,7 +1,7 @@
 // The page around the map: search, places, themes, hints, walking and sharing. It keeps nothing on the visitor's device and
 // asks no other site for anything, not even for live data. The privacy page says so, so keep it true.
 import { mountCity } from "opencities/engine";
-import { $, badge, beyondOf, farOf, hostOf, icon, inWords, link as linkTo, loadAgain, make, mouse, number, refill } from "./bau.js";
+import { $, badge, beyondOf, farOf, heldDown, hostOf, icon, inWords, link as linkTo, loadAgain, make, mouse, number, refill } from "./bau.js";
 import { bars, buttons, details, gauge, items, picker, pictures, pour, rows, sheet, slider, states, swings, table, wide } from "./blatt.js";
 import { LISTS, OFFERED } from "./listen.js";
 import { entriesOf, isSight, placesOf } from "./orte.js";
@@ -228,21 +228,22 @@ const view3d = async (load, what) => { try { await (await load())({ ...what, cit
 const lookAround = (what) => view3d(async () => (await import("./rundum.js")).lookAround, what);
 /** The globe, with Oelde where it was that many million years ago. */
 const openGlobe = (ago) => view3d(async () => (await import("./globus.js")).openGlobe, { ago });
-/** The phone as a window, from himmel.js: the map looks where it points. */
-let skies = null;
-/** Gets that ready, and says whether it may open. */
-const windowed = async () => {
+/** The phone as a window, from himmel.js for the map and from handy.js for whoever walks: the view goes where it points. */
+let skies = null, stroll = null;
+const forSky = async () => { [{ heaven: skies }] = await Promise.all([import("./himmel.js"), import("./handy.js")]); }, forWalk = async () => { ({ strolling: stroll } = await import("./handy.js")); };
+/** Gets one of them ready, right after a tap on its button, and says whether it may open. */
+const windowed = async (load) => {
   // iPhones only ask for the compass right after a tap, so nothing may come before it.
-  const asked = askCompass();
-  try { ({ heaven: skies } = await import("./himmel.js")); } catch (error) { console.error(error); return toast("Der Blick durch das Handy konnte nicht geladen werden. Bitte noch einmal versuchen."); }
+  const asked = askCompass(), who = me;
+  try { await load(); } catch (error) { console.error(error); return toast("Der Blick durch das Handy konnte nicht geladen werden. Bitte noch einmal versuchen."); }
   if (!(await asked)) return toast("Ohne Zugriff auf Bewegung und Ausrichtung weiß die Karte nicht, wohin das Handy zeigt. Wer den Browser schließt und neu öffnet, wird noch einmal gefragt.");
-  return !(busy() || me || $("go").disabled);
+  return !(busy() || me !== who || $("go").disabled);
 };
 /** The button for the look at the sky, on devices that people carry. */
 const raises = (theme, id) => (theme.raise && carried ? [{ name: theme.raise[id ? "one" : "all"], icon: "i-raise", press: () => raise(theme, id) }] : []);
 /** Someone holds the phone up to the sky, to see what flies there, or to find one that they have chosen. */
 const raise = async (theme, id) => {
-  if (!(await windowed())) return;
+  if (!(await windowed(forSky))) return;
   // Whoever does this no longer waits for the theme of a link.
   awaited = null;
   stopHere(); showTheme(theme, true); clear(); flight++; sheet.close();
@@ -536,7 +537,7 @@ $("here").onclick = async () => {
 /** Looks around from the own spot, with the phone as a window. The spot stays on, and so does the theme: whoever has the aircraft on hears which one is there. */
 $("peek").onclick = async () => {
   const self = mine;
-  if (!(await windowed()) || mine !== self) return;
+  if (!(await windowed(forSky)) || mine !== self) return;
   const theme = active?.raise ? active : null;
   clear(); flight++; letGo();
   skies.start({
@@ -595,7 +596,10 @@ const snap = async () => {
   // Nobody should pass on where they are without knowing it. On a phone, the open buttons would stand in the picture.
   stopHere(); clear();
   if ($("tools").classList.contains("open")) $("look").click();
-  fotos.start({ city, me, reads, theme: active, still: calm, get held() { return frozen; }, hold: freeze, hint, toast, done: () => { hint(); if (active && !me && wide.matches) reopen(active); expected(); }, rest: () => [$("snap"), $("look"), $("t-mehr")] });
+  // Whoever looks through the phone while they walk keeps that view, and turns it with a finger from now on.
+  const through = Boolean(stroll?.on);
+  if (through) { me.eyes(true); stroll.stop(); }
+  fotos.start({ city, me, reads, alone: reads || through, theme: active, still: calm, get held() { return frozen; }, hold: freeze, hint, toast, done: () => { hint(); if (active && !me && wide.matches) reopen(active); expected(); }, rest: () => [$("snap"), $("look"), $("t-mehr")] });
 };
 $("photos").onclick = $("snap").onclick = snap;
 
@@ -751,7 +755,7 @@ const layers = () => {
   if (tv?.on) return [["tv", tv.stop]];
   const bus = city?.busCard(), dialog = document.querySelector("dialog[open]");
   return [
-    active && ["theme", () => { leaveTheme(); if (!wide.matches) sheet.close(); }], me && ["walk", leave], me && guide.large && ["plan", guide.shrink], fotos?.on && ["photo", fotos.stop], skies?.on && ["sky", () => skies.stop()], post?.on && ["place", post.back],
+    active && ["theme", () => { leaveTheme(); if (!wide.matches) sheet.close(); }], me && ["walk", leave], stroll?.on && ["gaze", stroll.stop], me && guide.large && ["plan", guide.shrink], fotos?.on && ["photo", fotos.stop], skies?.on && ["sky", () => skies.stop()], post?.on && ["place", post.back],
     ...sheet.steps.filter((page) => page.id !== active?.id).map((page) => [page, sheet.leave]), bus && ["bus", bus], !$("hits").hidden && ["hits", shut], dialog && [dialog, () => dialog.close()],
   ].filter(Boolean);
 };
@@ -784,7 +788,8 @@ const read = () => {
   const seen = { at: [CENTER[0] - me.at.z / 111320, CENTER[1] + me.at.x / WIDE], facing: (-me.facing() * 180) / Math.PI };
   // Whoever walks past keeps seeing themselves. The slowest step is 1.2 meters a second.
   const now = Boolean(afoot && (reads || me.speed() < 0.6) && active?.reads?.(city, seen));
-  if (now === reads) return;
+  // Whoever looks through their phone does so anyway, and this catches up afterwards.
+  if (now === reads || stroll?.on) return;
   reads = now;
   document.body.classList.toggle("before", now);
   me.eyes(now); me.look(0, now ? -40 : 40);
@@ -820,7 +825,7 @@ const setOut = async (spot) => {
   $("go").disabled = $("here").disabled = $("photos").disabled = false;
 };
 $("go").onclick = () => setOut();
-const leave = () => { me = null; reads = false; document.body.classList.remove("before"); clearInterval(reader); guide.stop(); city.leave(); roaming(false); showChips(); mark(-1); hint(); $("go").focus({ preventScroll: true }); };
+const leave = () => { stroll?.stop(); me = null; reads = false; document.body.classList.remove("before"); clearInterval(reader); guide.stop(); city.leave(); roaming(false); showChips(); mark(-1); hint(); $("go").focus({ preventScroll: true }); };
 $("away").onclick = leave;
 const pressWay = (way) => [...$("ways").children].forEach((b) => b.setAttribute("aria-pressed", b.dataset.way === way));
 WAYS.forEach(([way, name]) => {
@@ -830,11 +835,17 @@ WAYS.forEach(([way, name]) => {
   $("ways").append(b);
 });
 $("jump").onclick = () => me?.jump();
+/** Whoever walks sees with their own eyes where the phone points, until the next press. */
+$("gaze").onclick = async () => {
+  if (stroll?.on) return stroll.stop();
+  if (!(await windowed(forWalk)) || stroll.on) return;
+  $("gaze").setAttribute("aria-pressed", true);
+  stroll.start({ city, me, hint, toast, done: () => { $("gaze").setAttribute("aria-pressed", false); hint(); } });
+};
+$("gaze").hidden = !carried;
 $("hover").onclick = () => me?.hover();
-$("down").onpointerdown = (e) => { $("down").setPointerCapture(e.pointerId); me?.dive(true); };
-$("down").onpointerup = $("down").onpointercancel = () => me?.dive(false);
-// The keyboard and screen readers only press it, so each time goes down a bit.
-$("down").onclick = (e) => { if (e.detail) return; me?.dive(true); setTimeout(() => me?.dive(false), 600); };
+// Each press on the keyboard goes down a bit.
+heldDown($("down"), { down: () => me?.dive(true), up: () => me?.dive(false), press() { me?.dive(true); setTimeout(() => me?.dive(false), 600); } });
 
 /** Whether left and right turn a wheel, as in a car on the ground. */
 let steers = false;
@@ -860,15 +871,16 @@ const STEPS = { up: [0, 1], down: [0, -1], left: [-1, 0], right: [1, 0] };
 /** The finger on the pad and the arrow that it may be tapping, when the last one went up, and what comes a moment later. */
 let stick = null, lifted = 0, soon = 0;
 const lean = (e) => {
-  const r = $("pad").getBoundingClientRect(), x = e.clientX - r.left - 64, y = e.clientY - r.top - 64, k = Math.min(1, 44 / (Math.hypot(x, y) || 1));
+  // A small screen shows it smaller than it is.
+  const r = $("pad").getBoundingClientRect(), wide = $("pad").offsetWidth, [x, y] = [e.clientX - r.left, e.clientY - r.top].map((n) => (n * wide) / r.width - wide / 2), k = Math.min(1, 44 / (Math.hypot(x, y) || 1));
   $("pad").firstElementChild.style.transform = `translate(${x * k}px,${y * k}px)`;
   me?.push((x * k) / 44, (-y * k) / 44);
 };
 const upright = () => { clearTimeout(soon); stick = null; $("pad").firstElementChild.style.transform = ""; me?.push(0, 0); };
-/** Whether an arrow turns the view instead of going there. */
-const looks = (way) => STEPS[way][0] !== 0 && !steers;
-/** Goes where an arrow points. A tap on it lasts 400 ms, which is one long step. */
-const walk = (way) => { const [side, ahead] = STEPS[way]; me?.push(side * 0.9, (ahead || 1) * 0.9); };
+/** Whether an arrow turns the view instead of going there. While the phone does that, it is a step to the side. */
+const looks = (way) => STEPS[way][0] !== 0 && !steers && !stroll?.on;
+/** Goes where an arrow points. A car only turns while it drives. A tap on it lasts 400 ms, which is one long step. */
+const walk = (way) => { const [side, ahead] = STEPS[way]; me?.push(side * 0.9, (ahead || Number(steers)) * 0.9); };
 const step = (way) => { if (looks(way)) return lookOver(STEPS[way][0], 0); clearTimeout(soon); walk(way); soon = setTimeout(upright, 400); };
 /** The finger stays longer than a tap, or moves away, so it isn't one. */
 const drags = (e) => { clearTimeout(soon); stick.way = null; lean(e); };
@@ -902,7 +914,7 @@ addEventListener("keydown", (e) => {
   if (KEYS[e.code]) { e.preventDefault(); hint(); me.held.add(KEYS[e.code]); if (KEYS[e.code] === "fast") me.dive(true); }
   else if (LOOKS[e.code]) { e.preventDefault(); hint(); lookOver(...LOOKS[e.code]); }
   else if (e.code === "Space" && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); if (!e.repeat) me.jump(); }
-  else if (e.code === "Escape") { if (guide.large) guide.shrink(); else leave(); }
+  else if (e.code === "Escape") { if (guide.large) guide.shrink(); else if (stroll?.on) stroll.stop(); else leave(); }
 });
 addEventListener("keyup", (e) => { if (me && KEYS[e.code]) { me.held.delete(KEYS[e.code]); if (KEYS[e.code] === "fast") me.dive(false); } });
 addEventListener("blur", () => { me?.held.clear(); me?.dive(false); });

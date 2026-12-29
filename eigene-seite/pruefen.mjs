@@ -120,8 +120,8 @@ const named = (name) => page.evaluate((n) => [...document.querySelectorAll("#pag
 const words = () => page.evaluate(() => document.querySelector("#sheet:not([hidden])")?.innerText ?? ""), sky = () => page.textContent("#weather span");
 /** Waits until everything that the view needs is there. */
 const calm = () => page.evaluate(() => { window.calm = 0; }).then(() => page.waitForFunction(() => { const s = window.oelde.groundStatus(), trees = JSON.stringify(window.oelde.treeStatus()); window.calm = s && !s.waiting && s.ready[2] && trees === window.trees ? window.calm + 1 : 0; window.trees = trees; return window.calm > 4; }, null, { timeout: 240_000, polling: 500 }));
-/** A finger that moves over the map to the side, by so many pixels. */
-const swipe = (dx, from = 200) => page.evaluate(([from, far]) => { const c = document.querySelector("#city canvas"), go = (type, x) => c.dispatchEvent(new PointerEvent(type, { pointerId: 7, pointerType: "touch", isPrimary: true, bubbles: true, buttons: 1, clientX: x, clientY: 300 })); c.setPointerCapture = () => {}; go("pointerdown", from); for (let i = 1; i <= 5; i++) go("pointermove", from + (far * i) / 5); go("pointerup", from + far); }, [from, dx]);
+/** A finger that moves to the side, by so many pixels, over the map or what someone sees on foot. */
+const swipe = (dx, from = 200, on = "#city canvas") => page.evaluate(([from, far, on]) => { const c = document.querySelector(on), go = (type, x) => c.dispatchEvent(new PointerEvent(type, { pointerId: 7, pointerType: "touch", isPrimary: true, bubbles: true, buttons: 1, clientX: x, clientY: 300 })); c.setPointerCapture = () => {}; go("pointerdown", from); for (let i = 1; i <= 5; i++) go("pointermove", from + (far * i) / 5); go("pointerup", from + far); }, [from, dx, on]);
 /** Waits until the sheet says something. */
 const says = (text, during) => page.waitForFunction((t) => document.querySelector("#sheet:not([hidden])")?.innerText.includes(t), text, { timeout: 60_000 }).catch(async () => wrong.push(`${during}, the page doesn't say "${text}" but ${JSON.stringify(await words())}`));
 /** While someone looks through the phone: whether they do, what the page tells, and a wait until it tells something. */
@@ -2334,6 +2334,25 @@ if (what === "standort") {
   await swipe(150);
   await wait(500);
   expect(await outside() && !/Südosten/.test(await page.textContent("#seen")), "A finger doesn't put the direction right");
+  // Higher and lower, with a tap, a long press and the keyboard, which only clicks.
+  const height = async () => Number((await page.textContent("#above")).replace(/[^\d,]/g, "").replace(",", "."));
+  const hold = async (id, ms) => { const { x, y, width, height } = await page.locator(id).boundingBox(), go = (type) => page.evaluate(([id, type, x, y]) => { const b = document.querySelector(id); b.setPointerCapture = () => {}; b.dispatchEvent(new PointerEvent(type, { pointerId: 9, pointerType: "touch", isPrimary: true, bubbles: true, clientX: x, clientY: y })); }, [id, type, x + width / 2, y + height / 2]); await go("pointerdown"); await wait(ms); await go("pointerup"); };
+  expect((await height()) === 28, `Looking around starts ${await height()} meters over the ground`);
+  await hold("#higher", 50);
+  expect((await height()) === 42, `A tap goes up to ${await height()} meters`);
+  await hold("#higher", 6000);
+  const up = await height();
+  expect(up > 100, `A long press goes up to only ${up} meters`);
+  await wait(1000);
+  expect((await height()) === up, "The view goes on rising after the finger is gone");
+  await point(128, -25);
+  await wait(4000);
+  await shot("umsehen-oben");
+  for (let i = 0; i < 16; i++) await press("#lower");
+  await point(128, -5);
+  await wait(4000);
+  expect((await height()) < 2 && (await page.getAttribute("#lower", "aria-disabled")) === "true" && (await page.getAttribute("#higher", "aria-disabled")) === "false", `The lowest view is ${await height()} meters over the ground`);
+  await shot("umsehen-unten");
   await press("#land");
   await turnsTo("follows", "After looking around");
   await there(next, 128, "After looking around");
@@ -2360,7 +2379,60 @@ if (what === "standort") {
   expect(await page.evaluate(() => document.querySelector("#here").disabled || document.querySelector("#here").hidden), "The button for the spot works while the street loads");
   await onFoot();
   expect(await page.evaluate(() => !document.querySelector("#here").getClientRects().length), "The button for the spot shows while walking");
+  // The phone as a window for the figure, which goes where it points.
+  const west = async () => (await walker()).facing, looksTo = async (facing, text) => { let now = 0; for (let i = 0; i < 20; i++) { now = apart(await west(), -facing); if (Math.abs(now) < 2) return; await wait(300); } wrong.push(`${text}, the person looks ${now.toFixed()} degrees beside it`); };
+  const lookThrough = async () => { await press("#gaze"); await page.waitForFunction(() => document.querySelector("#gaze").getAttribute("aria-pressed") === "true", null, { timeout: 30_000 }); };
+  await lookThrough();
+  await point(128, 10);
+  await looksTo(128, "With the phone to the southeast");
+  await wait(2000);
+  await shot("gehen-umsehen");
+  await point(40, 0);
+  await looksTo(40, "After turning around");
+  // The arrows are held until someone has gone a little, because a slow computer draws only a few pictures during a tap.
+  const thumb = await context.newCDPSession(page), goes = async (way) => {
+    const [x, y] = await page.evaluate((w) => { const r = document.querySelector(`#pad [data-way=${w}]`).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, way), from = await walker();
+    let to = from;
+    await thumb.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+    for (let i = 0; i < 100 && Math.hypot(to.x - from.x, to.z - from.z) < 1; i++) { await wait(100); to = await walker(); }
+    await thumb.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await wait(1000);
+    return [to.x - from.x, from.z - to.z];
+  };
+  const way = await goes("up");
+  expect(Math.hypot(...way) > 0.5 && Math.abs(apart((Math.atan2(...way) * 180) / Math.PI, 40)) < 40, `The person goes ${way.map((n) => n.toFixed(1))} meters east and north instead of northeast`);
+  // An arrow to the side is a step to the side, because the phone turns the view.
+  const aside = await goes("right");
+  expect(Math.hypot(...aside) > 0.5 && Math.abs(apart((Math.atan2(...aside) * 180) / Math.PI, 130)) < 30, `An arrow to the right goes ${aside.map((n) => n.toFixed(1))} meters east and north instead of southeast`);
+  await swipe(100, 100, "#walk");
+  expect(apart(await west(), -40) > 5, "A finger doesn't put the direction right while walking");
+  await press("#gaze");
+  expect((await page.getAttribute("#gaze", "aria-pressed")) === "false", "The button stays on after looking around while walking");
+  await point(220, 0);
+  await wait(500);
+  expect(Math.abs(apart(await west(), -220)) > 60, "The view still follows the phone after looking around");
+  // An iPhone that doesn't know north yet says what helps, also after a thumb on the pad has taken the hint away.
+  const iphone = (beta) => page.evaluate((b) => dispatchEvent(Object.assign(new Event("deviceorientation"), { alpha: 0, beta: b, gamma: 0, webkitCompassAccuracy: 10, webkitCompassHeading: 0 })), beta);
+  await lookThrough();
+  await iphone(95);
+  expect(/flach halten/.test(await page.textContent("#hint")), "Nobody hears how an iPhone finds north while walking");
+  await page.evaluate(() => document.querySelector("#pad").dispatchEvent(new PointerEvent("pointercancel", { bubbles: true })));
+  await page.evaluate(() => { document.querySelector("#hint").textContent = ""; });
+  await iphone(95);
+  expect(/flach halten/.test(await page.textContent("#hint")), "What helps an iPhone to find north is gone after the first touch");
+  await press("#gaze");
+  await lookThrough();
+  await point(220, 0);
+  await looksTo(220, "The second time");
+  // In a car the view goes out of its front, wherever the phone points.
+  await press("#gaze");
+  await choose("coupe", 4000);
+  const ahead = async (text) => { for (let i = 0; i < 20; i++) { await point(220, 0); const now = apart(await west(), (await page.evaluate(() => (window.oelde.presence().turn * 180) / Math.PI)) - 180); if (Math.abs(now) < 3) return; await wait(300); if (i === 19) wrong.push(`${text}, the driver looks ${now.toFixed()} degrees beside the road`); } };
+  await lookThrough();
+  await ahead("With the phone to the southwest");
+  await shot("fahren-umsehen");
   await press("#away");
+  expect((await page.getAttribute("#gaze", "aria-pressed")) === "false", "The button for looking around stays on after walking");
   expect(await page.evaluate(() => { const b = document.querySelector("#here"); return b.getClientRects().length > 0 && !b.disabled; }), "The button for the spot doesn't come back after walking");
   await at({ ...SQUARE, accuracy: 300 });
   await press("#here");
@@ -2960,6 +3032,21 @@ expect(await page.evaluate(() => { const r = document.querySelector("#shrink").g
 const place = await page.evaluate(() => { const r = document.querySelector("#small").getBoundingClientRect(); return [r.left + r.width * 0.3, r.top + r.height * 0.6]; });
 await tap(place);
 await page.waitForFunction((was) => !document.querySelector("#plan").classList.contains("large") && document.querySelector("#street").textContent !== was, stood, { timeout: 60_000 }).catch(() => wrong.push(`A tap on the large map leads nowhere, still "${stood}"`));
+// The way back of the browser ends the look through the phone first, and the person still walks.
+if (await page.evaluate(() => document.querySelector("#gaze").getClientRects().length > 0)) {
+  // This browser has no compass, so the page may read one and hears a phone that someone holds upright.
+  await context.grantPermissions(["accelerometer", "gyroscope", "magnetometer"]);
+  await page.evaluate(() => { window.held = setInterval(() => dispatchEvent(new DeviceOrientationEvent("deviceorientationabsolute", { alpha: 90, beta: 90, gamma: 0, absolute: true })), 200); });
+  await press("#gaze");
+  await page.waitForFunction(() => document.querySelector("#gaze").getAttribute("aria-pressed") === "true", null, { timeout: 30_000 }).catch(async () => wrong.push(`Nobody on foot can look through their phone: ${await page.evaluate(() => document.querySelector("#toast")?.textContent)}`));
+  await wait(2500);
+  await page.goBack({ timeout: 10_000 }).catch(() => {});
+  await wait(1500);
+  const left = await page.evaluate(() => [document.querySelector("#gaze").getAttribute("aria-pressed"), document.body.classList.contains("roams")].join());
+  expect(left === "false,true", `The way back while someone looks through their phone on foot ends with ${left}`);
+  await page.evaluate(() => clearInterval(window.held));
+  await context.clearPermissions();
+}
 // Every way to get around loads.
 for (const way of await allWays()) await choose(way, 1500);
 expect(await page.evaluate(() => ["#menu", "#chips", "#sheet", "#tools"].every((id) => !document.querySelector(id).offsetParent)), "The menu of the map stays while someone roams");
