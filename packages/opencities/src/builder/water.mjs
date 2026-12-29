@@ -115,11 +115,12 @@ function banksOf(h, stops = () => false) {
   return { low, tops: [left.wide, right.wide], deep: Math.min(left.deep, right.deep) };
 }
 
-/** Where things are, such as road segments, for finding the ones that cross or come close. */
+/** Where things are, such as road segments, for finding the ones that cross or come close. `add` puts in one more. */
 export function gridOf(items, spanOf, cell = 40) {
   const cells = new Map(), each = ([a, b, c, d], on) => { for (let x = Math.floor(a / cell); x <= Math.floor(c / cell); x++) for (let y = Math.floor(b / cell); y <= Math.floor(d / cell); y++) on(`${x},${y}`); };
-  for (const s of items) each(spanOf(s), (k) => { const l = cells.get(k); if (l) l.push(s); else cells.set(k, [s]); });
-  return (box) => { const found = new Set(); each(box, (k) => { for (const s of cells.get(k) ?? []) found.add(s); }); return found; };
+  const add = (s) => each(spanOf(s), (k) => { const l = cells.get(k); if (l) l.push(s); else cells.set(k, [s]); });
+  items.forEach(add);
+  return Object.assign((box) => { const found = new Set(); each(box, (k) => { for (const s of cells.get(k) ?? []) found.add(s); }); return found; }, { add });
 }
 const away = ([x, y], [ax, ay], [bx, by]) => { const dx = bx - ax, dy = by - ay, t = clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1), 0, 1); return Math.hypot(ax + dx * t - x, ay + dy * t - y); };
 const holds = (ring, x, y) => { let is = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [ax, ay] = ring[i], [bx, by] = ring[j]; if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) is = !is; } return is; };

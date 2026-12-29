@@ -95,11 +95,12 @@ export function sites(points) {
   return { blocked, mark, beside };
 }
 
-/** The outlines of all buildings of a map, in meters. */
-export function homesIn({ parts, buildings }) {
+/** The outlines of all buildings of a map and how high each is, in meters. */
+export function tallHomesIn({ parts, buildings }) {
   const ring = (d) => { const l = []; for (let i = 0; i + 1 < d.length; i += 2) l.push([d[i] / 2, d[i + 1] / 2]); return l; };
-  return [...parts.map((p) => [p, p.findIndex((v) => typeof v === "string" && /^[wr]\d/.test(v))]).filter(([, i]) => i > 0).map(([p, i]) => ring(p.slice(i + 1))), ...buildings.map((b) => ring(b.slice(2)))];
+  return [...parts.map((p) => [p, p.findIndex((v) => typeof v === "string" && /^[wr]\d/.test(v))]).filter(([, i]) => i > 0).map(([p, i]) => ({ ring: ring(p.slice(i + 1)), tall: p[0] / 2 })), ...buildings.map((b) => ({ ring: ring(b.slice(2)), tall: b[1] / 2 }))];
 }
+export const homesIn = (scene) => tallHomesIn(scene).map(({ ring }) => ring);
 
 /** Numbers between 0 and 1 that are the same every time, so that a file only changes when the map does. */
 export const dice = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32; };

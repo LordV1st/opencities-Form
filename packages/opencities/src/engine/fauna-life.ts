@@ -14,7 +14,7 @@ export type Life = {
   /** How high it is as it stands there, and how much it measures at most, in meters, as in the files of its shape. */ size: readonly [high: number, long: number];
   /** What it stands on, if that belongs to it, and how high its top is in meters. */ on?: string; top?: number;
   /** Meters a second at which it walks, and at which it flees. */ walks: number; runs: number;
-  /** From how close it flees from someone on foot, in meters. */ shy: number;
+  /** From how close it flees from someone who runs, in meters. Whoever walks slowly or stands still gets closer, as `letsOf` says. */ shy: number;
   /** Seconds that it stays in one spot. */ rests: [number, number];
   /** How it gets about. One that stays only leaves its spot in the air. */ moves: "walks" | "hops" | "stays" | "hovers"; /** Meters that it rises with each hop. */ leaps?: number; /** Meters a second at which it runs up its tree instead of into it. */ climbs?: number;
   /** Birds that fly a round instead of hiding: how wide and how high, in meters. In a flock each flies a little beside the others. */ round?: [wide: number, high: number]; flock?: true; /** Seconds that it stands still in the air on a round while it hunts. */ hovers?: number; /** Seconds that it tumbles about before it sits down again. */ flutters?: number;
@@ -26,10 +26,10 @@ export type Life = {
 export const LIVES: Record<string, Life> = {
   reh: { size: [1.1, 1.1], walks: 0.75, runs: 8.5, shy: 26, rests: [9, 26], moves: "walks", apart: 3.4 },
   igel: { size: [0.14, 0.26], walks: 0.22, runs: 0.22, shy: 0, rests: [3, 12], moves: "walks", night: true, winter: true, apart: 1 },
-  eichhoernchen: { size: [0.22, 0.23], walks: 1.3, runs: 4.2, shy: 7, rests: [6, 18], moves: "hops", leaps: 0.056, climbs: 2.6, day: true, apart: 1.5 },
-  kohlmeise: { size: [0.075, 0.13], walks: 0.9, runs: 6.5, shy: 4.5, rests: [2, 7], moves: "hops", leaps: 0.028, day: true, flaps: [15, 1.15, -0.75, 0.14], apart: 0.9 },
-  rotkehlchen: { size: [0.087, 0.12], walks: 0.9, runs: 6, shy: 3.6, rests: [3, 9], moves: "hops", leaps: 0.028, flaps: [15, 1.15, -0.75, 0.663], apart: 1 },
-  star: { size: [0.17, 0.19], walks: 0.5, runs: 10, shy: 12, rests: [2, 8], moves: "walks", day: true, round: [22, 11], flock: true, flaps: [9, 0.95, -0.7, 0.75], apart: 0.75 },
+  eichhoernchen: { size: [0.22, 0.23], walks: 1.3, runs: 4.2, shy: 10, rests: [6, 18], moves: "hops", leaps: 0.056, climbs: 2.6, day: true, apart: 1.5 },
+  kohlmeise: { size: [0.075, 0.13], walks: 0.9, runs: 6.5, shy: 10, rests: [2, 7], moves: "hops", leaps: 0.028, day: true, flaps: [15, 1.15, -0.75, 0.14], apart: 0.9 },
+  rotkehlchen: { size: [0.087, 0.12], walks: 0.9, runs: 6, shy: 9, rests: [3, 9], moves: "hops", leaps: 0.028, flaps: [15, 1.15, -0.75, 0.663], apart: 1 },
+  star: { size: [0.17, 0.19], walks: 0.5, runs: 10, shy: 12, rests: [2, 8], moves: "walks", day: true, round: [22, 14], flock: true, flaps: [9, 0.95, -0.7, 0.75], apart: 0.75 },
   turmfalke: { size: [0.21, 0.21], on: "pfahl", top: 1.35, walks: 0, runs: 9, shy: 16, rests: [40, 80], moves: "stays", round: [16, 13], hovers: 22, faces: true, flaps: [5.5, 0.75, -0.45, 1.082], apart: 1 },
   schleiereule: { size: [0.31, 0.38], on: "pfahl", top: 1.35, walks: 0, runs: 6, shy: 11, rests: [35, 70], moves: "stays", round: [24, 3.6], faces: true, flaps: [2.9, 0.85, -0.6, 0.838], apart: 1 },
   graureiher: { size: [0.87, 0.87], walks: 0.32, runs: 9, shy: 22, rests: [18, 45], moves: "walks", round: [46, 17], faces: true, flaps: [2.1, 0.7, -0.75, 0.419], apart: 5 },
@@ -52,8 +52,8 @@ export type Beast = {
   /** Someone looks at it, so it stays where it is. */ watched: boolean;
 };
 type Spot = { x: number; z: number; up: number };
-/** What the animals notice of the world: whom they flee from, `up` meters over the ground, how dark it is and whether there is snow or a storm, from 0 to 1. */
-export type World = { foes: readonly Spot[]; night: number; snow: number; storm: number };
+/** What the animals notice of the world: whom they flee from, `up` meters over the ground and how fast, how dark it is and whether there is snow or a storm, from 0 to 1. */
+export type World = { foes: readonly (Spot & { /** How fast they go, in meters per second. */ pace?: number })[]; night: number; snow: number; storm: number };
 
 export const homesOf = (rows: readonly number[]): Home[] => {
   const out: Home[] = [];
@@ -102,10 +102,10 @@ const sendRound = (b: Beast, laps: number, stands = 0) => { b.laps = laps; b.sta
 const stoodOf = (b: Beast) => max(0, min(b.stands, b.since - (b.lasts - b.stands) / 2));
 /** Sends an animal away from someone: into the air, or to its cover. Whoever has neither stays. */
 const flee = (b: Beast) => { if (b.life.round) sendRound(b, 2); else if (b.home.far) { start(b, "flees", 0, coverOf(b)); b.back = placeOf(b); } };
-/** How far a bird has risen at a time of its round, from 0 to 1. */
-const grownAt = (t: number) => soft(0, 0.16, t) * soft(1, 0.82, t);
+/** How far a bird has risen at a time of its round, from 0 to 1. It climbs as steeply and lands as close to its spot however many times it goes around, because `flightOf` only looks for walls once. */
+const grownAt = (t: number, laps: number) => soft(0, 0.16, t * laps) * soft(laps, laps - 0.18, t * laps);
 /** Where a bird is on its round: up from its spot, around in the air, and down to where it came from. `t` runs from 0 to 1. Each time around is like the last, so that it can fly on for as long as it has to. */
-function roundAt(b: Beast, t: number, grown = grownAt(t)): Spot {
+function roundAt(b: Beast, t: number, grown = grownAt(t, b.laps)): Spot {
   const { round, flock } = b.life, [wide, high] = round!, a = b.home.way, w = t * TAU * b.laps, out = b.nth * 0.37 + b.seed * 2, sway = flock ? 1.3 : 0.4;
   // The circle touches the spot itself, so the way there and back is a part of it.
   const cx = sin(a) * wide, cz = -cos(a) * wide, c = cos(w), s = sin(w);
@@ -114,14 +114,17 @@ function roundAt(b: Beast, t: number, grown = grownAt(t)): Spot {
 /** Where the first bird of a home flies, for the builder, which looks for a round with nothing in its way. */
 export function flightOf(kind: string, home: Home): Spot[] { const [b] = settled(kind, home, 0); b.laps = 1; return Array.from({ length: 40 }, (_, i) => roundAt(b, (i + 0.5) / 40)); }
 
+/** How close someone gets who goes so fast, in meters: closer if they stand still or steal up to it. */
+export const letsOf = ({ shy }: Life, pace = Infinity) => shy * blend(0.45, 1, soft(0.6, 2, pace));
+
 /** Moves an animal on by `flow` seconds. */
 export function live(b: Beast, world: World, flow: number) {
   const { life, home } = b, out = awake(b, world);
-  let near = Infinity;
+  let close = false;
   // Whoever hides minds the spot that it wants to come back to.
   const { x, z, up } = b.doing === "hides" ? b.back : b;
-  for (const f of world.foes) near = min(near, hypot(f.x - x, f.z - z, max(0, f.up - up)));
-  const close = near < life.shy, scared = close && !b.watched;
+  for (const f of world.foes) close ||= hypot(f.x - x, f.z - z, max(0, f.up - up)) < letsOf(life, f.pace);
+  const scared = close && !b.watched;
   b.calm = close ? 0 : b.calm + flow;
   b.since += flow;
   let show = out ? 1 : 0;
@@ -180,7 +183,7 @@ export function live(b: Beast, world: World, flow: number) {
       let t = min(1, (b.since - stoodOf(b)) / (b.lasts - b.stands));
       // It lands only once nobody is there, and flies around once more until then.
       if (t > 0.8 && b.calm < 6) { t = b.laps > 1 ? t - 0.5 : t / 2; b.laps = 2; b.stands = 0; b.lasts = flightFor(b, 2); b.since = t * b.lasts; }
-      b.grown += max(-flow * 0.7, min(flow * 0.7, grownAt(t) - b.grown));
+      b.grown += max(-flow * 0.7, min(flow * 0.7, grownAt(t, b.laps) - b.grown));
       const p = roundAt(b, t, b.grown), vx = p.x - b.x, vz = p.z - b.z, far = hypot(vx, vz), climb = p.up - b.up;
       if (far > 1e-4) { const by = swing(b.turn, Math.atan2(vx, vz)), most = flow * 4; b.turn += max(-most, min(most, by)); b.roll += (max(-0.7, min(0.7, (-by * 2.2) / max(flow * 10, 1e-3))) - b.roll) * min(1, flow * 3); }
       if (flow) b.steep += (max(-0.7, min(0.6, -Math.atan2(climb, max(far, 1e-3)))) * 0.7 - b.steep) * min(1, flow * 4);
@@ -202,6 +205,8 @@ export function watch(b: Beast, seen: boolean) {
   Object.assign(b, { x, z, up, steep: 0, ...(!seen && { show: 1 }) });
   start(b, "rests", b.life.rests[1], { x, z, up: seen ? 0 : up });
 }
+/** Nobody looks at it anymore. It stays for another while, or it would leave right away after a long look. */
+export function unwatch(b: Beast) { b.watched = false; if (b.doing === "rests") b.since = 0; }
 /** Where an animal is or soon will be when people come to look at it, and which way they look at it best, in radians clockwise from north. Behind one that hovers they see its tree. */
 export function restOf(b: Beast): Spot & { view: number } {
   const { x, z, up } = b.doing === "rests" ? b : b.doing === "rounds" ? b.from : b.doing === "goes" ? b.to : b.back;
@@ -223,9 +228,11 @@ function flutter(b: Beast, flow: number) {
   if (hypot(dx, dz) > 1e-4) b.turn += swing(b.turn, Math.atan2(dx, dz)) * min(1, flow * 6);
 }
 
+/** What the joints of one animal should do, for `bend`. */
+const WANTS = new Float64Array(12);
 /** How an animal holds itself: what its joints should do for what it does, and how fast they get there. */
 function bend(b: Beast, world: World, flow: number) {
-  const { kind, bends, life } = b, to: number[] = Array(12).fill(0), t = b.since, s = b.seed * 40, clock = t + s, still = b.doing === "rests", quick = 1 - exp(-flow * 5), set = (j: number, v: number, by = quick) => { bends[j] += (v - bends[j]) * by; };
+  const { kind, bends, life } = b, to = WANTS.fill(0), t = b.since, s = b.seed * 40, clock = t + s, still = b.doing === "rests", quick = 1 - exp(-flow * 5), set = (j: number, v: number, by = quick) => { bends[j] += (v - bends[j]) * by; };
   const goes = !still && b.doing !== "hides", air = Boolean(life.flaps) && (b.doing === "rounds" || b.doing === "flees" || b.doing === "returns"), sleeps = !lively(b, world);
   if (kind === "hornisse") {
     // Its wings are a blur, so any spot of their way will do.

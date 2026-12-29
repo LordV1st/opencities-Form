@@ -80,7 +80,7 @@ def squirrel(p, part):
 
 
 KINDS["eichhoernchen"] = dict(
-    **{"from": "eichhoernchen"}, parts=[1, 2, 3, 4, 5, 6, 7], turn=40, base=(0, 0.036, 0.01), step=0.0012, cell=0.0019, close=0.0028, triangles=(4600, 1100, 180), sides=(224, 88, 32), box=[0.22, 0.23], soft=(lambda x, y, z: z < -0.022 + 0.25 * np.maximum(0, y - 0.05), 2.6),
+    **{"from": "eichhoernchen"}, parts=[1, 2, 3, 4, 5, 6, 7], turn=40, base=(0, 0.036, 0.01), step=0.0012, cell=0.0019, close=0.0028, triangles=(4600, 1100, 180), sides=(224, 88, 32), box=[0.22, 0.23], soft=(lambda x, y, z: z < -0.022 + 0.25 * np.maximum(0, y - 0.05), 5),
     hold=squirrel, joints={1: ((0, 0.05, -0.05), X), 2: ((0, 0.165, 0.025), X), 3: ((0, 0.165, 0.025), Y)},
     spots=[((0, 0.07, 0.01), None), ((0, 0.14, 0.02), None), ((0, 0.19, 0.05), None), ((0, 0.05, -0.05), None), ((0, 0.17, -0.055), None), ((0, 0.22, -0.11), None), ((0, 0.042, 0.055), None)],
     limbs=[(0, 1, 0.034), (1, 2, 0.022), (0, 3, 0.022), (3, 4, 0.026), (4, 5, 0.024), (0, 6, 0.030)],

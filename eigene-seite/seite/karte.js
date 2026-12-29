@@ -21,7 +21,7 @@ import { hinweise as NOTES } from "../korrekturen.json";
 
 const WAYS = [["walk", "Gehen"], ["coupe", "Auto"], ["broom", "Besen"], ["balloons", "Ballons"], ["carpet", "Teppich"], ["duck", "Ente"], ["bird", "Großer Vogel"]];
 // `bauen.mjs` puts the map's id, its center and what it draws here, in meters west, south, east and north.
-const { id: PLACE, center: CENTER } = KARTE, WIDE = 111320 * Math.cos((CENTER[0] * Math.PI) / 180);
+const { id: PLACE, center: CENTER } = KARTE, WIDE = 111320 * Math.cos((CENTER[0] * Math.PI) / 180), /** Meters east and south of the center. */ flat = ([lat, lon]) => [(lon - CENTER[1]) * WIDE, (CENTER[0] - lat) * 111320];
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** Only something that people carry around needs to show where they are. */
 const fingers = matchMedia("(pointer: coarse)").matches, carried = fingers && canLocate();
@@ -794,25 +794,30 @@ const read = () => {
   document.body.classList.toggle("before", now);
   me.eyes(now); me.look(0, now ? -40 : 40);
 };
-/** Puts someone on the street in the middle of the map, or beside a place from its card. Then they look at that place. Whoever sets out near the `front` of a theme starts right there. */
+/** Puts someone on the street in the middle of the map, or beside a place from its card. Then they look at that place. Whoever sets out near the `front` of a theme starts right there, and whoever looks at an animal starts beside it. */
 const setOut = async (spot) => {
   if ($("go").disabled) return;
   stopHere();
   // Whoever is still on the way to a sight starts there, not halfway.
   land();
+  // An animal that people look at waits until they stand beside it.
+  const close = (s) => (s && farFrom(s.at) < 60 ? s : null), animal = spot ? null : close(city.animal({}));
+  if (animal) city.animal({ keep: animal.id });
   // None of them works while the street loads, or the map would pull away someone who is about to walk.
   $("go").disabled = $("here").disabled = $("photos").disabled = true;
   hint(); clear(); if (!wide.matches) sheet.close();
   say("Die Straße wird geladen …", { wait: true });
   try {
     guide.names(city);
-    const start = spot ? null : active?.front?.(), front = start && farFrom(start.at) < 60 ? start : null, aim = spot ?? front;
+    const front = spot || animal ? null : close(active?.front?.()), aim = spot ?? animal ?? front;
     const { goal } = city.gaze(), from = spot ? SIGHTS[spot.i] : SIGHTS.find((s) => s.walk && farFrom(cameraOf(s).at) < 25), walker = await city.explore("./figur", mouse ? "figur" : "figur-klein", from?.walk ?? spot?.at ?? goal.at, facingOf(goal));
     if (!walker) throw new Error("No street here.");
     me = walker;
-    if (front) await me.go((front.walk[1] - CENTER[1]) * WIDE, (CENTER[0] - front.walk[0]) * 111320, true);
-    const near = (aim ? [aim] : SIGHTS).map(({ at: [lat, lon] }) => [(lon - CENTER[1]) * WIDE - me.at.x, (CENTER[0] - lat) * 111320 - me.at.z]).sort((a, b) => Math.hypot(...a) - Math.hypot(...b))[0];
-    if (Math.hypot(...near) < 400) { const off = Math.atan2(-near[0], -near[1]) - me.facing(); me.look(-Math.atan2(Math.sin(off), Math.cos(off)) * TURN, 0); }
+    // Just too far away to scare it.
+    const to = animal ? me.beside(...flat(animal.at), animal.lets * 1.15 + 1.6, (animal.facing * Math.PI) / 180) : front && flat(front.walk);
+    if (to) await me.go(...to, true);
+    const near = (aim ? [aim] : SIGHTS).map(({ at }) => { const [x, z] = flat(at); return [x - me.at.x, z - me.at.z]; }).sort((a, b) => Math.hypot(...a) - Math.hypot(...b))[0];
+    if (Math.hypot(...near) < 400) { const off = Math.atan2(-near[0], -near[1]) + (animal ? 0.15 : 0) - me.facing(); me.look(-Math.atan2(Math.sin(off), Math.cos(off)) * TURN, 0); }
     pressWay("walk");
     me.watch((now) => { rides = now.driving; steers = rides && !now.hovering; afoot = !rides && !now.high; $("hover").setAttribute("aria-pressed", now.hovering); $("down").hidden = !now.high; });
     roaming(true);
@@ -822,6 +827,7 @@ const setOut = async (spot) => {
     hint(mouse ? "Mit den Pfeiltasten gehen, mit Umschalt rennen, mit der Maus ziehen zum Umsehen, Leertaste zum Springen" : "Links steuern, ganz außen rennt die Figur. Rechts ziehen zum Umsehen", 9000);
     $(mouse ? "walk" : "away").focus({ preventScroll: true });
   } catch (error) { console.error(error); say("Hier hat das Loslaufen nicht geklappt. Bitte an einer anderen Stelle versuchen."); setTimeout(() => say(), 3500); }
+  city.animal({ keep: null });
   $("go").disabled = $("here").disabled = $("photos").disabled = false;
 };
 $("go").onclick = () => setOut();

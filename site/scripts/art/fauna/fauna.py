@@ -135,9 +135,11 @@ def skin(P, N, h, close, soft=None, sure=0.7):
         p = here[tuple(near[:, cells[:, 0], cells[:, 1], cells[:, 2]])]
         within = np.einsum("ij,ij->i", cells * h + lo - P[p], N[p]) < 0
         room = rooms[tuple(cells.T)]
-        inner = np.bincount(room, within, many + 1) > sure * np.bincount(room, minlength=many + 1)
-        if inner[1:].any():
-            solid |= distance_transform_edt(~(inner[rooms] & (rooms > 0))) * h < wide
+        # A room of a few cells looks like the inside by chance, as between a tail and an ear, and would grow into a ball that hangs in the air.
+        large = np.bincount(room, minlength=many + 1)
+        inner = (np.bincount(room, within, many + 1) > sure * large) & (large >= 100)
+        if inner.any():
+            solid |= distance_transform_edt(~inner[rooms]) * h < wide
     # Slits and caves that can't be reached from outside, with some room around, belong to the inside too.
     rooms, _ = label(distance_transform_edt(~solid) * h > close)
     solid = distance_transform_edt(rooms != rooms[0, 0, 0]) * h > close

@@ -57,6 +57,8 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
   const motorDecks = deckPaths ? decks.filter((_, i) => !deckPaths[i] || deckPaths[i] === "lanes") : decks;
   let walk: number[][] | undefined;
   void file.then((f) => { walk = f?.paths?.walk; });
+  /** Whether a spot is on the map, and its walls are there already. */
+  const known = (x: number, z: number) => Math.abs(x) < reach && Math.abs(z) < reach && (!street || street.ready(x, z));
   const avatar = await loadAvatar(folder, name, renderer, city.skin, undefined, gentle);
   if (cancelled()) { avatar.dispose(); return null; }
   const ground = pavedOn(city.ground, floors), walls = worldOf(solids, ground, decks, roofsNear(street ? [] : city.pieces()), tunnels, pits, deckPaths), streetsNow = city.streets(), net = roadsOf(streetsNow), things = thingsOf(ground, net);
@@ -313,6 +315,19 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
     },
     /** Goes to a spot in the air and hovers there. */
     async soar(to: { x: number; z: number; high: number; facing: number }) { if (roam || aboard || !await go(to.x, to.z, true)) return false; aloft(to.high, to.facing); return true; },
+    /** A free spot so many meters from something small on the ground, with nothing in between: no wall, no tree and no stream. It is on the side from which people look at it that way (`facing`, in radians clockwise from north), or as close to there as it can be. Null where there is none. */
+    beside(x: number, z: number, far: number, facing: number) {
+      const high = world.ground(x, z), steps = Math.max(4, Math.ceil(far));
+      for (const turned of [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6]) {
+        const way = facing + (turned * Math.PI) / 6, dx = -Math.sin(way) * far, dz = Math.cos(way) * far, up = world.ground(x + dx, z + dz);
+        // Where the ground dips by more than a step, there is a stream or a pond.
+        if (known(x + dx, z + dz) && up > high - 1 && Array.from({ length: steps }, (_, i) => (i + 1) / steps).every((t) => {
+          const p = { x: x + dx * t, y: world.ground(x + dx * t, z + dz * t), z: z + dz * t };
+          return p.y > high + (up - high) * t - 0.35 && !world.push(p, RADIUS, TALL);
+        })) return [x + dx, z + dz] as const;
+      }
+      return null;
+    },
     /** Where the person looks: 0 is north, and it grows toward the west. */
     facing: () => yaw,
     /** The traffic lights nearby, and how many seconds into their round they are. */
@@ -450,7 +465,7 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
         if (p.y <= floor) {
           const spot = { x: p.x, y: floor, z: p.z };
           world.push(spot, RADIUS, TALL);
-          const fits = Math.hypot(spot.x - p.x, spot.z - p.z) < 1 && Math.abs(spot.x) < reach && Math.abs(spot.z) < reach && (!street || street.ready(spot.x, spot.z));
+          const fits = Math.hypot(spot.x - p.x, spot.z - p.z) < 1 && known(spot.x, spot.z);
           line.push(new THREE.Vector3(spot.x, floor, spot.z));
           return { line, spot: fits ? { ...spot, y: world.floor(spot.x, floor, spot.z) } : null };
         }

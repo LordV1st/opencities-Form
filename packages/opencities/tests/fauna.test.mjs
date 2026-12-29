@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { homesFor, landOf, packed } from "../src/builder/fauna.mjs";
 import { checkFauna } from "../src/check.mjs";
-import { flightOf, homesOf, live, LIVES, restOf, settled, watch } from "../src/engine/fauna-life.ts";
+import { flightOf, homesOf, letsOf, live, LIVES, restOf, settled, unwatch, watch } from "../src/engine/fauna-life.ts";
 import { JOINTS } from "../src/engine/fauna-shaders.ts";
 import { BYTES, CLOSE, KINDS } from "../src/engine/fauna/kinds.ts";
 import { KIND } from "../src/engine/field-shapes.ts";
@@ -126,6 +126,35 @@ test("a kestrel stands still in the air when it hunts, but not when it gets away
   assert.ok(Math.abs(hunts - LIVES.turmfalke.hovers) < 1, `it only stands still for ${hunts.toFixed(1)} s`);
 });
 
+test("a scared bird climbs and lands as steeply as on the round that the builder looks over", () => {
+  for (const kind of Object.keys(LIVES).filter((k) => LIVES[k].round)) {
+    const at = { ...home, many: 1 }, [bird] = settled(kind, at, 0), checked = flightOf(kind, at), foe = { x: bird.x, z: bird.z, up: 0 };
+    // Someone scares it and walks off, and it comes down again.
+    lives(bird, 60, (b) => ({ ...DAY, foes: b.doing === "rests" && !b.turnNo ? [foe] : [] }), (b, t) => {
+      if (b.doing !== "rounds" || b.up > 8 || b.up < 1) return;
+      const low = Math.min(...checked.filter((c) => apart(b, c) < LIVES[kind].runs * 0.45).map((c) => c.up));
+      assert.ok(low === Infinity || b.up > low - 3.5, `${kind} is ${b.up.toFixed(1)} m high after ${t.toFixed(1)} s, where the builder thinks of ${low.toFixed(1)} m`);
+    });
+  }
+});
+
+test("an animal that people looked at for long stays for another while", () => {
+  const [deer] = settled("reh", home, 1);
+  watch(deer, false); lives(deer, 90, DAY); unwatch(deer);
+  const { x, z } = deer;
+  lives(deer, LIVES.reh.rests[0] - 1, DAY);
+  assert.ok(apart(deer, { x, z }) < 0.01);
+});
+
+test("whoever stands still or steals up to an animal gets closer than someone who runs", () => {
+  for (const [kind, life] of Object.entries(LIVES).filter(([, { shy }]) => shy)) {
+    const flees = (far, pace) => { const [b] = settled(kind, { ...home, many: 1, high: 3 }, 1); return lives(b, STEP * 2, { ...DAY, foes: [{ x: b.x - far, z: b.z, up: b.up, pace }] }).doing !== "rests"; };
+    // A butterfly has nowhere to flee to.
+    if (!life.round && !walks(kind)) continue;
+    assert.deepEqual([flees(life.shy * 0.7, 6), flees(life.shy * 0.7), flees(life.shy * 0.7, 0), flees(letsOf(life, 0) * 0.95, 0), flees(life.shy * 1.05, 6)], [true, true, false, true, false], kind);
+  }
+});
+
 test("someone high up in the air scares nobody", () => {
   const [deer] = settled("reh", home, 1), over = (up) => lives(settled("reh", home, 1)[0], 2, { ...DAY, foes: [{ x: deer.x, z: deer.z, up }] }).doing;
   assert.deepEqual([over(60) === "flees", over(10)], [false, "flees"]);
@@ -168,6 +197,29 @@ test("every kind finds a home that suits it, and none stands in a house, on a st
     assert.ok(room < 25);
   }
   assert.ok(homes.graureiher.every(([x]) => x === -237), "herons stand at the stream");
+});
+
+test("some live beside the ways that people walk on, close enough to meet and never on a street", () => {
+  // A path between trees, from the house into the meadow, and a street in front of the house.
+  const path = { is: "path", at: [40, -260], to: [40, 160], r: 1 }, solids = [...map.solids, path], land = landOf({ ...map, solids }), ways = solids.filter(({ is }) => is === "path" || is === "road");
+  const none = Object.fromEntries(Object.keys(LIVES).map((kind) => [kind, [0, 20]])), homes = homesFor(land, { banks, ways }, none), rows = Object.entries(homes).flatMap(([kind, list]) => list.map((row) => ({ kind, at: row })));
+  assert.ok(new Set(rows.map(({ kind }) => kind)).size > 3, `only ${rows.map(({ kind }) => kind)}`);
+  for (const { kind, at } of rows) {
+    const far = land.room(at, 70, ["path", "road"]);
+    assert.ok(far <= (kind === "reh" ? 55 : 8), `${kind} lives ${far.toFixed(0)} m from any way`);
+    assert.ok(land.room(at, 3, ["wall", "road", "water"]) > 0.5, `${kind} at ${at.slice(0, 2)} stands in something`);
+  }
+  assert.ok(homes.reh.every((at) => land.room(at, 26, ["road"]) >= 26 && land.room(at, 110, ["wall"]) >= 110));
+  assert.deepEqual(homesFor(land, { banks }, none), Object.fromEntries(Object.keys(none).map((kind) => [kind, []])), "without ways nobody is added");
+});
+
+test("whoever sets out where most people do sees somebody ahead, who keeps out of the way of others", () => {
+  const start = { at: [-55, -272], facing: 90 }, stroll = { is: "stroll", at: [-60, -274], to: [40, -274], r: 0.6 }, none = Object.fromEntries(Object.keys(LIVES).map((kind) => [kind, [0, 20]]));
+  const homes = homesFor(landOf({ ...map, solids: [...map.solids, stroll] }), { banks, start }, none), rows = Object.values(homes).flat();
+  assert.equal(rows.length, 1);
+  const [x, y] = [rows[0][0] - start.at[0], rows[0][1] - start.at[1]], far = Math.hypot(x, y), off = Math.abs(Math.atan2(y, x));
+  assert.ok(far >= 10 && far <= 15 && off > 0.12 && off < 0.34, `${far.toFixed(1)} m ahead and ${off.toFixed(2)} aside`);
+  assert.ok(Math.abs(rows[0][1] + 274) >= 0.6 + rows[0][2], "it sits where others walk");
 });
 
 test("little ones stay on green ground, and nobody lives where the map ends", () => {

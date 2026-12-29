@@ -141,7 +141,7 @@ export type CityView = Awaited<ReturnType<typeof start>>;
 type Pose = { angle: number; rise: number; distance: number; at: [lat: number, lon: number] };
 export type Gaze = { cam: Pose; goal: Pose; lift: number };
 /** An animal that lives on the map: its spot, or the one it is on its way to, how high over the ground the middle of its body is there, how high it is itself and how much it measures at most, in meters, and the compass direction in which people look at it best, from the front and a little from the side. */
-export type AnimalFacts = { id: string; kind: string; at: [lat: number, lon: number]; high: number; size: readonly [high: number, long: number]; facing: number };
+export type AnimalFacts = { id: string; kind: string; at: [lat: number, lon: number]; high: number; size: readonly [high: number, long: number]; facing: number; /** How close someone on foot gets before it flees if they don't move, in meters. */ lets: number };
 /** How close people come, in meters. A page may start closer, or go closer with `setCamera`. */
 const NEAREST = 90;
 /** How close they come to a bus or to themselves while the view follows, where a page lets them come closer. */
@@ -1195,7 +1195,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     power?.step(still ? 0 : dt, camera.position);
     things?.step(...spotNear(0.3, 300), away, camera, height);
     if (parked?.step(camera)) wake();
-    const others = person ? [...carts, { ...person.at, r: 0.3 }] : carts;
+    const others = person ? [...carts, { ...person.at, r: 0.3, pace: person.speed() }] : carts;
     passers?.step(flow, camera.position, look, others, pillars?.feet ?? null);
     fauna?.step(flow, camera.position, look, others);
     solar?.step(still ? 0 : dt, camera.position);
@@ -2243,11 +2243,12 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     },
     /** Where animals of these kinds live on the map: an id for `animal` and the spot of each home. It is empty where none lives, and while they still load. */
     animals: (kinds: readonly string[]): { id: string; at: [lat: number, lon: number] }[] => fauna?.homes(kinds).map(({ id, x, z }) => ({ id, at: latLon(x, z) })) ?? [],
-    /** An animal that lives on the map, by its `id` or that of its home, or null where there is none. `choose` does the same as a tap on it. */
-    animal({ id, choose: chooses }: { id?: string; choose?: string }): AnimalFacts | null {
+    /** An animal that lives on the map, by its `id` or that of its home, or null where there is none. Without an `id` it is the one that people chose. `choose` does the same as a tap on it. `keep` lets it stay where it is although nobody has chosen it, for someone who is on the way there, until it gets null. */
+    animal({ id, choose: chooses, keep }: { id?: string; choose?: string; keep?: string | null }): AnimalFacts | null {
       if (!fauna) return null;
+      if (keep !== undefined) fauna.keep(keep);
       if (chooses) { letGo(); take(fauna, chooses, tellAnimal); }
-      const found = id ? fauna.find(id) : null;
+      const wanted = id ?? fauna.chosen, found = wanted ? fauna.find(wanted) : null;
       return found && animalFacts(found);
     },
     pillarStatus: () => pillars?.status() ?? null,
