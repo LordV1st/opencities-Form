@@ -28,6 +28,8 @@
 //   node eigene-seite/pruefen.mjs einwohner the columns that say how many people live where, and taps on them. GERAET=computer does it on a computer
 //   node eigene-seite/pruefen.mjs tiere     the animals: the search, the list of pictures, a tap on a square, and one of them in the window that turns it.
 //                                           GERAET=computer does it on a computer
+//   node eigene-seite/pruefen.mjs schliessen [Müllabfuhr,Tiere]   opens the themes one after the other and closes them again, as handy and computer do near
+//                                           their end. GERAET=computer does it on a computer
 //   node eigene-seite/pruefen.mjs klima     the pillars on the market square, one for each year: the slider, a tap, the way to a pillar and a walk along them.
 //                                           GERAET=computer does it on a computer
 //   node eigene-seite/pruefen.mjs muell     the tours of the dustcarts: the search, another district, a ride along, and one that is broken off. GERAET=computer
@@ -82,9 +84,9 @@ import { serve } from "./zeigen.mjs";
 
 const { chromium } = (() => { const need = createRequire(import.meta.url); try { return need("playwright"); } catch { return need("playwright-core"); } })();
 const root = join(dirname(fileURLToPath(import.meta.url)), ".."), pictures = join(root, ".cache/eigene-seite/bilder"), what = process.argv[2] ?? "handy";
-const PORTS = { tiere: 9500 + (process.pid % 90), figur: 9400 + (process.pid % 90), himmel: 9300 + (process.pid % 90), mitfahren: 9100 + (process.pid % 90), tv: 9200 + (process.pid % 90), rundum: 6580 + (process.pid % 20), orte: 6400 + (process.pid % 180), muell: 9900 + (process.pid % 90), flug: 7790 + (process.pid % 90), messen: 8000 + (process.pid % 1900), einwohner: 7600 + (process.pid % 90), klima: 7700 + (process.pid % 90), hitze: 7900 + (process.pid % 90), tiefe: 7500 + (process.pid % 200), foto: 6900 + (process.pid % 100), nah: 7000 + (process.pid % 300), regen: 7300 + (process.pid % 200), tageszeit: 5310 + (process.pid % 200), naeher: 6100 + (process.pid % 400), zeit: 5900 + (process.pid % 200), saeulen: 5600 + (process.pid % 300), wetter: 5510 + (process.pid % 200), strom: 6600 + (process.pid % 200), tastatur: 4116 + (process.env.GERAET ? 1 : 0), standort: 4110, laden: 4109, anhalten: 4108, zoom: 4515 + (process.pid % 200), handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, tempo: 4314, baeume: 4115 + (process.pid % 200), blick: 4800 + (process.pid % 700) }, port = PORTS[what], home = `http://localhost:${port}`;
+const PORTS = { schliessen: 9700 + (process.pid % 90), tiere: 9500 + (process.pid % 90), figur: 9400 + (process.pid % 90), himmel: 9300 + (process.pid % 90), mitfahren: 9100 + (process.pid % 90), tv: 9200 + (process.pid % 90), rundum: 6580 + (process.pid % 20), orte: 6400 + (process.pid % 180), muell: 9900 + (process.pid % 90), flug: 7790 + (process.pid % 90), messen: 8000 + (process.pid % 1900), einwohner: 7600 + (process.pid % 90), klima: 7700 + (process.pid % 90), hitze: 7900 + (process.pid % 90), tiefe: 7500 + (process.pid % 200), foto: 6900 + (process.pid % 100), nah: 7000 + (process.pid % 300), regen: 7300 + (process.pid % 200), tageszeit: 5310 + (process.pid % 200), naeher: 6100 + (process.pid % 400), zeit: 5900 + (process.pid % 200), saeulen: 5600 + (process.pid % 300), wetter: 5510 + (process.pid % 200), strom: 6600 + (process.pid % 200), tastatur: 4116 + (process.env.GERAET ? 1 : 0), standort: 4110, laden: 4109, anhalten: 4108, zoom: 4515 + (process.pid % 200), handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, tempo: 4314, baeume: 4115 + (process.pid % 200), blick: 4800 + (process.pid % 700) }, port = PORTS[what], home = `http://localhost:${port}`;
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
-const SCREENS = { tiere: PHONE, figur: PHONE, himmel: PHONE, mitfahren: PHONE, tv: { viewport: { width: 800, height: 450 } }, rundum: PHONE, orte: PHONE, muell: PHONE, flug: PHONE, messen: PHONE, einwohner: PHONE, klima: PHONE, hitze: PHONE, foto: { viewport: { width: 1200, height: 750 } }, nah: PHONE, tageszeit: { viewport: { width: 1200, height: 750 } }, naeher: { viewport: { width: 600, height: 450 } }, zeit: PHONE, regen: PHONE, tiefe: PHONE, saeulen: { viewport: { width: 480, height: 560 } }, wetter: { viewport: { width: 1200, height: 750 } }, tastatur: { viewport: { width: 1000, height: 640 } }, standort: { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }, laden: PHONE, strom: PHONE, anhalten: { viewport: { width: 360, height: 480 }, hasTouch: true, isMobile: true }, zoom: PHONE, handy: PHONE, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } }, tempo: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }, blick: { viewport: { width: 1200, height: 750 } }, stelle: { viewport: { width: 480, height: 560 } } };
+const SCREENS = { schliessen: PHONE, tiere: PHONE, figur: PHONE, himmel: PHONE, mitfahren: PHONE, tv: { viewport: { width: 800, height: 450 } }, rundum: PHONE, orte: PHONE, muell: PHONE, flug: PHONE, messen: PHONE, einwohner: PHONE, klima: PHONE, hitze: PHONE, foto: { viewport: { width: 1200, height: 750 } }, nah: PHONE, tageszeit: { viewport: { width: 1200, height: 750 } }, naeher: { viewport: { width: 600, height: 450 } }, zeit: PHONE, regen: PHONE, tiefe: PHONE, saeulen: { viewport: { width: 480, height: 560 } }, wetter: { viewport: { width: 1200, height: 750 } }, tastatur: { viewport: { width: 1000, height: 640 } }, standort: { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }, laden: PHONE, strom: PHONE, anhalten: { viewport: { width: 360, height: 480 }, hasTouch: true, isMobile: true }, zoom: PHONE, handy: PHONE, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } }, tempo: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }, blick: { viewport: { width: 1200, height: 750 } }, stelle: { viewport: { width: 480, height: 560 } } };
 mkdirSync(pictures, { recursive: true });
 const server = await serve(join(root, ".cache/eigene-seite", what === "tempo" ? "vergleich" : ["baeume", "zoom", "messen"].includes(what) && process.argv[3] ? process.argv[3] : process.env.SEITE ?? "oelde"), port), wrong = [];
 const browser = await chromium.launch({ ...(process.env.CHANNEL && { channel: process.env.CHANNEL }), args: process.env.GRAFIK ? [`--use-angle=${process.env.GRAFIK}`, "--enable-gpu", "--ignore-gpu-blocklist"] : ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
@@ -150,6 +152,33 @@ const theme = async (name) => {
   await press("#t-themen");
   await page.waitForFunction((n) => [...document.querySelectorAll(".tiles button:not(.soon) span")].some((b) => b.firstChild.textContent === n), name, { timeout: 120_000 });
   await page.evaluate((n) => [...document.querySelectorAll(".tiles button")].find((b) => b.querySelector("span").firstChild.textContent === n).click(), name);
+};
+/** The names of all themes, from the page that lists them. */
+const tiles = async () => { await press("#t-themen"); return page.evaluate(() => [...document.querySelectorAll(".tiles button:not(.soon) span")].map((b) => b.firstChild.textContent)); };
+/** Opens one theme after the other, closes its sheet with the × and switches it off with the one beside its name. */
+const closing = async (names) => {
+  for (const name of names) {
+    await theme(name);
+    await wait(name === "Autobahn A2" ? 1500 : 500);
+    for (const [id, done, text] of [["#close", () => matchMedia("(min-width:900px)").matches ? document.querySelector("#title").textContent === "Orte" : document.querySelector("#sheet").hidden, "The × doesn't close"], ["#chips .on button + button", () => !document.querySelector("#chips .on"), "The × beside its name doesn't turn off"]]) {
+      // The sheet comes up from below, which takes a while without a graphics card.
+      await page.evaluate(() => Promise.all(document.querySelector("#sheet").getAnimations().map((a) => a.finished)));
+      // It also grows when the numbers of a theme come in, and the × goes up with it. So it is tapped once it stays where it is.
+      const place = () => page.evaluate((s) => { const r = document.querySelector(s)?.getBoundingClientRect(); return r?.width ? [r.left + r.width / 2, r.top + r.height / 2] : null; }, id);
+      let spot = await place(), before = null;
+      // Without a graphics card a picture can take longer than that, so two of them have to pass, too.
+      for (let i = 0; i < 20 && String(spot) !== String(before); i++) { await wait(400); await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))); before = spot; spot = await place(); }
+      if (!spot) { wrong.push(`${id} is missing for ${name}`); continue; }
+      for (let tries = 0; ; tries++) {
+        await tap(spot);
+        if (await page.waitForFunction(done, null, { timeout: 8000 }).then(() => true, () => false)) break;
+        // The numbers came in just then, so the tap met what was there before. Whoever sees that taps again, where it is now.
+        const now = await place();
+        if (tries === 2 || !now || String(now) === String(spot)) { wrong.push(`${text} ${name}`); break; }
+        spot = now;
+      }
+    }
+  }
 };
 
 // The weather is the same in every run, so that pictures can be compared. Those that are only pictures have none.
@@ -1407,6 +1436,12 @@ if (what === "hitze") {
   await finish();
 }
 
+if (what === "schliessen") {
+  await driving();
+  await closing(process.argv[3]?.split(",") ?? await tiles());
+  await finish();
+}
+
 if (what === "tiere") {
   const device = process.env.GERAET ?? "handy", asked = [], { grid, cells, squares: kinds } = JSON.parse(readFileSync(join(root, "eigene-seite/tiermeldungen.json"), "utf8")), withHedgehogs = cells.filter((c) => c[2 + kinds.indexOf("igel")]);
   page.on("request", (r) => { const file = r.url().match(/\/(tiermeldungen-[^/]*\.js|[^/]*\.webp|[^/]*\.glb)$/)?.[1]; if (file && /app\//.test(r.url())) asked.push(file); });
@@ -2375,23 +2410,7 @@ if (what !== "quer") {
   expect(await page.evaluate(() => window.oelde.trails().on === null && !document.querySelector("#sheet.card:not([hidden])")), "The routes stay on the ground after their theme is off");
   // Every theme closes with the ×, tapped where people tap it, and goes off with the × beside its name. The A2 has nothing to say here, only a button to try again.
   await page.route("**/live/a2", (r) => r.fulfill({ json: { at: 0, now: Date.now(), next: 1, keep: 900, failed: true, data: null } }));
-  await press("#t-themen");
-  for (const name of await page.evaluate(() => [...document.querySelectorAll(".tiles button:not(.soon) span")].map((b) => b.firstChild.textContent))) {
-    await theme(name);
-    await wait(name === "Autobahn A2" ? 1500 : 500);
-    for (const [id, done, text] of [["#close", () => matchMedia("(min-width:900px)").matches ? document.querySelector("#title").textContent === "Orte" : document.querySelector("#sheet").hidden, "The × doesn't close"], ["#chips .on button + button", () => !document.querySelector("#chips .on"), "The × beside its name doesn't turn off"]]) {
-      // The sheet comes up from below, which takes a while without a graphics card.
-      await page.evaluate(() => Promise.all(document.querySelector("#sheet").getAnimations().map((a) => a.finished)));
-      // It also grows when the numbers of a theme come in, and the × goes up with it. So it is tapped once it stays where it is.
-      const place = () => page.evaluate((s) => { const r = document.querySelector(s)?.getBoundingClientRect(); return r?.width ? [r.left + r.width / 2, r.top + r.height / 2] : null; }, id);
-      let spot = await place(), before = null;
-      // Without a graphics card a picture can take longer than that, so two of them have to pass, too.
-      for (let i = 0; i < 20 && String(spot) !== String(before); i++) { await wait(400); await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))); before = spot; spot = await place(); }
-      if (!spot) { wrong.push(`${id} is missing for ${name}`); continue; }
-      await tap(spot);
-      await page.waitForFunction(done, null, { timeout: 8000 }).catch(() => wrong.push(`${text} ${name}`));
-    }
-  }
+  await closing(await tiles());
   // The city's border, and the button that goes up until all of it is in view.
   await theme("Stadtgrenze");
   // Without a graphics card, the first picture of the whole city takes a while on a large screen, and the click waits for it.
