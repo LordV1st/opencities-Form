@@ -1,6 +1,6 @@
-import { lazy, TAP } from "../bau.js";
+import { lazy, TAP, upright } from "../bau.js";
 import { around } from "../blick.js";
-import { aboutModel, areasOf, cardOf, collections, inSquare, KINDS, noteOf, squaresOf, STEPS } from "../tiere.js";
+import { aboutModel, areasOf, cardOf, closeOf, collections, inSquare, KINDS, noteOf, squaresOf, STEPS } from "../tiere.js";
 
 let /** All animals with how often they were reported, once they are here. */ all = [], squares = [], from = null, /** The address of each picture, once they are here. */ pictures = null, on = false, /** Which animals people chose to see, from KINDS. */ kind = "alle", /** The one that they chose, or null. */ one = null;
 const shown = () => (kind === "alle" ? all : all.filter((a) => a.kind === kind)), areas = () => areasOf(squares, one ? [one] : shown());
@@ -16,7 +16,10 @@ const nowhere = () => Boolean(one) && !areas().length;
 /** Lays the squares on the map. */
 const lay = async (city) => { await Promise.all([city.areas({ list: areas(), choose: null }), city.border({ on: nowhere() })]); };
 
-/** Animals that people reported in Oelde. Each can be turned around on its own, with its parts explained. */
+/** The view of an animal that lives on the map. */
+const poseOf = (city, here) => closeOf(here, city.knoll(here.at), upright());
+
+/** Animals that people reported in Oelde. Each can be turned around on its own, with its parts explained. They also live on the map, in made-up places, and can be tapped there while the theme is off. */
 export const tiere = {
   id: "tiere", name: "Tiere", short: "Tiere", group: "energie", icon: "i-paw", color: "#5a4b9a", roomy: true,
   line: "Zwölf Tiere aus Oelde in 3D", words: ["Tier", "Tierwelt", "Wildtiere", "Säugetiere", "Vögel", "Vogel", "Insekten", "Insekt", "Artenvielfalt", "Fauna", "GBIF"], layer: "city", taps: "onArea",
@@ -34,18 +37,31 @@ export const tiere = {
     note: from ? noteOf(from) : undefined,
   }),
   onPhoto: () => ({ theme: one ? `Tiere: ${one.name}` : tiere.name, credit: from ? `Meldungen: ${collections(from)} über GBIF, CC BY 4.0` : "" }),
-  find: (i) => ({ square: areas()[i].square }),
-  card({ animal, square }, city, { visit, lookAround }) {
+  /** The map says which of the areas people tapped, or which of the animals that live on it. */
+  async find(what) {
+    if (!what.kind) return { square: areas()[what].square };
+    await wanted();
+    return { id: what.id, animal: all.find((a) => a.id === what.kind), here: true };
+  },
+  card({ animal, square, here }, city, { visit, lookAround }) {
     const turn = (a) => ({ name: "Rundum ansehen", icon: "i-turn", press: () => lookAround({ ...a, model: a.id, note: aboutModel(a) }) });
     if (square) {
       const { others, ...card } = inSquare(square, one ? all : shown(), one);
       return { ...card, items: others.length ? [...(one ? [{ head: "Hier auch gemeldet" }] : []), ...others.map(({ animal: a, ...item }) => ({ ...item, press: () => visit(a.id) }))] : [], more: one ? [turn(one)] : [] };
     }
+    // On a phone the animal needs the room above the card.
+    if (here) return { ...cardOf(animal, true), low: true, more: [turn(animal)] };
     const list = shown(), to = (label, icon, by) => ({ label, icon, press: () => visit(list.at((list.indexOf(animal) + by) % list.length).id) });
     return { ...cardOf(animal), beside: [to("Voriges Tier", "i-back", -1), to("Nächstes Tier", "i-next", 1)], more: [turn(animal)] };
   },
   entries: async () => { await wanted(); return all.map(({ id, name, words, latin }) => ({ name, kind: "Tier", words: [...words, latin], inside: id })); },
+  close: ({ here }) => here && "Heranzoomen",
+  get more() { return one?.next ?? `Zum nächsten ${kind === "alle" ? "Tier" : kind}`; },
+  next(city) { const here = city.animal({ kinds: (one ? [one] : shown()).map((a) => a.id) }); return here && { pose: poseOf(city, here), choose: () => city.animal({ choose: here.id }) }; },
+  /** `id` is an animal of the list, or one that lives on the map. */
   async visit(city, id) {
+    const here = city.animal({ id });
+    if (here) return { pose: poseOf(city, here) };
     await wanted();
     const animal = all.find((a) => a.id === id);
     if (kind !== "alle" && animal.kind !== kind) kind = "alle";

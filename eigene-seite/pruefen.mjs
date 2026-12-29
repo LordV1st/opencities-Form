@@ -26,7 +26,7 @@
 //                                           FAHRT=1 lets it move instead of jump, which takes longer
 //   node eigene-seite/pruefen.mjs hitze     a hot summer day at both times of the day, taps on the map and a cool place. GERAET=computer does it on a computer
 //   node eigene-seite/pruefen.mjs einwohner the columns that say how many people live where, and taps on them. GERAET=computer does it on a computer
-//   node eigene-seite/pruefen.mjs tiere     the animals: the search, the list of pictures, a tap on a square, and one of them in the window that turns it.
+//   node eigene-seite/pruefen.mjs tiere     the animals: the search, the list of pictures, a tap on a square, the way to one that lives on the map, a tap on a deer without the theme, and one of them in the window that turns it.
 //                                           GERAET=computer does it on a computer
 //   node eigene-seite/pruefen.mjs schliessen [Müllabfuhr,Tiere]   opens the themes one after the other and closes them again, as handy and computer do near
 //                                           their end. GERAET=computer does it on a computer
@@ -1471,6 +1471,14 @@ if (what === "tiere") {
   await press("#back");
   expect(await page.evaluate(() => document.querySelector("#page .pictures [aria-pressed=true]")?.textContent === "Igel"), "The list doesn't show which animal was chosen");
   await shot(`${device}-gewaehlt`);
+  // The animals also live on the map, in made-up places. The theme leads to the nearest one of the kind that people chose.
+  await named("Zum nächsten Igel");
+  await says("ist ausgedacht", "At a hedgehog on the map");
+  await wait(4000);
+  await shot(`${device}-begegnung`);
+  const near = await page.evaluate(() => window.oelde.gaze().goal.distance);
+  expect(near < 2, `The hedgehog is seen from ${near.toFixed(1)} m away`);
+  await press("#back");
   // One that keeps its place to itself shows the border, and the search finds it by another word.
   await page.fill("#q", "Eule");
   await page.waitForFunction(() => { const hit = [...document.querySelectorAll("#hits li")].find((li) => /Schleiereule/.test(li.innerText)); hit?.click(); return hit; }, null, { timeout: 30_000 });
@@ -1498,6 +1506,17 @@ if (what === "tiere") {
   }
   await press("#chips [aria-label='Tiere ausschalten']");
   await settled(0);
+  // A tap on a deer opens the same card without the theme. It keeps still, and lets people come closer.
+  await page.evaluate(() => { const { at, high, faces } = window.oelde.animal({ kinds: ["reh"] }); window.oelde.setCamera(window.oelde.clear({ at, facing: faces + 100, distance: 9, rise: 0.3, lift: window.oelde.knoll(at) + high })); });
+  await wait(4000);
+  await page.evaluate(() => window.oelde.tap());
+  await says("ist ausgedacht", "After a tap on a deer");
+  expect(await page.evaluate(() => document.querySelector("#title").textContent === "Reh" && !document.querySelector("#chips .on")), "A tap on a deer doesn't open its card, or turns the theme on");
+  await named("Heranzoomen");
+  await wait(3000);
+  await shot(`${device}-reh`);
+  expect(await page.evaluate(() => window.oelde.gaze().goal.distance) < 6, "The button of a deer doesn't lead closer to it");
+  await press("#close");
   // Whoever wants less movement sees a robin at rest. For everybody else it breathes and looks around, but holds still while someone reads about its beak.
   if (device === "handy") {
     const robin = async () => {

@@ -109,6 +109,8 @@ export function fieldsOf({ file, ground, hills, scene, small, defines, uniforms,
     },
     /** The field at a spot, in meters east and south of the center. */
     at: (x: number, z: number) => (shown === null ? null : every.find((f) => holds(f, x, z)) ?? null),
+    /** How many meters of what stands at a spot disappear between plants there, as `fieldVertex` draws them close by. */
+    hides(x: number, z: number) { const { grow } = now[this.at(x, z)?.look ?? 0]; return grow.y > 0.9 ? grow.x / 2 : 0; },
     /** Draws a line of light around a field, or takes it away. */
     choose(f: Field | null) {
       if (border) { drop(border); border = null; }
