@@ -98,6 +98,19 @@ test("the key goes only to the network, and nobody else hears of it", async () =
   assert.deepEqual(asked.map(([host, headers]) => [host, headers["x-api-key"]]), [["api.adsb.lol", "secret"], ["vrs-standing-data.adsb.lol", undefined]]);
 });
 
+test("a key that is refused leaves the page with what it gets without one", async (t) => {
+  const keep = { match: async () => undefined, put: async () => {} }, said = t.mock.method(console, "warn", () => {});
+  const load = async (refusal, plain = () => Response.json({ ac: [raw(own)] })) => {
+    const asked = [], ask = async (url, { headers }) => { asked.push(headers["x-api-key"]); return headers["x-api-key"] ? new Response("secret is not for this address", { status: refusal }) : plain(); };
+    return { asked, reply: await (await answer(new Request("https://example.org/live/flug"), { env: { ADSBLOL_KEY: "secret" }, keep, ask, now: 1e12 })).json() };
+  };
+  for (const refusal of [401, 403]) { const { asked, reply } = await load(refusal); assert.deepEqual([asked, reply.failed, reply.data.length], [["secret", undefined], false, 1]); }
+  assert.deepEqual(said.mock.calls.map((c) => c.arguments[0]), [401, 403].map((s) => `ADSBLOL_KEY: ${s} … is not for this address`));
+  // A key that is only used up for today is still the right one, and asking without it would only spend what others share.
+  assert.deepEqual(await load(429).then(({ asked, reply }) => [asked, reply.failed]), [["secret"], true]);
+  assert.equal((await load(403, () => new Response("", { status: 429 }))).reply.failed, true);
+});
+
 test("every type of aircraft has a shape in the viewer", () => {
   for (const shape of new Set([...Object.values(TYPES).map(([, s]) => s), "light", "small", "glider", "helicopter", "balloon"])) assert.ok(planeShape(shape).attributes.position.count > 100, shape);
 });

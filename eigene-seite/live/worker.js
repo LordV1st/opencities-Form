@@ -16,7 +16,13 @@ const ASKING = 20_000;
 
 /** Asks a provider. Every question is the same for all visitors, and none of their headers go along. `key` is a header and the name of what the operator stored for it at Cloudflare, and without that the question goes out without a key. No source ever holds one. `patience` says how long to wait, in milliseconds. */
 const asker = (ask, env) => async (url, { as = "json", key: [header, name] = [], patience = 8000 } = {}) => {
-  const answer = await ask(url, { headers: { "User-Agent": AGENT, ...(env[name] && { [header]: env[name] }) }, signal: AbortSignal.timeout(patience) });
+  const put = (more) => ask(url, { headers: { "User-Agent": AGENT, ...more }, signal: AbortSignal.timeout(patience) });
+  let answer = await put(env[name] && { [header]: env[name] });
+  // A key can run out or be refused. That must not leave the page with less than it gets without one. Cloudflare's log says why.
+  if (env[name] && (answer.status === 401 || answer.status === 403)) {
+    console.warn(`${name}: ${answer.status} ${(await answer.text()).replaceAll(env[name], "…").slice(0, 200)}`);
+    answer = await put();
+  }
   if (!answer.ok) { await answer.body?.cancel(); throw new Error(`${answer.status} from ${new URL(url).host}`); }
   return answer[as]();
 };
