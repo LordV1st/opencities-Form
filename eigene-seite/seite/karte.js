@@ -604,9 +604,11 @@ let post = null;
 const address = $("help").querySelector("[href^='mailto:']")?.textContent;
 /** Opens the form, with a `house` for photos of it. */
 const write = async (house) => {
-  if (me || busy()) return;
+  // Before the map is there nobody can walk yet, but a letter can be written.
+  const may = () => !me && !busy() && !(city && $("go").disabled);
+  if (!may()) return;
   try { ({ post } = await import("./post.js")); } catch (error) { console.error(error); return toast(`Das Formular konnte nicht geladen werden. Bitte noch einmal versuchen${address ? ` oder an ${address} schreiben` : ""}.`); }
-  if (me || busy()) return;
+  if (!may()) return;
   post.open({
     get city() { return city; }, get theme() { return active; }, address, toast, land, rest: () => [$("t-mehr")],
     // Nobody should pass on where they are without knowing it, and in the dark nobody sees which house the pin means.

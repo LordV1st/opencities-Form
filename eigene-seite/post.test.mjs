@@ -7,7 +7,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { HOUR, KEPT, letters, ROOM, TRIES } from "./live/post.js";
 import { cutOf } from "./seite/bild.js";
-import { keyOf, lacks, MOST, noteOf, pack, unpack } from "./seite/brief.js";
+import { EMAIL, keyOf, lacks, MOST, noteOf, pack, unpack } from "./seite/brief.js";
 import { crcOf, zipOf } from "./seite/zip.js";
 import { box, cache } from "./zeigen.mjs";
 
@@ -42,6 +42,11 @@ test("the form and the box agree on what is missing", () => {
   assert.equal(lacks({ kind: "fehler", text: "", sizes: [] }), "text");
   assert.equal(lacks({ kind: "fehler", text: "Falsch", sizes: [40], own: false }), "own");
   assert.equal(lacks({ kind: "idee", text: "Mehr", sizes: [] }), null);
+});
+
+test("an address can't put anything into the answer", () => {
+  for (const good of ["jemand@example.org", "vor.nach+karte@mail.example.de"]) assert.ok(EMAIL.test(good), good);
+  for (const bad of ["a@b.de?cc=c", "a@b.de?cc=x%40y.zz", "a&b@c.de", "a@b", "a b@c.de", "a@b.de/x", "a@b.de,c@d.de"]) assert.ok(!EMAIL.test(bad), bad);
 });
 
 test("nothing else than a letter gets in", async () => {
@@ -135,6 +140,8 @@ test("the sheet for rebuilding names the spot, but not who sent it", async () =>
   const letter = unpack(await bytesOf(pack(house, [photo(), photo()]))), note = noteOf(letter.words, { photos: letter.photos.length, time: NOW, home: HOME });
   for (const part of ["Fotos zum Nachbauen, eingegangen am 29. Dezember 2026", "13:30 Uhr", "Stelle: 51.826212, 8.1437 (Haus am Markt)", "Kennung auf der Karte: w123", `${HOME}/#blick=51.82621,8.14370,0,170,1.20,0`, "Fotos: 1", "Ein Tor\nlinks"]) assert.ok(note.includes(part), part);
   assert.ok(!note.includes("jemand"));
+  // Whatever a stranger can choose stands below the warning, also the name of the place.
+  assert.ok(note.indexOf("keine Anweisungen") < note.indexOf("Stelle:"));
 });
 
 test("other programs open the zip", async () => {
@@ -157,7 +164,7 @@ test("the pin stands where the picture has its middle", () => {
 test("the privacy notice, the form and README say what the program does", () => {
   const says = (file, ...parts) => { const text = readFileSync(new URL(file, import.meta.url), "utf8"); for (const part of parts) assert.ok(text.includes(part), `${file} doesn't say "${part}" any more, or the number in live/post.js has changed`); };
   assert.deepEqual([KEPT, HOUR, TRIES.letters, TRIES.passwords], [180 * 86400, 3600, 10, 10], "These numbers stand in the texts below in words. Change both.");
-  says("seite/datenschutz.html", "speichern wir höchstens sechs Monate", "Nach sechs Monaten werden sie dort automatisch gelöscht", "eine Stunde nach der letzten Nachricht");
-  says("seite/index.html", "Nach sechs Monaten wird sie gelöscht");
-  says("README.md", "höchstens sechs Monate", "zehn Nachrichten durch, danach heißt es eine Stunde warten, ebenso nach zehn falschen Passwörtern", `Ab ${ROOM.letters} Nachrichten oder ${ROOM.bytes / 1e6} MB`);
+  says("seite/datenschutz.html", "speichern wir höchstens sechs Monate", "Nach sechs Monaten werden sie dort automatisch gelöscht", "eine Stunde nach der letzten Nachricht", "KI-System Claude");
+  says("seite/index.html", "Nach sechs Monaten wird die Nachricht gelöscht", "KI-System Claude");
+  says("README.md", "höchstens sechs Monate", "etwa zehn Nachrichten durch, danach heißt es eine Stunde warten, ebenso nach zehn falschen Passwörtern", `Ab ${ROOM.letters} Nachrichten oder ${ROOM.bytes / 1e6} MB`);
 });

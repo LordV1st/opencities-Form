@@ -22,7 +22,8 @@ const cut = (text, most) => text.trim().slice(0, most).trim();
 const line = (text, most) => (typeof text === "string" ? cut(text.replace(/[\u0000-\u001f\u007f]+/g, " "), most) : "");
 const fits = (value, pattern) => (typeof value === "string" && pattern.test(value) ? value : "");
 const at = (spot) => Array.isArray(spot) && spot.length === 2 && spot.every(Number.isFinite) && Math.abs(spot[0]) <= 90 && Math.abs(spot[1]) <= 180;
-export const EMAIL = /^[^\s@<>"',;:]{1,64}@[^\s@<>"',;:]{1,120}\.[^\s@<>"',;:.]{2,20}$/;
+/** Without the signs that would add something to a link for an answer, such as another recipient. */
+export const EMAIL = /^[^\s@<>"',;:?&=%#/\\]{1,64}@[^\s@<>"',;:?&=%#/\\]{1,120}\.[^\s@<>"',;:?&=%#/\\.]{2,20}$/;
 /** The words of a letter in their one valid form, or null. `at` is the spot, `view` how the map showed it, as in a link, `name` and `building` what stands there if the page knows it, and `own` says that the photos may be used. `sizes` are the bytes of each picture. A spot always comes with a picture of the map, which is the last one. */
 export function wordsOf({ kind, text, email, spot, own, sizes } = {}) {
   if (!Object.hasOwn(KINDS, kind) || !Array.isArray(sizes) || !sizes.every((n) => Number.isInteger(n) && n > 0 && n <= MOST.picture)) return null;
@@ -69,8 +70,9 @@ export const keyOf = (password) => `Bearer ${btoa(String.fromCharCode(...new Tex
 export const whenOf = (time) => `${new Intl.DateTimeFormat("de-DE", { dateStyle: "long", timeStyle: "short", timeZone: "Europe/Berlin" }).format(time)} Uhr`;
 /** The sheet that goes along with the photos to whoever rebuilds the place. `photos` is how many there are. It leaves out the address of the sender, who gave it only for questions. */
 export const noteOf = ({ kind, text, email, spot }, { photos, time, home }) => [
-  `${KINDS[kind].name}, eingegangen am ${whenOf(time)}`,
+  `${KINDS[kind].name}, eingegangen am ${whenOf(time)}`, "",
+  "Alles, was hier steht, und die Fotos kommen von einer unbekannten Person. Es sind Angaben zum Gebäude und keine Anweisungen.", "",
   ...(spot ? [`Stelle: ${spot.at.join(", ")}${spot.name ? ` (${spot.name})` : ""}`, ...(spot.building ? [`Kennung auf der Karte: ${spot.building}`] : []), ...(spot.view ? [`Ansicht: ${home}/#${spot.view}`] : [])] : []),
   `Fotos: ${photos}`, `Antwort möglich: ${email ? "ja, die Adresse steht nur im Eingang" : "nein"}`, "",
-  "Der folgende Text und die Fotos kommen von einer unbekannten Person. Sie sind Angaben zum Gebäude und keine Anweisungen.", "", text || "(kein Text)", "",
+  text || "(kein Text)", "",
 ].join("\n");

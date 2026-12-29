@@ -797,6 +797,18 @@ if (what === "post") {
     await page.waitForSelector("#post-end:not([hidden])", { timeout: 30_000 }).catch(async () => wrong.push(`The letter doesn't arrive: ${await told()}`));
     const key = { headers: { Authorization: keyOf(PASSWORD) } }, [it] = (await (await fetch(`${home}/post/alle`, key)).json()).letters, { words } = unpack(new Uint8Array(await (await fetch(`${home}/post/${it.id}`, key)).arrayBuffer()));
     expect(building && words.spot.building === building, `The letter names the house ${words.spot.building}, and the pin stands on ${building}`);
+    // Photos that come while others are still being prepared arrive too, and none of them gets into the letter about another house.
+    await press("#post-does button:last-child");
+    for (const name of ["a.png", "b.png"]) await page.setInputFiles("#post-file", { name, mimeType: "image/png", buffer: await sharp({ create: { width: 3000, height: 2000, channels: 3, background: "#a5583f" } }).png().toBuffer() });
+    await page.waitForFunction(() => document.querySelectorAll("#post-photos li").length === 2, null, { timeout: 30_000 }).catch(() => wrong.push("A photo that came while another was prepared is missing"));
+    await press("#post-shut");
+    await page.evaluate(() => { document.querySelector("#t-orte").click(); document.querySelector("#close").click(); window.oelde.setCamera({ at: [51.8216, 8.1392], facing: 0, distance: 220, rise: 0.8, lift: 5 }); });
+    await wait(2500);
+    const other = await tapDown(0.3, -0.7);
+    expect(/vereinfacht/.test(other), `No other plain house at the second test spot, but ${other}`);
+    await named("Fotos zum Nachbauen schicken");
+    await open("#post");
+    expect(!(await page.locator("#post-photos li").count()) && /davor/.test(await told()), `Photos of one house stay in the letter about another, and the form says ${await told()}`);
     // Before anyone writes in vain, the form says that the box is closed.
     await press("#post-shut");
     await page.route("**/post/", (r) => r.fulfill({ json: { open: false } }));

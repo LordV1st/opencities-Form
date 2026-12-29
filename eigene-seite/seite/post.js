@@ -28,8 +28,8 @@ const RISE = 1.2;
 const PATIENCE = 180_000;
 
 /** What the page gave when the form was opened. */
-let page = null, kind = "nachbau", /** The photos: a file, and a small canvas that shows it. */ photos = [], /** The spot with its picture, or null. */ spot = null, /** A place that someone came from or searched for: where it is, its name and its number on the map. */ about = null;
-let placing = false, working = false, sending = false, came = null;
+let page = null, kind = "nachbau", /** The photos: a file, and a small canvas that shows it. */ photos = [], /** The spot with its picture, or null. */ spot = null, /** The house whose card led here: where it is, its name and its number on the map. */ about = null, /** A place that someone searched for while they pointed. */ sought = null;
+let placing = false, taking = false, working = false, sending = false, came = null, /** Photos that still have to be prepared. */ waiting = [], /** Counts how often the form was emptied for another house, so that no late photo gets into the wrong letter. */ turned = 0;
 
 const tell = (text = "") => { $("post-told").textContent = text; };
 /** The address for e-mails, for whenever the form can't help. */
@@ -81,17 +81,22 @@ const develop = async (file) => {
   } finally { URL.revokeObjectURL(url); image.removeAttribute("src"); }
 };
 const add = async (files) => {
+  waiting.push(...files);
   if (working) return;
   working = true;
-  const room = MOST.photos - photos.length, bad = [];
-  let done = 0;
-  // One after the other, because a phone has no room for several large ones at once.
-  for (const file of files.slice(0, room)) {
-    tell(`Foto ${++done} von ${Math.min(room, files.length)} wird vorbereitet …`);
-    try { photos.push(await develop(file)); draw(); } catch (error) { console.warn(error); bad.push(file.name); }
+  const bad = [];
+  let done = 0, now = turned;
+  // One after the other, because a phone has no room for several large ones at once. More can come meanwhile.
+  while (waiting.length && photos.length < MOST.photos) {
+    if (now !== turned) { now = turned; done = bad.length = 0; }
+    const file = waiting.shift();
+    tell(`Foto ${++done} von ${Math.min(done + waiting.length, done + MOST.photos - photos.length - 1)} wird vorbereitet …`);
+    try { const made = await develop(file); if (now === turned) { photos.push(made); draw(); } } catch (error) { console.warn(error); if (now === turned) bad.push(file.name); }
   }
   working = false;
-  tell([bad.length ? `${bad.join(", ")} ${bad.length > 1 ? "lassen" : "lässt"} sich hier nicht öffnen. JPG und PNG gehen immer.` : "", files.length > room ? `Es passen ${MOST.photos} Fotos in eine Nachricht. Die übrigen sind nicht dabei.` : ""].filter(Boolean).join(" "));
+  const over = waiting.length;
+  waiting = [];
+  tell([bad.length ? `${bad.join(", ")} ${bad.length > 1 ? "lassen" : "lässt"} sich hier nicht öffnen. JPG und PNG gehen immer.` : "", over ? `Es passen ${MOST.photos} Fotos in eine Nachricht. Die übrigen sind nicht dabei.` : ""].filter(Boolean).join(" "));
 };
 
 /** Draws the pin of the screen into the picture of the map, with its tip in the middle. */
@@ -108,7 +113,7 @@ const say = (text) => { $("place-told").textContent = text; };
 /** Looks down at a spot, from the side from which people look already. */
 const over = (at, distance, rise = RISE) => page.fly({ at, facing: facingOf(page.city.gaze().goal), distance, rise, lift: 0 });
 /** Someone chose a place in the search while they point. */
-const meant = ({ at, name, far = NEAR }) => { about = { at, name }; over(at, Math.min(far, 900)); };
+const meant = ({ at, name, far = NEAR }) => { sought = { at, name }; over(at, Math.min(far, 900)); };
 /** Has another spot from now on, or none. */
 const settle = (next) => { if (spot) URL.revokeObjectURL(spot.url); spot = next; };
 /** Lets people move the map below the pin. */
@@ -116,6 +121,7 @@ const point = () => {
   const { city } = page;
   if (!city) return tell("Die Karte lädt noch. Bitte gleich noch einmal versuchen.");
   placing = true;
+  sought = null;
   $("post").close();
   city.rest(false);
   page.free();
@@ -139,12 +145,12 @@ const leave = (again) => {
   if (again) { show(); $("post-place").focus({ preventScroll: true }); }
 };
 const take = async () => {
-  if (working) return;
+  if (taking) return;
   const { city } = page;
   page.land();
   const { goal } = city.gaze();
   if (goal.distance > FAR) { say("Jetzt ist die Karte näher dran. Steht die Nadel noch richtig?"); return over(goal.at, NEAR, Math.max(RISE, goal.rise)); }
-  working = true;
+  taking = true;
   $("place-here").setAttribute("aria-busy", true);
   try {
     // First the button shows that it was pressed.
@@ -159,11 +165,11 @@ const take = async () => {
     if (!placing) return;
     if (!found.at) return say("Hier ist die Karte zu Ende. Bitte eine andere Stelle wählen.");
     // Whoever moved on from the place that they came for means another one.
-    const same = about && (about.building ? about.building === found.building : spanOf([found.at, about.at]).across < 40);
-    settle({ at: found.at, view: found.view, name: same ? about.name : "", building: found.building ?? "", file, url: URL.createObjectURL(file) });
+    const known = [sought, about].find((one) => one && (one.building ? one.building === found.building : spanOf([found.at, one.at]).across < 40));
+    settle({ at: found.at, view: found.view, name: known?.name ?? "", building: found.building ?? "", file, url: URL.createObjectURL(file) });
     tell(); draw();
     leave(true);
-  } catch (error) { console.error(error); say("Das Bild der Karte hat nicht geklappt. Bitte noch einmal versuchen."); } finally { working = false; $("place-here").setAttribute("aria-busy", false); }
+  } catch (error) { console.error(error); say("Das Bild der Karte hat nicht geklappt. Bitte noch einmal versuchen."); } finally { taking = false; $("place-here").setAttribute("aria-busy", false); }
 };
 
 /** Whether the form shows its fields, or in their place that a letter arrived or that the box is closed. */
@@ -178,8 +184,9 @@ const turn = (title, text, ...does) => {
 };
 const closed = () => turn("Das Formular macht Pause", ["Gerade nimmt es keine Nachrichten an.", ...(page.address ? byMail() : [" Bitte später noch einmal versuchen."])], ["Schließen", () => $("post").close()]);
 const send = async () => {
-  if (working || sending) return;
-  const { bare } = KINDS[kind], given = { kind, text: $("post-text").value.trim(), email: $("post-mail").value.trim(), own: $("post-own").checked, spot: bare ? null : spot }, pictures = bare ? [] : [...photos, ...(spot ? [spot] : [])].map(({ file }) => file);
+  if (sending) return;
+  if (working) return tell("Einen Moment, die Fotos werden noch vorbereitet.");
+  const { bare } = KINDS[kind], given = { kind, text: $("post-text").value.trim(), email: $("post-mail").value.trim(), own: $("post-own").checked, spot: bare ? null : spot }, sent = bare ? [] : [...photos, ...(spot ? [spot] : [])], pictures = sent.map(({ file }) => file);
   const missing = lacks({ ...given, sizes: pictures.map((p) => p.size) }) ?? (given.email && !EMAIL.test(given.email) ? "email" : null);
   if (missing) { const [text, field] = MISSING[missing]; tell(text); return $(field).focus(); }
   sending = true;
@@ -191,22 +198,23 @@ const send = async () => {
   // Whoever closed the form meanwhile hears it on the map.
   const shown = $("post").open;
   if (answer?.ok) {
-    forget();
+    // What came to the form while the letter was on its way, or wasn't part of it, stays there.
+    photos = photos.filter((one) => !sent.includes(one));
+    if (sent.includes(spot)) settle(null);
+    if ($("post-text").value.trim() === given.text) $("post-text").value = "";
+    if (!photos.length) $("post-own").checked = false;
+    const rest = photos.length || spot || $("post-text").value.trim();
+    tell(); draw();
     if (!shown) return page.toast("Danke, die Nachricht ist angekommen.");
-    return turn("Danke, das ist angekommen", kind === "nachbau" ? "Die Fotos werden angesehen, und was sich eignet, wird nachgebaut. Das kann eine Weile dauern, und nicht alles lässt sich umsetzen." : "Die Nachricht wird gelesen. Eine Antwort kommt nur, wenn eine E-Mail-Adresse dabei ist und es eine Frage gibt.", ["Zur Karte", () => $("post").close()], ["Noch etwas schicken", () => { turn(); draw(); focusOn([$("post-kinds").querySelector(":checked")]); }]);
+    return turn("Danke, das ist angekommen", [given.kind === "nachbau" ? "Die Fotos werden angesehen, und was sich eignet, wird nachgebaut. Das kann eine Weile dauern, und nicht alles lässt sich umsetzen." : "Die Nachricht wird gelesen. Eine Antwort kommt nur, wenn eine E-Mail-Adresse dabei ist und es eine Frage gibt.", ...(rest ? [" Was nicht dabei war, steht noch im Formular."] : [])], ["Zur Karte", () => $("post").close()], ["Noch etwas schicken", () => { turn(); draw(); focusOn([$("post-kinds").querySelector(":checked")]); }]);
   }
   if (!shown) page.toast("Die Nachricht wurde nicht gesendet. Alles Eingegebene steht noch im Formular.");
   if (answer?.status === 503) return closed();
   tell();
   $("post-told").append(answer?.status === 429 ? "Von diesem Anschluss kamen gerade schon viele Nachrichten. Bitte in einer Stunde noch einmal versuchen." : "Das Senden hat nicht geklappt. Alles Eingegebene ist noch da. Bitte noch einmal versuchen.", ...byMail());
 };
-/** Empties the form after a letter arrived. The address stays, for whoever sends another one. */
-const forget = () => {
-  settle(null);
-  photos = []; about = null;
-  $("post-text").value = ""; $("post-own").checked = false;
-  tell(); draw();
-};
+/** Empties the form for a letter about another house. The address stays. */
+const empty = () => { turned++; settle(null); photos = []; waiting = []; $("post-text").value = ""; $("post-own").checked = false; };
 
 /** Opens the form. Behind it nobody needs the map to go on. */
 const show = () => { $("post").showModal(); page.city?.rest(true); };
@@ -232,8 +240,11 @@ export const post = {
   open(given, house) {
     page = given;
     came = document.activeElement;
-    if (house) { kind = "nachbau"; about = house; if (spot?.building !== house.building) settle(null); }
-    turn(); tell(); draw(); show();
+    // Photos of one house must never end up in the letter about another.
+    const before = spot?.building || about?.building, had = photos.length + waiting.length, other = house && before && before !== house.building;
+    if (other) empty();
+    if (house) { kind = "nachbau"; about = house; } else if (!had) about = null;
+    turn(); tell(other && had ? "Die Fotos vom Gebäude davor sind nicht mehr dabei." : ""); draw(); show();
     // Before anyone writes much, the page finds out whether it can be sent.
     fetch("./post/", { signal: AbortSignal.timeout(15_000) }).then((answer) => answer.json()).then(({ open }) => { if (!open) closed(); }).catch((error) => console.warn(error));
   },

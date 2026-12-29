@@ -15,7 +15,7 @@ import { foreign, parcel, reply } from "./antwort.js";
 export const KEPT = 180 * 86400;
 /** How many letters, and how many bytes of them, the box takes. The free storage ends at a gigabyte and lists a thousand at once. */
 export const ROOM = { letters: 500, bytes: 800_000_000 };
-/** How often one connection may send a letter or try a wrong password, until an hour has passed without another one. */
+/** How often one connection may send a letter or try a wrong password, until an hour has passed without another one. Only roughly: every data center counts for itself, and who asks many times at once is counted too late. So the password has to hold by itself. */
 export const TRIES = { letters: 10, passwords: 10 };
 /** A shorter password would be guessed too soon. */
 const LONG = 12;
@@ -54,6 +54,8 @@ const take = async (request, { env, keep, now }) => {
   if (Number(request.headers.get("Content-Length")) > MOST.all) return reply({ error: "Too large" }, 413);
   const count = await counter(origin, "letters", request, env), sent = Number((await held(keep, count)) ?? 0);
   if (sent >= TRIES.letters) return reply({ error: "Too many" }, 429);
+  // Counted before the letter is read, which takes a while, or many at once would all get through.
+  await hold(keep, count, sent + 1, HOUR);
   const bytes = new Uint8Array(await request.arrayBuffer());
   let letter;
   try { letter = unpack(bytes); } catch (error) { return reply({ error: error.message }, 400); }
@@ -61,7 +63,6 @@ const take = async (request, { env, keep, now }) => {
   // What the list of the inbox shows without opening the letter. The storage allows a kilobyte for it.
   const metadata = { at: now, kind, photos: photos.length, bytes: bytes.length, spot: spot?.name ?? "", start: text.replace(/\s+/g, " ").slice(0, 100) };
   await env.BRIEFKASTEN.put(id, bytes, { expirationTtl: KEPT, metadata });
-  await hold(keep, count, sent + 1, HOUR);
   return reply({ taken: true }, 201);
 };
 

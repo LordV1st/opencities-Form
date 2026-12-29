@@ -1099,8 +1099,10 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   const inYear = (show: () => void) => { const all = shaft ? () => shaft!.draw(show, sharp > 0) : show; if (olden && !shaft?.within) olden.draw(all); else all(); };
   /** Draws the city as the camera sees it right now, or the land of another year. */
   const paint = () => inYear(() => (next ? next.render(city.scene, camera, look, person || vehicle?.frame ? 60 : outlook ? OUTLOOK : cam.distance, city.far.value, city.scale.value) : renderer.render(city.scene, camera)));
+  /** The same on the screen, with the glow of its lights. */
+  const present = () => { paint(); if (!shaft?.within) city.finish(renderer); };
   /** Moves everything on and draws it. `picture` does the last part for a photo, which needs more than one. */
-  const draw = (now: number, picture = () => { paint(); if (!shaft?.within) city.finish(renderer); }) => {
+  const draw = (now: number, picture = present) => {
     frame = 0;
     const elapsed = now - before, dt = Math.max(0, Math.min(0.05, elapsed / 1000 || 0)), follow = still ? 1 : Math.min(1, dt * 9);
     // What moves by itself, such as cars, clouds and rotors. The camera, and whatever fades in or out, goes on while someone holds the city still.
@@ -1245,8 +1247,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   let framing = false;
   /** Nothing is drawn until the first view is whole. */
   let opened = false, resting = false, weather: Weather = null;
-  const redraw = () => { if (!opened || !visible || worn || gone() || frame) return; before = performance.now(); frame = requestAnimationFrame(draw); };
-  const wake = () => { if (!resting) redraw(); };
+  const wake = () => { if (!opened || resting || !visible || worn || gone() || frame) return; before = performance.now(); frame = requestAnimationFrame(draw); };
   const nudge = () => { limit(); if (still) wake(); };
 
   const squareByKey = new Map(streaming ? spots!.map((spot) => [spot.key, spot]) : []), demand = prepareDemand(streaming ? spots! : [], data.hills && streaming ? data.hills : undefined);
@@ -1600,8 +1601,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     if (e.timeStamp - rolled.at > 400 || Math.hypot(x - rolled.x, y - rolled.y) > 20) { closer.begin(); rolled = { at: e.timeStamp, x, y }; } else rolled.at = e.timeStamp;
     zoomBy(by, [x, y]);
   }, { passive: false });
-  // A new size empties the canvas, so a map that rests needs one more picture too.
-  const sizes = new ResizeObserver(() => { resize(); redraw(); });
+  // A new size empties the canvas. A map that rests behind something of the page gets its picture back, and nothing loads for it. One that lies hidden under another map doesn't need it.
+  const sizes = new ResizeObserver(() => { resize(); if (!resting) wake(); else if (opened && visible && !worn && !gone() && !box.closest("[inert]")) present(); });
   sizes.observe(box);
   const watch = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; if (visible) wake(); else { cancelAnimationFrame(frame); frame = 0; } });
   watch.observe(box);
