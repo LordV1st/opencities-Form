@@ -4,6 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { MONUMENTS } from "../site/scripts/art/oelde-denkmaeler-liste.mjs";
 import { open } from "./rundum.mjs";
+import { pace } from "./seite/tempo.js";
 
 const at = (f) => new URL(f, import.meta.url), json = (f) => JSON.parse(readFileSync(at(f), "utf8")), rounds = Object.entries(json("./rundum.json")), files = readdirSync(at("./rundum/")).filter((f) => f.endsWith(".glb"));
 /** The size of a packed model in meters, as [lowest, highest] east, up and south. What stands there many times, such as spines, has no `translation` and is left out. */
@@ -34,4 +35,18 @@ test("the models are packed, light enough for a phone and stand on the ground", 
     assert.deepEqual(model.json.extensionsRequired.filter((name) => name !== "EXT_mesh_gpu_instancing"), ["EXT_meshopt_compression", "EXT_texture_webp", "KHR_mesh_quantization"], `${f}: pack it with rundum.mjs`);
     assert.ok(low > -0.25 && low < 0.02, `${f} starts ${low} m above the ground, and its foot may go down 25 cm`);
   }
+});
+
+test("a window draws less only where drawing itself is what's slow", () => {
+  const run = (between, took) => { let asked = 0; const slow = pace(() => { asked++; return took; }), shares = Array.from({ length: 200 }, () => slow(between)).filter((share) => share < 1); return { asked, shares }; };
+  // Fast enough: nobody even measures. A few pictures that come late, such as the first ones, don't count.
+  assert.deepEqual(run(17, 100), { asked: 0, shares: [] });
+  const hiccups = pace(() => assert.fail("measured because of a few late pictures"));
+  for (let i = 0; i < 200; i++) assert.equal(hiccups(i % 5 < 2 ? 90 : 17), 1);
+  // A phone that saves its battery shows 30 pictures a second, though it could draw many more.
+  assert.deepEqual(run(33, 8), { asked: 4, shares: [] });
+  // One that needs 35 ms may do two fifths of the work, and never less at once, however slow it was that one time.
+  assert.deepEqual(run(40, 35), { asked: 4, shares: [0.4, 0.4, 0.4, 0.4] });
+  assert.equal(run(40, 28).shares[0], 0.5);
+  assert.equal(run(900, 900).shares[0], 0.4);
 });

@@ -1,6 +1,6 @@
 // Hair for an animal in the window of rundum.js. A model says only how long the hair is at each corner and which way it lies (`_FUR`, see tier_packen.py),
 // and here it grows: the same mesh again and again, each time a little farther out, with fewer and fewer spots left of it. So a coat costs hardly any download.
-import { AddEquation, CustomBlending, DataTexture, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, OneFactor, RepeatWrapping, RGFormat, Vector3, ZeroFactor } from "three";
+import { AddEquation, CustomBlending, DataTexture, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, OneFactor, RepeatWrapping, RGFormat, Vector3, ZeroFactor } from "three";
 
 /** The picture of the hairs seen from above: `ACROSS` hairs beside each other in `SIZE` dots. Red is how far up a hair still is at a dot, and green how light it is. */
 const SIZE = 512, ACROSS = 96;
@@ -47,32 +47,32 @@ function furry({ index, attributes: { _fur } }) {
   return kept;
 }
 
-/** Lets hair grow on every mesh of a model that asks for it, in `layers` layers. Gives back what has to be given back at the end. */
+/** Lets hair grow on every mesh of a model that asks for it, in `layers` layers. `cut` changes how many, and `picture` has to be given back at the end. Gives back nothing for a model without hair. */
 export function grow(model, layers) {
-  const bald = [];
+  const bald = [], coats = [], /** How far apart two layers are, if the longest hair counts as 1. */ apart = { value: 0 };
   model.traverse((o) => { if (o.isMesh && o.geometry.attributes._fur) bald.push(o); });
-  if (!bald.length) return [];
+  if (!bald.length) return null;
   const picture = hairs();
   for (const skin of bald) {
     // The mesh is named after its longest hair, such as "fell-21" for 21 mm. `skin.name` may have a number added, so that no two are the same.
     const long = Number(skin.userData.name.match(/^fell-(\d+)/)[1]) / 1000, size = skin.scale.x, geometry = new InstancedBufferGeometry().setIndex(furry(skin.geometry)), material = skin.material.clone();
     for (const [name, values] of Object.entries(skin.geometry.attributes)) geometry.setAttribute(name, values);
-    geometry.instanceCount = layers;
-    geometry.setAttribute("layer", new InstancedBufferAttribute(Float32Array.from({ length: layers }, (_, i) => (i + 1) / layers), 1));
+    coats.push(geometry);
     // The edges of the hairs are soft through the dots' coverage. The picture itself stays solid there, or the page would shine through.
     Object.assign(material, { alphaToCoverage: true, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: ZeroFactor, blendSrcAlpha: OneFactor, blendDstAlpha: OneFactor });
     material.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, { hairs: { value: picture }, tall: { value: long / size }, often: { value: breadth(skin.geometry, size) / (ACROSS * APART * long) }, most: { value: 2 / (ACROSS * APART * long) } });
+      Object.assign(shader.uniforms, { apart, hairs: { value: picture }, tall: { value: long / size }, often: { value: breadth(skin.geometry, size) / (ACROSS * APART * long) }, most: { value: 2 / (ACROSS * APART * long) } });
       shader.vertexShader = shader.vertexShader.replace("#include <common>", `#include <common>
-        attribute float layer; attribute vec4 _fur; uniform float tall; varying float vLayer; varying float vLong; varying vec3 vStep;`)
+        attribute vec4 _fur; uniform float tall, apart; varying float vLayer; varying float vLong; varying vec3 vStep;`)
         // A hair rises first and then lies down along the body. `vStep` is how far it gets from one layer to the next.
         .replace("#include <begin_vertex>", `#include <begin_vertex>
+        float layer = float(gl_InstanceID + 1) * apart;
         vLayer = layer; vLong = _fur.w;
         vec3 rise = normalize(objectNormal) * tall * _fur.w, lie = normalize(_fur.xyz + 1e-5) * tall * _fur.w;
         transformed += rise * (0.55 * layer - 0.25 * layer * layer) + lie * (0.55 * layer + 0.45 * layer * layer);
-        vStep = mat3(modelViewMatrix) * (rise * (0.55 - 0.5 * layer) + lie * (0.55 + 0.9 * layer)) * ${(1 / layers).toFixed(5)};`);
+        vStep = mat3(modelViewMatrix) * (rise * (0.55 - 0.5 * layer) + lie * (0.55 + 0.9 * layer)) * apart;`);
       shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>
-        uniform sampler2D hairs; uniform float often, most; varying float vLayer; varying float vLong; varying vec3 vStep;`)
+        uniform sampler2D hairs; uniform float often, most, apart; varying float vLayer; varying float vLong; varying vec3 vStep;`)
         .replace("#include <map_fragment>", `#include <map_fragment>
         if (vLong < 0.04) discard;
         // From farther away, single hairs would only flicker. There the coat is smooth.
@@ -91,7 +91,7 @@ export function grow(model, layers) {
         // A hair passes here if one that is tall enough stands a little farther along, as far as it comes below this layer.
         float over = -1.0, light = 0.5, high = vLayer;
         for (int i = 0; i < ${LOOKS}; i++) {
-          float t = float(i) / ${LOOKS}.0, at = vLayer - t * ${(1 / layers).toFixed(5)};
+          float t = float(i) / ${LOOKS}.0, at = vLayer - t * apart;
           vec2 hair = texture2D(hairs, spot + way * t).rg;
           if (hair.r - at > over) { over = hair.r - at; light = hair.g; high = at; }
         }
@@ -106,5 +106,7 @@ export function grow(model, layers) {
     coat.frustumCulled = false;
     skin.add(coat);
   }
-  return [picture];
+  const cut = (to) => { apart.value = 1 / to; for (const coat of coats) coat.instanceCount = to; };
+  cut(layers);
+  return { picture, cut };
 }
