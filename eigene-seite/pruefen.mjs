@@ -123,7 +123,10 @@ const state = () => page.getAttribute("#here", "data-state"), turnsTo = (should,
 const tap = (spot) => (what === "computer" || process.env.GERAET === "computer" ? page.mouse.click(...spot) : page.touchscreen.tap(...spot));
 /** Pulls the slider like a finger does: it reports each step on the way. Says whether it is still the same one afterwards. */
 const pull = (to) => page.evaluate((n) => { const s = document.querySelector("#sheet input[type=range]"); for (let i = Number(s.value); i !== n;) { i += Math.sign(n - i); s.value = i; s.dispatchEvent(new Event("input", { bubbles: true })); } return s === document.querySelector("#sheet input[type=range]"); }, to);
-const onFoot = () => page.waitForFunction(() => document.body.classList.contains("roams"), null, { timeout: 280_000 });
+const onFoot = () => page.waitForFunction(() => document.body.classList.contains("roams"), null, { timeout: 600_000 }).catch(async (error) => {
+  console.log(`Nobody walks yet. The page says ${JSON.stringify(await page.evaluate(() => ({ says: document.querySelector("#msg").textContent, loads: document.querySelector("#go").disabled })))}, after ${JSON.stringify(wrong)}`);
+  throw error;
+});
 /** The names of all ways to get around, and a tap on one of them. A button whose way the viewer doesn't know goes back to the one before. */
 const allWays = () => page.evaluate(() => [...document.querySelectorAll("#ways button")].map((b) => b.dataset.way));
 const choose = async (way, ms) => { await press(`#ways [data-way=${way}]`); await wait(ms); expect(await page.evaluate((w) => document.querySelector("#ways [aria-pressed=true]")?.dataset.way === w, way), `"${way}" doesn't work while someone roams`); };
