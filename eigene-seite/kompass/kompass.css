@@ -1,0 +1,22 @@
+:root { color-scheme: light; font: 17px/1.45 system-ui, sans-serif; color: #1d2126; background: #f6f4ef; }
+body { margin: 0; min-height: 100dvh; display: flex; flex-direction: column; }
+main { flex: 1; width: min(100% - 32px, 440px); margin: 0 auto; padding: 20px 0; }
+h1 { margin: 0 0 6px; font-size: 24px; }
+p { margin: 0 0 14px; }
+#says { min-height: 4.4em; }
+svg { display: block; width: min(64vw, 38dvh); margin: 0 auto 10px; }
+[hidden] { display: none !important; }
+circle { fill: #fff; stroke: #c9c4b8; stroke-width: 2; }
+#map { fill: #8f2f23; }
+#map text { font-size: 26px; font-weight: 700; text-anchor: middle; }
+#needle { fill: none; stroke: #1a5fb4; stroke-width: 3; }
+ul { display: flex; flex-wrap: wrap; gap: 2px 18px; justify-content: center; margin: 0 0 10px; padding: 0; list-style: none; font-size: 15px; }
+li::before { content: "▲ "; }
+.map { color: #8f2f23; }
+.needle { color: #1a5fb4; }
+.needle::before { content: "△ "; }
+dl { display: grid; grid-template-columns: auto auto; gap: 2px 16px; margin: 0 0 16px; font-variant-numeric: tabular-nums; }
+dd { margin: 0; text-align: right; }
+button { width: 100%; min-height: 52px; margin: 0 0 10px; border: 0; border-radius: 12px; background: #8f2f23; color: #fff; font: 600 17px system-ui, sans-serif; }
+footer { padding: 14px 16px calc(14px + env(safe-area-inset-bottom)); text-align: center; font-size: 14px; }
+a { color: inherit; }

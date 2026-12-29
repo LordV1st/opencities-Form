@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Kompass prüfen</title>
+<link rel="stylesheet" href="./kompass.css">
+<script type="module" src="./kompass.js"></script>
+</head>
+<body>
+<main>
+  <h1>Kompass prüfen</h1>
+  <p id="says" role="status">Diese Seite zeigt, was das Handy über seine Richtung meldet, und was die Karte daraus macht.</p>
+  <svg id="rose" viewBox="-110 -110 220 220" aria-hidden="true" hidden>
+    <circle r="100"/>
+    <g id="map"><path d="M0-96 14-62 0-70-14-62Z"/><text y="-42">N</text></g>
+    <g id="needle"><path d="M0-96 8-78-8-78Z"/></g>
+  </svg>
+  <ul id="key" hidden><li class="map">Norden auf der Karte</li><li class="needle">Norden laut Kompass allein</li></ul>
+  <dl id="values" hidden></dl>
+  <button id="start">Kompass einschalten</button>
+  <button id="share" hidden>Aufzeichnung teilen</button>
+  <button id="measure" hidden>50 Sekunden aufzeichnen</button>
+  <p id="note" hidden>Die Aufzeichnung enthält nur Winkel und die Version des Systems, keinen Standort. Sie bleibt auf dem Handy, bis jemand sie teilt.</p>
+</main>
+<footer>Eine Prüfseite zu „Oelde erkunden“. <a href="https://oelde-in-3d.pages.dev/impressum">Impressum</a> · <a href="https://oelde-in-3d.pages.dev/datenschutz">Datenschutz</a></footer>
+</body>
+</html>
