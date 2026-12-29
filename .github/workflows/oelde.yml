@@ -1,0 +1,68 @@
+# Checks the page of Oelde after every push to a branch of Claude's threads. `eigene-seite/README.md` explains it under „Automatisch prüfen“.
+name: Oelde
+on:
+  push:
+    branches: ["claude/**"]
+    paths:
+      - eigene-seite/**
+      - packages/**
+      - live/**
+      - site/**
+      - places/de/oelde/**
+      - package.json
+      - package-lock.json
+      - .github/workflows/oelde.yml
+      - "!**/*.md"
+permissions:
+  contents: read
+# A newer push to the same branch makes the older run pointless.
+concurrency:
+  group: oelde-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  schnell:
+    name: Schnell
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node eigene-seite/schnell.mjs
+  browser:
+    name: Browser, ${{ matrix.art }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        art: [handy, quer, computer, standort, laden, tageszeit, tastatur, anhalten, foto, eingang, post, strassen, flug, himmel, gehen, tiere, strom, wetter, zeit, regen, tiefe, hitze, einwohner, klima, muell, mitfahren, figur, tv, orte, rundum]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            eigene-seite
+            live
+            packages
+            places/de/oelde
+            site
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright-core install --only-shell chromium
+      - run: node eigene-seite/kacheln.mjs
+      - run: node site/scripts/prepare.mjs de/oelde
+      - run: node eigene-seite/bauen.mjs --ordner --ohne=a2
+      - run: node eigene-seite/pruefen.mjs ${{ matrix.art }}
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: bilder-${{ matrix.art }}
+          path: .cache/eigene-seite/bilder
+          retention-days: 3
+          if-no-files-found: ignore
