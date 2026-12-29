@@ -2389,17 +2389,21 @@ if (what === "standort") {
   await shot("gehen-umsehen");
   await point(40, 0);
   await looksTo(40, "After turning around");
-  const from = await walker();
-  await press("#pad [data-way=up]");
-  await wait(2500);
-  const went = await walker(), way = [went.x - from.x, from.z - went.z];
-  expect(Math.hypot(...way) > 0.1 && Math.abs(apart((Math.atan2(...way) * 180) / Math.PI, 40)) < 40, `The person goes ${way.map((n) => n.toFixed(1))} meters east and north instead of northeast`);
-  // An arrow to the side is a step to the side, because the phone turns the view. A slow computer draws only a few pictures during a tap, so the step is short there.
-  const beside = await walker();
-  await press("#pad [data-way=right]");
-  await wait(2500);
-  const strode = await walker(), aside = [strode.x - beside.x, beside.z - strode.z];
-  expect(Math.hypot(...aside) > 0.1 && Math.abs(apart((Math.atan2(...aside) * 180) / Math.PI, 130)) < 30, `An arrow to the right goes ${aside.map((n) => n.toFixed(1))} meters east and north instead of southeast`);
+  // The arrows are held until someone has gone a little, because a slow computer draws only a few pictures during a tap.
+  const thumb = await context.newCDPSession(page), goes = async (way) => {
+    const [x, y] = await page.evaluate((w) => { const r = document.querySelector(`#pad [data-way=${w}]`).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, way), from = await walker();
+    let to = from;
+    await thumb.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+    for (let i = 0; i < 100 && Math.hypot(to.x - from.x, to.z - from.z) < 1; i++) { await wait(100); to = await walker(); }
+    await thumb.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await wait(1000);
+    return [to.x - from.x, from.z - to.z];
+  };
+  const way = await goes("up");
+  expect(Math.hypot(...way) > 0.5 && Math.abs(apart((Math.atan2(...way) * 180) / Math.PI, 40)) < 40, `The person goes ${way.map((n) => n.toFixed(1))} meters east and north instead of northeast`);
+  // An arrow to the side is a step to the side, because the phone turns the view.
+  const aside = await goes("right");
+  expect(Math.hypot(...aside) > 0.5 && Math.abs(apart((Math.atan2(...aside) * 180) / Math.PI, 130)) < 30, `An arrow to the right goes ${aside.map((n) => n.toFixed(1))} meters east and north instead of southeast`);
   await swipe(100, 100, "#walk");
   expect(apart(await west(), -40) > 5, "A finger doesn't put the direction right while walking");
   await press("#gaze");
