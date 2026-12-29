@@ -10,7 +10,7 @@
 export function wayBack({ layers, address, visit }, on = globalThis) {
   const { history, location } = on;
   /** Entries that belong together, because no link lies between them. */
-  let run = history.state?.run ?? Date.now(), /** The page itself goes back, because something was closed by its own button or isn't open any more after a reload. Until it is there, this is the address it had. */ goes = null, /** The way leads to another link. */ linked = false, /** The entry of a link was there a second ago already, so no event will come for it. */ waited = false, timer = 0, last = null, /** What is open, the oldest first. */ order = [];
+  let run = history.state?.run ?? Date.now(), /** The page itself goes back, because something was closed by its own button or isn't open any more after a reload. Until it is there, this is the address it had. */ goes = null, /** The way leads to another link. */ linked = false, /** A link that came while the page was on its way back, which leaves the link again. */ missed = null, /** The entry of a link was there a second ago already, so no event will come for it. */ waited = false, timer = 0, last = null, /** What is open, the oldest first. */ order = [];
   /** What closes each open thing, the newest last. */
   const opened = () => { const now = new Map(layers()); order = [...order.filter((it) => now.has(it)), ...[...now.keys()].filter((it) => !order.includes(it))]; return order.map((it) => now.get(it)); };
   const put = (depth, how = "replaceState", url) => history[how]({ run, depth }, "", url);
@@ -26,9 +26,10 @@ export function wayBack({ layers, address, visit }, on = globalThis) {
   const later = () => { clearTimeout(timer); timer = setTimeout(settle, 0); };
   on.addEventListener("popstate", () => {
     const { state } = history;
+    if (state && missed) { const link = missed; missed = null; location.hash = link; return; }
     linked = state?.run !== run;
     // What a link asks for comes with the next event.
-    if (!state) goes = null;
+    if (!state) { if (goes !== null) { missed = location.hash; setTimeout(() => { missed = null; }, 3000); } goes = null; }
     if (linked) { run = state?.run ?? run; return; }
     if (goes !== null) { put(state.depth, "replaceState", goes || location.pathname + location.search); goes = null; } else for (const close of opened().slice(state.depth).reverse()) close();
     later();

@@ -11,7 +11,7 @@ const browser = (first = "") => {
   const on = {
     left: false, entries, navigator: { userActivation: { hasBeenActive: true } },
     addEventListener: (what, then) => { hears[what] = then; },
-    location: { get hash() { return entries[at].hash; }, pathname: "/", search: "" },
+    location: { get hash() { return entries[at].hash; }, set hash(to) { on.follow(to); }, pathname: "/", search: "" },
     history: { get state() { return entries[at].state; }, replaceState: (state, _, url) => { entries[at] = { state, hash: hashOf(url) }; }, pushState: (state, _, url) => { const hash = hashOf(url); entries.splice(++at, Infinity, { state, hash }); }, go: (by) => setTimeout(go, 5, at + by) },
     press: () => go(at - 1), follow: (hash, busy = () => {}) => { entries.splice(++at, Infinity, { state: null, hash }); say("popstate"); busy(); say("hashchange"); }, get at() { return at; },
   };
@@ -22,7 +22,7 @@ const pageOn = (t, on, address = () => null) => {
   t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
   const open = [], visits = [], later = wayBack({ layers: () => open.map((name) => [name, () => open.splice(open.indexOf(name), 1)]), address, visit: () => visits.push(on.location.hash) }, on);
   const wait = (ms = 20) => { for (let i = 0; i < ms; i += 5) t.mock.timers.tick(5); };
-  return { open, visits, wait, change(...names) { open.splice(0, Infinity, ...names); later(); wait(); } };
+  return { open, visits, wait, later, change(...names) { open.splice(0, Infinity, ...names); later(); wait(); } };
 };
 test("the way back closes one thing after the other, and then leaves the page", (t) => {
   const on = browser(), page = pageOn(t, on);
@@ -53,6 +53,18 @@ test("a link keeps its address until the page has read it, however busy the phon
   // Without the second event, the page counts on by itself.
   on.entries[on.at].state = null; page.wait(4000); page.change("card", "theme");
   assert.equal(on.entries[on.at].state.depth, 2);
+});
+test("a link counts even when the page is just on its way back", (t) => {
+  const on = browser(), page = pageOn(t, on);
+  page.change("theme"); page.open.length = 0; page.later();
+  // The page asks at once, and the browser goes back 5 ms later.
+  t.mock.timers.tick(1);
+  on.follow("#thema=solar");
+  page.wait();
+  assert.equal(on.location.hash, "#thema=solar");
+  assert.equal(page.visits.at(-1), "#thema=solar");
+  page.change("solar");
+  assert.equal(on.entries[on.at].state.depth, 1);
 });
 test("what opened last closes first, whatever the page names first", (t) => {
   const on = browser(), page = pageOn(t, on);
