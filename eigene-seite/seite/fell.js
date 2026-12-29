@@ -1,6 +1,7 @@
 // Hair for an animal in the window of rundum.js. A model says only how long the hair is at each corner and which way it lies (`_FUR`, see tier_packen.py),
 // and here it grows: the same mesh again and again, each time a little farther out, with fewer and fewer spots left of it. So a coat costs hardly any download.
 import { AddEquation, CustomBlending, DataTexture, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, OneFactor, RepeatWrapping, RGFormat, Vector3, ZeroFactor } from "three";
+import { dice } from "./bau.js";
 
 /** The picture of the hairs seen from above: `ACROSS` hairs beside each other in `SIZE` dots. Red is how far up a hair still is at a dot, and green how light it is. */
 const SIZE = 512, ACROSS = 96;
@@ -11,9 +12,6 @@ const LOOKS = 4;
 /** How many layers an animal gets, and the fewest that still look like a coat. Phones start with fewer. Whoever still draws too slowly gets fewer again, and so does the next animal. */
 let layers = matchMedia("(pointer: coarse)").matches ? 12 : 22;
 const FEWEST = 6;
-
-/** Numbers from 0 to 1 that are the same on every visit. */
-const dice = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
 function hairs() {
   const dots = new Uint8Array(SIZE * SIZE * 2), roll = dice(7), step = SIZE / ACROSS, reach = Math.ceil(step * 0.75);

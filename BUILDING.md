@@ -615,6 +615,17 @@ Twelve kinds of animals live on Oelde's map, from deer to hornets, in their real
 - **They lie far outside the map,** so their shader pulls them in front of the end of what the camera sees.
 - **Check who gives the data and to whom.** Many networks allow it only for research or for private use. Leave out names and destinations of private aircraft, of the police and of rescue helicopters, and what asked not to be shown.
 
+## Streams of lights
+
+`city.streams({ list })` lets lights fly between the city and the places around it, one for each person or whatever else a page counts, and `onStream` hears taps on them. `back` turns all of them around, such as in the evening. `eigene-seite/seite/themen/pendler.js` is the example, with the people who come to Oelde for work and those who leave. Nothing of it loads before a page asks for it.
+
+- **They fly through the air and never along a street,** because such numbers say where people start and end, and not which way they take. An arch can't be mistaken for a route.
+- **Those who come and those who leave each keep to their right.** So two streams lie beside each other, as the lanes of a street do, and both colors stay clear.
+- **A light starts or ends at a spot that the page names.** Take spots where many people live or work, and never the home of one.
+- **Each light is one draw of the same small shape,** and the shader moves it, so 15,000 of them cost a single draw call and no work between two pictures.
+- **They lie far outside the map,** so their shader pulls them in front of the end of what the camera sees, as it does for aircraft.
+- **Nothing glows against bright ground.** At night the lights add up, so a busy stream is brighter. By day they cover the ground instead. Dusk suits them best, so the example brings the light of a November morning.
+
 ## Water after heavy rain
 
 `npm run flood -- places/de/oelde` reads two maps of the Bundesamt für Kartographie und Geodäsie (BKG): how deep water stands after a rain that falls once in a hundred years, and after 90 mm in one hour. `city.flood({ level: 1 })` lets the water rise. It works for North Rhine-Westphalia so far. Other states have the same layers under their own two letters.

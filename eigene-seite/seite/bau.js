@@ -29,9 +29,11 @@ export const number = (n, digits = 0) => (FORMATS[digits] ??= new Intl.NumberFor
 export const together = (list) => new Intl.ListFormat("de-DE").format(list);
 export const monthOf = (day) => new Intl.DateTimeFormat("de-DE", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`));
 export const powerOf = (kw, digits = 0) => (kw >= 1000 ? `${number(kw / 1000, 1)} Megawatt` : `${number(kw, digits)} Kilowatt`);
-const POINTS = ["Nord", "Nordost", "Ost", "Südost", "Süd", "Südwest", "West", "Nordwest"];
+const POINTS = ["Nord", "Nordost", "Ost", "Südost", "Süd", "Südwest", "West", "Nordwest"], SIDES = ["nördlich", "nordöstlich", "östlich", "südöstlich", "südlich", "südwestlich", "westlich", "nordwestlich"];
 /** A direction in degrees as a point of the compass, such as "Südost". */
 export const wayOf = (direction) => POINTS[Math.round(direction / 45) % 8];
+/** What lies there, such as "südöstlich". */
+export const sideOf = (direction) => SIDES[Math.round(direction / 45) % 8];
 /** A day in words, such as "30. Dezember 2026". */
 export const inWords = (day) => new Intl.DateTimeFormat("de-DE", { dateStyle: "long", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`));
 /** The day in Oelde, such as "2026-12-30", wherever the visitor's own clock is. */
@@ -62,6 +64,8 @@ export const beyondOf = ({ center, box }) => {
   const wide = 111320 * Math.cos((center[0] * Math.PI) / 180);
   return ([lat, lon]) => { const x = (lon - center[1]) * wide, y = (lat - center[0]) * 111320; return Math.max(box[0] - x, box[1] - y, x - box[2], y - box[3]); };
 };
+/** Numbers from 0 to 1 that are the same on every visit. */
+export const dice = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 /** Loads something only when it is asked for, and only once. After an error it can be tried again. */
 export const lazy = (load) => { let got = null; return () => (got ??= load().catch((error) => { got = null; throw error; })); };
 /** An outline that a file keeps as whole millionths of a degree north and east, from the middle of the map and then from corner to corner. */

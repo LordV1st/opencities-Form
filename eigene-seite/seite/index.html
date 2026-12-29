@@ -76,6 +76,8 @@
   <symbol id="i-dustcart" viewBox="0 0 24 24"><path d="M2.500 15.500L4 6h9.500v11M13.500 9.500h4.200L21.500 13v4h-1M2.500 15.500V17h1.300M9 17h6.300M7 6.500L5.800 17"/><path d="M4 17.500a2.400 2.400 0 1 0 4.800 0a2.400 2.400 0 1 0-4.800 0M15.500 17.500a2.400 2.400 0 1 0 4.800 0a2.400 2.400 0 1 0-4.800 0"/></symbol>
   <symbol id="i-basket" viewBox="0 0 24 24"><path d="M3.500 10h17l-1.800 9.500H5.300zM8 10l3-6M16 10l-3-6M9.500 13.500v2.700M14.500 13.500v2.700"/></symbol>
   <symbol id="i-people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.200"/><path d="M3 19.500c0-4 2.500-6.500 6-6.500s6 2.500 6 6.500M15.500 5.200a3 3 0 0 1 0 5.700M17.500 13.600c2.200.8 3.500 2.900 3.500 5.900"/></symbol>
+  <symbol id="i-dawn" viewBox="0 0 24 24"><path d="M3 18.500h18M7 18.500a5 5 0 0 1 10 0M12 6v3.500M4.700 10.200l2.300 2.200M19.300 10.200L17 12.400M9.700 8.200L12 5.900l2.300 2.300"/></symbol>
+  <symbol id="i-commute" viewBox="0 0 24 24"><path d="M4 8.500h15.500M15.500 4.500l4 4-4 4M20 15.500H4.500M8.500 11.500l-4 4 4 4"/></symbol>
   <symbol id="i-house" viewBox="0 0 24 24"><path d="M4 11.500L12 4.500l8 7M6 10v9.500h12V10M10 19.500V14h4v5.500"/></symbol>
 </defs></svg>
 
@@ -273,6 +275,11 @@
   <p>Jede Säule steht auf einem Feld von 100 mal 100 Metern, in dem laut Zensus jemand wohnt. Für jeden Menschen ist sie {{SAEULENMETER}} Meter hoch. Felder mit höchstens {{WENIGE}} Menschen haben alle dieselbe niedrige Säule, denn dort steht oft nur ein einziges Haus.</p>
   <p>Die Zahlen stammen aus dem Zensus 2022 der Statistischen Ämter des Bundes und der Länder, Stichtag 15. Mai 2022. Wer seitdem zugezogen oder weggezogen ist, zählt nicht. Jede Anschrift gehört ganz zu einem Feld, auch wenn das Haus über den Rand ragt.</p>
   <p>Damit niemand auf einzelne Haushalte schließen kann, haben die Ämter manche Zahlen leicht verändert. Deshalb kann eine Säule fehlen, wo nur wenige Menschen wohnen, und die Summe passt nicht genau zur amtlichen Einwohnerzahl. Über Alter, Herkunft oder Haushalte sagt die Karte nichts.</p>
+</template>
+<template id="about-pendler">
+  <p>Die Zahlen stammen aus dem <a href="https://pendleratlas.statistikportal.de/" target="_blank" rel="noopener">Pendleratlas</a> der Statistischen Ämter der Länder für {{PENDLERJAHR}}. Er vergleicht, wo Menschen wohnen und wo sie arbeiten. Ob jemand jeden Tag fährt, zu Hause arbeitet oder Schichten hat, weiß er nicht. Weitere {{PENDLERBLEIBEN}} Menschen wohnen und arbeiten in Oelde. Sie sind nicht als Lichter zu sehen.</p>
+  <p>Für jede Gemeinde nennt der Atlas nur die zehn Orte, mit denen sie am engsten verbunden ist. Zusammen mit den Listen der Nachbarorte sind es {{PENDLERZEIGT}} von {{PENDLERALLE}} Menschen. Alle anderen verteilen sich auf Orte, die er nicht nennt.</p>
+  <p>Uhrzeit und Weg kennt der Atlas nicht. Deshalb fliegen die Lichter durch die Luft, und 7 und 17 Uhr sind nur ein Bild für den Weg hin und zurück. Wo genau jemand wohnt oder arbeitet, steht auch nicht darin. In Oelde verteilen sich die Lichter zufällig auf bewohnte Felder nach dem Zensus 2022 und auf Betriebe, Büros und Schulen aus OpenStreetMap. Über ein einzelnes Haus oder einen Betrieb sagen sie nichts.</p>
 </template>
 <template id="about-wege">
   <p>Berechnet hat die Wege das <a href="{{WEGESEITE}}" target="_blank" rel="noopener">Statistische Landesamt</a> (IT.NRW), über die Straßen und Wege aus OpenStreetMap und mit dem Fahrplan für Bus und Bahn. Für welche Uhrzeit der Fahrplan zählt, nennt es nicht. Farbig ist jedes Feld von 100 mal 100 Metern, in dem laut Zensus 2022 jemand wohnt. Über das einzelne Haus sagt die Farbe nichts. Teilt sich ein Feld, zählt der größere Teil.</p>

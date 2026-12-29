@@ -110,6 +110,8 @@ export type Options = {
   onPillar?: (id: string | null) => void;
   /** Someone tapped one of the aircraft that the page shows, or its name, by its id, or null when it is let go. */
   onPlane?: (id: string | null) => void;
+  /** Someone tapped one of the streams of lights that the page shows, or the name of its place, by its id, or null when it is let go. */
+  onStream?: (id: string | null) => void;
   /** Someone tapped one of the animals that live on the map, or null when it is let go. Only places with animals call it. */
   onAnimal?: (animal: AnimalFacts | null) => void;
   /** Someone clicked a building while the page has colors on the roofs, or null when it is no longer chosen. `roof` is the number of the one they meant, or null where the building has none. */
@@ -241,7 +243,7 @@ export function landingChecks(resolve: () => void) {
   };
 }
 
-async function start(el: HTMLElement, { place: id, base = "https://opencities.dev/places", label, onPick, onStop, onTileError, streamBuildings, requireSquares, camera: initialPose, closest, gentle, onEdge, onBuses, onLayer, onField, onTurbine, onPylon, onSolar, onStreet, onArea, onThing, onFlood, onShaft, onFind, onWash, onPillar, onPlane, onAnimal, onRoof, onTrail, onRound, onCharging, onRoad, onTap, season, stopsWithLines, time, busNote, busClose, busRide, ownCredit }: Options, life: AbortController) {
+async function start(el: HTMLElement, { place: id, base = "https://opencities.dev/places", label, onPick, onStop, onTileError, streamBuildings, requireSquares, camera: initialPose, closest, gentle, onEdge, onBuses, onLayer, onField, onTurbine, onPylon, onSolar, onStreet, onArea, onThing, onFlood, onShaft, onFind, onWash, onPillar, onPlane, onStream, onAnimal, onRoof, onTrail, onRound, onCharging, onRoad, onTap, season, stopsWithLines, time, busNote, busClose, busRide, ownCredit }: Options, life: AbortController) {
   const gone = () => life.signal.aborted;
   const folder = `${base}/${id}`;
   const get = async <T>(name: string, fallback?: T, request?: RequestInit, at = folder, read = (r: Response): Promise<T> => r.json()): Promise<T> => {
@@ -262,6 +264,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   let wanting: import("./pillars.ts").Pillar[] | null = null;
   /** The aircraft that the page wants to see, also while their code still loads. */
   let flights: import("./planes.ts").Plane[] | null = null;
+  /** The streams of lights that the page wants to see, also while their code still loads, and whether they go the other way. */
+  let flowing: import("./streams.ts").Stream[] | null = null, backward = false;
   /** The same for the roofs that the page wants in colors. */
   let painted: import("./roof-paint.ts").PaintedRoofs | null = null;
   /** The tours of dustcarts that the page wants to see, also while their code still loads, and where the carts are, for cars that brake for them. */
@@ -271,7 +275,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   let grown = season === undefined ? "summer" as const : season;
   /** The day of the year that the page wants to see instead, also while its code still loads, and what the fields look like then. */
   let calendar: import("./seasons.ts").Calendar | null = null, seasons: ReturnType<typeof import("./seasons.ts").seasonsOf> | null = null, ofDay: import("./fields.ts").Dress | null = null;
-  let fields: import("./fields.ts").Fields | null = null, turbines: import("./turbines.ts").Turbines | null = null, power: import("./power.ts").Power | null = null, solar: import("./solar.ts").Solar | null = null, borderLine: ReturnType<typeof import("./border-line.ts").borderLine> | null = null, streets: import("./counted.ts").Counted | null = null, overlay: import("./overlay.ts").Overlay | null = null, flood: import("./flood.ts").Flood | null = null, flooding: Promise<import("./flood.ts").Flood | null> | null = null, shaft: import("./shaft.ts").Shaft | null = null, digging: Promise<import("./shaft.ts").Shaft | null> | null = null, wash: import("./wash.ts").Washed | null = null, pillars: import("./pillars.ts").Pillars | null = null, planes: import("./planes.ts").Planes | null = null, fauna: import("./fauna.ts").Fauna | null = null, olden: ReturnType<typeof import("./past.ts").pastOf> | null = null, roofPaint: import("./roof-paint.ts").RoofPaint | null = null, trails: import("./trails.ts").Trails | null = null, rounds: import("./rounds.ts").RoundsShown | null = null, charging: import("./charging.ts").Charging | null = null, road: import("./road.ts").RoadNews | null = null, roadNews: import("./road-events.ts").RoadEvent[] = [], roadPick: string | null = null, buses: import("./buses.ts").Buses | null = null, things: import("./street-things.ts").StreetThings | null = null, parked: import("./parked-cars.ts").ParkedCars | null = null, passers: import("./passers.ts").Passers | null = null, busInfo: ReturnType<typeof import("./bus-card.ts").busCard> | null = null, /** The bus, dustcart or anything else that the view stays with, until someone moves the map. */ ride: Followed | null = null, /** Whether the view turns with the chosen aircraft, also until then. */ watches = false;
+  let fields: import("./fields.ts").Fields | null = null, turbines: import("./turbines.ts").Turbines | null = null, power: import("./power.ts").Power | null = null, solar: import("./solar.ts").Solar | null = null, borderLine: ReturnType<typeof import("./border-line.ts").borderLine> | null = null, streets: import("./counted.ts").Counted | null = null, overlay: import("./overlay.ts").Overlay | null = null, flood: import("./flood.ts").Flood | null = null, flooding: Promise<import("./flood.ts").Flood | null> | null = null, shaft: import("./shaft.ts").Shaft | null = null, digging: Promise<import("./shaft.ts").Shaft | null> | null = null, wash: import("./wash.ts").Washed | null = null, pillars: import("./pillars.ts").Pillars | null = null, planes: import("./planes.ts").Planes | null = null, streams: import("./streams.ts").Streams | null = null, fauna: import("./fauna.ts").Fauna | null = null, olden: ReturnType<typeof import("./past.ts").pastOf> | null = null, roofPaint: import("./roof-paint.ts").RoofPaint | null = null, trails: import("./trails.ts").Trails | null = null, rounds: import("./rounds.ts").RoundsShown | null = null, charging: import("./charging.ts").Charging | null = null, road: import("./road.ts").RoadNews | null = null, roadNews: import("./road-events.ts").RoadEvent[] = [], roadPick: string | null = null, buses: import("./buses.ts").Buses | null = null, things: import("./street-things.ts").StreetThings | null = null, parked: import("./parked-cars.ts").ParkedCars | null = null, passers: import("./passers.ts").Passers | null = null, busInfo: ReturnType<typeof import("./bus-card.ts").busCard> | null = null, /** The bus, dustcart or anything else that the view stays with, until someone moves the map. */ ride: Followed | null = null, /** Whether the view turns with the chosen aircraft, also until then. */ watches = false;
   /** The spot of the person with the phone, and whether the view stays there and turns with them. */
   let mark: HereMark | null = null, follows = false;
   /** What contributors wrote, with every shape. Only cutting the whole map needs the shapes, and the squares already hold them. */
@@ -513,7 +517,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     const tag = { node, at };
     tags.push(tag);
     return tag;
-  }, untag = (tag: Tag) => { tag.node.remove(); tags.splice(tags.indexOf(tag), 1); };
+  }, untag = (tag: Tag) => { const i = tags.indexOf(tag); tag.node.remove(); if (i >= 0) tags.splice(i, 1); };
   // Peaks and waterfalls people know, with the falls first because they are smaller.
   const wild = "rgba(10,10,10,.55)", pages = new Map(Object.entries(parkSights).map(([key, s]) => [`${s.kind} ${s.name}`, key]));
   for (const [name, , fame, ...path] of data.falls ?? []) if (fame > 1) sight("fall", name, path[0] / 2, -path[1] / 2, 6500, fame + 3);
@@ -688,6 +692,12 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     const what = planes?.under(px, py, camera, width, height, slack);
     return what && clearAt(px, py) >= what.far ? () => takePlane(what.id) : null;
   };
+  const takeStream = (id: string) => { letGo(); take(streams!, id, onStream); };
+  /** For the stream of lights at a spot on the screen, in pixels. They fly high over the houses. */
+  const chooseStream = (px: number, py: number, slack: number) => {
+    const what = streams?.under(px, py, camera, width, height, slack);
+    return what && clearAt(px, py) >= what.far ? () => takeStream(what.id) : null;
+  };
   /** For the animal at a spot on the screen, in pixels, unless a building stands in front of it. */
   const chooseAnimal = (px: number, py: number, slack: number) => {
     const what = fauna?.under(px, py, camera, width, height, slack);
@@ -695,7 +705,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     return () => { select(null); take(fauna!, what.id, tellAnimal); };
   };
   /** Everything besides buildings and the ground that a tap can choose, what counts first at the front, with how many pixels a mouse and a finger may miss it by. */
-  const small = [[chooseThing, 3, 9], [choosePillar, 3, 9], [choosePlane, 6, 16], [chooseBus, 3, 10], [chooseRoad, 2, 8], [chooseRound, 4, 11], [chooseTrail, 4, 11], [chooseCharging, 3, 9], [chooseTall, 4, 10], [chooseSolar, 3, 9]] as const;
+  const small = [[chooseThing, 3, 9], [choosePillar, 3, 9], [choosePlane, 6, 16], [chooseStream, 3, 9], [chooseBus, 3, 10], [chooseRoad, 2, 8], [chooseRound, 4, 11], [chooseTrail, 4, 11], [chooseCharging, 3, 9], [chooseTall, 4, 10], [chooseSolar, 3, 9]] as const;
   /** For an animal, an area, something small or a roof at a spot on the screen, in pixels, if there is any. An animal is only there up close, so it counts before the area that it stands in. The card of a bus or a stop closes when people tap something else. */
   const chooseSmall = (px: number, py: number, slackOf: (mouse: number, finger: number) => number): (() => void) | null => {
     if (olden?.year) return null;
@@ -789,7 +799,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     if (gone()) return;
     // The card of a bus closes, and the view no longer stays with it. Whoever rides along gets off only if the view flies to the building.
     if (b) { busInfo?.close(); if (!aboard || fly) ride = null; }
-    for (const [layer, tell] of [[fields, onField], [turbines, onTurbine], [power, onPylon], [solar, onSolar], [streets, onStreet], [trails, onTrail], [rounds, onRound], [charging, onCharging], [road, onRoad], [overlay, onArea], [flood, onFlood], [wash, onWash], [pillars, onPillar], [planes, onPlane], [fauna, tellAnimal], [roofPaint, onRoof]] as const) if (layer && layer.chosen !== null) { layer.choose(null); tell?.(null); }
+    for (const [layer, tell] of [[fields, onField], [turbines, onTurbine], [power, onPylon], [solar, onSolar], [streets, onStreet], [trails, onTrail], [rounds, onRound], [charging, onCharging], [road, onRoad], [overlay, onArea], [flood, onFlood], [wash, onWash], [pillars, onPillar], [planes, onPlane], [streams, onStream], [fauna, tellAnimal], [roofPaint, onRoof]] as const) if (layer && layer.chosen !== null) { layer.choose(null); tell?.(null); }
     roadPick = null;
     wanted = b;
     wantedTapped = tapped;
@@ -1215,6 +1225,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     const is = was && planes!.where();
     // The view turns with the chosen aircraft, which would soon be out of the picture. Right over the spot that people look at it stays in sight by itself.
     if (is) goal.angle += swing(Math.atan2(was.x - goal.x, was.z - goal.z), Math.atan2(is.x - goal.x, is.z - goal.z)) * THREE.MathUtils.smoothstep(Math.hypot(is.x - goal.x, is.z - goal.z) / goal.distance, 0.2, 0.5);
+    if (streams && !streams.step(dt, flow)) { streams.dispose(); streams = null; }
     if (roofPaint?.step(still ? 0 : dt, look.x, look.z)) wake();
     trails?.step(still ? 0 : dt, cam.distance, roams);
     if (rounds && !rounds.step(dt, flow, camera.position, look, away, roams)) { rounds.dispose(); rounds = null; }
@@ -1675,6 +1686,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     wash?.dispose();
     pillars?.dispose();
     planes?.dispose();
+    streams?.dispose();
     fauna?.dispose();
     roofPaint?.dispose();
     olden?.dispose();
@@ -2268,6 +2280,25 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     },
     /** Where each of them is drawn right now, and which one is chosen, or null while nobody sees any. */
     planeStatus: () => { const now = planes?.status(); return now ? { ...now, all: now.all.map((p) => ({ ...p, at: latLon(p.x, p.z) })) } : null; },
+    /** Shows streams of lights between the city and the places around it, one light for each person or whatever else they count, or lets them fade with null. The most important come first in the list, because there isn't room for every name. With `back` they go the other way. A tap on one, or on the name of its place, goes to `onStream`, and `choose` does the same as a tap. */
+    async streams(next: { list?: import("./streams.ts").Stream[] | null; back?: boolean; choose?: string }) {
+      if (next.back !== undefined) backward = next.back;
+      if (next.list !== undefined) {
+        flowing = next.list;
+        if (streams?.chosen) { streams.choose(null); onStream?.(null); }
+        if (!flowing) streams?.leave();
+        else {
+          const { streamsOf } = await import("./streams.ts");
+          if (gone() || flowing !== next.list) return;
+          streams?.dispose();
+          streams = streamsOf({ list: flowing, ground: city.ground, scene: city.scene, uniforms: city.light, scale: city.scale, dense, spot: spotOf, still, wake, tag: (text, at, tap) => tagAt(text, at, "#ffffff", tap), untag, tap: takeStream });
+        }
+      }
+      if (flowing) streams?.turn(backward);
+      if (next.choose && flowing && streams) takeStream(next.choose);
+    },
+    /** How many lights there are, which stream is chosen and where each place is, or null while nobody sees any. */
+    streamStatus: () => streams?.status() ?? null,
     /** Lays colors on roofs, for what holds for a single roof, or takes them off with null. A tap on a building then goes to `onRoof`. */
     async roofs(next: import("./roof-paint.ts").PaintedRoofs | null) {
       painted = next;
