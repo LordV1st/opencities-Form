@@ -33,11 +33,11 @@ export function explain(frame, spots, aim) {
   frame.box.append(pins);
   frame.more.append(row, text);
   return {
-    place(camera, now) {
+    place(camera, now = (spot) => spot) {
       const { clientWidth: w, clientHeight: h } = frame.box, taken = [];
       camera.updateMatrixWorld();
       const show = (i) => {
-        const { way } = list[i], at = now?.(list[i].at) ?? list[i].at, front = to.copy(camera.position).sub(at).normalize().dot(way) > 0.12;
+        const { way } = list[i], at = now(list[i].at), front = to.copy(camera.position).sub(at).normalize().dot(way) > 0.12;
         to.copy(at).project(camera);
         const x = ((to.x + 1) / 2) * w, y = ((1 - to.y) / 2) * h, free = front && taken.every(([a, b]) => Math.hypot(a - x, b - y) > APART);
         if (free) taken.push([x, y]);

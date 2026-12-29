@@ -53,7 +53,8 @@ function turntable(box, model, name, calm, look, stirs, seen) {
   });
   // Phones get fewer layers of hair.
   const hair = grow(model, matchMedia("(pointer: coarse)").matches ? 12 : 22);
-  const life = stirs && !calm && stir(model, stirs);
+  // Only after the hair, which moves along.
+  const life = stirs && !calm ? stir(model, stirs) : null;
   // The light stays where the viewer is, as if the model stood on a turntable. So its back isn't dark either.
   const sun = new DirectionalLight(new Color("#fff1e0"), 2.5), sunny = () => sun.position.set(-0.6, 0.85, 1).applyAxisAngle(UP, steer.getAzimuthalAngle()).multiplyScalar(radius * 2).add(center);
   sun.target.position.copy(center);
