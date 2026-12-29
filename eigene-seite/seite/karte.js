@@ -1,7 +1,7 @@
 // The page around the map: search, places, themes, hints, walking and sharing. It keeps nothing on the visitor's device and
 // asks no other site for anything, not even for live data. The privacy page says so, so keep it true.
 import { mountCity } from "opencities/engine";
-import { $, badge, beyondOf, farOf, hostOf, icon, inWords, loadAgain, make, mouse, number, refill } from "./bau.js";
+import { $, badge, beyondOf, farOf, hostOf, icon, inWords, link as linkTo, loadAgain, make, mouse, number, refill } from "./bau.js";
 import { bars, buttons, details, gauge, items, picker, pictures, pour, rows, sheet, slider, states, swings, table, wide } from "./blatt.js";
 import { LISTS } from "./listen.js";
 import { entriesOf, isSight, placesOf } from "./orte.js";
@@ -121,7 +121,8 @@ const wear = (theme) => {
 const showTheme = (theme, still = false) => {
   if (!city || !(theme.list || ready.has(theme.id))) return toast("Dieses Thema lädt noch. Bitte gleich noch einmal versuchen.");
   const goal = looksAt(), anew = active !== theme;
-  if (anew) wear(theme);
+  // The search and the map no longer name the place that people were at before.
+  if (anew) { $("q").value = ""; city.point(null); wear(theme); }
   reopen(theme);
   showChips();
   if (anew && !still) overlook(theme, goal);
@@ -386,7 +387,7 @@ const showList = async (list) => {
   try { all = await wanted(); } catch { return toast("Die Liste konnte nicht geladen werden. Bitte noch einmal versuchen."); }
   const from = city && looksAt().at, near = all.filter((p) => list.kinds.includes(p.kind)).map((p) => [from ? apart(from, [p.lat, p.lon]) : 0, p]).sort((a, b) => a[0] - b[0]), shown = near.slice(0, 60);
   const box = () => { const l = make("div", "", { className: "list many" }); for (const [i, [far, p]] of shown.entries()) { const b = make("button", "", { onclick: () => city && choose(p) }); b.append(make("i", String(i + 1)), make("span", p.name), make("small", [p.label ?? p.kind, city && farOf(far)].filter(Boolean).join(" · "))); l.append(b); } return l; };
-  const page = { id: `liste-${list.id}`, tab: "orte", title: list.name, low: true, body: () => [make("p", near.length > 60 ? "Die 60 nächsten, von der Mitte der Karte aus." : "Das Nächste zuerst, von der Mitte der Karte aus.", { className: "note" }), box()] };
+  const page = { id: `liste-${list.id}`, tab: "orte", title: list.name, low: true, body: () => [make("p", near.length > 60 ? "Die 60 nächsten, von der Mitte der Karte aus." : "Das Nächste zuerst, von der Mitte der Karte aus.", { className: "note" }), box(), ...(list.hint ? [small([list.hint, ...(list.link ? [" ", linkTo(hostOf(list.link), list.link)] : [])])] : [])] };
   if (!city) return sheet.open(ORTE, page);
   clear();
   showTheme({
@@ -569,7 +570,9 @@ const watch = async (alone = false) => {
 const busy = () => fotos?.on || tv?.on || skies?.on;
 
 // Search. It knows the themes, the sights and the kinds of places too, and not only names.
-const ENTRIES = [...entriesOf(THEMES), { name: "Tageszeit", kind: "Licht", words: ["Uhrzeit", "Sonnenstand", "Sonnenaufgang", "Sonnenuntergang", "Schatten", "Abend", "Nacht"], open: weather.open }, ...($("about-weather") ? [{ name: "Wetter", kind: "Jetzt", words: ["Wetterbericht", "Temperatur", "Regen", "Schnee"], open: weather.open }] : []), { name: "Foto machen", kind: "Karte", words: ["Fotomodus", "Kamera", "Bild", "Screenshot", "Bildschirmfoto"], open: snap }, { name: "TV-Modus", kind: "Karte", words: ["Fernseher", "Rundflug", "Vorführung", "Präsentation", "Diashow", "Film", "Bildschirm", "Automatisch"], open: watch }, ...(address ? [{ name: "Fehler melden", kind: "Mehr", words: ["Kontakt", "E-Mail", "Hinweis"], open: report }] : [])];
+const ENTRIES = [...entriesOf(THEMES), { name: "Tageszeit", kind: "Licht", words: ["Uhrzeit", "Sonnenstand", "Sonnenaufgang", "Sonnenuntergang", "Schatten", "Abend", "Nacht"], open: weather.open }, ...($("about-weather") ? [{ name: "Wetter", kind: "Jetzt", words: ["Wetterbericht", "Temperatur", "Regen", "Schnee"], open: weather.open }] : []), { name: "Foto machen", kind: "Karte", words: ["Fotomodus", "Kamera", "Bild", "Screenshot", "Bildschirmfoto"], open: snap }, { name: "TV-Modus", kind: "Karte", words: ["Fernseher", "Rundflug", "Vorführung", "Präsentation", "Diashow", "Film", "Bildschirm", "Automatisch"], open: watch }, ...(address ? [{ name: "Fehler melden", kind: "Mehr", words: ["Kontakt", "E-Mail", "Hinweis"], open: report }] : []), { name: "Hilfe", kind: "Mehr", words: ["Bedienung", "Anleitung"], open: () => $("help").showModal() }, ...["Quellen", "Impressum", "Datenschutz"].map((name) => ({ name, kind: "Mehr", open: () => location.assign(`./${name.toLowerCase()}`) })), ...(carried ? [{ name: "Standort zeigen", kind: "Karte", words: ["Mein Standort", "Wo bin ich", "Ortung", "GPS"], open: () => { if (!mine || (mine.at && !mine.follows)) $("here").click(); } }] : [])];
+/** What the empty field offers, so that nobody has to guess which words it knows. */
+const OFFERED = ["Busse und Bahn", "Müllabfuhr", "Essen und Trinken", "Einkaufen", "Apotheken", "Parkplätze"].map((name) => ENTRIES.find((entry) => entry.name === name));
 let list = null, hits = [], at = -1, /** What the search finds inside a theme, such as a route, by the theme's id. */ inside = {}, /** What the open list answers. */ answered = null;
 /** Asks the themes for what the search finds inside them. Some fetch it only now. The search doesn't wait for them, and looks again when they are here. */
 const delve = () => { for (const theme of THEMES) if (theme.entries && ready.has(theme.id) && !inside[theme.id]) { inside[theme.id] = []; Promise.resolve(theme.entries(city)).then((all) => { inside[theme.id] = all.map((e) => Object.assign(e, { theme })); if (answered !== null) again(); }, (error) => { console.warn(error); delete inside[theme.id]; }); } };
@@ -583,25 +586,27 @@ const unfold = (open) => { $("hits").hidden = !open; $("q").setAttribute("aria-e
 let counted = 0, /** How often people asked, so that late answers don't open the list again. */ asked = 0;
 const shut = () => { asked++; clearTimeout(counted); $("found").textContent = ""; answered = null; unfold(false); point(-1); };
 const look = async () => {
-  const text = $("q").value;
-  if (!text.trim()) { hits = []; city?.point(null); return shut(); }
-  let all;
-  const turn = ++asked;
-  delve();
-  try { all = await wanted(); } catch { return toast("Die Suche konnte nicht geladen werden. Bitte noch einmal versuchen."); }
-  if (turn !== asked || text !== $("q").value) return;
-  // A sight stands for the entry of the same name.
-  hits = search([...ENTRIES, ...THEMES.flatMap((theme) => inside[theme.id] ?? []), ...all.filter((p) => !isSight(p))], text, 8, (p) => (p.lat === undefined ? 0 : farFrom([p.lat, p.lon])));
+  const text = $("q").value, offers = !text.trim(), turn = ++asked;
+  if (offers) { hits = OFFERED; city?.point(null); } else {
+    let all;
+    delve();
+    try { all = await wanted(); } catch { return toast("Die Suche konnte nicht geladen werden. Bitte noch einmal versuchen."); }
+    if (turn !== asked || text !== $("q").value) return;
+    // A sight stands for the entry of the same name.
+    hits = search([...ENTRIES, ...THEMES.flatMap((theme) => inside[theme.id] ?? []), ...all.filter((p) => !isSight(p))], text, 8, (p) => (p.lat === undefined ? 0 : farFrom([p.lat, p.lon])));
+  }
   const rows = hits.map((h, i) => { const li = make("li", "", { id: `hit-${i}`, onclick: () => choose(h) }); li.setAttribute("role", "option"); if (h.theme) li.append(badge(h.theme)); li.append(make("b", h.name), make("span", h.label ?? h.kind)); return li; });
   const none = rows.length ? "" : "Nichts gefunden. Vielleicht hilft ein anderes Wort oder nur ein Teil des Namens.";
   if (none) { const li = make("li", none, { className: "none" }); li.setAttribute("role", "option"); li.setAttribute("aria-disabled", true); rows.push(li); }
   $("hits").replaceChildren(...rows);
+  $("hits").classList.toggle("offers", offers);
+  $("hits").setAttribute("aria-label", offers ? "Vorschläge" : "Treffer");
   unfold(true);
-  point(hits.length ? 0 : -1);
+  point(offers || !hits.length ? -1 : 0);
   answered = text;
   // Screen readers hear how much there is once people stop typing.
   clearTimeout(counted);
-  counted = setTimeout(() => { $("found").textContent = none || `${hits.length} Treffer`; }, 800);
+  counted = setTimeout(() => { $("found").textContent = none || `${hits.length} ${offers ? "Vorschläge" : "Treffer"}`; }, 800);
 };
 /** Looks once more, and keeps the line that people went to with the arrow keys. */
 const again = async () => { const kept = at > 0 ? hits[at] : null; await look(); const i = kept ? hits.indexOf(kept) : -1; if (i > 0 && answered !== null) point(i); };
@@ -625,13 +630,13 @@ const choose = (h) => {
   sheet.base(ORTE);
   if (note) warn(note); else inform({ name: h.name, spot, notice: h.until && `Nur noch bis ${inWords(h.until)}`, what: [h.label ?? h.kind, h.info].filter(Boolean).join(". ") });
 };
-$("q").addEventListener("focus", () => { hint(); delve(); wanted().catch(() => {}); if ($("q").value) { $("q").select(); look(); } });
+$("q").addEventListener("focus", () => { hint(); delve(); wanted().catch(() => {}); $("q").select(); void look(); });
 $("q").addEventListener("input", look);
 $("q").addEventListener("keydown", (e) => {
-  if (e.key === "ArrowDown" || e.key === "ArrowUp") { if (!hits.length) return; e.preventDefault(); if (answered === null) look(); else point((at + (e.key === "ArrowDown" ? 1 : hits.length - 1) + hits.length) % hits.length); }
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") { if (!hits.length) return; e.preventDefault(); if (answered === null) look(); else point(e.key === "ArrowDown" ? (at + 1) % hits.length : at > 0 ? at - 1 : hits.length - 1); }
   else if (e.key === "Escape" || e.key === "Tab") shut();
 });
-$("find").onsubmit = async (e) => { e.preventDefault(); if (answered !== $("q").value) await look(); if (hits.length) choose(hits[Math.max(0, at)]); };
+$("find").onsubmit = async (e) => { e.preventDefault(); if (answered !== $("q").value) await look(); if (hits.length && (at >= 0 || $("q").value.trim())) choose(hits[Math.max(0, at)]); };
 document.addEventListener("pointerdown", (e) => { if (!$("find").contains(e.target)) shut(); });
 
 /** How close people come to a bench, a sign or a charging station, in meters. */

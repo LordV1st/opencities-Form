@@ -1,10 +1,10 @@
 // Finds streets, places, shops and bus stops by name. Works without the page, so it can be tested.
 
-/** The same letters for every way to write a name: "Straße", "strasse" and "Str." are one word, and so are "Möhler" and "Moehler". "Nr." before a number says nothing. */
+/** The same letters for every way to write a name: "Straße", "strasse" and "Str." are one word, and so are "Möhler" and "Moehler", and "Pott’s" and "Potts". "Nr." before a number says nothing. */
 export const plain = (text) => text.toLowerCase()
   .replace(/[äæ]/g, "ae").replace(/[öø]/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss")
   .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-  .replace(/['’`´.]/g, " ").replace(/[^a-z0-9]+/g, " ").trim()
+  .replace(/['’`´](?=s( |$))/g, "").replace(/['’`´.]/g, " ").replace(/[^a-z0-9]+/g, " ").trim()
   .replace(/(^| )nr (?=\d)/g, "$1").replace(/str(asse)?(?=\s|$)/g, "strasse").replace(/^(st|sankt) /, "st ");
 
 /** What people also call something, and the one word that the map has for it: the names to find before their last letter is there too, from how many letters on, and how they look inside a longer text. "Kinder" alone may still become "Kinderarzt". */
@@ -12,6 +12,8 @@ const CALLED = [
   ["ladesaeule", 6, ["ladestationen", "ladepunkte", "ladeparks", "stromtankstellen"], /(^| )(?:lade(?:saeulen|station(?:en)?|punkte?|parks?)|(?:strom|elektro|e )tankstellen?)(?= |$)/g],
   ["buecherei", 6, ["bibliotheken"], /(^| |stadt)bibliothek(?:en)?(?= |$)/g],
   ["kita", 7, ["kindertagesstaetten"], /(^| )kindertagesstaetten?(?= |$)/g],
+  ["friseur", 5, ["frisoere", "friseure", "frisoersalons", "friseursalons"], /(^| )fris(?:oer|eur)(?:e|salons?)?(?= |$)/g],
+  ["bank", 4, ["geldautomaten", "bankautomaten", "banken"], /(^| )(?:(?:geld|bank)automaten?|banken)(?= |$)/g],
 ];
 const synonym = (text) => CALLED.find(([, least, names]) => text.length >= least && names.some((n) => n.startsWith(text)))?.[0] ?? CALLED.reduce((t, [word, , , inside]) => t.replace(inside, `$1${word}`), text);
 
@@ -39,7 +41,7 @@ function fit(name, asked) {
   return asked.length > 2 && name.includes(asked) ? 3 : null;
 }
 /** Places people mean most often come first when names fit equally well. */
-const FIRST = { Thema: 0, Stadt: 0, Ort: 0, Ziel: 0, Liste: 1, Ortsteil: 1, Rathaus: 1 };
+const FIRST = { Thema: 0, Stadt: 0, Ort: 0, Ziel: 0, Liste: 1, Ortsteil: 1, Rathaus: 1, Haltestelle: 4 };
 /** Kinds that are too many to list, or that say nothing about what is there. */
 export const PLAIN = /^(Straße|Ort|Ortsteil|Stadt|Flur|Thema|Liste|Ziel)(,|$)/;
 /** What a place is, and what it is `also`, such as a container for glass that takes clothes too. */
@@ -54,15 +56,41 @@ const meant = (list, text, most, off) => {
   return to ? [...(/^(fuss|lauf)?wege?$/.test(what) ? [] : search(list, what, most, off).filter((entry) => entry.kind === "Thema")), ...search(list, where, most, off)] : search(list, `${what} ${where}`, most, off);
 };
 
-/** `off` says how far away an entry is, in meters. It sorts what fits by its kind, such as every "Apotheke", or by the first word of its name, such as every "Ladesäule", and streets that begin alike. */
+/** Whether two words differ by a single slip: a letter that is wrong, missing or too many, or two that changed places. With `begun` the first is enough if it is the beginning of the second, for people who are still typing. */
+const slipped = (asked, word, begun) => {
+  let i = 0;
+  while (i < asked.length && asked[i] === word[i]) i++;
+  const [a, w] = [asked.slice(i), word.slice(i)], same = (x, y) => (begun ? y.startsWith(x) : x === y);
+  return same(a.slice(1), w) || same(a, w.slice(1)) || same(a.slice(1), w.slice(1)) || (a.length > 1 && a[0] === w[1] && a[1] === w[0] && same(a.slice(2), w.slice(2)));
+};
+/** Every word that finds an entry. */
+const wordsIn = (entry) => (entry.all ??= [...new Set([(entry.plain ??= plain(entry.name)), ...kindsOf(entry).map(once), ...(entry.words ?? []).map(once), once(entry.town ?? "")].flatMap((t) => t.split(" ")).filter((w) => w.length > 3))]);
+/** What someone most likely meant who made a slip in a word, such as "Rathhaus", or null. A word that begins like one from the list is right as it is, and a short one or a number could become anything. */
+const mended = (list, asked) => {
+  const many = new Map();
+  for (const word of [...CALLED.flatMap(([, , names]) => names), ...list.flatMap(wordsIn)]) many.set(word, (many.get(word) ?? 0) + 1);
+  const known = [...many.keys()].sort((a, b) => many.get(b) - many.get(a));
+  const now = asked.split(" ").map((w) => {
+    if (w.length < 4 || /\d/.test(w) || known.some((k) => k.startsWith(w))) return w;
+    return known.find((k) => slipped(w, k)) ?? known.find((k) => w.length > 4 && slipped(w, k, true)) ?? w;
+  }).join(" ");
+  return now === asked ? null : now;
+};
+
+/** Finds what people type, and what they meant if that finds nothing. `off` says how far away an entry is, in meters. It sorts what fits by its kind, such as every "Apotheke", or by the first word of its name, such as every "Ladesäule", streets that begin alike, and places of the same name. */
 export function search(list, text, most = 8, off = () => 0) {
+  const found = find(list, text, most, off), better = found.length ? null : mended(list, plain(street(text.trim())));
+  return better ? find(list, better, most, off) : found;
+}
+function find(list, text, most, off) {
   // A name may have a number itself, such as "Knotenpunkt 73" or "Bebauungsplan Stromberg Nr. 5".
   const full = plain(text), named = full && list.some((entry) => (entry.plain ??= plain(entry.name)) === full || (/(^| )\d+[a-z]?$/.test(full) && (entry.plain.startsWith(full) || ` ${entry.plain} `.includes(` ${full} `)))), asked = named ? full : synonym(plain(street(text.trim())) || full);
   if (!asked) return [];
   const rough = bare(asked), found = list.flatMap((entry) => {
     const name = (entry.plain ??= plain(entry.name)), exact = fit(name, asked), loose = exact === null ? fit((entry.bare ??= bare(name)), rough) : null;
     // Three letters without their dots are in the middle of many words, such as "SØR" in "Versorgung".
-    const near = exact ?? (loose === null || (loose === 3 && rough.length < 4) ? 9 : loose + 0.5);
+    // A stop is called after what stands there, and people mean that.
+    const near = exact === 0 && entry.kind === "Haltestelle" ? 1 : exact ?? (loose === null || (loose === 3 && rough.length < 4) ? 9 : loose + 0.5);
     const road = entry.kind.startsWith("Straße"), first = FIRST[entry.kind] ?? (road ? 2 : 3);
     // Other words for a theme or a list, such as "Strom" for the wind turbines, and then what a place is.
     const word = asked.length > 1 ? Math.min(...(entry.words ?? []).map((w) => fit(once(w), asked) ?? 9)) : 9, called = word < 2 ? (word ? 1.5 : 0.5) : 9;
@@ -71,7 +99,7 @@ export function search(list, text, most = 8, off = () => 0) {
     const kind = kindFit(entry, asked), begins = kind < 9 && name.startsWith(once(entry.kind)), alone = begins && !list.some((e) => e !== entry && kindsOf(e).includes(entry.kind)), best = alone ? (kind === 1 ? 0 : near) : begins ? kind : Math.min(near, called, kind);
     // "Parkplatz Stromberg" means those in Stromberg, and not the one at "Stromberger Tor" in Oelde.
     if (entry.town && exact !== 0 && !PLAIN.test(entry.kind) && kindsOf(entry).some((kind) => asked === `${once(kind)} ${once(entry.town)}`)) return [[0.9, 0, off(entry), entry]];
-    if (best <= 2) return [[best, alone ? 0.5 : best === kind ? 1 : first, best !== called && (entry.inside || kind < 9 || road) ? off(entry) : 0, entry]];
+    if (best <= 2) return [[best, alone ? 0.5 : best === kind ? 1 : first, (best !== called && (entry.inside || kind < 9 || road)) || best === 0 ? off(entry) : 0, entry]];
     // "Zahnarzt Stromberg": what it is, and the town it is in. "E-Auto tanken": several words for one theme.
     if ((entry.town || entry.words) && asked.includes(" ") && (fit((entry.wide ??= [...(entry.words ?? kindsOf(entry)), entry.town ?? "", name].map(once).join(" ")), asked) ?? 9) <= 2) return [[entry.town ? 2.3 : 2.4, 0, off(entry), entry]];
     return near < 9 ? [[near, first, 0, entry]] : [];

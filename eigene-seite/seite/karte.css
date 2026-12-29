@@ -58,6 +58,7 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 #hits li[aria-selected=true],#hits li:hover{background:#ffe3a1}
 #hits li[aria-selected=true]{box-shadow:inset 4px 0 0 var(--brick)}
 #hits li.none{display:block;cursor:default;background:none}
+#hits.offers::before{content:"Vorschläge";display:block;padding:7px 10px 3px;font-size:14px;font-weight:600;color:#6b4a43}
 #chips{display:flex;gap:6px;max-width:100%;align-items:center}
 #chips>*{flex:none}
 #chips button{display:flex;align-items:center;gap:5px;min-height:44px;padding:0 12px 0 9px;font-size:14.5px;border-radius:22px;background:var(--cream);color:var(--ink);box-shadow:var(--shade)}

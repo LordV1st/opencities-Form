@@ -6,7 +6,7 @@ import { PLAIN, plain } from "./suche.js";
 import { SIGHTS } from "./ziele.js";
 
 /** The themes, sights and lists for the search, with the other words that find them. For a sight the line below its name is one too. */
-export const entriesOf = (themes) => [...themes.map((theme) => ({ name: theme.name, kind: "Thema", words: theme.words, theme })), ...SIGHTS.map((s, i) => ({ name: s.name, kind: "Ziel", words: [s.line, ...(s.words ?? [])], i })), ...LISTS.map((list) => ({ name: list.name, kind: "Liste", words: [...list.kinds, ...(list.words ?? [])], list }))];
+export const entriesOf = (themes) => [...themes.map((theme) => ({ name: theme.name, kind: "Thema", words: theme.words, theme })), ...SIGHTS.map((s, i) => ({ name: s.name, kind: "Ziel", words: [s.line, ...(s.words ?? [])], i })), ...LISTS.map((list) => ({ name: list.name, kind: "Liste", words: [...(list.mixed ? [] : list.kinds), ...(list.words ?? [])], list }))];
 
 const SEEN = new Set(SIGHTS.flatMap((s) => [s.name, ...(s.words ?? [])]).map(plain));
 /** Whether a place is one of the sights, which the search already knows. */
@@ -20,6 +20,8 @@ const apart = (a, b) => Math.hypot(a.lat - b.lat, (a.lon - b.lon) * Math.cos((a.
 export function placesOf(orte, day = dayOf(Date.now())) {
   const all = orte.map(([name, kind, lat, lon, far, more]) => ({ name, kind, lat, lon, far, ...more })).filter((p) => !p.until || p.until >= day), towns = all.filter((p) => TOWNS[p.kind]);
   for (const p of all) {
+    // Whoever wants ice cream doesn't know that the map calls such a place a café.
+    if (p.kind === "Café" && /\beis/i.test(p.name)) p.words = ["Eis", "Eisdiele", "Eiscafé"];
     if (PLAIN.test(p.kind)) continue;
     if (p.also || p.street) p.label = [[p.kind, ...(p.also ?? [])].join(" und "), p.street].filter(Boolean).join(", ");
     let town = null, far = Infinity;
