@@ -23,6 +23,7 @@ Wayside crosses, shrines, chapels, pumps and the stations of the Way of the Cros
 | `denkmal_figur.py`, `denkmal_gewand.py`, `denkmal_gruppe.py` | A carved Christ for a cross, people in long robes, and groups of them |
 | `kapellen.py` | Brick chapels as a kit: front, arch, gable, niche, roof, columns and gate |
 | `denkmal_packen.py` | Makes two light files from the pieces: `-rundum.glb` for turning around, and `-karte.glb` for the map |
+| `tier_*.py`, `haltung/` | Not monuments but the twelve animals of the theme "Tiere", see below |
 | all others | The monuments themselves, one function for each. `nr20` is number 20 of the town's list, and `k1` the first station |
 
 - **A monument stands on height 0 and faces south,** toward -y, in meters.
@@ -30,3 +31,7 @@ Wayside crosses, shrines, chapels, pumps and the stations of the Way of the Cros
 - **Names of private people are only hinted at,** as lines that nobody can read.
 - **A finished light copy lies exactly on its original.** `denkmal_packen.py` hides it, or it would shade the next picture black.
 - **Packing the picture's pieces can take longer than all the rest.** Fine carving and letters break into thousands of small pieces, and fitting their outlines into each other took a quarter of an hour. Above 3,000 triangles only their boxes are fitted, which takes seconds.
+
+## The animals
+
+Each `tier_*.py` that names an animal builds it, in one to four minutes and without a window. It runs in Python 3.13 with `pip install bpy==5.3.1 scipy` and not inside Blender, so `fresh` leaves these files out. The first lines of each say how to start it, and which scan or model it needs. The others are shared: `tier_kit.py` for bodies and coats, `tier_feder.py` for feathers, `tier_ast.py` for branches, `tier_scan.py` for scans and `tier_packen.py` for light copies with pictures and hair. `haltung/` turns one moment of a model that moves into one that stands still. Then `node eigene-seite/rundum.mjs <file> <animal>` packs it. What the page says about it is in `eigene-seite/tiere.json`.

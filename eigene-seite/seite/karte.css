@@ -214,10 +214,19 @@ body:has(#sheet.low:not([hidden])) #hint{top:calc(118px + env(safe-area-inset-to
 /* The globe hangs in space, and Oelde has a name on it. */
 #round-stage.space{background:radial-gradient(ellipse at 50% 45%,#1b2a40,#0a111d 70%)}
 #round-stage .where{position:absolute;left:0;top:0;padding:2px 8px;border-radius:10px;background:#2a1310d9;color:#fff;font-size:14px;font-weight:600;pointer-events:none}
-#round-more:empty,#round-facts:empty{display:none}
+#round-more:empty,#round-facts:empty,#round-more:not(:empty)+#round-does:empty{display:none}
+/* Numbers on a model that say what its parts are for. The chosen one is an open ring, so that it doesn't cover what it explains. */
+.pins button{position:absolute;left:0;top:0;width:28px;height:28px;min-width:0;min-height:0;margin:-14px;padding:0;border-radius:50%;font-size:14px;line-height:28px;background:var(--cream);color:var(--ink);box-shadow:0 0 0 2px var(--brick),var(--shade);transition:opacity .2s}
+.pins button::after{content:"";position:absolute;inset:-8px;border-radius:50%}
+.pins button[aria-pressed=true]{width:60px;height:60px;margin:-30px;font-size:0;background:none;box-shadow:0 0 0 3px var(--gold),0 0 0 5px var(--ink),inset 0 0 0 2px var(--ink);pointer-events:none}
+.pins .off{opacity:0;pointer-events:none}
 #round-more{margin-bottom:8px}
+#round-more .step{margin-top:12px}
 #round-facts{margin-top:8px}
-#round .sheet p{margin-top:8px}
+#round .sheet>p,#round-more p,#round-note{margin-top:8px}
+#round-note{max-width:64ch}
+#round-note ul{margin:0;padding-left:20px}
+#round-note li{padding:2px 0}
 #round-more .step b{font-size:20px}
 /* A window with facts about what it shows keeps half of a phone for that, and people scroll to the end of the words. Wherever there is room, they stand beside it. */
 @media (max-width:899px) and (min-height:521px){
@@ -231,8 +240,14 @@ body:has(#sheet.low:not([hidden])) #hint{top:calc(118px + env(safe-area-inset-to
   #round.told .sheet{display:grid;grid:auto/minmax(0,1.7fr) minmax(300px,1fr);align-content:start;column-gap:24px;height:min(680px,calc(100dvh - 48px));overflow-y:auto}
   #round.told .sheet>#round-stage{grid-area:1/1/9/2;position:sticky;top:0;height:calc(min(680px,100dvh - 48px) - 44px);margin:0}
 }
+@media (max-width:359px){
+  #round .sheet{padding-inline:14px}
+  #round-more .pair{gap:4px}
+  #round-more .pair button:not(.slim){padding-inline:2px}
+  #round-more .step b{font-size:17px}
+}
 /* A phone on its side has room beside the model, and none below it. */
-@media (max-height:520px){
+@media (max-height:520px) and (min-width:560px){
   #round .sheet{display:grid;grid:auto auto/1.2fr 1fr;align-content:start;overflow-y:auto;column-gap:18px}
   #round-h{grid-column:2;font-size:20px}
   #round-stage{grid-area:1/1/9/2;position:sticky;top:0;height:calc(100dvh - 68px);margin:0}
@@ -286,6 +301,8 @@ body:has(#sheet.low:not([hidden])) #hint{top:calc(118px + env(safe-area-inset-to
 .kinds{display:flex;flex-wrap:wrap;gap:8px}
 .pair{display:flex;gap:8px}
 .pair button{flex:1 1 0;padding:4px 8px;font-size:15px;line-height:1.2}
+/* A long word takes its room from the short ones beside it. */
+.pair button:not(.slim){min-width:min-content}
 .pair svg{width:20px;height:20px;margin-right:6px;vertical-align:-4.5px}
 .pair .slim{flex:none;width:44px;padding:0}
 .pair.wrap{flex-wrap:wrap}
@@ -305,6 +322,8 @@ body:has(#sheet.low:not([hidden])) #hint{top:calc(118px + env(safe-area-inset-to
 .step{display:grid;grid-template-columns:auto 1fr auto;align-items:center}
 .step b{text-align:center;font-size:24px;line-height:1.2;font-variant-numeric:tabular-nums}
 .step button{font-size:22px;line-height:1;padding:0 0 3px}
+.step .slim{display:grid;place-items:center;padding:0}
+.flip svg{transform:scaleX(-1)}
 .step button[aria-pressed]{padding:0 12px;font-size:16px}
 .step button:disabled{opacity:.35;cursor:default}
 #page>.slider{margin-top:4px}
@@ -326,6 +345,9 @@ body:has(#sheet.low:not([hidden])) #hint{top:calc(118px + env(safe-area-inset-to
 .legend .ref{flex:none;min-width:46px;padding:2px 6px;border-radius:5px;color:#000;font-size:14px;text-align:center}
 .legend span{flex:1}
 .legend small{font-size:14px;color:#6b4a43;font-variant-numeric:tabular-nums}
+.pictures{list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;padding:0}
+.pictures button{display:block;width:100%;height:100%;padding:0 0 6px;overflow:hidden;font-size:12.5px;line-height:1.25;text-align:center;hyphens:auto;overflow-wrap:anywhere}
+.pictures img{display:block;width:100%;height:auto;margin-bottom:5px;background:#fdf6e9}
 .swatches{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
 .swatches:has(>:last-child:nth-child(6)){grid-template-columns:repeat(3,1fr)}
 .swatches:has(>:nth-child(4):last-child){grid-template-columns:repeat(4,1fr)}

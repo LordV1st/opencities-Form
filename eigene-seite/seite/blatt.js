@@ -161,6 +161,12 @@ export const items = (list) => {
   }
   return box;
 };
+/** Things to choose from by what they look like: a picture, and the name below it. */
+export const pictures = (list) => {
+  const box = make("ul", "", { className: "pictures" });
+  for (const { name, picture, pressed, press } of list) { const li = make("li"), b = make("button", "", { onclick: press }); b.setAttribute("aria-pressed", pressed); b.append(make("img", "", { src: picture, alt: "", width: 320, height: 320, loading: "lazy", decoding: "async" }), make("span", name)); li.append(b); box.append(li); }
+  return box;
+};
 /** Numbers beside each other: a name, a bar as long as the number and the number itself. */
 export const bars = (list) => { const box = make("ul", "", { className: "bars" }), most = Math.max(...list.map((b) => b.value)); for (const { name, value, color } of list) { const li = make("li"), bar = make("b"); bar.style.cssText = `width:${(value / most) * 100}%;background:${color}`; li.append(make("span", name), bar, make("small", number(value))); box.append(li); } return box; };
 /** How much room the bars of `swings` have, up and down together, in pixels. */

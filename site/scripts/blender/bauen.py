@@ -76,11 +76,11 @@ def start(folder, keys, steps=("pictures", "pack")):
 
 
 def fresh(folder):
-    """Reads our files in `folder` again after a change."""
+    """Reads our files in `folder` again after a change. The animals (`tier_*.py`) are built on their own and need more than Blender has."""
     sys.dont_write_bytecode = True
     if folder not in sys.path:
         sys.path.insert(0, folder)
-    ours = [file.stem for file in pathlib.Path(folder).glob("*.py") if file.stem != "bauen"]
+    ours = [file.stem for file in pathlib.Path(folder).glob("*.py") if file.stem != "bauen" and not file.stem.startswith("tier_")]
     for m in ours:
         sys.modules.pop(m, None)
     FILES.clear()
