@@ -5,13 +5,15 @@ import { JOINT, NARROWER, PAINT } from "./turbine-shapes.ts";
 import { PART } from "./turbine-models.ts";
 
 const rgb = (color: string) => `vec3(${new THREE.Color().setStyle(color, THREE.LinearSRGBColorSpace).toArray().map((v) => v.toFixed(3)).join(", ")})`;
-/** What every part knows about its turbine: 1 for a green foot or a house with red sides, how it warns pilots, and 1 when chosen or 2 while its detailed shape stands there instead. */
-const look = /* glsl */ `attribute vec3 aLook;`;
+/** What every part knows about its turbine: 1 for a green foot or a house with red sides, how it warns pilots, 1 when chosen or 2 while its detailed shape stands there instead, and how much of it shows. */
+const look = /* glsl */ `attribute vec4 aLook;`;
+/** Leaves out what nobody asked to see. */
+const gone = "if (aLook.w < 0.01) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);";
 /** Finds the spot of a corner in the world, for each part of a turbine. Thin parts far away stay about a pixel wide, so they don't flicker or vanish. */
 const spot = /* glsl */ `
   ${look}
   uniform float uScale, uDense;
-  varying vec3 vLook; varying float vDist;
+  varying vec4 vLook; varying float vDist;
   float atLeast(vec3 middle, float half_) { return max(1.0, 0.62 * uDense * max(1.0, -(viewMatrix * vec4(middle, 1.0)).z) / uScale / max(half_, 0.001)); }
   #ifdef TOWER
     attribute vec4 aSize; // radius at the foot and the neck, height, and how much the foot flares
@@ -44,11 +46,12 @@ export const turbineVertex = /* glsl */ `
     vec4 mv = viewMatrix * vec4(vWorld, 1.0);
     vDist = -mv.z; gl_Position = projectionMatrix * mv;
     if (aLook.z > 1.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    ${gone}
   }`;
 /** Light, gold for the chosen one until someone comes close, and haze, the same for both shapes of a turbine. What isn't built yet is see-through and blue. */
 const shown = /* glsl */ `
-  uniform vec3 uSun, uBeam, uShade, uHorizon; uniform float uNight, uStorm, uFar, uShow, uGold;
-  varying vec3 vLook; varying float vDist; varying vec3 vOut; varying vec3 vWorld;
+  uniform vec3 uSun, uBeam, uShade, uHorizon; uniform float uNight, uStorm, uFar, uGold;
+  varying vec4 vLook; varying float vDist; varying vec3 vOut; varying vec3 vWorld;
   const vec3 RED = ${rgb(PAINT.red)};
   float edge(float a, float b, float v) { float w = max(fwidth(v), 0.001); return smoothstep(a - w, a + w, v) * (1.0 - smoothstep(b - w, b + w, v)); }
   // Two red rings on a blade warn pilots, one at its tip.
@@ -60,7 +63,7 @@ const shown = /* glsl */ `
     light *= 0.89 + 0.11 * n.y;
     c = mix(c * light, c, glow);
     c = mix(c, vec3(1.0, 0.80, 0.26) * (0.55 + 0.45 * light), step(0.5, vLook.z) * 0.55 * uGold);
-    float see = uShow;
+    float see = vLook.w;
     #ifdef GHOST
       float rim = 1.0 - abs(dot(n, toEye));
       c = mix(mix(vec3(0.20, 0.52, 0.88), c, GHOST) * (1.0 - 0.45 * uNight), vec3(0.75, 0.92, 1.0), 0.55 * rim * rim);
@@ -107,12 +110,13 @@ const THIN = 420;
 export const closeVertex = /* glsl */ `
   ${look}
   attribute vec3 aColor; attribute float aPart;
-  varying vec3 vLook; varying float vDist; varying vec3 vOut; varying vec3 vWorld; varying vec3 vColor; varying vec2 vUv; varying float vPart;
+  varying vec4 vLook; varying float vDist; varying vec3 vOut; varying vec3 vWorld; varying vec3 vColor; varying vec2 vUv; varying float vPart;
   void main() {
     vColor = aColor; vPart = aPart; vUv = uv; vLook = aLook;
     vec4 world = instanceMatrix * vec4(position, 1.0), mv = viewMatrix * world;
     vWorld = world.xyz; vOut = mat3(instanceMatrix) * normal; vDist = -mv.z; gl_Position = projectionMatrix * mv;
     if (vDist > ${THIN.toFixed(1)} && ${is(PART.thin)}) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    ${gone}
   }`;
 export const closeFragment = /* glsl */ `
   ${shown}
@@ -151,7 +155,7 @@ export const turbineShadowVertex = /* glsl */ `
   ${spot}
   attribute vec3 aFoot; attribute vec2 aLean; uniform vec3 uSun;
   void main() {
-    vec3 out_, p = worldAt(out_);
+    vec3 out_, p = worldAt(out_); vLook = aLook;
     p -= uSun * ((p.y - aFoot.y - dot(aLean, p.xz - aFoot.xz)) / max(0.08, uSun.y - dot(aLean, uSun.xz)));
     p.y += 0.25;
     vec4 mv = viewMatrix * vec4(p, 1.0);
@@ -159,10 +163,11 @@ export const turbineShadowVertex = /* glsl */ `
     // Drawn as if a little nearer, so that bumps in the ground and crops don't cover it.
     vec4 nearer = projectionMatrix * vec4(mv.xyz * (1.0 - min(0.35, 10.0 / max(1.0, length(mv.xyz)))), 1.0);
     if (nearer.w > 0.0) gl_Position.z = nearer.z / nearer.w * gl_Position.w;
+    ${gone}
   }`;
 export const turbineShadowFragment = /* glsl */ `
-  uniform float uStorm, uFar, uDark, uShow; uniform vec3 uGround; varying float vDist;
-  void main() { gl_FragColor = vec4(vec3(0.13, 0.16, 0.24) * uGround, uShow * uDark * (1.0 - uStorm * 0.8) * (1.0 - smoothstep(uFar * 0.4, uFar, vDist))); }`;
+  uniform float uStorm, uFar, uDark; uniform vec3 uGround; varying vec4 vLook; varying float vDist;
+  void main() { gl_FragColor = vec4(vec3(0.13, 0.16, 0.24) * uGround, vLook.w * uDark * (1.0 - uStorm * 0.8) * (1.0 - smoothstep(uFar * 0.4, uFar, vDist))); }`;
 
 /** The red lights that warn pilots after dark. All of them blink together. */
 export const lampVertex = /* glsl */ `

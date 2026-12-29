@@ -23,6 +23,8 @@ export type Make = {
   tower: Tower | ((hub: number) => Tower);
   /** How far the cooler on its roof stands above it. */
   rack?: number;
+  /** How far the ring of its generator reaches from the middle, when it is larger than the house. */
+  ring?: number;
   /** Where its two red lights stand, on the roof or on the cooler: how far beside the middle and how far toward the wind. */
   lamps?: [beside: number, z: number];
   /** What stands on the sides of a drop. */
@@ -43,6 +45,7 @@ const delta = (blade: Make["blade"], short: Tower, tall: Tower): Make => ({ look
  * The types that the viewer draws as they are. All others get the typical sizes of `sizesOf`.
  * Measured by their makers: the houses and blades of Nordex N133, N149 and N163 ("Abmessungen Maschinenhaus und Rotorblätter", E0004289528, 2021), the GE Cypress ("Technische Beschreibung und Daten 5.5-158", 2020) and the blades of the Vestas V52 (General Specification 946506).
  * Read from the official aerial photo of March 2026 (Geobasis NRW, 10 cm): how long and wide the other houses are, and the feet of all towers that are built.
+ * The Enercon E-175 has the house of the data sheet D02766490 (2023), with the wider generator of its version E2 as "Windletter" gives it. The Nordex N175 has the house of the N163, as Nordex says. Their towers and the width of their blades are estimated.
  * Estimated from openly licensed photos: how high the older houses are, the necks of their towers, and their blades. The house of the Vestas V172 is estimated altogether.
  */
 export const MAKES: Record<string, Make> = {
@@ -62,10 +65,12 @@ export const MAKES: Record<string, Make> = {
   "Enercon E-82 E2": { look: "drop", house: [-3.9, 7.4, 5, -2.5, 2.5], hub: [4.3, 2.5, 3.1], blade: [3.8, 5.2, 1.05], tower: rings(12.6, 2.6, 110, 1.9) },
   "Enercon E-115": { look: "drop", house: [-5.2, 9.5, 5.3, -2.65, 2.65], hub: [6.2, 2.65, 3.3], blade: [4.6, 7.5, 1.3], tower: rings(13.4, 2.9, 124, 2.8), label: "E-115" },
   "Enercon E-160": { look: "e160", house: [-10.2, 3.86, 4.99, -1.85, 1.55], hub: [6, 1.95, 1.9], blade: [4.2, 11, 1.15], tower: rings(9.4, 3.6, 107, 1), red: true, lamps: [1.8, -9.6] },
+  "Enercon E-175": { look: "e160", house: [-11.8, 3.86, 4.99, -1.85, 1.55], hub: [6.07, 1.95, 1.98], blade: [4.4, 12.5, 1.2], tower: rings(9.4, 3.6, 85, 1), ring: 5, red: true, lamps: [1.8, -11.2] },
   "Nordex N117": { look: "n117", house: [-8, 2.7, 3.8, -1.75, 1.85], hub: [4.6, 1.6, 1.25], blade: [3.35, 8.5, 1], tower: steel(4.5, 3), red: true, lamps: [1.1, -7.35] },
   "Nordex N133": delta([3.94, 11, 1.14], steel(4.4, 3.3), hybrid(9, 3.3)),
   "Nordex N149": delta([4.2, 9.6, 1.21], steel(4.4, 3.3), hybrid(9, 3.3)),
   "Nordex N163": delta([4.15, 12.2, 1.11], steel(4.5, 3.3), hybrid(8.6, 3.3)),
+  "Nordex N175": delta([4.3, 13, 1.15], steel(4.5, 3.3), hybrid(9, 3.3)),
   "GE 5.8-158": { look: "cypress", house: [-10.4, 2.4, 4.2, -1.95, 2.35], hub: [4.17, 1.95, 1.9], blade: [4, 12, 1.35], tower: hybrid(7.9, 3.7, 92), rack: 0.63, lamps: [1.3, -9.1] },
   "GE 6.0-164": { look: "cypress", house: [-10.4, 2.4, 4.2, -1.95, 2.35], hub: [4.17, 1.95, 1.9], blade: [4, 12.5, 1.35], tower: hybrid(8.5, 3.7), rack: 0.63, lamps: [1.3, -9.1] },
 };

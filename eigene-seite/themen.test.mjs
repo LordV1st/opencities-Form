@@ -77,13 +77,32 @@ test("a pylon is seen from close by with the sun behind and its arms in sight, w
 });
 
 test("whoever turns on what is only planned sees its color explained", () => {
-  for (const [id, layer] of [["solar", "solar"], ["wind", "turbines"]]) {
-    const theme = THEMES.find((t) => t.id === id), panel = (planned, all) => theme.panel({ [layer]: () => ({ all, planned }) }, { refresh() {}, next() {} }), built = { kw: 900, since: "2020-05-01" }, plans = [{ kw: 50, planned: true }, { kw: 60, planned: "2027-05-01" }];
-    assert.match(panel(false, [built, ...plans]).text, /Weitere 2 sind geplant/);
-    assert.deepEqual([false, true].map((planned) => panel(planned, [built, ...plans]).legend.length), [1, 2], id);
-    assert.doesNotMatch(panel(false, [built]).text, /geplant/);
-    assert.deepEqual([[built], [built, ...plans]].map((all) => panel(false, all).buttons.length), [0, 1]);
-  }
+  const theme = THEMES.find((t) => t.id === "solar"), panel = (planned, all) => theme.panel({ solar: () => ({ all, planned }) }, { refresh() {}, next() {} }), built = { kw: 900, since: "2020-05-01" }, plans = [{ kw: 50, planned: true }, { kw: 60, planned: "2027-05-01" }];
+  assert.match(panel(false, [built, ...plans]).text, /Weitere 2 sind geplant/);
+  assert.deepEqual([false, true].map((planned) => panel(planned, [built, ...plans]).legend.length), [1, 2]);
+  assert.doesNotMatch(panel(false, [built]).text, /geplant/);
+  assert.deepEqual([[built], [built, ...plans]].map((all) => panel(false, all).buttons.length), [0, 1]);
+});
+
+test("the slider of the wind turbines goes from today over those with a permit to those that somebody only applied for", async () => {
+  const { CHURCH, stepsOf, wind } = await import("./seite/themen/wind.js"), one = (id, kw, more) => ({ id, kw, at: [51.8, 8.1], hub: 100, rotor: 100, tip: 150, ...more }), built = one("1", 900, { since: "2020-05-01" });
+  const plans = [one("2", 5000, { planned: "2027-05-01", permit: "2024-10-01" }), one("3", 6000, { planned: "2028-04-01", permit: "2025-04-01", tip: 261 }), one("4", 7000, { planned: true, asked: "2026-04-30", replaces: true }), one("5", 7000, { planned: "2030-11-01", asked: "2025-06-30" })];
+  const steps = stepsOf([built, ...plans]);
+  assert.deepEqual(steps.map((s) => [s.name, s.mark, s.ids.join(), s.fresh.map((t) => t.id).join()]), [["Heute", "Heute", "", ""], ["Bis Ende 2027", "2027", "2", "2"], ["Bis Ende 2028", "2028", "2,3", "3"], ["Mit Anträgen", "Anträge", "2,3,4,5", "4,5"]]);
+  assert.deepEqual(stepsOf([built]).map((s) => s.name), ["Heute"]);
+  globalThis.document = { createElement: () => ({}) };
+  let shown = null, looks = 0; const city = { turbines: (what) => { if (what?.planned) shown = what.planned; return { all: [built, ...plans] }; } }, panel = () => wind.panel(city, { refresh() {}, look() { looks++; } }), to = (i) => { panel().slider.change(i); return panel(); };
+  wind.on(city); assert.deepEqual(shown, []); assert.match(panel().text, /^1 Windrad steht/); assert.equal(panel().legend.length, 1); assert.equal(wind.now(), "Windräder"); assert.deepEqual(wind.onPhoto(), { theme: "Windräder" });
+  assert.match(to(1).text, /Bis Ende 2027 soll ein Windrad dazukommen, zusammen 5 Megawatt\. Es ist genehmigt/); assert.equal(panel().legend.length, 2); assert.deepEqual(shown, ["2"]);
+  assert.match(to(2).text, /Bis Ende 2028 sollen 2 Windräder dazukommen, zusammen 11 Megawatt\. Alle sind genehmigt/);
+  const last = to(3); assert.match(last.text, /2 geplante Windräder sind genehmigt, 2 noch nicht, zusammen 25 Megawatt\. .*ist offen/); assert.equal(last.legend.length, 3); assert.match(last.note, /Genehmigt heißt nicht gebaut/); assert.equal(looks, 1, "the view moves once and then stays"); assert.match(wind.onPhoto().theme, /geplant/);
+  // What a card says about each kind. No card may claim that something is certain.
+  const [allowed, , asked, dated] = plans.map((t) => wind.card(t, city));
+  assert.equal(allowed.notice, "Genehmigt im Oktober 2024."); assert.equal(allowed.note, "Laut Register geplant für Mai 2027."); assert.equal(allowed.bars.length, 3);
+  assert.equal(asked.notice, "Beantragt im April 2026, noch nicht genehmigt."); assert.equal(asked.note, ""); assert.match(asked.foot, /ältere Windräder ersetzen/); assert.match(allowed.foot, /kann sich ändern/); assert.match(dated.note, /November 2030/);
+  assert.equal(wind.stays, true, "whoever walks still sees them"); delete globalThis.document;
+  assert.equal(wind.card(built, city).bars, undefined); wind.off(city); assert.equal(wind.stays, false); assert.deepEqual(shown, []); assert.equal(wind.now(), "Windräder");
+  assert.equal(CHURCH, Number(JSON.parse(readFileSync(new URL("../places/de/oelde/buildings/w37421696.json", import.meta.url), "utf8")).facts.height.value.toFixed(1)));
 });
 
 test("the journey through time names every picture that the map has, and ends today", async () => {
