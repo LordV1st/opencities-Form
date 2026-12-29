@@ -19,8 +19,9 @@ export function stageIn(box, { scene, camera, calm, says, keys, fit, draw, light
   let frame = 0, last = 0, still = true, first = true, /** What share of the pixels along each side is left on a slow device. */ sharp = 1;
   /** Never fewer than half of what the screen shows, and hardly fewer than the page itself has. */
   const pixels = () => { const all = min(devicePixelRatio, 2); renderer.setPixelRatio(min(all, max(0.75, all / 2, all * sharp))); };
-  /** Draws one picture and waits until it is done. */
-  const cost = () => { const start = performance.now(), gl = renderer.getContext(); renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); return performance.now() - start; }, slow = pace(cost);
+  /** Waits until everything is drawn. Reading a pixel is the only way that every browser keeps to. */
+  const done = () => { const gl = renderer.getContext(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); return performance.now(); };
+  const slow = pace(() => { const start = done(); renderer.render(scene, camera); return done() - start; });
   const wake = () => { if (frame) return; if (still) last = performance.now(); still = false; frame = requestAnimationFrame(next); };
   function next(now) {
     const share = still ? 1 : slow(now - last);

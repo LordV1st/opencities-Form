@@ -43,10 +43,17 @@ test("a window draws less only where drawing itself is what's slow", () => {
   assert.deepEqual(run(17, 100), { asked: 0, shares: [] });
   const hiccups = pace(() => assert.fail("measured because of a few late pictures"));
   for (let i = 0; i < 200; i++) assert.equal(hiccups(i % 5 < 2 ? 90 : 17), 1);
-  // A phone that saves its battery shows 30 pictures a second, though it could draw many more.
-  assert.deepEqual(run(33, 8), { asked: 4, shares: [] });
+  // A phone that saves its battery shows 30 pictures a second, though it could draw many more. It is asked less and less often.
+  assert.deepEqual(run(33, 8), { asked: 3, shares: [] });
   // One that needs 35 ms may do two fifths of the work, and never less at once, however slow it was that one time.
-  assert.deepEqual(run(40, 35), { asked: 4, shares: [0.4, 0.4, 0.4, 0.4] });
+  assert.deepEqual(run(40, 35), { asked: 3, shares: [0.4, 0.4, 0.4] });
+  // Coming close can make a picture slow that wasn't before.
+  let took = 8, share = 1;
+  const closer = pace(() => took);
+  for (let i = 0; i < 2000; i++) assert.equal(closer(33), 1);
+  took = 60;
+  for (let i = 0; i < 240; i++) share = Math.min(share, closer(66));
+  assert.equal(share, 0.4);
   assert.equal(run(40, 28).shares[0], 0.5);
   assert.equal(run(900, 900).shares[0], 0.4);
 });
