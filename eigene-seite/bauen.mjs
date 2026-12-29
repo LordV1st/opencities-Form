@@ -16,7 +16,7 @@ import { extrasIn } from "../packages/opencities/src/builder/apart.mjs";
 import { drawnIn } from "../packages/opencities/src/builder/drawn.mjs";
 import { drawnRoofs } from "../packages/opencities/src/builder/solar.mjs";
 import { helperBundle } from "../packages/opencities/src/helper-bundle.mjs";
-import { informed, turned } from "./angaben.mjs";
+import { informed, known, turned } from "./angaben.mjs";
 import { layRoofs, plantsOn } from "./daecher.mjs";
 import { discreet, FIRM, isHome, livedHouses, livedOf, streetsOf } from "./haeuser.mjs";
 import { added, besides, correct, moved, renamed, roofless, sought } from "./korrigieren.mjs";
@@ -92,18 +92,17 @@ const about = json(join(source, "about.json")).buildings, list = json(join(here,
 const lived = livedHouses(scene, livedOf(json(join(here, "denkmale.json")), place.center)), firms = new Set(list.orte.filter(([, kind]) => FIRM.test(kind)).map(([name]) => name));
 const secret = (id) => lived.has(id) && ![edits.buildings[id]?.name, facts[id]?.name].some((name) => firms.has(name));
 const names = Object.fromEntries([...new Set([...Object.keys(edits.buildings).filter((id) => !home(id)), ...Object.keys(facts).filter((id) => facts[id].name)])].filter((id) => !secret(id)).flatMap((id) => {
-  const { address, website = facts[id]?.website, hours } = about[id] ?? {}, said = [turned(address), website, drawn.has(id) ? REBUILT : null, hours].map((it) => it ?? null);
-  while (said.length && !said.at(-1)) said.pop();
-  return said.length ? [[id, said]] : [];
+  const { address, website = facts[id]?.website, hours } = about[id] ?? {}, said = known({ address: turned(address), website, made: drawn.has(id) && REBUILT, hours });
+  return Object.keys(said).length ? [[id, said]] : [];
 }));
-for (const a of added) names[a.model] = [a.address, null, a.made];
+for (const a of added) names[a.model] = { address: a.address, made: a.made };
 // What `gesucht` knows of a building fills in what the map leaves out, but never for a home.
-for (const { building, address, website } of sought) if (address && !home(building) && !secret(building)) { const [known, page, ...made] = names[building] ?? []; names[building] = [known ?? address, page ?? website ?? null, ...made]; }
+for (const { building, address, website } of sought) if (address && !home(building) && !secret(building)) names[building] = { ...known({ address, website }), ...names[building] };
 // The card of any other 3D model only says that it is one.
-for (const id of drawn) if (/^[wr]\d/.test(id)) names[id] ??= [null, null, REBUILT];
+for (const id of drawn) if (/^[wr]\d/.test(id)) names[id] ??= { made: REBUILT };
 
 // The search and its cards know the same about shops and other places.
-const places = informed([...list.orte, ...besides(extras)], correct(street.shops), Object.entries(names).map(([id, [address, website, , hours]]) => ({ name: facts[id]?.name ?? edits.buildings[id]?.name, address, website, hours })));
+const places = informed([...list.orte, ...besides(extras)], correct(street.shops), Object.entries(names).map(([id, it]) => ({ ...it, name: facts[id]?.name ?? edits.buildings[id]?.name })));
 
 // How much solar power each roof could give, laid on the roofs that the map has now. Only its theme loads the file.
 const potential = json(join(here, "dachsonne.json")), map = drawnRoofs(source);

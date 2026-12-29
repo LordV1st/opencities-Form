@@ -50,10 +50,10 @@ const kindsOf = ({ kind, also = [] }) => [kind, ...also];
 const kindFit = (entry, asked) => (asked.length > 2 && !PLAIN.test(entry.kind) ? Math.min(...kindsOf(entry).map((kind) => { const is = fit(once(kind), asked); return is === 0 ? 1 : is === 1 || is === 1.2 ? 1.95 : 9; })) : 9);
 
 /** What else someone may mean: "Zahnarzt in Stromberg" is "Zahnarzt Stromberg". "Bus nach Stromberg" asks for the buses and for Stromberg, and "Weg zum Bahnhof" for the station. */
-const meant = (list, text, most, off) => {
+const meant = (list, text, most, off, known) => {
   const [, what, to, where] = text.match(/^(.+?) (?:(nach|zum|zur)|in|im|am|beim?) (.+)$/) ?? [];
   if (!what) return [];
-  return to ? [...(/^(fuss|lauf)?wege?$/.test(what) ? [] : search(list, what, most, off).filter((entry) => entry.kind === "Thema")), ...search(list, where, most, off)] : search(list, `${what} ${where}`, most, off);
+  return to ? [...(/^(fuss|lauf)?wege?$/.test(what) ? [] : search(list, what, most, off, known).filter((entry) => entry.kind === "Thema")), ...search(list, where, most, off, known)] : search(list, `${what} ${where}`, most, off, known);
 };
 
 /** Whether two words differ by a single slip: a letter that is wrong, missing or too many, or two that changed places. With `begun` the first is enough if it is the beginning of the second, for people who are still typing. */
@@ -78,11 +78,13 @@ const mended = (list, asked) => {
 };
 
 /** Finds what people type, and what they meant if that finds nothing. `off` says how far away an entry is, in meters. It sorts what fits by its kind, such as every "Apotheke", or by the first word of its name, such as every "Ladesäule", streets that begin alike, and places of the same name. */
-export function search(list, text, most = 8, off = () => 0) {
-  const found = find(list, text, most, off), better = found.length ? null : mended(list, plain(street(text.trim())));
-  return better ? find(list, better, most, off) : found;
+export function search(list, text, most = 8, off = () => 0, /** What it found for parts of the same text, which come up again and again in a long one. */ known = new Map()) {
+  if (known.has(text)) return known.get(text);
+  const found = find(list, text, most, off, known), better = found.length ? null : mended(list, plain(street(text.trim()))), all = better ? find(list, better, most, off, known) : found;
+  known.set(text, all);
+  return all;
 }
-function find(list, text, most, off) {
+function find(list, text, most, off, known) {
   // A name may have a number itself, such as "Knotenpunkt 73" or "Bebauungsplan Stromberg Nr. 5".
   const full = plain(text), named = full && list.some((entry) => (entry.plain ??= plain(entry.name)) === full || (/(^| )\d+[a-z]?$/.test(full) && (entry.plain.startsWith(full) || ` ${entry.plain} `.includes(` ${full} `)))), asked = named ? full : synonym(plain(street(text.trim())) || full);
   if (!asked) return [];
@@ -105,5 +107,5 @@ function find(list, text, most, off) {
     return near < 9 ? [[near, first, 0, entry]] : [];
   });
   const best = found.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || a[3].name.length - b[3].name.length || a[3].name.localeCompare(b[3].name, "de")).map(([, , , entry]) => entry);
-  return [...new Set([...best, ...(named ? [] : meant(list, asked, most, off))])].slice(0, most);
+  return [...new Set([...best, ...(named ? [] : meant(list, asked, most, off, known))])].slice(0, most);
 }

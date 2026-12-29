@@ -4,18 +4,20 @@
 // them should still be open. Works without the page, so it can be tested.
 
 /**
- * `layers` answers with what closes each open thing, the one on top last. `address` says what stands behind the "#" by now, or null to
+ * `layers` answers with each open thing and what closes it, in any order: what opened last closes first. `address` says what stands behind the "#" by now, or null to
  * leave it as it is, and `visit` opens what a link there asks for. The function that this gives back looks again a moment later: call it when something opened or closed.
  */
 export function wayBack({ layers, address, visit }, on = globalThis) {
   const { history, location } = on;
   /** Entries that belong together, because no link lies between them. */
-  let run = history.state?.run ?? Date.now(), /** The page itself goes back, because something was closed by its own button. */ goes = false, /** The way leads to another link. */ linked = false, timer = 0, last = null;
+  let run = history.state?.run ?? Date.now(), /** The page itself goes back, because something was closed by its own button. */ goes = false, /** The way leads to another link. */ linked = false, timer = 0, last = null, /** What is open, the oldest first. */ order = [];
+  /** What closes each open thing, the newest last. */
+  const opened = () => { const now = new Map(layers()); order = [...order.filter((it) => now.has(it)), ...[...now.keys()].filter((it) => !order.includes(it))]; return order.map((it) => now.get(it)); };
   const put = (depth, how = "replaceState", url) => history[how]({ run, depth }, "", url);
   const settle = () => {
     if (goes) return;
     if (!history.state) { run++; put(0); }
-    const open = layers().length, { depth } = history.state;
+    const open = opened().length, { depth } = history.state;
     // Browsers skip entries of a page that nobody has touched yet, and whoever comes by a link wants to go back to where it stood.
     if (open > depth && on.navigator?.userActivation?.hasBeenActive !== false) for (let d = depth + 1; d <= open; d++) put(d, "pushState");
     else if (open < depth) { goes = true; history.go(open - depth); }
@@ -27,7 +29,7 @@ export function wayBack({ layers, address, visit }, on = globalThis) {
     // What a link asks for comes with the next event.
     if (!state) goes = false;
     if (linked) { run = state?.run ?? run; return; }
-    if (goes) goes = false; else for (const close of layers().slice(state.depth).reverse()) close();
+    if (goes) goes = false; else for (const close of opened().slice(state.depth).reverse()) close();
     later();
   });
   on.addEventListener("hashchange", () => { if (!history.state || linked) visit(); linked = false; later(); });

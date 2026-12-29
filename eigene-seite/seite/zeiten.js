@@ -1,8 +1,9 @@
 // When a shop is open today, in words, and the link that shows the way there. Works without the page, so it can be tested.
-import { nowIn, readHours } from "opencities/hours";
+import { nowIn, openNow, readHours } from "opencities/hours";
 import { dayOf } from "./bau.js";
 
 const DAYS = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"], FULL = 24 * 60;
+// As shops write it, "8:00" and not "08:00".
 const clock = (minute) => { const m = minute > FULL ? minute - FULL : minute; return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`; };
 const DAY = 86_400_000, noon = (day) => Date.parse(`${day}T12:00:00Z`), later = (day, by) => new Date(noon(day) + by * DAY).toISOString().slice(0, 10);
 
@@ -25,12 +26,12 @@ const joined = (spans) => [...spans].sort((a, b) => a[0] - b[0]).reduce((all, [o
 export function hoursNow(text, now = Date.now()) {
   const week = readHours(text)?.map(joined);
   if (!week) return "";
-  if (week.every(([span]) => span?.[0] === 0 && span[1] >= FULL)) return "Rund um die Uhr geöffnet";
-  const [today, minute] = nowIn("Europe/Berlin", new Date(now)), day = dayOf(now), feast = holiday(day);
+  const [today, minute] = nowIn("Europe/Berlin", new Date(now)), { open, at } = openNow(week, [today, minute]), day = dayOf(now), feast = holiday(day);
+  if (open && at === undefined) return "Rund um die Uhr geöffnet";
   if (feast) return `Heute ist ${feast}. Dann gelten oft andere Zeiten.`;
-  const late = holiday(later(day, -1)) ? null : week[(today + 6) % 7].find(([, shut]) => shut - FULL > minute), left = week[today].some(([, shut]) => shut > minute);
-  if (late && !week[today].some(([open, shut]) => open <= minute && shut > minute)) return `Noch bis ${clock(late[1])} Uhr geöffnet`;
-  if (left) return `${DAYS[today]} ${week[today].map(([open, shut]) => `${clock(open)} bis ${clock(shut)}`).join(" und ")} Uhr${SHORT[day.slice(5)] ? `. An ${SHORT[day.slice(5)]} schließen viele früher.` : ""}`;
+  // Still open since yesterday evening.
+  if (open && !holiday(later(day, -1)) && !week[today].some(([from, shut]) => from <= minute && shut > minute)) return `Noch bis ${clock(at)} Uhr geöffnet`;
+  if (week[today].some(([, shut]) => shut > minute)) return `${DAYS[today]} ${week[today].map(([open, shut]) => `${clock(open)} bis ${clock(shut)}`).join(" und ")} Uhr${SHORT[day.slice(5)] ? `. An ${SHORT[day.slice(5)]} schließen viele früher.` : ""}`;
   // A week without any holiday always has a next day. Around Christmas it may be the one after.
   const next = Array.from({ length: 13 }, (_, i) => i + 1).find((by) => week[(today + by) % 7].length && !holiday(later(day, by))), then = (today + (next ?? 0)) % 7;
   return `${week[today].length ? "Jetzt" : "Heute"} geschlossen${next ? `, ${next === 1 ? "morgen" : `${next > 6 ? "nächsten " : ""}${DAYS[then]}`} ab ${clock(week[then][0][0])} Uhr` : ""}`;

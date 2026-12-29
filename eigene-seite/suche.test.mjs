@@ -9,7 +9,7 @@ import { isGear, isRide } from "../packages/opencities/src/engine/explore/kit.ts
 import { besides, closed, correct, lacking, listed, moved, notes, renamed, sought } from "./korrigieren.mjs";
 import { FIRM, isHome, livedHouses, livedOf, streetsOf } from "./haeuser.mjs";
 import { dayOf, inWords } from "./seite/bau.js";
-import { LISTS } from "./seite/listen.js";
+import { LISTS, OFFERED } from "./seite/listen.js";
 import { entriesOf, isSight, placesOf } from "./seite/orte.js";
 import { PLAIN, search } from "./seite/suche.js";
 import { bus } from "./seite/themen/bus.js";
@@ -21,6 +21,11 @@ import { SIGHTS } from "./seite/ziele.js";
 const oelde = new URL("../places/de/oelde/", import.meta.url), json = (name) => JSON.parse(readFileSync(new URL(name, oelde), "utf8")), every = (folder) => readdirSync(new URL(folder, oelde)).map((f) => json(`${folder}${f}`));
 const { orte } = JSON.parse(readFileSync(new URL("./orte.json", import.meta.url), "utf8")), all = placesOf([...orte, ...besides(every("extras/"))]);
 const first = (text) => search(all, text)[0]?.name;
+
+test("what the empty search offers is there", () => {
+  const themes = readdirSync(new URL("./seite/themen/", import.meta.url)).map((f) => f.replace(/\.js$/, ""));
+  for (const id of OFFERED) assert.ok(LISTS.some((list) => list.id === id) || themes.includes(id), id);
+});
 
 test("a charging station is found by every name for it", () => {
   const some = [...all, { name: "Ladesäulen", kind: "Thema" }, ...["Rathaus", "Bahnhof, Park and Ride", "IONITY an der A2"].map((n) => ({ name: `Ladesäule ${n}`, kind: "Ladesäule" }))], best = (text) => search(some, text)[0]?.name;

@@ -20,7 +20,7 @@ const browser = (first = "") => {
 /** A page on which things open and close. */
 const pageOn = (t, on, address = () => null) => {
   t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
-  const open = [], visits = [], later = wayBack({ layers: () => open.map((name) => () => open.splice(open.indexOf(name), 1)), address, visit: () => visits.push(on.location.hash) }, on);
+  const open = [], visits = [], later = wayBack({ layers: () => open.map((name) => [name, () => open.splice(open.indexOf(name), 1)]), address, visit: () => visits.push(on.location.hash) }, on);
   const wait = (ms = 20) => { for (let i = 0; i < ms; i += 5) t.mock.timers.tick(5); };
   return { open, visits, wait, change(...names) { open.splice(0, Infinity, ...names); later(); wait(); } };
 };
@@ -42,6 +42,12 @@ test("what people close with its own button needs no way back any more", (t) => 
   // Something else opens before the browser has gone back.
   page.change("card"); page.open.length = 0; page.change("theme");
   assert.deepEqual([page.open, on.at], [["theme"], 1]);
+});
+test("what opened last closes first, whatever the page names first", (t) => {
+  const on = browser(), page = pageOn(t, on);
+  page.change("stop"); page.change("theme", "stop");
+  on.press(); page.wait();
+  assert.deepEqual(page.open, ["stop"]);
 });
 test("a card in place of another one is no further step", (t) => {
   const on = browser(), page = pageOn(t, on);

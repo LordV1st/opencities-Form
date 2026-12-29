@@ -21,3 +21,5 @@ export const LISTS = [
   { id: "kirchen", name: "Kirchen", kinds: ["Kirche", "Pfarrbüro"] },
   { id: "halte", name: "Haltestellen", kinds: ["Haltestelle", "Bahnhof"] },
 ];
+/** The themes and lists that the empty search offers first, by their ids. */
+export const OFFERED = ["bus", "muell", "essen", "einkaufen", "apotheken", "parken"];
