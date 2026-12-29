@@ -1669,6 +1669,12 @@ if (what === "muell") {
   expect(off < 6, `The view is ${off.toFixed(0)} m away from the cart that it rides with`);
   expect(device !== "handy" || !(await words()), "On a phone the sheet lies over the ride");
   await shot(`${device}-mitfahrt`);
+  // Two bins later, the crew is at work behind the cart. The tour goes on by itself too slowly for this without a graphics card.
+  const before = (await status()).carts[0].emptied;
+  await until((n) => { const { at, carts } = window.oelde.roundStatus(); if (carts[0].emptied > n + 1) return true; window.oelde.rounds({ at: at + 4 }); }, "While riding along, the crew empties no bin:", before);
+  await page.click("#in");
+  await wait(1500);
+  await shot(`${device}-arbeit`);
   await page.evaluate(() => { const button = [...document.querySelectorAll("#chips button")].find((b) => b.textContent.trim() === "Müll"); if (document.querySelector("#sheet").hidden) button.click(); });
   // Another district has another tour. The slider and the list stay the same ones, and reach to the end of it.
   await page.waitForSelector("#page select");
