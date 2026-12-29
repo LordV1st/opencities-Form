@@ -2632,6 +2632,15 @@ if (what !== "quer") {
   }
   await press("#chips .on button + button");
   expect(await pins() === 0 && !(await page.locator("#chips .on").count()), "The numbers stay on the map after their list is off");
+  // The way back of the browser closes the card first and then the list, and the page stays.
+  await page.fill("#q", "Apotheken");
+  await page.waitForSelector("#hits li");
+  await page.press("#q", "Enter");
+  await page.waitForSelector("#page .list button");
+  await press("#page .list button");
+  const back = async () => { await wait(2500); await page.goBack({ timeout: 10_000 }).catch(() => {}); await wait(1000); return page.evaluate(() => [Boolean(window.oelde), Boolean(document.querySelector("#sheet.card:not([hidden])")), Boolean(document.querySelector("#chips .on"))].join()); };
+  expect(await back() === "true,false,true", "The way back doesn't close the card of a pharmacy, or more than that");
+  expect(await back() === "true,false,false", "The way back doesn't close a list, or leaves the page");
   // A house without a name answers too, without saying whose it is.
   const plain = await page.evaluate(async () => { const known = await (await fetch("./places/de/oelde/facts.json")).json(); return Object.entries(known).find(([id, f]) => /^w/.test(id) && !f.name && !f.wikidata)?.[0]; });
   if (plain) { await page.evaluate((id) => window.oelde.select(id), plain); await wait(1500); expect(await page.evaluate(() => /^(Haus|Gebäude)$/.test(document.querySelector("#sheet.card:not([hidden]) #title")?.textContent) && !/Adresse|Teilen/.test(document.querySelector("#page").textContent)), `The house ${plain} doesn't answer a tap, or says too much`); }

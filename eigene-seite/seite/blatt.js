@@ -94,6 +94,10 @@ export const sheet = {
   /** Sets the page that a computer shows when nothing else is open, who hears when the pages change, and where the keyboard may go when the sheet is put away and the button that opened it is gone. */
   start(page, onChange, onRest) { home = page; tell = onChange; rest = onRest; if (wide.matches) stack = [home]; draw(); },
   get page() { return out || wide.matches ? stack.at(-1) ?? null : null; },
+  /** The open pages that people can close one after the other, the one on the screen last. Beside the map the first list always stays, and on a phone it is gone once something covers it. */
+  get steps() { return out || wide.matches ? stack.filter((page, i) => (wide.matches ? i > 0 : !page.full || i === stack.length - 1)) : []; },
+  /** Closes the last of them, as the way back of the browser does. */
+  leave() { if (sheet.steps.length > 1 || wide.matches) sheet.back(); else sheet.close(); },
   /** Opens a page of the menu, or one below it with its way back. */
   open(...pages) { keep(); const free = swap(pages); out = true; draw(true); free(); },
   /** Opens a page on top of the others. A card takes the place of the card before. */

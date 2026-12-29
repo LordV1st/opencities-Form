@@ -12,6 +12,7 @@ import { mit } from "./themen/mit.js";
 import { busNow } from "./fahrten.js";
 import { weather } from "./wetterknopf.js";
 import { opening, routeTo } from "./zeiten.js";
+import { wayBack } from "./zurueck.js";
 import { askCompass, canLocate, follow, NO_SPOT } from "./ortung.js";
 import { above, around as over, closest, facingOf, nearer, poseOf, viewOf, wayTo, whole } from "./blick.js";
 import { daytime } from "./tageszeit.js";
@@ -24,7 +25,7 @@ const { id: PLACE, center: CENTER } = KARTE, WIDE = 111320 * Math.cos((CENTER[0]
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** Only something that people carry around needs to show where they are. */
 const carried = matchMedia("(pointer: coarse)").matches && canLocate();
-let city = null, me = null, flight = 0, bound = null, names = {};
+let city = null, me = null, flight = 0, bound = null, names = {}, /** Tells the way back of the browser that something opened or closed, see zurueck.js. */ changed = () => {};
 
 // Messages.
 let slow = 0;
@@ -428,7 +429,7 @@ MEHR.body = () => {
   return [box, made, small(document.body.dataset.version)];
 };
 const TABS = [["t-orte", ORTE], ["t-themen", THEMEN], ["t-mehr", MEHR]];
-sheet.start(ORTE, (root) => { for (const [id, page] of TABS) { const open = root?.tab === page.tab; $(id).setAttribute("aria-expanded", open); } document.body.classList.toggle("reads", Boolean(root) && !wide.matches); }, () => [$("chips").querySelector(".on button"), canvas()]);
+sheet.start(ORTE, (root) => { for (const [id, page] of TABS) { const open = root?.tab === page.tab; $(id).setAttribute("aria-expanded", open); } document.body.classList.toggle("reads", Boolean(root) && !wide.matches); changed(); }, () => [$("chips").querySelector(".on button"), canvas()]);
 $("skip").onclick = () => $("t-orte").focus();
 for (const [id, page] of TABS) $(id).onclick = () => { hint(); if (sheet.page === page && !wide.matches) sheet.close(); else sheet.open(page); };
 
@@ -668,18 +669,38 @@ let awaited = null;
 /** Where the view is going, to tell whether people have moved it since. */
 const heading = () => JSON.stringify(city.gaze().goal);
 const openTheme = (theme, still) => { if (ready.has(theme.id)) showTheme(theme, still); else awaited = { theme, from: still ? null : heading() }; };
-addEventListener("hashchange", () => { const to = linked(); if (!city || !to) return; fotos?.stop(); tv?.stop(); if (skies?.on) { skies.stop(); flight++; } if (me) leave(); if (to.tv) return watch(true); if (to.i >= 0) visit(to.i); else { clear(); mark(-1); if (to.pose) glide(to.pose); if (to.theme) openTheme(to.theme, Boolean(to.pose)); } });
+const visitLink = () => { const to = linked(); if (!city || !to) return; fotos?.stop(); tv?.stop(); if (skies?.on) { skies.stop(); flight++; } if (me) leave(); if (to.tv) return watch(true); if (to.i >= 0) visit(to.i); else { clear(); mark(-1); if (to.pose) glide(to.pose); if (to.theme) openTheme(to.theme, Boolean(to.pose)); } };
 /** A view as a link says it. Up close every hand's width counts. */
 const seen = ({ at, facing, distance, rise, lift }) => { const fine = distance < 100 ? 1 : 0; return `blick=${at.map((n) => n.toFixed(5 + fine)).join()},${Math.round(((facing % 360) + 360) % 360)},${distance.toFixed(fine)},${rise.toFixed(2 + fine)},${lift.toFixed(fine)}`; };
+/** What a link to this view, or to a place from its card, says behind the "#". */
+const hashOf = (spot) => {
+  const { goal, lift } = city.gaze(), still = bound?.turn === flight, theme = active?.list ? null : active, i = spot ? spot.i : still && !theme ? sight : -1;
+  return i >= 0 ? SIGHTS[i].slug : `${seen(spot && farFrom(spot.at) > goal.distance * 0.4 ? viewOf(spot) : { ...goal, facing: facingOf(goal), lift })}${theme ? `&thema=${theme.id}` : ""}`;
+};
 /** Shares what the map shows, or a place from its card, even if the map has moved on since. */
 const share = async (spot) => {
   if (!city) return;
-  const { goal, lift } = city.gaze(), still = bound?.turn === flight, theme = active?.list ? null : active, i = spot ? spot.i : still && !theme ? sight : -1;
-  const hash = i >= 0 ? SIGHTS[i].slug : `${seen(spot && farFrom(spot.at) > goal.distance * 0.4 ? viewOf(spot) : { ...goal, facing: facingOf(goal), lift })}${theme ? `&thema=${theme.id}` : ""}`;
-  const url = `${location.origin}${location.pathname}#${hash}`;
+  const url = `${location.origin}${location.pathname}#${hashOf(spot)}`;
   if (!mouse && navigator.share) { try { await navigator.share({ title: "Oelde erkunden", url }); return; } catch (error) { if (error.name === "AbortError") return; } }
   try { await navigator.clipboard.writeText(url); toast("Link zu dieser Ansicht kopiert"); } catch { prompt("Link zu dieser Ansicht:", url); }
 };
+/** Whether the map has shown where someone is. Browsers keep the address of a page in their history, so from then on it names no view. */
+let shy = false;
+/** What closes each thing that is open, the one on top last. The TV mode changes the themes by itself, so it counts as one. */
+const layers = () => {
+  if (tv?.on) return [tv.stop];
+  const stop = $("city").querySelector("[role=dialog] button[aria-label=Schließen]"), dialog = document.querySelector("dialog[open]");
+  return [
+    active && (() => { leaveTheme(); if (!wide.matches) sheet.close(); }), me && leave, fotos?.on && fotos.stop, skies?.on && (() => skies.stop()), ...sheet.steps.filter((page) => page.id !== active?.id).map(() => sheet.leave),
+    stop && (() => stop.click()), !$("hits").hidden && shut, dialog && (() => dialog.close()),
+  ].filter(Boolean);
+};
+changed = wayBack({ layers, visit: visitLink, address: () => {
+  shy ||= Boolean(mine);
+  // Until someone has done something, the address stays the one they came with.
+  if (!city || me || busy() || navigator.userActivation?.hasBeenActive === false) return null;
+  return shy ? (active && !active.list ? `thema=${active.id}` : "") : hashOf();
+} });
 $("shut").onclick = () => $("help").close();
 $("help").onclick = (e) => { if (e.target === $("help")) $("help").close(); };
 
