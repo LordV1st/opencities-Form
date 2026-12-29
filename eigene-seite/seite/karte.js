@@ -407,9 +407,9 @@ const nameStreets = async (on = !named) => {
   show(on);
   // Almost from the side, houses hide the streets, so the view goes up a little.
   if (on && !me && $("ride").hidden && city.gaze().goal.rise < 0.5) { hurry(); city.tilt(); }
-  try { await city.streetNames({ on }); } catch (error) { console.error(error); show(false); void city.streetNames({ on: false }); return toast("Die Straßennamen konnten nicht geladen werden. Bitte noch einmal versuchen."); }
-  // From far away no street is wide enough for its name.
-  if (on) setTimeout(async () => { if (named && !(await city.streetNames()).shown.length) toast("Straßennamen erscheinen, sobald die Karte näher heran ist."); }, 1500);
+  try { await city.streetNames({ on }); } catch (error) { console.error(error); show(false); return toast("Die Straßennamen konnten nicht geladen werden. Bitte noch einmal versuchen."); }
+  // From far away no street is wide enough for its name, and from the ground nobody could read it.
+  if (on) setTimeout(async () => { if (named && !(await city.streetNames()).shown.length) toast("Von hier aus ist kein Straßenname zu lesen. Näher heran und von oben erscheinen sie."); }, 1500);
 };
 $("names").onclick = () => nameStreets();
 MEHR.body = () => {

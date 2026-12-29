@@ -30,6 +30,7 @@ export const nameFragment = /* glsl */ `
   void main() {
     vec2 seen = texture2D(uSheet, vAt).rg;
     float ink = clamp((seen.r - 0.5) / max(fwidth(seen.r), 0.02) + 0.5, 0.0, 1.0), close = 1.0 - smoothstep(60.0, 260.0, vDist);
+    if (ink + seen.g < 0.004) discard;
     // Tires take the paint off in patches and between the stones.
     float worn = smoothstep(0.30, 0.62, 0.6 * soft(vPos.xz * 0.9) + 0.4 * soft(vPos.xz * 5.0)), stones = soft(vPos.xz * 22.0);
     ink *= mix(0.92, 0.62 + 0.28 * worn + 0.10 * stones, close);

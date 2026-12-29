@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import { crownsNear } from "./closer.ts";
 import type { Ground } from "./hills.ts";
 import { horizonOf } from "./horizon.ts";
 import type { Solid } from "./pick.ts";
@@ -46,9 +45,8 @@ export function streetsOf({ roads, decks, road, deck }: Facts): Street[] {
   /** Which way a piece leaves the spot where it ends. */
   const leaves = ({ piece: { line }, end }: End): Spot => { const [a, b] = end ? [line[line.length - 1], line[line.length - 2]] : [line[0], line[1]], l = far(a, b); return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
   for (const here of ends.values()) {
-    const ways = here.map(leaves), pairs = here.flatMap((_, i) => here.slice(i + 1).map((_, k) => { const j = i + 1 + k; return { i, j, bend: ways[i][0] * ways[j][0] + ways[i][1] * ways[j][1] }; })).sort((a, b) => a.bend - b.bend);
-    for (const { i, j, bend } of pairs) {
-      const [a, b] = [here[i], here[j]];
+    const ways = here.map(leaves), pairs = here.flatMap((a, i) => here.slice(0, i).map((b, k) => ({ a, b, bend: ways[i][0] * ways[k][0] + ways[i][1] * ways[k][1] }))).sort((a, b) => a.bend - b.bend);
+    for (const { a, b, bend } of pairs) {
       if (bend > 0.5 || a.piece.next[a.end] || b.piece.next[b.end]) continue;
       a.piece.next[a.end] = b; b.piece.next[b.end] = a;
     }
@@ -63,8 +61,7 @@ export function streetsOf({ roads, decks, road, deck }: Facts): Street[] {
     while (now && !now.piece.used) {
       const { piece, end }: End = now, part = end ? [...piece.line].reverse() : piece.line, l = part.reduce((s, p, i) => s + (i ? far(p, part[i - 1]) : 0), 0);
       piece.used = true; wide += piece.wide * l; line.push(...(line.length ? part.slice(1) : part));
-      const on: End | null = piece.next[end ? 0 : 1];
-      now = on;
+      now = piece.next[end ? 0 : 1];
     }
     const at = [0];
     for (let i = 1; i < line.length; i++) at.push(at[i - 1] + far(line[i], line[i - 1]));
@@ -135,7 +132,12 @@ const LEVEL = [0.24, 0.19];
 /** Meters between the spots of a street where that is worked out. */
 const CLOSE = 5;
 
-type Name = { street: number; s: number; step: number; turned: boolean; letters: Letter[]; first: number; seen: number; stays: boolean };
+/** A name at a spot of a street, with its letters. */
+type Place = { street: number; s: number; step: number; turned: boolean; letters: Letter[] };
+/** One that is on the map: what the graphics card needs for its letters, where they are in its list, and how much of it shows. */
+type Name = Place & { marks: Float32Array; first: number; seen: number; stays: boolean };
+/** The numbers for each letter, as `nameVertex` names them, and how many they are together. */
+const MARKS = [["aSpot", 3], ["aRun", 3], ["aLean", 1], ["aCell", 4], ["aWide", 1]] as const, EACH = 12;
 
 /** The letters on one picture: in red the letter, and in green the dark edge around it. */
 function sheetOf(names: string[]) {
@@ -143,11 +145,11 @@ function sheetOf(names: string[]) {
   const canvas = typeof document === "undefined" ? null : document.createElement("canvas"), g = canvas?.getContext("2d");
   if (g) g.font = font;
   const width = (text: string) => (g ? g.measureText(text).width : text.length * em * 0.56);
-  const cells = new Map<string, { cell: [number, number, number, number]; wide: number }>(), places: [char: string, x: number, y: number][] = [];
+  const cells = new Map<string, { cell: [number, number, number, number]; wide: number }>(), places: [char: string, x: number, y: number, wide: number][] = [];
   let x = 0, y = 0;
-  for (const c of chars) { const w = Math.ceil(width(c)) + 2 * PAD; if (x + w > WIDE) { x = 0; y += HIGH; } places.push([c, x, y]); x += w; }
+  for (const c of chars) { const w = Math.ceil(width(c)) + 2 * PAD; if (x + w > WIDE) { x = 0; y += HIGH; } places.push([c, x, y, w]); x += w; }
   const high = THREE.MathUtils.ceilPowerOfTwo(y + HIGH);
-  for (const [c, u, v] of places) { const w = Math.ceil(width(c)) + 2 * PAD; cells.set(c, { cell: [u / WIDE, 1 - (v + HIGH) / high, (u + w) / WIDE, 1 - v / high], wide: w / em }); }
+  for (const [c, u, v, w] of places) cells.set(c, { cell: [u / WIDE, 1 - (v + HIGH) / high, (u + w) / WIDE, 1 - v / high], wide: w / em });
   let texture: THREE.Texture;
   if (canvas && g) {
     Object.assign(canvas, { width: WIDE, height: high });
@@ -177,30 +179,37 @@ function sheetOf(names: string[]) {
 export function streetNamesOf({ facts, ground, scene, uniforms, defines, scale, dense, walls, trees, streamed, still }: Host) {
   const streets = streetsOf(facts), { texture, cells, wordOf } = sheetOf(streets.map((s) => s.name)), words = new Map<string, Word>(), road = roadHeight(ground, facts.decks);
   const wordFor = (name: string) => words.get(name) ?? words.set(name, wordOf(name)).get(name)!;
-  /** Where names can be: from the middle of a street to both sides. */
-  const slots = streets.flatMap((street, i) => { const n = Math.floor(street.long / 2 / PACE); return Array.from({ length: 2 * n + 1 }, (_, k) => { const s = street.long / 2 + (k - n) * PACE, [x, z] = spotAt(street, s); return { street: i, s, x, z, y: ground(x, z) }; }); });
+  /** Where names can be on each street, from its middle to both sides, and a ball around all of it. */
+  const slots = streets.map((street) => {
+    const n = Math.floor(street.long / 2 / PACE), spots = Array.from({ length: 2 * n + 1 }, (_, k) => { const s = street.long / 2 + (k - n) * PACE, [x, z] = spotAt(street, s); return { s, x, y: ground(x, z), z }; });
+    return { spots, ball: new THREE.Sphere().setFromPoints(spots as unknown as THREE.Vector3[]) };
+  });
 
   const quad = new THREE.PlaneGeometry(1, 1), shape = new THREE.InstancedBufferGeometry();
   shape.setAttribute("position", quad.attributes.position); shape.setIndex(quad.index);
-  const list = (name: string, n: number) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(MOST * n), n).setUsage(THREE.DynamicDrawUsage); shape.setAttribute(name, a); return a; };
-  const lists = { aSpot: list("aSpot", 3), aRun: list("aRun", 3), aLean: list("aLean", 1), aCell: list("aCell", 4), aWide: list("aWide", 1) }, aShow = list("aShow", 1);
+  const rows = new THREE.InstancedInterleavedBuffer(new Float32Array(MOST * EACH), EACH).setUsage(THREE.DynamicDrawUsage), aShow = new THREE.InstancedBufferAttribute(new Float32Array(MOST), 1).setUsage(THREE.DynamicDrawUsage);
+  MARKS.reduce((from, [name, n]) => { shape.setAttribute(name, new THREE.InterleavedBufferAttribute(rows, n, from)); return from + n; }, 0);
+  shape.setAttribute("aShow", aShow);
   const ink = new THREE.ShaderMaterial({ vertexShader: nameVertex, fragmentShader: nameFragment, defines, uniforms: { ...uniforms, uSheet: { value: texture } }, transparent: true, depthWrite: false, side: THREE.DoubleSide });
   const mesh = new THREE.Mesh(shape, ink);
   mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = 6;
   scene.add(mesh);
 
   let on = false, names: Name[] = [], looked = -EVERY, asked = -LATER, moved = true;
-  const seenFrom = new THREE.Matrix4(), view = new THREE.Matrix4(), side = new THREE.Vector3(), p = new THREE.Vector4();
+  const seenFrom = new THREE.Matrix4(), view = new THREE.Matrix4(), side = new THREE.Vector3(), p = new THREE.Vector4(), picture = new THREE.Frustum();
 
   /** What hides each spot of the streets from each side, which is worked out when someone first looks from there. */
-  const steep = new Map<number, [houses: number, all: number]>(), firsts: number[] = [];
-  streets.reduce((n, { long }) => { firsts.push(n); return n + Math.ceil(long / CLOSE) + 1; }, 0);
-  let known: { walls: Solid[]; trees: Int16Array | null } | null = null, horizon: ReturnType<typeof horizonOf>;
+  const steep = new Map<number, [houses: number, all: number]>();
+  let known: { walls: Solid[]; trees: Int16Array | null; horizon: ReturnType<typeof horizonOf> } | null = null;
   const inSight = (street: number, k: number, eye: THREE.Vector3, leaves: number) => {
-    const [x, z] = spotAt(streets[street], k * CLOSE), y = ground(x, z), dx = eye.x - x, dz = eye.z - z, turn = Math.round((Math.atan2(dz, dx) / Math.PI / 2 + 1) * SIDES) % SIDES, at = (firsts[street] + k) * SIDES + turn, angle = (turn / SIDES) * Math.PI * 2;
-    // The lower half of the letters is the first that a house hides.
-    const need = steep.get(at) ?? horizon(x + Math.cos(angle) * 1.5, y + 0.3, z + Math.sin(angle) * 1.5, Math.cos(angle), Math.sin(angle));
-    steep.set(at, need);
+    const [x, z] = spotAt(streets[street], k * CLOSE), y = ground(x, z), dx = eye.x - x, dz = eye.z - z, turn = Math.round((Math.atan2(dz, dx) / Math.PI / 2 + 1) * SIDES) % SIDES, at = (k * streets.length + street) * SIDES + turn;
+    let need = steep.get(at);
+    if (!need) {
+      const angle = (turn / SIDES) * Math.PI * 2, [ax, az] = [Math.cos(angle), Math.sin(angle)];
+      // The lower half of the letters is the first that a house hides.
+      need = known!.horizon(x + ax * 1.5, y + 0.3, z + az * 1.5, ax, az);
+      steep.set(at, need);
+    }
     return eye.y - y > need[leaves] * Math.hypot(dx, dz);
   };
   /** How much of a name is in sight, from 0 to 1. */
@@ -212,13 +221,12 @@ export function streetNamesOf({ facts, ground, scene, uniforms, defines, scale, 
   };
 
   /** Which names fit into the picture, and where. */
-  const choose = (camera: THREE.PerspectiveCamera) => {
-    const eye = camera.position, per = scale.value / dense(), old = new Map<number, Name[]>();
-    for (const n of names) if (n.stays) old.set(n.street, [...(old.get(n.street) ?? []), n]);
-    side.setFromMatrixColumn(camera.matrixWorld, 0);
+  const choose = (camera: THREE.PerspectiveCamera): Place[] => {
+    const eye = camera.position, per = scale.value / dense();
+    side.setFromMatrixColumn(camera.matrixWorld, 0); picture.setFromProjectionMatrix(view);
     /** Where a spot is in the picture, from -1 to 1, or null when it isn't in it. */
     const inView = (x: number, y: number, z: number) => { p.set(x, y, z, 1).applyMatrix4(view); return p.w > 1 && Math.abs(p.x) < p.w * 0.99 && Math.abs(p.y) < p.w * 0.99 ? Math.max(Math.abs(p.x), Math.abs(p.y)) / p.w : null; };
-    type Choice = { street: number; s: number; size: number; away: number; step: number; had?: Name; worth: number };
+    type Choice = { street: number; s: number; away: number; step: number; had?: Name; worth: number };
     const choices: Choice[] = [];
     const weigh = (street: number, s: number, x: number, y: number, z: number, had?: Name) => {
       const away = Math.hypot(x - eye.x, y - eye.y, z - eye.z);
@@ -226,90 +234,91 @@ export function streetNamesOf({ facts, ground, scene, uniforms, defines, scale, 
       const off = inView(x, y, z);
       if (off === null) return;
       // Seen from the side, flat letters are low, so they are a little larger there.
-      const { wide, long, name } = streets[street], ideal = (SIZE * away) / per / (FLAT + (1 - FLAT) * Math.min(1, (eye.y - y) / away)), step = stepFor(ideal, wide, had?.step), word = wordFor(name);
+      const { wide, long, name } = streets[street], ideal = (SIZE * away) / per / (FLAT + ((1 - FLAT) * (eye.y - y)) / away), step = stepFor(ideal, wide, had?.step);
       if (step === null) return;
       // A short street gets smaller letters rather than none, and so does a name that hardly fits into the picture, as long as people can read them.
-      const least = Math.min(limitsOf(wide)[0], Math.max(TINY, ideal * 0.8));
+      const word = wordFor(name), least = Math.min(limitsOf(wide)[0], Math.max(TINY, ideal * 0.8));
       for (const less of [0, 1, 2]) {
         const size = sizeOf(step - less), half = (word.long * size) / 2;
         if (less && size < least) break;
         if (s - half < 0 || s + half > long) continue;
-        choices.push({ street, s, size, away, step: step - less, had, worth: 1.6 * Math.log2(wide) - 0.6 * Math.log2(away) - 0.7 * off * off - 0.3 * less - 0.4 * Math.abs(s / long - 0.5) + (had ? 1.2 : 0) });
+        choices.push({ street, s, away, step: step - less, had, worth: 1.6 * Math.log2(wide) - 0.6 * Math.log2(away) - 0.7 * off * off - 0.3 * less - 0.4 * Math.abs(s / long - 0.5) + (had ? 1.2 : 0) });
         if (half * camera.projectionMatrix.elements[0] < away / 2) break;
       }
     };
-    for (const [street, all] of old) for (const n of all) { const [x, z] = spotAt(streets[street], n.s); weigh(street, n.s, x, ground(x, z), z, n); }
-    for (const { street, s, x, y, z } of slots) if (Math.abs(x - eye.x) < RANGE && Math.abs(z - eye.z) < RANGE) weigh(street, s, x, y, z);
+    for (const n of names) if (n.stays) { const [x, z] = spotAt(streets[n.street], n.s); weigh(n.street, n.s, x, ground(x, z), z, n); }
+    slots.forEach(({ spots, ball }, street) => { if (picture.intersectsSphere(ball)) for (const { s, x, y, z } of spots) weigh(street, s, x, y, z); });
     choices.sort((a, b) => b.worth - a.worth);
-    const chosen: { choice: Choice; letters: Letter[]; turned: boolean }[] = [], where = new Map<string, Spot[]>(), taken = new Map<string, number[]>(), GRID = 40;
+    const chosen: Place[] = [], where = new Map<string, Spot[]>(), taken: { mid: Spot; half: number; room: number; letters: Letter[] }[] = [];
     let left = MOST / 2;
     for (const choice of choices) {
-      const { street, s, size, away, had } = choice, stays = had?.step === choice.step, there = streets[street], word = wordFor(there.name);
+      const { street, s, step, away, had } = choice, size = sizeOf(step), there = streets[street], word = wordFor(there.name), half = (word.long * size) / 2;
       if (word.letters.length > left) continue;
       const mid = spotAt(there, s), twins = where.get(there.name);
       const enough = THREE.MathUtils.lerp(CLEAR[0], CLEAR[1], THREE.MathUtils.smoothstep(away, AFAR[0], AFAR[1])) * (had ? STAYS : 1);
-      if (twins?.some((t) => far(t, mid) < AGAIN * size) || clearOf(street, s, (word.long * size) / 2, eye, Number(away < (PAINT[0] + PAINT[1]) / 2)) < enough) continue;
+      if (twins?.some((t) => far(t, mid) < AGAIN * size) || clearOf(street, s, half, eye, Number(away < (PAINT[0] + PAINT[1]) / 2)) < enough) continue;
       const [a, b] = [spotAt(there, s - size), spotAt(there, s + size)], right = ((b[0] - a[0]) * side.x + (b[1] - a[1]) * side.z) / (far(a, b) || 1), turned = had && Math.abs(right) < 0.17 ? had.turned : right < 0;
       const letters = lay(there, word, s, size, turned);
       if (!letters) continue;
       const ends = [letters[0], letters[letters.length - 1]];
-      if (!stays && ends.some((l) => inView(l.x, ground(l.x, l.z), l.z) === null)) continue;
+      if (had?.step !== step && ends.some((l) => inView(l.x, ground(l.x, l.z), l.z) === null)) continue;
       // Nothing may touch the letters of another name.
-      const room = size * 0.75, cellsOf = (x: number, z: number, r: number) => { const out: string[] = []; for (let i = Math.floor((x - r) / GRID); i <= Math.floor((x + r) / GRID); i++) for (let k = Math.floor((z - r) / GRID); k <= Math.floor((z + r) / GRID); k++) out.push(`${i} ${k}`); return out; };
-      if (letters.some((l) => cellsOf(l.x, l.z, room).some((c) => { const t = taken.get(c); if (t) for (let i = 0; i < t.length; i += 3) if (Math.hypot(t[i] - l.x, t[i + 1] - l.z) < t[i + 2] + room) return true; return false; }))) continue;
-      for (const l of letters) for (const c of cellsOf(l.x, l.z, room)) { const t = taken.get(c); if (t) t.push(l.x, l.z, room); else taken.set(c, [l.x, l.z, room]); }
+      const room = size * 0.75;
+      if (taken.some((t) => far(t.mid, mid) < t.half + half + 2 * (t.room + room) && t.letters.some((o) => letters.some((l) => Math.hypot(o.x - l.x, o.z - l.z) < t.room + room)))) continue;
+      taken.push({ mid, half, room, letters });
       if (twins) twins.push(mid); else where.set(there.name, [mid]);
       left -= word.letters.length;
-      chosen.push({ choice, letters, turned });
+      chosen.push({ street, s, step, turned, letters });
     }
     return chosen;
   };
 
-  /** Writes the letters of all names for the graphics card. */
-  const write = () => {
-    let o = 0;
-    names = names.filter((n) => { n.first = o; if (o + n.letters.length > MOST) return false; o += n.letters.length; return true; });
-    for (const { letters, step, first } of names) {
-      const size = sizeOf(step), half = size / 2;
-      letters.forEach(({ char, x, z, dx, dz }, i) => {
-        const k = first + i, { cell, wide } = cells.get(char)!, high = (u: number, v: number) => road(x + u, z + v, dx, dz);
-        lists.aSpot.setXYZ(k, x, high(0, 0), z);
-        lists.aRun.setXYZ(k, dx * size, high(dx * half, dz * half) - high(-dx * half, -dz * half), dz * size);
-        lists.aLean.setX(k, high(dz * half, -dx * half) - high(-dz * half, dx * half));
-        lists.aCell.setXYZW(k, ...cell); lists.aWide.setX(k, wide);
-      });
-    }
-    shape.instanceCount = o;
-    for (const a of Object.values(lists)) a.needsUpdate = true;
+  /** What the graphics card needs for a name. */
+  const marksOf = ({ letters, step }: Place) => {
+    const size = sizeOf(step), half = size / 2;
+    return Float32Array.from(letters.flatMap(({ char, x, z, dx, dz }) => {
+      const { cell, wide } = cells.get(char)!, high = (u: number, v: number) => road(x + u, z + v, dx, dz);
+      return [x, high(0, 0), z, dx * size, high(dx * half, dz * half) - high(-dx * half, -dz * half), dz * size, high(dz * half, -dx * half) - high(-dz * half, dx * half), ...cell, wide];
+    }));
   };
-  const same = (a: Name, b: { choice: { street: number; s: number; step: number }; turned: boolean }) => a.street === b.choice.street && a.s === b.choice.s && a.step === b.choice.step && a.turned === b.turned;
+  /** Puts the letters of all names into the list of the graphics card. */
+  const write = () => {
+    let many = 0;
+    names = names.filter((n) => { if (many + n.letters.length > MOST) return false; n.first = many; rows.array.set(n.marks, many * EACH); many += n.letters.length; return true; });
+    shape.instanceCount = many;
+    rows.clearUpdateRanges(); rows.addUpdateRange(0, many * EACH); rows.needsUpdate = true;
+  };
+  const same = (a: Place, b: Place) => a.street === b.street && a.s === b.s && a.step === b.step && a.turned === b.turned;
 
   return {
-    get on() { return on; },
     show(next: boolean) { on = next; moved = true; looked = -EVERY; },
     /** Comes with every picture. True while something still changes. */
     step(dt: number, camera: THREE.PerspectiveCamera) {
       if (!on && !names.length) return false;
       const now = performance.now();
       // The rest of the map comes in while names are there already.
-      if (on && now - asked >= LATER && (known?.walls !== walls() || known.trees !== trees())) { known = { walls: walls(), trees: trees() }; asked = now; moved = true; steep.clear(); horizon = horizonOf(known.walls, crownsNear(known.trees, ground, 0, 0, Infinity, streamed)); }
+      if (on && now - asked >= LATER && (known?.walls !== walls() || known.trees !== trees())) { known = { walls: walls(), trees: trees(), horizon: horizonOf(walls(), trees(), ground, streamed) }; steep.clear(); asked = now; moved = true; }
       view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
       if (!view.equals(seenFrom)) { seenFrom.copy(view); moved = true; }
+      let others = false, fading = false;
       if (moved && (now - looked >= EVERY || still)) {
         moved = false; looked = now;
         const next = on ? choose(camera) : [], fresh = next.filter((c) => !names.some((n) => same(n, c)));
         for (const n of names) n.stays = next.some((c) => same(n, c));
-        if (fresh.length) { names.push(...fresh.map(({ choice: { street, s, step }, letters, turned }) => ({ street, s, step, turned, letters, first: 0, seen: 0, stays: true }))); write(); }
+        names.push(...fresh.map((c) => ({ ...c, marks: marksOf(c), first: 0, seen: 0, stays: true })));
+        others = fresh.length > 0;
       }
-      let fading = false;
       for (const n of names) { const to = Number(n.stays); if (n.seen !== to) { n.seen = still ? to : Math.max(0, Math.min(1, n.seen + Math.sign(to - n.seen) * (dt / FADE))); fading = true; } }
-      if (names.some((n) => !n.stays && !n.seen)) { names = names.filter((n) => n.stays || n.seen); write(); }
-      if (fading) { for (const { first, letters, seen } of names) for (let i = 0; i < letters.length; i++) aShow.setX(first + i, seen * seen * (3 - 2 * seen)); aShow.needsUpdate = true; }
+      if (names.some((n) => !n.stays && !n.seen)) { names = names.filter((n) => n.stays || n.seen); others = true; }
+      if (others) write();
+      if (fading) { for (const { first, letters, seen } of names) aShow.array.fill(seen * seen * (3 - 2 * seen), first, first + letters.length); aShow.needsUpdate = true; }
       mesh.visible = names.length > 0;
+      // What hides the streets takes some megabytes, and is worked out again within a moment.
+      if (!on && !names.length) { known = null; asked = -LATER; steep.clear(); }
       return fading || moved;
     },
     /** The names in the picture, for tests and pictures. */
-    shown: () => names.filter((n) => n.stays).map(({ street, letters, step }) => ({ name: streets[street].name, size: sizeOf(step), letters: letters.length })),
+    shown: () => names.filter((n) => n.stays).map(({ street, step }) => ({ name: streets[street].name, size: sizeOf(step) })),
     dispose() { mesh.removeFromParent(); for (const t of [quad, shape, ink, texture]) t.dispose(); },
   };
 }

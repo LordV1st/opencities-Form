@@ -56,7 +56,7 @@ test("letters keep their size until another one fits better, and never get much 
 });
 
 test("houses hide a spot from their side only, and a crown hides what is below it", () => {
-  const house = blockOf("w1", [[10, -5], [20, -5], [20, 5], [10, 5]].map(([x, y]) => new THREE.Vector2(x, y)), 0, 10), horizon = horizonOf([house], [{ x: -30, y: 6, z: 0, wide: 5, high: 5 }]);
+  const house = blockOf("w1", [[10, -5], [20, -5], [20, 5], [10, 5]].map(([x, y]) => new THREE.Vector2(x, y)), 0, 10), horizon = horizonOf([house], Int16Array.from([-60, 0, 90]), () => 0);
   assert.equal(horizon(0, 0, 0, 1, 0)[0], 1, "10 m high and 10 m away");
   assert.equal(horizon(0, 0, 0, 0, 1)[0], 0);
   const [houses, all] = horizon(0, 0, 0, -1, 0);

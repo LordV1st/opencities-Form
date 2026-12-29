@@ -569,7 +569,7 @@ if (what === "strassen") {
   await page.evaluate(() => { location.hash = "blick=51.8255,8.1435,0,9000,0.9,5"; });
   await wait(1500); await calm();
   await press("#names");
-  await page.waitForFunction(() => /näher heran/.test(document.querySelector("#toast").textContent), null, { timeout: 30_000 }).catch(() => wrong.push("From far away, the page doesn't say why there are no names"));
+  await page.waitForFunction(() => /Näher heran/.test(document.querySelector("#toast").textContent), null, { timeout: 30_000 }).catch(() => wrong.push("From far away, the page doesn't say why there are no names"));
   await finish((w) => !/^500: .*road-facts|status of 500|road-facts\.json could not be loaded/.test(w));
 }
 

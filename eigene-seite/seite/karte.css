@@ -83,7 +83,7 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 #looks{display:none;gap:8px}
 #tools.open #looks{display:grid}
 #tools #look[aria-expanded=true]{background:var(--gold)}
-#tools #names[aria-pressed=true]{background:var(--gold);box-shadow:inset 0 0 0 2px var(--ink),var(--shade)}
+#tools [aria-pressed=true]{background:var(--gold);box-shadow:inset 0 0 0 2px var(--ink),var(--shade)}
 #in,#out{height:46px!important}
 #here{font-size:12px!important}
 #tools #here[data-state=follows]{background:var(--gold)}
