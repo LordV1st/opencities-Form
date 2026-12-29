@@ -1,6 +1,7 @@
 // Run with: node --test eigene-seite/
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
+import { registerHooks } from "node:module";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { MeshoptDecoder } from "meshoptimizer";
@@ -129,11 +130,17 @@ test("nearly every report has its square, and no square is lost at the edge of t
 });
 
 test("the theme shows one animal or all of them, and says what each color means", async () => {
+  // `bauen.mjs` gives the page the address of each picture.
+  registerHooks({ resolve: (what, about, next) => (what === "oelde:tierbilder" ? { url: `data:text/javascript,export default ${encodeURIComponent(JSON.stringify(Object.fromEntries(all.map(({ id }) => [id, `${id}.webp`]))))}`, shortCircuit: true } : next(what, about)) });
   const { tiere } = await import("./seite/themen/tiere.js"), laid = [], city = { areas: async ({ list }) => { if (list !== undefined) laid.push(list); }, border: async ({ on }) => laid.push(on), select() {} }, room = { wide: 1.6, up: 40, free: 0.8 };
   const helpers = { refresh() {}, look() {}, visit() {} }, panel = () => tiere.panel(city, helpers), press = (list, name) => list.find((b) => b.name === name).press();
   const found = await tiere.entries();
   assert.equal(found.length, 12);
   for (const [asked, id] of [["Eule", "schleiereule"], ["Schmetterling", "tagpfauenauge"], ["Rehe", "reh"], ["Fischreiher", "graureiher"]]) assert.equal(search(found, asked)[0]?.inside, id, asked);
+  // The search is there before the pictures. Until those come, nobody asks for one that has no address.
+  assert.deepEqual(panel().pictures, []); assert.match(panel().text, /werden geladen/);
+  await tiere.on(city);
+  assert.deepEqual(panel().pictures.map((p) => p.picture), all.map(({ id }) => `${id}.webp`));
   // An animal with squares, seen from far enough away that all of them fit.
   const { opens, poseIn } = await tiere.visit(city, "igel");
   assert.equal(opens.animal.id, "igel"); assert.ok(poseIn(room).distance > 3500);

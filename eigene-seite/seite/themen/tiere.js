@@ -2,7 +2,7 @@ import { lazy, TAP } from "../bau.js";
 import { around } from "../blick.js";
 import { aboutModel, areasOf, cardOf, collections, inSquare, KINDS, noteOf, squaresOf, STEPS } from "../tiere.js";
 
-let /** All animals with how often they were reported, once they are here. */ all = [], squares = [], from = null, pictures = {}, on = false, /** Which animals people chose to see, from KINDS. */ kind = "alle", /** The one that they chose, or null. */ one = null;
+let /** All animals with how often they were reported, once they are here. */ all = [], squares = [], from = null, /** The address of each picture, once they are here. */ pictures = null, on = false, /** Which animals people chose to see, from KINDS. */ kind = "alle", /** The one that they chose, or null. */ one = null;
 const shown = () => (kind === "alle" ? all : all.filter((a) => a.kind === kind)), areas = () => areasOf(squares, one ? [one] : shown());
 // `bauen.mjs` puts the map's center and what it draws into KARTE.
 const wanted = lazy(async () => {
@@ -26,9 +26,9 @@ export const tiere = {
   near: ({ within, distance }) => (distance > 900 && distance < 7000 && within("Straße") < 8 ? 0.55 : 0),
   over: ({ above }) => above(8000),
   panel: (city, { refresh, visit, look }) => ({
-    text: all.length ? `Diese Tiere wurden in Oelde gemeldet. Ein Bild ${TAP}, dann zeigt die Karte, wo.` : "Die Tiere werden geladen …",
+    text: pictures ? `Diese Tiere wurden in Oelde gemeldet. Ein Bild ${TAP}, dann zeigt die Karte, wo.` : "Die Tiere werden geladen …",
     choices: Object.entries(KINDS).map(([key, name]) => ({ name, pressed: key === kind && !one, press: () => { if ((key === kind && !one) || !all.length) return; kind = key; one = null; city.select(null); void lay(city); refresh(); look(); } })),
-    pictures: shown().map((a) => ({ name: a.name, picture: pictures[a.id], pressed: a === one, press: () => visit(a.id) })),
+    pictures: (pictures ? shown() : []).map((a) => ({ name: a.name, picture: pictures[a.id], pressed: a === one, press: () => visit(a.id) })),
     // No more than nine animals have squares.
     legend: nowhere() ? [] : STEPS.slice(0, one ? undefined : -1).map(({ least, color, name }) => ({ color, name: `${name} ${one ? (least > 1 ? "Meldungen" : "Meldung") : least > 1 ? "Tiere" : "Tier"} im Feld` })),
     note: from ? noteOf(from) : undefined,
