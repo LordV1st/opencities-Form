@@ -25,7 +25,7 @@ async function syntax() {
 }
 function run([command, ...args]) {
   return new Promise((done) => {
-    const child = spawn(command, args, { cwd: root, shell: process.platform === "win32" }), out = [];
+    const child = spawn(command, args, { cwd: root, shell: process.platform === "win32", env: { ...process.env, NODE_OPTIONS: "--test-reporter=spec" } }), out = [];
     for (const stream of [child.stdout, child.stderr]) stream.on("data", (d) => out.push(d));
     child.on("error", (error) => done({ ok: false, text: error.message }));
     child.on("close", (code) => done({ ok: code === 0, text: Buffer.concat(out).toString("utf8").trim() }));
@@ -48,7 +48,7 @@ const results = await Promise.all(Object.entries(CHECKS).map(async ([name, check
   return { ok, name, line, text };
 }));
 /** What went wrong, without the hundreds of tests that passed. */
-const short = (text) => { const lines = text.split("\n"), from = lines.findIndex((l) => /failing tests:|^not ok/.test(l)); return (from < 0 ? lines : lines.slice(from)).slice(0, 200).join("\n"); };
+const short = (text) => text.split("\n").filter((line) => !/^\s*(✔|ℹ)/.test(line)).slice(0, 200).join("\n").trim();
 const bad = results.filter((r) => !r.ok);
 for (const { name, text } of bad) console.log(`\n${name}:\n${short(text)}`);
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${results.map((r) => `- ${r.line}`).join("\n")}\n${bad.map((r) => `\n### ${r.name}\n\n\`\`\`text\n${short(r.text)}\n\`\`\`\n`).join("")}`);

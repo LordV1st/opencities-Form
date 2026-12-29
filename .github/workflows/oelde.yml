@@ -47,7 +47,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright-core install --only-shell chromium
+      - run: npx playwright-core install chromium
       - run: node eigene-seite/kacheln.mjs
       - run: node site/scripts/prepare.mjs de/oelde
       - run: node eigene-seite/bauen.mjs --ordner --ohne=a2

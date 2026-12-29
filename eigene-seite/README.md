@@ -57,6 +57,34 @@ Impressum und Datenschutzhinweis sind sorgfältig vorbereitete Entwürfe und kei
 5. `node eigene-seite/pruefen.mjs handy`, danach dasselbe mit `quer`, `computer`, `standort`, `laden`, `tageszeit`, `tastatur`, `anhalten`, `foto`, `post`, `strassen`, `flug`, `himmel`, `gehen` und `tiere`. Bei neuen Ladesäulen, Bäumen oder Häusern auch `naeher`, das sagt, wo beim Entfernen von einer Säule etwas im Weg steht. `nah wind`, `nah solar` und `nah strom` sagen dasselbe für den Knopf „Heranzoomen“ jedes Windrads, jeder Solaranlage und jedes Strommasts. Der Befehl benutzt die Seite wie ein Besucher, macht Bilder und meldet Fehler, fremde Server, gespeicherte Daten und zu kleine Knöpfe. `tastatur` geht nur mit Tabulator, Eingabe und Escape über die Seite und meldet, wo jemand dabei seine Stelle verliert. Mit `GERAET=handy` davor läuft es am Smartphone, `tageszeit` auch. `mitfahren` fährt mit Zug, Bus und Auto, und `tv` sieht sich den TV-Modus an. `anhalten` prüft, ob nach „Bewegung anhalten“ wirklich nichts mehr auf der Karte weiterläuft und ob zu Fuß kurzes Tippen reicht.
 6. Sieht die Innenstadt anders aus: `node eigene-seite/pruefen.mjs vorschau` und noch einmal bauen. Das erneuert das Bild, das beim Laden und bei geteilten Links erscheint.
 
+## Automatisch prüfen
+
+GitHub prüft jeden Stand, den ein Thread auf einen Zweig `claude/…` hochlädt. Das Ergebnis steht unter [Actions](https://github.com/LordV1st/opencities-Form/actions) und als Haken oder Kreuz neben dem Commit. Was geprüft wird, steht in `.github/workflows/oelde.yml`:
+
+- **Schnell:** `node eigene-seite/schnell.mjs`, acht Prüfungen in rund drei Minuten. Der Befehl läuft auch auf dem eigenen Rechner und braucht dort gut eine Minute. Er findet auch Reste von Konflikten und Programme, die sich nicht lesen lassen.
+- **Browser:** `pruefen.mjs` in den Arten, die dort unter `arten` stehen. Fällt eine durch, liegen ihre Bilder drei Tage lang unten auf der Seite des Laufs.
+
+Gut zu wissen:
+
+- **Nur Programm und Karte lösen eine Prüfung aus,** reine Textänderungen nicht. Ein neuer Stand bricht den Lauf des vorigen ab.
+- **Die Kacheln sind zu groß für git.** `node eigene-seite/kacheln.mjs` holt sie von der öffentlichen Seite, in wenigen Sekunden. Gibt es neue erst auf einer Vorschau, nimmt der Befehl deren Adresse.
+- **Es kostet nichts, solange das Repository öffentlich ist.** Dann begrenzt GitHub im kostenlosen Abo nur, dass höchstens 20 Prüfungen zugleich laufen und gespeicherte Bilder zusammen 500 MB haben. Wäre es privat, gäbe es nur ein Guthaben für rund 2.000 Minuten im Monat, und die Prüfungen im Browser müssten seltener laufen ([Preise](https://docs.github.com/en/billing/concepts/product-billing/github-actions), [Grenzen](https://docs.github.com/en/actions/reference/limits), gelesen am 29. Dezember 2026).
+- **Die Rechner von GitHub haben keine Grafikkarte.** Zeiten sagen dort nichts über echte Geräte.
+
+## Zweige zusammenführen
+
+```sh
+git fetch origin
+node eigene-seite/mischen.mjs origin/claude/project-thread-yqdv6o
+```
+
+Der Befehl mischt den Zweig mit [mergiraf](https://mergiraf.org) in den eigenen. Es kennt die Sprache einer Datei und löst Konflikte, bei denen zwei Threads an derselben Stelle Verschiedenes ergänzt haben. An 285 früheren Zusammenführungen blieben damit 299 statt 503 Programmdateien offen. Beim ersten Mal baut der Befehl das Programm, das dauert eine Minute und braucht Rust.
+
+1. **Offene Dateien von Hand lösen.** Der Befehl nennt sie. Bei `scene.json` die Seite mit dem neueren Boden, den neueren Straßen oder Dächern ganz nehmen, danach `npm run apart -- places/de/oelde`. CSS und Markdown kennt mergiraf nicht.
+2. **Gelöste Dateien noch einmal lesen.** Der Befehl nennt auch sie. mergiraf weiß nicht, was gemeint war: Von 212 gelösten Dateien war eine danach kaputt.
+3. **`node eigene-seite/schnell.mjs`** muss bestehen. War nichts offen, läuft es von selbst.
+4. **Einchecken.** Der Befehl tut das nie selbst.
+
 ## Live-Daten
 
 Was sich laufend ändert, holt nicht der Browser beim Anbieter, sondern ein kleines Programm bei Cloudflare, `live/worker.js`. Es fragt jeden Anbieter für alle Besucher nur einmal, merkt sich die Antwort kurz und gibt sie unter `/live/NAME` weiter. So sieht kein Anbieter, wer die Karte benutzt. Der Datenschutzhinweis verspricht das, also darf nie etwas über einen Besucher in eine Frage an einen Anbieter.
