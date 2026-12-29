@@ -2244,7 +2244,7 @@ if (what !== "quer") {
   await page.fill("#q", "Bahnhof");
   await page.waitForSelector("#hits li");
   // With the arrow keys, as people without a mouse do it.
-  const steps = await page.evaluate(() => [...document.querySelectorAll("#hits li")].findIndex((li) => /Haltestelle/.test(li.textContent)));
+  const steps = await page.evaluate(() => [...document.querySelectorAll("#hits li span")].findIndex((kind) => /^Haltestelle/.test(kind.textContent)));
   for (let i = 0; i < steps; i++) await page.press("#q", "ArrowDown");
   const chosen = await page.textContent("#hits li[aria-selected=true] b");
   await page.press("#q", "Enter");
@@ -2559,6 +2559,7 @@ if (what !== "computer") {
   const [before, twice, up, card] = await page.evaluate(async () => {
     const c = document.querySelector("#city canvas"), r = c.getBoundingClientRect(), x = r.left + r.width * 0.4, y = r.top + r.height * 0.6, pause = (ms) => new Promise((done) => setTimeout(done, ms));
     const go = (type, up = 0) => c.dispatchEvent(new PointerEvent(type, { pointerId: 7, pointerType: "touch", isPrimary: true, bubbles: true, buttons: 1, clientX: x, clientY: y - up })), tap = () => { go("pointerdown"); go("pointerup"); }, far = () => window.oelde.gaze().goal.distance;
+    const card = () => document.querySelector("#sheet.card:not([hidden]) #title")?.textContent, open = card();
     c.setPointerCapture = () => {};
     window.oelde.setCamera({ at: window.oelde.gaze().goal.at, facing: 0, distance: 900, rise: 0.9, lift: 0 });
     await pause(1500);
@@ -2567,9 +2568,9 @@ if (what !== "computer") {
     await pause(1000);
     tap(); go("pointerdown"); for (let i = 1; i <= 10; i++) go("pointermove", i * 10); go("pointerup", 100); said.push(far());
     await pause(1000);
-    return [...said, Boolean(document.querySelector("#sheet.card:not([hidden])"))];
+    return [...said, card() !== open];
   });
-  expect(twice < before * 0.65 && up > twice * 1.5 && !card, `Two quick taps go from ${before.toFixed(0)} m to ${twice.toFixed(0)} m, and a finger that moves up to ${up.toFixed(0)} m${card ? ", and a card opens" : ""}`);
+  expect(twice < before * 0.65 && up > twice * 1.5 && !card, `Two quick taps go from ${before.toFixed(0)} m to ${twice.toFixed(0)} m, and a finger that moves up to ${up.toFixed(0)} m${card ? ", and another card opens" : ""}`);
   expect(await page.evaluate(() => !document.querySelector("#in").offsetParent && document.querySelector("#looks").contains(document.querySelector("#in"))), "The buttons to zoom take room on a phone");
 }
 // On a phone the map is free now. With "Ansicht" open, there are as many buttons as there can be.

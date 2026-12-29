@@ -13,7 +13,7 @@ const browser = (first = "") => {
     addEventListener: (what, then) => { hears[what] = then; },
     location: { get hash() { return entries[at].hash; }, pathname: "/", search: "" },
     history: { get state() { return entries[at].state; }, replaceState: (state, _, url) => { entries[at] = { state, hash: hashOf(url) }; }, pushState: (state, _, url) => { const hash = hashOf(url); entries.splice(++at, Infinity, { state, hash }); }, go: (by) => setTimeout(go, 5, at + by) },
-    press: () => go(at - 1), follow: (hash) => { entries.splice(++at, Infinity, { state: null, hash }); say("popstate"); say("hashchange"); }, get at() { return at; },
+    press: () => go(at - 1), follow: (hash, busy = () => {}) => { entries.splice(++at, Infinity, { state: null, hash }); say("popstate"); busy(); say("hashchange"); }, get at() { return at; },
   };
   return on;
 };
@@ -42,6 +42,17 @@ test("what people close with its own button needs no way back any more", (t) => 
   // Something else opens before the browser has gone back.
   page.change("card"); page.open.length = 0; page.change("theme");
   assert.deepEqual([page.open, on.at], [["theme"], 1]);
+});
+test("a link keeps its address until the page has read it, however busy the phone is", (t) => {
+  const on = browser(), page = pageOn(t, on, () => "blick=1");
+  page.change("card"); page.wait(3000);
+  on.follow("#burg", () => page.wait(1000));
+  assert.deepEqual(page.visits, ["#burg"]);
+  page.wait(2000);
+  assert.equal(on.location.hash, "#blick=1");
+  // Without the second event, the page counts on by itself.
+  on.entries[on.at].state = null; page.wait(4000); page.change("card", "theme");
+  assert.equal(on.entries[on.at].state.depth, 2);
 });
 test("what opened last closes first, whatever the page names first", (t) => {
   const on = browser(), page = pageOn(t, on);
