@@ -760,10 +760,11 @@ let afoot = true, reads = false, reader = 0;
 const read = () => {
   if (fotos?.on) return;
   const seen = { at: [CENTER[0] - me.at.z / 111320, CENTER[1] + me.at.x / WIDE], facing: (-me.facing() * 180) / Math.PI };
-  // Whoever runs past keeps seeing themselves.
-  const now = Boolean(afoot && (reads || me.speed() < 3) && active?.reads?.(city, seen));
+  // Whoever walks past keeps seeing themselves. The slowest step is 1.2 meters a second.
+  const now = Boolean(afoot && (reads || me.speed() < 0.6) && active?.reads?.(city, seen));
   if (now === reads) return;
   reads = now;
+  document.body.classList.toggle("reads", now);
   me.eyes(now); me.look(0, now ? -40 : 40);
 };
 /** Puts someone on the street in the middle of the map, or beside a place from its card. Then they look at that place. Whoever sets out near the `front` of a theme starts right there. */
@@ -791,13 +792,13 @@ const setOut = async (spot) => {
     void guide.start(city, me);
     read(); reader = setInterval(read, 300);
     say();
-    hint(mouse ? "Mit den Pfeiltasten gehen, mit der Maus ziehen zum Umsehen, Leertaste zum Springen" : "Links steuern, rechts ziehen zum Umsehen", 9000);
+    hint(mouse ? "Mit den Pfeiltasten gehen, mit der Maus ziehen zum Umsehen, Leertaste zum Springen" : "Links steuern, ganz außen rennt die Figur. Rechts ziehen zum Umsehen", 9000);
     $(mouse ? "walk" : "away").focus({ preventScroll: true });
   } catch (error) { console.error(error); say("Hier hat das Loslaufen nicht geklappt. Bitte an einer anderen Stelle versuchen."); setTimeout(() => say(), 3500); }
   $("go").disabled = $("here").disabled = $("photos").disabled = false;
 };
 $("go").onclick = () => setOut();
-const leave = () => { me = null; reads = false; clearInterval(reader); guide.stop(); city.leave(); roaming(false); showChips(); mark(-1); hint(); $("go").focus({ preventScroll: true }); };
+const leave = () => { me = null; reads = false; document.body.classList.remove("reads"); clearInterval(reader); guide.stop(); city.leave(); roaming(false); showChips(); mark(-1); hint(); $("go").focus({ preventScroll: true }); };
 $("away").onclick = leave;
 const pressWay = (way) => [...$("ways").children].forEach((b) => b.setAttribute("aria-pressed", b.dataset.way === way));
 WAYS.forEach(([way, name]) => {
@@ -844,7 +845,7 @@ const lean = (e) => {
 const upright = () => { clearTimeout(soon); stick = null; $("pad").firstElementChild.style.transform = ""; me?.push(0, 0); };
 /** Whether an arrow turns the view instead of going there. */
 const looks = (way) => STEPS[way][0] !== 0 && !steers;
-/** Goes where an arrow points. From 0.92 on people run, which is too far for a tap. */
+/** Goes where an arrow points. A tap on it lasts 400 ms, which is one long step. */
 const walk = (way) => { const [side, ahead] = STEPS[way]; me?.push(side * 0.9, (ahead || 1) * 0.9); };
 const step = (way) => { if (looks(way)) return lookOver(STEPS[way][0], 0); clearTimeout(soon); walk(way); soon = setTimeout(upright, 400); };
 /** The finger stays longer than a tap, or moves away, so it isn't one. */
@@ -902,7 +903,7 @@ else {
   loading();
   const first = linked();
   mountCity("#city", {
-    place: PLACE, base: "places", closest: NEAR, label: "3D-Karte von Oelde. Pfeiltasten verschieben, mit Umschalt drehen und neigen, Plus und Minus zoomen. Die Eingabetaste öffnet, was in der Mitte liegt.",
+    place: PLACE, base: "places", closest: NEAR, gentle: true, label: "3D-Karte von Oelde. Pfeiltasten verschieben, mit Umschalt drehen und neigen, Plus und Minus zoomen. Die Eingabetaste öffnet, was in der Mitte liegt.",
     ownCredit: true, busNote: "Beispielfahrplan, keine Echtzeit", busClose: "Schließen", busRide: calm ? undefined : { name: "Mitfahren", press: (trip) => { const bus = busNow(city, trip); if (bus) void visitIn(mit, bus); } }, camera: first?.pose, onPick: picked, onStreet, onStop, onTap, stopsWithLines: true, time: daytime.sun, ...hears, onShaft: (ride) => active?.moved?.(ride), onFind: (find) => { touch.held = true; active?.grab?.(find); }, onError: failed,
     onBuses: () => arrived("buses"), onLayer: arrived,
     onReady: (view) => {

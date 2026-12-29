@@ -122,6 +122,9 @@ body:has(#toast:not(:empty)) #hint{opacity:0}
 #moves{right:calc(14px + env(safe-area-inset-right));display:grid;gap:8px}
 #moves button{min-height:56px}
 .roams #hint{bottom:160px}
+/* What people read stands in the middle, such as the year on a pillar. So the words go beside the small map. */
+@media (max-width:899px){.roams.reads #hint{top:calc(98px + env(safe-area-inset-top));bottom:auto;right:138px;max-width:calc(100% - 148px)}}
+@media (max-width:359px){.roams.reads #hint{top:calc(150px + env(safe-area-inset-top));right:10px;max-width:calc(100% - 20px)}}
 /* An open sheet lies over the bottom of the map, so there is only room below the search. */
 body:has(#sheet.low:not([hidden])) #hint{top:calc(118px + env(safe-area-inset-top));bottom:auto!important;left:10px;right:78px;max-width:calc(100% - 88px)}
 

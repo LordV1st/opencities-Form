@@ -1,10 +1,10 @@
-// Packs whoever roams the map, from what people.py made, as the files that `loadAvatar` in engine/explore/avatar.ts reads: the figure in two sizes, and how it stands, runs and jumps.
+// Packs whoever roams the map, from what people.py made, as the files that `loadAvatar` in engine/explore/avatar.ts reads: the figure in two sizes, and how it stands, walks, runs and jumps.
 //   python people.py you && node site/scripts/art/people/figure.mjs
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Matrix4, Quaternion, Vector3 } from "three";
-import { bodyOf, BONES, CARRIES, NUMBERS, poseOf } from "../../../../packages/opencities/src/engine/people-pose.ts";
+import { bodyOf, BONES, CARRIES, NUMBERS, poseOf, STRIDE } from "../../../../packages/opencities/src/engine/people-pose.ts";
 import { read, sheet } from "./made.mjs";
 import { jump, run } from "./moves.mjs";
 
@@ -14,13 +14,13 @@ const SIZES = { figur: 2048, "figur-klein": 1024 };
 
 const { figure, shapes: [{ corners, lists: [spots, ways, uv, joints, holds], index }] } = read("you"), body = bodyOf(figure);
 
-/** The turn of every joint, and where the hips are, while someone stands and breathes. */
-function standing(time, look) {
-  const rows = new Float32Array(NUMBERS), spots = poseOf(body, { gone: 0, walk: 0, time, seed: 0, look }, rows);
+/** The turn of every joint, and where the hips are. Without more, someone just stands. */
+function doing(act) {
+  const rows = new Float32Array(NUMBERS), spots = poseOf(body, { gone: 0, walk: 0, time: 0, seed: 0, ...act }, rows);
   return { spots, turns: CARRIES.map((_, j) => new Quaternion().setFromRotationMatrix(new Matrix4().set(...rows.subarray(j * 12, j * 12 + 12), 0, 0, 0, 1))) };
 }
 /** As it is loaded, the figure stands with its arms down and no bone is turned. New gear is fitted to it like that. */
-const rest = standing(0), from = rest.turns.map((q) => q.clone().invert());
+const rest = doing(), from = rest.turns.map((q) => q.clone().invert());
 
 /** A glTF Binary file, from what it describes and the lists it holds. */
 function glb(what) {
@@ -78,10 +78,14 @@ function clip(name, keys) {
 }
 
 /** Breathing and shifting the weight take 10 and 3 turns until both are where they began. Now and then they look around. */
-const LONG = (2 * Math.PI) / 0.15, IDLE = 100, glance = (t) => 0.32 * Math.sin((2 * Math.PI * t) / LONG) ** 3 - 0.24 * Math.sin((6 * Math.PI * t) / LONG + 0.5) ** 5;
-const idle = Array.from({ length: IDLE + 1 }, (_, i) => { const time = (i / IDLE) * LONG, { spots, turns } = standing(time, [glance(time) - glance(0), 0.03 * Math.sin((4 * Math.PI * time) / LONG)]); return { time, hips: spots[0], turns }; });
+const LONG = (2 * Math.PI) / 0.15, glance = (t) => 0.32 * Math.sin((2 * Math.PI * t) / LONG) ** 3 - 0.24 * Math.sin((6 * Math.PI * t) / LONG + 0.5) ** 5;
+/** The keys of a clip that takes `long` seconds, from what someone does at each of `count` moments. */
+const keysOf = (count, long, act) => Array.from({ length: count + 1 }, (_, i) => { const time = (i / count) * long, { spots, turns } = doing(act(time)); return { time, hips: spots[0], turns }; });
+const idle = keysOf(100, LONG, (time) => ({ time, look: [glance(time) - glance(0), 0.03 * Math.sin((4 * Math.PI * time) / LONG)] }));
+/** Two steps in a second, as the other people walk. */
+const walk = keysOf(28, 1, (time) => ({ gone: time * STRIDE * figure.tall, walk: 1 }));
 
 mkdirSync(join(out, "clips"), { recursive: true });
 const write = (file, data) => { writeFileSync(join(out, file), data); console.log(`${file}: ${(data.length / 1024).toFixed(0)} KB`); };
 for (const [name, side] of Object.entries(SIZES)) write(`${name}.glb`, person(await sheet("you", side, 78)));
-for (const [name, keys] of Object.entries({ idle, run: run(body), jump: jump(body) })) write(`clips/${name}.glb`, clip(name, keys));
+for (const [name, keys] of Object.entries({ idle, walk, run: run(body), jump: jump(body) })) write(`clips/${name}.glb`, clip(name, keys));

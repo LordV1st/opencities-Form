@@ -3,13 +3,15 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { LEAP } from "../people-pose.ts";
 import { avatarVertex, personFragment } from "../people-shaders.ts";
 import { gearOf } from "./gear/index.ts";
+import { RUNNING, WALKING } from "./gait.ts";
 import type { Worn } from "./kit.ts";
 import { poseOf } from "./gear/pose.ts";
 import { jetsOf } from "./jets.ts";
 import { type Floor, shadeOf } from "./shade.ts";
 import type { Skin } from "./streets.ts";
 
-export type Clip = "idle" | "run" | "jump";
+export type Clip = "idle" | "run" | "jump" | "walk";
+/** What every avatar has. Walking is for pages that let people go slowly. */
 const CLIPS: Clip[] = ["idle", "run", "jump"];
 /** How many meters away others see its shadow as it is, and not only as a spot. */
 const SHAPED = 70;
@@ -24,10 +26,10 @@ function wear(outfit: THREE.Object3D, head: THREE.Object3D) {
   face.bind(new THREE.Skeleton(face.skeleton.bones.map((b) => bones.get(b.name)!), face.skeleton.boneInverses), face.bindMatrix);
 }
 
-/** A person, about 1.7 meters tall. Every avatar has the same skeleton, so one set of movements fits all of them. A name such as "a+astronaut" puts person "a" in another outfit. They get the same light as the other people on the map, from `skin`, and what they ride or wear gets it from `lampOf`. `shelf` holds files that several people share. */
-export async function loadAvatar(folder: string, name: string, renderer: THREE.WebGLRenderer, skin: Skin, shelf?: { get(url: string): Promise<{ scene: THREE.Object3D; animations: THREE.AnimationClip[] }> }) {
-  const loader = new GLTFLoader(), read = (url: string) => shelf?.get(url) ?? loader.loadAsync(url), [person, outfit] = name.split("+");
-  const [{ scene: body }, head, ...clips] = await Promise.all([read(`${folder}/${outfit ? `outfits/${outfit}` : person}.glb`), outfit ? read(`${folder}/heads/${person}.glb`) : null, ...CLIPS.map((c) => read(`${folder}/clips/${c}.glb`))]);
+/** A person, about 1.7 meters tall. Every avatar has the same skeleton, so one set of movements fits all of them. A name such as "a+astronaut" puts person "a" in another outfit. They get the same light as the other people on the map, from `skin`, and what they ride or wear gets it from `lampOf`. `shelf` holds files that several people share. With `walks`, they also have a clip for walking. */
+export async function loadAvatar(folder: string, name: string, renderer: THREE.WebGLRenderer, skin: Skin, shelf?: { get(url: string): Promise<{ scene: THREE.Object3D; animations: THREE.AnimationClip[] }> }, walks = false) {
+  const moves: Clip[] = walks ? [...CLIPS, "walk"] : CLIPS, loader = new GLTFLoader(), read = (url: string) => shelf?.get(url) ?? loader.loadAsync(url), [person, outfit] = name.split("+");
+  const [{ scene: body }, head, ...clips] = await Promise.all([read(`${folder}/${outfit ? `outfits/${outfit}` : person}.glb`), outfit ? read(`${folder}/heads/${person}.glb`) : null, ...moves.map((c) => read(`${folder}/clips/${c}.glb`))]);
   if (head) wear(body, head.scene);
   const group = new THREE.Group(), owned: { dispose: () => void }[] = [];
   body.traverse((o) => {
@@ -62,7 +64,7 @@ export async function loadAvatar(folder: string, name: string, renderer: THREE.W
   middle.rotation.order = "ZXY";
   const shade = shadeOf(body, skin);
   group.add(middle, dot, shade.mesh);
-  const mixer = new THREE.AnimationMixer(body), actions = Object.fromEntries(CLIPS.map((c, i) => [c, mixer.clipAction(clips[i].animations[0])])) as Record<Clip, THREE.AnimationAction>;
+  const mixer = new THREE.AnimationMixer(body), actions = Object.fromEntries(moves.map((c, i) => [c, mixer.clipAction(clips[i].animations[0])])) as Record<Clip, THREE.AnimationAction>;
   let now: Clip = "idle", landing = 0, left = 0, open = 0, tilt = 0, hovering = false, wearing = false, worn = 0, power = 0, burn = 0, nose = 0, tip = 0, lean = 0, bend = 0, bent = 0, seat: Seat | null = null, owed = 0, up = 0, pace = 0;
   actions.idle.play();
   const change = (clip: Clip) => {
@@ -109,6 +111,13 @@ export async function loadAvatar(folder: string, name: string, renderer: THREE.W
       landing = 0;
       actions[clip].timeScale = speed;
       change(clip);
+    },
+    /** Goes at so many meters per second, on the way to the speed that someone `asks` for: walking when that is slow, and running otherwise. */
+    go(speed: number, asks: number) {
+      // Around the speed where one turns into the other, they stay with what they do.
+      if (asks < (now === "walk" ? 2.6 : 2.1)) this.play("walk", Math.max(0.5, speed / WALKING));
+      // Feet that kept up with the ground at any speed would blur.
+      else this.play("run", Math.min(2.3, Math.max(0.6, (speed / RUNNING) ** 0.6)), Math.min(0.12, 0.012 * speed - 0.1));
     },
     /** In the air. `rise` goes from 1 at the start of a jump to 0 at the top, and `high` is how far below the ground is. */
     fly(rise: number, high: number) {
