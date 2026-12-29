@@ -2844,13 +2844,18 @@ await tap(place);
 await page.waitForFunction((was) => !document.querySelector("#plan").classList.contains("large") && document.querySelector("#street").textContent !== was, stood, { timeout: 60_000 }).catch(() => wrong.push(`A tap on the large map leads nowhere, still "${stood}"`));
 // The way back of the browser ends the look through the phone first, and the person still walks.
 if (await page.evaluate(() => document.querySelector("#gaze").getClientRects().length > 0)) {
+  // This browser has no compass, so the page may read one and hears a phone that someone holds upright.
+  await context.grantPermissions(["accelerometer", "gyroscope", "magnetometer"]);
+  await page.evaluate(() => { window.held = setInterval(() => dispatchEvent(new DeviceOrientationEvent("deviceorientationabsolute", { alpha: 90, beta: 90, gamma: 0, absolute: true })), 200); });
   await press("#gaze");
-  await page.waitForFunction(() => document.querySelector("#gaze").getAttribute("aria-pressed") === "true", null, { timeout: 30_000 });
+  await page.waitForFunction(() => document.querySelector("#gaze").getAttribute("aria-pressed") === "true", null, { timeout: 30_000 }).catch(async () => wrong.push(`Nobody on foot can look through their phone: ${await page.evaluate(() => document.querySelector("#toast")?.textContent)}`));
   await wait(2500);
   await page.goBack({ timeout: 10_000 }).catch(() => {});
   await wait(1500);
   const left = await page.evaluate(() => [document.querySelector("#gaze").getAttribute("aria-pressed"), document.body.classList.contains("roams")].join());
   expect(left === "false,true", `The way back while someone looks through their phone on foot ends with ${left}`);
+  await page.evaluate(() => clearInterval(window.held));
+  await context.clearPermissions();
 }
 // Every way to get around loads.
 for (const way of await allWays()) await choose(way, 1500);
