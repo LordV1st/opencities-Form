@@ -8,17 +8,17 @@
 .roams #skip{display:none}
 html,body{margin:0;height:100%;overflow:hidden;background:#a9cbe2;color:var(--cream);font:16px/1.4 "Avenir Next",Avenir,"Segoe UI",system-ui,sans-serif;-webkit-text-size-adjust:100%}
 body{display:grid;grid-template:"view" minmax(0,1fr) "credit" auto "menu" auto/minmax(0,1fr);height:100dvh}
-button,input{font:inherit}
+button,input,textarea{font:inherit}
 button{font-weight:600;color:var(--cream);background:var(--deep);border:0;border-radius:10px;min-height:44px;min-width:44px;padding:0 14px;touch-action:manipulation;-webkit-user-select:none;user-select:none;cursor:pointer}
 a{color:inherit}
 /* Says that a link opens a tab of its own. The words are for screen readers, and the first line for browsers that don't know them. */
 a[target=_blank]::after{content:"\2197\FE0E";content:"\2197\FE0E" / " (öffnet einen neuen Tab)";margin-left:.15em;font-size:.85em}
 /* Gold on a dark ring, because either alone gets lost on some part of the page: gold on the cream of the sheet, dark on the map at night. */
 :focus-visible{outline:3px solid var(--gold);outline-offset:2px;border-radius:4px}
-:focus-visible:not([tabindex="-1"],canvas,.pointed :not(input)){box-shadow:0 0 0 7px var(--ink)!important}
+:focus-visible:not([tabindex="-1"],canvas,.pointed :not(input,textarea)){box-shadow:0 0 0 7px var(--ink)!important}
 button:focus-visible{border-radius:10px}
 /* Nobody steers with the keys here, see `pointed` in karte.js. A field to type in always shows where the words go. */
-.pointed :focus-visible:not(input){outline:0}
+.pointed :focus-visible:not(input,textarea){outline:0}
 /* The map has its ring inside, and another one around what Enter opens. */
 :root:not(.pointed) #city:has(canvas:focus-visible)::before{content:"";position:absolute;inset:3px;z-index:1;border:3px solid var(--ink);pointer-events:none}
 :root:not(.pointed) #city:has(canvas:focus-visible)::after{content:"";position:absolute;left:50%;top:60%;z-index:1;width:34px;height:34px;margin:-17px;border:3px solid var(--gold);border-radius:50%;box-shadow:0 0 0 3px var(--ink),inset 0 0 0 3px var(--ink);pointer-events:none}
@@ -184,6 +184,46 @@ body:has(#sheet.low:not([hidden])) #hint{top:calc(118px + env(safe-area-inset-to
 #print{display:block;max-width:100%;max-height:calc(100dvh - 240px);margin:8px auto 12px;border-radius:8px;box-shadow:var(--shade)}
 #does{flex-wrap:wrap;margin-top:14px}
 #does button{flex:1 1 auto;padding:4px 16px}
+/* The form for letters. */
+#post{width:min(600px,calc(100vw - 24px))}
+#post h2{font-size:min(24px,5.6vw)}
+#post h2:focus{outline:0}
+#post fieldset{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 10px;padding:0;border:0}
+#post fieldset label{position:relative;flex:1 1 auto}
+#post fieldset input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+#post fieldset span,#post-add{display:grid;place-items:center;min-height:44px;padding:4px 14px;border-radius:10px;background:#f3e3cb;font-weight:600;font-size:15px;line-height:1.2;text-align:center}
+#post fieldset input:checked+span{background:var(--gold);box-shadow:inset 0 0 0 2px var(--ink)}
+/* What people see of a hidden field shows its ring too. */
+:root:not(.pointed) #post :focus-visible+:is(span,#post-add){outline:3px solid var(--gold);outline-offset:2px;box-shadow:0 0 0 7px var(--ink)}
+#post h3 small,#post .note{font-size:14px;font-weight:400;color:#6b4a43}
+#post-add{width:fit-content;cursor:pointer}
+#post-file:disabled+label{opacity:.55;cursor:default}
+#post-photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;margin:6px 0 8px;padding:0;list-style:none}
+#post-photos:empty{display:none}
+#post-photos li{position:relative}
+#post-photos canvas{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px}
+#post-photos button{position:absolute;right:0;top:0;padding:0;border-radius:0 10px;background:#2a1310d9;font-size:24px;line-height:1}
+#post figure{margin:6px 0 8px}
+#post-map{display:block;max-width:100%;max-height:44dvh;border-radius:10px}
+#post figcaption{font-size:14px;color:#6b4a43}
+#post-place{display:flex;align-items:center;gap:6px;padding:0 14px 0 10px;background:#f3e3cb;color:var(--ink);font-size:15px}
+#post :is(textarea,[type=email]){display:block;width:100%;min-height:44px;margin-top:4px;padding:10px 12px;border:1px solid #6b4a43;border-radius:10px;background:#fff;color:var(--ink);resize:vertical}
+#post-may{margin-top:16px}
+#post-may label{display:flex;align-items:flex-start;gap:10px;min-height:44px;cursor:pointer}
+#post-own{flex:none;width:24px;height:24px;margin:0;accent-color:var(--brick)}
+#post .note{margin-top:8px}
+#post-told{min-height:1.4em;margin:12px 0 8px;font-weight:600;color:var(--brick)}
+#post-send{width:100%;min-height:50px}
+#post-send[aria-busy=true],#place-here[aria-busy=true]{opacity:.55}
+#post-does{margin-top:16px}
+/* Someone points at a spot for a letter: the pin stands with its tip where the map aims, and below it are the words and the two buttons. */
+.places :is(#menu,#ways,#skip,#sheet,#weather,#ride,#chips,#here,#peek,#photos,#hint){display:none}
+.places{background:var(--brick)}
+#aim{position:absolute;left:50%;top:60%;z-index:2;width:56px;height:56px;margin:-50.2px 0 0 -28px;pointer-events:none;filter:drop-shadow(0 3px 3px #0007)}
+#aim svg{display:block;width:100%;height:100%;fill:#d4211f;stroke:#fff;stroke-width:1.6}
+#aim::after{content:"";position:absolute;left:50%;top:50.2px;width:8px;height:8px;margin:-4px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px var(--ink)}
+#place{grid-area:menu;z-index:5;padding:10px 12px max(10px,env(safe-area-inset-bottom));background:var(--brick)}
+#place p{margin:0 0 8px;min-height:45px;line-height:1.4}
 /* The TV mode: all of the screen belongs to the map, and only the credit stays below it. Its words are for people who stand some meters away. */
 .watches{grid-template:"view" minmax(0,1fr) "credit" auto/minmax(0,1fr)!important}
 .watches #credit .more{display:none}
@@ -317,6 +357,11 @@ body:has(#sheet.low:not([hidden])) #hint{top:calc(118px + env(safe-area-inset-to
 /* A link among buttons looks like one, and the one that most people want stands out. */
 .pair>a{display:grid;grid-auto-flow:column;place-content:center;align-items:center;min-height:44px;border-radius:10px;font-weight:600;text-decoration:none}
 #page .pair>.lead{background:var(--brick);color:var(--cream)}
+/* Something that few people want, so it stands back. */
+#page .pair>.quiet{background:none;color:var(--brick);font-size:14.5px;text-decoration:underline;text-underline-offset:3px}
+/* On its own it takes as little of the map as it can. */
+#page>.pair:has(>.quiet:only-child){margin:0 0 -10px}
+.quiet:only-child{padding:0;text-align:left}
 /* A long word takes its room from the short ones beside it. */
 .pair>:not(.slim){min-width:min-content}
 .pair svg{width:20px;height:20px;margin-right:6px;vertical-align:-4.5px}

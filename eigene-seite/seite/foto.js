@@ -1,8 +1,8 @@
 // The photo mode: a frame over the map, its shape, the light, and a picture that is much sharper than the screen. The page loads
 // it with the first photo. The picture is made in the browser and stays on the device. Nothing is sent, so keep it that way: the
 // privacy page says so.
-import { $, focusOn, make, mouse, refill } from "./bau.js";
-import { fileOf, frameOf, SHAPES, sign, wordsOf } from "./bild.js";
+import { $, focusOn, make, mouse, refill, seen } from "./bau.js";
+import { fileOf, frameOf, printOf, SHAPES, sign, wordsFor } from "./bild.js";
 import { buttons, sheet, wide } from "./blatt.js";
 import { weather } from "./wetterknopf.js";
 
@@ -12,7 +12,7 @@ const SMALLER = 2_400_000;
 let page = null, shape = SHAPES[0], part = null, /** Where the keyboard was. */ came = null, /** Whether the city was held still before. */ held = false, /** Whether the person who walks is left out. */ alone = false, busy = false, /** The words on the frame, and what looks whether they still hold. */ said = "", watch = 0;
 
 /** What stands on the picture: where the map comes from, and what lies on it right now. */
-const words = () => { const { theme } = page; return wordsOf({ host: location.host, ...(theme && !theme.list ? theme.onPhoto?.() ?? { theme: theme.now?.() ?? theme.name } : {}) }); };
+const words = () => wordsFor(page.theme, location.host);
 /** The same words on the frame. */
 const paper = $("frame").firstElementChild, spoken = () => JSON.stringify(words());
 const place = () => {
@@ -41,12 +41,7 @@ const adjust = () => { sheet.open(LIGHT); $("adjust").setAttribute("aria-expande
 const arrange = () => (wide.matches ? adjust() : sheet.close());
 
 const develop = async (pixels) => {
-  const print = await page.city.photo(part, pixels);
-  sign(print.getContext("2d"), print.width, print.height, words());
-  const file = await new Promise((done) => print.toBlob(done, "image/jpeg", 0.92));
-  // A phone keeps the room for a canvas until it is empty.
-  print.width = print.height = 0;
-  if (!file) throw new Error("The browser made no file of the photo.");
+  const file = await printOf(page.city, part, page.theme, { pixels, quality: 0.92 });
   return new File([file], fileOf(Date.now()), { type: file.type });
 };
 const shoot = async () => {
@@ -54,8 +49,8 @@ const shoot = async () => {
   busy = true;
   $("shoot").setAttribute("aria-busy", true);
   try {
-    // First the button shows that it was pressed, because nothing else moves while the photo is drawn.
-    await new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
+    // First the button shows that it was pressed.
+    await seen();
     if (page) show(await develop().catch((error) => { console.warn(error); return develop(SMALLER); }));
   } catch (error) { console.error(error); page?.toast("Das Foto hat nicht geklappt. Bitte noch einmal versuchen."); }
   busy = false;
