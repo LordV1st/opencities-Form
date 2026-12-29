@@ -1472,7 +1472,7 @@ if (what === "tiere") {
       await says("In Oelde", "After the robin was chosen");
       await named("Rundum ansehen");
       await page.waitForFunction(() => document.querySelectorAll("#round .pins button").length === 7, null, { timeout: 60_000 });
-      await page.addStyleTag({ content: "#round .pins { visibility: hidden }" });
+      await page.evaluate(() => { document.querySelector("#round .pins").style.opacity = 0; });
       await wait(2000);
     };
     /** Whether the picture of the robin changes within some seconds. */

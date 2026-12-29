@@ -240,8 +240,14 @@ body:has(#sheet.low:not([hidden])) #hint{top:calc(118px + env(safe-area-inset-to
   #round.told .sheet{display:grid;grid:auto/minmax(0,1.7fr) minmax(300px,1fr);align-content:start;column-gap:24px;height:min(680px,calc(100dvh - 48px));overflow-y:auto}
   #round.told .sheet>#round-stage{grid-area:1/1/9/2;position:sticky;top:0;height:calc(min(680px,100dvh - 48px) - 44px);margin:0}
 }
+@media (max-width:359px){
+  #round .sheet{padding-inline:14px}
+  #round-more .pair{gap:4px}
+  #round-more .pair button:not(.slim){padding-inline:2px}
+  #round-more .step b{font-size:17px}
+}
 /* A phone on its side has room beside the model, and none below it. */
-@media (max-height:520px){
+@media (max-height:520px) and (min-width:560px){
   #round .sheet{display:grid;grid:auto auto/1.2fr 1fr;align-content:start;overflow-y:auto;column-gap:18px}
   #round-h{grid-column:2;font-size:20px}
   #round-stage{grid-area:1/1/9/2;position:sticky;top:0;height:calc(100dvh - 68px);margin:0}
