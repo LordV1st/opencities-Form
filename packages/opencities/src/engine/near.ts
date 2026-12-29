@@ -88,9 +88,12 @@ export function nearby(spots: Spot[], folder: string, host: Host, wake: () => vo
   const worth = () => chosen(spots.filter((s) => shown.has(s.index) || s === loading?.spot || (!failed.has(s.index) && away(s) < reach(s))).map((spot) => ({ spot, cost: costOf(spot), far: seems(spot), open: shown.has(spot.index) })), ROOM[device]);
   /** Whether this one fits only if others close. */
   const crowded = (spot: Spot) => (["triangles", "bytes"] as const).some((k) => [...shown.values()].reduce((n, s) => n + s.cost[k], costOf(spot)[k]) > ROOM[device][k]);
-  /** Closes what has no room beside this one, what looks smallest first. False when this one itself has none, which shows only once its file says what it takes. */
-  const fits = (spot: Spot, all = worth()) => {
-    const stays = new Set(all.map((o) => o.spot)), out = [...shown.values()].filter((s) => !stays.has(s.spot)).sort((a, b) => seems(a.spot) - seems(b.spot));
+  /** Closes what has no room beside this one, what looks smallest first. False when this one itself has none, which shows only once its file says what it takes, or while the view turns. */
+  const fits = (spot: Spot, all?: { spot: Spot }[]) => {
+    // Room was made before it loaded, so it opens even if someone has turned away since.
+    if (!crowded(spot)) return true;
+    if (turning) return false;
+    const stays = new Set((all ?? worth()).map((o) => o.spot)), out = [...shown.values()].filter((s) => !stays.has(s.spot)).sort((a, b) => seems(a.spot) - seems(b.spot));
     if (!stays.has(spot)) return false;
     while (out.length && crowded(spot)) drop(out.pop()!);
     return true;
@@ -204,7 +207,7 @@ export function nearby(spots: Spot[], folder: string, host: Host, wake: () => vo
       if (!loading && !(calm.distanceTo(eye) < 2 && known === spots.length)) {
         // Of those that will stay, the ones on the screen come first.
         const all = worth(), wait = all.filter((o) => !o.open), next = wait.find(({ spot }) => view.intersectsBox(spot.box)) ?? wait[0];
-        if (next && !(turning && crowded(next.spot)) && fits(next.spot, all)) void load(next.spot);
+        if (next && fits(next.spot, all)) void load(next.spot);
         else { calm.copy(eye); known = spots.length; }
       }
       if (stale && (!loading || performance.now() - stale > SETTLED)) { stale = 0; host.shade(); }

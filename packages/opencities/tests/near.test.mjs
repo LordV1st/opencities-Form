@@ -74,6 +74,33 @@ test("nothing makes room while people turn quickly, and a map that stands still 
   assert.deepEqual([...open], [2]);
   assert.ok(woken() > before);
 });
+test("what was on its way opens, even if someone has turned away when it arrives", async (t) => {
+  const { spots, open, loads, look } = phone(t, [ahead, [2, 0, 200, 60, 40]]);
+  let arrive;
+  spots[1].sections.get = () => { loads.push(2); return new Promise((done) => { arrive = done; }); };
+  await look(0, 0);
+  await look(180, 100);
+  await look(180, 350);
+  assert.deepEqual([...open], []);
+  await look(0, 100);
+  arrive([]);
+  await look(0, 100);
+  assert.deepEqual([...open], [2]);
+  for (const ms of [100, 350, 350]) await look(180, ms);
+  assert.deepEqual(loads, [1, 2]);
+});
+test("a file that turns out to need more room closes nothing while people turn", async (t) => {
+  const { spots, open, look, woken } = phone(t, [ahead]), at = new THREE.Vector3(0, 0, -50);
+  spots[0].sections.triangles = 90_000;
+  await look(0, 0);
+  t.mock.method(globalThis, "fetch", async () => new Response(file("county-hall-small.bin")));
+  spots.push({ index: 2, name: "county-hall", at, box: new THREE.Box3().setFromCenterAndSize(at, new THREE.Vector3(60, 40, 10)) });
+  await look(0, 350);
+  const before = woken();
+  await look(20, 100);
+  while (woken() === before) await new Promise((done) => setImmediate(done));
+  assert.deepEqual([...open], [1]);
+});
 test("someone who turns slowly sees detail without having to stop", async (t) => {
   const { open, look } = phone(t, [ahead, [2, 0, 200, 60, 40]]);
   for (let i = 0; i <= 180; i++) await look(i, 100);
