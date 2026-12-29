@@ -15,7 +15,7 @@ import { loadRide, type Ride } from "./rides/index.ts";
 import { pavedOn, worldOf } from "./collide.ts";
 import { roofsNear } from "./roofs.ts";
 import { driveOf } from "./drive.ts";
-import { airPace, footPace, keyPush, LEAST, MOST, soft } from "./gait.ts";
+import { airPace, footPace, keyShare, LEAST, MOST, soft, STRAIGHT } from "./gait.ts";
 import { ceilingOf, diveOf, FALL, hoverOf, launch, liftOf } from "./jump.ts";
 import { clearSight } from "./sight.ts";
 import { postsOf } from "./posts.ts";
@@ -465,8 +465,8 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
       things.drive([...[...city.cars, ...(transit?.blocks ?? [])].filter((c) => Math.abs(c.x - at.x) < 18 && Math.abs(c.z - at.z) < 18), ...(parked()?.blocks(at.x, at.z) ?? [])]);
       const hovering = air && pack && rising < 3 && (soaring || at.y - world.floor(at.x, at.y, at.z) > 4), careful = gentle && !driving, hurry = held.has("fast") && !diving;
       // A key is either down or not, so on foot it only walks until someone asks to run. In the air it pushes all the way.
-      const fore = Number(held.has("up")) - Number(held.has("down")), aside = Number(held.has("right")) - Number(held.has("left")), steps = careful && !hovering && !high;
-      const ahead = (steps ? keyPush(fore, aside, hurry) : fore) + forward, side = (steps ? keyPush(aside, fore, hurry) : aside) + sideways, push = Math.hypot(ahead, side), going = !hovering && !driving && push > LEAST;
+      const fore = Number(held.has("up")) - Number(held.has("down")), aside = Number(held.has("right")) - Number(held.has("left")), share = careful && !hovering && !high ? keyShare(fore, aside, hurry) : 1;
+      const ahead = fore * share + forward, side = aside * share + sideways, push = Math.hypot(ahead, side), going = !hovering && !driving && push > LEAST;
       const fast = careful ? footPace(push) : hurry || Math.hypot(sideways, forward) > MOST ? RUN : WALK;
       let floor = at.y;
       if (trip && push > LEAST) finish(false);
@@ -491,7 +491,7 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
         who.length = 0;
       } else if (safe && dt > 0) {
         // A ride that a wall has stopped builds up its speed again.
-        onward = heldFor(driving && !hovering && drive.along(turn) < 5 ? Math.min(onward, 0.5) : onward, ahead > (careful ? 0.85 : 0.5), dt);
+        onward = heldFor(driving && !hovering && drive.along(turn) < 5 ? Math.min(onward, 0.5) : onward, ahead > (careful ? STRAIGHT : 0.5), dt);
         const rush = rushOf(onward), gear = gearOf(onward);
         if (careful && !hovering) {
           // Everybody starts from a standstill and stops right away. Jumping higher in the middle of a flight doesn't slow it down, but all of that speed only goes ahead, never to the side or back.

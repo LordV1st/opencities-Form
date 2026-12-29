@@ -1255,28 +1255,26 @@ if (what === "gehen") {
   const says = (name, value, least, most) => { told[name] = Number(value.toFixed(2)); expect(value >= least && value <= most, `${name}: ${value.toFixed(2)}, and not between ${least} and ${most}`); };
   /** Starts to go with `on`, waits until they are up to speed, and lets go again with `off`. A slow computer draws a few more pictures before it hears of that. */
   const goes = async (name, on, off, least, most, { after = 1, stops = 2 } = {}) => { await on(); await pass(after); says(`${name}, m/s`, paceOf(await pass(1)), least, most); await shot(`${device}-${name.replaceAll(" ", "-")}`); says(`${name}, let go, m`, whole(await pass(1, off)), 0, stops); };
+  const keys = (name, list, ...more) => { const all = (act) => async () => { for (const key of list) await page.keyboard[act](key); }; return goes(name, all("down"), all("up"), ...more); };
+  const pushes = (name, x, y, ...more) => goes(name, async () => { await finger("touchStart"); await finger("touchMove", x, y); }, () => finger("touchEnd"), ...more);
   if (device === "computer") {
-    const keys = (name, list, ...more) => goes(name, async () => { for (const key of list) await page.keyboard.down(key); }, async () => { for (const key of list) await page.keyboard.up(key); }, ...more);
     await keys("a key", ["ArrowUp"], 1.6, 2);
     await keys("two keys", ["ArrowUp", "ArrowLeft"], 1.6, 2);
     await keys("a key for long", ["ArrowUp"], 1.6, 2, { after: 9 });
     await keys("a key and Shift", ["ShiftLeft", "ArrowUp"], 6, 8.5);
     await keys("a key and Shift for long", ["ShiftLeft", "ArrowUp"], 12, 14.5, { after: 9, stops: 4 });
-    await press("#hover"); await pass(4);
-    await keys("just above the ground", ["ArrowUp"], 10, 40, { stops: 9 });
-    console.log(JSON.stringify(told));
-    await finish();
+  } else {
+    await pushes("a little", 0, 14, 1.2, 1.6);
+    await pushes("half", 0, 30, 1.6, 2);
+    await pushes("three quarters", 0, 44, 2.5, 5);
+    await pushes("all the way", 0, 60, 6, 8.5);
+    await pushes("to the side", 60, 0, 6, 7.5);
+    await pushes("all the way for long", 0, 60, 12, 14.5, { after: 9, stops: 4 });
   }
-  const pushes = (name, x, y, ...more) => goes(name, async () => { await finger("touchStart"); await finger("touchMove", x, y); }, () => finger("touchEnd"), ...more);
-  await pushes("a little", 0, 14, 1.2, 1.6);
-  await pushes("half", 0, 30, 1.6, 2);
-  await pushes("three quarters", 0, 44, 2.5, 5);
-  await pushes("all the way", 0, 60, 6, 8.5);
-  await pushes("to the side", 60, 0, 6, 7.5);
-  await pushes("all the way for long", 0, 60, 12, 14.5, { after: 9, stops: 4 });
   // As high as the first jump, and slow enough to land where one wants to.
   await press("#hover"); await pass(4);
-  await pushes("just above the ground", 0, 60, 10, 40, { stops: 9 });
+  const low = [10, 40, { stops: 9 }];
+  await (device === "computer" ? keys("just above the ground", ["ArrowUp"], ...low) : pushes("just above the ground", 0, 60, ...low));
   console.log(JSON.stringify(told));
   await finish();
 }
