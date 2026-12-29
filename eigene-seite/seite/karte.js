@@ -764,7 +764,7 @@ const read = () => {
   const now = Boolean(afoot && (reads || me.speed() < 0.6) && active?.reads?.(city, seen));
   if (now === reads) return;
   reads = now;
-  document.body.classList.toggle("reads", now);
+  document.body.classList.toggle("before", now);
   me.eyes(now); me.look(0, now ? -40 : 40);
 };
 /** Puts someone on the street in the middle of the map, or beside a place from its card. Then they look at that place. Whoever sets out near the `front` of a theme starts right there. */
@@ -798,7 +798,7 @@ const setOut = async (spot) => {
   $("go").disabled = $("here").disabled = $("photos").disabled = false;
 };
 $("go").onclick = () => setOut();
-const leave = () => { me = null; reads = false; document.body.classList.remove("reads"); clearInterval(reader); guide.stop(); city.leave(); roaming(false); showChips(); mark(-1); hint(); $("go").focus({ preventScroll: true }); };
+const leave = () => { me = null; reads = false; document.body.classList.remove("before"); clearInterval(reader); guide.stop(); city.leave(); roaming(false); showChips(); mark(-1); hint(); $("go").focus({ preventScroll: true }); };
 $("away").onclick = leave;
 const pressWay = (way) => [...$("ways").children].forEach((b) => b.setAttribute("aria-pressed", b.dataset.way === way));
 WAYS.forEach(([way, name]) => {
