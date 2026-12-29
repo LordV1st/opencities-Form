@@ -88,3 +88,21 @@ test("the check knows how much graphics memory a place takes", () => {
   const mb = weightOfPlace(fileURLToPath(new URL("../../../places/us/hanover", import.meta.url))) / 1e6;
   assert.ok(mb > 3 && mb < 6, `${mb} MB`);
 });
+
+test("the first view builds whichever square has arrived, and the nearest of those first", async () => {
+  const spots = Array.from({ length: 5 }, (_, i) => ({ key: String(i), box: [0, 600 * i, 80, 600 * i + 80] })), order = [], here = {}, wait = () => new Promise((r) => setTimeout(r, 5));
+  const stream = bringIn({
+    spots, eye: () => ({ x: 0, z: 0, angle: 0, half: 1 }),
+    load: (key) => new Promise((done, fail) => { here[key] = (ok = true) => (ok ? done({ key }) : fail(new Error("gone"))); }),
+    steps: (spot) => [() => order.push(spot.key)],
+  });
+  await wait();
+  here[3](); await wait();
+  assert.deepEqual(order, ["3"], "it doesn't wait for the nearest");
+  here[4](); here[2](); await wait();
+  assert.deepEqual(order, ["3", "2", "4"]);
+  here[1](false); here[0]();
+  await stream.opening;
+  assert.deepEqual(order, ["3", "2", "4", "0"]);
+  assert.deepEqual((await stream.whole).map((s) => s.key), ["1"]);
+});

@@ -66,6 +66,8 @@ export type Options = {
   closest?: number;
   /** Whoever roams goes at the speed of people, from a stroll to a run, by how far they push the stick, and flies slowly close to the ground. Their figure then needs `clips/walk.glb` too. Without it they are as fast as a car, to cross a whole city. */
   gentle?: boolean;
+  /** The page may have asked for `place.json` already, with a preload link. Browsers only use that for an ordinary request, so the server itself has to say that nobody may keep an old copy. */
+  preloaded?: boolean;
   /** What screen readers call the map. */
   label?: string;
   /** A line at the bottom of the card of a stop or a bus, in the page's own words, such as that the times aren't live. */
@@ -241,7 +243,7 @@ export function landingChecks(resolve: () => void) {
   };
 }
 
-async function start(el: HTMLElement, { place: id, base = "https://opencities.dev/places", label, onPick, onStop, onTileError, streamBuildings, requireSquares, camera: initialPose, closest, gentle, onEdge, onBuses, onLayer, onField, onTurbine, onPylon, onSolar, onStreet, onArea, onThing, onFlood, onShaft, onFind, onWash, onPillar, onPlane, onAnimal, onRoof, onTrail, onRound, onCharging, onRoad, onTap, season, stopsWithLines, time, busNote, busClose, busRide, ownCredit }: Options, life: AbortController) {
+async function start(el: HTMLElement, { place: id, base = "https://opencities.dev/places", label, onPick, onStop, onTileError, streamBuildings, requireSquares, camera: initialPose, closest, gentle, onEdge, onBuses, onLayer, onField, onTurbine, onPylon, onSolar, onStreet, onArea, onThing, onFlood, onShaft, onFind, onWash, onPillar, onPlane, onAnimal, onRoof, onTrail, onRound, onCharging, onRoad, onTap, season, stopsWithLines, time, busNote, busClose, busRide, ownCredit, preloaded }: Options, life: AbortController) {
   const gone = () => life.signal.aborted;
   const folder = `${base}/${id}`;
   const get = async <T>(name: string, fallback?: T, request?: RequestInit, at = folder, read = (r: Response): Promise<T> => r.json()): Promise<T> => {
@@ -277,9 +279,9 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   /** What contributors wrote, with every shape. Only cutting the whole map needs the shapes, and the squares already hold them. */
   const allEdits = () => get<Edits>("edits.json", { buildings: {}, businesses: [] });
   const editsHere = get<Edits | null>("edits-light.json", null).then((e) => e ?? allEdits());
-  const placeAsked = get<Place>("place.json", undefined, { cache: "no-cache" });
+  const placeAsked = get<Place>("place.json", undefined, preloaded ? undefined : { cache: "no-cache" });
   /** The large files may be on a server of their own, which place.json names. */
-  const large = async <T>(name: string, fallback?: T, request?: RequestInit) => get<T>(name, fallback, request, (await placeAsked).files);
+  const large = async <T>(name: string, fallback?: T, request?: RequestInit, read?: (r: Response) => Promise<T>) => get<T>(name, fallback, request, (await placeAsked).files, read);
   const canonical = (integrity?: string) => requireSquares
     ? Promise.reject(new Error("This viewer requires streamed squares."))
     : large<SceneData>("scene.json", undefined, { integrity });
@@ -293,12 +295,15 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   /** How far away the view may go. A phone held upright shows less from side to side, so it may go farther for a whole city. */
   let widest = longest * (place.bounds ? 1.4 : 0.95);
   const sightsHere = place.kind === "park" ? get<{ sights: Record<string, Sight> }>("sights.json", { sights: {} }).catch(() => ({ sights: {} })) : { sights: {} };
+  // The ground needs up to three large files, and no house stands without it. So the squares of the first view wait until those are here, or they would hold them up. They don't wait until those are read, which takes a phone a while.
+  let due = 1 + Number(Boolean(place.water)) + Number(Boolean(place.finer));
+  const urgent = async <T>(r: Response): Promise<T> => { const text = await r.text(); if (!--due) askFirst(); return JSON.parse(text) as T; };
   // Streams and lakes change the ground that everything stands on, so they are read along with it. Without them, the plain blue shapes stay.
-  const waterHere = place.water ? Promise.all([get<import("./water.ts").WaterFile>("water.json"), import("./water.ts")]).then(([file, code]) => ({ file, code })).catch(() => null) : null;
+  const waterHere = place.water ? Promise.all([get<import("./water.ts").WaterFile>("water.json", undefined, undefined, folder, urgent), import("./water.ts")]).then(([file, code]) => ({ file, code })).catch(() => null) : null;
   // The counts say how many cars the city starts with. Without them, cars are spread evenly.
   const countsHere = place.traffic ? Promise.all([get<import("./flows.ts").TrafficFile>("traffic.json"), import("./flows.ts")]).then(([file, code]) => ({ file, code, find: code.streetFinder(file) })).catch(() => null) : null;
   // So do its finer heights. Without them, the ground keeps its own squares.
-  const reliefHere = place.finer ? get<import("./relief.ts").ReliefFile>("relief.json").catch(() => null) : null;
+  const reliefHere = place.finer ? get<import("./relief.ts").ReliefFile>("relief.json", undefined, undefined, folder, urgent).catch(() => null) : null;
   const available = streamBuildings === false ? undefined : place.squares;
   const plan = available?.stream && !validPlan(available) ? undefined : available, within = `squares/${plan?.made}`;
   if (requireSquares && !plan?.stream) throw new Error(`${id} does not have a streamed map.`);
@@ -321,9 +326,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     rows.made = asking.then((ask) => ask && ask(small ? "small" : "square", spot, text));
     return rows;
   };
-  // The files of the first view are asked for along with the streets and the ground, not after them.
   const early = new Map<string, Promise<Rows>>(), square = squaresFrom(plan?.spots ?? [], helperHere ? readBoth : (name) => large<Rows>(`${within}/${name}.json`));
-  if (plan && !plan.stream) for (const { key } of plan.spots.filter((s) => turnOf(s, eyeOf(initialPose ? viewOf(place, initialPose) : homeOf(place), Math.max(1, el.clientWidth), Math.max(1, el.clientHeight))) < 0)) { const file = square(key); file.catch(() => {}); early.set(key, file); }
+  const askFirst = () => { if (plan && !plan.stream) for (const { key } of plan.spots.filter((s) => turnOf(s, eyeOf(initialPose ? viewOf(place, initialPose) : homeOf(place), Math.max(1, el.clientWidth), Math.max(1, el.clientHeight))) < 0)) { const file = square(key); file.catch(() => {}); early.set(key, file); } };
   let local: Promise<ReturnType<typeof cut>> | null = null;
   /** The whole map in one file, cut here when squares are unavailable. */
   const fromWhole = async (streaming = false) => {
@@ -344,7 +348,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     early.clear();
     return all.base;
   };
-  const data: Packed<SceneData> = plan ? await large<Packed<SceneData>>(`${within}/${plan.packed ? "base-packed" : "base"}.json`, undefined, plan.stream ? { integrity: plan.baseIntegrity } : undefined).then((packed) => unpack(packed, Boolean(helperHere))).then((data) => {
+  const data: Packed<SceneData> = plan ? await large<Packed<SceneData>>(`${within}/${plan.packed ? "base-packed" : "base"}.json`, undefined, plan.stream ? { integrity: plan.baseIntegrity } : undefined, urgent).then((packed) => unpack(packed, Boolean(helperHere))).then((data) => {
     if (plan.stream && (!data || data.reach !== place.reach || !["buildings", "stadiums", "roads", "green", "water", "land", "piers", "islands"].every((k) => Array.isArray(data[k as keyof SceneData])))) throw new Error("This map's base is invalid.");
     return data;
   }).catch((error) => {

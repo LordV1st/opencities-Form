@@ -144,11 +144,23 @@ export function bringIn({ spots, load, steps, small, first = [], eye, gone: clos
     const own = await load(`${spot.key}-small`).catch(() => null);
     if (own) for (const step of small!(rows, own)) { if (over()) return; await step(); await breathe(6); }
   };
+  /** Builds whichever of these has arrived, nearest first, instead of waiting for one that is still on its way. */
+  const asTheyArrive = async (list: (readonly [number, Spot])[]) => {
+    const left = new Set(list), here = new Set<Spot>();
+    let arrived = () => {};
+    for (const [, s] of list) void coming.get(s)!.then(() => { here.add(s); arrived(); });
+    while (left.size && !over()) {
+      const s = [...left].find(([, spot]) => here.has(spot));
+      if (!s) { await new Promise<void>((r) => { arrived = r; }); continue; }
+      left.delete(s);
+      await one(s);
+    }
+  };
   const open = async () => {
     const seen = next().filter(([turn]) => turn < 0);
     fetchAhead(seen, seen.length);
     for (const step of first) { if (over()) return; step(); await breathe(30); }
-    for (const s of seen) if (!over()) await one(s);
+    await asTheyArrive(seen);
   };
   const opening = open();
   const whole = opening.then(async () => {
