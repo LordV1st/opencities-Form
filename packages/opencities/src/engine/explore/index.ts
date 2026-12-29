@@ -464,8 +464,8 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
       if (fixed.length > standing) { standing = fixed.length; things.fix(fixed.flat()); }
       things.drive([...[...city.cars, ...(transit?.blocks ?? [])].filter((c) => Math.abs(c.x - at.x) < 18 && Math.abs(c.z - at.z) < 18), ...(parked()?.blocks(at.x, at.z) ?? [])]);
       const hovering = air && pack && rising < 3 && (soaring || at.y - world.floor(at.x, at.y, at.z) > 4), careful = gentle && !driving, hurry = held.has("fast") && !diving;
-      // A key is either down or not, so on foot it only walks until someone asks to run. In the air it pushes all the way.
-      const fore = Number(held.has("up")) - Number(held.has("down")), aside = Number(held.has("right")) - Number(held.has("left")), share = careful && !hovering && !high ? keyShare(fore, aside, hurry) : 1;
+      // A key is either down or not, so on foot it only walks until someone asks to run, also while the same key brings them down from a step. In the air it pushes all the way.
+      const fore = Number(held.has("up")) - Number(held.has("down")), aside = Number(held.has("right")) - Number(held.has("left")), share = careful && !hovering && !high ? keyShare(fore, aside, held.has("fast")) : 1;
       const ahead = fore * share + forward, side = aside * share + sideways, push = Math.hypot(ahead, side), going = !hovering && !driving && push > LEAST;
       const fast = careful ? footPace(push) : hurry || Math.hypot(sideways, forward) > MOST ? RUN : WALK;
       let floor = at.y;

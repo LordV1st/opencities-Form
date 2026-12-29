@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { airPace, footPace, keyShare, soft } from "../src/engine/explore/gait.ts";
+import { airPace, footPace, keyShare, soft, STRAIGHT } from "../src/engine/explore/gait.ts";
 
 test("the first half of the way on the stick walks, and all of it runs", () => {
   assert.ok(footPace(0.16) < 1.3, `${footPace(0.16)}`);
@@ -16,6 +16,8 @@ test("a key walks, with the one for running it runs, and two at once aren't fast
     assert.ok(Math.abs(paceOf(up, right, false) - 1.8) < 1e-6, `${up}, ${right}: ${paceOf(up, right, false)}`);
     assert.equal(paceOf(up, right, true), 7);
   }
+  // Only a run gets into top gear, around a corner too.
+  assert.ok(keyShare(1, 0, false) < STRAIGHT && keyShare(1, 1, true) > STRAIGHT);
 });
 test("a soft push goes both ways, and a thumb that is a little off does nothing", () => {
   assert.deepEqual([0, 0.1, -0.15, 1, -1].map((push) => soft(push) + 0), [0, 0, 0, 1, -1]);

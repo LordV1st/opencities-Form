@@ -23,8 +23,8 @@ export const soft = (push: number, from = LEAST) => Math.sign(push) * part(Math.
 /** The speed on foot that a push asks for. The first half of the way hardly changes it, so a thumb that isn't quite still keeps walking. */
 export const footPace = (push: number) => STROLL + (BRISK - STROLL) * part(push, LEAST, WALKS) + (RUN - BRISK) * soft(push, WALKS);
 
-/** How far each key that is down pushes on foot: a walk, and with the key for running all the way. Two at once aren't faster than one. */
-export const keyShare = (fore: number, aside: number, runs: boolean) => (runs ? 1 : WALKS) / Math.max(1, Math.hypot(fore, aside));
+/** How far each key that is down pushes on foot: a walk, and with the key for running all the way, so that a run around a corner stays in top gear. Two at once aren't faster than one. */
+export const keyShare = (fore: number, aside: number, runs: boolean) => runs ? 1 : WALKS / Math.max(1, Math.hypot(fore, aside));
 
 /** The speed in the air, from the one that hovering would have, by how high someone is above the ground. `boost` is what holding on multiplies the speed by, and counts less down there too. */
 export const airPace = (hover: number, high: number, boost: number) => {
