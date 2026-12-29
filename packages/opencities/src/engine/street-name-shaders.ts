@@ -6,6 +6,8 @@ export const CELL = 1.5;
 /** Up to the first distance, in meters, names are paint: houses and trees cover them. From the second one on, streets are too narrow for that, and names lie over what stands beside them. */
 export const PAINT = [200, 480] as const;
 
+const beyond = `smoothstep(${PAINT[0].toFixed(1)}, ${PAINT[1].toFixed(1)}, vDist)`;
+
 /** One letter flat on the street. It leans with the ground, and is drawn a little nearer than it is, so that the street never flickers through. */
 export const nameVertex = /* glsl */ `
   attribute vec3 aSpot; attribute vec3 aRun; attribute float aLean; // its middle, one letter size the way people read, and how much higher the ground is one letter size toward its top
@@ -16,7 +18,7 @@ export const nameVertex = /* glsl */ `
     vPos = aSpot + aRun * position.x * aWide + vec3(aRun.z, aLean, -aRun.x) * position.y * ${CELL.toFixed(1)};
     vAt = mix(aCell.xy, aCell.zw, position.xy + 0.5); vShow = aShow;
     vec4 mv = viewMatrix * vec4(vPos, 1.0);
-    vDist = length(mv.xyz); pull(mv, 0.08 + 0.004 * vDist + 45.0 * smoothstep(${PAINT[0].toFixed(1)}, ${PAINT[1].toFixed(1)}, vDist));
+    vDist = length(mv.xyz); pull(mv, 0.08 + 0.004 * vDist + 45.0 * ${beyond});
   }`;
 
 /** White paint on dark asphalt, in the light and the shadows of the ground around it. Up close it is worn and the stones show through. On snow the letters are cleared down to the street. */
@@ -39,7 +41,8 @@ export const nameFragment = /* glsl */ `
     float white = smoothstep(0.25, 0.6, uSnow);
     vec3 paint = mix(vec3(0.97, 0.96, 0.93), vec3(0.25, 0.27, 0.31), white), bed = mix(vec3(0.20, 0.21, 0.23), vec3(0.93, 0.95, 0.98), white), c = mix(bed, paint, ink / all);
     #ifdef PHOTO
-    c = mix(c, vec3(0.13, 0.16, 0.24), uDark * (1.0 - uStorm * 0.8) * (1.0 - reached(vPos, vec3(0.0, 1.0, 0.0))));
+    // From far away, the shadow of a bridge or a row of houses would only take letters out of a name.
+    c = mix(c, vec3(0.13, 0.16, 0.24), (1.0 - 0.7 * ${beyond}) * uDark * (1.0 - uStorm * 0.8) * (1.0 - reached(vPos, vec3(0.0, 1.0, 0.0))));
     #endif
     // At night the paint throws back what little light there is.
     c = c * uGround + uNight * (1.0 - white) * (ink / all) * vec3(0.40, 0.36, 0.30);
