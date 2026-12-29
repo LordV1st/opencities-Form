@@ -30,7 +30,7 @@ export const tiere = {
     choices: Object.entries(KINDS).map(([key, name]) => ({ name, pressed: key === kind && !one, press: () => { if ((key === kind && !one) || !all.length) return; kind = key; one = null; city.select(null); void lay(city); refresh(); look(); } })),
     pictures: (pictures ? shown() : []).map((a) => ({ name: a.name, picture: pictures[a.id], pressed: a === one, press: () => visit(a.id) })),
     // No more than nine animals have squares.
-    legend: nowhere() ? [] : STEPS.slice(0, one ? undefined : -1).map(({ least, color, name }) => ({ color, name: `${name} ${one ? (least > 1 ? "Meldungen" : "Meldung") : least > 1 ? "Tiere" : "Tier"} im Feld` })),
+    legend: nowhere() ? [] : STEPS.slice(0, one ? undefined : -1).map(({ least, color, name }) => ({ color, name: `${name} ${one ? (least > 1 ? "Meldungen" : "Meldung") : least > 1 ? "Tierarten" : "Tierart"} im Feld` })),
     note: from ? noteOf(from) : undefined,
   }),
   onPhoto: () => ({ theme: one ? `Tiere: ${one.name}` : tiere.name, credit: from ? `Meldungen: ${collections(from)} über GBIF, CC BY 4.0` : "" }),
