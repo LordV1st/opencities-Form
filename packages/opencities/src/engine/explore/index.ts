@@ -4,6 +4,8 @@ import { CLEARANCE, type Tunnel, tunnelAt, tunnelLevel, WALL_HALF } from "../tun
 import { addTraveler } from "../beside.ts";
 import type { buildCity } from "../build.ts";
 import type { Deck, DeckPaths } from "../hills.ts";
+import { type Pane, steady, windowOf } from "../pane.ts";
+import { swing } from "../here.ts";
 import { holds, pick, type Solid } from "../pick.ts";
 import { type Body, stopsOf } from "../traffic.ts";
 import { loadAvatar } from "./avatar.ts";
@@ -24,7 +26,7 @@ import { type ShopFile, shopsOf } from "./shops.ts";
 import { thingsOf } from "./things.ts";
 import { streetNear } from "./street-near.ts";
 import { streetsOf } from "./streets.ts";
-import { PACE, type Roam, strideOf } from "./headset.ts";
+import { PACE, type Roam, strideOf, turned } from "./headset.ts";
 
 export type StreetLoading = {
   /** Prepare the whole neighborhood at a snapped destination before moving there. */
@@ -40,7 +42,7 @@ export type Start = { x: number; z: number; facing: number; /** Stands right the
 export type Route = { x: number; z: number; high: number; cx: number; cz: number; cy: number; over: number; peak: number; left: number };
 /** Where someone with a headset can put themselves down. */
 export type Landing = { x: number; y: number; z: number };
-const RADIUS = 0.35, TALL = 1.8, WALK = 16, RUN = 45, HAND = 1.5;
+const UP = new THREE.Vector3(0, 1, 0), RADIUS = 0.35, TALL = 1.8, WALK = 16, RUN = 45, HAND = 1.5;
 /** How far up the view turns, from behind the person and from their own eyes. */
 const UPWARD = -0.5, SKYWARD = -1.3;
 /** What someone is doing, for the buttons on the screen. */
@@ -62,6 +64,11 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
   const at = new THREE.Vector3(start.x, 0, start.z), held = new Set<string>(), eye = new THREE.Vector3(), aim = new THREE.Vector3(), ray = new THREE.Ray();
   /** Whether the view is the person's own. */
   let own = false;
+  /** Someone holds up their phone like a window: which way it is turned, which way the picture is, which glides after it, the angle of that over the ground, and by how much more a ride on the ground has turned the view. */
+  let phone: { turn: THREE.Quaternion; now: THREE.Quaternion; facing: number; veer: number } | null = null;
+  const swerve = (by: number) => { if (phone) yaw = phone.facing + (phone.veer += by); };
+  /** Whoever looks through their phone looks out of the front of a ride first, wherever the phone points. */
+  const face = () => { if (phone) swerve(swing(phone.facing + phone.veer, turn - Math.PI)); };
   let yaw = start.facing, pitch = 0.12, turn = 0, away = 4.6, rising = 0, air = false, soaring = false, above = 0, close = 0, jumps = 0, from = 0, speed = 1, sideways = 0, forward = 0;
   /** `pack` is on from the first jump, or from when someone asks to hover, until they land or turn it off. `carry` is on while they have flying gear with them, on the ground too. */
   /** `high` is on from well above the ground until landing. `diving` is on while someone asks to come down. */
@@ -101,7 +108,7 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
     // Looking down the street, whichever way is closer to where they looked before.
     pitch = 0.12; turn = yaw + Math.PI; away = driving ? 8 : 4.6; rising = 0; above = 0; air = false;
     drive.set(0, turn);
-    if (driving) drive.settle(at, turn);
+    if (driving) { drive.settle(at, turn); face(); }
     if (pack) { pack = false; say(); }
   };
   const go = async (px: number, pz: number, exact = false) => {
@@ -196,6 +203,8 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
       car!.group.rotation.y = turn;
     }
     if (already) return;
+    // On foot, the phone points where it really does.
+    if (!on) swerve(-(phone?.veer ?? 0));
     const safe = ready();
     if (safe) refresh(at.x, at.z);
     if (on) {
@@ -206,7 +215,7 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
       if (lane && (!street || street.ready(lane.x, lane.z))) placeAt(at.x, at.z, lane);
       else { drive.set(air ? WALK : 0, turn); if (safe) drive.settle(at, turn); }
     } else if (safe) world.push(at, RADIUS, TALL);
-    if (on) car!.group.position.copy(at);
+    if (on) { car!.group.position.copy(at); face(); }
     say();
   };
   // Whoever comes to someone else arrives a step to their right, so they see each other.
@@ -271,8 +280,15 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
   };
   /** Nobody sees themselves through their own eyes. */
   const unseen = () => { avatar.group.visible = bubble.sprite.visible = label.sprite.visible = false; };
-  /** Points the camera at `aim`. It shows nothing that is closer than `near`. */
-  const focus = (camera: THREE.PerspectiveCamera, near: number) => { camera.near = near; camera.updateProjectionMatrix(); camera.lookAt(aim); camera.updateMatrixWorld(); };
+  /** The camera is where it should be, and shows nothing that is closer than `near`. */
+  const focus = (camera: THREE.PerspectiveCamera, near: number) => { camera.near = near; camera.updateProjectionMatrix(); camera.updateMatrixWorld(); };
+  /** Back to the view from behind, unless something still shows their own. */
+  const outward = () => {
+    if (own || phone) return;
+    pitch = Math.max(UPWARD, pitch);
+    avatar.jets.visible = true;
+    if (car) car.jets.visible = driving;
+  };
   const poseAvatar = (dt: number) => {
     if (driving && car!.seat) { car!.seat.getWorldPosition(avatar.group.position); car!.seat.getWorldQuaternion(avatar.group.quaternion); }
     else { avatar.group.position.copy(at); avatar.group.rotation.set(0, turn, 0); }
@@ -440,14 +456,20 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
     },
     /** Puts someone with a headset down where they pointed. */
     land(spot: Landing) { if (!ready()) return; at.set(spot.x, spot.y, spot.z); pack = air = soaring = high = false; rising = 0; say(); },
-    look(dx: number, dy: number) { alone = HAND; yaw -= dx * 0.005; pitch = Math.max(own ? SKYWARD : UPWARD, Math.min(1.2, pitch + dy * 0.004)); },
+    look(dx: number, dy: number) { if (phone) return; alone = HAND; yaw -= dx * 0.005; pitch = Math.max(own ? SKYWARD : UPWARD, Math.min(1.2, pitch + dy * 0.004)); },
     /** Shows the city as the person sees it, without them or their ride in the picture, such as for a photo. Then they can look up a tower too. */
-    eyes(on: boolean) {
-      own = on;
-      if (on) return;
-      pitch = Math.max(UPWARD, pitch);
-      avatar.jets.visible = true;
-      if (car) car.jets.visible = driving;
+    eyes(on: boolean) { own = on; outward(); },
+    /**
+     * Shows the city through a phone that someone holds up like a window while they walk or fly, with their own eyes. They go where it points, and
+     * left and right are steps to the side in the air too. With null, `look` turns the view again, from where the phone pointed last.
+     */
+    hold(next: Pane | null) {
+      if (!next) { phone = null; return outward(); }
+      const { ahead, up, turn } = windowOf(next), first = !phone;
+      // Straight up or down it points nowhere over the ground, and its upper edge says where people look.
+      phone = { turn, now: phone?.now ?? turn.clone(), facing: Math.atan2(ahead.y * up.x - ahead.x, ahead.y * up.z - ahead.z), veer: phone?.veer ?? 0 };
+      if (first && driving && !pack) face(); else swerve(0);
+      pitch = -Math.asin(Math.max(-1, Math.min(1, ahead.y)));
     },
     /** Moves the person one step, and puts the camera behind them. `flow` is the time for what moves by itself, 0 while the city is held still. */
     step(dt: number, camera: THREE.PerspectiveCamera, flow = dt) {
@@ -468,7 +490,7 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
         if (h) {
           at.set(h.x, h.y, h.z); turn = h.turn;
           alone = Math.max(0, alone - dt);
-          if (!alone) { const off = turn - Math.PI - yaw; yaw += Math.atan2(Math.sin(off), Math.cos(off)) * Math.min(1, dt * 3.5); }
+          if (!phone && !alone) yaw += swing(yaw, turn - Math.PI) * Math.min(1, dt * 3.5);
         }
         floor = world.floor(at.x, at.y, at.z);
         who.length = 0;
@@ -493,18 +515,19 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
           at.x = Math.max(-reach, Math.min(reach, at.x)); at.z = Math.max(-reach, Math.min(reach, at.z));
         }
         const boost = driving && !hovering && !diving && held.has("fast") && ahead > 0;
-        if (driving && !hovering) turn = drive.step(at, turn, dt, { gas: Math.max(-1, Math.min(1, ahead)), steer: Math.max(-1, Math.min(1, side)), boost, air, rush, gear });
+        if (driving && !hovering) { const was = turn; turn = drive.step(at, turn, dt, { gas: Math.max(-1, Math.min(1, ahead)), steer: Math.max(-1, Math.min(1, side)), boost, air, rush, gear }); swerve(turn - was); }
         if (hovering && !soaring) pace = driving ? drive.along(turn) : Math.hypot(ahead, side) > 0.15 ? run : 0;
         soaring = hovering;
         if (hovering) {
           // Left and right turn, forward flies, and with neither it stays where it is.
           const { ahead: to, sink } = hoverOf(Math.max(-1, Math.min(1, ahead)));
           pace += (to * (1 + (FLYING - 1) * rush) * gearOf(onward, true) - pace) * Math.min(1, dt * 2.5);
-          yaw -= side * 1.1 * dt;
-          const off = yaw + Math.PI - turn, n = Math.max(1, Math.ceil((Math.abs(pace) * dt) / 0.25));
+          const across = phone ? side * fast * dt : 0;
+          if (!phone) yaw -= side * 1.1 * dt;
+          const off = yaw + Math.PI - turn, [dx, dz] = turned(across, -pace * dt, yaw), n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.25));
           turn += Math.atan2(Math.sin(off), Math.cos(off)) * Math.min(1, dt * 6);
           if (!diving) rising += (-sink - rising) * Math.min(1, dt * 5);
-          for (let i = 0; i < n; i++) { at.x -= (Math.sin(yaw) * pace * dt) / n; at.z -= (Math.cos(yaw) * pace * dt) / n; if (driving) drive.settle(at, turn); else world.push(at, RADIUS, TALL); }
+          for (let i = 0; i < n; i++) { at.x += dx / n; at.z += dz / n; if (driving) drive.settle(at, turn); else world.push(at, RADIUS, TALL); }
           // The car keeps this speed when it stops hovering.
           if (driving) drive.set(pace, turn);
           at.x = Math.max(-reach, Math.min(reach, at.x)); at.z = Math.max(-reach, Math.min(reach, at.z));
@@ -527,7 +550,7 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
           poseCar(dt, floor, hovering, boost, hovering ? -side * 0.4 : drive.wheel, ahead > 0);
           // The view swings behind the car, unless someone has just looked around.
           alone = Math.max(0, alone - dt);
-          if (!hovering && !alone && drive.along(turn) > 3) { const off = turn - Math.PI - yaw; yaw += Math.atan2(Math.sin(off), Math.cos(off)) * Math.min(1, dt * 3.5); }
+          if (!phone && !hovering && !alone && drive.along(turn) > 3) yaw += swing(yaw, turn - Math.PI) * Math.min(1, dt * 3.5);
         } else if (air) avatar.fly(rising / speed, at.y - floor);
         else if (going) avatar.play("run", (fast === RUN ? 1.8 : 1.1) + 0.7 * rush, (fast === RUN ? 0.16 : -0.1) + 0.12 * rush);
         else avatar.play("idle");
@@ -562,14 +585,16 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
       aim.set(at.x, at.y + (sitting ? (driving && drive.cycling ? 1.02 : 1.3) : 1.5), at.z);
       // High up, the camera moves back and looks down a little, to show the city.
       above += (Math.min(3, Math.max(0, at.y - floor) / 25) - above) * Math.min(1, dt * 5);
-      if (own) {
+      if (own || phone) {
         unseen();
         // Nor do they see what they ride, and the air or the sparks that it leaves behind.
         avatar.jets.visible = false;
         if (car) car.group.visible = car.jets.visible = false;
         camera.position.copy(aim);
-        // Straight on from the camera that stands behind them, a few meters ahead.
-        aim.add(eye.set(-Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(5));
+        // Straight on from the camera that stands behind them, or as the phone is held, which may lie on its side.
+        if (phone) camera.quaternion.setFromAxisAngle(UP, phone.veer).multiply(phone.now.slerp(phone.turn, steady(dt)));
+        else camera.quaternion.setFromEuler(new THREE.Euler(-pitch, yaw, 0, "YXZ"));
+        aim.add(eye.set(0, 0, -5).applyQuaternion(camera.quaternion));
         // A wall can be right in front of their eyes, however high up they are.
         focus(camera, world.near(at.x, at.z, 4).length ? 0.25 : Math.min(2, Math.max(0.25, (at.y - floor) * 0.3)));
         others?.step(dt, at, camera, mine, guest);
@@ -610,6 +635,7 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
       if (level === null) near = clearSight(aim, eye, (x, z) => Math.max(world.floor(x, aim.y, z), city.surface(x, z)), near);
       else eye.y = Math.max(level + 0.3, Math.min(eye.y, level + CLEARANCE - 0.3));
       camera.position.copy(eye);
+      camera.lookAt(aim);
       // High up nothing is close, and distant buildings would flicker.
       focus(camera, near);
       others?.step(dt, at, camera, mine, guest);

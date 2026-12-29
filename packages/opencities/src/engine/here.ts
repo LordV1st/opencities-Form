@@ -15,6 +15,8 @@ const groundFragment = `uniform float uAccuracy, uBeam, uFacing, uKnown; varying
 void main() {
   float r = length(vAt), soft = fwidth(r), inside = 1.0 - smoothstep(uAccuracy - soft, uAccuracy, r);
   float circle = inside * mix(0.13, 0.5, smoothstep(uAccuracy - 3.0 * soft, uAccuracy - 2.0 * soft, r)) * smoothstep(0.09, 0.2, uAccuracy / uBeam);
+  // Someone who stands in it would see everything in blue.
+  circle *= 1.0 - smoothstep(7.0, 14.0, uAccuracy / uBeam);
   float off = abs(atan(sin(atan(vAt.x, vAt.y) - uFacing), cos(atan(vAt.x, vAt.y) - uFacing)));
   float beam = uKnown * (1.0 - smoothstep(0.46, 0.54, off)) * (1.0 - smoothstep(0.15, 1.0, r / uBeam)) * 0.85;
   gl_FragColor = vec4(${BLUE}, max(circle, beam));

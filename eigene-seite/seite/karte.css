@@ -79,7 +79,8 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 #shrink{position:absolute;right:calc(10px + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top))}
 
 #tools{position:absolute;right:calc(10px + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top));display:grid;gap:8px;z-index:2}
-#tools button{display:grid;place-items:center;align-content:center;gap:1px;width:58px;height:52px;padding:0;font-size:12.5px;line-height:1.1;background:var(--cream);color:var(--ink);box-shadow:var(--shade)}
+#height{position:absolute;right:calc(10px + env(safe-area-inset-right));bottom:12px;z-index:2;display:grid;justify-items:center;gap:6px}
+:is(#tools,#height) button{display:grid;place-items:center;align-content:center;gap:1px;width:58px;height:52px;padding:0;font-size:12.5px;line-height:1.1;background:var(--cream);color:var(--ink);box-shadow:var(--shade)}
 #looks{display:none;gap:8px}
 #tools.open #looks{display:grid}
 #tools #look[aria-expanded=true]{background:var(--gold)}
@@ -120,7 +121,10 @@ body:has(#toast:not(:empty)) #hint{opacity:0}
 #pad [data-way=up]{transform:rotate(90deg)}#pad [data-way=right]{transform:rotate(180deg)}#pad [data-way=down]{transform:rotate(-90deg)}
 #moves{right:calc(14px + env(safe-area-inset-right));display:grid;gap:8px}
 #moves button{min-height:56px}
-.roams #hint{bottom:160px}
+#moves [aria-pressed=true]{background:var(--gold);color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink),var(--shade)}
+/* Beside the buttons, never under them. */
+.roams{--moves:134px}
+.roams #hint{bottom:160px;right:var(--moves);max-width:calc(100% - var(--moves) - 10px)}
 /* An open sheet lies over the bottom of the map, so there is only room below the search. */
 body:has(#sheet.low:not([hidden])) #hint{top:calc(118px + env(safe-area-inset-top));bottom:auto!important;left:10px;right:78px;max-width:calc(100% - 88px)}
 
@@ -162,6 +166,11 @@ body:has(#sheet.low:not([hidden])) #hint{top:calc(118px + env(safe-area-inset-to
 /* A finger that pushes the sky may land on the name of an aircraft. */
 .skies #city button{pointer-events:none}
 .skies #hint{top:calc(10px + env(safe-area-inset-top));bottom:auto!important}
+/* A held button would bring up the menu of the browser. */
+#height button{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#height button[aria-disabled=true]{color:#2a131080}
+#above{min-width:58px;padding:3px 6px;border-radius:14px;background:#2a1310d9;font-size:15px;line-height:1.2;text-align:center;font-variant-numeric:tabular-nums}
+#above:empty{visibility:hidden}
 #ring{position:absolute;z-index:1;left:50%;top:50%;width:96px;height:96px;margin:-48px;border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 2px #1c0c0980,inset 0 0 0 2px #1c0c0980;pointer-events:none}
 /* Open above, where the name of the aircraft hangs. */
 #ring.hit{border-color:var(--gold);-webkit-mask-image:conic-gradient(from 62deg,#000 236deg,transparent 0);mask-image:conic-gradient(from 62deg,#000 236deg,transparent 0)}
@@ -469,8 +478,7 @@ dd{margin:0}
   #over{gap:10px}
   #find{flex:0 1 360px}
   #toast{bottom:117px}
-  /* Beside "Schweben" and "Springen", never under them. */
-  .roams #hint{bottom:12px;left:10px;right:132px;max-width:calc(100% - 142px)}
+  .roams #hint{bottom:12px;left:10px}
   .pair:has(.slim) :not(.slim)>svg{display:none}
 }
 /* Beside a phone's small map there is no room for the name of the page, but screen readers still say it. */
@@ -484,11 +492,20 @@ dd{margin:0}
   /* Beside the tools, which reach far down here. */
   #weather:not([hidden])+#hint{right:78px;max-width:calc(100% - 88px)}
   /* The left corner belongs to the thumb that steers. */
-  .roams #hint{bottom:auto;top:98px;right:138px;max-width:calc(100% - 148px)}
+  .roams{--moves:138px}
+  .roams #hint{bottom:auto;top:98px}
   .pair :not(.slim)>svg{display:none}
   .pair:has(.slim){gap:4px}
   .pair:has(.slim) :not(.slim){padding:0;font-size:12.5px}
 }
+/* A small phone held sideways, or half of its screen, has just enough room for the pad and two columns of buttons. */
+@media (max-height:520px) and (max-width:400px),(orientation:landscape) and (max-height:520px) and (min-width:560px) and (max-width:660px){
+  #pad{left:10px;transform:scale(.8);transform-origin:0 100%}
+  #moves{right:calc(10px + env(safe-area-inset-right))}
+  #moves button{padding:0 8px;font-size:14px}
+}
+/* Beside the large small map. */
+@media (min-width:900px) and (max-height:520px){.roams{--moves:224px}}
 /* Three in a row, so that they end below the search and above the edge. */
 @media (orientation:landscape) and (max-height:520px) and (min-width:560px),(orientation:portrait) and (max-height:720px) and (pointer:coarse){
   #tools.open{grid-template-columns:auto auto}
@@ -499,6 +516,8 @@ dd{margin:0}
 @media (min-width:900px) and (max-height:600px){#tools{grid-template-columns:auto auto}#tools #looks{grid-row:1/5;grid-column:1;grid-template-columns:repeat(3,auto);align-content:end}}
 /* On a small phone held sideways, the lights share their corner with the weather and the hint. While the lights are open, it is theirs. */
 @media (orientation:landscape) and (max-height:520px) and (min-width:560px) and (max-width:700px){#tools.open~:is(#weather,#hint){visibility:hidden}}
+/* On a low screen, four buttons in a column would reach the small map. */
+@media (max-height:520px){#moves{grid-auto-columns:1fr}#down{grid-area:1/1}#gaze{grid-area:2/1}#hover{grid-area:1/2}#jump{grid-area:2/2}}
 /* On a wider one, only the hint reaches below the buttons. */
 @media (orientation:landscape) and (max-height:520px) and (min-width:701px) and (max-width:899px){#tools.open~#hint{visibility:hidden}}
 /* A small phone: the buttons still end above the edge. */

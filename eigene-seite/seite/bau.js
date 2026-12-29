@@ -36,6 +36,12 @@ export const farOf = (meters) => (meters < 950 ? `${number(Math.max(50, Math.rou
 /** Since when a plant runs, or that it is only planned. The month that the register names for some of those may be over by now, so this never says that a plant doesn't run yet. */
 export const runs = ({ since, planned }) => (since ? `seit ${monthOf(since)}` : `laut Register geplant${planned === true ? "" : ` für ${monthOf(planned)}`}`);
 export const mouse = Boolean(globalThis.matchMedia?.("(hover: hover) and (pointer: fine)").matches);
+/** A button that works for as long as a finger holds it: `down` when it begins and `up` when it ends. The keyboard and screen readers only click, which is one `press`. */
+export const heldDown = (button, { down, up, press }) => {
+  button.onpointerdown = (e) => { button.setPointerCapture(e.pointerId); down(); };
+  button.onpointerup = button.onpointercancel = up;
+  button.onclick = (e) => { if (!e.detail) press(); };
+};
 /** Loads the page again, but only if it is there. Offline the browser would show a page of its own instead, and a screen in a hall would never get back from that. */
 export const loadAgain = () => fetch(location.pathname, { method: "HEAD", cache: "no-store" }).then((answer) => { if (answer.ok) location.reload(); }, () => {});
 /** Whether this device asks for less motion. */

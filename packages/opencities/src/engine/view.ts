@@ -15,6 +15,7 @@ import type { Ask } from "./helper.ts";
 import type { Part } from "./parts.ts";
 import { applyEdits, type Business, type Edits, type Facts, flatten, howKnown, type Landmark, type Place, type Sight } from "./data.ts";
 import type { Daylight } from "./light.ts";
+import { AMONG, climbed, HIGHEST, LOWEST, type Pane, standAt, steady, windowOf } from "./pane.ts";
 import { apart, blocksOf, clearFor, holds, pick, seenOf, shell, type Solid, solidsOf } from "./pick.ts";
 import { postUnder } from "./posts.ts";
 import { type Car, drivesLeft } from "./traffic.ts";
@@ -152,11 +153,10 @@ const FAR_NAMES = 3500;
 const CLEAR = 11_000;
 /** How far the haze sits, so the city stays clear however far out the view is. */
 const hazeAt = (distance: number) => 1500 + distance * 4.5;
-/** Whoever holds the phone up like a window looks from so many meters over the ground, above most roofs and trees. */
+/** Whoever holds the phone up like a window looks from so many meters over the ground, above most roofs and trees, unless they choose another height. */
 const OVER = 28;
 /** How far in front of them the middle of the city around them is then, in meters. */
 const OUTLOOK = 400;
-type Arrow = [east: number, north: number, up: number];
 
 /** Puts a 3D place inside an element that has a height. Returns a function that removes it. */
 export function mountCity(target: string | HTMLElement, options: Options) {
@@ -461,8 +461,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   const steered = () => (aboard ? null : vehicle?.frame ?? null);
   /** What someone rides in, from `board`: a train, a bus or a car that drives by itself. While they look out of its front, it is the `vehicle` too. */
   let aboard: (Followed & { seat: import("./aboard.ts").Seat | null; front: ReturnType<typeof import("./aboard.ts").windshield> | null; getOff: (over: boolean) => void }) | null = null, /** What waits for them to get in, or what they got `off` from, and for how many more seconds it drives by the time of the ride. */ left: { boarded: import("./aboard.ts").Boarded; rest: number; off?: boolean } | null = null;
-  /** Someone looks out of their phone as if it were a window: where their eye is, which way they look, and how far away the map was before. */
-  let outlook: { eye: THREE.Vector3; turn: THREE.Quaternion; from: number } | null = null;
+  /** Someone looks out of their phone as if it were a window: where their eye is and how many meters `over` the ground, which way they look, and how far away the map was before. `x`, `z` and `high` are what the page asked for, and `stand` is what `standAt` found there among so many `squares`. */
+  let outlook: { x: number; z: number; high: number; stand: ReturnType<typeof standAt>; squares: number; eye: THREE.Vector3; over: number; turn: THREE.Quaternion; from: number } | null = null;
   /** Whether the view is that of an eye in the city, and not the map from above. */
   const inside = () => Boolean(person || vehicle?.frame || outlook);
   const camera = new THREE.PerspectiveCamera(38, 1, 4, 60_000), look = new THREE.Vector3();
@@ -1024,18 +1024,23 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     city.follow(camera.position, look, 60);
   };
   const foot = new THREE.Vector3();
-  /** Looks where the phone points. The hand trembles and the needle jumps, so the view glides after them. */
-  const peer = ({ eye, turn }: NonNullable<typeof outlook>, by: number) => {
+  /** From how far away the map would show as much as someone sees from so many meters over the ground. */
+  const sightFrom = (over: number) => Math.min(4000, Math.max(100, (over * OUTLOOK) / OVER));
+  /** Looks where the phone points. */
+  const peer = ({ eye, over, turn }: NonNullable<typeof outlook>, by: number) => {
+    const { y } = camera.position, far = sightFrom(over);
     camera.position.lerp(eye, by);
+    // Up and down goes more slowly, like in a lift.
+    camera.position.y = y + (eye.y - y) * (1 - (1 - by) ** 0.4);
     camera.quaternion.slerp(turn, by);
     camera.near = 0.5;
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     camera.getWorldDirection(look).setY(0).normalize().multiplyScalar(OUTLOOK).add(camera.position);
     look.y = groundAt(look.x, look.z);
-    city.far.value = Math.max(hazeAt(OUTLOOK), air) * city.sight();
+    city.far.value = Math.max(hazeAt(Math.max(OUTLOOK, far)), air) * city.sight();
     // Turning on the spot shouldn't load the ground of a whole circle, so it is sharp below the eye.
-    city.follow(camera.position, foot.set(camera.position.x, groundAt(camera.position.x, camera.position.z), camera.position.z), OUTLOOK);
+    city.follow(camera.position, foot.set(camera.position.x, groundAt(camera.position.x, camera.position.z), camera.position.z), far);
   };
   const hideTags = () => { for (const t of tags) t.node.style.visibility = "hidden"; };
   const placeTags = () => {
@@ -1112,7 +1117,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   /** Runs `show`, which draws the city, or the land of another year, with the hole of the shaft in it. */
   const inYear = (show: () => void) => { const all = shaft ? () => shaft!.draw(show, sharp > 0) : show; if (olden && !shaft?.within) olden.draw(all); else all(); };
   /** Draws the city as the camera sees it right now, or the land of another year. */
-  const paint = () => inYear(() => (next ? next.render(city.scene, camera, look, person || vehicle?.frame ? 60 : outlook ? OUTLOOK : cam.distance, city.far.value, city.scale.value) : renderer.render(city.scene, camera)));
+  const paint = () => inYear(() => (next ? next.render(city.scene, camera, look, person || vehicle?.frame ? 60 : outlook ? sightFrom(outlook.over) : cam.distance, city.far.value, city.scale.value) : renderer.render(city.scene, camera)));
   /** Moves everything on and draws it. `picture` does the last part for a photo, which needs more than one. */
   const draw = (now: number, picture = () => { paint(); if (!shaft?.within) city.finish(renderer); }) => {
     frame = 0;
@@ -1124,7 +1129,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     if (shaft) lens();
     if (mark) {
       // Someone who looks out from right above it would see nothing but its beam.
-      mark.step(dt, outlook ? OVER : cam.distance);
+      mark.step(dt, outlook ? outlook.over : cam.distance);
       // Fingers on the map hold it still.
       if (follows && !person && !fingers.size) Object.assign(goal, { x: mark.now.x, z: mark.now.z }, mark.now.facing !== null && { angle: goal.angle + swing(goal.angle, -mark.now.facing) });
     }
@@ -1161,7 +1166,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       if (releaseLanding) cancelLanding();
     }
     else if (vehicle?.frame) { if (aboard?.front) vehicle.frame = aboard.front.frame(aboard.seat!, dt); chase(vehicle.frame); }
-    else if (outlook) peer(outlook, still ? 1 : 1 - Math.exp(-dt * 14));
+    else if (outlook) peer(outlook, still ? 1 : steady(dt));
     else { aim(); city.far.value = Math.max(hazeAt(cam.distance), air) * city.sight(); city.follow(camera.position, look, cam.distance); }
     if (shaft && !shaft.step(elapsed, dt, flow, camera.position, width, height)) { shaft.dispose(); shaft = digging = null; }
     // The room below the ground is drawn instead of the city, which waits meanwhile.
@@ -1952,10 +1957,12 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     /**
      * Looks out from a spot on the ground, like through a window that someone holds up: `ahead` is where it points, and `up` the way to
      * its upper edge, each as an arrow of length 1 to the east, to the north and up. Aircraft are then where they really are in the sky.
-     * The eye is a little over the roofs, so that no house or tree of the map hides what people see. It gives where the eye is, in meters
-     * as `planeStatus()` counts them, or null when that doesn't work right now. With null, the map comes back over the same spot, from as far away as before.
+     * The eye is a little over the roofs, so that no house or tree of the map hides what people see, or `high` meters over the ground, and `by`
+     * times as high for whoever goes up or down. It gives where the eye is, in meters as `planeStatus()` counts them, how many of them it is `over`
+     * the ground, the `high` to ask for next, and whether that is the `lowest` or the `highest` there is, or null when all of that doesn't work right now.
+     * With null, the map comes back over the same spot, from as far away as before.
      */
-    outlook(next: { at: [lat: number, lon: number]; ahead: Arrow; up: Arrow } | null) {
+    outlook(next: (Pane & { at: [lat: number, lon: number]; high?: number; by?: number }) | null) {
       if (next) aboard?.getOff(false);
       if (gone() || person || enteringStreet || vehicle || loadingVehicle) return null;
       if (!next) {
@@ -1966,28 +1973,34 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
         goal.angle = Math.atan2(-look.x, -look.z);
         Object.assign(cam, goal);
         planes?.jump(false);
+        city.close(false);
         resize(); wake();
         return null;
       }
-      const [x, z] = spotOf(next.at), [ahead, up] = [next.ahead, next.up].map(([east, north, high]) => new THREE.Vector3(east, high, -north)), first = !outlook;
-      if (!outlook || Math.hypot(outlook.eye.x - x, outlook.eye.z - z) > 1) {
-        const roofs = wallsNear(x, z).filter((s) => holds(s.ring, x, -z)).map((s) => topOf(s) + 3);
-        outlook = { eye: new THREE.Vector3(x, Math.max(groundAt(x, z) + OVER, ...roofs), z), turn: new THREE.Quaternion(), from: outlook?.from ?? goal.distance };
+      const [x, z] = spotOf(next.at), { turn } = windowOf(next), high = climbed(next.high ?? OVER, next.by, outlook?.over), squares = streaming ? held.size : here.length, first = !outlook;
+      // More houses may have come in since.
+      const stays = outlook && outlook.squares === squares && Math.hypot(outlook.x - x, outlook.z - z) <= 1;
+      if (!stays || high !== outlook!.high) {
+        const stand = stays ? outlook!.stand : standAt(x, z, wallsNear(x, z), topOf), spot = (high < AMONG && stand.beside) || { x, z }, level = groundAt(spot.x, spot.z);
+        const eye = new THREE.Vector3(spot.x, spot === stand.beside ? level + high : Math.max(level + high, stand.roof), spot.z), over = eye.y - level;
+        outlook = { x, z, high, stand, squares, eye, over, turn, from: outlook?.from ?? goal.distance };
         // The first spot of a phone may be off by a kilometer. The map loads around this one, and comes back over it.
-        Object.assign(goal, { x, z, distance: OUTLOOK });
+        Object.assign(goal, { x, z, distance: sightFrom(over) });
         limit();
+        // On the street, cars and lamps are as large as they are.
+        city.close(over < AMONG);
       }
-      const { eye, turn } = outlook;
-      turn.setFromRotationMatrix(new THREE.Matrix4().lookAt(new THREE.Vector3(), ahead, up));
+      const { eye, over } = outlook!;
+      outlook!.turn = turn;
       if (first) {
         if (shaft?.inside) shaft.up(paint);
         letGo(); ride = null; follows = false; framed = null;
         planes?.jump(true);
         resize();
-        peer(outlook, 1);
+        peer(outlook!, 1);
       }
       wake();
-      return { x: eye.x, y: eye.y, z: eye.z };
+      return { x: eye.x, y: eye.y, z: eye.z, over, high, lowest: high <= LOWEST, highest: high >= HIGHEST };
     },
     /** Moves the view to a stop of the tour and leaves it for people to click. */
     show(stop: Landmark) {
