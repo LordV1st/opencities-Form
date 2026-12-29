@@ -80,14 +80,14 @@ const picked = (it) => {
   const known = it.edit?.name ?? it.facts?.name ?? it.business?.name, i = SIGHTS.findIndex((s) => s.ids.includes(it.id)), sight = SIGHTS[i], { address, website: page, made, hours } = names[it.id] ?? {}, height = it.edit?.facts?.height?.value;
   // A theme may know more about it, such as why it is a monument.
   const thing = knowing.house(it.id), { name, note: text, rows = [], foot } = thing ? knowing.card(thing, city, {}) : {};
-  const form = made ?? it.edit?.made ?? "vereinfacht", at = it.at ?? it.business?.at;
+  const built = made ?? it.edit?.made, at = it.at ?? it.business?.at;
   // Most houses have no name, and who lives there is nobody's business. How high they are answers the tap all the same.
   inform({
     name: known ?? name ?? (it.edit ? "Haus" : "Gebäude"), what: sight?.text ?? sight?.line ?? text, link: sight?.link, website: sight?.link ? null : page, hours, foot,
-    rows: [...(address ? [["Adresse", address]] : []), ...(height ? [["Höhe", `${number(height, 1)} m`]] : it.tall > 1.5 ? [["Höhe", `etwa ${number(it.tall)} m`]] : []), ["Form", form], ...rows],
+    rows: [...(address ? [["Adresse", address]] : []), ...(height ? [["Höhe", `${number(height, 1)} m`]] : it.tall > 1.5 ? [["Höhe", `etwa ${number(it.tall)} m`]] : []), ["Form", built ?? "vereinfacht"], ...rows],
     ...(known && { spot: { at, i } }),
     // Whoever has photos of a plain building can send them. It stands last and plain, because on a phone every line hides more of what the card is about.
-    more: [...(thing ? [closer(knowing, thing)] : []), ...(form === "vereinfacht" && it.type === "building" ? [{ name: "Fotos zum Nachbauen schicken", quiet: true, press: () => write({ as: "nachbau", of: { at, name: known ?? name ?? "", building: it.id } }) }] : [])],
+    more: [...(thing ? [closer(knowing, thing)] : []), ...(!built && it.type === "building" ? [{ name: "Fotos zum Nachbauen schicken", quiet: true, press: () => write({ at, name: known ?? name ?? "", building: it.id }) }] : [])],
   });
 };
 
@@ -602,8 +602,8 @@ const watch = async (alone = false) => {
 let post = null;
 /** The address for e-mails, if the build knows one. It stands in the help. */
 const address = $("help").querySelector("[href^='mailto:']")?.textContent;
-/** Opens the form. post.js says what a letter can be about. */
-const write = async (about) => {
+/** Opens the form, with a `house` for photos of it. */
+const write = async (house) => {
   if (me || busy()) return;
   try { ({ post } = await import("./post.js")); } catch (error) { console.error(error); return toast(`Das Formular konnte nicht geladen werden. Bitte noch einmal versuchen${address ? ` oder an ${address} schreiben` : ""}.`); }
   if (me || busy()) return;
@@ -611,8 +611,9 @@ const write = async (about) => {
     get city() { return city; }, get theme() { return active; }, address, toast, land, rest: () => [$("t-mehr")],
     // Nobody should pass on where they are without knowing it, and in the dark nobody sees which house the pin means.
     free() { stopHere(); clear(); hint(); mark(-1); daytime.brighten(); if (!wide.matches) sheet.close(); },
-    fly: (pose) => glide({ ...pose, free: true }), linkOf: seen,
-  }, about);
+    fly: (pose) => glide({ ...pose, free: true }), linkOf: seen, done: () => expected(),
+    seek(pick) { picks = pick; if (!pick) { shut(); $("q").value = ""; } },
+  }, house);
 };
 /** Whether something fills the screen that has its own keys. */
 const busy = () => fotos?.on || tv?.on || skies?.on || post?.on;
@@ -621,7 +622,7 @@ const busy = () => fotos?.on || tv?.on || skies?.on || post?.on;
 const ENTRIES = [...entriesOf(THEMES), { name: "Tageszeit", kind: "Licht", words: ["Uhrzeit", "Sonnenstand", "Sonnenaufgang", "Sonnenuntergang", "Schatten", "Abend", "Nacht"], open: weather.open }, ...($("about-weather") ? [{ name: "Wetter", kind: "Jetzt", words: ["Wetterbericht", "Temperatur", "Regen", "Schnee"], open: weather.open }] : []), { name: "Straßennamen", kind: "Karte", words: ["Straßenname", "Straßenschilder", "Beschriftung"], open: () => nameStreets(true) }, { name: "Foto machen", kind: "Karte", words: ["Fotomodus", "Kamera", "Bild", "Screenshot", "Bildschirmfoto"], open: snap }, { name: "TV-Modus", kind: "Karte", words: ["Fernseher", "Rundflug", "Vorführung", "Präsentation", "Diashow", "Film", "Bildschirm", "Automatisch"], open: watch }, { name: "Rückmeldung und Fotos", kind: "Mehr", words: ["Fehler melden", "Feedback", "Kontakt", "E-Mail", "Hinweis", "Kritik", "Lob", "Idee", "Vorschlag", "Fotos einreichen", "Nachbauen", "Nachbau"], open: () => write() }, { name: "Hilfe", kind: "Mehr", words: ["Bedienung", "Anleitung"], open: () => $("help").showModal() }, ...PAGES.map(([name, , href]) => ({ name, kind: "Mehr", open: () => location.assign(href) })), ...(carried ? [{ name: "Standort zeigen", kind: "Karte", words: ["Mein Standort", "Wo bin ich", "Ortung", "GPS"], open: () => { if (!mine || (mine.at && !mine.follows)) $("here").click(); } }] : [])];
 /** What the empty field offers, so that nobody has to guess which words it knows. */
 const OFFERS = OFFERED.map((id) => ENTRIES.find((entry) => (entry.theme ?? entry.list)?.id === id));
-let list = null, hits = [], at = -1, /** What the search finds inside a theme, such as a route, by the theme's id. */ inside = {}, /** What the open list answers. */ answered = null;
+let list = null, hits = [], at = -1, /** What the search finds inside a theme, such as a route, by the theme's id. */ inside = {}, /** What the open list answers. */ answered = null, /** Who wants a place from the search and nothing else, such as the form for letters. */ picks = null;
 /** Asks the themes for what the search finds inside them. Some fetch it only now. The search doesn't wait for them, and looks again when they are here. */
 const delve = () => { for (const theme of THEMES) if (theme.entries && ready.has(theme.id) && !inside[theme.id]) { inside[theme.id] = []; Promise.resolve(theme.entries(city)).then((all) => { inside[theme.id] = all.map((e) => Object.assign(e, { theme })); if (answered !== null) again(); }, (error) => { console.warn(error); delete inside[theme.id]; }); } };
 const wanted = () => (list ??= import("../orte.json").then(({ default: { orte } }) => placesOf(orte), (error) => { list = null; throw error; }));
@@ -635,15 +636,14 @@ let counted = 0, /** How often people asked, so that late answers don't open the
 const shut = () => { asked++; clearTimeout(counted); $("found").textContent = ""; answered = null; unfold(false); point(-1); };
 const look = async () => {
   const text = $("q").value, offers = !text.trim(), turn = ++asked;
-  // Whoever points at a spot looks for a place and nothing else.
-  if (offers && post?.on) return shut();
+  if (offers && picks) return shut();
   if (offers) { hits = OFFERS; city?.point(null); } else {
     let all;
     delve();
     try { all = await wanted(); } catch { return toast("Die Suche konnte nicht geladen werden. Bitte noch einmal versuchen."); }
     if (turn !== asked || text !== $("q").value) return;
     // A sight stands for the entry of the same name.
-    hits = search(post?.on ? all : [...ENTRIES, ...THEMES.flatMap((theme) => inside[theme.id] ?? []), ...all.filter((p) => !isSight(p))], text, 8, (p) => (p.lat === undefined ? 0 : farFrom([p.lat, p.lon])));
+    hits = search(picks ? all : [...ENTRIES, ...THEMES.flatMap((theme) => inside[theme.id] ?? []), ...all.filter((p) => !isSight(p))], text, 8, (p) => (p.lat === undefined ? 0 : farFrom([p.lat, p.lon])));
   }
   const rows = hits.map((h, i) => { const li = make("li", "", { id: `hit-${i}`, onclick: () => choose(h) }); li.setAttribute("role", "option"); if (h.theme) li.append(badge(h.theme)); li.append(make("b", h.name), make("span", h.label ?? h.kind)); return li; });
   const none = rows.length ? "" : "Nichts gefunden. Vielleicht hilft ein anderes Wort oder nur ein Teil des Namens.";
@@ -661,7 +661,7 @@ const look = async () => {
 /** Looks once more, and keeps the line that people went to with the arrow keys. */
 const again = async () => { const kept = at > 0 ? hits[at] : null; await look(); const i = kept ? hits.indexOf(kept) : -1; if (i > 0 && answered !== null) point(i); };
 const choose = (h) => {
-  if (post?.on) { shut(); $("q").value = h.name; $("q").blur(); return post.meant({ at: [h.lat, h.lon], name: h.name, far: h.far }); }
+  if (picks) { shut(); $("q").value = h.name; $("q").blur(); return picks({ at: [h.lat, h.lon], name: h.name, far: h.far }); }
   if (h.open) { shut(); $("q").value = ""; $("q").blur(); return h.open(); }
   if (h.theme || h.list || h.i !== undefined) { shut(); if (h.inside) clear(); $("q").value = ""; $("q").blur(); return h.inside ? visitIn(h.theme, h.inside) : h.theme ? showTheme(h.theme) : h.list ? showList(h.list) : visit(h.i); }
   // The map calls it a castle, and the theme knows more about it.

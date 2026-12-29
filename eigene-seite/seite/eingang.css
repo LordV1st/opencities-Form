@@ -14,6 +14,4 @@ label{font-weight:600}
 .when{color:#6b4a43;font-size:15px}
 .text{white-space:pre-wrap;max-width:66ch}
 .shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;margin:0 0 12px}
-.shots a{display:block}
 .shots img{display:block;width:100%;height:auto;border-radius:10px}
-[hidden]{display:none!important}

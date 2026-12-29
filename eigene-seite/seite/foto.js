@@ -1,8 +1,8 @@
 // The photo mode: a frame over the map, its shape, the light, and a picture that is much sharper than the screen. The page loads
 // it with the first photo. The picture is made in the browser and stays on the device. Nothing is sent, so keep it that way: the
 // privacy page says so.
-import { $, focusOn, make, mouse, refill } from "./bau.js";
-import { fileIn, fileOf, frameOf, SHAPES, sign, wordsFor } from "./bild.js";
+import { $, focusOn, make, mouse, refill, seen } from "./bau.js";
+import { fileOf, frameOf, printOf, SHAPES, sign, wordsFor } from "./bild.js";
 import { buttons, sheet, wide } from "./blatt.js";
 import { weather } from "./wetterknopf.js";
 
@@ -41,9 +41,7 @@ const adjust = () => { sheet.open(LIGHT); $("adjust").setAttribute("aria-expande
 const arrange = () => (wide.matches ? adjust() : sheet.close());
 
 const develop = async (pixels) => {
-  const print = await page.city.photo(part, pixels);
-  sign(print.getContext("2d"), print.width, print.height, words());
-  const file = await fileIn(print, 0.92);
+  const file = await printOf(page.city, part, page.theme, { pixels, quality: 0.92 });
   return new File([file], fileOf(Date.now()), { type: file.type });
 };
 const shoot = async () => {
@@ -51,8 +49,8 @@ const shoot = async () => {
   busy = true;
   $("shoot").setAttribute("aria-busy", true);
   try {
-    // First the button shows that it was pressed, because nothing else moves while the photo is drawn.
-    await new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
+    // First the button shows that it was pressed.
+    await seen();
     if (page) show(await develop().catch((error) => { console.warn(error); return develop(SMALLER); }));
   } catch (error) { console.error(error); page?.toast("Das Foto hat nicht geklappt. Bitte noch einmal versuchen."); }
   busy = false;

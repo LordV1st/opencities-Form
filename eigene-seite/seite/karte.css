@@ -198,7 +198,7 @@ body:has(#sheet.low:not([hidden])) #hint{top:calc(118px + env(safe-area-inset-to
 #post-photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;margin:6px 0 8px;padding:0;list-style:none}
 #post-photos:empty{display:none}
 #post-photos li{position:relative}
-#post-photos img{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px}
+#post-photos canvas{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px}
 #post-photos button{position:absolute;right:0;top:0;padding:0;border-radius:0 10px;background:#2a1310d9;font-size:24px;line-height:1}
 #post figure{margin:6px 0 8px}
 #post-map{display:block;max-width:100%;max-height:44dvh;border-radius:10px}

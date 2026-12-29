@@ -2,16 +2,16 @@
 // together with the spot on the map where it stands. People point at that spot with a pin, and a picture of the map goes along.
 // The page loads this with the first letter. Nothing leaves the device before "Abschicken", and what goes then stands in the
 // privacy notice, so keep that true. What someone has written stays in the form while the page is open, and nowhere else.
-import { $, focusOn, make, spanOf } from "./bau.js";
-import { cutOf, fileIn, sign, wordsFor } from "./bild.js";
-import { facingOf, groundOf } from "./blick.js";
-import { EMAIL, lacks, MOST, pack } from "./brief.js";
+import { $, focusOn, make, refill, seen, spanOf } from "./bau.js";
+import { cutOf, fileIn, printOf } from "./bild.js";
+import { facingOf } from "./blick.js";
+import { EMAIL, KINDS, lacks, MOST, pack } from "./brief.js";
 
-/** What the form says for each kind of letter: `about` above the fields, `text` over the field for words, and whether that one, the photos and the spot can stay empty. `idee` needs neither photos nor a spot. */
+/** What the form says for each kind of letter: `about` above the fields, and `text` over the field for words. */
 const FORMS = {
-  nachbau: { about: "Viele Gebäude auf der Karte sind noch vereinfacht. Nach guten Fotos lassen sie sich genauer nachbauen, am besten von allen Seiten, mit Dach und Besonderheiten.", text: "Was ist zu sehen?", free: ["text"] },
-  fehler: { about: "Etwas ist falsch, fehlt oder ist veraltet? Ein Satz genügt. Die Stelle auf der Karte hilft beim Finden.", text: "Was stimmt nicht?", free: ["photos", "spot"] },
-  idee: { about: "Was gefällt, was fehlt, was ginge besser?", text: "Nachricht", free: [], bare: true },
+  nachbau: { about: "Viele Gebäude auf der Karte sind noch vereinfacht. Nach guten Fotos lassen sie sich genauer nachbauen, am besten von allen Seiten, mit Dach und Besonderheiten.", text: "Was ist zu sehen?" },
+  fehler: { about: "Etwas ist falsch, fehlt oder ist veraltet? Ein Satz genügt. Die Stelle auf der Karte hilft beim Finden.", text: "Was stimmt nicht?" },
+  idee: { about: "Was gefällt, was fehlt, was ginge besser?", text: "Nachricht" },
 };
 /** What is still missing, and the field for it. */
 const MISSING = {
@@ -28,49 +28,57 @@ const RISE = 1.2;
 const PATIENCE = 180_000;
 
 /** What the page gave when the form was opened. */
-let page = null, kind = "nachbau", /** The photos: a file and the address that shows it. */ photos = [], /** The spot with its picture, or null. */ spot = null, /** A place that someone came from or searched for: where it is, its name and its number on the map. */ about = null;
+let page = null, kind = "nachbau", /** The photos: a file, and a small canvas that shows it. */ photos = [], /** The spot with its picture, or null. */ spot = null, /** A place that someone came from or searched for: where it is, its name and its number on the map. */ about = null;
 let placing = false, working = false, sending = false, came = null;
 
 const tell = (text = "") => { $("post-told").textContent = text; };
 /** The address for e-mails, for whenever the form can't help. */
 const byMail = () => (page.address ? [" Es geht auch per E-Mail an ", make("a", page.address, { href: `mailto:${page.address}` }), "."] : []);
 
+$("post-kinds").append(...Object.entries(KINDS).map(([value, { name }]) => { const label = make("label"); label.append(make("input", "", { type: "radio", name: "kind", value }), make("span", name)); return label; }));
+$("post-text").maxLength = MOST.text;
 const draw = () => {
-  const { about: words, text, free, bare } = FORMS[kind];
+  const { about: words, text } = FORMS[kind], { needs, bare } = KINDS[kind];
   $("post-kinds").querySelector(`[value=${kind}]`).checked = true;
   $("post-about").textContent = words;
   $("post-ask").textContent = text;
-  for (const part of ["photos", "spot", "text"]) $(`post-${part}-free`).hidden = !free.includes(part);
+  for (const part of ["photos", "spot", "text"]) $(`post-${part}-free`).hidden = needs.includes(part);
   $("post-with").hidden = Boolean(bare);
-  $("post-photos").replaceChildren(...photos.map(({ url }, i) => {
-    const li = make("li"), off = make("button", "×", { type: "button", onclick: () => { URL.revokeObjectURL(url); photos.splice(i, 1); draw(); focusOn([$("post-photos").querySelectorAll("button")[Math.min(i, photos.length - 1)], $("post-file")]); } });
-    off.setAttribute("aria-label", `Foto ${i + 1} entfernen`);
-    li.append(make("img", "", { src: url, alt: `Foto ${i + 1}` }), off);
-    return li;
-  }));
   $("post-file").disabled = photos.length >= MOST.photos;
+  refill($("post-photos"), () => $("post-photos").replaceChildren(...photos.map(({ small }, i) => {
+    const li = make("li"), off = make("button", "×", { type: "button", onclick: () => { photos.splice(i, 1); draw(); } });
+    off.setAttribute("aria-label", `Foto ${i + 1} entfernen`);
+    small.setAttribute("role", "img"); small.setAttribute("aria-label", `Foto ${i + 1}`);
+    li.append(small, off);
+    return li;
+  })), $("post-file"));
   $("post-add").textContent = photos.length >= MOST.photos ? `Mehr als ${MOST.photos} Fotos gehen nicht` : photos.length ? "Weitere Fotos" : "Fotos auswählen";
   $("post-spot").hidden = !spot;
-  if (spot) { $("post-map").src = spot.url; $("post-map").alt = `Karte mit der Nadel auf der gewählten Stelle${spot.name ? `, ${spot.name}` : ""}`; $("post-near").textContent = spot.name; }
+  if (spot) { $("post-map").src = spot.url; $("post-map").alt = `Karte mit der Nadel auf der gewählten Stelle${spot.name ? `, ${spot.name}` : ""}`; $("post-near").textContent = spot.name; } else $("post-map").removeAttribute("src");
   $("post-place").lastElementChild.textContent = spot ? "Stelle ändern" : "Stelle zeigen";
-  $("post-may").hidden = bare || !(kind === "nachbau" || photos.length);
+  $("post-may").hidden = bare || !(needs.includes("photos") || photos.length);
 };
 
+/** Draws a picture on a sheet of its own, with at most so many pixels on its longer side. */
+const sheetOf = (image, side) => {
+  const { naturalWidth: w, naturalHeight: h } = image, k = Math.min(1, side / Math.max(w, h)), sheet = make("canvas", "", { width: Math.max(1, Math.round(w * k)), height: Math.max(1, Math.round(h * k)) }), g = sheet.getContext("2d");
+  // What is see-through would turn black.
+  g.fillStyle = "#fff"; g.fillRect(0, 0, sheet.width, sheet.height);
+  g.imageSmoothingQuality = "high"; g.drawImage(image, 0, 0, sheet.width, sheet.height);
+  return sheet;
+};
 /** Makes a photo anew: smaller, and without what the camera wrote into it, such as where it stood. */
 const develop = async (file) => {
   const url = URL.createObjectURL(file), image = make("img", "", { src: url });
   try {
     await image.decode();
     for (const [side, quality] of SIZES) {
-      const { naturalWidth: w, naturalHeight: h } = image, k = Math.min(1, side / Math.max(w, h)), sheet = make("canvas", "", { width: Math.max(1, Math.round(w * k)), height: Math.max(1, Math.round(h * k)) }), g = sheet.getContext("2d");
-      // What is see-through would turn black.
-      g.fillStyle = "#fff"; g.fillRect(0, 0, sheet.width, sheet.height);
-      g.imageSmoothingQuality = "high"; g.drawImage(image, 0, 0, sheet.width, sheet.height);
-      const made = await fileIn(sheet, quality);
-      if (made.size <= MOST.picture) return made;
+      const file = await fileIn(sheetOf(image, side), quality);
+      if (file.size <= MOST.picture) return { file, small: sheetOf(image, 240) };
     }
     throw new Error("The photo stays too large.");
-  } finally { URL.revokeObjectURL(url); }
+    // Without its address, the browser lets the large picture go right away.
+  } finally { URL.revokeObjectURL(url); image.removeAttribute("src"); }
 };
 const add = async (files) => {
   if (working) return;
@@ -80,24 +88,29 @@ const add = async (files) => {
   // One after the other, because a phone has no room for several large ones at once.
   for (const file of files.slice(0, room)) {
     tell(`Foto ${++done} von ${Math.min(room, files.length)} wird vorbereitet …`);
-    try { const made = await develop(file); photos.push({ file: made, url: URL.createObjectURL(made) }); draw(); } catch (error) { console.warn(error); bad.push(file.name); }
+    try { photos.push(await develop(file)); draw(); } catch (error) { console.warn(error); bad.push(file.name); }
   }
   working = false;
   tell([bad.length ? `${bad.join(", ")} ${bad.length > 1 ? "lassen" : "lässt"} sich hier nicht öffnen. JPG und PNG gehen immer.` : "", files.length > room ? `Es passen ${MOST.photos} Fotos in eine Nachricht. Die übrigen sind nicht dabei.` : ""].filter(Boolean).join(" "));
 };
 
-/** Draws the pin into the picture of the map, with its tip in the middle, as on the screen. */
+/** Draws the pin of the screen into the picture of the map, with its tip in the middle. */
 const pin = (g, width, height) => {
-  const size = Math.sqrt(width * height) * 0.075, k = size / 24;
+  const size = Math.sqrt(width * height) * 0.075, k = size / 24, [line, hole] = $("i-pin").children, shape = new Path2D(line.getAttribute("d"));
   g.save();
   g.translate(width / 2 - 12 * k, height / 2 - 21.5 * k); g.scale(k, k);
   g.lineJoin = "round"; g.fillStyle = "#d4211f"; g.strokeStyle = "#fff"; g.lineWidth = 1.6;
-  const shape = new Path2D("M12 21.5c4.500-4.700 6.800-8.300 6.800-11.200a6.800 6.800 0 1 0-13.600 0c0 2.900 2.300 6.500 6.800 11.200z");
   g.fill(shape); g.stroke(shape);
-  g.beginPath(); g.arc(12, 10.200, 2.300, 0, 7); g.fillStyle = "#fff"; g.fill();
+  g.beginPath(); g.arc(...["cx", "cy", "r"].map((name) => Number(hole.getAttribute(name))), 0, 7); g.fillStyle = "#fff"; g.fill();
   g.restore();
 };
 const say = (text) => { $("place-told").textContent = text; };
+/** Looks down at a spot, from the side from which people look already. */
+const over = (at, distance, rise = RISE) => page.fly({ at, facing: facingOf(page.city.gaze().goal), distance, rise, lift: 0 });
+/** Someone chose a place in the search while they point. */
+const meant = ({ at, name, far = NEAR }) => { about = { at, name }; over(at, Math.min(far, 900)); };
+/** Has another spot from now on, or none. */
+const settle = (next) => { if (spot) URL.revokeObjectURL(spot.url); spot = next; };
 /** Lets people move the map below the pin. */
 const point = () => {
   const { city } = page;
@@ -106,18 +119,20 @@ const point = () => {
   $("post").close();
   city.rest(false);
   page.free();
+  page.seek(meant);
   city.framing(true);
   document.body.classList.add("places");
   $("place").hidden = $("aim").hidden = false;
   const { goal } = city.gaze(), from = spot ?? about;
   say(from ? "Steht die Nadel richtig? Sonst die Karte darunter schieben." : "Die Karte schieben, bis die Nadel auf der Stelle steht.");
-  page.fly({ at: from?.at ?? goal.at, facing: facingOf(goal), distance: from ? NEAR : Math.min(900, Math.max(80, goal.distance)), rise: RISE, lift: 0 });
+  over(from?.at ?? goal.at, from ? NEAR : Math.min(900, Math.max(80, goal.distance)));
   $("place-here").focus({ preventScroll: true });
 };
-/** Puts the map back as it was, and with `again` the form opens where people left it. */
+/** Ends the pointing, and with `again` the form opens where people left it. */
 const leave = (again) => {
   if (!placing) return;
   placing = false;
+  page.seek(null);
   page.city.framing(false);
   document.body.classList.remove("places");
   $("place").hidden = $("aim").hidden = true;
@@ -128,22 +143,24 @@ const take = async () => {
   const { city } = page;
   page.land();
   const { goal } = city.gaze();
-  if (goal.distance > FAR) { say("Jetzt ist die Karte näher dran. Steht die Nadel noch richtig?"); return page.fly({ at: goal.at, facing: facingOf(goal), distance: NEAR, rise: Math.max(RISE, goal.rise), lift: 0 }); }
+  if (goal.distance > FAR) { say("Jetzt ist die Karte näher dran. Steht die Nadel noch richtig?"); return over(goal.at, NEAR, Math.max(RISE, goal.rise)); }
   working = true;
   $("place-here").setAttribute("aria-busy", true);
   try {
-    // First the button shows that it was pressed, because nothing else moves while the picture is drawn.
-    await new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
+    // First the button shows that it was pressed.
+    await seen();
     if (!placing) return;
-    const { width, height } = $("city").getBoundingClientRect(), print = await city.photo(cutOf(Math.round(width), Math.round(height)), PIXELS), { cam, lift } = city.gaze(), seen = { ...cam, facing: facingOf(cam) }, at = groundOf(seen, lift - city.knoll(cam.at)), g = print.getContext("2d");
-    sign(g, print.width, print.height, wordsFor(page.theme, location.host));
-    pin(g, print.width, print.height);
-    const file = await fileIn(print, 0.85);
+    const { width, height } = $("city").getBoundingClientRect(), found = {};
+    const file = await printOf(city, cutOf(Math.round(width), Math.round(height)), page.theme, { pixels: PIXELS, quality: 0.85, mark: (...on) => {
+      const { cam, lift } = city.gaze();
+      Object.assign(found, city.aimsAt(), { view: page.linkOf({ ...cam, facing: facingOf(cam), lift }) });
+      pin(...on);
+    } });
     if (!placing) return;
-    if (spot) URL.revokeObjectURL(spot.url);
+    if (!found.at) return say("Hier ist die Karte zu Ende. Bitte eine andere Stelle wählen.");
     // Whoever moved on from the place that they came for means another one.
-    const known = about && spanOf([at, about.at]).across < 40 ? about : null;
-    spot = { at, view: page.linkOf({ ...seen, lift }), name: known?.name ?? "", building: known?.building ?? "", file, url: URL.createObjectURL(file) };
+    const same = about && (about.building ? about.building === found.building : spanOf([found.at, about.at]).across < 40);
+    settle({ at: found.at, view: found.view, name: same ? about.name : "", building: found.building ?? "", file, url: URL.createObjectURL(file) });
     tell(); draw();
     leave(true);
   } catch (error) { console.error(error); say("Das Bild der Karte hat nicht geklappt. Bitte noch einmal versuchen."); } finally { working = false; $("place-here").setAttribute("aria-busy", false); }
@@ -162,7 +179,7 @@ const turn = (title, text, ...does) => {
 const closed = () => turn("Das Formular macht Pause", ["Gerade nimmt es keine Nachrichten an.", ...(page.address ? byMail() : [" Bitte später noch einmal versuchen."])], ["Schließen", () => $("post").close()]);
 const send = async () => {
   if (working || sending) return;
-  const bare = FORMS[kind].bare, given = { kind, text: $("post-text").value.trim(), email: $("post-mail").value.trim(), own: $("post-own").checked, spot: bare ? null : spot, map: !bare && Boolean(spot) }, pictures = bare ? [] : [...photos.map((p) => p.file), ...(spot ? [spot.file] : [])];
+  const { bare } = KINDS[kind], given = { kind, text: $("post-text").value.trim(), email: $("post-mail").value.trim(), own: $("post-own").checked, spot: bare ? null : spot }, pictures = bare ? [] : [...photos, ...(spot ? [spot] : [])].map(({ file }) => file);
   const missing = lacks({ ...given, sizes: pictures.map((p) => p.size) }) ?? (given.email && !EMAIL.test(given.email) ? "email" : null);
   if (missing) { const [text, field] = MISSING[missing]; tell(text); return $(field).focus(); }
   sending = true;
@@ -185,15 +202,15 @@ const send = async () => {
 };
 /** Empties the form after a letter arrived. The address stays, for whoever sends another one. */
 const forget = () => {
-  for (const { url } of [...photos, ...(spot ? [spot] : [])]) URL.revokeObjectURL(url);
-  photos = []; spot = about = null;
+  settle(null);
+  photos = []; about = null;
   $("post-text").value = ""; $("post-own").checked = false;
   tell(); draw();
 };
 
-/** Opens the form. The map behind it rests a moment later: after someone pointed at a spot it has another size again, and must be drawn once more. */
-const show = () => { $("post").showModal(); setTimeout(() => { if ($("post").open) page.city?.rest(true); }, 600); };
-$("post").addEventListener("close", () => { if (placing) return; page.city?.rest(false); focusOn([came, ...page.rest()]); });
+/** Opens the form. Behind it nobody needs the map to go on. */
+const show = () => { $("post").showModal(); page.city?.rest(true); };
+$("post").addEventListener("close", () => { if (placing) return; page.city?.rest(false); page.done(); focusOn([came, ...page.rest()]); });
 $("post-shut").onclick = () => $("post").close();
 $("post-form").onsubmit = (e) => { e.preventDefault(); void send(); };
 $("post-kinds").onchange = (e) => { kind = e.target.value; tell(); draw(); };
@@ -201,24 +218,21 @@ $("post-file").onchange = (e) => { const files = [...e.target.files]; e.target.v
 $("post-place").onclick = point;
 $("place-back").onclick = () => leave(true);
 $("place-here").onclick = take;
-// The browser would close the form again with the same press.
-addEventListener("keydown", (e) => { if (!placing || e.key !== "Escape") return; e.stopPropagation(); e.preventDefault(); leave(true); }, true);
+// The first press closes the list of the search, if it is open. The browser would close the form again with the same press that leads back to it.
+addEventListener("keydown", (e) => { if (!placing || e.key !== "Escape" || !$("hits").hidden) return; e.stopPropagation(); e.preventDefault(); leave(true); }, true);
 
 export const post = {
   /** Whether someone points at a spot right now. */
   get on() { return placing; },
-  /** Someone chose a place in the search while they point. */
-  meant(place) { about = place; page.fly({ at: place.at, facing: facingOf(page.city.gaze().goal), distance: Math.min(place.far ?? NEAR, 900), rise: RISE, lift: 0 }); },
   /** Goes back to the form from the map. */
   back: () => leave(true),
   /** Ends the pointing, because the map is needed for something else. */
   stop: () => leave(false),
-  /** Opens the form. `given` is what the page lends: the `city` once it is there, the `theme` on it and the `address` for e-mails, `fly` and `land` for the way to a spot, `free` to clear the map before, `linkOf` for a view as a link says it, `toast`, and `rest` for the keyboard. `as` is the kind of letter, and `of` a place that it is about. */
-  open(given, { as, of } = {}) {
+  /** Opens the form. `given` is what the page lends: the `city` once it is there, the `theme` on it and the `address` for e-mails, `fly` and `land` for the way to a spot, `free` to clear the map before, `seek` for whom the search tells which place someone chose, `linkOf` for a view as a link says it, `toast`, `done` for when the form closes, and `rest` for the keyboard. `house` is a building that someone has photos of: where it is, its name and its number on the map. */
+  open(given, house) {
     page = given;
     came = document.activeElement;
-    if (as) kind = as;
-    if (of) { about = of; if (spot && spot.building !== of.building) { URL.revokeObjectURL(spot.url); spot = null; } }
+    if (house) { kind = "nachbau"; about = house; if (spot?.building !== house.building) settle(null); }
     turn(); tell(); draw(); show();
     // Before anyone writes much, the page finds out whether it can be sent.
     fetch("./post/", { signal: AbortSignal.timeout(15_000) }).then((answer) => answer.json()).then(({ open }) => { if (!open) closed(); }).catch((error) => console.warn(error));

@@ -18,6 +18,13 @@ export const wordsOf = ({ host, theme = "", credit = "" }) => ({
 });
 /** The same for what lies on the map right now. Without a theme, or with a list of places, it is only the map. */
 export const wordsFor = (theme, host) => wordsOf({ host, ...(theme && !theme.list ? theme.onPhoto?.() ?? { theme: theme.now?.() ?? theme.name } : {}) });
+/** Takes a picture of a part of the map and makes a file of it, always with its words. `mark` can draw something on it, and is called while the map still stands as on the picture. */
+export const printOf = async (city, part, theme, { pixels, quality, mark }) => {
+  const print = await city.photo(part, pixels), g = print.getContext("2d");
+  sign(g, print.width, print.height, wordsFor(theme, location.host));
+  mark?.(g, print.width, print.height);
+  return fileIn(print, quality);
+};
 /** Lays words out in lines that are no wider than this. A dot between two parts stays at the end of its line. */
 const linesOf = (parts, wide, long) => {
   const lines = [];

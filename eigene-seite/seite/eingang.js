@@ -2,7 +2,7 @@
 // Nothing on the map leads here. The password goes along with every question and is kept nowhere. What strangers wrote is only
 // ever shown as text, and their pictures only as JPEG.
 import { $, link, make } from "./bau.js";
-import { keyOf, KINDS, noteOf, unpack } from "./brief.js";
+import { keyOf, KINDS, noteOf, unpack, whenOf } from "./brief.js";
 import { zipOf } from "./zip.js";
 
 let key = "";
@@ -18,42 +18,44 @@ const WHY = {
   503: "Der Eingang ist noch nicht eingerichtet, oder der Speicher bei Cloudflare antwortet gerade nicht. Wie man ihn einrichtet, steht in README.md unter „Der Eingang für Nachrichten“.",
 };
 const failed = (error) => { console.warn(error); tell(WHY[error.status] ?? "Keine Verbindung. Bitte noch einmal versuchen."); };
-const when = (time) => `${new Intl.DateTimeFormat("de-DE", { dateStyle: "long", timeStyle: "short", timeZone: "Europe/Berlin" }).format(time)} Uhr`;
 const count = (n) => (n === 1 ? "1 Foto" : `${n} Fotos`);
 
 const show = (list) => {
-  const have = $("letters").childElementCount;
-  tell(list.length || have ? "" : "Noch keine Nachrichten.");
-  $("letters").replaceChildren(...[...list].sort((a, b) => b.at - a.at).map((it) => {
-    const li = make("li"), inside = make("div"), open = make("button", "Öffnen", { onclick: () => unfold(it, li, inside, open) });
-    li.append(make("h2", KINDS[it.kind]), make("p", [when(it.at), ...(it.photos ? [count(it.photos)] : []), it.spot].filter(Boolean).join(" · "), { className: "when" }), ...(it.start ? [make("p", it.start.length < 100 ? it.start : `${it.start} …`, { className: "start" })] : []), open, inside);
+  tell(list.length ? "" : "Noch keine Nachrichten.");
+  $("letters").replaceChildren(...list.sort((a, b) => b.at - a.at).map((it) => {
+    const li = make("li"), open = make("button", "Öffnen", { onclick: () => unfold(it, li, open) });
+    li.append(make("h2", KINDS[it.kind].name), make("p", [whenOf(it.at), ...(it.photos ? [count(it.photos)] : []), it.spot].filter(Boolean).join(" · "), { className: "when" }), ...(it.start ? [make("p", it.start.length < 100 ? it.start : `${it.start} …`, { className: "start" })] : []), open);
     return li;
   }));
 };
-/** Fetches a letter and shows all of it. */
-const unfold = async (it, li, inside, open) => {
+/** Takes a letter apart into its words and its pictures, each with its name, what it shows and its file. Nothing else of it stays in memory. */
+const fetched = async (id) => {
+  const { words, photos, map } = unpack(new Uint8Array(await (await ask(id)).arrayBuffer())), file = (bytes) => new Blob([bytes], { type: "image/jpeg" });
+  return { words, photos: photos.length, pictures: [...photos.map((bytes, i) => [`foto-${i + 1}.jpg`, `Foto ${i + 1}`, file(bytes)]), ...(map ? [["karte.jpg", "Bild der Karte mit der Stelle", file(map)]] : [])] };
+};
+/** Shows all of a letter in place of its button. */
+const unfold = async (it, li, open) => {
   open.disabled = true;
   try {
-    const letter = unpack(new Uint8Array(await (await ask(it.id)).arrayBuffer())), { words: { text, email, spot }, photos, map } = letter;
-    const pictures = [...photos.map((bytes, i) => [`foto-${i + 1}.jpg`, bytes, `Foto ${i + 1}`]), ...(map ? [["karte.jpg", map, "Bild der Karte mit der Stelle"]] : [])], shots = make("div", "", { className: "shots" }), row = make("div", "", { className: "row" });
-    for (const [, bytes, alt] of pictures) { const href = URL.createObjectURL(new Blob([bytes], { type: "image/jpeg" })), a = make("a", "", { href, target: "_blank" }); a.append(make("img", "", { src: href, alt })); shots.append(a); }
-    const load = make("button", "Herunterladen", { className: "lead", onclick: () => {
-      const file = zipOf([["Angaben.txt", noteOf(letter, { time: it.at, home: location.origin })], ...pictures.map(([name, bytes]) => [name, bytes])], it.at), href = URL.createObjectURL(file);
+    const { words, photos, pictures } = await fetched(it.id), { text, email, spot } = words, links = pictures.map(([, , file]) => URL.createObjectURL(file)), row = make("div", "", { className: "row" }), shots = make("div", "", { className: "shots" });
+    shots.append(...pictures.map(([, alt], i) => { const a = make("a", "", { href: links[i], target: "_blank" }); a.append(make("img", "", { src: links[i], alt })); return a; }));
+    const load = make("button", "Herunterladen", { className: "lead", onclick: async () => {
+      const files = await Promise.all(pictures.map(async ([name, , file]) => [name, new Uint8Array(await file.arrayBuffer())])), href = URL.createObjectURL(zipOf([["Angaben.txt", noteOf(words, { photos, time: it.at, home: location.origin })], ...files], it.at));
       make("a", "", { href, download: `oelde-post-${it.id}.zip` }).click();
       setTimeout(() => URL.revokeObjectURL(href), 60_000);
     } });
     row.append(load);
-    if (spot) row.append(Object.assign(link("Stelle auf der Karte", `/#${spot.view || `blick=${spot.at.join()},0,170,1.20,0`}`), { className: "button" }));
+    if (spot?.view) row.append(Object.assign(link("Stelle auf der Karte", `/#${spot.view}`), { className: "button" }));
     if (email) row.append(make("a", `Antworten an ${email}`, { className: "button", href: `mailto:${email}` }));
     // The first press only asks, so that no letter is gone by mistake.
     const drop = make("button", "Löschen", { onclick: async () => {
       if (drop.textContent === "Löschen") { drop.textContent = "Wirklich löschen?"; return void setTimeout(() => { drop.textContent = "Löschen"; }, 5000); }
       drop.disabled = true;
-      try { await ask(it.id, "DELETE"); li.remove(); tell("Gelöscht. In der Liste kann die Nachricht noch bis zu einer Minute auftauchen."); } catch (error) { drop.disabled = false; failed(error); }
+      try { await ask(it.id, "DELETE"); li.remove(); links.forEach((href) => URL.revokeObjectURL(href)); tell("Gelöscht. In der Liste kann die Nachricht noch bis zu einer Minute auftauchen."); } catch (error) { drop.disabled = false; failed(error); }
     } });
     row.append(drop);
-    li.querySelector(".start")?.remove(); open.remove();
-    inside.replaceChildren(...(text ? [make("p", text, { className: "text" })] : []), ...(pictures.length ? [shots] : []), row);
+    li.querySelector(".start")?.remove();
+    open.replaceWith(...(text ? [make("p", text, { className: "text" })] : []), ...(pictures.length ? [shots] : []), row);
     load.focus();
     tell("");
   } catch (error) { open.disabled = false; failed(error); }

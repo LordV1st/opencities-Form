@@ -1245,7 +1245,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   let framing = false;
   /** Nothing is drawn until the first view is whole. */
   let opened = false, resting = false, weather: Weather = null;
-  const wake = () => { if (!opened || resting || !visible || worn || gone() || frame) return; before = performance.now(); frame = requestAnimationFrame(draw); };
+  const redraw = () => { if (!opened || !visible || worn || gone() || frame) return; before = performance.now(); frame = requestAnimationFrame(draw); };
+  const wake = () => { if (!resting) redraw(); };
   const nudge = () => { limit(); if (still) wake(); };
 
   const squareByKey = new Map(streaming ? spots!.map((spot) => [spot.key, spot]) : []), demand = prepareDemand(streaming ? spots! : [], data.hills && streaming ? data.hills : undefined);
@@ -1599,7 +1600,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     if (e.timeStamp - rolled.at > 400 || Math.hypot(x - rolled.x, y - rolled.y) > 20) { closer.begin(); rolled = { at: e.timeStamp, x, y }; } else rolled.at = e.timeStamp;
     zoomBy(by, [x, y]);
   }, { passive: false });
-  const sizes = new ResizeObserver(() => { resize(); wake(); });
+  // A new size empties the canvas, so a map that rests needs one more picture too.
+  const sizes = new ResizeObserver(() => { resize(); redraw(); });
   sizes.observe(box);
   const watch = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; if (visible) wake(); else { cancelAnimationFrame(frame); frame = 0; } });
   watch.observe(box);
@@ -1925,6 +1927,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     },
     /** Whether a building with a page is at a spot on the screen, from -1 to 1 each way. It chooses nothing. */
     has: (x: number, y: number) => under(x, y) !== null,
+    /** What stands where the view aims, a little below the middle: the spot on the ground, or just inside the house that people see there, and that house's map id if it has one. */
+    aimsAt() { const p = spotUnder(rayAt(0, -0.2)); return p && { at: latLon(p.x, p.z), building: under(0, -0.2) }; },
     /** Shows the stops of a tour as numbered pins. `seen` holds the ids already visited, and `aim` the one someone is on the way to, which shows its name. With `above`, they are spots of the page's own: their pins stand so many meters over the ground, leave the picture with their spot, and nothing asks people to click the one in `aim`. */
     tour(stops: Landmark[], seen: string[] = [], aim: string | null = null, above: number | null = null) {
       if (gone()) return;

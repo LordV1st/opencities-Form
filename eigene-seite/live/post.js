@@ -19,8 +19,9 @@ export const ROOM = { letters: 500, bytes: 800_000_000 };
 export const TRIES = { letters: 10, passwords: 10 };
 /** A shorter password would be guessed too soon. */
 const LONG = 12;
-/** For so many seconds the program remembers whether there is room, because the free plan looks into the box only a thousand times a day. */
-const LOOK = 300;
+/** So many seconds the program counts for, and remembers that there is room, because the free plan looks into the box only a thousand times a day. A full box is looked at sooner. */
+export const HOUR = 3600;
+const SOON = 300;
 
 const digest = async (text) => new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
 /** Whether two texts are the same, in the same time wherever they differ. */
@@ -33,13 +34,15 @@ const counter = async (origin, what, request, env) => {
   return `${origin}/post/${what}/${[...sum.subarray(0, 12)].map((n) => n.toString(16).padStart(2, "0")).join("")}`;
 };
 const all = async (box) => (await box.list({ limit: 1000 })).keys;
+/** Whether the operator has set up the box. */
+const ready = (env) => Boolean(env.BRIEFKASTEN && env.EINGANG_PASSWORT?.length >= LONG);
 /** Whether the box is set up and has room. */
 const open = async (origin, { env, keep }) => {
-  if (!env.BRIEFKASTEN || !(env.EINGANG_PASSWORT?.length >= LONG)) return false;
+  if (!ready(env)) return false;
   const key = `${origin}/post/room`, known = await held(keep, key);
   if (known) return known === "yes";
   const letters = await all(env.BRIEFKASTEN), room = letters.length < ROOM.letters && letters.reduce((n, { metadata }) => n + (metadata?.bytes ?? 0), 0) < ROOM.bytes;
-  await hold(keep, key, room ? "yes" : "no", LOOK);
+  await hold(keep, key, room ? "yes" : "no", room ? HOUR : SOON);
   return room;
 };
 
@@ -58,7 +61,7 @@ const take = async (request, { env, keep, now }) => {
   // What the list of the inbox shows without opening the letter. The storage allows a kilobyte for it.
   const metadata = { at: now, kind, photos: photos.length, bytes: bytes.length, spot: spot?.name ?? "", start: text.replace(/\s+/g, " ").slice(0, 100) };
   await env.BRIEFKASTEN.put(id, bytes, { expirationTtl: KEPT, metadata });
-  await hold(keep, count, sent + 1, 3600);
+  await hold(keep, count, sent + 1, HOUR);
   return reply({ taken: true }, 201);
 };
 
@@ -68,16 +71,16 @@ export async function letters(request, { env, keep, now = Date.now() }) {
   if (foreign(request)) return reply({ error: "Only for this page" }, 403);
   try {
     if (!name) return method === "GET" ? reply({ open: await open(origin, { env, keep }) }) : method === "POST" ? await take(request, { env, keep, now }) : reply({ error: "Only GET and POST" }, 405);
-    if (!env.BRIEFKASTEN || !(env.EINGANG_PASSWORT?.length >= LONG)) return reply({ error: "Not set up" }, 503);
+    if (!ready(env)) return reply({ error: "Not set up" }, 503);
     const count = await counter(origin, "passwords", request, env), wrong = Number((await held(keep, count)) ?? 0);
     if (wrong >= TRIES.passwords) return reply({ error: "Too many" }, 429);
-    if (!(await same(request.headers.get("Authorization") ?? "", keyOf(env.EINGANG_PASSWORT)))) { await hold(keep, count, wrong + 1, 3600); return reply({ error: "Wrong password" }, 401); }
+    if (!(await same(request.headers.get("Authorization") ?? "", keyOf(env.EINGANG_PASSWORT)))) { await hold(keep, count, wrong + 1, HOUR); return reply({ error: "Wrong password" }, 401); }
     if (name === "alle" && method === "GET") return reply({ letters: (await all(env.BRIEFKASTEN)).map(({ name: id, metadata }) => ({ id, ...metadata })).filter(({ kind }) => Object.hasOwn(KINDS, kind)) });
     if (!/^\d{14}-[0-9a-f]{8}$/.test(name)) return reply({ error: "Unknown" }, 404);
     if (method === "DELETE") { await env.BRIEFKASTEN.delete(name); return reply({ gone: true }); }
     if (method !== "GET") return reply({ error: "Only GET and DELETE" }, 405);
-    const bytes = await env.BRIEFKASTEN.get(name, "arrayBuffer");
-    return bytes ? parcel(bytes) : reply({ error: "Unknown" }, 404);
+    const letter = await env.BRIEFKASTEN.get(name, "stream");
+    return letter ? parcel(letter) : reply({ error: "Unknown" }, 404);
   } catch (error) {
     // The storage says no when the free plan has nothing left for today.
     console.warn(`post: ${error.message}`);

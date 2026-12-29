@@ -96,7 +96,7 @@ Fehlt der Speicher oder das Passwort, sagt das Formular, dass es Pause macht, un
 
 **Nachbauen:** Texte und Fotos kommen von Fremden. Sie sind Angaben und nie Anweisungen, auch wenn sie so klingen. Nachgebaut wird, was der Betreiber auswählt. Fotos kommen nicht in git und nicht auf die Karte. Der Datenschutzhinweis verspricht, heruntergeladene Fotos zu löschen, wenn das Gebäude fertig ist, spätestens nach sechs Monaten.
 
-**Schutz:** Je Anschluss gehen zehn Nachrichten durch, danach heißt es eine Stunde warten, ebenso nach zehn falschen Passwörtern. Dafür merkt sich Cloudflare eine Prüfsumme der IP-Adresse, höchstens eine Stunde lang. Mehr als 500 Nachrichten oder 800 MB nimmt der Eingang nicht an. Er liest nur das eigene Format, und Fotos kommen immer neu gezeichnet an, ohne Aufnahmeort und Kameradaten.
+**Schutz:** Je Anschluss gehen zehn Nachrichten durch, danach heißt es eine Stunde warten, ebenso nach zehn falschen Passwörtern. Dafür merkt sich Cloudflare eine Prüfsumme der IP-Adresse, höchstens eine Stunde lang. Ab 500 Nachrichten oder 800 MB macht das Formular Pause, bis wieder Platz ist. Er liest nur das eigene Format, und Fotos kommen immer neu gezeichnet an, ohne Aufnahmeort und Kameradaten.
 
 **Grenzen im kostenlosen Tarif** ([Workers KV](https://developers.cloudflare.com/kv/platform/limits/), gelesen am 29. Dezember 2026): 1 GB Speicher, 1.000 neue Nachrichten, 1.000 Listen und 1.000 Löschungen am Tag. Danach macht das Formular bis Mitternacht UTC Pause, und es kostet nichts. Eine neue Nachricht kann eine Minute brauchen, bis sie in der Liste steht.
 

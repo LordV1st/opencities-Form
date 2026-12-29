@@ -81,6 +81,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { closed as gone, moved, renamed } from "./korrigieren.mjs";
 import { beyondOf } from "./seite/bau.js";
+import { keyOf, unpack } from "./seite/brief.js";
 import { cornersOf } from "./seite/gitter.js";
 import { minutesAt, STEP, sunAt, wordOf } from "./seite/licht.js";
 import { wordsOf } from "./seite/natur.js";
@@ -760,7 +761,7 @@ if (what === "foto") {
 
 if (what === "post") {
   const { default: sharp } = await import("sharp"), view = "#blick=51.8262,8.1437,60,300,0.5,20", open = (id) => page.waitForSelector(`${id}[open]`, { timeout: 60_000 }), told = () => page.textContent("#post-told");
-  const placing = (on) => page.waitForFunction((o) => document.body.classList.contains("places") === o && document.querySelector("#post").open !== o, on, { timeout: 60_000 }), rests = () => page.evaluate(async () => { let was = ""; for (let i = 0; i < 60; i++) { const now = JSON.stringify(window.oelde.gaze().cam); if (now === was) return; was = now; await new Promise((done) => setTimeout(done, 400)); } });
+  const placing = (on) => page.waitForFunction((o) => document.body.classList.contains("places") === o && document.querySelector("#post").open !== o, on, { timeout: 60_000 }), rests = () => page.evaluate(async () => { for (let calm = 0, last = ""; calm < 8; ) { await new Promise(requestAnimationFrame); const now = JSON.stringify(window.oelde.gaze().cam); calm = now === last ? calm + 1 : 0; last = now; } });
   const inside = (id) => page.evaluate((s) => [...document.querySelectorAll(`${s} :is(button, label:not(:has(input)), input:not(.vh, [type=radio], [type=checkbox]), textarea, img)`)].filter((el) => el.getClientRects().length).filter((el) => { const { left, right, width, height } = el.getBoundingClientRect(); return left < 0 || right > innerWidth || (el.tagName === "BUTTON" && (width < 44 || height < 44)); }).map((el) => el.id || el.textContent), id);
   await page.goto(`${home}/${view}`);
   await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
@@ -783,6 +784,19 @@ if (what === "post") {
     await shot("haus");
     await page.keyboard.press("Escape");
     await placing(false);
+    // The letter names the house below the pin.
+    await press("#post-place");
+    await placing(true);
+    await rests();
+    const { building } = await page.evaluate(() => window.oelde.aimsAt());
+    await press("#place-here");
+    await placing(false);
+    await page.click("#post-kinds label:has([value=fehler])");
+    await page.fill("#post-text", "Test");
+    await press("#post-send");
+    await page.waitForSelector("#post-end:not([hidden])", { timeout: 30_000 }).catch(async () => wrong.push(`The letter doesn't arrive: ${await told()}`));
+    const key = { headers: { Authorization: keyOf(PASSWORD) } }, [it] = (await (await fetch(`${home}/post/alle`, key)).json()).letters, { words } = unpack(new Uint8Array(await (await fetch(`${home}/post/${it.id}`, key)).arrayBuffer()));
+    expect(building && words.spot.building === building, `The letter names the house ${words.spot.building}, and the pin stands on ${building}`);
     // Before anyone writes in vain, the form says that the box is closed.
     await press("#post-shut");
     await page.route("**/post/", (r) => r.fulfill({ json: { open: false } }));
@@ -811,7 +825,7 @@ if (what === "post") {
   await placing(true);
   await rests();
   await shot("nadel");
-  expect(await page.evaluate(() => { const { left, top, width, height } = document.querySelector("#city canvas").getBoundingClientRect(), pin = document.querySelector("#aim svg").getBoundingClientRect(); return Math.hypot(pin.left + pin.width / 2 - left - width / 2, pin.top + (pin.height * 21.5) / 24 - top - height * 0.6) < 1.5; }), "The tip of the pin isn't where the map aims");
+  expect(await page.evaluate(([x, y]) => { const { left, top, width, height } = document.querySelector("#aim svg").getBoundingClientRect(); return Math.hypot(left + width / 2 - x, top + (height * 21.5) / 24 - y) < 1.5; }, await aimed()), "The tip of the pin isn't where the map aims");
   expect(!(await inside("#place")).length, `Beside the edge or too small while someone points: ${await inside("#place")}`);
   // The way back of the browser leads into the form, and the search only knows places here.
   await wait(1200);

@@ -9,31 +9,36 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { gzipSync } from "node:zlib";
 
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".txt": "text/plain; charset=utf-8", ".glb": "model/gltf-binary" };
+/** Cloudflare's cache, as far as the program needs it. `all` holds what lies in it. */
+export const cache = () => { const all = new Map(); return { all, match: async (key) => all.get(key)?.clone(), put: async (key, answer) => { all.set(key, answer); } }; };
 /** Cloudflare's storage for letters, as far as live/post.js needs it. It is empty again when the program ends. */
 export const box = () => {
   const all = new Map();
   return {
     put: async (name, value, { metadata } = {}) => { all.set(name, { value: new Uint8Array(value), metadata }); },
     get: async (name) => all.get(name)?.value.slice().buffer ?? null,
-    list: async () => ({ keys: [...all].sort(([a], [b]) => (a < b ? -1 : 1)).map(([name, { metadata }]) => ({ name, metadata })), list_complete: true }),
+    list: async () => ({ keys: [...all].sort(([a], [b]) => (a < b ? -1 : 1)).map(([name, { metadata }]) => ({ name, metadata })) }),
     delete: async (name) => { all.delete(name); },
   };
 };
 export const PASSWORD = "nur-zum-Ausprobieren";
-/** Shows a folder at a port. `env` is what the operator sets up at Cloudflare. */
-export function serve(folder, port, env = { BRIEFKASTEN: box(), EINGANG_PASSWORT: PASSWORD }) {
-  const rules = [];
+/** Shows a folder at a port. */
+export function serve(folder, port) {
+  const rules = [], pattern = (path) => new RegExp(`^${path.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replaceAll("*", ".*")}$`);
+  // What the operator sets up at Cloudflare.
+  const env = { BRIEFKASTEN: box(), EINGANG_PASSWORT: PASSWORD };
   for (const line of (existsSync(join(folder, "_headers")) ? readFileSync(join(folder, "_headers"), "utf8") : "").split("\n")) {
-    if (/^\S/.test(line)) rules.push([new RegExp(`^${line.trim().replace(/[.+?^${}()|[\]\\]/g, "\\$&").replaceAll("*", ".*")}$`), []]);
+    if (/^\S/.test(line)) rules.push([pattern(line.trim()), []]);
     else if (line.trim()) { const [, name, value] = line.match(/^\s+([^:]+):\s*(.*)$/); rules.at(-1)[1].push([name, value]); }
   }
-  const isFile = (f) => existsSync(f) && statSync(f).isFile(), kept = new Map(), worker = isFile(join(folder, "_worker.js")) ? import(`${pathToFileURL(join(folder, "_worker.js"))}?${statSync(join(folder, "_worker.js")).mtimeMs}`) : null;
-  // Cloudflare's cache, as far as the program needs it.
-  globalThis.caches ??= { default: { match: async (key) => kept.get(key)?.clone(), put: async (key, answer) => { kept.set(key, answer); } } };
+  const isFile = (f) => existsSync(f) && statSync(f).isFile(), worker = isFile(join(folder, "_worker.js")) ? import(`${pathToFileURL(join(folder, "_worker.js"))}?${statSync(join(folder, "_worker.js")).mtimeMs}`) : null;
+  // Only for these paths Cloudflare asks the program.
+  const routes = worker ? JSON.parse(readFileSync(join(folder, "_routes.json"), "utf8")).include.map(pattern) : [];
+  globalThis.caches ??= { default: cache() };
   return new Promise((ready) => {
     const server = createServer(async (req, res) => {
       const path = decodeURIComponent(new URL(req.url, "http://x").pathname);
-      if (worker && /^\/(live|post)\//.test(path)) {
+      if (routes.some((route) => route.test(path))) {
         const body = [];
         for await (const part of req) body.push(part);
         const answer = await (await worker).default.fetch(new Request(`http://localhost:${port}${req.url}`, { method: req.method, headers: req.headers, ...(body.length && { body: Buffer.concat(body) }) }), env, { waitUntil() {} });

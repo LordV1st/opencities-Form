@@ -5,28 +5,27 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { KEPT, letters, ROOM, TRIES } from "./live/post.js";
+import { HOUR, KEPT, letters, ROOM, TRIES } from "./live/post.js";
 import { cutOf } from "./seite/bild.js";
-import { groundOf } from "./seite/blick.js";
 import { keyOf, lacks, MOST, noteOf, pack, unpack } from "./seite/brief.js";
 import { crcOf, zipOf } from "./seite/zip.js";
-import { box } from "./zeigen.mjs";
+import { box, cache } from "./zeigen.mjs";
 
 const HOME = "https://example.org", PASSWORD = "ein langes Pässwort", NOW = Date.UTC(2026, 11, 29, 12, 30, 5);
 const photo = (size = 40, fill = 7) => { const bytes = new Uint8Array(size).fill(fill); bytes.set([0xff, 0xd8, 0xff]); return new Blob([bytes]); };
 const spot = { at: [51.8262123456, 8.1437], view: "blick=51.82621,8.14370,0,170,1.20,0", name: "Haus am Markt", building: "w123" };
-const house = { kind: "nachbau", text: " Ein Tor\r\nlinks ", email: "jemand@example.org", own: true, spot, map: true };
+const house = { kind: "nachbau", text: " Ein Tor\r\nlinks ", email: "jemand@example.org", own: true, spot };
 const bytesOf = async (blob) => new Uint8Array(await blob.arrayBuffer());
 /** The box with its cache, as at Cloudflare. */
 const service = (env = {}) => {
-  const kept = new Map(), keep = { all: kept, match: async (key) => kept.get(key)?.clone(), put: async (key, value) => { kept.set(key, value); } }, all = { BRIEFKASTEN: box(), EINGANG_PASSWORT: PASSWORD, ...env };
+  const keep = cache(), all = { BRIEFKASTEN: box(), EINGANG_PASSWORT: PASSWORD, ...env };
   const ask = (path, { headers, ...rest } = {}) => letters(new Request(`${HOME}/post/${path}`, { ...rest, headers: { Origin: HOME, "CF-Connecting-IP": "192.0.2.1", ...headers } }), { env: all, keep, now: NOW });
   return { keep, env: all, ask, send: async (letter, more) => ask("", { method: "POST", body: await bytesOf(letter), ...more }), read: (path, method = "GET", password = PASSWORD) => ask(path, { method, headers: { Authorization: keyOf(password) } }) };
 };
 
 test("a letter comes out as it went in", async () => {
   const { words, photos, map } = unpack(await bytesOf(pack(house, [photo(40, 1), photo(50, 2), photo(60, 3)])));
-  assert.deepEqual(words, { kind: "nachbau", text: "Ein Tor\nlinks", email: "jemand@example.org", own: true, sizes: [40, 50, 60], map: true, spot: { ...spot, at: [51.826212, 8.1437] } });
+  assert.deepEqual(words, { kind: "nachbau", text: "Ein Tor\nlinks", email: "jemand@example.org", own: true, sizes: [40, 50, 60], spot: { ...spot, at: [51.826212, 8.1437] } });
   assert.deepEqual([photos.length, photos[1][10], map.length, map[10]], [2, 2, 60, 3]);
   const plain = unpack(await bytesOf(pack({ kind: "idee", text: "Schön 🙂" }, [])));
   assert.deepEqual([plain.words.text, plain.words.spot, plain.photos.length, plain.map], ["Schön 🙂", null, 0, null]);
@@ -38,11 +37,11 @@ test("the form and the box agree on what is missing", () => {
   const full = { ...house, sizes: [40, 40] };
   assert.equal(lacks(full), null);
   assert.equal(lacks({ ...full, sizes: [40] }), "photos", "the picture of the map is no photo");
-  assert.equal(lacks({ ...full, spot: null }), "spot");
+  assert.equal(lacks({ ...full, sizes: [40], spot: null }), "spot");
   assert.equal(lacks({ ...full, own: false }), "own");
-  assert.equal(lacks({ kind: "fehler", text: "", sizes: [], map: false }), "text");
-  assert.equal(lacks({ kind: "fehler", text: "Falsch", sizes: [40], map: false, own: false }), "own");
-  assert.equal(lacks({ kind: "idee", text: "Mehr", sizes: [], map: false }), null);
+  assert.equal(lacks({ kind: "fehler", text: "", sizes: [] }), "text");
+  assert.equal(lacks({ kind: "fehler", text: "Falsch", sizes: [40], own: false }), "own");
+  assert.equal(lacks({ kind: "idee", text: "Mehr", sizes: [] }), null);
 });
 
 test("nothing else than a letter gets in", async () => {
@@ -53,7 +52,8 @@ test("nothing else than a letter gets in", async () => {
   for (const [what, bytes] of Object.entries({
     empty: new Uint8Array(), short: good.subarray(0, -1), long: new Uint8Array([...good, 0]), "a wrong length": changed((b) => { b[0] = 200; }), "no JPEG": changed((b) => { b[4 + long] = 0x3c; }), "broken words": changed((b) => { b[4] = 0; }),
     "something more": await raw({ ...unpack(good).words, extra: 1 }, photo(), photo()), "another kind": await raw({ ...unpack(good).words, kind: "constructor" }, photo(), photo()), "no words": await raw(null), "a list": await raw([]),
-    "too many photos": await raw({ ...unpack(good).words, sizes: Array(MOST.photos + 2).fill(40) }, ...Array(MOST.photos + 2).fill(photo())), "no photo": await raw({ ...unpack(good).words, sizes: [40] }, photo()),
+    "too many photos": await raw({ ...unpack(good).words, sizes: Array(MOST.photos + 2).fill(40) }, ...Array(MOST.photos + 2).fill(photo())), "no photo": await raw({ ...unpack(good).words, sizes: [40] }, photo()), "a spot without its map": await raw({ ...unpack(good).words, kind: "fehler", sizes: [] }),
+    "an idea with photos": await raw({ ...unpack(good).words, kind: "idee", spot: null }, photo(), photo()),
   })) assert.throws(() => unpack(bytes), /no letter/, what);
   // What can't be right stays out, and the rest gets through.
   const { words } = unpack(await bytesOf(pack({ ...house, email: "x@y\" onclick", spot: { at: [51.8, 8.1], view: "blick=1&thema=x", name: `${"Haus\n".repeat(15)}${"x".repeat(80)}`, building: "../x" } }, [photo(), photo()])));
@@ -132,7 +132,7 @@ test("only the form of this page sends letters", async () => {
 });
 
 test("the sheet for rebuilding names the spot, but not who sent it", async () => {
-  const letter = unpack(await bytesOf(pack(house, [photo(), photo()]))), note = noteOf(letter, { time: NOW, home: HOME });
+  const letter = unpack(await bytesOf(pack(house, [photo(), photo()]))), note = noteOf(letter.words, { photos: letter.photos.length, time: NOW, home: HOME });
   for (const part of ["Fotos zum Nachbauen, eingegangen am 29. Dezember 2026", "13:30 Uhr", "Stelle: 51.826212, 8.1437 (Haus am Markt)", "Kennung auf der Karte: w123", `${HOME}/#blick=51.82621,8.14370,0,170,1.20,0`, "Fotos: 1", "Ein Tor\nlinks"]) assert.ok(note.includes(part), part);
   assert.ok(!note.includes("jemand"));
 });
@@ -152,7 +152,12 @@ test("the pin stands where the picture has its middle", () => {
     const { x, y, width, height } = cutOf(w, h);
     assert.ok(Math.abs(x + width / 2 - w / 2) <= 1 && Math.abs(y + height / 2 - h * 0.6) <= 1 && x >= 0 && y + height <= h && width / height <= 1.34, `${w} x ${h}`);
   }
-  // A view that floats 10 m over the ground and looks down to the east at 45 degrees meets it 10 m farther east.
-  const [lat, lon] = groundOf({ at: [51.8, 8.1], facing: 90, rise: Math.PI / 4 }, 10);
-  assert.ok(Math.abs(lat - 51.8) < 1e-9 && Math.abs((lon - 8.1) * 111320 * Math.cos((51.8 * Math.PI) / 180) - 10) < 1e-6);
+});
+
+test("the privacy notice, the form and README say what the program does", () => {
+  const says = (file, ...parts) => { const text = readFileSync(new URL(file, import.meta.url), "utf8"); for (const part of parts) assert.ok(text.includes(part), `${file} doesn't say "${part}" any more, or the number in live/post.js has changed`); };
+  assert.deepEqual([KEPT, HOUR, TRIES.letters, TRIES.passwords], [180 * 86400, 3600, 10, 10], "These numbers stand in the texts below in words. Change both.");
+  says("seite/datenschutz.html", "speichern wir höchstens sechs Monate", "Nach sechs Monaten werden sie dort automatisch gelöscht", "eine Stunde nach der letzten Nachricht");
+  says("seite/index.html", "Nach sechs Monaten wird sie gelöscht");
+  says("README.md", "höchstens sechs Monate", "zehn Nachrichten durch, danach heißt es eine Stunde warten, ebenso nach zehn falschen Passwörtern", `Ab ${ROOM.letters} Nachrichten oder ${ROOM.bytes / 1e6} MB`);
 });
