@@ -7,6 +7,7 @@ import { cityOf, flug as source, legOf, planeOf, portOf } from "./live/flug.js";
 import { TYPES } from "./live/flugzeugtypen.js";
 import { answer } from "./live/worker.js";
 import { drawnOf, factsOf, poseOf, signOf, titleOf, whereOf } from "./seite/themen/flug.js";
+import { cache } from "./zeigen.mjs";
 import { planeShape } from "../packages/opencities/src/engine/plane-shapes.ts";
 
 /** An aircraft as the network describes it, and the airports of its flight as the directory does. */
@@ -99,10 +100,10 @@ test("the key goes only to the network, and nobody else hears of it", async () =
 });
 
 test("a key that is refused leaves the page with what it gets without one", async (t) => {
-  const keep = { match: async () => undefined, put: async () => {} }, said = t.mock.method(console, "warn", () => {});
+  const said = t.mock.method(console, "warn", () => {});
   const load = async (refusal, plain = () => Response.json({ ac: [raw(own)] })) => {
     const asked = [], ask = async (url, { headers }) => { asked.push(headers["x-api-key"]); return headers["x-api-key"] ? new Response("secret is not for this address", { status: refusal }) : plain(); };
-    return { asked, reply: await (await answer(new Request("https://example.org/live/flug"), { env: { ADSBLOL_KEY: "secret" }, keep, ask, now: 1e12 })).json() };
+    return { asked, reply: await (await answer(new Request("https://example.org/live/flug"), { env: { ADSBLOL_KEY: "secret" }, keep: cache(), ask, now: 1e12 })).json() };
   };
   for (const refusal of [401, 403]) { const { asked, reply } = await load(refusal); assert.deepEqual([asked, reply.failed, reply.data.length], [["secret", undefined], false, 1]); }
   assert.deepEqual(said.mock.calls.map((c) => c.arguments[0]), [401, 403].map((s) => `ADSBLOL_KEY: ${s} … is not for this address`));

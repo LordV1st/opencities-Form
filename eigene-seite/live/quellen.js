@@ -7,7 +7,8 @@
 //   load   (get, now, notes) => the few things the page needs, as plain data. It runs at Cloudflare, with 10 ms of computing time and
 //          at most 40 questions. `get(url)` gives JSON, and `get(url, { as: "text" })` text. When it throws, the source has failed.
 //          What a source writes into `notes` it finds there next time, unless nobody asked for some minutes. `get(url, { key: ["x-api-key", "NAME"] })` sends the key that the
-//          operator stored under that name at Cloudflare, if there is one. Keys never go into the code.
+//          operator stored under that name at Cloudflare, if there is one, and asks again without it when it is refused. Keys never go into
+//          the code.
 import { a2 } from "./a2.js";
 import { flug } from "./flug.js";
 import { laden } from "./laden.js";
