@@ -4,12 +4,15 @@
 // A page of the sheet is { id, tab, title, theme, card, low, gone, body }: `tab` is the button of the menu it belongs to, `theme`
 // gives it a colored sign, `card` marks what belongs to something on the map, `gone` lets go of that once people close the
 // card, and `body` makes its content anew each time. `low` is for what people read together with the map: on a phone it
-// opens only as high as its first lines, and `tall` is true once someone pulled it up. `shows` names other pages whose news
+// opens only as high as its first lines, and `tall` is true once someone pulled it up. A list to choose from is `full`: it
+// takes all the room below the search. `shows` names other pages whose news
 // belong on it too.
-import { $, badge, focusOn, icon, make, number, refill } from "./bau.js";
+import { $, badge, focusOn, icon, link, make, number, refill } from "./bau.js";
 
 /** The same widths as in karte.css. */
 export const wide = matchMedia("(min-width:900px),(orientation:landscape) and (max-height:520px) and (min-width:560px)");
+/** Whether what there is to read covers the menu, as in a window that someone zoomed in to 400 %. karte.css has the same limits. */
+const tight = matchMedia("(max-width:559px) and (max-height:420px)");
 /** The open page is the last one, and the way back leads through the others. On a phone they may wait out of sight. */
 let stack = [], out = false, home = null, /** The page that is on the screen. */ drawn = null, tell = () => {}, /** Where people came from who opened the sheet with the keyboard, and where they go if that is gone. */ came = null, rest = () => [], /** Where the buttons of its top row were until a moment ago. */ was = null;
 
@@ -55,12 +58,15 @@ const draw = (focus) => {
   const low = Boolean(page?.low) && !wide.matches;
   $("sheet").classList.toggle("low", low && !page.tall);
   $("sheet").classList.toggle("roomy", Boolean(page?.roomy));
+  $("sheet").classList.toggle("full", Boolean(page?.full));
   $("pull").hidden = !low;
   $("pull").setAttribute("aria-expanded", Boolean(page?.tall));
   if (page) {
     const before = stack.at(-2);
-    $("back").hidden = !before;
+    // On a phone the menu stands right below, so its own pages need no way back, and the title keeps the row for itself.
+    $("back").hidden = !before || (before.full && !wide.matches && !tight.matches);
     $("back").querySelector("span").textContent = before?.title ?? "";
+    $("back").setAttribute("aria-label", `Zurück: ${before?.title ?? ""}`);
     // Beside the map the first list always stays, so there is nothing to close.
     $("close").hidden = wide.matches && stack.length === 1;
     // What stays the same is left alone, so that nobody hears it twice or loses their place in it, and what they unfolded stays open.
@@ -90,6 +96,10 @@ export const sheet = {
   /** Sets the page that a computer shows when nothing else is open, who hears when the pages change, and where the keyboard may go when the sheet is put away and the button that opened it is gone. */
   start(page, onChange, onRest) { home = page; tell = onChange; rest = onRest; if (wide.matches) stack = [home]; draw(); },
   get page() { return out || wide.matches ? stack.at(-1) ?? null : null; },
+  /** The open pages that people can close one after the other, the one on the screen last. Beside the map the first list always stays, and on a phone it is gone once something covers it. */
+  get steps() { return out || wide.matches ? stack.filter((page, i) => (wide.matches ? i > 0 : !page.full || i === stack.length - 1)) : []; },
+  /** Closes the last of them, as the way back of the browser does. */
+  leave() { if (sheet.steps.length > 1 || wide.matches) sheet.back(); else sheet.close(); },
   /** Opens a page of the menu, or one below it with its way back. */
   open(...pages) { keep(); const free = swap(pages); out = true; draw(true); free(); },
   /** Opens a page on top of the others. A card takes the place of the card before. */
@@ -133,6 +143,7 @@ $("sheet").addEventListener("click", (e) => {
   was = null; e.stopPropagation(); e.preventDefault(); meant.click();
 }, true);
 $("sheet").addEventListener("keydown", (e) => { if (e.key !== "Escape") return; if (stack.length > 1) sheet.back(); else sheet.close(); });
+tight.addEventListener("change", () => draw());
 wide.addEventListener("change", () => { if (wide.matches) { if (!stack.length) stack = [home]; } else if (stack.length === 1 && stack[0] === home) { stack = []; out = false; } else out = stack.length > 0; draw(); });
 // A finger pulls the sheet up, by its top or, while it is low, by any part of it. By its top it goes down too, and in the end away.
 let from = null;
@@ -238,5 +249,5 @@ export const slider = ({ label, steps, at, shown = steps[at].name, change, marks
 };
 /** One of several names to choose from, for more than fit beside each other. `at` is the place of the one that is chosen. */
 export const picker = ({ label, names, at, change }) => { const box = make("select", "", { onchange: () => change(box.selectedIndex) }); box.setAttribute("aria-label", label); box.append(...names.map((name) => make("option", name))); box.selectedIndex = box.dataset.at = at; return box; };
-/** A row of buttons of the same width, or with `wrap` two in each row once there are more. One without a name is only as wide as its icon, and `label` says what it does. */
-export const buttons = (list, wrap = false) => { const box = make("div", "", { className: wrap && list.length > 2 ? "pair wrap" : "pair" }); for (const { name, label, icon: sign, press, pressed, disabled = false } of list) { const b = make("button", name, { onclick: press, disabled }); if (sign) b.prepend(icon(sign)); if (label) { b.title = label; b.setAttribute("aria-label", label); b.className = "slim"; } if (pressed !== undefined) b.setAttribute("aria-pressed", pressed); box.append(b); } return box; };
+/** A row of buttons of the same width, or with `wrap` two in each row once there are more. One without a name is only as wide as its icon, and `label` says what it does. One with an `href` is a link, and `lead` marks the one that most people want. */
+export const buttons = (list, wrap = false) => { const box = make("div", "", { className: wrap && list.length > 2 ? "pair wrap" : "pair" }); for (const { name, label, icon: sign, press, pressed, href, lead, disabled = false } of list) { const b = href ? link(name, href) : make("button", name, { onclick: press, disabled }); if (lead) b.className = "lead"; if (sign) b.prepend(icon(sign)); if (label) { b.title = label; b.setAttribute("aria-label", label); b.className = "slim"; } if (pressed !== undefined) b.setAttribute("aria-pressed", pressed); box.append(b); } return box; };

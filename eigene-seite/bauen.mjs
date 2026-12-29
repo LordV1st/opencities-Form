@@ -16,6 +16,7 @@ import { extrasIn } from "../packages/opencities/src/builder/apart.mjs";
 import { drawnIn } from "../packages/opencities/src/builder/drawn.mjs";
 import { drawnRoofs } from "../packages/opencities/src/builder/solar.mjs";
 import { helperBundle } from "../packages/opencities/src/helper-bundle.mjs";
+import { informed, known, turned } from "./angaben.mjs";
 import { layRoofs, plantsOn } from "./daecher.mjs";
 import { discreet, FIRM, isHome, livedHouses, livedOf, streetsOf } from "./haeuser.mjs";
 import { added, besides, correct, moved, renamed, roofless, sought } from "./korrigieren.mjs";
@@ -85,21 +86,23 @@ cpSync(join(here, "figur"), join(out, "figur"), { recursive: true });
 mkdirSync(join(out, "drive"));
 cpSync(join(root, "site/public/drive/car.bin"), join(out, "drive/car.bin"));
 
-// Addresses and websites of buildings that have a name on the map, and which of them are 3D models. edits.json says the same for the other rebuilt ones. "2 Wibbeltstraße" is written the other way round here.
+// Addresses, websites and opening hours of buildings that have a name on the map, and which of them are 3D models. edits.json says the same for the other rebuilt ones.
 const about = json(join(source, "about.json")).buildings, list = json(join(here, "orte.json"));
 // A listed monument that people live in is left out, even if the map gives it a name. One that bears the name of a firm stays.
 const lived = livedHouses(scene, livedOf(json(join(here, "denkmale.json")), place.center)), firms = new Set(list.orte.filter(([, kind]) => FIRM.test(kind)).map(([name]) => name));
 const secret = (id) => lived.has(id) && ![edits.buildings[id]?.name, facts[id]?.name].some((name) => firms.has(name));
 const names = Object.fromEntries([...new Set([...Object.keys(edits.buildings).filter((id) => !home(id)), ...Object.keys(facts).filter((id) => facts[id].name)])].filter((id) => !secret(id)).flatMap((id) => {
-  const address = about[id]?.address?.replace(/^(\d+\s?[a-z]?(?:(?:[-–]|, )\d+\s?[a-z]?)*) (.+)$/i, "$2 $1"), website = about[id]?.website ?? facts[id]?.website;
-  const made = drawn.has(id) ? REBUILT : null;
-  return address || website || made ? [[id, made ? [address ?? null, website ?? null, made] : website ? [address ?? null, website] : [address]]] : [];
+  const { address, website = facts[id]?.website, hours } = about[id] ?? {}, said = known({ address: turned(address), website, made: drawn.has(id) && REBUILT, hours });
+  return Object.keys(said).length ? [[id, said]] : [];
 }));
-for (const a of added) names[a.model] = [a.address, null, a.made];
+for (const a of added) names[a.model] = { address: a.address, made: a.made };
 // What `gesucht` knows of a building fills in what the map leaves out, but never for a home.
-for (const { building, address, website } of sought) if (address && !home(building) && !secret(building)) { const [known, page, ...made] = names[building] ?? []; names[building] = [known ?? address, page ?? website ?? null, ...made]; }
+for (const { building, address, website } of sought) if (address && !home(building) && !secret(building)) names[building] = { ...known({ address, website }), ...names[building] };
 // The card of any other 3D model only says that it is one.
-for (const id of drawn) if (/^[wr]\d/.test(id)) names[id] ??= [null, null, REBUILT];
+for (const id of drawn) if (/^[wr]\d/.test(id)) names[id] ??= { made: REBUILT };
+
+// The search and its cards know the same about shops and other places.
+const places = informed([...list.orte, ...besides(extras)], correct(street.shops), Object.entries(names).map(([id, it]) => ({ ...it, name: facts[id]?.name ?? edits.buildings[id]?.name })));
 
 // How much solar power each roof could give, laid on the roofs that the map has now. Only its theme loads the file.
 const potential = json(join(here, "dachsonne.json")), map = drawnRoofs(source);
@@ -121,7 +124,7 @@ const { metafile } = await build({
       return { contents: `${names.map((name, i) => `import f${i} from ${JSON.stringify(`./${folder}/${name}${kind}`)};`).join("\n")}\nexport default { ${names.map((name, i) => `${JSON.stringify(name)}: new URL(f${i}, import.meta.url).href`).join(", ")} };`, resolveDir: here, loader: "js" };
     });
     b.onLoad({ filter: /^daecher/, namespace: "oelde" }, () => ({ contents: JSON.stringify(roofs), loader: "file" }));
-    b.onLoad({ filter: /[\\/]eigene-seite[\\/]orte\.json$/ }, () => ({ contents: JSON.stringify({ ...list, orte: [...list.orte, ...besides(extras)] }), loader: "json" }));
+    b.onLoad({ filter: /[\\/]eigene-seite[\\/]orte\.json$/ }, () => ({ contents: JSON.stringify({ ...list, orte: places }), loader: "json" }));
   } }],
 });
 // The part that runs at Cloudflare, only for the live data. Requests for plain files are free without limit, so it must never run for them.
@@ -157,7 +160,7 @@ const link = (url, text) => `<a href="${safe(url)}" rel="noopener">${safe(text)}
 
 // What each source is called and used for, in German. A new source without an entry stops the build, so none goes missing.
 const USED = {
-  "OpenStreetMap contributors": ["OpenStreetMap-Mitwirkende", "Gebäude, Straßen, Gleise, Signale, Hochspannungsleitungen, Gewässer, Parks, Namen und Haltestellen, dazu Laternen, Bänke, Schilder und Parkplätze, der Pflaumenwanderweg und der Rundweg Geisterholz"],
+  "OpenStreetMap contributors": ["OpenStreetMap-Mitwirkende", "Gebäude, Straßen, Gleise, Signale, Hochspannungsleitungen, Gewässer, Parks, Namen und Haltestellen, Anschriften, Öffnungszeiten und Internetseiten, dazu Laternen, Bänke, Schilder und Parkplätze, der Pflaumenwanderweg und der Rundweg Geisterholz"],
   "Terrain Tiles": ["Terrain Tiles (Mapzen, bereitgestellt über AWS)", "Hügel außerhalb der Karte. Für Europa erstellt mit Daten und Informationen von Copernicus, finanziert von der Europäischen Union (EU-DEM)"],
   "DGM1": ["Geobasis NRW, Digitales Geländemodell (DGM1), über Mapterhorn", "Geländehöhen, dazu Betten, Ufer und Wasserstände der Bäche, Teiche und Seen"],
   "GSK3E": ["Landesamt für Natur, Umwelt und Klima NRW, Gewässerstationierungskarte (GSK3E)", "Fließrichtung an fünf Stellen, an denen das Bett dafür zu eben ist"],

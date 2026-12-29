@@ -13,12 +13,12 @@ const minutes = (t: string) => { const [h, m] = t.split(":").map(Number); return
 export function readHours(text?: string): Week | null {
   if (!text) return null;
   const week: Week = DAYS.map(() => []);
-  // A comma can also start a new rule, as in "Mo-Fr 08:00-17:00, Sa 09:00-12:00".
-  for (const raw of text.replace(/[–—]/g, "-").replace(new RegExp(`(${T})\\s*,\\s*(?=${D})`, "g"), "$1;").split(";")) {
-    const rule = raw.trim();
-    // Holidays are left out, because this can't know which days they are.
-    if (!rule || /^(PH|SH)(,\s*(PH|SH))?\s+\S+$/i.test(rule)) continue;
-    const m = rule.replace(/\s*,?\s*PH\b\s*,?/, (s) => (/,/.test(s) ? " " : s)).replace(/\s+/g, " ").match(RULE);
+  // A comma can also start a new rule, as in "Mo-Fr 08:00-17:00, Sa 09:00-12:00". Such a rule gets a "&" here.
+  for (const raw of text.replace(/[–—]/g, "-").replace(new RegExp(`(${T})\\s*,\\s*(?=${D})`, "g"), "$1;&").split(";")) {
+    const more = raw.startsWith("&"), rule = raw.slice(more ? 1 : 0).trim();
+    // Holidays are left out, because this can't know which days they are. Some only have a note, such as PH "see website".
+    if (!rule || /^(PH|SH)(,\s*(PH|SH))?\s+(\S+|"[^"]*")$/i.test(rule)) continue;
+    const m = rule.replace(/\s*,?\s*PH\b\s*,?/, (s) => (/,/.test(s) ? " " : s)).replace(/\s+/g, " ").trim().match(RULE);
     if (!m) return null;
     const on = new Set<number>();
     if (!m[1]) DAYS.forEach((_, i) => on.add(i));
@@ -33,8 +33,8 @@ export function readHours(text?: string): Week | null {
       if (Number.isNaN(open) || Number.isNaN(shut)) return null;
       spans.push([open, shut <= open ? shut + DAY : shut]);
     }
-    // A later rule replaces an earlier one for the same day.
-    for (const d of on) week[d] = spans;
+    // A later rule replaces an earlier one for the same day. After a comma it adds to it, as in "Mo-Fr 09:00-12:30, Mo,Tu 15:00-18:00", and only "off" still closes.
+    for (const d of on) week[d] = more && spans.length ? [...week[d], ...spans] : spans;
   }
   return week.some((d) => d.length) ? week : null;
 }

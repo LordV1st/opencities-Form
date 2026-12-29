@@ -76,7 +76,7 @@ const evening = (city) => {
 };
 
 export const regen = {
-  id: "regen", name: "Starkregen", short: "Starkregen", group: "energie", icon: "i-flood", color: "#2b5fb3",
+  id: "regen", name: "Starkregen", group: "natur", icon: "i-flood", color: "#2b5fb3",
   line: "Wo sich das Wasser sammelt", words: ["Überschwemmung", "Überflutung", "Hochwasser", "Unwetter", "Wolkenbruch", "Jahrhundertregen", "Regen", "Wassertiefe", "2015"], layer: "city", taps: "onFlood", stays: true,
   on(city) { asked++; failed = false; level = 1; step = null; return city.flood({ level }); },
   off(city) { asked++; halt(); step = null; void city.flood({ level: 0 }); },
@@ -91,7 +91,8 @@ export const regen = {
     return {
       slider: { label: "Regen", ways: ["Weniger Regen", "Mehr Regen"], steps: RAINS, at: level, change: (to) => { level = to; void soak(city); }, marks: RAINS.map(({ name, short = name }, at) => ({ at, name: short })) },
       text: failed ? "Das Wasser konnte nicht geladen werden. Bitte noch einmal versuchen." : RAINS[level].text,
-      swatches: DEEP.map(([color, name]) => ({ color, name })),
+      // On dry ground there is nothing for the colors to explain.
+      swatches: level ? DEEP.map(([color, name]) => ({ color, name })) : undefined,
       buttons: [{ name: "10. August 2015 ablaufen lassen", icon: "i-rain", press: () => play(city, 0) }],
       note: level ? `Zum Nachsehen die Stelle ${TAP}. Berechnet ist das Wasser ohne Kanalisation. Es ist eine erste Orientierung und sagt nichts über ein einzelnes Haus oder Grundstück.` : "",
     };

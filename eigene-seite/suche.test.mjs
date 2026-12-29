@@ -6,10 +6,10 @@ import { fileURLToPath } from "node:url";
 import { sceneIn } from "../packages/opencities/src/builder/apart.mjs";
 import { away, metersFrom } from "../packages/opencities/src/builder/geo.mjs";
 import { isGear, isRide } from "../packages/opencities/src/engine/explore/kit.ts";
-import { besides, closed, correct, listed, moved, notes, renamed, sought } from "./korrigieren.mjs";
+import { besides, closed, correct, lacking, listed, moved, notes, renamed, sought } from "./korrigieren.mjs";
 import { FIRM, isHome, livedHouses, livedOf, streetsOf } from "./haeuser.mjs";
 import { dayOf, inWords } from "./seite/bau.js";
-import { LISTS } from "./seite/listen.js";
+import { LISTS, OFFERED } from "./seite/listen.js";
 import { entriesOf, isSight, placesOf } from "./seite/orte.js";
 import { PLAIN, search } from "./seite/suche.js";
 import { bus } from "./seite/themen/bus.js";
@@ -21,6 +21,11 @@ import { SIGHTS } from "./seite/ziele.js";
 const oelde = new URL("../places/de/oelde/", import.meta.url), json = (name) => JSON.parse(readFileSync(new URL(name, oelde), "utf8")), every = (folder) => readdirSync(new URL(folder, oelde)).map((f) => json(`${folder}${f}`));
 const { orte } = JSON.parse(readFileSync(new URL("./orte.json", import.meta.url), "utf8")), all = placesOf([...orte, ...besides(every("extras/"))]);
 const first = (text) => search(all, text)[0]?.name;
+
+test("what the empty search offers is there", () => {
+  const themes = readdirSync(new URL("./seite/themen/", import.meta.url)).map((f) => f.replace(/\.js$/, ""));
+  for (const id of OFFERED) assert.ok(LISTS.some((list) => list.id === id) || themes.includes(id), id);
+});
 
 test("a charging station is found by every name for it", () => {
   const some = [...all, { name: "Ladesäulen", kind: "Thema" }, ...["Rathaus", "Bahnhof, Park and Ride", "IONITY an der A2"].map((n) => ({ name: `Ladesäule ${n}`, kind: "Ladesäule" }))], best = (text) => search(some, text)[0]?.name;
@@ -227,6 +232,35 @@ test("the search lists the town hall and the library once, as sights, however pe
 test("sights of one group stand together", () => {
   const groups = SIGHTS.map((s) => s.group).filter((g, i, list) => g !== list[i - 1]);
   assert.equal(new Set(groups).size, groups.length);
+});
+
+test("one slip in a word doesn't hide what people mean", () => {
+  const some = [...entriesOf([charge, bus, wege]), ...all.filter((p) => !isSight(p))], best = (text) => search(some, text)[0]?.name;
+  // A letter too many, one missing, a wrong one, and two that changed places.
+  for (const [text, name] of [["Rathhaus", "Rathaus"], ["Apoteke", "Apotheken"], ["Spielplats", "Spielplätze"], ["Zahnartz", "Ärzte und Therapie"], ["Toilete", "Toiletten"], ["Bibliotek", "Stadtbücherei"], ["Bahnhofstrase", "Bahnhofstraße"], ["Stromburg", "Stromberg"], ["Kindergaten", "Schulen und Kitas"], ["Ladeseule", charge.name]]) assert.equal(best(text), name, text);
+  assert.ok(search(some, "Zahnartz Stromburg").every((p) => p.kind === "Zahnarzt" && p.town === "Stromberg") && search(some, "Zahnartz Stromburg").length);
+  // Whoever is still typing gets the same, and whatever is right as it is stays.
+  assert.equal(best("Rathh"), "Rathaus"); assert.deepEqual(search(some, "Stromberg"), search(some, "stromberg"));
+  for (const text of ["Knotenpunkt 999", "Abc", "Pqrs"]) assert.deepEqual(search(some, text), [], text);
+});
+
+test("the apostrophe in a name can be left out", () => {
+  const some = [...entriesOf([]), ...all.filter((p) => !isSight(p))];
+  for (const text of ["Potts", "Pott's", "Pott’s", "potts brauerei"]) assert.equal(search(some, text)[0].name, "Pott’s Brauerei", text);
+});
+
+test("people find what the map has no word for", () => {
+  const some = [...entriesOf([]), ...all.filter((p) => !isSight(p))], best = (text) => search(some, text)[0];
+  for (const text of ["Bürgerbüro", "Standesamt", "Fundbüro"]) assert.equal(best(text).name, "Rathaus", text);
+  for (const text of ["Wertstoffhof", "Recyclinghof", "Sperrmüll"]) assert.equal(best(text).name, "Recyclinghof Oelde", text);
+  for (const text of ["Geldautomat", "Geldautomaten", "Bankautomat"]) assert.equal(best(text).name, "Banken", text);
+  for (const text of ["Friseur", "Frisör", "Friseursalon"]) assert.equal(best(text).kind, "Friseur", text);
+  for (const text of ["Notdienst", "Notapotheke"]) assert.equal(best(text).name, "Apotheken", text);
+  assert.equal(best("Wochenmarkt").name, "Wochenmarkt Oelde");
+  assert.deepEqual(search(some, "Eis", 2).map((p) => p.kind), ["Café", "Café"], "a street came before the ice cream");
+  // What a stop is called after comes before the stop.
+  for (const text of ["Freibad", "Hallenbad", "Marienhospital"]) assert.notEqual(best(text).kind, "Haltestelle", text);
+  for (const { name, source, checked } of lacking) assert.ok(/^https:/.test(source) && /^\d{4}-\d\d-\d\d$/.test(checked) && !orte.some((o) => o[0] === name), `${name} is in orte.json by now, so take it out of "fehlt"`);
 });
 
 test("nonsense finds nothing", () => {

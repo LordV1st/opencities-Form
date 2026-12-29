@@ -89,7 +89,7 @@ import { serve } from "./zeigen.mjs";
 const { chromium } = (() => { const need = createRequire(import.meta.url); try { return need("playwright"); } catch { return need("playwright-core"); } })();
 const root = join(dirname(fileURLToPath(import.meta.url)), ".."), pictures = join(root, ".cache/eigene-seite/bilder"), what = process.argv[2] ?? "handy";
 const PORTS = { strassen: 8900 + (process.pid % 90), schliessen: 9700 + (process.pid % 90), tiere: 9500 + (process.pid % 90), figur: 9400 + (process.pid % 90), himmel: 9300 + (process.pid % 90), mitfahren: 9100 + (process.pid % 90), tv: 9200 + (process.pid % 90), rundum: 6580 + (process.pid % 20), orte: 6400 + (process.pid % 180), muell: 9900 + (process.pid % 90), flug: 7790 + (process.pid % 90), messen: 8000 + (process.pid % 1900), einwohner: 7600 + (process.pid % 90), klima: 7700 + (process.pid % 90), hitze: 7900 + (process.pid % 90), tiefe: 7500 + (process.pid % 200), foto: 6900 + (process.pid % 100), nah: 7000 + (process.pid % 300), regen: 7300 + (process.pid % 200), tageszeit: 5310 + (process.pid % 200), naeher: 6100 + (process.pid % 400), zeit: 5900 + (process.pid % 200), saeulen: 5600 + (process.pid % 300), wetter: 5510 + (process.pid % 200), strom: 6600 + (process.pid % 200), tastatur: 4116 + (process.env.GERAET ? 1 : 0), standort: 4110, laden: 4109, anhalten: 4108, zoom: 4515 + (process.pid % 200), handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, tempo: 4314, baeume: 4115 + (process.pid % 200), blick: 4800 + (process.pid % 700) }, port = PORTS[what], home = `http://localhost:${port}`;
-const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
+const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, userAgent: "Mozilla/5.0 (Linux; Android 16; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36" };
 const SCREENS = { strassen: PHONE, schliessen: PHONE, tiere: PHONE, figur: PHONE, himmel: PHONE, mitfahren: PHONE, tv: { viewport: { width: 800, height: 450 } }, rundum: PHONE, orte: PHONE, muell: PHONE, flug: PHONE, messen: PHONE, einwohner: PHONE, klima: PHONE, hitze: PHONE, foto: { viewport: { width: 1200, height: 750 } }, nah: PHONE, tageszeit: { viewport: { width: 1200, height: 750 } }, naeher: { viewport: { width: 600, height: 450 } }, zeit: PHONE, regen: PHONE, tiefe: PHONE, saeulen: { viewport: { width: 480, height: 560 } }, wetter: { viewport: { width: 1200, height: 750 } }, tastatur: { viewport: { width: 1000, height: 640 } }, standort: { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }, laden: PHONE, strom: PHONE, anhalten: { viewport: { width: 360, height: 480 }, hasTouch: true, isMobile: true }, zoom: PHONE, handy: PHONE, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } }, tempo: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }, blick: { viewport: { width: 1200, height: 750 } }, stelle: { viewport: { width: 480, height: 560 } } };
 mkdirSync(pictures, { recursive: true });
 const server = await serve(join(root, ".cache/eigene-seite", what === "tempo" ? "vergleich" : ["baeume", "zoom", "messen"].includes(what) && process.argv[3] ? process.argv[3] : process.env.SEITE ?? "oelde"), port), wrong = [];
@@ -209,7 +209,7 @@ await page.route("**/live/wetter", (r) => (air === "jetzt" ? r.continue() : air 
 const lines = async () => {
   await page.waitForFunction(() => window.oelde?.power(), null, { timeout: 240_000 });
   await theme("Hochspannung");
-  expect(await page.evaluate(() => document.querySelector("#title").textContent === "Hochspannung" && document.querySelector("#chips .on")?.textContent === "Leitungen" && document.querySelectorAll("#page .legend li").length === 3), "The theme of the power lines doesn't name its three kinds");
+  expect(await page.evaluate(() => document.querySelector("#title").textContent === "Hochspannung" && document.querySelector("#chips .on")?.textContent === "Hochspannung" && document.querySelectorAll("#page .legend li").length === 3), "The theme of the power lines doesn't name its three kinds");
   await wait(4000);
   await shot("strom");
   await press("#page .pair button");
@@ -461,7 +461,7 @@ if (what === "tastatur") {
   await page.waitForFunction(() => window.oelde?.buses(), null, { timeout: 240_000 });
   const way = [];
   for (let i = 0; i < 40 && way.at(-1) !== "nothing"; i++) { await key("Tab"); way.push(await on()); }
-  for (const id of ["skip", "map", "q", "in", "out", "t-orte", "t-themen", "go", "t-mehr"]) expect(way.includes(id), `The Tab key never comes to "${id}"`);
+  for (const id of ["skip", "map", "q", ...(wide ? ["in", "out"] : ["look"]), "t-orte", "t-themen", "go", "t-mehr"]) expect(way.includes(id), `The Tab key never comes to "${id}"`);
   await enter("#skip");
   await is("t-orte", "Going straight to the menu");
   // The sheet, and back to where people came from.
@@ -577,7 +577,7 @@ if (what === "strassen") {
   await page.waitForSelector("#hits li[role=option]");
   await page.evaluate(() => document.querySelector("#hits li[role=option]").click());
   await has(true);
-  for (const [name, view, some, night] of [["wohngebiet", "51.8330,8.1500,0,400,0.9,5", ["Rubensweg", "Von-Nagel-Straße"]], ["nacht", "51.8330,8.1500,0,400,0.9,5", ["Rubensweg"], true], ["nah", "51.8330,8.1500,0,200,0.9,2", ["Rubensweg"]], ["weit", "51.8255,8.1435,0,1600,0.8,5", ["Warendorfer Straße"]]]) {
+  for (const [name, view, some, night] of [["wohngebiet", "51.8330,8.1500,0,400,0.9,5", ["Rubensweg", "Albrecht-Dürer-Straße"]], ["nacht", "51.8330,8.1500,0,400,0.9,5", ["Rubensweg"], true], ["nah", "51.8330,8.1500,0,200,0.9,2", ["Rubensweg"]], ["weit", "51.8255,8.1435,0,1600,0.8,5", ["Warendorfer Straße"]]]) {
     await page.evaluate(([view, night]) => { window.oelde.time(night ? "night" : "afternoon"); location.hash = `blick=${view}`; }, [view, night]);
     await wait(1500); await calm(); await wait(3000);
     const all = await names();
@@ -1792,10 +1792,10 @@ if (what === "muell") {
   // Two bins later, the crew is at work behind the cart. The tour goes on by itself too slowly for this without a graphics card.
   const before = (await status()).carts[0].emptied;
   await until((n) => { const { at, carts } = window.oelde.roundStatus(); if (carts[0].emptied > n + 1) return true; window.oelde.rounds({ at: at + 4 }); }, "While riding along, the crew empties no bin:", before);
-  await page.click("#in");
+  await press("#in");
   await wait(1500);
   await shot(`${device}-arbeit`);
-  await page.evaluate(() => { const button = [...document.querySelectorAll("#chips button")].find((b) => b.textContent.trim() === "Müll"); if (document.querySelector("#sheet").hidden) button.click(); });
+  await page.evaluate(() => { const button = [...document.querySelectorAll("#chips button")].find((b) => b.textContent.trim() === "Müllabfuhr"); if (document.querySelector("#sheet").hidden) button.click(); });
   // Another district has another tour. The slider and the list stay the same ones, and reach to the end of it.
   await page.waitForSelector("#page select");
   await page.evaluate(() => { window.kept = [...document.querySelectorAll("#page :is(select, input[type=range])")]; });
@@ -2300,6 +2300,13 @@ for (const [text, kind, picture] of [["Tankstelle", "Tankstelle", "tankstelle"],
   await shot(picture);
   expect(await page.evaluate((k) => document.querySelector("#sheet.card:not([hidden]) #page .what")?.textContent.startsWith(k), kind), `The card of "${text}" doesn't say what it is`);
 }
+// A place with hours says them, where they are from, and how to get there. Only a phone has an app for that.
+await page.fill("#q", "Recyclinghof");
+await page.waitForFunction(() => document.querySelector("#hits li b")?.textContent === "Recyclinghof Oelde");
+await page.press("#q", "Enter");
+await wait(5000);
+await shot("recyclinghof");
+expect(await page.evaluate((phone) => { const said = document.querySelector("#page").textContent, links = [...document.querySelectorAll("#page .pair a")].map((a) => a.textContent).join(); return /Am Landhagen 45/.test(said) && /laut oelde\.de/.test(said) && links === (phone ? "Route,Website" : "Website"); }, what === "handy"), "The card of the recycling yard lacks its address, its hours or the way there");
 for (const { building, now } of moved) {
   await page.evaluate((id) => window.oelde.select(id), building);
   await wait(2000);
@@ -2330,7 +2337,7 @@ if (what !== "quer") {
   await page.fill("#q", "Bahnhof");
   await page.waitForSelector("#hits li");
   // With the arrow keys, as people without a mouse do it.
-  const steps = await page.evaluate(() => [...document.querySelectorAll("#hits li")].findIndex((li) => /Haltestelle/.test(li.textContent)));
+  const steps = await page.evaluate(() => [...document.querySelectorAll("#hits li span")].findIndex((kind) => /^Haltestelle/.test(kind.textContent)));
   for (let i = 0; i < steps; i++) await page.press("#q", "ArrowDown");
   const chosen = await page.textContent("#hits li[aria-selected=true] b");
   await page.press("#q", "Enter");
@@ -2618,7 +2625,7 @@ if (what !== "quer") {
   await theme("Felder");
   expect(await page.locator("#page .legend li").count() > 5, "The theme of the fields lists no crops");
   await theme("Windräder");
-  expect(await page.evaluate(() => document.querySelector("#title").textContent === "Windräder" && document.querySelectorAll("#chips .on").length === 1 && document.querySelector("#chips .on").textContent === "Wind"), "The wind turbines don't take the place of the fields");
+  expect(await page.evaluate(() => document.querySelector("#title").textContent === "Windräder" && document.querySelectorAll("#chips .on").length === 1 && document.querySelector("#chips .on").textContent === "Windräder"), "The wind turbines don't take the place of the fields");
   await shot("thema-wind");
   await press("#page .pair button");
   await wait(8000);
@@ -2640,8 +2647,27 @@ if (what !== "quer") {
 }
 // The solar plants come last, because their modules wait for every roof.
 await page.waitForFunction(() => window.oelde.solar(), null, { timeout: 120_000 });
-// On a phone the map is free now. With "Ansicht" open, there are as many buttons as there can be.
-await page.evaluate(() => { const b = document.querySelector("#look"); if (b.offsetParent) b.click(); });
+// Two quick taps come closer and open nothing. The finger that stays down after the second one goes back out when it moves up. The buttons for that wait behind "Ansicht".
+if (what !== "computer") {
+  const [before, twice, up, card] = await page.evaluate(async () => {
+    const c = document.querySelector("#city canvas"), r = c.getBoundingClientRect(), x = r.left + r.width * 0.4, y = r.top + r.height * 0.6, pause = (ms) => new Promise((done) => setTimeout(done, ms));
+    const go = (type, up = 0) => c.dispatchEvent(new PointerEvent(type, { pointerId: 7, pointerType: "touch", isPrimary: true, bubbles: true, buttons: 1, clientX: x, clientY: y - up })), tap = () => { go("pointerdown"); go("pointerup"); }, far = () => window.oelde.gaze().goal.distance;
+    const card = () => document.querySelector("#sheet.card:not([hidden]) #title")?.textContent, open = card();
+    c.setPointerCapture = () => {};
+    window.oelde.setCamera({ at: window.oelde.gaze().goal.at, facing: 0, distance: 900, rise: 0.9, lift: 0 });
+    await pause(1500);
+    const said = [far()];
+    tap(); tap(); said.push(far());
+    await pause(1000);
+    tap(); go("pointerdown"); for (let i = 1; i <= 10; i++) go("pointermove", i * 10); go("pointerup", 100); said.push(far());
+    await pause(1000);
+    return [...said, card() !== open];
+  });
+  expect(twice < before * 0.65 && up > twice * 1.5 && !card, `Two quick taps go from ${before.toFixed(0)} m to ${twice.toFixed(0)} m, and a finger that moves up to ${up.toFixed(0)} m${card ? ", and another card opens" : ""}`);
+  expect(await page.evaluate(() => !document.querySelector("#in").offsetParent && document.querySelector("#looks").contains(document.querySelector("#in"))), "The buttons to zoom take room on a phone");
+}
+// On a phone the map is free now. With "Ansicht" open, and "Umsehen" that comes with the location, there are as many buttons as there can be.
+await page.evaluate((phone) => { document.querySelector("#peek").hidden = !phone; const b = document.querySelector("#look"); if (b.offsetParent) b.click(); }, what !== "computer");
 const { viewport } = SCREENS[what];
 for (const [width, height] of { handy: [[390, 844], [360, 640], [320, 568]], quer: [[844, 390], [667, 375], [568, 320]] }[what] ?? [[viewport.width, viewport.height]]) {
   await page.setViewportSize({ width, height });
@@ -2649,10 +2675,11 @@ for (const [width, height] of { handy: [[390, 844], [360, 640], [320, 568]], que
   // The corners of a chip are round, so there the middle of each edge counts.
   const covered = await page.evaluate(() => [...document.querySelectorAll("#find input, #tools button, #chips button, #menu button")].filter((b) => b.getClientRects().length).filter((b) => { const r = b.getBoundingClientRect(); return (b.closest("#chips") ? [[0.1, 0.5], [0.9, 0.5], [0.5, 0.1], [0.5, 0.5], [0.5, 0.9]] : [[0.1, 0.1], [0.9, 0.1], [0.5, 0.5], [0.1, 0.9], [0.9, 0.9]]).some(([x, y]) => { const top = document.elementFromPoint(r.left + r.width * x, r.top + r.height * y); return !b.contains(top); }) || b.scrollWidth > b.clientWidth + 1; }).map((b) => b.id || b.textContent));
   expect(!covered.length, `On ${width} × ${height}, something covers or cuts ${covered.join(", ")}`);
+  if (what !== "computer") expect(await page.evaluate(() => document.querySelector("#credit").offsetHeight < 30), `On ${width} × ${height}, the sources don't fit into one line`);
   // Whoever opens the map in the dark gets a notice and the hint how to move at once. They share a spot, so the hint waits, and both leave the weather free.
   const piled = await page.evaluate(() => {
     const [toast, hint, weather] = ["#toast", "#hint", "#weather"].map((q) => document.querySelector(q)), on = (a, b) => { const [p, q] = [a, b].map((e) => e.getBoundingClientRect()); return p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom; }, wrong = [];
-    toast.textContent = "In Oelde ist es gerade dunkel. „Ansicht“ schaltet das Licht um."; hint.textContent = "Mit einem Finger verschieben, mit zwei Fingern drehen und zoomen";
+    toast.textContent = "In Oelde ist es gerade dunkel. „Ansicht“ schaltet das Licht um."; hint.textContent = "Ein Finger verschiebt, zwei drehen und zoomen, Doppeltipp holt näher heran";
     if (on(toast, hint) && getComputedStyle(hint).opacity !== "0") wrong.push("the hint");
     if (on(toast, weather)) wrong.push("the weather");
     toast.textContent = "";
@@ -2664,7 +2691,7 @@ for (const [width, height] of { handy: [[390, 844], [360, 640], [320, 568]], que
   expect(!piled.length, `On ${width} × ${height}, a notice covers ${piled.join(" and ")}`);
 }
 await page.setViewportSize(viewport);
-await page.evaluate(() => { const b = document.querySelector("#look"); if (b.offsetParent) b.click(); });
+await page.evaluate(() => { document.querySelector("#peek").hidden = true; const b = document.querySelector("#look"); if (b.offsetParent) b.click(); });
 if (what !== "quer") {
   await theme("Solaranlagen");
   expect(/\d+ größere Anlagen/.test(await page.textContent("#page")), "The theme of the solar plants doesn't say how many there are");
@@ -2718,6 +2745,15 @@ if (what !== "quer") {
   }
   await press("#chips .on button + button");
   expect(await pins() === 0 && !(await page.locator("#chips .on").count()), "The numbers stay on the map after their list is off");
+  // The way back of the browser closes the card first and then the list, and the page stays.
+  await page.fill("#q", "Apotheken");
+  await page.waitForSelector("#hits li");
+  await page.press("#q", "Enter");
+  await page.waitForSelector("#page .list button");
+  await press("#page .list button");
+  const back = async () => { await wait(2500); await page.goBack({ timeout: 10_000 }).catch(() => {}); await wait(1000); return page.evaluate(() => [Boolean(window.oelde), Boolean(document.querySelector("#sheet.card:not([hidden])")), Boolean(document.querySelector("#chips .on"))].join()); };
+  expect(await back() === "true,false,true", "The way back doesn't close the card of a pharmacy, or more than that");
+  expect(await back() === "true,false,false", "The way back doesn't close a list, or leaves the page");
   // A house without a name answers too, without saying whose it is.
   const plain = await page.evaluate(async () => { const known = await (await fetch("./places/de/oelde/facts.json")).json(); return Object.entries(known).find(([id, f]) => /^w/.test(id) && !f.name && !f.wikidata)?.[0]; });
   if (plain) { await page.evaluate((id) => window.oelde.select(id), plain); await wait(1500); expect(await page.evaluate(() => /^(Haus|Gebäude)$/.test(document.querySelector("#sheet.card:not([hidden]) #title")?.textContent) && !/Adresse|Teilen/.test(document.querySelector("#page").textContent)), `The house ${plain} doesn't answer a tap, or says too much`); }

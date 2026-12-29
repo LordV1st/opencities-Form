@@ -66,8 +66,8 @@ const button = (city) => {
 };
 
 export const tiefe = {
-  id: "tiefe", name: "Fahrstuhl in die Tiefe", short: "Tiefe", group: "energie", icon: "i-lift", color: "#4b4f5a", roomy: true,
-  line: "1.735 Meter durch echtes Gestein", words: ["Bohrung", "Geologie", "Untergrund", "Erdgeschichte", "Erdschichten", "Gestein", "Fossilien", "Kreidezeit", "Karbon", "Aufzug", "Schacht", "Eiszeit"], layer: "city",
+  id: "tiefe", name: "Fahrstuhl in die Tiefe", short: "Fahrstuhl", group: "erleben", icon: "i-lift", color: "#4b4f5a", roomy: true,
+  line: "1.735 Meter durch echtes Gestein", words: ["Tiefe", "Bohrung", "Geologie", "Untergrund", "Erdgeschichte", "Erdschichten", "Gestein", "Fossilien", "Kreidezeit", "Karbon", "Aufzug", "Schacht", "Eiszeit"], layer: "city",
   async on(city) {
     const mine = ++asked;
     ride = ABOVE; told = "";

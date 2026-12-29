@@ -33,7 +33,7 @@ const show = async (city) => {
 const go = (city, to) => { at = to; void show(city); fresh(); };
 
 export const zeit = {
-  id: "zeit", name: "Zeitreise", short: "Früher", group: "stadt", icon: "i-past", color: "#6d4a2f",
+  id: "zeit", name: "Zeitreise", group: "erleben", icon: "i-past", color: "#6d4a2f",
   line: "Alte Karten und Luftbilder seit 1840", words: ["Früher", "Geschichte", "Historisch", "Alte Karten", "Alte Luftbilder", "Luftbild", "Vergangenheit", "Uraufnahme", "Damals"], layer: "past",
   async on(city) {
     const mine = ++turn, { years } = await city.past();

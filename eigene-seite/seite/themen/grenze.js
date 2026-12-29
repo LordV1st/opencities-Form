@@ -11,8 +11,8 @@ const whole = () => (upright() ? { at: [51.827, 8.169], facing: 0, distance: 29_
 
 /** The city's border as a line on the ground. */
 export const grenze = {
-  id: "grenze", name: "Stadtgrenze", short: "Grenze", group: "stadt", icon: "i-border", color: "#cc145c",
-  line: "Bis wohin Oelde reicht", words: ["Stadtgebiet", "Gemeindegrenze", "Verwaltungsgrenze", "Ortsteile", "Ortsteil"], layer: "city",
+  id: "grenze", name: "Stadtgrenze", group: "stadt", icon: "i-border", color: "#cc145c",
+  line: "Bis wohin Oelde reicht", words: ["Grenze", "Stadtgebiet", "Gemeindegrenze", "Verwaltungsgrenze", "Ortsteile", "Ortsteil"], layer: "city",
   on: (city) => city.border({ on: true }),
   off: (city) => city.border({ on: false }),
   near: ({ distance }) => (distance > 7000 ? 0.9 : 0),
