@@ -456,8 +456,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   const steered = () => (aboard ? null : vehicle?.frame ?? null);
   /** What someone rides in, from `board`: a train, a bus or a car that drives by itself. While they look out of its front, it is the `vehicle` too. */
   let aboard: (Followed & { seat: import("./aboard.ts").Seat | null; front: ReturnType<typeof import("./aboard.ts").windshield> | null; getOff: (over: boolean) => void }) | null = null, /** What waits for them to get in, or what they got `off` from, and for how many more seconds it drives by the time of the ride. */ left: { boarded: import("./aboard.ts").Boarded; rest: number; off?: boolean } | null = null;
-  /** Someone looks out of their phone as if it were a window: where their eye is, and which way they look. */
-  let outlook: { eye: THREE.Vector3; turn: THREE.Quaternion } | null = null;
+  /** Someone looks out of their phone as if it were a window: where their eye is, which way they look, and how far away the map was before. */
+  let outlook: { eye: THREE.Vector3; turn: THREE.Quaternion; from: number } | null = null;
   /** Whether the view is that of an eye in the city, and not the map from above. */
   const inside = () => Boolean(person || vehicle?.frame || outlook);
   const camera = new THREE.PerspectiveCamera(38, 1, 4, 60_000), look = new THREE.Vector3();
@@ -1109,7 +1109,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     // The camera of the shaft has another lens.
     if (shaft) lens();
     if (mark) {
-      mark.step(dt, cam.distance);
+      // Someone who looks out from right above it would see nothing but its beam.
+      mark.step(dt, outlook ? OVER : cam.distance);
       // Fingers on the map hold it still.
       if (follows && !person && !fingers.size) Object.assign(goal, { x: mark.now.x, z: mark.now.z }, mark.now.facing !== null && { angle: goal.angle + swing(goal.angle, -mark.now.facing) });
     }
@@ -1928,13 +1929,14 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
      * Looks out from a spot on the ground, like through a window that someone holds up: `ahead` is where it points, and `up` the way to
      * its upper edge, each as an arrow of length 1 to the east, to the north and up. Aircraft are then where they really are in the sky.
      * The eye is a little over the roofs, so that no house or tree of the map hides what people see. It gives where the eye is, in meters
-     * as `planeStatus()` counts them, or null when that doesn't work right now. With null, the map comes back over the same spot.
+     * as `planeStatus()` counts them, or null when that doesn't work right now. With null, the map comes back over the same spot, from as far away as before.
      */
     outlook(next: { at: [lat: number, lon: number]; ahead: Arrow; up: Arrow } | null) {
       if (next) aboard?.getOff(false);
       if (gone() || person || enteringStreet || vehicle || loadingVehicle) return null;
       if (!next) {
         if (!outlook) return null;
+        goal.distance = outlook.from;
         outlook = null;
         camera.getWorldDirection(look);
         goal.angle = Math.atan2(-look.x, -look.z);
@@ -1946,7 +1948,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       const [x, z] = spotOf(next.at), [ahead, up] = [next.ahead, next.up].map(([east, north, high]) => new THREE.Vector3(east, high, -north)), first = !outlook;
       if (!outlook || Math.hypot(outlook.eye.x - x, outlook.eye.z - z) > 1) {
         const roofs = wallsNear(x, z).filter((s) => holds(s.ring, x, -z)).map((s) => topOf(s) + 3);
-        outlook = { eye: new THREE.Vector3(x, Math.max(groundAt(x, z) + OVER, ...roofs), z), turn: new THREE.Quaternion() };
+        outlook = { eye: new THREE.Vector3(x, Math.max(groundAt(x, z) + OVER, ...roofs), z), turn: new THREE.Quaternion(), from: outlook?.from ?? goal.distance };
         // The first spot of a phone may be off by a kilometer. The map loads around this one, and comes back over it.
         Object.assign(goal, { x, z, distance: OUTLOOK });
         limit();
@@ -1954,6 +1956,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       const { eye, turn } = outlook;
       turn.setFromRotationMatrix(new THREE.Matrix4().lookAt(new THREE.Vector3(), ahead, up));
       if (first) {
+        if (shaft?.inside) shaft.up(paint);
         letGo(); ride = null; follows = false; framed = null;
         planes?.jump(true);
         resize();
