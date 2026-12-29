@@ -725,7 +725,7 @@ const setOut = async (spot) => {
     roaming(true);
     void guide.start(city, me);
     say();
-    hint(mouse ? "Mit den Pfeiltasten gehen, mit der Maus ziehen zum Umsehen, Leertaste zum Springen" : "Links steuern, rechts ziehen zum Umsehen", 9000);
+    hint(mouse ? "Mit den Pfeiltasten gehen, mit der Maus ziehen zum Umsehen, Leertaste zum Springen" : "Links steuern, ganz außen rennt die Figur. Rechts ziehen zum Umsehen", 9000);
     $(mouse ? "walk" : "away").focus({ preventScroll: true });
   } catch (error) { console.error(error); say("Hier hat das Loslaufen nicht geklappt. Bitte an einer anderen Stelle versuchen."); setTimeout(() => say(), 3500); }
   $("go").disabled = $("here").disabled = $("photos").disabled = false;
@@ -836,7 +836,7 @@ else {
   loading();
   const first = linked();
   mountCity("#city", {
-    place: PLACE, base: "places", closest: NEAR, label: "3D-Karte von Oelde. Pfeiltasten verschieben, mit Umschalt drehen und neigen, Plus und Minus zoomen. Die Eingabetaste öffnet, was in der Mitte liegt.",
+    place: PLACE, base: "places", closest: NEAR, gentle: true, label: "3D-Karte von Oelde. Pfeiltasten verschieben, mit Umschalt drehen und neigen, Plus und Minus zoomen. Die Eingabetaste öffnet, was in der Mitte liegt.",
     ownCredit: true, busNote: "Beispielfahrplan, keine Echtzeit", busClose: "Schließen", busRide: calm ? undefined : { name: "Mitfahren", press: (trip) => { const bus = busNow(city, trip); if (bus) void visitIn(mit, bus); } }, camera: first?.pose, onPick: picked, onStreet, onStop, stopsWithLines: true, time: daytime.sun, ...hears, onShaft: (ride) => active?.moved?.(ride), onFind: (find) => { touch.held = true; active?.grab?.(find); }, onError: failed,
     onBuses: () => arrived("buses"), onLayer: arrived,
     onReady: (view) => {

@@ -7,7 +7,8 @@ const GROUND = 2, SKY = 2.5;
 
 /** How long someone has been going forward. Letting go loses it four times as fast, and top gear twelve times, so a short pause on a corner doesn't start it over. */
 export const heldFor = (held: number, forward: boolean, dt: number) => forward ? Math.min(TOP, held + dt) : Math.max(0, held - dt * (held > FULL ? 12 : 4));
-const ease = (held: number, from: number, to: number) => { const k = Math.min(1, Math.max(0, (held - from) / (to - from))); return k * k * (3 - 2 * k); };
+/** From 0 to 1 while a number goes from one to another, without a jolt at either end. */
+export const ease = (held: number, from: number, to: number) => { const k = Math.min(1, Math.max(0, (held - from) / (to - from))); return k * k * (3 - 2 * k); };
 /** From 0, the usual speed, to 1, all of the extra speed. It comes and goes smoothly. */
 export const rushOf = (held: number) => ease(held, WAIT, FULL);
 /** What top gear multiplies the speed by, from 1 up. It comes in as smoothly. */

@@ -26,7 +26,7 @@ export const LEAP = { off: 0.53, top: 0.83, down: 1.1, up: 1.85 };
 /** How many numbers a posed figure needs: three rows of four for each joint. */
 export const NUMBERS = CARRIES.length * 12;
 /** Length of two steps, as a share of how tall someone is. */
-const STRIDE = 0.8;
+export const STRIDE = 0.8;
 /** The share of a stride that a foot is on the ground. */
 const STANCE = 0.62;
 

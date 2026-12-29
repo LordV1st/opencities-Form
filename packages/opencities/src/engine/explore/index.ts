@@ -15,6 +15,7 @@ import { loadRide, type Ride } from "./rides/index.ts";
 import { pavedOn, worldOf } from "./collide.ts";
 import { roofsNear } from "./roofs.ts";
 import { driveOf } from "./drive.ts";
+import { airPace, footPace, longer, soft } from "./gait.ts";
 import { ceilingOf, diveOf, FALL, hoverOf, launch, liftOf } from "./jump.ts";
 import { clearSight } from "./sight.ts";
 import { postsOf } from "./posts.ts";
@@ -33,7 +34,7 @@ export type StreetLoading = {
   solids(x: number, z: number): Solid[];
   placed(): void;
 };
-type Setting = { /** The buses and their stops, once they have loaded. */ buses?: () => import("../buses.ts").Buses | null; /** The lamps, benches and signs of the place, once they have loaded. */ stands?: () => import("../street-things.ts").StreetThings | null; /** The parked cars, once they have loaded. */ parked?: () => import("../parked-cars.ts").ParkedCars | null; tunnels?: Tunnel[]; pits?: Pit[]; street?: StreetLoading; cancelled?: () => boolean; city: Awaited<ReturnType<typeof buildCity>>; solids: Solid[]; decks: Deck[]; floors?: Deck[]; deckPaths?: DeckPaths; renderer: THREE.WebGLRenderer; green: number[][]; roads: [width: number, ...line: number[]][]; reach: number; /** The highest ground on the map, in meters. */ highest: number; /** People drive on the left here. */ left: boolean; /** The place's shops, and where a latitude and longitude are in the scene. */ shops: Promise<ShopFile | null>; spot: (at: [number, number]) => readonly [x: number, z: number] };
+type Setting = { /** The buses and their stops, once they have loaded. */ buses?: () => import("../buses.ts").Buses | null; /** The lamps, benches and signs of the place, once they have loaded. */ stands?: () => import("../street-things.ts").StreetThings | null; /** The parked cars, once they have loaded. */ parked?: () => import("../parked-cars.ts").ParkedCars | null; tunnels?: Tunnel[]; pits?: Pit[]; street?: StreetLoading; cancelled?: () => boolean; city: Awaited<ReturnType<typeof buildCity>>; solids: Solid[]; decks: Deck[]; floors?: Deck[]; deckPaths?: DeckPaths; renderer: THREE.WebGLRenderer; green: number[][]; roads: [width: number, ...line: number[]][]; reach: number; /** The highest ground on the map, in meters. */ highest: number; /** People drive on the left here. */ left: boolean; /** The place's shops, and where a latitude and longitude are in the scene. */ shops: Promise<ShopFile | null>; spot: (at: [number, number]) => readonly [x: number, z: number]; /** People go at the speed of people. See `gentle` in view.ts. */ gentle?: boolean };
 /** Where someone starts, in the scene's meters. */
 export type Start = { x: number; z: number; facing: number; /** Stands right there, instead of beside the nearest street. */ exact?: boolean; /** How far they look down at first. */ rise?: number; /** Starts hovering in the air at this height, instead of on the ground. */ high?: number; /** At exactly that height, where someone else was, and on the ground if that is where it is. */ hold?: boolean };
 /** Where a flight to a landmark goes: first to a spot with a clear view of it, then toward its middle, `cx` and `cz`, until `left` meters are gone. `cy` is the height of its middle. `over` is the height that clears the buildings on the way, and `peak` the hills. */
@@ -50,11 +51,11 @@ export type Doing = { driving: boolean; hovering: boolean; /** Well above the gr
 export type Passing = { x: number; y: number; z: number; held: string[]; way: Way; coat: PaintName; /** Which raised road they are on, counted from the lowest, and how many are there. */ deck: { level: number; of: number } | null } & Record<"yaw" | "pitch" | "turn" | "away" | "rising" | "above" | "close" | "jumps" | "from" | "speed" | "sideways" | "forward" | "pace" | "onward" | "ahead", number> & Record<"air" | "soaring" | "high" | "diving" | "pack", boolean>;
 
 /** Someone in the city, on foot or on something to ride, seen from behind. */
-export async function explorer({ tunnels = [], pits, city, renderer, solids, decks, floors, deckPaths, green, roads, reach, highest, shops: file, spot, left, street, buses = () => null, stands = () => null, parked = () => null, cancelled = () => false }: Setting, folder: string, name: string, start: Start) {
+export async function explorer({ tunnels = [], pits, city, renderer, solids, decks, floors, deckPaths, green, roads, reach, highest, shops: file, spot, left, street, buses = () => null, stands = () => null, parked = () => null, cancelled = () => false, gentle = false }: Setting, folder: string, name: string, start: Start) {
   const motorDecks = deckPaths ? decks.filter((_, i) => !deckPaths[i] || deckPaths[i] === "lanes") : decks;
   let walk: number[][] | undefined;
   void file.then((f) => { walk = f?.paths?.walk; });
-  const avatar = await loadAvatar(folder, name, renderer, city.skin);
+  const avatar = await loadAvatar(folder, name, renderer, city.skin, undefined, gentle);
   if (cancelled()) { avatar.dispose(); return null; }
   const ground = pavedOn(city.ground, floors), walls = worldOf(solids, ground, decks, roofsNear(street ? [] : city.pieces()), tunnels, pits, deckPaths), streetsNow = city.streets(), net = roadsOf(streetsNow), things = thingsOf(ground, net);
   /** Buildings, and also trees, posts and cars, and the platforms of a bus station. */
@@ -66,7 +67,7 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
   /** `pack` is on from the first jump, or from when someone asks to hover, until they land or turn it off. `carry` is on while they have flying gear with them, on the ground too. */
   /** `high` is on from well above the ground until landing. `diving` is on while someone asks to come down. */
   let high = false, diving = false;
-  /** The speed while hovering. It starts from how fast someone was already going, and changes gently. */
+  /** The speed while hovering, and on foot with `gentle`. It starts from how fast someone was already going, and changes gently. */
   let pace = 0;
   /** How long someone has been going forward, which builds up speed. */
   let onward = 0;
@@ -458,7 +459,7 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
       const fixed = [transit?.solid, stands()?.solid].filter((l) => l !== undefined);
       if (fixed.length > standing) { standing = fixed.length; things.fix(fixed.flat()); }
       things.drive([...[...city.cars, ...(transit?.blocks ?? [])].filter((c) => Math.abs(c.x - at.x) < 18 && Math.abs(c.z - at.z) < 18), ...(parked()?.blocks(at.x, at.z) ?? [])]);
-      const ahead = Number(held.has("up")) - Number(held.has("down")) + forward, side = Number(held.has("right")) - Number(held.has("left")) + sideways, hovering = air && pack && rising < 3 && (soaring || at.y - world.floor(at.x, at.y, at.z) > 4), going = !hovering && !driving && Math.hypot(ahead, side) > 0.15, fast = (held.has("fast") && !diving) || Math.hypot(sideways, forward) > 0.92 ? RUN : WALK;
+      const ahead = Number(held.has("up")) - Number(held.has("down")) + forward, side = Number(held.has("right")) - Number(held.has("left")) + sideways, hovering = air && pack && rising < 3 && (soaring || at.y - world.floor(at.x, at.y, at.z) > 4), going = !hovering && !driving && Math.hypot(ahead, side) > 0.15, careful = gentle && !driving, hurry = held.has("fast") && !diving, fast = careful ? footPace(Math.hypot(ahead, side), hurry) : hurry || Math.hypot(sideways, forward) > 0.92 ? RUN : WALK;
       let floor = at.y;
       if (trip && Math.hypot(ahead, side) > 0.15) finish(false);
       if (roam) { if (safe && dt > 0) tread(dt, roam); }
@@ -482,8 +483,10 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
         who.length = 0;
       } else if (safe && dt > 0) {
         // A ride that a wall has stopped builds up its speed again.
-        onward = heldFor(driving && !hovering && drive.along(turn) < 5 ? Math.min(onward, 0.5) : onward, ahead > 0.5, dt);
-        const rush = rushOf(onward), gear = gearOf(onward), run = fast * (1 + (ON_FOOT - 1) * rush) * gear;
+        onward = heldFor(driving && !hovering && drive.along(turn) < 5 ? Math.min(onward, 0.5) : onward, ahead > (careful ? 0.85 : 0.5), dt);
+        // Everybody starts from a standstill and stops right away. Jumping higher in the middle of a flight doesn't slow it down.
+        if (careful && !hovering) pace = going ? Math.max(air && rising > 0 ? pace : 0, pace + (fast * longer(onward) - pace) * Math.min(1, dt * 5)) : 0;
+        const rush = rushOf(onward), gear = gearOf(onward), run = careful ? pace : fast * (1 + (ON_FOOT - 1) * rush) * gear;
         if (going) {
           const way = Math.atan2(-Math.sin(yaw) * ahead + Math.cos(yaw) * side, -Math.cos(yaw) * ahead - Math.sin(yaw) * side), off = Math.atan2(Math.sin(way - turn), Math.cos(way - turn));
           turn += off * Math.min(1, dt * 12);
@@ -498,9 +501,9 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
         soaring = hovering;
         if (hovering) {
           // Left and right turn, forward flies, and with neither it stays where it is.
-          const { ahead: to, sink } = hoverOf(Math.max(-1, Math.min(1, ahead)));
-          pace += (to * (1 + (FLYING - 1) * rush) * gearOf(onward, true) - pace) * Math.min(1, dt * 2.5);
-          yaw -= side * 1.1 * dt;
+          const { ahead: to, sink } = hoverOf(Math.max(-1, Math.min(1, ahead))), boost = (1 + (FLYING - 1) * rush) * gearOf(onward, true);
+          pace += ((careful ? airPace(ahead, at.y - world.ground(at.x, at.z), boost) : to * boost) - pace) * Math.min(1, dt * (careful && !ahead ? 5 : 2.5));
+          yaw -= (careful ? soft(side) : side) * 1.1 * dt;
           const off = yaw + Math.PI - turn, n = Math.max(1, Math.ceil((Math.abs(pace) * dt) / 0.25));
           turn += Math.atan2(Math.sin(off), Math.cos(off)) * Math.min(1, dt * 6);
           if (!diving) rising += (-sink - rising) * Math.min(1, dt * 5);
@@ -529,6 +532,7 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
           alone = Math.max(0, alone - dt);
           if (!hovering && !alone && drive.along(turn) > 3) { const off = turn - Math.PI - yaw; yaw += Math.atan2(Math.sin(off), Math.cos(off)) * Math.min(1, dt * 3.5); }
         } else if (air) avatar.fly(rising / speed, at.y - floor);
+        else if (going && careful) avatar.go(pace, fast);
         else if (going) avatar.play("run", (fast === RUN ? 1.8 : 1.1) + 0.7 * rush, (fast === RUN ? 0.16 : -0.1) + 0.12 * rush);
         else avatar.play("idle");
         poseAvatar(dt);
