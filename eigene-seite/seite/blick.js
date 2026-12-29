@@ -29,4 +29,4 @@ export function around(spots, { wide, up, free }, least = 0, rise = DOWN) {
 }
 
 /** Looks from the side at something upright, so that all of its `high` meters above the `ground` fit into the free part of the map, with a little air. `room` is as in `around`, with `down` as the way to the middle of the free part. */
-export const standing = ({ at, facing, high, ground }, { up, free, down }, least = 5) => ({ at, facing, distance: Math.max(least, 0.5 + high / (0.96 * free * seesOf(up))), rise: 0.14, lift: ground + high / 2, down });
+export const standing = ({ at, facing, high, ground }, { up, free, down }, least = 4.3) => ({ at, facing, distance: Math.max(least, 0.5 + high / (0.96 * free * seesOf(up))), rise: 0.14, lift: ground + high / 2, down });

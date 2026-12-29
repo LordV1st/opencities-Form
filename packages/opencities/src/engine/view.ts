@@ -1071,7 +1071,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     // Its pictures take a lot of memory, so they go once the ground is dry. The browser still has the files.
     if (flood && !flood.step(dt, flow, ...spotNear(0.3, 1200))) { flood.dispose(); flood = flooding = null; }
     if (wash && !wash.step(dt, flow, away)) { wash.dispose(); wash = null; }
-    if (pillars && !pillars.step(dt)) { pillars.dispose(); pillars = null; }
+    if (pillars && !pillars.step(dt, camera.position)) { pillars.dispose(); pillars = null; }
     const top = pillars?.title ?? null;
     if (title && title.node.textContent !== top?.name) { untag(title); title = null; }
     if (top) { title ??= Object.assign(tagAt(top.name, new THREE.Vector3(), GOLD), { from: 1400 }); title.at.copy(top.at); }

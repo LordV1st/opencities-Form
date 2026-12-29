@@ -1,9 +1,11 @@
 import { number, TAP } from "../bau.js";
 import { standing } from "../blick.js";
-import { against, colorOf, decadesOf, degrees, GROUND, MARKET, meanOf, pillarsOf, placeOf, specialOf, spotOf, tellingOf, USUAL, yearsOf } from "../klima.js";
+import { against, colorOf, decadesOf, degrees, GROUND, MARKET, meanOf, pillarsOf, placeOf, RADIUS, specialOf, spotOf, tellingOf, USUAL, yearsOf } from "../klima.js";
 
 /** What people compare a year with, besides the usual years and the last ten: the oldest thirty. */
 const EARLY = [1881, 1910];
+/** Someone on foot starts this many meters before a pillar, and reads one that is no farther than this, the one closest to a spot some meters ahead of them. */
+const BEFORE = 4.2, READS = 6, AHEAD = 3;
 /** From here the low pillars of the cold years stand in front, and neither the church nor a house hides any. */
 const FACING = 335;
 let /** Every year and its pillar, once the file is here. */ years = null, pillars = null, /** The place of the chosen year in both. */ at = 0, on = false;
@@ -31,6 +33,16 @@ export const klima = {
   off(city) { on = false; void city.pillars({ list: null }); },
   near: ({ count, distance }) => (distance < 250 && count([{ at: MARKET }], 60) ? 0.6 : 0),
   over: ({ near }) => ({ ...near([0, 90, 180, 270].map((way) => spotOf(way)), 58, 4, 0.85), facing: FACING, lift: 2 }),
+  // Inside the ring, right before the chosen pillar.
+  front: () => pillars && { at: spotOf(pillars[at].way, RADIUS - BEFORE), facing: pillars[at].way },
+  /** The pillar that a walker looks at steps toward them. */
+  reads(city, me) {
+    const { x, z } = me.at, way = me.facing(), all = city.pillarStatus()?.all ?? [], far = (p) => Math.hypot(p.x - x + Math.sin(way) * AHEAD, p.z - z + Math.cos(way) * AHEAD);
+    const i = all.reduce((best, p, i) => (far(p) < far(all[best]) ? i : best), 0);
+    if (!all[i] || Math.hypot(all[i].x - x, all[i].z - z) > READS) return false;
+    if (i !== at) show(city, i);
+    return true;
+  },
   /** The year on the button below the search. */
   now: () => (years ? `Klima ${years[at].year}` : null),
   onPhoto: () => ({ theme: years ? `Klima seit ${years[0].year}: eine Stele je Jahr, blau kühl, rot warm` : "Klima seit 1881", credit: "Daten: Deutscher Wetterdienst, bearbeitet" }),
@@ -50,7 +62,7 @@ export const klima = {
       ],
       buttons: [{ name: `Zur Stele von ${year}`, press: () => visit(String(year)) }],
       items: [{ head: "Besondere Jahre" }, ...specialOf(years).map((s) => ({ color: s.color, name: `${s.year}: ${s.name}`, line: s.line, press: () => visit(String(s.year)) }))],
-      note: `Jeder Meter Höhe steht für ein Grad im Jahresmittel, der Boden für ${GROUND} Grad. Für mehr zu einem Jahr seine Stele ${TAP}. „Loslaufen“ führt zu Fuß an allen ${years.length} Jahren entlang. Die Werte sind aus Wetterstationen ringsum berechnet und nicht in Oelde gemessen.`,
+      note: `Jeder Meter Höhe steht für ein Grad im Jahresmittel, der Boden für ${GROUND} Grad. Für mehr zu einem Jahr seine Stele ${TAP}. „Loslaufen“ führt zu Fuß vor die Stele von ${year} und an allen Jahren entlang. Die Werte sind aus Wetterstationen ringsum berechnet und nicht in Oelde gemessen.`,
     };
   },
   /** The year that someone tapped is the one on the slider too. */

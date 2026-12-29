@@ -56,7 +56,7 @@ export function pillarShape() {
 }
 
 /** Words on one picture, white on black, each in a cell of its own. `cell` gives a word its cell, or -1 for no word, and says at which end of it the word stands. `picture` draws all of them once every word is known. `wide` and `high` are the size of a cell in pixels. */
-export function wordsOf([wide, high] = [128, 44]) {
+export function wordsOf([wide, high] = [192, 66]) {
   const all: { word: string; side: CanvasTextAlign }[] = [], spot = new Map<string, number>();
   return {
     cell(word?: string, side: CanvasTextAlign = "center") { if (!word) return -1; const key = `${side} ${word}`; if (!spot.has(key)) spot.set(key, all.push({ word, side }) - 1); return spot.get(key)!; },
@@ -72,7 +72,7 @@ export function wordsOf([wide, high] = [128, 44]) {
       };
       draw();
       // One number for each spot is enough. The graphics chip has a copy of its own, so the canvas lets go of its pixels.
-      const texture = Object.assign(new THREE.CanvasTexture(canvas), { format: THREE.RedFormat, flipY: false, anisotropy: 4, onUpdate: () => { canvas.width = canvas.height = 0; } });
+      const texture = Object.assign(new THREE.CanvasTexture(canvas), { format: THREE.RedFormat, flipY: false, anisotropy: 8, onUpdate: () => { canvas.width = canvas.height = 0; } });
       return { ...made, texture, /** Draws the words once more, after the graphics chip lost its copy. */ again() { draw(); texture.needsUpdate = true; } };
     },
   };

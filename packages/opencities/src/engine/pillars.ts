@@ -29,20 +29,22 @@ type Host = {
 
 /** How long all of them take to rise and to sink again, in seconds, and which part of that a single one takes. */
 const RISE = 3.2, SINK = 0.7, ONE = 0.22;
-/** How much wider the marked one is than the others, how far it steps forward, in meters, and how long that takes, in seconds. */
-const MARKED = 1.7, FORWARD = 0.42, STEP = 0.35;
+/** The marked one gets so many times wider than the others, and more so the taller it is, because its layers are taller then and have room for larger letters. Its width as a share of its height, and how far its plate and its frame grow along. */
+const MARKED = [1.7, 3], SHARE = 0.15, ALONG = 0.5;
+/** How far it steps toward whoever looks at it, in meters, and how long that takes, in seconds. */
+const FORWARD = 0.5, STEP = 0.35;
 
 /** How much of a pillar is out of the ground, from 0 to 1, when the whole row has come `far`. They follow each other in the order of the list. */
 export const risen = (far: number, i: number, many: number) => { const from = many > 1 ? (i / (many - 1)) * (1 - ONE) : 0; return THREE.MathUtils.smoothstep(far, from, from + ONE); };
 
 /** The digits from 0 to 9 beside each other, white on black. */
 function digits() {
-  const canvas = typeof document === "undefined" ? null : Object.assign(document.createElement("canvas"), { width: 640, height: 96 }), g = canvas?.getContext("2d");
+  const canvas = typeof document === "undefined" ? null : Object.assign(document.createElement("canvas"), { width: 1280, height: 192 }), g = canvas?.getContext("2d");
   if (!canvas || !g) return new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
-  g.fillRect(0, 0, 640, 96);
-  g.fillStyle = "#fff"; g.textAlign = "center"; g.font = '700 96px "Avenir Next", "Segoe UI", Roboto, Arial, sans-serif';
-  for (let i = 0; i < 10; i++) g.fillText(String(i), i * 64 + 32, 83, 60);
-  return Object.assign(new THREE.CanvasTexture(canvas), { anisotropy: 4 });
+  g.fillRect(0, 0, 1280, 192);
+  g.fillStyle = "#fff"; g.textAlign = "center"; g.font = '700 192px "Avenir Next", "Segoe UI", Roboto, Arial, sans-serif';
+  for (let i = 0; i < 10; i++) g.fillText(String(i), i * 128 + 64, 166, 120);
+  return Object.assign(new THREE.CanvasTexture(canvas), { anisotropy: 8 });
 }
 
 /** What each pillar has on its layers: a line of colors, and where their words stand on the picture. */
@@ -74,11 +76,11 @@ export function pillarsOf(host: Host) {
   const many = list.length, words = wordsOf(), layers = layersOf(list, words), number = digits(), color = new THREE.Color();
   const shape = pillarShape(), attribute = (name: string, size: number) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(many * size), size); shape.setAttribute(name, a); return a; };
   shape.instanceCount = many;
-  const seats = attribute("aSeat", 3), turns = attribute("aTurn", 2), sizes = attribute("aSize", 4), colors = attribute("aColor", 3), says = attribute("aSays", 4), more = attribute("aMore", 4);
+  const seats = attribute("aSeat", 3), turns = attribute("aTurn", 3), sizes = attribute("aSize", 4), colors = attribute("aColor", 3), says = attribute("aSays", 4), more = attribute("aMore", 4);
   // The plinth goes on below the ground, so a slope leaves no gap.
   const feet = list.map(({ at, facing }) => { const [x, z] = spot(at); return { x, z, y: ground(x, z), turn: Math.PI - (facing * Math.PI) / 180 }; });
   list.forEach((p, i) => {
-    turns.setXY(i, Math.sin(feet[i].turn), Math.cos(feet[i].turn)); color.setStyle(p.color, THREE.LinearSRGBColorSpace).toArray(colors.array, i * 3);
+    turns.setXYZ(i, Math.sin(feet[i].turn), Math.cos(feet[i].turn), p.wide / NOMINAL); color.setStyle(p.color, THREE.LinearSRGBColorSpace).toArray(colors.array, i * 3);
     says.setXYZW(i, p.number ?? -1, words.cell(p.text), words.cell(p.below), p.dots ?? 0); more.setXYZW(i, p.water ?? 0, p.snow ?? 0, p.brass ? 1 : 0, i);
   });
   const { texture, grid, aspect, again } = words.picture();
@@ -93,22 +95,29 @@ export function pillarsOf(host: Host) {
   scene.add(mesh, blocks, ...(written ? [written.mesh] : []));
 
   let marked = -1, /** The one that someone tapped. */ chosen: string | null = null, up = true, /** How far the row has come, from 0 to 1. */ far = 0;
-  /** How far each has stepped forward, from 0 to 1. */
+  /** Which way the marked one steps: 1 is where its front looks, and -1 the other way. */
+  let side = 1;
+  /** How far each has stepped that way, from 0 to 1, or to -1 on the other side. */
   const out = list.map(() => 0), outOf = (i: number) => (up ? risen(far, i, many) : far);
   const place = () => {
     list.forEach((p, i) => {
-      const ahead = THREE.MathUtils.smoothstep(out[i], 0, 1), wide = p.wide * (1 + (MARKED - 1) * ahead), { x, y, z, turn } = feet[i];
-      seat.position.set(x + Math.sin(turn) * FORWARD * ahead, y, z + Math.cos(turn) * FORWARD * ahead); seat.position.toArray(seats.array, i * 3); sizes.setXYZW(i, wide / NOMINAL, p.tall, outOf(i), ahead);
-      seat.rotation.set(0, turn, 0); seat.scale.set(wide, Math.max(0.001, p.tall * outOf(i)), (wide / NOMINAL) * DEEP); seat.updateMatrix();
+      const ahead = THREE.MathUtils.smoothstep(Math.abs(out[i]), 0, 1), more = (THREE.MathUtils.clamp((p.tall * SHARE) / p.wide, MARKED[0], MARKED[1]) - 1) * ahead, wide = p.wide * (1 + more), plate = (p.wide * (1 + more * ALONG)) / NOMINAL, { x, y, z, turn } = feet[i], to = FORWARD * ahead * Math.sign(out[i]);
+      seat.position.set(x + Math.sin(turn) * to, y, z + Math.cos(turn) * to); seat.position.toArray(seats.array, i * 3); sizes.setXYZW(i, wide / NOMINAL, p.tall, outOf(i), ahead); turns.setZ(i, plate);
+      seat.rotation.set(0, turn, 0); seat.scale.set(wide, Math.max(0.001, p.tall * outOf(i)), plate * DEEP); seat.updateMatrix();
       blocks.setMatrixAt(i, seat.matrix);
     });
     shown.value = up ? THREE.MathUtils.smoothstep(far, 0, 0.6) : far;
-    blocks.instanceMatrix.needsUpdate = seats.needsUpdate = sizes.needsUpdate = true;
+    blocks.instanceMatrix.needsUpdate = seats.needsUpdate = sizes.needsUpdate = turns.needsUpdate = true;
     // A tap asks for it, and it grew.
     blocks.boundingSphere = null;
   };
-  /** Moves the marked one forward and the others back. It gives false when all are where they belong. */
-  const settle = (dt: number) => { let moved = false; out.forEach((was, i) => { const to = i === marked ? 1 : 0; if (was === to) return; out[i] = still ? to : to ? Math.min(1, was + dt / STEP) : Math.max(0, was - dt / STEP); moved = true; }); return moved; };
+  /** Moves the marked one toward whoever looks at it, and the others back. It gives false when all are where they belong. */
+  const settle = (dt: number, eye?: THREE.Vector3) => {
+    const foot = feet[marked], before = eye && foot ? (eye.x - foot.x) * Math.sin(foot.turn) + (eye.z - foot.z) * Math.cos(foot.turn) : 0;
+    // Within a meter of its line nothing changes, so it doesn't swing back and forth.
+    if (Math.abs(before) > 1) side = Math.sign(before);
+    let moved = false; out.forEach((was, i) => { const to = i === marked ? side : 0; if (was === to) return; out[i] = still ? to : was < to ? Math.min(to, was + dt / STEP) : Math.max(to, was - dt / STEP); moved = true; }); return moved;
+  };
   place();
   const v = new THREE.Vector3(), mark = (id: string | null) => { marked = list.findIndex((p) => p.id === id); wake(); };
   return {
@@ -123,9 +132,9 @@ export function pillarsOf(host: Host) {
     get title() { const p = up ? list[marked] : undefined; return p?.name ? { name: p.name, at: v.set(feet[marked].x, feet[marked].y + p.tall * outOf(marked) + (p.snow ?? 0) + 0.3, feet[marked].z) } : null; },
     /** Lets them sink into the ground. */
     sink() { up = false; wake(); },
-    /** It gives false once the last one is gone, and then nothing of this is needed. */
-    step(dt: number) {
-      const to = up ? 1 : 0, moved = settle(dt);
+    /** `eye` is where people look from. It gives false once the last one is gone, and then nothing of this is needed. */
+    step(dt: number, eye?: THREE.Vector3) {
+      const to = up ? 1 : 0, moved = settle(dt, eye);
       if (far !== to) far = still ? to : up ? Math.min(1, far + dt / RISE) : Math.max(0, far - dt / SINK); else if (!moved) return up || far > 0;
       place(); wake();
       return up || far > 0;
