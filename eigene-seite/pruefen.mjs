@@ -1885,7 +1885,8 @@ if (what === "mitfahren") {
   await press("#t-mehr");
   await press("#hold");
   await page.evaluate(async () => { const { oelde } = window; for (let t = 7 * 3600; !oelde.buses().buses.length && t < 20 * 3600; t += 300) { oelde.buses(t); await new Promise((done) => setTimeout(done, 150)); } oelde.buses().open({ bus: oelde.buses().buses[0].key }); });
-  await page.waitForSelector("#city [role=dialog] button", { timeout: 30_000 }).catch(() => {});
+  // The card is there even if its bus is out of view. Waiting until it is to be seen took so long that a bus could be at its last stop by then.
+  await page.waitForSelector("#city [role=dialog] button", { state: "attached", timeout: 30_000 }).catch(() => {});
   await wait(1500);
   await shot(`${device}-buskarte`);
   await page.evaluate(() => [...document.querySelectorAll("#city [role=dialog] button")].find((b) => b.textContent === "Mitfahren")?.click());
