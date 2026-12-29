@@ -575,7 +575,7 @@ if (what === "strassen") {
   await page.waitForSelector("#hits li[role=option]");
   await page.evaluate(() => document.querySelector("#hits li[role=option]").click());
   await has(true);
-  for (const [name, view, some, night] of [["wohngebiet", "51.8330,8.1500,0,400,0.9,5", ["Rubensweg", "Von-Nagel-Straße"]], ["nacht", "51.8330,8.1500,0,400,0.9,5", ["Rubensweg"], true], ["nah", "51.8330,8.1500,0,200,0.9,2", ["Rubensweg"]], ["weit", "51.8255,8.1435,0,1600,0.8,5", ["Warendorfer Straße"]]]) {
+  for (const [name, view, some, night] of [["wohngebiet", "51.8330,8.1500,0,400,0.9,5", ["Rubensweg", "Albrecht-Dürer-Straße"]], ["nacht", "51.8330,8.1500,0,400,0.9,5", ["Rubensweg"], true], ["nah", "51.8330,8.1500,0,200,0.9,2", ["Rubensweg"]], ["weit", "51.8255,8.1435,0,1600,0.8,5", ["Warendorfer Straße"]]]) {
     await page.evaluate(([view, night]) => { window.oelde.time(night ? "night" : "afternoon"); location.hash = `blick=${view}`; }, [view, night]);
     await wait(1500); await calm(); await wait(3000);
     const all = await names();
