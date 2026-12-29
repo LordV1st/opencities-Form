@@ -405,9 +405,13 @@ const nameStreets = async (on = !named) => {
   if (!city) return;
   const show = (now) => { named = now; $("names").setAttribute("aria-pressed", now); sheet.fresh("mehr"); };
   show(on);
+  const { year = null } = on ? (await city.past()) ?? {} : {};
   // Almost from the side, houses hide the streets, so the view goes up a little.
-  if (on && !me && $("ride").hidden && city.gaze().goal.rise < 0.5) { hurry(); city.tilt(); }
-  try { await city.streetNames({ on }); } catch (error) { console.error(error); show(false); return toast("Die Straßennamen konnten nicht geladen werden. Bitte noch einmal versuchen."); }
+  if (on && !year && !me && $("ride").hidden && city.gaze().goal.rise < 0.5) { hurry(); city.tilt(); }
+  let there = null;
+  try { there = await city.streetNames({ on }); } catch (error) { console.error(error); }
+  if (on && !there) { show(false); return toast("Die Straßennamen konnten nicht geladen werden. Bitte noch einmal versuchen."); }
+  if (year) return toast("Auf alten Karten und Luftbildern stehen keine Straßennamen. Sie erscheinen, sobald die Zeitreise aus ist.");
   // From far away no street is wide enough for its name, and from the ground nobody could read it.
   if (on) setTimeout(async () => { if (named && !(await city.streetNames()).shown.length) toast("Von hier aus ist kein Straßenname zu lesen. Näher heran und von oben erscheinen sie."); }, 1500);
 };

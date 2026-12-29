@@ -297,7 +297,8 @@ export function streetNamesOf({ facts, ground, scene, uniforms, defines, scale, 
       if (!on && !names.length) return false;
       const now = performance.now();
       // The rest of the map comes in while names are there already.
-      if (on && now - asked >= LATER && (known?.walls !== walls() || known.trees !== trees())) { known = { walls: walls(), trees: trees(), horizon: horizonOf(walls(), trees(), ground, streamed) }; steep.clear(); asked = now; moved = true; }
+      let waits = on && (known?.walls !== walls() || known.trees !== trees());
+      if (waits && now - asked >= LATER) { waits = false; known = { walls: walls(), trees: trees(), horizon: horizonOf(walls(), trees(), ground, streamed) }; steep.clear(); asked = now; moved = true; }
       view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
       if (!view.equals(seenFrom)) { seenFrom.copy(view); moved = true; }
       let others = false, fading = false;
@@ -315,7 +316,7 @@ export function streetNamesOf({ facts, ground, scene, uniforms, defines, scale, 
       mesh.visible = names.length > 0;
       // What hides the streets takes some megabytes, and is worked out again within a moment.
       if (!on && !names.length) { known = null; asked = -LATER; steep.clear(); }
-      return fading || moved;
+      return fading || moved || waits;
     },
     /** The names in the picture, for tests and pictures. */
     shown: () => names.filter((n) => n.stays).map(({ street, step }) => ({ name: streets[street].name, size: sizeOf(step) })),

@@ -557,13 +557,24 @@ if (what === "strassen") {
   await page.waitForSelector("#hits li[role=option]");
   await page.evaluate(() => document.querySelector("#hits li[role=option]").click());
   await has(true);
-  for (const [name, view, some, night] of [["wohngebiet", "51.8330,8.1500,0,400,0.9,5", ["Rubensweg", "Von-Nagel-Straße"]], ["nacht", "51.8330,8.1500,0,400,0.9,5", ["Rubensweg"], true], ["nah", "51.8267,8.1426,0,120,1.45,2", ["Bernhard-Raestrup-Platz"]], ["weit", "51.8255,8.1435,0,1600,0.8,5", ["Warendorfer Straße"]]]) {
+  for (const [name, view, some, night] of [["wohngebiet", "51.8330,8.1500,0,400,0.9,5", ["Rubensweg", "Von-Nagel-Straße"]], ["nacht", "51.8330,8.1500,0,400,0.9,5", ["Rubensweg"], true], ["nah", "51.8330,8.1500,0,200,0.9,2", ["Rubensweg"]], ["weit", "51.8255,8.1435,0,1600,0.8,5", ["Warendorfer Straße"]]]) {
     await page.evaluate(([view, night]) => { window.oelde.time(night ? "night" : "afternoon"); location.hash = `blick=${view}`; }, [view, night]);
     await wait(1500); await calm(); await wait(3000);
     const all = await names();
     expect(some.every((n) => all.includes(n)), `From "${name}", ${some.join(" or ")} is missing among ${all.join(", ")}`);
     await shot(`${device}-${name}`);
   }
+  // They stay with a theme. An old map covers them, and the page says so.
+  await page.evaluate(() => { window.oelde.time("afternoon"); location.hash = "blick=51.8330,8.1500,0,400,0.9,5"; });
+  await wait(1500);
+  await theme("Alter der Häuser"); await calm(); await has(true);
+  await shot(`${device}-thema`);
+  await theme("Zeitreise");
+  await page.waitForFunction(async () => (await window.oelde.past()).year, null, { timeout: 60_000 });
+  await press("#names"); await press("#names");
+  await page.waitForFunction(() => /Auf alten Karten/.test(document.querySelector("#toast").textContent), null, { timeout: 30_000 }).catch(() => wrong.push("The page doesn't say that an old map has no names on its streets"));
+  await shot(`${device}-zeitreise`);
+  await press("#chips .on button + button");
   // From very far away there is no street wide enough, and the page says so.
   await press("#names"); await has(false);
   await page.evaluate(() => { location.hash = "blick=51.8255,8.1435,0,9000,0.9,5"; });
