@@ -92,6 +92,7 @@
   <div id="frame" aria-hidden="true" hidden><canvas></canvas></div>
   <div id="aim" aria-hidden="true" hidden><svg><use href="#i-pin"/></svg></div>
   <div id="ring" aria-hidden="true" hidden><svg><use href="#i-up"/></svg></div>
+  <div id="height" data-covers role="group" aria-label="Höhe" hidden><button id="higher" class="float"><svg><use href="#i-up"/></svg>Höher</button><output id="above"></output><button id="lower" class="float"><svg><use href="#i-down"/></svg>Tiefer</button></div>
 
   <div id="over">
     <form id="find" data-covers role="search">
@@ -131,7 +132,7 @@
     <button data-way="right" aria-label="Nach rechts"><svg><use href="#i-back"/></svg></button>
     <button data-way="down" aria-label="Rückwärts"><svg><use href="#i-back"/></svg></button>
   </div>
-  <div id="moves" data-covers hidden><button id="down" class="float" hidden>Runter</button><button id="hover" class="float" aria-pressed="false">Schweben</button><button id="jump" class="float">Springen</button></div>
+  <div id="moves" data-covers hidden><button id="down" class="float" hidden>Runter</button><button id="hover" class="float" aria-pressed="false">Schweben</button><button id="gaze" class="float" aria-pressed="false" aria-label="Mit dem Handy umsehen" hidden>Umsehen</button><button id="jump" class="float">Springen</button></div>
   <div id="msg" role="status"><p class="hello"><strong>Oelde erkunden</strong>Die Stadt als 3D-Karte, von oben und zu Fuß.</p><span class="wheel" aria-hidden="true"></span><p>Oelde wird geladen …</p></div>
   <noscript><div class="stop">Die 3D-Karte braucht JavaScript. Bitte im Browser einschalten und die Seite neu laden.</div></noscript>
 </main>
@@ -234,12 +235,12 @@
     </div>
     <section id="where" hidden><h3>Eigener Standort</h3>
     <p>„Standort“ zeigt die eigene Position als blauen Punkt, der helle Kreis darum die Genauigkeit. Die Karte dreht sich mit dem Gerät: Oben liegt, was vor einem liegt. Wer die Karte verschiebt, löst sie davon. Ein Tipp auf „Standort“ führt zurück zum Punkt, ein weiterer schaltet die Ortung aus.</p>
-    <p><strong>Umsehen:</strong> Der Knopf erscheint, sobald der Standort gefunden ist. Dann schaut die Karte vom eigenen Standort dorthin, wohin das Handy zeigt, auch nach oben und unten, und von etwas weiter oben, damit kein Haus im Weg steht. Passt die Richtung nicht ganz, das Bild mit dem Finger zur Seite schieben. „Fertig“ führt zurück zur Karte.</p>
+    <p><strong>Umsehen:</strong> Der Knopf erscheint, sobald der Standort gefunden ist. Dann schaut die Karte vom eigenen Standort dorthin, wohin das Handy zeigt, auch nach oben und unten. „Höher“ und „Tiefer“ ändern, von wie weit oben der Blick kommt, von Augenhöhe bis 400 Meter. Passt die Richtung nicht ganz, das Bild mit dem Finger zur Seite schieben. „Fertig“ führt zurück zur Karte.</p>
     <p><strong>Kein Standort zu sehen?</strong> Der Browser fragt vorher um Erlaubnis. Wurde sie einmal abgelehnt, lässt sie sich in den Einstellungen des Browsers für diese Seite ändern. Auch die Ortungsdienste des Geräts müssen eingeschaltet sein.</p>
     <p><strong>Falsche Richtung?</strong> Das Handy in der Luft wie eine liegende Acht bewegen. Metall, Autos und Hüllen mit Magnet stören den Kompass.</p>
     <!--nur flug--><p><strong>Welches Flugzeug ist das?</strong> Im Thema „Flugzeuge“ auf „Handy zum Himmel halten“ tippen und das Handy auf das Flugzeug richten. Die Karte folgt der Neigung des Handys und nennt den Flug im Kreis. Ein Pfeil führt zum nächsten. Passt die Richtung nicht ganz, das Bild mit dem Finger zur Seite schieben.</p><!--/nur--></section>
     <h3>Loslaufen</h3>
-    <p>„Loslaufen“ stellt eine Figur in die Mitte der Karte. Auf dem Handy steuert der Kreis links: Bis etwa zur Hälfte geht die Figur, und je weiter der Daumen dann nach außen schiebt, desto schneller rennt sie. Ein kurzer Tipp auf einen Pfeil macht einen Schritt oder dreht den Blick. Am Computer geht die Figur mit den Pfeiltasten, und mit Umschalt rennt sie. Q, E, Bild auf und Bild ab drehen den Blick. Umsehen geht auch durch Ziehen. Die kleine Karte zeigt, wo die Figur steht, und groß führt sie auch an eine andere Stelle. Im Menü stehen dann auch Auto, Besen, Ballons und mehr. „Zurück zur Karte“ beendet den Ausflug.</p>
+    <p>„Loslaufen“ stellt eine Figur in die Mitte der Karte. Auf dem Handy steuert der Kreis links: Bis etwa zur Hälfte geht die Figur, und je weiter der Daumen dann nach außen schiebt, desto schneller rennt sie. Ein kurzer Tipp auf einen Pfeil macht einen Schritt oder dreht den Blick. Mit „Umsehen“ schaut die Figur dorthin, wohin das Handy zeigt, und der Kreis links führt sie auch dorthin. Am Computer geht die Figur mit den Pfeiltasten, und mit Umschalt rennt sie. Q, E, Bild auf und Bild ab drehen den Blick. Den Blick dreht auch Ziehen. Die kleine Karte zeigt, wo die Figur steht, und groß führt sie auch an eine andere Stelle. Im Menü stehen dann auch Auto, Besen, Ballons und mehr. „Zurück zur Karte“ beendet den Ausflug.</p>
     <h3>Foto machen</h3>
     <p>„Foto“ steht am Handy unter „Ansicht“, am Computer rechts auf der Karte, und beim Laufen neben „Zurück zur Karte“. Ein Rahmen zeigt, was aufs Bild kommt. Darunter oder daneben stehen vier Formate, die Uhrzeit für das Licht und der Auslöser. „Bewegung anhalten“ hält Autos und Wolken fest, „Ohne Figur“ lässt beim Laufen die Figur weg. Das fertige Foto ist viel schärfer als der Bildschirm und bleibt auf dem Gerät, bis man es selbst teilt. Die Quellenangabe am unteren Rand gehört dazu, auch wenn das Bild weitergegeben wird.</p>
     <h3>TV-Modus</h3>

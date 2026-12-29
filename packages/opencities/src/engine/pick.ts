@@ -72,8 +72,10 @@ export const blocksOf = (landmarks: Pick<Landmark, "id" | "shape">[] = [], flat:
 /** Whether a spot on the ground, as x and y, is inside an outline. */
 export const holds = (ring: THREE.Vector2[], x: number, y: number) => ring.reduce((inside, a, i) => { const b = ring[(i + 1) % ring.length]; return a.y > y !== b.y > y && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x ? !inside : inside; }, false);
 
+/** On each side of an outline, what is closest to a spot on the ground, and how far away, in meters. */
+export const sides = (ring: { x: number; y: number }[], x: number, y: number) => ring.map((a, i) => { const b = ring[(i + 1) % ring.length], dx = b.x - a.x, dy = b.y - a.y, k = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1))), on = { x: a.x + dx * k, y: a.y + dy * k }; return { ...on, far: Math.hypot(on.x - x, on.y - y) }; });
 /** How far a spot on the ground is from an outline, in meters, and 0 inside it. */
-export const apart = (ring: { x: number; y: number }[], x: number, y: number) => holds(ring as THREE.Vector2[], x, y) ? 0 : Math.min(...ring.map((a, i) => { const b = ring[(i + 1) % ring.length], dx = b.x - a.x, dy = b.y - a.y, k = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(a.x + dx * k - x, a.y + dy * k - y); }));
+export const apart = (ring: { x: number; y: number }[], x: number, y: number) => holds(ring as THREE.Vector2[], x, y) ? 0 : Math.min(...sides(ring, x, y).map((s) => s.far));
 
 /** The first building a ray meets, and how far away. */
 export function first(ray: THREE.Ray, solids: Solid[]): [far: number, solid: Solid | null] {

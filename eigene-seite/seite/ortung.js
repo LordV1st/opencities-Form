@@ -92,15 +92,12 @@ export const askCompass = async () => {
 };
 
 /**
- * Follows the phone until the function that it gives back is called. `onSpot` gets each new spot, with the `course` someone
- * moves on if they do, `onFacing` each new direction, `onPose` where the phone points in every moment, see `compass`, and `onError` that the browser "denied" it, or that the first spot is
- * "missing" after a while. iPhones report an error at first while they still look, so one alone means nothing.
+ * Feels how the phone is held, without asking where it is, until the function that it gives back is called. `onFacing` gets each
+ * new direction, and `onPose` where the phone points in every moment, see `compass`.
  */
-export function follow({ onSpot, onFacing, onPose, onError, patience = 15_000 }) {
-  let last = null, found = false, giveUp = 0;
+export function feel({ onFacing, onPose }) {
+  let last = null;
   const read = compass();
-  const heard = ({ coords: c }) => { found = true; clearTimeout(giveUp); onSpot({ at: [c.latitude, c.longitude], accuracy: c.accuracy, course: c.speed > 0.7 && Number.isFinite(c.heading) ? c.heading : null }); };
-  const failed = ({ code }) => { if (code === 1) onError("denied"); else if (!found) giveUp ||= setTimeout(() => onError("missing"), code === 3 ? 0 : patience); };
   const point = (e) => {
     // The older of the two always counts from the phone or tablet held upright, as its compass does.
     const turned = globalThis.orientation ?? globalThis.screen?.orientation?.angle ?? 0;
@@ -114,6 +111,19 @@ export function follow({ onSpot, onFacing, onPose, onError, patience = 15_000 })
   };
   const events = ["deviceorientation", "deviceorientationabsolute"];
   for (const name of events) addEventListener(name, point);
+  return () => { for (const name of events) removeEventListener(name, point); };
+}
+
+/**
+ * Follows the phone until the function that it gives back is called. `onSpot` gets each new spot, with the `course` someone
+ * moves on if they do, `onFacing` and `onPose` how it is held, see `feel`, and `onError` that the browser "denied" it, or that the first spot is
+ * "missing" after a while. iPhones report an error at first while they still look, so one alone means nothing.
+ */
+export function follow({ onSpot, onFacing, onPose, onError, patience = 15_000 }) {
+  let found = false, giveUp = 0;
+  const heard = ({ coords: c }) => { found = true; clearTimeout(giveUp); onSpot({ at: [c.latitude, c.longitude], accuracy: c.accuracy, course: c.speed > 0.7 && Number.isFinite(c.heading) ? c.heading : null }); };
+  const failed = ({ code }) => { if (code === 1) onError("denied"); else if (!found) giveUp ||= setTimeout(() => onError("missing"), code === 3 ? 0 : patience); };
+  const drop = feel({ onFacing, onPose });
   const id = navigator.geolocation.watchPosition(heard, failed, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20_000 });
-  return () => { clearTimeout(giveUp); navigator.geolocation.clearWatch(id); for (const name of events) removeEventListener(name, point); };
+  return () => { clearTimeout(giveUp); navigator.geolocation.clearWatch(id); drop(); };
 }
