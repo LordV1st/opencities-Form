@@ -26,6 +26,8 @@ type Host = {
   walls: () => Solid[]; trees: () => Int16Array | null; streamed: boolean;
   /** Without movement: names come and go at once. */
   still: boolean;
+  /** Asks for another picture. */
+  wake: () => void;
 };
 
 const far = (a: Spot, b: Spot) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -121,10 +123,12 @@ export function stepFor(ideal: number, wide: number, had?: number, loose = 0): n
 
 /** How large the letters are on the screen, in pixels of the page, and how many of them lie between two places with the same name. */
 const SIZE = 13, AGAIN = 44;
+/** How much room each letter keeps free around it for other names, in letter sizes. */
+const ROOM = 0.75;
 /** Meters between the spots where a name can be, how far away the last ones are, and how many letters are shown at once. */
 const PACE = 12, RANGE = 3600, MOST = 3000;
-/** Milliseconds between two looks at which names fit, and until houses and trees that have just loaded count too. Seconds until a name has come or gone. */
-const EVERY = 250, LATER = 1500, FADE = 0.45;
+/** Milliseconds between two looks at which names fit, until houses and trees that have just loaded count too, and that a new name stays in any case. Seconds until a name has come or gone. */
+const EVERY = 250, LATER = 1500, HOLD = 1000, FADE = 0.45;
 /** The smallest letters up close, in meters, and how much smaller than they should be letters get for a short street, before a name comes and until it goes. */
 const TINY = 1.6, SMALL = [0.7, 0.6];
 /** Letters are larger where people see them from the side, up to so many times. */
@@ -138,10 +142,10 @@ const EDGE = 0.99;
 /** Meters between the spots of a street where that is worked out. */
 const CLOSE = 5;
 
-/** A name at a spot of a street, with its letters. */
-type Place = { street: number; s: number; step: number; turned: boolean; letters: Letter[] };
-/** One that is on the map: what the graphics card needs for its letters, where they are in its list, and how much of it shows. */
-type Name = Place & { marks: Float32Array; first: number; seen: number; stays: boolean };
+/** A name at a spot of a street, with its letters, its middle, and how far it reaches to each side, in meters. */
+type Place = { street: number; s: number; step: number; turned: boolean; letters: Letter[]; mid: Spot; half: number };
+/** One that is on the map: what the graphics card needs for its letters, where they are in its list, how much of it shows, and when it came. */
+type Name = Place & { marks: Float32Array; first: number; seen: number; stays: boolean; since: number };
 /** The numbers for each letter, as `nameVertex` names them, and how many they are together. */
 const MARKS = [["aSpot", 3], ["aRun", 3], ["aLean", 1], ["aCell", 4], ["aWide", 1]] as const, EACH = 12;
 
@@ -182,7 +186,7 @@ function sheetOf(names: string[]) {
 }
 
 /** The names of the streets, painted onto them. They follow every curve and slope, take the light and the shadows of the ground, and go below whatever stands or drives there. */
-export function streetNamesOf({ facts, ground, scene, uniforms, defines, scale, dense, walls, trees, streamed, still }: Host) {
+export function streetNamesOf({ facts, ground, scene, uniforms, defines, scale, dense, walls, trees, streamed, still, wake }: Host) {
   const streets = streetsOf(facts), { texture, cells, wordOf } = sheetOf(streets.map((s) => s.name)), words = new Map<string, Word>(), road = roadHeight(ground, facts.decks);
   const wordFor = (name: string) => words.get(name) ?? words.set(name, wordOf(name)).get(name)!;
   /** Where names can be on each street, from its middle to both sides, and a ball around all of it. */
@@ -201,7 +205,8 @@ export function streetNamesOf({ facts, ground, scene, uniforms, defines, scale, 
   mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = ORDER;
   scene.add(mesh);
 
-  let on = false, names: Name[] = [], looked = -EVERY, asked = -LATER, moved = true;
+  let on = false, names: Name[] = [], looked = -EVERY, asked = -LATER, due = Infinity, moved = true;
+  let again: ReturnType<typeof setTimeout> | undefined;
   const seenFrom = new THREE.Matrix4(), view = new THREE.Matrix4(), side = new THREE.Vector3(), p = new THREE.Vector4(), picture = new THREE.Frustum();
   const later = new THREE.Matrix4();
   /** What of the page lies over the picture, from -1 to 1. */
@@ -230,13 +235,18 @@ export function streetNamesOf({ facts, ground, scene, uniforms, defines, scale, 
   };
 
   /** Which names fit into the picture, and where. `soon` is the camera in a moment. A new name has to fit then too, so that none flashes by, and whoever zooms fast sees a name grow or shrink as paint does. */
-  const choose = (camera: THREE.PerspectiveCamera, soon: THREE.PerspectiveCamera): Place[] => {
+  const choose = (camera: THREE.PerspectiveCamera, soon: THREE.PerspectiveCamera, now: number): Place[] => {
     const eye = camera.position, per = scale.value / dense();
     side.setFromMatrixColumn(camera.matrixWorld, 0); picture.setFromProjectionMatrix(view); later.multiplyMatrices(soon.projectionMatrix, soon.matrixWorldInverse);
     /** How far a spot is from the middle of the picture, now or in a moment. At 1 it is at the edge. */
     const offOf = (x: number, y: number, z: number, when = view) => { p.set(x, y, z, 1).applyMatrix4(when); return p.w > 1 ? Math.max(Math.abs(p.x), Math.abs(p.y)) / p.w : Infinity; };
-    /** Whether something of the page lies over a spot that is in the picture, now or in a moment. */
-    const covered = (x: number, y: number, z: number, when: THREE.Matrix4) => over.length > 0 && offOf(x, y, z, when) < EDGE && over.some((c) => p.x > c.left * p.w && p.x < c.right * p.w && p.y < c.top * p.w && p.y > c.bottom * p.w);
+    const { elements } = camera.projectionMatrix, across = elements[0], up = elements[5];
+    /** Whether something of the page lies closer than `room` meters to a spot that is in the picture, now or in a moment. */
+    const covered = (x: number, y: number, z: number, room: number, when: THREE.Matrix4) => offOf(x, y, z, when) < EDGE && over.some((c) => Math.max(c.left * p.w - p.x, p.x - c.right * p.w) < room * across && Math.max(c.bottom * p.w - p.y, p.y - c.top * p.w) < room * up);
+    /** Whether something of the page touches one of these letters. */
+    const below = (letters: Letter[], size: number, when = view) => over.length > 0 && letters.some((l) => covered(l.x, ground(l.x, l.z), l.z, size / 2, when));
+    /** Whether a name has to be read from the street's end. One that is there turns around only once it clearly hangs upside down. */
+    const turns = (street: number, s: number, size: number, had?: Name) => { const a = spotAt(streets[street], s - size), b = spotAt(streets[street], s + size), right = ((b[0] - a[0]) * side.x + (b[1] - a[1]) * side.z) / (far(a, b) || 1); return had && Math.abs(right) < 0.17 ? had.turned : right < 0; };
     type Choice = { street: number; s: number; away: number; step: number; had?: Name; worth: number };
     const choices: Choice[] = [];
     const weigh = (street: number, s: number, x: number, y: number, z: number, had?: Name) => {
@@ -246,7 +256,7 @@ export function streetNamesOf({ facts, ground, scene, uniforms, defines, scale, 
       if (off > EDGE) return;
       // Seen from the side, flat letters are low, so they are a little larger there. A new name fits half the way ahead.
       const then = Math.hypot(x - soon.position.x, y - soon.position.y, z - soon.position.z), { wide, long, name } = streets[street], ideal = (SIZE * (had ? away : Math.sqrt(away * then))) / per / (FLAT + ((1 - FLAT) * (eye.y - y)) / away), step = stepFor(ideal, wide, had?.step, had && Math.min(1.25, 2 * Math.abs(Math.log2(then / away))));
-      if (step === null || (!had && (then > RANGE || soon.position.y - y < then * LEVEL[1] || offOf(x, y, z, later) > EDGE)) || covered(x, y, z, later)) return;
+      if (step === null || (!had && (then > RANGE || soon.position.y - y < then * LEVEL[1] || offOf(x, y, z, later) > EDGE))) return;
       // A short street gets smaller letters rather than none, and so does a name that hardly fits into the picture, as long as people can read them.
       const word = wordFor(name), least = Math.max(TINY, ideal * SMALL[Number(Boolean(had))]);
       for (const less of [0, 1, 2]) {
@@ -254,14 +264,25 @@ export function streetNamesOf({ facts, ground, scene, uniforms, defines, scale, 
         if (less && size < least) break;
         if (s - half < 0 || s + half > long) continue;
         choices.push({ street, s, away, step: step - less, had, worth: 1.6 * Math.log2(wide) - 0.6 * Math.log2(away) - 0.7 * off * off - 0.3 * less - 0.4 * Math.abs(s / long - 0.5) + (had ? 1.2 : 0) });
-        if (half * camera.projectionMatrix.elements[0] < away / 2) break;
+        if (half * across < away / 2) break;
       }
     };
-    for (const n of names) if (n.stays) { const [x, z] = spotAt(streets[n.street], n.s); weigh(n.street, n.s, x, ground(x, z), z, n); }
+    const chosen: Place[] = [], where = new Map<string, Spot[]>();
+    let left = MOST / 2;
+    const take = (place: Place) => {
+      const { name } = streets[place.street], twins = where.get(name);
+      if (twins) twins.push(place.mid); else where.set(name, [place.mid]);
+      left -= place.letters.length;
+      chosen.push(place);
+    };
+    for (const n of names) if (n.stays) {
+      const size = sizeOf(n.step);
+      // A name that has just come stays, whatever would fit better now. Otherwise names flash by on a way between houses.
+      if (now - n.since < HOLD && !below(n.letters, size) && turns(n.street, n.s, size, n) === n.turned) take(n);
+      else weigh(n.street, n.s, n.mid[0], ground(...n.mid), n.mid[1], n);
+    }
     slots.forEach(({ spots, ball }, street) => { if (picture.intersectsSphere(ball)) for (const { s, x, y, z } of spots) weigh(street, s, x, y, z); });
     choices.sort((a, b) => b.worth - a.worth);
-    const chosen: Place[] = [], where = new Map<string, Spot[]>(), taken: { mid: Spot; half: number; room: number; letters: Letter[] }[] = [];
-    let left = MOST / 2;
     for (const choice of choices) {
       const { street, s, step, away, had } = choice, size = sizeOf(step), there = streets[street], word = wordFor(there.name), half = (word.long * size) / 2;
       if (word.letters.length > left) continue;
@@ -269,19 +290,14 @@ export function streetNamesOf({ facts, ground, scene, uniforms, defines, scale, 
       const enough = THREE.MathUtils.lerp(CLEAR[0], CLEAR[1], THREE.MathUtils.smoothstep(away, AFAR[0], AFAR[1])) * (had ? STAYS : 1);
       const leaves = Number(away < (PAINT[0] + PAINT[1]) / 2);
       if (twins?.some((t) => far(t, mid) < AGAIN * size) || clearOf(street, s, half, eye, leaves) < enough || (!had && soon !== camera && clearOf(street, s, half, soon.position, leaves) < enough * STAYS)) continue;
-      const [a, b] = [spotAt(there, s - size), spotAt(there, s + size)], right = ((b[0] - a[0]) * side.x + (b[1] - a[1]) * side.z) / (far(a, b) || 1), turned = had && Math.abs(right) < 0.17 ? had.turned : right < 0;
-      const letters = lay(there, word, s, size, turned);
+      const turned = turns(street, s, size, had), letters = lay(there, word, s, size, turned), keeps = had?.step === step && had.turned === turned;
       if (!letters) continue;
       const ends = [letters[0], letters[letters.length - 1]];
-      if (had?.step !== step && ends.some((l) => offOf(l.x, ground(l.x, l.z), l.z) > EDGE)) continue;
-      if (over.length && letters.some((l) => { const y = ground(l.x, l.z); return covered(l.x, y, l.z, view) || covered(l.x, y, l.z, later); })) continue;
+      if (!keeps && ends.some((l) => offOf(l.x, ground(l.x, l.z), l.z) > EDGE)) continue;
+      if (below(letters, size) || (!keeps && below(letters, size, later))) continue;
       // Nothing may touch the letters of another name.
-      const room = size * 0.75;
-      if (taken.some((t) => far(t.mid, mid) < t.half + half + 2 * (t.room + room) && t.letters.some((o) => letters.some((l) => Math.hypot(o.x - l.x, o.z - l.z) < t.room + room)))) continue;
-      taken.push({ mid, half, room, letters });
-      if (twins) twins.push(mid); else where.set(there.name, [mid]);
-      left -= word.letters.length;
-      chosen.push({ street, s, step, turned, letters });
+      if (chosen.some((c) => { const room = (sizeOf(c.step) + size) * ROOM; return far(c.mid, mid) < c.half + half + 2 * room && c.letters.some((o) => letters.some((l) => Math.hypot(o.x - l.x, o.z - l.z) < room)); })) continue;
+      take({ street, s, step, turned, letters, mid, half });
     }
     return chosen;
   };
@@ -317,13 +333,16 @@ export function streetNamesOf({ facts, ground, scene, uniforms, defines, scale, 
       view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
       if (!view.equals(seenFrom)) { seenFrom.copy(view); moved = true; }
       let others = false, fading = false;
-      if (moved && (now - looked >= EVERY || still)) {
-        // Once the map stands, one more look finds what didn't fit on the way.
-        const then = soon(), next = on ? choose(camera, then ?? camera) : [], fresh = next.filter((c) => !names.some((n) => same(n, c)));
+      if ((moved && still) || ((moved || now >= due) && now - looked >= EVERY)) {
+        // Once the map stands, one more look finds what didn't fit on the way, and another one what a new name kept away.
+        const then = soon(), next = on ? choose(camera, then ?? camera, now) : [], fresh = next.filter((c) => !names.some((n) => same(n, c)));
         moved = then !== null; looked = now;
-        for (const n of names) n.stays = next.some((c) => same(n, c));
-        names.push(...fresh.map((c) => ({ ...c, marks: marksOf(c), first: 0, seen: 0, stays: true })));
         others = fresh.length > 0;
+        for (const n of names) { const stays = next.some((c) => same(n, c)); if (stays && !n.stays) n.since = now; n.stays = stays; }
+        names.push(...fresh.map((c) => ({ ...c, marks: marksOf(c), first: 0, seen: 0, stays: true, since: now })));
+        due = Math.min(...names.map((n) => n.since + HOLD).filter((t) => t > now));
+        clearTimeout(again);
+        if (due < Infinity) again = setTimeout(wake, Math.max(due - now, EVERY) + 20);
       }
       for (const n of names) { const to = Number(n.stays); if (n.seen !== to) { n.seen = still ? to : Math.max(0, Math.min(1, n.seen + Math.sign(to - n.seen) * (dt / FADE))); fading = true; } }
       if (names.some((n) => !n.stays && !n.seen)) { names = names.filter((n) => n.stays || n.seen); others = true; }
@@ -336,6 +355,6 @@ export function streetNamesOf({ facts, ground, scene, uniforms, defines, scale, 
     },
     /** The names in the picture, for tests and pictures. */
     shown: () => names.filter((n) => n.stays).map(({ street, step }) => ({ name: streets[street].name, size: sizeOf(step) })),
-    dispose() { mesh.removeFromParent(); for (const t of [quad, shape, ink, texture]) t.dispose(); },
+    dispose() { clearTimeout(again); mesh.removeFromParent(); for (const t of [quad, shape, ink, texture]) t.dispose(); },
   };
 }
