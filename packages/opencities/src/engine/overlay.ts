@@ -16,7 +16,7 @@ export type Area = {
   /** Areas with the same number are parts of one thing, which is chosen as a whole. One without any color or line is only there for taps, and counts for the first of them. */ of?: number;
   /** Light stands on its outline and rises to so many meters, for what is flat or lies under trees. */ glow?: number;
   /** A see-through column stands on it, so many meters high, for a number that should show as a height. It takes the place of the frame, so `much` can be 0. Only for an area that bulges outward everywhere. */ tall?: number;
-  /** Its marks give way to whoever comes close or chooses it, so that they don't hide what is there. */ yields?: boolean;
+  /** Its marks give way to whoever comes close to it or chooses it, so that they don't hide what is there. The color of a large one is gone everywhere in it then, and not only near its middle. */ yields?: boolean;
   /** Something small stands in the middle of it, such as a wayside cross. A tap on that or on its light counts for the area. */ holds?: boolean;
   /** A dot over it while it is too small to see from there, with so many pixels across. It has the color of the line. */ dot?: number;
 };
@@ -45,10 +45,11 @@ const DOTS: [number, number] = [260, 520], SMALL = 25, OVER = 14;
 const ORDER = 21.5;
 
 const vertexShader = /* glsl */ `
-  attribute vec4 aMiddle; // with the number that its area is chosen by
+  attribute vec4 aLeast; attribute vec3 aMost; // two corners of the box around the ground of its area, and the number that the area is chosen by
   uniform float uChosen, uYields; varying float vAway; varying float vSeen;
   void main() {
-    vAway = distance(cameraPosition, aMiddle.xyz); vSeen = mix(1.0, ${nearby(`vAway / (abs(aMiddle.w - uChosen) < 0.5 ? ${CHOSEN.toFixed(1)} : 1.0)`, LIGHT)}, uYields);
+    vAway = distance(cameraPosition, clamp(cameraPosition, aLeast.xyz, aMost)); // whoever stands in a wide area is close to it, however far away its middle is
+    vSeen = mix(1.0, ${nearby(`vAway / (abs(aLeast.w - uChosen) < 0.5 ? ${CHOSEN.toFixed(1)} : 1.0)`, LIGHT)}, uYields);
     gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
     if (vSeen < 0.01) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); // out of sight, or an area behind it would color what it covers
   }`;
@@ -57,10 +58,12 @@ const fragmentShader = /* glsl */ `
   void main() { gl_FragColor = vec4(uColor * mix(1.0, 0.62, uNight), uMuch * uOn * vSeen * (1.0 - 0.75 * smoothstep(uFar * 0.32, uFar * 1.25, vAway))); }`;
 
 type Flat = { x: number; z: number };
+/** Columns that are drawn together: every corner, and for each of them where its area is, as the shader knows it. */
+type Columns = { at: number[]; least: number[]; most: number[] };
 /** The walls, the floor and the lid of an upright column, with every side facing out. Where the outline bends inward, the triangles of the lid overlap and some face the other way. The stencil counts those the other way too, so the sum is right for any shape. */
-function column(ring: Flat[], low: number, high: number, middle: number[], into: { at: number[]; middle: number[] }) {
+function column(ring: Flat[], low: number, high: number, least: number[], most: number[], into: Columns) {
   const turn = ring.reduce((sum, a, i) => { const b = ring[(i + 1) % ring.length]; return sum + a.x * b.z - b.x * a.z; }, 0), r = turn > 0 ? [...ring].reverse() : ring;
-  const put = (...corners: [Flat, number][]) => { for (const [p, y] of corners) { into.at.push(p.x, y, p.z); into.middle.push(...middle); } };
+  const put = (...corners: [Flat, number][]) => { for (const [p, y] of corners) { into.at.push(p.x, y, p.z); into.least.push(...least); into.most.push(...most); } };
   r.forEach((a, i) => {
     const b = r[(i + 1) % r.length];
     put([a, low], [b, low], [b, high], [a, low], [b, high], [a, high]);
@@ -78,14 +81,15 @@ export function overlayOf({ ground, surface, scene, uniforms, scale, dense, spot
   const add = count(THREE.BackSide, THREE.IncrementWrapStencilOp), take = count(THREE.FrontSide, THREE.DecrementWrapStencilOp);
   const paint = (color: string, much: number, yields = false) => new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: { uColor: { value: new THREE.Color().setStyle(color, THREE.LinearSRGBColorSpace) }, uMuch: { value: much }, uYields: { value: Number(yields) }, uChosen, uOn, uFar, uNight }, side: THREE.BackSide, transparent: true, depthTest: false, depthWrite: false, stencilWrite: true, stencilRef: 0, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ZeroStencilOp });
 
-  type Own = Area & { flat: Flat[]; low: number; high: number; middle: [number, number, number] };
+  type Own = Area & { flat: Flat[]; middle: [number, number, number]; /** Two corners of the box around its ground. */ least: [number, number, number]; most: [number, number, number] };
   let areas: Own[] = [], shown: Area[] | null = null, chosen: number | null = null, on = false, frame: THREE.Object3D | null = null, dots: ReturnType<typeof dotsOf> | null = null, /** The area under each dot. */ dotted: number[] = [];
   /** One color over any number of columns, in three steps that have to follow each other. */
-  const layer = (columns: (into: { at: number[]; middle: number[] }) => void, color: string, much: number, order: number, yields = false) => {
-    const into = { at: [] as number[], middle: [] as number[] }, g = new THREE.BufferGeometry(), whole = new THREE.Group();
+  const layer = (columns: (into: Columns) => void, color: string, much: number, order: number, yields = false) => {
+    const into: Columns = { at: [], least: [], most: [] }, g = new THREE.BufferGeometry(), whole = new THREE.Group();
     columns(into);
     g.setAttribute("position", new THREE.Float32BufferAttribute(into.at, 3));
-    g.setAttribute("aMiddle", new THREE.Float32BufferAttribute(into.middle, 4));
+    g.setAttribute("aLeast", new THREE.Float32BufferAttribute(into.least, 4));
+    g.setAttribute("aMost", new THREE.Float32BufferAttribute(into.most, 3));
     [add[Number(yields)], take[Number(yields)], paint(color, much, yields)].forEach((m, i) => { const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = order + i * 0.001; whole.add(mesh); });
     // Shadows and water leave their own marks in the stencil.
     whole.children[0].onBeforeRender = (renderer) => renderer.clearStencil();
@@ -143,12 +147,12 @@ export function overlayOf({ ground, surface, scene, uniforms, scale, dense, spot
     dots?.choose(uChosen.value);
     if (had || unseen(a)) draw();
     frame = a && !a.line && !a.tall ? layer((into) => {
-      const [mx, , mz] = a.middle, middle = [...a.middle, whole(i!)];
+      const [mx, , mz] = a.middle, least = [...a.least, whole(i!)];
       a.flat.forEach((p, k) => {
         const q = a.flat[(k + 1) % a.flat.length], off = Math.abs((q.x - p.x) * (p.z - mz) - (p.x - mx) * (q.z - p.z)) / (Math.hypot(q.x - p.x, q.z - p.z) || 1), t = Math.min(0.5, FRAME / (off || 1)), inner = (c: Flat) => ({ x: c.x + (mx - c.x) * t, z: c.z + (mz - c.z) * t });
         // In short pieces, because the ground may rise along the way.
         const step = (t: number) => ({ x: p.x + (q.x - p.x) * t, z: p.z + (q.z - p.z) * t }), [r, s] = [inner(p), inner(q)], along = (t: number) => ({ x: r.x + (s.x - r.x) * t, z: r.z + (s.z - r.z) * t }), n = Math.max(1, Math.round(Math.hypot(q.x - p.x, q.z - p.z) / 12));
-        for (let i = 0; i < n; i++) { const piece = [step(i / n), step((i + 1) / n), along((i + 1) / n), along(i / n)], ups = piece.map((c) => ground(c.x, c.z)); column(piece, Math.min(...ups) - RAISED, Math.max(...ups) + RAISED, middle, into); }
+        for (let i = 0; i < n; i++) { const piece = [step(i / n), step((i + 1) / n), along((i + 1) / n), along(i / n)], ups = piece.map((c) => ground(c.x, c.z)); column(piece, Math.min(...ups) - RAISED, Math.max(...ups) + RAISED, least, a.most, into); }
       });
     }, "#ffffff", 0.95, ORDER + 0.4) : null;
     wake();
@@ -175,12 +179,13 @@ export function overlayOf({ ground, surface, scene, uniforms, scale, dense, spot
           if (old) return { ...old, ...a };
           const flat = a.ring.map((at) => { const [x, z] = spot(at); return { x, z }; }), mx = flat.reduce((n, p) => n + p.x, 0) / flat.length, mz = flat.reduce((n, p) => n + p.z, 0) / flat.length;
           const ups = [[mx, mz], ...flat.flatMap((p, i) => { const q = flat[(i + 1) % flat.length]; return [[p.x, p.z], [(p.x + q.x) / 2, (p.z + q.z) / 2], [(p.x + mx) / 2, (p.z + mz) / 2]]; })].map(([x, z]) => ground(x, z));
-          return { ...a, flat, low: Math.min(...ups) - BELOW, high: Math.max(...ups) + ABOVE, middle: [mx, ups[0], mz] };
+          const xs = flat.map((p) => p.x), zs = flat.map((p) => p.z);
+          return { ...a, flat, middle: [mx, ups[0], mz], least: [Math.min(...xs), Math.min(...ups), Math.min(...zs)], most: [Math.max(...xs), Math.max(...ups), Math.max(...zs)] };
         });
         const looks = new Map<string, number[]>();
         areas.forEach((a, i) => { const look = `${a.color} ${a.much} ${a.yields}`; if (a.much > 0) looks.set(look, [...(looks.get(look) ?? []), i]); });
         // What comes first in the list lies on top.
-        [...looks.values()].reverse().forEach((same, k) => { const { color, much, yields } = areas[same[0]]; layer((into) => { for (const i of same) { const { flat, low, high, middle } = areas[i]; column(flat, low, high, [...middle, whole(i)], into); } }, color, much, ORDER + k * 0.01, yields); });
+        [...looks.values()].reverse().forEach((same, k) => { const { color, much, yields } = areas[same[0]]; layer((into) => { for (const i of same) { const { flat, least, most } = areas[i]; column(flat, least[1] - BELOW, most[1] + ABOVE, [...least, whole(i)], most, into); } }, color, much, ORDER + k * 0.01, yields); });
         draw(); raise();
         choose(chosen);
       } else if (!next && chosen !== null) choose(null);
