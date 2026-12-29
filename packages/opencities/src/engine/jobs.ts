@@ -8,6 +8,7 @@ import { gridOf, type ReliefFile, reliefNow, settle } from "./relief.ts";
 import type { Rows } from "./squares.ts";
 import { terrainGrid } from "./terrain.ts";
 import { mirroredTrees, waterPieces } from "./water-pieces.ts";
+import { wavePicture } from "./water-waves.ts";
 import { dug, type Lake, mended, readWater, sentWater, type WaterFile } from "./water-shapes.ts";
 
 /** What the helper has to know about a map. Everything it makes later stands on this ground. */
@@ -42,6 +43,8 @@ export function workshop() {
     piece: (all: Box[]) => shapes.piece(all),
     /** A piece of the water. */
     water: (nth: number) => water[nth].make(),
+    /** The picture of the waves. */
+    waves: () => wavePicture(),
     /** The trees that the water mirrors, out of all trees. */
     mirrored: (trees: Int16Array) => mirroredTrees(lakes, town.ground, trees),
     /** The houses of a square, from its file. */

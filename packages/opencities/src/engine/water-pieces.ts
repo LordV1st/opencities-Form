@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { Deck, Ground } from "./hills.ts";
 import { tallOf } from "./tree-shapes.mjs";
-import { beside, type Bridge, type Cut, DEEP, holds, ISLE, type Lake, profile, squared, type Spot, type Stream, type Water } from "./water-shapes.ts";
+import { beside, type Bridge, type Cut, DEEP, holds, ISLE, type Lake, LAKE, profile, squared, type Spot, type Stream, type Water } from "./water-shapes.ts";
 
 /** Meters along the squares it is drawn in: the water itself, and the banks, ditches and plants, which are small and only drawn close by. */
 export const WIDE = 2000;
@@ -34,7 +34,7 @@ export function shape(names: Record<string, number>) {
         g.computeVertexNormals();
         // Light comes from above, whichever way around a piece was drawn. Where the bank meets the field it is lit like the field, so no line shows between them.
         const n = g.attributes.normal, wet = lists.aWet;
-        for (let i = 0; i < n.count; i++) { if (wet && wet[i] === 0) n.setXYZ(i, 0, 1, 0); else if (n.getY(i) < 0) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i)); }
+        for (let i = 0; i < n.count; i++) { if (wet && wet[i * names.aWet] === 0) n.setXYZ(i, 0, 1, 0); else if (n.getY(i) < 0) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i)); }
       }
       g.computeBoundingSphere();
       return g;
@@ -68,7 +68,8 @@ function digStream(out: Shape, land: Ground, ground: Ground, { kind, cuts, ends 
   const n = across.length, spot = (c: Cut, d: number, wet: number) => {
     const x = c.x + c.nx * d, z = c.z + c.nz * d, left = d >= 0, high = (left ? c.hl : c.hr) ?? land(x, z), own = wet === 0 ? high : profile(kind, c.level, left ? c.wl : c.wr, left ? c.tl : c.tr, high, Math.abs(d));
     // Where two streams meet, the lower bed counts.
-    return { position: [x, Math.min(own, ground(x, z)) - (wet === 0.9 ? 0.02 : 0), z], aWet: [wet] };
+    const y = Math.min(own, ground(x, z)) - (wet === 0.9 ? 0.02 : 0);
+    return { position: [x, y, z], aWet: [wet, y - c.level] };
   };
   for (let i = from; i <= to; i++) {
     const c = cuts[i], row = across.map((at) => at(c)), k = out.count;
@@ -77,14 +78,12 @@ function digStream(out: Shape, land: Ground, ground: Ground, { kind, cuts, ends 
     // Where a stream comes out of a pipe or runs out, its bed ends at a slope of earth.
     for (const end of [0, 1]) if (i === (end ? cuts.length - 1 : 0) && ends[end] !== 2) {
       const side = end ? 1 : -1, back = out.count, tx = c.nz * -side, tz = c.nx * side;
-      for (const [d, wet] of row) { const p = spot(c, d, wet).position, x = p[0] + tx * 0.05, z = p[2] + tz * 0.05; out.add({ position: [x, land(x, z), z], aWet: [0.1] }); }
+      for (const [d, wet] of row) { const p = spot(c, d, wet).position, x = p[0] + tx * 0.05, z = p[2] + tz * 0.05, y = land(x, z); out.add({ position: [x, y, z], aWet: [0.1, y - c.level] }); }
       for (let s = 0; s + 1 < n; s++) out.index.push(...(end ? [k + s, back + s, k + s + 1, k + s + 1, back + s, back + s + 1] : [back + s, k + s, back + s + 1, back + s + 1, k + s, k + s + 1]));
     }
   }
 }
 
-/** How deep a lake gets, in meters, and one with walls. Nobody measured them. */
-const LAKE = 1.9, BASIN = 0.9;
 const SURFACE = { position: 3, aFlow: 4, aWay: 4, aTint: 4 };
 /** How the water runs along a stream: how fast at each cut, how far along the waves each lies, and the one `pace` at which all of them pass. */
 export type Current = { speed: number[]; waves: number[]; pace: number };
@@ -131,7 +130,7 @@ function closeIslands(out: Shape, land: Ground, lake: Lake) {
 function digLake(out: Shape, land: Ground, ground: Ground, { shore, top, level, islands }: Lake) {
   const band = (rows: { p: Spot; y: number; wet: number }[][]) => {
     const n = rows[0].length, at = out.count;
-    for (const row of rows) for (const { p, y, wet } of row) out.add({ position: [p[0], y, p[1]], aWet: [wet] });
+    for (const row of rows) for (const { p, y, wet } of row) out.add({ position: [p[0], y, p[1]], aWet: [wet, y - level] });
     rows.forEach((_, i) => { const a = at + i * n, b = at + ((i + 1) % rows.length) * n; for (let s = 0; s + 1 < n; s++) out.index.push(a + s, a + s + 1, b + s, b + s, a + s + 1, b + s + 1); });
   };
   const around = turning(shore);
@@ -152,7 +151,7 @@ function fillLake(out: Shape, land: Ground, lake: Lake) {
     let far = beside(shore, x, z);
     // On an island it counts below zero, so between two corners it is 0 right at the island's shore.
     for (const r of islands) far = holds(r, x, z) ? -beside(r, x, z) : Math.min(far, beside(r, x, z));
-    return out.add({ position: [x, level, z], aFlow: [0, 0, 0, far], aWay: [1, 0, 0, basin ? BASIN : LAKE], aTint: [...calm, tall] });
+    return out.add({ position: [x, level, z], aFlow: [0, 0, 0, far], aWay: [1, 0, 0, LAKE.deep], aTint: [...calm, tall] });
   });
   for (const cell of squared(shore, Math.max(4, Math.min(16, Math.sqrt(size) / 11)))) { const at = cell.map(corner); for (const t of fan(cell)) out.index.push(...t.map((i) => at[i])); }
 }
@@ -295,7 +294,7 @@ export function waterPieces({ water: { streams, lakes, bridges: every }, land, g
   }
   for (const b of bridges) for (const cells of [wide, close]) cells.at(b.x, b.z).bridges.push(b);
 
-  const opened = () => shape({ position: 3 }), bare = () => shape({ position: 3, aWet: 1 });
+  const opened = () => shape({ position: 3 }), bare = () => shape({ position: 3, aWet: 2 });
   const sheet = (shape: THREE.BufferGeometry | null, ...coats: Sheet["coats"]): Sheet[] => (shape ? [{ shape, coats }] : []);
   const lay = (runs: Run[], lakes: Lake[], bridges: Bridge[]) => {
     const mark = opened(), keep = opened(), surface = shape(SURFACE);

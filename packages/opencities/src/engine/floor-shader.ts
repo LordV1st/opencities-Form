@@ -9,16 +9,23 @@ export const clouds = /* glsl */ `
   float speck(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
   float cloud(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(speck(i), speck(i + vec2(1.0, 0.0)), f.x), mix(speck(i + vec2(0.0, 1.0)), speck(i + 1.0), f.x), f.y); }`;
 
+/** What a scan of real ground looks like at a spot of its picture. Half is as bright as the ground around it. */
+export const scans = /* glsl */ `
+  uniform float uFloorOn; uniform mediump sampler2DArray uFloorDetail;
+  vec3 scanAt(vec3 spot, vec2 dx, vec2 dy) { return 2.0 * textureGrad(uFloorDetail, spot, dx, dy).rgb; }
+  /** Wet gravel, in a bed or at a shore. Water brings out its pattern. */
+  vec3 pebbles(vec2 at, vec2 dx, vec2 dy) { const vec2 scan = ${kind("gravel")}; vec3 light = scanAt(vec3(at / scan.y, scan.x), dx / scan.y, dy / scan.y); return light * light; }`;
+
 /** `underfoot` draws the ground right around someone from scans of real ground. `at` is the spot, `c` the photo with its streets so far, and `n` which way the ground faces. */
 export const floorShader = /* glsl */ `
   #ifdef SHARP_GROUND
-  uniform float uFloorOn; uniform float uFloorGreen; uniform float uFloorWide; uniform vec4 uFloorBox; uniform sampler2D uFloor;
-  uniform mediump sampler2DArray uFloorDetail; uniform mediump sampler2DArray uFloorShape;
+  ${scans}
+  uniform float uFloorGreen; uniform float uFloorWide; uniform vec4 uFloorBox; uniform sampler2D uFloor; uniform mediump sampler2DArray uFloorShape;
   ${clouds}
   /** One scan at this spot, turned as way says: its light and dark, and which way its little bumps face. How fast the spot changes from pixel to pixel comes along, so no line shows where one scan ends and the next begins. */
   void scanned(vec2 at, vec2 dx, vec2 dy, vec2 way, vec2 scan, float close, out vec3 light, out vec2 slope) {
     mat2 turned = mat2(way.x, -way.y, way.y, way.x) / scan.y; vec3 spot = vec3(turned * at, scan.x); dx = turned * dx; dy = turned * dy;
-    light = 2.0 * textureGrad(uFloorDetail, spot, dx, dy).rgb; slope = vec2(0.0);
+    light = scanAt(spot, dx, dy); slope = vec2(0.0);
     if (close > 0.0) { vec2 s = (textureGrad(uFloorShape, spot, dx, dy).rg * 2.0 - 1.0) * close; slope = vec2(way.x * s.x + way.y * s.y, way.y * s.x - way.x * s.y); }
   }
   /** How much of the ground at this spot is drawn here, and how much of it is a street or a sidewalk, where lamps shine after dark. */

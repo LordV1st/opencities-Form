@@ -1,6 +1,7 @@
-import { FLOORS } from "./floors/kinds.mjs";
+import { scans } from "./floor-shader.ts";
 import { fog, photo, sunlight } from "./shaders.ts";
 import { dome } from "./sky.ts";
+import { LAKE } from "./water-shapes.ts";
 import { NET } from "./water-waves.ts";
 
 export const noise = /* glsl */ `
@@ -45,33 +46,35 @@ export const heaven = /* glsl */ `
   }
 `;
 
-/** Waves from the picture that `wavePicture` makes. `at` is a spot, `moved` how far the waves have come by now, `way` where they run and `wide` how many meters the picture covers. What comes back is how steep the water is to the east and to the south, and how much of that is lost because the waves there are smaller than a pixel, squared. */
-export const swell = /* glsl */ `
-  uniform sampler2D uWaves;
+/** Waves from the picture that `wavePicture` makes. Every place that draws them needs `heaven` before this. */
+const swell = /* glsl */ `
+  uniform sampler2D uWaves; uniform vec2 uBreeze;
   /** How far the spot moves from one pixel to the next. It is worked out once, because waves bend a look at the bed, and because no pixel may guess it inside a branch. */
   struct Step { vec2 x; vec2 y; };
-  vec3 swell(vec2 at, Step to, vec2 moved, vec2 way, float wide) {
+  /** at is a spot, moved how far the waves have come by now, way where they run, wide how many meters the picture covers, and much how steep they are. What comes back is how steep the water is to the east and to the south, and how much of that is lost because the waves there are smaller than a pixel, squared. */
+  vec3 swell(vec2 at, Step to, vec2 moved, vec2 way, float wide, float much) {
     mat2 turned = mat2(way.x, -way.y, way.y, way.x) / wide;
     vec3 t = textureGrad(uWaves, turned * (at - moved), turned * to.x, turned * to.y).rgb;
     vec2 s = t.rg * 2.0 - 1.0;
-    return vec3(way * s.x + vec2(-way.y, way.x) * s.y, max(0.0, t.b - dot(s, s)));
+    return vec3((way * s.x + vec2(-way.y, way.x) * s.y) * much, max(0.0, t.b - dot(s, s)) * much * much);
   }
-  /** Two or three sizes of waves that cross each other never look the same twice. The wind mostly comes from the southwest here. */
+  /** The larger waves run with the wind, and smaller ones a little to its side. The light on the bed moves along with those. */
+  vec2 wind() { return normalize(uBreeze); }
+  vec2 chop() { vec2 w = wind(); return vec2(0.92 * w.x + 0.39 * w.y, 0.92 * w.y - 0.39 * w.x); }
+  const float CHOP = 0.36;
+  /** Two or three sizes of waves that cross each other never look the same twice. */
   vec3 lake(vec2 at, Step to) {
-    vec3 a = swell(at, to, vec2(0.87, -0.49) * uTime * 0.55, vec2(0.87, -0.49), 6.3), b = swell(at, to, vec2(0.60, -0.80) * uTime * 0.36, vec2(0.60, -0.80), 2.1);
-    #ifdef SMALL
-    return a * vec3(0.66, 0.66, 0.44) + b * vec3(0.72, 0.72, 0.52);
-    #else
-    vec3 c = swell(at, to, vec2(0.99, 0.14) * uTime * 0.95, vec2(0.99, 0.14), 19.0);
-    return a * vec3(0.60, 0.60, 0.36) + b * vec3(0.68, 0.68, 0.46) + c * vec3(0.40, 0.40, 0.16);
+    vec2 w = wind(), c = chop();
+    vec3 waves = swell(at, to, w * uTime * 0.55, w, 6.3, 0.62) + swell(at, to, c * uTime * CHOP, c, 2.1, 0.7);
+    #ifndef SMALL
+    vec2 roll = vec2(0.81 * w.x - 0.59 * w.y, 0.81 * w.y + 0.59 * w.x);
+    waves += swell(at, to, roll * uTime * 0.95, roll, 19.0, 0.4);
     #endif
+    return waves;
   }
-  /** How much of the light comes back from water that is this rough, for a look that meets it at this angle. Waves turn toward the eye, so rough water mirrors less along its surface than a level one. */
-  float shine(float facing, float rough) { return 0.02 + 0.98 * pow(1.0 - facing, 5.0 * exp(-2.69 * rough)) / (1.0 + 22.7 * rough * sqrt(rough)); }
+  /** How much of the light comes back from water, for a look that meets it at this angle. Waves turn toward the eye, so wild water mirrors less along its surface than a level one. */
+  float shine(float facing, float wild) { return 0.02 + 0.98 * pow(1.0 - facing, 5.0 * exp(-2.69 * wild)) / (1.0 + 22.7 * wild * sqrt(wild)); }
 `;
-
-/** How far away the bed still shows, in meters, on a computer and on a phone. */
-const BED = [110, 60];
 
 /**
  * The surface of water. `vFlow` is how far along the waves of a stream, how far from its middle, how fast it runs (0 in a lake) and how far the shore is, in meters. In a stream that last one counts from the middle.
@@ -85,38 +88,37 @@ export const surfaceFragment = /* glsl */ `
   ${noise}
   ${dome}
   ${swell}
-  uniform float uPlain;
   #ifdef SHARP_GROUND
-  uniform mediump sampler2DArray uFloorDetail; uniform float uFloorOn;
+  ${scans}
   #endif
+  /** From how many meters away the bed no longer shows. */
   #ifdef SMALL
-  const float BED = ${BED[1].toFixed(1)};
+  const float BED = 60.0;
   #else
-  const float BED = ${BED[0].toFixed(1)};
+  const float BED = 110.0;
   #endif
   varying vec4 vFlow; varying vec4 vWay; varying vec4 vTint; varying vec3 vPos; varying float vDist;
   /** How far the waves of a stream have moved by now. Anything that runs along with the water counts from this. */
   float gone;
   /** The ripples of a stream run along with it and cross, because they start at both banks. */
-  vec3 brook(vec2 at, Step to) {
-    vec3 a = swell(at, to, vec2(gone, 0.0), vec2(0.90, 0.44), 2.3), b = swell(at, to, vec2(gone * 0.66, 0.0), vec2(0.94, -0.34), 1.3);
-    return a * vec3(0.72, 0.72, 0.52) + b * vec3(0.62, 0.62, 0.38);
-  }
-  /** Soft patches a few meters wide, from the same picture. */
+  vec3 brook(vec2 at, Step to) { return swell(at, to, vec2(gone, 0.0), vec2(0.90, 0.44), 2.3, 0.72) + swell(at, to, vec2(gone * 0.66, 0.0), vec2(0.94, -0.34), 1.3, 0.62); }
+  /** Soft patches from the same picture. at counts in widths of it. */
   float patches(vec2 at) { return textureLod(uWaves, at, 2.5).g; }
+  /** How deep a stream is this far from its middle. */
+  float bedOf(float side) { side /= vFlow.w; return max(0.0, vWay.w * (1.0 - side * side)); }
   void main() {
     gone = uTime * vWay.z;
     float runs = step(0.001, vFlow.z), shore = max(0.0, vFlow.w - abs(vFlow.y) * runs), tall = vTint.a * 10.0;
     vec3 eye = normalize(cameraPosition - vPos);
     vec2 aside = vec2(vWay.y, -vWay.x), at = mix(vPos.xz, vFlow.xy, runs);
     Step ground = Step(dFdx(vPos.xz), dFdy(vPos.xz)), to = Step(dFdx(at), dFdy(at));
-    // Gusts darken a lake in patches.
-    float gust = smoothstep(0.36, 0.66, patches((vPos.xz - uTime * vec2(1.1, -0.6)) / 230.0));
     vec3 waves; float strong;
     if (runs > 0.5) {
       waves = brook(at, to); strong = 0.24 + 0.24 * min(vFlow.z, 2.0);
       waves.xy = vWay.xy * waves.x + aside * waves.y;
     } else {
+      // Gusts roughen a lake in patches.
+      float gust = smoothstep(0.36, 0.66, patches((vPos.xz - wind() * uTime * 1.25) / 230.0));
       waves = lake(at, to); strong = (0.15 + 0.26 * gust) * (0.25 + 0.75 * smoothstep(0.0, 4.0, shore)) * sqrt(uSway);
     }
     strong *= 1.0 + 0.7 * uStorm;
@@ -137,14 +139,13 @@ export const surfaceFragment = /* glsl */ `
     vec3 n = normalize(vec3(-slope.x, 1.0, -slope.y));
     float glance = shine(max(dot(n, eye), 0.0), wild);
     vec3 up = reflect(-eye, n);
-    up.y = abs(up.y) + wild + 0.004;
+    up.y = abs(up.y) + wild;
     up = normalize(up);
-    float lit = reached(vPos + vec3(0.0, 0.4, 0.0), vec3(0.0, 1.0, 0.0)), fair = 1.0 - uStorm;
+    float lit = reached(vPos + vec3(0.0, 0.4, 0.0), vec3(0.0, 1.0, 0.0)), sunny = lit * (1.0 - uStorm);
 
     // What the water mirrors: the sky with its clouds, and low down the bank on the other side, in the colors that the photo has there.
     vec3 mirror = heaven(up);
-    float drawn = uDrawn * (1.0 - uStorm * uPlain);
-    if (drawn > 0.0) mirror = mix(mirror, drawnSky(up, mirror, vec3(0.0), 0.0, 0.0), drawn * smoothstep(0.0, 0.055, up.y));
+    mirror = clouded(mirror, up, mirror, vec3(0.0), 0.0, 0.0, uStorm);
     float flatly = max(length(up.xz), 0.001), rise = up.y / flatly;
     vec2 across = vPos.xz + up.xz / flatly * (shore * 1.25 + 1.0);
     #ifdef PHOTO
@@ -158,47 +159,53 @@ export const surfaceFragment = /* glsl */ `
     mirror = mix(mirror, bank, mix(0.86, 0.6, runs) * hidden);
 
     // How deep it is here, and where the look meets the bed, because water bends it.
-    float close = 1.0 - smoothstep(BED * 0.5, BED, vDist), deep = runs > 0.5 ? vWay.w * (1.0 - vFlow.y * vFlow.y / (vFlow.w * vFlow.w)) : min(vWay.w, shore * 0.375);
+    float close = 1.0 - smoothstep(BED * 0.5, BED, vDist), deep = runs > 0.5 ? bedOf(vFlow.y) : min(vWay.w, shore * ${LAKE.slope.toFixed(2)});
     vec3 down = refract(-eye, n, 0.75);
     down.y = max(-down.y, 0.4);
-    vec2 bent = down.xz / down.y * max(deep, 0.0) * close;
-    if (runs > 0.5) { float side = (vFlow.y + dot(bent, aside)) / vFlow.w; deep = vWay.w * (1.0 - side * side); }
-    deep = max(deep, 0.0);
-    // Silt and weed swallow light, blue the most, then red. A stream is clearer than a lake.
-    vec3 seen = exp(-mix(vec3(1.7, 1.3, 2.4), vec3(1.6, 1.25, 2.3), runs) * deep * (1.0 / down.y + 1.15));
-    vec3 bed = mix(vec3(0.30, 0.25, 0.17), vec3(0.32, 0.27, 0.185), runs);
-    float still = patches(vPos.xz / 61.0 + 0.3), sunny = lit * fair;
-    if (close > 0.0 && max(seen.r, seen.g) > 0.02) {
+    vec2 bent = down.xz / down.y * deep * close;
+    if (runs > 0.5) deep = bedOf(vFlow.y + dot(bent, aside));
+    // Silt and weed swallow light, blue the most, then red.
+    vec3 seen = exp(-vec3(1.65, 1.28, 2.35) * deep * (1.0 / down.y + 1.15)), bed = vec3(0.31, 0.26, 0.18);
+    float still = patches(vPos.xz / 61.0 + 0.3);
+    if (close > 0.0 && seen.g > 0.06) {
       vec2 spot = vPos.xz + bent;
       vec3 stones = vec3(0.62 + 0.76 * patches(spot / 3.0));
       #ifdef SHARP_GROUND
-      // Gravel from the same scan as the ground, with mud between it.
-      if (uFloorOn > 0.5) { vec3 scan = 2.0 * textureGrad(uFloorDetail, vec3(spot / ${FLOORS.gravel.toFixed(1)}, ${Object.keys(FLOORS).indexOf("gravel")}.0), ground.x, ground.y).rgb; stones *= mix(vec3(1.0), scan * scan, mix(0.35, 0.8, runs) * smoothstep(0.38, 0.6, patches(spot / 19.0 + 0.7))); }
+      // Gravel in patches, with mud between it.
+      if (uFloorOn > 0.5) stones *= mix(vec3(1.0), pebbles(spot, ground.x, ground.y), mix(0.35, 0.8, runs) * smoothstep(0.38, 0.6, patches(spot / 19.0 + 0.7)));
       #endif
       // The waves are lenses, and the light they gather on the bed runs along with them. Here and there a flat spot leaves none.
-      const float WIDE = 5.6;
-      vec2 over = runs > 0.5 ? at + vec2(dot(bent, vWay.xy), dot(bent, aside)) - vec2(gone, 0.0) : spot - vec2(0.60, -0.80) * uTime * 0.36;
-      float net = textureGrad(uWaves, over / WIDE, to.x / WIDE, to.y / WIDE).a * ${NET.toFixed(1)};
-      #ifndef SMALL
-      net = mix(net, min(net, ${NET.toFixed(1)} * textureGrad(uWaves, over.yx * 0.23 + 0.4 + uTime * 0.013, to.x * 0.23, to.y * 0.23).a) * 1.6, 0.6);
-      #endif
-      float focus = smoothstep(0.03, 0.2, deep) * (1.0 - 0.8 * smoothstep(0.4, 1.4, deep)) * smoothstep(0.35, 0.62, patches(over / 17.0)) * sunny * (1.0 - uNight);
-      bed *= mix(vec3(1.0), stones * mix(1.0, 0.8 + 0.42 * net, focus), close);
+      float sunlit = sunny * (1.0 - uNight) * smoothstep(0.03, 0.2, deep);
+      if (sunlit > 0.01) {
+        const float WIDE = 5.6;
+        vec2 over = runs > 0.5 ? at + vec2(dot(bent, vWay.xy), dot(bent, aside)) - vec2(gone, 0.0) : spot - chop() * uTime * CHOP;
+        float net = textureGrad(uWaves, over / WIDE, to.x / WIDE, to.y / WIDE).a;
+        #ifndef SMALL
+        net = mix(net, min(net, textureGrad(uWaves, over.yx * 0.23 + 0.4 + uTime * 0.013, to.x * 0.23, to.y * 0.23).a) * 1.6, 0.6);
+        #endif
+        stones *= mix(1.0, 0.8 + ${(0.42 * NET).toFixed(2)} * net, sunlit * smoothstep(0.35, 0.62, patches(over / 17.0)));
+      }
+      bed *= mix(vec3(1.0), stones, close);
     }
     vec3 c = mix(vTint.rgb * (0.72 + 0.56 * still), bed, seen);
     c = mix(c, vec3(0.13, 0.16, 0.24), uDark * (1.0 - uStorm * 0.8) * (1.0 - lit)) * uGround;
 
     c = mix(c, mirror, glance * mix(1.0, 0.85, uStorm));
     // The sun on the waves. How many of the little faces mirror it says how bright it is: single sparks close by, and a broad path where they are too small to see.
-    vec3 between = normalize(normalize(uDisc) + eye);
-    vec2 off = between.xz / max(between.y, 0.05) + slope;
-    float wave = rough + 0.0007, glint = exp(-dot(off, off) / (2.0 * wave)) / (6.2832 * wave) * shine(max(dot(between, eye), 0.0), 0.0) / (4.0 * pow(max(between.y, 0.3), 4.0) * max(eye.y, 0.12));
-    c += uGlare * 1.15 * (1.0 - exp(-0.8 * glint)) * lit * fair * (1.0 - 0.8 * hidden);
+    if (sunny > 0.0) {
+      vec3 between = normalize(normalize(uDisc) + eye);
+      vec2 off = between.xz / max(between.y, 0.05) + slope;
+      float spread = rough + 0.0007, glint = exp(-dot(off, off) / (2.0 * spread)) / (6.2832 * spread) * shine(max(dot(between, eye), 0.0), 0.0) / (4.0 * pow(max(between.y, 0.3), 4.0) * max(eye.y, 0.12));
+      c += uGlare * 1.15 * (1.0 - exp(-0.6 * glint)) * sunny * (1.0 - 0.8 * hidden);
+    }
 
     // White water where a stream drops, and lines of foam along the current.
-    float fast = smoothstep(0.9, 2.2, vFlow.z) * runs, line = soft2(vec2(vFlow.x * 0.55 - gone * 0.9, vFlow.y * 5.5));
-    float foam = (fast * smoothstep(0.58, 0.86, line * 0.75 + 0.35 * (0.5 + waves.x)) + 0.10 * runs * smoothstep(0.78, 0.92, line) * smoothstep(0.35, 0.9, vFlow.z)) * (1.0 - smoothstep(90.0, 620.0, vDist));
-    c = mix(c, vec3(0.86, 0.88, 0.86) * uGround * mix(0.7, 1.0, lit), foam * 0.75);
+    float foam = 0.0;
+    if (runs > 0.5 && vDist < 620.0) {
+      float line = soft2(vec2(vFlow.x * 0.55 - gone * 0.9, vFlow.y * 5.5));
+      foam = (smoothstep(0.9, 2.2, vFlow.z) * smoothstep(0.58, 0.86, line * 0.75 + 0.35 * (0.5 + waves.x)) + 0.10 * smoothstep(0.78, 0.92, line) * smoothstep(0.35, 0.9, vFlow.z)) * (1.0 - smoothstep(90.0, 620.0, vDist));
+      c = mix(c, vec3(0.86, 0.88, 0.86) * uGround * mix(0.7, 1.0, lit), foam * 0.75);
+    }
     // Ice along the shore when it snows.
     float ice = uSnow * smoothstep(5.0, 1.0, shore + 3.0 * still) * (1.0 - runs);
     c = mix(c, vec3(0.80, 0.86, 0.90) * uGround, 0.75 * ice);
@@ -236,7 +243,10 @@ export const mirrorFragment = /* glsl */ `
     vec3 eye = normalize(cameraPosition - vPos);
     // Where the look through this point meets the water, which is where the waves bend it.
     vec2 at = mix(vPos.xz, cameraPosition.xz, vAt.y / max(cameraPosition.y - vPos.y, 0.01)), ahead = -normalize(eye.xz + 0.0001);
-    vec3 waves = lake(at, Step(dFdx(at), dFdy(at)));
+    Step to = Step(dFdx(at), dFdy(at));
+    // Most of the shape is empty around the tree, farther than waves pull it.
+    if (length(vec2(vAt.x, (vAt.y / vTall - 0.64) / 0.5)) > 1.3 && (abs(vAt.x) > 0.45 || vAt.y > 0.6 * vTall)) discard;
+    vec3 waves = lake(at, to);
     vec2 slope = waves.xy * sqrt(uSway) * min(distance(at, vPos.xz) / vTall, 1.0);
     vec2 p = vec2(vAt.x + dot(slope, vec2(-ahead.y, ahead.x)) * 0.35, vAt.y + dot(slope, ahead) * vTall * 0.2);
     float up = p.y / vTall, crown = length(vec2(p.x, (up - 0.64) / 0.36));
@@ -246,7 +256,7 @@ export const mirrorFragment = /* glsl */ `
     if (there < 0.02) discard;
     vec3 c = mix(vec3(0.17, 0.14, 0.10), mix(vec3(0.17, 0.25, 0.10), vec3(0.28, 0.36, 0.15), soft2(vec2(p.x * 4.0, up * 7.0) + vSeed * 17.0)), leaf);
     c *= (0.62 * uShade + 0.38 * uBeam * smoothstep(-0.8, 0.9, up - p.x * 0.5 - 0.2)) * mix(vec3(1.0), uGround, 0.5) * 0.85;
-    // The same share of the light comes back from the water as for the sky.
+    // Light comes back from the water as it does for the sky, and a little more, or the trees would be too faint to see.
     float glance = shine(clamp(eye.y, 0.0, 1.0), 0.06);
     gl_FragColor = vec4(haze(c, vDist), there * clamp(glance * 1.6 + 0.12, 0.0, 0.86) * (1.0 - 0.45 * uStorm));
   }

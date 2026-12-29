@@ -4,7 +4,7 @@ import type { Deck, Ground } from "./hills.ts";
 import { terrainFragment, terrainVertex } from "./shaders.ts";
 import { holeFragment, holeVertex, mirrorFragment, mirrorVertex, plantFragment, plantVertex, solidFragment, solidVertex, surfaceFragment, surfaceVertex } from "./water-shaders.ts";
 import { FAR, type Grid, type Growth, luck, mirroredTrees, shape, type Shape, type Sheet, type Sown, waterPieces, type WaterSquare, WIDE } from "./water-pieces.ts";
-import { WAVES, wavePicture } from "./water-waves.ts";
+import { LEVEL, WAVES, wavePicture } from "./water-waves.ts";
 import { dug, readWater, type sentWater, type WaterFile, waterFrom } from "./water-shapes.ts";
 export { mended, type WaterFile } from "./water-shapes.ts";
 
@@ -45,8 +45,8 @@ export function buildWater({ file, land, grid, decks, uniforms, defines, paint, 
 
   const stencil = (ref: number, func: THREE.StencilFunc, pass: THREE.StencilOp, mask = 0xff) => ({ stencilWrite: true, stencilRef: ref, stencilFunc: func, stencilZPass: pass, stencilFuncMask: mask });
   const hole = (lift: number, more: THREE.ShaderMaterialParameters) => new THREE.ShaderMaterial({ vertexShader: holeVertex, fragmentShader: holeFragment, uniforms: { uLift: { value: lift } }, colorWrite: false, depthWrite: false, side: THREE.DoubleSide, ...more });
-  const waves = Object.assign(new THREE.DataTexture(wavePicture(), WAVES, WAVES), { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, anisotropy: small ? 2 : 8, needsUpdate: true });
-  const skin = { ...uniforms, uTime: time, uWaves: { value: waves } }, plain = { ...defines, ...(small && { SMALL: 1 }) };
+  const waves = Object.assign(new THREE.DataTexture(Uint8Array.from({ length: WAVES * WAVES * 4 }, (_, i) => LEVEL[i % 4]), WAVES, WAVES), { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, anisotropy: small ? 2 : 8, needsUpdate: true });
+  const skin = { ...uniforms, uTime: time, uWaves: { value: waves } };
   // Laid over what is there. The picture itself stays solid, or the page would shine through the water.
   const sheer = { blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor } as const;
   const materials = {
@@ -56,8 +56,8 @@ export function buildWater({ file, land, grid, decks, uniforms, defines, paint, 
     solid: new THREE.ShaderMaterial({ defines, vertexShader: solidVertex, fragmentShader: solidFragment, uniforms: skin, side: THREE.DoubleSide, ...stencil(2, THREE.EqualStencilFunc, THREE.KeepStencilOp) }),
     rail: new THREE.ShaderMaterial({ defines, vertexShader: solidVertex, fragmentShader: solidFragment, uniforms: skin, side: THREE.DoubleSide }),
     // The surface marks itself with a 3, where trees can be mirrored.
-    surface: new THREE.ShaderMaterial({ defines: plain, vertexShader: surfaceVertex, fragmentShader: surfaceFragment, uniforms: skin, side: THREE.DoubleSide, ...sheer, ...stencil(3, THREE.EqualStencilFunc, THREE.ReplaceStencilOp, 2) }),
-    mirror: new THREE.ShaderMaterial({ defines: plain, vertexShader: mirrorVertex, fragmentShader: mirrorFragment, uniforms: skin, side: THREE.DoubleSide, depthTest: false, depthWrite: false, ...sheer, ...stencil(3, THREE.EqualStencilFunc, THREE.KeepStencilOp) }),
+    surface: new THREE.ShaderMaterial({ defines: { ...defines, ...(small && { SMALL: 1 }) }, vertexShader: surfaceVertex, fragmentShader: surfaceFragment, uniforms: skin, side: THREE.DoubleSide, ...sheer, ...stencil(3, THREE.EqualStencilFunc, THREE.ReplaceStencilOp, 2) }),
+    mirror: new THREE.ShaderMaterial({ defines: { SMALL: 1 }, vertexShader: mirrorVertex, fragmentShader: mirrorFragment, uniforms: skin, side: THREE.DoubleSide, depthTest: false, depthWrite: false, ...sheer, ...stencil(3, THREE.EqualStencilFunc, THREE.KeepStencilOp) }),
     plant: new THREE.ShaderMaterial({ defines, vertexShader: plantVertex, fragmentShader: plantFragment, uniforms: { ...skin, uReach: { value: FAR.plants[small ? 1 : 0] } }, side: THREE.DoubleSide }),
   };
   let bank: THREE.ShaderMaterial | null = null;
@@ -92,7 +92,15 @@ export function buildWater({ file, land, grid, decks, uniforms, defines, paint, 
   const pieces = (help?.squares ?? ours()).map(({ x, z, size, reach }, nth) => ({ x, z, size, reach, nth, made: null as THREE.Object3D[] | null }));
   type Piece = (typeof pieces)[number];
   const put = (piece: Piece, all: (Sheet | Sown)[]) => { piece.made = all.flatMap((one) => ("what" in one ? [plant(one, piece)] : wear(one))); };
-  let mirrored = false, mirroring = false, growing = false, first = true, closed = false;
+  let mirrored = false, mirroring = false, waving = true, growing = false, first = true, closed = false;
+  const wave = async () => {
+    const picture = (ask && (await ask("waves"))) ?? wavePicture();
+    waving = false;
+    if (closed) return;
+    waves.image.data = picture;
+    waves.needsUpdate = true;
+  };
+  void wave();
   const asked = new Set<Piece>();
   /** Asks the helper. Without an answer, the page makes everything from here on, and what still comes is too late. */
   const fetched = async (piece: Piece) => {
@@ -136,7 +144,7 @@ export function buildWater({ file, land, grid, decks, uniforms, defines, paint, 
       first = false;
     },
     /** Whether something close by is still to be made. */
-    growing: () => growing || mirroring,
+    growing: () => growing || mirroring || waving,
     /** Mirrors the trees on the shores, once they have loaded: east and north in half meters, and their height in decimeters. */
     mirror(trees: Int16Array) {
       if (mirrored) return;
