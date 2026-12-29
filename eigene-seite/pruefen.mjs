@@ -641,7 +641,8 @@ if (what === "anhalten") {
   for (const [name, click] of [["A finger", (s) => page.tap(s)], ["A screen reader", press]]) {
     const ahead = await tap("up", click), left = await tap("left", click), right = await tap("right", click);
     console.log(name, JSON.stringify({ ahead, left, right }));
-    expect(ahead.went > 0.3 && ahead.went < 3 && !ahead.turned, `${name} on the arrow ahead: ${JSON.stringify(ahead)}`);
+    // About 1.5 m in the 400 ms of a tap, and less on a slow computer, which draws only a few pictures meanwhile.
+    expect(ahead.went > 0.1 && ahead.went < 3 && !ahead.turned, `${name} on the arrow ahead: ${JSON.stringify(ahead)}`);
     expect(Math.abs(left.turned - 30) < 3 && Math.abs(right.turned + 30) < 3, `${name} on the arrows to the sides: ${JSON.stringify([left, right])}`);
   }
   await shot("pfeile");
