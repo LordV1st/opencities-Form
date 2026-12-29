@@ -216,20 +216,25 @@ const view3d = async (load, what) => { try { await (await load())({ ...what, cit
 const lookAround = (what) => view3d(async () => (await import("./rundum.js")).lookAround, what);
 /** The globe, with Oelde where it was that many million years ago. */
 const openGlobe = (ago) => view3d(async () => (await import("./globus.js")).openGlobe, { ago });
-/** Someone holds the phone up to the sky, to see what flies there, or to find one that they have chosen. */
+/** The phone as a window, from himmel.js: the map looks where it points. */
 let skies = null;
-/** The button for it, on devices that people carry. */
-const raises = (theme, id) => (theme.raise && carried ? [{ name: theme.raise[id ? "one" : "all"], icon: "i-raise", press: () => raise(theme, id) }] : []);
-const raise = async (theme, id) => {
+/** Gets that ready, and says whether it may open. */
+const windowed = async () => {
   // iPhones only ask for the compass right after a tap, so nothing may come before it.
   const asked = askCompass();
-  try { ({ heaven: skies } = await import("./himmel.js")); } catch (error) { console.error(error); return toast("Der Blick in den Himmel konnte nicht geladen werden. Bitte noch einmal versuchen."); }
+  try { ({ heaven: skies } = await import("./himmel.js")); } catch (error) { console.error(error); return toast("Der Blick durch das Handy konnte nicht geladen werden. Bitte noch einmal versuchen."); }
   if (!(await asked)) return toast("Ohne Zugriff auf Bewegung und Ausrichtung weiß die Karte nicht, wohin das Handy zeigt. Wer den Browser schließt und neu öffnet, wird noch einmal gefragt.");
-  if (busy() || me || $("go").disabled) return;
+  return !(busy() || me || $("go").disabled);
+};
+/** The button for the look at the sky, on devices that people carry. */
+const raises = (theme, id) => (theme.raise && carried ? [{ name: theme.raise[id ? "one" : "all"], icon: "i-raise", press: () => raise(theme, id) }] : []);
+/** Someone holds the phone up to the sky, to see what flies there, or to find one that they have chosen. */
+const raise = async (theme, id) => {
+  if (!(await windowed())) return;
   // Whoever does this no longer waits for the theme of a link.
   awaited = null;
   stopHere(); showTheme(theme, true); clear(); flight++; sheet.close();
-  skies.start({ city, hint, toast, beyond, id, done: (then) => { hint(); if (then) return void visitIn(theme, then); showTheme(theme, true); overlook(theme, looksAt()); } });
+  skies.start({ city, hint, toast, beyond, planes: true, id, done: (then) => { hint(); if (then) return void visitIn(theme, then); showTheme(theme, true); overlook(theme, looksAt()); } });
 };
 /** What a theme finds out about the last tap, or null where it knows right away. */
 let answer = null;
@@ -427,22 +432,24 @@ const taken = () => { flight++; hint(); };
 /** Null while it is off. `at` stays null until the phone knows where it is, and `follows` says whether the map goes along. */
 let mine = null;
 const STATES = { off: "Standort zeigen", seeks: "Standort wird gesucht. Antippen zum Ausschalten", follows: "Standort ausschalten", free: "Zurück zum Standort" };
-const showMine = () => { const state = !mine ? "off" : !mine.at ? "seeks" : mine.follows ? "follows" : "free"; $("here").dataset.state = state; $("here").setAttribute("aria-label", STATES[state]); };
+const showMine = () => { const state = !mine ? "off" : !mine.at ? "seeks" : mine.follows ? "follows" : "free"; $("here").dataset.state = state; $("here").setAttribute("aria-label", STATES[state]); $("peek").hidden = !mine?.at; };
 /** Tells the map what the phone knows by now. */
 const tell = () => city.here(mine && { at: mine.at, accuracy: mine.accuracy, facing: mine.facing ?? mine.course }, mine?.follows);
 const letGo = () => { if (mine) mine.arrive = null; if (!mine?.follows) return; mine.follows = false; tell(); showMine(); };
-const stopHere = (why) => { if (!mine) return; mine.stop?.(); clearTimeout(mine.wait); mine = null; tell(); hint(); showMine(); if (why) toast(why); };
+const stopHere = (why) => { if (!mine) return; mine.stop?.(); clearTimeout(mine.wait); mine = null; tell(); hint(); showMine(); skies?.stop(); if (why) toast(why); };
 /** Close enough to see the houses around, or as far away as the reading may be off, in meters. */
 const around = (accuracy) => Math.min(2500, Math.max(260, accuracy * 4));
+/** Whether the page still chooses how far away the view is, because nobody has zoomed since. */
+const chooses = ({ shown, chosen }) => !shown || Boolean(chosen && Math.abs(city.gaze().goal.distance / chosen - 1) < 0.02);
 const goHere = () => {
-  const self = mine, { cam } = city.gaze(), again = self.shown, facing = self.facing ?? self.course ?? facingOf(cam), distance = again ? Math.min(900, Math.max(60, cam.distance)) : around(self.accuracy);
+  const self = mine, { cam } = city.gaze(), again = self.shown, free = chooses(self), facing = self.facing ?? self.course ?? facingOf(cam), distance = free ? around(self.accuracy) : Math.min(900, Math.max(60, cam.distance));
   clear(); mark(-1);
   const arrive = () => {
     if (mine !== self) return;
-    Object.assign(self, { follows: true, shown: true, arrive: null, chosen: again ? null : distance });
+    Object.assign(self, { follows: true, shown: true, arrive: null, chosen: free ? distance : null });
     bound = null;
     tell(); showMine();
-    const explain = () => { if (self.follows) hint(self.facing !== null ? "Die Karte dreht sich mit. Zum freien Umsehen einfach verschieben." : self.compass ? "Dieses Gerät meldet keine Himmelsrichtung. Die Karte dreht sich nur beim Gehen." : "Ohne Zugriff auf Bewegung und Ausrichtung dreht sich die Karte nur beim Gehen.", 7000); };
+    const explain = () => { if (self.follows) hint(self.facing !== null ? "Die Karte dreht sich mit. „Umsehen“ zeigt, was vor dem Handy liegt." : self.compass ? "Dieses Gerät meldet keine Himmelsrichtung. Die Karte dreht sich nur beim Gehen." : "Ohne Zugriff auf Bewegung und Ausrichtung dreht sich die Karte nur beim Gehen.", 7000); };
     // The compass may need a moment longer than the first spot.
     clearTimeout(self.wait);
     if (self.facing !== null) explain(); else self.wait = setTimeout(explain, 2500);
@@ -458,7 +465,7 @@ $("here").onclick = async () => {
   if (!city) return;
   if (mine?.at && !mine.follows) return goHere();
   if (mine) return stopHere();
-  const self = (mine = { at: null, accuracy: 0, facing: null, course: null, compass: true, follows: false, shown: false, stop: null, /** Ends the way to the spot early. */ arrive: null, /** The distance that the page chose, until someone zooms. */ chosen: null, wait: 0 });
+  const self = (mine = { at: null, accuracy: 0, facing: null, course: null, /** Where the phone points, or the word for why it doesn't know that yet, see `compass` in ortung.js. */ pose: null, compass: true, /** Who else hears where it is and where it points: the look through the phone. */ viewer: null, follows: false, shown: false, stop: null, /** Ends the way to the spot early. */ arrive: null, /** The distance that the page chose, until someone zooms. */ chosen: null, wait: 0 });
   showMine();
   hint("Standort wird gesucht …");
   self.compass = await askCompass();
@@ -471,15 +478,36 @@ $("here").onclick = async () => {
       if (past > 0) { if (first) hint("Der Standort ist noch zu ungenau …"); return; }
       Object.assign(self, { at, accuracy, course: course ?? self.course });
       tell(); showMine();
+      self.viewer?.onSpot(self);
       if (first) {
         goHere();
         setTimeout(() => { if (mine === self && self.accuracy > 400) toast(`Der Standort ist nur auf etwa ${number(self.accuracy / 1000, 1)} km genau. Genauer wird er mit „Genauer Standort“ in den Einstellungen des Geräts.`); }, 10_000);
       }
       // The first reading is often rough. Once a better one comes, the view comes closer, unless someone has zoomed.
-      else if (self.follows && self.chosen && around(accuracy) < self.chosen / 1.5 && Math.abs(city.gaze().goal.distance / self.chosen - 1) < 0.02) { city.zoom(around(accuracy) / self.chosen); self.chosen = around(accuracy); }
+      else if (self.follows && chooses(self) && around(accuracy) < self.chosen / 1.5) { city.zoom(around(accuracy) / self.chosen); self.chosen = around(accuracy); }
     },
     onFacing: (facing) => { self.facing = facing; if (self.at) tell(); },
+    onPose: (pose) => { self.pose = pose; self.viewer?.onPose(pose); },
     onError: (what) => stopHere(NO_SPOT[what]),
+  });
+};
+/** Looks around from the own spot, with the phone as a window. The spot stays on, and so does the theme: whoever has the aircraft on hears which one is there. */
+$("peek").onclick = async () => {
+  const self = mine;
+  if (!(await windowed()) || mine !== self) return;
+  const theme = active?.raise ? active : null;
+  clear(); flight++; letGo();
+  skies.start({
+    city, hint, toast, beyond, planes: Boolean(theme),
+    // The compass has learned north by now, so the view is there at once.
+    phone: (viewer) => { self.viewer = viewer; viewer.onSpot(self); if (self.pose) viewer.onPose(self.pose); return () => { self.viewer = null; }; },
+    done: (id) => {
+      hint();
+      // Whoever asks for a flight no longer waits for the theme of a link.
+      if (id) { awaited = null; return void visitIn(theme, id); }
+      if (mine === self) goHere();
+      expected();
+    },
   });
 };
 $("here").hidden = $("where").hidden = !carried;

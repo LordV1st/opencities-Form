@@ -29,14 +29,15 @@ export const turnedBy = (pose, degrees) => {
 };
 
 /**
- * The compass direction someone looks who holds the phone, whether it lies flat in the hand or stands upright. It gives null
- * when the screen is held in a way that has no front.
+ * The compass direction someone looks who holds the phone like that, whether it lies flat in the hand, stands upright or leans
+ * back to the sky. It gives null when the screen is held in a way that has no front.
  */
-export const facingOf = (alpha, beta, gamma, turned = 0) => {
-  // Up the picture and into the screen point the same way over the ground, however far the phone is tilted.
-  const { ahead, up } = poseOf(alpha, beta, gamma, turned), way = [ahead[0] + up[0], ahead[1] + up[1]];
+const frontOf = ({ ahead, up }) => {
+  // Up the picture and into the screen point the same way over the ground, until the phone leans back past upright. Then its upper edge points behind the person.
+  const way = [ahead[0] - ahead[2] * up[0], ahead[1] - ahead[2] * up[1]];
   return level(way) < 0.2 ? null : turn(bearing(way));
 };
+export const facingOf = (alpha, beta, gamma, turned = 0) => frontOf(poseOf(alpha, beta, gamma, turned));
 
 /** The direction in one event, from true north, or null when it has none. iPhones give the needle itself, for the top of the phone. */
 export const directionIn = (e, turned) => {
@@ -62,8 +63,8 @@ export const compass = () => {
   let off = null, last = 0, heard = 0;
   return (e, turned, now) => {
     if (![e.alpha, e.beta, e.gamma].every(Number.isFinite)) return null;
+    if (e.webkitCompassHeading === undefined) return e.absolute ? turnedBy(poseOf(e.alpha, e.beta, e.gamma, turned), NEEDLE) : null;
     const pose = poseOf(e.alpha, e.beta, e.gamma, turned);
-    if (e.webkitCompassHeading === undefined) return e.absolute ? turnedBy(pose, NEEDLE) : null;
     const works = Number.isFinite(e.webkitCompassHeading) && e.webkitCompassAccuracy >= 0, past = now - last;
     last = now;
     // While the phone stands upright, its upper end points nowhere, and what the needle is measured from may just change.
@@ -103,8 +104,10 @@ export function follow({ onSpot, onFacing, onPose, onError, patience = 15_000 })
   const point = (e) => {
     // The older of the two always counts from the phone or tablet held upright, as its compass does.
     const turned = globalThis.orientation ?? globalThis.screen?.orientation?.angle ?? 0;
-    if (onPose) { const pose = read(e, turned, e.timeStamp); if (pose) onPose(pose); }
-    const facing = onFacing ? directionIn(e, turned) : null;
+    const pose = read(e, turned, e.timeStamp);
+    if (pose) onPose?.(pose);
+    // An iPhone's needle may turn around once the phone leans back past upright. What `compass` has learned doesn't.
+    const facing = !onFacing ? null : pose?.ahead?.[2] > 0 ? frontOf(pose) : directionIn(e, turned);
     // A needle always trembles a little, and the map shouldn't.
     if (facing === null || (last !== null && Math.abs(swing(last, facing)) < 1)) return;
     onFacing((last = facing));

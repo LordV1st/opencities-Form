@@ -85,6 +85,7 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 #tools #look[aria-expanded=true]{background:var(--gold)}
 #in,#out{height:46px!important}
 #here{font-size:12px!important}
+#peek{font-size:11.5px!important}
 #tools #here[data-state=follows]{background:var(--gold)}
 #here[data-state=follows] svg{fill:currentColor}
 #tools #here[data-state=free]{box-shadow:inset 0 0 0 3px var(--gold),var(--shade)}
@@ -172,7 +173,8 @@ body:has(#sheet.low:not([hidden])) #hint{top:calc(118px + env(safe-area-inset-to
 /* A line alone may take the room of both, such as why there is no aircraft. */
 #sky p:has(+p:empty){min-height:48px;white-space:normal}
 #sky p+p:empty{display:none}
-#sky small{display:block;margin:4px 0 10px;font-size:12px}
+#sky small{display:block;margin:4px 0 0;font-size:12px}
+#sky .pair{margin-top:10px}
 #shot{width:min(860px,calc(100vw - 24px))}
 #print{display:block;max-width:100%;max-height:calc(100dvh - 240px);margin:8px auto 12px;border-radius:8px;box-shadow:var(--shade)}
 #does{flex-wrap:wrap;margin-top:14px}
@@ -485,14 +487,19 @@ dd{margin:0}
   .pair :not(.slim)>svg{display:none}
   .pair:has(.slim){gap:4px}
   .pair:has(.slim) :not(.slim){padding:0;font-size:12.5px}
-  #tools.open{grid-template-columns:auto auto}
-  /* Two by two, so that they end below the search. */
-  #tools.open #looks{grid-row:1/5;grid-column:1;grid-template-columns:auto auto;align-content:end}
 }
+/* Two by two, so that they end below the search and above the edge. */
+@media (orientation:landscape) and (max-height:520px) and (min-width:560px),(orientation:portrait) and (max-height:620px) and (pointer:coarse){
+  #tools.open{grid-template-columns:auto auto}
+  #tools.open #looks{grid-row:1/5;grid-column:1;grid-template-columns:auto auto;align-content:end}
+  #tools.open #peek:not([hidden])~#looks{grid-row:1/6}
+}
+/* A large phone held sideways shows all of them at any time. */
+@media (min-width:900px) and (max-height:520px){#tools{grid-template-columns:auto auto}#tools #looks{grid-row:1/5;grid-column:1;grid-template-columns:auto auto;align-content:end}}
 /* On a small phone held sideways, the lights share their corner with the weather and the hint. While the lights are open, it is theirs. */
 @media (orientation:landscape) and (max-height:520px) and (min-width:560px) and (max-width:700px){#tools.open~:is(#weather,#hint){visibility:hidden}}
-/* A small phone held upright: the buttons still end above the edge. */
-@media (orientation:portrait) and (max-height:620px){#tools{gap:5px}#tools button{height:44px!important}#tools svg{width:20px;height:20px}#looks{gap:5px}}
+/* A small phone: the buttons still end above the edge. */
+@media (orientation:portrait) and (max-height:620px),(orientation:landscape) and (max-height:370px) and (min-width:560px){#tools{gap:5px}#tools button{height:44px!important}#tools svg{width:20px;height:20px}#looks{gap:5px}}
 /* Where six colors or the columns of a table have no room beside each other. */
 @media (max-width:359px),(orientation:landscape) and (max-height:520px) and (min-width:560px){
   .swatches:has(>:nth-child(6):last-child){grid-template-columns:repeat(3,1fr)}

@@ -396,7 +396,7 @@ export const flatFragment = /* glsl */ `
 export const terrainVertex = /* glsl */ `
   varying vec3 vPos; varying vec3 vNormal2; varying float vDist;
   #ifdef BANK
-  attribute float aWet; varying float vWet;
+  attribute vec2 aWet; varying vec2 vWet;
   #endif
   void main() {
     vPos = position; vNormal2 = normal;
@@ -449,7 +449,8 @@ export const terrainFragment = /* glsl */ `
   ${sand}
   #endif
   #ifdef BANK
-  varying float vWet;
+  /** How far down the bank, where 0 is its top and 1 the bed, and how many meters above the water. */
+  varying vec2 vWet;
   float tuft(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); vec4 h = fract(sin(vec4(dot(i, vec2(12.9898, 78.233)), dot(i + vec2(1.0, 0.0), vec2(12.9898, 78.233)), dot(i + vec2(0.0, 1.0), vec2(12.9898, 78.233)), dot(i + 1.0, vec2(12.9898, 78.233)))) * 43758.5453); return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }
   #endif
   #ifdef CLIFFS
@@ -482,6 +483,10 @@ export const terrainFragment = /* glsl */ `
     #endif
     #ifdef PITS
     if (inPit(vPos.xz)) discard;
+    #endif
+    #ifdef BANK
+    // The water draws its own bed, so nobody sees much of this one.
+    if (vWet.x > 0.985) { gl_FragColor = vec4(haze(vec3(0.17, 0.14, 0.10) * uGround, vDist), 1.0); return; }
     #endif
     #ifdef TILED
     vec4 plain = texture2D(uPaint, onTile(vPos.xz));
@@ -561,10 +566,20 @@ export const terrainFragment = /* glsl */ `
     float town = mix(uTown, 1.0, dry * smoothstep(uOpen, uOpen + 60.0, vPos.y));
     c = mix(c, mix(mix(real, uWaterColor, 0.6), real, dry), uPhoto * mix(town, 0.4 + 0.6 * town, max(1.0 - dry, smoothstep(1.02, 1.12, plain.g / max(plain.r, 0.001)))));
     #ifdef BANK
+    #ifdef SHARP_GROUND
+    vec2 bankX = dFdx(vPos.xz), bankY = dFdy(vPos.xz);
+    #endif
     // The bank of a stream or a lake: tufts of grass where the photo runs out of detail, then wet earth down to the water.
-    float grass = tuft(vPos.xz * 2.1) * 0.55 + tuft(vPos.xz * 6.3) * 0.45, close = 1.0 - smoothstep(80.0, 420.0, vDist);
-    c = mix(c, mix(c, vec3(0.30, 0.35, 0.17), 0.5) * (0.66 + 0.72 * grass), close * smoothstep(0.02, 0.3, vWet) * (1.0 - vWet));
-    c = mix(c, mix(c, vec3(0.29, 0.24, 0.17), 0.65) * (0.55 + 0.22 * grass), smoothstep(0.55, 0.95, vWet + 0.3 * (grass - 0.5)));
+    float grass = tuft(vPos.xz * 2.1) * 0.55 + tuft(vPos.xz * 6.3) * 0.45, close = 1.0 - smoothstep(80.0, 420.0, vDist), ragged = grass - 0.5;
+    c = mix(c, mix(c, vec3(0.30, 0.35, 0.17), 0.5) * (0.66 + 0.72 * grass), close * smoothstep(0.02, 0.3, vWet.x) * (1.0 - vWet.x));
+    c = mix(c, mix(c, vec3(0.29, 0.24, 0.17), 0.65) * (0.85 + 0.3 * grass), smoothstep(0.55, 0.85, vWet.x + 0.3 * ragged));
+    #ifdef SHARP_GROUND
+    // Small stones that waves have washed free.
+    float washed = uFloorOn * close * (1.0 - smoothstep(0.12, 0.35, vWet.y + 0.2 * ragged));
+    if (washed > 0.0) c *= mix(vec3(1.0), pebbles(vPos.xz, bankX, bankY), washed);
+    #endif
+    // A hand above the water the ground is soaked: darker, and it shines a little where the sky lies in it.
+    c = mix(c, c * vec3(0.70, 0.68, 0.65) + 0.05 * uHorizon * uGround, 1.0 - smoothstep(0.07, 0.15, vWet.y + 0.1 * ragged));
     #endif
     // Snow settles on land.
     #ifdef FESTIVE
@@ -621,7 +636,7 @@ export const skyVertex = /* glsl */ `
 export const skyFragment = /* glsl */ `
   ${day}
   ${dome}
-  uniform vec3 uSky; uniform vec3 uMid; uniform vec3 uHorizon; uniform float uStorm; uniform float uPlain;
+  uniform vec3 uSky; uniform vec3 uMid; uniform vec3 uHorizon; uniform float uStorm;
   varying vec3 vDir;
   void main() {
     vec3 d = normalize(vDir);
@@ -641,11 +656,7 @@ export const skyFragment = /* glsl */ `
       c += stars;
       c = mix(c, vec3(0.93, 0.94, 0.90), smoothstep(0.99972, 0.9998, sun) * dusk);
     }
-    float drawn = uDrawn * (1. - uStorm * uPlain);
-    if (drawn > 0.) {
-      vec3 air = mix(gradient, drawnSky(d, gradient, stars, sun, dusk), smoothstep(.0, .055, up));
-      c = mix(c, air, drawn);
-    }
+    c = clouded(c, d, gradient, stars, sun, dusk, uStorm);
     // A little noise hides the bands a slow gradient would show.
     c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 160.0;
     gl_FragColor = vec4(c, 1.0);
