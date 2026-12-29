@@ -2107,7 +2107,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
         streetNames?.show(namesOn);
         if (namesOn && !streetNames) namesLoading ??= Promise.all([roadFacts(), import("./street-names.ts")]).then(([facts, code]) => {
           if (gone() || !facts) return;
-          streetNames = code.streetNamesOf({ facts, ground: city.surface, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, defines: city.skin.defines, scale: city.scale, dense, walls, trees: city.treesKnown, streamed: streaming, still });
+          streetNames = code.streetNamesOf({ facts, ground: city.surface, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, defines: city.skin.defines, scale: city.scale, dense, walls, trees: city.treesKnown, streamed: streaming, still, wake });
           streetNames.cover(covers); streetNames.show(namesOn);
         }).finally(() => { if (!streetNames) { namesLoading = null; namesOn = false; } });
         wake();
