@@ -2,7 +2,7 @@ import { nearer } from "./solar-shaders.ts";
 
 /** How much of something shows through the haze, as for everything else on the map. */
 export const haze = "uniform float uFar; float clear(float d) { return 1.0 - 0.9 * smoothstep(uFar * 0.32, uFar * 1.25, d); }";
-/** Marks can give way to whoever comes close, because they would only hide what is there: the line around it between these distances in meters, and its light and its color between those. Around what people chose, light and color give way so many times as far away. */
+/** Marks can give way to whoever comes close, because they would only hide what is there: the line around it between these distances in meters, and its light and its color between those. Around what people chose, light and color give way so many times as far away. The line and the light go by how far away each spot of them is, and the color by how far away the whole area is, because `overlay.ts` can only draw all of it or nothing. */
 export const RING = [10, 40] as const, LIGHT = [40, 160] as const, CHOSEN = 4;
 /** How much of such a mark shows from so many meters away, as a word of a shader. */
 export const nearby = (away: string, [from, to]: readonly [number, number]) => `smoothstep(${from.toFixed(1)}, ${to.toFixed(1)}, ${away})`;

@@ -79,10 +79,12 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { closed as gone, moved, renamed } from "./korrigieren.mjs";
+import { beyondOf } from "./seite/bau.js";
 import { cornersOf } from "./seite/gitter.js";
 import { minutesAt, STEP, sunAt, wordOf } from "./seite/licht.js";
 import { wordsOf } from "./seite/natur.js";
 import { PROGRAM, viewsOf } from "./seite/programm.js";
+import { areasOf, closeOf, squaresOf } from "./seite/tiere.js";
 import { SIGHTS } from "./seite/ziele.js";
 import { serve } from "./zeigen.mjs";
 
@@ -1590,6 +1592,16 @@ if (what === "tiere") {
   await shot(`${device}-begegnung`);
   const near = await page.evaluate(() => window.oelde.gaze().goal.distance);
   expect(near < 2, `The hedgehog is seen from ${near.toFixed(1)} m away`);
+  // The color of a square gives way everywhere in it, so an animal looks the same with it and without, also far from the middle of the square.
+  const everywhere = { center: [0, 0], box: [-Infinity, -Infinity, Infinity, Infinity] }, squares = areasOf(squaresOf({ grid, cells, squares: kinds }, everywhere), [{ id: "igel" }]).map(({ ring, color, much, yields }) => ({ ring, color, much, yields }));
+  const off = ({ at }) => Math.min(...withHedgehogs.map(([i, j]) => beyondOf({ center: cornersOf(grid)(i + 5, j + 5), box: [0, 0, 0, 0] })(at))), { id } = (await page.evaluate(() => window.oelde.animals(["igel"]))).filter((a) => off(a) < 450).sort((a, b) => off(b) - off(a))[0];
+  const [far, ground] = await page.evaluate((id) => { const animal = window.oelde.animal({ id }); return [animal, window.oelde.knoll(animal.at)]; }, id);
+  await page.evaluate((pose) => window.oelde.setCamera(pose), closeOf(far, ground, device === "handy"));
+  // The grass may still be on its way, so what counts is the mean color, which has to lie between those of a picture before and one after.
+  const { default: sharp } = await import("sharp"), mean = async (list) => { await page.evaluate((list) => window.oelde.areas({ list }), list); await wait(1500); return (await sharp(await page.screenshot({ clip: device === "handy" ? { x: 40, y: 150, width: 260, height: 260 } : { x: 600, y: 250, width: 500, height: 450 }, timeout: 120_000 })).stats()).channels.slice(0, 3).map((c) => c.mean); };
+  await wait(6000);
+  const [before, during, after] = [await mean(null), await mean(squares), await mean(null)], tint = Math.max(...during.map((v, k) => Math.max(v - Math.max(before[k], after[k]), Math.min(before[k], after[k]) - v)));
+  expect(tint < 3, `The color of a square changes a hedgehog on the map by ${tint.toFixed(0)} of 255`);
   await press("#back");
   // One that keeps its place to itself shows the border, and the search finds it by another word.
   await page.fill("#q", "Eule");
@@ -1713,6 +1725,8 @@ if (what === "klima") {
   page.on("request", (r) => { if (/\/(klima|pillars)-[^/]*\.js$/.test(r.url())) asked.push(r.url().match(/(klima|pillars)-/)[1]); });
   /** The name over the marked pillar, if people can see it. */
   const label = () => page.evaluate(() => [...document.querySelectorAll("#city span")].find((s) => / · [\d,]+ Grad$/.test(s.textContent) && s.style.visibility !== "hidden")?.textContent ?? null);
+  /** How many pixels a month on a pillar takes on the screen from its bottom to its top. Its letters fill at least half of that. */
+  const monthOn = (year) => page.evaluate((id) => { const { x, z, tall } = window.oelde.pillarStatus().all.find((p) => p.id === id), [low, high] = [0.7, 0.7 + (tall - 0.7) / 12].map((h) => window.oelde.inFront(x, z, h).y); return Math.round(((high - low) / 2) * document.querySelector("#city").clientHeight); }, year);
   await page.goto(home);
   await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
   await wait(1500);
@@ -1742,6 +1756,8 @@ if (what === "klima") {
       const box = (s) => document.querySelector(s).getBoundingClientRect(), tag = [...document.querySelectorAll("#city span")].find((s) => / · [\d,]+ Grad$/.test(s.textContent)).getBoundingClientRect(), { x, z } = window.oelde.pillarStatus().all.find((p) => p.id === id), map = box("#city");
       return { tag: [tag.top, tag.bottom], foot: map.top + (0.5 - window.oelde.inFront(x, z, 0).y / 2) * map.height, free: [box("#chips").bottom, innerWidth < 900 ? box("#sheet").top : innerHeight], months: document.querySelectorAll("#page .swings li").length };
     }, year);
+    const room = await monthOn(year);
+    expect(room >= 11, `A month on the pillar of ${year} is only ${room} pixels tall, too little to read it`);
     expect(seen.months === 12 && seen.tag[0] >= seen.free[0] && seen.tag[1] < seen.foot && seen.foot < seen.free[1], `The pillar of ${year} isn't in the free part of the map: ${JSON.stringify(seen)}`);
   };
   await pull(2024 - 1881);
@@ -1760,9 +1776,16 @@ if (what === "klima") {
   await press("#go");
   await onFoot();
   await wait(6000);
-  expect((await ring())?.marked === "1943" && (await label())?.startsWith("1943 · "), "The pillars or the year over the chosen one are gone when someone walks");
+  expect((await ring())?.marked === "1943", `When someone walks, ${(await ring())?.marked ?? "no pillar"} stands out instead of 1943`);
+  // They start right before it and can read it, and nobody stands in the way. Whoever turns to the side reads another one.
+  expect((await monthOn("1943")) >= 30, `On foot, a month on the chosen pillar is only ${await monthOn("1943")} pixels tall`);
   await shot(`${device}-zu-fuss`);
+  await press("#pad [data-way=right]");
+  await wait(2500);
+  const { marked: aside } = await ring();
+  expect(Number(aside) < 1943, `Whoever turns to the right still reads ${aside}`);
   await press("#away");
+  expect((await page.textContent("#chips")).includes(`Klima ${aside}`), `After reading ${aside} on foot, the button below the search says ${await page.textContent("#chips")}`);
   await page.evaluate(() => document.querySelector("#chips [aria-label='Klima seit 1881 ausschalten']").click());
   await wait(1500);
   expect(!(await ring()) && !(await label()), "The pillars or the year over them stay after the theme is off");

@@ -1,6 +1,6 @@
 import { number, TAP } from "../bau.js";
 import { standing } from "../blick.js";
-import { against, colorOf, decadesOf, degrees, GROUND, MARKET, meanOf, pillarsOf, placeOf, specialOf, spotOf, tellingOf, USUAL, yearsOf } from "../klima.js";
+import { against, colorOf, decadesOf, degrees, frontOf, GROUND, MARKET, meanOf, pillarsOf, placeOf, readAt, specialOf, spotOf, tellingOf, USUAL, yearsOf } from "../klima.js";
 
 /** What people compare a year with, besides the usual years and the last ten: the oldest thirty. */
 const EARLY = [1881, 1910];
@@ -31,6 +31,13 @@ export const klima = {
   off(city) { on = false; void city.pillars({ list: null }); },
   near: ({ count, distance }) => (distance < 250 && count([{ at: MARKET }], 60) ? 0.6 : 0),
   over: ({ near }) => ({ ...near([0, 90, 180, 270].map((way) => spotOf(way)), 58, 4, 0.85), facing: FACING, lift: 2 }),
+  front: () => pillars && { walk: frontOf(pillars[at]), at: pillars[at].at },
+  /** The pillar that someone on foot looks at steps toward them. */
+  reads(city, seen) {
+    const i = pillars ? readAt(pillars, seen) : -1;
+    if (i >= 0 && i !== at) show(city, i);
+    return i >= 0;
+  },
   /** The year on the button below the search. */
   now: () => (years ? `Klima ${years[at].year}` : null),
   onPhoto: () => ({ theme: years ? `Klima seit ${years[0].year}: eine Stele je Jahr, blau kühl, rot warm` : "Klima seit 1881", credit: "Daten: Deutscher Wetterdienst, bearbeitet" }),
@@ -50,7 +57,7 @@ export const klima = {
       ],
       buttons: [{ name: `Zur Stele von ${year}`, press: () => visit(String(year)) }],
       items: [{ head: "Besondere Jahre" }, ...specialOf(years).map((s) => ({ color: s.color, name: `${s.year}: ${s.name}`, line: s.line, press: () => visit(String(s.year)) }))],
-      note: `Jeder Meter Höhe steht für ein Grad im Jahresmittel, der Boden für ${GROUND} Grad. Für mehr zu einem Jahr seine Stele ${TAP}. „Loslaufen“ führt zu Fuß an allen ${years.length} Jahren entlang. Die Werte sind aus Wetterstationen ringsum berechnet und nicht in Oelde gemessen.`,
+      note: `Jeder Meter Höhe steht für ein Grad im Jahresmittel, der Boden für ${GROUND} Grad. Für mehr zu einem Jahr seine Stele ${TAP}. „Loslaufen“ führt zu Fuß vor die Stele von ${year} und an allen Jahren entlang. Die Werte sind aus Wetterstationen ringsum berechnet und nicht in Oelde gemessen.`,
     };
   },
   /** The year that someone tapped is the one on the slider too. */

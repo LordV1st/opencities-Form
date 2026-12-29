@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { Ground } from "./hills.ts";
 import { inlayFragment, inlayVertex, pillarFragment, pillarShadowFragment, pillarShadowVertex, pillarVertex } from "./pillar-shaders.ts";
-import { DEEP, NOMINAL, pillarShape, wordsOf } from "./pillar-shapes.ts";
+import { CAPITAL, DEEP, FONT, NOMINAL, pillarShape, wordsOf } from "./pillar-shapes.ts";
 
 /** A plate of colored glass on the front and the back of a pillar, with a few letters at its left end and a few at its right. */
 export type Layer = { color: string; name?: string; value?: string };
@@ -29,8 +29,10 @@ type Host = {
 
 /** How long all of them take to rise and to sink again, in seconds, and which part of that a single one takes. */
 const RISE = 3.2, SINK = 0.7, ONE = 0.22;
-/** How much wider the marked one is than the others, how far it steps forward, in meters, and how long that takes, in seconds. */
-const MARKED = 1.7, FORWARD = 0.42, STEP = 0.35;
+/** The marked one gets so many times wider than the others, and more so the taller it is, because its layers are taller then and have room for larger letters. Its width as a share of its height, and how far its plate and its frame grow along. */
+const MARKED = [1.7, 3], SHARE = 0.15, ALONG = 0.5;
+/** How far it steps toward whoever looks at it, in meters, and how long that takes, in seconds. */
+const FORWARD = 0.5, STEP = 0.35;
 
 /** How much of a pillar is out of the ground, from 0 to 1, when the whole row has come `far`. They follow each other in the order of the list. */
 export const risen = (far: number, i: number, many: number) => { const from = many > 1 ? (i / (many - 1)) * (1 - ONE) : 0; return THREE.MathUtils.smoothstep(far, from, from + ONE); };
@@ -42,7 +44,7 @@ function digits() {
   g.fillRect(0, 0, 640, 96);
   g.fillStyle = "#fff"; g.textAlign = "center"; g.font = '700 96px "Avenir Next", "Segoe UI", Roboto, Arial, sans-serif';
   for (let i = 0; i < 10; i++) g.fillText(String(i), i * 64 + 32, 83, 60);
-  return Object.assign(new THREE.CanvasTexture(canvas), { anisotropy: 4 });
+  return Object.assign(new THREE.CanvasTexture(canvas), { format: THREE.RedFormat, anisotropy: 8 });
 }
 
 /** What each pillar has on its layers: a line of colors, and where their words stand on the picture. */
@@ -55,8 +57,7 @@ function layersOf(list: Pillar[], { cell }: ReturnType<typeof wordsOf>) {
 function inlaid({ inlays = [], ground, spot, uniforms, defines = {} }: Host, uShown: THREE.IUniform<number>) {
   const words = wordsOf([256, 88]), cells = inlays.map((w) => words.cell(w.text)), { texture, aspect, grid, again } = words.picture(), position: number[] = [], uv: number[] = [], index: number[] = [], [COLS, ROWS] = [8, 3], { x: cols, y: rows } = grid;
   for (const [i, { at, up, tall }] of inlays.entries()) {
-    // Capitals and digits are a little more than half as tall as their cell.
-    const [x, z] = spot(at), high = tall / 0.58, wide = high * aspect, a = (up * Math.PI) / 180, cell = cells[i], first = position.length / 3;
+    const [x, z] = spot(at), high = tall / (FONT * CAPITAL), wide = high * aspect, a = (up * Math.PI) / 180, cell = cells[i], first = position.length / 3;
     for (let r = 0; r <= ROWS; r++) for (let c = 0; c <= COLS; c++) {
       const right = (c / COLS - 0.5) * wide, ahead = (r / ROWS - 0.5) * high, px = x + Math.cos(a) * right + Math.sin(a) * ahead, pz = z + Math.sin(a) * right - Math.cos(a) * ahead;
       position.push(px, ground(px, pz) + 0.03, pz); uv.push(((cell % cols) + c / COLS) / cols, (Math.floor(cell / cols) + 1 - r / ROWS) / rows);
@@ -74,15 +75,15 @@ export function pillarsOf(host: Host) {
   const many = list.length, words = wordsOf(), layers = layersOf(list, words), number = digits(), color = new THREE.Color();
   const shape = pillarShape(), attribute = (name: string, size: number) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(many * size), size); shape.setAttribute(name, a); return a; };
   shape.instanceCount = many;
-  const seats = attribute("aSeat", 3), turns = attribute("aTurn", 2), sizes = attribute("aSize", 4), colors = attribute("aColor", 3), says = attribute("aSays", 4), more = attribute("aMore", 4);
+  const seats = attribute("aSeat", 3), turns = attribute("aTurn", 3), sizes = attribute("aSize", 4), colors = attribute("aColor", 3), says = attribute("aSays", 4), more = attribute("aMore", 4);
   // The plinth goes on below the ground, so a slope leaves no gap.
   const feet = list.map(({ at, facing }) => { const [x, z] = spot(at); return { x, z, y: ground(x, z), turn: Math.PI - (facing * Math.PI) / 180 }; });
   list.forEach((p, i) => {
     turns.setXY(i, Math.sin(feet[i].turn), Math.cos(feet[i].turn)); color.setStyle(p.color, THREE.LinearSRGBColorSpace).toArray(colors.array, i * 3);
     says.setXYZW(i, p.number ?? -1, words.cell(p.text), words.cell(p.below), p.dots ?? 0); more.setXYZW(i, p.water ?? 0, p.snow ?? 0, p.brass ? 1 : 0, i);
   });
-  const { texture, grid, aspect, again } = words.picture();
-  const solid = new THREE.ShaderMaterial({ defines, vertexShader: pillarVertex, fragmentShader: pillarFragment, uniforms: { ...uniforms, uDigits: { value: number }, uWords: { value: texture }, uGrid: { value: new THREE.Vector3(grid.x, grid.y, aspect) }, uLayers: { value: layers.texture }, uMany: { value: layers.many } } });
+  const { texture, grid, aspect, widest, again } = words.picture();
+  const solid = new THREE.ShaderMaterial({ defines, vertexShader: pillarVertex, fragmentShader: pillarFragment, uniforms: { ...uniforms, uDigits: { value: number }, uWords: { value: texture }, uGrid: { value: new THREE.Vector3(grid.x, grid.y, aspect) }, uWidest: { value: widest }, uLayers: { value: layers.texture }, uMany: { value: layers.many } } });
   // The stencil is the one of the other shadows, so ground that lies in two of them isn't darker.
   const dark = new THREE.ShaderMaterial({ vertexShader: pillarShadowVertex, fragmentShader: pillarShadowFragment, uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp });
   // Plain blocks of the same size cast the shadows, and a tap finds them.
@@ -93,22 +94,29 @@ export function pillarsOf(host: Host) {
   scene.add(mesh, blocks, ...(written ? [written.mesh] : []));
 
   let marked = -1, /** The one that someone tapped. */ chosen: string | null = null, up = true, /** How far the row has come, from 0 to 1. */ far = 0;
-  /** How far each has stepped forward, from 0 to 1. */
+  /** Which way the marked one steps: 1 is where its front looks, and -1 the other way. */
+  let side = 1;
+  /** How far each has stepped that way, from 0 to 1, or to -1 on the other side. */
   const out = list.map(() => 0), outOf = (i: number) => (up ? risen(far, i, many) : far);
   const place = () => {
     list.forEach((p, i) => {
-      const ahead = THREE.MathUtils.smoothstep(out[i], 0, 1), wide = p.wide * (1 + (MARKED - 1) * ahead), { x, y, z, turn } = feet[i];
-      seat.position.set(x + Math.sin(turn) * FORWARD * ahead, y, z + Math.cos(turn) * FORWARD * ahead); seat.position.toArray(seats.array, i * 3); sizes.setXYZW(i, wide / NOMINAL, p.tall, outOf(i), ahead);
-      seat.rotation.set(0, turn, 0); seat.scale.set(wide, Math.max(0.001, p.tall * outOf(i)), (wide / NOMINAL) * DEEP); seat.updateMatrix();
+      const ahead = THREE.MathUtils.smoothstep(Math.abs(out[i]), 0, 1), more = (THREE.MathUtils.clamp((p.tall * SHARE) / p.wide, MARKED[0], MARKED[1]) - 1) * ahead, wide = p.wide * (1 + more), plate = (p.wide * (1 + more * ALONG)) / NOMINAL, { x, y, z, turn } = feet[i], to = FORWARD * ahead * Math.sign(out[i]);
+      seat.position.set(x + Math.sin(turn) * to, y, z + Math.cos(turn) * to); seat.position.toArray(seats.array, i * 3); sizes.setXYZW(i, wide / NOMINAL, p.tall, outOf(i), ahead); turns.setZ(i, plate);
+      seat.rotation.set(0, turn, 0); seat.scale.set(wide, Math.max(0.001, p.tall * outOf(i)), plate * DEEP); seat.updateMatrix();
       blocks.setMatrixAt(i, seat.matrix);
     });
     shown.value = up ? THREE.MathUtils.smoothstep(far, 0, 0.6) : far;
-    blocks.instanceMatrix.needsUpdate = seats.needsUpdate = sizes.needsUpdate = true;
+    blocks.instanceMatrix.needsUpdate = seats.needsUpdate = sizes.needsUpdate = turns.needsUpdate = true;
     // A tap asks for it, and it grew.
     blocks.boundingSphere = null;
   };
-  /** Moves the marked one forward and the others back. It gives false when all are where they belong. */
-  const settle = (dt: number) => { let moved = false; out.forEach((was, i) => { const to = i === marked ? 1 : 0; if (was === to) return; out[i] = still ? to : to ? Math.min(1, was + dt / STEP) : Math.max(0, was - dt / STEP); moved = true; }); return moved; };
+  /** Moves the marked one toward whoever looks at it, and the others back. It gives false when all are where they belong. */
+  const settle = (dt: number, eye?: THREE.Vector3) => {
+    const foot = feet[marked], before = eye && foot ? (eye.x - foot.x) * Math.sin(foot.turn) + (eye.z - foot.z) * Math.cos(foot.turn) : 0;
+    // Within a meter of its line nothing changes, so it doesn't swing back and forth.
+    if (Math.abs(before) > 1) side = Math.sign(before);
+    let moved = false; out.forEach((was, i) => { const to = i === marked ? side : 0; if (was === to) return; out[i] = still ? to : was < to ? Math.min(to, was + dt / STEP) : Math.max(to, was - dt / STEP); moved = true; }); return moved;
+  };
   place();
   const v = new THREE.Vector3(), mark = (id: string | null) => { marked = list.findIndex((p) => p.id === id); wake(); };
   return {
@@ -125,9 +133,9 @@ export function pillarsOf(host: Host) {
     get title() { const p = up ? list[marked] : undefined; return p?.name ? { name: p.name, at: v.set(feet[marked].x, feet[marked].y + p.tall * outOf(marked) + (p.snow ?? 0) + 0.3, feet[marked].z) } : null; },
     /** Lets them sink into the ground. */
     sink() { up = false; wake(); },
-    /** It gives false once the last one is gone, and then nothing of this is needed. */
-    step(dt: number) {
-      const to = up ? 1 : 0, moved = settle(dt);
+    /** `eye` is where people look from. It gives false once the last one is gone, and then nothing of this is needed. */
+    step(dt: number, eye?: THREE.Vector3) {
+      const to = up ? 1 : 0, moved = settle(dt, eye);
       if (far !== to) far = still ? to : up ? Math.min(1, far + dt / RISE) : Math.max(0, far - dt / SINK); else if (!moved) return up || far > 0;
       place(); wake();
       return up || far > 0;

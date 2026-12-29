@@ -18,6 +18,16 @@ const METERS = 111320, EAST = METERS * Math.cos((MARKET[0] * Math.PI) / 180);
 /** A spot on the ring, `way` degrees of the compass from its middle. */
 export const spotOf = (way, far = RADIUS) => { const a = (way * Math.PI) / 180; return [MARKET[0] + (Math.cos(a) * far) / METERS, MARKET[1] + (Math.sin(a) * far) / EAST]; };
 
+/** Someone on foot starts this many meters before a pillar. They read the one closest to a spot some meters ahead of them, if it isn't too far away or behind them. */
+const BEFORE = 4.2, AHEAD = 3, READS = 6;
+export const frontOf = ({ way }) => spotOf(way, RADIUS - BEFORE);
+/** The place in the row of the pillar that someone on foot reads, or -1. */
+export function readAt(pillars, { at, facing }) {
+  const a = (facing * Math.PI) / 180, from = (p) => [(p.at[0] - at[0]) * METERS, (p.at[1] - at[1]) * EAST], ways = pillars.map((p) => { const [north, east] = from(p); return Math.hypot(north - Math.cos(a) * AHEAD, east - Math.sin(a) * AHEAD); });
+  const i = ways.indexOf(Math.min(...ways)), [north, east] = from(pillars[i]);
+  return Math.hypot(north, east) < READS && north * Math.cos(a) + east * Math.sin(a) > 0 ? i : -1;
+}
+
 /** The tones of the well-known climate stripes, from the coldest to the warmest. They stay apart for people who can't tell red from green. */
 const TONES = ["#08306b", "#08519c", "#2171b5", "#4292c6", "#6baed6", "#9ecae1", "#c6dbef", "#deebf7", "#fee0d2", "#fcbba1", "#fc9272", "#fb6a4a", "#ef3b2c", "#cb181d", "#a50f15", "#67000d"];
 /** What the palest tones stand for, in degrees: about the mean from 1961 to 1990. The darkest ones are this much colder and warmer. */
