@@ -11,6 +11,7 @@ import { answering, GROUPS, hearsOf, MENU, THEMES, fitting } from "./themen.js";
 import { mit } from "./themen/mit.js";
 import { busNow } from "./fahrten.js";
 import { weather } from "./wetterknopf.js";
+import { opening, routeTo } from "./zeiten.js";
 import { askCompass, canLocate, follow, NO_SPOT } from "./ortung.js";
 import { above, around as over, closest, facingOf, nearer, poseOf, viewOf, wayTo, whole } from "./blick.js";
 import { daytime } from "./tageszeit.js";
@@ -55,14 +56,14 @@ addEventListener("keydown", (e) => { if (e.key === "Tab" || (e.target !== $("q")
 const canDraw = () => { try { const gl = document.createElement("canvas").getContext("webgl2"); gl?.getExtension("WEBGL_lose_context")?.loseContext(); return Boolean(gl); } catch { return false; } };
 
 // What stands there. Every card has the same shape: a name, a notice if something changed, rows of a label and a value, a note and a link.
-/** `theme` puts its sign on the card, `states` says what several things do right now, `lines` are more sentences, `bars` compares numbers by their length, `swings` shows how far some lie from what is usual, `table` crosses them, `low` lets the card open with its first lines on a phone when the map has more to show, `linked` is what the link says, `items` lists other things to open, `foot` is small print, `spot` is a place that people can share or walk to, `beside` the buttons to the ones before and after it, which stand around those of the spot, or without one around `more`, and `more` a row of buttons below, such as for the next one of its kind. A function in place of the words is asked again each time, for what changes while people read. */
+/** `theme` puts its sign on the card, `states` says what several things do right now, `lines` are more sentences, `bars` compares numbers by their length, `swings` shows how far some lie from what is usual, `table` crosses them, `low` lets the card open with its first lines on a phone when the map has more to show, `linked` is what the link says, `items` lists other things to open, `foot` is small print, `spot` is a place that people can share or walk to, and a phone shows the way there, `website` is its own page and `hours` when it is open, `beside` the buttons to the ones before and after it, which stand around those of the spot, or without one around `more`, and `more` a row of buttons below, such as for the next one of its kind. A function in place of the words is asked again each time, for what changes while people read. */
 const inform = (words) => {
   const say = typeof words === "function" ? words : () => words, { name, theme, low } = say();
-  sheet.push({ id: "card", card: true, low, gone: () => city?.select(null), title: name, theme, tab: theme ? "themen" : "orte", body: () => { const { notice, what = "", lines = [], states: now = [], rows: list = [], bars: many = [], swings: far, table: crossed, link, linked, items: told = [], foot, spot, beside: [before, after] = [], more = [] } = say(), between = spot ? [{ name: "Teilen", icon: "i-share", press: () => share(spot) }, { name: "Loslaufen", icon: "i-walk", press: () => setOut(spot) }] : before || after ? more : [], own = [before, ...between, after].filter(Boolean), below = between === more ? [] : more; return [
+  sheet.push({ id: "card", card: true, low, gone: () => city?.select(null), title: name, theme, tab: theme ? "themen" : "orte", body: () => { const { notice, what = "", lines = [], states: now = [], rows: list = [], bars: many = [], swings: far, table: crossed, link, linked, items: told = [], foot, spot, website, hours, beside: [before, after] = [], more = [] } = say(), open = hours && opening(hours), way = spot && carried && routeTo({ at: spot.at, name }, navigator.userAgent), ways = [...(way ? [{ name: "Route", icon: "i-route", href: way, lead: true }] : []), ...(/^https?:/.test(website ?? "") ? [{ name: "Website", icon: "i-globe", href: website }] : [])], between = spot ? [{ name: "Teilen", icon: "i-share", press: () => share(spot) }, { name: "Loslaufen", icon: "i-walk", press: () => setOut(spot) }] : before || after ? more : [], own = [before, ...between, after].filter(Boolean), below = between === more ? [] : more; return [
     ...(notice || what ? [make("p", "", { className: "what" })].map((p) => { p.append(...(notice ? [make("strong", notice)] : []), what); return p; }) : []),
-    ...lines.map((line) => make("p", line)), ...(now.length ? [states(now)] : []), ...(list.length ? [rows(list)] : []), ...(many.length ? [bars(many)] : []), ...(far ? [swings(far)] : []), ...(crossed ? [table(crossed)] : []),
+    ...[...(open ? [open.line] : []), ...lines].map((line) => make("p", line)), ...(now.length ? [states(now)] : []), ...(list.length ? [rows(list)] : []), ...(many.length ? [bars(many)] : []), ...(far ? [swings(far)] : []), ...(crossed ? [table(crossed)] : []),
     ...(/^https?:/.test(link ?? "") ? [make("p", "", { className: "link" })].map((p) => { p.append(make("a", linked ?? `Mehr auf ${hostOf(link)}`, { href: link, target: "_blank", rel: "noopener" })); return p; }) : []),
-    ...(told.length ? [items(told)] : []), ...(foot ? [small(foot)] : []), ...(own.length ? [buttons(own)] : []), ...(below.length ? [buttons(below, true)] : []),
+    ...(told.length ? [items(told)] : []), ...[foot, open?.foot].filter(Boolean).map(small), ...(ways.length ? [buttons(ways)] : []), ...(own.length ? [buttons(own)] : []), ...(below.length ? [buttons(below, true)] : []),
   ]; } });
   hint();
 };
@@ -75,12 +76,12 @@ const picked = (it) => {
   const note = it && NOTES.find((n) => n.building === it.id);
   if (note) return warn(note);
   if (!it) return quiet();
-  const known = it.edit?.name ?? it.facts?.name ?? it.business?.name, i = SIGHTS.findIndex((s) => s.ids.includes(it.id)), sight = SIGHTS[i], [address, link, made] = names[it.id] ?? [], height = it.edit?.facts?.height?.value;
+  const known = it.edit?.name ?? it.facts?.name ?? it.business?.name, i = SIGHTS.findIndex((s) => s.ids.includes(it.id)), sight = SIGHTS[i], [address, page, made, hours] = names[it.id] ?? [], height = it.edit?.facts?.height?.value;
   // A theme may know more about it, such as why it is a monument.
   const thing = knowing.house(it.id), { name, note: text, rows = [], foot } = thing ? knowing.card(thing, city, {}) : {};
   // Most houses have no name, and who lives there is nobody's business. How high they are answers the tap all the same.
   inform({
-    name: known ?? name ?? (it.edit ? "Haus" : "Gebäude"), what: sight?.text ?? sight?.line ?? text, link: sight?.link ?? link, foot,
+    name: known ?? name ?? (it.edit ? "Haus" : "Gebäude"), what: sight?.text ?? sight?.line ?? text, link: sight?.link, website: sight?.link ? null : page, hours: hours && { hours }, foot,
     rows: [...(address ? [["Adresse", address]] : []), ...(height ? [["Höhe", `${number(height, 1)} m`]] : it.tall > 1.5 ? [["Höhe", `etwa ${number(it.tall)} m`]] : []), ["Form", made ?? it.edit?.made ?? "vereinfacht"], ...rows],
     ...(known && { spot: { at: it.at ?? it.business.at, i } }), more: thing ? [closer(knowing, thing)] : [],
   });
@@ -624,15 +625,17 @@ const choose = (h) => {
   $("q").value = h.name; $("q").blur();
   const n = active?.places?.indexOf(h) ?? -1;
   if (n >= 0) aim(n);
-  const halt = h.kind === "Haltestelle", note = NOTES.find((n) => n.name === h.name && n.kind === h.kind);
+  const halt = h.kind === "Haltestelle", bare = halt || /^Straße/.test(h.kind), note = NOTES.find((n) => n.name === h.name && n.kind === h.kind);
   city.point(halt || n >= 0 ? null : [h.lat, h.lon], h.name);
   const spot = { at: [h.lat, h.lon], far: h.far }, pose = viewOf(spot);
-  glide(halt || /^Straße/.test(h.kind) ? pose : raised(pose), () => { if (!halt) return; const all = city.buses(), found = all?.stops.find((s) => s.name === h.name); if (!found) return; all.open({ stop: found.stop }); if ([document.body, canvas()].includes(document.activeElement)) all.enter(); });
   // The card of a stop hangs over the map, and a street has nothing to tell, so the map stays free.
-  if (!note && (halt || /^Straße/.test(h.kind))) { if (!wide.matches) sheet.close(); return toMap(); }
-  // What people searched for belongs to the places, even if a theme was open before.
-  sheet.base(ORTE);
-  if (note) warn(note); else inform({ name: h.name, spot, notice: h.until && `Nur noch bis ${inWords(h.until)}`, what: [h.label ?? h.kind, h.info].filter(Boolean).join(". ") });
+  if (bare && !note) { if (!wide.matches) sheet.close(); toMap(); } else {
+    // What people searched for belongs to the places, even if a theme was open before.
+    sheet.base(ORTE);
+    if (note) warn(note); else inform({ name: h.name, spot, notice: h.until && `Nur noch bis ${inWords(h.until)}`, what: [h.what ?? h.label ?? h.kind, h.info].filter(Boolean).join(". "), website: h.website, hours: h.hours && h });
+  }
+  // By now the card says how much room is left above it.
+  glide(bare ? pose : raised({ down: frame().down, ...pose }), () => { if (!halt) return; const all = city.buses(), found = all?.stops.find((s) => s.name === h.name); if (!found) return; all.open({ stop: found.stop }); if ([document.body, canvas()].includes(document.activeElement)) all.enter(); });
 };
 $("q").addEventListener("focus", () => { hint(); delve(); wanted().catch(() => {}); $("q").select(); void look(); });
 $("q").addEventListener("input", look);

@@ -7,7 +7,7 @@
 // opens only as high as its first lines, and `tall` is true once someone pulled it up. A list to choose from is `full`: it
 // takes all the room below the search. `shows` names other pages whose news
 // belong on it too.
-import { $, badge, focusOn, icon, make, number, refill } from "./bau.js";
+import { $, badge, focusOn, icon, link, make, number, refill } from "./bau.js";
 
 /** The same widths as in karte.css. */
 export const wide = matchMedia("(min-width:900px),(orientation:landscape) and (max-height:520px) and (min-width:560px)");
@@ -242,5 +242,5 @@ export const slider = ({ label, steps, at, shown = steps[at].name, change, marks
 };
 /** One of several names to choose from, for more than fit beside each other. `at` is the place of the one that is chosen. */
 export const picker = ({ label, names, at, change }) => { const box = make("select", "", { onchange: () => change(box.selectedIndex) }); box.setAttribute("aria-label", label); box.append(...names.map((name) => make("option", name))); box.selectedIndex = box.dataset.at = at; return box; };
-/** A row of buttons of the same width, or with `wrap` two in each row once there are more. One without a name is only as wide as its icon, and `label` says what it does. */
-export const buttons = (list, wrap = false) => { const box = make("div", "", { className: wrap && list.length > 2 ? "pair wrap" : "pair" }); for (const { name, label, icon: sign, press, pressed, disabled = false } of list) { const b = make("button", name, { onclick: press, disabled }); if (sign) b.prepend(icon(sign)); if (label) { b.title = label; b.setAttribute("aria-label", label); b.className = "slim"; } if (pressed !== undefined) b.setAttribute("aria-pressed", pressed); box.append(b); } return box; };
+/** A row of buttons of the same width, or with `wrap` two in each row once there are more. One without a name is only as wide as its icon, and `label` says what it does. One with an `href` is a link, and `lead` marks the one that most people want. */
+export const buttons = (list, wrap = false) => { const box = make("div", "", { className: wrap && list.length > 2 ? "pair wrap" : "pair" }); for (const { name, label, icon: sign, press, pressed, href, lead, disabled = false } of list) { const b = href ? link(name, href) : make("button", name, { onclick: press, disabled }); if (lead) b.className = "lead"; if (sign) b.prepend(icon(sign)); if (label) { b.title = label; b.setAttribute("aria-label", label); b.className = "slim"; } if (pressed !== undefined) b.setAttribute("aria-pressed", pressed); box.append(b); } return box; };

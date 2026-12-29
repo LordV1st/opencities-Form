@@ -31,6 +31,16 @@ test("a shop stays open until the first gap between its hours", () => {
   assert.deepEqual(at("Su 20:00-02:00; Mo 02:00-04:00", 6, 22), { open: true, at: 4 * 60 });
   assert.deepEqual(at("00:00-12:00,12:00-24:00", 0, 10), { open: true });
 });
+test("after a comma, more hours of a day add to those before", () => {
+  const shop = "Mo-Fr 09:00-12:30, Mo,Tu,Th,Fr 15:00-18:00, Sa 09:00-13:00";
+  assert.deepEqual(readHours(shop)[0], [[540, 750], [900, 1080]]);
+  assert.deepEqual(readHours(shop)[2], [[540, 750]]);
+  assert.deepEqual(at(shop, 0, 10), { open: true, at: 750 });
+  assert.deepEqual(readHours("Mo-Fr 09:00-12:30; Mo 15:00-18:00")[0], [[900, 1080]]);
+  assert.deepEqual(readHours("Mo-Sa 09:00-12:30, We off")[2], []);
+  assert.deepEqual(readHours('Mo-Sa 09:00-12:30; PH "See the website."')[0], [[540, 750]]);
+  assert.deepEqual(readHours("PH,Su-Th 11:00-23:00; Fr,Sa 11:00-24:00")[6], [[660, 1380]]);
+});
 test("hours that aren't fully understood claim nothing", () => { for (const h of ["by appointment", "Mo-Fr 11:30+", "Mar-Oct Mo-Su 12:00-22:00", "", "off"]) assert.equal(readHours(h), null, h); });
 test("the time is the place's own", () => assert.deepEqual(nowIn("America/Chicago", new Date("2026-12-24T03:30:00Z")), [2, 21 * 60 + 30]));
 
