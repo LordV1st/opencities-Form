@@ -133,7 +133,7 @@
       "gbif": 2492462,
       "known": { "by": ["wiki", "nabu"], "text": "Kehle, Stirn und Brust sind orangerot, bei Männchen und Weibchen gleich. Das Rotkehlchen hüpft in kleinen Sprüngen über den Boden und singt sogar im Winter." },
       "note": "Modell von Nestaeric, von Hand gebaut und hier überarbeitet, kein Scan eines echten Tiers. Haltung, Farben und Größe sind geschätzt.",
-      "scan": { "name": "Nestaeric", "link": "https://sketchfab.com/3d-models/eurasian-robin-free-download-1fe1c2ba2c854eaca7703cce3c296b57", "license": "CC BY 4.0" },
+      "scan": { "made": true, "name": "Nestaeric", "link": "https://sketchfab.com/3d-models/eurasian-robin-free-download-1fe1c2ba2c854eaca7703cce3c296b57", "license": "CC BY 4.0" },
       "look": 0.09,
       "facts": [["Länge", "etwa 14 Zentimeter"], ["Gewicht", "15 bis 18 Gramm"], ["Nahrung", "Insekten, Spinnen, Würmer, Schnecken"], ["Gesang", "fast das ganze Jahr"], ["Modell", "nachgebaut"]],
       "spots": [

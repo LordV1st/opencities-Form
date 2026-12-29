@@ -1450,6 +1450,17 @@ if (what === "tiere") {
   await shot(`${device}-rundum`);
   expect(asked.filter((f) => f.endsWith(".glb")).length === 1, `The window loads ${asked.filter((f) => f.endsWith(".glb"))}`);
   await press("#round-shut");
+  // On a small phone the card gives way, so that the city still shows above it.
+  if (device === "handy") {
+    await page.setViewportSize({ width: 360, height: 600 });
+    await press("#back");
+    await named("Turmfalke");
+    await says("Turmfalke", "On a small phone");
+    await wait(2500);
+    await shot(`${device}-klein`);
+    const [far, free] = await page.evaluate(() => [window.oelde.gaze().goal.distance, document.querySelector("#sheet").getBoundingClientRect().top - document.querySelector("#over").getBoundingClientRect().bottom]);
+    expect(far < 60_000 && free > 120, `On a small phone, the city is seen from ${Math.round(far / 1000)} km away, in ${Math.round(free)} pixels above the card`);
+  }
   await press("#chips [aria-label='Tiere ausschalten']");
   await settled(0);
   await finish();

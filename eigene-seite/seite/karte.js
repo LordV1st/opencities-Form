@@ -179,7 +179,13 @@ const nextOf = (theme, wanted) => goTo(theme.next(city, theme.mine && mine?.at ?
 const come = async (theme, id, { still = () => true, most = Infinity } = {}) => {
   const to = await theme.visit(city, id, () => frame(true));
   if (!to || !still()) return;
-  if (to.opens) { answer = null; cardFor(theme, to.opens); const room = frame(); return goTo({ pose: { down: room.down, ...to.poseIn(room) } }); }
+  if (to.opens) {
+    answer = null; cardFor(theme, to.opens);
+    // On a small phone the whole card would leave hardly anything of the map.
+    if (frame().free < 0.25) sheet.lower();
+    const room = frame();
+    return goTo({ pose: { down: room.down, ...to.poseIn(room) } });
+  }
   goTo(to.pose?.distance > most ? { ...to, pose: { ...to.pose, distance: most } } : to);
 };
 /** The same for what people chose from a list. */
