@@ -33,13 +33,13 @@ const start = async (city, to) => {
 
 /** A ride in a train or a bus by the timetable, or in one of the cars on the motorway. */
 export const mit = {
-  id: "mit", name: "Mitfahren", short: "Mitfahren", group: "unterwegs", icon: "i-wheel", color: "#9b1c31",
+  id: "mit", name: "Mitfahren", group: "erleben", icon: "i-wheel", color: "#9b1c31",
   line: "Im Zug, im Bus oder auf der A2", words: ["Zug fahren", "Bus fahren", "Auto fahren", "Führerstand", "Lokführer", "Cockpit", "Fahrt", "Autobahn", "Simulator"], layer: "rails",
   on() {},
   off() { turn++; leave(); },
   near: ({ count, distance }) => (distance < 900 && count([{ at: BAHNHOF }], 250) ? 0.8 : 0),
   over: () => ({ at: BAHNHOF, facing: 20, distance: 330, rise: 0.5, lift: 5 }),
-  now: () => trip?.short ?? mit.short,
+  now: () => trip?.short,
   panel(city, helpers) {
     page = helpers;
     const all = ridesOf(city), still = calm();

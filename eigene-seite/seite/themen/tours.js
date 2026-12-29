@@ -28,8 +28,8 @@ export const found = ({ routes, nodes }) => [
 
 let kind = "bike";
 export const tours = {
-  id: "tours", name: "Rad und Wandern", short: "Touren", group: "unterwegs", icon: "i-tour", color: "#2e7d32",
-  line: "Routen und Knotenpunkte", words: ["Radwege", "Radtouren", "Radfahren", "Fahrradtouren", "Fahrradwege", "Wanderwege", "Wanderweg", "Wandern", "Knotenpunkte", "Spaziergang"], layer: "trails", taps: "onTrail",
+  id: "tours", name: "Rad und Wandern", group: "alltag", icon: "i-tour", color: "#2e7d32",
+  line: "Routen und Knotenpunkte", words: ["Touren", "Radwege", "Radtouren", "Radfahren", "Fahrradtouren", "Fahrradwege", "Wanderwege", "Wanderweg", "Wandern", "Knotenpunkte", "Spaziergang"], layer: "trails", taps: "onTrail",
   on: (city) => city.trails({ show: kind }),
   off: (city) => city.trails({ show: null }),
   // People can go along a route on foot.

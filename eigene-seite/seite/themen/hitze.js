@@ -30,7 +30,7 @@ const turn = (from) => {
 
 /** How hot a summer day feels and how far the night cools the town, from the climate model of the state. It holds for fields of 25 meters and never for a single house. */
 export const hitze = {
-  id: "hitze", name: "Hitzetag", short: "Hitzetag", group: "energie", icon: "i-heat", color: "#b0213f",
+  id: "hitze", name: "Hitzetag", group: "natur", icon: "i-heat", color: "#b0213f",
   line: "Wo es heiß wird und wo kühl bleibt", words: ["Hitze", "Sommertag", "Sommer", "Klimaanalyse", "Temperatur", "Schatten", "Abkühlung", "Kühle Orte", "Kaltluft", "Tropennacht", "Wärme"], layer: "city", taps: "onWash",
   async on(city) { on = true; await lay(city); if (on) turn(); },
   off(city) { on = false; time = day = 0; heat = null; halt(); void city.wash({ picture: null }); },

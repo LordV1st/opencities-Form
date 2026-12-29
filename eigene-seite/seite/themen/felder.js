@@ -4,7 +4,7 @@ const SEASONS = [["spring", "Mai"], ["summer", "Juli"], [null, "Luftbild"]];
 const CROPS = { wheat: "Weizen", barley: "Gerste", rye: "Roggen und Triticale", oats: "Hafer", maize: "Mais", rape: "Raps", beet: "Rüben", potato: "Kartoffeln", bean: "Bohnen und Erbsen", ley: "Ackergras und Klee", meadow: "Wiesen und Weiden", flowers: "Blühflächen", fallow: "Brache und Randstreifen", vegetable: "Gemüse und Erdbeeren", asparagus: "Spargel", orchard: "Obstbäume", berries: "Beeren", nursery: "Baumschulen", firs: "Weihnachtsbäume", coppice: "Schnellwachsende Hölzer" };
 
 export const felder = {
-  id: "felder", name: "Felder", short: "Felder", group: "energie", icon: "i-field", color: "#6b7a12",
+  id: "felder", name: "Felder", group: "natur", icon: "i-field", color: "#6b7a12",
   line: "Was wo wächst, im Mai und im Juli", words: ["Landwirtschaft", "Acker", "Getreide", "Ernte", ...Object.values(CROPS).flatMap((c) => c.split(" und "))], layer: "fields", taps: "onField",
   // The fields belong to the ground and are always there. The theme says what their colors mean.
   on() {}, off() {},

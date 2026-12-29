@@ -9,7 +9,7 @@ const SMALL = ["Pixel", "Samtholz"];
 const goes = (to) => { const towns = [...new Set(to.map(town))].filter((t) => t !== "Oelde" && !SMALL.includes(t)); return towns.length ? towns.slice(0, 3).join(", ") : "in Oelde"; };
 
 export const bus = {
-  id: "bus", name: "Busse und Bahn", short: "Busse", group: "unterwegs", icon: "i-bus", color: "#6a3d9a",
+  id: "bus", name: "Busse und Bahn", short: "Busse", group: "alltag", icon: "i-bus", color: "#6a3d9a",
   line: "Linien, Haltestellen und Fahrplan", words: ["Buslinien", "Linien", "Zug", "Züge", "Fahrplan", "Abfahrt", "ÖPNV", "Nahverkehr", "RVM"], layer: "buses",
   on: (city) => city.busLines(shown === true ? true : [shown]),
   off: (city) => { shown = true; city.busLines(false); },

@@ -16,7 +16,7 @@ const facing = (city, { at: spot, way, tall, snow }, room) => standing({ at: spo
 
 /** How warm each year was since 1881, as pillars on the market square. The numbers come from the grids of the weather service, so they are worked out from stations around and not measured here. */
 export const klima = {
-  id: "klima", name: "Klima seit 1881", short: "Klima", group: "energie", icon: "i-stripes", color: "#a3341f",
+  id: "klima", name: "Klima seit 1881", short: "Klima", group: "natur", icon: "i-stripes", color: "#a3341f",
   line: "Für jedes Jahr eine Stele am Marktplatz", words: ["Klima", "Klimastreifen", "Klimawandel", "Erwärmung", "Jahresmittel", "Temperatur", "Wetter früher", "Hitze", "Heiße Tage", "Frost", "Schnee", "Regen", "Stelen"], layer: "city", taps: "onPillar",
   // Whoever starts to walk goes along the pillars.
   stays: true,

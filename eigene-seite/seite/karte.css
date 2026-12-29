@@ -58,6 +58,7 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 #hits li[aria-selected=true],#hits li:hover{background:#ffe3a1}
 #hits li[aria-selected=true]{box-shadow:inset 4px 0 0 var(--brick)}
 #hits li.none{display:block;cursor:default;background:none}
+#hits.offers::before{content:"Vorschläge";display:block;padding:7px 10px 3px;font-size:14px;font-weight:600;color:#6b4a43}
 #chips{display:flex;gap:6px;max-width:100%;align-items:center}
 #chips>*{flex:none}
 #chips button{display:flex;align-items:center;gap:5px;min-height:44px;padding:0 12px 0 9px;font-size:14.5px;border-radius:22px;background:var(--cream);color:var(--ink);box-shadow:var(--shade)}
@@ -268,9 +269,11 @@ body:has(#sheet.low:not([hidden])) #hint{top:calc(118px + env(safe-area-inset-to
 
 /* The sheet. */
 #sheet{grid-area:view;align-self:end;justify-self:center;z-index:6;display:flex;flex-direction:column;width:calc(100% - 16px);max-width:520px;max-height:calc(100% - 76px);margin:0 8px 8px;background:var(--cream);color:var(--ink);border-radius:16px;box-shadow:0 3px 18px #0006;overflow:hidden}
-#sheet:not(.card){max-height:min(64%,calc(100% - 76px))}
+#sheet:not(.card,.full){max-height:min(64%,calc(100% - 76px))}
 /* What a theme or a list shows is on the map, so its sheet opens with its first lines, and people pull it up for the rest. */
-#sheet.low:not(.card){max-height:clamp(176px,33%,264px)}
+#sheet.low:not(.card){max-height:clamp(var(--least,176px),33%,264px)}
+/* Colors below a slider need a bit more. */
+#sheet:has(.slider~.swatches>span){--least:222px}
 /* A theme that tells a story takes more, and always the same, so that the map above it stays where it is. */
 #sheet.low.roomy:not(.card){height:clamp(176px,46%,350px);max-height:none}
 /* A card leaves the map even more room: its first sentence is enough. */
@@ -279,13 +282,15 @@ body:has(#sheet.low:not([hidden])) #hint{top:calc(118px + env(safe-area-inset-to
 .low #page{overflow:hidden;touch-action:none;-webkit-mask-image:linear-gradient(#000 calc(100% - 30px),#0000);mask-image:linear-gradient(#000 calc(100% - 30px),#0000)}
 #pull svg{transition:transform .2s}
 #pull[aria-expanded=true] svg{transform:rotate(180deg)}
-#top{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;padding:4px 4px 0 16px;touch-action:none}
-#title{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;font-size:19px;line-height:1.2;overflow-wrap:anywhere;outline:none}
-#back,#close,#pull{background:none;color:var(--ink)}
-#close,#pull{grid-row:1;grid-column:3;padding:0;display:grid;place-items:center}
-#pull{grid-column:2}
-#back{grid-row:1;grid-column:1;justify-self:start;display:flex;align-items:center;gap:2px;margin-left:-12px;padding:0 10px 0 4px;color:var(--brick);font-size:15px}
-#back:not([hidden])~#title{grid-column:1/-1;min-height:34px;padding-bottom:2px}
+/* One row on a phone: the way back as a mere arrow, the title and the buttons. The bar in the middle says that a finger can pull the sheet. */
+#top{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;padding:6px 4px 0 16px;touch-action:none}
+#top::before{content:"";position:absolute;left:50%;top:5px;width:36px;height:4px;margin-left:-18px;border-radius:2px;background:#cdb591}
+#title{grid-row:1;grid-column:2;display:flex;align-items:center;gap:10px;margin:0;min-height:44px;font-size:19px;line-height:1.2;overflow-wrap:anywhere;outline:none}
+#back,#close,#pull{grid-row:1;padding:0;display:grid;place-items:center;background:none;color:var(--ink)}
+#close{grid-column:4}
+#pull{grid-column:3}
+#back{grid-column:1;margin-left:-12px;color:var(--brick);font-size:15px}
+#back span{display:none}
 #page{padding:2px 16px 16px;overflow-y:auto;overscroll-behavior:contain}
 #page>*{margin:10px 0 0}
 #page>:first-child{margin-top:2px}
@@ -296,7 +301,7 @@ body:has(#sheet.low:not([hidden])) #hint{top:calc(118px + env(safe-area-inset-to
 .badge{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:9px;color:#fff}
 .badge svg{width:22px;height:22px}
 #title .badge{width:30px;height:30px}
-#page button,#page .list>a{background:#f3e3cb;color:var(--ink)}
+#page button,#page .list>a,#page .pair>a{background:#f3e3cb;color:var(--ink)}
 /* The ring says it too, for those who hardly see gold beside beige. */
 #page button[aria-pressed=true]{background:var(--gold);box-shadow:inset 0 0 0 2px var(--ink)}
 .tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -308,13 +313,18 @@ body:has(#sheet.low:not([hidden])) #hint{top:calc(118px + env(safe-area-inset-to
 .list{display:grid;gap:6px}
 .list>*{display:block;min-height:50px;padding:8px 12px;border-radius:10px;text-align:left;font-weight:600;line-height:1.25;text-decoration:none}
 /* On a phone names are enough to choose from. The card tells the rest. */
-@media (max-width:559px){.tiles .line,.two small{display:none}.list.two{grid-template-columns:1fr 1fr}.list.two>*{display:flex;align-items:center;min-height:46px;padding:4px 12px;font-size:15px}#credit .more{display:none}#credit .less{display:inline}}
-@media (max-height:520px) and (max-width:899px){#credit .more{display:none}#credit .less{display:inline}}
+@media (max-width:559px){.tiles .line,.two small{display:none}.list.two{grid-template-columns:1fr 1fr}.list.two>*{display:flex;align-items:center;min-height:46px;padding:4px 12px;font-size:15px}}
+/* One line for the sources, so that the map gets the rest. The page behind "Quellen" names them all. */
+@media (max-width:559px),(max-height:520px){#credit :is(.most,.more){display:none}}
+@media (max-width:359px),(orientation:landscape) and (max-height:520px) and (min-width:560px) and (max-width:620px){#credit{padding:0 6px;font-size:11.5px;word-spacing:-1px}#credit a[target]::after{content:"";content:"" / " (öffnet einen neuen Tab)";margin:0}}
 .kinds{display:flex;flex-wrap:wrap;gap:8px}
 .pair{display:flex;gap:8px}
-.pair button{flex:1 1 0;padding:4px 8px;font-size:15px;line-height:1.2}
+.pair>*{flex:1 1 0;padding:4px 8px;font-size:15px;line-height:1.2}
+/* A link among buttons looks like one, and the one that most people want stands out. */
+.pair>a{display:grid;grid-auto-flow:column;place-content:center;align-items:center;min-height:44px;border-radius:10px;font-weight:600;text-decoration:none}
+#page .pair>.lead{background:var(--brick);color:var(--cream)}
 /* A long word takes its room from the short ones beside it. */
-.pair button:not(.slim){min-width:min-content}
+.pair>:not(.slim){min-width:min-content}
 .pair svg{width:20px;height:20px;margin-right:6px;vertical-align:-4.5px}
 .pair .slim{flex:none;width:44px;padding:0}
 .pair.wrap{flex-wrap:wrap}
@@ -331,8 +341,9 @@ body:has(#sheet.low:not([hidden])) #hint{top:calc(118px + env(safe-area-inset-to
 .many i{grid-row:1/3;min-width:30px;height:30px;padding:0 4px;border-radius:15px;background:#f3c56b;color:#102638;font:700 14px/30px system-ui,sans-serif;text-align:center}
 .many small{grid-column:2}
 /* The slider reaches from the middle of its first step to the middle of its last, so the names below it stand where the thumb stops. */
-.step{display:grid;grid-template-columns:auto 1fr auto;align-items:center}
-.step b{text-align:center;font-size:24px;line-height:1.2;font-variant-numeric:tabular-nums}
+.step{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center}
+.step b{text-align:center;font-size:24px;line-height:1.2;font-variant-numeric:tabular-nums;-webkit-hyphens:auto;hyphens:auto;overflow-wrap:anywhere}
+@media (max-height:520px) and (max-width:899px){.step b{font-size:17px}}
 .step button{font-size:22px;line-height:1;padding:0 0 3px}
 .step .slim{display:grid;place-items:center;padding:0}
 .flip svg{transform:scaleX(-1)}
@@ -364,7 +375,9 @@ body:has(#sheet.low:not([hidden])) #hint{top:calc(118px + env(safe-area-inset-to
 .swatches:has(>:last-child:nth-child(6)){grid-template-columns:repeat(3,1fr)}
 .swatches:has(>:nth-child(4):last-child){grid-template-columns:repeat(4,1fr)}
 .swatches>*{display:grid;align-content:center;justify-items:center;gap:4px;min-height:46px;padding:0;font-size:12.5px;line-height:1.1;font-weight:600;border-radius:8px;white-space:nowrap}
-.swatches:has(>:nth-child(6):last-child){grid-template-columns:repeat(6,1fr)}
+.swatches:has(>:nth-child(6):last-child){grid-template-columns:repeat(6,auto)}
+/* Nobody taps these, so they need less room. */
+.swatches>span{min-height:36px}
 .swatches i{width:calc(100% - 12px);height:14px;border-radius:4px;border:1px solid #6b4a43}
 .states{list-style:none;padding:0}
 .states li{display:flex;align-items:center;gap:9px;padding:3px 0;font-size:15px;line-height:1.25}
@@ -455,7 +468,7 @@ dd{margin:0}
 
 
 /* Where the sheet fills the place it gets. */
-@media (min-width:900px),(orientation:landscape) and (max-height:520px) and (min-width:560px),(max-width:559px) and (max-height:420px){#sheet,#sheet:not(.card),#sheet.low:not(.card),#sheet.low.card{align-self:stretch;width:100%;max-width:none;height:auto;max-height:none;margin:0;border-radius:0}}
+@media (min-width:900px),(orientation:landscape) and (max-height:520px) and (min-width:560px),(max-width:559px) and (max-height:420px){#sheet,#sheet:not(.card,.full),#sheet.low:not(.card),#sheet.low.card{align-self:stretch;width:100%;max-width:none;height:auto;max-height:none;margin:0;border-radius:0}#top::before{display:none}}
 /* A computer, and a phone held sideways: the menu and the sheet stand beside the map. */
 @media (min-width:900px),(orientation:landscape) and (max-height:520px) and (min-width:560px){
   body{grid-template:"head view" auto "menu view" auto "sheet view" minmax(0,1fr) "sheet credit" auto/var(--side) minmax(0,1fr);--side:340px}
@@ -474,7 +487,13 @@ dd{margin:0}
   #sky :is(h2,p){white-space:normal}
   #sky h2{font-size:20px}
   .tiles{grid-template-columns:1fr}
-  #top{padding-top:8px;touch-action:auto}
+  /* Here the way back has a row and a name of its own. */
+  #top{grid-template-columns:minmax(0,1fr) auto;padding-top:8px;touch-action:auto}
+  #title{grid-column:1}
+  #close{grid-column:2}
+  #back{grid-column:1;justify-self:start;display:flex;align-items:center;gap:2px;padding:0 10px 0 4px}
+  #back span{display:inline}
+  #back:not([hidden])~#title{grid-row:2;grid-column:1/-1;min-height:34px;padding-bottom:2px}
   #over{gap:10px}
   #find{flex:0 1 360px}
   #toast{bottom:117px}
@@ -506,22 +525,25 @@ dd{margin:0}
 }
 /* Beside the large small map. */
 @media (min-width:900px) and (max-height:520px){.roams{--moves:224px}}
-/* Three in a row, so that they end below the search and above the edge. */
-@media (orientation:landscape) and (max-height:520px) and (min-width:560px),(orientation:portrait) and (max-height:720px) and (pointer:coarse){
+/* Fingers zoom by themselves, so "Näher heran" and "Weiter weg" wait here too. Three in a row, or four on a phone held sideways, below the search and above the edge. */
+@media (pointer:coarse) and (max-width:899px){#tools{justify-items:end}#looks{grid-template-columns:repeat(3,auto)}#in,#out{height:52px!important}}
+@media (pointer:coarse) and (max-width:899px) and (orientation:landscape) and (max-height:520px){#looks{grid-template-columns:repeat(4,auto)}}
+/* A low window with a mouse: three in a row beside the others. */
+@media (orientation:landscape) and (max-height:520px) and (min-width:560px) and (pointer:fine){
   #tools.open{grid-template-columns:auto auto}
   #tools.open #looks{grid-row:1/5;grid-column:1;grid-template-columns:repeat(3,auto);align-content:end}
-  #tools.open #peek:not([hidden])~#looks{grid-row:1/6}
 }
 /* A large phone held sideways shows all of them at any time. */
-@media (min-width:900px) and (max-height:600px){#tools{grid-template-columns:auto auto}#tools #looks{grid-row:1/5;grid-column:1;grid-template-columns:repeat(3,auto);align-content:end}}
-/* On a small phone held sideways, the lights share their corner with the weather and the hint. While the lights are open, it is theirs. */
-@media (orientation:landscape) and (max-height:520px) and (min-width:560px) and (max-width:700px){#tools.open~:is(#weather,#hint){visibility:hidden}}
 /* On a low screen, four buttons in a column would reach the small map. */
 @media (max-height:520px){#moves{grid-auto-columns:1fr}#down{grid-area:1/1}#gaze{grid-area:2/1}#hover{grid-area:1/2}#jump{grid-area:2/2}}
-/* On a wider one, only the hint reaches below the buttons. */
-@media (orientation:landscape) and (max-height:520px) and (min-width:701px) and (max-width:899px){#tools.open~#hint{visibility:hidden}}
+@media (min-width:900px) and (max-height:600px){#tools{grid-template-columns:auto auto}#tools #looks{grid-row:1/5;grid-column:1;grid-template-columns:repeat(3,auto);align-content:end}.shoots #tools~#hint{right:210px;max-width:calc(100% - 220px)}}
+/* What the hint says is done by whoever opens the buttons, and it would lie over them. */
+@media (orientation:landscape) and (max-height:520px) and (min-width:560px) and (max-width:899px){#tools.open~#hint{visibility:hidden}}
+/* On a small phone held sideways, the lights share their corner with the weather. While they are open, it is theirs. */
+@media (orientation:landscape) and (max-height:520px) and (min-width:560px) and (max-width:700px){#tools.open~#weather{visibility:hidden}}
 /* A small phone: the buttons still end above the edge. */
 @media (orientation:portrait) and (max-height:620px),(orientation:landscape) and (max-height:370px) and (min-width:560px){#tools{gap:5px}#tools button{height:44px!important}#tools svg{width:20px;height:20px}#looks{gap:5px}}
+@media (pointer:coarse) and (max-height:620px) and (max-width:899px){#looks{margin-top:5px}}
 /* Where six colors or the columns of a table have no room beside each other. */
 @media (max-width:359px),(orientation:landscape) and (max-height:520px) and (min-width:560px){
   .swatches:has(>:nth-child(6):last-child){grid-template-columns:repeat(3,1fr)}
@@ -547,9 +569,9 @@ dd{margin:0}
 @media not all and (any-pointer:coarse){.touch{display:none}}
 @media not all and (any-hover:hover){.mouse{display:none}}
 /* Whoever steers with a mouse has the arrow keys, so the round pad would only be in the way. */
-@media (hover:hover) and (pointer:fine){#pad{display:none!important}.touch{order:2}#page button:hover,#page .list>a:hover{background:#ffe3a1}}
+@media (hover:hover) and (pointer:fine){#pad{display:none!important}.touch{order:2}#page button:hover,#page .list>a:hover,#page .pair>a:hover{background:#ffe3a1}}
 /* The small map leaves no room there for both buttons in a row. */
 @media (max-width:359px){#leave{flex-direction:column;align-items:flex-start}#street{top:calc(114px + env(safe-area-inset-top))}}
-@media (max-width:360px){#menu button{font-size:13px}.tiles button{font-size:14px;gap:7px}.tiles .badge{width:28px;height:28px}}
+@media (max-width:360px){#sheet:has(.picks~.swatches){--least:208px}.step b{font-size:20px}#menu button{font-size:13px}.tiles button{font-size:14px;gap:7px}.tiles .badge{width:28px;height:28px}}
 @media (prefers-reduced-motion:reduce){.wheel{animation-duration:4s}#here svg{animation:none!important}#poster,#toast{transition:none}}
 @media (prefers-reduced-motion:no-preference){#sheet{animation:rise .22s ease-out}@keyframes rise{from{transform:translateY(24px);opacity:.4}}}
