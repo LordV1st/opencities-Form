@@ -22,6 +22,7 @@ import { discreet, FIRM, isHome, livedHouses, livedOf, streetsOf } from "./haeus
 import { added, besides, correct, moved, renamed, roofless, sought } from "./korrigieren.mjs";
 import { SOURCES } from "./live/quellen.js";
 import { madeFrom, MONUMENT_PHOTOGRAPHERS, photographersOf, REBUILT, tappable } from "./nachgebaut.mjs";
+import { schoolsOf, SITES } from "./schulen.mjs";
 import { inWords, monthOf, number, together } from "./seite/bau.js";
 import { EACH } from "./seite/einwohner.js";
 import { GROUND, REACH, SNOW, SWING } from "./seite/klima.js";
@@ -74,6 +75,9 @@ writeFileSync(join(to, "street.json"), JSON.stringify({ ...street, shops: correc
 // Houses that the map doesn't have yet get a name, and a tap on them opens it.
 for (const a of added) facts[a.model] = { name: a.name };
 for (const f of ["scene.json", ...readdirSync(join(to, "squares"), { recursive: true }).filter((f) => f.endsWith(".json")).map((f) => join("squares", f))]) { const text = read(join(to, f)), given = tappable(text, added); if (given !== text) writeFileSync(join(to, f), given); }
+// How many learn at each school. A school that the map only knows by its grounds gets its name here, so that a tap on the building says which one it is.
+const taught = json(join(here, "schulen.json")), schools = schoolsOf(taught);
+for (const { place, houses } of SITES) for (const id of houses) if (!edits.buildings[id]?.name && !facts[id]?.name) facts[id] = { ...facts[id], name: place };
 writeFileSync(join(to, "facts.json"), JSON.stringify(facts));
 // Browsers keep the files of the squares for a year, so their folder gets a new name along with what was written into them.
 if (added.length) {
@@ -100,8 +104,10 @@ for (const a of added) names[a.model] = { address: a.address, made: a.made };
 for (const { building, address, website } of sought) if (address && !home(building) && !secret(building)) names[building] = { ...known({ address, website }), ...names[building] };
 // The card of any other 3D model only says that it is one.
 for (const id of drawn) if (/^[wr]\d/.test(id)) names[id] ??= { made: REBUILT };
+for (const [id, card] of Object.entries(schools.houses)) names[id] = { ...names[id], ...card };
 
 // The search and its cards know the same about shops and other places.
+for (const p of list.orte) if (p[1] === "Schule") p[5] = { ...p[5], ...schools.places[p[0]] };
 const places = informed([...list.orte, ...besides(extras)], correct(street.shops), Object.entries(names).map(([id, it]) => ({ ...it, name: facts[id]?.name ?? edits.buildings[id]?.name })));
 
 // How much solar power each roof could give, laid on the roofs that the map has now. Only its theme loads the file.
@@ -213,6 +219,7 @@ const census = json(join(here, "baualter.json"));
 sources.push(`<li>${link("https://www.destatis.de/DE/Themen/Gesellschaft-Umwelt/Bevoelkerung/Zensus2022/_inhalt.html", `© ${census.source}, 2025`)}: Alter der Wohnhäuser in Feldern von 100 mal 100 Metern, Stand ${inWords(census.counted)}. Daten verändert: auf Oelde zugeschnitten, die Jahre ab 2010 zusammengefasst und je Feld die häufigste Zeit als Farbe gezeigt. Lizenz: ${LICENSES["Datenlizenz Deutschland Namensnennung 2.0"]}</li>`);
 const living = json(join(here, "einwohner.json"));
 sources.push(credit({ name: `© ${living.source}, 2025`, url: "https://www.destatis.de/DE/Themen/Gesellschaft-Umwelt/Bevoelkerung/Zensus2022/_inhalt.html", license: "Datenlizenz Deutschland Namensnennung 2.0", used: `Zahl der Menschen, die in Feldern von 100 mal 100 Metern wohnen, Stand ${inWords(living.counted)}. Daten verändert: auf Oelde zugeschnitten und Felder mit höchstens ${living.few} Menschen zu einer Stufe zusammengefasst` }));
+sources.push(credit({ name: taught.source, url: taught.url, license: taught.license, used: `Wie viele Kinder und Jugendliche in den Schuljahren ${together(taught.years)} an jeder Schule lernten, abgerufen am ${inWords(taught.read)}. Daten verändert: auf Oelde und seinen Rand zugeschnitten, Zahlen der Standorte einer Schule zusammengezählt` }));
 sources.push(`<li>${link("https://www.opengeodata.nrw.de/produkte/umwelt_klima/energie/solarkataster/photovoltaik/", potential.source)}, Stand ${monthOf(`${potential.edition}-01`)}: Wie viel Solarstrom einzelne Dächer liefern könnten, berechnet aus einem Laserscan von ${potential.scanned}. Daten verändert: Umrisse vereinfacht und auf die Dächer dieser Karte gelegt, Zahlen gerundet, Nummern der Gebäude weggelassen. Lizenz: ${LICENSES["Datenlizenz Deutschland Zero 2.0"]}</li>`);
 const nature = json(join(here, "naturkalender.json")), [, , hazelThen, hazelNow] = nature.signs["hazel.bloom"];
 sources.push(`<li>${link("https://opendata.dwd.de/climate_environment/CDC/observations_germany/phenology/annual_reporters/", nature.source)}: Wann Pflanzen ${nature.years.join(" und ")} blühten, grün wurden und geerntet wurden, abgerufen am ${inWords(nature.read)}. Daten verändert: Orte im Umkreis von ${nature.reach} km ausgewählt, die Mitte ihrer Termine und Mittelwerte über viele Jahre berechnet. ${licensed(nature.license)}</li>`);
