@@ -1,6 +1,6 @@
 import { CLASS_STEP, DEPTHS, FLOOD_COLORS, FLOOD_SIZE, LIFT_STEP, TYPICAL } from "./flood-format.mjs";
 import { fog, opened, photo, sunlight } from "./shaders.ts";
-import { heaven, noise, ripples } from "./water-shaders.ts";
+import { heaven, noise } from "./water-shaders.ts";
 
 const color = (hex: string) => `vec3(${[1, 3, 5].map((i) => (parseInt(hex.slice(i, i + 2), 16) / 255).toFixed(3)).join(", ")})`;
 const list = (type: string, all: (number | string)[]) => `${type}[${all.length}](${all.map((n) => (typeof n === "number" ? n.toFixed(3) : n)).join(", ")})`;
@@ -10,6 +10,17 @@ const rising = /* glsl */ `
   uniform float uNow;
   const float SHADES = ${(255 / CLASS_STEP).toFixed(4)};
   float risen(vec2 rains) { return uNow < 1.0 ? rains.x - (1.0 - uNow) * ${(DEPTHS.length - 0.5).toFixed(1)} : mix(rains.x, rains.y, min(1.0, uNow - 1.0)); }
+`;
+
+/** Small waves that the wind pushes over still water, in three sizes. `waves` says how much there is of each, because one that is smaller than a dot of the picture has to fade. */
+const ripples = /* glsl */ `
+  vec3 waves;
+  float lake(vec2 p) {
+    float h = 0.5 * waves.x * soft2(p * 0.55 + vec2(uTime * 0.32, uTime * 0.18));
+    if (waves.y > 0.0) h += 0.3 * waves.y * soft2(p * vec2(1.5, 1.1) - vec2(uTime * 0.30, -uTime * 0.42));
+    if (waves.z > 0.0) h += 0.2 * waves.z * soft2(p * 3.4 + vec2(-uTime * 0.7, uTime * 0.5));
+    return h;
+  }
 `;
 
 export const floodVertex = /* glsl */ `

@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { Cloth, CUT, type Field, type FieldFile, holds, KIND, KINDS, readFields, STUBBLED, type Weave, WOODY } from "./field-shapes.ts";
 import { edgesOf } from "./field-edges.ts";
 import { plantsOf } from "./field-plants.ts";
-import { chosenFragment, chosenVertex, type Dress, fieldFragment, fieldVertex, plantFragment, plantVertex, ROWS, SEASONS, type Season, thingFragment, thingVertex } from "./field-shaders.ts";
+import { AMONG, chosenFragment, chosenVertex, COVERS, type Dress, fieldFragment, fieldVertex, plantFragment, plantVertex, ROWS, SEASONS, type Season, thingFragment, thingVertex } from "./field-shaders.ts";
 import { thingsOf } from "./field-things.ts";
 import type { Ground, Hills } from "./hills.ts";
 import { cutsOf, PARTS } from "./relief.ts";
@@ -109,6 +109,8 @@ export function fieldsOf({ file, ground, hills, scene, small, defines, uniforms,
     },
     /** The field at a spot, in meters east and south of the center. */
     at: (x: number, z: number) => (shown === null ? null : every.find((f) => holds(f, x, z)) ?? null),
+    /** Says for a spot how many meters of what stands there disappear between plants, as `fieldVertex` draws them close by, whenever it is asked. */
+    hides(x: number, z: number) { const f = every.find((f) => holds(f, x, z)); return () => { if (shown === null || !f) return 0; const { grow } = now[f.look]; return AMONG * grow.x * THREE.MathUtils.smoothstep(grow.y, ...COVERS); }; },
     /** Draws a line of light around a field, or takes it away. */
     choose(f: Field | null) {
       if (border) { drop(border); border = null; }

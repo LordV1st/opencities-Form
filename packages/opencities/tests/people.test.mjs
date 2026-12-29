@@ -7,7 +7,7 @@ import { wayOf } from "../src/engine/bus-times.ts";
 import { asideOf, barred, partiesOf, partyAt, STRAIGHT } from "../src/engine/passers.ts";
 import { bodyOf, CARRIES, NUMBERS, poseOf } from "../src/engine/people-pose.ts";
 import { bytesOf } from "../src/engine/pictures.ts";
-import { shapeOf, sizeOf } from "../src/engine/people.ts";
+import { shapeOf, sizeOf } from "../src/engine/skins.ts";
 import { BYTES as CREW_CLOSE } from "../src/engine/people/crew-close.ts";
 import * as crew from "../src/engine/people/crew.ts";
 import { BYTES as PASSERS_CLOSE } from "../src/engine/people/passers-close.ts";

@@ -257,8 +257,8 @@ def nut(p, n):
 
 def build(file, size=2048):
     empty()
-    skin = dressed(body(0.0007).mesh("body", 2), 42000, size, "fell", coat, 0.85, reach=0.0012, fine=fine, grit=0.0001)
-    bush = dressed(brush().mesh("brush", 1), 9000, 512, "schwanz", tail, 0.85, reach=0.0012)
+    skin = dressed(body(0.0007).mesh("body", 2), 42000, size, "fell", coat, 0.85, reach=0.0012, fine=fine, grit=0.0001, groom=0.4)
+    bush = dressed(brush().mesh("brush", 1), 9000, 1024, "schwanz", tail, 0.85, reach=0.0012, groom=0.5)
     # On the tail the hair stands off to all sides.
     furred(bush, tail, lying=False)
     shell = Flesh(NUT - 0.013, NUT + 0.013, 0.0004)

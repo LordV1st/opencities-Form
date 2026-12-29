@@ -10,21 +10,25 @@ const colorOf = (n) => STEPS.findLast(({ least }) => n >= least).color;
 
 /** The squares of 1 by 1 km that lie on the map, each with how often every animal was reported in it. */
 export const squaresOf = (file, map) => fieldsOf(file, map).map(({ values, ring }) => ({ ring, counts: Object.fromEntries(file.squares.map((id, i) => [id, values[i]])) }));
-/** The areas for `city.areas`. For one animal, the color says how often it was reported, and for several, how many of them were. */
+/** The areas for `city.areas`. For one animal, the color says how often it was reported, and for several, how many of them were. It gives way to whoever comes close, so that the animals on the map keep their own colors. */
 export const areasOf = (squares, animals) => squares.flatMap((square) => {
   const counts = animals.map(({ id }) => square.counts[id] ?? 0), n = counts.length > 1 ? counts.filter(Boolean).length : counts[0];
-  return n ? [{ ring: square.ring, color: colorOf(n), much: 0.5, line: colorOf(n), square }] : [];
+  return n ? [{ ring: square.ring, color: colorOf(n), much: 0.5, line: colorOf(n), yields: true, square }] : [];
 });
 
 const times = (n) => (n === 1 ? "1 Meldung" : `${number(n)} Meldungen`);
 /** Why the map keeps a place to itself. */
 const HIDDEN = "Wo genau, sagt die Karte nicht. So sucht niemand die Nester oder alten Bäume auf und stört die Tiere.";
-/** What the card of an animal says. The first of its facts is always how large it is. */
-export const cardOf = ({ name, latin, hidden, known, facts: [size], count, last }) => ({
+/** Nobody should take an animal on the map for one that somebody saw there. */
+const MADE = "Wo auf der Karte Tiere leben und wie viele, ist ausgedacht.", MADE_HIDDEN = `${MADE} Wo es sie wirklich gibt, bleibt geheim, damit niemand sie stört.`;
+/** What the card of an animal says, or of one that lives on the map (`here`). The first of its facts is always how large it is. */
+export const cardOf = ({ name, latin, hidden, known, facts: [size], count, last }, here) => ({
   name, note: known.text,
   rows: [["In Oelde", `${times(count)}, zuletzt ${last}`], ...(hidden ? [["Fundort", "nur „im Stadtgebiet“"]] : []), size, ["Wissenschaftlich", latin]],
-  foot: hidden ? HIDDEN : undefined,
+  foot: here ? (hidden ? MADE_HIDDEN : MADE) : hidden ? HIDDEN : undefined,
 });
+/** How to look at one that lives on the map: from where people see it best, and close enough to see even an insect. `ground` is how far the ground there lies over the ground around it, in meters, and `upright` says that the map is higher than wide. */
+export const closeOf = ({ at, high, size: [, long], facing }, ground, upright) => ({ at, facing, distance: Math.max(0.6, long * (upright ? 4.2 : 3)), rise: 0.24, lift: ground + high, down: 0.3 });
 /** What was reported in a square, most often first. `one` is the animal that people have chosen. */
 export const inSquare = ({ counts }, animals, one) => {
   const all = animals.filter(({ id }) => counts[id]).map((animal) => ({ animal, n: counts[animal.id] })).sort((a, b) => b.n - a.n), others = all.filter(({ animal }) => animal !== one);

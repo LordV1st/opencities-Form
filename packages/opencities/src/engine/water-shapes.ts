@@ -25,6 +25,8 @@ export type Water = { streams: Stream[]; lakes: Lake[]; bridges: Bridge[] };
 const PIECE = 6;
 /** How deep the bed lies below the water, by kind of stream, in meters. */
 export const DEEP = [0.16, 0.32, 0.7];
+/** How fast a lake gets deeper on each meter from the shore, and how deep it gets, in meters. A laser doesn't reach the bottom, so these are typical. */
+export const LAKE = { slope: 0.35, deep: 1.1 };
 /** What the numbers of a stream's cut in the file are counted in, for each meter: decimeters, and centimeters for the height. */
 export const UNITS = [10, 10, 100, 10, 10, 10, 10];
 /** The lowest a lake lies below its bank, in meters. */
@@ -140,7 +142,7 @@ export function dug(land: Ground, { streams, lakes, bridges }: Water): Ground {
     if (px < l.box[0] || pz < l.box[1] || px > l.box[2] || pz > l.box[3] || !holds(l.top, px, pz)) return Infinity;
     const out = l.islands.find((r) => holds(r, px, pz));
     if (out) { const d = beside(out, px, pz); return d > ISLE ? Infinity : l.level + (Math.max(land(px, pz), l.level + FREE) - l.level) * (d / ISLE); }
-    if (holds(l.shore, px, pz)) return l.level - Math.min(1.1, 0.35 * beside(l.shore, px, pz));
+    if (holds(l.shore, px, pz)) return l.level - Math.min(LAKE.deep, LAKE.slope * beside(l.shore, px, pz));
     const down = beside(l.shore, px, pz), up = beside(l.top, px, pz), t = down / (down + up || 1);
     return l.level + (Math.max(land(px, pz), l.level) - l.level) * (t * (1.45 - 0.45 * t));
   });

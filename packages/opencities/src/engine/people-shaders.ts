@@ -10,7 +10,7 @@ export const COLUMNS = NUMBERS / 4, SPOTS = COLUMNS + 5, WIDE = SPOTS + CASTS.le
 /** How bright a top, trousers and hair are in the picture before they get their color, as in `site/scripts/art/people`. */
 export const EVEN = 0.62;
 /** What the shape hands on to the paint. */
-const passed = /* glsl */ `varying vec2 vUv; varying vec3 vOut; varying vec3 vWorld; varying vec3 vTint; varying float vCut; varying float vUp; varying float vShow; varying float vDist;`;
+export const passed = /* glsl */ `varying vec2 vUv; varying vec3 vOut; varying vec3 vWorld; varying vec3 vTint; varying float vCut; varying float vUp; varying float vShow; varying float vDist;`;
 const row = /* glsl */ `uniform sampler2D uPeople; vec4 of(float who, int column) { return texelFetch(uPeople, ivec2(column, int(who + 0.5)), 0); }`;
 
 /** `aAt` is a corner in tenths of a millimeter, and what it belongs to: 1 for a top, 2 for trousers and 3 for hair, plus 4 where the picture is cut out. Up to four joints hold it. */
@@ -71,8 +71,10 @@ export const personFragment = /* glsl */ `
     gl_FragColor = vec4(haze(c, vDist), 1.0);
   }`;
 
+/** One of the numbers that the corners of a shadow hand on, four at a time. */
+export const packed = (n: number) => `vSpot[${n >> 2}].${"xyzw"[n & 3]}`;
 /** The spots of the shadow are the same all over it, so its corners read them once: where each one's shadow falls, and how high it is. They come packed, four numbers at a time, with how much shows at the end. */
-const packed = (n: number) => `vSpot[${n >> 2}].${"xyzw"[n & 3]}`, spot = (i: number) => `vec3(${[0, 1, 2].map((k) => packed(i * 3 + k)).join(", ")})`, FOURS = Math.ceil((CASTS.length * 3 + 1) / 4), SHOW = packed(CASTS.length * 3);
+const spot = (i: number) => `vec3(${[0, 1, 2].map((k) => packed(i * 3 + k)).join(", ")})`, FOURS = Math.ceil((CASTS.length * 3 + 1) / 4), SHOW = packed(CASTS.length * 3);
 export const shadowVertex = /* glsl */ `
   ${row}
   uniform vec3 uSun; attribute float aWho; varying vec3 vWorld; varying float vDist; flat varying vec4 vSpot[${FOURS}];

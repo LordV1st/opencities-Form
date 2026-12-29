@@ -4,7 +4,7 @@ import type { Hour } from "./light.ts";
 
 export const dome = /* glsl */ `
   uniform sampler2D uDome, uNextDome;
-  uniform float uBlend, uDrawn;
+  uniform float uBlend, uDrawn, uPlain;
   uniform mat3 uEquator;
   vec3 film(vec3 x) {
     vec3 c = clamp(x * (2.51 * x + .03) / (x * (2.43 * x + .59) + .14), 0., 1.);
@@ -42,6 +42,11 @@ export const dome = /* glsl */ `
       c = mix(c, vec3(.93, .94, .90), smoothstep(.99972, .9998, sun) * dusk * veil);
     }
     return c;
+  }
+  /** Puts the drawn sky over c, which has only the colors of the gradient, or what storm left of it. */
+  vec3 clouded(vec3 c, vec3 d, vec3 gradient, vec3 stars, float sun, float dusk, float storm) {
+    float drawn = uDrawn * (1. - storm * uPlain);
+    return drawn > 0. ? mix(c, mix(gradient, drawnSky(d, gradient, stars, sun, dusk), smoothstep(.0, .055, d.y)), drawn) : c;
   }
 `;
 

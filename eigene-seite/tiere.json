@@ -4,6 +4,7 @@
     {
       "id": "reh",
       "name": "Reh",
+      "next": "Zum nächsten Reh",
       "latin": "Capreolus capreolus",
       "kind": "Säugetier",
       "words": ["Rehe", "Rehbock", "Ricke", "Kitz", "Wild"],
@@ -46,6 +47,7 @@
     {
       "id": "igel",
       "name": "Igel",
+      "next": "Zum nächsten Igel",
       "latin": "Erinaceus europaeus",
       "kind": "Säugetier",
       "words": ["Braunbrustigel", "Stacheln"],
@@ -82,6 +84,7 @@
     {
       "id": "eichhoernchen",
       "name": "Eichhörnchen",
+      "next": "Zum nächsten Eichhörnchen",
       "latin": "Sciurus vulgaris",
       "kind": "Säugetier",
       "words": ["Eichkätzchen", "Eichhorn"],
@@ -109,6 +112,7 @@
     {
       "id": "kohlmeise",
       "name": "Kohlmeise",
+      "next": "Zur nächsten Kohlmeise",
       "latin": "Parus major",
       "kind": "Vogel",
       "words": ["Meise", "Singvogel"],
@@ -135,6 +139,7 @@
     {
       "id": "rotkehlchen",
       "name": "Rotkehlchen",
+      "next": "Zum nächsten Rotkehlchen",
       "latin": "Erithacus rubecula",
       "kind": "Vogel",
       "words": ["Singvogel"],
@@ -166,6 +171,7 @@
     {
       "id": "star",
       "name": "Star",
+      "next": "Zum nächsten Star",
       "latin": "Sturnus vulgaris",
       "kind": "Vogel",
       "words": ["Stare", "Perlstar", "Singvogel"],
@@ -193,6 +199,7 @@
     {
       "id": "turmfalke",
       "name": "Turmfalke",
+      "next": "Zum nächsten Turmfalken",
       "latin": "Falco tinnunculus",
       "kind": "Vogel",
       "words": ["Falke", "Greifvogel", "Raubvogel"],
@@ -220,6 +227,7 @@
     {
       "id": "schleiereule",
       "name": "Schleiereule",
+      "next": "Zur nächsten Schleiereule",
       "latin": "Tyto alba",
       "kind": "Vogel",
       "words": ["Eule"],
@@ -249,6 +257,7 @@
     {
       "id": "graureiher",
       "name": "Graureiher",
+      "next": "Zum nächsten Graureiher",
       "latin": "Ardea cinerea",
       "kind": "Vogel",
       "words": ["Reiher", "Fischreiher"],
@@ -277,6 +286,7 @@
     {
       "id": "hirschkaefer",
       "name": "Hirschkäfer",
+      "next": "Zum nächsten Hirschkäfer",
       "latin": "Lucanus cervus",
       "kind": "Insekt",
       "words": ["Käfer"],
@@ -304,6 +314,7 @@
     {
       "id": "tagpfauenauge",
       "name": "Tagpfauenauge",
+      "next": "Zum nächsten Tagpfauenauge",
       "latin": "Aglais io",
       "kind": "Insekt",
       "words": ["Schmetterling", "Falter", "Pfauenauge"],
@@ -331,6 +342,7 @@
     {
       "id": "hornisse",
       "name": "Hornisse",
+      "next": "Zur nächsten Hornisse",
       "latin": "Vespa crabro",
       "kind": "Insekt",
       "words": ["Wespe"],

@@ -234,7 +234,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     scene.add(hills.mesh);
     if (wet) {
       const { material } = hills;
-      water = wet.code.buildWater({ file: wet.file, help: beside?.land.water && { ask: beside.ask, water: beside.land.water, squares: beside.land.squares }, land, grid: gridOf(data.hills), decks, uniforms: { ...sun, ...extra.uniforms }, defines: extra.defines, paint: () => material, small: detail.small, time });
+      water = wet.code.buildWater({ file: wet.file, help: beside?.land.water && { ask: beside.ask, water: beside.land.water, squares: beside.land.squares }, land, grid: gridOf(data.hills), decks, uniforms: { ...sun, ...extra.uniforms, ...pictures.uniforms }, defines: extra.defines, paint: () => material, small: detail.small, time });
       ground = water.ground;
       scene.add(water.group);
     }

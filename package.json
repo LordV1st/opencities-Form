@@ -34,6 +34,7 @@
     "apart": "node packages/opencities/bin/opencities.mjs apart",
     "walls": "node packages/opencities/bin/opencities.mjs walls",
     "strolls": "node packages/opencities/bin/opencities.mjs strolls",
+    "fauna": "node packages/opencities/bin/opencities.mjs fauna",
     "things": "node packages/opencities/bin/opencities.mjs things",
     "paving": "node packages/opencities/bin/opencities.mjs paving",
     "trails": "node packages/opencities/bin/opencities.mjs trails",

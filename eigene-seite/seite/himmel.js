@@ -1,6 +1,6 @@
-// Holding the phone up to the sky, for the theme of the aircraft: the map looks where the phone points, from where the person
-// stands, and says which one is there. The page loads this when someone first asks for it. Where the phone is and how it is held stays on the device, so
-// keep it that way: the privacy page says so.
+// The phone as a window: the map looks where it points, from where the person stands. The theme of the aircraft holds it up to
+// the sky and says which one is there, and the button for the own spot looks around the town with it. The page loads this when
+// someone first asks for it. Where the phone is and how it is held stays on the device, so keep it that way: the privacy page says so.
 import { $, focusOn } from "./bau.js";
 import { follow, level, NO_SPOT, turnedBy } from "./ortung.js";
 import { aimedAt, awayOf, closestOf, lookOf, sighted, wayTo } from "./peilen.js";
@@ -11,7 +11,7 @@ const PATIENCE = 5000;
 /** How often the words change at most, in milliseconds. */
 const PACE = 250;
 /** What helps an iPhone to know north. */
-const HELP = { unsure: ["Handy kurz flach halten", ["Hochkant, wie beim Lesen. Danach wieder", "zum Himmel richten."]], weak: ["Kompass stellt sich ein …", ["Das Handy in der Luft wie eine", "liegende Acht bewegen."]] };
+const HELP = { unsure: ["Handy kurz flach halten", ["Hochkant, wie beim Lesen. Danach wieder", "hochhalten."]], weak: ["Kompass stellt sich ein …", ["Das Handy in der Luft wie eine", "liegende Acht bewegen."]] };
 /** What the page gave when the mode was opened, or null while it is off. */
 let page = null, /** Where the phone is, and where it points, or the word for why it doesn't know that yet, see `compass` in ortung.js. */ at = null, held = null, /** How many degrees the person has pushed the sky to the right of where the compass has it. */ pushed = 0;
 let /** Where the map looks from. */ eye = null, /** The one in the middle, and the one that someone is looking for. */ aimed = null, wanted = null, frame = 0, told = 0, wait = 0, quit = null, awake = null, came = null;
@@ -24,18 +24,18 @@ const look = () => {
   if (!at || !held?.ahead) return;
   const { ahead, up } = pose(), first = !eye;
   eye = page.city.outlook({ at, ahead, up });
-  if (first && eye) page.hint("Das Handy auf ein Flugzeug richten. Passt die Richtung nicht ganz, das Bild mit dem Finger zur Seite schieben.", 10_000);
+  if (first && eye) page.hint(`${page.planes ? "Das Handy auf ein Flugzeug richten." : "Das Handy drehen und neigen."} Passt die Richtung nicht ganz, das Bild mit dem Finger zur Seite schieben.`, 10_000);
 };
 const say = (title, lines = []) => {
   if ($("seen").textContent !== title) $("seen").textContent = title;
   [...$("sky").querySelectorAll("p")].forEach((p, i) => { if (p.textContent !== (lines[i] ?? "")) p.textContent = lines[i] ?? ""; });
 };
-/** Points the arrow, and from time to time says anew what is there. */
+/** Points the arrow to an aircraft, if it looks for them, and from time to time says anew what is there. */
 const step = (now) => {
   frame = requestAnimationFrame(step);
   const drawn = page.city.planeStatus()?.all ?? [], sought = drawn.filter((p) => p.id === wanted);
   const all = eye ? sighted(eye, pose(), sought.length ? sought : drawn) : [], hit = aimedAt(all, aimed), goal = hit ?? closestOf(all), ring = $("ring");
-  ring.hidden = !eye;
+  ring.hidden = !eye || !page.planes;
   ring.classList.toggle("hit", Boolean(hit));
   ring.classList.toggle("lost", Boolean(goal && !hit));
   if (goal && !hit) ring.style.setProperty("--to", `${Math.round(goal.arrow)}deg`);
@@ -49,7 +49,7 @@ const step = (now) => {
   if (!at) say("Standort wird gesucht …");
   else if (HELP[held]) say(...HELP[held]);
   else if (!eye) say("Richtung wird gesucht …");
-  else if (!p) say(lookOf(pose()), [noneOf(page.city)]);
+  else if (!p) say(lookOf(pose()), [page.planes ? noneOf(page.city) : "Von etwas weiter oben gesehen, damit kein Haus im Weg steht."]);
   else if (hit) say(titleOf(p), [tripOf(p), `${flightOf(p)}, ${awayOf(hit.far)}`].filter(Boolean));
   else say(wayTo(goal), [`Dort fliegt: ${titleOf(p)}`, `${flightOf(p)}, ${awayOf(goal.far)}`]);
 };
@@ -91,18 +91,20 @@ addEventListener("keydown", (e) => { if (page && e.key === "Escape") { e.stopPro
 
 export const heaven = {
   get on() { return Boolean(page); },
-  /** Opens it, right after the phone allowed to read its compass. `beyond` says how far outside the map a spot is, `id` is an aircraft to lead people to, and `done` hears when it ends, with the id of an aircraft whose card should open. */
+  /** Opens it, right after the phone allowed to read its compass. `beyond` says how far outside the map a spot is, `planes` whether it looks for aircraft, `id` is one to lead people to, `phone` follows the phone in place of `follow` where the page does so already, and `done` hears when it ends, with the id of an aircraft whose card should open. */
   start(given) {
     page = given;
     came = document.activeElement;
     at = held = eye = aimed = null; pushed = told = 0; wanted = given.id ?? null;
     document.body.classList.add("skies");
     $("sky").hidden = false; $("flight").hidden = true;
+    $("sky").querySelector("small").hidden = !page.planes;
+    $("sky").setAttribute("aria-label", page.planes ? "Flugzeuge am Himmel finden" : "Mit dem Handy umsehen");
     void stayAwake();
-    quit = follow({
+    quit = (page.phone ?? follow)({
       onSpot: (spot) => {
         const past = page.beyond(spot.at);
-        if (past > spot.accuracy) return stop({ why: "Dieser Standort liegt außerhalb der Karte. Der Blick in den Himmel geht nur in Oelde." });
+        if (past > spot.accuracy) return stop({ why: "Dieser Standort liegt außerhalb der Karte. Mit dem Handy umsehen geht nur in Oelde." });
         // A rough first reading may lie outside although the person doesn't. The next one is better.
         if (past > 0) return;
         if (!at) wait = setTimeout(() => { if (!held) stop({ why: "Dieses Gerät meldet nicht, wohin es zeigt." }); }, PATIENCE);

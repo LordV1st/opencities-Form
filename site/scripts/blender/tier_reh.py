@@ -3,7 +3,7 @@
 Sizes: shoulder 60 to 75 cm, the croup a little higher, trunk and head 95 to 135 cm. Antlers of an adult buck: three points on each side, 20 to 23 cm.
 Form and colors are estimated from such sizes and descriptions, not measured on one animal.
 
-    python site/scripts/blender/tier_reh.py reh-roh.glb       # about six minutes
+    python site/scripts/blender/tier_reh.py reh-roh.glb       # about four minutes
     node eigene-seite/rundum.mjs reh-roh.glb reh
 """
 import sys
@@ -63,6 +63,7 @@ def body(cell=0.003):
     # Skin and hair even out what lies below, on the trunk and the neck. The legs stay lean.
     soft = gaussian_filter(c.f, 0.009 / cell)
     c.f += (soft - c.f) * smooth(0.40, 0.47, c.ax[2])[None, None, :]
+    muscles(c)
     c.add(loft(HEAD, FACE, 2.15), 0.022)
     for kind, s, rows in legs():
         p = np.array(rows)
@@ -86,6 +87,45 @@ def body(cell=0.003):
     # What makes him a buck.
     c.add(chain([[-0.115, 0, 0.440, 0.010], [-0.070, 0, 0.422, 0.0120], [-0.040, 0, 0.404, 0.0075]]), 0.035)
     return c
+
+
+#: What shows under a summer coat, seen from the side: a line through spots of [along, up], how wide it is and how deep. Less than 0 is a ridge.
+FORMS = [
+    # The shoulder: the edge behind it, the ridge of the blade, the hollow before it, and its point.
+    ([[0.108, 0.640], [0.112, 0.560], [0.142, 0.480], [0.168, 0.445]], 0.015, 0.0060), ([[0.150, 0.655], [0.190, 0.605], [0.236, 0.545]], 0.009, -0.0032),
+    ([[0.205, 0.672], [0.250, 0.605], [0.280, 0.545]], 0.012, 0.0045), ([[0.176, 0.560], [0.206, 0.505], [0.232, 0.470]], 0.008, 0.0030), ([[0.268, 0.520], [0.276, 0.508]], 0.018, -0.0035),
+    # The elbow, and the long muscles of the forearm.
+    ([[0.152, 0.462], [0.158, 0.446]], 0.012, -0.0045), ([[0.206, 0.425], [0.206, 0.325]], 0.0045, 0.0018),
+    # The end of the ribs, and the fold of skin from the belly to the knee.
+    ([[-0.092, 0.610], [-0.062, 0.520], [-0.005, 0.455]], 0.011, 0.0022), ([[-0.140, 0.462], [-0.098, 0.470], [-0.055, 0.452]], 0.010, -0.0055), ([[-0.120, 0.505], [-0.085, 0.500]], 0.018, 0.0040),
+    # The thigh: its front edge, the furrow between its two large muscles, the knee, and the furrow down the shank.
+    ([[-0.190, 0.640], [-0.172, 0.560], [-0.178, 0.490]], 0.012, 0.0042), ([[-0.312, 0.610], [-0.292, 0.520], [-0.252, 0.415]], 0.0095, 0.0052), ([[-0.250, 0.600], [-0.236, 0.520], [-0.205, 0.450]], 0.012, 0.0024),
+    ([[-0.132, 0.470], [-0.140, 0.448]], 0.014, -0.0045), ([[-0.192, 0.432], [-0.240, 0.372], [-0.285, 0.318]], 0.0055, 0.0024), ([[-0.150, 0.662], [-0.156, 0.650]], 0.013, -0.0040),
+    # The furrow along the windpipe, and the one that parts the neck above it.
+    ([[0.352, 0.848], [0.330, 0.760], [0.300, 0.660], [0.292, 0.590]], 0.0095, 0.0040), ([[0.312, 0.850], [0.268, 0.760], [0.222, 0.690]], 0.014, 0.0030),
+]
+
+
+def muscles(c):
+    """Presses the forms of `FORMS` into both flanks. The ribs only hint at themselves, and the spine lies between two long muscles."""
+    for spots, wide, deep in FORMS:
+        line = np.array([q[0] for q in path([(x, 0, z) for x, z in spots], [wide] * len(spots), 6)])[:, [0, 2]]
+        lo, hi = line.min(0) - 3 * wide, line.max(0) + 3 * wide
+
+        def field(x, y, z, line=line, wide=wide, deep=deep):
+            best, along = np.full(np.broadcast_shapes(x.shape, z.shape), 9.0, np.float32), 0.0
+            for i, (a, b) in enumerate(zip(line, line[1:])):
+                d = b - a
+                t = np.clip(((x - a[0]) * d[0] + (z - a[1]) * d[1]) / (d @ d), 0, 1)
+                off = (x - a[0] - t * d[0]) ** 2 + (z - a[1] - t * d[1]) ** 2
+                along = np.where(off < best, (i + t) / (len(line) - 1), along)
+                best = np.minimum(best, off)
+            # A line runs out softly at both ends. A short one is only a bump.
+            ends = 1 if len(spots) < 3 else np.sin(np.pi * np.clip(along, 0.04, 0.96)) ** 0.7
+            return 1.35 * deep * ends * np.exp(-best / (1.35 * wide) ** 2) * smooth(0.006, 0.022, np.abs(y))
+        c.press((lo[0], -0.17, lo[1]), (hi[0], 0.17, hi[1]), field)
+    c.press((-0.12, -0.17, 0.44), (0.13, 0.17, 0.66), lambda x, y, z: 0.0006 * np.cos((x + 0.32 * (z - 0.54)) * 2 * np.pi / 0.027) * smooth(-0.095, -0.05, x) * smooth(0.115, 0.075, x) * smooth(0.455, 0.49, z) * smooth(0.635, 0.59, z) * smooth(0.02, 0.05, np.abs(y)))
+    c.press((-0.28, -0.05, 0.60), (0.16, 0.05, 0.74), lambda x, y, z: (0.0026 * np.exp(-((np.abs(y) - 0.017) / 0.008) ** 2) - 0.0022 * np.exp(-(y / 0.007) ** 2)) * smooth(-0.27, -0.20, x) * smooth(0.15, 0.08, x))
 
 
 def hooves(c):
@@ -337,7 +377,7 @@ def iris(u, v):
 
 def build(file, cell=0.0016, size=2048):
     empty()
-    coat_ = dressed(body(cell).mesh("body", 2), 60000, size, "fell", coat, 0.85, fine=fine)
+    coat_ = dressed(body(cell).mesh("body", 2), 60000, size, "fell", coat, 0.85, fine=fine, groom=1)
     horns = dressed(antlers(0.0007).mesh("antlers", 0), 12000, size // 2, "gehoern", horn, 0.66, reach=0.0015)
     eyes = [ball(f"auge-{name}", HEAD.at(EYE[0], EYE[1] * s, EYE[2]), gaze(s)[1], BALL, iris) for s, name in ((-1, "rechts"), (1, "links"))]
     save(file, [coat_, horns, *eyes], -35)

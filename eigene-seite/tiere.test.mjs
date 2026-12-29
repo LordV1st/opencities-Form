@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { MeshoptDecoder } from "meshoptimizer";
 import { Group, Vector3 } from "three";
 import { drawnIn } from "../packages/opencities/src/builder/drawn.mjs";
+import { LIVES } from "../packages/opencities/src/engine/fauna-life.ts";
 import { open } from "./rundum.mjs";
 import { spanOf } from "./seite/bau.js";
 import { goes, stir } from "./seite/regung.js";
@@ -66,6 +67,14 @@ for (const { id, name, note, scan, spots, sources } of all) {
     }
   });
 }
+
+test("each animal of the list can live on the map, and none is shown as a place where somebody saw one", () => {
+  assert.deepEqual(all.map(({ id }) => id).sort(), Object.keys(LIVES).sort());
+  for (const { name, next, ...animal } of all) {
+    assert.ok(next === `Zum nächsten ${name}` || next === `Zur nächsten ${name}` || next === `Zum nächsten ${name}n`, next);
+    assert.match(cardOf({ name, ...animal, count: 1, last: "2026" }, true).foot, animal.hidden ? /ausgedacht\. Wo es sie wirklich gibt, bleibt geheim/ : /ausgedacht\.$/);
+  }
+});
 
 globalThis.KARTE = { center: place.center, box: drawnIn(oelde, place).box };
 const reported = JSON.parse(read("./tiermeldungen.json")), squares = squaresOf(reported, KARTE), sum = (list) => list.reduce((a, b) => a + b, 0);
@@ -132,7 +141,7 @@ test("nearly every report has its square, and no square is lost at the edge of t
 test("the theme shows one animal or all of them, and says what each color means", async () => {
   // `bauen.mjs` gives the page the address of each picture.
   registerHooks({ resolve: (what, about, next) => (what === "oelde:tierbilder" ? { url: `data:text/javascript,export default ${encodeURIComponent(JSON.stringify(Object.fromEntries(all.map(({ id }) => [id, `${id}.webp`]))))}`, shortCircuit: true } : next(what, about)) });
-  const { tiere } = await import("./seite/themen/tiere.js"), laid = [], city = { areas: async ({ list }) => { if (list !== undefined) laid.push(list); }, border: async ({ on }) => laid.push(on), select() {} }, room = { wide: 1.6, up: 40, free: 0.8 };
+  const { tiere } = await import("./seite/themen/tiere.js"), laid = [], city = { areas: async ({ list }) => { if (list !== undefined) laid.push(list); }, border: async ({ on }) => laid.push(on), select() {}, knoll: () => 0.4, animals: (kinds) => [[7, 8.13], [4, 8.2]].map(([n, lon]) => ({ id: `${kinds[0]}:${n}`, at: [51.83, lon] })), animal: ({ id, choose }) => { const asked = id ?? choose; led.push(asked); return asked.includes(":") ? { id: asked.split(":").length > 2 ? asked : `${asked}:0`, kind: asked.split(":")[0], at: [51.83, 8.13], high: 0.1, size: [0.14, 0.26], facing: 165 } : null; } }, led = [], room = { wide: 1.6, up: 40, free: 0.8 };
   const helpers = { refresh() {}, look() {}, visit() {} }, panel = () => tiere.panel(city, helpers), press = (list, name) => list.find((b) => b.name === name).press();
   const found = await tiere.entries();
   assert.equal(found.length, 12);
@@ -150,9 +159,19 @@ test("the theme shows one animal or all of them, and says what each color means"
   assert.deepEqual(panel().pictures.filter((p) => p.pressed).map((p) => p.name), ["Igel"]);
   assert.equal(panel().legend.length, STEPS.length);
   // A tap on one of its squares says how often it was reported there, and what else was.
-  const card = tiere.card(tiere.find(laid.at(-2).findIndex(({ square }) => square.counts.igel === 11)), city, helpers);
+  const card = tiere.card(await tiere.find(laid.at(-2).findIndex(({ square }) => square.counts.igel === 11)), city, helpers);
   assert.equal(card.name, "Igel: 11 Meldungen"); assert.equal(card.items.length, 9);
   for (const { more: [turn] } of [card, tiere.card(opens, city, helpers)]) assert.equal(turn.name, "Rundum ansehen");
+  // It also lives on the map. The way there ends close to it, and its card says that the place is made up.
+  assert.equal(tiere.more, "Zum nächsten Igel");
+  const from = ([, lon]) => Math.abs(lon - 8.12), way = tiere.next(city, from); way.choose();
+  assert.deepEqual(led.slice(-2), ["igel:7", "igel:7:0"], "the nearest one comes first");
+  assert.deepEqual([way.pose.at, way.pose.lift], [[51.83, 8.13], 0.5]); assert.ok(way.pose.distance < 1.5);
+  const met = await tiere.find(city.animal({ id: "igel:7:0" }));
+  assert.match(tiere.card(met, city, helpers).foot, /ist ausgedacht/);
+  assert.equal(tiere.close(met), "Heranzoomen"); assert.ok(!tiere.close(opens));
+  assert.deepEqual((await tiere.visit(city, met.id)).pose, way.pose);
+  tiere.next(city, from).choose(); assert.equal(led.at(-1), "igel:4:0", "then the one after it");
   // The one that keeps its place to itself shows the border of the city instead.
   assert.ok((await tiere.visit(city, "schleiereule")).poseIn(room).distance > 20_000);
   assert.deepEqual(laid.slice(-2), [[], true]);
@@ -161,6 +180,7 @@ test("the theme shows one animal or all of them, and says what each color means"
   press(panel().choices, "Säugetiere");
   await new Promise((done) => setTimeout(done));
   assert.deepEqual(panel().pictures.map((p) => p.name), ["Reh", "Igel", "Eichhörnchen"]);
+  assert.equal(tiere.more, "Zum nächsten Säugetier");
   assert.equal(laid.at(-1), false);
   assert.equal(tiere.card({ square: { counts: { reh: 1, igel: 2, star: 9 } } }, city, helpers).name, "2 Tierarten gemeldet");
   tiere.off(city);
