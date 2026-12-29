@@ -88,7 +88,7 @@ test("the slider of the wind turbines goes from today over those with a permit t
   const { CHURCH, stepsOf, wind } = await import("./seite/themen/wind.js"), one = (id, kw, more) => ({ id, kw, at: [51.8, 8.1], hub: 100, rotor: 100, tip: 150, ...more }), built = one("1", 900, { since: "2020-05-01" });
   const plans = [one("2", 5000, { planned: "2027-05-01", permit: "2024-10-01" }), one("3", 6000, { planned: "2028-04-01", permit: "2025-04-01", tip: 261 }), one("4", 7000, { planned: true, asked: "2026-04-30", replaces: true }), one("5", 7000, { planned: "2030-11-01", asked: "2025-06-30" })];
   const steps = stepsOf([built, ...plans]);
-  assert.deepEqual(steps.map((s) => [s.name, s.mark, s.ids.join(), s.fresh.map((t) => t.id).join()]), [["Heute", "Heute", "", ""], ["Bis Ende 2027", "2027", "2", "2"], ["Bis Ende 2028", "2028", "2,3", "3"], ["Mit Anträgen", "Anträge", "2,3,4,5", "4,5"]]);
+  assert.deepEqual(steps.map((s) => [s.name, s.mark, s.list.map((t) => t.id).join(), s.fresh.map((t) => t.id).join()]), [["Heute", "Heute", "", ""], ["Bis Ende 2027", "2027", "2", "2"], ["Bis Ende 2028", "2028", "2,3", "3"], ["Mit Anträgen", "Anträge", "2,3,4,5", "4,5"]]);
   assert.deepEqual(stepsOf([built]).map((s) => s.name), ["Heute"]);
   globalThis.document = { createElement: () => ({}) };
   let shown = null, looks = 0; const city = { turbines: (what) => { if (what?.planned) shown = what.planned; return { all: [built, ...plans] }; } }, panel = () => wind.panel(city, { refresh() {}, look() { looks++; } }), to = (i) => { panel().slider.change(i); return panel(); };

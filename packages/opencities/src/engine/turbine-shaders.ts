@@ -116,7 +116,6 @@ export const closeVertex = /* glsl */ `
     vec4 world = instanceMatrix * vec4(position, 1.0), mv = viewMatrix * world;
     vWorld = world.xyz; vOut = mat3(instanceMatrix) * normal; vDist = -mv.z; gl_Position = projectionMatrix * mv;
     if (vDist > ${THIN.toFixed(1)} && ${is(PART.thin)}) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-    ${gone}
   }`;
 export const closeFragment = /* glsl */ `
   ${shown}

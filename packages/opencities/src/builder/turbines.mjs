@@ -6,14 +6,12 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { sizesOf } from "../engine/turbine-shapes.ts";
 import { drawnIn } from "./drawn.mjs";
-import { METERS } from "./geo.mjs";
+import { METERS, metersFrom } from "./geo.mjs";
+import { fromGrid } from "./nrw.mjs";
 import { ask, dayOf } from "./register.mjs";
-import { fromUtm } from "./schleswigholstein.mjs";
 
 const WIND = "Energieträger~eq~'2497'";
 export const TURBINE_SOURCE = { name: "Marktstammdatenregister, Bundesnetzagentur", license: "Datenlizenz Deutschland Namensnennung 2.0", url: "https://www.marktstammdatenregister.de/MaStR/Einheit/Einheiten/OeffentlicheEinheitenuebersicht", used: "Wind turbines, built and planned" };
-
-const PERMITS_URL = "https://www.opengeodata.nrw.de/produkte/umwelt_klima/energie/ee/";
 
 /** Makers as people know them. The register has their full company names, some of a later owner. */
 const MAKERS = [[/enercon/i, "Enercon"], [/vestas/i, "Vestas"], [/tacke/i, "Tacke"], [/^ge |general electric/i, "GE"], [/neg micon/i, "NEG Micon"], [/siemens gamesa/i, "Siemens Gamesa"], [/siemens/i, "Siemens"], [/senvion|repower/i, "Senvion"], [/^an wind/i, "AN"], [/hsw|husumer/i, "HSW"], [/nordex/i, "Nordex"]];
@@ -49,13 +47,14 @@ const OTHER = 3;
 /** The same list with what the authorities know: `permit` is the day a planned turbine was first permitted, and `asked` the day somebody applied for it, as long as there is no permit. It `replaces` older ones when the application says so. Their spot and size count more than the register's, but not more than `moved`. */
 export function withPermits(turbines, permits, moved) {
   const out = turbines.map((t) => ({ ...t }));
-  for (const { id, kind, asked, permit, utm, kw, hub, rotor, type } of permits) {
-    const [lon, lat] = fromUtm(...utm), at = [lat, lon].map((v) => Number(v.toFixed(6))), model = modelOf(...type.split(/,? (.*)/s)), wide = Math.cos((lat * Math.PI) / 180);
-    const state = permit ? { permit } : { asked, ...(kind === "Repowering" && { replaces: true }) }, known = out.find((t) => Math.hypot(t.at[0] - lat, (t.at[1] - lon) * wide) * METERS < SAME && (t.planned || Math.abs(t.rotor - rotor) < OTHER));
+  for (const { id, asked, permit, replaces, utm, kw, hub, rotor, type } of permits) {
+    const [lon, lat] = fromGrid(...utm), at = [lat, lon].map((v) => Number(v.toFixed(6))), from = metersFrom(at), alike = (t) => Math.abs(t.rotor - rotor) < OTHER, model = modelOf(...type.split(/,? (.*)/s)), state = permit ? { permit } : { asked, ...(replaces && { replaces }) };
+    const known = out.find((t) => Math.hypot(...from(t.at)) < SAME && (t.planned || alike(t)));
     if (!known) out.push({ id, at, hub, rotor, model, kw, planned: true, ...state });
     // One that runs by now had its permit too.
-    else if (known.planned) { const right = moved[known.id] ?? {}, other = Math.abs(known.rotor - rotor) >= OTHER; Object.assign(known, { at, hub, rotor, ...(other && { model, kw }), ...Object.fromEntries(["at", "hub", "rotor"].filter((k) => right[k]).map((k) => [k, right[k]])), ...state }); }
+    else if (known.planned) Object.assign(known, { at, hub, rotor, ...(!alike(known) && { model, kw }), ...state });
   }
+  for (const t of out) for (const key of ["at", "hub", "rotor"]) t[key] = moved[t.id]?.[key] ?? t[key];
   return inOrder(out);
 }
 
@@ -77,7 +76,7 @@ export async function addTurbines(folder, say) {
   const turbines = withPermits(turbinesOf(units, moved, place.center, edge), permits, moved).filter((t) => !drawn || drawn.at(t.at)), built = turbines.filter((t) => t.since).length, asked = turbines.filter((t) => t.asked).length;
   const row = (o) => `    ${JSON.stringify(o)}`;
   writeFileSync(out, `{\n  "source": ${JSON.stringify(TURBINE_SOURCE.name)},\n  "license": ${JSON.stringify(TURBINE_SOURCE.license)},\n  "read": "${new Date().toISOString().slice(0, 10)}",\n  "moved": {\n${Object.entries(moved).map(([id, m]) => `    "${id}": ${JSON.stringify(m)}`).join(",\n")}\n  },\n  "turbines": [\n${turbines.map(row).join(",\n")}\n  ]\n}\n`);
-  const missing = [TURBINE_SOURCE, ...(permits.length ? [{ name: said.source, license: said.license, url: PERMITS_URL, used: "Which planned wind turbines have a permit, where they will stand and how high" }] : [])].filter((s) => !place.sources.some((o) => o.name === s.name));
+  const missing = [TURBINE_SOURCE, ...(permits.length ? [{ name: said.source, license: said.license, url: said.url, used: "Which planned wind turbines have a permit, where they will stand and how high" }] : [])].filter((s) => !place.sources.some((o) => o.name === s.name));
   if (missing.length) { place.sources.push(...missing); writeFileSync(file, JSON.stringify(place, null, 2) + "\n"); }
   say(`Wind turbines: ${built} at work and ${turbines.length - built} planned${asked ? `, ${asked} of them without a permit so far` : ""}.`);
 }

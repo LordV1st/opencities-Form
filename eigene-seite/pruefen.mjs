@@ -3009,13 +3009,13 @@ if (what !== "quer") {
   expect(await page.evaluate(() => document.querySelector("#title").textContent === "Windräder" && document.querySelectorAll("#chips .on").length === 1 && document.querySelector("#chips .on").textContent === "Windräder"), "The wind turbines don't take the place of the fields");
   await shot("thema-wind");
   // The slider goes from today to what somebody only applied for, and back.
-  const planned = () => page.evaluate(() => window.oelde.turbines().all.filter((t) => t.shown && !t.since).map((t) => (t.permit ? "permit" : "asked"))), step = (to) => page.evaluate((to) => { const s = document.querySelector("#page input[type=range]"); s.value = to < 0 ? s.max : to; s.dispatchEvent(new Event("input", { bubbles: true })); }, to);
+  const planned = () => page.evaluate(() => { const { all, status } = window.oelde.turbines(), seen = new Set(status().filter((s) => s.shows > 0.5).map((s) => s.id)); return all.filter((t) => seen.has(t.id) && !t.since).map((t) => (t.permit ? "permit" : "asked")); }), step = async (to) => { expect(await pull(to), "The slider of the wind turbines is made anew under the finger"); await wait(1500); };
   expect(!(await planned()).length, "Planned wind turbines show before anyone asks");
   await step(1); const allowed = await planned();
   expect(allowed.length && !allowed.includes("asked") && /genehmigt/.test(await words()), "The first step of the wind turbines doesn't show the ones with a permit");
-  await step(-1); const all = await planned();
+  await step(await page.evaluate(() => Number(document.querySelector("#sheet input[type=range]").max))); const all = await planned();
   expect(all.length > allowed.length && all.includes("asked") && /ist offen/.test(await words()), "The last step of the wind turbines doesn't show what somebody applied for");
-  await wait(4000); await shot("windplan");
+  await wait(3000); await shot("windplan");
   await step(0); expect(!(await planned()).length, "Planned wind turbines stay after the slider went back to today");
   await press("#page .pair button");
   await wait(8000);

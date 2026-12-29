@@ -58,7 +58,9 @@ const link = (v, what) => {
   if (u.protocol !== "https:" && u.protocol !== "http:") return `${what} must be a web address`;
   return CLOSED.test(u.hostname) ? `${what} can't be ${u.hostname}. Use the official website or an open source instead` : null;
 };
-const day = (v) => (DAY.test(v ?? "") && !Number.isNaN(Date.parse(v)) && Date.parse(v) <= Date.now() + 864e5 ? null : "needs a \"checked\" date such as 2026-12-23, not in the future");
+const day = (v) => (isDay(v) && Date.parse(v) <= Date.now() + 864e5 ? null : "needs a \"checked\" date such as 2026-12-23, not in the future");
+/** Whether this is a real day, such as 2026-12-23. */
+const isDay = (v) => DAY.test(v ?? "") && !Number.isNaN(Date.parse(v));
 const spot = (v) => Array.isArray(v) && v.length === 2 && v.every(Number.isFinite) && Math.abs(v[0]) <= 90 && Math.abs(v[1]) <= 180;
 const text = (v, most) => typeof v === "string" && v.trim().length > 0 && v.length <= most;
 
@@ -593,7 +595,7 @@ export function checkBore({ at, year, deep, heat, gap, dips, toward, layers, fin
 }
 /** `turbines.json` holds the wind turbines of a place, built and planned, from an official register. */
 export function checkTurbines(b, { center, reach, sources = [] }) {
-  const again = 'Run "npm run turbines" again', { to } = project(center), bad = credited(b, sources), seen = new Set(), real = (v) => DAY.test(v ?? "") && !Number.isNaN(Date.parse(v));
+  const again = 'Run "npm run turbines" again', { to } = project(center), bad = credited(b, sources), seen = new Set(), real = isDay;
   if (!Array.isArray(b.turbines) || !b.turbines.length) return [...bad, `needs a list of "turbines". ${again}`];
   if (day(b.read)) bad.push(`needs the day it was "read". ${again}`);
   for (const [id, m] of Object.entries(b.moved ?? {})) {
@@ -616,7 +618,7 @@ export function checkTurbines(b, { center, reach, sources = [] }) {
 }
 /** `turbine-permits.json` holds what the authorities know about new wind turbines: who has a permit and who only applied for one. */
 export function checkPermits(b, { sources = [] }) {
-  const again = "Make it again as turbine-permits.js explains", bad = credited(b, sources), real = (v) => DAY.test(v ?? "") && !Number.isNaN(Date.parse(v));
+  const again = "Make it again as turbine-permits.js explains", bad = credited(b, sources), real = isDay;
   if (day(b.read) || !real(b.state)) bad.push(`needs the day it was "read" and the day of its "state". ${again}`);
   if (!Array.isArray(b.permits) || !b.permits.length) return [...bad, `needs a list of "permits". ${again}`];
   const wrong = b.permits.find((p) => !text(p?.id, 40) || !text(p.type, 60) || !(Array.isArray(p.utm) && p.utm.length === 2 && p.utm.every(Number.isFinite)) || ![p.kw, p.hub, p.rotor].every((v) => v > 0) || !(p.permit === null ? real(p.asked) : real(p.permit)));
@@ -707,7 +709,7 @@ export function checkTrails(b, { center, reach, sources = [] }) {
 
 /** `charging.json` holds the public charging stations of a place. The register it comes from can name private people, so every operator was looked at by hand in `charging-spots.json`. */
 export function checkCharging(b, { center, reach, sources = [] }) {
-  const again = 'Run "npm run charging" again', { to } = project(center), bad = credited(b, sources), seen = new Set(), numbers = new Set(), real = (v) => DAY.test(v ?? "") && !Number.isNaN(Date.parse(v));
+  const again = 'Run "npm run charging" again', { to } = project(center), bad = credited(b, sources), seen = new Set(), numbers = new Set(), real = isDay;
   if (!sources.some((s) => s.name === b.live)) bad.push(`needs the source of its live numbers, "live", credited in "sources" in place.json. ${again}`);
   if (day(b.read) || !real(b.edition)) bad.push(`needs the day it was "read" and the day of the register, "edition". ${again}`);
   if (!Array.isArray(b.stations) || !b.stations.length) return [...bad, `needs a list of "stations". ${again}`];
@@ -732,7 +734,7 @@ export function checkCharging(b, { center, reach, sources = [] }) {
 
 /** `solar.json` holds the solar plants of a place from an official register, and where their modules lie. Its names can be those of private people, so it has none. */
 export function checkSolar(b, { center, reach, sources = [] }) {
-  const again = 'Run "npm run solar" again', { to } = project(center), bad = credited(b, sources), seen = new Set(), drawn = new Set(), whole = Number.isInteger, real = (v) => DAY.test(v ?? "") && !Number.isNaN(Date.parse(v)), near = (at) => spot(at) && to({ lat: at[0], lon: at[1] }).every((v) => Math.abs(v) / 2 <= reach * 1.06);
+  const again = 'Run "npm run solar" again', { to } = project(center), bad = credited(b, sources), seen = new Set(), drawn = new Set(), whole = Number.isInteger, real = isDay, near = (at) => spot(at) && to({ lat: at[0], lon: at[1] }).every((v) => Math.abs(v) / 2 <= reach * 1.06);
   if (!sources.some((s) => s.name === b.photo?.source && s.license === b.photo?.license)) bad.push(`needs the photo its areas were read from, credited in "sources" in place.json`);
   if (day(b.read)) bad.push(`needs the day it was "read". ${again}`);
   if (!Array.isArray(b.plants) || !b.plants.length || !Array.isArray(b.areas) || !Array.isArray(b.halls)) return [...bad, `needs lists of "plants", "areas" and "halls". ${again}`];

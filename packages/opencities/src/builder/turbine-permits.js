@@ -2,9 +2,9 @@
 // Open https://www.opengeodata.nrw.de/produkte/umwelt_klima/energie/ee/, paste this file into the console and call `copy(await permits([431600, 5732500, 450400, 5751300]))` with the west, south, east and north end of the map in meters (EPSG:25832). Then save the clipboard as `turbine-permits.json` in the folder of the place, and run `npm run turbines`.
 // The list also has the numbers of the files at the authorities. They stay out, because nobody needs them on a map.
 
-const LIST = "https://www.opengeodata.nrw.de/produkte/umwelt_klima/energie/ee/Anlagen-Genehmigungsmonitoring-NRW_EPSG25832_Excel.xlsx", SHEET = "Anlagendaten im GenMon";
+const PAGE = "https://www.opengeodata.nrw.de/produkte/umwelt_klima/energie/ee/", LIST = `${PAGE}Anlagen-Genehmigungsmonitoring-NRW_EPSG25832_Excel.xlsx`, SHEET = "Anlagendaten im GenMon";
 /** Which column of the list becomes what here. */
-const COLUMNS = { id: "Anlagen_ID", town: "Gemeinde", kind: "Antragsart", asked: "Datum_Antragseingang", permit: "Datum_Genehmigungsbescheid", first: "Datum_Genehmigungsbescheid_Erstantrag", refused: "Datum_Ablehnung", withdrawn: "Datum_Ruecknahme", east: "UTM_32_Ost", north: "UTM_32_Nord", kw: "Leistung_kW", hub: "Nabenhoehe_m", rotor: "Rotordurchmesser_m", type: "Anlagentyp" };
+const COLUMNS = { id: "Anlagen_ID", kind: "Antragsart", asked: "Datum_Antragseingang", permit: "Datum_Genehmigungsbescheid", first: "Datum_Genehmigungsbescheid_Erstantrag", refused: "Datum_Ablehnung", withdrawn: "Datum_Ruecknahme", east: "UTM_32_Ost", north: "UTM_32_Nord", kw: "Leistung_kW", hub: "Nabenhoehe_m", rotor: "Rotordurchmesser_m", type: "Anlagentyp" };
 const DAYS = ["asked", "permit", "first", "refused", "withdrawn"];
 
 /** Reads the files in an Excel file, which is a zip archive, by their names. */
@@ -39,7 +39,7 @@ async function permits([west, south, east, north]) {
     .filter((r) => r.east >= west && r.east <= east && r.north >= south && r.north <= north)
     // Whoever gives up a change still has the first permit.
     .filter((r) => r.first || !(r.refused || r.withdrawn))
-    .map(({ east: x, north: y, permit, first, refused, withdrawn, ...r }) => JSON.stringify({ ...r, permit: first ?? permit, utm: [x, y] }))
+    .map(({ east: x, north: y, kind, permit, first, refused, withdrawn, ...r }) => JSON.stringify({ ...r, permit: first ?? permit, ...(kind === "Repowering" && { replaces: true }), utm: [x, y] }))
     .sort();
-  return `{\n  "source": "LANUK NRW, Genehmigungsmonitoring Windenergie",\n  "license": "Datenlizenz Deutschland Zero 2.0",\n  "read": "${new Date().toISOString().slice(0, 10)}",\n  "state": "${state.slice(1).reverse().join("-")}",\n  "permits": [\n${found.map((r) => `    ${r}`).join(",\n")}\n  ]\n}\n`;
+  return `{\n  "source": "LANUK NRW, Genehmigungsmonitoring Windenergie",\n  "license": "Datenlizenz Deutschland Zero 2.0",\n  "url": "${PAGE}",\n  "read": "${new Date().toISOString().slice(0, 10)}",\n  "state": "${state.slice(1).reverse().join("-")}",\n  "permits": [\n${found.map((r) => `    ${r}`).join(",\n")}\n  ]\n}\n`;
 }

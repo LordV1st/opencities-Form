@@ -150,12 +150,13 @@ test("the chosen turbine is golden from far away and has its own colors up close
 
 test("each planned turbine shows only when it is in the list, and one that somebody only applied for stays paler", () => {
   const f = file(), plan = f.turbines[2]; f.turbines.push({ ...plan, id: "WEA1", at: [51.815, 8.15], asked: "2026-04-30" });
-  const t = stand(false, undefined, f), looks = () => { for (let i = 0; i < 20; i++) t.step(0.1, 0); return t.status().map((s) => s.shows); };
+  const scene = new THREE.Scene(), t = stand(false, scene, f), looks = () => { for (let i = 0; i < 20; i++) t.step(0.1, 0); return t.status().map((s) => s.shows); };
   assert.deepEqual(looks(), [1, 1, 0, 0]); assert.equal(t.planned, false);
-  t.plan(["WEA1"]); assert.deepEqual(looks(), [1, 1, 0, 0.5]); assert.equal(t.planned, true);
-  t.plan(["SEE2", "WEA1"]); assert.deepEqual(looks(), [1, 1, 1, 0.5]);
+  t.plan(["WEA1"]); assert.deepEqual(looks(), [1, 1, 0, 1]); assert.equal(t.planned, true);
+  t.plan(["SEE2", "WEA1"]); assert.deepEqual(looks(), [1, 1, 1, 1]);
+  const faint = new Set(); scene.traverse((o) => { const a = o.material?.defines?.GHOST && o.geometry.getAttribute("aLook"); for (let i = 0; i < (a?.count ?? 0); i++) faint.add(a.getW(i)); }); assert.deepEqual([...faint].sort(), [0.5, 1]);
   assert.equal(t.choose("WEA1").id, "WEA1"); t.plan(["SEE2"]); assert.equal(t.chosen, null, "one that goes away is let go"); assert.deepEqual(looks(), [1, 1, 1, 0]);
-  t.plan([]); assert.equal(t.choose("WEA1").shown, true); assert.deepEqual(looks(), [1, 1, 0, 0.5], "choosing one shows just that one");
+  t.plan([]); t.choose("WEA1"); assert.deepEqual(looks(), [1, 1, 0, 1], "choosing one shows just that one");
   t.plan([]); assert.deepEqual(looks(), [1, 1, 0, 0]); t.dispose();
 });
 
@@ -180,11 +181,12 @@ test("the check names what is wrong with a place's turbines", () => {
 
 test("a permit says where a planned turbine will stand and how high, and what somebody applied for joins the list", () => {
   // This spot is 51.82, 8.15 in the coordinates of the authorities.
-  const [, , plan] = file().turbines, utm = [441413.8, 5741360], row = (more) => ({ id: "WEA1", town: "Oelde", kind: "Neubau", asked: "2024-05-01", permit: "2024-10-01", kw: 5560, hub: 166.6, rotor: 160, type: "Enercon E-160", utm, ...more });
+  const [, , plan] = file().turbines, utm = [441413.8, 5741360], row = (more) => ({ id: "WEA1", asked: "2024-05-01", permit: "2024-10-01", kw: 5560, hub: 166.6, rotor: 160, type: "Enercon E-160", utm, ...more });
   const with_ = (rows, own = moved) => withPermits(file().turbines, rows, own);
   const [, , known] = with_([row()]); assert.deepEqual([known.id, known.hub, known.rotor, known.permit, known.asked, known.planned], ["SEE2", 166.6, 160, "2024-10-01", undefined, plan.planned]); assert.ok(Math.hypot(known.at[0] - 51.82, known.at[1] - 8.15) < 0.0002);
   assert.deepEqual(with_([row()]).length, 3, "the one that the register has too comes once"); assert.equal(with_([row()], { ...moved, SEE2: { hub: 160 } })[2].hub, 160, "what someone put right stays");
-  const old = with_([row({ utm: [utm[0] + 5000, utm[1]], permit: null, kind: "Repowering" })]).find((t) => t.id === "WEA1"); assert.deepEqual([old.planned, old.asked, old.replaces, old.permit], [true, "2024-05-01", true, undefined]);
+  const old = with_([row({ utm: [utm[0] + 5000, utm[1]], permit: null, replaces: true })]).find((t) => t.id === "WEA1"); assert.deepEqual([old.planned, old.asked, old.replaces, old.permit], [true, "2024-05-01", true, undefined]);
+  assert.equal(with_([row({ utm: [utm[0] + 5000, utm[1]] })], { ...moved, WEA1: { hub: 140 } }).find((t) => t.id === "WEA1").hub, 140, "also for one that only the authorities know");
   const built = file().turbines[0], over = withPermits([built], [row({ utm: [441426.8, 5742472.2], rotor: 80, hub: 100 })], {}); assert.deepEqual(over, [built], "one that runs has nothing to wait for");
   assert.equal(withPermits([built], [row({ utm: [441426.8, 5742472.2], permit: null })], {}).length, 2, "a larger one on the spot of an old one is new");
 });

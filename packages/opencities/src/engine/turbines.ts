@@ -3,13 +3,13 @@ import { type Effects, rotorPace } from "./air.ts";
 import { BLADE_WIDE, bladeShape, boxShape, capShape, dropShape, latticeShape, PAINT, quarters, radiusAt, type Size, sizesOf, towerShape, type Turbine, type TurbineFile } from "./turbine-shapes.ts";
 import { DOOR, houseShape, rotorShape, towerShape as closeTowerShape, wordSheet } from "./turbine-models.ts";
 import { closeFragment, closeVertex, lampFragment, lampVertex, turbineFragment, turbineShadowFragment, turbineShadowVertex, turbineVertex } from "./turbine-shaders.ts";
-import { dotsOf, type Hit } from "./dots.ts";
+import { dotsOf, PLANNED, type Hit } from "./dots.ts";
 import type { Ground } from "./hills.ts";
 import { SOFT_EDGES } from "./lettering.ts";
 
 export type { Turbine, TurbineFile } from "./turbine-shapes.ts";
-/** A turbine that someone asks about, in meters: `tip` is the highest point its blades reach, `house` how long the house behind them is, and `foot` how far its tower reaches from its middle on the ground. `shown` is false for one that isn't built, until someone asks. */
-export type TurbineFacts = Turbine & { tip: number; house: number; foot: number; shown: boolean };
+/** A turbine that someone asks about, in meters: `tip` is the highest point its blades reach, `house` how long the house behind them is, and `foot` how far its tower reaches from its middle on the ground. */
+export type TurbineFacts = Turbine & { tip: number; house: number; foot: number };
 export type Turbines = ReturnType<typeof turbinesOf>;
 type Host = {
   file: TurbineFile; ground: Ground; scene: THREE.Scene; uniforms: Record<string, THREE.IUniform>; scale: THREE.IUniform<number>; dense: () => number;
@@ -17,7 +17,7 @@ type Host = {
   spot: (at: [lat: number, lon: number]) => [x: number, z: number];
   still: boolean; wake: () => void;
 };
-type Standing = { turbine: Turbine; size: Size; x: number; y: number; z: number; angle: number; /** The middle of its house over the tower, turned into the wind. */ house: THREE.Matrix4; /** The middle of its blades, which look up a little. */ front: THREE.Matrix4; /** Someone is close enough to see it as its maker built it. */ close: boolean; /** Whether people want to see it, and how much of it shows by now, up to 1. */ wanted: boolean; shows: number };
+type Standing = { turbine: Turbine; size: Size; x: number; y: number; z: number; angle: number; /** The middle of its house over the tower, turned into the wind. */ house: THREE.Matrix4; /** The middle of its blades, which look up a little. */ front: THREE.Matrix4; /** Someone is close enough to see it as its maker built it. */ close: boolean; /** Whether people want to see it, and how much of it shows by now, from 0 to 1. */ wanted: boolean; shows: number };
 
 /** Unless someone knows better, the wind comes from the west-southwest, as on most days in Central Europe. */
 const WIND = (240 * Math.PI) / 180, TILT = 0.07;
@@ -28,6 +28,8 @@ const CLOSE = 1000;
 /** How much of a turbine shows that somebody only applied for. One with a permit shows fully. */
 const FAINT = 0.5;
 const fullOf = ({ asked }: Turbine) => (asked ? FAINT : 1);
+/** The color of the ring over such a one. */
+const ASKED = "#3385e0";
 /** The chosen one is golden, until someone comes so close that its own colors matter more, in meters. */
 const GOLD = [90, 240] as const;
 
@@ -65,7 +67,7 @@ export function turbinesOf({ file, ground, scene, uniforms, scale, dense, spot, 
     group.add(whole);
     const part = (shape: THREE.BufferGeometry, of: Standing[], defines: Record<string, number>) => {
       const g = keep(shape.clone()), own = (name: string, n: number, fill: (s: Standing) => number[]) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(of.flatMap(fill)), n); g.setAttribute(name, a); return a; };
-      const look = own("aLook", 4, ({ size, shows }) => [Number(defines.TOWER ? size.green : size.red), size.warns, 0, shows]).setUsage(THREE.DynamicDrawUsage);
+      const look = own("aLook", 4, ({ turbine, size, shows }) => [Number(defines.TOWER ? size.green : size.red), size.warns, 0, shows * fullOf(turbine)]).setUsage(THREE.DynamicDrawUsage);
       if (defines.TOWER) { own("aSize", 4, ({ size }) => [size.foot, size.neck, size.hub, size.flare]); own("aBase", 3, ({ size }) => [size.share, size.waist, Number(size.skin === 1)]); }
       own("aFoot", 3, ({ x, y, z }) => [x, y, z]);
       parts.push({ look, lean: own("aLean", 2, () => [0, 0]), of, stays: Boolean(defines.BARS) });
@@ -127,8 +129,8 @@ export function turbinesOf({ file, ground, scene, uniforms, scale, dense, spot, 
     };
     /** Tells both shapes of each turbine whether it is chosen and how much of it shows. */
     const tell = () => {
-      for (const { of, made } of sets) if (made) { of.filter((s) => s.close).forEach((s, i) => made.look.setXYZW(i, 0, s.size.warns, Number(s === chosen), s.shows)); made.look.needsUpdate = true; }
-      for (const { look, of, stays } of parts) { of.forEach((s, k) => { look.setZ(k, s.close && !stays ? 2 : Number(s === chosen)); look.setW(k, s.shows); }); look.needsUpdate = true; }
+      for (const { of, made } of sets) if (made) { of.filter((s) => s.close).forEach((s, i) => made.look.setXYZW(i, 0, s.size.warns, Number(s === chosen), s.shows * fullOf(s.turbine))); made.look.needsUpdate = true; }
+      for (const { look, of, stays } of parts) { of.forEach((s, k) => { look.setZ(k, s.close && !stays ? 2 : Number(s === chosen)); look.setW(k, s.shows * fullOf(s.turbine)); }); look.needsUpdate = true; }
     };
     const yaw = () => { for (const { of, made } of sets) if (made?.house.visible) { of.filter((s) => s.close).forEach((s, i) => made.house.setMatrixAt(i, s.house)); made.house.instanceMatrix.needsUpdate = true; } };
     const spin = () => { for (const { of, made } of sets) if (made?.rotor.visible) { of.filter((s) => s.close).forEach((s, i) => made.rotor.setMatrixAt(i, m.copy(s.front).multiply(turned.makeRotationZ(-s.angle)))); made.rotor.instanceMatrix.needsUpdate = true; } };
@@ -171,18 +173,13 @@ export function turbinesOf({ file, ground, scene, uniforms, scale, dense, spot, 
   group.add(lamps);
 
   // A dot stands over the highest point of each one's blades.
-  const uAsked = { value: 0 }, dots = keep(dotsOf({ dots: every.map(({ turbine, x, y, z }) => ({ at: new THREE.Vector3(x, y + turbine.hub + turbine.rotor / 2 + 12, z), wide: dotOf(turbine.kw), planned: !turbine.since, asked: Boolean(turbine.asked) })), from: [350, 800], dense: uDense, asked: uAsked, show: { value: 1 } }));
+  const uAsked = { value: 0 }, dots = keep(dotsOf({ dots: every.map(({ turbine, x, y, z }) => ({ at: new THREE.Vector3(x, y + turbine.hub + turbine.rotor / 2 + 12, z), wide: dotOf(turbine.kw), ...(!turbine.since && { ink: turbine.asked ? ASKED : PLANNED, ring: Boolean(turbine.asked) }) })), from: [350, 800], dense: uDense, asked: uAsked }));
   group.add(dots.points);
-  /** Lets the planned ones come and go, each by itself, by at most this much of a whole one. */
-  const fade = (most: number) => {
+  /** Lets the planned ones come and go, each by itself, by at most this much. */
+  const fade = (part: number) => {
     let changed = false;
-    every.forEach((s, i) => {
-      const full = fullOf(s.turbine), left = Number(s.wanted) * full - s.shows;
-      if (left && !s.turbine.since) { s.shows += Math.sign(left) * Math.min(most, Math.abs(left)); dots.reveal(i, s.shows / full); changed = true; }
-    });
-    if (!changed || !planned) return;
-    planned.whole.visible = plan.some((s) => s.shows > 0.01);
-    planned.tell();
+    every.forEach((s, i) => { const left = Number(s.wanted) - s.shows; if (left) { s.shows += Math.sign(left) * Math.min(part, Math.abs(left)); dots.reveal(i, s.shows); changed = true; } });
+    if (changed && planned) { planned.whole.visible = plan.some((s) => s.shows > 0.01); planned.tell(); }
   };
   every.forEach((s, i) => dots.reveal(i, s.shows));
 
@@ -197,16 +194,18 @@ export function turbinesOf({ file, ground, scene, uniforms, scale, dense, spot, 
     for (const p of parks) p.turn();
     light();
   };
-  const facts = ({ turbine: t, size, wanted }: Standing): TurbineFacts => ({ ...t, tip: t.hub + t.rotor / 2, house: size.front - size.back, foot: size.foot, shown: wanted });
+  const facts = ({ turbine: t, size }: Standing): TurbineFacts => ({ ...t, tip: t.hub + t.rotor / 2, house: size.front - size.back, foot: size.foot });
   /** The side of its house, or of its tower at some height, that looks to someone. Whoever comes closer ends up in front of it, and not inside. */
   const skin = ({ turbine: { hub }, size, x, y, z }: Standing, eye: THREE.Vector3, high = hub) => new THREE.Vector3(eye.x - x, 0, eye.z - z).normalize().multiplyScalar(high < hub ? radiusAt(size, high) : (size.front - size.back) / 2 + 1).add(v.set(x, y + high, z));
+  /** Shows the planned ones that pass, and hides the others. Their blades stand still while nobody sees them, so they first catch up with a wind that has turned. */
+  const want = (passes: (s: Standing) => boolean) => { for (const s of plan) s.wanted = passes(s); if (plan.some((s) => s.wanted)) planned!.swing(); if (still) fade(1); };
   return {
     get chosen() { return chosen && chosen.turbine; },
     /** The house of the chosen one, which people mean when they come closer. */
     middle(eye: THREE.Vector3) { return chosen && skin(chosen, eye); },
-    choose(id: string | null) { const i = every.findIndex((s) => s.turbine.id === id); chosen = every[i] ?? null; for (const p of parks) p.seat(); dots.choose(i); if (chosen && !chosen.wanted) this.plan([...plan.filter((s) => s.wanted).map((s) => s.turbine.id), chosen.turbine.id]); wake(); return chosen && facts(chosen); },
-    /** Shows or hides the turbines that aren't built yet, all of them or only the ones in a list of their numbers. Their blades stand still while nobody sees them, so they first catch up with a wind that has turned. */
-    plan(show: boolean | string[]) { for (const s of plan) s.wanted = Array.isArray(show) ? show.includes(s.turbine.id) : show; if (this.planned) planned!.swing(); if (still) fade(1); if (chosen && !chosen.wanted) this.choose(null); wake(); },
+    choose(id: string | null) { const i = every.findIndex((s) => s.turbine.id === id); chosen = every[i] ?? null; for (const p of parks) p.seat(); dots.choose(i); if (chosen && !chosen.wanted) want((s) => s.wanted || s === chosen); wake(); return chosen && facts(chosen); },
+    /** Shows or hides the turbines that aren't built yet, all of them or only the ones in a list of their numbers. */
+    plan(show: boolean | string[]) { want((s) => (Array.isArray(show) ? show.includes(s.turbine.id) : show)); if (chosen && !chosen.wanted) this.choose(null); wake(); },
     get planned() { return plan.some((s) => s.wanted); },
     /** Turns them into the wind and lets them run as fast as it blows, in meters a second to the east and the south. Null is a usual breeze. */
     blow(next: Effects["wind"]) {
