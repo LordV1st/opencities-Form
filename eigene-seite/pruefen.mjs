@@ -2385,7 +2385,8 @@ if (what !== "quer") {
       // It also grows when the numbers of a theme come in, and the × goes up with it. So it is tapped once it stays where it is.
       const place = () => page.evaluate((s) => { const r = document.querySelector(s)?.getBoundingClientRect(); return r?.width ? [r.left + r.width / 2, r.top + r.height / 2] : null; }, id);
       let spot = await place(), before = null;
-      for (let i = 0; i < 20 && String(spot) !== String(before); i++) { await wait(400); before = spot; spot = await place(); }
+      // Without a graphics card a picture can take longer than that, so two of them have to pass, too.
+      for (let i = 0; i < 20 && String(spot) !== String(before); i++) { await wait(400); await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))); before = spot; spot = await place(); }
       if (!spot) { wrong.push(`${id} is missing for ${name}`); continue; }
       await tap(spot);
       await page.waitForFunction(done, null, { timeout: 8000 }).catch(() => wrong.push(`${text} ${name}`));
