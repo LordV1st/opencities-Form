@@ -73,8 +73,8 @@ const cameraAt = (distance, rise = 0.9, facing = 0) => {
   return camera;
 };
 const TOWN = [["Lange Straße", 9, [-900, 0], [900, 0]], ["Am Markt", 6, [0, 0], [0, 260]], ["Gasse", 6, [40, 30], [52, 30]], ["Lange Straße", 9, [-900, 14], [900, 14]]];
-const town = ({ walls = [], ...more } = {}) => {
-  const scene = new THREE.Scene(), names = streetNamesOf({ facts: factsOf(TOWN), ground: () => 0, scene, uniforms: {}, defines: {}, scale: { value: 1160 }, dense: () => 1, walls: () => walls, trees: () => null, streamed: false, still: true, ...more });
+const town = ({ walls = [], streets = TOWN, ...more } = {}) => {
+  const scene = new THREE.Scene(), names = streetNamesOf({ facts: factsOf(streets), ground: () => 0, scene, uniforms: {}, defines: {}, scale: { value: 1160 }, dense: () => 1, walls: () => walls, trees: () => null, streamed: false, still: true, ...more });
   return { names, mesh: scene.children[0], scene };
 };
 
@@ -123,4 +123,46 @@ test("a name on a slope leans with it", () => {
     // The top of a letter points to the left of the way people read.
     assert.ok(Math.abs(lean.getX(i) - run.getZ(i) / 10) < 1e-3);
   }
+});
+
+/** The way of a camera that moves this far to the east. */
+const beside = (x, distance = 400) => { const camera = cameraAt(distance); camera.position.x += x; camera.updateMatrixWorld(); return camera; };
+
+test("while the map moves, no name comes that would be gone a moment later", () => {
+  const { names, mesh } = town();
+  names.show(true);
+  assert.equal(names.step(0.02, beside(-700), () => beside(-2000)), true, "it looks again");
+  assert.equal(names.shown().length, 0, "the street ends far from where the map goes");
+  assert.equal(names.step(0.02, beside(-700), () => beside(-600)), true);
+  assert.deepEqual(names.shown().map((n) => n.name), ["Lange Straße"], "it stays in sight");
+  names.show(false); names.step(0.02, beside(-700)); names.show(true);
+  assert.equal(names.step(0.02, beside(-700)), true);
+  assert.equal(names.shown().length, 1, "the map stands");
+  assert.equal(names.step(0.02, beside(-700)), false, "nothing is left to do");
+  assert.ok(mesh.visible);
+});
+
+test("a name grows with the street while people zoom in, and fits again when they stop", () => {
+  const { names } = town(), size = () => names.shown().find((n) => n.name === "Lange Straße").size;
+  names.show(true); names.step(0.02, cameraAt(800));
+  const first = size();
+  for (const distance of [670, 560, 470]) { names.step(0.02, cameraAt(distance), () => cameraAt(distance / 2)); assert.equal(size(), first); }
+  names.step(0.02, cameraAt(470));
+  assert.ok(size() < first);
+});
+
+test("no name lies below a button of the page", () => {
+  const { names, mesh } = town(), camera = cameraAt(400), p = new THREE.Vector3(), spot = mesh.geometry.getAttribute("aSpot");
+  names.show(true); names.step(0.02, camera);
+  names.cover([{ left: -1, right: 0.1, top: 1, bottom: -1 }]); names.step(0.02, camera);
+  assert.ok(names.shown().some((n) => n.name === "Lange Straße"));
+  for (let i = 0; i < mesh.geometry.instanceCount; i++) assert.ok(p.set(spot.getX(i), 0, spot.getZ(i)).project(camera).x >= 0.1, "all to the left is covered");
+  names.cover([{ left: -1, right: 1, top: 1, bottom: -1 }]); names.step(0.02, camera);
+  assert.equal(names.shown().length, 0);
+});
+
+test("a short street gets smaller letters, but from far away none rather than tiny ones", () => {
+  const at = (distance) => { const { names } = town({ streets: [["Kurze Straße", 9, [-45, 0], [45, 0]]] }); names.show(true); names.step(0.02, cameraAt(distance)); return names.shown().map((n) => (n.size / distance) * 1160); };
+  assert.ok(at(600)[0] > at(1200)[0] && at(1200)[0] > 9);
+  assert.deepEqual(at(1900), []);
 });

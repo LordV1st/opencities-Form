@@ -93,20 +93,20 @@
   <div id="ring" aria-hidden="true" hidden><svg><use href="#i-up"/></svg></div>
 
   <div id="over">
-    <form id="find" role="search">
+    <form id="find" data-covers role="search">
       <svg><use href="#i-find"/></svg>
       <label class="vh" for="q">Straße, Ort oder Thema suchen</label>
       <input id="q" type="search" placeholder="Straße, Ort oder Thema" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" role="combobox" aria-expanded="false" aria-controls="hits" aria-autocomplete="list" disabled>
-      <ul id="hits" role="listbox" aria-label="Treffer" hidden></ul>
+      <ul id="hits" data-covers role="listbox" aria-label="Treffer" hidden></ul>
       <p id="found" class="vh" role="status"></p>
     </form>
-    <div id="chips" role="group" aria-label="Themen für diesen Ausschnitt"></div>
+    <div id="chips" data-covers role="group" aria-label="Themen für diesen Ausschnitt"></div>
   </div>
-  <div id="leave" hidden><button id="away" class="float">Zurück zur Karte</button><button id="snap" class="float" aria-label="Foto machen"><svg><use href="#i-photo"/></svg></button></div>
+  <div id="leave" data-covers hidden><button id="away" class="float">Zurück zur Karte</button><button id="snap" class="float" aria-label="Foto machen"><svg><use href="#i-photo"/></svg></button></div>
   <p id="street" hidden></p>
-  <div id="plan" hidden><canvas id="small" role="img" aria-label="Kleine Karte der Umgebung"></canvas><button id="grow" aria-label="Karte vergrößern"></button><button id="shrink" class="float">Karte schließen</button><p class="tip"></p></div>
+  <div id="plan" data-covers hidden><canvas id="small" role="img" aria-label="Kleine Karte der Umgebung"></canvas><button id="grow" aria-label="Karte vergrößern"></button><button id="shrink" class="float">Karte schließen</button><p class="tip"></p></div>
 
-  <div id="tools" role="group" aria-label="Karte bedienen">
+  <div id="tools" data-covers role="group" aria-label="Karte bedienen">
     <button id="in" aria-label="Näher heran"><svg><use href="#i-plus"/></svg></button>
     <button id="out" aria-label="Weiter weg"><svg><use href="#i-minus"/></svg></button>
     <button id="here" hidden><svg><use href="#i-here"/></svg>Standort</button>
@@ -121,23 +121,23 @@
     </div>
   </div>
 
-  <section id="ride" aria-label="Mitfahrt" hidden><p role="status"></p><div class="pair"></div></section>
-  <button id="weather" class="float" aria-controls="sheet" hidden><svg><use/></svg><span></span></button>
+  <section id="ride" data-covers aria-label="Mitfahrt" hidden><p role="status"></p><div class="pair"></div></section>
+  <button id="weather" data-covers class="float" aria-controls="sheet" hidden><svg><use/></svg><span></span></button>
   <p id="hint" role="status"></p>
-  <div id="pad" role="group" aria-label="Gehen und umsehen" hidden><i></i>
+  <div id="pad" data-covers role="group" aria-label="Gehen und umsehen" hidden><i></i>
     <button data-way="up" aria-label="Vorwärts"><svg><use href="#i-back"/></svg></button>
     <button data-way="left" aria-label="Nach links"><svg><use href="#i-back"/></svg></button>
     <button data-way="right" aria-label="Nach rechts"><svg><use href="#i-back"/></svg></button>
     <button data-way="down" aria-label="Rückwärts"><svg><use href="#i-back"/></svg></button>
   </div>
-  <div id="moves" hidden><button id="down" class="float" hidden>Runter</button><button id="hover" class="float" aria-pressed="false">Schweben</button><button id="jump" class="float">Springen</button></div>
+  <div id="moves" data-covers hidden><button id="down" class="float" hidden>Runter</button><button id="hover" class="float" aria-pressed="false">Schweben</button><button id="jump" class="float">Springen</button></div>
   <div id="msg" role="status"><p class="hello"><strong>Oelde erkunden</strong>Die Stadt als 3D-Karte, von oben und zu Fuß.</p><span class="wheel" aria-hidden="true"></span><p>Oelde wird geladen …</p></div>
   <noscript><div class="stop">Die 3D-Karte braucht JavaScript. Bitte im Browser einschalten und die Seite neu laden.</div></noscript>
 </main>
 
 <section id="tv" aria-label="TV-Modus" hidden>
-  <p id="brand"><strong>Oelde erkunden</strong><span id="host"></span></p>
-  <div id="tells" aria-live="polite"></div>
+  <p id="brand" data-covers><strong>Oelde erkunden</strong><span id="host"></span></p>
+  <div id="tells" data-covers aria-live="polite"></div>
   <div id="remote" role="group" aria-label="TV-Modus steuern"></div>
 </section>
 
@@ -159,7 +159,7 @@
   <button id="adjust" aria-controls="sheet" aria-expanded="false"><svg><use href="#i-light"/></svg>Einstellen</button>
 </section>
 
-<section id="sheet" aria-labelledby="title" hidden>
+<section id="sheet" data-covers aria-labelledby="title" hidden>
   <div id="top">
     <button id="back" hidden><svg><use href="#i-back"/></svg><span></span></button>
     <h2 id="title" tabindex="-1" aria-live="polite"></h2>

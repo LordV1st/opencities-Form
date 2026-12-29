@@ -1,3 +1,4 @@
+import { aheadOf, type View } from "./ahead.ts";
 import { effectsOf, type Weather } from "./air.ts";
 import { meaning, tapsOf } from "./gesture.ts";
 import { vehicleFrame, type VehiclePose } from "./vehicle.ts";
@@ -246,7 +247,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     if (!r.ok) { if (fallback !== undefined) return fallback; throw new Error(`${id} could not be loaded (${r.status}).`); }
     return read(r);
   };
-  let borderOn = false, borderLoading: Promise<void> | null = null, namesOn = false, streetNames: import("./street-names.ts").StreetNames | null = null, namesLoading: Promise<void> | null = null;
+  let borderOn = false, borderLoading: Promise<void> | null = null, namesOn = false, streetNames: import("./street-names.ts").StreetNames | null = null, namesLoading: Promise<void> | null = null, covers: import("./street-names.ts").Cover[] = [];
   /** The areas that the page wants over the city, also while their code still loads. */
   let laid: import("./overlay.ts").Area[] | null = null, /** The small things that the page can tell about. */ posts: { at: [lat: number, lon: number]; tall: number; wide: number }[] = [];
   /** How much water the page wants on the ground, also while it still loads. */
@@ -988,17 +989,28 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     for (const way of ways()) if (free(way)) { to = way; break; }
     goal.rise = to.rise; goal.distance = to.distance;
   };
-  const aim = () => {
-    const near = nearOf(cam.distance);
-    look.set(cam.x, focusHeight ?? aloft * near + level(cam.x, cam.z, near), cam.z);
-    camera.position.copy(eyeAt({ ...cam, y: look.y }));
+  /** Puts a camera where a view of the map has its eye, and `at` where it looks. */
+  const point = (eye: THREE.PerspectiveCamera, view: View, at: THREE.Vector3) => {
+    const near = nearOf(view.distance);
+    at.set(view.x, focusHeight ?? aloft * near + level(view.x, view.z, near), view.z);
+    eye.position.copy(eyeAt({ ...view, y: at.y }));
     // Never inside a hill.
-    camera.position.y = Math.max(camera.position.y, groundAt(camera.position.x, camera.position.z) + lowest(cam));
+    eye.position.y = Math.max(eye.position.y, groundAt(eye.position.x, eye.position.z) + lowest(view));
+    eye.lookAt(at);
+    eye.updateMatrixWorld();
+  };
+  const aim = () => {
+    point(camera, cam, look);
     // Something as small as a charging station can fill the view, and nothing in front of it may be cut off.
     camera.near = Math.max(Math.min(4, Math.max(0.5, cam.distance * 0.2)), cam.distance / 60);
     camera.updateProjectionMatrix();
-    camera.lookAt(look);
-    camera.updateMatrixWorld();
+  };
+  const heading = aheadOf(), later = new THREE.PerspectiveCamera();
+  /** The camera in a moment, while the view of the map moves. Null once it stands, and for whoever doesn't look at the map from above. */
+  const soon = () => {
+    const to = inside() || shaft?.inside ? null : heading.view(cam, goal);
+    if (to) point(later.copy(camera, false), to, new THREE.Vector3());
+    return to && later;
   };
   const chase = (ride: VehicleFrame) => {
     camera.position.set(...ride.eye);
@@ -1130,6 +1142,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       if (seat.turn !== undefined) { goal.angle -= swing(ride!.way ?? seat.turn, seat.turn); ride!.way = seat.turn; }
     }
     for (const k of ["angle", "rise", "distance", "x", "z"] as const) cam[k] += (goal[k] - cam[k]) * follow;
+    heading.step(goal, now / 1000);
     if (!closest && framed && goal.distance > framed.distance * 1.4) framed = null;
     // On a hill the spot of the person with the phone is higher or lower than the ground around it, and it should stay in the middle.
     const over = follows && mark ? mark.now : ride && (closest || aboard) ? goal : null;
@@ -1178,7 +1191,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     fauna?.step(flow, camera.position, look, others);
     solar?.step(still ? 0 : dt, camera.position);
     borderLine?.step();
-    if (streetNames?.step(dt, camera)) wake();
+    if (streetNames?.step(dt, camera, soon)) wake();
     overlay?.step(still ? 0 : dt, flow);
     // Its pictures take a lot of memory, so they go once the ground is dry. The browser still has the files.
     if (flood && !flood.step(dt, flow, ...spotNear(0.3, 1200))) { flood.dispose(); flood = flooding = null; }
@@ -2107,12 +2120,19 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
         if (namesOn && !streetNames) namesLoading ??= Promise.all([roadFacts(), import("./street-names.ts")]).then(([facts, code]) => {
           if (gone() || !facts) return;
           streetNames = code.streetNamesOf({ facts, ground: city.surface, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, defines: city.skin.defines, scale: city.scale, dense, walls, trees: city.treesKnown, streamed: streaming, still });
-          streetNames.show(namesOn);
+          streetNames.cover(covers); streetNames.show(namesOn);
         }).finally(() => { if (!streetNames) { namesLoading = null; namesOn = false; } });
         wake();
         if (namesOn) { await namesLoading; wake(); if (!streetNames) return null; }
       }
       return { on: namesOn, shown: streetNames?.shown() ?? [] };
+    },
+    /** What of the page lies over the map right now, such as its buttons and panels, as `getBoundingClientRect` gives it. The names of the streets stay out from below it. A page tells it again whenever that changes. */
+    covered(list: { left: number; top: number; right: number; bottom: number }[]) {
+      const r = box.getBoundingClientRect(), x = (v: number) => ((v - r.left) / width) * 2 - 1, y = (v: number) => 1 - ((v - r.top) / height) * 2;
+      covers = list.map((c) => ({ left: x(c.left), right: x(c.right), top: y(c.top), bottom: y(c.bottom) }));
+      streetNames?.cover(covers);
+      wake();
     },
     /** What a page has to tell about small things that stand on the map, such as wayside crosses. A tap on one goes to `onThing`, by its place in the list. `tall` and `wide` are meters, from the ground up and from its middle to its side. */
     things(list: { at: [lat: number, lon: number]; tall: number; wide: number }[] | null) { posts = list ?? []; },
