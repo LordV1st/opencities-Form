@@ -1254,7 +1254,7 @@ if (what === "gehen") {
   const far = (a, b) => Math.hypot(b.x - a.x, b.z - a.z), whole = (way) => far(way[0], way.at(-1)), paceOf = (way) => way.slice(1).reduce((sum, p, i) => sum + far(way[i], p), 0) / (way.at(-1).t - way[0].t), told = {};
   const says = (name, value, least, most) => { told[name] = Number(value.toFixed(2)); expect(value >= least && value <= most, `${name}: ${value.toFixed(2)}, and not between ${least} and ${most}`); };
   /** Pushes the stick, waits until they are up to speed, and lets go again. A slow computer draws a few more pictures before it hears of that. */
-  const pushes = async (name, x, y, least, most, { after = 1, stops = 2 } = {}) => { await finger("touchStart"); await finger("touchMove", x, y); await pass(after); says(`${name}, m/s`, paceOf(await pass(1)), least, most); says(`${name}, let go, m`, whole(await pass(1, () => finger("touchEnd"))), 0, stops); };
+  const pushes = async (name, x, y, least, most, { after = 1, stops = 2 } = {}) => { await finger("touchStart"); await finger("touchMove", x, y); await pass(after); says(`${name}, m/s`, paceOf(await pass(1)), least, most); await shot(`${device}-${name.replaceAll(" ", "-")}`); says(`${name}, let go, m`, whole(await pass(1, () => finger("touchEnd"))), 0, stops); };
   await pushes("a little", 0, 14, 1.2, 2);
   await pushes("half", 0, 24, 2, 4);
   await pushes("all the way", 0, 60, 6, 8.5);
