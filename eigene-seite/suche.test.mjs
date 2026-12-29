@@ -238,6 +238,8 @@ test("one slip in a word doesn't hide what people mean", () => {
   const some = [...entriesOf([charge, bus, wege]), ...all.filter((p) => !isSight(p))], best = (text) => search(some, text)[0]?.name;
   // A letter too many, one missing, a wrong one, and two that changed places.
   for (const [text, name] of [["Rathhaus", "Rathaus"], ["Apoteke", "Apotheken"], ["Spielplats", "Spielplätze"], ["Zahnartz", "Ärzte und Therapie"], ["Toilete", "Toiletten"], ["Bibliotek", "Stadtbücherei"], ["Bahnhofstrase", "Bahnhofstraße"], ["Stromburg", "Stromberg"], ["Kindergaten", "Schulen und Kitas"], ["Ladeseule", charge.name]]) assert.equal(best(text), name, text);
+  // An umlaut that is missing is one letter, too.
+  for (const [text, name] of [["Bürgerbro", "Rathaus"], ["Bürgerbr", "Rathaus"], ["Stadtbcherei", "Stadtbücherei"], ["Stadtbüchrei", "Stadtbücherei"]]) assert.equal(best(text), name, text);
   assert.ok(search(some, "Zahnartz Stromburg").every((p) => p.kind === "Zahnarzt" && p.town === "Stromberg") && search(some, "Zahnartz Stromburg").length);
   // Whoever is still typing gets the same, and whatever is right as it is stays.
   assert.equal(best("Rathh"), "Rathaus"); assert.deepEqual(search(some, "Stromberg"), search(some, "stromberg"));
