@@ -18,6 +18,7 @@ import { PARKED } from "./engine/parked-cars.ts";
 import { EDGES } from "./engine/pit.ts";
 import { LOOKS as POST_LOOKS, MAKES } from "./engine/charging-models.ts";
 import { ROOF, WINDOWS } from "./engine/data.ts";
+import { COLUMNS as HOME, LIVES } from "./engine/fauna-life.ts";
 import { FENCES } from "./engine/fences.ts";
 import { HEDGES } from "./engine/hedge-kinds.ts";
 import { LAMPS } from "./engine/lamp-kinds.ts";
@@ -36,7 +37,7 @@ import { adviseOn, allChangedSince, baseOf, before, changedSince, checkContribut
 const MB = 1024 * 1024, HEX = /^#[0-9a-f]{6}$/i, DAY = /^\d{4}-\d{2}-\d{2}$/, ID = /^[nwr]\d+$/, NAME = /^[a-z0-9-]+$/;
 const FACTS = ["height", "floors", "year", "architect", "style", "use", "address", "material", "renovated"];
 const BUSINESS = ["id", "name", "category", "at", "building", "address", "website", "hours", "source", "checked", "by"];
-const FILES = /^(place\.json|scene\.json|facts\.json|street\.json|road-facts\.json|about\.json|border\.json|sights\.json|christmas\.json|rails\.json|buses\.json|fields\.json|turbines\.json|power(-scan)?\.json|trails\.json|paving\.json|water\.json|relief\.json|walls\.json|solar(-areas)?\.json|traffic(-counts)?\.json|street-things\.json|parking\.json|parked-cars\.json|strolls\.json|lamp-heights\.json|charging(-spots)?\.json|past-years\.json|flood\.json|bore\.json|trees\.bin|(near|mid|far|beyond)(-small)?\.webp|preview\.jpg|preview-small\.webp)$/;
+const FILES = /^(place\.json|scene\.json|facts\.json|street\.json|road-facts\.json|about\.json|border\.json|sights\.json|christmas\.json|rails\.json|buses\.json|fields\.json|turbines\.json|power(-scan)?\.json|trails\.json|paving\.json|water\.json|relief\.json|walls\.json|solar(-areas)?\.json|traffic(-counts)?\.json|street-things\.json|parking\.json|parked-cars\.json|strolls\.json|fauna\.json|lamp-heights\.json|charging(-spots)?\.json|past-years\.json|flood\.json|bore\.json|trees\.bin|(near|mid|far|beyond)(-small)?\.webp|preview\.jpg|preview-small\.webp)$/;
 
 // A place's page is the last part of its id, so /boston for us/boston. These belong to the site's own pages. `site/src/lib/language.ts` has the same names, and the tests compare them.
 export const TAKEN = ["about", "api", "avatars", "badges", "brand", "certificates", "contribute", "contributors", "drive", "explore", "music", "passport", "places", "privacy", "share", "shared-map", "tours", "use", "viewer"];
@@ -515,6 +516,25 @@ export function checkStrolls(b, { reach, sources = [] }) {
   return bad;
 }
 
+/** `fauna.json` holds the made-up homes of animals, by kind. */
+export function checkFauna(b, { reach, sources = [] }) {
+  const again = 'Run "npm run fauna" again', bad = credited(b, sources), least = [-Infinity, -Infinity, 0, 1, 0, 0, 0, 0], most = [Infinity, Infinity, 500, 40, 100, 359, 2000, 100];
+  if (day(b.read)) bad.push(`needs the day the map was "read". ${again}`);
+  if (!b.homes || !Object.keys(b.homes).length) return [...bad, `needs "homes". ${again}`];
+  for (const [kind, rows] of Object.entries(b.homes)) {
+    if (!LIVES[kind]) { bad.push(`${kind} isn't an animal that the viewer can draw`); continue; }
+    if (!Array.isArray(rows) || !rows.length || rows.length % HOME.length) { bad.push(`the homes of ${kind} need ${HOME.length} numbers each. ${again}`); continue; }
+    let x = 0, y = 0;
+    for (let i = 0; i < rows.length; i += HOME.length) {
+      const row = rows.slice(i, i + HOME.length);
+      x += row[0]; y += row[1];
+      if (!row.every((v, k) => Number.isInteger(v) && v >= least[k] && v <= most[k])) bad.push(`home ${i / HOME.length + 1} of ${kind} has a number that doesn't fit: ${HOME.join(", ")}. ${again}`);
+      else if (Math.abs(x) > reach * 10 || Math.abs(y) > reach * 10) bad.push(`home ${i / HOME.length + 1} of ${kind} is off the map. ${again}`);
+    }
+  }
+  return bad;
+}
+
 /** `fields.json` holds the fields around a place and what farmers say they grow on them. */
 export function checkFields(b, { reach, sources = [] }) {
   const again = 'Run "npm run fields" again', whole = (n) => Number.isInteger(n), most = (reach + 400) / b.step, bad = credited(b, sources);
@@ -849,7 +869,7 @@ export function checkPlace(folder) {
     if (NOTES.test(f)) { if (statSync(join(folder, f)).size > 40_000) say(f, "is over 40 KB. Keep only what the next person needs"); continue; }
     if (!FILES.test(f)) say(f, "isn't a file we use. Places hold data only, never code");
     // These load later: the shops when someone walks the streets, what the map says about a street when something asks for it, and the rest in small pieces, one building at a time.
-    else if (f === "street.json" || f === "road-facts.json" || f === "about.json" || f === "sights.json" || ["border.json", "christmas.json", "rails.json", "buses.json", "fields.json", "turbines.json", "power.json", "power-scan.json", "trails.json", "paving.json", "walls.json", "solar.json", "solar-areas.json", "traffic-counts.json", "street-things.json", "parking.json", "parked-cars.json", "strolls.json", "lamp-heights.json", "charging.json", "charging-spots.json", "past-years.json", "flood.json", "bore.json"].includes(f)) { const { size: big } = statSync(join(folder, f)); if (big > 6 * MB) say("size", `${f} is ${(big / MB).toFixed(1)} MB, over its 6 MB limit`); }
+    else if (f === "street.json" || f === "road-facts.json" || f === "about.json" || f === "sights.json" || ["border.json", "christmas.json", "rails.json", "buses.json", "fields.json", "turbines.json", "power.json", "power-scan.json", "trails.json", "paving.json", "walls.json", "solar.json", "solar-areas.json", "traffic-counts.json", "street-things.json", "parking.json", "parked-cars.json", "strolls.json", "fauna.json", "lamp-heights.json", "charging.json", "charging-spots.json", "past-years.json", "flood.json", "bore.json"].includes(f)) { const { size: big } = statSync(join(folder, f)); if (big > 6 * MB) say("size", `${f} is ${(big / MB).toFixed(1)} MB, over its 6 MB limit`); }
     // The map is counted below, because visitors get it with all its models.
     else if (f !== "scene.json") size += downloadOf(f, readFileSync(join(folder, f)));
   }
@@ -890,7 +910,7 @@ export function checkPlace(folder) {
   const kept = place.apart ? read("scene.json") : scene, made = kept.hills;
   // A bridge isn't a building, but its facts are kept like one's.
   for (const l of shapes) { if (drawn.has(l.id)) say("place.json", `landmark ${l.name} is already a building on this map, so it needs no "shape"`); else about.outlines.set(l.id, []); if (!read("facts.json")[l.id]?.name) say("facts.json", `needs an entry with the "name" of ${l.name}, ${l.id}, because it has a "shape"`); }
-  for (const [f, test] of [["street.json", checkStreet], ["road-facts.json", (file) => checkRoadFacts(file, scene)], ["about.json", checkAbout], ["sights.json", checkSights], ["border.json", checkBorder], ["christmas.json", checkChristmas], ["rails.json", checkRails], ["buses.json", checkBuses], ["fields.json", checkFields], ["turbines.json", checkTurbines], ["power.json", checkPower], ["traffic.json", checkTraffic], ["trails.json", checkTrails], ["water.json", (w) => checkWater(w, { reach: scene.reach, across: scene.hills?.across })], ["relief.json", (r) => checkRelief(r, made && existsSync(join(folder, "water.json")) ? mended(made, read("water.json")) : made)], ["walls.json", checkWalls], ["solar.json", checkSolar], ["street-things.json", (b) => checkStreetThings(place.apart ? thingsWith(b, extrasIn(folder), place.center) : b, about)], ["parking.json", checkParking], ["charging.json", checkCharging], ["parked-cars.json", checkParkedCars], ["strolls.json", checkStrolls], ["past-years.json", checkPastYears], ["flood.json", (f) => checkFlood(f, about, existsSync(join(folder, "flood")) ? readdirSync(join(folder, "flood")) : [], stampFor(folder, made))], ["bore.json", (b) => checkBore(b, about, existsSync(join(folder, "shaft")) ? readdirSync(join(folder, "shaft")) : [])]]) if (existsSync(join(folder, f))) try { for (const m of test(read(f), about, scene).slice(0, 20)) say(f, m); } catch (e) { say(f, `can't be read: ${e.message}`); }
+  for (const [f, test] of [["street.json", checkStreet], ["road-facts.json", (file) => checkRoadFacts(file, scene)], ["about.json", checkAbout], ["sights.json", checkSights], ["border.json", checkBorder], ["christmas.json", checkChristmas], ["rails.json", checkRails], ["buses.json", checkBuses], ["fields.json", checkFields], ["turbines.json", checkTurbines], ["power.json", checkPower], ["traffic.json", checkTraffic], ["trails.json", checkTrails], ["water.json", (w) => checkWater(w, { reach: scene.reach, across: scene.hills?.across })], ["relief.json", (r) => checkRelief(r, made && existsSync(join(folder, "water.json")) ? mended(made, read("water.json")) : made)], ["walls.json", checkWalls], ["solar.json", checkSolar], ["street-things.json", (b) => checkStreetThings(place.apart ? thingsWith(b, extrasIn(folder), place.center) : b, about)], ["parking.json", checkParking], ["charging.json", checkCharging], ["parked-cars.json", checkParkedCars], ["strolls.json", checkStrolls], ["fauna.json", checkFauna], ["past-years.json", checkPastYears], ["flood.json", (f) => checkFlood(f, about, existsSync(join(folder, "flood")) ? readdirSync(join(folder, "flood")) : [], stampFor(folder, made))], ["bore.json", (b) => checkBore(b, about, existsSync(join(folder, "shaft")) ? readdirSync(join(folder, "shaft")) : [])]]) if (existsSync(join(folder, f))) try { for (const m of test(read(f), about, scene).slice(0, 20)) say(f, m); } catch (e) { say(f, `can't be read: ${e.message}`); }
   const shaped = existsSync(join(folder, "buildings")) ? readdirSync(join(folder, "buildings")).filter((f) => f.endsWith(".json")).flatMap((f) => { try { const b = read(`buildings/${f}`); return b.sections?.length ? [b.id] : []; } catch { return []; } }) : [];
   let sights = [];
   try { sights = Object.keys(read("sights.json").sights); } catch { /* a city has none */ }

@@ -7,7 +7,7 @@ import { LISTS } from "./listen.js";
 import { entriesOf, isSight, placesOf } from "./orte.js";
 import { SIGHTS } from "./ziele.js";
 import { search } from "./suche.js";
-import { answering, GROUPS, MENU, THEMES, fitting } from "./themen.js";
+import { answering, GROUPS, hearsOf, MENU, THEMES, fitting } from "./themen.js";
 import { mit } from "./themen/mit.js";
 import { busNow } from "./fahrten.js";
 import { weather } from "./wetterknopf.js";
@@ -174,7 +174,7 @@ const closer = (theme, thing) => { const name = theme.close(thing); return { nam
   goTo({ pose: { ...pose, down: room.down, lift: city.knoll(large.at) + pose.lift }, choose() {} });
 } }; };
 /** Flies to the next one of a theme and opens its card. */
-const nextOf = (theme, wanted) => goTo(theme.next(city, theme.mine && mine?.at ? (at) => apart(mine.at, at) : farFrom, wanted));
+const nextOf = (theme, wanted) => { const to = theme.next(city, theme.mine && mine?.at ? (at) => apart(mine.at, at) : farFrom, wanted); if (to) goTo(to); else toast("Das lädt noch. Bitte gleich noch einmal versuchen."); };
 /** Flies to something of a theme and opens its card, unless `still` says that this has passed, and from at most so many meters away. The theme can ask how much of the map stays free beside it. What the map itself can't choose, such as an animal, comes as `opens`, the way `card` of the theme takes it. Then its card opens first, and `poseIn` gives the view for the room that it leaves. */
 const come = async (theme, id, { still = () => true, most = Infinity } = {}) => {
   const to = await theme.visit(city, id, () => frame(true));
@@ -250,10 +250,10 @@ const tapped = async (theme, found, ...more) => {
 const cardFor = (theme, thing) => {
   // The button below the search may name what it is, such as a year.
   if (active === theme && theme.now) showChips();
-  inform(() => { const { note, more = [], ...card } = theme.card(thing, city, { visit: (id) => visitIn(theme, id), lookAround }); return { ...card, what: note, theme, more: [...more, ...(theme.close ? [closer(theme, thing)] : []), ...raises(theme, thing), ...(active === theme && theme.next ? [{ name: theme.more, press: () => nextOf(theme) }] : [])] }; });
+  inform(() => { const { note, more = [], ...card } = theme.card(thing, city, { visit: (id) => visitIn(theme, id), lookAround }); return { ...card, what: note, theme, more: [...more, ...(theme.close?.(thing) ? [closer(theme, thing)] : []), ...raises(theme, thing), ...(active === theme && theme.next ? [{ name: theme.more, press: () => nextOf(theme) }] : [])] }; });
 };
 /** What the map tells about taps, and who answers. */
-const hears = Object.fromEntries(THEMES.filter((t) => t.taps).map(({ taps }) => [taps, (...told) => tapped(answering(taps, active), ...told)]));
+const hears = Object.fromEntries(THEMES.flatMap(hearsOf).map((taps) => [taps, (...told) => tapped(answering(taps, active), ...told)]));
 /** The theme that knows small things on the map which people tap while it is off. */
 const knowing = THEMES.find((t) => t.things);
 hears.onThing = (i) => tapped(knowing, knowing.things[i]);

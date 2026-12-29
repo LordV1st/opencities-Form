@@ -33,8 +33,10 @@ const SOON = [].map((t) => ({ ...t, soon: true }));
 export const THEMES = [bus, mit, tours, charge, a2, flug, wege, wind, solar, dach, felder, natur, tiere, hitze, klima, regen, tiefe, strom, einwohner, muell, age, zeit, denkmal, grenze, bplan].filter((t) => typeof OHNE === "undefined" || !OHNE.includes(t.live));
 export const MENU = AUSBLICK ? [...THEMES, ...SOON] : THEMES;
 
+/** Everything on the map whose taps a theme hears, one thing or a list. */
+export const hearsOf = ({ taps = [] }) => [taps].flat();
 /** The theme that says what someone tapped. Several may hear the same. Then the one that is on answers, and without it the first of the menu. */
-export const answering = (taps, active) => (active?.taps === taps ? active : THEMES.find((t) => t.taps === taps));
+export const answering = (taps, active) => (active && hearsOf(active).includes(taps) ? active : THEMES.find((t) => hearsOf(t).includes(taps)));
 
 /** The themes that fit what the map shows right now, in the order of the menu, so that a button doesn't jump when the view moves a little. */
 export const fitting = (themes, view, city, most) => {

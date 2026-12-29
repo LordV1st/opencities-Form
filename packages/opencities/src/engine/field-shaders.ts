@@ -45,6 +45,8 @@ const shared = /* glsl */ `
   uniform vec4 uGrow[${KINDS.length}];
   varying vec3 vPos; varying vec3 vUp; varying float vDist; flat varying int vKind; flat varying vec4 vOwn; varying float vHigh; varying float vAmong; flat varying float vWall;
 `;
+/** Close by, the surface of a crop sinks between its plants: to this share of its height, and only where the crop covers so much of the ground, from the first number on and all of it from the second. */
+export const AMONG = 0.5, COVERS = [0.85, 0.97] as const;
 /** \`aLook\` and \`aSlope\` are made in field-shapes.ts. Every field wins against the ground right under it, by a distance that grows with how far away it is. */
 export const fieldVertex = /* glsl */ `
   attribute vec4 aLook, aSlope; uniform vec3 uFocus, uStanding;
@@ -58,8 +60,8 @@ export const fieldVertex = /* glsl */ `
     #ifdef CLOSE
     // Where plants stand one by one, the surface sinks between them. A crop that leaves bare ground between its rows never lifts it.
     if (uStanding.z > 0.0) vAmong = 1.0 - smoothstep(0.3 * uStanding.z, 0.95 * uStanding.z, distance(position.xz, uStanding.xy));
-    float among = uStanding.z > 0.0 ? 0.5 + 0.5 * smoothstep(0.6 * uStanding.z, uStanding.z, distance(position.xz, uStanding.xy)) : 1.0;
-    vPos.y += up * max(0.05, among * uGrow[vKind].x * smoothstep(0.85, 0.97, uGrow[vKind].y) * (1.0 - smoothstep(0.7 * uFocus.z, uFocus.z, distance(position.xz, uFocus.xy))));
+    float among = uStanding.z > 0.0 ? mix(${AMONG.toFixed(2)}, 1.0, smoothstep(0.6 * uStanding.z, uStanding.z, distance(position.xz, uStanding.xy))) : 1.0;
+    vPos.y += up * max(0.05, among * uGrow[vKind].x * smoothstep(${COVERS.join(", ")}, uGrow[vKind].y) * (1.0 - smoothstep(0.7 * uFocus.z, uFocus.z, distance(position.xz, uFocus.xy))));
     const float least = 0.03, most = 0.002;
     #else
     const float least = 0.3, most = 0.012;

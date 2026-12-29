@@ -8,10 +8,11 @@ import math
 import bpy
 import numpy as np
 from mathutils import Matrix
+from scipy.ndimage import gaussian_filter
 
-from denkmal_kit import cloud, dress
+from denkmal_kit import cloud, dress, smooth
 from denkmal_packen import looks, only, unwrap
-from tier_kit import combed, strands, units
+from tier_kit import combed, mix, strands, units
 
 
 def numbers(data, key, wide, kind=np.float32):
@@ -106,8 +107,70 @@ def light(ob, budget, fine=None, grit=0.0004):
     return copy
 
 
+def groomed(high, paint, fine, seed=3):
+    """A coat of single hairs on the skin of `high`, as `paint(p, n)` says how long they are, which way they lie and what color they have there. It only exists to be baked: hairs lie over each other in tufts, so light and shade fall between them.
+    `fine` is how thick and long the hairs are next to those of a deer, which has 420,000 for each square meter here. Shorter hair stands closer."""
+    rng, me = np.random.default_rng(seed), high.data
+    me.calc_loop_triangles()
+    tri, area, co, no = numbers(me.loop_triangles, "vertices", 3, np.int32), numbers(me.loop_triangles, "area", 1), numbers(me.vertices, "co", 3), numbers(me.vertices, "normal", 3)
+    _, long, _ = paint(co, no)
+    # So many starts on each triangle, and the rest by chance.
+    each = 420_000 / fine ** 2 * area * np.clip(0.013 * fine / np.maximum(long[tri].mean(1), 0.004 * fine), 0.6, 2.4) * (long[tri].min(1) > 0.0015 * fine)
+    each = np.floor(each).astype(int) + (rng.random(len(each)) < each % 1)
+    f, m = np.repeat(np.arange(len(tri)), each), rng.random((each.sum(), 2))
+    m = np.where(m.sum(1, keepdims=True) > 1, 1 - m, m)
+    m = np.c_[1 - m.sum(1), m][:, :, None].astype(np.float32)
+    p, n = (co[tri[f]] * m).sum(1), units((no[tri[f]] * m).sum(1))
+    color, long, way = paint(p, n)
+    way = combed(way, n)
+    side = np.cross(n, way)
+    # Neighbors belong to one tuft: they lean the same way, their tips come together, and they share a tone. Smeared noise says which.
+    lean, lift, tone = (strands(p, way, long * 1.4, 0.0034 * fine, k) for k in (21, 22, 23))
+    lie = units(way + side * (0.26 * lean + 0.10 * rng.normal(size=len(p)))[:, None])
+    long = long * (0.75 + 0.45 * rng.random(len(p))) * (1 + 0.18 * lift)
+    rise = np.clip(0.20 + 0.10 * lift + 0.05 * rng.normal(size=len(p)), 0.06, 0.5)
+    # Each hair is a small roof of four stages: a ridge and two edges. It rises first and then lies down along the body.
+    N, stages = len(p), np.array([0, 0.3, 0.65, 1.0], np.float32)
+    out, wide = np.empty((N, 4, 3, 3), np.float32), 0.00042 * fine * (0.75 + 0.6 * rng.random(N))
+    for k, t in enumerate(stages):
+        mid = p + (lie * t + n * (rise * (1.5 * t - 0.95 * t * t))[:, None]) * long[:, None] + n * 0.0002 * fine
+        half = (wide * (1 - 0.8 * t ** 2))[:, None]
+        out[:, k, 0], out[:, k, 1], out[:, k, 2] = mid - side * half, mid + n * half * 0.9, mid + side * half
+    quads = np.array([[3 * k + j, 3 * k + j + 3, 3 * k + j + 4, 3 * k + j + 1] for k in range(3) for j in range(2)], np.int32)
+    face = (quads[None] + np.arange(N, dtype=np.int32)[:, None, None] * 12).reshape(-1, 4)
+    hair = bpy.data.meshes.new(f"{high.name}-groom")
+    hair.vertices.add(N * 12)
+    hair.vertices.foreach_set("co", out.ravel())
+    hair.loops.add(face.size)
+    hair.loops.foreach_set("vertex_index", face.ravel())
+    hair.polygons.add(len(face))
+    hair.polygons.foreach_set("loop_start", np.arange(0, face.size, 4, dtype=np.int32))
+    hair.update(calc_edges=True)
+    hair.shade_smooth()
+    # Darker at its foot, lighter at its tip, and no two are alike.
+    shine = (1 + 0.17 * tone + 0.13 * rng.normal(size=N))[:, None] * np.interp(stages, [0, 1], [0.72, 1.16])[None]
+    paints = (color[:, None, None] * np.clip(shine, 0.35, 1.9)[:, :, None, None] * np.ones((1, 1, 3, 1), np.float32)).reshape(-1, 3)
+    tinted(hair, paints)
+    ob = bpy.data.objects.new(hair.name, hair)
+    bpy.context.scene.collection.objects.link(ob)
+    return ob
+
+
+def tinted(me, colors):
+    """Gives a mesh the color of each of its corners, for baking."""
+    paint = me.color_attributes.new("paint", "FLOAT_COLOR", "POINT")
+    paint.data.foreach_set("color", np.c_[colors, np.ones(len(colors))].astype(np.float32).ravel())
+    m, body = material(f"{me.name}-paint", 1)
+    node = m.node_tree.nodes.new("ShaderNodeVertexColor")
+    node.layer_name = "paint"
+    m.node_tree.links.new(node.outputs[0], body.inputs["Base Color"])
+    me.materials.clear()
+    me.materials.append(m)
+
+
 def bake(low, high, size, kind, samples, reach):
-    """One picture of what the fine model looks like on the light one: its fine shapes (NORMAL), its colors (DIFFUSE) or how much light reaches a spot (AO)."""
+    """One picture of what the fine model looks like on the light one: its fine shapes (NORMAL), its colors (DIFFUSE) or how much light reaches a spot (AO). `high` may be a list."""
+    high = high if isinstance(high, list) else [high]
     s = bpy.context.scene
     s.render.engine, s.cycles.samples = "CYCLES", samples
     b = s.render.bake
@@ -119,7 +182,7 @@ def bake(low, high, size, kind, samples, reach):
     node = t.nodes.new("ShaderNodeTexImage")
     node.image = im
     t.nodes.active = node
-    only([high, low], low)
+    only([*high, low], low)
     bpy.ops.object.bake(type=kind)
     im.pack()
     return node
@@ -181,8 +244,8 @@ def flat(ob, margin):
     bpy.context.scene.tool_settings.use_uv_select_sync = False
 
 
-def dressed(high, budget, size, name, paint, rough, shade=0.55, reach=0.003, fine=None, grit=0.0004):
-    """A light copy of a finely modeled part. `paint(p, n)` gives the color of every spot, and with hair also its length and way."""
+def dressed(high, budget, size, name, paint, rough, shade=0.55, reach=0.003, fine=None, grit=0.0004, groom=0):
+    """A light copy of a finely modeled part. `paint(p, n)` gives the color of every spot, and with hair also its length and way. With `groom`, single hairs are baked into its pictures: 1 for hair like that of a deer, and less for finer hair."""
     low = light(high, budget, fine, grit)
     low.name = name
     flat(low, 0.005)
@@ -191,6 +254,8 @@ def dressed(high, budget, size, name, paint, rough, shade=0.55, reach=0.003, fin
     mat, body = material(name, rough)
     t = mat.node_tree
     dress(low, mat)
+    if groom:
+        return coated(low, high, size, name, paint, shade, reach, groom, body)
     dark = bake(low, high, size, "AO", 24, reach)
     ao = np.empty(size * size * 4, np.float32)
     dark.image.pixels.foreach_get(ao)
@@ -209,6 +274,53 @@ def dressed(high, budget, size, name, paint, rough, shade=0.55, reach=0.003, fin
     colored(mat, body, picture(f"{name}-color", size, at, color))
     if long is not None:
         furred(low, paint)
+    low.hide_render = True
+    return low
+
+
+def coated(low, high, size, name, paint, shade, reach, groom, body):
+    """The second half of `dressed` for an animal whose coat was groomed hair by hair."""
+    t = low.data.materials[0].node_tree
+
+    def taken(kind, samples, reach, *from_):
+        node = bake(low, list(from_), size, kind, samples, reach)
+        full = np.empty(size * size * 4, np.float32)
+        node.image.pixels.foreach_get(full)
+        t.nodes.remove(node)
+        return full.reshape(size, size, 4)
+    # First the body alone: hollows such as the inside of an ear and the spots between legs stay a little darker.
+    hollow, skin = taken("AO", 24, reach, high), taken("NORMAL", 4, reach, high)
+    co, no = numbers(high.data.vertices, "co", 3), numbers(high.data.vertices, "normal", 3)
+    tinted(high.data, paint(co, no)[0])
+    hair, over = groomed(high, paint, groom), 0.007 * groom
+    # Rays start above the longest hair and meet the one on top.
+    b = bpy.context.scene.render.bake
+    b.use_pass_direct, b.use_pass_indirect, b.use_pass_color = False, False, True
+    color, tufts, relief = taken("DIFFUSE", 8, over, high, hair), taken("AO", 12, over, high, hair), taken("NORMAL", 8, over, high, hair)
+    p, n, at = paper(low, size)
+    said, long, _ = paint(p, n)
+    # Bare spots such as the nose keep the color that was meant for them.
+    bare = smooth(0.0030 * groom, 0.0015 * groom, long)[:, None]
+    shown = mix(color[at][:, :3], said, bare)
+    shown = shown * mix(0.6 + 0.4 * tufts[at][:, :1], 1.0, bare)
+    # Shade between the hairs makes the coat darker as a whole, and it should keep its tone.
+    furry = long > 0.003 * groom
+    shown[furry] *= said[furry].mean(0) / shown[furry].mean(0)
+    shown = shown * (1 - shade * (1 - hollow[at][:, :1]))
+    colored(low.data.materials[0], body, picture(f"{name}-color", size, at, shown))
+    im = bpy.data.images.new(f"{name}-normal", size, size, alpha=False)
+    im.colorspace_settings.name = "Non-Color"
+    # A hair is as thin as a dot of the picture, so alone it would only sparkle. Together with the skin below, tufts remain.
+    relief[..., :3] = units((skin[..., :3] * 2 - 1 + 0.6 * (gaussian_filter(relief[..., :3], (0.7, 0.7, 0)) * 2 - 1)).reshape(-1, 3)).reshape(size, size, 3) * 0.5 + 0.5
+    im.pixels.foreach_set(relief.ravel())
+    im.update()
+    im.pack()
+    node, turn = t.nodes.new("ShaderNodeTexImage"), t.nodes.new("ShaderNodeNormalMap")
+    node.image = im
+    t.links.new(node.outputs[0], turn.inputs["Color"])
+    t.links.new(turn.outputs[0], body.inputs["Normal"])
+    furred(low, paint)
+    bpy.data.objects.remove(hair)
     low.hide_render = True
     return low
 

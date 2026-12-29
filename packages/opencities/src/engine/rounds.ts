@@ -116,7 +116,7 @@ export function roundsOf({ file, renderer, scene, ground, decks, uniforms, defin
   /** The crew. They come when someone gets near a cart for the first time, and without them the carts go on alone. */
   const crew = crowdLater({ shapes: () => import("./people/crew.ts"), close: () => import("./people/crew-close.ts"), sheets: () => (small ? import("./people/crew-small.ts") : import("./people/crew-large.ts")) }, { renderer, group: onRoad, uniforms, defines, small, scale, most: 24, wake });
   /** One of the crew. They breathe by the clock of the tours, so that they hold still together with the carts. */
-  const person = (at: Place, up: number, who: number, act: Partial<Act>, show = 1, shade = true) => crew.crowd?.put({ who, x: at.x, y: up, z: -at.y, turn: PI - at.turn, size: 1, show, shade, gone: 0, walk: 0, time: clock, seed: 0.2 + who * 0.4, ...act });
+  const person = (at: Place, up: number, who: number, act: Partial<Act>, show = 1, shade = true) => crew.here?.put({ who, x: at.x, y: up, z: -at.y, turn: PI - at.turn, size: 1, show, shade, gone: 0, walk: 0, time: clock, seed: 0.2 + who * 0.4, ...act });
   /** A hand at a spot that is counted like the place of someone who stands `up` high, `high` over the same zero as `up`. */
   const grip = (at: Place, up: number, spot: Pick<Place, "x" | "y">, high: number, much: number, point: Grip["point"], palm: Grip["palm"]): Grip => { const dx = spot.x - at.x, dy = spot.y - at.y, s = sin(at.turn), c = cos(at.turn); return { at: [dy * s - dx * c, high - up, dx * s + dy * c], point, palm, much }; };
   /** Both hands on the handle of a bin that leans back by some angle. */
@@ -162,7 +162,7 @@ export function roundsOf({ file, renderer, scene, ground, decks, uniforms, defin
   const goAll = (dt: number, eye: THREE.Vector3, look: THREE.Vector3, distance: number, street: boolean) => {
     // From above, a cart is larger than life, like the other vehicles.
     const size = street ? 1 : 1 + min(1, max(0, (distance - 110) / 700)) + 0.4 * min(1, max(0, (distance - 800) / 1700)), near = small ? CURB.small : CURB.large;
-    fleet.begin(eye, look, scale.value, dt); crew.crowd?.begin(eye, look);
+    fleet.begin(eye, look, scale.value, dt); crew.here?.begin(eye, look);
     bodies.length = 0;
     let many = 0;
     for (const district of shown!.run) {
@@ -181,7 +181,7 @@ export function roundsOf({ file, renderer, scene, ground, decks, uniforms, defin
         if (show > 0.01) fleet.put(kindOf.bin, poseAt(b.x, now.feet[i], b.y, b.turn + (empty ? PI : 0), { tint, show, size: min(1.7, size) }), false);
       }
     }
-    crew.crowd?.end();
+    crew.here?.end();
     if (fleet.end()) wake();
     spots.needsUpdate = true; dots.geometry.setDrawRange(0, many);
   };

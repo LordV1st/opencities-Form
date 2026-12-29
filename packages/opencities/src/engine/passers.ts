@@ -89,7 +89,7 @@ export function passersOf({ file, scene, ground, ...host }: Host) {
       clock += flow;
       if (stands !== stood) { stood = stands; bars = stands ? barred(ways, stands) : []; }
       there.forEach((n, i) => { there[i] = max(0, min(1, n + (bars[i] ? -1 : 1) * (flow ? flow / FADES : 1))); });
-      const away = boxes.map((b) => b.distanceToPoint(eye)), near = min(...away), { crowd } = later;
+      const away = boxes.map((b) => b.distanceToPoint(eye)), near = min(...away), crowd = later.here;
       group.visible = near < FAR;
       if (near < LOADS) later.call();
       if (!crowd || !group.visible) return;

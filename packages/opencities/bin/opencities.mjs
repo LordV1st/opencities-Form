@@ -26,6 +26,7 @@
 // opencities things [folder]             read its street lamps, benches, signs and where cars park
 // opencities paving [folder]             read its streets, paths and road markings, which are painted over those photos
 // opencities strolls [folder]            find ways for the people who walk through its pedestrian streets
+// opencities fauna [folder]              find homes for the animals that live on its map
 // opencities trails [folder]             lay signposted routes for cycling and walking onto its streets and paths
 // opencities apart [folder]              keep its models and small things in files of their own, and put them on the map when the site is built
 // opencities check [folder]               check places before you open a pull request
@@ -97,6 +98,7 @@ const HELP = `OpenCities: build our cities in 3D, together.
       --land streets.geojson.gz           The streets of the land register, for their real edges (optional)
       --photos folder                     The tiles that "ground" made, to read the painted lines from them (optional)
   opencities strolls places/de/oelde     Find ways for the people who walk through its pedestrian streets
+  opencities fauna places/de/oelde       Find homes for the animals that live on its map
   opencities trails places/de/oelde      Lay signposted routes for cycling and walking onto its streets and paths
       --routes routes.geojson             Where they run. See "Cycling and walking routes" in BUILDING.md
       --extract city.osm.pbf              A downloaded map file, or several with commas between them
@@ -312,6 +314,7 @@ try {
   else if (command === "fields" && target) await (await import("../src/builder/fields.mjs")).addFields(target.replace(/\/$/, ""), say);
   else if (command === "power" && target) await (await import("../src/builder/power.mjs")).addPower(target.replace(/\/$/, ""), say, { extract: values.extract });
   else if (command === "things" && target) await (await import("../src/builder/street-things.mjs")).addStreetThings(target.replace(/\/$/, ""), say, { extract: values.extract });
+  else if (command === "fauna" && target) await (await import("../src/builder/fauna.mjs")).addFauna(target.replace(/\/$/, ""), say);
   else if (command === "strolls" && target) (await import("../src/builder/strolls.mjs")).addStrolls(target.replace(/\/$/, ""), say, { extract: values.extract });
   else if (command === "woods" && target) await (await import("../src/builder/woods.mjs")).addWoods(target.replace(/\/$/, ""), say, { from: values.from });
   else if (command === "turbines" && target) await (await import("../src/builder/turbines.mjs")).addTurbines(target.replace(/\/$/, ""), say);
