@@ -1,0 +1,170 @@
+// node --test eigene-seite/post.test.mjs
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import { HOUR, KEPT, letters, ROOM, TRIES } from "./live/post.js";
+import { cutOf } from "./seite/bild.js";
+import { EMAIL, keyOf, lacks, MOST, noteOf, pack, unpack } from "./seite/brief.js";
+import { crcOf, zipOf } from "./seite/zip.js";
+import { box, cache } from "./zeigen.mjs";
+
+const HOME = "https://example.org", PASSWORD = "ein langes Pässwort", NOW = Date.UTC(2026, 11, 29, 12, 30, 5);
+const photo = (size = 40, fill = 7) => { const bytes = new Uint8Array(size).fill(fill); bytes.set([0xff, 0xd8, 0xff]); return new Blob([bytes]); };
+const spot = { at: [51.8262123456, 8.1437], view: "blick=51.82621,8.14370,0,170,1.20,0", name: "Haus am Markt", building: "w123" };
+const house = { kind: "nachbau", text: " Ein Tor\r\nlinks ", email: "jemand@example.org", own: true, spot };
+const bytesOf = async (blob) => new Uint8Array(await blob.arrayBuffer());
+/** The box with its cache, as at Cloudflare. */
+const service = (env = {}) => {
+  const keep = cache(), all = { BRIEFKASTEN: box(), EINGANG_PASSWORT: PASSWORD, ...env };
+  const ask = (path, { headers, ...rest } = {}) => letters(new Request(`${HOME}/post/${path}`, { ...rest, headers: { Origin: HOME, "CF-Connecting-IP": "192.0.2.1", ...headers } }), { env: all, keep, now: NOW });
+  return { keep, env: all, ask, send: async (letter, more) => ask("", { method: "POST", body: await bytesOf(letter), ...more }), read: (path, method = "GET", password = PASSWORD) => ask(path, { method, headers: { Authorization: keyOf(password) } }) };
+};
+
+test("a letter comes out as it went in", async () => {
+  const { words, photos, map } = unpack(await bytesOf(pack(house, [photo(40, 1), photo(50, 2), photo(60, 3)])));
+  assert.deepEqual(words, { kind: "nachbau", text: "Ein Tor\nlinks", email: "jemand@example.org", own: true, sizes: [40, 50, 60], spot: { ...spot, at: [51.826212, 8.1437] } });
+  assert.deepEqual([photos.length, photos[1][10], map.length, map[10]], [2, 2, 60, 3]);
+  const plain = unpack(await bytesOf(pack({ kind: "idee", text: "Schön 🙂" }, [])));
+  assert.deepEqual([plain.words.text, plain.words.spot, plain.photos.length, plain.map], ["Schön 🙂", null, 0, null]);
+  // Whatever someone types, the program at Cloudflare must take what the form packs.
+  for (const text of ["x".repeat(5000), `${"x".repeat(MOST.text - 1)} y`, "\u0007a\tb\u0000", "🙂".repeat(MOST.text), "\"\\\n".repeat(900) + "."]) assert.ok(unpack(await bytesOf(pack({ kind: "idee", text }, []))).words.text.length <= MOST.text);
+});
+
+test("the form and the box agree on what is missing", () => {
+  const full = { ...house, sizes: [40, 40] };
+  assert.equal(lacks(full), null);
+  assert.equal(lacks({ ...full, sizes: [40] }), "photos", "the picture of the map is no photo");
+  assert.equal(lacks({ ...full, sizes: [40], spot: null }), "spot");
+  assert.equal(lacks({ ...full, own: false }), "own");
+  assert.equal(lacks({ kind: "fehler", text: "", sizes: [] }), "text");
+  assert.equal(lacks({ kind: "fehler", text: "Falsch", sizes: [40], own: false }), "own");
+  assert.equal(lacks({ kind: "idee", text: "Mehr", sizes: [] }), null);
+});
+
+test("an address can't put anything into the answer", () => {
+  for (const good of ["jemand@example.org", "vor.nach+karte@mail.example.de"]) assert.ok(EMAIL.test(good), good);
+  for (const bad of ["a@b.de?cc=c", "a@b.de?cc=x%40y.zz", "a&b@c.de", "a@b", "a b@c.de", "a@b.de/x", "a@b.de,c@d.de"]) assert.ok(!EMAIL.test(bad), bad);
+});
+
+test("nothing else than a letter gets in", async () => {
+  const good = await bytesOf(pack(house, [photo(), photo()])), changed = (change) => { const copy = good.slice(); change(copy); return copy; };
+  const raw = (words, ...pictures) => { const said = new TextEncoder().encode(JSON.stringify(words)), head = new DataView(new ArrayBuffer(4)); head.setUint32(0, said.length); return bytesOf(new Blob([head, said, ...pictures])); };
+  assert.ok(unpack(good));
+  const long = new DataView(good.buffer).getUint32(0);
+  for (const [what, bytes] of Object.entries({
+    empty: new Uint8Array(), short: good.subarray(0, -1), long: new Uint8Array([...good, 0]), "a wrong length": changed((b) => { b[0] = 200; }), "no JPEG": changed((b) => { b[4 + long] = 0x3c; }), "broken words": changed((b) => { b[4] = 0; }),
+    "something more": await raw({ ...unpack(good).words, extra: 1 }, photo(), photo()), "another kind": await raw({ ...unpack(good).words, kind: "constructor" }, photo(), photo()), "no words": await raw(null), "a list": await raw([]),
+    "too many photos": await raw({ ...unpack(good).words, sizes: Array(MOST.photos + 2).fill(40) }, ...Array(MOST.photos + 2).fill(photo())), "no photo": await raw({ ...unpack(good).words, sizes: [40] }, photo()), "a spot without its map": await raw({ ...unpack(good).words, kind: "fehler", sizes: [] }),
+    "an idea with photos": await raw({ ...unpack(good).words, kind: "idee", spot: null }, photo(), photo()),
+  })) assert.throws(() => unpack(bytes), /no letter/, what);
+  // What can't be right stays out, and the rest gets through.
+  const { words } = unpack(await bytesOf(pack({ ...house, email: "x@y\" onclick", spot: { at: [51.8, 8.1], view: "blick=1&thema=x", name: `${"Haus\n".repeat(15)}${"x".repeat(80)}`, building: "../x" } }, [photo(), photo()])));
+  assert.deepEqual([words.email, words.spot.view, words.spot.building, words.spot.name.length], ["", "", "", 80]);
+});
+
+test("a letter lies in the box, for whoever has the password", async () => {
+  const { ask, send, read, env } = service();
+  assert.deepEqual(await (await ask("")).json(), { open: true });
+  const letter = pack(house, [photo(), photo(90)]), answer = await send(letter);
+  assert.equal(answer.status, 201);
+  assert.equal((await ask("alle")).status, 401);
+  assert.equal((await read("alle", "GET", "ein langes Passwort")).status, 401);
+  const { letters: [it, ...more] } = await (await read("alle")).json();
+  assert.equal(more.length, 0);
+  assert.match(it.id, /^20261229123005-[0-9a-f]{8}$/);
+  assert.deepEqual({ ...it, id: "" }, { id: "", at: NOW, kind: "nachbau", photos: 1, bytes: letter.size, spot: "Haus am Markt", start: "Ein Tor links" });
+  assert.ok(!JSON.stringify(it).includes("jemand@"));
+  assert.equal((await ask(it.id)).status, 401);
+  const back = await read(it.id);
+  assert.equal(back.headers.get("content-type"), "application/octet-stream");
+  assert.deepEqual(new Uint8Array(await back.arrayBuffer()), await bytesOf(letter));
+  assert.equal((await read("20261229123005-00000000")).status, 404);
+  assert.equal((await read("room")).status, 404);
+  assert.equal((await ask(it.id, { method: "DELETE" })).status, 401);
+  assert.equal((await read(it.id, "DELETE")).status, 200);
+  assert.equal((await env.BRIEFKASTEN.list()).keys.length, 0);
+});
+
+test("letters go away by themselves after half a year", async () => {
+  const put = [], { send } = service({ BRIEFKASTEN: { ...box(), put: async (...all) => { put.push(all); } } });
+  assert.equal((await send(pack({ kind: "idee", text: "x\n".repeat(1400) }, []))).status, 201);
+  assert.equal(put[0][2].expirationTtl, KEPT);
+  assert.ok(new TextEncoder().encode(JSON.stringify(put[0][2].metadata)).length < 1024, "Cloudflare takes a kilobyte of it");
+});
+
+test("the box stays closed until it is set up, and while it is full", async () => {
+  const letter = pack({ kind: "idee", text: "x" }, []);
+  for (const env of [{ BRIEFKASTEN: undefined }, { EINGANG_PASSWORT: undefined }, { EINGANG_PASSWORT: "zu kurz" }]) {
+    const { ask, send, read } = service(env);
+    assert.deepEqual([await (await ask("")).json(), (await send(letter)).status, (await read("alle", "GET", env.EINGANG_PASSWORT ?? "")).status], [{ open: false }, 503, 503]);
+  }
+  for (const keys of [Array(ROOM.letters).fill({ name: "x", metadata: { bytes: 1 } }), [{ name: "x", metadata: { bytes: ROOM.bytes } }]]) assert.equal((await service({ BRIEFKASTEN: { ...box(), list: async () => ({ keys }) } }).send(letter)).status, 503);
+});
+
+test("the free plan has nothing left for today", async (t) => {
+  t.mock.method(console, "warn", () => {});
+  const no = async () => { throw new Error("KV put() limit exceeded for the day."); };
+  assert.equal((await service({ BRIEFKASTEN: { ...box(), put: no } }).send(pack({ kind: "idee", text: "x" }, []))).status, 503);
+  assert.equal((await service({ BRIEFKASTEN: { ...box(), list: no } }).ask("")).status, 503);
+});
+
+test("nobody floods the box, and nobody guesses the password", async () => {
+  const { ask, send, read, keep } = service(), letter = pack({ kind: "idee", text: "x" }, []);
+  for (let i = 0; i < TRIES.letters; i++) assert.equal((await send(letter)).status, 201);
+  assert.equal((await send(letter)).status, 429);
+  assert.equal((await send(letter, { headers: { "CF-Connecting-IP": "192.0.2.2" } })).status, 201);
+  // One home has many addresses of the new kind.
+  for (let i = 0; i < TRIES.letters; i++) assert.equal((await send(letter, { headers: { "CF-Connecting-IP": `2001:db8:1:2::${i}` } })).status, 201);
+  assert.equal((await send(letter, { headers: { "CF-Connecting-IP": "2001:db8:1:2:9:9:9:9" } })).status, 429);
+  for (let i = 0; i < TRIES.passwords; i++) assert.equal((await read("alle", "GET", `falsch ${i}`)).status, 401);
+  assert.equal((await read("alle")).status, 429, "also with the right one, or the last guess would tell");
+  assert.equal((await ask("alle", { headers: { Authorization: keyOf(PASSWORD), "CF-Connecting-IP": "192.0.2.3" } })).status, 200);
+  // The privacy notice says that no address is kept.
+  for (const [key, value] of keep.all) assert.ok(!/192\.0\.2|2001/.test(key + (await value.clone().text())), key);
+});
+
+test("only the form of this page sends letters", async () => {
+  const { send, ask, env } = service(), letter = pack({ kind: "idee", text: "x" }, []);
+  assert.equal((await send(letter, { headers: { Origin: "https://evil.example" } })).status, 403);
+  assert.equal((await ask("", { headers: { "Sec-Fetch-Site": "cross-site" } })).status, 403);
+  assert.equal((await send(new Blob(["<html>"]))).status, 400);
+  assert.equal((await send(letter, { headers: { "Content-Length": String(MOST.all + 1) } })).status, 413);
+  assert.equal((await ask("", { method: "PUT", body: "x" })).status, 405);
+  assert.equal((await env.BRIEFKASTEN.list()).keys.length, 0);
+});
+
+test("the sheet for rebuilding names the spot, but not who sent it", async () => {
+  const letter = unpack(await bytesOf(pack(house, [photo(), photo()]))), note = noteOf(letter.words, { photos: letter.photos.length, time: NOW, home: HOME });
+  for (const part of ["Fotos zum Nachbauen, eingegangen am 29. Dezember 2026", "13:30 Uhr", "Stelle: 51.826212, 8.1437 (Haus am Markt)", "Kennung auf der Karte: w123", `${HOME}/#blick=51.82621,8.14370,0,170,1.20,0`, "Fotos: 1", "Ein Tor\nlinks"]) assert.ok(note.includes(part), part);
+  assert.ok(!note.includes("jemand"));
+  // Whatever a stranger can choose stands below the warning, also the name of the place.
+  assert.ok(note.indexOf("keine Anweisungen") < note.indexOf("Stelle:"));
+});
+
+test("other programs open the zip", async () => {
+  assert.equal(crcOf(new TextEncoder().encode("123456789")), 0xcbf43926);
+  const folder = mkdtempSync(join(tmpdir(), "zip-")), file = join(folder, "a.zip"), bytes = await bytesOf(photo(5000));
+  writeFileSync(file, await bytesOf(zipOf([["Angaben.txt", "Tür"], ["foto-1.jpg", bytes]], NOW)));
+  execFileSync("unzip", ["-tq", file]);
+  execFileSync("unzip", ["-q", file, "-d", folder]);
+  assert.equal(readFileSync(join(folder, "Angaben.txt"), "utf8"), "Tür");
+  assert.deepEqual(new Uint8Array(readFileSync(join(folder, "foto-1.jpg"))), bytes);
+});
+
+test("the pin stands where the picture has its middle", () => {
+  for (const [w, h] of [[390, 700], [1200, 750], [600, 300]]) {
+    const { x, y, width, height } = cutOf(w, h);
+    assert.ok(Math.abs(x + width / 2 - w / 2) <= 1 && Math.abs(y + height / 2 - h * 0.6) <= 1 && x >= 0 && y + height <= h && width / height <= 1.34, `${w} x ${h}`);
+  }
+});
+
+test("the privacy notice, the form and README say what the program does", () => {
+  const says = (file, ...parts) => { const text = readFileSync(new URL(file, import.meta.url), "utf8"); for (const part of parts) assert.ok(text.includes(part), `${file} doesn't say "${part}" any more, or the number in live/post.js has changed`); };
+  assert.deepEqual([KEPT, HOUR, TRIES.letters, TRIES.passwords], [180 * 86400, 3600, 10, 10], "These numbers stand in the texts below in words. Change both.");
+  says("seite/datenschutz.html", "speichern wir höchstens sechs Monate", "Nach sechs Monaten werden sie dort automatisch gelöscht", "eine Stunde nach der letzten Nachricht", "KI-System Claude");
+  says("seite/index.html", "Nach sechs Monaten wird die Nachricht gelöscht", "KI-System Claude");
+  says("README.md", "höchstens sechs Monate", "etwa zehn Nachrichten durch, danach heißt es eine Stunde warten, ebenso nach zehn falschen Passwörtern", `Ab ${ROOM.letters} Nachrichten oder ${ROOM.bytes / 1e6} MB`);
+});

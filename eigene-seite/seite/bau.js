@@ -12,6 +12,8 @@ export const refill = (box, fill, rest) => {
   const now = all(), next = said(now[i]) === was ? now[i] : now.find((el) => said(el) === was) ?? now[Math.min(i, now.length - 1)];
   (next ?? rest)?.focus({ preventScroll: true });
 };
+/** Waits until people see what the page has just changed, before something starts that lets nothing else move. */
+export const seen = () => new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
 /** Puts the keyboard on the first of these that people can see and use. */
 export const focusOn = (list) => list.find((el) => el?.getClientRects().length && !el.disabled)?.focus({ preventScroll: true });
 /** The sign of a theme: its icon on its own color. */

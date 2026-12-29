@@ -1,7 +1,10 @@
 // The one part of this page that runs at Cloudflare. It asks the providers of live data, keeps each answer for a while and gives
 // it to every visitor, so that no provider sees who looks at the map. The privacy page says so, so keep it true: nothing about a
-// visitor may ever go into a question. `bauen.mjs` makes it `_worker.js`, and `_routes.json` lets it run for /live/ alone, because
-// Cloudflare's free plan counts only those requests, up to 100,000 a day. Everything else stays a plain file.
+// visitor may ever go into a question. What visitors send themselves comes in under /post/, see post.js. `bauen.mjs` makes it
+// `_worker.js`, and `_routes.json` lets it run for these two alone, because Cloudflare's free plan counts only those requests, up
+// to 100,000 a day. Everything else stays a plain file.
+import { foreign, reply } from "./antwort.js";
+import { letters } from "./post.js";
 import { SOURCES } from "./quellen.js";
 
 /** Says that a program asks, and nothing about who runs it. */
@@ -17,7 +20,6 @@ const asker = (ask, env) => async (url, { as = "json", key: [header, name] = [],
   if (!answer.ok) { await answer.body?.cancel(); throw new Error(`${answer.status} from ${new URL(url).host}`); }
   return answer[as]();
 };
-const reply = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex" } });
 
 /**
  * Answers one request for live data. `keep` holds the last answer of each source: `match` and `put`, as Cloudflare's cache has them.
@@ -31,7 +33,7 @@ export async function answer(request, { sources = SOURCES, keep, env = {}, ask =
   if (!source) return reply({ error: "Unknown" }, 404);
   if (request.method !== "GET") return reply({ error: "Only GET" }, 405);
   // Other sites can ask the providers themselves. Browsers that don't say where a question comes from still get their answer.
-  if (/^(cross-site|same-site)$/.test(request.headers.get("Sec-Fetch-Site") ?? "")) return reply({ error: "Only for this page" }, 403);
+  if (foreign(request)) return reply({ error: "Only for this page" }, 403);
   const key = `${url.origin}/live/${name}`, kept = await keep.match(key), last = kept ? await kept.json() : null;
   const give = ({ at, next, failed, data }) => reply({ at, now, next: Math.max(1, Math.ceil((next - now) / 1000)), keep: source.keep, failed, data });
   if (last && now < last.next) return give(last);
@@ -49,7 +51,9 @@ export async function answer(request, { sources = SOURCES, keep, env = {}, ask =
 
 export default {
   async fetch(request, env, context) {
-    if (!new URL(request.url).pathname.startsWith("/live/")) return env.ASSETS.fetch(request);
-    return answer(request, { env, keep: caches.default, later: (work) => context.waitUntil(work) });
+    const { pathname } = new URL(request.url), keep = caches.default;
+    if (pathname.startsWith("/post/")) return letters(request, { env, keep });
+    if (!pathname.startsWith("/live/")) return env.ASSETS.fetch(request);
+    return answer(request, { env, keep, later: (work) => context.waitUntil(work) });
   },
 };

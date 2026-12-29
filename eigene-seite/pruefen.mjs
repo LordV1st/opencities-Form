@@ -20,6 +20,8 @@
 //   node eigene-seite/pruefen.mjs tageszeit the slider for the time of day, at a quarter past twelve on a day in December, and GERAET=handy on a phone
 //   node eigene-seite/pruefen.mjs foto      takes photos of the map and in the street, on a computer, and with GERAET=handy or quer on a phone. The finished
 //                                           ones land beside the pictures of the page, and are compared with what the page showed
+//   node eigene-seite/pruefen.mjs post [karte]  a letter with photos and a spot on the map, from the form to the inbox and out of it again. With "karte" only the
+//                                           way there from the card of a plain house, and a box that is closed. GERAET=computer does it on a computer
 //   node eigene-seite/pruefen.mjs zeit [1840,1962]  the old maps and photos, all of them if no year is named. GERAET=computer does it on a computer, and
 //                                           BLICK=51.8,8.1,0,900,1,20 looks from there
 //   node eigene-seite/pruefen.mjs regen     the water of heavy rain, the evening of 2015 and a walk through the water. GERAET=computer does it on a computer
@@ -74,25 +76,27 @@
 //                                           each. With "fuss", someone starts walking at each of them. GERAET=computer does it on a computer
 // SEITE=vorher takes another finished page beside the newest one, to compare the two.
 // Pictures land in .cache/eigene-seite/bilder, twice as sharp with SCHARF=2. Without a graphics card, each run takes some minutes.
-import { mkdirSync, readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { closed as gone, moved, renamed } from "./korrigieren.mjs";
 import { beyondOf } from "./seite/bau.js";
+import { keyOf, unpack } from "./seite/brief.js";
 import { cornersOf } from "./seite/gitter.js";
 import { minutesAt, STEP, sunAt, wordOf } from "./seite/licht.js";
 import { wordsOf } from "./seite/natur.js";
 import { PROGRAM, viewsOf } from "./seite/programm.js";
 import { areasOf, closeOf, squaresOf } from "./seite/tiere.js";
 import { SIGHTS } from "./seite/ziele.js";
-import { serve } from "./zeigen.mjs";
+import { PASSWORD, serve } from "./zeigen.mjs";
 
 const { chromium } = (() => { const need = createRequire(import.meta.url); try { return need("playwright"); } catch { return need("playwright-core"); } })();
 const root = join(dirname(fileURLToPath(import.meta.url)), ".."), pictures = join(root, ".cache/eigene-seite/bilder"), what = process.argv[2] ?? "handy";
-const PORTS = { gehen: 8710 + (process.pid % 90), strassen: 8900 + (process.pid % 90), schliessen: 9700 + (process.pid % 90), tiere: 9500 + (process.pid % 90), figur: 9400 + (process.pid % 90), himmel: 9300 + (process.pid % 90), mitfahren: 9100 + (process.pid % 90), tv: 9200 + (process.pid % 90), rundum: 6580 + (process.pid % 20), orte: 6400 + (process.pid % 180), muell: 9900 + (process.pid % 90), flug: 7790 + (process.pid % 90), messen: 8000 + (process.pid % 1900), einwohner: 7600 + (process.pid % 90), klima: 7700 + (process.pid % 90), hitze: 7900 + (process.pid % 90), tiefe: 7500 + (process.pid % 200), foto: 6900 + (process.pid % 100), nah: 7000 + (process.pid % 300), regen: 7300 + (process.pid % 200), tageszeit: 5310 + (process.pid % 200), naeher: 6100 + (process.pid % 400), zeit: 5900 + (process.pid % 200), saeulen: 5600 + (process.pid % 300), wetter: 5510 + (process.pid % 200), strom: 6600 + (process.pid % 200), tastatur: 4116 + (process.env.GERAET ? 1 : 0), standort: 4110, laden: 4109, anhalten: 4108, zoom: 4515 + (process.pid % 200), handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, tempo: 4314, baeume: 4115 + (process.pid % 200), blick: 4800 + (process.pid % 700) }, port = PORTS[what], home = `http://localhost:${port}`;
+const PORTS = { post: 8800 + (process.pid % 90), gehen: 8710 + (process.pid % 90), strassen: 8900 + (process.pid % 90), schliessen: 9700 + (process.pid % 90), tiere: 9500 + (process.pid % 90), figur: 9400 + (process.pid % 90), himmel: 9300 + (process.pid % 90), mitfahren: 9100 + (process.pid % 90), tv: 9200 + (process.pid % 90), rundum: 6580 + (process.pid % 20), orte: 6400 + (process.pid % 180), muell: 9900 + (process.pid % 90), flug: 7790 + (process.pid % 90), messen: 8000 + (process.pid % 1900), einwohner: 7600 + (process.pid % 90), klima: 7700 + (process.pid % 90), hitze: 7900 + (process.pid % 90), tiefe: 7500 + (process.pid % 200), foto: 6900 + (process.pid % 100), nah: 7000 + (process.pid % 300), regen: 7300 + (process.pid % 200), tageszeit: 5310 + (process.pid % 200), naeher: 6100 + (process.pid % 400), zeit: 5900 + (process.pid % 200), saeulen: 5600 + (process.pid % 300), wetter: 5510 + (process.pid % 200), strom: 6600 + (process.pid % 200), tastatur: 4116 + (process.env.GERAET ? 1 : 0), standort: 4110, laden: 4109, anhalten: 4108, zoom: 4515 + (process.pid % 200), handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, tempo: 4314, baeume: 4115 + (process.pid % 200), blick: 4800 + (process.pid % 700) }, port = PORTS[what], home = `http://localhost:${port}`;
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, userAgent: "Mozilla/5.0 (Linux; Android 16; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36" };
-const SCREENS = { gehen: PHONE, strassen: PHONE, schliessen: PHONE, tiere: PHONE, figur: PHONE, himmel: PHONE, mitfahren: PHONE, tv: { viewport: { width: 800, height: 450 } }, rundum: PHONE, orte: PHONE, muell: PHONE, flug: PHONE, messen: PHONE, einwohner: PHONE, klima: PHONE, hitze: PHONE, foto: { viewport: { width: 1200, height: 750 } }, nah: PHONE, tageszeit: { viewport: { width: 1200, height: 750 } }, naeher: { viewport: { width: 600, height: 450 } }, zeit: PHONE, regen: PHONE, tiefe: PHONE, saeulen: { viewport: { width: 480, height: 560 } }, wetter: { viewport: { width: 1200, height: 750 } }, tastatur: { viewport: { width: 1000, height: 640 } }, standort: { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }, laden: PHONE, strom: PHONE, anhalten: { viewport: { width: 360, height: 480 }, hasTouch: true, isMobile: true }, zoom: PHONE, handy: PHONE, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } }, tempo: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }, blick: { viewport: { width: 1200, height: 750 } }, stelle: { viewport: { width: 480, height: 560 } } };
+const SCREENS = { post: PHONE, gehen: PHONE, strassen: PHONE, schliessen: PHONE, tiere: PHONE, figur: PHONE, himmel: PHONE, mitfahren: PHONE, tv: { viewport: { width: 800, height: 450 } }, rundum: PHONE, orte: PHONE, muell: PHONE, flug: PHONE, messen: PHONE, einwohner: PHONE, klima: PHONE, hitze: PHONE, foto: { viewport: { width: 1200, height: 750 } }, nah: PHONE, tageszeit: { viewport: { width: 1200, height: 750 } }, naeher: { viewport: { width: 600, height: 450 } }, zeit: PHONE, regen: PHONE, tiefe: PHONE, saeulen: { viewport: { width: 480, height: 560 } }, wetter: { viewport: { width: 1200, height: 750 } }, tastatur: { viewport: { width: 1000, height: 640 } }, standort: { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }, laden: PHONE, strom: PHONE, anhalten: { viewport: { width: 360, height: 480 }, hasTouch: true, isMobile: true }, zoom: PHONE, handy: PHONE, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } }, tempo: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }, blick: { viewport: { width: 1200, height: 750 } }, stelle: { viewport: { width: 480, height: 560 } } };
 mkdirSync(pictures, { recursive: true });
 const server = await serve(join(root, ".cache/eigene-seite", what === "tempo" ? "vergleich" : ["baeume", "zoom", "messen"].includes(what) && process.argv[3] ? process.argv[3] : process.env.SEITE ?? "oelde"), port), wrong = [];
 const browser = await chromium.launch({ ...(process.env.CHANNEL && { channel: process.env.CHANNEL }), args: process.env.GRAFIK ? [`--use-angle=${process.env.GRAFIK}`, "--enable-gpu", "--ignore-gpu-blocklist"] : ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
@@ -758,6 +762,151 @@ if (what === "foto") {
   await finish();
 }
 
+if (what === "post") {
+  const { default: sharp } = await import("sharp"), view = "#blick=51.8262,8.1437,60,300,0.5,20", open = (id) => page.waitForSelector(`${id}[open]`, { timeout: 60_000 }), told = () => page.textContent("#post-told");
+  const placing = (on) => page.waitForFunction((o) => document.body.classList.contains("places") === o && document.querySelector("#post").open !== o, on, { timeout: 60_000 }), rests = () => page.evaluate(async () => { for (let calm = 0, last = ""; calm < 8; ) { await new Promise(requestAnimationFrame); const now = JSON.stringify(window.oelde.gaze().cam); calm = now === last ? calm + 1 : 0; last = now; } });
+  const inside = (id) => page.evaluate((s) => [...document.querySelectorAll(`${s} :is(button, label:not(:has(input)), input:not(.vh, [type=radio], [type=checkbox]), textarea, img)`)].filter((el) => el.getClientRects().length).filter((el) => { const { left, right, width, height } = el.getBoundingClientRect(); return left < 0 || right > innerWidth || (el.tagName === "BUTTON" && (width < 44 || height < 44)); }).map((el) => el.id || el.textContent), id);
+  await page.goto(`${home}/${view}`);
+  await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
+  if (process.argv[3] === "karte") {
+    // The card of a plain house leads to the form too, and the pin already stands on the house.
+    for (const [width, height] of process.env.GERAET === "computer" ? [[1200, 750]] : [[320, 568], [393, 659], [390, 844]]) {
+      await page.setViewportSize({ width, height });
+      await page.evaluate(() => { document.querySelector("#t-orte").click(); document.querySelector("#close").click(); window.oelde.setCamera({ at: [51.8205, 8.1405], facing: 0, distance: 220, rise: 0.8, lift: 5 }); });
+      await wait(2500);
+      const card = await tapDown(0.3, -0.7);
+      expect(/vereinfacht/.test(card), `No plain house at the test spot, but ${card}`);
+      await wait(600);
+      await shot(`karte-${width}`);
+    }
+    await named("Fotos zum Nachbauen schicken");
+    await open("#post");
+    await press("#post-place");
+    await placing(true);
+    await rests();
+    await shot("haus");
+    await page.keyboard.press("Escape");
+    await placing(false);
+    // The letter names the house below the pin.
+    await press("#post-place");
+    await placing(true);
+    await rests();
+    const { building } = await page.evaluate(() => window.oelde.aimsAt());
+    await press("#place-here");
+    await placing(false);
+    await page.click("#post-kinds label:has([value=fehler])");
+    await page.fill("#post-text", "Test");
+    await press("#post-send");
+    await page.waitForSelector("#post-end:not([hidden])", { timeout: 30_000 }).catch(async () => wrong.push(`The letter doesn't arrive: ${await told()}`));
+    const key = { headers: { Authorization: keyOf(PASSWORD) } }, [it] = (await (await fetch(`${home}/post/alle`, key)).json()).letters, { words } = unpack(new Uint8Array(await (await fetch(`${home}/post/${it.id}`, key)).arrayBuffer()));
+    expect(building && words.spot.building === building, `The letter names the house ${words.spot.building}, and the pin stands on ${building}`);
+    // Photos that come while others are still being prepared arrive too, and none of them gets into the letter about another house.
+    await press("#post-does button:last-child");
+    for (const name of ["a.png", "b.png"]) await page.setInputFiles("#post-file", { name, mimeType: "image/png", buffer: await sharp({ create: { width: 3000, height: 2000, channels: 3, background: "#a5583f" } }).png().toBuffer() });
+    await page.waitForFunction(() => document.querySelectorAll("#post-photos li").length === 2, null, { timeout: 30_000 }).catch(() => wrong.push("A photo that came while another was prepared is missing"));
+    await press("#post-shut");
+    await page.evaluate(() => { document.querySelector("#t-orte").click(); document.querySelector("#close").click(); window.oelde.setCamera({ at: [51.8216, 8.1392], facing: 0, distance: 220, rise: 0.8, lift: 5 }); });
+    await wait(2500);
+    const other = await tapDown(0.3, -0.7);
+    expect(/vereinfacht/.test(other), `No other plain house at the second test spot, but ${other}`);
+    await named("Fotos zum Nachbauen schicken");
+    await open("#post");
+    expect(!(await page.locator("#post-photos li").count()) && /davor/.test(await told()), `Photos of one house stay in the letter about another, and the form says ${await told()}`);
+    // Before anyone writes in vain, the form says that the box is closed.
+    await press("#post-shut");
+    await page.route("**/post/", (r) => r.fulfill({ json: { open: false } }));
+    await press("#t-mehr"); await press("#write");
+    await page.waitForSelector("#post-end:not([hidden])", { timeout: 30_000 }).catch(() => wrong.push("Nobody hears that the box is closed"));
+    await shot("pause");
+    await finish();
+  }
+  await press("#t-mehr");
+  await shot("mehr");
+  await press("#write");
+  await open("#post");
+  await shot("formular");
+  // What is missing is said, and the keyboard is on it.
+  await press("#post-send");
+  expect(/Foto/.test(await told()) && await page.evaluate(() => document.activeElement.id) === "post-file", `Without a photo, the form says ${await told()}`);
+  // A photo as a phone takes it, with the spot where it was taken, a small one, and something that is no picture.
+  const noise = (width, height) => sharp({ create: { width, height, channels: 3, background: "#a5583f", noise: { type: "gaussian", mean: 120, sigma: 40 } } });
+  const large = await noise(4000, 3000).jpeg({ quality: 95 }).withExif({ IFD0: { Make: "Testkamera" }, IFD3: { GPSLatitudeRef: "N", GPSLatitude: "51/1 49/1 34/1" } }).toBuffer(), small = await noise(300, 200).png().toBuffer();
+  await page.setInputFiles("#post-file", [{ name: "haus.jpg", mimeType: "image/jpeg", buffer: large }, { name: "tor.png", mimeType: "image/png", buffer: small }, { name: "brief.heic", mimeType: "image/heic", buffer: Buffer.from("nichts") }]);
+  await page.waitForFunction(() => /brief\.heic lässt sich/.test(document.querySelector("#post-told").textContent), null, { timeout: 60_000 }).catch(async () => wrong.push(`Nobody hears that a file is no picture: ${await told()}`));
+  expect(await page.locator("#post-photos li").count() === 2, "The form doesn't show both photos");
+  await press("#post-send");
+  expect(/Stelle/.test(await told()), `Without a spot, the form says ${await told()}`);
+  await press("#post-place");
+  await placing(true);
+  await rests();
+  await shot("nadel");
+  expect(await page.evaluate(([x, y]) => { const { left, top, width, height } = document.querySelector("#aim svg").getBoundingClientRect(); return Math.hypot(left + width / 2 - x, top + (height * 21.5) / 24 - y) < 1.5; }, await aimed()), "The tip of the pin isn't where the map aims");
+  expect(!(await inside("#place")).length, `Beside the edge or too small while someone points: ${await inside("#place")}`);
+  // The way back of the browser leads into the form, and the search only knows places here.
+  await wait(1200);
+  await page.goBack();
+  await placing(false).catch(() => wrong.push("The way back of the browser doesn't lead from the pin into the form"));
+  await press("#post-place");
+  await placing(true);
+  await page.fill("#q", "Stromberg");
+  await page.waitForSelector("#hits li[id]");
+  expect(!(await page.locator("#hits .badge").count()), "The search offers themes while someone points at a spot");
+  await page.fill("#q", "Overbergschule");
+  await page.waitForSelector("#hits li[id]");
+  await page.press("#q", "Enter");
+  await rests();
+  const goal = await page.evaluate(() => window.oelde.gaze().goal), house = await page.inputValue("#q");
+  await shot("gesucht");
+  await press("#place-here");
+  await placing(false);
+  await page.waitForFunction(() => document.querySelector("#post-map").naturalWidth, null, { timeout: 30_000 });
+  await page.evaluate(() => document.querySelector("#post-place").scrollIntoView({ block: "end" }));
+  await shot("stelle");
+  await page.fill("#post-text", `Das Haus mit dem Tor <b>links</b>.\nDach mit "Gauben" & Ziegeln.`);
+  await page.fill("#post-mail", "jemand@");
+  await press("#post-send");
+  expect(/Häkchen/.test(await told()), `Without a yes for the photos, the form says ${await told()}`);
+  await press("#post-own");
+  await press("#post-send");
+  expect(/E-Mail/.test(await told()), `With half an address, the form says ${await told()}`);
+  await page.fill("#post-mail", "jemand@example.org");
+  expect(!(await inside("#post")).length, `Beside the edge or too small in the form: ${await inside("#post")}`);
+  await page.evaluate(() => document.querySelector("#post-send").scrollIntoView({ block: "end" }));
+  await shot("fertig");
+  await press("#post-send");
+  await page.waitForSelector("#post-end:not([hidden])", { timeout: 60_000 }).catch(async () => wrong.push(`The letter doesn't arrive: ${await told()}`));
+  await shot("danke");
+  await page.evaluate(() => document.querySelector("#post-does button").click());
+  expect(await page.evaluate(() => !document.querySelector("#post").open && document.querySelector("#post-text").value === ""), "The form stays full after the letter arrived");
+  // The inbox.
+  await page.goto(`${home}/eingang`);
+  const says = (text) => page.waitForFunction((t) => document.querySelector("#told").textContent.includes(t), text, { timeout: 30_000 }).catch(async () => wrong.push(`The inbox says ${await page.textContent("#told")} instead of ${text}`));
+  await page.fill("#key", "falsch"); await page.press("#key", "Enter");
+  await says("stimmt nicht");
+  await page.fill("#key", PASSWORD); await page.press("#key", "Enter");
+  await page.waitForSelector("#letters li");
+  await shot("eingang");
+  await page.click("#letters button");
+  await page.waitForFunction(() => { const all = [...document.querySelectorAll(".shots img")]; return all.length === 3 && all.every((i) => i.naturalWidth); }, null, { timeout: 30_000 });
+  await shot("brief");
+  expect(await page.textContent(".text") === `Das Haus mit dem Tor <b>links</b>.\nDach mit "Gauben" & Ziegeln.`, `The letter says ${await page.textContent(".text")}`);
+  const [zip] = await Promise.all([page.waitForEvent("download"), page.click("text=Herunterladen")]), file = join(pictures, "post.zip"), folder = join(pictures, "post");
+  await zip.saveAs(file);
+  rmSync(folder, { recursive: true, force: true });
+  execFileSync("unzip", ["-q", file, "-d", folder]);
+  const note = readFileSync(join(folder, "Angaben.txt"), "utf8"), [, lat, lon] = note.match(/Stelle: ([\d.]+), ([\d.]+)/) ?? [];
+  console.log(note);
+  expect(!note.includes("jemand@"), "The zip gives away the address of the sender");
+  expect(Math.hypot((lat - goal.at[0]) * 111320, (lon - goal.at[1]) * 68800) < 8, `The letter names ${lat}, ${lon} instead of ${goal.at}`);
+  expect(note.includes(house), `The letter doesn't name ${house}`);
+  for (const [name, wide] of [["foto-1.jpg", 2000], ["foto-2.jpg", 300], ["karte.jpg"]]) { const { width, exif } = await sharp(join(folder, name)).metadata(); console.log(name, width, readFileSync(join(folder, name)).length); expect((!wide || width === wide) && !exif, `${name} is ${width} wide${exif ? " and still says what the camera wrote" : ""}`); }
+  await page.click("text=Löschen"); await page.click("text=Wirklich löschen?");
+  await says("Gelöscht");
+  expect(!(await page.locator("#letters li").count()), "A deleted letter stays in the list");
+  // The run asks with a wrong password on purpose.
+  await finish((text) => !/401/.test(text));
+}
+
 if (what === "vorschau") {
   await page.goto(home);
   await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
@@ -1105,7 +1254,7 @@ if (what === "gehen") {
   const far = (a, b) => Math.hypot(b.x - a.x, b.z - a.z), whole = (way) => far(way[0], way.at(-1)), paceOf = (way) => way.slice(1).reduce((sum, p, i) => sum + far(way[i], p), 0) / (way.at(-1).t - way[0].t), told = {};
   const says = (name, value, least, most) => { told[name] = Number(value.toFixed(2)); expect(value >= least && value <= most, `${name}: ${value.toFixed(2)}, and not between ${least} and ${most}`); };
   /** Pushes the stick, waits until they are up to speed, and lets go again. A slow computer draws a few more pictures before it hears of that. */
-  const pushes = async (name, x, y, least, most, { after = 1, stops = 2 } = {}) => { await finger("touchStart"); await finger("touchMove", x, y); await pass(after); says(`${name}, m/s`, paceOf(await pass(1)), least, most); says(`${name}, let go, m`, whole(await pass(1, () => finger("touchEnd"))), 0, stops); };
+  const pushes = async (name, x, y, least, most, { after = 1, stops = 2 } = {}) => { await finger("touchStart"); await finger("touchMove", x, y); await pass(after); says(`${name}, m/s`, paceOf(await pass(1)), least, most); await shot(`${device}-${name.replaceAll(" ", "-")}`); says(`${name}, let go, m`, whole(await pass(1, () => finger("touchEnd"))), 0, stops); };
   await pushes("a little", 0, 14, 1.2, 2);
   await pushes("half", 0, 24, 2, 4);
   await pushes("all the way", 0, 60, 6, 8.5);
@@ -2339,15 +2488,13 @@ await shot("mehr");
 await press("#ask");
 await shot("hilfe");
 await press("#shut");
-// Whoever looks for a way to report a mistake sees the address at once.
-if (await page.locator("#help a[href^='mailto:']").count()) {
-  await page.fill("#q", "Fehler melden");
-  await page.waitForSelector("#hits li[id]");
-  await page.press("#q", "Enter");
-  expect(await page.evaluate(() => { const a = document.querySelector("#help[open] a[href^='mailto:']"), r = a?.getBoundingClientRect(); return a && a === document.activeElement && r.top >= 0 && r.bottom <= innerHeight; }), "The search for a way to report a mistake doesn't lead to the address");
-  await shot("fehler-melden");
-  await press("#shut");
-}
+// Whoever looks for a way to report a mistake gets to the form.
+await page.fill("#q", "Fehler melden");
+await page.waitForSelector("#hits li[id]");
+await page.press("#q", "Enter");
+await page.waitForSelector("#post[open]", { timeout: 30_000 }).catch(() => wrong.push("The search for a way to report a mistake doesn't lead to the form"));
+await shot("fehler-melden");
+await press("#post-shut");
 await page.fill("#q", "Marktplatz");
 await page.waitForSelector("#hits li");
 await page.press("#q", "Enter");

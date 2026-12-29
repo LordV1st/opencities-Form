@@ -1118,8 +1118,10 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   const inYear = (show: () => void) => { const all = shaft ? () => shaft!.draw(show, sharp > 0) : show; if (olden && !shaft?.within) olden.draw(all); else all(); };
   /** Draws the city as the camera sees it right now, or the land of another year. */
   const paint = () => inYear(() => (next ? next.render(city.scene, camera, look, person || vehicle?.frame ? 60 : outlook ? sightFrom(outlook.over) : cam.distance, city.far.value, city.scale.value) : renderer.render(city.scene, camera)));
+  /** The same on the screen, with the glow of its lights. */
+  const present = () => { paint(); if (!shaft?.within) city.finish(renderer); };
   /** Moves everything on and draws it. `picture` does the last part for a photo, which needs more than one. */
-  const draw = (now: number, picture = () => { paint(); if (!shaft?.within) city.finish(renderer); }) => {
+  const draw = (now: number, picture = present) => {
     frame = 0;
     const elapsed = now - before, dt = Math.max(0, Math.min(0.05, elapsed / 1000 || 0)), follow = still ? 1 : Math.min(1, dt * 9);
     // What moves by itself, such as cars, clouds and rotors. The camera, and whatever fades in or out, goes on while someone holds the city still.
@@ -1619,7 +1621,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     if (e.timeStamp - rolled.at > 400 || Math.hypot(x - rolled.x, y - rolled.y) > 20) { closer.begin(); rolled = { at: e.timeStamp, x, y }; } else rolled.at = e.timeStamp;
     zoomBy(by, [x, y]);
   }, { passive: false });
-  const sizes = new ResizeObserver(() => { resize(); wake(); });
+  // A new size empties the canvas. A map that rests behind something of the page gets its picture back, and nothing loads for it. One that lies hidden under another map doesn't need it.
+  const sizes = new ResizeObserver(() => { resize(); if (!resting) wake(); else if (opened && visible && !worn && !gone() && !box.closest("[inert]")) present(); });
   sizes.observe(box);
   const watch = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; if (visible) wake(); else { cancelAnimationFrame(frame); frame = 0; } });
   watch.observe(box);
@@ -1945,6 +1948,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     },
     /** Whether a building with a page is at a spot on the screen, from -1 to 1 each way. It chooses nothing. */
     has: (x: number, y: number) => under(x, y) !== null,
+    /** What stands where the view aims, a little below the middle: the spot on the ground, or just inside the house that people see there, and that house's map id if it has one. */
+    aimsAt() { const p = spotUnder(rayAt(0, -0.2)); return p && { at: latLon(p.x, p.z), building: under(0, -0.2) }; },
     /** Shows the stops of a tour as numbered pins. `seen` holds the ids already visited, and `aim` the one someone is on the way to, which shows its name. With `above`, they are spots of the page's own: their pins stand so many meters over the ground, leave the picture with their spot, and nothing asks people to click the one in `aim`. */
     tour(stops: Landmark[], seen: string[] = [], aim: string | null = null, above: number | null = null) {
       if (gone()) return;

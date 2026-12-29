@@ -1,0 +1,12 @@
+<link rel="stylesheet" href="/{{EINGANG_CSS}}">
+<h1>Eingang</h1>
+<form id="enter">
+  <p>Hier liegen die Nachrichten und Fotos, die über das Formular auf der Karte kommen. Lesen kann sie nur, wer das Passwort kennt.</p>
+  <input type="text" name="username" value="eingang" autocomplete="username" hidden>
+  <label for="key">Passwort</label>
+  <div class="row"><input id="key" type="password" autocomplete="current-password" required><button>Öffnen</button></div>
+</form>
+<p id="told" role="status"></p>
+<ul id="letters"></ul>
+<noscript><p>Der Eingang braucht JavaScript.</p></noscript>
+<script type="module" src="/{{EINGANG_JS}}"></script>
