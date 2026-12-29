@@ -7,9 +7,8 @@ import { LISTS } from "./listen.js";
 import { entriesOf, isSight, placesOf } from "./orte.js";
 import { SIGHTS } from "./ziele.js";
 import { search } from "./suche.js";
-import { answering, GROUPS, MENU, THEMES, fitting } from "./themen.js";
+import { answering, GROUPS, hearsOf, MENU, THEMES, fitting } from "./themen.js";
 import { mit } from "./themen/mit.js";
-import { tiere } from "./themen/tiere.js";
 import { busNow } from "./fahrten.js";
 import { weather } from "./wetterknopf.js";
 import { askCompass, canLocate, follow, NO_SPOT } from "./ortung.js";
@@ -249,12 +248,10 @@ const cardFor = (theme, thing) => {
   inform(() => { const { note, more = [], ...card } = theme.card(thing, city, { visit: (id) => visitIn(theme, id), lookAround }); return { ...card, what: note, theme, more: [...more, ...(theme.close?.(thing) ? [closer(theme, thing)] : []), ...raises(theme, thing), ...(active === theme && theme.next ? [{ name: theme.more, press: () => nextOf(theme) }] : [])] }; });
 };
 /** What the map tells about taps, and who answers. */
-const hears = Object.fromEntries(THEMES.filter((t) => t.taps).map(({ taps }) => [taps, (...told) => tapped(answering(taps, active), ...told)]));
+const hears = Object.fromEntries(THEMES.flatMap(hearsOf).map((taps) => [taps, (...told) => tapped(answering(taps, active), ...told)]));
 /** The theme that knows small things on the map which people tap while it is off. */
 const knowing = THEMES.find((t) => t.things);
 hears.onThing = (i) => tapped(knowing, knowing.things[i]);
-// Animals live on the map all the time, like cars.
-hears.onAnimal = (animal) => tapped(tiere, animal);
 /** When people last tapped the map, unless they have touched something else since. */
 let onMap = -Infinity;
 for (const kind of ["pointerdown", "pointerup"]) document.addEventListener(kind, (e) => { onMap = $("city").contains(e.target) ? e.timeStamp : -Infinity; }, true);

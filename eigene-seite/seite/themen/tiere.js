@@ -1,9 +1,10 @@
 import { lazy, TAP, upright } from "../bau.js";
 import { around } from "../blick.js";
 import { aboutModel, areasOf, cardOf, closeOf, collections, inSquare, KINDS, noteOf, squaresOf, STEPS } from "../tiere.js";
+import { nearest } from "./naechste.js";
 
 let /** All animals with how often they were reported, once they are here. */ all = [], squares = [], from = null, /** The address of each picture, once they are here. */ pictures = null, on = false, /** Which animals people chose to see, from KINDS. */ kind = "alle", /** The one that they chose, or null. */ one = null;
-const shown = () => (kind === "alle" ? all : all.filter((a) => a.kind === kind)), areas = () => areasOf(squares, one ? [one] : shown());
+const seen = nearest(), shown = () => (kind === "alle" ? all : all.filter((a) => a.kind === kind)), areas = () => areasOf(squares, one ? [one] : shown());
 // `bauen.mjs` puts the map's center and what it draws into KARTE.
 const wanted = lazy(async () => {
   const [{ default: animals }, { default: file }] = await Promise.all([import("../../tiere.json", { with: { type: "json" } }), import("../../tiermeldungen.json", { with: { type: "json" } })]);
@@ -22,7 +23,7 @@ const poseOf = (city, here) => closeOf(here, city.knoll(here.at), upright());
 /** Animals that people reported in Oelde. Each can be turned around on its own, with its parts explained. They also live on the map, in made-up places, and can be tapped there while the theme is off. */
 export const tiere = {
   id: "tiere", name: "Tiere", short: "Tiere", group: "energie", icon: "i-paw", color: "#5a4b9a", roomy: true,
-  line: "Zwölf Tiere aus Oelde in 3D", words: ["Tier", "Tierwelt", "Wildtiere", "Säugetiere", "Vögel", "Vogel", "Insekten", "Insekt", "Artenvielfalt", "Fauna", "GBIF"], layer: "city", taps: "onArea",
+  line: "Zwölf Tiere aus Oelde in 3D", words: ["Tier", "Tierwelt", "Wildtiere", "Säugetiere", "Vögel", "Vogel", "Insekten", "Insekt", "Artenvielfalt", "Fauna", "GBIF"], layer: "city", taps: ["onArea", "onAnimal"],
   async on(city) { on = true; await Promise.all([wanted(), drawn()]); if (on) await lay(city); },
   off(city) { on = false; kind = "alle"; one = null; void city.areas({ list: null }); void city.border({ on: false }); },
   // Where fields and woods fill the view and only few streets.
@@ -57,7 +58,10 @@ export const tiere = {
   entries: async () => { await wanted(); return all.map(({ id, name, words, latin }) => ({ name, kind: "Tier", words: [...words, latin], inside: id })); },
   close: ({ here }) => here && "Heranzoomen",
   get more() { return one?.next ?? `Zum nächsten ${kind === "alle" ? "Tier" : kind}`; },
-  next(city) { const here = city.animal({ kinds: (one ? [one] : shown()).map((a) => a.id) }); return here && { pose: poseOf(city, here), choose: () => city.animal({ choose: here.id }) }; },
+  next(city, from) {
+    const homes = city.animals((one ? [one] : shown()).map((a) => a.id)), here = homes.length ? city.animal({ id: seen(homes, from).id }) : null;
+    return here && { pose: poseOf(city, here), choose: () => city.animal({ choose: here.id }) };
+  },
   /** `id` is an animal of the list, or one that lives on the map. */
   async visit(city, id) {
     const here = city.animal({ id });

@@ -1,3 +1,4 @@
+import { packed, passed } from "./people-shaders.ts";
 import { fog, sunlight } from "./shaders.ts";
 
 /** What the picture of all animals holds, one row for each: where it is and which way it looks, its size and how it lies, its twelve joints, and how much of it shows, how the ground rises to the east and south, and how high above it the animal is. */
@@ -24,17 +25,17 @@ const row = /* glsl */ `
 /** `aAt` is a corner, and what it belongs to: 1 for a wing that only shows in the air, 2 for legs that are tucked away there, and 4 for what is flat and cut out of the picture. It hands on the same as `personVertex`, so animals wear the paint of people. */
 export const beastVertex = /* glsl */ `
   ${row}
-  attribute vec4 aAt; attribute vec4 aOut; attribute vec4 aJoints; attribute vec4 aHold; uniform float uUnit, uTall;
-  varying vec2 vUv; varying vec3 vOut; varying vec3 vWorld; varying vec3 vTint; varying float vCut; varying float vUp; varying float vShow; varying float vDist;
+  attribute vec4 aAt; attribute vec4 aOut; attribute vec4 aJoints; attribute vec4 aHold; uniform float uUnit;
+  ${passed}
   void main() {
     vec4 place = of(0), self = of(1), last = of(5); vec3 p = aAt.xyz * uUnit, n = aOut.xyz;
     int side = p.x > 0.0 ? 0 : 1; float open = self.y;
     if (aAt.w == 1.0) p = mix(uPivot[6 + side], p, open); else if (aAt.w == 2.0) p = mix(p, uPivot[4 + side], open);
     bend(p, n, aJoints, aHold);
-    vUp = 0.12 + 0.6 * p.y / uTall;
+    vUp = 0.12 + 0.3 * p.y / uHeart;
     vec3 heart = vec3(0.0, uHeart, 0.0);
     vOut = lie(n, place, self); vWorld = place.xyz + (lie(p - heart, place, self) + heart) * self.x;
-    vCut = step(3.5, aAt.w); vUv = uv; vShow = last.x; 
+    vCut = step(3.5, aAt.w); vUv = uv; vShow = last.x;
     // No two are quite as bright as each other. A small one is a little darker.
     vTint = vec3(self.x);
     vec4 mv = viewMatrix * vec4(vWorld, 1.0); vDist = -mv.z; gl_Position = projectionMatrix * mv;
@@ -42,7 +43,7 @@ export const beastVertex = /* glsl */ `
     if (vCut > 0.5 && dot(vOut, cameraPosition - vWorld) < 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   }`;
 
-const FOURS = Math.ceil((SPOTS * 3 + 3) / 4), packed = (n: number) => `vSpot[${n >> 2}].${"xyzw"[n & 3]}`, each = <T>(n: number, make: (i: number) => T) => Array.from({ length: n }, (_, i) => make(i));
+const FOURS = Math.ceil((SPOTS * 3 + 3) / 4), each = <T>(n: number, make: (i: number) => T) => Array.from({ length: n }, (_, i) => make(i));
 /** The shadow is a sheet on the ground, away from the sun. Its corners work out where the shadow of each spot falls, and how high the spot is. */
 export const beastShadeVertex = /* glsl */ `
   ${row}
@@ -72,7 +73,7 @@ export const beastShadeFragment = /* glsl */ `
     vec3 spot[${SPOTS}]; ${each(SPOTS, (i) => `spot[${i}] = vec3(${[0, 1, 2].map((k) => packed(i * 3 + k)).join(", ")});`).join(" ")}
     float dark = 0.0, size = ${packed(SPOTS * 3 + 1)};
     for (int i = 0; i < ${LIMBS}; i++) {
-      if (uLimb[i].z == 0.0) break;
+      if (uLimb[i].z == 0.0 || dark > 0.98) break;
       vec3 p = spot[int(uLimb[i].x + 0.5)], q = spot[int(uLimb[i].y + 0.5)]; vec2 way = q.xy - p.xy, to = vWorld.xz - p.xy;
       // Lines less than 0 wide are the wings of a bird, which show as far as they are open.
       float wide = size * (uLimb[i].z < 0.0 ? -uLimb[i].z * ${packed(SPOTS * 3 + 2)} : uLimb[i].z);

@@ -141,7 +141,7 @@ test("nearly every report has its square, and no square is lost at the edge of t
 test("the theme shows one animal or all of them, and says what each color means", async () => {
   // `bauen.mjs` gives the page the address of each picture.
   registerHooks({ resolve: (what, about, next) => (what === "oelde:tierbilder" ? { url: `data:text/javascript,export default ${encodeURIComponent(JSON.stringify(Object.fromEntries(all.map(({ id }) => [id, `${id}.webp`]))))}`, shortCircuit: true } : next(what, about)) });
-  const { tiere } = await import("./seite/themen/tiere.js"), laid = [], city = { areas: async ({ list }) => { if (list !== undefined) laid.push(list); }, border: async ({ on }) => laid.push(on), select() {}, knoll: () => 0.4, animal: ({ kinds, id, choose }) => { const asked = kinds ? `${kinds[0]}:7:0` : id ?? choose; led.push([kinds, choose]); return asked.includes(":") ? { id: asked, kind: asked.split(":")[0], at: [51.83, 8.13], high: 0.1, size: [0.14, 0.26], faces: 20 } : null; } }, led = [], room = { wide: 1.6, up: 40, free: 0.8 };
+  const { tiere } = await import("./seite/themen/tiere.js"), laid = [], city = { areas: async ({ list }) => { if (list !== undefined) laid.push(list); }, border: async ({ on }) => laid.push(on), select() {}, knoll: () => 0.4, animals: (kinds) => [[7, 8.13], [4, 8.2]].map(([n, lon]) => ({ id: `${kinds[0]}:${n}`, at: [51.83, lon] })), animal: ({ id, choose }) => { const asked = id ?? choose; led.push(asked); return asked.includes(":") ? { id: asked.split(":").length > 2 ? asked : `${asked}:0`, kind: asked.split(":")[0], at: [51.83, 8.13], high: 0.1, size: [0.14, 0.26], facing: 165 } : null; } }, led = [], room = { wide: 1.6, up: 40, free: 0.8 };
   const helpers = { refresh() {}, look() {}, visit() {} }, panel = () => tiere.panel(city, helpers), press = (list, name) => list.find((b) => b.name === name).press();
   const found = await tiere.entries();
   assert.equal(found.length, 12);
@@ -164,13 +164,14 @@ test("the theme shows one animal or all of them, and says what each color means"
   for (const { more: [turn] } of [card, tiere.card(opens, city, helpers)]) assert.equal(turn.name, "Rundum ansehen");
   // It also lives on the map. The way there ends close to it, and its card says that the place is made up.
   assert.equal(tiere.more, "Zum nächsten Igel");
-  const way = tiere.next(city); way.choose();
-  assert.deepEqual(led.slice(-2), [[["igel"], undefined], [undefined, "igel:7:0"]]);
+  const from = ([, lon]) => Math.abs(lon - 8.12), way = tiere.next(city, from); way.choose();
+  assert.deepEqual(led.slice(-2), ["igel:7", "igel:7:0"], "the nearest one comes first");
   assert.deepEqual([way.pose.at, way.pose.lift], [[51.83, 8.13], 0.5]); assert.ok(way.pose.distance < 1.5);
   const met = await tiere.find(city.animal({ id: "igel:7:0" }));
   assert.match(tiere.card(met, city, helpers).foot, /ist ausgedacht/);
   assert.equal(tiere.close(met), "Heranzoomen"); assert.ok(!tiere.close(opens));
   assert.deepEqual((await tiere.visit(city, met.id)).pose, way.pose);
+  tiere.next(city, from).choose(); assert.equal(led.at(-1), "igel:4:0", "then the one after it");
   // The one that keeps its place to itself shows the border of the city instead.
   assert.ok((await tiere.visit(city, "schleiereule")).poseIn(room).distance > 20_000);
   assert.deepEqual(laid.slice(-2), [[], true]);

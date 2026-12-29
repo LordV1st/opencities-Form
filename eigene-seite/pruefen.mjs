@@ -1507,7 +1507,7 @@ if (what === "tiere") {
   await press("#chips [aria-label='Tiere ausschalten']");
   await settled(0);
   // A tap on a deer opens the same card without the theme. It keeps still, and lets people come closer.
-  await page.evaluate(() => { const { at, high, faces } = window.oelde.animal({ kinds: ["reh"] }); window.oelde.setCamera(window.oelde.clear({ at, facing: faces + 100, distance: 9, rise: 0.3, lift: window.oelde.knoll(at) + high })); });
+  await page.evaluate(() => { const here = window.oelde.gaze().goal.at, away = ({ at }) => Math.hypot(at[0] - here[0], (at[1] - here[1]) * 0.6), { at, high, facing } = window.oelde.animal({ id: window.oelde.animals(["reh"]).sort((a, b) => away(a) - away(b))[0].id }); window.oelde.setCamera(window.oelde.clear({ at, facing: facing - 45, distance: 9, rise: 0.3, lift: window.oelde.knoll(at) + high })); });
   await wait(4000);
   await page.evaluate(() => window.oelde.tap());
   await says("ist ausgedacht", "After a tap on a deer");

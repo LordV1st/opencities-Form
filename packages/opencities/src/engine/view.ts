@@ -134,8 +134,8 @@ export type Options = {
 export type CityView = Awaited<ReturnType<typeof start>>;
 type Pose = { angle: number; rise: number; distance: number; at: [lat: number, lon: number] };
 export type Gaze = { cam: Pose; goal: Pose; lift: number };
-/** An animal that lives on the map: its spot, or the one it is on its way to, how high over the ground the middle of its body is there, how high it is itself and how much it measures at most, in meters, and the compass direction that it looks in. */
-export type AnimalFacts = { id: string; kind: string; at: [lat: number, lon: number]; high: number; size: readonly [high: number, long: number]; faces: number };
+/** An animal that lives on the map: its spot, or the one it is on its way to, how high over the ground the middle of its body is there, how high it is itself and how much it measures at most, in meters, and the compass direction in which people look at it best, from the front and a little from the side. */
+export type AnimalFacts = { id: string; kind: string; at: [lat: number, lon: number]; high: number; size: readonly [high: number, long: number]; facing: number };
 /** How close people come, in meters. A page may start closer, or go closer with `setCamera`. */
 const NEAREST = 90;
 /** How close they come to a bus or to themselves while the view follows, where a page lets them come closer. */
@@ -697,7 +697,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     take(pillars!, what.id, onPillar);
     return true;
   };
-  const animalFacts = ({ x, z, turn, ...animal }: import("./fauna.ts").Animal): AnimalFacts => ({ ...animal, at: latLon(x, z), faces: 180 - (turn * 180) / Math.PI }), tellAnimal = (animal: import("./fauna.ts").Animal | null) => onAnimal?.(animal && animalFacts(animal));
+  const animalFacts = ({ x, z, view, ...animal }: import("./fauna.ts").Animal): AnimalFacts => ({ ...animal, at: latLon(x, z), facing: (((view * 180) / Math.PI) % 360 + 360) % 360 }), tellAnimal = (animal: import("./fauna.ts").Animal | null) => onAnimal?.(animal && animalFacts(animal));
   const takePlane = (id: string) => { if (outlook) return; letGo(); take(planes!, id, onPlane); watches = true; };
   /** Chooses the aircraft at a spot on the screen, in pixels, unless a building stands in front of it. */
   const choosePlane = (px: number, py: number, slack: number) => {
@@ -1185,8 +1185,9 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     power?.step(still ? 0 : dt, camera.position);
     things?.step(...spotNear(0.3, 300), away, camera, height);
     if (parked?.step(camera)) wake();
-    passers?.step(flow, camera.position, look, person ? [...carts, { ...person.at, r: 0.3 }] : carts, pillars?.feet ?? null);
-    fauna?.step(flow, camera.position, look, person && person.at.y - city.ground(person.at.x, person.at.z) < 12 ? [person.at] : []);
+    const others = person ? [...carts, { ...person.at, r: 0.3 }] : carts;
+    passers?.step(flow, camera.position, look, others, pillars?.feet ?? null);
+    fauna?.step(flow, camera.position, look, others);
     solar?.step(still ? 0 : dt, camera.position);
     borderLine?.step();
     overlay?.step(still ? 0 : dt, flow);
@@ -1746,7 +1747,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   }, () => {});
   if (place.fauna) void Promise.all([get<import("./fauna-life.ts").FaunaFile | null>("fauna.json", null), import("./fauna.ts")]).then(([file, { faunaOf }]) => {
     if (!file || gone()) return;
-    fauna = faunaOf({ file, renderer, ground: city.surface, hides: (x, z) => fields?.hides(x, z) ?? 0, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, defines: city.skin.defines, scale: city.scale, small: city.closeUp.small, wake });
+    fauna = faunaOf({ file, renderer, ground: city.surface, hides: (x, z) => fields?.hides(x, z) ?? null, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, defines: city.skin.defines, scale: city.scale, small: city.closeUp.small, wake });
     wake();
   }, () => {});
   // Modules lie on roofs, so they wait for every building.
@@ -2167,11 +2168,13 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       if (next.mark !== undefined) pillars?.mark(next.mark);
       if (next.choose && pillars) { letGo(); take(pillars, next.choose, onPillar); }
     },
-    /** An animal that lives on the map: the closest one of these kinds to the middle of the view, and each time another one, or one that people know already by its `id`. It is null where there is none, or while they still load. `choose` does the same as a tap on it. */
-    animal({ kinds, id, choose: chooses }: { kinds?: readonly string[]; id?: string; choose?: string }): AnimalFacts | null {
+    /** Where animals of these kinds live on the map: an id for `animal` and the spot of each home. It is empty where none lives, and while they still load. */
+    animals: (kinds: readonly string[]): { id: string; at: [lat: number, lon: number] }[] => fauna?.homes(kinds).map(({ id, x, z }) => ({ id, at: latLon(x, z) })) ?? [],
+    /** An animal that lives on the map, by its `id` or that of its home, or null where there is none. `choose` does the same as a tap on it. */
+    animal({ id, choose: chooses }: { id?: string; choose?: string }): AnimalFacts | null {
       if (!fauna) return null;
       if (chooses) { letGo(); take(fauna, chooses, tellAnimal); }
-      const found = kinds ? fauna.next(kinds, goal.x, goal.z) : id ? fauna.find(id) : null;
+      const found = id ? fauna.find(id) : null;
       return found && animalFacts(found);
     },
     pillarStatus: () => pillars?.status() ?? null,

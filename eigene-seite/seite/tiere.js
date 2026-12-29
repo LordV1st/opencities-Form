@@ -27,8 +27,8 @@ export const cardOf = ({ name, latin, hidden, known, facts: [size], count, last 
   rows: [["In Oelde", `${times(count)}, zuletzt ${last}`], ...(hidden ? [["Fundort", "nur „im Stadtgebiet“"]] : []), size, ["Wissenschaftlich", latin]],
   foot: here ? (hidden ? MADE_HIDDEN : MADE) : hidden ? HIDDEN : undefined,
 });
-/** How to look at one that lives on the map: from the front and a little from the side, and close enough to see even an insect. `ground` is how far the ground there lies over the ground around it, in meters, and `upright` says that the map is higher than wide. */
-export const closeOf = ({ at, high, size: [, long], faces }, ground, upright) => ({ at, facing: (faces + 145 + 360) % 360, distance: Math.max(0.6, long * (upright ? 4.2 : 3)), rise: 0.24, lift: ground + high, down: 0.3 });
+/** How to look at one that lives on the map: from where people see it best, and close enough to see even an insect. `ground` is how far the ground there lies over the ground around it, in meters, and `upright` says that the map is higher than wide. */
+export const closeOf = ({ at, high, size: [, long], facing }, ground, upright) => ({ at, facing, distance: Math.max(0.6, long * (upright ? 4.2 : 3)), rise: 0.24, lift: ground + high, down: 0.3 });
 /** What was reported in a square, most often first. `one` is the animal that people have chosen. */
 export const inSquare = ({ counts }, animals, one) => {
   const all = animals.filter(({ id }) => counts[id]).map((animal) => ({ animal, n: counts[animal.id] })).sort((a, b) => b.n - a.n), others = all.filter(({ animal }) => animal !== one);

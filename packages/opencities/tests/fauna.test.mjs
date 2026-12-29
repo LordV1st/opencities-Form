@@ -6,39 +6,43 @@ import { homesFor, landOf, packed } from "../src/builder/fauna.mjs";
 import { checkFauna } from "../src/check.mjs";
 import { flightOf, homesOf, live, LIVES, restOf, settled } from "../src/engine/fauna-life.ts";
 import { JOINTS } from "../src/engine/fauna-shaders.ts";
-import { BYTES as CLOSE } from "../src/engine/fauna/kinds-close.ts";
-import { BYTES, KINDS } from "../src/engine/fauna/kinds.ts";
+import { BYTES, CLOSE, KINDS } from "../src/engine/fauna/kinds.ts";
 import { KIND } from "../src/engine/field-shapes.ts";
 import { bytesOf } from "../src/engine/pictures.ts";
 import { shapeOf, sizeOf } from "../src/engine/skins.ts";
 
 const DAY = { foes: [], night: 0, snow: 0, storm: 0 }, STEP = 1 / 30, home = { x: 40, y: -20, room: 9, many: 3, up: 0, way: Math.PI / 2, far: 30, high: 0 }, apart = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+/** Whether those of a kind move about on the ground, instead of having one spot of their own. */
+const walks = (kind) => ["walks", "hops"].includes(LIVES[kind].moves);
 /** Lets an animal live for some seconds, and looks at it after every step. */
 const lives = (b, seconds, world, look = () => {}) => { for (let t = 0; t < seconds; t += STEP) { live(b, typeof world === "function" ? world(b) : world, STEP); look(b, t); } return b; };
 
-test("each animal unpacks into three whole shapes that stand on the ground, and is as large as its life says", () => {
-  const files = [CLOSE, BYTES].map(bytesOf), ends = [0, 0], on = new Set(Object.values(LIVES).flatMap((l) => l.on ?? []));
-  for (const { id, box, joints, shapes } of KINDS) {
+test("each animal unpacks into three whole shapes that stand on the ground, and is as large as its life says", async () => {
+  const others = bytesOf(BYTES), on = new Set(Object.values(LIVES).flatMap((l) => l.on ?? []));
+  let end = 0;
+  for (const { id, box, joints, shapes, tilt } of KINDS) {
     assert.ok(LIVES[id] || on.has(id), `${id} is drawn but never lives anywhere`);
     if (LIVES[id]) assert.deepEqual(LIVES[id].size, [box[0], Math.max(...box)], `${id}: its size in fauna-life.ts is not that of its shape`);
+    if (LIVES[id]?.flaps) assert.equal(LIVES[id].flaps[3], tilt, `${id}: it leans forward in the air by something else than in kinds.py`);
     assert.ok(joints.length <= JOINTS, id);
+    const close = bytesOf((await CLOSE[id]()).BYTES);
     shapes.forEach((size, i) => {
-      const file = Math.min(1, i), g = shapeOf(files[file], ends[file], size);
-      ends[file] += sizeOf(size);
+      const g = shapeOf(i ? others : close, i ? end : 0, size);
+      if (i) end += sizeOf(size); else assert.equal(close.length, sizeOf(size), `${id}: something is left over`);
       assert.ok(i === 0 || size[1] < shapes[i - 1][1], `${id}: each shape is plainer than the one before`);
       assert.equal(new Set(g.index.array).size, size[0], `${id}: every corner is in use`);
     });
   }
-  assert.deepEqual(ends, files.map((f) => f.length), "nothing is left over");
-  for (const id of Object.keys(LIVES)) assert.ok(KINDS.some((k) => k.id === id), `${id} has no shape`);
+  assert.equal(end, others.length, "nothing is left over");
+  for (const id of [...Object.keys(LIVES), ...on]) assert.ok(KINDS.some((k) => k.id === id), `${id} has no shape`);
 });
 
 test("a home keeps its animals apart, and each lives on without a jump", () => {
   for (const kind of Object.keys(LIVES)) {
     // The builder gives a butterfly 4 m at most, and hornets a spot up in the air.
-    const all = settled(kind, { ...home, ...(LIVES[kind].moves === "stays" && { room: 4 }), ...(kind === "hornisse" && { room: 1.1, up: 2 }) }, 4);
+    const all = settled(kind, { ...home, ...(!walks(kind) && { room: 4 }), ...(kind === "hornisse" && { room: 1.1, up: 2 }) }, 4);
     assert.equal(all.length, 3);
-    if (LIVES[kind].moves !== "stays") for (const [i, a] of all.entries()) for (const b of all.slice(i + 1)) assert.ok(apart(a, b) > LIVES[kind].size[1] * 0.5, `${kind}: two stand in each other`);
+    if (walks(kind)) for (const [i, a] of all.entries()) for (const b of all.slice(i + 1)) assert.ok(apart(a, b) > LIVES[kind].size[1] * 0.5, `${kind}: two stand in each other`);
     const fastest = Math.max(LIVES[kind].runs, LIVES[kind].walks) * 2.6 + 1.5;
     let was = null;
     lives(all[0], 240, DAY, (b, t) => {
@@ -51,7 +55,7 @@ test("a home keeps its animals apart, and each lives on without a jump", () => {
 });
 
 test("a deer runs into the woods when someone comes close, and is back once they have left", () => {
-  const [deer] = settled("reh", home, 1), foe = { x: deer.x - 10, z: deer.z };
+  const [deer] = settled("reh", home, 1), foe = { x: deer.x - 10, z: deer.z, up: 0 };
   lives(deer, 1, { ...DAY, foes: [foe] });
   assert.equal(deer.doing, "flees");
   lives(deer, 12, { ...DAY, foes: [foe] });
@@ -62,7 +66,7 @@ test("a deer runs into the woods when someone comes close, and is back once they
 });
 
 test("a squirrel runs to its tree before it climbs, and comes down there again", () => {
-  const [b] = settled("eichhoernchen", { ...home, room: 3, many: 1, far: 3, high: 3 }, 1), trunk = { x: 43, z: 20 }, foe = { x: b.x - 2, z: b.z };
+  const [b] = settled("eichhoernchen", { ...home, room: 3, many: 1, far: 3, high: 3 }, 1), trunk = { x: 43, z: 20 }, foe = { x: b.x - 2, z: b.z, up: 0 };
   let top = 0;
   const holds = (b) => { top = Math.max(top, b.up); assert.ok(b.up < 0.12 || apart(b, trunk) < 0.1, `it is ${b.up.toFixed(1)} m up in the air, ${apart(b, trunk).toFixed(1)} m from its tree`); };
   lives(b, 8, { ...DAY, foes: [foe] }, holds);
@@ -72,24 +76,39 @@ test("a squirrel runs to its tree before it climbs, and comes down there again",
 });
 
 test("a starling flies up from someone and comes down where it was, once they are gone", () => {
-  const [bird] = settled("star", home, 1), stood = { x: bird.x, z: bird.z };
+  const [bird] = settled("star", home, 1), stood = { x: bird.x, z: bird.z, up: 0 };
   let high = 0;
   lives(bird, 40, (b) => ({ ...DAY, foes: [stood] }), (b) => { high = Math.max(high, b.up); });
   assert.ok(high > 6, `it only rises ${high.toFixed(1)} m`);
   assert.equal(bird.doing, "rounds", "it stays in the air as long as they are there");
   let landed = null;
-  lives(bird, 20, DAY, (b, t) => { if (b.doing === "rests" && t > 1) landed ??= { x: b.x, z: b.z, up: b.up }; });
+  lives(bird, 35, DAY, (b, t) => { if (b.doing === "rests" && t > 1) landed ??= { x: b.x, z: b.z, up: b.up }; });
   assert.ok(landed && apart(landed, stood) < 0.05 && landed.up < 0.01, JSON.stringify(landed));
+});
+
+test("a kestrel stands still in the air when it hunts, but not when it gets away from someone", () => {
+  const [bird] = settled("turmfalke", home, 1), stood = (world) => { let was = null, still = 0; lives(bird, 45, world, (b) => { if (b.doing === "rounds" && b.up > 5 && was && apart(b, was) < 1e-6) still += STEP; was = { x: b.x, z: b.z }; }); return still; };
+  const away = stood({ ...DAY, foes: [{ x: bird.x, z: bird.z, up: 0 }] });
+  assert.equal(bird.doing, "rounds"); assert.ok(away < 0.1, `it stands still for ${away.toFixed(1)} s above someone`);
+  lives(bird, 30, DAY); Object.assign(bird, { since: bird.lasts });
+  const hunts = stood(DAY);
+  assert.ok(Math.abs(hunts - LIVES.turmfalke.hovers) < 1, `it only stands still for ${hunts.toFixed(1)} s`);
+});
+
+test("someone high up in the air scares nobody", () => {
+  const [deer] = settled("reh", home, 1), over = (up) => lives(settled("reh", home, 1)[0], 2, { ...DAY, foes: [{ x: deer.x, z: deer.z, up }] }).doing;
+  assert.deepEqual([over(60) === "flees", over(10)], [false, "flees"]);
 });
 
 test("whoever is watched keeps still, even beside someone or when it should sleep", () => {
   for (const kind of Object.keys(LIVES)) {
     const [b] = settled(kind, home, 2), { x, z } = restOf(b);
     b.watched = true;
-    lives(b, 60, { foes: [{ x, z }], night: 1, snow: 1, storm: 0 });
+    lives(b, 60, { foes: [{ x, z, up: 0 }], night: 1, snow: 1, storm: 0 });
     assert.ok(apart(b, { x, z }) < 0.01 && b.show === 1, `${kind} left`);
-    const { turn } = restOf(b);
-    if (kind !== "hirschkaefer") assert.ok(Math.abs(b.turn - turn) < 0.05, `${kind} looks elsewhere`);
+    // People see it from the front and a little from the side, 145 degrees from the way that it looks.
+    const off = restOf(b).view - (Math.PI - b.turn) - (145 * Math.PI) / 180;
+    assert.ok(Math.hypot(Math.sin(off), Math.cos(off) - 1) < 0.05, `${kind} looks elsewhere`);
   }
 });
 

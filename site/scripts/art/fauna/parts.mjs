@@ -5,14 +5,14 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { MeshoptDecoder } from "meshoptimizer";
 import sharp from "sharp";
+import { LIVES } from "../../../../packages/opencities/src/engine/fauna-life.ts";
 import { open } from "../../../../eigene-seite/rundum.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../../../.."), from = join(root, "eigene-seite/rundum"), out = join(root, ".cache/fauna");
 const NUMBERS = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }, LISTS = { 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }, TOPS = { 5120: 127, 5121: 255, 5122: 32767, 5123: 65535 };
-const ANIMALS = ["reh", "igel", "eichhoernchen", "kohlmeise", "rotkehlchen", "star", "turmfalke", "schleiereule", "graureiher", "hirschkaefer", "tagpfauenauge", "hornisse"];
 await MeshoptDecoder.ready;
 
-for (const id of ANIMALS) {
+for (const id of Object.keys(LIVES)) {
   const { json: j, view, rest } = open(readFileSync(join(from, `${id}.glb`))), folder = join(out, id), parts = [];
   mkdirSync(folder, { recursive: true });
   const bytes = (i) => {

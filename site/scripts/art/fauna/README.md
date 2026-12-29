@@ -9,4 +9,4 @@ The animals in `packages/opencities/src/engine/fauna/` are light versions of tho
 
 `kinds.py` says for each animal how many triangles it gets, where its joints are, which part each of them holds, and how large its wings are when they are open.
 
-**To add an animal,** put it into `kinds.py` and `ANIMALS` in `parts.mjs`, say how it lives in `LIVES` in `engine/fauna-life.ts`, and say where it could live in `packages/opencities/src/builder/fauna.mjs`. Then run `npm run fauna -- places/de/oelde`. The tests in `packages/opencities/tests/fauna.test.mjs` let every kind live for a while and look for jumps.
+**To add an animal,** put it into `kinds.py`, say how it lives in `LIVES` in `engine/fauna-life.ts`, and say where it could live in `packages/opencities/src/builder/fauna.mjs`. Then run `npm run fauna -- places/de/oelde`. The tests in `packages/opencities/tests/fauna.test.mjs` let every kind live for a while and look for jumps.

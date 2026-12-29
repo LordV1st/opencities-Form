@@ -1,9 +1,10 @@
 import * as THREE from "three";
+import { bytesLater } from "./later.ts";
 import { bodyOf, poseOf, type Act, type Figure } from "./people-pose.ts";
 import { CROWN, shadePaint, sheetFor } from "./people-shade.ts";
 import { CASTS, COLUMNS, EVEN, personFragment, personVertex, SPOTS, WIDE } from "./people-shaders.ts";
-import { bytesOf, handOver, picture } from "./pictures.ts";
-import { shapeOf, sizeOf } from "./skins.ts";
+import { bytesOf, handOver } from "./pictures.ts";
+import { drawerOf, sizeOf, skinOf } from "./skins.ts";
 
 type Triple = readonly [number, number, number];
 /** People made by `site/scripts/art/people`: their shapes, all but the most detailed ones, and a picture of the skin and clothes of each. */
@@ -15,82 +16,55 @@ export type Person = Act & {
   /** Whoever stands on something throws no shadow on the ground. */ shade?: boolean;
 };
 export type PeopleHost = { renderer: THREE.WebGLRenderer; group: THREE.Object3D; /** The city's light, haze, weather and shadows. */ uniforms: Record<string, THREE.IUniform>; defines: Record<string, unknown>; /** A phone shows less detail. */ small: boolean; /** How large one meter is on the screen from one meter away, in pixels. */ scale: THREE.IUniform<number>; /** How many people there can be at once. */ most: number; wake: () => void };
-type Drawn = { mesh: THREE.Mesh; shape: THREE.InstancedBufferGeometry; /** The rows of the people that it draws. */ list: THREE.InstancedBufferAttribute };
 
 /** Pixels that someone is tall on the screen for each shape, from the most detailed to the plainest. Below `GONE` nobody would see them. */
 const PIXELS = [230, 64], GONE = 2.5;
 /** Pixels that someone is tall who still throws a shadow. */
 const SHADE = 28;
-/** Milliseconds until files that didn't arrive are asked for again. */
-const AGAIN = 15_000;
 const GRAY: Triple = [EVEN, EVEN, EVEN];
 
 /** Draws people. Each frame they are put in again, as with vehicles, and each gets the shape that fits their size on the screen. `close` fetches the most detailed shapes, once someone is that near. */
 export function peopleOf({ FIGURES, BYTES, SHEETS }: People, { renderer, group, uniforms, defines, small, scale, most, wake }: PeopleHost, close: () => Promise<Pick<People, "BYTES">>) {
-  const trash: { dispose(): void }[] = [], keep = <T extends { dispose(): void }>(t: T) => { trash.push(t); return t; }, drawn: Drawn[] = [];
-  const rows = new Float32Array(WIDE * most * 4), all = keep(new THREE.DataTexture(rows, WIDE, most, THREE.RGBAFormat, THREE.FloatType)), eye = new THREE.Vector3(), ahead = new THREE.Vector3(), mine = { ...uniforms, uPeople: { value: all } };
-  const add = (g: THREE.InstancedBufferGeometry, paint: THREE.Material, order: number): Drawn => {
-    const list = new THREE.InstancedBufferAttribute(new Float32Array(most), 1).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedBufferAttribute, shape = keep(g.setAttribute("aWho", list) as THREE.InstancedBufferGeometry), mesh = new THREE.Mesh(shape, paint), one = { mesh, shape, list };
-    shape.instanceCount = 0; mesh.frustumCulled = false; mesh.renderOrder = order; mesh.visible = false; group.add(mesh); drawn.push(one);
-    return one;
-  };
+  const drawer = drawerOf({ group, columns: WIDE, most, wake }), { rows, keep } = drawer, eye = new THREE.Vector3(), ahead = new THREE.Vector3(), mine = { ...uniforms, uPeople: { value: drawer.table } };
   /** The most detailed shapes are in a file of their own. */
-  const files: [near: Uint8Array | null, others: Uint8Array] = [null, bytesOf(BYTES)], ends = [0, 0];
-  let gone = false, many = 0, /** When that file can be asked for, by the clock of the page. */ soonest = 0, /** Whether a shape was made for this picture. One is enough, because each takes a phone some milliseconds. */ made = false, /** Whether another one waits for the next picture. */ more = false;
-  const ask = () => { soonest = Infinity; close().then((file) => { if (!gone) { files[0] = bytesOf(file.BYTES); wake(); } }, () => { soonest = performance.now() + AGAIN; }); };
+  const near = bytesLater(async () => bytesOf((await close()).BYTES), wake), others = bytesOf(BYTES), ends = [0, 0];
+  let gone = false;
   const figures = FIGURES.map((f, i) => {
     const paint = keep(new THREE.ShaderMaterial({ vertexShader: personVertex, fragmentShader: personFragment, defines: f.bands ? { ...defines, BANDS: 1 } : defines, side: THREE.DoubleSide, uniforms: { ...mine, uSheet: { value: null as THREE.Texture | null } } }));
-    const starts = f.shapes.map((s, level) => { const file = Math.min(1, level), start = ends[file]; ends[file] += sizeOf(s); return start; }), shapes: (Drawn | null)[] = f.shapes.map(() => null);
-    const ready = picture(SHEETS[i]).then((t) => {
+    const levels = f.shapes.map((size, level) => { const file = Math.min(1, level), from = ends[file]; ends[file] += sizeOf(size); return { size, from, file: file ? () => others : near }; });
+    const ready = skinOf(SHEETS[i]).then((t) => {
       if (gone) return t.dispose();
-      keep(t); t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4;
-      handOver(renderer, t); paint.uniforms.uSheet.value = t;
+      handOver(renderer, keep(t)); paint.uniforms.uSheet.value = t;
     });
-    /** Their shape for a level, or a plainer one while that isn't here. */
-    const at = (level: number): Drawn => {
-      const had = shapes[level], last = level === f.shapes.length - 1, bytes = files[Math.min(1, level)];
-      if (had) return had;
-      if (!bytes && performance.now() >= soonest) ask();
-      if (bytes && made && !last) more = true;
-      if (!bytes || (made && !last)) return at(level + 1);
-      made = true;
-      const g = shapeOf(bytes, starts[level], f.shapes[level]);
-      // The page needs no copy of its own once they are on the graphics chip.
-      for (const a of [...Object.values(g.attributes), g.index!] as THREE.BufferAttribute[]) a.onUpload(function (this: THREE.BufferAttribute) { (this as { array: unknown }).array = null; });
-      return (shapes[level] = add(g, paint, 12));
-    };
-    return { body: bodyOf(f), ready, at };
+    return { body: bodyOf(f), ready, /** Their shape for a level. */ at: drawer.shapes(levels, paint) };
   });
-  const shadows = add(sheetFor(new THREE.InstancedBufferGeometry()), keep(shadePaint(defines, mine)), 10);
-  const put = ({ shape, list }: Drawn, row: number) => { list.array[shape.instanceCount++] = row; };
+  const shadows = drawer.add(sheetFor(new THREE.InstancedBufferGeometry()), keep(shadePaint(defines, mine)), 10);
   return {
     /** When everybody's picture is here. */
     ready: Promise.all(figures.map((f) => f.ready)),
     figures: FIGURES,
     /** Starts a new picture, seen from `at` toward `to`. */
-    begin(at: THREE.Vector3, to: THREE.Vector3) { eye.copy(at); ahead.copy(to).sub(at).normalize(); many = 0; made = more = false; for (const { shape } of drawn) shape.instanceCount = 0; },
+    begin(at: THREE.Vector3, to: THREE.Vector3) { eye.copy(at); ahead.copy(to).sub(at).normalize(); drawer.begin(); },
     put(p: Person) {
       const f = figures[p.who], dx = p.x - eye.x, dy = p.y + 1 - eye.y, dz = p.z - eye.z, far = Math.max(0.5, Math.hypot(dx, dy, dz)), tall = (f.body.tall * p.size * scale.value) / far;
       // Nobody fills the whole picture when they walk past the eye.
       const show = p.show * Math.min(1, (far - 0.8) / 0.5);
-      if (show <= 0.01 || many >= most || tall < GONE || (far > 6 && dx * ahead.x + dy * ahead.y + dz * ahead.z < 0)) return;
-      const row = many++, at = row * WIDE * 4, set = (column: number, a: number, b: number, c: number, d = 0) => { const i = at + column * 4; rows[i] = a; rows[i + 1] = b; rows[i + 2] = c; rows[i + 3] = d; }, sin = Math.sin(p.turn), cos = Math.cos(p.turn);
+      if (show <= 0.01 || tall < GONE || (far > 6 && dx * ahead.x + dy * ahead.y + dz * ahead.z < 0)) return;
+      const row = drawer.next();
+      if (row < 0) return;
+      const at = row * WIDE * 4, set = (column: number, a: number, b: number, c: number, d = 0) => { const i = at + column * 4; rows[i] = a; rows[i + 1] = b; rows[i + 2] = c; rows[i + 3] = d; }, sin = Math.sin(p.turn), cos = Math.cos(p.turn);
       const spots = poseOf(f.body, p, rows, at);
       set(COLUMNS, p.x, p.y, p.z, p.turn); set(COLUMNS + 1, p.size, show, 0);
       for (const [i, color] of [p.top, p.legs, p.hair].entries()) set(COLUMNS + 2 + i, ...(color ?? GRAY));
       const seen = tall * (small ? 0.6 : 1), level = seen > PIXELS[0] ? 0 : seen > PIXELS[1] ? 1 : 2;
-      put(f.at(level), row);
+      drawer.put(f.at(level), row);
       if (p.shade === false || seen < SHADE) return;
       CASTS.forEach((j, i) => { const [x, y, z] = spots[j]; set(SPOTS + i, p.x + (x * cos + z * sin) * p.size, p.y + (y + (i ? 0 : CROWN)) * p.size, p.z + (z * cos - x * sin) * p.size); });
-      put(shadows, row);
+      drawer.put(shadows, row);
     },
     /** Shows everybody who was put in. */
-    end() {
-      for (const { mesh, shape, list } of drawn) { const n = shape.instanceCount; mesh.visible = n > 0; if (n) { list.clearUpdateRanges(); list.addUpdateRange(0, n); list.needsUpdate = true; } }
-      if (many) all.needsUpdate = true;
-      if (more) wake();
-    },
-    dispose() { gone = true; for (const t of trash) t.dispose(); for (const { mesh } of drawn) mesh.removeFromParent(); },
+    end: drawer.end,
+    dispose() { gone = true; drawer.dispose(); },
   };
 }
 export type Crowd = ReturnType<typeof peopleOf>;
