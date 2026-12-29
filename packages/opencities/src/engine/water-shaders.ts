@@ -179,9 +179,11 @@ export const surfaceFragment = /* glsl */ `
       if (sunlit > 0.01) {
         const float WIDE = 5.6;
         vec2 over = runs > 0.5 ? at + vec2(dot(bent, vWay.xy), dot(bent, aside)) - vec2(gone, 0.0) : spot - chop() * uTime * CHOP;
-        float net = textureGrad(uWaves, over / WIDE, to.x / WIDE, to.y / WIDE).a;
+        // Turned away from the stream, or all lines would lie straight across it.
+        const mat2 ONE = mat2(0.90, -0.44, 0.44, 0.90) / WIDE, OTHER = mat2(0.42, 0.91, -0.91, 0.42) * 0.23;
+        float net = textureGrad(uWaves, ONE * over, ONE * to.x, ONE * to.y).a;
         #ifndef SMALL
-        net = mix(net, min(net, textureGrad(uWaves, over.yx * 0.23 + 0.4 + uTime * 0.013, to.x * 0.23, to.y * 0.23).a) * 1.6, 0.6);
+        net = mix(net, min(net, textureGrad(uWaves, OTHER * over + 0.4 + uTime * 0.013, OTHER * to.x, OTHER * to.y).a) * 1.6, 0.6);
         #endif
         stones *= mix(1.0, 0.8 + ${(0.42 * NET).toFixed(2)} * net, sunlit * smoothstep(0.35, 0.62, patches(over / 17.0)));
       }
