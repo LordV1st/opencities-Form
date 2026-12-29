@@ -244,7 +244,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     if (!r.ok) { if (fallback !== undefined) return fallback; throw new Error(`${id} could not be loaded (${r.status}).`); }
     return read(r);
   };
-  let borderOn = false, borderLoading: Promise<void> | null = null, namesOn = false, streetNames: import("./street-names.ts").StreetNames | null = null, namesLoading: Promise<void> | null = null;
+  let borderOn = false, borderLoading: Promise<void> | null = null, namesOn = false, streetNames: import("./street-names.ts").StreetNames | null = null, namesLoading: Promise<void> | null = null, namesCovers: () => DOMRect[] = () => [];
   /** The areas that the page wants over the city, also while their code still loads. */
   let laid: import("./overlay.ts").Area[] | null = null, /** The small things that the page can tell about. */ posts: { at: [lat: number, lon: number]; tall: number; wide: number }[] = [];
   /** How much water the page wants on the ground, also while it still loads. */
@@ -2087,14 +2087,15 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       }
       return { on: borderOn };
     },
-    /** The names of the streets, painted onto them, which `on` shows or hides. They load when someone first asks for them, and that fails when they can't be loaded. It gives null where nothing is known about the streets of a place. */
-    async streetNames(next: { on?: boolean } = {}) {
+    /** The names of the streets, painted onto them, which `on` shows or hides. They load when someone first asks for them, and that fails when they can't be loaded. It gives null where nothing is known about the streets of a place. `covers` gives what of the page lies over the map, such as its buttons, as `getBoundingClientRect` does. Names stay out from below it. */
+    async streetNames(next: { on?: boolean; covers?: () => DOMRect[] } = {}) {
+      if (next.covers) namesCovers = next.covers;
       if (next.on !== undefined) {
         namesOn = next.on;
         streetNames?.show(namesOn);
         if (namesOn && !streetNames) namesLoading ??= Promise.all([roadFacts(), import("./street-names.ts")]).then(([facts, code]) => {
           if (gone() || !facts) return;
-          streetNames = code.streetNamesOf({ facts, ground: city.surface, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, defines: city.skin.defines, scale: city.scale, dense, walls, trees: city.treesKnown, streamed: streaming, still });
+          streetNames = code.streetNamesOf({ facts, ground: city.surface, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, defines: city.skin.defines, scale: city.scale, dense, walls, trees: city.treesKnown, streamed: streaming, still, covers: () => { const { left, top } = box.getBoundingClientRect(); return namesCovers().map((c) => ({ left: c.left - left, top: c.top - top, right: c.right - left, bottom: c.bottom - top })); } });
           streetNames.show(namesOn);
         }).finally(() => { if (!streetNames) { namesLoading = null; namesOn = false; } });
         wake();

@@ -398,6 +398,9 @@ Open building models have no wall colors, so the viewer picks a likely one. Wher
 - **Only what people can read gets a name.** The street has to be long enough for it, bend gently, be in sight and be seen from high enough. `engine/horizon.ts` works out how steeply someone has to look down at a spot past the houses and trees around it, once for each of 36 directions, and remembers it. Without this, half of the names in the old town lay behind roofs.
 - **Names lie over the colors of a theme,** so they are drawn after areas, washes and the lines of buses. Below the colors, nobody could read them, and with a theme on people ask most of all where they are.
 - **A name that is there stays** while another one fits only a little better. Otherwise names jump from place to place with every turn.
+- **None flashes by.** While the map moves, a new name comes only where it still fits a second later, as the way since the last look tells. When someone zooms fast, a name also keeps its size for longer. On five fast and slow ways over Oelde, 38 of 223 new names had stayed for less than half a second. Now it is 1 of 158, and about as many are in the picture at any time.
+- **Too short a street gets no name rather than a tiny one.** Letters may be a third smaller than usual, and no less.
+- **Names stay out from below the page's buttons.** `covers` in `city.streetNames({ on: true, covers })` gives what lies over the map. It is asked again at every look, because buttons and panels open and close.
 - **The map cuts a street wherever something about it changes.** `streetsOf` puts the pieces together again. In Oelde, 996 lines with 542 names are left of them.
 
 ## Buses that follow the timetable

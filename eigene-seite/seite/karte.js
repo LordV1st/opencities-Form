@@ -414,7 +414,8 @@ const nameStreets = async (on = !named) => {
   // Almost from the side, houses hide the streets, so the view goes up a little.
   if (on && !year && !me && $("ride").hidden && city.gaze().goal.rise < 0.5) { hurry(); city.tilt(); }
   let there = null;
-  try { there = await city.streetNames({ on }); } catch (error) { console.error(error); }
+  const covers = () => [...document.querySelectorAll("#find,#chips>*,#tools>*,#weather,#sheet")].map((part) => part.getBoundingClientRect());
+  try { there = await city.streetNames({ on, covers }); } catch (error) { console.error(error); }
   if (on && !there) { show(false); return toast("Die Straßennamen konnten nicht geladen werden. Bitte noch einmal versuchen."); }
   if (year) return toast("Auf alten Karten und Luftbildern stehen keine Straßennamen. Sie erscheinen, sobald die Zeitreise aus ist.");
   // From far away no street is wide enough for its name, and from the ground nobody could read it.
