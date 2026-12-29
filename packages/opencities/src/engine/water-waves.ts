@@ -16,7 +16,7 @@ export function wavePicture(side = WAVES) {
   const next = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   for (let n = 0; n < 44; n++) {
     // From two long waves to 26 short ones across the picture, mostly along the wind. Whole numbers make it repeat.
-    const many = 2 * 13 ** (n / 43), turn = (next() + next() + next() - 1.5) * 1.5, kx = Math.round(many * Math.cos(turn)), kz = Math.round(many * Math.sin(turn)), long = Math.hypot(kx, kz), from = next() * Math.PI * 2;
+    const many = 2 * 13 ** (n / 43), turn = (next() + next() + next() - 1.5) * 0.95, kx = Math.max(1, Math.round(many * Math.cos(turn))), kz = Math.round(many * Math.sin(turn)), long = Math.hypot(kx, kz), from = next() * Math.PI * 2;
     // Crests are sharper than troughs.
     const slope = Float32Array.from({ length: side }, (_, i) => { const a = (i / side) * Math.PI * 2 + from; return Math.cos(a) * Math.exp(1.1 * (Math.sin(a) - 1)); });
     for (let z = 0, i = 0; z < side; z++) for (let x = 0; x < side; x++, i++) { const s = slope[(kx * x + kz * z) & mask]; east[i] += (s * kx) / long; south[i] += (s * kz) / long; }

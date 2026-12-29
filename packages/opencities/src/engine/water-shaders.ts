@@ -102,7 +102,9 @@ export const surfaceFragment = /* glsl */ `
   float gone;
   /** The ripples of a stream run along with it and cross, because they start at both banks. */
   vec3 brook(vec2 at, Step to) { return swell(at, to, vec2(gone, 0.0), vec2(0.90, 0.44), 2.3, 0.72) + swell(at, to, vec2(gone * 0.66, 0.0), vec2(0.94, -0.34), 1.3, 0.62); }
-  /** Soft patches from the same picture. at counts in widths of it. */
+  /** Large soft spots in no direction. The picture of the waves can't make them, because its waves mostly run one way, and from above a lake would be full of stripes. */
+  float spots(vec2 at) { return 0.6 * soft2(at) + 0.4 * soft2(at * 3.6 + 7.0); }
+  /** Small patches from the same picture. at counts in widths of it. */
   float patches(vec2 at) { return textureLod(uWaves, at, 2.5).g; }
   /** How deep a stream is this far from its middle. */
   float bedOf(float side) { side /= vFlow.w; return max(0.0, vWay.w * (1.0 - side * side)); }
@@ -118,7 +120,7 @@ export const surfaceFragment = /* glsl */ `
       waves.xy = vWay.xy * waves.x + aside * waves.y;
     } else {
       // Gusts roughen a lake in patches.
-      float gust = smoothstep(0.36, 0.66, patches((vPos.xz - wind() * uTime * 1.25) / 230.0));
+      float gust = smoothstep(0.32, 0.70, spots((vPos.xz - wind() * uTime * 1.25) / 52.0));
       waves = lake(at, to); strong = (0.15 + 0.26 * gust) * (0.25 + 0.75 * smoothstep(0.0, 4.0, shore)) * sqrt(uSway);
     }
     strong *= 1.0 + 0.7 * uStorm;
@@ -135,11 +137,17 @@ export const surfaceFragment = /* glsl */ `
         slope += off / max(r, 0.01) * ring * 0.5 * uWet * (1.0 - smoothstep(60.0, 160.0, vDist));
       }
     }
+    // Where the waves change much from one pixel to the next, they count as rough too. Otherwise a glint is either white or not there, with hard corners.
+    vec2 nextX = dFdx(slope), nextY = dFdy(slope);
+    rough += min(0.3 * (dot(nextX, nextX) + dot(nextY, nextY)), 0.02);
     float wild = sqrt(rough);
     vec3 n = normalize(vec3(-slope.x, 1.0, -slope.y));
+    // Nobody sees the back of a wave, so it turns until it just faces the eye.
+    n = normalize(n + eye * max(0.05 - dot(n, eye), 0.0));
     float glance = shine(max(dot(n, eye), 0.0), wild);
     vec3 up = reflect(-eye, n);
-    up.y = abs(up.y) + wild;
+    // A look that goes down meets the next wave and from there the sky. It turns around softly, or every steep wave gets a dark rim.
+    up.y = sqrt(up.y * up.y + 0.1 * strong * strong) + wild;
     up = normalize(up);
     float lit = reached(vPos + vec3(0.0, 0.4, 0.0), vec3(0.0, 1.0, 0.0)), sunny = lit * (1.0 - uStorm);
 
@@ -166,7 +174,7 @@ export const surfaceFragment = /* glsl */ `
     if (runs > 0.5) deep = bedOf(vFlow.y + dot(bent, aside));
     // Silt and weed swallow light, blue the most, then red.
     vec3 seen = exp(-vec3(1.65, 1.28, 2.35) * deep * (1.0 / down.y + 1.15)), bed = vec3(0.31, 0.26, 0.18);
-    float still = patches(vPos.xz / 61.0 + 0.3);
+    float still = spots(vPos.xz / 24.0 + 3.0);
     if (close > 0.0 && seen.g > 0.06) {
       vec2 spot = vPos.xz + bent;
       vec3 stones = vec3(0.62 + 0.76 * patches(spot / 3.0));
@@ -197,8 +205,8 @@ export const surfaceFragment = /* glsl */ `
     if (sunny > 0.0) {
       vec3 between = normalize(normalize(uDisc) + eye);
       vec2 off = between.xz / max(between.y, 0.05) + slope;
-      float spread = rough + 0.0007, glint = exp(-dot(off, off) / (2.0 * spread)) / (6.2832 * spread) * shine(max(dot(between, eye), 0.0), 0.0) / (4.0 * pow(max(between.y, 0.3), 4.0) * max(eye.y, 0.12));
-      c += uGlare * 1.15 * (1.0 - exp(-0.6 * glint)) * sunny * (1.0 - 0.8 * hidden);
+      float spread = rough + 0.0016, glint = exp(-dot(off, off) / (2.0 * spread)) / (6.2832 * spread) * shine(max(dot(between, eye), 0.0), 0.0) / (4.0 * pow(max(between.y, 0.3), 4.0) * max(eye.y, 0.12));
+      c += uGlare * 1.15 * (1.0 - exp(-0.4 * glint)) * sunny * (1.0 - 0.8 * hidden);
     }
 
     // White water where a stream drops, and lines of foam along the current.
