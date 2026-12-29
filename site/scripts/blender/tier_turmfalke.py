@@ -9,7 +9,7 @@ import sys
 
 import numpy as np
 
-from tier_kit import Flesh, Frame, chain, loft, mix, near, tones, unit, units
+from tier_kit import Flesh, Frame, beside, chain, loft, mix, near, tones, unit, units
 from denkmal_kit import cloud, egg, empty, smooth, turned
 from tier_ast import branch
 from tier_feder import Coat, feathers, plain
@@ -163,7 +163,7 @@ def shank(p, n):
     for s in LEGS:
         for _, claw in toes(s):
             a, b = np.array(claw[0][:3]), np.array(claw[-1][:3])
-            c = mix(c, tones("#17130f"), smooth(0.0036, 0.0026, np.linalg.norm(p - a - np.clip((p - a) @ (b - a) / ((b - a) @ (b - a)), 0.15, 1)[:, None] * (b - a), axis=1)) * smooth(0.0002, 0.0012, (p - a) @ unit(b - a)))
+            c = mix(c, tones("#17130f"), smooth(0.0036, 0.0026, beside(p, a, b, 0.15)[0]) * smooth(0.0002, 0.0012, (p - a) @ unit(b - a)))
     return c
 
 

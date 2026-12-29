@@ -1,6 +1,6 @@
 // Hair for an animal in the window of rundum.js. A model says only how long the hair is at each corner and which way it lies (`_FUR`, see tier_packen.py),
 // and here it grows: the same mesh again and again, each time a little farther out, with fewer and fewer spots left of it. So a coat costs hardly any download.
-import { AddEquation, CustomBlending, DataTexture, InstancedBufferAttribute, InstancedMesh, LinearFilter, LinearMipmapLinearFilter, Matrix4, OneFactor, RepeatWrapping, RGFormat, Vector3, ZeroFactor } from "three";
+import { AddEquation, CustomBlending, DataTexture, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, OneFactor, RepeatWrapping, RGFormat, Vector3, ZeroFactor } from "three";
 
 /** The picture of the hairs seen from above: `ACROSS` hairs beside each other in `SIZE` dots. Red is how far up a hair still is at a dot, and green how light it is. */
 const SIZE = 512, ACROSS = 96;
@@ -17,7 +17,7 @@ function hairs() {
   for (let i = 0; i < ACROSS * ACROSS; i++) {
     const x = ((i % ACROSS) + roll()) * step, y = (Math.floor(i / ACROSS) + roll()) * step, tall = 0.35 + 0.65 * roll() ** 0.7, light = roll(), wide = step * (0.5 + 0.25 * roll());
     for (let v = -reach; v <= reach; v++) for (let u = -reach; u <= reach; u++) {
-      const px = Math.floor(x) + u, py = Math.floor(y) + v, far = Math.hypot(px + 0.5 - x, py + 0.5 - y) / wide, up = 255 * tall * (1 - far * far), at = (((py + SIZE) % SIZE) * SIZE + ((px + SIZE) % SIZE)) * 2;
+      const px = Math.floor(x) + u, py = Math.floor(y) + v, far = ((px + 0.5 - x) ** 2 + (py + 0.5 - y) ** 2) / wide ** 2, up = 255 * tall * (1 - far), at = (((py + SIZE) % SIZE) * SIZE + ((px + SIZE) % SIZE)) * 2;
       if (far < 1 && up > dots[at]) { dots[at] = up; dots[at + 1] = 255 * light; }
     }
   }
@@ -40,15 +40,24 @@ function breadth({ index, attributes: { position, uv } }, size) {
   return Math.sqrt(real / flat) * size;
 }
 
+/** The corners of all triangles that have hair. On the others, such as a beak, every layer would be drawn for nothing. */
+function furry({ index, attributes: { _fur } }) {
+  const kept = [];
+  for (let i = 0; i < index.count; i += 3) { const three = [0, 1, 2].map((k) => index.getX(i + k)); if (three.some((c) => _fur.getW(c) > 0)) kept.push(...three); }
+  return kept;
+}
+
 /** Lets hair grow on every mesh of a model that asks for it, in `layers` layers. Gives back what has to be given back at the end. */
 export function grow(model, layers) {
   const bald = [];
   model.traverse((o) => { if (o.isMesh && o.geometry.attributes._fur) bald.push(o); });
   if (!bald.length) return [];
   const picture = hairs();
-  return [picture, ...bald.map((skin) => {
-    // The mesh is named after its longest hair, such as "fell-21" for 21 mm.
-    const long = Number(skin.name.match(/(\d+)$/)?.[1] ?? 10) / 1000, size = skin.scale.x, geometry = skin.geometry.clone(), material = skin.material.clone();
+  for (const skin of bald) {
+    // The mesh is named after its longest hair, such as "fell-21" for 21 mm. `skin.name` may have a number added, so that no two are the same.
+    const long = Number(skin.userData.name.match(/^fell-(\d+)/)[1]) / 1000, size = skin.scale.x, geometry = new InstancedBufferGeometry().setIndex(furry(skin.geometry)), material = skin.material.clone();
+    for (const [name, values] of Object.entries(skin.geometry.attributes)) geometry.setAttribute(name, values);
+    geometry.instanceCount = layers;
     geometry.setAttribute("layer", new InstancedBufferAttribute(Float32Array.from({ length: layers }, (_, i) => (i + 1) / layers), 1));
     // The edges of the hairs are soft through the dots' coverage. The picture itself stays solid there, or the page would shine through.
     Object.assign(material, { alphaToCoverage: true, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: ZeroFactor, blendSrcAlpha: OneFactor, blendDstAlpha: OneFactor });
@@ -69,6 +78,8 @@ export function grow(model, layers) {
         // From farther away, single hairs would only flicker. There the coat is smooth.
         vec2 spot = vMapUv * often, right = dFdx(spot), down = dFdy(spot), wide = (abs(right) + abs(down)) * ${ACROSS}.0;
         float near = smoothstep(1.5, 0.45, max(wide.x, wide.y));
+        // The upper half of the layers is empty then.
+        if (near <= 0.0 && vLayer > 0.51) discard;
         // Whoever looks past this layer to the one below sees a spot of the skin that lies a little aside: as far as the hairs lean, and as far as the look goes on.
         vec3 a = -dFdx(vViewPosition), b = -dFdy(vViewPosition), skinward = cross(a, b);
         float away = dot(vViewPosition, skinward);
@@ -90,12 +101,10 @@ export function grow(model, layers) {
         // Deep between the hairs it is dark, and no two hairs are alike.
         diffuseColor.rgb *= mix(1.0, mix(0.55, 1.18, high) * mix(0.84, 1.16, light), near);`);
     };
-    const coat = new InstancedMesh(geometry, material, layers), still = new Matrix4();
-    for (let i = 0; i < layers; i++) coat.setMatrixAt(i, still);
-    coat.position.copy(skin.position); coat.scale.copy(skin.scale); coat.quaternion.copy(skin.quaternion);
+    const coat = new Mesh(geometry, material);
     coat.receiveShadow = true;
     coat.frustumCulled = false;
-    skin.parent.add(coat);
-    return coat;
-  })];
+    skin.add(coat);
+  }
+  return [picture];
 }

@@ -6,7 +6,7 @@ import bmesh
 import bpy
 import numpy as np
 
-from tier_kit import Flesh, combed, mix, strands, tones
+from tier_kit import Flesh, beside, combed, mix, strands, tones
 from denkmal_kit import cloud, egg, limb, path, smooth
 from tier_packen import dressed, numbers
 
@@ -17,13 +17,11 @@ def along(p, spots):
     """Which way the branch runs at every spot, how far it is from its middle, and how thick it is there."""
     a, b = (np.array([s[0] for s in spots[i]], np.float32) for i in (slice(0, -1), slice(1, None)))
     ra, rb = (np.array([s[1] for s in spots[i]], np.float32) for i in (slice(0, -1), slice(1, None)))
-    d = b - a
     best, way, r = np.full(len(p), 9, np.float32), np.zeros((len(p), 3), np.float32), np.zeros(len(p), np.float32)
-    for q, w, s, e in zip(a, d, ra, rb):
-        t = np.clip(((p - q) @ w) / (w @ w), 0, 1)
-        far = np.linalg.norm(p - q - t[:, None] * w, axis=1)
+    for q, w, s, e in zip(a, b, ra, rb):
+        far, t = beside(p, q, w)
         on = far - (s + (e - s) * t) < best - r
-        best[on], r[on], way[on] = far[on], (s + (e - s) * t)[on], w / np.linalg.norm(w)
+        best[on], r[on], way[on] = far[on], (s + (e - s) * t)[on], (w - q) / np.linalg.norm(w - q)
     return way, best, r
 
 

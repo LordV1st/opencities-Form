@@ -25,20 +25,17 @@ export async function pack(file) {
   const put = (bytes) => { const offset = at; chunks.push(bytes, Buffer.alloc((4 - (bytes.length % 4)) % 4)); at += Math.ceil(bytes.length / 4) * 4; return offset; };
   // What a browser unpacks lies in a second buffer, which only says how long it is.
   let loose = 0;
-  const packed = (data, count, stride, mode, target) => {
+  const packed = (data, count, stride, mode, target, filter) => {
     const bytes = Buffer.from(MeshoptEncoder.encodeGltfBuffer(new Uint8Array(data.buffer, data.byteOffset, data.byteLength), count, stride, mode));
     const length = count * stride, offset = put(bytes);
-    views.push({ buffer: 1, byteOffset: loose, byteLength: length, ...(mode === "ATTRIBUTES" && { byteStride: stride }), target, extensions: { EXT_meshopt_compression: { buffer: 0, byteOffset: offset, byteLength: bytes.length, byteStride: stride, count, mode } } });
+    views.push({ buffer: 1, byteOffset: loose, byteLength: length, ...(target === 34962 && { byteStride: stride }), target, extensions: { EXT_meshopt_compression: { buffer: 0, byteOffset: offset, byteLength: bytes.length, byteStride: stride, count, mode, filter } } });
     loose += Math.ceil(length / 4) * 4;
     return views.length - 1;
   };
   /** Where the copies of a part stand. Its corners come in whole steps within a box, and here each copy takes the way back from them into its own place. */
   const places = (T, R, S, { low, wide }) => {
     const count = S.length / 3, at = new Float32Array(count * 3), size = new Float32Array(count * 3), add = (type, data, stride, componentType, filter, bits, more) => {
-      const bytes = Buffer.from(MeshoptEncoder.encodeGltfBuffer(MeshoptEncoder[filter === "QUATERNION" ? "encodeFilterQuat" : "encodeFilterExp"](data, count, stride, bits), count, stride, "ATTRIBUTES")), offset = put(bytes);
-      views.push({ buffer: 1, byteOffset: loose, byteLength: count * stride, extensions: { EXT_meshopt_compression: { buffer: 0, byteOffset: offset, byteLength: bytes.length, byteStride: stride, count, mode: "ATTRIBUTES", filter } } });
-      loose += count * stride;
-      accessors.push({ bufferView: views.length - 1, componentType, count, type, ...more });
+      accessors.push({ bufferView: packed(MeshoptEncoder[filter === "QUATERNION" ? "encodeFilterQuat" : "encodeFilterExp"](data, count, stride, bits), count, stride, "ATTRIBUTES", undefined, filter), componentType, count, type, ...more });
       return accessors.length - 1;
     };
     for (let i = 0; i < count; i++) {

@@ -11,8 +11,10 @@ const wanted = lazy(async () => {
 });
 /** The search doesn't need the pictures. */
 const drawn = lazy(() => import("oelde:tierbilder").then(({ default: files }) => { pictures = files; }));
-/** Lays the squares on the map. An animal that keeps its place to itself only shows how far the city reaches. */
-const lay = async (city) => { await Promise.all([city.areas({ list: areas(), choose: null }), city.border({ on: Boolean(one?.hidden) })]); };
+/** Whether the animal that people chose has no squares, because its place stays a secret. Then the map shows how far the city reaches. */
+const nowhere = () => Boolean(one) && !areas().length;
+/** Lays the squares on the map. */
+const lay = async (city) => { await Promise.all([city.areas({ list: areas(), choose: null }), city.border({ on: nowhere() })]); };
 
 /** Animals that people reported in Oelde. Each can be turned around on its own, with its parts explained. */
 export const tiere = {
@@ -28,20 +30,19 @@ export const tiere = {
     choices: Object.entries(KINDS).map(([key, name]) => ({ name, pressed: key === kind && !one, press: () => { if ((key === kind && !one) || !all.length) return; kind = key; one = null; city.select(null); void lay(city); refresh(); look(); } })),
     pictures: shown().map((a) => ({ name: a.name, picture: pictures[a.id], pressed: a === one, press: () => visit(a.id) })),
     // No more than nine animals have squares.
-    legend: one?.hidden ? [] : STEPS.slice(0, one ? undefined : -1).map(({ least, color, name }) => ({ color, name: `${name} ${one ? (least > 1 ? "Meldungen" : "Meldung") : least > 1 ? "Tiere" : "Tier"} im Feld` })),
+    legend: nowhere() ? [] : STEPS.slice(0, one ? undefined : -1).map(({ least, color, name }) => ({ color, name: `${name} ${one ? (least > 1 ? "Meldungen" : "Meldung") : least > 1 ? "Tiere" : "Tier"} im Feld` })),
     note: from ? noteOf(from) : undefined,
   }),
   onPhoto: () => ({ theme: one ? `Tiere: ${one.name}` : tiere.name, credit: from ? `Meldungen: ${collections(from)} über GBIF, CC BY 4.0` : "" }),
-  /** The map only knows the place of a square in the list. An animal that people chose comes as it is. */
-  find: (i) => (i.id ? { animal: i } : { square: areas()[i].square }),
+  find: (i) => ({ square: areas()[i].square }),
   card({ animal, square }, city, { visit, lookAround }) {
-    const turn = (a) => ({ name: "Rundum ansehen", icon: "i-turn", press: () => lookAround({ ...a, note: aboutModel(a) }) });
+    const turn = (a) => ({ name: "Rundum ansehen", icon: "i-turn", press: () => lookAround({ ...a, model: a.id, note: aboutModel(a) }) });
     if (square) {
       const { others, ...card } = inSquare(square, one ? all : shown(), one);
       return { ...card, items: others.length ? [...(one ? [{ head: "Hier auch gemeldet" }] : []), ...others.map(({ animal: a, ...item }) => ({ ...item, press: () => visit(a.id) }))] : [], more: one ? [turn(one)] : [] };
     }
     const list = shown(), to = (label, icon, by) => ({ label, icon, press: () => visit(list.at((list.indexOf(animal) + by) % list.length).id) });
-    return { ...cardOf(animal), more: [to("Voriges Tier", "i-back", -1), turn(animal), to("Nächstes Tier", "i-next", 1)] };
+    return { ...cardOf(animal), beside: [to("Voriges Tier", "i-back", -1), to("Nächstes Tier", "i-next", 1)], more: [turn(animal)] };
   },
   entries: async () => { await wanted(); return all.map(({ id, name, words, latin }) => ({ name, kind: "Tier", words: [...words, latin], inside: id })); },
   async visit(city, id) {
@@ -49,9 +50,8 @@ export const tiere = {
     const animal = all.find((a) => a.id === id);
     if (kind !== "alle" && animal.kind !== kind) kind = "alle";
     one = animal;
-    await lay(city);
-    // Without squares of its own, the view shows the whole city.
-    const seen = animal.hidden ? areasOf(squares, all) : areas();
-    return { opens: animal, poseIn: (room) => around(seen.flatMap(({ ring }) => ring), room, 3500) };
+    void lay(city);
+    const seen = nowhere() ? squares : areas();
+    return { opens: { animal }, poseIn: (room) => around(seen.flatMap(({ ring }) => ring), room, 3500) };
   },
 };

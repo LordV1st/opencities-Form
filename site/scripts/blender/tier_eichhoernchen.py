@@ -10,10 +10,10 @@ import sys
 import numpy as np
 from scipy.ndimage import gaussian_filter
 
-from tier_kit import Flesh, Frame, chain, follow, loft, mix, near, strands, tones, unit, units
+from tier_kit import Flesh, Frame, beside, chain, combed, follow, loft, mix, near, strands, tones, unit, units
 from denkmal_kit import cloud, egg, empty, limb, path, smooth, turned
 from tier_ast import branch
-from tier_packen import ball, dressed, hairs, moved, numbers, save
+from tier_packen import ball, dressed, furred, hairs, moved, save
 
 #: The trunk stands almost upright. Its `up` is the back.
 TRUNK = Frame((-0.028, 0, 0.000), (0.014, 0, 0.130), up=(-1, 0, 0))
@@ -152,8 +152,12 @@ def coat(p, n):
     # White from the chin down to the belly, with a clear edge.
     front = smooth(0.0015, -0.0015, v + 0.012 - 0.55 * np.maximum(np.abs(u) - 0.013, 0) + 0.0016 * rough) * smooth(0.0255, 0.0225, np.abs(u) + 0.0012 * rough) * smooth(0.035, 0.0, x - 0.034) * smooth(0.012, 0.020, z)
     # The arms before it stay red.
-    q = [w for t in (-1, 1) for w in (arm(t)[1:],)]
-    arms = np.maximum.reduce([smooth(1.80, 1.45, np.linalg.norm(p - a - np.clip((p - a) @ (b - a) / ((b - a) @ (b - a)), 0, 1)[:, None] * (b - a), axis=1) / (ra + (rb - ra) * np.clip((p - a) @ (b - a) / ((b - a) @ (b - a)), 0, 1))) for w in q for (a, ra), (b, rb) in zip([(np.array(e[:3]), e[3]) for e in w], [(np.array(e[:3]), e[3]) for e in w[1:]])])
+    arms = np.zeros(N, np.float32)
+    for t in (-1, 1):
+        q = np.array(arm(t)[1:])
+        for a, b in zip(q, q[1:]):
+            off, k = beside(p, a[:3], b[:3])
+            arms = np.maximum(arms, smooth(1.80, 1.45, off / (a[3] + (b[3] - a[3]) * k)))
     front = front * (1 - arms)
     color = mix(color, tones(LIMB), arms)
     color = mix(color, tones(WHITE), front)
@@ -161,10 +165,7 @@ def coat(p, n):
     for t in (-1, 1):
         q = np.array(arm(t))
         for a, b in zip(q[:, :3], q[1:, :3]):
-            d = b - a
-            k = np.clip((p - a) @ d / (d @ d), 0, 1)
-            on = smooth(0.016, 0.009, np.linalg.norm(p - a - k[:, None] * d, axis=1))
-            way = mix(way, unit(d), on)
+            way = mix(way, unit(b - a), smooth(0.016, 0.009, beside(p, a, b)[0]))
         paw = np.maximum(smooth(0.040, 0.050, x) * smooth(0.090, 0.098, z) * smooth(0.130, 0.124, z), smooth(0.0140, 0.0110, z) * smooth(-0.030, -0.018, x))
         long = mix(long, 0.0011, paw)
         way = mix(way, np.array([1.0, 0, -0.1]), smooth(0.016, 0.012, z) * smooth(-0.030, -0.018, x))
@@ -202,10 +203,10 @@ def coat(p, n):
     for t in (-1, 1):
         for _, claw in (*fingers(t), *toes(t)):
             a, b = np.array(claw[0]), np.array(claw[-1])
-            horn = smooth(0.0021, 0.0014, np.linalg.norm(p - a - np.clip((p - a) @ (b - a) / ((b - a) @ (b - a)), 0.15, 1)[:, None] * (b - a), axis=1)) * smooth(0.0002, 0.0010, (p - a) @ unit(b - a))
+            horn = smooth(0.0021, 0.0014, beside(p, a, b, 0.15)[0]) * smooth(0.0002, 0.0010, (p - a) @ unit(b - a))
             color, bald = mix(color, tones(HORN), horn), np.maximum(bald, horn)
     # Hair lies in small locks, which still show from farther away.
-    locks = strands(p, units(way - n * (way * n).sum(1, keepdims=True)), np.full(N, 0.011), 0.0022, 8)
+    locks = strands(p, combed(way, n), np.full(N, 0.011), 0.0022, 8)
     color = color * (1 + 0.20 * locks * smooth(0.0015, 0.0040, long))[:, None]
     return color, long * (1 - bald), way
 
@@ -259,8 +260,7 @@ def build(file, size=2048):
     skin = dressed(body(0.0007).mesh("body", 2), 42000, size, "fell", coat, 0.85, reach=0.0012, fine=fine, grit=0.0001)
     bush = dressed(brush().mesh("brush", 1), 9000, 512, "schwanz", tail, 0.85, reach=0.0012)
     # On the tail the hair stands off to all sides.
-    _, long, way = tail(numbers(bush.data.vertices, "co", 3), numbers(bush.data.vertices, "normal", 3))
-    bush.data.attributes["_FUR"].data.foreach_set("color", np.c_[units(way), long / long.max()].astype(np.float32).ravel())
+    furred(bush, tail, lying=False)
     shell = Flesh(NUT - 0.013, NUT + 0.013, 0.0004)
     shell.add(egg(NUT, (WIDE, WIDE, WIDE * 1.02)))
     shell.add(limb(NUT + (0, 0, WIDE * 0.8), NUT + (0, 0, WIDE * 1.12), 0.0030, 0.0005), 0.004)

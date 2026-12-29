@@ -53,10 +53,10 @@ export async function census(folder, name, columns) {
   return squares.sort((a, b) => b.j - a.j || a.i - b.i);
 }
 
-/** Writes a file of squares for the page, one square on each line, and says how far off the worst corner is. */
-export function save(name, about, cells) {
+/** Writes a file of squares for the page, one square on each line, and says how far off the worst corner is. Squares of 1 by 1 km are 10 steps `wide`. */
+export function save(name, about, cells, wide) {
   const worst = Math.max(...cells.map(([i, j]) => { const [a, b] = [spot(i, j), corner(i, j)].map(metersFrom(center)); return Math.hypot(a[0] - b[0], a[1] - b[1]); }));
   if (worst > 0.5) throw new Error(`The grid is ${worst.toFixed(1)} m off.`);
-  writeFileSync(join(here, name), JSON.stringify({ ...about, grid, cells: "CELLS" }, null, 1).replace('"CELLS"', `[\n${cells.map((c) => JSON.stringify(c)).join(",\n")}\n]`) + "\n");
+  writeFileSync(join(here, name), JSON.stringify({ ...about, grid: { wide, ...grid }, cells: "CELLS" }, null, 1).replace('"CELLS"', `[\n${cells.map((c) => JSON.stringify(c)).join(",\n")}\n]`) + "\n");
   return worst;
 }

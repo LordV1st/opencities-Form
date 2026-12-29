@@ -47,6 +47,6 @@ export function explain(frame, spots, aim) {
       if (chosen >= 0) show(chosen);
       for (let i = 0; i < dots.length; i++) if (i !== chosen) show(i);
     },
-    rest() { if (chosen < 0) return; chosen = -1; say(); aim(); },
+    rest() { if (chosen >= 0) choose(-1); },
   };
 }

@@ -9,23 +9,16 @@ import sys
 
 import numpy as np
 
-from tier_kit import mix, near, tones, unit
+from tier_kit import beside, mix, near, tones, unit
 from denkmal_kit import cloud, empty, smooth
 from tier_ast import branch
 from tier_packen import ball, numbers, save
-from tier_scan import cut, place, reskinned, scanned, smoothed
+from tier_scan import cut, reskinned, scanned
 
 import bpy
 
 
 LIGHT = np.array([0.21, 0.72, 0.07], np.float32)
-
-
-def axis(p, a, b):
-    """How far a spot is from the line through `a` and `b`, and how far along it, from 0 to 1."""
-    a, d = np.array(a, np.float32), np.array(b, np.float32) - np.array(a, np.float32)
-    t = ((p - a) @ d) / (d @ d)
-    return np.linalg.norm(p - a - t[:, None] * d, axis=1), t
 
 
 def eye(name, at, out, size, iris, pupil):
@@ -51,7 +44,7 @@ class Kohlmeise:
     ball, iris = 0.078, "#1c120c"
 
     def away(self, q):
-        far, _ = axis(q, *self.stick)
+        far, _ = beside(q, *np.array(self.stick, np.float32), -np.inf, np.inf)
         return (q[:, 2] < 0.10) | (far < self.thick + 0.012)
 
     def paint(self, q, n, c):
@@ -135,8 +128,6 @@ def main(name, scan, file):
     cut(high, it.away(back(numbers(high.data.vertices, "co", 3))))
     p = numbers(high.data.vertices, "co", 3)
     print(len(p), "corners without the stand", flush=True)
-    if hasattr(it, "soft"):
-        place(high, smoothed(high, it.soft(back(p)), 40))
     skin = reskinned(high, it.budget, 2048, name, lambda p, n, c: it.paint(back(p), n, c), getattr(it, "rough", 0.85), getattr(it, "reach", 0.0012), lambda p: it.fine(back(p)), 0.0001)
     bpy.data.objects.remove(high)
     parts = [skin, *(eye(f"auge-{i}", into(np.array(at)), out, it.ball * k, it.iris, getattr(it, "pupil", 0.62)) for i, (at, out) in enumerate(it.eyes))]

@@ -11,7 +11,7 @@ import bpy
 import numpy as np
 from scipy.ndimage import map_coordinates
 
-from tier_kit import Flesh, Frame, chain, loft, mix, near, tones, unit, units
+from tier_kit import Flesh, Frame, beside, chain, loft, mix, near, tones, unit, units
 from denkmal_kit import cloud, dress, egg, empty, limb, path, smooth, turned
 from tier_packen import cutout, dressed, hairs, moved, numbers, save
 
@@ -189,10 +189,8 @@ def wing_picture(size=512):
     for line in VEINS:
         spots = np.array([q for q, _ in path([(*q, 0) for q in line], [1] * len(line), 6)])[:, :2]
         for a, b in zip(spots, spots[1:]):
-            d = (b - a) * (1, 0.30)
-            w = np.stack([t - a[0], (s - a[1]) * 0.30], 1)
-            k = np.clip(w @ d / (d @ d), 0, 1)
-            far = np.minimum(far, np.linalg.norm(w - k[:, None] * d, axis=1) * (1.0 + 0.6 * a[0]))
+            off, _ = beside(np.stack([t - a[0], (s - a[1]) * 0.30], 1), np.zeros(2), (b - a) * (1, 0.30))
+            far = np.minimum(far, off * (1.0 + 0.6 * a[0]))
     vein = smooth(0.0085, 0.0050, far)
     front = smooth(0.22, 0.02, s) * smooth(0.98, 0.5, t)
     mark = smooth(1.2, 0.8, np.hypot((t - 0.60) / 0.05, (s - 0.05) / 0.06))

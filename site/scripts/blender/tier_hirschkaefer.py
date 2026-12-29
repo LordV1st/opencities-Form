@@ -11,7 +11,7 @@ import sys
 import bpy
 import numpy as np
 
-from tier_kit import Flesh, chain, mix, near, strands, tones, unit
+from tier_kit import Flesh, beside, chain, mix, near, strands, tones, unit
 from denkmal_kit import cloud, egg, empty, limb, smooth
 from tier_ast import branch
 from tier_packen import dressed, numbers, save
@@ -133,9 +133,7 @@ def main(scan, file):
     # Shins and feet hang below the belly. Only the mandibles reach down as far.
     away = (scan_z(p) < 0.1494) & (p[:, 0] < 0.0160)
     for a, b, r in (*((a, b, 0.0012) for a, b in FOLDED), (*PIN, 0.00085)):
-        a, d = into(np.array(a)), into(np.array(b)) - into(np.array(a))
-        t = np.clip(((p - a) @ d) / (d @ d), 0, 1)
-        away |= np.linalg.norm(p - a - t[:, None] * d, axis=1) < r
+        away |= beside(p, into(np.array(a)), into(np.array(b)))[0] < r
     for i, k in enumerate(knees):
         s = 1 if i < 3 else -1
         close = np.linalg.norm(p - k, axis=1) < 0.0022

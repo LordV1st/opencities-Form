@@ -9,8 +9,8 @@ import sys
 
 import numpy as np
 
-from tier_kit import Flesh, Frame, chain, follow, loft, mix, near, tones, unit, units
-from denkmal_kit import cloud, egg, empty, limb, path, smooth, turned
+from tier_kit import Flesh, Frame, beside, chain, follow, loft, mix, near, tones, unit, units
+from denkmal_kit import cloud, egg, empty, path, smooth, turned
 from tier_feder import Coat, feathers, plain
 from tier_packen import ball, dressed, hairs, save
 
@@ -61,7 +61,7 @@ def legs(cell=0.0009):
             c.add(chain(spots), 0.004)
             c.add(chain(claw, 4), 0.001)
         # Scales: rings on the front, and a net behind.
-        x0, y0 = rows[6][0], rows[6][1]
+        y0 = rows[6][1]
         c.press((-0.1, y0 - 0.03, 0.012), (0.15, y0 + 0.03, 0.27), lambda x, y, z: 0.00035 * smooth(0.55, 0.95, np.sin(z / 0.0052 * 2 * np.pi)) + 0 * x)
     c.f[:, :, c.ax[2] < 0.0] = 0.02
     return c
@@ -172,7 +172,7 @@ def shank(p, n):
     for s, by in LEGS:
         for _, claw in toes(s, by):
             a, b = np.array(claw[0][:3]), np.array(claw[-1][:3])
-            c = mix(c, tones("#2a251d"), smooth(0.0045, 0.0030, np.linalg.norm(p - a - np.clip((p - a) @ (b - a) / ((b - a) @ (b - a)), 0.1, 1)[:, None] * (b - a), axis=1)) * smooth(0.0, 0.002, (p - a) @ unit(b - a)))
+            c = mix(c, tones("#2a251d"), smooth(0.0045, 0.0030, beside(p, a, b, 0.1)[0]) * smooth(0.0, 0.002, (p - a) @ unit(b - a)))
     return c
 
 

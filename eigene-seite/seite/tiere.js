@@ -9,7 +9,7 @@ export const STEPS = [[1, "#ffe9a8", "1"], [2, "#ffc04d", "2 bis 4"], [5, "#f07f
 const colorOf = (n) => STEPS.findLast(({ least }) => n >= least).color;
 
 /** The squares of 1 by 1 km that lie on the map, each with how often every animal was reported in it. */
-export const squaresOf = (file, map) => fieldsOf(file, map, 10).map(({ values, ring }) => ({ ring, counts: Object.fromEntries(file.squares.map((id, i) => [id, values[i]])) }));
+export const squaresOf = (file, map) => fieldsOf(file, map).map(({ values, ring }) => ({ ring, counts: Object.fromEntries(file.squares.map((id, i) => [id, values[i]])) }));
 /** The areas for `city.areas`. For one animal, the color says how often it was reported, and for several, how many of them were. */
 export const areasOf = (squares, animals) => squares.flatMap((square) => {
   const counts = animals.map(({ id }) => square.counts[id] ?? 0), n = counts.length > 1 ? counts.filter(Boolean).length : counts[0];
@@ -34,8 +34,8 @@ export const inSquare = ({ counts }, animals, one) => {
     others: others.map(({ animal, n }) => ({ animal, color: colorOf(n), name: animal.name, line: times(n) })),
   };
 };
-/** Who collected the reports, in short, by the start of what the collection is called at GBIF. */
-const FROM = { NABU: "NABU|naturgucker", EOD: "eBird", Found: "Deutscher Jagdverband" };
+/** Who collected the reports, in short, by the start of what the collection is called at GBIF, where that isn't short already. */
+const FROM = { EOD: "eBird", Found: "Deutscher Jagdverband" };
 export const collections = ({ from }) => together(from.map(({ title }) => Object.entries(FROM).find(([start]) => title.startsWith(start))?.[1] ?? title));
 /** What stands below the pictures. */
 export const noteOf = ({ read, ...file }) => `Gezählt sind freie Meldungen bei GBIF bis zum ${inWords(read)}, gesammelt von ${collections(file)}. Viele Meldungen heißen vor allem, dass dort viele Leute hinschauen. Ein leeres Feld heißt nicht, dass das Tier dort fehlt.`;

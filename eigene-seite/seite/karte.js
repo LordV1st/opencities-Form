@@ -55,14 +55,14 @@ addEventListener("keydown", (e) => { if (e.key === "Tab" || (e.target !== $("q")
 const canDraw = () => { try { const gl = document.createElement("canvas").getContext("webgl2"); gl?.getExtension("WEBGL_lose_context")?.loseContext(); return Boolean(gl); } catch { return false; } };
 
 // What stands there. Every card has the same shape: a name, a notice if something changed, rows of a label and a value, a note and a link.
-/** `theme` puts its sign on the card, `states` says what several things do right now, `lines` are more sentences, `bars` compares numbers by their length, `swings` shows how far some lie from what is usual, `table` crosses them, `low` lets the card open with its first lines on a phone when the map has more to show, `linked` is what the link says, `items` lists other things to open, `foot` is small print, `spot` is a place that people can share or walk to, `beside` the buttons to the ones before and after it, which stand around those of the spot, and `more` a row of buttons below, such as for the next one of its kind. A function in place of the words is asked again each time, for what changes while people read. */
+/** `theme` puts its sign on the card, `states` says what several things do right now, `lines` are more sentences, `bars` compares numbers by their length, `swings` shows how far some lie from what is usual, `table` crosses them, `low` lets the card open with its first lines on a phone when the map has more to show, `linked` is what the link says, `items` lists other things to open, `foot` is small print, `spot` is a place that people can share or walk to, `beside` the buttons to the ones before and after it, which stand around those of the spot, or without one around `more`, and `more` a row of buttons below, such as for the next one of its kind. A function in place of the words is asked again each time, for what changes while people read. */
 const inform = (words) => {
   const say = typeof words === "function" ? words : () => words, { name, theme, low } = say();
-  sheet.push({ id: "card", card: true, low, gone: () => city?.select(null), title: name, theme, tab: theme ? "themen" : "orte", body: () => { const { notice, what = "", lines = [], states: now = [], rows: list = [], bars: many = [], swings: far, table: crossed, link, linked, items: told = [], foot, spot, beside: [before, after] = [], more = [] } = say(), own = [before, ...(spot ? [{ name: "Teilen", icon: "i-share", press: () => share(spot) }, { name: "Loslaufen", icon: "i-walk", press: () => setOut(spot) }] : []), after].filter(Boolean); return [
+  sheet.push({ id: "card", card: true, low, gone: () => city?.select(null), title: name, theme, tab: theme ? "themen" : "orte", body: () => { const { notice, what = "", lines = [], states: now = [], rows: list = [], bars: many = [], swings: far, table: crossed, link, linked, items: told = [], foot, spot, beside: [before, after] = [], more = [] } = say(), between = spot ? [{ name: "Teilen", icon: "i-share", press: () => share(spot) }, { name: "Loslaufen", icon: "i-walk", press: () => setOut(spot) }] : before || after ? more : [], own = [before, ...between, after].filter(Boolean), below = between === more ? [] : more; return [
     ...(notice || what ? [make("p", "", { className: "what" })].map((p) => { p.append(...(notice ? [make("strong", notice)] : []), what); return p; }) : []),
     ...lines.map((line) => make("p", line)), ...(now.length ? [states(now)] : []), ...(list.length ? [rows(list)] : []), ...(many.length ? [bars(many)] : []), ...(far ? [swings(far)] : []), ...(crossed ? [table(crossed)] : []),
     ...(/^https?:/.test(link ?? "") ? [make("p", "", { className: "link" })].map((p) => { p.append(make("a", linked ?? `Mehr auf ${hostOf(link)}`, { href: link, target: "_blank", rel: "noopener" })); return p; }) : []),
-    ...(told.length ? [items(told)] : []), ...(foot ? [small(foot)] : []), ...(own.length ? [buttons(own)] : []), ...(more.length ? [buttons(more, true)] : []),
+    ...(told.length ? [items(told)] : []), ...(foot ? [small(foot)] : []), ...(own.length ? [buttons(own)] : []), ...(below.length ? [buttons(below, true)] : []),
   ]; } });
   hint();
 };
@@ -175,11 +175,11 @@ const closer = (theme, thing) => { const name = theme.close(thing); return { nam
 } }; };
 /** Flies to the next one of a theme and opens its card. */
 const nextOf = (theme, wanted) => goTo(theme.next(city, theme.mine && mine?.at ? (at) => apart(mine.at, at) : farFrom, wanted));
-/** Flies to something of a theme and opens its card, unless `still` says that this has passed, and from at most so many meters away. The theme can ask how much of the map stays free beside it. What the map itself can't choose, such as an animal, comes as `opens`. Then its card opens first, and `poseIn` gives the view for the room that it leaves. */
+/** Flies to something of a theme and opens its card, unless `still` says that this has passed, and from at most so many meters away. The theme can ask how much of the map stays free beside it. What the map itself can't choose, such as an animal, comes as `opens`, the way `card` of the theme takes it. Then its card opens first, and `poseIn` gives the view for the room that it leaves. */
 const come = async (theme, id, { still = () => true, most = Infinity } = {}) => {
   const to = await theme.visit(city, id, () => frame(true));
   if (!to || !still()) return;
-  if (to.opens) { await tapped(theme, to.opens); return goTo({ pose: { down: frame().down, ...to.poseIn(frame()) } }); }
+  if (to.opens) { answer = null; cardFor(theme, to.opens); const room = frame(); return goTo({ pose: { down: room.down, ...to.poseIn(room) } }); }
   goTo(to.pose?.distance > most ? { ...to, pose: { ...to.pose, distance: most } } : to);
 };
 /** The same for what people chose from a list. */
@@ -233,7 +233,11 @@ const tapped = async (theme, found, ...more) => {
   // Someone has tapped elsewhere since.
   if (mine !== answer) return;
   if (!thing) { quiet(); return theme.closed?.(city); }
-  // The button below the search may name what they tapped, such as a year.
+  cardFor(theme, thing);
+};
+/** Opens the card for something of a theme. */
+const cardFor = (theme, thing) => {
+  // The button below the search may name what it is, such as a year.
   if (active === theme && theme.now) showChips();
   inform(() => { const { note, more = [], ...card } = theme.card(thing, city, { visit: (id) => visitIn(theme, id), lookAround }); return { ...card, what: note, theme, more: [...more, ...(theme.close ? [closer(theme, thing)] : []), ...raises(theme, thing), ...(active === theme && theme.next ? [{ name: theme.more, press: () => nextOf(theme) }] : [])] }; });
 };

@@ -14,7 +14,7 @@ import numpy as np
 
 from tier_kit import combed, mix, near, tones, unit
 from denkmal_kit import cloud, dress, empty, smooth
-from tier_packen import ball, material, numbers, picture, save
+from tier_packen import ball, colored, material, numbers, picture, save
 from tier_scan import cut, hues, place, reskinned, scanned, smoothed, spread
 
 #: Meters for one step of the scan, and how high the top of its stand lies.
@@ -147,7 +147,7 @@ def bands():
     return size, (gy.ravel(), gx.ravel()), color
 
 
-def whiskers(mat):
+def whiskers():
     """Long touching hairs beside the nose, as places for one thin spine."""
     rng, out = np.random.default_rng(11), []
     for s in (-1, 1):
@@ -200,19 +200,14 @@ def main(scan, file):
         return (v - v.mean()) / v.std() * 0.28
 
     mat, body = material("stachel", 0.42)
-    node = mat.node_tree.nodes.new("ShaderNodeTexImage")
-    size, at, color = bands()
-    node.image = picture("stachel-color", size, at, color)
-    mat.node_tree.links.new(node.outputs[0], body.inputs["Base Color"])
+    colored(mat, body, picture("stachel-color", *bands()))
     places = spines(skin, light)
     print(sum(map(len, places)), "spines", flush=True)
     many = [(spine(f"stachel-{i}", i, mat), m) for i, m in enumerate(places)]
     thin, look = material("tasthaar", 0.5)
-    node = thin.node_tree.nodes.new("ShaderNodeTexImage")
     gy, gx = np.mgrid[0:8, 0:8]
-    node.image = picture("tasthaar-color", 8, (gy.ravel(), gx.ravel()), np.tile(tones("#3b332c"), (64, 1)))
-    thin.node_tree.links.new(node.outputs[0], look.inputs["Base Color"])
-    many.append((spine("tasthaar", 1, thin, 0.00011, 0.021), whiskers(thin)))
+    colored(thin, look, picture("tasthaar-color", 8, (gy.ravel(), gx.ravel()), np.tile(tones("#3b332c"), (64, 1))))
+    many.append((spine("tasthaar", 1, thin, 0.00011, 0.021), whiskers()))
 
     def pupil(u, v):
         # Its eyes are nearly black, with a brown ring that only shows in the light.

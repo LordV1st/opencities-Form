@@ -15,10 +15,11 @@ import bmesh
 import numpy as np
 
 from tier_kit import mix
-from denkmal_kit import empty, smooth
-from denkmal_packen import only
+from denkmal_kit import empty, loose, smooth
+from denkmal_packen import looks, only
 from tier_ast import branch
 from tier_packen import numbers, save
+from tier_scan import place
 
 STEP, HIGH, LIFT = 0.0665, 0.030, 0.0018
 #: The middles of four brown feathers that lie across the orange in front of its left eye. They are left out.
@@ -42,18 +43,7 @@ def tidy(ob):
     """Takes the feathers of `STRAY` away. Every feather is a loose piece of the mesh."""
     b = bmesh.new()
     b.from_mesh(ob.data)
-    left, away = set(b.verts), []
-    while left:
-        piece, todo = set(), [left.pop()]
-        while todo:
-            v = todo.pop()
-            piece.add(v)
-            more = [w for e in v.link_edges if (w := e.other_vert(v)) in left]
-            left.difference_update(more)
-            todo += more
-        middle = np.mean([v.co for v in piece], axis=0)
-        if len(piece) < 12 and np.linalg.norm(STRAY - middle, axis=1).min() < 0.00012:
-            away += piece
+    away = [v for piece in loose(b) if len(piece) < 12 and np.linalg.norm(STRAY - np.mean([v.co for v in piece], axis=0), axis=1).min() < 0.00012 for v in piece]
     print(ob.name, len(away), "corners of stray feathers", flush=True)
     bmesh.ops.delete(b, geom=away, context="VERTS")
     b.to_mesh(ob.data)
@@ -70,8 +60,7 @@ def main(bird, file):
         o.data.transform(world)
         o.matrix_world.identity()
         p = numbers(o.data.vertices, "co", 3)
-        o.data.vertices.foreach_set("co", np.stack([-p[:, 1] * STEP, p[:, 0] * STEP, p[:, 2] * STEP + HIGH + LIFT], 1).astype(np.float32).ravel())
-        o.data.update()
+        place(o, np.stack([-p[:, 1] * STEP, p[:, 0] * STEP, p[:, 2] * STEP + HIGH + LIFT], 1))
     kinds = {}
     for o in parts:
         kinds.setdefault(o.data.materials[0].name, []).append(o)
@@ -85,8 +74,7 @@ def main(bird, file):
         if name.startswith("feather"):
             tidy(ob)
         whole.append(ob)
-        body = next(n for n in ob.data.materials[0].node_tree.nodes if n.type == "BSDF_PRINCIPLED")
-        body.inputs["Roughness"].default_value = 0.08 if name.startswith("eyes") else 0.85
+        looks(ob.data.materials[0]).inputs["Roughness"].default_value = 0.08 if name.startswith("eyes") else 0.85
         print(name, len(ob.data.polygons), flush=True)
     for im in bpy.data.images:
         if im.packed_file or im.has_data and im.source == "FILE":

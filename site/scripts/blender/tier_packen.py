@@ -10,8 +10,8 @@ import numpy as np
 from mathutils import Matrix
 
 from denkmal_kit import cloud, dress
-from denkmal_packen import only, unwrap
-from tier_kit import combed, strands
+from denkmal_packen import looks, only, unwrap
+from tier_kit import combed, strands, units
 
 
 def numbers(data, key, wide, kind=np.float32):
@@ -128,9 +128,34 @@ def bake(low, high, size, kind, samples, reach):
 def material(name, rough):
     m = bpy.data.materials.new(name)
     m.use_nodes = True
-    body = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    body = looks(m)
     body.inputs["Roughness"].default_value, body.inputs["Metallic"].default_value = rough, 0.0
     return m, body
+
+
+def colored(m, body, im):
+    """Gives a material its colors from a picture."""
+    node = m.node_tree.nodes.new("ShaderNodeTexImage")
+    node.image = im
+    m.node_tree.links.new(node.outputs[0], body.inputs["Base Color"])
+
+
+def shaped(low, high, size, reach, body):
+    """Gives a light copy the fine shapes of the part that it was made from."""
+    t = low.data.materials[0].node_tree
+    turn = t.nodes.new("ShaderNodeNormalMap")
+    t.links.new(bake(low, high, size, "NORMAL", 4, reach).outputs[0], turn.inputs["Color"])
+    t.links.new(turn.outputs[0], body.inputs["Normal"])
+
+
+def furred(low, coat, lying=True):
+    """Writes down how long the hair is at every corner and which way it lies there, as `coat(p, n)` says it. fell.js lets it grow. `lying` hair follows the skin, and other hair stands off."""
+    no = numbers(low.data.vertices, "normal", 3)
+    _, long, way = coat(numbers(low.data.vertices, "co", 3), no)
+    most = float(long.max())
+    low.name = f"fell-{round(most * 1000)}"
+    fur = low.data.attributes.get("_FUR") or low.data.attributes.new("_FUR", "FLOAT_COLOR", "POINT")
+    fur.data.foreach_set("color", np.c_[combed(way, no) if lying else units(way), long / most].astype(np.float32).ravel())
 
 
 def flat(ob, margin):
@@ -170,9 +195,7 @@ def dressed(high, budget, size, name, paint, rough, shade=0.55, reach=0.003, fin
     ao = np.empty(size * size * 4, np.float32)
     dark.image.pixels.foreach_get(ao)
     t.nodes.remove(dark)
-    turn = t.nodes.new("ShaderNodeNormalMap")
-    t.links.new(bake(low, high, size, "NORMAL", 4, reach).outputs[0], turn.inputs["Color"])
-    t.links.new(turn.outputs[0], body.inputs["Normal"])
+    shaped(low, high, size, reach, body)
 
     p, n, at = paper(low, size)
     said = paint(p, n)
@@ -183,14 +206,9 @@ def dressed(high, budget, size, name, paint, rough, shade=0.55, reach=0.003, fin
         color = color * (1 + (0.24 * fine + 0.13 * tuft) * np.minimum(long / 0.003, 1) + 0.05 * cloud(*p.T, 0.05, 9))[:, None]
     # Hollows such as the inside of an ear and the spots between legs stay a little darker.
     color = color * (1 - shade * (1 - ao.reshape(size, size, 4)[at][:, :1]))
-    node = t.nodes.new("ShaderNodeTexImage")
-    node.image = picture(f"{name}-color", size, at, color)
-    t.links.new(node.outputs[0], body.inputs["Base Color"])
+    colored(mat, body, picture(f"{name}-color", size, at, color))
     if long is not None:
-        _, long, way = paint(co := numbers(low.data.vertices, "co", 3), no := numbers(low.data.vertices, "normal", 3))
-        most = float(long.max())
-        low.name = f"fell-{round(most * 1000)}"
-        low.data.attributes.new("_FUR", "FLOAT_COLOR", "POINT").data.foreach_set("color", np.c_[combed(way, no), long / most].astype(np.float32).ravel())
+        furred(low, paint)
     low.hide_render = True
     return low
 
@@ -241,9 +259,7 @@ def hairs(name, starts, paint, rough, across=64, rings=(0, 0.4, 0.75, 1)):
     me.shade_smooth()
     m, body = material(name, rough)
     gy, gx = np.mgrid[0:across, 0:across]
-    node = m.node_tree.nodes.new("ShaderNodeTexImage")
-    node.image = picture(f"{name}-color", across, (gy.ravel(), gx.ravel()), paint((gx.ravel() + 0.5) / across, (gy.ravel() + 0.5) / across))
-    m.node_tree.links.new(node.outputs[0], body.inputs["Base Color"])
+    colored(m, body, picture(f"{name}-color", across, (gy.ravel(), gx.ravel()), paint((gx.ravel() + 0.5) / across, (gy.ravel() + 0.5) / across)))
     dress(ob, m)
     return ob
 
@@ -265,9 +281,7 @@ def ball(name, at, look, size, paint, across=256):
     gy, gx = np.mgrid[0:across, 0:across]
     color = paint(((gx + 0.5) / across * 2 - 1).ravel() / 0.98, ((gy + 0.5) / across * 2 - 1).ravel() / 0.98)
     m, body = material(name, 0.06)
-    node = m.node_tree.nodes.new("ShaderNodeTexImage")
-    node.image = picture(f"{name}-color", across, (gy.ravel(), gx.ravel()), color)
-    m.node_tree.links.new(node.outputs[0], body.inputs["Base Color"])
+    colored(m, body, picture(f"{name}-color", across, (gy.ravel(), gx.ravel()), color))
     dress(ob, m)
     return ob
 

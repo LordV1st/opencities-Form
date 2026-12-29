@@ -25,7 +25,7 @@ const standing = (model, turn) => {
   return new Group().add(model);
 };
 
-/** Sets a model on the stage and gives back what the buttons do. `name` is what it shows, and `look` how high the most worthwhile part of it is, in meters. `seen` hears about the camera before each picture. */
+/** Sets a model on the stage and gives back what the buttons do. `name` is what it shows, and `look` the most worthwhile part of it: how high it is, in meters, or its spot as [east, up, south]. `seen` hears about the camera before each picture. */
 function turntable(box, model, name, calm, look, seen) {
   const scene = new Scene(), camera = new PerspectiveCamera(30, 1), { renderer, steer, wake, end } = stageIn(box, {
     scene, camera, calm, fit, draw, says: `${name} als 3D-Modell. Die Pfeiltasten links und rechts drehen es, hoch und runter wandert der Blick, Plus und Minus gehen näher heran und weiter weg.`,
@@ -129,7 +129,7 @@ function turntable(box, model, name, calm, look, seen) {
   return { turn, step, closer, aim, get turning() { return turning; }, hear: (tell) => said.push(tell), end: () => end(around, sun.shadow, ...hair) };
 }
 
-/** Opens the window with a 3D model. `model` is its name in rundum/, or `file` the address of any .glb, which `turn` sets upright, in degrees around x, y and z. `look` is how high its most worthwhile part is, in meters, `calm` is true for people who want nothing to move by itself, and `spots` are what punkte.js explains on the model. fenster.js says what the rest is. */
+/** Opens the window with a 3D model. `model` is its name in rundum/, or `file` the address of any .glb, which `turn` sets upright, in degrees around x, y and z. `look` is how high its most worthwhile part is, in meters, or its spot as [east, up, south], `calm` is true for people who want nothing to move by itself, and `spots` are what punkte.js explains on the model. fenster.js says what the rest is. */
 export async function lookAround({ model: called, file, turn, look, spots, calm = false, ...said }) {
   const { name } = said, frame = openWindow({ ...said, told: "Das Modell wird geladen …" });
   if (!frame) return;

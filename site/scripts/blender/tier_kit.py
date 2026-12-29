@@ -4,7 +4,6 @@ An animal is modeled in its own frame, in meters: x ahead, y to its left, z up, 
 Everything is drawn by code from known proportions. Nothing is traced, and no photo is part of a model.
 It runs without a window, in Python 3.13 with `pip install bpy==5.3.1 scipy`.
 """
-import math
 
 import bpy
 import numpy as np
@@ -159,6 +158,13 @@ def near(p, at, size):
     return smooth(1.0, 0.55, r)
 
 
+def beside(p, a, b, lo=0, hi=1):
+    """How far spots are from the line from `a` to `b`, and how far along it they are. `lo` and `hi` say where on it to stop, as shares of its length."""
+    d = b - a
+    t = np.clip((p - a) @ d / (d @ d), lo, hi)
+    return np.linalg.norm(p - a - t[:, None] * d, axis=1), t
+
+
 def combed(way, n):
     """The way the hair lies, along the skin."""
     w = way - n * (way * n).sum(1, keepdims=True)
@@ -173,44 +179,3 @@ def strands(p, way, long, thick=0.0008, seed=1):
         q = p + way * reach * ((i / (steps - 1)) - 0.5) * 1.3
         total += cloud(q[:, 0], q[:, 1], q[:, 2], thick, seed)
     return np.clip(total / steps * 2.2, -1, 1)
-
-
-# ---- Quick pictures while modeling ----
-
-def studio(size=(1100, 900), samples=24):
-    s = bpy.context.scene
-    s.render.engine = "CYCLES"
-    s.cycles.device = "CPU"
-    s.cycles.samples, s.cycles.use_denoising = samples, True
-    s.render.resolution_x, s.render.resolution_y = size
-    s.view_settings.view_transform = "AgX"
-    w = bpy.data.worlds.new("w")
-    s.world = w
-    w.use_nodes = True
-    w.node_tree.nodes["Background"].inputs[0].default_value = (0.75, 0.8, 0.88, 1)
-    w.node_tree.nodes["Background"].inputs[1].default_value = 0.55
-    sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
-    sun.data.energy, sun.data.angle = 3.2, 0.25
-    s.collection.objects.link(sun)
-    return sun
-
-
-def snap(file, sun, at, facing, rise, wide):
-    """A picture of the spot `at` from the compass direction `facing` in the animal's frame: 0 looks at its face, 90 at its left side."""
-    from mathutils import Vector
-    s = bpy.context.scene
-    cam = s.camera
-    if cam is None:
-        cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
-        s.collection.objects.link(cam)
-        s.camera = cam
-    cam.data.lens = 85
-    a, r = math.radians(facing), math.radians(rise)
-    way = Vector((math.cos(a) * math.cos(r), math.sin(a) * math.cos(r), math.sin(r)))
-    far = wide * cam.data.lens / cam.data.sensor_width
-    cam.location = Vector(at) + way * far
-    cam.rotation_euler = way.to_track_quat("Z", "Y").to_euler()
-    b = a + 0.75
-    sun.rotation_euler = Vector((math.cos(b) * 0.7, math.sin(b) * 0.7, 0.9)).to_track_quat("Z", "Y").to_euler()
-    s.render.filepath = file
-    bpy.ops.render.render(write_still=True)

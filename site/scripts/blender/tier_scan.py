@@ -8,10 +8,9 @@ from mathutils import Matrix
 from scipy.sparse import coo_matrix, diags
 from scipy.sparse.csgraph import connected_components
 
-from tier_kit import combed
 from denkmal_kit import dress
 from denkmal_packen import only, unwrap
-from tier_packen import bake, light, material, numbers, paper, picture
+from tier_packen import bake, colored, furred, light, material, numbers, paper, picture, shaped
 
 
 def scanned(file, move):
@@ -124,24 +123,14 @@ def reskinned(high, budget, size, name, paint, rough, reach=0.003, fine=None, gr
     raw = np.empty(size * size * 4, np.float32)
     seen.image.pixels.foreach_get(raw)
     t.nodes.remove(seen)
-    turn = t.nodes.new("ShaderNodeNormalMap")
-    t.links.new(bake(low, high, size, "NORMAL", 4, reach).outputs[0], turn.inputs["Color"])
-    t.links.new(turn.outputs[0], body.inputs["Normal"])
+    shaped(low, high, size, reach, body)
     p, n, at = paper(low, size)
     said = paint(p, n, raw.reshape(size, size, 4)[at][:, :3])
     furry = isinstance(said, tuple)
-    color = said[0] if furry else said
-    node = t.nodes.new("ShaderNodeTexImage")
-    node.image = picture(f"{name}-color", size, at, color)
-    t.links.new(node.outputs[0], body.inputs["Base Color"])
+    colored(mat, body, picture(f"{name}-color", size, at, said[0] if furry else said))
+    if furry:
+        furred(low, lambda p, n: paint(p, n, np.zeros_like(p)))
     low.hide_render = True
-    if not furry:
-        return low
-    co, no = numbers(low.data.vertices, "co", 3), numbers(low.data.vertices, "normal", 3)
-    _, long, way = paint(co, no, np.zeros_like(co))
-    most = float(long.max())
-    low.name = f"fell-{round(most * 1000)}"
-    low.data.attributes.new("_FUR", "FLOAT_COLOR", "POINT").data.foreach_set("color", np.c_[combed(way, no), long / most].astype(np.float32).ravel())
     return low
 
 
