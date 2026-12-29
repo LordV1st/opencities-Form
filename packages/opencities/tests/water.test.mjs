@@ -199,3 +199,19 @@ test("on an island the way to the shore counts below zero, so the water ends rig
   assert.ok(far.length > 20);
   for (const { x, z, shore } of far) { const isle = Math.max(Math.abs(x), Math.abs(z + 200)); assert.ok(isle < 11.5 ? shore < 0 : isle < 12.5 || shore >= 0, `${x} ${z}: ${shore}`); }
 });
+
+test("the middle of a pond that is narrower than its squares doesn't count as its shore", () => {
+  const land = groundOf(flat), long = (r) => paced([[-15 - r, 201 - r], [15 + r, 201 - r], [15 + r, 203 + r], [-15 - r, 203 + r]], 4, true), all = { ...water(), streams: [], bridges: [], lakes: [{ id: "w1", name: "Moat", level: 19, size: 128, high: long(3).map(() => 20), ring: long(0.5), top: long(3), inner: [] }] };
+  const w = readWater(packed(all, flat), land), [{ shape }] = waterPieces({ water: w, land, ground: dug(land, w), grid: { from: -HALF, size: 16 }, decks: [], small: false }).flatMap((p) => p.make()).filter((s) => s.coats?.some(([coat]) => coat === "surface"));
+  const { aFlow, position } = shape.attributes, index = shape.index.array;
+  /** How far the shore is at a spot, as the graphics chip mixes it from the corners. */
+  const shoreAt = (x, z) => {
+    for (let i = 0; i < index.length; i += 3) {
+      const [a, b, c] = [0, 1, 2].map((k) => ({ x: position.getX(index[i + k]), z: position.getZ(index[i + k]), far: aFlow.getW(index[i + k]) })), size = (b.x - a.x) * (c.z - a.z) - (c.x - a.x) * (b.z - a.z);
+      if (Math.abs(size) < 1e-9) continue;
+      const v = ((x - a.x) * (c.z - a.z) - (c.x - a.x) * (z - a.z)) / size, u = ((b.x - a.x) * (z - a.z) - (x - a.x) * (b.z - a.z)) / size;
+      if (v > -1e-6 && u > -1e-6 && u + v < 1 + 1e-6) return a.far + (b.far - a.far) * v + (c.far - a.far) * u;
+    }
+  };
+  for (let x = -13; x <= 13; x += 0.5) assert.ok(shoreAt(x, -202) > 0.3, `${x}: ${shoreAt(x, -202)}`);
+});

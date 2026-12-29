@@ -143,17 +143,31 @@ function digLake(out: Shape, land: Ground, ground: Ground, { shore, top, level, 
     band(isle.map((p, i) => { const [a, b] = inward(isle, i), t: Spot = [p[0] + a * w * ISLE, p[1] + b * w * ISLE]; return [{ p: t, y: Math.max(land(t[0], t[1]), level + 0.15), wet: 0 }, { p, y: level - 0.02, wet: 0.92 }, { p: [p[0] - a * w * 1.2, p[1] - b * w * 1.2] as Spot, y: level - 0.6, wet: 1 }]; }));
   }
 }
+/** A corner of the water: where it is, and its number in the shape. */
+type Corner = { spot: Spot; at: number };
 function fillLake(out: Shape, land: Ground, lake: Lake) {
   const { shore, islands, level, size, basin } = lake, tint = lake.color ?? TINT, high = lake.top.reduce((s, [x, z]) => s + land(x, z), 0) / lake.top.length - level;
   // A clear blue or green from the photo stays, and murky water gets a little of the sky, which the photo from straight above doesn't show.
   const calm = [tint[0] * 0.86 + 6, tint[1] * 0.92 + 10, tint[2] * 0.86 + 22], tall = Math.min(255, (Math.max(0.2, high) + (basin ? 0.4 : 1.6)) * 25.5);
+  /** How far each corner is from the shore, from the first one of this lake on. */
+  const away: number[] = [], start = out.count;
   const corner = shared((x, z) => {
     let far = beside(shore, x, z);
     // On an island it counts below zero, so between two corners it is 0 right at the island's shore.
     for (const r of islands) far = holds(r, x, z) ? -beside(r, x, z) : Math.min(far, beside(r, x, z));
+    away.push(far);
     return out.add({ position: [x, level, z], aFlow: [0, 0, 0, far], aWay: [1, 0, 0, LAKE.deep], aTint: [...calm, tall] });
   });
-  for (const cell of squared(shore, Math.max(4, Math.min(16, Math.sqrt(size) / 11)))) { const at = cell.map(corner); for (const t of fan(cell)) out.index.push(...t.map((i) => at[i])); }
+  // Where the lake is narrower than a square, a side can go from shore to shore. It gets a corner on the way, or the middle of the water would count as its shore and nobody would see it.
+  const fill = (a: Corner, b: Corner, c: Corner) => {
+    for (const [p, q, r] of [[a, b, c], [b, c, a], [c, a, b]]) {
+      if (away[p.at - start] > 0.02 || away[q.at - start] > 0.02) continue;
+      const spot: Spot = [(p.spot[0] + q.spot[0]) / 2, (p.spot[1] + q.spot[1]) / 2], at = corner(spot);
+      if (away[at - start] > 0.1) { fill(p, { spot, at }, r); fill({ spot, at }, q, r); return; }
+    }
+    out.index.push(a.at, b.at, c.at);
+  };
+  for (const cell of squared(shore, Math.max(4, Math.min(16, Math.sqrt(size) / 11)))) { const all = cell.map((spot): Corner => ({ spot, at: corner(spot) })); for (const [a, b, c] of fan(cell)) fill(all[a], all[b], all[c]); }
 }
 
 const SOLID = { position: 3, normal: 3, aColor: 3 };
