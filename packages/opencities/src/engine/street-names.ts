@@ -125,8 +125,8 @@ const SIZE = 13, AGAIN = 44;
 const PACE = 12, RANGE = 3600, MOST = 3000;
 /** Milliseconds between two looks at which names fit, and until houses and trees that have just loaded count too. Seconds until a name has come or gone. */
 const EVERY = 250, LATER = 1500, FADE = 0.45;
-/** The smallest letters up close, in meters, and how much smaller than they should be letters get for a short street. */
-const TINY = 1.6, SMALL = 0.7;
+/** The smallest letters up close, in meters, and how much smaller than they should be letters get for a short street, before a name comes and until it goes. */
+const TINY = 1.6, SMALL = [0.7, 0.6];
 /** Letters are larger where people see them from the side, up to so many times. */
 const FLAT = 0.5;
 /** From how many sides people look at a spot, for what hides it. How much of the street has to be in sight below a name, where it is paint and from far away, in meters, and how much less is enough for one that is there already. */
@@ -235,8 +235,8 @@ export function streetNamesOf({ facts, ground, scene, uniforms, defines, scale, 
     side.setFromMatrixColumn(camera.matrixWorld, 0); picture.setFromProjectionMatrix(view); later.multiplyMatrices(soon.projectionMatrix, soon.matrixWorldInverse);
     /** How far a spot is from the middle of the picture, now or in a moment. At 1 it is at the edge. */
     const offOf = (x: number, y: number, z: number, when = view) => { p.set(x, y, z, 1).applyMatrix4(when); return p.w > 1 ? Math.max(Math.abs(p.x), Math.abs(p.y)) / p.w : Infinity; };
-    /** Whether something of the page will lie over a spot that is in the picture. */
-    const covered = (x: number, y: number, z: number) => over.length > 0 && offOf(x, y, z, later) < EDGE && over.some((c) => p.x > c.left * p.w && p.x < c.right * p.w && p.y < c.top * p.w && p.y > c.bottom * p.w);
+    /** Whether something of the page lies over a spot that is in the picture, now or in a moment. */
+    const covered = (x: number, y: number, z: number, when: THREE.Matrix4) => over.length > 0 && offOf(x, y, z, when) < EDGE && over.some((c) => p.x > c.left * p.w && p.x < c.right * p.w && p.y < c.top * p.w && p.y > c.bottom * p.w);
     type Choice = { street: number; s: number; away: number; step: number; had?: Name; worth: number };
     const choices: Choice[] = [];
     const weigh = (street: number, s: number, x: number, y: number, z: number, had?: Name) => {
@@ -246,9 +246,9 @@ export function streetNamesOf({ facts, ground, scene, uniforms, defines, scale, 
       if (off > EDGE) return;
       // Seen from the side, flat letters are low, so they are a little larger there. A new name fits half the way ahead.
       const then = Math.hypot(x - soon.position.x, y - soon.position.y, z - soon.position.z), { wide, long, name } = streets[street], ideal = (SIZE * (had ? away : Math.sqrt(away * then))) / per / (FLAT + ((1 - FLAT) * (eye.y - y)) / away), step = stepFor(ideal, wide, had?.step, had && Math.min(1.25, 2 * Math.abs(Math.log2(then / away))));
-      if (step === null || (!had && (then > RANGE || offOf(x, y, z, later) > EDGE)) || covered(x, y, z)) return;
+      if (step === null || (!had && (then > RANGE || soon.position.y - y < then * LEVEL[1] || offOf(x, y, z, later) > EDGE)) || covered(x, y, z, later)) return;
       // A short street gets smaller letters rather than none, and so does a name that hardly fits into the picture, as long as people can read them.
-      const word = wordFor(name), least = Math.max(TINY, ideal * SMALL);
+      const word = wordFor(name), least = Math.max(TINY, ideal * SMALL[Number(Boolean(had))]);
       for (const less of [0, 1, 2]) {
         const size = sizeOf(step - less), half = (word.long * size) / 2;
         if (less && size < least) break;
@@ -267,13 +267,14 @@ export function streetNamesOf({ facts, ground, scene, uniforms, defines, scale, 
       if (word.letters.length > left) continue;
       const mid = spotAt(there, s), twins = where.get(there.name);
       const enough = THREE.MathUtils.lerp(CLEAR[0], CLEAR[1], THREE.MathUtils.smoothstep(away, AFAR[0], AFAR[1])) * (had ? STAYS : 1);
-      if (twins?.some((t) => far(t, mid) < AGAIN * size) || clearOf(street, s, half, eye, Number(away < (PAINT[0] + PAINT[1]) / 2)) < enough) continue;
+      const leaves = Number(away < (PAINT[0] + PAINT[1]) / 2);
+      if (twins?.some((t) => far(t, mid) < AGAIN * size) || clearOf(street, s, half, eye, leaves) < enough || (!had && soon !== camera && clearOf(street, s, half, soon.position, leaves) < enough * STAYS)) continue;
       const [a, b] = [spotAt(there, s - size), spotAt(there, s + size)], right = ((b[0] - a[0]) * side.x + (b[1] - a[1]) * side.z) / (far(a, b) || 1), turned = had && Math.abs(right) < 0.17 ? had.turned : right < 0;
       const letters = lay(there, word, s, size, turned);
       if (!letters) continue;
       const ends = [letters[0], letters[letters.length - 1]];
       if (had?.step !== step && ends.some((l) => offOf(l.x, ground(l.x, l.z), l.z) > EDGE)) continue;
-      if (letters.some((l) => covered(l.x, ground(l.x, l.z), l.z))) continue;
+      if (over.length && letters.some((l) => { const y = ground(l.x, l.z); return covered(l.x, y, l.z, view) || covered(l.x, y, l.z, later); })) continue;
       // Nothing may touch the letters of another name.
       const room = size * 0.75;
       if (taken.some((t) => far(t.mid, mid) < t.half + half + 2 * (t.room + room) && t.letters.some((o) => letters.some((l) => Math.hypot(o.x - l.x, o.z - l.z) < t.room + room)))) continue;

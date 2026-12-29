@@ -1156,7 +1156,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       if (seat.turn !== undefined) { goal.angle -= swing(ride!.way ?? seat.turn, seat.turn); ride!.way = seat.turn; }
     }
     for (const k of ["angle", "rise", "distance", "x", "z"] as const) cam[k] += (goal[k] - cam[k]) * follow;
-    heading.step(goal, elapsed / 1000);
+    heading.step(goal, now / 1000);
     if (!closest && framed && goal.distance > framed.distance * 1.4) framed = null;
     // On a hill the spot of the person with the phone is higher or lower than the ground around it, and it should stay in the middle.
     const over = follows && mark ? mark.now : ride && (closest || aboard) ? goal : null;

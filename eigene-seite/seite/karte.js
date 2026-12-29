@@ -409,10 +409,12 @@ let named = false;
 /** What of the page lies over the map. */
 const COVERS = [...document.querySelectorAll("[data-covers]")];
 /** Tells the map about it, so that no street name hides there. A photo shows none of it. */
-const coverMap = () => city?.covered(document.body.classList.contains("shoots") ? [] : COVERS.filter((part) => getComputedStyle(part).visibility !== "hidden").map((part) => part.getBoundingClientRect()));
+const coverMap = () => city?.covered(document.body.classList.contains("shoots") ? [] : COVERS.filter((part) => { const { visibility, opacity } = getComputedStyle(part); return visibility !== "hidden" && opacity > 0; }).map((part) => part.getBoundingClientRect()));
 let uncovered = 0;
 /** Waits until a panel has slid into its place. */
-const covering = new ResizeObserver(() => { clearTimeout(uncovered); uncovered = setTimeout(coverMap, 300); });
+const uncover = () => { if (!named) return; clearTimeout(uncovered); uncovered = setTimeout(coverMap, 300); }, covering = new ResizeObserver(uncover);
+// The card of the TV mode comes, goes and moves without another size.
+$("tells").addEventListener("transitionend", uncover);
 const nameStreets = async (on = !named) => {
   if (!city) return;
   const show = (now) => { named = now; $("names").setAttribute("aria-pressed", now); sheet.fresh("mehr"); };
