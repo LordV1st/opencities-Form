@@ -25,8 +25,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
           cache: npm
@@ -41,15 +41,8 @@ jobs:
       matrix:
         art: [handy, quer, computer, standort, laden, tageszeit, tastatur, anhalten, foto, eingang, post, strassen, flug, himmel, gehen, tiere, strom, wetter, zeit, regen, tiefe, hitze, einwohner, klima, muell, mitfahren, figur, tv, orte, rundum]
     steps:
-      - uses: actions/checkout@v4
-        with:
-          sparse-checkout: |
-            eigene-seite
-            live
-            packages
-            places/de/oelde
-            site
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
           cache: npm
@@ -59,10 +52,11 @@ jobs:
       - run: node site/scripts/prepare.mjs de/oelde
       - run: node eigene-seite/bauen.mjs --ordner --ohne=a2
       - run: node eigene-seite/pruefen.mjs ${{ matrix.art }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: failure()
         with:
           name: bilder-${{ matrix.art }}
           path: .cache/eigene-seite/bilder
+          include-hidden-files: true
           retention-days: 3
           if-no-files-found: ignore
