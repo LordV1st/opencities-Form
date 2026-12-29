@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { deflateRawSync, gzipSync } from "node:zlib";
 import { meanOf as meanOfSquares, squaresIn, textOf } from "./klima.mjs";
-import { against, colorOf, decadesOf, degrees, GROUND, MARKET, meanOf, MONTHS, pillarsOf, placeOf, RADIUS, specialOf, tellingOf, yearsOf } from "./seite/klima.js";
+import { against, colorOf, decadesOf, degrees, GROUND, MARKET, meanOf, MONTHS, pillarsOf, placeOf, RADIUS, specialOf, spotOf, tellingOf, yearsOf } from "./seite/klima.js";
 import { klima } from "./seite/themen/klima.js";
 
 const file = JSON.parse(readFileSync(new URL("./klima.json", import.meta.url), "utf8")), years = yearsOf(file), pillars = pillarsOf(years), LAST = years.length - 1;
@@ -174,5 +174,9 @@ test("someone on foot starts before the chosen pillar, and the one they look at 
   assert.ok(looks(walk, chosen.way - 20) && Number(asked.at(-1).mark) > 1940, `whoever looks to the left sees a later year, not ${asked.at(-1).mark}`);
   assert.ok(looks(walk, chosen.way + 20) && Number(asked.at(-1).mark) < 1940, `whoever looks to the right sees an earlier year, not ${asked.at(-1).mark}`);
   assert.equal(looks(MARKET, chosen.way), false, "from the fountain nobody can read one");
+  // With their back to the other side of the ring, the pillars behind them are close, but nobody sees those.
+  const { way } = pillars[2024 - 1881];
+  assert.deepEqual([-8, -11, -14].map((far) => looks(spotOf(way, far), way)), [false, false, false]);
+  assert.ok(looks(spotOf(way, -20), way), "from outside, the front row is there to read");
   klima.off(city);
 });
