@@ -11,22 +11,19 @@ from mathutils import Quaternion, Vector
 from mathutils.bvhtree import BVHTree
 from PIL import Image, ImageFilter
 
+from drape import CLOTH, drape
+from mesh import CURL, NAMES, applied, corners, grouped, holds, only, pieces, smooth, spread, strongest, triangles
+
 ROOT = Path(os.environ.get("PEOPLE", "/tmp/people-made"))
 MPFB = "bl_ext.user_default.mpfb"
 #: How wide the picture of someone is, and the triangles of each shape, from the closest to the farthest. Whoever is always close has their own numbers in `PEOPLE`.
 SIDE = 1024
 FACES = (6400, 1500, 340)
-#: The joints that a figure keeps, each after the one that carries it. The fingers of a hand move as one.
-JOINTS = [("pelvis", None), ("spine_01", "pelvis"), ("spine_02", "spine_01"), ("spine_03", "spine_02"), ("neck_01", "spine_03"), ("head", "neck_01")]
-for s in "lr":
-    JOINTS += [(f"clavicle_{s}", "spine_03"), (f"upperarm_{s}", f"clavicle_{s}"), (f"lowerarm_{s}", f"upperarm_{s}"), (f"hand_{s}", f"lowerarm_{s}"), (f"fingers_{s}", f"hand_{s}")]
-for s in "lr":
-    JOINTS += [(f"thigh_{s}", "pelvis"), (f"calf_{s}", f"thigh_{s}"), (f"foot_{s}", f"calf_{s}"), (f"ball_{s}", f"foot_{s}")]
-NAMES = [n for n, _ in JOINTS]
 #: What a corner belongs to. The viewer gives tops, trousers and hair a color of their own.
 PLAIN, TOP, LEGS, HAIR = range(4)
-#: The fingers besides the thumb, and how much more each curls than the first, in degrees.
-CURL = {"index": 0, "middle": 3, "ring": 6, "pinky": 8}
+
+#: How far the corners of a mouth go up, from 0 to 1.
+SMILE = .35
 
 ORANGE, NAVY, SILVER, GLOVE = (0.93, 0.36, 0.07), (0.10, 0.13, 0.20), (0.80, 0.83, 0.84), (0.17, 0.18, 0.20)
 WHITE = {"caucasian": 1}
@@ -35,19 +32,23 @@ SUITS = {
     "male_worksuit01": ["shirt", "trousers"], "male_casualsuit05": ["coat", "coat", "shirt", "trousers"], "male_casualsuit03": ["coat", "trousers"],
     "male_casualsuit02": ["trousers", "coat"], "female_elegantsuit01": ["trousers", "coat"],
 }
+#: The suits whose top is a shirt that is closed in front.
+BUTTONED = {"male_casualsuit03", "female_elegantsuit01"}
+#: Makes a skin that is pale in its picture as warm as the others.
+WARMER = {"young_caucasian_female": (.97, .90, .84)}
 #: Nobody here is a real person. `wear` lists MakeHuman's own clothes (CC0). `tall` is in meters.
 #: The viewer reads how fast passers like to walk, in meters a second, which colors of hair suit them, who is a child, and whose clothes have silver bands. It also colors their tops, trousers and hair, except where `dyed` says how they are.
 PEOPLE = {
     "loader": dict(tall=1.80, gender=1, age=.68, muscle=.62, weight=.62, race=WHITE, skin="middleage_caucasian_male", eyes="blue", wear=["male_worksuit01", "shoes03"], hair="short04", crew={"trousers": ORANGE, "shirt": ORANGE, "sleeve": NAVY, "hair": (.36, .28, .20)}, cap=NAVY),
-    "mate": dict(tall=1.77, gender=1, age=.52, muscle=.62, weight=.5, race={"african": .55, "caucasian": .45}, skin="young_african_male", eyes="brown", wear=["male_casualsuit05", "shoes03"], hair="short02", crew={"trousers": ORANGE, "coat": ORANGE, "shirt": NAVY, "hair": (.10, .085, .075)}),
+    "mate": dict(tall=1.77, gender=1, age=.52, muscle=.62, weight=.5, race={"african": .55, "caucasian": .45}, skin="young_african_male", eyes="brown", wear=["male_casualsuit05", "shoes03"], hair="culturalibre_hair_02", crew={"trousers": ORANGE, "coat": ORANGE, "shirt": NAVY, "hair": (.10, .085, .075)}),
     "anna": dict(tall=1.70, gender=0, age=.5, muscle=.5, weight=.46, race=WHITE, skin="young_caucasian_female", eyes="green", wear=["male_casualsuit05", "shoes01"], hair="ponytail01", pace=1.3, hairs=["#7a5636", "#b08a55", "#3b2a20"]),
-    "helga": dict(tall=1.63, gender=0, age=.84, muscle=.42, weight=.6, race=WHITE, skin="old_caucasian_female", eyes="grey", wear=["male_casualsuit03", "shoes04"], hair="bob02", pace=1.08, hairs=["#d3d1cc", "#a9a6a0", "#8d8078"]),
-    "karin": dict(tall=1.68, gender=0, age=.64, muscle=.5, weight=.55, race=WHITE, skin="middleage_caucasian_female", eyes="brownlight", wear=["female_elegantsuit01", "shoes03"], hair="bob01", pace=1.3, hairs=["#3b2a20", "#5e4630", "#553226"]),
+    "helga": dict(tall=1.63, gender=0, age=.84, muscle=.42, weight=.6, race=WHITE, skin="old_caucasian_female", eyes="grey", wear=["male_casualsuit03", "shoes04"], hair="toigo_curled_under_bob", pace=1.08, hairs=["#d3d1cc", "#a9a6a0", "#8d8078"]),
+    "karin": dict(tall=1.68, gender=0, age=.64, muscle=.5, weight=.55, race=WHITE, skin="middleage_caucasian_female", eyes="brownlight", wear=["female_elegantsuit01", "shoes03"], hair="toigo_curled_under_bob_with_bangs", pace=1.3, hairs=["#3b2a20", "#5e4630", "#553226"]),
     "willi": dict(tall=1.74, gender=1, age=.84, muscle=.45, weight=.62, race=WHITE, skin="old_caucasian_male", eyes="lightblue", wear=["male_casualsuit05", "shoes01", "jujube_newsboy_cap"], hat=(.33, .30, .26), pace=1.08),
-    "jan": dict(tall=1.83, gender=1, age=.5, muscle=.58, weight=.5, race=WHITE, skin="young_caucasian_male", eyes="blue", wear=["male_casualsuit02", "shoes04"], hair="short02", pace=1.3, hairs=["#5e4630", "#2b2320", "#a07c4f"]),
+    "jan": dict(tall=1.83, gender=1, age=.5, muscle=.58, weight=.5, race=WHITE, skin="young_caucasian_male", eyes="blue", wear=["male_casualsuit02", "shoes04"], hair="culturalibre_hair_02", pace=1.3, hairs=["#5e4630", "#2b2320", "#a07c4f"]),
     "mia": dict(tall=1.36, gender=0, age=.2, muscle=.5, weight=.5, race=WHITE, skin="young_caucasian_female", eyes="brownlight", wear=["male_casualsuit02", "shoes04"], hair="long01", pace=1.02, child=True, hairs=["#b08a55", "#7a5636", "#4a3527"]),
     # Whoever roams the map, seen from close behind all the time. `figure.mjs` packs them.
-    "you": dict(tall=1.76, gender=1, age=.48, muscle=.55, weight=.48, race=WHITE, skin="young_caucasian_male", eyes="brownlight", wear=["male_casualsuit05", "shoes01"], hair="short02", dyed={"coat": (.62, .11, .09), "shirt": (.86, .85, .81), "trousers": (.17, .24, .37), "hair": (.27, .18, .12)}, side=2048, faces=(16000,)),
+    "you": dict(tall=1.76, gender=1, age=.48, muscle=.55, weight=.48, race=WHITE, skin="young_caucasian_male", eyes="brownlight", wear=["male_casualsuit05", "shoes01"], hair="culturalibre_hair_02", dyed={"coat": (.62, .11, .09), "shirt": (.86, .85, .81), "trousers": (.17, .24, .37), "hair": (.27, .18, .12)}, side=2048, faces=(16000,)),
 }
 
 
@@ -59,11 +60,6 @@ def luma(c):
     return c[..., 0] * .30 + c[..., 1] * .59 + c[..., 2] * .11
 
 
-def smooth(a, b, x):
-    k = np.clip((x - a) / (b - a), 0, 1)
-    return k * k * (3 - 2 * k)
-
-
 def grow(p):
     """A human with skin, clothes and joints, whose hidden skin is cut away. Gives its rig and each of its meshes with what it is."""
     for o in list(bpy.data.objects):
@@ -72,10 +68,14 @@ def grow(p):
     find = lambda name, folder: assets.find_asset_absolute_path(name, asset_subdir=folder) or sys.exit(f"Missing: {folder}/{name}. See README.md")
     race = {"asian": 0, "caucasian": 0, "african": 0, **p["race"]}
     body = human.create_human(macro_detail_dict={"gender": p["gender"], "age": p["age"], "muscle": p["muscle"], "weight": p["weight"], "proportions": .6, "height": .5, "cupsize": .45, "firmness": .6, "race": race})
+    # Without it, everybody looks a little grim.
+    smile = Path(importlib.import_module(MPFB).__file__).parent / "data/targets/expression/units/caucasian/mouth-corner-puller.target.gz"
+    service("targetservice", "TargetService").load_target(body, str(smile), weight=SMILE)
     human.set_character_skin(find(p["skin"] + ".mhmat", "skins"), body, skin_type="GAMEENGINE")
     human.add_builtin_rig(body, "game_engine")
     put = lambda name, folder, kind: human.add_mhclo_asset(find(name + ".mhclo", folder), body, asset_type=kind, material_type="GAMEENGINE", subdiv_levels=0)
     put("low-poly", "eyes", "Eyes"), put("eyebrow001", "eyebrows", "Eyebrows")
+    put("eyelashes01", "eyelashes", "Eyelashes")
     for name in p["wear"]:
         put(name, "clothes", "Clothes")
     if "hair" in p:
@@ -119,8 +119,7 @@ def image_of(o, wanted):
 
 def flat(o):
     """Applies what still moves a mesh, such as curled fingers, and puts it into the world."""
-    deps = bpy.context.evaluated_depsgraph_get()
-    mesh = bpy.data.meshes.new_from_object(o.evaluated_get(deps), preserve_all_data_layers=True, depsgraph=deps)
+    mesh = applied(o)
     mesh.transform(o.matrix_world)
     groups = [g.name for g in o.vertex_groups]
     fresh = bpy.data.objects.new(o.name + "_flat", mesh)
@@ -139,69 +138,54 @@ def thin(o, faces):
         m = o.modifiers.new("thin", "DECIMATE")
         m.ratio, m.use_collapse_triangulate, m.delimit = faces / have, True, {"SEAM", "UV"}
         bpy.context.view_layer.update()
-        deps = bpy.context.evaluated_depsgraph_get()
-        mesh = bpy.data.meshes.new_from_object(o.evaluated_get(deps), preserve_all_data_layers=True, depsgraph=deps)
+        o.data = applied(o)
         o.modifiers.clear()
-        o.data = mesh
     return o
 
 
-def grouped(n, sets):
-    """The number of the group that each of n things belongs to. The things in a row of `sets` hang together."""
-    label = np.arange(n)
-    while True:
-        low, before = label[sets].min(1), label.copy()
-        for column in sets.T:
-            np.minimum.at(label, column, low)
-        label = label[label]
-        if (label == before).all():
-            return label
+def parts_of(o, name, p):
+    """A mesh with what it is, such as skin or shoes. A suit comes apart into its coat, its trousers and so on."""
+    name = name.lower()
+    order = next((order for suit, order in SUITS.items() if suit in name), None)
+    if not order:
+        return [(o, "hair" if p.get("hair") and p["hair"] in name else "eyes" if "low-poly" in name else "brows" if "eyebrow" in name or "eyelash" in name else "shoes" if "shoes" in name else "cap" if "cap" in name else "skin")]
+    label = pieces(o)
+    kinds = dict(zip([k for k in np.unique(label) if (label == k).sum() > 200], order))
+    each = np.array([kinds.get(label[f.vertices[0]], "button") for f in o.data.polygons])
+    parts = [(only(o, each == k), str(k)) for k in np.unique(each)]
+    bpy.data.objects.remove(o)
+    return parts
 
 
-def pieces(o):
-    """The number of the loose piece that each corner belongs to."""
-    edges = np.empty(len(o.data.edges) * 2, int)
-    o.data.edges.foreach_get("vertices", edges)
-    return grouped(len(o.data.vertices), edges.reshape(-1, 2))
-
-
-def corners(o):
-    v = np.empty(len(o.data.vertices) * 3)
-    o.data.vertices.foreach_get("co", v)
-    return v.reshape(-1, 3)
-
-
-def kinds_of(o, p):
-    """What the faces of a mesh are, such as skin or a coat."""
-    name = o.name.lower()
-    for suit, order in SUITS.items():
-        if suit in name:
-            label = pieces(o)
-            big = [k for k in np.unique(label) if (label == k).sum() > 200]
-            kinds = dict(zip(big, order))
-            return [kinds.get(label[f.vertices[0]], "button") for f in o.data.polygons]
-    kind = "hair" if p.get("hair") and p["hair"] in name else "eyes" if "low-poly" in name else "brows" if "eyebrow" in name else "shoes" if "shoes" in name else "cap" if "cap" in name else "skin"
-    return [kind] * len(o.data.polygons)
-
-
-def cap_of(head, top):
-    """A plain cap that fits this head: the farthest point in each direction, and a little air."""
+def cap_of(body, hair, top):
+    """A plain cap that fits this head and its hair: the farthest point in each direction, and a little air. Also gives the hair without what lies deep in the cap."""
+    head = corners(body)
+    head = head[head[:, 2] > top - .2]
     middle = np.array([0, head[:, 1].mean(), top - .115])
+    # It sits above the eyes, and lower at the back. In degrees over the middle of the head.
+    edge = lambda a: 16 + 11 * np.cos(a)
+    def seen(v):
+        x, y, z = np.moveaxis(v - middle, -1, 0)
+        return np.degrees(np.arctan2(z, np.hypot(x, y))) < edge(np.arctan2(x, -y)) + 4
+    out = seen(corners(hair))
+    hair = only(hair, [any(out[v] for v in f.vertices) for f in hair.data.polygons])
+    head = np.concatenate([head, corners(hair)])
     rel = head - middle
     far = np.linalg.norm(rel, axis=1)
     way = rel / far[:, None]
     rows, cols = 9, 28
     def reach(d):
-        near = way @ d > .93
-        return (far[near].max() if near.any() else .1) + .013
+        near = way @ d > .97
+        return (far[near].max() if near.any() else .1) + .006
     ring = []
     for i in range(rows):
-        # It sits above the eyes, and lower at the back.
-        ring.append([middle + (d := np.array([math.cos(up) * math.sin(a), -math.cos(up) * math.cos(a), math.sin(up)])) * reach(d) for a in np.linspace(0, 2 * math.pi, cols, endpoint=False) for low in [16 + 11 * math.cos(a)] for up in [math.radians(low + (90 - low) * i / (rows - 1))]])
-    # Neighbors even each other out, so the cap is smooth where the ears end.
+        ring.append([middle + (d := np.array([math.cos(up) * math.sin(a), -math.cos(up) * math.cos(a), math.sin(up)])) * reach(d) for a in np.linspace(0, 2 * math.pi, cols, endpoint=False) for low in [edge(a)] for up in [math.radians(low + (90 - low) * i / (rows - 1))]])
+    # Neighbors even each other out, so the cap is smooth where the ears end. It never gets tighter by that, or hair comes through.
     ring = np.array(ring)
     for _ in range(4):
-        ring = (ring * 2 + np.roll(ring, 1, 1) + np.roll(ring, -1, 1)) / 4
+        even = (ring * 2 + np.roll(ring, 1, 1) + np.roll(ring, -1, 1)) / 4
+        wide, was = (np.linalg.norm(x - middle, axis=-1, keepdims=True) for x in (even, ring))
+        ring = middle + (even - middle) * np.maximum(1, was / wide)
     ring[-1] = ring[-1].mean(0)
     v, f = ring.reshape(-1, 3).tolist(), []
     for i in range(rows - 1):
@@ -224,9 +208,12 @@ def cap_of(head, top):
         x, y, z = mesh.vertices[loop.vertex_index].co
         uv.data[loop.index].uv = (x * 2 + .5, y * 2 + .5)
     o = bpy.data.objects.new("cap", mesh)
-    o.vertex_groups.new(name="head").add(range(len(v)), 1, "REPLACE")
+    # The hair turns with the cap, or the neck would pull it out at the back.
+    for x in (o, hair):
+        x.vertex_groups.clear()
+        x.vertex_groups.new(name="head").add(range(len(x.data.vertices)), 1, "REPLACE")
     bpy.context.collection.objects.link(o)
-    return o
+    return o, hair
 
 
 def joints_of(rig):
@@ -235,39 +222,6 @@ def joints_of(rig):
     at = lambda n: np.array(m @ b[n].head_local)
     knuckles = lambda s: np.mean([at(f"{f}_01_{s}") for f in CURL], 0)
     return {n: knuckles(n[-1]) if n.startswith("fingers") else at(n) for n in NAMES}
-
-
-def bone_of(group):
-    """The joint that carries what MakeHuman fixes to one of its bones."""
-    if group in NAMES:
-        return NAMES.index(group)
-    stem, s = group.split("_")[0], group[-1]
-    if s not in "lr":
-        return NAMES.index("pelvis") if group == "Root" else None
-    if stem in CURL:
-        return NAMES.index(f"fingers_{s}")
-    return NAMES.index(f"hand_{s}") if stem == "thumb" else None
-
-
-def read(o):
-    """Everything about a mesh as plain lists: corners, faces, what holds them, and both layouts of the pictures."""
-    me = o.data
-    me.calc_loop_triangles()
-    n = len(me.loop_triangles)
-    tri, loops = np.empty(n * 3, int), np.empty(n * 3, int)
-    me.loop_triangles.foreach_get("vertices", tri), me.loop_triangles.foreach_get("loops", loops)
-    layer = {}
-    for u in me.uv_layers:
-        a = np.empty(len(me.loops) * 2)
-        u.data.foreach_get("uv", a)
-        layer[u.name] = a.reshape(-1, 2)[loops].reshape(-1, 3, 2)
-    held = np.zeros((len(me.vertices), len(NAMES)))
-    bones = [bone_of(g.name) for g in o.vertex_groups]
-    for v in me.vertices:
-        for g in v.groups:
-            if bones[g.group] is not None:
-                held[v.index, bones[g.group]] += g.weight
-    return corners(o), tri.reshape(-1, 3), held, layer
 
 
 def islands(uv, tri):
@@ -279,7 +233,7 @@ def islands(uv, tri):
 
 def lay(o, keen):
     """A second layout, on which every piece has as much room as people look at it."""
-    v, tri, _, layer = read(o)
+    v, (tri, layer) = corners(o), triangles(o)
     uv, n = layer["own"].copy(), len(tri)
     label = islands(uv, tri)
     a, b, c = v[tri[:, 0]], v[tri[:, 1]], v[tri[:, 2]]
@@ -306,31 +260,6 @@ def lay(o, keen):
     bpy.ops.uv.select_all(action="SELECT")
     bpy.ops.uv.pack_islands(rotate=True, margin_method="FRACTION", margin=.0035, shape_method="CONCAVE")
     bpy.ops.object.mode_set(mode="OBJECT")
-
-
-def spread(side, uv, *values):
-    """Draws faces on the sheet: for every pixel, the values of the three corners mixed, and the number of the face or -1."""
-    face = np.full((side, side), -1)
-    out = [np.zeros((side, side, x.shape[-1])) for x in values]
-    for i, t in enumerate(uv * side):
-        (x0, y0), (x1, y1) = np.floor(t.min(0) - 1.5).astype(int).clip(0), np.ceil(t.max(0) + 1.5).astype(int).clip(0, side - 1)
-        gx, gy = np.meshgrid(np.arange(x0, x1 + 1) + .5, np.arange(y0, y1 + 1) + .5)
-        (ax, ay), (bx, by), (cx, cy) = t
-        d = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy)
-        if abs(d) < 1e-9:
-            continue
-        w = np.stack([((by - cy) * (gx - cx) + (cx - bx) * (gy - cy)) / d, ((cy - ay) * (gx - cx) + (ax - cx) * (gy - cy)) / d], -1)
-        w = np.concatenate([w, 1 - w.sum(-1, keepdims=True)], -1)
-        # A pixel at an edge takes the nearest face, even when its middle is just outside.
-        edge = np.linalg.norm(t - np.roll(t, 1, 0), axis=1).max()
-        inside, near = (w >= 0).all(-1), (w > -1.2 / max(1.5, abs(d) / edge)).all(-1)
-        ys, xs = np.nonzero(inside | (near & (face[y0:y1 + 1, x0:x1 + 1] < 0)))
-        k = w[ys, xs].clip(0)
-        k /= k.sum(-1, keepdims=True)
-        face[ys + y0, xs + x0] = i
-        for o, x in zip(out, values):
-            o[ys + y0, xs + x0] = k @ x[i]
-    return face, *out
 
 
 def look_up(picture, uv):
@@ -405,7 +334,15 @@ def paint(p, face, own, at, normal_up, kinds, pictures, J):
             dye(kind == k, crew[k], .78, 1.08, .5)
         else:
             dye(kind == k, dyed.get(k, (.74, .73, .70) if k == "shirt" else (.62,) * 3))
-    dye(kind == "hair", (crew or dyed).get("hair", (.62,) * 3), .35, 1.5)
+    # Where hair is see-through, its picture may be white, which would shine through at its ends.
+    hair, clear = kind == "hair", (kind == "hair") & (alpha < .3)
+    lum[clear] = np.median(lum[hair & ~clear]) if hair.any() else 0
+    # Some pictures of hair are nearly even and others full of highlights. All get the same streaks.
+    tint = np.asarray((crew or dyed).get("hair", (.62,) * 3))
+    dye(hair, tint, .5, 1.4, .22 / max(.1, np.log(lum[hair & (lum > .02)]).std()) if hair.any() else 1)
+    rgb[kind == "scalp"] = tint * .55
+    dye(kind == "brows", tint * .6, .8, 1.2)
+    rgb[kind == "skin"] *= WARMER.get(p["skin"], 1)
     dye(kind == "button", (.30, .30, .31))
     if "cap" in p:
         rgb[kind == "cap"] = p["cap"]
@@ -417,7 +354,7 @@ def paint(p, face, own, at, normal_up, kinds, pictures, J):
         alpha[silver] = .5
         for s, side in (("l", 1), ("r", -1)):
             way = J[f"hand_{s}"] - J[f"lowerarm_{s}"]
-            past, arm = (spot - J[f"hand_{s}"]) @ way / np.linalg.norm(way), (kind == "skin") & (spot[:, 0] * side > .2) & (spot[:, 2] < p["raw"] * .85)
+            past, arm = (spot - J[f"hand_{s}"]) @ way / np.linalg.norm(way), (kind == "skin") & (spot[:, 0] * side > .2) & (spot[:, 2] < J["neck_01"][2])
             dye(arm & (past > -.035), GLOVE)
             if "sleeve" in crew:
                 dye(arm & (past <= -.035), crew["sleeve"], .85, 1.15)
@@ -425,6 +362,8 @@ def paint(p, face, own, at, normal_up, kinds, pictures, J):
         mine = which == n
         if bumps is not None and mine.any():
             rgb[mine] *= np.clip(1 + .55 * normal_up(bumps, uv[mine], face[on][mine]), .6, 1.35)[:, None]
+    mine = np.isin(kind, list(CLOTH))
+    rgb[mine] *= look_up(p["folds"][..., None] * 255, uv[mine])
     sheet = np.zeros((*face.shape, 4), np.float32)
     sheet[on] = np.concatenate([rgb, alpha[:, None]], 1)
     return sheet
@@ -432,14 +371,8 @@ def paint(p, face, own, at, normal_up, kinds, pictures, J):
 
 def shade(o, skip, side):
     """How much of the sky each spot of the sheet sees, with everything of the kinds in `skip` out of the way."""
-    copy = o.copy()
-    copy.data = o.data.copy()
-    bpy.context.collection.objects.link(copy)
-    b = bmesh.new()
-    b.from_mesh(copy.data)
-    bmesh.ops.delete(b, geom=[f for f in b.faces if copy.data.materials[f.material_index].name.split("|")[1] in skip], context="FACES")
-    b.to_mesh(copy.data)
-    b.free()
+    kinds = [m.name.split(".")[0].split("|")[1] for m in o.data.materials]
+    copy = only(o, [kinds[f.material_index] not in skip for f in o.data.polygons])
     image = bpy.data.images.new("shade", side, side, float_buffer=True)
     copy.data.materials.clear()
     m = bpy.data.materials.new("shade")
@@ -485,7 +418,7 @@ def lean(v, tri, own):
 #: Faces of each kind of thing in the closest shape, as shares.
 SHARES = {"skin": 34, "hair": 17, "coat": 22, "trousers": 14, "shirt": 5, "shoes": 7, "eyes": 1.5, "brows": 1.2, "cap": 5, "button": 1}
 #: How much more people look at some things than at a sleeve.
-KEEN = {"eyes": 2.2, "brows": 1.6, "hair": .85, "shoes": .75, "trousers": .85, "shirt": .8, "cap": .8, "button": .7}
+KEEN = {"eyes": 2.2, "brows": 1.6, "hair": 1.3, "shoes": .75, "trousers": .85, "shirt": .8, "cap": .8, "button": .7, "scalp": .4}
 
 
 def open_to(meshes):
@@ -497,59 +430,79 @@ def open_to(meshes):
     tree = BVHTree.FromPolygons(v, f)
     ways = [Vector((math.sqrt(1 - z * z) * math.cos(i * 2.4), math.sqrt(1 - z * z) * math.sin(i * 2.4), z)) for i in range(48) for z in [(i + .5) / 24 - 1]]
     def seen(face):
-        spot = face.calc_center_median() + face.normal * .0015
+        spot = face.center + face.normal * .0015
         return any(d.dot(face.normal) > .05 and tree.ray_cast(spot, d, .4)[0] is None for d in ways)
     return seen
+
+
+def bareness(body, made, neck):
+    """What the faces of the body are, as MakeHuman's clothes lie on it: skin that shows, the scalp below hair, or hidden. Also gives the corners of those that show."""
+    seen, bald = open_to(o for o, *_ in made), open_to(o for o, kind, _ in made if kind != "hair")
+    out = [f for f in body.data.polygons if seen(f)]
+    # A few faces alone aren't an opening in the clothes. The body only touches them there, such as at a shoulder.
+    near = grouped(len(body.data.vertices), np.array([(f.vertices[0], v) for f in out for v in f.vertices]))
+    many = np.bincount([near[f.vertices[0]] for f in out], minlength=len(near))
+    # Skin goes on a little below clothes and hair, so that no gap opens. Farther in, hair has gaps too, and what shows in them is a scalp in its color.
+    rim = {v for f in out if f.center.z > neck or many[near[f.vertices[0]]] > 20 for v in f.vertices}
+    return ["skin" if rim & set(f.vertices) else "scalp" if f.center.z > neck and bald(f) else "hidden" for f in body.data.polygons], rim
+
+
+def cut(body, kinds, rim, neck, gloves):
+    """Takes the hidden faces off a body. What goes on below clothes stays below them, and gloves and long sleeves are thicker than the arms in them."""
+    b = bmesh.new()
+    b.from_mesh(body.data)
+    b.normal_update()
+    for v in b.verts:
+        if v.co.z < neck and (v.index not in rim or gloves and abs(v.co.x) > .2):
+            v.co += v.normal * (.005 if v.index in rim else -.006)
+    bmesh.ops.delete(b, geom=[f for f in b.faces if kinds[f.index] == "hidden"], context="FACES")
+    b.to_mesh(body.data)
+    b.free()
 
 
 def joined(name, p):
     """One mesh with everything someone wears, thinned, with a layout of its own. Its materials say what each face is."""
     rig, sources = grow(p)
     joints = joints_of(rig)
+    neck = joints["neck_01"][2]
     pictures, made = [], []
     for o in sources:
         f = flat(o)
         if not f.data.polygons:
             continue
-        f.name = o.name
         if "casualsuit02" in o.name:
             p["signed"] = len(pictures)
-        made.append((f, len(pictures)))
+        made += [(part, kind, len(pictures)) for part, kind in parts_of(f, o.name, p)]
         color = image_of(o, "color")
         if "low-poly" in o.name:
             iris = service("assetservice", "AssetService").find_asset_absolute_path(p["eyes"] + ".mhmat", asset_subdir="eyes")
             color = np.asarray(Image.open(iris.replace(".mhmat", "_eye.png")).convert("RGBA"))[::-1]
         pictures.append((shrunk(color), shrunk(image_of(o, "normal"))))
-    skin = next(corners(f) for f, _ in made if f.name.startswith("Human_out"))
-    p["raw"] = skin[:, 2].max()
+    body = next(o for o, kind, _ in made if kind == "skin")
+    p["raw"] = corners(body)[:, 2].max()
     if "cap" in p:
-        cap = cap_of(skin[skin[:, 2] > p["raw"] - .2], p["raw"])
-        made.append((cap, len(pictures)))
+        i = next(i for i, (_, kind, _) in enumerate(made) if kind == "hair")
+        cap, hair = cap_of(body, made[i][0], p["raw"])
+        made[i] = (hair, *made[i][1:])
+        made.append((cap, "cap", len(pictures)))
         pictures.append((None, None))
-    todo, seen = [], open_to(f for f, _ in made)
-    for f, n in made:
-        kinds = kinds_of(f, p)
+    # Before the clothes fall, because MakeHuman's lie farther off the skin, and less of it pokes through.
+    bare, rim = bareness(body, made, neck)
+    p["folds"] = drape(made, joints, not BUTTONED.isdisjoint(p["wear"]))
+    todo = []
+    for f, kind, n in made:
+        kinds = bare if f == body else [kind] * len(f.data.polygons)
         names = sorted(set(kinds))
         f.data.materials.clear()
         for k in names:
             f.data.materials.append(bpy.data.materials.new(f"{n}|{k}"))
         f.data.polygons.foreach_set("material_index", np.array([names.index(k) for k in kinds], np.int32))
-        b = bmesh.new()
-        b.from_mesh(f.data)
-        b.faces.ensure_lookup_table()
-        bmesh.ops.delete(b, geom=[b.faces[i] for i, k in enumerate(kinds) if k == "skin" and not seen(b.faces[i])], context="FACES")
-        if p.get("crew") and names == ["skin"]:
-            # Gloves and long sleeves are thicker than the arms below them.
-            b.normal_update()
-            for x in b.verts:
-                if abs(x.co.x) > .2 and x.co.z < p["raw"] * .85:
-                    x.co += x.normal * .005
-        b.to_mesh(f.data)
-        b.free()
+        if f == body:
+            cut(body, bare, rim, neck, "crew" in p)
         f.data.uv_layers[0].name = "own"
         for layer in list(f.data.uv_layers)[1:]:
             f.data.uv_layers.remove(layer)
-        todo.append((f, sum(SHARES[k] for k in names)))
+        todo.append((f, SHARES[kind]))
     total = sum(x for _, x in todo)
     for f, share in todo:
         thin(f, int(p["faces"][0] * share / total))
@@ -560,11 +513,10 @@ def joined(name, p):
     bpy.context.view_layer.objects.active = todo[0][0]
     bpy.ops.object.join()
     whole = bpy.context.view_layer.objects.active
-    v, tri, *_ = read(whole)
     kinds, _ = faces_of(whole)
-    face_at = v[tri].mean(1)
+    face_at = corners(whole)[triangles(whole)[0]].mean(1)
     keen = np.array([KEEN.get(k, 1) for k in kinds], float)
-    keen[(kinds == "skin") & (face_at[:, 2] > p["raw"] * .845)] = 2.1
+    keen[(kinds == "skin") & (face_at[:, 2] > neck)] = 2.1
     lay(whole, keen)
     return whole, pictures, joints
 
@@ -581,7 +533,7 @@ def faces_of(o):
 
 def shape_of(o, scale):
     """The corners of a shape as the viewer reads them: where, which way it faces, where on the sheet, what it is, and what holds it."""
-    v, tri, held, layer = read(o)
+    v, held, (tri, layer) = corners(o), holds(o), triangles(o)
     kinds, _ = faces_of(o)
     a, b, c = v[tri[:, 0]], v[tri[:, 1]], v[tri[:, 2]]
     flat_n = np.cross(b - a, c - a)
@@ -593,14 +545,13 @@ def shape_of(o, scale):
         np.add.at(total, same[tri[:, i]], flat_n)
     n = total[same]
     n /= np.maximum(1e-12, np.linalg.norm(n, axis=1, keepdims=True))
-    role = np.array([{"coat": TOP, "trousers": LEGS, "hair": HAIR}.get(k, PLAIN) for k in kinds]).repeat(3)
+    role = np.array([{"coat": TOP, "trousers": LEGS, "hair": HAIR, "scalp": HAIR, "brows": HAIR}.get(k, PLAIN) for k in kinds]).repeat(3)
     fine = np.array([k in ("hair", "brows") for k in kinds]).repeat(3)
     key = np.concatenate([tri.reshape(-1, 1), np.round(layer["sheet"].reshape(-1, 2) * 65535), role[:, None], fine[:, None]], 1).astype(np.int64)
     one, index = np.unique(key, axis=0, return_inverse=True)
     at = one[:, 0]
-    four = np.argsort(-held[at], 1)[:, :4]
-    weight = np.take_along_axis(held[at], four, 1)
-    weight = np.round(weight / np.maximum(1e-9, weight.sum(1, keepdims=True)) * 255)
+    four, weight = strongest(held[at])
+    weight = np.round(weight * 255)
     weight[:, 0] += 255 - weight.sum(1)
     turned = lambda x: np.stack([x[:, 0], x[:, 2], -x[:, 1]], 1)
     return dict(at=turned(v[at]) * scale, normal=turned(n[at]), uv=one[:, 1:3], role=one[:, 3] + 4 * one[:, 4], bones=four, weights=weight, index=index.ravel())
@@ -609,7 +560,7 @@ def shape_of(o, scale):
 def make(name):
     began, p = time.time(), {"side": SIDE, "faces": FACES, **PEOPLE[name]}
     whole, pictures, J = joined(name, p)
-    v, tri, _, layer = read(whole)
+    v, (tri, layer) = corners(whole), triangles(whole)
     kinds, which = faces_of(whole)
     face, own, at = spread(p["side"], layer["sheet"], layer["own"], v[tri])
     sheet = paint(p, face, own, at, lean(v, tri, layer["own"]), kinds, (pictures, which), J)

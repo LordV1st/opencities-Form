@@ -10,7 +10,7 @@ test("a phone that lies flat points where its top points", () => {
 });
 
 test("tilting the phone up in the hand doesn't change the direction", () => {
-  for (const beta of [0, 30, 60, 89, 90, 100]) near(facingOf(300, beta, 0), 60, `beta ${beta}`);
+  for (const beta of [0, 30, 60, 89, 90, 100, 135, 180]) near(facingOf(300, beta, 0), 60, `beta ${beta}`);
 });
 
 test("held sideways, the direction is that of the picture", () => {
@@ -21,7 +21,7 @@ test("held sideways, the direction is that of the picture", () => {
   near(facingOf(270, 0, 60, 270), 0, "turned to the right, tilted up");
 });
 
-test("a phone without a front has no direction", () => assert.equal(facingOf(0, 135, 0), null));
+test("a phone without a front has no direction", () => assert.equal(facingOf(0, 142, 0, 180), null));
 
 test("the direction is measured from true north", () => {
   near(directionIn({ webkitCompassHeading: 90, webkitCompassAccuracy: 10 }, 0), 93.7, "iPhone");
@@ -41,7 +41,8 @@ const phone = (patience) => {
   Object.defineProperty(globalThis, "navigator", { configurable: true, value: { geolocation: { watchPosition: (spot, error) => { phone.reads = spot; phone.fails = (code) => error({ code }); return 1; }, clearWatch: () => { phone.cleared = true; } } } });
   globalThis.addEventListener = (name, what) => listeners.set(name, what);
   globalThis.removeEventListener = (name) => listeners.delete(name);
-  phone.turns = (heading) => listeners.get("deviceorientation")?.({ webkitCompassHeading: heading, webkitCompassAccuracy: 5 });
+  phone.leans = (e) => listeners.get("deviceorientation")?.({ webkitCompassAccuracy: 5, ...e });
+  phone.turns = (heading) => phone.leans({ webkitCompassHeading: heading });
   phone.stop = follow({ onSpot: ({ at, course }) => heard.push([...at, course]), onFacing: (facing) => heard.push(Math.round(facing * 10) / 10), onError: (what) => heard.push(what), patience });
   return phone;
 };
@@ -70,6 +71,14 @@ test("nothing comes after switching it off", async () => {
   off.fails(2); off.stop(); off.turns(90);
   await wait(40);
   assert.deepEqual([off.heard, off.cleared], [[], true]);
+});
+
+test("an iPhone that leans back to the sky doesn't turn the map around", () => {
+  const raised = phone();
+  // Its needle is measured from the upper end, which points behind the person then.
+  for (let beta = 40; beta <= 130; beta++) raised.leans({ alpha: 77, beta, gamma: 0, webkitCompassHeading: beta > 90 ? 20 : 200, timeStamp: beta * 16 });
+  assert.deepEqual(raised.heard, [203.7]);
+  raised.stop();
 });
 
 test("a trembling needle and someone who stands still turn nothing", () => {

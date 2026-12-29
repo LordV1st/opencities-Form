@@ -48,7 +48,7 @@ export const wayTo = ({ side, higher }) => {
 /** Where someone looks while no aircraft is there. */
 export const lookOf = (pose) => {
   const rise = Math.round(riseOf(pose.ahead));
-  return `Blick nach ${wayOf((bearing(facingOf(pose)) + 360) % 360)}en${rise > 2 ? `, ${rise} Grad hoch` : rise < -2 ? ", nach unten" : ""}`;
+  return `Blick nach ${wayOf((bearing(facingOf(pose)) + 360) % 360)}en${rise > 2 ? `, ${rise} Grad hoch` : rise < -15 ? ", nach unten" : ""}`;
 };
 /** How far away it is. Nobody can check that to the meter. */
 export const awayOf = (far) => `${number(far / 1000, far < 9950 ? 1 : 0)} km entfernt`;
