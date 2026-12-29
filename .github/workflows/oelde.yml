@@ -33,13 +33,15 @@ jobs:
       - run: npm ci
       - run: node eigene-seite/schnell.mjs
   browser:
-    name: Browser, ${{ matrix.art }}
+    name: Browser, Teil ${{ matrix.teil }}
+    needs: schnell
+    # A Mac, because GitHub's other free computers have no graphics card. They draw the map so slowly that many checks fail.
     runs-on: macos-latest
-    timeout-minutes: 180
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
-        art: [quer, klima, laden, tageszeit, mitfahren]
+        teil: [1/2, 2/2]
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -51,14 +53,15 @@ jobs:
       - run: node eigene-seite/kacheln.mjs
       - run: node site/scripts/prepare.mjs de/oelde
       - run: node eigene-seite/bauen.mjs --ordner --ohne=a2
-      - run: node eigene-seite/pruefen.mjs ${{ matrix.art }}
+      - run: node eigene-seite/browser.mjs ${{ matrix.teil }}
+        id: pruefen
         env:
           GRAFIK: metal
       - uses: actions/upload-artifact@v6
-        if: failure()
+        if: failure() && steps.pruefen.outputs.bilder
         with:
-          name: bilder-${{ matrix.art }}
-          path: .cache/eigene-seite/bilder
+          name: bilder-${{ strategy.job-index }}
+          path: ${{ steps.pruefen.outputs.bilder }}
           include-hidden-files: true
           retention-days: 3
           if-no-files-found: ignore
