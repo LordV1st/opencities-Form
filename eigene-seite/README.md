@@ -88,7 +88,7 @@ Unter „Mehr“ steht „Rückmeldung und Fotos“. Dort meldet jemand einen Fe
 1. Unter „Storage & databases“, „Workers KV“ einen Speicher anlegen, etwa mit dem Namen `oelde-nachrichten`.
 2. Unter „Workers & Pages“ das Projekt öffnen, dann „Settings“, „Bindings“, „Add“, „KV namespace“. Als Variable name **`BRIEFKASTEN`** eintragen und den Speicher wählen.
 3. Unter „Settings“, „Variables and Secrets“ ein Secret mit dem Namen **`EINGANG_PASSWORT`** anlegen. Mindestens zwölf Zeichen, sonst bleibt der Eingang zu, und am besten ein zufälliges aus einem Passwortmanager. Es steht nie in git.
-4. Beides für „Production“ und auch für „Preview“, wenn Vorschauen Nachrichten annehmen sollen. Danach die Seite neu hochladen.
+4. Beides für „Production“ und auch für „Preview“, wenn Vorschauen Nachrichten annehmen sollen. Umgeschaltet wird mit dem Auswahlfeld am rechten Rand der „Settings“. Fehlt es, etwa am Handy, führt [dieser Link](https://dash.cloudflare.com/?to=/:account/pages/view/oelde-in-3d/settings/preview) direkt zu „Preview“. Danach die Seite neu hochladen.
 
 Fehlt der Speicher oder das Passwort, sagt das Formular, dass es Pause macht, und nennt die E-Mail-Adresse. Die Karte läuft ohne beides.
 
