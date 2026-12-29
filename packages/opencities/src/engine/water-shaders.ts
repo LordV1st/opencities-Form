@@ -186,12 +186,17 @@ export const surfaceFragment = /* glsl */ `
       float sunlit = sunny * (1.0 - uNight) * smoothstep(0.03, 0.2, deep);
       if (sunlit > 0.01) {
         const float WIDE = 5.6;
-        vec2 over = runs > 0.5 ? at + vec2(dot(bent, vWay.xy), dot(bent, aside)) - vec2(gone, 0.0) : spot - chop() * uTime * CHOP;
-        // Turned away from the stream, or all lines would lie straight across it.
+        // Along and across a stream, or along and across the wind on a lake, so the lines lie across the way they move.
+        vec2 over = at + vec2(dot(bent, vWay.xy), dot(bent, aside)) - vec2(gone, 0.0); Step far = to;
+        if (runs < 0.5) {
+          vec2 way = chop(); mat2 turned = mat2(way.x, -way.y, way.y, way.x);
+          over = turned * spot - vec2(uTime * CHOP, 0.0); far = Step(turned * to.x, turned * to.y);
+        }
+        // Turned away from that a little, or all lines of a stream would lie straight across it.
         const mat2 ONE = mat2(0.90, -0.44, 0.44, 0.90) / WIDE, OTHER = mat2(0.42, 0.91, -0.91, 0.42) * 0.23;
-        float net = textureGrad(uWaves, ONE * over, ONE * to.x, ONE * to.y).a;
+        float net = textureGrad(uWaves, ONE * over, ONE * far.x, ONE * far.y).a;
         #ifndef SMALL
-        net = mix(net, min(net, textureGrad(uWaves, OTHER * over + 0.4 + uTime * 0.013, OTHER * to.x, OTHER * to.y).a) * 1.6, 0.6);
+        net = mix(net, min(net, textureGrad(uWaves, OTHER * over + 0.4 + uTime * 0.013, OTHER * far.x, OTHER * far.y).a) * 1.6, 0.6);
         #endif
         stones *= mix(1.0, 0.8 + ${(0.42 * NET).toFixed(2)} * net, sunlit * smoothstep(0.35, 0.62, patches(over / 17.0)));
       }
