@@ -45,10 +45,13 @@ if (!existsSync(join(from, "place.json"))) fail("Oelde is not prepared yet. Run:
 /** What the page says below "Mehr", so that a preview and the public page can be told apart. version.json counts up with every version that is meant for the public. */
 const built = `Version ${json(join(here, "version.json")).version} · Build ${new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Berlin" }).format(new Date())} · ${markOf()}`;
 const place = json(join(from, "place.json")), extras = extrasIn(source);
-if (!place.ground) fail("The sharp ground is missing. Unpack its tiles into .cache/ground, then run: npm run prepare-data -w site");
+if (!place.ground) fail("The sharp ground is missing. Fetch it with node eigene-seite/kacheln.mjs, then run: npm run prepare-data -w site");
 
 // Without them the page would lose the theme and nobody would notice.
-if (final && !place.past) fail("The old maps and photos are missing. Unpack their tiles into .cache/past, then run: npm run prepare-data -w site");
+if (final && !place.past) fail("The old maps and photos are missing. Fetch them with node eigene-seite/kacheln.mjs, then run: npm run prepare-data -w site");
+// Older tiles would quietly take back what newer ones show.
+const tiles = json(join(here, "kacheln.json"));
+if (final) for (const kind of ["ground", "past"]) if (place[kind].made !== tiles[kind]) fail(`The tiles in .cache/${kind} are ${place[kind].made}, but kacheln.json names ${tiles[kind]}. If yours are newer, write their name there`);
 // Nothing goes public that its owner may not have licensed.
 if (final) for (const { name, unconfirmed } of place.sources) if (unconfirmed) fail(`"${name}" can't go public yet. ${unconfirmed}. Once it is confirmed, take "unconfirmed" out of that source in place.json. SOURCES.md says what was made from it`);
 

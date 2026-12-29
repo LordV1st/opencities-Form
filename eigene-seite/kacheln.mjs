@@ -1,13 +1,12 @@
-// Fetches what is too large for git, the tiles of the sharp ground and of the old maps and photos, from the public page into .cache/,
+// Fetches what is too large for git, the tiles of the sharp ground and of the old maps and photos, from the page into .cache/,
 // where `prepare.mjs` looks for them. So a computer without them, such as the ones of GitHub's checks, can build the page too.
-//   node eigene-seite/kacheln.mjs                                            from the public page
-//   node eigene-seite/kacheln.mjs https://version-6.oelde-in-3d.pages.dev    from a preview, when new tiles are only there so far
-// Tiles that are there already stay as they are.
-import { rmSync } from "node:fs";
+//   node eigene-seite/kacheln.mjs
+// kacheln.json says which tiles belong to this version and which page has them. Tiles that are there already stay as they are.
+import { readFileSync, rmSync } from "node:fs";
 import { basename } from "node:path";
 import { inTurn, save, savedIn } from "../packages/opencities/src/builder/sharp-ground.mjs";
 
-const PLACE = ["de", "oelde"], AT_ONCE = 32, map = `${process.argv[2] ?? "https://oelde-in-3d.pages.dev"}/places/${PLACE.join("/")}`;
+const { page, ...wanted } = JSON.parse(readFileSync(new URL("kacheln.json", import.meta.url), "utf8")), PLACE = ["de", "oelde"], AT_ONCE = 32;
 
 /** One file of the page. Right after an upload some are missing for a few minutes, so it asks a few times. */
 async function get(url, tries = 4) {
@@ -25,13 +24,13 @@ const LISTS = {
   past: async (from, { years }) => (await Promise.all(years.map(async (year) => ["index.json", "whole.webp", "whole-small.webp", ...(await read(`${from}/${year}/index.json`)).files].map((name) => `${year}/${name}`)))).flat(),
 };
 
-const place = await read(`${map}/place.json`);
-for (const [kind, listOf] of Object.entries(LISTS)) {
-  const there = savedIn(kind, PLACE), { made } = place[kind], from = `${map}/${kind}/${made}`;
-  if (there) { console.log(`${there} is there already.${basename(there) === made ? "" : ` The page has ${made}.`}`); continue; }
+for (const [kind, made] of Object.entries(wanted)) {
+  const there = savedIn(kind, PLACE), from = `${page}/places/${PLACE.join("/")}/${kind}/${made}`;
+  if (there && basename(there) !== made) throw new Error(`${there} is there, but kacheln.json names ${made}. If yours are newer, write their name there. If not, delete the folder.`);
+  if (there) { console.log(`${there} is there already.`); continue; }
   const index = await read(`${from}/index.json`), files = new Map();
   // `save` adds the ending of the files that have none.
-  await inTurn(await listOf(from, index), AT_ONCE, async (name) => { files.set(name, await get(`${from}/${name.includes(".") ? name : `${name}.bin`}`)); });
+  await inTurn(await LISTS[kind](from, index), AT_ONCE, async (name) => { files.set(name, await get(`${from}/${name.includes(".") ? name : `${name}.bin`}`)); });
   const into = save(kind, files, PLACE, index);
   // The folder is named after what is in it, so another name means that something is damaged or missing.
   if (basename(into) !== made) { rmSync(into, { recursive: true }); throw new Error(`What came from ${from} is damaged or incomplete`); }
