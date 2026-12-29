@@ -47,6 +47,10 @@
       "source": "https://www.marienhospital-oelde.de/mh/index.php", "checked": "2026-12-27"
     }
   ],
+  "fehlt": [
+    { "name": "Recyclinghof Oelde", "kind": "Wertstoffe", "at": [51.84715, 8.14983], "words": ["Wertstoffhof", "Sperrmüll", "Elektroschrott", "Grünabfall", "Grünschnitt", "Bauschutt", "Altmetall"], "address": "Am Landhagen 45", "hours": "We 12:30-18:00; Sa 08:00-12:00; PH off", "website": "https://www.oelde.de/de/bauen-wohnen-umwelt/umwelt-klimaschutz/abfall/", "why": "The map doesn't have the recycling yard. Its spot is the house with this number in the state's land register.", "source": "https://www.oelde.de/de/bauen-wohnen-umwelt/umwelt-klimaschutz/abfall/", "checked": "2026-12-29" },
+    { "name": "Wochenmarkt Oelde", "kind": "Wochenmarkt", "at": [51.82561, 8.14338], "words": ["Markt"], "hours": "Tu,Fr 08:00-12:30", "info": "Auf dem Marktplatz. In Stromberg ist freitags von 14:30 bis 18:30 Uhr Wochenmarkt", "website": "https://www.oelde.de/de/oelde-erleben/tourismus/markt-hoflaeden/", "why": "The map has no weekly market.", "source": "https://www.oelde.de/de/oelde-erleben/tourismus/markt-hoflaeden/", "checked": "2026-12-29" }
+  ],
   "gesucht": [
     { "building": "w1110220707", "name": "Motions Racket Club", "kind": "Sport", "at": [51.81249, 8.12107], "words": ["Padel", "Padelhalle", "Padelplatz", "Padel-Tennis"], "address": "Albert-Einstein-Straße 4", "website": "https://motions-racket.club/padel-courts/oelde", "source": "https://motions-racket.club/padel-courts/oelde", "checked": "2026-12-28" },
     { "building": "w346627684", "name": "Brennerei Schwarze", "kind": "Brennerei", "at": [51.82484, 8.14238], "words": ["Schwarze und Schlichte"], "source": "https://www.openstreetmap.org/way/346627684", "checked": "2026-12-28" },

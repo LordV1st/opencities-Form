@@ -8,7 +8,7 @@ import { area, project, tidy } from "../src/builder/geo.mjs";
 import { treetops } from "../src/builder/canopy.mjs";
 import { matcher } from "../src/builder/extract.mjs";
 import { shapeBridge } from "../src/builder/bridges.mjs";
-import { meaning } from "../src/engine/gesture.ts";
+import { meaning, tapsOf } from "../src/engine/gesture.ts";
 import { checkBridge, checkBuilding, checkBusiness, downloadOf } from "../src/check.mjs";
 
 test("the size rule", () => {
@@ -125,6 +125,34 @@ test("what two fingers mean", () => {
   assert.equal(by([2, -12], [-2, 12]), "pinch");
   assert.equal(by([0, 0], [4, 25]), "pinch");
   assert.equal(by([12, 1], [12, 2]), "pinch");
+});
+
+test("one tap counts after a moment, and two quick ones together", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const said = [], taps = tapsOf(300, 40);
+  taps.tap([100, 100], () => said.push("one"));
+  t.mock.timers.tick(299);
+  assert.deepEqual(said, []);
+  t.mock.timers.tick(1);
+  assert.deepEqual(said, ["one"]);
+  assert.equal(taps.second([100, 100]), false, "too late for a second tap");
+  // Neither of two quick taps opens anything.
+  taps.tap([100, 100], () => said.push("two"));
+  t.mock.timers.tick(200);
+  assert.equal(taps.second([120, 110]), true);
+  t.mock.timers.tick(1000);
+  assert.deepEqual(said, ["one"]);
+  // Somewhere else it is another tap, and the first one counts at once.
+  taps.tap([100, 100], () => said.push("three"));
+  assert.equal(taps.second([200, 100]), false);
+  assert.deepEqual(said, ["one", "three"]);
+  taps.tap([100, 100], () => said.push("four"));
+  taps.settle();
+  assert.deepEqual(said, ["one", "three", "four"]);
+  taps.tap([100, 100], () => said.push("five"));
+  taps.stop();
+  t.mock.timers.tick(1000);
+  assert.deepEqual(said, ["one", "three", "four"]);
 });
 
 test("a place's size is what a visitor downloads", () => {

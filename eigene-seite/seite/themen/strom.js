@@ -7,8 +7,8 @@ const volts = (list) => `${together([...new Set(list)].sort((a, b) => b - a).map
 /** Who the current of each kind of line is for. The railway's has a voltage that others have too, so its users tell it apart. */
 const USERS = { long: "Fernnetz und Region", region: "Region", rail: "Bahn" };
 export const strom = {
-  id: "strom", name: "Hochspannung", short: "Leitungen", group: "energie", icon: "i-pylon", color: "#b5341c",
-  line: "Masten, Leitungen und Betreiber", words: ["Strommast", "Strommasten", "Hochspannungsmast", "Hochspannungsmasten", "Hochspannungsleitung", "Stromleitung", "Freileitung", "Überlandleitung", "Stromtrasse", "Stromnetz", "Strom", "Energie"], layer: "power", taps: "onPylon",
+  id: "strom", name: "Hochspannung", group: "energie", icon: "i-pylon", color: "#b5341c",
+  line: "Masten, Leitungen und Betreiber", words: ["Leitungen", "Strommast", "Strommasten", "Hochspannungsmast", "Hochspannungsmasten", "Hochspannungsleitung", "Stromleitung", "Freileitung", "Überlandleitung", "Stromtrasse", "Stromnetz", "Strom", "Energie"], layer: "power", taps: "onPylon",
   on: (city) => city.power({ on: true }),
   off: (city) => city.power({ on: false }),
   near: ({ count, distance }, city) => (distance > 200 ? count(city.power().all, Math.max(600, distance * 0.7)) / 6 : 0),

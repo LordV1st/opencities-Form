@@ -11,6 +11,8 @@ const { search } = await import("./seite/suche.js");
 const { LINE_COLORS } = await import("../packages/opencities/src/engine/buses.ts");
 const html = readFileSync(new URL("./seite/index.html", import.meta.url), "utf8");
 
+const shortOf = (theme) => theme.short ?? theme.name;
+
 test("every theme has what the menu needs", () => {
   assert.equal(new Set(MENU.map((t) => t.id)).size, MENU.length);
   assert.equal(new Set(MENU.map((t) => t.color)).size, MENU.length);
@@ -19,7 +21,9 @@ test("every theme has what the menu needs", () => {
     assert.ok(html.includes(`<symbol id="${t.icon}"`), `${t.id} has no icon`);
   }
   for (const t of THEMES) {
-    assert.ok(t.line && t.layer && t.words.length && t.short.length <= 10, t.id);
+    assert.ok(t.line && t.layer && t.words.length, t.id);
+    // The button below the search says what the tile says, or a word of it.
+    assert.ok(shortOf(t).length <= 15 && ` ${t.name} `.includes(` ${shortOf(t)} `), `${t.id}: ${shortOf(t)}`);
     for (const what of ["on", "off", "near", "over", "panel"]) assert.equal(typeof t[what], "function", `${t.id}: ${what}`);
     assert.equal(Boolean(t.next), Boolean(t.more), t.id);
     if (t.close) assert.ok(t.visit, t.id);
@@ -32,7 +36,12 @@ test("every theme has what the menu needs", () => {
 const light = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
 test("whoever searches for the short name of a theme gets no other theme first", () => {
   const list = entriesOf(THEMES).filter((entry) => entry.theme);
-  for (const theme of THEMES) { const [first] = search(list, theme.short); assert.ok(!first || first.theme === theme, `${theme.short} leads to ${first?.name}`); }
+  for (const theme of THEMES) { const [first] = search(list, shortOf(theme)); assert.ok(first?.theme === theme, `${shortOf(theme)} leads to ${first?.name}`); }
+});
+
+test("the names that themes had on their buttons still find them", () => {
+  const list = entriesOf(THEMES);
+  for (const [word, id] of [["Dächer", "dach"], ["Touren", "tours"], ["Leitungen", "strom"], ["Baupläne", "bplan"], ["Einwohner", "einwohner"], ["Früher", "zeit"], ["Tiefe", "tiefe"], ["Grenze", "grenze"], ["Müll", "muell"], ["Wind", "wind"], ["Natur", "natur"], ["Solar", "solar"]]) assert.ok(search(list, word).slice(0, 2).some((entry) => entry.theme?.id === id), `${word}: ${search(list, word).map((e) => e.name)}`);
 });
 
 test("the white icon is easy to see on the color of its theme", () => {

@@ -8,8 +8,8 @@ const wanted = lazy(() => import("../../einwohner.json").then(({ default: file }
 
 /** How many people live where, as a column on each square of 100 meters. A column holds for the square and never for a single house. */
 export const einwohner = {
-  id: "einwohner", name: "Wo Oelde wohnt", short: "Einwohner", group: "stadt", icon: "i-people", color: "#8a1c7c",
-  line: "Wie viele Menschen wo wohnen", words: ["Einwohnerzahl", "Einwohnerdichte", "Bevölkerung", "Bevölkerungsdichte", "Menschen", "Bewohner", "Zensus"], layer: "city", taps: "onArea",
+  id: "einwohner", name: "Wo Oelde wohnt", group: "stadt", icon: "i-people", color: "#8a1c7c",
+  line: "Wie viele Menschen wo wohnen", words: ["Einwohner", "Einwohnerzahl", "Einwohnerdichte", "Bevölkerung", "Bevölkerungsdichte", "Menschen", "Bewohner", "Zensus"], layer: "city", taps: "onArea",
   async on(city) { on = true; const list = await wanted(); if (on) await city.areas({ list, choose: null }); },
   off(city) { on = false; void city.areas({ list: null }); },
   // Heights only tell something where whole parts of the town are in sight.

@@ -1,5 +1,5 @@
 import { effectsOf, type Weather } from "./air.ts";
-import { meaning } from "./gesture.ts";
+import { meaning, tapsOf } from "./gesture.ts";
 import { vehicleFrame, type VehiclePose } from "./vehicle.ts";
 import * as THREE from "three";
 import { buildCity, type SceneData } from "./build.ts";
@@ -60,7 +60,7 @@ export type Options = {
   requireSquares?: boolean;
   /** Open at a particular geographic camera pose. */
   camera?: CameraPose;
-  /** How close people may come to things, in meters, such as 2 to read a sign. With it, zooming goes toward what they point at, and what they looked at stays in sight when they move away. Without it they stay about 90 meters above the houses. */
+  /** How close people may come to things, in meters, such as 2 to read a sign. With it, zooming goes toward what they point at, and what they looked at stays in sight when they move away. Two quick taps with a finger zoom too, so a single one counts a moment later. Without it people stay about 90 meters above the houses. */
   closest?: number;
   /** Whoever roams goes at the speed of people, from a stroll to a run, by how far they push the stick, and flies slowly close to the ground. Their figure then needs `clips/walk.glb` too. Without it they are as fast as a car, to cross a whole city. */
   gentle?: boolean;
@@ -76,6 +76,8 @@ export type Options = {
   busClose?: string;
   /** Puts a button on the card of a bus, to ride in it. `press` hears which bus, and can hand it to `board` on the running city. */
   busRide?: import("./bus-card.ts").BusRide;
+  /** Someone tapped the map, and what the tap was for is done. The two quick taps that zoom don't count. */
+  onTap?: () => void;
   /** The page names the sources of the map itself, where people see them, so the map leaves out its own line. The licenses require one of the two. */
   ownCredit?: boolean;
   /** `tapped` is true when someone clicked it on the map, and false when a search, a link or the page chose it. */
@@ -238,7 +240,7 @@ export function landingChecks(resolve: () => void) {
   };
 }
 
-async function start(el: HTMLElement, { place: id, base = "https://opencities.dev/places", label, onPick, onStop, onTileError, streamBuildings, requireSquares, camera: initialPose, closest, gentle, onEdge, onBuses, onLayer, onField, onTurbine, onPylon, onSolar, onStreet, onArea, onThing, onFlood, onShaft, onFind, onWash, onPillar, onPlane, onAnimal, onRoof, onTrail, onRound, onCharging, onRoad, season, stopsWithLines, time, busNote, busClose, busRide, ownCredit }: Options, life: AbortController) {
+async function start(el: HTMLElement, { place: id, base = "https://opencities.dev/places", label, onPick, onStop, onTileError, streamBuildings, requireSquares, camera: initialPose, closest, gentle, onEdge, onBuses, onLayer, onField, onTurbine, onPylon, onSolar, onStreet, onArea, onThing, onFlood, onShaft, onFind, onWash, onPillar, onPlane, onAnimal, onRoof, onTrail, onRound, onCharging, onRoad, onTap, season, stopsWithLines, time, busNote, busClose, busRide, ownCredit }: Options, life: AbortController) {
   const gone = () => life.signal.aborted;
   const folder = `${base}/${id}`;
   const get = async <T>(name: string, fallback?: T, request?: RequestInit, at = folder, read = (r: Response): Promise<T> => r.json()): Promise<T> => {
@@ -542,11 +544,11 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   const wish = { year: null as string | null, houses: false };
   /** Whether an old map or photo shows, without anything of today that a tap could choose. */
   const bare = () => Boolean(olden?.year && !olden.houses);
-  /** Opens the card of the bus or stop at a spot on the screen, in pixels, or closes it. */
+  // A finger that taps may tap once more, so what is under it is found right away and only chosen a moment later. Each of these gives what chooses it, or null when it isn't there.
+  /** For the bus or stop at a spot on the screen, in pixels, whose card opens. */
   const chooseBus = (px: number, py: number, slack: number) => {
     const what = buses?.under(px, py, camera, width, height, slack, Boolean(person), () => clearAt(px, py)) ?? null;
-    if (what) { if (!person) select(null); busInfo?.open(what); if (!aboard) ride = "bus" in what && !follows ? { at: () => { const at = buses?.anchor(what, false); return at ? { x: at.x, z: at.z } : null; } } : null; } else busInfo?.close();
-    return Boolean(what);
+    return what && (() => { if (!person) select(null); busInfo?.open(what); if (!aboard) ride = "bus" in what && !follows ? { at: () => { const at = buses?.anchor(what, false); return at ? { x: at.x, z: at.z } : null; } } : null; });
   };
   /** How far away the first solid thing is at a spot on the screen, in pixels. */
   const clearAt = (px: number, py: number) => clearFor(rayFrom(px, py), everySolid());
@@ -565,71 +567,59 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     const hit = <T>(layer: { under(px: number, py: number, eye: THREE.PerspectiveCamera, width: number, height: number, slack: number): import("./dots.ts").Hit | null; choose(id: string): T } | null, tell?: (what: T) => void) => { const what = layer?.under(px, py, camera, width, height, slack); return what ? [{ ...what, choose: () => take(layer!, what.id, tell) }] : []; };
     return [...hit(turbines, onTurbine), ...hit(power, onPylon)].sort((a, b) => a.off - b.off)[0] ?? null;
   };
-  /** Chooses it. A dot lies over everything, and otherwise no building may stand in front of it. */
+  /** For that one. A dot lies over everything, and otherwise no building may stand in front of it. */
   const chooseTall = (px: number, py: number, slack: number) => {
     const what = tallAt(px, py, slack);
-    if (!what) return false;
+    if (!what) return null;
     const first = what.dot ? null : pick(rayAt((px / width) * 2 - 1, 1 - (py / height) * 2), everySolid(), city.ground);
-    if (first && first.box.distanceToPoint(camera.position) < what.far - 40) return false;
-    select(null);
-    what.choose();
-    return true;
+    if (first && first.box.distanceToPoint(camera.position) < what.far - 40) return null;
+    return () => { select(null); what.choose(); };
   };
-  /** Chooses the solar plant at a spot on the screen, in pixels, unless a building stands in front of it. Modules on a roof belong to their building until someone looks at the solar plants. */
+  /** For the solar plant at a spot on the screen, in pixels, unless a building stands in front of it. Modules on a roof belong to their building until someone looks at the solar plants. */
   const chooseSolar = (px: number, py: number, slack: number) => {
-    if (!solar) return false;
+    if (!solar) return null;
     const ray = rayFrom(px, py), what = solar.under(ray, metersOf(slack), camera, [px, py, width, height]);
-    if (!what || (!what.ground && !solar.on)) return false;
+    if (!what || (!what.ground && !solar.on)) return null;
     // A roof counts as high as its ridge here, so modules at its eaves are a little behind it.
-    if (!what.dot && clearFor(ray, everySolid()) < what.far - (what.ground ? 4 : 30)) return false;
-    select(null);
-    take(solar, what.id, onSolar);
-    return true;
+    if (!what.dot && clearFor(ray, everySolid()) < what.far - (what.ground ? 4 : 30)) return null;
+    return () => { select(null); take(solar!, what.id, onSolar); };
   };
-  /** Chooses the charging station at a spot on the screen, in pixels, unless a building stands in front of it. */
+  /** For the charging station at a spot on the screen, in pixels, unless a building stands in front of it. */
   const chooseCharging = (px: number, py: number, slack: number) => {
     const what = charging?.under(px, py, camera, width, height, slack);
-    if (!what || (!what.dot && clearAt(px, py) < what.far - 3)) return false;
-    select(null);
-    take(charging!, what.id, onCharging);
-    return true;
+    if (!what || (!what.dot && clearAt(px, py) < what.far - 3)) return null;
+    return () => { select(null); take(charging!, what.id, onCharging); };
   };
   /** While a page has colors on the roofs, a tap on a building asks for the roof there. */
   const chooseRoof = (px: number, py: number) => {
-    if (!roofPaint?.on) return false;
+    if (!roofPaint?.on) return null;
     const ray = rayAt((px / width) * 2 - 1, 1 - (py / height) * 2), all = everySolid(), front = pick(ray, all, city.ground);
     // A hill hides the building there, and its roof with it.
-    if (!front && pick(ray, all)) return false;
+    if (!front && pick(ray, all)) return null;
     const roof = roofPaint.under(ray, front, front?.id ? all.filter((s) => s.id === front.id) : undefined);
-    if (!front && roof === null) return false;
-    select(null);
-    roofPaint.choose(roof);
-    onRoof?.({ roof, building: front?.id ? { id: front.id, facts: facts[front.id] ?? {}, edit: edits.buildings[front.id] } : null });
-    return true;
+    if (!front && roof === null) return null;
+    return () => {
+      select(null);
+      roofPaint!.choose(roof);
+      onRoof?.({ roof, building: front?.id ? { id: front.id, facts: facts[front.id] ?? {}, edit: edits.buildings[front.id] } : null });
+    };
   };
-  /** Chooses roadworks or a jam at a spot on the screen, in pixels. Its sign lies over everything else. */
+  /** For roadworks or a jam at a spot on the screen, in pixels. Its sign lies over everything else. */
   const chooseRoad = (px: number, py: number, slack: number) => {
     const id = road?.under(px, py, camera, width, height, slack);
-    if (!id) return false;
-    select(null);
-    onRoad?.(road!.choose(id));
-    return true;
+    return id ? () => { select(null); onRoad?.(road!.choose(id)); } : null;
   };
-  /** Chooses the route or the junction at a spot on the screen, in pixels, while routes show, unless a building stands in front of it. */
+  /** For the route or the junction at a spot on the screen, in pixels, while routes show, unless a building stands in front of it. */
   const chooseTrail = (px: number, py: number, slack: number) => {
     const what = trails?.under(px, py, camera, width, height, slack);
-    if (!what || (!what.sign && clearAt(px, py) < what.far - 6)) return false;
-    select(null);
-    onTrail?.(trails!.choose(what.id, what.way));
-    return true;
+    if (!what || (!what.sign && clearAt(px, py) < what.far - 6)) return null;
+    return () => { select(null); onTrail?.(trails!.choose(what.id, what.way)); };
   };
-  /** Chooses a dustcart or a street of its tour at a spot on the screen, in pixels, unless a building stands in front of the street. */
+  /** For a dustcart or a street of its tour at a spot on the screen, in pixels, unless a building stands in front of the street. */
   const chooseRound = (px: number, py: number, slack: number) => {
     const what = rounds?.under(px, py, camera, width, height, slack);
-    if (!what || (!what.dot && clearAt(px, py) < what.far - 6)) return false;
-    select(null);
-    onRound?.(rounds!.choose(what.tap));
-    return true;
+    if (!what || (!what.dot && clearAt(px, py) < what.far - 6)) return null;
+    return () => { select(null); onRound?.(rounds!.choose(what.tap)); };
   };
   /** Where a ray meets the ground, and how far away that is, or null when it never does. */
   const groundUnder = (ray: THREE.Ray) => {
@@ -640,19 +630,18 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     for (let i = 0; i < 12; i++) { const t = (above + below) / 2; ray.at(t, p); if (p.y <= city.ground(p.x, p.z)) below = t; else above = t; }
     return { x: p.x, z: p.z, far: below };
   };
-  /** Chooses the counted street or the field at a spot on the screen, from -1 to 1 each way, unless something stands in front of it. `slack` is how many pixels a tap may miss a street by. */
+  /** For the counted street or the field at a spot on the screen, from -1 to 1 each way, unless something stands in front of it. `slack` is how many pixels a tap may miss a street by. */
   const chooseGround = (x: number, y: number, slack: number) => {
     // On an old map or photo, neither of them is to be seen.
-    if ((!fields && !streets && !flood?.level) || olden?.year) return false;
+    if ((!fields && !streets && !flood?.level) || olden?.year) return null;
     const p = groundUnder(rayAt(x, y));
-    if (!p) return false;
-    if (flood?.level) { flood.choose(true); onFlood?.({ at: latLon(p.x, p.z), depth: flood.at(p) }); return true; }
+    if (!p) return null;
+    if (flood?.level) return () => { flood!.choose(true); onFlood?.({ at: latLon(p.x, p.z), depth: flood!.at(p) }); };
     // From high above, a street is thinner than a finger, but a field beside it should still be easy to hit.
     const street = streets?.at(p.x, p.z, Math.min(40, 6 + (slack * 2 * Math.tan((camera.fov * Math.PI) / 360) * p.far) / height)) ?? null;
-    if (street !== null) { onStreet?.(streets!.choose(street)); wake(); return true; }
+    if (street !== null) return () => { onStreet?.(streets!.choose(street)); wake(); };
     const field = fields?.at(p.x, p.z);
-    if (fields && field) onField?.(fields.choose(field));
-    return Boolean(field);
+    return field ? () => { onField?.(fields!.choose(field)); } : null;
   };
   /** Whether a page has colors over the whole land. The fields are plain like the photo below them, because ripe crops have colors like theirs. */
   const plain = () => Boolean(laid || dyed);
@@ -668,59 +657,56 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   const spotUnder = (ray: THREE.Ray) => { const below = groundUnder(ray), far = clearFor(ray, everySolid()); if (far >= (below?.far ?? Infinity)) return below; const { x, z } = ray.at(far + 2, new THREE.Vector3()); return { x, z, far }; };
   /** While a page has colors over the whole land, a tap asks for the spot. */
   const chooseWash = (px: number, py: number) => {
-    if (!wash?.on) return false;
+    if (!wash?.on) return null;
     const p = spotUnder(rayFrom(px, py));
-    select(null);
-    if (p) { const at = latLon(p.x, p.z); wash.choose(at); onWash?.(at); }
-    return true;
+    return () => { select(null); if (p) { const at = latLon(p.x, p.z); wash!.choose(at); onWash?.(at); } };
   };
   /** While a page has areas over the city, a tap asks for the area whose color people see there, on the ground, on a house or on its column. */
   const chooseArea = (px: number, py: number, slack: number) => {
-    if (!overlay?.on) return false;
+    if (!overlay?.on) return null;
     const all = overlay.tapped(px, py, camera, width, height, rayFrom(px, py), spotUnder, metersOf(slack)), area = all[0] ?? null;
-    select(null);
-    overlay.choose(area);
-    onArea?.(area, all);
-    return true;
+    return () => { select(null); overlay!.choose(area); onArea?.(area, all); };
   };
-  /** Tells the page which of its things people tapped, unless a building stands in front of it. */
+  /** For one of the things that the page named, unless a building stands in front of it. */
   const chooseThing = (px: number, py: number, slack: number) => {
-    if (!posts.length || !onThing) return false;
+    if (!posts.length || !onThing) return null;
     const ray = rayFrom(px, py), hit = postUnder(ray, posts.map(({ at, tall, wide }) => { const [x, z] = spotOf(at); return { x, z, low: city.surface(x, z), tall, wide }; }), metersOf(slack));
-    if (!hit || clearFor(ray, everySolid()) < hit.far - 3) return false;
-    select(null);
-    onThing(hit.i);
-    return true;
+    if (!hit || clearFor(ray, everySolid()) < hit.far - 3) return null;
+    return () => { select(null); onThing(hit.i); };
   };
-  /** Chooses the pillar at a spot on the screen, in pixels, unless a building stands in front of it. */
+  /** For the pillar at a spot on the screen, in pixels, unless a building stands in front of it. */
   const choosePillar = (px: number, py: number, slack: number) => {
     const what = pillars?.under(px, py, camera, width, height, slack);
-    if (!what || clearAt(px, py) < what.far - 3) return false;
-    select(null);
-    take(pillars!, what.id, onPillar);
-    return true;
+    if (!what || clearAt(px, py) < what.far - 3) return null;
+    return () => { select(null); take(pillars!, what.id, onPillar); };
   };
   const animalFacts = ({ x, z, view, ...animal }: import("./fauna.ts").Animal): AnimalFacts => ({ ...animal, at: latLon(x, z), facing: (((view * 180) / Math.PI) % 360 + 360) % 360 }), tellAnimal = (animal: import("./fauna.ts").Animal | null) => onAnimal?.(animal && animalFacts(animal));
   const takePlane = (id: string) => { if (outlook) return; letGo(); take(planes!, id, onPlane); watches = true; };
-  /** Chooses the aircraft at a spot on the screen, in pixels, unless a building stands in front of it. */
+  /** For the aircraft at a spot on the screen, in pixels, unless a building stands in front of it. */
   const choosePlane = (px: number, py: number, slack: number) => {
     const what = planes?.under(px, py, camera, width, height, slack);
-    if (!what || clearAt(px, py) < what.far) return false;
-    takePlane(what.id);
-    return true;
+    return what && clearAt(px, py) >= what.far ? () => takePlane(what.id) : null;
   };
-  /** Chooses the animal at a spot on the screen, in pixels, unless a building stands in front of it. */
+  /** For the animal at a spot on the screen, in pixels, unless a building stands in front of it. */
   const chooseAnimal = (px: number, py: number, slack: number) => {
     const what = fauna?.under(px, py, camera, width, height, slack);
-    if (!what || clearAt(px, py) < what.far - 1) return false;
-    select(null);
-    take(fauna!, what.id, tellAnimal);
-    return true;
+    if (!what || clearAt(px, py) < what.far - 1) return null;
+    return () => { select(null); take(fauna!, what.id, tellAnimal); };
   };
   /** Everything besides buildings and the ground that a tap can choose, what counts first at the front, with how many pixels a mouse and a finger may miss it by. */
   const small = [[chooseThing, 3, 9], [choosePillar, 3, 9], [choosePlane, 6, 16], [chooseBus, 3, 10], [chooseRoad, 2, 8], [chooseRound, 4, 11], [chooseTrail, 4, 11], [chooseCharging, 3, 9], [chooseTall, 4, 10], [chooseSolar, 3, 9]] as const;
-  /** Chooses an animal, an area, something small or a roof at a spot on the screen, in pixels, if there is any. An animal is only there up close, so it counts before the area that it stands in. */
-  const chooseSmall = (px: number, py: number, slackOf: (mouse: number, finger: number) => number) => !olden?.year && (chooseAnimal(px, py, slackOf(4, 12)) || chooseArea(px, py, slackOf(3, 9)) || chooseWash(px, py) || small.some(([choose, mouse, finger]) => choose(px, py, slackOf(mouse, finger))) || chooseRoof(px, py));
+  /** For an animal, an area, something small or a roof at a spot on the screen, in pixels, if there is any. An animal is only there up close, so it counts before the area that it stands in. The card of a bus or a stop closes when people tap something else. */
+  const chooseSmall = (px: number, py: number, slackOf: (mouse: number, finger: number) => number): (() => void) | null => {
+    if (olden?.year) return null;
+    let does = chooseAnimal(px, py, slackOf(4, 12)) ?? chooseArea(px, py, slackOf(3, 9)) ?? chooseWash(px, py);
+    for (const [at, mouse, finger] of small) {
+      if (does) break;
+      does = at(px, py, slackOf(mouse, finger));
+      if (does && at === chooseBus) return does;
+    }
+    does ??= chooseRoof(px, py);
+    return does && (() => { busInfo?.close(); does!(); });
+  };
   /** The side to look from: open country far below, and not much of a turn. A cliff shows its face there, and a fall its whole drop. */
   const facing = (x: number, z: number, distance: number) => {
     const at = new THREE.Vector3(x, city.ground(x, z) + 12, z), eye = new THREE.Vector3();
@@ -1459,7 +1445,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   };
 
   const fingers = new Map<number, [number, number]>();
-  let walked = 0, doing: "tilt" | "pinch" | null = null, began: [number, number][] = [];
+  let walked = 0, doing: "tilt" | "pinch" | "tap" | null = null, began: [number, number][] = [];
   const two = () => { const [a, b] = [...fingers.values()]; return { gap: Math.hypot(a[0] - b[0], a[1] - b[1]), lean: Math.atan2(b[1] - a[1], b[0] - a[0]) }; };
   /** Slides the map with the pointer, so the ground stays under it. */
   const slide = (dx: number, dy: number) => {
@@ -1495,7 +1481,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     closest, get farthest() { return widest; }, up, ground: groundAt, stance, go: (to) => { goTo(to); nudge(); }, things: standing,
     found: ([px, py] = [width / 2, height * 0.6]) => meantAt(px, py),
     chosen: () => { const spot = chosenSpot(), v = spot?.clone().project(camera); return v && v.z < 1 && Math.abs(v.x) < 0.85 && Math.abs(v.y) < 0.85 ? spot : null; },
-  }) : null;
+  }) : null, taps = closest ? tapsOf() : null;
   /** Goes `by` times as far away, toward or away from a spot on the screen, in pixels. The bus and the person that the view follows stay in its middle. */
   const zoomBy = (by: number, at?: [px: number, py: number], twist = 0) => {
     if (shaft?.inside) return shaft.zoom(by);
@@ -1507,10 +1493,34 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   const turnBy = (dx: number, dy: number) => { if (shaft?.inside) shaft.drag(dx, dy, height); else { goal.angle -= dx * 0.006; goal.rise += dy * 0.005; } };
   /** The find in the wall of the shaft that someone points at. */
   const findUnder = (e: PointerEvent) => { const r = view.getBoundingClientRect(); return shaft?.find(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2) ?? null; };
+  /** Zooms toward the spot where the only finger came down. */
+  const tapZoom = (by: number, [x, y]: [number, number]) => { const r = view.getBoundingClientRect(); zoomBy(by, [x - r.left, y - r.top]); };
+  /** Whether a tap on the map chooses nothing right now. */
+  const deaf = () => Boolean(outlook || framing || vehicle?.frame);
+  /** What a tap on the map is for: it chooses whatever is under it right now. */
+  const meantBy = (e: PointerEvent): (() => void) | null => {
+    if (deaf()) return null;
+    if (shaft?.inside) { const find = findUnder(e); return find ? () => onFind?.(find) : null; }
+    const slackOf = (mouse: number, finger: number) => (e.pointerType === "mouse" ? mouse : finger), name = idUnder(e, slackOf(2, 9));
+    if (name) return () => { busInfo?.close(); choose(name); };
+    if (bare()) return () => choose(null);
+    const r = view.getBoundingClientRect(), small = chooseSmall(e.clientX - r.left, e.clientY - r.top, slackOf);
+    if (small) return small;
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), camera);
+    const first = pick(ray.ray, solids()), hit = first?.id ?? null;
+    if (!hit && next) {
+      // A tap on the city next door goes there first.
+      const { origin: o, direction: d } = ray.ray, k = d.y < 0 ? (look.y - aloft - o.y) / d.y : 0, x = o.x + d.x * k, z = o.z + d.z * k;
+      if (k > 0 && k < 6000 && next.owner(x, z)) return () => { busInfo?.close(); Object.assign(goal, { x, z }); nudge(); };
+    }
+    const below = first ? null : chooseGround(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2, slackOf(3, 9));
+    return () => { busInfo?.close(); choose(hit); below?.(); };
+  };
   /** A finger that stays down after a tilt doesn't drag the map. */
   const lift = (e: PointerEvent) => { fingers.delete(e.pointerId); began = [...fingers.values()]; if (!fingers.size || doing !== "tilt") doing = null; };
   const on = {
-    pointerdown: (e: PointerEvent) => { if (steered() || outlook) return; if (!fingers.size) walked = 0; else walked = 99; fingers.set(e.pointerId, [e.clientX, e.clientY]); began = [...fingers.values()]; doing = null; view.setPointerCapture(e.pointerId); view.style.cursor = "grabbing"; },
+    pointerdown: (e: PointerEvent) => { if (steered() || outlook) return; if (!fingers.size) walked = 0; else walked = 99; fingers.set(e.pointerId, [e.clientX, e.clientY]); began = [...fingers.values()]; doing = fingers.size === 1 && e.pointerType === "touch" && taps?.second([e.clientX, e.clientY]) ? "tap" : null; if (doing) closer?.begin(); view.setPointerCapture(e.pointerId); view.style.cursor = "grabbing"; },
     pointermove: (e: PointerEvent) => {
       const was = fingers.get(e.pointerId);
       if (!was) { if (e.pointerType === "mouse") view.style.cursor = (shaft?.inside ? findUnder(e) : nameUnder(e, 2)) ? "pointer" : "grab"; return; }
@@ -1539,7 +1549,9 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
         }
       } else if (fingers.size === 1 && doing !== "tilt") {
         fingers.set(e.pointerId, [e.clientX, e.clientY]);
-        if (e.buttons & 2 || e.metaKey || e.shiftKey || e.ctrlKey) turnBy(dx, dy);
+        // Whoever keeps the finger down after a quick tap zooms with it: down comes closer, as on other maps.
+        if (doing === "tap") tapZoom(Math.exp(-dy * 0.008), began[0]);
+        else if (e.buttons & 2 || e.metaKey || e.shiftKey || e.ctrlKey) turnBy(dx, dy);
         else slide(dx, dy);
       }
       nudge();
@@ -1547,27 +1559,17 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     pointerup: (e: PointerEvent) => {
       // Pressed on another map, such as the last city, so it isn't a tap on this one.
       if (!fingers.has(e.pointerId)) return;
+      const twice = doing === "tap";
       lift(e);
       if (steered() || outlook) return;
       view.style.cursor = "grab";
       // A drag never counts as a tap.
-      if (walked > 8 || fingers.size || e.button || framing || vehicle?.frame) return;
-      if (shaft?.inside) { const find = findUnder(e); if (find) onFind?.(find); return; }
-      const slackOf = (mouse: number, finger: number) => (e.pointerType === "mouse" ? mouse : finger), name = idUnder(e, slackOf(2, 9));
-      if (name) { busInfo?.close(); return choose(name); }
-      if (bare()) return choose(null);
-      const r = view.getBoundingClientRect();
-      if (chooseSmall(e.clientX - r.left, e.clientY - r.top, slackOf)) return;
-      const ray = new THREE.Raycaster();
-      ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), camera);
-      const first = pick(ray.ray, solids()), hit = first?.id ?? null;
-      if (!hit && next) {
-        // A tap on the city next door goes there first.
-        const { origin: o, direction: d } = ray.ray, k = d.y < 0 ? (look.y - aloft - o.y) / d.y : 0, x = o.x + d.x * k, z = o.z + d.z * k;
-        if (k > 0 && k < 6000 && next.owner(x, z)) { Object.assign(goal, { x, z }); return nudge(); }
-      }
-      choose(hit);
-      if (!first) chooseGround(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2, slackOf(3, 9));
+      if (walked > 8 || fingers.size || e.button) return;
+      const at: [number, number] = [e.clientX, e.clientY];
+      // Each further quick tap zooms once more.
+      if (twice) { tapZoom(0.5, at); return taps?.tap(at, () => {}); }
+      const does = meantBy(e), means = () => { if (!deaf()) does?.(); onTap?.(); };
+      if (taps && e.pointerType === "touch") taps.tap(at, means); else means();
     },
     pointercancel: (e: PointerEvent) => lift(e),
     contextmenu: (e: Event) => e.preventDefault(),
@@ -1585,6 +1587,9 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     },
   };
   for (const [name, f] of Object.entries(on)) view.addEventListener(name, f as EventListener);
+  // Whoever goes on to a button of the page doesn't tap the map again.
+  const beyond = (e: Event) => { if (e.target !== view) taps?.settle(); };
+  addEventListener("pointerdown", beyond, true);
   let rolled = { at: -Infinity, x: 0, y: 0 };
   view.addEventListener("wheel", (e) => {
     e.preventDefault();
@@ -1607,6 +1612,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     disposed = true;
     entering++;
     cancelLanding();
+    taps?.stop();
+    removeEventListener("pointerdown", beyond, true);
     buildingStream?.dispose();
     finishingStream?.dispose();
     clearTimeout(shadeTimer);
@@ -1836,6 +1843,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       reportError();
       wake();
     },
+    /** What the fingers on the map do right now: zoom and turn it, tilt it, or zoom it with one finger after a quick tap. Null while they push it, and without any. */
+    get gesture() { return doing; },
     zoom(by: number) { zoomBy(by); },
     turn() { if (shaft?.inside) return shaft.turn(Math.PI / 4, 0); goal.angle += Math.PI / 4; nudge(); },
     tilt() { if (shaft?.inside) return shaft.tilt(); goal.rise = goal.rise > 0.9 ? home.rise : goal.rise > 0.5 ? 1.3 : 0.7; nudge(); },
@@ -1894,10 +1903,13 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       const name = idUnder({ clientX: r.left + px, clientY: r.top + py }, 6);
       if (name) { choose(name); return true; }
       // Under colors over the whole land a tap always asks for theirs, also where there are none. Only an animal comes before them.
-      if (chooseSmall(px, py, () => 6)) { const over = [overlay, wash].find((l) => l?.on); return !over || over.chosen !== null || Boolean(fauna?.chosen); }
-      const hit = under(x, y);
+      const does = chooseSmall(px, py, () => 6);
+      if (does) { does(); const over = [overlay, wash].find((l) => l?.on); return !over || over.chosen !== null || Boolean(fauna?.chosen); }
+      const hit = under(x, y), below = hit ? null : chooseGround(x, y, 6);
+      busInfo?.close();
       choose(hit);
-      return hit !== null || chooseGround(x, y, 6);
+      below?.();
+      return Boolean(hit ?? below);
     },
     /** While someone frames a photo, no names stand over the city, taps choose nothing, and what was chosen is let go. */
     framing(on: boolean) { framing = on; if (on) letGo(); wake(); },
@@ -2320,6 +2332,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     },
     /** The time of day of the traffic, in seconds after midnight, and how many vehicles are on the streets. With a number, the time is set to it first, for pictures and tests. Null where nothing was counted. */
     trafficAt(clock?: number) { const at = city.trafficClock(clock); if (clock !== undefined) wake(); return at === null ? null : { clock: at, vehicles: city.trafficState.filter((c) => c.seen).length }; },
+    /** What closes the card of a stop or a bus, or null while none is open. */
+    busCard: () => (busInfo?.what ? busInfo.close : null),
     /** Every bus that is out right now. With a number, the timetable's clock is set to it first, in seconds after midnight, for pictures and tests. */
     buses(clock?: number, pace?: number) { if (!buses) return null; const at = buses.clock(clock, pace); wake(); return { clock: at, buses: buses.buses(), lines: buses.lines(), open: (what: import("./buses.ts").What) => { busInfo?.open(what); }, enter: () => busInfo?.enter() ?? false, stops: buses.file.stops.map((s, i) => ({ stop: i, name: s.name, letter: s.letter })) }; },
     /** What people can get into around a spot, at most `reach` meters away: the next train of each route and the next bus of each line, with where they go and when they leave there, in seconds after midnight, and the motorways, with the way that their cars go, as a compass direction. */

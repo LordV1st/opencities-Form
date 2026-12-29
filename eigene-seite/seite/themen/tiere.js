@@ -22,7 +22,7 @@ const poseOf = (city, here) => closeOf(here, city.knoll(here.at), upright());
 
 /** Animals that people reported in Oelde. Each can be turned around on its own, with its parts explained. They also live on the map, in made-up places, and can be tapped there while the theme is off. */
 export const tiere = {
-  id: "tiere", name: "Tiere", short: "Tiere", group: "energie", icon: "i-paw", color: "#5a4b9a", roomy: true,
+  id: "tiere", name: "Tiere", group: "erleben", icon: "i-paw", color: "#5a4b9a", roomy: true,
   line: "Zwölf Tiere aus Oelde in 3D", words: ["Tier", "Tierwelt", "Wildtiere", "Säugetiere", "Vögel", "Vogel", "Insekten", "Insekt", "Artenvielfalt", "Fauna", "GBIF"], layer: "city", taps: ["onArea", "onAnimal"],
   async on(city) { on = true; await Promise.all([wanted(), drawn()]); if (on) await lay(city); },
   off(city) { on = false; kind = "alle"; one = null; void city.areas({ list: null }); void city.border({ on: false }); },
