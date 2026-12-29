@@ -29,7 +29,7 @@ export function roomOf({ renderer, small, still, file }: Host) {
   const keep = <T extends { dispose(): void }>(o: T) => { trash.add(o); return o; };
   scene.background = new THREE.Color(0, 0, 0);
 
-  const texturesOf = (m: THREE.MeshStandardMaterial) => [m.map, m.normalMap, m.roughnessMap, m.metalnessMap, m.aoMap].filter((t) => t !== null && t !== undefined);
+  const texturesOf = (m: THREE.MeshStandardMaterial) => [m.map, m.normalMap, m.roughnessMap, m.metalnessMap, m.aoMap, m.emissiveMap].filter((t) => t !== null && t !== undefined);
   /** Gives everything in a group back to the graphics chip, except what the room keeps to the end. */
   const drop = (group: THREE.Object3D) => {
     const free = (o: { dispose(): void }) => { if (!trash.has(o)) o.dispose(); };
@@ -92,6 +92,8 @@ export function roomOf({ renderer, small, still, file }: Host) {
       goal.yaw += Math.atan2(Math.sin(yaw - goal.yaw), Math.cos(yaw - goal.yaw)); goal.pitch = pitch; goal.zoom = 1;
       if (still) { eye.yaw = goal.yaw; eye.pitch = pitch; zoom = 1; }
     },
+    /** Keeps the eye on something that moves, and leaves the lens to whoever zooms. */
+    follow(yaw: number, pitch: number) { goal.yaw += Math.atan2(Math.sin(yaw - goal.yaw), Math.cos(yaw - goal.yaw)); goal.pitch = clamp(pitch, -STEEP, STEEP); },
     /** Where the middle of the picture is, from 0 at the top to 1 at the bottom, for a page that covers a part of it. */
     place(at: number) { middle = at; },
     /** Moves the eye on. Whoever wants less motion sees each view at once. */

@@ -244,10 +244,12 @@ def flat(ob, margin):
     bpy.context.scene.tool_settings.use_uv_select_sync = False
 
 
-def dressed(high, budget, size, name, paint, rough, shade=0.55, reach=0.003, fine=None, grit=0.0004, groom=0):
-    """A light copy of a finely modeled part. `paint(p, n)` gives the color of every spot, and with hair also its length and way. With `groom`, single hairs are baked into its pictures: 1 for hair like that of a deer, and less for finer hair."""
+def dressed(high, budget, size, name, paint, rough, shade=0.55, reach=0.003, fine=None, grit=0.0004, groom=0, trim=None):
+    """A light copy of a finely modeled part. `trim(low)` may put its corners right before it gets its pictures. `paint(p, n)` gives the color of every spot, and with hair also its length and way. With `groom`, single hairs are baked into its pictures: 1 for hair like that of a deer, and less for finer hair."""
     low = light(high, budget, fine, grit)
     low.name = name
+    if trim:
+        trim(low)
     flat(low, 0.005)
     if not high.data.materials:
         high.data.materials.append(material(f"{name}-plain", 1)[0])

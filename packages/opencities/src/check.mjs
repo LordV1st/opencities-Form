@@ -864,7 +864,7 @@ export function checkPlace(folder) {
   const bad = [], look = [], say = (where, m) => bad.push(`${where}: ${m}`), read = (f) => JSON.parse(readFileSync(join(folder, f), "utf8"));
   let place, scene, size = 0;
   for (const f of readdirSync(folder)) {
-    if (f === "buildings" || f === "businesses" || f === "bridges" || f === "models" || f === "near" || f === "extras" || f === "flood" || f === "shaft" || f === ".DS_Store") continue;
+    if (f === "buildings" || f === "businesses" || f === "bridges" || f === "models" || f === "near" || f === "extras" || f === "flood" || f === "shaft" || f === "dive" || f === ".DS_Store") continue;
     // Written for people, and never downloaded by the site.
     if (NOTES.test(f)) { if (statSync(join(folder, f)).size > 40_000) say(f, "is over 40 KB. Keep only what the next person needs"); continue; }
     if (!FILES.test(f)) say(f, "isn't a file we use. Places hold data only, never code");
