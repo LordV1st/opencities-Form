@@ -258,7 +258,8 @@ fill.TEILEN = [
   `<meta property="og:title" content="Oelde erkunden">`, `<meta property="og:description" content="Oelde als 3D-Karte, von oben und zu Fuß.">`, `<meta property="og:type" content="website">`, `<meta property="og:locale" content="de_DE">`,
   ...(url ? [`<meta property="og:url" content="${safe(url)}/">`, `<meta property="og:image" content="${safe(url)}/teilen.jpg">`, `<meta name="twitter:card" content="summary_large_image">`, `<link rel="canonical" href="${safe(url)}/">`] : []),
   // The code that runs before the first picture, and what it asks for itself.
-  ...[...new Set([entry, ...outputs.flatMap(([file, o]) => (["helper", "water", "flows"].some((name) => Object.keys(o.inputs).some((f) => f.endsWith(`engine/${name}.ts`))) ? [file] : []))].flatMap((file) => [...(file === entry ? [] : [file]), ...metafile.outputs[file].imports.filter((i) => i.kind === "import-statement").map((i) => i.path)]))].map((file) => `<link rel="modulepreload" href="./${short(file)}">`),
+  ...[...new Set(outputs.filter(([file, o]) => file === entry || [o.entryPoint, ...Object.keys(o.inputs)].some((f) => /engine\/(helper|water|flows)\.ts$/.test(f)))
+    .flatMap(([file, o]) => [file, ...o.imports.filter((i) => i.kind === "import-statement").map((i) => i.path)]))].filter((file) => file !== entry).map((file) => `<link rel="modulepreload" href="./${short(file)}">`),
   // The map waits for these. Without this line it asks for them only after its own code and place.json are here.
   ...["place.json", "edits-light.json", place.finer && "relief.json", place.squares?.packed && `squares/${place.squares.made}/base-packed.json`, place.water && "water.json", place.traffic && "traffic.json"].filter(Boolean).map((f) => `<link rel="preload" as="fetch" crossorigin href="./${PLACE}/${f}">`),
 ].join("\n");

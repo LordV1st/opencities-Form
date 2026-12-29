@@ -146,12 +146,10 @@ export function bringIn({ spots, load, steps, small, first = [], eye, gone: clos
   };
   /** Builds whichever of these has arrived, nearest first, instead of waiting for one that is still on its way. */
   const asTheyArrive = async (list: (readonly [number, Spot])[]) => {
-    const left = new Set(list), here = new Set<Spot>();
-    let arrived = () => {};
-    for (const [, s] of list) void coming.get(s)!.then(() => { here.add(s); arrived(); });
+    const left = new Set(list);
     while (left.size && !over()) {
-      const s = [...left].find(([, spot]) => here.has(spot));
-      if (!s) { await new Promise<void>((r) => { arrived = r; }); continue; }
+      // Of those that are here already, the race gives the first in the list.
+      const s = await Promise.race([...left].map((s) => coming.get(s[1])!.then(() => s)));
       left.delete(s);
       await one(s);
     }

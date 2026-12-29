@@ -27,11 +27,11 @@ export const ROOM = { small: { triangles: 140_000, bytes: 45e6 }, large: { trian
 const GUESS = { small: { triangles: 45_000, bytes: 8e6 }, large: { triangles: 120_000, bytes: 50e6 } };
 /** How far away a landmark seems for its size, in meters: a church 200 m away looks as large as a house at half of that, and matters more than a shed next to the house. */
 export const looks = (far: number, { x, y, z }: { x: number; y: number; z: number }) => (far * 40) / Math.min(80, Math.max(10, (y + Math.max(x, z)) / 2));
-/** What is out of the picture counts as this many times as far away. Over the map, what stands behind the camera is often closer than what people look at, and would take all the room. With more than this, a house beside someone on foot would close whenever they turn around, and two at the edge of the picture could keep taking each other's place. */
-const BEHIND = 2;
+/** What is open counts as this many times closer. What is out of the picture counts as `BEHIND` times as far away: over the map, what stands behind the camera is often closer than what people look at, and would take all the room. `BEHIND` has to stay below `STAYS` times `STAYS`, or a house at the edge of the picture could keep trading places with another, and one beside someone on foot would close whenever they turn around. */
+const STAYS = 1.5, BEHIND = 2;
 /** Which ones get room, what looks largest first. A light one may fit where a heavy one has to wait. One that is open stays until another looks clearly larger, so two never keep taking each other's place. */
 export function chosen<T extends { cost: Cost; far: number; open: boolean }>(all: T[], most: Cost): T[] {
-  const rank = ({ far, open }: T) => (open ? (far - 60) / 1.5 : far);
+  const rank = ({ far, open }: T) => (open ? (far - 60) / STAYS : far);
   let { triangles, bytes } = most;
   return [...all].sort((a, b) => rank(a) - rank(b)).filter(({ cost }) => {
     if (cost.triangles > triangles || cost.bytes > bytes) return false;
@@ -70,7 +70,7 @@ export function readNear(file: ArrayBuffer) {
 /** Swaps a landmark's plain shape for its detailed one while the view is close, one download at a time. `spots` may grow as more of the map arrives. `astc` names the landmarks whose picture this phone gets packed. */
 export function nearby(spots: Spot[], folder: string, host: Host, wake: () => void, astc = new Set<string>()) {
   const shown = new Map<number, Shown>(), failed = new Set<number>(), eye = new THREE.Vector3(), device = host.small ? "small" : "large", costs = new Map<number, Cost>(), view = new THREE.Frustum(), size = new THREE.Vector3(), sight = new THREE.Matrix4(), /** Where the last look around found nothing more to load. */ calm = new THREE.Vector3(NaN, NaN, NaN), /** Which way the view went when it last turned. */ facing = new THREE.Quaternion();
-  let loading: { spot: Spot; stop: AbortController } | null = null, gone = false, stale = 0, known = 0, turned = 0, rest: ReturnType<typeof setTimeout> | undefined;
+  let loading: { spot: Spot; stop: AbortController } | null = null, gone = false, stale = 0, known = 0, /** Runs while the view turns. */ turning: ReturnType<typeof setTimeout> | undefined;
   const away = (s: Spot) => s.box.distanceToPoint(eye);
   // A long building fills more of the screen, so its detail shows from farther away.
   const longest = (s: Spot) => Math.max(...s.box.getSize(size).toArray()), reach = (s: Spot) => NEAR + longest(s) * 0.25;
@@ -193,15 +193,18 @@ export function nearby(spots: Spot[], folder: string, host: Host, wake: () => vo
       view.setFromProjectionMatrix(sight.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
       for (const s of [...shown.values()]) if (away(s.spot) > GONE) drop(s);
       if (loading && away(loading.spot) > GONE) { loading.stop.abort(); loading = null; }
-      if (facing.angleTo(camera.quaternion) > TURN) { facing.copy(camera.quaternion); calm.setX(NaN); turned = performance.now(); }
+      if (facing.angleTo(camera.quaternion) > TURN) {
+        facing.copy(camera.quaternion);
+        calm.setX(NaN);
+        clearTimeout(turning);
+        // The picture may stand still by then, so this asks for another one.
+        turning = setTimeout(() => { turning = undefined; calm.setX(NaN); wake(); }, REST);
+      }
       // While nothing changes, a look around every two meters is enough.
       if (!loading && !(calm.distanceTo(eye) < 2 && known === spots.length)) {
         // Of those that will stay, the ones on the screen come first.
         const all = worth(), wait = all.filter((o) => !o.open), next = wait.find(({ spot }) => view.intersectsBox(spot.box)) ?? wait[0];
-        clearTimeout(rest);
-        // The picture may stand still by then, so this asks for another one.
-        if (next && turned + REST > performance.now() && crowded(next.spot)) rest = setTimeout(wake, REST);
-        else if (next && fits(next.spot, all)) void load(next.spot);
+        if (next && !(turning && crowded(next.spot)) && fits(next.spot, all)) void load(next.spot);
         else { calm.copy(eye); known = spots.length; }
       }
       if (stale && (!loading || performance.now() - stale > SETTLED)) { stale = 0; host.shade(); }
@@ -212,6 +215,6 @@ export function nearby(spots: Spot[], folder: string, host: Host, wake: () => vo
     status: () => [...shown.values()].map(({ spot, cost }) => ({ name: spot.name, away: away(spot), ...cost })),
     /** Draws each landmark's own shadow and its averages again after the graphics chip lost them. Without the shadow, all of its walls stand in the shade. */
     restore() { for (const { own } of shown.values()) own?.sun.set(0, 0, 0); },
-    dispose() { gone = true; clearTimeout(rest); loading?.stop.abort(); for (const s of [...shown.values()]) drop(s); shade.dispose(); page.geometry.dispose(); page.material.dispose(); },
+    dispose() { gone = true; clearTimeout(turning); loading?.stop.abort(); for (const s of [...shown.values()]) drop(s); shade.dispose(); page.geometry.dispose(); page.material.dispose(); },
   };
 }

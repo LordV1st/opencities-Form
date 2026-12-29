@@ -44,14 +44,13 @@ test("buildings that open one after the other get new shadows once, and again wh
 /** A phone among buildings of 80,000 triangles, so only one of them has room for its detail. Each is [number, east, south, how wide, how tall]. */
 function phone(t, buildings) {
   t.mock.timers.enable({ apis: ["setTimeout"] });
-  let now = 1000, woken = 0;
-  t.mock.method(performance, "now", () => now);
+  let woken = 0;
   const camera = new THREE.PerspectiveCamera(55, 1.5, 0.3, 2000), open = new Set(), loads = [], size = (w, h) => new THREE.Vector3(w, h, 10);
   const spots = buildings.map(([index, x, z, w, h]) => { const at = new THREE.Vector3(x, 0, z); return { index, name: String(index), at, box: new THREE.Box3().setFromCenterAndSize(at, size(w, h)), sections: { get: async () => { loads.push(index); return []; }, triangles: 80_000, known: 0 } }; });
   const near = nearby(spots, "", { small: true, skin: { defines: {}, uniforms: { uSun: { value: new THREE.Vector3(0, 1, 0) } } }, swap() {}, sections: (i) => { open.add(i); return () => open.delete(i); }, shade() {} }, () => woken++);
   t.after(() => near.dispose());
   /** Draws a picture so many milliseconds later, facing so many degrees to the left of north. */
-  const look = async (degrees, ms) => { camera.rotation.y = (degrees * Math.PI) / 180; now += ms; t.mock.timers.tick(ms); near.step(null, camera); await new Promise((done) => setImmediate(done)); };
+  const look = async (degrees, ms) => { camera.rotation.y = (degrees * Math.PI) / 180; t.mock.timers.tick(ms); near.step(null, camera); await new Promise((done) => setImmediate(done)); };
   return { spots, open, loads, look, woken: () => woken };
 }
 const ahead = [1, 0, -200, 60, 40], behind = [2, 0, 140, 60, 40];
@@ -77,8 +76,7 @@ test("nothing makes room while people turn quickly, and a map that stands still 
 });
 test("someone who turns slowly sees detail without having to stop", async (t) => {
   const { open, look } = phone(t, [ahead, [2, 0, 200, 60, 40]]);
-  for (let i = 0; i <= 90; i++) await look(i, 100);
-  for (let i = 90; i <= 180; i++) await look(i, 100);
+  for (let i = 0; i <= 180; i++) await look(i, 100);
   assert.deepEqual([...open], [2]);
 });
 test("a building that comes and goes at the edge of the picture doesn't keep trading places with another", async (t) => {

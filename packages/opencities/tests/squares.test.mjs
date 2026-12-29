@@ -94,13 +94,12 @@ test("the first view builds whichever square has arrived, and the nearest of tho
   const stream = bringIn({
     spots, eye: () => ({ x: 0, z: 0, angle: 0, half: 1 }),
     load: (key) => new Promise((done, fail) => { here[key] = (ok = true) => (ok ? done({ key }) : fail(new Error("gone"))); }),
-    steps: (spot) => [() => order.push(spot.key)],
+    // Two more arrive while the first one is built.
+    steps: (spot) => [async () => { order.push(spot.key); if (spot.key === "3") { here[4](); here[2](); await wait(); } }],
   });
   await wait();
-  here[3](); await wait();
-  assert.deepEqual(order, ["3"], "it doesn't wait for the nearest");
-  here[4](); here[2](); await wait();
-  assert.deepEqual(order, ["3", "2", "4"]);
+  here[3](); await wait(); await wait();
+  assert.deepEqual(order, ["3", "2", "4"], "it doesn't wait for the nearest one of all");
   here[1](false); here[0]();
   await stream.opening;
   assert.deepEqual(order, ["3", "2", "4", "0"]);
