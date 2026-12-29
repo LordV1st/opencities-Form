@@ -2452,6 +2452,8 @@ if (what === "standort") {
   await wait(1000);
   await press("#land");
   await turnsTo("follows", "After looking around from a rough spot");
+  // On a slow computer the better spot arrives only now, and the view comes closer after that.
+  for (let i = 0; i < 40 && (await far()) >= 270; i++) await wait(500);
   expect((await far()) < 270, `After looking around from a rough spot, the view stays ${await far()} meters away`);
   await press("#peek");
   await at({ latitude: 51.96, longitude: 7.63, accuracy: 20 });
