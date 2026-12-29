@@ -3,6 +3,7 @@ import { aside } from "./aside.ts";
 import { type Ground, leanOf } from "./hills.ts";
 import { readsAstc } from "./ktx2.ts";
 import { handOver, picture } from "./pictures.ts";
+import { sender } from "./send.ts";
 import { sceneryStream, type Scenery } from "./scenery.ts";
 import { sharpGround, type SharpGround } from "./sharp-ground.ts";
 import { treeVariation } from "./scenery-format.mjs";
@@ -172,8 +173,8 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
   const maps = new Map<string, THREE.WebGLRenderTarget>();
   let drawer: THREE.WebGLRenderer | null = null;
   /** Kept for the next time, because the sun moves on several times a second while someone pulls it. */
-  const dark = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
-  owned.push(dark);
+  const dark = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), sending = sender(dark);
+  owned.push(dark, sending);
   /** Draws every building from the sun's side. Nothing else moves, so this runs again only when the time of day changes. */
   const castShadows = (renderer: THREE.WebGLRenderer, reach: number, mapName: string, viewName: string) => {
     const size = Math.min(small ? 2048 : 4096, renderer.capabilities.maxTextureSize), back = reach * 2;
@@ -331,6 +332,8 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
     treesFailed: (x: number, z: number) => streaming?.treesFailed(x, z) ?? false,
     cancelTreesPrep: () => streaming?.cancelTreesPrep(),
     shade,
+    /** Gives the graphics chip what was just built, so the next shadows don't have to send everything out of view at once. */
+    send() { if (drawer && !gone) sending.send(drawer, blocks()); },
     load(renderer: THREE.WebGLRenderer, done: () => void, rest: () => Promise<void>) {
       drawer = renderer;
       shade();
