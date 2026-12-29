@@ -29,7 +29,7 @@ export const cardOf = ({ name, latin, hidden, known, facts: [size], count, last 
 export const inSquare = ({ counts }, animals, one) => {
   const all = animals.filter(({ id }) => counts[id]).map((animal) => ({ animal, n: counts[animal.id] })).sort((a, b) => b.n - a.n), others = all.filter(({ animal }) => animal !== one);
   return {
-    name: one ? `${one.name}: ${times(counts[one.id])}` : all.length === 1 ? "Ein Tier gemeldet" : `${all.length} Tiere gemeldet`,
+    name: one ? `${one.name}: ${times(counts[one.id])}` : all.length === 1 ? "Eine Tierart gemeldet" : `${all.length} Tierarten gemeldet`,
     note: "In diesem Feld von einem Kilometer Länge und Breite.",
     others: others.map(({ animal, n }) => ({ animal, color: colorOf(n), name: animal.name, line: times(n) })),
   };

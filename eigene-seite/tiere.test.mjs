@@ -141,6 +141,8 @@ test("the theme shows one animal or all of them, and says what each color means"
   assert.deepEqual(panel().pictures, []); assert.match(panel().text, /werden geladen/);
   await tiere.on(city);
   assert.deepEqual(panel().pictures.map((p) => p.picture), all.map(({ id }) => `${id}.webp`));
+  // A square counts kinds of animals for several of them, and reports for one.
+  assert.deepEqual(panel().legend.map((l) => l.name), ["1 Tierart im Feld", "2 bis 4 Tierarten im Feld", "5 bis 9 Tierarten im Feld"]);
   // An animal with squares, seen from far enough away that all of them fit.
   const { opens, poseIn } = await tiere.visit(city, "igel");
   assert.equal(opens.animal.id, "igel"); assert.ok(poseIn(room).distance > 3500);
@@ -160,6 +162,6 @@ test("the theme shows one animal or all of them, and says what each color means"
   await new Promise((done) => setTimeout(done));
   assert.deepEqual(panel().pictures.map((p) => p.name), ["Reh", "Igel", "Eichhörnchen"]);
   assert.equal(laid.at(-1), false);
-  assert.equal(tiere.card({ square: { counts: { reh: 1, igel: 2, star: 9 } } }, city, helpers).name, "2 Tiere gemeldet");
+  assert.equal(tiere.card({ square: { counts: { reh: 1, igel: 2, star: 9 } } }, city, helpers).name, "2 Tierarten gemeldet");
   tiere.off(city);
 });

@@ -4,6 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { MONUMENTS } from "../site/scripts/art/oelde-denkmaeler-liste.mjs";
 import { open } from "./rundum.mjs";
+import { pace, shareFor } from "./seite/tempo.js";
 
 const at = (f) => new URL(f, import.meta.url), json = (f) => JSON.parse(readFileSync(at(f), "utf8")), rounds = Object.entries(json("./rundum.json")), files = readdirSync(at("./rundum/")).filter((f) => f.endsWith(".glb"));
 /** The size of a packed model in meters, as [lowest, highest] east, up and south. What stands there many times, such as spines, has no `translation` and is left out. */
@@ -34,4 +35,17 @@ test("the models are packed, light enough for a phone and stand on the ground", 
     assert.deepEqual(model.json.extensionsRequired.filter((name) => name !== "EXT_mesh_gpu_instancing"), ["EXT_meshopt_compression", "EXT_texture_webp", "KHR_mesh_quantization"], `${f}: pack it with rundum.mjs`);
     assert.ok(low > -0.25 && low < 0.02, `${f} starts ${low} m above the ground, and its foot may go down 25 cm`);
   }
+});
+
+test("a window draws less only where drawing itself is what's slow", () => {
+  const asks = (between, many = 200) => { const jerks = pace(); return Array.from({ length: many }, (_, i) => jerks(typeof between === "number" ? between : between(i))).filter(Boolean).length; };
+  // Fast enough: nobody even measures. A few pictures that come late, such as the first ones, don't count.
+  assert.equal(asks(17), 0);
+  assert.equal(asks((i) => (i % 5 < 2 ? 90 : 17)), 0);
+  // The longer it stays slow, the less often it is measured, but it never ends: coming close can make a picture slow that wasn't before.
+  assert.deepEqual([15, 45, 105, 225, 345, 465].map((many) => asks(33, many)), [1, 2, 3, 4, 5, 6]);
+  // A phone that saves its battery shows 30 pictures a second, though it could draw many more.
+  assert.equal(shareFor(8), 1);
+  // Never less than two fifths at once, however slow it was that one time.
+  assert.deepEqual([28, 35, 900].map(shareFor), [0.5, 0.4, 0.4]);
 });

@@ -29,7 +29,7 @@ const standing = (model, turn) => {
 /** Sets a model on the stage and gives back what the buttons do. `name` is what it shows, and `look` the most worthwhile part of it: how high it is, in meters, or its spot as [east, up, south]. `stirs` are the movements that regung.js gives it. `seen` hears about the camera before each picture, and where a spot of the model is by then. */
 function turntable(box, model, name, calm, look, stirs, seen) {
   const scene = new Scene(), camera = new PerspectiveCamera(30, 1), { renderer, steer, wake, end } = stageIn(box, {
-    scene, camera, calm, fit, draw, says: `${name} als 3D-Modell. Die Pfeiltasten links und rechts drehen es, hoch und runter wandert der Blick, Plus und Minus gehen näher heran und weiter weg.`,
+    scene, camera, calm, fit, draw, lighter: (share) => hair?.lighter(share) ?? share, says: `${name} als 3D-Modell. Die Pfeiltasten links und rechts drehen es, hoch und runter wandert der Blick, Plus und Minus gehen näher heran und weiter weg.`,
     keys: { ArrowLeft: () => step(-STEP / 2), ArrowRight: () => step(STEP / 2), ArrowUp: () => lift(0.04), ArrowDown: () => lift(-0.04), "+": () => closer(0.8), "-": () => closer(1.25) },
   });
   renderer.toneMapping = NeutralToneMapping;
@@ -51,8 +51,7 @@ function turntable(box, model, name, calm, look, stirs, seen) {
     if (o.isInstancedMesh) for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, place); corner.setFromMatrixPosition(place); far(o); }
     else for (let i = 0, all = o.geometry.attributes.position; i < all.count; i++) { corner.fromBufferAttribute(all, i); far(o); }
   });
-  // Phones get fewer layers of hair.
-  const hair = grow(model, matchMedia("(pointer: coarse)").matches ? 12 : 22);
+  const hair = grow(model);
   // Only after the hair, which moves along.
   const life = stirs && !calm ? stir(model, stirs) : null;
   // The light stays where the viewer is, as if the model stood on a turntable. So its back isn't dark either.
@@ -130,7 +129,7 @@ function turntable(box, model, name, calm, look, stirs, seen) {
   };
   /** Looks at another height, for whoever came close with the keyboard. */
   const lift = (by) => { flight = null; const up = by * steer.getDistance(); steer.target.y += up; camera.position.y += up; wake(); };
-  return { turn, step, closer, aim, get turning() { return turning; }, hear: (tell) => said.push(tell), end: () => end(around, sun.shadow, ...hair) };
+  return { turn, step, closer, aim, get turning() { return turning; }, hear: (tell) => said.push(tell), end: () => end(around, sun.shadow, hair?.picture) };
 }
 
 /** Opens the window with a 3D model. `model` is its name in rundum/, or `file` the address of any .glb, which `turn` sets upright, in degrees around x, y and z. `look` is how high its most worthwhile part is, in meters, or its spot as [east, up, south], `calm` is true for people who want nothing to move by itself, `spots` are what punkte.js explains on the model, and `stirs` how regung.js lets it move. fenster.js says what the rest is. */
