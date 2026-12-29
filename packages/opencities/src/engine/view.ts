@@ -240,7 +240,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     if (!r.ok) { if (fallback !== undefined) return fallback; throw new Error(`${id} could not be loaded (${r.status}).`); }
     return read(r);
   };
-  let borderOn = false, borderLoading: Promise<void> | null = null;
+  let borderOn = false, borderLoading: Promise<void> | null = null, namesOn = false, streetNames: import("./street-names.ts").StreetNames | null = null, namesLoading: Promise<void> | null = null;
   /** The areas that the page wants over the city, also while their code still loads. */
   let laid: import("./overlay.ts").Area[] | null = null, /** The small things that the page can tell about. */ posts: { at: [lat: number, lon: number]; tall: number; wide: number }[] = [];
   /** How much water the page wants on the ground, also while it still loads. */
@@ -300,6 +300,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   let streetsAsked: Promise<ReturnType<typeof import("./road-facts.ts").roadFactsOf>> | null = null;
   // Only a missing file means that there is nothing to know. Anything else may work next time.
   const readStreets = async () => { const [{ roadFactsOf }, r] = await Promise.all([import("./road-facts.ts"), fetch(`${files}/road-facts.json`, { signal: life.signal })]); if (!r.ok && r.status !== 404) throw new Error(`road-facts.json could not be loaded (${r.status}).`); return roadFactsOf(r.ok ? await r.json() : null, data); };
+  const roadFacts = () => (streetsAsked ??= readStreets().catch((error) => { streetsAsked = null; throw error; }));
   // Finer ground and its houses take a phone seconds to work out. A helper does that beside the page, so the page keeps answering. Without one, the page does it.
   const helperHere = place.finer && plan && !plan.stream ? import("./helper.ts").then(({ helperOf }) => helperOf(life.signal)).catch(() => null) : null;
   let grounded = (_: Ask | null) => {};
@@ -1175,6 +1176,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     passers?.step(flow, camera.position, look, person ? [...carts, { ...person.at, r: 0.3 }] : carts, pillars?.feet ?? null);
     solar?.step(still ? 0 : dt, camera.position);
     borderLine?.step();
+    if (streetNames?.step(dt, camera)) wake();
     overlay?.step(still ? 0 : dt, flow);
     // Its pictures take a lot of memory, so they go once the ground is dry. The browser still has the files.
     if (flood && !flood.step(dt, flow, ...spotNear(0.3, 1200))) { flood.dispose(); flood = flooding = null; }
@@ -1620,6 +1622,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     passers?.dispose();
     solar?.dispose();
     borderLine?.dispose();
+    streetNames?.dispose();
     overlay?.dispose();
     flood?.dispose();
     shaft?.dispose();
@@ -1786,7 +1789,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
      * What the map says about each street: its name, direction, lanes, speed limit, sidewalks and bike lanes. Null when this place doesn't have it.
      * The file is downloaded the first time someone asks, never while the place opens. A failed download can be tried again.
      */
-    roadFacts: () => (streetsAsked ??= readStreets().catch((error) => { streetsAsked = null; throw error; })),
+    roadFacts,
     /** Which streamed squares are mounted, waiting, or need a retry. */
     tileStatus: () => buildingStream?.status() ?? null,
     /** Trees and aerial tiles currently held by the camera. */
@@ -2059,6 +2062,21 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
         if (borderOn) await borderLoading;
       }
       return { on: borderOn };
+    },
+    /** The names of the streets, painted onto them, which `on` shows or hides. They load when someone first asks for them, and that fails when they can't be loaded. It gives null where nothing is known about the streets of a place. */
+    async streetNames(next: { on?: boolean } = {}) {
+      if (next.on !== undefined) {
+        namesOn = next.on;
+        streetNames?.show(namesOn);
+        if (namesOn && !streetNames) namesLoading ??= Promise.all([roadFacts(), import("./street-names.ts")]).then(([facts, code]) => {
+          if (gone() || !facts) return;
+          streetNames = code.streetNamesOf({ facts, ground: city.surface, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, defines: city.skin.defines, scale: city.scale, dense, walls, trees: city.treesKnown, streamed: streaming, still });
+          streetNames.show(namesOn);
+        }).finally(() => { if (!streetNames) namesLoading = null; });
+        wake();
+        if (namesOn) { await namesLoading; wake(); if (!streetNames) return null; }
+      }
+      return { on: namesOn, shown: streetNames?.shown() ?? [] };
     },
     /** What a page has to tell about small things that stand on the map, such as wayside crosses. A tap on one goes to `onThing`, by its place in the list. `tall` and `wide` are meters, from the ground up and from its middle to its side. */
     things(list: { at: [lat: number, lon: number]; tall: number; wide: number }[] | null) { posts = list ?? []; },

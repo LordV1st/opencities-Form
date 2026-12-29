@@ -388,6 +388,17 @@ Open building models have no wall colors, so the viewer picks a likely one. Wher
 - **A sidewalk or bike lane counts only when the map says which side.** `sidewalk=separate` alone can mean one side or both.
 - **A speed without a unit is in km/h,** except where signs show miles. There it may be a mistake, so it is left out.
 
+### Names on the streets
+
+`city.streetNames({ on: true })` paints the names from `road-facts.json` onto the streets. Nothing of it loads before the first time, and `engine/street-names.ts` does the rest. It gives `null` where a place has no such file. `shown` lists the names in the picture.
+
+- **A name belongs to the ground, not to the screen.** Each letter is a flat piece of its own that lies on the middle line of the street, turned the way the street runs there and leaning with the ground. It takes the light, the shadows, the haze and the snow of the ground around it. Signs that always face the camera looked like a layer of another program.
+- **Up close it is paint, from far away a map.** Within 200 m, houses, trees and cars cover a name, and its paint is worn. From 480 m on, a street is narrower than letters that people can read. So they grow beyond its curbs, and are drawn as if they were 45 m nearer. The houses beside the street don't cut them then, and they still lie where they lay.
+- **Sizes go in steps** of 1.4 to 1. In between, a name keeps its size on the ground and grows on the screen like everything around it. Letters that change with every move of the camera seem to swim.
+- **Only what people can read gets a name.** The street has to be long enough for it, bend gently, be in sight and be seen from high enough. `engine/horizon.ts` works out how steeply someone has to look down at a spot past the houses and trees around it, once for each of 36 directions, and remembers it. Without this, half of the names in the old town lay behind roofs.
+- **A name that is there stays** while another one fits only a little better. Otherwise names jump from place to place with every turn.
+- **The map cuts a street wherever something about it changes.** `streetsOf` puts the pieces together again. In Oelde, 996 lines with 542 names are left of them.
+
 ## Buses that follow the timetable
 
 A place can have its real buses. `npm run buses` writes `buses.json` from two open sources, and `places/de/oelde` is the example: 22 lines, 324 trips and 258 stops.
