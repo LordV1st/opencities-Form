@@ -2,7 +2,7 @@
 import { WebGLRenderer } from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { noPicture } from "./fenster.js";
-import { pace } from "./tempo.js";
+import { pace, shareFor } from "./tempo.js";
 
 const { max, min } = Math;
 
@@ -16,21 +16,23 @@ const painter = () => { try { return new WebGLRenderer({ antialias: true, alpha:
  */
 export function stageIn(box, { scene, camera, calm, says, keys, fit, draw, lighter = (share) => share }) {
   const renderer = painter(), canvas = renderer.domElement, steer = new OrbitControls(camera, canvas);
-  let frame = 0, last = 0, still = true, first = true, /** What share of the pixels along each side is left on a slow device. */ sharp = 1;
+  let frame = 0, last = 0, still = true, first = true, /** What share of the pixels along each side is left on a slow device. It starts anew in each window, because the next thing may be lighter. */ sharp = 1, /** What share of the work the next picture still has to save. */ share = 1;
   /** Never fewer than half of what the screen shows, and hardly fewer than the page itself has. */
   const pixels = () => { const all = min(devicePixelRatio, 2); renderer.setPixelRatio(min(all, max(0.75, all / 2, all * sharp))); };
-  /** Waits until everything is drawn. Reading a pixel is the only way that every browser keeps to. */
+  /** Waits until everything is drawn, and says when that was. Reading a pixel is the only way that every browser keeps to. */
   const done = () => { const gl = renderer.getContext(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); return performance.now(); };
-  const slow = pace(() => { const start = done(); renderer.render(scene, camera); return done() - start; });
-  const wake = () => { if (frame) return; if (still) last = performance.now(); still = false; frame = requestAnimationFrame(next); };
+  const jerks = pace(), wake = () => { if (frame) return; if (still) last = performance.now(); still = false; frame = requestAnimationFrame(next); };
   function next(now) {
-    const share = still ? 1 : slow(now - last);
+    // With half of the pixels, there is nothing left to save.
+    const measured = !still && sharp > 0.5 && jerks(now - last);
     frame = 0;
     const dt = min(0.05, max(0, now - last) / 1000), more = draw(dt);
     last = now;
     // The canvas says so too, for whoever checks a device.
-    if (share < 1) { sharp *= Math.sqrt(lighter(share)); pixels(); canvas.dataset.lighter = "true"; }
+    if (share < 1) { sharp *= Math.sqrt(lighter(share)); share = 1; pixels(); canvas.dataset.lighter = "true"; }
+    const start = measured && done();
     renderer.render(scene, camera);
+    if (measured) share = shareFor(done() - start);
     if (more) wake(); else still = !frame;
   }
   const watch = new ResizeObserver(() => {
@@ -60,7 +62,7 @@ export function stageIn(box, { scene, camera, calm, says, keys, fit, draw, light
     end(...more) {
       cancelAnimationFrame(frame); watch.disconnect(); steer.dispose();
       scene.traverse((o) => { if (!o.isMesh) return; o.geometry.dispose(); for (const part of [o.material.map, o.material.normalMap, o.material]) part?.dispose(); });
-      for (const part of more) part.dispose();
+      for (const part of more) part?.dispose();
       renderer.dispose(); renderer.forceContextLoss();
     },
   };

@@ -8,6 +8,9 @@ const SIZE = 512, ACROSS = 96;
 const APART = 0.037;
 /** How often each layer looks for hairs between itself and the one below. Without it, a hair up close is a row of dots. */
 const LOOKS = 4;
+/** How many layers an animal gets, and the fewest that still look like a coat. Phones start with fewer. Whoever still draws too slowly gets fewer again, and so does the next animal. */
+let layers = matchMedia("(pointer: coarse)").matches ? 12 : 22;
+const FEWEST = 6;
 
 /** Numbers from 0 to 1 that are the same on every visit. */
 const dice = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -47,8 +50,8 @@ function furry({ index, attributes: { _fur } }) {
   return kept;
 }
 
-/** Lets hair grow on every mesh of a model that asks for it, in `layers` layers. `cut` changes how many, and `picture` has to be given back at the end. Gives back nothing for a model without hair. */
-export function grow(model, layers) {
+/** Lets hair grow on every mesh of a model that asks for it. `lighter` takes away layers until only this share of the work is left, and gives back what the picture still has to save after that. `picture` has to be given back at the end. A model without hair gets null. */
+export function grow(model) {
   const bald = [], coats = [], /** How far apart two layers are, if the longest hair counts as 1. */ apart = { value: 0 };
   model.traverse((o) => { if (o.isMesh && o.geometry.attributes._fur) bald.push(o); });
   if (!bald.length) return null;
@@ -106,7 +109,7 @@ export function grow(model, layers) {
     coat.frustumCulled = false;
     skin.add(coat);
   }
-  const cut = (to) => { apart.value = 1 / to; for (const coat of coats) coat.instanceCount = to; };
-  cut(layers);
-  return { picture, cut };
+  const cut = () => { apart.value = 1 / layers; for (const coat of coats) coat.instanceCount = layers; };
+  cut();
+  return { picture, lighter(share) { const wanted = layers * share; layers = Math.max(FEWEST, Math.round(wanted)); cut(); return layers > FEWEST ? 1 : Math.min(1, wanted / layers); } };
 }

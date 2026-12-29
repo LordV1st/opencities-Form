@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { MONUMENTS } from "../site/scripts/art/oelde-denkmaeler-liste.mjs";
 import { open } from "./rundum.mjs";
-import { pace } from "./seite/tempo.js";
+import { pace, shareFor } from "./seite/tempo.js";
 
 const at = (f) => new URL(f, import.meta.url), json = (f) => JSON.parse(readFileSync(at(f), "utf8")), rounds = Object.entries(json("./rundum.json")), files = readdirSync(at("./rundum/")).filter((f) => f.endsWith(".glb"));
 /** The size of a packed model in meters, as [lowest, highest] east, up and south. What stands there many times, such as spines, has no `translation` and is left out. */
@@ -38,22 +38,14 @@ test("the models are packed, light enough for a phone and stand on the ground", 
 });
 
 test("a window draws less only where drawing itself is what's slow", () => {
-  const run = (between, took) => { let asked = 0; const slow = pace(() => { asked++; return took; }), shares = Array.from({ length: 200 }, () => slow(between)).filter((share) => share < 1); return { asked, shares }; };
+  const asks = (between, many = 200) => { const jerks = pace(); return Array.from({ length: many }, (_, i) => jerks(typeof between === "number" ? between : between(i))).filter(Boolean).length; };
   // Fast enough: nobody even measures. A few pictures that come late, such as the first ones, don't count.
-  assert.deepEqual(run(17, 100), { asked: 0, shares: [] });
-  const hiccups = pace(() => assert.fail("measured because of a few late pictures"));
-  for (let i = 0; i < 200; i++) assert.equal(hiccups(i % 5 < 2 ? 90 : 17), 1);
-  // A phone that saves its battery shows 30 pictures a second, though it could draw many more. It is asked less and less often.
-  assert.deepEqual(run(33, 8), { asked: 3, shares: [] });
-  // One that needs 35 ms may do two fifths of the work, and never less at once, however slow it was that one time.
-  assert.deepEqual(run(40, 35), { asked: 3, shares: [0.4, 0.4, 0.4] });
-  // Coming close can make a picture slow that wasn't before.
-  let took = 8, share = 1;
-  const closer = pace(() => took);
-  for (let i = 0; i < 2000; i++) assert.equal(closer(33), 1);
-  took = 60;
-  for (let i = 0; i < 240; i++) share = Math.min(share, closer(66));
-  assert.equal(share, 0.4);
-  assert.equal(run(40, 28).shares[0], 0.5);
-  assert.equal(run(900, 900).shares[0], 0.4);
+  assert.equal(asks(17), 0);
+  assert.equal(asks((i) => (i % 5 < 2 ? 90 : 17)), 0);
+  // The longer it stays slow, the less often it is measured, but it never ends: coming close can make a picture slow that wasn't before.
+  assert.deepEqual([15, 45, 105, 225, 345, 465].map((many) => asks(33, many)), [1, 2, 3, 4, 5, 6]);
+  // A phone that saves its battery shows 30 pictures a second, though it could draw many more.
+  assert.equal(shareFor(8), 1);
+  // Never less than two fifths at once, however slow it was that one time.
+  assert.deepEqual([28, 35, 900].map(shareFor), [0.5, 0.4, 0.4]);
 });
