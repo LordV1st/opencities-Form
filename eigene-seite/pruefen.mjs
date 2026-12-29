@@ -179,10 +179,17 @@ const closing = async (names) => {
       if (!spot) { wrong.push(`${id} is missing for ${name}`); continue; }
       for (let tries = 0; ; tries++) {
         await tap(spot);
-        if (await page.waitForFunction(done, null, { timeout: 8000 }).then(() => true, () => false)) break;
+        const closes = (timeout) => page.waitForFunction(done, null, { timeout }).then(() => true, () => false), at = Date.now();
+        if (await closes(8000)) break;
         // The numbers came in just then, so the tap met what was there before. Whoever sees that taps again, where it is now.
         const now = await place();
-        if (tries === 2 || !now || String(now) === String(spot)) { wrong.push(`${text} ${name}`); break; }
+        if (tries === 2 || !now || String(now) === String(spot)) {
+          // Without a graphics card a picture with much that is new can take longer than that. Then the tap still counts, only late.
+          const met = await page.evaluate(([x, y]) => { const el = document.elementFromPoint(x, y); return el?.closest("[id]")?.id ?? el?.tagName; }, spot);
+          if (await closes(40_000)) console.log(`${id} for ${name} took ${((Date.now() - at) / 1000).toFixed(0)} s`);
+          else wrong.push(`${text} ${name}. ${tries + 1} taps, the last one at ${spot.map(Math.round)}, where ${met} is`);
+          break;
+        }
         spot = now;
       }
     }
