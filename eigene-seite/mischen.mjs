@@ -24,7 +24,8 @@ if (has("HEAD", other)) fail(`This branch has everything of ${other} already.`);
 if (has(other, "HEAD")) { git("merge", "--ff-only", other); console.log(`This branch had nothing of its own, so it is now the same as ${other}.`); process.exit(); }
 
 const programs = [process.env.MERGIRAF, "mergiraf", join(own, "bin/mergiraf")].filter(Boolean);
-let mergiraf = programs.find((program) => passes(program, ["--version"]));
+// An older one doesn't know the option that view.ts needs. Git would then keep only our side of a file, without a word.
+let mergiraf = programs.find((program) => spawnSync(program, ["merge", "--help"], { encoding: "utf8" }).stdout?.includes("--allow-parse-errors"));
 if (!mergiraf) {
   console.log(`Building mergiraf ${VERSION}, which takes a minute …`);
   if (!passes("cargo", ["install", "mergiraf", "--version", VERSION, "--locked", "--quiet", "--root", own], "inherit")) fail("mergiraf can't be built. Install Rust from https://rustup.rs, or mergiraf itself, as https://mergiraf.org/installation.html says.");

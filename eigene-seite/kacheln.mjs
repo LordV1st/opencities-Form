@@ -1,12 +1,13 @@
 // Fetches what is too large for git, the tiles of the sharp ground and of the old maps and photos, from the page into .cache/,
 // where `prepare.mjs` looks for them. So a computer without them, such as the ones of GitHub's checks, can build the page too.
 //   node eigene-seite/kacheln.mjs
-// kacheln.json says which tiles belong to this version and which page has them. Tiles that are there already stay as they are.
+// kacheln.json says which tiles belong to this version, and which pages may have them. The public page has only its newest ones, so the
+// address of one upload, which stays the same, comes after it. Tiles that are there already stay as they are.
 import { readFileSync, rmSync } from "node:fs";
 import { basename } from "node:path";
 import { inTurn, save, savedIn } from "../packages/opencities/src/builder/sharp-ground.mjs";
 
-const { page, ...wanted } = JSON.parse(readFileSync(new URL("kacheln.json", import.meta.url), "utf8")), PLACE = ["de", "oelde"], AT_ONCE = 32;
+const { pages, ...wanted } = JSON.parse(readFileSync(new URL("kacheln.json", import.meta.url), "utf8")), PLACE = ["de", "oelde"], AT_ONCE = 32;
 
 /** One file of the page. Right after an upload some are missing for a few minutes, so it asks a few times. */
 async function get(url, tries = 4) {
@@ -25,10 +26,17 @@ const LISTS = {
 };
 
 for (const [kind, made] of Object.entries(wanted)) {
-  const there = savedIn(kind, PLACE), from = `${page}/places/${PLACE.join("/")}/${kind}/${made}`;
+  const there = savedIn(kind, PLACE);
   if (there && basename(there) !== made) throw new Error(`${there} is there, but kacheln.json names ${made}. If yours are newer, write their name there. If not, delete the folder.`);
   if (there) { console.log(`${there} is there already.`); continue; }
-  const index = await read(`${from}/index.json`), files = new Map();
+  const files = new Map();
+  let from, index;
+  for (const page of pages) {
+    from = `${page}/places/${PLACE.join("/")}/${kind}/${made}`;
+    index = await read(`${from}/index.json`).catch((error) => console.log(error.message));
+    if (index) break;
+  }
+  if (!index) throw new Error(`No page in kacheln.json has the tiles ${made}. Add the address of an upload that has them.`);
   // `save` adds the ending of the files that have none.
   await inTurn(await LISTS[kind](from, index), AT_ONCE, async (name) => { files.set(name, await get(`${from}/${name.includes(".") ? name : `${name}.bin`}`)); });
   const into = save(kind, files, PLACE, index);

@@ -2,7 +2,7 @@
 // after every push, and `mischen.mjs` after every merge. The long checks in a browser are in pruefen.mjs.
 //   node eigene-seite/schnell.mjs
 import { spawnSync } from "node:child_process";
-import { appendFileSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { transform } from "esbuild";
@@ -10,8 +10,8 @@ import { run } from "../site/scripts/pull-request.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), ".."), start = performance.now();
 const git = (...args) => spawnSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 2 ** 26 }).stdout;
-/** Files of the repository, and new ones that aren't in it yet. */
-const files = (...names) => git("ls-files", "--cached", "--others", "--exclude-standard", "--deduplicate", "--", ...names).split("\n").filter(Boolean);
+/** Files of the repository, and new ones that aren't in it yet. Git also lists some that were just deleted. */
+const files = (...names) => git("ls-files", "--cached", "--others", "--exclude-standard", "--deduplicate", "--", ...names).split("\n").filter((name) => name && existsSync(join(root, name)));
 /** Tests list what failed at their end, so that it is easy to find. */
 const npm = (...args) => run("npm", args, { cwd: root, env: { NODE_OPTIONS: "--test-reporter=spec" } });
 
