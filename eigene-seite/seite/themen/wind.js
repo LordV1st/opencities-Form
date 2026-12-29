@@ -51,7 +51,7 @@ export const wind = {
       legend: [
         { color: "#126be6", name: "Steht schon" },
         ...(step.list.some((t) => t.permit) ? [{ color: "#8fccff", name: "Genehmigt: blau und durchsichtig" }] : []),
-        ...(step.list.some((t) => t.asked) ? [{ mark: make("i", "", { className: "ring" }), color: "#fff", name: "Beantragt: blasser, Punkt als Ring" }] : []),
+        ...(step.list.some((t) => !t.permit) ? [{ mark: make("i", "", { className: "ring" }), color: "#fff", name: "Noch nicht genehmigt: blasser, Punkt als Ring" }] : []),
       ],
       note: `${at ? "Genehmigt heißt nicht gebaut, und Termine können sich ändern." : steps.length > 1 ? "Der Regler zeigt, was geplant ist." : ""} Für Höhe, Leistung und mehr ein Windrad oder seinen Punkt ${TAP}.`.trim(),
     };
@@ -60,9 +60,9 @@ export const wind = {
     return {
       name: `Windrad ${t.model ?? ""}`.trim(),
       // Those that only the state knows have no date in the register.
-      ...(!t.since && { notice: t.permit ? `Genehmigt im ${monthOf(t.permit)}.` : t.asked ? `Beantragt im ${monthOf(t.asked)}, noch nicht genehmigt.` : "Geplant.", note: t.planned === true ? "" : `Laut Register geplant für ${monthOf(t.planned)}.` }),
+      ...(!t.since && { notice: t.permit ? `Genehmigt im ${monthOf(t.permit)}.` : t.asked ? `Beantragt im ${monthOf(t.asked)}, noch nicht genehmigt.` : "Geplant, eine Genehmigung ist nicht bekannt.", note: t.planned === true ? "" : `Laut Register geplant für ${monthOf(t.planned)}.` }),
       rows: [["Höhe", `${number(t.tip)} m bis zur Flügelspitze`], ["Rotor", `${number(t.rotor)} m Durchmesser`], ["Leistung", powerOf(t.kw)], ...(t.since ? [["In Betrieb", runs(t)]] : [])],
-      ...(!t.since && { bars: [{ name: "Dieses Rad", value: t.tip, color: "#8fccff" }, { name: "Höchstes jetzt", value: Math.max(...city.turbines().all.filter((o) => o.since).map((o) => o.tip)), color: "#126be6" }, { name: "St. Johannes", value: CHURCH, color: "#a4564a" }], foot: t.replaces ? "Es soll ältere Windräder ersetzen." : "Ob und wann es gebaut wird, kann sich ändern." }),
+      ...(!t.since && { bars: [{ name: "Dieses Rad", value: t.tip, color: "#8fccff" }, { name: "Höchstes jetzt", value: Math.max(...city.turbines().all.filter((o) => o.since).map((o) => o.tip)), color: "#126be6" }, { name: "St. Johannes", value: CHURCH, color: "#a4564a" }], foot: t.replaces ? "Es soll ältere Windräder ersetzen. Ob und wann, kann sich ändern." : "Ob und wann es gebaut wird, kann sich ändern." }),
     };
   },
   closed() { up = soon; soon = null; },

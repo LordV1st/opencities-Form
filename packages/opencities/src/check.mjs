@@ -621,8 +621,8 @@ export function checkPermits(b, { sources = [] }) {
   const again = "Make it again as turbine-permits.js explains", bad = credited(b, sources), real = isDay;
   if (day(b.read) || !real(b.state)) bad.push(`needs the day it was "read" and the day of its "state". ${again}`);
   if (!Array.isArray(b.permits) || !b.permits.length) return [...bad, `needs a list of "permits". ${again}`];
-  const wrong = b.permits.find((p) => !text(p?.id, 40) || !text(p.type, 60) || !(Array.isArray(p.utm) && p.utm.length === 2 && p.utm.every(Number.isFinite)) || ![p.kw, p.hub, p.rotor].every((v) => v > 0) || !(p.permit === null ? real(p.asked) : real(p.permit)));
-  if (wrong) bad.push(`${wrong?.id ?? "an entry"} needs its type, its spot in "utm", its power, hub and rotor, and the day of its "permit" or of the application. ${again}`);
+  const wrong = b.permits.find((p) => !text(p?.id, 40) || (p.type !== null && !text(p.type, 60)) || !(Array.isArray(p.utm) && p.utm.length === 2 && p.utm.every(Number.isFinite)) || ![p.kw, p.hub, p.rotor].every((v) => v === null || v > 0) || !(p.permit === null ? real(p.asked) : real(p.permit)));
+  if (wrong) bad.push(`${wrong?.id ?? "an entry"} needs its spot in "utm", its type, power, hub and rotor, or null where the list has none, and the day of its "permit" or of the application. ${again}`);
   return bad;
 }
 

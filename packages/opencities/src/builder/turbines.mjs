@@ -46,13 +46,16 @@ const SAME = 80;
 const OTHER = 3;
 /** The same list with what the authorities know: `permit` is the day a planned turbine was first permitted, and `asked` the day somebody applied for it, as long as there is no permit. It `replaces` older ones when the application says so. Their spot and size count more than the register's, but not more than `moved`. */
 export function withPermits(turbines, permits, moved) {
-  const out = turbines.map((t) => ({ ...t }));
-  for (const { id, asked, permit, replaces, utm, kw, hub, rotor, type } of permits) {
-    const [lon, lat] = fromGrid(...utm), at = [lat, lon].map((v) => Number(v.toFixed(6))), from = metersFrom(at), alike = (t) => Math.abs(t.rotor - rotor) < OTHER, model = modelOf(...type.split(/,? (.*)/s)), state = permit ? { permit } : { asked, ...(replaces && { replaces }) };
-    const known = out.find((t) => Math.hypot(...from(t.at)) < SAME && (t.planned || alike(t)));
-    if (!known) out.push({ id, at, hub, rotor, model, kw, planned: true, ...state });
+  const out = turbines.map((t) => ({ ...t })), told = new Set();
+  // One spot can have several entries. A permit counts more than an application for something else there, and a newer entry more than an older one.
+  for (const { id, asked, permit, replaces, utm, kw, hub, rotor, type } of [...permits].sort((a, b) => Number(!a.permit) - Number(!b.permit) || String(b.asked).localeCompare(String(a.asked)))) {
+    const [lon, lat] = fromGrid(...utm), at = [lat, lon].map((v) => Number(v.toFixed(6))), from = metersFrom(at), far = (t) => Math.hypot(...from(t.at)), other = (t) => rotor && Math.abs(t.rotor - rotor) >= OTHER;
+    const known = out.filter((t) => far(t) < SAME && !(t.since && other(t))).sort((a, b) => far(a) - far(b))[0], model = type && modelOf(...type.split(/,? (.*)/s)), kind = { ...(model && { model }), ...(kw && { kw }) }, size = { at, ...(hub && { hub }), ...(rotor && { rotor }) }, state = { ...(permit ? { permit } : { asked }), ...(replaces && { replaces }) };
     // One that runs by now had its permit too.
-    else if (known.planned) Object.assign(known, { at, hub, rotor, ...(!alike(known) && { model, kw }), ...state });
+    if (known?.since || told.has(known)) continue;
+    if (known) told.add(Object.assign(known, size, other(known) && kind, state));
+    // Without its size nobody can draw it.
+    else if (hub && rotor && kw) { const t = { id, ...size, ...kind, planned: true, ...state }; out.push(t); told.add(t); }
   }
   for (const t of out) for (const key of ["at", "hub", "rotor"]) t[key] = moved[t.id]?.[key] ?? t[key];
   return inOrder(out);
@@ -72,8 +75,8 @@ export async function addTurbines(folder, say) {
   const between = (name, v, by) => `Koordinate: ${name} (WGS84)~gt~${(v - by).toFixed(4)}~and~Koordinate: ${name} (WGS84)~lt~${(v + by).toFixed(4)}`;
   const units = await ask([WIND, between("Breitengrad", lat, high), between("Längengrad", lon, long)].join("~and~"));
   for (const id of Object.keys(moved)) if (!units.some((u) => u.MaStRNummer === id)) units.push(...await ask(`MaStR-Nr. der Einheit~eq~'${id}'`));
-  const list = join(folder, "turbine-permits.json"), { permits = [], ...said } = existsSync(list) ? JSON.parse(readFileSync(list, "utf8")) : {}, drawn = drawnIn(folder, place);
-  const turbines = withPermits(turbinesOf(units, moved, place.center, edge), permits, moved).filter((t) => !drawn || drawn.at(t.at)), built = turbines.filter((t) => t.since).length, asked = turbines.filter((t) => t.asked).length;
+  const list = join(folder, "turbine-permits.json"), { permits = [], ...said } = existsSync(list) ? JSON.parse(readFileSync(list, "utf8")) : {}, drawn = drawnIn(folder, place), from = metersFrom(place.center), onMap = (at) => from(at).every((m) => Math.abs(m) <= edge) && (!drawn || drawn.at(at));
+  const turbines = withPermits(turbinesOf(units, moved, place.center, edge), permits, moved).filter((t) => onMap(t.at)), built = turbines.filter((t) => t.since).length, asked = turbines.filter((t) => t.asked).length;
   const row = (o) => `    ${JSON.stringify(o)}`;
   writeFileSync(out, `{\n  "source": ${JSON.stringify(TURBINE_SOURCE.name)},\n  "license": ${JSON.stringify(TURBINE_SOURCE.license)},\n  "read": "${new Date().toISOString().slice(0, 10)}",\n  "moved": {\n${Object.entries(moved).map(([id, m]) => `    "${id}": ${JSON.stringify(m)}`).join(",\n")}\n  },\n  "turbines": [\n${turbines.map(row).join(",\n")}\n  ]\n}\n`);
   const missing = [TURBINE_SOURCE, ...(permits.length ? [{ name: said.source, license: said.license, url: said.url, used: "Which planned wind turbines have a permit, where they will stand and how high" }] : [])].filter((s) => !place.sources.some((o) => o.name === s.name));

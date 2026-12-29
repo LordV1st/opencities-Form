@@ -25,11 +25,11 @@ const WIND = (240 * Math.PI) / 180, TILT = 0.07;
 const YAW = 0.12;
 /** From here on a turbine shows every part, in meters. It goes back to its plain shape a little farther away. */
 const CLOSE = 1000;
-/** How much of a turbine shows that somebody only applied for. One with a permit shows fully. */
+/** How much of a planned turbine shows that has no permit so far. One with a permit shows fully. */
 const FAINT = 0.5;
-const fullOf = ({ asked }: Turbine) => (asked ? FAINT : 1);
+const open = ({ since, permit }: Turbine) => !since && !permit, fullOf = (t: Turbine) => (open(t) ? FAINT : 1);
 /** The color of the ring over such a one. */
-const ASKED = "#3385e0";
+const OPEN = "#3385e0";
 /** The chosen one is golden, until someone comes so close that its own colors matter more, in meters. */
 const GOLD = [90, 240] as const;
 
@@ -173,7 +173,7 @@ export function turbinesOf({ file, ground, scene, uniforms, scale, dense, spot, 
   group.add(lamps);
 
   // A dot stands over the highest point of each one's blades.
-  const uAsked = { value: 0 }, dots = keep(dotsOf({ dots: every.map(({ turbine, x, y, z }) => ({ at: new THREE.Vector3(x, y + turbine.hub + turbine.rotor / 2 + 12, z), wide: dotOf(turbine.kw), ...(!turbine.since && { ink: turbine.asked ? ASKED : PLANNED, ring: Boolean(turbine.asked) }) })), from: [350, 800], dense: uDense, asked: uAsked }));
+  const uAsked = { value: 0 }, dots = keep(dotsOf({ dots: every.map(({ turbine, x, y, z }) => ({ at: new THREE.Vector3(x, y + turbine.hub + turbine.rotor / 2 + 12, z), wide: dotOf(turbine.kw), ...(!turbine.since && { ink: open(turbine) ? OPEN : PLANNED, ring: open(turbine) }) })), from: [350, 800], dense: uDense, asked: uAsked }));
   group.add(dots.points);
   /** Lets the planned ones come and go, each by itself, by at most this much. */
   const fade = (part: number) => {

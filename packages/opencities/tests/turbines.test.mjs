@@ -149,7 +149,7 @@ test("the chosen turbine is golden from far away and has its own colors up close
 });
 
 test("each planned turbine shows only when it is in the list, and one that somebody only applied for stays paler", () => {
-  const f = file(), plan = f.turbines[2]; f.turbines.push({ ...plan, id: "WEA1", at: [51.815, 8.15], asked: "2026-04-30" });
+  const f = file(), plan = f.turbines[2]; plan.permit = "2024-10-01"; f.turbines.push({ ...plan, id: "WEA1", at: [51.815, 8.15], permit: undefined, asked: "2026-04-30" });
   const scene = new THREE.Scene(), t = stand(false, scene, f), looks = () => { for (let i = 0; i < 20; i++) t.step(0.1, 0); return t.status().map((s) => s.shows); };
   assert.deepEqual(looks(), [1, 1, 0, 0]); assert.equal(t.planned, false);
   t.plan(["WEA1"]); assert.deepEqual(looks(), [1, 1, 0, 1]); assert.equal(t.planned, true);
@@ -189,13 +189,18 @@ test("a permit says where a planned turbine will stand and how high, and what so
   assert.equal(with_([row({ utm: [utm[0] + 5000, utm[1]] })], { ...moved, WEA1: { hub: 140 } }).find((t) => t.id === "WEA1").hub, 140, "also for one that only the authorities know");
   const built = file().turbines[0], over = withPermits([built], [row({ utm: [441426.8, 5742472.2], rotor: 80, hub: 100 })], {}); assert.deepEqual(over, [built], "one that runs has nothing to wait for");
   assert.equal(withPermits([built], [row({ utm: [441426.8, 5742472.2], permit: null })], {}).length, 2, "a larger one on the spot of an old one is new");
+  assert.equal(with_([row({ replaces: true })])[2].replaces, true, "also with a permit");
+  const wish = row({ id: "WEA2", permit: null, asked: "2026-01-01", rotor: 175 }); for (const rows of [[row(), wish], [wish, row()]]) { const list = with_(rows); assert.deepEqual([list.length, list[2].rotor, list[2].permit, list[2].asked], [3, 160, "2024-10-01", undefined], "a permit counts more than a later wish for the same spot"); }
+  const near = { ...plan, id: "SEE7", at: [51.8206, 8.15] }, [a, b] = withPermits([plan, near], [row({ id: "W2", utm: [utm[0], utm[1] + 66], hub: 120 }), row()], {}).sort((x, y) => x.id.localeCompare(y.id)); assert.deepEqual([a.hub, b.hub], [166.6, 120], "each of two neighbors gets its own permit");
+  const [, , bare] = with_([row({ hub: null, rotor: null, kw: null, type: null })]); assert.deepEqual([bare.hub, bare.rotor, bare.kw, bare.model, bare.permit], [plan.hub, plan.rotor, plan.kw, plan.model, "2024-10-01"], "what the list leaves empty stays as the register has it");
+  assert.equal(with_([row({ utm: [utm[0] + 5000, utm[1]], hub: null })]).length, 3, "nobody can draw one without its size");
 });
 
 test("the check names what is wrong with the list of permits", () => {
   const list = () => ({ source: "Example Register", license: "CC0", read: "2026-12-27", state: "2026-10-23", permits: [{ id: "WEA1", type: "Enercon E-160", kw: 5560, hub: 166.6, rotor: 160, asked: "2024-05-01", permit: null, utm: [441414, 5741360] }] });
   const wrong = (change) => { const f = list(); change(f); return checkPermits(f, about)[0] ?? ""; };
   assert.equal(wrong(() => {}), ""); assert.match(wrong((f) => { f.state = "soon"; }), /"state"/); assert.match(wrong((f) => { f.permits = []; }), /"permits"/);
-  assert.match(wrong((f) => { f.permits[0].asked = null; }), /WEA1 needs/); assert.match(wrong((f) => { f.permits[0].utm = [441421]; }), /"utm"/);
+  assert.match(wrong((f) => { f.permits[0].asked = null; }), /WEA1 needs/); assert.equal(wrong((f) => { f.permits[0].hub = null; }), ""); assert.match(wrong((f) => { f.permits[0].utm = [441421]; }), /"utm"/);
   const both = (change) => { const f = file(); change(f.turbines[2]); return checkTurbines(f, about)[0] ?? ""; };
   assert.equal(both((t) => { t.permit = "2024-10-01"; }), ""); assert.match(both((t) => { t.permit = "2024-10-01"; t.asked = "2024-05-01"; }), /"permit"/);
 });
