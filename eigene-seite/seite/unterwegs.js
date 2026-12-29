@@ -11,13 +11,11 @@ export const guide = {
   shrink: () => size(false),
   /** Fetches the names of the streets, which can go on while the walker loads. They are a help and nothing more, so nobody hears when they are missing. */
   names(of) { names ??= Promise.all([of.roadFacts(), import("./strasse.js")]).then(([facts, { streetsOf }]) => { streetAt = streetsOf(facts); }).catch(() => { names = null; }); },
-  /** `look` is called again and again, for whatever else depends on where they are. */
-  async start(on, me, look) {
+  async start(on, me) {
     const own = ++walk;
     city = on;
     $("plan").hidden = false;
-    const tick = () => { const name = streetAt(me.at); if ($("street").textContent !== name) $("street").textContent = name; $("street").hidden = !name; look(); };
-    timer = setInterval(tick, 300); tick();
+    timer = setInterval(() => { const name = streetAt(me.at); if ($("street").textContent !== name) $("street").textContent = name; $("street").hidden = !name; }, 600);
     const small = await city.map($("small"), () => size(false)).catch((error) => { console.warn(error); return null; });
     if (own !== walk) return small?.remove();
     // Without it, nothing may cover the city or keep it at rest.

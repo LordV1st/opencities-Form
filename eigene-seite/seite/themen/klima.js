@@ -1,11 +1,9 @@
 import { number, TAP } from "../bau.js";
 import { standing } from "../blick.js";
-import { against, colorOf, decadesOf, degrees, GROUND, MARKET, meanOf, pillarsOf, placeOf, RADIUS, specialOf, spotOf, tellingOf, USUAL, yearsOf } from "../klima.js";
+import { against, colorOf, decadesOf, degrees, frontOf, GROUND, MARKET, meanOf, pillarsOf, placeOf, readAt, specialOf, spotOf, tellingOf, USUAL, yearsOf } from "../klima.js";
 
 /** What people compare a year with, besides the usual years and the last ten: the oldest thirty. */
 const EARLY = [1881, 1910];
-/** Someone on foot starts this many meters before a pillar, and reads one that is no farther than this, the one closest to a spot some meters ahead of them. */
-const BEFORE = 4.2, READS = 6, AHEAD = 3;
 /** From here the low pillars of the cold years stand in front, and neither the church nor a house hides any. */
 const FACING = 335;
 let /** Every year and its pillar, once the file is here. */ years = null, pillars = null, /** The place of the chosen year in both. */ at = 0, on = false;
@@ -33,15 +31,12 @@ export const klima = {
   off(city) { on = false; void city.pillars({ list: null }); },
   near: ({ count, distance }) => (distance < 250 && count([{ at: MARKET }], 60) ? 0.6 : 0),
   over: ({ near }) => ({ ...near([0, 90, 180, 270].map((way) => spotOf(way)), 58, 4, 0.85), facing: FACING, lift: 2 }),
-  // Inside the ring, right before the chosen pillar.
-  front: () => pillars && { at: spotOf(pillars[at].way, RADIUS - BEFORE), facing: pillars[at].way },
-  /** The pillar that a walker looks at steps toward them. */
-  reads(city, me) {
-    const { x, z } = me.at, way = me.facing(), all = city.pillarStatus()?.all ?? [], far = (p) => Math.hypot(p.x - x + Math.sin(way) * AHEAD, p.z - z + Math.cos(way) * AHEAD);
-    const i = all.reduce((best, p, i) => (far(p) < far(all[best]) ? i : best), 0);
-    if (!all[i] || Math.hypot(all[i].x - x, all[i].z - z) > READS) return false;
-    if (i !== at) show(city, i);
-    return true;
+  front: () => pillars && { walk: frontOf(pillars[at]), at: pillars[at].at },
+  /** The pillar that someone on foot looks at steps toward them. */
+  reads(city, seen) {
+    const i = pillars ? readAt(pillars, seen) : -1;
+    if (i >= 0 && i !== at) show(city, i);
+    return i >= 0;
   },
   /** The year on the button below the search. */
   now: () => (years ? `Klima ${years[at].year}` : null),

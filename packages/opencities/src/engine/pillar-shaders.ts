@@ -1,12 +1,13 @@
-import { DEEP, LID, NOMINAL, PART, PLATE, PLINTH } from "./pillar-shapes.ts";
+import { CAPITAL, DEEP, FONT, LID, LINE, NOMINAL, PART, PLATE, PLINTH } from "./pillar-shapes.ts";
 import { fog, sunlight } from "./shaders.ts";
 import { nearer } from "./solar-shaders.ts";
 
 const f = (n: number) => n.toFixed(4), is = (part: keyof typeof PART, from = "vPart") => `abs(${from} - ${PART[part]}.0) < 0.5`;
-/** How much of its cell the letters of a word take: the size of the font, the line that they stand on, from below, and a capital letter of that font. */
-const FONT = 0.8, LINE = 0.22, CAPITAL = 0.72;
 /** How far the frame reaches in from the sides, how much of it is left between two layers, and the middle line of each thing on the plate. */
 const FRAME = 0.017, SEAM = 0.009, NUMBER = 0.385, TEXT = 0.283, DOTS = 0.222, BELOW = 0.138;
+
+/** Letters with a sharp edge, however close people come. `many` says how many spots of the picture lie in one of the screen. */
+const cut = "float cut(float ink, float many) { return clamp((ink - 0.5) / clamp(many, 0.16, 1.0) + 0.5, 0.0, 1.0); }";
 
 /** A pillar. `aSeat` is its foot, `aTurn` the sine and the cosine of the way it looks, and how much larger than usual its plate and its frame are. `aSize` is how much wider than usual it is, how tall, how far it is out of the ground from 0 to 1, and 1 when it is marked. `aSays` is its number, the cells of its text and its last line, and its dots, and `aMore` the water, the snow, 1 for brass, and its line in the table of layers. */
 export const pillarVertex = /* glsl */ `
@@ -36,7 +37,7 @@ export const pillarVertex = /* glsl */ `
 export const pillarFragment = /* glsl */ `
   ${fog}
   ${sunlight}
-  uniform float uStorm; uniform vec3 uSky; uniform vec3 uMid; uniform sampler2D uDigits; uniform sampler2D uWords; uniform vec3 uGrid; uniform sampler2D uLayers; uniform float uMany;
+  uniform float uStorm; uniform vec3 uSky; uniform vec3 uMid; uniform sampler2D uDigits; uniform sampler2D uWords; uniform vec3 uGrid; uniform vec2 uWidest; uniform sampler2D uLayers; uniform float uMany;
   varying vec3 vOut; varying vec3 vIn; varying vec3 vWorld; varying vec3 vAt; varying float vDist;
   flat varying float vPart; flat varying vec3 vColor; flat varying vec4 vSays; flat varying vec4 vMore; flat varying float vTop; flat varying float vMarked; flat varying float vBroad;
   float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -47,8 +48,7 @@ export const pillarFragment = /* glsl */ `
     float a = atan(r.x, r.z) * 6.0, roofs = 0.16 + 0.07 * sin(a) + 0.05 * sin(a * 2.7 + 1.3);
     return mix(uShade * 0.3, mix(uShade * vec3(0.42, 0.42, 0.40), sky, smoothstep(roofs - 0.03 - rough, roofs + 0.03 + rough, r.y)), smoothstep(-0.05 - rough, 0.02 + rough, r.y));
   }
-  /** Letters with a sharp edge, however close people come. \`many\` says how many spots of the picture lie in one of the screen. */
-  float cut(float ink, float many) { return clamp((ink - 0.5) / clamp(many, 0.16, 1.0) + 0.5, 0.0, 1.0); }
+  ${cut}
   /** How much of a spot a cell of the words covers. \`at\` runs from 0 to 1 over the cell, and \`dx\` and \`dy\` say how fast. */
   float word(float cell, vec2 at, vec2 dx, vec2 dy) {
     if (cell < 0.0 || at.x < 0.0 || at.x > 1.0 || at.y < 0.0 || at.y > 1.0) return 0.0;
@@ -90,7 +90,7 @@ export const pillarFragment = /* glsl */ `
         vec4 what = texelFetch(uLayers, ivec2(int(one) * 2, int(vMore.w + 0.5)), 0); float value = texelFetch(uLayers, ivec2(int(one) * 2 + 1, int(vMore.w + 0.5)), 0).r;
         paint = mix(vColor, what.rgb, crisp);
         // The letters are as large as the plate allows, with the name above the value or in front of it. \`size\` is that of the value.
-        float room = each - ${f(SEAM)}, inner = side - 0.008, over = min(room / 1.95, inner / 1.36), beside = min(room / 1.15, inner / 2.3), size = max(over, beside); bool two = over > beside;
+        float room = each - ${f(SEAM)}, inner = side - 0.008, over = min(room / 1.95, 2.0 * inner / max(1.0, max(uWidest.x * 0.72, uWidest.y))), beside = min(room / 1.15, 2.0 * inner / (uWidest.x * 0.78 + uWidest.y + 0.4)), size = max(over, beside); bool two = over > beside;
         float less = size * (two ? 0.72 : 0.78), apart = min(size * 0.32, (room - (size + less) * ${f(CAPITAL)}) / 3.0), line = low.y + 0.56 * (room - (two ? (size + less) * ${f(CAPITAL)} + apart : size * ${f(CAPITAL)}));
         vec2 a = vec2(uGrid.z, 1.0) * less / ${f(FONT)}, b = vec2(uGrid.z, 1.0) * size / ${f(FONT)};
         ink = max(word(what.a, (at - vec2(-inner, line + (two ? size * ${f(CAPITAL)} + apart : 0.0) - a.y * ${f(LINE)})) / a, dx / a, dy / a), word(value, (at - vec2(inner - b.x, line - b.y * ${f(LINE)})) / b, dx / b, dy / b));
@@ -98,7 +98,7 @@ export const pillarFragment = /* glsl */ `
       }
       if (front && crisp > 0.0 && at.y < ${f(PLATE[1])}) {
         // The number, with its digits beside each other.
-        float larger = clamp(vBroad, 1.0, 1.25), many = vSays.x < 0.0 ? 0.0 : vSays.x < 10.0 ? 1.0 : vSays.x < 100.0 ? 2.0 : vSays.x < 1000.0 ? 3.0 : 4.0; vec2 size = vec2(0.055, 0.0825) * larger, to = vec2((at.x + size.x * many * 0.5) / size.x, (at.y - ${f(NUMBER)}) / size.y + 0.5);
+        float larger = min(vBroad, 1.25), many = vSays.x < 0.0 ? 0.0 : vSays.x < 10.0 ? 1.0 : vSays.x < 100.0 ? 2.0 : vSays.x < 1000.0 ? 3.0 : 4.0; vec2 size = vec2(0.055, 0.0825) * larger, to = vec2((at.x + size.x * many * 0.5) / size.x, (at.y - ${f(NUMBER)}) / size.y + 0.5);
         if (to.x > 0.0 && to.x < many && to.y > 0.0 && to.y < 1.0) {
           float digit = mod(floor(vSays.x / pow(10.0, many - 1.0 - floor(to.x)) + 0.0001), 10.0); vec2 slope = vec2(0.1, 1.0) / size;
           ink = cut(textureGrad(uDigits, vec2((digit + fract(to.x)) / 10.0, to.y), dx * slope * 0.75, dy * slope * 0.75).r, px / size.y * float(textureSize(uDigits, 0).y));
@@ -168,8 +168,9 @@ export const inlayFragment = /* glsl */ `
   ${sunlight}
   uniform float uStorm; uniform sampler2D uWords; uniform float uShown;
   varying vec2 vUv; varying vec3 vWorld; varying float vDist;
+  ${cut}
   void main() {
-    float ink = texture2D(uWords, vUv).r, sun = max(uSun.y, 0.0) * (1.0 - uStorm * 0.75);
+    float ink = cut(texture2D(uWords, vUv).r, length(fwidth(vUv) * vec2(textureSize(uWords, 0))) * 0.7), sun = max(uSun.y, 0.0) * (1.0 - uStorm * 0.75);
     if (ink < 0.02) discard;
     #ifdef PHOTO
     if (sun > 0.0) sun *= reached(vWorld, vec3(0.0, 1.0, 0.0));

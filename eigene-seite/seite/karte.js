@@ -564,16 +564,17 @@ const roaming = (on) => {
   sheet.close();
 };
 /** Whether someone walks with nothing to ride and near the ground, and whether they stand right before something of the theme. Then they see it through their own eyes, because their figure would stand in front of it. */
-let afoot = true, reads = false;
+let afoot = true, reads = false, reader = 0;
 const read = () => {
   if (fotos?.on) return;
-  const now = Boolean(afoot && active?.reads && (reads || me.speed() < 3) && active.reads(city, me));
+  const seen = { at: [CENTER[0] - me.at.z / 111320, CENTER[1] + me.at.x / WIDE], facing: (-me.facing() * 180) / Math.PI };
+  // Whoever runs past keeps seeing themselves.
+  const now = Boolean(afoot && (reads || me.speed() < 3) && active?.reads?.(city, seen));
   if (now === reads) return;
   reads = now;
   me.eyes(now); me.look(0, now ? -40 : 40);
 };
-const turnTo = (x, z) => { const off = Math.atan2(-x, -z) - me.facing(); me.look(-Math.atan2(Math.sin(off), Math.cos(off)) * TURN, 0); };
-/** Puts someone on the street in the middle of the map, or beside a place from its card. Then they look at that place. A theme can say where its `front` is, for whoever sets out nearby. */
+/** Puts someone on the street in the middle of the map, or beside a place from its card. Then they look at that place. Whoever sets out near the `front` of a theme starts right there. */
 const setOut = async (spot) => {
   if ($("go").disabled) return;
   stopHere();
@@ -586,17 +587,18 @@ const setOut = async (spot) => {
   say("Die Straße wird geladen …", { wait: true });
   try {
     guide.names(city);
-    const front = spot ? null : active?.front?.(), before = front && farFrom(front.at) < 60, way = before ? (front.facing * Math.PI) / 180 : 0;
+    const start = spot ? null : active?.front?.(), front = start && farFrom(start.at) < 60 ? start : null, aim = spot ?? front;
     const { goal } = city.gaze(), from = spot ? SIGHTS[spot.i] : SIGHTS.find((s) => s.walk && farFrom(cameraOf(s).at) < 25), walker = await city.explore("./figur", "figur", from?.walk ?? spot?.at ?? goal.at, facingOf(goal));
     if (!walker) throw new Error("No street here.");
     me = walker;
-    const near = (spot ? [spot] : SIGHTS).map(({ at: [lat, lon] }) => [(lon - CENTER[1]) * WIDE - me.at.x, (CENTER[0] - lat) * 111320 - me.at.z]).sort((a, b) => Math.hypot(...a) - Math.hypot(...b))[0];
-    if (before && await me.go((front.at[1] - CENTER[1]) * WIDE, (CENTER[0] - front.at[0]) * 111320, true)) turnTo(Math.sin(way), -Math.cos(way));
-    else if (Math.hypot(...near) < 400) turnTo(...near);
+    if (front) await me.go((front.walk[1] - CENTER[1]) * WIDE, (CENTER[0] - front.walk[0]) * 111320, true);
+    const near = (aim ? [aim] : SIGHTS).map(({ at: [lat, lon] }) => [(lon - CENTER[1]) * WIDE - me.at.x, (CENTER[0] - lat) * 111320 - me.at.z]).sort((a, b) => Math.hypot(...a) - Math.hypot(...b))[0];
+    if (Math.hypot(...near) < 400) { const off = Math.atan2(-near[0], -near[1]) - me.facing(); me.look(-Math.atan2(Math.sin(off), Math.cos(off)) * TURN, 0); }
     pressWay("walk");
     me.watch((now) => { steers = now.driving && !now.hovering; afoot = !now.driving && !now.high; $("hover").setAttribute("aria-pressed", now.hovering); $("down").hidden = !now.high; });
     roaming(true);
-    void guide.start(city, me, read);
+    void guide.start(city, me);
+    read(); reader = setInterval(read, 300);
     say();
     hint(mouse ? "Mit den Pfeiltasten gehen, mit der Maus ziehen zum Umsehen, Leertaste zum Springen" : "Links steuern, rechts ziehen zum Umsehen", 9000);
     $(mouse ? "walk" : "away").focus({ preventScroll: true });
@@ -604,7 +606,7 @@ const setOut = async (spot) => {
   $("go").disabled = $("here").disabled = $("photos").disabled = false;
 };
 $("go").onclick = () => setOut();
-const leave = () => { me = null; reads = false; guide.stop(); city.leave(); roaming(false); mark(-1); hint(); $("go").focus({ preventScroll: true }); };
+const leave = () => { me = null; reads = false; clearInterval(reader); guide.stop(); city.leave(); roaming(false); showChips(); mark(-1); hint(); $("go").focus({ preventScroll: true }); };
 $("away").onclick = leave;
 const pressWay = (way) => [...$("ways").children].forEach((b) => b.setAttribute("aria-pressed", b.dataset.way === way));
 WAYS.forEach(([way, name]) => {

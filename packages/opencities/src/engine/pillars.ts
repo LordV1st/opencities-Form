@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { Ground } from "./hills.ts";
 import { inlayFragment, inlayVertex, pillarFragment, pillarShadowFragment, pillarShadowVertex, pillarVertex } from "./pillar-shaders.ts";
-import { DEEP, NOMINAL, pillarShape, wordsOf } from "./pillar-shapes.ts";
+import { CAPITAL, DEEP, FONT, NOMINAL, pillarShape, wordsOf } from "./pillar-shapes.ts";
 
 /** A plate of colored glass on the front and the back of a pillar, with a few letters at its left end and a few at its right. */
 export type Layer = { color: string; name?: string; value?: string };
@@ -39,12 +39,12 @@ export const risen = (far: number, i: number, many: number) => { const from = ma
 
 /** The digits from 0 to 9 beside each other, white on black. */
 function digits() {
-  const canvas = typeof document === "undefined" ? null : Object.assign(document.createElement("canvas"), { width: 1280, height: 192 }), g = canvas?.getContext("2d");
+  const canvas = typeof document === "undefined" ? null : Object.assign(document.createElement("canvas"), { width: 640, height: 96 }), g = canvas?.getContext("2d");
   if (!canvas || !g) return new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
-  g.fillRect(0, 0, 1280, 192);
-  g.fillStyle = "#fff"; g.textAlign = "center"; g.font = '700 192px "Avenir Next", "Segoe UI", Roboto, Arial, sans-serif';
-  for (let i = 0; i < 10; i++) g.fillText(String(i), i * 128 + 64, 166, 120);
-  return Object.assign(new THREE.CanvasTexture(canvas), { anisotropy: 8 });
+  g.fillRect(0, 0, 640, 96);
+  g.fillStyle = "#fff"; g.textAlign = "center"; g.font = '700 96px "Avenir Next", "Segoe UI", Roboto, Arial, sans-serif';
+  for (let i = 0; i < 10; i++) g.fillText(String(i), i * 64 + 32, 83, 60);
+  return Object.assign(new THREE.CanvasTexture(canvas), { format: THREE.RedFormat, anisotropy: 8 });
 }
 
 /** What each pillar has on its layers: a line of colors, and where their words stand on the picture. */
@@ -57,8 +57,7 @@ function layersOf(list: Pillar[], { cell }: ReturnType<typeof wordsOf>) {
 function inlaid({ inlays = [], ground, spot, uniforms, defines = {} }: Host, uShown: THREE.IUniform<number>) {
   const words = wordsOf([256, 88]), cells = inlays.map((w) => words.cell(w.text)), { texture, aspect, grid, again } = words.picture(), position: number[] = [], uv: number[] = [], index: number[] = [], [COLS, ROWS] = [8, 3], { x: cols, y: rows } = grid;
   for (const [i, { at, up, tall }] of inlays.entries()) {
-    // Capitals and digits are a little more than half as tall as their cell.
-    const [x, z] = spot(at), high = tall / 0.58, wide = high * aspect, a = (up * Math.PI) / 180, cell = cells[i], first = position.length / 3;
+    const [x, z] = spot(at), high = tall / (FONT * CAPITAL), wide = high * aspect, a = (up * Math.PI) / 180, cell = cells[i], first = position.length / 3;
     for (let r = 0; r <= ROWS; r++) for (let c = 0; c <= COLS; c++) {
       const right = (c / COLS - 0.5) * wide, ahead = (r / ROWS - 0.5) * high, px = x + Math.cos(a) * right + Math.sin(a) * ahead, pz = z + Math.sin(a) * right - Math.cos(a) * ahead;
       position.push(px, ground(px, pz) + 0.03, pz); uv.push(((cell % cols) + c / COLS) / cols, (Math.floor(cell / cols) + 1 - r / ROWS) / rows);
@@ -80,11 +79,11 @@ export function pillarsOf(host: Host) {
   // The plinth goes on below the ground, so a slope leaves no gap.
   const feet = list.map(({ at, facing }) => { const [x, z] = spot(at); return { x, z, y: ground(x, z), turn: Math.PI - (facing * Math.PI) / 180 }; });
   list.forEach((p, i) => {
-    turns.setXYZ(i, Math.sin(feet[i].turn), Math.cos(feet[i].turn), p.wide / NOMINAL); color.setStyle(p.color, THREE.LinearSRGBColorSpace).toArray(colors.array, i * 3);
+    turns.setXY(i, Math.sin(feet[i].turn), Math.cos(feet[i].turn)); color.setStyle(p.color, THREE.LinearSRGBColorSpace).toArray(colors.array, i * 3);
     says.setXYZW(i, p.number ?? -1, words.cell(p.text), words.cell(p.below), p.dots ?? 0); more.setXYZW(i, p.water ?? 0, p.snow ?? 0, p.brass ? 1 : 0, i);
   });
-  const { texture, grid, aspect, again } = words.picture();
-  const solid = new THREE.ShaderMaterial({ defines, vertexShader: pillarVertex, fragmentShader: pillarFragment, uniforms: { ...uniforms, uDigits: { value: number }, uWords: { value: texture }, uGrid: { value: new THREE.Vector3(grid.x, grid.y, aspect) }, uLayers: { value: layers.texture }, uMany: { value: layers.many } } });
+  const { texture, grid, aspect, widest, again } = words.picture();
+  const solid = new THREE.ShaderMaterial({ defines, vertexShader: pillarVertex, fragmentShader: pillarFragment, uniforms: { ...uniforms, uDigits: { value: number }, uWords: { value: texture }, uGrid: { value: new THREE.Vector3(grid.x, grid.y, aspect) }, uWidest: { value: widest }, uLayers: { value: layers.texture }, uMany: { value: layers.many } } });
   // The stencil is the one of the other shadows, so ground that lies in two of them isn't darker.
   const dark = new THREE.ShaderMaterial({ vertexShader: pillarShadowVertex, fragmentShader: pillarShadowFragment, uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp });
   // Plain blocks of the same size cast the shadows, and a tap finds them.

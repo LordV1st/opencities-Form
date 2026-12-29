@@ -165,16 +165,14 @@ test("a theme that is off again before its file is there shows nothing", async (
 });
 
 test("someone on foot starts before the chosen pillar, and the one they look at steps toward them", async () => {
-  // The ring in meters east and south of its middle, as the map gives it.
-  const flat = ([lat, lon]) => ({ x: (lon - MARKET[1]) * 111320 * Math.cos((MARKET[0] * Math.PI) / 180), z: (MARKET[0] - lat) * 111320 }), all = pillars.map(({ at }) => flat(at));
-  const { asked, ...city } = noting(), map = { ...city, pillarStatus: () => ({ all }) }, looks = (spot, facing) => klima.reads(map, { at: spot, facing: () => (-facing * Math.PI) / 180 });
-  await klima.on(map);
-  klima.panel(map, helpers).slider.change(1940 - 1881);
-  const { at, facing } = klima.front(), start = flat(at), { way } = pillars[1940 - 1881], count = asked.length;
-  assert.ok(Math.abs(apart(at, pillars[1940 - 1881].at) - 4.2) < 0.01 && facing === way);
-  assert.ok(looks(start, facing) && asked.length === count, "the chosen one stays marked");
-  assert.ok(looks(start, facing - 20) && Number(asked.at(-1).mark) > 1940, `whoever looks to the left sees a later year, not ${asked.at(-1).mark}`);
-  assert.ok(looks(start, facing + 20) && Number(asked.at(-1).mark) < 1940, `whoever looks to the right sees an earlier year, not ${asked.at(-1).mark}`);
-  assert.equal(looks({ x: 0, z: 0 }, facing), false, "from the fountain nobody can read one");
-  klima.off(map);
+  const city = noting(), { asked } = city, looks = (at, facing) => klima.reads(city, { at, facing }), chosen = pillars[1940 - 1881];
+  await klima.on(city);
+  klima.panel(city, helpers).slider.change(1940 - 1881);
+  const { walk, at } = klima.front(), count = asked.length;
+  assert.ok(Math.abs(apart(walk, chosen.at) - 4.2) < 0.01 && apart(at, chosen.at) === 0);
+  assert.ok(looks(walk, chosen.way) && asked.length === count, "the chosen one stays marked");
+  assert.ok(looks(walk, chosen.way - 20) && Number(asked.at(-1).mark) > 1940, `whoever looks to the left sees a later year, not ${asked.at(-1).mark}`);
+  assert.ok(looks(walk, chosen.way + 20) && Number(asked.at(-1).mark) < 1940, `whoever looks to the right sees an earlier year, not ${asked.at(-1).mark}`);
+  assert.equal(looks(MARKET, chosen.way), false, "from the fountain nobody can read one");
+  klima.off(city);
 });

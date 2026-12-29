@@ -1153,15 +1153,16 @@ if (what === "klima") {
   await press("#go");
   await onFoot();
   await wait(6000);
-  expect((await ring())?.marked === "1943" && (await label())?.startsWith("1943 · "), "The pillars or the year over the chosen one are gone when someone walks");
+  expect((await ring())?.marked === "1943", `When someone walks, ${(await ring())?.marked ?? "no pillar"} stands out instead of 1943`);
   // They start right before it and can read it, and nobody stands in the way. Whoever turns to the side reads another one.
   expect((await monthOn("1943")) >= 30, `On foot, a month on the chosen pillar is only ${await monthOn("1943")} pixels tall`);
   await shot(`${device}-zu-fuss`);
-  const { x, y } = await page.evaluate(() => { const r = document.querySelector("#walk").getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
-  await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 60, y, { steps: 4 }); await page.mouse.up();
+  await press("#pad [data-way=right]");
   await wait(2500);
-  expect(Number((await ring()).marked) < 1943, `Whoever turns to the right still reads ${(await ring()).marked}`);
+  const { marked: aside } = await ring();
+  expect(Number(aside) < 1943, `Whoever turns to the right still reads ${aside}`);
   await press("#away");
+  expect((await page.textContent("#chips")).includes(`Klima ${aside}`), `After reading ${aside} on foot, the button below the search says ${await page.textContent("#chips")}`);
   await page.evaluate(() => document.querySelector("#chips [aria-label='Klima seit 1881 ausschalten']").click());
   await wait(1500);
   expect(!(await ring()) && !(await label()), "The pillars or the year over them stay after the theme is off");

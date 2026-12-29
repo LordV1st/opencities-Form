@@ -91,7 +91,7 @@ const stop = () => {
   if (page.held !== held) hold(held);
   city.framing(false);
   clearInterval(watch);
-  page = null; alone = false;
+  page = null;
   paper.width = paper.height = 0;
   $("photo").hidden = $("frame").hidden = true;
   document.body.classList.remove("shoots");
