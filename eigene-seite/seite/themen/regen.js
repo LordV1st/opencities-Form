@@ -91,7 +91,8 @@ export const regen = {
     return {
       slider: { label: "Regen", ways: ["Weniger Regen", "Mehr Regen"], steps: RAINS, at: level, change: (to) => { level = to; void soak(city); }, marks: RAINS.map(({ name, short = name }, at) => ({ at, name: short })) },
       text: failed ? "Das Wasser konnte nicht geladen werden. Bitte noch einmal versuchen." : RAINS[level].text,
-      swatches: DEEP.map(([color, name]) => ({ color, name })),
+      // On dry ground there is nothing for the colors to explain.
+      swatches: level ? DEEP.map(([color, name]) => ({ color, name })) : undefined,
       buttons: [{ name: "10. August 2015 ablaufen lassen", icon: "i-rain", press: () => play(city, 0) }],
       note: level ? `Zum Nachsehen die Stelle ${TAP}. Berechnet ist das Wasser ohne Kanalisation. Es ist eine erste Orientierung und sagt nichts über ein einzelnes Haus oder Grundstück.` : "",
     };

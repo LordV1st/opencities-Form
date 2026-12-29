@@ -199,7 +199,7 @@ Neue Informationen bekommen keinen eigenen Knopf, sondern eine Kachel unter „T
 
 `node eigene-seite/bauen.mjs --ausblick` zeigt zusätzlich die Themen, die noch in Arbeit sind (`SOON` in `themen.js`). Für die öffentliche Seite bleibt das weg.
 
-Am Handy öffnet das Blatt eines Themas nur mit seinen ersten Zeilen, damit die Karte zu sehen bleibt. Das Wichtigste gehört deshalb an den Anfang. Der Pfeil oder ein Wischen zieht es auf. Eine Liste aus „Orte“ verhält sich wie ein Thema: Sie löst das vorige ab, und ihre Orte stehen mit Nummern auf der Karte.
+Am Handy öffnet das Blatt eines Themas nur mit seinen ersten Zeilen, damit die Karte zu sehen bleibt. Deshalb steht zuerst, was die Karte ändert (`slider`, `pick`, `choices` mit `pressed`), dann, was ihre Farben bedeuten (`swatches`), und erst danach `text`. Neben einem Regler kommen weitere Auswahlen und Farben zum Antippen erst nach dem Text. Kann der Text einen Fehler nennen, darf in dem Fall keine Farbskala vor ihm stehen, wie in `regen.js`. Der Pfeil oder ein Wischen zieht es auf. Eine Liste aus „Orte“ verhält sich wie ein Thema: Sie löst das vorige ab, und ihre Orte stehen mit Nummern auf der Karte.
 
 `--ohne=a2` lässt die A2 ganz weg, `--ohne=flug` die Flugzeuge und `--ohne=wetter` das Wetter: das Thema oder die Messwerte, die Abfrage bei Cloudflare und die Nennung in Hilfe, Datenschutz und Quellen. Texte, die nur dazu gehören, stehen in den Dateien zwischen `<!--nur a2-->` und `<!--/nur-->`. Das geht nur mit Quellen, bei denen `optional` steht, weil sonst nichts auf der Karte sie braucht. Ein anderer Name bricht den Bau ab. Beides zusammen heißt `--ohne=a2,wetter`.
 

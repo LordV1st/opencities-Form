@@ -61,8 +61,10 @@ const draw = (focus) => {
   $("pull").setAttribute("aria-expanded", Boolean(page?.tall));
   if (page) {
     const before = stack.at(-2);
-    $("back").hidden = !before;
+    // On a phone the menu stands right below, so its own pages need no way back, and the title keeps the row for itself.
+    $("back").hidden = !before || (before.full && !wide.matches);
     $("back").querySelector("span").textContent = before?.title ?? "";
+    $("back").setAttribute("aria-label", `Zurück: ${before?.title ?? ""}`);
     // Beside the map the first list always stays, so there is nothing to close.
     $("close").hidden = wide.matches && stack.length === 1;
     // What stays the same is left alone, so that nobody hears it twice or loses their place in it, and what they unfolded stays open.
