@@ -127,9 +127,11 @@ const { metafile } = await build({
     b.onLoad({ filter: /[\\/]eigene-seite[\\/]orte\.json$/ }, () => ({ contents: JSON.stringify({ ...list, orte: places }), loader: "json" }));
   } }],
 });
-// The part that runs at Cloudflare, only for the live data. Requests for plain files are free without limit, so it must never run for them.
+// The part that runs at Cloudflare, only for the live data and the letters of visitors. Requests for plain files are free without limit, so it must never run for them.
 await build({ entryPoints: [join(here, "live/worker.js")], bundle: true, format: "esm", target: "es2022", logLevel: "warning", define: { OHNE: JSON.stringify(without) }, outfile: join(out, "_worker.js"), absWorkingDir: root });
-writeFileSync(join(out, "_routes.json"), JSON.stringify({ version: 1, include: ["/live/*"], exclude: [] }));
+writeFileSync(join(out, "_routes.json"), JSON.stringify({ version: 1, include: ["/live/*", "/post/*"], exclude: [] }));
+// The inbox, in a file of its own, so that nothing of it comes along with the map.
+const { metafile: { outputs: inbox } } = await build({ entryPoints: { eingang: join(here, "seite/eingang.js") }, bundle: true, minify: true, format: "esm", target: "es2022", metafile: true, logLevel: "warning", outdir: out, entryNames: "app/[name]-[hash]", absWorkingDir: root });
 const outputs = Object.entries(metafile.outputs), short = (f) => relative(out, join(root, f)), [entry, { imports }] = outputs.find(([, o]) => o.entryPoint?.endsWith("karte.js"));
 const styled = (name) => { const text = page(`${name}.css`), file = `app/${name}-${createHash("sha256").update(text).digest("hex").slice(0, 8)}.css`; writeFileSync(join(out, file), text); return file; };
 
@@ -248,8 +250,8 @@ const fill = {
   FAHRPLANTAG: day, DACHSTAND: monthOf(`${potential.edition}-01`), DACHSCAN: String(potential.scanned), FELDERJAHR: String(json(join(from, "fields.json")).year), WINDSTAND: asked, SOLARSTAND: inWords(solar.read), ZAEHLJAHR: String(counted.year), GUTACHTEN: counted.town, LADESTAND: inWords(charging.edition), PLANSTAND: inWords(zoning.read), DENKMALSTAND: inWords(monuments.read), WENIGE: String(living.few), SAEULENMETER: number(EACH, 1), WEGESTAND: waysFrom, WEGESEITE: ways.url, MUELLSEITE: waste.source, MUELLJAHR: String(waste.year), MUELLSTAND: inWords(waste.read), MUELLFEHLT: together(waste.missing), SCHADSTOFFE: together(waste.toxic.map((d) => new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${d}T12:00:00Z`)))), NATURSTAND: inWords(nature.read), NATURUMKREIS: String(nature.reach), NATURHOEHE: String(nature.highest), NATURMINDESTENS: String(nature.few), NATURORTE1976: String(nature.stations[0]), NATURORTE2026: String(nature.stations[1]), HASELALT: wordsOf(hazelThen), HASELNEU: wordsOf(hazelNow), HITZETYPISCH: number(heat.evening[0], 1), HITZEEXTREM: number(heat.evening[1], 1), HITZEQUELLE: safe(heat.source), KLIMAFELDER: String(climate.squares), KLIMABODEN: String(GROUND), KLIMAJAHR: REACH.toLocaleString("de-DE"), KLIMAMONAT: String(SWING), KLIMASCHNEE: String(SNOW * 1000), KLIMASEITE: climate.url, KLIMAQUELLE: safe(climate.source), KLIMASTAND: inWords(climate.read), TIERSTAND: inWords(reported.read), TIERANTEIL: String(Math.round((Math.max(...sums) / sums.reduce((a, n) => a + n)) * 100)), TIERGEHEIM: together(animals.filter((a) => a.hidden).map((a) => a.name)), GRENZSTAND: inWords(json(join(source, "border.json")).checked), LUFTBILDTAG: inWords(solar.photo.flown), LATERNEN: things.lamps.length.toLocaleString("de-DE"), TYPISCH: `etwa ${(Math.round(things.usual.length / 50) * 50).toLocaleString("de-DE")}`, DINGESTAND: inWords(things.read), GEPARKT: json(join(from, "parked-cars.json")).cars.length.toLocaleString("de-DE"), STAND: new Intl.DateTimeFormat("de-DE", { dateStyle: "long", timeZone: "Europe/Berlin" }).format(new Date()),
   STROMSTAND: inWords(power.read), STROMFLUG: power.flown.map(({ on, where }) => `${where ? `${{ northeast: "im Nordosten" }[where] ?? need(where, "Himmelsrichtung auf Deutsch")} ` : ""}${on.length > 7 ? `am ${inWords(on)}` : `im ${monthOf(`${on}-01`)}`}`).join(", "),
   LIVE: asks, DATEN: sources.join("\n"), FOTOGRAFEN: photographers.join("\n"), FUNDE: finds.join("\n"), TIERE: shaped.join("\n"),
-  MELDEN: who.email ? `<h3>Etwas stimmt nicht?</h3><p>Hinweise sind willkommen: ${mail()}</p>` : "",
-  VERSION: safe(built), KARTE_JS: short(entry), KARTE_CSS: styled("karte"), TEXT_CSS: styled("text"),
+  MELDEN: who.email ? ` Es geht auch per E-Mail: ${mail()}` : "",
+  VERSION: safe(built), KARTE_JS: short(entry), KARTE_CSS: styled("karte"), TEXT_CSS: styled("text"), EINGANG_JS: short(Object.keys(inbox)[0]), EINGANG_CSS: styled("eingang"),
 };
 const url = who.adresse?.replace(/\/+$/, ""), picture = join(here, "bilder/vorschau.jpg");
 fill.TEILEN = [
@@ -264,7 +266,7 @@ fill.ENTWURF = draft ? `<p class="draft">Entwurf. Die gelb markierten Angaben fe
 /** What stands between <!--nur a2--> and <!--/nur--> is only for a page with the A2. */
 const filled = (text) => text.replace(/<!--nur (\w+)-->(.*?)<!--\/nur-->/gs, (_, id, inside) => (SOURCES[id] ? (without.includes(id) ? "" : inside) : fail(`Nothing in live/quellen.js is called ${id}.`))).replace(/\{\{(\w+)\}\}/g, (_, k) => fill[k] ?? fail(`Nothing fills {{${k}}}.`));
 writeFileSync(join(out, "index.html"), filled(page("index.html")));
-for (const [name, title] of [["impressum", "Impressum"], ["datenschutz", "Datenschutz"], ["quellen", "Quellen"], ["404", "Nicht gefunden"]]) {
+for (const [name, title] of [["impressum", "Impressum"], ["datenschutz", "Datenschutz"], ["quellen", "Quellen"], ["eingang", "Eingang"], ["404", "Nicht gefunden"]]) {
   writeFileSync(join(out, `${name}.html`), filled(page("rahmen.html").replace("{{TITEL}}", title).replace("{{INHALT}}", () => page(`${name}.html`)).replace(name === "impressum" || name === "datenschutz" ? "" : "{{ENTWURF}}\n", "")));
 }
 cpSync(join(here, "seite/favicon.svg"), join(out, "favicon.svg"));
@@ -282,6 +284,9 @@ writeFileSync(join(out, "_headers"), `/*
   Referrer-Policy: strict-origin-when-cross-origin
   X-Content-Type-Options: nosniff
 ${draft ? "  X-Robots-Tag: noindex\n" : ""}
+/eingang
+  X-Robots-Tag: noindex
+
 ${["/app/*", `/${PLACE}/squares/*`, `/${PLACE}/ground/*`, `/${PLACE}/past/*`, `/${PLACE}/flood/*`].map((p) => `${p}\n  Cache-Control: public, max-age=31536000, immutable\n`).join("\n")}`);
 
 // Cloudflare Pages takes 25 MiB a file, and 20,000 files with Wrangler. A zip dropped on its page may only hold 1,000.

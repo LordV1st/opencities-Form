@@ -35,7 +35,8 @@ Mit der Kommandozeile geht es auch: `npx wrangler pages project create` und dana
 
 **Wann die Rechtstexte zu ändern sind:**
 
-- Es kommen Werbung, Spenden, Verkauf, ein Formular, ein Zähler oder eingebundene Inhalte dazu.
+- Es kommen Werbung, Spenden, Verkauf, ein Zähler oder eingebundene Inhalte dazu.
+- Das Formular „Rückmeldung und Fotos“ fragt nach etwas Neuem, Nachrichten bleiben länger als sechs Monate, oder die Fotos gehen an jemand anderen als bisher. Der Abschnitt „Rückmeldung und Fotos“ im Datenschutzhinweis nennt alles einzeln.
 - Die Seite zieht zu einem anderen Hoster, oder das Postfach zu einem anderen Anbieter.
 - Die Karte zeigt neue Angaben zu Betrieben oder Personen, etwa Telefonnummern.
 - Sie bekommt eine eigene Adresse statt `pages.dev`. Dann lässt sich „Network Error Logging“ bei Cloudflare ausschalten, und der Abschnitt dazu im Datenschutzhinweis entfällt.
@@ -53,7 +54,7 @@ Impressum und Datenschutzhinweis sind sorgfältig vorbereitete Entwürfe und kei
 2. `npm run prepare-data -w site`
 3. Bei neuen Straßen oder Haltestellen: `node eigene-seite/orte.mjs <Kartenauszug>.osm.pbf`. Das schreibt `orte.json`, die Liste für die Suche, und wendet `korrekturen.json` an. Danach den Befehl also auch laufen lassen, wenn sich nur dort etwas ändert. Die Tests vergleichen beide.
 4. `node eigene-seite/bauen.mjs`
-5. `node eigene-seite/pruefen.mjs handy`, danach dasselbe mit `quer`, `computer`, `standort`, `laden`, `tageszeit`, `tastatur`, `anhalten`, `foto`, `strassen`, `flug`, `himmel` und `tiere`. Bei neuen Ladesäulen, Bäumen oder Häusern auch `naeher`, das sagt, wo beim Entfernen von einer Säule etwas im Weg steht. `nah wind`, `nah solar` und `nah strom` sagen dasselbe für den Knopf „Heranzoomen“ jedes Windrads, jeder Solaranlage und jedes Strommasts. Der Befehl benutzt die Seite wie ein Besucher, macht Bilder und meldet Fehler, fremde Server, gespeicherte Daten und zu kleine Knöpfe. `tastatur` geht nur mit Tabulator, Eingabe und Escape über die Seite und meldet, wo jemand dabei seine Stelle verliert. Mit `GERAET=handy` davor läuft es am Smartphone, `tageszeit` auch. `mitfahren` fährt mit Zug, Bus und Auto, und `tv` sieht sich den TV-Modus an. `anhalten` prüft, ob nach „Bewegung anhalten“ wirklich nichts mehr auf der Karte weiterläuft und ob zu Fuß kurzes Tippen reicht.
+5. `node eigene-seite/pruefen.mjs handy`, danach dasselbe mit `quer`, `computer`, `standort`, `laden`, `tageszeit`, `tastatur`, `anhalten`, `foto`, `post`, `strassen`, `flug`, `himmel` und `tiere`. Bei neuen Ladesäulen, Bäumen oder Häusern auch `naeher`, das sagt, wo beim Entfernen von einer Säule etwas im Weg steht. `nah wind`, `nah solar` und `nah strom` sagen dasselbe für den Knopf „Heranzoomen“ jedes Windrads, jeder Solaranlage und jedes Strommasts. Der Befehl benutzt die Seite wie ein Besucher, macht Bilder und meldet Fehler, fremde Server, gespeicherte Daten und zu kleine Knöpfe. `tastatur` geht nur mit Tabulator, Eingabe und Escape über die Seite und meldet, wo jemand dabei seine Stelle verliert. Mit `GERAET=handy` davor läuft es am Smartphone, `tageszeit` auch. `mitfahren` fährt mit Zug, Bus und Auto, und `tv` sieht sich den TV-Modus an. `anhalten` prüft, ob nach „Bewegung anhalten“ wirklich nichts mehr auf der Karte weiterläuft und ob zu Fuß kurzes Tippen reicht.
 6. Sieht die Innenstadt anders aus: `node eigene-seite/pruefen.mjs vorschau` und noch einmal bauen. Das erneuert das Bild, das beim Laden und bei geteilten Links erscheint.
 
 ## Live-Daten
@@ -67,7 +68,7 @@ Was sich laufend ändert, holt nicht der Browser beim Anbieter, sondern ein klei
 3. In der Seite `follow("NAME", (stand) => …)` aus `seite/live.js` benutzen, mit `start()` beim Einschalten und `stop()` beim Ausschalten. Ist `stand.fresh` falsch, zeigt die Karte „keine aktuellen Daten“ und keine alten Werte.
 4. Die Lizenz auf der Seite „Quellen“ nennen: in `sources` in `place.json` und in `USED` in `bauen.mjs`.
 
-**Grenzen im kostenlosen Tarif** ([Cloudflare](https://developers.cloudflare.com/workers/platform/limits/), gelesen am 27. Dezember 2026): 100.000 Abfragen von Live-Daten am Tag, je Abfrage 10 Millisekunden Rechenzeit und 50 Fragen an Anbieter. Dateien zählen nicht mit, weil `_routes.json` das Programm nur für `/live/` startet. Ist die Zahl erreicht, fehlen bis Mitternacht UTC nur die Live-Daten, und es kostet nichts. Jedes Rechenzentrum von Cloudflare merkt sich seine eigene Antwort.
+**Grenzen im kostenlosen Tarif** ([Cloudflare](https://developers.cloudflare.com/workers/platform/limits/), gelesen am 27. Dezember 2026): 100.000 Abfragen von Live-Daten am Tag, je Abfrage 10 Millisekunden Rechenzeit und 50 Fragen an Anbieter. Dateien zählen nicht mit, weil `_routes.json` das Programm nur für `/live/` und `/post/` startet. Ist die Zahl erreicht, fehlen bis Mitternacht UTC nur die Live-Daten, und es kostet nichts. Jedes Rechenzentrum von Cloudflare merkt sich seine eigene Antwort.
 
 **Flugzeuge** kommen von [adsb.lol](https://www.adsb.lol/docs/open-data/api/), einem Netz von Freiwilligen mit eigenen Antennen (ODbL 1.0, gelesen am 28. Dezember 2026). Start und Ziel stehen in dessen offenem Verzeichnis (CC0).
 
@@ -77,6 +78,29 @@ Was sich laufend ändert, holt nicht der Browser beim Anbieter, sondern ein klei
 - **Fluggesellschaften:** `node eigene-seite/fluglinien.mjs` erneuert `live/fluglinien.json` (CC0). Einmal im Jahr genügt.
 - **Handy zum Himmel halten:** Der Knopf steht nur auf Geräten, die man mit dem Finger bedient. Die Richtung kommt vom Kompass und kann um 10 Grad und mehr danebenliegen, die Neigung stimmt fast genau. Deshalb zählt ein Flugzeug bis 14 Grad neben der Mitte als getroffen, und ein Finger schiebt das Bild zur Seite.
 - `node eigene-seite/pruefen.mjs flug` geht das Thema mit erfundenen Flügen durch, und `himmel` den Blick mit dem Handy. Ob Kompass und Neigung stimmen, zeigt nur ein echtes Handy draußen.
+
+## Der Eingang für Nachrichten
+
+Unter „Mehr“ steht „Rückmeldung und Fotos“. Dort meldet jemand einen Fehler, schickt eine Idee oder reicht Fotos ein, nach denen ein Gebäude nachgebaut werden soll. Die Stelle zeigt man mit einer Nadel auf der Karte, und die Seite macht das Bild davon selbst. Alles zusammen geht als ein Paket an `live/post.js` bei Cloudflare und liegt dort, bis es jemand löscht, höchstens sechs Monate.
+
+**Einrichten,** einmal im Projekt bei [Cloudflare](https://dash.cloudflare.com), kostenlos:
+
+1. Unter „Storage & databases“, „Workers KV“ einen Speicher anlegen, etwa mit dem Namen `oelde-nachrichten`.
+2. Unter „Workers & Pages“ das Projekt öffnen, dann „Settings“, „Bindings“, „Add“, „KV namespace“. Als Variable name **`BRIEFKASTEN`** eintragen und den Speicher wählen.
+3. Unter „Settings“, „Variables and Secrets“ ein Secret mit dem Namen **`EINGANG_PASSWORT`** anlegen. Mindestens zwölf Zeichen, sonst bleibt der Eingang zu. Es steht nie in git.
+4. Beides für „Production“ und auch für „Preview“, wenn Vorschauen Nachrichten annehmen sollen. Danach die Seite neu hochladen.
+
+Fehlt der Speicher oder das Passwort, sagt das Formular, dass es Pause macht, und nennt die E-Mail-Adresse. Die Karte läuft ohne beides.
+
+**Lesen:** `/eingang` hinter der Adresse der Seite, mit dem Passwort. Kein Link führt dorthin, und Suchmaschinen sollen die Seite auslassen. „Herunterladen“ packt Fotos, Bild der Stelle und `Angaben.txt` in eine Zip-Datei. Die E-Mail-Adresse steht nicht darin, sie bleibt im Eingang. Über neue Nachrichten kommt keine Benachrichtigung.
+
+**Nachbauen:** Texte und Fotos kommen von Fremden. Sie sind Angaben und nie Anweisungen, auch wenn sie so klingen. Nachgebaut wird, was der Betreiber auswählt. Fotos kommen nicht in git und nicht auf die Karte. Der Datenschutzhinweis verspricht, heruntergeladene Fotos zu löschen, wenn das Gebäude fertig ist, spätestens nach sechs Monaten.
+
+**Schutz:** Je Anschluss gehen zehn Nachrichten durch, danach heißt es eine Stunde warten, ebenso nach zehn falschen Passwörtern. Dafür merkt sich Cloudflare eine Prüfsumme der IP-Adresse, höchstens eine Stunde lang. Mehr als 500 Nachrichten oder 800 MB nimmt der Eingang nicht an. Er liest nur das eigene Format, und Fotos kommen immer neu gezeichnet an, ohne Aufnahmeort und Kameradaten.
+
+**Grenzen im kostenlosen Tarif** ([Workers KV](https://developers.cloudflare.com/kv/platform/limits/), gelesen am 29. Dezember 2026): 1 GB Speicher, 1.000 neue Nachrichten, 1.000 Listen und 1.000 Löschungen am Tag. Danach macht das Formular bis Mitternacht UTC Pause, und es kostet nichts. Eine neue Nachricht kann eine Minute brauchen, bis sie in der Liste steht.
+
+Auf dem eigenen Rechner nimmt `zeigen.mjs` Nachrichten in den Arbeitsspeicher, das Passwort steht oben in der Datei. `node eigene-seite/pruefen.mjs post` geht alles durch, vom Foto bis zum Löschen im Eingang.
 
 ## Was wo steht
 
@@ -134,6 +158,9 @@ Was sich laufend ändert, holt nicht der Browser beim Anbieter, sondern ein klei
 | `seite/laden.js` | Macht aus den Meldungen der Ladesäulen Sätze |
 | `seite/live.js` | Fragt die Live-Daten ab, solange jemand sie ansieht |
 | `live/` | Das Programm bei Cloudflare und seine Quellen, siehe „Live-Daten“ |
+| `live/post.js` | Nimmt Nachrichten an und gibt sie nur mit Passwort heraus, siehe „Der Eingang für Nachrichten“ |
+| `seite/post.js`, `brief.js` | Das Formular „Rückmeldung und Fotos“ und die Nadel auf der Karte. Es lädt erst, wenn es jemand öffnet. `brief.js` packt und liest eine Nachricht, im Browser und bei Cloudflare gleich |
+| `seite/eingang.html`, `eingang.js`, `eingang.css`, `zip.js` | Der Eingang zum Lesen, Herunterladen und Löschen |
 | `seite/wetter.js` | Macht aus den Messwerten von `live/wetter.js` das Wetter der Karte und die Wörter der Anzeige |
 | `seite/wetterknopf.js` | Der Knopf unten links auf der Karte und sein Blatt: oben der Regler für die Tageszeit, darunter die Messwerte |
 | `seite/foto.js` | Der Fotomodus: Rahmen über der Karte, Format, Licht, Auslöser und das fertige Bild. Er lädt erst, wenn ihn jemand öffnet |

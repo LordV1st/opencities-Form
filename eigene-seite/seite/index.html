@@ -90,6 +90,7 @@
   <div id="city"></div>
   <div id="walk" hidden role="application" aria-label="Oelde zu Fuß. Pfeiltasten zum Gehen, Leertaste zum Springen, Escape zurück zur Karte."></div>
   <div id="frame" aria-hidden="true" hidden><canvas></canvas></div>
+  <div id="aim" aria-hidden="true" hidden><svg><use href="#i-pin"/></svg></div>
   <div id="ring" aria-hidden="true" hidden><svg><use href="#i-up"/></svg></div>
 
   <div id="over">
@@ -159,6 +160,11 @@
   <button id="adjust" aria-controls="sheet" aria-expanded="false"><svg><use href="#i-light"/></svg>Einstellen</button>
 </section>
 
+<section id="place" aria-label="Stelle auf der Karte zeigen" hidden>
+  <p id="place-told" role="status"></p>
+  <div class="pair"><button id="place-back">Abbrechen</button><button id="place-here" class="main">Hier ist es</button></div>
+</section>
+
 <section id="sheet" aria-labelledby="title" hidden>
   <div id="top">
     <button id="back" hidden><svg><use href="#i-back"/></svg><span></span></button>
@@ -182,12 +188,48 @@
   </div>
 </dialog>
 
+<dialog id="post" aria-labelledby="post-h">
+  <form id="post-form" class="sheet" novalidate>
+    <button id="post-shut" type="button" class="shut" aria-label="Formular schließen">×</button>
+    <h2 id="post-h" tabindex="-1">Rückmeldung und Fotos</h2>
+    <div id="post-fields">
+      <fieldset id="post-kinds"><legend class="vh">Worum geht es?</legend>
+        <label><input type="radio" name="kind" value="nachbau"><span>Fotos zum Nachbauen</span></label>
+        <label><input type="radio" name="kind" value="fehler"><span>Fehler auf der Karte</span></label>
+        <label><input type="radio" name="kind" value="idee"><span>Idee oder Lob</span></label>
+      </fieldset>
+      <p id="post-about"></p>
+      <div id="post-with">
+        <h3>Fotos <small id="post-photos-free">freiwillig</small></h3>
+        <ul id="post-photos"></ul>
+        <input id="post-file" class="vh" type="file" accept="image/*" multiple><label id="post-add" for="post-file">Fotos auswählen</label>
+        <h3>Stelle auf der Karte <small id="post-spot-free">freiwillig</small></h3>
+        <figure id="post-spot" hidden><img id="post-map" alt=""><figcaption id="post-near"></figcaption></figure>
+        <button id="post-place" type="button"><svg><use href="#i-pin"/></svg><span>Stelle zeigen</span></button>
+      </div>
+      <h3><label id="post-ask" for="post-text"></label> <small id="post-text-free">freiwillig</small></h3>
+      <textarea id="post-text" rows="4" maxlength="3000"></textarea>
+      <h3><label for="post-mail">E-Mail-Adresse</label> <small>freiwillig, nur für Rückfragen</small></h3>
+      <input id="post-mail" type="email" autocomplete="email" maxlength="190">
+      <div id="post-may">
+        <label><input id="post-own" type="checkbox"><span>Die Fotos sind selbst gemacht und dürfen als Vorlage für die Karte dienen.</span></label>
+        <p class="note">Die Fotos selbst erscheinen nicht auf der Karte. Bitte ohne Menschen und Kennzeichen, von öffentlichen Wegen oder vom eigenen Grundstück aus, und Wohnhäuser nur, wenn die Bewohner einverstanden sind.</p>
+      </div>
+      <p class="note">Die Nachricht liest nur, wer diese Seite betreibt. Nach sechs Monaten wird sie gelöscht. Mehr dazu steht unter <a href="./datenschutz#rueckmeldung" target="_blank">Datenschutz</a>.</p>
+      <p id="post-told" role="status"></p>
+      <button id="post-send" class="main">Abschicken</button>
+    </div>
+    <div id="post-end" hidden><p id="post-says"></p><div id="post-does" class="pair"></div></div>
+  </form>
+</dialog>
+
 <dialog id="help" aria-labelledby="help-h">
   <div class="sheet">
     <button id="shut" class="shut" aria-label="Hilfe schließen">×</button>
     <h2 id="help-h">So geht’s</h2>
     <p>Unten im Menü, am Computer links, stehen „Orte“ und „Themen“. Die Suche findet Straßen, Geschäfte, Praxen, Haltestellen und Themen, auch nach Art und Ort, etwa „Zahnarzt Stromberg“ oder „Spielplatz“. „Ansicht“ dreht und neigt die Karte, zeigt am Handy auch die Knöpfe für näher und weiter weg und wechselt zwischen Tag, Abend und Nacht. Jede andere Uhrzeit stellt der Regler ein, den der Knopf unten links auf der Karte öffnet. „Straßen“ schreibt die Straßennamen auf die Fahrbahn, am Handy steht der Knopf unter „Ansicht“. Unter „Mehr“ lassen sich Autos, Busse, Züge und Wolken anhalten.</p>
-    {{MELDEN}}
+    <h3>Rückmeldung und Fotos</h3>
+    <p>Unter „Mehr“ steht „Rückmeldung und Fotos“. Dort lassen sich Fehler melden, Ideen schicken und eigene Fotos von Gebäuden einreichen, die danach genauer nachgebaut werden. Eine Nadel auf der Karte zeigt, wo das Gebäude steht, und ein Bild davon geht mit.{{MELDEN}}</p>
     <div class="cols">
       <section class="touch"><h3>Mit dem Finger</h3>
         <dl><dt>Ein Finger</dt><dd>Karte verschieben</dd><dt>Zwei Finger auf und zu</dt><dd>Näher heran, weiter weg. Es geht bis auf etwa zwei Meter an das heran, was zwischen den Fingern liegt.</dd><dt>Zweimal schnell tippen</dt><dd>Näher heran, auch mit einer Hand. Bleibt der Finger beim zweiten Tippen liegen, holt Ziehen nach unten näher heran und nach oben weiter weg.</dd><dt>Zwei Finger drehen</dt><dd>Karte drehen</dd><dt>Zwei Finger hoch oder runter</dt><dd>Flacher oder steiler schauen</dd><dt>Antippen</dt><dd>Gebäude, Straßen, Felder, Windräder, Solaranlagen, Strommasten, Ladesäulen,<!--nur a2--> Meldungen auf der A2,<!--/nur--> Routen, Haltestellen und Busse öffnen</dd></dl></section>

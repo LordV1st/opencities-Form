@@ -56,3 +56,5 @@ export function whole({ at, across, tall }, { wide, up, free }, rise = 0.5) {
 }
 /** The same view for someone who is `now` so many meters away: all of it at first, and a step closer for whoever sees all of it already. */
 export const nearer = (pose, now) => ({ ...pose, distance: now > pose.distance * 1.25 ? pose.distance : Math.min(now, Math.max(pose.distance / 2, now * 0.7)) });
+/** The spot on the ground behind the one that a view aims at, which floats `high` meters over it. A pin on the screen stands there. */
+export const groundOf = ({ at, facing, rise }, high) => { const way = (facing * Math.PI) / 180, on = high / Math.tan(rise); return [at[0] + (Math.cos(way) * on) / METERS, at[1] + (Math.sin(way) * on) / (METERS * Math.cos((at[0] * Math.PI) / 180))]; };
